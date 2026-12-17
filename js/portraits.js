@@ -17,6 +17,8 @@
     f_night_allure:    'assets/portraits/f_night_allure.jpg',
     f_summer_breeze:   'assets/portraits/f_summer_breeze.jpg',
     f_summer_chic:     'assets/portraits/f_summer_chic.jpg',
+    f_retro_qipao:     'assets/portraits/f_retro_qipao.jpg',
+    f_campus_bright:   'assets/portraits/f_campus_bright.jpg',
     f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
     f_cool_teacher:    'assets/portraits/f_cool_teacher.jpg',
     f_sweet_baker:     'assets/portraits/f_sweet_baker.jpg',
@@ -36,6 +38,8 @@
     m_handsome_casual: 'assets/portraits/m_handsome_casual.jpg',
     m_handsome_charm:  'assets/portraits/m_handsome_charm.jpg',
     m_sporty_handsome: 'assets/portraits/m_sporty_handsome.jpg',
+    m_doctor_clean:    'assets/portraits/m_doctor_clean.jpg',
+    m_retro_artisan:   'assets/portraits/m_retro_artisan.jpg',
     m_bookish_civil:   'assets/portraits/m_bookish_civil.jpg',
     m_artist_glasses:  'assets/portraits/m_artist_glasses.jpg',
     m_sunny_founder:   'assets/portraits/m_sunny_founder.jpg',
@@ -69,6 +73,8 @@
     f_summer_chic:     { cx: 171, eyeY: 135, eyeSpan: 48 },
     f_sweet_baker:     { cx: 177, eyeY: 160, eyeSpan: 54 },
     f_teen_fresh:      { cx: 182, eyeY: 160, eyeSpan: 54 },
+    f_retro_qipao:     { cx: 181, eyeY: 158, eyeSpan: 52 },
+    f_campus_bright:   { cx: 180, eyeY: 149, eyeSpan: 50 },
     m_artist_glasses:  { cx: 169, eyeY: 113, eyeSpan: 46 },
     m_bookish_civil:   { cx: 169, eyeY: 113, eyeSpan: 46 },
     m_charm_sales:     { cx: 179, eyeY: 138, eyeSpan: 48 },
@@ -85,7 +91,9 @@
     m_steady_thirty:   { cx: 180, eyeY: 132, eyeSpan: 44 },
     m_sunny_founder:   { cx: 179, eyeY: 132, eyeSpan: 44 },
     m_teen_campus:     { cx: 190, eyeY: 113, eyeSpan: 46 },
-    m_tough_boss:      { cx: 179, eyeY: 160, eyeSpan: 44 }
+    m_tough_boss:      { cx: 179, eyeY: 160, eyeSpan: 44 },
+    m_doctor_clean:    { cx: 181, eyeY: 138, eyeSpan: 48 },
+    m_retro_artisan:   { cx: 181, eyeY: 141, eyeSpan: 44 }
   };
 
   // 8 套写实县城服饰变色调色盘（保留布料明暗褶皱，仅平滑迁移色相与饱和度）
@@ -360,10 +368,10 @@
           } else if (app === 4 || trait === 'snob' || style === 'luxe' || style === 'refined' || style === 'glam') {
             base.templateId = ['f_summer_chic', 'f_refined_snob', 'f_career_thirty'][seed % 3];
           } else {
-            base.templateId = ['f_career_thirty', 'f_gentle_nurse', 'f_cool_teacher', 'f_plain_honest'][seed % 4];
+            base.templateId = ['f_career_thirty', 'f_gentle_nurse', 'f_cool_teacher', 'f_plain_honest', 'f_retro_qipao'][seed % 5];
           }
         } else if (age <= 20) {
-          base.templateId = ['f_summer_breeze', 'f_teen_fresh', 'f_sweet_baker'][seed % 3];
+          base.templateId = ['f_summer_breeze', 'f_teen_fresh', 'f_sweet_baker', 'f_campus_bright'][seed % 4];
         } else {
           if (app === 1) base.templateId = 'f_plain_honest';
           else if (app === 4 || trait === 'snob' || style === 'luxe' || style === 'refined' || style === 'glam') {
@@ -371,7 +379,7 @@
           } else if (style === 'sweet' || trait === 'romantic' || age <= 25) {
             base.templateId = 'f_sweet_baker';
           } else {
-            base.templateId = ['f_summer_breeze', 'f_summer_chic', 'f_gentle_nurse', 'f_artist_gentle', 'f_sport_youth', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob', 'f_night_glam'][seed % 9];
+            base.templateId = ['f_summer_breeze', 'f_summer_chic', 'f_retro_qipao', 'f_campus_bright', 'f_gentle_nurse', 'f_artist_gentle', 'f_sport_youth', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob', 'f_night_glam'][seed % 11];
           }
         }
         }
@@ -386,7 +394,7 @@
           if (app === 1 || style === 'rustic') base.templateId = (seed % 2 === 0) ? 'm_chubby_merchant' : 'm_steady_thirty';
           else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_charm_sales'][seed % 3];
           else if (style === 'tough' || trait === 'fiery') base.templateId = 'm_tough_boss';
-          else base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_sporty_handsome', 'm_steady_thirty', 'm_honest_tech', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach'][seed % 9];
+          else base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_sporty_handsome', 'm_doctor_clean', 'm_retro_artisan', 'm_steady_thirty', 'm_honest_tech', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach'][seed % 11];
         } else if (age <= 20) {
           base.templateId = ['m_sporty_handsome', 'm_sunny_founder', 'm_teen_campus'][seed % 3];
         } else {
@@ -395,7 +403,7 @@
           else if (style === 'tough' || trait === 'fiery') base.templateId = 'm_tough_boss';
           else if (style === 'bookish' || trait === 'mama') base.templateId = 'm_bookish_civil';
           else if (trait === 'ambitious' || style === 'sunny') base.templateId = ['m_handsome_charm', 'm_sporty_handsome', 'm_sunny_founder'][seed % 3];
-          else base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_sporty_handsome', 'm_honest_tech', 'm_rugged_worker', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach', 'm_chubby_merchant'][seed % 10];
+          else base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_sporty_handsome', 'm_doctor_clean', 'm_retro_artisan', 'm_honest_tech', 'm_rugged_worker', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach', 'm_chubby_merchant'][seed % 12];
         }
       }
     }

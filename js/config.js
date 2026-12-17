@@ -683,6 +683,26 @@ window.GAME_CONFIG = {
         { label: '帮着买两瓶汽水递过去，顺口聊聊小时候的县城趣事', cost: 12, delta: 10, note: '童年回忆一打开就收不住，憨厚紧张感一扫而空！' },
         { label: '留他们安静吹风看江景，不打扰节奏', cost: 0, delta: 6, note: '安静的陪伴反而让人觉得踏实不尴尬。' }
       ]
+    },
+    {
+      id: 'old_bookstore_rain',
+      title: '旧书店避雨共撑一把伞',
+      triggerTrait: 'gentle',
+      prompt: '午后突降一阵急雨，两人在老街旧书店屋檐下避雨，老板递来一把旧油纸伞，两人各自往伞边让着怕淋湿对方肩膀。',
+      choices: [
+        { label: '打趣提醒「往中间靠靠，省得两边肩膀都湿透」', cost: 0, delta: 11, skill: 'affinity', note: '两人笑着靠拢半步，雨帘里一路聊到巷口都舍不得分开！' },
+        { label: '顺手买两杯热桂花茶让他们边喝边等雨停', cost: 18, delta: 9, note: '茶香混着旧书墨香，温柔氛围直接拉满。' }
+      ]
+    },
+    {
+      id: 'riverside_fireworks_jog',
+      title: '江边夜跑撞见烟花',
+      triggerTrait: 'sunny',
+      prompt: '傍晚沿江绿道散步夜跑，对岸刚好有新人办喜酒放起满天烟花，江面映得一片金红，两人同时停下脚步抬头看呆了。',
+      choices: [
+        { label: '帮他们抓拍一张江边烟花剪影发给双方留念', cost: 0, delta: 12, skill: 'insight', note: '照片里两人笑眼弯弯，当晚回家就互道了晚安！' },
+        { label: '递上两瓶温矿泉水，顺势聊起对未来小家的向往', cost: 10, delta: 8, note: '烟火气与浪漫感兼具，彼此心里都暖融融的。' }
+      ]
     }
   ],
 
@@ -1064,6 +1084,43 @@ window.GAME_CONFIG = {
         { label: '帮老两口预约县医院双人体检套餐，下午一起去听评书（-¥70）', cost: 70, satDelta: 14, conscienceDelta: 3, warmUp: true, note: '老两口牵着手去体检又牵着手逛茶馆，羡煞一众老街坊！' },
         { label: '打趣劝老伴「陪跳两曲再陪去体检，两全其美」', cost: 0, satDelta: 9, note: '两位长辈笑得合不拢嘴，夕阳红日子过得有滋有味。' }
       ]
+    },
+    {
+      id: 'ev_second_child_press',
+      title: '双方父母催生二胎/三胎',
+      requireChildren: true,
+      artMood: 'baby_milestone',
+      desc: '家庭聚餐上双方长辈又提起了「趁年轻再生一个作伴」，小两口一边算着托育账单、一边看着长辈期待的眼神左右为难。',
+      choices: [
+        { label: '帮小两口列份育儿时间与预算表，温和同长辈沟通「先养好眼前娃」', cost: 40, satDelta: 11, conscienceDelta: 3, warmUp: true, note: '有理有据又给足长辈台阶，小两口松了老大一口气，默契更上一层！' },
+        { label: '鼓励夫妻俩先关起门把真实想法对齐，再统一口径回应家里', cost: 0, satDelta: 7, reliableDelta: 2, note: '夫妻先站成一条心，家里长辈见两人商量得妥帖也不再硬催。' },
+        { label: '随口附和长辈「多子多福嘛」，让小两口自己扛着', cost: 0, satDelta: -10, conscienceDelta: -2, note: '小两口觉得没人理解自己的压力，回家闷声冷战了好几天。' }
+      ]
+    },
+    {
+      id: 'ev_buy_car_debate',
+      title: '夫妻合伙买车纠结',
+      artMood: 'warm_anniversary',
+      desc: '攒下一笔积蓄后，一方看中省油耐开的紧凑代步车，另一方想一步到位买辆大空间新能源SUV方便周末带全家出游，在4S店门口僵住了。',
+      choices: [
+        { label: '陪他们算清油电保养与五年总账，折中选了高性价比家用款（-¥50茶歇）', cost: 50, satDelta: 12, reliableDelta: 3, warmUp: true, note: '账目一清二楚，两人都觉得对方是为小家精打细算，高高兴兴提了车！' },
+        { label: '提议先各自试驾半小时，把「周末自驾游」和「日常通勤」需求排个序', cost: 0, satDelta: 8, note: '试驾完笑声不断，顺顺当当敲定了心仪车型。' },
+        { label: '劝他们干脆咬牙贷款买顶配，面子最重要', cost: 0, satDelta: -11, conscienceDelta: -2, note: '月供压力上来后两人频频为油费账单拌嘴。' }
+      ]
+    },
+    {
+      id: 'ev_old_trade_relapse',
+      title: '夜色复返 · 旧业重操',
+      isAffairCrisis: true,
+      isOldTradeRelapse: true,
+      requireUnreformedOldTrade: true,
+      artMood: 'affair_crisis',
+      desc: '婚后始终没能落定一份稳妥的正经出路，近来晚归与旧圈子的往来渐多。县城里传得快，流言很快传回家里，另一半神色渐冷，夫妻间的信任与感情明显下滑。',
+      choices: [
+        { label: '资助转行并托人介绍正经工作 (-¥380 · 彻底转正)', cost: 380, satDelta: 6, compDelta: 5, reformOldTrade: true, conscienceDelta: 5, reliableDelta: 4, warmUp: true, note: '帮她正式转行落定了正经工作，彻底告别旧圈子，夫妻卸下心结、关系重新回暖，此后不再复发！' },
+        { label: '出面深入调解安抚 (-¥80 · 暂缓矛盾)', cost: 80, satDelta: -4, compDelta: -3, conscienceDelta: 1, note: '暂时稳住了家里情绪，但只要还没正式转正，后续仍可能因生计与旧圈子再起风波。' },
+        { label: '睁一只眼闭一只眼、放任不管', cost: 0, satDelta: -16, compDelta: -10, conscienceDelta: -3, reliableDelta: -2, note: '流言愈演愈烈，夫妻信任出现明显裂痕，满意度与契合度双双大幅下滑。' }
+      ]
     }
   ],
 
@@ -1169,6 +1226,26 @@ window.GAME_CONFIG = {
       choices: [
         { label: '赞助两箱冰饮+抽奖红线券引爆全场', cost: 180, rep: { prestige: 8, success: 4 }, skill: { eloquence: 3 }, note: '人声鼎沸热闹非凡，当场撮合出好几对互留电话的男女！' },
         { label: '免费露脸摆个夜景登记台攒人气', cost: 0, rep: { prestige: 4, reliable: 2 }, money: 420, note: '烟火气是最好的破冰剂，名片一晚上发空了两盒。' }
+      ]
+    },
+    {
+      id: 'ev_grand_county_fair',
+      title: '临江季度相亲游园会',
+      desc: '县文化馆联合老街商户举办季度「临江红线游园会」，特邀你的事务所担任主理展位，现场聚集了各行各业的优质单身青年与热心长辈！',
+      trigger: { minDay: 60 },
+      choices: [
+        { label: '精心布置趣味默契问答摊位，免费帮路人做契合度测评 (-¥160)', cost: 160, rep: { prestige: 8, reliable: 5, conscience: 5 }, skill: { planning: 3, insight: 2 }, note: '展位前排起长龙，大家都说红线事务所既专业又有人情味！' },
+        { label: '主推红线事务所实惠会员登记套餐，现场签单增收', cost: 40, rep: { prestige: 4, success: 4 }, money: 680, note: '展位人气爆棚，一口气谈下好几笔实在的咨询与登记单！' }
+      ]
+    },
+    {
+      id: 'ev_old_street_tea_talk',
+      title: '老街茶摊金婚秘诀',
+      desc: '巷口槐树下，结婚五十周年的陈爷爷和林奶奶正互相剥着炒花生，周围街坊起哄让他们给年轻人传授「一辈子不散伙」的诀窍。',
+      trigger: { minDeals: 5 },
+      choices: [
+        { label: '泡上一壶好明前茶，认真把老两口的相处心得记进红娘手账 (-¥50)', cost: 50, rep: { conscience: 5, reliable: 5, prestige: 3 }, skill: { insight: 4, affinity: 2 }, note: '「满意靠哄，长久靠合」——老两口一句话点透了婚后契合度的真谛！' },
+        { label: '顺手请老两口帮事务所题一幅「佳偶天成」小横幅挂门头', cost: 80, rep: { prestige: 7, success: 3 }, note: '金婚长辈亲手题字，老街坊路过都要夸两句好彩头！' }
       ]
     }
   ],
@@ -2690,6 +2767,8 @@ window.GAME_CONFIG = {
     { id: 'county_knowitall', title: '百事通掌柜', desc: '累计摸清 6 位及以上会员的深层秘密或熟人档案' },
     { id: 'hall_of_fame', title: '县城红娘名人堂', desc: '累计促成 10 对佳偶或县城总口碑达到 420' },
     { id: 'truth_keeper', title: '真相守门人', desc: '累计见证并妥善处理 2 起及以上会员隐藏身份反转事件' },
-    { id: 'crisis_defuser', title: '危机拆弹手', desc: '累计成功调解或化解 2 起及以上婚外情/出轨流言风波' }
+    { id: 'crisis_defuser', title: '危机拆弹手', desc: '累计成功调解或化解 2 起及以上婚外情/出轨流言风波' },
+    { id: 'golden_escort', title: '金婚护航师', desc: '通过默契沙龙与回访，将低契合婚姻提升至 75 分以上或累计化解 3 次婚后危机' },
+    { id: 'match_bridge_rainbow', title: '彩虹红娘', desc: '以尊重与专业促成同性伴侣喜结良缘' }
   ]
 };
