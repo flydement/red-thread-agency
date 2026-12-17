@@ -9,6 +9,7 @@
   const UI = {
     activeTab: 'matchboard',
     dossierFilter: 'all',
+    dossierSort: 'default',
     allowFreePair: false,
     selectedDateSpot: 'milktea_date',
     world: null,
@@ -24,6 +25,16 @@
 
     bindDOM() {
       // 推进时段
+      const pauseBtn = document.getElementById('pauseOrdersBtn');
+      if (pauseBtn) {
+        pauseBtn.addEventListener('click', () => {
+          const res = window.GameEngine.togglePausedOrders();
+          window.AudioSys.play('click');
+          this.toast(res.msg, res.pausedOrders ? 'gold' : 'jade');
+          this.renderAll();
+        });
+      }
+
       document.getElementById('advancePeriodBtn').addEventListener('click', () => {
         window.AudioSys.play('click');
         this.closeEncounter();
@@ -471,6 +482,11 @@
       document.getElementById('topDateText').textContent = window.GameEngine.getDateString();
       document.getElementById('topFestivalText').textContent = fest ? `${fest.name}：${fest.bonusDesc}` : '县城寻常烟火日';
       document.getElementById('topMoneyText').textContent = `¥${s.money.toLocaleString()}`;
+      const pauseBtn = document.getElementById('pauseOrdersBtn');
+      if (pauseBtn) {
+        pauseBtn.textContent = s.pausedOrders ? '⏸ 暂停接单中' : '营业接单中';
+        pauseBtn.classList.toggle('btn-paused-active', Boolean(s.pausedOrders));
+      }
       document.getElementById('topRepText').textContent = `${repVal} · ${repTier.name}`;
       document.getElementById('topDealsText').textContent = `${s.stats.totalDeals} 对`;
 
@@ -797,7 +813,19 @@
         return true;
       });
 
+      if (this.dossierSort === 'age_asc') filtered.sort((a, b) => a.age - b.age);
+      else if (this.dossierSort === 'age_desc') filtered.sort((a, b) => b.age - a.age);
+      else if (this.dossierSort === 'patience_asc') filtered.sort((a, b) => (a.patience || 0) - (b.patience || 0));
+      else if (this.dossierSort === 'charm_desc') filtered.sort((a, b) => ((b.charmTags || []).length * 10 + (b.appTier || 0)) - ((a.charmTags || []).length * 10 + (a.appTier || 0)));
+      else if (this.dossierSort === 'trust_desc') filtered.sort((a, b) => (b.trust || 0) - (a.trust || 0));
+
       pane.innerHTML = `
+        ${s.pausedOrders ? `
+          <div class="paused-banner">
+            <span>⏸ <strong>当前暂停接单中</strong> · 自动上门新客已暂停，专心服务现有会员</span>
+            <button type="button" class="btn-subtle" id="btnResumeFromDossier" style="font-size:12px;">恢复接单</button>
+          </div>
+        ` : ''}
         <h2 class="section-heading">当前街景在场人物（点击可直接走过去交谈）</h2>
         ${sceneEnts.length === 0 ? `<p class="item-desc" style="margin-bottom:14px;">当前场景暂无未接待路人，可推进时段或去其他街区逛逛。</p>` : `
           <div style="margin-bottom:16px;">
@@ -825,6 +853,14 @@
             <button type="button" class="seg-btn ${this.dossierFilter === 'pregnant' ? 'is-active' : ''}" data-df="pregnant">准妈妈</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'same_sex' ? 'is-active' : ''}" data-df="same_sex">同性</button>
           </div>
+          <select id="dossierSortSelect" class="polaroid-select" style="width:auto;margin:0;font-size:12px;padding:3px 6px;" aria-label="会员排序">
+            <option value="default" ${this.dossierSort === 'default' ? 'selected' : ''}>默认排序</option>
+            <option value="age_asc" ${this.dossierSort === 'age_asc' ? 'selected' : ''}>年龄升序</option>
+            <option value="age_desc" ${this.dossierSort === 'age_desc' ? 'selected' : ''}>年龄降序</option>
+            <option value="patience_asc" ${this.dossierSort === 'patience_asc' ? 'selected' : ''}>耐心最低</option>
+            <option value="charm_desc" ${this.dossierSort === 'charm_desc' ? 'selected' : ''}>魅力优先</option>
+            <option value="trust_desc" ${this.dossierSort === 'trust_desc' ? 'selected' : ''}>信任最高</option>
+          </select>
         </div>
 
         <div>
@@ -852,6 +888,7 @@
                 <div class="dossier-actions">
                   <button type="button" class="btn-subtle" data-dossier-tea="${m.id}">看茶深聊</button>
                   <button type="button" class="btn-primary" data-dossier-pin="${m.id}">上牵线板</button>
+                  <button type="button" class="btn-subtle" style="font-size:11px;color:var(--accent-red);" data-refund-id="${m.id}">退费退会</button>
                 </div>
               </div>
             `;
@@ -869,6 +906,29 @@
         el.addEventListener('click', () => {
           const ent = (this.world?.entities || []).find(e => e.id === el.dataset.profileEntity);
           if (ent && ent.char) this.openCharacterProfileModal(ent.char);
+        });
+      });
+
+      const resumeD = document.getElementById('btnResumeFromDossier');
+      if (resumeD) {
+        resumeD.addEventListener('click', () => {
+          const res = window.GameEngine.togglePausedOrders(false);
+          this.toast(res.msg, 'jade');
+          this.renderAll();
+        });
+      }
+
+      const sortSel = document.getElementById('dossierSortSelect');
+      if (sortSel) {
+        sortSel.addEventListener('change', (e) => {
+          this.dossierSort = e.target.value;
+          this.renderDossiers();
+        });
+      }
+
+      pane.querySelectorAll('[data-refund-id]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.openRefundModal(b.dataset.refundId);
         });
       });
 
@@ -933,7 +993,7 @@
         <h2 class="section-heading">婚后满意度跟踪墙 (${s.marriages.length} 对在访${(s.archivedStats && s.archivedStats.count > 0) ? ' · 已归档 ' + s.archivedStats.count + ' 户' : ''})</h2>
         ${(s.archivedStats && s.archivedStats.count > 0) ? `
           <div class="archived-summary-bar">
-            <span><strong>📦 已归档统计：</strong>共封存 <strong>${s.archivedStats.count}</strong> 户家庭 · 历史平均满意度 <strong>${Math.round(s.archivedStats.totalSatisfactionSum / s.archivedStats.count)}/100</strong>${s.archivedStats.warmedCount ? ' · 成功捂热 ' + s.archivedStats.warmedCount + ' 户' : ''}${s.archivedStats.sameSexCount ? ' · 同性良缘 ' + s.archivedStats.sameSexCount + ' 户' : ''}</span>
+            <span><strong>📦 已归档统计：</strong>共封存 <strong>${s.archivedStats.count}</strong> 户家庭 · 历史平均满意度 <strong>${Math.round(s.archivedStats.totalSatisfactionSum / s.archivedStats.count)}/100</strong>${s.archivedStats.warmedCount ? ' · 成功捂热 ' + s.archivedStats.warmedCount + ' 户' : ''}${s.archivedStats.sameSexCount ? ' · 同性良缘 ' + s.archivedStats.sameSexCount + ' 户' : ''}${s.archivedStats.totalChildren ? ' · 累计育有 ' + s.archivedStats.totalChildren + ' 孩' : ''}</span>
             <span style="font-size:11px;color:var(--text-muted);">已归档家庭仅保留统计，不再开放详情查看</span>
           </div>
         ` : ''}
@@ -954,6 +1014,7 @@
                   <div>
                     <p class="item-title">${m.male.name} & ${m.female.name} <span class="marriage-badge">${mBadge} × ${fBadge}</span></p>
                     <p class="item-desc">${statusLabel} · 已婚 ${m.monthsMarried} 个月</p>
+                    <p class="item-desc" style="margin-top:2px;"><span class="child-pill">👶 ${window.GameEngine.getCoupleChildrenText(m)}</span></p>
                   </div>
                 </div>
                 <strong style="color:${m.satisfaction <= 30 ? 'var(--accent-red)' : 'var(--accent-jade)'}">
@@ -979,6 +1040,11 @@
                 <button type="button" class="btn-primary" style="font-size:12px;padding:4px 10px;" data-revisit-id="${m.id}" data-revisit-mode="visit">
                   上门回访 (-¥30)
                 </button>
+                ${(Array.isArray(m.children) && m.children.some(c => !c.gifted)) ? `
+                  <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;color:var(--accent-jade);border-color:rgba(45,120,90,0.4);" data-baby-gift="${m.id}">
+                    🎁 送满月贺礼 (-¥60)
+                  </button>
+                ` : ''}
                 <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-archive-id="${m.id}">
                   归档封存
                 </button>
@@ -1002,6 +1068,15 @@
       pane.querySelectorAll('[data-archive-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.openArchiveConfirmModal(btn.dataset.archiveId);
+        });
+      });
+
+      pane.querySelectorAll('[data-baby-gift]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.sendBabyGift(btn.dataset.babyGift);
+          this.toast(res.msg, res.ok ? 'gold' : 'warn');
+          if (res.ok && window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          this.renderAll();
         });
       });
 
@@ -1194,18 +1269,34 @@
           </select>
         </div>
 
-        <h2 class="section-heading">红娘道具铺（购入后点击任意会员头像即可使用，提升属性与配对眼缘）</h2>
+        ${(() => {
+          const cf = window.GameEngine.getMonthlyCashflowSummary();
+          return `
+            <div class="${s.pausedOrders ? 'paused-banner' : 'archived-summary-bar'}" style="margin-bottom:14px;">
+              <div>
+                <strong>${s.pausedOrders ? '⏸ 暂停接单中 · 专注服务现有会员' : '🟢 营业接单中 · 正常接待上门与活动新客'}</strong>
+                <div style="font-size:12px;margin-top:3px;">
+                  月固定支出：房租 ¥${cf.rent} + 助手月薪 ¥${cf.staffWages}（${cf.staffCount}人）= <strong>¥${cf.totalMonthlyFixed}/月</strong> · 累计退费 ${cf.refunds} 笔（¥${cf.refundAmount}）
+                </div>
+              </div>
+              <button type="button" class="btn-subtle" id="btnTogglePauseManage">${s.pausedOrders ? '恢复营业接单' : '暂停接单'}</button>
+            </div>
+          `;
+        })()}
+
+        <h2 class="section-heading">红娘道具铺（购入后点击任意会员头像即可使用${window.GameEngine.hasStaff('stylist_chen') ? ' · 妆造顾问85折生效中' : ''}）</h2>
         <div style="margin-bottom:18px;">
           ${(cfg.SHOP_PROPS || []).map((p) => {
             const owned = (s.inventory && s.inventory[p.id]) || 0;
+            const finalCost = window.GameEngine.getPropCost(p);
             return `
               <div class="list-item-row">
                 <div class="item-main">
                   <p class="item-title">${p.icon} ${p.name} ${owned > 0 ? `<span class="marriage-badge is-unmarried">持有 ${owned} 件</span>` : ''}</p>
                   <p class="item-desc">${p.desc}</p>
                 </div>
-                <button type="button" class="btn-subtle" data-buy-prop="${p.id}" ${s.money < p.cost ? 'disabled' : ''}>
-                  购买 ¥${p.cost}
+                <button type="button" class="btn-subtle" data-buy-prop="${p.id}" ${s.money < finalCost ? 'disabled' : ''}>
+                  购买 ¥${finalCost}${finalCost < p.cost ? ' (85折)' : ''}
                 </button>
               </div>
             `;
@@ -1220,19 +1311,24 @@
           <button type="button" class="btn-subtle" data-train="planning">活动策划 ${s.skills.planning} (+6)</button>
         </div>
 
-        <h2 class="section-heading">团队帮手招聘与异业联盟</h2>
+        <h2 class="section-heading">团队助手招聘与异业联盟（在岗 ${s.staff.length}/${cfg.STAFF_ROLES.length} 位）</h2>
+        ${s.staff.length > 0 ? `<p class="item-desc" style="margin:-4px 0 10px;">当前团队协同：${s.staff.map(sid => { const r = cfg.STAFF_ROLES.find(x => x.id === sid); return r ? (r.specialty || r.name) : sid; }).join(' · ')}</p>` : ''}
         <div>
           ${cfg.STAFF_ROLES.map((st) => {
             const hired = s.staff.includes(st.id);
             return `
               <div class="list-item-row">
                 <div class="item-main">
-                  <p class="item-title">${st.name}（月薪 ¥${st.salary}）</p>
+                  <p class="item-title">${st.name} ${st.specialty ? `<span class="marriage-badge is-unmarried">${st.specialty}</span>` : ''}（月薪 ¥${st.salary}）</p>
                   <p class="item-desc">${st.desc}</p>
                 </div>
-                <button type="button" class="btn-subtle" data-hire="${st.id}" ${hired || s.shopTier < st.reqShop ? 'disabled' : ''}>
-                  ${hired ? '已在岗' : (s.shopTier < st.reqShop ? '需Lv.' + st.reqShop + '门面' : '聘请 ¥' + st.hireCost)}
-                </button>
+                ${hired ? `
+                  <button type="button" class="btn-subtle" style="color:var(--accent-red);" data-fire="${st.id}">解雇离岗</button>
+                ` : `
+                  <button type="button" class="btn-subtle" data-hire="${st.id}" ${s.shopTier < st.reqShop ? 'disabled' : ''}>
+                    ${s.shopTier < st.reqShop ? '需Lv.' + st.reqShop + '门面' : '聘请 ¥' + st.hireCost}
+                  </button>
+                `}
               </div>
             `;
           }).join('')}
@@ -1252,6 +1348,23 @@
           }).join('')}
         </div>
       `;
+
+      const pauseM = document.getElementById('btnTogglePauseManage');
+      if (pauseM) {
+        pauseM.addEventListener('click', () => {
+          const res = window.GameEngine.togglePausedOrders();
+          this.toast(res.msg, res.pausedOrders ? 'gold' : 'jade');
+          this.renderAll();
+        });
+      }
+
+      pane.querySelectorAll('[data-fire]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = window.GameEngine.fireStaff(b.dataset.fire);
+          this.toast(res.msg, res.ok ? 'gold' : 'warn');
+          this.renderAll();
+        });
+      });
 
       pane.querySelectorAll('[data-buy-prop]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1450,6 +1563,7 @@
           ${isRegisteredMember && !isMarried ? `
             <button type="button" class="btn-subtle" id="btnProfileTea">找TA喝茶深聊</button>
             <button type="button" class="btn-subtle" id="btnProfileCheer">暖心安抚</button>
+            <button type="button" class="btn-subtle" style="color:var(--accent-red);" id="btnProfileRefund">退费退会</button>
           ` : ''}
           <button type="button" class="btn-primary" id="btnCloseProfile">关闭资料卡</button>
         </div>
@@ -1472,6 +1586,13 @@
           this.closeModal();
           window.AudioSys.play('tea');
           this.openEncounter({ type: 'member_visit', char: ch, x: 156, y: 120 });
+        });
+      }
+
+      const refundBtn = document.getElementById('btnProfileRefund');
+      if (refundBtn) {
+        refundBtn.addEventListener('click', () => {
+          this.openRefundModal(ch.id);
         });
       }
 
@@ -1498,6 +1619,61 @@
           this.renderAll();
           this.openCharacterProfileModal(ch.id);
         });
+      });
+    },
+
+    openRefundModal(charId) {
+      const s = window.GameEngine.state;
+      const ch = s.members.find(m => m.id === charId);
+      if (!ch) return;
+      const baseFee = (typeof ch.paidRegFee === 'number' && ch.paidRegFee > 0) ? ch.paidRegFee : (s.regFee || 99);
+      const partialFee = Math.round(baseFee * 0.6);
+      const mLabel = window.GameEngine.formatMarriageCount(ch, false);
+
+      this.openModal(`
+        <h2 class="section-heading">💸 会员退费退会办理</h2>
+        <p class="advice-line" style="margin-bottom:10px;">
+          会员：<strong>${ch.name}</strong>（${ch.age}岁 · ${ch.job} · <span class="marriage-badge ${(ch.marriageCount || 0) === 0 ? 'is-unmarried' : ''}">${mLabel}</span>）<br>
+          建档登记费：<strong>¥${baseFee}</strong> · 当前店内现金：<strong>¥${s.money.toLocaleString()}</strong>
+        </p>
+        <p class="item-desc" style="margin-bottom:14px;">退费后该会员将从在库名单移除并清理牵线记录，请选择退费方案：</p>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+          <button type="button" class="btn-primary" id="btnRefundFull">
+            全额体面退费（退 ¥${baseFee} · 良心+3、靠谱+2）
+          </button>
+          <button type="button" class="btn-subtle" id="btnRefundPartial">
+            协商折算退费 60%（退 ¥${partialFee} · 靠谱-1）
+          </button>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn-subtle" id="btnCancelRefund">暂不退费</button>
+        </div>
+      `);
+
+      document.getElementById('btnCancelRefund').addEventListener('click', () => this.closeModal());
+      document.getElementById('btnRefundFull').addEventListener('click', () => {
+        const res = window.GameEngine.refundMember(charId, 'full');
+        if (!res.ok) {
+          window.AudioSys.play('warn');
+          this.toast(res.msg, 'warn');
+          return;
+        }
+        this.closeModal();
+        window.AudioSys.play('tea');
+        this.toast(res.msg, 'jade');
+        this.renderAll();
+      });
+      document.getElementById('btnRefundPartial').addEventListener('click', () => {
+        const res = window.GameEngine.refundMember(charId, 'partial');
+        if (!res.ok) {
+          window.AudioSys.play('warn');
+          this.toast(res.msg, 'warn');
+          return;
+        }
+        this.closeModal();
+        window.AudioSys.play('click');
+        this.toast(res.msg, 'gold');
+        this.renderAll();
       });
     },
 

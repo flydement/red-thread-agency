@@ -1078,3 +1078,35 @@ input {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== 暂停接单横幅 / 收支卡片 / 子女徽章 ==================== */
+.paused-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: rgba(196, 138, 32, 0.14);
+  border: 1px solid rgba(196, 138, 32, 0.42);
+  color: #7c4f0a;
+  font-size: 13px;
+}
+.btn-paused-active {
+  background: rgba(196, 138, 32, 0.22) !important;
+  color: #7c4f0a !important;
+  border-color: rgba(196, 138, 32, 0.55) !important;
+  font-weight: 600;
+}
+.child-pill {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(45, 120, 90, 0.12);
+  color: var(--accent-jade);
+  border: 1px solid rgba(45, 120, 90, 0.24);
+  margin-right: 4px;
+}

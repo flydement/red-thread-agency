@@ -112,7 +112,11 @@
           totalIncome: 0,
           totalExpense: 0,
           revisitCount: 0,
-          matchStreak: 0
+          matchStreak: 0,
+          refunds: 0,
+          fullRefunds: 0,
+          refundAmount: 0,
+          births: 0
         },
         handbook: [],
         achievements: [],
@@ -122,12 +126,14 @@
         completedCommissions: 0,
         weather: 'sunny',
         decorUpgrades: [],
+        pausedOrders: false,
         inventory: {},
         archivedStats: {
           count: 0,
           totalSatisfactionSum: 0,
           warmedCount: 0,
-          sameSexCount: 0
+          sameSexCount: 0,
+          totalChildren: 0
         },
         headline: '老街春风拂面，古榕茶馆与滨江夜市今年热闹开张，欢迎来问姻缘！',
         sandboxSpawn: {
@@ -212,7 +218,7 @@
             parsed.decorUpgrades = parsed.decorUpgrades || [];
             parsed.inventory = parsed.inventory && typeof parsed.inventory === 'object' ? parsed.inventory : {};
             parsed.archivedStats = Object.assign({
-              count: 0, totalSatisfactionSum: 0, warmedCount: 0, sameSexCount: 0
+              count: 0, totalSatisfactionSum: 0, warmedCount: 0, sameSexCount: 0, totalChildren: 0
             }, parsed.archivedStats || {});
             parsed.headline = parsed.headline || '红线事务所日常营业中，街坊常来常往。';
             parsed.sandboxSpawn = Object.assign({
@@ -230,10 +236,16 @@
             parsed.marriages = parsed.marriages || [];
             parsed.stats.revisitCount = parsed.stats.revisitCount || 0;
             parsed.stats.matchStreak = parsed.stats.matchStreak || 0;
+            parsed.stats.refunds = parsed.stats.refunds || 0;
+            parsed.stats.fullRefunds = parsed.stats.fullRefunds || 0;
+            parsed.stats.refundAmount = parsed.stats.refundAmount || 0;
+            parsed.stats.births = parsed.stats.births || 0;
+            parsed.pausedOrders = Boolean(parsed.pausedOrders);
             parsed.marriages.forEach((m) => {
               if (!m.revisitHistory) m.revisitHistory = [];
               if (!m.revisitBoosts) m.revisitBoosts = {};
               if (m.lastRevisit === undefined) m.lastRevisit = null;
+              if (!Array.isArray(m.children)) m.children = [];
               if (m.male && typeof m.male.marriageCount !== 'number') {
                 m.male.marriageCount = (m.male.divorcedReturn || m.male.marital === '离异' || m.male.marital === '丧偶') ? 2 : 1;
               }
@@ -251,6 +263,7 @@
                 m.marriageCount = (m.divorcedReturn || m.marital === '离异' || m.marital === '丧偶') ? 1 : 0;
               }
               if (m.preferFirstMarriage === undefined) m.preferFirstMarriage = false;
+              if (typeof m.paidRegFee !== 'number') m.paidRegFee = parsed.regFee || 99;
             });
             this.state = parsed;
             this.uid = Math.max(200, (parsed.members.length + parsed.marriages.length) * 10 + 150);
@@ -628,6 +641,11 @@
 
     // 每日刷新上门客（第4.2节）
     spawnDailyWalkIns(isFirstDay = false) {
+      if (!isFirstDay && this.state.pausedOrders) {
+        this.state.walkIns = [];
+        this.emit('toast', { type: 'gold', text: '当前店铺「暂停接单」中，今日未接待新上门客，可专心服务现有会员。' });
+        return;
+      }
       const repTier = this.getReputationTier();
       const fest = this.getCurrentFestival();
       const maxCap = (window.GAME_CONFIG.SHOP_TIERS[this.state.shopTier - 1]?.maxWalkIn || 2) + (fest?.walkInBonus || 0);
@@ -944,9 +962,12 @@
           // 触发离婚归来！
           s.marriages.splice(i, 1);
           this.handleDivorceReturn(m);
-        } else if (m.satisfaction <= 26 && !m.warned) {
-          m.warned = true;
-          this.emit('toast', { type: 'warn', text: `婚变预警：${m.male.name}与${m.female.name}近期冷战频发，快去婚后面板调解！` });
+        } else {
+          if (m.satisfaction <= 26 && !m.warned) {
+            m.warned = true;
+            this.emit('toast', { type: 'warn', text: `婚变预警：${m.male.name}与${m.female.name}近期冷战频发，快去婚后面板调解！` });
+          }
+          this.tryCoupleBirth(m);
         }
       }
     }
@@ -1126,6 +1147,14 @@
       char.status = 'single';
       char.greeted = true;
       const fee = this.state.regFee;
+      char.paidRegFee = fee;
+      if (this.hasStaff('front_sweet')) {
+        char.patience = clamp((char.patience || 65) + 8, 0, 100);
+        char.trust = clamp((char.trust || 50) + 5, 0, 100);
+      }
+      if (this.hasStaff('archivist_zhao')) {
+        char.knownMainTrait = true;
+      }
       this.state.money += fee;
       this.state.stats.totalIncome += fee;
       this.state.members.unshift(char);
@@ -1338,10 +1367,11 @@
         if (matched) {
           s.commissions.splice(i, 1);
           s.completedCommissions = (s.completedCommissions || 0) + 1;
-          s.money += cm.rewardMoney;
-          s.stats.totalIncome += cm.rewardMoney;
-          this.changeReputation(cm.rewardRep, `急单达成「${cm.title}」赏金 +¥${cm.rewardMoney}`);
-          this.addHandbook('急单告捷', `圆满完成委托「${cm.title}」，收获额外赏金 ¥${cm.rewardMoney}！`);
+          const finalReward = this.hasStaff('promoter_wang') ? Math.round(cm.rewardMoney * 1.15) : cm.rewardMoney;
+          s.money += finalReward;
+          s.stats.totalIncome += finalReward;
+          this.changeReputation(cm.rewardRep, `急单达成「${cm.title}」赏金 +¥${finalReward}`);
+          this.addHandbook('急单告捷', `圆满完成委托「${cm.title}」，收获额外赏金 ¥${finalReward}${this.hasStaff('promoter_wang') ? '（含王大鹏口碑推广+15%）' : ''}！`);
           if (s.completedCommissions >= 2) {
             this.unlockAchievement('commission_pro', '金牌急单王', '累计圆满完成 2 笔县城急单委托');
           }
@@ -1726,6 +1756,7 @@
       const tTags = Array.isArray(target.charmTags) ? target.charmTags : [];
       if (tTags.includes('保养好')) statusMod += 5;
       if (tTags.includes('显年轻')) statusMod += 4;
+      if (this.hasStaff('stylist_chen') && (tTags.includes('保养好') || tTags.includes('显年轻'))) statusMod += 3;
       if (target.lifeAttrs) {
         if (target.lifeAttrs.habit === '爱做饭收拾') statusMod += 4;
         else if (target.lifeAttrs.habit === '早睡晨练' || target.lifeAttrs.habit === '不抽烟不喝酒') statusMod += 3;
@@ -2133,7 +2164,8 @@
         traitHarmony: harmony,
         feeCollected: fee,
         monthsMarried: 0,
-        marriedDate: this.getDateString()
+        marriedDate: this.getDateString(),
+        children: []
       };
 
       this.state.marriages.unshift(marriageRecord);
@@ -2183,7 +2215,7 @@
       if (!isForced) {
         this.state.stats.matchStreak = (this.state.stats.matchStreak || 0) + 1;
         if (this.state.stats.matchStreak >= 2) {
-          const streakBonus = this.state.stats.matchStreak * 200;
+          const streakBonus = this.state.stats.matchStreak * 200 + (this.hasStaff('promoter_wang') ? 120 : 0);
           this.state.money += streakBonus;
           this.state.stats.totalIncome += streakBonus;
           totalEarned += streakBonus;
@@ -2229,7 +2261,8 @@
         const ymKey = `${this.state.year}-${this.state.month}`;
         if (m.talkedThisMonth === ymKey) return { ok: false, msg: '本月已为这对做过真心话疏导啦' };
         m.talkedThisMonth = ymKey;
-        m.satisfaction = clamp(m.satisfaction + 11, 0, 100);
+        const talkBoost = 11 + (this.hasStaff('mediator_li') ? 4 : 0);
+        m.satisfaction = clamp(m.satisfaction + talkBoost, 0, 100);
         if (m.forced) m.warmCount += 1;
         this.checkWarmUpInstant(m);
         this.saveGame();
@@ -2283,7 +2316,11 @@
       if (avgAge >= 28 && avgAge <= 46) finances -= 5; // 育儿与赡养开支压力期
       else if (avgAge >= 58) finances += 7; // 退休养老金相对稳当
       if (hasRichTag) finances += 8; // 经济底子厚实
+      const children = Array.isArray(m.children) ? m.children : [];
+      const childCount = children.length;
+      const hasInfant = children.some(c => this.getChildAgeMonths(c) < 12);
       if (hasPregnant) finances -= 8; // 产检与育儿准备开支
+      if (childCount > 0) finances -= Math.min(14, childCount * (hasRichTag ? 2 : 4)); // 育儿开支（有钱可缓释）
       finances += (boosts.finances || 0);
       finances = clamp(Math.round(finances), 15, 100);
 
@@ -2315,6 +2352,7 @@
       if (finances < 45) intimacy -= 8;
       if (hasYouthTag) intimacy += 5; // 保养得当精力状态佳
       if (hasPregnant) intimacy -= 6; // 孕期偏重休养与温和陪伴
+      if (hasInfant) intimacy -= 4; // 照看周岁内幼宝略显忙碌
       intimacy += (boosts.intimacy || 0);
       intimacy = clamp(Math.round(intimacy), 15, 100);
 
@@ -2328,6 +2366,7 @@
       if ((a.isRareOccupation && !a.careerResetDone) || (b.isRareOccupation && !b.careerResetDone)) rhythm -= 7;
       if ((m.monthsMarried || 0) >= 6) rhythm += 6;
       if (hasPregnant) rhythm += 5; // 共同迎接新生命更顾家
+      if (childCount > 0) rhythm += Math.min(12, childCount * 4); // 孩子带来温暖家庭烟火气
       rhythm += (boosts.rhythm || 0);
       rhythm = clamp(Math.round(rhythm), 15, 100);
 
@@ -2406,12 +2445,18 @@
       return (cn[nextN] || nextN) + '婚';
     }
 
+    getPropCost(prop) {
+      if (!prop) return 0;
+      return this.hasStaff('stylist_chen') ? Math.round(prop.cost * 0.85) : prop.cost;
+    }
+
     buyShopProp(propId) {
       const prop = (window.GAME_CONFIG.SHOP_PROPS || []).find(p => p.id === propId);
       if (!prop) return { ok: false, msg: '未找到该道具' };
-      if (this.state.money < prop.cost) return { ok: false, msg: `资金不足，需要 ¥${prop.cost}` };
-      this.state.money -= prop.cost;
-      this.state.stats.totalExpense += prop.cost;
+      const finalCost = this.getPropCost(prop);
+      if (this.state.money < finalCost) return { ok: false, msg: `资金不足，需要 ¥${finalCost}` };
+      this.state.money -= finalCost;
+      this.state.stats.totalExpense += finalCost;
       this.state.inventory = this.state.inventory || {};
       this.state.inventory[propId] = (this.state.inventory[propId] || 0) + 1;
       this.saveGame();
@@ -2478,7 +2523,9 @@
           ch.willingness = clamp((ch.willingness || 60) + 18, 0, 100);
           ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 4, 0, 12);
           needPortraitRefresh = true;
-          this.changeReputation({ conscience: 5, reliable: 3 }, `用体面转行推荐信帮扶${ch.name}开启新生活`);
+          const ajieBonus = this.hasStaff('outreach_ajie');
+          if (ajieBonus) ch.willingness = clamp((ch.willingness || 60) + 10, 0, 100);
+          this.changeReputation({ conscience: 5 + (ajieBonus ? 3 : 0), reliable: 3 + (ajieBonus ? 2 : 0) }, `用体面转行推荐信帮扶${ch.name}开启新生活`);
           effectDesc = `成功帮扶转行为「${ch.job}」，信任 +25、意愿 +18，红娘口碑大涨！`;
         } else {
           ch.trust = clamp((ch.trust || 50) + 12, 0, 100);
@@ -2519,6 +2566,7 @@
       this.state.archivedStats.totalSatisfactionSum += (m.satisfaction || 0);
       if (m.warmedSuccess) this.state.archivedStats.warmedCount += 1;
       if (m.male && m.female && m.male.gender === m.female.gender) this.state.archivedStats.sameSexCount += 1;
+      this.state.archivedStats.totalChildren = (this.state.archivedStats.totalChildren || 0) + (Array.isArray(m.children) ? m.children.length : 0);
 
       this.state.marriages.splice(idx, 1);
       this.addHandbook('家庭归档', `${m.male.name}与${m.female.name}的婚后档案已正式封存归档（封存时满意度 ${m.satisfaction}/100），后续仅保留累计统计。`);
@@ -2543,7 +2591,8 @@
         this.changeReputation({ conscience: 2, reliable: 1 }, `体面劝离长期不和的${m.male.name}与${m.female.name}，及时止损`);
         repMsg = '双方本就过得煎熬，好聚好散反倒赢得街坊认可（良心+2、靠谱+1）';
       } else if (m.satisfaction >= 65) {
-        this.changeReputation({ conscience: -4, reliable: -3 }, `劝离感情尚可的${m.male.name}与${m.female.name}引发街坊议论`);
+        const medSoft = this.hasStaff('mediator_li') ? 2 : 0;
+        this.changeReputation({ conscience: -4 + medSoft, reliable: -3 + (medSoft ? 1 : 0) }, `劝离感情尚可的${m.male.name}与${m.female.name}引发街坊议论`);
         repMsg = '街坊议论原本日子过得还行却被劝离（良心-4、靠谱-3）';
       } else {
         this.changeReputation({ conscience: -1 }, `协助${m.male.name}与${m.female.name}协议离婚重新开始`);
@@ -2571,6 +2620,10 @@
         ch.trust = clamp((person.trust || 55) + 4, 40, 90);
         ch.willingness = clamp((person.willingness || 60), 40, 88);
         ch.knownMainTrait = true;
+        if (Array.isArray(m.children) && m.children.length > 0) {
+          ch.hasKids = true;
+          ch.childrenCount = (ch.childrenCount || 0) + m.children.length;
+        }
         ch.source = '劝离重返会员库';
         window.PortraitEngine.resolveLook(ch);
         this.state.members.unshift(ch);
@@ -2586,6 +2639,125 @@
         msg: `${m.male.name} 与 ${m.female.name} 已协议离婚并重新回到会员库！${repMsg}`,
         spouses: returned
       };
+    }
+
+    // ====================== 婚后生子（支持多胎） ======================
+    getChildAgeMonths(child) {
+      if (!child) return 0;
+      const y = this.state.year || 1;
+      const mo = this.state.month || 1;
+      return Math.max(0, (y - (child.birthYear || y)) * 12 + (mo - (child.birthMonth || mo)));
+    }
+
+    formatChildAge(months) {
+      if (months <= 0) return '刚满月';
+      if (months < 12) return `${months}个月`;
+      return `${Math.floor(months / 12)}岁`;
+    }
+
+    getCoupleChildrenText(m) {
+      const list = (m && Array.isArray(m.children)) ? m.children : [];
+      if (list.length === 0) return '暂无子女';
+      const hasBoy = list.some(c => c.gender === 'm');
+      const hasGirl = list.some(c => c.gender === 'f');
+      if (list.length === 1) {
+        const c = list[0];
+        return `1 孩（${c.nickname} · ${c.gender === 'm' ? '男宝' : '女宝'} · ${this.formatChildAge(this.getChildAgeMonths(c))}）`;
+      }
+      if (list.length === 2 && hasBoy && hasGirl) {
+        return `儿女双全（${list.map(c => c.nickname).join('、')}）`;
+      }
+      return `${list.length} 孩之家（${list.map(c => c.nickname).join('、')}）`;
+    }
+
+    tryCoupleBirth(m) {
+      if (!m || !m.male || !m.female) return null;
+      if (m.male.gender === m.female.gender) return null;
+      const wife = m.female.gender === 'F' ? m.female : m.male;
+      const husband = wife === m.female ? m.male : m.female;
+      if ((wife.age || 0) < 18 || (husband.age || 0) < 18) return null;
+
+      m.children = Array.isArray(m.children) ? m.children : [];
+      if (m.children.length >= 4) return null;
+
+      const isPrePreg = Boolean(wife.isUnmarriedPregnant && m.children.length === 0);
+      if (!isPrePreg && (wife.age || 30) > 45) return null;
+
+      // 多胎冷却：距上一胎至少 13 个月
+      if (m.children.length > 0) {
+        const last = m.children[m.children.length - 1];
+        if (this.getChildAgeMonths(last) < 13) return null;
+      }
+
+      let shouldBirth = false;
+      if (isPrePreg) {
+        if ((m.monthsMarried || 0) >= 4) shouldBirth = true;
+        else if ((m.monthsMarried || 0) >= 2 && Math.random() < 0.65) shouldBirth = true;
+      } else {
+        if ((m.monthsMarried || 0) < 9) return null;
+        let p = wife.age <= 35 ? 0.14 : (wife.age <= 40 ? 0.07 : 0.03);
+        if ((m.satisfaction || 60) >= 70) p += 0.05;
+        else if ((m.satisfaction || 60) < 45) p *= 0.25;
+        p *= Math.max(0.25, 1 - 0.18 * m.children.length);
+        shouldBirth = Math.random() < p;
+      }
+
+      if (!shouldBirth) return null;
+
+      const nickPool = ['汤圆', '安安', '乐乐', '团团', '糯米', '康康', '果果', '星辰', '晴晴', '沐沐', '豆包', '暖暖'];
+      const used = new Set(m.children.map(c => c.nickname));
+      const avail = nickPool.filter(n => !used.has(n));
+      const nickname = pick(avail.length ? avail : nickPool);
+      const child = {
+        id: 'kid_' + (this.uid++),
+        gender: Math.random() < 0.5 ? 'm' : 'f',
+        nickname,
+        birthYear: this.state.year,
+        birthMonth: this.state.month,
+        birthDay: this.state.dayOfMonth || 1,
+        fromPreMarriage: isPrePreg,
+        gifted: false
+      };
+      m.children.push(child);
+      if (isPrePreg) wife.isUnmarriedPregnant = false;
+
+      this.state.stats.births = (this.state.stats.births || 0) + 1;
+      const nth = m.children.length;
+      const nthLabel = nth === 1 ? '头胎' : (nth === 2 ? '二胎' : (nth === 3 ? '三胎' : '四胎'));
+      const gLabel = child.gender === 'm' ? '大胖小子' : '贴心小棉袄';
+      this.changeReputation({ conscience: 1, reliable: 1 }, `${m.male.name}与${m.female.name}喜得${nthLabel}「${nickname}」`);
+      this.state.headline = `【添丁之喜】${m.male.name}与${m.female.name}喜迎${nthLabel}${gLabel}，乳名「${nickname}」，街坊纷纷道喜！`;
+      this.addHandbook('添丁之喜', `${m.male.name}与${m.female.name}迎来第 ${nth} 个宝宝「${nickname}」（${child.gender === 'm' ? '男宝' : '女宝'}），全家喜气洋洋！`);
+      this.emit('toast', { type: 'gold', text: `添丁之喜！${m.male.name} & ${m.female.name} 喜得${nthLabel}「${nickname}」（${child.gender === 'm' ? '男宝' : '女宝'}）！` });
+
+      const hasBoy = m.children.some(c => c.gender === 'm');
+      const hasGirl = m.children.some(c => c.gender === 'f');
+      if (m.children.length >= 2 && hasBoy && hasGirl) {
+        this.unlockAchievement('both_boy_girl', '儿女双全', '见证一对促成的夫妻喜获一儿一女凑成「好」字');
+      }
+      if (m.children.length >= 3) {
+        this.unlockAchievement('big_family', '人丁兴旺', '见证一对促成的夫妻育有 3 个及以上宝宝，满堂欢声笑语');
+      }
+      return child;
+    }
+
+    sendBabyGift(marriageId) {
+      const m = this.state.marriages.find(x => x.id === marriageId);
+      if (!m || !Array.isArray(m.children) || m.children.length === 0) {
+        return { ok: false, msg: '该家庭暂无可祝贺的新生宝宝' };
+      }
+      const ungifted = m.children.find(c => !c.gifted);
+      if (!ungifted) return { ok: false, msg: '已为该家庭所有宝宝送过满月贺礼啦' };
+      const cost = 60;
+      if (this.state.money < cost) return { ok: false, msg: `资金不足 ¥${cost}` };
+      this.state.money -= cost;
+      this.state.stats.totalExpense += cost;
+      ungifted.gifted = true;
+      m.satisfaction = clamp((m.satisfaction || 60) + 6, 0, 100);
+      this.changeReputation({ conscience: 2, reliable: 1 }, `给${m.male.name}家宝宝「${ungifted.nickname}」送满月贺礼`);
+      this.addHandbook('满月贺喜', `提着红鸡蛋与小银锁给 ${m.male.name} & ${m.female.name} 的宝宝「${ungifted.nickname}」送去满月贺礼（-¥60），夫妻俩感动不已！`);
+      this.saveGame();
+      return { ok: true, msg: `已为宝宝「${ungifted.nickname}」送上满月贺礼（-¥60，满意度+6、良心+2）！` };
     }
 
     revisitCouple(marriageId, mode = 'phone') {
@@ -2642,7 +2814,7 @@
       const before = this.computeMarriageDimensions(m);
       const isWeakest = before.weakestKey === dimKey;
       m.revisitBoosts = m.revisitBoosts || {};
-      const addVal = isWeakest ? 14 : 9;
+      const addVal = (isWeakest ? 14 : 9) + (this.hasStaff('mediator_li') ? 4 : 0);
       m.revisitBoosts[dimKey] = clamp((m.revisitBoosts[dimKey] || 0) + addVal, 0, 40);
       const satGain = isWeakest ? 9 : 5;
       m.satisfaction = clamp(m.satisfaction + satGain, 0, 100);
@@ -2727,10 +2899,122 @@
       this.state.money -= role.hireCost;
       this.state.stats.totalExpense += role.hireCost;
       this.state.staff.push(roleId);
+      if (this.state.staff.length >= 4) {
+        this.unlockAchievement('dream_team', '红线梦之队', '同时聘用 4 位及以上专业助手协同经营红线事务所');
+      }
       this.addHandbook('招兵买马', `聘请了「${role.name}」加入红线事务所团队！`);
       this.saveGame();
       this.emit('staff_hired', role);
       return { ok: true, role };
+    }
+
+    hasStaff(roleId) {
+      return Boolean(this.state && Array.isArray(this.state.staff) && this.state.staff.includes(roleId));
+    }
+
+    fireStaff(roleId) {
+      const idx = this.state.staff.indexOf(roleId);
+      if (idx === -1) return { ok: false, msg: '该助手当前未在职' };
+      const role = window.GAME_CONFIG.STAFF_ROLES.find(r => r.id === roleId);
+      this.state.staff.splice(idx, 1);
+      this.addHandbook('团队调整', `与「${role ? role.name : roleId}」结算完当期合作，已体面离岗。`);
+      this.saveGame();
+      this.emit('staff_fired', role || { id: roleId });
+      return { ok: true, role, msg: `已解雇「${role ? role.name : roleId}」，次月起不再扣发其月薪` };
+    }
+
+    togglePausedOrders(forceVal) {
+      const next = typeof forceVal === 'boolean' ? forceVal : !this.state.pausedOrders;
+      this.state.pausedOrders = next;
+      if (next) {
+        this.state.headline = '【门店公告】红线事务所暂挂「暂停接单」牌，这段时间专心服务好在库老会员！';
+      } else {
+        this.state.headline = '【门店公告】红线事务所恢复正常营业接单，欢迎临江县单身街坊登门问姻缘！';
+      }
+      this.saveGame();
+      this.emit('paused_orders_changed', { pausedOrders: next });
+      return {
+        ok: true,
+        pausedOrders: next,
+        msg: next ? '已开启「暂停接单」：暂停自动上门新客与招新活动，专心服务现有会员' : '已恢复「营业接单中」：新客上门与招新活动恢复正常'
+      };
+    }
+
+    refundMember(charId, mode = 'full') {
+      const idx = this.state.members.findIndex(m => m.id === charId);
+      if (idx === -1) return { ok: false, msg: '未找到该在库单身会员' };
+      const ch = this.state.members[idx];
+      const baseFee = (typeof ch.paidRegFee === 'number' && ch.paidRegFee > 0) ? ch.paidRegFee : (this.state.regFee || 99);
+      const isFull = mode === 'full';
+      const refundAmt = isFull ? baseFee : Math.round(baseFee * 0.6);
+
+      if (this.state.money < refundAmt) {
+        return { ok: false, msg: `店内现金不足（需退 ¥${refundAmt}，当前余额 ¥${this.state.money}），暂无法办理退费` };
+      }
+
+      this.state.money -= refundAmt;
+      this.state.stats.totalExpense += refundAmt;
+      this.state.stats.refunds = (this.state.stats.refunds || 0) + 1;
+      if (isFull) this.state.stats.fullRefunds = (this.state.stats.fullRefunds || 0) + 1;
+      this.state.stats.refundAmount = (this.state.stats.refundAmount || 0) + refundAmt;
+
+      this.state.members.splice(idx, 1);
+
+      // 清理牵线选中槽位与 pairBonds，防止残留悬空引用
+      Object.keys(this.state.pairBonds || {}).forEach((k) => {
+        if (k.startsWith(ch.id + '|') || k.endsWith('|' + ch.id)) delete this.state.pairBonds[k];
+      });
+      if (this.state.selectedMaleId === ch.id) {
+        const nextM = this.state.members.find(m => m.status === 'single' && m.gender === 'M');
+        this.state.selectedMaleId = nextM ? nextM.id : null;
+      }
+      if (this.state.selectedFemaleId === ch.id) {
+        const nextF = this.state.members.find(m => m.status === 'single' && m.gender === 'F');
+        this.state.selectedFemaleId = nextF ? nextF.id : null;
+      }
+
+      if (isFull) {
+        this.changeReputation({ conscience: 3, reliable: 2 }, `全额体面退还${ch.name}建档费 ¥${refundAmt}`);
+        this.addHandbook('体面退费', `为 ${ch.name} 办理了全额退费退会（退 ¥${refundAmt}），对方连声道谢夸店里敞亮（良心+3、靠谱+2）。`);
+        if (this.state.stats.fullRefunds >= 2) {
+          this.unlockAchievement('fair_refund', '体面退费良商', '累计完成 2 次及以上全额体面退费，赢得临江县街坊好口碑');
+        }
+      } else {
+        this.changeReputation({ reliable: -1 }, `与${ch.name}协商折算退费 ¥${refundAmt}`);
+        this.addHandbook('协商退费', `与 ${ch.name} 协商扣除建档工本后折算退费 60%（退 ¥${refundAmt}），和平退会（靠谱-1）。`);
+      }
+
+      this.saveGame();
+      this.emit('member_refunded', { char: ch, mode, refundAmt });
+      return {
+        ok: true,
+        mode,
+        refundAmt,
+        charName: ch.name,
+        msg: isFull
+          ? `已为 ${ch.name} 全额体面退费 ¥${refundAmt}（良心+3、靠谱+2）`
+          : `已为 ${ch.name} 协商折算退费 ¥${refundAmt}（60%，靠谱-1）`
+      };
+    }
+
+    getMonthlyCashflowSummary() {
+      const s = this.state;
+      const tierObj = window.GAME_CONFIG.SHOP_TIERS[(s.shopTier || 1) - 1] || { rent: 800 };
+      let staffWages = 0;
+      (s.staff || []).forEach((sid) => {
+        const role = window.GAME_CONFIG.STAFF_ROLES.find(r => r.id === sid);
+        if (role) staffWages += role.salary;
+      });
+      return {
+        rent: tierObj.rent,
+        staffWages,
+        staffCount: (s.staff || []).length,
+        totalMonthlyFixed: tierObj.rent + staffWages,
+        totalIncome: s.stats.totalIncome || 0,
+        totalExpense: s.stats.totalExpense || 0,
+        refunds: s.stats.refunds || 0,
+        refundAmount: s.stats.refundAmount || 0
+      };
     }
 
     signAlliance(allyId) {
@@ -2750,6 +3034,9 @@
     }
 
     hostActivity(actId) {
+      if (this.state.pausedOrders) {
+        return { ok: false, paused: true, msg: '当前店铺处于「暂停接单」状态，请先点击恢复接单后再办招新活动' };
+      }
       const act = window.GAME_CONFIG.ACTIVITIES.find(a => a.id === actId);
       if (!act) return { ok: false, msg: '活动不存在' };
       if (this.state.level < act.reqLevel) return { ok: false, msg: `需红娘等级 Lv.${act.reqLevel}` };

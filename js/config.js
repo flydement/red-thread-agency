@@ -1034,9 +1034,15 @@ window.GAME_CONFIG = {
   ],
 
   STAFF_ROLES: [
-    { id: 'receptionist', name: '伶俐前台小妹', salary: 1600, hireCost: 800,  reqShop: 2, desc: '红娘外出时自动留住并登记普通上门客，不再跑单掉口碑！' },
-    { id: 'jr_matchmaker', name: '助理红娘阿芳', salary: 2800, hireCost: 1500, reqShop: 2, desc: '每周自动回访安抚会员耐心+4，约会成功率额外+5%。' },
-    { id: 'planner',      name: '活动策划小陈', salary: 3200, hireCost: 1800, reqShop: 3, desc: '举办专场联谊活动费用立减25%，引流人数与排面提升。' }
+    { id: 'front_sweet',    name: '前台接待 · 周小甜', salary: 1200, hireCost: 600,  reqShop: 1, specialty: '温和接待', desc: '上门客与新会员初始耐心+8、信任+5，显著降低会员流失与退费倾向。' },
+    { id: 'archivist_zhao', name: '档案梳理员 · 老赵头', salary: 1500, hireCost: 750,  reqShop: 1, specialty: '档案摸底', desc: '新会员入库即自动摸清主要性格，整理档案更省心、深聊破冰更快。' },
+    { id: 'stylist_chen',   name: '妆造顾问 · 陈可馨', salary: 1900, hireCost: 950,  reqShop: 1, specialty: '形象道具', desc: '红娘道具铺全场85折（省15%），并让「保养好/显年轻」会员眼缘额外+3。' },
+    { id: 'mediator_li',    name: '情感调解师 · 李素华', salary: 2200, hireCost: 1100, reqShop: 1, specialty: '婚后调解', desc: '真心话调解与婚后回访建议效果额外+4，体面劝离时减少口碑波动。' },
+    { id: 'receptionist',   name: '伶俐前台小妹',     salary: 1600, hireCost: 800,  reqShop: 2, specialty: '防跑单',   desc: '红娘外出时自动留住并登记普通上门客，不再跑单掉口碑！' },
+    { id: 'outreach_ajie',  name: '夜市外联 · 阿杰',   salary: 1800, hireCost: 900,  reqShop: 2, specialty: '夜场外联', desc: '熟悉夜市/夜店/KTV等片区，使用「体面转行推荐信」额外提升口碑与意愿。' },
+    { id: 'promoter_wang',  name: '口碑推广 · 王大鹏', salary: 2400, hireCost: 1200, reqShop: 2, specialty: '口碑增收', desc: '急单委托赏金额外+15%，红娘连击喜钱每单再加 ¥120！' },
+    { id: 'jr_matchmaker',  name: '助理红娘阿芳',     salary: 2800, hireCost: 1500, reqShop: 2, specialty: '安抚回访', desc: '每周自动回访安抚会员耐心+4，约会成功率额外+5%。' },
+    { id: 'planner',        name: '活动策划小陈',     salary: 3200, hireCost: 1800, reqShop: 3, specialty: '活动降本', desc: '举办专场联谊活动费用立减25%，引流人数与排面提升。' }
   ],
 
   SHOP_PROPS: [
