@@ -2163,3 +2163,95 @@ input {
   font-size: 13px;
   color: var(--accent-red);
 }
+
+/* === v12 Overhead Spouse Patience Badge & Counseling Panel === */
+.married-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-top: 6px;
+}
+.spouse-patience-badge {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  background: #fffdf8;
+  border: 1px solid rgba(45, 120, 90, 0.35);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
+}
+.spouse-patience-badge.is-tired {
+  background: #fff9eb;
+  border-color: rgba(196, 138, 32, 0.48);
+}
+.spouse-patience-badge.is-weary {
+  background: #fff2df;
+  border-color: rgba(217, 119, 6, 0.65);
+}
+.spouse-patience-badge.is-limit {
+  background: #ffe9e8;
+  border-color: rgba(184, 37, 42, 0.85);
+}
+@keyframes patienceLimitPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(184, 37, 42, 0.55); }
+  70%  { box-shadow: 0 0 0 7px rgba(184, 37, 42, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(184, 37, 42, 0); }
+}
+.spouse-patience-badge.is-pulse {
+  animation: patienceLimitPulse 1.6s infinite;
+}
+.spouse-patience-panel {
+  padding: 9px 11px;
+  margin: 6px 0 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(45, 120, 90, 0.25);
+}
+.spouse-patience-panel.is-weary {
+  border-color: rgba(217, 119, 6, 0.42);
+  background: rgba(255, 250, 240, 0.96);
+}
+.spouse-patience-panel.is-limit {
+  border-color: rgba(184, 37, 42, 0.50);
+  background: rgba(255, 243, 242, 0.96);
+}
+.spouse-patience-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+.patience-tier-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(45, 120, 90, 0.12);
+  color: var(--accent-jade);
+}
+.patience-tier-tag.is-tired {
+  background: rgba(196, 138, 32, 0.14);
+  color: #8a5a08;
+}
+.patience-tier-tag.is-weary {
+  background: rgba(217, 119, 6, 0.16);
+  color: #a85507;
+}
+.patience-tier-tag.is-limit {
+  background: rgba(184, 37, 42, 0.16);
+  color: var(--accent-red);
+}

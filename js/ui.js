@@ -1611,20 +1611,43 @@
                 <button type="button" class="btn-subtle btn-batch-mini" id="btnBatchInvert">反选</button>
                 <button type="button" class="btn-subtle btn-batch-mini" id="btnBatchClear" ${selCount === 0 ? 'disabled' : ''}>清空选择</button>
               </div>
-              <div class="marriage-batch-actions">
-                <button type="button" class="btn-subtle btn-batch-act" id="btnBatchPhoneRevisit" ${selCount === 0 ? 'disabled' : ''}>
-                  📞 批量电话回访 (免费)
-                </button>
-                <button type="button" class="btn-primary btn-batch-act" id="btnBatchVisitRevisit" ${selCount === 0 ? 'disabled' : ''}>
-                  🧺 批量上门回访 (-¥${(selCount * 30).toLocaleString()})
-                </button>
-                <button type="button" class="btn-subtle btn-salon btn-batch-act" id="btnBatchSalon" ${selCount === 0 ? 'disabled' : ''}>
-                  💫 批量默契沙龙 (-¥${(selCount * 80).toLocaleString()})
-                </button>
-                <button type="button" class="btn-archive-subtle btn-batch-act" id="btnBatchArchive" ${selCount === 0 ? 'disabled' : ''}>
-                  📦 批量归档 (${selCount})
-                </button>
-              </div>
+              ${(() => {
+                const selList = s.marriages.filter(x => this.selectedMarriageIds.includes(x.id));
+                const anniCost = selList.reduce((sum, x) => sum + (x.forced ? 380 : 200), 0);
+                const babyElig = selList.filter(x => Array.isArray(x.children) && x.children.some(c => !c.gifted)).length;
+                const secElig = selList.filter(x => window.GameEngine.getPendingMarriageSecrets && window.GameEngine.getPendingMarriageSecrets(x).length > 0).length;
+                return `
+                  <div class="marriage-batch-actions">
+                    <button type="button" class="btn-subtle btn-batch-act" id="btnBatchAnniversary" ${selCount === 0 ? 'disabled' : ''} title="为所选夫妻统一安排纪念日小聚（满意度+9、契合+2、双方忍耐+5）">
+                      🎉 批量纪念日 (-¥${anniCost.toLocaleString()})
+                    </button>
+                    <button type="button" class="btn-subtle btn-batch-act" id="btnBatchHeartTalk" ${selCount === 0 ? 'disabled' : ''} title="需红娘眼力≥26，免费为所选未调解家庭主持真心话（满意度+11、契合+3、忍耐+8）">
+                      💬 批量真心话 (免费)
+                    </button>
+                    <button type="button" class="btn-subtle btn-batch-act" id="btnBatchCounselPatience" ${selCount === 0 ? 'disabled' : ''} title="免费为所选伴侣开解婚姻忍耐度（各+14）">
+                      🌸 批量开解忍耐度 (免费)
+                    </button>
+                    <button type="button" class="btn-subtle btn-batch-act" id="btnBatchResolveSecrets" ${secElig === 0 ? 'disabled' : ''} title="免费批量倾听并化解所选家庭的未解心事">
+                      🔓 批量解心事 (${secElig})
+                    </button>
+                    <button type="button" class="btn-subtle btn-batch-act" id="btnBatchBabyGift" ${babyElig === 0 ? 'disabled' : ''} title="为所选有新生宝宝的家庭送上满月贺礼（-¥60/户）">
+                      🎁 批量送满月礼 (${babyElig > 0 ? '-¥' + (babyElig * 60) : '0'})
+                    </button>
+                    <button type="button" class="btn-subtle btn-batch-act" id="btnBatchPhoneRevisit" ${selCount === 0 ? 'disabled' : ''}>
+                      📞 批量电话回访 (免费)
+                    </button>
+                    <button type="button" class="btn-primary btn-batch-act" id="btnBatchVisitRevisit" ${selCount === 0 ? 'disabled' : ''}>
+                      🧺 批量上门回访 (-¥${(selCount * 30).toLocaleString()})
+                    </button>
+                    <button type="button" class="btn-subtle btn-salon btn-batch-act" id="btnBatchSalon" ${selCount === 0 ? 'disabled' : ''}>
+                      💫 批量默契沙龙 (-¥${(selCount * 80).toLocaleString()})
+                    </button>
+                    <button type="button" class="btn-archive-subtle btn-batch-act" id="btnBatchArchive" ${selCount === 0 ? 'disabled' : ''}>
+                      📦 批量归档 (${selCount})
+                    </button>
+                  </div>
+                `;
+              })()}
             </div>
           `;
         })() : ''}
@@ -1662,8 +1685,25 @@
                   <label class="marriage-check-wrap" title="勾选以进行批量归档、批量回访或默契沙龙">
                     <input type="checkbox" class="marriage-batch-cb" data-marriage-check="${m.id}" ${isSelected ? 'checked' : ''} aria-label="勾选 ${m.male.name} 与 ${m.female.name}">
                   </label>
-                  <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;" data-profile-married="${m.id}:male" title="点击与 ${m.male.name} 谈心/查看资料">${window.PortraitEngine.renderPortraitSVG(m.male, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
-                  <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;" data-profile-married="${m.id}:female" title="点击与 ${m.female.name} 谈心/查看资料">${window.PortraitEngine.renderPortraitSVG(m.female, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                  ${(() => {
+                    const spPat = window.GameEngine.ensureMarriagePatience ? window.GameEngine.ensureMarriagePatience(m) : { male: 75, female: 75 };
+                    const stM = window.GameEngine.getSpousePatienceStatus
+                      ? window.GameEngine.getSpousePatienceStatus(spPat.male, m.spouseGrievance && m.spouseGrievance.male)
+                      : { value: 75, tier: 'calm', icon: '😊', label: '安心包容', pulse: false, reason: '' };
+                    const stF = window.GameEngine.getSpousePatienceStatus
+                      ? window.GameEngine.getSpousePatienceStatus(spPat.female, m.spouseGrievance && m.spouseGrievance.female)
+                      : { value: 75, tier: 'calm', icon: '😊', label: '安心包容', pulse: false, reason: '' };
+                    return `
+                      <div class="married-avatar-wrap" data-profile-married="${m.id}:male" title="${this.escapeAttr(`${m.male.name} · 婚姻忍耐度 ${stM.value}/100（${stM.label}）· ${stM.reason} · 点击谈心开解`)}">
+                        <span class="spouse-patience-badge is-${stM.tier} ${stM.pulse ? 'is-pulse' : ''}" aria-label="${m.male.name}忍耐度${stM.value}">${stM.icon}</span>
+                        <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;">${window.PortraitEngine.renderPortraitSVG(m.male, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                      </div>
+                      <div class="married-avatar-wrap" data-profile-married="${m.id}:female" title="${this.escapeAttr(`${m.female.name} · 婚姻忍耐度 ${stF.value}/100（${stF.label}）· ${stF.reason} · 点击谈心开解`)}">
+                        <span class="spouse-patience-badge is-${stF.tier} ${stF.pulse ? 'is-pulse' : ''}" aria-label="${m.female.name}忍耐度${stF.value}">${stF.icon}</span>
+                        <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;">${window.PortraitEngine.renderPortraitSVG(m.female, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                      </div>
+                    `;
+                  })()}
                   <div>
                     <p class="item-title">
                       <button type="button" class="clickable-spouse-name" data-profile-married="${m.id}:male" title="点击与 ${m.male.name} 谈心/解心事">${m.male.name}</button>
@@ -1837,6 +1877,23 @@
           this.renderMarriagesAndRep();
         });
       }
+
+      const bindSimpleBatch = (id, fn, sound = 'match', tone = 'gold') => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('click', () => {
+          const res = fn();
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? sound : 'warn');
+          this.toast(res.msg, res.ok ? tone : 'warn');
+          if (res.ok) this.selectedMarriageIds = [];
+          this.renderAll();
+        });
+      };
+      bindSimpleBatch('btnBatchAnniversary', () => window.GameEngine.batchAnniversaryMarriages(this.selectedMarriageIds), 'match', 'gold');
+      bindSimpleBatch('btnBatchHeartTalk', () => window.GameEngine.batchHeartTalkMarriages(this.selectedMarriageIds), 'tea', 'jade');
+      bindSimpleBatch('btnBatchCounselPatience', () => window.GameEngine.batchCounselPatienceMarriages(this.selectedMarriageIds), 'tea', 'jade');
+      bindSimpleBatch('btnBatchResolveSecrets', () => window.GameEngine.batchResolveSecretsMarriages(this.selectedMarriageIds), 'match', 'gold');
+      bindSimpleBatch('btnBatchBabyGift', () => window.GameEngine.batchSendBabyGiftMarriages(this.selectedMarriageIds), 'match', 'gold');
 
       const batchPhoneBtn = document.getElementById('btnBatchPhoneRevisit');
       if (batchPhoneBtn) {
@@ -2434,11 +2491,36 @@
           const risk = window.GameEngine.getMarriageRiskProfile ? window.GameEngine.getMarriageRiskProfile(marriedRec) : { compatibility: 60, label: '磨合中' };
           const ymKey = `${s.year}-${s.month}`;
           const chattedThisMonth = ch.lastMarriedChat === ymKey;
+          const rKey = marriedRole === 'male' ? 'male' : 'female';
+          const spPat = window.GameEngine.ensureMarriagePatience ? window.GameEngine.ensureMarriagePatience(marriedRec) : { male: 75, female: 75 };
+          const patVal = spPat[rKey];
+          const patSt = window.GameEngine.getSpousePatienceStatus
+            ? window.GameEngine.getSpousePatienceStatus(patVal, marriedRec.spouseGrievance && marriedRec.spouseGrievance[rKey])
+            : { value: patVal, tier: 'calm', icon: '😊', label: '安心包容', reason: '' };
+          const listenedThisMonth = marriedRec[`lastCounsel_${rKey}`] === ymKey;
+          const treatedThisMonth = marriedRec[`lastTreat_${rKey}`] === ymKey;
           return `
             <div class="married-chat-box">
               <div class="married-chat-head">
-                <strong>💬 婚后谈心与未解心事疏导</strong>
+                <strong>💬 婚后谈心、情绪开解与心事疏导</strong>
                 <span class="item-desc" style="margin:0;">伴侣：${marriedPartner ? marriedPartner.name : '配偶'} · 满意度 <strong>${marriedRec.satisfaction}/100</strong> · 契合度 <strong>${risk.compatibility}</strong>（${risk.label}）</span>
+              </div>
+              <div class="spouse-patience-panel is-${patSt.tier}">
+                <div class="spouse-patience-top">
+                  <span>${patSt.icon} <strong>${ch.name} 对这段婚姻的忍耐度：${patVal}/100</strong> <span class="patience-tier-tag is-${patSt.tier}">${patSt.label}</span></span>
+                </div>
+                <div class="bar-track" style="margin:5px 0 6px;">
+                  <div class="bar-fill ${patVal >= 75 ? 'jade' : (patVal >= 45 ? 'gold' : '')}" style="width:${patVal}%"></div>
+                </div>
+                <p class="item-desc" style="margin:0 0 8px;">当前心声：${this.escapeAttr(patSt.reason)}</p>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-subtle" data-counsel-married="listen" ${listenedThisMonth ? 'disabled' : ''}>
+                    ${listenedThisMonth ? '✓ 本月已免费倾听开解' : '💬 倾听委屈·耐心开解 (免费 · 忍耐+14)'}
+                  </button>
+                  <button type="button" class="btn-primary" data-counsel-married="treat" ${treatedThisMonth ? 'disabled' : ''}>
+                    ${treatedThisMonth ? '✓ 本月已安排减压约会' : '🍵 安排减压约会 / 请吃喜欢的 (-¥40 · 忍耐+28)'}
+                  </button>
+                </div>
               </div>
               ${selfPendingSecrets.length > 0 ? `
                 <div class="married-secret-list">
@@ -2527,6 +2609,19 @@
       if (closeBtn) closeBtn.addEventListener('click', () => this.closeModal());
 
       if (isMarried && marriedRec) {
+        document.querySelectorAll('[data-counsel-married]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.counselMarried;
+            const res = window.GameEngine.counselMarriedSpouse(marriedRec.id, marriedRole, mode);
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'match' : 'warn');
+            this.toast(res.msg, res.ok ? 'gold' : 'warn');
+            this.renderAll();
+            if (res.ok) {
+              this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
+            }
+          });
+        });
+
         document.querySelectorAll('[data-resolve-msecret]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const mode = btn.dataset.resolveMsecret;

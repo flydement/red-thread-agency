@@ -464,7 +464,13 @@ window.GAME_CONFIG = {
     { id: 'cinema_date', name: '临江影城看片', cost: 120, baseBonus: 6, prefTraits: ['romantic', 'gentle', 'narcissist'],         desc: '灯光一暗气氛升温，浪漫派的心头好' },
     { id: 'banquet_room',name: '老字号包厢饭局',cost: 280,baseBonus: 8, prefTraits: ['snob', 'mama', 'generous'],                desc: '排面拉满，适合看重家境和长辈意见的组合' },
     { id: 'teahouse_date',name: '古榕茶社听评书',cost: 65, baseBonus: 5, prefTraits: ['gentle', 'pragmatic', 'independent', 'honest'], desc: '竹影茶香不喧闹，细雨天尤佳，文艺与银发最青睐' },
-    { id: 'bookstore_date',name: '文昌旧书店淘书',cost: 20,baseBonus: 3, prefTraits: ['romantic', 'gentle', 'independent', 'stingy'], desc: '花小钱挑一本旧书互赠，慢热文青一秒破冰' }
+    { id: 'bookstore_date',name: '文昌旧书店淘书',cost: 20,baseBonus: 3, prefTraits: ['romantic', 'gentle', 'independent', 'stingy'], desc: '花小钱挑一本旧书互赠，慢热文青一秒破冰' },
+    { id: 'ancient_bookfair', name: '古镇书市淘旧藏', cost: 25, baseBonus: 4, prefTraits: ['romantic', 'gentle', 'independent', 'stingy'], desc: '青石巷口逛旧书摊、挑明信片，慢热文艺青年极易同频' },
+    { id: 'riverside_cycling', name: '滨江骑行道吹风', cost: 15, baseBonus: 4, prefTraits: ['sunny', 'fiery', 'independent', 'pragmatic'], desc: '租两辆单车沿江骑行，阳光微风里最容易卸下拘谨' },
+    { id: 'pottery_studio', name: '手作陶艺坊拉坯', cost: 95, baseBonus: 6, prefTraits: ['gentle', 'romantic', 'sweet', 'pragmatic'], desc: '一起捏杯子做手作，指尖互动默契满分、室内晴雨皆宜' },
+    { id: 'street_stalls', name: '市井大排档宵夜', cost: 60, baseBonus: 5, adultOnly: true, prefTraits: ['fiery', 'generous', 'honest', 'lazy'], desc: '晚风小龙虾配冰汽水，热热闹闹聊开最见真性情（18+晚间）' },
+    { id: 'hilltop_lookout', name: '山顶观景台看日落', cost: 40, baseBonus: 6, prefTraits: ['romantic', 'sweet', 'ambitious', 'gentle'], desc: '俯瞰县城万家灯火与晚霞，浪漫升温指数拉满' },
+    { id: 'charity_bazaar', name: '社区公益集市', cost: 10, baseBonus: 4, prefTraits: ['honest', 'gentle', 'sunny', 'pragmatic'], desc: '一起逛义卖摊、逗流浪小动物，踏实暖心最拉好感' }
   ],
 
   // 约会中途小插曲与红娘支招选项
@@ -2633,15 +2639,15 @@ window.GAME_CONFIG = {
   JOBS_SENIOR: ['退休教师', '退休粮站职工', '退休厂医', '退休工程师', '社区书画爱好者', '公园晨练领队', '老街茶客', '退休财务', '退休合唱团领队', '中医理疗师'],
 
   JOBS_BY_SCENE: {
-    market:     ['生鲜店主', '熟食铺老板', '早餐摊主', '社区团购团长', '粮油批发会计', '早点铺传人', '果园种植户', '理发师', '宠物店美容师', '快递员'],
-    park:       ['园林绿化员', '小学体育老师', '社区网格员', '药店店员', '药店执业药师', '市政工程监理', '物业主管', '退休钳工', '保险顾问'],
-    milktea:    ['婚庆摄影师', '花店店主', '服装买手店主', '自媒体剪辑师', '美甲师', '宠物美容师', '健身教练', '烘焙师', '外卖骑手', '理发师', '奶茶研发师'],
-    teachers:   ['中学数学老师', '幼儿园老师', '县医院护士', '县医院药剂师', '公务员科员', '银行柜员', '会计', '图书馆管理员', '牙科护士', '社区社工', '图书装帧师', '退休教师'],
-    industrial: ['数控机床技师', '汽修工', '维修电工', '水暖工', '驾校教练', '质检主管', '自动化工程师', '物流车队调度', '模具设计师', '厂区行政文员', '装修木工'],
+    market:     ['生鲜店主', '装修工头', '外卖骑手', '烘焙甜点师', '熟食铺老板', '早餐摊主', '社区团购团长', '粮油批发会计', '早点铺传人', '果园种植户', '理发师', '宠物店美容师', '快递员'],
+    park:       ['园林绿化员', '宠物医生', '独立摄影师', '小学体育老师', '社区网格员', '药店店员', '药店执业药师', '市政工程监理', '物业主管', '退休钳工', '保险顾问'],
+    milktea:    ['婚庆摄影师', '直播带货主播', '烘焙甜点师', '独立摄影师', '花店店主', '服装买手店主', '自媒体剪辑师', '美甲师', '宠物美容师', '健身教练', '烘焙师', '外卖骑手', '理发师', '奶茶研发师'],
+    teachers:   ['中学数学老师', '急诊护士', '小学班主任', '律师', '幼儿园老师', '县医院护士', '县医院药剂师', '公务员科员', '银行柜员', '会计', '图书馆管理员', '牙科护士', '社区社工', '图书装帧师', '退休教师'],
+    industrial: ['数控机床技师', '装修工头', '汽修工', '维修电工', '水暖工', '驾校教练', '质检主管', '自动化工程师', '物流车队调度', '模具设计师', '厂区行政文员', '装修木工'],
     station:    ['货车司机', '公交司机', '乡村邮递员', '省际大巴车长', '快递员', '外卖骑手', '跨境电商运营', '返乡民宿掌柜', '旅游专线导游', '工程测量员', '保险顾问'],
-    mahjong:    ['收租包租公', '茶行掌柜', '古玩杂货店主', '退休教师', '退休钳工', '私房菜老板', '物业主管', '装修工程包工头', '个体会计', '退休合唱团领队'],
-    teahouse:   ['茶馆老板', '花店店主', '图书装帧师', '婚庆摄影师', '花艺学徒', '社区社工', '中医理疗师', '退休教师', '退休合唱团领队', '宠物美容师'],
-    nightmarket:['夜市烧烤摊主', '面馆主厨', '驾校教练', '水暖工', '维修电工', '公交司机', '乡村邮递员', '美甲师', '外卖骑手', '二手车评估师'],
+    mahjong:    ['收租包租公', '律师', '装修工头', '非遗手艺人', '茶行掌柜', '古玩杂货店主', '退休教师', '退休钳工', '私房菜老板', '物业主管', '装修工程包工头', '个体会计', '退休合唱团领队'],
+    teahouse:   ['茶馆老板', '非遗手艺人', '独立摄影师', '宠物医生', '花店店主', '图书装帧师', '婚庆摄影师', '花艺学徒', '社区社工', '中医理疗师', '退休教师', '退休合唱团领队', '宠物美容师'],
+    nightmarket:['夜市烧烤摊主', '直播带货主播', '急诊护士', '面馆主厨', '驾校教练', '水暖工', '维修电工', '公交司机', '乡村邮递员', '美甲师', '外卖骑手', '二手车评估师'],
     nightclub:  ['夜店调酒师', '驻唱歌手', 'DJ打碟师', '代驾司机', '夜宵跑腿', '台球助教', 'KTV前台'],
     ktv:        ['KTV前台', '驻唱歌手', '代驾司机', '夜宵跑腿', '台球助教', '夜店调酒师', '二手车评估师']
   },
@@ -2671,6 +2677,205 @@ window.GAME_CONFIG = {
       resetJobPool: ['烘焙师', '药店店员', '服装买手店主', '美甲店老板', '幼儿园保育员', '茶室接待'],
       resetCost: 220,
       desc: '过往经历坎坷、承受流言压力，如今只想彻底告别从前，踏实找份正当营生与善意归宿。'
+    }
+  ],
+
+  // v12 不同职业专属事件库（约会偶遇 + 婚后/回访专属剧情）
+  OCCUPATION_EVENTS: [
+    {
+      id: 'occ_er_nurse',
+      matchJobs: ['急诊护士', '县医院护士', '牙科护士'],
+      dateEvent: {
+        id: 'de_occ_er_nurse', artMood: 'affair_twist', title: '职业插曲 · 急诊科临时呼唤值夜班',
+        desc: '正聊到兴头上，护士手机响起科室紧急排班通知，另一半二话不说打包好热粥送TA去医院门口，体谅瞬间拉满！',
+        bonusA: 5, willDelta: 4, patDelta: 2, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_er_nurse', title: '急诊夜班连轴转 · 错峰夫妻的疲惫', artMood: 'affair_crisis', isOccupationEvent: true,
+        desc: '连着三周夜班倒班，回家时另一半已经睡熟，餐桌上只剩冷掉的饭菜，双方都攒了一肚子委屈。',
+        choices: [
+          { label: '替他们安排周末双人温泉/调休小聚 (-¥60)', cost: 60, satDelta: 10, compDelta: 5, patienceDelta: 16, conscienceDelta: 2, note: '难得睡了个整觉又吃上热乎早茶，小两口抱在一起把委屈全说开了。' },
+          { label: '教他们贴一张「夜班留言冰箱贴」互相留暖心纸条', cost: 0, satDelta: 6, compDelta: 3, patienceDelta: 10, reliableDelta: 2, note: '每天清晨的小纸条成了家里最暖的仪式感。' },
+          { label: '劝他们「医护家都这样，忍忍就习惯了」', cost: 0, satDelta: -8, compDelta: -4, patienceDelta: -12, note: '敷衍安慰没解开疲惫，夜班错峰的怨气越积越深。' }
+        ]
+      }
+    },
+    {
+      id: 'occ_delivery',
+      matchJobs: ['外卖骑手', '快递员'],
+      dateEvent: {
+        id: 'de_occ_delivery', artMood: 'warm_anniversary', title: '职业插曲 · 顺路送热汤救急却误了开场',
+        desc: '赴约路上顺手帮独居老人送了单热汤耽误了十分钟，对方得知缘由不仅没生气，反倒夸TA心眼实诚！',
+        bonusA: 5, willDelta: 5, patDelta: 3, cashDelta: 15, cashNote: '顺路跑单小费 +¥15'
+      },
+      marriageEvent: {
+        id: 'ev_occ_delivery', title: '暴雨天跑单晚归 · 家里人的揪心', artMood: 'warm_anniversary', isOccupationEvent: true,
+        desc: '大雨天单价翻倍，骑手舍不得收工淋着雨跑单到深夜，另一半在门口等得又急又心疼，忍不住红着眼眶拌了几句嘴。',
+        choices: [
+          { label: '送上一套防雨护具并叮嘱两人定好「暴雨收工线」 (-¥50)', cost: 50, satDelta: 10, compDelta: 5, patienceDelta: 16, conscienceDelta: 3, note: '定下平安第一的规矩后，两人都红了眼眶、抱得更紧了。' },
+          { label: '帮着劝和「挣钱是为了小家，平安归来才是福」', cost: 0, satDelta: 6, compDelta: 3, patienceDelta: 9, note: '气话瞬间化作心疼，一碗热姜汤喝得心里暖烘烘。' },
+          { label: '只夸能挣钱、劝另一半别太啰嗦', cost: 0, satDelta: -9, compDelta: -4, patienceDelta: -11, note: '担忧没被理解，家里气氛冷了好几天。' }
+        ]
+      }
+    },
+    {
+      id: 'occ_artisan',
+      matchJobs: ['非遗手艺人', '图书装帧师'],
+      dateEvent: {
+        id: 'de_occ_artisan', artMood: 'warm_anniversary', title: '职业插曲 · 亲手雕一对小木簪赠佳人',
+        desc: '手艺人从随身布袋掏出亲手打磨的桂花木书签与小木簪，细密木纹里满是诚意，对方爱不释手！',
+        bonusA: 7, willDelta: 6, patDelta: 4, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_artisan', title: '手工作坊订单淡季 · 慢工与生计的拉扯', artMood: 'warm_anniversary', isOccupationEvent: true,
+        desc: '非遗手作耗时费心、旺季排单满、淡季收入波动，小两口正为要不要接商业快单还是守住老手艺犯愁。',
+        choices: [
+          { label: '帮忙牵线县城文创展位与伴手礼合作 (-¥40)', cost: 40, satDelta: 11, compDelta: 6, patienceDelta: 15, prestigeDelta: 2, note: '手作摆上文创集市大受欢迎，既守住手艺又稳了收入！' },
+          { label: '建议开辟周末亲子体验课补贴家用', cost: 0, satDelta: 7, compDelta: 4, patienceDelta: 10, note: '两人一拍即合，周末小作坊热闹又充实。' },
+          { label: '劝TA干脆放弃老手艺去打零工', cost: 0, satDelta: -8, compDelta: -5, patienceDelta: -10, note: '心血被泼了冷水，手艺人闷闷不乐了好一阵。' }
+        ]
+      }
+    },
+    {
+      id: 'occ_streamer',
+      matchJobs: ['直播带货主播', '自媒体剪辑师'],
+      dateEvent: {
+        id: 'de_occ_streamer', artMood: 'affair_twist', title: '职业插曲 · 带货小翻车求安慰',
+        desc: '约会前刚因直播间口误被弹幕调侃，本来心情低落，对方一句幽默解围把TA逗得破涕为笑！',
+        bonusA: 5, willDelta: 5, patDelta: 3, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_streamer', title: '深夜直播间弹幕风波 · 流量与隐私边界', artMood: 'affair_crisis', isOccupationEvent: true,
+        desc: '直播间老粉刷屏打听私生活，甚至把镜头扫到了客厅，另一半觉得家里毫无隐私、心里颇不是滋味。',
+        choices: [
+          { label: '帮他们隔出独立直播小角并立好「下播不谈流量」家规 (-¥50)', cost: 50, satDelta: 10, compDelta: 6, patienceDelta: 16, discreetDelta: 2, note: '工作与生活清清爽爽分开，夫妻信任重新拉满！' },
+          { label: '居中劝主播少拿家庭当话题、多体谅另一半感受', cost: 0, satDelta: 6, compDelta: 3, patienceDelta: 9, note: '主播当场表态以后绝不拍家里人，矛盾顺利化解。' },
+          { label: '觉得黑红也是红、怂恿夫妻俩合体炒CP', cost: 0, satDelta: -11, compDelta: -6, patienceDelta: -14, note: '另一半气得直摇头，夫妻嫌隙明显扩大。' }
+        ]
+      }
+    },
+    {
+      id: 'occ_teacher',
+      matchJobs: ['小学班主任', '中学数学老师', '幼儿园老师', '小学体育老师'],
+      dateEvent: {
+        id: 'de_occ_teacher', artMood: 'warm_anniversary', title: '职业插曲 · 偶遇学生家长热情打招呼',
+        desc: '街口迎面撞上学生一家，家长连声夸老师负责又温柔，把身旁的约会对象也夸得红了脸，好感蹭蹭涨！',
+        bonusA: 5, willDelta: 4, patDelta: 3, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_teacher', title: '家长群消息响到半夜 · 嗓子哑了还备课', artMood: 'warm_anniversary', isOccupationEvent: true,
+        desc: '期末季家长群叮咚响个不停，班主任嗓子沙哑还要改卷子，另一半心疼又无奈，抱怨连散步的功夫都没有。',
+        choices: [
+          { label: '送一罐润喉罗汉果茶，劝另一半周末接手家务让老师歇两天 (-¥35)', cost: 35, satDelta: 9, compDelta: 5, patienceDelta: 15, conscienceDelta: 2, note: '润喉茶喝下去甜到心里，两人约定晚上九点后手机静音陪家人。' },
+          { label: '支招定好「晚间统一答疑半小时」规矩', cost: 0, satDelta: 6, compDelta: 3, patienceDelta: 10, note: '既不耽误学生又保住了晚间二人时光。' },
+          { label: '打趣说老师就是操心命，听完就散', cost: 0, satDelta: -6, compDelta: -3, patienceDelta: -9, note: '疲惫没得到体恤，小两口各自叹气。' }
+        ]
+      }
+    },
+    {
+      id: 'occ_vet',
+      matchJobs: ['宠物医生', '宠物美容师', '宠物店美容师'],
+      dateEvent: {
+        id: 'de_occ_vet', artMood: 'warm_anniversary', title: '职业插曲 · 巷口救助淋雨小奶猫',
+        desc: '路边发现一只发抖的小流浪猫，宠物医生熟练检查包扎，两人一起商量收养名字，话题顺理成章聊到未来小家！',
+        bonusA: 6, willDelta: 6, patDelta: 4, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_vet', title: '家里多了只待领养小毛孩 · 换毛季小摩擦', artMood: 'warm_anniversary', isOccupationEvent: true,
+        desc: '心软把诊所待领养的小橘猫带回家暂住，沙发上沾满猫毛，爱干净的另一半正举着粘毛滚筒哭笑不得。',
+        choices: [
+          { label: '帮忙在红娘朋友圈发布暖心领养启事并送台除毛刷 (-¥30)', cost: 30, satDelta: 10, compDelta: 5, patienceDelta: 15, note: '小猫顺利找到好人家，两人看着空出来的猫窝居然还有点舍不得！' },
+          { label: '教两人分工「谁抱回家谁负责每日梳毛吸尘」', cost: 0, satDelta: 6, compDelta: 3, patienceDelta: 9, note: '分工明确后家里干净又多了一团毛茸茸的治愈。' },
+          { label: '催着赶紧送走别给家里添乱', cost: 0, satDelta: -7, compDelta: -4, patienceDelta: -10, note: '爱心被浇了冷水，好几天没怎么说话。' }
+        ]
+      }
+    },
+    {
+      id: 'occ_foreman',
+      matchJobs: ['装修工头', '装修工程包工头', '装修木工', '水暖工', '维修电工'],
+      dateEvent: {
+        id: 'de_occ_foreman', artMood: 'warm_anniversary', title: '职业插曲 · 顺手看出店家水管隐患获免单',
+        desc: '吃饭时一眼瞧出吧台角落水管暗渗，三两下帮老板紧好接头省下大笔维修费，店家感动免单，约会对象眼里满是佩服！',
+        bonusA: 6, willDelta: 5, patDelta: 3, cashDelta: 35, cashNote: '店家感谢免单返现 +¥35'
+      },
+      marriageEvent: {
+        id: 'ev_occ_foreman', title: '免费帮亲戚排查老房水电 · 累坏腰却赚足口碑', artMood: 'warm_anniversary', isOccupationEvent: true,
+        desc: '周末免费帮岳家亲戚排查漏水省了上千元，满身灰尘回家腰酸背痛，另一半既骄傲又心疼。',
+        choices: [
+          { label: '送两张老街推拿券让两口子一起放松 (-¥45)', cost: 45, satDelta: 10, compDelta: 5, patienceDelta: 16, reliableDelta: 2, note: '按完肩颈浑身舒坦，亲戚也逢人就夸这女婿/家人实在靠谱！' },
+          { label: '夸他手艺过硬，顺便提醒亲戚情分也要量力而行', cost: 0, satDelta: 7, compDelta: 3, patienceDelta: 10, note: '心里熨帖极了，小两口感情更铁了。' },
+          { label: '吐槽干嘛白白出力不收钱', cost: 0, satDelta: -6, compDelta: -3, patienceDelta: -8, note: '好心被泼冷水，工头闷头抽烟不吭声。' }
+        ]
+      }
+    },
+    {
+      id: 'occ_lawyer',
+      matchJobs: ['律师'],
+      dateEvent: {
+        id: 'de_occ_lawyer', artMood: 'hidden_identity', title: '职业插曲 · 一眼识破霸王消费条款',
+        desc: '店家推销办卡藏着隐形扣费条款，律师温声细语三句话指出漏洞，优雅护住钱包，对方安全感爆棚！',
+        bonusA: 6, willDelta: 5, patDelta: 3, cashDelta: 25, cashNote: '避开隐形消费省下 +¥25'
+      },
+      marriageEvent: {
+        id: 'ev_occ_lawyer', title: '一眼识破亲戚借条合同坑 · 情面与原则的拿捏', artMood: 'affair_twist', isOccupationEvent: true,
+        desc: '亲戚拿来一份漏洞百出的合伙担保协议求签字，律师当场指出风险拦了下来，却差点因措辞太专业让亲戚挂不住脸。',
+        choices: [
+          { label: '帮忙准备规范又留情面的稳妥协议模板 (-¥30)', cost: 30, satDelta: 11, compDelta: 6, patienceDelta: 15, reliableDelta: 3, note: '既守住了小家财产底线又顾全亲戚颜面，另一半直呼嫁/娶对人了！' },
+          { label: '劝伴侣先肯定律师护家苦心，再由另一方出面温言沟通', cost: 0, satDelta: 7, compDelta: 4, patienceDelta: 10, note: '一个唱红脸一个守底线，夫妻配合天衣无缝。' },
+          { label: '抱怨律师太较真把家里气氛弄僵', cost: 0, satDelta: -9, compDelta: -5, patienceDelta: -12, note: '好心护家反被埋怨，律师心里委屈得紧。' }
+        ]
+      }
+    },
+    {
+      id: 'occ_baker',
+      matchJobs: ['烘焙甜点师', '烘焙师', '烘焙见习生'],
+      dateEvent: {
+        id: 'de_occ_baker', artMood: 'warm_anniversary', title: '职业插曲 · 随身带出炉小马卡龙甜化全场',
+        desc: '甜点师悄悄带了清晨刚烤好的低糖栗子小蛋糕，甜而不腻，一口下去两人的笑意根本藏不住！',
+        bonusA: 6, willDelta: 6, patDelta: 4, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_baker', title: '定制纪念日蛋糕暖心回温 · 烤箱里的烟火气', artMood: 'warm_anniversary', isOccupationEvent: true,
+        desc: '忙完店里订单后，烘焙师偷偷烤了一只印着两人初遇日期的定制蛋糕，满屋黄油香气把近来的小疲惫一扫而空。',
+        choices: [
+          { label: '红娘顺手送上鲜花贺卡替他们定格纪念日 (-¥30)', cost: 30, satDelta: 12, compDelta: 6, patienceDelta: 18, prestigeDelta: 2, note: '仪式感拉满！小两口把合影晒到朋友圈直夸红娘贴心。' },
+          { label: '送上祝福并趁热夸赞两人懂得经营小浪漫', cost: 0, satDelta: 8, compDelta: 4, patienceDelta: 12, note: '甜到心坎里，两人默契与耐心双双回升！' }
+        ]
+      }
+    },
+    {
+      id: 'occ_photographer',
+      matchJobs: ['独立摄影师', '婚庆摄影师'],
+      dateEvent: {
+        id: 'de_occ_photographer', artMood: 'warm_anniversary', title: '职业插曲 · 晚霞下抓拍最自然的一帧合影',
+        desc: '摄影师举起随身胶片机抓拍到对方被晚风吹起发丝的瞬间，递过去一看，美得让对方当场设为手机壁纸！',
+        bonusA: 6, willDelta: 6, patDelta: 4, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_photographer', title: '周末翻出胶片相册 · 镜头定格烟火日常', artMood: 'warm_anniversary', isOccupationEvent: true,
+        desc: '摄影师把婚后偷拍的做饭、散步、赖床瞬间洗成一整本拍立得相册，另一半一页页翻着眼眶都湿润了。',
+        choices: [
+          { label: '帮他们装裱一张最甜合影挂上事务所喜结良缘墙 (-¥20)', cost: 20, satDelta: 11, compDelta: 5, patienceDelta: 16, prestigeDelta: 3, note: '既甜透了小两口，又替事务所攒足了活招牌口碑！' },
+          { label: '笑着夸摄影师太会捕捉幸福细节', cost: 0, satDelta: 7, compDelta: 4, patienceDelta: 11, note: '翻着相册想起当初的心动，小摩擦瞬间烟消云散。' }
+        ]
+      }
+    },
+    {
+      id: 'occ_doctor',
+      matchJobs: ['县医院药剂师', '中医理疗师', '退休厂医', '医生'],
+      dateEvent: {
+        id: 'de_occ_doctor', artMood: 'warm_anniversary', title: '职业插曲 · 细心看出对方最近熬夜上火',
+        desc: '聊天时一眼看出对方眼底泛红、贴心点了清润雪梨饮还叮嘱少熬夜，专业又温柔的关照瞬间戳中心窝！',
+        bonusA: 5, willDelta: 5, patDelta: 3, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_doctor', title: '换季养生叮嘱太细碎 · 关心变成「唠叨」', artMood: 'warm_anniversary', isOccupationEvent: true,
+        desc: '换季降温天天盯着喝温水、穿秋裤、少吃夜宵，关心出发点全是爱，却让另一半觉得管得有点严。',
+        choices: [
+          { label: '帮忙调解成「一周留一天放纵餐日」的温柔约定', cost: 0, satDelta: 8, compDelta: 4, patienceDelta: 13, note: '有商有量既保健康又不失生活乐趣，两人笑作一团！' },
+          { label: '劝另一半别嫌唠叨，健康管得严都是福气', cost: 0, satDelta: 4, compDelta: 2, patienceDelta: 6, note: '气消了大半，乖乖喝下了保温杯里的枸杞水。' }
+        ]
+      }
     }
   ],
 
