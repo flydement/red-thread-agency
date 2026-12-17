@@ -314,20 +314,38 @@ input {
   image-rendering: crisp-edges;
 }
 
-/* 场景内点击人物立绘对话抽屉 */
+/* 喝茶 / 人物实景交谈模态弹框 */
 .encounter-drawer {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.encounter-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(16, 11, 10, 0.68);
+}
+
+.encounter-modal-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 720px;
+  max-height: 90dvh;
+  overflow-y: auto;
   display: grid;
   grid-template-columns: 164px minmax(0, 1fr);
   gap: 16px;
-  background-color: rgba(250, 246, 239, 0.97);
+  background-color: var(--surface-paper);
   border: 2px solid #8a6548;
-  border-radius: 10px;
-  padding: 12px 16px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
   animation: slideUpDrawer 180ms var(--ease-out);
 }
 
@@ -948,13 +966,14 @@ input {
   }
 
   .encounter-drawer {
-    position: relative;
-    left: auto;
-    right: auto;
-    bottom: auto;
-    margin: 10px;
+    padding: 10px;
+  }
+
+  .encounter-modal-card {
     grid-template-columns: 108px minmax(0, 1fr);
-    padding: 10px 12px;
+    gap: 12px;
+    padding: 14px;
+    max-height: 90dvh;
   }
 
   .encounter-portrait {
@@ -1041,11 +1060,14 @@ input {
   margin: 10px 0 14px;
 }
 .profile-attr-card {
-  padding: 8px 10px;
+  padding: 7px 9px;
   border-radius: 8px;
   background: rgba(125, 89, 62, 0.07);
   border: 1px solid rgba(125, 89, 62, 0.18);
   font-size: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.38;
 }
 .profile-attr-card strong {
   display: block;
@@ -1075,7 +1097,12 @@ input {
     width: 96px;
   }
   .profile-attr-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px;
+  }
+  .profile-attr-card {
+    padding: 6px 8px;
+    font-size: 11.5px;
   }
 }
 
@@ -2364,16 +2391,23 @@ input {
     white-space: nowrap;
   }
 
-  /* 2. 街景切换栏：18 个街景改为单行横向顺滑滑动，不再挤占首屏 */
+  /* 2. 街景切换栏：18 个街景改为两行横向网格滑动，滑动距离减半更顺手 */
   .world-toolbar {
     padding: 6px 8px;
     gap: 6px;
   }
   .scene-strip {
-    flex-wrap: nowrap;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-columns: max-content;
+    align-items: center;
+    gap: 6px;
     overflow-x: auto;
     width: 100%;
-    padding-bottom: 3px;
+    max-width: 100%;
+    min-width: 0;
+    padding-bottom: 4px;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
@@ -2381,10 +2415,10 @@ input {
     display: none;
   }
   .scene-tab {
-    flex: 0 0 auto;
     white-space: nowrap;
     font-size: 12px;
     padding: 5px 10px;
+    text-align: center;
   }
   .world-footer {
     flex-wrap: wrap;
@@ -2884,5 +2918,169 @@ input[type="checkbox"] {
     white-space: normal !important;
     text-align: center !important;
     box-sizing: border-box;
+  }
+}
+
+/* v18 现场与档案：当前街景在场人物 2 列紧凑卡片网格 */
+.scene-entities-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.scene-entity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 10px;
+  background: rgba(255, 252, 246, 0.94);
+  border: 1px solid rgba(125, 89, 62, 0.22);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.scene-entity-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.scene-entity-top .avatar-thumb {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.scene-entity-top .item-main {
+  min-width: 0;
+  flex: 1;
+}
+.scene-entity-top .item-title,
+.scene-entity-top .item-desc {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.3;
+}
+.scene-entity-btn {
+  width: 100%;
+  margin-top: auto;
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 12px;
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .scene-entities-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .scene-entity-card {
+    padding: 8px;
+    gap: 6px;
+  }
+  .scene-entity-top {
+    gap: 6px;
+  }
+  .scene-entity-top .avatar-thumb {
+    width: 36px;
+    height: 36px;
+  }
+  .scene-entity-top .item-title {
+    font-size: 12.5px;
+  }
+  .scene-entity-top .item-desc {
+    font-size: 11px;
+  }
+}
+
+.focus-active-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(184, 37, 42, 0.11);
+  color: var(--accent-red);
+  border: 1px solid rgba(184, 37, 42, 0.26);
+  white-space: nowrap;
+}
+
+.rep-five-card {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: rgba(255, 252, 246, 0.9);
+  border: 1px solid rgba(125, 89, 62, 0.22);
+}
+.rep-five-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.collapsible-summary-line {
+  margin: 6px 0 0;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.mismatch-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mismatch-pill.is-severe {
+  background: rgba(184, 37, 42, 0.14);
+  color: var(--accent-red);
+  border: 1px solid rgba(184, 37, 42, 0.34);
+}
+.mismatch-pill.is-moderate {
+  background: rgba(196, 138, 32, 0.16);
+  color: #8a5508;
+  border: 1px solid rgba(196, 138, 32, 0.34);
+}
+.mismatch-pill.is-mild {
+  background: rgba(145, 95, 55, 0.12);
+  color: #724622;
+  border: 1px solid rgba(145, 95, 55, 0.28);
+}
+
+@media (max-width: 640px) {
+  .encounter-drawer {
+    padding: 10px;
+    align-items: flex-end;
+  }
+
+  .encounter-modal-card {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 14px 12px 16px;
+    border-radius: 14px;
+    max-height: 90dvh;
+  }
+
+  .encounter-portrait {
+    width: 96px;
+    height: 128px;
+    margin: 0 auto;
+  }
+
+  .encounter-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .encounter-actions > button {
+    width: 100%;
+    min-height: 38px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
   }
 }

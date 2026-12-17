@@ -18,6 +18,9 @@
     todoSearch: '',
     todoExpanded: false,
     todoCollapsed: false,
+    todoFiltersExpanded: true,
+    careerStatsCollapsed: false,
+    repFiveCollapsed: false,
     allowFreePair: false,
     matchboardNoExOnly: false,
     manageSubTab: 'overview',
@@ -32,6 +35,24 @@
         if (savedFilter) this.todoFilter = savedFilter;
         const savedCollapsed = localStorage.getItem('rta_ui_todo_collapsed');
         if (savedCollapsed !== null) this.todoCollapsed = savedCollapsed === '1';
+        const savedFilters = localStorage.getItem('rta_ui_todo_filters_expanded');
+        if (savedFilters !== null) {
+          this.todoFiltersExpanded = savedFilters === '1';
+        } else if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) {
+          this.todoFiltersExpanded = false;
+        }
+        const savedCareer = localStorage.getItem('rta_ui_career_collapsed');
+        if (savedCareer !== null) {
+          this.careerStatsCollapsed = savedCareer === '1';
+        } else if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) {
+          this.careerStatsCollapsed = true;
+        }
+        const savedRep5 = localStorage.getItem('rta_ui_rep5_collapsed');
+        if (savedRep5 !== null) {
+          this.repFiveCollapsed = savedRep5 === '1';
+        } else if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) {
+          this.repFiveCollapsed = true;
+        }
       } catch (e) {}
     },
 
@@ -39,6 +60,9 @@
       try {
         localStorage.setItem('rta_ui_todo_filter', this.todoFilter || 'all');
         localStorage.setItem('rta_ui_todo_collapsed', this.todoCollapsed ? '1' : '0');
+        localStorage.setItem('rta_ui_todo_filters_expanded', this.todoFiltersExpanded ? '1' : '0');
+        localStorage.setItem('rta_ui_career_collapsed', this.careerStatsCollapsed ? '1' : '0');
+        localStorage.setItem('rta_ui_rep5_collapsed', this.repFiveCollapsed ? '1' : '0');
       } catch (e) {}
     },
 
@@ -107,11 +131,18 @@
         this.renderAll();
       });
 
-      // 关闭实景人物对话抽屉
+      // 关闭喝茶/人物交谈弹框（按钮 + 点击外部遮罩）
       document.getElementById('closeEncounterBtn').addEventListener('click', () => {
         window.AudioSys.play('click');
         this.closeEncounter();
       });
+      const encBackdrop = document.getElementById('encounterBackdrop');
+      if (encBackdrop) {
+        encBackdrop.addEventListener('click', () => {
+          window.AudioSys.play('click');
+          this.closeEncounter();
+        });
+      }
 
       // 右侧案头分段标签页切换
       document.querySelectorAll('.desk-tabs .seg-btn').forEach((btn) => {
@@ -297,6 +328,9 @@
       const cluesEl = document.getElementById('encounterClues');
       const actBox = document.getElementById('encounterActions');
 
+      if (drawer.classList.contains('is-hidden')) {
+        this._encounterScrollSnap = this.captureScrollState();
+      }
       drawer.classList.remove('is-hidden');
       const cfg = window.GAME_CONFIG;
       const s = window.GameEngine.state;
@@ -478,6 +512,8 @@
             if (res.ok) {
               window.AudioSys.play('tea');
               ptBox.innerHTML = window.PortraitEngine.renderPortraitSVG(res.char);
+              const updT = res.char.knownMainTrait ? (cfg.MAIN_TRAITS[res.char.mainTrait] || cfg.MAIN_TRAITS.honest).name : '未摸透';
+              metaEl.textContent = `${res.char.age}岁 · ${res.char.job} · 外观${appLabel} · 家境${wealthObj.name}${res.char.knownWealthSub ? '(' + res.char.wealthSub + ')' : ''} · 主性格：${updT}`;
               speechEl.textContent = res.msg;
               const updH = res.char.unlockedHidden && hObj ? `【${hObj.name}】${hObj.desc}` : '尚未吐露';
               cluesEl.textContent = `意愿 ${res.char.willingness} · 耐心 ${res.char.patience} · 信任 ${res.char.trust} · 内里心事：${updH}`;
@@ -536,8 +572,11 @@
     },
 
     closeEncounter() {
+      const snap = this._encounterScrollSnap;
       this.activeEncounter = null;
       document.getElementById('encounterDrawer').classList.add('is-hidden');
+      this._encounterScrollSnap = null;
+      if (snap) this.restoreScrollState(snap);
     },
 
     // ====================== 顶栏与场景栏渲染 ======================
@@ -620,10 +659,12 @@
     },
 
     renderActiveTab() {
+      const snap = this.captureScrollState();
       if (this.activeTab === 'matchboard') this.renderMatchboard();
       else if (this.activeTab === 'dossiers') this.renderDossiers();
       else if (this.activeTab === 'marriages') this.renderMarriagesAndRep();
       else if (this.activeTab === 'manage') this.renderManage();
+      this.restoreScrollState(snap);
     },
 
     // ====================== Tab 1: 红线牵线软木板 ======================
@@ -691,38 +732,46 @@
       }
       const unrevealedCount = data.counts.unrevealed || 0;
       const qEsc = this.escapeAttr(this.todoSearch || '');
+      const activeCatObj = (data.categories || []).find(c => c.id === data.category);
+      const showCollapsedCatPill = !this.todoFiltersExpanded && activeCatObj && activeCatObj.id !== 'all';
       return `
         <div class="focus-strip is-filterable ${this.todoCollapsed ? 'is-collapsed' : ''}" aria-label="每日经营待办筛选面板">
           <div class="focus-header">
             <div class="focus-header-left">
               <span class="focus-strip-title">📋 今日待办</span>
               <span class="focus-total-badge">共 ${data.totalCount} 项</span>
+              ${showCollapsedCatPill ? `<span class="focus-active-cat-pill">当前：${activeCatObj.icon} ${activeCatObj.label}</span>` : ''}
             </div>
             <div class="focus-header-right">
               ${(data.category === 'unrevealed' && unrevealedCount > 0) ? `
                 <button type="button" class="btn-subtle btn-xs" data-todo-reveal-all="1" title="花费 ¥100 一次性摸底全部在册会员">🔍 一键摸底 (-¥100)</button>
               ` : ''}
+              <button type="button" class="focus-collapse-btn" data-todo-toggle-filters="1" aria-expanded="${this.todoFiltersExpanded ? 'true' : 'false'}">
+                ${this.todoFiltersExpanded ? '收起分类 ▴' : '分类筛选 ▾'}
+              </button>
               <button type="button" class="focus-collapse-btn" data-todo-collapse="1" aria-expanded="${this.todoCollapsed ? 'false' : 'true'}">
                 ${this.todoCollapsed ? '展开清单 ▾' : '折叠清单 ▴'}
               </button>
             </div>
           </div>
 
-          <div class="focus-pill-bar" role="tablist" aria-label="待办分类筛选">
-            ${data.categories.map((cat) => {
-              const active = data.category === cat.id;
-              const isZero = cat.count === 0 && cat.id !== 'all';
-              return `
-                <button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}"
-                  class="focus-pill tone-${cat.tone || 'gold'} ${active ? 'is-active' : ''} ${isZero ? 'is-zero' : ''}"
-                  data-todo-cat="${cat.id}">
-                  <span>${cat.icon}</span>
-                  <span>${cat.label}</span>
-                  <span class="focus-pill-count">${cat.count}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
+          ${this.todoFiltersExpanded ? `
+            <div class="focus-pill-bar" role="tablist" aria-label="待办分类筛选">
+              ${data.categories.map((cat) => {
+                const active = data.category === cat.id;
+                const isZero = cat.count === 0 && cat.id !== 'all';
+                return `
+                  <button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}"
+                    class="focus-pill tone-${cat.tone || 'gold'} ${active ? 'is-active' : ''} ${isZero ? 'is-zero' : ''}"
+                    data-todo-cat="${cat.id}">
+                    <span>${cat.icon}</span>
+                    <span>${cat.label}</span>
+                    <span class="focus-pill-count">${cat.count}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
 
           ${this.todoCollapsed ? '' : `
             <div class="focus-search-row">
@@ -948,6 +997,16 @@
           this.renderAll();
         });
       });
+
+      const toggleFiltersBtn = stripEl.querySelector('[data-todo-toggle-filters]');
+      if (toggleFiltersBtn) {
+        toggleFiltersBtn.addEventListener('click', () => {
+          this.todoFiltersExpanded = !this.todoFiltersExpanded;
+          this.saveTodoUiPrefs();
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('click');
+          this.renderAll();
+        });
+      }
 
       const collapseBtn = stripEl.querySelector('[data-todo-collapse]');
       if (collapseBtn) {
@@ -1382,15 +1441,17 @@
         ` : ''}
         <h2 class="section-heading">当前街景在场人物（点击可直接走过去交谈）</h2>
         ${sceneEnts.length === 0 ? `<p class="item-desc" style="margin-bottom:14px;">当前场景暂无未接待路人，可推进时段或去其他街区逛逛。</p>` : `
-          <div style="margin-bottom:16px;">
+          <div class="scene-entities-grid">
             ${sceneEnts.map((e) => `
-              <div class="dossier-row" data-scene-entity="${e.id}">
-                <div class="avatar-thumb clickable-avatar" data-profile-entity="${e.id}" title="点击头像查看资料">${window.PortraitEngine.renderPortraitSVG(e.char, { mode: 'avatar' })}</div>
-                <div class="item-main">
-                  <p class="item-title">${e.name}</p>
-                  <p class="item-desc">${e.badge || '点击走近搭话'}</p>
+              <div class="scene-entity-card" data-scene-entity="${e.id}">
+                <div class="scene-entity-top">
+                  <div class="avatar-thumb clickable-avatar" data-profile-entity="${e.id}" title="点击头像查看资料">${window.PortraitEngine.renderPortraitSVG(e.char, { mode: 'avatar' })}</div>
+                  <div class="item-main">
+                    <p class="item-title">${e.name}</p>
+                    <p class="item-desc">${e.badge || '点击走近搭话'}</p>
+                  </div>
                 </div>
-                <button type="button" class="btn-subtle" data-walk-talk="${e.id}">走近交谈</button>
+                <button type="button" class="btn-subtle scene-entity-btn" data-walk-talk="${e.id}">走近交谈</button>
               </div>
             `).join('')}
           </div>
@@ -1594,33 +1655,42 @@
       const unlockedSet = new Set((s.achievements || []).map(a => (typeof a === 'string' ? a : a.id)));
       pane.innerHTML = `
         ${career ? `
-          <div class="career-stats-card">
+          <div class="career-stats-card ${this.careerStatsCollapsed ? 'is-collapsed' : ''}">
             <div class="career-stats-head">
-              <h2 class="section-heading" style="margin:0;">红娘生涯数据总览</h2>
-              <span class="career-ach-pill">🏆 成就进度 ${career.unlockedAchievements} / ${career.totalAchievements} (${career.achievementPct}%)</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+                <h2 class="section-heading" style="margin:0;">红娘生涯数据总览</h2>
+                <span class="career-ach-pill">🏆 成就 ${career.unlockedAchievements}/${career.totalAchievements} (${career.achievementPct}%)</span>
+              </div>
+              <button type="button" class="focus-collapse-btn" data-toggle-career-stats="1" aria-expanded="${this.careerStatsCollapsed ? 'false' : 'true'}">
+                ${this.careerStatsCollapsed ? '展开 ▾' : '收起 ▴'}
+              </button>
             </div>
-            <div class="bar-track" style="margin:6px 0 10px;">
-              <div class="bar-fill gold" style="width:${career.achievementPct}%"></div>
-            </div>
-            <div class="career-stats-grid">
-              <div class="career-stat-cell"><span>累计成单</span><strong>${career.totalDeals} 对</strong></div>
-              <div class="career-stat-cell"><span>累计新生宝宝</span><strong>${career.totalBirths} 个</strong></div>
-              <div class="career-stat-cell"><span>最高连击成单</span><strong>${career.bestStreak} 连</strong></div>
-              <div class="career-stat-cell"><span>已归档家庭</span><strong>${career.archivedCount} 户${career.archivedCount ? ' · 均' + career.archivedAvgSat + '分' : ''}</strong></div>
-              <div class="career-stat-cell"><span>离婚/劝离</span><strong>${career.divorces} 次</strong></div>
-              <div class="career-stat-cell"><span>退费记录</span><strong>${career.refunds} 次${career.refundAmount ? ' · ¥' + career.refundAmount : ''}</strong></div>
-            </div>
-            ${achCatalog.length ? `
-              <details class="career-ach-details">
-                <summary>查看全部 ${achCatalog.length} 项红娘成就图鉴</summary>
-                <div class="career-ach-list">
-                  ${achCatalog.map(a => {
-                    const done = unlockedSet.has(a.id);
-                    return `<span class="career-ach-tag ${done ? 'is-done' : ''}" title="${a.desc}">${done ? '✓ ' : '○ '}${a.title}</span>`;
-                  }).join('')}
-                </div>
-              </details>
-            ` : ''}
+            ${this.careerStatsCollapsed ? `
+              <p class="item-desc collapsible-summary-line">累计成单 <strong>${career.totalDeals} 对</strong> · 宝宝 <strong>${career.totalBirths} 个</strong> · 最高连击 <strong>${career.bestStreak}</strong> · 离婚 ${career.divorces} 次</p>
+            ` : `
+              <div class="bar-track" style="margin:6px 0 10px;">
+                <div class="bar-fill gold" style="width:${career.achievementPct}%"></div>
+              </div>
+              <div class="career-stats-grid">
+                <div class="career-stat-cell"><span>累计成单</span><strong>${career.totalDeals} 对</strong></div>
+                <div class="career-stat-cell"><span>累计新生宝宝</span><strong>${career.totalBirths} 个</strong></div>
+                <div class="career-stat-cell"><span>最高连击成单</span><strong>${career.bestStreak} 连</strong></div>
+                <div class="career-stat-cell"><span>已归档家庭</span><strong>${career.archivedCount} 户${career.archivedCount ? ' · 均' + career.archivedAvgSat + '分' : ''}</strong></div>
+                <div class="career-stat-cell"><span>离婚/劝离</span><strong>${career.divorces} 次</strong></div>
+                <div class="career-stat-cell"><span>退费记录</span><strong>${career.refunds} 次${career.refundAmount ? ' · ¥' + career.refundAmount : ''}</strong></div>
+              </div>
+              ${achCatalog.length ? `
+                <details class="career-ach-details">
+                  <summary>查看全部 ${achCatalog.length} 项红娘成就图鉴</summary>
+                  <div class="career-ach-list">
+                    ${achCatalog.map(a => {
+                      const done = unlockedSet.has(a.id);
+                      return `<span class="career-ach-tag ${done ? 'is-done' : ''}" title="${a.desc}">${done ? '✓ ' : '○ '}${a.title}</span>`;
+                    }).join('')}
+                  </div>
+                </details>
+              ` : ''}
+            `}
           </div>
         ` : ''}
 
@@ -1646,13 +1716,24 @@
           `;
         })()}
 
-        <h2 class="section-heading">临江县熟人口碑五维（总分 ${window.GameEngine.getTotalReputation()}）</h2>
-        <div class="score-bars-grid" style="margin-bottom:18px;">
-          ${this.renderBarRow('靠谱度 (权重30%)', r.reliable, 100, 'jade')}
-          ${this.renderBarRow('良心值 (权重25%)', r.conscience, 100, 'jade')}
-          ${this.renderBarRow('成功率 (权重20%)', r.success, 100)}
-          ${this.renderBarRow('嘴严度 (权重15%)', r.discreet, 100, 'gold')}
-          ${this.renderBarRow('县城排面 (权重10%)', r.prestige, 100, 'gold')}
+        <div class="rep-five-card ${this.repFiveCollapsed ? 'is-collapsed' : ''}">
+          <div class="rep-five-head">
+            <h2 class="section-heading" style="margin:0;">临江县熟人口碑五维（总分 ${window.GameEngine.getTotalReputation()}）</h2>
+            <button type="button" class="focus-collapse-btn" data-toggle-rep5="1" aria-expanded="${this.repFiveCollapsed ? 'false' : 'true'}">
+              ${this.repFiveCollapsed ? '展开 ▾' : '收起 ▴'}
+            </button>
+          </div>
+          ${this.repFiveCollapsed ? `
+            <p class="item-desc collapsible-summary-line">靠谱 <strong>${r.reliable}</strong> · 良心 <strong>${r.conscience}</strong> · 成功 <strong>${r.success}</strong> · 嘴严 <strong>${r.discreet}</strong> · 排面 <strong>${r.prestige}</strong></p>
+          ` : `
+            <div class="score-bars-grid" style="margin-top:8px;">
+              ${this.renderBarRow('靠谱度 (权重30%)', r.reliable, 100, 'jade')}
+              ${this.renderBarRow('良心值 (权重25%)', r.conscience, 100, 'jade')}
+              ${this.renderBarRow('成功率 (权重20%)', r.success, 100)}
+              ${this.renderBarRow('嘴严度 (权重15%)', r.discreet, 100, 'gold')}
+              ${this.renderBarRow('县城排面 (权重10%)', r.prestige, 100, 'gold')}
+            </div>
+          `}
         </div>
 
         ${(() => {
@@ -1736,7 +1817,7 @@
         ${(s.archivedStats && s.archivedStats.count > 0) ? `
           <div class="archived-summary-bar">
             <span><strong>📦 已归档统计：</strong>共封存 <strong>${s.archivedStats.count}</strong> 户家庭 · 历史平均满意度 <strong>${Math.round(s.archivedStats.totalSatisfactionSum / s.archivedStats.count)}/100</strong>${s.archivedStats.warmedCount ? ' · 成功捂热 ' + s.archivedStats.warmedCount + ' 户' : ''}${s.archivedStats.sameSexCount ? ' · 同性良缘 ' + s.archivedStats.sameSexCount + ' 户' : ''}${s.archivedStats.totalChildren ? ' · 累计育有 ' + s.archivedStats.totalChildren + ' 孩' : ''}</span>
-            <span style="font-size:11px;color:var(--text-muted);">已归档家庭仅保留统计，不再开放详情查看</span>
+            <span style="font-size:11px;color:var(--text-muted);">已归档家庭满意度永久锁定（不会随时间降低），仅保留累计统计</span>
           </div>
         ` : ''}
         ${s.marriages.length === 0 ? `
@@ -1807,7 +1888,11 @@
                   </strong>
                   ${(() => {
                     const risk = window.GameEngine.getMarriageRiskProfile ? window.GameEngine.getMarriageRiskProfile(m) : { compatibility: 60, tier: 'mid', label: '磨合中', riskHint: '' };
-                    return `<span class="compat-pill is-${risk.tier}" title="${this.escapeAttr(risk.riskHint)}">契合度 ${risk.compatibility} · ${risk.label}</span>`;
+                    const mis = window.GameEngine.getCoupleMismatchProfile ? window.GameEngine.getCoupleMismatchProfile(m) : { score: 0, level: 'none', reasons: [] };
+                    const misHtml = mis.score > 0
+                      ? `<span class="mismatch-pill is-${mis.level}" title="${this.escapeAttr('属性不匹配：' + mis.reasons.join('、') + '（定期扣减契合度与满意度并增加吵架，可通过学历进修/道具/谈心改善）')}">⚠️ ${mis.level === 'severe' ? '严重不匹配·频发吵架' : '不匹配·易吵架'}</span>`
+                      : '';
+                    return `<span class="compat-pill is-${risk.tier}" title="${this.escapeAttr(risk.riskHint)}">契合度 ${risk.compatibility} · ${risk.label}</span>${misHtml}`;
                   })()}
                 </div>
               </div>
@@ -1841,7 +1926,7 @@
                   }
                   return `<button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-profile-married="${m.id}:female" title="打开伴侣资料并叙旧谈心">💬 婚后谈心</button>`;
                 })()}
-                <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-slice-theater="${m.id}" title="围观这对夫妻本月的甜蜜生活小剧场（免费 · 满意+4~5 / 契合+2~3 / 双方忍耐+4~6）">
+                <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-slice-theater="${m.id}" title="围观这对夫妻本月的生活小剧场（免费 · 高契合甜蜜升温，低契合可能爆发激烈争吵或婚姻危机）">
                   🎭 夫妻小剧场
                 </button>
                 ${(Array.isArray(m.children) && m.children.some(c => !c.gifted)) ? `
@@ -1860,6 +1945,25 @@
           `;
         }).join('')}
       `;
+
+      const toggleCareerBtn = pane.querySelector('[data-toggle-career-stats]');
+      if (toggleCareerBtn) {
+        toggleCareerBtn.addEventListener('click', () => {
+          this.careerStatsCollapsed = !this.careerStatsCollapsed;
+          this.saveTodoUiPrefs();
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('click');
+          this.renderMarriagesAndRep();
+        });
+      }
+      const toggleRep5Btn = pane.querySelector('[data-toggle-rep5]');
+      if (toggleRep5Btn) {
+        toggleRep5Btn.addEventListener('click', () => {
+          this.repFiveCollapsed = !this.repFiveCollapsed;
+          this.saveTodoUiPrefs();
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('click');
+          this.renderMarriagesAndRep();
+        });
+      }
 
       pane.querySelectorAll('[data-profile-married]').forEach((el) => {
         el.addEventListener('click', () => {
@@ -2037,21 +2141,31 @@
             this.toast(res.msg, 'warn');
             return;
           }
-          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          const tier = res.tier || 'warm';
+          const isBad = tier === 'crisis' || tier === 'conflict';
+          if (window.AudioSys && window.AudioSys.play) {
+            window.AudioSys.play(isBad ? 'warn' : (tier === 'mixed' ? 'tea' : 'match'));
+          }
           const v = res.vignette;
           const m = res.marriage;
+          const fmtD = (n) => (n >= 0 ? `+${n}` : `${n}`);
           const artHtml = (window.EventArt && window.EventArt.renderEventArt)
-            ? `<div style="margin-bottom:10px;">${window.EventArt.renderEventArt(v.artMood || 'warm_anniversary', { title: v.title })}</div>`
+            ? `<div style="margin-bottom:10px;">${window.EventArt.renderEventArt(v.artMood || (isBad ? 'affair_crisis' : 'warm_anniversary'), { title: v.title })}</div>`
             : '';
+          const titleIcon = tier === 'crisis' ? '⛈️ 婚姻危机小剧场' : (tier === 'conflict' ? '⚡ 夫妻矛盾小剧场' : (tier === 'mixed' ? '🌤️ 婚后小插曲' : '🎭 婚后小剧场'));
+          const statColor = isBad ? 'var(--accent-red)' : (tier === 'mixed' ? '#8a5a10' : 'var(--accent-jade)');
+          const closeLabel = isBad ? '赶紧去安抚修复' : (tier === 'mixed' ? '记进手账' : '真甜，记进手账');
+          this.toast(res.msg, isBad ? 'warn' : (tier === 'mixed' ? 'gold' : 'jade'));
           this.openModal(`
-            <h2 class="section-heading">🎭 婚后小剧场 · ${v.title}</h2>
+            <h2 class="section-heading">${titleIcon} · ${v.title}</h2>
             ${artHtml}
-            <p class="advice-line" style="margin-bottom:10px;">${v.desc}</p>
-            <p class="item-desc" style="margin-bottom:14px;color:var(--accent-jade);font-weight:600;">
-              ${m.male.name} & ${m.female.name}：满意度 +${v.sat} · 契合度 +${v.comp} · 双方忍耐度 +${v.pat}
+            <p class="advice-line" style="margin-bottom:10px;${isBad ? 'border-left-color:var(--accent-red);' : ''}">${v.desc}</p>
+            <p class="item-desc" style="margin-bottom:${isBad ? '8px' : '14px'};color:${statColor};font-weight:600;">
+              ${m.male.name} & ${m.female.name}：满意度 ${fmtD(v.sat)} · 契合度 ${fmtD(v.comp)} · 双方忍耐度 ${fmtD(v.pat)}
             </p>
+            ${isBad ? `<p class="item-desc" style="margin:0 0 14px;color:var(--accent-red);">⚠️ 契合度与忍耐度受损，出轨与离婚风险上升，建议尽快安排「婚后谈心 / 默契沙龙 / 婚姻经营辅导」修复！</p>` : ''}
             <div style="display:flex;justify-content:flex-end;">
-              <button type="button" class="btn-primary" id="btnCloseSliceTheater">真甜，记进手账</button>
+              <button type="button" class="btn-primary" id="btnCloseSliceTheater">${closeLabel}</button>
             </div>
           `);
           const cBtn = document.getElementById('btnCloseSliceTheater');
@@ -2177,7 +2291,7 @@
           salonBtn.addEventListener('click', () => {
             const res = window.GameEngine.hostCoupleHarmonySalon(m.id);
             if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'match' : 'warn');
-            this.toast(res.msg, res.ok ? 'gold' : 'warn');
+            this.toast(res.msg, !res.ok ? 'warn' : (res.negative ? 'warn' : 'gold'));
             if (res.ok) {
               this.closeModal();
               this.renderAll();
@@ -2260,6 +2374,7 @@
                 ${fr.lastNote ? `<p class="item-desc" style="margin:0 0 8px;">${this.escapeAttr(fr.lastNote)}</p>` : ''}
                 <div class="dating-actions">
                   <button type="button" class="btn-subtle" data-friend-chat="${fr.id}" ${chattedToday ? 'disabled' : ''}>${chattedToday ? '✓ 今日已联络' : '💬 闲聊联络'}</button>
+                  <button type="button" class="btn-danger-subtle" data-friend-cold="${fr.id}">😑 敷衍冷落 / 话不投机</button>
                   ${isMinor ? `
                     <span class="dating-minor-hint">双方满 18 岁后方可推进</span>
                   ` : `
@@ -2287,9 +2402,16 @@
         });
         pane.querySelectorAll('[data-friend-chat]').forEach((b) => {
           b.addEventListener('click', () => {
-            const res = window.GameEngine.chatFriendPair(b.dataset.friendChat);
+            const res = window.GameEngine.chatFriendPair(b.dataset.friendChat, 'warm');
             this.toast(res.msg, res.ok ? 'jade' : 'warn');
-            this.renderManage();
+            this.renderAll();
+          });
+        });
+        pane.querySelectorAll('[data-friend-cold]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.chatFriendPair(b.dataset.friendCold, 'cold');
+            this.toast(res.msg, 'warn');
+            this.renderAll();
           });
         });
         pane.querySelectorAll('[data-friend-to-dating]').forEach((b) => {
@@ -2352,6 +2474,7 @@
                 ${d.lastEventNote ? `<p class="item-desc" style="margin:0 0 8px;">${this.escapeAttr(d.lastEventNote)}</p>` : ''}
                 <div class="dating-actions">
                   <button type="button" class="btn-subtle" data-dating-chat="${d.id}" ${chattedToday ? 'disabled' : ''}>${chattedToday ? '✓ 今日已谈心' : '💬 谈心'}</button>
+                  <button type="button" class="btn-danger-subtle" data-dating-cold="${d.id}">😒 敷衍冷战 / 说重话</button>
                   <button type="button" class="btn-subtle" data-dating-date="${d.id}" ${datedToday ? 'disabled' : ''}>${datedToday ? '✓ 今日已约会' : '☕ 约会升温 (-¥60)'}</button>
                   <button type="button" class="btn-jade" data-dating-marry="${d.id}" ${risk.canMarry ? '' : 'disabled'} title="需感情度 ≥ 72（或约会 ≥ 2 次且感情度 ≥ 65）">💍 领证结婚${risk.canMarry ? '' : ' (感情度不足)'}</button>
                   <button type="button" class="btn-danger-subtle" data-dating-breakup="${d.id}">💔 劝分</button>
@@ -2375,9 +2498,16 @@
         });
         pane.querySelectorAll('[data-dating-chat]').forEach((b) => {
           b.addEventListener('click', () => {
-            const res = window.GameEngine.chatDatingCouple(b.dataset.datingChat);
+            const res = window.GameEngine.chatDatingCouple(b.dataset.datingChat, 'warm');
             this.toast(res.msg, res.ok ? 'jade' : 'warn');
-            this.renderManage();
+            this.renderAll();
+          });
+        });
+        pane.querySelectorAll('[data-dating-cold]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.chatDatingCouple(b.dataset.datingCold, 'cold');
+            this.toast(res.msg, 'warn');
+            this.renderAll();
           });
         });
         pane.querySelectorAll('[data-dating-date]').forEach((b) => {
@@ -2746,18 +2876,61 @@
     },
 
     // ====================== 模态框：约会小剧场 / 婚书 / 婚后风波 / 离婚归来 / 手账 ======================
+    captureScrollState() {
+      const deskBody = document.getElementById('deskBody');
+      const docEl = document.documentElement;
+      const winY = (typeof window.scrollY === 'number' && !Number.isNaN(window.scrollY))
+        ? window.scrollY
+        : ((docEl && typeof docEl.scrollTop === 'number') ? docEl.scrollTop : 0);
+      return {
+        winY,
+        deskTop: (deskBody && typeof deskBody.scrollTop === 'number') ? deskBody.scrollTop : 0
+      };
+    },
+
+    restoreScrollState(snap) {
+      if (!snap) return;
+      const apply = () => {
+        const deskBody = document.getElementById('deskBody');
+        if (deskBody && typeof snap.deskTop === 'number') {
+          deskBody.scrollTop = snap.deskTop;
+        }
+        if (typeof snap.winY === 'number' && typeof window.scrollTo === 'function') {
+          try {
+            window.scrollTo({ top: snap.winY, left: 0, behavior: 'instant' });
+          } catch (e) {
+            window.scrollTo(0, snap.winY);
+          }
+        }
+      };
+      apply();
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(apply);
+      }
+    },
+
     openModal(html, themeCls = '', opts = {}) {
       const overlay = document.getElementById('modalOverlay');
       const sheet = document.getElementById('modalSheet');
+      const wasHidden = overlay.classList.contains('is-hidden');
+      if (wasHidden) {
+        this._modalScrollSnap = this.captureScrollState();
+      }
       this.modalLocked = Boolean(opts.locked);
       sheet.className = 'modal-sheet ' + themeCls;
       sheet.innerHTML = html;
       overlay.classList.remove('is-hidden');
+      if (!wasHidden && this._modalScrollSnap) {
+        this.restoreScrollState(this._modalScrollSnap);
+      }
     },
 
     closeModal() {
+      const snap = this._modalScrollSnap;
       this.modalLocked = false;
       document.getElementById('modalOverlay').classList.add('is-hidden');
+      this._modalScrollSnap = null;
+      if (snap) this.restoreScrollState(snap);
     },
 
     openCharacterProfileModal(charOrId, opts = {}) {
@@ -2921,6 +3094,9 @@
                   <button type="button" class="btn-primary" data-counsel-married="treat" ${treatedThisMonth ? 'disabled' : ''}>
                     ${treatedThisMonth ? '✓ 本月已安排减压约会' : '🍵 安排减压约会 / 请吃喜欢的 (-¥40 · 忍耐+28)'}
                   </button>
+                  <button type="button" class="btn-danger-subtle" data-counsel-married="harsh" ${listenedThisMonth ? 'disabled' : ''}>
+                    😒 敷衍冷淡 / 说重话 (免费 · 满意-6 / 契合-4 / 忍耐-10)
+                  </button>
                 </div>
               </div>
               ${selfPendingSecrets.length > 0 ? `
@@ -2934,6 +3110,7 @@
                         <div style="display:flex;gap:6px;flex-wrap:wrap;">
                           <button type="button" class="btn-subtle" data-resolve-msecret="free_chat">💬 倾听谈心·化解心事 (免费 · 满意+4 / 契合+3)</button>
                           <button type="button" class="btn-primary" data-resolve-msecret="tea_chat">🍵 请喝茶深聊·彻底解心结 (-¥30 · 满意+9 / 契合+6)</button>
+                          <button type="button" class="btn-danger-subtle" data-resolve-msecret="harsh_dismiss">😒 偏心指责·敷衍压下 (免费 · 满意-7 / 契合-4 / 忍耐-10)</button>
                         </div>
                       </div>
                     `;

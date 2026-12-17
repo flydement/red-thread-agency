@@ -295,11 +295,43 @@
     };
   }
 
-  // 角色 -> 14套写实母版 + 服装色盘 + 配饰映射
-  function resolveLook(char) {
+  function pickOccupationTemplate(char, isF, seed) {
+    const job = String((char && char.job) || '');
+    const age = (char && char.age) || 27;
+    if (!job) return null;
+    if (isF) {
+      if (job === '失足妇女') return (seed % 3 === 0) ? 'f_night_glam' : 'f_night_allure';
+      if (job === '无业游民') return 'f_plain_honest';
+      if (/医生|医师|护士|药师/.test(job)) return 'f_gentle_nurse';
+      if (/老师|教师|教授|公务员|科员|律师|会计/.test(job)) return 'f_cool_teacher';
+      if (/非遗|手艺|旗袍|茶艺|古风/.test(job)) return 'f_retro_qipao';
+      if (/烘焙|甜品|花店|咖啡|奶茶/.test(job)) return 'f_sweet_baker';
+      if (/画|艺术|设计|摄影|音乐|图书/.test(job)) return 'f_artist_gentle';
+      if (/教练|健身|体育|运动/.test(job)) return 'f_sport_youth';
+      if (/学生/.test(job)) return 'f_campus_bright';
+      if (/经理|主管|高管|老板|创业|白领/.test(job)) return 'f_career_thirty';
+      return null;
+    } else {
+      if (/医生|医师|药师|护士/.test(job)) return 'm_doctor_clean';
+      if (/非遗|手艺|木匠|陶艺|茶艺|古玩/.test(job)) return 'm_retro_artisan';
+      if (/公务员|科员|教师|老师|教授|图书|会计|律师/.test(job)) return 'm_bookish_civil';
+      if (/教练|健身|体育|运动/.test(job)) return 'm_sport_coach';
+      if (/画|艺术|设计|摄影|音乐|驻唱/.test(job)) return 'm_artist_glasses';
+      if (/学生/.test(job)) return 'm_teen_campus';
+      if (/老板|创业|高管|经理|主管|少东家/.test(job)) return age >= 38 ? 'm_tough_boss' : 'm_sunny_founder';
+      if (/销售|中介|主播|DJ|调酒/.test(job)) return 'm_charm_sales';
+      if (/程序员|工程师|IT|技师|维修/.test(job)) return 'm_honest_tech';
+      if (/工人|外卖|快递|货车|代驾|装修|烧烤|无业游民/.test(job)) return 'm_rugged_worker';
+      return null;
+    }
+  }
+
+  // 角色 -> 写实母版 + 服装色盘 + 配饰映射
+  function resolveLook(char, opts = {}) {
     const isF = String(char.gender || '').toUpperCase() === 'F';
     const reqPrefix = isF ? 'f_' : 'm_';
     if (
+      !opts.force &&
       char.look &&
       char.look._v2Resolved &&
       char.look.templateId &&
@@ -319,8 +351,19 @@
     const style = char.styleTag || 'neighbor';
     const seed = hashSeed(char.id || char.name || 'char');
 
-    // 1. 精确绑定手写角色与随机角色最契合的写实母版
+    // 1. 精确绑定手写角色与随机角色最契合的写实母版（属性变动刷新时优先响应职业/外貌/年龄段）
+    if (!base.templateId && opts.force) {
+      const occTpl = opts.preferOccupation !== false ? pickOccupationTemplate(char, isF, seed) : null;
+      const tags = Array.isArray(char.charmTags) ? char.charmTags : [];
+      const wantsYoungLook = Boolean(char.useYoungPortrait || tags.includes('保养好') || tags.includes('显年轻'));
+      if (occTpl && TEMPLATE_FILES[occTpl] && occTpl.startsWith(reqPrefix)) {
+        base.templateId = occTpl;
+      } else if (isF && age >= 40 && wantsYoungLook) {
+        base.templateId = ['f_summer_breeze', 'f_summer_chic', 'f_refined_snob', 'f_night_glam', 'f_cool_teacher', 'f_career_thirty', 'f_gentle_nurse', 'f_artist_gentle'][seed % 8];
+      }
+    }
     if (!base.templateId) {
+      if (!opts.force) {
       if (char.id === 'c_linxiaowei') base.templateId = 'f_refined_snob';
       else if (char.id === 'c_suqing') base.templateId = 'f_gentle_nurse';
       else if (char.id === 'c_xumanli') base.templateId = 'f_cool_teacher';
@@ -350,7 +393,9 @@
       else if (['c_zhengguodong', 'npc_zhou', 'npc_qian'].includes(char.id)) base.templateId = 'm_senior_scholar';
       else if (char.id === 'npc_guard') { base.templateId = 'm_tough_boss'; base.wardrobeIdx = 3; }
       else if (char.id === 'npc_zhao') { base.templateId = 'm_chubby_merchant'; base.wardrobeIdx = 4; }
-      else if (isF) {
+      }
+      if (!base.templateId) {
+        if (isF) {
         const tags = Array.isArray(char.charmTags) ? char.charmTags : [];
         if (char.job === '失足妇女') {
           base.templateId = (seed % 3 === 0) ? 'f_night_glam' : 'f_night_allure';
@@ -405,6 +450,7 @@
           else if (trait === 'ambitious' || style === 'sunny') base.templateId = ['m_handsome_charm', 'm_sporty_handsome', 'm_sunny_founder'][seed % 3];
           else base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_sporty_handsome', 'm_doctor_clean', 'm_retro_artisan', 'm_honest_tech', 'm_rugged_worker', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach', 'm_chubby_merchant'][seed % 12];
         }
+      }
       }
     }
 
@@ -1124,8 +1170,46 @@
     return Object.keys(TEMPLATE_FILES).filter(k => k.startsWith(reqPrefix));
   }
 
+  function clearCacheForCharacter(charId) {
+    if (!charId) {
+      compositeCache.clear();
+      return;
+    }
+    const prefix = String(charId) + '|';
+    Array.from(compositeCache.keys()).forEach((k) => {
+      if (k.startsWith(prefix)) compositeCache.delete(k);
+    });
+  }
+
+  function refreshLookForAttributes(char, opts = {}) {
+    if (!char || typeof char !== 'object') return null;
+    const isF = String(char.gender || '').toUpperCase() === 'F';
+    const reqPrefix = isF ? 'f_' : 'm_';
+    const prevLook = char.look ? Object.assign({}, char.look) : {};
+    const keepManual = Boolean(prevLook._manualLocked && !opts.ignoreManual);
+    if (keepManual && prevLook.templateId && TEMPLATE_FILES[prevLook.templateId] && prevLook.templateId.startsWith(reqPrefix)) {
+      // 保留玩家通过形象改造卡手动选定的立绘，但仍随职业同步听诊器等配饰
+      const jobStr = String(char.job || '');
+      if (jobStr.includes('医') || jobStr.includes('护士')) prevLook.acc = 'stethoscope';
+      else if (prevLook.acc === 'stethoscope') delete prevLook.acc;
+      char.look = prevLook;
+      clearCacheForCharacter(char.id || char.name);
+      return char.look;
+    }
+    delete prevLook._v2Resolved;
+    delete prevLook.templateId;
+    delete prevLook.acc;
+    delete prevLook._manualLocked;
+    char.look = prevLook;
+    const resolved = resolveLook(char, { force: true, preferOccupation: opts.preferOccupation !== false });
+    clearCacheForCharacter(char.id || char.name);
+    return resolved;
+  }
+
   window.PortraitEngine = {
     clearCache: () => compositeCache.clear(),
+    clearCacheForCharacter,
+    refreshLookForAttributes,
     resolveLook,
     renderPortraitSVG,
     getAvatarCanvasImage,

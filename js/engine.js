@@ -317,8 +317,33 @@
                 if (!Array.isArray(sp.exes)) sp.exes = [];
               });
             });
+            const initAgedYear = (ch) => {
+              if (ch && (typeof ch.lastAgedYear !== 'number' || Number.isNaN(ch.lastAgedYear))) {
+                ch.lastAgedYear = parsed.year || 1;
+              }
+            };
+            (parsed.members || []).forEach(initAgedYear);
+            (parsed.walkIns || []).forEach(initAgedYear);
+            Object.values(parsed.sceneCandidates || {}).forEach(arr => Array.isArray(arr) && arr.forEach(initAgedYear));
+            (parsed.marriages || []).forEach((m) => {
+              if (!m) return;
+              initAgedYear(m.male);
+              initAgedYear(m.female);
+              (m.children || []).forEach((child) => {
+                if (!child) return;
+                if (typeof child.age !== 'number' || Number.isNaN(child.age)) {
+                  const mo = Math.max(0, ((parsed.year || 1) - (child.birthYear || parsed.year || 1)) * 12 + ((parsed.month || 1) - (child.birthMonth || parsed.month || 1)));
+                  child.age = Math.floor(mo / 12);
+                }
+                if (typeof child.lastAgedYear !== 'number' || Number.isNaN(child.lastAgedYear)) {
+                  child.lastAgedYear = parsed.year || 1;
+                }
+              });
+            });
             parsed.friends.forEach((fr) => {
               if (!fr) return;
+              initAgedYear(fr.male);
+              initAgedYear(fr.female);
               if (typeof fr.familiarity !== 'number' || Number.isNaN(fr.familiarity)) fr.familiarity = 50;
               if (typeof fr.compatibility !== 'number' || Number.isNaN(fr.compatibility)) {
                 fr.compatibility = this.computeInitialCompatibility(fr.male, fr.female, null, false);
@@ -338,6 +363,10 @@
               }
               if (typeof d.weeksDating !== 'number') d.weeksDating = 0;
               if (typeof d.daysDating !== 'number') d.daysDating = d.weeksDating * 7;
+              [d.male, d.female].forEach((sp) => {
+                if (!sp) return;
+                if (typeof sp.lastAgedYear !== 'number' || Number.isNaN(sp.lastAgedYear)) sp.lastAgedYear = parsed.year || 1;
+              });
               if (!Array.isArray(d.unrevealedSecrets)) d.unrevealedSecrets = [];
               [d.male, d.female].forEach((sp) => {
                 if (!sp) return;
@@ -476,6 +505,9 @@
       }
       ch.useYoungPortrait = Boolean(ch.useYoungPortrait || (ch.gender === 'F' && ch.age >= 40 && (ch.charmTags.includes('保养好') || ch.charmTags.includes('显年轻'))));
       ch.careerResetDone = Boolean(ch.careerResetDone);
+      ch.lastAgedYear = (typeof ch.lastAgedYear === 'number' && !Number.isNaN(ch.lastAgedYear))
+        ? ch.lastAgedYear
+        : (this.state && typeof this.state.year === 'number' ? this.state.year : 1);
       if (!ch.lifeAttrs) {
         const pools = window.GAME_CONFIG.LIFE_ATTR_POOLS || {};
         ch.lifeAttrs = {
@@ -911,6 +943,7 @@
           s.month = 1;
           this.settleYearEnd();
           s.year++;
+          this.ageAllCharactersForNewYear(s.year);
         }
         this.settleMonthly();
       }
@@ -1030,9 +1063,9 @@
           else if (eduC.gap === 0) affDelta += 1;
           const unrev = Array.isArray(d.unrevealedSecrets) ? d.unrevealedSecrets.filter(x => !x.resolved).length : 0;
           if (unrev > 0) affDelta -= unrev;
-          d.affection = clamp((d.affection || 60) + affDelta, 5, 100);
+          d.affection = clamp((d.affection || 60) + affDelta, 0, 100);
           const risk = this.getDatingBreakupRisk(d);
-          if (Math.random() < risk.prob) {
+          if (d.affection <= 0 || Math.random() < risk.prob) {
             const reasons = [];
             if (eduC.gap >= 2) reasons.push('学历与生活观念差距渐显，聊不到一块儿');
             if (d.compatibility < 55) reasons.push('日常相处磨合摩擦频发，彼此觉得不合适');
@@ -1051,9 +1084,29 @@
         }
       }
 
-      // 婚后夫妻每周概率触发生活事件（育儿 / 婚外情流言风波 / 恩爱日常）
-      if (s.marriages.length > 0 && Math.random() < 0.54) {
-        const targetM = pick(s.marriages);
+      // 属性不匹配夫妻每周额外吵架判定（最多触发 2 对避免刷屏）
+      if (Array.isArray(s.marriages) && s.marriages.length > 0) {
+        let weeklyQuarrels = 0;
+        for (let i = 0; i < s.marriages.length && weeklyQuarrels < 2; i++) {
+          const m = s.marriages[i];
+          if (this.isMarriageArchived(m)) continue;
+          const mis = this.getCoupleMismatchProfile(m);
+          if (mis.score > 0 && Math.random() < mis.extraQuarrelChance) {
+            const q = this.triggerMismatchQuarrel(m, mis);
+            if (q) {
+              weeklyQuarrels++;
+              if (mis.level === 'severe' || mis.level === 'moderate') {
+                this.emit('toast', { type: 'warn', text: `⚡ ${m.male.name} & ${m.female.name} 因属性不匹配爆发「${q.title}」（契合${q.compDrop} / 满意${q.satDrop}）` });
+              }
+            }
+          }
+        }
+      }
+
+      // 婚后夫妻每周概率触发生活事件（育儿 / 婚外情流言风波 / 恩爱日常；已归档家庭跳过）
+      const activeMarriagesForEv = (s.marriages || []).filter(m => !this.isMarriageArchived(m));
+      if (activeMarriagesForEv.length > 0 && Math.random() < 0.54) {
+        const targetM = pick(activeMarriagesForEv);
         const hasKids = Array.isArray(targetM.children) && targetM.children.length > 0;
         const allEvs = window.GAME_CONFIG.MARRIAGE_EVENTS || [];
         const kidEvs = allEvs.filter(e => e.requireChildren && !e.requireUnreformedOldTrade);
@@ -1111,9 +1164,10 @@
       const goldBonus = s.alliances.includes('ally_gold') ? 2 : 0;
       this.changeReputation({ prestige: -2 + goldBonus }, `月初账单结算 -¥${bill}`);
 
-      // 3. 婚后夫妻月度满意度结算与离婚归来判定
+      // 3. 婚后夫妻月度满意度结算与离婚归来判定（已归档家庭永久锁定满意度，不参与扣减）
       for (let i = s.marriages.length - 1; i >= 0; i--) {
         const m = s.marriages[i];
+        if (this.isMarriageArchived(m)) continue;
         m.monthsMarried = (m.monthsMarried || 0) + 1;
 
         let delta = m.forced ? -6 : -2;
@@ -1125,8 +1179,9 @@
         else if (m.traitHarmony <= 8) delta -= 3;
 
         const risk = this.getMarriageRiskProfile(m);
-        m.compatibility = risk.compatibility;
-        delta += risk.monthlySatBonus;
+        const mis = this.getCoupleMismatchProfile(m);
+        m.compatibility = clamp(risk.compatibility + mis.monthlyCompatDelta, 0, 100);
+        delta += risk.monthlySatBonus + mis.monthlySatDelta;
 
         m.satisfaction = clamp(m.satisfaction + delta, 0, 100);
         m.lastDelta = delta;
@@ -1144,7 +1199,7 @@
           if (partnerHasSecret) pDelta -= 3;
           const highStressJobs = ['急诊护士', '外卖骑手', '直播带货主播', '小学班主任', '律师'];
           if (partner && highStressJobs.includes(partner.job)) pDelta -= 2;
-          m.spousePatience[rKey] = clamp(m.spousePatience[rKey] + pDelta, 0, 100);
+          m.spousePatience[rKey] = clamp(m.spousePatience[rKey] + pDelta + (mis ? mis.monthlyPatDelta : 0), 0, 100);
           if (m.spousePatience[rKey] < 45) {
             m.spouseGrievance[rKey] = partnerHasSecret
               ? '隐约觉得对方藏着心事，心里憋着委屈'
@@ -1231,6 +1286,95 @@
       s.stats.totalIncome += summary.prize;
       this.addHandbook('年度红线榜', `第${s.year}年临江红线榜揭晓：获评「${summary.rankTitle}」，奖金 ¥${summary.prize}。`);
       this.emit('year_end', summary);
+    }
+
+    // 跨年全城人物同步增长 1 岁（单身会员 / 街景路人 / 上门客 / 朋友 / 交往情侣 / 已婚夫妻 / 子女，防重复累加）
+    ageAllCharactersForNewYear(newYear) {
+      const s = this.state;
+      const targetYear = typeof newYear === 'number' ? newYear : (s.year || 1);
+      const agedIds = new Set();
+      const turnedAdultIds = new Set();
+      const turnedAdultNames = [];
+      const seenObjs = new Set();
+
+      const ageOne = (ch) => {
+        if (!ch || typeof ch !== 'object') return;
+        if (seenObjs.has(ch)) return;
+        seenObjs.add(ch);
+        if (typeof ch.age !== 'number' || Number.isNaN(ch.age)) return;
+        const prevAgedYear = (typeof ch.lastAgedYear === 'number' && !Number.isNaN(ch.lastAgedYear))
+          ? ch.lastAgedYear
+          : (targetYear - 1);
+        if (prevAgedYear >= targetYear) return;
+
+        const prevAge = ch.age;
+        ch.age = prevAge + 1;
+        ch.lastAgedYear = targetYear;
+        if ([21, 30, 40, 50, 60].includes(ch.age)) {
+          this.syncCharacterPortrait(ch, { preferOccupation: false });
+        }
+        const uidKey = ch.id || `${ch.name || 'anon'}_${ch.gender || ''}`;
+        agedIds.add(uidKey);
+        if (prevAge < 18 && ch.age >= 18 && !turnedAdultIds.has(uidKey)) {
+          turnedAdultIds.add(uidKey);
+          if (ch.name) turnedAdultNames.push(ch.name);
+        }
+      };
+
+      (s.members || []).forEach(ageOne);
+      (s.walkIns || []).forEach(ageOne);
+      Object.values(s.sceneCandidates || {}).forEach((arr) => {
+        if (Array.isArray(arr)) arr.forEach(ageOne);
+      });
+      (s.friends || []).forEach((fr) => {
+        if (!fr) return;
+        ageOne(fr.male);
+        ageOne(fr.female);
+      });
+      (s.dating || []).forEach((d) => {
+        if (!d) return;
+        ageOne(d.male);
+        ageOne(d.female);
+      });
+
+      let kidsAged = 0;
+      (s.marriages || []).forEach((m) => {
+        if (!m) return;
+        ageOne(m.male);
+        ageOne(m.female);
+        if (Array.isArray(m.children)) {
+          m.children.forEach((child) => {
+            if (!child || typeof child !== 'object') return;
+            const prevChildAged = (typeof child.lastAgedYear === 'number' && !Number.isNaN(child.lastAgedYear))
+              ? child.lastAgedYear
+              : (targetYear - 1);
+            if (prevChildAged < targetYear) {
+              if (typeof child.age === 'number' && !Number.isNaN(child.age)) {
+                child.age += 1;
+              } else {
+                child.age = Math.floor(this.getChildAgeMonths(child) / 12);
+              }
+              child.lastAgedYear = targetYear;
+              kidsAged++;
+            }
+          });
+        }
+      });
+
+      const totalAged = agedIds.size;
+      if (totalAged > 0 || kidsAged > 0) {
+        let adultHint = '';
+        if (turnedAdultNames.length > 0) {
+          const preview = turnedAdultNames.slice(0, 3).join('、') + (turnedAdultNames.length > 3 ? `等${turnedAdultNames.length}人` : '');
+          adultHint = `，其中 ${preview} 年满18岁，解锁成人交往与婚恋功能！`;
+        }
+        const kidHint = kidsAged > 0 ? `（另有 ${kidsAged} 位宝宝成长 1 岁）` : '';
+        const msg = `岁末跨年：全城 ${totalAged} 位会员与伴侣增长 1 岁${kidHint}${adultHint}`;
+        this.addEventLog('跨年长岁', msg, 'general');
+        this.addHandbook('跨年长岁', `第${targetYear}年新春到来，${msg}`);
+        this.emit('toast', { type: turnedAdultNames.length > 0 ? 'gold' : 'info', text: `🎂 ${msg}` });
+      }
+      return { year: targetYear, totalAged, kidsAged, turnedAdultNames };
     }
 
     // 离婚归来完整后果（第7.4节）
@@ -2209,6 +2353,8 @@
           birthYear: s.year,
           birthMonth: s.month,
           birthDay: s.dayOfMonth || 1,
+          age: 0,
+          lastAgedYear: s.year,
           gifted: false
         };
         targetCouple.children.push(child);
@@ -3124,6 +3270,14 @@
         score -= 8;
       }
 
+      // 特殊/待业职业（失足妇女 / 无业游民）对契合度的现实摩擦
+      const mJob = male.job || '';
+      const fJob = female.job || '';
+      if (mJob === '失足妇女') score -= 10;
+      else if (mJob === '无业游民') score -= 5;
+      if (fJob === '失足妇女') score -= 10;
+      else if (fJob === '无业游民') score -= 5;
+
       // 婚前未解心事扣减长期契合度
       const unrevCount = [male, female].filter(p => p && p.hiddenTrait && p.hiddenTrait !== 'none' && !p.unlockedHidden).length;
       score -= unrevCount * 4;
@@ -3183,12 +3337,42 @@
     counselMarriedSpouse(marriageId, role = 'female', mode = 'listen') {
       const m = (this.state.marriages || []).find(x => x.id === marriageId);
       if (!m) return { ok: false, msg: '未找到该已婚家庭记录' };
+      if (this.isMarriageArchived(m)) return { ok: false, msg: '该家庭已归档封存，满意度已永久锁定' };
       const rKey = role === 'male' ? 'male' : 'female';
       const spouse = m[rKey];
       if (!spouse) return { ok: false, msg: '未找到对应伴侣档案' };
       this.ensureMarriagePatience(m);
 
       const ymKey = `${this.state.year}-${this.state.month}`;
+      if (mode === 'harsh') {
+        const beforePat = m.spousePatience[rKey];
+        const patDrop = -10;
+        const satDrop = -6;
+        const compDrop = -4;
+        m.spousePatience[rKey] = clamp(beforePat + patDrop, 0, 100);
+        m.satisfaction = clamp((m.satisfaction || 60) + satDrop, 0, 100);
+        const curComp = typeof m.compatibility === 'number'
+          ? m.compatibility
+          : this.computeInitialCompatibility(m.male, m.female, null, Boolean(m.forced));
+        m.compatibility = clamp(curComp + compDrop, 0, 100);
+        m.spouseGrievance[rKey] = '觉得被敷衍冷落，心更凉了';
+        m[`lastCounsel_${rKey}`] = ymKey;
+        this.changeReputation({ conscience: -2 }, `对${spouse.name}的婚后倾诉敷衍冷淡`);
+        this.addEventLog(
+          '谈心失和',
+          `与 ${spouse.name}（${m.male.name} & ${m.female.name}）谈心时敷衍说重话，忍耐度 ${beforePat} → ${m.spousePatience[rKey]}（${patDrop}），满意 ${satDrop} / 契合 ${compDrop}`,
+          'crisis'
+        );
+        this.saveGame();
+        return {
+          ok: true,
+          negative: true,
+          patience: m.spousePatience[rKey],
+          satisfaction: m.satisfaction,
+          compatibility: m.compatibility,
+          msg: `你语气冷淡敷衍了${spouse.name}的委屈，对方沉默转身（满意${satDrop} / 契合${compDrop} / 忍耐${patDrop}）`
+        };
+      }
       const isTreat = mode === 'treat';
       const cdKey = isTreat ? `lastTreat_${rKey}` : `lastCounsel_${rKey}`;
       if (m[cdKey] === ymKey) {
@@ -3579,7 +3763,7 @@
         patDelta = -18;
         selfPatDelta = -10;
         satDelta = -14;
-        compatDelta = -9;
+        compatDelta = -10;
         grievance = '难以接受伴侣重入风尘';
         line = `${partnerTitle}${partner.name}听闻后脸色骤沉，沉默良久：「你怎么能走这条路……我们以后怎么面对街坊？」`;
       } else if (newJob === '无业游民') {
@@ -3587,7 +3771,7 @@
         patDelta = -8;
         selfPatDelta = -4;
         satDelta = -6;
-        compatDelta = -3;
+        compatDelta = -5;
         grievance = '担心家里生计与未来';
         line = `${partnerTitle}${partner.name}叹了口气：「闲着不是办法，家里开销不小，咱还是得慢慢找个踏实事做。」`;
       } else if (/公务员|医生|主治医师|律师|老师|教师|教授|科研|药师|国企|护士长|科员/.test(newJob)) {
@@ -3623,7 +3807,7 @@
         patDelta += (oldJob === '失足妇女' ? 6 : 4);
         selfPatDelta += 5;
         satDelta += (oldJob === '失足妇女' ? 5 : 3);
-        compatDelta += 2;
+        compatDelta += (oldJob === '失足妇女' ? 10 : 5);
         grievance = '';
         line += `（见你彻底告别「${oldJob}」重新开始，${partnerTitle}${partner.name}眼眶微红，如释重负）`;
       }
@@ -3633,8 +3817,13 @@
         sp[otherKey] = clamp((sp[otherKey] || 70) + patDelta, 0, 100);
         sp[selfKey] = clamp((sp[selfKey] || 70) + selfPatDelta, 0, 100);
       }
-      marriage.satisfaction = clamp((marriage.satisfaction || 60) + satDelta, 0, 100);
-      marriage.compatibilityBonus = clamp((marriage.compatibilityBonus || 0) + compatDelta, -20, 25);
+      if (!this.isMarriageArchived(marriage)) {
+        marriage.satisfaction = clamp((marriage.satisfaction || 60) + satDelta, 0, 100);
+        const curComp = (typeof marriage.compatibility === 'number' && !Number.isNaN(marriage.compatibility))
+          ? marriage.compatibility
+          : this.computeInitialCompatibility(marriage.male, marriage.female, null, Boolean(marriage.forced));
+        marriage.compatibility = clamp(curComp + compatDelta, 0, 100);
+      }
       if (!marriage.spouseGrievance) marriage.spouseGrievance = { male: '', female: '' };
       if (grievance) {
         marriage.spouseGrievance[otherKey] = grievance;
@@ -3668,6 +3857,27 @@
         summary,
         line
       };
+    }
+
+    syncCharacterPortrait(ch, opts = {}) {
+      if (!ch || !window.PortraitEngine) return null;
+      const look = typeof window.PortraitEngine.refreshLookForAttributes === 'function'
+        ? window.PortraitEngine.refreshLookForAttributes(ch, opts)
+        : window.PortraitEngine.resolveLook(ch, { force: true });
+      if (!look || !ch.id) return look;
+      const syncOne = (other) => {
+        if (!other || other === ch || other.id !== ch.id) return;
+        other.look = Object.assign({}, look);
+      };
+      const s = this.state;
+      if (s) {
+        (s.members || []).forEach(syncOne);
+        (s.walkIns || []).forEach(syncOne);
+        (s.friends || []).forEach(fr => { if (fr) { syncOne(fr.male); syncOne(fr.female); } });
+        (s.dating || []).forEach(d => { if (d) { syncOne(d.male); syncOne(d.female); } });
+        (s.marriages || []).forEach(m => { if (m) { syncOne(m.male); syncOne(m.female); } });
+      }
+      return look;
     }
 
     findCharacterTarget(charId, opts = {}) {
@@ -3728,6 +3938,8 @@
       const ch = target.char;
       const isMarried = target.isMarried;
       const marriage = target.marriage;
+      const isDating = Boolean(target.isDating);
+      const dating = target.dating || null;
       const role = target.role;
 
       this.state.inventory = this.state.inventory || {};
@@ -3757,7 +3969,12 @@
         if (!isMarried || !marriage) return;
         const sp = this.ensureMarriagePatience ? this.ensureMarriagePatience(marriage) : null;
         if (satDelta) marriage.satisfaction = clamp((marriage.satisfaction || 60) + satDelta, 0, 100);
-        if (compatDelta) marriage.compatibilityBonus = clamp((marriage.compatibilityBonus || 0) + compatDelta, -20, 25);
+        if (compatDelta && !this.isMarriageArchived(marriage)) {
+          const curComp = (typeof marriage.compatibility === 'number' && !Number.isNaN(marriage.compatibility))
+            ? marriage.compatibility
+            : this.computeInitialCompatibility(marriage.male, marriage.female, null, Boolean(marriage.forced));
+          marriage.compatibility = clamp(curComp + compatDelta, 0, 100);
+        }
         if (sp) {
           const selfKey = role === 'male' ? 'male' : 'female';
           const otherKey = selfKey === 'male' ? 'female' : 'male';
@@ -3808,7 +4025,7 @@
         const pickPool = diffPool.length ? diffPool : pool;
         if (pickPool.length) {
           const nextTpl = pickPool[Math.floor(Math.random() * pickPool.length)];
-          ch.look = Object.assign({}, ch.look || {}, { templateId: nextTpl, _v2Resolved: true });
+          ch.look = Object.assign({}, ch.look || {}, { templateId: nextTpl, _v2Resolved: true, _manualLocked: true });
           if (window.PortraitEngine && window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
         }
         ch.appTier = clamp((ch.appTier || 2) + (ch.appTier < 4 ? 1 : 0), 1, 4);
@@ -3918,11 +4135,8 @@
         effectDesc = `增添「喜欢养猫狗」同好标签${isMarried ? '，婚后情绪价值拉满（满意度+5）' : '，情绪价值与耐心信任双双提升'}！`;
       }
 
-      if (needPortraitRefresh && ch.look) {
-        delete ch.look._v2Resolved;
-        delete ch.look.templateId;
-        window.PortraitEngine.resolveLook(ch);
-        if (window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
+      if (propId !== 'prop_makeover' && (needPortraitRefresh || ['prop_finance', 'prop_wealth_boost', 'prop_youth_spa', 'prop_skincare', 'prop_fashion', 'prop_career'].includes(propId))) {
+        this.syncCharacterPortrait(ch, { preferOccupation: propId === 'prop_career' });
       }
 
       if (usedInventory) {
@@ -4014,6 +4228,8 @@
       const ch = target.char;
       const isMarried = target.isMarried;
       const marriage = target.marriage;
+      const isDating = Boolean(target.isDating);
+      const dating = target.dating || null;
       const role = target.role;
 
       if (ch.job === item.job) {
@@ -4073,9 +4289,43 @@
         }
       }
 
-      let partnerReaction = null;
+      this.syncCharacterPortrait(ch, { preferOccupation: true });
+
+            let partnerReaction = null;
       if (isMarried && marriage) {
         partnerReaction = this.computePartnerJobReaction(marriage, role, ch, oldJob, item.job);
+      } else if (isDating && dating) {
+        const otherKey = role === 'male' ? 'female' : 'male';
+        const partner = dating[otherKey];
+        const wasSpecial = (oldJob === '失足妇女' || oldJob === '无业游民');
+        let compatDelta = 2;
+        let affDelta = 4;
+        let tier = 'steady';
+        let line = partner ? `${partner.name}听闻后点头鼓励：「${item.job}挺不错的，一起加油！」` : '';
+        if (item.job === '失足妇女') {
+          tier = 'crisis';
+          compatDelta = -10;
+          affDelta = -12;
+          line = partner ? `${partner.name}听闻后十分震惊，陷入长久沉默：「你怎么会去干这个……我们的关系真的还能继续吗？」` : '';
+        } else if (item.job === '无业游民') {
+          tier = 'anxious';
+          compatDelta = -5;
+          affDelta = -5;
+          line = partner ? `${partner.name}有些担忧地劝道：「一直待业不是长久之计，还是尽快找份踏实工作吧。」` : '';
+        } else if (wasSpecial) {
+          compatDelta = (oldJob === '失足妇女' ? 10 : 5) + 2;
+          affDelta = oldJob === '失足妇女' ? 8 : 5;
+          line = partner ? `${partner.name}松了一口气，欣慰道：「太好了，告别「${oldJob}」重新开始，我全力支持你！」` : '';
+        }
+        const curComp = (typeof dating.compatibility === 'number' && !Number.isNaN(dating.compatibility))
+          ? dating.compatibility
+          : this.computeInitialCompatibility(dating.male, dating.female, null, false);
+        dating.compatibility = clamp(curComp + compatDelta, 0, 100);
+        dating.affection = clamp((dating.affection || 60) + affDelta, 5, 100);
+        const deltaText = `好感${affDelta >= 0 ? '+' : ''}${affDelta} / 契合${compatDelta >= 0 ? '+' : ''}${compatDelta}`;
+        const summary = `${line}（${deltaText}）`;
+        dating.lastEventNote = summary;
+        partnerReaction = { tier, partnerName: partner ? partner.name : '', compatDelta, affDelta, summary };
       }
 
       const feeText = fee > 0 ? `扣费 -¥${fee}` : '免费';
@@ -4258,6 +4508,10 @@
       return { ok: true, msg, char: ch, oldEdu, newEdu, cost, partnerReaction };
     }
 
+    isMarriageArchived(m) {
+      return Boolean(m && m.archived);
+    }
+
     archiveMarriage(marriageId) {
       const idx = this.state.marriages.findIndex(m => m.id === marriageId);
       if (idx === -1) return { ok: false, msg: '未找到该已婚家庭记录' };
@@ -4272,6 +4526,8 @@
       if (m.male && m.female && m.male.gender === m.female.gender) this.state.archivedStats.sameSexCount += 1;
       this.state.archivedStats.totalChildren = (this.state.archivedStats.totalChildren || 0) + (Array.isArray(m.children) ? m.children.length : 0);
 
+      m.archived = true;
+      m.archivedSatisfaction = m.satisfaction || 0;
       this.state.marriages.splice(idx, 1);
       this.addHandbook('家庭归档', `${m.male.name}与${m.female.name}的婚后档案已正式封存归档（封存时满意度 ${m.satisfaction}/100），后续仅保留累计统计。`);
       this.saveGame();
@@ -4371,17 +4627,44 @@
       };
     }
 
-    chatFriendPair(friendId) {
+    chatFriendPair(friendId, tone = 'warm') {
       const fr = (this.state.friends || []).find(x => x.id === friendId);
       if (!fr) return { ok: false, msg: '未找到该朋友记录' };
+      if (tone === 'cold') {
+        const famDrop = randInt(15, 22);
+        const compDrop = randInt(2, 4);
+        fr.familiarity = clamp((fr.familiarity || 50) - famDrop, 0, 100);
+        fr.compatibility = clamp((fr.compatibility || 55) - compDrop, 0, 100);
+        fr.lastNote = `聊得敷衍冷淡、话不投机，友情熟悉度 -${famDrop}、契合度 -${compDrop}。`;
+        this.addEventLog('朋友疏远', `${fr.male.name} 与 ${fr.female.name} 因敷衍冷落话不投机，熟悉度 -${famDrop}（当前 ${fr.familiarity}）`, 'general');
+        if (fr.familiarity <= 0) {
+          const names = `${fr.male.name} 与 ${fr.female.name}`;
+          const ret = this.returnFriendToRoster(friendId, '因疏远冷淡不再往来');
+          return {
+            ok: true,
+            negative: true,
+            separated: true,
+            members: ret.members || [],
+            msg: `因疏远冷淡，${names} 不再往来，已自动回到候选列表（无前任记录）`
+          };
+        }
+        this.saveGame();
+        return {
+          ok: true,
+          negative: true,
+          separated: false,
+          friend: fr,
+          msg: `敷衍冷落让气氛变僵：${fr.male.name} 与 ${fr.female.name} 熟悉度 -${famDrop}（当前 ${fr.familiarity}）。`
+        };
+      }
       if (fr.lastChatDay === this.state.day) {
         return { ok: false, msg: '今天已经帮他们联络寒暄过啦，明天再来吧' };
       }
       fr.lastChatDay = this.state.day;
-      const famGain = randInt(6, 10);
+      const famGain = randInt(8, 12);
       const compGain = randInt(1, 3);
-      fr.familiarity = clamp((fr.familiarity || 50) + famGain, 10, 100);
-      fr.compatibility = clamp((fr.compatibility || 55) + compGain, 5, 100);
+      fr.familiarity = clamp((fr.familiarity || 50) + famGain, 0, 100);
+      fr.compatibility = clamp((fr.compatibility || 55) + compGain, 0, 100);
       fr.lastNote = `日常闲聊联络，友情熟悉度 +${famGain}、契合度 +${compGain}。`;
       this.saveGame();
       return { ok: true, friend: fr, msg: `联络成功！${fr.male.name} 与 ${fr.female.name} 熟悉度 +${famGain}（当前 ${fr.familiarity}）。` };
@@ -4582,20 +4865,47 @@
       };
     }
 
-    chatDatingCouple(datingId) {
+    chatDatingCouple(datingId, tone = 'warm') {
       const d = (this.state.dating || []).find(x => x.id === datingId);
       if (!d) return { ok: false, msg: '未找到该交往记录' };
+      if (tone === 'cold') {
+        const affDrop = randInt(16, 24);
+        const compDrop = randInt(4, 6);
+        d.affection = clamp((d.affection || 60) - affDrop, 0, 100);
+        d.compatibility = clamp((d.compatibility || 60) - compDrop, 0, 100);
+        d.lastEventNote = `敷衍冷战说重话，感情度 -${affDrop}、契合度 -${compDrop}。`;
+        this.addEventLog('交往冷战', `${d.male.name} 与 ${d.female.name} 谈心时敷衍说重话，感情度 -${affDrop}（当前 ${d.affection}）、契合度 -${compDrop}`, 'crisis');
+        if (d.affection <= 0) {
+          const names = `${d.male.name} 与 ${d.female.name}`;
+          const br = this.breakupDating(datingId, '感情归零，冷战分手', false);
+          return {
+            ok: true,
+            negative: true,
+            separated: true,
+            members: br.members || [],
+            msg: `感情归零，${names} 分手并自动回到候选列表（已互记前任）`
+          };
+        }
+        this.saveGame();
+        return {
+          ok: true,
+          negative: true,
+          separated: false,
+          dating: d,
+          msg: `敷衍冷战伤了感情：${d.male.name} 与 ${d.female.name} 感情度 -${affDrop}（当前 ${d.affection}）、契合度 -${compDrop}。`
+        };
+      }
       if (d.lastChatDay === this.state.day) {
-        return { ok: false, msg: '今天已经为这对情侣做过感情谈心啦，明天再来吧' };
+        return { ok: false, msg: '今天已经帮他们谈心疏导过啦，明天再来吧' };
       }
       d.lastChatDay = this.state.day;
       const affGain = randInt(6, 10);
       const compGain = randInt(2, 4);
-      d.affection = clamp((d.affection || 60) + affGain, 5, 100);
-      d.compatibility = clamp((d.compatibility || 60) + compGain, 5, 100);
-      d.lastEventNote = `红娘抽空拉着两人谈心解惑，感情度 +${affGain}、契合度 +${compGain}。`;
+      d.affection = clamp((d.affection || 60) + affGain, 0, 100);
+      d.compatibility = clamp((d.compatibility || 60) + compGain, 0, 100);
+      d.lastEventNote = `日常谈心增进理解，感情度 +${affGain}、契合度 +${compGain}。`;
       this.saveGame();
-      return { ok: true, dating: d, msg: `谈心成功！${d.male.name} & ${d.female.name} 感情度 +${affGain}（当前 ${d.affection}）、契合度 +${compGain}。` };
+      return { ok: true, dating: d, msg: `谈心成功！感情度 +${affGain}（当前 ${d.affection}）、契合度 +${compGain}。` };
     }
 
     dateDatingCouple(datingId) {
@@ -4887,6 +5197,8 @@
         birthYear: this.state.year,
         birthMonth: this.state.month,
         birthDay: this.state.dayOfMonth || 1,
+        age: 0,
+        lastAgedYear: this.state.year,
         fromPreMarriage: isPrePreg,
         gifted: false
       };
@@ -5228,6 +5540,8 @@
         if (m.warmedSuccess) this.state.archivedStats.warmedCount += 1;
         if (m.male && m.female && m.male.gender === m.female.gender) this.state.archivedStats.sameSexCount += 1;
         this.state.archivedStats.totalChildren = (this.state.archivedStats.totalChildren || 0) + (Array.isArray(m.children) ? m.children.length : 0);
+        m.archived = true;
+        m.archivedSatisfaction = m.satisfaction || 0;
         archivedIds.push(m.id);
         names.push(`${m.male.name}&${m.female.name}`);
       });
@@ -5606,6 +5920,40 @@
         return { ok: false, msg: '这对夫妻目前没有未解心事啦' };
       }
       const sec = (memberId ? pendingAll.find(x => x.memberId === memberId) : null) || pendingAll[0];
+      if (this.isMarriageArchived(m)) return { ok: false, msg: '该家庭已归档封存，满意度已永久锁定' };
+      if (mode === 'harsh_dismiss') {
+        this.ensureMarriagePatience(m);
+        const spouse = (m.male && m.male.id === sec.memberId) ? m.male : m.female;
+        const rKey = (m.male && m.male.id === sec.memberId) ? 'male' : 'female';
+        const hObj = (window.GAME_CONFIG.HIDDEN_TRAITS || []).find(h => h.id === sec.traitId)
+          || { name: '隐瞒多年的心事', desc: '婚前未曾坦诚的旧心结' };
+        const satDrop = -7;
+        const compDrop = -4;
+        const patDrop = -10;
+        m.satisfaction = clamp((m.satisfaction || 60) + satDrop, 0, 100);
+        const curComp = typeof m.compatibility === 'number'
+          ? m.compatibility
+          : this.computeInitialCompatibility(m.male, m.female, null, Boolean(m.forced));
+        m.compatibility = clamp(curComp + compDrop, 0, 100);
+        m.spousePatience[rKey] = clamp(m.spousePatience[rKey] + patDrop, 0, 100);
+        m.spouseGrievance[rKey] = `心事「${hObj.name}」不仅没解开，还觉得被偏心指责`;
+        const sName = spouse ? spouse.name : (sec.memberName || '对方');
+        this.changeReputation({ conscience: -2 }, `处理${sName}心事「${hObj.name}」时偏心指责`);
+        this.addEventLog(
+          '心事激化',
+          `与 ${sName}（${m.male.name} & ${m.female.name}）谈「${hObj.name}」时敷衍指责，心结未解反生裂痕（满意${satDrop} / 契合${compDrop} / 忍耐${patDrop}）`,
+          'crisis'
+        );
+        this.saveGame();
+        return {
+          ok: true,
+          negative: true,
+          satisfaction: m.satisfaction,
+          compatibility: m.compatibility,
+          patience: m.spousePatience[rKey],
+          msg: `你嫌${sName}「小题大做」并敷衍指责，心事「${hObj.name}」依然僵着（满意${satDrop} / 契合${compDrop} / 忍耐${patDrop}）`
+        };
+      }
       const isTea = mode === 'tea_chat';
       const cost = isTea ? 30 : 0;
       if (cost > 0 && this.state.money < cost) {
@@ -5705,32 +6053,237 @@
       };
     }
 
+    getCoupleMismatchProfile(couple) {
+      if (!couple || !couple.male || !couple.female) {
+        return { score: 0, level: 'none', reasons: [], extraQuarrelChance: 0, monthlyCompatDelta: 0, monthlySatDelta: 0, monthlyPatDelta: 0 };
+      }
+      const male = couple.male;
+      const female = couple.female;
+      let score = 0;
+      const reasons = [];
+
+      // 1. 学历差距
+      const eduC = this.getEducationCompatibility ? this.getEducationCompatibility(male.edu, female.edu) : { gap: 0 };
+      if (eduC.gap >= 3) {
+        score += 3;
+        reasons.push(`学历差距悬殊（${male.edu || '高中'} vs ${female.edu || '高中'}）`);
+      } else if (eduC.gap === 2) {
+        score += 1.5;
+        reasons.push(`学历存在差距（${male.edu || '高中'} vs ${female.edu || '高中'}）`);
+      }
+
+      // 2. 性格/特质相冲
+      let harmony = typeof couple.traitHarmony === 'number' && !Number.isNaN(couple.traitHarmony) ? couple.traitHarmony : 14;
+      const tm = window.GAME_CONFIG && window.GAME_CONFIG.TRAIT_MATRIX;
+      if (tm && male.mainTrait && female.mainTrait && tm[male.mainTrait] && typeof tm[male.mainTrait][female.mainTrait] === 'number') {
+        const a2b = tm[male.mainTrait][female.mainTrait];
+        const b2a = (tm[female.mainTrait] && typeof tm[female.mainTrait][male.mainTrait] === 'number') ? tm[female.mainTrait][male.mainTrait] : a2b;
+        harmony = Math.round((a2b + b2a) / 2);
+      }
+      if (harmony <= 8) {
+        score += 2.5;
+        reasons.push('性格脾气相冲');
+      } else if (harmony <= 10) {
+        score += 1;
+        reasons.push('性格磨合吃力');
+      }
+
+      // 3. 家境差距悬殊
+      const wGap = Math.abs((male.wealthTier || 2) - (female.wealthTier || 2));
+      if (wGap >= 2) {
+        score += 2.5;
+        reasons.push('家境与消费观差距悬殊');
+      }
+
+      // 4. 前任介意冲突
+      const mExLen = Array.isArray(male.exes) ? male.exes.length : 0;
+      const fExLen = Array.isArray(female.exes) ? female.exes.length : 0;
+      if ((male.preferNoEx && fExLen > 0) || (female.preferNoEx && mExLen > 0)) {
+        score += 2.5;
+        reasons.push('介意对方过往前任');
+      }
+
+      // 5. 婚史介意冲突
+      const isMarriedRec = Boolean(couple.marriedDate || typeof couple.monthsMarried === 'number');
+      const mPrior = isMarriedRec
+        ? ((male.marriageCount || 0) >= 2 || Boolean(male.divorcedBefore || male.divorcedReturn))
+        : ((male.marriageCount || 0) >= 1 || Boolean(male.divorcedBefore || male.divorcedReturn));
+      const fPrior = isMarriedRec
+        ? ((female.marriageCount || 0) >= 2 || Boolean(female.divorcedBefore || female.divorcedReturn))
+        : ((female.marriageCount || 0) >= 1 || Boolean(female.divorcedBefore || female.divorcedReturn));
+      if ((male.preferFirstMarriage && fPrior) || (female.preferFirstMarriage && mPrior)) {
+        score += 2.5;
+        reasons.push('介意对方过往婚史');
+      }
+
+      // 6. 情感取向不合
+      const mSame = male.orientation === 'same_sex';
+      const fSame = female.orientation === 'same_sex';
+      const sameGender = male.gender === female.gender;
+      if ((sameGender && (!mSame || !fSame)) || (!sameGender && (mSame || fSame))) {
+        score += 3.5;
+        reasons.push('情感取向不合');
+      }
+
+      // 7. 特殊/待业职业冲突（失足妇女 / 无业游民）
+      const mJob = male.job || '';
+      const fJob = female.job || '';
+      if (mJob === '失足妇女' || fJob === '失足妇女') {
+        score += 3;
+        reasons.push('伴侣职业争议（失足妇女）');
+      } else if (mJob === '无业游民' || fJob === '无业游民') {
+        score += 1.5;
+        reasons.push('伴侣长期无业游民');
+      }
+
+      score = Number(score.toFixed(1));
+      const level = score >= 5 ? 'severe' : (score >= 3 ? 'moderate' : (score > 0 ? 'mild' : 'none'));
+      const extraQuarrelChance = level === 'severe' ? 0.34 : (level === 'moderate' ? 0.22 : (level === 'mild' ? 0.11 : 0));
+      const monthlyCompatDelta = level === 'severe' ? -4 : (level === 'moderate' ? -2 : (level === 'mild' ? -1 : 0));
+      const monthlySatDelta = level === 'severe' ? -5 : (level === 'moderate' ? -2 : (level === 'mild' ? -1 : 0));
+      const monthlyPatDelta = level === 'severe' ? -4 : (level === 'moderate' ? -2 : 0);
+
+      return { score, level, reasons, extraQuarrelChance, monthlyCompatDelta, monthlySatDelta, monthlyPatDelta };
+    }
+
+    triggerMismatchQuarrel(marriage, mismatch = null) {
+      if (!marriage || this.isMarriageArchived(marriage) || !marriage.male || !marriage.female) return null;
+      const mis = mismatch || this.getCoupleMismatchProfile(marriage);
+      if (!mis || mis.score <= 0) return null;
+
+      this.ensureMarriagePatience(marriage);
+      const primary = mis.reasons[0] || '生活观念不合';
+      let title = '观念不合爆发争吵';
+      let reasonText = `因「${primary}」拌嘴争执，双方心里都憋着火`;
+      if (primary.includes('学历')) {
+        title = '学历观念分歧引发争执';
+        reasonText = `聊起未来规划与见识时因「${primary}」各执一词，越吵越僵`;
+      } else if (primary.includes('家境')) {
+        title = '消费观与家境差距起冲突';
+        reasonText = `因日常开销与消费观念落差大爆发激烈争吵，互相指责不体谅`;
+      } else if (primary.includes('前任')) {
+        title = '介意前任翻起旧账';
+        reasonText = `吵架时忍不住翻起对方过往前任的旧账，气氛骤冷`;
+      } else if (primary.includes('婚史')) {
+        title = '过往婚史心结引发冷战';
+        reasonText = `因介意对方过往婚史再生芥蒂，彼此冷言冷语互不理睬`;
+      } else if (primary.includes('性格')) {
+        title = '性格相冲摔门冷战';
+        reasonText = `两人脾气本来就针尖对麦芒，为一点家务琐事摔门冷战`;
+      } else if (primary.includes('取向')) {
+        title = '情感疏离各过各的';
+        reasonText = `情感取向本就不合，日常相处日渐疏离冷淡`;
+      }
+
+      const compDrop = mis.level === 'severe' ? -4 : (mis.level === 'moderate' ? -3 : -2);
+      const satDrop = mis.level === 'severe' ? -7 : (mis.level === 'moderate' ? -5 : -3);
+      const patDrop = mis.level === 'severe' ? -7 : (mis.level === 'moderate' ? -5 : -3);
+
+      const curComp = (typeof marriage.compatibility === 'number' && !Number.isNaN(marriage.compatibility)) ? marriage.compatibility : 60;
+      marriage.compatibility = clamp(curComp + compDrop, 0, 100);
+      marriage.satisfaction = clamp((marriage.satisfaction || 60) + satDrop, 0, 100);
+      marriage.spousePatience.male = clamp(marriage.spousePatience.male + patDrop, 0, 100);
+      marriage.spousePatience.female = clamp(marriage.spousePatience.female + patDrop, 0, 100);
+      if (!marriage.spouseGrievance) marriage.spouseGrievance = { male: '', female: '' };
+      marriage.spouseGrievance.male = reasonText;
+      marriage.spouseGrievance.female = reasonText;
+
+      const coupleName = `${marriage.male.name} & ${marriage.female.name}`;
+      this.addEventLog('夫妻吵架', `${coupleName} 因属性不匹配触发「${title}」（契合${compDrop}、满意${satDrop}、忍耐${patDrop}）`, 'crisis');
+      this.emit('mismatch_quarrel', { marriage, mismatch: mis, title, reasonText, compDrop, satDrop, patDrop });
+      return { title, reasonText, compDrop, satDrop, patDrop, mismatch: mis };
+    }
+
     triggerMarriedSliceOfLife(marriageId) {
       const m = (this.state.marriages || []).find(x => x.id === marriageId);
       if (!m) return { ok: false, msg: '未找到该已婚家庭记录' };
+      if (this.isMarriageArchived(m)) return { ok: false, msg: '该家庭已归档封存，满意度已永久锁定' };
       const ymKey = `${this.state.year}-${this.state.month}`;
       if (m.lastSliceTheater === ymKey) {
         return { ok: false, msg: '本月已看过这对夫妻的小剧场啦，下个月再来围观新日常吧' };
       }
       m.lastSliceTheater = ymKey;
-      const coupleName = `${m.male.name} & ${m.female.name}`;
-      const vignettes = [
-        { artMood: 'warm_anniversary', title: '深夜抢最后一只汤圆', desc: `${m.male.name}和${m.female.name}在厨房为了锅里最后一只黑芝麻汤圆猜拳三局两胜，赢家笑嘻嘻一口咬半个递给对方。`, sat: 4, comp: 2, pat: 5 },
-        { artMood: 'warm_anniversary', title: '阳台种出第一茬小葱', desc: `两人在阳台用奶茶杯插土种小葱，居然长出郁郁葱葱一小簇，晚饭专门下了两碗阳春面撒上自家葱花庆祝！`, sat: 4, comp: 2, pat: 4 },
-        { artMood: 'affair_twist', title: '互相偷买同款保暖拖鞋', desc: `降温那天两人下班同时拎着一模一样的毛绒棉拖推门进屋，拆开快递对视三秒笑得直拍大腿！`, sat: 5, comp: 2, pat: 5 },
-        { artMood: 'warm_anniversary', title: '周末老街拼单买糖炒栗子', desc: `牵手逛完老街顺手买了袋热乎糖炒栗子，一个负责剥壳一个负责往嘴里喂，甜丝丝逛了一整条街。`, sat: 4, comp: 2, pat: 4 },
-        { artMood: 'baby_milestone', title: '翻出当年相亲时的红线档案', desc: `大扫除翻出当年在红线事务所签的配对小卡片，两人互相打趣「当初谁先脸红的」，笑声溢满客厅。`, sat: 5, comp: 3, pat: 6 }
-      ];
-      const v = pick(vignettes);
-      m.satisfaction = clamp((m.satisfaction || 60) + v.sat, 0, 100);
-      const curComp = typeof m.compatibility === 'number' ? m.compatibility : 60;
-      m.compatibility = clamp(curComp + v.comp, 5, 100);
       this.ensureMarriagePatience(m);
+      const curComp = (typeof m.compatibility === 'number' && !Number.isNaN(m.compatibility))
+        ? m.compatibility
+        : this.computeInitialCompatibility(m.male, m.female, null, Boolean(m.forced));
+      const minPat = Math.min(m.spousePatience.male, m.spousePatience.female);
+      const coupleName = `${m.male.name} & ${m.female.name}`;
+
+      let tier = 'warm';
+      if (curComp < 25 || (curComp < 30 && minPat < 30)) tier = 'crisis';
+      else if (curComp < 45 || (curComp < 52 && minPat < 35)) tier = 'conflict';
+      else if (curComp < 70) tier = 'mixed';
+
+      const pools = {
+        warm: [
+          { artMood: 'warm_anniversary', title: '深夜抢最后一只汤圆', desc: `${m.male.name}和${m.female.name}在厨房为了锅里最后一只黑芝麻汤圆猜拳三局两胜，赢家笑嘻嘻一口咬半个递给对方。`, sat: 4, comp: 2, pat: 5 },
+          { artMood: 'warm_anniversary', title: '阳台种出第一茬小葱', desc: `两人在阳台用奶茶杯插土种小葱，居然长出郁郁葱葱一小簇，晚饭专门下了两碗阳春面撒上自家葱花庆祝！`, sat: 4, comp: 2, pat: 4 },
+          { artMood: 'affair_twist', title: '互相偷买同款保暖拖鞋', desc: `降温那天两人下班同时拎着一模一样的毛绒棉拖推门进屋，拆开快递对视三秒笑得直拍大腿！`, sat: 5, comp: 2, pat: 5 },
+          { artMood: 'warm_anniversary', title: '周末老街拼单买糖炒栗子', desc: `牵手逛完老街顺手买了袋热乎糖炒栗子，一个负责剥壳一个负责往嘴里喂，甜丝丝逛了一整条街。`, sat: 4, comp: 2, pat: 4 },
+          { artMood: 'baby_milestone', title: '翻出当年相亲时的红线档案', desc: `大扫除翻出当年在红线事务所签的配对小卡片，两人互相打趣「当初谁先脸红的」，笑声溢满客厅。`, sat: 5, comp: 3, pat: 6 },
+          { artMood: 'warm_anniversary', title: '一起抢到心仪演唱会门票', desc: `两人守着手机倒计时刷票，居然同时抢到连座前排门票，激动得在客厅击掌转圈，连夜开始挑情侣穿搭！`, sat: 6, comp: 3, pat: 6 },
+          { artMood: 'birth_joy', title: '伴侣升职加薪发红包分一半', desc: `下班推门就递上一封鼓鼓的喜气红包，笑称「军功章有你一半，今晚去老街吃顿好的庆祝」！`, sat: 6, comp: 3, pat: 6 },
+          { artMood: 'warm_anniversary', title: '周末老家寄来满箱土特产', desc: `拆开爸妈寄来的腊肉、笋干和土鸡蛋，两人一边分装送邻居一边盘算周末煲锅暖胃老鸭汤。`, sat: 4, comp: 2, pat: 5 },
+          { artMood: 'warm_anniversary', title: '偶然翻出初遇那场电影票根', desc: `整理旧外套口袋翻出已经微微泛黄的初遇电影票根，两人靠在沙发上把当年的紧张模样笑了个遍。`, sat: 5, comp: 3, pat: 5 },
+          { artMood: 'warm_anniversary', title: '偷偷学会做对方爱吃的菜', desc: `照着视频练了半周，晚饭突然端出对方念叨很久的家乡招牌菜，虽然卖相略糙却暖到心坎里。`, sat: 5, comp: 3, pat: 6 },
+          { artMood: 'baby_milestone', title: '联手帮邻居找回走失小狗获赠锦旗', desc: `晚饭后散步撞见邻居家走失的小泰迪，两人分工联系物管又一路护送回家，热心肠赢得满楼称赞！`, sat: 5, comp: 2, pat: 5 }
+        ],
+        mixed: [
+          { artMood: 'affair_twist', title: '为晚饭口味斗嘴半小时', desc: `${m.male.name}想吃清淡汤面，${m.female.name}偏要点重辣干锅，两人你一言我一语拌了半小时嘴，最后各退一步点了鸳鸯锅。`, sat: 2, comp: 1, pat: 2 },
+          { artMood: 'affair_twist', title: '忘倒垃圾拌嘴后各自买奶茶赔罪', desc: `因为垃圾桶满了谁也没顺手提下去，两人早上各自闷着气出门，傍晚却不约而同拎着对方爱喝的奶茶回了家。`, sat: 1, comp: 0, pat: 1 },
+          { artMood: 'affair_twist', title: '周末宅家还是出门意见不合', desc: `难得双休日，一方想窝在沙发补觉，一方想出门逛街拍照，聊着聊着谁也没说服谁，气氛略微发闷。`, sat: -2, comp: -1, pat: -2, grievance: '生活节奏总差半拍，为点小事容易拧巴' },
+          { artMood: 'affair_twist', title: '忘记纪念日闹了小别扭', desc: `一方忙忘了结婚小纪念日被数落了几句，赶忙下楼买了束鲜花补救，虽说勉强哄好，心里仍留了点小疙瘩。`, sat: -1, comp: 1, pat: -1 },
+          { artMood: 'affair_twist', title: '菜场砍价默契满分但菜炒咸了', desc: `在菜市场一唱一和省了十块钱得意洋洋，结果回家一顿操作盐放重了，两人一边灌白开水一边互甩锅大笑。`, sat: 2, comp: 1, pat: 2 },
+          { artMood: 'affair_twist', title: '给双方父母买礼物意外撞款', desc: `各自偷偷给老人挑了同款按摩仪，拆箱瞬间面面相觑哭笑不得，好在心意撞到一块儿也算默契。`, sat: 1, comp: 1, pat: 1 },
+          { artMood: 'affair_twist', title: '养猫后争论谁是「真铲屎官」', desc: `家里新来的橘猫只蹭喂罐头的那位，另一半吃醋念叨「我天天铲屎倒成透明人了」，拌嘴里透着烟火气。`, sat: 1, comp: 0, pat: 1 },
+          { artMood: 'affair_twist', title: '选窗帘颜色拉锯两小时', desc: `一个坚持奶油白显亮堂，一个偏好灰蓝色耐脏，在店里比划了俩小时谁也不肯让，最后各自憋了点小情绪。`, sat: -2, comp: -1, pat: -2, grievance: '审美和生活小事总要拉锯半天，有点心累' }
+        ],
+        conflict: [
+          { artMood: 'affair_crisis', title: '翻旧账摔门冷战', desc: `原本只是讨论周末去哪家吃饭，${m.male.name}和${m.female.name}越说越冲，把半年前的陈芝麻烂谷子全翻了出来，最后摔门进屋谁也不理谁。`, sat: -7, comp: -5, pat: -8, grievance: '一言不合就翻旧账摔门冷战，憋了一肚子委屈' },
+          { artMood: 'affair_crisis', title: '为房贷与家务分工激烈争吵', desc: `月初对账时两人围绕房贷开销、彩礼人情和家务分配爆发激烈争执，互相埋怨对方付出太少，客厅气氛降到冰点。`, sat: -8, comp: -5, pat: -9, grievance: '为房贷开销与家务分工激烈争吵，互不相让' },
+          { artMood: 'affair_crisis', title: '亲戚聚会当众拆台', desc: `家族聚餐饭桌上，一方当着众亲戚的面数落另一方的职业和收入，场面尴尬至极，回家路上全程死寂。`, sat: -9, comp: -6, pat: -10, grievance: '在亲戚聚会上被当众拆台，觉得对方丝毫不顾及自己颜面' },
+          { artMood: 'affair_crisis', title: '借口加班躲在车里不愿回家', desc: `下班后一方宁愿把车停在小区楼下独自刷手机发呆，也不愿推开家门面对无休止的抱怨，被撞见后两人又大吵一架。`, sat: -6, comp: -4, pat: -6, grievance: '彼此开始逃避回家沟通，觉得日子过得窒息' },
+          { artMood: 'affair_crisis', title: '彻底忘记结婚周年纪念日引发冷战', desc: `忙到深夜才回家还完全不记得今天是结婚周年日，连一句解释都显得敷衍，委屈攒了一整晚直接演变成冷战。`, sat: -7, comp: -4, pat: -8, grievance: '连重要纪念日都被彻底忘在脑后，觉得自己不被重视' },
+          { artMood: 'affair_crisis', title: '亲戚开口借大钱导致意见撕裂', desc: `一方亲戚突然开口借一大笔周转钱，一个觉得抹不开面子必须帮，一个担心影响小家生计坚决反对，两人吵到半夜。`, sat: -8, comp: -5, pat: -9, grievance: '亲戚借钱一事两人立场完全撕裂，谁也说服不了谁' },
+          { artMood: 'affair_crisis', title: '家电连环坏掉账单压力炸裂', desc: `洗衣机刚漏水、空调又罢工，维修报价接连不断，原本就紧巴的预算彻底失衡，互相埋怨对方当初贪便宜或乱花钱。`, sat: -7, comp: -5, pat: -7, grievance: '接连不断的账单压力让家里火药味十足' }
+        ],
+        crisis: [
+          { artMood: 'affair_crisis', title: '分房冷战整整一周', desc: `${m.male.name}和${m.female.name}已经分房睡了整整七天，进出家门形同陌路，微信对话停留在互相指责的那天，谁也不肯先低头。`, sat: -12, comp: -8, pat: -12, grievance: '分房冷战整整一周，家里像冰窖一样让人绝望' },
+          { artMood: 'affair_crisis', title: '提及前任与当年委屈引发信任崩盘', desc: `深夜争执失控，气头上脱口而出「当初就不该听红娘的话结婚」，连带着过往前任和当年委屈全盘抖出，信任裂痕骤然扩大。`, sat: -14, comp: -9, pat: -14, grievance: '吵架时翻出过往旧情与当年委屈，对这段婚姻彻底寒心' },
+          { artMood: 'affair_crisis', title: '深夜收拾行李暂搬亲戚家', desc: `积压已久的矛盾彻底爆发，一方连夜收拾了换洗衣物拎着行李箱搬回亲戚家住，走前放话「这日子实在过不下去了，先分开冷静」。`, sat: -15, comp: -10, pat: -16, grievance: '矛盾激化到收拾行李分居，婚姻已站在破裂边缘' },
+          { artMood: 'affair_crisis', title: '草拟离婚协议书压在茶几上', desc: `客厅茶几上静静压着一份刚打印出来的离婚协议草案，两人彻夜未眠各自红着眼眶沉默相对，感情与耐心双双跌入谷底。`, sat: -11, comp: -7, pat: -11, grievance: '茶几上压着草拟的离婚协议，随时可能彻底散伙' },
+          { artMood: 'affair_crisis', title: '深夜手机弹消息引发激烈盘问', desc: `凌晨手机屏幕突然接连亮起，原本就缺乏安全感的一方当场追问聊天记录，双方从误会升级为互相指责缺乏信任。`, sat: -13, comp: -8, pat: -14, grievance: '深夜消息引发严重猜忌盘问，彼此信任大受打击' },
+          { artMood: 'affair_crisis', title: '双方父母生活习惯冲突彻底引爆', desc: `老人来小住几天，育儿、饮食和作息观念处处相撞，夫妻俩不但没打圆场反而各自护短，把积怨彻底引爆。`, sat: -12, comp: -8, pat: -13, grievance: '两家生活习惯冲突无人调和，觉得自己在家里孤立无援' },
+          { artMood: 'affair_crisis', title: '气头上互删微信冷战三天', desc: `一场激烈争执后两人一气之下互相拉黑了联系方式，家里连买菜通知都靠贴便利贴，感情降至冰点。`, sat: -13, comp: -9, pat: -15, grievance: '连基本沟通渠道都被拉黑切断，心寒至极' }
+        ]
+      };
+
+      const v = Object.assign({ tier }, pick(pools[tier] || pools.warm));
+      m.satisfaction = clamp((m.satisfaction || 60) + v.sat, 0, 100);
+      m.compatibility = clamp(curComp + v.comp, 0, 100);
       m.spousePatience.male = clamp(m.spousePatience.male + v.pat, 0, 100);
       m.spousePatience.female = clamp(m.spousePatience.female + v.pat, 0, 100);
-      this.addEventLog('夫妻小剧场', `${coupleName} 触发日常「${v.title}」（满意+${v.sat}、契合+${v.comp}、双方忍耐+${v.pat}）`, 'general');
+      if (v.grievance && (tier === 'crisis' || tier === 'conflict' || tier === 'mixed')) {
+        if (!m.spouseGrievance) m.spouseGrievance = { male: '', female: '' };
+        m.spouseGrievance.male = v.grievance;
+        m.spouseGrievance.female = v.grievance;
+      }
+      const risk = this.getMarriageRiskProfile ? this.getMarriageRiskProfile(m) : null;
+      const fmtD = (n) => (n >= 0 ? `+${n}` : `${n}`);
+      const deltaStr = `满意${fmtD(v.sat)}、契合${fmtD(v.comp)}、双方忍耐${fmtD(v.pat)}`;
+      const logCat = (tier === 'crisis' || tier === 'conflict') ? 'crisis' : (tier === 'mixed' ? 'twist' : 'general');
+      const logPrefix = tier === 'crisis' ? '爆发严重危机' : (tier === 'conflict' ? '爆发激烈矛盾' : (tier === 'mixed' ? '发生磕绊小插曲' : '触发甜蜜日常'));
+      this.addEventLog('夫妻小剧场', `${coupleName} ${logPrefix}「${v.title}」（${deltaStr}）`, logCat);
       this.saveGame();
-      return { ok: true, marriage: m, vignette: v, msg: `「${v.title}」：满意度 +${v.sat}、契合度 +${v.comp}、双方忍耐 +${v.pat}！` };
+      return {
+        ok: true,
+        tier,
+        marriage: m,
+        vignette: v,
+        risk,
+        msg: `「${v.title}」：满意度 ${fmtD(v.sat)}、契合度 ${fmtD(v.comp)}、双方忍耐 ${fmtD(v.pat)}`
+      };
     }
 
     resolveUnmarriedSecretChat(memberId) {
@@ -5780,6 +6333,7 @@
     resolveSecretEruption(marriageId, memberId, choiceIdx = 0) {
       const m = this.state.marriages.find(x => x.id === marriageId);
       if (!m) return { ok: false, msg: '未找到该婚姻记录' };
+      if (this.isMarriageArchived(m)) return { ok: false, msg: '该家庭已归档封存，满意度已永久锁定' };
       const sec = (m.unrevealedSecrets || []).find(x => x.memberId === memberId) || (m.unrevealedSecrets || [])[0];
       const hObj = sec ? ((window.GAME_CONFIG.HIDDEN_TRAITS || []).find(h => h.id === sec.traitId) || { name: '隐瞒心事' }) : { name: '隐瞒心事' };
 
@@ -5818,7 +6372,7 @@
       const occMarAll = (window.GAME_CONFIG.OCCUPATION_EVENTS || []).map(o => o.marriageEvent).filter(Boolean);
       const ev = (window.GAME_CONFIG.MARRIAGE_EVENTS || []).find(e => e.id === eventId)
         || occMarAll.find(e => e.id === eventId);
-      if (!m || !ev) return { ok: false };
+      if (!m || !ev || this.isMarriageArchived(m)) return { ok: false };
       const ch = ev.choices[choiceIdx] || ev.choices[0];
       if (ch.cost && this.state.money < ch.cost) {
         return { ok: false, msg: `账面资金不足 ¥${ch.cost}，请选择其他应对方式` };

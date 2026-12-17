@@ -1310,6 +1310,86 @@ window.GAME_CONFIG = {
         { label: '帮他们拆成「前两天逛景点、最后一天民宿躺平」折中行程', cost: 0, satDelta: 9, compDelta: 5, patienceDelta: 14, reliableDelta: 2, note: '两个人的心愿都照顾到了，高高兴兴拖着箱子出发！' },
         { label: '赞助一张双人温泉套票让他们彻底松弛一下 (-¥60)', cost: 60, satDelta: 12, compDelta: 6, patienceDelta: 18, conscienceDelta: 2, note: '泡完温泉回来满脸笑意，连说红娘比旅游顾问还懂人心！' }
       ]
+    },
+    {
+      id: 'ev_v18_promotion_feast',
+      title: '伴侣升职加薪 · 登门送喜糖分红',
+      artMood: 'birth_joy',
+      desc: '好消息传来！夫妻中一方凭踏实肯干顺利升职加薪，两人特地在老街买了喜糖和好茶登门报喜，说多亏成家后心稳了干劲更足！',
+      choices: [
+        { label: '收下喜糖顺便送上红线事务所定制祝福贺卡 (-¥30)', cost: 30, satDelta: 11, compDelta: 5, patienceDelta: 14, prestigeDelta: 2, reliableDelta: 2, note: '小两口喜笑颜开，还在朋友圈狠狠夸了红线事务所一把！' },
+        { label: '笑着送上祝福并叮嘱「升职更要多抽空陪伴侣」', cost: 0, satDelta: 8, compDelta: 3, patienceDelta: 10, conscienceDelta: 1, note: '贴心叮嘱让两人心里暖融融的。' }
+      ]
+    },
+    {
+      id: 'ev_v18_rescue_puppy',
+      title: '街角合力救助走失小狗 · 暖心上报',
+      artMood: 'baby_milestone',
+      desc: '晚饭后散步时小两口合力护下了一只受惊走失的小狗，一路联系失主安全送回，社区群和县城公众号都夸这对小夫妻有爱心！',
+      choices: [
+        { label: '在店里红榜贴出暖心故事并送份宠物零食小礼包 (-¥25)', cost: 25, satDelta: 10, compDelta: 5, patienceDelta: 12, conscienceDelta: 3, prestigeDelta: 2, note: '善意让两人更有默契，事务所口碑也跟着水涨船高！' },
+        { label: '热情点赞转发，夸他们是模范暖心夫妻', cost: 0, satDelta: 7, compDelta: 3, patienceDelta: 8, conscienceDelta: 1, note: '两人笑着说以后还要一起多做暖心事。' }
+      ]
+    },
+    {
+      id: 'ev_v18_hometown_parcel',
+      title: '老家寄来满箱土特产 · 烟火暖心',
+      artMood: 'warm_anniversary',
+      desc: '双方老家不约而同寄来两大箱腊味、干货和手工点心，小两口忙着分装给街坊，还特地拎了一袋来请红娘尝鲜！',
+      choices: [
+        { label: '回赠一盒养生花茶祝两家常来常往 (-¥35)', cost: 35, satDelta: 9, compDelta: 4, patienceDelta: 12, reliableDelta: 2, note: '两家亲家越走越近，小家庭的底气也更足了。' },
+        { label: '开心收下并拉着他们喝杯热茶唠家常', cost: 0, satDelta: 6, compDelta: 3, patienceDelta: 8, note: '一杯热茶聊得其乐融融。' }
+      ]
+    },
+    {
+      id: 'ev_v18_rainy_umbrella',
+      title: '暴雨夜车站送伞 · 患难见真情',
+      artMood: 'warm_anniversary',
+      desc: '傍晚突降倾盆大雨，下班被困在公交站的一方正发愁，抬头就看见伴侣卷着裤脚拎着两把伞和干毛巾一路小跑赶来！',
+      choices: [
+        { label: '帮他们定一顿热乎乎的姜茶砂锅粥暖暖身子 (-¥40)', cost: 40, satDelta: 12, compDelta: 6, patienceDelta: 16, conscienceDelta: 2, note: '患难时刻的奔赴最动人，两人感情直接升温一大截！' },
+        { label: '在手账记下这段暖心佳话并电话问候', cost: 0, satDelta: 8, compDelta: 4, patienceDelta: 10, note: '平淡日子里的真心最让人踏实。' }
+      ]
+    },
+    {
+      id: 'ev_v18_relative_loan',
+      title: '亲戚登门借大钱 · 夫妻意见撕裂',
+      artMood: 'affair_crisis',
+      desc: '一方亲戚突然登门开口借一笔大额周转资金，一个怕伤和气想答应，一个担心掏空小家存款坚决反对，两人吵得不可开交！',
+      choices: [
+        { label: '出面支招「量力而行、立正规借条并由双方共同商定上限」 (-¥40)', cost: 40, satDelta: 2, compDelta: 2, patienceDelta: 6, reliableDelta: 2, note: '既守住了小家居家底线又给足了情面，风波总算平稳化解。' },
+        { label: '劝他们先各自冷静，暂时不管亲戚家务事', cost: 0, satDelta: -9, compDelta: -5, patienceDelta: -10, note: '僵局持续发酵，两人心里都憋着一股委屈。' }
+      ]
+    },
+    {
+      id: 'ev_v18_appliance_breakdown',
+      title: '家电连环罢工 · 账单压得喘不过气',
+      artMood: 'affair_crisis',
+      desc: '热水器漏水、冰箱不制冷接连找上门，修理费换新费一笔接一笔，小两口对着账单互相埋怨当初谁乱花钱，家里气压极低。',
+      choices: [
+        { label: '帮忙联系熟人维修师傅打折并送张家电补贴券 (-¥60)', cost: 60, satDelta: 4, compDelta: 2, patienceDelta: 10, conscienceDelta: 2, note: '省下一大笔开销，两人松了口气也互相道了歉。' },
+        { label: '安慰几句「过日子难免有磕绊」让他们自己消化', cost: 0, satDelta: -8, compDelta: -4, patienceDelta: -8, note: '现实账单压力让双方情绪紧绷了不少。' }
+      ]
+    },
+    {
+      id: 'ev_v18_inlaw_clash',
+      title: '双方父母习惯碰撞 · 夹心饼干两头难',
+      artMood: 'affair_crisis',
+      desc: '家里长辈小住期间，围绕作息、饮食和花钱习惯频频摩擦，小两口夹在中间左右为难，回到卧室忍不住互相数落起来。',
+      choices: [
+        { label: '约小两口喝茶传授「各劝自家父母、统一小家口径」沟通法 (-¥30)', cost: 30, satDelta: 4, compDelta: 3, patienceDelta: 10, reliableDelta: 2, note: '学会站在同一战线后，代际摩擦立刻缓和了大半！' },
+        { label: '觉得清官难断家务事，建议忍一忍就过去', cost: 0, satDelta: -10, compDelta: -5, patienceDelta: -12, note: '委屈越积越深，夫妻俩的耐心肉眼可见地滑坡。' }
+      ]
+    },
+    {
+      id: 'ev_v18_midnight_ping',
+      title: '深夜手机弹消息 · 猜忌盘问起波澜',
+      artMood: 'affair_crisis',
+      desc: '深夜手机接连震动弹出陌生头像消息，敏感的一方越想越不对劲当场盘问，另一方嫌对方不信任摔下手机，气氛瞬间僵住！',
+      choices: [
+        { label: '温和引导双方坦诚说清来龙去脉并约定边界感 (-¥30)', cost: 30, satDelta: 3, compDelta: 2, patienceDelta: 8, discreetDelta: 2, note: '说开后发现只是工作群乌龙，但彼此也更懂得照顾对方安全感。' },
+        { label: '置之不理，让两人自己熬过冷战', cost: 0, satDelta: -11, compDelta: -6, patienceDelta: -12, note: '误会没有及时解开，猜忌的种子悄悄埋进了心里。' }
+      ]
     }
   ],
 
