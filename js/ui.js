@@ -767,7 +767,8 @@
         if (this.dossierFilter === 'M') return m.gender === 'M';
         if (this.dossierFilter === 'F') return m.gender === 'F';
         if (this.dossierFilter === 'rare') return Boolean(m.isRareOccupation);
-        if (this.dossierFilter === 'senior') return m.age >= 60;
+        if (this.dossierFilter === 'senior') return m.age >= 50;
+        if (this.dossierFilter === 'pregnant') return Boolean(m.isUnmarriedPregnant);
         return true;
       });
 
@@ -796,6 +797,7 @@
             <button type="button" class="seg-btn ${this.dossierFilter === 'F' ? 'is-active' : ''}" data-df="F">女客</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'rare' ? 'is-active' : ''}" data-df="rare">罕见</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'senior' ? 'is-active' : ''}" data-df="senior">银发</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'pregnant' ? 'is-active' : ''}" data-df="pregnant">准妈妈</button>
           </div>
         </div>
 
@@ -816,7 +818,7 @@
                     ${m.job} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
                   </p>
                   <p class="item-desc">
-                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
+                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
                   </p>
                 </div>
                 <div class="dossier-actions">

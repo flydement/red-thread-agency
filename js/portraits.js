@@ -285,8 +285,10 @@
       else if (char.id === 'npc_guard') { base.templateId = 'm_tough_boss'; base.wardrobeIdx = 3; }
       else if (char.id === 'npc_zhao') { base.templateId = 'm_chubby_merchant'; base.wardrobeIdx = 4; }
       else if (isF) {
-        if (age >= 60) {
-          base.templateId = (seed % 3 === 0) ? 'f_senior_warm' : 'f_elder_sixty';
+        const tags = Array.isArray(char.charmTags) ? char.charmTags : [];
+        const wantsYoungLook = Boolean(char.useYoungPortrait || tags.includes('保养好') || tags.includes('显年轻'));
+        if (age >= 40 && wantsYoungLook) {
+          base.templateId = ['f_refined_snob', 'f_night_glam', 'f_cool_teacher', 'f_career_thirty', 'f_gentle_nurse', 'f_artist_gentle'][seed % 6];
         } else if (age >= 50) {
           base.templateId = (seed % 2 === 0) ? 'f_senior_warm' : 'f_mature_forty';
         } else if (age >= 40) {

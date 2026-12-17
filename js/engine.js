@@ -206,7 +206,12 @@
               if (!m.revisitBoosts) m.revisitBoosts = {};
               if (m.lastRevisit === undefined) m.lastRevisit = null;
             });
-            parsed.members.forEach((m) => { if (m && m.id === 'c_qianf贵') m.id = 'c_liufugui'; });
+            parsed.members.forEach((m) => {
+              if (!m) return;
+              if (m.id === 'c_qianf贵') m.id = 'c_liufugui';
+              if (!Array.isArray(m.charmTags)) m.charmTags = [];
+              if (m.isUnmarriedPregnant === undefined) m.isUnmarriedPregnant = false;
+            });
             this.state = parsed;
             this.uid = Math.max(200, (parsed.members.length + parsed.marriages.length) * 10 + 150);
             return { loaded: true, state: this.state };
@@ -322,6 +327,13 @@
       ch.needsVerify = Boolean(ch.needsVerify);
       ch.isFake = Boolean(ch.isFake);
       ch.isRareOccupation = Boolean(ch.isRareOccupation);
+      ch.isUnmarriedPregnant = Boolean(ch.isUnmarriedPregnant && ch.gender === 'F' && ch.age >= 18);
+      ch.charmTags = Array.isArray(ch.charmTags) ? ch.charmTags : [];
+      if (ch.charmTags.length === 0) {
+        if (ch.wealthTier === 3) ch.charmTags.push('有钱');
+        if (ch.appTier >= 3 && ch.age >= 32) ch.charmTags.push('保养好');
+      }
+      ch.useYoungPortrait = Boolean(ch.useYoungPortrait || (ch.gender === 'F' && ch.age >= 40 && (ch.charmTags.includes('保养好') || ch.charmTags.includes('显年轻'))));
       ch.careerResetDone = Boolean(ch.careerResetDone);
       if (!ch.lifeAttrs) {
         const pools = window.GAME_CONFIG.LIFE_ATTR_POOLS || {};
@@ -350,25 +362,14 @@
         }
       }
 
-      const gender = opts.gender || (sceneId === 'industrial' ? (Math.random() < 0.72 ? 'M' : 'F') : (Math.random() < 0.5 ? 'F' : 'M'));
-      const existingNames = new Set([
-        ...this.state.members.map(m => m.name),
-        ...this.state.walkIns.map(w => w.name),
-        ...Object.values(this.state.sceneCandidates || {}).flat().map(c => c.name)
-      ]);
-      let name = pick(cfg.SURNAMES) + pick(gender === 'F' ? cfg.NAMES_F : cfg.NAMES_M);
-      for (let attempt = 0; attempt < 12 && existingNames.has(name); attempt++) {
-        name = pick(cfg.SURNAMES) + pick(gender === 'F' ? cfg.NAMES_F : cfg.NAMES_M);
-      }
-
-      // 按 16~70 岁加权分段生成（16~20 与 60~70 概率显著较低）
+      // 按 20~35 岁为主体加权生成（16~20 与 36~70 占少数；16~20 女性偏多；女性严禁大于 58 岁）
       let age;
       if (opts.senior) {
-        age = Math.random() < 0.35 ? randInt(60, 70) : randInt(50, 59);
-      } else if (sceneId === 'mahjong' && Math.random() < 0.45) {
-        age = Math.random() < 0.30 ? randInt(60, 70) : randInt(45, 59);
-      } else if (sceneId === 'milktea' && Math.random() < 0.55) {
-        age = Math.random() < 0.12 ? randInt(16, 20) : randInt(21, 29);
+        age = Math.random() < 0.30 ? randInt(59, 70) : randInt(48, 58);
+      } else if (sceneId === 'mahjong' && Math.random() < 0.14) {
+        age = Math.random() < 0.25 ? randInt(59, 70) : randInt(38, 58);
+      } else if (sceneId === 'milktea' && Math.random() < 0.45) {
+        age = Math.random() < 0.15 ? randInt(16, 20) : randInt(20, 30);
       } else {
         const brackets = cfg.AGE_BRACKETS;
         const totalW = brackets.reduce((s, b) => s + b.weight, 0);
@@ -381,6 +382,31 @@
         age = randInt(chosen.min, chosen.max);
       }
 
+      let gender = opts.gender;
+      if (!gender) {
+        if (age <= 20) {
+          gender = Math.random() < 0.78 ? 'F' : 'M';
+        } else if (sceneId === 'industrial') {
+          gender = Math.random() < 0.72 ? 'M' : 'F';
+        } else {
+          gender = Math.random() < 0.5 ? 'F' : 'M';
+        }
+      }
+      // 女性硬上限：严禁大于 58 岁
+      if (gender === 'F' && age > 58) {
+        age = randInt(50, 58);
+      }
+
+      const existingNames = new Set([
+        ...this.state.members.map(m => m.name),
+        ...this.state.walkIns.map(w => w.name),
+        ...Object.values(this.state.sceneCandidates || {}).flat().map(c => c.name)
+      ]);
+      let name = pick(cfg.SURNAMES) + pick(gender === 'F' ? cfg.NAMES_F : cfg.NAMES_M);
+      for (let attempt = 0; attempt < 12 && existingNames.has(name); attempt++) {
+        name = pick(cfg.SURNAMES) + pick(gender === 'F' ? cfg.NAMES_F : cfg.NAMES_M);
+      }
+
       const marital = age <= 20
         ? '未婚'
         : (age >= 55
@@ -389,10 +415,16 @@
             ? (Math.random() < 0.52 ? '离异' : (Math.random() < 0.25 ? '丧偶' : '未婚'))
             : (age >= 30 && Math.random() < 0.28 ? '离异' : '未婚')));
       const hasKids = age > 20 && marital !== '未婚' && Math.random() < 0.55;
+      const isUnmarriedPregnant = (gender === 'F' && age >= 18 && age <= 38 && marital === '未婚' && !opts.highQuality && Math.random() < 0.065);
 
       const appTier = opts.highQuality ? randInt(2, 4) : weightedTier(cfg.APPEARANCE_TIERS);
       const wealthTier = opts.highQuality ? randInt(2, 3) : weightedTier(cfg.WEALTH_TIERS);
       const wealthSub = pick(cfg.WEALTH_TIERS[wealthTier].subTags);
+      const charmTags = [];
+      if (wealthTier === 3) charmTags.push('有钱');
+      if (appTier >= 3 && (wealthTier >= 2 ? Math.random() < 0.65 : Math.random() < 0.30)) charmTags.push('保养好');
+      if (charmTags.includes('保养好') ? Math.random() < 0.60 : (appTier >= 3 && Math.random() < 0.28)) charmTags.push('显年轻');
+      const useYoungPortrait = (gender === 'F' && age >= 40 && (charmTags.includes('保养好') || charmTags.includes('显年轻')));
 
       const baseTraits = ['snob', 'honest', 'gentle', 'fiery', 'ambitious', 'lazy', 'romantic', 'pragmatic', 'stingy', 'generous', 'narcissist', 'independent', 'insecure', 'mama'];
       let mainTrait = pick(baseTraits);
@@ -443,6 +475,9 @@
         district,
         marital,
         hasKids,
+        isUnmarriedPregnant,
+        charmTags,
+        useYoungPortrait,
         appTier,
         styleTag,
         wealthTier: rareOcc ? rareOcc.wealthTier : wealthTier,
@@ -1478,6 +1513,25 @@
       } else if (target.careerResetDone && ['gentle', 'honest', 'realistic', 'pragmatic'].includes(viewer.mainTrait)) {
         statusMod += 6;
       }
+      // 「保养好 / 显年轻 / 有钱」属性对眼缘与现实择偶的影响
+      const tTags = Array.isArray(target.charmTags) ? target.charmTags : [];
+      if (tTags.includes('保养好') || tTags.includes('显年轻')) statusMod += 5;
+      if (tTags.includes('有钱')) {
+        if (['snob', 'ambitious', 'pragmatic', 'realistic'].includes(viewer.mainTrait)) statusMod += 6;
+        else if (viewer.mainTrait === 'insecure' && viewer.wealthTier === 1) {
+          penalty += 4;
+          reasons.push('觉得对方条件太好有点压力');
+        }
+      }
+      // 未婚先孕准妈妈属性：注重包容度与现实责任感
+      if (target.isUnmarriedPregnant) {
+        if (['snob', 'narcissist', 'mama'].includes(viewer.mainTrait)) {
+          penalty += 16;
+          reasons.push('对未婚先孕的现实顾虑较深');
+        } else if (['gentle', 'honest', 'pragmatic', 'realistic'].includes(viewer.mainTrait) && target.unlockedHidden) {
+          statusMod += 7;
+        }
+      }
 
       const total = clamp(surface + appearance + wealth + personality + statusMod + dateBonus - penalty, 5, 100);
       const mood = total >= 70 ? 'heart' : (total >= 40 ? 'hesitate' : 'disgust');
@@ -1855,6 +1909,9 @@
         this.unlockAchievement('first_deal', '开张第一挂鞭炮', '促成红线事务所开业以来的第一桩姻缘');
       }
 
+      if (!isForced && (male.isUnmarriedPregnant || female.isUnmarriedPregnant)) {
+        this.changeReputation({ conscience: 6, reliable: 3 }, '真心护航未婚先孕准妈妈收获温暖归宿');
+      }
       this.checkCommissions('marriage', { male, female, isForced });
       this.saveGame();
       this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced });
@@ -1917,6 +1974,10 @@
       const lb = b.lifeAttrs || {};
       const boosts = m.revisitBoosts || {};
       const avgAge = ((a.age || 30) + (b.age || 30)) / 2;
+      const hasPregnant = Boolean(a.isUnmarriedPregnant || b.isUnmarriedPregnant);
+      const allCharm = [...(a.charmTags || []), ...(b.charmTags || [])];
+      const hasRichTag = allCharm.includes('有钱');
+      const hasYouthTag = allCharm.includes('保养好') || allCharm.includes('显年轻');
       const isAdult = (a.age || 25) >= 18 && (b.age || 25) >= 18;
       const satBase = Math.round((m.satisfaction || 60) * 0.35);
 
@@ -1934,6 +1995,8 @@
       if ([la.savings, lb.savings].includes('背有房贷')) finances -= 6;
       if (avgAge >= 28 && avgAge <= 46) finances -= 5; // 育儿与赡养开支压力期
       else if (avgAge >= 58) finances += 7; // 退休养老金相对稳当
+      if (hasRichTag) finances += 8; // 经济底子厚实
+      if (hasPregnant) finances -= 8; // 产检与育儿准备开支
       finances += (boosts.finances || 0);
       finances = clamp(Math.round(finances), 15, 100);
 
@@ -1946,6 +2009,7 @@
       if (shiftMismatch) dining -= 11;
       if (avgAge >= 55) dining += 6; // 年长夫妻更规律爱热汤热饭
       if (finances < 45) dining -= 5;
+      if (hasPregnant) dining += (cookBonus > 0 ? 6 : -5); // 孕期营养照料
       dining += (boosts.dining || 0);
       dining = clamp(Math.round(dining), 15, 100);
 
@@ -1962,6 +2026,8 @@
       if (nightWork) intimacy -= 9;
       if ([la.habit, lb.habit].includes('轻微烟瘾')) intimacy -= 6;
       if (finances < 45) intimacy -= 8;
+      if (hasYouthTag) intimacy += 5; // 保养得当精力状态佳
+      if (hasPregnant) intimacy -= 6; // 孕期偏重休养与温和陪伴
       intimacy += (boosts.intimacy || 0);
       intimacy = clamp(Math.round(intimacy), 15, 100);
 
@@ -1974,6 +2040,7 @@
       else if (ageGap >= 12) rhythm -= 9;
       if ((a.isRareOccupation && !a.careerResetDone) || (b.isRareOccupation && !b.careerResetDone)) rhythm -= 7;
       if ((m.monthsMarried || 0) >= 6) rhythm += 6;
+      if (hasPregnant) rhythm += 5; // 共同迎接新生命更顾家
       rhythm += (boosts.rhythm || 0);
       rhythm = clamp(Math.round(rhythm), 15, 100);
 

@@ -1641,7 +1641,7 @@ window.GAME_CONFIG = {
       id: 'c_wenlihua',
       name: '温丽华',
       gender: 'F',
-      age: 64,
+      age: 56,
       job: '退休厂医',
       edu: '大专',
       district: '文昌路片区',
@@ -1665,7 +1665,7 @@ window.GAME_CONFIG = {
         '早起打打八段锦，晚上泡泡脚聊两句，晚年也就圆满喽。'
       ],
       lifeAttrs: { housing: '县城全款房', car: '暂无车', family: '独生子女', habit: '不抽烟不喝酒', savings: '攒有首付' },
-      look: { templateId: 'f_elder_sixty', wardrobeIdx: 0, acc: 'jade_pendant' }
+      look: { templateId: 'f_senior_warm', wardrobeIdx: 0, acc: 'jade_pendant' }
     },
     {
       id: 'c_zhoumiao',
@@ -2002,7 +2002,7 @@ window.GAME_CONFIG = {
       id: 'c_yansuqin',
       name: '严素琴',
       gender: 'F',
-      age: 64,
+      age: 57,
       job: '退休合唱团领队',
       edu: '中专',
       district: '沿江绿道',
@@ -2026,7 +2026,39 @@ window.GAME_CONFIG = {
         '子女都在外地忙，咱们老两口把日子过舒心才是帮他们最大的忙。'
       ],
       lifeAttrs: { housing: '县城全款房', car: '暂无车', family: '独生子女', habit: '早睡晨练', savings: '攒有首付' },
-      look: { templateId: 'f_elder_sixty', wardrobeIdx: 0, acc: 'silk_scarf' }
+      look: { templateId: 'f_senior_warm', wardrobeIdx: 0, acc: 'silk_scarf' }
+    }
+    ,
+    {
+      id: 'c_xuyuting',
+      name: '许雨婷',
+      gender: 'F',
+      age: 24,
+      job: '药店店员',
+      edu: '大专',
+      district: '百花商业街',
+      marital: '未婚',
+      hasKids: false,
+      isUnmarriedPregnant: true,
+      appTier: 3,
+      styleTag: 'pure',
+      wealthTier: 1,
+      wealthSub: '独立攒钱中',
+      mainTrait: 'gentle',
+      subTraits: ['坚强', '顾家'],
+      hiddenTrait: 'fear_hurt',
+      willingness: 76,
+      patience: 82,
+      trust: 62,
+      scenePool: 'milktea',
+      bio: '前任分手后才发现有了身孕，决定坚强把孩子留下来。平时在药店踏实上班，性子温柔细心，最怕县城闲言碎语。',
+      relation: '和县医院苏晴是老乡，产检时常得到她细心关照。',
+      dialogues: [
+        '我知道自己情况特殊，不奢求大富大贵，只盼遇到一个心软踏实、肯疼我和孩子的人。',
+        '我现在还照常上班攒钱，不想白白拖累谁。'
+      ],
+      lifeAttrs: { housing: '租房过渡', car: '有电动车通勤', family: '单亲靠母亲拉扯', habit: '不抽烟不喝酒', savings: '略有存款' },
+      look: { templateId: 'f_gentle_nurse', wardrobeIdx: 0, acc: 'silk_scarf' }
     }
   ],
 
@@ -2037,12 +2069,12 @@ window.GAME_CONFIG = {
 
   // 年龄段生成权重（覆盖 16~70 岁，16~20 与 60~70 出现概率显著较低）
   AGE_BRACKETS: [
-    { id: 'youth_16_20',  min: 16, max: 20, weight: 4,  label: '青春同龄' },
-    { id: 'young_21_29',  min: 21, max: 29, weight: 38, label: '适婚主力' },
-    { id: 'mid_30_39',    min: 30, max: 39, weight: 28, label: '轻熟骨干' },
-    { id: 'prime_40_49',  min: 40, max: 49, weight: 15, label: '中年熟龄' },
-    { id: 'silver_50_59', min: 50, max: 59, weight: 10, label: '银发搭伴' },
-    { id: 'elder_60_70',  min: 60, max: 70, weight: 5,  label: '晚晴长者' }
+    { id: 'youth_16_19',  min: 16, max: 19, weight: 8,  label: '青春同龄' },
+    { id: 'prime_20_35',  min: 20, max: 35, weight: 78, label: '适婚主力' },
+    { id: 'mid_36_39',    min: 36, max: 39, weight: 8,  label: '轻熟骨干' },
+    { id: 'prime_40_49',  min: 40, max: 49, weight: 3,  label: '中年熟龄' },
+    { id: 'silver_50_58', min: 50, max: 58, weight: 2,  label: '熟龄搭伴' },
+    { id: 'elder_59_70',  min: 59, max: 70, weight: 1,  label: '晚晴长者' }
   ],
 
   JOBS_YOUTH: ['在读大专生', '返乡实习生', '汽修学徒', '烘焙见习生', '职高毕业待业', '奶茶店兼职', '美甲学徒', '县中复读青年'],
