@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ [invalid URL]_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -37,11 +37,11 @@ jobs:
           URL="$RAW_URL"
           if echo "$URL" | grep -qE "drive\.google\.com/file/d/"; then
             FID=$(echo "$URL" | sed -n 's|.*/file/d/\([^/]*\).*|\1|p')
-            URL="[invalid URL]"
+            URL="https://drive.google.com/uc?export=download&id=${FID}"
           fi
           curl -fL "$URL" -o /tmp/update.patch
-          git config [invalid URL] "github-actions[bot]"
-          git config [invalid URL] "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git am --3way /tmp/update.patch || (git am --abort && exit 1)
           git push origin HEAD:main
 
