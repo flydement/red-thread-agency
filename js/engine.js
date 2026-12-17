@@ -3890,9 +3890,143 @@
       }
     }
 
+    getPendingMarriageSecrets(m, memberId = null) {
+      if (!m || !Array.isArray(m.unrevealedSecrets)) return [];
+      return m.unrevealedSecrets.filter(x => x && !x.erupted && !x.resolved && (!memberId || x.memberId === memberId));
+    }
+
+    resolveMarriedSecret(marriageId, memberId = null, mode = 'free_chat') {
+      const m = (this.state.marriages || []).find(x => x.id === marriageId);
+      if (!m) return { ok: false, msg: '未找到该已婚家庭记录' };
+      const pendingAll = this.getPendingMarriageSecrets(m);
+      if (pendingAll.length === 0) {
+        return { ok: false, msg: '这对夫妻目前没有未解心事啦' };
+      }
+      const sec = (memberId ? pendingAll.find(x => x.memberId === memberId) : null) || pendingAll[0];
+      const isTea = mode === 'tea_chat';
+      const cost = isTea ? 30 : 0;
+      if (cost > 0 && this.state.money < cost) {
+        return { ok: false, msg: `资金不足 ¥${cost}，可先选择免费倾听谈心化解` };
+      }
+      if (cost > 0) {
+        this.state.money -= cost;
+        this.state.stats.totalExpense += cost;
+      }
+      sec.resolved = true;
+      sec.erupted = true;
+      sec.resolvedAt = this.getDateString();
+      m.resolvedSecrets = Array.isArray(m.resolvedSecrets) ? m.resolvedSecrets : [];
+      const spouse = (m.male && m.male.id === sec.memberId) ? m.male : m.female;
+      if (spouse) spouse.unlockedHidden = true;
+      const hObj = (window.GAME_CONFIG.HIDDEN_TRAITS || []).find(h => h.id === sec.traitId)
+        || { name: '隐瞒多年的心事', desc: '婚前未曾坦诚的旧心结' };
+      m.resolvedSecrets.push({
+        memberId: sec.memberId,
+        memberName: spouse ? spouse.name : (sec.memberName || '一方'),
+        traitId: sec.traitId,
+        traitName: hObj.name,
+        resolvedAt: sec.resolvedAt
+      });
+
+      const satGain = isTea ? 9 : 4;
+      const compGain = isTea ? 6 : 3;
+      const curComp = typeof m.compatibility === 'number'
+        ? m.compatibility
+        : this.computeInitialCompatibility(m.male, m.female, null, Boolean(m.forced));
+      m.satisfaction = clamp((m.satisfaction || 60) + satGain, 0, 100);
+      m.compatibility = clamp(curComp + compGain, 5, 100);
+      if (isTea && m.forced) {
+        m.warmCount = (m.warmCount || 0) + 1;
+        this.checkWarmUpInstant(m);
+      }
+      const repDelta = isTea ? { conscience: 2, reliable: 2 } : { conscience: 1, reliable: 1 };
+      const sName = spouse ? spouse.name : (sec.memberName || '对方');
+      this.changeReputation(repDelta, `与${sName}谈心化解婚后未解心事「${hObj.name}」`);
+      this.addEventLog(
+        '化解心事',
+        `与 ${sName}（${m.male.name} & ${m.female.name}）${isTea ? '喝茶深聊' : '倾听谈心'}，解开了「${hObj.name}」心结（满意度 +${satGain}、契合度 +${compGain}）`,
+        'general'
+      );
+      this.addHandbook(
+        '化解心事',
+        `找已婚的${sName}单独谈心，把一直憋在心里的「${hObj.name}」说开了，小两口卸下包袱（满意度 +${satGain}、契合度 +${compGain}）！`
+      );
+      this.saveGame();
+      return {
+        ok: true,
+        marriage: m,
+        spouse,
+        traitName: hObj.name,
+        satGain,
+        compGain,
+        cost,
+        remainingCount: this.getPendingMarriageSecrets(m).length,
+        msg: `与${sName}谈心成功！已化解「${hObj.name}」（满意度 +${satGain}、契合度 +${compGain}${cost ? '，-¥' + cost : ''}）`
+      };
+    }
+
+    chatWithMarriedSpouse(marriageId, role = 'female') {
+      const m = (this.state.marriages || []).find(x => x.id === marriageId);
+      if (!m) return { ok: false, msg: '未找到该已婚家庭记录' };
+      const spouse = role === 'male' ? m.male : m.female;
+      const partner = role === 'male' ? m.female : m.male;
+      if (!spouse) return { ok: false, msg: '未找到对应伴侣档案' };
+      const ymKey = `${this.state.year}-${this.state.month}`;
+      if (spouse.lastMarriedChat === ymKey) {
+        return { ok: false, msg: `本月已和${spouse.name}叙旧谈心过啦，下月再来聊聊吧` };
+      }
+      spouse.lastMarriedChat = ymKey;
+      const satGain = 3;
+      const compGain = 1;
+      const curComp = typeof m.compatibility === 'number'
+        ? m.compatibility
+        : this.computeInitialCompatibility(m.male, m.female, null, Boolean(m.forced));
+      m.satisfaction = clamp((m.satisfaction || 60) + satGain, 0, 100);
+      m.compatibility = clamp(curComp + compGain, 5, 100);
+      const hasKids = Array.isArray(m.children) && m.children.length > 0;
+      const quote = m.satisfaction >= 75
+        ? (hasKids
+          ? `${spouse.name}笑着说起近来和${partner.name}一起带娃的趣事，直夸当年红线牵得稳。`
+          : `${spouse.name}眉眼弯弯地分享和${partner.name}的日常点滴，家里气氛暖融融的。`)
+        : `${spouse.name}向你倒了些柴米油盐的小牢骚，听你宽慰几句后心情舒畅了不少。`;
+      this.addEventLog('婚后谈心', `${quote}（满意度 +${satGain}、契合度 +${compGain}）`, 'general');
+      this.saveGame();
+      return {
+        ok: true,
+        marriage: m,
+        spouse,
+        quote,
+        satGain,
+        compGain,
+        msg: `${quote}（满意度 +${satGain}、契合度 +${compGain}）`
+      };
+    }
+
+    resolveUnmarriedSecretChat(memberId) {
+      const ch = (this.state.members || []).find(m => m.id === memberId);
+      if (!ch) return { ok: false, msg: '未找到该会员档案' };
+      if (ch.unlockedHidden) {
+        return { ok: false, msg: `${ch.name}的心事已经摸清啦` };
+      }
+      ch.unlockedHidden = true;
+      ch.trust = clamp((ch.trust || 50) + 6, 0, 100);
+      ch.patience = clamp((ch.patience || 50) + 5, 0, 100);
+      const hObj = (window.GAME_CONFIG.HIDDEN_TRAITS || []).find(h => h.id === ch.hiddenTrait)
+        || { name: '隐藏心事', desc: '已敞开心扉' };
+      this.changeReputation({ conscience: 1 }, `耐心倾听${ch.name}敞开心扉`);
+      this.addEventLog('谈心解惑', `与${ch.name}耐心谈心，摸清了TA的隐藏心事「${hObj.name}」（信任 +6、耐心 +5）`, 'general');
+      this.saveGame();
+      return {
+        ok: true,
+        char: ch,
+        traitName: hObj.name,
+        msg: `耐心倾听后，${ch.name}敞开心扉说出了「${hObj.name}」（信任 +6、耐心 +5）！`
+      };
+    }
+
     tryEruptMarriageSecret(m, force = false) {
       if (!m || !Array.isArray(m.unrevealedSecrets)) return null;
-      const pending = m.unrevealedSecrets.filter(x => !x.erupted);
+      const pending = m.unrevealedSecrets.filter(x => !x.erupted && !x.resolved);
       if (pending.length === 0) return null;
       if (!force && (m.monthsMarried || 0) < 2) return null;
       const prob = Math.min(0.45, 0.16 * pending.length + (m.forced ? 0.12 : 0));
@@ -4408,6 +4542,8 @@
             icon: '⏳',
             title: `${m.name}（${m.age}岁·${m.job || '会员'}）`,
             reason: urgent ? `耐心仅 ${pat} · 急需安抚` : `耐心 ${pat} · 情绪偏焦躁`,
+            targetKind: 'member',
+            targetTab: 'dossiers',
             actionType: 'cheer',
             actionLabel: '去安抚',
             secondaryActionType: 'profile',
@@ -4435,6 +4571,8 @@
             icon: '🔍',
             title: `${m.name}（${m.age}岁·${m.job || '会员'}）`,
             reason: tags.slice(0, 2).join(' · ') || '背景待摸底',
+            targetKind: 'member',
+            targetTab: 'dossiers',
             actionType: 'tea_verify',
             actionLabel: '摸底',
             secondaryActionType: 'profile',
@@ -4457,6 +4595,8 @@
             icon: '🤍',
             title: `${m.name}（${m.age}岁·${m.job || '会员'}）`,
             reason: `准妈妈重点关照 · 耐心 ${Math.round(m.patience || 0)}`,
+            targetKind: 'member',
+            targetTab: 'dossiers',
             actionType: 'profile',
             actionLabel: '看资料',
             secondaryActionType: 'cheer',
@@ -4479,6 +4619,8 @@
             icon: '★',
             title: `${m.name}（${m.age}岁·${m.job || '会员'}）`,
             reason: `星标重点 · 意愿 ${Math.round(m.willingness || 0)} / 耐心 ${Math.round(m.patience || 0)}`,
+            targetKind: 'member',
+            targetTab: 'dossiers',
             actionType: 'profile',
             actionLabel: '看资料',
             secondaryActionType: 'tea_verify',
@@ -4506,6 +4648,8 @@
             icon: '📞',
             title: coupleName,
             reason: urgent ? `本月未回访 · 满意度 ${sat}（需关怀）` : `本月未回访 · 满意度 ${sat}`,
+            targetKind: 'marriage',
+            targetTab: 'marriages',
             actionType: 'revisit',
             actionLabel: '去回访',
             secondaryActionType: 'marriage_tab',
@@ -4530,6 +4674,8 @@
             icon: '🍼',
             title: coupleName,
             reason: `新添 ${dueCount} 位宝宝待送满月礼`,
+            targetKind: 'marriage',
+            targetTab: 'marriages',
             actionType: 'baby_gift',
             actionLabel: '送满月礼',
             secondaryActionType: 'marriage_tab',
@@ -4540,11 +4686,14 @@
           });
         });
 
-      // 7. 未解心事（已婚暗藏未爆心事家庭）
+      // 7. 未解心事（已婚暗藏未解心事家庭）
       marriages
-        .filter(m => m && Array.isArray(m.unrevealedSecrets) && m.unrevealedSecrets.some(sec => !sec.erupted))
+        .filter(m => m && this.getPendingMarriageSecrets(m).length > 0)
         .forEach((m) => {
-          const pendingSec = m.unrevealedSecrets.filter(sec => !sec.erupted).length;
+          const pendingList = this.getPendingMarriageSecrets(m);
+          const firstSec = pendingList[0];
+          const targetRole = (m.male && firstSec && m.male.id === firstSec.memberId) ? 'male' : 'female';
+          const spouseName = targetRole === 'male' ? (m.male?.name || '男方') : (m.female?.name || '女方');
           const coupleName = `${m.male?.name || '男方'} & ${m.female?.name || '女方'}`;
           items.push({
             uid: `unrevealed_secret:${m.id}`,
@@ -4553,14 +4702,17 @@
             tone: 'warn',
             icon: '🔒',
             title: coupleName,
-            reason: `暗藏 ${pendingSec} 桩未解心事 · 婚后或埋雷`,
-            actionType: 'marriage_tab',
-            actionLabel: '去关怀',
-            secondaryActionType: m.lastRevisit !== ymKey ? 'revisit' : null,
-            secondaryActionLabel: m.lastRevisit !== ymKey ? '去回访' : '',
+            reason: `${spouseName}等暗藏 ${pendingList.length} 桩未解心事 · 点此谈心化解`,
+            targetKind: 'marriage',
+            targetTab: 'marriages',
+            targetRole,
+            actionType: 'chat_secret',
+            actionLabel: '去谈心解心事',
+            secondaryActionType: 'marriage_tab',
+            secondaryActionLabel: '定位家庭',
             targetId: m.id,
             priority: 22,
-            searchText: `${coupleName} 未解心事 暗藏心事 埋雷 婚后`.toLowerCase()
+            searchText: `${coupleName} ${spouseName} 未解心事 暗藏心事 埋雷 婚后 谈心`.toLowerCase()
           });
         });
 
@@ -4580,6 +4732,8 @@
             icon: '💔',
             title: coupleName,
             reason: `契合度仅 ${risk.compatibility}/100 · 出轨/离婚风险偏高`,
+            targetKind: 'marriage',
+            targetTab: 'marriages',
             actionType: m.lastRevisit !== ymKey ? 'revisit' : 'marriage_tab',
             actionLabel: m.lastRevisit !== ymKey ? '去回访' : '去调解',
             secondaryActionType: m.lastRevisit !== ymKey ? 'marriage_tab' : null,
@@ -4605,6 +4759,8 @@
             icon: '📌',
             title: c.title || '本周急单委托',
             reason: `剩 ${c.daysLeft} 天 · 赏金 ¥${c.rewardMoney || 0}`,
+            targetKind: 'commission',
+            targetTab: 'manage',
             actionType: 'commission_tab',
             actionLabel: '看急单',
             targetId: c.id,

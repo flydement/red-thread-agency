@@ -2081,3 +2081,85 @@ input {
   accent-color: var(--accent-red);
   cursor: pointer;
 }
+
+/* === v11 To-Do Jump Highlight & Married Spouse Secret Chat === */
+.focus-todo-main.is-clickable {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  transition: background 0.15s ease;
+}
+.focus-todo-main.is-clickable:hover {
+  background: rgba(184, 37, 42, 0.07);
+}
+.todo-jump-arrow {
+  font-size: 11px;
+  color: var(--accent-red);
+  opacity: 0.72;
+  margin-left: 2px;
+}
+@keyframes jumpHighlightPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(184, 37, 42, 0.55); background: rgba(255, 241, 214, 0.95); }
+  45%  { box-shadow: 0 0 0 8px rgba(184, 37, 42, 0.18); background: rgba(255, 246, 224, 0.92); }
+  100% { box-shadow: 0 0 0 0 rgba(184, 37, 42, 0); }
+}
+.jump-highlight-pulse {
+  animation: jumpHighlightPulse 2.1s ease-out;
+  border-radius: 8px;
+}
+.clickable-spouse-name {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--text-main);
+  cursor: pointer;
+  border-bottom: 1px dashed rgba(184, 37, 42, 0.45);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.clickable-spouse-name:hover {
+  color: var(--accent-red);
+  border-bottom-color: var(--accent-red);
+}
+.secret-warn-pill.is-clickable {
+  cursor: pointer;
+  border: 1px solid rgba(184, 37, 42, 0.38);
+  font-family: inherit;
+}
+.secret-warn-pill.is-clickable:hover {
+  background: rgba(184, 37, 42, 0.16);
+}
+.btn-secret-chat {
+  font-size: 12px !important;
+  padding: 4px 10px !important;
+  background: #b83a2d !important;
+}
+.married-chat-box {
+  padding: 11px 13px;
+  margin: 0 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(184, 37, 42, 0.28);
+  background: rgba(255, 248, 238, 0.96);
+}
+.married-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.married-secret-item {
+  padding: 8px 10px;
+  margin-top: 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px dashed rgba(184, 37, 42, 0.35);
+}
+.married-secret-title {
+  font-size: 13px;
+  color: var(--accent-red);
+}

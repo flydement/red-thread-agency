@@ -629,17 +629,22 @@
       }
       const rowsHtml = visible.map((it) => `
         <div class="focus-todo-row tone-${it.tone || 'gold'}">
-          <div class="focus-todo-main">
+          <div class="focus-todo-main is-clickable" role="button" tabindex="0"
+            data-todo-jump="${this.escapeAttr(it.targetKind || 'member')}"
+            data-todo-id="${this.escapeAttr(it.targetId)}"
+            data-todo-role="${this.escapeAttr(it.targetRole || '')}"
+            data-todo-cat="${this.escapeAttr(it.category || '')}"
+            title="点击精准定位到该对象并查看详情">
             <div class="focus-todo-title-line">
               <span class="focus-todo-cat tone-${it.tone || 'gold'}">${it.icon} ${it.categoryLabel}</span>
-              <span class="focus-todo-name">${this.escapeAttr(it.title)}</span>
+              <span class="focus-todo-name">${this.escapeAttr(it.title)} <span class="todo-jump-arrow">↗</span></span>
             </div>
             <div class="focus-todo-reason">${this.escapeAttr(it.reason)}</div>
           </div>
           <div class="focus-todo-actions">
-            <button type="button" class="btn-primary btn-xs" data-todo-act="${it.actionType}" data-todo-id="${this.escapeAttr(it.targetId)}">${it.actionLabel}</button>
+            <button type="button" class="btn-primary btn-xs" data-todo-act="${it.actionType}" data-todo-id="${this.escapeAttr(it.targetId)}" data-todo-role="${this.escapeAttr(it.targetRole || '')}">${it.actionLabel}</button>
             ${it.secondaryActionType ? `
-              <button type="button" class="btn-subtle btn-xs" data-todo-act="${it.secondaryActionType}" data-todo-id="${this.escapeAttr(it.targetId)}">${it.secondaryActionLabel}</button>
+              <button type="button" class="btn-subtle btn-xs" data-todo-act="${it.secondaryActionType}" data-todo-id="${this.escapeAttr(it.targetId)}" data-todo-role="${this.escapeAttr(it.targetRole || '')}">${it.secondaryActionLabel}</button>
             ` : ''}
           </div>
         </div>
@@ -722,13 +727,99 @@
       `;
     },
 
-    executeTodoAction(act, targetId) {
+    pulseElementHighlight(el) {
+      if (!el) return;
+      try {
+        if (typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      } catch (e) {}
+      el.classList.remove('jump-highlight-pulse');
+      void el.offsetWidth;
+      el.classList.add('jump-highlight-pulse');
+      setTimeout(() => {
+        if (el && el.classList) el.classList.remove('jump-highlight-pulse');
+      }, 2200);
+    },
+
+    jumpToMember(memberId, opts = {}) {
+      const s = window.GameEngine.state;
+      const ch = (s.members || []).find(m => m.id === memberId);
+      if (!ch) {
+        this.toast('未找到该会员档案（可能已成婚或退会）', 'warn');
+        return false;
+      }
+      if (this.dossierFilter && this.dossierFilter !== 'all') {
+        this.dossierFilter = 'all';
+      }
+      this.setTab('dossiers');
+      this.renderDossiers();
+      const card = document.querySelector(`[data-dossier-card="${memberId}"]`);
+      if (card) {
+        setTimeout(() => this.pulseElementHighlight(card), 40);
+      }
+      if (opts.openProfile) {
+        this.openCharacterProfileModal(ch.id);
+      }
+      return true;
+    },
+
+    jumpToMarriage(marriageId, opts = {}) {
+      const s = window.GameEngine.state;
+      const mar = (s.marriages || []).find(m => m.id === marriageId);
+      if (!mar) {
+        this.toast('未找到该已婚家庭档案（可能已归档或离异）', 'warn');
+        return false;
+      }
+      this.setTab('marriages');
+      this.renderMarriagesAndRep();
+      const row = document.querySelector(`[data-marriage-row="${marriageId}"]`);
+      if (row) {
+        setTimeout(() => this.pulseElementHighlight(row), 40);
+      }
+      if (opts.openSpouseChat) {
+        const pending = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(mar) : [];
+        let role = opts.role;
+        if (role !== 'male' && role !== 'female') {
+          if (pending.length > 0 && mar.male && pending[0].memberId === mar.male.id) role = 'male';
+          else role = 'female';
+        }
+        const spouse = mar[role] || mar.female || mar.male;
+        if (spouse) {
+          this.openCharacterProfileModal(spouse, { isMarried: true, marriageId: mar.id, role });
+        }
+      }
+      return true;
+    },
+
+    jumpToCommission(commissionId) {
+      this.setTab('manage');
+      const target = document.querySelector(`[data-commission-card="${commissionId}"]`) || document.querySelector('#paneManage .section-heading');
+      if (target) {
+        setTimeout(() => this.pulseElementHighlight(target), 40);
+      }
+      return true;
+    },
+
+    jumpToTodoTarget(targetKind, targetId, targetRole = '', category = '') {
+      if (targetKind === 'marriage') {
+        const openChat = category === 'unrevealed_secret';
+        return this.jumpToMarriage(targetId, { openSpouseChat: openChat, role: targetRole });
+      }
+      if (targetKind === 'commission') {
+        return this.jumpToCommission(targetId);
+      }
+      return this.jumpToMember(targetId, { openProfile: true });
+    },
+
+    executeTodoAction(act, targetId, targetRole = '') {
       const s = window.GameEngine.state;
       if (act === 'cheer') {
         const res = window.GameEngine.cheerMember(targetId);
         if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'tea' : 'warn');
         this.toast(res.msg, res.ok ? 'jade' : 'warn');
         this.renderAll();
+        this.jumpToMember(targetId, { openProfile: false });
         return;
       }
       if (act === 'tea_verify') {
@@ -737,15 +828,21 @@
           this.toast('未找到该会员档案', 'warn');
           return;
         }
+        this.jumpToMember(targetId, { openProfile: false });
         if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('tea');
         this.openEncounter({ type: 'member_visit', char: ch, x: 156, y: 120 });
         return;
       }
       if (act === 'profile') {
-        this.openCharacterProfileModal(targetId);
+        this.jumpToMember(targetId, { openProfile: true });
+        return;
+      }
+      if (act === 'chat_secret') {
+        this.jumpToMarriage(targetId, { openSpouseChat: true, role: targetRole });
         return;
       }
       if (act === 'revisit') {
+        this.jumpToMarriage(targetId, { openSpouseChat: false });
         const res = window.GameEngine.revisitCouple(targetId, 'phone');
         if (!res.ok) {
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
@@ -763,14 +860,15 @@
         if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'match' : 'warn');
         this.toast(res.msg, res.ok ? 'gold' : 'warn');
         this.renderAll();
+        this.jumpToMarriage(targetId, { openSpouseChat: false });
         return;
       }
       if (act === 'marriage_tab') {
-        this.setTab('marriages');
+        this.jumpToMarriage(targetId, { openSpouseChat: false });
         return;
       }
       if (act === 'commission_tab') {
-        this.setTab('manage');
+        this.jumpToCommission(targetId);
       }
     },
 
@@ -779,9 +877,23 @@
       const bodyEl = stripEl.querySelector('[data-todo-body]');
       if (!bodyEl) return;
 
+      bodyEl.querySelectorAll('[data-todo-jump]').forEach((el) => {
+        const doJump = () => {
+          this.jumpToTodoTarget(el.dataset.todoJump, el.dataset.todoId, el.dataset.todoRole || '', el.dataset.todoCat || '');
+        };
+        el.addEventListener('click', doJump);
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            doJump();
+          }
+        });
+      });
+
       bodyEl.querySelectorAll('[data-todo-act]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          this.executeTodoAction(btn.dataset.todoAct, btn.dataset.todoId);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.executeTodoAction(btn.dataset.todoAct, btn.dataset.todoId, btn.dataset.todoRole || '');
         });
       });
 
@@ -1193,7 +1305,7 @@
         ${sceneEnts.length === 0 ? `<p class="item-desc" style="margin-bottom:14px;">当前场景暂无未接待路人，可推进时段或去其他街区逛逛。</p>` : `
           <div style="margin-bottom:16px;">
             ${sceneEnts.map((e) => `
-              <div class="dossier-row">
+              <div class="dossier-row" data-dossier-card="${m.id}">
                 <div class="avatar-thumb clickable-avatar" data-profile-entity="${e.id}" title="点击头像查看资料">${window.PortraitEngine.renderPortraitSVG(e.char, { mode: 'avatar' })}</div>
                 <div class="item-main">
                   <p class="item-title">${e.name}</p>
@@ -1550,12 +1662,21 @@
                   <label class="marriage-check-wrap" title="勾选以进行批量归档、批量回访或默契沙龙">
                     <input type="checkbox" class="marriage-batch-cb" data-marriage-check="${m.id}" ${isSelected ? 'checked' : ''} aria-label="勾选 ${m.male.name} 与 ${m.female.name}">
                   </label>
-                  <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;" data-profile-married="${m.id}:male" title="点击查看 ${m.male.name} 资料">${window.PortraitEngine.renderPortraitSVG(m.male, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
-                  <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;" data-profile-married="${m.id}:female" title="点击查看 ${m.female.name} 资料">${window.PortraitEngine.renderPortraitSVG(m.female, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                  <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;" data-profile-married="${m.id}:male" title="点击与 ${m.male.name} 谈心/查看资料">${window.PortraitEngine.renderPortraitSVG(m.male, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                  <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;" data-profile-married="${m.id}:female" title="点击与 ${m.female.name} 谈心/查看资料">${window.PortraitEngine.renderPortraitSVG(m.female, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
                   <div>
-                    <p class="item-title">${m.male.name} & ${m.female.name} <span class="marriage-badge">${mBadge} × ${fBadge}</span></p>
+                    <p class="item-title">
+                      <button type="button" class="clickable-spouse-name" data-profile-married="${m.id}:male" title="点击与 ${m.male.name} 谈心/解心事">${m.male.name}</button>
+                      <span style="margin:0 2px;color:var(--text-muted);">&amp;</span>
+                      <button type="button" class="clickable-spouse-name" data-profile-married="${m.id}:female" title="点击与 ${m.female.name} 谈心/解心事">${m.female.name}</button>
+                      <span class="marriage-badge">${mBadge} × ${fBadge}</span>
+                    </p>
                     <p class="item-desc">${statusLabel} · 已婚 ${m.monthsMarried} 个月</p>
-                    <p class="item-desc" style="margin-top:2px;"><span class="child-pill">👶 ${window.GameEngine.getCoupleChildrenText(m)}</span>${(Array.isArray(m.unrevealedSecrets) && m.unrevealedSecrets.filter(x => !x.erupted).length > 0) ? ` <span class="secret-warn-pill">⚠ 暗藏未解心事 (${m.unrevealedSecrets.filter(x => !x.erupted).length})</span>` : ''}</p>
+                    ${(() => {
+                      const pendSec = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(m) : [];
+                      const firstRole = pendSec.length > 0 && m.male && pendSec[0].memberId === m.male.id ? 'male' : 'female';
+                      return `<p class="item-desc" style="margin-top:2px;"><span class="child-pill">👶 ${window.GameEngine.getCoupleChildrenText(m)}</span>${pendSec.length > 0 ? ` <button type="button" class="secret-warn-pill is-clickable" data-profile-married="${m.id}:${firstRole}" title="点击立即打开谈心弹窗化解未解心事">⚠ 暗藏未解心事 (${pendSec.length}) · 点此谈心</button>` : ''}</p>`;
+                    })()}
                   </div>
                 </div>
                 <div class="marriage-metrics-col">
@@ -1590,6 +1711,14 @@
                 <button type="button" class="btn-subtle btn-salon" data-salon-id="${m.id}" title="举办夫妻默契沙龙，直接提升长期契合度 +4~6 与满意度 +6（每月每户1次）">
                   💫 默契沙龙 (-¥80 / 契合+4)
                 </button>
+                ${(() => {
+                  const pendSec = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(m) : [];
+                  const targetRole = (pendSec.length > 0 && m.male && pendSec[0].memberId === m.male.id) ? 'male' : 'female';
+                  if (pendSec.length > 0) {
+                    return `<button type="button" class="btn-primary btn-secret-chat" data-profile-married="${m.id}:${targetRole}" title="与有心事的一方谈心，彻底化解未解心事并恢复满意度与契合度">💬 谈心解心事 (${pendSec.length})</button>`;
+                  }
+                  return `<button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-profile-married="${m.id}:female" title="打开伴侣资料并叙旧谈心">💬 婚后谈心</button>`;
+                })()}
                 ${(Array.isArray(m.children) && m.children.some(c => !c.gifted)) ? `
                   <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;color:var(--accent-jade);border-color:rgba(45,120,90,0.4);" data-baby-gift="${m.id}">
                     🎁 送满月贺礼 (-¥60)
@@ -1611,7 +1740,7 @@
         el.addEventListener('click', () => {
           const [mid, role] = el.dataset.profileMarried.split(':');
           const mar = s.marriages.find(x => x.id === mid);
-          if (mar && mar[role]) this.openCharacterProfileModal(mar[role], { isMarried: true });
+          if (mar && mar[role]) this.openCharacterProfileModal(mar[role], { isMarried: true, marriageId: mar.id, role });
         });
       });
 
@@ -2226,6 +2355,27 @@
       }
       const isRegisteredMember = s.members.some(m => m.id === ch.id);
       const isMarried = Boolean(opts.isMarried);
+      let marriedRec = null;
+      let marriedRole = opts.role || null;
+      if (isMarried) {
+        marriedRec = (opts.marriageId ? (s.marriages || []).find(x => x.id === opts.marriageId) : null)
+          || (s.marriages || []).find(x => (x.male && x.male.id === ch.id) || (x.female && x.female.id === ch.id))
+          || null;
+        if (marriedRec && !marriedRole) {
+          marriedRole = (marriedRec.male && marriedRec.male.id === ch.id) ? 'male' : 'female';
+        }
+      }
+      const marriedPartner = marriedRec ? (marriedRole === 'male' ? marriedRec.female : marriedRec.male) : null;
+      const marriedPartnerRole = marriedRole === 'male' ? 'female' : 'male';
+      const selfPendingSecrets = (isMarried && marriedRec && window.GameEngine.getPendingMarriageSecrets)
+        ? window.GameEngine.getPendingMarriageSecrets(marriedRec, ch.id)
+        : [];
+      const partnerPendingSecrets = (isMarried && marriedRec && marriedPartner && window.GameEngine.getPendingMarriageSecrets)
+        ? window.GameEngine.getPendingMarriageSecrets(marriedRec, marriedPartner.id)
+        : [];
+      const allResolvedSecrets = (isMarried && marriedRec && Array.isArray(marriedRec.resolvedSecrets))
+        ? marriedRec.resolvedSecrets.filter(x => x.memberId === ch.id)
+        : [];
       const appObj = cfg.APPEARANCE_TIERS[ch.appTier] || { labelF: '清秀', labelM: '端正' };
       const wObj = cfg.WEALTH_TIERS[ch.wealthTier] || { name: '小康' };
       const tObj = cfg.MAIN_TRAITS[ch.mainTrait] || cfg.MAIN_TRAITS.honest;
@@ -2280,6 +2430,70 @@
 
         ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${ch.source}</p>` : ''}
 
+        ${isMarried && marriedRec ? (() => {
+          const risk = window.GameEngine.getMarriageRiskProfile ? window.GameEngine.getMarriageRiskProfile(marriedRec) : { compatibility: 60, label: '磨合中' };
+          const ymKey = `${s.year}-${s.month}`;
+          const chattedThisMonth = ch.lastMarriedChat === ymKey;
+          return `
+            <div class="married-chat-box">
+              <div class="married-chat-head">
+                <strong>💬 婚后谈心与未解心事疏导</strong>
+                <span class="item-desc" style="margin:0;">伴侣：${marriedPartner ? marriedPartner.name : '配偶'} · 满意度 <strong>${marriedRec.satisfaction}/100</strong> · 契合度 <strong>${risk.compatibility}</strong>（${risk.label}）</span>
+              </div>
+              ${selfPendingSecrets.length > 0 ? `
+                <div class="married-secret-list">
+                  ${selfPendingSecrets.map((sec) => {
+                    const secObj = (cfg.HIDDEN_TRAITS || []).find(h => h.id === sec.traitId) || { name: '隐瞒多年的心事', desc: '婚前未曾坦诚的旧心结' };
+                    return `
+                      <div class="married-secret-item">
+                        <div class="married-secret-title">🔒 待解心事：<strong>${secObj.name}</strong></div>
+                        <div class="item-desc" style="margin:2px 0 8px;">${secObj.desc || '婚前尚未敞开心扉的心结，趁早谈心疏导可避免婚后爆发。'}</div>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button type="button" class="btn-subtle" data-resolve-msecret="free_chat">💬 倾听谈心·化解心事 (免费 · 满意+4 / 契合+3)</button>
+                          <button type="button" class="btn-primary" data-resolve-msecret="tea_chat">🍵 请喝茶深聊·彻底解心结 (-¥30 · 满意+9 / 契合+6)</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `
+                <p class="item-desc" style="margin:4px 0 8px;">
+                  ${allResolvedSecrets.length > 0
+                    ? `✓ ${ch.name}的心事已全部化解（${allResolvedSecrets.map(x => x.traitName).join('、')}），现在可以随时叙旧聊天维系感情。`
+                    : `${ch.name}目前没有未解心事，可以找 TA 聊聊天听听婚后近况。`}
+                </p>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-primary" id="btnMarriedWarmChat" ${chattedThisMonth ? 'disabled' : ''}>
+                    ${chattedThisMonth ? '✓ 本月已叙旧谈心' : '💬 婚后叙旧谈心 (免费 · 满意+3 / 契合+1)'}
+                  </button>
+                  ${partnerPendingSecrets.length > 0 && marriedPartner ? `
+                    <button type="button" class="btn-subtle btn-secret-switch" id="btnSwitchPartnerChat">
+                      🔒 伴侣「${marriedPartner.name}」有 ${partnerPendingSecrets.length} 桩未解心事 → 去找 TA 谈心
+                    </button>
+                  ` : ''}
+                </div>
+              `}
+              ${selfPendingSecrets.length > 0 && partnerPendingSecrets.length > 0 && marriedPartner ? `
+                <div style="margin-top:8px;">
+                  <button type="button" class="btn-subtle btn-xs" id="btnSwitchPartnerChat">另：${marriedPartner.name}也有 ${partnerPendingSecrets.length} 桩未解心事 → 切换谈心</button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        })() : ''}
+
+        ${isRegisteredMember && !isMarried && !ch.unlockedHidden ? `
+          <div class="married-chat-box" style="margin-bottom:12px;">
+            <div class="married-chat-head">
+              <strong>🔓 未解心事疏导</strong>
+              <span class="item-desc" style="margin:0;">尚未摸清 ${ch.name} 的隐藏心事，现在即可耐心倾听解开。</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+              <button type="button" class="btn-primary" id="btnProfileUnlockSecret">💬 耐心倾听·解开心事 (免费 · 信任+6 / 耐心+5)</button>
+            </div>
+          </div>
+        ` : ''}
+
         ${isRegisteredMember && !isMarried ? `
           <div style="padding:10px 12px;border-radius:8px;background:rgba(184,37,42,0.05);border:1px solid rgba(184,37,42,0.18);margin-bottom:14px;">
             <p class="item-title" style="margin:0 0 8px;">🎒 使用道具提升属性</p>
@@ -2311,6 +2525,52 @@
 
       const closeBtn = document.getElementById('btnCloseProfile');
       if (closeBtn) closeBtn.addEventListener('click', () => this.closeModal());
+
+      if (isMarried && marriedRec) {
+        document.querySelectorAll('[data-resolve-msecret]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.resolveMsecret;
+            const res = window.GameEngine.resolveMarriedSecret(marriedRec.id, ch.id, mode);
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'match' : 'warn');
+            this.toast(res.msg, res.ok ? 'gold' : 'warn');
+            this.renderAll();
+            if (res.ok) {
+              this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
+            }
+          });
+        });
+
+        const warmChatBtn = document.getElementById('btnMarriedWarmChat');
+        if (warmChatBtn) {
+          warmChatBtn.addEventListener('click', () => {
+            const res = window.GameEngine.chatWithMarriedSpouse(marriedRec.id, marriedRole);
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'tea' : 'warn');
+            this.toast(res.msg, res.ok ? 'jade' : 'warn');
+            this.renderAll();
+            if (res.ok) {
+              this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
+            }
+          });
+        }
+
+        const switchPartnerBtn = document.getElementById('btnSwitchPartnerChat');
+        if (switchPartnerBtn && marriedPartner) {
+          switchPartnerBtn.addEventListener('click', () => {
+            this.openCharacterProfileModal(marriedPartner, { isMarried: true, marriageId: marriedRec.id, role: marriedPartnerRole });
+          });
+        }
+      }
+
+      const unlockSecretBtn = document.getElementById('btnProfileUnlockSecret');
+      if (unlockSecretBtn) {
+        unlockSecretBtn.addEventListener('click', () => {
+          const res = window.GameEngine.resolveUnmarriedSecretChat(ch.id);
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'tea' : 'warn');
+          this.toast(res.msg, res.ok ? 'jade' : 'warn');
+          this.renderAll();
+          if (res.ok) this.openCharacterProfileModal(ch.id);
+        });
+      }
 
       const goShop = document.getElementById('btnGoPropShop');
       if (goShop) {
