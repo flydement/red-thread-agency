@@ -2249,76 +2249,135 @@
     openSandboxModal() {
       const sb = Object.assign(window.GameEngine.getDefaultSandboxSpawn(), window.GameEngine.state.sandboxSpawn || {});
       const jobs = window.GameEngine.getAllJobOptions();
+      const curW = window.GameEngine.getCurrentWeather();
       this.openModal(`
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h2 class="section-heading" style="margin:0;">开发者验证沙盒与存档管理</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
+          <h2 class="section-heading" style="margin:0;">沙盒工具箱与存档管理</h2>
           <button type="button" class="btn-close-lite" id="closeSbBtn">关闭</button>
         </div>
-        <p class="item-desc" style="margin-bottom:10px;">游戏进度每次操作自动保存在本地浏览器。下方可自定义沙盒客源生成规则，或快速体验经营与存档备份：</p>
+        <p class="item-desc" style="margin-bottom:10px;">进度自动保存于本地浏览器。下方工具仅在你主动点击时生效，不影响正常经营：</p>
 
-        <div style="padding:10px 12px;border:1px solid var(--border-ink);border-radius:10px;background:rgba(250,245,235,0.75);margin-bottom:12px;">
-          <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px;cursor:pointer;">
-            <input type="checkbox" id="sbEnabled" ${sb.enabled ? 'checked' : ''} />
-            开启自定义客源生成（关闭时默认 40岁以下80%女性 / 女性≤58岁）
-          </label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-            <label class="item-desc">最小年龄 (16-70)
-              <input type="number" id="sbMinAge" min="16" max="70" value="${sb.minAge}" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;" />
-            </label>
-            <label class="item-desc">最大年龄 (16-70)
-              <input type="number" id="sbMaxAge" min="16" max="70" value="${sb.maxAge}" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;" />
-            </label>
+        <details class="sb-section" open>
+          <summary>💰 资金、口碑与店面快捷操作</summary>
+          <div class="sb-grid">
+            <button type="button" class="btn-subtle" id="sbAdd2k">+¥2,000</button>
+            <button type="button" class="btn-subtle" id="sbAddMoney">+¥10,000</button>
+            <button type="button" class="btn-subtle" id="sbFullRep">补满五维口碑</button>
+            <button type="button" class="btn-subtle" id="sbBoostSkill">四维本领 +25</button>
+            <button type="button" class="btn-subtle" id="sbUnlockDecor">解锁全部 12 装饰</button>
+            <button type="button" class="btn-subtle" id="sbHireAllStaff">雇齐全部 9 助手</button>
+            <button type="button" class="btn-subtle" id="sbStockProps">补齐 8 道具各 3 个</button>
+            <button type="button" class="btn-subtle" id="sbCycleWeather">切换天气 (${curW.icon}${curW.name})</button>
           </div>
-          <div style="margin-bottom:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span class="item-desc">女性出现概率：<strong id="sbFemaleVal">${sb.femalePct}%</strong></span>
-              <span style="display:flex;gap:4px;">
-                <button type="button" class="btn-subtle" data-sb-fp="100" style="font-size:11px;padding:2px 6px;">全女</button>
-                <button type="button" class="btn-subtle" data-sb-fp="80" style="font-size:11px;padding:2px 6px;">80%女</button>
-                <button type="button" class="btn-subtle" data-sb-fp="50" style="font-size:11px;padding:2px 6px;">50/50</button>
-                <button type="button" class="btn-subtle" data-sb-fp="0" style="font-size:11px;padding:2px 6px;">全男</button>
-              </span>
+        </details>
+
+        <details class="sb-section" open>
+          <summary>👥 客源与成员批量工具</summary>
+          <div class="sb-grid">
+            <button type="button" class="btn-primary" id="sbSpawnBatch5">按规则生成 5 位</button>
+            <button type="button" class="btn-subtle" id="sbInstantMarry">一键撮合 1 对已婚</button>
+            <button type="button" class="btn-subtle" id="sbMaxMembers">全员满状态(100)</button>
+            <button type="button" class="btn-subtle" id="sbFreeRevealAll">免费全员摸底</button>
+          </div>
+        </details>
+
+        <details class="sb-section" open>
+          <summary>🎨 彩绘事件 & 剧情直达触发器</summary>
+          <div class="sb-grid">
+            <button type="button" class="btn-danger-subtle" id="sbTrigAffair">触发出轨风波</button>
+            <button type="button" class="btn-subtle" id="sbTrigTwist">触发误会反转</button>
+            <button type="button" class="btn-subtle" id="sbTrigBirth">给已婚家庭添 1 宝</button>
+            <button type="button" class="btn-subtle" id="sbTrigIdentity">触发隐藏身份反转</button>
+            <button type="button" class="btn-danger-subtle" id="sbTrigSecret">触发未解心事爆雷</button>
+            <button type="button" class="btn-subtle" id="sbTrigDailyMar">触发日常婚后事件</button>
+          </div>
+        </details>
+
+        <details class="sb-section">
+          <summary>⏩ 时间快进</summary>
+          <div class="sb-grid">
+            <button type="button" class="btn-subtle" id="sbFast7">快进 7 天</button>
+            <button type="button" class="btn-subtle" id="sbFastMonth">快进 30 天</button>
+            <button type="button" class="btn-subtle" id="sbFast90">快进 90 天</button>
+          </div>
+        </details>
+
+        <details class="sb-section">
+          <summary>🎛️ 沙盒客源自定义规则</summary>
+          <div style="margin-top:8px;">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px;cursor:pointer;">
+              <input type="checkbox" id="sbEnabled" ${sb.enabled ? 'checked' : ''} />
+              开启自定义客源生成（关闭时按男女比例自动平衡）
+            </label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+              <label class="item-desc">最小年龄 (16-70)
+                <input type="number" id="sbMinAge" min="16" max="70" value="${sb.minAge}" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;" />
+              </label>
+              <label class="item-desc">最大年龄 (16-70)
+                <input type="number" id="sbMaxAge" min="16" max="70" value="${sb.maxAge}" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;" />
+              </label>
             </div>
-            <input type="range" id="sbFemalePct" min="0" max="100" value="${sb.femalePct}" style="width:100%;" />
+            <div style="margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;">
+                <span class="item-desc">女性出现概率：<strong id="sbFemaleVal">${sb.femalePct}%</strong></span>
+                <span style="display:flex;gap:4px;">
+                  <button type="button" class="btn-subtle" data-sb-fp="100" style="font-size:11px;padding:2px 6px;">全女</button>
+                  <button type="button" class="btn-subtle" data-sb-fp="80" style="font-size:11px;padding:2px 6px;">80%女</button>
+                  <button type="button" class="btn-subtle" data-sb-fp="50" style="font-size:11px;padding:2px 6px;">50/50</button>
+                  <button type="button" class="btn-subtle" data-sb-fp="0" style="font-size:11px;padding:2px 6px;">全男</button>
+                </span>
+              </div>
+              <input type="range" id="sbFemalePct" min="0" max="100" value="${sb.femalePct}" style="width:100%;" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+              <label class="item-desc">指定职业
+                <select id="sbJob" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;">
+                  <option value="">随机不限</option>
+                  ${jobs.map(j => `<option value="${j}" ${sb.preferredJob === j ? 'selected' : ''}>${j}</option>`).join('')}
+                </select>
+              </label>
+              <label class="item-desc">罕见职业概率
+                <select id="sbRareMult" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;">
+                  <option value="1" ${Number(sb.rareJobMult) === 1 ? 'selected' : ''}>默认 (低概率)</option>
+                  <option value="3" ${Number(sb.rareJobMult) === 3 ? 'selected' : ''}>3× 提高</option>
+                  <option value="10" ${Number(sb.rareJobMult) === 10 ? 'selected' : ''}>10× 高频</option>
+                  <option value="99" ${Number(sb.rareJobMult) >= 99 ? 'selected' : ''}>必出罕见 (≥18岁)</option>
+                </select>
+              </label>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;" class="item-desc">
+              <label style="cursor:pointer;"><input type="checkbox" id="sbPreg" ${sb.preferPregnant ? 'checked' : ''} /> 优先未婚先孕准妈妈 (18-38女)</label>
+              <label style="cursor:pointer;"><input type="checkbox" id="sbCharm" ${sb.preferCharm ? 'checked' : ''} /> 优先有钱/保养好/显年轻</label>
+              <label style="cursor:pointer;"><input type="checkbox" id="sbSameSex" ${sb.preferSameSex ? 'checked' : ''} /> 优先同性取向</label>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn-primary" id="sbSaveSpawn" style="font-size:12px;padding:5px 10px;">保存规则</button>
+              <button type="button" class="btn-subtle" id="sbSpawnNow" style="font-size:12px;padding:5px 10px;">生成 1 位会员</button>
+              <button type="button" class="btn-subtle" id="sbResetSpawn" style="font-size:12px;padding:5px 10px;">恢复默认</button>
+            </div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-            <label class="item-desc">指定职业
-              <select id="sbJob" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;">
-                <option value="">随机不限</option>
-                ${jobs.map(j => `<option value="${j}" ${sb.preferredJob === j ? 'selected' : ''}>${j}</option>`).join('')}
-              </select>
-            </label>
-            <label class="item-desc">罕见职业概率
-              <select id="sbRareMult" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;">
-                <option value="1" ${Number(sb.rareJobMult) === 1 ? 'selected' : ''}>默认 (低概率)</option>
-                <option value="3" ${Number(sb.rareJobMult) === 3 ? 'selected' : ''}>3× 提高</option>
-                <option value="10" ${Number(sb.rareJobMult) === 10 ? 'selected' : ''}>10× 高频</option>
-                <option value="99" ${Number(sb.rareJobMult) >= 99 ? 'selected' : ''}>必出罕见 (≥18岁)</option>
-              </select>
-            </label>
-          </div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;" class="item-desc">
-            <label style="cursor:pointer;"><input type="checkbox" id="sbPreg" ${sb.preferPregnant ? 'checked' : ''} /> 优先未婚先孕准妈妈 (18-38女)</label>
-            <label style="cursor:pointer;"><input type="checkbox" id="sbCharm" ${sb.preferCharm ? 'checked' : ''} /> 优先有钱/保养好/显年轻</label>
-            <label style="cursor:pointer;"><input type="checkbox" id="sbSameSex" ${sb.preferSameSex ? 'checked' : ''} /> 优先同性取向</label>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn-primary" id="sbSaveSpawn" style="font-size:12px;padding:5px 10px;">保存规则</button>
-            <button type="button" class="btn-subtle" id="sbSpawnNow" style="font-size:12px;padding:5px 10px;">按此规则立即生成 1 位会员</button>
-            <button type="button" class="btn-subtle" id="sbResetSpawn" style="font-size:12px;padding:5px 10px;">恢复默认</button>
-          </div>
-        </div>
+        </details>
 
-        <div class="choice-stack">
-          <button type="button" class="choice-option" id="sbAddMoney">拨付县妇联创业扶持金 (+¥10,000)</button>
-          <button type="button" class="choice-option" id="sbBoostSkill">红娘四维本领与眼力全提升 (+25，查看精确分项与隐藏提示)</button>
-          <button type="button" class="choice-option" id="sbFastMonth">快进 1 个月（30天，立即体验月结房租与婚后满意度/离婚归来变化）</button>
-          <button type="button" class="choice-option" id="sbExportSave">导出存档 JSON 备份</button>
-          <button type="button" class="choice-option" id="sbImportSave">粘贴导入存档 JSON</button>
-          <button type="button" class="choice-option" id="sbResetNew" style="color:var(--accent-red);font-weight:600;">清空当前存档 · 重新揭牌开局</button>
-        </div>
-        <textarea id="sbJsonBox" rows="5" placeholder="在此处查看导出的 JSON 或粘贴要恢复的存档内容……" style="width:100%;margin-top:10px;padding:8px;border:1px solid var(--border-ink);border-radius:8px;font-family:monospace;font-size:12px;"></textarea>
+        <details class="sb-section">
+          <summary>💾 存档导出、导入与重开</summary>
+          <div class="sb-grid" style="margin-bottom:8px;">
+            <button type="button" class="btn-subtle" id="sbExportSave">导出存档 JSON</button>
+            <button type="button" class="btn-subtle" id="sbImportSave">粘贴导入 JSON</button>
+            <button type="button" class="btn-danger-subtle" id="sbResetNew">清空存档重开</button>
+          </div>
+          <textarea id="sbJsonBox" rows="4" placeholder="在此查看导出的 JSON 或粘贴要恢复的存档内容……" style="width:100%;padding:8px;border:1px solid var(--border-ink);border-radius:8px;font-family:monospace;font-size:12px;"></textarea>
+        </details>
       `);
+
+      const eng = window.GameEngine;
+      const runAndRefresh = (res, keepOpen = true) => {
+        if (!res) return;
+        this.toast(res.msg, res.ok ? 'gold' : 'warn');
+        this.renderAll();
+        if (keepOpen && res.ok && document.getElementById('sbAdd2k')) {
+          // keep sandbox open for rapid testing
+        }
+      };
 
       document.getElementById('closeSbBtn').addEventListener('click', () => this.closeModal());
       const fpSlider = document.getElementById('sbFemalePct');
@@ -2341,66 +2400,104 @@
           fpVal.textContent = b.dataset.sbFp + '%';
         });
       });
-      document.getElementById('sbSaveSpawn').addEventListener('click', () => {
-        const saved = window.GameEngine.updateSandboxSpawn(readSbForm());
-        this.toast(saved.enabled ? `已启用沙盒客源规则：${saved.minAge}-${saved.maxAge}岁，女性${saved.femalePct}%${saved.preferredJob ? '，职业=' + saved.preferredJob : ''}` : '已关闭自定义规则，恢复默认客源分布', 'jade');
-      });
-      document.getElementById('sbSpawnNow').addEventListener('click', () => {
-        window.GameEngine.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
-        document.getElementById('sbEnabled').checked = true;
-        const ch = window.GameEngine.spawnOneSandboxMember();
-        this.toast(`已按沙盒规则生成并建档：${ch.name}（${ch.gender === 'F' ? '女' : '男'} · ${ch.age}岁 · ${ch.job}）`, 'gold');
-        this.renderAll();
-      });
-      document.getElementById('sbResetSpawn').addEventListener('click', () => {
-        window.GameEngine.resetSandboxSpawn();
-        this.openSandboxModal();
-        this.toast('已恢复默认客源规则', 'jade');
-      });
-      document.getElementById('sbAddMoney').addEventListener('click', () => {
-        window.GameEngine.state.money += 10000;
-        window.GameEngine.saveGame();
-        this.toast('已注入扶持资金 +¥10,000', 'gold');
-        this.renderAll();
-      });
+
+      document.getElementById('sbAdd2k').addEventListener('click', () => runAndRefresh(eng.sandboxAddCash(2000)));
+      document.getElementById('sbAddMoney').addEventListener('click', () => runAndRefresh(eng.sandboxAddCash(10000)));
+      document.getElementById('sbFullRep').addEventListener('click', () => runAndRefresh(eng.sandboxFillReputation()));
       document.getElementById('sbBoostSkill').addEventListener('click', () => {
-        const sk = window.GameEngine.state.skills;
+        const sk = eng.state.skills;
         sk.affinity = Math.min(100, sk.affinity + 25);
         sk.insight = Math.min(100, sk.insight + 25);
         sk.eloquence = Math.min(100, sk.eloquence + 25);
         sk.planning = Math.min(100, sk.planning + 25);
-        window.GameEngine.changeReputation({ reliable: 15, prestige: 15 }, '沙盒提升声望与眼力');
-        window.GameEngine.saveGame();
+        eng.changeReputation({ reliable: 15, prestige: 15 }, '沙盒提升声望与眼力');
+        eng.saveGame();
+        this.toast('四维本领与眼力均已 +25！', 'gold');
         this.renderAll();
       });
-      document.getElementById('sbFastMonth').addEventListener('click', () => {
-        this.closeModal();
-        window.GameEngine.fastForwardDays(30);
-        this.toast('已快进 30 天并完成月度婚后与账单结算', 'jade');
+      document.getElementById('sbUnlockDecor').addEventListener('click', () => runAndRefresh(eng.sandboxUnlockAllDecor()));
+      document.getElementById('sbHireAllStaff').addEventListener('click', () => runAndRefresh(eng.sandboxHireAllStaff()));
+      document.getElementById('sbStockProps').addEventListener('click', () => runAndRefresh(eng.sandboxStockAllProps(3)));
+      document.getElementById('sbCycleWeather').addEventListener('click', () => {
+        const res = eng.sandboxCycleWeather();
+        this.toast(res.msg, res.ok ? 'jade' : 'warn');
+        this.renderAll();
+        if (res.ok) this.openSandboxModal();
       });
+
+      document.getElementById('sbSpawnBatch5').addEventListener('click', () => {
+        eng.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
+        runAndRefresh(eng.sandboxSpawnBatch(5));
+      });
+      document.getElementById('sbInstantMarry').addEventListener('click', () => runAndRefresh(eng.sandboxInstantMarry()));
+      document.getElementById('sbMaxMembers').addEventListener('click', () => runAndRefresh(eng.sandboxMaxAllMembers()));
+      document.getElementById('sbFreeRevealAll').addEventListener('click', () => runAndRefresh(eng.sandboxFreeRevealAll()));
+
+      const bindTrigger = (id, kind) => {
+        document.getElementById(id).addEventListener('click', () => {
+          const res = eng.sandboxTriggerEvent(kind);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          // Event modal opens automatically via engine emit!
+          this.toast(res.msg, 'gold');
+        });
+      };
+      bindTrigger('sbTrigAffair', 'affair');
+      bindTrigger('sbTrigTwist', 'twist');
+      bindTrigger('sbTrigBirth', 'birth');
+      bindTrigger('sbTrigIdentity', 'identity');
+      bindTrigger('sbTrigSecret', 'secret');
+      bindTrigger('sbTrigDailyMar', 'daily_marriage');
+
+      document.getElementById('sbFast7').addEventListener('click', () => {
+        this.closeModal(); eng.fastForwardDays(7); this.toast('已快进 7 天', 'jade');
+      });
+      document.getElementById('sbFastMonth').addEventListener('click', () => {
+        this.closeModal(); eng.fastForwardDays(30); this.toast('已快进 30 天并完成月度结算', 'jade');
+      });
+      document.getElementById('sbFast90').addEventListener('click', () => {
+        this.closeModal(); eng.fastForwardDays(90); this.toast('已快进 90 天（一季度）', 'jade');
+      });
+
+      document.getElementById('sbSaveSpawn').addEventListener('click', () => {
+        const saved = eng.updateSandboxSpawn(readSbForm());
+        this.toast(saved.enabled ? `已启用沙盒客源规则：${saved.minAge}-${saved.maxAge}岁，女性${saved.femalePct}%` : '已关闭自定义规则，恢复男女平衡', 'jade');
+      });
+      document.getElementById('sbSpawnNow').addEventListener('click', () => {
+        eng.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
+        document.getElementById('sbEnabled').checked = true;
+        const ch = eng.spawnOneSandboxMember();
+        this.toast(`已生成：${ch.name}（${ch.gender === 'F' ? '女' : '男'} · ${ch.age}岁 · ${ch.job}）`, 'gold');
+        this.renderAll();
+      });
+      document.getElementById('sbResetSpawn').addEventListener('click', () => {
+        eng.resetSandboxSpawn();
+        this.openSandboxModal();
+        this.toast('已恢复默认客源规则', 'jade');
+      });
+
       document.getElementById('sbExportSave').addEventListener('click', () => {
-        const raw = window.GameEngine.exportSaveJSON();
+        const raw = eng.exportSaveJSON();
         const box = document.getElementById('sbJsonBox');
         if (box) { box.value = raw; box.select(); }
-        this.toast('存档 JSON 已生成在下方文本框，可直接复制保存', 'jade');
+        this.toast('存档 JSON 已生成，可直接复制保存', 'jade');
       });
       document.getElementById('sbImportSave').addEventListener('click', () => {
         const box = document.getElementById('sbJsonBox');
-        const res = window.GameEngine.importSaveJSON(box ? box.value : '');
+        const res = eng.importSaveJSON(box ? box.value : '');
         this.toast(res.msg, res.ok ? 'jade' : 'warn');
-        if (res.ok) {
-          this.closeEncounter();
-          this.closeModal();
-          this.renderAll();
-        }
+        if (res.ok) { this.closeEncounter(); this.closeModal(); this.renderAll(); }
       });
       document.getElementById('sbResetNew').addEventListener('click', () => {
-        window.GameEngine.newGame();
+        eng.newGame();
         this.closeEncounter();
         this.switchWorldView('scene', 'shop');
         this.closeModal();
-        this.toast('已重新揭牌开局！', 'jade');
         this.renderAll();
+        this.toast('已清空存档重新开局', 'jade');
       });
     },
 

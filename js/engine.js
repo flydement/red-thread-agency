@@ -1527,6 +1527,213 @@
       return this.state.sandboxSpawn;
     }
 
+    sandboxAddCash(amount = 2000) {
+      this.state.money += amount;
+      this.saveGame();
+      return { ok: true, money: this.state.money, msg: `已注入沙盒资金 +¥${amount.toLocaleString()}` };
+    }
+
+    sandboxFillReputation() {
+      const r = this.state.reputation;
+      r.reliable = 100; r.conscience = 100; r.success = 100; r.discreet = 100; r.prestige = 100;
+      this.saveGame();
+      return { ok: true, msg: '已将五维口碑全部补满至 100！' };
+    }
+
+    sandboxUnlockAllDecor() {
+      const all = (window.GAME_CONFIG.SHOP_DECOR_UPGRADES || []).map(d => d.id);
+      this.state.decorUpgrades = all;
+      this.saveGame();
+      return { ok: true, count: all.length, msg: `已解锁全部 ${all.length} 项门面装饰！` };
+    }
+
+    sandboxHireAllStaff() {
+      const all = (window.GAME_CONFIG.STAFF_ROLES || []).map(r => r.id);
+      this.state.staff = all;
+      if (all.length >= 4) {
+        this.unlockAchievement('dream_team', '红线梦之队', '同时聘用 4 位及以上专业助手协同经营红线事务所');
+      }
+      this.saveGame();
+      return { ok: true, count: all.length, msg: `已雇齐全部 ${all.length} 位助手！` };
+    }
+
+    sandboxStockAllProps(qty = 3) {
+      this.state.propInventory = this.state.propInventory || {};
+      const props = window.GAME_CONFIG.SHOP_PROPS || [];
+      props.forEach((p) => {
+        this.state.propInventory[p.id] = Math.max(qty, this.state.propInventory[p.id] || 0);
+      });
+      this.saveGame();
+      return { ok: true, count: props.length, msg: `已补齐全部 ${props.length} 款道具（每款至少 ${qty} 个）！` };
+    }
+
+    sandboxSpawnBatch(count = 5) {
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        list.push(this.spawnOneSandboxMember());
+      }
+      this.saveGame();
+      return { ok: true, count: list.length, members: list, msg: `已按沙盒规则批量生成 ${list.length} 位会员！` };
+    }
+
+    sandboxMaxAllMembers() {
+      const members = this.state.members || [];
+      members.forEach((m) => {
+        m.patience = 100;
+        m.trust = 100;
+        m.willingness = 100;
+      });
+      this.saveGame();
+      return { ok: true, count: members.length, msg: `已将 ${members.length} 位在册会员的耐心/信任/意愿全部补满至 100！` };
+    }
+
+    sandboxFreeRevealAll() {
+      const members = this.state.members || [];
+      let count = 0;
+      members.forEach((m) => {
+        if (!m.knownMainTrait || !m.knownWealthSub || !m.unlockedHidden || m.needsVerify) count++;
+        m.knownMainTrait = true;
+        m.knownWealthSub = true;
+        m.unlockedHidden = true;
+        m.needsVerify = false;
+      });
+      this.saveGame();
+      return { ok: true, count, msg: `沙盒免费全员摸底完成（共解锁 ${count} 位未摸底会员）！` };
+    }
+
+    sandboxInstantMarry() {
+      const singles = (this.state.members || []).filter(m => m.status === 'single');
+      let male = singles.find(m => m.gender === 'M');
+      let female = singles.find(m => m.gender === 'F');
+      if (!male) {
+        male = this.generateRandomCharacter(null, { gender: 'M', forceRandom: true });
+        male.gender = 'M';
+        male.status = 'single';
+        this.state.members.push(male);
+      }
+      if (!female) {
+        female = this.generateRandomCharacter(null, { gender: 'F', forceRandom: true });
+        female.gender = 'F';
+        female.status = 'single';
+        this.state.members.push(female);
+      }
+      const marriage = {
+        id: 'm_sb_' + (this.uid++),
+        male,
+        female,
+        forced: false,
+        warmCount: 0,
+        warmedSuccess: false,
+        satisfaction: 76,
+        lastDelta: 0,
+        traitHarmony: 14,
+        feeCollected: 500,
+        monthsMarried: 2,
+        marriedDate: this.getDateString(),
+        children: [],
+        unrevealedSecrets: [male, female]
+          .filter(p => p && p.hiddenTrait && p.hiddenTrait !== 'none' && !p.unlockedHidden)
+          .map(p => ({ memberId: p.id, name: p.name, traitId: p.hiddenTrait, erupted: false }))
+      };
+      this.state.marriages.unshift(marriage);
+      this.state.members = this.state.members.filter(m => m.id !== male.id && m.id !== female.id);
+      this.state.stats.totalDeals = (this.state.stats.totalDeals || 0) + 1;
+      this.addEventLog('沙盒撮合', `快速撮合 ${male.name} 与 ${female.name} 结成家庭`, 'general');
+      this.saveGame();
+      return { ok: true, marriage, msg: `已快速撮合 ${male.name} & ${female.name} 成为已婚家庭！` };
+    }
+
+    sandboxCycleWeather() {
+      const raw = window.GAME_CONFIG.WEATHER_TYPES || {};
+      const keys = Array.isArray(raw) ? raw.map(w => w.id) : Object.keys(raw);
+      if (!keys.length) return { ok: false, msg: '暂无天气配置' };
+      const curIdx = keys.indexOf(this.state.weather);
+      const nextKey = keys[(curIdx + 1) % keys.length];
+      const next = Array.isArray(raw) ? raw.find(w => w.id === nextKey) : raw[nextKey];
+      this.state.weather = nextKey;
+      this.refreshHeadline();
+      this.saveGame();
+      return { ok: true, weather: next, msg: `已切换天气为：${next.icon} ${next.name}` };
+    }
+
+    sandboxTriggerEvent(kind) {
+      const s = this.state;
+      const allEvs = window.GAME_CONFIG.MARRIAGE_EVENTS || [];
+      if (kind === 'identity') {
+        const target = (s.members || []).find(m => !m.hiddenIdentity) || (s.members || [])[0];
+        if (!target) return { ok: false, msg: '当前没有在册会员，请先生成会员' };
+        const pool = window.GAME_CONFIG.HIDDEN_IDENTITY_EVENTS || [];
+        if (!pool.length) return { ok: false, msg: '暂无隐藏身份事件' };
+        const ev = pick(pool);
+        this.emit('identity_reveal', { char: target, event: ev });
+        return { ok: true, kind, event: ev, msg: `已触发隐藏身份反转：${target.name} · ${ev.badge}` };
+      }
+
+      if (!s.marriages || s.marriages.length === 0) {
+        return { ok: false, msg: '请先有一对已婚家庭（或点上方一键撮合）' };
+      }
+      const couple = s.marriages[0];
+
+      if (kind === 'affair') {
+        const pool = allEvs.filter(e => e.isAffairCrisis && !e.isTwist);
+        const ev = pick(pool);
+        this.emit('marriage_event', { marriage: couple, event: ev });
+        return { ok: true, kind, event: ev, msg: `已触发情感风波：${ev.title}` };
+      }
+      if (kind === 'twist') {
+        const ev = allEvs.find(e => e.isTwist) || pick(allEvs);
+        this.emit('marriage_event', { marriage: couple, event: ev });
+        return { ok: true, kind, event: ev, msg: `已触发误会澄清反转：${ev.title}` };
+      }
+      if (kind === 'birth') {
+        couple.children = Array.isArray(couple.children) ? couple.children : [];
+        if (couple.children.length >= 4) {
+          return { ok: false, msg: `${couple.male.name} & ${couple.female.name} 已有 4 个宝宝（已达上限）` };
+        }
+        const nickPool = ['汤圆', '安安', '乐乐', '团团', '糯米', '康康', '果果', '星辰', '晴晴', '沐沐', '豆包', '暖暖'];
+        const used = new Set(couple.children.map(c => c.nickname));
+        const avail = nickPool.filter(n => !used.has(n));
+        const child = {
+          id: 'kid_' + (this.uid++),
+          gender: Math.random() < 0.5 ? 'm' : 'f',
+          nickname: pick(avail.length ? avail : nickPool),
+          birthYear: s.year,
+          birthMonth: s.month,
+          birthDay: s.dayOfMonth || 1,
+          gifted: false
+        };
+        couple.children.push(child);
+        s.stats.births = (s.stats.births || 0) + 1;
+        const nth = couple.children.length;
+        const nthLabel = nth === 1 ? '头胎' : (nth === 2 ? '二胎' : (nth === 3 ? '三胎' : '四胎'));
+        this.addEventLog('添丁之喜', `${couple.male.name} 与 ${couple.female.name} 喜得${nthLabel}「${child.nickname}」`, 'birth');
+        this.saveGame();
+        this.emit('birth_celebration', { marriage: couple, child, nthLabel });
+        return { ok: true, kind, child, msg: `已为 ${couple.male.name} & ${couple.female.name} 添丁「${child.nickname}」！` };
+      }
+      if (kind === 'secret') {
+        couple.unrevealedSecrets = Array.isArray(couple.unrevealedSecrets) ? couple.unrevealedSecrets : [];
+        if (!couple.unrevealedSecrets.some(x => !x.erupted)) {
+          couple.unrevealedSecrets.push({
+            memberId: couple.male.id,
+            name: couple.male.name,
+            traitId: (couple.male.hiddenTrait && couple.male.hiddenTrait !== 'none') ? couple.male.hiddenTrait : 'ex_linger',
+            erupted: false
+          });
+        }
+        const res = this.tryEruptMarriageSecret(couple, true);
+        this.saveGame();
+        return res ? { ok: true, kind, msg: `已触发婚后心事爆雷：${res.secret.name}` } : { ok: false, msg: '触发失败' };
+      }
+      if (kind === 'daily_marriage') {
+        const pool = allEvs.filter(e => !e.isAffairCrisis);
+        const ev = pick(pool);
+        this.emit('marriage_event', { marriage: couple, event: ev });
+        return { ok: true, kind, event: ev, msg: `已触发日常婚后事件：${ev.title}` };
+      }
+      return { ok: false, msg: '未知事件类型' };
+    }
+
     spawnOneSandboxMember() {
       const ch = this.generateRandomCharacter('park', { forceRandom: true });
       ch.status = 'single';
