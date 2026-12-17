@@ -1213,6 +1213,186 @@ window.GAME_CONFIG = {
         '嘴甜的男人我见多了，真肯搭把手过日子才算数。'
       ],
       look: { face: 4, skin: 1, eyes: 'almond_lashes', hair: 'bun_neat', hairColor: '#3a2d2b', outfit: 'knit_shawl', acc: 'jade_pendant' }
+    },
+    {
+      id: 'c_xuexiaoyu',
+      name: '薛小雨',
+      gender: 'F',
+      age: 19,
+      job: '烘焙见习生',
+      edu: '中专',
+      district: '百花商业街',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'sweet',
+      wealthTier: 1,
+      wealthSub: '打零工供弟妹',
+      mainTrait: 'gentle',
+      subTraits: ['慢热', '感性'],
+      hiddenTrait: 'admire_strong',
+      willingness: 74,
+      patience: 82,
+      trust: 66,
+      scenePool: 'milktea',
+      bio: '刚从技校毕业在百花街当学徒，笑起来有两个浅酒窝，希望认识年纪相近、上进踏实的同龄伙伴。',
+      relation: '与烘焙师唐小棠同店共事，下班爱去公园遛弯。',
+      dialogues: [
+        '我年纪还小不急着办酒，就是想先交个三观合得来的朋友。',
+        '等我学成出师，我想在老街口支个卖曲奇的小摊！'
+      ],
+      lifeAttrs: { housing: '租房过渡', car: '有电动车通勤', family: '家有一弟', habit: '爱做饭收拾', savings: '略有存款' },
+      look: { templateId: 'f_teen_fresh', wardrobeIdx: 0, acc: 'hairpin_flower' }
+    },
+    {
+      id: 'c_gaozixuan',
+      name: '高子轩',
+      gender: 'M',
+      age: 20,
+      job: '汽修学徒',
+      edu: '中专',
+      district: '城西开发区',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 2,
+      styleTag: 'sunny',
+      wealthTier: 1,
+      wealthSub: '务农家庭',
+      mainTrait: 'honest',
+      subTraits: ['幽默', '急性子'],
+      hiddenTrait: 'secret_savings',
+      willingness: 76,
+      patience: 80,
+      trust: 64,
+      scenePool: 'industrial',
+      bio: '城西汽修铺最勤快的年轻学徒，手艺学得快、待人真诚，偷偷把每月工资存下一大半。',
+      relation: '老赵百货亭常客，帮车间林班长修过两次小踏板。',
+      dialogues: [
+        '我现在还年轻，正在拼手艺，希望能找个同龄愿意一起努力的姑娘。',
+        '修车沾机油不怕，下班洗干净一样精神！'
+      ],
+      lifeAttrs: { housing: '父母同住自建房', car: '有电动车通勤', family: '家有一妹', habit: '早睡晨练', savings: '略有存款' },
+      look: { templateId: 'm_teen_campus', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'c_panwei',
+      name: '潘伟国',
+      gender: 'M',
+      age: 44,
+      job: '货车司机',
+      edu: '初中',
+      district: '南门交通口',
+      marital: '离异',
+      hasKids: true,
+      appTier: 2,
+      styleTag: 'tough',
+      wealthTier: 2,
+      wealthSub: '稳定工薪有按揭',
+      mainTrait: 'pragmatic',
+      subTraits: ['固执', '嘴硬心软'],
+      hiddenTrait: 'fear_lonely',
+      willingness: 68,
+      patience: 74,
+      trust: 56,
+      scenePool: 'station',
+      bio: '常年跑县城到省城货运线，为人仗义话不多，离异五年一直把儿子拉扯上高中，如今想找个踏实伴儿。',
+      relation: '与省际大巴车长黄海涛是老乡，常在南门饭馆拼桌。',
+      dialogues: [
+        '跑夜车久了，就盼着手机里有个提醒我「慢点开」的人。',
+        '我不图人家漂亮年轻，能相互体谅过日子就是福气。'
+      ],
+      lifeAttrs: { housing: '按揭商品房', car: '面包车/货车营运', family: '单亲靠母亲拉扯', habit: '熬夜倒班', savings: '略有存款' },
+      look: { templateId: 'm_mature_forty', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'c_liangqiufen',
+      name: '梁秋芬',
+      gender: 'F',
+      age: 46,
+      job: '早餐摊主',
+      edu: '高中',
+      district: '东门老街',
+      marital: '丧偶',
+      hasKids: true,
+      appTier: 2,
+      styleTag: 'neighbor',
+      wealthTier: 2,
+      wealthSub: '街口小生意',
+      mainTrait: 'fiery',
+      subTraits: ['随和', '爱热闹'],
+      hiddenTrait: 'stubborn_heart',
+      willingness: 70,
+      patience: 72,
+      trust: 62,
+      scenePool: 'market',
+      bio: '东门米粉摊老板娘，凌晨四点支锅、手艺一绝，性子爽利刀子嘴豆腐心。',
+      relation: '卖鱼陈大姐的隔壁摊友，常互留新鲜菜和热豆浆。',
+      dialogues: [
+        '做早点辛苦归辛苦，自己挣钱心里踏实！',
+        '找伴儿得找个勤快的，大男人整天躺着可不行。'
+      ],
+      lifeAttrs: { housing: '镇上老屋', car: '有电动车通勤', family: '大家庭兄弟多', habit: '早睡晨练', savings: '攒有首付' },
+      look: { templateId: 'f_mature_forty', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'c_dengguang',
+      name: '邓光荣',
+      gender: 'M',
+      age: 66,
+      job: '退休钳工',
+      edu: '中专',
+      district: '古榕巷深处',
+      marital: '丧偶',
+      hasKids: true,
+      appTier: 2,
+      styleTag: 'bookish',
+      wealthTier: 2,
+      wealthSub: '县城双职工',
+      mainTrait: 'gentle',
+      subTraits: ['专一', '幽默'],
+      hiddenTrait: 'fear_lonely',
+      willingness: 60,
+      patience: 88,
+      trust: 64,
+      scenePool: 'mahjong',
+      bio: '老机械厂退休八级钳工，退休金稳定、爱下象棋养花，子女在外省安家后房子里冷清得很。',
+      relation: '茶室钱老板的棋友，退休周老师的老熟人。',
+      dialogues: [
+        '岁数大了不图轰轰烈烈，就想找个伴儿一块买菜、看新闻联播。',
+        '家里水龙头坏了、电扇不转了，我这双手还能修！'
+      ],
+      lifeAttrs: { housing: '县城全款房', car: '暂无车', family: '父母开明健在', habit: '早睡晨练', savings: '攒有首付' },
+      look: { templateId: 'm_elder_sixty', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'c_wenlihua',
+      name: '温丽华',
+      gender: 'F',
+      age: 64,
+      job: '退休厂医',
+      edu: '大专',
+      district: '文昌路片区',
+      marital: '丧偶',
+      hasKids: true,
+      appTier: 2,
+      styleTag: 'refined',
+      wealthTier: 3,
+      wealthSub: '退休干部家庭',
+      mainTrait: 'realistic',
+      subTraits: ['洁癖', '随和'],
+      hiddenTrait: 'fear_lonely',
+      willingness: 58,
+      patience: 85,
+      trust: 60,
+      scenePool: 'teachers',
+      bio: '气质慈祥整洁的退休厂医，懂养生会煲汤，想找个脾气温和、作息规律的老伴相互照应。',
+      relation: '退休周老师的老邻居，常去江滨公园领晨练八段锦。',
+      dialogues: [
+        '老年人搭伴，讲究的是三观相合、子女明理、不图占谁便宜。',
+        '早起打打八段锦，晚上泡泡脚聊两句，晚年也就圆满喽。'
+      ],
+      lifeAttrs: { housing: '县城全款房', car: '暂无车', family: '独生子女', habit: '不抽烟不喝酒', savings: '攒有首付' },
+      look: { templateId: 'f_elder_sixty', wardrobeIdx: 0, acc: 'jade_pendant' }
     }
   ],
 
@@ -1221,13 +1401,63 @@ window.GAME_CONFIG = {
   NAMES_F: ['婉清', '雨桐', '佳怡', '秀芳', '晓敏', '思思', '雅琴', '静姝', '小燕', '诗涵', '秋月', '丽娟', '文静', '芷若', '梦洁', '翠翠', '佩珊', '舒然'],
   NAMES_M: ['志强', '浩然', '家豪', '文博', '建辉', '宇轩', '明哲', '国良', '阿伟', '泽楷', '子墨', '海涛', '振华', '嘉诚', '俊杰', '少华', '庆丰', '成龙'],
 
+  // 年龄段生成权重（覆盖 16~70 岁，16~20 与 60~70 出现概率显著较低）
+  AGE_BRACKETS: [
+    { id: 'youth_16_20',  min: 16, max: 20, weight: 4,  label: '青春同龄' },
+    { id: 'young_21_29',  min: 21, max: 29, weight: 38, label: '适婚主力' },
+    { id: 'mid_30_39',    min: 30, max: 39, weight: 28, label: '轻熟骨干' },
+    { id: 'prime_40_49',  min: 40, max: 49, weight: 15, label: '中年熟龄' },
+    { id: 'silver_50_59', min: 50, max: 59, weight: 10, label: '银发搭伴' },
+    { id: 'elder_60_70',  min: 60, max: 70, weight: 5,  label: '晚晴长者' }
+  ],
+
+  JOBS_YOUTH: ['在读大专生', '返乡实习生', '汽修学徒', '烘焙见习生', '职高毕业待业', '奶茶店兼职', '美甲学徒', '县中复读青年'],
+  JOBS_SENIOR: ['退休教师', '退休粮站职工', '退休厂医', '退休工程师', '社区书画爱好者', '公园晨练领队', '老街茶客', '退休财务'],
+
   JOBS_BY_SCENE: {
-    market:     ['生鲜店主', '熟食铺老板', '社区团购团长', '粮油批发会计', '早点铺传人', '果园种植户'],
-    park:       ['园林绿化员', '小学体育老师', '社区网格员', '退休职工', '药店执业药师', '市政工程监理'],
-    milktea:    ['摄影师助理', '服装买手店主', '自媒体剪辑师', '美甲店老板', '健身教练', '奶茶研发师'],
-    teachers:   ['中学数学老师', '县医院药剂师', '税务局科员', '银行大堂经理', '图书馆管理员', '幼儿园园长'],
-    industrial: ['数控机床技师', '质检主管', '自动化工程师', '物流车队调度', '模具设计师', '厂区行政文员'],
-    station:    ['省际大巴车长', '跨境电商运营', '返乡民宿掌柜', '快递网点站长', '工程测量员', '旅游专线导游'],
-    mahjong:    ['收租包租公', '茶行掌柜', '古玩杂货店主', '退休教师', '私房菜老板', '装修工程包工头']
+    market:     ['生鲜店主', '熟食铺老板', '早餐摊主', '社区团购团长', '粮油批发会计', '早点铺传人', '果园种植户', '理发师', '宠物店美容师', '快递员'],
+    park:       ['园林绿化员', '小学体育老师', '社区网格员', '药店店员', '药店执业药师', '市政工程监理', '物业主管', '退休钳工', '保险顾问'],
+    milktea:    ['摄影师', '服装买手店主', '自媒体剪辑师', '美甲店老板', '健身教练', '烘焙师', '外卖骑手', '理发师', '奶茶研发师'],
+    teachers:   ['中学数学老师', '幼儿园老师', '县医院护士', '县医院药剂师', '公务员科员', '银行柜员', '会计', '图书馆管理员', '退休教师'],
+    industrial: ['数控机床技师', '汽修工', '电工', '质检主管', '自动化工程师', '物流车队调度', '模具设计师', '厂区行政文员', '装修木工'],
+    station:    ['货车司机', '省际大巴车长', '快递员', '外卖骑手', '跨境电商运营', '返乡民宿掌柜', '旅游专线导游', '工程测量员', '保险顾问'],
+    mahjong:    ['收租包租公', '茶行掌柜', '古玩杂货店主', '退休教师', '退休钳工', '私房菜老板', '物业主管', '装修工程包工头', '个体会计']
+  },
+
+  // 罕见职业（低概率触发，强调处境共情、流言风险与帮扶转行弧线）
+  RARE_OCCUPATIONS: [
+    {
+      name: '无业游民',
+      chance: 0.016,
+      genders: ['M', 'F'],
+      minAge: 18,
+      maxAge: 58,
+      wealthTier: 1,
+      wealthSub: '暂无固定收入',
+      resetJobPool: ['快递员', '汽修工', '早餐摊主', '社区网格员', '外卖骑手', '厂区仓管员'],
+      resetCost: 160,
+      desc: '曾短暂失业或生意受挫，四处打零工过渡，内心渴望稳定却怕被人看轻。'
+    },
+    {
+      name: '失足妇女',
+      chance: 0.015,
+      genders: ['F'],
+      minAge: 18,
+      maxAge: 42,
+      wealthTier: 1,
+      wealthSub: '经历曲折待重启',
+      resetJobPool: ['烘焙师', '药店店员', '服装买手店主', '美甲店老板', '幼儿园保育员', '茶室接待'],
+      resetCost: 220,
+      desc: '过往经历坎坷、承受流言压力，如今只想彻底告别从前，踏实找份正当营生与善意归宿。'
+    }
+  ],
+
+  // 写实生活属性词库（影响双向匹配、日常吐槽与婚后摩擦）
+  LIFE_ATTR_POOLS: {
+    housing: ['县城全款房', '按揭商品房', '父母同住自建房', '镇上老屋', '租房过渡'],
+    car: ['有代步轿车', '有电动车通勤', '面包车/货车营运', '暂无车'],
+    family: ['独生子女', '家有一妹', '家有一弟', '父母开明健在', '单亲靠母亲拉扯', '大家庭兄弟多'],
+    habit: ['不抽烟不喝酒', '偶尔应酬', '熬夜倒班', '早睡晨练', '爱做饭收拾', '轻微烟瘾', '喜欢养猫狗'],
+    savings: ['攒有首付', '略有存款', '无债月光', '背有房贷', '手里紧巴']
   }
 };

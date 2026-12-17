@@ -371,7 +371,11 @@
         speechEl.textContent = char.needsParentConfirm
           ? `「我爸妈非让我来……其实我还没想好到底要找啥样的。」（需先做【本人意愿开导】）`
           : `「${line}」`;
-        cluesEl.textContent = `意愿 ${char.willingness} · 耐心 ${char.patience} · 信任 ${char.trust} · 内里心事：${hName}${char.relation ? ' · 关系网：' + char.relation : ''}`;
+        const la = char.lifeAttrs || {};
+        const lifeLine = [la.housing, la.car, la.habit, la.savings].filter(Boolean).join(' · ');
+        const canReset = char.isRareOccupation && !char.careerResetDone;
+        const rareCfg = canReset ? (cfg.RARE_OCCUPATIONS || []).find(r => r.name === char.rareOccName || r.name === char.job) : null;
+        cluesEl.textContent = `意愿 ${char.willingness} · 耐心 ${char.patience} · 信任 ${char.trust} · 心事：${hName}${lifeLine ? ' · 生活：' + lifeLine : ''}${char.relation ? ' · 关系网：' + char.relation : ''}`;
 
         actBox.innerHTML = `
           <button type="button" class="btn-primary" data-tea-topic="heart">
@@ -381,6 +385,7 @@
             ${char.needsVerify ? '核验真实家底防爆雷' : '问清家底细情'}
           </button>
           <button type="button" class="btn-subtle" data-tea-topic="personality">聊处事摸准主副脾性</button>
+          ${canReset ? `<button type="button" class="btn-jade" id="encCareerResetBtn">帮扶转行重启 (-¥${rareCfg ? rareCfg.resetCost : 180})</button>` : ''}
           <button type="button" class="btn-subtle" id="encPinBoardBtn">送上红线牵线板</button>
         `;
 
@@ -397,6 +402,22 @@
             }
           });
         });
+
+        const resetBtn = document.getElementById('encCareerResetBtn');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => {
+            const res = window.GameEngine.careerResetMember(char.id);
+            if (!res.ok) {
+              window.AudioSys.play('warn');
+              this.toast(res.msg, 'warn');
+              return;
+            }
+            window.AudioSys.play('match');
+            this.toast(res.msg, 'gold');
+            this.openEncounter({ type: 'member_visit', char: res.char, x: ent.x, y: ent.y });
+            this.renderAll();
+          });
+        }
 
         document.getElementById('encPinBoardBtn').addEventListener('click', () => {
           window.AudioSys.play('thread');
@@ -710,6 +731,8 @@
       const filtered = s.members.filter((m) => {
         if (this.dossierFilter === 'M') return m.gender === 'M';
         if (this.dossierFilter === 'F') return m.gender === 'F';
+        if (this.dossierFilter === 'rare') return Boolean(m.isRareOccupation);
+        if (this.dossierFilter === 'senior') return m.age >= 60;
         return true;
       });
 
@@ -736,6 +759,8 @@
             <button type="button" class="seg-btn ${this.dossierFilter === 'all' ? 'is-active' : ''}" data-df="all">全部</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'M' ? 'is-active' : ''}" data-df="M">男客</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'F' ? 'is-active' : ''}" data-df="F">女客</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'rare' ? 'is-active' : ''}" data-df="rare">罕见</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'senior' ? 'is-active' : ''}" data-df="senior">银发</button>
           </div>
         </div>
 
@@ -756,7 +781,7 @@
                     ${m.job} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
                   </p>
                   <p class="item-desc">
-                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
+                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
                   </p>
                 </div>
                 <div class="dossier-actions">

@@ -296,6 +296,18 @@
       ch.needsParentConfirm = Boolean(ch.needsParentConfirm);
       ch.needsVerify = Boolean(ch.needsVerify);
       ch.isFake = Boolean(ch.isFake);
+      ch.isRareOccupation = Boolean(ch.isRareOccupation);
+      ch.careerResetDone = Boolean(ch.careerResetDone);
+      if (!ch.lifeAttrs) {
+        const pools = window.GAME_CONFIG.LIFE_ATTR_POOLS || {};
+        ch.lifeAttrs = {
+          housing: ch.wealthTier === 3 ? '县城全款房' : (ch.age <= 20 ? '父母同住自建房' : pick(pools.housing || ['租房过渡'])),
+          car: ch.wealthTier === 3 ? '有代步轿车' : (ch.age <= 20 ? '有电动车通勤' : pick(pools.car || ['暂无车'])),
+          family: pick(pools.family || ['父母开明健在']),
+          habit: ch.age <= 20 ? pick(['不抽烟不喝酒', '爱做饭收拾', '喜欢养猫狗', '早睡晨练']) : pick(pools.habit || ['不抽烟不喝酒']),
+          savings: ch.wealthTier === 3 ? '攒有首付' : (ch.wealthTier === 1 ? '手里紧巴' : pick(pools.savings || ['略有存款']))
+        };
+      }
       window.PortraitEngine.resolveLook(ch);
       return ch;
     }
@@ -314,23 +326,44 @@
       }
 
       const gender = opts.gender || (sceneId === 'industrial' ? (Math.random() < 0.72 ? 'M' : 'F') : (Math.random() < 0.5 ? 'F' : 'M'));
-      const surname = pick(cfg.SURNAMES);
-      const given = pick(gender === 'F' ? cfg.NAMES_F : cfg.NAMES_M);
-      const name = surname + given;
-
-      let age = randInt(23, 36);
-      if (opts.senior || (sceneId === 'mahjong' && Math.random() < 0.45)) {
-        age = randInt(48, 64);
-      } else if (sceneId === 'milktea') {
-        age = randInt(22, 29);
-      } else if (sceneId === 'teachers') {
-        age = randInt(25, 35);
+      const existingNames = new Set([
+        ...this.state.members.map(m => m.name),
+        ...this.state.walkIns.map(w => w.name),
+        ...Object.values(this.state.sceneCandidates || {}).flat().map(c => c.name)
+      ]);
+      let name = pick(cfg.SURNAMES) + pick(gender === 'F' ? cfg.NAMES_F : cfg.NAMES_M);
+      for (let attempt = 0; attempt < 12 && existingNames.has(name); attempt++) {
+        name = pick(cfg.SURNAMES) + pick(gender === 'F' ? cfg.NAMES_F : cfg.NAMES_M);
       }
 
-      const marital = age >= 48
-        ? (Math.random() < 0.5 ? '丧偶' : '离异')
-        : (age >= 32 && Math.random() < 0.28 ? '离异' : '未婚');
-      const hasKids = marital !== '未婚' && Math.random() < 0.55;
+      // 按 16~70 岁加权分段生成（16~20 与 60~70 概率显著较低）
+      let age;
+      if (opts.senior) {
+        age = Math.random() < 0.35 ? randInt(60, 70) : randInt(50, 59);
+      } else if (sceneId === 'mahjong' && Math.random() < 0.45) {
+        age = Math.random() < 0.30 ? randInt(60, 70) : randInt(45, 59);
+      } else if (sceneId === 'milktea' && Math.random() < 0.55) {
+        age = Math.random() < 0.12 ? randInt(16, 20) : randInt(21, 29);
+      } else {
+        const brackets = cfg.AGE_BRACKETS;
+        const totalW = brackets.reduce((s, b) => s + b.weight, 0);
+        let r = Math.random() * totalW;
+        let chosen = brackets[1];
+        for (const b of brackets) {
+          r -= b.weight;
+          if (r <= 0) { chosen = b; break; }
+        }
+        age = randInt(chosen.min, chosen.max);
+      }
+
+      const marital = age <= 20
+        ? '未婚'
+        : (age >= 55
+          ? (Math.random() < 0.58 ? '丧偶' : '离异')
+          : (age >= 40
+            ? (Math.random() < 0.52 ? '离异' : (Math.random() < 0.25 ? '丧偶' : '未婚'))
+            : (age >= 30 && Math.random() < 0.28 ? '离异' : '未婚')));
+      const hasKids = age > 20 && marital !== '未婚' && Math.random() < 0.55;
 
       const appTier = opts.highQuality ? randInt(2, 4) : weightedTier(cfg.APPEARANCE_TIERS);
       const wealthTier = opts.highQuality ? randInt(2, 3) : weightedTier(cfg.WEALTH_TIERS);
@@ -350,9 +383,29 @@
       const hiddenTrait = pick(hiddenList);
 
       const styleTag = pick(cfg.STYLE_TAGS).id;
-      const jobList = cfg.JOBS_BY_SCENE[sceneId || 'park'] || cfg.JOBS_BY_SCENE.park;
-      const job = pick(jobList);
-      const edu = sceneId === 'teachers' ? pick(['本科', '硕士']) : pick(['高中', '大专', '本科']);
+      let job = pick(age <= 20
+        ? cfg.JOBS_YOUTH
+        : (age >= 60 ? cfg.JOBS_SENIOR : (cfg.JOBS_BY_SCENE[sceneId || 'park'] || cfg.JOBS_BY_SCENE.park)));
+      let rareOcc = null;
+      if (!opts.highQuality && !opts.senior && age >= 18) {
+        const rareList = cfg.RARE_OCCUPATIONS || [];
+        let accProb = 0;
+        const rollRare = Math.random();
+        for (const ro of rareList) {
+          if (ro.genders.includes(gender) && age >= ro.minAge && age <= ro.maxAge) {
+            accProb += ro.chance;
+            if (rollRare < accProb) {
+              rareOcc = ro;
+              break;
+            }
+          }
+        }
+      }
+      if (rareOcc) job = rareOcc.name;
+
+      const edu = age <= 18
+        ? pick(['初中', '高中', '中专'])
+        : (sceneId === 'teachers' && age >= 22 && !rareOcc ? pick(['本科', '硕士']) : pick(['高中', '大专', '本科']));
       const district = (cfg.SCENES[sceneId || 'park'] || cfg.SCENES.park).district;
 
       const tpl = {
@@ -367,16 +420,20 @@
         hasKids,
         appTier,
         styleTag,
-        wealthTier,
-        wealthSub,
+        wealthTier: rareOcc ? rareOcc.wealthTier : wealthTier,
+        wealthSub: rareOcc ? rareOcc.wealthSub : wealthSub,
         mainTrait,
         subTraits: [sub1, sub2],
-        hiddenTrait,
-        willingness: randInt(52, 84),
+        hiddenTrait: rareOcc ? pick(['secretly_insecure', 'fear_lonely']) : hiddenTrait,
+        willingness: rareOcc ? randInt(44, 68) : randInt(52, 84),
         patience: randInt(65, 86),
-        trust: randInt(35, 65),
-        source: sceneId ? `${cfg.SCENES[sceneId]?.shortName || '街景'}偶遇` : '自己上门',
-        bio: `${district}的${job}，平时说话${cfg.MAIN_TRAITS[mainTrait].desc.slice(0, 6)}。`
+        trust: rareOcc ? randInt(28, 48) : randInt(35, 65),
+        isRareOccupation: Boolean(rareOcc),
+        rareOccName: rareOcc ? rareOcc.name : null,
+        source: age <= 17 ? '家人代存青春交友卡（仅同龄结交）' : (sceneId ? `${cfg.SCENES[sceneId]?.shortName || '街景'}偶遇` : '自己上门'),
+        bio: rareOcc
+          ? rareOcc.desc
+          : `${district}的${job}，平时说话${cfg.MAIN_TRAITS[mainTrait].desc.slice(0, 6)}。`
       };
 
       return this.instantiateCharacter(tpl, false);
@@ -1003,6 +1060,39 @@
       return { ok: true, msg, char };
     }
 
+    // 帮扶罕见职业会员转行重启新生活（无业游民 / 失足妇女）
+    careerResetMember(charId) {
+      const char = this.state.members.find(m => m.id === charId);
+      if (!char) return { ok: false, msg: '未找到该会员档案' };
+      if (!char.isRareOccupation || char.careerResetDone) {
+        return { ok: false, msg: '该会员目前无需安排转行帮扶' };
+      }
+      const cfg = window.GAME_CONFIG;
+      const rareObj = (cfg.RARE_OCCUPATIONS || []).find(r => r.name === char.rareOccName || r.name === char.job);
+      const cost = rareObj ? rareObj.resetCost : 180;
+      if (this.state.money < cost) {
+        return { ok: false, msg: `帮扶转行置办经费不足 ¥${cost}` };
+      }
+      this.state.money -= cost;
+      this.state.stats.totalExpense += cost;
+      const oldJob = char.job;
+      const newJob = pick((rareObj && rareObj.resetJobPool) || ['快递员', '烘焙师', '药店店员', '社区网格员']);
+      char.job = newJob;
+      char.careerResetDone = true;
+      char.wealthSub = '已转行稳定就业';
+      char.willingness = clamp(char.willingness + 20, 60, 95);
+      char.trust = clamp(char.trust + 25, 65, 100);
+      char.patience = clamp(char.patience + 12, 60, 100);
+      char.unlockedHidden = true;
+      if (char.lifeAttrs) char.lifeAttrs.savings = '略有存款';
+      this.changeReputation({ conscience: 5, reliable: 3 }, `帮${char.name}牵线转行成为${newJob}`);
+      this.addHandbook('帮扶重启', `替曾经的「${oldJob}」${char.name}联系了份正当工作（${newJob}），TA红着眼眶说总算能抬头重新开始了！`);
+      this.unlockAchievement('new_leaf', '帮人重启新生活', '为身处困境的罕见职业会员牵线转行，开启安稳新篇');
+      this.saveGame();
+      this.emit('member_updated', char);
+      return { ok: true, char, oldJob, newJob, cost, msg: `已帮${char.name}从「${oldJob}」顺利转行到「${newJob}」（-¥${cost}），良心口碑+5，TA对你的信任大幅提升！` };
+    }
+
     // ====================== 核心：双向独立接受度判定引擎（第6.1节） ======================
     evaluateOneSide(viewer, target, pairBond) {
       const cfg = window.GAME_CONFIG;
@@ -1110,6 +1200,46 @@
       if (viewer.needsParentConfirm) {
         penalty += 14;
         reasons.push('本人还没松口确认相亲意愿（需先喝茶沟通本人）');
+      }
+      if ((viewer.age < 18 || target.age < 18) && Math.abs(viewer.age - target.age) > 2) {
+        penalty += 45;
+        reasons.push('未成年青春交友仅适合同龄伙伴，年龄跨度不合适');
+      } else if ((viewer.age <= 20 || target.age <= 20) && Math.abs(viewer.age - target.age) > 4) {
+        penalty += 25;
+        reasons.push('年纪还轻，更适合找年龄相近的同龄人慢慢了解');
+      }
+
+      // 写实生活属性与职业兼容度加成/摩擦
+      const vLife = viewer.lifeAttrs || {};
+      const tLife = target.lifeAttrs || {};
+      if (vLife.habit === '不抽烟不喝酒' && tLife.habit === '轻微烟瘾') {
+        penalty += 8;
+        reasons.push('不太能接受对方抽烟的习惯');
+      } else if (vLife.habit === '喜欢养猫狗' && tLife.habit === '喜欢养猫狗') {
+        statusMod += 5;
+      } else if (vLife.habit === '早睡晨练' && tLife.habit === '熬夜倒班') {
+        penalty += 5;
+      }
+      if (vLife.housing === '县城全款房' && tLife.housing === '县城全款房') {
+        statusMod += 4;
+      } else if (viewer.mainTrait === 'snob' && tLife.housing === '租房过渡') {
+        penalty += 6;
+      }
+      // 同行/互补职业加分（医护、教育、技工、餐饮等）
+      const medPair = (viewer.job || '').match(/医|护|药/) && (target.job || '').match(/医|护|药/);
+      const eduPair = (viewer.job || '').match(/师|教|图书/) && (target.job || '').match(/师|教|图书/);
+      if (medPair || eduPair) statusMod += 5;
+
+      // 罕见职业（无业游民 / 失足妇女）社会压力与善意破冰加成
+      if (target.isRareOccupation && !target.careerResetDone) {
+        if (['snob', 'narcissist', 'mama'].includes(viewer.mainTrait)) {
+          penalty += 18;
+          reasons.push('对对方过往经历或无固定职业心存顾虑');
+        } else if (['gentle', 'honest', 'realistic'].includes(viewer.mainTrait) && target.unlockedHidden) {
+          statusMod += 8;
+        }
+      } else if (target.careerResetDone && ['gentle', 'honest', 'realistic', 'pragmatic'].includes(viewer.mainTrait)) {
+        statusMod += 6;
       }
 
       const total = clamp(surface + appearance + wealth + personality + statusMod + dateBonus - penalty, 5, 100);
@@ -1387,6 +1517,9 @@
     finalizeMarriage(maleId, femaleId, isForced = false) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '配对不存在' };
+      if ((pair.male.age < 18 || pair.female.age < 18) && isForced) {
+        return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，不可动用强扭成婚道具' };
+      }
       if (!isForced && !pair.canNormalMarry) {
         return { ok: false, msg: '双方接受度尚未双双达到70（或还未约见确认），暂无法正常领证' };
       }

@@ -11,24 +11,32 @@
 
 (function () {
   const TEMPLATE_FILES = {
+    f_teen_fresh:      'assets/portraits/f_teen_fresh.jpg',
     f_refined_snob:    'assets/portraits/f_refined_snob.jpg',
     f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
     f_cool_teacher:    'assets/portraits/f_cool_teacher.jpg',
     f_sweet_baker:     'assets/portraits/f_sweet_baker.jpg',
     f_plain_honest:    'assets/portraits/f_plain_honest.jpg',
+    f_career_thirty:   'assets/portraits/f_career_thirty.jpg',
+    f_mature_forty:    'assets/portraits/f_mature_forty.jpg',
     f_auntie_market:   'assets/portraits/f_auntie_market.jpg',
     f_senior_warm:     'assets/portraits/f_senior_warm.jpg',
+    f_elder_sixty:     'assets/portraits/f_elder_sixty.jpg',
+    m_teen_campus:     'assets/portraits/m_teen_campus.jpg',
     m_honest_tech:     'assets/portraits/m_honest_tech.jpg',
     m_tough_boss:      'assets/portraits/m_tough_boss.jpg',
     m_charm_sales:     'assets/portraits/m_charm_sales.jpg',
     m_bookish_civil:   'assets/portraits/m_bookish_civil.jpg',
     m_sunny_founder:   'assets/portraits/m_sunny_founder.jpg',
+    m_steady_thirty:   'assets/portraits/m_steady_thirty.jpg',
+    m_mature_forty:    'assets/portraits/m_mature_forty.jpg',
     m_chubby_merchant: 'assets/portraits/m_chubby_merchant.jpg',
-    m_senior_scholar:  'assets/portraits/m_senior_scholar.jpg'
+    m_senior_scholar:  'assets/portraits/m_senior_scholar.jpg',
+    m_elder_sixty:     'assets/portraits/m_elder_sixty.jpg'
   };
 
   // 部分母版自带原生眼镜，避免重复叠加镜框
-  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_senior_scholar']);
+  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty']);
 
   // 8 套写实县城服饰变色调色盘（保留布料明暗褶皱，仅平滑迁移色相与饱和度）
   const WARDROBE_PALETTES = [
@@ -248,36 +256,64 @@
       else if (char.id === 'c_wukai') base.templateId = 'm_charm_sales';
       else if (char.id === 'c_chenjiabao') base.templateId = 'm_bookish_civil';
       else if (char.id === 'c_luoyuan') base.templateId = 'm_sunny_founder';
-      else if (char.id === 'c_qianf贵' || char.name === '刘富贵') base.templateId = 'm_chubby_merchant';
+      else if (char.id === 'c_liufugui' || char.id === 'c_qianf贵' || char.name === '刘富贵') base.templateId = 'm_chubby_merchant';
+      else if (char.id === 'c_shenwenqing') base.templateId = 'f_career_thirty';
+      else if (char.id === 'c_dengyaxin') base.templateId = 'f_refined_snob';
+      else if (char.id === 'c_songmeifang') base.templateId = 'f_mature_forty';
+      else if (char.id === 'c_linzhe') base.templateId = 'm_bookish_civil';
+      else if (char.id === 'c_huanghai') base.templateId = 'm_mature_forty';
+      else if (char.id === 'c_chenming') base.templateId = 'm_steady_thirty';
       else if (['c_zhengguodong', 'npc_zhou', 'npc_qian'].includes(char.id)) base.templateId = 'm_senior_scholar';
       else if (char.id === 'npc_guard') { base.templateId = 'm_tough_boss'; base.wardrobeIdx = 3; }
       else if (char.id === 'npc_zhao') { base.templateId = 'm_chubby_merchant'; base.wardrobeIdx = 4; }
       else if (isF) {
-        if (age >= 52) base.templateId = 'f_senior_warm';
-        else if (age >= 43) base.templateId = 'f_auntie_market';
-        else if (app === 1) base.templateId = 'f_plain_honest';
-        else if (app === 4 || trait === 'snob' || style === 'luxe' || style === 'refined') {
-          base.templateId = (seed % 2 === 0) ? 'f_refined_snob' : 'f_cool_teacher';
-        } else if (style === 'cool' || trait === 'independent' || style === 'bookish') {
-          base.templateId = 'f_cool_teacher';
-        } else if (style === 'sweet' || trait === 'romantic' || age <= 25) {
-          base.templateId = 'f_sweet_baker';
+        if (age >= 60) {
+          base.templateId = (seed % 3 === 0) ? 'f_senior_warm' : 'f_elder_sixty';
+        } else if (age >= 50) {
+          base.templateId = (seed % 2 === 0) ? 'f_senior_warm' : 'f_mature_forty';
+        } else if (age >= 40) {
+          base.templateId = (seed % 2 === 0) ? 'f_mature_forty' : 'f_auntie_market';
+        } else if (age >= 30) {
+          if (style === 'cool' || trait === 'independent' || style === 'bookish' || style === 'artsy') {
+            base.templateId = (seed % 2 === 0) ? 'f_career_thirty' : 'f_cool_teacher';
+          } else if (app === 4 || trait === 'snob' || style === 'luxe' || style === 'refined' || style === 'glam') {
+            base.templateId = (seed % 2 === 0) ? 'f_refined_snob' : 'f_career_thirty';
+          } else {
+            base.templateId = ['f_career_thirty', 'f_gentle_nurse', 'f_cool_teacher', 'f_plain_honest'][seed % 4];
+          }
+        } else if (age <= 20) {
+          base.templateId = (seed % 3 === 0) ? 'f_sweet_baker' : 'f_teen_fresh';
         } else {
-          base.templateId = ['f_gentle_nurse', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob'][seed % 4];
+          if (app === 1) base.templateId = 'f_plain_honest';
+          else if (app === 4 || trait === 'snob' || style === 'luxe' || style === 'refined' || style === 'glam') {
+            base.templateId = (seed % 2 === 0) ? 'f_refined_snob' : 'f_cool_teacher';
+          } else if (style === 'sweet' || trait === 'romantic' || age <= 25) {
+            base.templateId = 'f_sweet_baker';
+          } else {
+            base.templateId = ['f_gentle_nurse', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob'][seed % 4];
+          }
         }
       } else {
-        if (age >= 50) base.templateId = 'm_senior_scholar';
-        else if (app === 1 || style === 'rustic') base.templateId = 'm_chubby_merchant';
-        else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') {
-          base.templateId = 'm_charm_sales';
-        } else if (style === 'tough' || trait === 'fiery') {
-          base.templateId = 'm_tough_boss';
-        } else if (style === 'bookish' || trait === 'mama') {
-          base.templateId = 'm_bookish_civil';
-        } else if (trait === 'ambitious' || style === 'sunny') {
-          base.templateId = 'm_sunny_founder';
+        if (age >= 60) {
+          base.templateId = (seed % 3 === 0) ? 'm_senior_scholar' : 'm_elder_sixty';
+        } else if (age >= 50) {
+          base.templateId = (seed % 2 === 0) ? 'm_senior_scholar' : 'm_mature_forty';
+        } else if (age >= 40) {
+          base.templateId = ['m_mature_forty', 'm_tough_boss', 'm_chubby_merchant'][seed % 3];
+        } else if (age >= 30) {
+          if (app === 1 || style === 'rustic') base.templateId = (seed % 2 === 0) ? 'm_chubby_merchant' : 'm_steady_thirty';
+          else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') base.templateId = 'm_charm_sales';
+          else if (style === 'tough' || trait === 'fiery') base.templateId = 'm_tough_boss';
+          else base.templateId = ['m_steady_thirty', 'm_honest_tech', 'm_sunny_founder', 'm_bookish_civil'][seed % 4];
+        } else if (age <= 20) {
+          base.templateId = (seed % 3 === 0) ? 'm_sunny_founder' : 'm_teen_campus';
         } else {
-          base.templateId = ['m_honest_tech', 'm_sunny_founder', 'm_bookish_civil', 'm_chubby_merchant'][seed % 4];
+          if (app === 1 || style === 'rustic') base.templateId = 'm_chubby_merchant';
+          else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') base.templateId = 'm_charm_sales';
+          else if (style === 'tough' || trait === 'fiery') base.templateId = 'm_tough_boss';
+          else if (style === 'bookish' || trait === 'mama') base.templateId = 'm_bookish_civil';
+          else if (trait === 'ambitious' || style === 'sunny') base.templateId = 'm_sunny_founder';
+          else base.templateId = ['m_honest_tech', 'm_sunny_founder', 'm_bookish_civil', 'm_chubby_merchant'][seed % 4];
         }
       }
     }
@@ -785,24 +821,33 @@
       f_sweet_baker: '#d99aa5',
       f_plain_honest: '#929498',
       f_auntie_market: '#234a6e',
+      f_teen_fresh: '#d9a4a8',
+      f_career_thirty: '#8d5b6e',
+      f_mature_forty: '#2f6a58',
       f_senior_warm: '#364356',
+      f_elder_sixty: '#8c2d38',
+      m_teen_campus: '#d8ceb9',
       m_honest_tech: '#314c6b',
       m_tough_boss: '#4a3328',
       m_charm_sales: '#2c3444',
       m_bookish_civil: '#d5c7b2',
       m_sunny_founder: '#245852',
+      m_steady_thirty: '#2f4b70',
+      m_mature_forty: '#2d3f58',
       m_chubby_merchant: '#363c44',
-      m_senior_scholar: '#282f3a'
+      m_senior_scholar: '#282f3a',
+      m_elder_sixty: '#6e5232'
     };
 
+    const isElder = (char.age || 27) >= 60 || ['f_elder_sixty', 'm_elder_sixty'].includes(look.templateId);
     const isSenior = (char.age || 27) >= 52 || ['f_senior_warm', 'm_senior_scholar'].includes(look.templateId);
 
     return {
       isFemale: char.gender === 'F',
       skin: char.gender === 'F' ? '#f8decb' : '#eec7ab',
-      hair: isSenior ? '#6a6866' : (char.gender === 'F' ? '#33221c' : '#221d1b'),
-      longHair: ['f_refined_snob', 'f_gentle_nurse', 'f_sweet_baker'].includes(look.templateId),
-      bunHair: ['f_cool_teacher', 'f_senior_warm'].includes(look.templateId),
+      hair: isElder ? '#b4b2ae' : (isSenior ? '#6a6866' : (char.gender === 'F' ? '#33221c' : '#221d1b')),
+      longHair: ['f_teen_fresh', 'f_refined_snob', 'f_gentle_nurse', 'f_sweet_baker'].includes(look.templateId),
+      bunHair: ['f_cool_teacher', 'f_career_thirty', 'f_senior_warm', 'f_elder_sixty'].includes(look.templateId),
       top: pal ? pal.spriteHex : (defaultTemplateOutfit[look.templateId] || '#3a5a78'),
       inner: char.gender === 'F' ? '#faf5ee' : '#e8edf2',
       bottom: char.gender === 'F' ? '#3f3640' : '#28303b',
