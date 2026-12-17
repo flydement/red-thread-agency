@@ -1425,6 +1425,7 @@
       this.state.stats.totalExpense += cost;
       const oldJob = char.job;
       const newJob = pick((rareObj && rareObj.resetJobPool) || ['快递员', '烘焙师', '药店店员', '社区网格员']);
+      this.recordOccupationHistory(char, oldJob, newJob, '帮扶转行');
       char.job = newJob;
       char.careerResetDone = true;
       char.wealthSub = '已转行稳定就业';
@@ -3389,6 +3390,141 @@
       return { ok: true, msg: `购入「${prop.name}」×1（当前持有 ${this.state.inventory[propId]} 件）`, prop, count: this.state.inventory[propId] };
     }
 
+    recordOccupationHistory(ch, oldJob, newJob, reason = '') {
+      if (!ch || !oldJob || oldJob === newJob) return;
+      if (!Array.isArray(ch.occupationHistory)) ch.occupationHistory = [];
+      const last = ch.occupationHistory[ch.occupationHistory.length - 1];
+      const lastJob = last ? (typeof last === 'string' ? last : last.job) : null;
+      if (lastJob !== oldJob) {
+        ch.occupationHistory.push({
+          job: oldJob,
+          to: newJob || '',
+          date: this.getDateString ? this.getDateString() : '',
+          reason: reason || '职业变更'
+        });
+        if (ch.occupationHistory.length > 10) {
+          ch.occupationHistory = ch.occupationHistory.slice(-10);
+        }
+      }
+    }
+
+    computePartnerJobReaction(marriage, role, ch, oldJob, newJob) {
+      if (!marriage || !ch || !newJob) return null;
+      const selfKey = role === 'male' ? 'male' : 'female';
+      const otherKey = selfKey === 'male' ? 'female' : 'male';
+      const partner = marriage[otherKey];
+      if (!partner) return null;
+
+      const isSameSex = Boolean(marriage.male && marriage.female && marriage.male.gender === marriage.female.gender);
+      const partnerTitle = isSameSex
+        ? '伴侣'
+        : (partner.gender === 'M' ? '丈夫' : '妻子');
+
+      const wasSpecial = (oldJob === '失足妇女' || oldJob === '无业游民');
+      let tier = 'steady';
+      let patDelta = 5;
+      let selfPatDelta = 4;
+      let satDelta = 4;
+      let compatDelta = 2;
+      let grievance = '';
+      let line = '';
+
+      if (newJob === '失足妇女') {
+        tier = 'crisis';
+        patDelta = -18;
+        selfPatDelta = -10;
+        satDelta = -14;
+        compatDelta = -9;
+        grievance = '难以接受伴侣重入风尘';
+        line = `${partnerTitle}${partner.name}听闻后脸色骤沉，沉默良久：「你怎么能走这条路……我们以后怎么面对街坊？」`;
+      } else if (newJob === '无业游民') {
+        tier = 'anxious';
+        patDelta = -8;
+        selfPatDelta = -4;
+        satDelta = -6;
+        compatDelta = -3;
+        grievance = '担心家里生计与未来';
+        line = `${partnerTitle}${partner.name}叹了口气：「闲着不是办法，家里开销不小，咱还是得慢慢找个踏实事做。」`;
+      } else if (/公务员|医生|主治医师|律师|老师|教师|教授|科研|药师|国企|护士长|科员/.test(newJob)) {
+        tier = 'prestigious';
+        patDelta = 11;
+        selfPatDelta = 8;
+        satDelta = 8;
+        compatDelta = 4;
+        grievance = '';
+        line = `${partnerTitle}${partner.name}欣喜地握住你的手：「${newJob}体面又稳定，咱家以后日子踏实多了，我打心底里替你骄傲！」`;
+      } else if (/外卖|夜宵|夜店|DJ|KTV|调酒|直播|装修|工头|包工头|货车|代驾|大巴|烧烤|台球/.test(newJob)) {
+        tier = 'stressful';
+        patDelta = -1;
+        selfPatDelta = -2;
+        satDelta = 0;
+        compatDelta = 0;
+        grievance = '担心伴侣作息颠倒太辛苦';
+        line = `${partnerTitle}${partner.name}有些心疼地叮嘱：「${newJob}跑夜班、赶进度太熬人了，赚钱归赚钱，千万注意身子和安全。」`;
+      } else {
+        tier = 'steady';
+        patDelta = 6;
+        selfPatDelta = 5;
+        satDelta = 4;
+        compatDelta = 2;
+        grievance = '';
+        line = `${partnerTitle}${partner.name}笑着点头鼓励：「${newJob}踏实又长久，只要你干得舒心，我一定全力支持你！」`;
+      }
+
+      // 若是从失足妇女/无业游民转回正经职业，额外给予「重新开始」的宽慰加成
+      let reformBonus = false;
+      if (wasSpecial && newJob !== '失足妇女' && newJob !== '无业游民') {
+        reformBonus = true;
+        patDelta += (oldJob === '失足妇女' ? 6 : 4);
+        selfPatDelta += 5;
+        satDelta += (oldJob === '失足妇女' ? 5 : 3);
+        compatDelta += 2;
+        grievance = '';
+        line += `（见你彻底告别「${oldJob}」重新开始，${partnerTitle}${partner.name}眼眶微红，如释重负）`;
+      }
+
+      const sp = this.ensureMarriagePatience ? this.ensureMarriagePatience(marriage) : null;
+      if (sp) {
+        sp[otherKey] = clamp((sp[otherKey] || 70) + patDelta, 0, 100);
+        sp[selfKey] = clamp((sp[selfKey] || 70) + selfPatDelta, 0, 100);
+      }
+      marriage.satisfaction = clamp((marriage.satisfaction || 60) + satDelta, 0, 100);
+      marriage.compatibilityBonus = clamp((marriage.compatibilityBonus || 0) + compatDelta, -20, 25);
+      if (!marriage.spouseGrievance) marriage.spouseGrievance = { male: '', female: '' };
+      if (grievance) {
+        marriage.spouseGrievance[otherKey] = grievance;
+      } else if (patDelta > 0) {
+        marriage.spouseGrievance[otherKey] = '';
+        if (reformBonus) marriage.spouseGrievance[selfKey] = '';
+      }
+
+      const deltaParts = [
+        `${partnerTitle}忍耐${patDelta >= 0 ? '+' : ''}${patDelta}`,
+        `满意${satDelta >= 0 ? '+' : ''}${satDelta}`,
+        compatDelta !== 0 ? `契合${compatDelta >= 0 ? '+' : ''}${compatDelta}` : ''
+      ].filter(Boolean).join(' / ');
+
+      const summary = `${line}（${deltaParts}）`;
+      if (this.addEventLog) {
+        const logCat = tier === 'crisis' ? 'affair' : (tier === 'prestigious' || reformBonus ? 'twist' : 'general');
+        this.addEventLog('伴侣反应', `${ch.name}更换职业为「${newJob}」→ ${summary}`, logCat);
+      }
+
+      return {
+        tier,
+        partnerName: partner.name,
+        partnerTitle,
+        patDelta,
+        selfPatDelta,
+        satDelta,
+        compatDelta,
+        grievance,
+        reformBonus,
+        summary,
+        line
+      };
+    }
+
     findCharacterTarget(charId, opts = {}) {
       const s = this.state;
       if (opts && opts.marriageId) {
@@ -3582,7 +3718,10 @@
         effectDesc = `作息调理为「${ch.lifeAttrs.habit}」${isMarried ? '，夫妻生活节奏更合拍（满意度+4）' : '，有效化解生活节奏摩擦'}！`;
       } else if (propId === 'prop_career_ref') {
         if (ch.job === '无业游民' || ch.job === '失足妇女') {
-          ch.job = ch.gender === 'F' ? '花店花艺师' : '社区物业电工';
+          const oldPropJob = ch.job;
+          const nextPropJob = ch.gender === 'F' ? '花店花艺师' : '社区物业电工';
+          this.recordOccupationHistory(ch, oldPropJob, nextPropJob, '推荐信转行');
+          ch.job = nextPropJob;
           ch.careerResetDone = true;
           ch.trust = clamp((ch.trust || 50) + 25, 0, 100);
           ch.willingness = clamp((ch.willingness || 60) + 18, 0, 100);
@@ -3591,8 +3730,8 @@
           const ajieBonus = this.hasStaff('outreach_ajie');
           if (ajieBonus) ch.willingness = clamp((ch.willingness || 60) + 10, 0, 100);
           this.changeReputation({ conscience: 5 + (ajieBonus ? 3 : 0), reliable: 3 + (ajieBonus ? 2 : 0) }, `用体面转行推荐信帮扶${ch.name}开启新生活`);
-          applyMarriedBoost(10, 16, 16, 4, true);
-          effectDesc = `成功帮扶转行为「${ch.job}」并彻底告别旧行，口碑大涨${isMarried ? '，婚后满意度+10' : '，信任+25、意愿+18'}！`;
+          const propReaction = isMarried && marriage ? this.computePartnerJobReaction(marriage, role, ch, oldPropJob, nextPropJob) : null;
+          effectDesc = `成功帮扶转行为「${ch.job}」并彻底告别旧行，口碑大涨${propReaction ? '｜' + propReaction.summary : '，信任+25、意愿+18'}！`;
         } else {
           ch.trust = clamp((ch.trust || 50) + 12, 0, 100);
           ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 3, 0, 12);
@@ -3636,11 +3775,68 @@
       };
     }
 
+    getAllSwitchableCareers() {
+      const cfg = window.GAME_CONFIG;
+      const byJob = new Map();
+      const adultJobs = new Set(['失足妇女', '无业游民', '夜店调酒师', 'DJ打碟师', 'KTV前台', '驻唱歌手', '台球助教', '代驾司机', '夜市烧烤摊主', '夜宵跑腿']);
+
+      // 1. 推荐体面职业（来自 CAREER_REFERRAL_LIST）
+      (cfg.CAREER_REFERRAL_LIST || []).forEach((item) => {
+        byJob.set(item.job, {
+          job: item.job,
+          fee: item.fee,
+          minAge: item.minAge || 18,
+          wealthBoost: Boolean(item.wealthBoost),
+          group: '推荐体面职业',
+          desc: item.desc || '正规体面职业'
+        });
+      });
+
+      // 2. 特殊经历与待业（显式置于独立分组，确保无业游民与失足妇女均可自由切换）
+      byJob.set('无业游民', {
+        job: '无业游民',
+        fee: 0,
+        minAge: 18,
+        wealthBoost: false,
+        group: '特殊经历与待业',
+        desc: '暂别职场待业休整（免费切换，需年满18岁）'
+      });
+      byJob.set('失足妇女', {
+        job: '失足妇女',
+        fee: 80,
+        minAge: 18,
+        wealthBoost: false,
+        group: '特殊经历与待业',
+        desc: '特殊夜场谋生经历（需年满18岁，可触发专属事件，日后可再转正）'
+      });
+
+      // 3. 补齐游戏内所有街景、手写角色与罕见职业
+      const extraJobs = new Set();
+      Object.values(cfg.JOBS_BY_SCENE || {}).forEach((arr) => (arr || []).forEach(j => extraJobs.add(j)));
+      (cfg.RARE_OCCUPATIONS || []).forEach((r) => { if (r && r.name) extraJobs.add(r.name); });
+      (cfg.HANDCRAFTED_CHARACTERS || []).forEach((c) => { if (c && c.job) extraJobs.add(c.job); });
+
+      Array.from(extraJobs).sort().forEach((jobName) => {
+        if (!jobName || byJob.has(jobName)) return;
+        const isAdult = adultJobs.has(jobName) || /夜店|KTV|调酒|DJ|台球|退休/.test(jobName);
+        byJob.set(jobName, {
+          job: jobName,
+          fee: isAdult ? 160 : 180,
+          minAge: isAdult ? 18 : 18,
+          wealthBoost: /老板|高管|医师|医生|律师|工程师|公务员|主管|少东家|包租公/.test(jobName),
+          group: '全城百业与特色职业',
+          desc: isAdult ? '县城特色/夜场相关岗位（需年满18岁）' : '临江县城真实在岗职业'
+        });
+      });
+
+      return Array.from(byJob.values());
+    }
+
     referCharacterJob(charId, newJob, opts = {}) {
       const cfg = window.GAME_CONFIG;
-      const catalog = cfg.CAREER_REFERRAL_LIST || [];
+      const catalog = this.getAllSwitchableCareers();
       const item = catalog.find(x => x.job === newJob);
-      if (!item) return { ok: false, msg: '未找到该可介绍职业' };
+      if (!item) return { ok: false, msg: '未找到该可切换职业' };
 
       const target = this.findCharacterTarget(charId, opts);
       if (!target || !target.char) return { ok: false, msg: '未找到该人物档案' };
@@ -3655,60 +3851,73 @@
       if ((ch.age || 0) < (item.minAge || 18)) {
         return { ok: false, msg: `「${item.job}」要求年满 ${item.minAge || 18} 岁，${ch.name} 当前 ${ch.age} 岁暂不符合` };
       }
-      const fee = this.hasStaff('outreach_ajie') ? Math.round(item.fee * 0.85) : item.fee;
+      const fee = item.fee === 0 ? 0 : (this.hasStaff('outreach_ajie') ? Math.round(item.fee * 0.85) : item.fee);
       if (this.state.money < fee) {
-        return { ok: false, msg: `现金不足，为 ${ch.name} 介绍「${item.job}」需要推介/培训费 ¥${fee}` };
+        return { ok: false, msg: `现金不足，为 ${ch.name} 切换「${item.job}」需要费用 ¥${fee}` };
       }
 
       const oldJob = ch.job || '自由职业';
-      const wasReformed = (oldJob === '失足妇女' || oldJob === '无业游民');
-      this.state.money -= fee;
-      this.state.stats.totalExpense += fee;
+      const isTargetSpecial = (item.job === '失足妇女' || item.job === '无业游民');
+      const wasReformed = (oldJob === '失足妇女' || oldJob === '无业游民') && !isTargetSpecial;
 
+      if (fee > 0) {
+        this.state.money -= fee;
+        this.state.stats.totalExpense += fee;
+      }
+
+      const reason = wasReformed
+        ? '转行转正'
+        : (item.job === '无业游民' ? '暂离职场待业' : (item.job === '失足妇女' ? '误入特殊行当' : '红娘介绍'));
+      this.recordOccupationHistory(ch, oldJob, item.job, reason);
       ch.job = item.job;
-      ch.trust = clamp((ch.trust || 50) + (wasReformed ? 22 : 12), 0, 100);
-      ch.patience = clamp((ch.patience || 60) + 10, 0, 100);
-      ch.willingness = clamp((ch.willingness || 60) + (wasReformed ? 18 : 10), 0, 100);
-      ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 2, 0, 12);
 
       let wealthMsg = '';
-      if (item.wealthBoost && (ch.wealthTier || 1) < 2) {
-        ch.wealthTier = 2;
-        ch.knownWealthSub = true;
-        const w2 = cfg.WEALTH_TIERS[2];
-        if (w2 && w2.subTags && w2.subTags.length) ch.wealthSub = w2.subTags[0];
-        wealthMsg = '，家境顺势升至「殷实」';
-      }
-
-      if (wasReformed) {
-        ch.careerResetDone = true;
-        this.changeReputation({ conscience: 4, reliable: 2 }, `介绍${ch.name}从「${oldJob}」体面转行「${item.job}」`);
-      }
-
-      if (isMarried && marriage) {
-        marriage.satisfaction = clamp((marriage.satisfaction || 60) + (wasReformed ? 10 : 6), 0, 100);
-        marriage.compatibilityBonus = clamp((marriage.compatibilityBonus || 0) + 3, -20, 25);
-        const sp = this.ensureMarriagePatience ? this.ensureMarriagePatience(marriage) : null;
-        if (sp) {
-          const selfKey = role === 'male' ? 'male' : 'female';
-          const otherKey = selfKey === 'male' ? 'female' : 'male';
-          sp[selfKey] = clamp((sp[selfKey] || 70) + 12, 0, 100);
-          sp[otherKey] = clamp((sp[otherKey] || 70) + (wasReformed ? 14 : 8), 0, 100);
-          if (marriage.spouseGrievance) {
-            marriage.spouseGrievance[selfKey] = '';
-            if (wasReformed) marriage.spouseGrievance[otherKey] = '';
-          }
+      if (item.job === '失足妇女') {
+        ch.isRareOccupation = true;
+        ch.rareOccName = '失足妇女';
+        ch.careerResetDone = false;
+        ch.hasReformed = false;
+      } else if (item.job === '无业游民') {
+        ch.isRareOccupation = true;
+        ch.rareOccName = '无业游民';
+        ch.careerResetDone = false;
+        ch.wealthSub = '待业过渡中';
+      } else {
+        ch.trust = clamp((ch.trust || 50) + (wasReformed ? 22 : 12), 0, 100);
+        ch.patience = clamp((ch.patience || 60) + 10, 0, 100);
+        ch.willingness = clamp((ch.willingness || 60) + (wasReformed ? 18 : 10), 0, 100);
+        ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 2, 0, 12);
+        if (item.wealthBoost && (ch.wealthTier || 1) < 2) {
+          ch.wealthTier = 2;
+          ch.knownWealthSub = true;
+          const w2 = cfg.WEALTH_TIERS[2];
+          if (w2 && w2.subTags && w2.subTags.length) ch.wealthSub = w2.subTags[0];
+          wealthMsg = '，家境顺势升至「殷实」';
+        }
+        if (wasReformed) {
+          ch.careerResetDone = true;
+          ch.hasReformed = true;
+          ch.wealthSub = '已转行稳定就业';
+          this.changeReputation({ conscience: 4, reliable: 2 }, `介绍${ch.name}从「${oldJob}」体面转行「${item.job}」`);
         }
       }
 
-      const extraDesc = isMarried
-        ? `（婚后满意度+${wasReformed ? 10 : 6}、双方忍耐度提升）`
-        : `（信任+${wasReformed ? 22 : 12}、意愿+${wasReformed ? 18 : 10}）`;
-      const msg = `成功为 ${ch.name} 介绍新职业「${oldJob} → ${item.job}」（扣费 -¥${fee}）${wealthMsg}${wasReformed ? '，已彻底告别旧行！' : '！'}${extraDesc}`;
-      this.addHandbook('职业介绍', msg);
+      let partnerReaction = null;
+      if (isMarried && marriage) {
+        partnerReaction = this.computePartnerJobReaction(marriage, role, ch, oldJob, item.job);
+      }
+
+      const feeText = fee > 0 ? `扣费 -¥${fee}` : '免费';
+      const extraDesc = partnerReaction
+        ? `｜伴侣反应：${partnerReaction.summary}`
+        : (isTargetSpecial
+          ? '（已记录历史职业）'
+          : `（信任+${wasReformed ? 22 : 12}、意愿+${wasReformed ? 18 : 10}）`);
+      const msg = `已为 ${ch.name} 切换职业「${oldJob} → ${item.job}」（${feeText}）${wealthMsg}${wasReformed ? '，已彻底告别旧行！' : '！'}${extraDesc}`;
+      this.addHandbook('职业切换', msg);
       this.saveGame();
-      this.emit('job_referred', { char: ch, oldJob, newJob: item.job, fee, isMarried });
-      return { ok: true, msg, char: ch, oldJob, newJob: item.job, fee };
+      this.emit('job_referred', { char: ch, oldJob, newJob: item.job, fee, isMarried, partnerReaction });
+      return { ok: true, msg, char: ch, oldJob, newJob: item.job, fee, partnerReaction };
     }
 
     archiveMarriage(marriageId) {
@@ -4861,6 +5070,7 @@
             ? rareObj.resetJobPool
             : ['茶艺师', '餐饮店长', '烘焙店员', '社区电商运营', '花艺学徒'];
           reformedJob = pick(pool);
+          this.recordOccupationHistory(sp, sp.job || '失足妇女', reformedJob, '婚后资助转正');
           sp.job = reformedJob;
           sp.careerResetDone = true;
           sp.wealthSub = '已转行稳定就业';

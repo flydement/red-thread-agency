@@ -1315,7 +1315,7 @@
         ${sceneEnts.length === 0 ? `<p class="item-desc" style="margin-bottom:14px;">当前场景暂无未接待路人，可推进时段或去其他街区逛逛。</p>` : `
           <div style="margin-bottom:16px;">
             ${sceneEnts.map((e) => `
-              <div class="dossier-row" data-dossier-card="${m.id}">
+              <div class="dossier-row" data-scene-entity="${e.id}">
                 <div class="avatar-thumb clickable-avatar" data-profile-entity="${e.id}" title="点击头像查看资料">${window.PortraitEngine.renderPortraitSVG(e.char, { mode: 'avatar' })}</div>
                 <div class="item-main">
                   <p class="item-title">${e.name}</p>
@@ -1360,12 +1360,12 @@
               <button type="button" class="btn-subtle" id="btnResetDossierFilter">查看全部会员</button>
             </div>
           ` : filtered.map((m) => {
-            const appObj = cfg.APPEARANCE_TIERS[m.appTier];
-            const wObj = cfg.WEALTH_TIERS[m.wealthTier];
+            const appObj = cfg.APPEARANCE_TIERS[m.appTier] || cfg.APPEARANCE_TIERS[2];
+            const wObj = cfg.WEALTH_TIERS[m.wealthTier] || cfg.WEALTH_TIERS[2];
             const tName = m.knownMainTrait ? (cfg.MAIN_TRAITS[m.mainTrait] || cfg.MAIN_TRAITS.honest).name : '性格待摸底';
             const hObj = cfg.HIDDEN_TRAITS.find(h => h.id === m.hiddenTrait);
             return `
-              <div class="dossier-row">
+              <div class="dossier-row" data-dossier-card="${m.id}">
                 <div class="avatar-thumb clickable-avatar" data-profile-id="${m.id}" title="点击头像查看资料与使用道具">${window.PortraitEngine.renderPortraitSVG(m, { mode: 'avatar' })}</div>
                 <div class="item-main">
                   <p class="item-title">
@@ -1374,7 +1374,7 @@
                     ${m.hiddenIdentity ? ` <span class="identity-badge" title="${m.hiddenIdentity.summary || ''}">🔍 ${m.hiddenIdentity.badge}</span>` : ''}${m.divorcedReturn ? ' · 离婚归来' : ''}${m.needsVerify ? ' · 待核验' : ''}${m.needsParentConfirm ? ' · 父母代报' : ''}
                   </p>
                   <p class="item-desc">
-                    ${m.job} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
+                    ${m.job}${(Array.isArray(m.occupationHistory) && m.occupationHistory.length > 0) ? ' <span style="opacity:0.78;font-size:11px;" title="历史职业：' + this.escapeAttr(m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).join(' → ')) + '">（曾任：' + m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).slice(-2).join('→') + '）</span>' : ''} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
                   </p>
                   <p class="item-desc">
                     意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
@@ -2506,6 +2506,22 @@
             <p class="item-desc" style="margin:0 0 6px;">
               职业：<strong>${ch.job}</strong>${ch.edu ? ' · ' + ch.edu : ''}${ch.district ? ' · 片区：' + ch.district : ''}
             </p>
+            ${opts.lastJobReaction ? `
+              <div style="margin:4px 0 8px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.45;background:${opts.lastJobReaction.tier === 'crisis' ? 'rgba(184,37,42,0.10)' : (opts.lastJobReaction.tier === 'anxious' ? 'rgba(196,138,32,0.14)' : 'rgba(45,120,90,0.11)')};border:1px solid ${opts.lastJobReaction.tier === 'crisis' ? 'rgba(184,37,42,0.3)' : (opts.lastJobReaction.tier === 'anxious' ? 'rgba(196,138,32,0.35)' : 'rgba(45,120,90,0.28)')};color:var(--text-ink);" data-partner-job-reaction="1">
+                <strong>💬 伴侣反应：</strong>${this.escapeAttr(opts.lastJobReaction.summary)}
+              </div>
+            ` : ''}
+            ${(Array.isArray(ch.occupationHistory) && ch.occupationHistory.length > 0) ? `
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 6px;font-size:11px;color:var(--text-muted);" data-occ-history="1">
+                <span>🕘 历史职业：</span>
+                ${ch.occupationHistory.map(h => {
+                  const jName = typeof h === 'string' ? h : (h && h.job ? h.job : '');
+                  const tip = (h && typeof h === 'object') ? [h.date, h.reason].filter(Boolean).join(' · ') : '';
+                  return `<span style="padding:1px 6px;border-radius:99px;background:rgba(120,90,60,0.11);color:var(--text-main);" title="${this.escapeAttr(tip)}">${jName}</span><span style="opacity:0.6;">→</span>`;
+                }).join('')}
+                <span style="padding:1px 6px;border-radius:99px;background:rgba(45,120,90,0.12);color:var(--accent-jade);font-weight:600;">${ch.job}（现职）</span>
+              </div>
+            ` : ''}
             <p class="item-desc" style="margin:0 0 6px;">
               外观：${ch.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境：${wObj.name}${ch.knownWealthSub && ch.wealthSub ? '（' + ch.wealthSub + '）' : ''} · 性格：${ch.knownMainTrait && tObj ? tObj.name : '待摸底'}
             </p>
@@ -2622,7 +2638,9 @@
 
         ${(isRegisteredMember || (isMarried && marriedRec)) ? (() => {
           const allProps = cfg.SHOP_PROPS || [];
-          const careerList = (cfg.CAREER_REFERRAL_LIST || []).filter(c => c.job !== ch.job && (ch.age || 0) >= (c.minAge || 18));
+          const rawCareers = (window.GameEngine.getAllSwitchableCareers ? window.GameEngine.getAllSwitchableCareers() : (cfg.CAREER_REFERRAL_LIST || []));
+          const careerList = rawCareers.filter(c => c.job !== ch.job && (ch.age || 0) >= (c.minAge || 18));
+          const careerGroups = ['推荐体面职业', '特殊经历与待业', '全城百业与特色职业'];
           const traitEntries = Object.entries(cfg.MAIN_TRAITS || {});
           const ajieDisc = window.GameEngine.hasStaff && window.GameEngine.hasStaff('outreach_ajie');
           return `
@@ -2655,13 +2673,18 @@
                 <p class="item-title" style="margin:0 0 6px;">💼 为 ${ch.name} 介绍新职业（当前：${ch.job}${ajieDisc ? ' · 阿姐人脉85折' : ''}）</p>
                 ${careerList.length > 0 ? `
                   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                    <select id="profileCareerSelect" style="flex:1;min-width:190px;font-size:12px;padding:6px 8px;border-radius:6px;border:1px solid rgba(0,0,0,0.18);background:#fff;">
-                      ${careerList.map(c => {
-                        const f = ajieDisc ? Math.round(c.fee * 0.85) : c.fee;
-                        return `<option value="${this.escapeAttr(c.job)}">${c.job} (-¥${f}) · ${c.desc}</option>`;
+                    <select id="profileCareerSelect" style="flex:1;min-width:180px;max-width:100%;font-size:12px;padding:6px 8px;border-radius:6px;border:1px solid rgba(0,0,0,0.18);background:#fff;">
+                      ${careerGroups.map(gName => {
+                        const items = careerList.filter(c => (c.group || '推荐体面职业') === gName);
+                        if (!items.length) return '';
+                        return `<optgroup label="${gName}">${items.map(c => {
+                          const f = c.fee === 0 ? 0 : (ajieDisc ? Math.round(c.fee * 0.85) : c.fee);
+                          const fLabel = f === 0 ? '免费' : ('-¥' + f);
+                          return `<option value="${this.escapeAttr(c.job)}">${c.job} (${fLabel}) · ${c.desc}</option>`;
+                        }).join('')}</optgroup>`;
                       }).join('')}
                     </select>
-                    <button type="button" class="btn-primary" id="btnProfileReferJob" style="white-space:nowrap;">💼 介绍入职</button>
+                    <button type="button" class="btn-primary" id="btnProfileReferJob" style="white-space:nowrap;">💼 切换职业</button>
                   </div>
                 ` : `<p class="item-desc" style="margin:0;">当前年龄段暂无其他可介绍的转行岗位。</p>`}
               </div>
@@ -2801,11 +2824,18 @@
             this.toast(res.msg, 'warn');
             return;
           }
-          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
-          this.toast(res.msg, 'gold');
+          const reactionTier = res.partnerReaction ? res.partnerReaction.tier : '';
+          const isNeg = reactionTier === 'crisis' || reactionTier === 'anxious';
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(isNeg ? 'warn' : 'match');
+          this.toast(res.msg, isNeg ? 'warn' : 'gold');
           this.renderAll();
           if (isMarried && marriedRec) {
-            this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
+            this.openCharacterProfileModal(ch, {
+              isMarried: true,
+              marriageId: marriedRec.id,
+              role: marriedRole,
+              lastJobReaction: res.partnerReaction || null
+            });
           } else {
             this.openCharacterProfileModal(ch.id);
           }
