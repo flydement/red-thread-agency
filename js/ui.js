@@ -1484,12 +1484,67 @@
     },
 
     openSandboxModal() {
+      const sb = Object.assign(window.GameEngine.getDefaultSandboxSpawn(), window.GameEngine.state.sandboxSpawn || {});
+      const jobs = window.GameEngine.getAllJobOptions();
       this.openModal(`
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <h2 class="section-heading" style="margin:0;">开发者验证沙盒与存档管理</h2>
           <button type="button" class="btn-close-lite" id="closeSbBtn">关闭</button>
         </div>
-        <p class="item-desc" style="margin-bottom:14px;">游戏进度每次操作自动保存在本地浏览器。你也可以使用以下沙盒工具快速体验中后期门面升级、口碑档位与强扭离婚闭环：</p>
+        <p class="item-desc" style="margin-bottom:10px;">游戏进度每次操作自动保存在本地浏览器。下方可自定义沙盒客源生成规则，或快速体验经营与存档备份：</p>
+
+        <div style="padding:10px 12px;border:1px solid var(--border-ink);border-radius:10px;background:rgba(250,245,235,0.75);margin-bottom:12px;">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px;cursor:pointer;">
+            <input type="checkbox" id="sbEnabled" ${sb.enabled ? 'checked' : ''} />
+            开启自定义客源生成（关闭时默认 40岁以下80%女性 / 女性≤58岁）
+          </label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <label class="item-desc">最小年龄 (16-70)
+              <input type="number" id="sbMinAge" min="16" max="70" value="${sb.minAge}" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;" />
+            </label>
+            <label class="item-desc">最大年龄 (16-70)
+              <input type="number" id="sbMaxAge" min="16" max="70" value="${sb.maxAge}" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;" />
+            </label>
+          </div>
+          <div style="margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="item-desc">女性出现概率：<strong id="sbFemaleVal">${sb.femalePct}%</strong></span>
+              <span style="display:flex;gap:4px;">
+                <button type="button" class="btn-subtle" data-sb-fp="100" style="font-size:11px;padding:2px 6px;">全女</button>
+                <button type="button" class="btn-subtle" data-sb-fp="80" style="font-size:11px;padding:2px 6px;">80%女</button>
+                <button type="button" class="btn-subtle" data-sb-fp="50" style="font-size:11px;padding:2px 6px;">50/50</button>
+                <button type="button" class="btn-subtle" data-sb-fp="0" style="font-size:11px;padding:2px 6px;">全男</button>
+              </span>
+            </div>
+            <input type="range" id="sbFemalePct" min="0" max="100" value="${sb.femalePct}" style="width:100%;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <label class="item-desc">指定职业
+              <select id="sbJob" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;">
+                <option value="">随机不限</option>
+                ${jobs.map(j => `<option value="${j}" ${sb.preferredJob === j ? 'selected' : ''}>${j}</option>`).join('')}
+              </select>
+            </label>
+            <label class="item-desc">罕见职业概率
+              <select id="sbRareMult" style="width:100%;padding:4px 6px;border:1px solid var(--border-ink);border-radius:6px;">
+                <option value="1" ${Number(sb.rareJobMult) === 1 ? 'selected' : ''}>默认 (低概率)</option>
+                <option value="3" ${Number(sb.rareJobMult) === 3 ? 'selected' : ''}>3× 提高</option>
+                <option value="10" ${Number(sb.rareJobMult) === 10 ? 'selected' : ''}>10× 高频</option>
+                <option value="99" ${Number(sb.rareJobMult) >= 99 ? 'selected' : ''}>必出罕见 (≥18岁)</option>
+              </select>
+            </label>
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;" class="item-desc">
+            <label style="cursor:pointer;"><input type="checkbox" id="sbPreg" ${sb.preferPregnant ? 'checked' : ''} /> 优先未婚先孕准妈妈 (18-38女)</label>
+            <label style="cursor:pointer;"><input type="checkbox" id="sbCharm" ${sb.preferCharm ? 'checked' : ''} /> 优先有钱/保养好/显年轻</label>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary" id="sbSaveSpawn" style="font-size:12px;padding:5px 10px;">保存规则</button>
+            <button type="button" class="btn-subtle" id="sbSpawnNow" style="font-size:12px;padding:5px 10px;">按此规则立即生成 1 位会员</button>
+            <button type="button" class="btn-subtle" id="sbResetSpawn" style="font-size:12px;padding:5px 10px;">恢复默认</button>
+          </div>
+        </div>
+
         <div class="choice-stack">
           <button type="button" class="choice-option" id="sbAddMoney">拨付县妇联创业扶持金 (+¥10,000)</button>
           <button type="button" class="choice-option" id="sbBoostSkill">红娘四维本领与眼力全提升 (+25，查看精确分项与隐藏提示)</button>
@@ -1502,6 +1557,41 @@
       `);
 
       document.getElementById('closeSbBtn').addEventListener('click', () => this.closeModal());
+      const fpSlider = document.getElementById('sbFemalePct');
+      const fpVal = document.getElementById('sbFemaleVal');
+      const readSbForm = () => ({
+        enabled: document.getElementById('sbEnabled').checked,
+        minAge: parseInt(document.getElementById('sbMinAge').value, 10) || 16,
+        maxAge: parseInt(document.getElementById('sbMaxAge').value, 10) || 70,
+        femalePct: parseInt(fpSlider.value, 10) || 0,
+        preferredJob: document.getElementById('sbJob').value,
+        rareJobMult: parseInt(document.getElementById('sbRareMult').value, 10) || 1,
+        preferPregnant: document.getElementById('sbPreg').checked,
+        preferCharm: document.getElementById('sbCharm').checked
+      });
+      fpSlider.addEventListener('input', () => { fpVal.textContent = fpSlider.value + '%'; });
+      document.querySelectorAll('[data-sb-fp]').forEach((b) => {
+        b.addEventListener('click', () => {
+          fpSlider.value = b.dataset.sbFp;
+          fpVal.textContent = b.dataset.sbFp + '%';
+        });
+      });
+      document.getElementById('sbSaveSpawn').addEventListener('click', () => {
+        const saved = window.GameEngine.updateSandboxSpawn(readSbForm());
+        this.toast(saved.enabled ? `已启用沙盒客源规则：${saved.minAge}-${saved.maxAge}岁，女性${saved.femalePct}%${saved.preferredJob ? '，职业=' + saved.preferredJob : ''}` : '已关闭自定义规则，恢复默认客源分布', 'jade');
+      });
+      document.getElementById('sbSpawnNow').addEventListener('click', () => {
+        window.GameEngine.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
+        document.getElementById('sbEnabled').checked = true;
+        const ch = window.GameEngine.spawnOneSandboxMember();
+        this.toast(`已按沙盒规则生成并建档：${ch.name}（${ch.gender === 'F' ? '女' : '男'} · ${ch.age}岁 · ${ch.job}）`, 'gold');
+        this.renderAll();
+      });
+      document.getElementById('sbResetSpawn').addEventListener('click', () => {
+        window.GameEngine.resetSandboxSpawn();
+        this.openSandboxModal();
+        this.toast('已恢复默认客源规则', 'jade');
+      });
       document.getElementById('sbAddMoney').addEventListener('click', () => {
         window.GameEngine.state.money += 10000;
         window.GameEngine.saveGame();

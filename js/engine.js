@@ -120,7 +120,17 @@
         completedCommissions: 0,
         weather: 'sunny',
         decorUpgrades: [],
-        headline: '老街春风拂面，古榕茶馆与滨江夜市今年热闹开张，欢迎来问姻缘！'
+        headline: '老街春风拂面，古榕茶馆与滨江夜市今年热闹开张，欢迎来问姻缘！',
+        sandboxSpawn: {
+          enabled: false,
+          minAge: 16,
+          maxAge: 70,
+          femalePct: 80,
+          preferredJob: '',
+          rareJobMult: 1,
+          preferPregnant: false,
+          preferCharm: false
+        }
       };
 
       // 载入3张亲戚介绍的初始会员卡（2女1男：林晓薇、周建军、苏晴）
@@ -191,6 +201,10 @@
             parsed.weather = parsed.weather || 'sunny';
             parsed.decorUpgrades = parsed.decorUpgrades || [];
             parsed.headline = parsed.headline || '红线事务所日常营业中，街坊常来常往。';
+            parsed.sandboxSpawn = Object.assign({
+              enabled: false, minAge: 16, maxAge: 70, femalePct: 80,
+              preferredJob: '', rareJobMult: 1, preferPregnant: false, preferCharm: false
+            }, parsed.sandboxSpawn || {});
             Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
               if (!parsed.scenes[sid]) {
                 parsed.scenes[sid] = { familiarity: 5, npcFavor: 15, giftedThisWeek: false, favoredToday: false };
@@ -362,9 +376,15 @@
         }
       }
 
-      // 按 20~35 岁为主体加权生成（16~20 与 36~70 占少数；16~20 女性偏多；女性严禁大于 58 岁）
+      const sb = (this.state && this.state.sandboxSpawn && this.state.sandboxSpawn.enabled) ? this.state.sandboxSpawn : null;
+      // 按 20~35 岁为主体加权生成（沙盒开启时优先遵循自定义范围）
       let age;
-      if (opts.senior) {
+      if (sb) {
+        let lo = clamp(parseInt(sb.minAge, 10) || 16, 16, 70);
+        let hi = clamp(parseInt(sb.maxAge, 10) || 70, 16, 70);
+        if (lo > hi) { const t = lo; lo = hi; hi = t; }
+        age = randInt(lo, hi);
+      } else if (opts.senior) {
         age = Math.random() < 0.30 ? randInt(59, 70) : randInt(48, 58);
       } else if (sceneId === 'mahjong' && Math.random() < 0.14) {
         age = Math.random() < 0.25 ? randInt(59, 70) : randInt(38, 58);
@@ -384,7 +404,10 @@
 
       let gender = opts.gender;
       if (!gender) {
-        if (age < 40) {
+        if (sb) {
+          const fp = clamp(Number(sb.femalePct), 0, 100);
+          gender = (Math.random() * 100 < fp) ? 'F' : 'M';
+        } else if (age < 40) {
           gender = Math.random() < 0.80 ? 'F' : 'M';
         } else if (sceneId === 'industrial') {
           gender = Math.random() < 0.72 ? 'M' : 'F';
@@ -394,7 +417,8 @@
       }
       // 女性硬上限：严禁大于 58 岁
       if (gender === 'F' && age > 58) {
-        age = randInt(50, 58);
+        const safeLo = sb ? Math.min(clamp(parseInt(sb.minAge, 10) || 50, 16, 58), 58) : 50;
+        age = randInt(safeLo, 58);
       }
 
       const existingNames = new Set([
@@ -415,15 +439,19 @@
             ? (Math.random() < 0.52 ? '离异' : (Math.random() < 0.25 ? '丧偶' : '未婚'))
             : (age >= 30 && Math.random() < 0.28 ? '离异' : '未婚')));
       const hasKids = age > 20 && marital !== '未婚' && Math.random() < 0.55;
-      const isUnmarriedPregnant = (gender === 'F' && age >= 18 && age <= 38 && marital === '未婚' && !opts.highQuality && Math.random() < 0.065);
+      const isUnmarriedPregnant = (gender === 'F' && age >= 18 && age <= 38) && (sb && sb.preferPregnant ? true : (marital === '未婚' && !opts.highQuality && Math.random() < 0.065));
 
       const appTier = opts.highQuality ? randInt(2, 4) : weightedTier(cfg.APPEARANCE_TIERS);
       const wealthTier = opts.highQuality ? randInt(2, 3) : weightedTier(cfg.WEALTH_TIERS);
       const wealthSub = pick(cfg.WEALTH_TIERS[wealthTier].subTags);
       const charmTags = [];
-      if (wealthTier === 3) charmTags.push('有钱');
-      if (appTier >= 3 && (wealthTier >= 2 ? Math.random() < 0.65 : Math.random() < 0.30)) charmTags.push('保养好');
-      if (charmTags.includes('保养好') ? Math.random() < 0.60 : (appTier >= 3 && Math.random() < 0.28)) charmTags.push('显年轻');
+      if (sb && sb.preferCharm) {
+        charmTags.push('有钱', '保养好', '显年轻');
+      } else {
+        if (wealthTier === 3) charmTags.push('有钱');
+        if (appTier >= 3 && (wealthTier >= 2 ? Math.random() < 0.65 : Math.random() < 0.30)) charmTags.push('保养好');
+        if (charmTags.includes('保养好') ? Math.random() < 0.60 : (appTier >= 3 && Math.random() < 0.28)) charmTags.push('显年轻');
+      }
       const useYoungPortrait = (gender === 'F' && age >= 40 && (charmTags.includes('保养好') || charmTags.includes('显年轻')));
 
       const baseTraits = ['snob', 'honest', 'gentle', 'fiery', 'ambitious', 'lazy', 'romantic', 'pragmatic', 'stingy', 'generous', 'narcissist', 'independent', 'insecure', 'mama'];
@@ -444,13 +472,30 @@
         ? cfg.JOBS_YOUTH
         : (age >= 60 ? cfg.JOBS_SENIOR : (cfg.JOBS_BY_SCENE[sceneId || 'park'] || cfg.JOBS_BY_SCENE.park)));
       let rareOcc = null;
-      if (!opts.highQuality && !opts.senior && age >= 18) {
-        const rareList = cfg.RARE_OCCUPATIONS || [];
+      const rareList = cfg.RARE_OCCUPATIONS || [];
+      if (sb && sb.preferredJob) {
+        const matchRare = rareList.find(ro => ro.name === sb.preferredJob);
+        if (matchRare) {
+          if (matchRare.genders.includes(gender) && age >= matchRare.minAge && age <= matchRare.maxAge) {
+            rareOcc = matchRare;
+            job = matchRare.name;
+          }
+        } else {
+          job = sb.preferredJob;
+        }
+      } else if (sb && Number(sb.rareJobMult) >= 99 && age >= 18) {
+        const elig = rareList.filter(ro => ro.genders.includes(gender) && age >= ro.minAge && age <= ro.maxAge);
+        if (elig.length > 0) {
+          rareOcc = pick(elig);
+          job = rareOcc.name;
+        }
+      } else if (!opts.highQuality && !opts.senior && age >= 18) {
+        const mult = sb ? clamp(Number(sb.rareJobMult) || 1, 1, 20) : 1;
         let accProb = 0;
         const rollRare = Math.random();
         for (const ro of rareList) {
           if (ro.genders.includes(gender) && age >= ro.minAge && age <= ro.maxAge) {
-            accProb += ro.chance;
+            accProb += ro.chance * mult;
             if (rollRare < accProb) {
               rareOcc = ro;
               break;
@@ -1266,6 +1311,59 @@
       this.saveGame();
       this.emit('member_updated', char);
       return { ok: true, char, msg: `请${char.name}喝了碗热桂花糖水（-¥${cost}），TA的心情舒展了不少（耐心+18，意愿+8，信任+6）！` };
+    }
+
+    getDefaultSandboxSpawn() {
+      return {
+        enabled: false, minAge: 16, maxAge: 70, femalePct: 80,
+        preferredJob: '', rareJobMult: 1, preferPregnant: false, preferCharm: false
+      };
+    }
+
+    getAllJobOptions() {
+      const cfg = window.GAME_CONFIG;
+      const set = new Set([
+        ...(cfg.JOBS_YOUTH || []),
+        ...(cfg.JOBS_SENIOR || []),
+        ...Object.values(cfg.JOBS_BY_SCENE || {}).flat(),
+        ...(cfg.RARE_OCCUPATIONS || []).map(r => r.name)
+      ]);
+      return [...set];
+    }
+
+    updateSandboxSpawn(patch = {}) {
+      const cur = Object.assign(this.getDefaultSandboxSpawn(), this.state.sandboxSpawn || {}, patch);
+      cur.enabled = Boolean(cur.enabled);
+      let lo = clamp(parseInt(cur.minAge, 10) || 16, 16, 70);
+      let hi = clamp(parseInt(cur.maxAge, 10) || 70, 16, 70);
+      if (lo > hi) { const t = lo; lo = hi; hi = t; }
+      cur.minAge = lo;
+      cur.maxAge = hi;
+      cur.femalePct = clamp(Number.isFinite(Number(cur.femalePct)) ? Number(cur.femalePct) : 80, 0, 100);
+      cur.preferredJob = String(cur.preferredJob || '').trim();
+      cur.rareJobMult = Number(cur.rareJobMult) || 1;
+      cur.preferPregnant = Boolean(cur.preferPregnant);
+      cur.preferCharm = Boolean(cur.preferCharm);
+      this.state.sandboxSpawn = cur;
+      this.saveGame();
+      return cur;
+    }
+
+    resetSandboxSpawn() {
+      this.state.sandboxSpawn = this.getDefaultSandboxSpawn();
+      this.saveGame();
+      return this.state.sandboxSpawn;
+    }
+
+    spawnOneSandboxMember() {
+      const ch = this.generateRandomCharacter('park', { forceRandom: true });
+      ch.status = 'single';
+      ch.greeted = true;
+      ch.knownMainTrait = true;
+      this.state.members.unshift(ch);
+      this.saveGame();
+      this.emit('update', this.state);
+      return ch;
     }
 
     exportSaveJSON() {
