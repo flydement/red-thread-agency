@@ -19,6 +19,8 @@
     todoExpanded: false,
     todoCollapsed: false,
     allowFreePair: false,
+    matchboardNoExOnly: false,
+    manageSubTab: 'overview',
     selectedDateSpot: 'milktea_date',
     world: null,
     activeEncounter: null,
@@ -563,6 +565,11 @@
 
       document.getElementById('dossierCountText').textContent = `(${s.members.length})`;
       document.getElementById('marriageCountText').textContent = `(${s.marriages.length})`;
+      const mdEl = document.getElementById('manageDatingCount');
+      if (mdEl) {
+        const activeRelCount = (s.friends ? s.friends.length : 0) + (s.dating ? s.dating.length : 0);
+        mdEl.textContent = activeRelCount > 0 ? `(${activeRelCount})` : '';
+      }
 
       this.renderWorldBars();
       this.renderActiveTab();
@@ -1007,24 +1014,36 @@
         ? window.GameEngine.getMatchboardPools(this.allowFreePair)
         : { singles: [], leftPool: [], rightPool: [], sideA: null, autoSameSex: false };
       const singles = pools.singles;
-      const males = pools.leftPool;
-      const rightPool = pools.rightPool;
+      const noExFilter = (arr) => this.matchboardNoExOnly ? arr.filter(m => !(Array.isArray(m.exes) && m.exes.length > 0)) : arr;
+      const males = noExFilter(pools.leftPool);
+      const rightPool = noExFilter(pools.rightPool);
       const females = singles.filter(m => m.gender === 'F');
       const autoSameSex = pools.autoSameSex;
+
+      if (males.length > 0 && !males.some(m => m.id === s.selectedMaleId)) {
+        s.selectedMaleId = males[0].id;
+      }
+      if (rightPool.length > 0 && !rightPool.some(f => f.id === s.selectedFemaleId && f.id !== s.selectedMaleId)) {
+        const alt = rightPool.find(f => f.id !== s.selectedMaleId) || rightPool[0];
+        if (alt) s.selectedFemaleId = alt.id;
+      }
 
       if (males.length === 0 || rightPool.length === 0) {
         pane.innerHTML = `
           ${this.renderDailyFocusStrip()}
           <div class="empty-state-box">
             <h2 class="section-heading" style="margin-top:0;">红线牵线木板</h2>
-            <p class="advice-line">当前在库男会员 ${males.length} 人、女会员 ${females.length} 人。请先接待上门客，或出门去县城各街区搭话建档！</p>
+            <p class="advice-line">${this.matchboardNoExOnly ? '当前开启了「仅看无前任」筛选，符合条件的待牵线会员不足两人。' : `当前在库男会员 ${males.length} 人、女会员 ${females.length} 人。请先接待上门客，或出门去县城各街区搭话建档！`}</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              ${this.matchboardNoExOnly ? '<button type="button" class="btn-primary" id="btnResetNoExFilter">关闭「仅看无前任」筛选</button>' : ''}
               <button type="button" class="btn-primary" id="btnEmptyGoMap">打开临江县地图逛街</button>
               <button type="button" class="btn-subtle" id="btnEmptyGoDossier">查看在场与档案</button>
             </div>
           </div>
         `;
         this.bindDailyFocusStrip(pane);
+        const rstNoEx = document.getElementById('btnResetNoExFilter');
+        if (rstNoEx) rstNoEx.addEventListener('click', () => { this.matchboardNoExOnly = false; this.renderMatchboard(); });
         const goMap = document.getElementById('btnEmptyGoMap');
         if (goMap) goMap.addEventListener('click', () => this.switchWorldView('county_map'));
         const goDos = document.getElementById('btnEmptyGoDossier');
@@ -1064,7 +1083,7 @@
             </div>
             <p class="polaroid-thought">「${view.thought}」</p>
             <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;">
-              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
+              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}${person.preferNoEx ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(184,37,42,0.11);color:var(--accent-red);border-color:rgba(184,37,42,0.28);">介意有前任</span>' : ''}${(Array.isArray(person.exes) && person.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(person.exes.map(x => (x.label || '前任') + '：' + x.name).join('、'))}">前任×${person.exes.length}</span>` : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
               <button type="button" class="btn-subtle" style="font-size:11px;padding:2px 6px;" data-open-tea="${person.id}">喝茶</button>
             </div>
           </div>
@@ -1086,7 +1105,8 @@
         <div class="match-analysis">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
             <h2 class="section-heading" style="margin:0;">双向眼缘拆解与牵线安排</h2>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <button type="button" class="btn-subtle" id="btnToggleNoExOnly" style="font-size:12px;">${this.matchboardNoExOnly ? '仅看无前任 ✓' : '不限前任'}</button>
               <button type="button" class="btn-subtle" id="btnToggleFreePair" style="font-size:12px;">${this.allowFreePair ? '自由牵线(含同性) ✓' : '常规男女牵线'}</button>
               <button type="button" class="btn-subtle" id="btnSuggestMatch">智能推荐最登对</button>
             </div>
@@ -1113,6 +1133,17 @@
               🔥 强扭值已满（${forceTotal}/100）· 立即勉强拍板办酒成婚
             </button>
           ` : ''}
+
+          <div class="match-relation-actions">
+            <button type="button" class="btn-subtle" id="btnAddFriendPair" title="将双方移入「经营与活动 → 朋友」列表（纯友谊，支持 16~17 岁），不再占用牵线板">
+              🤝 移入朋友列表（不占牵线板）
+            </button>
+            ${pair.canStartDating ? `
+              <button type="button" class="btn-primary" id="btnStartDating" title="确立男女朋友关系，移入「经营与活动 → 交往」跟踪">
+                💕 确定交往（移入交往列表）
+              </button>
+            ` : ''}
+          </div>
 
           <div class="date-planner-row">
             <select class="date-spot-select" id="dateSpotSelect" aria-label="选择约会地点">
@@ -1196,6 +1227,41 @@
         });
       });
 
+      const noExBtn = document.getElementById('btnToggleNoExOnly');
+      if (noExBtn) {
+        noExBtn.addEventListener('click', () => {
+          this.matchboardNoExOnly = !this.matchboardNoExOnly;
+          this.renderMatchboard();
+        });
+      }
+      const addFrBtn = document.getElementById('btnAddFriendPair');
+      if (addFrBtn) {
+        addFrBtn.addEventListener('click', () => {
+          const res = window.GameEngine.addFriendPair(male.id, female.id);
+          if (!res || !res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast((res && res.msg) || '暂无法移入朋友列表', 'warn');
+            return;
+          }
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('thread');
+          this.toast(res.msg, 'jade');
+          this.renderAll();
+        });
+      }
+      const startDateRelBtn = document.getElementById('btnStartDating');
+      if (startDateRelBtn) {
+        startDateRelBtn.addEventListener('click', () => {
+          const res = window.GameEngine.startDating(male.id, female.id);
+          if (!res || !res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast((res && res.msg) || '暂无法确立交往关系', 'warn');
+            return;
+          }
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          this.toast(res.msg, 'gold');
+          this.renderAll();
+        });
+      }
       const fpBtn = document.getElementById('btnToggleFreePair');
       if (fpBtn) {
         fpBtn.addEventListener('click', () => {
@@ -1290,6 +1356,9 @@
         if (this.dossierFilter === 'senior') return m.age >= 50;
         if (this.dossierFilter === 'pregnant') return Boolean(m.isUnmarriedPregnant);
         if (this.dossierFilter === 'same_sex') return m.orientation === 'same_sex';
+        if (this.dossierFilter === 'no_ex') return !(Array.isArray(m.exes) && m.exes.length > 0);
+        if (this.dossierFilter === 'prefer_no_ex') return Boolean(m.preferNoEx);
+        if (this.dossierFilter === 'has_ex') return Array.isArray(m.exes) && m.exes.length > 0;
         return true;
       });
 
@@ -1338,6 +1407,9 @@
             <button type="button" class="seg-btn ${this.dossierFilter === 'senior' ? 'is-active' : ''}" data-df="senior">银发</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'pregnant' ? 'is-active' : ''}" data-df="pregnant">准妈妈</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'same_sex' ? 'is-active' : ''}" data-df="same_sex">同性</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'no_ex' ? 'is-active' : ''}" data-df="no_ex">无前任</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'prefer_no_ex' ? 'is-active' : ''}" data-df="prefer_no_ex">介意前任</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'has_ex' ? 'is-active' : ''}" data-df="has_ex">有前任</button>
           </div>
           <select id="dossierSortSelect" class="polaroid-select" style="width:auto;margin:0;font-size:12px;padding:3px 6px;" aria-label="会员排序">
             <option value="default" ${this.dossierSort === 'default' ? 'selected' : ''}>默认排序</option>
@@ -1377,7 +1449,7 @@
                     ${m.job}${(Array.isArray(m.occupationHistory) && m.occupationHistory.length > 0) ? ' <span style="opacity:0.78;font-size:11px;" title="历史职业：' + this.escapeAttr(m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).join(' → ')) + '">（曾任：' + m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).slice(-2).join('→') + '）</span>' : ''} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
                   </p>
                   <p class="item-desc">
-                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
+                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.preferNoEx ? '介意有前任 · ' : ''}${(Array.isArray(m.exes) && m.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(m.exes.map(x => (x.label || '前任') + '：' + x.name).join('、'))}">前任×${m.exes.length}</span> · ` : ''}${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
                   </p>
                 </div>
                 <div class="dossier-actions">
@@ -1690,8 +1762,8 @@
           const fBadge = window.GameEngine.getMarriageCountShort(m.female, true);
           return `
             <div class="marriage-card-row ${isSelected ? 'is-selected' : ''}" data-marriage-row="${m.id}">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
+              <div class="marriage-card-head">
+                <div class="marriage-card-left">
                   <label class="marriage-check-wrap" title="勾选以进行批量归档、批量回访或默契沙龙">
                     <input type="checkbox" class="marriage-batch-cb" data-marriage-check="${m.id}" ${isSelected ? 'checked' : ''} aria-label="勾选 ${m.male.name} 与 ${m.female.name}">
                   </label>
@@ -1714,8 +1786,8 @@
                       </div>
                     `;
                   })()}
-                  <div>
-                    <p class="item-title">
+                  <div class="marriage-card-info">
+                    <p class="item-title marriage-title-line">
                       <button type="button" class="clickable-spouse-name" data-profile-married="${m.id}:male" title="点击与 ${m.male.name} 谈心/解心事">${m.male.name}</button>
                       <span style="margin:0 2px;color:var(--text-muted);">&amp;</span>
                       <button type="button" class="clickable-spouse-name" data-profile-married="${m.id}:female" title="点击与 ${m.female.name} 谈心/解心事">${m.female.name}</button>
@@ -1742,7 +1814,7 @@
               <div class="bar-track" style="margin-bottom:8px;">
                 <div class="bar-fill ${m.satisfaction > 55 ? 'jade' : (m.satisfaction > 28 ? 'gold' : '')}" style="width:${m.satisfaction}%"></div>
               </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <div class="marriage-card-actions">
                 <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="date_gift">
                   纪念日小聚 (-¥${m.forced ? 380 : 200} / +9)
                 </button>
@@ -2140,8 +2212,246 @@
       const curW = window.GameEngine.getCurrentWeather();
       const decors = cfg.SHOP_DECOR_UPGRADES || [];
       const ownedDecors = s.decorUpgrades || [];
+      const friendsList = Array.isArray(s.friends) ? s.friends : [];
+      const datingList = Array.isArray(s.dating) ? s.dating : [];
+      const marriagesList = Array.isArray(s.marriages) ? s.marriages : [];
+      const subTab = this.manageSubTab || 'overview';
+      const subTabBarHtml = `
+        <div class="segmented-control manage-subtabs" role="tablist" aria-label="经营与关系管理切换">
+          <button type="button" class="seg-btn ${subTab === 'overview' ? 'is-active' : ''}" data-msub="overview">🏪 经营活动</button>
+          <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length})</button>
+          <button type="button" class="seg-btn ${subTab === 'dating' ? 'is-active' : ''}" data-msub="dating">💕 交往 (${datingList.length})</button>
+          <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
+        </div>
+      `;
+
+      if (subTab === 'friends') {
+        pane.innerHTML = `
+          ${this.renderDailyFocusStrip()}
+          ${subTabBarHtml}
+          <h2 class="section-heading" style="margin-top:4px;">🤝 朋友列表 (${friendsList.length} 对 · 纯友谊，允许 16~17 岁加入，不占用牵线板)</h2>
+          ${friendsList.length === 0 ? `
+            <div class="empty-state-box">
+              <p class="item-desc" style="margin:0 0 8px;">暂无朋友列表记录。在「红线牵线板」点击「🤝 移入朋友列表」即可把双方移到此处慢慢联络，腾出牵线板位置。</p>
+              <button type="button" class="btn-subtle" id="btnSubGoMatch">去红线牵线板</button>
+            </div>
+          ` : friendsList.map((fr) => {
+            const isMinor = (fr.male.age || 0) < 18 || (fr.female.age || 0) < 18;
+            const canToDating = !isMinor && (fr.familiarity || 0) >= 50;
+            const canToMarry = !isMinor && (fr.familiarity || 0) >= 72;
+            const chattedToday = fr.lastChatDay === s.day;
+            return `
+              <div class="dating-card" data-friend-card="${fr.id}">
+                <div class="dating-card-head">
+                  <div class="dating-avatars">
+                    <div class="avatar-thumb clickable-avatar" data-friend-profile="${fr.id}" data-role="male" title="点击查看 ${fr.male.name} 资料">${window.PortraitEngine.renderPortraitSVG(fr.male, { mode: 'avatar' })}</div>
+                    <span class="dating-link-icon">🤝</span>
+                    <div class="avatar-thumb clickable-avatar" data-friend-profile="${fr.id}" data-role="female" title="点击查看 ${fr.female.name} 资料">${window.PortraitEngine.renderPortraitSVG(fr.female, { mode: 'avatar' })}</div>
+                  </div>
+                  <div class="item-main">
+                    <p class="item-title">${fr.male.name} (${fr.male.age}岁·${fr.male.job}) & ${fr.female.name} (${fr.female.age}岁·${fr.female.job})</p>
+                    <p class="item-desc">相识 ${fr.weeksKnown || 0} 周（始于 ${fr.addedDate || ''}） · ${isMinor ? '纯友谊联络阶段' : '友情升温中'}</p>
+                  </div>
+                </div>
+                <div class="score-bars-grid" style="margin:8px 0;">
+                  ${this.renderBarRow('友情 / 熟悉度', fr.familiarity || 50, 100, 'jade')}
+                  ${this.renderBarRow('契合度', fr.compatibility || 55, 100, 'gold')}
+                </div>
+                ${fr.lastNote ? `<p class="item-desc" style="margin:0 0 8px;">${this.escapeAttr(fr.lastNote)}</p>` : ''}
+                <div class="dating-actions">
+                  <button type="button" class="btn-subtle" data-friend-chat="${fr.id}" ${chattedToday ? 'disabled' : ''}>${chattedToday ? '✓ 今日已联络' : '💬 闲聊联络'}</button>
+                  ${isMinor ? `
+                    <span class="dating-minor-hint">双方满 18 岁后方可推进</span>
+                  ` : `
+                    <button type="button" class="btn-primary" data-friend-to-dating="${fr.id}" ${canToDating ? '' : 'disabled'} title="需双方满 18 岁且熟悉度 ≥ 50">💕 推进交往${canToDating ? '' : ' (需熟悉度≥50)'}</button>
+                    <button type="button" class="btn-jade" data-friend-to-marry="${fr.id}" ${canToMarry ? '' : 'disabled'} title="需双方满 18 岁且熟悉度 ≥ 72">💍 直接结婚${canToMarry ? '' : ' (需熟悉度≥72)'}</button>
+                  `}
+                  <button type="button" class="btn-subtle" data-friend-return="${fr.id}">↩️ 退回名册</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `;
+        this.bindDailyFocusStrip(pane);
+        pane.querySelectorAll('[data-msub]').forEach((b) => {
+          b.addEventListener('click', () => { this.manageSubTab = b.dataset.msub; this.renderManage(); });
+        });
+        const goMatch = document.getElementById('btnSubGoMatch');
+        if (goMatch) goMatch.addEventListener('click', () => this.setTab('matchboard'));
+        pane.querySelectorAll('[data-friend-profile]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const fr = friendsList.find(x => x.id === el.dataset.friendProfile);
+            const role = el.dataset.role;
+            if (fr && fr[role]) this.openCharacterProfileModal(fr[role], { isFriend: true, friendId: fr.id, role });
+          });
+        });
+        pane.querySelectorAll('[data-friend-chat]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.chatFriendPair(b.dataset.friendChat);
+            this.toast(res.msg, res.ok ? 'jade' : 'warn');
+            this.renderManage();
+          });
+        });
+        pane.querySelectorAll('[data-friend-to-dating]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.promoteFriendToDating(b.dataset.friendToDating);
+            this.toast(res.msg, res.ok ? 'gold' : 'warn');
+            if (res.ok) this.manageSubTab = 'dating';
+            this.renderAll();
+          });
+        });
+        pane.querySelectorAll('[data-friend-to-marry]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.promoteFriendToMarriage(b.dataset.friendToMarry);
+            this.toast(res.msg, res.ok ? 'gold' : 'warn');
+            if (res.ok) this.manageSubTab = 'married';
+            this.renderAll();
+          });
+        });
+        pane.querySelectorAll('[data-friend-return]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.returnFriendToRoster(b.dataset.friendReturn);
+            this.toast(res.msg, res.ok ? 'jade' : 'warn');
+            this.renderAll();
+          });
+        });
+        return;
+      }
+
+      if (subTab === 'dating') {
+        pane.innerHTML = `
+          ${this.renderDailyFocusStrip()}
+          ${subTabBarHtml}
+          <h2 class="section-heading" style="margin-top:4px;">💕 交往中情侣 (${datingList.length} 对 · 仅限 18+ · 比已婚更易触发分手)</h2>
+          ${datingList.length === 0 ? `
+            <div class="empty-state-box">
+              <p class="item-desc" style="margin:0 0 8px;">当前暂无交往中的情侣。在「红线牵线板」或「朋友」列表推进后，男女朋友将在此跟踪，不再占用牵线板。</p>
+              <button type="button" class="btn-subtle" id="btnSubGoMatch">去红线牵线板</button>
+            </div>
+          ` : datingList.map((d) => {
+            const risk = window.GameEngine.getDatingBreakupRisk(d);
+            const chattedToday = d.lastChatDay === s.day;
+            const datedToday = d.lastDateDay === s.day;
+            return `
+              <div class="dating-card" data-dating-card="${d.id}">
+                <div class="dating-card-head">
+                  <div class="dating-avatars">
+                    <div class="avatar-thumb clickable-avatar" data-dating-profile="${d.id}" data-role="male" title="点击查看 ${d.male.name} 资料">${window.PortraitEngine.renderPortraitSVG(d.male, { mode: 'avatar' })}</div>
+                    <span class="dating-link-icon">💕</span>
+                    <div class="avatar-thumb clickable-avatar" data-dating-profile="${d.id}" data-role="female" title="点击查看 ${d.female.name} 资料">${window.PortraitEngine.renderPortraitSVG(d.female, { mode: 'avatar' })}</div>
+                  </div>
+                  <div class="item-main">
+                    <p class="item-title">${d.male.name} (${d.male.age}岁·${d.male.job}) & ${d.female.name} (${d.female.age}岁·${d.female.job})</p>
+                    <p class="item-desc">已交往 ${d.weeksDating || 0} 周（约会 ${d.dates || 0} 次） · <span class="dating-risk-pill is-${risk.prob >= 0.3 ? 'high' : (risk.prob >= 0.18 ? 'mid' : 'low')}">${risk.label} (周分手率 ${risk.pct}%)</span></p>
+                  </div>
+                </div>
+                <div class="score-bars-grid" style="margin:8px 0;">
+                  ${this.renderBarRow('恋爱感情度', d.affection || 60, 100)}
+                  ${this.renderBarRow('契合度', d.compatibility || 60, 100, 'jade')}
+                </div>
+                ${d.lastEventNote ? `<p class="item-desc" style="margin:0 0 8px;">${this.escapeAttr(d.lastEventNote)}</p>` : ''}
+                <div class="dating-actions">
+                  <button type="button" class="btn-subtle" data-dating-chat="${d.id}" ${chattedToday ? 'disabled' : ''}>${chattedToday ? '✓ 今日已谈心' : '💬 谈心'}</button>
+                  <button type="button" class="btn-subtle" data-dating-date="${d.id}" ${datedToday ? 'disabled' : ''}>${datedToday ? '✓ 今日已约会' : '☕ 约会升温 (-¥60)'}</button>
+                  <button type="button" class="btn-jade" data-dating-marry="${d.id}" ${risk.canMarry ? '' : 'disabled'} title="需感情度 ≥ 72（或约会 ≥ 2 次且感情度 ≥ 65）">💍 领证结婚${risk.canMarry ? '' : ' (感情度不足)'}</button>
+                  <button type="button" class="btn-danger-subtle" data-dating-breakup="${d.id}">💔 劝分</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `;
+        this.bindDailyFocusStrip(pane);
+        pane.querySelectorAll('[data-msub]').forEach((b) => {
+          b.addEventListener('click', () => { this.manageSubTab = b.dataset.msub; this.renderManage(); });
+        });
+        const goMatch = document.getElementById('btnSubGoMatch');
+        if (goMatch) goMatch.addEventListener('click', () => this.setTab('matchboard'));
+        pane.querySelectorAll('[data-dating-profile]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const d = datingList.find(x => x.id === el.dataset.datingProfile);
+            const role = el.dataset.role;
+            if (d && d[role]) this.openCharacterProfileModal(d[role], { isDating: true, datingId: d.id, role });
+          });
+        });
+        pane.querySelectorAll('[data-dating-chat]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.chatDatingCouple(b.dataset.datingChat);
+            this.toast(res.msg, res.ok ? 'jade' : 'warn');
+            this.renderManage();
+          });
+        });
+        pane.querySelectorAll('[data-dating-date]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.dateDatingCouple(b.dataset.datingDate);
+            this.toast(res.msg, res.ok ? 'gold' : 'warn');
+            this.renderAll();
+          });
+        });
+        pane.querySelectorAll('[data-dating-marry]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.promoteDatingToMarriage(b.dataset.datingMarry);
+            this.toast(res.msg, res.ok ? 'gold' : 'warn');
+            if (res.ok) this.manageSubTab = 'married';
+            this.renderAll();
+          });
+        });
+        pane.querySelectorAll('[data-dating-breakup]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const res = window.GameEngine.breakupDating(b.dataset.datingBreakup, '经红娘劝分，好聚好散', true);
+            this.toast(res.msg, 'warn');
+            this.renderAll();
+          });
+        });
+        return;
+      }
+
+      if (subTab === 'married') {
+        pane.innerHTML = `
+          ${this.renderDailyFocusStrip()}
+          ${subTabBarHtml}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 10px;">
+            <h2 class="section-heading" style="margin:0;">💍 已婚家庭一览 (${marriagesList.length} 对在访)</h2>
+            <button type="button" class="btn-subtle" id="btnJumpToMarriagesTab" style="font-size:12px;">打开完整「婚后与口碑」墙 ↗</button>
+          </div>
+          ${marriagesList.length === 0 ? `
+            <div class="empty-state-box">
+              <p class="item-desc" style="margin:0;">暂无已婚家庭。从「牵线板」或「交往」列表领证结婚后将显示在此处。</p>
+            </div>
+          ` : marriagesList.map((m) => `
+            <div class="dating-card">
+              <div class="dating-card-head">
+                <div class="dating-avatars">
+                  <div class="avatar-thumb clickable-avatar" data-mar-profile="${m.id}" data-role="male">${window.PortraitEngine.renderPortraitSVG(m.male, { mode: 'avatar', ignoreDivorce: true })}</div>
+                  <span class="dating-link-icon">💍</span>
+                  <div class="avatar-thumb clickable-avatar" data-mar-profile="${m.id}" data-role="female">${window.PortraitEngine.renderPortraitSVG(m.female, { mode: 'avatar', ignoreDivorce: true })}</div>
+                </div>
+                <div class="item-main">
+                  <p class="item-title">${m.male.name} & ${m.female.name}${m.forced ? '（强扭）' : ''}</p>
+                  <p class="item-desc">结婚 ${m.monthsMarried || 0} 个月 · 满意度 <strong>${m.satisfaction}/100</strong> · 契合度 <strong>${m.compatibility || 60}</strong>${(m.children && m.children.length) ? ' · 👶 ' + m.children.length + ' 娃' : ''}</p>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        `;
+        this.bindDailyFocusStrip(pane);
+        pane.querySelectorAll('[data-msub]').forEach((b) => {
+          b.addEventListener('click', () => { this.manageSubTab = b.dataset.msub; this.renderManage(); });
+        });
+        const jmp = document.getElementById('btnJumpToMarriagesTab');
+        if (jmp) jmp.addEventListener('click', () => this.setTab('marriages'));
+        pane.querySelectorAll('[data-mar-profile]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const mar = marriagesList.find(x => x.id === el.dataset.marProfile);
+            const role = el.dataset.role;
+            if (mar && mar[role]) this.openCharacterProfileModal(mar[role], { isMarried: true, marriageId: mar.id, role });
+          });
+        });
+        return;
+      }
+
       pane.innerHTML = `
         ${this.renderDailyFocusStrip()}
+        ${subTabBarHtml}
         <div class="list-item-row" style="margin-bottom:12px;background:rgba(248,240,224,0.85);">
           <div class="item-main">
             <p class="item-title">${curW.icon} 今日天气：${curW.name}</p>
@@ -2343,6 +2653,12 @@
       });
 
       this.bindDailyFocusStrip(pane);
+      pane.querySelectorAll('[data-msub]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.manageSubTab = b.dataset.msub;
+          this.renderManage();
+        });
+      });
       pane.querySelectorAll('[data-buy-decor]').forEach((b) => {
         b.addEventListener('click', () => {
           const res = window.GameEngine.buyDecorUpgrade(b.dataset.buyDecor);
@@ -2456,8 +2772,12 @@
       }
       const isRegisteredMember = s.members.some(m => m.id === ch.id);
       const isMarried = Boolean(opts.isMarried);
+      const isDating = Boolean(opts.isDating);
+      const isFriend = Boolean(opts.isFriend);
       let marriedRec = null;
       let marriedRole = opts.role || null;
+      let datingRec = isDating && opts.datingId ? (s.dating || []).find(x => x.id === opts.datingId) : null;
+      let friendRec = isFriend && opts.friendId ? (s.friends || []).find(x => x.id === opts.friendId) : null;
       if (isMarried) {
         marriedRec = (opts.marriageId ? (s.marriages || []).find(x => x.id === opts.marriageId) : null)
           || (s.marriages || []).find(x => (x.male && x.male.id === ch.id) || (x.female && x.female.id === ch.id))
@@ -2487,6 +2807,7 @@
       const ownedProps = (cfg.SHOP_PROPS || []).filter(p => (inv[p.id] || 0) > 0);
       const tags = [];
       if (ch.preferFirstMarriage) tags.push('只找头婚');
+      if (ch.preferNoEx) tags.push('介意有前任');
       if (ch.orientation === 'same_sex') tags.push('同性取向');
       if (ch.isUnmarriedPregnant) tags.push('未婚先孕准妈妈');
       if (ch.isRareOccupation) tags.push(ch.careerResetDone ? '已体面转行' : '特殊经历');
@@ -2537,7 +2858,16 @@
               外观：${ch.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境：${wObj.name}${ch.knownWealthSub && ch.wealthSub ? '（' + ch.wealthSub + '）' : ''} · 性格：${ch.knownMainTrait && tObj ? tObj.name : '待摸底'}
             </p>
             ${ch.hiddenIdentity ? `<div style="margin-top:6px;"><span class="identity-badge">🔍 隐藏身份：${ch.hiddenIdentity.badge}</span></div>` : ''}
-            ${tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${tags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(45,120,90,0.11);color:var(--accent-jade);">${t}</span>`).join('')}</div>` : ''}
+            ${(Array.isArray(ch.exes) && ch.exes.length > 0) ? `
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 6px;font-size:11px;color:var(--text-muted);" data-ex-history="1">
+                <span>💔 前任记录：</span>
+                ${ch.exes.map(ex => `<span class="ex-badge" title="${this.escapeAttr([ex.brokeUpAt, ex.reason].filter(Boolean).join(' · '))}">${ex.label || '前任'}：${this.escapeAttr(ex.name)}</span>`).join('')}
+              </div>
+            ` : ''}
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px;">
+              ${tags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(45,120,90,0.11);color:var(--accent-jade);">${t}</span>`).join('')}
+              <button type="button" class="btn-subtle" id="btnProfileToggleNoEx" style="font-size:11px;padding:2px 8px;">${ch.preferNoEx ? '🚫 介意有前任：已开' : '○ 介意有前任：未开'}</button>
+            </div>
           </div>
         </div>
 
@@ -2807,6 +3137,38 @@
         });
       }
 
+      const modalTargetOpts = isMarried && marriedRec
+        ? { isMarried: true, marriageId: marriedRec.id, role: marriedRole, allowDirectBuy: true }
+        : (isDating && datingRec
+          ? { isMarried: false, isDating: true, datingId: datingRec.id, role: marriedRole, allowDirectBuy: true }
+          : (isFriend && friendRec
+            ? { isMarried: false, isFriend: true, friendId: friendRec.id, role: marriedRole, allowDirectBuy: true }
+            : { isMarried: false, allowDirectBuy: true }));
+
+      const reopenProfile = (extraOpts = {}) => {
+        if (isMarried && marriedRec) {
+          this.openCharacterProfileModal(ch, Object.assign({ isMarried: true, marriageId: marriedRec.id, role: marriedRole }, extraOpts));
+        } else if (isDating && datingRec) {
+          this.openCharacterProfileModal(ch, Object.assign({ isDating: true, datingId: datingRec.id, role: marriedRole }, extraOpts));
+        } else if (isFriend && friendRec) {
+          this.openCharacterProfileModal(ch, Object.assign({ isFriend: true, friendId: friendRec.id, role: marriedRole }, extraOpts));
+        } else {
+          this.openCharacterProfileModal(ch.id, extraOpts);
+        }
+      };
+
+      const toggleNoExBtn = document.getElementById('btnProfileToggleNoEx');
+      if (toggleNoExBtn) {
+        toggleNoExBtn.addEventListener('click', () => {
+          const res = window.GameEngine.togglePreferNoEx(ch.id, modalTargetOpts);
+          if (res && res.ok) {
+            this.toast(res.msg, 'jade');
+            this.renderAll();
+            reopenProfile();
+          }
+        });
+      }
+
       const changeEduBtn = document.getElementById('btnProfileChangeEdu');
       if (changeEduBtn) {
         changeEduBtn.addEventListener('click', () => {
@@ -2821,16 +3183,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
           this.toast(res.msg, 'gold');
           this.renderAll();
-          if (isMarried && marriedRec) {
-            this.openCharacterProfileModal(ch, {
-              isMarried: true,
-              marriageId: marriedRec.id,
-              role: marriedRole,
-              lastJobReaction: res.partnerReaction || null
-            });
-          } else {
-            this.openCharacterProfileModal(ch.id);
-          }
+          reopenProfile({ lastJobReaction: res.partnerReaction || null });
         });
       }
 
@@ -2860,9 +3213,7 @@
         });
       }
 
-      const modalTargetOpts = isMarried && marriedRec
-        ? { isMarried: true, marriageId: marriedRec.id, role: marriedRole, allowDirectBuy: true }
-        : { isMarried: false, allowDirectBuy: true };
+      // modalTargetOpts 已在上方统一构造（兼容单身/朋友/交往/已婚）
 
       document.querySelectorAll('[data-use-prop]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -2879,16 +3230,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(isNeg ? 'warn' : 'match');
           this.toast(res.msg, isNeg ? 'warn' : 'gold');
           this.renderAll();
-          if (isMarried && marriedRec) {
-            this.openCharacterProfileModal(ch, {
-              isMarried: true,
-              marriageId: marriedRec.id,
-              role: marriedRole,
-              lastJobReaction: res.partnerReaction || null
-            });
-          } else {
-            this.openCharacterProfileModal(ch.id);
-          }
+          reopenProfile({ lastJobReaction: res.partnerReaction || null });
         });
       });
 
