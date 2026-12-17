@@ -1,0 +1,59 @@
+name: Apply Patch and Deploy Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "patches/*.patch"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-patch"
+  cancel-in-progress: false
+
+jobs:
+  apply-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply uploaded patch files
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          shopt -s nullglob
+          patches=(patches/*.patch)
+          if [ ${#patches[@]} -eq 0 ]; then
+            echo "No patch files found."
+            exit 0
+          fi
+          for p in "${patches[@]}"; do
+            echo "Applying $p ..."
+            git am --3way "$p" || (git am --abort && exit 1)
+          done
+          git rm -f patches/*.patch
+          git commit -m "chore: remove applied patch file(s)"
+          git push origin HEAD:main
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
