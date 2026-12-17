@@ -922,11 +922,32 @@
                 <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="counsel">
                   婚姻经营辅导 (-¥300 / +13)
                 </button>
+                <button type="button" class="btn-primary" style="font-size:12px;padding:4px 10px;" data-revisit-id="${m.id}" data-revisit-mode="phone">
+                  电话回访 (免费)
+                </button>
+                <button type="button" class="btn-primary" style="font-size:12px;padding:4px 10px;" data-revisit-id="${m.id}" data-revisit-mode="visit">
+                  上门回访 (-¥30)
+                </button>
               </div>
             </div>
           `;
         }).join('')}
       `;
+
+      pane.querySelectorAll('[data-revisit-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.revisitCouple(btn.dataset.revisitId, btn.dataset.revisitMode);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play('tea');
+          this.toast(res.msg, 'jade');
+          this.openRevisitModal(res.marriage, res.report);
+          this.renderAll();
+        });
+      });
 
       pane.querySelectorAll('[data-care-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -941,6 +962,66 @@
           this.renderAll();
         });
       });
+    },
+
+    openRevisitModal(marriage, report) {
+      const m = marriage;
+      const dimKeys = ['finances', 'dining', 'intimacy', 'rhythm'];
+      const adviceLabels = {
+        finances: '支招：共同记账与零花分配',
+        dining: '支招：周末备菜与轮流下厨',
+        intimacy: report.isAdult ? '支招：错峰留独处时光多温存' : '支招：多留真诚沟通与陪伴时间',
+        rhythm: '支招：协调作息与固定散步夜'
+      };
+      const html = `
+        <div class="modal-header">
+          <div>
+            <h3>婚后多维回访 · ${m.male.name} & ${m.female.name}</h3>
+            <p class="item-desc">${m.male.age}岁(${m.male.job}) × ${m.female.age}岁(${m.female.job}) · 综合四维均分 <strong>${report.overall}/100</strong></p>
+          </div>
+          <button type="button" class="btn-subtle" id="btnCloseModal">关闭</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin:12px 0;">
+          ${dimKeys.map((k) => {
+            const val = report.dims[k];
+            const isWeak = report.weakestKey === k;
+            return `
+              <div style="padding:8px 10px;border:1px solid ${isWeak ? 'var(--accent-red)' : 'var(--border-ink)'};border-radius:8px;background:${isWeak ? 'rgba(180,60,50,0.06)' : 'rgba(250,245,235,0.65)'};">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                  <strong>${report.labels[k]}${isWeak ? ' · <span style="color:var(--accent-red);">当前短板</span>' : ''}</strong>
+                  <span>${val}/100</span>
+                </div>
+                <div class="bar-track" style="margin-bottom:5px;">
+                  <div class="bar-fill ${val >= 70 ? 'jade' : (val >= 45 ? 'gold' : '')}" style="width:${val}%"></div>
+                </div>
+                <p class="item-desc" style="margin:0 0 6px 0;">“${report.feedback[k]}”</p>
+                <button type="button" class="btn-subtle" data-advice-dim="${k}" style="font-size:12px;padding:4px 10px;">
+                  ${adviceLabels[k]}${isWeak ? '（+14 / 满意度+9）' : '（+9 / 满意度+5）'}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      this.showModal(html);
+      const body = document.getElementById('modalBody');
+      if (body) {
+        const closeBtn = body.querySelector('#btnCloseModal');
+        if (closeBtn) closeBtn.addEventListener('click', () => this.closeModal());
+        body.querySelectorAll('[data-advice-dim]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const res = window.GameEngine.applyRevisitAdvice(m.id, btn.dataset.adviceDim);
+            if (!res.ok) {
+              this.toast(res.msg, 'warn');
+              return;
+            }
+            window.AudioSys.play('coin');
+            this.toast(res.msg, 'gold');
+            this.closeModal();
+            this.renderAll();
+          });
+        });
+      }
     },
 
     // ====================== Tab 4: 事务所经营、专场活动、扩建与招聘 ======================

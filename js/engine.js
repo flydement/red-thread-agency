@@ -109,7 +109,8 @@
           divorces: 0,
           warmedUpCount: 0,
           totalIncome: 0,
-          totalExpense: 0
+          totalExpense: 0,
+          revisitCount: 0
         },
         handbook: [],
         achievements: [],
@@ -199,6 +200,12 @@
             parsed.regFee = parsed.regFee || 99;
             parsed.walkIns = parsed.walkIns || [];
             parsed.marriages = parsed.marriages || [];
+            parsed.stats.revisitCount = parsed.stats.revisitCount || 0;
+            parsed.marriages.forEach((m) => {
+              if (!m.revisitHistory) m.revisitHistory = [];
+              if (!m.revisitBoosts) m.revisitBoosts = {};
+              if (m.lastRevisit === undefined) m.lastRevisit = null;
+            });
             parsed.members.forEach((m) => { if (m && m.id === 'c_qianf贵') m.id = 'c_liufugui'; });
             this.state = parsed;
             this.uid = Math.max(200, (parsed.members.length + parsed.marriages.length) * 10 + 150);
@@ -1900,6 +1907,197 @@
       }
 
       return { ok: false, msg: '未知关怀操作' };
+    }
+
+    // 婚后多维满意度回访模型（结合真实属性、住房、作息、职业与年纪）
+    computeMarriageDimensions(m) {
+      const a = m.male || {};
+      const b = m.female || {};
+      const la = a.lifeAttrs || {};
+      const lb = b.lifeAttrs || {};
+      const boosts = m.revisitBoosts || {};
+      const avgAge = ((a.age || 30) + (b.age || 30)) / 2;
+      const isAdult = (a.age || 25) >= 18 && (b.age || 25) >= 18;
+      const satBase = Math.round((m.satisfaction || 60) * 0.35);
+
+      // 1. 经济方面
+      let finances = 40 + satBase * 0.55;
+      const wSum = (a.wealthTier || 2) + (b.wealthTier || 2);
+      const wGap = Math.abs((a.wealthTier || 2) - (b.wealthTier || 2));
+      finances += (wSum - 3) * 6;
+      if (wGap >= 2) finances -= 12;
+      if (la.housing === '县城全款房' || lb.housing === '县城全款房') finances += 10;
+      else if (la.housing === '按揭商品房' || lb.housing === '按揭商品房') finances -= 5;
+      else if (la.housing === '租房过渡' && lb.housing === '租房过渡') finances -= 10;
+      if ([la.savings, lb.savings].includes('攒有首付')) finances += 8;
+      if ([la.savings, lb.savings].includes('无债月光') || [la.savings, lb.savings].includes('手里紧巴')) finances -= 9;
+      if ([la.savings, lb.savings].includes('背有房贷')) finances -= 6;
+      if (avgAge >= 28 && avgAge <= 46) finances -= 5; // 育儿与赡养开支压力期
+      else if (avgAge >= 58) finances += 7; // 退休养老金相对稳当
+      finances += (boosts.finances || 0);
+      finances = clamp(Math.round(finances), 15, 100);
+
+      // 2. 餐饮方面
+      let dining = 45 + satBase * 0.5;
+      const cookBonus = [la.habit, lb.habit].filter(h => h === '爱做饭收拾').length * 11;
+      const foodJob = ((a.job || '') + (b.job || '')).match(/烘焙|厨|早餐|熟食|面馆|烧烤|茶/);
+      dining += cookBonus + (foodJob ? 10 : 0);
+      const shiftMismatch = ([la.habit, lb.habit].includes('早睡晨练') && [la.habit, lb.habit].includes('熬夜倒班'));
+      if (shiftMismatch) dining -= 11;
+      if (avgAge >= 55) dining += 6; // 年长夫妻更规律爱热汤热饭
+      if (finances < 45) dining -= 5;
+      dining += (boosts.dining || 0);
+      dining = clamp(Math.round(dining), 15, 100);
+
+      // 3. 性生活与亲密（18+夫妻写实、克制、重在体力节奏/私密空间/作息/情绪）
+      let intimacy = 42 + satBase * 0.55;
+      if (m.forced) intimacy -= 22;
+      else if (m.warmedSuccess) intimacy += 8;
+      if (avgAge >= 20 && avgAge <= 38) intimacy += 10;
+      else if (avgAge >= 39 && avgAge <= 52) intimacy += 2;
+      else if (avgAge >= 53) intimacy -= 4; // 偏温和温存与相互体贴
+      if (la.housing === '父母同住自建房' || lb.housing === '父母同住自建房') intimacy -= 10;
+      else if (la.housing === '县城全款房' || lb.housing === '县城全款房' || la.housing === '按揭商品房' || lb.housing === '按揭商品房') intimacy += 6;
+      const nightWork = ((a.job || '') + (b.job || '')).match(/夜市|货车|大巴|倒班|外卖/) || [la.habit, lb.habit].includes('熬夜倒班');
+      if (nightWork) intimacy -= 9;
+      if ([la.habit, lb.habit].includes('轻微烟瘾')) intimacy -= 6;
+      if (finances < 45) intimacy -= 8;
+      intimacy += (boosts.intimacy || 0);
+      intimacy = clamp(Math.round(intimacy), 15, 100);
+
+      // 4. 作息与陪伴
+      let rhythm = 44 + satBase * 0.55;
+      if (shiftMismatch) rhythm -= 12;
+      if (la.habit === '喜欢养猫狗' && lb.habit === '喜欢养猫狗') rhythm += 10;
+      const ageGap = Math.abs((a.age || 30) - (b.age || 30));
+      if (ageGap <= 4) rhythm += 6;
+      else if (ageGap >= 12) rhythm -= 9;
+      if ((a.isRareOccupation && !a.careerResetDone) || (b.isRareOccupation && !b.careerResetDone)) rhythm -= 7;
+      if ((m.monthsMarried || 0) >= 6) rhythm += 6;
+      rhythm += (boosts.rhythm || 0);
+      rhythm = clamp(Math.round(rhythm), 15, 100);
+
+      const dims = { finances, dining, intimacy, rhythm };
+      const labels = {
+        finances: '经济与账本',
+        dining: '三餐与餐饮',
+        intimacy: isAdult ? '性生活与亲密' : '陪伴与默契',
+        rhythm: '作息与陪伴'
+      };
+
+      const feedback = {
+        finances: finances >= 75
+          ? (avgAge >= 58 ? '退休金与积蓄都稳当，手头宽裕不愁花销。' : '小两口收入搭得稳，账本清楚，攒钱有盼头。')
+          : (finances >= 50
+            ? '平常买菜日用够花，就是房贷或人情往来偶尔得精打细算。'
+            : '手头确实有点紧，消费观和花钱节奏得坐下来好好商量。'),
+        dining: dining >= 75
+          ? '饭桌上天天有热乎菜，口味合得来，烟火气特别足。'
+          : (dining >= 50
+            ? '工作日凑合吃点，周末偶尔换着花样做顿拿手菜。'
+            : '作息错开凑不到一块儿吃饭，常靠外卖或剩饭打发，容易起小摩擦。'),
+        intimacy: !isAdult
+          ? '年纪尚轻，彼此重在尊重与日常真诚陪伴。'
+          : (intimacy >= 75
+            ? (avgAge >= 55 ? '虽不如年轻时折腾，但牵手唠嗑、相互温存体贴，格外踏实。' : '关起门来有自己的小空间，体力与情绪都合拍，亲密感满满。')
+            : (intimacy >= 50
+              ? (avgAge >= 55 ? '身子骨偶有疲乏，多些拥抱与体谅便觉得心安。' : '工作忙起来偶有提不起劲的时候，但只要留点独处时光就能升温。')
+              : (m.forced
+                ? '毕竟当初有些勉强，心里还没完全敞开，亲密感明显偏弱。'
+                : (la.housing === '父母同住自建房' || lb.housing === '父母同住自建房'
+                  ? '和长辈住得近私密性不够，加上作息累，亲密生活容易敷衍冷淡。'
+                  : '熬夜跑班、压力大加上烟味或小矛盾，晚上各刷各的手机少了温存。')))),
+        rhythm: rhythm >= 75
+          ? '一个早起一个晚歇都能彼此体谅，日常陪伴舒心自然。'
+          : (rhythm >= 50
+            ? '大部分时候挺合拍，偶尔因生活小习惯互相嘟囔两句。'
+            : '作息节奏或年龄代沟拉大了距离，需要刻意留出共同话题。')
+      };
+
+      const order = Object.entries(dims).sort((x, y) => x[1] - y[1]);
+      const weakestKey = order[0][0];
+      const overall = Math.round((finances + dining + intimacy + rhythm) / 4);
+
+      return { overall, weakestKey, dims, labels, feedback, isAdult };
+    }
+
+    revisitCouple(marriageId, mode = 'phone') {
+      const m = this.state.marriages.find(x => x.id === marriageId);
+      if (!m) return { ok: false, msg: '未找到该夫妻档案' };
+      const ymKey = `${this.state.year}-${this.state.month}`;
+      if (m.lastRevisit === ymKey) {
+        return { ok: false, msg: '本月已回访过这对夫妻啦，下个月再来关心他们吧' };
+      }
+      const isVisit = mode === 'visit';
+      const cost = isVisit ? 30 : 0;
+      if (cost > 0 && this.state.money < cost) {
+        return { ok: false, msg: `资金不足 ¥${cost}，买不起回访果篮` };
+      }
+      if (cost > 0) {
+        this.state.money -= cost;
+        this.state.stats.totalExpense += cost;
+      }
+      m.lastRevisit = ymKey;
+      if (isVisit) {
+        m.satisfaction = clamp(m.satisfaction + 4, 0, 100);
+        if (m.forced) m.warmCount += 1;
+      }
+      const report = this.computeMarriageDimensions(m);
+      m.revisitHistory = m.revisitHistory || [];
+      m.revisitHistory.push({
+        date: this.getDateString(),
+        mode: isVisit ? '上门回访' : '电话回访',
+        overall: report.overall,
+        weakestKey: report.weakestKey,
+        dims: report.dims
+      });
+      if (m.revisitHistory.length > 12) m.revisitHistory.shift();
+
+      this.state.stats.revisitCount = (this.state.stats.revisitCount || 0) + 1;
+      if (this.state.stats.revisitCount >= 3) {
+        this.unlockAchievement('gold_revisit', '金牌回访顾问', '累计完成 3 次婚后多维回访，真正把售后做到街坊心坎里');
+      }
+      this.saveGame();
+      return {
+        ok: true,
+        marriage: m,
+        mode: isVisit ? 'visit' : 'phone',
+        report,
+        msg: isVisit
+          ? `拎着鲜果篮上门回访了${m.male.name}与${m.female.name}（-¥30，满意度+4），听到了不少掏心话！`
+          : `电话回访了${m.male.name}与${m.female.name}，记录下最新的婚后四维满意度！`
+      };
+    }
+
+    applyRevisitAdvice(marriageId, dimKey) {
+      const m = this.state.marriages.find(x => x.id === marriageId);
+      if (!m) return { ok: false, msg: '未找到该夫妻档案' };
+      const before = this.computeMarriageDimensions(m);
+      const isWeakest = before.weakestKey === dimKey;
+      m.revisitBoosts = m.revisitBoosts || {};
+      const addVal = isWeakest ? 14 : 9;
+      m.revisitBoosts[dimKey] = clamp((m.revisitBoosts[dimKey] || 0) + addVal, 0, 40);
+      const satGain = isWeakest ? 9 : 5;
+      m.satisfaction = clamp(m.satisfaction + satGain, 0, 100);
+      if (m.forced) {
+        m.warmCount += 1;
+        this.checkWarmUpInstant(m);
+      }
+      const adviceNames = {
+        finances: '共同记账理财与月度零花分配',
+        dining: '周末备菜与轮流下厨计划',
+        intimacy: '错峰留出二人独处时光与健康作息提醒',
+        rhythm: '协调作息与每周固定散步聊天夜'
+      };
+      this.changeReputation({ reliable: 2, conscience: 2 }, `回访调解「${before.labels[dimKey]}」见效`);
+      this.saveGame();
+      const after = this.computeMarriageDimensions(m);
+      return {
+        ok: true,
+        after,
+        isWeakest,
+        msg: `给出了「${adviceNames[dimKey] || '贴心建议'}」，${before.labels[dimKey]} +${addVal}，总体满意度 +${satGain}${isWeakest ? '（精准直击短板！）' : ''}！`
+      };
     }
 
     checkWarmUpInstant(m) {
