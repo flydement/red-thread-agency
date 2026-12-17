@@ -1554,6 +1554,17 @@ window.GAME_CONFIG = {
     { job: '私企高管',     fee: 520, minAge: 24, wealthBoost: true,  desc: '管理层高薪岗位，可显著改善家境' }
   ],
 
+  EDUCATION_TIERS: [
+    { edu: '小学', rank: 0, baseCost: 60,  desc: '基础文化程度' },
+    { edu: '初中', rank: 1, baseCost: 80,  desc: '九年义务教育' },
+    { edu: '高中', rank: 2, baseCost: 120, desc: '普通高中文凭' },
+    { edu: '中专', rank: 2, baseCost: 120, desc: '中等专业技能文凭' },
+    { edu: '大专', rank: 3, baseCost: 220, desc: '成人/全日制大专进修' },
+    { edu: '本科', rank: 4, baseCost: 380, desc: '本科学历（县城相亲硬通货）' },
+    { edu: '硕士', rank: 5, baseCost: 620, desc: '研究生学历，排面与谈吐俱佳' },
+    { edu: '博士', rank: 6, baseCost: 960, desc: '高层次学术人才，全县瞩目' }
+  ],
+
   ACTIVITIES: [
     { id: 'park_booth',   name: '周末相亲角摆摊', cost: 180,  reqLevel: 1, cooldownDays: 5, newCount: [2, 3], regFeeMult: 0.5, repGain: { prestige: 2, reliable: 1 }, desc: '带着红牌去江滨公园榕树下支摊，现场半价引流2~3位主动建档单身客。' },
     { id: 'youth_mixer',  name: '百花奶茶破冰局', cost: 680,  reqLevel: 2, cooldownDays: 10, newCount: [3, 4], repGain: { prestige: 5, success: 2 }, desc: '在小美冰室包场办桌游茶话会，吸引3~4位年轻会员且初始意愿高。' },

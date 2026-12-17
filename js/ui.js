@@ -2522,6 +2522,17 @@
                 <span style="padding:1px 6px;border-radius:99px;background:rgba(45,120,90,0.12);color:var(--accent-jade);font-weight:600;">${ch.job}（现职）</span>
               </div>
             ` : ''}
+            ${(Array.isArray(ch.educationHistory) && ch.educationHistory.length > 0) ? `
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 6px;font-size:11px;color:var(--text-muted);" data-edu-history="1">
+                <span>🎓 学历轨迹：</span>
+                ${ch.educationHistory.map(h => {
+                  const eName = typeof h === 'string' ? h : (h && h.edu ? h.edu : '');
+                  const tip = (h && typeof h === 'object') ? [h.date, h.reason].filter(Boolean).join(' · ') : '';
+                  return `<span style="padding:1px 6px;border-radius:99px;background:rgba(60,90,140,0.10);color:var(--text-main);" title="${this.escapeAttr(tip)}">${eName}</span><span style="opacity:0.6;">→</span>`;
+                }).join('')}
+                <span style="padding:1px 6px;border-radius:99px;background:rgba(45,120,90,0.12);color:var(--accent-jade);font-weight:600;">${ch.edu || '高中'}（现学历）</span>
+              </div>
+            ` : ''}
             <p class="item-desc" style="margin:0 0 6px;">
               外观：${ch.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境：${wObj.name}${ch.knownWealthSub && ch.wealthSub ? '（' + ch.wealthSub + '）' : ''} · 性格：${ch.knownMainTrait && tObj ? tObj.name : '待摸底'}
             </p>
@@ -2688,6 +2699,18 @@
                   </div>
                 ` : `<p class="item-desc" style="margin:0;">当前年龄段暂无其他可介绍的转行岗位。</p>`}
               </div>
+              <div style="padding-top:10px;margin-top:10px;border-top:1px dashed rgba(184,37,42,0.2);">
+                <p class="item-title" style="margin:0 0 6px;">🎓 付费更改 / 进修学历（当前：${ch.edu || '高中'}）</p>
+                <div class="profile-career-row">
+                  <select id="profileEduSelect" class="profile-career-select">
+                    ${(cfg.EDUCATION_TIERS || []).filter(t => t.edu !== (ch.edu || '高中')).map(t => {
+                      const c = window.GameEngine.getEducationChangeCost ? window.GameEngine.getEducationChangeCost(ch, t.edu) : t.baseCost;
+                      return `<option value="${this.escapeAttr(t.edu)}">${t.edu} (-¥${c}) · ${t.desc}</option>`;
+                    }).join('')}
+                  </select>
+                  <button type="button" class="btn-primary" id="btnProfileChangeEdu" style="white-space:nowrap;">🎓 付费更改学历</button>
+                </div>
+              </div>
             </div>
           `;
         })() : ''}
@@ -2779,6 +2802,33 @@
           if (res.ok) {
             this.toast(res.starred ? `★ 已将「${res.name}」设为星标重点跟进` : `已取消「${res.name}」星标`, 'gold');
             this.renderAll();
+            this.openCharacterProfileModal(ch.id);
+          }
+        });
+      }
+
+      const changeEduBtn = document.getElementById('btnProfileChangeEdu');
+      if (changeEduBtn) {
+        changeEduBtn.addEventListener('click', () => {
+          const sel = document.getElementById('profileEduSelect');
+          if (!sel || !sel.value) return;
+          const res = window.GameEngine.changeCharacterEducation(ch.id, sel.value, modalTargetOpts);
+          if (!res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          this.toast(res.msg, 'gold');
+          this.renderAll();
+          if (isMarried && marriedRec) {
+            this.openCharacterProfileModal(ch, {
+              isMarried: true,
+              marriageId: marriedRec.id,
+              role: marriedRole,
+              lastJobReaction: res.partnerReaction || null
+            });
+          } else {
             this.openCharacterProfileModal(ch.id);
           }
         });

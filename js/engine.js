@@ -2283,7 +2283,7 @@
       }
 
       // 职业学历契合度
-      const eduRank = { '初中': 1, '高中': 2, '中专': 2, '大专': 3, '本科': 4, '硕士': 5 };
+      const eduRank = { '小学': 0, '初中': 1, '高中': 2, '中专': 2, '大专': 3, '本科': 4, '硕士': 5, '博士': 6 };
       const eduDiff = Math.abs((eduRank[viewer.edu] || 3) - (eduRank[target.edu] || 3));
       surface += eduDiff === 0 ? 10 : (eduDiff === 1 ? 8 : 5);
 
@@ -2585,6 +2585,10 @@
             pills.push({ label: '对方介意婚史', tone: 'warn' });
           } else if ((male.preferFirstMarriage && fMar === 0) || (female.preferFirstMarriage && mMar === 0)) {
             pills.push({ label: '符合只找头婚', tone: 'good' });
+          }
+          const eduC = this.getEducationCompatibility(male.edu, female.edu);
+          if (eduC.gap === 0 || eduC.gap >= 2) {
+            pills.push({ label: `🎓 ${eduC.label} (${eduC.delta > 0 ? '+' : ''}${eduC.delta})`, tone: eduC.tone });
           }
           if (male.district && male.district === female.district) pills.push({ label: '同片区近缘', tone: 'good' });
           if (Math.abs(male.age - female.age) <= 4) pills.push({ label: '年龄登对', tone: 'good' });
@@ -2978,6 +2982,10 @@
       const ageGap = Math.abs((male.age || 28) - (female.age || 28));
       if (ageGap <= 5) score += 4;
       else if (ageGap >= 14) score -= 8;
+
+      // 学历契合度（学历相近有共同话题，差距过大易生观念分歧）
+      const eduComp = this.getEducationCompatibility(male.edu, female.edu);
+      score += eduComp.delta;
 
       // 婚前未解心事扣减长期契合度
       const unrevCount = [male, female].filter(p => p && p.hiddenTrait && p.hiddenTrait !== 'none' && !p.unlockedHidden).length;
@@ -3918,6 +3926,149 @@
       this.saveGame();
       this.emit('job_referred', { char: ch, oldJob, newJob: item.job, fee, isMarried, partnerReaction });
       return { ok: true, msg, char: ch, oldJob, newJob: item.job, fee, partnerReaction };
+    }
+
+    getEducationRank(edu) {
+      const tiers = (window.GAME_CONFIG && window.GAME_CONFIG.EDUCATION_TIERS) || [];
+      const found = tiers.find(t => t.edu === edu);
+      if (found) return found.rank;
+      const fallback = { '小学': 0, '初中': 1, '高中': 2, '中专': 2, '大专': 3, '本科': 4, '硕士': 5, '博士': 6 };
+      return typeof fallback[edu] === 'number' ? fallback[edu] : 2;
+    }
+
+    getEducationCompatibility(eduA, eduB) {
+      const rA = this.getEducationRank(eduA);
+      const rB = this.getEducationRank(eduB);
+      const gap = Math.abs(rA - rB);
+      if (gap === 0) return { gap, delta: 6, label: '学历相近·共同话题多', tone: 'good' };
+      if (gap === 1) return { gap, delta: 2, label: '学历相仿·交流顺畅', tone: 'good' };
+      if (gap === 2) return { gap, delta: -4, label: '学历有差·偶有分歧', tone: 'warn' };
+      return { gap, delta: -9, label: '学历差距大·观念易分歧', tone: 'warn' };
+    }
+
+    getEducationChangeCost(ch, targetEdu) {
+      const tiers = window.GAME_CONFIG.EDUCATION_TIERS || [];
+      const curObj = tiers.find(t => t.edu === (ch && ch.edu)) || { rank: 2 };
+      const tgtObj = tiers.find(t => t.edu === targetEdu);
+      if (!tgtObj) return 0;
+      if (tgtObj.rank > curObj.rank) return tgtObj.baseCost;
+      return 60; // 平级/调整建档工本费
+    }
+
+    changeCharacterEducation(charId, newEdu, opts = {}) {
+      const tiers = window.GAME_CONFIG.EDUCATION_TIERS || [];
+      const tgtObj = tiers.find(t => t.edu === newEdu);
+      if (!tgtObj) return { ok: false, msg: '未找到该学历档位' };
+
+      const target = this.findCharacterTarget(charId, opts);
+      if (!target || !target.char) return { ok: false, msg: '未找到该人物档案' };
+      const ch = target.char;
+      const isMarried = target.isMarried;
+      const marriage = target.marriage;
+      const role = target.role;
+
+      const oldEdu = ch.edu || '高中';
+      if (oldEdu === newEdu) {
+        return { ok: false, msg: `${ch.name} 当前已经是「${newEdu}」学历啦` };
+      }
+
+      const curObj = tiers.find(t => t.edu === oldEdu) || { rank: 2 };
+      const cost = this.getEducationChangeCost(ch, newEdu);
+      if (this.state.money < cost) {
+        return { ok: false, msg: `现金不足，为 ${ch.name} 办理「${newEdu}」学历进修/变更需要 ¥${cost}` };
+      }
+
+      this.state.money -= cost;
+      this.state.stats.totalExpense += cost;
+
+      if (!Array.isArray(ch.educationHistory)) ch.educationHistory = [];
+      const last = ch.educationHistory[ch.educationHistory.length - 1];
+      const lastEdu = last ? (typeof last === 'string' ? last : last.edu) : null;
+      const isUpgrade = tgtObj.rank > curObj.rank;
+      if (lastEdu !== oldEdu) {
+        ch.educationHistory.push({
+          edu: oldEdu,
+          to: newEdu,
+          date: this.getDateString ? this.getDateString() : '',
+          reason: isUpgrade ? '学历进修提升' : '学历资料变更'
+        });
+        if (ch.educationHistory.length > 10) ch.educationHistory = ch.educationHistory.slice(-10);
+      }
+
+      ch.edu = newEdu;
+      if (isUpgrade) {
+        const gain = tgtObj.rank >= 5 ? 14 : (tgtObj.rank >= 4 ? 10 : 7);
+        ch.trust = clamp((ch.trust || 50) + gain, 0, 100);
+        ch.willingness = clamp((ch.willingness || 60) + Math.round(gain * 0.8), 0, 100);
+        ch.patience = clamp((ch.patience || 60) + 6, 0, 100);
+        ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + (tgtObj.rank >= 4 ? 2 : 1), 0, 12);
+        if (tgtObj.rank >= 4) {
+          this.changeReputation({ prestige: tgtObj.rank >= 5 ? 2 : 1 }, `协助${ch.name}完成「${newEdu}」学历深造`);
+        }
+      }
+
+      let partnerReaction = null;
+      if (isMarried && marriage) {
+        const selfKey = role === 'male' ? 'male' : 'female';
+        const otherKey = selfKey === 'male' ? 'female' : 'male';
+        const partner = marriage[otherKey];
+        if (partner) {
+          const isSameSex = Boolean(marriage.male && marriage.female && marriage.male.gender === marriage.female.gender);
+          const partnerTitle = isSameSex ? '伴侣' : (partner.gender === 'M' ? '丈夫' : '妻子');
+          let patDelta = 0, selfPatDelta = 0, satDelta = 0, compatDelta = 0, tier = 'steady', line = '';
+          if (isUpgrade && tgtObj.rank >= 4) {
+            tier = 'prestigious';
+            patDelta = tgtObj.rank >= 5 ? 10 : 8;
+            selfPatDelta = 6;
+            satDelta = tgtObj.rank >= 5 ? 8 : 6;
+            compatDelta = 3;
+            line = `${partnerTitle}${partner.name}满脸骄傲地拍拍你：「拿下${newEdu}文凭太不容易了，咱家以后更有底气和奔头！」`;
+          } else if (isUpgrade) {
+            tier = 'steady';
+            patDelta = 4;
+            selfPatDelta = 4;
+            satDelta = 3;
+            compatDelta = 1;
+            line = `${partnerTitle}${partner.name}笑着鼓励：「肯花心思提升到${newEdu}，这份上进心真让人佩服！」`;
+          } else {
+            tier = 'steady';
+            patDelta = 1;
+            selfPatDelta = 0;
+            satDelta = 1;
+            compatDelta = 0;
+            line = `${partnerTitle}${partner.name}温和回应：「学历高低都是身外物，咱两口子踏实把日子过好最重要。」`;
+          }
+          const sp = this.ensureMarriagePatience ? this.ensureMarriagePatience(marriage) : null;
+          if (sp) {
+            sp[otherKey] = clamp((sp[otherKey] || 70) + patDelta, 0, 100);
+            sp[selfKey] = clamp((sp[selfKey] || 70) + selfPatDelta, 0, 100);
+          }
+          const oldEduComp = this.getEducationCompatibility(oldEdu, partner.edu);
+          const newEduComp = this.getEducationCompatibility(newEdu, partner.edu);
+          const eduCompDelta = newEduComp.delta - oldEduComp.delta;
+          const totalCompDelta = compatDelta + eduCompDelta;
+          const curComp = (typeof marriage.compatibility === 'number' && !Number.isNaN(marriage.compatibility))
+            ? marriage.compatibility
+            : this.computeInitialCompatibility(marriage.male, marriage.female, null, Boolean(marriage.forced));
+          marriage.compatibility = clamp(curComp + totalCompDelta, 5, 100);
+          marriage.satisfaction = clamp((marriage.satisfaction || 60) + satDelta, 0, 100);
+          marriage.compatibilityBonus = clamp((marriage.compatibilityBonus || 0) + compatDelta, -20, 25);
+          if (isUpgrade && marriage.spouseGrievance) marriage.spouseGrievance[otherKey] = '';
+          const compSign = totalCompDelta >= 0 ? '+' : '';
+          const deltaText = `${partnerTitle}忍耐+${patDelta} / 满意+${satDelta}${totalCompDelta !== 0 ? ' / 契合' + compSign + totalCompDelta : ''}`;
+          const summary = `${line}（${deltaText}）`;
+          if (this.addEventLog) {
+            this.addEventLog('学历进修', `${ch.name}学历变更「${oldEdu} → ${newEdu}」→ ${summary}`, isUpgrade ? 'twist' : 'general');
+          }
+          partnerReaction = { tier, partnerName: partner.name, partnerTitle, patDelta, satDelta, compatDelta: totalCompDelta, eduCompDelta, summary, line };
+        }
+      }
+
+      const msg = `已为 ${ch.name} 变更学历「${oldEdu} → ${newEdu}」（扣费 -¥${cost}）${partnerReaction ? '｜伴侣反应：' + partnerReaction.summary : (isUpgrade ? '，信任与相亲竞争力提升！' : '！')}`;
+      this.addHandbook('学历进修', msg);
+      this.saveGame();
+      this.emit('education_changed', { char: ch, oldEdu, newEdu, cost, isMarried, partnerReaction });
+      return { ok: true, msg, char: ch, oldEdu, newEdu, cost, partnerReaction };
     }
 
     archiveMarriage(marriageId) {
