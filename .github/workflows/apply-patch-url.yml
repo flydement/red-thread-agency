@@ -34,7 +34,7 @@ jobs:
           RAW_URL: ${{ inputs.patch_url }}
         run: |
           set -e
-          URL="$RAW_URL"
+          URL=$(printf '%s' "$RAW_URL" | tr -d '\r\n\t ')
           if echo "$URL" | grep -qE "drive\.google\.com/file/d/"; then
             FID=$(echo "$URL" | sed -n 's|.*/file/d/\([^/]*\).*|\1|p')
             URL="https://drive.google.com/uc?export=download&id=${FID}"
