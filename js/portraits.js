@@ -15,6 +15,8 @@
     f_refined_snob:    'assets/portraits/f_refined_snob.jpg',
     f_night_glam:      'assets/portraits/f_night_glam.jpg',
     f_night_allure:    'assets/portraits/f_night_allure.jpg',
+    f_summer_breeze:   'assets/portraits/f_summer_breeze.jpg',
+    f_summer_chic:     'assets/portraits/f_summer_chic.jpg',
     f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
     f_cool_teacher:    'assets/portraits/f_cool_teacher.jpg',
     f_sweet_baker:     'assets/portraits/f_sweet_baker.jpg',
@@ -31,6 +33,9 @@
     m_honest_tech:     'assets/portraits/m_honest_tech.jpg',
     m_tough_boss:      'assets/portraits/m_tough_boss.jpg',
     m_charm_sales:     'assets/portraits/m_charm_sales.jpg',
+    m_handsome_casual: 'assets/portraits/m_handsome_casual.jpg',
+    m_handsome_charm:  'assets/portraits/m_handsome_charm.jpg',
+    m_sporty_handsome: 'assets/portraits/m_sporty_handsome.jpg',
     m_bookish_civil:   'assets/portraits/m_bookish_civil.jpg',
     m_artist_glasses:  'assets/portraits/m_artist_glasses.jpg',
     m_sunny_founder:   'assets/portraits/m_sunny_founder.jpg',
@@ -44,6 +49,44 @@
 
   // 部分母版自带原生眼镜，避免重复叠加镜框
   const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_artist_glasses', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty']);
+
+  // 29套写实母版精确眼部锚点标定（基于 360x480 规范画布，彻底解决眼镜上下/左右偏移与比例失调）
+  const TEMPLATE_EYE_CALIBRATION = {
+    f_artist_gentle:   { cx: 180, eyeY: 158, eyeSpan: 52 },
+    f_auntie_market:   { cx: 176, eyeY: 141, eyeSpan: 48 },
+    f_career_thirty:   { cx: 184, eyeY: 145, eyeSpan: 52 },
+    f_cool_teacher:    { cx: 175, eyeY: 145, eyeSpan: 52 },
+    f_elder_sixty:     { cx: 186, eyeY: 115, eyeSpan: 40 },
+    f_gentle_nurse:    { cx: 179, eyeY: 158, eyeSpan: 52 },
+    f_mature_forty:    { cx: 182, eyeY: 141, eyeSpan: 50 },
+    f_night_allure:    { cx: 171, eyeY: 135, eyeSpan: 48 },
+    f_night_glam:      { cx: 173, eyeY: 135, eyeSpan: 48 },
+    f_plain_honest:    { cx: 179, eyeY: 149, eyeSpan: 50 },
+    f_refined_snob:    { cx: 171, eyeY: 135, eyeSpan: 48 },
+    f_senior_warm:     { cx: 172, eyeY: 115, eyeSpan: 38 },
+    f_sport_youth:     { cx: 180, eyeY: 149, eyeSpan: 50 },
+    f_summer_breeze:   { cx: 177, eyeY: 160, eyeSpan: 54 },
+    f_summer_chic:     { cx: 171, eyeY: 135, eyeSpan: 48 },
+    f_sweet_baker:     { cx: 177, eyeY: 160, eyeSpan: 54 },
+    f_teen_fresh:      { cx: 182, eyeY: 160, eyeSpan: 54 },
+    m_artist_glasses:  { cx: 169, eyeY: 113, eyeSpan: 46 },
+    m_bookish_civil:   { cx: 169, eyeY: 113, eyeSpan: 46 },
+    m_charm_sales:     { cx: 179, eyeY: 138, eyeSpan: 48 },
+    m_handsome_casual: { cx: 179, eyeY: 138, eyeSpan: 48 },
+    m_handsome_charm:  { cx: 179, eyeY: 132, eyeSpan: 44 },
+    m_sporty_handsome: { cx: 179, eyeY: 132, eyeSpan: 44 },
+    m_chubby_merchant: { cx: 179, eyeY: 133, eyeSpan: 50 },
+    m_elder_sixty:     { cx: 173, eyeY: 117, eyeSpan: 48 },
+    m_honest_tech:     { cx: 179, eyeY: 141, eyeSpan: 44 },
+    m_mature_forty:    { cx: 180, eyeY: 160, eyeSpan: 44 },
+    m_rugged_worker:   { cx: 180, eyeY: 141, eyeSpan: 44 },
+    m_senior_scholar:  { cx: 186, eyeY: 117, eyeSpan: 48 },
+    m_sport_coach:     { cx: 179, eyeY: 132, eyeSpan: 44 },
+    m_steady_thirty:   { cx: 180, eyeY: 132, eyeSpan: 44 },
+    m_sunny_founder:   { cx: 179, eyeY: 132, eyeSpan: 44 },
+    m_teen_campus:     { cx: 190, eyeY: 113, eyeSpan: 46 },
+    m_tough_boss:      { cx: 179, eyeY: 160, eyeSpan: 44 }
+  };
 
   // 8 套写实县城服饰变色调色盘（保留布料明暗褶皱，仅平滑迁移色相与饱和度）
   const WARDROBE_PALETTES = [
@@ -216,9 +259,11 @@
       }
     }
 
-    const faceCX = skinCount > 80 ? Math.round(skinSumX / skinCount) : Math.round(CW * 0.5);
+    const cal = TEMPLATE_EYE_CALIBRATION[key];
+    const faceCX = cal ? cal.cx : (skinCount > 80 ? Math.round(skinSumX / skinCount) : Math.round(CW * 0.5));
     const faceCY = skinCount > 80 ? Math.round(skinSumY / skinCount) : Math.round(CH * 0.29);
-    const eyeY = Math.round(headTopY + (faceCY - headTopY) * 0.86);
+    const eyeY = cal ? cal.eyeY : Math.round(headTopY + (faceCY - headTopY) * 0.86);
+    const eyeSpan = cal ? cal.eyeSpan : 48;
     const earY = eyeY + 14;
 
     // 测量发际左右边界与耳垂位置
@@ -238,7 +283,7 @@
       height: CH,
       rgba: data,
       bgMask,
-      anchors: { headTopY, faceCX, faceCY, eyeY, earY, hairLeftX, hairRightX, collarY }
+      anchors: { headTopY, faceCX, faceCY, eyeY, eyeSpan, earY, hairLeftX, hairRightX, collarY }
     };
   }
 
@@ -271,7 +316,7 @@
       if (char.id === 'c_linxiaowei') base.templateId = 'f_refined_snob';
       else if (char.id === 'c_suqing') base.templateId = 'f_gentle_nurse';
       else if (char.id === 'c_xumanli') base.templateId = 'f_cool_teacher';
-      else if (char.id === 'c_tangtang') base.templateId = 'f_sweet_baker';
+      else if (char.id === 'c_tangtang') base.templateId = (seed % 2 === 0) ? 'f_summer_breeze' : 'f_sweet_baker';
       else if (char.id === 'c_hexiuying') base.templateId = 'f_senior_warm';
       else if (char.id === 'npc_chen') base.templateId = 'f_auntie_market';
       else if (char.id === 'npc_wang') { base.templateId = 'f_auntie_market'; base.wardrobeIdx = 1; }
@@ -304,7 +349,7 @@
         } else {
           const wantsYoungLook = Boolean(char.useYoungPortrait || tags.includes('保养好') || tags.includes('显年轻'));
           if (age >= 40 && wantsYoungLook) {
-          base.templateId = ['f_refined_snob', 'f_night_glam', 'f_cool_teacher', 'f_career_thirty', 'f_gentle_nurse', 'f_artist_gentle'][seed % 6];
+          base.templateId = ['f_summer_breeze', 'f_summer_chic', 'f_refined_snob', 'f_night_glam', 'f_cool_teacher', 'f_career_thirty', 'f_gentle_nurse', 'f_artist_gentle'][seed % 8];
         } else if (age >= 50) {
           base.templateId = (seed % 2 === 0) ? 'f_senior_warm' : 'f_mature_forty';
         } else if (age >= 40) {
@@ -313,20 +358,20 @@
           if (style === 'cool' || trait === 'independent' || style === 'bookish' || style === 'artsy') {
             base.templateId = (seed % 2 === 0) ? 'f_career_thirty' : 'f_cool_teacher';
           } else if (app === 4 || trait === 'snob' || style === 'luxe' || style === 'refined' || style === 'glam') {
-            base.templateId = (seed % 2 === 0) ? 'f_refined_snob' : 'f_career_thirty';
+            base.templateId = ['f_summer_chic', 'f_refined_snob', 'f_career_thirty'][seed % 3];
           } else {
             base.templateId = ['f_career_thirty', 'f_gentle_nurse', 'f_cool_teacher', 'f_plain_honest'][seed % 4];
           }
         } else if (age <= 20) {
-          base.templateId = (seed % 3 === 0) ? 'f_sweet_baker' : 'f_teen_fresh';
+          base.templateId = ['f_summer_breeze', 'f_teen_fresh', 'f_sweet_baker'][seed % 3];
         } else {
           if (app === 1) base.templateId = 'f_plain_honest';
           else if (app === 4 || trait === 'snob' || style === 'luxe' || style === 'refined' || style === 'glam') {
-            base.templateId = ['f_refined_snob', 'f_night_glam', 'f_cool_teacher'][seed % 3];
+            base.templateId = ['f_summer_chic', 'f_summer_breeze', 'f_refined_snob', 'f_night_glam', 'f_cool_teacher'][seed % 5];
           } else if (style === 'sweet' || trait === 'romantic' || age <= 25) {
             base.templateId = 'f_sweet_baker';
           } else {
-            base.templateId = ['f_gentle_nurse', 'f_artist_gentle', 'f_sport_youth', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob', 'f_night_glam'][seed % 7];
+            base.templateId = ['f_summer_breeze', 'f_summer_chic', 'f_gentle_nurse', 'f_artist_gentle', 'f_sport_youth', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob', 'f_night_glam'][seed % 9];
           }
         }
         }
@@ -339,18 +384,18 @@
           base.templateId = ['m_mature_forty', 'm_tough_boss', 'm_chubby_merchant'][seed % 3];
         } else if (age >= 30) {
           if (app === 1 || style === 'rustic') base.templateId = (seed % 2 === 0) ? 'm_chubby_merchant' : 'm_steady_thirty';
-          else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') base.templateId = 'm_charm_sales';
+          else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_charm_sales'][seed % 3];
           else if (style === 'tough' || trait === 'fiery') base.templateId = 'm_tough_boss';
-          else base.templateId = ['m_steady_thirty', 'm_honest_tech', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach'][seed % 6];
+          else base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_sporty_handsome', 'm_steady_thirty', 'm_honest_tech', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach'][seed % 9];
         } else if (age <= 20) {
-          base.templateId = (seed % 3 === 0) ? 'm_sunny_founder' : 'm_teen_campus';
+          base.templateId = ['m_sporty_handsome', 'm_sunny_founder', 'm_teen_campus'][seed % 3];
         } else {
           if (app === 1 || style === 'rustic') base.templateId = 'm_chubby_merchant';
-          else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') base.templateId = 'm_charm_sales';
+          else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_charm_sales'][seed % 3];
           else if (style === 'tough' || trait === 'fiery') base.templateId = 'm_tough_boss';
           else if (style === 'bookish' || trait === 'mama') base.templateId = 'm_bookish_civil';
-          else if (trait === 'ambitious' || style === 'sunny') base.templateId = 'm_sunny_founder';
-          else base.templateId = ['m_honest_tech', 'm_rugged_worker', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach', 'm_chubby_merchant'][seed % 7];
+          else if (trait === 'ambitious' || style === 'sunny') base.templateId = ['m_handsome_charm', 'm_sporty_handsome', 'm_sunny_founder'][seed % 3];
+          else base.templateId = ['m_handsome_casual', 'm_handsome_charm', 'm_sporty_handsome', 'm_honest_tech', 'm_rugged_worker', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach', 'm_chubby_merchant'][seed % 10];
         }
       }
     }
@@ -468,7 +513,7 @@
   function drawRealisticAccessories(ctx, look, anchors, char) {
     const acc = look.acc;
     if (!acc || acc === 'none') return;
-    if ((acc === 'glasses_gold' || acc === 'glasses_black') && NATIVE_GLASSES_TEMPLATES.has(look.templateId)) {
+    if ((acc === 'glasses_gold' || acc === 'glasses_black' || acc === 'glasses_round') && NATIVE_GLASSES_TEMPLATES.has(look.templateId)) {
       return;
     }
 
@@ -541,19 +586,32 @@
         ctx.fill();
       });
     } else if (acc === 'glasses_gold' || acc === 'glasses_black') {
-      const ey = anchors.eyeY - 1;
+      const ey = anchors.eyeY;
+      const span = anchors.eyeSpan || 48;
+      const hs = span / 2;
+      const lw = Math.round(span * 0.60);
+      const lh = Math.round(span * 0.42);
+      const halfLw = lw / 2;
+      const halfLh = lh / 2;
       const isGold = acc === 'glasses_gold';
-      ctx.strokeStyle = isGold ? 'rgba(196, 154, 72, 0.92)' : 'rgba(38, 36, 40, 0.88)';
-      ctx.lineWidth = isGold ? 1.8 : 2.4;
+      ctx.strokeStyle = isGold ? 'rgba(196, 154, 72, 0.94)' : 'rgba(38, 36, 40, 0.90)';
+      ctx.lineWidth = isGold ? 1.8 : 2.3;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.beginPath();
-      ctx.roundRect(cx - 38, ey - 11, 30, 21, 6);
-      ctx.roundRect(cx + 8, ey - 11, 30, 21, 6);
+      ctx.roundRect(cx - hs - halfLw, ey - halfLh, lw, lh, 5);
+      ctx.roundRect(cx + hs - halfLw, ey - halfLh, lw, lh, 5);
       ctx.fill();
       ctx.stroke();
+      // 鼻梁与镜腿
+      const bridgeL = cx - hs + halfLw;
+      const bridgeR = cx + hs - halfLw;
       ctx.beginPath();
-      ctx.moveTo(cx - 8, ey - 2);
-      ctx.quadraticCurveTo(cx, ey - 5, cx + 8, ey - 2);
+      ctx.moveTo(bridgeL, ey - 1);
+      ctx.quadraticCurveTo(cx, ey - 4, bridgeR, ey - 1);
+      ctx.moveTo(cx - hs - halfLw, ey - 2);
+      ctx.lineTo(cx - hs - halfLw - Math.round(span * 0.14), ey - 4);
+      ctx.moveTo(cx + hs + halfLw, ey - 2);
+      ctx.lineTo(cx + hs + halfLw + Math.round(span * 0.14), ey - 4);
       ctx.stroke();
     } else if (acc === 'gold_chain') {
       const ny = anchors.collarY + 8;
@@ -601,18 +659,25 @@
       ctx.arc(cx, ny + 48, 8, 0, Math.PI * 2);
       ctx.fill();
     } else if (acc === 'glasses_round' && !NATIVE_GLASSES_TEMPLATES.has(look.templateId)) {
-      const ey = anchors.eyeY - 1;
-      ctx.strokeStyle = 'rgba(130, 96, 56, 0.90)';
+      const ey = anchors.eyeY;
+      const span = anchors.eyeSpan || 48;
+      const hs = span / 2;
+      const rad = Math.round(span * 0.27);
+      ctx.strokeStyle = 'rgba(130, 96, 56, 0.92)';
       ctx.lineWidth = 1.9;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.beginPath();
-      ctx.arc(cx - 23, ey, 13, 0, Math.PI * 2);
-      ctx.arc(cx + 23, ey, 13, 0, Math.PI * 2);
+      ctx.arc(cx - hs, ey, rad, 0, Math.PI * 2);
+      ctx.arc(cx + hs, ey, rad, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(cx - 10, ey - 1);
-      ctx.quadraticCurveTo(cx, ey - 5, cx + 10, ey - 1);
+      ctx.moveTo(cx - hs + rad, ey - 1);
+      ctx.quadraticCurveTo(cx, ey - 4, cx + hs - rad, ey - 1);
+      ctx.moveTo(cx - hs - rad, ey - 1);
+      ctx.lineTo(cx - hs - rad - Math.round(span * 0.14), ey - 3);
+      ctx.moveTo(cx + hs + rad, ey - 1);
+      ctx.lineTo(cx + hs + rad + Math.round(span * 0.14), ey - 3);
       ctx.stroke();
     } else if (acc === 'ribbon_bow') {
       const px = hairSideX + 12;

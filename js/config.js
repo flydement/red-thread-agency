@@ -1039,6 +1039,17 @@ window.GAME_CONFIG = {
     { id: 'planner',      name: '活动策划小陈', salary: 3200, hireCost: 1800, reqShop: 3, desc: '举办专场联谊活动费用立减25%，引流人数与排面提升。' }
   ],
 
+  SHOP_PROPS: [
+    { id: 'prop_skincare',    name: '精致护肤礼盒',   cost: 160, icon: '✨', desc: '赋予「保养好」魅力标签，显著提升相亲眼缘与婚后亲密回访评分。' },
+    { id: 'prop_youth_style', name: '青春穿搭顾问券', cost: 220, icon: '👗', desc: '赋予「显年轻」标签；对40~58岁女性使用还能解锁年轻立绘焕新！' },
+    { id: 'prop_finance',     name: '理财规划体验卡', cost: 260, icon: '💰', desc: '改善存款状态并提升家境/赋予「有钱」标签，大幅提升婚后经济稳定度。' },
+    { id: 'prop_cooking',     name: '家常私房菜体验课', cost: 120, icon: '🍲', desc: '将生活习惯提升为「爱做饭收拾」，显著提升眼缘与婚后餐饮维度。' },
+    { id: 'prop_comm',        name: '温柔沟通小册子', cost: 100, icon: '📖', desc: '立刻提升耐心 +20、信任 +15、相亲意愿 +12，拉近红娘与会员距离。' },
+    { id: 'prop_tea_habit',   name: '作息调理香茶包', cost: 140, icon: '🍵', desc: '改善熬夜/抽烟作息为「早睡晨练」或「不抽烟不喝酒」，消除作息摩擦。' },
+    { id: 'prop_career_ref',  name: '体面转行推荐信', cost: 280, icon: '📜', desc: '专为无业游民/失足妇女定制：体面协助转行正当职业，信任与良心口碑大涨。' },
+    { id: 'prop_pet_pass',    name: '萌宠陪伴体验券', cost: 150, icon: '🐾', desc: '增添「喜欢养猫狗」同好与情绪价值，提升耐心 +10、信任 +10 与眼缘。' }
+  ],
+
   ACTIVITIES: [
     { id: 'park_booth',   name: '周末相亲角摆摊', cost: 180,  reqLevel: 1, cooldownDays: 5, newCount: [2, 3], regFeeMult: 0.5, repGain: { prestige: 2, reliable: 1 }, desc: '带着红牌去江滨公园榕树下支摊，现场半价引流2~3位主动建档单身客。' },
     { id: 'youth_mixer',  name: '百花奶茶破冰局', cost: 680,  reqLevel: 2, cooldownDays: 10, newCount: [3, 4], repGain: { prestige: 5, success: 2 }, desc: '在小美冰室包场办桌游茶话会，吸引3~4位年轻会员且初始意愿高。' },

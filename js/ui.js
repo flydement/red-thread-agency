@@ -264,6 +264,9 @@
       const styleObj = cfg.STYLE_TAGS.find(st => st.id === char.styleTag);
       const wealthObj = cfg.WEALTH_TIERS[char.wealthTier];
       ptBox.innerHTML = window.PortraitEngine.renderPortraitSVG(char);
+      ptBox.classList.add('clickable-avatar');
+      ptBox.title = '点击头像查看完整资料';
+      ptBox.onclick = () => this.openCharacterProfileModal(char);
 
       // 2. 自家门面上门客接待
       if (ent.type === 'walkin') {
@@ -568,7 +571,7 @@
             <select class="polaroid-select" id="${isMale ? 'selectMalePin' : 'selectFemalePin'}" aria-label="${isMale ? '选择男方会员' : '选择女方会员'}">
               ${list.map(p => `<option value="${p.id}" ${p.id === person.id ? 'selected' : ''}>${p.name} (${p.age}岁·${p.job})</option>`).join('')}
             </select>
-            <div class="polaroid-art" data-open-tea="${person.id}" title="点击立绘找TA喝茶深聊心事" style="cursor:pointer">
+            <div class="polaroid-art clickable-avatar" data-profile-id="${person.id}" title="点击头像查看完整资料与使用道具">
               ${window.PortraitEngine.renderPortraitSVG(person, { mood: view.mood, ignoreDivorce: true })}
             </div>
             <div class="polaroid-verdict ${vClass}">
@@ -576,8 +579,9 @@
               <span>${pair.insightLevel === 'fuzzy' ? '~' : view.total + '分'}</span>
             </div>
             <p class="polaroid-thought">「${view.thought}」</p>
-            <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;">
-              家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '心事未解(?)'}
+            <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;">
+              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '心事未解(?)'}</span>
+              <button type="button" class="btn-subtle" style="font-size:11px;padding:2px 6px;" data-open-tea="${person.id}">喝茶</button>
             </div>
           </div>
         `;
@@ -676,6 +680,12 @@
         window.AudioSys.play('thread');
         s.selectedFemaleId = e.target.value;
         this.renderMatchboard();
+      });
+
+      pane.querySelectorAll('[data-profile-id]').forEach((el) => {
+        el.addEventListener('click', () => {
+          this.openCharacterProfileModal(el.dataset.profileId);
+        });
       });
 
       pane.querySelectorAll('[data-open-tea], [data-tea-btn]').forEach((el) => {
@@ -793,7 +803,7 @@
           <div style="margin-bottom:16px;">
             ${sceneEnts.map((e) => `
               <div class="dossier-row">
-                <div class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(e.char, { mode: 'avatar' })}</div>
+                <div class="avatar-thumb clickable-avatar" data-profile-entity="${e.id}" title="点击头像查看资料">${window.PortraitEngine.renderPortraitSVG(e.char, { mode: 'avatar' })}</div>
                 <div class="item-main">
                   <p class="item-title">${e.name}</p>
                   <p class="item-desc">${e.badge || '点击走近搭话'}</p>
@@ -825,10 +835,12 @@
             const hObj = cfg.HIDDEN_TRAITS.find(h => h.id === m.hiddenTrait);
             return `
               <div class="dossier-row">
-                <div class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(m, { mode: 'avatar' })}</div>
+                <div class="avatar-thumb clickable-avatar" data-profile-id="${m.id}" title="点击头像查看资料与使用道具">${window.PortraitEngine.renderPortraitSVG(m, { mode: 'avatar' })}</div>
                 <div class="item-main">
                   <p class="item-title">
-                    ${m.name} · ${m.gender === 'F' ? '女' : '男'} · ${m.age}岁 (${m.marital})${m.divorcedReturn ? ' · 离婚归来' : ''}${m.needsVerify ? ' · 待核验' : ''}${m.needsParentConfirm ? ' · 父母代报' : ''}
+                    ${m.name} · ${m.gender === 'F' ? '女' : '男'} · ${m.age}岁
+                    <span class="marriage-badge ${(m.marriageCount || 0) === 0 ? 'is-unmarried' : ''}">${window.GameEngine.formatMarriageCount(m, false)}</span>
+                    ${m.divorcedReturn ? ' · 离婚归来' : ''}${m.needsVerify ? ' · 待核验' : ''}${m.needsParentConfirm ? ' · 父母代报' : ''}
                   </p>
                   <p class="item-desc">
                     ${m.job} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
@@ -846,6 +858,19 @@
           }).join('')}
         </div>
       `;
+
+      pane.querySelectorAll('[data-profile-id]').forEach((el) => {
+        el.addEventListener('click', () => {
+          this.openCharacterProfileModal(el.dataset.profileId);
+        });
+      });
+
+      pane.querySelectorAll('[data-profile-entity]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const ent = (this.world?.entities || []).find(e => e.id === el.dataset.profileEntity);
+          if (ent && ent.char) this.openCharacterProfileModal(ent.char);
+        });
+      });
 
       pane.querySelectorAll('[data-df]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -905,21 +930,29 @@
           ${this.renderBarRow('县城排面 (权重10%)', r.prestige, 100, 'gold')}
         </div>
 
-        <h2 class="section-heading">婚后满意度跟踪墙 (${s.marriages.length} 对)</h2>
+        <h2 class="section-heading">婚后满意度跟踪墙 (${s.marriages.length} 对在访${(s.archivedStats && s.archivedStats.count > 0) ? ' · 已归档 ' + s.archivedStats.count + ' 户' : ''})</h2>
+        ${(s.archivedStats && s.archivedStats.count > 0) ? `
+          <div class="archived-summary-bar">
+            <span><strong>📦 已归档统计：</strong>共封存 <strong>${s.archivedStats.count}</strong> 户家庭 · 历史平均满意度 <strong>${Math.round(s.archivedStats.totalSatisfactionSum / s.archivedStats.count)}/100</strong>${s.archivedStats.warmedCount ? ' · 成功捂热 ' + s.archivedStats.warmedCount + ' 户' : ''}${s.archivedStats.sameSexCount ? ' · 同性良缘 ' + s.archivedStats.sameSexCount + ' 户' : ''}</span>
+            <span style="font-size:11px;color:var(--text-muted);">已归档家庭仅保留统计，不再开放详情查看</span>
+          </div>
+        ` : ''}
         ${s.marriages.length === 0 ? `
-          <p class="advice-line">暂未有已领证夫妻。成单后夫妻会进入此处按月结算满意度；若是动用道具「勉强成婚」的夫妻，记得常安排小聚与真心话调解把日子捂热，否则满意度归零会双双离婚找上门退赔1.5倍谢媒费！</p>
+          <p class="advice-line">暂未有在访已婚夫妻。成单后夫妻会进入此处按月结算满意度；若是动用道具「勉强成婚」的夫妻，记得常安排小聚与真心话调解把日子捂热，否则满意度归零会双双离婚找上门退赔1.5倍谢媒费！</p>
         ` : s.marriages.map((m) => {
           const statusLabel = m.forced
             ? `勉强凑对（捂热进度 ${m.warmCount}/3，需满65转真感情）`
             : (m.warmedSuccess ? '已捂热为真感情' : '两情相悦稳定婚姻');
+          const mBadge = window.GameEngine.getMarriageCountShort(m.male, true);
+          const fBadge = window.GameEngine.getMarriageCountShort(m.female, true);
           return `
             <div style="padding:12px 0;border-bottom:1px solid var(--border-ink);">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
                 <div style="display:flex;align-items:center;gap:8px;">
-                  <div class="avatar-thumb" style="width:46px;height:46px;">${window.PortraitEngine.renderPortraitSVG(m.male, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
-                  <div class="avatar-thumb" style="width:46px;height:46px;">${window.PortraitEngine.renderPortraitSVG(m.female, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                  <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;" data-profile-married="${m.id}:male" title="点击查看 ${m.male.name} 资料">${window.PortraitEngine.renderPortraitSVG(m.male, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                  <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;" data-profile-married="${m.id}:female" title="点击查看 ${m.female.name} 资料">${window.PortraitEngine.renderPortraitSVG(m.female, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
                   <div>
-                    <p class="item-title">${m.male.name} & ${m.female.name}</p>
+                    <p class="item-title">${m.male.name} & ${m.female.name} <span class="marriage-badge">${mBadge} × ${fBadge}</span></p>
                     <p class="item-desc">${statusLabel} · 已婚 ${m.monthsMarried} 个月</p>
                   </div>
                 </div>
@@ -946,11 +979,37 @@
                 <button type="button" class="btn-primary" style="font-size:12px;padding:4px 10px;" data-revisit-id="${m.id}" data-revisit-mode="visit">
                   上门回访 (-¥30)
                 </button>
+                <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-archive-id="${m.id}">
+                  归档封存
+                </button>
+                <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;color:var(--accent-red);border-color:rgba(184,37,42,0.35);" data-divorce-id="${m.id}">
+                  劝离婚
+                </button>
               </div>
             </div>
           `;
         }).join('')}
       `;
+
+      pane.querySelectorAll('[data-profile-married]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const [mid, role] = el.dataset.profileMarried.split(':');
+          const mar = s.marriages.find(x => x.id === mid);
+          if (mar && mar[role]) this.openCharacterProfileModal(mar[role], { isMarried: true });
+        });
+      });
+
+      pane.querySelectorAll('[data-archive-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.openArchiveConfirmModal(btn.dataset.archiveId);
+        });
+      });
+
+      pane.querySelectorAll('[data-divorce-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.openAdviseDivorceModal(btn.dataset.divorceId);
+        });
+      });
 
       pane.querySelectorAll('[data-revisit-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1135,6 +1194,24 @@
           </select>
         </div>
 
+        <h2 class="section-heading">红娘道具铺（购入后点击任意会员头像即可使用，提升属性与配对眼缘）</h2>
+        <div style="margin-bottom:18px;">
+          ${(cfg.SHOP_PROPS || []).map((p) => {
+            const owned = (s.inventory && s.inventory[p.id]) || 0;
+            return `
+              <div class="list-item-row">
+                <div class="item-main">
+                  <p class="item-title">${p.icon} ${p.name} ${owned > 0 ? `<span class="marriage-badge is-unmarried">持有 ${owned} 件</span>` : ''}</p>
+                  <p class="item-desc">${p.desc}</p>
+                </div>
+                <button type="button" class="btn-subtle" data-buy-prop="${p.id}" ${s.money < p.cost ? 'disabled' : ''}>
+                  购买 ¥${p.cost}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
         <h2 class="section-heading">红娘四维本领进修（每月限1次 · ¥500）</h2>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px;">
           <button type="button" class="btn-subtle" data-train="affinity">亲和力 ${s.skills.affinity} (+6)</button>
@@ -1175,6 +1252,15 @@
           }).join('')}
         </div>
       `;
+
+      pane.querySelectorAll('[data-buy-prop]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = window.GameEngine.buyShopProp(b.dataset.buyProp);
+          this.toast(res.msg, res.ok ? 'gold' : 'warn');
+          if (res.ok && window.AudioSys && window.AudioSys.play) window.AudioSys.play('coin');
+          this.renderAll();
+        });
+      });
 
       pane.querySelectorAll('[data-buy-decor]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1275,6 +1361,194 @@
     closeModal() {
       this.modalLocked = false;
       document.getElementById('modalOverlay').classList.add('is-hidden');
+    },
+
+    openCharacterProfileModal(charOrId, opts = {}) {
+      const s = window.GameEngine.state;
+      const cfg = window.GAME_CONFIG;
+      let ch = typeof charOrId === 'string'
+        ? (s.members.find(m => m.id === charOrId) || (s.walkIns || []).find(w => w.id === charOrId))
+        : charOrId;
+      if (!ch) {
+        this.toast('未找到该人物资料', 'warn');
+        return;
+      }
+      const isRegisteredMember = s.members.some(m => m.id === ch.id);
+      const isMarried = Boolean(opts.isMarried);
+      const appObj = cfg.APPEARANCE_TIERS[ch.appTier] || { labelF: '清秀', labelM: '端正' };
+      const wObj = cfg.WEALTH_TIERS[ch.wealthTier] || { name: '小康' };
+      const tObj = cfg.MAIN_TRAITS[ch.mainTrait];
+      const hObj = (cfg.HIDDEN_TRAITS || []).find(h => h.id === ch.hiddenTrait);
+      const mLabel = window.GameEngine.formatMarriageCount(ch, isMarried);
+      const life = ch.lifeAttrs || {};
+      const inv = s.inventory || {};
+      const ownedProps = (cfg.SHOP_PROPS || []).filter(p => (inv[p.id] || 0) > 0);
+      const tags = [];
+      if (ch.orientation === 'same_sex') tags.push('同性取向');
+      if (ch.isUnmarriedPregnant) tags.push('未婚先孕准妈妈');
+      if (ch.isRareOccupation) tags.push(ch.careerResetDone ? '已体面转行' : '特殊经历');
+      if (ch.divorcedReturn) tags.push('离异再寻缘');
+      (ch.charmTags || []).forEach(t => tags.push(t));
+
+      this.openModal(`
+        <div class="profile-modal-head">
+          <div class="profile-modal-portrait">
+            ${window.PortraitEngine.renderPortraitSVG(ch, { mood: 'calm', ignoreDivorce: isMarried })}
+          </div>
+          <div>
+            <h2 class="section-heading" style="margin:0 0 6px;">
+              ${ch.name} · ${ch.gender === 'F' ? '女' : '男'} · ${ch.age}岁
+              <span class="marriage-badge ${(ch.marriageCount || 0) === 0 && !isMarried ? 'is-unmarried' : ''}">${mLabel}</span>
+            </h2>
+            <p class="item-desc" style="margin:0 0 6px;">
+              职业：<strong>${ch.job}</strong>${ch.edu ? ' · ' + ch.edu : ''}${ch.district ? ' · 片区：' + ch.district : ''}
+            </p>
+            <p class="item-desc" style="margin:0 0 6px;">
+              外观：${ch.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境：${wObj.name}${ch.knownWealthSub && ch.wealthSub ? '（' + ch.wealthSub + '）' : ''} · 性格：${ch.knownMainTrait && tObj ? tObj.name : '待摸底'}
+            </p>
+            ${tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${tags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(45,120,90,0.11);color:var(--accent-jade);">${t}</span>`).join('')}</div>` : ''}
+          </div>
+        </div>
+
+        <div class="profile-attr-grid">
+          <div class="profile-attr-card"><strong>住房情况</strong>${life.housing || '未登记'}</div>
+          <div class="profile-attr-card"><strong>出行代步</strong>${life.car || '未登记'}</div>
+          <div class="profile-attr-card"><strong>家庭氛围</strong>${life.family || '未登记'}</div>
+          <div class="profile-attr-card"><strong>生活习惯</strong>${life.habit || '未登记'}</div>
+          <div class="profile-attr-card"><strong>存款底气</strong>${life.savings || '未登记'}</div>
+          <div class="profile-attr-card"><strong>隐藏心事</strong>${ch.unlockedHidden && hObj ? hObj.name + '（' + (hObj.desc || '已摸清') + '）' : '尚未解锁（请喝茶深聊）'}</div>
+        </div>
+
+        <div class="score-bars-grid" style="margin-bottom:14px;">
+          ${this.renderBarRow('相亲意愿', ch.willingness || 0, 100, 'jade')}
+          ${this.renderBarRow('当前耐心', ch.patience || 0, 100, 'gold')}
+          ${this.renderBarRow('对红娘信任', ch.trust || 0, 100, 'jade')}
+        </div>
+
+        ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${ch.source}</p>` : ''}
+
+        ${isRegisteredMember && !isMarried ? `
+          <div style="padding:10px 12px;border-radius:8px;background:rgba(184,37,42,0.05);border:1px solid rgba(184,37,42,0.18);margin-bottom:14px;">
+            <p class="item-title" style="margin:0 0 8px;">🎒 使用道具提升属性</p>
+            ${ownedProps.length === 0 ? `
+              <p class="item-desc" style="margin:0 0 8px;">背包中暂无可用道具，去「经营管理 → 红娘道具铺」选购即可给会员加属性、提眼缘！</p>
+              <button type="button" class="btn-subtle" id="btnGoPropShop">前往红娘道具铺</button>
+            ` : `
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                ${ownedProps.map(p => `
+                  <button type="button" class="btn-subtle" data-use-prop="${p.id}" title="${p.desc}">
+                    ${p.icon} ${p.name} (余${inv[p.id]})
+                  </button>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        ` : ''}
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+          ${isRegisteredMember && !isMarried ? `
+            <button type="button" class="btn-subtle" id="btnProfileTea">找TA喝茶深聊</button>
+            <button type="button" class="btn-subtle" id="btnProfileCheer">暖心安抚</button>
+          ` : ''}
+          <button type="button" class="btn-primary" id="btnCloseProfile">关闭资料卡</button>
+        </div>
+      `);
+
+      const closeBtn = document.getElementById('btnCloseProfile');
+      if (closeBtn) closeBtn.addEventListener('click', () => this.closeModal());
+
+      const goShop = document.getElementById('btnGoPropShop');
+      if (goShop) {
+        goShop.addEventListener('click', () => {
+          this.closeModal();
+          this.switchTab('manage');
+        });
+      }
+
+      const teaBtn = document.getElementById('btnProfileTea');
+      if (teaBtn) {
+        teaBtn.addEventListener('click', () => {
+          this.closeModal();
+          window.AudioSys.play('tea');
+          this.openEncounter({ type: 'member_visit', char: ch, x: 156, y: 120 });
+        });
+      }
+
+      const cheerBtn = document.getElementById('btnProfileCheer');
+      if (cheerBtn) {
+        cheerBtn.addEventListener('click', () => {
+          const res = window.GameEngine.cheerMember(ch.id);
+          this.toast(res.msg, res.ok ? 'jade' : 'warn');
+          this.renderAll();
+          if (res.ok) this.openCharacterProfileModal(ch.id);
+        });
+      }
+
+      document.querySelectorAll('[data-use-prop]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.useShopProp(ch.id, btn.dataset.useProp);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play('match');
+          this.toast(res.msg, 'gold');
+          this.renderAll();
+          this.openCharacterProfileModal(ch.id);
+        });
+      });
+    },
+
+    openArchiveConfirmModal(marriageId) {
+      const m = window.GameEngine.state.marriages.find(x => x.id === marriageId);
+      if (!m) return;
+      this.openModal(`
+        <h2 class="section-heading">📦 确认归档封存该家庭？</h2>
+        <p class="advice-line" style="margin-bottom:14px;">
+          归档 <strong>${m.male.name} & ${m.female.name}</strong>（当前满意度 ${m.satisfaction}/100）后，该家庭将从回访墙移除并封存，<strong>之后无法再查看详情、回访或操作</strong>，仅在页面顶部保留累计统计数据。
+        </p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn-subtle" id="btnCancelArchive">再想想</button>
+          <button type="button" class="btn-primary" id="btnConfirmArchive">确认归档</button>
+        </div>
+      `);
+      document.getElementById('btnCancelArchive').addEventListener('click', () => this.closeModal());
+      document.getElementById('btnConfirmArchive').addEventListener('click', () => {
+        const res = window.GameEngine.archiveMarriage(marriageId);
+        this.closeModal();
+        this.toast(res.msg, res.ok ? 'jade' : 'warn');
+        this.renderAll();
+      });
+    },
+
+    openAdviseDivorceModal(marriageId) {
+      const m = window.GameEngine.state.marriages.find(x => x.id === marriageId);
+      if (!m) return;
+      const impactHint = m.satisfaction < 45
+        ? '该家庭目前满意度偏低（<45），体面劝离及时止损会获得街坊理解（良心+2、靠谱+1）。'
+        : (m.satisfaction >= 65
+          ? '注意：该家庭目前满意度较高（≥65），贸然劝离会引发街坊非议（良心-4、靠谱-3）。'
+          : '该家庭处于磨合期，协议离婚会产生轻微口碑波动（良心-1）。');
+      this.openModal(`
+        <h2 class="section-heading">💔 确认劝离这对夫妻？</h2>
+        <p class="advice-line" style="margin-bottom:10px;">
+          劝离 <strong>${m.male.name} & ${m.female.name}</strong>（当前满意度 ${m.satisfaction}/100）后，两人将解除婚姻关系并<strong>双双重新回到单身会员库</strong>，婚史次数各自累加（可重新在牵线板配对）。
+        </p>
+        <p class="item-desc" style="margin-bottom:14px;color:var(--accent-red);">${impactHint}</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn-subtle" id="btnCancelDivorce">取消</button>
+          <button type="button" class="btn-primary" style="background:var(--accent-red);" id="btnConfirmDivorce">确认劝离</button>
+        </div>
+      `);
+      document.getElementById('btnCancelDivorce').addEventListener('click', () => this.closeModal());
+      document.getElementById('btnConfirmDivorce').addEventListener('click', () => {
+        const res = window.GameEngine.adviseDivorce(marriageId);
+        this.closeModal();
+        if (res.ok) window.AudioSys.play('warn');
+        this.toast(res.msg, res.ok ? 'gold' : 'warn');
+        this.renderAll();
+      });
     },
 
     openDateTheaterModal(maleId, femaleId, spotId) {
