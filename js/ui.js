@@ -952,7 +952,36 @@
       const nextShop = cfg.SHOP_TIERS[s.shopTier];
 
       const coms = s.commissions || [];
+      const curW = window.GameEngine.getCurrentWeather();
+      const decors = cfg.SHOP_DECOR_UPGRADES || [];
+      const ownedDecors = s.decorUpgrades || [];
       pane.innerHTML = `
+        <div class="list-item-row" style="margin-bottom:12px;background:rgba(248,240,224,0.85);">
+          <div class="item-main">
+            <p class="item-title">${curW.icon} 今日天气：${curW.name}</p>
+            <p class="item-desc">${s.headline || curW.desc}</p>
+          </div>
+        </div>
+
+        <h2 class="section-heading">门面软装升级 (${ownedDecors.length}/${decors.length})</h2>
+        <div style="margin-bottom:16px;">
+          ${decors.map((dc) => {
+            const has = ownedDecors.includes(dc.id);
+            const locked = !has && s.stats.totalDeals < dc.reqDeals;
+            return `
+              <div class="list-item-row">
+                <div class="item-main">
+                  <p class="item-title">${dc.name}（¥${dc.cost}）</p>
+                  <p class="item-desc">${dc.desc}${dc.reqDeals > 0 ? ` · 需成单≥${dc.reqDeals}对` : ''}</p>
+                </div>
+                <button type="button" class="btn-primary" data-buy-decor="${dc.id}" ${has || locked ? 'disabled' : ''}>
+                  ${has ? '已添置' : (locked ? '未解锁' : '购置')}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
         <h2 class="section-heading">本周县城急单委托 (${coms.length})</h2>
         <div style="margin-bottom:16px;">
           ${coms.length === 0 ? `<p class="item-desc">当前急单已全部结清，下周将刷新新的县城委托。</p>` : coms.map((cm) => `
@@ -1046,6 +1075,15 @@
           }).join('')}
         </div>
       `;
+
+      pane.querySelectorAll('[data-buy-decor]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = window.GameEngine.buyDecorUpgrade(b.dataset.buyDecor);
+          this.showToast(res.msg, res.ok ? 'gold' : 'warn');
+          if (res.ok && window.SoundFX && window.SoundFX.coin) window.SoundFX.coin();
+          this.renderManage();
+        });
+      });
 
       pane.querySelectorAll('[data-host-act]').forEach((b) => {
         b.addEventListener('click', () => {

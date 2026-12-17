@@ -116,7 +116,10 @@
         usedHandcraftedIds: [],
         seenStoryEvents: [],
         commissions: [],
-        completedCommissions: 0
+        completedCommissions: 0,
+        weather: 'sunny',
+        decorUpgrades: [],
+        headline: '老街春风拂面，古榕茶馆与滨江夜市今年热闹开张，欢迎来问姻缘！'
       };
 
       // 载入3张亲戚介绍的初始会员卡（2女1男：林晓薇、周建军、苏晴）
@@ -134,6 +137,8 @@
       this.refreshAllSceneCandidates();
       this.spawnDailyWalkIns(true);
       this.refreshCommissions();
+      this.rollWeather();
+      this.refreshHeadline();
 
       this.addHandbook('开业大吉', '3月1日清晨，老街巷口的「红线事务所」正式揭牌！三张亲戚托付的档案摆上了案头，门口已有街坊探头张望。');
       this.saveGame();
@@ -182,6 +187,14 @@
             parsed.seenStoryEvents = parsed.seenStoryEvents || [];
             parsed.commissions = parsed.commissions || [];
             parsed.completedCommissions = parsed.completedCommissions || 0;
+            parsed.weather = parsed.weather || 'sunny';
+            parsed.decorUpgrades = parsed.decorUpgrades || [];
+            parsed.headline = parsed.headline || '红线事务所日常营业中，街坊常来常往。';
+            Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
+              if (!parsed.scenes[sid]) {
+                parsed.scenes[sid] = { familiarity: 5, npcFavor: 15, giftedThisWeek: false, favoredToday: false };
+              }
+            });
             parsed.pairBonds = parsed.pairBonds || {};
             parsed.regFee = parsed.regFee || 99;
             parsed.walkIns = parsed.walkIns || [];
@@ -612,6 +625,8 @@
         this.settleMonthly();
       }
 
+      this.rollWeather();
+      this.refreshHeadline();
       this.refreshAllSceneCandidates();
       this.spawnDailyWalkIns(false);
       this.checkStoryEvents();
@@ -1198,16 +1213,17 @@
     cheerMember(charId) {
       const char = this.state.members.find(m => m.id === charId);
       if (!char) return { ok: false, msg: '未找到该会员档案' };
-      if (this.state.money < 25) return { ok: false, msg: '零钱不足 ¥25，买不起桂花糖水' };
-      this.state.money -= 25;
-      this.state.stats.totalExpense += 25;
+      const cost = this.hasDecor('tea_set') ? 12 : 25;
+      if (this.state.money < cost) return { ok: false, msg: `零钱不足 ¥${cost}，买不起桂花糖水` };
+      this.state.money -= cost;
+      this.state.stats.totalExpense += cost;
       char.patience = clamp(char.patience + 18, 0, 100);
       char.willingness = clamp(char.willingness + 8, 0, 100);
       char.trust = clamp(char.trust + 6, 0, 100);
       this.unlockAchievement('peacemaker', '一碗糖水暖人心', '用县城桂花糖水耐心安抚会员情绪，留住了好缘分');
       this.saveGame();
       this.emit('member_updated', char);
-      return { ok: true, char, msg: `请${char.name}喝了碗热桂花糖水（-¥25），TA的心情舒展了不少（耐心+18，意愿+8，信任+6）！` };
+      return { ok: true, char, msg: `请${char.name}喝了碗热桂花糖水（-¥${cost}），TA的心情舒展了不少（耐心+18，意愿+8，信任+6）！` };
     }
 
     exportSaveJSON() {
@@ -1230,6 +1246,69 @@
     }
 
     // ====================== 核心：双向独立接受度判定引擎（第6.1节） ======================
+    rollWeather() {
+      const m = this.state.month;
+      let pool = ['sunny', 'sunny', 'breezy', 'rainy'];
+      if (m >= 6 && m <= 8) pool = ['hot', 'hot', 'sunny', 'rainy'];
+      else if (m >= 9 && m <= 11) pool = ['breezy', 'breezy', 'sunny', 'rainy'];
+      else if (m === 12 || m <= 2) pool = ['snowy', 'snowy', 'sunny', 'breezy'];
+      else if (m >= 3 && m <= 5) pool = ['rainy', 'rainy', 'sunny', 'breezy'];
+      this.state.weather = pick(pool);
+      return this.state.weather;
+    }
+
+    getCurrentWeather() {
+      const cfg = window.GAME_CONFIG.WEATHER_TYPES || {};
+      return cfg[this.state.weather] || cfg.sunny || { id: 'sunny', name: '晴朗微风', icon: '☀️', walkInBonus: 0, outdoorBonus: 0, indoorBonus: 0, desc: '' };
+    }
+
+    buyDecorUpgrade(decorId) {
+      const cfg = window.GAME_CONFIG.SHOP_DECOR_UPGRADES || [];
+      const up = cfg.find(d => d.id === decorId);
+      if (!up) return { ok: false, msg: '未知软装项目' };
+      this.state.decorUpgrades = this.state.decorUpgrades || [];
+      if (this.state.decorUpgrades.includes(decorId)) return { ok: false, msg: '该软装已购置' };
+      if (this.state.stats.totalDeals < up.reqDeals) {
+        return { ok: false, msg: `需累计成单 ≥${up.reqDeals} 对才可解锁` };
+      }
+      if (this.state.money < up.cost) {
+        return { ok: false, msg: `资金不足（需 ¥${up.cost}）` };
+      }
+      this.state.money -= up.cost;
+      this.state.stats.totalExpense += up.cost;
+      this.state.decorUpgrades.push(decorId);
+      if (decorId === 'photo_wall') {
+        this.changeReputation({ prestige: 4 }, '布置了喜报红线荣誉墙');
+      } else if (decorId === 'tea_set') {
+        this.state.members.forEach((m) => { m.trust = clamp((m.trust || 50) + 5, 0, 100); });
+      }
+      this.addHandbook('门面焕新', `购置了「${up.name}」：${up.desc}`);
+      if (this.state.decorUpgrades.length >= 2) {
+        this.unlockAchievement('decor_mogul', '雅致掌柜', '购置 2 项以上门面软装升级，氛围感拉满');
+      }
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, msg: `成功添置「${up.name}」！` };
+    }
+
+    hasDecor(decorId) {
+      return Boolean((this.state.decorUpgrades || []).includes(decorId));
+    }
+
+    refreshHeadline() {
+      const w = this.getCurrentWeather();
+      const deals = this.state.stats.totalDeals;
+      const lines = [
+        `【临江小报】今日${w.name}${w.icon}，${w.desc}`,
+        `【街坊热议】古榕青砖茶馆周末加开评书专场，不少爱清静的单身青年结伴听书。`,
+        `【夜市风情】滨江夜市老马烧烤新出冰粉套餐，年轻人下班相约吹风破冰。`,
+        `【红线口碑】本县「红线事务所」已累计促成 ${deals} 对佳偶，老街坊直夸靠谱！`,
+        `【温馨提示】细雨天多去室内茶社与书店约会，晴朗秋日更宜江滨绿道散步。`
+      ];
+      this.state.headline = pick(lines);
+      return this.state.headline;
+    }
+
     evaluateOneSide(viewer, target, pairBond) {
       const cfg = window.GAME_CONFIG;
       const vTrait = cfg.MAIN_TRAITS[viewer.mainTrait] || cfg.MAIN_TRAITS.honest;
@@ -1365,6 +1444,21 @@
       const medPair = (viewer.job || '').match(/医|护|药/) && (target.job || '').match(/医|护|药/);
       const eduPair = (viewer.job || '').match(/师|教|图书/) && (target.job || '').match(/师|教|图书/);
       if (medPair || eduPair) statusMod += 5;
+      const synRules = window.GAME_CONFIG.OCCUPATION_SYNERGY || [];
+      for (const rule of synRules) {
+        const vj = viewer.job || '';
+        const tj = target.job || '';
+        const vh = (viewer.lifeAttrs && viewer.lifeAttrs.habit) || '';
+        const th = (target.lifeAttrs && target.lifeAttrs.habit) || '';
+        const matchAB = rule.groupA.some(k => vj.includes(k)) && rule.groupB.some(k => tj.includes(k) || th.includes(k));
+        const matchBA = rule.groupA.some(k => tj.includes(k)) && rule.groupB.some(k => vj.includes(k) || vh.includes(k));
+        if (matchAB || matchBA) {
+          if (rule.bonus > 0) statusMod += rule.bonus;
+          else { penalty += Math.abs(rule.bonus); reasons.push(`彼此存在${rule.label}，需要多点迁就`); }
+          break;
+        }
+      }
+      if (this.hasDecor('air_con')) statusMod += 4;
 
       // 罕见职业（无业游民 / 失足妇女）社会压力与善意破冰加成
       if (target.isRareOccupation && !target.careerResetDone) {

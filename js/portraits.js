@@ -13,6 +13,7 @@
   const TEMPLATE_FILES = {
     f_teen_fresh:      'assets/portraits/f_teen_fresh.jpg',
     f_refined_snob:    'assets/portraits/f_refined_snob.jpg',
+    f_night_glam:      'assets/portraits/f_night_glam.jpg',
     f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
     f_cool_teacher:    'assets/portraits/f_cool_teacher.jpg',
     f_sweet_baker:     'assets/portraits/f_sweet_baker.jpg',
@@ -30,7 +31,9 @@
     m_tough_boss:      'assets/portraits/m_tough_boss.jpg',
     m_charm_sales:     'assets/portraits/m_charm_sales.jpg',
     m_bookish_civil:   'assets/portraits/m_bookish_civil.jpg',
+    m_artist_glasses:  'assets/portraits/m_artist_glasses.jpg',
     m_sunny_founder:   'assets/portraits/m_sunny_founder.jpg',
+    m_sport_coach:     'assets/portraits/m_sport_coach.jpg',
     m_steady_thirty:   'assets/portraits/m_steady_thirty.jpg',
     m_mature_forty:    'assets/portraits/m_mature_forty.jpg',
     m_chubby_merchant: 'assets/portraits/m_chubby_merchant.jpg',
@@ -39,7 +42,7 @@
   };
 
   // 部分母版自带原生眼镜，避免重复叠加镜框
-  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty']);
+  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_artist_glasses', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty']);
 
   // 8 套写实县城服饰变色调色盘（保留布料明暗褶皱，仅平滑迁移色相与饱和度）
   const WARDROBE_PALETTES = [
@@ -53,7 +56,10 @@
     { name: '秋香橄榄', h: 82,  s: 0.24, lShift: -0.05, spriteHex: '#5b6649' },
     { name: '月白雅青', h: 192, s: 0.24, lShift: 0.04,  spriteHex: '#6c929c' },
     { name: '栗棕暖秋', h: 24,  s: 0.36, lShift: -0.08, spriteHex: '#7d5034' },
-    { name: '海棠玫粉', h: 344, s: 0.38, lShift: 0.02,  spriteHex: '#c96f82' }
+    { name: '海棠玫粉', h: 344, s: 0.38, lShift: 0.02,  spriteHex: '#c96f82' },
+    { name: '雾霾蓝灰', h: 206, s: 0.22, lShift: 0.03,  spriteHex: '#6a8299' },
+    { name: '茶褐琥珀', h: 30,  s: 0.42, lShift: -0.07, spriteHex: '#8d5b2e' },
+    { name: '浅杏米白', h: 38,  s: 0.22, lShift: 0.08,  spriteHex: '#d4c3a3' }
   ];
 
   const CW = 360;
@@ -298,11 +304,11 @@
         } else {
           if (app === 1) base.templateId = 'f_plain_honest';
           else if (app === 4 || trait === 'snob' || style === 'luxe' || style === 'refined' || style === 'glam') {
-            base.templateId = (seed % 2 === 0) ? 'f_refined_snob' : 'f_cool_teacher';
+            base.templateId = ['f_refined_snob', 'f_night_glam', 'f_cool_teacher'][seed % 3];
           } else if (style === 'sweet' || trait === 'romantic' || age <= 25) {
             base.templateId = 'f_sweet_baker';
           } else {
-            base.templateId = ['f_gentle_nurse', 'f_artist_gentle', 'f_sport_youth', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob'][seed % 6];
+            base.templateId = ['f_gentle_nurse', 'f_artist_gentle', 'f_sport_youth', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob', 'f_night_glam'][seed % 7];
           }
         }
       } else {
@@ -316,7 +322,7 @@
           if (app === 1 || style === 'rustic') base.templateId = (seed % 2 === 0) ? 'm_chubby_merchant' : 'm_steady_thirty';
           else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') base.templateId = 'm_charm_sales';
           else if (style === 'tough' || trait === 'fiery') base.templateId = 'm_tough_boss';
-          else base.templateId = ['m_steady_thirty', 'm_honest_tech', 'm_sunny_founder', 'm_bookish_civil'][seed % 4];
+          else base.templateId = ['m_steady_thirty', 'm_honest_tech', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach'][seed % 6];
         } else if (age <= 20) {
           base.templateId = (seed % 3 === 0) ? 'm_sunny_founder' : 'm_teen_campus';
         } else {
@@ -325,7 +331,7 @@
           else if (style === 'tough' || trait === 'fiery') base.templateId = 'm_tough_boss';
           else if (style === 'bookish' || trait === 'mama') base.templateId = 'm_bookish_civil';
           else if (trait === 'ambitious' || style === 'sunny') base.templateId = 'm_sunny_founder';
-          else base.templateId = ['m_honest_tech', 'm_rugged_worker', 'm_sunny_founder', 'm_bookish_civil', 'm_chubby_merchant'][seed % 5];
+          else base.templateId = ['m_honest_tech', 'm_rugged_worker', 'm_sunny_founder', 'm_bookish_civil', 'm_artist_glasses', 'm_sport_coach', 'm_chubby_merchant'][seed % 7];
         }
       }
     }
@@ -358,13 +364,16 @@
         else if (style === 'bookish' || style === 'artsy') base.acc = (seed % 2 === 0) ? 'glasses_round' : 'glasses_gold';
         else if (style === 'sweet' || trait === 'romantic') base.acc = (seed % 2 === 0) ? 'ribbon_bow' : 'hairpin_pearl';
         else if (trait === 'gentle') base.acc = (seed % 2 === 0) ? 'hairpin_flower' : 'silver_earring';
-        else base.acc = ['none', 'hairpin_pearl', 'jade_pendant', 'silver_earring', 'silk_scarf'][seed % 5];
+        else if (jobStr.includes('烘焙') || jobStr.includes('花店') || jobStr.includes('咖啡') || jobStr.includes('茶')) base.acc = (seed % 2 === 0) ? 'apron_cloth' : 'beret_hat';
+        else if (jobStr.includes('美甲') || jobStr.includes('美容')) base.acc = (seed % 2 === 0) ? 'hair_clip' : 'pearl_necklace';
+        else base.acc = ['none', 'hairpin_pearl', 'jade_pendant', 'silver_earring', 'silk_scarf', 'pearl_necklace', 'hair_clip', 'beret_hat'][seed % 8];
       } else {
         if (age >= 58) base.acc = ['wool_scarf', 'none', 'jade_pendant'][seed % 3];
         else if (wealth === 3 && (trait === 'fiery' || trait === 'generous')) base.acc = 'gold_chain';
         else if ((style === 'bookish' || style === 'artsy') && !NATIVE_GLASSES_TEMPLATES.has(base.templateId)) base.acc = (seed % 2 === 0) ? 'glasses_round' : 'glasses_gold';
         else if (jobStr.includes('厂') || jobStr.includes('技') || jobStr.includes('汽修') || jobStr.includes('快递')) base.acc = 'lanyard';
-        else base.acc = ['none', 'none', 'wool_scarf', 'lanyard'][seed % 4];
+        else if (jobStr.includes('教练') || jobStr.includes('外卖') || jobStr.includes('烧烤') || jobStr.includes('邮递')) base.acc = (seed % 2 === 0) ? 'baseball_cap' : 'apron_cloth';
+        else base.acc = ['none', 'wool_scarf', 'lanyard', 'baseball_cap', 'apron_cloth'][seed % 5];
       }
     }
 
@@ -623,6 +632,73 @@
       ctx.beginPath();
       ctx.arc(cx, ny + 14, 2.2, 0, Math.PI * 2);
       ctx.fill();
+    } else if (acc === 'beret_hat') {
+      const hx = cx + 4;
+      const hy = Math.max(24, anchors.hairTopY + 12);
+      ctx.fillStyle = '#8b2f3c';
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 56, 20, -0.14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#5c1a24';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#6b202b';
+      ctx.fillRect(hx - 2, hy - 22, 4, 8);
+    } else if (acc === 'baseball_cap') {
+      const hy = Math.max(26, anchors.hairTopY + 18);
+      ctx.fillStyle = '#2d4b73';
+      ctx.beginPath();
+      ctx.ellipse(cx, hy, 52, 22, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1e3554';
+      ctx.beginPath();
+      ctx.ellipse(cx + 12, hy + 4, 46, 8, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (acc === 'apron_cloth') {
+      const ny = anchors.collarY + 20;
+      ctx.fillStyle = 'rgba(222, 206, 178, 0.90)';
+      ctx.strokeStyle = '#9c8360';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(cx - 46, ny + 26, 92, 120, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 32, ny - 4);
+      ctx.lineTo(cx - 34, ny + 28);
+      ctx.moveTo(cx + 32, ny - 4);
+      ctx.lineTo(cx + 34, ny + 28);
+      ctx.stroke();
+      ctx.fillStyle = '#b59d78';
+      ctx.fillRect(cx - 22, ny + 68, 44, 24);
+    } else if (acc === 'pearl_necklace') {
+      const ny = anchors.collarY + 2;
+      for (let i = -5; i <= 5; i++) {
+        const px = cx + i * 7.2;
+        const py = ny + Math.cos(i * 0.24) * 14 - 2;
+        ctx.fillStyle = '#fdf8ef';
+        ctx.beginPath();
+        ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(180,165,140,0.65)';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+    } else if (acc === 'hair_clip') {
+      const hx = cx + 38;
+      const hy = anchors.hairTopY + 42;
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(-0.35);
+      ctx.fillStyle = '#e5b869';
+      ctx.beginPath();
+      ctx.roundRect(-14, -4, 28, 8, 4);
+      ctx.fill();
+      ctx.fillStyle = '#f8e6ba';
+      ctx.beginPath();
+      ctx.arc(6, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     } else if (acc === 'lanyard') {
       const ny = anchors.collarY + 6;
       ctx.strokeStyle = '#2d6cdf';

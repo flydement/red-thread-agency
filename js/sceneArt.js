@@ -965,6 +965,222 @@
     return can;
   }
 
+
+  // 古榕青砖茶馆（青砖黛瓦、竹影摇曳、暖红灯笼、盖碗茶香）
+  function bakeTeahouseScene() {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+    const rng = mulberry32(4301);
+
+    // 温暖午后青灰天空
+    const sky = ctx.createLinearGradient(0, 0, 0, 120);
+    sky.addColorStop(0, '#a8bebe');
+    sky.addColorStop(1, '#e8dcc8');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, SW, 120);
+
+    // 青石板庭院地面
+    drawStoneCourtyard(ctx, 0, 120, SW, SH - 120, 26, 16, ['#9c9487', '#8f877b', '#aaa294'], 0.08, 4302);
+
+    // 左侧青砖影壁与月亮门
+    ctx.fillStyle = '#5c6166';
+    ctx.fillRect(28, 86, 124, 118);
+    ctx.fillStyle = '#6c7278';
+    ctx.fillRect(34, 92, 112, 106);
+    ctx.fillStyle = '#2d3b32';
+    ctx.beginPath();
+    ctx.arc(90, 148, 36, 0, Math.PI * 2);
+    ctx.fill();
+    drawTiledRoof(ctx, 20, 72, 140, 22, '#3d454c');
+
+    // 主体茶馆青砖飞檐楼
+    ctx.fillStyle = '#d9cbb5';
+    ctx.fillRect(184, 74, 300, 126);
+    // 雕花木格窗
+    for (let wx = 202; wx < 462; wx += 44) {
+      ctx.fillStyle = '#5b3b24';
+      ctx.fillRect(wx, 102, 34, 52);
+      ctx.fillStyle = '#f2cf94';
+      ctx.fillRect(wx + 4, 106, 26, 44);
+      ctx.fillStyle = '#6e472c';
+      ctx.fillRect(wx + 16, 106, 2, 44);
+      ctx.fillRect(wx + 4, 126, 26, 2);
+    }
+    // 牌匾「古榕茶社」
+    ctx.fillStyle = '#3b2416';
+    ctx.fillRect(288, 68, 92, 26);
+    ctx.strokeStyle = '#d4a64e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(290, 70, 88, 22);
+    ctx.fillStyle = '#f5d68a';
+    ctx.font = 'bold 13px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('古榕茶社', 334, 86);
+    ctx.textAlign = 'left';
+
+    drawTiledRoof(ctx, 166, 44, 336, 30, '#363f47');
+
+    // 屋檐红灯笼
+    [200, 264, 404, 468].forEach((lx) => {
+      ctx.fillStyle = '#2d1c12';
+      ctx.fillRect(lx, 74, 2, 10);
+      ctx.fillStyle = 'rgba(255, 110, 60, 0.28)';
+      ctx.beginPath();
+      ctx.arc(lx + 1, 94, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c93c2b';
+      ctx.fillRect(lx - 7, 84, 16, 20);
+      ctx.fillStyle = '#e8b954';
+      ctx.fillRect(lx - 6, 84, 14, 3);
+      ctx.fillRect(lx - 6, 101, 14, 3);
+    });
+
+    // 竹林与古榕树荫
+    for (let bx = 505; bx < SW - 20; bx += 18) {
+      ctx.fillStyle = '#486b42';
+      ctx.fillRect(bx, 58 + (bx % 7), 4, 142);
+      ctx.fillStyle = '#628d54';
+      ctx.fillRect(bx + 1, 62 + (bx % 5), 2, 128);
+      for (let ly = 72; ly < 130; ly += 22) {
+        ctx.fillStyle = rng() > 0.5 ? '#5b8a4e' : '#74a363';
+        ctx.fillRect(bx - 10, ly, 16, 5);
+      }
+    }
+    drawSouthernTree(ctx, 64, 240, 0.85, false, true, 4305);
+    drawSouthernTree(ctx, 578, 250, 0.78, false, false, 4309);
+
+    // 庭院竹椅茶桌（4组）
+    [[168, 246], [296, 252], [428, 244], [240, 304]].forEach(([tx, ty]) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.20)';
+      ctx.fillRect(tx + 2, ty + 20, 44, 10);
+      ctx.fillStyle = '#734b2e';
+      ctx.fillRect(tx, ty, 44, 18);
+      ctx.fillStyle = '#8f603c';
+      ctx.fillRect(tx + 2, ty + 2, 40, 12);
+      // 白色盖碗茶盏
+      ctx.fillStyle = '#f2f0ea';
+      ctx.fillRect(tx + 10, ty + 4, 6, 5);
+      ctx.fillRect(tx + 26, ty + 6, 6, 5);
+      // 竹凳
+      ctx.fillStyle = '#a37b48';
+      ctx.fillRect(tx - 10, ty + 6, 8, 9);
+      ctx.fillRect(tx + 46, ty + 6, 8, 9);
+    });
+
+    return can;
+  }
+
+  // 滨江烟火夜市（暮色江面、暖橙炭火、彩灯招牌、市井烧烤摊）
+  function bakeNightmarketScene() {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+    const rng = mulberry32(5101);
+
+    // 深蓝靛紫暮色天空
+    const sky = ctx.createLinearGradient(0, 0, 0, 118);
+    sky.addColorStop(0, '#1d243b');
+    sky.addColorStop(0.65, '#333b5c');
+    sky.addColorStop(1, '#5c4b6e');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, SW, 118);
+
+    // 远处江面与灯火倒影
+    ctx.fillStyle = '#1e3a52';
+    ctx.fillRect(0, 92, SW, 44);
+    for (let i = 0; i < 42; i++) {
+      const rx = Math.floor(rng() * SW);
+      const ry = 96 + Math.floor(rng() * 34);
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,190,90,0.55)' : (i % 3 === 1 ? 'rgba(255,96,110,0.45)' : 'rgba(90,220,235,0.45)');
+      ctx.fillRect(rx, ry, 10 + Math.floor(rng() * 14), 3);
+    }
+
+    // 石栏江堤
+    ctx.fillStyle = '#4e4b52';
+    ctx.fillRect(0, 130, SW, 12);
+    ctx.fillStyle = '#6c6870';
+    for (let px = 0; px < SW; px += 32) {
+      ctx.fillRect(px, 124, 6, 18);
+    }
+
+    // 夜市柏油石砖步行街
+    drawStoneCourtyard(ctx, 0, 142, SW, SH - 142, 24, 16, ['#3a3742', '#322f39', '#423f4b'], 0.08, 5109);
+
+    // 摊位篷布与霓虹灯牌
+    const stalls = [
+      { x: 42,  y: 148, w: 120, color: '#c44536', sign: '老马烧烤', glow: '#ff9642' },
+      { x: 186, y: 148, w: 112, color: '#2b6b78', sign: '冰粉糖水', glow: '#6de3f0' },
+      { x: 326, y: 148, w: 126, color: '#9c4e28', sign: '铁板鱿鱼', glow: '#ffd166' },
+      { x: 482, y: 148, w: 116, color: '#7a3560', sign: '手工馄饨', glow: '#ff85b3' }
+    ];
+    stalls.forEach((st) => {
+      // 柔和暖光晕
+      ctx.fillStyle = 'rgba(255, 165, 70, 0.14)';
+      ctx.fillRect(st.x - 10, st.y + 42, st.w + 20, 74);
+      // 棚架与柜台
+      ctx.fillStyle = '#292229';
+      ctx.fillRect(st.x, st.y + 18, st.w, 60);
+      ctx.fillStyle = st.color;
+      ctx.fillRect(st.x - 6, st.y, st.w + 12, 22);
+      // 条纹篷布
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      for (let sx = st.x; sx < st.x + st.w; sx += 18) {
+        ctx.fillRect(sx, st.y, 8, 22);
+      }
+      // 发光招牌
+      ctx.fillStyle = '#1f1821';
+      ctx.fillRect(st.x + 14, st.y - 18, st.w - 28, 18);
+      ctx.strokeStyle = st.glow;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(st.x + 14, st.y - 18, st.w - 28, 18);
+      ctx.fillStyle = st.glow;
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(st.sign, st.x + st.w / 2, st.y - 5);
+      ctx.textAlign = 'left';
+      // 摊前炭火/玻璃柜高光
+      ctx.fillStyle = st.glow;
+      ctx.fillRect(st.x + 12, st.y + 52, st.w - 24, 6);
+    });
+
+    // 悬挂串联暖光小灯泡
+    ctx.strokeStyle = '#1b161d';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 128);
+    ctx.quadraticCurveTo(SW / 2, 162, SW, 126);
+    ctx.stroke();
+    for (let bx = 24; bx < SW; bx += 38) {
+      const t = bx / SW;
+      const by = Math.round((1 - t) * (1 - t) * 128 + 2 * (1 - t) * t * 162 + t * t * 126);
+      ctx.fillStyle = 'rgba(255, 225, 130, 0.35)';
+      ctx.beginPath();
+      ctx.arc(bx, by + 2, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff0a8';
+      ctx.fillRect(bx - 2, by, 4, 4);
+    }
+
+    // 夜市折叠方桌与红蓝塑料凳
+    [[118, 266], [268, 274], [418, 262], [534, 286]].forEach(([tx, ty]) => {
+      ctx.fillStyle = '#241f28';
+      ctx.fillRect(tx + 2, ty + 18, 42, 8);
+      ctx.fillStyle = '#b5493a';
+      ctx.fillRect(tx, ty, 42, 16);
+      ctx.fillStyle = '#cf6352';
+      ctx.fillRect(tx + 2, ty + 2, 38, 10);
+      // 蓝塑料凳
+      ctx.fillStyle = '#2f65a8';
+      ctx.fillRect(tx - 10, ty + 6, 8, 8);
+      ctx.fillRect(tx + 44, ty + 6, 8, 8);
+    });
+
+    return can;
+  }
+
   function getBakedScene(sceneId, shopTier) {
     const key = sceneId === 'shop' ? `shop_${shopTier || 1}` : sceneId;
     if (bakedCache.has(key)) return bakedCache.get(key);
@@ -975,6 +1191,8 @@
     else if (sceneId === 'park') canvas = bakeParkScene();
     else if (sceneId === 'milktea') canvas = bakeMilkteaScene();
     else if (sceneId === 'mahjong') canvas = bakeMahjongScene();
+    else if (sceneId === 'teahouse') canvas = bakeTeahouseScene();
+    else if (sceneId === 'nightmarket') canvas = bakeNightmarketScene();
     else if (sceneId === 'county_map') canvas = bakeCountyMap();
 
     if (canvas) bakedCache.set(key, canvas);

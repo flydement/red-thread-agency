@@ -337,6 +337,59 @@ window.GAME_CONFIG = {
         { id: 'quiet_corner', label: '在廊下安静聊找个知冷热老伴的事', bonusStyle: ['cool', 'bookish', 'refined'], rateBonus: 17 },
         { id: 'humor_fortune', label: '笑谈手气与桃花运顺势留名片', bonusStyle: ['edgy', 'sunny', 'sweet'], rateBonus: 15 }
       ]
+    },
+    teahouse: {
+      id: 'teahouse',
+      name: '古榕青砖茶馆',
+      shortName: '古榕茶馆',
+      district: '古榕巷口',
+      unlockLevel: 1,
+      goldenPeriods: [0, 1],
+      bgTheme: 'teahouse',
+      desc: '青砖黛瓦掩映竹影，一壶明前毛峰配一折慢评书。爱清静的文艺青年、体面职场人和退休长者都爱在这儿歇脚。',
+      mapPos: { x: 52, y: 24 },
+      keyNpc: {
+        id: 'npc_wen',
+        name: '茶馆温掌柜',
+        role: '古榕茶社东家 · 县城雅集东道主',
+        giftName: '紫砂茶宠与手工茶点',
+        giftCost: 90,
+        favorTip: '帮温掌柜整理茶席与评书排期（熟悉度+10，好感+12）',
+        clueAction: '打听爱喝茶看书的靠谱单身常客',
+        appearance: { gender: 'M', age: 44, face: 3, hair: 'short_part', hairColor: '#2c2523', outfit: 'tang_vest', acc: 'glasses_gold', appTier: 3 }
+      },
+      approaches: [
+        { id: 'tea_pour', label: '斟一杯热茶聊聊本地旧书与慢生活', bonusStyle: ['bookish', 'artsy', 'pure'], rateBonus: 20 },
+        { id: 'quiet_listen', label: '陪听半段评书自然打开话匣', bonusStyle: ['refined', 'cool', 'neighbor'], rateBonus: 16 },
+        { id: 'warm_intro', label: '借茶席雅致氛围递上烫金名片', bonusStyle: ['luxe', 'sunny'], rateBonus: 14 }
+      ]
+    },
+    nightmarket: {
+      id: 'nightmarket',
+      name: '滨江烟火夜市',
+      shortName: '滨江夜市',
+      district: '沿江夜市街',
+      unlockLevel: 2,
+      goldenPeriods: [2],
+      weekendHot: true,
+      bgTheme: 'nightmarket',
+      desc: '入夜霓虹倒映江水，炭火烧烤、冰粉糖水香气四溢。下班放松的蓝领、司机、年轻创客和夜猫子都在这儿碰杯畅聊。',
+      mapPos: { x: 82, y: 74 },
+      keyNpc: {
+        id: 'npc_ma',
+        name: '烧烤老马',
+        role: '夜市头号摊主 · 烟火夜生活百事通',
+        giftName: '精酿啤酒与特制孜然',
+        giftCost: 70,
+        favorTip: '帮老马招呼两桌夜市客串场（熟悉度+10，好感+12）',
+        clueAction: '打听爱吃宵夜的爽快单身男女',
+        appearance: { gender: 'M', age: 48, face: 2, hair: 'crew_cut', hairColor: '#221f1e', outfit: 'jacket_work', acc: 'apron_cloth', appTier: 2 }
+      },
+      approaches: [
+        { id: 'bbq_treat', label: '请串烤腰子和冰粉爽快破冰', bonusStyle: ['tough', 'rustic', 'sunny'], rateBonus: 20, cost: 22 },
+        { id: 'river_breeze', label: '吹着江风聊起县城打拼不容易', bonusStyle: ['neighbor', 'edgy', 'sweet'], rateBonus: 16 },
+        { id: 'jovial_toast', label: '笑着碰杯递上红线夜场联谊卡', bonusStyle: ['glam', 'luxe', 'refined'], rateBonus: 14 }
+      ]
     }
   },
 
@@ -353,7 +406,9 @@ window.GAME_CONFIG = {
     { id: 'night_market',name: '沿江夜市小吃', cost: 55,  baseBonus: 4, prefTraits: ['fiery', 'generous', 'honest', 'lazy'],     desc: '烟火气十足，吃顿烧烤什么端着的架子都放下了' },
     { id: 'cafe_corner', name: '梧桐街咖啡馆', cost: 85,  baseBonus: 5, prefTraits: ['independent', 'ambitious', 'narcissist', 'realistic'], desc: '安静有格调，白领与独立性格最买账' },
     { id: 'cinema_date', name: '临江影城看片', cost: 120, baseBonus: 6, prefTraits: ['romantic', 'gentle', 'narcissist'],         desc: '灯光一暗气氛升温，浪漫派的心头好' },
-    { id: 'banquet_room',name: '老字号包厢饭局',cost: 280,baseBonus: 8, prefTraits: ['snob', 'mama', 'generous'],                desc: '排面拉满，适合看重家境和长辈意见的组合' }
+    { id: 'banquet_room',name: '老字号包厢饭局',cost: 280,baseBonus: 8, prefTraits: ['snob', 'mama', 'generous'],                desc: '排面拉满，适合看重家境和长辈意见的组合' },
+    { id: 'teahouse_date',name: '古榕茶社听评书',cost: 65, baseBonus: 5, prefTraits: ['gentle', 'pragmatic', 'independent', 'honest'], desc: '竹影茶香不喧闹，细雨天尤佳，文艺与银发最青睐' },
+    { id: 'bookstore_date',name: '文昌旧书店淘书',cost: 20,baseBonus: 3, prefTraits: ['romantic', 'gentle', 'independent', 'stingy'], desc: '花小钱挑一本旧书互赠，慢热文青一秒破冰' }
   ],
 
   // 约会中途小插曲与红娘支招选项
@@ -510,6 +565,37 @@ window.GAME_CONFIG = {
         { label: '悄悄叮嘱一方把荷包蛋夹到对面碗里', cost: 0, delta: 14, skill: 'insight', note: '一个简单的夹蛋动作，瞬间暖透了没底气的心！' },
         { label: '托老板多加两勺招牌酸菜免收加料费', cost: 15, delta: 10, note: '吃得额头微微冒汗，话也比白天多了一倍。' },
         { label: '吃完各自扫码AA道别', cost: 0, delta: 1, note: '体面但略显生分。' }
+      ]
+    }
+    ,
+    {
+      id: 'teahouse_chess',
+      title: '茶馆残局的默契',
+      triggerTrait: 'gentle',
+      prompt: '隔壁老伯摆下象棋残局，其中一方忍不住指点两步，另一方端茶笑看没有催促。',
+      choices: [
+        { label: '鼓励两人合手破解残局赢一壶桂花茶', bonusA: 9, eloBonus: 4, note: '配合赢下老伯，两人相视一笑，气氛融洽得像老相识！' },
+        { label: '安静续上热茶给他们留出二人世界', bonusA: 6, note: '细水长流的松弛感，让慢热的心防悄然卸下。' }
+      ]
+    },
+    {
+      id: 'night_bbq_spice',
+      title: '夜市微辣还是特辣',
+      triggerTrait: 'fiery',
+      prompt: '烤串端上来，一方豪爽喊了变态辣，另一方其实不太能吃辣，正拿纸巾擦汗不好意思开口……',
+      choices: [
+        { label: '悄悄让老板加份冰粉与不辣年糕中和', bonusA: 8, note: '贴心照顾双方口味，豪爽派直夸对方真细致！' },
+        { label: '打趣说「正好一人一半互补」', bonusA: 5, note: '一句话化解小尴尬，桌上笑声不断。' }
+      ]
+    },
+    {
+      id: 'rain_umbrella',
+      title: '突发小雨的一把伞',
+      triggerTrait: 'romantic',
+      prompt: '刚走出书店门口就飘起细雨，屋檐下两人只有一把折叠伞，谁都不好意思先迈步。',
+      choices: [
+        { label: '笑着递过去一句「共撑一把顺路走去车站吧」', bonusA: 10, note: '肩头轻轻靠在一起，雨声成了最动听的背景音。' },
+        { label: '建议先躲进旁边茶馆再喝杯热茶等雨停', bonusA: 7, note: '雨停时话匣子已经完全打开，约好了下次再见。' }
       ]
     }
   ],
@@ -688,6 +774,34 @@ window.GAME_CONFIG = {
         { label: '鼓励两人各自写一封手写感谢信', cost: 0, satDelta: 9, note: '没花一分钱却把眼眶读红了，平淡日子闪着光。' }
       ]
     }
+    ,
+    {
+      id: 'night_stall_business',
+      title: '要不要在夜市支个副业小摊',
+      prompt: '婚后手头有点紧，一方兴致勃勃想周末去滨江夜市摆个冰粉糖水摊，另一方担心太累又怕熟人撞见。',
+      choices: [
+        { label: '红娘出点子「试摆两周体验烟火气」', sat: 8, cost: 60, note: '结果生意红火赚回本钱，夫妻俩反而越干越带劲！' },
+        { label: '劝他们先守好主业保重身体', sat: 3, cost: 0, note: '稳扎稳打虽少了惊喜，但也少了争执劳累。' }
+      ]
+    },
+    {
+      id: 'teahouse_elder_visit',
+      title: '公婆爱泡茶馆怕乱花钱',
+      prompt: '老人退休后每天去古榕茶馆坐着，一方觉得花点茶钱图个开心没啥，另一方心疼钱总爱念叨几句。',
+      choices: [
+        { label: '帮他们办张平价街坊月卡当孝敬心意', sat: 9, cost: 120, note: '老人乐得合不拢嘴，小两口也少了嘴皮摩擦！' },
+        { label: '劝小辈换位思考多陪老人家聊聊天', sat: 4, cost: 0, note: '情绪安抚下来，家里气氛暖了不少。' }
+      ]
+    },
+    {
+      id: 'flower_shop_anniv',
+      title: '结婚纪念日的意外小惊喜',
+      prompt: '忙碌一年差点忘了纪念日，下班路过花店才猛然想起，心里慌慌张张来找红娘支招。',
+      choices: [
+        { label: '帮忙定制一束当季小雏菊附上手写便签', sat: 10, cost: 80, note: '一开门看见花与诚挚的话，对方眼眶都亮了！' },
+        { label: '提醒回家亲自做顿拿手热菜赔罪', sat: 6, cost: 0, note: '热腾腾的烟火饭菜照样暖到了心坎里。' }
+      ]
+    }
   ],
 
   // 县城主线与口碑风波故事事件（按天数与里程碑触发）
@@ -773,6 +887,27 @@ window.GAME_CONFIG = {
         { label: '加急收费收下一批红包意向单', cost: 0, rep: { prestige: 3, success: 2, conscience: -2 }, money: 900, note: '账面红红火火，但接下来得花更多心力逐个沟通。' }
       ]
     }
+    ,
+    {
+      id: 'ev_rainy_salon',
+      title: '梅雨季青砖茶社雅集',
+      desc: '连绵春雨让公园相亲角歇了业，茶馆温掌柜主动提出把二楼腾出来，办一场「听雨品茗·慢聊缘分」室内茶会。',
+      trigger: { month: 4, minDay: 8 },
+      choices: [
+        { label: '包场茶室并附赠每人一碟手工桂花糕', cost: 160, rep: { prestige: 5, reliable: 5, conscience: 4 }, skill: { affinity: 3, planning: 2 }, note: '雨声滴答中聊得格外投契，全县文青都打听下次茶会！' },
+        { label: 'AA 茶水费轻松办一场熟人茶局', cost: 0, rep: { reliable: 3, conscience: 3 }, money: 260, note: '成本低、氛围真，顺便又攒下好几位高素质备选会员。' }
+      ]
+    },
+    {
+      id: 'ev_nightmarket_fest',
+      title: '滨江夜市「夏日烧烤联谊夜」',
+      desc: '烧烤老马在江堤挂起横幅想搞一场夜市相亲趴，喊你来当开场主持，听说工业园和客运站的小伙们都报了名！',
+      trigger: { month: 7, minDay: 12 },
+      choices: [
+        { label: '赞助两箱冰饮+抽奖红线券引爆全场', cost: 180, rep: { prestige: 8, success: 4 }, skill: { eloquence: 3 }, note: '人声鼎沸热闹非凡，当场撮合出好几对互留电话的男女！' },
+        { label: '免费露脸摆个夜景登记台攒人气', cost: 0, rep: { prestige: 4, reliable: 2 }, money: 420, note: '烟火气是最好的破冰剂，名片一晚上发空了两盒。' }
+      ]
+    }
   ],
 
   // 每周急单 / 委托任务模板
@@ -782,6 +917,30 @@ window.GAME_CONFIG = {
     { id: 'com_silver',        title: '桑榆晚晴心愿',   desc: '促成一对 50 岁以上的温和伴侣，相互照应安度晚年。', rewardMoney: 1000, rewardRep: { conscience: 6, reliable: 3 }, daysLimit: 25, rule: 'senior_50' },
     { id: 'com_pure_love',     title: '拒绝强扭良缘单', desc: '在不使用任何强扭道具的情况下，两情相悦喜结连理。', rewardMoney: 900, rewardRep: { conscience: 5, success: 3 }, daysLimit: 20, rule: 'normal_marriage' },
     { id: 'com_new_leaf',      title: '暖心帮扶重启',   desc: '成功帮一位罕见职业（无业游民/失足妇女）会员转行重启。', rewardMoney: 1500, rewardRep: { conscience: 8, reliable: 5 }, daysLimit: 28, rule: 'career_reset' }
+  ],
+
+  // 天气系统（影响当日客流与约会场所契合度）
+  WEATHER_TYPES: {
+    sunny:  { id: 'sunny',  name: '晴朗微风', icon: '☀️', walkInBonus: 1, outdoorBonus: 2, indoorBonus: 0, desc: '全城出行心情好，公园散步与江堤约会加分！' },
+    rainy:  { id: 'rainy',  name: '细雨蒙蒙', icon: '🌧️', walkInBonus: 0, outdoorBonus: -2, indoorBonus: 3, desc: '茶馆、冰室、旧书店等室内约会氛围大增！' },
+    breezy: { id: 'breezy', name: '秋高气爽', icon: '🍂', walkInBonus: 1, outdoorBonus: 3, indoorBonus: 1, desc: '最宜漫步江滨绿道与古榕茶社，客流旺盛！' },
+    hot:    { id: 'hot',    name: '盛夏闷热', icon: '🥵', walkInBonus: -1, outdoorBonus: -2, indoorBonus: 2, desc: '午后偏闷，冷饮冰室与夜晚夜市热度飙升！' },
+    snowy:  { id: 'snowy',  name: '冬日暖阳', icon: '❄️', walkInBonus: 0, outdoorBonus: -1, indoorBonus: 2, desc: '天冷好暖茶，古榕茶馆与包厢饭局格外温馨！' }
+  },
+
+  // 门面软装升级（独立于铺面等级，永久被动增益）
+  SHOP_DECOR_UPGRADES: [
+    { id: 'tea_set',      name: '景德镇盖碗茶具', cost: 1200, reqDeals: 0, desc: '接待看茶深聊更显诚意，全会员初始信任+5，安抚费用减半。' },
+    { id: 'photo_wall',   name: '喜报红线荣誉墙', cost: 2400, reqDeals: 2, desc: '贴满成婚合影与锦旗，每日额外吸引+1位高质量上门客，排面+4。' },
+    { id: 'air_con',      name: '静谧冷暖小茶室', cost: 3600, reqDeals: 4, desc: '无惧盛夏与寒雨，店内约会与沟通基础契合+4，耐心流失减缓。' },
+    { id: 'sign_lantern', name: '百年好合霓虹牌', cost: 5200, reqDeals: 6, desc: '老街夜色最醒目的招牌，夜间夜市与街坊客源显著增加，口碑加成+10%。' }
+  ],
+
+  // 职业协同与作息互补规则
+  OCCUPATION_SYNERGY: [
+    { groupA: ['茶馆老板', '花店店主', '图书装帧师', '摄影师', '图书馆管理员'], groupB: ['茶馆老板', '花店店主', '图书装帧师', '摄影师', '中学数学老师', '退休教师', '咖啡'], bonus: 6, label: '文艺慢生活同频' },
+    { groupA: ['水暖工', '维修电工', '电工', '汽修工', '驾校教练', '货车司机', '公交司机', '数控机床技师'], groupB: ['幼儿园老师', '牙科护士', '县医院护士', '会计', '银行柜员', '药店店员'], bonus: 6, label: '踏实互补搭档' },
+    { groupA: ['夜市烧烤摊主', '外卖骑手', '货车司机', '省际大巴车长'], groupB: ['早睡晨练', '牙科护士', '退休教师', '公务员科员'], bonus: -4, label: '作息节奏差异' }
   ],
 
   // 事务所场地升级（第9.1节）
@@ -1688,6 +1847,187 @@ window.GAME_CONFIG = {
       lifeAttrs: { housing: '县城全款房', car: '暂无车', family: '独生子女', habit: '早睡晨练', savings: '攒有首付' },
       look: { templateId: 'm_elder_sixty', wardrobeIdx: 0, acc: 'wool_scarf' }
     }
+    ,
+    {
+      id: 'c_wenhuaiyuan',
+      name: '温怀远',
+      gender: 'M',
+      age: 38,
+      job: '茶馆老板',
+      edu: '本科',
+      district: '古榕巷口',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'bookish',
+      wealthTier: 2,
+      wealthSub: '县城小店主',
+      mainTrait: 'gentle',
+      subTraits: ['慢热', '专一'],
+      hiddenTrait: 'fear_lonely',
+      willingness: 68,
+      patience: 86,
+      trust: 70,
+      scenePool: 'teahouse',
+      bio: '把老宅改造成古榕青砖茶馆的儒雅掌柜，泡得一手好岩茶，爱在雨天放老唱片听评书。',
+      relation: '茶馆温掌柜的堂弟，常和退休周老师切磋书法。',
+      dialogues: [
+        '婚姻像泡茶，急不得，水温正好、茶气舒展了才甜。',
+        '我就盼着有个人，闲时能陪我在廊下听听雨声。'
+      ],
+      lifeAttrs: { housing: '县城全款房', car: '有代步轿车', family: '父母开明健在', habit: '早睡晨练', savings: '略有存款' },
+      look: { templateId: 'm_artist_glasses', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'c_madapeng',
+      name: '马大鹏',
+      gender: 'M',
+      age: 34,
+      job: '夜市烧烤摊主',
+      edu: '高中',
+      district: '沿江夜市街',
+      marital: '离异无孩',
+      hasKids: false,
+      appTier: 2,
+      styleTag: 'tough',
+      wealthTier: 2,
+      wealthSub: '烟火小康',
+      mainTrait: 'generous',
+      subTraits: ['爽快', '顾家'],
+      hiddenTrait: 'soft_heart',
+      willingness: 76,
+      patience: 74,
+      trust: 68,
+      scenePool: 'nightmarket',
+      bio: '滨江夜市最受欢迎的炭火烧烤主理人，收摊虽晚但极其讲义气，手头攒下不少踏实积蓄。',
+      relation: '烧烤老马的亲侄子，经常给街坊加班人多塞几串烤肉。',
+      dialogues: [
+        '我就图个热热闹闹过日子，对方别嫌弃我身上带点烟火味就行。',
+        '以后真成家了，我盘个白天门面，准时回家陪吃饭！'
+      ],
+      lifeAttrs: { housing: '按揭商品房', car: '面包车/货车营运', family: '大家庭兄弟多', habit: '熬夜倒班', savings: '攒有首付' },
+      look: { templateId: 'm_rugged_worker', wardrobeIdx: 0, acc: 'apron_cloth' }
+    },
+    {
+      id: 'c_songqinghe',
+      name: '宋清荷',
+      gender: 'F',
+      age: 29,
+      job: '花店店主',
+      edu: '大专',
+      district: '古榕巷口',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'artsy',
+      wealthTier: 2,
+      wealthSub: '文艺个体户',
+      mainTrait: 'romantic',
+      subTraits: ['细心', '随和'],
+      hiddenTrait: 'fear_hurt',
+      willingness: 72,
+      patience: 80,
+      trust: 66,
+      scenePool: 'teahouse',
+      bio: '在古榕巷口经营一家小而美的四季花房，指尖常带淡淡花香，笑起来让人心里一暖。',
+      relation: '常给百花冰室和古榕茶社插花，与温怀远相熟却一直只是好友。',
+      dialogues: [
+        '每天修剪花枝很治愈，就是晚上关店一个人走巷子有点冷清。',
+        '我不需要大富大贵，希望他懂得珍惜生活里的小细节。'
+      ],
+      lifeAttrs: { housing: '租房过渡', car: '有电动车通勤', family: '独生子女', habit: '喜欢养猫狗', savings: '略有存款' },
+      look: { templateId: 'f_artist_gentle', wardrobeIdx: 0, acc: 'beret_hat' }
+    },
+    {
+      id: 'c_chengzhiyuan',
+      name: '程志远',
+      gender: 'M',
+      age: 32,
+      job: '驾校教练',
+      edu: '中专',
+      district: '城西开发区',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'sunny',
+      wealthTier: 2,
+      wealthSub: '稳健蓝领',
+      mainTrait: 'honest',
+      subTraits: ['耐心', '幽默'],
+      hiddenTrait: 'family_first',
+      willingness: 80,
+      patience: 90,
+      trust: 72,
+      scenePool: 'nightmarket',
+      bio: '县城口碑最好的金牌驾校教练，脾气超好从不骂学员，下班爱去江边夜跑和吃碗牛肉面。',
+      relation: '车队老班长的表弟，教过半个县城的年轻司机。',
+      dialogues: [
+        '方向盘握得稳，对人也一样，真诚踏实才走得远。',
+        '以后家里谁开车我负责免费VIP终身陪练！'
+      ],
+      lifeAttrs: { housing: '按揭商品房', car: '有代步轿车', family: '家有一妹', habit: '早睡晨练', savings: '攒有首付' },
+      look: { templateId: 'm_sport_coach', wardrobeIdx: 0, acc: 'baseball_cap' }
+    },
+    {
+      id: 'c_bailu',
+      name: '白璐',
+      gender: 'F',
+      age: 27,
+      job: '牙科护士',
+      edu: '大专',
+      district: '文昌路片区',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'glam',
+      wealthTier: 2,
+      wealthSub: '医疗稳定职',
+      mainTrait: 'independent',
+      subTraits: ['干练', '爱美'],
+      hiddenTrait: 'high_standard',
+      willingness: 65,
+      patience: 70,
+      trust: 62,
+      scenePool: 'nightmarket',
+      bio: '文昌路牙科诊所的颜值担当，白天细致专业，周末爱约闺蜜逛夜市拍美照，生活过得讲究精致。',
+      relation: '和县医院苏晴是卫校同学，常常互通相亲情报。',
+      dialogues: [
+        '我不急着凑合结婚，但遇到眼里有光、干干净净的人，我愿意主动一点。',
+        '希望对方情绪稳定，别动不动就冷战。'
+      ],
+      lifeAttrs: { housing: '租房过渡', car: '有代步轿车', family: '独生子女', habit: '不抽烟不喝酒', savings: '略有存款' },
+      look: { templateId: 'f_night_glam', wardrobeIdx: 0, acc: 'pearl_necklace' }
+    },
+    {
+      id: 'c_yansuqin',
+      name: '严素琴',
+      gender: 'F',
+      age: 64,
+      job: '退休合唱团领队',
+      edu: '中专',
+      district: '沿江绿道',
+      marital: '丧偶',
+      hasKids: true,
+      appTier: 2,
+      styleTag: 'neighbor',
+      wealthTier: 2,
+      wealthSub: '退休双薪',
+      mainTrait: 'sunny',
+      subTraits: ['热心', '开朗'],
+      hiddenTrait: 'fear_lonely',
+      willingness: 62,
+      patience: 85,
+      trust: 70,
+      scenePool: 'teahouse',
+      bio: '精神矍铄的江滨合唱团领队，声音洪亮笑容温暖，每周三五带老街坊唱红歌、喝午茶。',
+      relation: '王阿姨的老姐妹，常常和卢成章在公园一唱一和。',
+      dialogues: [
+        '黄昏也有夕阳红嘛，找个脾气好爱听我唱歌的老伴一起遛弯多美。',
+        '子女都在外地忙，咱们老两口把日子过舒心才是帮他们最大的忙。'
+      ],
+      lifeAttrs: { housing: '县城全款房', car: '暂无车', family: '独生子女', habit: '早睡晨练', savings: '攒有首付' },
+      look: { templateId: 'f_elder_sixty', wardrobeIdx: 0, acc: 'silk_scarf' }
+    }
   ],
 
   // 随机生成词库
@@ -1706,16 +2046,18 @@ window.GAME_CONFIG = {
   ],
 
   JOBS_YOUTH: ['在读大专生', '返乡实习生', '汽修学徒', '烘焙见习生', '职高毕业待业', '奶茶店兼职', '美甲学徒', '县中复读青年'],
-  JOBS_SENIOR: ['退休教师', '退休粮站职工', '退休厂医', '退休工程师', '社区书画爱好者', '公园晨练领队', '老街茶客', '退休财务'],
+  JOBS_SENIOR: ['退休教师', '退休粮站职工', '退休厂医', '退休工程师', '社区书画爱好者', '公园晨练领队', '老街茶客', '退休财务', '退休合唱团领队', '中医理疗师'],
 
   JOBS_BY_SCENE: {
     market:     ['生鲜店主', '熟食铺老板', '早餐摊主', '社区团购团长', '粮油批发会计', '早点铺传人', '果园种植户', '理发师', '宠物店美容师', '快递员'],
     park:       ['园林绿化员', '小学体育老师', '社区网格员', '药店店员', '药店执业药师', '市政工程监理', '物业主管', '退休钳工', '保险顾问'],
-    milktea:    ['摄影师', '服装买手店主', '自媒体剪辑师', '美甲店老板', '健身教练', '烘焙师', '外卖骑手', '理发师', '奶茶研发师'],
-    teachers:   ['中学数学老师', '幼儿园老师', '县医院护士', '县医院药剂师', '公务员科员', '银行柜员', '会计', '图书馆管理员', '退休教师'],
-    industrial: ['数控机床技师', '汽修工', '电工', '质检主管', '自动化工程师', '物流车队调度', '模具设计师', '厂区行政文员', '装修木工'],
-    station:    ['货车司机', '省际大巴车长', '快递员', '外卖骑手', '跨境电商运营', '返乡民宿掌柜', '旅游专线导游', '工程测量员', '保险顾问'],
-    mahjong:    ['收租包租公', '茶行掌柜', '古玩杂货店主', '退休教师', '退休钳工', '私房菜老板', '物业主管', '装修工程包工头', '个体会计']
+    milktea:    ['婚庆摄影师', '花店店主', '服装买手店主', '自媒体剪辑师', '美甲师', '宠物美容师', '健身教练', '烘焙师', '外卖骑手', '理发师', '奶茶研发师'],
+    teachers:   ['中学数学老师', '幼儿园老师', '县医院护士', '县医院药剂师', '公务员科员', '银行柜员', '会计', '图书馆管理员', '牙科护士', '社区社工', '图书装帧师', '退休教师'],
+    industrial: ['数控机床技师', '汽修工', '维修电工', '水暖工', '驾校教练', '质检主管', '自动化工程师', '物流车队调度', '模具设计师', '厂区行政文员', '装修木工'],
+    station:    ['货车司机', '公交司机', '乡村邮递员', '省际大巴车长', '快递员', '外卖骑手', '跨境电商运营', '返乡民宿掌柜', '旅游专线导游', '工程测量员', '保险顾问'],
+    mahjong:    ['收租包租公', '茶行掌柜', '古玩杂货店主', '退休教师', '退休钳工', '私房菜老板', '物业主管', '装修工程包工头', '个体会计', '退休合唱团领队'],
+    teahouse:   ['茶馆老板', '花店店主', '图书装帧师', '婚庆摄影师', '花艺学徒', '社区社工', '中医理疗师', '退休教师', '退休合唱团领队', '宠物美容师'],
+    nightmarket:['夜市烧烤摊主', '面馆主厨', '驾校教练', '水暖工', '维修电工', '公交司机', '乡村邮递员', '美甲师', '外卖骑手', '二手车评估师']
   },
 
   // 罕见职业（低概率触发，强调处境共情、流言风险与帮扶转行弧线）
