@@ -580,7 +580,7 @@
             </div>
             <p class="polaroid-thought">「${view.thought}」</p>
             <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;">
-              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '心事未解(?)'}</span>
+              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '心事未解(?)'}</span>
               <button type="button" class="btn-subtle" style="font-size:11px;padding:2px 6px;" data-open-tea="${person.id}">喝茶</button>
             </div>
           </div>
@@ -846,7 +846,7 @@
                     ${m.job} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
                   </p>
                   <p class="item-desc">
-                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
+                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
                   </p>
                 </div>
                 <div class="dossier-actions">
@@ -1384,6 +1384,7 @@
       const inv = s.inventory || {};
       const ownedProps = (cfg.SHOP_PROPS || []).filter(p => (inv[p.id] || 0) > 0);
       const tags = [];
+      if (ch.preferFirstMarriage) tags.push('只找头婚');
       if (ch.orientation === 'same_sex') tags.push('同性取向');
       if (ch.isUnmarriedPregnant) tags.push('未婚先孕准妈妈');
       if (ch.isRareOccupation) tags.push(ch.careerResetDone ? '已体面转行' : '特殊经历');

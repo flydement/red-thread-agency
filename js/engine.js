@@ -250,6 +250,7 @@
               if (typeof m.marriageCount !== 'number') {
                 m.marriageCount = (m.divorcedReturn || m.marital === '离异' || m.marital === '丧偶') ? 1 : 0;
               }
+              if (m.preferFirstMarriage === undefined) m.preferFirstMarriage = false;
             });
             this.state = parsed;
             this.uid = Math.max(200, (parsed.members.length + parsed.marriages.length) * 10 + 150);
@@ -365,6 +366,8 @@
       ch.marriageCount = typeof ch.marriageCount === 'number'
         ? ch.marriageCount
         : ((ch.divorcedReturn || ch.marital === '离异' || ch.marital === '丧偶') ? 1 : 0);
+      ch.divorcedBefore = Boolean(ch.divorcedBefore || ch.divorcedReturn || (ch.marriageCount >= 1 && ch.marital === '离异'));
+      ch.preferFirstMarriage = Boolean(ch.preferFirstMarriage);
       ch.needsParentConfirm = Boolean(ch.needsParentConfirm);
       ch.needsVerify = Boolean(ch.needsVerify);
       ch.isFake = Boolean(ch.isFake);
@@ -473,13 +476,25 @@
         name = pick(cfg.SURNAMES) + pick(gender === 'F' ? cfg.NAMES_F : cfg.NAMES_M);
       }
 
-      const marital = age <= 20
+      // 按年龄单调递增分配既往结婚次数（16~22岁100%未婚，年纪越大结过婚及多婚概率越高）
+      let marriageCount = 0;
+      const rMar = Math.random();
+      if (age <= 22) {
+        marriageCount = 0;
+      } else if (age <= 28) {
+        marriageCount = rMar < 0.92 ? 0 : 1;
+      } else if (age <= 35) {
+        marriageCount = rMar < 0.75 ? 0 : (rMar < 0.98 ? 1 : 2);
+      } else if (age <= 45) {
+        marriageCount = rMar < 0.48 ? 0 : (rMar < 0.90 ? 1 : (rMar < 0.99 ? 2 : 3));
+      } else if (age <= 55) {
+        marriageCount = rMar < 0.28 ? 0 : (rMar < 0.76 ? 1 : (rMar < 0.95 ? 2 : 3));
+      } else {
+        marriageCount = rMar < 0.15 ? 0 : (rMar < 0.60 ? 1 : (rMar < 0.90 ? 2 : 3));
+      }
+      const marital = marriageCount === 0
         ? '未婚'
-        : (age >= 55
-          ? (Math.random() < 0.58 ? '丧偶' : '离异')
-          : (age >= 40
-            ? (Math.random() < 0.52 ? '离异' : (Math.random() < 0.25 ? '丧偶' : '未婚'))
-            : (age >= 30 && Math.random() < 0.28 ? '离异' : '未婚')));
+        : (age >= 55 && Math.random() < 0.45 ? '丧偶' : '离异');
       const hasKids = age > 20 && marital !== '未婚' && Math.random() < 0.55;
       const isUnmarriedPregnant = (gender === 'F' && age >= 18 && age <= 38) && (sb && sb.preferPregnant ? true : (marital === '未婚' && !opts.highQuality && Math.random() < 0.065));
       const orientation = (sb && sb.preferSameSex) ? 'same_sex' : (Math.random() < 0.018 ? 'same_sex' : 'hetero');
@@ -558,6 +573,21 @@
         : (sceneId === 'teachers' && age >= 22 && !rareOcc ? pick(['本科', '硕士']) : pick(['高中', '大专', '本科']));
       const district = (cfg.SCENES[sceneId || 'park'] || cfg.SCENES.park).district;
 
+      // 可选「只要未结过婚 / 只找头婚」偏好：男女皆可出现，贴合人设而非人人都带
+      let preferFirstMarriage = false;
+      if (age >= 18) {
+        if (marriageCount === 0) {
+          let pFirst = age <= 35 ? 0.16 : 0.06;
+          if (['snob', 'narcissist', 'mama', 'insecure'].includes(mainTrait)) pFirst += 0.24;
+          else if (['pragmatic', 'ambitious'].includes(mainTrait)) pFirst += 0.08;
+          else if (['gentle', 'honest', 'generous', 'independent'].includes(mainTrait)) pFirst -= 0.13;
+          if (wealthTier === 3 || edu === '本科' || edu === '硕士') pFirst += 0.08;
+          preferFirstMarriage = Math.random() < clamp(pFirst, 0.02, 0.52);
+        } else if (['snob', 'narcissist'].includes(mainTrait) && wealthTier === 3) {
+          preferFirstMarriage = Math.random() < 0.04;
+        }
+      }
+
       const tpl = {
         id: 'char_' + (this.uid++),
         name,
@@ -567,6 +597,9 @@
         edu,
         district,
         marital,
+        marriageCount,
+        divorcedBefore: marriageCount >= 1 && marital === '离异',
+        preferFirstMarriage,
         hasKids,
         isUnmarriedPregnant,
         charmTags,
@@ -1721,6 +1754,21 @@
         penalty += 38;
         reasons.push('情感取向不同，委婉表示不太合适');
       }
+      // 「只要未结过婚 / 只找头婚」偏好判定
+      if (viewer.preferFirstMarriage) {
+        const tMarCount = typeof target.marriageCount === 'number'
+          ? target.marriageCount
+          : ((target.divorcedReturn || target.marital === '离异' || target.marital === '丧偶') ? 1 : 0);
+        if (tMarCount >= 2) {
+          penalty += 30;
+          reasons.push('本人只找未结过婚的对象，非常介意对方有多段婚史');
+        } else if (tMarCount === 1) {
+          penalty += 22;
+          reasons.push('本人偏好只找头婚未婚对象，对离异婚史心存顾虑');
+        } else {
+          statusMod += 4;
+        }
+      }
       // 未婚先孕准妈妈属性：注重包容度与现实责任感
       if (target.isUnmarriedPregnant) {
         if (['snob', 'narcissist', 'mama'].includes(viewer.mainTrait)) {
@@ -1824,6 +1872,13 @@
         gapAdvice,
         chemistryTags: (() => {
           const pills = [];
+          const mMar = male.marriageCount || 0;
+          const fMar = female.marriageCount || 0;
+          if ((male.preferFirstMarriage && fMar >= 1) || (female.preferFirstMarriage && mMar >= 1)) {
+            pills.push({ label: '对方介意婚史', tone: 'warn' });
+          } else if ((male.preferFirstMarriage && fMar === 0) || (female.preferFirstMarriage && mMar === 0)) {
+            pills.push({ label: '符合只找头婚', tone: 'good' });
+          }
           if (male.district && male.district === female.district) pills.push({ label: '同片区近缘', tone: 'good' });
           if (Math.abs(male.age - female.age) <= 4) pills.push({ label: '年龄登对', tone: 'good' });
           if (male.gender === female.gender && male.orientation === 'same_sex' && female.orientation === 'same_sex') {
