@@ -14,6 +14,7 @@
     f_teen_fresh:      'assets/portraits/f_teen_fresh.jpg',
     f_refined_snob:    'assets/portraits/f_refined_snob.jpg',
     f_night_glam:      'assets/portraits/f_night_glam.jpg',
+    f_night_allure:    'assets/portraits/f_night_allure.jpg',
     f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
     f_cool_teacher:    'assets/portraits/f_cool_teacher.jpg',
     f_sweet_baker:     'assets/portraits/f_sweet_baker.jpg',
@@ -243,9 +244,21 @@
 
   // 角色 -> 14套写实母版 + 服装色盘 + 配饰映射
   function resolveLook(char) {
-    if (char.look && char.look._v2Resolved) return char.look;
+    const isF = String(char.gender || '').toUpperCase() === 'F';
+    const reqPrefix = isF ? 'f_' : 'm_';
+    if (
+      char.look &&
+      char.look._v2Resolved &&
+      char.look.templateId &&
+      TEMPLATE_FILES[char.look.templateId] &&
+      char.look.templateId.startsWith(reqPrefix)
+    ) {
+      return char.look;
+    }
     const base = char.look ? Object.assign({}, char.look) : {};
-    const isF = char.gender === 'F';
+    if (base.templateId && (!TEMPLATE_FILES[base.templateId] || !base.templateId.startsWith(reqPrefix))) {
+      delete base.templateId;
+    }
     const age = char.age || 27;
     const app = char.appTier || 2;
     const wealth = char.wealthTier || 2;
@@ -286,8 +299,11 @@
       else if (char.id === 'npc_zhao') { base.templateId = 'm_chubby_merchant'; base.wardrobeIdx = 4; }
       else if (isF) {
         const tags = Array.isArray(char.charmTags) ? char.charmTags : [];
-        const wantsYoungLook = Boolean(char.useYoungPortrait || tags.includes('保养好') || tags.includes('显年轻'));
-        if (age >= 40 && wantsYoungLook) {
+        if (char.job === '失足妇女') {
+          base.templateId = (seed % 3 === 0) ? 'f_night_glam' : 'f_night_allure';
+        } else {
+          const wantsYoungLook = Boolean(char.useYoungPortrait || tags.includes('保养好') || tags.includes('显年轻'));
+          if (age >= 40 && wantsYoungLook) {
           base.templateId = ['f_refined_snob', 'f_night_glam', 'f_cool_teacher', 'f_career_thirty', 'f_gentle_nurse', 'f_artist_gentle'][seed % 6];
         } else if (age >= 50) {
           base.templateId = (seed % 2 === 0) ? 'f_senior_warm' : 'f_mature_forty';
@@ -312,6 +328,7 @@
           } else {
             base.templateId = ['f_gentle_nurse', 'f_artist_gentle', 'f_sport_youth', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob', 'f_night_glam'][seed % 7];
           }
+        }
         }
       } else {
         if (age >= 60) {
@@ -379,6 +396,10 @@
       }
     }
 
+    // 终极性别防呆校验：严禁女性立绘落到男性角色或反向错配
+    if (!base.templateId || !TEMPLATE_FILES[base.templateId] || !base.templateId.startsWith(reqPrefix)) {
+      base.templateId = isF ? 'f_gentle_nurse' : 'm_honest_tech';
+    }
     base._v2Resolved = true;
     char.look = base;
     return base;
@@ -953,7 +974,8 @@
     const isAvatar = opts.mode === 'avatar';
     const look = resolveLook(char);
     const composited = buildCompositeDataURL(char, mood, isAvatar);
-    const rawSrc = TEMPLATE_FILES[look.templateId] || TEMPLATE_FILES.f_gentle_nurse;
+    const isF = String(char.gender || '').toUpperCase() === 'F';
+    const rawSrc = TEMPLATE_FILES[look.templateId] || (isF ? TEMPLATE_FILES.f_gentle_nurse : TEMPLATE_FILES.m_honest_tech);
     const src = composited || rawSrc;
 
     const fitStyle = isAvatar
@@ -1025,6 +1047,7 @@
   }
 
   window.PortraitEngine = {
+    clearCache: () => compositeCache.clear(),
     resolveLook,
     renderPortraitSVG,
     getAvatarCanvasImage,

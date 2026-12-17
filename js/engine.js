@@ -37,6 +37,7 @@
       this.state = null;
       this.listeners = [];
       this.uid = 100;
+      if (window.PortraitEngine && window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
     }
 
     onChange(fn) {
@@ -110,7 +111,8 @@
           warmedUpCount: 0,
           totalIncome: 0,
           totalExpense: 0,
-          revisitCount: 0
+          revisitCount: 0,
+          matchStreak: 0
         },
         handbook: [],
         achievements: [],
@@ -129,7 +131,8 @@
           preferredJob: '',
           rareJobMult: 1,
           preferPregnant: false,
-          preferCharm: false
+          preferCharm: false,
+          preferSameSex: false
         }
       };
 
@@ -203,7 +206,7 @@
             parsed.headline = parsed.headline || '红线事务所日常营业中，街坊常来常往。';
             parsed.sandboxSpawn = Object.assign({
               enabled: false, minAge: 16, maxAge: 70, femalePct: 80,
-              preferredJob: '', rareJobMult: 1, preferPregnant: false, preferCharm: false
+              preferredJob: '', rareJobMult: 1, preferPregnant: false, preferCharm: false, preferSameSex: false
             }, parsed.sandboxSpawn || {});
             Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
               if (!parsed.scenes[sid]) {
@@ -215,6 +218,7 @@
             parsed.walkIns = parsed.walkIns || [];
             parsed.marriages = parsed.marriages || [];
             parsed.stats.revisitCount = parsed.stats.revisitCount || 0;
+            parsed.stats.matchStreak = parsed.stats.matchStreak || 0;
             parsed.marriages.forEach((m) => {
               if (!m.revisitHistory) m.revisitHistory = [];
               if (!m.revisitBoosts) m.revisitBoosts = {};
@@ -225,6 +229,7 @@
               if (m.id === 'c_qianf贵') m.id = 'c_liufugui';
               if (!Array.isArray(m.charmTags)) m.charmTags = [];
               if (m.isUnmarriedPregnant === undefined) m.isUnmarriedPregnant = false;
+              if (!m.orientation) m.orientation = 'hetero';
             });
             this.state = parsed;
             this.uid = Math.max(200, (parsed.members.length + parsed.marriages.length) * 10 + 150);
@@ -342,6 +347,7 @@
       ch.isFake = Boolean(ch.isFake);
       ch.isRareOccupation = Boolean(ch.isRareOccupation);
       ch.isUnmarriedPregnant = Boolean(ch.isUnmarriedPregnant && ch.gender === 'F' && ch.age >= 18);
+      ch.orientation = ch.orientation === 'same_sex' ? 'same_sex' : 'hetero';
       ch.charmTags = Array.isArray(ch.charmTags) ? ch.charmTags : [];
       if (ch.charmTags.length === 0) {
         if (ch.wealthTier === 3) ch.charmTags.push('有钱');
@@ -445,6 +451,7 @@
             : (age >= 30 && Math.random() < 0.28 ? '离异' : '未婚')));
       const hasKids = age > 20 && marital !== '未婚' && Math.random() < 0.55;
       const isUnmarriedPregnant = (gender === 'F' && age >= 18 && age <= 38) && (sb && sb.preferPregnant ? true : (marital === '未婚' && !opts.highQuality && Math.random() < 0.065));
+      const orientation = (sb && sb.preferSameSex) ? 'same_sex' : (Math.random() < 0.018 ? 'same_sex' : 'hetero');
 
       const appTier = opts.highQuality ? randInt(2, 4) : weightedTier(cfg.APPEARANCE_TIERS);
       const wealthTier = opts.highQuality ? randInt(2, 3) : weightedTier(cfg.WEALTH_TIERS);
@@ -533,6 +540,7 @@
         isUnmarriedPregnant,
         charmTags,
         useYoungPortrait,
+        orientation,
         appTier,
         styleTag,
         wealthTier: rareOcc ? rareOcc.wealthTier : wealthTier,
@@ -1279,20 +1287,28 @@
     suggestBestMatch() {
       const males = this.state.members.filter(m => m.gender === 'M' && m.status === 'single');
       const females = this.state.members.filter(m => m.gender === 'F' && m.status === 'single');
-      if (!males.length || !females.length) return { ok: false, msg: '需至少各有一位单身男客与女客才能智能推荐' };
+      const candidates = [];
+      for (const m of males) for (const f of females) candidates.push([m, f]);
+      const sameSexList = this.state.members.filter(x => x.status === 'single' && x.orientation === 'same_sex');
+      for (let i = 0; i < sameSexList.length; i++) {
+        for (let j = i + 1; j < sameSexList.length; j++) {
+          if (sameSexList[i].gender === sameSexList[j].gender) {
+            candidates.push([sameSexList[i], sameSexList[j]]);
+          }
+        }
+      }
+      if (!candidates.length) return { ok: false, msg: '需至少两位可配对的单身会员才能智能推荐' };
       let best = null;
       let bestScore = -999;
-      for (const m of males) {
-        for (const f of females) {
-          const ev = this.evaluatePair(m.id, f.id);
-          if (!ev) continue;
-          const minSide = Math.min(ev.maleView.total, ev.femaleView.total);
-          const avg = (ev.maleView.total + ev.femaleView.total) / 2;
-          const combined = avg * 0.55 + minSide * 0.45;
-          if (combined > bestScore) {
-            bestScore = combined;
-            best = ev;
-          }
+      for (const [m, f] of candidates) {
+        const ev = this.evaluatePair(m.id, f.id);
+        if (!ev) continue;
+        const minSide = Math.min(ev.maleView.total, ev.femaleView.total);
+        const avg = (ev.maleView.total + ev.femaleView.total) / 2;
+        const combined = avg * 0.55 + minSide * 0.45;
+        if (combined > bestScore) {
+          bestScore = combined;
+          best = ev;
         }
       }
       if (!best) return { ok: false, msg: '暂未找到可匹配搭档' };
@@ -1327,7 +1343,7 @@
     getDefaultSandboxSpawn() {
       return {
         enabled: false, minAge: 16, maxAge: 70, femalePct: 80,
-        preferredJob: '', rareJobMult: 1, preferPregnant: false, preferCharm: false
+        preferredJob: '', rareJobMult: 1, preferPregnant: false, preferCharm: false, preferSameSex: false
       };
     }
 
@@ -1355,6 +1371,7 @@
       cur.rareJobMult = Number(cur.rareJobMult) || 1;
       cur.preferPregnant = Boolean(cur.preferPregnant);
       cur.preferCharm = Boolean(cur.preferCharm);
+      cur.preferSameSex = Boolean(cur.preferSameSex);
       this.state.sandboxSpawn = cur;
       this.saveGame();
       return cur;
@@ -1388,6 +1405,7 @@
           return { ok: false, msg: '存档格式不正确：缺少 members 或 reputation 字段' };
         }
         localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+        if (window.PortraitEngine && window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
         this.loadOrNew();
         this.emit('init', this.state);
         return { ok: true, msg: '存档导入成功，已恢复进度！' };
@@ -1649,6 +1667,21 @@
           reasons.push('觉得对方条件太好有点压力');
         }
       }
+      // 同性取向匹配：双向尊重与共鸣
+      const sameGender = viewer.gender === target.gender;
+      const vSame = viewer.orientation === 'same_sex';
+      const tSame = target.orientation === 'same_sex';
+      if (sameGender) {
+        if (vSame && tSame) {
+          statusMod += 14;
+        } else if (!vSame) {
+          penalty += 45;
+          reasons.push('情感取向不同，更适合作为普通朋友相处');
+        }
+      } else if (vSame) {
+        penalty += 38;
+        reasons.push('情感取向不同，委婉表示不太合适');
+      }
       // 未婚先孕准妈妈属性：注重包容度与现实责任感
       if (target.isUnmarriedPregnant) {
         if (['snob', 'narcissist', 'mama'].includes(viewer.mainTrait)) {
@@ -1750,6 +1783,21 @@
         canNormalMarry,
         canForceMarry,
         gapAdvice,
+        chemistryTags: (() => {
+          const pills = [];
+          if (male.district && male.district === female.district) pills.push({ label: '同片区近缘', tone: 'good' });
+          if (Math.abs(male.age - female.age) <= 4) pills.push({ label: '年龄登对', tone: 'good' });
+          if (male.gender === female.gender && male.orientation === 'same_sex' && female.orientation === 'same_sex') {
+            pills.push({ label: '同性心意相通', tone: 'good' });
+          } else if ((male.gender === female.gender && (male.orientation !== 'same_sex' || female.orientation !== 'same_sex')) || (male.gender !== female.gender && (male.orientation === 'same_sex' || female.orientation === 'same_sex'))) {
+            pills.push({ label: '情感取向不合', tone: 'warn' });
+          }
+          if ((male.charmTags || []).length || (female.charmTags || []).length) pills.push({ label: '魅力/家底加分', tone: 'good' });
+          if (male.lifeAttrs && female.lifeAttrs && ((male.lifeAttrs.habit === '早睡晨练' && female.lifeAttrs.habit === '熬夜倒班') || (female.lifeAttrs.habit === '早睡晨练' && male.lifeAttrs.habit === '熬夜倒班'))) {
+            pills.push({ label: '作息节奏差异', tone: 'warn' });
+          }
+          return pills.slice(0, 4);
+        })(),
         insightLevel: this.state.skills.insight >= 55 ? 'exact' : (this.state.skills.insight >= 25 ? 'clear' : 'fuzzy')
       };
     }
@@ -1961,7 +2009,7 @@
         if (al) rebate += al.rebate;
       });
 
-      const totalEarned = fee + rebate;
+      let totalEarned = fee + rebate;
       this.state.money += totalEarned;
       this.state.stats.totalIncome += totalEarned;
       this.state.stats.totalDeals += 1;
@@ -2035,6 +2083,22 @@
         this.unlockAchievement('first_deal', '开张第一挂鞭炮', '促成红线事务所开业以来的第一桩姻缘');
       }
 
+      if (!isForced) {
+        this.state.stats.matchStreak = (this.state.stats.matchStreak || 0) + 1;
+        if (this.state.stats.matchStreak >= 2) {
+          const streakBonus = this.state.stats.matchStreak * 200;
+          this.state.money += streakBonus;
+          this.state.stats.totalIncome += streakBonus;
+          totalEarned += streakBonus;
+          this.changeReputation({ prestige: 2 }, `红娘 ${this.state.stats.matchStreak} 连击喜事（额外喜钱 +¥${streakBonus}）`);
+        }
+        if (male.gender === female.gender && male.orientation === 'same_sex' && female.orientation === 'same_sex') {
+          this.changeReputation({ conscience: 5, discreet: 5 }, '尊重真爱，为同性伴侣牵成暖心良缘');
+          this.unlockAchievement('rainbow_thread', '彩线良缘', '以善意与保密促成一对同性伴侣的真挚归宿');
+        }
+      } else {
+        this.state.stats.matchStreak = 0;
+      }
       if (!isForced && (male.isUnmarriedPregnant || female.isUnmarriedPregnant)) {
         this.changeReputation({ conscience: 6, reliable: 3 }, '真心护航未婚先孕准妈妈收获温暖归宿');
       }

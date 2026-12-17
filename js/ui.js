@@ -9,6 +9,7 @@
   const UI = {
     activeTab: 'matchboard',
     dossierFilter: 'all',
+    allowFreePair: false,
     selectedDateSpot: 'milktea_date',
     world: null,
     activeEncounter: null,
@@ -534,13 +535,15 @@
       const s = window.GameEngine.state;
       const cfg = window.GAME_CONFIG;
 
-      const males = s.members.filter(m => m.gender === 'M' && m.status === 'single');
-      const females = s.members.filter(m => m.gender === 'F' && m.status === 'single');
+      const singles = s.members.filter(m => m.status === 'single');
+      const males = this.allowFreePair ? singles : singles.filter(m => m.gender === 'M');
+      const females = this.allowFreePair ? singles.filter(m => m.id !== s.selectedMaleId) : singles.filter(m => m.gender === 'F');
 
       if (!males.some(m => m.id === s.selectedMaleId)) s.selectedMaleId = males[0]?.id || null;
-      if (!females.some(f => f.id === s.selectedFemaleId)) s.selectedFemaleId = females[0]?.id || null;
+      const rightPool = this.allowFreePair ? singles.filter(m => m.id !== s.selectedMaleId) : females;
+      if (!rightPool.some(f => f.id === s.selectedFemaleId)) s.selectedFemaleId = rightPool[0]?.id || null;
 
-      if (males.length === 0 || females.length === 0) {
+      if (males.length === 0 || rightPool.length === 0) {
         pane.innerHTML = `
           <h2 class="section-heading">红线牵线木板</h2>
           <p class="advice-line">当前在库男会员 ${males.length} 人、女会员 ${females.length} 人。请先在左侧像素场景中接待上门客，或点击县城地图去菜市场、公园、奶茶街搭话建档吧！</p>
@@ -555,7 +558,7 @@
       const threadDash = (maleView.total < 40 || femaleView.total < 40) && forceTotal < 100 ? 'stroke-dasharray="6 4"' : '';
 
       const renderCard = (person, view, isMale) => {
-        const list = isMale ? males : females;
+        const list = isMale ? males : rightPool;
         const wName = cfg.WEALTH_TIERS[person.wealthTier].name;
         const tName = person.knownMainTrait ? cfg.MAIN_TRAITS[person.mainTrait].name : '性格待摸底';
         const vClass = view.mood === 'heart' ? 'verdict-heart' : (view.mood === 'hesitate' ? 'verdict-hesitate' : 'verdict-disgust');
@@ -595,8 +598,12 @@
         <div class="match-analysis">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
             <h2 class="section-heading" style="margin:0;">双向眼缘拆解与牵线安排</h2>
-            <button type="button" class="btn-subtle" id="btnSuggestMatch">智能推荐最登对</button>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn-subtle" id="btnToggleFreePair" style="font-size:12px;">${this.allowFreePair ? '自由牵线(含同性) ✓' : '常规男女牵线'}</button>
+              <button type="button" class="btn-subtle" id="btnSuggestMatch">智能推荐最登对</button>
+            </div>
           </div>
+          ${(pair.chemistryTags && pair.chemistryTags.length) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">${pair.chemistryTags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${t.tone === 'warn' ? 'rgba(180,60,50,0.12)' : 'rgba(45,120,90,0.12)'};color:${t.tone === 'warn' ? 'var(--accent-red)' : 'var(--accent-jade)'};">${t.label}</span>`).join('')}</div>` : ''}
           <p class="advice-line">${pair.gapAdvice}</p>
 
           <div class="score-bars-grid">
@@ -682,6 +689,13 @@
         });
       });
 
+      const fpBtn = document.getElementById('btnToggleFreePair');
+      if (fpBtn) {
+        fpBtn.addEventListener('click', () => {
+          this.allowFreePair = !this.allowFreePair;
+          this.renderMatchboard();
+        });
+      }
       const sugBtn = document.getElementById('btnSuggestMatch');
       if (sugBtn) {
         sugBtn.addEventListener('click', () => {
@@ -769,6 +783,7 @@
         if (this.dossierFilter === 'rare') return Boolean(m.isRareOccupation);
         if (this.dossierFilter === 'senior') return m.age >= 50;
         if (this.dossierFilter === 'pregnant') return Boolean(m.isUnmarriedPregnant);
+        if (this.dossierFilter === 'same_sex') return m.orientation === 'same_sex';
         return true;
       });
 
@@ -798,6 +813,7 @@
             <button type="button" class="seg-btn ${this.dossierFilter === 'rare' ? 'is-active' : ''}" data-df="rare">罕见</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'senior' ? 'is-active' : ''}" data-df="senior">银发</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'pregnant' ? 'is-active' : ''}" data-df="pregnant">准妈妈</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'same_sex' ? 'is-active' : ''}" data-df="same_sex">同性</button>
           </div>
         </div>
 
@@ -818,7 +834,7 @@
                     ${m.job} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
                   </p>
                   <p class="item-desc">
-                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
+                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
                   </p>
                 </div>
                 <div class="dossier-actions">
@@ -1538,6 +1554,7 @@
           <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;" class="item-desc">
             <label style="cursor:pointer;"><input type="checkbox" id="sbPreg" ${sb.preferPregnant ? 'checked' : ''} /> 优先未婚先孕准妈妈 (18-38女)</label>
             <label style="cursor:pointer;"><input type="checkbox" id="sbCharm" ${sb.preferCharm ? 'checked' : ''} /> 优先有钱/保养好/显年轻</label>
+            <label style="cursor:pointer;"><input type="checkbox" id="sbSameSex" ${sb.preferSameSex ? 'checked' : ''} /> 优先同性取向</label>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn-primary" id="sbSaveSpawn" style="font-size:12px;padding:5px 10px;">保存规则</button>
@@ -1568,7 +1585,8 @@
         preferredJob: document.getElementById('sbJob').value,
         rareJobMult: parseInt(document.getElementById('sbRareMult').value, 10) || 1,
         preferPregnant: document.getElementById('sbPreg').checked,
-        preferCharm: document.getElementById('sbCharm').checked
+        preferCharm: document.getElementById('sbCharm').checked,
+        preferSameSex: document.getElementById('sbSameSex').checked
       });
       fpSlider.addEventListener('input', () => { fpVal.textContent = fpSlider.value + '%'; });
       document.querySelectorAll('[data-sb-fp]').forEach((b) => {
