@@ -1,0 +1,1300 @@
+'use strict';
+
+/* ==========================================================================
+   《红线事务所》交互界面与实景舞台控制器 (ui.js)
+   连接 2D 像素画布点击人物对话、红线软木牵线板、约会支招小剧场、婚后关怀与经营面板
+   ========================================================================== */
+
+(function () {
+  const UI = {
+    activeTab: 'matchboard',
+    dossierFilter: 'all',
+    selectedDateSpot: 'milktea_date',
+    world: null,
+    activeEncounter: null,
+
+    init(world) {
+      this.world = world;
+      this.bindDOM();
+      this.bindEngineEvents();
+      this.renderAll();
+    },
+
+    bindDOM() {
+      // 推进时段
+      document.getElementById('advancePeriodBtn').addEventListener('click', () => {
+        window.AudioSys.play('click');
+        this.closeEncounter();
+        window.GameEngine.advancePeriod('主动推进时段');
+      });
+
+      // 视角切换（当前街景 vs 临江县全景地图）
+      document.getElementById('viewSceneBtn').addEventListener('click', () => {
+        window.AudioSys.play('click');
+        this.switchWorldView('scene');
+      });
+      document.getElementById('viewMapBtn').addEventListener('click', () => {
+        window.AudioSys.play('click');
+        this.switchWorldView('county_map');
+      });
+
+      // 寻访刷新当前街区新面孔
+      document.getElementById('refreshStreetBtn').addEventListener('click', () => {
+        const s = window.GameEngine.state;
+        window.AudioSys.play('click');
+        this.closeEncounter();
+        if (s.currentScene === 'shop') {
+          if (s.money < 60) {
+            this.toast('发传单经费不足 ¥60', 'warn');
+            return;
+          }
+          s.money -= 60;
+          window.GameEngine.spawnDailyWalkIns(false);
+          this.toast('在巷口派了红线传单，又有新街坊登门问询了 (-¥60)', 'jade');
+        } else {
+          window.GameEngine.refreshSceneCandidates(s.currentScene);
+          this.toast('在街巷转了一圈，遇到了几位新面孔', 'jade');
+        }
+        this.world.rebuildEntities();
+        this.renderAll();
+      });
+
+      // 关闭实景人物对话抽屉
+      document.getElementById('closeEncounterBtn').addEventListener('click', () => {
+        window.AudioSys.play('click');
+        this.closeEncounter();
+      });
+
+      // 右侧案头分段标签页切换
+      document.querySelectorAll('.desk-tabs .seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.AudioSys.play('click');
+          this.setTab(btn.dataset.tab);
+        });
+      });
+
+      // 顶栏手账、音效、沙盒存档
+      document.getElementById('openHandbookBtn').addEventListener('click', () => {
+        window.AudioSys.play('click');
+        this.openHandbookModal();
+      });
+
+      document.getElementById('toggleAudioBtn').addEventListener('click', (e) => {
+        const on = window.AudioSys.toggle();
+        e.currentTarget.textContent = on ? '音效：开' : '音效：关';
+        e.currentTarget.setAttribute('aria-pressed', String(on));
+      });
+
+      document.getElementById('openDebugBtn').addEventListener('click', () => {
+        window.AudioSys.play('click');
+        this.openSandboxModal();
+      });
+
+      // 模态框背景关闭
+      document.getElementById('modalBackdrop').addEventListener('click', () => {
+        this.closeModal();
+      });
+    },
+
+    bindEngineEvents() {
+      const eng = window.GameEngine;
+
+      eng.onChange((type, payload) => {
+        if (type === 'toast' && payload) {
+          this.toast(payload.text, payload.type);
+        } else if (type === 'levelup' && payload) {
+          window.AudioSys.play('match');
+          this.toast(`恭喜晋升 Lv.${payload.level}「${payload.title}」！`, 'gold');
+        } else if (type === 'marriage_created' && payload) {
+          window.AudioSys.play('match');
+          this.world.triggerRipple('shop', !payload.isForced);
+          this.openWeddingCertificateModal(payload.marriage, payload.totalEarned, payload.isForced);
+        } else if (type === 'marriage_event' && payload) {
+          this.openMarriageEventModal(payload.marriage, payload.event);
+        } else if (type === 'divorce_return' && payload) {
+          window.AudioSys.play('warn');
+          this.world.triggerRipple('shop', false);
+          this.openDivorceReturnModal(payload.marriage, payload.refund);
+        } else if (type === 'year_end' && payload) {
+          window.AudioSys.play('match');
+          this.openYearEndModal(payload);
+        }
+
+        if (this.world) this.world.rebuildEntities();
+        this.renderAll();
+      });
+    },
+
+    switchWorldView(mode, sceneId) {
+      this.closeEncounter();
+      const isMap = mode === 'county_map';
+      document.getElementById('viewSceneBtn').classList.toggle('is-active', !isMap);
+      document.getElementById('viewMapBtn').classList.toggle('is-active', isMap);
+      if (this.world) {
+        this.world.setMode(mode, sceneId || window.GameEngine.state.currentScene);
+      }
+      this.renderWorldBars();
+    },
+
+    travelAndEnterScene(sceneId) {
+      const res = window.GameEngine.travelToScene(sceneId);
+      if (!res.ok) {
+        window.AudioSys.play('warn');
+        this.toast(res.msg, 'warn');
+        return;
+      }
+      window.AudioSys.play('bell');
+      this.switchWorldView('scene', sceneId);
+      this.renderAll();
+    },
+
+    setTab(tabId) {
+      this.activeTab = tabId;
+      document.querySelectorAll('.desk-tabs .seg-btn').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.tab === tabId);
+      });
+      ['matchboard', 'dossiers', 'marriages', 'manage'].forEach((id) => {
+        const el = document.getElementById('pane-' + id);
+        if (el) el.classList.toggle('is-hidden', id !== tabId);
+      });
+      this.renderActiveTab();
+    },
+
+    // ====================== 像素画布点击实体回调 ======================
+    handleWorldEntityClick(ent) {
+      if (!ent) return;
+
+      // 室内交互家具与路牌
+      if (ent.type === 'prop') {
+        if (ent.action === 'open_matchboard') {
+          this.setTab('matchboard');
+          this.toast('已打开墙上的红线牵线板', 'jade');
+        } else if (ent.action === 'open_dossiers') {
+          this.setTab('dossiers');
+          this.toast('已翻开樟木会员档案册', 'jade');
+        } else if (ent.action === 'open_marriages') {
+          this.setTab('marriages');
+          this.toast('已查看婚后跟踪与县城口碑账册', 'jade');
+        } else if (ent.action === 'open_map') {
+          this.switchWorldView('county_map');
+        }
+        return;
+      }
+
+      if (ent.type === 'staff') {
+        this.toast('前台小妹：「掌柜放心出门跑街，店里登门的客人我帮您先奉茶留住！」', 'jade');
+        return;
+      }
+
+      // 人物实景交谈（上门客 / 街景路人 / 关键关系人 / 在库会员喝茶）
+      window.AudioSys.play('tea');
+      this.openEncounter(ent);
+    },
+
+    openEncounter(ent) {
+      this.activeEncounter = ent;
+      const drawer = document.getElementById('encounterDrawer');
+      const ptBox = document.getElementById('encounterPortrait');
+      const nameEl = document.getElementById('encounterName');
+      const metaEl = document.getElementById('encounterMeta');
+      const speechEl = document.getElementById('encounterSpeech');
+      const cluesEl = document.getElementById('encounterClues');
+      const actBox = document.getElementById('encounterActions');
+
+      drawer.classList.remove('is-hidden');
+      const cfg = window.GAME_CONFIG;
+      const s = window.GameEngine.state;
+
+      // 1. 场景关键熟人 NPC（卖鱼陈大姐 / 王阿姨 / 小美 / 周老师等）
+      if (ent.type === 'key_npc') {
+        const kn = ent.keyNpc;
+        const scState = s.scenes[s.currentScene];
+        ptBox.innerHTML = window.PortraitEngine.renderPortraitSVG(ent.char, { mood: 'calm' });
+        nameEl.textContent = kn.name;
+        metaEl.textContent = `${kn.role} · 好感 ${scState.npcFavor}/100 · 街区熟悉度 ${scState.familiarity}/100`;
+        speechEl.textContent = `「哟，红娘来逛街啦！我这儿每天人来人往，谁家孩子还单着我门儿清！」`;
+        cluesEl.textContent = `偏好心意：${kn.giftName}（¥${kn.giftCost}） · 好感≥25可讨要知根知底的单身名单`;
+
+        actBox.innerHTML = `
+          <button type="button" class="btn-primary" data-kn-act="clue">${kn.clueAction} (需好感≥25)</button>
+          <button type="button" class="btn-subtle" data-kn-act="favor">搭把手混脸熟 (+10熟悉/+12好感)</button>
+          <button type="button" class="btn-subtle" data-kn-act="gift">送${kn.giftName} (-¥${kn.giftCost})</button>
+        `;
+        actBox.querySelectorAll('[data-kn-act]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const res = window.GameEngine.interactKeyNpc(s.currentScene, btn.dataset.knAct);
+            if (!res.ok) {
+              window.AudioSys.play('warn');
+              this.toast(res.msg, 'warn');
+              return;
+            }
+            window.AudioSys.play('tea');
+            speechEl.textContent = res.msg;
+            metaEl.textContent = `${kn.role} · 好感 ${scState.npcFavor}/100 · 街区熟悉度 ${scState.familiarity}/100`;
+            this.world.spawnHeartBurst(ent.x, ent.y - 10, '+好感');
+            this.world.rebuildEntities();
+            this.renderAll();
+          });
+        });
+        return;
+      }
+
+      const char = ent.char;
+      const appObj = cfg.APPEARANCE_TIERS[char.appTier];
+      const appLabel = char.gender === 'F' ? appObj.labelF : appObj.labelM;
+      const styleObj = cfg.STYLE_TAGS.find(st => st.id === char.styleTag);
+      const wealthObj = cfg.WEALTH_TIERS[char.wealthTier];
+      ptBox.innerHTML = window.PortraitEngine.renderPortraitSVG(char);
+
+      // 2. 自家门面上门客接待
+      if (ent.type === 'walkin') {
+        nameEl.textContent = `${char.name}（${char.walkInTypeLabel || '上门问询'}）`;
+        metaEl.textContent = `${char.gender === 'F' ? '女' : '男'} · ${char.age}岁 · ${char.job} · ${char.marital} · 外观${appLabel}(${appObj.stars}) · 家境${wealthObj.name}`;
+        speechEl.textContent = char.needsParentConfirm
+          ? `「红娘你好，我是替我家${char.name}来报名的！孩子条件好就是脸皮薄不爱出门，您先给建个档呗！」`
+          : `「您好，听街坊提起这儿牵线实在。我想找个合眼缘的人成个家，您给掌掌眼？」`;
+        cluesEl.textContent = `${char.bio}（接纳建档可收登记费 ¥${s.regFee}）`;
+
+        actBox.innerHTML = `
+          <button type="button" class="btn-primary" id="encAcceptWalkIn">奉茶建档入册 (+¥${s.regFee})</button>
+          <button type="button" class="btn-subtle" id="encDeclineWalkIn">客气婉拒送客 (良心+1)</button>
+        `;
+        document.getElementById('encAcceptWalkIn').addEventListener('click', () => {
+          window.AudioSys.play('bell');
+          const res = window.GameEngine.registerMember(char);
+          this.world.spawnHeartBurst(ent.x, ent.y - 10, `+¥${res.fee}`);
+          // 直接无缝转为已建档会员看茶深聊界面！
+          this.openEncounter({ type: 'member_visit', char, x: ent.x, y: ent.y });
+          this.renderAll();
+        });
+        document.getElementById('encDeclineWalkIn').addEventListener('click', () => {
+          window.AudioSys.play('click');
+          window.GameEngine.politeDeclineWalkIn(char.id);
+          this.closeEncounter();
+          this.world.rebuildEntities();
+          this.renderAll();
+        });
+        return;
+      }
+
+      // 3. 外出街景路人察言观色搭话
+      if (ent.type === 'candidate') {
+        const sc = cfg.SCENES[s.currentScene];
+        if (!char.greeted) {
+          nameEl.textContent = `${sc.shortName}偶遇的${char.gender === 'F' ? '姑娘' : '先生'}`;
+          metaEl.textContent = `第一眼印象：外观${appLabel}(${appObj.stars}) · 气质偏「${styleObj ? styleObj.name : '随和'}」 · 约${Math.round(char.age / 5) * 5}岁上下`;
+          speechEl.textContent = `对方正在${sc.name}驻足，选一种最投其气质的方式自然搭话破冰吧：`;
+          cluesEl.textContent = `提示：根据对方穿搭气质（${styleObj ? styleObj.name : '日常'}）挑选契合的破冰方式，成功率大增且能直接摸透主性格！`;
+
+          actBox.innerHTML = (sc.approaches || []).map((ap) => `
+            <button type="button" class="btn-subtle" data-ap-id="${ap.id}">
+              ${ap.label}${ap.cost ? ' (-¥' + ap.cost + ')' : ''}
+            </button>
+          `).join('');
+
+          actBox.querySelectorAll('[data-ap-id]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const res = window.GameEngine.greetSceneCandidate(s.currentScene, char.id, btn.dataset.apId);
+              if (!res.ok) {
+                window.AudioSys.play('warn');
+                this.toast(res.msg, 'warn');
+                return;
+              }
+              if (res.success) {
+                window.AudioSys.play('tea');
+                this.world.spawnHeartBurst(ent.x, ent.y - 10, '搭话成功!');
+                this.openEncounter(ent); // 刷新为聊成后的邀请建档视图
+              } else {
+                window.AudioSys.play('click');
+                speechEl.textContent = res.reply;
+              }
+              this.world.rebuildEntities();
+              this.renderAll();
+            });
+          });
+        } else {
+          // 已破冰聊熟：显示真名与职业，可立即登记建档
+          nameEl.textContent = `${char.name}（${char.age}岁 · ${char.job}）`;
+          metaEl.textContent = `${char.marital} · ${char.edu} · 外观${appLabel} · 家境${wealthObj.name}${char.knownMainTrait ? ' · 性格' + cfg.MAIN_TRAITS[char.mainTrait].name : ''}`;
+          speechEl.textContent = `「${cfg.MAIN_TRAITS[char.mainTrait].quote}」`;
+          cluesEl.textContent = char.bio;
+
+          actBox.innerHTML = `
+            <button type="button" class="btn-primary" id="encInviteReg">当场登记成为会员 (+¥${s.regFee})</button>
+            <button type="button" class="btn-subtle" id="encLeaveLater">留张名片改日再聊</button>
+          `;
+          document.getElementById('encInviteReg').addEventListener('click', () => {
+            window.AudioSys.play('bell');
+            const res = window.GameEngine.registerMember(char);
+            this.world.spawnHeartBurst(ent.x, ent.y - 10, `入册 +¥${res.fee}`);
+            this.toast(`${char.name}已正式建档入册！可随时喝茶深聊或送上牵线板`, 'jade');
+            this.closeEncounter();
+            this.world.rebuildEntities();
+            this.renderAll();
+          });
+          document.getElementById('encLeaveLater').addEventListener('click', () => {
+            this.closeEncounter();
+          });
+        }
+        return;
+      }
+
+      // 4. 在库会员看茶话心事（挖掘家境细分、脾性、隐藏心事）
+      if (ent.type === 'member_visit') {
+        const tName = char.knownMainTrait ? cfg.MAIN_TRAITS[char.mainTrait].name : '未摸透';
+        const hObj = cfg.HIDDEN_TRAITS.find(h => h.id === char.hiddenTrait);
+        const hName = char.unlockedHidden && hObj ? `【${hObj.name}】` : '尚未吐露（点击探问心事解锁）';
+
+        nameEl.textContent = `${char.name}（在库会员 · ${char.marital}）`;
+        metaEl.textContent = `${char.age}岁 · ${char.job} · 外观${appLabel} · 家境${wealthObj.name}${char.knownWealthSub ? '(' + char.wealthSub + ')' : ''} · 主性格：${tName}`;
+        speechEl.textContent = char.needsParentConfirm
+          ? `「我爸妈非让我来……其实我还没想好到底要找啥样的。」（需先做【本人意愿开导】）`
+          : `「${cfg.MAIN_TRAITS[char.mainTrait].quote}」`;
+        cluesEl.textContent = `意愿 ${char.willingness} · 耐心 ${char.patience} · 信任 ${char.trust} · 内里心事：${hName}`;
+
+        actBox.innerHTML = `
+          <button type="button" class="btn-primary" data-tea-topic="heart">
+            ${char.needsParentConfirm ? '单独开导本人意愿 (+28意愿)' : (char.unlockedHidden ? '重温心底隐情' : '沏红枣茶 · 探问没说出口的心事')}
+          </button>
+          <button type="button" class="btn-subtle" data-tea-topic="background">
+            ${char.needsVerify ? '核验真实家底防爆雷' : '问清家底细情'}
+          </button>
+          <button type="button" class="btn-subtle" data-tea-topic="personality">聊处事摸准主副脾性</button>
+          <button type="button" class="btn-subtle" id="encPinBoardBtn">送上红线牵线板</button>
+        `;
+
+        actBox.querySelectorAll('[data-tea-topic]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const res = window.GameEngine.consultMember(char.id, btn.dataset.teaTopic);
+            if (res.ok) {
+              window.AudioSys.play('tea');
+              ptBox.innerHTML = window.PortraitEngine.renderPortraitSVG(res.char);
+              speechEl.textContent = res.msg;
+              const updH = res.char.unlockedHidden && hObj ? `【${hObj.name}】${hObj.desc}` : '尚未吐露';
+              cluesEl.textContent = `意愿 ${res.char.willingness} · 耐心 ${res.char.patience} · 信任 ${res.char.trust} · 内里心事：${updH}`;
+              this.renderAll();
+            }
+          });
+        });
+
+        document.getElementById('encPinBoardBtn').addEventListener('click', () => {
+          window.AudioSys.play('thread');
+          if (char.gender === 'M') s.selectedMaleId = char.id;
+          else s.selectedFemaleId = char.id;
+          this.closeEncounter();
+          this.setTab('matchboard');
+          this.renderAll();
+        });
+      }
+    },
+
+    closeEncounter() {
+      this.activeEncounter = null;
+      document.getElementById('encounterDrawer').classList.add('is-hidden');
+    },
+
+    // ====================== 顶栏与场景栏渲染 ======================
+    renderAll() {
+      const s = window.GameEngine.state;
+      if (!s) return;
+
+      const shopObj = window.GAME_CONFIG.SHOP_TIERS[s.shopTier - 1];
+      const lvObj = window.GAME_CONFIG.MATCHMAKER_LEVELS.find(l => l.level === s.level) || window.GAME_CONFIG.MATCHMAKER_LEVELS[0];
+      const repVal = window.GameEngine.getTotalReputation();
+      const repTier = window.GameEngine.getReputationTier();
+      const fest = window.GameEngine.getCurrentFestival();
+
+      document.getElementById('topShopLevel').textContent = `${shopObj.name} · Lv.${s.level} ${lvObj.title}`;
+      document.getElementById('topDateText').textContent = window.GameEngine.getDateString();
+      document.getElementById('topFestivalText').textContent = fest ? `${fest.name}：${fest.bonusDesc}` : '县城寻常烟火日';
+      document.getElementById('topMoneyText').textContent = `¥${s.money.toLocaleString()}`;
+      document.getElementById('topRepText').textContent = `${repVal} · ${repTier.name}`;
+      document.getElementById('topDealsText').textContent = `${s.stats.totalDeals} 对`;
+
+      document.getElementById('dossierCountText').textContent = `(${s.members.length})`;
+      document.getElementById('marriageCountText').textContent = `(${s.marriages.length})`;
+
+      this.renderWorldBars();
+      this.renderActiveTab();
+    },
+
+    renderWorldBars() {
+      const s = window.GameEngine.state;
+      const cfg = window.GAME_CONFIG;
+      const strip = document.getElementById('sceneQuickStrip');
+
+      strip.innerHTML = Object.values(cfg.SCENES).map((sc) => {
+        const locked = s.level < sc.unlockLevel;
+        const isCur = this.world?.mode === 'scene' && s.currentScene === sc.id;
+        const isGolden = sc.goldenPeriods.includes(s.period) || (sc.weekendHot && (s.day % 7 >= 5));
+        const cnt = sc.id === 'shop' ? s.walkIns.length : (s.sceneCandidates[sc.id] || []).length;
+        return `<button type="button" class="scene-tab ${isCur ? 'is-current' : ''} ${isGolden ? 'is-golden' : ''}"
+                  data-goto-scene="${sc.id}" ${locked ? 'disabled' : ''}
+                  title="${locked ? 'Lv.' + sc.unlockLevel + ' 解锁' : sc.desc}">
+                  ${sc.shortName}${locked ? ' (Lv.' + sc.unlockLevel + ')' : (cnt > 0 ? ' · ' + cnt : '')}
+                </button>`;
+      }).join('');
+
+      strip.querySelectorAll('[data-goto-scene]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.travelAndEnterScene(btn.dataset.gotoScene);
+        });
+      });
+
+      const curSc = cfg.SCENES[s.currentScene] || cfg.SCENES.shop;
+      const isMap = this.world && this.world.mode === 'county_map';
+      document.getElementById('footerSceneName').textContent = isMap ? '临江县全景地图' : curSc.name;
+      if (isMap) {
+        document.getElementById('footerSceneFam').textContent = '点击任意建筑进入实景小地图';
+        document.getElementById('footerSceneDesc').textContent = '金色边框代表当前时段人气最旺的黄金街区，成单或婚变会沿关系网泛起口碑涟漪。';
+      } else if (curSc.id === 'shop') {
+        document.getElementById('footerSceneFam').textContent = `门面等候 ${s.walkIns.length} 人`;
+        document.getElementById('footerSceneDesc').textContent = '点击客人奉茶接待或摸底心事，点击墙上红线木板牵线，或点地图出门寻访。';
+      } else {
+        const famVal = s.scenes[curSc.id]?.familiarity || 0;
+        const famTier = window.GameEngine.getFamiliarityTier(curSc.id);
+        document.getElementById('footerSceneFam').textContent = `熟悉度 ${famVal}/100 (${famTier.name})`;
+        document.getElementById('footerSceneDesc').textContent = curSc.desc;
+      }
+    },
+
+    renderActiveTab() {
+      if (this.activeTab === 'matchboard') this.renderMatchboard();
+      else if (this.activeTab === 'dossiers') this.renderDossiers();
+      else if (this.activeTab === 'marriages') this.renderMarriagesAndRep();
+      else if (this.activeTab === 'manage') this.renderManage();
+    },
+
+    // ====================== Tab 1: 红线牵线软木板 ======================
+    renderMatchboard() {
+      const pane = document.getElementById('pane-matchboard');
+      const s = window.GameEngine.state;
+      const cfg = window.GAME_CONFIG;
+
+      const males = s.members.filter(m => m.gender === 'M' && m.status === 'single');
+      const females = s.members.filter(m => m.gender === 'F' && m.status === 'single');
+
+      if (!males.some(m => m.id === s.selectedMaleId)) s.selectedMaleId = males[0]?.id || null;
+      if (!females.some(f => f.id === s.selectedFemaleId)) s.selectedFemaleId = females[0]?.id || null;
+
+      if (males.length === 0 || females.length === 0) {
+        pane.innerHTML = `
+          <h2 class="section-heading">红线牵线木板</h2>
+          <p class="advice-line">当前在库男会员 ${males.length} 人、女会员 ${females.length} 人。请先在左侧像素场景中接待上门客，或点击县城地图去菜市场、公园、奶茶街搭话建档吧！</p>
+        `;
+        return;
+      }
+
+      const pair = window.GameEngine.evaluatePair(s.selectedMaleId, s.selectedFemaleId);
+      const { male, female, maleView, femaleView, bond, forceTotal } = pair;
+
+      const threadColor = pair.canNormalMarry ? '#d62828' : (forceTotal > 0 ? '#9c5221' : '#b8252a');
+      const threadDash = (maleView.total < 40 || femaleView.total < 40) && forceTotal < 100 ? 'stroke-dasharray="6 4"' : '';
+
+      const fmtScore = (val, max) => {
+        if (pair.insightLevel === 'fuzzy') return val >= max * 0.7 ? '高' : (val >= max * 0.4 ? '中' : '偏低');
+        return `${val}/${max}`;
+      };
+
+      const renderCard = (person, view, isMale) => {
+        const list = isMale ? males : females;
+        const wName = cfg.WEALTH_TIERS[person.wealthTier].name;
+        const tName = person.knownMainTrait ? cfg.MAIN_TRAITS[person.mainTrait].name : '性格待摸底';
+        const vClass = view.mood === 'heart' ? 'verdict-heart' : (view.mood === 'hesitate' ? 'verdict-hesitate' : 'verdict-disgust');
+        return `
+          <div class="polaroid-card">
+            <div class="pin-nail"></div>
+            <select class="polaroid-select" id="${isMale ? 'selectMalePin' : 'selectFemalePin'}" aria-label="${isMale ? '选择男方会员' : '选择女方会员'}">
+              ${list.map(p => `<option value="${p.id}" ${p.id === person.id ? 'selected' : ''}>${p.name} (${p.age}岁·${p.job})</option>`).join('')}
+            </select>
+            <div class="polaroid-art" data-open-tea="${person.id}" title="点击立绘找TA喝茶深聊心事" style="cursor:pointer">
+              ${window.PortraitEngine.renderPortraitSVG(person, { mood: view.mood, ignoreDivorce: true })}
+            </div>
+            <div class="polaroid-verdict ${vClass}">
+              <span>${person.gender === 'M' ? '男方态度' : '女方态度'}：${view.verdict}</span>
+              <span>${pair.insightLevel === 'fuzzy' ? '~' : view.total + '分'}</span>
+            </div>
+            <p class="polaroid-thought">「${view.thought}」</p>
+            <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;">
+              家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '心事未解(?)'}
+            </div>
+          </div>
+        `;
+      };
+
+      pane.innerHTML = `
+        <div class="corkboard-stage">
+          <div class="cork-pair-grid">
+            <svg class="red-thread-svg" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M 95 10 Q 200 68 305 10" fill="none" stroke="${threadColor}" stroke-width="3.2" ${threadDash} />
+              <circle cx="200" cy="39" r="7" fill="${threadColor}" stroke="#f9e2af" stroke-width="1.8" />
+            </svg>
+            ${renderCard(male, maleView, true)}
+            ${renderCard(female, femaleView, false)}
+          </div>
+        </div>
+
+        <div class="match-analysis">
+          <h2 class="section-heading">双向眼缘拆解与牵线安排</h2>
+          <p class="advice-line">${pair.gapAdvice}</p>
+
+          <div class="score-bars-grid">
+            ${this.renderBarRow('男方 · 明面/外观', maleView.breakdown.surface + maleView.breakdown.appearance, 60)}
+            ${this.renderBarRow('女方 · 明面/外观', femaleView.breakdown.surface + femaleView.breakdown.appearance, 60)}
+            ${this.renderBarRow('男方 · 家境/性格', maleView.breakdown.wealth + maleView.breakdown.personality, 40, 'jade')}
+            ${this.renderBarRow('女方 · 家境/性格', femaleView.breakdown.wealth + femaleView.breakdown.personality, 40, 'jade')}
+          </div>
+
+          ${bond.lastFeedback ? `<p class="advice-line" style="border-left-color:var(--accent-gold)">${bond.lastFeedback}</p>` : ''}
+
+          ${pair.canNormalMarry ? `
+            <button type="button" class="btn-jade" id="btnNormalMarry" style="margin-bottom:10px;">
+              两情相悦 · 拍板欢喜领证（收谢媒大红包）
+            </button>
+          ` : ''}
+
+          <div class="date-planner-row">
+            <select class="date-spot-select" id="dateSpotSelect" aria-label="选择约会地点">
+              ${cfg.DATE_SPOTS.map(sp => {
+                const freeTea = sp.id === 'milktea_date' && s.alliances.includes('ally_milktea');
+                return `<option value="${sp.id}" ${sp.id === this.selectedDateSpot ? 'selected' : ''}>
+                  ${sp.name} (${freeTea ? '联盟免费' : '成本¥' + sp.cost} · 收约见费¥50)
+                </option>`;
+              }).join('')}
+            </select>
+            <button type="button" class="btn-primary" id="btnStartDate" ${pair.canDate ? '' : 'disabled'}>
+              安排约会 (${bond.dates}/3)
+            </button>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-bottom:6px;">
+            <button type="button" class="btn-subtle" data-tea-btn="${male.id}" style="flex:1">找${male.name}喝茶摸底</button>
+            <button type="button" class="btn-subtle" data-tea-btn="${female.id}" style="flex:1">找${female.name}喝茶摸底</button>
+          </div>
+
+          <details class="force-drawer" ${forceTotal > 0 ? 'open' : ''}>
+            <summary>人情说合与强扭道具（当前强扭值 ${forceTotal}/100 · 强扭易触发日后离婚反噬）</summary>
+            ${pair.canForceMarry ? `
+              <button type="button" class="btn-primary" id="btnForceMarry" style="width:100%;margin-top:8px;background-color:var(--accent-warn)">
+                强扭值已满 · 勉强拍板办酒成婚（收谢媒费，初始满意度极低）
+              </button>
+            ` : ''}
+            <div class="force-list">
+              ${cfg.FORCE_ITEMS.map((it) => {
+                const locked = s.level < it.unlockLevel;
+                return `
+                  <div class="list-item-row">
+                    <div class="item-main">
+                      <p class="item-title">${it.name}（强扭+${it.forceVal} · ${it.cost === 0 ? '免费' : '¥' + it.cost}）</p>
+                      <p class="item-desc">${it.desc}</p>
+                    </div>
+                    <button type="button" class="btn-subtle" data-force-item="${it.id}" ${locked ? 'disabled' : ''}>
+                      ${locked ? 'Lv.' + it.unlockLevel : '施展'}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </details>
+        </div>
+      `;
+
+      document.getElementById('selectMalePin').addEventListener('change', (e) => {
+        window.AudioSys.play('thread');
+        s.selectedMaleId = e.target.value;
+        this.renderMatchboard();
+      });
+      document.getElementById('selectFemalePin').addEventListener('change', (e) => {
+        window.AudioSys.play('thread');
+        s.selectedFemaleId = e.target.value;
+        this.renderMatchboard();
+      });
+
+      pane.querySelectorAll('[data-open-tea], [data-tea-btn]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const cid = el.dataset.openTea || el.dataset.teaBtn;
+          const ch = s.members.find(m => m.id === cid);
+          if (ch) {
+            window.AudioSys.play('tea');
+            this.openEncounter({ type: 'member_visit', char: ch, x: 156, y: 120 });
+          }
+        });
+      });
+
+      const spotSel = document.getElementById('dateSpotSelect');
+      if (spotSel) {
+        spotSel.addEventListener('change', (e) => {
+          this.selectedDateSpot = e.target.value;
+        });
+      }
+
+      const btnDate = document.getElementById('btnStartDate');
+      if (btnDate) {
+        btnDate.addEventListener('click', () => {
+          this.openDateTheaterModal(male.id, female.id, this.selectedDateSpot);
+        });
+      }
+
+      const btnNormal = document.getElementById('btnNormalMarry');
+      if (btnNormal) {
+        btnNormal.addEventListener('click', () => {
+          window.GameEngine.finalizeMarriage(male.id, female.id, false);
+        });
+      }
+
+      const btnForce = document.getElementById('btnForceMarry');
+      if (btnForce) {
+        btnForce.addEventListener('click', () => {
+          window.GameEngine.finalizeMarriage(male.id, female.id, true);
+        });
+      }
+
+      pane.querySelectorAll('[data-force-item]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.applyForceItem(male.id, female.id, btn.dataset.forceItem);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play(res.backfired ? 'warn' : 'thread');
+          this.toast(res.msg, res.backfired ? 'warn' : 'gold');
+          this.renderAll();
+        });
+      });
+    },
+
+    renderBarRow(label, val, max, colorCls = '') {
+      const pct = Math.max(4, Math.min(100, Math.round((val / max) * 100)));
+      const fuzzy = window.GameEngine.state.skills.insight < 22;
+      return `
+        <div class="score-row">
+          <div class="score-row-head">
+            <span>${label}</span>
+            <strong>${fuzzy ? '约' + Math.round(pct / 10) * 10 + '%' : val + '/' + max}</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill ${colorCls}" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    },
+
+    // ====================== Tab 2: 现场人物与在库档案册 ======================
+    renderDossiers() {
+      const pane = document.getElementById('pane-dossiers');
+      const s = window.GameEngine.state;
+      const cfg = window.GAME_CONFIG;
+
+      // 当前像素场景里可直接呼叫交谈的人物快捷栏（兼顾无障碍与快速操作）
+      const sceneEnts = (this.world?.entities || []).filter(e => ['walkin', 'candidate', 'key_npc'].includes(e.type));
+
+      const filtered = s.members.filter((m) => {
+        if (this.dossierFilter === 'M') return m.gender === 'M';
+        if (this.dossierFilter === 'F') return m.gender === 'F';
+        return true;
+      });
+
+      pane.innerHTML = `
+        <h2 class="section-heading">当前街景在场人物（点击可直接走过去交谈）</h2>
+        ${sceneEnts.length === 0 ? `<p class="item-desc" style="margin-bottom:14px;">当前场景暂无未接待路人，可推进时段或去其他街区逛逛。</p>` : `
+          <div style="margin-bottom:16px;">
+            ${sceneEnts.map((e) => `
+              <div class="dossier-row">
+                <div class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(e.char, { mode: 'avatar' })}</div>
+                <div class="item-main">
+                  <p class="item-title">${e.name}</p>
+                  <p class="item-desc">${e.badge || '点击走近搭话'}</p>
+                </div>
+                <button type="button" class="btn-subtle" data-walk-talk="${e.id}">走近交谈</button>
+              </div>
+            `).join('')}
+          </div>
+        `}
+
+        <div class="filter-bar">
+          <h2 class="section-heading" style="margin:0;">已建档会员册 (${s.members.length})</h2>
+          <div class="segmented-control">
+            <button type="button" class="seg-btn ${this.dossierFilter === 'all' ? 'is-active' : ''}" data-df="all">全部</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'M' ? 'is-active' : ''}" data-df="M">男客</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'F' ? 'is-active' : ''}" data-df="F">女客</button>
+          </div>
+        </div>
+
+        <div>
+          ${filtered.map((m) => {
+            const appObj = cfg.APPEARANCE_TIERS[m.appTier];
+            const wObj = cfg.WEALTH_TIERS[m.wealthTier];
+            const tName = m.knownMainTrait ? cfg.MAIN_TRAITS[m.mainTrait].name : '性格待摸底';
+            const hObj = cfg.HIDDEN_TRAITS.find(h => h.id === m.hiddenTrait);
+            return `
+              <div class="dossier-row">
+                <div class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(m, { mode: 'avatar' })}</div>
+                <div class="item-main">
+                  <p class="item-title">
+                    ${m.name} · ${m.gender === 'F' ? '女' : '男'} · ${m.age}岁 (${m.marital})
+                  </p>
+                  <p class="item-desc">
+                    ${m.job} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
+                  </p>
+                  <p class="item-desc">
+                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
+                  </p>
+                </div>
+                <div class="dossier-actions">
+                  <button type="button" class="btn-subtle" data-dossier-tea="${m.id}">看茶深聊</button>
+                  <button type="button" class="btn-primary" data-dossier-pin="${m.id}">上牵线板</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      pane.querySelectorAll('[data-df]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.dossierFilter = b.dataset.df;
+          this.renderDossiers();
+        });
+      });
+
+      pane.querySelectorAll('[data-walk-talk]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const ent = (this.world?.entities || []).find(e => e.id === b.dataset.walkTalk);
+          if (ent && this.world) {
+            this.switchWorldView('scene');
+            this.world.player.tx = ent.standX || ent.x;
+            this.world.player.ty = ent.standY || ent.y + 8;
+            this.world.player.pendingTarget = ent;
+          }
+        });
+      });
+
+      pane.querySelectorAll('[data-dossier-tea]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const ch = s.members.find(m => m.id === b.dataset.dossierTea);
+          if (ch) {
+            window.AudioSys.play('tea');
+            this.openEncounter({ type: 'member_visit', char: ch, x: 156, y: 120 });
+          }
+        });
+      });
+
+      pane.querySelectorAll('[data-dossier-pin]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const ch = s.members.find(m => m.id === b.dataset.dossierPin);
+          if (ch) {
+            window.AudioSys.play('thread');
+            if (ch.gender === 'M') s.selectedMaleId = ch.id;
+            else s.selectedFemaleId = ch.id;
+            this.setTab('matchboard');
+          }
+        });
+      });
+    },
+
+    // ====================== Tab 3: 婚后冷暖跟踪与口碑五维 ======================
+    renderMarriagesAndRep() {
+      const pane = document.getElementById('pane-marriages');
+      const s = window.GameEngine.state;
+      const r = s.reputation;
+
+      pane.innerHTML = `
+        <h2 class="section-heading">临江县熟人口碑五维（总分 ${window.GameEngine.getTotalReputation()}）</h2>
+        <div class="score-bars-grid" style="margin-bottom:18px;">
+          ${this.renderBarRow('靠谱度 (权重30%)', r.reliable, 100, 'jade')}
+          ${this.renderBarRow('良心值 (权重25%)', r.conscience, 100, 'jade')}
+          ${this.renderBarRow('成功率 (权重20%)', r.success, 100)}
+          ${this.renderBarRow('嘴严度 (权重15%)', r.discreet, 100, 'gold')}
+          ${this.renderBarRow('县城排面 (权重10%)', r.prestige, 100, 'gold')}
+        </div>
+
+        <h2 class="section-heading">婚后满意度跟踪墙 (${s.marriages.length} 对)</h2>
+        ${s.marriages.length === 0 ? `
+          <p class="advice-line">暂未有已领证夫妻。成单后夫妻会进入此处按月结算满意度；若是动用道具「勉强成婚」的夫妻，记得常安排小聚与真心话调解把日子捂热，否则满意度归零会双双离婚找上门退赔1.5倍谢媒费！</p>
+        ` : s.marriages.map((m) => {
+          const statusLabel = m.forced
+            ? `勉强凑对（捂热进度 ${m.warmCount}/3，需满65转真感情）`
+            : (m.warmedSuccess ? '已捂热为真感情' : '两情相悦稳定婚姻');
+          return `
+            <div style="padding:12px 0;border-bottom:1px solid var(--border-ink);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div class="avatar-thumb" style="width:46px;height:46px;">${window.PortraitEngine.renderPortraitSVG(m.male, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                  <div class="avatar-thumb" style="width:46px;height:46px;">${window.PortraitEngine.renderPortraitSVG(m.female, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                  <div>
+                    <p class="item-title">${m.male.name} & ${m.female.name}</p>
+                    <p class="item-desc">${statusLabel} · 已婚 ${m.monthsMarried} 个月</p>
+                  </div>
+                </div>
+                <strong style="color:${m.satisfaction <= 30 ? 'var(--accent-red)' : 'var(--accent-jade)'}">
+                  满意度 ${m.satisfaction}/100
+                </strong>
+              </div>
+              <div class="bar-track" style="margin-bottom:8px;">
+                <div class="bar-fill ${m.satisfaction > 55 ? 'jade' : (m.satisfaction > 28 ? 'gold' : '')}" style="width:${m.satisfaction}%"></div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="date_gift">
+                  纪念日小聚 (-¥${m.forced ? 380 : 200} / +9)
+                </button>
+                <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="heart_talk">
+                  真心话调解 (眼力≥26 / +11)
+                </button>
+                <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="counsel">
+                  婚姻经营辅导 (-¥300 / +13)
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+
+      pane.querySelectorAll('[data-care-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.careMarriedCouple(btn.dataset.careId, btn.dataset.careAct);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play('tea');
+          this.toast(res.msg, 'jade');
+          this.renderAll();
+        });
+      });
+    },
+
+    // ====================== Tab 4: 事务所经营、专场活动、扩建与招聘 ======================
+    renderManage() {
+      const pane = document.getElementById('pane-manage');
+      const s = window.GameEngine.state;
+      const cfg = window.GAME_CONFIG;
+      const curShop = cfg.SHOP_TIERS[s.shopTier - 1];
+      const nextShop = cfg.SHOP_TIERS[s.shopTier];
+
+      pane.innerHTML = `
+        <h2 class="section-heading">举办县城专场联谊活动</h2>
+        <div style="margin-bottom:16px;">
+          ${cfg.ACTIVITIES.map((act) => {
+            const cd = s.activityCooldowns[act.id] || 0;
+            const locked = s.level < act.reqLevel;
+            const cost = s.staff.includes('planner') ? Math.round(act.cost * 0.75) : act.cost;
+            return `
+              <div class="list-item-row">
+                <div class="item-main">
+                  <p class="item-title">${act.name}（¥${cost}）</p>
+                  <p class="item-desc">${act.desc}</p>
+                </div>
+                <button type="button" class="btn-primary" data-host-act="${act.id}" ${locked || cd > 0 ? 'disabled' : ''}>
+                  ${locked ? 'Lv.' + act.reqLevel : (cd > 0 ? '冷却' + cd + '天' : '申办')}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <h2 class="section-heading">门面扩建与收费定价</h2>
+        <div class="list-item-row">
+          <div class="item-main">
+            <p class="item-title">当前：${curShop.name}（月租 ¥${curShop.rent}）</p>
+            <p class="item-desc">${nextShop ? `下一级「${nextShop.name}」：${nextShop.desc}（需 Lv.${nextShop.reqLevel} · 口碑≥${nextShop.reqRep}）` : '已达全县最高规格总馆'}</p>
+          </div>
+          ${nextShop ? `<button type="button" class="btn-primary" id="btnUpgradeShop">扩建 ¥${nextShop.upgradeCost}</button>` : ''}
+        </div>
+
+        <div class="list-item-row" style="margin-bottom:16px;">
+          <div class="item-main">
+            <p class="item-title">新客建档登记费：¥${s.regFee} / 人</p>
+            <p class="item-desc">红娘 Lv.2 后可调节（¥99 亲民引流 / ¥199 街坊标准 / ¥299 精品门槛）</p>
+          </div>
+          <select id="regFeeSelect" class="polaroid-select" style="width:auto;margin:0;">
+            <option value="99" ${s.regFee === 99 ? 'selected' : ''}>¥99 亲民档</option>
+            <option value="199" ${s.regFee === 199 ? 'selected' : ''} ${s.level < 2 ? 'disabled' : ''}>¥199 标准档</option>
+            <option value="299" ${s.regFee === 299 ? 'selected' : ''} ${s.level < 2 ? 'disabled' : ''}>¥299 高端档</option>
+          </select>
+        </div>
+
+        <h2 class="section-heading">红娘四维本领进修（每月限1次 · ¥500）</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px;">
+          <button type="button" class="btn-subtle" data-train="affinity">亲和力 ${s.skills.affinity} (+6)</button>
+          <button type="button" class="btn-subtle" data-train="insight">看人眼力 ${s.skills.insight} (+6)</button>
+          <button type="button" class="btn-subtle" data-train="eloquence">说媒口才 ${s.skills.eloquence} (+6)</button>
+          <button type="button" class="btn-subtle" data-train="planning">活动策划 ${s.skills.planning} (+6)</button>
+        </div>
+
+        <h2 class="section-heading">团队帮手招聘与异业联盟</h2>
+        <div>
+          ${cfg.STAFF_ROLES.map((st) => {
+            const hired = s.staff.includes(st.id);
+            return `
+              <div class="list-item-row">
+                <div class="item-main">
+                  <p class="item-title">${st.name}（月薪 ¥${st.salary}）</p>
+                  <p class="item-desc">${st.desc}</p>
+                </div>
+                <button type="button" class="btn-subtle" data-hire="${st.id}" ${hired ? 'disabled' : ''}>
+                  ${hired ? '已在岗' : '聘请 ¥' + st.hireCost}
+                </button>
+              </div>
+            `;
+          }).join('')}
+          ${cfg.ALLIANCES.map((al) => {
+            const signed = s.alliances.includes(al.id);
+            return `
+              <div class="list-item-row">
+                <div class="item-main">
+                  <p class="item-title">${al.name}（异业联盟）</p>
+                  <p class="item-desc">${al.desc}</p>
+                </div>
+                <button type="button" class="btn-subtle" data-ally="${al.id}" ${signed ? 'disabled' : ''}>
+                  ${signed ? '已签约' : '签约 ¥' + al.cost}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      pane.querySelectorAll('[data-host-act]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = window.GameEngine.hostActivity(b.dataset.hostAct);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play('match');
+          this.toast(res.msg, 'gold');
+          this.renderAll();
+        });
+      });
+
+      const upBtn = document.getElementById('btnUpgradeShop');
+      if (upBtn) {
+        upBtn.addEventListener('click', () => {
+          const res = window.GameEngine.upgradeShop();
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play('match');
+          this.switchWorldView('scene', 'shop');
+          this.toast(`恭喜乔迁「${res.tier.name}」！快看看焕然一新的像素门面！`, 'gold');
+          this.renderAll();
+        });
+      }
+
+      document.getElementById('regFeeSelect').addEventListener('change', (e) => {
+        const res = window.GameEngine.setRegFee(e.target.value);
+        if (!res.ok) this.toast(res.msg, 'warn');
+        else this.toast(`建档登记费已调整为 ¥${res.fee}`, 'jade');
+        this.renderManage();
+      });
+
+      pane.querySelectorAll('[data-train]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = window.GameEngine.trainSkill(b.dataset.train);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+          } else {
+            window.AudioSys.play('tea');
+            this.toast(res.msg, 'jade');
+            this.renderAll();
+          }
+        });
+      });
+
+      pane.querySelectorAll('[data-hire]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = window.GameEngine.hireStaff(b.dataset.hire);
+          if (!res.ok) this.toast(res.msg, 'warn');
+          else {
+            window.AudioSys.play('bell');
+            this.toast(`已聘请「${res.role.name}」！`, 'jade');
+            this.world.rebuildEntities();
+            this.renderAll();
+          }
+        });
+      });
+
+      pane.querySelectorAll('[data-ally]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = window.GameEngine.signAlliance(b.dataset.ally);
+          if (!res.ok) this.toast(res.msg, 'warn');
+          else {
+            window.AudioSys.play('match');
+            this.toast(`已与「${res.alliance.name}」达成合作！`, 'gold');
+            this.renderAll();
+          }
+        });
+      });
+    },
+
+    // ====================== 模态框：约会小剧场 / 婚书 / 婚后风波 / 离婚归来 / 手账 ======================
+    openModal(html, themeCls = '') {
+      const overlay = document.getElementById('modalOverlay');
+      const sheet = document.getElementById('modalSheet');
+      sheet.className = 'modal-sheet ' + themeCls;
+      sheet.innerHTML = html;
+      overlay.classList.remove('is-hidden');
+    },
+
+    closeModal() {
+      document.getElementById('modalOverlay').classList.add('is-hidden');
+    },
+
+    openDateTheaterModal(maleId, femaleId, spotId) {
+      const prep = window.GameEngine.prepareDateTheater(maleId, femaleId, spotId);
+      if (!prep.ok) {
+        window.AudioSys.play('warn');
+        this.toast(prep.msg, 'warn');
+        return;
+      }
+
+      window.AudioSys.play('tea');
+      const { male, female, spot, vignette } = prep;
+
+      this.openModal(`
+        <h2 class="section-heading">约会支招小剧场 · ${spot.name}</h2>
+        <p class="item-desc">${spot.desc}（已收约见费 ¥${prep.serviceFee}，场地花费 ¥${prep.actualCost}）</p>
+
+        <div class="theater-portraits">
+          <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(male, { mood: 'calm' })}</div>
+          <div class="theater-center-note">
+            <p class="item-title" style="margin-bottom:6px;">突发场面：${vignette.title}</p>
+            <p class="encounter-speech">${vignette.prompt}</p>
+          </div>
+          <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(female, { mood: 'calm' })}</div>
+        </div>
+
+        <p class="item-title">红娘现场/微信支招（选一项决定本次约会走向）：</p>
+        <div class="choice-stack" id="dateChoiceStack">
+          ${vignette.choices.map((c, idx) => `
+            <button type="button" class="choice-option" data-cidx="${idx}">
+              ${c.label}${c.cost ? '（事务所贴补 ¥' + c.cost + '）' : ''}
+            </button>
+          `).join('')}
+        </div>
+      `);
+
+      document.querySelectorAll('#dateChoiceStack [data-cidx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.commitDateTheater(male.id, female.id, spot.id, vignette.id, Number(btn.dataset.cidx));
+          window.AudioSys.play(res.bonusGain >= 7 ? 'match' : 'tea');
+          const pAfter = res.updatedPair;
+          this.openModal(`
+            <h2 class="section-heading">${res.tierLabel}</h2>
+            <div class="theater-portraits">
+              <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(pAfter.male, { mood: pAfter.maleView.mood })}</div>
+              <div class="theater-center-note">
+                <p class="encounter-speech">${res.journalNote}</p>
+                <p class="item-desc" style="margin-top:8px;">
+                  当前接受度：${pAfter.male.name} ${pAfter.maleView.total}分 / ${pAfter.female.name} ${pAfter.femaleView.total}分
+                </p>
+              </div>
+              <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(pAfter.female, { mood: pAfter.femaleView.mood })}</div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:10px;">
+              <button type="button" class="btn-primary" id="closeDateResultBtn">记入红娘手账</button>
+            </div>
+          `);
+          document.getElementById('closeDateResultBtn').addEventListener('click', () => {
+            this.closeModal();
+            this.renderAll();
+          });
+        });
+      });
+    },
+
+    openWeddingCertificateModal(marriage, totalEarned, isForced) {
+      const mood = isForced ? 'forced' : 'heart';
+      this.openModal(`
+        <h2 class="section-heading" style="color:var(--accent-red);font-size:1.35rem;">
+          ${isForced ? '勉强成婚手记 · 强扭红绳' : '临江良缘喜报 · 佳偶天成'}
+        </h2>
+        <p class="item-desc">证婚日期：${marriage.marriedDate} · 入账谢媒红包与返佣共 <strong>+¥${totalEarned.toLocaleString()}</strong></p>
+
+        <div class="theater-portraits">
+          <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(marriage.male, { mood, ignoreDivorce: true })}</div>
+          <div class="theater-center-note" style="text-align:center;">
+            <div style="font-family:var(--font-serif);font-size:2.2rem;color:var(--accent-red);font-weight:900;">
+              ${isForced ? '勉 强' : '囍'}
+            </div>
+            <p class="item-title">${marriage.male.name} & ${marriage.female.name}</p>
+            <p class="item-desc">初始婚姻满意度：${marriage.satisfaction}/100</p>
+          </div>
+          <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(marriage.female, { mood, ignoreDivorce: true })}</div>
+        </div>
+
+        <p class="advice-line">
+          ${isForced
+            ? '红娘手账：「这单靠外力硬凑成了，两人拍结婚照时笑得都有些勉强。接下来几个月可得在【婚后与口碑】里多帮他们捂热感情，否则一旦闹崩离婚，口碑和谢媒费都要遭反噬……」'
+            : '红娘手账：「看着他们眉眼带笑发喜糖的样子，老街街坊都跟着沾了喜气，口碑涟漪正在县城传开！」'}
+        </p>
+
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn-primary" id="btnCertDone">收下喜糖与红包</button>
+        </div>
+      `, 'certificate-theme');
+
+      document.getElementById('btnCertDone').addEventListener('click', () => this.closeModal());
+    },
+
+    openMarriageEventModal(marriage, event) {
+      window.AudioSys.play('bell');
+      this.openModal(`
+        <h2 class="section-heading">婚后回访来电 · ${event.title}</h2>
+        <p class="item-desc">${marriage.male.name} 与 ${marriage.female.name}（当前满意度 ${marriage.satisfaction}/100）</p>
+        <p class="encounter-speech" style="margin:12px 0;">${event.desc}</p>
+        <div class="choice-stack" id="marEvChoices">
+          ${event.choices.map((c, idx) => `
+            <button type="button" class="choice-option" data-midx="${idx}">
+              ${c.label}${c.cost ? '（花费 ¥' + c.cost + '）' : ''}
+            </button>
+          `).join('')}
+        </div>
+      `);
+
+      document.querySelectorAll('#marEvChoices [data-midx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.resolveMarriageEvent(marriage.id, event.id, Number(btn.dataset.midx));
+          this.closeModal();
+          if (res.ok) this.toast(`${res.note}（当前满意度 ${res.satisfaction}）`, 'jade');
+          this.renderAll();
+        });
+      });
+    },
+
+    openDivorceReturnModal(marriage, refund) {
+      this.openModal(`
+        <h2 class="section-heading" style="color:var(--accent-warn);">离婚归来 · 口碑反噬</h2>
+        <p class="encounter-speech">
+          ${marriage.male.name}与${marriage.female.name}终究没能熬过婚后摩擦，今天拿着离婚证双双找回红线事务所！不仅退还并赔付 1.5 倍谢媒金 <strong>-¥${refund.toLocaleString()}</strong>，全县街坊议论纷纷（靠谱-25，良心-30）。
+        </p>
+        <div class="theater-portraits">
+          <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(marriage.male, { mood: 'divorced' })}</div>
+          <div class="theater-center-note">
+            <p class="item-desc">两人均已带着「离异」身份与改变后的性格重新回到会员档案册，若想挽回口碑，这次务必读懂他们的心结再谨慎匹配。</p>
+          </div>
+          <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(marriage.female, { mood: 'divorced' })}</div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn-primary" id="btnDivorceAck">叹气记下教训</button>
+        </div>
+      `);
+      document.getElementById('btnDivorceAck').addEventListener('click', () => this.closeModal());
+    },
+
+    openYearEndModal(summary) {
+      this.openModal(`
+        <h2 class="section-heading" style="color:var(--accent-red);">第 ${summary.year} 年度 · 临江县红线榜揭晓</h2>
+        <p class="encounter-speech">
+          年度荣誉称号：<strong>${summary.rankTitle}</strong>（奖励扶持金 +¥${summary.prize}）
+        </p>
+        <p class="item-desc" style="margin:12px 0;">
+          累计促成姻缘：${summary.deals} 对 · 累计离异：${summary.divorces} 对 · 当前总口碑：${summary.reputation} 分
+        </p>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn-primary" id="btnYearAck">开启新一年红线事业</button>
+        </div>
+      `, 'certificate-theme');
+      document.getElementById('btnYearAck').addEventListener('click', () => this.closeModal());
+    },
+
+    openHandbookModal() {
+      const s = window.GameEngine.state;
+      this.openModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 class="section-heading" style="margin:0;">红娘手账与成就印鉴</h2>
+          <button type="button" class="btn-close-lite" id="closeHbBtn">关闭</button>
+        </div>
+        <p class="item-desc" style="margin-bottom:12px;">
+          总成单 ${s.stats.totalDeals} 对（其中强扭 ${s.stats.forcedDeals} 对 · 捂热成功 ${s.stats.warmedUpCount} 对 · 离婚 ${s.stats.divorces} 对）
+        </p>
+        ${s.achievements.length > 0 ? `
+          <div style="margin-bottom:14px;padding:10px;background:var(--surface-tint);border-radius:8px;">
+            <p class="item-title">已解锁成就 (${s.achievements.length})</p>
+            ${s.achievements.map(a => `<p class="item-desc">★ <strong>${a.title}</strong>：${a.desc}</p>`).join('')}
+          </div>
+        ` : ''}
+        <div style="max-height:320px;overflow-y:auto;">
+          ${s.handbook.map(h => `
+            <div class="list-item-row">
+              <div class="item-main">
+                <p class="item-title">${h.tag} · <span style="font-weight:400;color:var(--text-muted);font-size:var(--fs-sm)">${h.date}</span></p>
+                <p class="item-desc">${h.text}</p>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `);
+      document.getElementById('closeHbBtn').addEventListener('click', () => this.closeModal());
+    },
+
+    openSandboxModal() {
+      this.openModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 class="section-heading" style="margin:0;">开发者验证沙盒与存档管理</h2>
+          <button type="button" class="btn-close-lite" id="closeSbBtn">关闭</button>
+        </div>
+        <p class="item-desc" style="margin-bottom:14px;">游戏进度每次操作自动保存在本地浏览器。你也可以使用以下沙盒工具快速体验中后期门面升级、口碑档位与强扭离婚闭环：</p>
+        <div class="choice-stack">
+          <button type="button" class="choice-option" id="sbAddMoney">拨付县妇联创业扶持金 (+¥10,000)</button>
+          <button type="button" class="choice-option" id="sbBoostSkill">红娘四维本领与眼力全提升 (+25，查看精确分项与隐藏提示)</button>
+          <button type="button" class="choice-option" id="sbFastMonth">快进 1 个月（30天，立即体验月结房租与婚后满意度/离婚归来变化）</button>
+          <button type="button" class="choice-option" id="sbResetNew" style="color:var(--accent-red);font-weight:600;">清空当前存档 · 重新揭牌开局</button>
+        </div>
+      `);
+
+      document.getElementById('closeSbBtn').addEventListener('click', () => this.closeModal());
+      document.getElementById('sbAddMoney').addEventListener('click', () => {
+        window.GameEngine.state.money += 10000;
+        window.GameEngine.saveGame();
+        this.toast('已注入扶持资金 +¥10,000', 'gold');
+        this.renderAll();
+      });
+      document.getElementById('sbBoostSkill').addEventListener('click', () => {
+        const sk = window.GameEngine.state.skills;
+        sk.affinity = Math.min(100, sk.affinity + 25);
+        sk.insight = Math.min(100, sk.insight + 25);
+        sk.eloquence = Math.min(100, sk.eloquence + 25);
+        sk.planning = Math.min(100, sk.planning + 25);
+        window.GameEngine.changeReputation({ reliable: 15, prestige: 15 }, '沙盒提升声望与眼力');
+        window.GameEngine.saveGame();
+        this.renderAll();
+      });
+      document.getElementById('sbFastMonth').addEventListener('click', () => {
+        this.closeModal();
+        for (let i = 0; i < 90; i++) {
+          window.GameEngine.advancePeriod();
+        }
+        this.toast('已快进 30 天并完成月度婚后与账单结算', 'jade');
+      });
+      document.getElementById('sbResetNew').addEventListener('click', () => {
+        window.GameEngine.newGame();
+        this.closeEncounter();
+        this.switchWorldView('scene', 'shop');
+        this.closeModal();
+        this.toast('已重新揭牌开局！', 'jade');
+        this.renderAll();
+      });
+    },
+
+    toast(text, type = '') {
+      const stack = document.getElementById('toastStack');
+      if (!stack) return;
+      const el = document.createElement('div');
+      el.className = 'toast-msg ' + (type || '');
+      el.textContent = text;
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 220ms ease';
+        setTimeout(() => el.remove(), 240);
+      }, 3400);
+    }
+  };
+
+  window.GameUI = UI;
+})();

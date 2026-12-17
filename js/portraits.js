@@ -1,0 +1,820 @@
+'use strict';
+
+/* ==========================================================================
+   《红线事务所》写实国风人物立绘合成与换装引擎 V2 (portraits.js)
+   - 基于 14 套接近真人比例的半写实国风人物立绘母版 (assets/portraits/*.jpg)
+   - 自动边缘漫水抠像（完整保留白衬衫/小香风外套等衣物内部亮部，仅剔除纯白外背景）
+   - 像素级 HSL 服装换色（100% 保留粗花呢/针织/西装/风衣真实布料纹理、纽扣与光影褶皱）
+   - 自动轮廓锚点识别：精准叠加写实细金丝眼镜、珍珠/玉兰发簪、耳坠、金链/玉坠与工牌挂绳
+   - 6 种写实情绪氛围光影（平静 / 心动暖霞 / 犹豫微汗 / 嫌弃冷影 / 勉强成婚 / 离婚沧桑）
+   ========================================================================== */
+
+(function () {
+  const TEMPLATE_FILES = {
+    f_refined_snob:    'assets/portraits/f_refined_snob.jpg',
+    f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
+    f_cool_teacher:    'assets/portraits/f_cool_teacher.jpg',
+    f_sweet_baker:     'assets/portraits/f_sweet_baker.jpg',
+    f_plain_honest:    'assets/portraits/f_plain_honest.jpg',
+    f_auntie_market:   'assets/portraits/f_auntie_market.jpg',
+    f_senior_warm:     'assets/portraits/f_senior_warm.jpg',
+    m_honest_tech:     'assets/portraits/m_honest_tech.jpg',
+    m_tough_boss:      'assets/portraits/m_tough_boss.jpg',
+    m_charm_sales:     'assets/portraits/m_charm_sales.jpg',
+    m_bookish_civil:   'assets/portraits/m_bookish_civil.jpg',
+    m_sunny_founder:   'assets/portraits/m_sunny_founder.jpg',
+    m_chubby_merchant: 'assets/portraits/m_chubby_merchant.jpg',
+    m_senior_scholar:  'assets/portraits/m_senior_scholar.jpg'
+  };
+
+  // 部分母版自带原生眼镜，避免重复叠加镜框
+  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_senior_scholar']);
+
+  // 8 套写实县城服饰变色调色盘（保留布料明暗褶皱，仅平滑迁移色相与饱和度）
+  const WARDROBE_PALETTES = [
+    null, // 0: 保持母版原色
+    { name: '绛红喜庆', h: 354, s: 0.48, lShift: -0.06, spriteHex: '#9e2a33' },
+    { name: '竹青松绿', h: 162, s: 0.34, lShift: -0.05, spriteHex: '#2d6357' },
+    { name: '靛蓝沉稳', h: 215, s: 0.38, lShift: -0.06, spriteHex: '#334e6e' },
+    { name: '暖驼雅致', h: 32,  s: 0.34, lShift: -0.02, spriteHex: '#b5926b' },
+    { name: '烟紫豆沙', h: 328, s: 0.26, lShift: -0.03, spriteHex: '#8c5b6e' },
+    { name: '玄墨干练', h: 220, s: 0.12, lShift: -0.14, spriteHex: '#323740' },
+    { name: '秋香橄榄', h: 82,  s: 0.24, lShift: -0.05, spriteHex: '#5b6649' }
+  ];
+
+  const CW = 360;
+  const CH = 480;
+
+  const processedTemplates = {}; // key -> { width, height, rgba, bgMask, anchors }
+  const compositeCache = new Map();
+  let isPreloaded = false;
+
+  function hashSeed(str) {
+    let h = 2166136261;
+    const s = String(str || 'seed');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h);
+  }
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h *= 60;
+    }
+    return [h, s, l];
+  }
+
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r1 = 0, g1 = 0, b1 = 0;
+    if (h < 60) { r1 = c; g1 = x; }
+    else if (h < 120) { r1 = x; g1 = c; }
+    else if (h < 180) { g1 = c; b1 = x; }
+    else if (h < 240) { g1 = x; b1 = c; }
+    else if (h < 300) { r1 = x; b1 = c; }
+    else { r1 = c; b1 = x; }
+    return [
+      Math.round(Math.max(0, Math.min(255, (r1 + m) * 255))),
+      Math.round(Math.max(0, Math.min(255, (g1 + m) * 255))),
+      Math.round(Math.max(0, Math.min(255, (b1 + m) * 255)))
+    ];
+  }
+
+  // 判断像素是否为自然人脸/手部肌肤，换衣变色时严格保护皮肤与发丝
+  function isSkinPixel(r, g, b) {
+    return (
+      r > 125 && g > 82 && b > 60 &&
+      r > g && g >= b - 8 &&
+      (r - g) >= 11 && (r - g) <= 72 &&
+      (r - b) >= 22 && (r - b) <= 125
+    );
+  }
+
+  // 对加载后的母版执行一次性边缘漫水抠像 + 人体五官/发际/领口坐标自动测算
+  function analyzeAndKeyTemplate(img) {
+    const can = document.createElement('canvas');
+    can.width = CW;
+    can.height = CH;
+    const ctx = can.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, CW, CH);
+    const imgData = ctx.getImageData(0, 0, CW, CH);
+    const data = imgData.data;
+    const total = CW * CH;
+
+    // 1. 从上、左、右三边进行 BFS 漫水填充识别纯白外背景
+    const bgMask = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let qHead = 0, qTail = 0;
+
+    const isNearWhite = (idx) => {
+      const p = idx * 4;
+      return data[p] >= 234 && data[p + 1] >= 234 && data[p + 2] >= 232;
+    };
+
+    for (let x = 0; x < CW; x++) {
+      if (isNearWhite(x)) { bgMask[x] = 1; queue[qTail++] = x; }
+    }
+    for (let y = 1; y < CH - 20; y++) {
+      const left = y * CW;
+      const right = y * CW + (CW - 1);
+      if (!bgMask[left] && isNearWhite(left)) { bgMask[left] = 1; queue[qTail++] = left; }
+      if (!bgMask[right] && isNearWhite(right)) { bgMask[right] = 1; queue[qTail++] = right; }
+    }
+
+    while (qHead < qTail) {
+      const cur = queue[qHead++];
+      const cx = cur % CW;
+      const cy = (cur / CW) | 0;
+      const neighbors = [];
+      if (cx > 0) neighbors.push(cur - 1);
+      if (cx < CW - 1) neighbors.push(cur + 1);
+      if (cy > 0) neighbors.push(cur - CW);
+      if (cy < CH - 1) neighbors.push(cur + CW);
+
+      for (let i = 0; i < neighbors.length; i++) {
+        const nb = neighbors[i];
+        if (!bgMask[nb] && isNearWhite(nb)) {
+          bgMask[nb] = 1;
+          queue[qTail++] = nb;
+        }
+      }
+    }
+
+    // 2. 边缘柔化羽化 + 测量头顶、面部中心、太阳穴发际与衣领坐标
+    let headTopY = 50;
+    let foundTop = false;
+    let skinSumX = 0, skinSumY = 0, skinCount = 0;
+
+    for (let y = 0; y < CH; y++) {
+      for (let x = 0; x < CW; x++) {
+        const idx = y * CW + x;
+        const p = idx * 4;
+        if (bgMask[idx]) {
+          data[p + 3] = 0;
+          continue;
+        }
+        if (!foundTop && y > 12) {
+          headTopY = y;
+          foundTop = true;
+        }
+        // 若紧邻背景像素，做自然抗锯齿半透明过渡并消除白边
+        const touchesBg =
+          (x > 0 && bgMask[idx - 1]) ||
+          (x < CW - 1 && bgMask[idx + 1]) ||
+          (y > 0 && bgMask[idx - CW]) ||
+          (y < CH - 1 && bgMask[idx + CW]);
+        if (touchesBg) {
+          const lum = (data[p] + data[p + 1] + data[p + 2]) / 3;
+          data[p + 3] = lum > 225 ? 95 : 190;
+        }
+
+        // 采样上半幅人脸皮肤重心
+        if (y > headTopY + 25 && y < CH * 0.46 && x > CW * 0.25 && x < CW * 0.75) {
+          if (isSkinPixel(data[p], data[p + 1], data[p + 2])) {
+            skinSumX += x;
+            skinSumY += y;
+            skinCount++;
+          }
+        }
+      }
+    }
+
+    const faceCX = skinCount > 80 ? Math.round(skinSumX / skinCount) : Math.round(CW * 0.5);
+    const faceCY = skinCount > 80 ? Math.round(skinSumY / skinCount) : Math.round(CH * 0.29);
+    const eyeY = Math.round(headTopY + (faceCY - headTopY) * 0.86);
+    const earY = eyeY + 14;
+
+    // 测量发际左右边界与耳垂位置
+    let hairLeftX = faceCX - 54, hairRightX = faceCX + 54;
+    const scanY = Math.max(20, Math.min(CH - 20, eyeY - 16));
+    for (let x = 10; x < faceCX; x++) {
+      if (!bgMask[scanY * CW + x]) { hairLeftX = x; break; }
+    }
+    for (let x = CW - 10; x > faceCX; x--) {
+      if (!bgMask[scanY * CW + x]) { hairRightX = x; break; }
+    }
+
+    const collarY = Math.round(faceCY + (CH - faceCY) * 0.28);
+
+    return {
+      width: CW,
+      height: CH,
+      rgba: data,
+      bgMask,
+      anchors: { headTopY, faceCX, faceCY, eyeY, earY, hairLeftX, hairRightX, collarY }
+    };
+  }
+
+  // 角色 -> 14套写实母版 + 服装色盘 + 配饰映射
+  function resolveLook(char) {
+    if (char.look && char.look._v2Resolved) return char.look;
+    const base = char.look ? Object.assign({}, char.look) : {};
+    const isF = char.gender === 'F';
+    const age = char.age || 27;
+    const app = char.appTier || 2;
+    const wealth = char.wealthTier || 2;
+    const trait = char.mainTrait || 'honest';
+    const style = char.styleTag || 'neighbor';
+    const seed = hashSeed(char.id || char.name || 'char');
+
+    // 1. 精确绑定手写角色与随机角色最契合的写实母版
+    if (!base.templateId) {
+      if (char.id === 'c_linxiaowei') base.templateId = 'f_refined_snob';
+      else if (char.id === 'c_suqing') base.templateId = 'f_gentle_nurse';
+      else if (char.id === 'c_xumanli') base.templateId = 'f_cool_teacher';
+      else if (char.id === 'c_tangtang') base.templateId = 'f_sweet_baker';
+      else if (char.id === 'c_hexiuying') base.templateId = 'f_senior_warm';
+      else if (char.id === 'npc_chen') base.templateId = 'f_auntie_market';
+      else if (char.id === 'npc_wang') { base.templateId = 'f_auntie_market'; base.wardrobeIdx = 1; }
+      else if (char.id === 'npc_xiaomei') { base.templateId = 'f_sweet_baker'; base.wardrobeIdx = 2; }
+      else if (char.id === 'c_zhoujianjun') base.templateId = 'm_honest_tech';
+      else if (char.id === 'c_zhaodayong') base.templateId = 'm_tough_boss';
+      else if (char.id === 'c_wukai') base.templateId = 'm_charm_sales';
+      else if (char.id === 'c_chenjiabao') base.templateId = 'm_bookish_civil';
+      else if (char.id === 'c_luoyuan') base.templateId = 'm_sunny_founder';
+      else if (char.id === 'c_qianf贵' || char.name === '刘富贵') base.templateId = 'm_chubby_merchant';
+      else if (['c_zhengguodong', 'npc_zhou', 'npc_qian'].includes(char.id)) base.templateId = 'm_senior_scholar';
+      else if (char.id === 'npc_guard') { base.templateId = 'm_tough_boss'; base.wardrobeIdx = 3; }
+      else if (char.id === 'npc_zhao') { base.templateId = 'm_chubby_merchant'; base.wardrobeIdx = 4; }
+      else if (isF) {
+        if (age >= 52) base.templateId = 'f_senior_warm';
+        else if (age >= 43) base.templateId = 'f_auntie_market';
+        else if (app === 1) base.templateId = 'f_plain_honest';
+        else if (app === 4 || trait === 'snob' || style === 'luxe' || style === 'refined') {
+          base.templateId = (seed % 2 === 0) ? 'f_refined_snob' : 'f_cool_teacher';
+        } else if (style === 'cool' || trait === 'independent' || style === 'bookish') {
+          base.templateId = 'f_cool_teacher';
+        } else if (style === 'sweet' || trait === 'romantic' || age <= 25) {
+          base.templateId = 'f_sweet_baker';
+        } else {
+          base.templateId = ['f_gentle_nurse', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob'][seed % 4];
+        }
+      } else {
+        if (age >= 50) base.templateId = 'm_senior_scholar';
+        else if (app === 1 || style === 'rustic') base.templateId = 'm_chubby_merchant';
+        else if (app === 4 || trait === 'narcissist' || style === 'edgy' || style === 'luxe') {
+          base.templateId = 'm_charm_sales';
+        } else if (style === 'tough' || trait === 'fiery') {
+          base.templateId = 'm_tough_boss';
+        } else if (style === 'bookish' || trait === 'mama') {
+          base.templateId = 'm_bookish_civil';
+        } else if (trait === 'ambitious' || style === 'sunny') {
+          base.templateId = 'm_sunny_founder';
+        } else {
+          base.templateId = ['m_honest_tech', 'm_sunny_founder', 'm_bookish_civil', 'm_chubby_merchant'][seed % 4];
+        }
+      }
+    }
+
+    // 2. 服装颜色变更：手写主角默认原色(0)，复用母版的随机会员自动分配不同雅致服装色系！
+    if (base.wardrobeIdx === undefined) {
+      const isSignature = char.starter || (char.id && char.id.startsWith('c_'));
+      if (isSignature) {
+        base.wardrobeIdx = 0;
+      } else {
+        base.wardrobeIdx = (seed % (WARDROBE_PALETTES.length - 1)) + 1;
+      }
+    }
+
+    // 3. 镜像微调：让复用同一母版的随机角色站姿朝向也有自然差异
+    if (base.flipX === undefined) {
+      const isSignature = char.starter || (char.id && (char.id.startsWith('c_') || char.id.startsWith('npc_')));
+      base.flipX = !isSignature && (seed % 2 === 1);
+    }
+
+    // 4. 发饰、眼镜、耳饰、项链配饰配置
+    if (!base.acc) {
+      if (isF) {
+        if (wealth === 3 || trait === 'snob') base.acc = 'earring_pearl';
+        else if (style === 'bookish') base.acc = 'glasses_gold';
+        else if (style === 'sweet' || trait === 'romantic') base.acc = 'hairpin_pearl';
+        else if (trait === 'gentle') base.acc = 'hairpin_flower';
+        else base.acc = ['none', 'hairpin_pearl', 'jade_pendant'][seed % 3];
+      } else {
+        if (wealth === 3 && (trait === 'fiery' || trait === 'generous')) base.acc = 'gold_chain';
+        else if (style === 'bookish' && !NATIVE_GLASSES_TEMPLATES.has(base.templateId)) base.acc = 'glasses_gold';
+        else if (char.job && (char.job.includes('厂') || char.job.includes('技'))) base.acc = 'lanyard';
+        else base.acc = 'none';
+      }
+    }
+
+    base._v2Resolved = true;
+    char.look = base;
+    return base;
+  }
+
+  // 绘制国风暖宣纸与木格窗光影背景
+  function drawStudioBackdrop(ctx, char, mood) {
+    const isRich = char.wealthTier === 3;
+    const grad = ctx.createRadialGradient(CW * 0.5, CH * 0.34, 24, CW * 0.5, CH * 0.45, CH * 0.72);
+
+    if (mood === 'heart') {
+      grad.addColorStop(0, '#fff7f5');
+      grad.addColorStop(0.55, '#f7e1dc');
+      grad.addColorStop(1, '#e4c2ba');
+    } else if (mood === 'disgust') {
+      grad.addColorStop(0, '#f0f1f4');
+      grad.addColorStop(0.65, '#d9dce2');
+      grad.addColorStop(1, '#bcc2cc');
+    } else if (mood === 'divorced') {
+      grad.addColorStop(0, '#efeae4');
+      grad.addColorStop(0.65, '#d6cec4');
+      grad.addColorStop(1, '#b8afa4');
+    } else if (isRich) {
+      grad.addColorStop(0, '#fffaf0');
+      grad.addColorStop(0.6, '#f3e4c8');
+      grad.addColorStop(1, '#dec59a');
+    } else {
+      grad.addColorStop(0, '#fcf8f2');
+      grad.addColorStop(0.6, '#ede3d4');
+      grad.addColorStop(1, '#d8cab7');
+    }
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CW, CH);
+
+    // 柔和中式月亮门光晕与古典窗棂暗影
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 252, 246, 0.46)';
+    ctx.beginPath();
+    ctx.arc(CW * 0.5, CH * 0.35, 132, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(138, 108, 78, 0.13)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(CW * 0.5, CH * 0.35, 122, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 顶部雅致窗格纹理
+    ctx.strokeStyle = 'rgba(120, 90, 65, 0.08)';
+    ctx.lineWidth = 1;
+    for (let gx = 24; gx < CW; gx += 36) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, 96);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, 46);
+    ctx.lineTo(CW, 46);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 绘制写实高质感发饰、细金丝眼镜、珍珠耳饰与项链挂绳
+  function drawRealisticAccessories(ctx, look, anchors, char) {
+    const acc = look.acc;
+    if (!acc || acc === 'none') return;
+    if ((acc === 'glasses_gold' || acc === 'glasses_black') && NATIVE_GLASSES_TEMPLATES.has(look.templateId)) {
+      return;
+    }
+
+    const cx = look.flipX ? (CW - anchors.faceCX) : anchors.faceCX;
+    const hairSideX = look.flipX ? (CW - anchors.hairLeftX - 18) : (anchors.hairLeftX + 18);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(28, 18, 14, 0.28)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1.5;
+
+    if (acc === 'hairpin_pearl') {
+      const px = hairSideX + 8;
+      const py = anchors.eyeY - 38;
+      ctx.strokeStyle = '#d8b25c';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(px - 2, py + 4);
+      ctx.lineTo(px + 24, py - 4);
+      ctx.stroke();
+      [0, 8, 16].forEach((dx, i) => {
+        const r = 4.2 - i * 0.5;
+        const g = ctx.createRadialGradient(px + dx - 1, py + 2 - dx * 0.25 - 1, 0.5, px + dx, py + 2 - dx * 0.25, r);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.7, '#f5ead8');
+        g.addColorStop(1, '#c7b299');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px + dx, py + 2 - dx * 0.25, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (acc === 'hairpin_flower') {
+      const px = hairSideX + 10;
+      const py = anchors.eyeY - 36;
+      ctx.strokeStyle = '#829c7a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + 22, py + 7);
+      ctx.stroke();
+      for (let a = 0; a < 5; a++) {
+        const ang = (a * Math.PI * 2) / 5;
+        ctx.fillStyle = '#fcf7ef';
+        ctx.beginPath();
+        ctx.ellipse(px + Math.cos(ang) * 5.2, py + Math.sin(ang) * 5.2, 4.2, 2.8, ang, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#e5b249';
+      ctx.beginPath();
+      ctx.arc(px, py, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (acc === 'earring_pearl') {
+      const lx = cx - 46;
+      const rx = cx + 46;
+      const ey = anchors.earY + 14;
+      [lx, rx].forEach((ex) => {
+        ctx.strokeStyle = '#d9b462';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey - 5);
+        ctx.lineTo(ex, ey + 2);
+        ctx.stroke();
+        const g = ctx.createRadialGradient(ex - 1, ey + 3, 0.5, ex, ey + 4, 4.5);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.75, '#f2e4ce');
+        g.addColorStop(1, '#bfa88a');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(ex, ey + 4, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (acc === 'glasses_gold' || acc === 'glasses_black') {
+      const ey = anchors.eyeY - 1;
+      const isGold = acc === 'glasses_gold';
+      ctx.strokeStyle = isGold ? 'rgba(196, 154, 72, 0.92)' : 'rgba(38, 36, 40, 0.88)';
+      ctx.lineWidth = isGold ? 1.8 : 2.4;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.beginPath();
+      ctx.roundRect(cx - 38, ey - 11, 30, 21, 6);
+      ctx.roundRect(cx + 8, ey - 11, 30, 21, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, ey - 2);
+      ctx.quadraticCurveTo(cx, ey - 5, cx + 8, ey - 2);
+      ctx.stroke();
+    } else if (acc === 'gold_chain') {
+      const ny = anchors.collarY + 8;
+      ctx.strokeStyle = '#dfb04a';
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([4, 2]);
+      ctx.beginPath();
+      ctx.moveTo(cx - 30, ny - 10);
+      ctx.quadraticCurveTo(cx, ny + 32, cx + 30, ny - 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (acc === 'jade_pendant') {
+      const ny = anchors.collarY + 12;
+      ctx.strokeStyle = '#9e2a25';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 24, ny - 14);
+      ctx.quadraticCurveTo(cx, ny + 28, cx + 24, ny - 14);
+      ctx.stroke();
+      const g = ctx.createRadialGradient(cx - 2, ny + 12, 1, cx, ny + 14, 8);
+      g.addColorStop(0, '#bcebd5');
+      g.addColorStop(0.6, '#56ab87');
+      g.addColorStop(1, '#2e7356');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, ny + 14, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#eefaf4';
+      ctx.beginPath();
+      ctx.arc(cx, ny + 14, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (acc === 'lanyard') {
+      const ny = anchors.collarY + 6;
+      ctx.strokeStyle = '#2d6cdf';
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, ny - 6);
+      ctx.lineTo(cx, ny + 72);
+      ctx.lineTo(cx + 26, ny - 6);
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(cx - 13, ny + 68, 26, 34, 3);
+      ctx.fill();
+      ctx.fillStyle = '#2d6cdf';
+      ctx.fillRect(cx - 10, ny + 72, 20, 7);
+    }
+    ctx.restore();
+  }
+
+  // 绘制写实情绪光影滤镜 + 隐藏心事朱砂印签
+  function drawMoodAndSealOverlay(ctx, char, mood, anchors, look, isAvatar) {
+    const cx = look.flipX ? (CW - anchors.faceCX) : anchors.faceCX;
+    const cy = anchors.faceCY;
+
+    ctx.save();
+    if (mood === 'heart') {
+      // 自然红晕与暖金柔光花瓣
+      [cx - 24, cx + 24].forEach((bx) => {
+        const rg = ctx.createRadialGradient(bx, cy + 8, 1, bx, cy + 8, 20);
+        rg.addColorStop(0, 'rgba(235, 105, 120, 0.28)');
+        rg.addColorStop(1, 'rgba(235, 105, 120, 0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(bx - 22, cy - 14, 44, 44);
+      });
+      // 柔和良缘光斑
+      [[54, 78, 5], [304, 92, 6], [286, 152, 4]].forEach(([px, py, r]) => {
+        ctx.fillStyle = 'rgba(220, 58, 72, 0.65)';
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (mood === 'hesitate' || mood === 'forced') {
+      // 额角微汗水珠与暖黄思索光晕
+      const sx = cx + 38;
+      const sy = anchors.eyeY - 12;
+      ctx.fillStyle = 'rgba(145, 208, 242, 0.88)';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 6);
+      ctx.quadraticCurveTo(sx + 5, sy + 2, sx, sy + 6);
+      ctx.quadraticCurveTo(sx - 5, sy + 2, sx, sy - 6);
+      ctx.fill();
+    } else if (mood === 'disgust') {
+      // 冷调阴影压暗上半部
+      const dg = ctx.createLinearGradient(0, 0, 0, CH * 0.55);
+      dg.addColorStop(0, 'rgba(38, 46, 62, 0.28)');
+      dg.addColorStop(1, 'rgba(38, 46, 62, 0)');
+      ctx.fillStyle = dg;
+      ctx.fillRect(0, 0, CW, CH);
+    } else if (mood === 'divorced') {
+      // 沧桑电影感暗角
+      const vg = ctx.createRadialGradient(CW * 0.5, CH * 0.4, CW * 0.28, CW * 0.5, CH * 0.45, CH * 0.72);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(42, 36, 34, 0.34)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, CW, CH);
+    }
+
+    // 非小头像模式下：展示解锁的隐藏心事朱砂印签 + 服饰特色微标
+    if (!isAvatar) {
+      if (char.unlockedHidden && char.hiddenTrait) {
+        const hObj = (window.GAME_CONFIG.HIDDEN_TRAITS || []).find(h => h.id === char.hiddenTrait);
+        if (hObj) {
+          ctx.fillStyle = 'rgba(28, 20, 18, 0.84)';
+          ctx.strokeStyle = '#d9a85c';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.roundRect(16, CH - 46, 128, 30, 15);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#c82829';
+          ctx.beginPath();
+          ctx.arc(32, CH - 31, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#faf5ed';
+          ctx.font = '600 13px "Noto Sans SC", sans-serif';
+          ctx.fillText(hObj.name, 43, CH - 26);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // 生成最终合成后的高清立绘 DataURL（带缓存，单次约 3ms）
+  function buildCompositeDataURL(char, mood, isAvatar) {
+    const look = resolveLook(char);
+    const tpl = processedTemplates[look.templateId];
+    if (!tpl) return null;
+
+    const cacheKey = [
+      char.id || char.name,
+      look.templateId,
+      look.wardrobeIdx || 0,
+      look.acc || 'none',
+      look.flipX ? 1 : 0,
+      mood,
+      char.unlockedHidden ? 1 : 0,
+      isAvatar ? 'av' : 'full'
+    ].join('|');
+
+    if (compositeCache.has(cacheKey)) {
+      return compositeCache.get(cacheKey);
+    }
+
+    // 1. 准备人物图层（必要时执行服装像素级 HSL 换色）
+    const figCan = document.createElement('canvas');
+    figCan.width = CW;
+    figCan.height = CH;
+    const fctx = figCan.getContext('2d');
+    const outImg = fctx.createImageData(CW, CH);
+    const src = tpl.rgba;
+    const dst = outImg.data;
+    const palette = WARDROBE_PALETTES[look.wardrobeIdx || 0];
+    const garmentStartY = Math.max(Math.round(CH * 0.49), tpl.anchors.collarY - 8);
+
+    for (let y = 0; y < CH; y++) {
+      const inGarmentZone = palette && y >= garmentStartY;
+      // 领口处用 18px 渐变过渡避免硬切边
+      const blend = inGarmentZone ? Math.min(1, (y - garmentStartY) / 18) : 0;
+
+      for (let x = 0; x < CW; x++) {
+        const idx = (y * CW + x) * 4;
+        const a = src[idx + 3];
+        if (a === 0) continue;
+
+        let r = src[idx], g = src[idx + 1], b = src[idx + 2];
+
+        if (blend > 0 && !isSkinPixel(r, g, b)) {
+          // 排除深黑发尾（上半部分延伸下来的极暗像素），专注衣物换色
+          const [, s0, l0] = rgbToHsl(r, g, b);
+          const isLikelyLongHair = (y < CH * 0.72 && l0 < 0.22 && s0 < 0.35);
+          if (!isLikelyLongHair && l0 > 0.07 && l0 < 0.96) {
+            const targetL = Math.max(0.1, Math.min(0.88, l0 + (palette.lShift || 0)));
+            const [nr, ng, nb] = hslToRgb(palette.h, palette.s, targetL);
+            r = Math.round(r * (1 - blend) + nr * blend);
+            g = Math.round(g * (1 - blend) + ng * blend);
+            b = Math.round(b * (1 - blend) + nb * blend);
+          }
+        }
+
+        if (mood === 'divorced') {
+          const gray = r * 0.3 + g * 0.59 + b * 0.11;
+          r = Math.round(r * 0.74 + gray * 0.26);
+          g = Math.round(g * 0.74 + gray * 0.26);
+          b = Math.round(b * 0.74 + gray * 0.26);
+        }
+
+        dst[idx] = r;
+        dst[idx + 1] = g;
+        dst[idx + 2] = b;
+        dst[idx + 3] = a;
+      }
+    }
+    fctx.putImageData(outImg, 0, 0);
+
+    // 2. 合成背景 + 人物（支持水平镜像）+ 写实配饰 + 情绪光影
+    const mainCan = document.createElement('canvas');
+    mainCan.width = isAvatar ? 200 : CW;
+    mainCan.height = isAvatar ? 200 : CH;
+    const mctx = mainCan.getContext('2d');
+
+    if (isAvatar) {
+      // 头像框：聚焦人物头肩特写
+      const stageCan = document.createElement('canvas');
+      stageCan.width = CW;
+      stageCan.height = CH;
+      const sctx = stageCan.getContext('2d');
+      drawStudioBackdrop(sctx, char, mood);
+      sctx.save();
+      if (look.flipX) {
+        sctx.translate(CW, 0);
+        sctx.scale(-1, 1);
+      }
+      sctx.drawImage(figCan, 0, 0);
+      sctx.restore();
+      drawRealisticAccessories(sctx, look, tpl.anchors, char);
+      drawMoodAndSealOverlay(sctx, char, mood, tpl.anchors, look, true);
+
+      const cropSize = 236;
+      const sx = Math.max(0, Math.min(CW - cropSize, Math.round(CW / 2 - cropSize / 2)));
+      const sy = Math.max(0, Math.round(tpl.anchors.headTopY - 16));
+      mctx.drawImage(stageCan, sx, sy, cropSize, cropSize, 0, 0, 200, 200);
+    } else {
+      drawStudioBackdrop(mctx, char, mood);
+      mctx.save();
+      if (look.flipX) {
+        mctx.translate(CW, 0);
+        mctx.scale(-1, 1);
+      }
+      mctx.drawImage(figCan, 0, 0);
+      mctx.restore();
+      drawRealisticAccessories(mctx, look, tpl.anchors, char);
+      drawMoodAndSealOverlay(mctx, char, mood, tpl.anchors, look, false);
+    }
+
+    const url = mainCan.toDataURL('image/jpeg', 0.9);
+    if (compositeCache.size > 260) {
+      const firstKey = compositeCache.keys().next().value;
+      compositeCache.delete(firstKey);
+    }
+    compositeCache.set(cacheKey, url);
+    return url;
+  }
+
+  // 预加载全部 14 套写实母版并在就绪后无感刷新在场立绘
+  function preloadAllTemplates() {
+    const entries = Object.entries(TEMPLATE_FILES);
+    let remaining = entries.length;
+
+    entries.forEach(([key, src]) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        processedTemplates[key] = analyzeAndKeyTemplate(img);
+        remaining--;
+        if (remaining <= 0) {
+          isPreloaded = true;
+          if (window.GameUI && typeof window.GameUI.renderAll === 'function') {
+            window.GameUI.renderAll();
+          }
+          if (window.GameUI && window.GameUI.activeEncounter) {
+            window.GameUI.openEncounter(window.GameUI.activeEncounter);
+          }
+        }
+      };
+      img.onerror = () => {
+        remaining--;
+      };
+      img.src = src;
+    });
+  }
+
+  preloadAllTemplates();
+
+  // 对外统一接口：输出高清写实立绘 <img> 标签（首帧未解码完时先直接展示母版原图，零闪烁零卡通感）
+  function renderPortraitSVG(char, options) {
+    const opts = options || {};
+    const mood = opts.mood || (char.divorcedReturn && !opts.ignoreDivorce ? 'divorced' : 'calm');
+    const isAvatar = opts.mode === 'avatar';
+    const look = resolveLook(char);
+    const composited = buildCompositeDataURL(char, mood, isAvatar);
+    const rawSrc = TEMPLATE_FILES[look.templateId] || TEMPLATE_FILES.f_gentle_nurse;
+    const src = composited || rawSrc;
+
+    const fitStyle = isAvatar
+      ? 'width:100%;height:100%;object-fit:cover;object-position:center 14%;display:block;'
+      : 'width:100%;height:100%;object-fit:cover;object-position:center top;display:block;';
+
+    return `<img class="char-svg ${isAvatar ? 'char-svg-avatar' : 'char-svg-card'}" src="${src}" alt="${char.name || '人物'}立绘" style="${fitStyle}" draggable="false" />`;
+  }
+
+  // 获取立绘头像图像对象（供 2D 街景人物头顶写实微缩头像徽章直接绘制）
+  function getAvatarCanvasImage(char) {
+    const url = buildCompositeDataURL(char, 'calm', true);
+    if (!url) return null;
+    if (!compositeCache.has('IMG_' + url.slice(-32))) {
+      const im = new Image();
+      im.src = url;
+      compositeCache.set('IMG_' + url.slice(-32), im);
+    }
+    return compositeCache.get('IMG_' + url.slice(-32));
+  }
+
+  // 同步输出 32-bit 高清像素小人配色特征（与写实立绘衣着颜色完全对应）
+  function getPixelSpriteSpec(char) {
+    const look = resolveLook(char);
+    const pal = WARDROBE_PALETTES[look.wardrobeIdx || 0];
+
+    const defaultTemplateOutfit = {
+      f_refined_snob: '#ece2d2',
+      f_gentle_nurse: '#dfd3c0',
+      f_cool_teacher: '#c7a47b',
+      f_sweet_baker: '#d99aa5',
+      f_plain_honest: '#929498',
+      f_auntie_market: '#234a6e',
+      f_senior_warm: '#364356',
+      m_honest_tech: '#314c6b',
+      m_tough_boss: '#4a3328',
+      m_charm_sales: '#2c3444',
+      m_bookish_civil: '#d5c7b2',
+      m_sunny_founder: '#245852',
+      m_chubby_merchant: '#363c44',
+      m_senior_scholar: '#282f3a'
+    };
+
+    const isSenior = (char.age || 27) >= 52 || ['f_senior_warm', 'm_senior_scholar'].includes(look.templateId);
+
+    return {
+      isFemale: char.gender === 'F',
+      skin: char.gender === 'F' ? '#f8decb' : '#eec7ab',
+      hair: isSenior ? '#6a6866' : (char.gender === 'F' ? '#33221c' : '#221d1b'),
+      longHair: ['f_refined_snob', 'f_gentle_nurse', 'f_sweet_baker'].includes(look.templateId),
+      bunHair: ['f_cool_teacher', 'f_senior_warm'].includes(look.templateId),
+      top: pal ? pal.spriteHex : (defaultTemplateOutfit[look.templateId] || '#3a5a78'),
+      inner: char.gender === 'F' ? '#faf5ee' : '#e8edf2',
+      bottom: char.gender === 'F' ? '#3f3640' : '#28303b',
+      hasGlasses: look.acc === 'glasses_gold' || look.acc === 'glasses_black' || NATIVE_GLASSES_TEMPLATES.has(look.templateId)
+    };
+  }
+
+  window.PortraitEngine = {
+    resolveLook,
+    renderPortraitSVG,
+    getAvatarCanvasImage,
+    getPixelSpriteSpec,
+    get ready() { return isPreloaded; }
+  };
+})();

@@ -1,0 +1,990 @@
+'use strict';
+
+/* ==========================================================================
+   《红线事务所》32-Bit HD-2D 高清像素街景与全景地图烘焙引擎 (sceneArt.js)
+   - 与 assets/scenes/{teachers,industrial,station}.jpg (1280x720) 风格完全统一
+   - 在 640x360 精细像素网格上逐砖逐瓦烘焙：石板裂纹苔藓、樟木地板纹理、青瓦屋檐、
+     多层次榕树树冠与斑驳树影、斜射体积光、鱼摊水波、红伞相亲角、百花骑楼与茶室麻将桌
+   ========================================================================== */
+
+(function () {
+  const SW = 640;
+  const SH = 360;
+  const bakedCache = new Map();
+
+  // 确定性伪随机数，保证每块青石板与树叶纹理固定不闪烁
+  function mulberry32(a) {
+    return function () {
+      let t = (a += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shadeHex(hex, delta) {
+    const c = hex.replace('#', '');
+    const n = parseInt(c, 16);
+    const r = Math.max(0, Math.min(255, ((n >> 16) & 255) + delta));
+    const g = Math.max(0, Math.min(255, ((n >> 8) & 255) + delta));
+    const b = Math.max(0, Math.min(255, (n & 255) + delta));
+    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  // 1. 精细青石板/庭院方砖铺地（带砖缝高光、风化暗斑与青苔）
+  function drawStoneCourtyard(ctx, x0, y0, w, h, tw, th, baseColors, mossRate, seed) {
+    const rng = mulberry32(seed || 101);
+    ctx.fillStyle = '#5e564c';
+    ctx.fillRect(x0, y0, w, h);
+
+    const rows = Math.ceil(h / th);
+    for (let r = 0; r < rows; r++) {
+      const py = y0 + r * th;
+      const offset = (r % 2) * Math.floor(tw / 2);
+      const cols = Math.ceil((w + tw) / tw);
+      for (let c = -1; c < cols; c++) {
+        const px = x0 + c * tw + offset;
+        const dx = Math.max(x0, px);
+        const dw = Math.min(x0 + w, px + tw - 1) - dx;
+        const dh = Math.min(y0 + h, py + th - 1) - py;
+        if (dw <= 1 || dh <= 1) continue;
+
+        const base = baseColors[Math.floor(rng() * baseColors.length)];
+        const jitter = Math.floor((rng() - 0.5) * 14);
+        ctx.fillStyle = shadeHex(base, jitter);
+        ctx.fillRect(dx, py, dw, dh);
+
+        // 左上受光倒角高光 & 右下暗部
+        ctx.fillStyle = shadeHex(base, jitter + 14);
+        ctx.fillRect(dx, py, dw, 1);
+        ctx.fillRect(dx, py, 1, dh);
+        ctx.fillStyle = shadeHex(base, jitter - 16);
+        ctx.fillRect(dx, py + dh - 1, dw, 1);
+
+        // 随机石面肌理噪点与细裂纹
+        if (rng() < 0.35 && dw > 8) {
+          ctx.fillStyle = shadeHex(base, jitter - 10);
+          const cx = dx + 3 + Math.floor(rng() * (dw - 6));
+          const cy = py + 3 + Math.floor(rng() * Math.max(1, dh - 5));
+          ctx.fillRect(cx, cy, 3, 1);
+          ctx.fillRect(cx + 2, cy + 1, 2, 1);
+        }
+
+        // 石缝小青苔
+        if (rng() < mossRate) {
+          ctx.fillStyle = rng() < 0.5 ? '#5c7d47' : '#739454';
+          ctx.fillRect(dx + Math.floor(rng() * Math.max(1, dw - 3)), py + dh - 1, 3, 2);
+        }
+      }
+    }
+  }
+
+  // 2. 精细樟木企口地板（逐条木纹、木节与清漆光泽）
+  function drawWoodFloor(ctx, x0, y0, w, h, baseHex, seed) {
+    const rng = mulberry32(seed || 202);
+    const ph = 11;
+    const pw = 54;
+    for (let y = y0, row = 0; y < y0 + h; y += ph, row++) {
+      const off = (row % 3) * 18;
+      for (let x = x0 - off; x < x0 + w; x += pw) {
+        const dx = Math.max(x0, x);
+        const dw = Math.min(x0 + w, x + pw - 1) - dx;
+        const dh = Math.min(y0 + h, y + ph - 1) - y;
+        if (dw <= 0 || dh <= 0) continue;
+
+        const tone = Math.floor((rng() - 0.5) * 16);
+        ctx.fillStyle = shadeHex(baseHex, tone);
+        ctx.fillRect(dx, y, dw, dh);
+        ctx.fillStyle = shadeHex(baseHex, tone + 12);
+        ctx.fillRect(dx, y, dw, 1);
+        ctx.fillStyle = shadeHex(baseHex, tone - 22);
+        ctx.fillRect(dx, y + dh, dw, 1);
+        if (x + pw - 1 < x0 + w) ctx.fillRect(x + pw - 1, y, 1, dh);
+
+        // 木纹细丝
+        ctx.fillStyle = shadeHex(baseHex, tone - 9);
+        ctx.fillRect(dx + 4, y + 4, Math.max(2, dw - 10), 1);
+        if (rng() < 0.25 && dw > 16) {
+          ctx.fillRect(dx + 10, y + 7, Math.max(2, dw - 22), 1);
+        }
+      }
+    }
+  }
+
+  // 3. 复古红砖/青砖墙面（错缝砌筑 + 灰缝 + 旧墙斑驳）
+  function drawBrickFacade(ctx, x0, y0, w, h, baseHex, seed) {
+    const rng = mulberry32(seed || 303);
+    ctx.fillStyle = shadeHex(baseHex, -26);
+    ctx.fillRect(x0, y0, w, h);
+    const bh = 6, bw = 13;
+    for (let y = y0, r = 0; y < y0 + h; y += bh, r++) {
+      const off = (r % 2) * 6;
+      for (let x = x0 - off; x < x0 + w; x += bw) {
+        const dx = Math.max(x0, x);
+        const dw = Math.min(x0 + w, x + bw - 1) - dx;
+        const dh = Math.min(y0 + h, y + bh - 1) - y;
+        if (dw <= 1 || dh <= 1) continue;
+        const j = Math.floor((rng() - 0.5) * 22);
+        ctx.fillStyle = shadeHex(baseHex, j);
+        ctx.fillRect(dx, y, dw, dh);
+        ctx.fillStyle = shadeHex(baseHex, j + 12);
+        ctx.fillRect(dx, y, dw, 1);
+      }
+    }
+  }
+
+  // 4. 中式小青瓦/琉璃瓦屋檐（带瓦垄立体阴影）
+  function drawTiledRoof(ctx, x0, y0, w, h, baseHex) {
+    ctx.fillStyle = shadeHex(baseHex, -25);
+    ctx.fillRect(x0, y0, w, h);
+    for (let x = x0; x < x0 + w; x += 7) {
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(x, y0, 5, h - 2);
+      ctx.fillStyle = shadeHex(baseHex, 18);
+      ctx.fillRect(x + 1, y0, 2, h - 3);
+      ctx.fillStyle = shadeHex(baseHex, -32);
+      ctx.fillRect(x + 5, y0, 2, h);
+      // 檐口滴水瓦当
+      ctx.fillStyle = shadeHex(baseHex, 24);
+      ctx.fillRect(x + 1, y0 + h - 3, 4, 2);
+    }
+    // 屋檐投射到墙面的阴影
+    ctx.fillStyle = 'rgba(20, 14, 12, 0.32)';
+    ctx.fillRect(x0 + 2, y0 + h, w - 2, 6);
+  }
+
+  // 5. 条纹遮阳布篷
+  function drawStripedAwning(ctx, x0, y0, w, h, c1, c2) {
+    const sw = 10;
+    for (let x = x0, i = 0; x < x0 + w; x += sw, i++) {
+      const dw = Math.min(sw, x0 + w - x);
+      const col = i % 2 === 0 ? c1 : c2;
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y0, dw, h - 3);
+      ctx.fillStyle = shadeHex(col, 18);
+      ctx.fillRect(x, y0, dw, 4);
+      ctx.fillStyle = shadeHex(col, -18);
+      ctx.fillRect(x + 1, y0 + h - 3, Math.max(1, dw - 2), 3);
+    }
+    ctx.fillStyle = 'rgba(18, 14, 12, 0.26)';
+    ctx.fillRect(x0 + 3, y0 + h, w - 3, 8);
+  }
+
+  // 6. 多层次南方大榕树/桂花树（含树干根须、5层受光树冠、地面斑驳投影）
+  function drawSouthernTree(ctx, cx, baseY, scale, withRibbons, withOsmanthus, seed) {
+    const rng = mulberry32(seed || 404);
+    const s = scale || 1;
+
+    // 地面斑驳树影
+    ctx.fillStyle = 'rgba(26, 22, 18, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(cx + 12 * s, baseY + 4, 48 * s, 16 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 14; i++) {
+      const sx = cx - 36 * s + rng() * 88 * s;
+      const sy = baseY - 6 * s + rng() * 22 * s;
+      ctx.fillRect(Math.round(sx), Math.round(sy), Math.round(8 * s), Math.round(4 * s));
+    }
+
+    // 树干与气根
+    ctx.fillStyle = '#4e3628';
+    ctx.fillRect(Math.round(cx - 8 * s), Math.round(baseY - 46 * s), Math.round(16 * s), Math.round(46 * s));
+    ctx.fillStyle = '#694a37';
+    ctx.fillRect(Math.round(cx - 6 * s), Math.round(baseY - 44 * s), Math.round(6 * s), Math.round(44 * s));
+    ctx.fillStyle = '#3b271c';
+    ctx.fillRect(Math.round(cx - 12 * s), Math.round(baseY - 8 * s), Math.round(24 * s), Math.round(8 * s));
+
+    if (withRibbons) {
+      // 古榕树气根与祈福红丝带
+      [-22, -13, 14, 24].forEach((dx, idx) => {
+        ctx.fillStyle = '#573d2e';
+        ctx.fillRect(Math.round(cx + dx * s), Math.round(baseY - 44 * s), 2, Math.round(26 * s));
+        ctx.fillStyle = '#d62828';
+        ctx.fillRect(Math.round(cx + (dx + 3) * s), Math.round(baseY - 42 * s), 3, Math.round((14 + (idx % 2) * 5) * s));
+        ctx.fillStyle = '#f5c85c';
+        ctx.fillRect(Math.round(cx + (dx + 3) * s), Math.round(baseY - 42 * s), 3, 2);
+      });
+    }
+
+    // 5层体积树冠团簇
+    const blobs = [
+      [-28, -54, 26], [26, -52, 25], [0, -68, 32], [-18, -68, 24], [18, -66, 24],
+      [-34, -44, 18], [34, -44, 18], [0, -50, 28]
+    ];
+    const leafShades = ['#1f402e', '#2e5c3e', '#457a4c', '#689e5b', '#93bf6e'];
+
+    leafShades.forEach((col, layerIdx) => {
+      ctx.fillStyle = col;
+      const shrink = layerIdx * 3.5;
+      const offX = -layerIdx * 1.6;
+      const offY = -layerIdx * 1.8;
+      blobs.forEach(([bx, by, br]) => {
+        const r = Math.max(4, (br - shrink) * s);
+        ctx.beginPath();
+        ctx.arc(cx + (bx + offX) * s, baseY + (by + offY) * s, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    });
+
+    // 金桂花簇点缀
+    if (withOsmanthus) {
+      for (let i = 0; i < 36; i++) {
+        const ang = rng() * Math.PI * 2;
+        const dist = rng() * 38 * s;
+        const fx = Math.round(cx + Math.cos(ang) * dist);
+        const fy = Math.round(baseY - 58 * s + Math.sin(ang) * dist * 0.65);
+        ctx.fillStyle = i % 2 === 0 ? '#f4c542' : '#ffd966';
+        ctx.fillRect(fx, fy, 3, 2);
+      }
+    }
+  }
+
+  // 7. 喜庆宫灯与暖光晕
+  function drawSilkLantern(ctx, cx, cy, glowAlpha) {
+    if (glowAlpha > 0) {
+      const g = ctx.createRadialGradient(cx, cy + 7, 2, cx, cy + 7, 34);
+      g.addColorStop(0, `rgba(255, 206, 108, ${glowAlpha})`);
+      g.addColorStop(1, 'rgba(255, 206, 108, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - 35, cy - 28, 70, 70);
+    }
+    ctx.fillStyle = '#3d281e';
+    ctx.fillRect(cx, cy - 8, 2, 8);
+    ctx.fillStyle = '#c82829';
+    ctx.beginPath();
+    ctx.ellipse(cx + 1, cy + 7, 9, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f25c54';
+    ctx.fillRect(cx - 3, cy + 3, 7, 8);
+    ctx.fillStyle = '#ffdf85';
+    ctx.fillRect(cx - 1, cy + 4, 4, 6);
+    ctx.fillStyle = '#d9a74a';
+    ctx.fillRect(cx - 4, cy - 1, 10, 2);
+    ctx.fillRect(cx - 4, cy + 14, 10, 2);
+    ctx.fillStyle = '#c82829';
+    ctx.fillRect(cx, cy + 16, 2, 6);
+  }
+
+  // ====================== 场景1：红线事务所室内 (shop) ======================
+  function bakeShopInterior(shopTier) {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+
+    // 墙面：上半暖宣暗纹墙面 + 顶梁椽木 + 下半樟木护墙裙板
+    ctx.fillStyle = shopTier >= 2 ? '#eadbc5' : '#e2d1b8';
+    ctx.fillRect(0, 0, SW, 148);
+    for (let wy = 18; wy < 106; wy += 14) {
+      ctx.fillStyle = 'rgba(130, 96, 66, 0.06)';
+      ctx.fillRect(0, wy, SW, 1);
+    }
+    for (let wx = 20; wx < SW; wx += 40) {
+      ctx.fillStyle = 'rgba(130, 96, 66, 0.05)';
+      ctx.fillRect(wx, 14, 2, 92);
+    }
+    const wg = ctx.createLinearGradient(0, 0, 0, 148);
+    wg.addColorStop(0, 'rgba(56, 34, 20, 0.22)');
+    wg.addColorStop(1, 'rgba(56, 34, 20, 0.03)');
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, 0, SW, 148);
+
+    // 顶角木梁与雕花椽头
+    ctx.fillStyle = '#472b1d';
+    ctx.fillRect(0, 0, SW, 16);
+    for (let rx = 16; rx < SW; rx += 48) {
+      ctx.fillStyle = '#633d2a';
+      ctx.fillRect(rx, 4, 14, 12);
+      ctx.fillStyle = '#d4a650';
+      ctx.fillRect(rx + 4, 8, 6, 3);
+    }
+
+    // 墙面锦旗与喜联装饰（增添老街婚介所真实烟火气）
+    [[232, 42], [396, 42]].forEach(([cx, cy]) => {
+      ctx.fillStyle = '#b32025';
+      ctx.fillRect(cx, cy, 12, 58);
+      ctx.fillStyle = '#e6b85c';
+      ctx.fillRect(cx, cy, 12, 3);
+      ctx.fillRect(cx, cy + 55, 12, 3);
+      for (let ty = cy + 9; ty < cy + 50; ty += 9) {
+        ctx.fillStyle = '#f5d98e';
+        ctx.fillRect(cx + 4, ty, 4, 5);
+      }
+    });
+    // 右墙谢媒红锦旗 + 窗边青瓷绿植盆栽
+    ctx.fillStyle = '#a91d22';
+    ctx.beginPath();
+    ctx.moveTo(506, 32); ctx.lineTo(542, 32); ctx.lineTo(542, 68); ctx.lineTo(524, 78); ctx.lineTo(506, 68);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#f0c45d';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#6b4430';
+    ctx.fillRect(0, 106, SW, 42);
+    for (let x = 0; x < SW; x += 16) {
+      ctx.fillStyle = '#573625';
+      ctx.fillRect(x, 108, 2, 38);
+      ctx.fillStyle = '#7c513a';
+      ctx.fillRect(x + 2, 108, 1, 38);
+    }
+    ctx.fillStyle = '#3d2519';
+    ctx.fillRect(0, 146, SW, 5);
+
+    // 樟木企口地板
+    drawWoodFloor(ctx, 0, 151, SW, SH - 151, shopTier >= 2 ? '#b88556' : '#a8784c', 881);
+    // 墙根环境遮蔽阴影
+    const fg = ctx.createLinearGradient(0, 151, 0, 168);
+    fg.addColorStop(0, 'rgba(28, 16, 10, 0.36)');
+    fg.addColorStop(1, 'rgba(28, 16, 10, 0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 151, SW, 18);
+
+    // 迎客织锦红地毯（带金色回纹边）
+    ctx.fillStyle = '#7a1619';
+    ctx.fillRect(266, 182, 108, 178);
+    ctx.fillStyle = '#b32025';
+    ctx.fillRect(270, 184, 100, 176);
+    ctx.strokeStyle = '#dfae52';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(275, 188, 90, 168);
+
+    // 两扇木格花窗（透出街巷翠色与午后光束）
+    [168, 416].forEach((wx) => {
+      ctx.fillStyle = '#4a2e1f';
+      ctx.fillRect(wx, 30, 56, 66);
+      ctx.fillStyle = '#a8d5ba';
+      ctx.fillRect(wx + 4, 34, 48, 58);
+      ctx.fillStyle = '#6ca177';
+      ctx.fillRect(wx + 4, 64, 48, 28);
+      // 窗棂花格
+      ctx.fillStyle = '#5c3926';
+      ctx.fillRect(wx + 27, 34, 3, 58);
+      ctx.fillRect(wx + 4, 52, 48, 3);
+      ctx.fillRect(wx + 4, 72, 48, 3);
+    });
+
+    // 核心物件1：正中墙面「红线牵线软木板」与牌匾
+    if (shopTier >= 2) {
+      ctx.fillStyle = '#291914';
+      ctx.fillRect(268, 14, 104, 20);
+      ctx.strokeStyle = '#e0b254';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(270, 16, 100, 16);
+    }
+    ctx.fillStyle = '#4c2e1d';
+    ctx.fillRect(252, 38, 136, 76);
+    ctx.fillStyle = '#c48b52';
+    ctx.fillRect(258, 44, 124, 64);
+    // 软木板上的拍立得小相片与交织红绳
+    const pins = [[268, 52, '#e8c2b0'], [296, 56, '#b5cde0'], [326, 50, '#ebd4b7'], [352, 55, '#d6b8c4'], [282, 80, '#c8d9c5'], [338, 80, '#e3c8b8']];
+    pins.forEach(([px, py, col]) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.fillRect(px + 1, py + 2, 18, 22);
+      ctx.fillStyle = '#fffaf2';
+      ctx.fillRect(px, py, 18, 22);
+      ctx.fillStyle = col;
+      ctx.fillRect(px + 2, py + 2, 14, 14);
+      ctx.fillStyle = '#c82829';
+      ctx.fillRect(px + 8, py - 1, 3, 3);
+    });
+    ctx.strokeStyle = '#d62828';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(277, 52);
+    ctx.quadraticCurveTo(310, 72, 335, 51);
+    ctx.moveTo(305, 56);
+    ctx.quadraticCurveTo(330, 82, 361, 56);
+    ctx.moveTo(291, 80);
+    ctx.quadraticCurveTo(320, 96, 347, 81);
+    ctx.stroke();
+
+    // 核心物件2：左侧樟木九斗会员档案柜 + 青瓷梅花瓶
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.fillRect(58, 152, 82, 10);
+    ctx.fillStyle = '#4a2c1b';
+    ctx.fillRect(56, 54, 80, 102);
+    ctx.fillStyle = '#6e432b';
+    ctx.fillRect(60, 58, 72, 94);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const dx = 63 + c * 23;
+        const dy = 62 + r * 29;
+        ctx.fillStyle = '#593521';
+        ctx.fillRect(dx, dy, 20, 24);
+        ctx.fillStyle = '#fff7e8';
+        ctx.fillRect(dx + 5, dy + 4, 10, 6);
+        ctx.fillStyle = '#e0b65a';
+        ctx.fillRect(dx + 8, dy + 14, 4, 3);
+      }
+    }
+    // 柜顶青瓷花瓶与红梅枝
+    ctx.fillStyle = '#7bb0a6';
+    ctx.fillRect(88, 38, 12, 16);
+    ctx.fillStyle = '#4a2f24';
+    ctx.fillRect(93, 24, 2, 14);
+    ctx.fillRect(95, 28, 8, 2);
+    ctx.fillStyle = '#d93848';
+    ctx.fillRect(91, 22, 4, 4);
+    ctx.fillRect(101, 26, 4, 4);
+
+    // 核心物件3：右侧回访红座机与喜账柜台
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(486, 154, 102, 12);
+    ctx.fillStyle = '#543320';
+    ctx.fillRect(484, 108, 98, 52);
+    ctx.fillStyle = '#784a31';
+    ctx.fillRect(482, 102, 102, 10);
+    // 复古红色拨盘电话与喜账册
+    ctx.fillStyle = '#c82829';
+    ctx.fillRect(498, 90, 20, 13);
+    ctx.fillRect(495, 87, 26, 5);
+    ctx.fillStyle = '#f5e6c8';
+    ctx.fillRect(504, 94, 8, 6);
+    ctx.fillStyle = '#b8252a';
+    ctx.fillRect(536, 93, 26, 10);
+    ctx.fillStyle = '#f7efe0';
+    ctx.fillRect(538, 95, 22, 6);
+
+    // 接待八仙茶桌与青瓷茶具
+    const drawTeaTable = (tx, ty) => {
+      ctx.fillStyle = 'rgba(20,12,8,0.28)';
+      ctx.fillRect(tx - 4, ty + 34, 76, 12);
+      ctx.fillStyle = '#4f2e1d';
+      ctx.fillRect(tx + 2, ty + 18, 8, 24);
+      ctx.fillRect(tx + 58, ty + 18, 8, 24);
+      ctx.fillStyle = '#7c4c32';
+      ctx.fillRect(tx, ty, 68, 26);
+      ctx.fillStyle = '#945d3f';
+      ctx.fillRect(tx + 3, ty + 2, 62, 20);
+      // 茶席竹垫与茶壶茶盏
+      ctx.fillStyle = '#365e53';
+      ctx.fillRect(tx + 14, ty + 6, 40, 12);
+      ctx.fillStyle = '#d8ebe6';
+      ctx.fillRect(tx + 28, ty + 6, 10, 9);
+      ctx.fillRect(tx + 18, ty + 10, 6, 5);
+      ctx.fillRect(tx + 44, ty + 10, 6, 5);
+      // 左右雕花木凳
+      ctx.fillStyle = '#663d27';
+      ctx.fillRect(tx - 18, ty + 8, 14, 16);
+      ctx.fillRect(tx + 72, ty + 8, 14, 16);
+    };
+
+    drawTeaTable(164, 220);
+    if (shopTier >= 2) {
+      drawTeaTable(408, 220);
+    }
+
+    // 招财胖橘猫「红豆」趴在蒲团上
+    ctx.fillStyle = '#c9a679';
+    ctx.beginPath();
+    ctx.ellipse(440, 286, 18, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e38832';
+    ctx.beginPath();
+    ctx.ellipse(440, 283, 12, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f2a249';
+    ctx.fillRect(427, 275, 11, 9);
+    ctx.fillStyle = '#c96f1e';
+    ctx.fillRect(427, 272, 3, 3);
+    ctx.fillRect(435, 272, 3, 3);
+
+    // 喜庆宫灯与窗前斜射暖阳光束
+    drawSilkLantern(ctx, 36, 36, 0.34);
+    drawSilkLantern(ctx, 602, 36, 0.34);
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 232, 178, 0.11)';
+    ctx.beginPath();
+    ctx.moveTo(172, 92); ctx.lineTo(222, 92); ctx.lineTo(282, 260); ctx.lineTo(212, 260);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(420, 92); ctx.lineTo(470, 92); ctx.lineTo(530, 260); ctx.lineTo(460, 260);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    return can;
+  }
+
+  // ====================== 场景2：东门菜市场 (market) ======================
+  function bakeMarketScene() {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+
+    // 老街骑楼砖墙与青瓦屋顶背景
+    ctx.fillStyle = '#f2dbb8';
+    ctx.fillRect(0, 0, SW, 165);
+    drawBrickFacade(ctx, 0, 22, 286, 138, '#c28b68', 501);
+    drawBrickFacade(ctx, 304, 18, 336, 142, '#cca382', 502);
+    drawTiledRoof(ctx, 0, 0, 292, 26, '#4d565e');
+    drawTiledRoof(ctx, 300, 0, 340, 22, '#574c46');
+
+    // 二楼老木窗与晾晒绿植
+    [54, 142, 222, 366, 458, 548].forEach((wx) => {
+      ctx.fillStyle = '#473327';
+      ctx.fillRect(wx, 38, 34, 40);
+      ctx.fillStyle = '#738e9c';
+      ctx.fillRect(wx + 3, 41, 28, 34);
+      ctx.fillStyle = '#473327';
+      ctx.fillRect(wx + 16, 41, 2, 34);
+      ctx.fillRect(wx + 3, 57, 28, 2);
+    });
+
+    // 湿润青石板街面 + 水洼倒影
+    drawStoneCourtyard(ctx, 0, 160, SW, SH - 160, 26, 16, ['#8c8982', '#807d77', '#969188', '#787671'], 0.16, 505);
+    ctx.fillStyle = 'rgba(135, 178, 204, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(134, 256, 36, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(422, 296, 44, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 左侧：陈大姐蓝白遮阳篷活鱼水产摊
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(36, 176, 208, 12);
+    ctx.fillStyle = '#425463';
+    ctx.fillRect(40, 114, 198, 68);
+    // 瓷砖活鱼水池
+    ctx.fillStyle = '#d9e6ed';
+    ctx.fillRect(48, 120, 126, 34);
+    ctx.fillStyle = '#479bb8';
+    ctx.fillRect(52, 124, 118, 26);
+    ctx.fillStyle = '#89d2e8';
+    ctx.fillRect(60, 129, 32, 3);
+    ctx.fillRect(114, 138, 28, 2);
+    // 池中银鱼与红塑料鱼盆、案板
+    ctx.fillStyle = '#eef6fa';
+    ctx.fillRect(74, 134, 12, 4);
+    ctx.fillRect(126, 131, 14, 4);
+    ctx.fillStyle = '#c83a32';
+    ctx.beginPath();
+    ctx.ellipse(202, 138, 18, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#6db6cc';
+    ctx.beginPath();
+    ctx.ellipse(202, 138, 14, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawStripedAwning(ctx, 32, 86, 214, 28, '#266794', '#e8eef2');
+
+    // 右侧：红白遮阳篷鲜蔬果与腊味摊
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(326, 176, 238, 12);
+    ctx.fillStyle = '#6e4930';
+    ctx.fillRect(330, 116, 228, 66);
+    // 竹编菜筐（青菜、西红柿、赣南脐橙、紫茄）
+    const baskets = [
+      [342, 122, '#438a46', '#6dbf67'],
+      [394, 122, '#c9382e', '#f05e54'],
+      [446, 122, '#d97a24', '#f7a23b'],
+      [498, 122, '#579646', '#86c468']
+    ];
+    baskets.forEach(([bx, by, cDark, cLight]) => {
+      ctx.fillStyle = '#b58952';
+      ctx.fillRect(bx, by, 44, 30);
+      ctx.fillStyle = cDark;
+      ctx.fillRect(bx + 3, by + 3, 38, 22);
+      for (let k = 0; k < 9; k++) {
+        ctx.fillStyle = cLight;
+        ctx.fillRect(bx + 6 + (k % 3) * 11, by + 5 + Math.floor(k / 3) * 6, 7, 5);
+      }
+    });
+    drawStripedAwning(ctx, 322, 86, 244, 28, '#b8382c', '#f5ede0');
+
+    // 街角老树
+    drawSouthernTree(ctx, 606, 178, 0.95, false, true, 509);
+    return can;
+  }
+
+  // ====================== 场景3：江滨公园广场 · 相亲角 (park) ======================
+  function bakeParkScene() {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+
+    // 远山晴空与碧绿临江水面
+    const sg = ctx.createLinearGradient(0, 0, 0, 92);
+    sg.addColorStop(0, '#9ecfe0');
+    sg.addColorStop(1, '#e6dec8');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, SW, 92);
+
+    // 远岸青山剪影
+    ctx.fillStyle = '#6f948c';
+    ctx.beginPath();
+    ctx.moveTo(0, 82);
+    ctx.quadraticCurveTo(95, 42, 210, 74);
+    ctx.quadraticCurveTo(340, 36, 470, 72);
+    ctx.quadraticCurveTo(560, 46, SW, 68);
+    ctx.lineTo(SW, 88);
+    ctx.lineTo(0, 88);
+    ctx.fill();
+
+    // 临江碧水与波光
+    const rg = ctx.createLinearGradient(0, 78, 0, 140);
+    rg.addColorStop(0, '#3a8899');
+    rg.addColorStop(1, '#2c6f80');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 78, SW, 62);
+    ctx.fillStyle = 'rgba(220, 246, 250, 0.45)';
+    for (let i = 0; i < 28; i++) {
+      ctx.fillRect((i * 47) % SW, 86 + (i * 13) % 44, 16, 2);
+    }
+
+    // 汉白玉雕花江滨石栏杆
+    ctx.fillStyle = '#d8d0c3';
+    ctx.fillRect(0, 134, SW, 16);
+    ctx.fillStyle = '#bfb5a6';
+    ctx.fillRect(0, 147, SW, 4);
+    for (let x = 12; x < SW; x += 28) {
+      ctx.fillStyle = '#ebe5da';
+      ctx.fillRect(x, 126, 8, 22);
+      ctx.fillStyle = '#4c6b6b';
+      ctx.fillRect(x + 11, 138, 14, 7);
+    }
+
+    // 公园暖砂岩石板广场与草坪花坛
+    drawStoneCourtyard(ctx, 0, 151, SW, SH - 151, 30, 18, ['#cfc2ad', '#c4b69f', '#d9ccb8', '#baa992'], 0.22, 606);
+    ctx.fillStyle = '#4d7d4e';
+    ctx.fillRect(0, 151, 186, 28);
+    ctx.fillStyle = '#b5a895';
+    ctx.fillRect(0, 177, 188, 5);
+
+    // 周末红伞相亲角（3顶八角红遮阳伞 + 姻缘资料卡挂绳）
+    [264, 392, 520].forEach((ux) => {
+      ctx.fillStyle = 'rgba(20,16,12,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(ux, 194, 42, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#593b28';
+      ctx.fillRect(ux - 2, 130, 4, 64);
+
+      // 伞盖
+      ctx.fillStyle = '#a61c20';
+      ctx.beginPath();
+      ctx.moveTo(ux - 48, 134);
+      ctx.lineTo(ux, 108);
+      ctx.lineTo(ux + 48, 134);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#d12c32';
+      ctx.beginPath();
+      ctx.moveTo(ux - 32, 134);
+      ctx.lineTo(ux, 108);
+      ctx.lineTo(ux + 12, 134);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f2c968';
+      ctx.fillRect(ux - 48, 133, 96, 3);
+    });
+
+    // 伞间拉起的红绳与一排相亲资料小牌
+    ctx.strokeStyle = '#b8252a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(230, 150);
+    ctx.quadraticCurveTo(328, 160, 392, 150);
+    ctx.quadraticCurveTo(456, 160, 556, 150);
+    ctx.stroke();
+
+    for (let cx = 238, k = 0; cx < 550; cx += 22, k++) {
+      ctx.fillStyle = k % 2 === 0 ? '#fff9f0' : '#ffe3e8';
+      ctx.fillRect(cx, 153 + (k % 3), 13, 17);
+      ctx.fillStyle = '#d62828';
+      ctx.fillRect(cx + 3, 156 + (k % 3), 7, 2);
+      ctx.fillStyle = '#8c7f73';
+      ctx.fillRect(cx + 2, 161 + (k % 3), 9, 1);
+      ctx.fillRect(cx + 2, 164 + (k % 3), 7, 1);
+    }
+
+    // 左侧百年古榕树与红祈福带
+    drawSouthernTree(ctx, 102, 184, 1.38, true, false, 609);
+    return can;
+  }
+
+  // ====================== 场景4：百花奶茶小吃街 (milktea) ======================
+  function bakeMilkteaScene() {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+
+    // 南洋风情骑楼步行街立面
+    ctx.fillStyle = '#f5e8d5';
+    ctx.fillRect(0, 0, 314, 166);
+    ctx.fillStyle = '#f2dcd4';
+    ctx.fillRect(326, 0, 314, 166);
+    ctx.fillStyle = '#382c28';
+    ctx.fillRect(314, 0, 12, 166);
+
+    drawTiledRoof(ctx, 0, 0, 316, 18, '#285948');
+    drawTiledRoof(ctx, 324, 0, 316, 18, '#9e4256');
+
+    // 二楼拱券花窗
+    [48, 134, 220, 376, 468, 556].forEach((wx) => {
+      ctx.fillStyle = '#574238';
+      ctx.fillRect(wx, 28, 38, 38);
+      ctx.fillStyle = '#ffe59e';
+      ctx.fillRect(wx + 3, 31, 32, 32);
+      ctx.fillStyle = '#4f7a5a';
+      ctx.fillRect(wx - 2, 63, 42, 6);
+    });
+
+    // 步行街石砖地面
+    drawStoneCourtyard(ctx, 0, 166, SW, SH - 166, 28, 16, ['#b8ada1', '#ada195', '#c4b8ab', '#a19589'], 0.05, 707);
+
+    // 左铺：「百花冰室」复古墨绿木作门头与吧台
+    ctx.fillStyle = '#1f4f3f';
+    ctx.fillRect(22, 74, 274, 94);
+    ctx.fillStyle = '#d9b15f';
+    ctx.strokeStyle = '#d9b15f';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(26, 78, 266, 86);
+    // 门头招牌匾额
+    ctx.fillStyle = '#16382c';
+    ctx.fillRect(88, 70, 140, 22);
+    ctx.strokeRect(90, 72, 136, 18);
+    // 吧台内暖光、菜单黑板与摇茶器皿
+    ctx.fillStyle = '#fff2d6';
+    ctx.fillRect(38, 96, 242, 42);
+    ctx.fillStyle = '#2d3832';
+    ctx.fillRect(50, 100, 72, 26);
+    ctx.fillStyle = '#5c3b28';
+    ctx.fillRect(34, 136, 250, 32);
+    ctx.fillStyle = '#d9e3e0';
+    ctx.fillRect(156, 120, 14, 16);
+    ctx.fillRect(178, 122, 12, 14);
+
+    // 右铺：甜点烘焙橱窗与两张露天遮阳伞情侣圆桌
+    ctx.fillStyle = '#8c3b4d';
+    ctx.fillRect(344, 82, 268, 86);
+    ctx.fillStyle = '#fff5eb';
+    ctx.fillRect(358, 100, 150, 48);
+    drawStripedAwning(ctx, 340, 76, 276, 22, '#c94a68', '#fff7f2');
+
+    [412, 536].forEach((tx) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(tx, 218, 28, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e8dfd1';
+      ctx.beginPath();
+      ctx.ellipse(tx, 204, 22, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#47362e';
+      ctx.fillRect(tx - 2, 166, 4, 42);
+      ctx.fillStyle = '#d96854';
+      ctx.beginPath();
+      ctx.moveTo(tx - 32, 170);
+      ctx.lineTo(tx, 150);
+      ctx.lineTo(tx + 32, 170);
+      ctx.closePath();
+      ctx.fill();
+      // 桌上的两杯杨枝甘露奶茶
+      ctx.fillStyle = '#f5c056';
+      ctx.fillRect(tx - 9, 197, 5, 7);
+      ctx.fillStyle = '#f291a3';
+      ctx.fillRect(tx + 4, 197, 5, 7);
+    });
+
+    // 街顶暖色串灯与红灯笼
+    ctx.strokeStyle = '#3d302a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 56);
+    ctx.quadraticCurveTo(320, 82, SW, 52);
+    ctx.stroke();
+    for (let lx = 36; lx < SW; lx += 44) {
+      const ly = Math.round(56 + Math.sin((lx / SW) * Math.PI) * 18);
+      ctx.fillStyle = '#ffe28a';
+      ctx.beginPath();
+      ctx.arc(lx, ly + 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawSilkLantern(ctx, 318, 44, 0.3);
+    return can;
+  }
+
+  // ====================== 场景5：老街棋牌茶室 (mahjong) ======================
+  function bakeMahjongScene() {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+
+    // 古雅木构茶厅：后方敞开雕花木格门透出翠竹天井
+    ctx.fillStyle = '#d9cbb4';
+    ctx.fillRect(0, 0, SW, 152);
+    ctx.fillStyle = '#472d1e';
+    ctx.fillRect(0, 0, SW, 16);
+    ctx.fillRect(0, 144, SW, 8);
+
+    // 翠竹天井推拉折门
+    ctx.fillStyle = '#42291b';
+    ctx.fillRect(196, 22, 252, 124);
+    ctx.fillStyle = '#b9d6be';
+    ctx.fillRect(204, 28, 236, 114);
+    // 天井翠竹
+    [228, 256, 312, 384, 412].forEach((bx) => {
+      ctx.fillStyle = '#3c7349';
+      ctx.fillRect(bx, 30, 4, 110);
+      ctx.fillStyle = '#5c9963';
+      ctx.fillRect(bx - 6, 46, 14, 5);
+      ctx.fillRect(bx - 4, 78, 15, 5);
+    });
+    for (let mx = 204; mx <= 440; mx += 59) {
+      ctx.fillStyle = '#4a2e1f';
+      ctx.fillRect(mx, 28, 4, 114);
+    }
+
+    drawWoodFloor(ctx, 0, 152, SW, SH - 152, '#996b45', 901);
+
+    // 左侧：老钱茶柜与普洱博古架
+    ctx.fillStyle = '#3d2417';
+    ctx.fillRect(36, 38, 124, 108);
+    for (let sy = 58; sy <= 118; sy += 30) {
+      ctx.fillStyle = '#5e3925';
+      ctx.fillRect(42, sy, 112, 4);
+      ctx.fillStyle = '#b88b4a';
+      ctx.beginPath();
+      ctx.arc(64, sy - 9, 8, 0, Math.PI * 2);
+      ctx.arc(96, sy - 9, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8c3c2d';
+      ctx.fillRect(124, sy - 14, 14, 12);
+    }
+    ctx.fillStyle = '#593622';
+    ctx.fillRect(44, 134, 128, 46);
+    ctx.fillStyle = '#75482f';
+    ctx.fillRect(42, 128, 132, 9);
+
+    // 两桌绿绒四方麻将桌与牌墙、竹椅
+    [274, 466].forEach((tx) => {
+      const ty = 206;
+      ctx.fillStyle = 'rgba(18,10,6,0.32)';
+      ctx.fillRect(tx - 44, ty + 38, 88, 14);
+      // 四把竹木靠背椅
+      ctx.fillStyle = '#7c5536';
+      ctx.fillRect(tx - 16, ty - 18, 32, 14);
+      ctx.fillRect(tx - 16, ty + 42, 32, 12);
+      ctx.fillRect(tx - 54, ty + 6, 14, 28);
+      ctx.fillRect(tx + 40, ty + 6, 14, 28);
+      // 麻将木桌框与翠绿桌面
+      ctx.fillStyle = '#54321f';
+      ctx.fillRect(tx - 38, ty - 4, 76, 48);
+      ctx.fillStyle = '#1f6b4a';
+      ctx.fillRect(tx - 33, ty + 1, 66, 38);
+      // 四方微缩麻将牌墙与盖碗茶
+      ctx.fillStyle = '#f5f2e6';
+      ctx.fillRect(tx - 20, ty + 7, 40, 4);
+      ctx.fillRect(tx - 20, ty + 29, 40, 4);
+      ctx.fillRect(tx - 24, ty + 10, 4, 20);
+      ctx.fillRect(tx + 20, ty + 10, 4, 20);
+      ctx.fillStyle = '#d9ebe5';
+      ctx.fillRect(tx - 31, ty + 3, 5, 5);
+      ctx.fillRect(tx + 26, ty + 31, 5, 5);
+    });
+
+    drawSilkLantern(ctx, 178, 34, 0.36);
+    drawSilkLantern(ctx, 466, 34, 0.36);
+    return can;
+  }
+
+  // ====================== 场景6：临江县全景 HD-2D 像素地图 (county_map) ======================
+  function bakeCountyMap() {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+    const rng = mulberry32(1207);
+
+    // 层次分明的江南县城绿野底色
+    ctx.fillStyle = '#6c965c';
+    ctx.fillRect(0, 0, SW, SH);
+    for (let i = 0; i < 420; i++) {
+      const gx = Math.floor(rng() * SW);
+      const gy = Math.floor(rng() * SH);
+      ctx.fillStyle = i % 2 === 0 ? '#618a52' : '#7ba668';
+      ctx.fillRect(gx, gy, 8, 5);
+    }
+
+    // 蜿蜒穿城的碧绿临江河道与河岸石堤
+    for (let x = 0; x < SW; x += 3) {
+      const ry = Math.round(162 + Math.sin(x * 0.013) * 24);
+      ctx.fillStyle = '#cfc3ae';
+      ctx.fillRect(x, ry - 4, 4, 52);
+      ctx.fillStyle = '#2f758c';
+      ctx.fillRect(x, ry, 4, 44);
+      ctx.fillStyle = '#4794ab';
+      ctx.fillRect(x, ry + 5, 4, 12);
+    }
+
+    // 县城青石板街巷路网与三孔跨江石拱桥
+    const drawRoad = (rx, ry, rw, rh) => {
+      ctx.fillStyle = '#877d70';
+      ctx.fillRect(rx - 1, ry - 1, rw + 2, rh + 2);
+      drawStoneCourtyard(ctx, rx, ry, rw, rh, 14, 10, ['#b8aea0', '#aba092', '#c4b9aa'], 0.05, rx + ry);
+    };
+    drawRoad(32, 98, SW - 64, 22);
+    drawRoad(32, 248, SW - 64, 22);
+    drawRoad(144, 56, 22, 244);
+    drawRoad(284, 34, 24, 286);
+    drawRoad(468, 54, 22, 236);
+
+    // 跨江古石拱桥
+    ctx.fillStyle = '#dfd6c7';
+    ctx.fillRect(278, 166, 36, 54);
+    ctx.fillStyle = '#9c8f7e';
+    ctx.fillRect(278, 166, 4, 54);
+    ctx.fillRect(310, 166, 4, 54);
+
+    // 街区民居小瓦房群落衬托县城烟火密度
+    const houseClusters = [
+      [84, 72], [202, 74], [356, 72], [546, 76],
+      [82, 222], [244, 224], [422, 222], [544, 224]
+    ];
+    houseClusters.forEach(([hx, hy]) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(hx + 2, hy + 18, 28, 5);
+      ctx.fillStyle = '#ebdDC7';
+      ctx.fillRect(hx, hy + 6, 26, 14);
+      drawTiledRoof(ctx, hx - 2, hy, 30, 8, '#545c63');
+    });
+
+    // 县城古树群落
+    [[42, 46], [198, 42], [344, 38], [588, 46], [62, 152], [584, 154], [72, 314], [318, 318], [574, 316]].forEach(([tx, ty], i) => {
+      drawSouthernTree(ctx, tx, ty, 0.52, false, i % 2 === 0, 1300 + i);
+    });
+
+    return can;
+  }
+
+  function getBakedScene(sceneId, shopTier) {
+    const key = sceneId === 'shop' ? `shop_${shopTier || 1}` : sceneId;
+    if (bakedCache.has(key)) return bakedCache.get(key);
+
+    let canvas = null;
+    if (sceneId === 'shop') canvas = bakeShopInterior(shopTier || 1);
+    else if (sceneId === 'market') canvas = bakeMarketScene();
+    else if (sceneId === 'park') canvas = bakeParkScene();
+    else if (sceneId === 'milktea') canvas = bakeMilkteaScene();
+    else if (sceneId === 'mahjong') canvas = bakeMahjongScene();
+    else if (sceneId === 'county_map') canvas = bakeCountyMap();
+
+    if (canvas) bakedCache.set(key, canvas);
+    return canvas;
+  }
+
+  window.SceneArt = {
+    SW,
+    SH,
+    getBakedScene,
+    drawTiledRoof
+  };
+})();

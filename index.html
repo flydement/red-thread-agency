@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>红线事务所 · 临江县婚介所</title>
+  <meta name="description" content="在南方临江小县城经营一间婚介所，走街串巷像素探访、看茶读懂人心、双向红绳牵线与婚后冷暖跟踪。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-frame" id="appFrame">
+    <!-- 顶部单行导航与核心经营状态栏 -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <svg class="brand-knot" viewBox="0 0 36 36" aria-hidden="true">
+          <rect x="3" y="3" width="30" height="30" rx="7" fill="#c82829" />
+          <path d="M18 8 L25 15 L18 22 L11 15 Z" fill="none" stroke="#f8e5b8" stroke-width="2.2" />
+          <circle cx="18" cy="15" r="2.5" fill="#f8e5b8" />
+          <path d="M15 22 L13 29 M21 22 L23 29" stroke="#f8e5b8" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+        <div class="brand-copy">
+          <span class="brand-title">红线事务所</span>
+          <span class="brand-sub" id="topShopLevel">巷口小门面 · Lv.1 热心新红娘</span>
+        </div>
+      </div>
+
+      <div class="calendar-bar">
+        <div class="date-readout">
+          <span id="topDateText">第1年 3月1日 周一 · 上午</span>
+          <span class="festival-note" id="topFestivalText">开春复工季</span>
+        </div>
+        <button type="button" class="btn-period" id="advancePeriodBtn" title="结束当前时段进入下一时段">
+          推进下一时段
+        </button>
+      </div>
+
+      <div class="metrics-bar">
+        <div class="metric-item">
+          <span class="metric-label">账面资金</span>
+          <strong class="metric-val" id="topMoneyText">¥30,000</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">县城口碑</span>
+          <strong class="metric-val" id="topRepText">245 · 巷口无名</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">累计成单</span>
+          <strong class="metric-val" id="topDealsText">0 对</strong>
+        </div>
+      </div>
+
+      <nav class="utility-nav" aria-label="辅助功能">
+        <button type="button" class="nav-link" id="openHandbookBtn">红娘手账</button>
+        <button type="button" class="nav-link" id="toggleAudioBtn" aria-pressed="false">音效：关</button>
+        <button type="button" class="nav-link" id="openDebugBtn">沙盒与存档</button>
+      </nav>
+    </header>
+
+    <!-- 主舞台：左侧交互式像素场景与地图 + 右侧红娘案头工作台 -->
+    <main class="game-stage">
+      <!-- 左侧：2D像素实景探索与人物现场对话 -->
+      <section class="world-panel" aria-label="临江县像素实景地图">
+        <div class="world-toolbar">
+          <div class="segmented-control" role="tablist" aria-label="地图视角切换">
+            <button type="button" class="seg-btn is-active" id="viewSceneBtn" data-view="scene">当前街景探索</button>
+            <button type="button" class="seg-btn" id="viewMapBtn" data-view="county_map">临江县全景地图</button>
+          </div>
+
+          <div class="scene-strip" id="sceneQuickStrip" aria-label="快捷前往街区"></div>
+        </div>
+
+        <div class="canvas-stage" id="canvasStage">
+          <canvas id="pixelCanvas" aria-label="像素场景画面：点击人物走近交流，或使用方向键移动"></canvas>
+
+          <!-- 场景内点击人物弹出的立绘实景对话层（非生硬卡片，保留身后街景） -->
+          <div class="encounter-drawer is-hidden" id="encounterDrawer" role="dialog" aria-label="人物实景交谈">
+            <div class="encounter-portrait" id="encounterPortrait"></div>
+            <div class="encounter-body">
+              <div class="encounter-header">
+                <div>
+                  <h2 class="encounter-name" id="encounterName">人物姓名</h2>
+                  <p class="encounter-meta" id="encounterMeta">基本信息</p>
+                </div>
+                <button type="button" class="btn-close-lite" id="closeEncounterBtn" aria-label="结束对话">离开</button>
+              </div>
+              <p class="encounter-speech" id="encounterSpeech"></p>
+              <div class="encounter-clues" id="encounterClues"></div>
+              <div class="encounter-actions" id="encounterActions"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="world-footer">
+          <div class="scene-info-line">
+            <strong id="footerSceneName">红线事务所</strong>
+            <span id="footerSceneFam">自家大本营</span>
+            <span class="scene-tip" id="footerSceneDesc">点击店里客人看茶接待，点击墙上红线板配对，或打开县城地图出门访客。</span>
+          </div>
+          <div class="world-footer-actions">
+            <button type="button" class="btn-subtle" id="refreshStreetBtn">寻访新面孔</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧：红娘案头工作台 -->
+      <aside class="desk-panel" aria-label="红娘案头工作台">
+        <div class="segmented-control desk-tabs" role="tablist" aria-label="案头功能切换">
+          <button type="button" class="seg-btn is-active" data-tab="matchboard">红线牵线板</button>
+          <button type="button" class="seg-btn" data-tab="dossiers">现场与档案 <span id="dossierCountText">(3)</span></button>
+          <button type="button" class="seg-btn" data-tab="marriages">婚后与口碑 <span id="marriageCountText">(0)</span></button>
+          <button type="button" class="seg-btn" data-tab="manage">经营与活动</button>
+        </div>
+
+        <div class="desk-body" id="deskBody">
+          <!-- Tab 1: 红线牵线板 -->
+          <div class="tab-pane" id="pane-matchboard"></div>
+
+          <!-- Tab 2: 现场人物与会员档案册 -->
+          <div class="tab-pane is-hidden" id="pane-dossiers"></div>
+
+          <!-- Tab 3: 婚后跟踪与五维口碑 -->
+          <div class="tab-pane is-hidden" id="pane-marriages"></div>
+
+          <!-- Tab 4: 事务所升级、招聘、联盟与专场活动 -->
+          <div class="tab-pane is-hidden" id="pane-manage"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 通用交互模态框（约会支招小剧场 / 婚书喜报 / 婚后风波 / 离婚归来 / 红娘手账） -->
+  <div class="modal-overlay is-hidden" id="modalOverlay" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-sheet" id="modalSheet"></div>
+  </div>
+
+  <!-- 轻提示浮层 -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/portraits.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/sceneArt.js"></script>
+  <script src="js/pixelWorld.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

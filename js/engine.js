@@ -1,0 +1,1548 @@
+'use strict';
+
+/* ==========================================================================
+   《红线事务所》核心模拟经营与双向匹配引擎 (engine.js)
+   涵盖：时间/节令推进、上门与街景人物生成、看茶深聊解锁心事、双向独立打分、
+         约会支招小剧场、强制道具与强扭婚姻、婚后捂热与离婚归来、口碑五维与存档
+   ========================================================================== */
+
+(function () {
+  const SAVE_KEY = 'red_thread_agency_save_v1';
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function weightedTier(mapObj) {
+    const entries = Object.entries(mapObj);
+    const total = entries.reduce((s, [, v]) => s + (v.weight || 10), 0);
+    let r = Math.random() * total;
+    for (const [k, v] of entries) {
+      r -= (v.weight || 10);
+      if (r <= 0) return Number(k);
+    }
+    return Number(entries[0][0]);
+  }
+
+  class MatchmakingEngine {
+    constructor() {
+      this.state = null;
+      this.listeners = [];
+      this.uid = 100;
+    }
+
+    onChange(fn) {
+      this.listeners.push(fn);
+    }
+
+    emit(eventType, payload) {
+      for (const fn of this.listeners) {
+        fn(eventType, payload);
+      }
+    }
+
+    // 初始化全新开局（3月1日 上午，资金¥30,000，口碑245分，3位初始会员+首批街景人物）
+    newGame() {
+      const cfg = window.GAME_CONFIG;
+      this.uid = 100;
+
+      const scenesState = {};
+      Object.keys(cfg.SCENES).forEach((sid) => {
+        scenesState[sid] = {
+          familiarity: sid === 'shop' ? 100 : (sid === 'market' || sid === 'park' ? 12 : 5),
+          npcFavor: 15,
+          giftedThisWeek: false,
+          favoredToday: false
+        };
+      });
+
+      this.state = {
+        version: cfg.VERSION,
+        year: 1,
+        month: 3,
+        dayOfMonth: 1,
+        day: 1,         // 累计天数
+        period: 0,      // 0上午 1下午 2晚上
+        talkPoints: 3,  // 当前时段剩余精细互动点
+        money: 30000,
+        regFee: 99,
+        shopTier: 1,
+        level: 1,
+        skills: {
+          affinity: 32,   // 亲和力：搭话、安抚
+          insight: 28,    // 眼力：评分预估精度、识破与看穿心事
+          eloquence: 28,  // 口才：说合、约会打圆场、强制加成
+          planning: 15    // 策划：专场活动效果
+        },
+        reputation: {
+          reliable: 20,   // 靠谱度 0.3
+          success: 15,    // 成功率 0.2
+          conscience: 40, // 良心   0.25
+          discreet: 30,   // 嘴严   0.15
+          prestige: 10    // 排面   0.1
+        },
+        currentScene: 'shop',
+        scenes: scenesState,
+        members: [],
+        walkIns: [],
+        sceneCandidates: {},
+        pairBonds: {},      // key: "maleId|femaleId" -> { dates:0, positiveDates:0, bonusA:0, forceVal:0, usedItems:[], lastFeedback:'' }
+        selectedMaleId: null,
+        selectedFemaleId: null,
+        marriages: [],
+        staff: [],
+        alliances: [],
+        activityCooldowns: {},
+        sweetTongueUsedDay: -1,
+        trainedThisMonth: false,
+        stats: {
+          totalDeals: 0,
+          forcedDeals: 0,
+          divorces: 0,
+          warmedUpCount: 0,
+          totalIncome: 0,
+          totalExpense: 0
+        },
+        handbook: [],
+        achievements: [],
+        usedHandcraftedIds: []
+      };
+
+      // 载入3张亲戚介绍的初始会员卡（2女1男：林晓薇、周建军、苏晴）
+      cfg.HANDCRAFTED_CHARACTERS.filter(c => c.starter).forEach((tpl) => {
+        const ch = this.instantiateCharacter(tpl, true);
+        ch.knownMainTrait = true; // 亲戚介绍已知基本脾性
+        this.state.members.push(ch);
+        this.state.usedHandcraftedIds.push(tpl.id);
+      });
+
+      this.state.selectedMaleId = 'c_zhoujianjun';
+      this.state.selectedFemaleId = 'c_linxiaowei';
+
+      // 生成首日上门客与各场景候选人
+      this.refreshAllSceneCandidates();
+      this.spawnDailyWalkIns(true);
+
+      this.addHandbook('开业大吉', '3月1日清晨，老街巷口的「红线事务所」正式揭牌！三张亲戚托付的档案摆上了案头，门口已有街坊探头张望。');
+      this.saveGame();
+      this.emit('init', this.state);
+      return this.state;
+    }
+
+    loadOrNew() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.members && parsed.reputation) {
+            if (!parsed.scenes) {
+              parsed.scenes = {};
+              Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
+                parsed.scenes[sid] = {
+                  familiarity: sid === 'shop' ? 100 : 10,
+                  npcFavor: 15,
+                  giftedThisWeek: false,
+                  favoredToday: false
+                };
+              });
+            }
+            // 自动迁移旧版存档人物立绘配置至 V2 写实立绘母版
+            const migrateList = (arr) => (arr || []).forEach((ch) => {
+              if (ch && ch.look && !ch.look._v2Resolved) {
+                delete ch.look.templateId;
+                window.PortraitEngine.resolveLook(ch);
+              }
+            });
+            migrateList(parsed.members);
+            migrateList(parsed.walkIns);
+            Object.values(parsed.sceneCandidates || {}).forEach(migrateList);
+            (parsed.marriages || []).forEach((m) => {
+              if (m.male) migrateList([m.male]);
+              if (m.female) migrateList([m.female]);
+            });
+            this.state = parsed;
+            this.uid = Math.max(200, (parsed.members.length + parsed.marriages.length) * 10 + 150);
+            return { loaded: true, state: this.state };
+          }
+        }
+      } catch (err) {
+        console.warn('存档读取回退为新开局:', err);
+      }
+      return { loaded: false, state: this.newGame() };
+    }
+
+    saveGame() {
+      try {
+        if (this.state) {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+        }
+      } catch (e) {
+        // 忽略隐私模式配额限制
+      }
+    }
+
+    // ====================== 口碑与等级计算 ======================
+    getTotalReputation() {
+      const r = this.state.reputation;
+      const score = (r.reliable * 0.3 + r.success * 0.2 + r.conscience * 0.25 + r.discreet * 0.15 + r.prestige * 0.1) * 10;
+      return clamp(Math.round(score), 0, 1000);
+    }
+
+    getReputationTier() {
+      const total = this.getTotalReputation();
+      const tiers = window.GAME_CONFIG.REPUTATION_TIERS;
+      let cur = tiers[0];
+      for (const t of tiers) {
+        if (total >= t.min) cur = t;
+      }
+      return cur;
+    }
+
+    changeReputation(deltas, reason) {
+      const r = this.state.reputation;
+      const parts = [];
+      Object.entries(deltas).forEach(([k, v]) => {
+        if (!v || r[k] === undefined) return;
+        r[k] = clamp(Math.round(r[k] + v), 0, 100);
+        const labelMap = { reliable: '靠谱', success: '成功率', conscience: '良心', discreet: '嘴严', prestige: '排面' };
+        parts.push(`${labelMap[k]}${v > 0 ? '+' + v : v}`);
+      });
+      this.checkLevelUp();
+      if (parts.length && reason) {
+        this.emit('toast', { type: 'rep', text: `${reason}（${parts.join('，')} · 总口碑 ${this.getTotalReputation()}）` });
+      }
+    }
+
+    checkLevelUp() {
+      const levels = window.GAME_CONFIG.MATCHMAKER_LEVELS;
+      const totalRep = this.getTotalReputation();
+      const deals = this.state.stats.totalDeals;
+      let newLv = this.state.level;
+      for (const lv of levels) {
+        if (deals >= lv.reqDeals && totalRep >= lv.reqRep && lv.level > newLv) {
+          newLv = lv.level;
+        }
+      }
+      if (newLv > this.state.level) {
+        this.state.level = newLv;
+        const lvObj = levels.find(l => l.level === newLv);
+        this.addHandbook('金匾晋升', `红娘晋升为 Lv.${newLv}「${lvObj.title}」！${lvObj.unlockText}。`);
+        this.emit('levelup', lvObj);
+      }
+    }
+
+    getDateString() {
+      const s = this.state;
+      const wd = window.GAME_CONFIG.WEEKDAYS[(s.day - 1) % 7];
+      const pName = window.GAME_CONFIG.PERIODS[s.period].name;
+      return `第${s.year}年 ${s.month}月${s.dayOfMonth}日 ${wd} · ${pName}`;
+    }
+
+    getCurrentFestival() {
+      return window.GAME_CONFIG.FESTIVALS[this.state.month] || null;
+    }
+
+    addHandbook(tag, text) {
+      this.state.handbook.unshift({
+        id: 'hb_' + (this.uid++),
+        date: this.getDateString(),
+        tag,
+        text
+      });
+      if (this.state.handbook.length > 80) this.state.handbook.pop();
+    }
+
+    unlockAchievement(id, title, desc) {
+      if (this.state.achievements.some(a => a.id === id)) return;
+      this.state.achievements.push({ id, title, desc, date: this.getDateString() });
+      this.emit('toast', { type: 'gold', text: `解锁成就：「${title}」` });
+    }
+
+    // ====================== 人物生成与实例化 ======================
+    instantiateCharacter(tpl, isRegistered = false) {
+      const ch = JSON.parse(JSON.stringify(tpl));
+      ch.id = ch.id || ('char_' + (this.uid++));
+      ch.status = isRegistered ? 'single' : 'candidate';
+      ch.knownWealthSub = Boolean(ch.knownWealthSub);
+      ch.knownMainTrait = Boolean(ch.knownMainTrait);
+      ch.knownSubTraits = Boolean(ch.knownSubTraits);
+      ch.unlockedHidden = Boolean(ch.unlockedHidden);
+      ch.chatCount = ch.chatCount || 0;
+      ch.greetBonus = ch.greetBonus || 0;
+      ch.greeted = Boolean(isRegistered);
+      ch.divorcedReturn = Boolean(ch.divorcedReturn);
+      ch.needsParentConfirm = Boolean(ch.needsParentConfirm);
+      ch.needsVerify = Boolean(ch.needsVerify);
+      ch.isFake = Boolean(ch.isFake);
+      window.PortraitEngine.resolveLook(ch);
+      return ch;
+    }
+
+    generateRandomCharacter(sceneId, opts = {}) {
+      const cfg = window.GAME_CONFIG;
+      // 优先从手写角色池抽取对应场景尚未登场的特色NPC
+      if (!opts.forceRandom) {
+        const hand = cfg.HANDCRAFTED_CHARACTERS.find(
+          c => !c.starter && !this.state.usedHandcraftedIds.includes(c.id) && (!sceneId || c.scenePool === sceneId)
+        );
+        if (hand) {
+          this.state.usedHandcraftedIds.push(hand.id);
+          return this.instantiateCharacter(hand, false);
+        }
+      }
+
+      const gender = opts.gender || (sceneId === 'industrial' ? (Math.random() < 0.72 ? 'M' : 'F') : (Math.random() < 0.5 ? 'F' : 'M'));
+      const surname = pick(cfg.SURNAMES);
+      const given = pick(gender === 'F' ? cfg.NAMES_F : cfg.NAMES_M);
+      const name = surname + given;
+
+      let age = randInt(23, 36);
+      if (opts.senior || (sceneId === 'mahjong' && Math.random() < 0.45)) {
+        age = randInt(48, 64);
+      } else if (sceneId === 'milktea') {
+        age = randInt(22, 29);
+      } else if (sceneId === 'teachers') {
+        age = randInt(25, 35);
+      }
+
+      const marital = age >= 48
+        ? (Math.random() < 0.5 ? '丧偶' : '离异')
+        : (age >= 32 && Math.random() < 0.28 ? '离异' : '未婚');
+      const hasKids = marital !== '未婚' && Math.random() < 0.55;
+
+      const appTier = opts.highQuality ? randInt(2, 4) : weightedTier(cfg.APPEARANCE_TIERS);
+      const wealthTier = opts.highQuality ? randInt(2, 3) : weightedTier(cfg.WEALTH_TIERS);
+      const wealthSub = pick(cfg.WEALTH_TIERS[wealthTier].subTags);
+
+      const baseTraits = ['snob', 'honest', 'gentle', 'fiery', 'ambitious', 'lazy', 'romantic', 'pragmatic', 'stingy', 'generous', 'narcissist', 'independent', 'insecure', 'mama'];
+      let mainTrait = pick(baseTraits);
+      // 校验避免极端矛盾组合（如拮据+自恋势利过多）
+      if (wealthTier === 1 && mainTrait === 'snob' && Math.random() < 0.7) mainTrait = 'ambitious';
+
+      const subPool = [...cfg.SUB_TRAITS];
+      const sub1 = subPool.splice(Math.floor(Math.random() * subPool.length), 1)[0];
+      const sub2 = subPool[Math.floor(Math.random() * subPool.length)];
+
+      let hiddenList = cfg.HIDDEN_TRAITS.map(h => h.id);
+      if (wealthTier === 3) hiddenList = hiddenList.filter(id => id !== 'secret_savings');
+      const hiddenTrait = pick(hiddenList);
+
+      const styleTag = pick(cfg.STYLE_TAGS).id;
+      const jobList = cfg.JOBS_BY_SCENE[sceneId || 'park'] || cfg.JOBS_BY_SCENE.park;
+      const job = pick(jobList);
+      const edu = sceneId === 'teachers' ? pick(['本科', '硕士']) : pick(['高中', '大专', '本科']);
+      const district = (cfg.SCENES[sceneId || 'park'] || cfg.SCENES.park).district;
+
+      const tpl = {
+        id: 'char_' + (this.uid++),
+        name,
+        gender,
+        age,
+        job,
+        edu,
+        district,
+        marital,
+        hasKids,
+        appTier,
+        styleTag,
+        wealthTier,
+        wealthSub,
+        mainTrait,
+        subTraits: [sub1, sub2],
+        hiddenTrait,
+        willingness: randInt(52, 84),
+        patience: randInt(65, 86),
+        trust: randInt(35, 65),
+        source: sceneId ? `${cfg.SCENES[sceneId]?.shortName || '街景'}偶遇` : '自己上门',
+        bio: `${district}的${job}，平时说话${cfg.MAIN_TRAITS[mainTrait].desc.slice(0, 6)}。`
+      };
+
+      return this.instantiateCharacter(tpl, false);
+    }
+
+    // 每日刷新上门客（第4.2节）
+    spawnDailyWalkIns(isFirstDay = false) {
+      const repTier = this.getReputationTier();
+      const fest = this.getCurrentFestival();
+      const maxCap = (window.GAME_CONFIG.SHOP_TIERS[this.state.shopTier - 1]?.maxWalkIn || 2) + (fest?.walkInBonus || 0);
+      const count = isFirstDay ? 2 : clamp(1 + repTier.walkInBonus + (Math.random() < 0.45 ? 1 : 0), 1, maxCap);
+
+      const walkIns = [];
+      for (let i = 0; i < count; i++) {
+        const sceneSeed = pick(['market', 'park', 'milktea', 'teachers']);
+        const ch = this.generateRandomCharacter(sceneSeed, { forceRandom: !isFirstDay && Math.random() < 0.65 });
+        const roll = Math.random();
+        if (this.getTotalReputation() >= 300 && roll < 0.25) {
+          ch.walkInType = 'referral';
+          ch.walkInTypeLabel = '老客转介绍';
+          ch.source = '街坊口碑转介绍';
+          ch.willingness = randInt(82, 95);
+          ch.trust = 82;
+          ch.knownMainTrait = true;
+          ch.unlockedHidden = true;
+        } else if (roll < 0.55) {
+          ch.walkInType = 'self';
+          ch.walkInTypeLabel = '登门问姻缘';
+          ch.source = '自己登门建档';
+          ch.willingness = randInt(72, 88);
+          ch.trust = 70;
+          ch.knownWealthSub = true;
+        } else if (roll < 0.82) {
+          ch.walkInType = 'parent';
+          ch.walkInTypeLabel = '父母代报名';
+          ch.source = '爸妈替孩子报名';
+          ch.willingness = randInt(28, 44);
+          ch.trust = 48;
+          ch.needsParentConfirm = true;
+        } else {
+          ch.walkInType = 'ad';
+          ch.walkInTypeLabel = '传单慕名来';
+          ch.source = '宣传慕名上门';
+          ch.willingness = randInt(58, 76);
+          ch.trust = 55;
+          ch.needsVerify = true;
+          ch.isFake = Math.random() < 0.28;
+        }
+        walkIns.push(ch);
+      }
+      this.state.walkIns = walkIns;
+    }
+
+    refreshSceneCandidates(sceneId) {
+      if (sceneId === 'shop') return;
+      const sc = window.GAME_CONFIG.SCENES[sceneId];
+      if (!sc) return;
+      const isGolden = sc.goldenPeriods.includes(this.state.period) || (sc.weekendHot && (this.state.day % 7 >= 5));
+      const count = isGolden ? 4 : 3;
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        list.push(this.generateRandomCharacter(sceneId));
+      }
+      this.state.sceneCandidates[sceneId] = list;
+    }
+
+    refreshAllSceneCandidates() {
+      Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
+        if (sid !== 'shop') this.refreshSceneCandidates(sid);
+      });
+    }
+
+    // ====================== 场景移动与时段推进 ======================
+    travelToScene(sceneId) {
+      const sc = window.GAME_CONFIG.SCENES[sceneId];
+      if (!sc) return { ok: false, msg: '未知场景' };
+      if (this.state.level < sc.unlockLevel) {
+        return { ok: false, msg: `需红娘升至 Lv.${sc.unlockLevel} 解锁「${sc.name}」` };
+      }
+      if (this.state.currentScene === sceneId) {
+        return { ok: true, same: true };
+      }
+
+      // 回自家门面不扣时段；从门面外出到街景增加场景熟悉度并刷新偶遇
+      if (sceneId !== 'shop') {
+        const famObj = this.state.scenes[sceneId];
+        const festBonus = this.getCurrentFestival()?.familiarityBonus || 0;
+        famObj.familiarity = clamp(famObj.familiarity + 6 + festBonus, 0, 100);
+        if (!this.state.sceneCandidates[sceneId] || this.state.sceneCandidates[sceneId].length === 0) {
+          this.refreshSceneCandidates(sceneId);
+        }
+      }
+
+      this.state.currentScene = sceneId;
+      this.saveGame();
+      this.emit('scene_changed', sceneId);
+      return { ok: true, scene: sc };
+    }
+
+    // 推进一个时段（上午 -> 下午 -> 晚上 -> 次日上午）
+    advancePeriod(reasonText) {
+      const s = this.state;
+
+      // 若没有前台且红娘不在店里，店里苦等的上门客可能跑单1位
+      if (s.currentScene !== 'shop' && s.walkIns.length > 0 && !s.staff.includes('receptionist') && s.period === 2) {
+        const missed = s.walkIns.pop();
+        this.changeReputation({ reliable: -1 }, `${missed.name}在店门外没等到人离开了`);
+      } else if (s.staff.includes('receptionist') && s.walkIns.length > 0 && s.currentScene !== 'shop') {
+        // 前台小妹自动帮忙登记1位普通上门客
+        const idx = s.walkIns.findIndex(w => w.walkInType === 'self' || w.walkInType === 'referral');
+        if (idx >= 0) {
+          const guest = s.walkIns.splice(idx, 1)[0];
+          this.registerMember(guest, true);
+        }
+      }
+
+      s.period++;
+      s.talkPoints = 3;
+
+      if (s.period > 2) {
+        s.period = 0;
+        this.settleNewDay();
+      } else {
+        // 新时段刷新部分热闹街区人流
+        Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
+          if (sid !== 'shop' && window.GAME_CONFIG.SCENES[sid].goldenPeriods.includes(s.period)) {
+            this.refreshSceneCandidates(sid);
+          }
+        });
+      }
+
+      this.saveGame();
+      this.emit('time_advanced', { reason: reasonText || '时段推进' });
+    }
+
+    settleNewDay() {
+      const s = this.state;
+      s.day++;
+      s.dayOfMonth++;
+
+      Object.values(s.scenes).forEach(sc => { sc.favoredToday = false; });
+
+      // 活动冷却递减
+      Object.keys(s.activityCooldowns).forEach((aid) => {
+        if (s.activityCooldowns[aid] > 0) s.activityCooldowns[aid]--;
+      });
+
+      // 每周结算（每7天）
+      if (s.day % 7 === 0) {
+        this.settleWeekly();
+      }
+
+      // 每月结算（每30天）
+      if (s.dayOfMonth > 30) {
+        s.dayOfMonth = 1;
+        s.month++;
+        if (s.month > 12) {
+          s.month = 1;
+          this.settleYearEnd();
+          s.year++;
+        }
+        this.settleMonthly();
+      }
+
+      this.refreshAllSceneCandidates();
+      this.spawnDailyWalkIns(false);
+    }
+
+    settleWeekly() {
+      const s = this.state;
+      Object.values(s.scenes).forEach(sc => { sc.giftedThisWeek = false; });
+
+      const hasJr = s.staff.includes('jr_matchmaker');
+      // 在库单身会员耐心微降（助理红娘可安抚抵消）
+      for (let i = s.members.length - 1; i >= 0; i--) {
+        const m = s.members[i];
+        if (m.status !== 'single') continue;
+        m.patience = clamp(m.patience + (hasJr ? 1 : -2), 0, 100);
+        if (m.patience <= 0) {
+          s.members.splice(i, 1);
+          this.changeReputation({ reliable: -3 }, `${m.name}久等无果退会了`);
+          this.addHandbook('会员退会', `${m.name}觉得等太久没着落，叹着气收回了资料。`);
+        }
+      }
+
+      // 婚后夫妻每周概率触发生活事件
+      if (s.marriages.length > 0 && Math.random() < 0.48) {
+        const targetM = pick(s.marriages);
+        const ev = pick(window.GAME_CONFIG.MARRIAGE_EVENTS);
+        this.emit('marriage_event', { marriage: targetM, event: ev });
+      }
+    }
+
+    settleMonthly() {
+      const s = this.state;
+      s.trainedThisMonth = false;
+
+      // 1. 支付房租与员工月薪
+      const tierObj = window.GAME_CONFIG.SHOP_TIERS[s.shopTier - 1];
+      let bill = tierObj.rent;
+      s.staff.forEach((sid) => {
+        const role = window.GAME_CONFIG.STAFF_ROLES.find(r => r.id === sid);
+        if (role) bill += role.salary;
+      });
+      s.money -= bill;
+      s.stats.totalExpense += bill;
+
+      // 2. 口碑排面自然微落（金店联盟可抵消）
+      const goldBonus = s.alliances.includes('ally_gold') ? 2 : 0;
+      this.changeReputation({ prestige: -2 + goldBonus }, `月初账单结算 -¥${bill}`);
+
+      // 3. 婚后夫妻月度满意度结算与离婚归来判定
+      for (let i = s.marriages.length - 1; i >= 0; i--) {
+        const m = s.marriages[i];
+        m.monthsMarried = (m.monthsMarried || 0) + 1;
+
+        let delta = m.forced ? -6 : -2;
+        if (Math.abs(m.male.appTier - m.female.appTier) >= 2) delta -= 3;
+        if (Math.abs(m.male.wealthTier - m.female.wealthTier) >= 1) delta -= 2;
+        if (m.traitHarmony >= 16) delta += 3;
+        else if (m.traitHarmony <= 8) delta -= 3;
+
+        m.satisfaction = clamp(m.satisfaction + delta, 0, 100);
+        m.lastDelta = delta;
+
+        // 检查强扭婚姻“捂热转真感情”
+        if (m.forced && m.warmCount >= 3 && m.satisfaction >= 65) {
+          m.forced = false;
+          m.warmedSuccess = true;
+          s.stats.warmedUpCount++;
+          this.changeReputation({ conscience: 6, reliable: 3 }, `${m.male.name}与${m.female.name}把日子过热乎了`);
+          this.addHandbook('捂热良缘', `当初勉强凑对的${m.male.name}与${m.female.name}历经磨合真心相待，街坊都夸红娘有后福！`);
+          this.unlockAchievement('warm_melon', '把强扭的瓜捂甜了', '通过婚后关怀将一对勉强成婚的夫妻捂热为真感情');
+        }
+
+        if (m.satisfaction <= 0) {
+          // 触发离婚归来！
+          s.marriages.splice(i, 1);
+          this.handleDivorceReturn(m);
+        } else if (m.satisfaction <= 26 && !m.warned) {
+          m.warned = true;
+          this.emit('toast', { type: 'warn', text: `婚变预警：${m.male.name}与${m.female.name}近期冷战频发，快去婚后面板调解！` });
+        }
+      }
+    }
+
+    settleYearEnd() {
+      const s = this.state;
+      const rep = this.getTotalReputation();
+      const summary = {
+        year: s.year,
+        deals: s.stats.totalDeals,
+        divorces: s.stats.divorces,
+        reputation: rep,
+        rankTitle: rep >= 750 ? '临江县年度魁首红娘' : (rep >= 450 ? '临江十佳口碑红娘' : '老街勤勉红娘'),
+        prize: rep >= 500 ? 3000 : 1000
+      };
+      s.money += summary.prize;
+      s.stats.totalIncome += summary.prize;
+      this.addHandbook('年度红线榜', `第${s.year}年临江红线榜揭晓：获评「${summary.rankTitle}」，奖金 ¥${summary.prize}。`);
+      this.emit('year_end', summary);
+    }
+
+    // 离婚归来完整后果（第7.4节）
+    handleDivorceReturn(marriage) {
+      const s = this.state;
+      s.stats.divorces++;
+      const refund = Math.round(marriage.feeCollected * 1.5);
+      s.money -= refund;
+      s.stats.totalExpense += refund;
+
+      this.changeReputation({ reliable: -25, conscience: -30 }, `${marriage.male.name}与${marriage.female.name}离婚找上门退费`);
+
+      const shiftMap = {
+        snob: 'realistic',
+        honest: 'guarded',
+        gentle: 'independent',
+        romantic: 'pragmatic',
+        narcissist: 'insecure'
+      };
+
+      [marriage.male, marriage.female].forEach((person) => {
+        const ch = JSON.parse(JSON.stringify(person));
+        ch.status = 'single';
+        ch.marital = '离异';
+        ch.divorcedReturn = true;
+        if (shiftMap[ch.mainTrait]) ch.mainTrait = shiftMap[ch.mainTrait];
+        if (ch.wealthTier > 1 && Math.random() < 0.5) ch.wealthTier -= 1;
+        ch.willingness = clamp(ch.willingness - 15, 25, 85);
+        ch.patience = clamp(ch.patience - 15, 35, 85);
+        ch.trust = clamp(ch.trust - 25, 15, 80);
+        ch.hiddenTrait = 'fear_lonely';
+        ch.unlockedHidden = false;
+        ch.knownMainTrait = true;
+        ch.source = '离婚归来二次建档';
+        s.members.unshift(ch);
+      });
+
+      this.addHandbook(
+        '离婚反噬',
+        `${marriage.male.name}与${marriage.female.name}感情破裂领了离婚证，双双回到事务所退走1.5倍谢媒赔付 ¥${refund}，性情也变了不少。`
+      );
+      this.emit('divorce_return', { marriage, refund });
+    }
+
+    // ====================== 街景搭话、关键人互动与喝茶深聊 ======================
+    getFamiliarityTier(sceneId) {
+      const val = this.state.scenes[sceneId]?.familiarity || 0;
+      let cur = window.GAME_CONFIG.FAMILIARITY_TIERS[0];
+      for (const t of window.GAME_CONFIG.FAMILIARITY_TIERS) {
+        if (val >= t.min) cur = t;
+      }
+      return cur;
+    }
+
+    // 在场景中选方式搭话路人（第4.4节）
+    greetSceneCandidate(sceneId, charId, approachId) {
+      const list = this.state.sceneCandidates[sceneId] || [];
+      const char = list.find(c => c.id === charId);
+      if (!char) return { ok: false, msg: '对方已经走远了' };
+
+      const sc = window.GAME_CONFIG.SCENES[sceneId];
+      const app = (sc.approaches || []).find(a => a.id === approachId) || { rateBonus: 12, bonusStyle: [], cost: 0 };
+
+      if (app.cost && this.state.money < app.cost) {
+        return { ok: false, msg: '手头零钱不够请客破冰' };
+      }
+      if (app.cost) {
+        this.state.money -= app.cost;
+        this.state.stats.totalExpense += app.cost;
+      }
+
+      const famTier = this.getFamiliarityTier(sceneId);
+      const styleHit = (app.bonusStyle || []).includes(char.styleTag) ? 16 : 0;
+      const rate = clamp(
+        38 + famTier.bonus + Math.round(this.state.skills.affinity / 4) + (app.rateBonus || 10) + styleHit + (char.greetBonus || 0),
+        20,
+        96
+      );
+
+      const roll = Math.random() * 100;
+      this.state.scenes[sceneId].familiarity = clamp(this.state.scenes[sceneId].familiarity + 3, 0, 100);
+
+      if (roll <= rate) {
+        char.greeted = true;
+        if (styleHit > 0) char.knownMainTrait = true;
+        char.trust = clamp(char.trust + 10 + (styleHit ? 8 : 0), 0, 100);
+        this.saveGame();
+        return {
+          ok: true,
+          success: true,
+          rate,
+          styleHit: styleHit > 0,
+          char,
+          reply: styleHit > 0
+            ? `这招正投脾气！${char.name}笑着打开了话匣子：「${window.GAME_CONFIG.MAIN_TRAITS[char.mainTrait].quote}」`
+            : `${char.name}停下脚步聊了几句：「原来你是老街红线事务所的呀，我也正寻思这事呢。」`
+        };
+      } else {
+        char.greetBonus = Math.min(30, (char.greetBonus || 0) + 15);
+        this.saveGame();
+        return {
+          ok: true,
+          success: false,
+          rate,
+          char,
+          reply: '对方摆摆手笑说：「嗨，我这会儿忙着赶路呢，下回熟了再聊哈！」（下次搭话成功率 +15%）'
+        };
+      }
+    }
+
+    // 接纳成为正式建档会员
+    registerMember(char, byStaff = false) {
+      // 从上门列表或街景候选列表移除
+      this.state.walkIns = this.state.walkIns.filter(c => c.id !== char.id);
+      Object.keys(this.state.sceneCandidates).forEach((sid) => {
+        this.state.sceneCandidates[sid] = this.state.sceneCandidates[sid].filter(c => c.id !== char.id);
+      });
+
+      char.status = 'single';
+      char.greeted = true;
+      const fee = this.state.regFee;
+      this.state.money += fee;
+      this.state.stats.totalIncome += fee;
+      this.state.members.unshift(char);
+
+      // 若某一侧牵线槽为空，自动贴心填入
+      if (char.gender === 'M' && !this.state.selectedMaleId) this.state.selectedMaleId = char.id;
+      if (char.gender === 'F' && !this.state.selectedFemaleId) this.state.selectedFemaleId = char.id;
+
+      this.addHandbook('新客建档', `${byStaff ? '前台小妹替' : ''}${char.name}（${char.age}岁·${char.job}）登记入册，收登记费 ¥${fee}。`);
+      this.saveGame();
+      this.emit('member_added', char);
+      return { ok: true, fee, char };
+    }
+
+    politeDeclineWalkIn(charId) {
+      const idx = this.state.walkIns.findIndex(c => c.id === charId);
+      if (idx >= 0) {
+        const ch = this.state.walkIns.splice(idx, 1)[0];
+        this.changeReputation({ conscience: 1 }, `客气送别了${ch.name}`);
+        this.saveGame();
+        this.emit('walkin_removed', charId);
+      }
+    }
+
+    // 关键关系人互动：送礼 / 帮忙攒熟悉度 / 讨要优质单身线索（第8.2节）
+    interactKeyNpc(sceneId, mode) {
+      const sc = window.GAME_CONFIG.SCENES[sceneId];
+      const scState = this.state.scenes[sceneId];
+      if (!sc || !sc.keyNpc || !scState) return { ok: false, msg: '无关键熟人' };
+      const kn = sc.keyNpc;
+
+      if (mode === 'gift') {
+        if (scState.giftedThisWeek) return { ok: false, msg: '本周已经送过心意啦，下周再来走动' };
+        if (this.state.money < kn.giftCost) return { ok: false, msg: `零钱不足 ¥${kn.giftCost}` };
+        this.state.money -= kn.giftCost;
+        this.state.stats.totalExpense += kn.giftCost;
+        scState.giftedThisWeek = true;
+        scState.npcFavor = clamp(scState.npcFavor + 14, 0, 100);
+        scState.familiarity = clamp(scState.familiarity + 6, 0, 100);
+        this.saveGame();
+        return { ok: true, msg: `${kn.name}笑得合不拢嘴：「带啥${kn.giftName}呀太客气了！有好苗子我准第一个留给你！」（好感+14）` };
+      }
+
+      if (mode === 'favor') {
+        if (scState.favoredToday) return { ok: false, msg: '今天已经搭过把手啦' };
+        scState.favoredToday = true;
+        scState.npcFavor = clamp(scState.npcFavor + 12, 0, 100);
+        scState.familiarity = clamp(scState.familiarity + 10, 0, 100);
+        this.state.skills.affinity = clamp(this.state.skills.affinity + 1, 1, 100);
+        this.saveGame();
+        return { ok: true, msg: `你热心搭了把手，${kn.name}直竖大拇指，街坊们也对红线事务所更眼熟了！（熟悉度+10，好感+12）` };
+      }
+
+      if (mode === 'clue') {
+        if (scState.npcFavor < 25) {
+          return { ok: false, msg: `与${kn.name}好感度还不够（需 ≥25，当前 ${scState.npcFavor}），先送份小礼或帮个忙混熟吧！` };
+        }
+        const highQ = scState.npcFavor >= 55;
+        const prospect = this.generateRandomCharacter(sceneId, { highQuality: highQ });
+        prospect.greeted = true;
+        prospect.knownMainTrait = true;
+        prospect.knownWealthSub = true;
+        if (highQ) prospect.unlockedHidden = true;
+        prospect.trust = 76;
+        prospect.willingness = randInt(75, 92);
+        prospect.source = `${kn.name}私藏推荐`;
+        this.state.sceneCandidates[sceneId] = [prospect, ...(this.state.sceneCandidates[sceneId] || []).slice(0, 3)];
+        scState.npcFavor = clamp(scState.npcFavor - 8, 20, 100);
+        this.saveGame();
+        this.emit('candidates_updated', sceneId);
+        return {
+          ok: true,
+          prospect,
+          msg: `${kn.name}压低声音翻出小本本：「${prospect.name}，${prospect.age}岁做${prospect.job}的，知根知底，我刚帮你叫到跟前了，快聊聊！」`
+        };
+      }
+      return { ok: false, msg: '未知互动' };
+    }
+
+    // 会员看茶深聊 / 核验 / 本人意愿沟通（解锁家底细分、副性格、隐藏心事）
+    consultMember(charId, topic) {
+      const char = this.state.members.find(m => m.id === charId);
+      if (!char) return { ok: false, msg: '未找到该会员档案' };
+
+      char.chatCount = (char.chatCount || 0) + 1;
+      let msg = '';
+
+      if (topic === 'background') {
+        char.knownWealthSub = true;
+        char.trust = clamp(char.trust + 8, 0, 100);
+        if (char.needsVerify) {
+          char.needsVerify = false;
+          if (char.isFake) {
+            char.wealthTier = Math.max(1, char.wealthTier - 1);
+            char.wealthSub = '核验后实为普通按揭';
+            this.changeReputation({ reliable: 3, conscience: 2 }, `提前识破并修正了${char.name}的虚报家底`);
+            msg = `经过细致核实，发现${char.name}此前把家底夸大了一档！已及时修正档案（${char.wealthSub}），避免了一场日后爆雷！`;
+          } else {
+            msg = `仔细核验了${char.name}的单位与家境：实打实的「${char.wealthSub}」，资料完全靠谱！`;
+          }
+        } else {
+          msg = `一盏热茶下肚，${char.name}聊起了家里实情：属于「${char.wealthSub}」，对红娘的信任也加深了。`;
+        }
+      } else if (topic === 'personality') {
+        char.knownMainTrait = true;
+        char.knownSubTraits = true;
+        char.patience = clamp(char.patience + 8, 0, 100);
+        const tObj = window.GAME_CONFIG.MAIN_TRAITS[char.mainTrait];
+        msg = `聊起处事脾性，你摸准了${char.name}主性格偏「${tObj.name}」，还带着「${char.subTraits.join(' · ')}」的小特点。`;
+      } else if (topic === 'heart') {
+        if (char.needsParentConfirm) {
+          char.needsParentConfirm = false;
+          char.willingness = clamp(char.willingness + 28, 55, 95);
+          char.trust = clamp(char.trust + 14, 0, 100);
+          msg = `把${char.name}本人单独请到茶桌前推心置腹聊开后，TA终于不再抵触父母代报，点头愿意认真见见合适的人！（意愿大幅提升至 ${char.willingness}）`;
+        } else {
+          char.unlockedHidden = true;
+          char.knownMainTrait = true;
+          char.trust = clamp(char.trust + 12, 0, 100);
+          this.state.skills.insight = clamp(this.state.skills.insight + 1, 1, 100);
+          const hObj = window.GAME_CONFIG.HIDDEN_TRAITS.find(h => h.id === char.hiddenTrait);
+          if (char.hiddenTrait === 'passive_marry') {
+            char.willingness = clamp(char.willingness + 22, 58, 90);
+          }
+          msg = `茶香袅袅间，${char.name}终于卸下防备吐露了没对外人说的心事：【${hObj.name}】${hObj.desc}！（红娘眼力+1）`;
+          this.addHandbook('看穿心事', `读懂了${char.name}藏在心底的「${hObj.name}」。`);
+        }
+      }
+
+      this.saveGame();
+      this.emit('member_updated', char);
+      return { ok: true, msg, char };
+    }
+
+    // ====================== 核心：双向独立接受度判定引擎（第6.1节） ======================
+    evaluateOneSide(viewer, target, pairBond) {
+      const cfg = window.GAME_CONFIG;
+      const vTrait = cfg.MAIN_TRAITS[viewer.mainTrait] || cfg.MAIN_TRAITS.honest;
+
+      // 1. 明面契合分 (0-40)
+      let surface = 0;
+      const ageDiff = Math.abs(viewer.age - target.age);
+      if (ageDiff <= 5 || (viewer.age >= 48 && target.age >= 48 && ageDiff <= 10)) surface += 10;
+      else if (ageDiff <= 9) surface += 7;
+      else if (ageDiff <= 14) surface += 3;
+
+      // 婚史与子女接受度
+      if (target.marital === '未婚' || viewer.marital !== '未婚') {
+        surface += target.hasKids && viewer.marital === '未婚' ? 5 : 10;
+      } else {
+        surface += ['gentle', 'honest', 'pragmatic', 'realistic'].includes(viewer.mainTrait) ? 8 : 4;
+      }
+
+      // 职业学历体面度
+      surface += 9;
+
+      // 片区与志向（想往大城走 vs 恋家）
+      if (viewer.unlockedHidden && viewer.hiddenTrait === 'leave_county') {
+        surface += (['ambitious', 'independent'].includes(target.mainTrait) || target.hiddenTrait === 'leave_county') ? 10 : 4;
+      } else {
+        surface += 9;
+      }
+      surface = clamp(surface, 0, 40);
+
+      // 2. 外观吸引分 (0-20)
+      const vStyle = cfg.STYLE_TAGS.find(s => s.id === viewer.styleTag);
+      let styleDelta = 0;
+      if (vStyle) {
+        if (vStyle.match.includes(target.styleTag)) styleDelta = 2;
+        else if (vStyle.clash.includes(target.styleTag)) styleDelta = -2;
+      }
+      const appearance = clamp(Math.round(10 + (target.appTier - vTrait.appReq) * 6 + styleDelta), 0, 20);
+
+      // 3. 家境门槛分 (0-15) — 计入隐藏心事修正！
+      let effWealthReq = vTrait.wealthReq;
+      if (viewer.unlockedHidden && viewer.hiddenTrait === 'secretly_insecure') {
+        effWealthReq = Math.max(1, effWealthReq - 1);
+      }
+      let effTargetWealth = target.wealthTier;
+      if (target.unlockedHidden && target.hiddenTrait === 'secret_savings') {
+        effTargetWealth = Math.min(3, effTargetWealth + 1);
+      }
+      const wealthGap = Math.max(0, effWealthReq - effTargetWealth);
+      const wealth = clamp(15 - wealthGap * 8, 0, 15);
+
+      // 4. 性格相性分 (0-25)
+      const k1 = `${viewer.mainTrait}:${target.mainTrait}`;
+      const k2 = `${target.mainTrait}:${viewer.mainTrait}`;
+      let rawAff = cfg.TRAIT_AFFINITY[k1] ?? cfg.TRAIT_AFFINITY[k2] ?? 2;
+
+      if (viewer.subTraits.includes('随和') || target.subTraits.includes('随和')) rawAff += 5;
+      if (viewer.subTraits.includes('幽默') && target.mainTrait === 'fiery') rawAff += 8;
+      if (viewer.subTraits.includes('洁癖') && target.mainTrait === 'lazy') rawAff -= 12;
+      if (viewer.subTraits.includes('专一') && target.subTraits.includes('潇洒')) rawAff -= 12;
+      if (viewer.unlockedHidden && viewer.hiddenTrait === 'admire_strong' && target.mainTrait === 'ambitious') rawAff += 12;
+      if (viewer.unlockedHidden && viewer.hiddenTrait === 'fear_lonely' && target.mainTrait === 'gentle') rawAff += 12;
+
+      const personality = clamp(Math.round(12.5 + rawAff * 0.55), 0, 25);
+
+      // 5. 状态与约会积累修正
+      let statusMod = 0;
+      if (viewer.willingness >= 75) statusMod += 3;
+      if (viewer.willingness < 40) statusMod -= 5;
+      if (this.getCurrentFestival()?.dateBonus) statusMod += 3;
+      const dateBonus = pairBond ? (pairBond.bonusA || 0) : 0;
+
+      // 6. 抗拒项（直接扣分与内心OS原因）
+      let penalty = 0;
+      const reasons = [];
+
+      if (viewer.mainTrait === 'snob' && effTargetWealth === 1) {
+        penalty += 20;
+        reasons.push('嫌对方家底太薄拿不出手');
+      }
+      if (['insecure', 'honest'].includes(viewer.mainTrait) && target.mainTrait === 'snob' && !target.unlockedHidden) {
+        penalty += 18;
+        reasons.push('怕对方眼光太高瞧不上自己');
+      }
+      if ((viewer.mainTrait === 'fiery' && target.mainTrait === 'insecure') || (viewer.mainTrait === 'insecure' && target.mainTrait === 'fiery')) {
+        penalty += 15;
+        reasons.push('急脾气遇上闷葫芦，处着犯怵');
+      }
+      if (viewer.mainTrait === 'narcissist' && target.appTier === 1) {
+        penalty += 16;
+        reasons.push('颜控实在过不了外貌这一关');
+      }
+      if ((viewer.mainTrait === 'mama' && target.mainTrait === 'independent') || (viewer.mainTrait === 'independent' && target.mainTrait === 'mama')) {
+        penalty += 15;
+        reasons.push('一个凡事听妈说，一个最烦长辈掺和');
+      }
+      if ((viewer.mainTrait === 'stingy' && target.mainTrait === 'generous') || (viewer.mainTrait === 'generous' && target.mainTrait === 'stingy')) {
+        penalty += 10;
+        reasons.push('花钱观念南辕北辙');
+      }
+      if (viewer.needsParentConfirm) {
+        penalty += 14;
+        reasons.push('本人还没松口确认相亲意愿（需先喝茶沟通本人）');
+      }
+
+      const total = clamp(surface + appearance + wealth + personality + statusMod + dateBonus - penalty, 5, 100);
+      const mood = total >= 70 ? 'heart' : (total >= 40 ? 'hesitate' : 'disgust');
+      const verdict = total >= 70 ? '心动接受' : (total >= 40 ? '尚在犹豫' : '明确抗拒');
+
+      // 生成“TA眼中的对方”鲜活内心独白
+      let thought = '';
+      if (reasons.length > 0) {
+        thought = reasons[0];
+      } else if (wealth <= 7) {
+        thought = '人看着还行，就是家境条件离我预期差了一截……';
+      } else if (appearance >= 16 && total >= 70) {
+        thought = '第一眼就挺合眼缘，聊起来也投脾气！';
+      } else if (personality >= 18) {
+        thought = '性子特别合得来，在一块儿心里踏实舒坦。';
+      } else if (total >= 70) {
+        thought = '各方面条件都挺登对，愿意认真往下处！';
+      } else {
+        thought = '条件中规中矩，还得约出来见见看有没有火花。';
+      }
+
+      return {
+        total,
+        mood,
+        verdict,
+        thought,
+        breakdown: { surface, appearance, wealth, personality, statusMod, dateBonus, penalty },
+        rawAff
+      };
+    }
+
+    getPairKey(maleId, femaleId) {
+      return `${maleId}|${femaleId}`;
+    }
+
+    getOrInitBond(maleId, femaleId) {
+      const key = this.getPairKey(maleId, femaleId);
+      if (!this.state.pairBonds[key]) {
+        this.state.pairBonds[key] = {
+          dates: 0,
+          positiveDates: 0,
+          bonusA: 0,
+          forceVal: 0,
+          usedItems: [],
+          lastFeedback: ''
+        };
+      }
+      return this.state.pairBonds[key];
+    }
+
+    evaluatePair(maleId, femaleId) {
+      const male = this.state.members.find(m => m.id === maleId);
+      const female = this.state.members.find(m => m.id === femaleId);
+      if (!male || !female) return null;
+
+      const bond = this.getOrInitBond(male.id, female.id);
+      const maleView = this.evaluateOneSide(male, female, bond);
+      const femaleView = this.evaluateOneSide(female, male, bond);
+
+      const forceTotal = bond.forceVal > 0 ? bond.forceVal + Math.floor(this.state.skills.eloquence / 10) : 0;
+      const canNormalMarry = maleView.total >= 70 && femaleView.total >= 70 && (bond.dates >= 1 || (maleView.total >= 76 && femaleView.total >= 76));
+      const canForceMarry = !canNormalMarry && forceTotal >= 100;
+      const canDate = bond.dates < 3 &&
+        maleView.total >= 36 && femaleView.total >= 36 &&
+        (maleView.total >= 45 || femaleView.total >= 45) &&
+        !male.needsParentConfirm && !female.needsParentConfirm;
+
+      // 红娘缺口诊断建议
+      let gapAdvice = '';
+      if (male.needsParentConfirm || female.needsParentConfirm) {
+        gapAdvice = '一方是父母代报，请先在档案里找本人喝茶确认意愿';
+      } else if ((!male.unlockedHidden || !female.unlockedHidden) && (maleView.total < 70 || femaleView.total < 70)) {
+        gapAdvice = '双方还有未摸清的隐藏心事，先请喝茶深聊或许有转机';
+      } else if (canNormalMarry) {
+        gapAdvice = '双向心动达标！可立即拍板定亲领证，收谢媒大红包！';
+      } else if (canDate) {
+        gapAdvice = `已约会 ${bond.dates}/3 次，挑个投其所好的地点约会升温吧`;
+      } else {
+        gapAdvice = '常规眼缘差距较大，建议换更登对的人选（或谨慎动用说合道具）';
+      }
+
+      return {
+        male,
+        female,
+        bond,
+        maleView,
+        femaleView,
+        forceTotal,
+        canDate,
+        canNormalMarry,
+        canForceMarry,
+        gapAdvice,
+        insightLevel: this.state.skills.insight >= 55 ? 'exact' : (this.state.skills.insight >= 25 ? 'clear' : 'fuzzy')
+      };
+    }
+
+    // ====================== 约会小剧场系统（第6.3节） ======================
+    prepareDateTheater(maleId, femaleId, spotId) {
+      const pair = this.evaluatePair(maleId, femaleId);
+      if (!pair) return { ok: false, msg: '请先选定男女双方' };
+      if (pair.bond.dates >= 3) return { ok: false, msg: '这对已经正式约见满3次，请决定成单或换人' };
+      if (pair.male.needsParentConfirm || pair.female.needsParentConfirm) {
+        return { ok: false, msg: '父母代报的会员需先喝茶确认本人意愿才能赴约' };
+      }
+      if (pair.maleView.total < 35 || pair.femaleView.total < 35) {
+        return { ok: false, msg: '有一方强烈抗拒（<35分），不肯出门赴约' };
+      }
+
+      const spot = window.GAME_CONFIG.DATE_SPOTS.find(s => s.id === spotId) || window.GAME_CONFIG.DATE_SPOTS[0];
+      let actualCost = spot.cost;
+      if (spot.id === 'milktea_date' && this.state.alliances.includes('ally_milktea')) {
+        actualCost = 0;
+      }
+
+      // 收取会员约见服务费 ¥50
+      const serviceFee = 50;
+      if (this.state.money + serviceFee < actualCost) {
+        return { ok: false, msg: `资金不足安排「${spot.name}」` };
+      }
+
+      // 匹配最贴合两人性格的小剧场插曲
+      const vigs = window.GAME_CONFIG.DATE_VIGNETTES;
+      let vig = vigs.find(v => v.triggerTrait && (pair.male.mainTrait === v.triggerTrait || pair.female.mainTrait === v.triggerTrait));
+      if (!vig || Math.random() < 0.35) {
+        vig = pick(vigs);
+      }
+
+      return {
+        ok: true,
+        male: pair.male,
+        female: pair.female,
+        spot,
+        actualCost,
+        serviceFee,
+        vignette: vig
+      };
+    }
+
+    commitDateTheater(maleId, femaleId, spotId, vignetteId, choiceIdx) {
+      const pair = this.evaluatePair(maleId, femaleId);
+      if (!pair) return { ok: false, msg: '配对不存在' };
+      const spot = window.GAME_CONFIG.DATE_SPOTS.find(s => s.id === spotId) || window.GAME_CONFIG.DATE_SPOTS[0];
+      const vig = window.GAME_CONFIG.DATE_VIGNETTES.find(v => v.id === vignetteId) || window.GAME_CONFIG.DATE_VIGNETTES[0];
+      const choice = vig.choices[choiceIdx] || vig.choices[0];
+
+      let spotCost = (spot.id === 'milktea_date' && this.state.alliances.includes('ally_milktea')) ? 0 : spot.cost;
+      const serviceFee = 50;
+      const netCost = spotCost + (choice.cost || 0) - serviceFee;
+      this.state.money -= netCost;
+      if (netCost > 0) this.state.stats.totalExpense += netCost;
+      else this.state.stats.totalIncome += Math.abs(netCost);
+
+      // 计算约会综合表现 Δ
+      const avgA = (pair.maleView.total + pair.femaleView.total) / 2;
+      let prefBonus = spot.baseBonus;
+      if (spot.prefTraits.includes(pair.male.mainTrait)) prefBonus += 4;
+      if (spot.prefTraits.includes(pair.female.mainTrait)) prefBonus += 4;
+      if (spot.id === 'cafe_corner' && this.state.alliances.includes('ally_cafe')) prefBonus += 3;
+      if (this.state.staff.includes('jr_matchmaker')) prefBonus += 3;
+
+      let skillBonus = 0;
+      if (choice.skill && this.state.skills[choice.skill]) {
+        skillBonus = Math.round(this.state.skills[choice.skill] / 12);
+      }
+
+      const delta = Math.round((avgA - 48) * 0.55 + prefBonus + choice.delta + skillBonus + randInt(-4, 6));
+
+      pair.bond.dates += 1;
+      pair.male.knownMainTrait = true;
+      pair.female.knownMainTrait = true;
+
+      let tierLabel = '';
+      let bonusGain = 0;
+      if (delta >= 22) {
+        tierLabel = '火花四溅 · 大成功';
+        bonusGain = 11;
+        pair.bond.positiveDates += 1;
+        pair.male.willingness = clamp(pair.male.willingness + 7, 0, 100);
+        pair.female.willingness = clamp(pair.female.willingness + 7, 0, 100);
+        this.state.skills.affinity = clamp(this.state.skills.affinity + 1, 1, 100);
+      } else if (delta >= 8) {
+        tierLabel = '相谈甚欢 · 小成功';
+        bonusGain = 7;
+        pair.bond.positiveDates += 1;
+        pair.male.willingness = clamp(pair.male.willingness + 4, 0, 100);
+        pair.female.willingness = clamp(pair.female.willingness + 4, 0, 100);
+      } else if (delta >= -5) {
+        tierLabel = '客客气气 · 略显平淡';
+        bonusGain = 1;
+        pair.male.willingness = clamp(pair.male.willingness - 2, 0, 100);
+        pair.female.willingness = clamp(pair.female.willingness - 2, 0, 100);
+      } else {
+        tierLabel = '话不投机 · 约会翻车';
+        bonusGain = -7;
+        pair.male.patience = clamp(pair.male.patience - 8, 0, 100);
+        pair.female.patience = clamp(pair.female.patience - 8, 0, 100);
+      }
+
+      pair.bond.bonusA = clamp((pair.bond.bonusA || 0) + bonusGain, -20, 32);
+      const journalNote = `【第${pair.bond.dates}次约见 · ${spot.name}】${choice.note} 结果：${tierLabel}（双方好感修正 ${bonusGain >= 0 ? '+' + bonusGain : bonusGain}）。`;
+      pair.bond.lastFeedback = journalNote;
+      this.addHandbook('约会手账', `${pair.male.name} & ${pair.female.name}在${spot.name}：${tierLabel}。`);
+
+      this.advancePeriod('跟进约会');
+      return {
+        ok: true,
+        tierLabel,
+        bonusGain,
+        journalNote,
+        updatedPair: this.evaluatePair(maleId, femaleId)
+      };
+    }
+
+    // ====================== 说合道具与成婚结算（第6.4 & 第7节） ======================
+    applyForceItem(maleId, femaleId, itemId) {
+      const pair = this.evaluatePair(maleId, femaleId);
+      if (!pair) return { ok: false, msg: '请先选定男女双方' };
+      const item = window.GAME_CONFIG.FORCE_ITEMS.find(i => i.id === itemId);
+      if (!item) return { ok: false, msg: '未找到该道具' };
+      if (this.state.level < item.unlockLevel) {
+        return { ok: false, msg: `需红娘 Lv.${item.unlockLevel} 解锁「${item.name}」` };
+      }
+      if (item.id === 'sweet_tongue' && this.state.sweetTongueUsedDay === this.state.day) {
+        return { ok: false, msg: '今日嗓子已说干啦，「三寸不烂之舌」每天限用1次' };
+      }
+      if (this.state.money < item.cost) {
+        return { ok: false, msg: `资金不足 ¥${item.cost}` };
+      }
+
+      if (item.cost > 0) {
+        this.state.money -= item.cost;
+        this.state.stats.totalExpense += item.cost;
+      }
+      if (item.id === 'sweet_tongue') {
+        this.state.sweetTongueUsedDay = this.state.day;
+      }
+
+      // 判定是否被精明会员识破
+      const backfire = Math.random() < item.riskRate;
+      if (backfire) {
+        pair.male.trust = clamp(pair.male.trust - 22, 0, 100);
+        pair.female.trust = clamp(pair.female.trust - 22, 0, 100);
+        this.changeReputation(item.repPenalty || { conscience: -8 }, `「${item.name}」说合套路被看穿了`);
+        this.saveGame();
+        return {
+          ok: true,
+          backfired: true,
+          msg: `糟糕！对方看出了「${item.name}」的套路，脸色一沉：「红娘你可别忽悠我们！」（双方信任下降，口碑受损）`
+        };
+      }
+
+      pair.bond.forceVal += item.forceVal;
+      pair.bond.usedItems.push(item.name);
+      // 温和口才还能顺便加一点常规印象分
+      if (item.id === 'sweet_tongue') {
+        pair.bond.bonusA = clamp((pair.bond.bonusA || 0) + 6, -20, 32);
+      } else {
+        pair.male.willingness = clamp(pair.male.willingness - 5, 10, 100);
+        pair.female.willingness = clamp(pair.female.willingness - 5, 10, 100);
+        if (item.repPenalty) this.changeReputation(item.repPenalty, `动用了「${item.name}」硬劝`);
+      }
+
+      this.saveGame();
+      const refreshed = this.evaluatePair(maleId, femaleId);
+      return {
+        ok: true,
+        backfired: false,
+        pair: refreshed,
+        msg: `施展「${item.name}」成功！当前强扭说合值达 ${refreshed.forceTotal}/100${refreshed.canForceMarry ? '，已可拍板勉强成婚（注意婚后反噬风险）！' : '。'}`
+      };
+    }
+
+    // 拍板领证成单（支持两情相悦正常成婚 & 强扭勉强成婚）
+    finalizeMarriage(maleId, femaleId, isForced = false) {
+      const pair = this.evaluatePair(maleId, femaleId);
+      if (!pair) return { ok: false, msg: '配对不存在' };
+      if (!isForced && !pair.canNormalMarry) {
+        return { ok: false, msg: '双方接受度尚未双双达到70（或还未约见确认），暂无法正常领证' };
+      }
+      if (isForced && !pair.canForceMarry) {
+        return { ok: false, msg: '说合强制值尚未满 100' };
+      }
+
+      const { male, female, maleView, femaleView, forceTotal } = pair;
+      const cfg = window.GAME_CONFIG;
+
+      // 计算谢媒费 + 异业联盟返佣
+      const mBase = cfg.WEALTH_TIERS[male.wealthTier].baseFee;
+      const fBase = cfg.WEALTH_TIERS[female.wealthTier].baseFee;
+      const repTier = this.getReputationTier();
+      const festMult = this.getCurrentFestival()?.feeMult || 1.0;
+      const redPacketMult = (0.95 + Math.random() * 0.4) * repTier.feeBonus * festMult;
+      let fee = Math.round(((mBase + fBase) / 2) * redPacketMult);
+
+      let rebate = 0;
+      this.state.alliances.forEach((aid) => {
+        const al = cfg.ALLIANCES.find(a => a.id === aid);
+        if (al) rebate += al.rebate;
+      });
+
+      const totalEarned = fee + rebate;
+      this.state.money += totalEarned;
+      this.state.stats.totalIncome += totalEarned;
+      this.state.stats.totalDeals += 1;
+      if (isForced) this.state.stats.forcedDeals += 1;
+
+      // 初始婚姻满意度（第7.3节）
+      const avgA = (maleView.total + femaleView.total) / 2;
+      const photoBonus = this.state.alliances.includes('ally_photo') ? 6 : 0;
+      const initSat = isForced
+        ? clamp(Math.round(16 + (forceTotal - 100) * 0.3), 10, 28)
+        : clamp(Math.round(58 + (avgA - 70) * 0.9 + photoBonus), 50, 94);
+
+      const harmony = Math.round((maleView.breakdown.personality + femaleView.breakdown.personality) / 2);
+
+      const marriageRecord = {
+        id: 'mar_' + (this.uid++),
+        male: JSON.parse(JSON.stringify(male)),
+        female: JSON.parse(JSON.stringify(female)),
+        forced: isForced,
+        warmCount: 0,
+        warmedSuccess: false,
+        satisfaction: initSat,
+        lastDelta: 0,
+        traitHarmony: harmony,
+        feeCollected: fee,
+        monthsMarried: 0,
+        marriedDate: this.getDateString()
+      };
+
+      this.state.marriages.unshift(marriageRecord);
+
+      // 从在库单身名单移除并重选下一对
+      this.state.members = this.state.members.filter(m => m.id !== male.id && m.id !== female.id);
+      const nextM = this.state.members.find(m => m.gender === 'M');
+      const nextF = this.state.members.find(m => m.gender === 'F');
+      this.state.selectedMaleId = nextM ? nextM.id : null;
+      this.state.selectedFemaleId = nextF ? nextF.id : null;
+
+      // 口碑扩散与熟人涟漪（第8.3节）
+      if (isForced) {
+        this.changeReputation({ success: 3, conscience: -6 }, `${male.name}与${female.name}勉强办了喜酒`);
+        this.addHandbook('强扭成单', `${male.name}与${female.name}在百般说合下勉强领证（收谢媒费 ¥${fee}）。这单，我心里不太踏实……`);
+      } else {
+        this.changeReputation({ reliable: 4, success: 5, conscience: 3, prestige: 2 }, `${male.name}与${female.name}欢喜结良缘`);
+        this.addHandbook('喜结良缘', `${male.name}与${female.name}两情相悦喜领红本！收谢媒红包 ¥${fee}${rebate ? ' + 联盟返佣 ¥' + rebate : ''}。`);
+        this.state.skills.eloquence = clamp(this.state.skills.eloquence + 1, 1, 100);
+        this.state.skills.insight = clamp(this.state.skills.insight + 1, 1, 100);
+
+        // 口碑涟漪概率直接吸引一位亲友转介绍登门！
+        if (Math.random() < 0.65) {
+          const refGuest = this.generateRandomCharacter(pick(['park', 'teachers', 'milktea']), { highQuality: true });
+          refGuest.walkInType = 'referral';
+          refGuest.walkInTypeLabel = '喜酒亲友转介绍';
+          refGuest.source = `${male.name}婚礼亲友转介绍`;
+          refGuest.willingness = 88;
+          refGuest.trust = 84;
+          refGuest.knownMainTrait = true;
+          this.state.walkIns.unshift(refGuest);
+        }
+      }
+
+      if (male.age >= 50 && female.age >= 50) {
+        this.unlockAchievement('silver_love', '桑榆晚晴第一对', '成功促成一对银发长者搭伴安度晚年');
+      }
+      if (this.state.stats.totalDeals === 1) {
+        this.unlockAchievement('first_deal', '开张第一挂鞭炮', '促成红线事务所开业以来的第一桩姻缘');
+      }
+
+      this.saveGame();
+      this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced });
+      return { ok: true, marriage: marriageRecord, totalEarned };
+    }
+
+    // ====================== 婚后跟踪关怀与事件处理 ======================
+    careMarriedCouple(marriageId, actionType) {
+      const m = this.state.marriages.find(x => x.id === marriageId);
+      if (!m) return { ok: false, msg: '未找到该夫妻档案' };
+
+      if (actionType === 'date_gift') {
+        const cost = m.forced ? 380 : 200;
+        if (this.state.money < cost) return { ok: false, msg: `资金不足 ¥${cost}` };
+        this.state.money -= cost;
+        this.state.stats.totalExpense += cost;
+        m.satisfaction = clamp(m.satisfaction + 9, 0, 100);
+        if (m.forced) m.warmCount += 1;
+        this.saveGame();
+        return { ok: true, msg: `替${m.male.name}与${m.female.name}安排了纪念日小聚晚餐，两人重温温情（满意度 +9）！` };
+      }
+
+      if (actionType === 'heart_talk') {
+        if (this.state.skills.insight < 26) return { ok: false, msg: '红娘眼力需 ≥26 才能主持深度真心话调解' };
+        if (m.talkedThisMonth === this.state.month) return { ok: false, msg: '本月已为这对做过真心话疏导啦' };
+        m.talkedThisMonth = this.state.month;
+        m.satisfaction = clamp(m.satisfaction + 11, 0, 100);
+        if (m.forced) m.warmCount += 1;
+        this.checkWarmUpInstant(m);
+        this.saveGame();
+        return { ok: true, msg: `你把小两口请回茶桌把心结摊开聊透，两人眼眶微红握手言和（满意度 +11）！` };
+      }
+
+      if (actionType === 'counsel') {
+        const cost = 300;
+        if (this.state.money < cost) return { ok: false, msg: '资金不足 ¥300' };
+        if ((m.counselCount || 0) >= 2) return { ok: false, msg: '同一对夫妻最多接受 2 次婚姻辅导' };
+        this.state.money -= cost;
+        this.state.stats.totalExpense += cost;
+        m.counselCount = (m.counselCount || 0) + 1;
+        m.satisfaction = clamp(m.satisfaction + 13, 0, 100);
+        if (m.forced) m.warmCount += 1;
+        this.checkWarmUpInstant(m);
+        this.saveGame();
+        return { ok: true, msg: `完成系统婚姻家务与沟通辅导，小家庭关系稳固度大幅回升（满意度 +13）！` };
+      }
+
+      return { ok: false, msg: '未知关怀操作' };
+    }
+
+    checkWarmUpInstant(m) {
+      if (m.forced && m.warmCount >= 3 && m.satisfaction >= 65) {
+        m.forced = false;
+        m.warmedSuccess = true;
+        this.state.stats.warmedUpCount++;
+        this.changeReputation({ conscience: 6, reliable: 3 }, `${m.male.name}与${m.female.name}彻底捂热成了真感情`);
+        this.unlockAchievement('warm_melon', '把强扭的瓜捂甜了', '通过婚后关怀将一对勉强成婚的夫妻捂热为真感情');
+      }
+    }
+
+    resolveMarriageEvent(marriageId, eventId, choiceIdx) {
+      const m = this.state.marriages.find(x => x.id === marriageId);
+      const ev = window.GAME_CONFIG.MARRIAGE_EVENTS.find(e => e.id === eventId);
+      if (!m || !ev) return { ok: false };
+      const ch = ev.choices[choiceIdx] || ev.choices[0];
+      if (ch.cost && this.state.money >= ch.cost) {
+        this.state.money -= ch.cost;
+        this.state.stats.totalExpense += ch.cost;
+      }
+      m.satisfaction = clamp(m.satisfaction + ch.satDelta, 0, 100);
+      if (ch.warmUp && m.forced) {
+        m.warmCount += 1;
+        this.checkWarmUpInstant(m);
+      }
+      this.addHandbook('婚后回访', `${m.male.name}与${m.female.name}遇到「${ev.title}」：${ch.note}`);
+      this.saveGame();
+      return { ok: true, note: ch.note, satisfaction: m.satisfaction };
+    }
+
+    // ====================== 事务所经营、扩建、招聘、专场活动 ======================
+    upgradeShop() {
+      const nextTier = window.GAME_CONFIG.SHOP_TIERS[this.state.shopTier];
+      if (!nextTier) return { ok: false, msg: '已是最高等级临江红线总馆' };
+      if (this.state.level < nextTier.reqLevel) return { ok: false, msg: `需红娘等级 Lv.${nextTier.reqLevel}` };
+      if (this.getTotalReputation() < nextTier.reqRep) return { ok: false, msg: `需总口碑达到 ${nextTier.reqRep}` };
+      if (this.state.money < nextTier.upgradeCost) return { ok: false, msg: `扩建资金不足 ¥${nextTier.upgradeCost}` };
+
+      this.state.money -= nextTier.upgradeCost;
+      this.state.stats.totalExpense += nextTier.upgradeCost;
+      this.state.shopTier = nextTier.level;
+      this.changeReputation({ prestige: 8, reliable: 4 }, `事务所乔迁升级为「${nextTier.name}」`);
+      this.addHandbook('门面扩建', `鞭炮齐鸣！红线事务所正式升级为「${nextTier.name}」，室内焕然一新！`);
+      this.saveGame();
+      this.emit('shop_upgraded', nextTier);
+      return { ok: true, tier: nextTier };
+    }
+
+    hireStaff(roleId) {
+      if (this.state.staff.includes(roleId)) return { ok: false, msg: '该岗位已在职' };
+      const role = window.GAME_CONFIG.STAFF_ROLES.find(r => r.id === roleId);
+      if (!role) return { ok: false, msg: '岗位不存在' };
+      if (this.state.shopTier < role.reqShop) return { ok: false, msg: `需先扩建至第 ${role.reqShop} 级门面` };
+      if (this.state.money < role.hireCost) return { ok: false, msg: `安家签约费不足 ¥${role.hireCost}` };
+
+      this.state.money -= role.hireCost;
+      this.state.stats.totalExpense += role.hireCost;
+      this.state.staff.push(roleId);
+      this.addHandbook('招兵买马', `聘请了「${role.name}」加入红线事务所团队！`);
+      this.saveGame();
+      this.emit('staff_hired', role);
+      return { ok: true, role };
+    }
+
+    signAlliance(allyId) {
+      if (this.state.alliances.includes(allyId)) return { ok: false, msg: '已达成联盟合作' };
+      const al = window.GAME_CONFIG.ALLIANCES.find(a => a.id === allyId);
+      if (!al) return { ok: false, msg: '未知商户' };
+      if (this.state.level < al.reqLevel) return { ok: false, msg: `需红娘等级 Lv.${al.reqLevel}` };
+      if (this.state.money < al.cost) return { ok: false, msg: `合作签约金不足 ¥${al.cost}` };
+
+      this.state.money -= al.cost;
+      this.state.stats.totalExpense += al.cost;
+      this.state.alliances.push(allyId);
+      this.changeReputation({ prestige: 5 }, `与「${al.name}」结成异业红线联盟`);
+      this.addHandbook('异业结盟', `与「${al.name}」正式挂牌合作：${al.desc}。`);
+      this.saveGame();
+      return { ok: true, alliance: al };
+    }
+
+    hostActivity(actId) {
+      const act = window.GAME_CONFIG.ACTIVITIES.find(a => a.id === actId);
+      if (!act) return { ok: false, msg: '活动不存在' };
+      if (this.state.level < act.reqLevel) return { ok: false, msg: `需红娘等级 Lv.${act.reqLevel}` };
+      const cd = this.state.activityCooldowns[actId] || 0;
+      if (cd > 0) return { ok: false, msg: `活动筹备冷却中（还需 ${cd} 天）` };
+
+      const hasPlanner = this.state.staff.includes('planner');
+      const finalCost = hasPlanner ? Math.round(act.cost * 0.75) : act.cost;
+      if (this.state.money < finalCost) return { ok: false, msg: `经费不足 ¥${finalCost}` };
+
+      this.state.money -= finalCost;
+      this.state.stats.totalExpense += finalCost;
+      this.state.activityCooldowns[actId] = act.cooldownDays;
+
+      const count = randInt(act.newCount[0], act.newCount[1]) + (hasPlanner ? 1 : 0);
+      const addedNames = [];
+      for (let i = 0; i < count; i++) {
+        const sceneSeed = act.seniorFocus ? 'mahjong' : (act.highQuality ? 'teachers' : pick(['milktea', 'park', 'station']));
+        const ch = this.generateRandomCharacter(sceneSeed, {
+          highQuality: Boolean(act.highQuality),
+          senior: Boolean(act.seniorFocus),
+          forceRandom: false
+        });
+        ch.source = `「${act.name}」现场报名`;
+        ch.knownMainTrait = true;
+        ch.willingness = randInt(72, 90);
+        this.registerMember(ch, false);
+        addedNames.push(ch.name);
+      }
+
+      if (act.repGain) this.changeReputation(act.repGain, `圆满举办「${act.name}」`);
+      this.state.skills.planning = clamp(this.state.skills.planning + 3, 1, 100);
+      this.advancePeriod(`举办${act.name}`);
+      return {
+        ok: true,
+        count,
+        addedNames,
+        msg: `「${act.name}」热闹收官！现场新签下 ${count} 位会员（${addedNames.join('、')}），全县排面与口碑齐涨！`
+      };
+    }
+
+    trainSkill(skillKey) {
+      if (this.state.trainedThisMonth) return { ok: false, msg: '本月已进修过一次，下月再学吧' };
+      if (this.state.money < 500) return { ok: false, msg: '进修学费不足 ¥500' };
+      this.state.money -= 500;
+      this.state.stats.totalExpense += 500;
+      this.state.trainedThisMonth = true;
+      this.state.skills[skillKey] = clamp((this.state.skills[skillKey] || 20) + 6, 1, 100);
+      this.saveGame();
+      const map = { affinity: '亲和力', insight: '看人眼力', eloquence: '说媒口才', planning: '活动策划' };
+      return { ok: true, msg: `进修完成！红娘「${map[skillKey]}」提升 +6（当前 ${this.state.skills[skillKey]}）` };
+    }
+
+    setRegFee(newFee) {
+      if (this.state.level < 2 && newFee > 99) {
+        return { ok: false, msg: '红娘升至 Lv.2「街坊巧媒人」后可上调会员登记费' };
+      }
+      this.state.regFee = clamp(Number(newFee) || 99, 99, 299);
+      this.saveGame();
+      return { ok: true, fee: this.state.regFee };
+    }
+  }
+
+  window.GameEngine = new MatchmakingEngine();
+})();
