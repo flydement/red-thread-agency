@@ -1181,6 +1181,161 @@
     return can;
   }
 
+
+  // 霓虹夜店·幻彩吧（深紫夜幕、品红青蓝霓虹、吧台与DJ台剪影）
+  function bakeNightclubScene() {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+    const rng = mulberry32(6101);
+
+    const bg = ctx.createLinearGradient(0, 0, 0, SH);
+    bg.addColorStop(0, '#120d26');
+    bg.addColorStop(0.55, '#21133a');
+    bg.addColorStop(1, '#161124');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, SW, SH);
+
+    // 霓虹射灯光束
+    const beams = [
+      { x: 140, color: 'rgba(255, 65, 165, 0.16)' },
+      { x: 320, color: 'rgba(70, 225, 255, 0.14)' },
+      { x: 500, color: 'rgba(180, 90, 255, 0.15)' }
+    ];
+    beams.forEach((b) => {
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.moveTo(b.x, 20);
+      ctx.lineTo(b.x - 90, 260);
+      ctx.lineTo(b.x + 90, 260);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // 发光招牌「幻彩吧」
+    ctx.fillStyle = '#180f2e';
+    ctx.fillRect(236, 36, 168, 42);
+    ctx.strokeStyle = '#ff4eb8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(240, 40, 160, 34);
+    ctx.fillStyle = '#ff9ee0';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('幻彩吧 · NIGHT', 320, 63);
+    ctx.textAlign = 'left';
+
+    // DJ 台剪影与音响墙
+    ctx.fillStyle = '#1b1629';
+    ctx.fillRect(218, 130, 204, 62);
+    ctx.strokeStyle = '#4be5ff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(222, 134, 196, 54);
+    // 音柱灯点
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#ff5ab9' : '#4be5ff';
+      ctx.fillRect(236 + i * 14, 146 + (i % 3) * 8, 8, 12);
+    }
+
+    // 吧台与瓶架
+    ctx.fillStyle = '#2d1c3d';
+    ctx.fillRect(36, 186, 170, 56);
+    ctx.fillStyle = '#ff9f43';
+    ctx.fillRect(42, 182, 158, 6);
+    for (let bx = 48; bx < 188; bx += 14) {
+      ctx.fillStyle = rng() > 0.5 ? '#5be7ff' : '#ff6b9d';
+      ctx.fillRect(bx, 164, 7, 16);
+    }
+
+    // 地面反光舞池格纹
+    for (let y = 248; y < SH; y += 22) {
+      for (let x = 0; x < SW; x += 28) {
+        const lit = rng() > 0.72;
+        ctx.fillStyle = lit ? (rng() > 0.5 ? 'rgba(255,80,170,0.22)' : 'rgba(70,220,255,0.20)') : 'rgba(255,255,255,0.03)';
+        ctx.fillRect(x + 1, y + 1, 26, 20);
+      }
+    }
+
+    // 右侧皮质卡座
+    [[448, 206], [468, 266]].forEach(([bx, by]) => {
+      ctx.fillStyle = '#5c1f44';
+      ctx.fillRect(bx, by, 134, 34);
+      ctx.fillStyle = '#802d5e';
+      ctx.fillRect(bx + 6, by + 4, 122, 18);
+      ctx.fillStyle = '#22172e';
+      ctx.fillRect(bx + 18, by + 22, 98, 14);
+    });
+
+    return can;
+  }
+
+  // 午夜歌厅·金碧 KTV（暖金绯红灯管、复古卡座、霓虹招牌）
+  function bakeKtvScene() {
+    const can = document.createElement('canvas');
+    can.width = SW;
+    can.height = SH;
+    const ctx = can.getContext('2d');
+    const rng = mulberry32(6201);
+
+    const bg = ctx.createLinearGradient(0, 0, 0, SH);
+    bg.addColorStop(0, '#1e1018');
+    bg.addColorStop(0.55, '#331624');
+    bg.addColorStop(1, '#1c1218');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, SW, SH);
+
+    // 墙面暖金与青色灯管
+    [76, 152, 488, 564].forEach((lx, i) => {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 200, 90, 0.22)' : 'rgba(80, 230, 220, 0.18)';
+      ctx.fillRect(lx - 10, 48, 24, 190);
+      ctx.fillStyle = i % 2 === 0 ? '#ffd166' : '#64dfdf';
+      ctx.fillRect(lx, 48, 4, 190);
+    });
+
+    // 发光招牌「金碧 KTV」
+    ctx.fillStyle = '#2a0f18';
+    ctx.fillRect(226, 38, 188, 44);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(230, 42, 180, 36);
+    ctx.fillStyle = '#ffe599';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('金碧 KTV 歌厅', 320, 66);
+    ctx.textAlign = 'left';
+
+    // 包厢门与毛玻璃窗
+    [192, 290, 388].forEach((dx, idx) => {
+      ctx.fillStyle = '#47212e';
+      ctx.fillRect(dx, 118, 72, 114);
+      ctx.fillStyle = idx === 1 ? '#ff9f43' : '#e05780';
+      ctx.fillRect(dx + 14, 134, 44, 34);
+      ctx.fillStyle = '#1f1016';
+      ctx.fillRect(dx + 22, 182, 28, 10);
+    });
+
+    // 地毯与碎金反光
+    ctx.fillStyle = '#3b1523';
+    ctx.fillRect(0, 234, SW, SH - 234);
+    for (let i = 0; i < 65; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,215,110,0.22)' : 'rgba(255,100,145,0.20)';
+      ctx.fillRect(Math.floor(rng() * SW), 240 + Math.floor(rng() * 110), 6, 4);
+    }
+
+    // 前台与沙发休息区
+    ctx.fillStyle = '#5c2838';
+    ctx.fillRect(42, 260, 140, 48);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(42, 256, 140, 6);
+
+    ctx.fillStyle = '#6e233b';
+    ctx.fillRect(436, 264, 152, 42);
+    ctx.fillStyle = '#8c314f';
+    ctx.fillRect(442, 268, 140, 22);
+
+    return can;
+  }
+
   function getBakedScene(sceneId, shopTier) {
     const key = sceneId === 'shop' ? `shop_${shopTier || 1}` : sceneId;
     if (bakedCache.has(key)) return bakedCache.get(key);
@@ -1193,6 +1348,8 @@
     else if (sceneId === 'mahjong') canvas = bakeMahjongScene();
     else if (sceneId === 'teahouse') canvas = bakeTeahouseScene();
     else if (sceneId === 'nightmarket') canvas = bakeNightmarketScene();
+    else if (sceneId === 'nightclub') canvas = bakeNightclubScene();
+    else if (sceneId === 'ktv') canvas = bakeKtvScene();
     else if (sceneId === 'county_map') canvas = bakeCountyMap();
 
     if (canvas) bakedCache.set(key, canvas);

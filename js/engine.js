@@ -415,6 +415,11 @@
           gender = Math.random() < 0.5 ? 'F' : 'M';
         }
       }
+      const isNightlife = (sceneId === 'nightclub' || sceneId === 'ktv');
+      // 夜场仅限成年人（18+），严禁生成未成年角色
+      if (isNightlife && age < 18) {
+        age = randInt(18, 28);
+      }
       // 女性硬上限：严禁大于 58 岁
       if (gender === 'F' && age > 58) {
         const safeLo = sb ? Math.min(clamp(parseInt(sb.minAge, 10) || 50, 16, 58), 58) : 50;
@@ -491,11 +496,16 @@
         }
       } else if (!opts.highQuality && !opts.senior && age >= 18) {
         const mult = sb ? clamp(Number(sb.rareJobMult) || 1, 1, 20) : 1;
-        let accProb = 0;
         const rollRare = Math.random();
+        let accProb = 0;
         for (const ro of rareList) {
           if (ro.genders.includes(gender) && age >= ro.minAge && age <= ro.maxAge) {
-            accProb += ro.chance * mult;
+            let p = ro.chance;
+            if (isNightlife) {
+              if (ro.name === '无业游民') p = (sceneId === 'ktv' ? 0.14 : 0.12);
+              else if (ro.name === '失足妇女') p = (sceneId === 'nightclub' ? 0.10 : 0.09);
+            }
+            accProb += p * mult;
             if (rollRare < accProb) {
               rareOcc = ro;
               break;

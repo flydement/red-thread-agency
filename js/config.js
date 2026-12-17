@@ -390,6 +390,62 @@ window.GAME_CONFIG = {
         { id: 'river_breeze', label: '吹着江风聊起县城打拼不容易', bonusStyle: ['neighbor', 'edgy', 'sweet'], rateBonus: 16 },
         { id: 'jovial_toast', label: '笑着碰杯递上红线夜场联谊卡', bonusStyle: ['glam', 'luxe', 'refined'], rateBonus: 14 }
       ]
+    },
+    nightclub: {
+      id: 'nightclub',
+      name: '霓虹夜店·幻彩吧',
+      shortName: '幻彩夜店',
+      district: '西环夜巷',
+      unlockLevel: 2,
+      goldenPeriods: [2],
+      weekendHot: true,
+      adultOnly: true,
+      bgTheme: 'nightclub',
+      desc: '西环霓虹深处的成人夜场（仅限18+）。熬夜讨生活的调酒师、代驾、迷茫待业青年与渴望上岸的姑娘常在此歇脚。',
+      mapPos: { x: 14, y: 80 },
+      keyNpc: {
+        id: 'npc_qiao',
+        name: '调酒师小乔',
+        role: '幻彩吧吧台主管 · 看透夜色冷暖',
+        giftName: '无酒精青柠气泡饮',
+        giftCost: 80,
+        favorTip: '帮小乔整理晚场代驾与安全提醒牌（熟悉度+10，好感+12）',
+        clueAction: '打听夜场里想找踏实归宿的成年男女',
+        appearance: { gender: 'M', age: 30, face: 2, hair: 'short_part', hairColor: '#242024', outfit: 'cafe_apron', acc: 'lanyard', appTier: 3 }
+      },
+      approaches: [
+        { id: 'warm_soda', label: '递杯热柠檬水聊聊「早点上岸安稳过日子」', bonusStyle: ['pure', 'neighbor', 'refined'], rateBonus: 20 },
+        { id: 'bar_listen', label: '安静听对方吐露熬夜讨生活的委屈', bonusStyle: ['glam', 'edgy', 'cool'], rateBonus: 18 },
+        { id: 'no_judge', label: '承诺严格保密、不带偏见认真帮介绍', bonusStyle: ['tough', 'sweet', 'sunny'], rateBonus: 16 }
+      ]
+    },
+    ktv: {
+      id: 'ktv',
+      name: '午夜歌厅·金碧 KTV',
+      shortName: '金碧KTV',
+      district: '西环夜巷',
+      unlockLevel: 2,
+      goldenPeriods: [2],
+      weekendHot: true,
+      adultOnly: true,
+      bgTheme: 'ktv',
+      desc: '灯光昏黄的午夜量贩歌厅（仅限18+）。白天打零工、晚上来唱歌解闷的待业游民和经历坎坷的夜场从业者常在这里碰面。',
+      mapPos: { x: 26, y: 88 },
+      keyNpc: {
+        id: 'npc_hua',
+        name: '前台花姐',
+        role: '金碧KTV老前台 · 嘴严心善的大姐',
+        giftName: '润喉雪梨茶礼盒',
+        giftCost: 75,
+        favorTip: '帮花姐把关夜间拼房联谊名单（熟悉度+10，好感+12）',
+        clueAction: '打听哪些成年客人真心想告别过去成个家',
+        appearance: { gender: 'F', age: 43, face: 3, hair: 'perm_short', hairColor: '#3a2229', outfit: 'jacket_work', acc: 'silk_scarf', appTier: 2 }
+      },
+      approaches: [
+        { id: 'tea_room', label: '邀到安静茶水间递上名片温和交谈', bonusStyle: ['pure', 'neighbor', 'bookish'], rateBonus: 19 },
+        { id: 'song_praise', label: '顺势夸一句唱功不错拉近距离', bonusStyle: ['glam', 'sunny', 'sweet'], rateBonus: 17 },
+        { id: 'reset_offer', label: '认真提起「事务所有帮扶转行重新开始」', bonusStyle: ['rustic', 'tough', 'edgy'], rateBonus: 20 }
+      ]
     }
   },
 
@@ -2089,7 +2145,9 @@ window.GAME_CONFIG = {
     station:    ['货车司机', '公交司机', '乡村邮递员', '省际大巴车长', '快递员', '外卖骑手', '跨境电商运营', '返乡民宿掌柜', '旅游专线导游', '工程测量员', '保险顾问'],
     mahjong:    ['收租包租公', '茶行掌柜', '古玩杂货店主', '退休教师', '退休钳工', '私房菜老板', '物业主管', '装修工程包工头', '个体会计', '退休合唱团领队'],
     teahouse:   ['茶馆老板', '花店店主', '图书装帧师', '婚庆摄影师', '花艺学徒', '社区社工', '中医理疗师', '退休教师', '退休合唱团领队', '宠物美容师'],
-    nightmarket:['夜市烧烤摊主', '面馆主厨', '驾校教练', '水暖工', '维修电工', '公交司机', '乡村邮递员', '美甲师', '外卖骑手', '二手车评估师']
+    nightmarket:['夜市烧烤摊主', '面馆主厨', '驾校教练', '水暖工', '维修电工', '公交司机', '乡村邮递员', '美甲师', '外卖骑手', '二手车评估师'],
+    nightclub:  ['夜店调酒师', '驻唱歌手', 'DJ打碟师', '代驾司机', '夜宵跑腿', '台球助教', 'KTV前台'],
+    ktv:        ['KTV前台', '驻唱歌手', '代驾司机', '夜宵跑腿', '台球助教', '夜店调酒师', '二手车评估师']
   },
 
   // 罕见职业（低概率触发，强调处境共情、流言风险与帮扶转行弧线）
