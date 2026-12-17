@@ -138,6 +138,12 @@
           this.openWeddingCertificateModal(payload.marriage, payload.totalEarned, payload.isForced);
         } else if (type === 'marriage_event' && payload) {
           this.openMarriageEventModal(payload.marriage, payload.event);
+        } else if (type === 'identity_reveal' && payload) {
+          this.openHiddenIdentityModal(payload.char, payload.event);
+        } else if (type === 'birth_celebration' && payload) {
+          this.openBirthCelebrationModal(payload.marriage, payload.child, payload.nthLabel);
+        } else if (type === 'secret_eruption' && payload) {
+          this.openSecretEruptionModal(payload.marriage, payload.secret, payload.trait);
         } else if (type === 'divorce_return' && payload) {
           window.AudioSys.play('warn');
           this.world.triggerRipple('shop', false);
@@ -188,6 +194,31 @@
         if (el) el.classList.toggle('is-hidden', id !== tabId);
       });
       this.renderActiveTab();
+    },
+
+    switchTab(tabId) {
+      return this.setTab(tabId);
+    },
+
+    goToPropShop() {
+      this.closeModal();
+      this.setTab('manage');
+      const scrollNow = () => {
+        const el = document.getElementById('propShopSection');
+        if (el) {
+          if (typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          el.classList.remove('section-highlight-pulse');
+          void el.offsetWidth;
+          el.classList.add('section-highlight-pulse');
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(scrollNow, 30));
+      } else {
+        scrollNow();
+      }
     },
 
     // ====================== 像素画布点击实体回调 ======================
@@ -646,7 +677,7 @@
             </div>
             <p class="polaroid-thought">「${view.thought}」</p>
             <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;">
-              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '心事未解(?)'}</span>
+              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
               <button type="button" class="btn-subtle" style="font-size:11px;padding:2px 6px;" data-open-tea="${person.id}">喝茶</button>
             </div>
           </div>
@@ -919,6 +950,10 @@
             <option value="charm_desc" ${this.dossierSort === 'charm_desc' ? 'selected' : ''}>魅力优先</option>
             <option value="trust_desc" ${this.dossierSort === 'trust_desc' ? 'selected' : ''}>信任最高</option>
           </select>
+          ${(() => {
+            const unrev = window.GameEngine.countUnrevealedMembers ? window.GameEngine.countUnrevealedMembers() : 0;
+            return `<button type="button" class="btn-subtle" id="btnRevealAllMembers" style="font-size:12px;padding:4px 10px;" ${unrev === 0 ? 'disabled' : ''} title="花费 ¥100 一次性解锁全部在册会员的性格、家底细分与隐藏心事">${unrev > 0 ? '🔍 一键摸底全员 (-¥100 · 待摸底 ' + unrev + '人)' : '✓ 全员信息已摸底'}</button>`;
+          })()}
         </div>
 
         <div>
@@ -939,7 +974,7 @@
                   <p class="item-title">
                     ${m.name} · ${m.gender === 'F' ? '女' : '男'} · ${m.age}岁
                     <span class="marriage-badge ${(m.marriageCount || 0) === 0 ? 'is-unmarried' : ''}">${window.GameEngine.formatMarriageCount(m, false)}</span>
-                    ${m.divorcedReturn ? ' · 离婚归来' : ''}${m.needsVerify ? ' · 待核验' : ''}${m.needsParentConfirm ? ' · 父母代报' : ''}
+                    ${m.hiddenIdentity ? ` <span class="identity-badge" title="${m.hiddenIdentity.summary || ''}">🔍 ${m.hiddenIdentity.badge}</span>` : ''}${m.divorcedReturn ? ' · 离婚归来' : ''}${m.needsVerify ? ' · 待核验' : ''}${m.needsParentConfirm ? ' · 父母代报' : ''}
                   </p>
                   <p class="item-desc">
                     ${m.job} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
@@ -978,6 +1013,21 @@
         resumeD.addEventListener('click', () => {
           const res = window.GameEngine.togglePausedOrders(false);
           this.toast(res.msg, 'jade');
+          this.renderAll();
+        });
+      }
+
+      const revealAllBtn = document.getElementById('btnRevealAllMembers');
+      if (revealAllBtn) {
+        revealAllBtn.addEventListener('click', () => {
+          const res = window.GameEngine.revealAllMembersInfo(100);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play('match');
+          this.toast(res.msg, 'gold');
           this.renderAll();
         });
       }
@@ -1130,7 +1180,7 @@
                   <div>
                     <p class="item-title">${m.male.name} & ${m.female.name} <span class="marriage-badge">${mBadge} × ${fBadge}</span></p>
                     <p class="item-desc">${statusLabel} · 已婚 ${m.monthsMarried} 个月</p>
-                    <p class="item-desc" style="margin-top:2px;"><span class="child-pill">👶 ${window.GameEngine.getCoupleChildrenText(m)}</span></p>
+                    <p class="item-desc" style="margin-top:2px;"><span class="child-pill">👶 ${window.GameEngine.getCoupleChildrenText(m)}</span>${(Array.isArray(m.unrevealedSecrets) && m.unrevealedSecrets.filter(x => !x.erupted).length > 0) ? ` <span class="secret-warn-pill">⚠ 暗藏未解心事 (${m.unrevealedSecrets.filter(x => !x.erupted).length})</span>` : ''}</p>
                   </div>
                 </div>
                 <strong style="color:${m.satisfaction <= 30 ? 'var(--accent-red)' : 'var(--accent-jade)'}">
@@ -1241,7 +1291,10 @@
         intimacy: report.isAdult ? '支招：错峰留独处时光多温存' : '支招：多留真诚沟通与陪伴时间',
         rhythm: '支招：协调作息与固定散步夜'
       };
+      const revMood = (Array.isArray(m.children) && m.children.length > 0) ? 'birth_joy' : 'warm_anniversary';
+      const revArt = window.EventArt ? window.EventArt.renderBanner(revMood) : '';
       const html = `
+        ${revArt}
         <div class="modal-header">
           <div>
             <h3>婚后多维回访 · ${m.male.name} & ${m.female.name}</h3>
@@ -1312,6 +1365,20 @@
             <p class="item-desc">${s.headline || curW.desc}</p>
           </div>
         </div>
+        ${(s.eventLog && s.eventLog.length > 0) ? `
+          <div class="event-log-card">
+            <h2 class="section-heading" style="margin:0 0 8px;">📜 红娘风波日志（最近 ${Math.min(6, s.eventLog.length)} 条）</h2>
+            <div class="event-log-list">
+              ${s.eventLog.slice(0, 6).map(ev => `
+                <div class="event-log-row cat-${ev.category || 'general'}">
+                  <span class="event-log-tag">${ev.tag}</span>
+                  <span class="event-log-text">${ev.text}</span>
+                  <span class="event-log-date">${ev.date}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
 
         <h2 class="section-heading">门面软装升级 (${ownedDecors.length}/${decors.length})</h2>
         ${ownedDecors.length > 0 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${decors.filter(d => ownedDecors.includes(d.id)).map(d => `<span style="font-size:11px;padding:3px 8px;border-radius:99px;background:rgba(190,56,48,0.10);color:var(--accent-red);border:1px solid rgba(190,56,48,0.28);">✓ ${d.name}</span>`).join('')}</div>` : ''}
@@ -1401,7 +1468,7 @@
           `;
         })()}
 
-        <h2 class="section-heading">红娘道具铺（购入后点击任意会员头像即可使用${window.GameEngine.hasStaff('stylist_chen') ? ' · 妆造顾问85折生效中' : ''}）</h2>
+        <h2 class="section-heading" id="propShopSection">红娘道具铺（购入后点击任意会员头像即可使用${window.GameEngine.hasStaff('stylist_chen') ? ' · 妆造顾问85折生效中' : ''}）</h2>
         <div style="margin-bottom:18px;">
           ${(cfg.SHOP_PROPS || []).map((p) => {
             const owned = (s.inventory && s.inventory[p.id]) || 0;
@@ -1638,6 +1705,7 @@
             <p class="item-desc" style="margin:0 0 6px;">
               外观：${ch.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境：${wObj.name}${ch.knownWealthSub && ch.wealthSub ? '（' + ch.wealthSub + '）' : ''} · 性格：${ch.knownMainTrait && tObj ? tObj.name : '待摸底'}
             </p>
+            ${ch.hiddenIdentity ? `<div style="margin-top:6px;"><span class="identity-badge">🔍 隐藏身份：${ch.hiddenIdentity.badge}</span></div>` : ''}
             ${tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${tags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(45,120,90,0.11);color:var(--accent-jade);">${t}</span>`).join('')}</div>` : ''}
           </div>
         </div>
@@ -1694,8 +1762,7 @@
       const goShop = document.getElementById('btnGoPropShop');
       if (goShop) {
         goShop.addEventListener('click', () => {
-          this.closeModal();
-          this.setTab('manage');
+          this.goToPropShop();
         });
       }
 
@@ -1958,13 +2025,18 @@
 
     openMarriageEventModal(marriage, event) {
       window.AudioSys.play('bell');
+      const artHtml = window.EventArt ? window.EventArt.renderBanner(event) : '';
+      const headerLabel = event.isAffairCrisis
+        ? (event.isTwist ? '暖心反转来电' : '紧急情感风波')
+        : (event.requireChildren ? '育儿喜事来电' : '婚后回访来电');
       this.openModal(`
-        <h2 class="section-heading">婚后回访来电 · ${event.title}</h2>
+        ${artHtml}
+        <h2 class="section-heading">${headerLabel} · ${event.title}</h2>
         <p class="item-desc">${marriage.male.name} 与 ${marriage.female.name}（当前满意度 ${marriage.satisfaction}/100）</p>
         <p class="encounter-speech" style="margin:12px 0;">${event.desc || event.prompt || ''}</p>
         <div class="choice-stack" id="marEvChoices">
           ${event.choices.map((c, idx) => `
-            <button type="button" class="choice-option" data-midx="${idx}">
+            <button type="button" class="choice-option ${c.triggerDivorce ? 'is-danger-choice' : ''}" data-midx="${idx}">
               ${c.label}${c.cost ? '（花费 ¥' + c.cost + '）' : ''}
             </button>
           `).join('')}
@@ -1980,7 +2052,99 @@
             return;
           }
           this.closeModal();
-          this.toast(`${res.note}（当前满意度 ${res.satisfaction}）`, 'jade');
+          if (res.divorced) {
+            this.toast(`${res.note}（双方已重新归入会员档案册）`, 'warn');
+          } else {
+            this.toast(`${res.note}（当前满意度 ${res.satisfaction}）`, 'jade');
+          }
+          this.renderAll();
+        });
+      });
+    },
+
+    openHiddenIdentityModal(char, event) {
+      if (!char || !event) return;
+      window.AudioSys.play('bell');
+      const artHtml = window.EventArt ? window.EventArt.renderBanner('hidden_identity', `隐藏身份 · ${event.badge}`) : '';
+      this.openModal(`
+        ${artHtml}
+        <h2 class="section-heading">${event.title}</h2>
+        <p class="item-desc">当事人：<strong>${char.name}</strong>（${char.age}岁 · ${char.job}）</p>
+        <p class="encounter-speech" style="margin:12px 0;">${event.desc}</p>
+        <div class="choice-stack" id="hidIdChoices">
+          ${event.choices.map((c, idx) => `
+            <button type="button" class="choice-option" data-hidx="${idx}">${c.label}</button>
+          `).join('')}
+        </div>
+      `, '', { locked: true });
+
+      document.querySelectorAll('#hidIdChoices [data-hidx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.resolveHiddenIdentity(char.id, event.id, Number(btn.dataset.hidx));
+          this.closeModal();
+          if (res.ok) {
+            window.AudioSys.play('match');
+            this.toast(`🔍 【${res.badge}】${res.note}`, 'gold');
+          }
+          this.renderAll();
+        });
+      });
+    },
+
+    openBirthCelebrationModal(marriage, child, nthLabel) {
+      if (!marriage || !child) return;
+      window.AudioSys.play('match');
+      const artHtml = window.EventArt ? window.EventArt.renderBanner('birth_joy', `添丁之喜 · ${nthLabel}「${child.nickname}」`) : '';
+      this.openModal(`
+        ${artHtml}
+        <h2 class="section-heading">🎉 添丁之喜 · ${marriage.male.name} & ${marriage.female.name}</h2>
+        <p class="encounter-speech" style="margin:10px 0;">喜讯传遍临江老街！${marriage.male.name} 与 ${marriage.female.name} 平安迎来${nthLabel}${child.gender === 'm' ? '大胖小子' : '贴心小棉袄'}，乳名<strong>「${child.nickname}」</strong>，目前家里共有 ${marriage.children.length} 个宝宝！</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;">
+          <button type="button" class="btn-subtle" id="btnBirthGiftNow">🎁 当场送满月贺礼 (-¥60)</button>
+          <button type="button" class="btn-primary" id="btnBirthClose">收下喜糖</button>
+        </div>
+      `);
+      const giftBtn = document.getElementById('btnBirthGiftNow');
+      if (giftBtn) {
+        giftBtn.addEventListener('click', () => {
+          const res = window.GameEngine.sendBabyGift(marriage.id);
+          this.toast(res.msg, res.ok ? 'gold' : 'warn');
+          this.closeModal();
+          this.renderAll();
+        });
+      }
+      const closeBtn = document.getElementById('btnBirthClose');
+      if (closeBtn) closeBtn.addEventListener('click', () => this.closeModal());
+    },
+
+    openSecretEruptionModal(marriage, secret, trait) {
+      if (!marriage || !secret) return;
+      window.AudioSys.play('warn');
+      const tName = trait ? trait.name : '婚前隐瞒心事';
+      const tDesc = trait ? (trait.desc || '') : '';
+      const artHtml = window.EventArt ? window.EventArt.renderBanner('hidden_identity', `婚后心事爆雷 · ${tName}`) : '';
+      this.openModal(`
+        ${artHtml}
+        <h2 class="section-heading" style="color:var(--accent-red);">⚠ 婚后心事爆雷 · ${tName}</h2>
+        <p class="item-desc">${marriage.male.name} 与 ${marriage.female.name}（当前满意度 ${marriage.satisfaction}/100）</p>
+        <p class="encounter-speech" style="margin:12px 0;">婚前未能看茶解锁的<strong>${secret.name}</strong>隐藏心事<strong>「${tName}」</strong>（${tDesc}）在婚后柴米油盐里彻底暴露！另一方深感被蒙在鼓里，夫妻感情亮起红灯，甚至动了离婚念头。</p>
+        <div class="choice-stack" id="secEruptChoices">
+          <button type="button" class="choice-option" data-sidx="0">坦诚约谈 · 陪小两口共担风波（花费 ¥80，保住婚姻微损满意度）</button>
+          <button type="button" class="choice-option" data-sidx="1">暂时掩盖 · 劝双方先忍一忍（免费，但满意度 -18 且暗留裂痕）</button>
+          <button type="button" class="choice-option is-danger-choice" data-sidx="2">心结难解 · 协助双方体面分开（劝离婚，双方重回会员册）</button>
+        </div>
+      `, '', { locked: true });
+
+      document.querySelectorAll('#secEruptChoices [data-sidx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.resolveSecretEruption(marriage.id, secret.memberId, Number(btn.dataset.sidx));
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg || '账面资金不足', 'warn');
+            return;
+          }
+          this.closeModal();
+          this.toast(res.note, res.divorced ? 'warn' : 'jade');
           this.renderAll();
         });
       });

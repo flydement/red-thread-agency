@@ -1,0 +1,375 @@
+(function () {
+  'use strict';
+
+  const MOOD_META = {
+    affair_crisis: {
+      caption: '深夜灯影 · 情感风波',
+      badgeColor: '#b8252a',
+      bgTone: '#1b2234'
+    },
+    affair_twist: {
+      caption: '暖灯揭秘 · 虚惊一场',
+      badgeColor: '#b56e12',
+      bgTone: '#3c2519'
+    },
+    birth_joy: {
+      caption: '晨光添丁 · 喜气盈门',
+      badgeColor: '#c43b2b',
+      bgTone: '#5a211b'
+    },
+    baby_milestone: {
+      caption: '满月抓周 · 欢声笑语',
+      badgeColor: '#b83227',
+      bgTone: '#4f1e18'
+    },
+    hidden_identity: {
+      caption: '半掩旧事 · 身份反转',
+      badgeColor: '#6d3b8e',
+      bgTone: '#261c33'
+    },
+    warm_anniversary: {
+      caption: '临江烟火 · 岁月静好',
+      badgeColor: '#2d785a',
+      bgTone: '#1d3238'
+    }
+  };
+
+  function resolveMood(eventOrKey) {
+    if (typeof eventOrKey === 'string' && MOOD_META[eventOrKey]) return eventOrKey;
+    const ev = eventOrKey || {};
+    if (ev.artMood && MOOD_META[ev.artMood]) return ev.artMood;
+    if (ev.isTwist) return 'affair_twist';
+    if (ev.isAffairCrisis) return 'affair_crisis';
+    if (ev.id === 'baby_full_moon_banquet' || ev.id === 'baby_first_words') return 'baby_milestone';
+    if (ev.requireChildren) return 'birth_joy';
+    if (ev.badge || String(ev.id || '').startsWith('id_')) return 'hidden_identity';
+    return 'warm_anniversary';
+  }
+
+  function renderSVG(mood) {
+    const uid = 'ea_' + mood + '_' + Math.floor(Math.random() * 10000);
+    const grainDef = `
+      <filter id="${uid}_grain" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" result="noise"/>
+        <feColorMatrix type="saturate" values="0" in="noise" result="mono"/>
+        <feComponentTransfer in="mono" result="soft">
+          <feFuncA type="linear" slope="0.06"/>
+        </feComponentTransfer>
+        <feBlend in="SourceGraphic" in2="soft" mode="multiply"/>
+      </filter>
+    `;
+
+    if (mood === 'affair_crisis') {
+      return `
+        <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="深夜风波彩绘插画">
+          <defs>
+            ${grainDef}
+            <linearGradient id="${uid}_bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#171d2f"/>
+              <stop offset="55%" stop-color="#252c44"/>
+              <stop offset="100%" stop-color="#3a2936"/>
+            </linearGradient>
+            <radialGradient id="${uid}_lamp" cx="0.72" cy="0.32" r="0.52">
+              <stop offset="0%" stop-color="#ffd58a" stop-opacity="0.82"/>
+              <stop offset="45%" stop-color="#e3924b" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#171d2f" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="${uid}_desk" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4e362c"/>
+              <stop offset="100%" stop-color="#2c1d18"/>
+            </linearGradient>
+          </defs>
+          <g filter="url(#${uid}_grain)">
+            <rect width="480" height="220" fill="url(#${uid}_bg)"/>
+            <!-- 雨夜窗格 -->
+            <rect x="34" y="22" width="150" height="114" rx="4" fill="#101829" stroke="#535f7d" stroke-width="4"/>
+            <line x1="109" y1="22" x2="109" y2="136" stroke="#535f7d" stroke-width="3"/>
+            <line x1="34" y1="79" x2="184" y2="79" stroke="#535f7d" stroke-width="3"/>
+            <!-- 细雨斜线与远方县城微光 -->
+            <g stroke="#8fb4e8" stroke-opacity="0.35" stroke-width="1.3">
+              <line x1="56" y1="30" x2="48" y2="54"/><line x1="82" y1="36" x2="72" y2="66"/>
+              <line x1="130" y1="28" x2="122" y2="56"/><line x1="162" y1="44" x2="152" y2="74"/>
+              <line x1="66" y1="88" x2="58" y2="122"/><line x1="146" y1="90" x2="138" y2="124"/>
+            </g>
+            <circle cx="74" cy="116" r="14" fill="#f7c873" fill-opacity="0.16"/>
+            <circle cx="152" cy="112" r="10" fill="#e67e66" fill-opacity="0.16"/>
+            <!-- 暖暗台灯与光晕 -->
+            <rect width="480" height="220" fill="url(#${uid}_lamp)"/>
+            <path d="M320 42 L386 42 L402 82 L304 82 Z" fill="#e8b86d" stroke="#8a5a2c" stroke-width="2"/>
+            <rect x="349" y="82" width="8" height="62" fill="#6b4b38"/>
+            <ellipse cx="353" cy="146" rx="28" ry="7" fill="#523728"/>
+            <!-- 木桌 -->
+            <rect x="0" y="146" width="480" height="74" fill="url(#${uid}_desk)"/>
+            <line x1="0" y1="146" x2="480" y2="146" stroke="#825f4b" stroke-width="2"/>
+            <!-- 屏幕微亮手机 -->
+            <g transform="translate(214,160) rotate(-8)">
+              <rect x="0" y="0" width="56" height="32" rx="5" fill="#1e2433" stroke="#7d8da8" stroke-width="1.5"/>
+              <rect x="4" y="4" width="48" height="24" rx="3" fill="#9fd6ff" fill-opacity="0.72"/>
+              <line x1="9" y1="12" x2="36" y2="12" stroke="#1b3a5c" stroke-width="2" stroke-linecap="round"/>
+              <line x1="9" y1="19" x2="44" y2="19" stroke="#1b3a5c" stroke-width="2" stroke-linecap="round"/>
+            </g>
+            <!-- 两张电影票根 -->
+            <g transform="translate(292,166) rotate(9)">
+              <rect x="0" y="0" width="46" height="22" rx="2" fill="#f5e3c2" stroke="#b88c58" stroke-width="1"/>
+              <line x1="12" y1="6" x2="38" y2="6" stroke="#b8252a" stroke-width="1.6"/>
+              <line x1="12" y1="13" x2="32" y2="13" stroke="#8c6d4e" stroke-width="1.2"/>
+            </g>
+            <g transform="translate(306,178) rotate(-4)">
+              <rect x="0" y="0" width="46" height="22" rx="2" fill="#f9ecd3" stroke="#b88c58" stroke-width="1"/>
+              <line x1="10" y1="7" x2="36" y2="7" stroke="#b8252a" stroke-width="1.6"/>
+              <line x1="10" y1="14" x2="28" y2="14" stroke="#8c6d4e" stroke-width="1.2"/>
+            </g>
+            <!-- 微凉青瓷茶杯与轻烟 -->
+            <path d="M120 158 L154 158 L149 186 Q137 192 125 186 Z" fill="#cfdcd7" stroke="#6c807a" stroke-width="1.5"/>
+            <ellipse cx="137" cy="158" rx="17" ry="4" fill="#8b6b43"/>
+            <path d="M133 148 Q126 134 136 122 Q144 112 135 102" fill="none" stroke="#dce4f2" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    if (mood === 'affair_twist') {
+      return `
+        <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="暖灯惊喜反转彩绘插画">
+          <defs>
+            ${grainDef}
+            <linearGradient id="${uid}_bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#3c2319"/>
+              <stop offset="55%" stop-color="#6b3e26"/>
+              <stop offset="100%" stop-color="#9e6234"/>
+            </linearGradient>
+            <radialGradient id="${uid}_glow" cx="0.5" cy="0.45" r="0.55">
+              <stop offset="0%" stop-color="#ffe8a8" stop-opacity="0.78"/>
+              <stop offset="55%" stop-color="#f2a950" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="#3c2319" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g filter="url(#${uid}_grain)">
+            <rect width="480" height="220" fill="url(#${uid}_bg)"/>
+            <rect width="480" height="220" fill="url(#${uid}_glow)"/>
+            <!-- 桌面 -->
+            <rect x="0" y="144" width="480" height="76" fill="#593522"/>
+            <line x1="0" y1="144" x2="480" y2="144" stroke="#b9834e" stroke-width="2"/>
+            <!-- 红丝带礼盒 -->
+            <rect x="172" y="96" width="112" height="72" rx="6" fill="#f7e7cb" stroke="#b58148" stroke-width="2"/>
+            <rect x="166" y="84" width="124" height="20" rx="5" fill="#fbf0da" stroke="#b58148" stroke-width="2"/>
+            <rect x="220" y="84" width="16" height="84" fill="#c83232"/>
+            <rect x="172" y="124" width="112" height="14" fill="#c83232"/>
+            <path d="M228 84 C206 58, 188 78, 224 84 C246 58, 266 78, 232 84" fill="#d93f3f" stroke="#8f1e1e" stroke-width="1.5"/>
+            <!-- 手写信封 -->
+            <g transform="translate(310,136) rotate(-7)">
+              <rect x="0" y="0" width="84" height="52" rx="4" fill="#fff6e6" stroke="#c2955e" stroke-width="1.6"/>
+              <path d="M2 4 L42 30 L82 4" fill="none" stroke="#c2955e" stroke-width="1.5"/>
+              <circle cx="42" cy="28" r="6" fill="#c83232"/>
+            </g>
+            <!-- 飘散桂花与微光 -->
+            <g fill="#ffe699" fill-opacity="0.85">
+              <circle cx="96" cy="54" r="3.5"/><circle cx="122" cy="82" r="2.5"/><circle cx="364" cy="56" r="4"/>
+              <circle cx="394" cy="90" r="2.8"/><circle cx="144" cy="40" r="2.2"/><circle cx="328" cy="42" r="2.6"/>
+            </g>
+          </g>
+        </svg>
+      `;
+    }
+
+    if (mood === 'birth_joy') {
+      return `
+        <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="添丁之喜彩绘插画">
+          <defs>
+            ${grainDef}
+            <linearGradient id="${uid}_bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f7d3a8"/>
+              <stop offset="50%" stop-color="#f2a988"/>
+              <stop offset="100%" stop-color="#c95b48"/>
+            </linearGradient>
+            <radialGradient id="${uid}_sun" cx="0.24" cy="0.22" r="0.52">
+              <stop offset="0%" stop-color="#fff8dc" stop-opacity="0.92"/>
+              <stop offset="60%" stop-color="#ffd599" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#f2a988" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g filter="url(#${uid}_grain)">
+            <rect width="480" height="220" fill="url(#${uid}_bg)"/>
+            <rect width="480" height="220" fill="url(#${uid}_sun)"/>
+            <!-- 柔和祥云 -->
+            <path d="M40 58 Q62 42 86 56 Q104 44 126 58 Q112 72 82 70 Q56 72 40 58 Z" fill="#fff6e8" fill-opacity="0.55"/>
+            <path d="M350 48 Q372 34 396 46 Q418 36 438 50 Q422 64 392 62 Q364 64 350 48 Z" fill="#fff6e8" fill-opacity="0.5"/>
+            <!-- 竹编小摇篮与暖红喜被 -->
+            <path d="M138 148 Q240 206 342 148" fill="none" stroke="#7d4a2a" stroke-width="7" stroke-linecap="round"/>
+            <path d="M150 116 L330 116 L312 162 Q240 184 168 162 Z" fill="#d99d5b" stroke="#855029" stroke-width="2.5"/>
+            <path d="M168 118 Q240 88 312 118 L302 152 Q240 172 178 152 Z" fill="#d94436" stroke="#962219" stroke-width="2"/>
+            <!-- 宝宝甜睡小脸与金线帽檐 -->
+            <circle cx="240" cy="112" r="24" fill="#ffe2c8" stroke="#c48c6a" stroke-width="1.5"/>
+            <path d="M216 108 Q240 84 264 108" fill="#e6b045" stroke="#a67218" stroke-width="1.5"/>
+            <path d="M230 114 Q234 118 238 114" fill="none" stroke="#6e4532" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M244 114 Q248 118 252 114" fill="none" stroke="#6e4532" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="226" cy="120" r="3.5" fill="#f08c84" fill-opacity="0.55"/>
+            <circle cx="254" cy="120" r="3.5" fill="#f08c84" fill-opacity="0.55"/>
+            <path d="M236 123 Q240 127 244 123" fill="none" stroke="#a8483c" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- 一篮红鸡蛋 -->
+            <g transform="translate(362,138)">
+              <ellipse cx="26" cy="24" rx="12" ry="15" fill="#c82829" stroke="#7d1515" stroke-width="1.2"/>
+              <ellipse cx="44" cy="22" rx="12" ry="15" fill="#d9382e" stroke="#7d1515" stroke-width="1.2"/>
+              <ellipse cx="35" cy="16" rx="11" ry="14" fill="#e64a35" stroke="#7d1515" stroke-width="1.2"/>
+              <path d="M8 28 L64 28 L56 48 L16 48 Z" fill="#b87e42" stroke="#73481e" stroke-width="1.8"/>
+            </g>
+            <!-- 金星喜气点缀 -->
+            <g fill="#fff5cc">
+              <circle cx="116" cy="96" r="3"/><circle cx="356" cy="86" r="3.5"/><circle cx="288" cy="64" r="2.5"/>
+            </g>
+          </g>
+        </svg>
+      `;
+    }
+
+    if (mood === 'baby_milestone') {
+      return `
+        <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="满月抓周彩绘插画">
+          <defs>
+            ${grainDef}
+            <linearGradient id="${uid}_bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#8c1d18"/>
+              <stop offset="55%" stop-color="#b82921"/>
+              <stop offset="100%" stop-color="#d94f30"/>
+            </linearGradient>
+          </defs>
+          <g filter="url(#${uid}_grain)">
+            <rect width="480" height="220" fill="url(#${uid}_bg)"/>
+            <!-- 描金喜绸边框 -->
+            <rect x="14" y="14" width="452" height="192" rx="10" fill="none" stroke="#f5d076" stroke-width="2.5" stroke-dasharray="8 4"/>
+            <!-- 抓周红锦圆台 -->
+            <ellipse cx="240" cy="154" rx="176" ry="44" fill="#f7e7c4" stroke="#d9a54c" stroke-width="3"/>
+            <!-- 小拨浪鼓 -->
+            <g transform="translate(118,108) rotate(-18)">
+              <rect x="16" y="34" width="7" height="44" rx="3" fill="#8f5428"/>
+              <circle cx="20" cy="20" r="20" fill="#f2c45a" stroke="#a6681c" stroke-width="2.5"/>
+              <circle cx="20" cy="20" r="12" fill="#d9362b"/>
+              <line x1="0" y1="20" x2="-10" y2="30" stroke="#7d4a22" stroke-width="1.5"/>
+              <circle cx="-10" cy="30" r="4" fill="#c82829"/>
+              <line x1="40" y1="20" x2="50" y2="30" stroke="#7d4a22" stroke-width="1.5"/>
+              <circle cx="50" cy="30" r="4" fill="#c82829"/>
+            </g>
+            <!-- 木算盘 -->
+            <g transform="translate(194,118)">
+              <rect x="0" y="0" width="92" height="52" rx="4" fill="#6e3f21" stroke="#3d200e" stroke-width="2.5"/>
+              <rect x="6" y="6" width="80" height="40" fill="#f5e6c8"/>
+              <line x1="6" y1="20" x2="86" y2="20" stroke="#6e3f21" stroke-width="3"/>
+              <g fill="#b86b2b">
+                <circle cx="22" cy="13" r="4.5"/><circle cx="42" cy="13" r="4.5"/><circle cx="62" cy="13" r="4.5"/>
+                <circle cx="22" cy="30" r="4.5"/><circle cx="22" cy="39" r="4.5"/>
+                <circle cx="42" cy="30" r="4.5"/><circle cx="62" cy="39" r="4.5"/>
+              </g>
+            </g>
+            <!-- 毛笔与书卷 -->
+            <g transform="translate(310,112) rotate(12)">
+              <rect x="0" y="24" width="74" height="9" rx="4" fill="#c79554" stroke="#754c1e" stroke-width="1.5"/>
+              <path d="M74 24 Q92 28.5 74 33 Z" fill="#2b2422"/>
+            </g>
+            <!-- 顶部双喜灯笼 -->
+            <circle cx="88" cy="52" r="18" fill="#f2b84b" stroke="#8c1d18" stroke-width="2"/>
+            <circle cx="392" cy="52" r="18" fill="#f2b84b" stroke="#8c1d18" stroke-width="2"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    if (mood === 'hidden_identity') {
+      return `
+        <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="隐藏身份反转彩绘插画">
+          <defs>
+            ${grainDef}
+            <linearGradient id="${uid}_bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#221933"/>
+              <stop offset="55%" stop-color="#3c2a54"/>
+              <stop offset="100%" stop-color="#5c3b5c"/>
+            </linearGradient>
+            <linearGradient id="${uid}_beam" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffe79e" stop-opacity="0.72"/>
+              <stop offset="100%" stop-color="#ffe79e" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <g filter="url(#${uid}_grain)">
+            <rect width="480" height="220" fill="url(#${uid}_bg)"/>
+            <!-- 半掩木门透出的金色光线 -->
+            <polygon points="154,18 228,18 358,220 120,220" fill="url(#${uid}_beam)"/>
+            <rect x="52" y="18" width="104" height="202" fill="#3a261e" stroke="#6e4b3a" stroke-width="3"/>
+            <circle cx="140" cy="122" r="5" fill="#e6b85c"/>
+            <!-- 房产红本与奖状/老相册剪影 -->
+            <g transform="translate(232,96) rotate(-6)">
+              <rect x="0" y="0" width="68" height="90" rx="5" fill="#a82428" stroke="#f0c869" stroke-width="2"/>
+              <circle cx="34" cy="34" r="12" fill="none" stroke="#f0c869" stroke-width="2"/>
+              <line x1="16" y1="62" x2="52" y2="62" stroke="#f0c869" stroke-width="2"/>
+              <line x1="22" y1="72" x2="46" y2="72" stroke="#f0c869" stroke-width="1.5"/>
+            </g>
+            <g transform="translate(316,112) rotate(8)">
+              <rect x="0" y="0" width="88" height="64" rx="4" fill="#f7ebd2" stroke="#b8925a" stroke-width="2"/>
+              <rect x="10" y="10" width="32" height="36" fill="#7a6855" fill-opacity="0.45"/>
+              <line x1="48" y1="18" x2="78" y2="18" stroke="#8c6d4e" stroke-width="2"/>
+              <line x1="48" y1="28" x2="74" y2="28" stroke="#8c6d4e" stroke-width="1.6"/>
+              <line x1="48" y1="38" x2="70" y2="38" stroke="#8c6d4e" stroke-width="1.6"/>
+            </g>
+            <!-- 星光点缀 -->
+            <g fill="#ffe89c">
+              <circle cx="204" cy="56" r="3"/><circle cx="288" cy="48" r="2.5"/><circle cx="404" cy="64" r="3.2"/>
+            </g>
+          </g>
+        </svg>
+      `;
+    }
+
+    // warm_anniversary (default)
+    return `
+      <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="临江恩爱日常彩绘插画">
+        <defs>
+          ${grainDef}
+          <linearGradient id="${uid}_bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#223548"/>
+            <stop offset="55%" stop-color="#5a5368"/>
+            <stop offset="100%" stop-color="#d68b67"/>
+          </linearGradient>
+        </defs>
+        <g filter="url(#${uid}_grain)">
+          <rect width="480" height="220" fill="url(#${uid}_bg)"/>
+          <!-- 远山与江面晚霞倒影 -->
+          <path d="M0 132 Q95 96 196 124 Q310 92 480 128 L480 150 L0 150 Z" fill="#3a4559" fill-opacity="0.72"/>
+          <rect x="0" y="148" width="480" height="72" fill="#2c4454"/>
+          <g stroke="#f7be7c" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round">
+            <line x1="88" y1="166" x2="156" y2="166"/><line x1="210" y1="176" x2="296" y2="176"/>
+            <line x1="330" y1="164" x2="404" y2="164"/><line x1="140" y1="192" x2="220" y2="192"/>
+          </g>
+          <!-- 两盏临江红灯笼 -->
+          <line x1="112" y1="0" x2="112" y2="38" stroke="#f5d076" stroke-width="2"/>
+          <ellipse cx="112" cy="58" rx="22" ry="26" fill="#d4362c" stroke="#f5d076" stroke-width="2"/>
+          <line x1="368" y1="0" x2="368" y2="32" stroke="#f5d076" stroke-width="2"/>
+          <ellipse cx="368" cy="52" rx="20" ry="24" fill="#d4362c" stroke="#f5d076" stroke-width="2"/>
+          <!-- 两碗热气桂花糖水 -->
+          <g transform="translate(158,154)">
+            <path d="M0 16 L66 16 Q58 46 33 46 Q8 46 0 16 Z" fill="#f5ede0" stroke="#7d644d" stroke-width="2"/>
+            <ellipse cx="33" cy="16" rx="33" ry="6" fill="#e6b05c"/>
+            <path d="M24 6 Q18 -6 28 -16" fill="none" stroke="#fff2d6" stroke-opacity="0.65" stroke-width="2" stroke-linecap="round"/>
+          </g>
+          <g transform="translate(256,154)">
+            <path d="M0 16 L66 16 Q58 46 33 46 Q8 46 0 16 Z" fill="#f5ede0" stroke="#7d644d" stroke-width="2"/>
+            <ellipse cx="33" cy="16" rx="33" ry="6" fill="#e6b05c"/>
+            <path d="M38 6 Q44 -6 34 -16" fill="none" stroke="#fff2d6" stroke-opacity="0.65" stroke-width="2" stroke-linecap="round"/>
+          </g>
+        </g>
+      </svg>
+    `;
+  }
+
+  window.EventArt = {
+    resolveMood,
+    renderBanner(eventOrKey, customCaption = '') {
+      const mood = resolveMood(eventOrKey);
+      const meta = MOOD_META[mood] || MOOD_META.warm_anniversary;
+      const cap = customCaption || meta.caption;
+      return `
+        <div class="event-art-frame mood-${mood}">
+          <div class="event-art-canvas">${renderSVG(mood)}</div>
+          <span class="event-art-badge" style="background:${meta.badgeColor};">${cap}</span>
+        </div>
+      `;
+    }
+  };
+})();

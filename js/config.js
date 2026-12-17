@@ -926,6 +926,144 @@ window.GAME_CONFIG = {
         { label: '帮忙联系老茶馆预留当年那张靠窗位并附赠桂花糕', cost: 65, satDelta: 13, warmUp: true, note: '坐在老位置重温初见心动，两人感动得给事务所送来一面锦旗！' },
         { label: '鼓励他们拍张今昔对比合影留念', cost: 0, satDelta: 8, note: '照片发到街坊群里收获满满点赞，甜蜜感直线回升。' }
       ]
+    },
+    {
+      id: 'affair_midnight_chat',
+      title: '深夜暧昧消息截图风波',
+      isAffairCrisis: true,
+      desc: '半夜手机屏幕接连亮起，备注为「老同学」的联系人发来数条越界问候。配偶截了图气得浑身发抖，连夜打电话向红娘哭诉。',
+      choices: [
+        { label: '私下约齐双方查明真相，当面删联立规矩（-¥80）', cost: 80, satDelta: 8, conscienceDelta: 3, warmUp: true, affairOutcome: 'mediated', note: '把话说透并当面断了越界联系，当事人红着脸认错，危机总算稳住。' },
+        { label: '先帮着打圆场压下闲话，私下叮嘱赶紧收心', cost: 0, satDelta: 3, discreetDelta: 2, conscienceDelta: -2, affairOutcome: 'hushed', note: '表面风平浪静没传进街坊耳朵，但对方心里仍留了一根刺。' },
+        { label: '底线已破难再将就，建议冷静体面分开（劝离婚）', cost: 0, satDelta: 0, conscienceDelta: 2, triggerDivorce: true, affairOutcome: 'divorced', note: '你尊重当事人的底线与尊严，协助双方好聚好散体面办妥了手续。' }
+      ]
+    },
+    {
+      id: 'affair_business_receipts',
+      title: '邻县出差多出的两张票根',
+      isAffairCrisis: true,
+      desc: '整理换季外套时，口袋里掉出两张邻县电影院与情侣套餐票根，日期恰好对上对方说「加班手机没电」的那天晚上。',
+      choices: [
+        { label: '出面做中间人核实来龙去脉并促膝深谈（-¥60）', cost: 60, satDelta: 7, conscienceDelta: 3, warmUp: true, affairOutcome: 'mediated', note: '一番对质与推心置腹后，犯错一方彻底断念并交出工资卡表决心。' },
+        { label: '劝发现一方先别闹大，给彼此留点体面慢慢观察', cost: 0, satDelta: 1, discreetDelta: 1, conscienceDelta: -1, affairOutcome: 'hushed', note: '暂且按下了火气，但家里好几天都闷着低气压。' },
+        { label: '欺瞒比争吵更伤人，支持对方体面止损离婚', cost: 0, satDelta: 0, conscienceDelta: 2, triggerDivorce: true, affairOutcome: 'divorced', note: '与其在猜忌里内耗，不如体面分开重新开始。' }
+      ]
+    },
+    {
+      id: 'affair_nightmarket_gossip',
+      title: '夜市烧烤摊撞见熟人流言',
+      isAffairCrisis: true,
+      desc: '热心街坊深夜去滨江夜市吃串，撞见夫妻中一方与异性并肩说笑甚欢，第二天风言风语传遍了整条老街。',
+      choices: [
+        { label: '登门把当事人和老街坊都约清，当面澄清划界限（-¥50）', cost: 50, satDelta: 9, reliableDelta: 2, conscienceDelta: 2, warmUp: true, affairOutcome: 'mediated', note: '误会与分寸一并说清，小两口重拾信任，老街坊也不再乱嚼舌根。' },
+        { label: '托茶馆熟人帮忙压一压县城闲话，少提此事', cost: 20, satDelta: 2, discreetDelta: 3, affairOutcome: 'hushed', note: '流言很快平息下来，小两口决定关起门来自己消化。' },
+        { label: '屡劝不听情分已尽，协助体面分开', cost: 0, satDelta: 0, conscienceDelta: 1, triggerDivorce: true, affairOutcome: 'divorced', note: '两人平和签字散伙，回头各自重回事务所寻找更合适的人。' }
+      ]
+    },
+    {
+      id: 'affair_coworker_rides',
+      title: '同事频繁顺路接送生嫌隙',
+      isAffairCrisis: true,
+      desc: '单位新同事连续两周下班「顺路」接送，小区门口碰见几次后，夫妻俩从阴阳怪气升级到了分房冷战。',
+      choices: [
+        { label: '邀小两口喝茶调解，约定以后聚会都带上伴侣（-¥40）', cost: 40, satDelta: 10, conscienceDelta: 2, warmUp: true, affairOutcome: 'mediated', note: '把社交圈大方敞亮给伴侣看，猜疑瞬间烟消云散！' },
+        { label: '私下劝吃醋一方大度些，别把同事关系想歪', cost: 0, satDelta: -3, affairOutcome: 'hushed', note: '对方嘴上答应了，心里却觉得连红娘都在偏袒。' },
+        { label: '长期缺乏边界感太消耗，建议冷静考虑分开', cost: 0, satDelta: 0, conscienceDelta: 1, triggerDivorce: true, affairOutcome: 'divorced', note: '双方商量后决定和平离婚，各自重新出发。' }
+      ]
+    },
+    {
+      id: 'affair_twist_surprise',
+      title: '虚惊一场：深夜外出竟是暗中攒惊喜',
+      isAffairCrisis: true,
+      isTwist: true,
+      desc: '连着一星期早出晚归、回家还总背着人回消息，配偶急得红着眼眶来找红娘求助。你帮忙一打听，原来TA是偷偷去邻街打零工攒钱，想给伴侣买心仪已久的礼物补家用！',
+      choices: [
+        { label: '顺水推舟帮着揭开温暖真相，附赠一束鲜花助兴（-¥40）', cost: 40, satDelta: 15, conscienceDelta: 3, prestigeDelta: 2, warmUp: true, affairOutcome: 'mediated', note: '误会解除瞬间抱头痛哭又破涕为笑，甜翻了整条巷子！' },
+        { label: '笑着把实情告诉对方，提醒以后再好的惊喜也别瞒着让人悬心', cost: 0, satDelta: 11, conscienceDelta: 2, warmUp: true, affairOutcome: 'mediated', note: '一场大乌龙反倒把两人的心贴得更紧了。' },
+        { label: '把两人拉到事务所喝杯桂花茶好好聊聊透明沟通', cost: 0, satDelta: 8, reliableDelta: 1, affairOutcome: 'mediated', note: '小两口相视一笑，约好以后家里大事小事都坦诚商量。' }
+      ]
+    },
+    {
+      id: 'inlaw_cooking_clash',
+      title: '婆媳做饭口味大作战',
+      artMood: 'warm_anniversary',
+      desc: '婆婆偏爱重油咸香的家乡炖菜，年轻小辈却习惯少油清淡的减脂餐，餐桌上为了多放一勺盐闹得面红耳赤。',
+      choices: [
+        { label: '出主意「一荤一素分锅做，周末轮流掌勺」并送套分格餐盘（-¥45）', cost: 45, satDelta: 10, conscienceDelta: 1, warmUp: true, note: '各吃各的顺口又热闹，婆媳俩反而互相夸起对方的手艺！' },
+        { label: '劝小辈顺着老人多忍让两口', cost: 0, satDelta: 2, note: '餐桌表面和气了，但心里难免还有点憋屈。' }
+      ]
+    },
+    {
+      id: 'relative_loan_dilemma',
+      title: '老家盖房与亲戚借钱风波',
+      artMood: 'affair_crisis',
+      desc: '老家远房亲戚盖新房差三万块钱，开口找小两口周转。一方顾念亲情想立刻转钱，另一方担心有去无回伤了小家积蓄。',
+      choices: [
+        { label: '教他们定下「量力借一小笔+正规写借条」的体面边界', cost: 0, satDelta: 9, reliableDelta: 2, warmUp: true, note: '既保全了亲戚脸面又守住了小家底线，两人都服气！' },
+        { label: '劝他们婉拒借钱，先把自家房贷和应急金捂紧', cost: 0, satDelta: 5, note: '虽得罪了半个远亲，但小两口心里踏实多了。' },
+        { label: '鼓励咬牙全借出去攒人情', cost: 0, satDelta: -5, note: '钱转出去当晚两人就因为手头紧拌了嘴。' }
+      ]
+    },
+    {
+      id: 'weekend_hustle_stall',
+      title: '两人合伙摆个周末小摊',
+      artMood: 'affair_twist',
+      desc: '小两口商量周末傍晚去江滨广场摆摊卖手作柠檬茶和烤肠，既能补贴家用又想试试夫妻档的默契。',
+      choices: [
+        { label: '红娘帮忙在街坊群里转发吆喝捧场（-¥30）', cost: 30, satDelta: 12, prestigeDelta: 2, warmUp: true, note: '头一晚就卖断货净赚四百多，小两口数着零钱乐开了花！' },
+        { label: '提醒他们别熬太晚，当成周末约会体验就好', cost: 0, satDelta: 7, note: '没太累着，收摊后还顺路吹了江风吃夜宵。' }
+      ]
+    },
+    {
+      id: 'national_day_visit',
+      title: '国庆自驾回娘家还是婆家',
+      artMood: 'warm_anniversary',
+      desc: '七天长假将至，两边老人都早早杀鸡备菜盼着团聚，小两口在客厅拿着日历为先回哪家争执不下。',
+      choices: [
+        { label: '排好「前三天婆家、后三天娘家，顺道带特产」双赢行程', cost: 40, satDelta: 11, reliableDelta: 1, warmUp: true, note: '两头老人都眉开眼笑，小两口路上还拍了一堆风景照！' },
+        { label: '提议今年把两边老人一起接到县城聚顿团圆饭', cost: 60, satDelta: 13, conscienceDelta: 2, warmUp: true, note: '一大家子热热闹闹围坐一桌，成了老街佳话！' }
+      ]
+    },
+    {
+      id: 'sudden_layoff_test',
+      title: '一方突然遭遇行业裁员',
+      artMood: 'affair_crisis',
+      desc: '厂里/公司突发裁员，其中一方拿着补偿金失魂落魄回到家，既焦虑断供又怕在伴侣面前抬不起头。',
+      choices: [
+        { label: '帮忙牵线县城熟人打听靠谱岗位并宽慰伴侣共度难关（-¥50）', cost: 50, satDelta: 13, conscienceDelta: 3, reliableDelta: 2, warmUp: true, note: '患难见真情！伴侣一句「有我在别怕」让感情瞬间升华！' },
+        { label: '建议先喘口气休息半月，一起盘点家庭备用金', cost: 0, satDelta: 7, note: '把账算清楚后焦虑消了一大半，决定慢慢找合适工作。' }
+      ]
+    },
+    {
+      id: 'midnight_vet_run',
+      title: '家里毛孩子半夜生病跑诊所',
+      artMood: 'affair_twist',
+      desc: '养的小橘猫/小土狗半夜突然呕吐发蔫，一方急得直掉眼泪要立刻送急诊，另一方睡眼惺忪嘟囔着诊所太贵。',
+      choices: [
+        { label: '连夜帮忙联系县城值班兽医站并垫付挂号费（-¥60）', cost: 60, satDelta: 12, conscienceDelta: 2, warmUp: true, note: '天亮时毛孩子活蹦乱跳了，两人并肩吃着早点笑出了泪花！' },
+        { label: '安抚双方先冷静按急救指南照看，天一亮就去复查', cost: 0, satDelta: 6, note: '虚惊一场后两人互相道了歉，感情更默契。' }
+      ]
+    },
+    {
+      id: 'new_neighbor_noise',
+      title: '老街新租客深夜吵闹起摩擦',
+      artMood: 'warm_anniversary',
+      desc: '楼上新搬来爱熬夜打游戏的年轻租客，半夜脚步声吵得小两口睡不好，两人商量是上门理论还是直接找物业。',
+      choices: [
+        { label: '提议拎袋水果笑着上门沟通，远亲不如近邻（-¥25）', cost: 25, satDelta: 9, discreetDelta: 1, warmUp: true, note: '新邻居不好意思地连忙铺上隔音垫，两家还成了饭搭子！' },
+        { label: '建议先找社区物业出面协调，免得伤和气', cost: 0, satDelta: 5, note: '物业沟通后安静了不少，小两口终于睡了个安稳觉。' }
+      ]
+    },
+    {
+      id: 'silver_square_dance',
+      title: '银发夫妻广场舞C位与体检互伴',
+      requireSenior: true,
+      artMood: 'warm_anniversary',
+      desc: '两位长辈婚后越活越年轻，一个热衷在江滨广场领舞交际，一个惦记着按时去县医院做秋季体检，互相拌着嘴却又处处挂念。',
+      choices: [
+        { label: '帮老两口预约县医院双人体检套餐，下午一起去听评书（-¥70）', cost: 70, satDelta: 14, conscienceDelta: 3, warmUp: true, note: '老两口牵着手去体检又牵着手逛茶馆，羡煞一众老街坊！' },
+        { label: '打趣劝老伴「陪跳两曲再陪去体检，两全其美」', cost: 0, satDelta: 9, note: '两位长辈笑得合不拢嘴，夕阳红日子过得有滋有味。' }
+      ]
     }
   ],
 
@@ -2468,6 +2606,70 @@ window.GAME_CONFIG = {
     savings: ['攒有首付', '略有存款', '无债月光', '背有房贷', '手里紧巴']
   },
 
+  // 隐藏身份反转事件（喝茶深聊 / 约会 / 回访触发）
+  HIDDEN_IDENTITY_EVENTS: [
+    {
+      id: 'id_demolition_landlord',
+      badge: '低调拆迁房东',
+      title: '隐藏身份揭晓：老街拆迁房幕后房东',
+      desc: '平时衣着朴素、点菜都看特价区的TA，深聊之下才不好意思地说出实情——家里老街旧改分了三套沿街门面房，只是怕遇到图钱的人一直没往外说。',
+      choices: [
+        { label: '替TA严守家底秘密，专挑真心踏实的良缘匹配', trustDelta: 12, discreetDelta: 3, wealthBoost: 1, charmTag: '低调房东', note: 'TA松了一大口气，对你信任倍增，家境底气档次提升！' },
+        { label: '建议适当透点底气，能筛出更匹配的生活圈', trustDelta: 6, prestigeDelta: 2, wealthBoost: 1, charmTag: '低调房东', note: '实打实的家底让牵线底气足了不少。' }
+      ]
+    },
+    {
+      id: 'id_past_business_debt',
+      badge: '坦诚还债人',
+      title: '隐藏身份揭晓：早年创业留下的小额负债',
+      desc: '喝到第三杯茶，TA低声坦白早年和亲戚合伙开小作坊赔过一笔钱，如今踏实打工已经还掉七成，纠结相亲时要不要先如实相告。',
+      choices: [
+        { label: '鼓励坦诚交代并展示还款记录，真心人看重的是担当', trustDelta: 14, conscienceDelta: 3, patienceDelta: 10, note: '卸下心头大石的TA眼眶泛红，直说遇到靠谱红娘太难得！' },
+        { label: '帮TA整理收支计划，先稳步清债再谈高攀对象', trustDelta: 8, reliableDelta: 2, note: '务实的建议让TA踏实了不少，对红娘格外服气。' }
+      ]
+    },
+    {
+      id: 'id_provincial_expert',
+      badge: '省城归乡大拿',
+      title: '隐藏身份揭晓：省城三甲/大厂退隐骨干',
+      desc: '原以为只是县城普通上班族，聊起旧事才发现TA曾在省城顶尖医院/科技大厂独当一面，为了陪伴父母慢生活才低调返乡定居。',
+      choices: [
+        { label: '尊重TA的低调节奏，精准匹配谈吐契合的知音', trustDelta: 11, prestigeDelta: 3, charmTag: '深藏不露', note: '这份眼界与涵养令红线事务所的档次也跟着水涨船高！' },
+        { label: '请TA偶尔在联谊沙龙分享见闻，顺势扩大良缘圈', trustDelta: 7, prestigeDelta: 4, charmTag: '深藏不露', note: '街坊听闻事务所卧虎藏龙，口碑排面大涨！' }
+      ]
+    },
+    {
+      id: 'id_quiet_philanthropist',
+      badge: '匿名行善人',
+      title: '隐藏身份揭晓：十年匿名资助乡下小学的暖心人',
+      desc: '别人以为TA平时省吃俭用是抠门，你偶然看到夹在户口本里的助学汇款单，才知TA十年来一直悄悄资助邻乡山村小学与照料病母。',
+      choices: [
+        { label: '悄悄把汇款单折好替TA保密，发自内心敬佩这份善良', trustDelta: 15, conscienceDelta: 4, reliableDelta: 2, charmTag: '心怀大爱', note: '遇到懂自己的人，TA对红娘敞开了全部心扉！' },
+        { label: '在合适的时候向有缘人轻描淡写提一句TA的仁厚人品', trustDelta: 10, conscienceDelta: 3, charmTag: '心怀大爱', note: '真正的好人品成了最动人的加分项！' }
+      ]
+    },
+    {
+      id: 'id_ex_is_cousin',
+      badge: '县城熟人圈',
+      title: '隐藏身份揭晓：前任竟是本店熟客的表亲',
+      desc: '聊起老家村口和中学往事，两人一核对竟哭笑不得——TA几年前分手的前任，正是事务所里另一位熟客的表亲，临江县果然小得抬头不见低头见！',
+      choices: [
+        { label: '笑着打圆场承诺绝对保密，牵线时避开尴尬亲戚圈', trustDelta: 9, discreetDelta: 3, patienceDelta: 8, note: '你的专业嘴严让TA彻底放下尴尬，安心继续寻缘。' },
+        { label: '借机摸清TA上一段感情的真实雷区，精准避坑', trustDelta: 7, reliableDelta: 2, note: '摸透了前车之鉴，接下来牵线少走一大段弯路！' }
+      ]
+    },
+    {
+      id: 'id_nightlife_reformed',
+      badge: '重启新生活',
+      title: '隐藏身份揭晓：早年夜场旧事被老乡认出',
+      desc: 'TA多年前为还家债曾在夜场打拼，如今早已上岸踏实工作，却在街角被多嘴老乡认出，急得差点想退会躲起来。',
+      choices: [
+        { label: '坚定替TA护住隐私并当面撑腰：「过去凭本事扛家，不丢人！」', trustDelta: 16, conscienceDelta: 4, discreetDelta: 3, patienceDelta: 14, note: '一句话暖透心底，TA擦干眼泪坚定留了下来，口碑良心双双暴涨！' },
+        { label: '帮TA挑选开明包容的对象，提前做好心理铺垫', trustDelta: 10, reliableDelta: 2, conscienceDelta: 2, note: '稳妥周到的安排让TA重新燃起了对新生活的信心。' }
+      ]
+    }
+  ],
+
   // 全成就图鉴（用于红娘生涯数据总览与进度条）
   ACHIEVEMENT_CATALOG: [
     { id: 'first_deal', title: '开张第一挂鞭炮', desc: '促成开业以来的第一桩姻缘' },
@@ -2486,6 +2688,8 @@ window.GAME_CONFIG = {
     { id: 'dream_team', title: '红线梦之队', desc: '同时聘用 4 位及以上专业助手' },
     { id: 'fair_refund', title: '体面退费良商', desc: '累计完成 2 次及以上全额体面退费' },
     { id: 'county_knowitall', title: '百事通掌柜', desc: '累计摸清 6 位及以上会员的深层秘密或熟人档案' },
-    { id: 'hall_of_fame', title: '县城红娘名人堂', desc: '累计促成 10 对佳偶或县城总口碑达到 420' }
+    { id: 'hall_of_fame', title: '县城红娘名人堂', desc: '累计促成 10 对佳偶或县城总口碑达到 420' },
+    { id: 'truth_keeper', title: '真相守门人', desc: '累计见证并妥善处理 2 起及以上会员隐藏身份反转事件' },
+    { id: 'crisis_defuser', title: '危机拆弹手', desc: '累计成功调解或化解 2 起及以上婚外情/出轨流言风波' }
   ]
 };

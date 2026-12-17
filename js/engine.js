@@ -114,6 +114,10 @@
           revisitCount: 0,
           matchStreak: 0,
           bestStreak: 0,
+          affairsResolved: 0,
+          identitiesRevealed: 0,
+          secretCrises: 0,
+          intelSweeps: 0,
           refunds: 0,
           fullRefunds: 0,
           refundAmount: 0,
@@ -128,6 +132,7 @@
         weather: 'sunny',
         decorUpgrades: [],
         pausedOrders: false,
+        eventLog: [],
         inventory: {},
         archivedStats: {
           count: 0,
@@ -206,6 +211,7 @@
                   ch.hiddenTrait = 'secretly_insecure';
                 }
                 ch.starred = Boolean(ch.starred);
+                if (ch.hiddenIdentity === undefined) ch.hiddenIdentity = null;
                 window.PortraitEngine.resolveLook(ch);
               }
             });
@@ -249,6 +255,11 @@
             parsed.stats.revisitCount = parsed.stats.revisitCount || 0;
             parsed.stats.matchStreak = parsed.stats.matchStreak || 0;
             parsed.stats.bestStreak = Math.max(parsed.stats.bestStreak || 0, parsed.stats.matchStreak || 0);
+            parsed.stats.affairsResolved = parsed.stats.affairsResolved || 0;
+            parsed.stats.identitiesRevealed = parsed.stats.identitiesRevealed || 0;
+            parsed.stats.secretCrises = parsed.stats.secretCrises || 0;
+            parsed.stats.intelSweeps = parsed.stats.intelSweeps || 0;
+            parsed.eventLog = Array.isArray(parsed.eventLog) ? parsed.eventLog : [];
             if (Array.isArray(parsed.members)) {
               parsed.members.forEach((m) => { if (m) m.starred = Boolean(m.starred); });
             }
@@ -262,6 +273,7 @@
               if (!m.revisitBoosts) m.revisitBoosts = {};
               if (m.lastRevisit === undefined) m.lastRevisit = null;
               if (!Array.isArray(m.children)) m.children = [];
+                if (!Array.isArray(m.unrevealedSecrets)) m.unrevealedSecrets = [];
               if (m.male && typeof m.male.marriageCount !== 'number') {
                 m.male.marriageCount = (m.male.divorcedReturn || m.male.marital === '离异' || m.male.marital === '丧偶') ? 2 : 1;
               }
@@ -919,18 +931,26 @@
         }
       }
 
-      // 婚后夫妻每周概率触发生活事件（有娃家庭优先触发育儿与满月/抓周事件）
-      if (s.marriages.length > 0 && Math.random() < 0.52) {
+      // 婚后夫妻每周概率触发生活事件（育儿 / 婚外情流言风波 / 恩爱日常）
+      if (s.marriages.length > 0 && Math.random() < 0.54) {
         const targetM = pick(s.marriages);
         const hasKids = Array.isArray(targetM.children) && targetM.children.length > 0;
         const allEvs = window.GAME_CONFIG.MARRIAGE_EVENTS || [];
         const kidEvs = allEvs.filter(e => e.requireChildren);
-        const generalEvs = allEvs.filter(e => !e.requireChildren);
+        const affairEvs = allEvs.filter(e => e.isAffairCrisis);
+        const twistEvs = affairEvs.filter(e => e.isTwist);
+        const isSeniorCouple = Math.max(targetM.male?.age || 0, targetM.female?.age || 0) >= 45;
+        const generalEvs = allEvs.filter(e => !e.requireChildren && !e.isAffairCrisis && (!e.requireSenior || isSeniorCouple));
+        const sat = targetM.satisfaction || 60;
+        const affairRisk = targetM.forced ? 0.36 : (sat <= 52 ? 0.32 : (sat <= 68 ? 0.16 : 0.06));
         let ev = null;
-        if (hasKids && kidEvs.length > 0 && Math.random() < 0.58) {
+        const roll = Math.random();
+        if (affairEvs.length > 0 && roll < affairRisk) {
+          ev = (sat >= 75 && twistEvs.length > 0) ? pick(twistEvs) : pick(affairEvs);
+        } else if (hasKids && kidEvs.length > 0 && roll < affairRisk + 0.45) {
           ev = pick(kidEvs);
         } else {
-          ev = pick(hasKids ? allEvs : generalEvs);
+          ev = pick(generalEvs.length ? generalEvs : allEvs);
         }
         if (ev) this.emit('marriage_event', { marriage: targetM, event: ev });
       }
@@ -993,6 +1013,7 @@
             this.emit('toast', { type: 'warn', text: `婚变预警：${m.male.name}与${m.female.name}近期冷战频发，快去婚后面板调解！` });
           }
           this.tryCoupleBirth(m);
+          this.tryEruptMarriageSecret(m);
         }
       }
     }
@@ -1314,6 +1335,9 @@
 
       this.saveGame();
       this.emit('member_updated', char);
+      if (!char.hiddenIdentity && (char.chatCount || 0) >= 2) {
+        this.tryTriggerHiddenIdentity(char.id, false);
+      }
       return { ok: true, msg, char };
     }
 
@@ -2207,7 +2231,10 @@
         feeCollected: fee,
         monthsMarried: 0,
         marriedDate: this.getDateString(),
-        children: []
+        children: [],
+        unrevealedSecrets: [male, female]
+          .filter(p => p && p.hiddenTrait && p.hiddenTrait !== 'none' && !p.unlockedHidden)
+          .map(p => ({ memberId: p.id, name: p.name, traitId: p.hiddenTrait, erupted: false }))
       };
 
       this.state.marriages.unshift(marriageRecord);
@@ -2778,7 +2805,9 @@
       this.changeReputation({ conscience: 1, reliable: 1 }, `${m.male.name}与${m.female.name}喜得${nthLabel}「${nickname}」`);
       this.state.headline = `【添丁之喜】${m.male.name}与${m.female.name}喜迎${nthLabel}${gLabel}，乳名「${nickname}」，街坊纷纷道喜！`;
       this.addHandbook('添丁之喜', `${m.male.name}与${m.female.name}迎来第 ${nth} 个宝宝「${nickname}」（${child.gender === 'm' ? '男宝' : '女宝'}），全家喜气洋洋！`);
+      this.addEventLog('添丁之喜', `${m.male.name} 与 ${m.female.name} 喜得${nthLabel}「${nickname}」（${child.gender === 'm' ? '男宝' : '女宝'}）`, 'birth');
       this.emit('toast', { type: 'gold', text: `添丁之喜！${m.male.name} & ${m.female.name} 喜得${nthLabel}「${nickname}」（${child.gender === 'm' ? '男宝' : '女宝'}）！` });
+      this.emit('birth_celebration', { marriage: m, child, nthLabel });
 
       const hasBoy = m.children.some(c => c.gender === 'm');
       const hasGirl = m.children.some(c => c.gender === 'f');
@@ -2899,6 +2928,60 @@
       }
     }
 
+    tryEruptMarriageSecret(m, force = false) {
+      if (!m || !Array.isArray(m.unrevealedSecrets)) return null;
+      const pending = m.unrevealedSecrets.filter(x => !x.erupted);
+      if (pending.length === 0) return null;
+      if (!force && (m.monthsMarried || 0) < 2) return null;
+      const prob = Math.min(0.45, 0.16 * pending.length + (m.forced ? 0.12 : 0));
+      if (!force && Math.random() > prob) return null;
+
+      const sec = pending[0];
+      sec.erupted = true;
+      const spouse = (m.male && m.male.id === sec.memberId) ? m.male : m.female;
+      if (spouse) spouse.unlockedHidden = true;
+      const hObj = (window.GAME_CONFIG.HIDDEN_TRAITS || []).find(h => h.id === sec.traitId) || { name: '隐瞒多年的心事', desc: '婚前未曾坦诚的旧心结' };
+
+      this.state.stats.secretCrises = (this.state.stats.secretCrises || 0) + 1;
+      this.addEventLog('心事爆雷', `${m.male.name} 与 ${m.female.name} 婚前未解的心事「${sec.name}·${hObj.name}」在婚后爆发！`, 'affair');
+      this.emit('secret_eruption', { marriage: m, secret: sec, trait: hObj });
+      return { marriage: m, secret: sec, trait: hObj };
+    }
+
+    resolveSecretEruption(marriageId, memberId, choiceIdx = 0) {
+      const m = this.state.marriages.find(x => x.id === marriageId);
+      if (!m) return { ok: false, msg: '未找到该婚姻记录' };
+      const sec = (m.unrevealedSecrets || []).find(x => x.memberId === memberId) || (m.unrevealedSecrets || [])[0];
+      const hObj = sec ? ((window.GAME_CONFIG.HIDDEN_TRAITS || []).find(h => h.id === sec.traitId) || { name: '隐瞒心事' }) : { name: '隐瞒心事' };
+
+      if (choiceIdx === 0) {
+        if (this.state.money < 80) return { ok: false, msg: '账面资金不足 ¥80，无法安排深度约谈' };
+        this.state.money -= 80;
+        this.state.stats.totalExpense += 80;
+        m.satisfaction = clamp((m.satisfaction || 60) - 6, 0, 100);
+        if (m.forced) {
+          m.warmCount = (m.warmCount || 0) + 1;
+          this.checkWarmUpInstant(m);
+        }
+        this.changeReputation({ conscience: 3, reliable: 2 }, `坦诚化解${m.male.name}与${m.female.name}婚前隐瞒的「${hObj.name}」风波`);
+        this.addHandbook('心事化解', `婚前未解锁的「${hObj.name}」婚后爆发，你安排坦诚约谈陪小两口共担风波，总算保住了婚姻。`);
+        this.saveGame();
+        return { ok: true, divorced: false, satisfaction: m.satisfaction, note: `经过坦诚约谈，小两口决定共同面对「${hObj.name}」，满意度微降但守住了家！` };
+      }
+      if (choiceIdx === 1) {
+        m.satisfaction = clamp((m.satisfaction || 60) - 18, 0, 100);
+        this.changeReputation({ discreet: 1, conscience: -2 }, `暂缓压下${m.male.name}与${m.female.name}的「${hObj.name}」心结`);
+        this.addHandbook('心事暗涌', `你选择先帮小两口压下「${hObj.name}」的争执，但婚后信任明显受损（满意度 -18）。`);
+        this.saveGame();
+        return { ok: true, divorced: false, satisfaction: m.satisfaction, note: `暂时压下了争吵，但隐瞒多年的心结已造成裂痕（满意度 -18）。` };
+      }
+      // choiceIdx === 2: 体面分开 -> 走 adviseDivorce
+      this.addEventLog('心结离婚', `${m.male.name} 与 ${m.female.name} 因婚前未解心事「${hObj.name}」体面分开`, 'affair');
+      this.addHandbook('心结离婚', `婚前未解的「${hObj.name}」成了难以逾越的坎，你协助两人体面分开重回会员册。`);
+      const divRes = this.adviseDivorce(marriageId);
+      return { ok: true, divorced: true, satisfaction: 0, note: `心结难解，两人选择体面分开并已重新归入会员档案册。`, divorceMsg: divRes.msg || '' };
+    }
+
     resolveMarriageEvent(marriageId, eventId, choiceIdx) {
       const m = this.state.marriages.find(x => x.id === marriageId);
       const ev = window.GAME_CONFIG.MARRIAGE_EVENTS.find(e => e.id === eventId);
@@ -2911,11 +2994,42 @@
         this.state.money -= ch.cost;
         this.state.stats.totalExpense += ch.cost;
       }
+      const repDelta = {};
+      if (ch.conscienceDelta) repDelta.conscience = ch.conscienceDelta;
+      if (ch.discreetDelta) repDelta.discreet = ch.discreetDelta;
+      if (ch.reliableDelta) repDelta.reliable = ch.reliableDelta;
+      if (ch.prestigeDelta) repDelta.prestige = ch.prestigeDelta;
+      if (Object.keys(repDelta).length > 0) {
+        this.changeReputation(repDelta, `${m.male.name}与${m.female.name}「${ev.title}」处理`);
+      }
+
+      if (ch.triggerDivorce) {
+        if (ev.isAffairCrisis) {
+          this.state.stats.affairsResolved = (this.state.stats.affairsResolved || 0) + 1;
+          if (this.state.stats.affairsResolved >= 2) {
+            this.unlockAchievement('crisis_defuser', '危机拆弹手', '累计成功调解或化解 2 起及以上婚外情/出轨流言风波');
+          }
+        }
+        this.addEventLog('婚变劝离', `${m.male.name} 与 ${m.female.name} 因「${ev.title}」体面协议分开，重回会员册`, 'affair');
+        this.addHandbook('婚后风波', `${m.male.name}与${m.female.name}因「${ev.title}」体面分开：${ch.note}`);
+        const divRes = this.adviseDivorce(marriageId);
+        return { ok: true, divorced: true, note: ch.note, satisfaction: 0, divorceMsg: divRes.msg || '' };
+      }
+
       const satDelta = ch.satDelta !== undefined ? ch.satDelta : (ch.sat || 0);
       m.satisfaction = clamp(m.satisfaction + satDelta, 0, 100);
       if (ch.warmUp && m.forced) {
         m.warmCount += 1;
         this.checkWarmUpInstant(m);
+      }
+      if (ev.isAffairCrisis) {
+        this.state.stats.affairsResolved = (this.state.stats.affairsResolved || 0) + 1;
+        this.addEventLog(ev.isTwist ? '暖心反转' : '风波调解', `${m.male.name} 与 ${m.female.name}「${ev.title}」：${ch.note}`, ev.isTwist ? 'twist' : 'affair');
+        if (this.state.stats.affairsResolved >= 2) {
+          this.unlockAchievement('crisis_defuser', '危机拆弹手', '累计成功调解或化解 2 起及以上婚外情/出轨流言风波');
+        }
+      } else if (ev.requireChildren) {
+        this.addEventLog('育儿日常', `${m.male.name} 与 ${m.female.name}「${ev.title}」：${ch.note}`, 'birth');
       }
       this.addHandbook('婚后回访', `${m.male.name}与${m.female.name}遇到「${ev.title}」：${ch.note}`);
       this.saveGame();
@@ -3082,6 +3196,117 @@
       this.addHandbook('异业结盟', `与「${al.name}」正式挂牌合作：${al.desc}。`);
       this.saveGame();
       return { ok: true, alliance: al };
+    }
+
+    addEventLog(tag, text, category = 'general') {
+      if (!Array.isArray(this.state.eventLog)) this.state.eventLog = [];
+      const s = this.state;
+      this.state.eventLog.unshift({
+        id: 'evl_' + (this.uid++),
+        date: `第${s.year}年${s.month}月${s.dayOfMonth || s.day || 1}日`,
+        tag,
+        text,
+        category
+      });
+      if (this.state.eventLog.length > 40) {
+        this.state.eventLog.length = 40;
+      }
+    }
+
+    tryTriggerHiddenIdentity(charId, force = false) {
+      const ch = this.state.members.find(m => m.id === charId);
+      if (!ch || ch.hiddenIdentity) return null;
+      const pool = window.GAME_CONFIG.HIDDEN_IDENTITY_EVENTS || [];
+      if (pool.length === 0) return null;
+      if (!force && Math.random() > 0.24) return null;
+      // Pick context-fitting identity event
+      let candidates = pool;
+      if (ch.isRareOccupation) {
+        const nl = pool.find(e => e.id === 'id_nightlife_reformed');
+        if (nl) candidates = [nl, ...pool];
+      }
+      const ev = pick(candidates);
+      this.emit('identity_reveal', { char: ch, event: ev });
+      return { char: ch, event: ev };
+    }
+
+    resolveHiddenIdentity(charId, eventId, choiceIdx = 0) {
+      const ch = this.state.members.find(m => m.id === charId);
+      const ev = (window.GAME_CONFIG.HIDDEN_IDENTITY_EVENTS || []).find(e => e.id === eventId);
+      if (!ch || !ev) return { ok: false, msg: '事件不存在' };
+      const choice = ev.choices[choiceIdx] || ev.choices[0];
+
+      ch.hiddenIdentity = {
+        id: ev.id,
+        badge: ev.badge,
+        title: ev.title,
+        summary: choice.note
+      };
+      if (choice.wealthBoost) {
+        ch.wealthTier = clamp((ch.wealthTier || 1) + choice.wealthBoost, 0, 4);
+      }
+      if (choice.trustDelta) {
+        ch.trust = clamp((ch.trust || 50) + choice.trustDelta, 0, 100);
+      }
+      if (choice.patienceDelta) {
+        ch.patience = clamp((ch.patience || 60) + choice.patienceDelta, 0, 100);
+      }
+      if (choice.charmTag) {
+        ch.charmTags = Array.isArray(ch.charmTags) ? ch.charmTags : [];
+        if (!ch.charmTags.includes(choice.charmTag)) ch.charmTags.push(choice.charmTag);
+      }
+
+      const repDelta = {};
+      if (choice.conscienceDelta) repDelta.conscience = choice.conscienceDelta;
+      if (choice.discreetDelta) repDelta.discreet = choice.discreetDelta;
+      if (choice.reliableDelta) repDelta.reliable = choice.reliableDelta;
+      if (choice.prestigeDelta) repDelta.prestige = choice.prestigeDelta;
+      if (Object.keys(repDelta).length > 0) {
+        this.changeReputation(repDelta, `妥善处理${ch.name}「${ev.badge}」隐藏身份`);
+      }
+
+      this.state.stats.identitiesRevealed = (this.state.stats.identitiesRevealed || 0) + 1;
+      this.addEventLog('身份反转', `${ch.name} 揭晓隐藏身份【${ev.badge}】：${choice.note}`, 'identity');
+      this.addHandbook('隐藏身份', `${ch.name} 吐露了「${ev.badge}」的隐藏过往：${choice.note}`);
+      if (this.state.stats.identitiesRevealed >= 2) {
+        this.unlockAchievement('truth_keeper', '真相守门人', '累计见证并妥善处理 2 起及以上会员隐藏身份反转事件');
+      }
+      this.saveGame();
+      return { ok: true, char: ch, note: choice.note, badge: ev.badge };
+    }
+
+    countUnrevealedMembers() {
+      return (this.state.members || []).filter(m => !m.knownMainTrait || !m.knownWealthSub || !m.unlockedHidden || m.needsVerify).length;
+    }
+
+    revealAllMembersInfo(cost = 100) {
+      const targets = (this.state.members || []).filter(m => !m.knownMainTrait || !m.knownWealthSub || !m.unlockedHidden || m.needsVerify);
+      if (targets.length === 0) {
+        return { ok: false, count: 0, msg: '当前在册会员信息已全部摸底，无需重复付费' };
+      }
+      if (this.state.money < cost) {
+        return { ok: false, count: 0, msg: `资金不足，一键摸底需 ¥${cost}` };
+      }
+      this.state.money -= cost;
+      this.state.stats.totalExpense += cost;
+      targets.forEach((m) => {
+        m.knownMainTrait = true;
+        m.knownWealthSub = true;
+        m.unlockedHidden = true;
+        m.needsVerify = false;
+      });
+      this.state.stats.intelSweeps = (this.state.stats.intelSweeps || 0) + 1;
+      this.addEventLog('全员摸底', `花费 ¥${cost} 完成全员背景摸底，新解锁 ${targets.length} 位会员的性格、家底与隐藏心事`, 'identity');
+      this.addHandbook('全员摸底', `花费 ¥${cost} 托县城熟人网完成全员摸底，新摸清 ${targets.length} 位在册会员的全部心事与底细！`);
+      this.checkCareerAchievements();
+      this.saveGame();
+      this.emit('members_revealed', { count: targets.length, cost });
+      return {
+        ok: true,
+        count: targets.length,
+        cost,
+        msg: `已花费 ¥${cost} 完成全员摸底，新解锁 ${targets.length} 位会员的性格、家底与隐藏心事！`
+      };
     }
 
     toggleStarMember(charId) {
