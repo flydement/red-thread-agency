@@ -300,7 +300,11 @@
           teachers:   { x: 178, y: 232 },
           industrial: { x: 154, y: 236 },
           station:    { x: 142, y: 228 },
-          mahjong:    { x: 152, y: 206 }
+          mahjong:    { x: 152, y: 206 },
+          teahouse:   { x: 156, y: 214 },
+          nightmarket:{ x: 150, y: 220 },
+          nightclub:  { x: 154, y: 218 },
+          ktv:        { x: 154, y: 218 }
         };
 
         const sc = window.GAME_CONFIG.SCENES[sid];
@@ -368,6 +372,10 @@
       }
 
       this.entities = ents;
+      if (this.player && this.player.pendingTarget) {
+        const stillHere = ents.some(e => e.id === this.player.pendingTarget.id);
+        if (!stillHere) this.player.pendingTarget = null;
+      }
     }
 
     updateHover() {

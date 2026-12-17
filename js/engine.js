@@ -113,6 +113,7 @@
           totalExpense: 0,
           revisitCount: 0,
           matchStreak: 0,
+          bestStreak: 0,
           refunds: 0,
           fullRefunds: 0,
           refundAmount: 0,
@@ -165,6 +166,7 @@
       this.spawnDailyWalkIns(true);
       this.refreshCommissions();
       this.rollWeather();
+      this.checkCareerAchievements();
       this.refreshHeadline();
 
       this.addHandbook('开业大吉', '3月1日清晨，老街巷口的「红线事务所」正式揭牌！三张亲戚托付的档案摆上了案头，门口已有街坊探头张望。');
@@ -194,6 +196,16 @@
             const migrateList = (arr) => (arr || []).forEach((ch) => {
               if (ch && ch.look && !ch.look._v2Resolved) {
                 delete ch.look.templateId;
+                if (!window.GAME_CONFIG.MAIN_TRAITS[ch.mainTrait]) {
+                  ch.mainTrait = ch.mainTrait === 'sunny' ? 'gentle' : 'honest';
+                }
+                if (ch.styleTag && !window.GAME_CONFIG.STYLE_TAGS.some(st => st.id === ch.styleTag)) {
+                  ch.styleTag = 'neighbor';
+                }
+                if (ch.hiddenTrait && ch.hiddenTrait !== 'none' && !window.GAME_CONFIG.HIDDEN_TRAITS.some(h => h.id === ch.hiddenTrait)) {
+                  ch.hiddenTrait = 'secretly_insecure';
+                }
+                ch.starred = Boolean(ch.starred);
                 window.PortraitEngine.resolveLook(ch);
               }
             });
@@ -236,6 +248,10 @@
             parsed.marriages = parsed.marriages || [];
             parsed.stats.revisitCount = parsed.stats.revisitCount || 0;
             parsed.stats.matchStreak = parsed.stats.matchStreak || 0;
+            parsed.stats.bestStreak = Math.max(parsed.stats.bestStreak || 0, parsed.stats.matchStreak || 0);
+            if (Array.isArray(parsed.members)) {
+              parsed.members.forEach((m) => { if (m) m.starred = Boolean(m.starred); });
+            }
             parsed.stats.refunds = parsed.stats.refunds || 0;
             parsed.stats.fullRefunds = parsed.stats.fullRefunds || 0;
             parsed.stats.refundAmount = parsed.stats.refundAmount || 0;
@@ -633,7 +649,7 @@
         source: age <= 17 ? '家人代存青春交友卡（仅同龄结交）' : (sceneId ? `${cfg.SCENES[sceneId]?.shortName || '街景'}偶遇` : '自己上门'),
         bio: rareOcc
           ? rareOcc.desc
-          : `${district}的${job}，平时说话${cfg.MAIN_TRAITS[mainTrait].desc.slice(0, 6)}。`
+          : `${district}的${job}，平时说话${(cfg.MAIN_TRAITS[mainTrait] || cfg.MAIN_TRAITS.honest).desc.slice(0, 6)}。`
       };
 
       return this.instantiateCharacter(tpl, false);
@@ -903,11 +919,20 @@
         }
       }
 
-      // 婚后夫妻每周概率触发生活事件
-      if (s.marriages.length > 0 && Math.random() < 0.48) {
+      // 婚后夫妻每周概率触发生活事件（有娃家庭优先触发育儿与满月/抓周事件）
+      if (s.marriages.length > 0 && Math.random() < 0.52) {
         const targetM = pick(s.marriages);
-        const ev = pick(window.GAME_CONFIG.MARRIAGE_EVENTS);
-        this.emit('marriage_event', { marriage: targetM, event: ev });
+        const hasKids = Array.isArray(targetM.children) && targetM.children.length > 0;
+        const allEvs = window.GAME_CONFIG.MARRIAGE_EVENTS || [];
+        const kidEvs = allEvs.filter(e => e.requireChildren);
+        const generalEvs = allEvs.filter(e => !e.requireChildren);
+        let ev = null;
+        if (hasKids && kidEvs.length > 0 && Math.random() < 0.58) {
+          ev = pick(kidEvs);
+        } else {
+          ev = pick(hasKids ? allEvs : generalEvs);
+        }
+        if (ev) this.emit('marriage_event', { marriage: targetM, event: ev });
       }
     }
 
@@ -1120,7 +1145,7 @@
           styleHit: styleHit > 0,
           char,
           reply: styleHit > 0
-            ? `这招正投脾气！${char.name}笑着打开了话匣子：「${window.GAME_CONFIG.MAIN_TRAITS[char.mainTrait].quote}」`
+            ? `这招正投脾气！${char.name}笑着打开了话匣子：「${(window.GAME_CONFIG.MAIN_TRAITS[char.mainTrait] || window.GAME_CONFIG.MAIN_TRAITS.honest).quote}」`
             : `${char.name}停下脚步聊了几句：「原来你是老街红线事务所的呀，我也正寻思这事呢。」`
         };
       } else {
@@ -1265,7 +1290,7 @@
         char.knownMainTrait = true;
         char.knownSubTraits = true;
         char.patience = clamp(char.patience + 8, 0, 100);
-        const tObj = window.GAME_CONFIG.MAIN_TRAITS[char.mainTrait];
+        const tObj = window.GAME_CONFIG.MAIN_TRAITS[char.mainTrait] || window.GAME_CONFIG.MAIN_TRAITS.honest;
         msg = `聊起处事脾性，你摸准了${char.name}主性格偏「${tObj.name}」，还带着「${char.subTraits.join(' · ')}」的小特点。`;
       } else if (topic === 'heart') {
         if (char.needsParentConfirm) {
@@ -1577,14 +1602,30 @@
 
     refreshHeadline() {
       const w = this.getCurrentWeather();
-      const deals = this.state.stats.totalDeals;
+      const s = this.state;
+      const deals = s.stats.totalDeals || 0;
+      const births = s.stats.births || 0;
+      const staffCount = (s.staff || []).length;
+      const decorCount = (s.decorUpgrades || []).length;
       const lines = [
         `【临江小报】今日${w.name}${w.icon}，${w.desc}`,
         `【街坊热议】古榕青砖茶馆周末加开评书专场，不少爱清静的单身青年结伴听书。`,
-        `【夜市风情】滨江夜市老马烧烤新出冰粉套餐，年轻人下班相约吹风破冰。`,
+        `【夜市风情】滨江夜市桂花冰粉与烧烤摊人气爆棚，年轻人下班相约吹风破冰。`,
         `【红线口碑】本县「红线事务所」已累计促成 ${deals} 对佳偶，老街坊直夸靠谱！`,
-        `【温馨提示】细雨天多去室内茶社与书店约会，晴朗秋日更宜江滨绿道散步。`
+        `【温馨提示】细雨天多去室内茶社与书店约会，晴朗日子更宜江滨绿道散步。`
       ];
+      if (births > 0) {
+        lines.push(`【喜报连连】红线事务所牵成的家庭已陆续迎来 ${births} 个可爱宝宝，满月红蛋与抓周喜酒不断！`);
+      }
+      if (decorCount >= 2) {
+        lines.push(`【巷口新景】红线事务所新添置了 ${decorCount} 项雅致软装，过路街坊都爱进来喝杯热茶坐坐。`);
+      }
+      if (staffCount >= 2) {
+        lines.push(`【团队风采】红线事务所如今有 ${staffCount} 位专业助手齐心搭把手，从迎客到婚后回访井井有条！`);
+      }
+      if (s.pausedOrders) {
+        lines.push(`【店门告示】红线事务所今日挂出「暂停接单·专心服务老会员」木牌，老客直夸实在不敷衍。`);
+      }
       this.state.headline = pick(lines);
       return this.state.headline;
     }
@@ -1996,7 +2037,8 @@
         skillBonus = Math.round(this.state.skills[choice.skill] / 12);
       }
 
-      const delta = Math.round((avgA - 48) * 0.55 + prefBonus + choice.delta + skillBonus + randInt(-4, 6));
+      const choiceDelta = choice.delta !== undefined ? choice.delta : (choice.bonusA || 0);
+      const delta = Math.round((avgA - 48) * 0.55 + prefBonus + choiceDelta + skillBonus + randInt(-4, 6));
 
       pair.bond.dates += 1;
       pair.male.knownMainTrait = true;
@@ -2214,6 +2256,8 @@
 
       if (!isForced) {
         this.state.stats.matchStreak = (this.state.stats.matchStreak || 0) + 1;
+        this.state.stats.bestStreak = Math.max(this.state.stats.bestStreak || 0, this.state.stats.matchStreak);
+        this.checkCareerAchievements();
         if (this.state.stats.matchStreak >= 2) {
           const streakBonus = this.state.stats.matchStreak * 200 + (this.hasStaff('promoter_wang') ? 120 : 0);
           this.state.money += streakBonus;
@@ -2660,14 +2704,20 @@
       if (list.length === 0) return '暂无子女';
       const hasBoy = list.some(c => c.gender === 'm');
       const hasGirl = list.some(c => c.gender === 'f');
+      const milestoneTag = (c) => {
+        const mo = this.getChildAgeMonths(c);
+        if (mo === 1 || mo === 2) return '·满月喜期';
+        if (mo >= 11 && mo <= 13) return '·周岁抓周';
+        return '';
+      };
       if (list.length === 1) {
         const c = list[0];
-        return `1 孩（${c.nickname} · ${c.gender === 'm' ? '男宝' : '女宝'} · ${this.formatChildAge(this.getChildAgeMonths(c))}）`;
+        return `1 孩（${c.nickname} · ${c.gender === 'm' ? '男宝' : '女宝'} · ${this.formatChildAge(this.getChildAgeMonths(c))}${milestoneTag(c)}）`;
       }
       if (list.length === 2 && hasBoy && hasGirl) {
-        return `儿女双全（${list.map(c => c.nickname).join('、')}）`;
+        return `儿女双全（${list.map(c => `${c.nickname}${milestoneTag(c)}`).join('、')}）`;
       }
-      return `${list.length} 孩之家（${list.map(c => c.nickname).join('、')}）`;
+      return `${list.length} 孩之家（${list.map(c => `${c.nickname}${milestoneTag(c)}`).join('、')}）`;
     }
 
     tryCoupleBirth(m) {
@@ -2861,7 +2911,8 @@
         this.state.money -= ch.cost;
         this.state.stats.totalExpense += ch.cost;
       }
-      m.satisfaction = clamp(m.satisfaction + ch.satDelta, 0, 100);
+      const satDelta = ch.satDelta !== undefined ? ch.satDelta : (ch.sat || 0);
+      m.satisfaction = clamp(m.satisfaction + satDelta, 0, 100);
       if (ch.warmUp && m.forced) {
         m.warmCount += 1;
         this.checkWarmUpInstant(m);
@@ -3031,6 +3082,126 @@
       this.addHandbook('异业结盟', `与「${al.name}」正式挂牌合作：${al.desc}。`);
       this.saveGame();
       return { ok: true, alliance: al };
+    }
+
+    toggleStarMember(charId) {
+      const ch = this.state.members.find(m => m.id === charId);
+      if (!ch) return { ok: false, msg: '未找到该会员' };
+      ch.starred = !ch.starred;
+      this.saveGame();
+      this.emit('member_starred', { id: charId, starred: ch.starred });
+      return { ok: true, starred: ch.starred, name: ch.name };
+    }
+
+    getDailyFocusItems() {
+      const s = this.state;
+      const items = [];
+      const lowPatience = (s.members || []).filter(m => (m.patience || 0) <= 38);
+      if (lowPatience.length > 0) {
+        items.push({
+          id: 'low_patience',
+          tone: 'warn',
+          icon: '⏳',
+          label: `低耐心待安抚 ${lowPatience.length}人`,
+          tab: 'dossiers',
+          filter: 'all',
+          sort: 'patience_asc'
+        });
+      }
+      const babyGiftDue = (s.marriages || []).filter(m => Array.isArray(m.children) && m.children.some(c => !c.gifted));
+      if (babyGiftDue.length > 0) {
+        items.push({
+          id: 'baby_gift',
+          tone: 'jade',
+          icon: '🍼',
+          label: `新添宝宝待送礼 ${babyGiftDue.length}户`,
+          tab: 'marriages'
+        });
+      }
+      const needsRevisit = (s.marriages || []).filter(m => (m.satisfaction || 0) <= 45 || (m.forced && !m.warmedSuccess));
+      if (needsRevisit.length > 0) {
+        items.push({
+          id: 'needs_revisit',
+          tone: 'danger',
+          icon: '📞',
+          label: `待回访关怀 ${needsRevisit.length}户`,
+          tab: 'marriages'
+        });
+      }
+      const coms = (s.commissions || []).filter(c => (c.daysLeft || 0) > 0);
+      if (coms.length > 0) {
+        const minDays = Math.min(...coms.map(c => c.daysLeft));
+        items.push({
+          id: 'urgent_commission',
+          tone: minDays <= 2 ? 'danger' : 'gold',
+          icon: '📌',
+          label: `本周急单 ${coms.length}笔（剩${minDays}天）`,
+          tab: 'manage'
+        });
+      }
+      const pregnantCare = (s.members || []).filter(m => Boolean(m.isUnmarriedPregnant));
+      if (pregnantCare.length > 0) {
+        items.push({
+          id: 'pregnant_care',
+          tone: 'gold',
+          icon: '🤍',
+          label: `准妈妈重点关照 ${pregnantCare.length}人`,
+          tab: 'dossiers',
+          filter: 'pregnant'
+        });
+      }
+      const starred = (s.members || []).filter(m => Boolean(m.starred));
+      if (starred.length > 0) {
+        items.push({
+          id: 'starred_vip',
+          tone: 'gold',
+          icon: '★',
+          label: `星标重点跟进 ${starred.length}人`,
+          tab: 'dossiers',
+          filter: 'starred'
+        });
+      }
+      return items;
+    }
+
+    getCareerStatsSummary() {
+      const s = this.state;
+      const arch = s.archivedStats || { count: 0, totalSatisfactionSum: 0, totalChildren: 0 };
+      const activeChildren = (s.marriages || []).reduce((acc, m) => acc + ((m.children && m.children.length) || 0), 0);
+      const totalBirths = Math.max(s.stats.births || 0, activeChildren + (arch.totalChildren || 0));
+      const catalog = window.GAME_CONFIG.ACHIEVEMENT_CATALOG || [];
+      const unlockedIds = new Set((s.achievements || []).map(a => (typeof a === 'string' ? a : a.id)));
+      const totalAchievements = Math.max(catalog.length, unlockedIds.size);
+      const unlockedCount = unlockedIds.size;
+      return {
+        totalDeals: s.stats.totalDeals || 0,
+        activeMarriages: (s.marriages || []).length,
+        archivedCount: arch.count || 0,
+        archivedAvgSat: arch.count > 0 ? Math.round((arch.totalSatisfactionSum || 0) / arch.count) : 0,
+        divorces: s.stats.divorces || 0,
+        refunds: s.stats.refunds || 0,
+        fullRefunds: s.stats.fullRefunds || 0,
+        refundAmount: s.stats.refundAmount || 0,
+        totalBirths,
+        bestStreak: Math.max(s.stats.bestStreak || 0, s.stats.matchStreak || 0),
+        unlockedAchievements: unlockedCount,
+        totalAchievements,
+        achievementPct: totalAchievements > 0 ? Math.round((unlockedCount / totalAchievements) * 100) : 0
+      };
+    }
+
+    checkCareerAchievements() {
+      const s = this.state;
+      const unlockedHiddenCount = (s.members || []).filter(m => m.unlockedHidden).length
+        + (s.marriages || []).reduce((acc, m) => acc + (m.male?.unlockedHidden ? 1 : 0) + (m.female?.unlockedHidden ? 1 : 0), 0);
+      const handcraftedMet = (s.members || []).filter(m => String(m.id || '').startsWith('c_')).length
+        + (s.marriages || []).reduce((acc, m) => acc + (String(m.male?.id || '').startsWith('c_') ? 1 : 0) + (String(m.female?.id || '').startsWith('c_') ? 1 : 0), 0);
+      if (unlockedHiddenCount >= 6 || handcraftedMet >= 6) {
+        this.unlockAchievement('county_knowitall', '百事通掌柜', '累计摸清 6 位及以上会员的深层秘密或熟人档案');
+      }
+      if ((s.stats.totalDeals || 0) >= 10 || this.getTotalReputation() >= 420) {
+        this.unlockAchievement('hall_of_fame', '县城红娘名人堂', '累计促成 10 对佳偶或县城总口碑达到 420');
+      }
     }
 
     hostActivity(actId) {

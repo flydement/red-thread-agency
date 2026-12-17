@@ -653,6 +653,36 @@ window.GAME_CONFIG = {
         { label: '笑着递过去一句「共撑一把顺路走去车站吧」', bonusA: 10, note: '肩头轻轻靠在一起，雨声成了最动听的背景音。' },
         { label: '建议先躲进旁边茶馆再喝杯热茶等雨停', bonusA: 7, note: '雨停时话匣子已经完全打开，约好了下次再见。' }
       ]
+    },
+    {
+      id: 'bookstore_note',
+      title: '旧书页里的手写便签',
+      triggerTrait: 'romantic',
+      prompt: '两人在青石书店翻同一排散文集，竟翻出一张前人留下的「愿有岁月可回首」书签，双方同时笑出声。',
+      choices: [
+        { label: '提议各自写一句寄语夹回书页留作纪念', cost: 10, delta: 12, skill: 'insight', note: '文艺气场瞬间同频，两人约好下个月一起再来看那本书！' },
+        { label: '夸两人眼光默契顺势聊起最爱的电影', cost: 0, delta: 7, note: '话题自然接上，氛围轻松又舒服。' }
+      ]
+    },
+    {
+      id: 'morning_market_breakfast',
+      title: '早市豆浆油条的烟火气',
+      triggerTrait: 'pragmatic',
+      prompt: '顺路逛进县城早市，热腾腾的现炸油条配咸豆花香飘半条街，一方犹豫要不要讲究点去咖啡馆。',
+      choices: [
+        { label: '笑着招呼「就在巷口小桌吃顿地道早茶才最见真性情」', cost: 16, delta: 11, note: '边吹热气边聊柴米油盐，务实派心里直呼「这人能过日子」！' },
+        { label: '尊重礼数还是带去临街清静茶座', cost: 35, delta: 6, note: '体面周到，给彼此留足了分寸感。' }
+      ]
+    },
+    {
+      id: 'riverside_lantern_walk',
+      title: '江滨晚风与冰镇橘子汽水',
+      triggerTrait: 'honest',
+      prompt: '傍晚江边微风习习，小卖部冰柜里摆着玻璃瓶橘子汽水，两人并肩散步却都有点不好意思先开口。',
+      choices: [
+        { label: '帮着买两瓶汽水递过去，顺口聊聊小时候的县城趣事', cost: 12, delta: 10, note: '童年回忆一打开就收不住，憨厚紧张感一扫而空！' },
+        { label: '留他们安静吹风看江景，不打扰节奏', cost: 0, delta: 6, note: '安静的陪伴反而让人觉得踏实不尴尬。' }
+      ]
     }
   ],
 
@@ -856,6 +886,45 @@ window.GAME_CONFIG = {
       choices: [
         { label: '帮忙定制一束当季小雏菊附上手写便签', sat: 10, cost: 80, note: '一开门看见花与诚挚的话，对方眼眶都亮了！' },
         { label: '提醒回家亲自做顿拿手热菜赔罪', sat: 6, cost: 0, note: '热腾腾的烟火饭菜照样暖到了心坎里。' }
+      ]
+    },
+    {
+      id: 'baby_full_moon_banquet',
+      title: '宝宝满月酒与抓周小宴',
+      requireChildren: true,
+      desc: '家里迎来了小宝贝，两家老人对办满月酒和周岁抓周的排场意见不一：一方想请遍亲友热闹风光，另一方想精简省钱留作育儿基金。',
+      choices: [
+        { label: '红娘牵头定「温馨家宴+定制伴手红蛋」折中方案', cost: 80, satDelta: 12, warmUp: true, note: '既给足了两家老人面子又省下大笔开销，全家举杯夸红娘周到！' },
+        { label: '建议小两口把预算摊开坦诚商量，一切量力而行', cost: 0, satDelta: 7, note: '把账算明白后各自退让一步，小家反而更齐心。' }
+      ]
+    },
+    {
+      id: 'baby_first_words',
+      title: '宝宝第一次开口叫爸妈',
+      requireChildren: true,
+      desc: '小宝贝咿咿呀呀蹦出第一个清晰音节，小两口笑闹着争「明明先叫的是爸爸/妈妈」，顺手把视频发来跟红娘报喜！',
+      choices: [
+        { label: '送上祝福并寄份县城手工虎头鞋小礼物', cost: 45, satDelta: 11, warmUp: true, note: '收到虎头鞋小两口甜得合不拢嘴，直说逢年过节一定常回事务所看你！' },
+        { label: '语音热热闹闹夸赞宝宝聪明机灵', cost: 0, satDelta: 6, note: '满屏欢笑声，家里烟火气暖意融融。' }
+      ]
+    },
+    {
+      id: 'kindergarten_choice',
+      title: '幼儿园择园起小拌嘴',
+      requireChildren: true,
+      desc: '眼看宝宝快到入园年纪，一方主张报离家步行五分钟的县实验公办园，另一方看中新区带绘本馆的民办双语园，两人各执一词。',
+      choices: [
+        { label: '陪他们理清接送时间与家庭预算，约定先去两家试听再定', cost: 30, satDelta: 10, warmUp: true, note: '把情绪拉回实际体验，试听完两人很快达成一致！' },
+        { label: '提醒双方别为育儿焦虑伤了夫妻和气', cost: 0, satDelta: 5, note: '冷静下来后互相道了歉，决定周末一起去探园。' }
+      ]
+    },
+    {
+      id: 'anniversary_surprise_letter',
+      title: '翻出当年相亲旧票根',
+      desc: '大扫除时翻出了当年在红线事务所牵线留下的约会电影票根和茶馆小票，一方提议重走一遍初次约会路线。',
+      choices: [
+        { label: '帮忙联系老茶馆预留当年那张靠窗位并附赠桂花糕', cost: 65, satDelta: 13, warmUp: true, note: '坐在老位置重温初见心动，两人感动得给事务所送来一面锦旗！' },
+        { label: '鼓励他们拍张今昔对比合影留念', cost: 0, satDelta: 8, note: '照片发到街坊群里收获满满点赞，甜蜜感直线回升。' }
       ]
     }
   ],
@@ -1975,7 +2044,7 @@ window.GAME_CONFIG = {
       wealthSub: '烟火小康',
       mainTrait: 'generous',
       subTraits: ['爽快', '顾家'],
-      hiddenTrait: 'soft_heart',
+      hiddenTrait: 'secretly_insecure',
       willingness: 76,
       patience: 74,
       trust: 68,
@@ -2005,7 +2074,7 @@ window.GAME_CONFIG = {
       wealthSub: '文艺个体户',
       mainTrait: 'romantic',
       subTraits: ['细心', '随和'],
-      hiddenTrait: 'fear_hurt',
+      hiddenTrait: 'ex_linger',
       willingness: 72,
       patience: 80,
       trust: 66,
@@ -2035,7 +2104,7 @@ window.GAME_CONFIG = {
       wealthSub: '稳健蓝领',
       mainTrait: 'honest',
       subTraits: ['耐心', '幽默'],
-      hiddenTrait: 'family_first',
+      hiddenTrait: 'stubborn_heart',
       willingness: 80,
       patience: 90,
       trust: 72,
@@ -2065,7 +2134,7 @@ window.GAME_CONFIG = {
       wealthSub: '医疗稳定职',
       mainTrait: 'independent',
       subTraits: ['干练', '爱美'],
-      hiddenTrait: 'high_standard',
+      hiddenTrait: 'admire_strong',
       willingness: 65,
       patience: 70,
       trust: 62,
@@ -2093,7 +2162,7 @@ window.GAME_CONFIG = {
       styleTag: 'neighbor',
       wealthTier: 2,
       wealthSub: '退休双薪',
-      mainTrait: 'sunny',
+      mainTrait: 'gentle',
       subTraits: ['热心', '开朗'],
       hiddenTrait: 'fear_lonely',
       willingness: 62,
@@ -2127,7 +2196,7 @@ window.GAME_CONFIG = {
       wealthSub: '独立攒钱中',
       mainTrait: 'gentle',
       subTraits: ['坚强', '顾家'],
-      hiddenTrait: 'fear_hurt',
+      hiddenTrait: 'ex_linger',
       willingness: 76,
       patience: 82,
       trust: 62,
@@ -2140,6 +2209,193 @@ window.GAME_CONFIG = {
       ],
       lifeAttrs: { housing: '租房过渡', car: '有电动车通勤', family: '单亲靠母亲拉扯', habit: '不抽烟不喝酒', savings: '略有存款' },
       look: { templateId: 'f_gentle_nurse', wardrobeIdx: 0, acc: 'silk_scarf' }
+    },
+    {
+      id: 'c_linwanqing',
+      name: '林晚晴',
+      gender: 'F',
+      age: 29,
+      job: '儿童绘本插画师',
+      edu: '本科',
+      district: '青石书店片区',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'artsy',
+      wealthTier: 2,
+      wealthSub: '自由接稿收入稳',
+      mainTrait: 'romantic',
+      subTraits: ['细腻', '爱猫'],
+      hiddenTrait: 'secret_savings',
+      willingness: 74,
+      patience: 80,
+      trust: 66,
+      scenePool: 'teahouse',
+      bio: '返乡定居的独立插画师，常在青石书店角落画临江县水彩明信片，偏爱安静有审美的慢节奏生活。',
+      relation: '青石书店老板的熟客，偶尔帮社区活动免费画海报。',
+      dialogues: [
+        '大城市画稿太赶了，回到临江县听着雨声画画才找回自己。',
+        '不要求对方多懂艺术，但希望他愿意听我分享今天画的小猫。'
+      ],
+      lifeAttrs: { housing: '县城按揭房', car: '有代步小车', family: '父母双全开明', habit: '早睡不烟酒', savings: '有稳健理财' },
+      look: { templateId: 'f_artist_gentle', wardrobeIdx: 1, acc: 'none' }
+    },
+    {
+      id: 'c_qiaozhiyuan',
+      name: '乔致远',
+      gender: 'M',
+      age: 33,
+      job: '口腔诊所主治医师',
+      edu: '硕士',
+      district: '文教新城',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'sunny',
+      wealthTier: 3,
+      wealthSub: '诊所合伙分红',
+      mainTrait: 'gentle',
+      subTraits: ['自律', '讲卫生'],
+      hiddenTrait: 'stubborn_heart',
+      willingness: 78,
+      patience: 75,
+      trust: 68,
+      scenePool: 'teachers',
+      bio: '省城医院规培归来在县城合伙开了口腔诊所，谈吐温和衣着整洁，唯独看诊忙起来常常错过饭点。',
+      relation: '县医院苏晴的大学师兄，两人偶尔交流医疗科普。',
+      dialogues: [
+        '天天看别人露齿笑，也想找个回家能一起笑出声的人。',
+        '诊所现在步入正轨了，周末我一定能腾出时间陪伴侣。'
+      ],
+      lifeAttrs: { housing: '县城全款房', car: '有家用轿车', family: '书香门第', habit: '不烟少酒爱健身', savings: '积蓄充裕' },
+      look: { templateId: 'm_handsome_charm', wardrobeIdx: 0, acc: 'glasses_round' }
+    },
+    {
+      id: 'c_yeqiaoxia',
+      name: '叶巧霞',
+      gender: 'F',
+      age: 26,
+      job: '手作冰粉糖水摊主',
+      edu: '大专',
+      district: '滨江夜市',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'sweet',
+      wealthTier: 2,
+      wealthSub: '夜市人气旺月入过万',
+      mainTrait: 'fiery',
+      subTraits: ['能干', '爱笑'],
+      hiddenTrait: 'secret_savings',
+      willingness: 82,
+      patience: 76,
+      trust: 70,
+      scenePool: 'nightmarket',
+      bio: '滨江夜市最受欢迎的桂花冰粉摊老板娘，一袭清爽夏装干活麻利又爱笑，靠一双手攒下了小店首付。',
+      relation: '夜市老马烧烤的邻摊，街坊年轻人都爱去她摊上解暑。',
+      dialogues: [
+        '别看我出摊晒得微黑，我这手艺可养活过整条街的夏天！',
+        '我就喜欢实在肯干的男生，两个人齐心比啥都强。'
+      ],
+      lifeAttrs: { housing: '攒够首付准备买房', car: '有电动三轮与小电驴', family: '父母朴实勤快', habit: '作息偏晚但爱干净', savings: '攒有可观存款' },
+      look: { templateId: 'f_summer_breeze', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'c_tangjianguo',
+      name: '唐建国',
+      gender: 'M',
+      age: 58,
+      job: '退休中学语文特级教师',
+      edu: '本科',
+      district: '古榕茶馆',
+      marital: '离异',
+      marriageCount: 1,
+      divorcedBefore: true,
+      hasKids: true,
+      appTier: 3,
+      styleTag: 'bookish',
+      wealthTier: 2,
+      wealthSub: '退休金优厚无负担',
+      mainTrait: 'gentle',
+      subTraits: ['儒雅', '爱下棋'],
+      hiddenTrait: 'none',
+      willingness: 75,
+      patience: 88,
+      trust: 74,
+      scenePool: 'teahouse',
+      bio: '刚办完退休手续的县一中老教师，一手毛笔字写得俊秀，女儿已在省城成家，想寻位知冷知热的老伴共度晚年。',
+      relation: '古榕茶馆的常客棋友，和合唱团严素琴阿姨颇有共同话题。',
+      dialogues: [
+        '教了三十多年书，退休后屋子静下来才觉得缺个一起喝茶聊天的人。',
+        '女儿非常支持我再找老伴，经济各自清清楚楚，舒心最重要。'
+      ],
+      lifeAttrs: { housing: '县城全款电梯房', car: '暂无车习惯步行', family: '女儿省城成家无负担', habit: '早睡早起爱书法', savings: '退休金宽裕' },
+      look: { templateId: 'm_senior_scholar', wardrobeIdx: 0, acc: 'glasses' }
+    },
+    {
+      id: 'c_xiamengyao',
+      name: '夏梦瑶',
+      gender: 'F',
+      age: 31,
+      job: '瑜伽与普拉提主理人',
+      edu: '本科',
+      district: '百花商业街',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'refined',
+      wealthTier: 2,
+      wealthSub: '工作室稳定盈利',
+      mainTrait: 'pragmatic',
+      subTraits: ['自律', '通透'],
+      hiddenTrait: 'admire_strong',
+      willingness: 70,
+      patience: 72,
+      trust: 64,
+      scenePool: 'milktea',
+      bio: '气质舒展的县城普拉提馆主理人，穿搭清爽大方，信奉经济独立与情绪稳定，对敷衍式相亲零容忍。',
+      relation: '百花商业街不少白领女会员的形体私教。',
+      dialogues: [
+        '三十岁以后更清楚自己要什么，宁缺毋滥，但遇到对的人我也很果断。',
+        '能一起运动、聊得来三观，比光画大饼实在得多。'
+      ],
+      lifeAttrs: { housing: '县城独立小户型', car: '有代步小车', family: '父母开明不催婚', habit: '规律健身饮食清淡', savings: '独立存款充裕' },
+      look: { templateId: 'f_summer_chic', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'c_chenzhihao',
+      name: '陈志豪',
+      gender: 'M',
+      age: 27,
+      job: '新能源充电站运维工程师',
+      edu: '本科',
+      district: '新城区',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'sunny',
+      wealthTier: 2,
+      wealthSub: '国企编外待遇好',
+      mainTrait: 'honest',
+      subTraits: ['阳光', '爱打球'],
+      hiddenTrait: 'none',
+      willingness: 84,
+      patience: 82,
+      trust: 72,
+      scenePool: 'park',
+      bio: '爱跑江滨夜跑和打篮球的阳光工科男生，负责县城新能源充电桩巡检，性格直爽热心，动手能力满分。',
+      relation: '江滨公园夜跑团副团长，认识不少本地年轻白领。',
+      dialogues: [
+        '家里水电家电坏了我都能修，就是不太会说花言巧语，全靠行动！',
+        '周末喜欢去江边跑步或者周边自驾露营，想找个爱笑的搭子。'
+      ],
+      lifeAttrs: { housing: '新区按揭三居室', car: '有新能源家用车', family: '父母有退休金', habit: '不烟少酒爱运动', savings: '稳步攒钱中' },
+      look: { templateId: 'm_sporty_handsome', wardrobeIdx: 0, acc: 'none' }
     }
   ],
 
@@ -2210,5 +2466,26 @@ window.GAME_CONFIG = {
     family: ['独生子女', '家有一妹', '家有一弟', '父母开明健在', '单亲靠母亲拉扯', '大家庭兄弟多'],
     habit: ['不抽烟不喝酒', '偶尔应酬', '熬夜倒班', '早睡晨练', '爱做饭收拾', '轻微烟瘾', '喜欢养猫狗'],
     savings: ['攒有首付', '略有存款', '无债月光', '背有房贷', '手里紧巴']
-  }
+  },
+
+  // 全成就图鉴（用于红娘生涯数据总览与进度条）
+  ACHIEVEMENT_CATALOG: [
+    { id: 'first_deal', title: '开张第一挂鞭炮', desc: '促成开业以来的第一桩姻缘' },
+    { id: 'grand_roster', title: '桃李满巷档案册', desc: '在库单身会员人数达到 10 位以上' },
+    { id: 'peacemaker', title: '一碗糖水暖人心', desc: '用桂花糖水耐心安抚会员情绪' },
+    { id: 'commission_pro', title: '金牌急单王', desc: '累计完成 2 笔县城急单委托' },
+    { id: 'decor_mogul', title: '雅致掌柜', desc: '购置 2 项以上门面软装升级' },
+    { id: 'decor_master', title: '十里红妆掌柜', desc: '累计购置 6 项以上门面软装' },
+    { id: 'silver_love', title: '桑榆晚晴第一对', desc: '成功促成一对银发长者搭伴安度晚年' },
+    { id: 'rainbow_thread', title: '彩线良缘', desc: '以善意与保密促成一对同性伴侣' },
+    { id: 'new_leaf', title: '帮人重启新生活', desc: '为罕见职业会员牵线转行开启新篇' },
+    { id: 'warm_melon', title: '把强扭的瓜捂甜了', desc: '将勉强成婚的夫妻捂热为真感情' },
+    { id: 'gold_revisit', title: '金牌回访顾问', desc: '累计完成 3 次婚后多维回访' },
+    { id: 'both_boy_girl', title: '儿女双全', desc: '见证促成的夫妻喜获一儿一女' },
+    { id: 'big_family', title: '人丁兴旺', desc: '见证促成的夫妻育有 3 个及以上宝宝' },
+    { id: 'dream_team', title: '红线梦之队', desc: '同时聘用 4 位及以上专业助手' },
+    { id: 'fair_refund', title: '体面退费良商', desc: '累计完成 2 次及以上全额体面退费' },
+    { id: 'county_knowitall', title: '百事通掌柜', desc: '累计摸清 6 位及以上会员的深层秘密或熟人档案' },
+    { id: 'hall_of_fame', title: '县城红娘名人堂', desc: '累计促成 10 对佳偶或县城总口碑达到 420' }
+  ]
 };

@@ -238,7 +238,7 @@
       // 1. 场景关键熟人 NPC（卖鱼陈大姐 / 王阿姨 / 小美 / 周老师等）
       if (ent.type === 'key_npc') {
         const kn = ent.keyNpc;
-        const scState = s.scenes[s.currentScene];
+        const scState = s.scenes[s.currentScene] || { familiarity: 0, npcFavor: 0, favoredToday: false, giftedThisWeek: false };
         ptBox.innerHTML = window.PortraitEngine.renderPortraitSVG(ent.char, { mood: 'calm' });
         nameEl.textContent = kn.name;
         metaEl.textContent = `${kn.role} · 好感 ${scState.npcFavor}/100 · 街区熟悉度 ${scState.familiarity}/100`;
@@ -348,8 +348,8 @@
         } else {
           // 已破冰聊熟：显示真名与职业，可立即登记建档
           nameEl.textContent = `${char.name}（${char.age}岁 · ${char.job}）`;
-          metaEl.textContent = `${char.marital} · ${char.edu} · 外观${appLabel} · 家境${wealthObj.name}${char.knownMainTrait ? ' · 性格' + cfg.MAIN_TRAITS[char.mainTrait].name : ''}`;
-          speechEl.textContent = `「${cfg.MAIN_TRAITS[char.mainTrait].quote}」`;
+          metaEl.textContent = `${char.marital} · ${char.edu} · 外观${appLabel} · 家境${wealthObj.name}${char.knownMainTrait ? ' · 性格' + (cfg.MAIN_TRAITS[char.mainTrait] || cfg.MAIN_TRAITS.honest).name : ''}`;
+          speechEl.textContent = `「${(cfg.MAIN_TRAITS[char.mainTrait] || cfg.MAIN_TRAITS.honest).quote}」`;
           cluesEl.textContent = char.bio;
 
           actBox.innerHTML = `
@@ -374,7 +374,7 @@
 
       // 4. 在库会员看茶话心事（挖掘家境细分、脾性、隐藏心事）
       if (ent.type === 'member_visit') {
-        const tName = char.knownMainTrait ? cfg.MAIN_TRAITS[char.mainTrait].name : '未摸透';
+        const tName = char.knownMainTrait ? (cfg.MAIN_TRAITS[char.mainTrait] || cfg.MAIN_TRAITS.honest).name : '未摸透';
         const hObj = cfg.HIDDEN_TRAITS.find(h => h.id === char.hiddenTrait);
         const hName = char.unlockedHidden && hObj ? `【${hObj.name}】` : '尚未吐露（点击探问心事解锁）';
 
@@ -382,7 +382,7 @@
         metaEl.textContent = `${char.age}岁 · ${char.job} · 外观${appLabel} · 家境${wealthObj.name}${char.knownWealthSub ? '(' + char.wealthSub + ')' : ''} · 主性格：${tName}`;
         const line = (char.dialogues && char.dialogues.length)
           ? char.dialogues[char.chatCount % char.dialogues.length]
-          : cfg.MAIN_TRAITS[char.mainTrait].quote;
+          : (cfg.MAIN_TRAITS[char.mainTrait] || cfg.MAIN_TRAITS.honest).quote;
         speechEl.textContent = char.needsParentConfirm
           ? `「我爸妈非让我来……其实我还没想好到底要找啥样的。」（需先做【本人意愿开导】）`
           : `「${line}」`;
@@ -549,12 +549,50 @@
     },
 
     // ====================== Tab 1: 红线牵线软木板 ======================
+    renderDailyFocusStrip() {
+      const items = window.GameEngine.getDailyFocusItems ? window.GameEngine.getDailyFocusItems() : [];
+      if (!items.length) {
+        return `
+          <div class="focus-strip is-calm">
+            <span class="focus-strip-title">今日待办</span>
+            <span class="focus-calm-text">✨ 当前事务清闲，可专心牵线或出门逛街招新</span>
+          </div>
+        `;
+      }
+      return `
+        <div class="focus-strip" aria-label="每日经营待办提醒">
+          <span class="focus-strip-title">今日待办</span>
+          <div class="focus-chip-list">
+            ${items.map((it) => `
+              <button type="button" class="focus-chip tone-${it.tone || 'gold'}" data-focus-tab="${it.tab}" data-focus-filter="${it.filter || ''}" data-focus-sort="${it.sort || ''}">
+                <span>${it.icon}</span><span>${it.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    },
+
+    bindDailyFocusStrip(container) {
+      if (!container) return;
+      container.querySelectorAll('[data-focus-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.focusTab;
+          const filter = btn.dataset.focusFilter;
+          const sort = btn.dataset.focusSort;
+          if (filter) this.dossierFilter = filter;
+          if (sort) this.dossierSort = sort;
+          this.setTab(tab);
+        });
+      });
+    },
+
     renderMatchboard() {
       const pane = document.getElementById('pane-matchboard');
       const s = window.GameEngine.state;
       const cfg = window.GAME_CONFIG;
 
-      const singles = s.members.filter(m => m.status === 'single');
+      const singles = s.members.filter(m => m.status === 'single').slice().sort((a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0));
       const males = this.allowFreePair ? singles : singles.filter(m => m.gender === 'M');
       const females = this.allowFreePair ? singles.filter(m => m.id !== s.selectedMaleId) : singles.filter(m => m.gender === 'F');
 
@@ -564,9 +602,21 @@
 
       if (males.length === 0 || rightPool.length === 0) {
         pane.innerHTML = `
-          <h2 class="section-heading">红线牵线木板</h2>
-          <p class="advice-line">当前在库男会员 ${males.length} 人、女会员 ${females.length} 人。请先在左侧像素场景中接待上门客，或点击县城地图去菜市场、公园、奶茶街搭话建档吧！</p>
+          ${this.renderDailyFocusStrip()}
+          <div class="empty-state-box">
+            <h2 class="section-heading" style="margin-top:0;">红线牵线木板</h2>
+            <p class="advice-line">当前在库男会员 ${males.length} 人、女会员 ${females.length} 人。请先接待上门客，或出门去县城各街区搭话建档！</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              <button type="button" class="btn-primary" id="btnEmptyGoMap">打开临江县地图逛街</button>
+              <button type="button" class="btn-subtle" id="btnEmptyGoDossier">查看在场与档案</button>
+            </div>
+          </div>
         `;
+        this.bindDailyFocusStrip(pane);
+        const goMap = document.getElementById('btnEmptyGoMap');
+        if (goMap) goMap.addEventListener('click', () => this.switchWorldView('county_map'));
+        const goDos = document.getElementById('btnEmptyGoDossier');
+        if (goDos) goDos.addEventListener('click', () => this.setTab('dossiers'));
         return;
       }
 
@@ -579,13 +629,13 @@
       const renderCard = (person, view, isMale) => {
         const list = isMale ? males : rightPool;
         const wName = cfg.WEALTH_TIERS[person.wealthTier].name;
-        const tName = person.knownMainTrait ? cfg.MAIN_TRAITS[person.mainTrait].name : '性格待摸底';
+        const tName = person.knownMainTrait ? (cfg.MAIN_TRAITS[person.mainTrait] || cfg.MAIN_TRAITS.honest).name : '性格待摸底';
         const vClass = view.mood === 'heart' ? 'verdict-heart' : (view.mood === 'hesitate' ? 'verdict-hesitate' : 'verdict-disgust');
         return `
           <div class="polaroid-card">
             <div class="pin-nail"></div>
             <select class="polaroid-select" id="${isMale ? 'selectMalePin' : 'selectFemalePin'}" aria-label="${isMale ? '选择男方会员' : '选择女方会员'}">
-              ${list.map(p => `<option value="${p.id}" ${p.id === person.id ? 'selected' : ''}>${p.name} (${p.age}岁·${p.job})</option>`).join('')}
+              ${list.map(p => `<option value="${p.id}" ${p.id === person.id ? 'selected' : ''}>${p.starred ? '★ ' : ''}${p.name} (${p.age}岁·${p.job})</option>`).join('')}
             </select>
             <div class="polaroid-art clickable-avatar" data-profile-id="${person.id}" title="点击头像查看完整资料与使用道具">
               ${window.PortraitEngine.renderPortraitSVG(person, { mood: view.mood, ignoreDivorce: true })}
@@ -687,6 +737,7 @@
         </div>
       `;
 
+      this.bindDailyFocusStrip(pane);
       document.getElementById('selectMalePin').addEventListener('change', (e) => {
         window.AudioSys.play('thread');
         s.selectedMaleId = e.target.value;
@@ -804,6 +855,7 @@
       const sceneEnts = (this.world?.entities || []).filter(e => ['walkin', 'candidate', 'key_npc'].includes(e.type));
 
       const filtered = s.members.filter((m) => {
+        if (this.dossierFilter === 'starred') return Boolean(m.starred);
         if (this.dossierFilter === 'M') return m.gender === 'M';
         if (this.dossierFilter === 'F') return m.gender === 'F';
         if (this.dossierFilter === 'rare') return Boolean(m.isRareOccupation);
@@ -813,11 +865,16 @@
         return true;
       });
 
-      if (this.dossierSort === 'age_asc') filtered.sort((a, b) => a.age - b.age);
-      else if (this.dossierSort === 'age_desc') filtered.sort((a, b) => b.age - a.age);
-      else if (this.dossierSort === 'patience_asc') filtered.sort((a, b) => (a.patience || 0) - (b.patience || 0));
-      else if (this.dossierSort === 'charm_desc') filtered.sort((a, b) => ((b.charmTags || []).length * 10 + (b.appTier || 0)) - ((a.charmTags || []).length * 10 + (a.appTier || 0)));
-      else if (this.dossierSort === 'trust_desc') filtered.sort((a, b) => (b.trust || 0) - (a.trust || 0));
+      const starFirst = (cmp) => (a, b) => {
+        const sDiff = (b.starred ? 1 : 0) - (a.starred ? 1 : 0);
+        return sDiff !== 0 ? sDiff : cmp(a, b);
+      };
+      if (this.dossierSort === 'age_asc') filtered.sort(starFirst((a, b) => a.age - b.age));
+      else if (this.dossierSort === 'age_desc') filtered.sort(starFirst((a, b) => b.age - a.age));
+      else if (this.dossierSort === 'patience_asc') filtered.sort(starFirst((a, b) => (a.patience || 0) - (b.patience || 0)));
+      else if (this.dossierSort === 'charm_desc') filtered.sort(starFirst((a, b) => ((b.charmTags || []).length * 10 + (b.appTier || 0)) - ((a.charmTags || []).length * 10 + (a.appTier || 0))));
+      else if (this.dossierSort === 'trust_desc') filtered.sort(starFirst((a, b) => (b.trust || 0) - (a.trust || 0)));
+      else filtered.sort(starFirst(() => 0));
 
       pane.innerHTML = `
         ${s.pausedOrders ? `
@@ -842,10 +899,11 @@
           </div>
         `}
 
-        <div class="filter-bar">
+        <div class="filter-bar filter-bar-sticky">
           <h2 class="section-heading" style="margin:0;">已建档会员册 (${s.members.length})</h2>
-          <div class="segmented-control">
+          <div class="segmented-control filter-chips-wrap">
             <button type="button" class="seg-btn ${this.dossierFilter === 'all' ? 'is-active' : ''}" data-df="all">全部</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'starred' ? 'is-active' : ''}" data-df="starred">★星标</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'M' ? 'is-active' : ''}" data-df="M">男客</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'F' ? 'is-active' : ''}" data-df="F">女客</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'rare' ? 'is-active' : ''}" data-df="rare">罕见</button>
@@ -864,10 +922,15 @@
         </div>
 
         <div>
-          ${filtered.map((m) => {
+          ${filtered.length === 0 ? `
+            <div class="empty-state-box">
+              <p class="item-desc" style="margin:0 0 8px;">当前筛选条件下暂无会员。</p>
+              <button type="button" class="btn-subtle" id="btnResetDossierFilter">查看全部会员</button>
+            </div>
+          ` : filtered.map((m) => {
             const appObj = cfg.APPEARANCE_TIERS[m.appTier];
             const wObj = cfg.WEALTH_TIERS[m.wealthTier];
-            const tName = m.knownMainTrait ? cfg.MAIN_TRAITS[m.mainTrait].name : '性格待摸底';
+            const tName = m.knownMainTrait ? (cfg.MAIN_TRAITS[m.mainTrait] || cfg.MAIN_TRAITS.honest).name : '性格待摸底';
             const hObj = cfg.HIDDEN_TRAITS.find(h => h.id === m.hiddenTrait);
             return `
               <div class="dossier-row">
@@ -886,9 +949,10 @@
                   </p>
                 </div>
                 <div class="dossier-actions">
+                  <button type="button" class="btn-star ${m.starred ? 'is-starred' : ''}" data-star-id="${m.id}" title="${m.starred ? '取消星标重点跟进' : '标记星标重点跟进'}" aria-label="星标重点跟进">${m.starred ? '★' : '☆'}</button>
                   <button type="button" class="btn-subtle" data-dossier-tea="${m.id}">看茶深聊</button>
                   <button type="button" class="btn-primary" data-dossier-pin="${m.id}">上牵线板</button>
-                  <button type="button" class="btn-subtle" style="font-size:11px;color:var(--accent-red);" data-refund-id="${m.id}">退费退会</button>
+                  <button type="button" class="btn-danger-subtle" data-refund-id="${m.id}">退费退会</button>
                 </div>
               </div>
             `;
@@ -922,6 +986,24 @@
       if (sortSel) {
         sortSel.addEventListener('change', (e) => {
           this.dossierSort = e.target.value;
+          this.renderDossiers();
+        });
+      }
+
+      pane.querySelectorAll('[data-star-id]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = window.GameEngine.toggleStarMember(b.dataset.starId);
+          if (res.ok) {
+            this.toast(res.starred ? `★ 已将「${res.name}」设为星标重点跟进` : `已取消「${res.name}」星标`, 'gold');
+            this.renderAll();
+          }
+        });
+      });
+
+      const resetDf = document.getElementById('btnResetDossierFilter');
+      if (resetDf) {
+        resetDf.addEventListener('click', () => {
+          this.dossierFilter = 'all';
           this.renderDossiers();
         });
       }
@@ -980,7 +1062,41 @@
       const s = window.GameEngine.state;
       const r = s.reputation;
 
+      const career = window.GameEngine.getCareerStatsSummary ? window.GameEngine.getCareerStatsSummary() : null;
+      const achCatalog = window.GAME_CONFIG.ACHIEVEMENT_CATALOG || [];
+      const unlockedSet = new Set((s.achievements || []).map(a => (typeof a === 'string' ? a : a.id)));
       pane.innerHTML = `
+        ${career ? `
+          <div class="career-stats-card">
+            <div class="career-stats-head">
+              <h2 class="section-heading" style="margin:0;">红娘生涯数据总览</h2>
+              <span class="career-ach-pill">🏆 成就进度 ${career.unlockedAchievements} / ${career.totalAchievements} (${career.achievementPct}%)</span>
+            </div>
+            <div class="bar-track" style="margin:6px 0 10px;">
+              <div class="bar-fill gold" style="width:${career.achievementPct}%"></div>
+            </div>
+            <div class="career-stats-grid">
+              <div class="career-stat-cell"><span>累计成单</span><strong>${career.totalDeals} 对</strong></div>
+              <div class="career-stat-cell"><span>累计新生宝宝</span><strong>${career.totalBirths} 个</strong></div>
+              <div class="career-stat-cell"><span>最高连击成单</span><strong>${career.bestStreak} 连</strong></div>
+              <div class="career-stat-cell"><span>已归档家庭</span><strong>${career.archivedCount} 户${career.archivedCount ? ' · 均' + career.archivedAvgSat + '分' : ''}</strong></div>
+              <div class="career-stat-cell"><span>离婚/劝离</span><strong>${career.divorces} 次</strong></div>
+              <div class="career-stat-cell"><span>退费记录</span><strong>${career.refunds} 次${career.refundAmount ? ' · ¥' + career.refundAmount : ''}</strong></div>
+            </div>
+            ${achCatalog.length ? `
+              <details class="career-ach-details">
+                <summary>查看全部 ${achCatalog.length} 项红娘成就图鉴</summary>
+                <div class="career-ach-list">
+                  ${achCatalog.map(a => {
+                    const done = unlockedSet.has(a.id);
+                    return `<span class="career-ach-tag ${done ? 'is-done' : ''}" title="${a.desc}">${done ? '✓ ' : '○ '}${a.title}</span>`;
+                  }).join('')}
+                </div>
+              </details>
+            ` : ''}
+          </div>
+        ` : ''}
+
         <h2 class="section-heading">临江县熟人口碑五维（总分 ${window.GameEngine.getTotalReputation()}）</h2>
         <div class="score-bars-grid" style="margin-bottom:18px;">
           ${this.renderBarRow('靠谱度 (权重30%)', r.reliable, 100, 'jade')}
@@ -1045,10 +1161,10 @@
                     🎁 送满月贺礼 (-¥60)
                   </button>
                 ` : ''}
-                <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-archive-id="${m.id}">
+                <button type="button" class="btn-archive-subtle" data-archive-id="${m.id}">
                   归档封存
                 </button>
-                <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;color:var(--accent-red);border-color:rgba(184,37,42,0.35);" data-divorce-id="${m.id}">
+                <button type="button" class="btn-danger-subtle" data-divorce-id="${m.id}">
                   劝离婚
                 </button>
               </div>
@@ -1189,6 +1305,7 @@
       const decors = cfg.SHOP_DECOR_UPGRADES || [];
       const ownedDecors = s.decorUpgrades || [];
       pane.innerHTML = `
+        ${this.renderDailyFocusStrip()}
         <div class="list-item-row" style="margin-bottom:12px;background:rgba(248,240,224,0.85);">
           <div class="item-main">
             <p class="item-title">${curW.icon} 今日天气：${curW.name}</p>
@@ -1375,6 +1492,7 @@
         });
       });
 
+      this.bindDailyFocusStrip(pane);
       pane.querySelectorAll('[data-buy-decor]').forEach((b) => {
         b.addEventListener('click', () => {
           const res = window.GameEngine.buyDecorUpgrade(b.dataset.buyDecor);
@@ -1490,7 +1608,7 @@
       const isMarried = Boolean(opts.isMarried);
       const appObj = cfg.APPEARANCE_TIERS[ch.appTier] || { labelF: '清秀', labelM: '端正' };
       const wObj = cfg.WEALTH_TIERS[ch.wealthTier] || { name: '小康' };
-      const tObj = cfg.MAIN_TRAITS[ch.mainTrait];
+      const tObj = cfg.MAIN_TRAITS[ch.mainTrait] || cfg.MAIN_TRAITS.honest;
       const hObj = (cfg.HIDDEN_TRAITS || []).find(h => h.id === ch.hiddenTrait);
       const mLabel = window.GameEngine.formatMarriageCount(ch, isMarried);
       const life = ch.lifeAttrs || {};
@@ -1561,9 +1679,10 @@
 
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
           ${isRegisteredMember && !isMarried ? `
+            <button type="button" class="btn-star ${ch.starred ? 'is-starred' : ''}" id="btnProfileStar">${ch.starred ? '★ 已星标' : '☆ 星标跟进'}</button>
             <button type="button" class="btn-subtle" id="btnProfileTea">找TA喝茶深聊</button>
             <button type="button" class="btn-subtle" id="btnProfileCheer">暖心安抚</button>
-            <button type="button" class="btn-subtle" style="color:var(--accent-red);" id="btnProfileRefund">退费退会</button>
+            <button type="button" class="btn-danger-subtle" id="btnProfileRefund">退费退会</button>
           ` : ''}
           <button type="button" class="btn-primary" id="btnCloseProfile">关闭资料卡</button>
         </div>
@@ -1576,7 +1695,19 @@
       if (goShop) {
         goShop.addEventListener('click', () => {
           this.closeModal();
-          this.switchTab('manage');
+          this.setTab('manage');
+        });
+      }
+
+      const starBtn = document.getElementById('btnProfileStar');
+      if (starBtn) {
+        starBtn.addEventListener('click', () => {
+          const res = window.GameEngine.toggleStarMember(ch.id);
+          if (res.ok) {
+            this.toast(res.starred ? `★ 已将「${res.name}」设为星标重点跟进` : `已取消「${res.name}」星标`, 'gold');
+            this.renderAll();
+            this.openCharacterProfileModal(ch.id);
+          }
         });
       }
 
@@ -1830,7 +1961,7 @@
       this.openModal(`
         <h2 class="section-heading">婚后回访来电 · ${event.title}</h2>
         <p class="item-desc">${marriage.male.name} 与 ${marriage.female.name}（当前满意度 ${marriage.satisfaction}/100）</p>
-        <p class="encounter-speech" style="margin:12px 0;">${event.desc}</p>
+        <p class="encounter-speech" style="margin:12px 0;">${event.desc || event.prompt || ''}</p>
         <div class="choice-stack" id="marEvChoices">
           ${event.choices.map((c, idx) => `
             <button type="button" class="choice-option" data-midx="${idx}">
