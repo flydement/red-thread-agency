@@ -384,8 +384,8 @@
 
       let gender = opts.gender;
       if (!gender) {
-        if (age <= 20) {
-          gender = Math.random() < 0.78 ? 'F' : 'M';
+        if (age < 40) {
+          gender = Math.random() < 0.80 ? 'F' : 'M';
         } else if (sceneId === 'industrial') {
           gender = Math.random() < 0.72 ? 'M' : 'F';
         } else {
