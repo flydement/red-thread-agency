@@ -16,6 +16,8 @@
     f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
     f_cool_teacher:    'assets/portraits/f_cool_teacher.jpg',
     f_sweet_baker:     'assets/portraits/f_sweet_baker.jpg',
+    f_sport_youth:     'assets/portraits/f_sport_youth.jpg',
+    f_artist_gentle:   'assets/portraits/f_artist_gentle.jpg',
     f_plain_honest:    'assets/portraits/f_plain_honest.jpg',
     f_career_thirty:   'assets/portraits/f_career_thirty.jpg',
     f_mature_forty:    'assets/portraits/f_mature_forty.jpg',
@@ -23,6 +25,7 @@
     f_senior_warm:     'assets/portraits/f_senior_warm.jpg',
     f_elder_sixty:     'assets/portraits/f_elder_sixty.jpg',
     m_teen_campus:     'assets/portraits/m_teen_campus.jpg',
+    m_rugged_worker:   'assets/portraits/m_rugged_worker.jpg',
     m_honest_tech:     'assets/portraits/m_honest_tech.jpg',
     m_tough_boss:      'assets/portraits/m_tough_boss.jpg',
     m_charm_sales:     'assets/portraits/m_charm_sales.jpg',
@@ -47,7 +50,10 @@
     { name: '暖驼雅致', h: 32,  s: 0.34, lShift: -0.02, spriteHex: '#b5926b' },
     { name: '烟紫豆沙', h: 328, s: 0.26, lShift: -0.03, spriteHex: '#8c5b6e' },
     { name: '玄墨干练', h: 220, s: 0.12, lShift: -0.14, spriteHex: '#323740' },
-    { name: '秋香橄榄', h: 82,  s: 0.24, lShift: -0.05, spriteHex: '#5b6649' }
+    { name: '秋香橄榄', h: 82,  s: 0.24, lShift: -0.05, spriteHex: '#5b6649' },
+    { name: '月白雅青', h: 192, s: 0.24, lShift: 0.04,  spriteHex: '#6c929c' },
+    { name: '栗棕暖秋', h: 24,  s: 0.36, lShift: -0.08, spriteHex: '#7d5034' },
+    { name: '海棠玫粉', h: 344, s: 0.38, lShift: 0.02,  spriteHex: '#c96f82' }
   ];
 
   const CW = 360;
@@ -263,6 +269,12 @@
       else if (char.id === 'c_linzhe') base.templateId = 'm_bookish_civil';
       else if (char.id === 'c_huanghai') base.templateId = 'm_mature_forty';
       else if (char.id === 'c_chenming') base.templateId = 'm_steady_thirty';
+      else if (char.id === 'c_zhoumiao') base.templateId = 'f_sport_youth';
+      else if (char.id === 'c_xuhang') base.templateId = 'm_rugged_worker';
+      else if (char.id === 'c_fengyajing') base.templateId = 'f_artist_gentle';
+      else if (char.id === 'c_hanjie') base.templateId = 'm_rugged_worker';
+      else if (char.id === 'c_wufeng') base.templateId = 'f_senior_warm';
+      else if (char.id === 'c_lucheng') base.templateId = 'm_elder_sixty';
       else if (['c_zhengguodong', 'npc_zhou', 'npc_qian'].includes(char.id)) base.templateId = 'm_senior_scholar';
       else if (char.id === 'npc_guard') { base.templateId = 'm_tough_boss'; base.wardrobeIdx = 3; }
       else if (char.id === 'npc_zhao') { base.templateId = 'm_chubby_merchant'; base.wardrobeIdx = 4; }
@@ -290,7 +302,7 @@
           } else if (style === 'sweet' || trait === 'romantic' || age <= 25) {
             base.templateId = 'f_sweet_baker';
           } else {
-            base.templateId = ['f_gentle_nurse', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob'][seed % 4];
+            base.templateId = ['f_gentle_nurse', 'f_artist_gentle', 'f_sport_youth', 'f_sweet_baker', 'f_plain_honest', 'f_refined_snob'][seed % 6];
           }
         }
       } else {
@@ -313,7 +325,7 @@
           else if (style === 'tough' || trait === 'fiery') base.templateId = 'm_tough_boss';
           else if (style === 'bookish' || trait === 'mama') base.templateId = 'm_bookish_civil';
           else if (trait === 'ambitious' || style === 'sunny') base.templateId = 'm_sunny_founder';
-          else base.templateId = ['m_honest_tech', 'm_sunny_founder', 'm_bookish_civil', 'm_chubby_merchant'][seed % 4];
+          else base.templateId = ['m_honest_tech', 'm_rugged_worker', 'm_sunny_founder', 'm_bookish_civil', 'm_chubby_merchant'][seed % 5];
         }
       }
     }
@@ -336,17 +348,23 @@
 
     // 4. 发饰、眼镜、耳饰、项链配饰配置
     if (!base.acc) {
-      if (isF) {
-        if (wealth === 3 || trait === 'snob') base.acc = 'earring_pearl';
-        else if (style === 'bookish') base.acc = 'glasses_gold';
-        else if (style === 'sweet' || trait === 'romantic') base.acc = 'hairpin_pearl';
-        else if (trait === 'gentle') base.acc = 'hairpin_flower';
-        else base.acc = ['none', 'hairpin_pearl', 'jade_pendant'][seed % 3];
+      const jobStr = char.job || '';
+      if (jobStr.includes('医') || jobStr.includes('护士')) {
+        base.acc = 'stethoscope';
+      } else if (isF) {
+        if (age >= 58) base.acc = ['jade_pendant', 'wool_scarf', 'silk_scarf'][seed % 3];
+        else if (age <= 20) base.acc = ['ribbon_bow', 'hairpin_flower', 'none'][seed % 3];
+        else if (wealth === 3 || trait === 'snob') base.acc = (seed % 2 === 0) ? 'earring_pearl' : 'silk_scarf';
+        else if (style === 'bookish' || style === 'artsy') base.acc = (seed % 2 === 0) ? 'glasses_round' : 'glasses_gold';
+        else if (style === 'sweet' || trait === 'romantic') base.acc = (seed % 2 === 0) ? 'ribbon_bow' : 'hairpin_pearl';
+        else if (trait === 'gentle') base.acc = (seed % 2 === 0) ? 'hairpin_flower' : 'silver_earring';
+        else base.acc = ['none', 'hairpin_pearl', 'jade_pendant', 'silver_earring', 'silk_scarf'][seed % 5];
       } else {
-        if (wealth === 3 && (trait === 'fiery' || trait === 'generous')) base.acc = 'gold_chain';
-        else if (style === 'bookish' && !NATIVE_GLASSES_TEMPLATES.has(base.templateId)) base.acc = 'glasses_gold';
-        else if (char.job && (char.job.includes('厂') || char.job.includes('技'))) base.acc = 'lanyard';
-        else base.acc = 'none';
+        if (age >= 58) base.acc = ['wool_scarf', 'none', 'jade_pendant'][seed % 3];
+        else if (wealth === 3 && (trait === 'fiery' || trait === 'generous')) base.acc = 'gold_chain';
+        else if ((style === 'bookish' || style === 'artsy') && !NATIVE_GLASSES_TEMPLATES.has(base.templateId)) base.acc = (seed % 2 === 0) ? 'glasses_round' : 'glasses_gold';
+        else if (jobStr.includes('厂') || jobStr.includes('技') || jobStr.includes('汽修') || jobStr.includes('快递')) base.acc = 'lanyard';
+        else base.acc = ['none', 'none', 'wool_scarf', 'lanyard'][seed % 4];
       }
     }
 
@@ -515,6 +533,76 @@
       ctx.quadraticCurveTo(cx, ny + 32, cx + 30, ny - 10);
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (acc === 'silk_scarf') {
+      const ny = anchors.collarY + 6;
+      ctx.fillStyle = '#c84b47';
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, ny - 6);
+      ctx.quadraticCurveTo(cx, ny + 18, cx + 28, ny - 6);
+      ctx.quadraticCurveTo(cx, ny + 2, cx - 28, ny - 6);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + 8, ny + 6);
+      ctx.lineTo(cx + 22, ny + 34);
+      ctx.lineTo(cx + 10, ny + 38);
+      ctx.lineTo(cx + 1, ny + 8);
+      ctx.fill();
+    } else if (acc === 'wool_scarf') {
+      const ny = anchors.collarY + 4;
+      ctx.fillStyle = (char.gender === 'F') ? '#b65b64' : '#6c6a63';
+      ctx.beginPath();
+      ctx.roundRect(cx - 38, ny - 6, 76, 18, 9);
+      ctx.fill();
+      ctx.fillRect(cx + 10, ny + 8, 16, 36);
+    } else if (acc === 'stethoscope') {
+      const ny = anchors.collarY + 8;
+      ctx.strokeStyle = '#3b424c';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, ny - 10);
+      ctx.quadraticCurveTo(cx - 24, ny + 32, cx - 2, ny + 44);
+      ctx.moveTo(cx + 26, ny - 10);
+      ctx.quadraticCurveTo(cx + 24, ny + 32, cx + 2, ny + 44);
+      ctx.stroke();
+      ctx.fillStyle = '#c5ccd4';
+      ctx.beginPath();
+      ctx.arc(cx, ny + 48, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (acc === 'glasses_round' && !NATIVE_GLASSES_TEMPLATES.has(look.templateId)) {
+      const ey = anchors.eyeY - 1;
+      ctx.strokeStyle = 'rgba(130, 96, 56, 0.90)';
+      ctx.lineWidth = 1.9;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.beginPath();
+      ctx.arc(cx - 23, ey, 13, 0, Math.PI * 2);
+      ctx.arc(cx + 23, ey, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, ey - 1);
+      ctx.quadraticCurveTo(cx, ey - 5, cx + 10, ey - 1);
+      ctx.stroke();
+    } else if (acc === 'ribbon_bow') {
+      const px = hairSideX + 12;
+      const py = anchors.eyeY - 34;
+      ctx.fillStyle = '#e48ca0';
+      ctx.beginPath();
+      ctx.ellipse(px - 8, py, 9, 5, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(px + 8, py, 9, 5, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f8dce2';
+      ctx.beginPath();
+      ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (acc === 'silver_earring') {
+      const ey = anchors.earY + 12;
+      [cx - 45, cx + 45].forEach((ex) => {
+        ctx.strokeStyle = '#d7dde4';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(ex, ey + 2, 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+      });
     } else if (acc === 'jade_pendant') {
       const ny = anchors.collarY + 12;
       ctx.strokeStyle = '#9e2a25';
@@ -819,6 +907,8 @@
       f_gentle_nurse: '#dfd3c0',
       f_cool_teacher: '#c7a47b',
       f_sweet_baker: '#d99aa5',
+      f_sport_youth: '#6b9a8b',
+      f_artist_gentle: '#d8b79e',
       f_plain_honest: '#929498',
       f_auntie_market: '#234a6e',
       f_teen_fresh: '#d9a4a8',
@@ -827,6 +917,7 @@
       f_senior_warm: '#364356',
       f_elder_sixty: '#8c2d38',
       m_teen_campus: '#d8ceb9',
+      m_rugged_worker: '#5a4636',
       m_honest_tech: '#314c6b',
       m_tough_boss: '#4a3328',
       m_charm_sales: '#2c3444',

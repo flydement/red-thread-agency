@@ -386,6 +386,7 @@
           </button>
           <button type="button" class="btn-subtle" data-tea-topic="personality">聊处事摸准主副脾性</button>
           ${canReset ? `<button type="button" class="btn-jade" id="encCareerResetBtn">帮扶转行重启 (-¥${rareCfg ? rareCfg.resetCost : 180})</button>` : ''}
+          <button type="button" class="btn-subtle" id="encCheerBtn">桂花糖水安抚 (-¥25 / 耐心+18)</button>
           <button type="button" class="btn-subtle" id="encPinBoardBtn">送上红线牵线板</button>
         `;
 
@@ -414,6 +415,22 @@
             }
             window.AudioSys.play('match');
             this.toast(res.msg, 'gold');
+            this.openEncounter({ type: 'member_visit', char: res.char, x: ent.x, y: ent.y });
+            this.renderAll();
+          });
+        }
+
+        const cheerBtn = document.getElementById('encCheerBtn');
+        if (cheerBtn) {
+          cheerBtn.addEventListener('click', () => {
+            const res = window.GameEngine.cheerMember(char.id);
+            if (!res.ok) {
+              window.AudioSys.play('warn');
+              this.toast(res.msg, 'warn');
+              return;
+            }
+            window.AudioSys.play('tea');
+            this.toast(res.msg, 'jade');
             this.openEncounter({ type: 'member_visit', char: res.char, x: ent.x, y: ent.y });
             this.renderAll();
           });
@@ -576,7 +593,10 @@
         </div>
 
         <div class="match-analysis">
-          <h2 class="section-heading">双向眼缘拆解与牵线安排</h2>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <h2 class="section-heading" style="margin:0;">双向眼缘拆解与牵线安排</h2>
+            <button type="button" class="btn-subtle" id="btnSuggestMatch">智能推荐最登对</button>
+          </div>
           <p class="advice-line">${pair.gapAdvice}</p>
 
           <div class="score-bars-grid">
@@ -661,6 +681,21 @@
           }
         });
       });
+
+      const sugBtn = document.getElementById('btnSuggestMatch');
+      if (sugBtn) {
+        sugBtn.addEventListener('click', () => {
+          const res = window.GameEngine.suggestBestMatch();
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play('thread');
+          this.toast(res.msg, 'gold');
+          this.renderMatchboard();
+        });
+      }
 
       const spotSel = document.getElementById('dateSpotSelect');
       if (spotSel) {
@@ -916,7 +951,20 @@
       const curShop = cfg.SHOP_TIERS[s.shopTier - 1];
       const nextShop = cfg.SHOP_TIERS[s.shopTier];
 
+      const coms = s.commissions || [];
       pane.innerHTML = `
+        <h2 class="section-heading">本周县城急单委托 (${coms.length})</h2>
+        <div style="margin-bottom:16px;">
+          ${coms.length === 0 ? `<p class="item-desc">当前急单已全部结清，下周将刷新新的县城委托。</p>` : coms.map((cm) => `
+            <div class="list-item-row">
+              <div class="item-main">
+                <p class="item-title">${cm.title} · <span style="color:var(--accent-red);">剩 ${cm.daysLeft} 天</span></p>
+                <p class="item-desc">${cm.desc}（赏金 +¥${cm.rewardMoney}）</p>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
         <h2 class="section-heading">举办县城专场联谊活动</h2>
         <div style="margin-bottom:16px;">
           ${cfg.ACTIVITIES.map((act) => {
@@ -1325,8 +1373,11 @@
           <button type="button" class="choice-option" id="sbAddMoney">拨付县妇联创业扶持金 (+¥10,000)</button>
           <button type="button" class="choice-option" id="sbBoostSkill">红娘四维本领与眼力全提升 (+25，查看精确分项与隐藏提示)</button>
           <button type="button" class="choice-option" id="sbFastMonth">快进 1 个月（30天，立即体验月结房租与婚后满意度/离婚归来变化）</button>
+          <button type="button" class="choice-option" id="sbExportSave">导出存档 JSON 备份</button>
+          <button type="button" class="choice-option" id="sbImportSave">粘贴导入存档 JSON</button>
           <button type="button" class="choice-option" id="sbResetNew" style="color:var(--accent-red);font-weight:600;">清空当前存档 · 重新揭牌开局</button>
         </div>
+        <textarea id="sbJsonBox" rows="5" placeholder="在此处查看导出的 JSON 或粘贴要恢复的存档内容……" style="width:100%;margin-top:10px;padding:8px;border:1px solid var(--border-ink);border-radius:8px;font-family:monospace;font-size:12px;"></textarea>
       `);
 
       document.getElementById('closeSbBtn').addEventListener('click', () => this.closeModal());
@@ -1350,6 +1401,22 @@
         this.closeModal();
         window.GameEngine.fastForwardDays(30);
         this.toast('已快进 30 天并完成月度婚后与账单结算', 'jade');
+      });
+      document.getElementById('sbExportSave').addEventListener('click', () => {
+        const raw = window.GameEngine.exportSaveJSON();
+        const box = document.getElementById('sbJsonBox');
+        if (box) { box.value = raw; box.select(); }
+        this.toast('存档 JSON 已生成在下方文本框，可直接复制保存', 'jade');
+      });
+      document.getElementById('sbImportSave').addEventListener('click', () => {
+        const box = document.getElementById('sbJsonBox');
+        const res = window.GameEngine.importSaveJSON(box ? box.value : '');
+        this.toast(res.msg, res.ok ? 'jade' : 'warn');
+        if (res.ok) {
+          this.closeEncounter();
+          this.closeModal();
+          this.renderAll();
+        }
       });
       document.getElementById('sbResetNew').addEventListener('click', () => {
         window.GameEngine.newGame();

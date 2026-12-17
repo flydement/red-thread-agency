@@ -20,10 +20,14 @@ window.GAME_CONFIG = {
     1: { name: '春节返乡潮', bonusDesc: '返乡青年暴增，汽车站客流翻倍，家人代报增多', stationMult: 2, walkInBonus: 1 },
     2: { name: '新春定亲月', bonusDesc: '长辈催婚热潮，相亲意愿普遍提升', dateBonus: 3 },
     3: { name: '开春复工季', bonusDesc: '县城日常烟火恢复，适合走街串巷建档', familiarityBonus: 2 },
+    4: { name: '春雨踏青季', bonusDesc: '江滨公园花开正好，散步约会更易打开话匣', dateBonus: 2, parkBonus: 1 },
     5: { name: '520 告白季', bonusDesc: '全县表白高峰，约会成功率与成单谢媒红包提升', dateBonus: 5, feeMult: 1.2 },
+    6: { name: '端午龙舟节', bonusDesc: '江边看龙舟热闹非凡，外地打工青年短暂回乡', familiarityBonus: 2, walkInBonus: 1 },
     7: { name: '七夕相亲月', bonusDesc: '江滨公园相亲角人山人海，流动单身客源大增', parkBonus: 2, dateBonus: 4 },
+    8: { name: '中秋团圆夜', bonusDesc: '老街灯谜与茶话会升温，长辈撮合热情高涨', dateBonus: 3, referralBonus: 0.1 },
     9: { name: '金秋同学会', bonusDesc: '老同学重逢季，转介绍增多，也容易触发前任涟漪', referralBonus: 0.15 },
     10: { name: '国庆婚礼季', bonusDesc: '喝喜酒受刺激，上门咨询意愿高涨', walkInBonus: 1 },
+    11: { name: '初冬火锅季', bonusDesc: '天冷最适合吃顿热锅交心，夜市与包厢约会升温', dateBonus: 3 },
     12: { name: '年底定亲季', bonusDesc: '年底冲刺定亲，父母代问询与饭局相亲加成提升', dateBonus: 4 }
   },
 
@@ -463,6 +467,50 @@ window.GAME_CONFIG = {
         { label: '请老板换首轻快的城市民谣', cost: 20, delta: 9, note: '熟悉又轻松的旋律让人慢慢卸下防备。' },
         { label: '什么也不做，静待气氛自然过去', cost: 0, delta: -3, note: '后半程略显拘谨，眼神总有点飘。' }
       ]
+    },
+    {
+      id: 'pet_cafe',
+      title: '街角橘猫蹭上裤脚',
+      triggerTrait: 'gentle',
+      prompt: '百花街那只出了名的肥橘猫歪头蹲在两人脚边呼噜噜转圈，瞬间把紧张气氛撞散了一半。',
+      choices: [
+        { label: '递上两小包猫条让两人一起蹲着逗猫', cost: 15, delta: 13, note: '并肩摸猫笑声不断，顺便聊起了彼此的小温柔！' },
+        { label: '支招顺势聊起童年养宠物的趣事', cost: 0, delta: 9, skill: 'affinity', note: '原来两个人都心软爱小动物，好感蹭蹭涨！' },
+        { label: '提醒离远点别沾一身猫毛', cost: 0, delta: -4, note: '对方嘴上应着，手却悄悄收了回去。' }
+      ]
+    },
+    {
+      id: 'elder_chess',
+      title: '石桌边杀得难解难分',
+      triggerTrait: 'pragmatic',
+      prompt: '两位老伙计在公园石桌旁摆起残局，一方连输两盘还嘴硬说「刚才那步不算」。',
+      choices: [
+        { label: '端去一壶热普洱笑着打圆场「棋逢对手才有趣」', cost: 20, delta: 12, note: '笑呵呵握手言和，约好明早接着杀一盘！' },
+        { label: '夸对方格局大、让棋懂得照顾人', cost: 0, delta: 8, skill: 'eloquence', note: '一句好听话把面子给足，俩人都乐开了花。' },
+        { label: '站旁边认真指点谁走错了', cost: 0, delta: -5, note: '观棋不语真君子，场面一下更较真了。' }
+      ]
+    },
+    {
+      id: 'photo_booth',
+      title: '大头贴机器前的犹豫',
+      triggerTrait: 'lazy',
+      prompt: '路过商场老式拍贴机，一方跃跃欲试拉袖子，另一方却担心拍出来表情僵硬不好看。',
+      choices: [
+        { label: '塞个硬币鼓励两人做个搞怪鬼脸留念', cost: 10, delta: 12, note: '捧着热乎乎的小贴纸笑成一团，成了珍贵的第一次合影！' },
+        { label: '发微信支招改成在路边互拍风景照', cost: 0, delta: 7, note: '轻松自在没负担，气氛融洽不少。' },
+        { label: '算了直接往前走吧', cost: 0, delta: -2, note: '少了一点小惊喜，走得规规矩矩。' }
+      ]
+    },
+    {
+      id: 'rainy_noodles',
+      title: '深夜一碗热腾腾的酸菜面',
+      triggerTrait: 'insecure',
+      prompt: '约会快结束时微凉起风，两人拐进巷口老面馆，老板娘刚端出冒着白气的双人热面。',
+      choices: [
+        { label: '悄悄叮嘱一方把荷包蛋夹到对面碗里', cost: 0, delta: 14, skill: 'insight', note: '一个简单的夹蛋动作，瞬间暖透了没底气的心！' },
+        { label: '托老板多加两勺招牌酸菜免收加料费', cost: 15, delta: 10, note: '吃得额头微微冒汗，话也比白天多了一倍。' },
+        { label: '吃完各自扫码AA道别', cost: 0, delta: 1, note: '体面但略显生分。' }
+      ]
     }
   ],
 
@@ -612,6 +660,33 @@ window.GAME_CONFIG = {
         { label: '亲自出面请茶摊几位大姨澄清并把话说透', cost: 50, satDelta: 10, note: '谣言止于红娘一张稳嘴，小夫妻反而更珍惜彼此。' },
         { label: '劝他们别理外人闲话', cost: 0, satDelta: -3, note: '话虽没错，心里那根小刺还没完全拔掉。' }
       ]
+    },
+    {
+      id: 'pet_debate',
+      title: '家里能不能再养只小奶猫',
+      desc: '一方下班在雨夜捡回一只流浪小猫，另一方担心掉毛抓沙发，打电话来求红娘断案。',
+      choices: [
+        { label: '赞助一张宠物除毛滚刷和疫苗券帮忙定家规', cost: 60, satDelta: 11, warmUp: true, note: '小猫成了家庭开心果，两人天天围着它商量起名字！' },
+        { label: '劝两人尽快送给别人别添麻烦', cost: 0, satDelta: -4, note: '话很现实，但捡猫那一方心里失落了好几天。' }
+      ]
+    },
+    {
+      id: 'class_reunion',
+      title: '高中同学会上的小醋意',
+      desc: '一方参加完十年同学会回来手机响个不停，另一方越看越闷声不吭。',
+      choices: [
+        { label: '建议趁周末大方带着伴侣一起约几位老同学喝茶', cost: 50, satDelta: 10, warmUp: true, note: '把彼此介绍进圈子，猜疑瞬间烟消云散！' },
+        { label: '劝其以后少参加聚会免得误会', cost: 0, satDelta: -5, note: '表面消停了，心里却觉得被管得太紧。' }
+      ]
+    },
+    {
+      id: 'anniversary_trip',
+      title: '结婚一周年的小惊喜',
+      desc: '快到领证一周年，两人都在悄悄打听对方最想去哪儿过节。',
+      choices: [
+        { label: '帮忙订好周边古镇两日小住攻略与花束', cost: 120, satDelta: 14, warmUp: true, note: '朋友圈九宫格甜翻了半条老街，街坊都夸你媒做得好！' },
+        { label: '鼓励两人各自写一封手写感谢信', cost: 0, satDelta: 9, note: '没花一分钱却把眼眶读红了，平淡日子闪着光。' }
+      ]
     }
   ],
 
@@ -667,7 +742,46 @@ window.GAME_CONFIG = {
         { label: '拉着他们贴张合照在门面荣誉角', cost: 0, rep: { prestige: 6, success: 4, reliable: 4 }, money: 300, note: '照片刚贴上墙，路过的三位单身小伙驻足看了半天！' },
         { label: '收下两枚喜蛋，请他们帮忙保密把幸福过扎实', cost: 0, rep: { discreet: 6, conscience: 5 }, skill: { affinity: 2 }, note: '最实在的口碑，从来都在热气腾腾的烟火日子里。' }
       ]
+    },
+    {
+      id: 'ev_rival_agency',
+      title: '对街新开「速配缘分吧」',
+      desc: '听说对面新开了家打着「三天闪婚、包你满意」旗号的中介，还发了不少折扣传单，几个老客跑来问你咋看。',
+      trigger: { minDay: 45 },
+      choices: [
+        { label: '坚持「宁缺毋滥、核验家底」，挂出透明服务公示牌', cost: 150, rep: { reliable: 6, conscience: 5, discreet: 3 }, skill: { insight: 2 }, note: '不少吃过亏的街坊转头就来你家重新登记了！' },
+        { label: '也推一波限时半价引流活动抢客源', cost: 80, rep: { prestige: 4, success: 2, conscience: -1 }, money: 600, note: '咨询量涨了一波，但也要小心别拉低质量门槛。' }
+      ]
+    },
+    {
+      id: 'ev_mid_autumn',
+      title: '中秋老街灯谜茶话夜',
+      desc: '八月十五晚上，老街挂满纸灯笼。王阿姨和小美合伙张罗了一场露天月饼茶摊，喊你上去主持猜灯谜牵红线。',
+      trigger: { month: 8, minDay: 15 },
+      choices: [
+        { label: '自掏腰包买盒手工月饼做头奖 (+人气与排面)', cost: 140, rep: { prestige: 6, conscience: 5, reliable: 3 }, skill: { planning: 3, affinity: 2 }, note: '笑声传过半条江滨绿道，三对年轻人当场互加了微信！' },
+        { label: '免费主持活动顺便摆个登记小桌', cost: 0, rep: { prestige: 3, reliable: 2 }, money: 320, note: '热闹又实惠，老街坊对红线事务所更亲近了。' }
+      ]
+    },
+    {
+      id: 'ev_spring_rush',
+      title: '春节返乡咨询爆棚',
+      desc: '大年初三刚开市，门外就已经排起了带着腊肉和红包来问姻缘的家长长队，木门槛都快被踩热了！',
+      trigger: { month: 1, minDay: 5 },
+      choices: [
+        { label: '泡好大壶姜茶挨个登记，提醒必须本人先松口', cost: 90, rep: { conscience: 6, reliable: 5 }, skill: { affinity: 3 }, note: '既守住了规矩又暖了长辈心，年后成单率明显更高！' },
+        { label: '加急收费收下一批红包意向单', cost: 0, rep: { prestige: 3, success: 2, conscience: -2 }, money: 900, note: '账面红红火火，但接下来得花更多心力逐个沟通。' }
+      ]
     }
+  ],
+
+  // 每周急单 / 委托任务模板
+  COMMISSION_TEMPLATES: [
+    { id: 'com_same_district', title: '同片区近缘委托', desc: '促成一对居住在同一片区的佳偶，少奔波更稳当。', rewardMoney: 800, rewardRep: { reliable: 4, prestige: 2 }, daysLimit: 18, rule: 'same_district' },
+    { id: 'com_med_edu',       title: '医教同行佳话',   desc: '促成一对医护或教育系统同行，工作节奏彼此体谅。', rewardMoney: 1200, rewardRep: { reliable: 5, prestige: 4 }, daysLimit: 22, rule: 'med_or_edu' },
+    { id: 'com_silver',        title: '桑榆晚晴心愿',   desc: '促成一对 50 岁以上的温和伴侣，相互照应安度晚年。', rewardMoney: 1000, rewardRep: { conscience: 6, reliable: 3 }, daysLimit: 25, rule: 'senior_50' },
+    { id: 'com_pure_love',     title: '拒绝强扭良缘单', desc: '在不使用任何强扭道具的情况下，两情相悦喜结连理。', rewardMoney: 900, rewardRep: { conscience: 5, success: 3 }, daysLimit: 20, rule: 'normal_marriage' },
+    { id: 'com_new_leaf',      title: '暖心帮扶重启',   desc: '成功帮一位罕见职业（无业游民/失足妇女）会员转行重启。', rewardMoney: 1500, rewardRep: { conscience: 8, reliable: 5 }, daysLimit: 28, rule: 'career_reset' }
   ],
 
   // 事务所场地升级（第9.1节）
@@ -1393,6 +1507,186 @@ window.GAME_CONFIG = {
       ],
       lifeAttrs: { housing: '县城全款房', car: '暂无车', family: '独生子女', habit: '不抽烟不喝酒', savings: '攒有首付' },
       look: { templateId: 'f_elder_sixty', wardrobeIdx: 0, acc: 'jade_pendant' }
+    },
+    {
+      id: 'c_zhoumiao',
+      name: '周苗苗',
+      gender: 'F',
+      age: 24,
+      job: '宠物店美容师',
+      edu: '大专',
+      district: '东门老街',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'sunny',
+      wealthTier: 2,
+      wealthSub: '街口小生意',
+      mainTrait: 'gentle',
+      subTraits: ['幽默', '爱热闹'],
+      hiddenTrait: 'fear_lonely',
+      willingness: 82,
+      patience: 78,
+      trust: 70,
+      scenePool: 'market',
+      bio: '东门拐角小宠物店的元气店主，自己养了两只黏人橘猫，爱笑健谈，心眼特别软。',
+      relation: '和甜点师唐小棠常互送小饼干与猫薄荷，也是卖鱼陈大姐家的常客。',
+      dialogues: [
+        '对象可以慢点找，但一定要对小动物有爱心！',
+        '下班回家有猫蹭着脚踝，总觉得再添个人一块做饭就齐活了。'
+      ],
+      lifeAttrs: { housing: '租房过渡', car: '有电动车通勤', family: '独生子女', habit: '喜欢养猫狗', savings: '略有存款' },
+      look: { templateId: 'f_sport_youth', wardrobeIdx: 0, acc: 'ribbon_bow' }
+    },
+    {
+      id: 'c_xuhang',
+      name: '徐航',
+      gender: 'M',
+      age: 25,
+      job: '外卖骑手',
+      edu: '高中',
+      district: '百花商业街',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 2,
+      styleTag: 'tough',
+      wealthTier: 1,
+      wealthSub: '打零工供弟妹',
+      mainTrait: 'ambitious',
+      subTraits: ['急性子', '专一'],
+      hiddenTrait: 'secret_savings',
+      willingness: 76,
+      patience: 72,
+      trust: 62,
+      scenePool: 'milktea',
+      bio: '百花街出了名的「准点王」骑手，风吹日晒从不喊苦，目标两年后在老街盘间属于自己的牛肉面馆。',
+      relation: '和小美冰室是黄金搭档，每天下午顺路帮忙送外卖大单。',
+      dialogues: [
+        '跑单虽然辛苦，但每跑一单离我的小面馆就近一步！',
+        '我想找个不嫌我晒得黑、愿意跟我一起奔日子的姑娘。'
+      ],
+      lifeAttrs: { housing: '租房过渡', car: '有电动车通勤', family: '家有一妹', habit: '早睡晨练', savings: '攒有首付' },
+      look: { templateId: 'm_rugged_worker', wardrobeIdx: 0, acc: 'lanyard' }
+    },
+    {
+      id: 'c_fengyajing',
+      name: '冯雅静',
+      gender: 'F',
+      age: 35,
+      job: '银行柜员',
+      edu: '本科',
+      district: '文昌路片区',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'refined',
+      wealthTier: 2,
+      wealthSub: '稳定工薪有按揭',
+      mainTrait: 'guarded',
+      subTraits: ['慢热', '洁癖'],
+      hiddenTrait: 'secretly_insecure',
+      willingness: 60,
+      patience: 74,
+      trust: 50,
+      scenePool: 'teachers',
+      bio: '说话条理清晰、待人客气周到的银行骨干，被家里安排相过十几次亲后越来越谨慎，其实内心柔软渴望被坚定选择。',
+      relation: '退休周老师的邻居侄女，常去沈婉清所在的图书馆借书。',
+      dialogues: [
+        '不是我挑剔，是真的怕再遇到聊两句就开始打听陪嫁的人。',
+        '只要人稳重、真心实意，条件差一点我都能一起慢慢攒。'
+      ],
+      lifeAttrs: { housing: '按揭商品房', car: '有代步轿车', family: '独生子女', habit: '不抽烟不喝酒', savings: '略有存款' },
+      look: { templateId: 'f_artist_gentle', wardrobeIdx: 0, acc: 'glasses_round' }
+    },
+    {
+      id: 'c_hanjie',
+      name: '韩杰',
+      gender: 'M',
+      age: 38,
+      job: '装修木工',
+      edu: '中专',
+      district: '城西开发区',
+      marital: '离异',
+      hasKids: true,
+      appTier: 2,
+      styleTag: 'rustic',
+      wealthTier: 2,
+      wealthSub: '镇上有自建房',
+      mainTrait: 'honest',
+      subTraits: ['嘴硬心软', '随和'],
+      hiddenTrait: 'fear_lonely',
+      willingness: 74,
+      patience: 80,
+      trust: 60,
+      scenePool: 'industrial',
+      bio: '十里八乡出名的手艺木工，话不多但打出来的柜子严丝合缝，为人实诚不爱占便宜。',
+      relation: '建材少东家赵大勇的金牌合作师傅，活儿好从不拖工期。',
+      dialogues: [
+        '我这双手虽然糙，但家里大大小小的木工活全交给我！',
+        '离婚两年了，想找个能坐一块说说话、不嫌我闷的实在人。'
+      ],
+      lifeAttrs: { housing: '镇上老屋', car: '面包车/货车营运', family: '父母开明健在', habit: '爱做饭收拾', savings: '略有存款' },
+      look: { templateId: 'm_rugged_worker', wardrobeIdx: 3, acc: 'none' }
+    },
+    {
+      id: 'c_wufeng',
+      name: '吴凤英',
+      gender: 'F',
+      age: 57,
+      job: '退休会计',
+      edu: '大专',
+      district: '古榕巷深处',
+      marital: '丧偶',
+      hasKids: true,
+      appTier: 2,
+      styleTag: 'bookish',
+      wealthTier: 3,
+      wealthSub: '退休干部家庭',
+      mainTrait: 'pragmatic',
+      subTraits: ['幽默', '爱热闹'],
+      hiddenTrait: 'stubborn_heart',
+      willingness: 68,
+      patience: 82,
+      trust: 62,
+      scenePool: 'mahjong',
+      bio: '爱穿丝巾、打得一手好太极的退休会计，记账门儿清、热心爽朗，儿女非常支持她找个知冷热老伴。',
+      relation: '王阿姨广场舞队的副队长，常与宋美芳讨论演出服配色。',
+      dialogues: [
+        '把账算清楚不是小气，是让两家子女都放心安心！',
+        '周末一块去江滨散散步、打打太极，这日子比啥都美。'
+      ],
+      lifeAttrs: { housing: '县城全款房', car: '暂无车', family: '独生子女', habit: '早睡晨练', savings: '攒有首付' },
+      look: { templateId: 'f_senior_warm', wardrobeIdx: 1, acc: 'silk_scarf' }
+    },
+    {
+      id: 'c_lucheng',
+      name: '卢成章',
+      gender: 'M',
+      age: 68,
+      job: '退休教师',
+      edu: '本科',
+      district: '沿江绿道',
+      marital: '丧偶',
+      hasKids: true,
+      appTier: 2,
+      styleTag: 'bookish',
+      wealthTier: 2,
+      wealthSub: '县城双职工',
+      mainTrait: 'gentle',
+      subTraits: ['专一', '随和'],
+      hiddenTrait: 'fear_lonely',
+      willingness: 60,
+      patience: 88,
+      trust: 66,
+      scenePool: 'park',
+      bio: '写得一手飘逸毛笔字的老语文教师，每天清晨带着收音机在江滨公园练地书，儒雅豁达。',
+      relation: '退休周老师四十年的老同事，每年春节替街坊免费写春联。',
+      dialogues: [
+        '年纪大了，身边有个能一块喝杯热茶说几句闲话的人，就是最大的福分。',
+        '我平时爱侍弄阳台几盆兰花，也喜欢听人聊聊家常。'
+      ],
+      lifeAttrs: { housing: '县城全款房', car: '暂无车', family: '独生子女', habit: '早睡晨练', savings: '攒有首付' },
+      look: { templateId: 'm_elder_sixty', wardrobeIdx: 0, acc: 'wool_scarf' }
     }
   ],
 

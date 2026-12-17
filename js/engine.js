@@ -114,7 +114,9 @@
         handbook: [],
         achievements: [],
         usedHandcraftedIds: [],
-        seenStoryEvents: []
+        seenStoryEvents: [],
+        commissions: [],
+        completedCommissions: 0
       };
 
       // 载入3张亲戚介绍的初始会员卡（2女1男：林晓薇、周建军、苏晴）
@@ -131,6 +133,7 @@
       // 生成首日上门客与各场景候选人
       this.refreshAllSceneCandidates();
       this.spawnDailyWalkIns(true);
+      this.refreshCommissions();
 
       this.addHandbook('开业大吉', '3月1日清晨，老街巷口的「红线事务所」正式揭牌！三张亲戚托付的档案摆上了案头，门口已有街坊探头张望。');
       this.saveGame();
@@ -177,6 +180,8 @@
             parsed.handbook = parsed.handbook || [];
             parsed.usedHandcraftedIds = (parsed.usedHandcraftedIds || []).map(id => id === 'c_qianf贵' ? 'c_liufugui' : id);
             parsed.seenStoryEvents = parsed.seenStoryEvents || [];
+            parsed.commissions = parsed.commissions || [];
+            parsed.completedCommissions = parsed.completedCommissions || 0;
             parsed.pairBonds = parsed.pairBonds || {};
             parsed.regFee = parsed.regFee || 99;
             parsed.walkIns = parsed.walkIns || [];
@@ -576,10 +581,19 @@
 
       Object.values(s.scenes).forEach(sc => { sc.favoredToday = false; });
 
-      // 活动冷却递减
+      // 活动冷却与急单期限递减
       Object.keys(s.activityCooldowns).forEach((aid) => {
         if (s.activityCooldowns[aid] > 0) s.activityCooldowns[aid]--;
       });
+      if (s.commissions && s.commissions.length) {
+        for (let i = s.commissions.length - 1; i >= 0; i--) {
+          s.commissions[i].daysLeft -= 1;
+          if (s.commissions[i].daysLeft <= 0) {
+            const expired = s.commissions.splice(i, 1)[0];
+            this.emit('toast', { type: 'warn', text: `急单已过期：「${expired.title}」` });
+          }
+        }
+      }
 
       // 每周结算（每7天）
       if (s.day % 7 === 0) {
@@ -672,6 +686,7 @@
     settleWeekly() {
       const s = this.state;
       Object.values(s.scenes).forEach(sc => { sc.giftedThisWeek = false; });
+      if ((s.commissions || []).length < 2) this.refreshCommissions();
 
       const hasJr = s.staff.includes('jr_matchmaker');
       // 在库单身会员耐心微降（助理红娘可安抚抵消）
@@ -934,6 +949,9 @@
       if (char.gender === 'M' && !this.state.selectedMaleId) this.state.selectedMaleId = char.id;
       if (char.gender === 'F' && !this.state.selectedFemaleId) this.state.selectedFemaleId = char.id;
 
+      if (this.state.members.length >= 10) {
+        this.unlockAchievement('grand_roster', '桃李满巷档案册', '在库单身会员人数达到 10 位以上');
+      }
       this.addHandbook('新客建档', `${byStaff ? '前台小妹替' : ''}${char.name}（${char.age}岁·${char.job}）登记入册，收登记费 ¥${fee}。`);
       this.saveGame();
       this.emit('member_added', char);
@@ -1088,9 +1106,127 @@
       this.changeReputation({ conscience: 5, reliable: 3 }, `帮${char.name}牵线转行成为${newJob}`);
       this.addHandbook('帮扶重启', `替曾经的「${oldJob}」${char.name}联系了份正当工作（${newJob}），TA红着眼眶说总算能抬头重新开始了！`);
       this.unlockAchievement('new_leaf', '帮人重启新生活', '为身处困境的罕见职业会员牵线转行，开启安稳新篇');
+      this.checkCommissions('career_reset', { char });
       this.saveGame();
       this.emit('member_updated', char);
       return { ok: true, char, oldJob, newJob, cost, msg: `已帮${char.name}从「${oldJob}」顺利转行到「${newJob}」（-¥${cost}），良心口碑+5，TA对你的信任大幅提升！` };
+    }
+
+    // ====================== 急单委托、智能推荐、糖水安抚与存档导入导出 ======================
+    refreshCommissions() {
+      const s = this.state;
+      const pool = window.GAME_CONFIG.COMMISSION_TEMPLATES || [];
+      if (!pool.length) return;
+      s.commissions = s.commissions || [];
+      const activeIds = new Set(s.commissions.map(c => c.id));
+      const candidates = pool.filter(t => !activeIds.has(t.id));
+      while (s.commissions.length < 2 && candidates.length > 0) {
+        const idx = Math.floor(Math.random() * candidates.length);
+        const tpl = candidates.splice(idx, 1)[0];
+        s.commissions.push({
+          id: tpl.id,
+          title: tpl.title,
+          desc: tpl.desc,
+          rewardMoney: tpl.rewardMoney,
+          rewardRep: tpl.rewardRep,
+          daysLeft: tpl.daysLimit,
+          rule: tpl.rule
+        });
+      }
+    }
+
+    checkCommissions(eventType, ctx = {}) {
+      const s = this.state;
+      if (!s.commissions || !s.commissions.length) return;
+      for (let i = s.commissions.length - 1; i >= 0; i--) {
+        const cm = s.commissions[i];
+        let matched = false;
+        if (eventType === 'career_reset' && cm.rule === 'career_reset') {
+          matched = true;
+        } else if (eventType === 'marriage' && ctx.male && ctx.female) {
+          const { male, female, isForced } = ctx;
+          if (cm.rule === 'same_district' && male.district && male.district === female.district) matched = true;
+          else if (cm.rule === 'med_or_edu' && ((male.job || '').match(/医|护|药|师|教|图书/) && (female.job || '').match(/医|护|药|师|教|图书/))) matched = true;
+          else if (cm.rule === 'senior_50' && male.age >= 50 && female.age >= 50) matched = true;
+          else if (cm.rule === 'normal_marriage' && !isForced) matched = true;
+        }
+        if (matched) {
+          s.commissions.splice(i, 1);
+          s.completedCommissions = (s.completedCommissions || 0) + 1;
+          s.money += cm.rewardMoney;
+          s.stats.totalIncome += cm.rewardMoney;
+          this.changeReputation(cm.rewardRep, `急单达成「${cm.title}」赏金 +¥${cm.rewardMoney}`);
+          this.addHandbook('急单告捷', `圆满完成委托「${cm.title}」，收获额外赏金 ¥${cm.rewardMoney}！`);
+          if (s.completedCommissions >= 2) {
+            this.unlockAchievement('commission_pro', '金牌急单王', '累计圆满完成 2 笔县城急单委托');
+          }
+        }
+      }
+    }
+
+    suggestBestMatch() {
+      const males = this.state.members.filter(m => m.gender === 'M' && m.status === 'single');
+      const females = this.state.members.filter(m => m.gender === 'F' && m.status === 'single');
+      if (!males.length || !females.length) return { ok: false, msg: '需至少各有一位单身男客与女客才能智能推荐' };
+      let best = null;
+      let bestScore = -999;
+      for (const m of males) {
+        for (const f of females) {
+          const ev = this.evaluatePair(m.id, f.id);
+          if (!ev) continue;
+          const minSide = Math.min(ev.maleView.total, ev.femaleView.total);
+          const avg = (ev.maleView.total + ev.femaleView.total) / 2;
+          const combined = avg * 0.55 + minSide * 0.45;
+          if (combined > bestScore) {
+            bestScore = combined;
+            best = ev;
+          }
+        }
+      }
+      if (!best) return { ok: false, msg: '暂未找到可匹配搭档' };
+      this.state.selectedMaleId = best.male.id;
+      this.state.selectedFemaleId = best.female.id;
+      this.saveGame();
+      return {
+        ok: true,
+        pair: best,
+        combined: Math.round(bestScore),
+        msg: `已推荐当前最登对搭档：${best.male.name}（${best.maleView.total}分）× ${best.female.name}（${best.femaleView.total}分）`
+      };
+    }
+
+    cheerMember(charId) {
+      const char = this.state.members.find(m => m.id === charId);
+      if (!char) return { ok: false, msg: '未找到该会员档案' };
+      if (this.state.money < 25) return { ok: false, msg: '零钱不足 ¥25，买不起桂花糖水' };
+      this.state.money -= 25;
+      this.state.stats.totalExpense += 25;
+      char.patience = clamp(char.patience + 18, 0, 100);
+      char.willingness = clamp(char.willingness + 8, 0, 100);
+      char.trust = clamp(char.trust + 6, 0, 100);
+      this.unlockAchievement('peacemaker', '一碗糖水暖人心', '用县城桂花糖水耐心安抚会员情绪，留住了好缘分');
+      this.saveGame();
+      this.emit('member_updated', char);
+      return { ok: true, char, msg: `请${char.name}喝了碗热桂花糖水（-¥25），TA的心情舒展了不少（耐心+18，意愿+8，信任+6）！` };
+    }
+
+    exportSaveJSON() {
+      return JSON.stringify(this.state || {}, null, 2);
+    }
+
+    importSaveJSON(rawJson) {
+      try {
+        const parsed = JSON.parse(rawJson);
+        if (!parsed || !Array.isArray(parsed.members) || !parsed.reputation) {
+          return { ok: false, msg: '存档格式不正确：缺少 members 或 reputation 字段' };
+        }
+        localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+        this.loadOrNew();
+        this.emit('init', this.state);
+        return { ok: true, msg: '存档导入成功，已恢复进度！' };
+      } catch (err) {
+        return { ok: false, msg: 'JSON 解析失败：请确认粘贴的是完整存档内容' };
+      }
     }
 
     // ====================== 核心：双向独立接受度判定引擎（第6.1节） ======================
@@ -1618,6 +1754,7 @@
         this.unlockAchievement('first_deal', '开张第一挂鞭炮', '促成红线事务所开业以来的第一桩姻缘');
       }
 
+      this.checkCommissions('marriage', { male, female, isForced });
       this.saveGame();
       this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced });
       return { ok: true, marriage: marriageRecord, totalEarned };
