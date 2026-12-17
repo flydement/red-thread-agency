@@ -1,0 +1,58 @@
+name: Apply Patch from URL and Deploy Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      patch_url:
+        description: "补丁下载链接或 Google Drive 分享链接"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-patch-url"
+  cancel-in-progress: false
+
+jobs:
+  apply-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ [invalid URL]_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download, apply patch, and push
+        env:
+          RAW_URL: ${{ inputs.patch_url }}
+        run: |
+          set -e
+          URL="$RAW_URL"
+          if echo "$URL" | grep -qE "drive\.google\.com/file/d/"; then
+            FID=$(echo "$URL" | sed -n 's|.*/file/d/\([^/]*\).*|\1|p')
+            URL="[invalid URL]"
+          fi
+          curl -fL "$URL" -o /tmp/update.patch
+          git config [invalid URL] "github-actions[bot]"
+          git config [invalid URL] "41898282+github-actions[bot]@users.noreply.github.com"
+          git am --3way /tmp/update.patch || (git am --abort && exit 1)
+          git push origin HEAD:main
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
