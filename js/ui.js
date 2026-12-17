@@ -1047,6 +1047,7 @@
         </div>
 
         <h2 class="section-heading">门面软装升级 (${ownedDecors.length}/${decors.length})</h2>
+        ${ownedDecors.length > 0 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${decors.filter(d => ownedDecors.includes(d.id)).map(d => `<span style="font-size:11px;padding:3px 8px;border-radius:99px;background:rgba(190,56,48,0.10);color:var(--accent-red);border:1px solid rgba(190,56,48,0.28);">✓ ${d.name}</span>`).join('')}</div>` : ''}
         <div style="margin-bottom:16px;">
           ${decors.map((dc) => {
             const has = ownedDecors.includes(dc.id);

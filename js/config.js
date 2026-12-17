@@ -989,7 +989,15 @@ window.GAME_CONFIG = {
     { id: 'tea_set',      name: '景德镇盖碗茶具', cost: 1200, reqDeals: 0, desc: '接待看茶深聊更显诚意，全会员初始信任+5，安抚费用减半。' },
     { id: 'photo_wall',   name: '喜报红线荣誉墙', cost: 2400, reqDeals: 2, desc: '贴满成婚合影与锦旗，每日额外吸引+1位高质量上门客，排面+4。' },
     { id: 'air_con',      name: '静谧冷暖小茶室', cost: 3600, reqDeals: 4, desc: '无惧盛夏与寒雨，店内约会与沟通基础契合+4，耐心流失减缓。' },
-    { id: 'sign_lantern', name: '百年好合霓虹牌', cost: 5200, reqDeals: 6, desc: '老街夜色最醒目的招牌，夜间夜市与街坊客源显著增加，口碑加成+10%。' }
+    { id: 'sign_lantern', name: '百年好合霓虹牌', cost: 5200, reqDeals: 6, desc: '老街夜色最醒目的招牌，夜间夜市与街坊客源显著增加，口碑加成+10%。' },
+    { id: 'lucky_knot',   name: '招财平安结挂饰', cost: 680,  reqDeals: 0, desc: '门口挂上大红流苏中国结，喜气洋洋，购置立即回流街坊贺喜礼金 +¥200。' },
+    { id: 'wood_screen',  name: '红木雕花老屏风', cost: 1800, reqDeals: 1, desc: '半遮半掩最护隐私，谈话更放得开，全员信任 +4，嘴严口碑 +4。' },
+    { id: 'orchid_pot',   name: '四季蝴蝶兰盆景', cost: 980,  reqDeals: 0, desc: '窗台摆一盆清雅兰花，会员看着舒心，全体在册耐心 +5。' },
+    { id: 'fate_board',   name: '手写缘分黑板报', cost: 1450, reqDeals: 1, desc: '粉笔写满今日缘分小贴士，急单委托赏金 +15%，进店氛围更亲切。' },
+    { id: 'brass_clock',  name: '双铃挂钟与香薰', cost: 1600, reqDeals: 2, desc: '轻烟缕缕配合滴答钟声，安抚焦虑情绪，桂花糖水安抚额外耐心 +6。' },
+    { id: 'lacquer_table',name: '红漆八仙迎宾桌', cost: 2800, reqDeals: 3, desc: '宽敞体面能同时招呼几家亲友，可靠口碑 +4，专场活动氛围升级。' },
+    { id: 'cross_stitch', name: '锦绣百喜十字绣', cost: 3200, reqDeals: 4, desc: '墙面镇店手工佳作，寓意百年好合，良心口碑 +5，已婚满意度 +3。' },
+    { id: 'vinyl_player', name: '复古黑胶留声机', cost: 2200, reqDeals: 2, desc: '午后轻放温润老情歌，店内约会沟通契合额外 +2，舒缓又浪漫。' }
   ],
 
   // 职业协同与作息互补规则

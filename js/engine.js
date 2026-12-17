@@ -1314,7 +1314,8 @@
       if (this.state.money < cost) return { ok: false, msg: `零钱不足 ¥${cost}，买不起桂花糖水` };
       this.state.money -= cost;
       this.state.stats.totalExpense += cost;
-      char.patience = clamp(char.patience + 18, 0, 100);
+      const pGain = this.hasDecor('brass_clock') ? 24 : 18;
+      char.patience = clamp(char.patience + pGain, 0, 100);
       char.willingness = clamp(char.willingness + 8, 0, 100);
       char.trust = clamp(char.trust + 6, 0, 100);
       this.unlockAchievement('peacemaker', '一碗糖水暖人心', '用县城桂花糖水耐心安抚会员情绪，留住了好缘分');
@@ -1431,10 +1432,26 @@
         this.changeReputation({ prestige: 4 }, '布置了喜报红线荣誉墙');
       } else if (decorId === 'tea_set') {
         this.state.members.forEach((m) => { m.trust = clamp((m.trust || 50) + 5, 0, 100); });
+      } else if (decorId === 'lucky_knot') {
+        this.state.money += 200;
+        this.state.stats.totalIncome += 200;
+      } else if (decorId === 'wood_screen') {
+        this.state.members.forEach((m) => { m.trust = clamp((m.trust || 50) + 4, 0, 100); });
+        this.changeReputation({ discreet: 4 }, '立起红木雕花屏风保护隐私');
+      } else if (decorId === 'orchid_pot') {
+        this.state.members.forEach((m) => { m.patience = clamp((m.patience || 60) + 5, 0, 100); });
+      } else if (decorId === 'lacquer_table') {
+        this.changeReputation({ reliable: 4 }, '换上红漆八仙迎宾桌');
+      } else if (decorId === 'cross_stitch') {
+        this.changeReputation({ conscience: 5 }, '挂起锦绣百喜十字绣');
+        this.state.marriages.forEach((m) => { m.satisfaction = clamp((m.satisfaction || 60) + 3, 0, 100); });
       }
       this.addHandbook('门面焕新', `购置了「${up.name}」：${up.desc}`);
       if (this.state.decorUpgrades.length >= 2) {
         this.unlockAchievement('decor_mogul', '雅致掌柜', '购置 2 项以上门面软装升级，氛围感拉满');
+      }
+      if (this.state.decorUpgrades.length >= 6) {
+        this.unlockAchievement('decor_master', '十里红妆掌柜', '累计购置 6 项以上门面软装，老街最雅致的红线总铺');
       }
       this.saveGame();
       this.emit('update', this.state);
@@ -1609,6 +1626,7 @@
         }
       }
       if (this.hasDecor('air_con')) statusMod += 4;
+      if (this.hasDecor('vinyl_player')) statusMod += 2;
 
       // 罕见职业（无业游民 / 失足妇女）社会压力与善意破冰加成
       if (target.isRareOccupation && !target.careerResetDone) {
