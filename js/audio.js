@@ -6,26 +6,47 @@
    ========================================================================== */
 
 (function () {
+  const AUDIO_PREF_KEY = 'red_thread_audio_enabled';
+
   class SoundEngine {
     constructor() {
       this.ctx = null;
       this.enabled = false;
       this.bgmTimer = null;
       this.stepIdx = 0;
+
+      // 读取上次偏好（浏览器仍需首次用户手势后才能真正发声）
+      try {
+        this.preferred = localStorage.getItem(AUDIO_PREF_KEY) === '1';
+      } catch (e) {
+        this.preferred = false;
+      }
     }
 
     init() {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) this.ctx = new AudioCtx();
+        if (AudioCtx) {
+          try {
+            this.ctx = new AudioCtx();
+          } catch (e) {
+            this.ctx = null;
+          }
+        }
       }
       if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume();
+        const p = this.ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
       }
     }
 
     toggle() {
       this.enabled = !this.enabled;
+      try {
+        localStorage.setItem(AUDIO_PREF_KEY, this.enabled ? '1' : '0');
+      } catch (e) {
+        // 忽略存储异常
+      }
       if (this.enabled) {
         this.init();
         this.play('bell');
@@ -38,8 +59,12 @@
 
     tone(freq, dur, type = 'triangle', vol = 0.08, delay = 0) {
       if (!this.enabled) return;
-      this.init();
-      if (!this.ctx) return;
+      if (!this.ctx) this.init();
+      if (!this.ctx || this.ctx.state === 'closed') return;
+      if (this.ctx.state === 'suspended') {
+        const p = this.ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
       const t = this.ctx.currentTime + delay;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();

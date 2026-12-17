@@ -117,6 +117,7 @@
         if (document.querySelector('.modal-overlay:not(.is-hidden)')) return;
         const k = e.key.toLowerCase();
         if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+          if (k.startsWith('arrow')) e.preventDefault();
           this.keys[k] = true;
           this.player.pendingTarget = null;
         }
@@ -124,6 +125,10 @@
 
       window.addEventListener('keyup', (e) => {
         this.keys[e.key.toLowerCase()] = false;
+      });
+
+      window.addEventListener('blur', () => {
+        this.keys = {};
       });
     }
 

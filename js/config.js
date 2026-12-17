@@ -46,7 +46,8 @@ window.GAME_CONFIG = {
     { id: 'edgy', name: '痞帅不羁', match: ['glam', 'artsy'], clash: ['pure', 'bookish'] },
     { id: 'luxe', name: '贵气', match: ['refined', 'cool'], clash: ['rustic'] },
     { id: 'artsy', name: '文艺', match: ['bookish', 'cool'], clash: ['rustic'] },
-    { id: 'neighbor', name: '邻家', match: ['sunny', 'pure', 'rustic'], clash: ['cool', 'luxe'] }
+    { id: 'neighbor', name: '邻家', match: ['sunny', 'pure', 'rustic'], clash: ['cool', 'luxe'] },
+    { id: 'glam',     name: '明艳', match: ['edgy', 'luxe', 'refined'], clash: ['pure', 'rustic'] }
   ],
 
   WEALTH_TIERS: {
@@ -407,6 +408,61 @@ window.GAME_CONFIG = {
         { label: '借口路过笑眯眯帮两人拍张俏皮合影', cost: 0, delta: 8, skill: 'affinity', note: '尴尬一笑化开，眼神多了几分羞涩。' },
         { label: '留空间让他们慢慢适应安静', cost: 0, delta: 1, note: '虽然没怎么说话，倒也不讨厌彼此。' }
       ]
+    },
+    {
+      id: 'flower_surprise',
+      title: '夜市花摊前的眼神试探',
+      triggerTrait: 'romantic',
+      prompt: '路过卖茉莉手串的小摊，浪漫的一方放慢脚步多看了两眼，另一方却还在研究旁边的烤面筋。',
+      choices: [
+        { label: '悄悄给另一方发微信：买两串花送过去稳赚！', cost: 20, delta: 14, note: '淡淡茉莉香递到手里，嘴角根本压不住！' },
+        { label: '发段话夸这叫烟火气与浪漫兼得', cost: 0, delta: 7, skill: 'eloquence', note: '两人笑着一手烤串一手闻花，氛围轻松极了。' },
+        { label: '不动声色，看TA自己有没有眼力见', cost: 0, delta: -4, note: '错过了一次小悸动，心里默默扣了分。' }
+      ]
+    },
+    {
+      id: 'career_debate',
+      title: '留县城还是去省城的夜谈',
+      triggerTrait: 'ambitious',
+      prompt: '两人散步走到临江大桥，话题不知不觉滑到未来三年规划——一个想往外闯，一个犹豫离家太远。',
+      choices: [
+        { label: '点拨两人先聊「一起变更好」而不是二选一', cost: 0, delta: 13, skill: 'insight', note: '从争论变成结盟，聊起了彼此的蓝图！' },
+        { label: '托小美送两杯温热桂花拿铁压压节奏', cost: 35, delta: 8, note: '握着热杯吹江风，语气也柔软了下来。' },
+        { label: '让他们自己争出个结果', cost: 0, delta: -5, note: '说到最后各自沉默，道别时有点客套。' }
+      ]
+    },
+    {
+      id: 'boundary_check',
+      title: '突然被问起「什么时候生娃」',
+      triggerTrait: 'independent',
+      prompt: '才吃到一半，一方随口问了句「婚后是不是跟爸妈住、明年能不能要孩子」，对方筷子顿在了半空。',
+      choices: [
+        { label: '火速发语音提醒TA收回太急的话头', cost: 0, delta: 10, skill: 'eloquence', note: '赶紧笑称「我就是随口一说，听你的」，救回一局。' },
+        { label: '教另一方大方幽默地亮明自己的边界', cost: 0, delta: 12, skill: 'insight', note: '既有主见又不失礼貌，反而赢得欣赏！' },
+        { label: '保持沉默，由他们现场碰撞观念', cost: 0, delta: -7, note: '餐桌瞬间安静得能听见风扇声。' }
+      ]
+    },
+    {
+      id: 'waiter_spill',
+      title: '隔壁桌碰洒了辣汤',
+      triggerTrait: 'fiery',
+      prompt: '店里人多，邻桌不小心把半碗辣汤溅到桌角，急脾气的一方腾地就要站起来理论。',
+      choices: [
+        { label: '先发消息安抚火气，再提醒顺手照顾对面情绪', cost: 0, delta: 11, skill: 'affinity', note: '火气压下去转而递纸巾问对方烫着没，瞬间加分！' },
+        { label: '替店里垫份果盘赔个不是', cost: 30, delta: 9, note: '小插曲变成共同吐槽的笑料，距离拉近。' },
+        { label: '任其发泄看另一方能不能接住脾气', cost: 0, delta: -6, note: '声音大了点，旁边几桌都看过来了。' }
+      ]
+    },
+    {
+      id: 'old_song',
+      title: '路边音响放起旧情歌',
+      triggerTrait: 'guarded',
+      prompt: '百花街口突然响起十年前流行的慢歌，一方明显愣了神，笑容淡了几分。',
+      choices: [
+        { label: '发锦囊建议聊件眼下开心的琐事拉回当下', cost: 0, delta: 10, skill: 'insight', note: '话头轻轻一转，眼里重新有了笑意。' },
+        { label: '请老板换首轻快的城市民谣', cost: 20, delta: 9, note: '熟悉又轻松的旋律让人慢慢卸下防备。' },
+        { label: '什么也不做，静待气氛自然过去', cost: 0, delta: -3, note: '后半程略显拘谨，眼神总有点飘。' }
+      ]
     }
   ],
 
@@ -520,6 +576,97 @@ window.GAME_CONFIG = {
         { label: '约两人做一次坦诚真心话复盘当面拉黑', cost: 80, satDelta: 9, warmUp: true, note: '把话说透当场删净，信任反而比从前更深一步。' },
         { label: '劝伴侣大度别翻旧账', cost: 0, satDelta: -8, note: '越劝大度心里越憋屈，信任裂了道缝。' }
       ]
+    },
+    {
+      id: 'holiday_red_packet',
+      title: '过年双方老人红包厚薄',
+      desc: '快到年关，小两口为给哪边长辈封多少红包差点吵起来，电话打来请红娘拿主意。',
+      choices: [
+        { label: '帮定「基础同额 + 心意小礼」折中方案', cost: 80, satDelta: 10, warmUp: true, note: '账面公平、礼数周到，两边长辈直夸懂事。' },
+        { label: '建议各管各家自己发', cost: 0, satDelta: -4, note: '表面省事，私下还是暗暗较起了劲。' }
+      ]
+    },
+    {
+      id: 'career_city',
+      title: '省城分公司调岗邀请',
+      desc: '一方突然拿到去省城涨薪调岗的机会，小家庭面临异地还是辞职同行的艰难抉择。',
+      choices: [
+        { label: '组织茶桌复盘，帮算半年试行期账本', cost: 0, satDelta: 9, note: '有了退路和期限，焦虑一下子少了一半。' },
+        { label: '直劝「稳妥起见别折腾了」', cost: 0, satDelta: -7, note: '留下来的一方心里总压着一丝遗憾。' }
+      ]
+    },
+    {
+      id: 'baby_plan',
+      title: '亲戚酒桌上的催生连环问',
+      desc: '周末喝完表哥喜酒，满桌亲戚催着两人明年添丁，回家路上谁也没说话。',
+      choices: [
+        { label: '送去两张电影票帮小两口喘口气谈清规划', cost: 100, satDelta: 11, warmUp: true, note: '把节奏握回自己手里，两人笑着约定顺其自然。' },
+        { label: '顺着长辈的话劝早生早省心', cost: 0, satDelta: -6, note: '压力更大了，回家冷战了一整晚。' }
+      ]
+    },
+    {
+      id: 'neighbor_gossip',
+      title: '老街茶摊的闲话误会',
+      desc: '有爱嚼舌根的街坊乱传一方婚前有过相亲波折，惹得另一方心里犯了嘀咕。',
+      choices: [
+        { label: '亲自出面请茶摊几位大姨澄清并把话说透', cost: 50, satDelta: 10, note: '谣言止于红娘一张稳嘴，小夫妻反而更珍惜彼此。' },
+        { label: '劝他们别理外人闲话', cost: 0, satDelta: -3, note: '话虽没错，心里那根小刺还没完全拔掉。' }
+      ]
+    }
+  ],
+
+  // 县城主线与口碑风波故事事件（按天数与里程碑触发）
+  STORY_EVENTS: [
+    {
+      id: 'ev_first_month',
+      title: '开业满月 · 老街送来两筐橘子',
+      desc: '红线事务所开门正好满一个月。早上推开木门，卖鱼陈大姐和王阿姨联名拎来两筐水灵灵的本地橘子，还附带一张写满街坊寄语的红纸条。',
+      trigger: { minDay: 30 },
+      choices: [
+        { label: '把橘子分给今天路过的街坊沾喜气 (-¥40买瓜子)', cost: 40, rep: { reliable: 4, conscience: 4, prestige: 3 }, skill: { affinity: 3 }, note: '老街人都夸红线事务所敞亮大气，招牌在巷口站稳了！' },
+        { label: '在店里留着给登门客人泡橘皮茶', cost: 0, rep: { reliable: 2, conscience: 2 }, skill: { insight: 2 }, note: '满屋柑橘清香，进门聊天的客人神色也松弛了不少。' }
+      ]
+    },
+    {
+      id: 'ev_county_paper',
+      title: '《临江晚报》记者上门采访',
+      desc: '县城晚报想做一期「小城新媒人」专栏，听说你家的红线板能写双方真实心事，记者扛着相机来了店门口。',
+      trigger: { minRep: 380 },
+      choices: [
+        { label: '大方分享「宁可慢一点、不硬凑错缘」的理念', cost: 0, rep: { prestige: 6, conscience: 5, reliable: 3 }, money: 500, note: '稿子见报当天阅读量爆表，县里不少人慕名来电问询！' },
+        { label: '重点突出「高效成单数据」吸引流量', cost: 0, rep: { prestige: 8, success: 3, conscience: -2 }, money: 1200, note: '名气和咨询量暴涨，但老街坊隐约觉得有点商业化。' },
+        { label: '婉拒拍照，只说保护会员隐私最要紧', cost: 0, rep: { discreet: 10, reliable: 3 }, note: '「嘴严」口碑在教师新村与机关单位疯传！' }
+      ]
+    },
+    {
+      id: 'ev_after_divorce',
+      title: '巷口茶摊的私下议论',
+      desc: '头一桩离婚退赔的事终究还是传开了。午后经过老街茶摊，隐约听见几个大爷在叹气：「红娘这碗饭，不好端哟……」',
+      trigger: { minDivorces: 1 },
+      choices: [
+        { label: '坦荡走过去坐下，认下自己的疏忽并请一壶好茶', cost: 60, rep: { conscience: 8, reliable: 5 }, skill: { eloquence: 2 }, note: '大爷们点头说：「知错不遮掩，冲这点还信你！」' },
+        { label: '默默转身回店，连夜重做所有在库档案的核验', cost: 0, rep: { reliable: 6, discreet: 4 }, skill: { insight: 3 }, note: '把教训写进红娘手账第一页，从此查得更细。' }
+      ]
+    },
+    {
+      id: 'ev_qixi_rain',
+      title: '七夕夜江边的临时红灯笼',
+      desc: '七夕当晚江滨公园下起毛毛细雨，相亲角的红伞被风吹歪了好几把，王阿姨急得直挥手喊你过去搭把手。',
+      trigger: { month: 7, minDay: 12 },
+      choices: [
+        { label: '连夜搬来事务所备用的暖光灯笼与姜茶桶', cost: 120, rep: { prestige: 5, conscience: 6, reliable: 3 }, skill: { planning: 3 }, note: '雨夜江滨一片红晕，好几对年轻人就在灯笼下聊红了脸！' },
+        { label: '趁机在雨棚下发一轮事务所名片', cost: 0, rep: { prestige: 4, success: 2 }, money: 240, note: '收回一沓意向登记表，实惠又省力。' }
+      ]
+    },
+    {
+      id: 'ev_old_couple_visit',
+      title: '第一对新人的满月喜蛋',
+      desc: '阳光斜斜照进木格窗，你亲手牵成的夫妻提着红篮子回来送喜蛋，红纸上歪歪扭扭写着「谢谢红娘」。',
+      trigger: { minDeals: 3 },
+      choices: [
+        { label: '拉着他们贴张合照在门面荣誉角', cost: 0, rep: { prestige: 6, success: 4, reliable: 4 }, money: 300, note: '照片刚贴上墙，路过的三位单身小伙驻足看了半天！' },
+        { label: '收下两枚喜蛋，请他们帮忙保密把幸福过扎实', cost: 0, rep: { discreet: 6, conscience: 5 }, skill: { affinity: 2 }, note: '最实在的口碑，从来都在热气腾腾的烟火日子里。' }
+      ]
     }
   ],
 
@@ -556,7 +703,7 @@ window.GAME_CONFIG = {
   ],
 
   ACTIVITIES: [
-    { id: 'park_booth',   name: '周末相亲角摆摊', cost: 80,   reqLevel: 1, cooldownDays: 5, newCount: [2, 3], repGain: { prestige: 2, reliable: 1 }, desc: '带着红牌去江滨公园榕树下支摊，吸引2~3位主动建档单身客。' },
+    { id: 'park_booth',   name: '周末相亲角摆摊', cost: 180,  reqLevel: 1, cooldownDays: 5, newCount: [2, 3], regFeeMult: 0.5, repGain: { prestige: 2, reliable: 1 }, desc: '带着红牌去江滨公园榕树下支摊，现场半价引流2~3位主动建档单身客。' },
     { id: 'youth_mixer',  name: '百花奶茶破冰局', cost: 680,  reqLevel: 2, cooldownDays: 10, newCount: [3, 4], repGain: { prestige: 5, success: 2 }, desc: '在小美冰室包场办桌游茶话会，吸引3~4位年轻会员且初始意愿高。' },
     { id: 'teacher_salon',name: '文昌读书联谊会', cost: 1100, reqLevel: 2, cooldownDays: 14, newCount: [3, 4], highQuality: true, repGain: { prestige: 6, reliable: 4 }, desc: '联合周老师办青年职工读书会，零假资料，高质量稳定客群！' },
     { id: 'silver_tea',   name: '古榕银发茶话会', cost: 750,  reqLevel: 2, cooldownDays: 14, newCount: [2, 4], seniorFocus: true, repGain: { conscience: 6, reliable: 3 }, desc: '为中老年与再婚街坊办一场体面温暖的早茶局，街坊良心口碑大涨。' },
@@ -595,6 +742,11 @@ window.GAME_CONFIG = {
       source: '亲戚托付初始卡',
       starter: true,
       bio: '打扮精致利落，开口先问对方有没有全款县城房，其实夜里总担心自己店面生意不稳。',
+      relation: '常去百花冰室买喝的，与店长小美是互相串门的邻铺姐妹。',
+      dialogues: [
+        '红娘姐，我要求真不高，就是不想结了婚还跟着人紧巴巴算柴米油盐。',
+        '其实店里去年换装修压了不少货……这话你可千万别对外面乱说。'
+      ],
       look: { face: 1, skin: 0, eyes: 'almond_lashes', hair: 'wave_long', hairColor: '#3a231c', outfit: 'chanel_jacket', acc: 'earring_pearl' }
     },
     {
@@ -620,6 +772,11 @@ window.GAME_CONFIG = {
       source: '亲戚托付初始卡',
       starter: true,
       bio: '说话前先红脸的工科男，前几年帮家里供妹妹读完大学，穿得朴素其实悄悄攒下了首付。',
+      relation: '与车间林班长同班组，妹妹今年刚考上省城编制。',
+      dialogues: [
+        '我平时就在厂里和出租屋两点一线，不太会找话题，让您笑话了。',
+        '妹妹已经能照顾自己了，我也想把攒下的钱安安稳稳置个家。'
+      ],
       look: { face: 2, skin: 2, eyes: 'honest_round', hair: 'short_neat', hairColor: '#1f1d1e', outfit: 'hoodie_plaid', acc: 'lanyard' }
     },
     {
@@ -645,6 +802,11 @@ window.GAME_CONFIG = {
       source: '亲戚托付初始卡',
       starter: true,
       bio: '说话轻声细语，倒班虽然辛苦但总带笑意，只盼找个知冷知热踏实过日子的人。',
+      relation: '在县人民医院与林哲医生同事，下夜班总去东门菜市场买热豆浆。',
+      dialogues: [
+        '夜班回来屋里黑漆漆的时候，总觉得要是有个人留盏灯就好了。',
+        '我不太挑人家是不是大富大贵，脾气稳、懂心疼人就行。'
+      ],
       look: { face: 0, skin: 0, eyes: 'gentle_crescent', hair: 'shoulder_soft', hairColor: '#292220', outfit: 'cardigan_cream', acc: 'hairpin_flower' }
     },
     {
@@ -693,6 +855,11 @@ window.GAME_CONFIG = {
       trust: 55,
       scenePool: 'teachers',
       bio: '气质清冷出众的重点中学骨干教师，上一段婚姻因前夫太妈宝果断止损，宁缺毋滥。',
+      relation: '退休周老师最器重的年轻骨干，周末爱在图书馆角落备课。',
+      dialogues: [
+        '离过一次不可怕，怕的是为了面子再将就一次。',
+        '我不需要谁养着我，只需要一个能平起平坐商量事的人。'
+      ],
       look: { face: 3, skin: 0, eyes: 'phoenix_cool', hair: 'low_bun_elegant', hairColor: '#1e1b20', outfit: 'trench_silk', acc: 'glasses_gold' }
     },
     {
@@ -789,6 +956,11 @@ window.GAME_CONFIG = {
       trust: 55,
       scenePool: 'station',
       bio: '从杭州回临江做脐橙生鲜电商的实干青年，做事风风火火，想找个能并肩奔日子的伙伴。',
+      relation: '曾与竹编主播邓雅欣合作过礼盒直播，老赵百货亭是他常去发快递的落脚点。',
+      dialogues: [
+        '县城的节奏慢，但我不想混日子，想趁这几年把本地特产做起来！',
+        '如果遇到真正合拍的人，去省城拓渠道还是留在家乡我都愿意一起商量。'
+      ],
       look: { face: 2, skin: 1, eyes: 'bright_determined', hair: 'fluffy_crop', hairColor: '#26201d', outfit: 'windbreaker_smart', acc: 'earphone_bt' }
     },
     {
@@ -840,7 +1012,7 @@ window.GAME_CONFIG = {
       look: { face: 5, skin: 2, eyes: 'warm_senior', hair: 'silver_back', hairColor: '#787470', outfit: 'cardigan_scholar', acc: 'glasses_black' }
     },
     {
-      id: 'c_qianf贵',
+      id: 'c_liufugui',
       name: '刘富贵',
       gender: 'M',
       age: 35,
@@ -861,7 +1033,186 @@ window.GAME_CONFIG = {
       trust: 52,
       scenePool: 'market',
       bio: '长相糙了点还有点微胖，但生意做得风生水起，出手大方心眼实，总怕姑娘嫌弃自己没文化。',
+      relation: '东门菜市场卖鱼陈大姐的大客户，常帮街坊垫付货款。',
+      dialogues: [
+        '咱大老粗没读几天书，但对人实在，绝不让跟着我的人受半分委屈！',
+        '以前总觉得有钱就行，离了一次才明白，知冷热比排面难求多了。'
+      ],
       look: { face: 4, skin: 3, eyes: 'honest_round', hair: 'messy_short', hairColor: '#252220', outfit: 'boss_jacket', acc: 'gold_chain' }
+    },
+    {
+      id: 'c_shenwenqing',
+      name: '沈婉清',
+      gender: 'F',
+      age: 29,
+      job: '县图书馆馆员',
+      edu: '本科',
+      district: '文昌路片区',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'artsy',
+      wealthTier: 2,
+      wealthSub: '县城双职工',
+      mainTrait: 'guarded',
+      subTraits: ['慢热', '感性'],
+      hiddenTrait: 'ex_linger',
+      willingness: 65,
+      patience: 78,
+      trust: 48,
+      scenePool: 'teachers',
+      bio: '说话轻缓、书包里常备一本散文集。曾有一段谈了四年的异地恋无疾而终，从此不再轻易交出真心。',
+      relation: '退休周老师的得意门生，常去文昌路书店借旧刊。',
+      dialogues: [
+        '我不太习惯第一次见面就把房子车子摆在桌上算，先聊聊平时看什么书吧。',
+        '慢一点没关系，怕就怕开头热得快，冷得也快。'
+      ],
+      look: { face: 0, skin: 0, eyes: 'gentle_crescent', hair: 'shoulder_soft', hairColor: '#241f22', outfit: 'cardigan_cream', acc: 'glasses_gold' }
+    },
+    {
+      id: 'c_linzhe',
+      name: '林哲',
+      gender: 'M',
+      age: 30,
+      job: '县医院口腔科医生',
+      edu: '硕士',
+      district: '文昌路片区',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'refined',
+      wealthTier: 3,
+      wealthSub: '全款房车无负担',
+      mainTrait: 'pragmatic',
+      subTraits: ['洁癖', '专一'],
+      hiddenTrait: 'passive_marry',
+      willingness: 52,
+      patience: 76,
+      trust: 60,
+      scenePool: 'teachers',
+      bio: '工作稳定体面、衬衫永远熨得笔直，因为平时门诊忙加上家里催得紧，私下对相亲有些疲惫。',
+      relation: '与儿科护士苏晴是同事，常在医院食堂碰面。',
+      dialogues: [
+        '家里几乎每周都在催，我其实不急，但也不想再和家人吵架了。',
+        '希望另一半情绪稳定、讲卫生，下班回家能安安静静吃顿热饭。'
+      ],
+      look: { face: 0, skin: 0, eyes: 'gentle_round', hair: 'part_scholar', hairColor: '#212024', outfit: 'sweater_vest', acc: 'glasses_black' }
+    },
+    {
+      id: 'c_huanghai',
+      name: '黄海涛',
+      gender: 'M',
+      age: 33,
+      job: '省际大巴车长',
+      edu: '高中',
+      district: '南门交通口',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 2,
+      styleTag: 'tough',
+      wealthTier: 2,
+      wealthSub: '稳定工薪有按揭',
+      mainTrait: 'honest',
+      subTraits: ['幽默', '嘴硬心软'],
+      hiddenTrait: 'fear_lonely',
+      willingness: 79,
+      patience: 82,
+      trust: 64,
+      scenePool: 'station',
+      bio: '跑了十年省城往返专线，性格爽朗路况门儿清，因为作息跟着班次走，一直没赶上合适的缘分。',
+      relation: '客运站小卖部老赵的老酒友，回站必来买包瓜子。',
+      dialogues: [
+        '方向盘我握得稳稳的，就是不知道咋跟姑娘开场聊微信。',
+        '今年调到白班线了，晚上总算能赶回家吃口热乎饭！'
+      ],
+      look: { face: 2, skin: 3, eyes: 'bright_determined', hair: 'crew_cut', hairColor: '#24201c', outfit: 'jacket_work', acc: 'thermos' }
+    },
+    {
+      id: 'c_dengyaxin',
+      name: '邓雅欣',
+      gender: 'F',
+      age: 26,
+      job: '非遗竹编主播',
+      edu: '本科',
+      district: '南门交通口',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'glam',
+      wealthTier: 2,
+      wealthSub: '街口小生意',
+      mainTrait: 'independent',
+      subTraits: ['好胜', '潇洒'],
+      hiddenTrait: 'leave_county',
+      willingness: 71,
+      patience: 66,
+      trust: 54,
+      scenePool: 'station',
+      bio: '放弃大城设计工作回乡做竹编直播的明艳姑娘，镜头前飒爽利落，心里装着把临江手艺卖向全国的梦。',
+      relation: '与返乡电商陆远有过一次脐橙竹篮联名合作。',
+      dialogues: [
+        '结了婚我也不会关掉直播间，我想要并肩走的合伙人，不是守门人。',
+        '县城挺好的，但要是机会来了，我也敢拉着行李箱去闯。'
+      ],
+      look: { face: 3, skin: 0, eyes: 'phoenix_cool', hair: 'wave_long', hairColor: '#3a221c', outfit: 'trench_silk', acc: 'earring_pearl' }
+    },
+    {
+      id: 'c_chenming',
+      name: '陈明远',
+      gender: 'M',
+      age: 31,
+      job: '数控模具班组长',
+      edu: '大专',
+      district: '城西开发区',
+      marital: '未婚',
+      hasKids: false,
+      appTier: 2,
+      styleTag: 'rustic',
+      wealthTier: 2,
+      wealthSub: '镇上有自建房',
+      mainTrait: 'pragmatic',
+      subTraits: ['专一', '固执'],
+      hiddenTrait: 'secret_savings',
+      willingness: 74,
+      patience: 84,
+      trust: 58,
+      scenePool: 'industrial',
+      bio: '厂里出了名的技术定海神针，话少但心里有数，省吃俭用五年攒下了一笔不小的婚房首付。',
+      relation: '车间林班长口中最稳当的接班苗子，也是周建军的师兄。',
+      dialogues: [
+        '花言巧语我学不会，但答应的事我一定会做到。',
+        '县城买房的首付其实我备差不多了，没对外说过而已。'
+      ],
+      look: { face: 2, skin: 2, eyes: 'honest_round', hair: 'short_neat', hairColor: '#1e1c1c', outfit: 'hoodie_plaid', acc: 'lanyard' }
+    },
+    {
+      id: 'c_songmeifang',
+      name: '宋美芳',
+      gender: 'F',
+      age: 49,
+      job: '老街旗袍裁缝',
+      edu: '中专',
+      district: '古榕巷深处',
+      marital: '离异',
+      hasKids: true,
+      appTier: 3,
+      styleTag: 'refined',
+      wealthTier: 2,
+      wealthSub: '街口小生意',
+      mainTrait: 'realistic',
+      subTraits: ['嘴硬心软', '洁癖'],
+      hiddenTrait: 'admire_strong',
+      willingness: 62,
+      patience: 74,
+      trust: 52,
+      scenePool: 'mahjong',
+      bio: '在古榕巷开了二十年裁缝铺，眼毒心细，量体裁衣从不出差错，一个人把女儿供到毕业。',
+      relation: '老街棋牌室钱老板的牌友，也是王阿姨广场舞演出服的指定师傅。',
+      dialogues: [
+        '到我这个年纪，图的就是个干干净净、说话算数的伴儿。',
+        '嘴甜的男人我见多了，真肯搭把手过日子才算数。'
+      ],
+      look: { face: 4, skin: 1, eyes: 'almond_lashes', hair: 'bun_neat', hairColor: '#3a2d2b', outfit: 'knit_shawl', acc: 'jade_pendant' }
     }
   ],
 

@@ -12,6 +12,7 @@
     selectedDateSpot: 'milktea_date',
     world: null,
     activeEncounter: null,
+    modalLocked: false,
 
     init(world) {
       this.world = world;
@@ -90,9 +91,23 @@
         this.openSandboxModal();
       });
 
-      // 模态框背景关闭
+      // 模态框背景关闭（关键抉择弹窗不可误触关闭）
       document.getElementById('modalBackdrop').addEventListener('click', () => {
-        this.closeModal();
+        if (!this.modalLocked) this.closeModal();
+      });
+
+      // ESC 键快速关闭可关闭弹窗或人物对话抽屉
+      window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const overlay = document.getElementById('modalOverlay');
+        if (overlay && !overlay.classList.contains('is-hidden')) {
+          if (!this.modalLocked) this.closeModal();
+          return;
+        }
+        const drawer = document.getElementById('encounterDrawer');
+        if (drawer && !drawer.classList.contains('is-hidden')) {
+          this.closeEncounter();
+        }
       });
     },
 
@@ -118,6 +133,9 @@
         } else if (type === 'year_end' && payload) {
           window.AudioSys.play('match');
           this.openYearEndModal(payload);
+        } else if (type === 'story_event' && payload) {
+          window.AudioSys.play('bell');
+          this.openStoryEventModal(payload);
         }
 
         if (this.world) this.world.rebuildEntities();
@@ -216,9 +234,9 @@
         cluesEl.textContent = `偏好心意：${kn.giftName}（¥${kn.giftCost}） · 好感≥25可讨要知根知底的单身名单`;
 
         actBox.innerHTML = `
-          <button type="button" class="btn-primary" data-kn-act="clue">${kn.clueAction} (需好感≥25)</button>
-          <button type="button" class="btn-subtle" data-kn-act="favor">搭把手混脸熟 (+10熟悉/+12好感)</button>
-          <button type="button" class="btn-subtle" data-kn-act="gift">送${kn.giftName} (-¥${kn.giftCost})</button>
+          <button type="button" class="btn-primary" data-kn-act="clue" ${scState.npcFavor < 25 ? 'disabled' : ''}>${kn.clueAction}${scState.npcFavor < 25 ? ' (需好感≥25)' : ''}</button>
+          <button type="button" class="btn-subtle" data-kn-act="favor" ${scState.favoredToday ? 'disabled' : ''}>${scState.favoredToday ? '今日已帮忙' : '搭把手混脸熟 (+10熟悉/+12好感)'}</button>
+          <button type="button" class="btn-subtle" data-kn-act="gift" ${scState.giftedThisWeek ? 'disabled' : ''}>${scState.giftedThisWeek ? '本周已送礼' : '送' + kn.giftName + ' (-¥' + kn.giftCost + ')'}</button>
         `;
         actBox.querySelectorAll('[data-kn-act]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -347,10 +365,13 @@
 
         nameEl.textContent = `${char.name}（在库会员 · ${char.marital}）`;
         metaEl.textContent = `${char.age}岁 · ${char.job} · 外观${appLabel} · 家境${wealthObj.name}${char.knownWealthSub ? '(' + char.wealthSub + ')' : ''} · 主性格：${tName}`;
+        const line = (char.dialogues && char.dialogues.length)
+          ? char.dialogues[char.chatCount % char.dialogues.length]
+          : cfg.MAIN_TRAITS[char.mainTrait].quote;
         speechEl.textContent = char.needsParentConfirm
           ? `「我爸妈非让我来……其实我还没想好到底要找啥样的。」（需先做【本人意愿开导】）`
-          : `「${cfg.MAIN_TRAITS[char.mainTrait].quote}」`;
-        cluesEl.textContent = `意愿 ${char.willingness} · 耐心 ${char.patience} · 信任 ${char.trust} · 内里心事：${hName}`;
+          : `「${line}」`;
+        cluesEl.textContent = `意愿 ${char.willingness} · 耐心 ${char.patience} · 信任 ${char.trust} · 内里心事：${hName}${char.relation ? ' · 关系网：' + char.relation : ''}`;
 
         actBox.innerHTML = `
           <button type="button" class="btn-primary" data-tea-topic="heart">
@@ -456,6 +477,10 @@
         document.getElementById('footerSceneFam').textContent = `熟悉度 ${famVal}/100 (${famTier.name})`;
         document.getElementById('footerSceneDesc').textContent = curSc.desc;
       }
+      const refBtn = document.getElementById('refreshStreetBtn');
+      if (refBtn) {
+        refBtn.textContent = curSc.id === 'shop' ? '派传单招新客 (-¥60)' : '寻访新面孔';
+      }
     },
 
     renderActiveTab() {
@@ -490,11 +515,6 @@
 
       const threadColor = pair.canNormalMarry ? '#d62828' : (forceTotal > 0 ? '#9c5221' : '#b8252a');
       const threadDash = (maleView.total < 40 || femaleView.total < 40) && forceTotal < 100 ? 'stroke-dasharray="6 4"' : '';
-
-      const fmtScore = (val, max) => {
-        if (pair.insightLevel === 'fuzzy') return val >= max * 0.7 ? '高' : (val >= max * 0.4 ? '中' : '偏低');
-        return `${val}/${max}`;
-      };
 
       const renderCard = (person, view, isMale) => {
         const list = isMale ? males : females;
@@ -730,7 +750,7 @@
                 <div class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(m, { mode: 'avatar' })}</div>
                 <div class="item-main">
                   <p class="item-title">
-                    ${m.name} · ${m.gender === 'F' ? '女' : '男'} · ${m.age}岁 (${m.marital})
+                    ${m.name} · ${m.gender === 'F' ? '女' : '男'} · ${m.age}岁 (${m.marital})${m.divorcedReturn ? ' · 离婚归来' : ''}${m.needsVerify ? ' · 待核验' : ''}${m.needsParentConfirm ? ' · 父母代报' : ''}
                   </p>
                   <p class="item-desc">
                     ${m.job} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
@@ -931,8 +951,8 @@
                   <p class="item-title">${st.name}（月薪 ¥${st.salary}）</p>
                   <p class="item-desc">${st.desc}</p>
                 </div>
-                <button type="button" class="btn-subtle" data-hire="${st.id}" ${hired ? 'disabled' : ''}>
-                  ${hired ? '已在岗' : '聘请 ¥' + st.hireCost}
+                <button type="button" class="btn-subtle" data-hire="${st.id}" ${hired || s.shopTier < st.reqShop ? 'disabled' : ''}>
+                  ${hired ? '已在岗' : (s.shopTier < st.reqShop ? '需Lv.' + st.reqShop + '门面' : '聘请 ¥' + st.hireCost)}
                 </button>
               </div>
             `;
@@ -945,8 +965,8 @@
                   <p class="item-title">${al.name}（异业联盟）</p>
                   <p class="item-desc">${al.desc}</p>
                 </div>
-                <button type="button" class="btn-subtle" data-ally="${al.id}" ${signed ? 'disabled' : ''}>
-                  ${signed ? '已签约' : '签约 ¥' + al.cost}
+                <button type="button" class="btn-subtle" data-ally="${al.id}" ${signed || s.level < al.reqLevel ? 'disabled' : ''}>
+                  ${signed ? '已签约' : (s.level < al.reqLevel ? '需Lv.' + al.reqLevel + '红娘' : '签约 ¥' + al.cost)}
                 </button>
               </div>
             `;
@@ -1032,15 +1052,17 @@
     },
 
     // ====================== 模态框：约会小剧场 / 婚书 / 婚后风波 / 离婚归来 / 手账 ======================
-    openModal(html, themeCls = '') {
+    openModal(html, themeCls = '', opts = {}) {
       const overlay = document.getElementById('modalOverlay');
       const sheet = document.getElementById('modalSheet');
+      this.modalLocked = Boolean(opts.locked);
       sheet.className = 'modal-sheet ' + themeCls;
       sheet.innerHTML = html;
       overlay.classList.remove('is-hidden');
     },
 
     closeModal() {
+      this.modalLocked = false;
       document.getElementById('modalOverlay').classList.add('is-hidden');
     },
 
@@ -1076,7 +1098,7 @@
             </button>
           `).join('')}
         </div>
-      `);
+      `, '', { locked: true });
 
       document.querySelectorAll('#dateChoiceStack [data-cidx]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1154,13 +1176,18 @@
             </button>
           `).join('')}
         </div>
-      `);
+      `, '', { locked: true });
 
       document.querySelectorAll('#marEvChoices [data-midx]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const res = window.GameEngine.resolveMarriageEvent(marriage.id, event.id, Number(btn.dataset.midx));
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg || '账面资金不足', 'warn');
+            return;
+          }
           this.closeModal();
-          if (res.ok) this.toast(`${res.note}（当前满意度 ${res.satisfaction}）`, 'jade');
+          this.toast(`${res.note}（当前满意度 ${res.satisfaction}）`, 'jade');
           this.renderAll();
         });
       });
@@ -1192,14 +1219,44 @@
         <p class="encounter-speech">
           年度荣誉称号：<strong>${summary.rankTitle}</strong>（奖励扶持金 +¥${summary.prize}）
         </p>
+        ${summary.endingDesc ? `<p class="advice-line" style="margin:10px 0;">${summary.endingDesc}</p>` : ''}
         <p class="item-desc" style="margin:12px 0;">
-          累计促成姻缘：${summary.deals} 对 · 累计离异：${summary.divorces} 对 · 当前总口碑：${summary.reputation} 分
+          累计促成姻缘：${summary.deals} 对（强扭 ${summary.forcedDeals || 0} 对 · 捂热 ${summary.warmedUpCount || 0} 对） · 累计离异：${summary.divorces} 对 · 当前总口碑：${summary.reputation} 分
         </p>
         <div style="display:flex;justify-content:flex-end;">
           <button type="button" class="btn-primary" id="btnYearAck">开启新一年红线事业</button>
         </div>
       `, 'certificate-theme');
       document.getElementById('btnYearAck').addEventListener('click', () => this.closeModal());
+    },
+
+    openStoryEventModal(ev) {
+      this.openModal(`
+        <h2 class="section-heading" style="color:var(--accent-red);">县城风物 · ${ev.title}</h2>
+        <p class="encounter-speech" style="margin:12px 0;">${ev.desc}</p>
+        <div class="choice-stack" id="storyEvChoices">
+          ${ev.choices.map((c, idx) => `
+            <button type="button" class="choice-option" data-sidx="${idx}">
+              ${c.label}
+            </button>
+          `).join('')}
+        </div>
+      `, 'certificate-theme', { locked: true });
+
+      document.querySelectorAll('#storyEvChoices [data-sidx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.resolveStoryEvent(ev.id, Number(btn.dataset.sidx));
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg || '无法选择该选项', 'warn');
+            return;
+          }
+          window.AudioSys.play('tea');
+          this.closeModal();
+          this.toast(res.note, 'gold');
+          this.renderAll();
+        });
+      });
     },
 
     openHandbookModal() {
@@ -1266,9 +1323,7 @@
       });
       document.getElementById('sbFastMonth').addEventListener('click', () => {
         this.closeModal();
-        for (let i = 0; i < 90; i++) {
-          window.GameEngine.advancePeriod();
-        }
+        window.GameEngine.fastForwardDays(30);
         this.toast('已快进 30 天并完成月度婚后与账单结算', 'jade');
       });
       document.getElementById('sbResetNew').addEventListener('click', () => {

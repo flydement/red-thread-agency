@@ -113,7 +113,8 @@
         },
         handbook: [],
         achievements: [],
-        usedHandcraftedIds: []
+        usedHandcraftedIds: [],
+        seenStoryEvents: []
       };
 
       // 载入3张亲戚介绍的初始会员卡（2女1男：林晓薇、周建军、苏晴）
@@ -168,6 +169,19 @@
               if (m.male) migrateList([m.male]);
               if (m.female) migrateList([m.female]);
             });
+            // 兼容补齐旧存档缺失字段与历史ID迁移
+            parsed.skills = Object.assign({ affinity: 32, insight: 28, eloquence: 28, planning: 15 }, parsed.skills || {});
+            parsed.stats = Object.assign({ totalDeals: 0, forcedDeals: 0, divorces: 0, warmedUpCount: 0, totalIncome: 0, totalExpense: 0 }, parsed.stats || {});
+            parsed.activityCooldowns = parsed.activityCooldowns || {};
+            parsed.achievements = parsed.achievements || [];
+            parsed.handbook = parsed.handbook || [];
+            parsed.usedHandcraftedIds = (parsed.usedHandcraftedIds || []).map(id => id === 'c_qianf贵' ? 'c_liufugui' : id);
+            parsed.seenStoryEvents = parsed.seenStoryEvents || [];
+            parsed.pairBonds = parsed.pairBonds || {};
+            parsed.regFee = parsed.regFee || 99;
+            parsed.walkIns = parsed.walkIns || [];
+            parsed.marriages = parsed.marriages || [];
+            parsed.members.forEach((m) => { if (m && m.id === 'c_qianf贵') m.id = 'c_liufugui'; });
             this.state = parsed;
             this.uid = Math.max(200, (parsed.members.length + parsed.marriages.length) * 10 + 150);
             return { loaded: true, state: this.state };
@@ -529,6 +543,73 @@
 
       this.refreshAllSceneCandidates();
       this.spawnDailyWalkIns(false);
+      this.checkStoryEvents();
+    }
+
+    checkStoryEvents() {
+      const s = this.state;
+      const list = window.GAME_CONFIG.STORY_EVENTS || [];
+      const rep = this.getTotalReputation();
+      for (const ev of list) {
+        if (s.seenStoryEvents.includes(ev.id)) continue;
+        const tr = ev.trigger || {};
+        if (tr.minDay && s.day < tr.minDay) continue;
+        if (tr.month && s.month !== tr.month) continue;
+        if (tr.minRep && rep < tr.minRep) continue;
+        if (tr.minDeals && s.stats.totalDeals < tr.minDeals) continue;
+        if (tr.minDivorces && s.stats.divorces < tr.minDivorces) continue;
+        s.seenStoryEvents.push(ev.id);
+        this.emit('story_event', ev);
+        break; // 同一天最多弹一条县城故事事件
+      }
+    }
+
+    resolveStoryEvent(eventId, choiceIdx) {
+      const ev = (window.GAME_CONFIG.STORY_EVENTS || []).find(e => e.id === eventId);
+      if (!ev) return { ok: false, msg: '事件已结束' };
+      const ch = ev.choices[choiceIdx] || ev.choices[0];
+      if (ch.cost && this.state.money < ch.cost) {
+        return { ok: false, msg: `账面资金不足 ¥${ch.cost}，请先换一个应对方式` };
+      }
+      if (ch.cost) {
+        this.state.money -= ch.cost;
+        this.state.stats.totalExpense += ch.cost;
+      }
+      if (ch.money) {
+        this.state.money += ch.money;
+        this.state.stats.totalIncome += ch.money;
+      }
+      if (ch.rep) this.changeReputation(ch.rep, ev.title);
+      if (ch.skill) {
+        Object.entries(ch.skill).forEach(([k, v]) => {
+          this.state.skills[k] = clamp((this.state.skills[k] || 20) + v, 1, 100);
+        });
+      }
+      this.addHandbook('县城奇闻', `${ev.title}：${ch.note}`);
+      this.saveGame();
+      return { ok: true, note: ch.note };
+    }
+
+    // 供沙盒快进使用：批量推进天数，仅在结束时触发一次重绘与存档
+    fastForwardDays(days = 30) {
+      const savedListeners = this.listeners;
+      const deferredEvents = [];
+      this.listeners = [(type, payload) => {
+        if (['divorce_return', 'year_end', 'levelup', 'toast'].includes(type)) {
+          deferredEvents.push({ type, payload });
+        }
+      }];
+      try {
+        const steps = clamp(Math.round(days), 1, 90) * 3;
+        for (let i = 0; i < steps; i++) {
+          this.advancePeriod('沙盒快进');
+        }
+      } finally {
+        this.listeners = savedListeners;
+      }
+      this.saveGame();
+      deferredEvents.slice(-5).forEach(ev => this.emit(ev.type, ev.payload));
+      this.emit('time_advanced', { reason: `快进 ${days} 天` });
     }
 
     settleWeekly() {
@@ -569,6 +650,9 @@
       });
       s.money -= bill;
       s.stats.totalExpense += bill;
+      if (s.money < -2000) {
+        this.emit('toast', { type: 'warn', text: `资金告急（当前 ¥${s.money}）！建议尽快推进成单或削减开销，否则口碑会受影响。` });
+      }
 
       // 2. 口碑排面自然微落（金店联盟可抵消）
       const goldBonus = s.alliances.includes('ally_gold') ? 2 : 0;
@@ -581,7 +665,9 @@
 
         let delta = m.forced ? -6 : -2;
         if (Math.abs(m.male.appTier - m.female.appTier) >= 2) delta -= 3;
-        if (Math.abs(m.male.wealthTier - m.female.wealthTier) >= 1) delta -= 2;
+        const effMW = m.male.wealthTier + (m.male.unlockedHidden && m.male.hiddenTrait === 'secret_savings' ? 1 : 0);
+        const effFW = m.female.wealthTier + (m.female.unlockedHidden && m.female.hiddenTrait === 'secret_savings' ? 1 : 0);
+        if (Math.abs(Math.min(3, effMW) - Math.min(3, effFW)) >= 1) delta -= 2;
         if (m.traitHarmony >= 16) delta += 3;
         else if (m.traitHarmony <= 8) delta -= 3;
 
@@ -612,13 +698,38 @@
     settleYearEnd() {
       const s = this.state;
       const rep = this.getTotalReputation();
+      const conscience = s.reputation.conscience;
+      const genuineDeals = Math.max(0, s.stats.totalDeals - s.stats.forcedDeals);
+      let rankTitle = '老街勤勉红娘';
+      let endingDesc = '守着巷口小灯熬过一年烟火，街坊都认得你这位热心掌柜。';
+      let prize = 1000;
+      if (rep >= 750 && s.stats.divorces === 0 && conscience >= 60) {
+        rankTitle = '十里红线传奇';
+        endingDesc = '零翻车、高良心，临江县上下提亲都先问你一句——真正的小城月老！';
+        prize = 5000;
+      } else if (rep >= 580 && conscience >= 65) {
+        rankTitle = '市井暖心良媒';
+        endingDesc = '宁可慢也不硬凑，靠一盏热茶读懂人心，街坊口碑稳如磐石。';
+        prize = 3500;
+      } else if (s.stats.forcedDeals >= Math.max(2, genuineDeals)) {
+        rankTitle = '精明红线商贾';
+        endingDesc = '成单数据亮眼、红包鼓囊，但老街茶摊偶尔也有关于强扭瓜的议论。';
+        prize = 2200;
+      } else if (rep >= 450) {
+        rankTitle = '临江十佳口碑红娘';
+        endingDesc = '在县城打响了名号，越来越多靠谱青年主动推开红线事务所的木门。';
+        prize = 3000;
+      }
       const summary = {
         year: s.year,
         deals: s.stats.totalDeals,
+        forcedDeals: s.stats.forcedDeals,
+        warmedUpCount: s.stats.warmedUpCount,
         divorces: s.stats.divorces,
         reputation: rep,
-        rankTitle: rep >= 750 ? '临江县年度魁首红娘' : (rep >= 450 ? '临江十佳口碑红娘' : '老街勤勉红娘'),
-        prize: rep >= 500 ? 3000 : 1000
+        rankTitle,
+        endingDesc,
+        prize
       };
       s.money += summary.prize;
       s.stats.totalIncome += summary.prize;
@@ -642,6 +753,17 @@
         gentle: 'independent',
         romantic: 'pragmatic',
         narcissist: 'insecure'
+      };
+
+      // 重置两人关系记录并留下离婚戒备修正，避免离婚归来后无痕复婚
+      const oldBondKey = this.getPairKey(marriage.male.id, marriage.female.id);
+      this.state.pairBonds[oldBondKey] = {
+        dates: 0,
+        positiveDates: 0,
+        bonusA: -12,
+        forceVal: 0,
+        usedItems: [],
+        lastFeedback: '两人曾有过一段破裂婚姻，彼此心里留着戒备。'
       };
 
       [marriage.male, marriage.female].forEach((person) => {
@@ -704,7 +826,9 @@
       );
 
       const roll = Math.random() * 100;
-      this.state.scenes[sceneId].familiarity = clamp(this.state.scenes[sceneId].familiarity + 3, 0, 100);
+      if (this.state.scenes[sceneId]) {
+        this.state.scenes[sceneId].familiarity = clamp(this.state.scenes[sceneId].familiarity + 3, 0, 100);
+      }
 
       if (roll <= rate) {
         char.greeted = true;
@@ -865,7 +989,7 @@
           char.knownMainTrait = true;
           char.trust = clamp(char.trust + 12, 0, 100);
           this.state.skills.insight = clamp(this.state.skills.insight + 1, 1, 100);
-          const hObj = window.GAME_CONFIG.HIDDEN_TRAITS.find(h => h.id === char.hiddenTrait);
+          const hObj = window.GAME_CONFIG.HIDDEN_TRAITS.find(h => h.id === char.hiddenTrait) || window.GAME_CONFIG.HIDDEN_TRAITS[0];
           if (char.hiddenTrait === 'passive_marry') {
             char.willingness = clamp(char.willingness + 22, 58, 90);
           }
@@ -898,14 +1022,18 @@
         surface += ['gentle', 'honest', 'pragmatic', 'realistic'].includes(viewer.mainTrait) ? 8 : 4;
       }
 
-      // 职业学历体面度
-      surface += 9;
+      // 职业学历契合度
+      const eduRank = { '初中': 1, '高中': 2, '中专': 2, '大专': 3, '本科': 4, '硕士': 5 };
+      const eduDiff = Math.abs((eduRank[viewer.edu] || 3) - (eduRank[target.edu] || 3));
+      surface += eduDiff === 0 ? 10 : (eduDiff === 1 ? 8 : 5);
 
-      // 片区与志向（想往大城走 vs 恋家）
+      // 片区与志向（想往大城走 vs 恋家 / 同片区生活圈）
       if (viewer.unlockedHidden && viewer.hiddenTrait === 'leave_county') {
         surface += (['ambitious', 'independent'].includes(target.mainTrait) || target.hiddenTrait === 'leave_county') ? 10 : 4;
+      } else if (viewer.district && viewer.district === target.district) {
+        surface += 10;
       } else {
-        surface += 9;
+        surface += 8;
       }
       surface = clamp(surface, 0, 40);
 
@@ -1317,6 +1445,11 @@
 
       // 从在库单身名单移除并重选下一对
       this.state.members = this.state.members.filter(m => m.id !== male.id && m.id !== female.id);
+      Object.keys(this.state.pairBonds).forEach((k) => {
+        if (k.startsWith(male.id + '|') || k.endsWith('|' + male.id) || k.startsWith(female.id + '|') || k.endsWith('|' + female.id)) {
+          delete this.state.pairBonds[k];
+        }
+      });
       const nextM = this.state.members.find(m => m.gender === 'M');
       const nextF = this.state.members.find(m => m.gender === 'F');
       this.state.selectedMaleId = nextM ? nextM.id : null;
@@ -1368,15 +1501,19 @@
         this.state.money -= cost;
         this.state.stats.totalExpense += cost;
         m.satisfaction = clamp(m.satisfaction + 9, 0, 100);
-        if (m.forced) m.warmCount += 1;
+        if (m.forced) {
+          m.warmCount += 1;
+          this.checkWarmUpInstant(m);
+        }
         this.saveGame();
         return { ok: true, msg: `替${m.male.name}与${m.female.name}安排了纪念日小聚晚餐，两人重温温情（满意度 +9）！` };
       }
 
       if (actionType === 'heart_talk') {
         if (this.state.skills.insight < 26) return { ok: false, msg: '红娘眼力需 ≥26 才能主持深度真心话调解' };
-        if (m.talkedThisMonth === this.state.month) return { ok: false, msg: '本月已为这对做过真心话疏导啦' };
-        m.talkedThisMonth = this.state.month;
+        const ymKey = `${this.state.year}-${this.state.month}`;
+        if (m.talkedThisMonth === ymKey) return { ok: false, msg: '本月已为这对做过真心话疏导啦' };
+        m.talkedThisMonth = ymKey;
         m.satisfaction = clamp(m.satisfaction + 11, 0, 100);
         if (m.forced) m.warmCount += 1;
         this.checkWarmUpInstant(m);
@@ -1416,7 +1553,10 @@
       const ev = window.GAME_CONFIG.MARRIAGE_EVENTS.find(e => e.id === eventId);
       if (!m || !ev) return { ok: false };
       const ch = ev.choices[choiceIdx] || ev.choices[0];
-      if (ch.cost && this.state.money >= ch.cost) {
+      if (ch.cost && this.state.money < ch.cost) {
+        return { ok: false, msg: `账面资金不足 ¥${ch.cost}，请选择其他应对方式` };
+      }
+      if (ch.cost) {
         this.state.money -= ch.cost;
         this.state.stats.totalExpense += ch.cost;
       }
@@ -1507,9 +1647,20 @@
         ch.source = `「${act.name}」现场报名`;
         ch.knownMainTrait = true;
         ch.willingness = randInt(72, 90);
-        this.registerMember(ch, false);
+        ch.status = 'single';
+        ch.greeted = true;
+        const feeMult = typeof act.regFeeMult === 'number' ? act.regFeeMult : 1;
+        const fee = Math.round(this.state.regFee * feeMult);
+        if (fee > 0) {
+          this.state.money += fee;
+          this.state.stats.totalIncome += fee;
+        }
+        this.state.members.unshift(ch);
+        if (ch.gender === 'M' && !this.state.selectedMaleId) this.state.selectedMaleId = ch.id;
+        if (ch.gender === 'F' && !this.state.selectedFemaleId) this.state.selectedFemaleId = ch.id;
         addedNames.push(ch.name);
       }
+      this.addHandbook('专场引流', `举办「${act.name}」，现场新签下 ${count} 位会员（${addedNames.join('、')}）。`);
 
       if (act.repGain) this.changeReputation(act.repGain, `圆满举办「${act.name}」`);
       this.state.skills.planning = clamp(this.state.skills.planning + 3, 1, 100);
