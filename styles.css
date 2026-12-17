@@ -2306,3 +2306,218 @@ input {
     width: 100%;
   }
 }
+
+/* ==================== v15 人物弹窗道具/职业面板 & 手机端全站自适应精修 ==================== */
+.profile-prop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.profile-career-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.profile-career-select {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  background: #fff;
+}
+
+@media (max-width: 640px) {
+  html,
+  body {
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+  .game-stage,
+  .world-panel,
+  .desk-panel,
+  .desk-body,
+  .tab-pane {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .desk-body {
+    padding: 10px 10px 18px;
+    overflow-x: hidden;
+  }
+
+  /* 1. 主标签栏：修复 Grid 4 列挤压问题 -> 2x2 整齐大按钮 */
+  .desk-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 5px;
+  }
+  .desk-tabs .seg-btn {
+    width: 100%;
+    padding: 8px 6px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* 2. 街景切换栏：18 个街景改为单行横向顺滑滑动，不再挤占首屏 */
+  .world-toolbar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .scene-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 3px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .scene-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .scene-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+  .world-footer {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .world-footer-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .world-footer-actions .btn-subtle {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  /* 3. 现场与档案：修复 Grid 3 列挤压问题 -> 头像+主内容 / 操作栏独占一行 */
+  .dossier-row {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 8px 10px;
+    align-items: start;
+    padding: 10px 0;
+  }
+  .dossier-row .avatar-thumb {
+    width: 52px;
+    height: 52px;
+  }
+  .dossier-row .item-main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .dossier-actions {
+    grid-column: 1 / -1;
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-start;
+    margin-top: 2px;
+  }
+  .dossier-actions > button {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+
+  /* 4. 牵线板：约会行纵向堆叠 + 拍立得双卡防溢出 */
+  .corkboard-stage {
+    padding: 10px 8px;
+  }
+  .cork-pair-grid {
+    gap: 8px;
+  }
+  .polaroid-card {
+    min-width: 0;
+    padding: 6px 6px 8px;
+  }
+  .polaroid-select,
+  .date-spot-select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .date-planner-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .date-planner-row > button {
+    width: 100%;
+  }
+
+  /* 5. 全局按钮防撑爆：允许长文案按钮在手机端自动换行 */
+  .btn-subtle,
+  .btn-primary,
+  .btn-danger-subtle,
+  .btn-jade {
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.35;
+    text-align: center;
+  }
+
+  /* 6. 婚后墙：批量工具栏 & 夫妻卡片自适应 */
+  .marriage-batch-bar {
+    padding: 8px;
+    gap: 6px;
+  }
+  .btn-batch-act {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+    padding: 6px 6px !important;
+    font-size: 12px !important;
+  }
+  .marriage-card-row {
+    padding: 10px 4px;
+  }
+
+  /* 7. 弹窗、道具 2 列紧凑网格 & 129 职业选择器防溢出 */
+  .modal-overlay {
+    padding: 8px;
+  }
+  .modal-sheet {
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    max-height: 90dvh;
+    overflow-x: hidden;
+  }
+  .profile-modal-head {
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .profile-modal-portrait {
+    width: 80px;
+  }
+  .profile-prop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .profile-career-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .profile-career-select,
+  .profile-career-row > button {
+    width: 100%;
+    flex: none;
+  }
+}

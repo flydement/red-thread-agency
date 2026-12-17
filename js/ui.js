@@ -2656,7 +2656,7 @@
                   ${traitEntries.map(([tk, tv]) => `<option value="${tk}" ${tk === ch.mainTrait ? 'disabled' : ''}>${tv.name}${tk === ch.mainTrait ? '（当前）' : ''}</option>`).join('')}
                 </select>
               </div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;margin-bottom:12px;">
+              <div class="profile-prop-grid">
                 ${allProps.map(p => {
                   const cnt = inv[p.id] || 0;
                   const price = window.GameEngine.getPropCost ? window.GameEngine.getPropCost(p) : p.cost;
@@ -2672,8 +2672,8 @@
               <div style="padding-top:10px;border-top:1px dashed rgba(184,37,42,0.2);">
                 <p class="item-title" style="margin:0 0 6px;">💼 为 ${ch.name} 介绍新职业（当前：${ch.job}${ajieDisc ? ' · 阿姐人脉85折' : ''}）</p>
                 ${careerList.length > 0 ? `
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                    <select id="profileCareerSelect" style="flex:1;min-width:180px;max-width:100%;font-size:12px;padding:6px 8px;border-radius:6px;border:1px solid rgba(0,0,0,0.18);background:#fff;">
+                  <div class="profile-career-row">
+                    <select id="profileCareerSelect" class="profile-career-select">
                       ${careerGroups.map(gName => {
                         const items = careerList.filter(c => (c.group || '推荐体面职业') === gName);
                         if (!items.length) return '';
