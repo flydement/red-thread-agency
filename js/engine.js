@@ -500,7 +500,8 @@
           gender = Math.random() < femaleProb ? 'F' : 'M';
         }
       }
-      const isNightlife = (sceneId === 'nightclub' || sceneId === 'ktv');
+      const scObj = cfg.SCENES[sceneId];
+      const isNightlife = Boolean((scObj && scObj.adultOnly) || sceneId === 'nightclub' || sceneId === 'ktv');
       // 夜场仅限成年人（18+），严禁生成未成年角色
       if (isNightlife && age < 18) {
         age = randInt(18, 28);
@@ -765,6 +766,15 @@
       }
 
       this.state.currentScene = sceneId;
+      if (sceneId && sceneId !== 'shop') {
+        this.state.visitedScenes = Array.isArray(this.state.visitedScenes) ? this.state.visitedScenes : [];
+        if (!this.state.visitedScenes.includes(sceneId)) {
+          this.state.visitedScenes.push(sceneId);
+          if (this.state.visitedScenes.length >= 8) {
+            this.unlockAchievement('street_explorer', '临江活地图', '走遍 8 个及以上不同县城街景踩点寻缘，哪里单身多门儿清');
+          }
+        }
+      }
       this.saveGame();
       this.emit('scene_changed', sceneId);
       return { ok: true, scene: sc };
@@ -2012,11 +2022,12 @@
       return { ok: true, weather: next, msg: `已切换天气为：${next.icon} ${next.name}` };
     }
 
-    sandboxTriggerEvent(kind) {
+    sandboxTriggerEvent(kind, targetMarriageId = 'random') {
       const s = this.state;
       const allEvs = window.GAME_CONFIG.MARRIAGE_EVENTS || [];
       if (kind === 'identity') {
-        const target = (s.members || []).find(m => !m.hiddenIdentity) || (s.members || [])[0];
+        const unrev = (s.members || []).filter(m => !m.hiddenIdentity);
+        const target = unrev.length ? pick(unrev) : ((s.members || []).length ? pick(s.members) : null);
         if (!target) return { ok: false, msg: '当前没有在册会员，请先生成会员' };
         const pool = window.GAME_CONFIG.HIDDEN_IDENTITY_EVENTS || [];
         if (!pool.length) return { ok: false, msg: '暂无隐藏身份事件' };
@@ -2028,35 +2039,61 @@
       if (!s.marriages || s.marriages.length === 0) {
         return { ok: false, msg: '请先有一对已婚家庭（或点上方一键撮合）' };
       }
-      const couple = s.marriages[0];
+      const explicitCouple = (targetMarriageId && targetMarriageId !== 'random')
+        ? s.marriages.find(m => m.id === targetMarriageId)
+        : null;
+      const couple = explicitCouple || pick(s.marriages);
 
       if (kind === 'relapse') {
         const relapseEv = allEvs.find(e => e.requireUnreformedOldTrade);
-        const targetCouple = (s.marriages || []).find(m => this.getUnreformedOldTradeSpouse(m));
+        const eligibleRelapse = (s.marriages || []).filter(m => this.getUnreformedOldTradeSpouse(m));
+        const targetCouple = (explicitCouple && this.getUnreformedOldTradeSpouse(explicitCouple))
+          ? explicitCouple
+          : (eligibleRelapse.length ? pick(eligibleRelapse) : null);
         if (!targetCouple || !relapseEv) {
           return { ok: false, msg: '当前在访已婚家庭中暂无未转正的「失足妇女」（≥18岁），可先生成并撮合成婚再测试' };
         }
         this.emit('marriage_event', { marriage: targetCouple, event: relapseEv });
-        return { ok: true, kind, event: relapseEv, msg: `已触发婚后旧业复返事件：${relapseEv.title}` };
+        return { ok: true, kind, marriage: targetCouple, event: relapseEv, msg: `已为 ${targetCouple.male.name} & ${targetCouple.female.name} 触发婚后旧业复返事件：${relapseEv.title}` };
       }
       if (kind === 'affair') {
         const pool = allEvs.filter(e => e.isAffairCrisis && !e.isTwist && !e.requireUnreformedOldTrade);
         const ev = pick(pool);
         this.emit('marriage_event', { marriage: couple, event: ev });
-        return { ok: true, kind, event: ev, msg: `已触发情感风波：${ev.title}` };
+        return { ok: true, kind, marriage: couple, event: ev, msg: `已为 ${couple.male.name} & ${couple.female.name} 触发情感风波：${ev.title}` };
       }
       if (kind === 'twist') {
-        const ev = allEvs.find(e => e.isTwist) || pick(allEvs);
+        const pool = allEvs.filter(e => e.isTwist);
+        const ev = pool.length ? pick(pool) : pick(allEvs);
         this.emit('marriage_event', { marriage: couple, event: ev });
-        return { ok: true, kind, event: ev, msg: `已触发误会澄清反转：${ev.title}` };
+        return { ok: true, kind, marriage: couple, event: ev, msg: `已为 ${couple.male.name} & ${couple.female.name} 触发误会澄清反转：${ev.title}` };
       }
       if (kind === 'birth') {
-        couple.children = Array.isArray(couple.children) ? couple.children : [];
-        if (couple.children.length >= 4) {
-          return { ok: false, msg: `${couple.male.name} & ${couple.female.name} 已有 4 个宝宝（已达上限）` };
+        const isBirthEligible = (m) => {
+          if (!m || !m.male || !m.female) return false;
+          if (m.male.gender === m.female.gender) return false;
+          const cnt = Array.isArray(m.children) ? m.children.length : 0;
+          return cnt < 4;
+        };
+        let targetCouple = null;
+        if (explicitCouple) {
+          if (explicitCouple.male && explicitCouple.female && explicitCouple.male.gender === explicitCouple.female.gender) {
+            return { ok: false, msg: `${explicitCouple.male.name} & ${explicitCouple.female.name} 为同性伴侣，暂不适用自然生育添丁` };
+          }
+          if ((explicitCouple.children || []).length >= 4) {
+            return { ok: false, msg: `${explicitCouple.male.name} & ${explicitCouple.female.name} 已有 4 个宝宝（已达上限）` };
+          }
+          targetCouple = explicitCouple;
+        } else {
+          const eligible = s.marriages.filter(isBirthEligible);
+          if (eligible.length === 0) {
+            return { ok: false, msg: '当前在访已婚家庭均已满 4 娃或不符合生育条件，暂无可添丁家庭' };
+          }
+          targetCouple = pick(eligible);
         }
+        targetCouple.children = Array.isArray(targetCouple.children) ? targetCouple.children : [];
         const nickPool = ['汤圆', '安安', '乐乐', '团团', '糯米', '康康', '果果', '星辰', '晴晴', '沐沐', '豆包', '暖暖'];
-        const used = new Set(couple.children.map(c => c.nickname));
+        const used = new Set(targetCouple.children.map(c => c.nickname));
         const avail = nickPool.filter(n => !used.has(n));
         const child = {
           id: 'kid_' + (this.uid++),
@@ -2067,18 +2104,18 @@
           birthDay: s.dayOfMonth || 1,
           gifted: false
         };
-        couple.children.push(child);
+        targetCouple.children.push(child);
         s.stats.births = (s.stats.births || 0) + 1;
-        const nth = couple.children.length;
+        const nth = targetCouple.children.length;
         const nthLabel = nth === 1 ? '头胎' : (nth === 2 ? '二胎' : (nth === 3 ? '三胎' : '四胎'));
-        this.addEventLog('添丁之喜', `${couple.male.name} 与 ${couple.female.name} 喜得${nthLabel}「${child.nickname}」`, 'birth');
+        this.addEventLog('添丁之喜', `${targetCouple.male.name} 与 ${targetCouple.female.name} 喜得${nthLabel}「${child.nickname}」`, 'birth');
         this.saveGame();
-        this.emit('birth_celebration', { marriage: couple, child, nthLabel });
-        return { ok: true, kind, child, msg: `已为 ${couple.male.name} & ${couple.female.name} 添丁「${child.nickname}」！` };
+        this.emit('birth_celebration', { marriage: targetCouple, child, nthLabel });
+        return { ok: true, kind, marriage: targetCouple, marriageId: targetCouple.id, child, msg: `已为 ${targetCouple.male.name} & ${targetCouple.female.name} 添丁「${child.nickname}」（第 ${nth} 胎）！` };
       }
       if (kind === 'secret') {
         couple.unrevealedSecrets = Array.isArray(couple.unrevealedSecrets) ? couple.unrevealedSecrets : [];
-        if (!couple.unrevealedSecrets.some(x => !x.erupted)) {
+        if (this.getPendingMarriageSecrets(couple).length === 0) {
           couple.unrevealedSecrets.push({
             memberId: couple.male.id,
             name: couple.male.name,
@@ -2088,13 +2125,13 @@
         }
         const res = this.tryEruptMarriageSecret(couple, true);
         this.saveGame();
-        return res ? { ok: true, kind, msg: `已触发婚后心事爆雷：${res.secret.name}` } : { ok: false, msg: '触发失败' };
+        return res ? { ok: true, kind, marriage: couple, msg: `已为 ${couple.male.name} & ${couple.female.name} 触发婚后心事爆雷：${res.secret.name}` } : { ok: false, msg: '触发失败' };
       }
       if (kind === 'daily_marriage') {
-        const pool = allEvs.filter(e => !e.isAffairCrisis);
+        const pool = allEvs.filter(e => !e.isAffairCrisis && !e.requireUnreformedOldTrade);
         const ev = pick(pool);
         this.emit('marriage_event', { marriage: couple, event: ev });
-        return { ok: true, kind, event: ev, msg: `已触发日常婚后事件：${ev.title}` };
+        return { ok: true, kind, marriage: couple, event: ev, msg: `已为 ${couple.male.name} & ${couple.female.name} 触发日常婚后事件：${ev.title}` };
       }
       return { ok: false, msg: '未知事件类型' };
     }
@@ -2506,8 +2543,9 @@
       const femaleView = this.evaluateOneSide(female, male, bond);
 
       const forceTotal = bond.forceVal > 0 ? bond.forceVal + Math.floor(this.state.skills.eloquence / 10) : 0;
-      const canNormalMarry = maleView.total >= 70 && femaleView.total >= 70 && (bond.dates >= 1 || (maleView.total >= 76 && femaleView.total >= 76));
-      const canForceMarry = !canNormalMarry && forceTotal >= 100;
+      const isMinorPair = (male.age || 0) < 18 || (female.age || 0) < 18;
+      const canNormalMarry = !isMinorPair && maleView.total >= 70 && femaleView.total >= 70 && (bond.dates >= 1 || (maleView.total >= 76 && femaleView.total >= 76));
+      const canForceMarry = !isMinorPair && !canNormalMarry && forceTotal >= 100;
       const canDate = bond.dates < 3 &&
         maleView.total >= 36 && femaleView.total >= 36 &&
         (maleView.total >= 45 || femaleView.total >= 45) &&
@@ -2687,7 +2725,10 @@
     // ====================== 说合道具与成婚结算（第6.4 & 第7节） ======================
     applyForceItem(maleId, femaleId, itemId) {
       const pair = this.evaluatePair(maleId, femaleId);
-      if (!pair) return { ok: false, msg: '请先选定男女双方' };
+      if (!pair) return { ok: false, msg: '请先选定双方会员' };
+      if ((pair.male.age || 0) < 18 || (pair.female.age || 0) < 18) {
+        return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，不可动用强扭成婚道具' };
+      }
       const item = window.GAME_CONFIG.FORCE_ITEMS.find(i => i.id === itemId);
       if (!item) return { ok: false, msg: '未找到该道具' };
       if (this.state.level < item.unlockLevel) {
@@ -2747,22 +2788,22 @@
     finalizeMarriage(maleId, femaleId, isForced = false) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '配对不存在' };
-      if ((pair.male.age < 18 || pair.female.age < 18) && isForced) {
-        return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，不可动用强扭成婚道具' };
+      if ((pair.male.age || 0) < 18 || (pair.female.age || 0) < 18) {
+        return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，暂不可办理领证成婚' };
       }
       if (!isForced && !pair.canNormalMarry) {
         return { ok: false, msg: '双方接受度尚未双双达到70（或还未约见确认），暂无法正常领证' };
       }
-      if (isForced && !pair.canForceMarry) {
-        return { ok: false, msg: '说合强制值尚未满 100' };
+      if (isForced && pair.forceTotal < 100) {
+        return { ok: false, msg: `说合强制值尚未满 100（当前 ${pair.forceTotal}/100）` };
       }
 
       const { male, female, maleView, femaleView, forceTotal } = pair;
       const cfg = window.GAME_CONFIG;
 
       // 计算谢媒费 + 异业联盟返佣
-      const mBase = cfg.WEALTH_TIERS[male.wealthTier].baseFee;
-      const fBase = cfg.WEALTH_TIERS[female.wealthTier].baseFee;
+      const mBase = (cfg.WEALTH_TIERS[male.wealthTier] || cfg.WEALTH_TIERS[2]).baseFee;
+      const fBase = (cfg.WEALTH_TIERS[female.wealthTier] || cfg.WEALTH_TIERS[2]).baseFee;
       const repTier = this.getReputationTier();
       const festMult = this.getCurrentFestival()?.feeMult || 1.0;
       const redPacketMult = (0.95 + Math.random() * 0.4) * repTier.feeBonus * festMult;
@@ -3041,6 +3082,10 @@
         this.changeReputation({ conscience: 2, reliable: 1 }, `为${spouse.name}安排婚后减压开解`);
       } else {
         this.changeReputation({ conscience: 1 }, `倾听并开解${spouse.name}的婚后委屈`);
+      }
+      this.state.stats.patienceCounsels = (this.state.stats.patienceCounsels || 0) + 1;
+      if (this.state.stats.patienceCounsels >= 3) {
+        this.unlockAchievement('patience_healer', '情绪摆渡人', '通过婚后谈心开解累计安抚 3 次伴侣忍耐度，守住细水长流的温柔');
       }
       this.addEventLog(
         isTreat ? '婚姻减压' : '婚姻开解',
@@ -3344,57 +3389,197 @@
       return { ok: true, msg: `购入「${prop.name}」×1（当前持有 ${this.state.inventory[propId]} 件）`, prop, count: this.state.inventory[propId] };
     }
 
-    useShopProp(charId, propId) {
-      const prop = (window.GAME_CONFIG.SHOP_PROPS || []).find(p => p.id === propId);
+    findCharacterTarget(charId, opts = {}) {
+      const s = this.state;
+      if (opts && opts.marriageId) {
+        const m = (s.marriages || []).find(x => x.id === opts.marriageId);
+        if (m) {
+          if (opts.role === 'male' && m.male) return { char: m.male, isMarried: true, marriage: m, role: 'male' };
+          if (opts.role === 'female' && m.female) return { char: m.female, isMarried: true, marriage: m, role: 'female' };
+          if (m.male && m.male.id === charId) return { char: m.male, isMarried: true, marriage: m, role: 'male' };
+          if (m.female && m.female.id === charId) return { char: m.female, isMarried: true, marriage: m, role: 'female' };
+        }
+      }
+      if (!opts || !opts.isMarried) {
+        const mem = (s.members || []).find(m => m.id === charId);
+        if (mem) return { char: mem, isMarried: false, marriage: null, role: null };
+      }
+      for (const m of (s.marriages || [])) {
+        if (m.male && m.male.id === charId) return { char: m.male, isMarried: true, marriage: m, role: 'male' };
+        if (m.female && m.female.id === charId) return { char: m.female, isMarried: true, marriage: m, role: 'female' };
+      }
+      return null;
+    }
+
+    useShopProp(charId, propId, opts = {}) {
+      const cfg = window.GAME_CONFIG;
+      const prop = (cfg.SHOP_PROPS || []).find(p => p.id === propId);
       if (!prop) return { ok: false, msg: '未找到该道具' };
+
+      const target = this.findCharacterTarget(charId, opts);
+      if (!target || !target.char) return { ok: false, msg: '未找到该人物档案（仅支持在库会员或已婚夫妻）' };
+      const ch = target.char;
+      const isMarried = target.isMarried;
+      const marriage = target.marriage;
+      const role = target.role;
+
       this.state.inventory = this.state.inventory || {};
-      if ((this.state.inventory[propId] || 0) <= 0) {
+      const owned = this.state.inventory[propId] || 0;
+      const allowDirectBuy = opts.allowDirectBuy !== false;
+      let paidCost = 0;
+      let usedInventory = false;
+
+      if (owned > 0) {
+        usedInventory = true;
+      } else if (allowDirectBuy) {
+        const finalCost = this.getPropCost(prop);
+        if (this.state.money < finalCost) {
+          return { ok: false, msg: `现金不足，直接购买并使用「${prop.name}」需要 ¥${finalCost}` };
+        }
+        paidCost = finalCost;
+      } else {
         return { ok: false, msg: `背包中暂无「${prop.name}」，请先到红娘道具铺购买` };
       }
-      const ch = this.state.members.find(m => m.id === charId);
-      if (!ch) return { ok: false, msg: '仅可对已建档单身会员使用道具' };
 
       ch.charmTags = Array.isArray(ch.charmTags) ? ch.charmTags : [];
       ch.lifeAttrs = ch.lifeAttrs || { housing: '租房过渡', car: '暂无车', family: '父母开明健在', habit: '不抽烟不喝酒', savings: '略有存款' };
       let effectDesc = '';
       let needPortraitRefresh = false;
 
+      const applyMarriedBoost = (satDelta, selfPatDelta, partnerPatDelta, compatDelta = 0, clearGrievance = false) => {
+        if (!isMarried || !marriage) return;
+        const sp = this.ensureMarriagePatience ? this.ensureMarriagePatience(marriage) : null;
+        if (satDelta) marriage.satisfaction = clamp((marriage.satisfaction || 60) + satDelta, 0, 100);
+        if (compatDelta) marriage.compatibilityBonus = clamp((marriage.compatibilityBonus || 0) + compatDelta, -20, 25);
+        if (sp) {
+          const selfKey = role === 'male' ? 'male' : 'female';
+          const otherKey = selfKey === 'male' ? 'female' : 'male';
+          if (selfPatDelta) sp[selfKey] = clamp((sp[selfKey] || 70) + selfPatDelta, 0, 100);
+          if (partnerPatDelta) sp[otherKey] = clamp((sp[otherKey] || 70) + partnerPatDelta, 0, 100);
+          if (clearGrievance && marriage.spouseGrievance) {
+            marriage.spouseGrievance[selfKey] = '';
+            if (partnerPatDelta >= 12) marriage.spouseGrievance[otherKey] = '';
+          }
+        }
+      };
+
       if (propId === 'prop_skincare') {
         if (!ch.charmTags.includes('保养好')) ch.charmTags.push('保养好');
         ch.appTier = clamp((ch.appTier || 2) + (ch.appTier < 4 ? 1 : 0), 1, 4);
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 3, 0, 12);
-        effectDesc = '获得「保养好」标签，气色与眼缘明显提升！';
+        applyMarriedBoost(4, 6, 8, 1, false);
+        effectDesc = `获得「保养好」标签，外观提升至 ${ch.appTier} 星${isMarried ? '，婚后满意度+4、伴侣欣喜' : '，气色与眼缘明显提升'}！`;
       } else if (propId === 'prop_youth_style') {
         if (!ch.charmTags.includes('显年轻')) ch.charmTags.push('显年轻');
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 3, 0, 12);
+        applyMarriedBoost(4, 6, 8, 1, false);
         if (ch.gender === 'F' && ch.age >= 40) {
           ch.useYoungPortrait = true;
           needPortraitRefresh = true;
-          effectDesc = '获得「显年轻」标签，并解锁冻龄年轻立绘焕新！';
+          effectDesc = `获得「显年轻」标签，并解锁冻龄年轻立绘焕新${isMarried ? '，伴侣眼前一亮' : ''}！`;
         } else {
-          effectDesc = '获得「显年轻」标签，穿搭气质焕然一新！';
+          effectDesc = `获得「显年轻」标签，穿搭气质焕然一新${isMarried ? '，婚后满意度+4' : ''}！`;
         }
+      } else if (propId === 'prop_portrait_makeover') {
+        const allTpls = (window.PortraitEngine && window.PortraitEngine.getTemplatesByGender)
+          ? window.PortraitEngine.getTemplatesByGender(ch.gender)
+          : [];
+        const age = ch.age || 28;
+        let pool = allTpls.filter((tpl) => {
+          if (ch.gender === 'F') {
+            if (age < 38 && (tpl === 'f_elder_sixty' || tpl === 'f_senior_warm' || tpl === 'f_auntie_market')) return false;
+            if (age >= 42 && !ch.useYoungPortrait && tpl === 'f_teen_fresh') return false;
+          } else {
+            if (age < 38 && (tpl === 'm_elder_sixty' || tpl === 'm_senior_scholar')) return false;
+            if (age >= 42 && tpl === 'm_teen_campus') return false;
+          }
+          return true;
+        });
+        if (!pool.length) pool = allTpls;
+        const curTpl = ch.look && ch.look.templateId;
+        const diffPool = pool.filter(t => t !== curTpl);
+        const pickPool = diffPool.length ? diffPool : pool;
+        if (pickPool.length) {
+          const nextTpl = pickPool[Math.floor(Math.random() * pickPool.length)];
+          ch.look = Object.assign({}, ch.look || {}, { templateId: nextTpl, _v2Resolved: true });
+          if (window.PortraitEngine && window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
+        }
+        ch.appTier = clamp((ch.appTier || 2) + (ch.appTier < 4 ? 1 : 0), 1, 4);
+        if (!ch.charmTags.includes('会打扮')) ch.charmTags.push('会打扮');
+        ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 3, 0, 12);
+        applyMarriedBoost(5, 8, 10, 2, false);
+        effectDesc = `形象造型焕然一新（已更换新立绘、外观 ${ch.appTier} 星）${isMarried ? '，婚后满意度+5、伴侣忍耐度+10' : '，回头率大增'}！`;
       } else if (propId === 'prop_finance') {
         if (!ch.charmTags.includes('有钱')) ch.charmTags.push('有钱');
-        if (ch.wealthTier < 3) ch.wealthTier += 1;
-        ch.lifeAttrs.savings = ch.wealthTier >= 3 ? '攒有首付' : '略有存款';
+        if ((ch.wealthTier || 1) < 3) ch.wealthTier = (ch.wealthTier || 1) + 1;
+        ch.knownWealthSub = true;
+        const wTierObj = cfg.WEALTH_TIERS[ch.wealthTier];
+        if (wTierObj && Array.isArray(wTierObj.subTags) && wTierObj.subTags.length) {
+          ch.wealthSub = wTierObj.subTags[Math.floor(Math.random() * wTierObj.subTags.length)];
+        }
+        ch.lifeAttrs.savings = ch.wealthTier >= 3 ? '全款存款丰厚' : '攒有首付余粮';
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 3, 0, 12);
-        effectDesc = '家境财务规划升级，获得「有钱」标签与更稳健的存款底气！';
+        applyMarriedBoost(6, 10, 10, 2, false);
+        effectDesc = `家境财务规划升级为「${wTierObj ? wTierObj.name : '殷实'}」，存款底气大增${isMarried ? '，婚后满意度+6' : ''}！`;
+      } else if (propId === 'prop_wealth_boost') {
+        if ((ch.wealthTier || 1) < 3) ch.wealthTier = (ch.wealthTier || 1) + 1;
+        ch.knownWealthSub = true;
+        const wTierObj = cfg.WEALTH_TIERS[ch.wealthTier];
+        if (wTierObj && Array.isArray(wTierObj.subTags) && wTierObj.subTags.length) {
+          ch.wealthSub = wTierObj.subTags[Math.floor(Math.random() * wTierObj.subTags.length)];
+        }
+        ch.lifeAttrs.housing = ch.wealthTier >= 3 ? '全款县城电梯房' : '县城按揭新房';
+        ch.lifeAttrs.car = ch.wealthTier >= 3 ? '合资中级轿车' : '家用代步轿车';
+        ch.lifeAttrs.savings = ch.wealthTier >= 3 ? '家底殷实无贷款' : '手有余粮存款足';
+        if (!ch.charmTags.includes('有房有车')) ch.charmTags.push('有房有车');
+        ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 4, 0, 12);
+        applyMarriedBoost(8, 12, 12, 3, true);
+        effectDesc = `置业跃升成功！家境达「${wTierObj ? wTierObj.name : '优渥'}」，住房/代步/存款全面升级${isMarried ? '，婚后满意度+8、双方忍耐度+12' : ''}！`;
+      } else if (propId === 'prop_trait_coach') {
+        const preferredPositive = ['gentle', 'honest', 'generous', 'romantic', 'independent', 'pragmatic', 'ambitious'];
+        const requested = opts.targetTrait && cfg.MAIN_TRAITS[opts.targetTrait] ? opts.targetTrait : null;
+        let nextTrait = requested;
+        if (!nextTrait || nextTrait === ch.mainTrait) {
+          const candidates = preferredPositive.filter(k => k !== ch.mainTrait && cfg.MAIN_TRAITS[k]);
+          nextTrait = candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : 'gentle';
+        }
+        const oldName = (cfg.MAIN_TRAITS[ch.mainTrait] && cfg.MAIN_TRAITS[ch.mainTrait].name) || ch.mainTrait || '原有性格';
+        const newName = (cfg.MAIN_TRAITS[nextTrait] && cfg.MAIN_TRAITS[nextTrait].name) || nextTrait;
+        ch.mainTrait = nextTrait;
+        ch.knownMainTrait = true;
+        ch.patience = clamp((ch.patience || 60) + 12, 0, 100);
+        ch.trust = clamp((ch.trust || 50) + 10, 0, 100);
+        ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 3, 0, 12);
+        applyMarriedBoost(6, 12, 12, 4, true);
+        effectDesc = `性格成功蜕变：「${oldName}」→「${newName}」，耐心+12、信任+10${isMarried ? '，婚后满意度+6、契合度+4' : ''}！`;
       } else if (propId === 'prop_cooking') {
         ch.lifeAttrs.habit = '爱做饭收拾';
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 2, 0, 12);
-        effectDesc = '生活习惯升级为「爱做饭收拾」，家常眼缘与婚后餐饮评分大涨！';
+        applyMarriedBoost(5, 6, 10, 2, false);
+        effectDesc = `生活习惯升级为「爱做饭收拾」${isMarried ? '，婚后烟火气与伴侣满意度+5' : '，家常眼缘与婚后餐饮评分大涨'}！`;
       } else if (propId === 'prop_comm') {
         ch.patience = clamp((ch.patience || 60) + 20, 0, 100);
         ch.trust = clamp((ch.trust || 50) + 15, 0, 100);
         ch.willingness = clamp((ch.willingness || 60) + 12, 0, 100);
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 2, 0, 12);
-        effectDesc = '耐心 +20、信任 +15、相亲意愿 +12，沟通顺畅度大幅提升！';
+        applyMarriedBoost(5, 16, 10, 2, true);
+        effectDesc = isMarried
+          ? '婚后沟通技巧提升：自身忍耐度+16、伴侣忍耐度+10、满意度+5！'
+          : '耐心 +20、信任 +15、相亲意愿 +12，沟通顺畅度大幅提升！';
+      } else if (propId === 'prop_couple_spa') {
+        ch.patience = clamp((ch.patience || 60) + 22, 0, 100);
+        ch.willingness = clamp((ch.willingness || 60) + 15, 0, 100);
+        ch.trust = clamp((ch.trust || 50) + 12, 0, 100);
+        applyMarriedBoost(8, 18, 18, 3, true);
+        effectDesc = isMarried
+          ? '双人温泉舒心减压：夫妻双方忍耐度各+18、满意度+8，积攒委屈一扫而空！'
+          : '彻底放松减压：耐心 +22、相亲意愿 +15、信任 +12！';
       } else if (propId === 'prop_tea_habit') {
         ch.lifeAttrs.habit = ch.age >= 40 ? '早睡晨练' : '不抽烟不喝酒';
         ch.patience = clamp((ch.patience || 60) + 8, 0, 100);
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 2, 0, 12);
-        effectDesc = `作息调理为「${ch.lifeAttrs.habit}」，有效化解生活节奏摩擦！`;
+        applyMarriedBoost(4, 10, 8, 1, false);
+        effectDesc = `作息调理为「${ch.lifeAttrs.habit}」${isMarried ? '，夫妻生活节奏更合拍（满意度+4）' : '，有效化解生活节奏摩擦'}！`;
       } else if (propId === 'prop_career_ref') {
         if (ch.job === '无业游民' || ch.job === '失足妇女') {
           ch.job = ch.gender === 'F' ? '花店花艺师' : '社区物业电工';
@@ -3406,18 +3591,21 @@
           const ajieBonus = this.hasStaff('outreach_ajie');
           if (ajieBonus) ch.willingness = clamp((ch.willingness || 60) + 10, 0, 100);
           this.changeReputation({ conscience: 5 + (ajieBonus ? 3 : 0), reliable: 3 + (ajieBonus ? 2 : 0) }, `用体面转行推荐信帮扶${ch.name}开启新生活`);
-          effectDesc = `成功帮扶转行为「${ch.job}」，信任 +25、意愿 +18，红娘口碑大涨！`;
+          applyMarriedBoost(10, 16, 16, 4, true);
+          effectDesc = `成功帮扶转行为「${ch.job}」并彻底告别旧行，口碑大涨${isMarried ? '，婚后满意度+10' : '，信任+25、意愿+18'}！`;
         } else {
           ch.trust = clamp((ch.trust || 50) + 12, 0, 100);
           ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 3, 0, 12);
-          effectDesc = '职业履历润色加分，信任 +12、相亲眼缘提升！';
+          applyMarriedBoost(4, 8, 6, 1, false);
+          effectDesc = `职业履历润色加分${isMarried ? '，家庭收入信心提升（满意度+4）' : '，信任+12、相亲眼缘提升'}！`;
         }
       } else if (propId === 'prop_pet_pass') {
         ch.lifeAttrs.habit = '喜欢养猫狗';
         ch.patience = clamp((ch.patience || 60) + 10, 0, 100);
         ch.trust = clamp((ch.trust || 50) + 10, 0, 100);
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 2, 0, 12);
-        effectDesc = '增添「喜欢养猫狗」同好标签，情绪价值与耐心信任双双提升！';
+        applyMarriedBoost(5, 10, 10, 2, false);
+        effectDesc = `增添「喜欢养猫狗」同好标签${isMarried ? '，婚后情绪价值拉满（满意度+5）' : '，情绪价值与耐心信任双双提升'}！`;
       }
 
       if (needPortraitRefresh && ch.look) {
@@ -3427,11 +3615,100 @@
         if (window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
       }
 
-      this.state.inventory[propId] -= 1;
-      if (this.state.inventory[propId] <= 0) delete this.state.inventory[propId];
+      if (usedInventory) {
+        this.state.inventory[propId] -= 1;
+        if (this.state.inventory[propId] <= 0) delete this.state.inventory[propId];
+      } else if (paidCost > 0) {
+        this.state.money -= paidCost;
+        this.state.stats.totalExpense += paidCost;
+      }
+
+      const costTag = usedInventory ? '消耗库存×1' : `直购扣费 -¥${paidCost}`;
+      this.addHandbook('道具改造', `对${isMarried ? '已婚' : '会员'}「${ch.name}」使用「${prop.name}」（${costTag}）：${effectDesc}`);
       this.saveGame();
-      this.emit('prop_used', { char: ch, prop, effectDesc });
-      return { ok: true, msg: `对 ${ch.name} 使用「${prop.name}」成功：${effectDesc}`, char: ch };
+      this.emit('prop_used', { char: ch, prop, effectDesc, paidCost, usedInventory, isMarried });
+      return {
+        ok: true,
+        msg: `对 ${ch.name} 使用「${prop.name}」（${costTag}）：${effectDesc}`,
+        char: ch,
+        paidCost,
+        usedInventory
+      };
+    }
+
+    referCharacterJob(charId, newJob, opts = {}) {
+      const cfg = window.GAME_CONFIG;
+      const catalog = cfg.CAREER_REFERRAL_LIST || [];
+      const item = catalog.find(x => x.job === newJob);
+      if (!item) return { ok: false, msg: '未找到该可介绍职业' };
+
+      const target = this.findCharacterTarget(charId, opts);
+      if (!target || !target.char) return { ok: false, msg: '未找到该人物档案' };
+      const ch = target.char;
+      const isMarried = target.isMarried;
+      const marriage = target.marriage;
+      const role = target.role;
+
+      if (ch.job === item.job) {
+        return { ok: false, msg: `${ch.name} 目前已经从事「${item.job}」啦` };
+      }
+      if ((ch.age || 0) < (item.minAge || 18)) {
+        return { ok: false, msg: `「${item.job}」要求年满 ${item.minAge || 18} 岁，${ch.name} 当前 ${ch.age} 岁暂不符合` };
+      }
+      const fee = this.hasStaff('outreach_ajie') ? Math.round(item.fee * 0.85) : item.fee;
+      if (this.state.money < fee) {
+        return { ok: false, msg: `现金不足，为 ${ch.name} 介绍「${item.job}」需要推介/培训费 ¥${fee}` };
+      }
+
+      const oldJob = ch.job || '自由职业';
+      const wasReformed = (oldJob === '失足妇女' || oldJob === '无业游民');
+      this.state.money -= fee;
+      this.state.stats.totalExpense += fee;
+
+      ch.job = item.job;
+      ch.trust = clamp((ch.trust || 50) + (wasReformed ? 22 : 12), 0, 100);
+      ch.patience = clamp((ch.patience || 60) + 10, 0, 100);
+      ch.willingness = clamp((ch.willingness || 60) + (wasReformed ? 18 : 10), 0, 100);
+      ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 2, 0, 12);
+
+      let wealthMsg = '';
+      if (item.wealthBoost && (ch.wealthTier || 1) < 2) {
+        ch.wealthTier = 2;
+        ch.knownWealthSub = true;
+        const w2 = cfg.WEALTH_TIERS[2];
+        if (w2 && w2.subTags && w2.subTags.length) ch.wealthSub = w2.subTags[0];
+        wealthMsg = '，家境顺势升至「殷实」';
+      }
+
+      if (wasReformed) {
+        ch.careerResetDone = true;
+        this.changeReputation({ conscience: 4, reliable: 2 }, `介绍${ch.name}从「${oldJob}」体面转行「${item.job}」`);
+      }
+
+      if (isMarried && marriage) {
+        marriage.satisfaction = clamp((marriage.satisfaction || 60) + (wasReformed ? 10 : 6), 0, 100);
+        marriage.compatibilityBonus = clamp((marriage.compatibilityBonus || 0) + 3, -20, 25);
+        const sp = this.ensureMarriagePatience ? this.ensureMarriagePatience(marriage) : null;
+        if (sp) {
+          const selfKey = role === 'male' ? 'male' : 'female';
+          const otherKey = selfKey === 'male' ? 'female' : 'male';
+          sp[selfKey] = clamp((sp[selfKey] || 70) + 12, 0, 100);
+          sp[otherKey] = clamp((sp[otherKey] || 70) + (wasReformed ? 14 : 8), 0, 100);
+          if (marriage.spouseGrievance) {
+            marriage.spouseGrievance[selfKey] = '';
+            if (wasReformed) marriage.spouseGrievance[otherKey] = '';
+          }
+        }
+      }
+
+      const extraDesc = isMarried
+        ? `（婚后满意度+${wasReformed ? 10 : 6}、双方忍耐度提升）`
+        : `（信任+${wasReformed ? 22 : 12}、意愿+${wasReformed ? 18 : 10}）`;
+      const msg = `成功为 ${ch.name} 介绍新职业「${oldJob} → ${item.job}」（扣费 -¥${fee}）${wealthMsg}${wasReformed ? '，已彻底告别旧行！' : '！'}${extraDesc}`;
+      this.addHandbook('职业介绍', msg);
+      this.saveGame();
+      this.emit('job_referred', { char: ch, oldJob, newJob: item.job, fee, isMarried });
+      return { ok: true, msg, char: ch, oldJob, newJob: item.job, fee };
     }
 
     archiveMarriage(marriageId) {
@@ -3661,7 +3938,7 @@
       if (!m) return null;
       if (!force && Math.random() >= 0.52) return null;
       const risk = this.getMarriageRiskProfile(m);
-      const hasPendingSecret = Array.isArray(m.unrevealedSecrets) && m.unrevealedSecrets.some(x => !x.erupted);
+      const hasPendingSecret = this.getPendingMarriageSecrets(m).length > 0;
       const hasKids = Array.isArray(m.children) && m.children.length > 0;
       const sat = m.satisfaction || 60;
       const allEvs = window.GAME_CONFIG.MARRIAGE_EVENTS || [];
@@ -4123,6 +4400,7 @@
           this.checkWarmUpInstant(m);
         }
       });
+      if (selected.length >= 2) this.unlockAchievement('batch_master', '红线大管家', '熟练运用婚后批量关怀一次高效照料多户家庭');
       this.addEventLog('批量纪念日', `花费 ¥${totalCost.toLocaleString()} 为 ${selected.length} 户新人安排纪念日小聚（满意+9、契合+2、双方忍耐+5）`, 'general');
       this.saveGame();
       return {
@@ -4416,6 +4694,34 @@
         compGain,
         msg: `${quote}（满意度 +${satGain}、契合度 +${compGain}）`
       };
+    }
+
+    triggerMarriedSliceOfLife(marriageId) {
+      const m = (this.state.marriages || []).find(x => x.id === marriageId);
+      if (!m) return { ok: false, msg: '未找到该已婚家庭记录' };
+      const ymKey = `${this.state.year}-${this.state.month}`;
+      if (m.lastSliceTheater === ymKey) {
+        return { ok: false, msg: '本月已看过这对夫妻的小剧场啦，下个月再来围观新日常吧' };
+      }
+      m.lastSliceTheater = ymKey;
+      const coupleName = `${m.male.name} & ${m.female.name}`;
+      const vignettes = [
+        { artMood: 'warm_anniversary', title: '深夜抢最后一只汤圆', desc: `${m.male.name}和${m.female.name}在厨房为了锅里最后一只黑芝麻汤圆猜拳三局两胜，赢家笑嘻嘻一口咬半个递给对方。`, sat: 4, comp: 2, pat: 5 },
+        { artMood: 'warm_anniversary', title: '阳台种出第一茬小葱', desc: `两人在阳台用奶茶杯插土种小葱，居然长出郁郁葱葱一小簇，晚饭专门下了两碗阳春面撒上自家葱花庆祝！`, sat: 4, comp: 2, pat: 4 },
+        { artMood: 'affair_twist', title: '互相偷买同款保暖拖鞋', desc: `降温那天两人下班同时拎着一模一样的毛绒棉拖推门进屋，拆开快递对视三秒笑得直拍大腿！`, sat: 5, comp: 2, pat: 5 },
+        { artMood: 'warm_anniversary', title: '周末老街拼单买糖炒栗子', desc: `牵手逛完老街顺手买了袋热乎糖炒栗子，一个负责剥壳一个负责往嘴里喂，甜丝丝逛了一整条街。`, sat: 4, comp: 2, pat: 4 },
+        { artMood: 'baby_milestone', title: '翻出当年相亲时的红线档案', desc: `大扫除翻出当年在红线事务所签的配对小卡片，两人互相打趣「当初谁先脸红的」，笑声溢满客厅。`, sat: 5, comp: 3, pat: 6 }
+      ];
+      const v = pick(vignettes);
+      m.satisfaction = clamp((m.satisfaction || 60) + v.sat, 0, 100);
+      const curComp = typeof m.compatibility === 'number' ? m.compatibility : 60;
+      m.compatibility = clamp(curComp + v.comp, 5, 100);
+      this.ensureMarriagePatience(m);
+      m.spousePatience.male = clamp(m.spousePatience.male + v.pat, 0, 100);
+      m.spousePatience.female = clamp(m.spousePatience.female + v.pat, 0, 100);
+      this.addEventLog('夫妻小剧场', `${coupleName} 触发日常「${v.title}」（满意+${v.sat}、契合+${v.comp}、双方忍耐+${v.pat}）`, 'general');
+      this.saveGame();
+      return { ok: true, marriage: m, vignette: v, msg: `「${v.title}」：满意度 +${v.sat}、契合度 +${v.comp}、双方忍耐 +${v.pat}！` };
     }
 
     resolveUnmarriedSecretChat(memberId) {

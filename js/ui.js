@@ -166,8 +166,8 @@
           window.AudioSys.play('match');
           this.toast(`恭喜晋升 Lv.${payload.level}「${payload.title}」！`, 'gold');
         } else if (type === 'marriage_created' && payload) {
-          window.AudioSys.play('match');
-          this.world.triggerRipple('shop', !payload.isForced);
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          if (this.world && this.world.triggerRipple) this.world.triggerRipple('shop', !payload.isForced);
           this.openWeddingCertificateModal(payload.marriage, payload.totalEarned, payload.isForced);
         } else if (type === 'marriage_event' && payload) {
           this.openMarriageEventModal(payload.marriage, payload.event);
@@ -466,6 +466,7 @@
           <button type="button" class="btn-subtle" data-tea-topic="personality">聊处事摸准主副脾性</button>
           ${canReset ? `<button type="button" class="btn-jade" id="encCareerResetBtn">帮扶转行重启 (-¥${rareCfg ? rareCfg.resetCost : 180})</button>` : ''}
           <button type="button" class="btn-subtle" id="encCheerBtn">桂花糖水安抚 (-¥25 / 耐心+18)</button>
+          <button type="button" class="btn-subtle" id="encMakeoverBtn">🎁 道具改造 / 💼 介绍职业</button>
           <button type="button" class="btn-subtle" id="encPinBoardBtn">送上红线牵线板</button>
         `;
 
@@ -515,6 +516,12 @@
           });
         }
 
+        const encMkBtn = document.getElementById('encMakeoverBtn');
+        if (encMkBtn) {
+          encMkBtn.addEventListener('click', () => {
+            this.openCharacterProfileModal(char.id);
+          });
+        }
         document.getElementById('encPinBoardBtn').addEventListener('click', () => {
           window.AudioSys.play('thread');
           if (char.gender === 'M') s.selectedMaleId = char.id;
@@ -1097,8 +1104,13 @@
           ${bond.lastFeedback ? `<p class="advice-line" style="border-left-color:var(--accent-gold)">${bond.lastFeedback}</p>` : ''}
 
           ${pair.canNormalMarry ? `
-            <button type="button" class="btn-jade" id="btnNormalMarry" style="margin-bottom:10px;">
+            <button type="button" class="btn-jade" id="btnNormalMarry" data-marry-action="normal" style="margin-bottom:10px;">
               两情相悦 · 拍板欢喜领证（收谢媒大红包）
+            </button>
+          ` : ''}
+          ${pair.canForceMarry ? `
+            <button type="button" class="btn-primary" id="btnForceMarryTop" data-marry-action="forced" style="width:100%;margin-bottom:10px;background-color:var(--accent-warn);">
+              🔥 强扭值已满（${forceTotal}/100）· 立即勉强拍板办酒成婚
             </button>
           ` : ''}
 
@@ -1131,7 +1143,7 @@
           <details class="force-drawer" ${forceTotal > 0 ? 'open' : ''}>
             <summary>人情说合与强扭道具（当前强扭值 ${forceTotal}/100 · 强扭易触发日后离婚反噬）</summary>
             ${pair.canForceMarry ? `
-              <button type="button" class="btn-primary" id="btnForceMarry" style="width:100%;margin-top:8px;background-color:var(--accent-warn)">
+              <button type="button" class="btn-primary" id="btnForceMarry" data-marry-action="forced" style="width:100%;margin-top:8px;background-color:var(--accent-warn)">
                 强扭值已满 · 勉强拍板办酒成婚（收谢媒费，初始满意度极低）
               </button>
             ` : ''}
@@ -1220,19 +1232,17 @@
         });
       }
 
-      const btnNormal = document.getElementById('btnNormalMarry');
-      if (btnNormal) {
-        btnNormal.addEventListener('click', () => {
-          window.GameEngine.finalizeMarriage(male.id, female.id, false);
+      pane.querySelectorAll('[data-marry-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const isForced = btn.dataset.marryAction === 'forced';
+          const res = window.GameEngine.finalizeMarriage(male.id, female.id, isForced);
+          if (!res || !res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast((res && res.msg) || '暂无法办理成婚领证', 'warn');
+            return;
+          }
         });
-      }
-
-      const btnForce = document.getElementById('btnForceMarry');
-      if (btnForce) {
-        btnForce.addEventListener('click', () => {
-          window.GameEngine.finalizeMarriage(male.id, female.id, true);
-        });
-      }
+      });
 
       pane.querySelectorAll('[data-force-item]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1759,6 +1769,9 @@
                   }
                   return `<button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-profile-married="${m.id}:female" title="打开伴侣资料并叙旧谈心">💬 婚后谈心</button>`;
                 })()}
+                <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-slice-theater="${m.id}" title="围观这对夫妻本月的甜蜜生活小剧场（免费 · 满意+4~5 / 契合+2~3 / 双方忍耐+4~6）">
+                  🎭 夫妻小剧场
+                </button>
                 ${(Array.isArray(m.children) && m.children.some(c => !c.gifted)) ? `
                   <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;color:var(--accent-jade);border-color:rgba(45,120,90,0.4);" data-baby-gift="${m.id}">
                     🎁 送满月贺礼 (-¥60)
@@ -1940,6 +1953,37 @@
           const res = window.GameEngine.hostCoupleHarmonySalon(btn.dataset.salonId);
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'match' : 'warn');
           this.toast(res.msg, res.ok ? 'gold' : 'warn');
+          this.renderAll();
+        });
+      });
+
+      pane.querySelectorAll('[data-slice-theater]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.triggerMarriedSliceOfLife(btn.dataset.sliceTheater);
+          if (!res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          const v = res.vignette;
+          const m = res.marriage;
+          const artHtml = (window.EventArt && window.EventArt.renderEventArt)
+            ? `<div style="margin-bottom:10px;">${window.EventArt.renderEventArt(v.artMood || 'warm_anniversary', { title: v.title })}</div>`
+            : '';
+          this.openModal(`
+            <h2 class="section-heading">🎭 婚后小剧场 · ${v.title}</h2>
+            ${artHtml}
+            <p class="advice-line" style="margin-bottom:10px;">${v.desc}</p>
+            <p class="item-desc" style="margin-bottom:14px;color:var(--accent-jade);font-weight:600;">
+              ${m.male.name} & ${m.female.name}：满意度 +${v.sat} · 契合度 +${v.comp} · 双方忍耐度 +${v.pat}
+            </p>
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="button" class="btn-primary" id="btnCloseSliceTheater">真甜，记进手账</button>
+            </div>
+          `);
+          const cBtn = document.getElementById('btnCloseSliceTheater');
+          if (cBtn) cBtn.addEventListener('click', () => this.closeModal());
           this.renderAll();
         });
       });
@@ -2576,23 +2620,54 @@
           </div>
         ` : ''}
 
-        ${isRegisteredMember && !isMarried ? `
-          <div style="padding:10px 12px;border-radius:8px;background:rgba(184,37,42,0.05);border:1px solid rgba(184,37,42,0.18);margin-bottom:14px;">
-            <p class="item-title" style="margin:0 0 8px;">🎒 使用道具提升属性</p>
-            ${ownedProps.length === 0 ? `
-              <p class="item-desc" style="margin:0 0 8px;">背包中暂无可用道具，去「经营管理 → 红娘道具铺」选购即可给会员加属性、提眼缘！</p>
-              <button type="button" class="btn-subtle" id="btnGoPropShop">前往红娘道具铺</button>
-            ` : `
-              <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                ${ownedProps.map(p => `
-                  <button type="button" class="btn-subtle" data-use-prop="${p.id}" title="${p.desc}">
-                    ${p.icon} ${p.name} (余${inv[p.id]})
-                  </button>
-                `).join('')}
+        ${(isRegisteredMember || (isMarried && marriedRec)) ? (() => {
+          const allProps = cfg.SHOP_PROPS || [];
+          const careerList = (cfg.CAREER_REFERRAL_LIST || []).filter(c => c.job !== ch.job && (ch.age || 0) >= (c.minAge || 18));
+          const traitEntries = Object.entries(cfg.MAIN_TRAITS || {});
+          const ajieDisc = window.GameEngine.hasStaff && window.GameEngine.hasStaff('outreach_ajie');
+          return `
+            <div style="padding:12px;border-radius:10px;background:rgba(184,37,42,0.045);border:1px solid rgba(184,37,42,0.18);margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <p class="item-title" style="margin:0;">🎁 道具改造（外观 / 属性 / 家境 / 生活 · 直接扣费使用）</p>
+                <span class="item-desc" style="margin:0;">当前现金：<strong>¥${(s.money || 0).toLocaleString()}</strong> · 有库存优先扣库存</span>
               </div>
-            `}
-          </div>
-        ` : ''}
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <label for="profileTargetTrait" class="item-desc" style="margin:0;">🧠 性格私教目标：</label>
+                <select id="profileTargetTrait" style="font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid rgba(0,0,0,0.18);background:#fff;">
+                  <option value="">🎲 自动蜕变为正向性格</option>
+                  ${traitEntries.map(([tk, tv]) => `<option value="${tk}" ${tk === ch.mainTrait ? 'disabled' : ''}>${tv.name}${tk === ch.mainTrait ? '（当前）' : ''}</option>`).join('')}
+                </select>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;margin-bottom:12px;">
+                ${allProps.map(p => {
+                  const cnt = inv[p.id] || 0;
+                  const price = window.GameEngine.getPropCost ? window.GameEngine.getPropCost(p) : p.cost;
+                  const canAfford = cnt > 0 || (s.money || 0) >= price;
+                  return `
+                    <button type="button" class="btn-subtle" data-use-prop="${p.id}" title="${this.escapeAttr(p.desc)}" ${canAfford ? '' : 'disabled'} style="text-align:left;padding:6px 8px;line-height:1.35;">
+                      <div style="font-weight:600;font-size:12px;">${p.icon} ${p.name}</div>
+                      <div style="font-size:11px;opacity:0.82;">${p.category ? '[' + p.category + '] ' : ''}${cnt > 0 ? '使用 (库存 ' + cnt + ')' : '直购使用 -¥' + price}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+              <div style="padding-top:10px;border-top:1px dashed rgba(184,37,42,0.2);">
+                <p class="item-title" style="margin:0 0 6px;">💼 为 ${ch.name} 介绍新职业（当前：${ch.job}${ajieDisc ? ' · 阿姐人脉85折' : ''}）</p>
+                ${careerList.length > 0 ? `
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                    <select id="profileCareerSelect" style="flex:1;min-width:190px;font-size:12px;padding:6px 8px;border-radius:6px;border:1px solid rgba(0,0,0,0.18);background:#fff;">
+                      ${careerList.map(c => {
+                        const f = ajieDisc ? Math.round(c.fee * 0.85) : c.fee;
+                        return `<option value="${this.escapeAttr(c.job)}">${c.job} (-¥${f}) · ${c.desc}</option>`;
+                      }).join('')}
+                    </select>
+                    <button type="button" class="btn-primary" id="btnProfileReferJob" style="white-space:nowrap;">💼 介绍入职</button>
+                  </div>
+                ` : `<p class="item-desc" style="margin:0;">当前年龄段暂无其他可介绍的转行岗位。</p>`}
+              </div>
+            </div>
+          `;
+        })() : ''}
 
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
           ${isRegisteredMember && !isMarried ? `
@@ -2712,20 +2787,52 @@
         });
       }
 
+      const modalTargetOpts = isMarried && marriedRec
+        ? { isMarried: true, marriageId: marriedRec.id, role: marriedRole, allowDirectBuy: true }
+        : { isMarried: false, allowDirectBuy: true };
+
       document.querySelectorAll('[data-use-prop]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const res = window.GameEngine.useShopProp(ch.id, btn.dataset.useProp);
+          const traitSel = document.getElementById('profileTargetTrait');
+          const targetTrait = traitSel && traitSel.value ? traitSel.value : null;
+          const res = window.GameEngine.useShopProp(ch.id, btn.dataset.useProp, Object.assign({}, modalTargetOpts, { targetTrait }));
           if (!res.ok) {
-            window.AudioSys.play('warn');
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
             this.toast(res.msg, 'warn');
             return;
           }
-          window.AudioSys.play('match');
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
           this.toast(res.msg, 'gold');
           this.renderAll();
-          this.openCharacterProfileModal(ch.id);
+          if (isMarried && marriedRec) {
+            this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
+          } else {
+            this.openCharacterProfileModal(ch.id);
+          }
         });
       });
+
+      const referJobBtn = document.getElementById('btnProfileReferJob');
+      if (referJobBtn) {
+        referJobBtn.addEventListener('click', () => {
+          const sel = document.getElementById('profileCareerSelect');
+          if (!sel || !sel.value) return;
+          const res = window.GameEngine.referCharacterJob(ch.id, sel.value, modalTargetOpts);
+          if (!res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          this.toast(res.msg, 'gold');
+          this.renderAll();
+          if (isMarried && marriedRec) {
+            this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
+          } else {
+            this.openCharacterProfileModal(ch.id);
+          }
+        });
+      }
     },
 
     openRefundModal(charId) {
@@ -3236,6 +3343,22 @@
 
         <details class="sb-section" open>
           <summary>🎨 彩绘事件 & 剧情直达触发器</summary>
+          ${(() => {
+            const mars = window.GameEngine.state.marriages || [];
+            return `
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 8px;">
+                <label for="sbTargetMarriage" class="item-desc" style="margin:0;font-weight:600;">目标已婚家庭：</label>
+                <select id="sbTargetMarriage" style="flex:1;min-width:190px;padding:4px 8px;border:1px solid var(--border-ink);border-radius:6px;font-size:12px;">
+                  <option value="random">🎲 随机一对（添丁自动排除同性/已满4娃）</option>
+                  ${mars.map(m => {
+                    const kids = (m.children || []).length;
+                    const sameSex = m.male && m.female && m.male.gender === m.female.gender;
+                    return `<option value="${m.id}">${m.male.name} & ${m.female.name} (${kids}娃${sameSex ? '·同性' : (kids >= 4 ? '·已满' : '')})</option>`;
+                  }).join('')}
+                </select>
+              </div>
+            `;
+          })()}
           <div class="sb-grid">
             <button type="button" class="btn-danger-subtle" id="sbTrigAffair">触发出轨风波</button>
             <button type="button" class="btn-subtle" id="sbTrigTwist">触发误会反转</button>
@@ -3389,15 +3512,19 @@
       document.getElementById('sbFreeRevealAll').addEventListener('click', () => runAndRefresh(eng.sandboxFreeRevealAll()));
 
       const bindTrigger = (id, kind) => {
-        document.getElementById(id).addEventListener('click', () => {
-          const res = eng.sandboxTriggerEvent(kind);
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+          const selEl = document.getElementById('sbTargetMarriage');
+          const targetId = selEl ? selEl.value : 'random';
+          const res = eng.sandboxTriggerEvent(kind, targetId);
           if (!res.ok) {
             window.AudioSys.play('warn');
             this.toast(res.msg, 'warn');
             return;
           }
-          // Event modal opens automatically via engine emit!
           this.toast(res.msg, 'gold');
+          this.renderAll();
         });
       };
       bindTrigger('sbTrigAffair', 'affair');

@@ -1350,6 +1350,12 @@
     else if (sceneId === 'nightmarket') canvas = bakeNightmarketScene();
     else if (sceneId === 'nightclub') canvas = bakeNightclubScene();
     else if (sceneId === 'ktv') canvas = bakeKtvScene();
+    else if (sceneId === 'morning_alley') canvas = bakeMarketScene();
+    else if (sceneId === 'creative_park') canvas = bakeMilkteaScene();
+    else if (sceneId === 'river_jog') canvas = bakeParkScene();
+    else if (sceneId === 'old_town_lane') canvas = bakeTeahouseScene();
+    else if (sceneId === 'office_plaza') canvas = bakeMilkteaScene();
+    else if (sceneId === 'bistro_alley') canvas = bakeNightclubScene();
     else if (sceneId === 'county_map') canvas = bakeCountyMap();
 
     if (canvas) bakedCache.set(key, canvas);

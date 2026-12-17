@@ -1119,12 +1119,18 @@
     };
   }
 
+  function getTemplatesByGender(gender) {
+    const reqPrefix = String(gender || '').toUpperCase() === 'F' ? 'f_' : 'm_';
+    return Object.keys(TEMPLATE_FILES).filter(k => k.startsWith(reqPrefix));
+  }
+
   window.PortraitEngine = {
     clearCache: () => compositeCache.clear(),
     resolveLook,
     renderPortraitSVG,
     getAvatarCanvasImage,
     getPixelSpriteSpec,
+    getTemplatesByGender,
     get ready() { return isPreloaded; }
   };
 })();
