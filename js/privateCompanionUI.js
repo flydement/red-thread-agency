@@ -75,9 +75,9 @@
       </div>
       <section class="county-plan" aria-label="私密沟通">
         <p class="item-desc" id="pcHistory">累计私密沟通：<strong>${active.intimateCount||0} 次</strong></p>
-        <p class="item-desc">只保留次数，不保存逐条往来。普通聊天、送礼均不计入。</p>
+        <p class="item-desc">只保留次数，不保存逐条往来。同一对人物每天最多记一次；普通聊天、送礼不计入。</p>
         ${active.intimacyReason?`<p class="item-desc">${esc(active.intimacyReason)}</p>`:''}
-        <button class="btn-primary" type="button" id="pcIntimate" ${active.intimacyReason?'disabled':''}>私密沟通</button>
+        <button class="btn-primary" type="button" id="pcIntimate" ${active.intimacyReason||active.intimateToday?'disabled':''}>${active.intimateToday?'今日已记录':'私密沟通'}</button>
       </section>
     </section>`:'';
     host.innerHTML=tabs+`<section class="county-panel pc-desk" aria-label="私密伴侣沟通" id="privateCompanionDesk">
@@ -170,7 +170,7 @@
       draft.thread=btn.dataset.pcThread;draft.notice='';render({scroll:true});
     }));
     host.querySelector('#pcIntimate')?.addEventListener('click',()=>{
-      if(!active||active.intimacyReason)return;
+      if(!active||active.intimacyReason||active.intimateToday)return;
       api.cancelIntimate(eng,active.id);
       const close=()=>{
         api.cancelIntimate(eng,active.id);

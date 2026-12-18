@@ -56,6 +56,14 @@ const assert=require('node:assert/strict');
    await decisions.first().click();
    await decisions.last().click();
    assert.match(await p.locator('#pcHistory').innerText(),/累计私密沟通：1 次/);
+   assert.equal(await p.locator('#pcIntimate').isDisabled(),true);
+   assert.equal(await p.locator('#pcIntimate').textContent(),'今日已记录');
+   await p.reload();
+   await p.evaluate(f=>{
+    const s=GameEngine.state;
+    GameUI.showPrivateCompanionDesk({actorId:f.other,threadId:s.privateCompanionThreads[0].id});
+   },f);
+   assert.equal(await p.locator('#pcIntimate').isDisabled(),true);
    assert.equal(await p.locator('#modalOverlay').isVisible(),false);
    assert.equal(await p.evaluate(()=>Object.hasOwn(GameEngine.state.privateCompanionThreads[0],'history')),false);
    const orig=await p.evaluate(f=>{
