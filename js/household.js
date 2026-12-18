@@ -887,10 +887,13 @@
     return key==='cooling'&&remainingPause(eng,c)>0?'冷静期已经开始，仍可选择其他互动。':'';
   }
 
+  const voluntaryMediationCost=10000;
   function voluntaryStatus(eng,c) {
     if(c?.row.coerced!==true||c.row.consent?.third===true)return null;
     const pause=remainingPause(eng,c);
-    return {reason:pause?`冷静期还剩 ${pause} 天，暂不询问。`:''};
+    const reason=pause?`冷静期还剩 ${pause} 天，暂不询问。`:'';
+    return {reason,cost:voluntaryMediationCost,paidReason:reason||
+      (eng.state.money<voluntaryMediationCost?'现金不足 ¥10,000。':'')};
   }
 
   const pressureCoordinationCost=5000;
@@ -965,17 +968,25 @@
       if(row.state==='pressured')row.reviewOn=eng.state.day+7;
       return deskNote(eng,c,partner.name+'同意接纳。只登记本人的答复，不替其他当事人改变意愿。');
     }
-    if(action==='voluntary'){
-      const status=voluntaryStatus(eng,c);
-      if(!status||status.reason)return {ok:false,msg:status?.reason||'这段关系不需要重新确认意愿。'};
-      if(!deskWilling(c,third,rng,.25,'deskVoluntaryPreference')){
+    if(action==='voluntary'||action==='paid_voluntary'){
+      const paid=action==='paid_voluntary',status=voluntaryStatus(eng,c);
+      if(!status)return {ok:false,msg:'这段关系不需要重新确认意愿。'};
+      const blocked=paid?status.paidReason:status.reason;
+      if(blocked)return {ok:false,msg:blocked};
+      if(!deskWilling(c,third,rng,paid?.58:.25,'deskVoluntaryPreference')){
         return deskNote(eng,c,third.name+'目前不愿自愿继续。原有状态不变，没有惩罚或额外费用。',false);
       }
       row.wasCoerced=true;
       row.coerced=false;
       row.consent={...row.consent,third:true};
       row.voluntarySince=eng.state.day;
-      (row.decisions||=[]).push({day:eng.state.day,act:'voluntary'});
+      const decision={day:eng.state.day,act:action};
+      if(paid){
+        eng.state.money-=status.cost;
+        eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+status.cost;
+        decision.amount=status.cost;
+      }
+      (row.decisions||=[]).push(decision);
       if(row.state==='pressured')row.state='discovered';
       delete row.reviewOn;
       delete row.supportUntil;
@@ -985,7 +996,7 @@
       if(canceledPlan)delete family.familyChildPlan;
       if(family)clearPressure(family);
       const privacy=row.state==='hidden'?'关系仍未公开，不通知原配。':family?'不会自动登记为开放关系。':'不自动改为正式交往。';
-      return deskNote(eng,c,third.name+'已自主同意继续。过往记录及已付费用保留。'+
+      return deskNote(eng,c,third.name+'已自主同意继续。'+(paid?'已支付 ¥10,000 协调费。':'')+'过往记录及已付费用保留。'+
         (canceledPlan||canceledPrivate?'旧的受压计划已停止。':'')+privacy);
     }
     if(action==='exit'){

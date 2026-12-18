@@ -147,7 +147,7 @@
       ${c.family&&row.state==='open'&&!row.pendingNewPartner?'<button type="button" class="btn-subtle" id="officeFamilyOptions">子女计划与三人活动</button>':''}
       ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':row.pendingNewPartner?'再婚保留关系，当前配偶未确认。':'已知情，可分别询问。'}</p>`:''}
       <p class="item-desc">谈话和处理事项都不限次数。同一天可以继续沟通，熟悉度仍有上限。</p>
-      ${feedback?`<p class="county-plan" id="officeFeedback" role="status">${safe(feedback)}</p>`:''}
+      ${feedback?`<p class="county-plan" id="officeFeedback" role="status" tabindex="-1">${safe(feedback)}</p>`:''}
       ${childView?`<section class="relationship-controls" id="officePrivateChildren">
         <h3>${row.state==='hidden'?'秘密子女与自愿计划':'此前登记的子女计划'}</h3>
         ${row.state==='hidden'?'<p class="item-desc">自愿与受压剧情分开登记。曝光前仅计入两位亲生父母的秘密子女记录。</p>':''}
@@ -172,9 +172,13 @@
       </section>
       ${voluntary?`<section class="relationship-controls">
         <h3>本人意愿</h3>
-        <p class="item-desc">请第三者单独决定是否自愿继续。可以拒绝；花钱、熟人关系和原配态度都不能代替本人同意。询问不消耗机会。</p>
-        <button type="button" class="btn-subtle" id="officeVoluntary" data-office-act="voluntary" ${voluntary.reason?'disabled aria-describedby="officeVoluntaryReason"':''}>询问是否自愿继续</button>
+        <p class="item-desc" id="officeVoluntaryHelp">可免费询问，也可请调解员协助，提高达成共识的机会。只有本人同意继续，才转为自愿并收取协调费；不替原配同意，也不会公开秘密关系。</p>
+        <div class="relationship-actions">
+          <button type="button" class="btn-subtle" id="officeVoluntary" data-office-act="voluntary" ${voluntary.reason?'disabled aria-describedby="officeVoluntaryReason"':''}>询问是否自愿继续</button>
+          <button type="button" class="btn-primary" id="officePaidVoluntary" data-office-act="paid_voluntary" aria-describedby="officeVoluntaryHelp${voluntary.paidReason?' officePaidVoluntaryReason':''}" ${voluntary.paidReason?'disabled':''}>付费协调 · ¥${voluntary.cost.toLocaleString()}</button>
+        </div>
         ${voluntary.reason?`<p class="item-desc" id="officeVoluntaryReason">${safe(voluntary.reason)}</p>`:''}
+        ${voluntary.paidReason?`<p class="item-desc" id="officePaidVoluntaryReason">${safe(voluntary.paidReason)}</p>`:''}
       </section>`:row.wasCoerced?'<p class="item-desc" id="officeVoluntaryState">本人已自主同意继续，起初受压的记录保留。</p>':''}
       ${support?`<section class="relationship-controls">
         <h3>受压关系维系</h3>
@@ -262,7 +266,9 @@
       }else if(result.ok){
         this.renderAll();
         this.openRelationshipCase(id,result.msg,selection);
-        document.querySelector(`[data-office-act="${action}"]`)?.focus({preventScroll:true});
+        if(action==='paid_voluntary'){
+          document.getElementById('officeFeedback')?.focus();
+        }else document.querySelector(`[data-office-act="${action}"]`)?.focus({preventScroll:true});
       }
     }));
   };
