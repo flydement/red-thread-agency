@@ -49,20 +49,23 @@
     eng.saveGame();
     return {ok:true,msg:'已更新本人的意愿。对方的决定不变。'};
   }
+  function credit(eng,m){
+    m.spouseIntimacyCount=Math.min(Number.MAX_SAFE_INTEGER,count(m.spouseIntimacyCount)+1);
+    const existing=eng.state.spouseIntimacyCounts;
+    const table=existing&&typeof existing==='object'&&!Array.isArray(existing)?existing:Object.create(null);
+    for(const p of [m.male,m.female])Object.defineProperty(table,p.id,{
+      value:Math.min(Number.MAX_SAFE_INTEGER,countFor(eng,p.id)+1),enumerable:true,configurable:true,writable:true
+    });
+    eng.state.spouseIntimacyCounts=table;
+  }
   function record(eng,ctx,mode,automatic=false){
     if(!ctx.canAct||!window.PrivateHistory.record(eng,ctx.m))return null;
     const {m,affection,satisfaction,compatibility}=ctx;
     const satDelta=compatibility<80?-4:2;
     m.intimacyAffection=clamp(affection+modes[mode].gain);
     m.satisfaction=clamp(satisfaction+satDelta);
-    m.spouseIntimacyCount=Math.min(Number.MAX_SAFE_INTEGER,count(m.spouseIntimacyCount)+1);
-    const existing=eng.state.spouseIntimacyCounts;
-    const table=existing&&typeof existing==='object'&&!Array.isArray(existing)?existing:Object.create(null);
+    credit(eng,m);
     if(automatic)m.spouseIntimacyLastAuto=eng.state.day;
-    for(const p of [m.male,m.female])Object.defineProperty(table,p.id,{
-      value:Math.min(Number.MAX_SAFE_INTEGER,countFor(eng,p.id)+1),enumerable:true,configurable:true,writable:true
-    });
-    eng.state.spouseIntimacyCounts=table;
     return {gained:m.intimacyAffection-affection,sat:m.satisfaction-satisfaction};
   }
   function act(eng,mid,id,mode,{pregnancyIds=[]}={},rng=Math.random){
@@ -109,5 +112,5 @@
       if(days>=3)record(eng,ctx,'safe',true);
     }
   }
-  window.SpouseIntimacy={modes,countFor,view,prefer,act,conflict,settle};
+  window.SpouseIntimacy={modes,countFor,credit,view,prefer,act,conflict,settle};
 })();

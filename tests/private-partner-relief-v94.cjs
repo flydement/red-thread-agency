@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 global.window={CountyChronicle:{data:()=>({adults:true})},FamilyLife:{related:e=>e.kin===true}};
 require('../js/privateHistory.js');
+require('../js/spouseIntimacy.js');
 require('../js/privatePartnerDaily.js');
 const n=window.PrivatePartnerDaily,H=window.PrivateHistory;
 function fixture(pressure=[],money=20000){
@@ -93,5 +94,25 @@ const decide=(e,who,yes=true,selfRelief=true)=>n.decide(e,'a',who,yes,{selfRelie
   assert.equal(decide(e,'b').ok,true);
   assert.equal(e.state.money,20000);
   assert.equal(pair.privateDaily.intimacyRecorded,false);
+}
+{
+  const {e,a,b,pair}=fixture();
+  e.state.marriages=[];
+  e.state.dating=[pair];
+  assert.equal(decide(e,'a').ok,true);
+  assert.equal(decide(e,'b').ok,true);
+  assert.equal(a.intimacyConfirmed,true);
+  assert.equal(b.intimacyConfirmed,true);
+  assert.equal(e.state.spouseIntimacyCounts,undefined,'dating does not count as spouse intimacy');
+}
+{
+  const {e,pair}=fixture();
+  pair.spouseIntimacyPrefs={female:'no'};
+  assert.equal(decide(e,'a').ok,false);
+  assert.equal(e.state.spouseIntimacyCounts,undefined);
+  delete pair.spouseIntimacyPrefs;
+  pair.privateDaily.intimacyRecorded=true;
+  assert.equal(decide(e,'b').ok,false,'an already completed legacy private record must not be backfilled');
+  assert.equal(e.state.spouseIntimacyCounts,undefined);
 }
 console.log('v94 Daily relief: actor-specific approvals, nonpersisted intent, forced/refusal/age/kin/ledger failure, exact current pair/day and atomic single/double charge PASS');

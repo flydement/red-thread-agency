@@ -27,7 +27,8 @@
       Array.isArray(topic?.confirmedIds)&&topic.confirmedIds.includes(p.id)).map(p=>p.id);
     const reason=pair.forced?'受压伴侣安排不能登记亲密经历。':
       window.FamilyLife?.related?.(eng,member.id,partner.id)?'存在亲缘限制，不能登记亲密经历。':
-      people.some(p=>p.privateDailyIntimacyPreference===false)?'有一方不愿意，不能登记亲密经历。':'';
+      (people.some(p=>p.privateDailyIntimacyPreference===false)||
+        (married&&['male','female'].some(role=>pair.spouseIntimacyPrefs?.[role]==='no')))?'有一方明确不同意，不能登记亲密经历。':'';
     return {pair,member,partner,married:Boolean(married),done:Boolean(topic),confirmedIds:choices,
       reliefCost,reliefIds:people.filter(pressured).map(p=>p.id),pendingReliefIds:people.filter(p=>pressured(p)&&reliefIds.includes(p.id)).map(p=>p.id),
       completed:Boolean(topic?.intimacyRecorded),recorded:people.every(p=>p.intimacyConfirmed===true),reason,lastText:topic?.lastText||''};
@@ -51,7 +52,8 @@
     const ctx=view(eng,ownerId);
     if(!ctx?.done||typeof willing!=='boolean'||!has(ctx.pair,actorId))
       return {ok:false,msg:'需先完成今天和现任伴侣的沟通，由双方各自确认。'};
-    if(ctx.completed||ctx.recorded)return {ok:false,msg:'双方已有亲密经历记录，无须重复登记。'};
+    if(ctx.completed)return {ok:false,msg:'这对伴侣今天已完成亲密登记，不会重复计次。'};
+    if(!ctx.married&&ctx.recorded)return {ok:false,msg:'双方已有亲密经历记录，无须重复登记。'};
     if(ctx.reason)return {ok:false,msg:ctx.reason};
     const info=ctx.pair.privateDaily;
     const needsRelief=ctx.reliefIds.includes(actorId);
@@ -74,9 +76,11 @@
       }
       info.confirmedIds=[...ids];
       info.intimacyRecorded=true;
+      if(ctx.married)window.SpouseIntimacy.credit(eng,ctx.pair);
       reliefIntent.delete(ctx.pair);
       eng.saveGame();
-      return {ok:true,msg:'双方已分别同意，亲密经历已记入两人的私密档案。不计台账次数。'+
+      return {ok:true,msg:'双方已分别同意，亲密经历已记入两人的私密档案。'+
+        (ctx.married?'夫妻恩爱次数 +1，不计入私密伴侣台账。':'不计台账次数。')+
         (cost?`本次处理个人外部压力共扣 ¥${cost.toLocaleString('zh-CN')} 游戏币。`:'')};
     }
     const before=Array.isArray(info.confirmedIds)?info.confirmedIds:[];
