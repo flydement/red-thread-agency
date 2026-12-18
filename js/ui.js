@@ -3931,6 +3931,16 @@
         (window.HouseholdRelations.pregnanciesForPerson?.(window.GameEngine,ch.id)||[]).find(info=>info.motherId===ch.id):null;
       const privateHistory=window.PrivateHistory;
       const showPrivateHistory=window.CountyChronicle.data(s).adults&&privateHistory.adult(ch);
+      const canAskAnonymous=showPrivateHistory&&window.FamilyLife.canStartPregnancy(ch);
+      const paidAnonymousEnabled=canAskAnonymous&&window.AnonymousLedger.paidConsentEnabled(window.GameEngine);
+      const askAnonymousHtml=canAskAnonymous?`<section class="county-plan" aria-label="询问匿名怀孕意愿">
+        <strong>匿名怀孕意愿：<span id="profileAnonymousReply">${window.AnonymousLedger.replyText(window.AnonymousLedger.preference(ch))}</span></strong>
+        <div class="${paidAnonymousEnabled?'anonymous-inquiry-actions':'county-choices'}">
+          <button type="button" class="btn-subtle" id="profileAskAnonymousPregnancy">询问怀孕意愿</button>
+          ${paidAnonymousEnabled?`<button type="button" class="btn-subtle" id="profileConfirmAnonymousPregnancy" disabled>本人同意 · ¥${window.AnonymousLedger.askFee.toLocaleString('zh-CN')}</button>`:''}
+        </div>
+        <p class="item-desc" id="profileAskAnonymousReply" role="status">${paidAnonymousEnabled?'询问免费且不限次。只有当事人答复愿意后才可付费记录，不会自动登记孕期。':'询问免费且不限次。付费同意按钮目前关闭，可在沙盒开启。'}</p>
+      </section>`:'';
       const privateAgreements = window.CountyChronicle.data(s).adults
         ? Object.entries((marriedRec||datingRec)?.countyRelationship?.agreements||{}) : [];
       const marriedPartner = marriedRec ? (marriedRole === 'male' ? marriedRec.female : marriedRec.male) : null;
@@ -4054,9 +4064,11 @@
           </div>
         </div>
 
+        ${opts.fromAnonymous?askAnonymousHtml:''}
         ${showPrivateHistory?`<details class="sb-section" id="profilePrivateHistory">
           <summary>私密档案 · <span id="profilePrivateStatus">${privateHistory.label(ch)}</span></summary>
           <p class="item-desc">只记人物自述或实际发生的剧情；恋爱、结婚和第三者身份不会自动改变状态。</p>
+          ${!opts.fromAnonymous?askAnonymousHtml:''}
           <p class="item-desc" id="profileAnonymousCount">匿名者 · 一夜情次数：${window.AnonymousLedger.countForPerson(window.GameEngine,ch.id)}</p>
           ${ch.gender==='F'?`<label>匿名怀孕意愿 <select id="profileAnonymousPregnancyVote">
             <option value="ask" ${window.AnonymousLedger.preference(ch)===null?'selected':''}>尚未答复</option>
@@ -4550,7 +4562,7 @@
             : { isMarried: false, allowDirectBuy: true }));
 
       const reopenProfile = (extraOpts = {}) => {
-        extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,privateFamilyViewer:opts.privateFamilyViewer,
+        extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,privateFamilyViewer:opts.privateFamilyViewer,fromAnonymous:opts.fromAnonymous,
           keepMarriedChat:document.getElementById('profileMarriedChat')?.open,
           keepSpousePregnancy:document.getElementById('profileSpousePregnancy')?.open,
           keepPersonalDetails:document.getElementById('profilePersonalDetails')?.open,...extraOpts};
@@ -4610,9 +4622,28 @@
         });
       }
 
+      const confirmAnonymous=document.getElementById('profileConfirmAnonymousPregnancy');
+      const handleAnonymousInquiry=record=>{
+        const ledger=window.AnonymousLedger,out=ledger.askPregnancy(window.GameEngine,ch.id,{record});
+        document.getElementById('profileAskAnonymousReply').textContent=out.msg;
+        if(confirmAnonymous)confirmAnonymous.disabled=!(out.offer||out.insufficient);
+        if(!out.ok)return;
+        document.getElementById('profileAnonymousReply').textContent=out.preview?'愿意 · 待记录':ledger.replyText(out.answer);
+        const select=document.getElementById('profileAnonymousPregnancyVote');
+        if(select&&!out.preview)select.value=out.answer?'yes':'no';
+        if(out.changed)this.renderAll();
+      };
+      document.getElementById('profileAskAnonymousPregnancy')?.addEventListener('click',()=>handleAnonymousInquiry(false));
+      confirmAnonymous?.addEventListener('click',()=>handleAnonymousInquiry(true));
       document.getElementById('profileAnonymousVoteSave')?.addEventListener('click',()=>{
         const v=document.getElementById('profileAnonymousPregnancyVote').value;
         const ok=window.AnonymousLedger.setPreference(window.GameEngine,ch.id,v==='ask'?null:v==='yes');
+        if(ok){
+          const reply=document.getElementById('profileAnonymousReply');
+          if(reply)reply.textContent=window.AnonymousLedger.replyText(window.AnonymousLedger.preference(ch));
+          if(confirmAnonymous)confirmAnonymous.disabled=true;
+          if(opts.fromAnonymous&&this.activeTab==='manage'&&this.manageSubTab==='anonymous')this.renderManage();
+        }
         document.getElementById('profileAnonymousVoteFeedback').textContent=ok?'已记录本人答复，仅用于匿名者台账。':'当前无法记录该人物的答复。';
       });
       document.getElementById('profilePrivateSave')?.addEventListener('click',()=>{
@@ -5461,6 +5492,10 @@
             <strong>匿名者：自愿成人测试</strong>
             <p class="item-desc">新增两位有沙盒标记的成年测试角色，自动选中并打开匿名者台账。测试角色写入当前存档；不会改其他人的意愿、扣款或直接登记孕期。</p>
             <button type="button" class="btn-subtle" id="rtaPracticeAnonymous" ${countyState.adults?'':'disabled'}>生成自愿测试角色</button>
+            <label class="county-opt"><input type="checkbox" id="rtaPracticeAnonymousPaidConsent"
+              ${window.AnonymousLedger.paidConsentEnabled(engine)?'checked':''} ${countyState.adults?'':'disabled'}>
+              启用付费同意按钮（¥10,000 游戏币）</label>
+            <p class="item-desc" id="rtaPracticeAnonymousPaidStatus" role="status">${window.AnonymousLedger.paidConsentEnabled(engine)?'已开启，仍须本人答复同意。':'默认关闭，不影响免费询问。'}</p>
             ${window.AnonymousLedger.sandboxPicker(this,engine)}
             ${countyState.adults?'':'<p class="item-desc">请先勾选上方「开启成人关系与家庭剧情」。</p>'}
           </div>
@@ -5755,6 +5790,13 @@
         this.setTab('manage');
       };
       window.AnonymousLedger.bindSandboxPicker(document,eng,goToAnonymous);
+      document.getElementById('rtaPracticeAnonymousPaidConsent').addEventListener('change',e=>{
+        const enable=e.currentTarget.checked;
+        const updated=window.AnonymousLedger.setPaidConsent(eng,enable);
+        if(!updated)e.currentTarget.checked=window.AnonymousLedger.paidConsentEnabled(eng);
+        document.getElementById('rtaPracticeAnonymousPaidStatus').textContent=updated?
+          (enable?'已开启，仍须本人答复同意。':'已关闭，免费询问不受影响。'):'请先开启成人关系与家庭剧情。';
+      });
       document.getElementById('rtaPracticeAnonymous').addEventListener('click',()=>{
         const result=window.AnonymousLedger.sandboxPair(eng);
         if(!result.ok){this.toast(result.msg,'warn');return;}

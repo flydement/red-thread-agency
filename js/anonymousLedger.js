@@ -1,7 +1,7 @@
 'use strict';
 
 (function () {
-  const minimum = 2, maximum = 5, fee = 300, guaranteedFee = 50000, duration = 270;
+  const minimum = 2, maximum = 5, fee = 300, askFee = 10000, guaranteedFee = 50000, duration = 270;
   const riskPercent = size => Number.isInteger(size)&&size>=minimum&&size<=maximum?25+(size-minimum)*10:0;
   const formats = new Intl.NumberFormat('zh-CN');
   const money = value => '¥'+formats.format(value);
@@ -63,6 +63,55 @@
     copies.forEach(p=>{p.anonymousPregnancyPreference=value??'ask';});
     eng.saveGame();
     return true;
+  }
+  const replyText=value=>value===true?'本人同意':value===false?'本人不同意':'尚未答复';
+  const paidConsentEnabled=eng=>active(eng)&&eng.state.anonymousPaidConsent===true;
+  function setPaidConsent(eng,enabled){
+    if(!active(eng)||typeof enabled!=='boolean')return false;
+    if(enabled)eng.state.anonymousPaidConsent=true;
+    else delete eng.state.anonymousPaidConsent;
+    eng.saveGame();
+    return true;
+  }
+  function inquiryDraw(id) {
+    let h=2166136261;
+    for(const ch of String(id))h=Math.imul(h^ch.charCodeAt(0),16777619);
+    h=Math.imul(h^(h>>>16),0x7feb352d);
+    h=Math.imul(h^(h>>>15),0x846ca68b);
+    return ((h^(h>>>16))>>>0)/4294967296;
+  }
+  function askPregnancy(eng,id,{record=false}={}) {
+    const fail=msg=>({ok:false,msg});
+    if(!active(eng))return fail('请先开启成人关系与家庭剧情。');
+    const copies=roster(eng).get(id);
+    const p=copies?.[0];
+    if(!p||copies.some(ch=>ch.anonymousPreference===false||ch.deceased||ch.dead||ch.age<18))
+      return fail('该人物目前不参加匿名交流，未记录答复。');
+    if(!window.FamilyLife.canStartPregnancy(p))return fail('该人物不符合匿名怀孕登记的年龄或性别条件。');
+    const current=copies.some(ch=>preference(ch)===false)?false:preference(p);
+    if(typeof current==='boolean'){
+      return {ok:true,answer:current,changed:false,msg:`${p.name}：${replyText(current)}。没有登记孕期。`};
+    }
+    if(window.FamilyLife.pregnancyOccupied(eng,id,p))
+      return fail('当事人已有孕期安排，暂不登记新的意愿。');
+    const intent=Number.isFinite(p.willingness)?p.willingness:60;
+    const chance=Math.max(.10,Math.min(.92,.48+(intent-60)*.006));
+    const answer=inquiryDraw(id)<chance;
+    if(answer&&!record){
+      const enabled=paidConsentEnabled(eng);
+      return {ok:true,answer:true,preview:true,offer:enabled,changed:false,msg:enabled?
+        `${p.name}表示愿意。可选择支付 ${money(askFee)} 游戏币记录本人同意；目前未扣款。`:
+        `${p.name}表示愿意，尚未记录。要用付费按钮，请到沙盒启用；目前未扣款。`};
+    }
+    if(answer&&!paidConsentEnabled(eng))return fail('付费同意未开启。请先在沙盒开启，未扣款。');
+    if(answer&&(!Number.isFinite(eng.state.money)||eng.state.money<askFee))
+      return {ok:false,insufficient:true,msg:`${p.name}愿意，但需要 ${money(askFee)} 游戏币才能记录答复。余额不足，没有扣款，也未登记孕期。`};
+    if(answer)eng.state.money-=askFee;
+    if(!setPreference(eng,id,answer)){
+      if(answer)eng.state.money+=askFee;
+      return fail('当前无法记录答复。');
+    }
+    return {ok:true,answer,changed:true,msg:`${p.name}：${replyText(answer)}。${answer?'已支付 '+money(askFee)+' 游戏币记录答复。':'没有扣款。'}未登记孕期。`};
   }
   function consented(eng,person){
     const copies=roster(eng).get(person.id)||[];
@@ -272,7 +321,7 @@
       const p=button&&byId.get(button.dataset.anonymousProfile);
       if(!p)return;
       const t=ui.resolveLinkedProfile(p.id,p.id);
-      ui.openCharacterProfileModal(t?.person||p,{...t?.openOpts,privateFamilyViewer:p.id,
+      ui.openCharacterProfileModal(t?.person||p,{...t?.openOpts,privateFamilyViewer:p.id,fromAnonymous:true,
         profileBackLabel:'返回匿名者台账',onProfileBack:()=>{
           ui.closeModal();
           [...pane.querySelectorAll('[data-anonymous-profile]')].find(el=>el.dataset.anonymousProfile===p.id)?.focus({preventScroll:true});
@@ -302,5 +351,5 @@
     sync(true);
   }
 
-  window.AnonymousLedger = {activeForMother,begin,candidates,sandboxPair,sandboxPicker,bindSandboxPicker,riskPercent,preference,setPreference,countForPerson:count,settle,render};
+  window.AnonymousLedger = {activeForMother,begin,candidates,sandboxPair,sandboxPicker,bindSandboxPicker,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,replyText,countForPerson:count,settle,render};
 })();

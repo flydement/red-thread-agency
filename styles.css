@@ -3517,3 +3517,8 @@ input[type="checkbox"] {
 .anonymous-person-card {width:100%; min-width:0; text-align:left;}
 .anonymous-person-card .relationship-identity {min-width:0; overflow-wrap:anywhere;}
 .anonymous-person-card .item-desc {display:block;}
+
+.anonymous-inquiry-actions {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin:.45rem 0;
+}
+.anonymous-inquiry-actions button {min-width:0; white-space:normal; overflow-wrap:anywhere;}
