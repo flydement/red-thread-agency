@@ -1,0 +1,90 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
+ try{
+  for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
+   const p=await b.newPage({viewport:{width,height},hasTouch:width<900});
+   const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack);});
+   await p.goto(process.env.BASE_URL||'http://127.0.0.1:8972');
+   const f=await p.evaluate(()=>{
+    const e=GameEngine;e.enterSandbox('fresh');const s=e.state;CountyChronicle.setAdults(e,true);
+    CountyChronicle.sandboxStory(e,'family');
+    const married=s.marriages[0];
+    for(const x of [married.male,married.female])Object.assign(x,{age:30,anonymousPreference:true});
+    const mk=(name,gender)=>Object.assign(e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true,gender}),{
+      name,age:28,gender,status:'single',marital:'未婚',isUnmarriedPregnant:false,orientation:'hetero',needsParentConfirm:false});
+    const man=mk('匿名茶客','M'),woman=mk('匿名书友','F'),extra=mk('露台访客','F');
+    s.members.push(man,woman,extra);e.saveGame();GameUI.manageSubTab='anonymous';GameUI.setTab('manage');
+    const stored=JSON.stringify(Object.entries(localStorage).sort());
+    return {man:man.id,woman:woman.id,extra:extra.id,married:married.id,spouse:married.male.id,stored};
+   });
+   const select=p.locator('[data-anonymous-person]');
+   const choose=async ids=>{for(let i=0;i<ids.length;i++)await select.nth(i).selectOption(ids[i]);};
+   await choose([f.man,f.woman,f.spouse,f.extra]);
+   const venue=p.locator('#anonymousVenueSelect'),stage=p.locator('#anonymousVenueMap'),actor=id=>p.locator(`[data-anonymous-scene-person="${id}"]`);
+   assert.equal(await stage.locator('canvas').count(),4);
+   assert.equal(await actor(f.man).locator('canvas').evaluate(el=>el.getContext('2d').getImageData(0,0,el.width,el.height).data.some((v,i)=>i%4===3&&v>0)),true);
+   const layouts=[];
+   for(const id of ['chinese_room','western_room','tent_camp','cabin']){
+    await venue.selectOption(id);
+    layouts.push(await stage.locator('.anonymous-venue-tile').evaluateAll(els=>els.map(el=>el.className).join('|')));
+    assert.equal(await stage.getAttribute('data-venue'),id);
+   }
+   assert.equal(new Set(layouts).size,4);
+   await actor(f.man).click();await actor(f.woman).click();
+   assert.match(await p.locator('#anonymousVenueIdentity').textContent(),/当前扮演：匿名茶客 · 对话对象：匿名书友/);
+   const act=key=>p.locator(`[data-anonymous-scene-action="${key}"]`);
+   const log=p.locator('#anonymousVenueDialogue');
+   const score=p.locator('#anonymousVenueRapport progress');
+   assert.equal(await score.getAttribute('value'),'0');
+   assert.equal(await act('friend').isDisabled(),true);
+   await act('place').click();
+   const first=await log.locator('li').last().textContent();
+   await act('place').click();
+   assert.notEqual(await log.locator('li').last().textContent(),first);
+   assert.equal(await score.getAttribute('value'),'48');
+   await act('swap').click();
+   assert.match(await p.locator('#anonymousVenueIdentity').textContent(),/当前扮演：匿名书友/);
+   assert.equal(await score.getAttribute('value'),'48');
+   await act('greeting').click();await act('boundaries').click();await act('story').click();
+   assert.equal(await score.getAttribute('value'),'100');
+   assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),f.stored);
+   await act('friend').click();
+   assert.match(await p.locator('#anonymousVenueNotice').textContent(),/接受了朋友邀请/);
+   assert.equal(await p.evaluate(f=>GameEngine.state.friends.some(x=>[x.male.id,x.female.id].includes(f.man)&&[x.male.id,x.female.id].includes(f.woman)),f),true);
+   await p.locator('[data-msub=anonymous]').click();
+   await select.nth(3).selectOption('');await select.nth(1).selectOption('');
+   await actor(f.man).click();await actor(f.spouse).click();
+   assert.equal(await score.getAttribute('value'),'0');
+   for(const id of ['greeting','place','story','boundaries'])await act(id).click();
+   assert.equal(await score.getAttribute('value'),'100');
+   await act('friend').click();
+   assert.match(await p.locator('#anonymousVenueNotice').textContent(),/纯友谊/);
+   const pure=await p.evaluate(f=>{
+    const e=GameEngine,s=e.state;const row=s.platonicFriends.find(x=>x.ids.includes(f.man)&&x.ids.includes(f.spouse));
+    return {onlyIds:Object.keys(row),married:s.marriages.some(m=>m.id===f.married),desktop:s.friends.length};
+   },f);
+   assert.deepEqual(pure,{onlyIds:['ids'],married:true,desktop:1});
+   assert.equal(await p.locator('#pane-manage').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   await p.locator('[data-msub=friends]').click();
+   assert.match(await p.locator('[data-platonic-friend]').innerText(),/匿名茶客/);
+   await p.reload();
+   await p.locator('[data-tab=manage]').click();await p.locator('[data-msub=friends]').click();
+   assert.equal(await p.locator('[data-platonic-friend]').count(),1);
+   const progress=await p.evaluate(f=>{
+    const e=GameEngine,s=e.state,r=s.friends.find(r=>r.male.id===f.man||r.female.id===f.man);
+    r.familiarity=65;
+    const d=e.promoteFriendToDating(r.id);
+    if(!d.ok)return {dating:false,msg:d.msg};
+    d.dating.affection=82;d.dating.dates=3;
+    const m=e.promoteDatingToMarriage(d.dating.id);
+    return {dating:d.ok,married:m.ok,msg:m.msg};
+   },f);
+   assert.ok(progress.dating&&progress.married,progress.msg);
+   assert.deepEqual(errors,[]);
+   console.log(`PASS ${width}×${height}: layouts, street sprites, dialogue, score, ordinary and platonic friendship, dating and marriage`);
+   await p.close();
+  }
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

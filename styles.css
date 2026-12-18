@@ -3507,3 +3507,66 @@ input[type="checkbox"] {
 #neighborContracts .item-main {min-width:0;overflow-wrap:anywhere}
 #neighborContracts button {min-height:44px}
 @media(max-width:380px){#neighborContracts .list-item-row {flex-wrap:wrap} #neighborContracts [data-neighbor-accept] {margin-inline-start:auto}}
+
+/* Anonymous ledger and sandbox: keep the picker and selected profiles usable on phones. */
+.anonymous-picker-grid, .anonymous-selected-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr)); gap:.45rem; margin:.55rem 0;
+}
+.anonymous-picker-grid label {display:grid; gap:.2rem; min-width:0;}
+.anonymous-picker-grid select {width:100%; min-width:0; max-width:100%;}
+.anonymous-person-card {width:100%; min-width:0; text-align:left;}
+.anonymous-person-card .relationship-identity {min-width:0; overflow-wrap:anywhere;}
+.anonymous-person-card .item-desc {display:block;}
+
+.anonymous-inquiry-actions {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin:.45rem 0;
+}
+.anonymous-inquiry-actions button {min-width:0; white-space:normal; overflow-wrap:anywhere;}
+
+/* Tile venues share the street-scene sprite renderer while retaining accessible buttons. */
+.anonymous-venue-picker {display:flex;gap:.5rem;align-items:center;margin:.45rem 0;flex-wrap:wrap;}
+.anonymous-venue-picker select {max-width:100%;}
+.anonymous-venue-map {
+  position:relative; display:grid; grid-template:repeat(6,minmax(0,1fr))/repeat(10,minmax(0,1fr));
+  aspect-ratio:5/3; width:min(100%,30rem); isolation:isolate; margin:.45rem 0;
+  background:#9d7861; border:3px solid #665044; border-radius:.4rem; overflow:hidden;
+}
+.anonymous-venue-tile {min-width:0; min-height:0; background:var(--venue-floor,#c29970);
+  box-shadow:inset 0 -2px #664a3625,inset -1px 0 #f0cc882a;}
+.anonymous-venue-map[data-venue="tent_camp"] {--venue-floor:#bcb493;border-color:#647451;}
+.anonymous-venue-map[data-venue="cabin"] {--venue-floor:#967557;border-color:#684d38;}
+.anonymous-venue-map[data-venue="western_room"] {--venue-floor:#788396;border-color:#465165;}
+.anonymous-venue-tile.tile-w {background:#675046;box-shadow:inset 0 -5px #432c21;}
+.anonymous-venue-tile.tile-l {background:radial-gradient(ellipse at 50% 54%,#ffd881 15%,#bd7749 52%,#6a483b 63%);}
+.anonymous-venue-tile.tile-d {background:#593729;box-shadow:inset 5px 0 #8d603c,inset -5px 0 #8d603c;}
+.anonymous-venue-tile.tile-p {background:radial-gradient(ellipse at 50% 44%,#83a46d 24%,#3d6f54 46%,var(--venue-floor,#c29970) 49%);}
+.anonymous-venue-tile.tile-b {background:repeating-linear-gradient(90deg,#624431 0 4px,#bfa679 4px 7px,#6f7163 7px 10px);box-shadow:inset 0 4px #5e4131,inset 0 -4px #5e4131;}
+.anonymous-venue-tile.tile-t {background:#774e37;box-shadow:inset 0 4px #aa7950,inset 0 -5px #59392d,inset 3px 0 #946449;}
+.anonymous-venue-tile.tile-q {background:repeating-linear-gradient(0deg,#4a7d83 0 6px,#598c8d 6px 8px,#4a7d83 8px 15px);}
+.anonymous-venue-tile.tile-g {background:#9ea579;box-shadow:inset 0 -3px #7a865c;}
+.anonymous-venue-tile.tile-r {background:#4c5652;box-shadow:inset 0 4px #ac9372,inset 0 -4px #77705e;}
+.anonymous-venue-tile.tile-s {background:radial-gradient(circle at 50% 52%,#f9dd9c80 12%,var(--venue-floor,#c29970) 48%);}
+.anonymous-venue-actor {
+  position:absolute; left:var(--cx); top:var(--cy); transform:translate(-50%,-100%);
+  display:flex; align-items:center; justify-content:center; width:clamp(24px,7vw,38px); height:clamp(39px,11vw,58px);
+  padding:1px; border:1px solid transparent; border-radius:.35rem; background:transparent; cursor:pointer; z-index:1;
+}
+.anonymous-venue-actor canvas {width:100%;height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none;}
+.anonymous-venue-actor span {position:absolute; right:-2px; bottom:-2px; border-radius:50%; background:#362820;
+ color:#fff3d1; line-height:1.2; min-width:1.1em; font-size:.68rem;}
+.anonymous-venue-actor:is(:hover,:focus-visible,.is-actor,.is-target) {border-color:#ffdc88;background:#2a201847;z-index:2;}
+.anonymous-venue-actor.is-target {border-color:#e2f6a7;}
+.anonymous-venue-actions {display:flex;gap:.4rem;flex-wrap:wrap;}
+.anonymous-venue-dialogue {margin:.5rem 0;padding-left:1.5rem;}
+.anonymous-venue-dialogue li {margin:.4rem 0;}
+.anonymous-venue-dialogue p {margin:.18rem 0; overflow-wrap:anywhere;}
+#anonymousVenueRapport label {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin:.4rem 0;}
+#anonymousVenueRapport progress {width:min(100%,12rem);accent-color:#397e62;}
+
+.anonymous-venue-tile.tile-h {background:#86563c;box-shadow:inset 0 4px #ae7959,inset 0 -4px #704734;}
+.anonymous-venue-tile.tile-e {background:#d9ae8a;box-shadow:inset 0 5px #f5d8b7,inset 0 -5px #ba8868;}
+.anonymous-venue-map[data-venue="western_room"] .tile-e {background:#e9e4db;box-shadow:inset 0 4px #faf7ef,inset 0 -5px #b4b2ba;}
+.anonymous-venue-map[data-venue="western_room"] .tile-h {background:#6a647c;box-shadow:inset 0 4px #9892a4,inset 0 -6px #5c576d;}
+.anonymous-venue-tile.tile-y {background:repeating-linear-gradient(90deg,#b8d4d4 0 7px,#71919a 7px 9px);box-shadow:inset 0 -5px #584d45;}
+.anonymous-venue-tile.tile-n {background:linear-gradient(65deg,transparent 40%,#a67e50 42% 98%,transparent 99%) center/55% 100% no-repeat,linear-gradient(-65deg,transparent 40%,#d3ac6c 42% 98%,transparent 99%) center/55% 100% no-repeat,#8d9368;}
+.anonymous-venue-tile.tile-c, .anonymous-venue-tile.tile-f {background:radial-gradient(ellipse at 50% 58%,#fff3a2 6%,#e5994c 24%,#9d533b 33%,#655444 36% 46%,var(--venue-floor,#c29970) 49%);}

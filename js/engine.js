@@ -1377,6 +1377,7 @@
         }
       }
 
+      window.AnonymousLedger.settleExposure(this);
       window.NeighborAffairs.weekly(this);
       window.HouseholdRelations.weekly(this);
 
@@ -1725,7 +1726,7 @@
         ch.marital = '离异';
         ch.divorcedReturn = true;
         ch.marriageCount = Math.max(1, typeof person.marriageCount === 'number' ? person.marriageCount : 1);
-        this.recordExPartner(ch, otherSpouse, marriage.suddenReturn ? '突然返乡，长期异地后离婚' : '婚后感情破裂离婚', { relationType: 'spouse', yearsMarried: yearsMarHdr });
+        this.recordExPartner(ch, otherSpouse, marriage.anonymousBreakReason || (marriage.suddenReturn ? '突然返乡，长期异地后离婚' : '婚后感情破裂离婚'), { relationType: 'spouse', yearsMarried: yearsMarHdr });
         if(!secret && shiftMap[ch.mainTrait])ch.mainTrait=shiftMap[ch.mainTrait];
         if (ch.wealthTier > 1 && Math.random() < 0.5) ch.wealthTier -= 1;
         ch.willingness = clamp(ch.willingness - 15, 25, 85);

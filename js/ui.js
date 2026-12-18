@@ -3202,6 +3202,7 @@
       const decors = cfg.SHOP_DECOR_UPGRADES || [];
       const ownedDecors = s.decorUpgrades || [];
       const friendsList = Array.isArray(s.friends) ? s.friends : [];
+      const platonicFriends = this.manageSubTab==='friends'?window.AnonymousVenues.listedFriends(window.GameEngine):[];
       const datingList = Array.isArray(s.dating) ? s.dating : [];
       const marriagesList = Array.isArray(s.marriages) ? s.marriages : [];
       const subTab = this.manageSubTab || 'todo';
@@ -3218,7 +3219,7 @@
           <button type="button" class="seg-btn ${subTab === 'overview' ? 'is-active' : ''}" data-msub="overview">🏪 经营工具</button>
           <button type="button" class="seg-btn ${subTab === 'county' ? 'is-active' : ''}" data-msub="county">▦ 社区周历</button>
           <button type="button" class="seg-btn ${subTab === 'inbox' ? 'is-active' : ''}" data-msub="inbox">✉ 县城来信${countyCount?' · '+countyCount:''}</button>
-          <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length})</button>
+          <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length+(s.platonicFriends?.length||0)})</button>
           <button type="button" class="seg-btn ${subTab === 'dating' ? 'is-active' : ''}" data-msub="dating">💕 交往 (${datingList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
           ${neighborService?`<button type="button" class="seg-btn ${subTab === 'neighbors'?'is-active':''}" data-msub="neighbors">友邻${neighborCount!=null?` <span class="relationship-tab-count" aria-label="${neighborCount} 段友邻记录">${neighborCount}</span>`:''}</button>`:''}
@@ -3251,8 +3252,16 @@
       if (subTab === 'friends') {
         pane.innerHTML = `
           ${subTabBarHtml}
-          <h2 class="section-heading" style="margin-top:4px;">🤝 朋友列表 (${friendsList.length} 对 · 纯友谊，允许 16~17 岁加入，不占用牵线板)</h2>
-          ${friendsList.length === 0 ? `
+          <h2 class="section-heading" style="margin-top:4px;">🤝 朋友列表 (${friendsList.length+platonicFriends.length} 对)</h2>
+          ${platonicFriends.length?`<section class="county-card"><strong>纯友谊</strong>
+            <p class="item-desc">不影响现在的关系；双方都符合交往条件时可以转入可发展列表。</p>
+            ${platonicFriends.map(row=>`<div class="dating-card" data-platonic-friend>
+              <div class="relationship-actions">${row.people.map(person=>`<button type="button" class="relationship-person relationship-profile-link"
+                data-platonic-profile="${this.escapeAttr(person.id)}"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
+                ${this.escapeAttr(person.name)}</button>`).join('')}</div>
+              ${window.AnonymousVenues.standardEligible(window.GameEngine,row.ids)?`<button type="button" class="btn-subtle" data-platonic-promote="${this.escapeAttr(row.key)}">转入可发展朋友列表</button>`:''}
+            </div>`).join('')}</section>`:''}
+          ${friendsList.length === 0 && !platonicFriends.length ? `
             <div class="empty-state-box">
               <p class="item-desc" style="margin:0 0 8px;">暂无朋友列表记录。在「红线牵线板」点击「🤝 移入朋友列表」即可把双方移到此处慢慢联络，腾出牵线板位置。</p>
               <button type="button" class="btn-subtle" id="btnSubGoMatch">去红线牵线板</button>
@@ -3302,6 +3311,15 @@
         });
         const goMatch = document.getElementById('btnSubGoMatch');
         if (goMatch) goMatch.addEventListener('click', () => this.setTab('matchboard'));
+        pane.querySelectorAll('[data-platonic-profile]').forEach(btn=>btn.addEventListener('click',()=>{
+          const id=btn.dataset.platonicProfile,t=this.resolveLinkedProfile(id,id);
+          if(t)this.openCharacterProfileModal(t.person,{...t.openOpts,privateFamilyViewer:id});
+        }));
+        pane.querySelectorAll('[data-platonic-promote]').forEach(btn=>btn.addEventListener('click',()=>{
+          const out=window.AnonymousVenues.promotePlatonic(window.GameEngine,btn.dataset.platonicPromote);
+          this.toast(out.msg,out.ok?'jade':'warn');
+          if(out.ok)this.renderAll();
+        }));
         pane.querySelectorAll('[data-friend-profile]').forEach((el) => {
           el.addEventListener('click', () => {
             const fr = friendsList.find(x => x.id === el.dataset.friendProfile);
@@ -3875,6 +3893,14 @@
       add(s.marriages,'marriage',marriageId=>({isMarried:true,marriageId}));
       add(s.dating,'dating',datingId=>({isDating:true,datingId}));
       add(s.friends,'friend',friendId=>({isFriend:true,friendId}));
+      for(const row of window.AnonymousVenues.listedFriends(eng)){
+        if(!row.ids.includes(id))continue;
+        const peer=row.people.find(p=>p.id!==id);
+        if(!peer||seen.has(peer.id))continue;
+        const t=this.resolveLinkedProfile(peer.id,peer.id);
+        found.push({person:t?.person||peer,label:'朋友 · 纯友谊',kind:'friend',openOpts:t?.openOpts||{}});
+        seen.add(peer.id);
+      }
       return found;
     },
 
@@ -3931,6 +3957,17 @@
         (window.HouseholdRelations.pregnanciesForPerson?.(window.GameEngine,ch.id)||[]).find(info=>info.motherId===ch.id):null;
       const privateHistory=window.PrivateHistory;
       const showPrivateHistory=window.CountyChronicle.data(s).adults&&privateHistory.adult(ch);
+      const canAskAnonymous=showPrivateHistory&&window.FamilyLife.canStartPregnancy(ch);
+      const paidAnonymousEnabled=canAskAnonymous&&window.AnonymousLedger.paidConsentEnabled(window.GameEngine);
+      const ownAnonymousAlready=window.AnonymousLedger.preference(ch)===true;
+      const askAnonymousHtml=canAskAnonymous?`<section class="county-plan" aria-label="询问匿名怀孕意愿">
+        <strong>匿名怀孕意愿：<span id="profileAnonymousReply">${window.AnonymousLedger.replyText(window.AnonymousLedger.preference(ch))}</span></strong>
+        <div class="${paidAnonymousEnabled?'anonymous-inquiry-actions':'county-choices'}">
+          <button type="button" class="btn-subtle" id="profileAskAnonymousPregnancy">询问怀孕意愿</button>
+          ${paidAnonymousEnabled?`<button type="button" class="btn-subtle" id="profileConfirmAnonymousPregnancy" ${ownAnonymousAlready?'disabled':''}>本人同意 · ¥${window.AnonymousLedger.askFee.toLocaleString('zh-CN')}</button>`:''}
+        </div>
+        <p class="item-desc" id="profileAskAnonymousReply" role="status">${paidAnonymousEnabled?'你正在以当前人物身份操作，可直接记录本人的决定，无需先询问。只记录意愿，不会开始孕期。':'询问免费且不限次。付费同意按钮目前关闭，可在沙盒开启。'}</p>
+      </section>`:'';
       const privateAgreements = window.CountyChronicle.data(s).adults
         ? Object.entries((marriedRec||datingRec)?.countyRelationship?.agreements||{}) : [];
       const marriedPartner = marriedRec ? (marriedRole === 'male' ? marriedRec.female : marriedRec.male) : null;
@@ -4000,6 +4037,7 @@
               ${this.escapeAttr(ch.name)} · ${ch.gender === 'F' ? '女' : '男'} · ${ch.age}岁
               <span class="marriage-badge ${(ch.marriageCount || 0) === 0 && !isMarried ? 'is-unmarried' : ''}">${mLabel}</span>
             </h2>
+            <p class="item-desc" id="profileActingIdentity">当前操作身份：${this.escapeAttr(ch.name)}</p>
             <p class="item-desc" style="margin:0 0 6px;">
               职业：<strong>${ch.job}</strong>${ch.edu ? ' · ' + ch.edu : ''}${ch.district ? ' · 片区：' + ch.district : ''}
             </p>
@@ -4054,9 +4092,11 @@
           </div>
         </div>
 
+        ${opts.fromAnonymous?askAnonymousHtml:''}
         ${showPrivateHistory?`<details class="sb-section" id="profilePrivateHistory">
           <summary>私密档案 · <span id="profilePrivateStatus">${privateHistory.label(ch)}</span></summary>
           <p class="item-desc">只记人物自述或实际发生的剧情；恋爱、结婚和第三者身份不会自动改变状态。</p>
+          ${!opts.fromAnonymous?askAnonymousHtml:''}
           <p class="item-desc" id="profileAnonymousCount">匿名者 · 一夜情次数：${window.AnonymousLedger.countForPerson(window.GameEngine,ch.id)}</p>
           ${ch.gender==='F'?`<label>匿名怀孕意愿 <select id="profileAnonymousPregnancyVote">
             <option value="ask" ${window.AnonymousLedger.preference(ch)===null?'selected':''}>尚未答复</option>
@@ -4550,7 +4590,7 @@
             : { isMarried: false, allowDirectBuy: true }));
 
       const reopenProfile = (extraOpts = {}) => {
-        extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,privateFamilyViewer:opts.privateFamilyViewer,
+        extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,privateFamilyViewer:opts.privateFamilyViewer,fromAnonymous:opts.fromAnonymous,
           keepMarriedChat:document.getElementById('profileMarriedChat')?.open,
           keepSpousePregnancy:document.getElementById('profileSpousePregnancy')?.open,
           keepPersonalDetails:document.getElementById('profilePersonalDetails')?.open,...extraOpts};
@@ -4610,9 +4650,30 @@
         });
       }
 
+      const confirmAnonymous=document.getElementById('profileConfirmAnonymousPregnancy');
+      const showAnonymousReply=out=>{
+        const ledger=window.AnonymousLedger;
+        document.getElementById('profileAskAnonymousReply').textContent=out.msg;
+        if(!out.ok)return;
+        if(confirmAnonymous)confirmAnonymous.disabled=!out.preview&&out.answer===true;
+        document.getElementById('profileAnonymousReply').textContent=out.preview?'愿意 · 待记录':ledger.replyText(out.answer);
+        const select=document.getElementById('profileAnonymousPregnancyVote');
+        if(select&&!out.preview)select.value=out.answer?'yes':'no';
+        if(out.changed)this.renderAll();
+      };
+      document.getElementById('profileAskAnonymousPregnancy')?.addEventListener('click',()=>
+        showAnonymousReply(window.AnonymousLedger.askPregnancy(window.GameEngine,ch.id)));
+      confirmAnonymous?.addEventListener('click',()=>
+        showAnonymousReply(window.AnonymousLedger.recordOwnPregnancyConsent(window.GameEngine,ch.id)));
       document.getElementById('profileAnonymousVoteSave')?.addEventListener('click',()=>{
         const v=document.getElementById('profileAnonymousPregnancyVote').value;
         const ok=window.AnonymousLedger.setPreference(window.GameEngine,ch.id,v==='ask'?null:v==='yes');
+        if(ok){
+          const reply=document.getElementById('profileAnonymousReply');
+          if(reply)reply.textContent=window.AnonymousLedger.replyText(window.AnonymousLedger.preference(ch));
+          if(confirmAnonymous)confirmAnonymous.disabled=v==='yes';
+          if(opts.fromAnonymous&&this.activeTab==='manage'&&this.manageSubTab==='anonymous')this.renderManage();
+        }
         document.getElementById('profileAnonymousVoteFeedback').textContent=ok?'已记录本人答复，仅用于匿名者台账。':'当前无法记录该人物的答复。';
       });
       document.getElementById('profilePrivateSave')?.addEventListener('click',()=>{
@@ -5461,6 +5522,11 @@
             <strong>匿名者：自愿成人测试</strong>
             <p class="item-desc">新增两位有沙盒标记的成年测试角色，自动选中并打开匿名者台账。测试角色写入当前存档；不会改其他人的意愿、扣款或直接登记孕期。</p>
             <button type="button" class="btn-subtle" id="rtaPracticeAnonymous" ${countyState.adults?'':'disabled'}>生成自愿测试角色</button>
+            <label class="county-opt"><input type="checkbox" id="rtaPracticeAnonymousPaidConsent"
+              ${window.AnonymousLedger.paidConsentEnabled(engine)?'checked':''} ${countyState.adults?'':'disabled'}>
+              启用付费同意按钮（¥10,000 游戏币）</label>
+            <p class="item-desc" id="rtaPracticeAnonymousPaidStatus" role="status">${window.AnonymousLedger.paidConsentEnabled(engine)?'已开启，可在当前人物资料记录本人的决定。':'默认关闭，不影响免费询问。'}</p>
+            ${window.AnonymousLedger.sandboxPicker(this,engine)}
             ${countyState.adults?'':'<p class="item-desc">请先勾选上方「开启成人关系与家庭剧情」。</p>'}
           </div>
           <div class="county-test-event"><label for="rtaPracticeEvent">指定来信</label><select id="rtaPracticeEvent">
@@ -5747,13 +5813,24 @@
         Object.keys(s.reputation).forEach(k=>{s.reputation[k]=100;});
         eng.saveGame();runAndRefresh({ok:true,msg:'资金、店面、等级、技能和口碑已拉满。'});
       });
-      document.getElementById('rtaPracticeAnonymous').addEventListener('click',()=>{
-        const result=window.AnonymousLedger.sandboxPair(eng);
-        if(!result.ok){this.toast(result.msg,'warn');return;}
-        this.anonymousSandboxSelection=result.ids;
+      const goToAnonymous=ids=>{
+        this.anonymousSandboxSelection=ids;
         this.closeModal();
         this.manageSubTab='anonymous';
         this.setTab('manage');
+      };
+      window.AnonymousLedger.bindSandboxPicker(document,eng,goToAnonymous);
+      document.getElementById('rtaPracticeAnonymousPaidConsent').addEventListener('change',e=>{
+        const enable=e.currentTarget.checked;
+        const updated=window.AnonymousLedger.setPaidConsent(eng,enable);
+        if(!updated)e.currentTarget.checked=window.AnonymousLedger.paidConsentEnabled(eng);
+        document.getElementById('rtaPracticeAnonymousPaidStatus').textContent=updated?
+          (enable?'已开启，可在当前人物资料记录本人的决定。':'已关闭，免费询问不受影响。'):'请先开启成人关系与家庭剧情。';
+      });
+      document.getElementById('rtaPracticeAnonymous').addEventListener('click',()=>{
+        const result=window.AnonymousLedger.sandboxPair(eng);
+        if(!result.ok){this.toast(result.msg,'warn');return;}
+        goToAnonymous(result.ids);
         this.toast(result.msg,'jade');
       });
       document.getElementById('rtaPracticeAdult').addEventListener('change',e=>{county.setAdults(eng,e.currentTarget.checked);this.openSandboxModal({storyFocus:true});});

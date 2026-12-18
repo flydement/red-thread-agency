@@ -1,7 +1,7 @@
 'use strict';
 
 (function () {
-  const minimum = 2, maximum = 5, fee = 300, guaranteedFee = 50000, duration = 270;
+  const minimum = 2, maximum = 5, fee = 300, askFee = 10000, guaranteedFee = 50000, duration = 270;
   const riskPercent = size => Number.isInteger(size)&&size>=minimum&&size<=maximum?25+(size-minimum)*10:0;
   const formats = new Intl.NumberFormat('zh-CN');
   const money = value => '¥'+formats.format(value);
@@ -64,6 +64,66 @@
     eng.saveGame();
     return true;
   }
+  const replyText=value=>value===true?'本人同意':value===false?'本人不同意':'尚未答复';
+  const paidConsentEnabled=eng=>active(eng)&&eng.state.anonymousPaidConsent===true;
+  function setPaidConsent(eng,enabled){
+    if(!active(eng)||typeof enabled!=='boolean')return false;
+    if(enabled)eng.state.anonymousPaidConsent=true;
+    else delete eng.state.anonymousPaidConsent;
+    eng.saveGame();
+    return true;
+  }
+  function inquiryDraw(id) {
+    let h=2166136261;
+    for(const ch of String(id))h=Math.imul(h^ch.charCodeAt(0),16777619);
+    h=Math.imul(h^(h>>>16),0x7feb352d);
+    h=Math.imul(h^(h>>>15),0x846ca68b);
+    return ((h^(h>>>16))>>>0)/4294967296;
+  }
+  function askPregnancy(eng,id) {
+    const fail=msg=>({ok:false,msg});
+    if(!active(eng))return fail('请先开启成人关系与家庭剧情。');
+    const copies=roster(eng).get(id);
+    const p=copies?.[0];
+    if(!p||copies.some(ch=>ch.anonymousPreference===false||ch.deceased||ch.dead||ch.age<18))
+      return fail('该人物目前不参加匿名交流，未记录答复。');
+    if(!window.FamilyLife.canStartPregnancy(p))return fail('该人物不符合匿名怀孕登记的年龄或性别条件。');
+    const current=copies.some(ch=>preference(ch)===false)?false:preference(p);
+    if(typeof current==='boolean'){
+      return {ok:true,answer:current,changed:false,msg:`${p.name}：${replyText(current)}。没有登记孕期。`};
+    }
+    if(window.FamilyLife.pregnancyOccupied(eng,id,p))
+      return fail('当事人已有孕期安排，暂不登记新的意愿。');
+    const intent=Number.isFinite(p.willingness)?p.willingness:60;
+    const chance=Math.max(.10,Math.min(.92,.48+(intent-60)*.006));
+    const answer=inquiryDraw(id)<chance;
+    if(answer){
+      return {ok:true,answer:true,preview:true,changed:false,
+        msg:`${p.name}表示愿意，目前未记录也未扣款。`};
+    }
+    if(!setPreference(eng,id,false))return fail('当前无法记录答复。');
+    return {ok:true,answer:false,changed:true,msg:`${p.name}：本人不同意。没有扣款，也没有登记孕期。`};
+  }
+
+  // A player acting as the open character may declare that character's own current choice.
+  // The declaration cannot set any other participant's preference or start a pregnancy.
+  function recordOwnPregnancyConsent(eng,id) {
+    const fail=msg=>({ok:false,msg});
+    if(!paidConsentEnabled(eng))return fail('付费同意未开启。请先在沙盒开启，未扣款。');
+    const p=roster(eng).get(id)?.[0];
+    if(!window.FamilyLife.canStartPregnancy(p)||!candidates(eng).some(ch=>ch.id===id))
+      return fail('当前人物不符合匿名怀孕登记条件，未扣款。');
+    if(consented(eng,p))return {ok:true,answer:true,changed:false,msg:`${p.name}已记录本人同意，不再扣款。`};
+    if(window.FamilyLife.pregnancyOccupied(eng,id,p))return fail('当前人物已有孕期安排，没有扣款。');
+    if(!Number.isFinite(eng.state.money)||eng.state.money<askFee)
+      return fail(`记录本人的决定需要 ${money(askFee)} 游戏币。余额不足，没有扣款，也未登记孕期。`);
+    eng.state.money-=askFee;
+    if(!setPreference(eng,id,true)){
+      eng.state.money+=askFee;
+      return fail('当前无法记录本人的决定，未扣款。');
+    }
+    return {ok:true,answer:true,changed:true,msg:`${p.name}：本人同意。已支付 ${money(askFee)} 游戏币记录本人决定，未登记孕期。`};
+  }
   function consented(eng,person){
     const copies=roster(eng).get(person.id)||[];
     return copies.every(p=>preference(p)!==false)&&preference(person)===true;
@@ -72,9 +132,11 @@
     if (!group.some(window.FamilyLife.canFatherBirth)) return [];
     return group.filter(p=>window.FamilyLife.canStartPregnancy(p)&&!window.FamilyLife.pregnancyOccupied(eng,p.id,p));
   }
-  function begin(eng, ids, mode, {confirmedWilling = false, motherIds = []} = {}) {
+  function begin(eng, ids, mode, {confirmedWilling = false, motherIds = [], venueId=window.AnonymousVenues.defaultVenue} = {}) {
     const fail = msg => ({ok:false,msg});
     if (!active(eng)) return fail('请先开启成人关系与家庭剧情。');
+    const venue=window.AnonymousVenues.get(venueId);
+    if(!venue)return fail('请选择可用的场地。');
     if (!['safe','risk','guaranteed'].includes(mode)) return fail('请选择有效的安排。');
     if (!Array.isArray(ids) || ids.length < minimum || ids.length > maximum || new Set(ids).size !== ids.length)
       return fail('请选择 2–5 位不同的成年角色。');
@@ -108,7 +170,7 @@
       if (starts.length) eng.state.anonymousPregnancies = [...pregnancies(eng),...starts.map(p=>({motherId:p.id,dueDay}))];
     }
     eng.saveGame();
-    return {ok:true,msg:guaranteed?'已支付 '+money(price)+' 游戏经费，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
+    return {ok:true,venue:venueId,msg:guaranteed?'已支付 '+money(price)+' 游戏经费，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
       risky?'已登记 · 已支付 '+money(price)+' 游戏经费。'+(accepted.length?'若有后续，仅在当事人个人页显示。':'当前组合不会产生孕期。'):
         '已安全登记，不会新增怀孕。'};
   }
@@ -145,16 +207,138 @@
     return completed.size;
   }
 
+  // Only one partner having a history is eligible. The stored review tracks the
+  // couple's own discovery, never who their anonymous contacts were.
+  function settleExposure(eng,{rng=Math.random}={}) {
+    if(!active(eng))return 0;
+    const s=eng.state,week=Math.floor(s.day/7);
+    const pairs=[
+      ...(s.dating||[]).map(pair=>({pair,married:false})),
+      ...(s.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m)).map(pair=>({pair,married:true}))
+    ];
+    const down=(x,amount,fallback)=>Math.max(0,Math.min(100,(Number.isFinite(x)?x:fallback)-amount));
+    let changed=false,exposures=0;
+    for(const {pair,married} of pairs){
+      const a=pair?.male,b=pair?.female;
+      if(!a?.id||!b?.id||a.id===b.id||a.age<18||b.age<18||a.deceased||b.deceased||a.dead||b.dead)continue;
+      const nA=count(eng,a.id),nB=count(eng,b.id);
+      const n=Math.max(nA,nB),source=nA>0?a:b;
+      if(n<3||(nA>0&&nB>0))continue;
+      const key=JSON.stringify([a.id,b.id].sort());
+      if(!s.anonymousExposure||typeof s.anonymousExposure!=='object'||Array.isArray(s.anonymousExposure))s.anonymousExposure={};
+      const seen=s.anonymousExposure[key];
+      if(seen?.week===week||(seen?.person===source.id&&seen.exposed>=n))continue;
+      if(Number.isFinite(seen?.exposedDay)&&s.day-seen.exposedDay<14)continue;
+      const memo=s.anonymousExposure[key]={...seen,week};
+      changed=true;
+      if(rng()>=Math.min(.48,.08+.045*(n-3)))continue;
+      exposures++;
+      Object.assign(memo,{person:source.id,exposed:n,exposedDay:s.day});
+      const impact=Math.min(26,10+(n-3)*2);
+      pair.compatibility=down(pair.compatibility,Math.ceil(impact*.65),65);
+      for(const p of [a,b])p.trust=down(p.trust,Math.ceil(impact*.55),60);
+      if(married){
+        pair.satisfaction=down(pair.satisfaction,impact,65);
+        eng.ensureMarriagePatience(pair);
+        for(const role of ['male','female'])pair.spousePatience[role]=down(pair.spousePatience[role],Math.ceil(impact*.6),65);
+      }else pair.affection=down(pair.affection,impact,65);
+      const remaining=married?pair.satisfaction:pair.affection;
+      const odds=n>=5?Math.min(.44,.055+(n-5)*.025+(remaining<35?.18:remaining<60?.08:0)):0;
+      const separated=remaining===0||odds>0&&rng()<odds;
+      const discovery=`${a.name}与${b.name}因其中一人较多的匿名经历产生分歧。未披露任何匿名往来对象或场地。`;
+      pair.lastEventNote=discovery;
+      eng.addEventLog('匿名经历曝光',discovery,'crisis');
+      if(separated){
+        if(married){
+          const i=s.marriages.indexOf(pair);
+          if(i>=0){
+            s.marriages.splice(i,1);
+            pair.anonymousBreakReason='匿名经历曝光后失去信任';
+            eng.addEventLog('匿名经历导致离婚',`${a.name}与${b.name}因匿名经历曝光后无法重建信任，结束婚姻。`,'crisis');
+            eng.handleDivorceReturn(pair);
+          }
+        }else eng.breakupDating(pair.id,'匿名经历曝光后失去信任',false);
+      }else eng.emit('toast',{type:'warn',text:`${a.name}与${b.name}因匿名经历曝光，关系数值下降。`});
+    }
+    if(changed)eng.saveGame();
+    return exposures;
+  }
+
+  const drafts=new WeakMap();
+  function optionLabel(p,includeSandbox=true) {
+    const gender=p.gender==='M'?'男':p.gender==='F'?'女':'性别未登记';
+    return `${p.name}（${gender} · ${p.age} 岁）${includeSandbox&&p.anonymousSandboxFixture?' · 沙盒测试':''}`;
+  }
+  function picker(ui,people,attr) {
+    const opts=people.map(p=>`<option value="${ui.escapeAttr(p.id)}">${ui.escapeAttr(optionLabel(p))}</option>`).join('');
+    return `<div class="anonymous-picker-grid">${Array.from({length:maximum},(_,i)=>
+      `<label>参与者 ${i+1}<select ${attr} aria-label="参与者 ${i+1}"><option value="">${i<minimum?'请选择':'可留空'}</option>${opts}</select></label>`).join('')}</div>`;
+  }
+  const picked=picks=>picks.map(p=>p.value).filter(Boolean);
+  function withoutDuplicates(picks,ids){
+    const used=new Set(ids);
+    picks.forEach(p=>{for(const opt of p.options) opt.disabled=opt.value!==p.value&&used.has(opt.value);});
+  }
+  function sandboxPicker(ui,eng){
+    if(!active(eng))return '';
+    const people=candidates(eng);
+    return people.length<minimum?'<p class="item-desc">现有人物不足两位，可先生成测试角色。</p>':
+      `<details class="sb-section"><summary>指定现有人物（多选）</summary>
+        <p class="item-desc">选择 2–5 位成年人。只预选，不改已有角色的意愿或关系。</p>
+        ${picker(ui,people,'data-anonymous-sandbox-person')}
+        <p class="item-desc" id="anonymousSandboxCount" role="status">已选 0 位，至少选 2 位。</p>
+        <button type="button" class="btn-subtle" id="anonymousSandboxUse" disabled>带入匿名者台账</button>
+      </details>`;
+  }
+  function bindSandboxPicker(root,eng,go){
+    const btn=root.querySelector('#anonymousSandboxUse');
+    if(!btn)return;
+    const picks=[...root.querySelectorAll('[data-anonymous-sandbox-person]')];
+    const count=root.querySelector('#anonymousSandboxCount');
+    function sync() {
+      const ids=picked(picks);
+      withoutDuplicates(picks,ids);
+      btn.disabled=ids.length<minimum||new Set(ids).size!==ids.length;
+      count.textContent=`已选 ${ids.length} / ${maximum} 位${ids.length<minimum?'，至少选 2 位。':'。'}`;
+      return ids;
+    }
+    picks.forEach(p=>p.addEventListener('change',sync));
+    btn.addEventListener('click',()=>{
+      const ids=sync();
+      if(btn.disabled)return;
+      const eligible=new Set(candidates(eng).map(p=>p.id));
+      if(ids.some(id=>!eligible.has(id))){
+        count.textContent='有角色已不符合条件，请重新选择。';
+        return;
+      }
+      go(ids);
+    });
+  }
+  function participantCard(ui,eng,p,external) {
+    const t=ui.resolveLinkedProfile(p.id,p.id);
+    const status=home(eng,p.id)?'已婚':t?.openOpts?.isDating?'交往中':
+      ['离异','丧偶'].includes(p.marital)?p.marital:'单身';
+    const rel=external?external.row.state==='hidden'?'第三者 · 未曝光':'第三者':'';
+    const pregnant=p.gender==='F'&&(window.FamilyLife.pregnancyInfo(eng,p)||
+      (window.HouseholdRelations.pregnanciesForPerson(eng,p.id)||[]).some(r=>r.motherId===p.id));
+    const description=[status,rel,pregnant?'怀孕中':'',p.anonymousSandboxFixture?'沙盒测试':''].filter(Boolean).join(' · ');
+    return `<button type="button" class="relationship-person relationship-profile-link anonymous-person-card"
+      data-anonymous-profile="${ui.escapeAttr(p.id)}">
+      <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})}</span>
+      <span class="relationship-identity"><strong>${ui.escapeAttr(optionLabel(p,false))}</strong><span class="item-desc">${ui.escapeAttr(description)}</span></span>
+    </button>`;
+  }
+
   function render(ui,pane,tabs) {
     const eng = window.GameEngine, escape = s => ui.escapeAttr(String(s));
     const people = candidates(eng);
-    const opts = people.map(p=>`<option value="${escape(p.id)}">${escape(p.name)}${p.gender==='M'?'（男）':p.gender==='F'?'（女）':''}${p.anonymousSandboxFixture?' · 沙盒测试':''}</option>`).join('');
-    const pick = i=>`<label style="display:flex;flex-wrap:wrap;min-width:0;align-items:center;gap:.3em">参与者 ${i+1}<select data-anonymous-person aria-label="参与者 ${i+1}" style="min-width:0;max-width:100%"><option value="">${i<minimum?'请选择':'可留空'}</option>${opts}</select></label>`;
     pane.innerHTML = `${tabs}<section class="county-card" aria-label="匿名者台账">
       <strong>匿名者 · 成人私密台账</strong>
       ${!active(eng)?'<p class="item-desc">请在县城来信开启成人关系与家庭剧情。</p>':!people.length?
       '<p class="item-desc">当前没有可选择的成年角色。</p>':`<p class="item-desc">选择 2–5 位成年人。只记录每个人独立的私密次数，不保存与谁一起；不会改变关系、好感或伴侣。</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:.55em">${Array.from({length:maximum},(_,i)=>pick(i)).join('')}</div>
+      ${picker(ui,people,'data-anonymous-person')}
+      <div id="anonymousSelected" class="anonymous-selected-grid" aria-label="已选人物"></div>
+      ${window.AnonymousVenues.markup(ui,eng)}
       <label style="display:flex;align-items:flex-start;gap:.4em"><input type="checkbox" id="anonymousWilling">确认每位成年角色都明确自愿，没有任何人受到压力。</label>
       <div class="county-choices"><button type="button" class="btn-subtle" data-anonymous-mode="safe" disabled>安全交流 · 免费</button>
       <button type="button" class="btn-subtle" data-anonymous-mode="risk" disabled>付费冒险交流 · ${money(fee)}</button></div>
@@ -176,15 +360,21 @@
     const buttons = [...pane.querySelectorAll('[data-anonymous-mode]')];
     const byId = new Map(people.map(p=>[p.id,p]));
     const holder=pane.querySelector('#anonymousMothers'), replies=pane.querySelector('#anonymousReplies');
+    const cards=pane.querySelector('#anonymousSelected');
     const odds=pane.querySelector('#anonymousOdds'), total=pane.querySelector('#anonymousTotal');
     const scale='2 人 25%、3 人 35%、4 人 45%、5 人 55%。';
-    const selected = () => picks.map(p=>p.value).filter(Boolean);
+    const selected = () => picked(picks);
     const chosen = () => [...holder.querySelectorAll('input:checked')].map(el=>el.value);
     function sync(rebuild=false){
       const ids=selected(), valid=ids.length>=minimum&&new Set(ids).size===ids.length;
       const mothers=valid?possibleMothers(eng,ids.map(id=>byId.get(id))):[];
       const allowed=mothers.filter(p=>consented(eng,p));
       if(rebuild){
+        const cases=new Map();
+        for(const row of window.HouseholdRelations.deskCases(eng))
+          if(!cases.has(row.row.person.id))cases.set(row.row.person.id,row);
+        cards.innerHTML=ids.map(id=>participantCard(ui,eng,byId.get(id),cases.get(id))).join('');
+        venue?.refresh(ids.map(id=>byId.get(id)));
         holder.innerHTML=allowed.length?allowed.map(p=>`<label style="display:flex;gap:.4em;align-items:flex-start"><input type="checkbox" value="${escape(p.id)}"> ${escape(p.name)}</label>`).join(''):'<p class="item-desc">暂无符合条件且明确同意的参与者。</p>';
         replies.innerHTML=mothers.map(p=>{
           const vote=allowed.includes(p)?'本人同意':preference(p)===null?'尚未答复':'本人不同意';
@@ -196,27 +386,46 @@
       const n=chosen().length;
       total.textContent=n?`已选 ${n} 位，共 ${money(n*guaranteedFee)} 游戏经费。`:'任选已同意的人，勾选后显示合计。';
       buttons.forEach(btn=>{btn.disabled=!willing.checked||!valid||(btn.dataset.anonymousMode==='guaranteed'&&!n);});
-      picks.forEach(p=>{for(const opt of p.options) opt.disabled=opt.value!==p.value&&ids.includes(opt.value);});
+      withoutDuplicates(picks,ids);
     }
-    for (const el of picks) el.addEventListener('change',()=>{willing.checked=false;sync(true);});
+    function openProfile(id){
+      const p=byId.get(id);
+      if(!p)return;
+      const t=ui.resolveLinkedProfile(p.id,p.id);
+      ui.openCharacterProfileModal(t?.person||p,{...t?.openOpts,privateFamilyViewer:p.id,fromAnonymous:true,
+        profileBackLabel:'返回匿名者台账',onProfileBack:()=>{
+          ui.closeModal();
+          [...pane.querySelectorAll('[data-anonymous-profile]')].find(el=>el.dataset.anonymousProfile===p.id)?.focus({preventScroll:true});
+        }});
+    }
+    cards.addEventListener('click',event=>{
+      const button=event.target.closest('[data-anonymous-profile]');
+      if(button)openProfile(button.dataset.anonymousProfile);
+    });
+    const venue=window.AnonymousVenues.bind(ui,pane,eng,openProfile);
+    for (const el of picks) el.addEventListener('change',()=>{
+      willing.checked=false;drafts.set(eng.state,picks.map(p=>p.value));sync(true);
+    });
     willing.addEventListener('change',()=>sync());
     holder.addEventListener('change',()=>sync());
     buttons.forEach(btn=>btn.addEventListener('click',()=>{
-      const out = begin(eng,selected(),btn.dataset.anonymousMode,{confirmedWilling:willing.checked,motherIds:chosen()});
-      if(out.ok){willing.checked=false;picks.forEach(el=>{el.value='';});ui.renderAll();}
+      const out = begin(eng,selected(),btn.dataset.anonymousMode,{confirmedWilling:willing.checked,motherIds:chosen(),venueId:venue?.selectedVenue()});
+      if(out.ok){drafts.delete(eng.state);willing.checked=false;picks.forEach(el=>{el.value='';});ui.renderAll();}
       const status = document.querySelector('#anonymousFeedback');
-      if(status) status.textContent=out.msg;
+      if(status) status.textContent=out.msg+(out.ok?' · 场地：'+window.AnonymousVenues.get(out.venue).name:'');
       if(!out.ok) sync();
     }));
-    const preset=ui.anonymousSandboxSelection;
+    const fromSandbox=ui.anonymousSandboxSelection;
+    const preset=fromSandbox||drafts.get(eng.state);
     ui.anonymousSandboxSelection=null;
     if(Array.isArray(preset)){
       preset.slice(0,picks.length).forEach((id,i)=>{if(byId.has(id))picks[i].value=id;});
       const status=pane.querySelector('#anonymousFeedback');
-      if(status&&selected().length===preset.length)status.textContent='已选中沙盒测试角色，请先确认本次交流，再选择登记方式。';
+      if(fromSandbox&&status&&selected().length===preset.length)status.textContent='已从沙盒预选角色，请先确认本次交流，再选择登记方式。';
     }
+    drafts.set(eng.state,picks.map(p=>p.value));
     sync(true);
   }
 
-  window.AnonymousLedger = {activeForMother,begin,candidates,sandboxPair,riskPercent,preference,setPreference,countForPerson:count,settle,render};
+  window.AnonymousLedger = {activeForMother,begin,candidates,sandboxPair,sandboxPicker,bindSandboxPicker,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,recordOwnPregnancyConsent,replyText,countForPerson:count,settle,settleExposure,render};
 })();
