@@ -3000,10 +3000,12 @@
                       <div class="married-avatar-wrap" data-profile-married="${m.id}:male" title="${this.escapeAttr(`${m.male.name} · 婚姻忍耐度 ${stM.value}/100（${stM.label}）· ${stM.reason} · 点击谈心开解`)}">
                         <span class="spouse-patience-badge is-${stM.tier} ${stM.pulse ? 'is-pulse' : ''}" aria-label="${m.male.name}忍耐度${stM.value}">${stM.icon}</span>
                         <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;">${window.PortraitEngine.renderPortraitSVG(m.male, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                        <span class="spouse-patience-value" data-spouse-patience="male" aria-label="${this.escapeAttr(m.male.name)}的婚姻忍耐度">${stM.value}/100</span>
                       </div>
                       <div class="married-avatar-wrap" data-profile-married="${m.id}:female" title="${this.escapeAttr(`${m.female.name} · 婚姻忍耐度 ${stF.value}/100（${stF.label}）· ${stF.reason} · 点击谈心开解`)}">
                         <span class="spouse-patience-badge is-${stF.tier} ${stF.pulse ? 'is-pulse' : ''}" aria-label="${m.female.name}忍耐度${stF.value}">${stF.icon}</span>
                         <div class="avatar-thumb clickable-avatar" style="width:46px;height:46px;">${window.PortraitEngine.renderPortraitSVG(m.female, { mode: 'avatar', mood: m.forced ? 'forced' : 'heart' })}</div>
+                        <span class="spouse-patience-value" data-spouse-patience="female" aria-label="${this.escapeAttr(m.female.name)}的婚姻忍耐度">${stF.value}/100</span>
                       </div>
                     `;
                   })()}
@@ -4712,6 +4714,10 @@
               <p>${this.escapeAttr(marriedRec.countyRelationship.status||'')}${marriedRec.countyRelationship.carePlan?' · '+this.escapeAttr(marriedRec.countyRelationship.carePlan):''}</p>
             </div>`:''}
             ${renderIntimacy()}
+            <div class="profile-spouse-patience" aria-label="夫妻忍耐度">
+              <strong>夫妻忍耐度</strong>
+              ${['male','female'].map(role=>`<span>${this.escapeAttr(marriedRec[role].name)} <b data-profile-spouse-patience="${role}">${window.GameEngine.getSpousePatienceStatus(spPat[role]).value}/100</b></span>`).join('')}
+            </div>
             <details id="profileMarriedChat" class="married-chat-box profile-info-fold profile-fold" ${opts.keepMarriedChat?'open':''}>
               <summary><span>婚后谈心</span><span class="profile-fold-meta">情绪开解与心事疏导</span></summary>
               <div class="married-chat-head">

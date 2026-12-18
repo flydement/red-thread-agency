@@ -3958,3 +3958,9 @@ input[type="checkbox"] {
   min-height: 37px;
 }
 #batchMatchPairs .batch-match-pair > span { min-width: 0; overflow-wrap: anywhere; }
+
+
+.household-strip .married-avatar-wrap { flex-direction: column; gap: 2px; }
+.spouse-patience-value { font-size: .7rem; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.profile-spouse-patience { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; margin: .45rem 0; font-size: .84rem; }
+.profile-spouse-patience span { min-width: 0; overflow-wrap: anywhere; }
