@@ -1,0 +1,149 @@
+'use strict';
+
+(function () {
+  const ui=window.GameUI;
+  const safe=value=>ui.escapeAttr(String(value??''));
+  const planText={
+    open:'三方同意公开为自愿开放关系',
+    split:'协议离婚，第一位符合条件的第三方转为交往',
+    dating:'双方自愿转为正式交往'
+  };
+  const caseState=(c,h)=>!c.family?'离婚后保留 · '+h.deskStatus(c):h.deskStatus(c);
+  const menu=(name,action,id)=>`<button type="button" class="btn-subtle" data-office-act="${action}" ${id?'id="'+id+'"':''}>${name}</button>`;
+
+  ui.renderRelationshipDesk=function(pane,tabs){
+    const eng=window.GameEngine,h=window.HouseholdRelations;
+    const enabled=h.adults(eng);
+    const filter=this.relationshipDeskFilter||={group:'family',scope:'all',query:''};
+    const rows=h.deskCases(eng), archive=h.deskArchive(eng);
+    const tabsOnly=()=>pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{
+      this.manageSubTab=btn.dataset.msub;
+      this.renderManage();
+      pane.querySelector('[data-msub].is-active')?.focus();
+    }));
+    pane.innerHTML=tabs+`
+      <section class="county-panel relationship-desk" id="relationshipDesk">
+        <div class="county-title"><h2 class="section-heading">第三者关系台账</h2>
+          ${enabled?`<span class="county-tag">${rows.length} 段在册 · 本时段 ${Math.max(0,eng.state.talkPoints||0)} 次谈话</span>`:''}</div>
+        ${enabled?`
+          <p class="item-desc">仅供事务所查看。未公开关系不会显示在婚后家庭卡或县城来信。催促不等于同意；执行转正前需另行确认。</p>
+          <div class="relationship-filters">
+            <label>查看方式<select id="officeGroup">
+              <option value="family">按家庭</option><option value="owner">按发起方</option><option value="third">按第三者</option>
+            </select></label>
+            <label>关系状态<select id="officeScope">
+              <option value="all">所有在册</option><option value="hidden">未公开</option><option value="visible">已公开或待协商</option>
+              <option value="continued">离婚后保留</option><option value="done">本台账已处理</option>
+            </select></label>
+            <label>搜索当事人<input id="officeSearch" type="search" maxlength="40" placeholder="姓名" autocomplete="off"></label>
+          </div>
+          <div id="officeResults" aria-live="polite"></div>`:
+        `<div class="empty-state-box"><p>成年剧情关闭时，不显示私下关系。</p>
+          <button type="button" class="btn-subtle" id="officeGoInbox">去县城来信设置</button></div>`}
+      </section>`;
+    tabsOnly();
+    pane.querySelector('#officeGoInbox')?.addEventListener('click',()=>this.showCountyTab('inbox'));
+    if(!enabled)return;
+    const scope=pane.querySelector('#officeScope'), group=pane.querySelector('#officeGroup'), query=pane.querySelector('#officeSearch');
+    scope.value=filter.scope;
+    group.value=filter.group;
+    query.value=filter.query;
+    const dest=pane.querySelector('#officeResults');
+    const draw=()=>{
+      const needle=filter.query.trim().toLocaleLowerCase();
+      const contains=(...names)=>!needle||names.some(n=>String(n||'').toLocaleLowerCase().includes(needle));
+      if(filter.scope==='done'){
+        const found=archive.filter(x=>contains(x.owner,x.third,x.partner));
+        dest.innerHTML=found.length?`<div class="relationship-cards">${found.map(x=>`
+          <article class="county-plan relationship-case"><strong>${safe(x.owner)} ↔ ${safe(x.third)}</strong>
+          <p class="item-desc">${safe(x.date)} · ${safe(x.reason)} · 已记录的个人经历不受影响</p></article>`).join('')}</div>`:
+          '<div class="empty-state-box">没有符合条件的处理记录。</div>';
+        return;
+      }
+      const filtered=rows.filter(c=>contains(c.owner.name,c.partner?.name,c.row.person.name)&&
+        (filter.scope==='all'||filter.scope==='hidden'&&c.row.state==='hidden'||
+         filter.scope==='visible'&&c.row.state!=='hidden'||filter.scope==='continued'&&!c.family));
+      if(!filtered.length){
+        dest.innerHTML=`<div class="empty-state-box">${rows.length?'没有符合筛选条件的关系。':'暂无在册关系。到婚后面板发起第三方邀请，或从沙盒创建测试用例。'}</div>`;return;
+      }
+      const groups=new Map();
+      for(const c of filtered){
+        const key=filter.group==='third'?'third:'+c.row.person.id:filter.group==='owner'||!c.family?'owner:'+c.owner.id:'family:'+c.family.id;
+        const name=filter.group==='third'?c.row.person.name:filter.group==='owner'?c.owner.name:
+          c.family?c.family.male.name+'／'+c.family.female.name:c.owner.name+' · 离婚后保留';
+        if(!groups.has(key))groups.set(key,{name,cases:[]});
+        groups.get(key).cases.push(c);
+      }
+      dest.innerHTML=[...groups.values()].map(g=>`
+        <section class="relationship-group"><h3>${safe(g.name)} <span class="item-desc">· ${g.cases.length} 段</span></h3>
+          <div class="relationship-cards">${g.cases.map(c=>`
+            <article class="county-plan relationship-case">
+              <strong>${safe(c.owner.name)} ↔ ${safe(c.row.person.name)}</strong>
+              <p class="item-desc">${safe(caseState(c,h))}${c.partner?' · 原配 '+safe(c.partner.name):''}</p>
+              ${h.deskNotes(c)[0]?`<p class="item-desc relationship-last">${safe(h.deskNotes(c)[0].text)}</p>`:''}
+              <button type="button" class="btn-subtle btn-xs" data-office-case="${safe(c.id)}">查看与处理</button>
+            </article>`).join('')}</div>
+        </section>`).join('');
+      dest.querySelectorAll('[data-office-case]').forEach(btn=>btn.addEventListener('click',()=>this.openRelationshipCase(btn.dataset.officeCase)));
+    };
+    scope.addEventListener('change',()=>{filter.scope=scope.value;draw();});
+    group.addEventListener('change',()=>{filter.group=group.value;draw();});
+    query.addEventListener('input',()=>{filter.query=query.value;draw();});
+    draw();
+  };
+
+  ui.openRelationshipCase=function(id,feedback=''){
+    const eng=window.GameEngine,h=window.HouseholdRelations,c=h.deskCases(eng).find(x=>x.id===id);
+    if(!c){this.toast('这段关系已结束或不可见。','warn');return;}
+    const {row,owner,partner}=c,third=row.person, peers=h.deskPeers(eng,c);
+    const plan=row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state?row.desk.plan:null;
+    this.openModal(`
+      <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
+      <p><strong>${safe(owner.name)} ↔ ${safe(third.name)}</strong> · ${safe(caseState(c,h))}</p>
+      ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':'已知情，可分别询问。'}</p>`:''}
+      <p class="item-desc">本时段剩余谈话 ${Math.max(0,eng.state.talkPoints||0)} 次。谈话和建议每天各有次数限制，不会代替当事人决定。</p>
+      ${feedback?`<p class="county-plan" id="officeFeedback" role="status">${safe(feedback)}</p>`:''}
+      <section class="relationship-controls">
+        <h3>单独对话</h3>
+        <div class="relationship-filters">
+          <label>和谁谈<select id="officePerson">${h.deskChoices(c).map(([role,p])=>`<option value="${role}">${safe(p.name)}</option>`).join('')}</select></label>
+          <label>主题<select id="officeTone"><option value="listen">先听对方怎么想</option><option value="boundaries">聊清楚边界与责任</option></select></label>
+        </div>
+        ${menu('单独谈话','talk','officeTalk')}
+      </section>
+      <section class="relationship-controls">
+        <h3>关系走向</h3>
+        <div class="relationship-actions">
+          ${menu('劝其放弃','exit','officeExit')}
+          ${row.state==='hidden'?menu('劝其摊牌','disclose','officeDisclose'):''}
+          ${row.state!=='hidden'&&row.state!=='open'?menu('争取转正','proposal','officeProposal'):''}
+        </div>
+        ${plan?`<p class="county-plan" id="officePlan">${safe(planText[plan.kind])}，待你确认。</p>
+          ${menu('确认执行协商结果','apply','officeApply')}`:''}
+      </section>
+      <section class="relationship-controls">
+        <h3>维系第三者间关系</h3>
+        <p class="item-desc">协调联系时间和边界。两人都愿意才建立约定，不通知原配。</p>
+        ${peers.length?`<label class="relationship-peer">协调对象<select id="officePeer">${peers.map(peer=>
+          `<option value="${safe(peer.id)}">${safe(peer.row.person.name)} · ${safe(peer.owner.name)} · 协调度 ${Number(row.desk?.peers?.[peer.id]?.score)||0}/100</option>`).join('')}</select></label>
+          ${menu('协调两人','maintain','officeMaintain')}`:'<p class="item-desc">同一发起方或家庭里目前没有第二位可协调的第三方。</p>'}
+      </section>
+      ${h.deskNotes(c).length?`<details class="sb-section"><summary>最近谈话纪要</summary><ul class="relationship-notes">${h.deskNotes(c).map(x=>`<li>${safe(x.date)} · ${safe(x.text)}</li>`).join('')}</ul></details>`:''}
+      <button type="button" class="btn-primary" id="officeClose">返回台账</button>`);
+    document.getElementById('officeClose').addEventListener('click',()=>this.closeModal());
+    document.querySelectorAll('[data-office-act]').forEach(btn=>btn.addEventListener('click',()=>{
+      const action=btn.dataset.officeAct;
+      if(action==='apply'&&!confirm('确认执行已经协商好的关系变更？'))return;
+      const result=h.deskAction(eng,id,action,{person:document.getElementById('officePerson')?.value,tone:document.getElementById('officeTone')?.value,peer:document.getElementById('officePeer')?.value});
+      this.toast(result.msg,result.ok&&result.success!==false?'jade':'warn');
+      if(result.removed){
+        this.closeModal();
+        this.renderAll();
+      }else if(result.ok){
+        this.renderAll();
+        this.openRelationshipCase(id,result.msg);
+        document.querySelector(`[data-office-act="${action}"]`)?.focus({preventScroll:true});
+      }
+    }));
+  };
+})();

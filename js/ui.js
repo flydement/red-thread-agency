@@ -2770,6 +2770,7 @@
           <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'dating' ? 'is-active' : ''}" data-msub="dating">💕 交往 (${datingList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
+          <button type="button" class="seg-btn ${subTab === 'outside' ? 'is-active' : ''}" data-msub="outside">第三者</button>
         </div>
       `;
 
@@ -2782,6 +2783,7 @@
         }));
         return;
       }
+      if (subTab === 'outside') { this.renderRelationshipDesk(pane,subTabBarHtml);return; }
       if (subTab === 'county'||subTab === 'inbox') { this.renderCountyDesk(pane,subTabBarHtml,subTab==='inbox');return; }
       if (subTab === 'friends') {
         pane.innerHTML = `

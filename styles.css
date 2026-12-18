@@ -3364,3 +3364,19 @@ input[type="checkbox"] {
   .utility-secondary[data-open="true"] { display:grid;gap:5px; }
   .utility-secondary .nav-link { min-height:44px;white-space:nowrap; }
 }
+
+/* Relationship desk: the same controls fit a narrow profile modal and the larger manage pane. */
+.relationship-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.relationship-filters label,.relationship-peer {display:grid;align-content:start;gap:4px;min-width:0;font-size:13px}
+.relationship-filters select,.relationship-filters input,.relationship-peer select {min-width:0;width:100%;padding:7px 6px;border:1px solid var(--border-ink);border-radius:6px;background:var(--bg-paper,#fff);font:inherit;color:inherit}
+.relationship-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px}
+.relationship-case,.relationship-last,.relationship-controls,.relationship-notes {min-width:0;overflow-wrap:anywhere}
+.relationship-case p {margin:5px 0}
+.relationship-group h3,.relationship-controls h3 {font-size:14px;margin:4px 0 6px}
+.relationship-group {margin:12px 0}
+.relationship-controls {margin:9px 0;padding:7px 0;border-top:1px solid var(--border-ink)}
+.relationship-controls .relationship-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+.relationship-actions {display:flex;flex-wrap:wrap;gap:6px}
+.relationship-peer {margin:6px 0}
+.relationship-notes {padding-inline-start:1.2em}
+@media(max-width:440px){.relationship-desk .relationship-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.relationship-desk .relationship-filters label:last-child{grid-column:1/-1}}
