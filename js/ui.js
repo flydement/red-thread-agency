@@ -220,6 +220,9 @@
         } else if (type === 'story_event' && payload) {
           window.AudioSys.play('bell');
           this.openStoryEventModal(payload);
+        } else if (type === 'wedding_arrest' && payload) {
+          window.AudioSys.play('warn');
+          this.openWeddingArrestModal(payload);
         }
 
         if (this.world) this.world.rebuildEntities();
@@ -912,9 +915,9 @@
           this.toast(res.msg, 'warn');
           return;
         }
-        if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('tea');
-        this.toast(res.msg, 'jade');
-        this.openRevisitModal(res.marriage, res.report);
+        if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.visitEvent ? 'match' : 'tea');
+        this.toast(res.msg, res.visitEvent ? 'gold' : 'jade');
+        this.openRevisitModal(res.marriage, res.report, res.visitEvent);
         this.renderAll();
         return;
       }
@@ -1150,6 +1153,7 @@
       };
 
       pane.innerHTML = `
+        ${this.renderWeeklyGoalStrip()}
         <div class="corkboard-stage">
           <div class="cork-pair-grid">
             <svg class="red-thread-svg" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
@@ -1167,10 +1171,25 @@
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
               <button type="button" class="btn-subtle" id="btnToggleNoExOnly" style="font-size:12px;">${this.matchboardNoExOnly ? '仅看无前任 ✓' : '不限前任'}</button>
               <button type="button" class="btn-subtle" id="btnToggleFreePair" style="font-size:12px;">${this.allowFreePair ? '自由牵线(含同性) ✓' : '常规男女牵线'}</button>
-              <button type="button" class="btn-subtle" id="btnSuggestMatch">智能推荐最登对</button>
+              <button type="button" class="btn-subtle" id="btnSuggestMatch">✨ 本周最稳一对</button>
+              <button type="button" class="btn-subtle" id="btnCycleTopMatch">🎲 换一组高分速配</button>
             </div>
           </div>
           ${(pair.chemistryTags && pair.chemistryTags.length) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">${pair.chemistryTags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${t.tone === 'warn' ? 'rgba(180,60,50,0.12)' : 'rgba(45,120,90,0.12)'};color:${t.tone === 'warn' ? 'var(--accent-red)' : 'var(--accent-jade)'};">${t.label}</span>`).join('')}</div>` : ''}
+          ${(() => {
+            const eng = window.GameEngine;
+            const banners = [];
+            if (eng.getCelebrityMarriageProfile) {
+              const cp = eng.getCelebrityMarriageProfile(male, female);
+              if (cp && cp.hasCelebrity) {
+                banners.push(`<p class="advice-line" style="margin:4px 0 8px;border-left-color:${cp.isStableCircle ? 'var(--accent-jade)' : 'var(--accent-red)'};background:${cp.isStableCircle ? 'rgba(45,120,90,0.08)' : 'rgba(184,37,42,0.08)'};"><strong>${cp.badge}</strong>：${cp.hint}</p>`);
+              }
+            }
+            if (eng.isPoliceJob && eng.isUnderworldJob && ((eng.isPoliceJob(male.job) && eng.isUnderworldJob(female.job)) || (eng.isPoliceJob(female.job) && eng.isUnderworldJob(male.job)))) {
+              banners.push(`<p class="advice-line" style="margin:4px 0 8px;border-left-color:#b81d24;background:rgba(184,29,36,0.10);"><strong>🚨 警匪禁忌预警</strong>：一方是警务人员，另一方涉足江湖黑社会！贸然领证结婚将当场触发协查抓捕导致婚礼失败！</p>`);
+            }
+            return banners.join('');
+          })()}
           <p class="advice-line">${pair.gapAdvice}</p>
 
           <div class="score-bars-grid">
@@ -1286,6 +1305,26 @@
         });
       });
 
+      const cycleTopBtn = document.getElementById('btnCycleTopMatch');
+      if (cycleTopBtn) {
+        cycleTopBtn.addEventListener('click', () => {
+          const res = window.GameEngine.recommendBestPair({
+            noExOnly: this.matchboardNoExOnly,
+            allowFreePair: this.allowFreePair,
+            cycle: true,
+            currentPairKey: `${s.selectedMaleId}|${s.selectedFemaleId}`
+          });
+          if (!res || !res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast((res && res.msg) || '暂无可推荐的配对组合', 'warn');
+            return;
+          }
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('thread');
+          this.toast(res.msg, 'gold');
+          this.renderMatchboard();
+        });
+      }
+
       const noExBtn = document.getElementById('btnToggleNoExOnly');
       if (noExBtn) {
         noExBtn.addEventListener('click', () => {
@@ -1362,6 +1401,7 @@
           const isForced = btn.dataset.marryAction === 'forced';
           const res = window.GameEngine.finalizeMarriage(male.id, female.id, isForced);
           if (!res || !res.ok) {
+            if (res && res.arrested) return;
             if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
             this.toast((res && res.msg) || '暂无法办理成婚领证', 'warn');
             return;
@@ -1874,7 +1914,11 @@
                       <button type="button" class="clickable-spouse-name" data-profile-married="${m.id}:female" title="点击与 ${m.female.name} 谈心/解心事">${m.female.name}</button>
                       <span class="marriage-badge">${mBadge} × ${fBadge}</span>
                     </p>
-                    <p class="item-desc">${statusLabel} · 已婚 ${m.monthsMarried} 个月</p>
+                    <p class="item-desc">${statusLabel} · 已婚 ${m.monthsMarried} 个月${(() => {
+                      const ai = window.GameEngine.getMarriageAnniversaryInfo ? window.GameEngine.getMarriageAnniversaryInfo(m) : null;
+                      if (!ai || (!ai.badgeText && !ai.pendingYear)) return '';
+                      return ` <span class="anniv-badge">${ai.badgeText}</span>` + (ai.pendingYear ? ` <button type="button" class="btn-anniv-pulse" data-celebrate-anniv="${m.id}">🎂 办${ai.pendingYear}周年庆(红包¥${ai.redEnvelope})</button>` : '');
+                    })()}</p>
                     ${(() => {
                       const pendSec = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(m) : [];
                       const firstRole = pendSec.length > 0 && m.male && pendSec[0].memberId === m.male.id ? 'male' : 'female';
@@ -2149,8 +2193,8 @@
           const v = res.vignette;
           const m = res.marriage;
           const fmtD = (n) => (n >= 0 ? `+${n}` : `${n}`);
-          const artHtml = (window.EventArt && window.EventArt.renderEventArt)
-            ? `<div style="margin-bottom:10px;">${window.EventArt.renderEventArt(v.artMood || (isBad ? 'affair_crisis' : 'warm_anniversary'), { title: v.title })}</div>`
+          const artHtml = (window.EventArt && window.EventArt.renderBanner)
+            ? `<div style="margin-bottom:10px;">${window.EventArt.renderBanner(v.artMood || (isBad ? 'affair_crisis' : 'warm_anniversary'), v.title)}</div>`
             : '';
           const titleIcon = tier === 'crisis' ? '⛈️ 婚姻危机小剧场' : (tier === 'conflict' ? '⚡ 夫妻矛盾小剧场' : (tier === 'mixed' ? '🌤️ 婚后小插曲' : '🎭 婚后小剧场'));
           const statColor = isBad ? 'var(--accent-red)' : (tier === 'mixed' ? '#8a5a10' : 'var(--accent-jade)');
@@ -2170,6 +2214,20 @@
           `);
           const cBtn = document.getElementById('btnCloseSliceTheater');
           if (cBtn) cBtn.addEventListener('click', () => this.closeModal());
+          this.renderAll();
+        });
+      });
+
+      pane.querySelectorAll('[data-celebrate-anniv]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.celebrateAnniversary(btn.dataset.celebrateAnniv);
+          if (!res || !res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast((res && res.msg) || '暂无法举办周年庆贺', 'warn');
+            return;
+          }
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          this.openAnniversaryModal(res);
           this.renderAll();
         });
       });
@@ -2983,6 +3041,10 @@
       if (ch.preferNoEx) tags.push('介意有前任');
       if (ch.orientation === 'same_sex') tags.push('同性取向');
       if (ch.isUnmarriedPregnant) tags.push('未婚先孕准妈妈');
+      if (window.GameEngine.isCelebrityJob && window.GameEngine.isCelebrityJob(ch.job)) {
+        const cTags = Array.isArray(ch.celebTags) && ch.celebTags.length ? ch.celebTags : ((cfg.CELEBRITY_TAGS) || ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质']);
+        cTags.forEach(t => tags.push(t));
+      }
       if (ch.isRareOccupation) tags.push(ch.careerResetDone ? '已体面转行' : '特殊经历');
       if (ch.divorcedReturn) tags.push('离异再寻缘');
       (ch.charmTags || []).forEach(t => tags.push(t));
@@ -3681,21 +3743,94 @@
       document.getElementById('btnCertDone').addEventListener('click', () => this.closeModal());
     },
 
+    getEventBody(ev) {
+      if (!ev || typeof ev !== 'object') return '事件详情加载中，请根据当下情况做出选择。';
+      const txt = ev.desc || ev.prompt || ev.body || ev.text || ev.content || ev.summary || '';
+      return String(txt).trim() || (ev.title ? `关于「${ev.title}」，当事人正等着红娘拿个主意。` : '请根据当下情况做出选择。');
+    },
+
+    renderEventCategoryBadge(ev) {
+      const cats = (window.GAME_CONFIG && window.GAME_CONFIG.EVENT_CATEGORIES) || {};
+      const meta = ev && ev.category ? cats[ev.category] : null;
+      if (!meta) return '';
+      return `<span class="event-cat-pill" style="background:${meta.color};">${meta.icon} ${meta.label}</span>`;
+    },
+
+    formatDeltaPills(deltas) {
+      if (!deltas || typeof deltas !== 'object') return [];
+      const pills = [];
+      const pushNum = (label, val, unit = '') => {
+        if (!val) return;
+        const sign = val > 0 ? '+' : '';
+        pills.push({ text: `${label} ${sign}${unit}${val}`, pos: val > 0 });
+      };
+      if (deltas.sat) pushNum('满意', deltas.sat);
+      if (deltas.comp) pushNum('契合', deltas.comp);
+      if (deltas.pat) pushNum('忍耐', deltas.pat);
+      if (deltas.money) {
+        pills.push({ text: `现金 ${deltas.money > 0 ? '+¥' + deltas.money : '-¥' + Math.abs(deltas.money)}`, pos: deltas.money > 0 });
+      }
+      const repNames = { reliable: '靠谱', conscience: '良心', prestige: '排面', discreet: '嘴严', success: '成单口碑' };
+      if (deltas.rep && typeof deltas.rep === 'object') {
+        Object.entries(deltas.rep).forEach(([k, v]) => pushNum(repNames[k] || k, v));
+      }
+      const skNames = { affinity: '亲和', insight: '眼力', eloquence: '口才', planning: '筹划' };
+      if (deltas.skill && typeof deltas.skill === 'object') {
+        Object.entries(deltas.skill).forEach(([k, v]) => pushNum(skNames[k] || k, v));
+      }
+      return pills;
+    },
+
+    renderWeeklyGoalStrip() {
+      if (!window.GameEngine || !window.GameEngine.getWeeklyGoalsSummary) return '';
+      const sum = window.GameEngine.getWeeklyGoalsSummary();
+      if (!sum || !Array.isArray(sum.items)) return '';
+      return `
+        <div class="weekly-goal-strip">
+          <div class="weekly-goal-head">
+            <span class="weekly-goal-title">🎯 第 ${sum.week} 周经营目标 (${sum.doneCount}/${sum.totalCount})</span>
+            ${sum.matchStreak > 0
+              ? `<span class="streak-badge">🔥 黄金红娘连胜 ×${sum.matchStreak}</span>`
+              : `<span class="weekly-goal-sub">无强扭连胜可获额外喜钱加成</span>`}
+          </div>
+          <div class="weekly-goal-list">
+            ${sum.items.map(g => `
+              <div class="goal-pill ${g.done ? 'is-done' : ''}" title="达成奖励：${g.rewardText}">
+                <span class="goal-pill-name">${g.done ? '✓ ' : ''}${g.label}</span>
+                <span class="goal-pill-prog">${g.progress}/${g.target}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    },
+
     openMarriageEventModal(marriage, event) {
+      if (!marriage || !event) return;
       window.AudioSys.play('bell');
       const artHtml = window.EventArt ? window.EventArt.renderBanner(event) : '';
+      const catBadge = this.renderEventCategoryBadge(event);
+      const cats = (window.GAME_CONFIG && window.GAME_CONFIG.EVENT_CATEGORIES) || {};
+      const catMeta = event.category ? cats[event.category] : null;
       const headerLabel = event.isAffairCrisis
         ? (event.isTwist ? '暖心反转来电' : '紧急情感风波')
-        : (event.requireChildren ? '育儿喜事来电' : '婚后回访来电');
+        : (event.requireChildren ? '育儿喜事来电' : (catMeta ? `${catMeta.label}来电` : '婚后回访来电'));
+      const bodyText = this.getEventBody(event);
+      const choices = Array.isArray(event.choices) && event.choices.length > 0
+        ? event.choices
+        : [{ label: '记下情况，安抚小两口继续好好过日子', cost: 0, satDelta: 2, note: '情绪安抚下来，家里恢复了平静。' }];
       this.openModal(`
         ${artHtml}
-        <h2 class="section-heading">${headerLabel} · ${event.title}</h2>
+        <div class="event-title-row">
+          ${catBadge}
+          <h2 class="section-heading" style="margin:0;">${headerLabel} · ${event.title || '婚后突发事件'}</h2>
+        </div>
         <p class="item-desc">${marriage.male.name} 与 ${marriage.female.name}（当前满意度 ${marriage.satisfaction}/100）</p>
-        <p class="encounter-speech" style="margin:12px 0;">${event.desc || event.prompt || ''}</p>
+        <p class="encounter-speech" style="margin:12px 0;">${bodyText}</p>
         <div class="choice-stack" id="marEvChoices">
-          ${event.choices.map((c, idx) => `
+          ${choices.map((c, idx) => `
             <button type="button" class="choice-option ${c.triggerDivorce ? 'is-danger-choice' : ''}" data-midx="${idx}">
-              ${c.label}${c.cost ? '（花费 ¥' + c.cost + '）' : ''}
+              ${c.label}${c.cost && !String(c.label).includes('¥') ? '（花费 ¥' + c.cost + '）' : ''}
             </button>
           `).join('')}
         </div>
@@ -3713,7 +3848,7 @@
           if (res.divorced) {
             this.toast(`${res.note}（双方已重新归入会员档案册）`, 'warn');
           } else {
-            this.toast(`${res.note}（当前满意度 ${res.satisfaction}）`, 'jade');
+            this.toastWithDeltas(`${res.note}（当前满意度 ${res.satisfaction}）`, res.deltas, 'jade');
           }
           this.renderAll();
         });
@@ -3728,7 +3863,7 @@
         ${artHtml}
         <h2 class="section-heading">${event.title}</h2>
         <p class="item-desc">当事人：<strong>${char.name}</strong>（${char.age}岁 · ${char.job}）</p>
-        <p class="encounter-speech" style="margin:12px 0;">${event.desc}</p>
+        <p class="encounter-speech" style="margin:12px 0;">${this.getEventBody(event)}</p>
         <div class="choice-stack" id="hidIdChoices">
           ${event.choices.map((c, idx) => `
             <button type="button" class="choice-option" data-hidx="${idx}">${c.label}</button>
@@ -3845,12 +3980,84 @@
       document.getElementById('btnYearAck').addEventListener('click', () => this.closeModal());
     },
 
-    openStoryEventModal(ev) {
+    openAnniversaryModal(res) {
+      if (!res) return;
+      const artHtml = window.EventArt ? window.EventArt.renderBanner('festival_warm', `结婚${res.years}周年 · ${res.milestone}`) : '';
+      const pills = this.formatDeltaPills(res.deltas);
       this.openModal(`
-        <h2 class="section-heading" style="color:var(--accent-red);">县城风物 · ${ev.title}</h2>
-        <p class="encounter-speech" style="margin:12px 0;">${ev.desc}</p>
+        ${artHtml}
+        <div class="event-title-row">
+          <span class="event-cat-pill" style="background:#c4312b;">🎂 ${res.milestone}</span>
+          <h2 class="section-heading" style="color:var(--accent-red);margin:0;">${res.title}</h2>
+        </div>
+        <p class="encounter-speech" style="margin:12px 0;">${res.desc}</p>
+        ${pills.length ? `
+          <div class="toast-deltas" style="margin:0 0 12px;">
+            ${pills.map(p => `<span class="delta-pill ${p.pos ? 'is-pos' : 'is-neg'}">${p.text}</span>`).join('')}
+          </div>
+        ` : ''}
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn-primary" id="btnAnnivAck">笑纳 ¥${res.redEnvelope.toLocaleString()} 周年感谢红包</button>
+        </div>
+      `, 'certificate-theme');
+      const btn = document.getElementById('btnAnnivAck');
+      if (btn) btn.addEventListener('click', () => {
+        this.closeModal();
+        this.toastWithDeltas(`🎂 收到 ${res.marriage.male.name} & ${res.marriage.female.name} 的${res.milestone}感谢红包 +¥${res.redEnvelope}！`, res.deltas, 'gold');
+      });
+    },
+
+    openWeddingArrestModal(payload) {
+      if (!payload) return;
+      const { police, suspect, title, desc, deltas } = payload;
+      const artHtml = window.EventArt ? window.EventArt.renderBanner('wedding_arrest', '喜堂亮铐 · 当场抓捕') : '';
+      const pills = this.formatDeltaPills(deltas);
+      this.openModal(`
+        ${artHtml}
+        <div class="event-title-row">
+          <span class="event-cat-pill" style="background:#b81d24;">🚨 突发执法</span>
+          <h2 class="section-heading" style="color:var(--accent-red);margin:0;">${title || '🚨 喜堂亮铐 · 当场抓捕'}</h2>
+        </div>
+        <p class="item-desc">当事双方：<strong>${police.name}</strong>（${police.job}） × <strong>${suspect.name}</strong>（${suspect.job}）</p>
+        <p class="encounter-speech" style="margin:12px 0;border-left-color:var(--accent-red);">${desc}</p>
+        ${pills.length ? `
+          <div class="toast-deltas" style="margin:0 0 12px;">
+            ${pills.map(p => `<span class="delta-pill ${p.pos ? 'is-pos' : 'is-neg'}">${p.text}</span>`).join('')}
+          </div>
+        ` : ''}
+        <p class="item-desc" style="margin-bottom:14px;color:var(--accent-red);font-weight:600;">
+          结果：本次婚姻失败（未计入已婚墙）；${suspect.name} 已被警方带走收押，${police.name} 已安全回到候选名单。
+        </p>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn-primary" id="btnArrestAck">抹汗记下教训（今后严查背景）</button>
+        </div>
+      `, '', { locked: true });
+      const ackBtn = document.getElementById('btnArrestAck');
+      if (ackBtn) {
+        ackBtn.addEventListener('click', () => {
+          this.closeModal();
+          this.renderAll();
+        });
+      }
+    },
+
+    openStoryEventModal(ev) {
+      if (!ev) return;
+      const artHtml = window.EventArt ? window.EventArt.renderBanner(ev) : '';
+      const catBadge = this.renderEventCategoryBadge(ev);
+      const bodyText = this.getEventBody(ev);
+      const choices = Array.isArray(ev.choices) && ev.choices.length > 0
+        ? ev.choices
+        : [{ label: '笑着记下这件临江趣事', cost: 0, note: '老街的人情味又浓了几分。' }];
+      this.openModal(`
+        ${artHtml}
+        <div class="event-title-row">
+          ${catBadge}
+          <h2 class="section-heading" style="color:var(--accent-red);margin:0;">县城风物 · ${ev.title || '临江随机奇遇'}</h2>
+        </div>
+        <p class="encounter-speech" style="margin:12px 0;">${bodyText}</p>
         <div class="choice-stack" id="storyEvChoices">
-          ${ev.choices.map((c, idx) => `
+          ${choices.map((c, idx) => `
             <button type="button" class="choice-option" data-sidx="${idx}">
               ${c.label}
             </button>
@@ -3868,7 +4075,7 @@
           }
           window.AudioSys.play('tea');
           this.closeModal();
-          this.toast(res.note, 'gold');
+          this.toastWithDeltas(res.note, res.deltas, 'gold');
           this.renderAll();
         });
       });
@@ -3937,6 +4144,15 @@
             <button type="button" class="btn-subtle" id="sbInstantMarry">一键撮合 1 对已婚</button>
             <button type="button" class="btn-subtle" id="sbMaxMembers">全员满状态(100)</button>
             <button type="button" class="btn-subtle" id="sbFreeRevealAll">免费全员摸底</button>
+            <button type="button" class="btn-subtle" id="sbSpawnPolice">👮 刷警察 (1位)</button>
+            <button type="button" class="btn-subtle" id="sbSpawnMob">🕶️ 刷黑社会 (1位)</button>
+            <button type="button" class="btn-subtle" id="sbSpawnCeleb">🌟 刷明星 (1位)</button>
+            <button type="button" class="btn-subtle" id="sbSpawnCircle">🎬 刷圈内稳配 (1位)</button>
+            <button type="button" class="btn-subtle" id="sbAdvanceYear">🎂 跨年 +1 岁</button>
+            <button type="button" class="btn-subtle" id="sbBoostLook">✨ 全员颜值 +20</button>
+            <button type="button" class="btn-subtle" id="sbClearExes">🧹 清空全员前任</button>
+            <button type="button" class="btn-subtle" id="sbResolveSecrets">🕊️ 化解全员心事</button>
+            <button type="button" class="btn-subtle" id="sbMaxMarriages">💖 已婚全属性拉满</button>
           </div>
         </details>
 
@@ -3966,6 +4182,15 @@
             <button type="button" class="btn-danger-subtle" id="sbTrigSecret">触发未解心事爆雷</button>
             <button type="button" class="btn-subtle" id="sbTrigDailyMar">触发日常婚后事件</button>
             <button type="button" class="btn-subtle" id="sbTrigRelapse">触发旧业重操风波</button>
+            <button type="button" class="btn-primary" id="sbTrigRandomAny">🎲 随机事件（全类型）</button>
+            <button type="button" class="btn-subtle" id="sbTrigFinance">💰 财务理财风波</button>
+            <button type="button" class="btn-subtle" id="sbTrigFamily">👨‍👩‍👧 双方父母代际</button>
+            <button type="button" class="btn-subtle" id="sbTrigSocial">💬 社交同事八卦</button>
+            <button type="button" class="btn-subtle" id="sbTrigFestival">🏮 岁时节日奇遇</button>
+            <button type="button" class="btn-subtle" id="sbTrigAgency">📺 红娘馆行业突发</button>
+            <button type="button" class="btn-subtle" id="sbTrigCelebrity">🌟 明星风云事件</button>
+            <button type="button" class="btn-danger-subtle" id="sbTrigArrest">🚨 触发婚礼抓捕事件</button>
+            <button type="button" class="btn-subtle" id="sbTrigLowCompat">⚡ 触发低契合小剧场</button>
           </div>
         </details>
 
@@ -4109,6 +4334,15 @@
       document.getElementById('sbInstantMarry').addEventListener('click', () => runAndRefresh(eng.sandboxInstantMarry()));
       document.getElementById('sbMaxMembers').addEventListener('click', () => runAndRefresh(eng.sandboxMaxAllMembers()));
       document.getElementById('sbFreeRevealAll').addEventListener('click', () => runAndRefresh(eng.sandboxFreeRevealAll()));
+      document.getElementById('sbSpawnPolice').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('police')));
+      document.getElementById('sbSpawnMob').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('underworld')));
+      document.getElementById('sbSpawnCeleb').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('celebrity')));
+      document.getElementById('sbSpawnCircle').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('circle')));
+      document.getElementById('sbAdvanceYear').addEventListener('click', () => runAndRefresh(eng.sandboxAdvanceOneYear()));
+      document.getElementById('sbBoostLook').addEventListener('click', () => runAndRefresh(eng.sandboxBoostAllLook(20)));
+      document.getElementById('sbClearExes').addEventListener('click', () => runAndRefresh(eng.sandboxClearAllExes()));
+      document.getElementById('sbResolveSecrets').addEventListener('click', () => runAndRefresh(eng.sandboxResolveAllSecrets()));
+      document.getElementById('sbMaxMarriages').addEventListener('click', () => runAndRefresh(eng.sandboxMaxAllMarriages()));
 
       const bindTrigger = (id, kind) => {
         const btn = document.getElementById(id);
@@ -4133,6 +4367,15 @@
       bindTrigger('sbTrigSecret', 'secret');
       bindTrigger('sbTrigDailyMar', 'daily_marriage');
       bindTrigger('sbTrigRelapse', 'relapse');
+      bindTrigger('sbTrigRandomAny', 'random_any');
+      bindTrigger('sbTrigFinance', 'finance');
+      bindTrigger('sbTrigFamily', 'family');
+      bindTrigger('sbTrigSocial', 'social');
+      bindTrigger('sbTrigFestival', 'festival');
+      bindTrigger('sbTrigAgency', 'agency');
+      bindTrigger('sbTrigCelebrity', 'celebrity');
+      bindTrigger('sbTrigArrest', 'wedding_arrest');
+      bindTrigger('sbTrigLowCompat', 'low_compat_theater');
 
       document.getElementById('sbFast7').addEventListener('click', () => {
         this.closeModal(); eng.fastForwardDays(7); this.toast('已快进 7 天', 'jade');
@@ -4181,6 +4424,36 @@
         this.renderAll();
         this.toast('已清空存档重新开局', 'jade');
       });
+    },
+
+    toastWithDeltas(text, deltas = null, type = '') {
+      const stack = document.getElementById('toastStack');
+      if (!stack) return;
+      const pills = this.formatDeltaPills(deltas);
+      if (!pills.length) {
+        this.toast(text, type);
+        return;
+      }
+      const el = document.createElement('div');
+      el.className = 'toast-msg ' + (type || '');
+      const mainLine = document.createElement('div');
+      mainLine.textContent = text;
+      el.appendChild(mainLine);
+      const pillRow = document.createElement('div');
+      pillRow.className = 'toast-deltas';
+      pills.forEach((p) => {
+        const span = document.createElement('span');
+        span.className = 'delta-pill ' + (p.pos ? 'is-pos' : 'is-neg');
+        span.textContent = p.text;
+        pillRow.appendChild(span);
+      });
+      el.appendChild(pillRow);
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 220ms ease';
+        setTimeout(() => el.remove(), 240);
+      }, 4600);
     },
 
     toast(text, type = '') {

@@ -31,6 +31,41 @@
       caption: '临江烟火 · 岁月静好',
       badgeColor: '#2d785a',
       bgTone: '#1d3238'
+    },
+    finance_wave: {
+      caption: '账本风波 · 理财抉择',
+      badgeColor: '#a66314',
+      bgTone: '#382515'
+    },
+    family_table: {
+      caption: '家常饭桌 · 代际磨合',
+      badgeColor: '#8d4b2d',
+      bgTone: '#332018'
+    },
+    social_gossip: {
+      caption: '茶摊人情 · 社交风波',
+      badgeColor: '#3f5f8a',
+      bgTone: '#1c283b'
+    },
+    festival_warm: {
+      caption: '岁时佳节 · 临江奇遇',
+      badgeColor: '#c4312b',
+      bgTone: '#4b1a1a'
+    },
+    agency_spot: {
+      caption: '红线招牌 · 行业突发',
+      badgeColor: '#7a3b7d',
+      bgTone: '#2a1a33'
+    },
+    wedding_arrest: {
+      caption: '喜堂亮铐 · 当场抓捕',
+      badgeColor: '#b81d24',
+      bgTone: '#19223a'
+    },
+    celebrity_spot: {
+      caption: '聚光灯下 · 明星风云',
+      badgeColor: '#c98816',
+      bgTone: '#2c1e38'
     }
   };
 
@@ -38,6 +73,12 @@
     if (typeof eventOrKey === 'string' && MOOD_META[eventOrKey]) return eventOrKey;
     const ev = eventOrKey || {};
     if (ev.artMood && MOOD_META[ev.artMood]) return ev.artMood;
+    if (ev.category === 'finance') return 'finance_wave';
+    if (ev.category === 'family') return 'family_table';
+    if (ev.category === 'social') return 'social_gossip';
+    if (ev.category === 'festival') return 'festival_warm';
+    if (ev.category === 'agency') return 'agency_spot';
+    if (ev.category === 'celebrity' || ev.requireCelebrity) return 'celebrity_spot';
     if (ev.isTwist) return 'affair_twist';
     if (ev.isAffairCrisis) return 'affair_crisis';
     if (ev.id === 'baby_full_moon_banquet' || ev.id === 'baby_first_words') return 'baby_milestone';
@@ -58,6 +99,51 @@
         <feBlend in="SourceGraphic" in2="soft" mode="multiply"/>
       </filter>
     `;
+
+    if (mood === 'wedding_arrest') {
+      return `
+        <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="喜堂亮铐当场抓捕彩绘插画">
+          <defs>
+            ${grainDef}
+            <linearGradient id="${uid}_bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#1a2442"/>
+              <stop offset="50%" stop-color="#3a1c2e"/>
+              <stop offset="100%" stop-color="#6b1b22"/>
+            </linearGradient>
+            <radialGradient id="${uid}_blue" cx="0.22" cy="0.24" r="0.45">
+              <stop offset="0%" stop-color="#4da3ff" stop-opacity="0.72"/>
+              <stop offset="100%" stop-color="#1a2442" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="${uid}_red" cx="0.78" cy="0.24" r="0.45">
+              <stop offset="0%" stop-color="#ff4d5a" stop-opacity="0.72"/>
+              <stop offset="100%" stop-color="#6b1b22" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g filter="url(#${uid}_grain)">
+            <rect width="480" height="220" fill="url(#${uid}_bg)"/>
+            <rect width="480" height="220" fill="url(#${uid}_blue)"/>
+            <rect width="480" height="220" fill="url(#${uid}_red)"/>
+            <!-- 红双喜喜字底纹 -->
+            <rect x="190" y="26" width="100" height="96" rx="8" fill="#a81d24" fill-opacity="0.82" stroke="#f5d076" stroke-width="2.5"/>
+            <text x="240" y="92" text-anchor="middle" font-size="52" font-weight="bold" fill="#fde3a7">囍</text>
+            <!-- 喜宴红桌 -->
+            <rect x="0" y="148" width="480" height="72" fill="#5e161d"/>
+            <line x1="0" y1="148" x2="480" y2="148" stroke="#f2c97d" stroke-width="2.2"/>
+            <!-- 亮银手铐剪影 -->
+            <g stroke="#e4eef8" stroke-width="5.5" fill="none" stroke-linecap="round">
+              <circle cx="196" cy="176" r="22"/>
+              <circle cx="284" cy="176" r="22"/>
+              <line x1="218" y1="176" x2="262" y2="176" stroke-dasharray="6 5"/>
+            </g>
+            <!-- 散落的红喜糖与警徽微光 -->
+            <circle cx="118" cy="174" r="7" fill="#e64545" stroke="#fde3a7" stroke-width="1.5"/>
+            <circle cx="366" cy="182" r="7" fill="#e64545" stroke="#fde3a7" stroke-width="1.5"/>
+            <polygon points="94,54 102,44 110,54 106,66 98,66" fill="#ffd166" stroke="#fff4cc" stroke-width="1.2"/>
+            <polygon points="370,54 378,44 386,54 382,66 374,66" fill="#ffd166" stroke="#fff4cc" stroke-width="1.2"/>
+          </g>
+        </svg>
+      `;
+    }
 
     if (mood === 'affair_crisis') {
       return `
@@ -128,7 +214,7 @@
       `;
     }
 
-    if (mood === 'affair_twist') {
+    if (mood === 'affair_twist' || mood === 'finance_wave' || mood === 'family_table') {
       return `
         <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="暖灯惊喜反转彩绘插画">
           <defs>
@@ -172,7 +258,7 @@
       `;
     }
 
-    if (mood === 'birth_joy') {
+    if (mood === 'birth_joy' || mood === 'festival_warm' || mood === 'celebrity_spot') {
       return `
         <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="添丁之喜彩绘插画">
           <defs>
@@ -273,7 +359,7 @@
       `;
     }
 
-    if (mood === 'hidden_identity') {
+    if (mood === 'hidden_identity' || mood === 'agency_spot' || mood === 'social_gossip') {
       return `
         <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="隐藏身份反转彩绘插画">
           <defs>
@@ -358,18 +444,23 @@
     `;
   }
 
+  function renderBanner(eventOrKey, customCaption = '') {
+    const mood = resolveMood(eventOrKey);
+    const meta = MOOD_META[mood] || MOOD_META.warm_anniversary;
+    const cap = (typeof customCaption === 'string' && customCaption)
+      ? customCaption
+      : ((customCaption && typeof customCaption === 'object' && customCaption.title) ? customCaption.title : meta.caption);
+    return `
+      <div class="event-art-frame mood-${mood}">
+        <div class="event-art-canvas">${renderSVG(mood)}</div>
+        <span class="event-art-badge" style="background:${meta.badgeColor};">${cap}</span>
+      </div>
+    `;
+  }
+
   window.EventArt = {
     resolveMood,
-    renderBanner(eventOrKey, customCaption = '') {
-      const mood = resolveMood(eventOrKey);
-      const meta = MOOD_META[mood] || MOOD_META.warm_anniversary;
-      const cap = customCaption || meta.caption;
-      return `
-        <div class="event-art-frame mood-${mood}">
-          <div class="event-art-canvas">${renderSVG(mood)}</div>
-          <span class="event-art-badge" style="background:${meta.badgeColor};">${cap}</span>
-        </div>
-      `;
-    }
+    renderBanner,
+    renderEventArt: renderBanner
   };
 })();

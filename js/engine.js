@@ -583,9 +583,10 @@
         }
       }
       const scObj = cfg.SCENES[sceneId];
-      const isNightlife = Boolean((scObj && scObj.adultOnly) || sceneId === 'nightclub' || sceneId === 'ktv');
-      // 夜场仅限成年人（18+），严禁生成未成年角色
-      if (isNightlife && age < 18) {
+      const isNightlife = Boolean(sceneId === 'nightclub' || sceneId === 'ktv' || sceneId === 'dock_billiards');
+      const isAdultScene = Boolean(isNightlife || (scObj && scObj.adultOnly));
+      // 成年专属/夜场街景仅限成年人（18+），严禁生成未成年角色
+      if (isAdultScene && age < 18) {
         age = randInt(18, 28);
       }
       // 女性硬上限：严禁大于 58 岁
@@ -628,7 +629,7 @@
       const orientation = (sb && sb.preferSameSex) ? 'same_sex' : (Math.random() < 0.018 ? 'same_sex' : 'hetero');
 
       const appTier = opts.highQuality ? randInt(2, 4) : weightedTier(cfg.APPEARANCE_TIERS);
-      const wealthTier = opts.highQuality ? randInt(2, 3) : weightedTier(cfg.WEALTH_TIERS);
+      let wealthTier = opts.highQuality ? randInt(2, 3) : weightedTier(cfg.WEALTH_TIERS);
       const wealthSub = pick(cfg.WEALTH_TIERS[wealthTier].subTags);
       const charmTags = [];
       if (sb && sb.preferCharm) {
@@ -682,7 +683,13 @@
         for (const ro of rareList) {
           if (ro.genders.includes(gender) && age >= ro.minAge && age <= ro.maxAge) {
             let p = ro.chance;
-            if (isNightlife) {
+            if (ro.name === '黑社会') {
+              p = sceneId === 'dock_billiards' ? 0.06 : ((isNightlife || sceneId === 'bistro_alley') ? 0.015 : 0);
+            } else if (ro.name === '明星') {
+              p = sceneId === 'film_studio' ? 0.15 : (sceneId === 'police_compound' ? 0 : 0.008);
+            } else if (sceneId === 'police_compound') {
+              p = 0;
+            } else if (isNightlife) {
               if (ro.name === '无业游民') p = (sceneId === 'ktv' ? 0.14 : 0.12);
               else if (ro.name === '失足妇女') p = (sceneId === 'nightclub' ? 0.10 : 0.09);
             }
@@ -695,6 +702,9 @@
         }
       }
       if (rareOcc) job = rareOcc.name;
+      if (job === '明星') {
+        wealthTier = 4;
+      }
 
       const edu = age <= 18
         ? pick(['初中', '高中', '中专'])
@@ -747,6 +757,7 @@
         appTier,
         styleTag,
         wealthTier: rareOcc ? rareOcc.wealthTier : wealthTier,
+        celebTags: job === '明星' ? [...((cfg.CELEBRITY_TAGS) || ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质'])] : undefined,
         wealthSub: rareOcc ? rareOcc.wealthSub : wealthSub,
         mainTrait,
         subTraits: [sub1, sub2],
@@ -973,6 +984,12 @@
       }
     }
 
+    getEventText(ev) {
+      if (!ev || typeof ev !== 'object') return '';
+      const raw = ev.desc || ev.prompt || ev.body || ev.text || ev.content || ev.summary || '';
+      return String(raw).trim();
+    }
+
     resolveStoryEvent(eventId, choiceIdx) {
       const ev = (window.GAME_CONFIG.STORY_EVENTS || []).find(e => e.id === eventId);
       if (!ev) return { ok: false, msg: '事件已结束' };
@@ -980,13 +997,16 @@
       if (ch.cost && this.state.money < ch.cost) {
         return { ok: false, msg: `账面资金不足 ¥${ch.cost}，请先换一个应对方式` };
       }
+      let netMoney = 0;
       if (ch.cost) {
         this.state.money -= ch.cost;
         this.state.stats.totalExpense += ch.cost;
+        netMoney -= ch.cost;
       }
       if (ch.money) {
         this.state.money += ch.money;
         this.state.stats.totalIncome += ch.money;
+        netMoney += ch.money;
       }
       if (ch.rep) this.changeReputation(ch.rep, ev.title);
       if (ch.skill) {
@@ -994,9 +1014,21 @@
           this.state.skills[k] = clamp((this.state.skills[k] || 20) + v, 1, 100);
         });
       }
-      this.addHandbook('县城奇闻', `${ev.title}：${ch.note}`);
+      const catMeta = (window.GAME_CONFIG.EVENT_CATEGORIES || {})[ev.category];
+      const tag = catMeta ? catMeta.label : '县城奇闻';
+      this.addEventLog(tag, `${ev.title}：${ch.note}`, ev.category || 'general');
+      this.addHandbook(tag, `${ev.title}：${ch.note}`);
+      this.recordWeeklyProgress('goal_events', 1);
       this.saveGame();
-      return { ok: true, note: ch.note };
+      return {
+        ok: true,
+        note: ch.note,
+        deltas: {
+          money: netMoney,
+          rep: ch.rep || null,
+          skill: ch.skill || null
+        }
+      };
     }
 
     // 供沙盒快进使用：批量推进天数，仅在结束时触发一次重绘与存档
@@ -1023,6 +1055,7 @@
 
     settleWeekly() {
       const s = this.state;
+      this.ensureWeeklyGoals(true);
       Object.values(s.scenes).forEach(sc => { sc.giftedThisWeek = false; });
       if ((s.commissions || []).length < 2) this.refreshCommissions();
 
@@ -1169,6 +1202,14 @@
         const m = s.marriages[i];
         if (this.isMarriageArchived(m)) continue;
         m.monthsMarried = (m.monthsMarried || 0) + 1;
+        if (!this.isMarriageArchived(m)) {
+          const yNow = Math.floor(m.monthsMarried / 12);
+          if (yNow >= 1 && yNow > (m.lastCelebratedAnniversary || 0) && m.pendingAnniversary !== yNow) {
+            m.pendingAnniversary = yNow;
+            const msName = this.getAnniversaryMilestoneName(yNow);
+            this.addEventLog('周年提醒', `${m.male.name} 与 ${m.female.name} 迎来结婚 ${yNow} 周年（${msName}），可前往已婚墙共庆并收感谢红包！`, 'festival');
+          }
+        }
 
         let delta = m.forced ? -6 : -2;
         if (Math.abs(m.male.appTier - m.female.appTier) >= 2) delta -= 3;
@@ -1180,8 +1221,23 @@
 
         const risk = this.getMarriageRiskProfile(m);
         const mis = this.getCoupleMismatchProfile(m);
-        m.compatibility = clamp(risk.compatibility + mis.monthlyCompatDelta, 0, 100);
-        delta += risk.monthlySatBonus + mis.monthlySatDelta;
+        const celebProf = this.getCelebrityMarriageProfile(m.male, m.female);
+        let celebCompatDelta = 0;
+        let celebSatDelta = 0;
+        let celebPatDelta = 0;
+        if (celebProf && celebProf.hasCelebrity) {
+          if (celebProf.isStableCircle) {
+            celebCompatDelta = 2;
+            celebSatDelta = 4;
+            celebPatDelta = 4;
+          } else {
+            celebCompatDelta = -8;
+            celebSatDelta = -14;
+            celebPatDelta = -16;
+          }
+        }
+        m.compatibility = clamp(risk.compatibility + mis.monthlyCompatDelta + celebCompatDelta, 0, 100);
+        delta += risk.monthlySatBonus + mis.monthlySatDelta + celebSatDelta;
 
         m.satisfaction = clamp(m.satisfaction + delta, 0, 100);
         m.lastDelta = delta;
@@ -1199,7 +1255,7 @@
           if (partnerHasSecret) pDelta -= 3;
           const highStressJobs = ['急诊护士', '外卖骑手', '直播带货主播', '小学班主任', '律师'];
           if (partner && highStressJobs.includes(partner.job)) pDelta -= 2;
-          m.spousePatience[rKey] = clamp(m.spousePatience[rKey] + pDelta + (mis ? mis.monthlyPatDelta : 0), 0, 100);
+          m.spousePatience[rKey] = clamp(m.spousePatience[rKey] + pDelta + (mis ? mis.monthlyPatDelta : 0) + celebPatDelta, 0, 100);
           if (m.spousePatience[rKey] < 45) {
             m.spouseGrievance[rKey] = partnerHasSecret
               ? '隐约觉得对方藏着心事，心里憋着委屈'
@@ -2287,6 +2343,40 @@
         return { ok: true, kind, event: ev, msg: `已触发隐藏身份反转：${target.name} · ${ev.badge}` };
       }
 
+      if (kind === 'wedding_arrest') {
+        const polPool = (s.members || []).filter(m => this.isPoliceJob(m.job) && (m.age || 18) >= 18);
+        const mobPool = (s.members || []).filter(m => this.isUnderworldJob(m.job) && (m.age || 18) >= 18);
+        let police = polPool.length ? pick(polPool) : this.sandboxSpawnRole('police').char;
+        let suspect = mobPool.length ? pick(mobPool) : this.sandboxSpawnRole('underworld').char;
+        const arrestRes = this.triggerWeddingArrestIfConflict(police, suspect, { source: 'sandbox' });
+        return arrestRes ? { ok: true, kind, arrested: true, msg: arrestRes.msg } : { ok: false, msg: '触发婚礼抓捕失败' };
+      }
+      if (kind === 'story' || kind === 'agency') {
+        const allStories = window.GAME_CONFIG.STORY_EVENTS || [];
+        const pool = kind === 'agency' ? allStories.filter(e => e.category === 'agency') : allStories;
+        if (!pool.length) return { ok: false, msg: '暂无可触发的县城/行业事件' };
+        const ev = pick(pool);
+        this.emit('story_event', ev);
+        return { ok: true, kind, event: ev, msg: `已触发随机事件：${ev.title}` };
+      }
+      if (kind === 'random_any') {
+        const allStories = window.GAME_CONFIG.STORY_EVENTS || [];
+        const hasMar = Array.isArray(s.marriages) && s.marriages.length > 0;
+        if (!hasMar || (allStories.length > 0 && Math.random() < 0.35)) {
+          if (!allStories.length) return { ok: false, msg: '暂无可触发的随机事件' };
+          const ev = pick(allStories);
+          this.emit('story_event', ev);
+          return { ok: true, kind: 'story', event: ev, msg: `已触发随机事件：${ev.title}` };
+        }
+        const c = (targetMarriageId && targetMarriageId !== 'random')
+          ? (s.marriages.find(m => m.id === targetMarriageId) || pick(s.marriages))
+          : pick(s.marriages);
+        const pool = allEvs.filter(e => !e.requireUnreformedOldTrade);
+        const ev = pick(pool.length ? pool : allEvs);
+        this.emit('marriage_event', { marriage: c, event: ev });
+        return { ok: true, kind: 'daily_marriage', marriage: c, event: ev, msg: `已为 ${c.male.name} & ${c.female.name} 触发随机事件：${ev.title}` };
+      }
+
       if (!s.marriages || s.marriages.length === 0) {
         return { ok: false, msg: '请先有一对已婚家庭（或点上方一键撮合）' };
       }
@@ -2386,6 +2476,31 @@
         this.emit('marriage_event', { marriage: couple, event: ev });
         return { ok: true, kind, marriage: couple, event: ev, msg: `已为 ${couple.male.name} & ${couple.female.name} 触发日常婚后事件：${ev.title}` };
       }
+      if (['finance', 'family', 'social', 'festival'].includes(kind)) {
+        const marPool = allEvs.filter(e => e.category === kind);
+        const stPool = (window.GAME_CONFIG.STORY_EVENTS || []).filter(e => e.category === kind);
+        if (marPool.length > 0 && (stPool.length === 0 || Math.random() < 0.72)) {
+          const ev = pick(marPool);
+          this.emit('marriage_event', { marriage: couple, event: ev });
+          return { ok: true, kind, marriage: couple, event: ev, msg: `已为 ${couple.male.name} & ${couple.female.name} 触发新类型事件：${ev.title}` };
+        }
+        if (stPool.length > 0) {
+          const ev = pick(stPool);
+          this.emit('story_event', ev);
+          return { ok: true, kind, event: ev, msg: `已触发县城风物事件：${ev.title}` };
+        }
+      }
+      if (kind === 'low_compat_theater') {
+        const prevCompat = couple.compatibility;
+        couple.compatibility = Math.min(couple.compatibility || 40, 32);
+        const res = this.triggerMarriedSliceOfLife(couple.id);
+        couple.compatibility = prevCompat;
+        if (res && res.ok) {
+          this.emit('toast', { type: 'warn', text: `⚡ 低契合小剧场：${res.vignette.title} — ${res.vignette.desc}` });
+          return { ok: true, kind, marriage: couple, vignette: res.vignette, msg: `已触发低契合夫妻小剧场：${res.vignette.title}` };
+        }
+        return { ok: false, msg: (res && res.msg) || '触发低契合小剧场失败' };
+      }
       return { ok: false, msg: '未知事件类型' };
     }
 
@@ -2398,6 +2513,141 @@
       this.saveGame();
       this.emit('update', this.state);
       return ch;
+    }
+
+    sandboxSpawnRole(roleKey) {
+      const cfg = window.GAME_CONFIG;
+      let sceneId = 'park';
+      let jobPool = ['公务员科员'];
+      let isCeleb = false;
+      if (roleKey === 'police') {
+        sceneId = 'police_compound';
+        jobPool = cfg.POLICE_JOBS || ['刑警', '社区民警', '交警', '法医', '警务辅警', '警校教官'];
+      } else if (roleKey === 'underworld') {
+        sceneId = 'dock_billiards';
+        jobPool = cfg.UNDERWORLD_JOBS || ['黑社会', '社团大哥', '道上混混', '江湖大佬'];
+      } else if (roleKey === 'celebrity') {
+        sceneId = 'film_studio';
+        jobPool = ['明星'];
+        isCeleb = true;
+      } else if (roleKey === 'circle') {
+        sceneId = 'film_studio';
+        jobPool = ['金牌经纪人', '导演', '制片人', '投资人', '律师', '私家医生', '顶奢造型师'];
+      }
+      const ch = this.generateRandomCharacter(sceneId, { forceRandom: true });
+      ch.age = Math.max(18, ch.age || 25);
+      ch.job = pick(jobPool);
+      ch.status = 'single';
+      ch.greeted = true;
+      ch.knownMainTrait = true;
+      if (isCeleb) {
+        ch.wealthTier = 4;
+        ch.appTier = 4;
+        ch.lookScore = 92;
+        ch.wealthSub = '顶流片酬·全县收入断层第一';
+        ch.celebTags = [...(cfg.CELEBRITY_TAGS || ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质'])];
+      }
+      this.syncCharacterPortrait(ch, { ignoreManual: true, preferOccupation: true, preferAttractiveness: isCeleb });
+      this.state.members.unshift(ch);
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, char: ch, msg: `已定向生成：${ch.name}（${ch.gender === 'F' ? '女' : '男'} · ${ch.age}岁 · ${ch.job}）` };
+    }
+
+    sandboxAdvanceOneYear() {
+      const s = this.state;
+      s.year = (s.year || 1) + 1;
+      s.day = (s.day || 1) + 360;
+      const aged = this.ageAllCharactersByOneYear ? this.ageAllCharactersByOneYear() : 0;
+      (s.marriages || []).forEach((m) => {
+        if (!m || this.isMarriageArchived(m)) return;
+        m.monthsMarried = (m.monthsMarried || 0) + 12;
+        const yNow = Math.floor(m.monthsMarried / 12);
+        if (yNow >= 1 && yNow > (m.lastCelebratedAnniversary || 0)) {
+          m.pendingAnniversary = yNow;
+        }
+      });
+      this.addEventLog('沙盒跨年', `全城时间快进 1 年至第 ${s.year} 年，全员自然增长 1 岁`, 'general');
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, year: s.year, aged, msg: `⏩ 已跨年至第 ${s.year} 年！全城人物均已 +1 岁并同步立绘状态` };
+    }
+
+    sandboxBoostAllLook(delta = 20) {
+      const s = this.state;
+      let count = 0;
+      const boostOne = (ch) => {
+        if (!ch) return;
+        const baseScore = typeof ch.lookScore === 'number'
+          ? ch.lookScore
+          : ({ 1: 42, 2: 62, 3: 78, 4: 92 }[ch.appTier || 2] || 62);
+        const nextScore = clamp(baseScore + delta, 10, 100);
+        ch.lookScore = nextScore;
+        ch.appTier = nextScore >= 85 ? 4 : (nextScore >= 70 ? 3 : (nextScore >= 55 ? 2 : 1));
+        this.syncCharacterPortrait(ch, { ignoreManual: true, preferAttractiveness: true, preferOccupation: false });
+        count++;
+      };
+      (s.members || []).forEach(boostOne);
+      (s.marriages || []).forEach(m => { boostOne(m.male); boostOne(m.female); });
+      (s.dating || []).forEach(d => { boostOne(d.male); boostOne(d.female); });
+      (s.friends || []).forEach(f => { boostOne(f.a); boostOne(f.b); });
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, count, msg: `✨ 已为全城 ${count} 位角色颜值 +${delta}，立绘穿搭已自动升级焕新！` };
+    }
+
+    sandboxClearAllExes() {
+      const s = this.state;
+      let count = 0;
+      const clr = (ch) => {
+        if (!ch) return;
+        if (Array.isArray(ch.exes) && ch.exes.length > 0) count++;
+        ch.exes = [];
+      };
+      (s.members || []).forEach(clr);
+      (s.marriages || []).forEach(m => { clr(m.male); clr(m.female); });
+      (s.dating || []).forEach(d => { clr(d.male); clr(d.female); });
+      (s.friends || []).forEach(f => { clr(f.a); clr(f.b); });
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, count, msg: `🧹 已清空全员前任记录（共清理 ${count} 位角色的历史前任）` };
+    }
+
+    sandboxResolveAllSecrets() {
+      const s = this.state;
+      let count = 0;
+      (s.marriages || []).forEach((m) => {
+        if (Array.isArray(m.unrevealedSecrets)) {
+          m.unrevealedSecrets.forEach((sec) => {
+            if (!sec.resolved) { sec.resolved = true; count++; }
+          });
+        }
+        m.spouseGrievance = { male: '对这段婚姻安心包容', female: '对这段婚姻安心包容' };
+      });
+      (s.dating || []).forEach((d) => {
+        if (Array.isArray(d.unrevealedSecrets)) {
+          d.unrevealedSecrets.forEach((sec) => {
+            if (!sec.resolved) { sec.resolved = true; count++; }
+          });
+        }
+      });
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, count, msg: `🕊️ 已一键化解全员 ${count} 条未解心事并清空全部委屈！` };
+    }
+
+    sandboxMaxAllMarriages() {
+      const s = this.state;
+      const list = s.marriages || [];
+      list.forEach((m) => {
+        m.satisfaction = 100;
+        m.compatibility = 100;
+        m.spousePatience = { male: 100, female: 100 };
+        m.spouseGrievance = { male: '恩爱如初', female: '恩爱如初' };
+      });
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, count: list.length, msg: `💖 已将全部 ${list.length} 对已婚家庭满意度、契合度与忍耐度拉满至 100！` };
     }
 
     exportSaveJSON() {
@@ -3072,6 +3322,8 @@
       if ((pair.male.age || 0) < 18 || (pair.female.age || 0) < 18) {
         return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，暂不可办理领证成婚' };
       }
+      const arrestHit = this.triggerWeddingArrestIfConflict(pair.male, pair.female, { source: 'finalizeMarriage' });
+      if (arrestHit) return arrestHit;
       if (!isForced && !pair.canNormalMarry) {
         return { ok: false, msg: '双方接受度尚未双双达到70（或还未约见确认），暂无法正常领证' };
       }
@@ -3183,6 +3435,7 @@
         this.unlockAchievement('first_deal', '开张第一挂鞭炮', '促成红线事务所开业以来的第一桩姻缘');
       }
 
+      this.recordWeeklyProgress('goal_match', 1);
       if (!isForced) {
         this.state.stats.matchStreak = (this.state.stats.matchStreak || 0) + 1;
         this.state.stats.bestStreak = Math.max(this.state.stats.bestStreak || 0, this.state.stats.matchStreak);
@@ -3758,7 +4011,34 @@
       let grievance = '';
       let line = '';
 
-      if (newJob === '失足妇女') {
+      if (this.isUnderworldJob(newJob)) {
+        tier = 'crisis';
+        patDelta = -20;
+        selfPatDelta = -12;
+        satDelta = -15;
+        compatDelta = -12;
+        grievance = '极度担忧伴侣涉足江湖是非，整日提心吊胆';
+        line = `${partnerTitle}${partner.name}听闻后脸色大变，急得眼眶发红：「你怎么能去混江湖？！这日子每天提心吊胆怎么过！」`;
+      } else if (this.isPoliceJob(newJob)) {
+        tier = 'prestigious';
+        patDelta = 12;
+        selfPatDelta = 8;
+        satDelta = 9;
+        compatDelta = 5;
+        grievance = '';
+        line = `${partnerTitle}${partner.name}由衷自豪地笑道：「穿上这身警服太有安全感了，家里街坊都夸你有担当！」`;
+      } else if (this.isCelebrityJob(newJob)) {
+        const isCircle = this.isCelebrityCompatJob(partner.job);
+        tier = isCircle ? 'prestigious' : 'anxious';
+        patDelta = isCircle ? 10 : -8;
+        selfPatDelta = isCircle ? 8 : -2;
+        satDelta = isCircle ? 8 : -6;
+        compatDelta = isCircle ? 6 : -8;
+        grievance = isCircle ? '' : '担心成名后狗仔跟拍与圈层差距拉开';
+        line = isCircle
+          ? `${partnerTitle}${partner.name}眼前一亮：「咱俩正好圈内强强联手，资源互助一起冲顶流！」`
+          : `${partnerTitle}${partner.name}既惊喜又忐忑：「你成了大明星收入翻倍，可我只是普通人，怕以后聚少离多……」`;
+      } else if (newJob === '失足妇女') {
         tier = 'crisis';
         patDelta = -18;
         selfPatDelta = -10;
@@ -4163,7 +4443,7 @@
     getAllSwitchableCareers() {
       const cfg = window.GAME_CONFIG;
       const byJob = new Map();
-      const adultJobs = new Set(['失足妇女', '无业游民', '夜店调酒师', 'DJ打碟师', 'KTV前台', '驻唱歌手', '台球助教', '代驾司机', '夜市烧烤摊主', '夜宵跑腿']);
+      const adultJobs = new Set(['失足妇女', '无业游民', '夜店调酒师', 'DJ打碟师', 'KTV前台', '驻唱歌手', '台球助教', '代驾司机', '夜市烧烤摊主', '夜宵跑腿', '刑警', '社区民警', '交警', '法医', '警务辅警', '警校教官', '黑社会', '社团大哥', '道上混混', '江湖大佬', '明星', '金牌经纪人', '导演', '制片人', '投资人', '私家医生', '顶奢造型师']);
 
       // 1. 推荐体面职业（来自 CAREER_REFERRAL_LIST）
       (cfg.CAREER_REFERRAL_LIST || []).forEach((item) => {
@@ -4289,6 +4569,13 @@
         }
       }
 
+      if (this.isCelebrityJob(item.job)) {
+        ch.wealthTier = 4;
+        ch.knownWealthSub = true;
+        ch.wealthSub = '顶流片酬与商业代言';
+        ch.celebTags = (cfg.CELEBRITY_TAGS || ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质']).slice();
+        wealthMsg = '，身价跃升至「顶流豪门」';
+      }
       this.syncCharacterPortrait(ch, { preferOccupation: true });
 
             let partnerReaction = null;
@@ -4856,6 +5143,7 @@
 
       this.addEventLog('交往', `${male.name}与${female.name}确立男女朋友关系，移入交往列表跟踪。`, 'general');
       this.addHandbook('确立交往', `${male.name}与${female.name}牵手开始交往（初始感情度 ${initAff} · 契合度 ${initCompat}），已腾出牵线板位置。`);
+      this.recordWeeklyProgress('goal_match', 1);
       this.saveGame();
       this.emit('dating_started', { dating: datingRecord });
       return {
@@ -4939,6 +5227,8 @@
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
         return { ok: false, msg: '双方满 18 岁后方可办理领证成婚' };
       }
+      const arrestHit = this.triggerWeddingArrestIfConflict(male, female, { source: 'dating', datingId });
+      if (arrestHit) return arrestHit;
       const risk = this.getDatingBreakupRisk(d);
       if (!risk.canMarry) {
         return { ok: false, msg: `感情火候尚欠：需感情度 ≥ 72（或约会 ≥ 2 次且感情度 ≥ 65）方可领证结婚（当前感情度 ${d.affection} · 约会 ${d.dates || 0} 次）` };
@@ -5276,7 +5566,7 @@
           kind: 'marriage_event',
           artMood: relapseEv.artMood || 'affair_crisis',
           title: `上门偶遇风波 · ${relapseEv.title}`,
-          desc: `进门寒暄几句便察觉夫妻俩气压很低：${relapseEv.desc}`,
+          desc: `进门寒暄几句便察觉夫妻俩气压很低：${this.getEventText(relapseEv)}`,
           event: relapseEv
         };
       }
@@ -5289,7 +5579,7 @@
           kind: 'marriage_event',
           artMood: ev.artMood || 'affair_crisis',
           title: `上门偶遇风波 · ${ev.title}`,
-          desc: `刚进门就察觉屋里气氛不对：${ev.desc}`,
+          desc: `刚进门就察觉屋里气氛不对：${this.getEventText(ev)}`,
           event: ev
         };
       }
@@ -5347,7 +5637,7 @@
           kind: 'marriage_event',
           artMood: ev.artMood || 'warm_anniversary',
           title: `上门偶遇 · ${ev.title}`,
-          desc: ev.desc,
+          desc: this.getEventText(ev),
           event: ev
         };
       }
@@ -5359,7 +5649,7 @@
           kind: 'marriage_event',
           artMood: ev.artMood || 'warm_anniversary',
           title: `上门偶遇 · ${ev.title}`,
-          desc: ev.desc,
+          desc: this.getEventText(ev),
           event: ev
         };
       }
@@ -5403,6 +5693,7 @@
         this.unlockAchievement('gold_revisit', '金牌回访顾问', '累计完成 3 次婚后多维回访，真正把售后做到街坊心坎里');
       }
       const visitEvent = isVisit ? this.rollHomeVisitEvent(m, Boolean(opts.forceVisitEvent)) : null;
+      this.recordWeeklyProgress('goal_events', 1);
       this.saveGame();
       return {
         ok: true,
@@ -6377,9 +6668,16 @@
       if (ch.cost && this.state.money < ch.cost) {
         return { ok: false, msg: `账面资金不足 ¥${ch.cost}，请选择其他应对方式` };
       }
+      let netMoney = 0;
       if (ch.cost) {
         this.state.money -= ch.cost;
         this.state.stats.totalExpense += ch.cost;
+        netMoney -= ch.cost;
+      }
+      if (ch.money) {
+        this.state.money += ch.money;
+        this.state.stats.totalIncome += ch.money;
+        netMoney += ch.money;
       }
       const repDelta = {};
       if (ch.conscienceDelta) repDelta.conscience = ch.conscienceDelta;
@@ -6406,13 +6704,18 @@
       const satDelta = ch.satDelta !== undefined ? ch.satDelta : (ch.sat || 0);
       m.satisfaction = clamp(m.satisfaction + satDelta, 0, 100);
       const curComp = typeof m.compatibility === 'number' ? m.compatibility : this.computeInitialCompatibility(m.male, m.female, null, Boolean(m.forced));
+      let actualCompDelta = 0;
       if (typeof ch.compDelta === 'number') {
+        actualCompDelta = ch.compDelta;
         m.compatibility = clamp(curComp + ch.compDelta, 5, 100);
       } else if (ev.isTwist && satDelta >= 0) {
+        actualCompDelta = 3;
         m.compatibility = clamp(curComp + 3, 5, 100);
       } else if (satDelta >= 6) {
+        actualCompDelta = 2;
         m.compatibility = clamp(curComp + 2, 5, 100);
       } else if (satDelta <= -10) {
+        actualCompDelta = -4;
         m.compatibility = clamp(curComp - 4, 5, 100);
       }
       let reformedJob = null;
@@ -6449,10 +6752,363 @@
         }
       } else if (ev.requireChildren) {
         this.addEventLog('育儿日常', `${m.male.name} 与 ${m.female.name}「${ev.title}」：${ch.note}`, 'birth');
+      } else if (ev.category) {
+        const catMeta = (window.GAME_CONFIG.EVENT_CATEGORIES || {})[ev.category];
+        this.addEventLog(catMeta ? catMeta.label : '婚后日常', `${m.male.name} 与 ${m.female.name}「${ev.title}」：${ch.note}`, ev.category);
       }
       this.addHandbook('婚后回访', `${m.male.name}与${m.female.name}遇到「${ev.title}」：${ch.note}`);
+      this.recordWeeklyProgress('goal_events', 1);
       this.saveGame();
-      return { ok: true, note: ch.note, satisfaction: m.satisfaction };
+      return {
+        ok: true,
+        note: ch.note,
+        satisfaction: m.satisfaction,
+        deltas: {
+          sat: satDelta,
+          comp: actualCompDelta,
+          pat: typeof ch.patienceDelta === 'number' ? ch.patienceDelta : 0,
+          money: netMoney,
+          rep: Object.keys(repDelta).length > 0 ? repDelta : null
+        }
+      };
+    }
+
+    // ====================== v19: 本周经营小目标 & 一键推荐最稳一对 ======================
+    ensureWeeklyGoals(forceReset = false) {
+      const s = this.state;
+      if (!s) return [];
+      const curWeek = Math.floor(((s.day || 1) - 1) / 7) + 1;
+      if (!forceReset && s.weeklyGoals && s.weeklyGoals.week === curWeek && Array.isArray(s.weeklyGoals.items) && s.weeklyGoals.items.length > 0) {
+        return s.weeklyGoals.items;
+      }
+      s.weeklyGoals = {
+        week: curWeek,
+        items: [
+          { id: 'goal_dates', label: '安排约会互动', target: 2, progress: 0, done: false, rewardMoney: 120, rewardSkill: { affinity: 2 }, rewardText: '+¥120 · 亲和+2' },
+          { id: 'goal_events', label: '处理事件/回访', target: 2, progress: 0, done: false, rewardMoney: 100, rewardRep: { reliable: 3 }, rewardText: '+¥100 · 靠谱+3' },
+          { id: 'goal_match', label: '促成交往或成婚', target: 1, progress: 0, done: false, rewardMoney: 260, rewardRep: { prestige: 4 }, rewardText: '+¥260 · 声望+4' }
+        ]
+      };
+      return s.weeklyGoals.items;
+    }
+
+    recordWeeklyProgress(goalId, amount = 1) {
+      const items = this.ensureWeeklyGoals(false);
+      const item = items.find(g => g.id === goalId);
+      if (!item || item.done) return null;
+      item.progress = Math.min(item.target, (item.progress || 0) + amount);
+      if (item.progress >= item.target) {
+        item.done = true;
+        if (item.rewardMoney) {
+          this.state.money += item.rewardMoney;
+          this.state.stats.totalIncome = (this.state.stats.totalIncome || 0) + item.rewardMoney;
+        }
+        if (item.rewardRep) {
+          this.changeReputation(item.rewardRep, `本周经营目标「${item.label}」达成`);
+        }
+        if (item.rewardSkill) {
+          Object.entries(item.rewardSkill).forEach(([k, v]) => {
+            this.state.skills[k] = clamp((this.state.skills[k] || 20) + v, 1, 100);
+          });
+        }
+        this.addEventLog('本周目标', `达成「${item.label}」，获赠激励 ${item.rewardText}`, 'general');
+        this.emit('toast', { type: 'gold', text: `🎯 本周目标「${item.label}」达成！奖励 ${item.rewardText}` });
+        return item;
+      }
+      return null;
+    }
+
+    getWeeklyGoalsSummary() {
+      const items = this.ensureWeeklyGoals(false);
+      const doneCount = items.filter(g => g.done).length;
+      const stats = this.state.stats || {};
+      return {
+        week: (this.state.weeklyGoals && this.state.weeklyGoals.week) || 1,
+        items,
+        doneCount,
+        totalCount: items.length,
+        matchStreak: stats.matchStreak || 0,
+        bestStreak: stats.bestStreak || 0
+      };
+    }
+
+    recommendBestPair(opts = {}) {
+      const pools = this.getMatchboardPools ? this.getMatchboardPools(Boolean(opts.allowFreePair)) : { leftPool: [], rightPool: [] };
+      const noEx = Boolean(opts.noExOnly);
+      const filterEx = (arr) => noEx ? arr.filter(m => !(Array.isArray(m.exes) && m.exes.length > 0)) : arr;
+      const left = filterEx(pools.leftPool || []);
+      const right = filterEx(pools.rightPool || []);
+      if (!left.length || !right.length) {
+        return { ok: false, msg: '当前在库可配对会员不足，先去接待新客或逛街建档吧！' };
+      }
+      const scored = [];
+      const seen = new Set();
+      for (const a of left) {
+        for (const b of right) {
+          if (!a || !b || a.id === b.id) continue;
+          const pairId = [a.id, b.id].sort().join('|');
+          if (seen.has(pairId)) continue;
+          seen.add(pairId);
+          // 严格遵守成年人恋爱婚配规则
+          if ((a.age || 18) < 18 || (b.age || 18) < 18) continue;
+          const ev = this.evaluatePair(a.id, b.id);
+          if (!ev || !ev.maleView || !ev.femaleView) continue;
+          const minAcc = Math.min(ev.maleView.total, ev.femaleView.total);
+          const avgAcc = (ev.maleView.total + ev.femaleView.total) / 2;
+          const compat = this.computeInitialCompatibility ? this.computeInitialCompatibility(a, b, null, false) : 60;
+          const score = minAcc * 0.55 + avgAcc * 0.25 + compat * 0.35 + (ev.canNormalMarry ? 18 : 0) + (ev.canStartDating ? 8 : 0);
+          scored.push({
+            maleId: a.id,
+            femaleId: b.id,
+            male: a,
+            female: b,
+            maleTotal: Math.round(ev.maleView.total),
+            femaleTotal: Math.round(ev.femaleView.total),
+            compat: Math.round(compat),
+            canNormalMarry: Boolean(ev.canNormalMarry),
+            score
+          });
+        }
+      }
+      if (!scored.length) {
+        return { ok: false, msg: '当前暂无符合成年条件的待配对组合' };
+      }
+      scored.sort((x, y) => y.score - x.score);
+      const topList = scored.slice(0, 5);
+      let chosen = topList[0];
+      if (opts.cycle && opts.currentPairKey && topList.length > 1) {
+        const idx = topList.findIndex(p => `${p.maleId}|${p.femaleId}` === opts.currentPairKey);
+        chosen = topList[(idx + 1) % topList.length];
+      }
+      this.state.selectedMaleId = chosen.maleId;
+      this.state.selectedFemaleId = chosen.femaleId;
+      const tag = chosen.canNormalMarry ? '可直接领证！' : (chosen.compat >= 72 ? '契合极佳' : '潜力组合');
+      return {
+        ok: true,
+        pair: chosen,
+        topCount: topList.length,
+        msg: `✨ 已选中${opts.cycle ? '高分速配' : '本周最稳一对'}：${chosen.male.name} × ${chosen.female.name}（接受度 ${chosen.maleTotal}/${chosen.femaleTotal} · 预估契合 ${chosen.compat} · ${tag}）`
+      };
+    }
+
+    // ====================== v19: 结婚周年纪念标志与阶梯感谢红包 ======================
+    isPoliceJob(job) {
+      const list = (window.GAME_CONFIG && window.GAME_CONFIG.POLICE_JOBS) || ['刑警', '社区民警', '交警', '法医', '警务辅警', '警校教官'];
+      return Boolean(job && list.includes(job));
+    }
+
+    isUnderworldJob(job) {
+      const list = (window.GAME_CONFIG && window.GAME_CONFIG.UNDERWORLD_JOBS) || ['黑社会', '社团大哥', '道上混混', '江湖大佬'];
+      return Boolean(job && list.includes(job));
+    }
+
+    isCelebrityJob(job) {
+      const list = (window.GAME_CONFIG && window.GAME_CONFIG.CELEBRITY_JOBS) || ['明星'];
+      return Boolean(job && list.includes(job));
+    }
+
+    isCelebrityCompatJob(job) {
+      const list = (window.GAME_CONFIG && window.GAME_CONFIG.CELEBRITY_COMPAT_JOBS) || ['明星', '金牌经纪人', '导演', '制片人', '律师', '投资人', '私家医生', '顶奢造型师', '独立摄影师', '直播带货主播'];
+      return Boolean(job && list.includes(job));
+    }
+
+    getCelebrityMarriageProfile(c1, c2) {
+      if (!c1 || !c2) return { hasCelebrity: false, isStableCircle: false, badge: '', hint: '' };
+      const c1Celeb = this.isCelebrityJob(c1.job);
+      const c2Celeb = this.isCelebrityJob(c2.job);
+      if (!c1Celeb && !c2Celeb) {
+        return { hasCelebrity: false, isStableCircle: false, badge: '', hint: '' };
+      }
+      const other = c1Celeb ? c2 : c1;
+      const isStableCircle = (c1Celeb && c2Celeb) || this.isCelebrityCompatJob(other.job);
+      if (isStableCircle) {
+        return {
+          hasCelebrity: true,
+          isStableCircle: true,
+          badge: '🌟 圈内强强稳配',
+          hint: `双方同属演艺/高端资源圈（${c1.job} × ${c2.job}），能共同应对舆论与行程，婚后契合+12且婚姻极稳！`
+        };
+      }
+      return {
+        hasCelebrity: true,
+        isStableCircle: false,
+        badge: '📸 聚光灯闪离预警',
+        hint: `明星（${c1Celeb ? c1.name : c2.name}）与普通职业（${other.job}）婚后极易受狗仔曝光、作息错位与圈层落差冲击，满意度将迅速下滑并触发闪离！建议搭配经纪人/导演/制片人/律师/投资人/私家医生/造型师/明星等圈内稳配职业。`
+      };
+    }
+
+    triggerWeddingArrestIfConflict(c1, c2, opts = {}) {
+      if (!c1 || !c2) return null;
+      const p1 = this.isPoliceJob(c1.job);
+      const u1 = this.isUnderworldJob(c1.job);
+      const p2 = this.isPoliceJob(c2.job);
+      const u2 = this.isUnderworldJob(c2.job);
+      if (!((p1 && u2) || (p2 && u1))) return null;
+
+      const police = p1 ? c1 : c2;
+      const suspect = u1 ? c1 : c2;
+      const s = this.state;
+
+      // Remove suspect from members / dating / sceneCandidates; keep police in members
+      s.members = (s.members || []).filter(m => m.id !== suspect.id);
+      if (!s.members.some(m => m.id === police.id)) {
+        police.status = 'member';
+        s.members.push(police);
+      } else {
+        police.status = 'member';
+      }
+      if (opts.datingId) {
+        s.dating = (s.dating || []).filter(d => d.id !== opts.datingId);
+      } else {
+        s.dating = (s.dating || []).filter(d => !(d.male && d.female && ((d.male.id === c1.id && d.female.id === c2.id) || (d.male.id === c2.id && d.female.id === c1.id))));
+      }
+      Object.keys(s.sceneCandidates || {}).forEach((scId) => {
+        s.sceneCandidates[scId] = (s.sceneCandidates[scId] || []).filter(c => c.id !== suspect.id);
+      });
+      if (s.selectedMaleId === suspect.id) s.selectedMaleId = null;
+      if (s.selectedFemaleId === suspect.id) s.selectedFemaleId = null;
+
+      if (!Array.isArray(s.arrestedList)) s.arrestedList = [];
+      s.arrestedList.unshift({
+        id: suspect.id,
+        name: suspect.name,
+        job: suspect.job,
+        age: suspect.age,
+        arrestedBy: police.name,
+        policeJob: police.job,
+        day: s.day
+      });
+
+      const repDelta = -3;
+      this.changeReputation({ reliable: repDelta }, `喜堂抓捕乌龙：${police.name}当场带走${suspect.name}`);
+      if (!Array.isArray(s.achievements)) s.achievements = [];
+      const unlockedAch = !s.achievements.includes('红线变铁铐');
+      if (unlockedAch) s.achievements.push('红线变铁铐');
+
+      const title = '🚨 喜堂亮铐 · 当场抓捕';
+      const desc = `民政局红地毯刚铺好，${police.name}（${police.job}）核对户籍档案时眼神一凛——眼前的相亲对象「${suspect.name}（${suspect.job}）」竟是协查通报上的重点人员！${police.name}果断亮明证件当场控制局面，原本的喜堂瞬间变成抓捕现场，本场婚姻宣告失败！${unlockedAch ? '（解锁隐藏成就「红线变铁铐」）' : ''}`;
+      const deltas = { reliable: repDelta };
+      this.addEventLog('喜堂抓捕', `${police.name}（${police.job}）与 ${suspect.name}（${suspect.job}）领证现场触发抓捕，婚姻失败。`, 'crisis');
+      this.addHandbook('喜堂亮铐', desc);
+      this.saveGame();
+      const payload = {
+        ok: false,
+        arrested: true,
+        marriageFailed: true,
+        police,
+        suspect,
+        title,
+        desc,
+        deltas,
+        unlockedAch,
+        msg: `🚨 婚姻失败！${police.name}在领证现场将${suspect.name}当场抓捕归案！`
+      };
+      this.emit('wedding_arrest', payload);
+      return payload;
+    }
+
+    getAnniversaryMilestoneName(years) {
+      const y = Math.floor(Number(years) || 0);
+      const map = {
+        1: '纸婚', 2: '棉婚', 3: '皮婚', 4: '丝婚', 5: '木婚',
+        6: '铁婚', 7: '铜婚', 8: '陶婚', 9: '柳婚', 10: '锡婚',
+        15: '水晶婚', 20: '瓷婚', 25: '银婚', 30: '珍珠婚', 50: '金婚'
+      };
+      return map[y] || `${y}周年`;
+    }
+
+    computeAnniversaryRedEnvelope(m, yearsInput = null) {
+      const years = Math.max(1, Math.floor(Number(yearsInput != null ? yearsInput : Math.floor((Number(m && m.monthsMarried) || 0) / 12)) || 1));
+      let base = 100 + years * 90;
+      if (years >= 5) base += 130;
+      if (years >= 10) base += 420;
+      if (years >= 15) base += 600;
+      if (years >= 20) base += 800;
+      if (years >= 25) base += 1100;
+      if (years >= 30) base += 1200;
+      if (years >= 50) base += 4500;
+      const wA = (m && m.male && m.male.wealthTier) || 2;
+      const wB = (m && m.female && m.female.wealthTier) || 2;
+      const wAvg = (wA + wB) / 2;
+      const mult = wAvg >= 3.5 ? 1.5 : (wAvg >= 2.5 ? 1.2 : 1.0);
+      return Math.round((base * mult) / 10) * 10;
+    }
+
+    getMarriageAnniversaryInfo(m) {
+      if (!m) return { yearsMarried: 0, milestoneName: '', badgeText: '', pendingYear: 0, redEnvelope: 0 };
+      const months = Math.max(0, Number(m.monthsMarried) || 0);
+      const yearsMarried = Math.floor(months / 12);
+      const milestoneName = yearsMarried >= 1 ? this.getAnniversaryMilestoneName(yearsMarried) : '';
+      const isArch = this.isMarriageArchived ? this.isMarriageArchived(m) : false;
+      const pendingYear = (!isArch && Number(m.pendingAnniversary) > 0) ? Math.floor(Number(m.pendingAnniversary)) : 0;
+      const targetYear = pendingYear || Math.max(1, yearsMarried);
+      const redEnvelope = yearsMarried >= 1 || pendingYear >= 1 ? this.computeAnniversaryRedEnvelope(m, targetYear) : 0;
+      return {
+        yearsMarried,
+        milestoneName,
+        badgeText: yearsMarried >= 1 ? `🎉 结婚${yearsMarried}周年 · ${milestoneName}` : '',
+        pendingYear,
+        redEnvelope
+      };
+    }
+
+    celebrateAnniversary(marriageId) {
+      const m = (this.state.marriages || []).find(x => x.id === marriageId);
+      if (!m) return { ok: false, msg: '未找到该夫妻档案' };
+      if (this.isMarriageArchived(m)) return { ok: false, msg: '该夫妻已封存，无需再办周年庆贺' };
+      const info = this.getMarriageAnniversaryInfo(m);
+      const years = info.pendingYear || info.yearsMarried;
+      if (years < 1) return { ok: false, msg: '结婚满 1 年后才可举办周年纪念哦' };
+      if (years <= (m.lastCelebratedAnniversary || 0) && !info.pendingYear) {
+        return { ok: false, msg: `第 ${years} 周年已经庆贺过啦，等明年满周年再来吧！` };
+      }
+
+      const milestone = this.getAnniversaryMilestoneName(years);
+      const redEnvelope = this.computeAnniversaryRedEnvelope(m, years);
+      this.state.money += redEnvelope;
+      this.state.stats.totalIncome = (this.state.stats.totalIncome || 0) + redEnvelope;
+
+      const satDelta = 8;
+      const compDelta = 4;
+      const patDelta = 10;
+      m.satisfaction = clamp((m.satisfaction || 60) + satDelta, 0, 100);
+      m.compatibility = clamp((m.compatibility || 60) + compDelta, 5, 100);
+      this.ensureMarriagePatience(m);
+      m.spousePatience.male = clamp(m.spousePatience.male + patDelta, 0, 100);
+      m.spousePatience.female = clamp(m.spousePatience.female + patDelta, 0, 100);
+
+      const repDelta = {
+        reliable: 2 + (years >= 5 ? 2 : 0),
+        prestige: 2 + (years >= 10 ? 4 : 0),
+        conscience: 2
+      };
+      this.changeReputation(repDelta, `${m.male.name}与${m.female.name}结婚${years}周年「${milestone}」庆贺`);
+      m.lastCelebratedAnniversary = years;
+      m.pendingAnniversary = 0;
+
+      if (years >= 5) {
+        this.unlockAchievement('long_love_5', '五年木婚见证人', '见证一对亲手撮合的夫妻携手走过 5 周年木婚！');
+      }
+      if (years >= 10) {
+        this.unlockAchievement('long_love_10', '十年锡婚金招牌', '见证一对夫妻恩爱满 10 周年锡婚，收获丰厚感谢大红包！');
+      }
+
+      const title = `🎂 结婚 ${years} 周年 · ${milestone}庆典`;
+      const desc = `时光荏苒，当年你亲手牵线的<strong>${m.male.name}</strong>与<strong>${m.female.name}</strong>已经携手走过整整 <strong>${years} 年（${milestone}）</strong>！夫妻俩特地拎着喜糖与一封厚实的感恩大红包登门致谢：「多亏当年红娘慧眼牵线，这 <strong>¥${redEnvelope.toLocaleString()}</strong> 谢媒周年红包请一定收下！」`;
+      this.addEventLog('周年庆贺', `${m.male.name} 与 ${m.female.name} 共庆结婚 ${years} 周年（${milestone}），回赠红娘感谢红包 +¥${redEnvelope}`, 'festival');
+      this.addHandbook('周年喜报', `${m.male.name}与${m.female.name}喜迎结婚${years}周年「${milestone}」，送来感恩红包 +¥${redEnvelope}！`);
+      this.recordWeeklyProgress('goal_events', 1);
+      this.saveGame();
+      return {
+        ok: true,
+        marriage: m,
+        years,
+        milestone,
+        redEnvelope,
+        title,
+        desc,
+        deltas: { sat: satDelta, comp: compDelta, pat: patDelta, money: redEnvelope, rep: repDelta }
+      };
     }
 
     // ====================== 事务所经营、扩建、招聘、专场活动 ======================

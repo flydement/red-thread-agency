@@ -69,6 +69,11 @@ window.GAME_CONFIG = {
       score: 3, weight: 20, name: '优渥', baseFee: 6000,
       subTags: ['江滨拆迁三套房', '家族开厂经商', '退休干部家庭', '全款房车无负担'],
       desc: '家底厚实，看重门当户对，长辈话语权也大'
+    },
+    4: {
+      score: 4, weight: 0, name: '顶流豪门', baseFee: 18000,
+      subTags: ['顶流片酬·全县收入断层第一', '一线商业代言不断', '聚光灯顶级身价'],
+      desc: '全县收入断层第一的明星顶流身价，出手极阔绰，但伴随高强度舆论与聚光灯考验'
     }
   },
 
@@ -609,6 +614,90 @@ window.GAME_CONFIG = {
         { id: 'sparkling_treat', label: '请一杯特调无酒精果饮温和破冰', bonusStyle: ['refined', 'sweet', 'sunny'], rateBonus: 18, cost: 25 },
         { id: 'sincere_listen', label: '安静听完工作吐槽再诚恳递上名片', bonusStyle: ['pure', 'neighbor', 'tough'], rateBonus: 16 }
       ]
+    },
+    police_compound: {
+      id: 'police_compound',
+      name: '警察局家属院',
+      shortName: '警局家属院',
+      district: '平安路片区',
+      unlockLevel: 1,
+      goldenPeriods: [0, 2],
+      weekendHot: true,
+      adultOnly: true,
+      bgTheme: 'police_compound',
+      desc: '老梧桐遮荫的红砖家属院（仅限18+）。院门口挂着平安执勤公告栏，傍晚篮球场满是刚下执勤的年轻刑警、民警、交警与法医，邻里热心靠谱，最看重人品与清白家风。',
+      mapPos: { x: 84, y: 36 },
+      keyNpc: {
+        id: 'npc_zhao_police',
+        name: '退休老赵政委',
+        role: '县局退休老政委 · 家属院热心主心骨',
+        giftName: '浓香茉莉茶与护膝礼盒',
+        giftCost: 90,
+        favorTip: '帮老赵整理院里平安宣传栏和光荣榜（熟悉度+10，好感+12）',
+        clueAction: '打听警队与政法系统里踏实靠谱的单身青年',
+        appearance: { gender: 'M', age: 61, face: 5, hair: 'crew_cut', hairColor: '#6d6b69', outfit: 'cardigan_scholar', acc: 'glasses_gold', appTier: 3 }
+      },
+      approaches: [
+        { id: 'courtyard_tea', label: '在梧桐树下石桌泡茶，夸赞警队辛苦顺势聊缘分', bonusStyle: ['sunny', 'neighbor', 'tough'], rateBonus: 20 },
+        { id: 'serious_vet', label: '郑重承诺严格核实人品家风，绝不糊弄牵线', bonusStyle: ['cool', 'bookish', 'refined'], rateBonus: 18 },
+        { id: 'basketball_water', label: '在院内篮球场边递瓶矿泉水自然熟络', bonusStyle: ['pure', 'sweet', 'artsy'], rateBonus: 15 }
+      ]
+    },
+    dock_billiards: {
+      id: 'dock_billiards',
+      name: '老码头台球巷',
+      shortName: '台球巷',
+      district: '西港老码头',
+      unlockLevel: 1,
+      goldenPeriods: [1, 2],
+      weekendHot: true,
+      adultOnly: true,
+      bgTheme: 'dock_billiards',
+      desc: '老码头红砖巷里的怀旧霓虹台球厅与深夜功夫茶摊（仅限18+）。爱打台球的爽快老哥、夜宵跑腿与行踪神秘的江湖人物常在此聚首，牵线前务必摸清底细。',
+      mapPos: { x: 14, y: 80 },
+      keyNpc: {
+        id: 'npc_biao_dock',
+        name: '台球厅彪哥',
+        role: '老码头台球厅掌柜 · 江湖百事通',
+        giftName: '铁观音老茶与冰镇汽水',
+        giftCost: 80,
+        favorTip: '帮彪哥整理台球杆和茶桌计分板（熟悉度+10，好感+12）',
+        clueAction: '打听巷子里手头宽裕但缺伴的熟客底细',
+        appearance: { gender: 'M', age: 44, face: 2, hair: 'crew_cut', hairColor: '#252222', outfit: 'jacket_work', acc: 'none', appTier: 2 }
+      },
+      approaches: [
+        { id: 'dock_tea', label: '在霓虹招牌下递杯热功夫茶豪爽攀谈', bonusStyle: ['tough', 'edgy', 'luxe'], rateBonus: 20 },
+        { id: 'pool_cheer', label: '夸赞一杆清台好手艺顺势递名片', bonusStyle: ['sunny', 'glam', 'cool'], rateBonus: 17 },
+        { id: 'honest_chat', label: '坦诚聊聊想收心安稳过日子的心愿', bonusStyle: ['neighbor', 'rustic', 'refined'], rateBonus: 15 }
+      ]
+    },
+    film_studio: {
+      id: 'film_studio',
+      name: '星光影视片场街',
+      shortName: '星光影城',
+      district: '星光影视基地',
+      unlockLevel: 1,
+      goldenPeriods: [1, 2],
+      weekendHot: true,
+      adultOnly: true,
+      bgTheme: 'film_studio',
+      desc: '复古影城霓虹灯牌、场记板拱门与片场咖啡车林立（仅限18+）。常有回乡取景的顶流明星、导演、制片人、金牌经纪人与顶奢造型师出没，高颜值高收入云集！',
+      mapPos: { x: 82, y: 78 },
+      keyNpc: {
+        id: 'npc_qi_director',
+        name: '制片齐姐',
+        role: '星光影城外联制片 · 圈内人脉王',
+        giftName: '手冲精品咖啡与润喉糖礼盒',
+        giftCost: 110,
+        favorTip: '帮齐姐协调片场咖啡车和探班动线（熟悉度+10，好感+12）',
+        clueAction: '打听剧组里想悄悄脱单的明星与幕后大咖',
+        appearance: { gender: 'F', age: 38, face: 3, hair: 'bun_neat', hairColor: '#2c2220', outfit: 'trench_coat', acc: 'glasses_gold', appTier: 3 }
+      },
+      approaches: [
+        { id: 'vip_privacy', label: '郑重承诺绝对保密VIP通道、严防狗仔打扰', bonusStyle: ['luxe', 'glam', 'cool'], rateBonus: 22 },
+        { id: 'coffee_van', label: '在片场咖啡车递杯美式轻松聊圈内趣闻', bonusStyle: ['artsy', 'refined', 'sunny'], rateBonus: 18, cost: 25 },
+        { id: 'sincere_match', label: '介绍「懂圈内节奏、抗压护航」的精准配对服务', bonusStyle: ['bookish', 'pure', 'sweet'], rateBonus: 16 }
+      ]
     }
   },
 
@@ -931,6 +1020,15 @@ window.GAME_CONFIG = {
   ],
 
   // 婚后生活事件池（第7.3节）
+  EVENT_CATEGORIES: {
+    finance:  { label: '财务理财', icon: '💰', color: '#a66314' },
+    family:   { label: '家庭代际', icon: '👨‍👩‍👧', color: '#8d4b2d' },
+    social:   { label: '社交八卦', icon: '💬', color: '#3f5f8a' },
+    festival: { label: '岁时奇遇', icon: '🏮', color: '#c4312b' },
+    agency:    { label: '红娘馆突发', icon: '📺', color: '#7a3b7d' },
+    celebrity: { label: '明星风云', icon: '🌟', color: '#c98816' }
+  },
+
   MARRIAGE_EVENTS: [
     {
       id: 'inlaw_dinner',
@@ -1053,7 +1151,9 @@ window.GAME_CONFIG = {
     {
       id: 'night_stall_business',
       title: '要不要在夜市支个副业小摊',
-      prompt: '婚后手头有点紧，一方兴致勃勃想周末去滨江夜市摆个冰粉糖水摊，另一方担心太累又怕熟人撞见。',
+      category: 'finance',
+      artMood: 'finance_wave',
+      desc: '婚后手头有点紧，一方兴致勃勃想周末去滨江夜市摆个冰粉糖水摊，另一方担心太累又怕熟人撞见。',
       choices: [
         { label: '红娘出点子「试摆两周体验烟火气」', sat: 8, cost: 60, note: '结果生意红火赚回本钱，夫妻俩反而越干越带劲！' },
         { label: '劝他们先守好主业保重身体', sat: 3, cost: 0, note: '稳扎稳打虽少了惊喜，但也少了争执劳累。' }
@@ -1062,7 +1162,9 @@ window.GAME_CONFIG = {
     {
       id: 'teahouse_elder_visit',
       title: '公婆爱泡茶馆怕乱花钱',
-      prompt: '老人退休后每天去古榕茶馆坐着，一方觉得花点茶钱图个开心没啥，另一方心疼钱总爱念叨几句。',
+      category: 'family',
+      artMood: 'family_table',
+      desc: '老人退休后每天去古榕茶馆坐着，一方觉得花点茶钱图个开心没啥，另一方心疼钱总爱念叨几句。',
       choices: [
         { label: '帮他们办张平价街坊月卡当孝敬心意', sat: 9, cost: 120, note: '老人乐得合不拢嘴，小两口也少了嘴皮摩擦！' },
         { label: '劝小辈换位思考多陪老人家聊聊天', sat: 4, cost: 0, note: '情绪安抚下来，家里气氛暖了不少。' }
@@ -1071,7 +1173,9 @@ window.GAME_CONFIG = {
     {
       id: 'flower_shop_anniv',
       title: '结婚纪念日的意外小惊喜',
-      prompt: '忙碌一年差点忘了纪念日，下班路过花店才猛然想起，心里慌慌张张来找红娘支招。',
+      category: 'festival',
+      artMood: 'festival_warm',
+      desc: '忙碌一年差点忘了纪念日，下班路过花店才猛然想起，心里慌慌张张来找红娘支招。',
       choices: [
         { label: '帮忙定制一束当季小雏菊附上手写便签', sat: 10, cost: 80, note: '一开门看见花与诚挚的话，对方眼眶都亮了！' },
         { label: '提醒回家亲自做顿拿手热菜赔罪', sat: 6, cost: 0, note: '热腾腾的烟火饭菜照样暖到了心坎里。' }
@@ -1390,6 +1494,248 @@ window.GAME_CONFIG = {
         { label: '温和引导双方坦诚说清来龙去脉并约定边界感 (-¥30)', cost: 30, satDelta: 3, compDelta: 2, patienceDelta: 8, discreetDelta: 2, note: '说开后发现只是工作群乌龙，但彼此也更懂得照顾对方安全感。' },
         { label: '置之不理，让两人自己熬过冷战', cost: 0, satDelta: -11, compDelta: -6, patienceDelta: -12, note: '误会没有及时解开，猜忌的种子悄悄埋进了心里。' }
       ]
+    },
+    // === v19 新增：财务与投资理财风波 (finance) ===
+    {
+      id: 'ev_v19_fin_relative_startup',
+      title: '亲戚拉入伙创业 · 份子钱投不投',
+      category: 'finance',
+      artMood: 'finance_wave',
+      desc: '表哥拎着企划书找上门，热情游说小两口拿出一笔积蓄合开县城奶茶加盟店。一方心动想搏一搏副业，另一方觉得账目不清怕血本无归。',
+      choices: [
+        { label: '帮他们拆解成本账本，建议「只出小额体验股并签清权责」 (-¥40)', cost: 40, satDelta: 5, compDelta: 3, patienceDelta: 8, reliableDelta: 3, note: '算清账目后表哥也服气，既没伤亲戚和气又守住了小家底线！' },
+        { label: '干脆婉拒入伙，把积蓄转存稳健定期', cost: 0, satDelta: 3, compDelta: 2, patienceDelta: 4, discreetDelta: 2, note: '小家稳字当头，虽少了暴富幻想，晚上睡觉踏实多了。' },
+        { label: '顺口怂恿「趁年轻梭哈一把」，结果俩人回家吵翻天', cost: 0, satDelta: -9, compDelta: -4, patienceDelta: -10, note: '风险没评估清楚就拍板，夫妻俩为这事互相埋怨了好几天。' }
+      ]
+    },
+    {
+      id: 'ev_v19_fin_impulsive_fund',
+      title: '伴侣冲动买理财被套 · 账面吃紧',
+      category: 'finance',
+      artMood: 'finance_wave',
+      desc: '一方听信同事「稳赚不赔」的小道消息，瞒着家里买了高波动基金，结果连跌两周浮亏不少，急得整宿睡不着，生怕被另一半发现发火。',
+      choices: [
+        { label: '陪着一起向伴侣坦白并立下「大额支出双签」家规 (-¥30)', cost: 30, satDelta: 4, compDelta: 4, patienceDelta: 9, conscienceDelta: 3, note: '坦诚相告反而换来体谅，两人一起止损还学会了共同管账！' },
+        { label: '自掏腰包帮垫个小红包周转，劝他们慢慢补回窟窿 (-¥120)', cost: 120, satDelta: 7, compDelta: 2, patienceDelta: 10, reliableDelta: 3, note: '解了燃眉之急，小两口记下教训，对红娘馆更是感激不尽。' },
+        { label: '劝当事人先瞒着等回本，结果越拖越慌', cost: 0, satDelta: -8, compDelta: -5, patienceDelta: -9, note: '纸终究包不住火，瞒报带来的信任裂痕比亏钱更难修补。' }
+      ]
+    },
+    {
+      id: 'ev_v19_fin_dividend_windfall',
+      title: '意外收到集体分红与老宅补贴',
+      category: 'finance',
+      artMood: 'finance_wave',
+      desc: '村里年底核算分红加上老宅微改造补贴，小两口意外进账一笔可观余钱！一方想提前还房贷减压，另一方想带双方父母短途旅游顺便换套新家具。',
+      choices: [
+        { label: '支招「六成还贷存底、四成改善生活与孝敬长辈」', cost: 0, satDelta: 8, compDelta: 4, patienceDelta: 8, money: 80, reliableDelta: 2, note: '两头兼顾人人开心，小两口还顺手给红娘馆包了个喜庆咨询红包 +¥80！' },
+        { label: '建议趁机把家里老旧电器全换新，提升日常幸福感', cost: 0, satDelta: 6, compDelta: 2, patienceDelta: 6, prestigeDelta: 2, note: '新空调新沙发一进门，日子过得更有盼头了。' }
+      ]
+    },
+    {
+      id: 'ev_v19_fin_couple_shop',
+      title: '合开老街小铺 · 启动资金抉择',
+      category: 'finance',
+      artMood: 'finance_wave',
+      desc: '老街口空出一间租金实惠的小门面，小两口一直梦想合开一家早餐甜品铺，但启动资金还差一截，俩人在「辞职全干」和「周末试水」之间拿不定主意。',
+      choices: [
+        { label: '推荐「一人保底上班、一人先做周末快闪」低成本试错 (-¥50)', cost: 50, satDelta: 7, compDelta: 4, patienceDelta: 8, reliableDelta: 3, note: '试营业两周就攒下回头客，既稳住收入又圆了共同创业梦！' },
+        { label: '帮他们对接老街熟人房东谈下免租装修期', cost: 0, satDelta: 5, compDelta: 3, patienceDelta: 6, prestigeDelta: 3, note: '省下两个月房租压力大减，夫妻同心干劲十足！' }
+      ]
+    },
+    // === v19 新增：双方父母与家庭代际 (family) ===
+    {
+      id: 'ev_v19_fam_parents_meet',
+      title: '双方父母饭局拉锯 · 帮衬与面子',
+      category: 'family',
+      artMood: 'family_table',
+      desc: '周末两家老人聚在一起吃家常饭，聊到添置大件、日后带娃和逢年过节礼数，两边长辈各有各的讲究，饭桌气氛一度有点微妙。',
+      choices: [
+        { label: '提前教小两口「多夸对方父母、敏感话题由自家娃接招」 (-¥30)', cost: 30, satDelta: 7, compDelta: 4, patienceDelta: 9, reliableDelta: 3, note: '饭局全程笑声不断，两家老人散席时还互加了微信晒做菜！' },
+        { label: '送一盒临江老字号茶礼帮小两口圆场助兴 (-¥80)', cost: 80, satDelta: 9, compDelta: 3, patienceDelta: 10, prestigeDelta: 3, note: '礼数周到面子十足，长辈连连称赞这门亲事结得好！' },
+        { label: '让他们顺其自然硬扛，结果饭局草草收场', cost: 0, satDelta: -7, compDelta: -3, patienceDelta: -8, note: '双方心里都攒了点小疙瘩，回去路上沉默了一整晚。' }
+      ]
+    },
+    {
+      id: 'ev_v19_fam_elder_care',
+      title: '长辈住院照护分工 · 谁请假谁守夜',
+      category: 'family',
+      artMood: 'family_table',
+      desc: '家里一位老人突发小毛病需要住院调养一周，正好撞上小两口工作都忙，关于谁请假跑腿、要不要花钱请护工，两人累得情绪都有点急躁。',
+      choices: [
+        { label: '帮忙联系靠谱护工并排好「白天护工+晚上轮班」表 (-¥60)', cost: 60, satDelta: 8, compDelta: 5, patienceDelta: 12, conscienceDelta: 4, note: '老人照顾得妥妥帖帖，夫妻俩也没熬垮身子，感情患难见真情！' },
+        { label: '劝他们坦诚商量轮休方案，互相体谅别说气话', cost: 0, satDelta: 4, compDelta: 3, patienceDelta: 6, reliableDelta: 2, note: '分工明确后压力减半，老人出院时还拉着小辈的手直夸孝顺。' }
+      ]
+    },
+    {
+      id: 'ev_v19_fam_newyear_home',
+      title: '过年回谁家吃年夜饭 · 年度大考',
+      category: 'family',
+      artMood: 'family_table',
+      desc: '眼看快到腊月，两边老家都早早备好了腊肉香肠盼着小两口回家过年，车票难抢、路程又远，到底今年先回哪边，两人僵持不下。',
+      choices: [
+        { label: '出主意「今年轮流制+初二错峰团圆」或把两边老人接来一起过 (-¥40)', cost: 40, satDelta: 8, compDelta: 4, patienceDelta: 10, reliableDelta: 2, note: '定了清晰的轮流约定，两边长辈都欣然接受，年味更浓了！' },
+        { label: '建议各回各家陪父母两天，初三再汇合短途游', cost: 0, satDelta: 5, compDelta: 2, patienceDelta: 6, note: '虽然短暂分开两天，但各自尽了孝心，重逢反而更黏糊。' },
+        { label: '劝一方「先委屈忍让今年」，结果心里越想越堵', cost: 0, satDelta: -8, compDelta: -4, patienceDelta: -9, note: '单方面让步留下了心结，年夜饭吃得也没那么痛快。' }
+      ]
+    },
+    {
+      id: 'ev_v19_fam_parents_gift',
+      title: '长辈默默帮衬添置新家电',
+      category: 'family',
+      artMood: 'family_table',
+      desc: '梅雨季刚到，两边老人心疼小两口上班晾不干衣服，偷偷凑钱订了一台洗烘一体机送到门上，还附了张字条说「别舍不得用电」。',
+      choices: [
+        { label: '建议小两口周末亲自下厨请两家老人吃饭回谢', cost: 0, satDelta: 9, compDelta: 4, patienceDelta: 10, conscienceDelta: 2, note: '一顿热腾腾的家宴吃得满屋欢笑，亲情与爱情双丰收！' },
+        { label: '鼓励他们拍段暖心开箱短视频发家族群夸夸长辈', cost: 0, satDelta: 7, compDelta: 3, patienceDelta: 8, prestigeDelta: 2, note: '老人们在家族群里刷了一排大拇指，别提多开心了！' }
+      ]
+    },
+    // === v19 新增：社交圈与同事八卦 (social) ===
+    {
+      id: 'ev_v19_soc_team_gossip',
+      title: '公司团建合照误会 · 茶水间流言',
+      category: 'social',
+      artMood: 'social_gossip',
+      desc: '单位团建的大合照因为站位凑巧，被爱嚼舌根的同事截了局部图在群里乱开玩笑，话传到伴侣耳朵里变了味，差点引起一场大误会！',
+      choices: [
+        { label: '提醒当事人立刻把完整原图与团建趣事大方分享给伴侣', cost: 0, satDelta: 7, compDelta: 4, patienceDelta: 9, discreetDelta: 3, note: '原图一发真相大白，伴侣不但消气还跟着吐槽起爱八卦的同事！' },
+        { label: '支招顺手带伴侣参加下次单位家属聚餐，彻底破除流言 (-¥40)', cost: 40, satDelta: 9, compDelta: 4, patienceDelta: 10, prestigeDelta: 2, note: '夫妻俩大方亮相恩爱自然，流言不攻自破！' },
+        { label: '觉得清者自清懒得解释，任由冷空气蔓延', cost: 0, satDelta: -7, compDelta: -4, patienceDelta: -8, note: '不解释反而让对方越想越委屈，冷战了整整两天。' }
+      ]
+    },
+    {
+      id: 'ev_v19_soc_bestie_advice',
+      title: '闺蜜/兄弟好心办坏事 · 激情劝分',
+      category: 'social',
+      artMood: 'social_gossip',
+      desc: '夫妻俩本只是为晚饭洗碗拌了两句嘴，一方找死党吐槽时对方义愤填膺激情输出「这种委屈可不能忍」，差点把芝麻小事搅成了大风波。',
+      choices: [
+        { label: '约小两口喝茶点破「家事少让外人当裁判」，引导直接沟通 (-¥30)', cost: 30, satDelta: 7, compDelta: 4, patienceDelta: 9, reliableDelta: 3, note: '俩人把话说开相视一笑，约定以后有气当面消、不过夜！' },
+        { label: '建议请这位热心好友一起吃顿烧烤，现场看清小两口其实挺甜', cost: 0, satDelta: 5, compDelta: 3, patienceDelta: 6, note: '死党看完直呼「被塞一嘴狗粮」，以后再也不瞎起哄了。' }
+      ]
+    },
+    {
+      id: 'ev_v19_soc_old_classmate',
+      title: '街角偶遇老同学 · 聚会带不带伴侣',
+      category: 'social',
+      artMood: 'social_gossip',
+      desc: '下班路过临江书店偶遇多年未见的老同学，对方热情约周末吃顿饭叙旧。一方担心带伴侣去对方插不上话，不带又怕另一半多心。',
+      choices: [
+        { label: '建议大大方方带伴侣同行，开场先介绍彼此闪光点', cost: 0, satDelta: 8, compDelta: 4, patienceDelta: 8, reliableDelta: 2, note: '伴侣落落大方，老同学直夸「眼光真好」，感情更稳了！' },
+        { label: '提前报备时间地点，饭后顺路带份伴侣爱吃的甜品回家', cost: 0, satDelta: 6, compDelta: 3, patienceDelta: 7, discreetDelta: 2, note: '有边界又有心意，既叙了旧情又给足了安全感。' }
+      ]
+    },
+    {
+      id: 'ev_v19_soc_neighbor_help',
+      title: '楼下热心邻里串门 · 顺手牵红线',
+      category: 'social',
+      artMood: 'social_gossip',
+      desc: '楼下张阿姨平时总帮小两口收快递、分自家卤味，今天夸这小两口过得和睦，还顺嘴打听「当初是哪家红娘馆牵的线？我家侄子也想登记！」',
+      choices: [
+        { label: '托小两口回赠邻里一份红线馆茶点礼盒顺手递上名片 (-¥30)', cost: 30, satDelta: 7, compDelta: 3, patienceDelta: 8, money: 120, prestigeDelta: 4, reliableDelta: 3, note: '邻里口口相传是最好的活广告，当场收获咨询定金 +¥120！' },
+        { label: '感谢邻里好意，让小两口先顾好自己小日子顺带推荐', cost: 0, satDelta: 5, compDelta: 2, patienceDelta: 6, prestigeDelta: 2, note: '邻里关系融洽，楼道里天天都是好心情。' }
+      ]
+    },
+    // === v19 新增：节日与季节限定奇遇 (festival) ===
+    {
+      id: 'ev_v19_fest_qixi_rain',
+      title: '七夕骤雨打乱计划 · 伞下老面馆',
+      category: 'festival',
+      artMood: 'festival_warm',
+      desc: '七夕傍晚临江突然下起倾盆雷阵雨，原本预订好的江边露天晚餐泡了汤。两人挤在一把伞下浑身微湿，躲进巷口热气腾腾的牛肉面馆。',
+      choices: [
+        { label: '发消息鼓励他们「顺势把雨夜面馆过成独家纪念日」', cost: 0, satDelta: 9, compDelta: 5, patienceDelta: 10, conscienceDelta: 2, note: '两碗加蛋热面配着窗外雨声，反倒成了婚后最难忘的浪漫夜晚！' },
+        { label: '顺手帮忙叫一辆暖心专车并送上一束小玫瑰应急 (-¥60)', cost: 60, satDelta: 11, compDelta: 4, patienceDelta: 10, prestigeDelta: 3, note: '仪式感满分！小两口在朋友圈晒图狂夸红娘馆售后太贴心！' }
+      ]
+    },
+    {
+      id: 'ev_v19_fest_midautumn_mooncake',
+      title: '中秋月饼口味大战 · 五仁还是流心',
+      category: 'festival',
+      artMood: 'festival_warm',
+      desc: '中秋临近，客厅茶几摆满试吃月饼：一方是坚定的传统五仁派，另一方力挺爆浆奶黄流心，连给两边长辈选礼盒都差点争出火花。',
+      choices: [
+        { label: '帮他们定制「一半传统五仁、一半奶黄流心」双拼礼盒 (-¥50)', cost: 50, satDelta: 8, compDelta: 4, patienceDelta: 9, reliableDelta: 2, note: '全家人各取所爱，赏月吃饼笑得合不拢嘴！' },
+        { label: '提议周末一起在家DIY冰皮月饼，输赢靠手艺说话', cost: 0, satDelta: 7, compDelta: 5, patienceDelta: 8, note: '厨房里沾满面粉却欢笑不断，默契度蹭蹭往上涨！' }
+      ]
+    },
+    // === v19 新增：明星专属系列事件 (celebrity) ===
+    {
+      id: 'ev_v19_celeb_paparazzi',
+      title: '📸 狗仔偷拍 · 恋情曝光登热搜',
+      category: 'celebrity',
+      artMood: 'celebrity_spot',
+      requireCelebrity: true,
+      desc: '两人在临江老街吃夜宵的牵手照被蹲点狗仔高清偷拍，短短半小时冲上娱乐热搜第一！电话被打爆、评论区沸沸扬扬，小两口急忙找红娘商量公关策略。',
+      choices: [
+        { label: '果断大方官宣晒结婚照，把吃瓜流量变成全网祝福', cost: 0, satDelta: 7, compDelta: 4, patienceDelta: 8, prestigeDelta: 5, note: '真诚官宣反倒圈粉无数，全网都在夸这对「烟火神仙眷侣」！' },
+        { label: '委托律师发严正维权函，护住伴侣隐私不曝光 (-¥100)', cost: 100, satDelta: 6, compDelta: 3, patienceDelta: 10, discreetDelta: 5, note: '律师函一出偷拍账号连夜删帖道歉，伴侣安全感拉满！' },
+        { label: '采取公关冷处理假装不熟，结果伴侣觉得被藏着掖着', cost: 0, satDelta: -10, compDelta: -6, patienceDelta: -12, note: '冷处理虽压下热度，却让另一半心里凉了半截。' }
+      ]
+    },
+    {
+      id: 'ev_v19_celeb_fan_backlash',
+      title: '粉丝脱粉潮 · 舆论反扑压力',
+      category: 'celebrity',
+      artMood: 'celebrity_spot',
+      requireCelebrity: true,
+      desc: '婚讯传开后，部分极端唯粉在超话刷屏脱粉回踩，甚至有人顺藤摸瓜去伴侣社交账号下指指点点，家里气氛瞬间紧绷到了极点！',
+      choices: [
+        { label: '由明星本人发长文温柔立界限「尊重粉丝，但家人不可冒犯」', cost: 0, satDelta: 8, compDelta: 5, patienceDelta: 10, conscienceDelta: 4, note: '有担当的态度赢得路人好感，伴侣紧皱的眉头终于舒展开！' },
+        { label: '请红娘与团队联手做正面专访，引导粉丝理性祝福 (-¥120)', cost: 120, satDelta: 6, compDelta: 3, patienceDelta: 8, prestigeDelta: 4, note: '舆论风向很快扭转，脱粉风波平稳落地。' },
+        { label: '劝伴侣先注销账号忍气吞声躲风头', cost: 0, satDelta: -12, compDelta: -8, patienceDelta: -14, note: '无休止的网暴与委屈让普通人伴侣彻底心力交瘁！' }
+      ]
+    },
+    {
+      id: 'ev_v19_celeb_red_carpet',
+      title: '红毯之夜 · 聚光灯考验',
+      category: 'celebrity',
+      artMood: 'celebrity_spot',
+      requireCelebrity: true,
+      desc: '年度影视盛典红毯镁光灯闪烁不停，明星携伴侣受邀出席。镜头长枪短炮对准过来，有圈内底气的伴侣从容挥手、普通背景的伴侣却紧张得手心冒汗。',
+      choices: [
+        { label: '全程十指紧扣放慢脚步，用默契互动化解镜头压力', cost: 0, satDelta: 8, compDelta: 4, patienceDelta: 9, money: 300, prestigeDelta: 4, note: '甜蜜同框登上时尚头条，品牌方还顺手给红娘馆送来联名礼金 +¥300！' },
+        { label: '安排伴侣走VIP通道避开红毯，盛典结束后私下庆功 (-¥60)', cost: 60, satDelta: 5, compDelta: 2, patienceDelta: 7, discreetDelta: 3, note: '既顾全了体面又照顾到伴侣的自在感，贴心满分！' },
+        { label: '顾着和媒体寒暄把伴侣晾在角落，回家大吵一架', cost: 0, satDelta: -11, compDelta: -7, patienceDelta: -12, note: '聚光灯下的落差感被无限放大，两人回去一路无言。' }
+      ]
+    },
+    {
+      id: 'ev_v19_celeb_overseas_shoot',
+      title: '天价片约 · 跨国进组聚少离多',
+      category: 'celebrity',
+      artMood: 'celebrity_spot',
+      requireCelebrity: true,
+      desc: '一部国际大制作抛出天价片约，但需要封闭进组拍摄整整五个月、时差颠倒难见面。事业巅峰近在眼前，小家的陪伴却要面临严峻考验。',
+      choices: [
+        { label: '支持接下片约，并约定「每月探班+每晚固定视频」双向奔赴', cost: 0, satDelta: 6, compDelta: 4, patienceDelta: 8, money: 500, prestigeDelta: 3, note: '事业大获全胜还给红娘馆包来庆功红包 +¥500，距离反而让思念更甜！' },
+        { label: '协调剧组压缩档期，顺便给伴侣安排带薪探班行程 (-¥150)', cost: 150, satDelta: 9, compDelta: 5, patienceDelta: 11, reliableDelta: 3, note: '两全其美的安排让夫妻俩在片场都撒了一把好狗粮！' },
+        { label: '硬要求推掉片约留在家，结果双方都觉得彼此不理解', cost: 0, satDelta: -9, compDelta: -6, patienceDelta: -10, note: '错失良机后的遗憾成了两人心里挥之不去的刺。' }
+      ]
+    },
+    {
+      id: 'ev_v19_celeb_flash_divorce',
+      title: '闪婚闪离 · 声明风波',
+      category: 'celebrity',
+      artMood: 'affair_crisis',
+      requireCelebrity: true,
+      requireCelebrityOrdinary: true,
+      desc: '聚光灯落差、狗仔跟拍与聚少离多终于压垮了这段跨阶层婚姻！双方团队已经起草好「和平分手、祝各自安好」的联合声明，只等最后一刻决定是否签字官宣离婚！',
+      choices: [
+        { label: '紧急介入危机公关，陪两人推心置腹做最后一次挽回 (-¥200)', cost: 200, satDelta: 8, compDelta: 5, patienceDelta: 12, reliableDelta: 3, note: '千钧一发之际说开了积怨，联合声明被撤回，两人决定再努力一次！' },
+        { label: '尊重彼此界限，协助体面发布和平离婚声明（闪离）', cost: 0, satDelta: 0, conscienceDelta: 2, prestigeDelta: -3, triggerDivorce: true, note: '热搜瞬间「爆」了！两人体面和平官宣离婚，各自回归原本的生活轨道。' }
+      ]
+    },
+    {
+      id: 'ev_v19_celeb_power_couple',
+      title: '金牌护航 · 圈内官宣赢麻了',
+      category: 'celebrity',
+      artMood: 'celebrity_spot',
+      requireCelebrity: true,
+      requireCelebrityCircle: true,
+      desc: '同行/圈内护航伴侣强强联手！不仅把热搜节奏拿捏得死死的，还顺势拿下了顶级夫妻双人代言，连临江红线事务所都被媒体夸成「最懂强强联合的神仙红娘馆」！',
+      choices: [
+        { label: '趁热打铁收下夫妻俩的联名谢媒大礼，并在店里挂出合影', cost: 0, satDelta: 12, compDelta: 6, patienceDelta: 12, money: 680, prestigeDelta: 8, reliableDelta: 4, note: '豪赚谢媒大礼 +¥680，口碑排面直接拉满，堪称明星婚配典范！' },
+        { label: '低调收下心意并把部分礼金捐给县城艺术公益课堂', cost: 0, satDelta: 10, compDelta: 6, patienceDelta: 10, money: 300, conscienceDelta: 8, prestigeDelta: 6, note: '公益美名传遍全县，全网盛赞这对夫妻格局大气！' }
+      ]
     }
   ],
 
@@ -1515,6 +1861,81 @@ window.GAME_CONFIG = {
       choices: [
         { label: '泡上一壶好明前茶，认真把老两口的相处心得记进红娘手账 (-¥50)', cost: 50, rep: { conscience: 5, reliable: 5, prestige: 3 }, skill: { insight: 4, affinity: 2 }, note: '「满意靠哄，长久靠合」——老两口一句话点透了婚后契合度的真谛！' },
         { label: '顺手请老两口帮事务所题一幅「佳偶天成」小横幅挂门头', cost: 80, rep: { prestige: 7, success: 3 }, note: '金婚长辈亲手题字，老街坊路过都要夸两句好彩头！' }
+      ]
+    },
+    // === v19 新增：节日奇遇 (festival) ===
+    {
+      id: 'ev_v19_fest_temple_fair',
+      title: '新春庙会红线签 · 临江古街奇遇',
+      category: 'festival',
+      artMood: 'festival_warm',
+      desc: '临江古街张灯结彩办起了新春庙会，戏台锣鼓喧天、糖画飘香。庙会主办方特邀红线事务所在姻缘树下设一处「求上上签·挂红绸」摊位！',
+      trigger: { minDay: 12 },
+      choices: [
+        { label: '免费派发手写祈福红绸，顺带收集单身青年择偶心愿 (-¥80)', cost: 80, rep: { prestige: 7, conscience: 5, reliable: 4 }, skill: { affinity: 3, planning: 2 }, note: '姻缘树挂满红绸，满街欢声笑语，红线事务所成了庙会最火打卡点！' },
+        { label: '推出「庙会限定速配盲盒茶券」，既热闹又增收', cost: 0, rep: { prestige: 5, success: 3 }, money: 480, note: '现场年轻人排起长队抽茶券，当天净赚咨询活动收入 +¥480！' }
+      ]
+    },
+    {
+      id: 'ev_v19_fest_winter_dumplings',
+      title: '冬至包饺子茶话会 · 热气暖人心',
+      category: 'festival',
+      artMood: 'festival_warm',
+      desc: '冬至寒风起，店里飘出姜枣茶香。几位老客户提议一起在事务所支起案板包饺子，顺便请最近有点闹别扭的小两口和腼腆单身会员都来搭把手。',
+      trigger: { minDay: 24 },
+      choices: [
+        { label: '自费备齐三种馅料和热羊汤，办一场团圆暖心饺子宴 (-¥100)', cost: 100, rep: { conscience: 6, reliable: 5, prestige: 4 }, skill: { affinity: 4 }, note: '热气腾腾的一锅饺子下肚，腼腆的开口笑了，闹别扭的也悄悄牵了手！' },
+        { label: '大家AA自带拿手小菜，轻松热闹不铺张', cost: 0, rep: { reliable: 4, conscience: 3 }, skill: { eloquence: 2 }, note: '简朴却真挚的烟火气，让大伙儿都把事务所当成了娘家。' }
+      ]
+    },
+    // === v19 新增：红娘馆口碑与行业突发 (agency) ===
+    {
+      id: 'ev_v19_ag_tv_interview',
+      title: '县城电视台来采访 · 镜头前的招牌',
+      category: 'agency',
+      artMood: 'agency_spot',
+      desc: '临江县融媒体中心扛着摄像机上门，想拍一期《小城烟火里的牵线人》专题短片，镜头正对着你的红线木板和茶桌，怎么配合最加分？',
+      trigger: { minDay: 18 },
+      choices: [
+        { label: '真诚讲述「先懂人再牵线」的用心故事，并隐去会员真实姓名', cost: 0, rep: { prestige: 8, discreet: 6, conscience: 4 }, skill: { eloquence: 3 }, money: 360, note: '节目播出后县里反响热烈，既赚足排面又守住嘴严金字招牌！' },
+        { label: '顺势推出「电视观众专属首诊优惠」，把流量变成客源 (-¥60)', cost: 60, rep: { prestige: 6, success: 5 }, money: 720, note: '热线电话响了一整天，新客咨询蜂拥而至！' }
+      ]
+    },
+    {
+      id: 'ev_v19_ag_rival_poach',
+      title: '竞争对手挖墙脚 · 贴吧恶意差评',
+      category: 'agency',
+      artMood: 'agency_spot',
+      desc: '街对面新开了一家花哨连锁婚介，不仅派人在巷口发低价传单挖客，还在本地论坛发了几条阴阳怪气的匿名帖子暗讽老店「太土气」。',
+      trigger: { minDay: 35 },
+      choices: [
+        { label: '不打口水仗，公开透明服务细则并请老客户现身分享真实好评 (-¥50)', cost: 50, rep: { reliable: 8, conscience: 5, prestige: 5 }, skill: { planning: 3 }, note: '真金不怕火炼！街坊和老客户自发刷屏力挺，谣言不攻自破！' },
+        { label: '沉住气苦练内功，趁机升级店内茶水与免费回访服务', cost: 0, rep: { reliable: 6, discreet: 4 }, skill: { insight: 3 }, note: '对手越浮躁，老店的踏实靠谱反而越显得难能可贵。' },
+        { label: '跟风打折促销硬刚价格战', cost: 120, rep: { prestige: 2, reliable: -2 }, money: 220, note: '虽然抢回几单生意，但利润变薄、店里忙得团团转。' }
+      ]
+    },
+    {
+      id: 'ev_v19_ag_grateful_village',
+      title: '老客户带全村亲戚上门报恩',
+      category: 'agency',
+      artMood: 'agency_spot',
+      desc: '去年促成的一对恩爱夫妻趁着赶集日，拎着两大篮土鸡蛋和腊味领着七八位单身表亲热热闹闹涌进店里，直说「全村都认准你家红线馆」！',
+      trigger: { minDeals: 2 },
+      choices: [
+        { label: '热情奉茶挨个细心登记需求，并回赠喜糖礼袋 (-¥60)', cost: 60, rep: { prestige: 7, reliable: 6, success: 4 }, money: 520, skill: { affinity: 3 }, note: '满屋欢笑声传出半条街，口碑与账面双双飘红！' },
+        { label: '先把亲戚们的条件分类归档，约定错峰一对一深聊', cost: 0, rep: { reliable: 6, discreet: 4 }, money: 320, skill: { insight: 2 }, note: '井井有条的专业劲头让长辈们直竖大拇指！' }
+      ]
+    },
+    {
+      id: 'ev_v19_ag_blackout_candle',
+      title: '老街突发停电 · 烛光相亲茶话会',
+      category: 'agency',
+      artMood: 'agency_spot',
+      desc: '傍晚正是店里人气最旺的时候，老街电网检修突然一片漆黑！屋里好几位刚见面的男女正手足无措，你灵机一动翻出柜子里的红蜡烛和应急灯。',
+      trigger: { minDay: 15 },
+      choices: [
+        { label: '点起暖黄烛光改办「不看条件只听声音」蒙面破冰茶话会', cost: 0, rep: { prestige: 6, conscience: 5, reliable: 4 }, skill: { planning: 4, eloquence: 2 }, note: '卸下拘谨后大家聊得格外走心，来电时好几对已经相谈甚欢！' },
+        { label: '发一轮手工桂花糕压惊并爽快退还当晚茶位费 (-¥80)', cost: 80, rep: { conscience: 8, reliable: 5 }, note: '贴心周到的应急处理赢得满堂喝彩，没人抱怨半句！' }
       ]
     }
   ],
@@ -3040,6 +3461,225 @@ window.GAME_CONFIG = {
       ],
       lifeAttrs: { housing: '古城自有小院', car: '代步电瓶车', family: '书香手作世家', habit: '喝茶听曲不抽烟', savings: '略有存款' },
       look: { templateId: 'm_retro_artisan', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'hc_police_lu',
+      name: '陆振东',
+      gender: 'M',
+      age: 30,
+      job: '刑警',
+      edu: '本科',
+      district: '平安路片区',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'tough',
+      wealthTier: 3,
+      wealthSub: '警队骨干·单位分房',
+      mainTrait: 'honest',
+      subTraits: ['正直', '靠谱', '有担当'],
+      hiddenTrait: 'none',
+      willingness: 76,
+      patience: 84,
+      trust: 78,
+      scenePool: 'police_compound',
+      bio: '县刑侦大队骨干，身板挺拔眼神清亮，办案雷厉风行、私下却是个会煲排骨汤的实在人。因为常年值班出外勤耽误了个人问题，家属院老赵政委天天替他张罗。',
+      relation: '退休老赵政委最看好的徒弟，院里街坊公认的模范青年。',
+      dialogues: [
+        '干我们这行作息不算规律，但我保证人品端正、绝不藏着掖着。',
+        '要是遇上通情达理的另一半，休息日家务买菜我全包！'
+      ],
+      lifeAttrs: { housing: '警察局家属院两居', car: '国产硬派SUV', family: '军人世家家风严正', habit: '晨跑自律不沾恶习', savings: '稳健积蓄' },
+      look: { templateId: 'm_sporty_handsome', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'hc_police_lin',
+      name: '林清越',
+      gender: 'F',
+      age: 27,
+      job: '社区民警',
+      edu: '本科',
+      district: '平安路片区',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'sunny',
+      wealthTier: 3,
+      wealthSub: '编内稳定·福利好',
+      mainTrait: 'gentle',
+      subTraits: ['热心', '机敏', '好沟通'],
+      hiddenTrait: 'none',
+      willingness: 80,
+      patience: 86,
+      trust: 80,
+      scenePool: 'police_compound',
+      bio: '老街片区的社区女民警，笑起来爽朗亲切，全县哪家丢了猫、哪户邻里拌嘴都找她调解。想找个三观正、懂得互相体谅的踏实伴侣。',
+      relation: '和老街商户、红线事务所都熟络，是邻里口中的「小太阳」。',
+      dialogues: [
+        '天天帮街坊调解家庭矛盾，轮到自己相亲倒有点不好意思啦。',
+        '我不图大富大贵，就图人正心善、遇事能坐下来好好商量。'
+      ],
+      lifeAttrs: { housing: '单位公租暖居', car: '白色代步小电车', family: '和睦双职工家庭', habit: '爱逛早市爱养花', savings: '小有积蓄' },
+      look: { templateId: 'f_cool_teacher', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'hc_police_shen',
+      name: '沈昭',
+      gender: 'F',
+      age: 29,
+      job: '法医',
+      edu: '硕士',
+      district: '平安路片区',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'cool',
+      wealthTier: 3,
+      wealthSub: '专业技术编制',
+      mainTrait: 'pragmatic',
+      subTraits: ['冷静', '细心', '反差萌'],
+      hiddenTrait: 'none',
+      willingness: 72,
+      patience: 82,
+      trust: 74,
+      scenePool: 'police_compound',
+      bio: '县局技术室高材生法医，外冷内热、思路极其清晰。不少相亲对象一听职业就打退堂鼓，其实她下班爱做甜点、撸橘猫，温柔得很。',
+      relation: '陆振东的办案搭档，偶尔去文创园和家属院散步。',
+      dialogues: [
+        '别被「法医」两个字吓到，我平时最大的爱好其实是烤戚风蛋糕。',
+        '逻辑清楚、情绪稳定、不迷信偏见的人，最能打动我。'
+      ],
+      lifeAttrs: { housing: '平安路电梯小两居', car: '银色家用轿车', family: '高知书香家庭', habit: '爱干净爱烘焙', savings: '积蓄丰厚' },
+      look: { templateId: 'f_career_thirty', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'hc_mob_chen',
+      name: '陈九爷',
+      gender: 'M',
+      age: 36,
+      job: '社团大哥',
+      edu: '高中',
+      district: '西环微醺巷',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 3,
+      styleTag: 'tough',
+      wealthTier: 3,
+      wealthSub: '夜场多处暗股·现金阔绰',
+      mainTrait: 'flashy',
+      subTraits: ['讲义气', '行踪神秘', '出手阔绰'],
+      hiddenTrait: 'debt_secret',
+      willingness: 74,
+      patience: 66,
+      trust: 62,
+      scenePool: 'dock_billiards',
+      bio: '西环夜场和老巷一带人称「九哥」的江湖人物，西装笔挺、墨镜不离身，表面做娱乐城生意出手极大方，实则往来复杂、行踪神秘。最近突然动了收心成家的念头。',
+      relation: '常在西环小酒馆与夜店包厢出没，街坊对其背景讳莫如深。',
+      dialogues: [
+        '钱不是问题，排场管够！我陈九只想找个懂事的过安稳日子。',
+        '别打听我以前混哪条道的——对了，尽量别给我介绍穿制服的啊。'
+      ],
+      lifeAttrs: { housing: '江边顶楼复式', car: '黑色加长豪车', family: '江湖人脉复杂', habit: '深夜喝功夫茶', savings: '现金流神秘' },
+      look: { templateId: 'm_tough_boss', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'hc_mob_lan',
+      name: '阿岚',
+      gender: 'F',
+      age: 28,
+      job: '黑社会',
+      edu: '大专',
+      district: '西环微醺巷',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'glam',
+      wealthTier: 3,
+      wealthSub: '老巷场子管事·来路神秘',
+      mainTrait: 'flashy',
+      subTraits: ['飒爽', '嘴硬心软', '背景复杂'],
+      hiddenTrait: 'ex_linger',
+      willingness: 70,
+      patience: 68,
+      trust: 60,
+      scenePool: 'dock_billiards',
+      bio: '老巷夜场里说一不二的「白玫瑰」大姐头，气质明艳气场十足，手下管着几处娱乐摊子，往来复杂、行踪神秘。嘴上说不想靠男人，心里却羡慕普通人家的灯火。',
+      relation: '与陈九爷同片区往来，常在夜店与清吧露面。',
+      dialogues: [
+        '姐自己挣钱自己花，来相亲就是想看看这世上还有没有能降得住我的人。',
+        '以前的事翻篇了，可千万别给我牵线什么查户口的，我嫌拘束！'
+      ],
+      lifeAttrs: { housing: '新城高层精装房', car: '酒红色轿跑', family: '独闯江湖多年', habit: '晚睡听黑胶', savings: '灰色积蓄颇丰' },
+      look: { templateId: 'f_night_glam', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'hc_celeb_su',
+      name: '苏晚晴',
+      gender: 'F',
+      age: 26,
+      job: '明星',
+      edu: '本科',
+      district: '滨江文创园',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'glam',
+      wealthTier: 4,
+      wealthSub: '顶流片酬·全县收入断层第一',
+      celebTags: ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质'],
+      mainTrait: 'romantic',
+      subTraits: ['流量光环', '行程极忙', '外冷内热'],
+      hiddenTrait: 'none',
+      willingness: 74,
+      patience: 76,
+      trust: 70,
+      scenePool: 'film_studio',
+      bio: '从临江走出去的当红影视小花，回乡拍文艺片期间偷偷戴着墨镜来红线事务所登记。收入全县断层第一，却深受狗仔与热搜困扰，渴望找到懂圈内规则、能并肩抗住聚光灯的伴侣。',
+      relation: '滨江文创园剧组常客，连剧组导演和经纪人都操心她的终身大事。',
+      dialogues: [
+        '钱我多得花不完，只是每次恋情被狗仔拍到，普通人真的扛不住热搜压力。',
+        '要是能遇上经纪人、导演、律师或同样抗压的圈内人，日子肯定稳当得多！'
+      ],
+      lifeAttrs: { housing: '江景独栋大平层', car: '定制保姆车+豪车', family: '演艺工作室核心', habit: '深夜研读剧本', savings: '顶流千万级身价' },
+      look: { templateId: 'f_summer_chic', wardrobeIdx: 0, acc: 'none' }
+    },
+    {
+      id: 'hc_celeb_gu',
+      name: '顾星河',
+      gender: 'M',
+      age: 28,
+      job: '明星',
+      edu: '本科',
+      district: '滨江文创园',
+      marital: '未婚',
+      marriageCount: 0,
+      hasKids: false,
+      appTier: 4,
+      styleTag: 'luxe',
+      wealthTier: 4,
+      wealthSub: '一线顶流·商业代言不断',
+      celebTags: ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质'],
+      mainTrait: 'generous',
+      subTraits: ['聚光灯体质', '绅士体面', '聚少离多'],
+      hiddenTrait: 'none',
+      willingness: 72,
+      patience: 74,
+      trust: 72,
+      scenePool: 'film_studio',
+      bio: '唱演双栖的国民男神，回乡休整期间低调造访红线事务所。身价断层第一、出手极大方，但常年进组跑通告且粉丝敏锐，与普通人成婚极易爆发舆论摩擦，急需同频护航伴侣。',
+      relation: '偶尔深夜在西环清吧包厢小坐，红线事务所最高规格VIP。',
+      dialogues: [
+        '镜头前风光无限，收工后其实只想找个懂我节奏、不怕闪光灯的人说说话。',
+        '圈外人往往受不了狗仔跟拍和聚少离多，红娘帮我把把关，最好找圈内或高抗压的！'
+      ],
+      lifeAttrs: { housing: '临江顶奢江景墅', car: '限量定制超跑', family: '个人演艺公司老板', habit: '健身练声控糖', savings: '顶流断层身价' },
+      look: { templateId: 'm_handsome_charm', wardrobeIdx: 0, acc: 'none' }
     }
   ],
 
@@ -3074,12 +3714,21 @@ window.GAME_CONFIG = {
     nightclub:  ['夜店调酒师', '驻唱歌手', 'DJ打碟师', '代驾司机', '夜宵跑腿', '台球助教', 'KTV前台'],
     ktv:        ['KTV前台', '驻唱歌手', '代驾司机', '夜宵跑腿', '台球助教', '夜店调酒师', '二手车评估师'],
     morning_alley: ['早餐摊主', '生鲜店主', '外卖骑手', '社区网格员', '退休教师', '烘焙甜点师', '装修工头', '药店店员'],
-    creative_park: ['独立摄影师', '烘焙甜点师', '非遗手艺人', '花店店主', '直播带货主播', '自媒体剪辑师', '服装买手店主', '宠物医生'],
+    creative_park: ['独立摄影师', '烘焙甜点师', '非遗手艺人', '花店店主', '直播带货主播', '自媒体剪辑师', '服装买手店主', '宠物医生', '导演', '制片人', '顶奢造型师', '金牌经纪人'],
     river_jog:     ['急诊护士', '小学班主任', '宠物医生', '健身教练', '律师', '中学数学老师', '园林绿化员', '县医院药剂师'],
     old_town_lane: ['非遗手艺人', '茶馆老板', '图书装帧师', '中医理疗师', '独立摄影师', '退休教师', '社区社工', '花艺学徒'],
-    office_plaza:  ['律师', '银行柜员', '公务员科员', '会计', '自动化工程师', '跨境电商运营', '急诊护士', '保险顾问'],
-    bistro_alley:  ['律师', '独立摄影师', '直播带货主播', '急诊护士', '夜店调酒师', '驻唱歌手', '代驾司机', '服装买手店主']
+    office_plaza:  ['律师', '银行柜员', '公务员科员', '会计', '自动化工程师', '跨境电商运营', '急诊护士', '保险顾问', '投资人', '金牌经纪人', '私家医生'],
+    bistro_alley:    ['律师', '独立摄影师', '直播带货主播', '急诊护士', '夜店调酒师', '驻唱歌手', '代驾司机', '服装买手店主'],
+    police_compound: ['刑警', '社区民警', '交警', '法医', '警务辅警', '警校教官', '急诊护士', '小学班主任', '公务员科员', '律师', '中学数学老师', '县医院药剂师', '银行柜员', '会计'],
+    dock_billiards:  ['社团大哥', '道上混混', '台球助教', '夜宵跑腿', '代驾司机', '货车司机', '汽修工', '夜市烧烤摊主', '茶馆老板', '健身教练'],
+    film_studio:     ['导演', '制片人', '金牌经纪人', '顶奢造型师', '独立摄影师', '直播带货主播', '投资人', '律师', '私家医生', '服装买手店主']
   },
+
+  POLICE_JOBS: ['刑警', '社区民警', '交警', '法医', '警务辅警', '警校教官'],
+  UNDERWORLD_JOBS: ['黑社会', '社团大哥', '道上混混', '江湖大佬'],
+  CELEBRITY_JOBS: ['明星'],
+  CELEBRITY_COMPAT_JOBS: ['明星', '金牌经纪人', '导演', '制片人', '律师', '投资人', '私家医生', '顶奢造型师', '独立摄影师', '直播带货主播'],
+  CELEBRITY_TAGS: ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质'],
 
   // 罕见职业（低概率触发，强调处境共情、流言风险与帮扶转行弧线）
   RARE_OCCUPATIONS: [
@@ -3106,11 +3755,70 @@ window.GAME_CONFIG = {
       resetJobPool: ['烘焙师', '药店店员', '服装买手店主', '美甲店老板', '幼儿园保育员', '茶室接待'],
       resetCost: 220,
       desc: '过往经历坎坷、承受流言压力，如今只想彻底告别从前，踏实找份正当营生与善意归宿。'
+    },
+    {
+      name: '黑社会',
+      chance: 0.012,
+      genders: ['M', 'F'],
+      minAge: 20,
+      maxAge: 52,
+      wealthTier: 3,
+      wealthSub: '道上往来复杂',
+      resetJobPool: ['烧烤摊主', '健身教练', '物流车队调度', '茶馆老板', '汽修工'],
+      resetCost: 260,
+      desc: '常年在老巷夜场混迹、人脉复杂行踪神秘，表面出手阔绰讲义气，实则身背协查隐患，切忌乱往警察面前凑！'
+    },
+    {
+      name: '明星',
+      chance: 0.010,
+      genders: ['M', 'F'],
+      minAge: 18,
+      maxAge: 42,
+      wealthTier: 4,
+      wealthSub: '顶流片酬·全县收入断层第一',
+      celebTags: ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质'],
+      resetJobPool: ['导演', '制片人', '金牌经纪人', '独立摄影师'],
+      resetCost: 300,
+      desc: '自带流量光环与狗仔关注，收入全县断层最高！但与普通人结婚极易因舆论与聚少离多闪离，需匹配金牌经纪人/导演/制片人/律师/投资人等圈内护航职业方能长久。'
     }
   ],
 
   // v12 不同职业专属事件库（约会偶遇 + 婚后/回访专属剧情）
   OCCUPATION_EVENTS: [
+    {
+      id: 'occ_police_criminal',
+      matchJobs: ['刑警', '法医', '警校教官'],
+      dateEvent: {
+        id: 'de_occ_police_criminal', artMood: 'affair_twist', title: '职业插曲 · 约会中途紧急出警',
+        desc: '电影刚开场十分钟，警队紧急来电要回队核查线索！虽然临时爽约，但TA忙完连夜绕路送来两杯热奶茶并诚恳道歉，靠谱担当反而让人心动！',
+        bonusA: 6, willDelta: 5, patDelta: 3, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_police_criminal', title: '执勤错过纪念日 · 锦旗暖了全家', artMood: 'festival_warm', isOccupationEvent: true,
+        desc: '结婚纪念日当天正好撞上跨县专案收网，警队一方连夜加班没能回家切蛋糕，另一半嘴上说理解，心里难免有点小失落。第二天受助群众却登门送来一面红彤彤的锦旗！',
+        choices: [
+          { label: '帮他们把锦旗和纪念日补拍合影挂进客厅并送束鲜花 (-¥50)', cost: 50, satDelta: 9, compDelta: 5, patienceDelta: 10, prestigeDelta: 3, note: '失落瞬间化作满心骄傲，小两口约定周末补吃一顿大餐！' },
+          { label: '劝警队一方回家立刻补写一张走心手写情书赔罪', cost: 0, satDelta: 6, compDelta: 3, patienceDelta: 7, note: '硬汉/飒姐笨拙却真挚的字句，一下子把委屈全都哄没了！' }
+        ]
+      }
+    },
+    {
+      id: 'occ_police_community',
+      matchJobs: ['社区民警', '交警', '警务辅警'],
+      dateEvent: {
+        id: 'de_occ_police_community', artMood: 'warm_anniversary', title: '职业插曲 · 雨夜执勤暖心接送',
+        desc: '傍晚突降暴雨，执勤岗亭旁积水深，刚换班的民警/交警顺手扶老奶奶过完马路，又一路撑伞把约会对象安全护送到家门口，安全感爆棚！',
+        bonusA: 6, willDelta: 5, patDelta: 4, cashDelta: 0
+      },
+      marriageEvent: {
+        id: 'ev_occ_police_community', title: '调解邻里拌嘴 · 顺带治好自家冷战', artMood: 'family_table', isOccupationEvent: true,
+        desc: '小两口早上刚为一点琐事互相赌气，白天警务一方帮社区一对吵架夫妻调解完，听完别人的委屈猛然反思自己，下班拎着伴侣最爱的卤味回家主动认错！',
+        choices: [
+          { label: '借势夸赞「会调解更会疼人」，送张双人茶馆券助兴 (-¥40)', cost: 40, satDelta: 8, compDelta: 4, patienceDelta: 9, reliableDelta: 2, note: '一顿热卤味配一壶好茶，小别扭烟消云散，感情比从前还甜！' },
+          { label: '笑着提醒他们把「先听对方说完」写进自家公约', cost: 0, satDelta: 5, compDelta: 3, patienceDelta: 6, note: '两人相视一笑，默契又上了一个台阶。' }
+        ]
+      }
+    },
     {
       id: 'occ_er_nurse',
       matchJobs: ['急诊护士', '县医院护士', '牙科护士'],

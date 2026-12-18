@@ -1336,6 +1336,302 @@
     return can;
   }
 
+
+  // ====================== 场景：警察局家属院 (police_compound) ======================
+  function bakePoliceCompoundScene() {
+    const can = document.createElement('canvas');
+    can.width = SW; can.height = SH;
+    const ctx = can.getContext('2d');
+    const rng = mulberry32(99110);
+
+    // 暖阳浅蓝晴空与远处屋脊
+    const sky = ctx.createLinearGradient(0, 0, 0, 128);
+    sky.addColorStop(0, '#7eb2db');
+    sky.addColorStop(0.65, '#c7e0f0');
+    sky.addColorStop(1, '#f4e6cf');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, SW, 130);
+
+    // 院内青石板与暖灰水泥地
+    drawStoneCourtyard(ctx, 0, 142, SW, SH - 142, 26, 18, ['#c8c0b4', '#bfb7ab', '#d1c9bd'], 0.14, 99111);
+
+    // 红砖家属楼立面（左侧与后排）
+    ctx.fillStyle = '#9d4c3e';
+    ctx.fillRect(24, 34, 240, 122);
+    ctx.fillStyle = '#843c30';
+    for (let y = 40; y < 152; y += 8) ctx.fillRect(24, y, 240, 1);
+    // 蓝灰楼顶女儿墙
+    ctx.fillStyle = '#334d6e';
+    ctx.fillRect(18, 26, 252, 10);
+    // 规整窗户与阳台晾晒藏蓝衬衫
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 4; col++) {
+        const wx = 44 + col * 52;
+        const wy = 48 + row * 48;
+        ctx.fillStyle = '#e7edf2';
+        ctx.fillRect(wx, wy, 32, 26);
+        ctx.fillStyle = '#4e6f94';
+        ctx.fillRect(wx + 3, wy + 3, 12, 20);
+        ctx.fillRect(wx + 17, wy + 3, 12, 20);
+        // 阳台栏杆
+        ctx.fillStyle = '#d4c9bc';
+        ctx.fillRect(wx - 4, wy + 26, 40, 6);
+        if ((row + col) % 2 === 0) {
+          // 晾晒藏蓝制服衬衫
+          ctx.fillStyle = '#24416b';
+          ctx.fillRect(wx + 8, wy + 18, 12, 12);
+          ctx.fillStyle = '#dce8f5';
+          ctx.fillRect(wx + 22, wy + 20, 8, 10);
+        }
+      }
+    }
+
+    // 院门红砖门柱与蓝白门牌「警察局家属院」
+    ctx.fillStyle = '#8e3d32';
+    ctx.fillRect(284, 58, 22, 102);
+    ctx.fillRect(426, 58, 22, 102);
+    ctx.fillStyle = '#d9cfc1';
+    ctx.fillRect(280, 52, 30, 8);
+    ctx.fillRect(422, 52, 30, 8);
+    // 门牌横额
+    ctx.fillStyle = '#1e4475';
+    ctx.fillRect(306, 62, 120, 22);
+    ctx.fillStyle = '#f2f6fb';
+    ctx.fillRect(309, 65, 114, 16);
+    ctx.fillStyle = '#1e4475';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('警察局家属院', 330, 77);
+    // 铁艺大门
+    ctx.fillStyle = '#2f3d4d';
+    for (let x = 310; x < 424; x += 9) ctx.fillRect(x, 86, 2, 70);
+    ctx.fillRect(306, 106, 120, 3);
+    ctx.fillRect(306, 138, 120, 3);
+
+    // 执勤光荣公告栏（右侧红框玻璃橱窗）
+    ctx.fillStyle = '#294870';
+    ctx.fillRect(468, 74, 140, 82);
+    ctx.fillStyle = '#c8342b';
+    ctx.fillRect(468, 74, 140, 14);
+    ctx.fillStyle = '#fff5e4';
+    ctx.fillRect(475, 92, 126, 56);
+    // 公告纸与红星
+    ctx.fillStyle = '#e8dfd0';
+    ctx.fillRect(482, 98, 34, 42);
+    ctx.fillRect(522, 98, 34, 42);
+    ctx.fillRect(562, 98, 32, 42);
+    ctx.fillStyle = '#c8342b';
+    ctx.fillRect(490, 103, 18, 4);
+    ctx.fillRect(530, 103, 18, 4);
+    ctx.fillStyle = '#4c5e75';
+    ctx.fillRect(476, 156, 8, 22);
+    ctx.fillRect(592, 156, 8, 22);
+
+    // 院内半场篮球场（右下暖红塑胶与白线）
+    ctx.fillStyle = '#a95545';
+    ctx.fillRect(334, 212, 266, 118);
+    ctx.strokeStyle = '#f5efe4';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(342, 220, 250, 102);
+    ctx.beginPath();
+    ctx.arc(467, 271, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    // 篮球架
+    ctx.fillStyle = '#334863';
+    ctx.fillRect(580, 190, 6, 82);
+    ctx.fillStyle = '#f7f9fc';
+    ctx.fillRect(564, 192, 22, 18);
+    ctx.strokeStyle = '#d4442f';
+    ctx.strokeRect(569, 198, 12, 9);
+
+    // 左侧石桌茶座（老赵政委常坐处）
+    ctx.fillStyle = '#d2c8ba';
+    ctx.fillRect(108, 254, 62, 14);
+    ctx.fillStyle = '#9c9286';
+    ctx.fillRect(130, 268, 18, 22);
+    ctx.fillStyle = '#bdb3a4';
+    ctx.fillRect(82, 268, 20, 16);
+    ctx.fillRect(178, 268, 20, 16);
+
+    // 老梧桐树干与茂密暖绿树冠
+    ctx.fillStyle = '#634935';
+    ctx.fillRect(52, 118, 22, 112);
+    const canopyColors = ['#3b6b3e', '#4c8049', '#619953', '#7bb061'];
+    for (let i = 0; i < 42; i++) {
+      ctx.fillStyle = canopyColors[i % canopyColors.length];
+      const cx = 24 + Math.floor(rng() * 145);
+      const cy = 22 + Math.floor(rng() * 102);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 14 + Math.floor(rng() * 14), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 斑驳树影
+    ctx.fillStyle = 'rgba(26, 46, 30, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(112, 236, 92, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 斜射暖阳光束
+    const sun = ctx.createLinearGradient(0, 0, 280, 260);
+    sun.addColorStop(0, 'rgba(255, 244, 210, 0.22)');
+    sun.addColorStop(1, 'rgba(255, 244, 210, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, SW, SH);
+
+    return can;
+  }
+
+
+  // ====================== 场景：老码头台球巷 (dock_billiards) ======================
+  function bakeDockBilliardsScene() {
+    const can = document.createElement('canvas');
+    can.width = SW; can.height = SH;
+    const ctx = can.getContext('2d');
+    const rng = mulberry32(77331);
+
+    // 暮蓝夜色与微光江雾
+    const sky = ctx.createLinearGradient(0, 0, 0, 140);
+    sky.addColorStop(0, '#131b2e');
+    sky.addColorStop(0.65, '#222d47');
+    sky.addColorStop(1, '#3a3245');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, SW, 145);
+
+    // 青灰潮湿码头石板巷
+    drawStoneCourtyard(ctx, 0, 145, SW, SH - 145, 28, 18, ['#3c404d', '#464a58', '#343844'], 0.08, 77332);
+
+    // 老红砖台球厅门面
+    ctx.fillStyle = '#5c2f2d';
+    ctx.fillRect(36, 44, 336, 128);
+    ctx.fillStyle = '#472221';
+    for (let y = 50; y < 170; y += 8) ctx.fillRect(36, y, 336, 1);
+
+    // 怀旧霓虹招牌「老码头台球」
+    ctx.fillStyle = '#1b1d2b';
+    ctx.fillRect(92, 54, 220, 34);
+    ctx.strokeStyle = '#ff6b4a';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(94, 56, 216, 30);
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('★ 老码头台球厅 ★', 128, 77);
+
+    // 透出绿毡台球桌的暖光橱窗
+    ctx.fillStyle = '#243a32';
+    ctx.fillRect(58, 100, 138, 60);
+    ctx.fillStyle = '#1e8a5c';
+    ctx.fillRect(72, 126, 110, 24);
+    ctx.fillStyle = '#f5f5f5';
+    ctx.fillRect(102, 134, 4, 4);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(138, 132, 4, 4);
+    ctx.fillStyle = '#e63946';
+    ctx.fillRect(146, 137, 4, 4);
+
+    // 敞开卷帘门与灯笼
+    ctx.fillStyle = '#2b2429';
+    ctx.fillRect(228, 98, 92, 74);
+    ctx.fillStyle = '#f4a261';
+    ctx.fillRect(256, 102, 36, 6);
+
+    // 右侧深夜功夫茶摊与折叠桌
+    ctx.fillStyle = '#33292a';
+    ctx.fillRect(420, 96, 178, 78);
+    ctx.fillStyle = '#b83227';
+    ctx.fillRect(416, 84, 186, 14);
+    ctx.fillStyle = '#ffe5a8';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('老港深夜功夫茶', 462, 95);
+    // 霓虹暖光倒影
+    for (let i = 0; i < 45; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,140,80,0.16)' : 'rgba(60,210,160,0.14)';
+      ctx.fillRect(40 + Math.floor(rng() * 540), 185 + Math.floor(rng() * 145), 14, 4);
+    }
+
+    // 街头功夫茶木桌
+    ctx.fillStyle = '#6e452f';
+    ctx.fillRect(444, 232, 118, 42);
+    ctx.fillStyle = '#e8dcc8';
+    ctx.fillRect(472, 244, 14, 10);
+    ctx.fillRect(508, 248, 10, 8);
+
+    return can;
+  }
+
+  // ====================== 场景：星光影视片场街 (film_studio) ======================
+  function bakeFilmStudioScene() {
+    const can = document.createElement('canvas');
+    can.width = SW; can.height = SH;
+    const ctx = can.getContext('2d');
+    const rng = mulberry32(88441);
+
+    // 黄金日落电影感晴空
+    const sky = ctx.createLinearGradient(0, 0, 0, 145);
+    sky.addColorStop(0, '#3a2c54');
+    sky.addColorStop(0.55, '#a85b6a');
+    sky.addColorStop(1, '#f4ba78');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, SW, 148);
+
+    // 暖金星光大道石砖地面
+    drawStoneCourtyard(ctx, 0, 146, SW, SH - 146, 28, 18, ['#cfc0aa', '#c6b59d', '#d8cab4'], 0.04, 88442);
+
+    // 复古星光影城大门与发光灯牌
+    ctx.fillStyle = '#5c2630';
+    ctx.fillRect(48, 36, 260, 130);
+    ctx.fillStyle = '#d9a441';
+    ctx.fillRect(42, 30, 272, 10);
+    // 霓虹跑马灯牌「星光影城」
+    ctx.fillStyle = '#24182b';
+    ctx.fillRect(78, 48, 200, 38);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(80, 50, 196, 34);
+    ctx.fillStyle = '#ffe999';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('★ 星光影视片场 ★', 102, 74);
+
+    // 场记板黑白斜纹拱门装饰
+    for (let x = 78; x < 276; x += 20) {
+      ctx.fillStyle = ((x / 20) % 2 === 0) ? '#f7f4ec' : '#1d1d24';
+      ctx.fillRect(x, 92, 14, 10);
+    }
+    // 红毯入口
+    ctx.fillStyle = '#b8252a';
+    ctx.fillRect(136, 152, 84, 148);
+    ctx.fillStyle = '#f2c97d';
+    ctx.fillRect(134, 152, 3, 148);
+    ctx.fillRect(219, 152, 3, 148);
+
+    // 右侧片场咖啡车与导演遮阳棚
+    ctx.fillStyle = '#f3ebd8';
+    ctx.fillRect(378, 104, 168, 72);
+    ctx.fillStyle = '#2b4c5e';
+    ctx.fillRect(378, 104, 168, 18);
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('片场手冲咖啡车 CAFE', 406, 117);
+    ctx.fillStyle = '#333b48';
+    ctx.fillRect(404, 174, 24, 14);
+    ctx.fillRect(496, 174, 24, 14);
+    ctx.fillStyle = '#8b5e3c';
+    ctx.fillRect(402, 130, 120, 26);
+
+    // 聚光灯柱光晕
+    const spot = ctx.createRadialGradient(178, 210, 14, 178, 210, 140);
+    spot.addColorStop(0, 'rgba(255, 232, 156, 0.28)');
+    spot.addColorStop(1, 'rgba(255, 232, 156, 0)');
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 0, SW, SH);
+
+    // 地面金星嵌片
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = 'rgba(245, 206, 105, 0.55)';
+      ctx.fillRect(260 + Math.floor(rng() * 320), 210 + Math.floor(rng() * 115), 8, 8);
+    }
+
+    return can;
+  }
+
   function getBakedScene(sceneId, shopTier) {
     const key = sceneId === 'shop' ? `shop_${shopTier || 1}` : sceneId;
     if (bakedCache.has(key)) return bakedCache.get(key);
@@ -1356,6 +1652,9 @@
     else if (sceneId === 'old_town_lane') canvas = bakeTeahouseScene();
     else if (sceneId === 'office_plaza') canvas = bakeMilkteaScene();
     else if (sceneId === 'bistro_alley') canvas = bakeNightclubScene();
+    else if (sceneId === 'police_compound') canvas = bakePoliceCompoundScene();
+    else if (sceneId === 'dock_billiards') canvas = bakeDockBilliardsScene();
+    else if (sceneId === 'film_studio') canvas = bakeFilmStudioScene();
     else if (sceneId === 'county_map') canvas = bakeCountyMap();
 
     if (canvas) bakedCache.set(key, canvas);

@@ -351,14 +351,49 @@
     const style = char.styleTag || 'neighbor';
     const seed = hashSeed(char.id || char.name || 'char');
 
-    // 1. 精确绑定手写角色与随机角色最契合的写实母版（属性变动刷新时优先响应职业/外貌/年龄段）
+    const getLookScore = (c) => {
+      if (typeof c.lookScore === 'number' && !Number.isNaN(c.lookScore)) return Math.max(0, Math.min(100, c.lookScore));
+      const tierMap = { 1: 42, 2: 62, 3: 78, 4: 92 };
+      let sc = tierMap[c.appTier || 2] || 62;
+      if (String(c.job || '') === '明星') sc = Math.max(sc, 92);
+      return sc;
+    };
+    const pickAttractivenessTemplate = (c, isFemale, sSeed, prevTplId) => {
+      const sc = getLookScore(c);
+      const poolsF = {
+        low:  ['f_plain_honest', 'f_auntie_market'],
+        mid:  ['f_gentle_nurse', 'f_sweet_baker', 'f_cool_teacher', 'f_sport_youth', 'f_artist_gentle', 'f_career_thirty', 'f_summer_breeze'],
+        high: ['f_summer_chic', 'f_retro_qipao', 'f_night_allure', 'f_campus_bright', 'f_refined_snob', 'f_night_glam']
+      };
+      const poolsM = {
+        low:  ['m_rugged_worker', 'm_chubby_merchant'],
+        mid:  ['m_honest_tech', 'm_bookish_civil', 'm_steady_thirty', 'm_sunny_founder', 'm_retro_artisan'],
+        high: ['m_handsome_charm', 'm_handsome_casual', 'm_sporty_handsome', 'm_doctor_clean', 'm_charm_sales']
+      };
+      const bucket = sc >= 75 ? 'high' : (sc >= 55 ? 'mid' : 'low');
+      const pool = (isFemale ? poolsF[bucket] : poolsM[bucket]).filter(k => TEMPLATE_FILES[k]);
+      if (!pool.length) return null;
+      const filtered = (prevTplId && pool.length > 1) ? pool.filter(k => k !== prevTplId) : pool;
+      return filtered[(sSeed + Math.floor(sc / 10)) % filtered.length];
+    };
+
+    // 1. 精确绑定手写角色与随机角色最契合的写实母版（属性变动刷新时优先响应颜值档位/职业/年龄段）
     if (!base.templateId && opts.force) {
+      const lookSc = getLookScore(char);
       const occTpl = opts.preferOccupation !== false ? pickOccupationTemplate(char, isF, seed) : null;
       const tags = Array.isArray(char.charmTags) ? char.charmTags : [];
       const wantsYoungLook = Boolean(char.useYoungPortrait || tags.includes('保养好') || tags.includes('显年轻'));
-      if (occTpl && TEMPLATE_FILES[occTpl] && occTpl.startsWith(reqPrefix)) {
+      if (opts.preferAttractiveness || lookSc >= 75 || (typeof char.lookScore === 'number')) {
+        const attrTpl = pickAttractivenessTemplate(char, isF, seed, opts.prevTemplateId || '');
+        if (attrTpl && TEMPLATE_FILES[attrTpl] && attrTpl.startsWith(reqPrefix)) {
+          base.templateId = attrTpl;
+          base.wardrobeIdx = (seed + (lookSc >= 85 ? 4 : (lookSc >= 75 ? 2 : 1))) % (WARDROBE_PALETTES.length || 6);
+          base.lookTier = lookSc >= 85 ? 'radiant' : (lookSc >= 75 ? 'high' : (lookSc >= 55 ? 'mid' : 'low'));
+        }
+      }
+      if (!base.templateId && occTpl && TEMPLATE_FILES[occTpl] && occTpl.startsWith(reqPrefix)) {
         base.templateId = occTpl;
-      } else if (isF && age >= 40 && wantsYoungLook) {
+      } else if (!base.templateId && isF && age >= 40 && wantsYoungLook) {
         base.templateId = ['f_summer_breeze', 'f_summer_chic', 'f_refined_snob', 'f_night_glam', 'f_cool_teacher', 'f_career_thirty', 'f_gentle_nurse', 'f_artist_gentle'][seed % 8];
       }
     }
@@ -1097,9 +1132,15 @@
     const rawSrc = TEMPLATE_FILES[look.templateId] || (isF ? TEMPLATE_FILES.f_gentle_nurse : TEMPLATE_FILES.m_honest_tech);
     const src = composited || rawSrc;
 
-    const fitStyle = isAvatar
+    const effLookScore = (typeof char.lookScore === 'number' && !Number.isNaN(char.lookScore))
+      ? char.lookScore
+      : ({ 1: 42, 2: 62, 3: 78, 4: 92 }[char.appTier || 2] || 62);
+    const glamFilter = effLookScore >= 85
+      ? 'filter:contrast(1.04) saturate(1.09) brightness(1.03);box-shadow:inset 0 0 0 2px rgba(242,201,125,0.55);'
+      : (effLookScore >= 70 ? 'filter:contrast(1.02) saturate(1.05);' : '');
+    const fitStyle = (isAvatar
       ? 'width:100%;height:100%;object-fit:cover;object-position:center 14%;display:block;'
-      : 'width:100%;height:100%;object-fit:cover;object-position:center top;display:block;';
+      : 'width:100%;height:100%;object-fit:cover;object-position:center top;display:block;') + glamFilter;
 
     return `<img class="char-svg ${isAvatar ? 'char-svg-avatar' : 'char-svg-card'}" src="${src}" alt="${char.name || '人物'}立绘" style="${fitStyle}" draggable="false" />`;
   }
@@ -1196,12 +1237,18 @@
       clearCacheForCharacter(char.id || char.name);
       return char.look;
     }
+    const prevTplId = prevLook.templateId || '';
     delete prevLook._v2Resolved;
     delete prevLook.templateId;
     delete prevLook.acc;
     delete prevLook._manualLocked;
     char.look = prevLook;
-    const resolved = resolveLook(char, { force: true, preferOccupation: opts.preferOccupation !== false });
+    const resolved = resolveLook(char, {
+      force: true,
+      preferOccupation: opts.preferOccupation !== false,
+      preferAttractiveness: Boolean(opts.preferAttractiveness),
+      prevTemplateId: prevTplId
+    });
     clearCacheForCharacter(char.id || char.name);
     return resolved;
   }
