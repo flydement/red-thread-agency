@@ -1826,6 +1826,7 @@
       const e=window.GameEngine,life=window.FamilyLife,g=window.FamilyGrowth, row=life.view(e,key,viewerId);
       if(!row){this.toast('这份子女档案目前不可查看。','warn');return;}
       const child=row.child,age=life.age(e,child),status=life.status(e,row);
+      const parentageTests=life.parentageTestOptions(e,key,viewerId);
       const secret=Boolean(row.secretRef&&window.SecretFamily.forPerson(e,viewerId).some(r=>r.child?.id===key));
       const education=!status.adult?g.education(e,child):null, adult=status.grown;
       const home=(e.state.marriages||[]).find(m=>m.id===row.familyId&&!e.isMarriageArchived(m));
@@ -1838,6 +1839,17 @@
         <h2 class="section-heading">${this.escapeAttr(child.nickname||'子女档案')} · ${e.formatChildAge(age)}</h2>
         <p class="item-desc">${secret?'秘密子女 · 独立不会自动曝光。':''}${child.fatherUnknown?'母亲：'+this.escapeAttr(window.MonasticKin.parentText(e,row.parents[0]?.id,row.parents[0]?.name||'未登记'))+' · 父亲：未知':row.parents.length?' 亲生父母：'+row.parents.map(p=>this.escapeAttr(window.MonasticKin.parentText(e,p.id,p.name))).join('、'):''}</p>
         ${child.custodianName?`<p class="item-desc">跟随照护：${this.escapeAttr(window.MonasticKin.parentText(e,child.custodianId,child.custodianName))}（不改变亲生父母）</p>`:''}
+        <section class="family-child-controls" aria-label="亲子鉴定">
+          <h3>亲子鉴定</h3>
+          <label class="family-activity-picker" for="childParentagePerson">比对人物
+            <select id="childParentagePerson" ${parentageTests.length?'':'disabled'}>
+              <option value="">${parentageTests.length?'请选择':'暂无可比对人物'}</option>
+              ${parentageTests.map(x=>`<option value="${this.escapeAttr(x.id)}">${this.escapeAttr(x.name)}</option>`).join('')}
+            </select>
+          </label>
+          <button type="button" id="childParentageTest" class="btn-subtle" disabled>亲子鉴定 · ¥${life.parentageTestFee}</button>
+          <p class="item-desc" id="childParentageResult" role="status">只比对已有的亲生记录，不改变登记，也不通知家人。无法判定不扣费。</p>
+        </section>
         ${feedback?`<p class="county-plan" id="childLifeFeedback" role="status">${this.escapeAttr(feedback)}</p>`:''}
         ${education?.stage?`<section class="county-plan"><h3>${education.stage.title}</h3>
           <p>${education.done?'已安排':wait?`这个家庭 ${wait} 天后可处理下一件成长事项。`:this.escapeAttr(education.stage.intro)}</p>
@@ -1857,6 +1869,22 @@
           <p class="item-desc">不改父母年龄。关闭后恢复自然年龄；独立后不能改回未成年。</p>
         </details>`:''}
         <button type="button" class="btn-subtle" id="childLifeBack">${onBack?'返回':'关闭'}</button>`);
+      const testSelect=document.getElementById('childParentagePerson');
+      const testButton=document.getElementById('childParentageTest');
+      const testResult=document.getElementById('childParentageResult');
+      const refreshTest=msg=>{
+        const item=life.parentageTestOptions(e,key,viewerId).find(x=>x.id===testSelect.value);
+        testButton.disabled=!item;
+        testButton.textContent=item?.result?'查看已鉴定结果':'亲子鉴定 · ¥'+life.parentageTestFee;
+        testResult.textContent=msg||(item?.result?`${item.name}：${item.result==='biological'?'亲生':'非亲生'}（已鉴定）。`:
+          '只比对已有的亲生记录，不改变登记，也不通知家人。无法判定不扣费。');
+      };
+      testSelect.addEventListener('change',()=>refreshTest());
+      testButton.addEventListener('click',()=>{
+        const out=life.compareParentage(e,key,viewerId,testSelect.value);
+        if(out.ok)this.renderAll();
+        refreshTest(out.msg);
+      });
       document.getElementById('childLifeBack').addEventListener('click',()=>onBack?onBack():this.closeModal());
       document.getElementById('childLifeStay')?.addEventListener('click',()=>rerender(life.choose(e,key,'stay',viewerId)));
       document.getElementById('childLifeLeave')?.addEventListener('click',()=>rerender(life.choose(e,key,'leave',viewerId)));

@@ -344,6 +344,50 @@
     if(viewerId&&!row.parents.some(p=>p.id===viewerId)&&!row.careIds.includes(viewerId))return null;
     return row;
   }
+  const parentageTestFee=500;
+  const savedTests=eng=>Array.isArray(eng.state.childParentageTests)?eng.state.childParentageTests:[];
+  function parentageTestOptions(eng,id,viewerId=null){
+    const row=view(eng,id,viewerId);
+    if(!row)return [];
+    const people=new Map();
+    const add=person=>{
+      if(!person?.id||!person.name||people.has(person.id))return;
+      const label=window.MonasticKin?.parentLabel(eng,person.id,person.name);
+      if(label?.detached)return;
+      people.set(person.id,{id:person.id,name:person.name});
+    };
+    for(const p of row.parents)add(p);
+    if(!isSecret(eng,row)){
+      const home=(eng.state.marriages||[]).find(m=>m?.id===row.familyId&&!eng.isMarriageArchived(m));
+      for(const p of [home?.male,home?.female])add(p);
+      for(const id of new Set([row.child.custodianId,...(row.careIds||[])].filter(Boolean)))
+        add(eng.findCharacterTarget?.(id)?.char||(row.child.custodianId===id?{id,name:row.child.custodianName}:null));
+    }
+    return [...people.values()].map(p=>({...p,result:savedTests(eng).find(r=>r?.key===row.key&&r?.personId===p.id)?.result||null}));
+  }
+  function compareParentage(eng,key,viewerId,personId){
+    const row=view(eng,key,viewerId);
+    const person=parentageTestOptions(eng,key,viewerId).find(p=>p.id===personId);
+    if(!row||!person)return {ok:false,msg:'请选择这份子女档案中可以比对的人物。'};
+    const recorded=Array.isArray(row.child.householdParentIds)?row.child.householdParentIds:
+      (row.secretRef?row.parents.map(p=>p.id):[]);
+    const known=new Set(recorded.filter(id=>typeof id==='string'&&id));
+    const exact=known.has(person.id);
+    if(!exact&&(row.child.fatherUnknown||known.size!==2))
+      return {ok:false,msg:'现有亲生记录不完整，无法判定这位人物是否亲生，未扣款。'};
+    const result=exact?'biological':'not_biological',label=result==='biological'?'亲生':'非亲生';
+    if(person.result===result)return {ok:true,result,msg:`${person.name}：${label}（已有鉴定结果，未重复扣款）。`};
+    if(!Number.isFinite(eng.state.money)||eng.state.money<parentageTestFee)
+      return {ok:false,msg:'需要 ¥500 游戏币，余额不足，未扣款。'};
+    eng.state.money-=parentageTestFee;
+    const stats=eng.state.stats ||= {};
+    stats.totalExpense=(Number(stats.totalExpense)||0)+parentageTestFee;
+    eng.state.childParentageTests=[...savedTests(eng).filter(r=>!(r?.key===row.key&&r?.personId===person.id)),
+      {key:row.key,personId:person.id,result}];
+    eng.saveGame();
+    return {ok:true,result,msg:`${person.name}：${label}。已扣除 ¥500 游戏币；亲子登记与告知状态不变。`};
+  }
+
   // For one synchronous read-only render. Never retain this lookup between renders.
   function publicLookup(eng){
     let index;
@@ -396,5 +440,5 @@
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }
   const status=(eng,row)=>row?{grown:byKey(eng,row.key),adult:age(eng,row.child)>=216,staying:row.child.familyLifeDecision==='stay'}:null;
-  window.FamilyLife={confirmedNonBiologicalChildren,husbandKnowledge,setHusbandKnowledge,parentageRisk,parentageDisclosureAction,roster,birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,pregnancyOccupied,reservedChildren,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
+  window.FamilyLife={parentageTestFee,parentageTestOptions,compareParentage,confirmedNonBiologicalChildren,husbandKnowledge,setHusbandKnowledge,parentageRisk,parentageDisclosureAction,roster,birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,pregnancyOccupied,reservedChildren,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
 })();
