@@ -156,7 +156,7 @@
       if(current?.id===person.id&&current!==person)current.relationshipHistory=person.relationshipHistory;
     }
   }
-  function expose(eng,entry,{divorce=true,selfExposedBy=null,rng=Math.random}={}){
+  function expose(eng,entry,{divorce=true,selfExposedBy=null,rng=Math.random,spouseReaction=null,exposeFamily=true}={}){
     if(!usableEntry(entry)||entry.status!=='secret')return result(false,'这段友邻关系已无待曝光事项。');
     const people=livePeople(eng,entry);
     const before=entry.participantIds.flatMap((actorId,i)=>{
@@ -171,17 +171,34 @@
     if(divorce)for(const {pair,actorId,partner} of before){
       const policy=window.RelationshipDisclosure;
       if(policy?.seen(eng,'neighbor',entry.id,pair.id,actorId))continue;
+      if(spouseReaction){
+        if(spouseReaction(pair,actorId,partner))ended.push(pair.id);
+        continue;
+      }
       const custom=policy?.react(eng,pair,true,partner,{kind:'neighbor',impact:16,rng});
       if(custom?custom.separated:eng.adviseDivorce(pair.id).ok)ended.push(pair.id);
     }
     entry.divorcedIds=[...new Set([...(entry.divorcedIds||[]),...ended])];
     // Set the public child record only after original spouses have separated.
-    window.SecretFamily?.exposeNeighbor?.(eng,entry);
+    if(exposeFamily)window.SecretFamily?.exposeNeighbor?.(eng,entry);
     const msg=divorce?`${selfExposedBy?'当事人已自主公开友邻关系':'友邻婚外关系已曝光'}，${ended.length} 户原家庭离婚，两位当事人都记入「背叛者」经历。`:
       '两位已与原配分开，友邻关系转为公开记录；两位都记入「背叛者」经历。';
     eng.addEventLog?.('友邻关系曝光',msg,'affair');
     return saveNote(eng,entry,msg,{ended});
   }
+  function radioCases(eng){
+    if(!enabled(eng))return [];
+    const index=eligible(eng);
+    return rows(eng).filter(r=>usableEntry(r)&&r.status==='secret').map(r=>{
+      const people=livePeople(eng,r,index).map(x=>x.person);
+      return {id:r.id,people};
+    });
+  }
+  function radioExpose(eng,id,spouseReaction){
+    return enabled(eng)?expose(eng,find(eng,id),{spouseReaction,exposeFamily:false}):
+      result(false,'请先开启成年关系剧情。');
+  }
+
   function divorceReason(eng,entry,personId,index=eligible(eng)){
     if(!usableEntry(entry)||!['secret','exposed'].includes(entry.status))return '先建立婚外关系，才能提出离婚。';
     const i=entry.participantIds.indexOf(personId);
@@ -408,5 +425,5 @@
       }))};
   }
   const count=eng=>enabled(eng)?rows(eng).filter(usableEntry).length:null;
-  window.NeighborAffairs={count,snapshot,recommend,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,voluntaryExposureOptions,voluntaryExpose,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
+  window.NeighborAffairs={count,snapshot,recommend,radioCases,radioExpose,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,voluntaryExposureOptions,voluntaryExpose,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
 })();

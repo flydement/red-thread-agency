@@ -392,13 +392,15 @@
     return dating;
   }
 
-  function reveal(eng,m,row,rng=Math.random) {
+  function reveal(eng,m,row,rng=Math.random,{applyImpact=true,exposeFamily=true}={}) {
     if(!adults(eng)||!valid(eng,m)||row?.state!=='hidden'||!list(m).includes(row)||!isAdult(row.person))return {ok:false,msg:'目前没有可曝光的关系。'};
     row.state='discovered';row.revealedOn=eng.state.day;
-    window.SecretFamily.expose(eng,row.id,m);
+    if(exposeFamily)window.SecretFamily.expose(eng,row.id,m);
     if(row.pendingNewPartner)row.pendingNewPartner=false;
-    m.satisfaction=cap((m.satisfaction||0)-8);
-    m.compatibility=cap((m.compatibility||0)-5,5);
+    if(applyImpact){
+      m.satisfaction=cap((m.satisfaction||0)-8);
+      m.compatibility=cap((m.compatibility||0)-5,5);
+    }
     if(row.privateInvite){
       // A spouse who was unaware has not refused an open arrangement.
       row.consent={...row.consent,partner:null};
@@ -418,6 +420,21 @@
       }
     }
     return {ok:true,msg:'新出现一件待协商的家庭关系，可到「县城来信」或家庭面板处理。'};
+  }
+
+  function radioExpose(eng,id){
+    const c=deskCases(eng).find(x=>x.id===id&&x.row.state==='hidden');
+    if(!c)return {ok:false,msg:'这段关系已经没有待公开的消息。'};
+    const {owner,row,family}=c;
+    if(family){
+      const out=reveal(eng,family,row,()=>1,{applyImpact:false,exposeFamily:false});
+      if(!out.ok)return out;
+      if(!row.privateInvite)recordExposure(eng,family,row);
+    }else{
+      row.state='discovered';row.revealedOn=eng.state.day;
+      recordExposure(eng,{[row.lead]:owner},row);
+    }
+    return {ok:true};
   }
 
   function release(eng,row,reason) {
@@ -1498,5 +1515,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,acknowledgeReview,openModes,openMode,openTrialTerms,setOpenMode,settleOpenTrials,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,publicForceCandidates,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,radioExpose,acknowledgeReview,openModes,openMode,openTrialTerms,setOpenMode,settleOpenTrials,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,publicForceCandidates,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();
