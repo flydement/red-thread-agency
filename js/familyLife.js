@@ -253,5 +253,5 @@
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }
   const status=(eng,row)=>row?{grown:byKey(eng,row.key),adult:age(eng,row.child)>=216,staying:row.child.familyLifeDecision==='stay'}:null;
-  window.FamilyLife={pregnancyInfo,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
+  window.FamilyLife={calendarAt,pregnancyInfo,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
 })();

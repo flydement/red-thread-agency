@@ -345,6 +345,7 @@
   }
 
   function endMarriage(eng,m) {
+    delete m.spousePregnancyPlan;
     window.FamilyLife.rememberHousehold(eng,m);
     window.FamilyGrowth.syncHousehold(m);
     const rows=list(m);
@@ -676,6 +677,8 @@
     let reason='';
     if(!row||!careCases(eng,m).some(r=>r.id===row.id)){
       reason='须为三方自愿开放，且家里没有其他受压关系，才能登记子女计划。';
+    }else if(m.spousePregnancyPlan){
+      reason='家庭正在执行夫妻怀孕计划，暂不能另开子女安排。';
     }else if(hasChildPlan(m)){
       reason='本家已有一项未完成的子女计划，剩余 '+childPlanRemaining(eng,m)+' 个月。';
     }else if((m.children||[]).length>=4){
@@ -742,7 +745,8 @@
   function pressureBirthStatus(eng,m,row) {
     if(!row||row.pendingNewPartner||!(row.state==='pressured'||row.state==='discovered'&&row.coerced)||!getVisible(eng,m).includes(row))return null;
     let reason='';
-    if(hasChildPlan(m))reason='本家已有一项进行中的子女计划，剩余 '+childPlanRemaining(eng,m)+' 个月。';
+    if(m.spousePregnancyPlan)reason='家庭正在执行夫妻怀孕计划，暂不能另开子女安排。';
+    else if(hasChildPlan(m))reason='本家已有一项进行中的子女计划，剩余 '+childPlanRemaining(eng,m)+' 个月。';
     else if((m.children||[]).length>=4)reason='本家现有子女已达游戏上限四位。';
     else if(!birthPair(m,row))reason='这两位当事人不符合游戏内亲生计划的组合或年龄条件。';
     else if(eng.state.money<pressureBirthCost)reason='现金不足，需支付 ¥'+pressureBirthCost.toLocaleString()+' 抚恤金。';

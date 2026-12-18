@@ -14,28 +14,79 @@
     <span class="relationship-arrow" aria-hidden="true">↔</span>
     ${ui.renderRelationshipPerson(c.row.person,`${c.owner.name}的第三者`,{id:c.id,role:'third'})}
   </div>`;
+  function familyRoster(eng,h,c){
+    if(!c.family)return null;
+    const m=c.family,adults=[],seen=new Set();
+    const take=(person,label,id,role)=>{
+      if(!person?.id||seen.has(person.id))return;
+      seen.add(person.id);adults.push({person,label,id,role});
+    };
+    take(c.owner,'夫妻 · 发起方',c.id,'owner');
+    take(c.partner,'夫妻 · 现任配偶',c.id,'partner');
+    const links=h.getVisible(eng,m);
+    const add=row=>take(row.person,`${m[row.lead].name}的第三者 · ${h.deskStatus({row})}${row.pendingNewPartner?' · 新配偶待确认':''}`,row.id,'third');
+    add(c.row);
+    for(const row of links)if(row.id!==c.id)add(row);
+    const children=(m.children||[]).flatMap((child,i)=>{
+      if(!child)return [];
+      const key=String(child.id||m.id+':child:'+i),entry=window.FamilyLife.view(eng,key);
+      if(!entry)return [];
+      return [{key,child,entry}];
+    });
+    return {adults,children};
+  }
+  const ageLabel=person=>[
+    person.gender==='M'?'男':person.gender==='F'?'女':'',
+    Number.isFinite(person.age)?person.age+' 岁':''
+  ].filter(Boolean).join(' · ');
+  function rosterSummary(eng,h,c){
+    const roster=familyRoster(eng,h,c);
+    if(!roster)return '';
+    // Group summaries should never mention a third party hidden in an individual relation.
+    const names=roster.adults.filter(x=>x.id!==c.id||x.role!=='third'||c.row.state!=='hidden')
+      .map(x=>x.person.name);
+    const children=roster.children.map(({child})=>child.nickname||'未取乳名');
+    return `<p class="item-desc office-family-summary" data-office-family-summary>家庭成员：${safe(names.join('、'))}${children.length?' · 子女：'+safe(children.join('、')):''}</p>`;
+  }
+  function rosterCards(eng,h,c){
+    const roster=familyRoster(eng,h,c);
+    if(!roster)return pair(c);
+    return `<section class="county-plan office-family-roster" aria-labelledby="officeFamilyRosterTitle">
+      <h3 id="officeFamilyRosterTitle">家庭成员 · ${roster.adults.length} 位成人${roster.children.length?' · '+roster.children.length+' 位子女':''}</h3>
+      <div class="office-family-grid">
+        ${roster.adults.map(({person,label,id,role})=>ui.renderRelationshipPerson(person,label,{id,role,detail:ageLabel(person)})).join('')}
+      </div>
+      ${roster.children.length?`<div class="office-family-kids">
+        ${roster.children.map(({key,child})=>`<button type="button" class="btn-subtle" data-office-family-child="${safe(key)}">
+          <strong>${safe(child.nickname||'未取乳名')}</strong><span>子女 · ${safe(eng.formatChildAge(window.FamilyLife.age(eng,child)))}${child.fatherUnknown?' · 父亲未知':''}</span>
+        </button>`).join('')}
+      </div>`:''}
+    </section>`;
+  }
   const menu=(name,action,id)=>`<button type="button" class="btn-subtle" data-office-act="${action}" ${id?'id="'+id+'"':''}>${name}</button>`;
 
-  function bindProfiles(root, fromCase, feedback=''){
+  function bindProfiles(root, fromCase='', feedback='', selection={}){
     root.querySelectorAll('[data-office-profile]').forEach(btn=>btn.addEventListener('click',()=>{
       const eng=window.GameEngine,h=window.HouseholdRelations,id=btn.dataset.officeProfile,role=btn.dataset.officeRole;
       const c=h.deskCases(eng).find(x=>x.id===id);
       if(!c)return ui.toast('这段关系已结束或不可见。','warn');
       const third=role==='third';
-      const person=third?c.row.person:c.owner;
+      const person=third?c.row.person:role==='partner'?c.partner:c.owner;
+      if(!person)return;
       let opts={};
       if(third){
         opts={outsideStyle:{desk:true,rowId:id}};
       }else if(c.family){
-        opts={isMarried:true,marriageId:c.family.id,role:c.row.lead};
+        opts={isMarried:true,marriageId:c.family.id,role:c.family.male?.id===person.id?'male':'female'};
       }else{
         const d=(eng.state.dating||[]).find(x=>x.male?.id===person.id||x.female?.id===person.id);
         if(d)opts={isDating:true,datingId:d.id,role:d.male.id===person.id?'male':'female'};
       }
+      const picked=typeof selection==='function'?selection():selection;
       ui.openCharacterProfileModal(person,{...opts,
         profileBackLabel:fromCase?'返回关系详情':'返回第三者台账',
         onProfileBack:()=>{
-          if(fromCase&&h.deskCases(eng).some(x=>x.id===id))ui.openRelationshipCase(id,feedback);
+          if(fromCase&&h.deskCases(eng).some(x=>x.id===fromCase))ui.openRelationshipCase(fromCase,feedback,picked);
           else ui.closeModal();
           const scope=document.querySelector(fromCase?'#modalSheet':'#officeResults');
           [...(scope?.querySelectorAll('[data-office-profile]')||[])].find(el=>el.dataset.officeProfile===id&&el.dataset.officeRole===role)?.focus({preventScroll:true});
@@ -114,9 +165,11 @@
       }
       dest.innerHTML=[...groups.values()].map(g=>`
         <section class="relationship-group"><h3>${safe(g.name)} <span class="item-desc">· ${g.cases.length} 段</span></h3>
+          ${filter.group==='family'?rosterSummary(eng,h,g.cases[0]):''}
           <div class="relationship-cards">${g.cases.map(c=>`
             <article class="county-plan relationship-case">
               ${pair(c)}
+              ${filter.group==='family'?'':rosterSummary(eng,h,c)}
               <p class="item-desc">${safe(caseState(c,h))}${c.partner?' · 原配 '+safe(c.partner.name):''}</p>
               ${h.deskNotes(c)[0]?`<p class="item-desc relationship-last">${safe(h.deskNotes(c)[0].text)}</p>`:''}
               <button type="button" class="btn-subtle btn-xs" data-office-case="${safe(c.id)}">查看与处理</button>
@@ -143,7 +196,7 @@
     const plan=row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state?row.desk.plan:null;
     this.openModal(`
       <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
-      ${pair(c)}
+      ${rosterCards(eng,h,c)}
       <p class="county-plan"><strong>${safe(third.name)}是${safe(c.owner.name)}的第三者</strong> · ${safe(caseState(c,h))}</p>
       ${c.family&&row.state==='open'&&!row.pendingNewPartner?'<button type="button" class="btn-subtle" id="officeFamilyOptions">子女计划与三人活动</button>':''}
       ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':row.pendingNewPartner?'再婚保留关系，当前配偶未确认。':'已知情，可分别询问。'}</p>`:''}
@@ -277,7 +330,21 @@
       document.getElementById('officeFeedback')?.focus();
     });
     document.getElementById('officeFamilyOptions')?.addEventListener('click',()=>this.openOutsideCase(c.family.id,id));
-    bindProfiles(document.getElementById('modalSheet'),true,feedback);
+    const sheet=document.getElementById('modalSheet');
+    const currentSelection=()=>({person:document.getElementById('officePerson')?.value,tone:document.getElementById('officeTone')?.value,
+      peer:document.getElementById('officePeer')?.value,interaction:interaction.value});
+    bindProfiles(sheet,id,feedback,currentSelection);
+    sheet.querySelectorAll('[data-office-family-child]').forEach(btn=>btn.addEventListener('click',()=>{
+      const state=currentSelection(),key=btn.dataset.officeFamilyChild;
+      const roster=familyRoster(eng,h,h.deskCases(eng).find(x=>x.id===id)||{});
+      const info=roster?.children.find(r=>r.key===key);
+      if(!info)return this.toast('这份家庭子女资料已更新。','warn');
+      const viewer=[c.owner,c.partner].find(p=>p?.id&&(info.entry.parents.some(x=>x.id===p.id)||info.entry.careIds.includes(p.id)));
+      this.openChildLife(key,viewer?.id||null,()=>{
+        this.openRelationshipCase(id,feedback,state);
+        [...sheet.querySelectorAll('[data-office-family-child]')].find(el=>el.dataset.officeFamilyChild===key)?.focus({preventScroll:true});
+      });
+    }));
     document.getElementById('officeClose').addEventListener('click',()=>this.closeModal());
     document.querySelectorAll('[data-office-act]').forEach(btn=>btn.addEventListener('click',()=>{
       const action=btn.dataset.officeAct;

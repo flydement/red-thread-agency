@@ -3477,3 +3477,11 @@ input[type="checkbox"] {
   white-space:normal;
 }
 #outsideChildResult:focus {outline:2px solid var(--accent-jade);outline-offset:2px}
+
+/* Named family members and child records in the relationship desk. */
+.office-family-roster h3 {margin:0 0 6px;font-size:14px}
+.office-family-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:4px}
+.office-family-summary {margin:4px 0;overflow-wrap:anywhere}
+.office-family-kids {display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.office-family-kids button {display:grid;gap:2px;min-height:44px;max-width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.office-family-kids span,.relationship-meta {color:var(--text-muted);font-size:11px}

@@ -1187,6 +1187,7 @@
         }
       }
       window.FamilyLife.settlePregnancies(this);
+      window.SpousePregnancy.settle(this);
       if(newMonth)this.settleMonthly();
 
       this.rollWeather();
@@ -2698,12 +2699,13 @@
       if (kind === 'birth') {
         const isBirthEligible = (m) => {
           if (!m || !m.male || !m.female) return false;
-          if (m.male.gender === m.female.gender) return false;
+          if (m.male.gender === m.female.gender||m.spousePregnancyPlan) return false;
           const cnt = Array.isArray(m.children) ? m.children.length : 0;
           return cnt < 4;
         };
         let targetCouple = null;
         if (explicitCouple) {
+          if(explicitCouple.spousePregnancyPlan)return {ok:false,msg:'已有夫妻怀孕计划，请等待预产期。'};
           if (explicitCouple.male && explicitCouple.female && explicitCouple.male.gender === explicitCouple.female.gender) {
             return { ok: false, msg: `${explicitCouple.male.name} & ${explicitCouple.female.name} 为同性伴侣，暂不适用自然生育添丁` };
           }
@@ -2857,6 +2859,7 @@
         }
       });
       window.FamilyLife.settlePregnancies(this);
+      window.SpousePregnancy.settle(this);
       window.SecretFamily.settle(this);
       for(const m of s.marriages||[])if(!this.isMarriageArchived(m))window.HouseholdRelations.finishChildPlan(this,m);
       window.FamilyLife.syncScenes(this);
@@ -5232,6 +5235,7 @@
 
       window.FamilyGrowth.syncHousehold(m);
       m.archived = true;
+      delete m.spousePregnancyPlan;
       m.archivedSatisfaction = m.satisfaction || 0;
       this.state.marriages.splice(idx, 1);
       this.addHandbook('家庭归档', `${m.male.name}与${m.female.name}的婚后档案已正式封存归档（封存时满意度 ${m.satisfaction}/100），后续仅保留累计统计。`);
@@ -5987,7 +5991,7 @@
       if (m.children.length >= 4) return null;
 
       // A pregnancy registered before marriage follows its own due date.
-      if(wife.isUnmarriedPregnant||(wife.age||30)>45)return null;
+      if(m.spousePregnancyPlan||wife.isUnmarriedPregnant||(wife.age||30)>45)return null;
 
       // 多胎冷却：距上一胎至少 13 个月
       if (m.children.some(child=>this.getChildAgeMonths(child)<13))return null;

@@ -21,7 +21,10 @@
     if(!pressure&&(c.row.coerced||c.row.consent?.lead!==true||c.row.consent?.third!==true||
        [c.owner,c.row.person].some(p=>p.childPlanPreference===false)))return '两位当事人都明确自愿后才能登记，受压关系不能登记此计划。';
     if(window.FamilyLife.related(eng,c.owner.id,c.row.person.id))return '这组不能登记亲生子女计划。';
-    if(!getParents(c))return '亲生子女计划须为女方 18–46 岁、男方 18–65 岁。';
+    const parents=getParents(c);
+    if(!parents)return '亲生子女计划须为女方 18–46 岁、男方 18–65 岁。';
+    if(c.family?.spousePregnancyPlan||window.SpousePregnancy.activeForMother(eng,parents.mother.id))
+      return '当前有重叠的子女安排，暂不能登记。';
     if(pending(eng,c.id))return '这段关系已有未完成的子女计划。';
     const relevant=records(eng).filter(r=>r.status!=='canceled'&&!r.copiedTo&&
       (r.rowId===c.id||c.family&&r.familyId===c.family.id));

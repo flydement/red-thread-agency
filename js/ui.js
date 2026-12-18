@@ -1749,7 +1749,8 @@
     // ====================== Tab 3: 婚后冷暖跟踪与口碑五维 ======================
     renderRelationshipPerson(person, label, action) {
       const inner=`<span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
-        <span class="relationship-identity"><strong>${this.escapeAttr(person.name)}</strong><span class="item-desc">${this.escapeAttr(label)}</span></span>`;
+        <span class="relationship-identity"><strong>${this.escapeAttr(person.name)}</strong><span class="item-desc">${this.escapeAttr(label)}</span>
+          ${action?.detail?`<small class="relationship-meta">${this.escapeAttr(action.detail)}</small>`:''}</span>`;
       const actionAttrs=action?.fromProfile?`data-profile-outside-link="${this.escapeAttr(action.id)}"`:
         action?`data-office-profile="${this.escapeAttr(action.id)}" data-office-role="${this.escapeAttr(action.role)}"`:'';
       return action?`<button type="button" class="relationship-person relationship-profile-link" ${actionAttrs} aria-label="查看${this.escapeAttr(person.name)}的个人资料">${inner}</button>`:
@@ -1774,11 +1775,14 @@
       const visible=h.adults(e);
       const children=(m.children||[]).map((child,i)=>({child,key:String(child?.id||m.id+':child:'+i)})).filter(x=>x.child);
       const pregnancies=[m.male,m.female].map(p=>({person:p,info:window.FamilyLife.pregnancyInfo(e,p)})).filter(r=>r.info);
+      const wife=[m.male,m.female].find(p=>p?.id===m.spousePregnancyPlan?.motherId);
+      const spousePlan=wife?window.SpousePregnancy.status(e,m,wife.id):null;
       const pending=visible?h.childPlanRemaining(e,m):null;
-      if(pending===null&&!children.length&&!pregnancies.length)return '';
+      if(pending===null&&!children.length&&!pregnancies.length&&!spousePlan?.active)return '';
       return `<details class="outside-child-panel">
-        <summary>家庭照护 ${children.length} 位子女${pending!==null?' · 有计划进行中':''}${pregnancies.length?' · 待产':''}</summary>
+        <summary>家庭照护 ${children.length} 位子女${pending!==null?' · 有计划进行中':''}${pregnancies.length||spousePlan?.active?' · 待产':''}</summary>
         ${pregnancies.map(({person,info})=>`<p>${this.escapeAttr(person.name)} · 距预产期 ${info.remaining} 天 · 父亲：未知</p>`).join('')}
+        ${spousePlan?.active?`<p>${this.escapeAttr(wife.name)} · ${spousePlan.pressured?'夫妻受压计划':'夫妻自愿计划'} · 距预产期 ${spousePlan.remaining} 天</p>`:''}
         ${pending!==null?`<p>进行中的${m.familyChildPlan.kind==='pressure_birth'?'强制生育计划':m.familyChildPlan.kind==='birth'?'亲生子女计划':'共同照护计划'} · 还需 ${pending} 个月${m.familyChildPlan.proposerName?' · 提出方：'+this.escapeAttr(m.familyChildPlan.proposerName):''}</p>`:''}
         ${children.map(({child,key})=>`<p><button type="button" class="btn-subtle btn-xs" data-household-child="${this.escapeAttr(key)}" data-household-child-mid="${this.escapeAttr(m.id)}">${this.escapeAttr(child.nickname||'未取乳名')}</button> · ${e.formatChildAge(e.getChildAgeMonths(child))} · ${visible&&child.householdOrigin?this.escapeAttr(child.householdOrigin):'在册子女'}
           ${child.fatherUnknown?' · 母亲：'+this.escapeAttr(child.householdParentLabels?.[0]||'未登记')+' · 父亲：未知':visible&&child.householdParentLabels?.length?' · 亲生父母：'+child.householdParentLabels.map(n=>this.escapeAttr(n)).join('、'):''}
@@ -3825,6 +3829,7 @@
           marriedRole = (marriedRec.male && marriedRec.male.id === ch.id) ? 'male' : 'female';
         }
       }
+      const spousePregnancy=window.SpousePregnancy.status(window.GameEngine,marriedRec,ch.id);
       const privateHistory=window.PrivateHistory;
       const showPrivateHistory=window.CountyChronicle.data(s).adults&&privateHistory.adult(ch);
       const privateAgreements = window.CountyChronicle.data(s).adults
@@ -3977,6 +3982,18 @@
             `<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.child.id)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,r.child))}</button>`).join('')}
         </details>`:''}
         ${pregnancy?`<p class="county-plan" id="profilePregnancy">孕期 · 距预产期 ${pregnancy.remaining} 天（第 ${pregnancy.year} 年 ${pregnancy.month} 月 ${pregnancy.day} 日） · 父亲：未知</p>`:''}
+        ${spousePregnancy?`<section class="family-child-controls county-plan" id="profileSpousePregnancy">
+          <h3>夫妻怀孕计划</h3>
+          ${spousePregnancy.active?`
+            <p class="item-desc" id="profileSpousePregnancyDue">${spousePregnancy.pressured?'受压计划 · ':''}距预产期 ${spousePregnancy.remaining} 天（第 ${spousePregnancy.due.year} 年 ${spousePregnancy.due.month} 月 ${spousePregnancy.due.day} 日）</p>
+            <button type="button" class="btn-subtle" data-spouse-pregnancy-act="cancel">撤回计划</button>`:`
+            <p class="item-desc">自愿计划须双方同意。付费可另行登记受压计划，不改写意愿。两种计划都在 270 天后结算，离婚或归档会终止计划。</p>
+            ${spousePregnancy.reason?`<p class="item-desc" id="profileSpousePregnancyReason">${this.escapeAttr(spousePregnancy.reason)}</p>`:''}
+            <button type="button" class="choice-option family-open-register" data-spouse-pregnancy-act="free" ${spousePregnancy.reason?'disabled aria-describedby="profileSpousePregnancyReason"':''}>免费征询并登记</button>
+            <button type="button" class="choice-option family-open-register" data-spouse-pregnancy-act="paid" ${spousePregnancy.paidReason?'disabled aria-describedby="profileSpousePregnancyFunds"':''}>付费登记受压计划 · ¥${spousePregnancy.fee.toLocaleString()}</button>
+            ${spousePregnancy.paidReason?`<p class="item-desc" id="profileSpousePregnancyFunds">${this.escapeAttr(spousePregnancy.paidReason)}</p>`:''}`}
+          ${opts.spousePregnancyFeedback?`<p id="profileSpousePregnancyFeedback" class="item-desc" role="status" tabindex="-1">${this.escapeAttr(opts.spousePregnancyFeedback)}</p>`:''}
+        </section>`:''}
         ${listedChildren.length?`<details class="profile-info-fold county-plan" id="profileChildList"><summary>子女档案 · ${listedChildren.length} 位</summary>
           ${listedChildren.map(r=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.key)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.FamilyLife.byKey(window.GameEngine,r.key)?'已独立':window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,r.child))}</button>`).join('')}
         </details>`:''}
@@ -4300,6 +4317,14 @@
       document.getElementById('profileFamilyGrowth')?.addEventListener('click',()=>this.openFamilyGrowth(marriedRec.id,'',()=>{
         this.openCharacterProfileModal(ch,opts);
         document.getElementById('profileFamilyGrowth')?.focus();
+      }));
+      document.querySelectorAll('[data-spouse-pregnancy-act]').forEach(button=>button.addEventListener('click',()=>{
+        const e=window.GameEngine,service=window.SpousePregnancy,act=button.dataset.spousePregnancyAct;
+        const result=act==='cancel'?service.cancel(e,marriedRec.id,ch.id):
+          service.start(e,marriedRec.id,ch.id,{paid:act==='paid'});
+        if(result.ok)this.renderAll();
+        this.openCharacterProfileModal(ch,{...opts,spousePregnancyFeedback:result.msg});
+        document.getElementById('profileSpousePregnancyFeedback')?.focus();
       }));
       document.getElementById('profileOwnChildPlan')?.addEventListener('click',()=>{
         this.openOutsideCase(selfPlanCase.family.id,selfPlanCase.id,'','outing',{fromThird:true,focusPlan:true,onBack:()=>{
