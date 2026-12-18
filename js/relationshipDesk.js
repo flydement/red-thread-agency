@@ -139,6 +139,7 @@
     const voluntary=h.voluntaryStatus(eng,c),pause=h.remainingPause(eng,c);
     const sf=window.SecretFamily,childView=sf.view(eng,id);
     const childPending=childView?.items.some(r=>r.status==='pending');
+    const paidButton=(action,label,reason)=>`<button type="button" class="btn-subtle" data-office-act="paid_${action}" data-desk-paid="${action}" data-paid-label="${label}" aria-describedby="${reason}">${label}</button>`;
     const plan=row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state?row.desk.plan:null;
     this.openModal(`
       <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
@@ -168,7 +169,11 @@
           <label>和谁谈<select id="officePerson">${h.deskChoices(c).map(([role,p])=>`<option value="${role}">${safe(ui.personOptionLabel(p))}</option>`).join('')}</select></label>
           <label>主题<select id="officeTone"><option value="listen">先听对方怎么想</option><option value="boundaries">聊清楚边界与责任</option></select></label>
         </div>
-        ${menu('单独谈话','talk','officeTalk')}
+        <div class="relationship-actions">
+          ${menu('单独谈话','talk','officeTalk')}
+          ${paidButton('talk','付费深谈','officeTalkPaidInfo')}
+        </div>
+        <p class="item-desc" id="officeTalkPaidInfo" aria-live="polite"></p>
       </section>
       ${voluntary?`<section class="relationship-controls">
         <h3>本人意愿</h3>
@@ -190,16 +195,22 @@
         ${pause?`<p class="item-desc">冷静期还剩 ${pause} 天，暂不推进关系。</p>`:''}
         <label>选择事项<select id="officeInteraction">${Object.entries(h.extraInteractions).map(([id,option])=>`<option value="${id}">${safe(option.label)}</option>`).join('')}</select></label>
         <p class="item-desc" id="officeInteractionHint" aria-live="polite"></p>
-        ${menu('发起这项互动','extra','officeExtra')}
+        <div class="relationship-actions">
+          ${menu('发起这项互动','extra','officeExtra')}
+          ${paidButton('extra','付费安排','officeExtraPaidInfo')}
+        </div>
+        <p class="item-desc" id="officeExtraPaidInfo" aria-live="polite"></p>
       </section>
       <section class="relationship-controls">
         <h3>关系走向</h3>
+        <p class="item-desc" id="officeRelationPaidInfo">付费协商提高接受概率，不替本人同意。获得同意才收费；转正方案仍需另行确认。</p>
         <div class="relationship-actions">
-          ${row.pendingNewPartner&&row.state!=='hidden'?menu('征询新配偶','new_partner','officeNewPartner'):''}
-          ${menu('劝其放弃','exit','officeExit')}
-          ${row.state==='hidden'?menu('劝其摊牌','disclose','officeDisclose'):''}
-          ${row.state!=='hidden'&&row.state!=='open'?menu('争取转正','proposal','officeProposal'):''}
+          ${row.pendingNewPartner&&row.state!=='hidden'?menu('征询新配偶','new_partner','officeNewPartner')+paidButton('new_partner','付费征询','officeRelationPaidReason'):''}
+          ${menu('劝其放弃','exit','officeExit')+paidButton('exit','付费劝退','officeRelationPaidReason')}
+          ${row.state==='hidden'?menu('劝其摊牌','disclose','officeDisclose')+paidButton('disclose','付费摊牌协商','officeRelationPaidReason'):''}
+          ${row.state!=='hidden'&&row.state!=='open'?menu('争取转正','proposal','officeProposal')+paidButton('proposal','付费协商转正','officeRelationPaidReason'):''}
         </div>
+        <p class="item-desc" id="officeRelationPaidReason"></p>
         ${plan?`<p class="county-plan" id="officePlan">${safe(planText[plan.kind])}，待你确认。</p>
           ${menu('确认执行协商结果','apply','officeApply')}`:''}
       </section>
@@ -210,8 +221,10 @@
           `<option value="${safe(peer.id)}">${safe(ui.personOptionLabel(peer.row.person))} · 所属 ${safe(peer.owner.name)} · 自愿协调 ${Number(row.desk?.peers?.[peer.id]?.score)||0}/100${row.desk?.peers?.[peer.id]?.pressureScore?' · 受压 '+Number(row.desk.peers[peer.id].pressureScore)+'/100':''}</option>`).join('')}</select></label>
           <div class="relationship-actions">
             ${menu('协调两人','maintain','officeMaintain')}
+            ${paidButton('maintain','付费协调两人','officePeerPaidInfo')}
             <button type="button" class="btn-danger-subtle" id="officeMaintainPressure" data-office-act="maintain_pressure" aria-describedby="officeMaintainPressureReason">强制协调 · ¥5,000</button>
           </div>
+          <p class="item-desc" id="officePeerPaidInfo" aria-live="polite"></p>
           <p class="item-desc" id="officeMaintainPressureReason" aria-live="polite"></p>`:'<p class="item-desc">同一发起方或家庭里目前没有第二位可协调的第三方。</p>'}
       </section>
       ${h.deskNotes(c).length?`<details class="sb-section"><summary>最近谈话纪要</summary><ul class="relationship-notes">${h.deskNotes(c).map(x=>`<li>${safe(x.date)} · ${safe(x.text)}</li>`).join('')}</ul></details>`:''}
@@ -246,6 +259,23 @@
     };
     interaction.addEventListener('change',paintExtra);
     paintExtra();
+    const paintPaid=()=>{
+      const opts={person:document.getElementById('officePerson')?.value,peer:peerField?.value,interaction:interaction.value};
+      const notes={talk:'比普通谈话增加更多熟悉度；满格不收费。',extra:'提高成功率，获得同意才收费。',maintain:'两位都同意才收费；不改变意愿或公开状态。'};
+      const reasonKeys={talk:'officeTalkPaidInfo',extra:'officeExtraPaidInfo',maintain:'officePeerPaidInfo'};
+      const relationshipReasons=[];
+      document.querySelectorAll('[data-desk-paid]').forEach(button=>{
+        const k=button.dataset.deskPaid,info=h.paidDeskStatus(eng,c,k,opts);
+        const label=button.dataset.paidLabel;
+        button.disabled=!info||Boolean(info.reason);
+        button.textContent=info?`${label} · ¥${info.cost.toLocaleString()}`:label;
+        if(reasonKeys[k])document.getElementById(reasonKeys[k]).textContent=info?.reason||notes[k];
+        else if(info?.reason)relationshipReasons.push(`${label}：${info.reason}`);
+      });
+      document.getElementById('officeRelationPaidReason').textContent=relationshipReasons.join(' ');
+    };
+    for(const select of [document.getElementById('officePerson'),interaction,peerField])select?.addEventListener('change',paintPaid);
+    paintPaid();
     document.getElementById('officePressureSupport')?.addEventListener('click',()=>{
       const r=h.payPressureSupport(eng,c.family.id,id);
       if(r.ok){this.renderAll();this.openRelationshipCase(id,r.msg,selection);}
@@ -266,7 +296,7 @@
       }else if(result.ok){
         this.renderAll();
         this.openRelationshipCase(id,result.msg,selection);
-        if(action==='paid_voluntary'){
+        if(action.startsWith('paid_')){
           document.getElementById('officeFeedback')?.focus();
         }else document.querySelector(`[data-office-act="${action}"]`)?.focus({preventScroll:true});
       }

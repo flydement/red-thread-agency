@@ -908,15 +908,62 @@
     return {peer,prior,cost:pressureCoordinationCost,reason};
   }
 
+  const paidDeskFees=Object.freeze({
+    talk:200,new_partner:2200,exit:1800,disclose:3500,proposal:4800,maintain:1400,
+    boundaries:800,cooling:600,community:300
+  });
+  function paidDeskStatus(eng,c,action,opts={}){
+    const key=action==='extra'?opts.interaction:action;
+    if(!c||!Object.hasOwn(paidDeskFees,key)||action!=='extra'&&['boundaries','cooling','community'].includes(key))return null;
+    const {row,family,partner}=c,cost=paidDeskFees[key];
+    const pause=remainingPause(eng,c);
+    let reason='';
+    if(action==='talk'){
+      const person=deskChoices(c).find(([id])=>id===opts.person)?.[1];
+      if(!person)reason='请选择一位知情的当事人。';
+      else if(deskRapport(c,person)>=28)reason='熟悉度已满，不用付费。';
+    }
+    if(action==='extra')reason=interactionReason(eng,c,key);
+    if(action==='maintain'){
+      const peer=deskPeers(eng,c).find(x=>x.id===opts.peer);
+      if(!peer)reason='请选择可协调的另一段关系。';
+      else if(pause||remainingPause(eng,peer))reason='有当事人处于冷静期。';
+      else if((Number(row.desk?.peers?.[peer.id]?.score)||0)>=100)reason='自愿协调度已满，不用付费。';
+    }
+    if(action==='new_partner'&&(!family||!partner||!row.pendingNewPartner||row.state==='hidden'))reason='此关系暂不可向新配偶征询。';
+    if(action==='disclose'&&row.state!=='hidden')reason='这段关系已公开。';
+    if(action==='proposal'){
+      if(row.state==='hidden'||row.state==='open'||row.coerced||row.consent?.third!==true||row.pendingNewPartner||!family&&!deskCanDate(eng,c))
+        reason='当前关系不满足转正协商条件。';
+      else if(row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state)reason='已有待确认方案，不用重复付费。';
+    }
+    if(!reason&&pause&&['new_partner','disclose','proposal'].includes(action))reason=`冷静期还有 ${pause} 天，暂不推进此事项。`;
+    if(!reason&&eng.state.money<cost)reason=`现金不足 ¥${cost.toLocaleString()}。`;
+    return {cost,reason};
+  }
+
   function deskAction(eng,id,action,opts={},rng=Math.random) {
     const c=deskCases(eng).find(x=>x.id===id);
     if(!c)return {ok:false,msg:'未找到可处理的成年关系。'};
     const {row,family,owner,partner}=c;
     const third=row.person, d=office(c,eng);
+    const paidAction=typeof action==='string'&&action!=='paid_voluntary'&&action.startsWith('paid_');
+    if(paidAction)action=action.slice(5);
+    const payment=paidAction?paidDeskStatus(eng,c,action,opts):null;
+    if(paidAction&&(!payment||payment.reason))return {ok:false,msg:payment?.reason||'这项处理不支持付费。'};
+    const agree=(subject,base,preference,ctx=c)=>deskWilling(ctx,subject,rng,base+(payment ? .22 : 0),preference);
+    const finish=text=>{
+      if(!payment)return text;
+      eng.state.money-=payment.cost;
+      eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+payment.cost;
+      (row.decisions||=[]).push({day:eng.state.day,act:'paid_'+action,option:action==='extra'?opts.interaction:undefined,amount:payment.cost});
+      return text+` 已付 ¥${payment.cost.toLocaleString()}。`;
+    };
+    const success=text=>deskNote(eng,c,finish(text));
     if(action==='talk'){
       const p=deskChoices(c).find(([key])=>key===opts.person)?.[1];
       if(!p||!['listen','boundaries'].includes(opts.tone))return {ok:false,msg:'请选择一位知情的当事人和谈话主题。'};
-      d.rapport[p.id]=cap(deskRapport(c,p)+(opts.tone==='listen'?6:4),0,28);
+      d.rapport[p.id]=cap(deskRapport(c,p)+(opts.tone==='listen'?(payment?11:6):(payment?9:4)),0,28);
       const boundaries=opts.tone==='boundaries';
       const reply=p===third?
         (row.coerced?'我没同意被拉进来，希望能自己决定是否留下。':row.state==='hidden'?
@@ -925,6 +972,7 @@
         p===owner?(boundaries?'这段关系由我承担责任，不能替对方答应。':'我得先把对方的意愿听清。'):
           (boundaries?'我保留拒绝的权利。':'我需要知道发生了什么。');
       const msg=p.name+'：「'+reply+'」';
+      if(payment)return success(msg+'（付费深谈，熟悉度提升）');
       if(deskNotes(c).some(x=>x.day===eng.state.day&&x.text===msg)){
         eng.saveGame();
         return {ok:true,success:true,msg};
@@ -938,35 +986,35 @@
       const key=opts.interaction,reason=interactionReason(eng,c,key);
       if(reason)return {ok:false,msg:reason};
       if(key==='boundaries'){
-        if(!deskWilling(c,third,rng,.62,'deskBoundaryPreference')||!deskWilling(c,owner,rng,.55,'deskBoundaryPreference'))
+        if(!agree(third,.62,'deskBoundaryPreference')||!agree(owner,.55,'deskBoundaryPreference'))
           return deskNote(eng,c,'至少一人暂未同意联系约定，原状态不变。',false);
         row.contactBoundary={day:eng.state.day,note:'先询问再联系，预留各自不被打扰的时间'};
         for(const person of [owner,third])person.trust=cap((person.trust??55)+3);
-        return deskNote(eng,c,'双方约定：先询问再联系，预留不被打扰的时间。未公开私人关系。');
+        return success('双方约定：先询问再联系，预留不被打扰的时间。未公开私人关系。');
       }
       if(key==='cooling'){
-        if(!deskWilling(c,third,rng,.72,'deskCoolingPreference'))
+        if(!agree(third,.72,'deskCoolingPreference'))
           return deskNote(eng,c,third.name+'暂不安排冷静期，仍可自行决定是否继续。',false);
         row.contactPausedUntil=eng.state.day+7;
         delete d.plan;
-        return deskNote(eng,c,third.name+'同意暂停推进七天，仍可退出。');
+        return success(third.name+'同意暂停推进七天，仍可退出。');
       }
-      if(!deskWilling(c,third,rng,.66,'deskCommunityPreference'))
+      if(!agree(third,.66,'deskCommunityPreference'))
         return deskNote(eng,c,third.name+'暂不想参加社区活动，关系不变。',false);
       third.patience=cap((third.patience??60)+6);
-      return deskNote(eng,c,third.name+'选择了自己的社区活动，耐心 +6；没有改变关系或公开状态。');
+      return success(third.name+'选择了自己的社区活动，耐心 +6；没有改变关系或公开状态。');
     }
     if(action==='new_partner'){
       if(!family||!partner||!row.pendingNewPartner||row.state==='hidden')
         return {ok:false,msg:'此关系暂不可向新配偶征询。'};
-      if(!deskWilling(c,partner,rng,.26,'openRelationshipPreference')){
+      if(!agree(partner,.26,'openRelationshipPreference')){
         return deskNote(eng,c,partner.name+'未同意接纳这段关系。原有状态不变。',false);
       }
       row.pendingNewPartner=false;
       row.consent={...row.consent,partner:true};
       (row.decisions||=[]).push({day:eng.state.day,act:'new_partner'});
       if(row.state==='pressured')row.reviewOn=eng.state.day+7;
-      return deskNote(eng,c,partner.name+'同意接纳。只登记本人的答复，不替其他当事人改变意愿。');
+      return success(partner.name+'同意接纳。只登记本人的答复，不替其他当事人改变意愿。');
     }
     if(action==='voluntary'||action==='paid_voluntary'){
       const paid=action==='paid_voluntary',status=voluntaryStatus(eng,c);
@@ -1000,18 +1048,20 @@
         (canceledPlan||canceledPrivate?'旧的受压计划已停止。':'')+privacy);
     }
     if(action==='exit'){
-      const willing=deskWilling(c,third,rng,row.coerced?.81:.48,'deskExitPreference');
+      const willing=agree(third,row.coerced?.81:.48,'deskExitPreference');
       if(!willing)return deskNote(eng,c,third.name+'暂不愿结束联系。可以先单独谈谈，再听听对方的想法。',false);
       detachDeskCase(eng,c);
       const activeElsewhere=deskCases(eng).some(x=>x.row.person.id===third.id);
       if(!activeElsewhere)release(eng,row,'经事务所协商结束联系');
+      const msg=finish(third.name+'同意退出本段关系。已有的个人经历仍保留。');
+      if(payment)deskNote(eng,c,msg);
       keepDeskArchive(eng,c,'同意退出');
-      return {ok:true,success:true,removed:true,msg:third.name+'同意退出本段关系。已有的个人经历仍保留。'};
+      return {ok:true,success:true,removed:true,msg};
     }
     if(action==='disclose'){
       if(row.state!=='hidden')return {ok:false,msg:'这段关系已公开，不用重复摊牌。'};
-      if(!deskWilling(c,third,rng,.57,'deskDisclosePreference')||
-         (!row.coerced&&!deskWilling(c,owner,rng,.54,'deskDisclosePreference'))){
+      if(!agree(third,.57,'deskDisclosePreference')||
+         (!row.coerced&&!agree(owner,.54,'deskDisclosePreference'))){
         return deskNote(eng,c,'有人暂时不愿摊牌。没有通知伴侣，也不会写入曝光经历。',false);
       }
       if(family){
@@ -1024,7 +1074,7 @@
         window.SecretFamily.expose(eng,row.id,null);
         if(row.privateInvite)recordExposure(eng,{[row.lead]:owner},row);
       }
-      return deskNote(eng,c,family?'两位当事人已亲自说明，原配已知情。下一步要另行协商，不等于同意或转正。':'当事人同意公开说明；可另行协商是否进入正式交往。');
+      return success(family?'两位当事人已亲自说明，原配已知情。下一步要另行协商，不等于同意或转正。':'当事人同意公开说明；可另行协商是否进入正式交往。');
     }
     if(action==='maintain_pressure'){
       const info=pressureCoordinationStatus(eng,c,opts.peer);
@@ -1041,7 +1091,7 @@
       const peer=deskPeers(eng,c).find(x=>x.id===opts.peer);
       if(!peer)return {ok:false,msg:'请选择同一发起方或家庭里的另一位第三方。'};
       const f=office(peer,eng);
-      const accepted=deskWilling(c,third,rng,.65,'deskMediationPreference')&&deskWilling(peer,peer.row.person,rng,.65,'deskMediationPreference');
+      const accepted=agree(third,.65,'deskMediationPreference')&&agree(peer.row.person,.65,'deskMediationPreference',peer);
       if(!accepted)return deskNote(eng,c,'有一方不愿参与，未建立协调约定，也未对外公开。',false);
       const score=cap((d.peers[peer.id]?.score||0)+18,0,100);
       d.peers[peer.id]={...d.peers[peer.id],score,day:eng.state.day};
@@ -1049,7 +1099,7 @@
       d.rapport[third.id]=cap(deskRapport(c,third)+3,0,28);
       f.rapport[peer.row.person.id]=cap(deskRapport(peer,peer.row.person)+3,0,28);
       f.notes=[{day:eng.state.day,date:eng.getDateString(),text:'已与 '+third.name+' 约定边界和联络节奏。',success:true},...deskNotes(peer)].slice(0,8);
-      return deskNote(eng,c,third.name+'和'+peer.row.person.name+'同意分开安排联系时间、先问边界。保持原有公开状态；协调度 '+score+'/100。');
+      return success(third.name+'和'+peer.row.person.name+'同意分开安排联系时间、先问边界。保持原有公开状态；协调度 '+score+'/100。');
     }
     if(action==='proposal'){
       if(row.state==='hidden')return {ok:false,msg:'请先取得当事人意愿并劝其摊牌。'};
@@ -1057,24 +1107,24 @@
       if(row.state==='open')return {ok:false,msg:'三方已登记自愿开放，不用重复转正。'};
       if(row.coerced||row.consent?.third!==true)return {ok:false,msg:'尚无第三方自愿交往的意愿，不能把受压关系转正。'};
       if(!family&&!deskCanDate(eng,c))return {ok:false,msg:'仍有其他正式关系；不能替代现有伴侣。'};
-      const a=deskWilling(c,owner,rng,.72,'deskCommitPreference'), b=deskWilling(c,third,rng,.72,'deskCommitPreference');
+      const a=agree(owner,.72,'deskCommitPreference'), b=agree(third,.72,'deskCommitPreference');
       d.plan=null;
       if(!a||!b)return deskNote(eng,c,'有人不想继续公开交往。当前关系未变。',false);
       if(!family){
         d.plan={kind:'dating',day:eng.state.day,state:row.state};
-        return deskNote(eng,c,'两位愿意建立正式交往。可以确认承接。');
+        return success('两位愿意建立正式交往。可以确认承接。');
       }
-      const canDiscussOpen=row.state==='discovered'&&!family.forced&&deskWilling(c,partner,rng,.26,'openRelationshipPreference');
+      const canDiscussOpen=row.state==='discovered'&&!family.forced&&agree(partner,.26,'openRelationshipPreference');
       if(canDiscussOpen){
         d.plan={kind:'open',day:eng.state.day,state:row.state};
-        return deskNote(eng,c,'三方都愿意尝试公开的开放关系。确认后才登记，不改变婚姻。');
+        return success('三方都愿意尝试公开的开放关系。确认后才登记，不改变婚姻。');
       }
       const first=firstDeskCandidate(eng,c);
       if(first!==row)return deskNote(eng,c,'原配不接受开放；离婚后依加入先后承接，须先和最早愿意交往的第三方协商。',false);
-      const acceptSplit=deskWilling(c,partner,rng,.35+(60-(family.satisfaction||60))*.009,'deskDivorcePreference');
+      const acceptSplit=agree(partner,.35+(60-(family.satisfaction||60))*.009,'deskDivorcePreference');
       if(!acceptSplit)return deskNote(eng,c,'原配不接受开放，也未同意协议分开。未改变现有状态。',false);
       d.plan={kind:'split',day:eng.state.day,state:row.state};
-      return deskNote(eng,c,'原配同意协议离婚，另外两位愿意交往。确认后才会更改关系并保留其他第三方联系。');
+      return success('原配同意协议离婚，另外两位愿意交往。确认后才会更改关系并保留其他第三方联系。');
     }
     if(action==='apply'){
       if(!d.plan||d.plan.day!==eng.state.day||d.plan.state!==row.state)return {ok:false,msg:'关系状态已变化，或今天没有仍有效的协商方案。请重新问清意愿。'};
@@ -1115,5 +1165,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();
