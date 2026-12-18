@@ -93,6 +93,7 @@ window.GAME_CONFIG = {
     insecure: { id: 'insecure', name: '敏感', appReq: 1.0, wealthReq: 1, hate: ['自恋', '势利'], desc: '容易没底气，生怕被人瞧不起', quote: '像我这样的条件，人家真能看上我吗……' },
     mama:     { id: 'mama',     name: '恋家', appReq: 2.0, wealthReq: 2, hate: ['独立'],         desc: '凡事听爸妈意见，开口闭口我妈说', quote: '这事我得回去问问我妈，我妈看人最准了。' },
     realistic:{ id: 'realistic',name: '清醒', appReq: 2.0, wealthReq: 2, hate: ['花心'],         desc: '经历过风浪，不再听空头支票', quote: '好听话听够了，看一个人得看事上见真章。' },
+    flirtatious:{ id:'flirtatious', name:'风骚', adultOnly:true, appReq:2.5, wealthReq:2, hate:['冷淡'], desc:'外放大胆，擅长调情，对私下邀约更开放', quote:'喜欢就大方说出来，但要不要答应，还是我自己拿主意。' },
     guarded:  { id: 'guarded',  name: '多疑', appReq: 1.8, wealthReq: 2, hate: ['花心', '势利'], desc: '受过伤心里有墙，慢热难信任', quote: '先处着看吧，知人知面不知心。' }
   },
 
@@ -114,6 +115,7 @@ window.GAME_CONFIG = {
 
   // 主性格双向相性表（未列出组合按中性 0 计算）
   TRAIT_AFFINITY: {
+    'flirtatious:romantic':12, 'flirtatious:generous':8, 'flirtatious:guarded':-10, 'flirtatious:pragmatic':-7,
     'gentle:fiery': 20,
     'gentle:honest': 18,
     'gentle:insecure': 16,
@@ -2341,7 +2343,7 @@ window.GAME_CONFIG = {
     { id: 'prop_portrait_makeover',name: '形象造型焕新卡',   cost: 240, icon: '🪞', category: '外观', desc: '全套发型穿搭重塑：更换同性别新立绘形象并提升外观档次，已婚还可涨伴侣好感！' },
     { id: 'prop_finance',          name: '理财规划体验卡',   cost: 260, icon: '💰', category: '家境', desc: '改善存款状态并提升家境档次/赋予「有钱」标签，大幅提升婚后经济稳定度。' },
     { id: 'prop_wealth_boost',     name: '置业跃升助推包',   cost: 520, icon: '🏡', category: '家境', desc: '强力改善家境：家境档次+1（最高优渥）、同步升级住房/代步/存款，夫妻安心度大涨。' },
-    { id: 'prop_trait_coach',      name: '性格蜕变私教课',   cost: 320, icon: '🧠', category: '属性', desc: '重塑主性格（可自选温和/踏实/大方/浪漫等正向脾性），同步提升耐心、信任与婚姻契合。' },
+    { id: 'prop_trait_coach',      name: '指定性格私教课',   cost: 320, icon: '🧠', category: '属性', desc: '需手动选择目标才会调整主性格，同步提升耐心、信任与婚姻契合。' },
     { id: 'prop_comm',             name: '温柔沟通小册子',   cost: 100, icon: '📖', category: '属性', desc: '立刻提升耐心 +20、信任 +15、意愿 +12；已婚使用可显著提升忍耐度与满意度。' },
     { id: 'prop_couple_spa',       name: '舒心减压温泉券',   cost: 180, icon: '♨️', category: '属性', desc: '深度放松疗愈：未婚大幅提意愿耐心；已婚双人忍耐度+18、满意度+8并化解委屈！' },
     { id: 'prop_cooking',          name: '家常私房菜体验课', cost: 120, icon: '🍲', category: '生活', desc: '将生活习惯提升为「爱做饭收拾」，显著提升眼缘与婚后餐饮维度。' },

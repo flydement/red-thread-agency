@@ -35,7 +35,7 @@ const assert = require('node:assert/strict');
       visibleToTeen:p.getStylingChoices(teen).style.some(([id])=>id==='glam'),
       count:Object.keys(window.PORTRAIT_ATLAS).length};
    });
-   assert.deepEqual(verified,{saved:{style:'playful',outfit:'formal',accessory:'camellia_brooch'},teen:'f_teen_fresh',visibleToTeen:false,count:73});
+   assert.deepEqual(verified,{saved:{style:'playful',outfit:'formal',accessory:'camellia_brooch',garment:'original',hair:'none',color:'auto'},teen:'f_teen_fresh',visibleToTeen:false,count:73});
    assert.deepEqual(errors,[]);
    console.log('PASS wardrobe preview, distinct outfits and accessories, save/reload and minor-safe styles:',viewport.width);
    await page.close();

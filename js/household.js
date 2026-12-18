@@ -54,11 +54,189 @@
     return {ok:true,msg:'已加入一段尚未曝光的测试关系。',row};
   }
 
-  function reveal(eng,m,row) {
+  const secretModes={
+    match:{label:'匹配引荐',fee:600,edge:.14},
+    direct:{label:'直接邀请',fee:1000,edge:0},
+    force:{label:'强扭',cost:800}
+  };
+  const secretHistory=person=>Array.isArray(person?.relationshipHistory)?person.relationshipHistory.filter(x=>x?.kind==='unfaithful'||x?.kind==='third'):[];
+
+  function historyConcern(viewer,target) {
+    const history=secretHistory(target);
+    if(!isAdult(viewer)||!isAdult(target)||!history.length)return null;
+    // Stable per pair. Re-opening the matchboard never re-rolls the reaction.
+    const key=String(viewer.id)+'|'+String(target.id);
+    let hash=2166136261;
+    for(let i=0;i<key.length;i++)hash=Math.imul(hash^key.charCodeAt(i),16777619);
+    const unfaithful=history.some(entry=>entry.kind==='unfaithful');
+    const strict=viewer.preferNoEx||['honest','traditional','mama'].includes(viewer.mainTrait);
+    const chance=(unfaithful?.48:.34)+(strict?.21:0)+Math.min(.12,(history.length-1)*.04);
+    return (hash>>>0)/4294967296<chance?{penalty:unfaithful?22:16,reason:unfaithful?'介意对方有过不忠记录':'介意对方曾是第三者'}:null;
+  }
+
+  function secretCandidates(eng,m,lead,mode='match') {
+    if(!adults(eng)||!valid(eng,m)||!roles.has(lead))return [];
+    const issuer=m[lead], spouse=m[partnerKey(lead)];
+    const accepts=(p,q)=>(p.orientation==='same_sex')===(p.gender===q.gender);
+    const currentIds=new Set(eng.state.marriages.flatMap(p=>[p.male?.id,p.female?.id,...list(p).map(r=>r.person?.id)]));
+    for(const d of eng.state.dating||[]){currentIds.add(d.male?.id);currentIds.add(d.female?.id);}
+    return eng.state.members.filter(p=>isAdult(p)&&p.status==='single'&&!p.needsParentConfirm&&
+      !currentIds.has(p.id)&&p.id!==issuer.id&&p.id!==spouse.id&&(mode==='force'||(accepts(p,issuer)&&accepts(issuer,p))))
+      .map(person=>{
+        const theirs=eng.evaluateOneSide(person,issuer).total;
+        const ours=eng.evaluateOneSide(issuer,person).total;
+        const score=Math.round((theirs*2+ours)/3);
+        const traitBonus=person.mainTrait==='flirtatious'?.28:0;
+        const base=cap(.20+(score-45)*.01+((person.willingness||55)-55)*.003+traitBonus,traitBonus?.55:.08,traitBonus?.88:.78);
+        return {person,score,base};
+      }).sort((a,b)=>b.score-a.score||a.person.id.localeCompare(b.person.id));
+  }
+
+  function inviteSecret(eng,mid,lead,personId,mode='match',rng=Math.random) {
+    const m=getMarriage(eng,mid);
+    if(!adults(eng)||!valid(eng,m)||!roles.has(lead)||!Object.hasOwn(secretModes,mode))return {ok:false,msg:'仅限开启成年剧情的在婚家庭。'};
+    if(list(m).length>=LIMIT)return {ok:false,msg:'这户家庭没有更多邀请名额。'};
+    const target=secretCandidates(eng,m,lead,mode).find(c=>c.person.id===personId);
+    if(!target)return {ok:false,msg:'这位会员已不在可邀请名单中，请重新选择。'};
+    const attempts=m.privateInviteAttempts?.day===eng.state.day&&Array.isArray(m.privateInviteAttempts.ids)?m.privateInviteAttempts.ids:[];
+    const forced=mode==='force',terms=secretModes[mode];
+    const attemptKey=(forced?'force|':'')+lead+'|'+personId;
+    if(attempts.includes(attemptKey))return {ok:false,msg:'这位会员今天已处理，请明天再试。'};
+    if(forced&&eng.state.money<terms.cost)return {ok:false,msg:'现金不足 ¥'+terms.cost+'，尚未发起强扭。'};
+    m.privateInviteAttempts={day:eng.state.day,ids:[...attempts,attemptKey]};
+    if(!forced&&(target.person.secretInvitationPreference===false||rng()>=cap(target.base+terms.edge,.08,.92))){
+      eng.saveGame();
+      return {ok:false,msg:'对方拒绝了邀请，未建立关系，也没有收入。'};
+    }
+    const person=target.person;
+    const row={id:'outside_'+(eng.uid++),lead,person,state:'hidden',privateInvite:true,inviteMode:mode,
+      matchScore:target.score,coerced:forced,consent:{lead:true,partner:false,third:!forced},startDay:eng.state.day,decisions:[]};
+    m.outsideRelations=[...list(m),row];
+    m.outsideNextDay=eng.state.day+7;
+    person.status='household_other';
+    const st=eng.state;
+    st.members=st.members.filter(ch=>ch.id!==person.id);
+    st.friends=(st.friends||[]).filter(f=>f.male?.id!==person.id&&f.female?.id!==person.id);
+    for(const bond of Object.keys(st.pairBonds||{}))if(bond.split('|').includes(person.id))delete st.pairBonds[bond];
+    if(st.selectedMaleId===person.id)st.selectedMaleId=st.members.find(ch=>ch.gender==='M')?.id||null;
+    if(st.selectedFemaleId===person.id)st.selectedFemaleId=st.members.find(ch=>ch.gender==='F')?.id||null;
+    if(forced){
+      st.money-=terms.cost;
+      st.stats.totalExpense=(st.stats.totalExpense||0)+terms.cost;
+      st.stats.privateForcedInvites=(st.stats.privateForcedInvites||0)+1;
+      eng.addEventLog('委托支出','调解操作费用 −¥'+terms.cost.toLocaleString(),'general');
+      eng.saveGame();
+      return {ok:true,row,fee:0,msg:'已强扭建立受压关系，支出 ¥'+terms.cost.toLocaleString()+'。没有取得对方同意，不会算作自愿交往。'};
+    }
+    st.money+=terms.fee;
+    st.stats.privateInviteIncome=(st.stats.privateInviteIncome||0)+terms.fee;
+    eng.addEventLog('委托收入','私人委托服务费 +¥'+terms.fee.toLocaleString(),'general');
+    eng.saveGame();
+    return {ok:true,row,fee:terms.fee,msg:'对方已同意。关系尚未公开，事务所收到 ¥'+terms.fee.toLocaleString()+'。'};
+  }
+
+  function recordExposure(eng,m,row) {
+    const lead=m[row.lead];
+    function append(person,kind,other) {
+      const history=secretHistory(person);
+      if(history.some(x=>x.id===row.id&&x.kind===kind))return;
+      person.relationshipHistory=[...history,{id:row.id,kind,otherId:other.id,otherName:other.name,
+        coerced:kind==='third'&&row.coerced===true,day:eng.state.day,date:eng.getDateString()}];
+    }
+    append(lead,'unfaithful',row.person);
+    append(row.person,'third',lead);
+  }
+
+  const continuations=person=>Array.isArray(person?.privateContinuations)?person.privateContinuations:[];
+
+  function privateInvites(eng,mid,lead) {
+    const m=getMarriage(eng,mid);
+    if(!adults(eng)||!valid(eng,m)||!roles.has(lead))return [];
+    return list(m).filter(row=>row.privateInvite&&row.state==='hidden'&&row.lead===lead);
+  }
+
+  function portraitTarget(eng,scope) {
+    if(!adults(eng)||!scope?.rowId)return null;
+    if(scope.ownerId){
+      const owner=eng.findCharacterTarget(scope.ownerId)?.char;
+      return continuations(owner).find(r=>r.id===scope.rowId)?.person||null;
+    }
+    const m=getMarriage(eng,scope.mid);
+    return [...getVisible(eng,m),...privateInvites(eng,scope.mid,scope.lead)].find(r=>r.id===scope.rowId)?.person||null;
+  }
+  function closeContinuation(eng,person,id) {
+    if(!adults(eng))return {ok:false,msg:'请先开启成年关系剧情。'};
+    const row=continuations(person).find(r=>r.id===id);
+    if(!row)return {ok:false,msg:'没有找到这段关系。'};
+    person.privateContinuations=continuations(person).filter(r=>r!==row);
+    release(eng,row,'结束原关系后重新登记');
+    eng.saveGame();
+    return {ok:true,msg:'已结束联系，对方回到会员池；个人经历仍保留。'};
+  }
+
+  function prepareSecretSplit(eng,m) {
+    if(!adults(eng))return null;
+    const rows=list(m);
+    const exposed=rows.find(r=>r.privateInvite&&r.revealedOn!=null);
+    if(!exposed)return null;
+    // The earliest still-active consensual third party of the exposed spouse takes the partner slot.
+    const eligible=rows.filter(r=>r.lead===exposed.lead&&r.consent?.third===true&&isAdult(r.person))
+      .sort((a,b)=>(a.startDay||0)-(b.startDay||0));
+    const first=eligible[0]||null;
+    // A previously undisclosed first relation becomes public with promotion; preserve its history too.
+    if(first && (first.privateInvite||first.state==='hidden'))recordExposure(eng,m,first);
+    for(const row of rows)careAfterLeaving(m,row);
+    if((m.children||[]).some(child=>child?.householdOrigin)){
+      (m.countyRelationship ||= {}).carePlan='原家庭结构已改变；维持孩子日常，再重新协商照护。';
+    }
+    m.outsideRelations=[];
+    clearPressure(m);
+    return {rows,lead:exposed.lead,first};
+  }
+
+  function finishSecretSplit(eng,split,returned) {
+    const {rows,lead,first}=split;
+    for(const row of rows){
+      if(row===first)continue;
+      const owner=returned[row.lead==='male'?0:1];
+      owner.privateContinuations=[...continuations(owner),row];
+    }
+    if(!first)return null;
+    const from=returned[lead==='male'?0:1],to=first.person;
+    from.status='dating';to.status='dating';
+    const st=eng.state;
+    st.members=st.members.filter(ch=>ch.id!==from.id&&ch.id!==to.id);
+    if(st.selectedMaleId===from.id)st.selectedMaleId=st.members.find(ch=>ch.gender==='M')?.id||null;
+    if(st.selectedFemaleId===from.id)st.selectedFemaleId=st.members.find(ch=>ch.gender==='F')?.id||null;
+    const dating={id:'date_'+(eng.uid++),male:from.gender==='F'&&to.gender==='M'?to:from,
+      female:from.gender==='F'&&to.gender==='M'?from:to,affection:62,compatibility:first.matchScore||60,dates:0,
+      daysDating:0,weeksDating:0,lastChatDay:-1,lastDateDay:-1,startedDate:eng.getDateString(),
+      lastEventNote:'原婚姻结束后，经双方已有的交往意愿，开始公开交往。',unrevealedSecrets:[]};
+    st.dating.unshift(dating);
+    st.stats.datingStarted=(st.stats.datingStarted||0)+1;
+    return dating;
+  }
+
+  function reveal(eng,m,row,rng=Math.random) {
     if(!adults(eng)||!valid(eng,m)||row?.state!=='hidden'||!list(m).includes(row)||!isAdult(row.person))return {ok:false,msg:'目前没有可曝光的关系。'};
     row.state='discovered';row.revealedOn=eng.state.day;
     m.satisfaction=cap((m.satisfaction||0)-8);
     m.compatibility=cap((m.compatibility||0)-5,5);
+    if(row.privateInvite){
+      recordExposure(eng,m,row);
+      const risk=cap(.84+(55-(m.satisfaction||55))*.004+(list(m).length-1)*.025,.76,.96);
+      if(rng()<risk){
+        const done=eng.adviseDivorce(m.id);
+        if(done.ok){
+          const history=window.CountyChronicle.data(eng.state).history;
+          history.unshift({day:eng.state.day,title:'私下关系曝光 · 离婚',note:done.msg,adult:true});
+          if(history.length>25)history.length=25;
+          eng.emit('toast',{type:'warn',text:'一段私下关系曝光并导致离婚，可到县城来信查看。'});
+          eng.saveGame();
+          return {...done,divorced:true};
+        }
+      }
+    }
     return {ok:true,msg:'新出现一件待协商的家庭关系，可到「县城来信」或家庭面板处理。'};
   }
 
@@ -123,7 +301,7 @@
     if(!row)return {ok:false,msg:'这段关系尚未公开、已结束，或成人剧情已关闭。'};
     if(act==='divorce'){
       const res=eng.adviseDivorce(m.id);
-      return res.ok?{...res,msg:'夫妻已离异并回到牵线池；第三方也不再占用这户家庭。'}:res;
+      return res.ok&&!res.privateSplit?{...res,msg:'夫妻已离异并回到牵线池；第三方也不再占用这户家庭。'}:res;
     }
     if(act==='open'){
       if(row.state!=='discovered' || !canOpen(m,row))return {ok:false,msg:'只有三人都明确愿意，才能登记为自愿开放关系。'};
@@ -220,9 +398,14 @@
       }
       for(const row of entries){
         if(!(row?.state==='hidden' && day>row.startDay && isAdult(row.person)))continue;
-        const risk=cap(.19+(day-row.startDay)*.01+(m.compatibility<50?.09:0),.18,.62);
-        if(rng()<risk && reveal(eng,m,row).ok)revealed++;
+        const risk=cap((row.privateInvite?.26:.19)+(day-row.startDay)*.01+(m.compatibility<50?.09:0)+(row.privateInvite?(entries.length-1)*.04:0)+(row.coerced?.12:0),.18,.72);
+        if(rng()<risk){
+          const result=reveal(eng,m,row,rng);
+          if(result.divorced)break;
+          if(result.ok)revealed++;
+        }
       }
+      if(!getMarriage(eng,m.id))continue;
       if(entries.length<LIMIT && (m.monthsMarried||0)>=1 && day>=(m.outsideNextDay||0)){
         const stable=list(m).some(x=>x?.state==='open');
         const strain=cap(.035+(60-(m.satisfaction||0))*.0022+(m.compatibility<50?.045:0),.012,.19);
@@ -342,5 +525,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getAlerts,canOpen,allowPressure,resolve,inviteOpen,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,birthAvailable,hasChildPlan,planChild,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getAlerts,canOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,inviteSecret,secretHistory,historyConcern,continuations,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,birthAvailable,hasChildPlan,planChild,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

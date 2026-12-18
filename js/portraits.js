@@ -55,11 +55,34 @@
   const ATLAS_ROOT = 'assets/portraits/unified/';
   const STYLE_CHOICES = [
     ['auto','按人物气质'], ['sweet','甜美可爱'], ['playful','俏皮灵动'], ['elegant','温婉优雅'],
-    ['glam','明艳迷人'], ['retro','复古文艺'], ['smart','清爽利落']
+    ['glam','明艳迷人'], ['retro','复古文艺'], ['smart','清爽利落'],
+    ['sultry','妖艳'], ['allure','性感']
   ];
   const OUTFIT_CHOICES = [
-    ['original','保留原装'], ['summer','清凉夏装'], ['daily','日常便装'], ['formal','华丽宴会装']
+    ['original','沿用原风格'], ['summer','清凉夏装'], ['daily','日常便装'], ['formal','华丽宴会装']
   ];
+  const GARMENT_CHOICES = [
+    ['original','保留原装款式'], ['tshirt','短袖圆领衫'], ['skirt','衬衣百褶裙'], ['suit','翻领西装'], ['hanfu','交领汉服'],
+    ['qipao','盘扣旗袍'], ['western','复古洋装'], ['knit','学院针织衫'], ['trench','双排扣风衣']
+  ];
+  const COLOR_CHOICES = [
+    ['auto','跟随原装'], ['navy','藏蓝'], ['vermilion','朱砂红'], ['jade','松石绿'], ['ivory','米白'],
+    ['lilac','烟紫'], ['sand','茶棕'], ['rose','藕粉']
+  ];
+  const HAIR_CHOICES = [
+    ['none','原本妆发'], ['silk_band','缎面发带 · 淡胭脂'], ['jade_pin','翡翠发簪 · 暖调妆'], ['pearl_comb','珍珠发梳 · 清透妆']
+  ];
+  // Individual tailoring keeps the source portrait's lighting, head geometry and silhouette.
+  const GARMENT_SWATCHES = {
+    summer:[200,.25,.08], daily:[132,.19,-.045], formal:[338,.41,-.19],
+    tshirt:[196,.32,.07], skirt:[349,.29,-.025], suit:[224,.25,-.23], hanfu:[166,.30,.04],
+    qipao:[355,.46,-.12], western:[276,.28,-.04], knit:[32,.29,.04], trench:[35,.33,.05]
+  };
+  const COLOR_SWATCHES = {
+    navy:[216,.29,-.12,'#536988'],vermilion:[3,.55,-.01,'#b35f56'],jade:[162,.32,-.02,'#5e8c79'],
+    ivory:[39,.21,.15,'#e9dcc0'],lilac:[277,.25,.02,'#9b80a7'],sand:[31,.34,-.04,'#a57e60'],
+    rose:[350,.40,.06,'#c38b9b']
+  };
   const ACCESSORIES = [
     ['auto','跟随气质'], ['none','不额外佩戴'], ['ribbon_bow','丝带蝴蝶结'], ['hairpin_flower','花朵发夹'],
     ['earring_pearl','珍珠耳环'], ['jade_pendant','翡翠挂坠'], ['silk_scarf','丝巾'],
@@ -72,14 +95,19 @@
     elegant: { acc: 'earring_pearl', swatch: [96, .16, .04], tint: '#b5c3a4' },
     glam:    { acc: 'camellia_brooch', swatch: [337, .34, -.08], tint: '#9e526b' },
     retro:   { acc: 'jade_pendant', swatch: [35, .34, .01], tint: '#c29d69' },
-    smart:   { acc: 'pocket_square', swatch: [212, .23, -.03], tint: '#728cac' }
+    smart:   { acc: 'pocket_square', swatch: [212, .23, -.03], tint: '#728cac' },
+    sultry:  { acc: 'camellia_brooch', swatch: [326, .56, -.16], tint:'#875071', cheek:[181,81,118,.22] },
+    allure:  { acc: 'earring_pearl', swatch: [4, .44, -.12], tint:'#a65751', cheek:[190,91,87,.20] }
   };
 
   function getStylingChoices(char) {
     return {
-      style: STYLE_CHOICES.filter(([id]) => id !== 'glam' || Number(char.age) >= 18),
+      style: STYLE_CHOICES.filter(([id]) => Number(char.age) >= 18 || !['glam','sultry','allure'].includes(id)),
       outfit: OUTFIT_CHOICES,
-      accessory: ACCESSORIES
+      accessory: ACCESSORIES,
+      garment: GARMENT_CHOICES,
+      hair: HAIR_CHOICES,
+      color: COLOR_CHOICES
     };
   }
 
@@ -1182,6 +1210,55 @@
     ctx.restore();
   }
 
+  function drawHairAdornment(ctx, look, anchors, key) {
+    if(key==='none')return;
+    // Opposite side from the normal clip accessories, with conservative face clearance.
+    const dx=anchors.faceCX+Math.max(29,(anchors.eyeSpan||64)*.52);
+    const x=look.flipX?CW-dx:dx, y=anchors.eyeY-38;
+    ctx.save();
+    ctx.translate(x,y);
+    if(look.flipX)ctx.scale(-1,1);
+    ctx.rotate(-.26);
+    ctx.shadowColor='rgba(24,13,17,.35)';
+    ctx.shadowBlur=3;ctx.shadowOffsetY=1.5;
+    const oval=(x,y,rx,ry,shade)=>{ctx.fillStyle=shade;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
+    const gloss=ctx.createLinearGradient(-12,0,14,4);
+    if(key==='silk_band'){
+      gloss.addColorStop(0,'#75414f');gloss.addColorStop(.45,'#e6adb2');gloss.addColorStop(1,'#9e5067');
+      oval(-7,0,9,5.5,gloss);oval(7,0,9,5.5,gloss);oval(0,0,3.4,4,'#f4c7c2');
+      ctx.fillStyle=gloss;ctx.beginPath();ctx.moveTo(-3,2);ctx.lineTo(4,2);ctx.lineTo(9,13);ctx.lineTo(3,10);ctx.lineTo(1,14);ctx.closePath();ctx.fill();
+    }else if(key==='jade_pin'){
+      ctx.strokeStyle='#c99b61';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-17,2);ctx.lineTo(11,2);ctx.stroke();
+      gloss.addColorStop(0,'#46765d');gloss.addColorStop(.45,'#bfd4aa');gloss.addColorStop(1,'#589076');
+      oval(10,1,6.8,4.3,gloss);oval(9,0,2.2,1.1,'#e9ecd0');
+    }else{
+      ctx.strokeStyle='#c09965';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-10,4);ctx.quadraticCurveTo(1,-4,12,3);ctx.stroke();
+      for(let i=0;i<5;i++){
+        const xx=-9+i*4.8, yy=Math.abs(i-2)*1.4-2;
+        oval(xx,yy,2.8,3.2,'#d7bfb0');oval(xx-.6,yy-.8,1.6,1.8,'#fff4e0');
+      }
+    }
+    ctx.restore();
+  }
+
+  // Fibre detail affects shading, never the skin or the portrait's silhouette.
+  function fabricDetail(pattern,x,y) {
+    switch(pattern){
+      case 'stripes': return (x%13<2?.07:0)-(x%13===2?.03:0);
+      case 'check': return (x%21<4?.048:0)+(y%21<4?.048:0)-((x%21>11&&y%21>11)?.033:0);
+      case 'floral': {
+        const row=Math.floor(y/25),u=(x+(row%2)*12+24)%25-12,v=y%25-11;
+        const d=u*u+v*v;
+        return d<5?.105:((Math.abs(u)<4&&Math.abs(v)<4&&d>7&&d<20)?.058:0);
+      }
+      case 'cloud': {
+        const u=(x+Math.floor(y/17)*14)%27;
+        return Math.abs(y%17-7-Math.sin(u*.27)*3)<.85?.063:0;
+      }
+      default:return 0;
+    }
+  }
+
   // 生成最终合成后的高清立绘 DataURL（带缓存，单次约 3ms）
   function buildCompositeDataURL(char, mood, isAvatar, override) {
     const look = resolveLook(char);
@@ -1194,7 +1271,7 @@
       char.id || char.name,
       look.templateId,
       look.wardrobeIdx || 0,
-      acc, styling.style, styling.outfit,
+      acc, styling.style, styling.outfit, styling.garment, styling.color, styling.hair,
       look.flipX ? 1 : 0,
       mood,
       char.unlockedHidden ? 1 : 0,
@@ -1213,11 +1290,20 @@
     const outImg = fctx.createImageData(CW, CH);
     const src = tpl.rgba;
     const dst = outImg.data;
-    const tailored = styling.outfit !== 'original';
-    const garmentPalette = {
-      summer: [200, .25, .08], daily: [132, .19, -.045], formal: [338, .41, -.19]
+    const separateCut = styling.garment !== 'original';
+    const tailored = separateCut || styling.outfit !== 'original';
+    const garmentPalette = GARMENT_SWATCHES[separateCut ? styling.garment : styling.outfit];
+    const custom = COLOR_SWATCHES[styling.color];
+    const baseSwatch = custom || garmentPalette || (style && styling.style !== 'auto' ? style.swatch : null);
+    // Style remains visible on any cut or color, while the actual clothing seams stay unchanged.
+    const blendTheme={
+      summer:{sat:.86,light:.08,texture:'stripes'},
+      daily:{sat:.80,light:.013,texture:'check'},
+      formal:{sat:1.18,light:-.05,texture:'cloud'}
     }[styling.outfit];
-    const swatch = garmentPalette || (style && styling.style !== 'auto' ? style.swatch : null);
+    const swatch=baseSwatch&&blendTheme&&(separateCut||custom)
+      ? [baseSwatch[0],Math.min(.68,baseSwatch[1]*blendTheme.sat),baseSwatch[2]+blendTheme.light]
+      : baseSwatch;
     const palette = swatch
       ? {h:swatch[0], s:swatch[1], lShift:swatch[2]}
       : (INTL_PHOTOS[look.templateId] ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0]);
@@ -1226,6 +1312,9 @@
       'f_intl_black_sec','f_intl_jp_kaori','f_intl_kr_soyeon'
     ].includes(look.templateId);
     const garmentStartY = Math.max(235, tpl.anchors.collarY - 10);
+    const faceTone={silk_band:[194,91,102,.19],jade_pin:[193,116,77,.17],pearl_comb:[234,163,163,.18]}[styling.hair]||style?.cheek;
+    const cheekY=tpl.anchors.eyeY+22;
+    const cheekX=(tpl.anchors.eyeSpan||60)*.43;
 
     for (let y = 0; y < CH; y++) {
       const inGarmentZone = palette && y >= garmentStartY;
@@ -1240,31 +1329,114 @@
         let r = src[idx], g = src[idx + 1], b = src[idx + 2];
 
         const side = Math.abs(x - tpl.anchors.faceCX);
+        if(faceTone&&Math.abs(y-cheekY)<13&&Math.abs(side-cheekX)<15&&isSkinPixel(r,g,b)){
+          // Very light, feathered cheek tint over existing skin only; never shift any facial anchors.
+          const dist=((side-cheekX)/15)**2+((y-cheekY)/13)**2;
+          const alpha=Math.max(0,1-dist)**1.4*faceTone[3];
+          r=Math.round(r+(faceTone[0]-r)*alpha);
+          g=Math.round(g+(faceTone[1]-g)*alpha);
+          b=Math.round(b+(faceTone[2]-b)*alpha);
+        }
         // Protect the neck and long hair, not every warm-coloured pixel: linen itself can be skin-toned.
         const neckWidth = Math.max(0, 41 - (y - garmentStartY) * .43);
         if (blend > 0 && !(y < garmentStartY + 80 && side < neckWidth && isSkinPixel(r, g, b))) {
-          const [, s0, l0] = rgbToHsl(r, g, b);
+          const [h0, s0, l0] = rgbToHsl(r, g, b);
           const hairEdge = keepLongHair && y < 423 && side > 34 && side < 138;
           const hairLimit = hairEdge ? (.51 - Math.max(0, y - 306) * .0009) : .18;
           const fabricWeight = hairEdge ? Math.max(0, Math.min(1, (l0 - hairLimit) / .15)) : (l0 < .18 && s0 < .4 ? .12 : 1);
-          const recolorWeight = blend * fabricWeight;
-          if (recolorWeight > .02 && l0 > .065 && l0 < .995) {
+          const recolorWeight = blend * (separateCut ? Math.min(1,fabricWeight*1.14) : fabricWeight);
+          if (recolorWeight > .02 && (separateCut || l0 > .065 && l0 < .995)) {
             const at = x - tpl.anchors.faceCX;
             const clothingY = y - garmentStartY;
-            let stitch = 0, thread = palette.h, saturation = palette.s;
+            const cut = separateCut ? styling.garment : styling.outfit, ad = Math.abs(at);
+            let stitch = 0, thread = palette?.h ?? h0, saturation = palette?.s ?? s0;
+            const defaultTexture=!separateCut||!blendTheme;
             if (tailored && a > 160) {
-              if (styling.outfit === 'summer') {
-                stitch = (x % 11 < 2 ? .024 : 0) + (y % 17 === 0 ? .018 : 0);
-              } else if (styling.outfit === 'daily') {
-                stitch = ((x + 2 * y) % 9 === 0 ? .025 : 0) - (Math.abs(at) < 5 ? .05 : 0);
-              } else {
-                const trim = Math.abs(Math.abs(at) - (.43 * clothingY + 9)) < 2 && clothingY < 130;
-                const embroidered = ((x + y) % 23 < 2 && (x - y + 600) % 23 < 3);
-                stitch = trim ? .18 : (embroidered ? .10 : 0);
-                if (trim || embroidered) { thread = 42; saturation = .45; }
+              if(cut==='summer'){
+                if(defaultTexture)stitch=(x%11<2?.024:0)+(y%17===0?.018:0);
+              }else if(cut==='daily'){
+                stitch=(defaultTexture&&(x+2*y)%9===0?.025:0)-(ad<5?.05:0);
+              }else if(cut==='formal'){
+                const trim=Math.abs(ad-(.43*clothingY+9))<2&&clothingY<130;
+                const embroidered=defaultTexture&&(x+y)%23<2&&(x-y+600)%23<3;
+                stitch=trim?.18:(embroidered?.10:0);
+                if(trim||embroidered){thread=42;saturation=.45;}
+              }else if(cut==='tshirt'){
+                // Fine ribbing, elliptical crew opening and angled short-sleeve seams.
+                const neckY=66-26*(at/40)**2;
+                const rib=Math.abs(clothingY-neckY)<4.5&&ad<40;
+                const outsideRib=Math.abs(clothingY-neckY-5)<1.65&&ad<43;
+                const cuff=ad>77&&Math.abs(clothingY-(106-.44*(ad-77)))<4.2;
+                const lowerSleeve=ad>76&&clothingY>106-.44*(ad-77);
+                stitch+=outsideRib?-.16:rib?.19:cuff?.12:lowerSleeve?-.12:0;
+                if(rib||cuff){thread+=16;saturation*=.63;}
+                if(defaultTexture)stitch+=fabricDetail('stripes',x,y)*.27;
+              }else if(cut==='skirt'){
+                // Pale blouse, contrast belt, and vertically draped skirt panel.
+                const waist=132+.0013*at*at;
+                const vertical=at/(3.9+Math.max(0,clothingY-waist)*.035);
+                if(clothingY<waist-4){
+                  thread=41;saturation=.15;stitch=.17-(ad<5&&clothingY%24<4?.20:0);
+                  if(Math.abs(ad-(-.42*clothingY+50))<2&&clothingY<103)stitch-=.11;
+                }else if(clothingY<waist+9)stitch=clothingY<waist-1||clothingY>waist+6?.05:-.23;
+                else stitch+=.095*Math.cos(vertical)+.025;
+              }else if(cut==='suit'){
+                const deep=Math.max(1,62-clothingY*.40);
+                if(ad<deep*.63&&clothingY<153){
+                  const tie=ad<6+Math.sin(clothingY*.035)*2&&clothingY>43;
+                  thread=tie?6:41;saturation=tie?.58:.18;stitch=tie?-.05:.38;
+                }else if(clothingY<160&&ad<deep+9+Math.min(15,clothingY*.2)){
+                  stitch+=ad<deep+2?.18:.09;
+                  if(Math.abs(ad-(deep+9+Math.min(15,clothingY*.2)))<2.1)stitch=-.09;
+                  if(clothingY>67&&clothingY<76&&ad>deep+8)stitch=-.10;
+                }else if((at-7)**2+((clothingY+8)%39-19)**2<16&&clothingY>150)stitch=.20;
+              }else if(cut==='hanfu'){
+                // Right-over-left cross collar and a separate brocade sash.
+                const out=Math.abs(at-(clothingY*.51-53)), inner=Math.abs(at-(43-clothingY*.54));
+                if((out<10&&clothingY<158)||(inner<7&&clothingY<92)){
+                  thread=39;saturation=.24;stitch=out<2.2||inner<2.2?.31:.17;
+                }else if(clothingY>151&&clothingY<169){
+                  thread=359;saturation=.36;stitch=clothingY<154||clothingY>166?.23:-.14;
+                }else if(defaultTexture)stitch+=fabricDetail('cloud',x,y);
+              }else if(cut==='qipao'){
+                // Stand collar, curved piping and three prominent silk frog closures.
+                const curve=7+.0088*clothingY*clothingY;
+                const piping=Math.abs(at-curve)<3&&clothingY<107;
+                const frogs=clothingY>37&&clothingY<103&&clothingY%22<3.8&&Math.abs(at-curve)<13;
+                const collar=Math.abs(clothingY-(36-.010*at*at))<3.4&&ad<29;
+                if(piping||frogs||collar){thread=43;saturation=.54;stitch=.31;}
+                else stitch+=defaultTexture?fabricDetail('floral',x,y)*1.13:0;
+              }else if(cut==='western'){
+                const square=Math.abs(clothingY-(75+2.4*Math.sin(x*.4)))<4.8&&ad<47||Math.abs(ad-46)<4.8&&clothingY<75;
+                const stripe=Math.abs(clothingY-140)<6;
+                const puff=ad>64&&clothingY<125;
+                if(square||stripe){thread=38;saturation=.20;stitch=square?.33:.20;}
+                else if(puff)stitch+=.10*Math.sin(at*.24)+.07;
+                else if(clothingY>141)stitch+=.085*Math.cos(at*.19);
+                if(defaultTexture)stitch+=fabricDetail('floral',x,y)*.65;
+              }else if(cut==='knit'){
+                if(defaultTexture)stitch+=.067*Math.cos(x*.39);
+                const crew=Math.abs(clothingY-(61-.017*at*at))<6&&ad<42;
+                if(crew)stitch+=.22;
+              }else if(cut==='trench'){
+                const v=Math.max(4,55-clothingY*.30);
+                if(ad>v&&ad<v+15&&clothingY<145)stitch+=.17;
+                const button=(ad-24)**2+((clothingY+12)%36-17)**2<19;
+                if(button&&clothingY>82){thread=24;saturation=.29;stitch=-.27;}
+                if(Math.abs(clothingY-158)<6&&ad<82)stitch-=.09;
               }
             }
-            const targetL = Math.max(0.1, Math.min(0.88, l0 + (palette.lShift || 0) + stitch));
+            if((separateCut||custom)&&blendTheme)stitch+=fabricDetail(blendTheme.texture,x,y)*.65;
+            // A new cut paints over old seams/buttons instead of just tinting them. Preserve broad
+            // silhouette lighting through a low-frequency model and a little source luminance.
+            // Low skin/hair areas still retain the source through the garment mask above.
+            let clothLight=l0;
+            if(separateCut){
+              const broad=0.51+.085*Math.cos((x-tpl.anchors.faceCX)*.017)
+                +.026*Math.sin((y-garmentStartY)*.039+x*.025)+.045*Math.cos(x*.15+y*.008);
+              clothLight=broad*.83+l0*.17;
+            }
+            const targetL = Math.max(0.1, Math.min(separateCut?0.91:0.88, clothLight + (palette?.lShift || 0) + stitch));
             const [nr, ng, nb] = hslToRgb(thread, saturation, targetL);
             r = Math.round(r * (1 - recolorWeight) + nr * recolorWeight);
             g = Math.round(g * (1 - recolorWeight) + ng * recolorWeight);
@@ -1308,6 +1480,7 @@
       sctx.drawImage(figCan, 0, 0);
       sctx.restore();
       drawRealisticAccessories(sctx, adornedLook, tpl.anchors, char);
+      drawHairAdornment(sctx, look, tpl.anchors, styling.hair);
       drawMoodAndSealOverlay(sctx, char, mood, tpl.anchors, look, true);
 
       const cropSize = 236;
@@ -1324,6 +1497,7 @@
       mctx.drawImage(figCan, 0, 0);
       mctx.restore();
       drawRealisticAccessories(mctx, adornedLook, tpl.anchors, char);
+      drawHairAdornment(mctx, look, tpl.anchors, styling.hair);
       drawMoodAndSealOverlay(mctx, char, mood, tpl.anchors, look, false);
     }
 
@@ -1467,7 +1641,10 @@
     const look = resolveLook(char);
     const photo = INTL_PHOTOS[look.templateId];
     const {styling, style, acc} = getWardrobeRendering(char, look);
-    const styledTop = { summer:'#b3d2db', daily:'#788b78', formal:'#6f3e57' }[styling.outfit]
+    const styledTop = COLOR_SWATCHES[styling.color]?.[3] || {
+      summer:'#b3d2db',daily:'#788b78',formal:'#6f3e57',tshirt:'#9dbbc4',skirt:'#aa6876',suit:'#465571',
+      hanfu:'#6fada1',qipao:'#a85958',western:'#9286ac',knit:'#c2a578',trench:'#ab9575'
+    }[styling.garment==='original'?styling.outfit:styling.garment]
       || (styling.style !== 'auto' && style?.tint);
     const pal = photo ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0];
 

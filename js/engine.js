@@ -1590,6 +1590,7 @@
         if (!ch || typeof ch !== 'object') return;
         if (seenObjs.has(ch)) return;
         seenObjs.add(ch);
+        window.HouseholdRelations.continuations(ch).forEach(row=>ageOne(row.person));
         if (typeof ch.age !== 'number' || Number.isNaN(ch.age)) return;
         const prevAgedYear = (typeof ch.lastAgedYear === 'number' && !Number.isNaN(ch.lastAgedYear))
           ? ch.lastAgedYear
@@ -1670,6 +1671,7 @@
     // 离婚归来完整后果（第7.4节）
     handleDivorceReturn(marriage) {
       const s = this.state;
+      const secret=window.HouseholdRelations.prepareSecretSplit(this,marriage);
       window.HouseholdRelations.endMarriage(this,marriage);
       s.stats.divorces++;
       const refund = Math.round((Number(marriage.feeCollected) || 0) * 1.5);
@@ -1678,13 +1680,7 @@
 
       this.changeReputation({ reliable: -25, conscience: -30 }, `${marriage.male.name}与${marriage.female.name}离婚找上门退费`);
 
-      const shiftMap = {
-        snob: 'realistic',
-        honest: 'guarded',
-        gentle: 'independent',
-        romantic: 'pragmatic',
-        narcissist: 'insecure'
-      };
+      const shiftMap={snob:'realistic',honest:'guarded',gentle:'independent',romantic:'pragmatic',narcissist:'insecure'};
 
       // 重置两人关系记录并留下离婚戒备修正，避免离婚归来后无痕复婚
       const oldBondKey = this.getPairKey(marriage.male.id, marriage.female.id);
@@ -1698,6 +1694,7 @@
       };
 
       const yearsMarHdr = Math.floor((marriage.monthsMarried || 0) / 12);
+      const returned=[];
       const hdrPairs = [
         [marriage.male, marriage.female],
         [marriage.female, marriage.male]
@@ -1709,13 +1706,12 @@
         ch.divorcedReturn = true;
         ch.marriageCount = Math.max(1, typeof person.marriageCount === 'number' ? person.marriageCount : 1);
         this.recordExPartner(ch, otherSpouse, marriage.suddenReturn ? '突然返乡，长期异地后离婚' : '婚后感情破裂离婚', { relationType: 'spouse', yearsMarried: yearsMarHdr });
-        if (shiftMap[ch.mainTrait]) ch.mainTrait = shiftMap[ch.mainTrait];
+        if(!secret && shiftMap[ch.mainTrait])ch.mainTrait=shiftMap[ch.mainTrait];
         if (ch.wealthTier > 1 && Math.random() < 0.5) ch.wealthTier -= 1;
         ch.willingness = clamp(ch.willingness - 15, 25, 85);
         ch.patience = clamp(ch.patience - 15, 35, 85);
         ch.trust = clamp(ch.trust - 25, 15, 80);
-        ch.hiddenTrait = 'fear_lonely';
-        ch.unlockedHidden = false;
+        if(!secret){ch.hiddenTrait='fear_lonely';ch.unlockedHidden=false;}
         ch.knownMainTrait = true;
         ch.source = marriage.suddenReturn?.id===ch.id ? '返乡后接受异地介绍' : '离婚归来二次建档';
         ch.hasKids=Boolean(ch.hasKids||(marriage.children||[]).length);
@@ -1723,13 +1719,15 @@
         if(marriage.countyRelationship?.carePlan)ch.familyCarePlan=marriage.countyRelationship.carePlan;
         s.members=s.members.filter(member=>member && member.id!==ch.id);
         s.members.unshift(ch);
+        returned.push(ch);
       });
+      const dating=secret?window.HouseholdRelations.finishSecretSplit(this,secret,returned):null;
 
       this.addHandbook(
         '离婚反噬',
-        `${marriage.male.name}与${marriage.female.name}感情破裂领了离婚证，双双回到事务所退走1.5倍谢媒赔付 ¥${refund}，性情也变了不少。`
+        `${marriage.male.name}与${marriage.female.name}感情破裂领了离婚证，双双回到事务所退走1.5倍谢媒赔付 ¥${refund}。`
       );
-      this.emit('divorce_return', { marriage, refund });
+      this.emit('divorce_return', { marriage, refund, dating });
     }
 
     // ====================== 街景搭话、关键人互动与喝茶深聊 ======================
@@ -3295,6 +3293,8 @@
         }
       }
 
+      const historyConcern=window.HouseholdRelations.historyConcern(viewer,target);
+      if(historyConcern){penalty+=historyConcern.penalty;reasons.unshift(historyConcern.reason);}
       const total = clamp(surface + appearance + wealth + personality + statusMod + dateBonus - penalty, 5, 100);
       const mood = total >= 70 ? 'heart' : (total >= 40 ? 'hesitate' : 'disgust');
       const verdict = total >= 70 ? '心动接受' : (total >= 40 ? '尚在犹豫' : '明确抗拒');
@@ -3393,6 +3393,9 @@
         gapAdvice,
         chemistryTags: (() => {
           const pills = [];
+          if(window.HouseholdRelations.historyConcern(male,female)||window.HouseholdRelations.historyConcern(female,male)){
+            pills.push({label:'介意对方的关系经历',tone:'warn'});
+          }
           const mMar = male.marriageCount || 0;
           const fMar = female.marriageCount || 0;
           if ((male.preferFirstMarriage && fMar >= 1) || (female.preferFirstMarriage && mMar >= 1)) {
@@ -4520,7 +4523,8 @@
     }
 
     setPortraitStyling(charId, styling, opts = {}) {
-      const target = this.findCharacterTarget(charId, opts);
+      const outside=opts.outsideStyle?window.HouseholdRelations.portraitTarget(this,opts.outsideStyle):null;
+      const target=outside?.id===charId?{char:outside}:this.findCharacterTarget(charId,opts);
       if (!target || !target.char) return {ok:false, msg:'请先为这位嘉宾建档。'};
       const next = window.PortraitEngine.normalizeStyling(target.char, styling);
       const s = this.state;
@@ -4541,9 +4545,16 @@
       const prop = (cfg.SHOP_PROPS || []).find(p => p.id === propId);
       if (!prop) return { ok: false, msg: '未找到该道具' };
 
-      const target = this.findCharacterTarget(charId, opts);
-      if (!target || !target.char) return { ok: false, msg: '未找到该人物档案（仅支持在库会员或已婚夫妻）' };
+      const outside=propId==='prop_trait_coach'&&opts.outsideStyle?window.HouseholdRelations.portraitTarget(this,opts.outsideStyle):null;
+      const target=outside?.id===charId?{char:outside}:this.findCharacterTarget(charId,opts);
+      if (!target || !target.char) return { ok: false, msg: '未找到该人物档案' };
       const ch = target.char;
+      if(propId==='prop_trait_coach'){
+        const offered=Object.hasOwn(cfg.MAIN_TRAITS,opts.targetTrait)?cfg.MAIN_TRAITS[opts.targetTrait]:null;
+        if(!offered||opts.targetTrait===ch.mainTrait||(offered.adultOnly&&!(ch.age>=18))){
+          return {ok:false,msg:'请先手动选择一个可用且不同的性格目标，未消耗道具或现金。'};
+        }
+      }
       const isMarried = target.isMarried;
       const marriage = target.marriage;
       const isDating = Boolean(target.isDating);
@@ -4668,13 +4679,7 @@
         applyMarriedBoost(8, 12, 12, 3, true);
         effectDesc = `置业跃升成功！家境达「${wTierObj ? wTierObj.name : '优渥'}」，住房/代步/存款全面升级${isMarried ? '，婚后满意度+8、双方忍耐度+12' : ''}！`;
       } else if (propId === 'prop_trait_coach') {
-        const preferredPositive = ['gentle', 'honest', 'generous', 'romantic', 'independent', 'pragmatic', 'ambitious'];
-        const requested = opts.targetTrait && cfg.MAIN_TRAITS[opts.targetTrait] ? opts.targetTrait : null;
-        let nextTrait = requested;
-        if (!nextTrait || nextTrait === ch.mainTrait) {
-          const candidates = preferredPositive.filter(k => k !== ch.mainTrait && cfg.MAIN_TRAITS[k]);
-          nextTrait = candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : 'gentle';
-        }
+        const nextTrait = opts.targetTrait;
         const oldName = (cfg.MAIN_TRAITS[ch.mainTrait] && cfg.MAIN_TRAITS[ch.mainTrait].name) || ch.mainTrait || '原有性格';
         const newName = (cfg.MAIN_TRAITS[nextTrait] && cfg.MAIN_TRAITS[nextTrait].name) || nextTrait;
         ch.mainTrait = nextTrait;
@@ -4683,7 +4688,7 @@
         ch.trust = clamp((ch.trust || 50) + 10, 0, 100);
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 3, 0, 12);
         applyMarriedBoost(6, 12, 12, 4, true);
-        effectDesc = `性格成功蜕变：「${oldName}」→「${newName}」，耐心+12、信任+10${isMarried ? '，婚后满意度+6、契合度+4' : ''}！`;
+        effectDesc = `已按你选择调整性格：「${oldName}」→「${newName}」，耐心+12、信任+10${isMarried ? '，婚后满意度+6、契合度+4' : ''}！`;
       } else if (propId === 'prop_cooking') {
         ch.lifeAttrs.habit = '爱做饭收拾';
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 2, 0, 12);
@@ -4756,7 +4761,8 @@
       }
 
       const costTag = usedInventory ? '消耗库存×1' : `直购扣费 -¥${paidCost}`;
-      this.addHandbook('道具改造', `对${isMarried ? '已婚' : '会员'}「${ch.name}」使用「${prop.name}」（${costTag}）：${effectDesc}`);
+      if(outside)this.addHandbook('人物私教支出',`完成一笔私教服务（${costTag}）。`);
+      else this.addHandbook('道具改造', `对${isMarried ? '已婚' : '会员'}「${ch.name}」使用「${prop.name}」（${costTag}）：${effectDesc}`);
       this.saveGame();
       this.emit('prop_used', { char: ch, prop, effectDesc, paidCost, usedInventory, isMarried });
       return {
@@ -5765,6 +5771,7 @@
       const idx = this.state.marriages.findIndex(m => m.id === marriageId);
       if (idx === -1) return { ok: false, msg: '未找到该已婚家庭记录' };
       const m = this.state.marriages[idx];
+      const secret=window.HouseholdRelations.prepareSecretSplit(this,m);
       window.HouseholdRelations.endMarriage(this,m);
       this.state.marriages.splice(idx, 1);
       this.state.stats.divorces = (this.state.stats.divorces || 0) + 1;
@@ -5815,6 +5822,18 @@
         this.state.members.unshift(ch);
         returned.push(ch);
       });
+
+      if(secret){
+        const dating=window.HouseholdRelations.finishSecretSplit(this,secret,returned);
+        const msg=dating?`${m.male.name}与${m.female.name}离异；最早的一位仍同意交往的第三方与发起者成为正式交往对象。`:
+          `${m.male.name}与${m.female.name}离异，没有符合转为交往条件的第三方。`;
+        this.state.headline='【街坊消息】'+msg;
+        this.addEventLog('私下关系曝光',msg,'crisis');
+        this.addHandbook('关系曝光后离婚',msg);
+        this.saveGame();
+        this.emit('marriage_divorced',{spouses:returned,marriage:m});
+        return {ok:true,msg,spouses:returned,dating,privateSplit:true};
+      }
 
       this.state.headline = `【街坊消息】${m.male.name}与${m.female.name}和平协议离婚，双方已重新在红线事务所登记寻觅新缘分。`;
       this.addHandbook('体面劝离', `${m.male.name}（${this.formatMarriageCount(returned[0])}）与${m.female.name}（${this.formatMarriageCount(returned[1])}）协议离婚，双双回到会员库重新出发。${repMsg}`);

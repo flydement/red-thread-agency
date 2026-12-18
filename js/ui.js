@@ -248,7 +248,7 @@
         } else if (type === 'divorce_return' && payload) {
           window.AudioSys.play('warn');
           this.world.triggerRipple('shop', false);
-          this.openDivorceReturnModal(payload.marriage, payload.refund);
+          this.openDivorceReturnModal(payload.marriage, payload.refund, payload.dating);
         } else if (type === 'year_end' && payload) {
           window.AudioSys.play('match');
           this.openYearEndModal(payload);
@@ -1773,12 +1773,103 @@
     renderOpenInvite(m) {
       const h=window.HouseholdRelations,e=window.GameEngine;
       if(!h.adults(e)||!(m.male?.age>=18&&m.female?.age>=18)||e.isMarriageArchived(m))return '';
-      return `<button type="button" class="btn-subtle btn-xs outside-invite" data-outside-invite="${this.escapeAttr(m.id)}">公开邀请第三方</button>`;
+      return `<button type="button" class="btn-subtle btn-xs outside-invite" data-outside-invite="${this.escapeAttr(m.id)}">公开邀请第三方</button>
+        <button type="button" class="btn-subtle btn-xs outside-invite" data-secret-invite="${this.escapeAttr(m.id)}">偷偷邀请第三方</button>`;
     },
 
     bindOutsideLinks(root) {
       root.querySelectorAll('[data-outside-mid]').forEach(el=>el.addEventListener('click',()=>this.openOutsideCase(el.dataset.outsideMid,el.dataset.outsideId)));
       root.querySelectorAll('[data-outside-invite]').forEach(el=>el.addEventListener('click',()=>this.openOutsideInvite(el.dataset.outsideInvite)));
+      root.querySelectorAll('[data-secret-invite]').forEach(el=>el.addEventListener('click',()=>this.openSecretInvite(el.dataset.secretInvite)));
+    },
+
+    openSecretInvite(mid,fixedLead=null) {
+      const eng=window.GameEngine,h=window.HouseholdRelations,m=eng.state.marriages.find(x=>x.id===mid);
+      if(!m||!h.adults(eng)||eng.isMarriageArchived(m)||!(m.male?.age>=18&&m.female?.age>=18)){
+        this.toast('只可在已开启成年剧情的婚后家庭发起。','warn');return;
+      }
+      this.openModal(`
+        <h2 class="section-heading">偷偷邀请第三方</h2>
+        <p class="encounter-speech">由一位配偶向名册中的成年单身会员发出邀请。只有对方同意才成交；伴侣事前不知情，曝光后很可能离婚，并永久留下经历。</p>
+        <div class="outside-options">
+          <label>邀请方<select id="secretLead" ${fixedLead?'disabled':''}>${['male','female'].map(role=>`<option value="${role}" ${role===fixedLead?'selected':''}>${this.escapeAttr(m[role].name)}</option>`).join('')}</select></label>
+          <label>邀请模式<select id="secretMode"><option value="match">匹配引荐 · 较易成功</option><option value="direct">直接邀请 · 高服务费</option><option value="force">强扭 · 受压关系</option></select></label>
+          <label style="grid-column:1/-1;">从在册会员中选择<select id="secretCandidate"></select></label>
+        </div>
+        <p class="item-desc" id="secretPreview" aria-live="polite"></p>
+        <div class="county-choices"><button class="btn-primary" id="secretSend" type="button">发出私下邀请</button><button class="btn-subtle" id="secretRoster" type="button" hidden>私下关系与装扮</button><button class="btn-subtle" id="secretClose" type="button">返回</button></div>`);
+      const field=id=>document.getElementById(id);
+      const lead=field('secretLead'), mode=field('secretMode'),candidate=field('secretCandidate'),send=field('secretSend');
+      let candidates=[];
+      const preview=()=>{
+        const c=candidates.find(x=>x.person.id===candidate.value), terms=h.secretModes[mode.value];
+        send.disabled=!c;
+        field('secretPreview').textContent=c?(mode.value==='force'?`支出 ¥${terms.cost} · 同性或异性均可 · 不改变原取向 · 不视为同意`:
+          `成功率 ${Math.round(Math.min(.92,c.base+terms.edge)*100)}% · 成交收入 ¥${terms.fee.toLocaleString()} · 未成交不收费`):'暂无此模式可选择的成年单身会员。';
+      };
+      const refresh=()=>{
+        const prev=candidate.value;
+        candidates=h.secretCandidates(eng,m,lead.value,mode.value);
+        const ordered=mode.value==='match'?candidates:[...candidates].sort((a,b)=>a.person.name.localeCompare(b.person.name,'zh'));
+        candidate.replaceChildren(...ordered.map(x=>{
+          const p=x.person;
+          return new Option(`${p.name} · ${p.age}岁 · ${p.job||'未登记'}${mode.value==='match'?' · 匹配 '+x.score:''}`,p.id);
+        }));
+        if(ordered.some(x=>x.person.id===prev))candidate.value=prev;
+        field('secretRoster').hidden=!h.privateInvites(eng,mid,lead.value).length;
+        preview();
+      };
+      lead.addEventListener('change',refresh);
+      mode.addEventListener('change',refresh);
+      candidate.addEventListener('change',preview);
+      field('secretClose').addEventListener('click',()=>this.closeModal());
+      field('secretRoster').addEventListener('click',()=>this.openSecretRoster(mid,lead.value));
+      send.addEventListener('click',()=>{
+        if(mode.value==='force'&&!confirm('确认支出 ¥800 强扭？此人并未同意，取向保持不变，关系更容易曝光。'))return;
+        const side=lead.value,r=h.inviteSecret(eng,mid,side,candidate.value,mode.value);
+        this.toast(r.msg,r.ok?'jade':'warn');
+        if(r.ok){this.renderAll();this.openSecretRoster(mid,side);}
+      });
+      refresh();
+    },
+
+    openSecretRoster(mid,lead) {
+      const eng=window.GameEngine,h=window.HouseholdRelations,rows=h.privateInvites(eng,mid,lead);
+      this.openModal(`
+        <h2 class="section-heading">私下关系与装扮</h2>
+        <p class="item-desc">仅在发起方的私下事务里查看。装扮不会改变关系、匹配分或曝光概率。</p>
+        ${rows.map(row=>`<p class="county-plan"><strong>${this.escapeAttr(row.person.name)}</strong> · ${row.coerced?'受压 · 未公开':'未公开'}
+          <button type="button" class="btn-subtle btn-xs" data-private-portrait="${this.escapeAttr(row.id)}">查看资料与更换装扮</button></p>`).join('')}
+        <div class="county-choices"><button class="btn-subtle" id="privateRosterMore" type="button">继续邀请</button><button class="btn-primary" id="privateRosterClose" type="button">返回游戏</button></div>`);
+      document.getElementById('privateRosterClose').addEventListener('click',()=>this.closeModal());
+      document.getElementById('privateRosterMore').addEventListener('click',()=>this.openSecretInvite(mid,lead));
+      document.querySelectorAll('[data-private-portrait]').forEach(btn=>btn.addEventListener('click',()=>{
+        const outsideStyle={mid,lead,rowId:btn.dataset.privatePortrait};
+        const person=h.portraitTarget(eng,outsideStyle);
+        if(person)this.openCharacterProfileModal(person,{outsideStyle});
+      }));
+    },
+
+    openPrivateContinuations(person) {
+      const eng=window.GameEngine,h=window.HouseholdRelations;
+      if(!h.adults(eng))return;
+      const rows=h.continuations(person);
+      this.openModal(`
+        <h2 class="section-heading">${this.escapeAttr(person.name)} · 私下关系</h2>
+        <p class="item-desc">原婚姻结束后保留的关系不占交往对象席位。结束联系不会清除已有经历。</p>
+        ${rows.length?rows.map(row=>`<div class="county-plan"><strong>${this.escapeAttr(row.person.name)}</strong> · ${h.states[row.state]||'原关系仍在'} <button type="button" class="btn-subtle btn-xs" data-continuation-profile="${this.escapeAttr(row.id)}">查看资料与更换装扮</button> <button type="button" class="btn-subtle btn-xs" data-close-continuation="${this.escapeAttr(row.id)}">结束联系</button></div>`).join(''):'<p>没有保留中的关系。</p>'}
+        <button type="button" class="btn-primary" id="closeContinuations">关闭</button>`);
+      document.getElementById('closeContinuations').addEventListener('click',()=>this.closeModal());
+      document.querySelectorAll('[data-continuation-profile]').forEach(btn=>btn.addEventListener('click',()=>{
+        const outsideStyle={ownerId:person.id,rowId:btn.dataset.continuationProfile};
+        const target=h.portraitTarget(eng,outsideStyle);
+        if(target)this.openCharacterProfileModal(target,{outsideStyle});
+      }));
+      document.querySelectorAll('[data-close-continuation]').forEach(btn=>btn.addEventListener('click',()=>{
+        if(!confirm('结束这段关系？曾公开的经历会继续保留。'))return;
+        const r=h.closeContinuation(eng,person,btn.dataset.closeContinuation);
+        this.toast(r.msg,r.ok?'jade':'warn');this.renderAll();this.openPrivateContinuations(person);
+      }));
     },
 
     openOutsideInvite(mid) {
@@ -1830,9 +1921,11 @@
           <button type="button" class="choice-option" data-outside-child="care" ${h.hasChildPlan(m)?'disabled':''}>共同照护已有孩子（下月）</button>`:''}
           <button type="button" class="choice-option" data-outside-act="end">结束第三方关系，保留夫妻关系</button>
           <button type="button" class="choice-option is-danger-choice" data-outside-act="divorce">尊重分开决定，办理离婚</button>
+          <button type="button" class="btn-subtle" id="outsideCaseProfile">查看第三方资料</button>
           <button type="button" class="btn-subtle" id="outsideCaseClose">先不决定</button>
         </div>`);
       document.getElementById('outsideCaseClose').addEventListener('click',()=>this.closeModal());
+      document.getElementById('outsideCaseProfile').addEventListener('click',()=>this.openCharacterProfileModal(row.person,{outsideStyle:{mid,rowId:row.id}}));
       document.querySelectorAll('[data-outside-child]').forEach(btn=>btn.addEventListener('click',()=>{
         const r=h.planChild(e,mid,id,btn.dataset.outsideChild);
         this.toast(r.msg,r.ok?'jade':'warn');
@@ -3363,7 +3456,9 @@
       const portrait = window.PortraitEngine;
       const currentStyling = portrait.normalizeStyling(ch);
       const stylingOptions = portrait.getStylingChoices(ch);
-      const canStyle = isRegisteredMember || Boolean(marriedRec || datingRec || friendRec);
+      const canStyleOutside=Boolean(opts.outsideStyle&&window.HouseholdRelations.portraitTarget(window.GameEngine,opts.outsideStyle)?.id===ch.id);
+      const canStyle = isRegisteredMember || Boolean(marriedRec || datingRec || friendRec) || canStyleOutside;
+      const personalityChoices=Object.entries(cfg.MAIN_TRAITS||{}).filter(([,trait])=>!trait.adultOnly||ch.age>=18);
       const renderWardrobeInput = (key, label) => `
         <label class="portrait-clothes-field">
           <span>${label}</span>
@@ -3437,11 +3532,14 @@
 
         ${canStyle ? `
           <details class="portrait-clothes" id="portraitCloset">
-            <summary>立绘衣橱 <span>换穿搭和配饰，不改角色属性</span></summary>
+            <summary>立绘衣橱 <span>六项装扮独立预览，不改角色属性</span></summary>
             <div class="portrait-clothes-grid">
               ${renderWardrobeInput('style', '气质')}
               ${renderWardrobeInput('outfit', '穿搭')}
               ${renderWardrobeInput('accessory', '配饰')}
+              ${renderWardrobeInput('garment', '衣服')}
+              ${renderWardrobeInput('hair', '妆发')}
+              ${renderWardrobeInput('color', '配色')}
             </div>
             <div class="portrait-clothes-actions">
               <button id="btnSavePortraitStyle" type="button" class="btn-primary btn-xs">保存装扮</button>
@@ -3473,6 +3571,16 @@
 
         ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${this.escapeAttr(ch.source)}</p>` : ''}
         ${window.CountyChronicle.data(s).adults && ch.familyCarePlan ? `<p class="county-plan">家庭照护：${this.escapeAttr(ch.familyCarePlan)}</p>` : ''}
+        ${window.HouseholdRelations.adults(window.GameEngine)?(() => {
+          const h=window.HouseholdRelations,history=h.secretHistory(ch);
+          return `${history.length?`<details open class="outside-child-panel" id="profileRelationshipHistory">
+            <summary>关系经历 · ${[...new Set(history.map(entry=>entry.kind==='third'?'第三者':'不忠者'))].join('、')}</summary>
+            ${history.map(entry=>`<p>${entry.kind==='third'?(entry.coerced?'曾在压力下卷入第三方关系':'曾作为第三者'):'曾不忠'} · 当事人：<strong>${this.escapeAttr(entry.otherName||'未登记')}</strong> · 曝光：${this.escapeAttr(entry.date||('第 '+entry.day+' 天'))}</p>`).join('')}
+            <p class="item-desc">与前任列表分开记录，不能删除。</p>
+          </details>`:''}
+          ${isMarried&&marriedRec&&!window.GameEngine.isMarriageArchived(marriedRec)&&marriedRec.male?.age>=18&&marriedRec.female?.age>=18?`<button type="button" class="btn-subtle btn-xs" id="profileSecretInvite">偷偷邀请第三方</button>`:''}
+          ${h.continuations(ch).length?`<button type="button" class="btn-subtle btn-xs" id="profilePrivateContinuations">查看保留的私下关系</button>`:''}`;
+        })():''}
 
         ${isMarried && marriedRec ? (() => {
           const risk = window.GameEngine.getMarriageRiskProfile ? window.GameEngine.getMarriageRiskProfile(marriedRec) : { compatibility: 60, label: '磨合中' };
@@ -3571,12 +3679,19 @@
           </div>
         ` : ''}
 
+        ${canStyleOutside ? `<div class="county-plan">
+          <label for="profileTargetTrait">性格私教目标</label>
+          <select id="profileTargetTrait"><option value="">请选择新性格（不会自动更换）</option>
+            ${personalityChoices.map(([key,trait])=>`<option value="${key}" ${key===ch.mainTrait?'disabled':''}>${trait.name}</option>`).join('')}
+          </select>
+          <button type="button" class="btn-subtle btn-xs" data-use-prop="prop_trait_coach">使用指定性格私教课</button>
+        </div>`:''}
         ${(isRegisteredMember || (isMarried && marriedRec)) ? (() => {
           const allProps = cfg.SHOP_PROPS || [];
           const rawCareers = (window.GameEngine.getAllSwitchableCareers ? window.GameEngine.getAllSwitchableCareers() : (cfg.CAREER_REFERRAL_LIST || []));
           const careerList = rawCareers.filter(c => c.job !== ch.job && (ch.age || 0) >= (c.minAge || 18));
           const careerGroups = ['推荐体面职业', '特殊经历与待业', '全城百业与特色职业'];
-          const traitEntries = Object.entries(cfg.MAIN_TRAITS || {});
+          const traitEntries = personalityChoices;
           const ajieDisc = window.GameEngine.hasStaff && window.GameEngine.hasStaff('outreach_ajie');
           return `
             <div style="padding:12px;border-radius:10px;background:rgba(184,37,42,0.045);border:1px solid rgba(184,37,42,0.18);margin-bottom:14px;">
@@ -3587,7 +3702,7 @@
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
                 <label for="profileTargetTrait" class="item-desc" style="margin:0;">🧠 性格私教目标：</label>
                 <select id="profileTargetTrait" style="font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid rgba(0,0,0,0.18);background:#fff;">
-                  <option value="">🎲 自动蜕变为正向性格</option>
+                  <option value="">请选择新性格（不会自动更换）</option>
                   ${traitEntries.map(([tk, tv]) => `<option value="${tk}" ${tk === ch.mainTrait ? 'disabled' : ''}>${tv.name}${tk === ch.mainTrait ? '（当前）' : ''}</option>`).join('')}
                 </select>
               </div>
@@ -3658,6 +3773,8 @@
 
       const closeBtn = document.getElementById('btnCloseProfile');
       if (closeBtn) closeBtn.addEventListener('click', () => this.closeModal());
+      document.getElementById('profileSecretInvite')?.addEventListener('click',()=>this.openSecretInvite(marriedRec.id,marriedRole));
+      document.getElementById('profilePrivateContinuations')?.addEventListener('click',()=>this.openPrivateContinuations(ch));
 
       if (isMarried && marriedRec) {
         document.querySelectorAll('[data-counsel-married]').forEach((btn) => {
@@ -3746,7 +3863,9 @@
             : { isMarried: false, allowDirectBuy: true }));
 
       const reopenProfile = (extraOpts = {}) => {
-        if (isMarried && marriedRec) {
+        if(canStyleOutside){
+          this.openCharacterProfileModal(ch,{outsideStyle:opts.outsideStyle,...extraOpts});
+        } else if (isMarried && marriedRec) {
           this.openCharacterProfileModal(ch, Object.assign({ isMarried: true, marriageId: marriedRec.id, role: marriedRole }, extraOpts));
         } else if (isDating && datingRec) {
           this.openCharacterProfileModal(ch, Object.assign({ isDating: true, datingId: datingRec.id, role: marriedRole }, extraOpts));
@@ -3767,7 +3886,7 @@
           preview.innerHTML = portrait.renderPortraitSVG(ch, { mood: 'calm', ignoreDivorce: isMarried, styling });
         };
         const apply = styling => {
-          const result = window.GameEngine.setPortraitStyling(ch.id, styling, modalTargetOpts);
+          const result = window.GameEngine.setPortraitStyling(ch.id, styling, {...modalTargetOpts,outsideStyle:opts.outsideStyle});
           if (!result.ok) { status.textContent = result.msg; return; }
           ch.portraitStyling = { ...result.styling };
           for (const el of selects) el.value = result.styling[el.dataset.portraitStyle];
@@ -3866,7 +3985,7 @@
         btn.addEventListener('click', () => {
           const traitSel = document.getElementById('profileTargetTrait');
           const targetTrait = traitSel && traitSel.value ? traitSel.value : null;
-          const res = window.GameEngine.useShopProp(ch.id, btn.dataset.useProp, Object.assign({}, modalTargetOpts, { targetTrait }));
+          const res = window.GameEngine.useShopProp(ch.id, btn.dataset.useProp, Object.assign({}, modalTargetOpts, {targetTrait,outsideStyle:opts.outsideStyle}));
           if (!res.ok) {
             if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
             this.toast(res.msg, 'warn');
@@ -4366,7 +4485,7 @@
       });
     },
 
-    openDivorceReturnModal(marriage, refund) {
+    openDivorceReturnModal(marriage, refund, dating=null) {
       const home=marriage.suddenReturn;
       this.openModal(`
         <h2 class="section-heading" style="color:var(--accent-warn);">${home?'突然返乡 · 跨国婚变':'离婚归来 · 口碑反噬'}</h2>
@@ -4376,7 +4495,7 @@
         <div class="theater-portraits">
           <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(marriage.male, { mood: 'divorced' })}</div>
           <div class="theater-center-note">
-            <p class="item-desc">两人均已带着「离异」身份与改变后的性格重新回到会员档案册，若想挽回口碑，这次务必读懂他们的心结再谨慎匹配。</p>
+            <p class="item-desc">${dating?'原婚姻已结束，第一位符合条件的第三方与发起者转为交往；其他未承接的关系仍保留。':'两人以「离异」身份重新登记。'}</p>
           </div>
           <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(marriage.female, { mood: 'divorced' })}</div>
         </div>

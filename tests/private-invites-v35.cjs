@@ -1,0 +1,174 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const url=process.env.BASE_URL||'http://127.0.0.1:8769';
+const saveKey='red_thread_agency_save_v1';
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
+ try {
+  for(const width of [320,390,1280]){
+   const page=await browser.newPage({viewport:{width,height:850},hasTouch:width<900});
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+   await page.goto(url,{waitUntil:'domcontentloaded'});
+   const f=await page.evaluate(()=>{
+     const e=GameEngine, c=CountyChronicle;
+     GameUI.openSandboxModal();
+     c.sandboxStory(e,'family');
+     const m=e.state.marriages[0];
+     m.male.orientation='hetero';m.female.orientation='hetero';
+     const rows=Array.from({length:6},(_,i)=>{
+       const p=e.generateRandomCharacter('park',{forceRandom:true,gender:i===5?'M':'F'});
+       p.age=i===4?17:28+i;p.orientation='hetero';p.needsParentConfirm=false;p.status='single';p.willingness=70;
+       p.name='测试会员'+i;
+       e.state.members.unshift(p);
+       return p;
+     });
+     GameUI.closeModal();GameUI.setTab('marriages'); e.saveGame();
+     return {mid:m.id,lead:m.male.id,spouse:m.female.id,leadName:m.male.name,
+       ids:rows.map(x=>x.id),cash:e.state.money};
+   });
+   assert.equal(await page.locator('[data-secret-invite]').count(),0,'adult mode is off by default');
+   await page.evaluate(()=>{CountyChronicle.setAdults(GameEngine,true);GameUI.renderAll();});
+   await page.locator('[data-secret-invite]').first().click();
+   assert.match(await page.locator('#secretPreview').innerText(),/成功率/);
+   assert.equal(await page.locator(`#secretCandidate option[value="${f.ids[4]}"]`).count(),0,'no minors');
+   assert.equal(await page.locator(`#secretCandidate option[value="${f.ids[5]}"]`).count(),0,'respects both orientations');
+   await page.locator('#secretMode').selectOption('direct');
+   await page.locator('#secretCandidate').selectOption(f.ids[0]);
+   assert.match(await page.locator('#secretPreview').innerText(),/1,000/);
+   assert.equal(await page.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   await page.evaluate(()=>{window.realRandom=Math.random;Math.random=()=>0;});
+   await page.locator('#secretSend').click();
+   await page.evaluate(()=>{Math.random=window.realRandom;});
+   await page.locator('[data-private-portrait]').first().click();
+   await page.locator('#portraitCloset summary').click();
+   await page.locator('[data-portrait-style="style"]').selectOption('sultry');
+   await page.locator('#btnSavePortraitStyle').click();
+   assert.match(await page.locator('#portraitClosetStatus').innerText(),/已保存/);
+   await page.locator('#btnCloseProfile').click();
+   assert.equal(await page.locator('.outside-avatar').count(),0);
+   assert.equal(await page.evaluate(()=>HouseholdRelations.getAlerts(GameEngine).length),0);
+   assert.equal(await page.evaluate(()=>GameEngine.state.money),f.cash+1000);
+   assert.equal(await page.evaluate(id=>GameEngine.state.members.some(p=>p.id===id),f.ids[0]),false);
+   await page.evaluate(({mid,lead})=>{
+     const m=GameEngine.state.marriages.find(x=>x.id===mid);
+     GameUI.openCharacterProfileModal(m.male,{isMarried:true,marriageId:mid,role:'male'});
+   },f);
+   assert.equal(await page.locator('#profileRelationshipHistory').count(),0);
+   await page.locator('#profileSecretInvite').click();
+   assert.equal(await page.locator('#secretLead').isDisabled(),true);
+   assert.equal(await page.locator('#secretLead').inputValue(),'male');
+   await page.locator('#secretCandidate').selectOption(f.ids[1]);
+   await page.evaluate(()=>{window.realRandom=Math.random;Math.random=()=>0;});
+   await page.locator('#secretSend').click();
+   await page.evaluate(()=>{Math.random=window.realRandom;});
+   const pre=await page.evaluate(({mid,ids})=>{
+     const e=GameEngine,h=HouseholdRelations,m=e.state.marriages.find(x=>x.id===mid);
+     const cash=e.state.money;
+     const refused=h.inviteSecret(e,mid,'male',ids[2],'match',()=>.999);
+     if(refused.ok||e.state.money!==cash||h.inviteSecret(e,mid,'male',ids[2],'direct',()=>0).ok)throw Error('refusal, fee or same-day reroll');
+     if(!h.inviteSecret(e,mid,'male',ids[3],'match',()=>0).ok)throw Error('third acceptance');
+     if(h.inviteSecret(e,mid,'male',ids[2],'match',()=>0).ok||m.outsideRelations.length!==3)throw Error('three-slot limit');
+     if(h.getVisible(e,m).length||h.getAlerts(e).length||h.secretHistory(m.male).length)throw Error('concealed relationship leaked');
+     return {money:e.state.money, first:m.outsideRelations[0].id};
+   },f);
+   assert.equal(pre.money,f.cash+2200);
+   await page.reload();
+   const out=await page.evaluate(({mid,lead,spouse,ids})=>{
+      const e=GameEngine,h=HouseholdRelations,m=e.state.marriages.find(x=>x.id===mid);
+      if(m.outsideRelations.length!==3||m.outsideRelations.some(r=>r.state!=='hidden'))throw Error('hidden state lost on reload');
+      e.state.day+=7;
+      const sequence=innerWidth===390?[.999,0,0]:[0,0];
+      h.weekly(e,()=>sequence.shift()??.999);
+      const d=e.state.dating.find(x=>x.male.id===lead||x.female.id===lead);
+      const former=e.state.members.find(x=>x.id===spouse);
+      if(e.state.marriages.some(x=>x.id===mid)||!d||!former||d.female.id!==ids[0])throw Error('divorce/promotion');
+      if(e.state.members.some(x=>x.id===lead||x.id===ids[0]||x.id===ids[1]||x.id===ids[3]))throw Error('duplicated active members');
+      const remaining=h.continuations(d.male);
+      if(remaining.map(x=>x.person.id).join('|')!==[ids[1],ids[3]].join('|')||remaining[0].state!==(innerWidth===390?'discovered':'hidden')||remaining[1].state!=='hidden')throw Error('other private relationships did not survive');
+      const t=h.secretHistory(d.female)[0];
+      if(t.kind!=='third'||t.otherId!==lead||!h.secretHistory(d.male).some(entry=>entry.kind==='unfaithful'&&entry.otherId===ids[0])||h.secretHistory(former).length)throw Error('wrong history attribution');
+      const rejected=Array.from({length:35},(_,i)=>({...former,id:'viewer_'+i,age:35,preferNoEx:true}));
+      const affects=rejected.filter(v=>h.historyConcern(v,d.female)).length;
+      if(!(affects>0&&affects<rejected.length))throw Error('history needs varying rather than universal reactions');
+      const v=rejected.find(x=>h.historyConcern(x,d.female));
+      const withHistory=e.evaluateOneSide(v,d.female);
+      const withoutHistory=e.evaluateOneSide(v,{...d.female,relationshipHistory:[]});
+      if(withHistory.breakdown.penalty<=withoutHistory.breakdown.penalty||withHistory.breakdown.penalty!==e.evaluateOneSide(v,d.female).breakdown.penalty)throw Error('stable matching penalty');
+      e.sandboxClearAllExes();
+      GameUI.openCharacterProfileModal(d.female,{isDating:true,datingId:d.id,role:'female'});
+      return {former:former.id,first:d.id,key:t.id};
+   },f);
+   assert.equal(out.key,pre.first);
+   assert.match(await page.locator('#profileRelationshipHistory').innerText(),/第三者/);
+   assert.ok((await page.locator('#profileRelationshipHistory').innerText()).includes(f.leadName));
+   const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),saveKey);
+   const savedDate=saved.dating.find(x=>x.id===out.first);
+   assert.equal(savedDate.female.relationshipHistory[0].otherId,f.lead);
+   assert.equal(savedDate.female.portraitStyling.style,'sultry');
+   assert.equal(savedDate.male.privateContinuations.length,2);
+   assert.deepEqual(errors,[]);
+   console.log('PASS',width,'both entrances, eligibility, income/cap/refusal, concealment, first promotion, persistent history and matching');
+   await page.close();
+  }
+  const p=await browser.newPage();
+  await p.goto(url,{waitUntil:'domcontentloaded'});
+  await p.evaluate(()=>{
+    const e=GameEngine,c=CountyChronicle,h=HouseholdRelations;
+    GameUI.openSandboxModal();c.setAdults(e,true);c.sandboxStory(e,'family');
+    const m=e.state.marriages[0];m.male.orientation='same_sex';
+    const candidate=e.generateRandomCharacter('park',{forceRandom:true,gender:'M'});
+    Object.assign(candidate,{age:31,status:'single',orientation:'same_sex',needsParentConfirm:false});
+    e.state.members.push(candidate);
+    const ordinary=h.secretCandidates(e,m,'male').find(x=>x.person.id===candidate.id).base;
+    candidate.mainTrait='flirtatious';
+    const bold=h.secretCandidates(e,m,'male').find(x=>x.person.id===candidate.id).base;
+    if(!(bold>=.55&&bold>ordinary))throw Error('flirtatious trait must raise voluntary acceptance');
+    if(!h.inviteSecret(e,m.id,'male',candidate.id,'match',()=>0).ok)throw Error('same-sex entry');
+    e.state.day+=7;
+    const dice=[0,.999];
+    h.weekly(e,()=>dice.shift()??.999);
+    const row=h.getVisible(e,m)[0];
+    if(row?.state!=='discovered'||!h.getAlerts(e).length)throw Error('rare surviving exposure');
+    if(!h.resolve(e,m.id,row.id,'divorce').ok)throw Error('manual divorce after exposure');
+    const d=e.state.dating[0];
+    if(d.male.gender!=='M'||d.female.gender!=='M'||d.female.id!==candidate.id||!h.secretHistory(d.female).length)throw Error('single third same-sex promotion');
+    const broken=e.breakupDating(d.id,'结束交往',true);
+    const back=e.state.members.find(x=>x.id===candidate.id);
+    if(!broken.ok||!back||h.secretHistory(back)[0].otherId!==m.male.id)throw Error('public third-party history must survive breakup and return');
+
+  });
+  console.log('PASS lone and same-sex third party, low-probability surviving exposure and manual divorce');
+  const q=await browser.newPage({viewport:{width:390,height:840}});
+  q.on('dialog',d=>d.accept());
+  await q.goto(url,{waitUntil:'domcontentloaded'});
+  const force=await q.evaluate(()=>{
+    const e=GameEngine,c=CountyChronicle;
+    GameUI.openSandboxModal();c.setAdults(e,true);c.sandboxStory(e,'family');
+    const m=e.state.marriages[0];m.male.orientation='hetero';
+    const ch=e.generateRandomCharacter('park',{forceRandom:true,gender:'M'});
+    Object.assign(ch,{age:31,status:'single',orientation:'hetero',needsParentConfirm:false,secretInvitationPreference:false});
+    e.state.members.push(ch);e.saveGame();
+    GameUI.closeModal();GameUI.setTab('marriages');
+    return {id:ch.id,cash:e.state.money,mid:m.id};
+  });
+  await q.locator('[data-secret-invite]').first().click();
+  assert.equal(await q.locator(`#secretCandidate option[value="${force.id}"]`).count(),0);
+  await q.locator('#secretMode').selectOption('force');
+  await q.locator('#secretCandidate').selectOption(force.id);
+  assert.match(await q.locator('#secretPreview').innerText(),/不改变原取向/);
+  await q.locator('#secretSend').click();
+  const forced=await q.evaluate(({mid})=>{
+     const e=GameEngine,h=HouseholdRelations,m=e.state.marriages.find(x=>x.id===mid),row=m.outsideRelations[0];
+     return {cost:e.state.money,coerced:row.coerced,orientation:row.person.orientation,consent:row.consent.third,visible:h.getVisible(e,m).length};
+  },force);
+  assert.deepEqual(forced,{cost:force.cash-800,coerced:true,orientation:'hetero',consent:false,visible:0});
+  await q.locator('[data-private-portrait]').click();
+  await q.locator('#profileTargetTrait').selectOption('flirtatious');
+  await q.locator('[data-use-prop="prop_trait_coach"]').click();
+  const storedForce=await q.evaluate(k=>JSON.parse(localStorage.getItem(k)).marriages[0].outsideRelations[0],saveKey);
+  assert.equal(storedForce.person.mainTrait,'flirtatious');
+  assert.equal(storedForce.consent.third,false);
+  console.log('PASS forced same-sex without rewriting orientation or consent, and private manual coaching');
+
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
