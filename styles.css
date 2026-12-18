@@ -3617,3 +3617,23 @@ input[type="checkbox"] {
 .anonymous-event small {font-weight:500;}
 /* Nameplates stay visible when a character walks along the top edge. */
 .anonymous-venue-map {overflow:visible;margin-top:.85rem;}
+
+/* Private companion roster, independent from anonymous and third-party lists. */
+.pc-desk {min-width:0;}
+.pc-selects,.pc-actions,.pc-thread-list,.pc-people,.pc-avatars {display:grid;gap:.48rem;margin:.5rem 0;min-width:0;}
+.pc-selects,.pc-actions,.pc-thread-list {grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));}
+.pc-people,.pc-avatars {grid-template-columns:repeat(2,minmax(0,1fr));}
+.pc-selects label {display:grid;gap:.2rem;min-width:0;}
+.pc-selects select,.pc-desk input[type="search"] {min-height:40px;width:100%;max-width:100%;min-width:0;
+  border:1px solid #c6ac91;border-radius:9px;padding:.32rem .55rem;background:#fffbf5;color:var(--text-ink);font:inherit;font-size:14px;}
+.pc-person {display:flex;align-items:center;text-align:left;gap:.35rem;min-width:0;max-width:100%;padding:.35rem;}
+.pc-person .avatar-thumb {width:clamp(28px,10vw,43px);height:clamp(28px,10vw,43px);flex:none;}
+.pc-person span+span {min-width:0;}
+.pc-person strong,.pc-person small {display:block;overflow-wrap:anywhere;line-height:1.2;}
+.pc-person small {font-size:11px;margin-top:.15rem;color:var(--text-muted);}
+.pc-actions fieldset {min-width:0;border:1px solid #dac3a9;border-radius:8px;margin:0;padding:.4rem .45rem;}
+.pc-actions fieldset button {display:inline-flex;white-space:normal;max-width:100%;margin:.14rem;}
+.pc-notice {font-weight:650;}
+.pc-history {padding-left:1.3rem;}
+.pc-history li {margin:.35rem 0;overflow-wrap:anywhere;}
+.pc-history p {margin:.12rem 0;}

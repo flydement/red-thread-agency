@@ -7,7 +7,8 @@ const assert=require('node:assert/strict');
    const p=await b.newPage({viewport:{width,height},hasTouch:width<900,reducedMotion:'reduce'});
    const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.error(e.stack);});
    await p.goto(process.env.BASE_URL||'http://127.0.0.1:8974');
-   assert.equal(await p.locator('#gameVersion').textContent(),'v73');
+   const build = await p.locator('script[src^="js/main.js?"]').getAttribute('src');
+   assert.equal(await p.locator('#gameVersion').textContent(),'v'+new URLSearchParams(build.split('?')[1]).get('v'));
    const fixture=await p.evaluate(()=>{
     const e=GameEngine;e.enterSandbox('fresh');const s=e.state;CountyChronicle.setAdults(e,true);CountyChronicle.sandboxStory(e,'family');
     const m=s.marriages[0];Object.assign(m.male,{name:'已婚测试主角',age:33});

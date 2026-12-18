@@ -1378,6 +1378,7 @@
       }
 
       window.AnonymousLedger.settleExposure(this);
+      window.PrivateCompanion.weekly(this);
       window.NeighborAffairs.weekly(this);
       window.HouseholdRelations.weekly(this);
 
@@ -1688,9 +1689,9 @@
     }
 
     // 离婚归来完整后果（第7.4节）
-    handleDivorceReturn(marriage) {
+    handleDivorceReturn(marriage,{skipSecretPromotion=false,reason}={}) {
       const s = this.state;
-      const secret=window.HouseholdRelations.prepareSecretSplit(this,marriage);
+      const secret=skipSecretPromotion?null:window.HouseholdRelations.prepareSecretSplit(this,marriage);
       window.SpousePregnancy.detachOnDivorce(this,marriage);
       window.HouseholdRelations.endMarriage(this,marriage);
       window.ChildCustody.recordSplit(this,marriage);
@@ -1726,7 +1727,7 @@
         ch.marital = '离异';
         ch.divorcedReturn = true;
         ch.marriageCount = Math.max(1, typeof person.marriageCount === 'number' ? person.marriageCount : 1);
-        this.recordExPartner(ch, otherSpouse, marriage.anonymousBreakReason || (marriage.suddenReturn ? '突然返乡，长期异地后离婚' : '婚后感情破裂离婚'), { relationType: 'spouse', yearsMarried: yearsMarHdr });
+        this.recordExPartner(ch, otherSpouse, reason || marriage.anonymousBreakReason || (marriage.suddenReturn ? '突然返乡，长期异地后离婚' : '婚后感情破裂离婚'), { relationType: 'spouse', yearsMarried: yearsMarHdr });
         if(!secret && shiftMap[ch.mainTrait])ch.mainTrait=shiftMap[ch.mainTrait];
         if (ch.wealthTier > 1 && Math.random() < 0.5) ch.wealthTier -= 1;
         ch.willingness = clamp(ch.willingness - 15, 25, 85);

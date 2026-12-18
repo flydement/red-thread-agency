@@ -631,7 +631,7 @@
       const mode = document.getElementById('rtSaveMode');
       if(mode) mode.hidden=!window.GameEngine.isSandbox();
       const countyButton=document.getElementById('openInboxBtn');
-      const count=window.CountyChronicle.readInbox(window.GameEngine).length+window.HouseholdRelations.getAlerts(window.GameEngine).length;
+      const count=window.CountyChronicle.readInbox(window.GameEngine).length+window.HouseholdRelations.getAlerts(window.GameEngine).length+window.PrivateCompanionLetters.list(window.GameEngine).length;
       if(countyButton){
         const badge=document.getElementById('utilityInboxCount');
         badge.textContent=count>99?'99+':String(count);
@@ -3086,6 +3086,7 @@
       const all=c.readInbox(eng);
       const familyAlerts=window.HouseholdRelations.getAlerts(eng);
       const group=this.countyFilter||'all';
+      const privateLetters=window.PrivateCompanionLetters.list(eng);
       const matches=(entry,key)=>key==='all'||(key==='town'&&!entry.mature)||(entry.mature&&c.topicOf(entry.ev)===key);
       const events=all.filter(e=>matches(e,group)).sort((a,b)=>a.row.day-b.row.day);
       const cooldown=Math.max(0,b.lastAgenda+7-s.day);
@@ -3133,23 +3134,26 @@
           ${last?`<p class="county-result">上次联办：${this.escapeAttr(last.title)} · ${this.escapeAttr(last.result)} · ${cash(last.net)}（不含独立活动账）</p>`:''}
         </section>`;
       const inbox=`<section class="county-panel" id="county-inbox">
-          <div class="county-title"><h2 class="section-heading">县城来信</h2><span class="county-tag">${all.length+familyAlerts.length} 封待处理</span></div>
+          <div class="county-title"><h2 class="section-heading">县城来信</h2><span class="county-tag">${all.length+familyAlerts.length+privateLetters.length} 封待处理</span></div>
           <p class="item-desc">来信不会打断经营。旧信优先排在前面，过期前随时可以处理。</p>
           <div class="county-quicknav">
             ${([['all','全部'],['town','街坊'],...(b.adults?Object.entries(c.adultTopics):[])]).map(([id,label])=>`<button type="button" class="btn-subtle btn-xs ${group===id?'is-active':''}" data-county-filter="${id}" aria-pressed="${group===id}">${label} ${all.filter(e=>matches(e,id)).length}</button>`).join('')}
+            ${b.adults?`<button type="button" class="btn-subtle btn-xs ${group==='private-companion'?'is-active':''}" data-county-filter="private-companion" aria-pressed="${group==='private-companion'}">私密沟通 ${privateLetters.length}</button>`:''}
             <button type="button" class="btn-subtle btn-xs" id="countyPractice">去沙盒试剧情</button>
           </div>
           <label class="county-opt"><input type="checkbox" id="countyAdult" ${b.adults?'checked':''}>开启成人关系与家庭剧情（只涉及成年伴侣，可随时关闭）</label>
           ${familyAlerts.length&&(group==='all'||group==='family')?`<div class="county-grid outside-alerts">${familyAlerts.map(({marriage,row})=>`<article class="county-card county-private"><strong>家庭协商 · ${row.state==='discovered'?'关系已曝光':'需要回顾压力下的安排'}</strong><p>${this.escapeAttr(marriage.male.name+' 与 '+marriage.female.name)}有一件待协商的家庭事项。</p><button type="button" class="btn-subtle btn-xs" data-outside-mid="${this.escapeAttr(marriage.id)}" data-outside-id="${this.escapeAttr(row.id)}">查看三方意愿</button></article>`).join('')}</div>`:''}
+          ${b.adults&&(group==='all'||group==='private-companion')?this.renderPrivateCompanionMail(eng):''}
           <div class="county-grid">${events.length?events.map(({row,ev,pair,mature})=>`<article class="county-card ${mature?'county-private':''}">
             <div><strong>${ev.title}</strong><span class="county-tag"> ${mature?'18+ '+c.adultTopics[c.topicOf(ev)]:'街坊来信'} · ${s.day-row.day>=5?'今日到期':'剩 '+(5-(s.day-row.day))+' 天'}</span></div>
             ${pair?`<p><b>${this.escapeAttr(pair.male.name)} 与 ${this.escapeAttr(pair.female.name)}</b> · ${row.married?'已婚':'交往中'}</p>`:''}<p>${ev.desc}</p>
             <div class="county-choices">${ev.choices.map((option,i)=>`<button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="${i}" ${option.cost>s.money?'disabled':''}>${option.label}${option.cost?' · ¥'+option.cost:''}</button>`).join('')}
-            <button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="-1">跳过</button></div></article>`).join(''):'<p class="item-desc">这个分类暂无待处理来信。</p>'}</div>
+            <button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="-1">跳过</button></div></article>`).join(''):group==='private-companion'?(privateLetters.length?'':'<p class="item-desc">暂无待处理的私密沟通邀请。</p>'):'<p class="item-desc">这个分类暂无待处理来信。</p>'}</div>
           ${b.history.some(h=>h&&(!h.adult||b.adults))?`<details class="county-history"><summary>最近处理记录</summary>${b.history.filter(h=>h&&(!h.adult||b.adults)).slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.note)}</p>`).join('')}</details>`:''}
           ${b.lifeLog.length?`<details class="county-history"><summary>家庭变故记录</summary>${b.lifeLog.slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.text)}</p>`).join('')}</details>`:''}
         </section>`;
       pane.innerHTML=`${tabs}${inboxOnly?inbox:agenda}`;
+      if(inboxOnly)this.bindPrivateCompanionMail(pane,eng);
       this.bindOutsideLinks(pane);
       const run=fn=>{const r=fn();this.toast(r.msg,r.ok?'jade':'warn');if(r.ok)this.renderAll();};
       pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{this.manageSubTab=btn.dataset.msub;this.renderManage();}));
@@ -3206,7 +3210,7 @@
       const datingList = Array.isArray(s.dating) ? s.dating : [];
       const marriagesList = Array.isArray(s.marriages) ? s.marriages : [];
       const subTab = this.manageSubTab || 'todo';
-      const countyCount = window.CountyChronicle.readInbox(window.GameEngine).length;
+      const countyCount = window.CountyChronicle.readInbox(window.GameEngine).length+window.PrivateCompanionLetters.list(window.GameEngine).length;
       const outsideCount = window.HouseholdRelations.adults(window.GameEngine)?window.HouseholdRelations.deskCases(window.GameEngine).length:null;
       const neighborService=window.NeighborAffairs;
       const neighborData=subTab==='neighbors'?neighborService?.snapshot(window.GameEngine):null;
@@ -3224,6 +3228,7 @@
           <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
           ${neighborService?`<button type="button" class="seg-btn ${subTab === 'neighbors'?'is-active':''}" data-msub="neighbors">友邻${neighborCount!=null?` <span class="relationship-tab-count" aria-label="${neighborCount} 段友邻记录">${neighborCount}</span>`:''}</button>`:''}
           <button type="button" class="seg-btn ${subTab === 'anonymous' ? 'is-active' : ''}" data-msub="anonymous">匿名者</button>
+          <button type="button" class="seg-btn ${subTab === 'private-companion' ? 'is-active' : ''}" data-msub="private-companion">私密伴侣</button>
           <button type="button" class="seg-btn ${subTab === 'outside' ? 'is-active' : ''}" data-msub="outside">第三者${outsideCount!==null?` <span class="relationship-tab-count" aria-label="${outsideCount} 段在册">${outsideCount}</span>`:('')}</button>
         </div>
       `;
@@ -3238,6 +3243,7 @@
         return;
       }
       if (subTab === 'neighbors'&&neighborData&&this.renderNeighborAffairs) { this.renderNeighborAffairs(pane,subTabBarHtml,neighborData);return; }
+      if (subTab === 'private-companion') { this.renderPrivateCompanionDesk(pane,subTabBarHtml);return; }
       if (subTab === 'anonymous') { window.AnonymousLedger.render(this,pane,subTabBarHtml);return; }
       if (subTab === 'outside') { this.renderRelationshipDesk(pane,subTabBarHtml);return; }
       if (subTab === 'county'||subTab === 'inbox') { this.renderCountyDesk(pane,subTabBarHtml,subTab==='inbox');return; }
@@ -3957,6 +3963,7 @@
         (window.HouseholdRelations.pregnanciesForPerson?.(window.GameEngine,ch.id)||[]).find(info=>info.motherId===ch.id):null;
       const privateHistory=window.PrivateHistory;
       const showPrivateHistory=window.CountyChronicle.data(s).adults&&privateHistory.adult(ch);
+      const dailyPartner=showPrivateHistory?window.PrivatePartnerDaily.view(window.GameEngine,ch.id):null;
       const canAskAnonymous=showPrivateHistory&&window.FamilyLife.canStartPregnancy(ch);
       const paidAnonymousEnabled=canAskAnonymous&&window.AnonymousLedger.paidConsentEnabled(window.GameEngine);
       const ownAnonymousAlready=window.AnonymousLedger.preference(ch)===true;
@@ -4093,7 +4100,7 @@
         </div>
 
         ${opts.fromAnonymous?askAnonymousHtml:''}
-        ${showPrivateHistory?`<details class="sb-section" id="profilePrivateHistory">
+        ${showPrivateHistory?`<details class="sb-section" id="profilePrivateHistory" ${opts.keepDailyProfile?'open':''}>
           <summary>私密档案 · <span id="profilePrivateStatus">${privateHistory.label(ch)}</span></summary>
           <p class="item-desc">只记人物自述或实际发生的剧情；恋爱、结婚和第三者身份不会自动改变状态。</p>
           ${!opts.fromAnonymous?askAnonymousHtml:''}
@@ -4111,7 +4118,25 @@
           </select></label>
           <label class="county-opt"><input type="checkbox" id="profilePrivatePreference" ${ch.preferNoIntimacyExperience?'checked':''}> ${privateHistory.preferenceLabel(ch)}</label>
           <button type="button" class="btn-subtle" id="profilePrivateSave">保存私密档案</button>
-          ${(marriedRec||datingRec)?'<button type="button" class="btn-subtle" id="profilePrivateInvite">发起伴侣私密沟通</button>':''}
+          ${dailyPartner?`<section class="county-plan" id="profileDailyPartner">
+            <strong>现任伴侣沟通 · ${this.escapeAttr(dailyPartner.partner.name)}</strong>
+            <p class="item-desc">仅限当前伴侣，每个游戏日一次。不计入私密伴侣台账。</p>
+            ${dailyPartner.done?`<p id="profileDailyDone">今日已沟通。${this.escapeAttr(dailyPartner.lastText)}</p>`:`
+              <label class="county-opt"><input type="checkbox" id="profileDailyConfirm">双方都愿意进行今天的对话</label>
+              <div class="county-choices">${Object.entries(window.PrivatePartnerDaily.topics).map(([key,t])=>
+                `<button class="btn-subtle" type="button" data-profile-daily-topic="${key}" disabled>${this.escapeAttr(t.label)}</button>`).join('')}</div>`}
+            ${dailyPartner.done&&!dailyPartner.recorded?`<div class="county-choices">
+              ${dailyPartner.reason?`<p class="item-desc">${this.escapeAttr(dailyPartner.reason)}</p>`:`
+                <p class="item-desc">如双方自愿，可另行登记亲密经历。沟通或送礼都不等于同意。两人分别确认后才登记。</p>
+                ${[dailyPartner.member,dailyPartner.partner].map(p=>{
+                  const decided=dailyPartner.confirmedIds.includes(p.id);
+                  return `<button class="btn-subtle" type="button" data-profile-daily-person="${this.escapeAttr(p.id)}"
+                    data-profile-daily-willing="${decided?'no':'yes'}">以 ${this.escapeAttr(p.name)} 的身份${decided?'撤回':'确认自愿'}</button>`;
+                }).join('')}`}
+            </div>`:''}
+            <p class="item-desc" id="profileDailyFeedback" role="status">${this.escapeAttr(opts.dailyFeedback||'')}</p>
+          </section>`:''}
+          ${(marriedRec||datingRec)?'<button type="button" class="btn-subtle" id="profilePrivateInvite">查看旧版伴侣私密剧情</button>':''}
           <p class="item-desc" id="profilePrivateFeedback" role="status"></p>
         </details>`:''}
         <section class="profile-children-summary" aria-label="子女资料">
@@ -4687,6 +4712,21 @@
         }
         document.getElementById('profilePrivateFeedback').textContent=res.msg;
       });
+      const dailyConsent=document.getElementById('profileDailyConfirm');
+      const dailyTopics=[...document.querySelectorAll('[data-profile-daily-topic]')];
+      const showDaily=out=>{
+        if(out.ok){
+          this.renderAll();
+          reopenProfile({dailyFeedback:out.msg,keepDailyProfile:true});
+        }else{
+          const feedback=document.getElementById('profileDailyFeedback');
+          if(feedback)feedback.textContent=out.msg;
+        }
+      };
+      dailyConsent?.addEventListener('change',()=>dailyTopics.forEach(btn=>{btn.disabled=!dailyConsent.checked;}));
+      dailyTopics.forEach(btn=>btn.addEventListener('click',()=>showDaily(window.PrivatePartnerDaily.talk(window.GameEngine,ch.id,btn.dataset.profileDailyTopic,{confirmed:dailyConsent.checked}))));
+      document.querySelectorAll('[data-profile-daily-person]').forEach(btn=>btn.addEventListener('click',()=>
+        showDaily(window.PrivatePartnerDaily.decide(window.GameEngine,ch.id,btn.dataset.profileDailyPerson,btn.dataset.profileDailyWilling==='yes'))));
       document.getElementById('profilePrivateInvite')?.addEventListener('click',()=>{
         const res=window.CountyChronicle.invitePrivateStory(window.GameEngine,(marriedRec||datingRec).id,Boolean(marriedRec));
         if(res.ok){this.closeModal();this.countyFilter='intimacy';this.showCountyTab('inbox');}

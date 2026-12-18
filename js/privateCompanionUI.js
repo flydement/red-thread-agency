@@ -1,0 +1,226 @@
+'use strict';
+
+(function(){
+  const ui=window.GameUI, drafts=new WeakMap();
+  const esc=value=>ui.escapeAttr(String(value??''));
+  const cash=amount=>'¥'+Number(amount||0).toLocaleString('zh-CN');
+  const makeDraft=()=>({actor:'',target:'',thread:'',query:'',limit:12,confirm:false,notice:''});
+  function shared(eng){
+    if(!drafts.has(eng.state))drafts.set(eng.state,makeDraft());
+    return drafts.get(eng.state);
+  }
+  function personName(p){
+    return `${p.name}（${p.gender==='M'?'男':p.gender==='F'?'女':'性别未登记'} · ${p.age} 岁）`;
+  }
+  function portrait(p,full){
+    const actor=full.get(p.id)||p;
+    return `<span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(actor,{mode:'avatar',decorative:true})}</span>`;
+  }
+  function personCard(p,full,attr,key,subtitle=''){
+    return `<button type="button" class="pc-person btn-subtle" ${attr}="${esc(key)}">${portrait(p,full)}
+      <span><strong>${esc(p.name)}</strong><small>${esc(subtitle||personName(p))}</small></span>
+    </button>`;
+  }
+
+  function draw(host,draft,{tabs='',lockedActor='',onInbox=false}={}){
+    const eng=window.GameEngine, api=window.PrivateCompanion, mail=window.PrivateCompanionLetters;
+    const model=api.snapshot(eng);
+    const people=model.people||[], threads=model.threads||[];
+    const full=new Map([...window.FamilyLife.roster(eng)].map(([id,list])=>[id,list[0]]));
+    const canSelect=people.some(p=>p.id===draft.actor);
+    if(!canSelect)draft.actor=lockedActor||people[0]?.id||'';
+    const actor=people.find(p=>p.id===draft.actor);
+    const isMine=t=>!actor||t.people.some(p=>p.id===actor.id);
+    const myThreads=threads.filter(isMine);
+    const active=myThreads.find(t=>t.id===draft.thread);
+    const state=eng.state;
+    const incumbent=actor?[...(state.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m)),...(state.dating||[])]
+      .map(r=>[r.male?.id,r.female?.id]).find(ids=>ids.includes(actor.id)):null;
+    const targetPool=people.filter(p=>p.id!==actor?.id&&!(incumbent||[]).includes(p.id));
+    const query=draft.query.trim().toLowerCase();
+    const matches=targetPool.filter(p=>!query||[p.name,p.relationshipLabel,p.gender==='F'?'女':'男',p.age].some(x=>String(x??'').toLowerCase().includes(query)));
+    const options=targetPool.map(p=>`<option value="${esc(p.id)}"${p.id===draft.target?' selected':''}>${esc(personName(p)+' · '+(p.relationshipLabel||'成年人物'))}</option>`).join('');
+    const target=targetPool.find(p=>p.id===draft.target);
+    const how=p=>actor&&p?api.eligibility(eng,actor.id,p.id):null;
+    const check=how(target);
+    const issue=check&&!check.ok?check.reason||check.msg:'';
+    const existing=target&&myThreads.find(t=>t.people.some(p=>p.id===target.id));
+    const peer=active&&active.people.find(p=>p.id!==actor?.id);
+    const currentCheck=peer?how(peer):null;
+    const currentPartner=peer&&incumbent?.includes(peer.id)?window.PrivatePartnerDaily.view(eng,actor.id):null;
+    const threadLabel=t=>`私密沟通 ${t.chatCount||0} 次 · 礼物 ${t.giftCount||0} 次 · 好感 ${t.affinity||0}/100${t.discovered?' · 已发现':t.discoveryRisk?' · 发现风险 '+t.discoveryRisk+'%':''}`;
+    const authors=new Map((active?.people||[]).map(p=>[p.id,p.name]));
+    const social=actor&&target?api.socialView(eng,actor.id,target.id):null;
+    const ordinaryName=id=>id===actor?.id?actor.name:id===target?.id?target.name:'当事人';
+    const depth=Object.entries(api.topics||{});
+    const gifts=Object.entries(api.gifts||{});
+    function threadCard(t){
+      return `<article class="county-card pc-thread">
+        <div class="pc-avatars">${t.people.map(p=>personCard(p,full,'data-pc-thread',t.id,p.relationshipLabel||personName(p))).join('')}</div>
+        <p class="item-desc">${esc(threadLabel(t))}</p>
+        <button type="button" class="btn-subtle" data-pc-thread="${esc(t.id)}">互动与历史</button>
+      </article>`;
+    }
+    const interaction=active?`<section class="county-card pc-active" id="pcActive" aria-label="当前互动">
+      <div class="county-title"><strong>与 ${esc(peer?.name||'当事人')} 沟通</strong><span class="county-tag">${esc(threadLabel(active))}</span></div>
+      <p class="item-desc">${active.incumbentRisk?'与现任之外的人私聊有被发现的可能；被发现时可能影响原有交往或婚姻。':'聊天与礼物只作用于这段沟通，不改变匿名或第三方记录。'}</p>
+      ${currentCheck&&!currentCheck.ok?`<p class="item-desc">${esc(currentCheck.reason||currentCheck.msg)}</p>`:''}
+      ${currentPartner?`<div class="county-plan">
+        <p class="item-desc">这位人物已成为现任。若继续从旧台账联系，会触发一次尴尬事件，使当前关系的${currentPartner.married?'满意度':'感情度'}减半。</p>
+        <button type="button" class="btn-subtle" id="pcAwkward" ${currentPartner.pair.privateCompanionAwkward?'disabled':''}>从旧台账联系现任（${currentPartner.pair.privateCompanionAwkward?'已处理':'关系减半'}）</button>
+      </div>`:''}
+      <div class="pc-actions">
+        <fieldset><legend>免费沟通</legend>${depth.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-action="topic" data-pc-key="${esc(key)}"
+          ${currentCheck&&!currentCheck.ok?'disabled':''}>${esc(t.label)}</button>`).join('')}</fieldset>
+        <fieldset><legend>付费礼物 · 游戏经费</legend>${gifts.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-action="gift" data-pc-key="${esc(key)}"
+          ${currentCheck&&!currentCheck.ok?'disabled':''}>${esc(t.label)} · ${cash(t.cost)}${eng.state.money<t.cost?'（余额不足）':''}</button>`).join('')}</fieldset>
+      </div>
+      <details class="profile-info-fold" id="pcHistory" open><summary>沟通历史 · ${active.history?.length||0} 条</summary>
+        ${active.history?.length?`<ol class="pc-history">${active.history.map(h=>`<li><strong>${esc(h.date||'第 '+h.day+' 天')}${authors.has(h.actorId)?' · '+esc(authors.get(h.actorId)):''}</strong><p>${esc(h.text)}</p></li>`).join('')}</ol>`:'<p class="item-desc">尚无聊天或送礼记录。新建会话本身不计次数。</p>'}
+      </details>
+    </section>`:'';
+    host.innerHTML=tabs+`<section class="county-panel pc-desk" aria-label="私密伴侣沟通" id="privateCompanionDesk">
+      <div class="county-title"><h2 class="section-heading">私密伴侣沟通</h2><span class="county-tag">${myThreads.length} 段记录</span></div>
+      <p class="item-desc">台账只与现任之外的人往来。先聊天、送礼提升这里的好感，满 60 后才可主动发起或接受专属来信，进入私密沟通。</p>
+      ${!model.enabled?'<p class="county-plan">请先开启成人关系与家庭剧情。</p>':!actor?'<p class="county-plan">暂无可操作的成年人物。</p>':`
+      <div class="pc-selects"><label>当前操作身份
+        <select id="pcActor" ${lockedActor?'disabled':''}>${people.map(p=>`<option value="${esc(p.id)}" ${p.id===actor.id?'selected':''}>${esc(personName(p))}</option>`).join('')}</select></label>
+        <label>选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label></div>
+      <details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
+        <label>按姓名或身份筛选 <input id="pcSearch" type="search" value="${esc(draft.query)}" placeholder="姓名、身份或年龄"></label>
+        <div class="pc-people">${matches.slice(0,draft.limit).map(p=>{
+          const gate=how(p);
+          return personCard(p,full,'data-pc-target',p.id,gate?.ok?(p.relationshipLabel||'可发起私密沟通'):(p.relationshipLabel||'成年人物')+' · 台账好感 '+api.socialView(eng,actor.id,p.id).affinity+'/60');
+        }).join('')}</div>
+        ${matches.length>draft.limit?`<button type="button" class="btn-subtle" id="pcMore">再看 ${Math.min(12,matches.length-draft.limit)} 位</button>`:''}
+        ${matches.length?'':'<p class="item-desc">没有匹配的人物。</p>'}
+      </details>
+      ${target?`<div class="county-plan pc-preview"><strong>已选择：${esc(personName(target))}</strong>
+        <p class="item-desc">${esc(issue||(existing?'已建立记录，可直接打开互动。':'开场资格已满足；对方仍然可以拒绝。'))}</p>
+        ${social?`<p class="item-desc" id="pcSocialStatus">台账好感 ${social.affinity||0}/100 · 普通聊天 ${social.chatCount||0} 次 · 礼物 ${social.giftCount||0} 次</p>`:''}
+        ${!existing?`<div class="pc-actions">
+          <fieldset><legend>普通聊天 · 免费</legend>${depth.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-social="topic" data-pc-key="${esc(key)}">${esc(t.label)}</button>`).join('')}</fieldset>
+          <fieldset><legend>普通问候礼 · 游戏经费</legend>${gifts.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-social="gift" data-pc-key="${esc(key)}">${esc(t.label)} · ${cash(t.cost)}${eng.state.money<t.cost?'（余额不足）':''}</button>`).join('')}</fieldset>
+        </div>`:''}
+        ${social?.history?.length?`<details class="profile-info-fold"><summary>普通往来历史 · ${social.history.length} 条</summary><ol class="pc-history">
+          ${social.history.map(h=>`<li><strong>${esc(h.date||'第 '+h.day+' 天')} · ${esc(ordinaryName(h.actorId))}</strong><p>${esc(h.text)}</p></li>`).join('')}</ol></details>`:''}
+        ${existing?`<button type="button" class="btn-subtle" data-pc-thread="${esc(existing.id)}">打开既有互动</button>`:`
+          <label class="county-opt"><input type="checkbox" id="pcConfirm" ${draft.confirm?'checked':''}>以当前人物身份确认发起邀请</label>
+          <div class="county-choices">
+            <button type="button" class="btn-primary" id="pcStart" ${issue||!draft.confirm?'disabled':''}>主动发起沟通</button>
+            <button type="button" class="btn-subtle" id="pcMail" ${issue||!draft.confirm?'disabled':''}>寄送专属邀请</button></div>`}
+      </div>`:''}
+      <p class="item-desc pc-notice" id="pcNotice" role="status">${esc(draft.notice)}</p>
+      ${interaction}
+      <section class="pc-list" aria-label="私密伴侣列表"><h3>私密伴侣列表</h3>
+        <div class="pc-thread-list">${myThreads.length?myThreads.map(threadCard).join(''):'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
+      </section>`}
+      </section>`;
+
+    function render({focus='',scroll=false}={}){
+      if(!host.isConnected)return;
+      draw(host,draft,{tabs,lockedActor,onInbox});
+      if(scroll)host.querySelector('#pcActive')?.scrollIntoView({block:'nearest'});
+      if(focus)host.querySelector(focus)?.focus({preventScroll:true});
+    }
+    function commit(out,{scroll=false,balance=false}={}){
+      draft.notice=out.msg||'';
+      if(out.ok){
+        if(out.id&&scroll)draft.thread=out.id;
+        if(balance){
+          const el=document.getElementById('topMoneyText');
+          if(el)el.textContent=cash(eng.state.money);
+        }
+        if(onInbox)ui.renderAll();
+      }
+      render({scroll});
+    }
+    host.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{
+      ui.manageSubTab=btn.dataset.msub;ui.renderManage();
+    }));
+    host.querySelector('#pcActor')?.addEventListener('change',e=>{
+      draft.actor=e.target.value;draft.target='';draft.thread='';draft.query='';draft.limit=12;draft.confirm=false;draft.notice='';
+      render({focus:'#pcActor'});
+    });
+    const setTarget=id=>{draft.target=id;draft.confirm=false;draft.notice='';render({focus:'#pcTarget'});};
+    host.querySelector('#pcTarget')?.addEventListener('change',e=>setTarget(e.target.value));
+    host.querySelectorAll('[data-pc-target]').forEach(btn=>btn.addEventListener('click',()=>setTarget(btn.dataset.pcTarget)));
+    host.querySelector('#pcCandidates')?.addEventListener('toggle',e=>{draft.openCandidates=e.target.open;});
+    host.querySelector('#pcSearch')?.addEventListener('input',e=>{
+      draft.query=e.target.value;draft.limit=12;draft.openCandidates=true;
+      const cursor=e.target.selectionStart;render({focus:'#pcSearch'});
+      host.querySelector('#pcSearch')?.setSelectionRange(cursor,cursor);
+    });
+    host.querySelector('#pcMore')?.addEventListener('click',()=>{draft.limit+=12;draft.openCandidates=true;render({focus:'#pcMore'});});
+    host.querySelector('#pcConfirm')?.addEventListener('change',e=>{
+      draft.confirm=e.target.checked;
+      for(const id of ['#pcStart','#pcMail']){const btn=host.querySelector(id);if(btn)btn.disabled=Boolean(issue)||!draft.confirm;}
+    });
+    host.querySelector('#pcStart')?.addEventListener('click',()=>{
+      const out=api.start(eng,actor.id,target.id,{confirmed:draft.confirm});
+      if(out.ok)draft.confirm=false;
+      commit(out,{scroll:out.ok});
+    });
+    host.querySelector('#pcMail')?.addEventListener('click',()=>{
+      if(!draft.confirm)return;
+      const out=mail.offer(eng,actor.id,target.id);
+      if(out.ok){draft.confirm=false;ui.renderAll();}
+      commit(out);
+    });
+    host.querySelectorAll('[data-pc-thread]').forEach(btn=>btn.addEventListener('click',()=>{
+      draft.thread=btn.dataset.pcThread;draft.notice='';render({scroll:true});
+    }));
+    host.querySelector('#pcAwkward')?.addEventListener('click',()=>{
+      if(!actor||!peer||!active)return;
+      commit(window.PrivatePartnerDaily.awkward(eng,actor.id,peer.id,active.id));
+    });
+    host.querySelectorAll('[data-pc-social]').forEach(btn=>btn.addEventListener('click',()=>{
+      if(!target||!actor)return;
+      draft.confirm=false;
+      const out=api.social(eng,actor.id,target.id,btn.dataset.pcSocial,btn.dataset.pcKey);
+      commit(out,{balance:btn.dataset.pcSocial==='gift'});
+    }));
+    host.querySelectorAll('[data-pc-action]').forEach(btn=>btn.addEventListener('click',()=>{
+      if(!active||!actor)return;
+      const out=api.act(eng,active.id,actor.id,btn.dataset.pcAction,btn.dataset.pcKey);
+      commit(out,{scroll:false,balance:btn.dataset.pcAction==='gift'});
+    }));
+  }
+
+  ui.renderPrivateCompanionDesk=function(pane,tabs){
+    const eng=window.GameEngine;draw(pane,shared(eng),{tabs});
+  };
+  ui.showPrivateCompanionDesk=function({actorId,threadId}={}){
+    const draft=shared(window.GameEngine);
+    if(actorId){draft.actor=actorId;draft.target='';}
+    if(threadId)draft.thread=threadId;
+    draft.notice='';draft.confirm=false;
+    this.manageSubTab='private-companion';this.setTab('manage');
+  };
+  ui.renderPrivateCompanionMail=function(eng){
+    const all=window.PrivateCompanionLetters.list(eng);
+    if(!all.length)return '';
+    const full=new Map([...window.FamilyLife.roster(eng)].map(([id,list])=>[id,list[0]]));
+    return `<section class="county-card county-private pc-mail" id="pcMailInbox"><h3>私密伴侣邀请 · ${all.length} 封</h3>
+      ${all.map(letter=>{
+        const a=full.get(letter.senderId),b=full.get(letter.recipientId);
+        return `<article class="county-plan"><strong>${esc(a?.name||'原发件人')} → ${esc(b?.name||'原收件人')}</strong>
+          <p class="item-desc">由收件人选择接受或谢绝。接受只打开沟通，不增加次数。</p>
+          <div class="county-choices"><button type="button" class="btn-subtle" data-pc-mail-action="accept" data-pc-letter="${esc(letter.id)}" data-pc-recipient="${esc(letter.recipientId)}">以收件人身份接受</button>
+          <button type="button" class="btn-subtle" data-pc-mail-action="decline" data-pc-letter="${esc(letter.id)}" data-pc-recipient="${esc(letter.recipientId)}">谢绝</button></div>
+        </article>`;
+      }).join('')}</section>`;
+  };
+  ui.bindPrivateCompanionMail=function(root,eng){
+    root.querySelectorAll('[data-pc-mail-action]').forEach(btn=>btn.addEventListener('click',()=>{
+      const action=btn.dataset.pcMailAction,recipientId=btn.dataset.pcRecipient;
+      if(action!=='accept'&&action!=='decline')return;
+      const out=window.PrivateCompanionLetters[action](eng,btn.dataset.pcLetter,recipientId);
+      this.toast(out.msg,out.ok?'jade':'warn');
+      if(out.ok){
+        this.renderAll();
+        if(action==='accept'&&out.id)this.showPrivateCompanionDesk({actorId:recipientId,threadId:out.id});
+      }
+    }));
+  };
+})();
