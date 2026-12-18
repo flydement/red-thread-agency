@@ -118,6 +118,13 @@
         ${matches.length>draft.limit?`<button type="button" class="btn-subtle" id="pcMore">再看 ${Math.min(12,matches.length-draft.limit)} 位</button>`:''}
         ${matches.length?'':'<p class="item-desc">没有匹配的人物。</p>'}
       </details>
+      <section class="pc-list" aria-label="私密伴侣列表">
+        <div class="pc-list-head"><h3>私密伴侣列表</h3><span class="county-tag">${shownThreads.length} / ${myThreads.length}</span></div>
+        ${myThreads.length?`<div class="pc-list-filter" role="group" aria-label="筛选私密伴侣状态">${Object.entries(listModes).map(([key,label])=>
+          `<button type="button" class="btn-subtle" data-pc-list-mode="${key}" aria-pressed="${(draft.listMode||'all')===key}">${label} ${myThreads.filter(t=>matchesMode(t,key)).length}</button>`).join('')}</div>`:''}
+        <div class="pc-thread-list">${shownThreads.length?shownThreads.map(threadCard).join(''):myThreads.length?
+          '<p class="item-desc">没有符合这个筛选条件的人。</p>':'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
+      </section>
       ${target?`<div class="county-plan pc-preview"><strong>已选择：${esc(personName(target))}</strong>
         <p class="item-desc">${esc(issue||(existing?'已建立记录，可直接打开互动。':'开场资格已满足；对方仍然可以拒绝。'))}</p>
         ${social?`<p class="item-desc" id="pcSocialStatus">台账好感 ${social.affinity||0}/100 · 普通聊天 ${social.chatCount||0} 次 · 礼物 ${social.giftCount||0} 次</p>`:''}
@@ -132,14 +139,7 @@
             <button type="button" class="btn-subtle" id="pcMail" ${issue||!draft.confirm?'disabled':''}>寄送专属邀请</button></div>`}
       </div>`:''}
       <p class="item-desc pc-notice" id="pcNotice" role="status">${esc(draft.notice)}</p>
-      ${interaction}
-      <section class="pc-list" aria-label="私密伴侣列表">
-        <div class="pc-list-head"><h3>私密伴侣列表</h3><span class="county-tag">${shownThreads.length} / ${myThreads.length}</span></div>
-        ${myThreads.length?`<div class="pc-list-filter" role="group" aria-label="筛选私密伴侣状态">${Object.entries(listModes).map(([key,label])=>
-          `<button type="button" class="btn-subtle" data-pc-list-mode="${key}" aria-pressed="${(draft.listMode||'all')===key}">${label} ${myThreads.filter(t=>matchesMode(t,key)).length}</button>`).join('')}</div>`:''}
-        <div class="pc-thread-list">${shownThreads.length?shownThreads.map(threadCard).join(''):myThreads.length?
-          '<p class="item-desc">没有符合这个筛选条件的人。</p>':'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
-      </section>`}
+      ${interaction}`}
       </section>`;
 
     function render({focus='',scroll=false}={}){

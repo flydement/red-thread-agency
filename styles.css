@@ -3646,16 +3646,20 @@ input[type="checkbox"] {
 }
 
 /* Private companion summary cards remain readable on a narrow handset. */
+/* Keep both rosters together; selected-person controls follow below. */
+.pc-desk #pcCandidates {margin-bottom:.4rem;}
+.pc-desk .pc-notice:empty {display:none;}
+.pc-list {margin-bottom:.5rem;}
 .pc-list-head {display:flex;align-items:center;justify-content:space-between;gap:.55rem;}
 .pc-list-head h3 {margin:0;}
 .pc-list-filter {display:flex;gap:.35rem;flex-wrap:wrap;margin:.45rem 0;}
 .pc-list-filter button[aria-pressed="true"] {background:#5b4337;color:#fffaf2;border-color:#5b4337;}
-.pc-thread-list {grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));}
+.pc-thread-list {grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:.35rem;margin:.32rem 0 0;}
 .pc-thread {min-width:0;}
-.pc-thread-open {width:100%;display:grid;gap:.34rem;text-align:left;min-width:0;padding:.55rem .65rem;color:var(--text-ink);
+.pc-thread-open {width:100%;display:grid;gap:.34rem;text-align:left;min-width:0;padding:.42rem .55rem;color:var(--text-ink);
   background:#fffaf3;border:1px solid #dac5ac;border-radius:12px;cursor:pointer;}
 .pc-thread-open:is(:focus-visible,:hover) {border-color:#8b5c4a;}
-.pc-thread-people {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;}
+.pc-thread-people {display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:.6rem;}
 .pc-thread-person {display:flex;min-width:0;align-items:center;gap:.34rem;}
 .pc-thread-person .avatar-thumb {width:clamp(28px,9vw,40px);height:clamp(28px,9vw,40px);flex:none;}
 .pc-thread-person-label {min-width:0;overflow-wrap:anywhere;}

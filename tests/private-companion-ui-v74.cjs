@@ -45,8 +45,22 @@ const assert=require('node:assert/strict');
    assert.match(await p.locator('#pcMailInbox').innerText(),/台账陌生人/);
    await p.locator('[data-pc-mail-action=accept]').click();
    assert.match(await p.locator('#pcActive').innerText(),/私密沟通 0 次/);
+   const candidates=p.locator('#pcCandidates');
+   const saved=p.locator('.pc-list');
+   async function assertRosterGap(){
+    const a=await candidates.boundingBox(),b=await saved.boundingBox(),c=await p.locator('#pcActive').boundingBox();
+    assert.ok(b.y-(a.y+a.height)>=0 && b.y-(a.y+a.height)<=12, 'rosters stay adjacent with interaction open');
+    assert.ok(c.y>=b.y+b.height, 'active controls follow both rosters');
+   }
+   await assertRosterGap();
+   await candidates.locator('summary').click();
+   await assertRosterGap();
+   await candidates.locator('summary').click();
    const threadCard=p.locator('[data-pc-thread-row]').first();
    assert.equal(await threadCard.locator('.avatar-thumb').count(),2);
+   const [firstAvatar,secondAvatar]=await threadCard.locator('.avatar-thumb').evaluateAll(els=>els.map(e=>({x:e.getBoundingClientRect().x,width:e.getBoundingClientRect().width})));
+   assert.ok(secondAvatar.x-firstAvatar.x-firstAvatar.width<145,'paired avatars stay grouped');
+   assert.ok((await threadCard.locator('button').boundingBox()).height>=44,'touch target remains usable');
    assert.match(await threadCard.innerText(),/测试发件人.*台账陌生人/s);
    assert.match(await threadCard.innerText(),/今日可记录/);
    assert.match(await threadCard.locator('.pc-thread-count').innerText(),/累计私密沟通.*0.*次/s);
