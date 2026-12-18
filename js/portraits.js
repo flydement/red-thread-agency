@@ -17,30 +17,6 @@
     f_night_allure:    'assets/portraits/f_night_allure.jpg',
     f_summer_breeze:   'assets/portraits/f_summer_breeze.jpg',
     f_summer_chic:     'assets/portraits/f_summer_chic.jpg',
-    // v20 国际友人独立立绘
-    f_intl_white_chris:   'assets/portraits/f_intl_white_chris.jpg',
-    f_intl_black_muslim:  'assets/portraits/f_intl_black_muslim.jpg',
-    f_intl_black_sec:     'assets/portraits/f_intl_black_sec.jpg',
-    f_intl_white_sec:     'assets/portraits/f_intl_white_sec.jpg',
-    m_intl_white_chris:   'assets/portraits/m_intl_white_chris.jpg',
-    m_intl_black_chris:   'assets/portraits/m_intl_black_chris.jpg',
-    m_intl_black_muslim:  'assets/portraits/m_intl_black_muslim.jpg',
-    m_intl_white_muslim:  'assets/portraits/m_intl_white_muslim.jpg',
-    // v22 新增白人独立立绘（3女3男，覆盖低/中/高颜值档位）
-    f_intl_wf_blonde_chic:     'assets/portraits/f_intl_wf_blonde_chic.jpg',
-    f_intl_wf_brunette_office: 'assets/portraits/f_intl_wf_brunette_office.jpg',
-    f_intl_wf_redhead_artsy:   'assets/portraits/f_intl_wf_redhead_artsy.jpg',
-    m_intl_wm_blonde_sporty:   'assets/portraits/m_intl_wm_blonde_sporty.jpg',
-    m_intl_wm_brunette_suit:   'assets/portraits/m_intl_wm_brunette_suit.jpg',
-    m_intl_wm_senior_warm:     'assets/portraits/m_intl_wm_senior_warm.jpg',
-    // v22 新增日韩与东南亚独立立绘（3女3男）
-    f_intl_jp_haruka:          'assets/portraits/f_intl_jp_haruka.jpg',
-    m_intl_jp_kenta:           'assets/portraits/m_intl_jp_kenta.jpg',
-    f_intl_kr_jimin:           'assets/portraits/f_intl_kr_jimin.jpg',
-    m_intl_kr_minjun:          'assets/portraits/m_intl_kr_minjun.jpg',
-    f_intl_sea_nora:           'assets/portraits/f_intl_sea_nora.jpg',
-    m_intl_sea_arun:           'assets/portraits/m_intl_sea_arun.jpg',
-
     f_retro_qipao:     'assets/portraits/f_retro_qipao.jpg',
     f_campus_bright:   'assets/portraits/f_campus_bright.jpg',
     f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
@@ -75,11 +51,77 @@
     m_elder_sixty:     'assets/portraits/m_elder_sixty.jpg'
   };
 
+  // 同名母版兼容旧档；国际照片均为虚构成年人物，不引用真人图库。
+  const INTL_PHOTOS = {
+    f_intl_white_chris: ["west", 27, "#b38b62", "#efd2bf", "#c2a686", "long"],
+    f_intl_white_sec: ["west", 31, "#37251f", "#e8bda3", "#733644", "long"],
+    f_intl_wf_blonde_chic: ["west", 26, "#b89162", "#f0cbbb", "#654256", "long"],
+    f_intl_wf_brunette_office: ["west", 35, "#382820", "#e9bb9f", "#66715b", "long"],
+    f_intl_wf_redhead_artsy: ["west", 30, "#9b4c2c", "#f0c2aa", "#415f5c", "long"],
+    f_intl_wf_silver_bob: ["west", 47, "#50423a", "#d8a78a", "#45454c", "long"],
+    f_intl_wf_chestnut: ["west", 29, "#663922", "#ebbea5", "#415b70", "long"],
+    m_intl_white_chris: ["west", 30, "#493226", "#e2b89b", "#6b8c9e", ""],
+    m_intl_white_muslim: ["west", 33, "#2c241e", "#c69b7b", "#616451", ""],
+    m_intl_wm_blonde_sporty: ["west", 28, "#a1835e", "#e6b99a", "#505458", ""],
+    m_intl_wm_brunette_suit: ["west", 36, "#342922", "#d8a888", "#3e5066", ""],
+    m_intl_wm_senior_warm: ["west", 57, "#ada7a0", "#ddb498", "#715745", ""],
+    f_intl_black_muslim: ["africa", 29, "#2f405a", "#936448", "#7e7363", "scarf"],
+    f_intl_black_sec: ["africa", 25, "#25211c", "#855137", "#98533a", ""],
+    f_intl_black_twists: ["africa", 36, "#31251f", "#986244", "#576247", "long"],
+    f_intl_black_ochre: ["africa", 41, "#9b6c32", "#815139", "#5e6449", "scarf"],
+    m_intl_black_chris: ["africa", 32, "#2c2420", "#845136", "#566f7e", ""],
+    m_intl_black_muslim: ["africa", 28, "#2d251e", "#966246", "#935642", ""],
+    f_intl_jp_haruka: ["jp", 26, "#342924", "#e3b89d", "#607885", "long"],
+    f_intl_jp_misaki: ["jp", 35, "#382a23", "#e6bca4", "#c9b895", "long"],
+    f_intl_jp_kaori: ["jp", 43, "#34302a", "#d9ae94", "#446353", ""],
+    f_intl_kr_jimin: ["kr", 27, "#302521", "#e8bda7", "#a7797f", "long"],
+    f_intl_kr_soyeon: ["kr", 33, "#352923", "#e7bca2", "#52505a", "bun"],
+    f_intl_kr_eunhee: ["kr", 44, "#3a2c26", "#d9ad93", "#3f4e6b", "long"],
+    f_intl_sea_nora: ["sea", 28, "#684457", "#b78763", "#bdb097", "scarf"],
+    f_intl_sea_thuha: ["sea", 34, "#3c2c24", "#c99875", "#9a795c", "long"],
+    f_intl_sea_nida: ["sea", 41, "#3b2d26", "#b88864", "#486969", "long"],
+    m_intl_jp_kenta: ["jp", 30, "#3c312b", "#d1a589", "#536e81", ""],
+    m_intl_kr_minjun: ["kr", 29, "#302622", "#d7a98b", "#485e52", ""],
+    m_intl_sea_arun: ["sea", 31, "#322720", "#b78964", "#a27455", ""],
+  };
+  for (const id of Object.keys(INTL_PHOTOS)) TEMPLATE_FILES[id] = `assets/portraits/intl-photo/${id}.webp`;
+  const LEGACY_INTL_FILES = new Set(["f_intl_black_muslim", "f_intl_black_sec", "f_intl_jp_haruka", "f_intl_kr_jimin", "f_intl_sea_nora", "f_intl_wf_blonde_chic", "f_intl_wf_brunette_office", "f_intl_wf_redhead_artsy", "f_intl_white_chris", "f_intl_white_sec", "m_intl_black_chris", "m_intl_black_muslim", "m_intl_jp_kenta", "m_intl_kr_minjun", "m_intl_sea_arun", "m_intl_white_chris", "m_intl_white_muslim", "m_intl_wm_blonde_sporty", "m_intl_wm_brunette_suit", "m_intl_wm_senior_warm"]);
+
   // 部分母版自带原生眼镜，避免重复叠加镜框
   const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_artist_glasses', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty', 'm_intl_wm_senior_warm']);
 
   // 29套写实母版精确眼部锚点标定（基于 360x480 规范画布，彻底解决眼镜上下/左右偏移与比例失调）
   const TEMPLATE_EYE_CALIBRATION = {
+    f_intl_white_chris: { cx: 180, eyeY: 217, eyeSpan: 90 },
+    f_intl_white_sec: { cx: 192, eyeY: 211, eyeSpan: 90 },
+    f_intl_wf_blonde_chic: { cx: 176, eyeY: 218, eyeSpan: 98 },
+    f_intl_wf_brunette_office: { cx: 192, eyeY: 218, eyeSpan: 90 },
+    f_intl_wf_redhead_artsy: { cx: 176, eyeY: 218, eyeSpan: 94 },
+    f_intl_wf_silver_bob: { cx: 176, eyeY: 229, eyeSpan: 86 },
+    f_intl_wf_chestnut: { cx: 184, eyeY: 227, eyeSpan: 90 },
+    m_intl_white_chris: { cx: 176, eyeY: 222, eyeSpan: 90 },
+    m_intl_white_muslim: { cx: 172, eyeY: 229, eyeSpan: 90 },
+    m_intl_wm_blonde_sporty: { cx: 188, eyeY: 226, eyeSpan: 90 },
+    m_intl_wm_brunette_suit: { cx: 176, eyeY: 219, eyeSpan: 90 },
+    m_intl_wm_senior_warm: { cx: 180, eyeY: 237, eyeSpan: 94 },
+    f_intl_black_muslim: { cx: 184, eyeY: 179, eyeSpan: 76 },
+    f_intl_black_sec: { cx: 180, eyeY: 189, eyeSpan: 79 },
+    f_intl_black_twists: { cx: 184, eyeY: 179, eyeSpan: 79 },
+    f_intl_black_ochre: { cx: 187, eyeY: 169, eyeSpan: 83 },
+    m_intl_black_chris: { cx: 187, eyeY: 180, eyeSpan: 83 },
+    m_intl_black_muslim: { cx: 180, eyeY: 174, eyeSpan: 83 },
+    f_intl_jp_haruka: { cx: 180, eyeY: 206, eyeSpan: 82 },
+    f_intl_jp_misaki: { cx: 180, eyeY: 213, eyeSpan: 90 },
+    f_intl_jp_kaori: { cx: 184, eyeY: 206, eyeSpan: 90 },
+    f_intl_kr_jimin: { cx: 184, eyeY: 223, eyeSpan: 90 },
+    f_intl_kr_soyeon: { cx: 192, eyeY: 218, eyeSpan: 86 },
+    f_intl_kr_eunhee: { cx: 180, eyeY: 207, eyeSpan: 90 },
+    f_intl_sea_nora: { cx: 180, eyeY: 216, eyeSpan: 90 },
+    f_intl_sea_thuha: { cx: 184, eyeY: 218, eyeSpan: 90 },
+    f_intl_sea_nida: { cx: 176, eyeY: 218, eyeSpan: 94 },
+    m_intl_jp_kenta: { cx: 184, eyeY: 231, eyeSpan: 90 },
+    m_intl_kr_minjun: { cx: 184, eyeY: 223, eyeSpan: 98 },
+    m_intl_sea_arun: { cx: 180, eyeY: 231, eyeSpan: 94 },
     f_artist_gentle:   { cx: 180, eyeY: 158, eyeSpan: 52 },
     f_auntie_market:   { cx: 176, eyeY: 141, eyeSpan: 48 },
     f_career_thirty:   { cx: 184, eyeY: 145, eyeSpan: 52 },
@@ -95,26 +137,6 @@
     f_sport_youth:     { cx: 180, eyeY: 149, eyeSpan: 50 },
     f_summer_breeze:   { cx: 177, eyeY: 160, eyeSpan: 54 },
     f_summer_chic:     { cx: 171, eyeY: 135, eyeSpan: 48 },
-    f_intl_white_chris:   { cx: 175, eyeY: 136, eyeSpan: 48 },
-    f_intl_black_muslim:  { cx: 175, eyeY: 136, eyeSpan: 48 },
-    f_intl_black_sec:     { cx: 175, eyeY: 136, eyeSpan: 48 },
-    f_intl_white_sec:     { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_white_chris:   { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_black_chris:   { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_black_muslim:  { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_white_muslim:  { cx: 175, eyeY: 136, eyeSpan: 48 },
-    f_intl_wf_blonde_chic:     { cx: 175, eyeY: 136, eyeSpan: 48 },
-    f_intl_wf_brunette_office: { cx: 175, eyeY: 136, eyeSpan: 48 },
-    f_intl_wf_redhead_artsy:   { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_wm_blonde_sporty:   { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_wm_brunette_suit:   { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_wm_senior_warm:     { cx: 175, eyeY: 136, eyeSpan: 48 },
-    f_intl_jp_haruka:          { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_jp_kenta:           { cx: 175, eyeY: 136, eyeSpan: 48 },
-    f_intl_kr_jimin:           { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_kr_minjun:          { cx: 175, eyeY: 136, eyeSpan: 48 },
-    f_intl_sea_nora:           { cx: 175, eyeY: 136, eyeSpan: 48 },
-    m_intl_sea_arun:           { cx: 175, eyeY: 136, eyeSpan: 48 },
 
     f_sweet_baker:     { cx: 177, eyeY: 160, eyeSpan: 54 },
     f_teen_fresh:      { cx: 182, eyeY: 160, eyeSpan: 54 },
@@ -164,6 +186,7 @@
 
   const processedTemplates = {}; // key -> { width, height, rgba, bgMask, anchors }
   const compositeCache = new Map();
+  const avatarImages = new Map();
   let isPreloaded = false;
 
   function hashSeed(str) {
@@ -224,7 +247,7 @@
   }
 
   // 对加载后的母版执行一次性边缘漫水抠像 + 人体五官/发际/领口坐标自动测算
-  function analyzeAndKeyTemplate(img) {
+  function analyzeAndKeyTemplate(img, key) {
     const can = document.createElement('canvas');
     can.width = CW;
     can.height = CH;
@@ -314,7 +337,7 @@
 
     const cal = TEMPLATE_EYE_CALIBRATION[key];
     const faceCX = cal ? cal.cx : (skinCount > 80 ? Math.round(skinSumX / skinCount) : Math.round(CW * 0.5));
-    const faceCY = skinCount > 80 ? Math.round(skinSumY / skinCount) : Math.round(CH * 0.29);
+    const faceCY = INTL_PHOTOS[key] ? cal.eyeY + 19 : skinCount > 80 ? Math.round(skinSumY / skinCount) : Math.round(CH * 0.29);
     const eyeY = cal ? cal.eyeY : Math.round(headTopY + (faceCY - headTopY) * 0.86);
     const eyeSpan = cal ? cal.eyeSpan : 48;
     const earY = eyeY + 14;
@@ -373,75 +396,32 @@
 
   // 角色 -> 写实母版 + 服装色盘 + 配饰映射
 
+  function getInternationalPool(char) {
+    if (!char || !char.isForeign) return [];
+    const reqPrefix = String(char.gender || '').toUpperCase() === 'F' ? 'f_' : 'm_';
+    const group = char.ethnicityTag === '黑人' ? 'africa'
+      : char.ethnicityTag === '东亚' ? (char.nationality === '日本' ? 'jp' : (char.nationality === '韩国' ? 'kr' : 'eastAsia'))
+      : char.ethnicityTag === '东南亚' ? 'sea' : 'west';
+    return Object.keys(INTL_PHOTOS).filter(id => {
+      if (!id.startsWith(reqPrefix)) return false;
+      const [region, , , , , hair] = INTL_PHOTOS[id];
+      return (region === group || (group === 'eastAsia' && (region === 'jp' || region === 'kr')))
+        && (hair !== 'scarf' || char.faith === '穆斯林');
+    });
+  }
+
   function pickInternationalTemplate(char, opts = {}) {
-    if (!char || !(char.isForeign || char.ethnicityTag === '白人' || char.ethnicityTag === '黑人' || char.ethnicityTag === '东亚' || char.ethnicityTag === '东南亚')) return null;
-    const isF = String(char.gender || '').toUpperCase() === 'F';
-    const ethTag = char.ethnicityTag || '';
-    const isBlack = ethTag === '黑人';
-    const isEA = ethTag === '东亚';
-    const isSEA = ethTag === '东南亚';
-    const isMuslim = char.faith === '穆斯林';
-    const isChris = char.faith === '基督教';
+    let pool = getInternationalPool(char);
+    if (!pool.length) return null;
     const pref = char.preferredTemplateId;
-    if (!opts.force && pref && TEMPLATE_FILES[pref]) {
-      const genderOk = (isF && pref.startsWith('f_intl_')) || (!isF && pref.startsWith('m_intl_'));
-      const ethOk = isBlack ? pref.includes('_black_')
-        : isEA ? (pref.includes('_jp_') || pref.includes('_kr_'))
-        : isSEA ? pref.includes('_sea_')
-        : (pref.includes('_white_') || pref.includes('_wf_') || pref.includes('_wm_'));
-      if (genderOk && ethOk) return pref;
-    }
-    if (isBlack) {
-      if (isF) return isMuslim ? 'f_intl_black_muslim' : 'f_intl_black_sec';
-      return isMuslim ? 'm_intl_black_muslim' : 'm_intl_black_chris';
-    }
-    if (isEA) {
-      const nat = String(char.nationality || '');
-      const seedEA = hashSeed(char.id || char.name || 'intl_ea');
-      if (nat === '日本') return isF ? 'f_intl_jp_haruka' : 'm_intl_jp_kenta';
-      if (nat === '韩国') return isF ? 'f_intl_kr_jimin' : 'm_intl_kr_minjun';
-      const poolEA = isF ? ['f_intl_jp_haruka', 'f_intl_kr_jimin'] : ['m_intl_jp_kenta', 'm_intl_kr_minjun'];
-      if (opts.prevTemplateId && poolEA.length > 1) {
-        const alt = poolEA.filter(k => k !== opts.prevTemplateId);
-        if (alt.length) return alt[seedEA % alt.length];
-      }
-      return poolEA[seedEA % poolEA.length];
-    }
-    if (isSEA) {
-      return isF ? 'f_intl_sea_nora' : 'm_intl_sea_arun';
-    }
-    // 白人扩展立绘池：按颜值档位(low<55 / mid 55-74 / high>=75)与年龄优雅切换，0跨性别/跨族群错配
-    const rawLook = typeof char.lookScore === 'number' && !Number.isNaN(char.lookScore)
-      ? char.lookScore
-      : ({ 1: 42, 2: 62, 3: 78, 4: 92 }[char.appTier || 2] || 62);
-    const sc = Math.max(0, Math.min(100, rawLook));
-    const bucket = sc >= 75 ? 'high' : (sc >= 55 ? 'mid' : 'low');
-    const age = Number(char.age || 28);
-    const seed = hashSeed(char.id || char.name || 'intl_white');
-    let pool;
-    if (isF) {
-      const poolsF = {
-        low:  ['f_intl_wf_redhead_artsy', 'f_intl_white_sec'],
-        mid:  ['f_intl_wf_brunette_office', 'f_intl_white_chris', 'f_intl_wf_redhead_artsy'],
-        high: ['f_intl_wf_blonde_chic', 'f_intl_wf_brunette_office', 'f_intl_white_chris']
-      };
-      pool = poolsF[bucket];
-    } else {
-      const poolsM = {
-        low:  age >= 44 ? ['m_intl_wm_senior_warm', 'm_intl_white_muslim'] : ['m_intl_white_muslim', 'm_intl_wm_senior_warm'],
-        mid:  age >= 46 ? ['m_intl_wm_senior_warm', 'm_intl_white_chris', 'm_intl_white_muslim']
-                        : (isMuslim ? ['m_intl_white_muslim', 'm_intl_wm_blonde_sporty', 'm_intl_white_chris']
-                                    : ['m_intl_wm_blonde_sporty', 'm_intl_white_chris', 'm_intl_white_muslim']),
-        high: ['m_intl_wm_brunette_suit', 'm_intl_wm_blonde_sporty', 'm_intl_white_chris']
-      };
-      pool = poolsM[bucket];
-    }
-    pool = pool.filter(k => TEMPLATE_FILES[k]);
-    if (opts.prevTemplateId && pool.length > 1) {
-      const alt = pool.filter(k => k !== opts.prevTemplateId);
-      if (alt.length) pool = alt;
-    }
-    return pool[(seed + Math.floor(sc / 10)) % pool.length];
+    if (pool.includes(pref) && (!opts.force || pref !== opts.prevTemplateId)) return pref;
+    if (pool.length > 1) pool = pool.filter(id => id !== opts.prevTemplateId);
+    const age = Number(char.age) || 30;
+    const target = char.useYoungPortrait ? Math.min(age, 34) : age;
+    const distance = id => Math.abs(INTL_PHOTOS[id][1] - target);
+    const nearest = Math.min(...pool.map(distance));
+    const nearAge = pool.filter(id => distance(id) <= nearest + 9);
+    return nearAge[hashSeed(char.id || char.name) % nearAge.length];
   }
 
   function resolveLook(char, opts = {}) {
@@ -453,22 +433,23 @@
       char.look._v2Resolved &&
       char.look.templateId &&
       TEMPLATE_FILES[char.look.templateId] &&
-      char.look.templateId.startsWith(reqPrefix)
+      char.look.templateId.startsWith(reqPrefix) &&
+      (char.isForeign ? getInternationalPool(char).includes(char.look.templateId) : !INTL_PHOTOS[char.look.templateId])
     ) {
       return char.look;
     }
     const intlTpl = pickInternationalTemplate(char, opts);
     if (intlTpl && TEMPLATE_FILES[intlTpl]) {
       const baseIntl = char.look ? Object.assign({}, char.look) : {};
-      const lookNum = Number(char.lookScore != null ? char.lookScore : ((char.appTier || 2) * 24 + 22));
       baseIntl.templateId = intlTpl;
       baseIntl._v2Resolved = true;
-      baseIntl.wardrobeIdx = lookNum >= 82 ? 3 : (lookNum >= 65 ? 2 : 1);
+      // 不让旧插画的默认调色覆盖照片原有的服饰与肤色。
+      delete baseIntl.wardrobeIdx;
       char.look = baseIntl;
       return char.look;
     }
     const base = char.look ? Object.assign({}, char.look) : {};
-    if (base.templateId && (!TEMPLATE_FILES[base.templateId] || !base.templateId.startsWith(reqPrefix))) {
+    if (base.templateId && (!TEMPLATE_FILES[base.templateId] || !base.templateId.startsWith(reqPrefix) || INTL_PHOTOS[base.templateId])) {
       delete base.templateId;
     }
     const age = char.age || 27;
@@ -1101,7 +1082,10 @@
   function buildCompositeDataURL(char, mood, isAvatar) {
     const look = resolveLook(char);
     const tpl = processedTemplates[look.templateId];
-    if (!tpl) return null;
+    if (!tpl) {
+      if (INTL_PHOTOS[look.templateId]) loadPhoto(look.templateId);
+      return null;
+    }
 
     const cacheKey = [
       char.id || char.name,
@@ -1126,7 +1110,7 @@
     const outImg = fctx.createImageData(CW, CH);
     const src = tpl.rgba;
     const dst = outImg.data;
-    const palette = WARDROBE_PALETTES[look.wardrobeIdx || 0];
+    const palette = INTL_PHOTOS[look.templateId] ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0];
     const garmentStartY = Math.max(Math.round(CH * 0.49), tpl.anchors.collarY - 8);
 
     for (let y = 0; y < CH; y++) {
@@ -1218,35 +1202,68 @@
     return url;
   }
 
-  // 预加载全部 14 套写实母版并在就绪后无感刷新在场立绘
-  function preloadAllTemplates() {
-    const entries = Object.entries(TEMPLATE_FILES);
-    let remaining = entries.length;
+  // 本地旧母版维持预加载。国际照片按需加载，避免没进入国际街的玩家也下载全套。
+  const requestedPhotos = new Set();
+  const missingPhotos = new Set();
+  let photoRenderQueued = false;
 
-    entries.forEach(([key, src]) => {
-      const img = new Image();
-      img.decoding = 'async';
-      img.onload = () => {
-        processedTemplates[key] = analyzeAndKeyTemplate(img);
-        remaining--;
-        if (remaining <= 0) {
-          isPreloaded = true;
-          if (window.GameUI && typeof window.GameUI.renderAll === 'function') {
-            window.GameUI.renderAll();
-          }
-          if (window.GameUI && window.GameUI.activeEncounter) {
-            window.GameUI.openEncounter(window.GameUI.activeEncounter);
-          }
-        }
-      };
-      img.onerror = () => {
-        remaining--;
-      };
-      img.src = src;
+  function refreshPortraitViews() {
+    const ui = window.GameUI;
+    if (!ui) return;
+    if (typeof ui.renderAll === 'function') ui.renderAll();
+    if (ui.activeEncounter) ui.openEncounter(ui.activeEncounter);
+  }
+
+  function loadPhoto(key) {
+    if (requestedPhotos.has(key)) return;
+    requestedPhotos.add(key);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      processedTemplates[key] = analyzeAndKeyTemplate(img, key);
+      queuePhotoRender();
+    };
+    img.onerror = () => {
+      missingPhotos.add(key);
+      queuePhotoRender();
+    };
+    img.src = TEMPLATE_FILES[key];
+  }
+
+  function queuePhotoRender() {
+    if (photoRenderQueued) return;
+    photoRenderQueued = true;
+    requestAnimationFrame(() => {
+      photoRenderQueued = false;
+      refreshPortraitViews();
     });
   }
 
-  preloadAllTemplates();
+  function preloadLocalTemplates() {
+    const entries = Object.entries(TEMPLATE_FILES).filter(([key]) => !INTL_PHOTOS[key]);
+    let remaining = entries.length;
+    function settled() {
+      if (--remaining === 0) {
+        isPreloaded = true;
+        refreshPortraitViews();
+      }
+    }
+    for (const [key, src] of entries) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        try {
+          processedTemplates[key] = analyzeAndKeyTemplate(img, key);
+        } finally {
+          settled();
+        }
+      };
+      img.onerror = settled;
+      img.src = src;
+    }
+  }
+
+  preloadLocalTemplates();
 
   // 对外统一接口：输出高清写实立绘 <img> 标签（首帧未解码完时先直接展示母版原图，零闪烁零卡通感）
   function renderPortraitSVG(char, options) {
@@ -1256,7 +1273,11 @@
     const look = resolveLook(char);
     const composited = buildCompositeDataURL(char, mood, isAvatar);
     const isF = String(char.gender || '').toUpperCase() === 'F';
-    const rawSrc = TEMPLATE_FILES[look.templateId] || (isF ? TEMPLATE_FILES.f_gentle_nurse : TEMPLATE_FILES.m_honest_tech);
+    const fallback = isF ? TEMPLATE_FILES.f_gentle_nurse : TEMPLATE_FILES.m_honest_tech;
+    let rawSrc = TEMPLATE_FILES[look.templateId] || fallback;
+    if (missingPhotos.has(look.templateId)) {
+      rawSrc = LEGACY_INTL_FILES.has(look.templateId) ? `assets/portraits/${look.templateId}.jpg` : fallback;
+    }
     const src = composited || rawSrc;
 
     const effLookScore = (typeof char.lookScore === 'number' && !Number.isNaN(char.lookScore))
@@ -1276,18 +1297,20 @@
   function getAvatarCanvasImage(char) {
     const url = buildCompositeDataURL(char, 'calm', true);
     if (!url) return null;
-    if (!compositeCache.has('IMG_' + url.slice(-32))) {
+    if (!avatarImages.has(url)) {
       const im = new Image();
       im.src = url;
-      compositeCache.set('IMG_' + url.slice(-32), im);
+      if (avatarImages.size >= 80) avatarImages.delete(avatarImages.keys().next().value);
+      avatarImages.set(url, im);
     }
-    return compositeCache.get('IMG_' + url.slice(-32));
+    return avatarImages.get(url);
   }
 
   // 同步输出 32-bit 高清像素小人配色特征（与写实立绘衣着颜色完全对应）
   function getPixelSpriteSpec(char) {
     const look = resolveLook(char);
-    const pal = WARDROBE_PALETTES[look.wardrobeIdx || 0];
+    const photo = INTL_PHOTOS[look.templateId];
+    const pal = photo ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0];
 
     const defaultTemplateOutfit = {
       f_refined_snob: '#ece2d2',
@@ -1322,25 +1345,27 @@
 
     return {
       isFemale: char.gender === 'F',
-      skin: char.gender === 'F' ? '#f8decb' : '#eec7ab',
-      hair: isElder ? '#b4b2ae' : (isSenior ? '#6a6866' : (char.gender === 'F' ? '#33221c' : '#221d1b')),
-      longHair: ['f_teen_fresh', 'f_refined_snob', 'f_gentle_nurse', 'f_sweet_baker'].includes(look.templateId),
-      bunHair: ['f_cool_teacher', 'f_career_thirty', 'f_senior_warm', 'f_elder_sixty'].includes(look.templateId),
-      top: pal ? pal.spriteHex : (defaultTemplateOutfit[look.templateId] || '#3a5a78'),
+      skin: photo ? photo[3] : (char.gender === 'F' ? '#f8decb' : '#eec7ab'),
+      hair: photo ? photo[2] : (isElder ? '#b4b2ae' : (isSenior ? '#6a6866' : (char.gender === 'F' ? '#33221c' : '#221d1b'))),
+      longHair: photo ? (photo[5] === 'long' || photo[5] === 'scarf') : ['f_teen_fresh', 'f_refined_snob', 'f_gentle_nurse', 'f_sweet_baker'].includes(look.templateId),
+      bunHair: photo ? photo[5] === 'bun' : ['f_cool_teacher', 'f_career_thirty', 'f_senior_warm', 'f_elder_sixty'].includes(look.templateId),
+      top: photo ? photo[4] : (pal ? pal.spriteHex : (defaultTemplateOutfit[look.templateId] || '#3a5a78')),
       inner: char.gender === 'F' ? '#faf5ee' : '#e8edf2',
       bottom: char.gender === 'F' ? '#3f3640' : '#28303b',
       hasGlasses: look.acc === 'glasses_gold' || look.acc === 'glasses_black' || NATIVE_GLASSES_TEMPLATES.has(look.templateId)
     };
   }
 
-  function getTemplatesByGender(gender) {
+  function getTemplatesByGender(gender, char) {
+    if (char && char.isForeign) return getInternationalPool(char);
     const reqPrefix = String(gender || '').toUpperCase() === 'F' ? 'f_' : 'm_';
-    return Object.keys(TEMPLATE_FILES).filter(k => k.startsWith(reqPrefix));
+    return Object.keys(TEMPLATE_FILES).filter(k => k.startsWith(reqPrefix) && !INTL_PHOTOS[k]);
   }
 
   function clearCacheForCharacter(charId) {
     if (!charId) {
       compositeCache.clear();
+      avatarImages.clear();
       return;
     }
     const prefix = String(charId) + '|';
@@ -1355,7 +1380,8 @@
     const reqPrefix = isF ? 'f_' : 'm_';
     const prevLook = char.look ? Object.assign({}, char.look) : {};
     const keepManual = Boolean(prevLook._manualLocked && !opts.ignoreManual);
-    if (keepManual && prevLook.templateId && TEMPLATE_FILES[prevLook.templateId] && prevLook.templateId.startsWith(reqPrefix)) {
+    if (keepManual && prevLook.templateId && TEMPLATE_FILES[prevLook.templateId] && prevLook.templateId.startsWith(reqPrefix) &&
+      (char.isForeign ? getInternationalPool(char).includes(prevLook.templateId) : !INTL_PHOTOS[prevLook.templateId])) {
       // 保留玩家通过形象改造卡手动选定的立绘，但仍随职业同步听诊器等配饰
       const jobStr = String(char.job || '');
       if (jobStr.includes('医') || jobStr.includes('护士')) prevLook.acc = 'stethoscope';
@@ -1381,7 +1407,7 @@
   }
 
   window.PortraitEngine = {
-    clearCache: () => compositeCache.clear(),
+    clearCache: () => clearCacheForCharacter(),
     clearCacheForCharacter,
     refreshLookForAttributes,
     resolveLook,

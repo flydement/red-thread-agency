@@ -574,9 +574,9 @@
     generateRandomCharacter(sceneId, opts = {}) {
       const cfg = window.GAME_CONFIG;
       // 优先从手写角色池抽取对应场景尚未登场的特色NPC
-      if (!opts.forceRandom) {
+      if (!opts.forceRandom && !opts.forceInternational) {
         const hand = cfg.HANDCRAFTED_CHARACTERS.find(
-          c => !c.starter && !this.state.usedHandcraftedIds.includes(c.id) && (!sceneId || c.scenePool === sceneId)
+          c => !c.starter && (!opts.gender || c.gender === opts.gender) && !this.state.usedHandcraftedIds.includes(c.id) && (!sceneId || c.scenePool === sceneId)
         );
         if (hand) {
           this.state.usedHandcraftedIds.push(hand.id);
@@ -628,6 +628,7 @@
             const fRatio = fCount / total;
             femaleProb = clamp(0.50 - (fRatio - 0.50) * 1.15, 0.15, 0.85);
           }
+          if (sceneId === 'intl_district') femaleProb = clamp(femaleProb + 0.12, 0.15, 0.85);
           gender = Math.random() < femaleProb ? 'F' : 'M';
         }
       }
@@ -4446,7 +4447,7 @@
         }
       } else if (propId === 'prop_portrait_makeover') {
         const allTpls = (window.PortraitEngine && window.PortraitEngine.getTemplatesByGender)
-          ? window.PortraitEngine.getTemplatesByGender(ch.gender)
+          ? window.PortraitEngine.getTemplatesByGender(ch.gender, ch)
           : [];
         const age = ch.age || 28;
         let pool = allTpls.filter((tpl) => {
