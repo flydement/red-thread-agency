@@ -1750,7 +1750,9 @@
     renderRelationshipPerson(person, label, action) {
       const inner=`<span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
         <span class="relationship-identity"><strong>${this.escapeAttr(person.name)}</strong><span class="item-desc">${this.escapeAttr(label)}</span></span>`;
-      return action?`<button type="button" class="relationship-person relationship-profile-link" data-office-profile="${this.escapeAttr(action.id)}" data-office-role="${this.escapeAttr(action.role)}" aria-label="查看${this.escapeAttr(person.name)}的个人资料">${inner}</button>`:
+      const actionAttrs=action?.fromProfile?`data-profile-outside-link="${this.escapeAttr(action.id)}"`:
+        action?`data-office-profile="${this.escapeAttr(action.id)}" data-office-role="${this.escapeAttr(action.role)}"`:'';
+      return action?`<button type="button" class="relationship-person relationship-profile-link" ${actionAttrs} aria-label="查看${this.escapeAttr(person.name)}的个人资料">${inner}</button>`:
         `<span class="relationship-person">${inner}</span>`;
     },
 
@@ -3591,6 +3593,16 @@
       return found;
     },
 
+    resolveLinkedProfile(id) {
+      const eng=window.GameEngine;
+      const t=eng.findCharacterTarget(id);
+      if(!t?.char||t.char.id!==id)return null;
+      const openOpts=t.isMarried?{isMarried:true,marriageId:t.marriage.id,role:t.role}:
+        t.isDating?{isDating:true,datingId:t.dating.id,role:t.role}:
+        t.isFriend?{isFriend:true,friendId:t.friend.id,role:t.role}:{};
+      return {person:t.char,openOpts};
+    },
+
     openCharacterProfileModal(charOrId, opts = {}) {
       const s = window.GameEngine.state;
       const cfg = window.GAME_CONFIG;
@@ -3824,7 +3836,7 @@
               const other=third?c.owner:c.row.person;
               const state=c.row.state==='hidden'?'未曝光':h.deskStatus(c);
               return `<li>
-                ${this.renderRelationshipPerson(other,`${c.owner.name}的第三者`)}
+                ${this.renderRelationshipPerson(other,`${c.owner.name}的第三者`,{id:c.id,fromProfile:true})}
                 <span class="county-tag" data-profile-outside-status>${this.escapeAttr(state)}</span>
                 ${c.row.coerced&&c.row.state==='hidden'?'<span class="item-desc">受压 · 非自愿</span>':''}
                 ${!c.family?'<span class="item-desc">离婚后保留</span>':''}
@@ -3834,7 +3846,12 @@
           </section>`:''}
           ${history.length?`<details open class="outside-child-panel" id="profileRelationshipHistory">
             <summary>关系经历 · ${[...new Set(history.map(entry=>entry.kind==='third'?'第三者':'不忠者'))].join('、')}</summary>
-            ${history.map(entry=>`<p>${entry.kind==='third'?(entry.coerced?'曾在压力下卷入第三方关系':'曾作为第三者'):'曾不忠'} · 当事人：<strong>${this.escapeAttr(entry.otherName||'未登记')}</strong> · 曝光：${this.escapeAttr(entry.date||('第 '+entry.day+' 天'))}</p>`).join('')}
+            ${history.map(entry=>{
+              const name=this.escapeAttr(entry.otherName||'未登记');
+              const linked=entry.otherId&&entry.otherId!==ch.id&&this.resolveLinkedProfile(entry.otherId);
+              const who=linked?`<button type="button" class="btn-subtle btn-xs" data-profile-history-link="${this.escapeAttr(entry.otherId)}" aria-label="查看${name}的个人资料">${name}</button>`:`<strong>${name}</strong>`;
+              return `<p>${entry.kind==='third'?(entry.coerced?'曾在压力下卷入第三方关系':'曾作为第三者'):'曾不忠'} · 当事人：${who} · 曝光：${this.escapeAttr(entry.date||('第 '+entry.day+' 天'))}</p>`;
+            }).join('')}
             <p class="item-desc">与前任列表分开记录，不能删除。</p>
           </details>`:''}
           ${isMarried&&marriedRec&&!window.GameEngine.isMarriageArchived(marriedRec)&&marriedRec.male?.age>=18&&marriedRec.female?.age>=18?`<button type="button" class="btn-subtle btn-xs" id="profileSecretInvite">偷偷邀请第三方</button>`:''}
@@ -4026,17 +4043,28 @@
       const closeBtn = document.getElementById('btnCloseProfile');
       if (closeBtn) closeBtn.addEventListener('click', () => opts.onProfileBack ? opts.onProfileBack() : this.closeModal());
       if(opts.onProfileBack)document.querySelector('.profile-modal-head h2')?.focus({preventScroll:true});
-      document.querySelectorAll('#profileCurrentRelationships [data-current-profile]').forEach(btn=>btn.addEventListener('click',()=>{
-        const id=btn.dataset.currentProfile;
-        const current=this.currentProfileRelationships(ch.id).find(r=>r.person.id===id);
-        if(!current){this.toast('这段关系已更新。','warn');return;}
-        this.openCharacterProfileModal(current.person,{...current.openOpts,profileBackLabel:'返回 '+this.escapeAttr(ch.name)+' 的资料',
-          onProfileBack:()=>{
-            this.openCharacterProfileModal(ch,opts);
-            [...document.querySelectorAll('#profileCurrentRelationships [data-current-profile]')].find(x=>x.dataset.currentProfile===id)?.focus();
-          }
-        });
-      }));
+      const bindLinkedProfiles=(attr,resolve)=>{
+        const selector=`#modalSheet [${attr}]`;
+        document.querySelectorAll(selector).forEach(btn=>btn.addEventListener('click',()=>{
+          const id=btn.getAttribute(attr),target=resolve(id);
+          if(!target){this.toast('这段关系或人物档案已更新。','warn');return;}
+          this.openCharacterProfileModal(target.person,{...target.openOpts,profileBackLabel:'返回 '+this.escapeAttr(ch.name)+' 的资料',
+            onProfileBack:()=>{
+              this.openCharacterProfileModal(ch,opts);
+              [...document.querySelectorAll(selector)].find(el=>el.getAttribute(attr)===id)?.focus();
+            }
+          });
+        }));
+      };
+      bindLinkedProfiles('data-current-profile',id=>this.currentProfileRelationships(ch.id).find(r=>r.person.id===id));
+      bindLinkedProfiles('data-profile-outside-link',id=>{
+        const eng=window.GameEngine,h=window.HouseholdRelations;
+        const c=h.profileOutsideCases(eng,ch.id).find(row=>row.id===id);
+        if(!c)return null;
+        if(c.row.person.id!==ch.id)return {person:c.row.person,openOpts:{outsideStyle:{desk:true,rowId:id}}};
+        return this.resolveLinkedProfile(c.owner.id);
+      });
+      bindLinkedProfiles('data-profile-history-link',id=>this.resolveLinkedProfile(id));
       document.getElementById('profileFamilyGrowth')?.addEventListener('click',()=>this.openFamilyGrowth(marriedRec.id,'',()=>{
         this.openCharacterProfileModal(ch,opts);
         document.getElementById('profileFamilyGrowth')?.focus();

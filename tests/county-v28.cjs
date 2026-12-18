@@ -74,7 +74,7 @@ const formal='red_thread_agency_save_v1',practice='red_thread_agency_practice_v1
   },{formal,practice});
   assert.equal(cases.formal,original);
   assert.equal(JSON.parse(cases.test).saveMode,'practice');
-  assert.equal(cases.stories,12);assert.equal(cases.adult,22);
+  assert.equal(cases.stories,12);assert.equal(cases.adult,23);
   await page.reload();
   await page.locator('#rtSaveMode').waitFor();
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),formal),original);
