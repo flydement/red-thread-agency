@@ -6,7 +6,12 @@
     { id:'tea', name:'茶室慢聊局', icon:'🍵', scene:'teahouse', cost:180, rate:44, capacity:10, perk:'维系会员', desc:'按话题分桌。活动结束后，在库单身会员耐心上升。' },
     { id:'park', name:'江边散步会', icon:'🌿', scene:'park', cost:110, rate:27, capacity:14, outdoor:true, perk:'增加上门客', desc:'开销最小，晴天容纳人数多；下雨会显著减员。' },
     { id:'salon', name:'国际街双语书友会', icon:'📚', scene:'intl_district', cost:330, rate:63, capacity:12, perk:'结识国际嘉宾', desc:'提前准备双语话题，熟悉街区或擅长策划时更容易坐满。' },
-    { id:'craft', name:'老街双人手作课', icon:'🧵', scene:'old_town_lane', cost:260, rate:61, capacity:8, perk:'锻炼本领', desc:'小班名额少，但办成后会积累策划经验与口碑。' }
+    { id:'craft', name:'老街双人手作课', icon:'🧵', scene:'old_town_lane', cost:260, rate:61, capacity:8, perk:'锻炼本领', desc:'小班名额少，但办成后会积累策划经验与口碑。' },
+    { id:'market', name:'东门早茶拼桌', icon:'🥟', scene:'market', cost:155, rate:36, capacity:12, outdoor:true,
+      perk:'熟悉菜市场', desc:'菜市场摊主帮忙找话题。到场 5 人后，菜市场熟悉度 +9。' },
+    { id:'swap', name:'创意园旧物交换', icon:'🎨', scene:'creative_park', cost:285, rate:55, capacity:11,
+      perk:'练习识人', desc:'让来客用一件旧物打开话题。到场 5 人后，眼力 +2。' }
+
   ];
   const pricing = {
     access:{name:'公益友好价',ratio:.68,turnout:2},
@@ -58,9 +63,22 @@
     T('affair','藏不住的婚外情','一方承认自己曾在婚姻外发展另一段亲密关系。伴侣不愿在街坊面前被逼着原谅，也不想把孩子卷进来。',[C('中止婚外关系，再决定是否修复','事实被当面说清；安排之后再谈，没人需要当场原谅。',{bond:-8,compat:2,status:'坦白并评估修复'}),C('先分居冷静，分开对账','两人停止混用账目，按约定沟通必要事务。',{bond:-15,compat:-2,status:'分居协商'})],{family:true,married:true,crisis:true}),
     T('affair_follow','坦白之后的第二次见面','之前坦白的婚外关系仍然让人难以信任。有人想复合，另一方觉得需要时间证明。',[C('约定不翻手机，以行为重建信任','安排稳定的沟通时段，不把查手机当作承诺。',{bond:5,compat:3,status:'观察修复中'}),C('确认分居安排，不承诺复合','双方先处理住处和日常开销，不再让家人施压。',{bond:-3,compat:1,status:'继续分居'})],{family:true,married:true,after:'affair'}),
     T('parentage','一份没有血缘的亲子报告','事先同意的检测确认：这个孩子与丈夫没有生物学父子关系。报告没给任何人替家庭作决定的权力，孩子也不该背负成年人隐瞒的后果。',[C('维持照护，成人另谈事实','孩子的作息和接送不变；两名成年人在私下厘清时间线，并商量什么时候和孩子谈。',{bond:-7,compat:2,care:'维持原照护，成人私下商谈'}),C('成人先分开住，固定孩子的日程','两人先约定照护和费用，确认熟悉的大人仍然负责接送。',{bond:-13,compat:0,care:'成年人分居，孩子日程与照护固定'})],{family:true,married:true,children:true}),
-    T('care_follow','孩子只想知道谁来接','成年人还没谈拢亲密关系，孩子只问：「星期四谁来接我？」他们明白照护承诺不能跟着争吵变。',[C('定一份两周照护表','把接送、临时情况和孩子能找谁写清楚，再约成人谈话。',{bond:3,compat:4,care:'按两周照护表执行'}),C('由熟悉的照护人维持日常','先把作息、课业和既定承诺稳住，不要求孩子站队。',{bond:2,compat:2,care:'熟悉照护人维持日常'})],{family:true,married:true,children:true,after:'parentage'})
+    T('care_follow','孩子只想知道谁来接','成年人还没谈拢亲密关系，孩子只问：「星期四谁来接我？」他们明白照护承诺不能跟着争吵变。',[C('定一份两周照护表','把接送、临时情况和孩子能找谁写清楚，再约成人谈话。',{bond:3,compat:4,care:'按两周照护表执行'}),C('由熟悉的照护人维持日常','先把作息、课业和既定承诺稳住，不要求孩子站队。',{bond:2,compat:2,care:'熟悉照护人维持日常'})],{family:true,married:true,children:true,after:'parentage'}),
+    T('intimacy_mismatch','性生活步调不合','同居几个月后，一人希望性生活更频繁，另一人觉得自己每次说累了都像在交差。两个人都想把话说清楚。',[C('约好开口方式，不定频次指标','约会不是任务。可以提议，也可以毫无负担地说不。',{bond:4,compat:5,trust:3,agreement:'不把性生活当指标；每次都可以自由提议或拒绝。'}),C('先暂停几天，保留拥抱和陪伴','他们把亲密和必须发生什么分开，又重新找回愿意靠近的感觉。',{bond:2,compat:4,agreement:'先暂停性生活，保留双方都愿意的陪伴。'})],{min:60,topic:'intimacy'}),
+    T('withdraw_consent','刚才愿意，现在想停','两位成年人原本都有意亲近，一人突然觉得不自在，说想停一停。另一人意识到刚才的「可以」不能替代现在的同意。',[C('立刻停下，问需要空间还是陪伴','没有追问理由，也没有把停止理解成拒绝这段关系。',{bond:4,trust:5,agreement:'任一方说停就停，不需要解释。'}),C('各自休息，明天清醒地聊','他们没继续当晚的话题，约好在不紧张的时候再说。',{bond:2,compat:2,agreement:'出现不适就暂停，另约安静的谈话时间。'})],{min:63,topic:'intimacy'}),
+    T('overnight_privacy','留宿之后的边界','彼此已经亲密过，但一个人习惯独自醒来，另一个人把同床到天亮看成被在乎的证明。谁也不想因为这件事被指责。',[C('把过夜、独处和承诺分开谈','想睡在一起时开口邀请，想独处时提前说明，这两件事都不代表爱得多或少。',{bond:4,compat:4,agreement:'过夜和同床需要当晚确认，不自动变成承诺。'}),C('分房试一周，早上一起吃饭','他们给这个安排留了退出的空间，也给了彼此稳定的见面时间。',{bond:2,trust:3,agreement:'试行分房，可随时调整；早晨照常一起吃饭。'})],{min:67,topic:'intimacy'}),
+    T('long_dry_spell','好久没有亲密接触','一对夫妻为工作、孩子和家务奔波，好久没谈性生活。有人感到孤单，有人则害怕开口就要给出决定。',[C('先谈累在哪里，再谈想怎样亲近','两人先重新分配家务，留出相处的时间，不许诺一个必须实现的结果。',{bond:4,compat:5,agreement:'先调节家务和休息，再由双方决定亲密节奏。'}),C('同意暂时不推进，约下次谈话','这不是无限期回避；他们当场写下下次愿意一起聊的日子。',{bond:2,trust:3,agreement:'本周不施压，下次谈话重新确认。'})],{min:55,married:true,topic:'intimacy'}),
+    T('phone_passcode','密码是不是爱你的证明','争吵后，一人想用交换手机密码证明彼此没秘密。另一人说自己还有朋友的私信和未分享的日记。',[C('不查设备，直接问让人不安的事','双方把「担心被背叛」和「有权看所有消息」区分开。',{bond:3,trust:5,agreement:'不要求交密码或查私信；担心时主动对话。'}),C('只共享共同事务的联系方式','账单和紧急联络有单独渠道，私人消息仍归各自。',{bond:2,compat:4,agreement:'只共享紧急联络和共同账单，不共享私人设备。'})],{min:52,topic:'privacy'}),
+    T('private_story','聚会上的卧室玩笑','一人在朋友聚会上把两人私生活的细节当笑话讲。伴侣没当场拆台，回家后才直说这让自己很不舒服。',[C('私下道歉，并请在场朋友不要转述','说话的人不以「只是开玩笑」开脱，也不把伴侣的感受再讲给别人。',{bond:3,trust:5,agreement:'私生活不拿来做公开谈资，分享前逐次询问。'}),C('停止同类玩笑，列出哪些话题不公开','对方可以不解释原因；双方已约好以后先征求同意。',{bond:2,compat:3,agreement:'朋友面前不讨论亲密细节；拒绝分享不必解释。'})],{min:55,topic:'privacy'}),
+    T('open_boundary','只想谈谈开放关系','一方提出想讨论是否能接受开放关系，另一方把排他性看作重要承诺。两人的意见不一样，也都不该被逼着同意。',[C('不更改现有承诺，把分歧说清','讨论不是同意。双方愿意继续谈，但在有共同决定前不改变约定。',{bond:3,compat:4,agreement:'现有排他约定继续有效；变更需双方明确同意。'}),C('允许彼此不同，重新评估关系','两人没有假装点头，也没有把不合适当作谁更坏。',{bond:-2,trust:3,agreement:'暂不改变关系约定，冷静后评估能否继续。'})],{min:65,topic:'ethics'}),
+    T('ex_contact','与前任见面要不要说','一方为了归还旧物要见前任。现任不介意见面本身，更在意事后才知道，觉得自己被当作无关的人。',[C('提前告知必要事实，不交出聊天记录','关系约定从「瞒着」改成「说清楚」，透明不是交出所有隐私。',{bond:3,trust:4,agreement:'会影响关系的重要会面提前说明，尊重第三方隐私。'}),C('约在公共场所，处理完旧物就结束','旧物归还，但两位伴侣仍把过去的顾虑说了一遍。',{bond:2,compat:3,agreement:'一次性处理旧物；边界和顾虑由双方事先谈清。'})],{min:60,topic:'ethics'}),
+    T('favor_debt','我为你付钱，你该答应吗','家里一笔开销由一方先垫，吵架时却被拿来暗示对方应该在私生活上更配合。听到这句话，另一人明确拒绝交换。',[C('把欠款和亲密分开，重新谈还款','两人把钱的事写清，撤回带条件的要求，不用亲密换人情。',{bond:-3,trust:4,agreement:'钱、礼物和照顾不交换亲密；金钱另立清楚的约定。'}),C('暂停同住安排，请可信的第三方陪谈','不会当场要求原谅，先让双方都能在没有压力的环境下表达。',{bond:-4,compat:2,agreement:'暂停同住和借贷决定，谈判不得附带亲密条件。'})],{min:45,topic:'ethics'}),
+    T('blended_home','谁有权为重组家庭作主','婚后，孩子长期和两人一起住。一方想把照护和零用钱按血缘区分，另一方担心这样会让孩子把大人的矛盾看成自己的错。',[C('先统一日常照护底线','两个人明确接送、看病和功课由谁负责，不把关系远近写成不同的待遇。',{bond:3,compat:5,care:'按统一的日常照护安排，不以血缘区别对待。',agreement:'孩子的基本照护优先，大人私下处理钱和边界。'}),C('分开算私人赠与，保持共同照护','各自的钱可以有边界；共同承诺的照护仍然兑现。',{bond:2,trust:4,care:'共同承担既有照护，各自赠与不影响基本安排。',agreement:'私人赠与和共同照护分开，承诺过的事照常做。'})],{min:53,family:true,married:true,children:true,topic:'family'})
+
   ];
   const list = [...town,...adult];
+  const adultTopics={love:'恋爱与承诺',intimacy:'亲密与性生活',privacy:'隐私与私生活',ethics:'伦理与道德',family:'家庭隐情'};
+  const topicOf = event => event?.topic || (event?.family?'family':'love');
   const byId = id => list.find(x=>x.id===id);
   const cap = (x, lo=0, hi=100) => Math.max(lo,Math.min(hi,x));
   const wet = s => ['rainy','snowy'].includes(s.weather);
@@ -167,11 +185,16 @@
       const key=row.married?'satisfaction':'affection';
       if(c.bond) pair[key]=cap((pair[key]||0)+c.bond);
       if(c.compat) pair.compatibility=cap((pair.compatibility||0)+c.compat);
+      if(c.trust)for(const ch of [pair.male,pair.female])ch.trust=cap((ch.trust||0)+c.trust);
       if(c.status||c.care||index!==-1) {
         pair.countyRelationship=pair.countyRelationship||{};
         // 不把某一次选择当作原谅、离婚或变更监护的法律结果。
         if(c.status) pair.countyRelationship.status=c.status;
         if(c.care) pair.countyRelationship.carePlan=c.care;
+        if(c.agreement){
+          pair.countyRelationship.agreements ||= {};
+          pair.countyRelationship.agreements[topicOf(ev)]={note:c.agreement,day:s.day};
+        }
         if(ev.id==='parentage' && c.care) {
           const child=(pair.children||[]).find(isChild);
           child.biologicalToHusband=false;
@@ -217,6 +240,26 @@
     b.lastAgenda=s.day;
     eng.saveGame();
     return {ok:true,msg:'已预约明天，预付 ¥'+term.fee+'。'};
+  }
+
+  function calendar(eng) {
+    const s=eng.state,b=data(s), c=collabView(eng), days=[];
+    const week=window.GAME_CONFIG.WEEKDAYS||[];
+    for(let day=s.day;day<s.day+7;day++){
+      const cards=[];
+      if(b.program?.day===day){
+        const p=programs.find(x=>x.id===b.program.id);
+        if(p)cards.push({type:'booking',label:p.name+' · 活动结算'});
+      }
+      if(c?.active.due===day) cards.push({type:'deadline',label:c.def.name+' · 截止'});
+      if(c?.ready && day===s.day)cards.push({type:'claim',label:'联办已达标，可领取合作款'});
+      const fits=(day===Math.max(s.day,b.lastAgenda+7))&&(!b.program||day>b.program.day);
+      if(fits)cards.push({type:'open',label:day===s.day?'今天可以预约':'下一场可预约'});
+      const visits=b.programLog.filter(r=>r?.runId&&!r.followup&&r.day+3===day);
+      for(const r of visits)cards.push({type:'deadline',label:r.name+' · 复盘最后一天'});
+      days.push({day,weekday:week[(day-1)%7]||'',today:day===s.day,cards});
+    }
+    return days;
   }
 
   function collabView(eng) {
@@ -312,6 +355,8 @@
           eng.changeReputation({reliable:2,prestige:(p.id==='salon'?4:2)+(f.price==='premium'?1:0)},p.name);
           if(p.id==='tea'||f.promo==='members')for(const ch of s.members||[])if(ch.status==='single')ch.patience=cap((ch.patience||0)+(p.id==='tea'?5:3));
           if(p.id==='craft')s.skills.planning=cap((s.skills.planning||0)+2,1);
+          if(p.id==='market' && s.scenes.market)s.scenes.market.familiarity=cap((s.scenes.market.familiarity||0)+9);
+          if(p.id==='swap')s.skills.insight=cap((s.skills.insight||0)+2,1);
           if((p.id==='salon'||p.id==='park'||f.promo==='partner')&&!s.pausedOrders)leadFromProgram(eng,p);
         }
         const joint=b.collab&&collaborations.find(x=>x.id===b.collab.id);
@@ -464,5 +509,5 @@
     return m ? transition(eng,m,kind) : {ok:false,msg:'没有符合条件的夫妻，先建立对应测试剧本。'};
   }
 
-  window.CountyChronicle={programs,town,adult,data,readInbox,setAdults,forecast,plan,cancel,settle,evening,resolve,sandboxEvent,sandboxStory,deathRate,returnRate,monthlyLife,sandboxLife,pricing,outreach,BACKUP_FEE,collaborations,collabView,collabStart,finishCollab,recordRegistration,followups,followup};
+  window.CountyChronicle={programs,town,adult,adultTopics,topicOf,data,readInbox,setAdults,forecast,plan,cancel,settle,calendar,evening,resolve,sandboxEvent,sandboxStory,deathRate,returnRate,monthlyLife,sandboxLife,pricing,outreach,BACKUP_FEE,collaborations,collabView,collabStart,finishCollab,recordRegistration,followups,followup};
 })();

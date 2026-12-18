@@ -3298,3 +3298,27 @@ input[type="checkbox"] {
   .county-draft select,.county-quicknav button { min-height:37px; }
   .county-draft label { font-size:13px; }
 }
+
+/* 七日排期放在周历独立页，手机按行看，避免压缩文字。 */
+.county-week-grid { list-style:none; margin:10px 0 12px;padding:0; display:grid; grid-template-columns:repeat(7,minmax(0,1fr));gap:5px; }
+.county-week-grid li { min-width:0; padding:5px; border:1px solid var(--border-ink); border-radius:8px; background:#f9f1e5; }
+.county-week-grid li.county-week-today { background:#f7e3cb; border-color:#ac784e; }
+.county-week-grid strong { display:block;font-size:11px;color:#63422e;line-height:1.4; }
+.county-day-mark,.county-day-empty { display:block;font-size:11px; line-height:1.42;margin-top:4px;overflow-wrap:anywhere; }
+.county-day-empty { color:var(--text-muted); }
+.county-day-mark[data-kind="deadline"] { color:#8b3430; }
+.county-day-mark[data-kind="booking"] { color:#2c5d49; }
+.county-day-mark[data-kind="claim"] { color:#854d15; }
+@media(max-width:950px){ .county-week-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(max-width:520px){
+ .county-week-grid { grid-template-columns:1fr; }
+ .county-week-grid li { display:grid;grid-template-columns:minmax(94px,auto) 1fr; gap:3px 8px; }
+ .county-week-grid strong { grid-row:1 / span 4;align-self:start; }
+ .county-day-mark,.county-day-empty { grid-column:2;margin:0; }
+}
+.manage-subtabs { flex-wrap:wrap; }
+/* 声望标题可以折行，展开按钮不能参与压缩。 */
+.rep-five-head { display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:center; gap:8px; }
+.rep-five-head .section-heading { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.rep-five-toggle { min-inline-size:64px; min-block-size:36px; padding:5px 9px; line-height:1.2; white-space:nowrap; word-break:keep-all; writing-mode:horizontal-tb; }
+@media(max-width:520px){ .rep-five-toggle { min-block-size:42px; } }

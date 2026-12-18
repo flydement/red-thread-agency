@@ -12,14 +12,17 @@ const formal='red_thread_agency_save_v1',practice='red_thread_agency_practice_v1
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.getByRole('button',{name:'经营与活动',exact:false}).click();
   await page.locator('[data-msub="county"]').click();
+  assert.equal(await page.locator('#countyAdult').count(),0);
+  await page.locator('[data-msub="inbox"]').click();
   assert.equal(await page.locator('#countyAdult').isChecked(),false);
+  await page.locator('[data-msub="county"]').click();
   await page.locator('[data-county-program="park"]').click();
   assert.match(await page.locator('.county-plan').first().innerText(),/江边散步会/);
   // Advance a full day for program settlement. Keep original game events visible rather than hoping no modals appear.
   await page.evaluate(()=>{const e=GameEngine;for(let i=0;i<3;i++)e.advancePeriod()});
   await page.waitForFunction(()=>CountyChronicle.data(GameEngine.state).programLog.length===1);
   assert.equal(await page.evaluate(()=>CountyChronicle.data(GameEngine.state).programLog[0].name),'江边散步会');
-  await page.evaluate(()=>{GameUI.closeModal();GameUI.showCountyTab();});
+  await page.evaluate(()=>{GameUI.closeModal();GameUI.showCountyTab('inbox');});
   await page.locator('[data-county-choice]').first().click();
   assert.equal(await page.evaluate(()=>CountyChronicle.data(GameEngine.state).history.length),1);
   const original=await page.evaluate(key=>localStorage.getItem(key),formal);
@@ -73,7 +76,7 @@ const formal='red_thread_agency_save_v1',practice='red_thread_agency_practice_v1
   },{formal,practice});
   assert.equal(cases.formal,original);
   assert.equal(JSON.parse(cases.test).saveMode,'practice');
-  assert.equal(cases.stories,12);assert.equal(cases.adult,12);
+  assert.equal(cases.stories,12);assert.equal(cases.adult,22);
   await page.reload();
   await page.locator('#rtSaveMode').waitFor();
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),formal),original);

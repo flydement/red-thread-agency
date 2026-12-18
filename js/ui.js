@@ -165,9 +165,8 @@
         e.currentTarget.setAttribute('aria-pressed', String(on));
       });
 
-      document.getElementById('openCountyBtn').addEventListener('click', () => {
-        this.showCountyTab('inbox');
-      });
+      document.getElementById('openCountyBtn').addEventListener('click',()=>this.showCountyTab());
+      document.getElementById('openInboxBtn').addEventListener('click',()=>this.showCountyTab('inbox'));
 
       document.getElementById('openDebugBtn').addEventListener('click', () => {
         window.AudioSys.play('click');
@@ -595,10 +594,10 @@
 
       const mode = document.getElementById('rtSaveMode');
       if(mode) mode.hidden=!window.GameEngine.isSandbox();
-      const countyButton=document.getElementById('openCountyBtn');
+      const countyButton=document.getElementById('openInboxBtn');
       const count=window.CountyChronicle.readInbox(window.GameEngine).length;
       if(countyButton){
-        countyButton.textContent=count ? '县城来信 '+count : '周历与来信';
+        countyButton.textContent=count ? '县城来信 '+count : '县城来信';
         countyButton.classList.toggle('county-unread',count>0);
       }
 
@@ -1108,6 +1107,7 @@
       if (males.length === 0 || rightPool.length === 0) {
         pane.innerHTML = `
           ${this.renderDailyFocusStrip()}
+          ${this.renderWeeklyGoalStrip()}
           <div class="empty-state-box">
             <h2 class="section-heading" style="margin-top:0;">红线牵线木板</h2>
             <p class="advice-line">${this.matchboardNoExOnly ? '当前开启了「仅看无前任」筛选，符合条件的待牵线会员不足两人。' : `当前在库男会员 ${males.length} 人、女会员 ${females.length} 人。请先接待上门客，或出门去县城各街区搭话建档！`}</p>
@@ -1782,10 +1782,11 @@
         <div class="rep-five-card ${this.repFiveCollapsed ? 'is-collapsed' : ''}">
           <div class="rep-five-head">
             <h2 class="section-heading" style="margin:0;">临江县熟人口碑五维（总分 ${window.GameEngine.getTotalReputation()}）</h2>
-            <button type="button" class="focus-collapse-btn" data-toggle-rep5="1" aria-expanded="${this.repFiveCollapsed ? 'false' : 'true'}">
+            <button type="button" class="focus-collapse-btn rep-five-toggle" data-toggle-rep5="1" aria-controls="repFiveDetails" aria-expanded="${this.repFiveCollapsed ? 'false' : 'true'}">
               ${this.repFiveCollapsed ? '展开 ▾' : '收起 ▴'}
             </button>
           </div>
+          <div id="repFiveDetails">
           ${this.repFiveCollapsed ? `
             <p class="item-desc collapsible-summary-line">靠谱 <strong>${r.reliable}</strong> · 良心 <strong>${r.conscience}</strong> · 成功 <strong>${r.success}</strong> · 嘴严 <strong>${r.discreet}</strong> · 排面 <strong>${r.prestige}</strong></p>
           ` : `
@@ -1797,6 +1798,7 @@
               ${this.renderBarRow('县城排面 (权重10%)', r.prestige, 100, 'gold')}
             </div>
           `}
+          </div>
         </div>
 
         ${(() => {
@@ -2029,6 +2031,7 @@
           this.saveTodoUiPrefs();
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('click');
           this.renderMarriagesAndRep();
+          pane.querySelector('[data-toggle-rep5]')?.focus({preventScroll:true});
         });
       }
 
@@ -2397,7 +2400,7 @@
 
     // ====================== Tab 4: 事务所经营、专场活动、扩建与招聘 ======================
     showCountyTab(section) {
-      this.manageSubTab='county';
+      this.manageSubTab=section==='inbox'?'inbox':'county';
       this.setTab('manage');
       if(section)requestAnimationFrame(()=>{
         const el=document.getElementById('county-'+section);
@@ -2405,11 +2408,11 @@
       });
     },
 
-    renderCountyDesk(pane, tabs) {
+    renderCountyDesk(pane, tabs, inboxOnly=false) {
       const eng=window.GameEngine,s=eng.state,c=window.CountyChronicle,b=c.data(s);
       const all=c.readInbox(eng);
       const group=this.countyFilter||'all';
-      const matches=(entry,key)=>key==='all'||(key==='town'&&!entry.mature)||(key==='love'&&entry.mature&&!entry.ev.family)||(key==='family'&&entry.mature&&entry.ev.family);
+      const matches=(entry,key)=>key==='all'||(key==='town'&&!entry.mature)||(entry.mature&&c.topicOf(entry.ev)===key);
       const events=all.filter(e=>matches(e,group)).sort((a,b)=>a.row.day-b.row.day);
       const cooldown=Math.max(0,b.lastAgenda+7-s.day);
       const cash=n=>`${n>=0?'+':'−'}¥${Math.abs(n).toLocaleString()}`;
@@ -2418,14 +2421,17 @@
       const draft=this.countyDraft||(this.countyDraft={price:'regular',promo:'board',backup:false});
       const taskName={familiarity:'活动街区熟悉度增量',international:'期间外籍客人正式建档',letters:'期间完成街坊来信'};
       const reports=b.programLog.filter(r=>r?.runId && !r.followup && r.day+3>=s.day);
-      pane.innerHTML=`${tabs}
+      const agenda=`
         <div class="county-quicknav" aria-label="周历快捷入口">
           <button type="button" class="btn-subtle btn-xs" data-county-jump="agenda">安排活动</button>
           <button type="button" class="btn-subtle btn-xs" data-county-jump="collab">街坊联办${active?' · 进行中':''}</button>
-          <button type="button" class="btn-subtle btn-xs" data-county-jump="inbox">县城来信${all.length?' · '+all.length:''}</button>
         </div>
         <section class="county-panel" id="county-agenda">
           <div class="county-title"><h2 class="section-heading">社区周历</h2><span class="county-tag">${b.program?'明日有活动':cooldown?`下次可约：${cooldown} 天后`:'本周可预约'}</span></div>
+          <ol class="county-week-grid" aria-label="未来七天">
+            ${c.calendar(eng).map(day=>`<li ${day.today?'aria-current="date" class="county-week-today"':''}><strong>${day.today?'今天':day.weekday} · 第 ${day.day} 天</strong>
+              ${day.cards.length?day.cards.map(x=>`<span class="county-day-mark" data-kind="${x.type}">${this.escapeAttr(x.label)}</span>`).join(''):'<span class="county-day-empty">暂无安排</span>'}</li>`).join('')}
+          </ol>
           <p class="item-desc">友好价容易坐满，精品票客流少但单价高。先看看回本人数，再决定要不要加宣传或雨备。</p>
           <div class="county-draft">
             <label>票价 <select id="countyPrice">${Object.entries(c.pricing).map(([id,x])=>`<option value="${id}" ${draft.price===id?'selected':''}>${x.name}</option>`).join('')}</select></label>
@@ -2450,23 +2456,24 @@
                return `<article class="county-card"><strong>${item.name}</strong><p>${item.text}</p><p>到场至少 ${item.headcount} 人 · ${item.term} 天 · 达标结款 ¥${item.reward}</p><button type="button" class="btn-subtle btn-xs" data-county-collab="${item.id}" ${disabled?'disabled':''}>${disabled||('接项目 · ¥'+item.deposit)}</button></article>`;
              }).join('')}</div>`}
           ${last?`<p class="county-result">上次联办：${this.escapeAttr(last.title)} · ${this.escapeAttr(last.result)} · ${cash(last.net)}（不含独立活动账）</p>`:''}
-        </section>
-        <section class="county-panel" id="county-inbox">
+        </section>`;
+      const inbox=`<section class="county-panel" id="county-inbox">
           <div class="county-title"><h2 class="section-heading">县城来信</h2><span class="county-tag">${all.length} 封待处理</span></div>
           <p class="item-desc">来信不会打断经营。旧信优先排在前面，过期前随时可以处理。</p>
           <div class="county-quicknav">
-            ${([['all','全部'],['town','街坊'],...(b.adults?[['love','成人关系'],['family','家庭隐情']]:[])]).map(([id,label])=>`<button type="button" class="btn-subtle btn-xs ${group===id?'is-active':''}" data-county-filter="${id}" aria-pressed="${group===id}">${label} ${all.filter(e=>matches(e,id)).length}</button>`).join('')}
+            ${([['all','全部'],['town','街坊'],...(b.adults?Object.entries(c.adultTopics):[])]).map(([id,label])=>`<button type="button" class="btn-subtle btn-xs ${group===id?'is-active':''}" data-county-filter="${id}" aria-pressed="${group===id}">${label} ${all.filter(e=>matches(e,id)).length}</button>`).join('')}
             <button type="button" class="btn-subtle btn-xs" id="countyPractice">去沙盒试剧情</button>
           </div>
           <label class="county-opt"><input type="checkbox" id="countyAdult" ${b.adults?'checked':''}>开启成人关系与家庭剧情（只涉及成年伴侣，可随时关闭）</label>
           <div class="county-grid">${events.length?events.map(({row,ev,pair,mature})=>`<article class="county-card ${mature?'county-private':''}">
-            <div><strong>${ev.title}</strong><span class="county-tag">${mature?(ev.family?'18+ 家庭隐情':'18+ 关系'):'街坊来信'} · ${s.day-row.day>=5?'今日到期':'剩 '+(5-(s.day-row.day))+' 天'}</span></div>
+            <div><strong>${ev.title}</strong><span class="county-tag"> ${mature?'18+ '+c.adultTopics[c.topicOf(ev)]:'街坊来信'} · ${s.day-row.day>=5?'今日到期':'剩 '+(5-(s.day-row.day))+' 天'}</span></div>
             ${pair?`<p><b>${this.escapeAttr(pair.male.name)} 与 ${this.escapeAttr(pair.female.name)}</b> · ${row.married?'已婚':'交往中'}</p>`:''}<p>${ev.desc}</p>
             <div class="county-choices">${ev.choices.map((option,i)=>`<button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="${i}" ${option.cost>s.money?'disabled':''}>${option.label}${option.cost?' · ¥'+option.cost:''}</button>`).join('')}
             <button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="-1">跳过</button></div></article>`).join(''):'<p class="item-desc">这个分类暂无待处理来信。</p>'}</div>
           ${b.history.some(h=>h&&(!h.adult||b.adults))?`<details class="county-history"><summary>最近处理记录</summary>${b.history.filter(h=>h&&(!h.adult||b.adults)).slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.note)}</p>`).join('')}</details>`:''}
           ${b.lifeLog.length?`<details class="county-history"><summary>家庭变故记录</summary>${b.lifeLog.slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.text)}</p>`).join('')}</details>`:''}
         </section>`;
+      pane.innerHTML=`${tabs}${inboxOnly?inbox:agenda}`;
       const run=fn=>{const r=fn();this.toast(r.msg,r.ok?'jade':'warn');if(r.ok)this.renderAll();};
       pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{this.manageSubTab=btn.dataset.msub;this.renderManage();}));
       pane.querySelectorAll('[data-county-jump]').forEach(btn=>btn.addEventListener('click',()=>document.getElementById('county-'+btn.dataset.countyJump)?.scrollIntoView({block:'start'})));
@@ -2483,7 +2490,7 @@
           btn.disabled=Boolean(reason);btn.textContent=reason||`预约 · ¥${f.fee}`;
         }
       };
-      [picks,promo,backup].forEach(el=>el.addEventListener('change',paint));paint();
+      if(!inboxOnly){[picks,promo,backup].forEach(el=>el.addEventListener('change',paint));paint();}
       pane.querySelectorAll('[data-county-program]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.plan(eng,btn.dataset.countyProgram,draft))));
       pane.querySelectorAll('[data-county-followup]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.followup(eng,btn.dataset.countyFollowup,btn.dataset.task))));
       pane.querySelectorAll('[data-county-choice]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.resolve(eng,btn.dataset.countyChoice,Number(btn.dataset.idx)))));
@@ -2492,8 +2499,8 @@
       pane.querySelector('#countyCollabClaim')?.addEventListener('click',()=>run(()=>c.finishCollab(eng,'claim')));
       pane.querySelector('#countyCollabDrop')?.addEventListener('click',()=>{if(confirm('退出后本次联办筹备金不退，确定退出？'))run(()=>c.finishCollab(eng,'abandon'));});
       pane.querySelector('#countyCancel')?.addEventListener('click',()=>run(()=>c.cancel(eng)));
-      pane.querySelector('#countyPractice').addEventListener('click',()=>this.openSandboxModal({storyFocus:true}));
-      pane.querySelector('#countyAdult').addEventListener('change',e=>{c.setAdults(eng,e.currentTarget.checked);this.countyFilter='all';this.renderAll();pane.querySelector('#countyAdult').focus();});
+      pane.querySelector('#countyPractice')?.addEventListener('click',()=>this.openSandboxModal({storyFocus:true}));
+      pane.querySelector('#countyAdult')?.addEventListener('change',e=>{c.setAdults(eng,e.currentTarget.checked);this.countyFilter='all';this.renderAll();pane.querySelector('#countyAdult').focus();});
     },
 
     renderManage() {
@@ -2513,16 +2520,18 @@
       const subTab = this.manageSubTab || 'overview';
       const countyCount = window.CountyChronicle.readInbox(window.GameEngine).length;
       const subTabBarHtml = `
+        ${this.renderWeeklyGoalStrip()}
         <div class="segmented-control manage-subtabs" role="tablist" aria-label="经营与关系管理切换">
           <button type="button" class="seg-btn ${subTab === 'overview' ? 'is-active' : ''}" data-msub="overview">🏪 经营活动</button>
-          <button type="button" class="seg-btn ${subTab === 'county' ? 'is-active' : ''}" data-msub="county">✉ 周历与来信${countyCount?' · '+countyCount:''}</button>
+          <button type="button" class="seg-btn ${subTab === 'county' ? 'is-active' : ''}" data-msub="county">▦ 社区周历</button>
+          <button type="button" class="seg-btn ${subTab === 'inbox' ? 'is-active' : ''}" data-msub="inbox">✉ 县城来信${countyCount?' · '+countyCount:''}</button>
           <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'dating' ? 'is-active' : ''}" data-msub="dating">💕 交往 (${datingList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
         </div>
       `;
 
-      if (subTab === 'county') { this.renderCountyDesk(pane,subTabBarHtml);return; }
+      if (subTab === 'county'||subTab === 'inbox') { this.renderCountyDesk(pane,subTabBarHtml,subTab==='inbox');return; }
       if (subTab === 'friends') {
         pane.innerHTML = `
           ${this.renderDailyFocusStrip()}
@@ -3115,6 +3124,14 @@
       document.getElementById('modalOverlay').classList.add('is-hidden');
       this._modalScrollSnap = null;
       if (snap) this.restoreScrollState(snap);
+      if(this.pendingDateReport) requestAnimationFrame(()=>{
+        const overlay=document.getElementById('modalOverlay');
+        if(!overlay.classList.contains('is-hidden')||!this.pendingDateReport)return;
+        const report=this.pendingDateReport;
+        this.pendingDateReport=null;
+        report();
+      });
+
     },
 
     openCharacterProfileModal(charOrId, opts = {}) {
@@ -3143,6 +3160,8 @@
           marriedRole = (marriedRec.male && marriedRec.male.id === ch.id) ? 'male' : 'female';
         }
       }
+      const privateAgreements = window.CountyChronicle.data(s).adults
+        ? Object.entries((marriedRec||datingRec)?.countyRelationship?.agreements||{}) : [];
       const marriedPartner = marriedRec ? (marriedRole === 'male' ? marriedRec.female : marriedRec.male) : null;
       const marriedPartnerRole = marriedRole === 'male' ? 'female' : 'male';
       const selfPendingSecrets = (isMarried && marriedRec && window.GameEngine.getPendingMarriageSecrets)
@@ -3273,6 +3292,11 @@
             </div>
           </details>
         ` : ''}
+
+        ${privateAgreements.length?`<details class="county-history county-plan">
+          <summary>两人的私下约定</summary>
+          ${privateAgreements.map(([key,x])=>`<p><strong>${this.escapeAttr(window.CountyChronicle.adultTopics[key]||'关系约定')}</strong>：${this.escapeAttr(x?.note||'')}（第 ${Number(x?.day)||1} 天）</p>`).join('')}
+        </details>`:''}
 
         <div class="profile-attr-grid">
           <div class="profile-attr-card"><strong>住房情况</strong>${life.housing || '未登记'}</div>
@@ -3881,7 +3905,7 @@
 
       this.openModal(`
         <h2 class="section-heading">约会支招小剧场 · ${spot.name}</h2>
-        <p class="item-desc">${spot.desc}（已收约见费 ¥${prep.serviceFee}，场地花费 ¥${prep.actualCost}）</p>
+        <p class="item-desc">${spot.desc}（确认后收约见费 ¥${prep.serviceFee}，场地花费 ¥${prep.actualCost}；走完小剧场计入经营目标）</p>
 
         <div class="theater-portraits">
           <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(male, { mood: 'calm' })}</div>
@@ -3895,16 +3919,24 @@
         <p class="item-title">红娘现场/微信支招（选一项决定本次约会走向）：</p>
         <div class="choice-stack" id="dateChoiceStack">
           ${vignette.choices.map((c, idx) => `
-            <button type="button" class="choice-option" data-cidx="${idx}">
+            <button type="button" class="choice-option" data-cidx="${idx}" ${prep.actualCost+(c.cost||0)>window.GameEngine.state.money+prep.serviceFee?'disabled':''}>
               ${c.label}${c.cost ? '（事务所贴补 ¥' + c.cost + '）' : ''}
             </button>
           `).join('')}
         </div>
+        <button type="button" class="btn-subtle" id="cancelDateTheater">取消，不收费</button>
       `, '', { locked: true });
+      document.getElementById('cancelDateTheater').addEventListener('click',()=>this.closeModal());
+      let submitted=false;
 
       document.querySelectorAll('#dateChoiceStack [data-cidx]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          if(submitted)return;
+          const stack=btn.closest('#dateChoiceStack');
+          submitted=true;
           const res = window.GameEngine.commitDateTheater(male.id, female.id, spot.id, vignette.id, Number(btn.dataset.cidx));
+          if(!res.ok){submitted=false;this.toast(res.msg,'warn');return;}
+          const show=()=>{
           window.AudioSys.play(res.bonusGain >= 7 ? 'match' : 'tea');
           const pAfter = res.updatedPair;
           this.openModal(`
@@ -3935,6 +3967,9 @@
             this.closeModal();
             this.renderAll();
           });
+          };
+          if(stack?.isConnected)show();
+          else this.pendingDateReport=show;
         });
       });
     },
@@ -4025,7 +4060,7 @@
           </div>
           <div class="weekly-goal-list">
             ${sum.items.map(g => `
-              <div class="goal-pill ${g.done ? 'is-done' : ''}" title="达成奖励：${g.rewardText}">
+              <div class="goal-pill ${g.done ? 'is-done' : ''}" data-weekly-goal="${g.id}" title="达成奖励：${g.rewardText}">
                 <span class="goal-pill-name">${g.done ? '✓ ' : ''}${g.label}</span>
                 <span class="goal-pill-prog">${g.progress}/${g.target}</span>
               </div>
@@ -4344,6 +4379,7 @@
 
     handleSlotSwitch(result) {
       if (!result.ok) {this.toast(result.msg,'warn');return;}
+      this.pendingDateReport=null;
       this.closeModal();
       this.closeEncounter();
       this.manageSubTab='overview';
@@ -4636,12 +4672,12 @@
         document.getElementById(id).addEventListener('click',()=>{
           const result=county.sandboxLife(eng,kind);
           this.toast(result.msg,result.ok?'jade':'warn');
-          if(result.ok && kind==='widow'){this.closeModal();this.showCountyTab();}
+          if(result.ok && kind==='widow'){this.closeModal();this.showCountyTab('inbox');}
         });
       }
       document.getElementById('rtaPracticeTrigger').addEventListener('click',()=>{
         const result=county.sandboxEvent(eng,document.getElementById('rtaPracticeEvent').value);
-        if(result.ok){this.closeModal();this.showCountyTab();}
+        if(result.ok){this.closeModal();this.showCountyTab('inbox');}
         this.toast(result.msg,result.ok?'jade':'warn');
       });
       if(storyFocus)requestAnimationFrame(()=>document.getElementById('practiceStorySection')?.scrollIntoView({block:'start'}));

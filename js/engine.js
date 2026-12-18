@@ -163,6 +163,7 @@
 
       this.state = {
         version: cfg.VERSION,
+        weeklyDateCreditSchema: 1,
         year: 1,
         month: 3,
         dayOfMonth: 1,
@@ -496,6 +497,7 @@
             const nextUid = getNextSaveUid(parsed);
             this.state = parsed;
             this.uid = nextUid;
+            this.backfillWeeklyDates();
             return { loaded: true, state: this.state };
           }
         }
@@ -1271,7 +1273,7 @@
 
     settleWeekly() {
       const s = this.state;
-      this.ensureWeeklyGoals(true);
+      this.ensureWeeklyGoals(); // 第 7 天仍是本周，周目标按自然周编号切换。
       Object.values(s.scenes).forEach(sc => { sc.giftedThisWeek = false; });
       if ((s.commissions || []).length < 2) this.refreshCommissions();
 
@@ -3428,28 +3430,26 @@
     }
 
     // ====================== 约会小剧场系统（第6.3节） ======================
-    prepareDateTheater(maleId, femaleId, spotId) {
+    getDateEligibility(maleId, femaleId, spotId) {
+      if (maleId === femaleId) return {ok:false,msg:'请选两位不同的会员。'};
       const pair = this.evaluatePair(maleId, femaleId);
-      if (!pair) return { ok: false, msg: '请先选定男女双方' };
-      if (pair.bond.dates >= 3) return { ok: false, msg: '这对已经正式约见满3次，请决定成单或换人' };
-      if (pair.male.needsParentConfirm || pair.female.needsParentConfirm) {
-        return { ok: false, msg: '父母代报的会员需先喝茶确认本人意愿才能赴约' };
-      }
-      if (pair.maleView.total < 35 || pair.femaleView.total < 35) {
-        return { ok: false, msg: '有一方强烈抗拒（<35分），不肯出门赴约' };
-      }
+      if (!pair || pair.male.status !== 'single' || pair.female.status !== 'single') return {ok:false,msg:'请先选两位仍在名册中的待牵线会员。'};
+      if (pair.bond.dates >= 3) return {ok:false,msg:'这对已经正式约见满3次，请决定成单或换人。'};
+      if (pair.male.needsParentConfirm || pair.female.needsParentConfirm) return {ok:false,msg:'请先喝茶确认本人意愿，再安排约见。'};
+      if (!pair.canDate) return {ok:false,msg:'双方意愿还不够，先喝茶聊一聊或换一对。'};
+      const cfg=window.GAME_CONFIG;
+      const spot=spotId ? cfg.DATE_SPOTS.find(p=>p.id===spotId) : cfg.DATE_SPOTS[0];
+      if (!spot) return {ok:false,msg:'该约会场地不存在。'};
+      const actualCost=(spot.id==='milktea_date' && this.state.alliances.includes('ally_milktea')) ? 0 : spot.cost;
+      const serviceFee=50;
+      if (this.state.money + serviceFee < actualCost) return {ok:false,msg:`资金不足安排「${spot.name}」。`};
+      return {ok:true,pair,spot,actualCost,serviceFee};
+    }
 
-      const spot = window.GAME_CONFIG.DATE_SPOTS.find(s => s.id === spotId) || window.GAME_CONFIG.DATE_SPOTS[0];
-      let actualCost = spot.cost;
-      if (spot.id === 'milktea_date' && this.state.alliances.includes('ally_milktea')) {
-        actualCost = 0;
-      }
-
-      // 收取会员约见服务费 ¥50
-      const serviceFee = 50;
-      if (this.state.money + serviceFee < actualCost) {
-        return { ok: false, msg: `资金不足安排「${spot.name}」` };
-      }
+    prepareDateTheater(maleId, femaleId, spotId) {
+      const eligible=this.getDateEligibility(maleId,femaleId,spotId);
+      if (!eligible.ok) return eligible;
+      const {pair,spot,actualCost,serviceFee}=eligible;
 
       // 匹配最贴合两人性格的小剧场插曲
       const vigs = window.GAME_CONFIG.DATE_VIGNETTES;
@@ -3470,15 +3470,14 @@
     }
 
     commitDateTheater(maleId, femaleId, spotId, vignetteId, choiceIdx, opts = {}) {
-      const pair = this.evaluatePair(maleId, femaleId);
-      if (!pair) return { ok: false, msg: '配对不存在' };
-      const spot = window.GAME_CONFIG.DATE_SPOTS.find(s => s.id === spotId) || window.GAME_CONFIG.DATE_SPOTS[0];
-      const vig = window.GAME_CONFIG.DATE_VIGNETTES.find(v => v.id === vignetteId) || window.GAME_CONFIG.DATE_VIGNETTES[0];
-      const choice = vig.choices[choiceIdx] || vig.choices[0];
-
-      let spotCost = (spot.id === 'milktea_date' && this.state.alliances.includes('ally_milktea')) ? 0 : spot.cost;
-      const serviceFee = 50;
-      const netCost = spotCost + (choice.cost || 0) - serviceFee;
+      const eligible=this.getDateEligibility(maleId,femaleId,spotId);
+      if(!eligible.ok)return eligible;
+      const {pair,spot,actualCost,serviceFee}=eligible;
+      const vig=window.GAME_CONFIG.DATE_VIGNETTES.find(v=>v.id===vignetteId);
+      const choice=vig?.choices[choiceIdx];
+      if(!choice)return {ok:false,msg:'这个约会选项已失效。'};
+      const netCost=actualCost+(choice.cost||0)-serviceFee;
+      if(netCost>0&&this.state.money<netCost)return {ok:false,msg:`该方案还需实付 ¥${netCost}，余额不足，换一个支招方式吧。`};
       this.state.money -= netCost;
       if (netCost > 0) this.state.stats.totalExpense += netCost;
       else this.state.stats.totalIncome += Math.abs(netCost);
@@ -3536,6 +3535,8 @@
       pair.bond.lastFeedback = journalNote;
       this.addHandbook('约会手账', `${pair.male.name} & ${pair.female.name}在${spot.name}：${tierLabel}${dateEvent ? '（' + dateEvent.title + '）' : ''}。`);
 
+      this.recordWeeklyProgress('goal_dates');
+      const updatedPair=this.evaluatePair(maleId, femaleId);
       this.advancePeriod('跟进约会');
       return {
         ok: true,
@@ -3543,7 +3544,7 @@
         bonusGain,
         journalNote,
         dateEvent,
-        updatedPair: this.evaluatePair(maleId, femaleId)
+        updatedPair
       };
     }
 
@@ -3969,6 +3970,7 @@
         `${isTreat ? '花费 ¥40 为' : '免费倾听并开解'} ${spouse.name}（${m.male.name} & ${m.female.name}），TA的婚姻忍耐度 ${beforePat} → ${m.spousePatience[rKey]}（+${patGain}）`,
         'general'
       );
+      if(isTreat)this.recordMarriageDateGoal(m);
       this.saveGame();
       return {
         ok: true,
@@ -4044,6 +4046,8 @@
       const m = this.state.marriages.find(x => x.id === marriageId);
       if (!m) return { ok: false, msg: '未找到该夫妻档案' };
 
+      if (this.isMarriageArchived(m)) return {ok:false,msg:'该家庭已归档，不能再调整。'};
+
       if (actionType === 'date_gift') {
         const cost = m.forced ? 380 : 200;
         if (this.state.money < cost) return { ok: false, msg: `资金不足 ¥${cost}` };
@@ -4054,6 +4058,7 @@
           m.warmCount += 1;
           this.checkWarmUpInstant(m);
         }
+        this.recordMarriageDateGoal(m);
         this.saveGame();
         return { ok: true, msg: `替${m.male.name}与${m.female.name}安排了纪念日小聚晚餐，两人重温温情（满意度 +9）！` };
       }
@@ -5419,6 +5424,7 @@
       this.state.stats.datingStarted = (this.state.stats.datingStarted || 0) + 1;
       this.addEventLog('交往', `${male.name}与${female.name}从朋友推进为男女朋友，移入交往列表。`, 'general');
       this.addHandbook('友达以上', `${male.name}与${female.name}由朋友正式确立交往关系！`);
+      this.recordWeeklyProgress('goal_match');
       this.saveGame();
       this.emit('dating_started', { dating: datingRecord });
       return {
@@ -5594,6 +5600,7 @@
     dateDatingCouple(datingId) {
       const d = (this.state.dating || []).find(x => x.id === datingId);
       if (!d) return { ok: false, msg: '未找到该交往记录' };
+      if (!(d.male?.age >= 18 && d.female?.age >= 18)) return {ok:false,msg:'双方未满 18 岁，不能安排交往约会。'};
       if (d.lastDateDay === this.state.day) {
         return { ok: false, msg: '今天已经帮他们安排过约会啦，明天再来吧' };
       }
@@ -5610,6 +5617,7 @@
       d.affection = clamp((d.affection || 60) + affGain, 5, 100);
       d.compatibility = clamp((d.compatibility || 60) + compGain, 5, 100);
       d.lastEventNote = `安排浪漫约会升温（第 ${d.dates} 次），感情度 +${affGain}、契合度 +${compGain}。`;
+      this.recordWeeklyProgress('goal_dates');
       this.saveGame();
       return { ok: true, dating: d, msg: `约会升温成功 (-¥${cost})！感情度 +${affGain}（当前 ${d.affection}）、契合度 +${compGain}。` };
     }
@@ -5683,6 +5691,7 @@
       this.addEventLog('喜结良缘', `${male.name}与${female.name}正式领证结婚！收谢媒红包 ¥${fee}${rebate ? ' + 返佣 ¥' + rebate : ''}。`, 'general');
       this.addHandbook('喜结良缘', `${male.name}与${female.name}正式领证成婚！收谢媒红包 ¥${fee}${rebate ? ' + 联盟返佣 ¥' + rebate : ''}。`);
       this.checkCommissions('marriage', { male, female, isForced: false });
+      this.recordWeeklyProgress('goal_match');
       this.saveGame();
       this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced: false });
       return {
@@ -6056,6 +6065,7 @@
     revisitCouple(marriageId, mode = 'phone', opts = {}) {
       const m = this.state.marriages.find(x => x.id === marriageId);
       if (!m) return { ok: false, msg: '未找到该夫妻档案' };
+      if(this.isMarriageArchived(m))return {ok:false,msg:'该家庭已归档，无需继续回访。'};
       const ymKey = `${this.state.year}-${this.state.month}`;
       if (m.lastRevisit === ymKey) {
         return { ok: false, msg: '本月已回访过这对夫妻啦，下个月再来关心他们吧' };
@@ -6253,7 +6263,7 @@
 
     batchRevisitMarriages(marriageIds, mode = 'visit') {
       const idSet = new Set(Array.isArray(marriageIds) ? marriageIds : []);
-      const selected = (this.state.marriages || []).filter(m => idSet.has(m.id));
+      const selected = (this.state.marriages || []).filter(m => m && idSet.has(m.id) && !this.isMarriageArchived(m));
       if (selected.length === 0) {
         return { ok: false, count: 0, msg: '未选中有效的在访已婚家庭' };
       }
@@ -6311,6 +6321,7 @@
           : `批量电话回访 ${eligible.length} 户新人，记录最新婚后动态${skipNote}`,
         'general'
       );
+      this.recordWeeklyProgress('goal_events',eligible.length);
       this.saveGame();
       return {
         ok: true,
@@ -6387,7 +6398,7 @@
 
     batchAnniversaryMarriages(marriageIds) {
       const idSet = new Set(Array.isArray(marriageIds) ? marriageIds : []);
-      const selected = (this.state.marriages || []).filter(m => idSet.has(m.id));
+      const selected = (this.state.marriages || []).filter(m => m && idSet.has(m.id) && !this.isMarriageArchived(m));
       if (selected.length === 0) {
         return { ok: false, count: 0, skippedCount: 0, msg: '未选中有效的在访已婚家庭' };
       }
@@ -6410,6 +6421,7 @@
           m.warmCount = (m.warmCount || 0) + 1;
           this.checkWarmUpInstant(m);
         }
+        this.recordMarriageDateGoal(m);
       });
       if (selected.length >= 2) this.unlockAchievement('batch_master', '红线大管家', '熟练运用婚后批量关怀一次高效照料多户家庭');
       this.addEventLog('批量纪念日', `花费 ¥${totalCost.toLocaleString()} 为 ${selected.length} 户新人安排纪念日小聚（满意+9、契合+2、双方忍耐+5）`, 'general');
@@ -7217,7 +7229,34 @@
       return s.weeklyGoals.items;
     }
 
-    recordWeeklyProgress(goalId, amount = 1) {
+    recordMarriageDateGoal(marriage) {
+      if(!marriage || marriage.weeklyDateCountedDay===this.state.day)return;
+      marriage.weeklyDateCountedDay=this.state.day;
+      this.recordWeeklyProgress('goal_dates');
+    }
+
+    backfillWeeklyDates() {
+      const s=this.state;
+      if(s.weeklyDateCreditSchema===1)return;
+      s.weeklyDateCreditSchema=1;
+      const firstDay=Math.floor((s.day-1)/7)*7+1;
+      const dateIndex=(year,month,day)=>year*360+(month-1)*30+day;
+      const today=dateIndex(s.year,s.month,s.dayOfMonth);
+      const recorded=new Set();
+      for(const entry of s.handbook||[]){
+        if(entry?.tag!=='约会手账')continue;
+        const match=/^第(\d+)年 (\d+)月(\d+)日/.exec(entry.date||'');
+        if(!match)continue;
+        const absoluteDay=s.day-(today-dateIndex(+match[1],+match[2],+match[3]));
+        if(absoluteDay>=firstDay&&absoluteDay<=s.day)recorded.add(entry.id||`${entry.date}|${entry.text}`);
+      }
+      const recentDating=(s.dating||[]).filter(d=>Number.isFinite(d?.lastDateDay)&&d.lastDateDay>=firstDay&&d.lastDateDay<=s.day).length;
+      const oldProgress=this.ensureWeeklyGoals().find(g=>g.id==='goal_dates')?.progress||0;
+      const additional=recorded.size+recentDating-oldProgress;
+      if(additional>0)this.recordWeeklyProgress('goal_dates',additional,{silent:true});
+    }
+
+    recordWeeklyProgress(goalId, amount = 1, {silent=false}={}) {
       const items = this.ensureWeeklyGoals(false);
       const item = items.find(g => g.id === goalId);
       if (!item || item.done) return null;
@@ -7237,7 +7276,7 @@
           });
         }
         this.addEventLog('本周目标', `达成「${item.label}」，获赠激励 ${item.rewardText}`, 'general');
-        this.emit('toast', { type: 'gold', text: `🎯 本周目标「${item.label}」达成！奖励 ${item.rewardText}` });
+        if(!silent)this.emit('toast', { type: 'gold', text: `🎯 本周目标「${item.label}」达成！奖励 ${item.rewardText}` });
         return item;
       }
       return null;
