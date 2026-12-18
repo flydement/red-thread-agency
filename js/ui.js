@@ -3531,6 +3531,7 @@
         pane.innerHTML = `
           ${subTabBarHtml}
           <h2 class="section-heading" style="margin-top:4px;">🤝 朋友列表 (${friendsList.length+platonicFriends.length} 对)</h2>
+          ${rows.length ? window.LedgerBatch.markup() : ''}
           ${!rows.length ? `
             <div class="empty-state-box">
               <p class="item-desc" style="margin:0 0 8px;">暂无朋友列表记录。在「红线牵线板」点击「🤝 移入朋友列表」即可把双方移到此处慢慢联络，腾出牵线板位置。</p>
@@ -3578,6 +3579,7 @@
             `;
           }).join('')}
         `;
+        window.LedgerBatch.bind(this, pane, 'friends');
         bindLedgerCare();
         this.bindDailyFocusStrip(pane);
         pane.querySelectorAll('[data-msub]').forEach((b) => {
@@ -3640,6 +3642,7 @@
         pane.innerHTML = `
           ${subTabBarHtml}
           <h2 class="section-heading" style="margin-top:4px;">💕 交往中情侣 (${datingList.length} 对 · 仅限 18+ · 比已婚更易触发分手)</h2>
+          ${datingList.length ? window.LedgerBatch.markup() : ''}
           ${datingList.length === 0 ? `
             <div class="empty-state-box">
               <p class="item-desc" style="margin:0 0 8px;">当前暂无交往中的情侣。在「红线牵线板」或「朋友」列表推进后，男女朋友将在此跟踪，不再占用牵线板。</p>
@@ -3677,6 +3680,7 @@
             `;
           }).join('')}
         `;
+        window.LedgerBatch.bind(this, pane, 'dating');
         bindLedgerCare();
         this.bindDailyFocusStrip(pane);
         pane.querySelectorAll('[data-msub]').forEach((b) => {

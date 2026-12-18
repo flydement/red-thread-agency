@@ -114,3 +114,14 @@
   .task-list-row.focus-todo-row .task-list-action { flex: 1 1 max-content; }
   .task-list-panel .weekly-goal-list { grid-template-columns: minmax(0, 1fr); }
 }
+
+.ledger-batch-entry { margin-bottom: .85rem; }
+.ledger-batch-picker { display: block; margin-block: .5em .2em; font-weight: 650; }
+#ledgerBatchAction { min-width: 0; width: 100%; min-height: 44px; font: inherit; }
+#ledgerBatchRows { display: grid; gap: .35rem; margin-block: .65rem; }
+.ledger-batch-row { align-items: flex-start; flex-wrap: nowrap; min-height: 44px; }
+.ledger-batch-row > input { flex: none; width: 18px; height: 18px; margin: .15em .15em 0; }
+.ledger-batch-row > span, .ledger-batch-result { min-width: 0; overflow-wrap: anywhere; }
+.ledger-batch-row small { display: block; font-size: .85em; }
+.ledger-batch-entry button, #ledgerBatchStatus + .county-choices button,
+#ledgerBatchSelectAll, #ledgerBatchClear { min-height: 44px; }
