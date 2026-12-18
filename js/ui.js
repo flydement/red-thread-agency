@@ -4058,6 +4058,12 @@
           <summary>私密档案 · <span id="profilePrivateStatus">${privateHistory.label(ch)}</span></summary>
           <p class="item-desc">只记人物自述或实际发生的剧情；恋爱、结婚和第三者身份不会自动改变状态。</p>
           <p class="item-desc" id="profileAnonymousCount">匿名者 · 一夜情次数：${window.AnonymousLedger.countForPerson(window.GameEngine,ch.id)}</p>
+          ${ch.gender==='F'?`<label>匿名怀孕意愿 <select id="profileAnonymousPregnancyVote">
+            <option value="ask" ${window.AnonymousLedger.preference(ch)===null?'selected':''}>尚未答复</option>
+            <option value="yes" ${window.AnonymousLedger.preference(ch)===true?'selected':''}>本人同意</option>
+            <option value="no" ${window.AnonymousLedger.preference(ch)===false?'selected':''}>本人不同意</option>
+          </select></label><button type="button" class="btn-subtle" id="profileAnonymousVoteSave">记录本人答复</button>
+          <p class="item-desc" id="profileAnonymousVoteFeedback" role="status"></p>`:''}
           <label>性经历自述 <select id="profilePrivateHistorySelect" ${ch.intimacyConfirmed?'disabled':''}>
             <option value="unknown" ${privateHistory.status(ch)==='unknown'?'selected':''}>未登记</option>
             <option value="none" ${privateHistory.status(ch)==='none'?'selected':''}>没有性经历</option>
@@ -4604,6 +4610,11 @@
         });
       }
 
+      document.getElementById('profileAnonymousVoteSave')?.addEventListener('click',()=>{
+        const v=document.getElementById('profileAnonymousPregnancyVote').value;
+        const ok=window.AnonymousLedger.setPreference(window.GameEngine,ch.id,v==='ask'?null:v==='yes');
+        document.getElementById('profileAnonymousVoteFeedback').textContent=ok?'已记录本人答复，仅用于匿名者台账。':'当前无法记录该人物的答复。';
+      });
       document.getElementById('profilePrivateSave')?.addEventListener('click',()=>{
         const res=privateHistory.update(window.GameEngine,ch.id,modalTargetOpts,{
           status:document.getElementById('profilePrivateHistorySelect').value,

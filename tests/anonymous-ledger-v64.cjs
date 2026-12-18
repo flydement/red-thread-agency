@@ -25,10 +25,10 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
     const e=GameEngine, c=CountyChronicle, a=AnonymousLedger;
     e.enterSandbox('fresh');c.setAdults(e,true);c.sandboxStory(e,'family');
     const s=e.state,m=s.marriages[0];
-    const person=(name,gender,age=28)=>Object.assign(e.generateRandomCharacter('park',{forceRandom:true,gender}),{name,age,gender,isUnmarriedPregnant:false,status:'single',needsParentConfirm:false});
+    const person=(name,gender,age=28)=>Object.assign(e.generateRandomCharacter('park',{forceRandom:true,gender}),{name,age,gender,isUnmarriedPregnant:false,status:'single',needsParentConfirm:false,anonymousPregnancyPreference:true});
     const single=person('匿名测试单身','F'),third=person('匿名测试第三者','F'),minor=person('匿名测试未成年人','F',17),
       refused=Object.assign(person('匿名测试已拒绝','M'),{anonymousPreference:false}),kin=person('匿名测试亲属','M');
-    Object.assign(m.female,{age:28,isUnmarriedPregnant:false});Object.assign(m.male,{age:28});
+    Object.assign(m.female,{age:28,isUnmarriedPregnant:false,anonymousPregnancyPreference:true});Object.assign(m.male,{age:28});
     s.independentChildren=[{key:'anonymous-kin-fixture',person:kin,parents:[{id:m.female.id,name:m.female.name}],registered:true}];
     m.outsideRelations=[{id:'anonymous-fixture-third',person:third,state:'hidden',lead:'male',consent:{lead:true,partner:false,third:true},startDay:s.day,decisions:[]}];
     s.members.push(single,minor,refused,kin);
@@ -72,6 +72,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
    });
    await fill([f.male,f.spouse,f.single,f.third]);
    await p.locator('#anonymousWilling').check();
+   assert.match(await p.locator('#anonymousOdds').innerText(),/45%/);
    await risk.click();
    assert.equal(await risk.isDisabled(),true);
    assert.match(await p.locator('#anonymousFeedback').textContent(),/¥300/);
@@ -108,6 +109,55 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
    assert.equal(after.children,4);assert.equal(after.again,0);assert.equal(after.current,0);
    assert.equal(after.newKids.length,3);
    for(const row of after.newKids){assert.equal(row.unknown,true);assert.deepEqual(row.parents,[row.mother]);}
+   const oddsRegression=await p.evaluate(f=>{
+     const e=GameEngine,s=e.state,ledger=AnonymousLedger;
+     s.money=200000;
+     const extra=Object.assign(e.generateRandomCharacter('park',{forceRandom:true,gender:'F'}),{
+       age:27,gender:'F',name:'匿名明确拒绝',isUnmarriedPregnant:false,anonymousPregnancyPreference:false
+     });
+     s.members.push(extra);
+     const combos=[[f.male,f.single],[f.male,f.single,f.third],[f.male,f.single,f.third,f.spouse],
+       [f.male,f.single,f.third,f.spouse,extra.id]];
+     const rng=Math.random;Math.random=()=>.4;
+     const outcomes=combos.map(group=>{
+       s.anonymousPregnancies=[];
+       const out=ledger.begin(e,group,'risk',{confirmedWilling:true});
+       if(!out.ok)throw Error(out.msg);
+       return s.anonymousPregnancies.map(r=>r.motherId);
+     });
+     s.anonymousPregnancies=[];
+     const sameGender=ledger.begin(e,[f.single,f.third],'risk',{confirmedWilling:true});
+     if(s.anonymousPregnancies.length)throw Error('same-gender group generated pregnancy');
+     const funds=s.money;
+     const blocked=ledger.begin(e,[f.male,f.single,extra.id],'guaranteed',{confirmedWilling:true,motherIds:[f.single,extra.id]});
+     const untouched=s.money===funds&&s.anonymousPregnancies.length===0;
+     Math.random=rng;
+     s.money=99999;
+     GameUI.setTab('manage');
+     return {outcomes,lengths:outcomes.map(a=>a.length),sameGender:sameGender.ok,blocked:!blocked.ok,untouched,extra:extra.id};
+   },f);
+   assert.deepEqual(oddsRegression.lengths,[0,0,3,3]);
+   assert.ok(!oddsRegression.outcomes[3].includes(oddsRegression.extra));
+   assert.ok(oddsRegression.sameGender&&oddsRegression.blocked&&oddsRegression.untouched);
+   await p.locator('[data-msub=anonymous]').click();
+   await fill([f.male,f.single,f.third,oddsRegression.extra]);
+   await p.locator('#anonymousWilling').check();
+   assert.match(await p.locator('#anonymousReplies').innerText(),/匿名明确拒绝：本人不同意/);
+   await p.locator('#anonymousGuaranteedPlan summary').click();
+   const mothers=p.locator('#anonymousMothers input');
+   assert.equal(await mothers.count(),2);
+   await mothers.nth(0).check();
+   await mothers.nth(1).check();
+   assert.match(await p.locator('#anonymousTotal').innerText(),/100,000/);
+   const guaranteed=p.locator('[data-anonymous-mode=guaranteed]');
+   await guaranteed.click();
+   assert.match(await p.locator('#anonymousFeedback').innerText(),/资金不足/);
+   await p.evaluate(()=>{GameEngine.state.money=100000;Math.random=()=>.99;});
+   await guaranteed.click();
+   assert.match(await p.locator('#anonymousFeedback').innerText(),/已为 2 位/);
+   const paid=await p.evaluate(()=>({funds:GameEngine.state.money,pending:GameEngine.state.anonymousPregnancies}));
+   assert.equal(paid.funds,0);
+   assert.deepEqual(paid.pending.map(r=>r.motherId).sort(),[f.single,f.third].sort());
    assert.deepEqual(errors,[]);
    console.log(`${width}×${height}: anonymity, consent, fees, privacy, save/reload and cap OK`);
    await p.close();

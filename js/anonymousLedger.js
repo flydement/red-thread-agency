@@ -1,7 +1,10 @@
 'use strict';
 
 (function () {
-  const minimum = 2, maximum = 5, fee = 300, chance = 0.25, duration = 270;
+  const minimum = 2, maximum = 5, fee = 300, guaranteedFee = 50000, duration = 270;
+  const riskPercent = size => Number.isInteger(size)&&size>=minimum&&size<=maximum?25+(size-minimum)*10:0;
+  const formats = new Intl.NumberFormat('zh-CN');
+  const money = value => '¥'+formats.format(value);
   const active = eng => window.HouseholdRelations.adults(eng);
   const pregnancies = eng => Array.isArray(eng.state.anonymousPregnancies) ? eng.state.anonymousPregnancies : [];
   const activeForMother = (eng, id) => pregnancies(eng).find(r => r?.motherId === id && Number.isSafeInteger(r.dueDay));
@@ -31,15 +34,32 @@
     return (eng.state.marriages || []).find(m => !eng.isMarriageArchived(m) &&
       (m.male?.id === id || m.female?.id === id));
   }
-  function possibleMothers(eng, group) {
-    if (!group.some(window.FamilyLife.canFatherBirth)) return [];
-    return group.filter(p => window.FamilyLife.canStartPregnancy(p) &&
-      !window.FamilyLife.pregnancyOccupied(eng,p.id,p));
+  function preference(person) {
+    const value=person?.anonymousPregnancyPreference;
+    if(typeof value==='boolean')return value;
+    if(value==='ask')return null;
+    return typeof person?.childPlanPreference==='boolean'?person.childPlanPreference:null;
   }
-  function begin(eng, ids, mode, {confirmedWilling = false} = {}) {
+  function setPreference(eng,id,value) {
+    const copies=roster(eng).get(id);
+    if(!active(eng)||!copies?.length||!copies.every(p=>p.age>=18&&!p.deceased&&!p.dead)||
+      ![true,false,null].includes(value))return false;
+    copies.forEach(p=>{p.anonymousPregnancyPreference=value??'ask';});
+    eng.saveGame();
+    return true;
+  }
+  function consented(eng,person){
+    const copies=roster(eng).get(person.id)||[];
+    return copies.every(p=>preference(p)!==false)&&preference(person)===true;
+  }
+  function possibleMothers(eng,group) {
+    if (!group.some(window.FamilyLife.canFatherBirth)) return [];
+    return group.filter(p=>window.FamilyLife.canStartPregnancy(p)&&!window.FamilyLife.pregnancyOccupied(eng,p.id,p));
+  }
+  function begin(eng, ids, mode, {confirmedWilling = false, motherIds = []} = {}) {
     const fail = msg => ({ok:false,msg});
     if (!active(eng)) return fail('请先开启成人关系与家庭剧情。');
-    if (mode !== 'safe' && mode !== 'risk') return fail('请选择有效的安排。');
+    if (!['safe','risk','guaranteed'].includes(mode)) return fail('请选择有效的安排。');
     if (!Array.isArray(ids) || ids.length < minimum || ids.length > maximum || new Set(ids).size !== ids.length)
       return fail('请选择 2–5 位不同的成年角色。');
     const options = new Map(candidates(eng).map(p => [p.id,p]));
@@ -50,23 +70,31 @@
         return fail('有直系亲属或同父母的兄弟姐妹，无法登记。');
     if (confirmedWilling !== true) return fail('仅在每位成年人明确自愿后才能登记。');
 
-    const risky = mode === 'risk';
-    if (risky && (!Number.isFinite(eng.state.money) || eng.state.money < fee)) return fail('资金不足，没有扣款。');
-    const mothers = risky ? possibleMothers(eng,group) : [];
-    if (risky && !mothers.length) return fail('当前组合无符合年龄及孕期限制的角色，不收取费用。');
+    const risky = mode === 'risk', guaranteed = mode === 'guaranteed';
+    const mothers = risky||guaranteed ? possibleMothers(eng,group) : [];
+    const accepted=mothers.filter(p=>consented(eng,p));
+    const selected=guaranteed&&Array.isArray(motherIds)&&new Set(motherIds).size===motherIds.length?
+      accepted.filter(p=>motherIds.includes(p.id)):[];
+    if(guaranteed&&(!selected.length||selected.length!==motherIds.length))
+      return fail('请选择本次符合条件且本人明确同意的参与者；有退选、拒绝或未答复时不会扣款。');
+    const price = guaranteed ? guaranteedFee*selected.length : risky ? fee : 0;
+    if (price && (!Number.isFinite(eng.state.money) || eng.state.money < price))
+      return fail('资金不足，需要 '+money(price)+' 游戏经费，没有扣款。');
 
     const nextCounts = Object.create(null);
     Object.assign(nextCounts,counts(eng));
     for (const p of group) nextCounts[p.id] = Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id) + 1);
     eng.state.anonymousCounts = nextCounts;
-    if (risky) {
-      eng.state.money -= fee;
+    if (price) eng.state.money -= price;
+    if (price) {
       const dueDay = eng.state.day + duration;
-      const next = mothers.filter(() => Math.random() < chance).map(p => ({motherId:p.id,dueDay}));
-      if (next.length) eng.state.anonymousPregnancies = [...pregnancies(eng),...next];
+      const starts = guaranteed ? selected : accepted.filter(() => Math.random()*100 < riskPercent(group.length));
+      if (starts.length) eng.state.anonymousPregnancies = [...pregnancies(eng),...starts.map(p=>({motherId:p.id,dueDay}))];
     }
     eng.saveGame();
-    return {ok:true,msg:risky?'已登记 · 已支付 ¥300 游戏经费。若有后续，仅在当事人个人页显示。':'已安全登记，不会新增怀孕。'};
+    return {ok:true,msg:guaranteed?'已支付 '+money(price)+' 游戏经费，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
+      risky?'已登记 · 已支付 '+money(price)+' 游戏经费。'+(accepted.length?'若有后续，仅在当事人个人页显示。':'当前组合不会产生孕期。'):
+        '已安全登记，不会新增怀孕。'};
   }
 
   function settle(eng) {
@@ -113,32 +141,59 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:.55em">${Array.from({length:maximum},(_,i)=>pick(i)).join('')}</div>
       <label style="display:flex;align-items:flex-start;gap:.4em"><input type="checkbox" id="anonymousWilling">确认每位成年角色都明确自愿，没有任何人受到压力。</label>
       <div class="county-choices"><button type="button" class="btn-subtle" data-anonymous-mode="safe" disabled>安全交流 · 免费</button>
-      <button type="button" class="btn-subtle" data-anonymous-mode="risk" disabled>付费冒险交流 · ¥${fee}</button></div>
-      <p class="item-desc">安全交流不会怀孕。冒险交流中，符合条件的女性各有 ${Math.round(chance*100)}% 概率进入孕期；若有后续，父亲始终为未知。${window.FamilyLife.birthAgeLabel}。</p>`}
+      <button type="button" class="btn-subtle" data-anonymous-mode="risk" disabled>付费冒险交流 · ${money(fee)}</button></div>
+      <p class="item-desc" id="anonymousOdds" aria-live="polite">冒险交流：2 人 25%、3 人 35%、4 人 45%、5 人 55%。</p>
+      <ul id="anonymousReplies" class="item-desc" aria-label="各人怀孕意愿"></ul>
+      <details class="county-plan" id="anonymousGuaranteedPlan">
+        <summary>指定怀孕 · 100% · 每位 ${money(guaranteedFee)}</summary>
+        <p class="item-desc">仅可勾选本人已同意的参与者，可选多位。费用为游戏经费。</p>
+        <div id="anonymousMothers"></div>
+        <button type="button" class="btn-subtle" data-anonymous-mode="guaranteed" disabled>确认登记</button>
+        <p class="item-desc" id="anonymousTotal" aria-live="polite"></p>
+      </details>
+      <p class="item-desc">安全交流不会怀孕。性别不限；有符合生育年龄的男方时，只有符合条件且明确同意的女方才会独立判定。可在个人页「私密档案」查看本人意愿。父亲始终为未知。生育年龄：${window.FamilyLife.birthAgeLabel}。</p>`}
       <p class="item-desc" id="anonymousFeedback" role="status"></p></section>`;
     pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{ui.manageSubTab=btn.dataset.msub;ui.renderManage();}));
     const willing = pane.querySelector('#anonymousWilling');
     if (!willing) return;
     const picks = [...pane.querySelectorAll('[data-anonymous-person]')];
     const buttons = [...pane.querySelectorAll('[data-anonymous-mode]')];
+    const byId = new Map(people.map(p=>[p.id,p]));
+    const holder=pane.querySelector('#anonymousMothers'), replies=pane.querySelector('#anonymousReplies');
+    const odds=pane.querySelector('#anonymousOdds'), total=pane.querySelector('#anonymousTotal');
+    const scale='2 人 25%、3 人 35%、4 人 45%、5 人 55%。';
     const selected = () => picks.map(p=>p.value).filter(Boolean);
-    const sync = ()=>{
-      const ids = selected();
-      buttons.forEach(btn=>{btn.disabled=!willing.checked||ids.length<minimum||new Set(ids).size!==ids.length;});
+    const chosen = () => [...holder.querySelectorAll('input:checked')].map(el=>el.value);
+    function sync(rebuild=false){
+      const ids=selected(), valid=ids.length>=minimum&&new Set(ids).size===ids.length;
+      const mothers=valid?possibleMothers(eng,ids.map(id=>byId.get(id))):[];
+      const allowed=mothers.filter(p=>consented(eng,p));
+      if(rebuild){
+        holder.innerHTML=allowed.length?allowed.map(p=>`<label style="display:flex;gap:.4em;align-items:flex-start"><input type="checkbox" value="${escape(p.id)}"> ${escape(p.name)}</label>`).join(''):'<p class="item-desc">暂无符合条件且明确同意的参与者。</p>';
+        replies.innerHTML=mothers.map(p=>{
+          const vote=allowed.includes(p)?'本人同意':preference(p)===null?'尚未答复':'本人不同意';
+          return `<li>${escape(p.name)}：${vote}</li>`;
+        }).join('');
+      }
+      odds.textContent=!valid?'冒险交流：'+scale:allowed.length?`本次 ${ids.length} 人，明确同意的 ${allowed.length} 位女性各有 ${riskPercent(ids.length)}% 概率。`:
+        '当前无人符合条件并明确同意，怀孕概率为 0%，建议选择免费安全交流。';
+      const n=chosen().length;
+      total.textContent=n?`已选 ${n} 位，共 ${money(n*guaranteedFee)} 游戏经费。`:'任选已同意的人，勾选后显示合计。';
+      buttons.forEach(btn=>{btn.disabled=!willing.checked||!valid||(btn.dataset.anonymousMode==='guaranteed'&&!n);});
       picks.forEach(p=>{for(const opt of p.options) opt.disabled=opt.value!==p.value&&ids.includes(opt.value);});
-    };
-    for (const el of [willing,...picks]) el.addEventListener('change',()=>{
-      if(el!==willing) willing.checked=false;
-      sync();
-    });
+    }
+    for (const el of picks) el.addEventListener('change',()=>{willing.checked=false;sync(true);});
+    willing.addEventListener('change',()=>sync());
+    holder.addEventListener('change',()=>sync());
     buttons.forEach(btn=>btn.addEventListener('click',()=>{
-      const out = begin(eng,selected(),btn.dataset.anonymousMode,{confirmedWilling:willing.checked});
+      const out = begin(eng,selected(),btn.dataset.anonymousMode,{confirmedWilling:willing.checked,motherIds:chosen()});
       if(out.ok){willing.checked=false;picks.forEach(el=>{el.value='';});ui.renderAll();}
       const status = document.querySelector('#anonymousFeedback');
       if(status) status.textContent=out.msg;
       if(!out.ok) sync();
     }));
+    sync(true);
   }
 
-  window.AnonymousLedger = {activeForMother,begin,candidates,countForPerson:count,settle,render};
+  window.AnonymousLedger = {activeForMother,begin,candidates,riskPercent,preference,setPreference,countForPerson:count,settle,render};
 })();
