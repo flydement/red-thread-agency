@@ -304,15 +304,23 @@
           teahouse:   { x: 156, y: 214 },
           nightmarket:{ x: 150, y: 220 },
           nightclub:  { x: 154, y: 218 },
-          ktv:        { x: 154, y: 218 }
+          ktv:             { x: 154, y: 218 },
+          police_compound: { x: 148, y: 212 },
+          dock_billiards:  { x: 156, y: 216 },
+          intl_district:   { x: 152, y: 212 },
+          film_studio:     { x: 154, y: 214 }
         };
 
         const sc = window.GAME_CONFIG.SCENES[sid];
         if (sc && sc.keyNpc) {
           const kn = sc.keyNpc;
+          const knApp = kn.appearance || {};
           const knChar = {
-            id: kn.id, name: kn.name, gender: kn.appearance.gender, age: kn.appearance.age,
-            appTier: kn.appearance.appTier, look: {}
+            id: kn.id, name: kn.name,
+            gender: knApp.gender || 'F',
+            age: knApp.age || 32,
+            appTier: knApp.appTier || 2,
+            look: {}
           };
           const kp = keySpots[sid] || { x: 154, y: 212 };
           ents.push({
