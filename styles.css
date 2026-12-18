@@ -3507,3 +3507,13 @@ input[type="checkbox"] {
 #neighborContracts .item-main {min-width:0;overflow-wrap:anywhere}
 #neighborContracts button {min-height:44px}
 @media(max-width:380px){#neighborContracts .list-item-row {flex-wrap:wrap} #neighborContracts [data-neighbor-accept] {margin-inline-start:auto}}
+
+/* Anonymous ledger and sandbox: keep the picker and selected profiles usable on phones. */
+.anonymous-picker-grid, .anonymous-selected-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr)); gap:.45rem; margin:.55rem 0;
+}
+.anonymous-picker-grid label {display:grid; gap:.2rem; min-width:0;}
+.anonymous-picker-grid select {width:100%; min-width:0; max-width:100%;}
+.anonymous-person-card {width:100%; min-width:0; text-align:left;}
+.anonymous-person-card .relationship-identity {min-width:0; overflow-wrap:anywhere;}
+.anonymous-person-card .item-desc {display:block;}

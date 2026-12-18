@@ -5461,6 +5461,7 @@
             <strong>匿名者：自愿成人测试</strong>
             <p class="item-desc">新增两位有沙盒标记的成年测试角色，自动选中并打开匿名者台账。测试角色写入当前存档；不会改其他人的意愿、扣款或直接登记孕期。</p>
             <button type="button" class="btn-subtle" id="rtaPracticeAnonymous" ${countyState.adults?'':'disabled'}>生成自愿测试角色</button>
+            ${window.AnonymousLedger.sandboxPicker(this,engine)}
             ${countyState.adults?'':'<p class="item-desc">请先勾选上方「开启成人关系与家庭剧情」。</p>'}
           </div>
           <div class="county-test-event"><label for="rtaPracticeEvent">指定来信</label><select id="rtaPracticeEvent">
@@ -5747,13 +5748,17 @@
         Object.keys(s.reputation).forEach(k=>{s.reputation[k]=100;});
         eng.saveGame();runAndRefresh({ok:true,msg:'资金、店面、等级、技能和口碑已拉满。'});
       });
-      document.getElementById('rtaPracticeAnonymous').addEventListener('click',()=>{
-        const result=window.AnonymousLedger.sandboxPair(eng);
-        if(!result.ok){this.toast(result.msg,'warn');return;}
-        this.anonymousSandboxSelection=result.ids;
+      const goToAnonymous=ids=>{
+        this.anonymousSandboxSelection=ids;
         this.closeModal();
         this.manageSubTab='anonymous';
         this.setTab('manage');
+      };
+      window.AnonymousLedger.bindSandboxPicker(document,eng,goToAnonymous);
+      document.getElementById('rtaPracticeAnonymous').addEventListener('click',()=>{
+        const result=window.AnonymousLedger.sandboxPair(eng);
+        if(!result.ok){this.toast(result.msg,'warn');return;}
+        goToAnonymous(result.ids);
         this.toast(result.msg,'jade');
       });
       document.getElementById('rtaPracticeAdult').addEventListener('change',e=>{county.setAdults(eng,e.currentTarget.checked);this.openSandboxModal({storyFocus:true});});
