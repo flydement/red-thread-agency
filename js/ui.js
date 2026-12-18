@@ -798,7 +798,7 @@
         `;
       }
       const unrevealedCount = data.counts.unrevealed || 0;
-      const batchCount=window.GameEngine.dailyTodoBatchTargets(data).length;
+      const batchCount=window.DailyTodoAll.plan(window.GameEngine,{},data).actions.length;
       const qEsc = this.escapeAttr(this.todoSearch || '');
       const activeCatObj = (data.categories || []).find(c => c.id === data.category);
       const showCollapsedCatPill = !this.todoFiltersExpanded && activeCatObj && activeCatObj.id !== 'all';
@@ -811,7 +811,7 @@
             </div>
             <div class="focus-header-right">
               <button type="button" class="btn-subtle btn-xs" data-todo-process-batch
-                title="处理当前筛选中的免费电话回访，其他待办保留" ${batchCount?'':'disabled'}>一键处理${batchCount?' · '+batchCount:''}</button>
+                title="列出当前筛选内可自动办理的待办，付费项目会先核对费用" ${data.filteredItems.length?'':'disabled'}>一键处理${batchCount?' · '+batchCount:''}</button>
               ${(data.category === 'unrevealed' && unrevealedCount > 0) ? `
                 <button type="button" class="btn-subtle btn-xs" data-todo-reveal-all="1" title="花费 ¥100 一次性摸底全部在册会员">🔍 一键摸底 (-¥100)</button>
               ` : ''}
@@ -1092,11 +1092,7 @@
 
       const batchBtn=stripEl.querySelector('[data-todo-process-batch]');
       batchBtn?.addEventListener('click',()=>{
-        batchBtn.disabled=true;
-        const out=window.GameEngine.processDailyTodoBatch({category:this.todoFilter,query:this.todoSearch});
-        this.renderAll();
-        this.toast(out.done?`已完成 ${out.done} 户免费电话回访；其余 ${out.remaining} 条仍在当前待办。`:
-          '当前筛选没有可自动处理的免费电话回访；其他待办未改动。',out.done?'jade':'warn');
+        window.DailyTodoAll.open(this,{category:this.todoFilter,query:this.todoSearch});
       });
       const revealAllBtn = stripEl.querySelector('[data-todo-reveal-all]');
       if (revealAllBtn) {
@@ -1118,8 +1114,8 @@
         if (clearBtn) clearBtn.classList.toggle('is-hidden', !(this.todoSearch || '').trim());
         if (matchMeta) matchMeta.textContent = `显示 ${fresh.filteredItems.length} 条`;
         if(batchBtn){
-          const n=window.GameEngine.dailyTodoBatchTargets(fresh).length;
-          batchBtn.disabled=!n;batchBtn.textContent='一键处理'+(n?' · '+n:'');
+          const n=window.DailyTodoAll.plan(window.GameEngine,{},fresh).actions.length;
+          batchBtn.disabled=!fresh.filteredItems.length;batchBtn.textContent='一键处理'+(n?' · '+n:'');
         }
         if (bodyEl) {
           bodyEl.innerHTML = this.renderDailyTodoRowsHtml(fresh);

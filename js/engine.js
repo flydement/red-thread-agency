@@ -1959,7 +1959,7 @@
     }
 
     // 会员看茶深聊 / 核验 / 本人意愿沟通（解锁家底细分、副性格、隐藏心事）
-    consultMember(charId, topic) {
+    consultMember(charId, topic, {batch=false} = {}) {
       const char = this.state.members.find(m => m.id === charId);
       if (!char) return { ok: false, msg: '未找到该会员档案' };
 
@@ -2010,7 +2010,7 @@
 
       this.saveGame();
       this.emit('member_updated', char);
-      if (!char.hiddenIdentity && (char.chatCount || 0) >= 2) {
+      if (!batch && !char.hiddenIdentity && (char.chatCount || 0) >= 2) {
         this.tryTriggerHiddenIdentity(char.id, false);
       }
       return { ok: true, msg, char };
