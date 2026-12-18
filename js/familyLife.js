@@ -98,10 +98,10 @@
       window.HouseholdRelations.pendingBirthCount(eng,m):Number(Boolean(m.familyChildPlan));
     return children.length+hidden+pregnancies+publicSlots;
   }
-  function roster(eng){
+  function roster(eng,{includeOrdained=false}={}){
     const s=eng.state,groups=new Map();
     const add=person=>{
-      if(!person?.id)return;
+      if(!person?.id||!includeOrdained&&window.MonasticLife?.isUnavailable(eng,person.id))return;
       if(!groups.has(person.id))groups.set(person.id,[]);
       const list=groups.get(person.id);
       if(!list.includes(person))list.push(person);
@@ -112,6 +112,7 @@
     }
     for(const r of [...(s.dating||[]),...(s.friends||[])]){add(r.male);add(r.female);}
     for(const p of s.members||[])add(p);
+    if(includeOrdained)for(const p of window.MonasticLife?.birthPeople(eng)||[])add(p);
     for(const people of groups.values())for(const person of people)
       for(const row of window.HouseholdRelations?.continuations?.(person)||[])add(row?.person);
     return groups;
@@ -134,7 +135,7 @@
   }
   function hydratePregnancies(eng){
     const s=eng.state;
-    for(const people of roster(eng).values()){
+    for(const people of roster(eng,{includeOrdained:true}).values()){
       const anchor=people.find(p=>canBePregnant(p)&&Number.isSafeInteger(p.pregnancyDueDay));
       const mother=anchor||people.find(canBePregnant);
       if(!mother)continue;
@@ -165,7 +166,7 @@
     for(const m of s.marriages||[])if(!eng.isMarriageArchived(m))
       for(const p of [m.male,m.female])if(p?.gender==='F')byMother.set(p.id,m);
     let born=0;
-    for(const people of roster(eng).values()){
+    for(const people of roster(eng,{includeOrdained:true}).values()){
       const primary=people[0];
       if(!canBePregnant(primary))continue;
       const due=normalizePregnancy(primary,s.day);
@@ -232,7 +233,7 @@
     const scenes=available(eng);
     let index;
     for(const row of entries){
-      if(row.registered||eng.findCharacterTarget(row.person.id)?.char)continue;
+      if(row.registered||window.MonasticLife?.isUnavailable(eng,row.person.id)||eng.findCharacterTarget(row.person.id)?.char)continue;
       const scene=currentScene(eng,row,scenes);
       if(!scene)continue;
       const person=previous.get(row.person.id)||row.person;
@@ -248,7 +249,7 @@
     const scenes=available(eng);
     let index;
     for(const row of entries){
-      if(row.registered||currentScene(eng,row,scenes)!==scene||eng.findCharacterTarget(row.person.id)?.char)continue;
+      if(row.registered||window.MonasticLife?.isUnavailable(eng,row.person.id)||currentScene(eng,row,scenes)!==scene||eng.findCharacterTarget(row.person.id)?.char)continue;
       row.person=previous.find(p=>p?.id===row.person.id)||row.person;
       const src=(index ||= sources(eng)).get(row.key);
       if(src)row.person.age=Math.max(18,Math.floor(age(eng,src.child)/12)-(row.ageReduction||0));
@@ -305,9 +306,11 @@
   function related(eng,a,b){
     if(!a||!b)return false;
     const p=(record(eng,a)?.parents||[]).filter(x=>x?.id),q=(record(eng,b)?.parents||[]).filter(x=>x?.id);
-    return p.some(x=>x.id===b)||q.some(x=>x.id===a)||p.some(x=>q.some(y=>x.id===y.id));
+    const same=(x,y)=>window.MonasticKin?.sameLineage(eng,x,y)??x===y;
+    return (a!==b&&same(a,b))||p.some(x=>same(x.id,b))||q.some(x=>same(x.id,a))||p.some(x=>q.some(y=>same(x.id,y.id)));
   }
   function forParent(eng,id,privateOnly=false){
+    if(window.MonasticKin?.isDetached(eng,id))return [];
     return [...sources(eng).values()].filter(row=>isSecret(eng,row)===privateOnly&&knows(eng,row,id)&&
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }

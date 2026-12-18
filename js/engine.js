@@ -4546,6 +4546,7 @@
     }
 
     findCharacterTarget(charId, opts = {}) {
+      if(window.MonasticLife?.isUnavailable(this,charId))return null;
       if(opts?.outsideStyle){
         const person=window.HouseholdRelations?.portraitTarget(this,opts.outsideStyle);
         return person?.id===charId?{char:person,isOutside:true,isMarried:false,isFriend:false,isDating:false}:null;

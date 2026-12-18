@@ -177,7 +177,7 @@
 
   function settle(eng) {
     if (!pregnancies(eng).some(p => p?.dueDay <= eng.state.day)) return 0;
-    const people = roster(eng), kept = [], completed = new Set();
+    const people = window.FamilyLife.roster(eng,{includeOrdained:true}), kept = [], completed = new Set();
     const s = eng.state;
     for (const pending of pregnancies(eng)) {
       if (!pending?.motherId || !Number.isSafeInteger(pending.dueDay) || completed.has(pending.motherId)) continue;
@@ -221,7 +221,8 @@
     for(const {pair,married} of pairs){
       const a=pair?.male,b=pair?.female;
       if(!a?.id||!b?.id||a.id===b.id||a.age<18||b.age<18||a.deceased||b.deceased||a.dead||b.dead)continue;
-      const nA=count(eng,a.id),nB=count(eng,b.id);
+      const afterCleanse=id=>Math.max(0,count(eng,id)-Math.max(0,Number(s.monasticAnonymousBaselines?.[id])||0));
+      const nA=afterCleanse(a.id),nB=afterCleanse(b.id);
       const n=Math.max(nA,nB),source=nA>0?a:b;
       if(n<3||(nA>0&&nB>0))continue;
       const key=JSON.stringify([a.id,b.id].sort());

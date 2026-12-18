@@ -38,7 +38,7 @@
     return data&&(eng.state.marriages||[]).find(m=>validMarriage(eng,m)&&m.id===data.marriageId&&
       [m.male.id,m.female.id].includes(data.id)&&[m.male.id,m.female.id].includes(data.spouseId));
   }
-  const usableEntry=(entry)=>Boolean(entry?.id&&entry.participantIds?.length===2&&entry.participantIds[0]!==entry.participantIds[1]);
+  const usableEntry=(entry)=>Boolean(entry?.id&&!entry.monasticClosed&&entry.participantIds?.length===2&&entry.participantIds[0]!==entry.participantIds[1]);
   function history(entry){
     if(Array.isArray(entry.history))return entry.history.filter(row=>row&&typeof row.text==='string').slice(0,MAX_HISTORY);
     return entry.note?[{day:entry.updatedDay||entry.createdDay||null,text:entry.note}]:[];
@@ -66,7 +66,7 @@
     if(entry?.status==='neighbor'&&(!originalMarriage(eng,entry,0)||!originalMarriage(eng,entry,1)))entry=null;
     if(entry&&entry.status!=='neighbor')return result(false,'这段关系已进入婚外剧情，请到对应关系卡处理。');
     if(entry?.affection>=100)return result(false,'好感已达到上限，不需要再付费。');
-    if(!entry&&rows(eng).length>=MAX_THREADS)return result(false,'友邻台账已满，暂不能增加新联络。');
+    if(!entry&&rows(eng).filter(usableEntry).length>=MAX_THREADS)return result(false,'友邻台账已满，暂不能增加新联络。');
     if(eng.state.money<option.cost)return result(false,`现金不足：需 ¥${option.cost}，当前 ¥${eng.state.money}。`);
     if(!entry){
       const original=x=>({id:x.person.id,name:x.person.name,gender:x.person.gender,age:x.person.age,
@@ -208,6 +208,6 @@
         }))
       }))};
   }
-  const count=eng=>enabled(eng)?rows(eng).length:null;
+  const count=eng=>enabled(eng)?rows(eng).filter(usableEntry).length:null;
   window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,weekly,sandboxReveal};
 })();

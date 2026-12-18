@@ -1802,7 +1802,7 @@
             <strong>${this.escapeAttr(child.nickname||'未取乳名')}</strong>
             <span>${e.formatChildAge(e.getChildAgeMonths(child))} · ${visible&&child.householdOrigin?this.escapeAttr(child.householdOrigin):'在册子女'}</span>
           </button>
-          ${child.fatherUnknown?`<p>母亲：${this.escapeAttr(child.householdParentLabels?.[0]||'未登记')} · 父亲：未知</p>`:visible&&child.householdParentLabels?.length?`<p>亲生父母：${child.householdParentLabels.map(n=>this.escapeAttr(n)).join('、')}</p>`:''}
+          ${child.fatherUnknown?`<p>母亲：${this.escapeAttr(window.MonasticKin.parentText(e,child.householdParentIds?.[0],child.householdParentLabels?.[0]||'未登记'))} · 父亲：未知</p>`:visible&&child.householdParentLabels?.length?`<p>亲生父母：${child.householdParentLabels.map((n,i)=>this.escapeAttr(window.MonasticKin.parentText(e,child.householdParentIds?.[i],n))).join('、')}</p>`:''}
           ${visible&&child.householdCareStatus?`<p>${this.escapeAttr(child.householdCareStatus)}${child.householdBirthSupport?' · 抚恤金 ¥'+Number(child.householdBirthSupport).toLocaleString():''}</p>`:''}
         </li>`).join('')}</ul>`:''}
         ${children.length?`<button type="button" class="btn-subtle btn-xs" data-family-growth="${this.escapeAttr(m.id)}">查看家庭成长事件</button>`:''}
@@ -1824,8 +1824,8 @@
       };
       this.openModal(`
         <h2 class="section-heading">${this.escapeAttr(child.nickname||'子女档案')} · ${e.formatChildAge(age)}</h2>
-        <p class="item-desc">${secret?'秘密子女 · 独立不会自动曝光。':''}${child.fatherUnknown?'母亲：'+this.escapeAttr(row.parents[0]?.name||'未登记')+' · 父亲：未知':row.parents.length?' 亲生父母：'+row.parents.map(p=>this.escapeAttr(p.name)).join('、'):''}</p>
-        ${child.custodianName?`<p class="item-desc">跟随照护：${this.escapeAttr(child.custodianName)}（不改变亲生父母）</p>`:''}
+        <p class="item-desc">${secret?'秘密子女 · 独立不会自动曝光。':''}${child.fatherUnknown?'母亲：'+this.escapeAttr(window.MonasticKin.parentText(e,row.parents[0]?.id,row.parents[0]?.name||'未登记'))+' · 父亲：未知':row.parents.length?' 亲生父母：'+row.parents.map(p=>this.escapeAttr(window.MonasticKin.parentText(e,p.id,p.name))).join('、'):''}</p>
+        ${child.custodianName?`<p class="item-desc">跟随照护：${this.escapeAttr(window.MonasticKin.parentText(e,child.custodianId,child.custodianName))}（不改变亲生父母）</p>`:''}
         ${feedback?`<p class="county-plan" id="childLifeFeedback" role="status">${this.escapeAttr(feedback)}</p>`:''}
         ${education?.stage?`<section class="county-plan"><h3>${education.stage.title}</h3>
           <p>${education.done?'已安排':wait?`这个家庭 ${wait} 天后可处理下一件成长事项。`:this.escapeAttr(education.stage.intro)}</p>
@@ -3229,6 +3229,7 @@
           ${neighborService?`<button type="button" class="seg-btn ${subTab === 'neighbors'?'is-active':''}" data-msub="neighbors">友邻${neighborCount!=null?` <span class="relationship-tab-count" aria-label="${neighborCount} 段友邻记录">${neighborCount}</span>`:''}</button>`:''}
           <button type="button" class="seg-btn ${subTab === 'anonymous' ? 'is-active' : ''}" data-msub="anonymous">匿名者</button>
           <button type="button" class="seg-btn ${subTab === 'private-companion' ? 'is-active' : ''}" data-msub="private-companion">私密伴侣</button>
+          <button type="button" class="seg-btn ${subTab === 'monastic' ? 'is-active' : ''}" data-msub="monastic">出家</button>
           <button type="button" class="seg-btn ${subTab === 'outside' ? 'is-active' : ''}" data-msub="outside">第三者${outsideCount!==null?` <span class="relationship-tab-count" aria-label="${outsideCount} 段在册">${outsideCount}</span>`:('')}</button>
         </div>
       `;
@@ -3243,6 +3244,7 @@
         return;
       }
       if (subTab === 'neighbors'&&neighborData&&this.renderNeighborAffairs) { this.renderNeighborAffairs(pane,subTabBarHtml,neighborData);return; }
+      if (subTab === 'monastic') { this.renderMonasticLedger(pane,subTabBarHtml);return; }
       if (subTab === 'private-companion') { this.renderPrivateCompanionDesk(pane,subTabBarHtml);return; }
       if (subTab === 'anonymous') { window.AnonymousLedger.render(this,pane,subTabBarHtml);return; }
       if (subTab === 'outside') { this.renderRelationshipDesk(pane,subTabBarHtml);return; }
@@ -3930,14 +3932,14 @@
       let ch = typeof charOrId === 'string'
         ? (s.members.find(m => m.id === charOrId) || (s.walkIns || []).find(w => w.id === charOrId))
         : charOrId;
-      if (!ch) {
+      if (!ch||window.MonasticLife?.isUnavailable(window.GameEngine,ch.id)) {
         this.toast('未找到该人物资料', 'warn');
         return;
       }
       const currentRelationships=this.currentProfileRelationships(ch.id);
       const childInfo=window.FamilyGrowth.profileChildren(window.GameEngine,ch);
       const secretChildren=window.SecretFamily.forPerson(window.GameEngine,ch.id);
-      const parentLinks=window.FamilyLife.parents(window.GameEngine,ch.id,opts.privateFamilyViewer);
+      const parentLinks=window.MonasticKin.maskParents(window.GameEngine,window.FamilyLife.parents(window.GameEngine,ch.id,opts.privateFamilyViewer));
       const wards=window.ChildCustody.forCaregiver(window.GameEngine,ch.id);
       const wardKeys=new Set(wards.map(row=>row.key));
       const listedChildren=window.FamilyLife.forParent(window.GameEngine,ch.id).filter(row=>!wardKeys.has(row.key));
@@ -4183,7 +4185,7 @@
           ${wards.map(({key,child})=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(key)}">${this.escapeAttr(child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,child))}</button>`).join('')}
         </details>`:''}
         ${parentLinks.length?`<section class="county-plan" id="profileParentLinks"><h3>亲生父母</h3>
-          ${parentLinks.map(parent=>this.resolveLinkedProfile(parent.id,opts.privateFamilyViewer)?
+          ${parentLinks.map(parent=>parent.clickable&&this.resolveLinkedProfile(parent.id,opts.privateFamilyViewer)?
             `<button type="button" class="btn-subtle btn-xs" data-profile-parent="${this.escapeAttr(parent.id)}">${this.escapeAttr(parent.name)}</button>`:
             `<span class="county-tag">${this.escapeAttr(parent.name)}</span>`).join(' ')}
           ${window.FamilyLife.record(window.GameEngine,ch.id)?.fatherUnknown?'<span class="county-tag">父亲：未知</span>':''}

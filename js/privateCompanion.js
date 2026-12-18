@@ -26,7 +26,7 @@
     (kind!=='marriages'||!eng.isMarriageArchived(r))):[];
   const relationText={marriages:'已婚',dating:'交往中',friends:'朋友',members:'在册'};
   const actualPair=(row,a,b)=>Boolean(row&&((row.male.id===a&&row.female.id===b)||(row.male.id===b&&row.female.id===a)));
-  const validRow=t=>Boolean(typeof t?.id==='string'&&Array.isArray(t.participantIds)&&t.participantIds.length===2&&
+  const validRow=t=>Boolean(!t?.monasticClosed&&typeof t?.id==='string'&&Array.isArray(t.participantIds)&&t.participantIds.length===2&&
     t.participantIds.every(id=>typeof id==='string'&&id)&&t.participantIds[0]!==t.participantIds[1]);
   const sameParticipants=(t,a,b)=>validRow(t)&&t.participantIds.includes(a)&&t.participantIds.includes(b);
   const find=(eng,id)=>rows(eng).find(t=>validRow(t)&&t.id===id);
@@ -38,7 +38,7 @@
   function peopleIndex(eng){
     const out=new Map();
     const add=(p,kind,row=null,other=null)=>{
-      if(adult(p)&&!out.has(p.id))out.set(p.id,{person:p,kind,row,other});
+      if(adult(p)&&!window.MonasticLife?.isUnavailable(eng,p.id)&&!out.has(p.id))out.set(p.id,{person:p,kind,row,other});
     };
     for(const kind of ['marriages','dating','friends'])for(const row of active(eng,kind)){
       add(row.male,kind,row,row.female);

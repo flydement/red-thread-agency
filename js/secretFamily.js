@@ -121,10 +121,10 @@
     for(const r of records(eng)){
       if(isNeighborBirth(r)||r.status!=='pending'||r.due>month(eng))continue;
       const c=getCase(eng,r.rowId);
-      const refused=r.mode!=='pressure'&&((!r.exposed&&(c?.row.coerced||c?.row.consent?.third!==true||c?.row.consent?.lead!==true))||
+      const refused=!r.monasticDetached&&r.mode!=='pressure'&&((!r.exposed&&(c?.row.coerced||c?.row.consent?.third!==true||c?.row.consent?.lead!==true))||
         r.parentIds.some(id=>[c?.owner,c?.row.person,eng.findCharacterTarget(id)?.char]
           .some(person=>person?.id===id&&person.childPlanPreference===false)));
-      if((!r.exposed&&!c)||refused){
+      if((!r.exposed&&!c&&!r.monasticDetached)||refused){
         r.status='canceled';changed++;continue;
       }
       const family=r.exposed?(eng.state.marriages||[]).find(m=>m.id===r.familyId):null;
