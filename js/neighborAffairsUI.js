@@ -195,18 +195,20 @@
     if(!active){S.actor='';S.target='';}
     const currentFilter=Object.hasOwn(filters,S.filter)?S.filter:'all';
     const counts=threads.reduce((result,t)=>{if(Object.hasOwn(filters,t.status)&&t.status!=='all')result[t.status]=(result[t.status]||0)+1;return result;},{all:threads.length});
+    const canArrange=people.some(p=>people.some(other=>inOtherFamily(other,p)));
     const visible=currentFilter==='all'?threads:threads.filter(t=>t.status===currentFilter);
     pane.innerHTML=tabs+`<section id="neighborAffairDesk">
-      <h2 class="section-heading">友邻 <span class="relationship-tab-count" id="neighborAffairThreadCount">${threads.length}</span></h2>
+      <div class="ledger-neighbor-head"><h2 class="section-heading">友邻 <span class="relationship-tab-count" id="neighborAffairThreadCount">${threads.length}</span></h2>
+        ${data?.enabled&&canArrange?`<button type="button" class="btn-subtle btn-xs ledger-mobile-shortcut" id="neighborAffairArrangeJump" aria-controls="neighborAffairCompose">安排往来 ↓</button>`:''}</div>
       ${data?.enabled?`<p class="item-desc">在不同家庭的已婚成年人之间安排来往。好感度达到 ${threshold} 可单独询问双方意愿；秘密关系可能被发现。</p>
-      <div class="relationship-actions" role="group" aria-label="按友邻状态筛选" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
+      <div class="relationship-actions neighbor-affair-filters" role="group" aria-label="按友邻状态筛选" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
         ${Object.entries(filters).map(([key,title])=>`<button type="button" class="${key===currentFilter?'btn-primary':'btn-subtle'} btn-xs"
           data-neighbor-filter="${key}" aria-pressed="${key===currentFilter}" style="min-width:0;min-height:38px;padding-inline:2px;white-space:normal;overflow-wrap:anywhere">${title} ${counts[key]||0}</button>`).join('')}
       </div>
       <p class="county-plan" id="neighborAffairFeedback" role="status" tabindex="-1" ${S.feedback?'':'hidden'}>${safe(S.feedback)}</p>
       <div id="neighborAffairResults">${visible.length?visible.map((thread,index)=>card(eng,thread,threshold,index,roster)).join(''):
         `<p class="item-desc">${currentFilter==='all'?'暂无友邻往来。':'此状态暂无友邻记录。'}</p>`}</div>
-      ${people.some(p=>people.some(other=>inOtherFamily(other,p)))?`<section class="relationship-controls">
+      ${canArrange?`<section class="relationship-controls" id="neighborAffairCompose">
         <h3>安排友邻来往</h3>
         <div class="relationship-filters">
           <label for="neighborAffairActor">由谁发起<select id="neighborAffairActor"><option value="">请选择已婚人物</option>${people.map(p=>`<option value="${safe(p.id)}" ${p.id===S.actor?'selected':''}>${safe(label(p))} · 配偶：${safe(p.spouseName||'未登记')}</option>`).join('')}</select></label>
@@ -233,6 +235,10 @@
     if(!data?.enabled)return;
     const desk=pane.querySelector('#neighborAffairDesk'),actor=desk.querySelector('#neighborAffairActor');
     const target=desk.querySelector('#neighborAffairTarget'),search=desk.querySelector('#neighborAffairSearch');
+    desk.querySelector('#neighborAffairArrangeJump')?.addEventListener('click',()=>{
+      desk.querySelector('#neighborAffairCompose')?.scrollIntoView({block:'start'});
+      actor?.focus({preventScroll:true});
+    });
     const interactButtons=[...desk.querySelectorAll('[data-neighbor-affair-interact]')];
     const refreshList=()=>this.renderAll();
     desk.querySelectorAll('[data-neighbor-filter]').forEach(button=>button.addEventListener('click',()=>{

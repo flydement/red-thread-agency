@@ -118,9 +118,8 @@
     const people=ids.map(id=>roster.get(id)?.[0]);
     if(people.some(p=>!p||p.age<18||p.deceased||p.dead))return fail('有参与者已无法建立朋友关系。');
     if(isExistingFriend(eng,ids))return fail('两人已经是朋友。');
-    const target=people[1];
-    if(roster.get(target.id).some(p=>p.anonymousFriendPreference===false))
-      return fail(`${target.name}暂不愿意登记朋友关系。`);
+    const target=people[1], unwilling=people.find(person=>roster.get(person.id).some(p=>p.anonymousFriendPreference===false));
+    if(unwilling)return fail(`${unwilling.name}暂不愿意登记朋友关系。`);
     if(standardEligible(eng,ids)){
       const r=standardFriend(eng,ids);
       if(r.ok)return {ok:true,msg:`${target.name}接受了朋友邀请。已加入「经营与活动 → 朋友」。`};
@@ -128,17 +127,38 @@
     }
     eng.state.platonicFriends=[...friendRows(eng),{ids:[...ids].sort()}];
     eng.saveGame();
-    return {ok:true,msg:`${target.name}接受了朋友邀请。已登记纯友谊，不改现有关系。`};
+    return {ok:true,msg:`${target.name}接受了朋友邀请。已加入「经营与活动 → 朋友」，不会改变现有关系。`};
   }
-  function promotePlatonic(eng,key){
-    const row=listedFriends(eng).find(r=>r.key===key);
-    if(!row||!standardEligible(eng,row.ids))
-      return {ok:false,msg:'现阶段只能保持纯友谊；双方须单身且符合交往条件，才可转入可发展列表。'};
+  function reconcileFriends(eng){
     const old=friendRows(eng);
-    eng.state.platonicFriends=old.filter(r=>!r?.ids||friendKey(r.ids)!==key);
-    const r=standardFriend(eng,row.ids);
-    if(!r.ok)eng.state.platonicFriends=old;
-    return r;
+    if(!old.length)return 0;
+    const roster=window.FamilyLife.roster(eng), seen=new Set();
+    const keyFor=r=>Array.isArray(r?.ids)&&r.ids.length===2&&r.ids[0]!==r.ids[1]?friendKey(r.ids):null;
+    const normal=new Set((eng.state.friends||[]).filter(r=>r?.male?.id&&r?.female?.id).map(r=>friendKey([r.male.id,r.female.id])));
+    // Remove a legacy duplicate only when the same pair already has the everyday friend card.
+    const pending=old.filter(r=>{
+      const key=keyFor(r);
+      if(!key)return true;
+      if(seen.has(key)||normal.has(key))return false;
+      seen.add(key);
+      return true;
+    });
+    if(pending.length!==old.length)eng.state.platonicFriends=pending;
+    let moved=0;
+    for(const r of pending){
+      const key=keyFor(r);
+      if(!key||!standardEligible(eng,r.ids)||
+        r.ids.some(id=>!roster.has(id)||roster.get(id).some(p=>p.anonymousFriendPreference===false)))continue;
+      // The original invitation already established mutual agreement to be friends.
+      // Move through the same entry point as all other friends; don't grant extra familiarity.
+      const before=eng.state.platonicFriends;
+      eng.state.platonicFriends=before.filter(row=>keyFor(row)!==key);
+      const result=standardFriend(eng,r.ids);
+      if(result.ok)moved++;
+      else eng.state.platonicFriends=before;
+    }
+    if(!moved&&pending.length!==old.length)eng.saveGame();
+    return moved;
   }
   const gains={greeting:20,place:24,story:25,boundaries:31};
   const get=id=>Object.hasOwn(venues,id)?venues[id]:null;
@@ -148,15 +168,16 @@
   };
   function markup(ui,eng) {
     const chosen=current(eng).venue;
-    return `<details class="county-plan anonymous-venue-section" open>
+    return `<details class="county-plan anonymous-venue-section" id="anonymousVenueSection" open>
       <summary>场景与人物对话</summary>
       <label class="anonymous-venue-picker"><span>选择场地</span>
         <select id="anonymousVenueSelect">${Object.entries(venues).map(([id,v])=>
           `<option value="${id}"${chosen===id?' selected':''}>${ui.escapeAttr(v.name)}</option>`).join('')}</select>
       </label>
       <p class="item-desc" id="anonymousVenueDescription"></p>
+      <p class="item-desc anonymous-scene-status" id="anonymousVenueStatus"></p>
       <div class="anonymous-venue-map" id="anonymousVenueMap" role="group" aria-label="场景导航" aria-describedby="anonymousVenueGuide"></div>
-      <p class="item-desc" id="anonymousVenueGuide">选主角后直接点地面，人物会沿通道绕开障碍走过去。点其他人物打开事件；切换主角请用「选他／选她」或事件里的切换选项。</p>
+      <p class="item-desc" id="anonymousVenueGuide">点空地移动；点其他人物互动。要换主角，可用头像旁的「选他／选她」。</p>
       <div id="anonymousVenueControls"></div>
       <p class="item-desc" id="anonymousVenueNotice" role="status"></p>
       <ol class="anonymous-venue-dialogue" id="anonymousVenueDialogue" aria-live="polite" aria-label="场景对话"></ol>
@@ -167,6 +188,7 @@
     const picker=pane.querySelector('#anonymousVenueSelect');
     const stage=pane.querySelector('#anonymousVenueMap');
     const desc=pane.querySelector('#anonymousVenueDescription');
+    const sceneStatus=pane.querySelector('#anonymousVenueStatus');
     const controls=pane.querySelector('#anonymousVenueControls');
     const log=pane.querySelector('#anonymousVenueDialogue');
     const notice=pane.querySelector('#anonymousVenueNotice');
@@ -275,6 +297,8 @@
         }).join('');
       drawActors();
       const actor=people.find(p=>p.id===state.actor),target=people.find(p=>p.id===state.target);
+      sceneStatus.textContent=actor?('主角：'+actor.name+(target?' · 对话：'+target.name:'')):
+        (people.length?'点场景人物或「选他／选她」设为主角。':'先在上方选参与者。');
       const pair=actor&&target?[actor.id,target.id]:null;
       const score=pair?(state.rapport.get(friendKey(pair))||0):0;
       const isFriend=pair&&isExistingFriend(eng,pair);
@@ -285,7 +309,7 @@
         btn.setAttribute('aria-pressed',String(selected));
       });
       notice.textContent=state.notice;
-      controls.innerHTML=actor?`<p class="item-desc" id="anonymousVenueIdentity">当前扮演：${esc(actor.name)}${target?' · 对话对象：'+esc(target.name):' · 还未选对话对象'}</p>
+      controls.innerHTML=actor?`<p class="item-desc anonymous-scene-identity" id="anonymousVenueIdentity">当前扮演：${esc(actor.name)}${target?' · 对话对象：'+esc(target.name):' · 还未选对话对象'}</p>
         <label class="anonymous-target-picker"><span>对话对象</span><select id="anonymousSceneTarget">
           <option value="">请选择人物</option>
           ${people.filter(p=>p.id!==actor.id).map(p=>`<option value="${esc(p.id)}" ${p.id===state.target?'selected':''}>${esc(p.name)}</option>`).join('')}
@@ -441,5 +465,5 @@
       render();
     },chooseActor,selectedVenue:()=>state.venue};
   }
-  window.AnonymousVenues={get,defaultVenue,markup,bind,listedFriends,standardEligible,promotePlatonic};
+  window.AnonymousVenues={get,defaultVenue,markup,bind,listedFriends,reconcileFriends};
 })();

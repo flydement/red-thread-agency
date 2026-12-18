@@ -60,7 +60,7 @@ const assert=require('node:assert/strict');
    for(const id of ['greeting','place','story','boundaries'])await act(id).click();
    assert.equal(await score.getAttribute('value'),'100');
    await act('friend').click();
-   assert.match(await p.locator('#anonymousVenueNotice').textContent(),/纯友谊/);
+   assert.match(await p.locator('#anonymousVenueNotice').textContent(),/不会改变现有关系/);
    const pure=await p.evaluate(f=>{
     const e=GameEngine,s=e.state;const row=s.platonicFriends.find(x=>x.ids.includes(f.man)&&x.ids.includes(f.spouse));
     return {onlyIds:Object.keys(row),married:s.marriages.some(m=>m.id===f.married),desktop:s.friends.length};
@@ -72,15 +72,38 @@ const assert=require('node:assert/strict');
    await p.reload();
    await p.locator('[data-tab=manage]').click();await p.locator('[data-msub=friends]').click();
    assert.equal(await p.locator('[data-platonic-friend]').count(),1);
-   const progress=await p.evaluate(f=>{
-    const e=GameEngine,s=e.state,r=s.friends.find(r=>r.male.id===f.man||r.female.id===f.man);
+   const old=await p.evaluate(()=>{
+    const e=GameEngine,s=e.state,make=(name,gender)=>Object.assign(e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}),
+      {name,gender,age:28,orientation:'hetero',status:'single',needsParentConfirm:false,anonymousFriendPreference:true});
+    const a=make('旧存档朋友甲','M'),b=make('旧存档朋友乙','F'),c=make('亲属记录甲','M'),d=make('亲属记录乙','F'),k=make('共同家长','F');
+    const refuser=Object.assign(make('不愿登记','M'),{anonymousFriendPreference:false}), another=make('待联络乙','F');
+    s.members.push(a,b,c,d,refuser,another);
+    (s.independentChildren ||= []).push(...[c,d].map(person=>({key:'test-kin-'+person.id,person,parents:[{id:k.id,name:k.name}],registered:true})));
+    s.platonicFriends.push({ids:[a.id,b.id]},{ids:[b.id,a.id]},{ids:[c.id,d.id]},{ids:[refuser.id,another.id]});
+    e.saveGame();GameUI.renderManage();
+    return {ids:[a.id,b.id],kin:[c.id,d.id],refused:[refuser.id,another.id]};
+   });
+   for(let attempt=0;attempt<2;attempt++){
+    assert.equal(await p.locator('[data-platonic-promote]').count(),0);
+    const migrated=await p.evaluate(o=>{
+     const s=GameEngine.state, match=(r,ids)=>ids.every(id=>[r.male?.id,r.female?.id].includes(id));
+     const rows=s.friends.filter(r=>match(r,o.ids));
+     return {count:rows.length,hasTag:rows.some(r=>r.source||r.anonymous),kin:s.friends.some(r=>match(r,o.kin)),
+        refused:s.friends.some(r=>match(r,o.refused)),linked:s.platonicFriends.filter(r=>r.ids.some(id=>o.ids.includes(id))).length};
+    },old);
+    assert.deepEqual(migrated,{count:1,hasTag:false,kin:false,refused:false,linked:0});
+    if(!attempt){await p.reload();await p.locator('[data-tab=manage]').click();await p.locator('[data-msub=friends]').click();}
+   }
+
+   const progress=await p.evaluate(ids=>{
+    const e=GameEngine,s=e.state,r=s.friends.find(r=>ids.every(id=>[r.male.id,r.female.id].includes(id)));
     r.familiarity=65;
     const d=e.promoteFriendToDating(r.id);
     if(!d.ok)return {dating:false,msg:d.msg};
     d.dating.affection=82;d.dating.dates=3;
     const m=e.promoteDatingToMarriage(d.dating.id);
     return {dating:d.ok,married:m.ok,msg:m.msg};
-   },f);
+   },old.ids);
    assert.ok(progress.dating&&progress.married,progress.msg);
    assert.deepEqual(errors,[]);
    console.log(`PASS ${width}×${height}: layouts, street sprites, dialogue, score, ordinary and platonic friendship, dating and marriage`);

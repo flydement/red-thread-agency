@@ -37,6 +37,22 @@ const assert=require('node:assert/strict');
    const lead=id=>p.locator(`[data-anonymous-lead="${id}"]`);
    const stage=p.locator('#anonymousVenueMap'),menu=p.locator('#anonymousVenueSelect');
    assert.equal(await menu.locator('option').count(),10);
+   assert.equal(await p.locator('#anonymousPickerCount').textContent(),'3/5');
+   const jump=id=>p.locator(`[data-anonymous-jump="${id}"]`);
+   await p.locator('#anonymousVenueSection summary').click();
+   await jump('anonymousVenueSection').click();
+   assert.equal(await p.locator('#anonymousVenueSection').evaluate(el=>el.open),true);
+   assert.equal(await p.locator('#anonymousVenueSection summary').evaluate(el=>el===document.activeElement),true);
+   await jump('anonymousEnrollment').click();
+   assert.equal(await p.locator('#anonymousEnrollment').evaluate(el=>el===document.activeElement),true);
+   await jump('anonymousParticipants').click();
+   assert.equal(await p.locator('#anonymousParticipants').evaluate(el=>el===document.activeElement),true);
+   if(width<=540){
+    const [first,second]=await Promise.all([sel.nth(0).boundingBox(),sel.nth(1).boundingBox()]);
+    assert.ok(Math.abs(first.y-second.y)<1&&second.x>first.x&&first.height>=44&&second.height>=44);
+    assert.ok(await p.locator('.anonymous-desk').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   }
+
    await lead(fixture.married).click();
    assert.match(await p.locator('#anonymousVenueIdentity').textContent(),/当前扮演：已婚测试主角/);
    assert.equal(await p.locator('#modalOverlay').isVisible(),false);

@@ -67,7 +67,7 @@
       const status=t.intimateToday?'今日已记录':t.intimacyReason?'暂不可记录':'今日可记录';
       const state=t.intimateToday?'done':t.intimacyReason?'muted':'ready';
       return `<article class="pc-thread" data-pc-thread-row="${esc(t.id)}">
-        <button type="button" class="pc-thread-open" data-pc-thread="${esc(t.id)}" aria-label="${esc('打开 '+names+' 的互动')}">
+        <button type="button" class="pc-thread-open" data-pc-thread="${esc(t.id)}" aria-label="${esc('打开 '+names+' 的互动')}"${active?.id===t.id?' aria-current="true"':''}>
           <span class="pc-thread-people">${people.map(p=>`<span class="pc-thread-person">
             ${portrait(p,full)}<span class="pc-thread-person-label"><strong>${esc(p.name)}</strong>
             <small>${esc(p.relationshipLabel||'成年人物')}</small></span></span>`).join('')}</span>
@@ -94,7 +94,7 @@
         <fieldset><legend>付费礼物 · 游戏经费</legend>${gifts.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-action="gift" data-pc-key="${esc(key)}"
           ${currentCheck&&!currentCheck.ok?'disabled':''}>${esc(t.label)} · ${cash(t.cost)}${eng.state.money<t.cost?'（余额不足）':''}</button>`).join('')}</fieldset>
       </div>
-      <section class="county-plan" aria-label="私密沟通">
+      <section class="county-plan pc-intimate-box" aria-label="私密沟通">
         <p class="item-desc" id="pcHistory">累计私密沟通：<strong>${active.intimateCount||0} 次</strong></p>
         <p class="item-desc">只保留次数，不保存逐条往来。每对人物每天可多次沟通，只在首次完成时记 1 次；普通聊天、送礼不计入。</p>
         ${active.intimacyReason?`<p class="item-desc">${esc(active.intimacyReason)}</p>`:''}
@@ -109,6 +109,7 @@
         <select id="pcActor" aria-describedby="pcActorMarital" ${lockedActor?'disabled':''}>${people.map(p=>`<option value="${esc(p.id)}" ${p.id===actor.id?'selected':''}>${esc(personName(p)+' · '+marriageStatus(p,full))}</option>`).join('')}</select>
         <small id="pcActorMarital" class="item-desc">婚姻状态：${esc(marriageStatus(actor,full))}</small></label>
         <label>选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label></div>
+      ${target?`<button type="button" class="btn-subtle btn-xs ledger-mobile-shortcut" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}
       <details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
         <label>按姓名或身份筛选 <input id="pcSearch" type="search" value="${esc(draft.query)}" placeholder="姓名、身份或年龄"></label>
         <div class="pc-people">${matches.slice(0,draft.limit).map(p=>{
@@ -125,7 +126,7 @@
         <div class="pc-thread-list">${shownThreads.length?shownThreads.map(threadCard).join(''):myThreads.length?
           '<p class="item-desc">没有符合这个筛选条件的人。</p>':'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
       </section>
-      ${target?`<div class="county-plan pc-preview"><strong>已选择：${esc(personName(target))}</strong>
+      ${target?`<div class="county-plan pc-preview" id="pcSelectedPreview"><strong>已选择：${esc(personName(target))}</strong>
         <p class="item-desc">${esc(issue||(existing?'已建立记录，可直接打开互动。':'开场资格已满足；对方仍然可以拒绝。'))}</p>
         ${social?`<p class="item-desc" id="pcSocialStatus">台账好感 ${social.affinity||0}/100 · 普通聊天 ${social.chatCount||0} 次 · 礼物 ${social.giftCount||0} 次</p>`:''}
         ${!existing?`<div class="pc-actions">
@@ -169,6 +170,13 @@
     });
     const setTarget=id=>{draft.target=id;draft.confirm=false;draft.notice='';render({focus:'#pcTarget'});};
     host.querySelector('#pcTarget')?.addEventListener('change',e=>setTarget(e.target.value));
+    host.querySelector('#pcSelectedJump')?.addEventListener('click',()=>{
+      const section=host.querySelector('#pcSelectedPreview');
+      if(!section)return;
+      section.scrollIntoView({block:'start'});
+      section.setAttribute('tabindex','-1');
+      section.focus({preventScroll:true});
+    });
     host.querySelectorAll('[data-pc-target]').forEach(btn=>btn.addEventListener('click',()=>setTarget(btn.dataset.pcTarget)));
     host.querySelector('#pcCandidates')?.addEventListener('toggle',e=>{draft.openCandidates=e.target.open;});
     host.querySelector('#pcSearch')?.addEventListener('input',e=>{

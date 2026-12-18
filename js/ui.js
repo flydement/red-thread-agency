@@ -3205,6 +3205,7 @@
       const curW = window.GameEngine.getCurrentWeather();
       const decors = cfg.SHOP_DECOR_UPGRADES || [];
       const ownedDecors = s.decorUpgrades || [];
+      if(this.manageSubTab==='friends')window.AnonymousVenues.reconcileFriends(window.GameEngine);
       const friendsList = Array.isArray(s.friends) ? s.friends : [];
       const platonicFriends = this.manageSubTab==='friends'?window.AnonymousVenues.listedFriends(window.GameEngine):[];
       const datingList = Array.isArray(s.dating) ? s.dating : [];
@@ -3217,21 +3218,27 @@
       const neighborCount=neighborData?neighborData.enabled?neighborData.threads.length:null:
         typeof neighborService?.count==='function'?neighborService.count(window.GameEngine):
         window.HouseholdRelations.adults(window.GameEngine)?neighborService?.snapshot(window.GameEngine)?.threads?.length:null;
+      const manageTab=(id,label)=>`<button type="button" class="seg-btn ${subTab===id?'is-active':''}" data-msub="${id}"${subTab===id?' aria-current="page"':''}>${label}</button>`;
+      const tabCount=(count,label)=>count==null?'':` <span class="relationship-tab-count" aria-label="${count} ${label}">${count}</span>`;
       const subTabBarHtml = `
-        <div class="segmented-control manage-subtabs" role="tablist" aria-label="经营与关系管理切换">
-          <button type="button" class="seg-btn ${subTab === 'todo' ? 'is-active' : ''}" data-msub="todo">☑ 经营待办</button>
-          <button type="button" class="seg-btn ${subTab === 'overview' ? 'is-active' : ''}" data-msub="overview">🏪 经营工具</button>
-          <button type="button" class="seg-btn ${subTab === 'county' ? 'is-active' : ''}" data-msub="county">▦ 社区周历</button>
-          <button type="button" class="seg-btn ${subTab === 'inbox' ? 'is-active' : ''}" data-msub="inbox">✉ 县城来信${countyCount?' · '+countyCount:''}</button>
-          <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length+(s.platonicFriends?.length||0)})</button>
-          <button type="button" class="seg-btn ${subTab === 'dating' ? 'is-active' : ''}" data-msub="dating">💕 交往 (${datingList.length})</button>
-          <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
-          ${neighborService?`<button type="button" class="seg-btn ${subTab === 'neighbors'?'is-active':''}" data-msub="neighbors">友邻${neighborCount!=null?` <span class="relationship-tab-count" aria-label="${neighborCount} 段友邻记录">${neighborCount}</span>`:''}</button>`:''}
-          <button type="button" class="seg-btn ${subTab === 'anonymous' ? 'is-active' : ''}" data-msub="anonymous">匿名者</button>
-          <button type="button" class="seg-btn ${subTab === 'private-companion' ? 'is-active' : ''}" data-msub="private-companion">私密伴侣</button>
-          <button type="button" class="seg-btn ${subTab === 'monastic' ? 'is-active' : ''}" data-msub="monastic">出家</button>
-          <button type="button" class="seg-btn ${subTab === 'outside' ? 'is-active' : ''}" data-msub="outside">第三者${outsideCount!==null?` <span class="relationship-tab-count" aria-label="${outsideCount} 段在册">${outsideCount}</span>`:('')}</button>
-        </div>
+        <nav class="manage-subtabs manage-nav" aria-label="经营与关系管理">
+          <div class="segmented-control manage-nav-core" role="group" aria-label="经营与档案">
+            ${manageTab('todo','经营待办')}
+            ${manageTab('overview','经营工具')}
+            ${manageTab('county','社区周历')}
+            ${manageTab('inbox','县城来信'+(countyCount?' '+(countyCount>99?'99+':countyCount):''))}
+            ${manageTab('friends','朋友 ('+(friendsList.length+(s.platonicFriends?.length||0))+')')}
+            ${manageTab('dating','交往 ('+datingList.length+')')}
+            ${manageTab('married','结婚 ('+marriagesList.length+')')}
+            ${manageTab('outside','第三者'+tabCount(outsideCount,'段在册'))}
+          </div>
+          <div class="segmented-control manage-nav-ledgers" role="group" aria-label="关系台账">
+            ${neighborService?manageTab('neighbors','友邻'+tabCount(neighborCount,'段友邻记录')):''}
+            ${manageTab('private-companion','私密伴侣')}
+            ${manageTab('monastic','出家')}
+            ${manageTab('anonymous','匿名者')}
+          </div>
+        </nav>
       `;
 
       if (subTab === 'todo') {
@@ -3261,13 +3268,12 @@
         pane.innerHTML = `
           ${subTabBarHtml}
           <h2 class="section-heading" style="margin-top:4px;">🤝 朋友列表 (${friendsList.length+platonicFriends.length} 对)</h2>
-          ${platonicFriends.length?`<section class="county-card"><strong>纯友谊</strong>
-            <p class="item-desc">不影响现在的关系；双方都符合交往条件时可以转入可发展列表。</p>
+          ${platonicFriends.length?`<section class="county-card"><strong>日常朋友</strong>
+            <p class="item-desc">可保持联络；双方均为单身且符合配对条件后，会自动使用普通朋友的互动选项。</p>
             ${platonicFriends.map(row=>`<div class="dating-card" data-platonic-friend>
               <div class="relationship-actions">${row.people.map(person=>`<button type="button" class="relationship-person relationship-profile-link"
                 data-platonic-profile="${this.escapeAttr(person.id)}"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
                 ${this.escapeAttr(person.name)}</button>`).join('')}</div>
-              ${window.AnonymousVenues.standardEligible(window.GameEngine,row.ids)?`<button type="button" class="btn-subtle" data-platonic-promote="${this.escapeAttr(row.key)}">转入可发展朋友列表</button>`:''}
             </div>`).join('')}</section>`:''}
           ${friendsList.length === 0 && !platonicFriends.length ? `
             <div class="empty-state-box">
@@ -3322,11 +3328,6 @@
         pane.querySelectorAll('[data-platonic-profile]').forEach(btn=>btn.addEventListener('click',()=>{
           const id=btn.dataset.platonicProfile,t=this.resolveLinkedProfile(id,id);
           if(t)this.openCharacterProfileModal(t.person,{...t.openOpts,privateFamilyViewer:id});
-        }));
-        pane.querySelectorAll('[data-platonic-promote]').forEach(btn=>btn.addEventListener('click',()=>{
-          const out=window.AnonymousVenues.promotePlatonic(window.GameEngine,btn.dataset.platonicPromote);
-          this.toast(out.msg,out.ok?'jade':'warn');
-          if(out.ok)this.renderAll();
         }));
         pane.querySelectorAll('[data-friend-profile]').forEach((el) => {
           el.addEventListener('click', () => {

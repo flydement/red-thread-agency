@@ -1,0 +1,61 @@
+/* Scoped to the monastic ledger and its own dialogs. */
+#monasticDesk { display: grid; gap: 10px; }
+#monasticDesk :where(.monastic-desk-head,.monastic-record-head) {
+  min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+#monasticDesk .monastic-desk-head h2,
+#monasticDesk :where(.monastic-caption,.monastic-record p,.monastic-enter-body p) { margin: 0; }
+#monasticDesk .monastic-tag,
+#monasticDesk .monastic-points {
+  padding: 4px 8px; border: 1px solid var(--border-ink); border-radius: 10px;
+  white-space: nowrap; font-size: 12px; flex: none;
+}
+#monasticDesk .monastic-points strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+#monasticDesk .monastic-records { display: grid; gap: 8px; min-width: 0; }
+#monasticDesk .monastic-record {
+  display: grid; gap: 8px; margin: 0; padding: 10px; border: 1px solid var(--border-ink); border-radius: 12px;
+}
+#monasticDesk .monastic-disclosure { min-width: 0; border: 1px solid var(--border-ink); border-radius: 10px; }
+#monasticDesk .monastic-disclosure > summary {
+  cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 6px 10px; box-sizing: border-box; list-style: none; line-height: 1.35;
+}
+#monasticDesk .monastic-disclosure > summary::-webkit-details-marker { display: none; }
+#monasticDesk .monastic-disclosure > summary > span {
+  font-size: 12px; margin-inline-start: auto; text-align: end; overflow-wrap: anywhere;
+}
+#monasticDesk .monastic-disclosure > summary::after {
+  content: ""; width: 6px; height: 6px; flex: 0 0 6px; border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor; transform: rotate(45deg);
+}
+#monasticDesk .monastic-disclosure[open] > summary::after { transform: rotate(225deg); }
+#monasticDesk .monastic-enter-body { display: grid; gap: 8px; padding: 0 10px 10px; }
+#monasticDesk .monastic-enter-body .relationship-filters { margin: 0; min-width: 0; }
+#monasticDesk .monastic-enter-body input,
+#monasticDesk .monastic-enter-body select { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+#monasticDesk .monastic-enter-body button,
+#monasticDesk .monastic-record button,
+#monasticDialog .monastic-dialog-actions > button {
+  min-width: 0; min-height: 44px; padding: 5px 6px; justify-content: center; text-align: center;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
+}
+#monasticDesk .monastic-record .monastic-record-actions,
+#monasticDesk .monastic-record .monastic-steps {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px;
+}
+#monasticDesk .monastic-steps { padding: 2px 6px 6px; }
+#monasticDesk .monastic-steps button { display: grid; align-content: center; gap: 2px; }
+#monasticDesk .monastic-steps small { display: block; font-size: 10px; }
+#monasticDesk .monastic-milestones progress { width: calc(100% - 16px); margin: 0 8px 4px; height: 6px; color: inherit; }
+#monasticDesk :where(button,summary):focus-visible,
+#monasticDialog .monastic-dialog-actions > button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#monasticDesk [hidden] { display: none !important; }
+@media (max-width: 550px) {
+  #monasticDesk { gap: 8px; }
+  #monasticDesk .monastic-record { padding: 8px; }
+  #monasticDesk .monastic-record-head .avatar-thumb { flex-basis: 34px; width: 34px; height: 34px; }
+  #monasticDesk .monastic-enter-body .relationship-actions > button,
+  #monasticDesk .monastic-record .monastic-archive-actions > button { width: 100%; }
+  #monasticDialog .monastic-dialog-actions { display: flex; gap: 8px; }
+  #monasticDialog .monastic-dialog-actions > button { flex: 1 1 0; }
+}

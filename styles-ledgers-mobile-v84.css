@@ -1,0 +1,167 @@
+/* Compact the two relationship ledgers only on narrow screens and phone landscape. */
+#neighborAffairDesk .ledger-mobile-shortcut,#privateCompanionDesk .ledger-mobile-shortcut {display:none}
+@media(max-width:520px),(max-width:900px) and (max-height:520px) and (orientation:landscape) {
+  #neighborAffairDesk,#neighborRelationshipDetail,#privateCompanionDesk,#pcIntimateDialog,#pcMailInbox {
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  #neighborAffairDesk .ledger-neighbor-head {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+  }
+  #neighborAffairDesk .ledger-neighbor-head h2 {margin:0}
+  #neighborAffairDesk .ledger-mobile-shortcut,#privateCompanionDesk .ledger-mobile-shortcut {
+    display:inline-flex;
+    align-items:center;
+    width:max-content;
+    min-height:44px!important;
+    max-width:100%;
+    white-space:normal;
+  }
+  #neighborAffairCompose,#pcSelectedPreview {scroll-margin-top:8px}
+  #neighborAffairDesk [data-neighbor-filter] {
+    min-height:44px!important;
+    font-variant-numeric:tabular-nums;
+    font-size:.77rem!important;
+    padding-inline:2px!important;
+  }
+  #neighborAffairDesk [data-neighbor-affair-thread] {
+    margin-block:7px;
+    padding:7px;
+  }
+  #neighborAffairDesk [data-neighbor-relationship],
+  #neighborAffairDesk [data-neighbor-affair-act],
+  #neighborRelationshipDetail [data-neighbor-affair-act] {min-height:44px!important}
+  #neighborAffairDesk .relationship-pair,#neighborRelationshipDetail .relationship-pair {
+    grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    gap:4px;
+  }
+  #neighborAffairDesk .relationship-pair .relationship-person,
+  #neighborRelationshipDetail .relationship-pair .relationship-person {
+    flex-direction:row;
+    align-items:center;
+    gap:5px;
+    min-width:0;
+    min-height:44px;
+  }
+  #neighborAffairDesk .relationship-pair .avatar-thumb,
+  #neighborRelationshipDetail .relationship-pair .avatar-thumb {
+    flex:0 0 34px;
+    width:34px;
+    height:34px;
+  }
+  #neighborAffairDesk .relationship-pair .relationship-identity,
+  #neighborRelationshipDetail .relationship-pair .relationship-identity {
+    line-height:1.2;
+    font-size:.77rem;
+  }
+  #neighborAffairDesk [data-neighbor-affair-thread] .relationship-identity strong,
+  #privateCompanionDesk .pc-thread-person-label strong {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow:hidden;
+  }
+  #neighborAffairDesk [data-neighbor-affair-thread] .score-bars-grid {margin-block:4px}
+  #neighborAffairDesk [data-neighbor-affair-thread] .item-desc {margin-block:3px}
+  #neighborRelationshipDetail .relationship-actions button,
+  #neighborRelationshipDetail #neighborRelationshipBack,
+  #neighborAffairDesk .neighbor-affair-birth summary,
+  #neighborRelationshipDetail .neighbor-affair-birth summary {
+    min-height:44px;
+    max-width:100%;
+    white-space:normal;
+  }
+  #neighborAffairDesk .neighbor-affair-birth summary,
+  #neighborRelationshipDetail .neighbor-affair-birth summary {
+    align-content:center;
+    padding:4px;
+  }
+  #neighborRelationshipDetail .relationship-actions {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  #privateCompanionDesk {
+    padding:9px;
+  }
+  #privateCompanionDesk .pc-selects {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  #privateCompanionDesk .pc-selects select,#privateCompanionDesk #pcSearch {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    min-height:44px;
+    font-size:16px;
+  }
+  #privateCompanionDesk .pc-thread-list {grid-template-columns:minmax(0,1fr)}
+  #privateCompanionDesk .pc-list-filter {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:4px;
+  }
+  #privateCompanionDesk .pc-list-filter button {
+    padding-inline:3px;
+    min-width:0;
+    min-height:44px;
+    white-space:normal;
+    font-size:.74rem;
+  }
+  #privateCompanionDesk .pc-thread-open {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:4px;
+    width:100%;
+    min-height:44px;
+    padding:6px;
+    text-align:start;
+  }
+  #privateCompanionDesk .pc-thread-open[aria-current="true"] {
+    border-color:#8b5c4a;
+    background:var(--surface-tint);
+  }
+  #privateCompanionDesk .pc-thread-people {
+    width:min(100%,19rem);
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:5px;
+  }
+  #privateCompanionDesk .pc-thread-person .avatar-thumb {
+    width:34px;
+    height:34px;
+  }
+  #privateCompanionDesk .pc-thread-person-label small {
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  #privateCompanionDesk .pc-thread-count {
+    line-height:1.15;
+  }
+  #privateCompanionDesk .pc-thread-count strong {font-size:1rem}
+  #privateCompanionDesk .pc-thread-meta {
+    gap:3px 5px;
+  }
+  #privateCompanionDesk .pc-person {
+    min-height:44px;
+  }
+  #privateCompanionDesk .pc-person strong,#privateCompanionDesk .pc-person small {overflow-wrap:anywhere}
+  #privateCompanionDesk .pc-actions {grid-template-columns:minmax(0,1fr)}
+  #privateCompanionDesk .pc-actions fieldset button,
+  #privateCompanionDesk .county-choices button,#pcIntimateDialog button,#pcMailInbox button,
+  #privateCompanionDesk #pcIntimate,#privateCompanionDesk #pcMore,#privateCompanionDesk #pcAwkward {
+    min-height:44px;
+    max-width:100%;
+    white-space:normal;
+  }
+  #privateCompanionDesk .pc-intimate-box {align-items:flex-start}
+  #privateCompanionDesk .pc-intimate-box p {flex-basis:100%}
+  #pcIntimateDialog .county-choices {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+@media(max-width:360px) {
+  #privateCompanionDesk .pc-selects {grid-template-columns:minmax(0,1fr)}
+}

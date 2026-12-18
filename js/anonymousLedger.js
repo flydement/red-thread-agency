@@ -369,13 +369,21 @@
   function render(ui,pane,tabs) {
     const eng = window.GameEngine, escape = s => ui.escapeAttr(String(s));
     const people = candidates(eng);
-    pane.innerHTML = `${tabs}<section class="county-card" aria-label="匿名者台账">
+    pane.innerHTML = `${tabs}<section class="county-card anonymous-desk" aria-label="匿名者台账">
       <strong>匿名者 · 成人私密台账</strong>
       ${!active(eng)?'<p class="item-desc">请在县城来信开启成人关系与家庭剧情。</p>':!people.length?
       '<p class="item-desc">当前没有可选择的成年角色。</p>':`<p class="item-desc">选择 2–5 位成年人。只记录每个人独立的私密次数，不保存与谁一起；不会改变关系、好感或伴侣。</p>
+      <nav class="anonymous-local-nav" aria-label="匿名者台账分区">
+        <button type="button" class="btn-subtle" data-anonymous-jump="anonymousParticipants">选人物 <span id="anonymousPickerCount">0/5</span></button>
+        <button type="button" class="btn-subtle" data-anonymous-jump="anonymousVenueSection">场景互动</button>
+        <button type="button" class="btn-subtle" data-anonymous-jump="anonymousEnrollment">交流登记</button>
+      </nav>
+      <section id="anonymousParticipants" class="anonymous-desk-part" tabindex="-1" aria-label="选择参与者">
       ${picker(ui,eng,people,'data-anonymous-person')}
-      <div id="anonymousSelected" class="anonymous-selected-grid" aria-label="已选人物"></div>
+      <div id="anonymousSelected" class="anonymous-selected-grid" aria-label="已选人物"></div></section>
       ${window.AnonymousVenues.markup(ui,eng)}
+      <section id="anonymousEnrollment" class="anonymous-desk-part" tabindex="-1" aria-label="交流登记">
+      <h3>交流登记</h3>
       <label style="display:flex;align-items:flex-start;gap:.4em"><input type="checkbox" id="anonymousWilling">确认每位成年角色都明确自愿，没有任何人受到压力。</label>
       <div class="county-choices"><button type="button" class="btn-subtle" data-anonymous-mode="safe" disabled>安全交流 · 免费</button>
       <button type="button" class="btn-subtle" data-anonymous-mode="risk" disabled>付费冒险交流 · ${money(fee)}</button></div>
@@ -388,7 +396,7 @@
         <button type="button" class="btn-subtle" data-anonymous-mode="guaranteed" disabled>确认登记</button>
         <p class="item-desc" id="anonymousTotal" aria-live="polite"></p>
       </details>
-      <p class="item-desc">安全交流不会怀孕。性别不限；有符合生育年龄的男方时，只有符合条件且明确同意的女方才会独立判定。可在个人页「私密档案」查看本人意愿。父亲始终为未知。生育年龄：${window.FamilyLife.birthAgeLabel}。</p>`}
+      <p class="item-desc">安全交流不会怀孕。性别不限；有符合生育年龄的男方时，只有符合条件且明确同意的女方才会独立判定。可在个人页「私密档案」查看本人意愿。父亲始终为未知。生育年龄：${window.FamilyLife.birthAgeLabel}。</p></section>`}
       <p class="item-desc" id="anonymousFeedback" role="status"></p></section>`;
     pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{ui.manageSubTab=btn.dataset.msub;ui.renderManage();}));
     const willing = pane.querySelector('#anonymousWilling');
@@ -396,6 +404,14 @@
     const picks = [...pane.querySelectorAll('[data-anonymous-person]')];
     const buttons = [...pane.querySelectorAll('[data-anonymous-mode]')];
     bindPickerFilter(picks);
+    const count=pane.querySelector('#anonymousPickerCount');
+    pane.querySelectorAll('[data-anonymous-jump]').forEach(btn=>btn.addEventListener('click',()=>{
+      const target=pane.querySelector('#'+btn.dataset.anonymousJump);
+      if(!target)return;
+      if(target.matches('details'))target.open=true;
+      (target.matches('details')?target.querySelector('summary'):target)?.focus({preventScroll:true});
+      target.scrollIntoView({block:'nearest'});
+    }));
     const byId = new Map(people.map(p=>[p.id,p]));
     const holder=pane.querySelector('#anonymousMothers'), replies=pane.querySelector('#anonymousReplies');
     const cards=pane.querySelector('#anonymousSelected');
@@ -404,7 +420,9 @@
     const selected = () => picked(picks);
     const chosen = () => [...holder.querySelectorAll('input:checked')].map(el=>el.value);
     function sync(rebuild=false){
-      const ids=selected(), valid=ids.length>=minimum&&new Set(ids).size===ids.length;
+      const ids=selected();
+      count.textContent=ids.length+'/'+maximum;
+      const valid=ids.length>=minimum&&new Set(ids).size===ids.length;
       const mothers=valid?possibleMothers(eng,ids.map(id=>byId.get(id))):[];
       const allowed=mothers.filter(p=>consented(eng,p));
       if(rebuild){
