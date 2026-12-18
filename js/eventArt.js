@@ -62,6 +62,7 @@
       badgeColor: '#b81d24',
       bgTone: '#19223a'
     },
+    intl_culture: { bg1: '#f2f7fa', bg2: '#dfeaf4', accent: '#2b6cb0', sub: '#c48a3a', icon: '🌍' },
     celebrity_spot: {
       caption: '聚光灯下 · 明星风云',
       badgeColor: '#c98816',

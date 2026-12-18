@@ -17,6 +17,16 @@
     f_night_allure:    'assets/portraits/f_night_allure.jpg',
     f_summer_breeze:   'assets/portraits/f_summer_breeze.jpg',
     f_summer_chic:     'assets/portraits/f_summer_chic.jpg',
+    // v20 国际友人独立立绘
+    f_intl_white_chris:   'assets/portraits/f_intl_white_chris.jpg',
+    f_intl_black_muslim:  'assets/portraits/f_intl_black_muslim.jpg',
+    f_intl_black_sec:     'assets/portraits/f_intl_black_sec.jpg',
+    f_intl_white_sec:     'assets/portraits/f_intl_white_sec.jpg',
+    m_intl_white_chris:   'assets/portraits/m_intl_white_chris.jpg',
+    m_intl_black_chris:   'assets/portraits/m_intl_black_chris.jpg',
+    m_intl_black_muslim:  'assets/portraits/m_intl_black_muslim.jpg',
+    m_intl_white_muslim:  'assets/portraits/m_intl_white_muslim.jpg',
+
     f_retro_qipao:     'assets/portraits/f_retro_qipao.jpg',
     f_campus_bright:   'assets/portraits/f_campus_bright.jpg',
     f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
@@ -71,6 +81,15 @@
     f_sport_youth:     { cx: 180, eyeY: 149, eyeSpan: 50 },
     f_summer_breeze:   { cx: 177, eyeY: 160, eyeSpan: 54 },
     f_summer_chic:     { cx: 171, eyeY: 135, eyeSpan: 48 },
+    f_intl_white_chris:   { cx: 175, eyeY: 136, eyeSpan: 48 },
+    f_intl_black_muslim:  { cx: 175, eyeY: 136, eyeSpan: 48 },
+    f_intl_black_sec:     { cx: 175, eyeY: 136, eyeSpan: 48 },
+    f_intl_white_sec:     { cx: 175, eyeY: 136, eyeSpan: 48 },
+    m_intl_white_chris:   { cx: 175, eyeY: 136, eyeSpan: 48 },
+    m_intl_black_chris:   { cx: 175, eyeY: 136, eyeSpan: 48 },
+    m_intl_black_muslim:  { cx: 175, eyeY: 136, eyeSpan: 48 },
+    m_intl_white_muslim:  { cx: 175, eyeY: 136, eyeSpan: 48 },
+
     f_sweet_baker:     { cx: 177, eyeY: 160, eyeSpan: 54 },
     f_teen_fresh:      { cx: 182, eyeY: 160, eyeSpan: 54 },
     f_retro_qipao:     { cx: 181, eyeY: 158, eyeSpan: 52 },
@@ -327,6 +346,26 @@
   }
 
   // 角色 -> 写实母版 + 服装色盘 + 配饰映射
+
+  function pickInternationalTemplate(char) {
+    if (!char || !(char.isForeign || char.ethnicityTag === '白人' || char.ethnicityTag === '黑人')) return null;
+    const isF = char.gender === 'F';
+    const pref = char.preferredTemplateId;
+    if (pref && TEMPLATE_FILES[pref]) {
+      if ((isF && pref.startsWith('f_intl_')) || (!isF && pref.startsWith('m_intl_'))) return pref;
+    }
+    const isBlack = char.ethnicityTag === '黑人';
+    const isMuslim = char.faith === '穆斯林';
+    const isChris = char.faith === '基督教';
+    if (isF) {
+      if (isBlack) return isMuslim ? 'f_intl_black_muslim' : 'f_intl_black_sec';
+      return isChris ? 'f_intl_white_chris' : 'f_intl_white_sec';
+    } else {
+      if (isBlack) return isMuslim ? 'm_intl_black_muslim' : 'm_intl_black_chris';
+      return isMuslim ? 'm_intl_white_muslim' : 'm_intl_white_chris';
+    }
+  }
+
   function resolveLook(char, opts = {}) {
     const isF = String(char.gender || '').toUpperCase() === 'F';
     const reqPrefix = isF ? 'f_' : 'm_';
@@ -338,6 +377,16 @@
       TEMPLATE_FILES[char.look.templateId] &&
       char.look.templateId.startsWith(reqPrefix)
     ) {
+      return char.look;
+    }
+    const intlTpl = pickInternationalTemplate(char);
+    if (intlTpl && TEMPLATE_FILES[intlTpl]) {
+      const baseIntl = char.look ? Object.assign({}, char.look) : {};
+      const lookNum = Number(char.lookScore != null ? char.lookScore : ((char.appTier || 2) * 24 + 22));
+      baseIntl.templateId = intlTpl;
+      baseIntl._v2Resolved = true;
+      baseIntl.wardrobeIdx = lookNum >= 82 ? 3 : (lookNum >= 65 ? 2 : 1);
+      char.look = baseIntl;
       return char.look;
     }
     const base = char.look ? Object.assign({}, char.look) : {};

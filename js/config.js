@@ -671,6 +671,31 @@ window.GAME_CONFIG = {
         { id: 'honest_chat', label: '坦诚聊聊想收心安稳过日子的心愿', bonusStyle: ['neighbor', 'rustic', 'refined'], rateBonus: 15 }
       ]
     },
+    intl_district: {
+      id: 'intl_district',
+      name: '国际文化街',
+      shortName: '国际街区',
+      district: '涉外交流区',
+      unlockLevel: 1,
+      goldenPeriods: [0, 1, 2],
+      weekendHot: true,
+      adultOnly: true,
+      bgTheme: 'intl_district',
+      desc: '外文书店、手工烘焙坊、露天咖啡露台与双语路牌相映成趣（仅限18+）。常有在本地任教、行医、做设计或经营咖啡烘焙的各国友人漫步交流，适合结识跨国缘分！',
+      mapPos: { x: 82, y: 24 },
+      keyNpc: {
+        id: 'npc_maya_cafe',
+        name: '玛雅老板娘',
+        role: '国际街双语书咖主理人 · 文化沙龙召集人',
+        giftName: '手冲埃塞俄比亚咖啡豆礼盒',
+        giftCost: 95,
+        favorTip: '帮玛雅布置周末跨文化读书角（熟悉度+10，好感+12）',
+        chatLines: [
+          '来这里喝咖啡的各国朋友都很随和，牵跨国红线最重要的是先聊聊生活习惯和信仰尊重。',
+          '这周来了几位新到大学任教的外教和国际诊所医生，想认识踏实顾家的本地朋友。'
+        ]
+      }
+    },
     film_studio: {
       id: 'film_studio',
       name: '星光影视片场街',
@@ -1026,10 +1051,102 @@ window.GAME_CONFIG = {
     social:   { label: '社交八卦', icon: '💬', color: '#3f5f8a' },
     festival: { label: '岁时奇遇', icon: '🏮', color: '#c4312b' },
     agency:    { label: '红娘馆突发', icon: '📺', color: '#7a3b7d' },
-    celebrity: { label: '明星风云', icon: '🌟', color: '#c98816' }
+    celebrity: { label: '明星风云', icon: '🌟', color: '#c98816' },
+    intl_culture: { label: '跨国文化', icon: '🌍', color: '#2b6cb0' }
   },
 
   MARRIAGE_EVENTS: [
+    {
+      id: 'ev_intl_diet_harmony',
+      category: 'intl_culture',
+      requireInternational: true,
+      title: '餐桌上的习惯磨合',
+      mood: 'intl_culture',
+      desc: '婚后第一次在家招待双方好友，中式家常菜与清真/西式饮食忌口产生了小分歧：一方习惯重油爆炒与传统菜肴，另一方则严格遵循清真饮食或清淡西餐习惯，厨房里气氛一度有点僵。',
+      choices: [
+        { label: '共同制定双菜单与分厨器具，互相尊重忌口', cost: 180, satDelta: 9, compDelta: 7, patienceDelta: 6, rep: { reliable: 2 }, outcome: '两人一起添置专用厨具并研究融合菜，既守住了饮食原则又吃得暖心。' },
+        { label: '各吃各的外卖凑合一顿，先避开矛盾', cost: 60, satDelta: -3, compDelta: -2, patienceDelta: -2, outcome: '虽然没吵起来，但同桌吃饭少了烟火气，心里留了点小疙瘩。' },
+        { label: '固执要求对方入乡随俗彻底迁就自己', cost: 0, satDelta: -15, compDelta: -12, patienceDelta: -14, rep: { reliable: -2 }, outcome: '对方觉得自己的信仰与生活底线未受尊重，爆发激烈争执，婚姻亮起红灯。' }
+      ]
+    },
+    {
+      id: 'ev_intl_holiday_schedule',
+      category: 'intl_culture',
+      requireInternational: true,
+      title: '节日与周末作息冲突',
+      mood: 'intl_culture',
+      desc: '年底临近，春节团圆饭、圣诞礼拜/开斋节聚会与周末作息安排撞在了一起。双方亲友都盼着小两口到场，究竟先顾哪一边成了考验。',
+      choices: [
+        { label: '坦诚排期：今年各自重要节日轮流全力陪伴', cost: 220, satDelta: 10, compDelta: 8, patienceDelta: 7, rep: { conscience: 2 }, outcome: '把双方节日都写进家庭日历，彼此都感受到了满满的重视与尊重。' },
+        { label: '干脆各自回各自亲友聚会，分开过节', cost: 0, satDelta: -4, compDelta: -4, patienceDelta: -3, outcome: '虽然省了奔波，但少了夫妻并肩过节的仪式感，彼此略显落寞。' },
+        { label: '抱怨对方节日规矩太多，拒绝参加其礼拜/聚会', cost: 0, satDelta: -16, compDelta: -13, patienceDelta: -15, rep: { conscience: -2 }, outcome: '冷漠态度深深刺痛了伴侣的心，信仰与文化隔阂迅速加深，甚至提起离婚。' }
+      ]
+    },
+    {
+      id: 'ev_intl_family_boundary',
+      category: 'intl_culture',
+      requireInternational: true,
+      title: '大家庭同住与独立边界',
+      mood: 'intl_culture',
+      desc: '长辈提出搬来同住方便照应日常，但跨国伴侣更看重小家庭的独立隐私空间与事前沟通，两种家庭观念在客厅里正面碰撞。',
+      choices: [
+        { label: '请长辈住同小区隔壁单元，保持「一碗汤的距离」', cost: 300, satDelta: 10, compDelta: 7, patienceDelta: 8, rep: { reliable: 2 }, outcome: '既照顾了孝心又守住了隐私边界，长辈与伴侣都竖起大拇指！' },
+        { label: '先暂住一个月磨合看看，不提前立规矩', cost: 0, satDelta: -5, compDelta: -4, patienceDelta: -5, outcome: '生活作息与带娃观念不断产生小摩擦，双方都倍感疲惫。' },
+        { label: '直接拍板让长辈搬进主卧，责怪伴侣「太见外」', cost: 0, satDelta: -15, compDelta: -12, patienceDelta: -14, outcome: '伴侣感到在家毫无话语权与空间，情绪彻底爆发，提出冷静分居。' }
+      ]
+    },
+    {
+      id: 'ev_intl_child_education',
+      category: 'intl_culture',
+      requireInternational: true,
+      title: '双语与信仰启蒙讨论',
+      mood: 'intl_culture',
+      desc: '两人认真聊起未来孩子的成长规划：希望孩子接受怎样的双语教育、是否参与宗教礼仪或保持自由选择，双方各自都有坚持的理想蓝图。',
+      choices: [
+        { label: '约定双语并行、开放介绍双方文化，由孩子长大自主选择', cost: 120, satDelta: 11, compDelta: 9, patienceDelta: 8, rep: { prestige: 2 }, outcome: '理性开明的共识让两人对未来充满期待，感情更上一层楼。' },
+        { label: '先搁置分歧，等以后有了孩子再慢慢争论', cost: 0, satDelta: -3, compDelta: -3, patienceDelta: -2, outcome: '核心价值分歧悬而未决，偶尔聊起还是会让气氛冷下来。' },
+        { label: '强硬坚持必须完全按单一信仰/传统路线培养', cost: 0, satDelta: -17, compDelta: -14, patienceDelta: -16, outcome: '价值观底层冲突难以调和，双方开始怀疑这段跨国婚姻能否走下去。' }
+      ]
+    },
+    {
+      id: 'ev_intl_language_nuance',
+      category: 'intl_culture',
+      requireInternational: true,
+      title: '双语表达引发的小误会',
+      mood: 'intl_culture',
+      desc: '一句中文里的客套话被直译成外语后，伴侣误以为自己哪里做得不够好，闷闷不乐地独自在阳台吹风，直到红娘回访才发现是语境误会。',
+      choices: [
+        { label: '坐下来慢聊语境，顺便互教三句暖心土味情话', cost: 40, satDelta: 9, compDelta: 6, patienceDelta: 6, outcome: '误会解开后两人笑作一团，约定以后有困惑当场直说不憋着。' },
+        { label: '发个表情包敷衍过去，懒得细解释', cost: 0, satDelta: -4, compDelta: -3, patienceDelta: -4, outcome: '表面翻篇了，可语言隔阂带来的孤独感悄悄积攒了起来。' },
+        { label: '不耐烦抱怨「跟你说话真费劲」', cost: 0, satDelta: -14, compDelta: -11, patienceDelta: -13, outcome: '一句话伤透了异国他乡伴侣的心，冷战持续升级。' }
+      ]
+    },
+    {
+      id: 'ev_intl_relocation_visit',
+      category: 'intl_culture',
+      requireInternational: true,
+      title: '跨国探亲与事业取舍',
+      mood: 'intl_culture',
+      desc: '伴侣故乡的亲人思念甚切，恰逢一份海外远程/外派机会出现；但本地事业正处上升期，一年回几趟娘家/故乡与机票预算需要重新规划。',
+      choices: [
+        { label: '设立「年度跨国探亲基金」，每年错峰同飞一次', cost: 350, satDelta: 11, compDelta: 8, patienceDelta: 8, rep: { reliable: 2 }, outcome: '踏实的财务与假期规划彻底安抚了思乡之情，夫妻默契倍增。' },
+        { label: '只让伴侣独自回去探亲，自己忙工作不陪同', cost: 150, satDelta: -4, compDelta: -3, patienceDelta: -4, outcome: '长途飞行独自奔波，伴侣心里难免泛起孤单。' },
+        { label: '以花钱太多为由反对频繁回国探亲', cost: 0, satDelta: -16, compDelta: -13, patienceDelta: -15, outcome: '伴侣感到自己被困在异乡且不被理解，婚姻陷入严重危机。' }
+      ]
+    },
+    {
+      id: 'ev_intl_home_cooking_joy',
+      category: 'intl_culture',
+      requireInternational: true,
+      title: '厨房里的跨国美食夜',
+      mood: 'intl_culture',
+      desc: '周末傍晚，夫妻俩在厨房互相教学各自的家乡拿手菜——手工饺子配摩洛哥薄荷茶/法式苹果塔，香气飘满楼道，邻里街坊纷纷点赞！',
+      choices: [
+        { label: '热情打包几份送给左右邻舍，办场小型文化品鉴', cost: 80, satDelta: 10, compDelta: 8, patienceDelta: 7, rep: { prestige: 3, conscience: 2 }, outcome: '跨国小家庭成了楼道里的开心果，口碑与感情双丰收！' },
+        { label: '留作两人浪漫烛光晚餐，拍照发圈留念', cost: 30, satDelta: 8, compDelta: 6, patienceDelta: 5, outcome: '温馨甜蜜的二人世界让文化差异化作最动人的日常浪漫。' }
+      ]
+    },
+
     {
       id: 'inlaw_dinner',
       title: '周末回谁家吃饭',
@@ -3650,6 +3767,190 @@ window.GAME_CONFIG = {
       look: { templateId: 'f_summer_chic', wardrobeIdx: 0, acc: 'none' }
     },
     {
+      id: 'hc_intl_emily',
+      name: '艾米丽·克拉克',
+      gender: 'F',
+      age: 27,
+      edu: 'master',
+      job: '大学英语外教',
+      scene: 'intl_district',
+      isForeign: true,
+      nationality: '英国',
+      ethnicityTag: '白人',
+      faith: '基督教',
+      preferredTemplateId: 'f_intl_white_chris',
+      appTier: 3,
+      lookScore: 84,
+      wealthTier: 2,
+      wealthSub: '高校外教年薪稳定',
+      mainTrait: 'gentle',
+      subTraits: ['热爱阅读', '守时礼貌'],
+      styleTag: 'literary',
+      hiddenTrait: 'secret_savings',
+      bio: '来自英国的大学英语外教，喜欢逛外文书店与周末去教堂唱诗班，欣赏真诚尊重彼此文化习惯的伴侣。'
+    },
+    {
+      id: 'hc_intl_amina',
+      name: '阿米娜·哈桑',
+      gender: 'F',
+      age: 29,
+      edu: 'master',
+      job: '国际贸易顾问',
+      scene: 'intl_district',
+      isForeign: true,
+      nationality: '摩洛哥',
+      ethnicityTag: '黑人',
+      faith: '穆斯林',
+      preferredTemplateId: 'f_intl_black_muslim',
+      appTier: 3,
+      lookScore: 83,
+      wealthTier: 3,
+      wealthSub: '跨境贸易合伙人',
+      mainTrait: 'steady',
+      subTraits: ['干练大方', '注重原则'],
+      styleTag: 'career',
+      hiddenTrait: 'family_warmth',
+      bio: '摩洛哥籍国际贸易顾问，性格沉稳温和，严格遵守清真饮食与家庭礼仪，希望找到彼此尊重、三观端正的人生搭档。'
+    },
+    {
+      id: 'hc_intl_zoe',
+      name: '佐伊·奥卡福',
+      gender: 'F',
+      age: 25,
+      edu: 'bachelor',
+      job: '独立摄影师',
+      scene: 'intl_district',
+      isForeign: true,
+      nationality: '尼日利亚',
+      ethnicityTag: '黑人',
+      faith: '无宗教信仰',
+      preferredTemplateId: 'f_intl_black_sec',
+      appTier: 3,
+      lookScore: 85,
+      wealthTier: 2,
+      wealthSub: '商业人像工作室',
+      mainTrait: 'lively',
+      subTraits: ['审美在线', '开朗幽默'],
+      styleTag: 'artistic',
+      hiddenTrait: 'good_cook',
+      bio: '在国际文化街开了间人文摄影工作室，性格明朗直率、无宗教束缚，爱拍县城烟火气，想找一起环游拍照的伴侣。'
+    },
+    {
+      id: 'hc_intl_claire',
+      name: '克莱尔·杜邦',
+      gender: 'F',
+      age: 31,
+      edu: 'bachelor',
+      job: '法式烘焙主理人',
+      scene: 'intl_district',
+      isForeign: true,
+      nationality: '法国',
+      ethnicityTag: '白人',
+      faith: '无宗教信仰',
+      preferredTemplateId: 'f_intl_white_sec',
+      appTier: 3,
+      lookScore: 86,
+      wealthTier: 3,
+      wealthSub: '人气法式烘焙坊老板',
+      mainTrait: 'romantic',
+      subTraits: ['讲究生活品质', '手艺精湛'],
+      styleTag: 'elegant',
+      hiddenTrait: 'secret_savings',
+      bio: '来自里昂的甜点师，把法式可颂带到了临江县城。生活独立洒脱、无宗教信仰，期待一场平等而浪漫的跨国恋情。'
+    },
+    {
+      id: 'hc_intl_daniel',
+      name: '丹尼尔·米勒',
+      gender: 'M',
+      age: 30,
+      edu: 'master',
+      job: '建筑设计师',
+      scene: 'intl_district',
+      isForeign: true,
+      nationality: '美国',
+      ethnicityTag: '白人',
+      faith: '基督教',
+      preferredTemplateId: 'm_intl_white_chris',
+      appTier: 3,
+      lookScore: 85,
+      wealthTier: 3,
+      wealthSub: '涉外建筑事务所主创',
+      mainTrait: 'honest',
+      subTraits: ['有责任感', '热爱徒步'],
+      styleTag: 'smart_casual',
+      hiddenTrait: 'good_cook',
+      bio: '美国建筑设计师，驻留临江参与老街保护改造。温和守礼、重视周日礼拜与家庭陪伴，希望在本地安家落户。'
+    },
+    {
+      id: 'hc_intl_marcus',
+      name: '马库斯·门萨',
+      gender: 'M',
+      age: 32,
+      edu: 'doctor',
+      job: '国际诊所医师',
+      scene: 'intl_district',
+      isForeign: true,
+      nationality: '加纳',
+      ethnicityTag: '黑人',
+      faith: '基督教',
+      preferredTemplateId: 'm_intl_black_chris',
+      appTier: 3,
+      lookScore: 82,
+      wealthTier: 3,
+      wealthSub: '国际医疗部主治医师',
+      mainTrait: 'steady',
+      subTraits: ['儒雅细心', '医德仁厚'],
+      styleTag: 'career',
+      hiddenTrait: 'family_warmth',
+      bio: '加纳籍医学博士，在本地涉外诊所担任主治医师。耐心体贴、信仰虔诚，盼望遇到温暖善良、重视家庭的另一半。'
+    },
+    {
+      id: 'hc_intl_omar',
+      name: '奥马尔·迪亚洛',
+      gender: 'M',
+      age: 28,
+      edu: 'master',
+      job: '全栈软件工程师',
+      scene: 'intl_district',
+      isForeign: true,
+      nationality: '肯尼亚',
+      ethnicityTag: '黑人',
+      faith: '穆斯林',
+      preferredTemplateId: 'm_intl_black_muslim',
+      appTier: 2,
+      lookScore: 78,
+      wealthTier: 3,
+      wealthSub: '跨国科技远程高薪',
+      mainTrait: 'honest',
+      subTraits: ['逻辑清晰', '不烟不酒'],
+      styleTag: 'tech',
+      hiddenTrait: 'secret_savings',
+      bio: '肯尼亚籍软件工程师，自律踏实、不抽烟不喝酒，习惯清真饮食与规律作息，希望能与伴侣互相理解共同成长。'
+    },
+    {
+      id: 'hc_intl_tariq',
+      name: '塔里克·德米尔',
+      gender: 'M',
+      age: 33,
+      edu: 'bachelor',
+      job: '精品咖啡馆主理人',
+      scene: 'intl_district',
+      isForeign: true,
+      nationality: '土耳其',
+      ethnicityTag: '白人',
+      faith: '穆斯林',
+      preferredTemplateId: 'm_intl_white_muslim',
+      appTier: 3,
+      lookScore: 83,
+      wealthTier: 2,
+      wealthSub: '国际街热门咖啡馆店主',
+      mainTrait: 'lively',
+      subTraits: ['待客热情', '厨艺出众'],
+      styleTag: 'retro',
+      hiddenTrait: 'good_cook',
+      bio: '来自伊斯坦布尔的咖啡烘焙师，热情好客又顾家，尊重传统家庭情谊，擅长做土耳其烤肉与手冲咖啡。'
+    },
+    {
       id: 'hc_celeb_gu',
       name: '顾星河',
       gender: 'M',
@@ -3721,7 +4022,8 @@ window.GAME_CONFIG = {
     bistro_alley:    ['律师', '独立摄影师', '直播带货主播', '急诊护士', '夜店调酒师', '驻唱歌手', '代驾司机', '服装买手店主'],
     police_compound: ['刑警', '社区民警', '交警', '法医', '警务辅警', '警校教官', '急诊护士', '小学班主任', '公务员科员', '律师', '中学数学老师', '县医院药剂师', '银行柜员', '会计'],
     dock_billiards:  ['社团大哥', '道上混混', '台球助教', '夜宵跑腿', '代驾司机', '货车司机', '汽修工', '夜市烧烤摊主', '茶馆老板', '健身教练'],
-    film_studio:     ['导演', '制片人', '金牌经纪人', '顶奢造型师', '独立摄影师', '直播带货主播', '投资人', '律师', '私家医生', '服装买手店主']
+    film_studio:     ['导演', '制片人', '金牌经纪人', '顶奢造型师', '独立摄影师', '直播带货主播', '投资人', '律师', '私家医生', '服装买手店主'],
+    intl_district:   ['大学英语外教', '建筑设计师', '国际贸易顾问', '国际诊所医师', '法式烘焙主理人', '独立摄影师', '精品咖啡馆主理人', '全栈软件工程师', '跨境品牌设计师']
   },
 
   POLICE_JOBS: ['刑警', '社区民警', '交警', '法医', '警务辅警', '警校教官'],
@@ -3729,6 +4031,19 @@ window.GAME_CONFIG = {
   CELEBRITY_JOBS: ['明星'],
   CELEBRITY_COMPAT_JOBS: ['明星', '金牌经纪人', '导演', '制片人', '律师', '投资人', '私家医生', '顶奢造型师', '独立摄影师', '直播带货主播'],
   CELEBRITY_TAGS: ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质'],
+  FAITH_OPTIONS: ['基督教', '穆斯林', '无宗教信仰'],
+  INTL_ORIGINS: [
+    { nationality: '英国', ethnicityTag: '白人', defaultFaiths: ['基督教', '无宗教信仰'], namesF: ['索菲娅', '夏洛特', '奥利维亚', '汉娜'], namesM: ['奥利弗', '亚瑟', '威廉', '詹姆斯'] },
+    { nationality: '美国', ethnicityTag: '白人', defaultFaiths: ['基督教', '无宗教信仰'], namesF: ['艾玛', '格蕾丝', '克洛伊', '瑞秋'], namesM: ['卢卡斯', '伊桑', '诺亚', '山姆'] },
+    { nationality: '法国', ethnicityTag: '白人', defaultFaiths: ['无宗教信仰', '基督教'], namesF: ['卡米尔', '露易丝', '玛农', '伊内斯'], namesM: ['雨果', '利奥', '路易', '朱尔斯'] },
+    { nationality: '德国', ethnicityTag: '白人', defaultFaiths: ['无宗教信仰', '基督教'], namesF: ['安娜', '莱娜', '克拉拉', '米娅'], namesM: ['菲利克斯', '保罗', '马克斯', '莱昂'] },
+    { nationality: '土耳其', ethnicityTag: '白人', defaultFaiths: ['穆斯林', '无宗教信仰'], namesF: ['艾琳', '莱拉', '塞琳', '雅丝敏'], namesM: ['凯末尔', '埃米尔', '尤素福', '阿里'] },
+    { nationality: '尼日利亚', ethnicityTag: '黑人', defaultFaiths: ['基督教', '穆斯林', '无宗教信仰'], namesF: ['阿达', '妮娅', '奇奥玛', '伊菲'], namesM: ['戴维', '塞缪尔', '奇迪', '托比'] },
+    { nationality: '肯尼亚', ethnicityTag: '黑人', defaultFaiths: ['基督教', '穆斯林', '无宗教信仰'], namesF: ['阿米娜', '万吉库', '法蒂玛', '娜拉'], namesM: ['奥马尔', '丹尼斯', '伊布拉欣', '凯文'] },
+    { nationality: '加纳', ethnicityTag: '黑人', defaultFaiths: ['基督教', '无宗教信仰', '穆斯林'], namesF: ['阿库娅', '阿贝娜', '纳娜', '玛丽'], namesM: ['夸梅', '科菲', '马库斯', '约瑟夫'] },
+    { nationality: '摩洛哥', ethnicityTag: '黑人', defaultFaiths: ['穆斯林'], namesF: ['萨尔玛', '玛丽亚姆', '纳迪亚', '哈迪贾'], namesM: ['卡里姆', '拉希德', '塔里克', '哈姆扎'] }
+  ],
+
 
   // 罕见职业（低概率触发，强调处境共情、流言风险与帮扶转行弧线）
   RARE_OCCUPATIONS: [

@@ -1185,6 +1185,12 @@
                 banners.push(`<p class="advice-line" style="margin:4px 0 8px;border-left-color:${cp.isStableCircle ? 'var(--accent-jade)' : 'var(--accent-red)'};background:${cp.isStableCircle ? 'rgba(45,120,90,0.08)' : 'rgba(184,37,42,0.08)'};"><strong>${cp.badge}</strong>：${cp.hint}</p>`);
               }
             }
+            if (eng.getInternationalMarriageProfile) {
+              const ip = eng.getInternationalMarriageProfile(male, female);
+              if (ip && (ip.isInternational || ip.hasFaithDiff)) {
+                banners.push(`<p class="advice-line" style="margin:4px 0 8px;border-left-color:${ip.sameFaith ? 'var(--accent-jade)' : '#2b6cb0'};background:${ip.sameFaith ? 'rgba(45,120,90,0.08)' : 'rgba(43,108,176,0.09)'};"><strong>${ip.badge}</strong>：${ip.hint}</p>`);
+              }
+            }
             if (eng.isPoliceJob && eng.isUnderworldJob && ((eng.isPoliceJob(male.job) && eng.isUnderworldJob(female.job)) || (eng.isPoliceJob(female.job) && eng.isUnderworldJob(male.job)))) {
               banners.push(`<p class="advice-line" style="margin:4px 0 8px;border-left-color:#b81d24;background:rgba(184,29,36,0.10);"><strong>🚨 警匪禁忌预警</strong>：一方是警务人员，另一方涉足江湖黑社会！贸然领证结婚将当场触发协查抓捕导致婚礼失败！</p>`);
             }
@@ -1912,7 +1918,7 @@
                       <button type="button" class="clickable-spouse-name" data-profile-married="${m.id}:male" title="点击与 ${m.male.name} 谈心/解心事">${m.male.name}</button>
                       <span style="margin:0 2px;color:var(--text-muted);">&amp;</span>
                       <button type="button" class="clickable-spouse-name" data-profile-married="${m.id}:female" title="点击与 ${m.female.name} 谈心/解心事">${m.female.name}</button>
-                      <span class="marriage-badge">${mBadge} × ${fBadge}</span>
+                      <span class="marriage-badge">${mBadge} × ${fBadge}</span>${(m.male.isForeign || m.female.isForeign) ? ` <span class="marriage-badge" style="background:rgba(43,108,176,0.14);color:#2b6cb0;">🌍 跨国婚姻</span>` : ''}
                     </p>
                     <p class="item-desc">${statusLabel} · 已婚 ${m.monthsMarried} 个月${(() => {
                       const ai = window.GameEngine.getMarriageAnniversaryInfo ? window.GameEngine.getMarriageAnniversaryInfo(m) : null;
@@ -3041,6 +3047,12 @@
       if (ch.preferNoEx) tags.push('介意有前任');
       if (ch.orientation === 'same_sex') tags.push('同性取向');
       if (ch.isUnmarriedPregnant) tags.push('未婚先孕准妈妈');
+      if (ch.isForeign) {
+        tags.push(`🌍 ${ch.nationality || '国际友人'} · ${ch.ethnicityTag || '外籍'}`);
+      }
+      if (ch.faith && (ch.isForeign || ch.faith !== '无宗教信仰')) {
+        tags.push(`🕊️ ${ch.faith}`);
+      }
       if (window.GameEngine.isCelebrityJob && window.GameEngine.isCelebrityJob(ch.job)) {
         const cTags = Array.isArray(ch.celebTags) && ch.celebTags.length ? ch.celebTags : ((cfg.CELEBRITY_TAGS) || ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质']);
         cTags.forEach(t => tags.push(t));
@@ -4153,6 +4165,31 @@
             <button type="button" class="btn-subtle" id="sbClearExes">🧹 清空全员前任</button>
             <button type="button" class="btn-subtle" id="sbResolveSecrets">🕊️ 化解全员心事</button>
             <button type="button" class="btn-subtle" id="sbMaxMarriages">💖 已婚全属性拉满</button>
+            <button type="button" class="btn-subtle" id="sbSpawnIntl1">🌍 刷国际友人 (1位)</button>
+            <button type="button" class="btn-subtle" id="sbSpawnIntlPair">👫 刷国际友人 (男女各1)</button>
+            <button type="button" class="btn-subtle" id="sbQuickIntlMarry">💍 一键结成跨国婚姻 (1对)</button>
+            <button type="button" class="btn-subtle" id="sbAdvanceMarYear">🎂 快进婚龄 +1 年</button>
+            <button type="button" class="btn-subtle" id="sbClearArrested">🧹 清空抓捕档案</button>
+            <button type="button" class="btn-subtle" id="sbUnlockAllAch">🏆 一键解锁全成就</button>
+            <button type="button" class="btn-subtle" id="sbAllSunny">☀️ 全街景切至晴天</button>
+            <button type="button" class="btn-subtle" id="sbRestoreAll">✨ 一键补满全员状态</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;font-size:12px;">
+            <label>国际定向：
+              <select id="sbIntlEth" style="padding:3px 6px;border-radius:6px;border:1px solid var(--border-warm);background:#fff;font-size:12px;">
+                <option value="">背景随机</option>
+                <option value="白人">白人</option>
+                <option value="黑人">黑人</option>
+              </select>
+            </label>
+            <label>
+              <select id="sbIntlFaith" style="padding:3px 6px;border-radius:6px;border:1px solid var(--border-warm);background:#fff;font-size:12px;">
+                <option value="">信仰随机</option>
+                <option value="基督教">基督教</option>
+                <option value="穆斯林">穆斯林</option>
+                <option value="无宗教信仰">无宗教信仰</option>
+              </select>
+            </label>
           </div>
         </details>
 
@@ -4191,6 +4228,7 @@
             <button type="button" class="btn-subtle" id="sbTrigCelebrity">🌟 明星风云事件</button>
             <button type="button" class="btn-danger-subtle" id="sbTrigArrest">🚨 触发婚礼抓捕事件</button>
             <button type="button" class="btn-subtle" id="sbTrigLowCompat">⚡ 触发低契合小剧场</button>
+            <button type="button" class="btn-subtle" id="sbTrigIntlCulture">🌍 触发国际文化/信仰冲突</button>
           </div>
         </details>
 
@@ -4340,6 +4378,18 @@
       document.getElementById('sbSpawnCircle').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('circle')));
       document.getElementById('sbAdvanceYear').addEventListener('click', () => runAndRefresh(eng.sandboxAdvanceOneYear()));
       document.getElementById('sbBoostLook').addEventListener('click', () => runAndRefresh(eng.sandboxBoostAllLook(20)));
+      const getIntlFilter = () => ({
+        ethnicityTag: (document.getElementById('sbIntlEth') && document.getElementById('sbIntlEth').value) || '',
+        faith: (document.getElementById('sbIntlFaith') && document.getElementById('sbIntlFaith').value) || ''
+      });
+      document.getElementById('sbSpawnIntl1').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnInternational(Object.assign({ count: 1 }, getIntlFilter()))));
+      document.getElementById('sbSpawnIntlPair').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnInternational(Object.assign({ count: 2, bothGenders: true }, getIntlFilter()))));
+      document.getElementById('sbQuickIntlMarry').addEventListener('click', () => runAndRefresh(eng.sandboxQuickIntlMarriage()));
+      document.getElementById('sbAdvanceMarYear').addEventListener('click', () => runAndRefresh(eng.sandboxAdvanceMarriageYears(1)));
+      document.getElementById('sbClearArrested').addEventListener('click', () => runAndRefresh(eng.sandboxClearArrestedList()));
+      document.getElementById('sbUnlockAllAch').addEventListener('click', () => runAndRefresh(eng.sandboxUnlockAllAchievements()));
+      document.getElementById('sbAllSunny').addEventListener('click', () => runAndRefresh(eng.sandboxSetAllSunny()));
+      document.getElementById('sbRestoreAll').addEventListener('click', () => runAndRefresh(eng.sandboxRestoreAllMembers()));
       document.getElementById('sbClearExes').addEventListener('click', () => runAndRefresh(eng.sandboxClearAllExes()));
       document.getElementById('sbResolveSecrets').addEventListener('click', () => runAndRefresh(eng.sandboxResolveAllSecrets()));
       document.getElementById('sbMaxMarriages').addEventListener('click', () => runAndRefresh(eng.sandboxMaxAllMarriages()));
@@ -4376,6 +4426,7 @@
       bindTrigger('sbTrigCelebrity', 'celebrity');
       bindTrigger('sbTrigArrest', 'wedding_arrest');
       bindTrigger('sbTrigLowCompat', 'low_compat_theater');
+      bindTrigger('sbTrigIntlCulture', 'intl_culture');
 
       document.getElementById('sbFast7').addEventListener('click', () => {
         this.closeModal(); eng.fastForwardDays(7); this.toast('已快进 7 天', 'jade');

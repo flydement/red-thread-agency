@@ -687,7 +687,7 @@
               p = sceneId === 'dock_billiards' ? 0.06 : ((isNightlife || sceneId === 'bistro_alley') ? 0.015 : 0);
             } else if (ro.name === '明星') {
               p = sceneId === 'film_studio' ? 0.15 : (sceneId === 'police_compound' ? 0 : 0.008);
-            } else if (sceneId === 'police_compound') {
+            } else if (sceneId === 'police_compound' || sceneId === 'intl_district') {
               p = 0;
             } else if (isNightlife) {
               if (ro.name === '无业游民') p = (sceneId === 'ktv' ? 0.14 : 0.12);
@@ -772,6 +772,44 @@
           ? rareOcc.desc
           : `${district}的${job}，平时说话${(cfg.MAIN_TRAITS[mainTrait] || cfg.MAIN_TRAITS.honest).desc.slice(0, 6)}。`
       };
+
+      // v20 国际文化街与跨国友人生成（严格 >=18 且女性 <=58）
+      const shouldSpawnIntl = Boolean(
+        opts.forceInternational ||
+        (sceneId === 'intl_district' && Math.random() < 0.72) ||
+        (sceneId !== 'police_compound' && sceneId !== 'campus' && sceneId !== 'intl_district' && age >= 18 && Math.random() < 0.015)
+      );
+      if (shouldSpawnIntl && Array.isArray(cfg.INTL_ORIGINS) && cfg.INTL_ORIGINS.length > 0) {
+        let origins = cfg.INTL_ORIGINS;
+        if (opts.ethnicityTag && (opts.ethnicityTag === '白人' || opts.ethnicityTag === '黑人')) {
+          const filtered = origins.filter(o => o.ethnicityTag === opts.ethnicityTag);
+          if (filtered.length) origins = filtered;
+        }
+        const orig = pick(origins);
+        const faithPool = (cfg.FAITH_OPTIONS || ['基督教', '穆斯林', '无宗教信仰']);
+        const chosenFaith = (opts.faith && faithPool.includes(opts.faith))
+          ? opts.faith
+          : pick(orig.defaultFaiths && orig.defaultFaiths.length ? orig.defaultFaiths : faithPool);
+        const intlName = pick(gender === 'F' ? orig.namesF : orig.namesM);
+        const intlJobs = cfg.JOBS_BY_SCENE.intl_district || ['大学英语外教', '建筑设计师', '国际贸易顾问', '国际诊所医师', '独立摄影师'];
+        tpl.name = intlName;
+        tpl.age = Math.max(18, gender === 'F' ? Math.min(58, tpl.age || 28) : (tpl.age || 28));
+        tpl.job = pick(intlJobs);
+        tpl.isForeign = true;
+        tpl.nationality = orig.nationality;
+        tpl.ethnicityTag = orig.ethnicityTag;
+        tpl.faith = chosenFaith;
+        tpl.isRareOccupation = false;
+        tpl.rareOccName = null;
+        tpl.wealthTier = Math.max(2, Math.min(3, tpl.wealthTier || 2));
+        tpl.source = sceneId === 'intl_district' ? '国际文化街偶遇' : '跨国交流结识';
+        tpl.bio = `来自${orig.nationality}的${tpl.job}（${orig.ethnicityTag} · ${chosenFaith}），在临江工作生活，期待真诚平等、互相尊重文化与信仰的伴侣。`;
+      } else {
+        tpl.isForeign = false;
+        tpl.nationality = '本地';
+        tpl.ethnicityTag = '本地';
+        tpl.faith = '无宗教信仰';
+      }
 
       return this.instantiateCharacter(tpl, false);
     }
@@ -1146,7 +1184,9 @@
         const affairEvs = allEvs.filter(e => e.isAffairCrisis && !e.requireUnreformedOldTrade);
         const twistEvs = affairEvs.filter(e => e.isTwist);
         const isSeniorCouple = Math.max(targetM.male?.age || 0, targetM.female?.age || 0) >= 45;
-        const generalEvs = allEvs.filter(e => !e.requireChildren && !e.isAffairCrisis && !e.requireUnreformedOldTrade && (!e.requireSenior || isSeniorCouple));
+        const intlProfForEv = this.getInternationalMarriageProfile ? this.getInternationalMarriageProfile(targetM.male, targetM.female) : { isInternational: false };
+        const intlEvs = allEvs.filter(e => e.requireInternational);
+        const generalEvs = allEvs.filter(e => !e.requireChildren && !e.isAffairCrisis && !e.requireUnreformedOldTrade && !e.requireInternational && (!e.requireSenior || isSeniorCouple));
         const risk = this.getMarriageRiskProfile(targetM);
         const affairRisk = risk.affairRisk;
         const realAffairEvs = affairEvs.filter(e => !e.isTwist);
@@ -1157,7 +1197,9 @@
         const relapseProb = unreformedSpouse ? ((risk.compatibility < 55 || (targetM.satisfaction || 60) < 65) ? 0.58 : 0.36) : 0;
         const occMarEvs = this.getOccupationEventsForPeople([targetM.male, targetM.female])
           .map(o => o.marriageEvent).filter(Boolean);
-        if (unreformedSpouse && relapseEv && Math.random() < relapseProb) {
+        if (intlProfForEv && intlProfForEv.isInternational && intlEvs.length > 0 && Math.random() < 0.48) {
+          ev = pick(intlEvs);
+        } else if (unreformedSpouse && relapseEv && Math.random() < relapseProb) {
           ev = relapseEv;
         } else if (affairEvs.length > 0 && roll < affairRisk) {
           if (twistEvs.length > 0 && Math.random() < risk.twistRatio) {
@@ -2343,6 +2385,20 @@
         return { ok: true, kind, event: ev, msg: `已触发隐藏身份反转：${target.name} · ${ev.badge}` };
       }
 
+      if (kind === 'intl_culture') {
+        const intlPool = allEvs.filter(e => e.requireInternational || e.category === 'intl_culture');
+        if (!intlPool.length) return { ok: false, msg: '暂无国际文化/信仰事件配置' };
+        const intlMarriages = (s.marriages || []).filter(m => !this.isMarriageArchived(m) && (m.male?.isForeign || m.female?.isForeign || (m.male?.faith && m.female?.faith && m.male.faith !== m.female.faith)));
+        if (!intlMarriages.length) {
+          return { ok: false, msg: '当前暂无已婚跨国夫妻，请先点上方「一键结成跨国婚姻」后再触发文化冲突事件！' };
+        }
+        const target = (targetMarriageId && targetMarriageId !== 'random')
+          ? (intlMarriages.find(m => m.id === targetMarriageId) || pick(intlMarriages))
+          : pick(intlMarriages);
+        const ev = pick(intlPool);
+        this.emit('marriage_event', { marriage: target, event: ev });
+        return { ok: true, kind, marriage: target, event: ev, msg: `🌍 已为跨国夫妻 ${target.male.name} & ${target.female.name} 触发文化/信仰事件：${ev.title}` };
+      }
       if (kind === 'wedding_arrest') {
         const polPool = (s.members || []).filter(m => this.isPoliceJob(m.job) && (m.age || 18) >= 18);
         const mobPool = (s.members || []).filter(m => this.isUnderworldJob(m.job) && (m.age || 18) >= 18);
@@ -2371,7 +2427,8 @@
         const c = (targetMarriageId && targetMarriageId !== 'random')
           ? (s.marriages.find(m => m.id === targetMarriageId) || pick(s.marriages))
           : pick(s.marriages);
-        const pool = allEvs.filter(e => !e.requireUnreformedOldTrade);
+        const isIntlC = Boolean(c && (c.male?.isForeign || c.female?.isForeign));
+        const pool = allEvs.filter(e => !e.requireUnreformedOldTrade && (!e.requireInternational || isIntlC));
         const ev = pick(pool.length ? pool : allEvs);
         this.emit('marriage_event', { marriage: c, event: ev });
         return { ok: true, kind: 'daily_marriage', marriage: c, event: ev, msg: `已为 ${c.male.name} & ${c.female.name} 触发随机事件：${ev.title}` };
@@ -6428,6 +6485,18 @@
       }
 
       score = Number(score.toFixed(1));
+      // v20 跨国文化与信仰磨合
+      const intlP = this.getInternationalMarriageProfile ? this.getInternationalMarriageProfile(male, female) : null;
+      if (intlP && intlP.isInternational) {
+        if (intlP.hasFaithDiff) {
+          score += 2.2;
+          reasons.push(`信仰与生活习俗差异（${intlP.faith1} vs ${intlP.faith2}）`);
+        } else {
+          score += 0.8;
+          reasons.push(`跨国文化磨合（${male.nationality || '本地'} × ${female.nationality || '本地'}）`);
+        }
+      }
+
       const level = score >= 5 ? 'severe' : (score >= 3 ? 'moderate' : (score > 0 ? 'mild' : 'none'));
       const extraQuarrelChance = level === 'severe' ? 0.34 : (level === 'moderate' ? 0.22 : (level === 'mild' ? 0.11 : 0));
       const monthlyCompatDelta = level === 'severe' ? -4 : (level === 'moderate' ? -2 : (level === 'mild' ? -1 : 0));
@@ -7005,6 +7074,168 @@
       };
       this.emit('wedding_arrest', payload);
       return payload;
+    }
+
+    getInternationalMarriageProfile(c1, c2) {
+      if (!c1 || !c2) return { isInternational: false, hasFaithDiff: false, sameFaith: false, compatDelta: 0, badge: '', hint: '', faith1: '无宗教信仰', faith2: '无宗教信仰' };
+      const f1 = c1.faith || '无宗教信仰';
+      const f2 = c2.faith || '无宗教信仰';
+      const isInternational = Boolean(c1.isForeign || c2.isForeign);
+      const hasFaithDiff = f1 !== f2;
+      const sameFaith = !hasFaithDiff;
+      if (!isInternational && !hasFaithDiff) {
+        return { isInternational: false, hasFaithDiff: false, sameFaith: true, compatDelta: 0, badge: '', hint: '', faith1: f1, faith2: f2 };
+      }
+      if (sameFaith) {
+        return {
+          isInternational,
+          hasFaithDiff: false,
+          sameFaith: true,
+          compatDelta: 4,
+          faith1: f1,
+          faith2: f2,
+          badge: '🌍 跨国缘分 · 信仰同频',
+          hint: `虽有跨国文化背景差异（${c1.nationality || '本地'} × ${c2.nationality || '本地'}），但双方信仰一致（${f1}），契合度额外 +4！`
+        };
+      }
+      return {
+        isInternational: true,
+        hasFaithDiff: true,
+        sameFaith: false,
+        compatDelta: -5,
+        faith1: f1,
+        faith2: f2,
+        badge: '🌍 跨国婚姻 · 文化与信仰磨合',
+        hint: `双方存在文化与信仰差异（${f1} vs ${f2}），初期契合度 -5；婚后将触发饮食、节日、育儿与家庭观念磨合事件，互相尊重可升温，冷漠强迫则易致离婚。`
+      };
+    }
+
+    sandboxSpawnInternational(opts = {}) {
+      const count = Math.max(1, Math.min(4, Number(opts.count) || 1));
+      const spawned = [];
+      for (let i = 0; i < count; i++) {
+        let g = opts.gender;
+        if (opts.bothGenders) g = (i % 2 === 0) ? 'F' : 'M';
+        const ch = this.generateRandomCharacter('intl_district', {
+          forceRandom: true,
+          forceInternational: true,
+          gender: g,
+          ethnicityTag: opts.ethnicityTag || '',
+          faith: opts.faith || ''
+        });
+        ch.age = Math.max(18, ch.gender === 'F' ? Math.min(58, ch.age || 28) : (ch.age || 28));
+        ch.status = 'single';
+        ch.greeted = true;
+        ch.knownMainTrait = true;
+        window.PortraitEngine.resolveLook(ch, { force: true });
+        this.state.members.unshift(ch);
+        spawned.push(ch);
+      }
+      this.saveGame();
+      this.emit('update', this.state);
+      const summary = spawned.map(c => `${c.name}(${c.nationality}·${c.ethnicityTag}·${c.faith})`).join('、');
+      return { ok: true, chars: spawned, char: spawned[0], msg: `🌍 已刷出国际友人：${summary}` };
+    }
+
+    sandboxQuickIntlMarriage() {
+      const s = this.state;
+      const singles = (s.members || []).filter(m => m.status === 'single' && (m.age || 0) >= 18);
+      let foreign = singles.find(m => m.isForeign);
+      if (!foreign) {
+        foreign = this.sandboxSpawnInternational({ count: 1 }).char;
+      }
+      const needGender = foreign.gender === 'F' ? 'M' : 'F';
+      let local = singles.find(m => !m.isForeign && m.gender === needGender && !this.isPoliceJob(m.job) && !this.isUnderworldJob(m.job));
+      if (!local) {
+        local = this.generateRandomCharacter('park', { forceRandom: true, gender: needGender });
+        local.age = Math.max(22, local.gender === 'F' ? Math.min(55, local.age || 28) : (local.age || 28));
+        local.isForeign = false;
+        local.nationality = '本地';
+        local.ethnicityTag = '本地';
+        local.faith = '无宗教信仰';
+        local.status = 'single';
+        local.greeted = true;
+        local.knownMainTrait = true;
+        s.members.unshift(local);
+      }
+      const male = foreign.gender === 'M' ? foreign : local;
+      const female = foreign.gender === 'F' ? foreign : local;
+      const pairKey = `${male.id}|${female.id}`;
+      s.pairBonds[pairKey] = Object.assign(s.pairBonds[pairKey] || {}, { dates: 3, positiveDates: 3, bonusA: 45, forceVal: 100 });
+      const res = this.finalizeMarriage(male.id, female.id, true);
+      if (res && res.ok) {
+        return { ok: true, marriage: res.marriage, msg: `💍 已一键结成跨国婚姻：${male.name}（${male.nationality || '本地'}·${male.faith || '无宗教信仰'}）× ${female.name}（${female.nationality || '本地'}·${female.faith || '无宗教信仰'}）！` };
+      }
+      return res || { ok: false, msg: '跨国婚姻撮合失败' };
+    }
+
+    sandboxAdvanceMarriageYears(years = 1) {
+      const s = this.state;
+      const active = (s.marriages || []).filter(m => !this.isMarriageArchived(m));
+      if (!active.length) return { ok: false, msg: '当前没有活跃已婚家庭，请先撮合一对夫妻' };
+      const addM = Math.max(1, Number(years) || 1) * 12;
+      active.forEach((m) => {
+        m.monthsMarried = (m.monthsMarried || 0) + addM;
+        const yNow = Math.floor(m.monthsMarried / 12);
+        if (yNow >= 1 && yNow > (m.lastCelebratedAnniversary || 0)) {
+          m.pendingAnniversary = yNow;
+        }
+      });
+      this.saveGame();
+      this.emit('update', s);
+      return { ok: true, count: active.length, msg: `🎂 已为 ${active.length} 对已婚家庭快进婚龄 +${years} 年，可立即在已婚墙领取周年纪念红包！` };
+    }
+
+    sandboxClearArrestedList() {
+      const prev = (this.state.arrestedList || []).length;
+      this.state.arrestedList = [];
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, cleared: prev, msg: prev > 0 ? `🧹 已清空 ${prev} 条喜堂抓捕档案，可重新测试警匪婚礼！` : '抓捕档案当前已为空' };
+    }
+
+    sandboxUnlockAllAchievements() {
+      const s = this.state;
+      const cfg = window.GAME_CONFIG;
+      if (!Array.isArray(s.achievements)) s.achievements = [];
+      const baseList = [
+        'first_deal', 'ten_deals', 'master_matchmaker', 'warm_heart', 'new_leaf',
+        '红线变铁铐', 'intl_bridge', 'golden_wedding'
+      ];
+      (cfg.ACHIEVEMENTS || []).forEach(a => { if (a && a.id) baseList.push(a.id); });
+      let added = 0;
+      baseList.forEach((id) => {
+        if (!s.achievements.includes(id)) {
+          s.achievements.push(id);
+          added++;
+        }
+      });
+      this.saveGame();
+      this.emit('update', s);
+      return { ok: true, added, total: s.achievements.length, msg: `🏆 已一键解锁全部成就（本次新增 ${added} 项，累计 ${s.achievements.length} 项）！` };
+    }
+
+    sandboxSetAllSunny() {
+      this.state.weather = 'sunny';
+      if (this.refreshHeadline) this.refreshHeadline();
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, weather: 'sunny', msg: '☀️ 全城街景已切换至晴空万里！' };
+    }
+
+    sandboxRestoreAllMembers() {
+      const list = (this.state.members || []);
+      if (!list.length) return { ok: false, msg: '当前在册会员库为空，请先刷出会员' };
+      list.forEach((m) => {
+        m.patience = 100;
+        m.trust = 100;
+        m.willingness = 100;
+        m.knownMainTrait = true;
+        m.knownHiddenTrait = true;
+      });
+      this.saveGame();
+      this.emit('update', this.state);
+      return { ok: true, count: list.length, msg: `✨ 已补满全部 ${list.length} 位在册会员的耐心、信任与相亲意愿（全100）！` };
     }
 
     getAnniversaryMilestoneName(years) {

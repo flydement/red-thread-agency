@@ -1557,6 +1557,74 @@
     return can;
   }
 
+  // ====================== 场景：国际文化街 (intl_district) ======================
+  function bakeIntlDistrictScene() {
+    const can = document.createElement('canvas');
+    can.width = SW; can.height = SH;
+    const ctx = can.getContext('2d');
+    const w = SW, h = SH;
+
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.56);
+    sky.addColorStop(0, '#b5daf2');
+    sky.addColorStop(1, '#f7edde');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h * 0.58);
+
+    const grd = ctx.createLinearGradient(0, h * 0.54, 0, h);
+    grd.addColorStop(0, '#d9cdbb');
+    grd.addColorStop(1, '#b8a892');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, h * 0.54, w, h * 0.46);
+
+    // 外文书店与烘焙坊
+    ctx.fillStyle = '#ead9c4';
+    ctx.fillRect(w * 0.05, h * 0.22, w * 0.34, h * 0.36);
+    ctx.fillStyle = '#335c81';
+    ctx.fillRect(w * 0.05, h * 0.22, w * 0.34, h * 0.07);
+
+    // 国际咖啡露台
+    ctx.fillStyle = '#e8cbb6';
+    ctx.fillRect(w * 0.44, h * 0.19, w * 0.50, h * 0.39);
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#b83b3b' : '#f7f2e8';
+      ctx.fillRect(w * 0.45 + i * (w * 0.06), h * 0.35, w * 0.06, h * 0.06);
+    }
+
+    // 温暖橱窗
+    ctx.fillStyle = '#fff6e0';
+    ctx.fillRect(w * 0.09, h * 0.35, w * 0.11, h * 0.16);
+    ctx.fillRect(w * 0.23, h * 0.35, w * 0.11, h * 0.16);
+    ctx.fillRect(w * 0.50, h * 0.43, w * 0.14, h * 0.13);
+    ctx.fillRect(w * 0.70, h * 0.43, w * 0.16, h * 0.13);
+
+    // 双语招牌
+    ctx.fillStyle = '#1f364d';
+    ctx.fillRect(w * 0.09, h * 0.25, w * 0.26, h * 0.065);
+    ctx.fillStyle = '#f8e6c2';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('BOOKS · 外文书店', w * 0.11, h * 0.295);
+
+    ctx.fillStyle = '#5c2a24';
+    ctx.fillRect(w * 0.53, h * 0.24, w * 0.32, h * 0.07);
+    ctx.fillStyle = '#fff3d6';
+    ctx.fillText('CAFÉ & BAKERY · 国际咖啡', w * 0.55, h * 0.288);
+
+    // 球形街灯
+    [0.16, 0.42, 0.78].forEach((rx) => {
+      ctx.strokeStyle = '#2d333b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(w * rx, h * 0.64);
+      ctx.lineTo(w * rx, h * 0.34);
+      ctx.stroke();
+      ctx.fillStyle = '#fff8df';
+      ctx.beginPath();
+      ctx.arc(w * rx, h * 0.33, 10, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    return can;
+  }
+
   // ====================== 场景：星光影视片场街 (film_studio) ======================
   function bakeFilmStudioScene() {
     const can = document.createElement('canvas');
@@ -1655,6 +1723,7 @@
     else if (sceneId === 'police_compound') canvas = bakePoliceCompoundScene();
     else if (sceneId === 'dock_billiards') canvas = bakeDockBilliardsScene();
     else if (sceneId === 'film_studio') canvas = bakeFilmStudioScene();
+    else if (sceneId === 'intl_district') canvas = bakeIntlDistrictScene();
     else if (sceneId === 'county_map') canvas = bakeCountyMap();
 
     if (canvas) bakedCache.set(key, canvas);
