@@ -129,10 +129,6 @@
       return {ok:true,completed:false,msg:'已取消本次私密沟通，不记次数。'};
     }
     if(choice!=='confirm')return err('请选择确认或取消。');
-    if(t.intimateLastDay===today(eng)){
-      pending.delete(id);
-      return err('这两位人物今天已记录一次私密沟通，明天可再记录。');
-    }
     const index=peopleIndex(eng),left=index.get(actorId),right=index.get(t.participantIds.find(p=>p!==actorId));
     const blocked=intimacyReason(eng,left,right);
     if(blocked){pending.delete(id);return err(blocked);}
@@ -145,6 +141,9 @@
     step.ids.add(actorId);
     if(step.ids.size<2)return {ok:true,completed:false,msg:'已确认一方的意愿。另一方可自行确认或取消，本次尚未计数。'};
     pending.delete(id);
+    // Repeat encounters still require fresh consent, but do not write another daily record.
+    if(t.intimateLastDay===today(eng))
+      return {ok:true,completed:true,count:intimateCount(t),msg:'双方已分别同意，私密沟通已完成；今天已记过，不重复计数。'};
     t.intimateCount=Math.min(Number.MAX_SAFE_INTEGER,intimateCount(t)+1);
     t.intimateLastDay=today(eng);
     if(t.intimateCount===1)delete t.nextCheckDay; // Old text-only activity is not a private encounter.

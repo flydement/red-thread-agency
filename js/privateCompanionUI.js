@@ -96,9 +96,9 @@
       </div>
       <section class="county-plan" aria-label="私密沟通">
         <p class="item-desc" id="pcHistory">累计私密沟通：<strong>${active.intimateCount||0} 次</strong></p>
-        <p class="item-desc">只保留次数，不保存逐条往来。同一对人物每天最多记一次；普通聊天、送礼不计入。</p>
+        <p class="item-desc">只保留次数，不保存逐条往来。每对人物每天可多次沟通，只在首次完成时记 1 次；普通聊天、送礼不计入。</p>
         ${active.intimacyReason?`<p class="item-desc">${esc(active.intimacyReason)}</p>`:''}
-        <button class="btn-primary" type="button" id="pcIntimate" ${active.intimacyReason||active.intimateToday?'disabled':''}>${active.intimateToday?'今日已记录':'私密沟通'}</button>
+        <button class="btn-primary" type="button" id="pcIntimate" ${active.intimacyReason?'disabled':''}>${active.intimateToday?'再次私密沟通':'私密沟通'}</button>
       </section>
     </section>`:'';
     host.innerHTML=tabs+`<section class="county-panel pc-desk" aria-label="私密伴侣沟通" id="privateCompanionDesk">
@@ -202,7 +202,7 @@
       draft.thread=btn.dataset.pcThread;draft.notice='';render({scroll:true});
     }));
     host.querySelector('#pcIntimate')?.addEventListener('click',()=>{
-      if(!active||active.intimacyReason||active.intimateToday)return;
+      if(!active||active.intimacyReason)return;
       api.cancelIntimate(eng,active.id);
       const close=()=>{
         api.cancelIntimate(eng,active.id);
@@ -210,7 +210,7 @@
       };
       ui.openModal(`<section id="pcIntimateDialog" aria-labelledby="pcIntimateTitle">
         <h2 class="section-heading" id="pcIntimateTitle" tabindex="-1">私密沟通 · 双方确认</h2>
-        <p class="item-desc">两位成年角色分别确认自愿后，剧情淡出并计一次。任何一方都可以取消。不扣游戏币，也不更新人物私密档案。</p>
+        <p class="item-desc">两位成年角色分别确认自愿后，剧情淡出；每对人物当天仅首次完成时计数。任何一方都可以取消。不扣游戏币，也不更新人物私密档案。</p>
         <div class="county-choices">${active.people.map(p=>`<button type="button" class="btn-subtle" data-pc-intimate-person="${esc(p.id)}">以 ${esc(p.name)} 的身份同意</button>`).join('')}</div>
         <p class="item-desc" id="pcIntimateFeedback" role="status"></p>
         <button type="button" class="btn-subtle" id="pcIntimateCancel">暂不继续</button>
