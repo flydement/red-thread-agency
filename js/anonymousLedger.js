@@ -311,7 +311,7 @@
     return exposures;
   }
 
-  const drafts=new WeakMap();
+  const drafts=new WeakMap(), completedFriends=new WeakMap();
   function optionLabel(p,includeSandbox=true) {
     const gender=p.gender==='M'?'男':p.gender==='F'?'女':'性别未登记';
     return `${p.name}（${gender} · ${p.age} 岁）${includeSandbox&&p.anonymousSandboxFixture?' · 沙盒测试':''}`;
@@ -463,7 +463,8 @@
       </details>
       <p class="item-desc">安全交流不会怀孕。性别不限；有符合生育年龄的男方时，只有符合条件且明确同意的女方才会独立判定。可在个人页「私密档案」查看本人意愿。父亲始终为未知。生育年龄：${window.FamilyLife.birthAgeLabel}。</p></section>`}
       <p class="item-desc" id="anonymousFeedback" role="status"></p>
-      <section class="county-plan" id="anonymousReactions" aria-labelledby="anonymousReactionTitle" hidden></section></section>`;
+      <section class="county-plan" id="anonymousReactions" aria-labelledby="anonymousReactionTitle" hidden></section>
+      <section class="county-plan" id="anonymousCompletedFriends" aria-labelledby="anonymousCompletedFriendsTitle" hidden></section></section>`;
     pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{ui.manageSubTab=btn.dataset.msub;ui.renderManage();}));
     const willing = pane.querySelector('#anonymousWilling');
     if (!willing) return;
@@ -549,17 +550,49 @@
     });
     willing.addEventListener('change',()=>sync());
     holder.addEventListener('change',()=>sync());
+    function drawCompletedFriends(){
+      const box=pane.querySelector('#anonymousCompletedFriends'),data=completedFriends.get(eng.state);
+      if(!box||!data||!active(eng)||(!data.options.length&&!data.notice))return;
+      const venues=window.AnonymousVenues;
+      box.hidden=false;
+      box.innerHTML=`<h3 id="anonymousCompletedFriendsTitle">契合度高 · 可以成为朋友</h3>
+        <p class="item-desc">本场结束后，契合度 ≥ ${venues.friendThreshold} 可选择添加，不要求匿名好感。</p>
+        <div class="county-choices">${data.options.map((o,i)=>`<button type="button" class="btn-subtle" data-anonymous-completed-friend="${i}">
+          添加朋友：${escape(o.names.join('、'))}（契合 ${o.fit}）</button>`).join('')}</div>
+        <p role="status" class="item-desc" id="anonymousFriendResult">${escape(data.notice)}</p>`;
+      box.querySelectorAll('[data-anonymous-completed-friend]').forEach(btn=>btn.addEventListener('click',()=>{
+        const i=Number(btn.dataset.anonymousCompletedFriend),pick=data.options[i];
+        if(completedFriends.get(eng.state)!==data||!pick||!active(eng))return;
+        const still=venues.completedFriendCandidates(eng,pick.ids).length>0;
+        const out=still?venues.inviteFriend(eng,pick.ids):{ok:false,msg:'双方意愿、关系或契合条件已变化，未添加朋友。'};
+        data.options.splice(i,1);data.notice=out.msg;
+        ui.renderAll();
+        pane.querySelector('#anonymousFriendResult')?.setAttribute('tabindex','-1');
+        pane.querySelector('#anonymousFriendResult')?.focus({preventScroll:true});
+      }));
+    }
+    function drawReactions(){
+      const data=completedFriends.get(eng.state),box=pane.querySelector('#anonymousReactions');
+      if(!box||!data)return null;
+      box.innerHTML=`<h3 id="anonymousReactionTitle">本次交流反馈</h3><p class="item-desc">按登记时的参与者顺序显示。反馈只在这里显示，不保存，也不改变关系。</p><ol>${data.reactions.map(r=>`<li><strong>${escape(r.mood)}</strong>：${escape(r.text)}</li>`).join('')}</ol>`;
+      box.hidden=false;box.tabIndex=-1;
+      return box;
+    }
+    drawCompletedFriends();
+    drawReactions();
     buttons.forEach(btn=>btn.addEventListener('click',()=>{
-      const out = begin(eng,selected(),btn.dataset.anonymousMode,{confirmedWilling:willing.checked,motherIds:chosen(),venueId:venue?.selectedVenue()});
-      if(out.ok){drafts.delete(eng.state);willing.checked=false;picks.forEach(el=>{el.value='';});ui.renderAll();}
+      const ids=selected(), targetId=venue?.chosenTarget();
+      const out = begin(eng,ids,btn.dataset.anonymousMode,{confirmedWilling:willing.checked,motherIds:chosen(),venueId:venue?.selectedVenue()});
+      if(out.ok){
+        const options=window.AnonymousVenues.completedFriendCandidates(eng,ids,targetId);
+        completedFriends.set(eng.state,{options,notice:'',reactions:out.reactions});
+        drafts.delete(eng.state);willing.checked=false;picks.forEach(el=>{el.value='';});ui.renderAll();
+      }
       const status = document.querySelector('#anonymousFeedback');
       if(status) status.textContent=out.msg+(out.ok?' · 场地：'+window.AnonymousVenues.get(out.venue).name:'');
       if(out.ok){
         const box=pane.querySelector('#anonymousReactions');
         if(box){
-          box.innerHTML=`<h3 id="anonymousReactionTitle">本次交流反馈</h3><p class="item-desc">按登记时的参与者顺序显示。只在这里显示，不保存，也不改变关系。</p><ol>${out.reactions.map(r=>`<li><strong>${escape(r.mood)}</strong>：${escape(r.text)}</li>`).join('')}</ol>`;
-          box.hidden=false;
-          box.tabIndex=-1;
           box.focus({preventScroll:true});
           box.scrollIntoView({block:'nearest'});
         }

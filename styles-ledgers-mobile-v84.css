@@ -169,3 +169,20 @@
 @media(max-width:520px),(max-width:900px) and (max-height:520px) and (orientation:landscape) {
   #privateCompanionDesk .pc-target-select select {height:44px;}
 }
+
+#anonymousCompletedFriends[hidden],
+#anonymousReactions[hidden] { display: none; }
+#anonymousCompletedFriends,
+#anonymousReactions {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+#anonymousCompletedFriends .county-choices button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

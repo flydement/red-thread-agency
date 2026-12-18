@@ -156,6 +156,27 @@
     return friendRows(eng).some(r=>r?.ids&&friendKey(r.ids)===key)||
       (eng.state.friends||[]).some(r=>r.male?.id&&r.female?.id&&friendKey([r.male.id,r.female.id])===key);
   }
+  const friendThreshold=80;
+  function completedFriendCandidates(eng,ids,targetId){
+    const roster=window.FamilyLife.roster(eng), result=[];
+    const people=[...new Set(ids)].map(id=>roster.get(id)?.[0])
+      .filter(p=>p&&p.age>=18&&!p.dead&&!p.deceased&&
+        !roster.get(p.id).some(q=>q.anonymousFriendPreference===false));
+    const selected=people.find(p=>p.id===targetId);
+    // A specific selected target limits the suggestions to that person.
+    if(targetId&&!selected)return result;
+    const add=(a,b)=>{
+      const ids=[a.id,b.id];
+      if(isExistingFriend(eng,ids)||window.FamilyLife.related(eng,...ids))return;
+      const fit=eng.computeInitialCompatibility(a,b,null,false);
+      if(fit>=friendThreshold)result.push({ids,names:[a.name,b.name],fit});
+    };
+    if(selected)for(const other of people){
+      if(other.id!==targetId)add(other,selected);
+    }
+    else people.forEach((a,i)=>people.slice(i+1).forEach(b=>add(a,b)));
+    return result.sort((a,b)=>b.fit-a.fit);
+  }
   function inviteFriend(eng,ids){
     const fail=msg=>({ok:false,msg});
     if(ids.length!==2||new Set(ids).size!==2)return fail('请选择两位不同人物。');
@@ -518,7 +539,7 @@
       const group=JSON.stringify(people.map(p=>p.id));
       if(group!==state.group){state.group=group;resetDialogue();}
       render();
-    },chooseActor,selectedVenue:()=>state.venue};
+    },chooseActor,selectedVenue:()=>state.venue,chosenTarget:()=>state.target||null};
   }
-  window.AnonymousVenues={get,defaultVenue,markup,bind,listedFriends,reconcileFriends,pendingFriendAction,pendingFriendUpdate};
+  window.AnonymousVenues={get,defaultVenue,markup,bind,listedFriends,reconcileFriends,pendingFriendAction,pendingFriendUpdate,friendThreshold,completedFriendCandidates,inviteFriend};
 })();
