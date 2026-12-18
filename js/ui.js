@@ -165,6 +165,10 @@
         e.currentTarget.setAttribute('aria-pressed', String(on));
       });
 
+      document.getElementById('openCountyBtn').addEventListener('click', () => {
+        this.showCountyTab('inbox');
+      });
+
       document.getElementById('openDebugBtn').addEventListener('click', () => {
         window.AudioSys.play('click');
         this.openSandboxModal();
@@ -272,6 +276,7 @@
 
     goToPropShop() {
       this.closeModal();
+      this.manageSubTab='overview';
       this.setTab('manage');
       const scrollNow = () => {
         const el = document.getElementById('propShopSection');
@@ -590,6 +595,13 @@
 
       const mode = document.getElementById('rtSaveMode');
       if(mode) mode.hidden=!window.GameEngine.isSandbox();
+      const countyButton=document.getElementById('openCountyBtn');
+      const count=window.CountyChronicle.readInbox(window.GameEngine).length;
+      if(countyButton){
+        countyButton.textContent=count ? '县城来信 '+count : '周历与来信';
+        countyButton.classList.toggle('county-unread',count>0);
+      }
+
       const shopObj = window.GAME_CONFIG.SHOP_TIERS[s.shopTier - 1];
       const lvObj = window.GAME_CONFIG.MATCHMAKER_LEVELS.find(l => l.level === s.level) || window.GAME_CONFIG.MATCHMAKER_LEVELS[0];
       const repVal = window.GameEngine.getTotalReputation();
@@ -2384,47 +2396,104 @@
     },
 
     // ====================== Tab 4: 事务所经营、专场活动、扩建与招聘 ======================
-    showCountyTab() {
+    showCountyTab(section) {
       this.manageSubTab='county';
       this.setTab('manage');
+      if(section)requestAnimationFrame(()=>{
+        const el=document.getElementById('county-'+section);
+        if(el) el.scrollIntoView({block:'start',behavior:'auto'});
+      });
     },
 
     renderCountyDesk(pane, tabs) {
       const eng=window.GameEngine,s=eng.state,c=window.CountyChronicle,b=c.data(s);
-      const events=c.readInbox(eng);
+      const all=c.readInbox(eng);
+      const group=this.countyFilter||'all';
+      const matches=(entry,key)=>key==='all'||(key==='town'&&!entry.mature)||(key==='love'&&entry.mature&&!entry.ev.family)||(key==='family'&&entry.mature&&entry.ev.family);
+      const events=all.filter(e=>matches(e,group)).sort((a,b)=>a.row.day-b.row.day);
       const cooldown=Math.max(0,b.lastAgenda+7-s.day);
       const cash=n=>`${n>=0?'+':'−'}¥${Math.abs(n).toLocaleString()}`;
       const result=b.programLog[0];
+      const active=c.collabView(eng),last=b.collabLog[0];
+      const draft=this.countyDraft||(this.countyDraft={price:'regular',promo:'board',backup:false});
+      const taskName={familiarity:'活动街区熟悉度增量',international:'期间外籍客人正式建档',letters:'期间完成街坊来信'};
+      const reports=b.programLog.filter(r=>r?.runId && !r.followup && r.day+3>=s.day);
       pane.innerHTML=`${tabs}
-        <section class="county-panel">
+        <div class="county-quicknav" aria-label="周历快捷入口">
+          <button type="button" class="btn-subtle btn-xs" data-county-jump="agenda">安排活动</button>
+          <button type="button" class="btn-subtle btn-xs" data-county-jump="collab">街坊联办${active?' · 进行中':''}</button>
+          <button type="button" class="btn-subtle btn-xs" data-county-jump="inbox">县城来信${all.length?' · '+all.length:''}</button>
+        </div>
+        <section class="county-panel" id="county-agenda">
           <div class="county-title"><h2 class="section-heading">社区周历</h2><span class="county-tag">${b.program?'明日有活动':cooldown?`下次可约：${cooldown} 天后`:'本周可预约'}</span></div>
-          <p class="item-desc">今天付订金，明天办活动。选址、人气、策划和天气会影响实收；收益不是固定的。</p>
-          ${b.program?`<div class="county-plan"><strong>${c.programs.find(p=>p.id===b.program.id)?.name||'待办活动'}</strong> · 第 ${b.program.day} 天举办 <button type="button" class="btn-subtle btn-xs" id="countyCancel">取消（退六成）</button></div>`:''}
-          ${result?`<p class="county-result">上场：${result.name} · 到场 ${result.count} 人 · 净收支 ${cash(result.net)}</p>`:''}
-          <div class="county-grid">${c.programs.map(p=>{
-            const f=c.forecast(eng,p), scene=window.GAME_CONFIG.SCENES[p.scene];
-            const reason=s.level<scene.unlockLevel?'场地未解锁':(b.program||cooldown?'本周已排期':(s.money<p.cost?'经费不足':''));
-            return `<article class="county-card"><div><strong>${p.icon} ${p.name}</strong><span class="county-tag">${p.perk}</span></div><p>${p.desc}</p><p>预估 ${f.low}–${f.high} 人 · 票款 ¥${f.low*p.rate}–${f.high*p.rate}</p><button type="button" class="btn-subtle btn-xs" data-county-program="${p.id}" ${reason?'disabled':''}>${reason||('预约 · ¥'+p.cost)}</button></article>`;
-          }).join('')}</div>
+          <p class="item-desc">友好价容易坐满，精品票客流少但单价高。先看看回本人数，再决定要不要加宣传或雨备。</p>
+          <div class="county-draft">
+            <label>票价 <select id="countyPrice">${Object.entries(c.pricing).map(([id,x])=>`<option value="${id}" ${draft.price===id?'selected':''}>${x.name}</option>`).join('')}</select></label>
+            <label>宣传 <select id="countyPromo">${Object.entries(c.outreach).map(([id,x])=>`<option value="${id}" ${draft.promo===id?'selected':''}>${x.name}${x.cost?' · +¥'+x.cost:''}</option>`).join('')}</select></label>
+            <label class="county-opt"><input type="checkbox" id="countyBackup" ${draft.backup?'checked':''}>户外雨备 +¥${c.BACKUP_FEE}</label>
+          </div>
+          ${b.program?`<div class="county-plan"><strong>${c.programs.find(p=>p.id===b.program.id)?.name||'待办活动'}</strong> · 第 ${b.program.day} 天 · 已付 ¥${b.program.prepaid} · ${c.pricing[b.program.price]?.name||'标准票价'}${b.program.backup?' · 已订雨备':''} <button type="button" class="btn-subtle btn-xs" id="countyCancel">取消（退六成）</button></div>`:''}
+          ${result?`<p class="county-result">上场：${result.name} · 到场 ${result.count} 人 · 净收支 ${cash(result.net)}${result.sheltered?' · 已启用雨备':''}</p>`:''}
+          <div class="county-grid">${c.programs.map(p=>`<article class="county-card" data-county-venue="${p.id}"><div><strong>${p.icon} ${p.name}</strong><span class="county-tag">${p.perk}</span></div><p>${p.desc}</p><p data-county-quote></p><p data-county-rain></p><button type="button" class="btn-subtle btn-xs" data-county-program="${p.id}">预约</button></article>`).join('')}</div>
+          ${reports.length?`<details class="county-history" open><summary>活动复盘 · 三天内可选一次</summary>${reports.map(r=>`<div class="county-plan"><strong>${this.escapeAttr(r.name)}</strong> · 到场 ${r.count} 人
+           ${c.followups.map(t=>`<button type="button" title="${t.desc}" class="btn-subtle btn-xs" data-county-followup="${this.escapeAttr(r.runId)}" data-task="${t.id}" ${(t.cost>s.money||(t.id==='callback'&&(s.pausedOrders||r.count<4)))?'disabled':''}>${t.name}${t.cost?' · ¥'+t.cost:''}</button>`).join('')}</div>`).join('')}</details>`:''}
         </section>
-        <section class="county-panel">
-          <div class="county-title"><h2 class="section-heading">县城来信</h2><span class="county-tag">${events.length} 封待处理</span></div>
-          <p class="item-desc">县城消息可晚点再看，保留 5 天；不需要打断手上的生意。</p>
+        <section class="county-panel" id="county-collab">
+          <div class="county-title"><h2 class="section-heading">街坊联办</h2><span class="county-tag">${active?'接单中':'一次只能接一项'}</span></div>
+          <p class="item-desc">联办要同时达成到场人数和合作目标；保证金是筹备成本，没完成或退出不退。</p>
+          ${active?`<div class="county-card"><strong>${active.def.name}</strong><p>截至第 ${active.active.due} 天 · 符合项目的最佳到场 ${active.active.best}/${active.def.headcount}</p>
+             <p>${taskName[active.def.task]} ${active.progress}/${active.target}${active.def.task==='familiarity'&&active.target===0?'（熟悉度已经满了）':''}</p>
+             <button type="button" class="btn-primary btn-xs" id="countyCollabClaim" ${active.ready?'':'disabled'}>领取合作款 ¥${active.def.reward}</button>
+             <button type="button" class="btn-subtle btn-xs" id="countyCollabDrop">退出项目</button></div>`:
+             `<div class="county-grid">${c.collaborations.map(item=>{
+               const disabled=s.level<window.GAME_CONFIG.SCENES[item.scene].unlockLevel?'场地未解锁':s.day<(b.collabCooldowns[item.id]||0)?'合作方档期未开放':s.money<item.deposit?'筹备金不足':'';
+               return `<article class="county-card"><strong>${item.name}</strong><p>${item.text}</p><p>到场至少 ${item.headcount} 人 · ${item.term} 天 · 达标结款 ¥${item.reward}</p><button type="button" class="btn-subtle btn-xs" data-county-collab="${item.id}" ${disabled?'disabled':''}>${disabled||('接项目 · ¥'+item.deposit)}</button></article>`;
+             }).join('')}</div>`}
+          ${last?`<p class="county-result">上次联办：${this.escapeAttr(last.title)} · ${this.escapeAttr(last.result)} · ${cash(last.net)}（不含独立活动账）</p>`:''}
+        </section>
+        <section class="county-panel" id="county-inbox">
+          <div class="county-title"><h2 class="section-heading">县城来信</h2><span class="county-tag">${all.length} 封待处理</span></div>
+          <p class="item-desc">来信不会打断经营。旧信优先排在前面，过期前随时可以处理。</p>
+          <div class="county-quicknav">
+            ${([['all','全部'],['town','街坊'],...(b.adults?[['love','成人关系'],['family','家庭隐情']]:[])]).map(([id,label])=>`<button type="button" class="btn-subtle btn-xs ${group===id?'is-active':''}" data-county-filter="${id}" aria-pressed="${group===id}">${label} ${all.filter(e=>matches(e,id)).length}</button>`).join('')}
+            <button type="button" class="btn-subtle btn-xs" id="countyPractice">去沙盒试剧情</button>
+          </div>
           <label class="county-opt"><input type="checkbox" id="countyAdult" ${b.adults?'checked':''}>开启成人关系与家庭剧情（只涉及成年伴侣，可随时关闭）</label>
           <div class="county-grid">${events.length?events.map(({row,ev,pair,mature})=>`<article class="county-card ${mature?'county-private':''}">
-            <div><strong>${ev.title}</strong><span class="county-tag">${mature?(ev.family?'18+ 家庭隐情':'18+ 关系'):'街坊来信'}</span></div>
+            <div><strong>${ev.title}</strong><span class="county-tag">${mature?(ev.family?'18+ 家庭隐情':'18+ 关系'):'街坊来信'} · ${s.day-row.day>=5?'今日到期':'剩 '+(5-(s.day-row.day))+' 天'}</span></div>
             ${pair?`<p><b>${this.escapeAttr(pair.male.name)} 与 ${this.escapeAttr(pair.female.name)}</b> · ${row.married?'已婚':'交往中'}</p>`:''}<p>${ev.desc}</p>
             <div class="county-choices">${ev.choices.map((option,i)=>`<button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="${i}" ${option.cost>s.money?'disabled':''}>${option.label}${option.cost?' · ¥'+option.cost:''}</button>`).join('')}
-            <button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="-1">跳过</button></div></article>`).join(''):'<p class="item-desc">暂无来信，推进时段看看临江会发生什么。</p>'}</div>
+            <button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="-1">跳过</button></div></article>`).join(''):'<p class="item-desc">这个分类暂无待处理来信。</p>'}</div>
           ${b.history.some(h=>h&&(!h.adult||b.adults))?`<details class="county-history"><summary>最近处理记录</summary>${b.history.filter(h=>h&&(!h.adult||b.adults)).slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.note)}</p>`).join('')}</details>`:''}
           ${b.lifeLog.length?`<details class="county-history"><summary>家庭变故记录</summary>${b.lifeLog.slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.text)}</p>`).join('')}</details>`:''}
         </section>`;
-      const run = fn => {const r=fn();this.toast(r.msg,r.ok?'jade':'warn');if(r.ok)this.renderManage();};
+      const run=fn=>{const r=fn();this.toast(r.msg,r.ok?'jade':'warn');if(r.ok)this.renderAll();};
       pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{this.manageSubTab=btn.dataset.msub;this.renderManage();}));
-      pane.querySelectorAll('[data-county-program]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.plan(eng,btn.dataset.countyProgram))));
+      pane.querySelectorAll('[data-county-jump]').forEach(btn=>btn.addEventListener('click',()=>document.getElementById('county-'+btn.dataset.countyJump)?.scrollIntoView({block:'start'})));
+      const picks=pane.querySelector('#countyPrice'), promo=pane.querySelector('#countyPromo'),backup=pane.querySelector('#countyBackup');
+      const paint=()=>{
+        Object.assign(draft,{price:picks.value,promo:promo.value,backup:backup.checked});
+        for(const p of c.programs){
+          const card=pane.querySelector(`[data-county-venue="${p.id}"]`);
+          const f=c.forecast(eng,p,draft,false), rain=p.outdoor?c.forecast(eng,p,draft,true):null;
+          card.querySelector('[data-county-quote]').textContent=`单人 ¥${f.ticket} · ${f.low}–${f.high} 人 · 回本需 ${f.breakEven} 人`;
+          card.querySelector('[data-county-rain]').textContent=rain?`雨雪天 ${rain.low}–${rain.high} 人${rain.sheltered?'（转室内，最多 8 人）':''}`:'室内活动，天气不减员';
+          const btn=card.querySelector('[data-county-program]');
+          const reason=s.level<window.GAME_CONFIG.SCENES[p.scene].unlockLevel?'场地未解锁':(b.program||cooldown?'本周已排期':(s.money<f.fee?'经费不足':''));
+          btn.disabled=Boolean(reason);btn.textContent=reason||`预约 · ¥${f.fee}`;
+        }
+      };
+      [picks,promo,backup].forEach(el=>el.addEventListener('change',paint));paint();
+      pane.querySelectorAll('[data-county-program]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.plan(eng,btn.dataset.countyProgram,draft))));
+      pane.querySelectorAll('[data-county-followup]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.followup(eng,btn.dataset.countyFollowup,btn.dataset.task))));
       pane.querySelectorAll('[data-county-choice]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.resolve(eng,btn.dataset.countyChoice,Number(btn.dataset.idx)))));
+      pane.querySelectorAll('[data-county-filter]').forEach(btn=>btn.addEventListener('click',()=>{this.countyFilter=btn.dataset.countyFilter;this.renderManage();pane.querySelector(`[data-county-filter="${this.countyFilter}"]`)?.focus();}));
+      pane.querySelectorAll('[data-county-collab]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.collabStart(eng,btn.dataset.countyCollab))));
+      pane.querySelector('#countyCollabClaim')?.addEventListener('click',()=>run(()=>c.finishCollab(eng,'claim')));
+      pane.querySelector('#countyCollabDrop')?.addEventListener('click',()=>{if(confirm('退出后本次联办筹备金不退，确定退出？'))run(()=>c.finishCollab(eng,'abandon'));});
       pane.querySelector('#countyCancel')?.addEventListener('click',()=>run(()=>c.cancel(eng)));
-      pane.querySelector('#countyAdult').addEventListener('change',e=>{c.setAdults(eng,e.currentTarget.checked);this.renderManage();pane.querySelector('#countyAdult').focus();});
+      pane.querySelector('#countyPractice').addEventListener('click',()=>this.openSandboxModal({storyFocus:true}));
+      pane.querySelector('#countyAdult').addEventListener('change',e=>{c.setAdults(eng,e.currentTarget.checked);this.countyFilter='all';this.renderAll();pane.querySelector('#countyAdult').focus();});
     },
 
     renderManage() {
@@ -4284,10 +4353,10 @@
       this.toast(result.msg,'jade');
     },
 
-    openSaveSlotModal() {
+    openSaveSlotModal({storyFocus=false}={}) {
       const eng=window.GameEngine, info=eng.sandboxSaveInfo();
       this.openModal(`
-        <h2 class="section-heading">正式存档与独立沙盒</h2>
+        <h2 class="section-heading">${storyFocus?'剧情实验台 · 独立沙盒':'正式存档与独立沙盒'}</h2>
         <p class="item-desc">正式进度和沙盒各用自己的存档。所有刷人、余额、快进和指定事件测试只在沙盒中可用。</p>
         <div class="sb-grid">
           <button type="button" class="btn-primary" id="rtaPracticeCopy">复制正式档试玩</button>
@@ -4302,7 +4371,8 @@
       for(const [id,mode] of [['rtaPracticeCopy','copy'],['rtaPracticeFresh','fresh'],['rtaPracticeResume','resume']]){
         document.getElementById(id).addEventListener('click',()=>{
           if(info.exists && mode!=='resume' && !confirm('用这个版本替换现有沙盒档？正式存档不受影响。'))return;
-          this.handleSlotSwitch(eng.enterSandbox(mode));
+          const result=eng.enterSandbox(mode);this.handleSlotSwitch(result);
+          if(result.ok&&storyFocus)this.openSandboxModal({storyFocus:true});
         });
       }
       const box=document.getElementById('rtaFormalJson');
@@ -4317,9 +4387,9 @@
       document.getElementById('rtaSlotClose').addEventListener('click',()=>this.closeModal());
     },
 
-    openSandboxModal() {
+    openSandboxModal({storyFocus=false}={}) {
       const engine=window.GameEngine;
-      if(!engine.isSandbox()) {this.openSaveSlotModal();return;}
+      if(!engine.isSandbox()) {this.openSaveSlotModal({storyFocus});return;}
       const county=window.CountyChronicle;
       const countyState=county.data(engine.state);
       const info=engine.sandboxSaveInfo();
@@ -4338,7 +4408,7 @@
           <button type="button" class="btn-subtle" id="rtaPracticeRestore" ${info.checkpoint?'':'disabled'}>恢复快照</button>
           <button type="button" class="btn-subtle" id="rtaPracticeAll">满配经营</button>
         </div>
-        <details class="sb-section" open>
+        <details class="sb-section" id="practiceStorySection" open>
           <summary>🎬 指定事件与成年关系剧本</summary>
           <label class="county-opt"><input type="checkbox" id="rtaPracticeAdult" ${countyState.adults?'checked':''}>开启成人关系与家庭剧情</label>
           <div class="sb-grid">
@@ -4558,7 +4628,7 @@
         s.talkPoints=9;
         eng.saveGame();runAndRefresh({ok:true,msg:'资金、店面、等级、技能和口碑已拉满（只作用于沙盒）。'});
       });
-      document.getElementById('rtaPracticeAdult').addEventListener('change',e=>{county.setAdults(eng,e.currentTarget.checked);this.openSandboxModal();});
+      document.getElementById('rtaPracticeAdult').addEventListener('change',e=>{county.setAdults(eng,e.currentTarget.checked);this.openSandboxModal({storyFocus:true});});
       for(const [id,type] of [['rtaPracticeCouple','couple'],['rtaPracticeFamily','family'],['rtaPracticeIntl','international'],['rtaPracticeSenior','senior']]){
         document.getElementById(id).addEventListener('click',()=>runAndRefresh(county.sandboxStory(eng,type)));
       }
@@ -4574,6 +4644,7 @@
         if(result.ok){this.closeModal();this.showCountyTab();}
         this.toast(result.msg,result.ok?'jade':'warn');
       });
+      if(storyFocus)requestAnimationFrame(()=>document.getElementById('practiceStorySection')?.scrollIntoView({block:'start'}));
       document.getElementById('closeSbBtn').addEventListener('click', () => this.closeModal());
       const fpSlider = document.getElementById('sbFemalePct');
       const fpVal = document.getElementById('sbFemaleVal');

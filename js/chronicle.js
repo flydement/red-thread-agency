@@ -8,6 +8,28 @@
     { id:'salon', name:'国际街双语书友会', icon:'📚', scene:'intl_district', cost:330, rate:63, capacity:12, perk:'结识国际嘉宾', desc:'提前准备双语话题，熟悉街区或擅长策划时更容易坐满。' },
     { id:'craft', name:'老街双人手作课', icon:'🧵', scene:'old_town_lane', cost:260, rate:61, capacity:8, perk:'锻炼本领', desc:'小班名额少，但办成后会积累策划经验与口碑。' }
   ];
+  const pricing = {
+    access:{name:'公益友好价',ratio:.68,turnout:2},
+    regular:{name:'标准票价',ratio:1,turnout:0},
+    premium:{name:'小班精品价',ratio:1.42,turnout:-3}
+  };
+  const outreach = {
+    board:{name:'门口告示',cost:0,turnout:0},
+    members:{name:'会员邀请',cost:45,turnout:2},
+    partner:{name:'街坊联推',cost:90,turnout:3}
+  };
+  const BACKUP_FEE=80;
+  const collaborations = [
+    {id:'river',name:'江边商铺 · 周末散步会',scene:'park',programs:['park'],headcount:6,task:'familiarity',target:8,deposit:120,reward:780,term:9,text:'一起办一场江边散步会，并通过走访拉近和江边商户的关系。'},
+    {id:'culture',name:'双语书咖 · 新客见面月',scene:'intl_district',programs:['salon'],headcount:7,task:'international',target:1,deposit:190,reward:1150,term:9,text:'办好双语书友会，并在委托期内为一位外籍客人真实建档。'},
+    {id:'teaDesk',name:'老街茶室 · 好邻里周',scene:'teahouse',programs:['tea','craft'],headcount:5,task:'letters',target:2,deposit:90,reward:670,term:9,text:'办慢聊局或手作课，再协助两位街坊处理来信里的难题。'}
+  ];
+  const followups=[
+    {id:'callback',name:'邀请回访',cost:45,desc:'活动之后按报名意愿邀一位新客上门。'},
+    {id:'thank',name:'寄感谢卡',cost:35,desc:'在库单身会员耐心 +4。'},
+    {id:'round',name:'和场地复盘',cost:0,desc:'活动街区熟悉度 +7，方便下次组织。'}
+  ];
+
   const C = (label,note,effect={}) => ({label,note,...effect});
   const T = (id,title,desc,choices,when={})=>({id,title,desc,choices,...when});
   const town = [
@@ -53,6 +75,8 @@
     if (!b.adultSeen || typeof b.adultSeen!=='object') b.adultSeen={};
     if (!Array.isArray(b.programLog)) b.programLog=[];
     if (!Array.isArray(b.lifeLog)) b.lifeLog=[];
+    if (!Array.isArray(b.collabLog)) b.collabLog=[];
+    if (!b.collabCooldowns || typeof b.collabCooldowns!=='object') b.collabCooldowns={};
     if (!Number.isFinite(b.lastAgenda)) b.lastAgenda=-999;
     if (!Number.isFinite(b.lastAdult)) b.lastAdult=-999;
     if (!Number.isFinite(b.serial)) b.serial=1;
@@ -131,7 +155,10 @@
     if ((c.cost||0)>s.money && c.cost) return {ok:false,msg:'资金不足，可以选择不花钱的方案。'};
     b.inbox=b.inbox.filter(x=>x!==row);
     if(mature) b.adultSeen[ev.id+'|'+pair.id]=index===-1 ? -(s.day||1) : (s.day||1);
-    else b.townSeen[ev.id]=s.day||1;
+    else {
+      b.townSeen[ev.id]=s.day||1;
+      if(index>=0 && b.collab && s.day<=b.collab.due) b.collab.letters=(b.collab.letters||0)+1;
+    }
     deltaMoney(eng,c.cost,c.income);
     if(c.rep) eng.changeReputation(c.rep,ev.title);
     if(c.skill) for(const [k,v] of Object.entries(c.skill)) s.skills[k]=cap((s.skills[k]||0)+v,1);
@@ -160,23 +187,107 @@
     eng.saveGame();
     return {ok:true,msg:c.note};
   }
-  function forecast(eng, p) {
-    const s=eng.state;
-    const local=s.scenes[p.scene]?.familiarity||0;
-    const turnout=cap(Math.round(4+local/13+(s.skills.planning||0)/24+(eng.getTotalReputation()||0)/110-(p.outdoor&&wet(s)?5:0)),1,p.capacity);
-    return {low:cap(turnout-2,1,p.capacity),high:cap(turnout+2,1,p.capacity),turnout};
+  function termsFor(p,draft={}) {
+    const price=Object.hasOwn(pricing,draft?.price)?draft.price:'regular';
+    const promo=Object.hasOwn(outreach,draft?.promo)?draft.promo:'board';
+    const backup=p.outdoor && draft?.backup===true;
+    const fee=p.cost+outreach[promo].cost+(backup?BACKUP_FEE:0);
+    const ticket=Math.max(1,Math.round(p.rate*pricing[price].ratio));
+    return {price,promo,backup,fee,ticket};
   }
-  function plan(eng,id) {
+  function forecast(eng,p,draft={},badWeather=wet(eng.state)) {
+    const s=eng.state, terms=termsFor(p,draft);
+    const local=s.scenes[p.scene]?.familiarity||0;
+    const sheltered=Boolean(p.outdoor&&badWeather&&terms.backup);
+    const capCount=sheltered?Math.min(p.capacity,8):p.capacity;
+    const raw=4+local/13+(s.skills.planning||0)/24+(eng.getTotalReputation()||0)/110
+      +pricing[terms.price].turnout+outreach[terms.promo].turnout-(p.outdoor&&badWeather?(sheltered?1:5):0);
+    const turnout=cap(Math.round(raw),1,capCount), low=cap(turnout-2,1,capCount),high=cap(turnout+2,1,capCount);
+    return {low,high,turnout,capCount,sheltered,...terms,breakEven:Math.ceil(terms.fee/terms.ticket)};
+  }
+  function plan(eng,id,draft={}) {
     const s=eng.state,b=data(s),p=programs.find(x=>x.id===id);
     if(!p||!window.GAME_CONFIG.SCENES[p.scene]) return {ok:false,msg:'活动不存在。'};
     if(b.program || s.day<b.lastAgenda+7)return {ok:false,msg:'周历最多安排一场活动，每七天可再预约。'};
-    if (s.money<p.cost)return {ok:false,msg:'经费不足。'};
     if(s.level<window.GAME_CONFIG.SCENES[p.scene].unlockLevel)return {ok:false,msg:'先解锁活动场地。'};
-    deltaMoney(eng,p.cost,0);
-    b.program={id,day:s.day+1,prepaid:p.cost};
+    const term=termsFor(p,draft);
+    if(s.money<term.fee)return {ok:false,msg:'经费不足，可换宣传方案或不订备用场地。'};
+    deltaMoney(eng,term.fee,0);
+    b.program={id,day:s.day+1,prepaid:term.fee,price:term.price,promo:term.promo,backup:term.backup,ticket:term.ticket,runId:'program_'+b.serial++};
     b.lastAgenda=s.day;
     eng.saveGame();
-    return {ok:true,msg:'已预约明天，预付 ¥'+p.cost+'。'};
+    return {ok:true,msg:'已预约明天，预付 ¥'+term.fee+'。'};
+  }
+
+  function collabView(eng) {
+    const s=eng.state, active=data(s).collab;
+    const def=active && collaborations.find(x=>x.id===active.id);
+    if(!def)return null;
+    const progress=def.task==='familiarity'?Math.max(0,(s.scenes[def.scene]?.familiarity||0)-active.baseline)
+      : (def.task==='international'?(active.registrations||[]).length:active.letters||0);
+    const target=def.task==='familiarity' ? Math.min(def.target,Math.max(0,100-active.baseline)) : def.target;
+    const complete=active.best>=def.headcount && progress>=target;
+    return {def,active,progress,target,complete,ready:s.day<=active.due&&complete};
+  }
+  function collabStart(eng,id) {
+    const s=eng.state,b=data(s),def=collaborations.find(x=>x.id===id);
+    if(!def)return {ok:false,msg:'找不到该联办项目。'};
+    if(b.collab)return {ok:false,msg:'请先完成或退出当前联办项目。'};
+    if(s.day<(b.collabCooldowns[id]||0))return {ok:false,msg:'这家店暂时没有新档期。'};
+    if(s.level<window.GAME_CONFIG.SCENES[def.scene].unlockLevel)return {ok:false,msg:'须先解锁合作街区。'};
+    const base=s.scenes[def.scene]?.familiarity||0;
+    if(s.money<def.deposit)return {ok:false,msg:'周转金不足。'};
+    deltaMoney(eng,def.deposit,0);
+    b.collab={id,start:s.day,due:s.day+def.term,baseline:base,best:0,letters:0,registrations:[]};
+    b.collabCooldowns[id]=s.day+14;
+    eng.saveGame();
+    return {ok:true,msg:'已接联办项目，请在第 '+b.collab.due+' 天前完成两项目标。'};
+  }
+  function finishCollab(eng,action) {
+    const s=eng.state,b=data(s),c=collabView(eng);
+    if(!c)return {ok:false,msg:'没有待结算的联办项目。'};
+    if(action!=='abandon'&&action!=='expired'&&action!=='claim')return {ok:false,msg:'未知项目操作。'};
+    if(action==='claim'&&!c.ready)return {ok:false,msg:'两项条件尚未完成，或已过期限。'};
+    if(action==='expired'&&s.day<=c.active.due)return {ok:false,msg:'项目尚未到期。'};
+    delete b.collab;
+    const completed=action==='claim'||(action==='expired'&&c.complete);
+    if(completed){
+      deltaMoney(eng,0,c.def.reward);
+      eng.changeReputation({reliable:4,prestige:2},c.def.name);
+    }
+    b.collabLog.unshift({day:s.day,title:c.def.name,result:completed?'达标结款':(action==='expired'?'已到期':'已退出'),net:(completed?c.def.reward:0)-c.def.deposit});
+    b.collabLog=b.collabLog.slice(0,8);
+    eng.addEventLog('街坊联办',c.def.name+'：'+b.collabLog[0].result,'general');
+    eng.saveGame();
+    return {ok:true,msg:completed?'两项目标均已完成，联办结款 +¥'+c.def.reward+'。':'联办已结束，筹备支出不退。'};
+  }
+  function recordRegistration(eng,ch) {
+    const s=eng.state,b=data(s),c=b.collab;
+    if(c?.id!=='culture'||s.day>c.due||!ch?.isForeign)return;
+    const ids=c.registrations||(c.registrations=[]);
+    if(!ids.includes(ch.id))ids.push(ch.id);
+  }
+  function leadFromProgram(eng,p) {
+    const ch=eng.generateRandomCharacter(p.scene,{forceRandom:true,forceInternational:p.id==='salon'});
+    ch.source=p.name+'回访';ch.walkInType='self';ch.walkInTypeLabel='活动回访';
+    eng.state.walkIns.push(ch);
+  }
+  function followup(eng,runId,id) {
+    const s=eng.state,b=data(s),r=b.programLog.find(x=>x&&x.runId===runId),task=followups.find(t=>t.id===id);
+    if(!r||!task||r.followup||r.day+3<s.day)return {ok:false,msg:'这场活动已经复盘，或回访已过三天。'};
+    if(s.money<task.cost)return {ok:false,msg:'没有足够的回访经费。'};
+    const p=programs.find(x=>x.id===r.pid);
+    if(!p)return {ok:false,msg:'旧活动没有保存场地信息，不能追加回访。'};
+    if(id==='callback'&&s.pausedOrders)return {ok:false,msg:'先恢复接单，再邀请来访。'};
+    if(id==='callback'&&r.count<4)return {ok:false,msg:'这场活动到场不足四位，暂无合适的新客线索。'};
+    r.followup=id;r.net-=task.cost;
+    deltaMoney(eng,task.cost,0);
+    if(id==='callback')leadFromProgram(eng,p);
+    if(id==='thank')for(const member of s.members)if(member.status==='single')member.patience=cap((member.patience||0)+4);
+    if(id==='round'&&s.scenes[p.scene])s.scenes[p.scene].familiarity=cap((s.scenes[p.scene].familiarity||0)+7);
+    eng.addEventLog('活动复盘',r.name+'：'+task.name,'general');
+    eng.saveGame();
+    return {ok:true,msg:'已完成复盘：'+task.desc};
   }
   function cancel(eng) {
     const b=data(eng.state),q=b.program;
@@ -194,24 +305,24 @@
       delete b.program;
       const p=programs.find(x=>x.id===q.id);
       if(p){
-        const f=forecast(eng,p), count=cap(f.turnout+Math.floor(Math.random()*5)-2,1,p.capacity);
-        const income=count*p.rate, net=income-q.prepaid;
+        const f=forecast(eng,p,q),count=cap(f.turnout+Math.floor(Math.random()*5)-2,1,f.capCount);
+        const income=count*(q.ticket||f.ticket), net=income-q.prepaid;
         deltaMoney(eng,0,income);
         if(count>=5){
-          eng.changeReputation({reliable:2,prestige:p.id==='salon'?4:2},p.name);
-          if(p.id==='tea') for(const ch of s.members||[])if(ch.status==='single')ch.patience=cap((ch.patience||0)+5);
-          if(p.id==='craft') s.skills.planning=cap((s.skills.planning||0)+2,1);
-          if((p.id==='salon'||p.id==='park')&&!s.pausedOrders) {
-            const ch=eng.generateRandomCharacter(p.scene,{forceRandom:true,forceInternational:p.id==='salon'});
-            ch.source=p.name+'回访';ch.walkInType='self';ch.walkInTypeLabel='活动回访';
-            s.walkIns.push(ch);
-          }
+          eng.changeReputation({reliable:2,prestige:(p.id==='salon'?4:2)+(f.price==='premium'?1:0)},p.name);
+          if(p.id==='tea'||f.promo==='members')for(const ch of s.members||[])if(ch.status==='single')ch.patience=cap((ch.patience||0)+(p.id==='tea'?5:3));
+          if(p.id==='craft')s.skills.planning=cap((s.skills.planning||0)+2,1);
+          if((p.id==='salon'||p.id==='park'||f.promo==='partner')&&!s.pausedOrders)leadFromProgram(eng,p);
         }
-        b.programLog.unshift({day:s.day,name:p.name,count,net,income});
+        const joint=b.collab&&collaborations.find(x=>x.id===b.collab.id);
+        if(joint && s.day<=b.collab.due && joint.programs.includes(p.id))b.collab.best=Math.max(b.collab.best||0,count);
+        b.programLog.unshift({day:s.day,pid:p.id,runId:q.runId||'program_'+b.serial++,name:p.name,count,net,income,
+          ticket:q.ticket||f.ticket,prepaid:q.prepaid,sheltered:f.sheltered,price:f.price,promo:f.promo});
         b.programLog=b.programLog.slice(0,8);
         eng.addEventLog('社区周历',p.name+'：到场 '+count+' 人，净收支 '+net+' 元。','general');
       }
     }
+    if(b.collab && s.day>b.collab.due)finishCollab(eng,'expired');
     b.inbox=b.inbox.filter(row=>row && byId(row.eventId) && s.day-row.day<=5);
     const count=b.inbox.filter(row=>!adult.includes(byId(row.eventId))).length;
     if(count<3 && (s.day===2 || s.day%3===2)){
@@ -353,5 +464,5 @@
     return m ? transition(eng,m,kind) : {ok:false,msg:'没有符合条件的夫妻，先建立对应测试剧本。'};
   }
 
-  window.CountyChronicle={programs,town,adult,data,readInbox,setAdults,forecast,plan,cancel,settle,evening,resolve,sandboxEvent,sandboxStory,deathRate,returnRate,monthlyLife,sandboxLife};
+  window.CountyChronicle={programs,town,adult,data,readInbox,setAdults,forecast,plan,cancel,settle,evening,resolve,sandboxEvent,sandboxStory,deathRate,returnRate,monthlyLife,sandboxLife,pricing,outreach,BACKUP_FEE,collaborations,collabView,collabStart,finishCollab,recordRegistration,followups,followup};
 })();

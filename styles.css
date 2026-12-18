@@ -3284,3 +3284,17 @@ input[type="checkbox"] {
   .county-grid { grid-template-columns:1fr; }
   .county-choices button,.county-test-event button,.county-sandbox-tools button { min-height:36px; }
 }
+
+/* 经营动线与合作面板 */
+.county-quicknav { display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:7px 0; }
+.county-quicknav [aria-pressed="true"] { background:#ead6b9;border-color:#a2754e;color:#472a1d; }
+.county-draft { display:flex;flex-wrap:wrap;align-items:center;gap:7px 12px;margin-top:8px;padding:8px;background:#f4eadb;border-radius:8px; }
+.county-draft label { display:flex;align-items:center;gap:6px;font-size:12px; }
+.county-draft select { min-height:32px;max-width:100%; }
+.county-unread { background:#f4d0a0!important;color:#6e321d!important;border-color:#a66b43!important; }
+#county-agenda,#county-collab,#county-inbox,#practiceStorySection { scroll-margin-top:12px; }
+@media(max-width:600px){
+  .utility-nav { flex-wrap:wrap; }
+  .county-draft select,.county-quicknav button { min-height:37px; }
+  .county-draft label { font-size:13px; }
+}

@@ -1788,6 +1788,9 @@
 
     // 接纳成为正式建档会员
     registerMember(char, byStaff = false) {
+      if (!char?.id) return {ok:false,fee:0,msg:'没有可登记的嘉宾。'};
+      const existing=this.state.members.find(m=>m?.id===char.id);
+      if (existing) return {ok:true,fee:0,char:existing,msg:'这位嘉宾已经登记，不重复收费。'};
       // 从上门列表或街景候选列表移除
       this.state.walkIns = this.state.walkIns.filter(c => c.id !== char.id);
       Object.keys(this.state.sceneCandidates).forEach((sid) => {
@@ -1808,6 +1811,7 @@
       this.state.money += fee;
       this.state.stats.totalIncome += fee;
       this.state.members.unshift(char);
+      window.CountyChronicle.recordRegistration(this,char);
 
       // 若某一侧牵线槽为空，自动贴心填入
       if (char.gender === 'M' && !this.state.selectedMaleId) this.state.selectedMaleId = char.id;
