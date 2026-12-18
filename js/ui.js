@@ -4051,7 +4051,7 @@
         const states={auto:'按好感度与契合度判断',yes:'明确同意',no:'明确不同意'};
         const labels={safe:'不会触发怀孕',risk:'另获双方生育确认且符合条件时，有 20% 概率开始孕期',special:'增进好感更多，不触发怀孕'};
         const modes=Object.entries(window.SpouseIntimacy.modes);
-        return `<details id="profileSpouseIntimacy" class="profile-info-fold spouse-intimacy" ${opts.keepSpouseIntimacy?'open':''}>
+        return `<details id="profileSpouseIntimacy" class="profile-info-fold spouse-intimacy profile-fold" ${opts.keepSpouseIntimacy?'open':''}>
           <summary>夫妻恩爱 · ${v.pairCount} 次</summary>
           <p class="item-desc">本段婚姻好感度 ${v.affection}/100 · 满意度 ${v.satisfaction}/100 · 契合度 ${v.compatibility}/100</p>
           <p class="item-desc">双方愿意且满意度连续 3 天高于 80，自动记一次安全恩爱。手动不限次数。契合度低于 80 时，每次满意度下降。</p>
@@ -4207,8 +4207,8 @@
         </div>
 
         ${opts.fromAnonymous?askAnonymousHtml:''}
-        ${showPrivateHistory?`<details class="sb-section" id="profilePrivateHistory" ${opts.keepDailyProfile?'open':''}>
-          <summary>私密档案 · <span id="profilePrivateStatus">${privateHistory.label(ch)}</span></summary>
+        ${showPrivateHistory?`<details class="sb-section profile-fold" id="profilePrivateHistory" ${opts.keepDailyProfile?'open':''}>
+          <summary><span>私密档案</span><span class="profile-fold-meta" id="profilePrivateStatus">${privateHistory.label(ch)}</span></summary>
           <p class="item-desc">只记人物自述或实际发生的剧情；恋爱、结婚和第三者身份不会自动改变状态。</p>
           ${!opts.fromAnonymous?askAnonymousHtml:''}
           <p class="item-desc" id="profileAnonymousCount">匿名者 · 一夜情次数：${window.AnonymousLedger.countForPerson(window.GameEngine,ch.id)}</p>
@@ -4262,7 +4262,7 @@
           ${selfPlanCase?'<button type="button" class="btn-subtle" id="profileOwnChildPlan">提出自愿子女计划</button>':''}
         </section>
 
-        ${secretChildren.length?`<details class="profile-info-fold county-plan" id="profileSecretChildren">
+        ${secretChildren.length?`<details class="profile-info-fold county-plan profile-fold" id="profileSecretChildren">
           <summary>秘密子女 · ${secretChildren.filter(r=>r.status==='born').length} 位${secretChildren.some(r=>r.status==='pending')?' · 有计划进行中':''}</summary>
           <p class="item-desc">只列本人有亲生归属的私密记录，不计入普通子女数。</p>
           ${secretChildren.map(r=>r.status==='pending'?`<p>秘密计划 · 还需 ${window.SecretFamily.remaining(window.GameEngine,r)} 个月</p>`:
@@ -4270,10 +4270,10 @@
         </details>`:''}
         ${pregnancy?`<p class="county-plan" id="profilePregnancy">怀孕中${pregnancy.anonymous?' · 匿名记录':''} · 距预产期 ${pregnancy.remaining} 天（第 ${pregnancy.year} 年 ${pregnancy.month} 月 ${pregnancy.day} 日） · 父亲：未知</p>`:''}
         ${householdPregnancy?`<p class="county-plan" id="profileHouseholdPregnancy">怀孕中 · 距预产期 ${this.pregnancyDaysLeft(householdPregnancy)} 天${householdPregnancy.private?' · 私密记录':''}</p>`:''}
-        ${spousePregnancy?`<details class="profile-info-fold county-plan spouse-pregnancy-fold" id="profileSpousePregnancy" ${opts.keepSpousePregnancy||opts.spousePregnancyFeedback?'open':''}>
+        ${spousePregnancy?`<details class="profile-info-fold county-plan spouse-pregnancy-fold profile-fold" id="profileSpousePregnancy" ${opts.keepSpousePregnancy||opts.spousePregnancyFeedback?'open':''}>
           <summary>
             <span>夫妻怀孕计划</span>
-            <span class="spouse-pregnancy-state">${spousePregnancy.active?`怀孕中 · 距预产期 ${spousePregnancy.remaining} 天`:spousePregnancy.reason&&spousePregnancy.paidReason?'暂不可登记':'未登记'}</span>
+            <span class="spouse-pregnancy-state profile-fold-meta">${spousePregnancy.active?`怀孕中 · 距预产期 ${spousePregnancy.remaining} 天`:spousePregnancy.reason&&spousePregnancy.paidReason?'暂不可登记':'未登记'}</span>
           </summary>
           <div class="family-child-controls spouse-pregnancy-panel">
             ${spousePregnancy.active?`
@@ -4290,10 +4290,10 @@
             ${opts.spousePregnancyFeedback?`<p id="profileSpousePregnancyFeedback" class="item-desc" role="status" tabindex="-1">${this.escapeAttr(opts.spousePregnancyFeedback)}</p>`:''}
           </div>
         </details>`:''}
-        ${listedChildren.length?`<details class="profile-info-fold county-plan" id="profileChildList"><summary>子女档案 · ${listedChildren.length} 位</summary>
+        ${listedChildren.length?`<details class="profile-info-fold county-plan profile-fold" id="profileChildList"><summary>子女档案 · ${listedChildren.length} 位</summary>
           ${listedChildren.map(r=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.key)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.FamilyLife.byKey(window.GameEngine,r.key)?'已独立':window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,r.child))}</button>`).join('')}
         </details>`:''}
-        ${wards.length?`<details class="profile-info-fold county-plan" id="profileCustody"><summary>跟随照护 · ${wards.length} 位</summary>
+        ${wards.length?`<details class="profile-info-fold county-plan profile-fold" id="profileCustody"><summary>跟随照护 · ${wards.length} 位</summary>
           ${wards.map(({key,child})=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(key)}">${this.escapeAttr(child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,child))}</button>`).join('')}
         </details>`:''}
         ${parentLinks.length?`<section class="county-plan" id="profileParentLinks"><h3>亲生父母</h3>
@@ -4313,8 +4313,8 @@
         </section>
 
         ${canEditProfile ? `
-          <details class="portrait-clothes" id="portraitCloset">
-            <summary>立绘衣橱 <span>六项装扮独立预览，不改角色属性</span></summary>
+          <details class="portrait-clothes profile-fold" id="portraitCloset">
+            <summary><span>立绘衣橱</span><span class="profile-fold-meta">六项装扮独立预览，不改角色属性</span></summary>
             <div class="portrait-clothes-grid">
               ${renderWardrobeInput('style', '气质')}
               ${renderWardrobeInput('outfit', '穿搭')}
@@ -4331,12 +4331,12 @@
           </details>
         ` : ''}
 
-        ${privateAgreements.length?`<details class="county-history county-plan">
+        ${privateAgreements.length?`<details class="county-history county-plan profile-fold">
           <summary>两人的私下约定</summary>
           ${privateAgreements.map(([key,x])=>`<p><strong>${this.escapeAttr(window.CountyChronicle.adultTopics[key]||'关系约定')}</strong>：${this.escapeAttr(x?.note||'')}（第 ${Number(x?.day)||1} 天）</p>`).join('')}
         </details>`:''}
 
-        <details id="profilePersonalDetails" class="profile-info-fold" ${opts.keepPersonalDetails?'open':''}>
+        <details id="profilePersonalDetails" class="profile-info-fold profile-fold" ${opts.keepPersonalDetails?'open':''}>
           <summary>个人情况</summary>
           <div class="profile-attr-grid">
             <div class="profile-attr-card"><strong>住房情况</strong>${life.housing || '未登记'}</div>
@@ -4389,7 +4389,7 @@
             }).join('')}</ul>
             <p class="item-desc">仅供事务所查阅。未曝光不计入关系经历，也不会影响相亲评价。</p>
           </section>`:''}
-          ${history.length?`<details open class="outside-child-panel" id="profileRelationshipHistory">
+          ${history.length?`<details open class="outside-child-panel profile-fold" id="profileRelationshipHistory">
             <summary>关系经历 · ${[...new Set(history.map(entry=>entry.source==='neighbor'?'背叛者':entry.kind==='third'?'第三者':'不忠者'))].join('、')}</summary>
             ${history.map(entry=>{
               const name=this.escapeAttr(entry.otherName||'未登记');
@@ -4417,8 +4417,8 @@
               <p>${this.escapeAttr(marriedRec.countyRelationship.status||'')}${marriedRec.countyRelationship.carePlan?' · '+this.escapeAttr(marriedRec.countyRelationship.carePlan):''}</p>
             </div>`:''}
             ${renderIntimacy()}
-            <details id="profileMarriedChat" class="married-chat-box profile-info-fold" ${opts.keepMarriedChat?'open':''}>
-              <summary>婚后谈心 · 情绪开解与心事疏导</summary>
+            <details id="profileMarriedChat" class="married-chat-box profile-info-fold profile-fold" ${opts.keepMarriedChat?'open':''}>
+              <summary><span>婚后谈心</span><span class="profile-fold-meta">情绪开解与心事疏导</span></summary>
               <div class="married-chat-head">
                 <span class="item-desc" style="margin:0;">伴侣：${marriedPartner ? marriedPartner.name : '配偶'} · 满意度 <strong>${marriedRec.satisfaction}/100</strong> · 契合度 <strong>${risk.compatibility}</strong>（${risk.label}）</span>
               </div>
@@ -4505,7 +4505,7 @@
           const traitEntries = personalityChoices;
           const ajieDisc = window.GameEngine.hasStaff && window.GameEngine.hasStaff('outreach_ajie');
           return `
-            <details id="profileAttributeEditor" tabindex="-1" class="profile-attribute-editor">
+            <details id="profileAttributeEditor" tabindex="-1" class="profile-attribute-editor profile-fold">
               <summary>修改属性</summary>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                 <p class="item-title" style="margin:0;">${canStyleOutside?'修改属性 · 性格、外观、家境与生活':'🎁 道具改造（外观 / 属性 / 家境 / 生活 · 直接扣费使用）'}</p>

@@ -3873,3 +3873,68 @@ input[type="checkbox"] {
 @media (max-width: 380px) {
   .spouse-intimacy-actions { grid-template-columns: 1fr; }
 }
+
+/* Personal-profile folds share one style without changing other ledgers or sandbox panels. */
+#modalSheet details.profile-fold {
+  --profile-fold-inset: 12px;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 9px 0;
+  padding: 0 var(--profile-fold-inset);
+  border: 1px solid var(--border-ink);
+  border-radius: 10px;
+  background: var(--surface-paper);
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+}
+#modalSheet details.profile-fold[open] { padding-block-end: 10px; }
+#modalSheet details.profile-fold > summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0 calc(-1 * var(--profile-fold-inset));
+  padding: 9px 34px 9px var(--profile-fold-inset);
+  min-height: 44px;
+  list-style: none;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--surface-tint);
+  color: var(--text-primary);
+  font: 700 var(--fs-body)/1.35 var(--font-sans);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#modalSheet details.profile-fold > summary::-webkit-details-marker { display: none; }
+#modalSheet details.profile-fold > summary::before { content: none; }
+#modalSheet details.profile-fold > summary::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(-60%) rotate(45deg);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+#modalSheet details.profile-fold[open] > summary {
+  border-radius: 9px 9px 0 0;
+  border-bottom: 1px solid var(--border-ink);
+  margin-block-end: 10px;
+}
+#modalSheet details.profile-fold[open] > summary::after { transform: translateY(-30%) rotate(225deg); }
+#modalSheet details.profile-fold > summary:focus-visible {
+  outline: 2px solid var(--accent-jade);
+  outline-offset: -3px;
+}
+#modalSheet details.profile-fold > summary > span { margin-inline: 0; min-width: 0; max-width: 100%; }
+#modalSheet details.profile-fold > summary .profile-fold-meta {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
