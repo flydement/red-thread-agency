@@ -48,17 +48,15 @@
     const peer=active&&active.people.find(p=>p.id!==actor?.id);
     const currentCheck=peer?how(peer):null;
     const currentPartner=peer&&incumbent?.includes(peer.id)?window.PrivatePartnerDaily.view(eng,actor.id):null;
-    const threadLabel=t=>`私密沟通 ${t.chatCount||0} 次 · 礼物 ${t.giftCount||0} 次 · 好感 ${t.affinity||0}/100${t.discovered?' · 已发现':t.discoveryRisk?' · 发现风险 '+t.discoveryRisk+'%':''}`;
-    const authors=new Map((active?.people||[]).map(p=>[p.id,p.name]));
+    const threadLabel=t=>`私密沟通 ${t.intimateCount||0} 次 · 好感 ${t.affinity||0}/100${t.discovered?' · 已发现':t.discoveryRisk?' · 发现风险 '+t.discoveryRisk+'%':''}`;
     const social=actor&&target?api.socialView(eng,actor.id,target.id):null;
-    const ordinaryName=id=>id===actor?.id?actor.name:id===target?.id?target.name:'当事人';
     const depth=Object.entries(api.topics||{});
     const gifts=Object.entries(api.gifts||{});
     function threadCard(t){
       return `<article class="county-card pc-thread">
         <div class="pc-avatars">${t.people.map(p=>personCard(p,full,'data-pc-thread',t.id,p.relationshipLabel||personName(p))).join('')}</div>
         <p class="item-desc">${esc(threadLabel(t))}</p>
-        <button type="button" class="btn-subtle" data-pc-thread="${esc(t.id)}">互动与历史</button>
+        <button type="button" class="btn-subtle" data-pc-thread="${esc(t.id)}">互动</button>
       </article>`;
     }
     const interaction=active?`<section class="county-card pc-active" id="pcActive" aria-label="当前互动">
@@ -70,14 +68,17 @@
         <button type="button" class="btn-subtle" id="pcAwkward" ${currentPartner.pair.privateCompanionAwkward?'disabled':''}>从旧台账联系现任（${currentPartner.pair.privateCompanionAwkward?'已处理':'关系减半'}）</button>
       </div>`:''}
       <div class="pc-actions">
-        <fieldset><legend>免费沟通</legend>${depth.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-action="topic" data-pc-key="${esc(key)}"
+        <fieldset><legend>普通聊天 · 免费</legend>${depth.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-action="topic" data-pc-key="${esc(key)}"
           ${currentCheck&&!currentCheck.ok?'disabled':''}>${esc(t.label)}</button>`).join('')}</fieldset>
         <fieldset><legend>付费礼物 · 游戏经费</legend>${gifts.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-action="gift" data-pc-key="${esc(key)}"
           ${currentCheck&&!currentCheck.ok?'disabled':''}>${esc(t.label)} · ${cash(t.cost)}${eng.state.money<t.cost?'（余额不足）':''}</button>`).join('')}</fieldset>
       </div>
-      <details class="profile-info-fold" id="pcHistory" open><summary>沟通历史 · ${active.history?.length||0} 条</summary>
-        ${active.history?.length?`<ol class="pc-history">${active.history.map(h=>`<li><strong>${esc(h.date||'第 '+h.day+' 天')}${authors.has(h.actorId)?' · '+esc(authors.get(h.actorId)):''}</strong><p>${esc(h.text)}</p></li>`).join('')}</ol>`:'<p class="item-desc">尚无聊天或送礼记录。新建会话本身不计次数。</p>'}
-      </details>
+      <section class="county-plan" aria-label="私密沟通">
+        <p class="item-desc" id="pcHistory">累计私密沟通：<strong>${active.intimateCount||0} 次</strong></p>
+        <p class="item-desc">只保留次数，不保存逐条往来。普通聊天、送礼均不计入。</p>
+        ${active.intimacyReason?`<p class="item-desc">${esc(active.intimacyReason)}</p>`:''}
+        <button class="btn-primary" type="button" id="pcIntimate" ${active.intimacyReason?'disabled':''}>私密沟通</button>
+      </section>
     </section>`:'';
     host.innerHTML=tabs+`<section class="county-panel pc-desk" aria-label="私密伴侣沟通" id="privateCompanionDesk">
       <div class="county-title"><h2 class="section-heading">私密伴侣沟通</h2><span class="county-tag">${myThreads.length} 段记录</span></div>
@@ -102,8 +103,6 @@
           <fieldset><legend>普通聊天 · 免费</legend>${depth.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-social="topic" data-pc-key="${esc(key)}">${esc(t.label)}</button>`).join('')}</fieldset>
           <fieldset><legend>普通问候礼 · 游戏经费</legend>${gifts.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-social="gift" data-pc-key="${esc(key)}">${esc(t.label)} · ${cash(t.cost)}${eng.state.money<t.cost?'（余额不足）':''}</button>`).join('')}</fieldset>
         </div>`:''}
-        ${social?.history?.length?`<details class="profile-info-fold"><summary>普通往来历史 · ${social.history.length} 条</summary><ol class="pc-history">
-          ${social.history.map(h=>`<li><strong>${esc(h.date||'第 '+h.day+' 天')} · ${esc(ordinaryName(h.actorId))}</strong><p>${esc(h.text)}</p></li>`).join('')}</ol></details>`:''}
         ${existing?`<button type="button" class="btn-subtle" data-pc-thread="${esc(existing.id)}">打开既有互动</button>`:`
           <label class="county-opt"><input type="checkbox" id="pcConfirm" ${draft.confirm?'checked':''}>以当前人物身份确认发起邀请</label>
           <div class="county-choices">
@@ -170,6 +169,42 @@
     host.querySelectorAll('[data-pc-thread]').forEach(btn=>btn.addEventListener('click',()=>{
       draft.thread=btn.dataset.pcThread;draft.notice='';render({scroll:true});
     }));
+    host.querySelector('#pcIntimate')?.addEventListener('click',()=>{
+      if(!active||active.intimacyReason)return;
+      api.cancelIntimate(eng,active.id);
+      const close=()=>{
+        api.cancelIntimate(eng,active.id);
+        ui.closeModal();host.querySelector('#pcIntimate')?.focus({preventScroll:true});
+      };
+      ui.openModal(`<section id="pcIntimateDialog" aria-labelledby="pcIntimateTitle">
+        <h2 class="section-heading" id="pcIntimateTitle" tabindex="-1">私密沟通 · 双方确认</h2>
+        <p class="item-desc">两位成年角色分别确认自愿后，剧情淡出并计一次。任何一方都可以取消。不扣游戏币，也不更新人物私密档案。</p>
+        <div class="county-choices">${active.people.map(p=>`<button type="button" class="btn-subtle" data-pc-intimate-person="${esc(p.id)}">以 ${esc(p.name)} 的身份同意</button>`).join('')}</div>
+        <p class="item-desc" id="pcIntimateFeedback" role="status"></p>
+        <button type="button" class="btn-subtle" id="pcIntimateCancel">暂不继续</button>
+      </section>`);
+      const panel=document.getElementById('pcIntimateDialog');
+      const overlay=document.getElementById('modalOverlay'),sheet=document.getElementById('modalSheet');
+      const watch=new MutationObserver(()=>{
+        if(!sheet.contains(panel)||overlay.classList.contains('is-hidden')){
+          api.cancelIntimate(eng,active.id);
+          watch.disconnect();
+        }
+      });
+      watch.observe(overlay,{attributes:true,attributeFilter:['class']});
+      watch.observe(sheet,{childList:true});
+      panel.querySelector('#pcIntimateTitle').focus({preventScroll:true});
+      panel.querySelector('#pcIntimateCancel').addEventListener('click',close);
+      panel.querySelectorAll('[data-pc-intimate-person]').forEach(btn=>btn.addEventListener('click',()=>{
+        const out=api.intimate(eng,active.id,btn.dataset.pcIntimatePerson,'confirm');
+        if(out.completed){
+          close();commit(out);return;
+        }
+        panel.querySelector('#pcIntimateFeedback').textContent=out.msg||'';
+        if(out.ok){btn.disabled=true;btn.textContent+=' · 已确认';}
+        else panel.querySelectorAll('[data-pc-intimate-person]').forEach(el=>{el.disabled=true;});
+      }));
+    });
     host.querySelector('#pcAwkward')?.addEventListener('click',()=>{
       if(!actor||!peer||!active)return;
       commit(window.PrivatePartnerDaily.awkward(eng,actor.id,peer.id,active.id));

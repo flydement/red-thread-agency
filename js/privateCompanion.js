@@ -1,7 +1,7 @@
 'use strict';
 
 (function(){
-  const LIMIT=80,SOCIAL_LIMIT=180,SOCIAL_GATE=60,HISTORY=42,WEEK=7;
+  const LIMIT=80,SOCIAL_LIMIT=180,SOCIAL_GATE=60,WEEK=7;
   const topics=Object.freeze({
     everyday:Object.freeze({label:'聊聊近况',cost:0,gain:4,line:'挑一件最近发生的小事，轮流说说它为什么值得记住。'}),
     listen:Object.freeze({label:'认真听彼此说',cost:0,gain:7,line:'先听对方完整说完，再复述自己听懂的部分，不急着给建议。'}),
@@ -30,7 +30,8 @@
     t.participantIds.every(id=>typeof id==='string'&&id)&&t.participantIds[0]!==t.participantIds[1]);
   const sameParticipants=(t,a,b)=>validRow(t)&&t.participantIds.includes(a)&&t.participantIds.includes(b);
   const find=(eng,id)=>rows(eng).find(t=>validRow(t)&&t.id===id);
-  const timeline=t=>Array.isArray(t.history)?t.history:[];
+  const confirmations=new WeakMap();
+  const intimateCount=t=>Math.max(0,Math.floor(numeric(t?.intimateCount)));
   const originalLinks=t=>Array.isArray(t.originalLinks)?t.originalLinks:[];
 
   // Deliberately use just the ordinary player-known roster and active couples:
@@ -103,9 +104,50 @@
       return original?[{link,original}]:[];
     });
   }
-  function record(eng,t,actorId,kind,key,text,extra={}){
-    t.history=[{day:today(eng),date:eng.getDateString(),actorId,kind,key,text,...extra},...timeline(t)].slice(0,HISTORY);
+  function intimacyReason(eng,left,right){
+    const blocked=connectionReason(eng,left,right);
+    if(blocked)return blocked;
+    const refusal=willingness(left,right);
+    if(refusal)return refusal;
+    if([left,right].some(entry=>entry.row?.forced||entry.person.countyHouseholdPressure))
+      return '当前存在受压关系，无法确认这次私密沟通。';
+    if([left,right].some(entry=>entry.person.privateCompanionIntimacyPreference===false))
+      return '有当事人不愿进行亲密活动，本次不计次数。';
+    return '';
   }
+  function pendingFor(eng){
+    if(!confirmations.has(eng.state))confirmations.set(eng.state,new Map());
+    return confirmations.get(eng.state);
+  }
+  function intimate(eng,id,actorId,choice){
+    if(!enabled(eng))return err('请先开启成年关系剧情。');
+    const t=find(eng,id);
+    if(!t||!t.participantIds.includes(actorId))return err('只能以本段沟通的成年当事人身份确认。');
+    const pending=pendingFor(eng);
+    if(choice==='decline'){
+      pending.delete(id);
+      return {ok:true,completed:false,msg:'已取消本次私密沟通，不记次数。'};
+    }
+    if(choice!=='confirm')return err('请选择确认或取消。');
+    const index=peopleIndex(eng),left=index.get(actorId),right=index.get(t.participantIds.find(p=>p!==actorId));
+    const blocked=intimacyReason(eng,left,right);
+    if(blocked){pending.delete(id);return err(blocked);}
+    let step=pending.get(id);
+    if(step?.day!==today(eng)){
+      step={day:today(eng),ids:new Set()};
+      pending.set(id,step);
+    }
+    if(step.ids.has(actorId))return err('这一方已确认，仍需另一方独立确认。');
+    step.ids.add(actorId);
+    if(step.ids.size<2)return {ok:true,completed:false,msg:'已确认一方的意愿。另一方可自行确认或取消，本次尚未计数。'};
+    pending.delete(id);
+    t.intimateCount=Math.min(Number.MAX_SAFE_INTEGER,intimateCount(t)+1);
+    if(t.intimateCount===1)delete t.nextCheckDay; // Old text-only activity is not a private encounter.
+    if(!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
+    eng.saveGame();
+    return {ok:true,completed:true,count:t.intimateCount,msg:`双方已分别同意，私密沟通记 1 次（累计 ${t.intimateCount} 次）。`};
+  }
+  function cancelIntimate(eng,id){pendingFor(eng).delete(id);}
 
   function snapshot(eng,personId){
     if(!enabled(eng))return {enabled:false,people:[],threads:[]};
@@ -126,9 +168,11 @@
       return {id:t.id,participantIds:[...t.participantIds],status:t.discovered?'discovered':'private',
         people,count:Math.max(0,Math.floor(numeric(t.count))),chatCount:Math.max(0,Math.floor(numeric(t.chatCount))),
         giftCount:Math.max(0,Math.floor(numeric(t.giftCount))),affinity:clamp(numeric(t.affinity)),
-        history:timeline(t).map(h=>({...h})),discovered:!!t.discovered,incumbentRisk:!t.discovered&&stillAtRisk(eng,t).length>0,
+        intimateCount:intimateCount(t),intimacyReason:intimacyReason(eng,a,b),
+        confirmations:confirmations.get(eng.state)?.get(t.id)?.day===today(eng)?[...confirmations.get(eng.state).get(t.id).ids]:[],
+        discovered:!!t.discovered,incumbentRisk:!t.discovered&&stillAtRisk(eng,t).length>0,
         fractures:Array.isArray(t.fractures)?t.fractures.map(f=>({...f})):[],
-        discoveryRisk:!t.discovered&&stillAtRisk(eng,t).length?Math.round(riskFromChats(numeric(t.chatCount))*100):0,
+        discoveryRisk:!t.discovered&&stillAtRisk(eng,t).length?Math.round(riskFromCount(intimateCount(t))*100):0,
         together:Boolean(a&&b&&incumbent(a,b)),reason:connectionReason(eng,a,b),source:t.source};
     });
     return {enabled:true,people,threads};
@@ -152,8 +196,7 @@
     if(refusal)return err(refusal+' 没有开启新记录。');
     const people=[personData(left),personData(right)],id='private_companion_'+eng.uid++;
     const t={id,participantIds:[actorId,targetId],originalPeople:people,originalLinks:captureOriginals(left,right),
-      source,day:today(eng),count:0,chatCount:0,giftCount:0,affinity:clamp(numeric(socialPair(eng,actorId,targetId)?.affinity)),history:[],discovered:false};
-    record(eng,t,actorId,'start',source,source==='letter'?'已接受县城来信，双方开始私密沟通。':'在台账确认后，双方开始私密沟通。');
+      source,day:today(eng),count:0,chatCount:0,giftCount:0,affinity:clamp(numeric(socialPair(eng,actorId,targetId)?.affinity)),intimateCount:0,discovered:false};
     eng.state.privateCompanionThreads=[t,...rows(eng)];
     eng.saveGame();
     return {ok:true,id,msg:'私密沟通已开通，尚未计入沟通次数。'};
@@ -164,7 +207,7 @@
     const r=reason?null:socialPair(eng,actorId,targetId);
     return {affinity:clamp(numeric(r?.affinity)),count:Math.max(0,Math.floor(numeric(r?.count))),
       chatCount:Math.max(0,Math.floor(numeric(r?.chatCount))),giftCount:Math.max(0,Math.floor(numeric(r?.giftCount))),
-      history:r?timeline(r).map(h=>({...h})):[],threshold:SOCIAL_GATE,reason};
+      threshold:SOCIAL_GATE,reason};
   }
   function social(eng,actorId,targetId,kind,key){
     if(!enabled(eng))return err('请先开启成年关系剧情。');
@@ -184,7 +227,7 @@
     const previous=clamp(numeric(r?.affinity)),next=clamp(previous+choice.gain);
     if(choice.cost&&previous===next)return err('社交好感已达上限，无需付费。');
     if(!r){
-      r={ids:[actorId,targetId].sort(),affinity:0,count:0,chatCount:0,giftCount:0,history:[]};
+      r={ids:[actorId,targetId].sort(),affinity:0,count:0,chatCount:0,giftCount:0};
       state.privateCompanionSocial=[r,...socialRows(eng)];
     }
     if(choice.cost){
@@ -194,8 +237,6 @@
     const summary=`${choice.label}：社交好感 +${next-previous}。${choice.cost?'已支出 ¥'+choice.cost+'。':''}`;
     r.affinity=next;
     countAction(r,kind);
-    record(eng,r,actorId,kind,key,summary,{...(choice.cost?{cost:choice.cost}:{})});
-    r.history=r.history.slice(0,24);
     eng.saveGame();
     return {ok:true,affinity:next,count:r.count,chatCount:r.chatCount||0,giftCount:r.giftCount||0,msg:summary+'不计入私密沟通次数。'};
   }
@@ -229,14 +270,12 @@
     }
     t.affinity=next;
     countAction(t,kind);
-    if(kind==='topic'&&!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
     const msg=`${choice.label}：沟通好感 +${next-previous}。${choice.cost?'已支出 ¥'+choice.cost+'。':''}`;
-    record(eng,t,actorId,kind,key,choice.line+' '+msg,{...(choice.cost?{cost:choice.cost}:{})});
     eng.saveGame();
     return {ok:true,id:t.id,msg,count:t.count,chatCount:t.chatCount||0,giftCount:t.giftCount||0,affinity:t.affinity};
   }
 
-  const riskFromChats=chats=>chats>0?Math.min(.58,.07+chats*.035):0;
+  const riskFromCount=chats=>chats>0?Math.min(.58,.07+chats*.035):0;
   function fracture(eng,link,original,remaining,chats,rng){
     if(chats<6||remaining>45)return false;
     const probability=Math.min(.55,.12+(45-remaining)*.009+(chats-6)*.018);
@@ -255,12 +294,12 @@
     const rng=typeof options==='function'?options:options?.rng||Math.random;
     let changed=false,found=0;
     for(const t of rows(eng)){
-      const chats=numeric(t?.chatCount);
+      const chats=intimateCount(t);
       if(!validRow(t)||t.discovered||!chats||!numeric(t.nextCheckDay)||t.nextCheckDay>today(eng))continue;
       const eligible=stillAtRisk(eng,t);
       changed=true;
       t.nextCheckDay=eligible.length?today(eng)+WEEK:null;
-      if(!eligible.length||rng()>=riskFromChats(chats))continue;
+      if(!eligible.length||rng()>=riskFromCount(chats))continue;
       t.discovered=true;
       t.discoveredDay=today(eng);
       t.nextCheckDay=null;
@@ -279,11 +318,10 @@
       found++;
       const label=fractures.map(x=>x.kind==='marriages'?'原婚姻离婚':'原交往分手').join('、');
       const text=`私密沟通被发现，${affected.join('、')}受到影响。${label?'发生破裂：'+label+'。':'原关系仍在。'}`;
-      record(eng,t,null,'discovery','review',text);
       eng.addEventLog?.('私密沟通',text,'general');
     }
     if(changed)eng.saveGame();
     return found;
   }
-  window.PrivateCompanion={topics,gifts,snapshot,eligibility,socialView,social,start,act,weekly};
+  window.PrivateCompanion={topics,gifts,snapshot,eligibility,socialView,social,start,act,intimate,cancelIntimate,weekly};
 })();
