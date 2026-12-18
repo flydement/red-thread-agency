@@ -512,6 +512,8 @@
       const _overseasEdus = ['海归本科', '海外硕士', '海外博士'];
       const _regions = _cfg.OVERSEAS_EDU_REGIONS || ['英国', '美国', '日本', '法国', '澳大利亚', '新加坡'];
       ch.isOverseasEdu = Boolean(ch.isOverseasEdu || _overseasEdus.includes(ch.edu));
+      ch.charmTags = Array.isArray(ch.charmTags) ? ch.charmTags : [];
+      ch.subTraits = Array.isArray(ch.subTraits) ? ch.subTraits : [];
       if (ch.isOverseasEdu) {
         if (!ch.overseasEduRegion) ch.overseasEduRegion = _regions[Math.abs((ch.name || '').charCodeAt(0) || 0) % _regions.length];
         if (!ch.charmTags.includes('海归留学')) ch.charmTags.push('海归留学');
@@ -522,6 +524,8 @@
       if (!ch.isForeign && this.isForeignOnlyJob(ch.job)) ch.job = '英语教师';
       if (ch.isForeign && this.isLocalOnlyJob(ch.job)) ch.job = '国际贸易顾问';
       if (!ch.name) ch.name = ch.isForeign ? '国际友人' : '匿名嘉宾';
+      if (typeof ch.appTier !== 'number' || Number.isNaN(ch.appTier) || ch.appTier < 1) ch.appTier = 2;
+      if (typeof ch.wealthTier !== 'number' || Number.isNaN(ch.wealthTier) || ch.wealthTier < 1) ch.wealthTier = 2;
       if (typeof ch.willingness !== 'number' || Number.isNaN(ch.willingness)) ch.willingness = 72;
       if (typeof ch.patience !== 'number' || Number.isNaN(ch.patience)) ch.patience = 75;
       if (typeof ch.trust !== 'number' || Number.isNaN(ch.trust)) ch.trust = 72;
@@ -2957,10 +2961,12 @@
       const k2 = `${target.mainTrait}:${viewer.mainTrait}`;
       let rawAff = cfg.TRAIT_AFFINITY[k1] ?? cfg.TRAIT_AFFINITY[k2] ?? 2;
 
-      if (viewer.subTraits.includes('随和') || target.subTraits.includes('随和')) rawAff += 5;
-      if (viewer.subTraits.includes('幽默') && target.mainTrait === 'fiery') rawAff += 8;
-      if (viewer.subTraits.includes('洁癖') && target.mainTrait === 'lazy') rawAff -= 12;
-      if (viewer.subTraits.includes('专一') && target.subTraits.includes('潇洒')) rawAff -= 12;
+      const vSub = Array.isArray(viewer.subTraits) ? viewer.subTraits : [];
+      const tSub = Array.isArray(target.subTraits) ? target.subTraits : [];
+      if (vSub.includes('随和') || tSub.includes('随和')) rawAff += 5;
+      if (vSub.includes('幽默') && target.mainTrait === 'fiery') rawAff += 8;
+      if (vSub.includes('洁癖') && target.mainTrait === 'lazy') rawAff -= 12;
+      if (vSub.includes('专一') && tSub.includes('潇洒')) rawAff -= 12;
       if (viewer.unlockedHidden && viewer.hiddenTrait === 'admire_strong' && target.mainTrait === 'ambitious') rawAff += 12;
       if (viewer.unlockedHidden && viewer.hiddenTrait === 'fear_lonely' && target.mainTrait === 'gentle') rawAff += 12;
 
@@ -3110,13 +3116,13 @@
         }
       }
       // 「介意有前任」偏好判定
-      if (viewer.preferIntl && candidate && candidate.isForeign) {
-        score += 5;
+      if (viewer.preferIntl && target && target.isForeign) {
+        statusMod += 5;
         reasons.push('偏好跨国恋（+5）');
       }
-      if ((viewer.isOverseasEdu && candidate && (candidate.isForeign || candidate.preferIntl)) ||
-          (candidate && candidate.isOverseasEdu && (viewer.isForeign || viewer.preferIntl))) {
-        score += 4;
+      if ((viewer.isOverseasEdu && target && (target.isForeign || target.preferIntl)) ||
+          (target && target.isOverseasEdu && (viewer.isForeign || viewer.preferIntl))) {
+        statusMod += 4;
         reasons.push('海归留学·国际同频（+4）');
       }
       if (viewer.preferNoEx) {
