@@ -73,12 +73,15 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    assert.equal(await action('return').isDisabled(),true);
    assert.equal(await action('rebirth').isDisabled(),true);
    await action('chant').click();
-   assert.equal(await action('chant').isDisabled(),true);
+   assert.equal(await action('chant').isEnabled(),true);
+   assert.equal(await action('chant').evaluate(e=>document.activeElement===e),true);
+   await action('chant').click();
    assert.equal(await action('teach').isDisabled(),false);
    await action('teach').click();
-   assert.equal(await action('teach').isDisabled(),true);
-   assert.match(await row.innerText(),/30 禅点/);
-   await action('details').click();
+   assert.equal(await action('teach').isEnabled(),true);
+   await action('teach').click();
+   assert.match(await row.innerText(),/60 禅点/);
+   await action('details').locator('strong').click();
    assert.match(await modal.innerText(),/只读/);
    assert.match(await modal.innerText(),/旧经历留存/);
    assert.equal(await modal.locator('#btnSavePortraitStyle').count(),0);
@@ -106,7 +109,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    assert.equal(await action('chant').count(),0);
    assert.equal(await desk.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    assert.deepEqual(errors,[]);
-   console.log('PASS',width,'avatars, filter, confirmations/cancellation, once per day per practice, read-only archive and milestone thresholds');
+   console.log('PASS',width,'avatars, filter, confirmations/cancellation, same-day repeated practice and focus, read-only archive and milestone thresholds');
    await page.close();
   }
  }finally{await browser.close();}

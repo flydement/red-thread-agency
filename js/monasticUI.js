@@ -54,8 +54,8 @@
     </span></div>`;
   }
 
-  function previewRow(row,eng,prefs){
-    const points=count(row.points),active=row.stage==='ordained',today=eng.state.day,name=row.person?.name||'未登记姓名';
+  function previewRow(row,prefs){
+    const points=count(row.points),active=row.stage==='ordained',name=row.person?.name||'未登记姓名';
     const disabled=condition=>condition?' disabled':'';
     const act=(key,title,off,decor='')=>`<button type="button" class="btn-subtle" data-monastic-action="${safe(key)}" data-monastic-id="${safe(row.id)}"${disabled(off)}>${safe(title)}${decor}</button>`;
     const entries=Object.entries(milestones);
@@ -69,19 +69,20 @@
     const isOpen=prefs.expanded.get(row.id)??ready>0;
     return `<article class="dating-card relationship-controls monastic-record" data-monastic-row="${safe(row.id)}" aria-label="${safe(name+'的出家记录')}">
       <header class="monastic-record-head">
-        ${rowTitle(row.person,stageOf(row)+(row.cleansed?' · 已净化':''))}
+        <button type="button" class="btn-subtle monastic-profile-link" data-monastic-action="details" data-monastic-id="${safe(row.id)}" aria-label="查看${safe(name)}的人物资料">
+          ${rowTitle(row.person,stageOf(row)+(row.cleansed?' · 已净化':''))}
+        </button>
         <span class="monastic-points"><strong>${points.toLocaleString()}</strong> 禅点</span>
       </header>
       ${active?`<div class="relationship-actions monastic-record-actions">
-          ${act('chant',row.lastChantDay===today?'今日已念经':'念经',row.lastChantDay===today)}
-          ${act('teach',row.lastTeachDay===today?'今日已讲道':'讲道',row.lastTeachDay===today)}
-          ${act('details','查看档案',false)}
+          ${act('chant','念经',false)}
+          ${act('teach','讲道',false)}
         </div>
         <details class="monastic-disclosure monastic-milestones"${isOpen?' open':''}>
           <summary><strong>禅点里程碑</strong><span>${ready?ready+' 项可办理':next?'距'+safe(next.title)+' '+(next.need-points).toLocaleString()+' 点':'已达最高门槛'}</span></summary>
           ${next?`<progress max="${next.need}" value="${points}" aria-label="${safe(next.title)}进度"></progress>`:''}
           <div class="relationship-actions monastic-steps">${milestonesHtml}</div>
-        </details>`:`<p class="item-desc">${safe(archiveMode)}</p><div class="relationship-actions monastic-archive-actions">${act('details','查看档案',false)}</div>`}
+        </details>`:`<p class="item-desc">${safe(archiveMode)}</p>`}
     </article>`;
   }
 
@@ -89,10 +90,13 @@
     const history=Array.isArray(row.history)?row.history.filter(item=>typeof item?.text==='string'&&item.text.trim()).slice(0,36):[];
     const person=row.person;
     const bits=[Number.isFinite(Number(person?.age))&&Number(person.age)>0?count(person.age)+' 岁':'',person?.gender==='M'?'男':person?.gender==='F'?'女':'',
-      person?.job||''].filter(Boolean).join(' · ');
+      person?.job||'',person?.edu||''].filter(Boolean).join(' · ');
+    const timeBits=[[row.enteredDay,'出家'],[row.leftDay,'结束修行']].filter(([day])=>Number.isInteger(day)&&day>0)
+      .map(([day,label])=>label+'：第 '+day+' 天').join(' · ');
     openDialog('出家档案（只读）',`
       ${rowTitle(person,bits)}
       <p class="item-desc">${safe(stageOf(row))} · ${count(row.points).toLocaleString()} 禅点${row.cleansed?' · 已净化':''}</p>
+      ${timeBits?`<p class="item-desc">${safe(timeBits)}</p>`:''}
       <div class="county-plan"><strong>修行与身份记录</strong>
         ${history.length?`<ol class="relationship-notes item-desc" id="monasticHistory">${history.map(item=>`<li>${Number.isInteger(item.day)&&item.day>=0?'第 '+item.day+' 天 · ':''}${safe(item.text)}</li>`).join('')}</ol>`:
         '<p class="item-desc">没有更多记录。</p>'}
@@ -122,7 +126,7 @@
     pane.innerHTML=tabs+`<section class="relationship-desk" id="monasticDesk">
       <header class="monastic-desk-head"><h2 class="section-heading">出家台账 <span class="relationship-tab-count">${rows.length}</span></h2>
         <span class="monastic-tag">修行中 ${inPractice} 位</span></header>
-      <p class="item-desc monastic-caption">出家结束活跃关系。念经、讲道每天各一次。</p>
+      <p class="item-desc monastic-caption">出家结束活跃关系。点击头像或姓名查看资料；念经、讲道可重复。</p>
       <p class="county-plan" id="monasticFeedback" role="status" tabindex="-1" ${S.feedback?'':'hidden'}>${safe(S.feedback)}</p>
       <details class="monastic-disclosure monastic-enroll" id="monasticEnroll"${(S.arrangeOpen??rows.length===0)?' open':''}>
         <summary id="monasticEnterTitle"><strong>安排出家</strong><span>${candidates.length} 位可选</span></summary>
@@ -136,7 +140,7 @@
           <div class="relationship-actions"><button type="button" class="btn-primary" id="monasticEnter" disabled>安排出家</button></div>
         </div>
       </details>
-      <div class="monastic-records">${rows.length?rows.map(row=>previewRow(row,eng,S)).join(''):'<p class="item-desc monastic-empty">暂无出家档案。</p>'}</div>
+      <div class="monastic-records">${rows.length?rows.map(row=>previewRow(row,S)).join(''):'<p class="item-desc monastic-empty">暂无出家档案。</p>'}</div>
     </section>`;
     pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{
       this.manageSubTab=btn.dataset.msub;this.renderManage();
@@ -191,7 +195,11 @@
       if(!row)return;
       const restore=()=>{if(btn.isConnected)btn.focus({preventScroll:true});};
       if(action==='details'){details(row,restore);return;}
-      if(action==='chant'||action==='teach'){run(()=>api.practice(eng,id,action));return;}
+      if(action==='chant'||action==='teach'){
+        run(()=>api.practice(eng,id,action));
+        [...pane.querySelectorAll('[data-monastic-action]')].find(el=>el.dataset.monasticAction===action&&el.dataset.monasticId===id)?.focus({preventScroll:true});
+        return;
+      }
       const rule=milestones[action];
       if(rule)confirmAction('确认'+rule.title,row.person,rule.description,()=>run(()=>api.milestone(eng,id,action,{confirmed:true})),restore);
     }));

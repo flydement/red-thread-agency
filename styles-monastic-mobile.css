@@ -43,6 +43,12 @@
 #monasticDesk .monastic-record .monastic-steps {
   display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px;
 }
+#monasticDesk .monastic-record .monastic-record-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#monasticDesk .monastic-record .monastic-profile-link {
+  min-width: 0; min-height: 44px; flex: 1 1 auto; text-align: start; padding: 4px 6px;
+  justify-content: flex-start; border: 1px solid transparent; border-radius: 8px;
+}
+#monasticDesk .monastic-profile-link:hover { border-color: var(--border-ink); }
 #monasticDesk .monastic-steps { padding: 2px 6px 6px; }
 #monasticDesk .monastic-steps button { display: grid; align-content: center; gap: 2px; }
 #monasticDesk .monastic-steps small { display: block; font-size: 10px; }
@@ -54,8 +60,7 @@
   #monasticDesk { gap: 8px; }
   #monasticDesk .monastic-record { padding: 8px; }
   #monasticDesk .monastic-record-head .avatar-thumb { flex-basis: 34px; width: 34px; height: 34px; }
-  #monasticDesk .monastic-enter-body .relationship-actions > button,
-  #monasticDesk .monastic-record .monastic-archive-actions > button { width: 100%; }
+  #monasticDesk .monastic-enter-body .relationship-actions > button { width: 100%; }
   #monasticDialog .monastic-dialog-actions { display: flex; gap: 8px; }
   #monasticDialog .monastic-dialog-actions > button { flex: 1 1 0; }
 }

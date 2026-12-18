@@ -38,16 +38,39 @@ const assert=require('node:assert/strict');
       noNeighbor:NeighborAffairs.snapshot(e).threads.length===0,child:child?.child?.custodianId};
    },f);
    assert.deepEqual(afterEntry,{noMarriage:true,noMember:true,noTarget:true,noPrivate:true,noNeighbor:true,child:f.wid});
-   await action('chant').click();assert.equal(await action('chant').isDisabled(),true);
-   await action('teach').click();assert.equal(await action('teach').isDisabled(),true);
-   await p.evaluate(()=>{GameEngine.state.day++;GameUI.renderManage();});
-   assert.equal(await action('chant').isEnabled(),true);
-   await p.evaluate(()=>{GameEngine.state.monasticLives[0].points=100;GameUI.renderManage();});
+   await action('details').locator('img').click();
+   assert.match(await p.locator('#modalSheet').innerText(),/出家档案（只读）.*历练初始人物/s);
+   await p.locator('#monasticDialogBack').click();
+   const day=await p.evaluate(()=>GameEngine.state.day);
+   for(const kind of ['chant','chant','teach','teach']){
+    const prior=await p.evaluate(()=>GameEngine.state.monasticLives[0].points);
+    await action(kind).click();
+    assert.equal(await action(kind).isEnabled(),true);
+    const after=await p.evaluate(()=>({
+      points:GameEngine.state.monasticLives[0].points,day:GameEngine.state.day
+    }));
+    assert.equal(after.day,day);
+    const delta=after.points-prior;
+    assert.ok(kind==='chant'?delta>=8&&delta<=22:delta>=13&&delta<=28,'each practice must still roll its original per-action award');
+   }
+   const saved=await p.evaluate(()=>GameEngine.state.monasticLives[0].points);
+   await p.reload();
+   await p.evaluate(()=>{GameUI.manageSubTab='monastic';GameUI.setTab('manage');});
+   assert.equal(await p.evaluate(()=>GameEngine.state.monasticLives[0].points),saved);
+   assert.equal(await p.evaluate(()=>GameEngine.state.day),day);
+   await action('chant').click();
+   assert.ok(await p.evaluate(()=>GameEngine.state.monasticLives[0].points)>saved);
+   // Advance the legacy maternity fixture to its due date after same-day practice checks.
+   await p.evaluate(()=>{GameEngine.state.day++;GameEngine.state.monasticLives[0].points=100;GameUI.renderManage();});
    await action('cleanse').click();await p.locator('#monasticConfirm').click();
    assert.equal(await p.evaluate(()=>GameEngine.state.monasticLives[0].person.relationshipHistory.some(r=>r.kind==='unfaithful')),false);
    await p.evaluate(()=>{GameEngine.state.monasticLives[0].points=1000;GameUI.renderManage();});
    await action('rebirth').click();await p.locator('#monasticConfirm').click();
    assert.match(await row.innerText(),/已重生/);
+   await action('details').locator('strong').click();
+   assert.match(await p.locator('#modalSheet').innerText(),/出家档案（只读）.*已重生/s);
+   assert.equal(await p.locator('#modalSheet #btnSavePortraitStyle').count(),0);
+   await p.locator('#monasticDialogBack').click();
    const afterRebirth=await p.evaluate(f=>{
     const e=GameEngine,s=e.state,r=s.monasticLives.find(x=>x.person.id===f.pid),fresh=s.members.find(p=>p.id===r.rebornId);
     const ctx=FamilyLife.view(e,f.child,f.wid);

@@ -166,7 +166,6 @@
   function practice(eng,id,kind,{rng=Math.random}={}){
     const row=byRow(eng,id),ritual=Object.hasOwn(rituals,kind)?rituals[kind]:null;
     if(row?.stage!=='ordained'||!ritual)return fail('只有当前出家人物可以修行。');
-    if(row[ritual.field]===day(eng))return fail('今天已经'+ritual.label+'，明天可以继续。');
     const roll=Number(rng()),safe=Number.isFinite(roll)?Math.max(0,Math.min(.999999,roll)):0;
     const awarded=ritual.min+Math.floor(safe*(ritual.max-ritual.min+1));
     row[ritual.field]=day(eng);
