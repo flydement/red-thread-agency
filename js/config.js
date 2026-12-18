@@ -1006,10 +1006,9 @@ window.GAME_CONFIG = {
       cost: 0,
       unlockLevel: 1,
       forceVal: 24,
-      dailyLimit: 1,
       riskRate: 0.1,
       repPenalty: { conscience: -2 },
-      desc: '凭红娘一张巧嘴把缺点夸成优点（每日限1次，无花费，温和助推犹豫中的配对）。'
+      desc: '凭红娘一张巧嘴把缺点夸成优点（不限次数，无花费，温和助推犹豫中的配对）。'
     },
     {
       id: 'bazi_sheet',

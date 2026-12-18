@@ -99,9 +99,6 @@
   function secretRecruitReason(eng,m,lead) {
     if(!adults(eng)||!valid(eng,m)||!roles.has(lead))return '仅限已开启成年剧情的在婚家庭。';
     if(list(m).length>=LIMIT)return '这户家庭已有 3 段关系，没有更多邀请名额。';
-    const remaining=(Number(eng.state.secretRecruitAfter)||0)-(Number(eng.state.day)||0);
-    if(remaining>0)return '社区本轮已推荐，'+remaining+' 天后可再补充。';
-    if(!(eng.state.talkPoints>0))return '需要 1 次谈话机会。';
     return '';
   }
   function recruitSecretCandidates(eng,mid,lead,mode='match',{includeSameSex=false}={}) {
@@ -122,8 +119,6 @@
       ids.push(ch.id);
     }
     if(!ids.length)return {ok:false,msg:'这次没有符合条件的成年会员。'};
-    eng.state.talkPoints--;
-    eng.state.secretRecruitAfter=(Number(eng.state.day)||0)+7;
     eng.saveGame();
     return {ok:true,ids,msg:'社区推荐了 '+ids.length+' 位成年单身会员，已加入候选。'};
   }
@@ -134,12 +129,8 @@
     if(list(m).length>=LIMIT)return {ok:false,msg:'这户家庭没有更多邀请名额。'};
     const target=secretCandidates(eng,m,lead,mode,{includeSameSex}).find(c=>c.person.id===personId);
     if(!target)return {ok:false,msg:'这位会员已不在可邀请名单中，请重新选择。'};
-    const attempts=m.privateInviteAttempts?.day===eng.state.day&&Array.isArray(m.privateInviteAttempts.ids)?m.privateInviteAttempts.ids:[];
     const forced=mode==='force',terms=secretModes[mode];
-    const attemptKey=(forced?'force|':'')+lead+'|'+personId;
-    if(attempts.includes(attemptKey))return {ok:false,msg:'这位会员今天已处理，请明天再试。'};
     if(forced&&eng.state.money<terms.cost)return {ok:false,msg:'现金不足 ¥'+terms.cost+'，尚未发起强扭。'};
-    m.privateInviteAttempts={day:eng.state.day,ids:[...attempts,attemptKey]};
     if(!forced&&(target.person.secretInvitationPreference===false||rng()>=cap(target.base+terms.edge,.08,.92))){
       eng.saveGame();
       return {ok:false,msg:'对方拒绝了邀请，未建立关系，也没有收入。'};
@@ -439,7 +430,6 @@
       return {ok:true,row,msg:'已支出 ¥'+cost+' 公开强制邀请。家庭卡显示受压关系，不算三方自愿。'};
     }
     if(m.forced||list(m).some(row=>row?.state==='pressured'))return {ok:false,msg:'先处理现有的勉强关系，不能把压力当作同意。'};
-    if(m.openInviteRetryDay===eng.state.day)return {ok:false,msg:'今天有人拒绝了邀请，下一天才能重新提出。'};
     // Sandbox can supply a prepared test response. Formal play always keeps independent stances.
     const test=eng.canUseSandboxTools()&&['all','partner_no','third_no'].includes(opts.fixture)?opts.fixture:null;
     const rng=Math.random;
@@ -453,7 +443,6 @@
     const guestOK=test?test!=='third_no':rng()<.75;
     if(!(leadOK&&partnerOK&&guestOK)){
       const refused=!leadOK?m[lead].name:(!partnerOK?m[partnerKey(lead)].name:'受邀者');
-      m.openInviteRetryDay=eng.state.day;
       eng.saveGame();return {ok:false,msg:refused+'没有同意。没有新增关系，也没有改为开放。'};
     }
     const res=registerOutside(eng,m,lead,gender,'all',rng);
@@ -579,9 +568,6 @@
   function familyActivityReason(eng,m,row,kind) {
     const a=Object.hasOwn(familyActivities,kind)?familyActivities[kind]:null;
     if(!a||!row||!careCases(eng,m).some(r=>r.id===row.id))return '只有三方自愿，且家中没有受压关系时，才能安排三人活动。';
-    const remaining=(Number(m.nextFamilyActivityDay)||0)-(Number(eng.state.day)||0);
-    if(remaining>0)return '本家已安排过三人活动，'+remaining+' 天后可再安排。';
-    if(!(eng.state.talkPoints>0))return '需要 1 次谈话机会。';
     if(a.cost>0&&eng.state.money<a.cost)return '现金不足 ¥'+a.cost+'。';
     return '';
   }
@@ -589,7 +575,6 @@
     const m=getMarriage(eng,mid), row=list(m).find(x=>x?.id===rid), reason=familyActivityReason(eng,m,row,kind);
     if(reason)return {ok:false,msg:reason};
     const a=familyActivities[kind];
-    eng.state.talkPoints--;
     if(a.cost){
       eng.state.money-=a.cost;
       eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+a.cost;
@@ -597,7 +582,6 @@
     m.satisfaction=cap((Number(m.satisfaction)||0)+a.satisfaction);
     for(const p of [m.male,m.female,row.person])p.trust=cap((Number(p.trust)||0)+a.trust);
     row.lastFamilyActivity={kind,label:a.label,date:eng.getDateString()};
-    m.nextFamilyActivityDay=(Number(eng.state.day)||0)+7;
     eng.saveGame();
     return {ok:true,msg:'已完成「'+a.label+'」：家庭满意度 +'+a.satisfaction+'，三人信任各 +'+a.trust+'（上限 100）。'};
   }
@@ -763,21 +747,12 @@
   }
   const office=(c,eng)=>{
     const v=c.row.desk||={};
-    if(v.day!==eng.state.day){v.day=eng.state.day;v.used=[];}
     v.rapport ||= {};
     v.peers ||= {};
     return v;
   };
   function deskChoices(c) {
     return [['third',c.row.person],['owner',c.owner],...(c.partner&&c.row.state!=='hidden'&&!c.row.pendingNewPartner?[['partner',c.partner]]:[])];
-  }
-  function deskTake(eng,c,key) {
-    const d=office(c,eng);
-    if(d.used.includes(key))return {ok:false,msg:'今天已处理这一项。等到明日再试。'};
-    if(!(eng.state.talkPoints>0))return {ok:false,msg:'当前时段没剩余谈话次数，先推进一个时段。'};
-    d.used.push(key);
-    eng.state.talkPoints--;
-    return null;
   }
   function deskNote(eng,c,text,success=true) {
     const d=office(c,eng);
@@ -814,23 +789,20 @@
     !(eng.state.dating||[]).some(d=>d?.male?.id===c.row.person.id||d?.female?.id===c.row.person.id);
 
   const extraInteractions={
-    boundaries:{label:'约定联系边界',desc:'分开确认双方何时、怎样联系；成功后增加一点互信，不改变公开状态。',days:7},
-    cooling:{label:'安排七天冷静期',desc:'本人可拒绝。接受后七天内暂停摊牌、转正和自愿询问，仍可退出。',days:7},
-    community:{label:'推荐独立社区活动',desc:'让第三者按自己的兴趣参加活动。接受后改善耐心，不改变对任何人的关系或意愿。',days:7}
+    boundaries:{label:'约定联系边界',desc:'分开确认双方何时、怎样联系；成功后增加一点互信，不改变公开状态。'},
+    cooling:{label:'安排七天冷静期',desc:'本人可拒绝。接受后七天内暂停摊牌、转正和自愿询问，仍可退出。',},
+    community:{label:'推荐独立社区活动',desc:'让第三者按自己的兴趣参加活动。接受后改善耐心，不改变对任何人的关系或意愿。',}
   };
   const remainingPause=(eng,c)=>Math.max(0,(Number(c?.row.contactPausedUntil)||0)-eng.state.day);
   function interactionReason(eng,c,key){
     if(!Object.hasOwn(extraInteractions,key))return '请选择一项互动。';
-    const days=Math.max(0,(Number(c.row.desk?.extraNext?.[key])||0)-eng.state.day);
-    if(days)return `本项已处理，${days} 天后再跟进。`;
-    return eng.state.talkPoints>0?'':'当前时段暂无谈话机会。';
+    return key==='cooling'&&remainingPause(eng,c)>0?'冷静期已经开始，仍可选择其他互动。':'';
   }
 
   function voluntaryStatus(eng,c) {
     if(c?.row.coerced!==true||c.row.consent?.third===true)return null;
-    const remaining=Math.max(0,(Number(c.row.nextVoluntaryQuestion)||0)-eng.state.day);
-    return {reason:remainingPause(eng,c)?`冷静期还剩 ${remainingPause(eng,c)} 天，暂不询问。`:remaining?`请尊重上次答复，${remaining} 天后才能再问。`:
-      eng.state.talkPoints>0?'':'当前时段暂无谈话机会。'};
+    const pause=remainingPause(eng,c);
+    return {reason:pause?`冷静期还剩 ${pause} 天，暂不询问。`:''};
   }
 
   function deskAction(eng,id,action,opts={},rng=Math.random) {
@@ -841,11 +813,7 @@
     if(action==='talk'){
       const p=deskChoices(c).find(([key])=>key===opts.person)?.[1];
       if(!p||!['listen','boundaries'].includes(opts.tone))return {ok:false,msg:'请选择一位知情的当事人和谈话主题。'};
-      const key='talk:'+p.id;
-      if(!d.used.includes(key)){
-        d.used.push(key);
-        d.rapport[p.id]=cap(deskRapport(c,p)+(opts.tone==='listen'?6:4),0,28);
-      }
+      d.rapport[p.id]=cap(deskRapport(c,p)+(opts.tone==='listen'?6:4),0,28);
       const boundaries=opts.tone==='boundaries';
       const reply=p===third?
         (row.coerced?'我没同意被拉进来，希望能自己决定是否留下。':row.state==='hidden'?
@@ -854,7 +822,10 @@
         p===owner?(boundaries?'这段关系由我承担责任，不能替对方答应。':'我得先把对方的意愿听清。'):
           (boundaries?'我保留拒绝的权利。':'我需要知道发生了什么。');
       const msg=p.name+'：「'+reply+'」';
-      if(deskNotes(c).some(x=>x.day===eng.state.day&&x.text===msg))return {ok:true,success:true,msg};
+      if(deskNotes(c).some(x=>x.day===eng.state.day&&x.text===msg)){
+        eng.saveGame();
+        return {ok:true,success:true,msg};
+      }
       return deskNote(eng,c,msg);
     }
     const pause=remainingPause(eng,c);
@@ -863,8 +834,6 @@
     if(action==='extra'){
       const key=opts.interaction,reason=interactionReason(eng,c,key);
       if(reason)return {ok:false,msg:reason};
-      const wait=deskTake(eng,c,'extra:'+key);if(wait)return wait;
-      (d.extraNext||={})[key]=eng.state.day+extraInteractions[key].days;
       if(key==='boundaries'){
         if(!deskWilling(c,third,rng,.62,'deskBoundaryPreference')||!deskWilling(c,owner,rng,.55,'deskBoundaryPreference'))
           return deskNote(eng,c,'至少一人暂未同意联系约定，原状态不变。',false);
@@ -887,7 +856,6 @@
     if(action==='new_partner'){
       if(!family||!partner||!row.pendingNewPartner||row.state==='hidden')
         return {ok:false,msg:'此关系暂不可向新配偶征询。'};
-      const wait=deskTake(eng,c,'new_partner');if(wait)return wait;
       if(!deskWilling(c,partner,rng,.26,'openRelationshipPreference')){
         return deskNote(eng,c,partner.name+'未同意接纳这段关系。原有状态不变。',false);
       }
@@ -900,8 +868,6 @@
     if(action==='voluntary'){
       const status=voluntaryStatus(eng,c);
       if(!status||status.reason)return {ok:false,msg:status?.reason||'这段关系不需要重新确认意愿。'};
-      const wait=deskTake(eng,c,'voluntary');if(wait)return wait;
-      row.nextVoluntaryQuestion=eng.state.day+7;
       if(!deskWilling(c,third,rng,.25,'deskVoluntaryPreference')){
         return deskNote(eng,c,third.name+'目前不愿自愿继续。原有状态不变，没有惩罚或额外费用。',false);
       }
@@ -922,9 +888,8 @@
         (canceledPlan?'旧的受压计划已停止。':'')+privacy);
     }
     if(action==='exit'){
-      const wait=deskTake(eng,c,'exit');if(wait)return wait;
       const willing=deskWilling(c,third,rng,row.coerced?.81:.48,'deskExitPreference');
-      if(!willing)return deskNote(eng,c,third.name+'暂不愿结束联系。可以先单独谈谈，明日再问。',false);
+      if(!willing)return deskNote(eng,c,third.name+'暂不愿结束联系。可以先单独谈谈，再听听对方的想法。',false);
       detachDeskCase(eng,c);
       const activeElsewhere=deskCases(eng).some(x=>x.row.person.id===third.id);
       if(!activeElsewhere)release(eng,row,'经事务所协商结束联系');
@@ -933,7 +898,6 @@
     }
     if(action==='disclose'){
       if(row.state!=='hidden')return {ok:false,msg:'这段关系已公开，不用重复摊牌。'};
-      const wait=deskTake(eng,c,'disclose');if(wait)return wait;
       if(!deskWilling(c,third,rng,.57,'deskDisclosePreference')||
          (!row.coerced&&!deskWilling(c,owner,rng,.54,'deskDisclosePreference'))){
         return deskNote(eng,c,'有人暂时不愿摊牌。没有通知伴侣，也不会写入曝光经历。',false);
@@ -952,10 +916,7 @@
     if(action==='maintain'){
       const peer=deskPeers(eng,c).find(x=>x.id===opts.peer);
       if(!peer)return {ok:false,msg:'请选择同一发起方或家庭里的另一位第三方。'};
-      const f=office(peer,eng),key='peer:'+ [id,peer.id].sort().join('|');
-      if(f.used.includes(key))return {ok:false,msg:'今天已协调过这一组。'};
-      const wait=deskTake(eng,c,key);if(wait)return wait;
-      f.used.push(key);
+      const f=office(peer,eng);
       const accepted=deskWilling(c,third,rng,.65,'deskMediationPreference')&&deskWilling(peer,peer.row.person,rng,.65,'deskMediationPreference');
       if(!accepted)return deskNote(eng,c,'有一方不愿参与，未建立协调约定，也未对外公开。',false);
       const score=cap((d.peers[peer.id]?.score||0)+18,0,100);
@@ -972,7 +933,6 @@
       if(row.state==='open')return {ok:false,msg:'三方已登记自愿开放，不用重复转正。'};
       if(row.coerced||row.consent?.third!==true)return {ok:false,msg:'尚无第三方自愿交往的意愿，不能把受压关系转正。'};
       if(!family&&!deskCanDate(eng,c))return {ok:false,msg:'仍有其他正式关系；不能替代现有伴侣。'};
-      const wait=deskTake(eng,c,'proposal');if(wait)return wait;
       const a=deskWilling(c,owner,rng,.72,'deskCommitPreference'), b=deskWilling(c,third,rng,.72,'deskCommitPreference');
       d.plan=null;
       if(!a||!b)return deskNote(eng,c,'有人不想继续公开交往。当前关系未变。',false);

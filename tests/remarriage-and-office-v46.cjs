@@ -67,7 +67,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    await p.locator('#officeInteraction').selectOption('boundaries');
    await p.locator('#officeExtra').click();
    assert.match(await p.locator('#officeFeedback').innerText(),/先询问再联系/);
-   assert.equal(await p.locator('#officeExtra').isDisabled(),true);
+   assert.equal(await p.locator('#officeExtra').isDisabled(),false);
    await p.locator('#officeInteraction').selectOption('community');
    await p.locator('#officeExtra').click();
    assert.match(await p.locator('#officeFeedback').innerText(),/耐心 \+6/);

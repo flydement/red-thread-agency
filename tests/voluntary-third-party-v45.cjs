@@ -40,25 +40,24 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
       await p.locator(`[data-office-case="${f.row}"]`).click();
       await p.locator('#officeVoluntary').click();
       assert.match(await p.locator('#officeFeedback').innerText(),/不愿自愿继续/);
-      assert.equal(await p.locator('#officeVoluntary').isDisabled(),true);
+      assert.equal(await p.locator('#officeVoluntary').isDisabled(),false);
       const check=()=>p.evaluate(f=>{
         const e=GameEngine,h=HouseholdRelations,m=e.state.marriages.find(x=>x.id===f.mid),row=m.outsideRelations[0];
         return {state:row.state,coerced:row.coerced,third:row.consent.third,partner:row.consent.partner,money:e.state.money,points:e.state.talkPoints,
           pressure:!!m.female.countyHouseholdPressure,plan:m.familyChildPlan?.kind||null,activeSupport:h.pressureSupportStatus(e,m,row)?.active||false,
           past:row.person.pressureSupportReceived,wasCoerced:!!row.wasCoerced};
       },f);
-      assert.deepEqual(await check(),{state:hidden?'hidden':'pressured',coerced:true,third:false,partner:false,money:f.cash,points:f.points-1,
+      assert.deepEqual(await check(),{state:hidden?'hidden':'pressured',coerced:true,third:false,partner:false,money:f.cash,points:f.points,
         pressure:!hidden,plan:hidden?null:'pressure_birth',activeSupport:true,past:f.support,wasCoerced:false});
       await p.evaluate(({mid,row})=>{
         const e=GameEngine,h=HouseholdRelations,r=e.state.marriages.find(x=>x.id===mid).outsideRelations[0];
         r.person.deskVoluntaryPreference=true;
-        if(h.deskAction(e,row,'voluntary').ok)throw Error('same-day repeat allowed');
-        e.state.day+=7;GameUI.openRelationshipCase(row);
+        GameUI.openRelationshipCase(row);
       },f);
       await p.locator('#officeVoluntary').click();
       assert.match(await p.locator('#officeVoluntaryState').innerText(),/自主同意/);
       assert.equal(await p.locator('#officePressureSupport').count(),0);
-      const expected={state:hidden?'hidden':'discovered',coerced:false,third:true,partner:false,money:f.cash,points:f.points-2,
+      const expected={state:hidden?'hidden':'discovered',coerced:false,third:true,partner:false,money:f.cash,points:f.points,
         pressure:false,plan:null,activeSupport:false,past:f.support,wasCoerced:true};
       assert.deepEqual(await check(),expected);
       assert.equal(await p.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
@@ -70,7 +69,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
         const linked=await p.evaluate(f=>{
           const e=GameEngine,h=HouseholdRelations,m=e.state.marriages.find(x=>x.id===f.mid);
           if(h.getVisible(e,m).length||h.getAlerts(e).length)throw Error('private case exposed by consent');
-          const dice=[0,0];h.weekly(e,()=>dice.shift()??.999);
+          e.state.day++;const dice=[0,0];h.weekly(e,()=>dice.shift()??.999);
           const d=e.state.dating.find(x=>[x.male.id,x.female.id].includes(f.third));
           return !!d&&h.secretHistory(d.female).some(x=>x.id===f.row&&x.coerced===true);
         },f);

@@ -48,7 +48,7 @@ const old=process.env.OLD_BASE_URL;
     const more=await p.evaluate(({oldData})=>{
       const e=GameEngine,c=CountyChronicle,s=e.state;
       const stalled=e.dateDatingCouple(s.dating[0].id);
-      if(stalled.ok)throw Error('same-day repeated date counted');
+      if(!stalled.ok)throw Error('same-day repeated date was blocked');
       s.day=7;s.dayOfMonth=7;e.settleWeekly();
       if(e.getWeeklyGoalsSummary().items.find(g=>g.id==='goal_dates').progress!==2)throw Error('week reset on day seven');
       s.day=8;s.dayOfMonth=8;

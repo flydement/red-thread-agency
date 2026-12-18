@@ -34,13 +34,13 @@ const assert=require('node:assert/strict');
    await p.locator('#familyActivitySend').click();
    assert.match(await p.locator('#modalSheet').innerText(),/上次：三人行 · 一起出游/);
    await p.locator('#familyActivityChoice').selectOption('talk');
-   assert.equal(await p.locator('#familyActivitySend').isDisabled(),true);
-   assert.match(await p.locator('#familyActivityReason').innerText(),/7 天/);
+   assert.equal(await p.locator('#familyActivitySend').isDisabled(),false);
+   assert.equal(await p.locator('#familyActivityReason').innerText(),'');
    const after=await p.evaluate(({m})=>{const e=GameEngine,rec=e.state.marriages.find(x=>x.id===m);return [e.state.money,e.state.talkPoints,rec.satisfaction];},f);
-   assert.deepEqual(after,[before[0]-120,before[1]-1,Math.min(100,before[2]+6)]);
+   assert.deepEqual(after,[before[0]-120,before[1],Math.min(100,before[2]+6)]);
    await p.evaluate(({m,a})=>{
      const e=GameEngine,h=HouseholdRelations,rec=e.state.marriages.find(x=>x.id===m),row=rec.outsideRelations.find(x=>x.id===a);
-     if(h.runFamilyActivity(e,m,a,'talk').ok)throw Error('cannot repeat during cooldown');
+     if(!h.runFamilyActivity(e,m,a,'talk').ok)throw Error('same-day activity failed');
      e.state.day+=7;row.consent.third=false;
      if(h.runFamilyActivity(e,m,a,'talk').ok)throw Error('cannot activity without consent');
      row.consent.third=true;e.saveGame();

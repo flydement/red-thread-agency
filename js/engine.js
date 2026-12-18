@@ -175,7 +175,6 @@
         dayOfMonth: 1,
         day: 1,         // 累计天数
         period: 0,      // 0上午 1下午 2晚上
-        talkPoints: 3,  // 当前时段剩余精细互动点
         money: 30000,
         regFee: 99,
         shopTier: 1,
@@ -1121,7 +1120,6 @@
       }
 
       s.period++;
-      s.talkPoints = 3;
 
       if (s.period > 2) {
         s.period = 0;
@@ -1855,11 +1853,9 @@
       const kn = sc.keyNpc;
 
       if (mode === 'gift') {
-        if (scState.giftedThisWeek) return { ok: false, msg: '本周已经送过心意啦，下周再来走动' };
         if (this.state.money < kn.giftCost) return { ok: false, msg: `零钱不足 ¥${kn.giftCost}` };
         this.state.money -= kn.giftCost;
         this.state.stats.totalExpense += kn.giftCost;
-        scState.giftedThisWeek = true;
         scState.npcFavor = clamp(scState.npcFavor + 14, 0, 100);
         scState.familiarity = clamp(scState.familiarity + 6, 0, 100);
         this.saveGame();
@@ -1867,8 +1863,6 @@
       }
 
       if (mode === 'favor') {
-        if (scState.favoredToday) return { ok: false, msg: '今天已经搭过把手啦' };
-        scState.favoredToday = true;
         scState.npcFavor = clamp(scState.npcFavor + 12, 0, 100);
         scState.familiarity = clamp(scState.familiarity + 10, 0, 100);
         this.state.skills.affinity = clamp(this.state.skills.affinity + 1, 1, 100);
@@ -3579,9 +3573,6 @@
       if (this.state.level < item.unlockLevel) {
         return { ok: false, msg: `需红娘 Lv.${item.unlockLevel} 解锁「${item.name}」` };
       }
-      if (item.id === 'sweet_tongue' && this.state.sweetTongueUsedDay === this.state.day) {
-        return { ok: false, msg: '今日嗓子已说干啦，「三寸不烂之舌」每天限用1次' };
-      }
       if (this.state.money < item.cost) {
         return { ok: false, msg: `资金不足 ¥${item.cost}` };
       }
@@ -3589,9 +3580,6 @@
       if (item.cost > 0) {
         this.state.money -= item.cost;
         this.state.stats.totalExpense += item.cost;
-      }
-      if (item.id === 'sweet_tongue') {
-        this.state.sweetTongueUsedDay = this.state.day;
       }
 
       // 判定是否被精明会员识破
@@ -3943,14 +3931,6 @@
       }
       const isTreat = mode === 'treat';
       const cdKey = isTreat ? `lastTreat_${rKey}` : `lastCounsel_${rKey}`;
-      if (m[cdKey] === ymKey) {
-        return {
-          ok: false,
-          msg: isTreat
-            ? `本月已替${spouse.name}安排过减压约会啦，下月再来吧`
-            : `本月已和${spouse.name}免费倾听开解过啦，可安排减压约会或下月再来`
-        };
-      }
 
       const cost = isTreat ? 40 : 0;
       if (cost > 0 && this.state.money < cost) {
@@ -4086,7 +4066,6 @@
       if (actionType === 'heart_talk') {
         if (this.state.skills.insight < 26) return { ok: false, msg: '红娘眼力需 ≥26 才能主持深度真心话调解' };
         const ymKey = `${this.state.year}-${this.state.month}`;
-        if (m.talkedThisMonth === ymKey) return { ok: false, msg: '本月已为这对做过真心话疏导啦' };
         m.talkedThisMonth = ymKey;
         const talkBoost = 11 + (this.hasStaff('mediator_li') ? 4 : 0);
         m.satisfaction = clamp(m.satisfaction + talkBoost, 0, 100);
@@ -5370,9 +5349,6 @@
           msg: `敷衍冷落让气氛变僵：${fr.male.name} 与 ${fr.female.name} 熟悉度 -${famDrop}（当前 ${fr.familiarity}）。`
         };
       }
-      if (fr.lastChatDay === this.state.day) {
-        return { ok: false, msg: '今天已经帮他们联络寒暄过啦，明天再来吧' };
-      }
       fr.lastChatDay = this.state.day;
       const famGain = randInt(8, 12);
       const compGain = randInt(1, 3);
@@ -5610,9 +5586,6 @@
           msg: `敷衍冷战伤了感情：${d.male.name} 与 ${d.female.name} 感情度 -${affDrop}（当前 ${d.affection}）、契合度 -${compDrop}。`
         };
       }
-      if (d.lastChatDay === this.state.day) {
-        return { ok: false, msg: '今天已经帮他们谈心疏导过啦，明天再来吧' };
-      }
       d.lastChatDay = this.state.day;
       const affGain = randInt(6, 10);
       const compGain = randInt(2, 4);
@@ -5627,9 +5600,6 @@
       const d = (this.state.dating || []).find(x => x.id === datingId);
       if (!d) return { ok: false, msg: '未找到该交往记录' };
       if (!(d.male?.age >= 18 && d.female?.age >= 18)) return {ok:false,msg:'双方未满 18 岁，不能安排交往约会。'};
-      if (d.lastDateDay === this.state.day) {
-        return { ok: false, msg: '今天已经帮他们安排过约会啦，明天再来吧' };
-      }
       const cost = 60;
       if (this.state.money < cost) {
         return { ok: false, msg: `现金不足，安排交往约会升温需要 ¥${cost}` };
@@ -6486,10 +6456,10 @@
         return { ok: false, count: 0, skippedCount: 0, msg: '红娘眼力需 ≥26 才能主持批量真心话调解' };
       }
       const ymKey = `${this.state.year}-${this.state.month}`;
-      const eligible = selected.filter(m => m.talkedThisMonth !== ymKey);
+      const eligible = selected.filter(m => !this.isMarriageArchived(m));
       const skippedCount = selected.length - eligible.length;
       if (eligible.length === 0) {
-        return { ok: false, count: 0, skippedCount, msg: '所选家庭本月均已做过真心话调解啦' };
+        return { ok: false, count: 0, skippedCount, msg: '所选家庭已归档，无法再调解' };
       }
       const talkBoost = 11 + (this.hasStaff('mediator_li') ? 4 : 0);
       eligible.forEach((m) => {
@@ -6534,7 +6504,7 @@
         let touched = false;
         ['male', 'female'].forEach((rKey) => {
           const cdKey = `lastCounsel_${rKey}`;
-          if (m[cdKey] !== ymKey && m.spousePatience[rKey] < 95) {
+          if (!this.isMarriageArchived(m) && m.spousePatience[rKey] < 95) {
             m[cdKey] = ymKey;
             m.spousePatience[rKey] = clamp(m.spousePatience[rKey] + 14, 0, 100);
             m.spouseGrievance[rKey] = m.spousePatience[rKey] >= 75
@@ -6556,7 +6526,7 @@
         }
       });
       if (counseledCouples === 0) {
-        return { ok: false, count: 0, skippedCount, msg: '所选家庭本月已全部开解过或忍耐度已充足' };
+        return { ok: false, count: 0, skippedCount, msg: '所选家庭已归档或忍耐度已充足' };
       }
       this.changeReputation({ conscience: Math.min(4, counseledCouples) }, `批量开解 ${counseledCouples} 对伴侣婚姻忍耐度`);
       const skipNote = skippedCount > 0 ? `，跳过 ${skippedCount} 对` : '';
@@ -6760,13 +6730,11 @@
     chatWithMarriedSpouse(marriageId, role = 'female') {
       const m = (this.state.marriages || []).find(x => x.id === marriageId);
       if (!m) return { ok: false, msg: '未找到该已婚家庭记录' };
+      if (this.isMarriageArchived(m)) return {ok:false,msg:'该家庭已归档，不能再调整。'};
       const spouse = role === 'male' ? m.male : m.female;
       const partner = role === 'male' ? m.female : m.male;
       if (!spouse) return { ok: false, msg: '未找到对应伴侣档案' };
       const ymKey = `${this.state.year}-${this.state.month}`;
-      if (spouse.lastMarriedChat === ymKey) {
-        return { ok: false, msg: `本月已和${spouse.name}叙旧谈心过啦，下月再来聊聊吧` };
-      }
       spouse.lastMarriedChat = ymKey;
       const satGain = 3;
       const compGain = 1;

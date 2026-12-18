@@ -391,8 +391,8 @@
 
         actBox.innerHTML = `
           <button type="button" class="btn-primary" data-kn-act="clue" ${scState.npcFavor < 25 ? 'disabled' : ''}>${kn.clueAction}${scState.npcFavor < 25 ? ' (需好感≥25)' : ''}</button>
-          <button type="button" class="btn-subtle" data-kn-act="favor" ${scState.favoredToday ? 'disabled' : ''}>${scState.favoredToday ? '今日已帮忙' : '搭把手混脸熟 (+10熟悉/+12好感)'}</button>
-          <button type="button" class="btn-subtle" data-kn-act="gift" ${scState.giftedThisWeek ? 'disabled' : ''}>${scState.giftedThisWeek ? '本周已送礼' : '送' + kn.giftName + ' (-¥' + kn.giftCost + ')'}</button>
+          <button type="button" class="btn-subtle" data-kn-act="favor">搭把手混脸熟 (+10熟悉/+12好感)</button>
+          <button type="button" class="btn-subtle" data-kn-act="gift">送${kn.giftName} (-¥${kn.giftCost})</button>
         `;
         actBox.querySelectorAll('[data-kn-act]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1919,7 +1919,7 @@
         field('secretCandidateCount').textContent=`当前显示 ${candidates.length} 人／共 ${total} 位可选`;
         const reason=h.secretRecruitReason(eng,m,lead.value);
         recruit.disabled=Boolean(reason);
-        field('secretRecruitHint').textContent=reason||'用 1 次谈话机会；每 7 天可推荐一次。';
+        field('secretRecruitHint').textContent=reason||'可重复请社区推荐，不消耗谈话机会。';
         const ordered=mode.value==='match'?candidates:[...candidates].sort((a,b)=>a.person.name.localeCompare(b.person.name,'zh'));
         candidate.replaceChildren(...ordered.map(x=>{
           const p=x.person;
@@ -2069,7 +2069,7 @@
           </section>`:''}
           ${row.state==='open'?`<section class="family-child-controls">
             <h3>三人活动</h3>
-            <p class="item-desc">每户每 7 天可安排一次，需 1 次谈话机会。</p>
+            <p class="item-desc">可以重复安排；收费活动每次单独扣款。</p>
             ${row.lastFamilyActivity?`<p class="item-desc">上次：${this.escapeAttr(row.lastFamilyActivity.label)} · ${this.escapeAttr(row.lastFamilyActivity.date)}</p>`:''}
             <label class="family-activity-picker" for="familyActivityChoice">选择活动
               <select id="familyActivityChoice">${Object.entries(h.familyActivities).map(([key,a])=>`<option value="${key}" ${key===selectedActivity?'selected':''}>${a.label}${a.cost?' · ¥'+a.cost:' · 免费'}</option>`).join('')}</select>
@@ -2993,7 +2993,6 @@
             const isMinor = (fr.male.age || 0) < 18 || (fr.female.age || 0) < 18;
             const canToDating = !isMinor && (fr.familiarity || 0) >= 50;
             const canToMarry = !isMinor && (fr.familiarity || 0) >= 72;
-            const chattedToday = fr.lastChatDay === s.day;
             return `
               <div class="dating-card" data-friend-card="${fr.id}">
                 <div class="dating-card-head">
@@ -3013,7 +3012,7 @@
                 </div>
                 ${fr.lastNote ? `<p class="item-desc" style="margin:0 0 8px;">${this.escapeAttr(fr.lastNote)}</p>` : ''}
                 <div class="dating-actions">
-                  <button type="button" class="btn-subtle" data-friend-chat="${fr.id}" ${chattedToday ? 'disabled' : ''}>${chattedToday ? '✓ 今日已联络' : '💬 闲聊联络'}</button>
+                  <button type="button" class="btn-subtle" data-friend-chat="${fr.id}">💬 闲聊联络</button>
                   <button type="button" class="btn-danger-subtle" data-friend-cold="${fr.id}">😑 敷衍冷落 / 话不投机</button>
                   ${isMinor ? `
                     <span class="dating-minor-hint">双方满 18 岁后方可推进</span>
@@ -3091,8 +3090,6 @@
             </div>
           ` : datingList.map((d) => {
             const risk = window.GameEngine.getDatingBreakupRisk(d);
-            const chattedToday = d.lastChatDay === s.day;
-            const datedToday = d.lastDateDay === s.day;
             return `
               <div class="dating-card" data-dating-card="${d.id}">
                 <div class="dating-card-head">
@@ -3112,9 +3109,9 @@
                 </div>
                 ${d.lastEventNote ? `<p class="item-desc" style="margin:0 0 8px;">${this.escapeAttr(d.lastEventNote)}</p>` : ''}
                 <div class="dating-actions">
-                  <button type="button" class="btn-subtle" data-dating-chat="${d.id}" ${chattedToday ? 'disabled' : ''}>${chattedToday ? '✓ 今日已谈心' : '💬 谈心'}</button>
+                  <button type="button" class="btn-subtle" data-dating-chat="${d.id}">💬 谈心</button>
                   <button type="button" class="btn-danger-subtle" data-dating-cold="${d.id}">😒 敷衍冷战 / 说重话</button>
-                  <button type="button" class="btn-subtle" data-dating-date="${d.id}" ${datedToday ? 'disabled' : ''}>${datedToday ? '✓ 今日已约会' : '☕ 约会升温 (-¥60)'}</button>
+                  <button type="button" class="btn-subtle" data-dating-date="${d.id}">☕ 约会升温 (-¥60)</button>
                   <button type="button" class="btn-jade" data-dating-marry="${d.id}" ${risk.canMarry ? '' : 'disabled'} title="需感情度 ≥ 72（或约会 ≥ 2 次且感情度 ≥ 65）">💍 领证结婚${risk.canMarry ? '' : ' (感情度不足)'}</button>
                   <button type="button" class="btn-danger-subtle" data-dating-breakup="${d.id}">💔 劝分</button>
                 </div>
@@ -3873,16 +3870,12 @@
 
         ${isMarried && marriedRec ? (() => {
           const risk = window.GameEngine.getMarriageRiskProfile ? window.GameEngine.getMarriageRiskProfile(marriedRec) : { compatibility: 60, label: '磨合中' };
-          const ymKey = `${s.year}-${s.month}`;
-          const chattedThisMonth = ch.lastMarriedChat === ymKey;
           const rKey = marriedRole === 'male' ? 'male' : 'female';
           const spPat = window.GameEngine.ensureMarriagePatience ? window.GameEngine.ensureMarriagePatience(marriedRec) : { male: 75, female: 75 };
           const patVal = spPat[rKey];
           const patSt = window.GameEngine.getSpousePatienceStatus
             ? window.GameEngine.getSpousePatienceStatus(patVal, marriedRec.spouseGrievance && marriedRec.spouseGrievance[rKey])
             : { value: patVal, tier: 'calm', icon: '😊', label: '安心包容', reason: '' };
-          const listenedThisMonth = marriedRec[`lastCounsel_${rKey}`] === ymKey;
-          const treatedThisMonth = marriedRec[`lastTreat_${rKey}`] === ymKey;
           return `
             ${window.CountyChronicle.data(s).adults && marriedRec.countyRelationship ? `<div class="county-plan">
               <strong>家庭后续安排</strong>
@@ -3902,13 +3895,13 @@
                 </div>
                 <p class="item-desc" style="margin:0 0 8px;">当前心声：${this.escapeAttr(patSt.reason)}</p>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn-subtle" data-counsel-married="listen" ${listenedThisMonth ? 'disabled' : ''}>
-                    ${listenedThisMonth ? '✓ 本月已免费倾听开解' : '💬 倾听委屈·耐心开解 (免费 · 忍耐+14)'}
+                  <button type="button" class="btn-subtle" data-counsel-married="listen">
+                    💬 倾听委屈·耐心开解 (免费 · 忍耐+14)
                   </button>
-                  <button type="button" class="btn-primary" data-counsel-married="treat" ${treatedThisMonth ? 'disabled' : ''}>
-                    ${treatedThisMonth ? '✓ 本月已安排减压约会' : '🍵 安排减压约会 / 请吃喜欢的 (-¥40 · 忍耐+28)'}
+                  <button type="button" class="btn-primary" data-counsel-married="treat">
+                    🍵 安排减压约会 / 请吃喜欢的 (-¥40 · 忍耐+28)
                   </button>
-                  <button type="button" class="btn-danger-subtle" data-counsel-married="harsh" ${listenedThisMonth ? 'disabled' : ''}>
+                  <button type="button" class="btn-danger-subtle" data-counsel-married="harsh">
                     😒 敷衍冷淡 / 说重话 (免费 · 满意-6 / 契合-4 / 忍耐-10)
                   </button>
                 </div>
@@ -3937,8 +3930,8 @@
                     : `${ch.name}目前没有未解心事，可以找 TA 聊聊天听听婚后近况。`}
                 </p>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn-primary" id="btnMarriedWarmChat" ${chattedThisMonth ? 'disabled' : ''}>
-                    ${chattedThisMonth ? '✓ 本月已叙旧谈心' : '💬 婚后叙旧谈心 (免费 · 满意+3 / 契合+1)'}
+                  <button type="button" class="btn-primary" id="btnMarriedWarmChat">
+                    💬 婚后叙旧谈心 (免费 · 满意+3 / 契合+1)
                   </button>
                   ${partnerPendingSecrets.length > 0 && marriedPartner ? `
                     <button type="button" class="btn-subtle btn-secret-switch" id="btnSwitchPartnerChat">
@@ -5320,7 +5313,6 @@
         s.shopTier=cfg.SHOP_TIERS.length;
         Object.keys(s.skills).forEach(k=>{s.skills[k]=100;});
         Object.keys(s.reputation).forEach(k=>{s.reputation[k]=100;});
-        s.talkPoints=9;
         eng.saveGame();runAndRefresh({ok:true,msg:'资金、店面、等级、技能和口碑已拉满。'});
       });
       document.getElementById('rtaPracticeAdult').addEventListener('change',e=>{county.setAdults(eng,e.currentTarget.checked);this.openSandboxModal({storyFocus:true});});

@@ -57,7 +57,7 @@
     pane.innerHTML=tabs+`
       <section class="county-panel relationship-desk" id="relationshipDesk">
         <div class="county-title"><h2 class="section-heading">第三者关系台账${enabled?` · ${rows.length} 段在册`:''}</h2>
-          ${enabled?`<span class="county-tag">本时段 ${Math.max(0,eng.state.talkPoints||0)} 次谈话</span>`:''}</div>
+          ${enabled?`<span class="county-tag">互动不限次数</span>`:''}</div>
         ${enabled?`
           <p class="relationship-count-banner" id="officeCount" role="status"></p>
           <p class="item-desc">仅供事务所查看。未曝光关系只在私下名单和当事人档案中显示，不会发来信。执行转正前需另行确认。</p>
@@ -144,7 +144,7 @@
       <p class="county-plan"><strong>${safe(third.name)}是${safe(c.owner.name)}的第三者</strong> · ${safe(caseState(c,h))}</p>
       ${c.family&&row.state==='open'&&!row.pendingNewPartner?'<button type="button" class="btn-subtle" id="officeFamilyOptions">子女计划与三人活动</button>':''}
       ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':row.pendingNewPartner?'再婚保留关系，当前配偶未确认。':'已知情，可分别询问。'}</p>`:''}
-      <p class="item-desc">单独谈话不限次数、不消耗机会；同一人每天只增加一次熟悉度。劝退、摊牌等行动另计，本时段剩余 ${Math.max(0,eng.state.talkPoints||0)} 次机会。</p>
+      <p class="item-desc">谈话和处理事项都不限次数。同一天可以继续沟通，熟悉度仍有上限。</p>
       ${feedback?`<p class="county-plan" id="officeFeedback" role="status">${safe(feedback)}</p>`:''}
       <section class="relationship-controls">
         <h3>单独对话</h3>
@@ -156,7 +156,7 @@
       </section>
       ${voluntary?`<section class="relationship-controls">
         <h3>本人意愿</h3>
-        <p class="item-desc">请第三者单独决定是否自愿继续。可以拒绝；花钱、熟人关系和原配态度都不能代替本人同意。每次询问用 1 次谈话机会。</p>
+        <p class="item-desc">请第三者单独决定是否自愿继续。可以拒绝；花钱、熟人关系和原配态度都不能代替本人同意。询问不消耗机会。</p>
         <button type="button" class="btn-subtle" id="officeVoluntary" data-office-act="voluntary" ${voluntary.reason?'disabled aria-describedby="officeVoluntaryReason"':''}>询问是否自愿继续</button>
         ${voluntary.reason?`<p class="item-desc" id="officeVoluntaryReason">${safe(voluntary.reason)}</p>`:''}
       </section>`:row.wasCoerced?'<p class="item-desc" id="officeVoluntaryState">本人已自主同意继续，起初受压的记录保留。</p>':''}
@@ -200,7 +200,7 @@
     const paintExtra=()=>{
       const reason=h.interactionReason(eng,c,interaction.value);
       document.getElementById('officeInteractionHint').textContent=h.extraInteractions[interaction.value].desc+
-        (reason?' '+reason:' 需 1 次谈话机会。');
+        (reason?' '+reason:' 可重复发起。');
       extra.disabled=Boolean(reason);
     };
     interaction.addEventListener('change',paintExtra);
