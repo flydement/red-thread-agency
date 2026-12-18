@@ -3851,3 +3851,9 @@ input[type="checkbox"] {
 
 #neighborAffairDesk .neighbor-compose-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
 #neighborAffairDesk .neighbor-compose-actions > button {min-width:0;min-height:44px;white-space:normal;}
+
+.pc-list-scope {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:.4rem 0;}
+.pc-list-scope button {min-height:44px;min-width:0;padding:5px;white-space:normal;}
+.pc-list-scope button[aria-pressed="true"] {background:#743e35;color:#fffaf2;border-color:#743e35;}
+.pc-thread-meta .pc-thread-cta {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+.pc-thread-meta .pc-thread-readonly {display:inline-flex;align-items:center;color:var(--text-muted);min-height:32px;}

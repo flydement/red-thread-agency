@@ -109,8 +109,7 @@
     if(blocked)return blocked;
     const refusal=willingness(left,right);
     if(refusal)return refusal;
-    if([left,right].some(entry=>entry.row?.forced||entry.person.countyHouseholdPressure))
-      return '当前存在受压关系，无法确认这次私密沟通。';
+    // Other relationship flags do not stand in for either person's decision here.
     if([left,right].some(entry=>entry.person.privateCompanionIntimacyPreference===false))
       return '有当事人不愿进行亲密活动，本次不计次数。';
     return '';
