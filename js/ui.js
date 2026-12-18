@@ -3903,10 +3903,18 @@
       }
     },
 
+    setPrivateDailyModalScope(next=null) {
+      const prior=this._privateDailyModalScope;
+      if(prior&&(prior.ownerId!==next?.ownerId||prior.pair!==next?.pair))
+        window.PrivatePartnerDaily?.clearRelief(prior.pair);
+      this._privateDailyModalScope=next;
+    },
+
     openModal(html, themeCls = '', opts = {}) {
       const overlay = document.getElementById('modalOverlay');
       const sheet = document.getElementById('modalSheet');
       const wasHidden = overlay.classList.contains('is-hidden');
+      this.setPrivateDailyModalScope(opts.privateDailyScope);
       if (wasHidden) {
         this._modalScrollSnap = this.captureScrollState();
       }
@@ -3920,6 +3928,7 @@
     },
 
     closeModal() {
+      this.setPrivateDailyModalScope();
       const snap = this._modalScrollSnap;
       this.modalLocked = false;
       document.getElementById('modalOverlay').classList.add('is-hidden');
@@ -4182,11 +4191,17 @@
                 `<button class="btn-subtle" type="button" data-profile-daily-topic="${key}" disabled>${this.escapeAttr(t.label)}</button>`).join('')}</div>`}
             ${dailyPartner.done&&!dailyPartner.recorded?`<div class="county-choices">
               ${dailyPartner.reason?`<p class="item-desc">${this.escapeAttr(dailyPartner.reason)}</p>`:`
-                <p class="item-desc">如双方自愿，可另行登记亲密经历。沟通或送礼都不等于同意。两人分别确认后才登记。</p>
+                <p class="item-desc">如双方自愿，可另行登记亲密经历。沟通或送礼都不等于同意。两人分别点击自己的头像确认后才登记。</p>
+                ${dailyPartner.reliefIds.length?'<p class="item-desc">外部压力只能由该人物选择处理，游戏币仅在双方分别同意并登记成功后扣除；不会替另一方同意，也不会改变关系状态。</p>':''}
                 ${[dailyPartner.member,dailyPartner.partner].map(p=>{
                   const decided=dailyPartner.confirmedIds.includes(p.id);
-                  return `<button class="btn-subtle" type="button" data-profile-daily-person="${this.escapeAttr(p.id)}"
-                    data-profile-daily-willing="${decided?'no':'yes'}">以 ${this.escapeAttr(p.name)} 的身份${decided?'撤回':'确认自愿'}</button>`;
+                  const relief=dailyPartner.reliefIds.includes(p.id);
+                  const label=decided?'撤回本人确认':relief?`处理本人外部压力并确认 · ¥${dailyPartner.reliefCost.toLocaleString('zh-CN')}`:'确认本人自愿';
+                  return `<button class="btn-subtle relationship-person" type="button" data-profile-daily-person="${this.escapeAttr(p.id)}"
+                    data-profile-daily-willing="${decided?'no':'yes'}" data-profile-daily-relief="${relief?'yes':'no'}">
+                    <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})}</span>
+                    <span>${this.escapeAttr(p.name)} · ${label}</span>
+                  </button>`;
                 }).join('')}`}
             </div>`:''}
             <p class="item-desc" id="profileDailyFeedback" role="status">${this.escapeAttr(opts.dailyFeedback||'')}</p>
@@ -4522,7 +4537,7 @@
           ${opts.onProfileBack?'<button type="button" class="btn-subtle" id="btnExitProfile">关闭资料卡</button>':''}
           <button type="button" class="btn-primary" id="btnCloseProfile">${opts.onProfileBack?(opts.profileBackLabel||'返回第三者台账'):'关闭资料卡'}</button>
         </div>
-      `);
+      `, '', {privateDailyScope:dailyPartner?{ownerId:ch.id,pair:dailyPartner.pair}:null});
 
       const closeBtn = document.getElementById('btnCloseProfile');
       if (closeBtn) closeBtn.addEventListener('click', () => opts.onProfileBack ? opts.onProfileBack() : this.closeModal());
@@ -4793,7 +4808,7 @@
       dailyConsent?.addEventListener('change',()=>dailyTopics.forEach(btn=>{btn.disabled=!dailyConsent.checked;}));
       dailyTopics.forEach(btn=>btn.addEventListener('click',()=>showDaily(window.PrivatePartnerDaily.talk(window.GameEngine,ch.id,btn.dataset.profileDailyTopic,{confirmed:dailyConsent.checked}))));
       document.querySelectorAll('[data-profile-daily-person]').forEach(btn=>btn.addEventListener('click',()=>
-        showDaily(window.PrivatePartnerDaily.decide(window.GameEngine,ch.id,btn.dataset.profileDailyPerson,btn.dataset.profileDailyWilling==='yes'))));
+        showDaily(window.PrivatePartnerDaily.decide(window.GameEngine,ch.id,btn.dataset.profileDailyPerson,btn.dataset.profileDailyWilling==='yes',{selfRelief:btn.dataset.profileDailyRelief==='yes'}))));
       document.getElementById('profilePrivateInvite')?.addEventListener('click',()=>{
         const res=window.CountyChronicle.invitePrivateStory(window.GameEngine,(marriedRec||datingRec).id,Boolean(marriedRec));
         if(res.ok){this.closeModal();this.countyFilter='intimacy';this.showCountyTab('inbox');}

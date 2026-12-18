@@ -1,7 +1,7 @@
 'use strict';
 
 (function(){
-  const threshold=70, MAX_THREADS=80, MAX_HISTORY=18, endCost=500, pregnancyChance=.35;
+  const threshold=70, MAX_THREADS=80, MAX_HISTORY=18, endCost=500, pregnancyChance=.35, selfReliefCost=10000;
   const tones=Object.freeze({
     chat:Object.freeze({label:'邻里闲聊',gain:8,cost:0}),
     help:Object.freeze({label:'街坊互助',gain:12,cost:0}),
@@ -246,15 +246,18 @@
     if(!enabled(eng))reason='请先开启成年关系剧情。';
     else if(people.some(unavailable))reason='两位当事人必须是当前可参与的成年人。';
     else if(window.FamilyLife.related(eng,...entry.participantIds))reason='这两位有亲缘限制，不能进行本次交流。';
-    else if(people.some(p=>p.countyHouseholdPressure)||live.some(x=>x.marriage?.forced))
-      reason='当前存在受压关系，不能确认双方自愿。';
+    else if(live.some(x=>x.marriage?.forced))
+      reason='一方仍处于强扭婚姻，不能用减压替代实际关系中的自愿。';
     else if(people.some(p=>p.neighborDeepPreference===false||p.privateCompanionIntimacyPreference===false||
       p.neighborAffairPreference===false))reason='有当事人明确不愿继续，不能进行本次交流。';
-    return {live,people,reason,pregnancyReason:reason||window.SecretFamily.neighborBirthOptions(eng,entry,live).voluntaryReason};
+    const pressureIds=reason?[]:people.filter(p=>p.countyHouseholdPressure).map(p=>p.id);
+    return {live,people,hardReason:reason,pressureIds,
+      reason:reason||(pressureIds.length?'有当事人受到外部压力。可点本人头像，自主选择仅本次减压。':''),
+      pregnancyReason:reason||window.SecretFamily.neighborBirthOptions(eng,entry,live).voluntaryReason};
   }
   function deepOptions(eng,id){
     const ctx=deepContext(eng,find(eng,id));
-    return ctx&&{reason:ctx.reason,pregnancyReason:ctx.pregnancyReason,
+    return ctx&&{reason:ctx.reason,hardReason:ctx.hardReason,pressureIds:ctx.pressureIds,selfReliefCost,pregnancyReason:ctx.pregnancyReason,
       people:ctx.live.map(x=>x.person&&publicPerson(x.person,x.marriage,x.spouse)).filter(Boolean),
       fee:endCost,pregnancyChance};
   }
@@ -284,10 +287,15 @@
     if(!activeExchange(eng,entry))return result(false,'这段友邻往来已不可用。');
     return countExchange(eng,entry,'ordinaryCount','普通交流');
   }
-  function deepInteract(eng,id,{consentIds,pregnancyConsentIds,rng=Math.random}={}){
+  function deepInteract(eng,id,{consentIds,pregnancyConsentIds,selfReliefIds=[],rng=Math.random}={}){
     const entry=find(eng,id),ctx=deepContext(eng,entry);
-    if(!ctx||ctx.reason)return result(false,ctx?.reason||'只有未曝光的有效友邻关系可以进行深入交流。');
+    if(!ctx||ctx.hardReason)return result(false,ctx?.hardReason||'只有未曝光的有效友邻关系可以进行深入交流。');
     if(!exactPair(consentIds,entry))return result(false,'请由两位当事人分别确认本次交流；任何一位都可取消。');
+    if(!Array.isArray(selfReliefIds)||selfReliefIds.length!==ctx.pressureIds.length||
+      new Set(selfReliefIds).size!==selfReliefIds.length||!selfReliefIds.every(pid=>ctx.pressureIds.includes(pid)))
+      return result(false,ctx.reason||'自主减压仅适用于本次有外部压力的当事人。');
+    const reliefCost=selfReliefCost*selfReliefIds.length;
+    if(reliefCost&&!(eng.state.money>=reliefCost))return result(false,`自主减压需 ¥${reliefCost.toLocaleString('zh-CN')} 游戏币，未扣费。`);
     const requested=pregnancyConsentIds!==undefined;
     if(requested&&!exactPair(pregnancyConsentIds,entry))return result(false,'如要尝试怀孕，须由两位当事人另外分别同意。');
     if(requested&&ctx.pregnancyReason)return result(false,ctx.pregnancyReason);
@@ -301,11 +309,17 @@
     // The scene fades out. Only the two participants' own private history and
     // this ledger change; no spouse votes or blame flags are inferred.
     window.PrivateHistory?.record(eng,{male:ctx.people[0],female:ctx.people[1]});
+    if(reliefCost){
+      eng.state.money-=reliefCost;
+      eng.state.stats ||= {};
+      eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+reliefCost;
+    }
     entry.deepCount=(Number(entry.deepCount)||0)+1;
     recordDeepEvidence(eng,entry);
     const msg='双方分别确认，深入交流以淡出方式结束。'+(dueDay?
       '独立确认的怀孕意愿已生效，预产期为 270 天后。':requested?'本次未触发怀孕。':'本次未尝试怀孕。');
-    return saveNote(eng,entry,msg,{pregnancyPlanned:Boolean(dueDay),...(dueDay?{dueDay}:{})});
+    return saveNote(eng,entry,msg+(reliefCost?` 已扣除本次减压费用 ¥${reliefCost.toLocaleString('zh-CN')}。`:''),
+      {pregnancyPlanned:Boolean(dueDay),reliefCost,...(dueDay?{dueDay}:{})});
   }
   function end(eng,id,personId,{paid=false}={}){
     const entry=find(eng,id);

@@ -110,9 +110,12 @@
         ${deep.pregnancyReason?`<p class="item-desc">${safe(deep.pregnancyReason)}</p>`:''}
         ${people.map((p,i)=>`<fieldset id="neighborConsentForm${i}" data-neighbor-consent-form hidden>
           <legend>当前操作身份：${safe(p.name)}</legend>
-          <label class="neighbor-opt"><input type="checkbox" data-neighbor-deep-consent value="${safe(p.id)}" ${deep.reason?'disabled':''}>我同意本次交流</label>
-          <label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" ${deep.reason||deep.pregnancyReason?'disabled':''}>我接受本次怀孕的可能</label>
+          ${deep.pressureIds.includes(p.id)?`<label class="neighbor-opt"><input type="checkbox" data-neighbor-self-relief value="${safe(p.id)}">我选择本次自主减压 · ¥${number(deep.selfReliefCost).toLocaleString('zh-CN')}</label>
+            <p class="item-desc">只有双方完成本次交流才扣费，不替另一位同意。</p>`:''}
+          <label class="neighbor-opt"><input type="checkbox" data-neighbor-deep-consent value="${safe(p.id)}" data-allowed="${deep.hardReason?'no':'yes'}" ${deep.hardReason||deep.pressureIds.includes(p.id)?'disabled':''}>我同意本次交流</label>
+          <label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" data-allowed="${deep.pregnancyReason?'no':'yes'}" ${deep.pregnancyReason||deep.pressureIds.includes(p.id)?'disabled':''}>我接受本次怀孕的可能</label>
         </fieldset>`).join('')}
+        <p class="item-desc" id="neighborReliefCost" role="status"></p>
         <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>确认深入交流</button>`:''}`):'')+
       (disclosure?.people.length?panel('reveal','自主曝光',`<p class="item-desc">以当事人的身份公开本人参与的关系。确认后不可撤回。${disclosure.originalMarriages?`仍有效的 ${number(disclosure.originalMarriages)} 户原婚姻会按曝光规则离婚。`:'没有仍有效的原婚姻需要处理。'} 不会影响之后建立的婚姻。</p>
         <label>由谁公开<select id="neighborRevealActor"><option value="">请选择当事人</option>${disclosure.people.map(p=>`<option value="${safe(p.id)}">${safe(p.name)}</option>`).join('')}</select></label>
@@ -194,6 +197,7 @@
     const safeConfirm=sheet.querySelector('#neighborSafeConfirm');
     const consents=[...sheet.querySelectorAll('[data-neighbor-deep-consent]')];
     const pregnancy=[...sheet.querySelectorAll('[data-neighbor-pregnancy-consent]')];
+    const relief=[...sheet.querySelectorAll('[data-neighbor-self-relief]')];
     const picked=options=>options.filter(input=>input.checked&&!input.disabled).map(input=>input.value);
     const consentPeople=[...sheet.querySelectorAll('[data-neighbor-consent-person]')];
     const consentForms=[...sheet.querySelectorAll('[data-neighbor-consent-form]')];
@@ -203,9 +207,19 @@
       consentForms.forEach((form,j)=>{form.hidden=!expanding||i!==j;});
       if(expanding&&!consents[i].disabled)consents[i].focus({preventScroll:true});
     }));
-    for(const input of [...consents,...pregnancy])input.addEventListener('change',()=>{
+    for(const input of [...consents,...pregnancy,...relief])input.addEventListener('change',()=>{
+      const selfReliefIds=picked(relief);
+      for(const flag of [...consents,...pregnancy]){
+        const needsRelief=relief.some(choice=>choice.value===flag.value);
+        flag.disabled=flag.dataset.allowed!=='yes'||needsRelief&&!selfReliefIds.includes(flag.value);
+        if(flag.disabled)flag.checked=false;
+      }
       const count=picked(pregnancy).length;
-      deepConfirm.disabled=picked(consents).length!==2||count===1;
+      const cost=selfReliefIds.length*(window.NeighborAffairs.deepOptions(eng,threadId)?.selfReliefCost||0);
+      const funds=cost===0||eng.state.money>=cost;
+      const hint=sheet.querySelector('#neighborReliefCost');
+      if(hint)hint.textContent=cost?`本次减压费用 ¥${cost.toLocaleString('zh-CN')}${funds?'，完成时扣除。':'，游戏余额不足。'}`:'';
+      deepConfirm.disabled=picked(consents).length!==2||count===1||!funds;
       consentPeople.forEach((tile,i)=>{
         const state=tile.querySelector('[data-neighbor-consent-state]');
         state.textContent=consents[i].checked?(pregnancy[i].checked?'已同意交流与怀孕判定':'已同意交流'):'尚未同意';
@@ -216,7 +230,7 @@
     deepConfirm?.addEventListener('click',()=>performExtra(()=>{
       const pregnancyConsentIds=picked(pregnancy);
       return window.NeighborAffairs.deepInteract(eng,threadId,
-        {consentIds:picked(consents),...(pregnancyConsentIds.length?{pregnancyConsentIds}:{})});
+        {consentIds:picked(consents),selfReliefIds:picked(relief),...(pregnancyConsentIds.length?{pregnancyConsentIds}:{})});
     }));
     const revealActor=sheet.querySelector('#neighborRevealActor'),revealAccept=sheet.querySelector('#neighborRevealAccept');
     const revealConfirm=sheet.querySelector('#neighborRevealConfirm');

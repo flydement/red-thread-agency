@@ -89,3 +89,28 @@ console.log('v91 Neighbor Discovery: neutral Safe/legacy stats, bounded exact-pa
   assert.equal(n.weekly(eng,()=>0),0);
   assert.equal(eng.logs.length,1);
 }
+
+{
+  const {eng,entry,a,b,one}=fixture();
+  a.countyHouseholdPressure=true;
+  eng.state.money=9999;
+  const yes={consentIds:[a.id,b.id]};
+  assert.deepEqual(n.deepOptions(eng,entry.id).pressureIds,[a.id]);
+  assert.equal(n.deepInteract(eng,entry.id,{consentIds:[a.id],selfReliefIds:[a.id]}).ok,false);
+  assert.equal(n.deepInteract(eng,entry.id,{...yes,selfReliefIds:[b.id]}).ok,false);
+  assert.equal(n.deepInteract(eng,entry.id,{...yes,selfReliefIds:[a.id]}).ok,false);
+  assert.equal(eng.state.money,9999);
+  eng.state.money=10000;
+  b.neighborDeepPreference=false;
+  assert.equal(n.deepInteract(eng,entry.id,{...yes,selfReliefIds:[a.id]}).ok,false);
+  delete b.neighborDeepPreference;
+  one.forced=true;
+  assert.equal(n.deepInteract(eng,entry.id,{...yes,selfReliefIds:[a.id]}).ok,false);
+  delete one.forced;
+  assert.equal(n.deepInteract(eng,entry.id,{...yes,selfReliefIds:[a.id]}).reliefCost,10000);
+  assert.equal(eng.state.money,0);
+  assert.equal(eng.state.stats.totalExpense,10000);
+  assert.equal(a.countyHouseholdPressure,true);
+  assert.equal(entry.status,'secret');
+  assert.equal(n.deepInteract(eng,entry.id,yes).ok,false,'no future relief credit');
+}

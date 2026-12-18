@@ -6,20 +6,31 @@
     repair:{label:'谈一件可以一起改的小事',bond:3,compat:4,trust:1,text:'没有翻旧账，两人各挑了一件自己愿意改变的小事。'},
     boundaries:{label:'说清私人空间与相处边界',bond:2,compat:3,trust:4,text:'双方说清希望怎样被关心，也约定任何一方都可以随时说停。'}
   };
+  const reliefCost=10000, reliefIntent=new WeakMap();
+  const pressured=person=>Boolean(person.countyHouseholdPressure);
+  const keyOf=pair=>JSON.stringify([pair.male.id,pair.female.id].sort());
   const has=(pair,id)=>pair?.male?.id===id||pair?.female?.id===id;
   function view(eng,id){
     if(window.CountyChronicle.data(eng.state).adults!==true)return null;
     const s=eng.state, married=(s.marriages||[]).find(m=>m&&!eng.isMarriageArchived(m)&&has(m,id));
     const pair=married||(s.dating||[]).find(p=>has(p,id));
-    if(!pair||pair.male.id===pair.female.id||![pair.male,pair.female].every(p=>window.PrivateHistory.adult(p)&&!p.dead&&!p.deceased))return null;
-    const topic=pair.privateDaily?.day===s.day?pair.privateDaily:null;
-    const choices=topic?.confirmedIds||[];
+    if(!pair||pair.male.id===pair.female.id||![pair.male,pair.female].every(p=>window.PrivateHistory.adult(p)&&!p.dead&&!p.deceased&&!p.arrested&&
+      !['dead','deceased','arrested','archived','ordained'].includes(p.status)&&!window.MonasticLife?.isUnavailable?.(eng,p.id)))return null;
+    const key=keyOf(pair);
+    const topic=pair.privateDaily?.day===s.day&&(!pair.privateDaily.pairKey||pair.privateDaily.pairKey===key)?pair.privateDaily:null;
     const member=[pair.male,pair.female].find(p=>p.id===id);
     const partner=member===pair.male?pair.female:pair.male;
-    const reason=pair.forced||[member,partner].some(p=>p.countyHouseholdPressure)?'受压安排不能登记亲密经历。':
-      [member,partner].some(p=>p.privateDailyIntimacyPreference===false)?'有一方不愿意，不能登记亲密经历。':'';
+    const people=[member,partner];
+    const pending=reliefIntent.get(pair);
+    const reliefIds=pending?.day===s.day&&pending.key===key?pending.ids:[];
+    const choices=people.filter(p=>pressured(p)?reliefIds.includes(p.id):
+      Array.isArray(topic?.confirmedIds)&&topic.confirmedIds.includes(p.id)).map(p=>p.id);
+    const reason=pair.forced?'受压伴侣安排不能登记亲密经历。':
+      window.FamilyLife?.related?.(eng,member.id,partner.id)?'存在亲缘限制，不能登记亲密经历。':
+      people.some(p=>p.privateDailyIntimacyPreference===false)?'有一方不愿意，不能登记亲密经历。':'';
     return {pair,member,partner,married:Boolean(married),done:Boolean(topic),confirmedIds:choices,
-      completed:Boolean(topic?.intimacyRecorded),recorded:[member,partner].every(p=>p.intimacyConfirmed===true),reason,lastText:topic?.lastText||''};
+      reliefCost,reliefIds:people.filter(pressured).map(p=>p.id),pendingReliefIds:people.filter(p=>pressured(p)&&reliefIds.includes(p.id)).map(p=>p.id),
+      completed:Boolean(topic?.intimacyRecorded),recorded:people.every(p=>p.intimacyConfirmed===true),reason,lastText:topic?.lastText||''};
   }
   const clamp=n=>Math.min(100,Math.max(0,n));
   function talk(eng,id,key,{confirmed=false}={}){
@@ -32,27 +43,47 @@
     pair[stat]=clamp((Number.isFinite(pair[stat])?pair[stat]:60)+t.bond);
     pair.compatibility=clamp((Number.isFinite(pair.compatibility)?pair.compatibility:60)+t.compat);
     for(const p of [ctx.member,ctx.partner])p.trust=clamp((Number.isFinite(p.trust)?p.trust:60)+t.trust);
-    pair.privateDaily={day:eng.state.day,lastText:t.text,confirmedIds:[],intimacyRecorded:false};
+    pair.privateDaily={day:eng.state.day,pairKey:keyOf(pair),lastText:t.text,confirmedIds:[],intimacyRecorded:false};
     eng.saveGame();
     return {ok:true,msg:t.text+' 伴侣关系有所改善，不记台账次数。'};
   }
-  function decide(eng,ownerId,actorId,willing){
+  function decide(eng,ownerId,actorId,willing,{selfRelief=false}={}){
     const ctx=view(eng,ownerId);
     if(!ctx?.done||typeof willing!=='boolean'||!has(ctx.pair,actorId))
       return {ok:false,msg:'需先完成今天和现任伴侣的沟通，由双方各自确认。'};
     if(ctx.completed||ctx.recorded)return {ok:false,msg:'双方已有亲密经历记录，无须重复登记。'};
     if(ctx.reason)return {ok:false,msg:ctx.reason};
     const info=ctx.pair.privateDaily;
-    const ids=new Set(ctx.confirmedIds);
-    if(willing)ids.add(actorId);else ids.delete(actorId);
-    info.confirmedIds=[...ids];
+    const needsRelief=ctx.reliefIds.includes(actorId);
+    if(willing&&needsRelief&&!selfRelief)return {ok:false,msg:'这位人物需自己选择先处理外部压力，再确认自己的意愿。'};
+    if(willing&&needsRelief&&!(Number(eng.state.money)>=reliefCost))return {ok:false,msg:'游戏资金不足，处理本人的外部压力需 ¥10,000。'};
+    const free=new Set(ctx.confirmedIds.filter(id=>!ctx.reliefIds.includes(id)));
+    const relief=new Set(ctx.pendingReliefIds);
+    free.delete(actorId);
+    relief.delete(actorId);
+    if(willing)(needsRelief?relief:free).add(actorId);
+    const ids=new Set([...free,...relief]);
     if(ids.has(ctx.member.id)&&ids.has(ctx.partner.id)){
+      const cost=relief.size*reliefCost;
+      if(cost&&!(Number(eng.state.money)>=cost))return {ok:false,msg:`游戏资金不足：双方本次共需 ¥${cost.toLocaleString('zh-CN')}，未扣款、未登记。`};
       if(!window.PrivateHistory.record(eng,ctx.pair))return {ok:false,msg:'当前不能登记亲密经历。'};
-      info.intimacyRecorded=true;eng.saveGame();
-      return {ok:true,msg:'双方已分别同意，亲密经历已记入两人的私密档案。不计台账次数。'};
+      if(cost){
+        eng.state.money=Number(eng.state.money)-cost;
+        eng.state.stats ||= {};
+        eng.state.stats.totalExpense=(Number(eng.state.stats.totalExpense)||0)+cost;
+      }
+      info.confirmedIds=[...ids];
+      info.intimacyRecorded=true;
+      reliefIntent.delete(ctx.pair);
+      eng.saveGame();
+      return {ok:true,msg:'双方已分别同意，亲密经历已记入两人的私密档案。不计台账次数。'+
+        (cost?`本次处理个人外部压力共扣 ¥${cost.toLocaleString('zh-CN')} 游戏币。`:'')};
     }
-    eng.saveGame();
-    return {ok:true,msg:willing?'已记录这一方的同意，另一方仍可拒绝。':'已撤回这一方的同意，未登记亲密经历。'};
+    const before=Array.isArray(info.confirmedIds)?info.confirmedIds:[];
+    info.confirmedIds=[...free];
+    if(relief.size)reliefIntent.set(ctx.pair,{day:eng.state.day,key:keyOf(ctx.pair),ids:[...relief]});else reliefIntent.delete(ctx.pair);
+    if(before.length!==free.size||before.some(id=>!free.has(id)))eng.saveGame();
+    return {ok:true,msg:willing?(needsRelief?'仅记录这位人物的临时意愿。对方仍可拒绝，双方确认前不会扣款。':'已记录这一方的同意，另一方仍可拒绝。'):'已撤回这一方的同意，未登记亲密经历。'};
   }
   function awkward(eng,id,otherId,threadId){
     const ctx=view(eng,id);
@@ -70,5 +101,6 @@
     eng.saveGame();
     return {ok:true,msg:`触发「尴尬沟通」。${ctx.married?'满意度':'感情度'}由 ${before} 降至 ${ctx.pair[stat]}；不计私密沟通次数。`};
   }
-  window.PrivatePartnerDaily={topics,view,talk,decide,awkward};
+  const clearRelief=pair=>Boolean(pair&&reliefIntent.delete(pair));
+  window.PrivatePartnerDaily={topics,view,talk,decide,awkward,clearRelief};
 })();
