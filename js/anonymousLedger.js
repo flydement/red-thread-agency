@@ -30,6 +30,22 @@
     }
     return seen.sort((a,b) => String(a.name).localeCompare(String(b.name),'zh-Hans-CN'));
   }
+  // Only newly generated fixtures receive the preset; never edit an existing person's reply.
+  function sandboxPair(eng) {
+    if(!active(eng))return {ok:false,msg:'请先开启成人关系与家庭剧情。'};
+    const pair=['F','M'].map((gender,i)=>{
+      const ch=eng.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true});
+      Object.assign(ch,{age:28+i,marital:'未婚',marriageCount:0,divorcedBefore:false,
+        status:'single',greeted:true,knownMainTrait:true,hasKids:false,childrenCount:0,
+        needsParentConfirm:false,isUnmarriedPregnant:false,pregnancyDueDay:undefined,
+        anonymousPreference:true,anonymousSandboxFixture:true});
+      if(gender==='F')ch.anonymousPregnancyPreference=true;
+      return ch;
+    });
+    eng.state.members.unshift(...pair);
+    eng.saveGame();
+    return {ok:true,ids:pair.map(p=>p.id),msg:'已生成并选中 2 位成年测试角色。没有扣款，也没有登记孕期。'};
+  }
   function home(eng, id) {
     return (eng.state.marriages || []).find(m => !eng.isMarriageArchived(m) &&
       (m.male?.id === id || m.female?.id === id));
@@ -132,7 +148,7 @@
   function render(ui,pane,tabs) {
     const eng = window.GameEngine, escape = s => ui.escapeAttr(String(s));
     const people = candidates(eng);
-    const opts = people.map(p=>`<option value="${escape(p.id)}">${escape(p.name)}${p.gender==='M'?'（男）':p.gender==='F'?'（女）':''}</option>`).join('');
+    const opts = people.map(p=>`<option value="${escape(p.id)}">${escape(p.name)}${p.gender==='M'?'（男）':p.gender==='F'?'（女）':''}${p.anonymousSandboxFixture?' · 沙盒测试':''}</option>`).join('');
     const pick = i=>`<label style="display:flex;flex-wrap:wrap;min-width:0;align-items:center;gap:.3em">参与者 ${i+1}<select data-anonymous-person aria-label="参与者 ${i+1}" style="min-width:0;max-width:100%"><option value="">${i<minimum?'请选择':'可留空'}</option>${opts}</select></label>`;
     pane.innerHTML = `${tabs}<section class="county-card" aria-label="匿名者台账">
       <strong>匿名者 · 成人私密台账</strong>
@@ -192,8 +208,15 @@
       if(status) status.textContent=out.msg;
       if(!out.ok) sync();
     }));
+    const preset=ui.anonymousSandboxSelection;
+    ui.anonymousSandboxSelection=null;
+    if(Array.isArray(preset)){
+      preset.slice(0,picks.length).forEach((id,i)=>{if(byId.has(id))picks[i].value=id;});
+      const status=pane.querySelector('#anonymousFeedback');
+      if(status&&selected().length===preset.length)status.textContent='已选中沙盒测试角色，请先确认本次交流，再选择登记方式。';
+    }
     sync(true);
   }
 
-  window.AnonymousLedger = {activeForMother,begin,candidates,riskPercent,preference,setPreference,countForPerson:count,settle,render};
+  window.AnonymousLedger = {activeForMother,begin,candidates,sandboxPair,riskPercent,preference,setPreference,countForPerson:count,settle,render};
 })();
