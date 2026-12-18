@@ -1752,10 +1752,11 @@
     renderOutsidePortraits(m) {
       const h=window.HouseholdRelations;
       return h.getVisible(window.GameEngine,m).map(row=>{
-        const label=h.states[row.state];
-        return `<button type="button" class="outside-avatar ${row.state==='pressured'?'outside-avatar-warn':''}" data-outside-mid="${this.escapeAttr(m.id)}" data-outside-id="${this.escapeAttr(row.id)}" title="${this.escapeAttr(row.person.name+' · '+label)}">
+        const label=h.states[row.state],owner=m[row.lead].name;
+        return `<button type="button" class="outside-avatar ${row.state==='pressured'?'outside-avatar-warn':''}" data-outside-mid="${this.escapeAttr(m.id)}" data-outside-id="${this.escapeAttr(row.id)}" title="${this.escapeAttr(row.person.name+' · '+owner+' 的第三者 · '+label)}">
           <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(row.person,{mode:'avatar'})}</span>
           <span class="outside-name">${this.escapeAttr(row.person.name)}</span>
+          <span class="outside-owner">${this.escapeAttr(owner)}的第三者</span>
           <span class="outside-badge">${row.state==='open'?'自愿开放':row.state==='pressured'?'受压维持':'待协商'}</span>
         </button>`;
       }).join('');
@@ -1784,7 +1785,40 @@
         <button type="button" class="btn-subtle btn-xs outside-invite" data-secret-invite="${this.escapeAttr(m.id)}">偷偷邀请第三方</button>`;
     },
 
+    renderHouseholdPrivateCases(m) {
+      const h=window.HouseholdRelations,e=window.GameEngine;
+      const rows=h.getHidden(e,m), visible=h.getVisible(e,m).length;
+      if(!rows.length&&!visible)return '';
+      const mid=this.escapeAttr(m.id);
+      return `<details class="marriage-private-cases" data-marriage-private="${mid}">
+        <summary>第三者 · ${rows.length+visible} 段${rows.length?`（未曝光 ${rows.length} 段）`:''}</summary>
+        <p class="item-desc">仅事务所可见；查看不会曝光，也不会通知配偶。${visible?'已曝光的关系可点家庭头像查看。':''}</p>
+        ${rows.map(row=>`<button type="button" class="relationship-person relationship-profile-link marriage-private-person"
+          data-marriage-private-profile="${mid}" data-private-row="${this.escapeAttr(row.id)}">
+          <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(row.person,{mode:'avatar',decorative:true})}</span>
+          <span class="relationship-identity"><strong>${this.escapeAttr(row.person.name)}</strong>
+            <span class="item-desc">${this.escapeAttr(m[row.lead].name)}的第三者 · 未曝光${row.coerced?' · 受压':''}</span></span>
+        </button>`).join('')}
+      </details>`;
+    },
+
     bindOutsideLinks(root) {
+      root.querySelectorAll('[data-marriage-private-profile]').forEach(btn=>btn.addEventListener('click',()=>{
+        const e=window.GameEngine,h=window.HouseholdRelations,mid=btn.dataset.marriagePrivateProfile,id=btn.dataset.privateRow;
+        const m=e.state.marriages.find(x=>x.id===mid);
+        const row=h.getHidden(e,m).find(x=>x.id===id);
+        if(!row)return this.toast('这段未曝光关系已不在私下名单中。','warn');
+        this.openCharacterProfileModal(row.person,{outsideStyle:{desk:true,rowId:id},profileBackLabel:'返回婚后页面',
+          onProfileBack:()=>{
+            this.closeModal();
+            const detail=[...root.querySelectorAll('[data-marriage-private]')].find(x=>x.dataset.marriagePrivate===mid);
+            if(detail){
+              detail.open=true;
+              ([...detail.querySelectorAll('[data-private-row]')].find(x=>x.dataset.privateRow===id)||detail.querySelector('summary'))?.focus({preventScroll:true});
+            }
+          }
+        });
+      }));
       root.querySelectorAll('[data-outside-mid]').forEach(el=>el.addEventListener('click',()=>this.openOutsideCase(el.dataset.outsideMid,el.dataset.outsideId)));
       root.querySelectorAll('[data-outside-invite]').forEach(el=>el.addEventListener('click',()=>this.openOutsideInvite(el.dataset.outsideInvite)));
       root.querySelectorAll('[data-secret-invite]').forEach(el=>el.addEventListener('click',()=>this.openSecretInvite(el.dataset.secretInvite)));
@@ -1797,31 +1831,54 @@
       }
       this.openModal(`
         <h2 class="section-heading">偷偷邀请第三方</h2>
-        <p class="encounter-speech">由一位配偶向名册中的成年单身会员发出邀请。只有对方同意才成交；伴侣事前不知情，曝光后很可能离婚，并永久留下经历。</p>
+        <p class="encounter-speech">由一位配偶向名册中的成年单身会员发出邀请。普通邀请需本人同意，强扭则记为受压关系。配偶事前不知情，曝光后可能离婚并留下经历。</p>
         <div class="outside-options">
           <label>邀请方<select id="secretLead" ${fixedLead?'disabled':''}>${['male','female'].map(role=>`<option value="${role}" ${role===fixedLead?'selected':''}>${this.escapeAttr(m[role].name)}</option>`).join('')}</select></label>
           <label>邀请模式<select id="secretMode"><option value="match">匹配引荐 · 较易成功</option><option value="direct">直接邀请 · 高服务费</option><option value="force">强扭 · 受压关系</option></select></label>
+          <div class="secret-same-sex-row" id="secretSameSexRow" hidden>
+            <label for="secretSameSex"><input id="secretSameSex" type="checkbox" aria-describedby="secretSameSexHelp"> 强扭时可选同性</label>
+            <small id="secretSameSexHelp">勾选后会把同性成年单身会员加入候选；不会改变取向或算作同意。</small>
+          </div>
+          <label>搜姓名或职业<input type="search" id="secretSearch" placeholder="如 李、教师" maxlength="40"></label>
+          <label>候选性别<select id="secretGender"><option value="">不限</option><option value="F">女</option><option value="M">男</option></select></label>
           <label style="grid-column:1/-1;">从在册会员中选择<select id="secretCandidate"></select></label>
         </div>
+        <p class="item-desc" id="secretCandidateCount" role="status"></p>
         <p class="item-desc" id="secretPreview" aria-live="polite"></p>
+        <div class="secret-recruit-line">
+          <button class="btn-subtle btn-xs" id="secretRecruit" type="button" aria-describedby="secretRecruitHint">请社区推荐 3 人</button>
+          <small class="item-desc" id="secretRecruitHint"></small>
+        </div>
         <div class="county-choices"><button class="btn-primary" id="secretSend" type="button">发出私下邀请</button><button class="btn-subtle" id="secretRoster" type="button" hidden>私下关系与装扮</button><button class="btn-subtle" id="secretClose" type="button">返回</button></div>`);
       const field=id=>document.getElementById(id);
-      const lead=field('secretLead'), mode=field('secretMode'),candidate=field('secretCandidate'),send=field('secretSend');
-      let candidates=[];
+      const lead=field('secretLead'), mode=field('secretMode'),candidate=field('secretCandidate'),send=field('secretSend'),sameSex=field('secretSameSex');
+      const forceOptions=()=>({includeSameSex:mode.value==='force'&&sameSex.checked});
+      const search=field('secretSearch'),gender=field('secretGender'),recruit=field('secretRecruit');
+      let candidates=[],total=0;
       const preview=()=>{
         const c=candidates.find(x=>x.person.id===candidate.value), terms=h.secretModes[mode.value];
         send.disabled=!c;
         send.textContent=mode.value==='force'?`强扭 · 支出 ¥${terms.cost}`:'发出私下邀请';
-        field('secretPreview').textContent=c?(mode.value==='force'?`支出 ¥${terms.cost} · 同性或异性均可 · 不改变原取向 · 不视为同意 · 更容易曝光`:
-          `成功率 ${Math.round(Math.min(.92,c.base+terms.edge)*100)}% · 成交收入 ¥${terms.fee.toLocaleString()} · 未成交不收费`):'暂无此模式可选择的成年单身会员。';
+        field('secretPreview').textContent=c?(mode.value==='force'?`支出 ¥${terms.cost} · ${forceOptions().includeSameSex?'含同性候选':'仅异性候选'} · 不改变原取向 · 不视为同意 · 更容易曝光`:
+          `成功率 ${Math.round(Math.min(.92,c.base+terms.edge)*100)}% · 成交收入 ¥${terms.fee.toLocaleString()} · 未成交不收费`):total?'没有符合筛选条件的人。':'暂无此模式可邀请的成年单身会员。';
       };
-      const refresh=()=>{
-        const prev=candidate.value;
-        candidates=h.secretCandidates(eng,m,lead.value,mode.value);
+      const refresh=(preferred=null)=>{
+        const prev=typeof preferred==='string'?preferred:candidate.value;
+        field('secretSameSexRow').hidden=mode.value!=='force';
+        sameSex.disabled=mode.value!=='force';
+        const available=h.secretCandidates(eng,m,lead.value,mode.value,forceOptions());
+        total=available.length;
+        const needle=search.value.trim().toLocaleLowerCase();
+        candidates=available.filter(({person:p})=>(!gender.value||p.gender===gender.value)&&
+          (!needle||[p.name,p.job].some(s=>String(s||'').toLocaleLowerCase().includes(needle))));
+        field('secretCandidateCount').textContent=`当前显示 ${candidates.length} 人／共 ${total} 位可选`;
+        const reason=h.secretRecruitReason(eng,m,lead.value);
+        recruit.disabled=Boolean(reason);
+        field('secretRecruitHint').textContent=reason||'用 1 次谈话机会；每 7 天可推荐一次。';
         const ordered=mode.value==='match'?candidates:[...candidates].sort((a,b)=>a.person.name.localeCompare(b.person.name,'zh'));
         candidate.replaceChildren(...ordered.map(x=>{
           const p=x.person;
-          return new Option(`${p.name} · ${p.age}岁 · ${p.job||'未登记'}${mode.value==='match'?' · 匹配 '+x.score:''}`,p.id);
+          return new Option(`${p.name} · ${p.age}岁 · ${p.job||'未登记'}${mode.value==='match'?' · 匹配 '+x.score:mode.value==='force'&&p.gender===m[lead.value].gender?' · 同性':''}`,p.id);
         }));
         if(ordered.some(x=>x.person.id===prev))candidate.value=prev;
         field('secretRoster').hidden=!h.privateInvites(eng,mid,lead.value).length;
@@ -1829,11 +1886,23 @@
       };
       lead.addEventListener('change',refresh);
       mode.addEventListener('change',refresh);
+      sameSex.addEventListener('change',refresh);
+      search.addEventListener('input',refresh);
+      gender.addEventListener('change',refresh);
+      recruit.addEventListener('click',()=>{
+        const r=h.recruitSecretCandidates(eng,mid,lead.value,mode.value,forceOptions());
+        this.toast(r.msg,r.ok?'jade':'warn');
+        if(r.ok){
+          search.value='';gender.value='';
+          this.renderAll();
+        }
+        refresh(r.ok?r.ids[0]:null);
+      });
       candidate.addEventListener('change',preview);
       field('secretClose').addEventListener('click',()=>this.closeModal());
       field('secretRoster').addEventListener('click',()=>this.openSecretRoster(mid,lead.value));
       send.addEventListener('click',()=>{
-        const side=lead.value,r=h.inviteSecret(eng,mid,side,candidate.value,mode.value);
+        const side=lead.value,r=h.inviteSecret(eng,mid,side,candidate.value,mode.value,Math.random,forceOptions());
         this.toast(r.msg,r.ok?'jade':'warn');
         if(r.ok){this.renderAll();this.openSecretRoster(mid,side);}
       });
@@ -1842,11 +1911,12 @@
 
     openSecretRoster(mid,lead) {
       const eng=window.GameEngine,h=window.HouseholdRelations,rows=h.privateInvites(eng,mid,lead);
+      const owner=eng.state.marriages.find(x=>x.id===mid)?.[lead]?.name||'发起方';
       this.openModal(`
         <h2 class="section-heading">私下关系与装扮</h2>
         <p class="item-desc">仅在发起方的私下事务里查看。装扮不会改变关系、匹配分或曝光概率。</p>
         ${rows.map(row=>`<div class="county-plan relationship-roster-row">
-          ${this.renderRelationshipPerson(row.person,row.coerced?'受压 · 未公开':'未公开')}
+          ${this.renderRelationshipPerson(row.person,`${owner}的第三者 · 未曝光${row.coerced?' · 受压':''}`)}
           <button type="button" class="btn-subtle btn-xs" data-private-portrait="${this.escapeAttr(row.id)}">查看资料与更换装扮</button></div>`).join('')}
         <div class="county-choices"><button class="btn-subtle" id="privateRosterMore" type="button">继续邀请</button><button class="btn-primary" id="privateRosterClose" type="button">返回游戏</button></div>`);
       document.getElementById('privateRosterClose').addEventListener('click',()=>this.closeModal());
@@ -1891,15 +1961,18 @@
           <label>受邀者<select id="outsideInviteGender"><option value="F">女性</option><option value="M">男性</option></select></label>
         </div>
         <p class="item-desc">最多 5 人：夫妻 2 人、第三方最多 3 人。关系安排不变更婚姻登记。</p>
-        <div class="county-choices"><button class="btn-primary" id="outsideInviteSend" type="button">询问三方意愿并邀请</button><button class="btn-subtle" id="outsideInviteClose" type="button">取消</button></div>`);
+        <p class="item-desc" id="outsideForceHint">强制加入不代表本人或配偶同意，会降低信任并进入受压复盘。</p>
+        <div class="county-choices"><button class="btn-primary" id="outsideInviteSend" type="button">询问三方意愿并邀请</button><button class="btn-danger-subtle" id="outsideInviteForce" type="button" aria-describedby="outsideForceHint">强制邀请 · ¥${h.secretModes.force.cost}</button><button class="btn-subtle" id="outsideInviteClose" type="button">取消</button></div>`);
       document.getElementById('outsideInviteClose').addEventListener('click',()=>this.closeModal());
-      document.getElementById('outsideInviteSend').addEventListener('click',()=>{
-        const r=h.inviteOpen(e,mid,document.getElementById('outsideInviteLead').value,document.getElementById('outsideInviteGender').value);
-        this.toast(r.msg,r.ok?'jade':'warn');if(r.ok){this.closeModal();this.renderAll();}
-      });
+      const submit=force=>{
+        const r=h.inviteOpen(e,mid,document.getElementById('outsideInviteLead').value,document.getElementById('outsideInviteGender').value,{force});
+        this.toast(r.msg,r.ok?(force?'warn':'jade'):'warn');if(r.ok){this.closeModal();this.renderAll();}
+      };
+      document.getElementById('outsideInviteSend').addEventListener('click',()=>submit(false));
+      document.getElementById('outsideInviteForce').addEventListener('click',()=>submit(true));
     },
 
-    openOutsideCase(mid,id) {
+    openOutsideCase(mid,id,childFeedback='') {
       const e=window.GameEngine,h=window.HouseholdRelations,m=e.state.marriages.find(p=>p.id===mid);
       const row=h.getVisible(e,m).find(x=>x.id===id);
       if(!row){this.toast('这件家庭事项已结束，或尚未公开。','warn');return;}
@@ -1908,6 +1981,7 @@
         :row.state==='pressured'?'有人为了住房、经济或家庭压力留下。这不是自愿开放，继续维持会降低信任，并可能走向离婚。'
         :'夫妻知道了这段关系。先分别确认三人的意愿，再决定是否公开、结束这段关系或离婚。';
       const verdict=yes=>yes?'明确愿意':'不同意';
+      const child=h.childPlanOptions(e,m,row);
       this.openModal(`
         <h2 class="section-heading">家庭关系协商 · ${h.states[row.state]}</h2>
         <div class="household-strip outside-modal-strip">
@@ -1916,7 +1990,7 @@
           ${this.renderOutsidePortraits({ ...m,outsideRelations:[row] })}
         </div>
         <p class="encounter-speech">${line}</p>
-        <p class="item-desc">与 ${this.escapeAttr(lead.name)} 的关系 · ${row.publicInvite?'经公开邀请加入':'发现后才显示'}</p>
+        <p class="county-plan"><strong>${this.escapeAttr(row.person.name)}是${this.escapeAttr(lead.name)}的第三者</strong> · ${row.publicInvite?'经公开邀请加入':'发现后才显示'}</p>
         <ul class="outside-votes">
           <li>${this.escapeAttr(lead.name)}：${verdict(row.consent?.lead)}</li>
           <li>${this.escapeAttr(partner.name)}：${verdict(row.consent?.partner)}</li>
@@ -1925,8 +1999,23 @@
         <div class="choice-stack">
           ${row.state==='discovered'?`<button type="button" class="choice-option" data-outside-act="open" ${h.canOpen(m,row)?'':'disabled'}>按三方意愿，登记自愿开放</button>`:''}
           ${h.allowPressure(m,row)?'<button type="button" class="choice-option is-danger-choice" data-outside-act="pressure">在压力下维持同住（不是同意，信任下降）</button>':''}
-          ${row.state==='open'?`<button type="button" class="choice-option" data-outside-child="birth" ${h.birthAvailable(m,row)&&!h.hasChildPlan(m)?'':'disabled'}>登记亲生子女计划（9 个月）</button>
-          <button type="button" class="choice-option" data-outside-child="care" ${h.hasChildPlan(m)?'disabled':''}>共同照护已有孩子（下月）</button>`:''}
+          ${row.state==='open'?`<section class="family-child-controls">
+            <h3 tabindex="-1" id="outsideChildTitle">子女计划</h3>
+            ${childFeedback?`<p class="county-plan" role="status" id="outsideChildResult">${this.escapeAttr(childFeedback)}</p>`:''}
+            ${child.birthReason?`<p class="item-desc" id="outsideChildReason">${this.escapeAttr(child.birthReason)}</p>`:''}
+            <button type="button" class="choice-option" data-outside-child="birth" ${child.birthReason?'disabled aria-describedby="outsideChildReason"':''}>登记亲生子女计划（9 个月）</button>
+            <button type="button" class="choice-option" data-outside-child="care" ${child.careReason?'disabled aria-describedby="outsideChildReason"':''}>共同照护已有孩子（下月）</button>
+          </section>`:''}
+          ${row.state==='open'?`<section class="family-child-controls">
+            <h3>三人活动</h3>
+            <p class="item-desc">每户每 7 天可安排一次，需 1 次谈话机会。</p>
+            ${row.lastFamilyActivity?`<p class="item-desc">上次：${this.escapeAttr(row.lastFamilyActivity.label)} · ${this.escapeAttr(row.lastFamilyActivity.date)}</p>`:''}
+            ${Object.entries(h.familyActivities).map(([key,a])=>{
+              const reason=h.familyActivityReason(e,m,row,key);
+              return `<div><button type="button" class="choice-option" data-family-activity="${key}" ${reason?'disabled':''}>${a.label}${a.cost?' · ¥'+a.cost:''}</button>
+                ${reason?`<small class="item-desc">${this.escapeAttr(reason)}</small>`:''}</div>`;
+            }).join('')}
+          </section>`:''}
           <button type="button" class="choice-option" data-outside-act="end">结束第三方关系，保留夫妻关系</button>
           <button type="button" class="choice-option is-danger-choice" data-outside-act="divorce">尊重分开决定，办理离婚</button>
           <button type="button" class="btn-subtle" id="outsideCaseProfile">查看第三方资料</button>
@@ -1934,10 +2023,16 @@
         </div>`);
       document.getElementById('outsideCaseClose').addEventListener('click',()=>this.closeModal());
       document.getElementById('outsideCaseProfile').addEventListener('click',()=>this.openCharacterProfileModal(row.person,{outsideStyle:{mid,rowId:row.id}}));
+      if(childFeedback)document.getElementById('outsideChildTitle')?.focus({preventScroll:true});
       document.querySelectorAll('[data-outside-child]').forEach(btn=>btn.addEventListener('click',()=>{
         const r=h.planChild(e,mid,id,btn.dataset.outsideChild);
+        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg);}
+        else this.toast(r.msg,'warn');
+      }));
+      document.querySelectorAll('[data-family-activity]').forEach(btn=>btn.addEventListener('click',()=>{
+        const r=h.runFamilyActivity(e,mid,id,btn.dataset.familyActivity);
         this.toast(r.msg,r.ok?'jade':'warn');
-        if(r.ok){this.closeModal();this.renderAll();}
+        if(r.ok){this.renderAll();this.openOutsideCase(mid,id);}
       }));
       document.querySelectorAll('[data-outside-act]').forEach(btn=>btn.addEventListener('click',()=>{
         const r=h.resolve(e,mid,id,btn.dataset.outsideAct);
@@ -2189,6 +2284,7 @@
                       return ` <span class="anniv-badge">${ai.badgeText}</span>` + (ai.pendingYear ? ` <button type="button" class="btn-anniv-pulse" data-celebrate-anniv="${m.id}">🎂 办${ai.pendingYear}周年庆(红包¥${ai.redEnvelope})</button>` : '');
                     })()}</p>
                     ${this.renderOpenInvite(m)}
+                    ${this.renderHouseholdPrivateCases(m)}
                     ${this.renderHouseholdChildren(m)}
                     ${(() => {
                       const pendSec = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(m) : [];
@@ -3011,6 +3107,7 @@
                   <p class="item-title">${m.male.name} & ${m.female.name}${m.forced ? '（强扭）' : ''}</p>
                   <p class="item-desc">结婚 ${m.monthsMarried || 0} 个月 · 满意度 <strong>${m.satisfaction}/100</strong> · 契合度 <strong>${m.compatibility || 60}</strong>${(m.children && m.children.length) ? ' · 👶 ' + m.children.length + ' 娃' : ''}</p>
                   ${this.renderOpenInvite(m)}
+                    ${this.renderHouseholdPrivateCases(m)}
                   ${this.renderHouseholdChildren(m)}
                 </div>
               </div>
@@ -3591,7 +3688,7 @@
               const other=third?c.owner:c.row.person;
               const state=c.row.state==='hidden'?'未曝光':h.deskStatus(c);
               return `<li>
-                ${this.renderRelationshipPerson(other,third?'发起方':'第三者')}
+                ${this.renderRelationshipPerson(other,`${c.owner.name}的第三者`)}
                 <span class="county-tag" data-profile-outside-status>${this.escapeAttr(state)}</span>
                 ${c.row.coerced&&c.row.state==='hidden'?'<span class="item-desc">受压 · 非自愿</span>':''}
                 ${!c.family?'<span class="item-desc">离婚后保留</span>':''}

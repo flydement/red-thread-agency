@@ -70,7 +70,8 @@
     ['lilac','烟紫'], ['sand','茶棕'], ['rose','藕粉']
   ];
   const HAIR_CHOICES = [
-    ['none','原本妆发'], ['silk_band','缎面发带 · 淡胭脂'], ['jade_pin','翡翠发簪 · 暖调妆'], ['pearl_comb','珍珠发梳 · 清透妆']
+    ['none','原本妆发'], ['side_fringe','侧分短刘海'], ['gathered_bun','侧挽发髻'], ['tied_pony','低扎马尾'],
+    ['silk_band','缎面发带 · 淡胭脂'], ['jade_pin','翡翠发簪 · 暖调妆'], ['pearl_comb','珍珠发梳 · 清透妆']
   ];
   // Individual tailoring keeps the source portrait's lighting, head geometry and silhouette.
   const GARMENT_SWATCHES = {
@@ -1211,7 +1212,7 @@
   }
 
   function drawHairAdornment(ctx, look, anchors, key) {
-    if(key==='none')return;
+    if(!['silk_band','jade_pin','pearl_comb'].includes(key))return;
     // Opposite side from the normal clip accessories, with conservative face clearance.
     const dx=anchors.faceCX+Math.max(29,(anchors.eyeSpan||64)*.52);
     const x=look.flipX?CW-dx:dx, y=anchors.eyeY-38;
@@ -1237,6 +1238,68 @@
         const xx=-9+i*4.8, yy=Math.abs(i-2)*1.4-2;
         oval(xx,yy,2.8,3.2,'#d7bfb0');oval(xx-.6,yy-.8,1.6,1.8,'#fff4e0');
       }
+    }
+    ctx.restore();
+  }
+
+  const REAR_HAIR=new Set(['gathered_bun']);
+
+  function hairTint(tpl) {
+    if(tpl.hairTint)return tpl.hairTint;
+    const {faceCX,eyeY,headTopY}=tpl.anchors;
+    const swatches=[];
+    const start=Math.max(16,headTopY+10),end=Math.max(start+8,eyeY-58);
+    for(let y=start;y<end;y+=4)for(let x=faceCX-60;x<faceCX+60;x+=5){
+      const p=(y*CW+x)*4,px=tpl.rgba;
+      if(px[p+3]<220||px[p]+px[p+1]+px[p+2]>685)continue;
+      swatches.push([px[p],px[p+1],px[p+2]]);
+    }
+    swatches.sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));
+    return (tpl.hairTint=swatches[Math.round((swatches.length-1)*.49)]||[62,43,40]);
+  }
+
+  function drawHairSilhouette(ctx,tpl,look,key,rear) {
+    if(rear?!REAR_HAIR.has(key):!['side_fringe','tied_pony'].includes(key))return;
+    const {faceCX,eyeY}=tpl.anchors;
+    const [r,g,b]=hairTint(tpl);
+    const shade=(amount,alpha=1)=>`rgba(${Math.max(0,r+amount)},${Math.max(0,g+amount)},${Math.max(0,b+amount)},${alpha})`;
+    ctx.save();
+    if(look.flipX){ctx.translate(CW,0);ctx.scale(-1,1);}
+    ctx.translate(faceCX,eyeY);
+    let contour,ox,oy,endX,endY;
+    if(key==='gathered_bun'){
+      ox=60;oy=-80;endX=108;endY=-20;
+      // A rounded side bun sits behind the head and changes its external outline.
+      contour=new Path2D('M43 -31 C57 -44 50 -61 57 -81 C63 -103 87 -105 105 -90 C122 -76 122 -47 109 -33 C94 -18 71 -19 58 -26 Z');
+    }else if(key==='tied_pony'){
+      ox=60;oy=4;endX=130;endY=135;
+      // Visible length swept away from the head, leaving the cheeks and neck untouched.
+      contour=new Path2D('M58 -12 C78 -9 98 4 108 25 C116 46 110 82 119 102 C126 121 134 130 140 138 C114 138 99 123 88 101 C76 74 79 47 68 27 C61 13 53 4 58 -12 Z');
+    }else{
+      ox=-55;oy=-73;endX=46;endY=-15;
+      // Soft edge side-swept strands only on the forehead, always above the brows.
+      contour=new Path2D('M-57 -67 C-34 -100 8 -101 46 -74 C61 -63 62 -48 57 -38 C39 -55 21 -63 4 -62 C-12 -55 -28 -32 -53 -23 C-45 -38 -42 -46 -40 -54 C-48 -50 -53 -44 -57 -37 C-62 -46 -61 -56 -57 -67 Z');
+    }
+    const glaze=ctx.createLinearGradient(ox,oy,endX,endY);
+    glaze.addColorStop(0,shade(-17));glaze.addColorStop(.31,shade(17));
+    glaze.addColorStop(.58,shade(9));glaze.addColorStop(1,shade(-19));
+    if(!rear)ctx.globalAlpha=.92;
+    ctx.fillStyle=glaze;ctx.fill(contour);
+    ctx.clip(contour);
+    ctx.lineCap='round';
+    for(let i=0;i<27;i++){
+      const a=i/26;
+      ctx.lineWidth=i%4===0?1.2:.65;
+      ctx.strokeStyle=i%4===0?shade(28,.54):shade(i%3===0?15:-24,.40);
+      ctx.beginPath();
+      if(key==='gathered_bun'){
+        ctx.moveTo(51+a*8,-29);ctx.bezierCurveTo(61+a*65,-37,112-a*11,-110,74+a*34,-85);
+      }else if(key==='tied_pony'){
+        ctx.moveTo(55+a*10,-4);ctx.bezierCurveTo(104+a*12,11,72+a*54,111,124+a*14,147);
+      }else{
+        ctx.moveTo(55-a*6,-42);ctx.bezierCurveTo(20+a*5,-103+a*41,-28+a*11,-79+a*14,-65+a*17,-20-a*8);
+      }
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -1319,7 +1382,7 @@
     for (let y = 0; y < CH; y++) {
       const inGarmentZone = palette && y >= garmentStartY;
       // 领口处用 18px 渐变过渡避免硬切边
-      const blend = inGarmentZone ? Math.min(1, (y - garmentStartY) / 18) : 0;
+      const blend = inGarmentZone ? Math.min(1, (y - garmentStartY) / (separateCut ? 11 : 18)) : 0;
 
       for (let x = 0; x < CW; x++) {
         const idx = (y * CW + x) * 4;
@@ -1362,58 +1425,86 @@
                 stitch=trim?.18:(embroidered?.10:0);
                 if(trim||embroidered){thread=42;saturation=.45;}
               }else if(cut==='tshirt'){
-                // Fine ribbing, elliptical crew opening and angled short-sleeve seams.
-                const neckY=66-26*(at/40)**2;
-                const rib=Math.abs(clothingY-neckY)<4.5&&ad<40;
-                const outsideRib=Math.abs(clothingY-neckY-5)<1.65&&ad<43;
-                const cuff=ad>77&&Math.abs(clothingY-(106-.44*(ad-77)))<4.2;
-                const lowerSleeve=ad>76&&clothingY>106-.44*(ad-77);
-                stitch+=outsideRib?-.16:rib?.19:cuff?.12:lowerSleeve?-.12:0;
-                if(rib||cuff){thread+=16;saturation*=.63;}
-                if(defaultTexture)stitch+=fabricDetail('stripes',x,y)*.27;
+                // Cotton body and sleeves have contrasting fabric panels, not jacket seams.
+                const neckY=56-25*(at/42)**2;
+                const rib=Math.abs(clothingY-neckY)<5.5&&ad<44;
+                const raglan=ad>55+.37*clothingY&&clothingY<129;
+                const sleeveEnd=ad>78&&Math.abs(clothingY-(104-.38*(ad-78)))<4.5;
+                if(raglan){saturation*=.66;stitch=.14;}
+                if(sleeveEnd||rib){saturation*=.45;stitch-=.21;}
+                const chest=at>27&&at<73&&clothingY>85&&clothingY<115;
+                if(chest)stitch-=.035;
+                if(chest&&(clothingY<88||ad>70))stitch-=.075;
+                stitch+=.014*Math.sin(y*.76);
               }else if(cut==='skirt'){
-                // Pale blouse, contrast belt, and vertically draped skirt panel.
-                const waist=132+.0013*at*at;
-                const vertical=at/(3.9+Math.max(0,clothingY-waist)*.035);
-                if(clothingY<waist-4){
-                  thread=41;saturation=.15;stitch=.17-(ad<5&&clothingY%24<4?.20:0);
-                  if(Math.abs(ad-(-.42*clothingY+50))<2&&clothingY<103)stitch-=.11;
-                }else if(clothingY<waist+9)stitch=clothingY<waist-1||clothingY>waist+6?.05:-.23;
-                else stitch+=.095*Math.cos(vertical)+.025;
+                // Cream shirt, broad waistband with buckle, and visible contrasting upper pleats.
+                const waist=107+.0016*at*at;
+                if(clothingY<waist-6){
+                  thread=41;saturation=.13;stitch=.22;
+                  const scallop=49-(ad*.65)+(ad%17<8?4:0);
+                  if(ad<58&&Math.abs(clothingY-scallop)<3.1)stitch-=.18;
+                  if(ad<4&&clothingY%19<5)stitch-=.24;
+                }else if(clothingY<waist+11){
+                  thread=31;saturation=.23;stitch=-.28;
+                  if(ad<13&&clothingY>waist-3&&clothingY<waist+8){thread=46;saturation=.57;stitch=.19;}
+                }else{
+                  stitch+=.108*Math.cos(at/(3.6+(clothingY-waist)*.018))-.08;
+                }
               }else if(cut==='suit'){
-                const deep=Math.max(1,62-clothingY*.40);
-                if(ad<deep*.63&&clothingY<153){
-                  const tie=ad<6+Math.sin(clothingY*.035)*2&&clothingY>43;
-                  thread=tie?6:41;saturation=tie?.58:.18;stitch=tie?-.05:.38;
-                }else if(clothingY<160&&ad<deep+9+Math.min(15,clothingY*.2)){
-                  stitch+=ad<deep+2?.18:.09;
-                  if(Math.abs(ad-(deep+9+Math.min(15,clothingY*.2)))<2.1)stitch=-.09;
-                  if(clothingY>67&&clothingY<76&&ad>deep+8)stitch=-.10;
-                }else if((at-7)**2+((clothingY+8)%39-19)**2<16&&clothingY>150)stitch=.20;
+                // Bright V shirt and wide sharply notched lapels. Broad shape survives small avatars.
+                const v=Math.max(0,58-clothingY*.42);
+                if(ad<v*.73&&clothingY<139){
+                  const tie=ad<7+Math.sin(clothingY*.039)*3&&clothingY>37;
+                  thread=tie?7:41;saturation=tie?.57:.10;stitch=tie?-.03:.34;
+                  if(tie&&((x+2*y)%14<3))stitch+=.09;
+                }else if(clothingY<151&&ad<v+13+Math.min(18,clothingY*.30)){
+                  stitch+=.107;
+                  if(Math.abs(ad-(v+13+Math.min(18,clothingY*.30)))<2.4||clothingY>61&&clothingY<69&&ad>v+13)stitch=-.20;
+                }else{
+                  stitch-=.105;
+                  if(at>46&&at<75&&clothingY>92&&clothingY<101){thread=40;saturation=.11;stitch+=.27;}
+                }
               }else if(cut==='hanfu'){
-                // Right-over-left cross collar and a separate brocade sash.
-                const out=Math.abs(at-(clothingY*.51-53)), inner=Math.abs(at-(43-clothingY*.54));
-                if((out<10&&clothingY<158)||(inner<7&&clothingY<92)){
-                  thread=39;saturation=.24;stitch=out<2.2||inner<2.2?.31:.17;
-                }else if(clothingY>151&&clothingY<169){
-                  thread=359;saturation=.36;stitch=clothingY<154||clothingY>166?.23:-.14;
-                }else if(defaultTexture)stitch+=fabricDetail('cloud',x,y);
+                // Two wide overlapping lapels, tone-on-tone brocade, and embroidered sash.
+                const diagonal=clothingY*.77-72;
+                const outer=Math.abs(at-diagonal), inner=Math.abs(at-(68-clothingY*.72));
+                if(outer<13&&clothingY<161||inner<10&&clothingY<89){
+                  thread=39;saturation=.18;stitch=.26;
+                  if((outer<13&&outer>9)||(inner<10&&inner>7)){thread=44;saturation=.48;stitch=.18;}
+                }else if(at<diagonal&&clothingY<149){
+                  thread+=22;saturation*=.82;stitch=-.12+fabricDetail('cloud',x,y)*.58;
+                }else stitch=fabricDetail('cloud',x,y)*.90;
+                if(clothingY>125&&clothingY<145&&ad<108){
+                  thread=353;saturation=.35;stitch=(clothingY<129||clothingY>141)?.16:-.19;
+                }
               }else if(cut==='qipao'){
-                // Stand collar, curved piping and three prominent silk frog closures.
-                const curve=7+.0088*clothingY*clothingY;
-                const piping=Math.abs(at-curve)<3&&clothingY<107;
-                const frogs=clothingY>37&&clothingY<103&&clothingY%22<3.8&&Math.abs(at-curve)<13;
-                const collar=Math.abs(clothingY-(36-.010*at*at))<3.4&&ad<29;
-                if(piping||frogs||collar){thread=43;saturation=.54;stitch=.31;}
-                else stitch+=defaultTexture?fabricDetail('floral',x,y)*1.13:0;
+                // Mandarin band and three knotted frogs with a single sweep to the side.
+                const curve=7+.0105*clothingY*clothingY;
+                const piping=Math.abs(at-curve)<3.4&&clothingY<101;
+                const band=clothingY<44&&clothingY>26&&ad<33;
+                const k=(clothingY+2)%22-5;
+                const frog=clothingY>36&&clothingY<91&&
+                  (Math.abs(k)<2.2&&Math.abs(at-curve)<14||
+                  ((Math.abs(at-curve)-11)/3.6)**2+(k/4.3)**2<1);
+                if(piping||frog||band&&(clothingY<30||clothingY>40)){
+                  thread=45;saturation=.53;stitch=.31;
+                }else if(band)stitch=-.16;
+                else if(at>curve&&clothingY<107)stitch=-.088;
+                else stitch+=fabricDetail('floral',x,y)*1.52;
               }else if(cut==='western'){
-                const square=Math.abs(clothingY-(75+2.4*Math.sin(x*.4)))<4.8&&ad<47||Math.abs(ad-46)<4.8&&clothingY<75;
-                const stripe=Math.abs(clothingY-140)<6;
-                const puff=ad>64&&clothingY<125;
-                if(square||stripe){thread=38;saturation=.20;stitch=square?.33:.20;}
-                else if(puff)stitch+=.10*Math.sin(at*.24)+.07;
-                else if(clothingY>141)stitch+=.085*Math.cos(at*.19);
-                if(defaultTexture)stitch+=fabricDetail('floral',x,y)*.65;
+                // Wide lace bib, softly contrasted puff sleeves, and a gathered bodice.
+                const bib=ad<47&&clothingY<70;
+                const edge=Math.abs(ad-47)<3.8&&clothingY<74||
+                  Math.abs(clothingY-70-2*Math.sin(x*.42))<5.5&&ad<50;
+                const sleeve=ad>71&&clothingY<120;
+                if(edge||bib){
+                  thread=39;saturation=.14;stitch=edge?.30:.19+fabricDetail('floral',x,y)*.55;
+                }else if(sleeve){
+                  thread+=15;saturation*=.65;stitch=.15+.076*Math.cos(at*.19);
+                }else if(clothingY>115){
+                  stitch+=.079*Math.sin(at*.21)-.06;
+                }else stitch+=fabricDetail('floral',x,y)*1.06;
+                if(Math.abs(clothingY-113)<4.8&&ad<97){thread=42;saturation=.26;stitch=.20;}
               }else if(cut==='knit'){
                 if(defaultTexture)stitch+=.067*Math.cos(x*.39);
                 const crew=Math.abs(clothingY-(61-.017*at*at))<6&&ad<42;
@@ -1426,15 +1517,15 @@
                 if(Math.abs(clothingY-158)<6&&ad<82)stitch-=.09;
               }
             }
-            if((separateCut||custom)&&blendTheme)stitch+=fabricDetail(blendTheme.texture,x,y)*.65;
+            if((separateCut||custom)&&blendTheme)stitch+=fabricDetail(blendTheme.texture,x,y)*(separateCut?.32:.65);
             // A new cut paints over old seams/buttons instead of just tinting them. Preserve broad
             // silhouette lighting through a low-frequency model and a little source luminance.
             // Low skin/hair areas still retain the source through the garment mask above.
             let clothLight=l0;
             if(separateCut){
-              const broad=0.51+.085*Math.cos((x-tpl.anchors.faceCX)*.017)
-                +.026*Math.sin((y-garmentStartY)*.039+x*.025)+.045*Math.cos(x*.15+y*.008);
-              clothLight=broad*.83+l0*.17;
+              const broad=.505+.073*Math.cos((x-tpl.anchors.faceCX)*.016)
+                +.045*Math.sin((y-garmentStartY)*.024+x*.019)+.018*Math.cos(x*.115+y*.018);
+              clothLight=broad*.90+l0*.10;
             }
             const targetL = Math.max(0.1, Math.min(separateCut?0.91:0.88, clothLight + (palette?.lShift || 0) + stitch));
             const [nr, ng, nb] = hslToRgb(thread, saturation, targetL);
@@ -1472,6 +1563,7 @@
       stageCan.height = CH;
       const sctx = stageCan.getContext('2d');
       drawStudioBackdrop(sctx, char, mood);
+      drawHairSilhouette(sctx,tpl,look,styling.hair,true);
       sctx.save();
       if (look.flipX) {
         sctx.translate(CW, 0);
@@ -1479,16 +1571,20 @@
       }
       sctx.drawImage(figCan, 0, 0);
       sctx.restore();
+      drawHairSilhouette(sctx,tpl,look,styling.hair,false);
       drawRealisticAccessories(sctx, adornedLook, tpl.anchors, char);
       drawHairAdornment(sctx, look, tpl.anchors, styling.hair);
       drawMoodAndSealOverlay(sctx, char, mood, tpl.anchors, look, true);
 
-      const cropSize = 236;
-      const sx = Math.max(0, Math.min(CW - cropSize, Math.round(CW / 2 - cropSize / 2)));
-      const sy = 43;
+      // Use the same centered square from the normalized 360x480 across presets and templates.
+      // To show garment construction rather than face alone, retain the shoulders and upper chest.
+      const cropSize = 344;
+      const sx = Math.round((CW-cropSize)/2);
+      const sy = 34;
       mctx.drawImage(stageCan, sx, sy, cropSize, cropSize, 0, 0, 200, 200);
     } else {
       drawStudioBackdrop(mctx, char, mood);
+      drawHairSilhouette(mctx,tpl,look,styling.hair,true);
       mctx.save();
       if (look.flipX) {
         mctx.translate(CW, 0);
@@ -1496,6 +1592,7 @@
       }
       mctx.drawImage(figCan, 0, 0);
       mctx.restore();
+      drawHairSilhouette(mctx,tpl,look,styling.hair,false);
       drawRealisticAccessories(mctx, adornedLook, tpl.anchors, char);
       drawHairAdornment(mctx, look, tpl.anchors, styling.hair);
       drawMoodAndSealOverlay(mctx, char, mood, tpl.anchors, look, false);

@@ -12,7 +12,7 @@
   const pair=c=>`<div class="relationship-pair">
     ${ui.renderRelationshipPerson(c.owner,'发起方',{id:c.id,role:'owner'})}
     <span class="relationship-arrow" aria-hidden="true">↔</span>
-    ${ui.renderRelationshipPerson(c.row.person,'第三者',{id:c.id,role:'third'})}
+    ${ui.renderRelationshipPerson(c.row.person,`${c.owner.name}的第三者`,{id:c.id,role:'third'})}
   </div>`;
   const menu=(name,action,id)=>`<button type="button" class="btn-subtle" data-office-act="${action}" ${id?'id="'+id+'"':''}>${name}</button>`;
 
@@ -138,7 +138,8 @@
     this.openModal(`
       <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
       ${pair(c)}
-      <p class="item-desc">${safe(caseState(c,h))}</p>
+      <p class="county-plan"><strong>${safe(third.name)}是${safe(c.owner.name)}的第三者</strong> · ${safe(caseState(c,h))}</p>
+      ${c.family&&row.state==='open'?'<button type="button" class="btn-subtle" id="officeFamilyOptions">子女计划与三人活动</button>':''}
       ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':'已知情，可分别询问。'}</p>`:''}
       <p class="item-desc">本时段剩余谈话 ${Math.max(0,eng.state.talkPoints||0)} 次。谈话和建议每天各有次数限制，不会代替当事人决定。</p>
       ${feedback?`<p class="county-plan" id="officeFeedback" role="status">${safe(feedback)}</p>`:''}
@@ -169,6 +170,7 @@
       </section>
       ${h.deskNotes(c).length?`<details class="sb-section"><summary>最近谈话纪要</summary><ul class="relationship-notes">${h.deskNotes(c).map(x=>`<li>${safe(x.date)} · ${safe(x.text)}</li>`).join('')}</ul></details>`:''}
       <button type="button" class="btn-primary" id="officeClose">返回台账</button>`);
+    document.getElementById('officeFamilyOptions')?.addEventListener('click',()=>this.openOutsideCase(c.family.id,id));
     bindProfiles(document.getElementById('modalSheet'),true,feedback);
     document.getElementById('officeClose').addEventListener('click',()=>this.closeModal());
     document.querySelectorAll('[data-office-act]').forEach(btn=>btn.addEventListener('click',()=>{
