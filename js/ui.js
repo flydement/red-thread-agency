@@ -4060,9 +4060,9 @@
           <select id="profileSpouseIntimacyPreference">${Object.entries(states).map(([value,label])=>`<option value="${value}" ${own.preference===value?'selected':''}>${label}</option>`).join('')}</select>
           ${own.blocked?'<p class="item-desc">本人私密档案已有明确拒绝，不能从这里覆盖。</p>':''}
           <p class="item-desc">要修改对方的意愿，可点对方头像，进入对方自己的资料。</p>
-          ${v.canConflict?`<div class="spouse-intimacy-actions"><button type="button" class="btn-danger-subtle" id="profileSpouseIntimacyConflict">
-            <strong>以「夫妻义务」为由施压</strong><small>满意度 −12、好感度 −8；有 30% 离婚风险。不会发生恩爱。</small>
-          </button></div>`:''}
+          <div class="spouse-intimacy-actions"><button type="button" class="btn-danger-subtle" id="profileSpouseIntimacyConflict">
+            <strong>以「夫妻义务」为由施压</strong><small>即使关系良好也会引发争吵。满意度 −12、好感度 −8，有 30% 离婚风险；不改变意愿，也不计恩爱次数。</small>
+          </button></div>
           <p class="item-desc" id="profileSpouseIntimacyFeedback" role="status">${e(opts.spouseIntimacyFeedback||v.reason||(v.canAct?'双方目前都愿意，可选择一项。':'有一方目前不愿意，不会进行恩爱。'))}</p>
           ${v.canAct?`<fieldset class="spouse-intimacy-risk"><legend>只用于冒险恩爱的生育确认（选填）</legend>
             ${v.decisions.map(d=>`<label><input type="checkbox" data-intimacy-pregnancy="${e(d.person.id)}"> ${e(d.person.name)}同意生育风险</label>`).join('')}</fieldset>`:''}

@@ -37,8 +37,7 @@
       return {person:p,preference,ready,blocked:p.privateDailyIntimacyPreference===false};
     });
     return {m,member,partner,decisions,reason,satisfaction,compatibility,affection,
-      pairCount:count(m.spouseIntimacyCount),canAct:!reason&&decisions.every(d=>d.ready),
-      canConflict:!reason&&decisions.some(d=>d.person===member&&d.ready)&&decisions.some(d=>d.person===partner&&!d.ready)};
+      pairCount:count(m.spouseIntimacyCount),canAct:!reason&&decisions.every(d=>d.ready)};
   }
   function prefer(eng,mid,id,value){
     const ctx=view(eng,mid,id);
@@ -84,17 +83,17 @@
   }
   function conflict(eng,mid,id,rng=Math.random){
     const ctx=view(eng,mid,id);
-    if(!ctx?.canConflict)return {ok:false,msg:'只有本人愿意、对方不愿意时，才可选择这个冲突事件。'};
+    if(!ctx)return {ok:false,msg:'这项冲突事件只适用于当前成年夫妻。'};
     ctx.m.satisfaction=clamp(ctx.satisfaction-12);
     ctx.m.intimacyAffection=clamp(ctx.affection-8);
     delete ctx.m.spouseIntimacyProgress;
-    eng.addEventLog('婚姻边界冲突',`${ctx.partner.name}不愿意后，${ctx.member.name}仍施压，双方发生争执。`,'crisis');
+    eng.addEventLog('婚姻边界冲突',`${ctx.member.name}以「夫妻义务」为由向${ctx.partner.name}施压，双方发生争执。`,'crisis');
     if(rng()<.3){
       const out=eng.adviseDivorce(mid);
       if(out.ok)return {ok:true,divorced:true,msg:'边界冲突导致双方立即离婚。没有发生恩爱，未记次。'};
     }
     eng.saveGame();
-    return {ok:true,msg:'拒绝后仍继续施压，爆发争执，满意度与好感度下降。没有发生恩爱，未记次。'};
+    return {ok:true,msg:'以「夫妻义务」为由施压，双方发生争执，满意度与好感度下降。没有发生恩爱，未记次。'};
   }
   function settle(eng){
     const day=eng.state.day;
