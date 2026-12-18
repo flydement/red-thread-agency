@@ -3798,7 +3798,7 @@
       const canStyleOutside=Boolean(opts.outsideStyle&&window.HouseholdRelations.portraitTarget(window.GameEngine,opts.outsideStyle)?.id===ch.id);
       const selfPlanCase=canStyleOutside?window.HouseholdRelations.profileOutsideCases(window.GameEngine,ch.id)
         .find(c=>c.id===opts.outsideStyle.rowId&&c.row.person.id===ch.id&&c.family&&c.row.state==='open'&&!c.row.pendingNewPartner):null;
-      const canStyle = isRegisteredMember || Boolean(marriedRec || datingRec || friendRec) || canStyleOutside;
+      const canEditProfile = isRegisteredMember || Boolean(marriedRec || datingRec || friendRec) || canStyleOutside;
       const personalityChoices=Object.entries(cfg.MAIN_TRAITS||{}).filter(([,trait])=>!trait.adultOnly||ch.age>=18);
       const renderWardrobeInput = (key, label) => `
         <label class="portrait-clothes-field">
@@ -3864,7 +3864,7 @@
               </div>
             ` : ''}
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px;">
-              ${canStyleOutside?`<button type="button" class="btn-subtle" id="profileJumpAttributes">修改属性</button>`:''}
+              ${canEditProfile?`<button type="button" class="btn-subtle" id="profileJumpAttributes" aria-controls="profileAttributeEditor">修改属性</button>`:''}
               ${tags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(45,120,90,0.11);color:var(--accent-jade);">${t}</span>`).join('')}
               <button type="button" class="btn-subtle" id="btnProfileToggleNoEx" style="font-size:11px;padding:2px 8px;">${ch.preferNoEx ? '🚫 介意有前任：已开' : '○ 介意有前任：未开'}</button>
               ${!ch.isForeign ? `<button type="button" class="btn-subtle" id="btnProfileTogglePreferIntl" style="font-size:11px;padding:2px 8px;">${ch.preferIntl ? '🌍 偏好跨国恋：已开' : '○ 偏好跨国恋：未开'}</button>` : ''}
@@ -3917,7 +3917,7 @@
             </button></li>`).join('')}</ul>`:'<p class="item-desc">暂无配偶、交往对象或已登记的朋友。</p>'}
         </section>
 
-        ${canStyle ? `
+        ${canEditProfile ? `
           <details class="portrait-clothes" id="portraitCloset">
             <summary>立绘衣橱 <span>六项装扮独立预览，不改角色属性</span></summary>
             <div class="portrait-clothes-grid">
@@ -4089,7 +4089,7 @@
           </div>
         ` : ''}
 
-        ${(isRegisteredMember || (isMarried && marriedRec) || canStyleOutside) ? (() => {
+        ${canEditProfile ? (() => {
           const allProps = cfg.SHOP_PROPS || [];
           const rawCareers = (window.GameEngine.getAllSwitchableCareers ? window.GameEngine.getAllSwitchableCareers() : (cfg.CAREER_REFERRAL_LIST || []));
           const careerList = rawCareers.filter(c => c.job !== ch.job && (ch.age || 0) >= (c.minAge || 18));
