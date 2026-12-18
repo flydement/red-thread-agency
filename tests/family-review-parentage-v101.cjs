@@ -49,6 +49,7 @@ const {chromium}=require('playwright');
    },seed),true);
    await p.evaluate(mid=>{
     const m=GameEngine.state.marriages.find(x=>x.id===mid);
+    m.children[0].custodianId=m.female.id;
     GameUI.openCharacterProfileModal(m.female,{isMarried:true,marriageId:mid,role:'female'});
    },seed.mid);
    await sheet.locator('#profileOpenParentage').click();

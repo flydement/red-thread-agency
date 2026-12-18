@@ -4039,7 +4039,8 @@
       const parentLinks=window.MonasticKin.maskParents(window.GameEngine,window.FamilyLife.parents(window.GameEngine,ch.id,opts.privateFamilyViewer));
       const wards=window.ChildCustody.forCaregiver(window.GameEngine,ch.id);
       const wardKeys=new Set(wards.map(row=>row.key));
-      const listedChildren=window.FamilyLife.forParent(window.GameEngine,ch.id).filter(row=>!wardKeys.has(row.key));
+      const parentageRecords=window.FamilyLife.forParent(window.GameEngine,ch.id);
+      const listedChildren=parentageRecords.filter(row=>!wardKeys.has(row.key));
       const pregnancy=window.FamilyLife.pregnancyInfo(window.GameEngine,ch,{includeAnonymous:window.HouseholdRelations.adults(window.GameEngine)});
       const isRegisteredMember = s.members.some(m => m.id === ch.id);
       const isMarried = Boolean(opts.isMarried);
@@ -4339,8 +4340,8 @@
           ${pregnancy?`<p class="item-desc">孕期 · 生父：${pregnancy.anonymous?'未知（匿名）':this.escapeAttr(pregnancy.father?.name||'旧档未登记')}</p>`:''}
           ${spousePregnancy?.active?`<p class="item-desc">夫妻孕期 · 生父：${this.escapeAttr(spousePregnancy.father?.name||'旧档未登记')}</p>`:''}
           ${householdPregnancy?`<p class="item-desc">孕期 · 生父：${this.escapeAttr(window.MonasticKin.parentText(window.GameEngine,householdPregnancy.fatherId,householdPregnancy.fatherName||'旧档未登记'))}</p>`:''}
-          ${listedChildren.map(({key,child,parents})=>`<p class="item-desc"><strong>${this.escapeAttr(child.nickname||'子女')}</strong> · ${parents.length?parents.map(p=>this.escapeAttr(window.MonasticKin.parentText(window.GameEngine,p.id,p.name))).join('、'):'亲生父母未登记'}${child.fatherUnknown?' · 生父：未知':''} <button class="btn-subtle btn-xs" type="button" data-profile-child-life="${this.escapeAttr(key)}">查看档案</button></p>`).join('')}
-          ${!pregnancy&&!spousePregnancy?.active&&!householdPregnancy&&!listedChildren.length?'<p class="item-desc">目前没有可显示的孕期或已出生子女记录。</p>':''}
+          ${parentageRecords.map(({key,child,parents})=>`<p class="item-desc"><strong>${this.escapeAttr(child.nickname||'子女')}</strong> · ${parents.length?parents.map(p=>this.escapeAttr(window.MonasticKin.parentText(window.GameEngine,p.id,p.name))).join('、'):'亲生父母未登记'}${child.fatherUnknown?' · 生父：未知':''} <button class="btn-subtle btn-xs" type="button" data-profile-child-life="${this.escapeAttr(key)}">查看档案</button></p>`).join('')}
+          ${!pregnancy&&!spousePregnancy?.active&&!householdPregnancy&&!parentageRecords.length?'<p class="item-desc">目前没有可显示的孕期或已出生子女记录。</p>':''}
           ${wifeDisclosures.length?'<button type="button" class="btn-subtle" data-profile-parentage-jump="profileWifeDisclosure">去主动告知</button>':husbandKnowledge.length?'<button type="button" class="btn-subtle" data-profile-parentage-jump="profileHusbandKnowledge">查看丈夫知情状态</button>':'<p class="item-desc">「主动告知」与「丈夫知情」只在婚内已有生父明确、且不是现任丈夫的子女时出现。匿名或无记录的旧档不能据此判断非亲生。</p>'}
         </details>
         ${wifeDisclosures.length?`<details id="profileWifeDisclosure" class="profile-fold" ${opts.keepWifeDisclosure?'open':''}>
