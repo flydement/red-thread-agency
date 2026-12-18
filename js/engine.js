@@ -1539,19 +1539,21 @@
           this.unlockAchievement('warm_melon', '把强扭的瓜捂甜了', '通过婚后关怀将一对勉强成婚的夫妻捂热为真感情');
         }
 
-        const lowCompatDivorce = m.satisfaction > 0
-          && (m.monthsMarried || 0) >= 2
-          && risk.monthlyDivorceChance > 0
-          && Math.random() < risk.monthlyDivorceChance;
+        const baseDivorce=(m.monthsMarried||0)>=2?risk.monthlyDivorceChance:0;
+        const parentageDivorceChance=window.FamilyLife.parentageRisk?.(this,m)?.chance||0;
+        const divorceRoll=(m.satisfaction>0&&baseDivorce+parentageDivorceChance>0)?Math.random():1;
+        const lowCompatDivorce=divorceRoll<baseDivorce;
+        const parentageDivorce=!lowCompatDivorce&&divorceRoll<baseDivorce+parentageDivorceChance;
 
-        if (m.satisfaction <= 0 || lowCompatDivorce) {
-          // 触发离婚归来！
+        if (m.satisfaction <= 0 || lowCompatDivorce || parentageDivorce) {
           if (lowCompatDivorce) {
             this.addEventLog('低契合婚变', `${m.male.name} 与 ${m.female.name} 因长期契合度偏低（${m.compatibility}/100）难以磨合，主动提出离婚`, 'affair');
             this.addHandbook('低契合婚变', `${m.male.name}与${m.female.name}虽偶有缓和，但长期契合度仅 ${m.compatibility}/100，最终还是因三观与生活步调难合找上门闹离婚。`);
+          }else if(parentageDivorce){
+            this.addEventLog('告知后婚变','一户夫妻在亲子事实告知后关系破裂，既有亲子登记与照护记录保持不变。','crisis');
           }
           s.marriages.splice(i, 1);
-          this.handleDivorceReturn(m);
+          this.handleDivorceReturn(m,parentageDivorce?{skipSecretPromotion:true,reason:'亲子告知后婚变'}:undefined);
         } else {
           if (m.satisfaction <= 26 && !m.warned) {
             m.warned = true;

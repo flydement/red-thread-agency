@@ -62,6 +62,36 @@ const assert=require('node:assert/strict');
     const e=GameEngine,m=e.state.marriages.find(r=>r.id===mid);
     return FamilyLife.husbandKnowledge(e,m,spouse).find(r=>r.child.id===child).known;
    },{mid:data.mid,spouse:seed.spouse,child:data.child}),false);
+   await p.evaluate(({mid,mother})=>{
+    const e=GameEngine,m=e.state.marriages.find(r=>r.id===mid);
+    m.satisfaction=90;m.compatibility=99;e.state.money=12000;
+    Object.assign(m.male,{isForeign:false});Object.assign(m.female,{isForeign:false});
+    GameUI.openCharacterProfileModal(m.female,{isMarried:true,marriageId:mid,role:'female'});
+   },{mid:data.mid,mother:seed.mid});
+   const disclosure=p.locator('#profileWifeDisclosure');
+   await disclosure.locator('summary').click();
+   await disclosure.locator('[data-wife-disclose="'+data.child+'"]').click();
+   assert.match(await disclosure.innerText(),/5%/);
+   assert.equal(await p.evaluate(id=>GameEngine.state.marriages.some(m=>m.id===id),data.mid),true);
+   await p.evaluate(()=>{window.oldRT100Random=Math.random;Math.random=()=>0;});
+   await disclosure.locator('#profileParentageApology').click();
+   await p.evaluate(()=>{Math.random=window.oldRT100Random;});
+   assert.match(await disclosure.locator('[role=status]').innerText(),/接受道歉/);
+   assert.match(await disclosure.innerText(),/2%/);
+   assert.equal(await disclosure.locator('#profileParentageApology').isDisabled(),true);
+   const details=await p.evaluate(({mid,mother,child})=>{
+    const e=GameEngine,m=e.state.marriages.find(r=>r.id===mid),h=FamilyLife;
+    const balance=e.state.money,extra=h.parentageRisk(e,m).chance;
+    const repeat=h.parentageDisclosureAction(e,mid,mother,'apology',child,()=>0);
+    const before=e.state.day;e.state.day+=30;
+    const expired=h.parentageRisk(e,m).chance;e.state.day=before;
+    const rnd=Math.random;Math.random=()=>0;
+    try{e.settleMonthly();}finally{Math.random=rnd;}
+    return {balance,extra,repeat:repeat.ok,expired,after:e.state.money,divorced:!e.state.marriages.some(x=>x.id===mid),
+      record:h.forParent(e,mother).find(r=>r.key===child)?.parents?.[1]?.id};
+   },{mid:data.mid,mother:seed.mid,child:data.child});
+   assert.equal(details.balance,2000);assert.ok(Math.abs(details.extra-.02)<1e-9);assert.equal(details.repeat,false);
+   assert.equal(details.expired,0);assert.equal(details.divorced,true);assert.equal(details.record,seed.father.id);
    assert.deepEqual(errs,[]);await p.close();
    console.log('PASS',width,height,'premarital father from creation retained after marriage, birth, care event, and reload');
   }

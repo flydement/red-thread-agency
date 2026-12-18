@@ -4041,6 +4041,12 @@
       }
       const spousePregnancy=window.SpousePregnancy.status(window.GameEngine,marriedRec,ch.id);
       const husbandKnowledge=window.FamilyLife.husbandKnowledge(window.GameEngine,marriedRec,ch.id);
+      const parentageHusband=[marriedRec?.male,marriedRec?.female].find(p=>p?.gender==='M');
+      const parentageAsWife=Boolean(ch.gender==='F'&&parentageHusband?.id);
+      const wifeDisclosures=parentageAsWife?window.FamilyLife.husbandKnowledge(window.GameEngine,marriedRec,parentageHusband.id):[];
+      const parentageRisk=window.FamilyLife.parentageRisk(window.GameEngine,marriedRec);
+      const formatParentageRisk=chance=>`${Math.round(chance*1000)/10}%`;
+
       const householdPregnancy=ch.gender==='F'&&!pregnancy&&!spousePregnancy?.active?
         (window.HouseholdRelations.pregnanciesForPerson?.(window.GameEngine,ch.id)||[]).find(info=>info.motherId===ch.id):null;
       const privateHistory=window.PrivateHistory;
@@ -4309,6 +4315,14 @@
         ${wards.length?`<details class="profile-info-fold county-plan profile-fold" id="profileCustody"><summary>跟随照护 · ${wards.length} 位</summary>
           ${wards.map(({key,child})=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(key)}">${this.escapeAttr(child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,child))}</button>`).join('')}
         </details>`:''}
+        ${wifeDisclosures.length?`<details id="profileWifeDisclosure" class="profile-fold" ${opts.keepWifeDisclosure?'open':''}>
+          <summary>亲子事实 · 主动告知</summary>
+          <p class="item-desc">只处理有明确记录的子女。告知不会改写亲生父母。</p>
+          <div class="county-choices">${wifeDisclosures.map(({child,known})=>`<button class="btn-subtle" type="button" data-wife-disclose="${this.escapeAttr(child.id)}" ${known?'disabled':''}>${this.escapeAttr(child.nickname||'子女')} · ${known?'已告知':'主动告知丈夫'}</button>`).join('')}</div>
+          <p class="item-desc">${parentageRisk.active?`距告知风险期结束 ${parentageRisk.remaining} 天。月结额外离婚概率 ${formatParentageRisk(parentageRisk.chance)}，随满意度变化。`:'当前没有告知引起的额外离婚风险。'}</p>
+          <button type="button" class="btn-subtle" id="profileParentageApology" ${!parentageRisk.active||parentageRisk.attempted?'disabled':''}>${parentageRisk.attempted?(parentageRisk.forgiven?'对方已原谅':'本次已请求'):'请求原谅 · ¥10,000'}</button>
+          <p class="item-desc" id="profileWifeDisclosureFeedback" role="status">${this.escapeAttr(opts.parentageFeedback||'请求不保证对方接受，每次告知风波最多一次。')}</p>
+        </details>`:''}
         ${husbandKnowledge.length?`<details id="profileHusbandKnowledge" class="profile-fold">
           <summary>非亲生子女 · 知情状态</summary>
           <p class="item-desc">仅列生父已核实、且不为当前丈夫的子女。调整知情状态，不修改亲生父母。</p>
@@ -4317,6 +4331,7 @@
             <select data-husband-knowledge="${this.escapeAttr(child.id)}"><option value="no" ${known?'':'selected'}>未告知</option><option value="yes" ${known?'selected':''}>已告知</option></select>
           </label>`).join('')}
           <p class="item-desc" id="profileHusbandKnowledgeFeedback" role="status"></p>
+          ${parentageRisk.active?`<p class="item-desc">告知后 ${parentageRisk.remaining} 天内，月结额外离婚概率 ${formatParentageRisk(parentageRisk.chance)}。</p>`:''}
         </details>`:''}
         ${parentLinks.length?`<section class="county-plan" id="profileParentLinks"><h3>亲生父母</h3>
           ${parentLinks.map(parent=>parent.clickable&&this.resolveLinkedProfile(parent.id,opts.privateFamilyViewer)?
@@ -4782,6 +4797,13 @@
         }
       };
 
+      const disclose=(choice,id)=>{
+        const out=window.FamilyLife.parentageDisclosureAction(window.GameEngine,marriedRec.id,ch.id,choice,id);
+        if(out.ok){this.renderAll();reopenProfile({parentageFeedback:out.msg,keepWifeDisclosure:true});}
+        else document.getElementById('profileWifeDisclosureFeedback').textContent=out.msg;
+      };
+      document.querySelectorAll('[data-wife-disclose]').forEach(btn=>btn.addEventListener('click',()=>disclose('tell',btn.dataset.wifeDisclose)));
+      document.getElementById('profileParentageApology')?.addEventListener('click',()=>disclose('apology'));
       document.querySelectorAll('[data-husband-knowledge]').forEach(select=>select.addEventListener('change',()=>{
         const out=window.FamilyLife.setHusbandKnowledge(window.GameEngine,marriedRec.id,ch.id,select.dataset.husbandKnowledge,select.value==='yes');
         document.getElementById('profileHusbandKnowledgeFeedback').textContent=out.msg;

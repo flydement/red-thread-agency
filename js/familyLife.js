@@ -26,10 +26,50 @@
     const row=husbandKnowledge(eng,m,id).find(r=>r.child.id===childId);
     if(!row||typeof known!=='boolean')return {ok:false,msg:'只有可核实非亲生的在场子女可以记录丈夫是否知情。'};
     const ids=new Set(Array.isArray(row.child.parentageKnownToIds)?row.child.parentageKnownToIds:[]);
-    if(known)ids.add(id);else ids.delete(id);
+    if(known){
+      ids.add(id);
+      const seen=new Set(Array.isArray(m.parentageDisclosedChildIds)?m.parentageDisclosedChildIds:[]);
+      if(!seen.has(childId)){
+        seen.add(childId);
+        m.parentageDisclosedChildIds=[...seen];
+        if(!parentageRisk(eng,m).active)m.parentageDisclosure={husbandId:id,day:eng.state.day,attempted:false,forgiven:false};
+      }
+    }else ids.delete(id);
     row.child.parentageKnownToIds=[...ids];
     if(save)eng.saveGame();
     return {ok:true,msg:known?'已标记丈夫知情，生父记录未改变。':'已标记丈夫未被告知，生父记录未改变。'};
+  }
+  function parentageRisk(eng,m){
+    const record=m?.parentageDisclosure,day=eng.state.day;
+    const inactive={active:false,chance:0,remaining:0,attempted:false,forgiven:false};
+    if(!Number.isSafeInteger(record?.day)||record.day>day||day-record.day>=30||
+      !husbandKnowledge(eng,m,record.husbandId).some(row=>row.known))return inactive;
+    const sat=Number.isFinite(m.satisfaction)?m.satisfaction:60;
+    const base=sat>=80?.05:sat>=55?.10:.18;
+    return {active:true,chance:record.forgiven?base*.4:base,remaining:30-(day-record.day),
+      attempted:record.attempted===true,forgiven:record.forgiven===true};
+  }
+  function parentageDisclosureAction(eng,mid,actorId,choice,childId,rng=Math.random){
+    const m=(eng.state.marriages||[]).find(row=>row?.id===mid);
+    const wife=[m?.male,m?.female].find(p=>p?.id===actorId&&p.gender==='F'&&Number.isFinite(p.age)&&p.age>=18);
+    const husband=[m?.male,m?.female].find(p=>p?.gender==='M');
+    if(!wife||!husband||eng.isMarriageArchived(m)||window.MonasticLife?.isUnavailable?.(eng,actorId))
+      return {ok:false,msg:'只能以当前妻子身份处理这件事。'};
+    if(choice==='tell')return setHusbandKnowledge(eng,mid,husband.id,childId,true);
+    const risk=parentageRisk(eng,m);
+    if(choice!=='apology'||!risk.active||risk.attempted)
+      return {ok:false,msg:'当前没有可处理的告知事件，未扣费。'};
+    if(!(Number.isFinite(eng.state.money)&&eng.state.money>=10000))return {ok:false,msg:'余额不足 ¥10,000，未扣费。'};
+    const chance=Math.min(.9,Math.max(.2,.2+(Number(m.satisfaction)||0)/130));
+    const ok=rng()<chance;
+    m.parentageDisclosure.attempted=true;
+    m.parentageDisclosure.forgiven=ok;
+    eng.state.money-=10000;
+    const stats=eng.state.stats ||= {};
+    stats.totalExpense=(Number(stats.totalExpense)||0)+10000;
+    eng.saveGame();
+    return {ok:true,forgiven:ok,msg:ok?'已支付 ¥10,000。对方接受道歉，本次额外离婚风险降至原来的 40%。':
+      '已支付 ¥10,000。对方暂未原谅，本次额外离婚风险不变。'};
   }
   function householdSources(m){
     const children=m?.children;
@@ -356,5 +396,5 @@
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }
   const status=(eng,row)=>row?{grown:byKey(eng,row.key),adult:age(eng,row.child)>=216,staying:row.child.familyLifeDecision==='stay'}:null;
-  window.FamilyLife={confirmedNonBiologicalChildren,husbandKnowledge,setHusbandKnowledge,roster,birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,pregnancyOccupied,reservedChildren,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
+  window.FamilyLife={confirmedNonBiologicalChildren,husbandKnowledge,setHusbandKnowledge,parentageRisk,parentageDisclosureAction,roster,birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,pregnancyOccupied,reservedChildren,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
 })();
