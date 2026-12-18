@@ -147,7 +147,7 @@
       <section class="relationship-controls">
         <h3>单独对话</h3>
         <div class="relationship-filters">
-          <label>和谁谈<select id="officePerson">${h.deskChoices(c).map(([role,p])=>`<option value="${role}">${safe(p.name)}</option>`).join('')}</select></label>
+          <label>和谁谈<select id="officePerson">${h.deskChoices(c).map(([role,p])=>`<option value="${role}">${safe(ui.personOptionLabel(p))}</option>`).join('')}</select></label>
           <label>主题<select id="officeTone"><option value="listen">先听对方怎么想</option><option value="boundaries">聊清楚边界与责任</option></select></label>
         </div>
         ${menu('单独谈话','talk','officeTalk')}
@@ -171,7 +171,7 @@
         <h3>维系第三者间关系</h3>
         <p class="item-desc">协调联系时间和边界。两人都愿意才建立约定，不通知原配。</p>
         ${peers.length?`<label class="relationship-peer">协调对象<select id="officePeer">${peers.map(peer=>
-          `<option value="${safe(peer.id)}">${safe(peer.row.person.name)} · ${safe(peer.owner.name)} · 协调度 ${Number(row.desk?.peers?.[peer.id]?.score)||0}/100</option>`).join('')}</select></label>
+          `<option value="${safe(peer.id)}">${safe(ui.personOptionLabel(peer.row.person))} · ${safe(ui.personOptionLabel(peer.owner))} · 协调度 ${Number(row.desk?.peers?.[peer.id]?.score)||0}/100</option>`).join('')}</select></label>
           ${menu('协调两人','maintain','officeMaintain')}`:'<p class="item-desc">同一发起方或家庭里目前没有第二位可协调的第三方。</p>'}
       </section>
       ${h.deskNotes(c).length?`<details class="sb-section"><summary>最近谈话纪要</summary><ul class="relationship-notes">${h.deskNotes(c).map(x=>`<li>${safe(x.date)} · ${safe(x.text)}</li>`).join('')}</ul></details>`:''}

@@ -74,6 +74,11 @@
         .replace(/>/g, '&gt;');
     },
 
+    personOptionLabel(person) {
+      const gender = person.gender === 'M' ? '男' : person.gender === 'F' ? '女' : '性别未登记';
+      return `${person.name}（${gender}）`;
+    },
+
     init(world) {
       this.world = world;
       this.loadTodoUiPrefs();
@@ -1183,7 +1188,7 @@
           <div class="polaroid-card">
             <div class="pin-nail"></div>
             <select class="polaroid-select" id="${isMale ? 'selectMalePin' : 'selectFemalePin'}" aria-label="${isMale ? '选择男方会员' : '选择女方会员'}">
-              ${list.map(p => `<option value="${p.id}" ${p.id === person.id ? 'selected' : ''}>${p.starred ? '★ ' : ''}${p.name} (${p.age}岁·${p.job})</option>`).join('')}
+              ${list.map(p => `<option value="${p.id}" ${p.id === person.id ? 'selected' : ''}>${p.starred ? '★ ' : ''}${this.escapeAttr(this.personOptionLabel(p))} (${this.escapeAttr(p.age)}岁·${this.escapeAttr(p.job)})</option>`).join('')}
             </select>
             <div class="polaroid-art clickable-avatar" data-profile-id="${person.id}" title="点击头像查看完整资料与使用道具">
               ${window.PortraitEngine.renderPortraitSVG(person, { mood: view.mood, ignoreDivorce: true })}
@@ -1868,7 +1873,7 @@
         <h2 class="section-heading">偷偷邀请第三方</h2>
         <p class="encounter-speech">由一位配偶向名册中的成年单身会员发出邀请。普通邀请需本人同意，强扭则记为受压关系。配偶事前不知情，曝光后可能离婚并留下经历。</p>
         <div class="outside-options">
-          <label>邀请方<select id="secretLead" ${fixedLead?'disabled':''}>${['male','female'].map(role=>`<option value="${role}" ${role===fixedLead?'selected':''}>${this.escapeAttr(m[role].name)}</option>`).join('')}</select></label>
+          <label>邀请方<select id="secretLead" ${fixedLead?'disabled':''}>${['male','female'].map(role=>`<option value="${role}" ${role===fixedLead?'selected':''}>${this.escapeAttr(this.personOptionLabel(m[role]))}</option>`).join('')}</select></label>
           <label>邀请模式<select id="secretMode"><option value="match">匹配引荐 · 较易成功</option><option value="direct">直接邀请 · 高服务费</option><option value="force">强扭 · 受压关系</option></select></label>
           <div class="secret-same-sex-row" id="secretSameSexRow" hidden>
             <label for="secretSameSex"><input id="secretSameSex" type="checkbox" aria-describedby="secretSameSexHelp"> 强扭时可选同性</label>
@@ -1913,7 +1918,7 @@
         const ordered=mode.value==='match'?candidates:[...candidates].sort((a,b)=>a.person.name.localeCompare(b.person.name,'zh'));
         candidate.replaceChildren(...ordered.map(x=>{
           const p=x.person;
-          return new Option(`${p.name} · ${p.age}岁 · ${p.job||'未登记'}${mode.value==='match'?' · 匹配 '+x.score:mode.value==='force'&&p.gender===m[lead.value].gender?' · 同性':''}`,p.id);
+          return new Option(`${this.personOptionLabel(p)} · ${p.age}岁 · ${p.job||'未登记'}${mode.value==='match'?' · 匹配 '+x.score:mode.value==='force'&&p.gender===m[lead.value].gender?' · 同性':''}`,p.id);
         }));
         if(ordered.some(x=>x.person.id===prev))candidate.value=prev;
         field('secretRoster').hidden=!h.privateInvites(eng,mid,lead.value).length;
@@ -1992,7 +1997,7 @@
         <h2 class="section-heading">公开邀请 · 开放关系</h2>
         <p class="encounter-speech">直接发出邀请，不需要先进入隐藏关系。夫妻双方与受邀者都愿意，才会在家庭面板增加一位成员；有人拒绝就不加入。</p>
         <div class="outside-options">
-          <label>发出邀请的一方<select id="outsideInviteLead"><option value="male">${this.escapeAttr(m.male.name)}</option><option value="female">${this.escapeAttr(m.female.name)}</option></select></label>
+          <label>发出邀请的一方<select id="outsideInviteLead"><option value="male">${this.escapeAttr(this.personOptionLabel(m.male))}</option><option value="female">${this.escapeAttr(this.personOptionLabel(m.female))}</option></select></label>
           <label>受邀者<select id="outsideInviteGender"><option value="F">女性</option><option value="M">男性</option></select></label>
         </div>
         <p class="item-desc">最多 5 人：夫妻 2 人、第三方最多 3 人。关系安排不变更婚姻登记。</p>
@@ -4926,6 +4931,7 @@
       const hs=this.sandboxHouseholdDraft ||= {id:'',lead:'male',gender:'F',mode:'all'};
       if(!households.some(m=>m.id===hs.id))hs.id=households[0]?.id||'';
       const onTest=households.find(m=>m.id===hs.id);
+      const testFamily=onTest&&engine.state.marriages.find(m=>m.id===onTest.id);
       const info=engine.sandboxSaveInfo();
       const sb = Object.assign(window.GameEngine.getDefaultSandboxSpawn(), window.GameEngine.state.sandboxSpawn || {});
       const jobs = window.GameEngine.getAllJobOptions();
@@ -4965,7 +4971,7 @@
           <p class="item-desc">先开启上面的成人剧情。公开邀请会直接显示；隐藏关系须曝光后才出现在家庭面板。每户最多 3 位第三方。</p>
           <div class="outside-options">
             <label>测试家庭<select id="outsideTestMarriage" ${households.length?'':'disabled'}>${households.length?households.map(m=>`<option value="${this.escapeAttr(m.id)}" ${hs.id===m.id?'selected':''}>${this.escapeAttr(m.names)} · ${m.slots}/3</option>`).join(''):'<option>暂无已婚家庭</option>'}</select></label>
-            <label>关联一方<select id="outsideTestLead"><option value="male" ${hs.lead==='male'?'selected':''}>${this.escapeAttr(onTest?.male||'第一位伴侣')}</option><option value="female" ${hs.lead==='female'?'selected':''}>${this.escapeAttr(onTest?.female||'第二位伴侣')}</option></select></label>
+            <label>关联一方<select id="outsideTestLead"><option value="male" ${hs.lead==='male'?'selected':''}>${this.escapeAttr(testFamily?.male ? this.personOptionLabel(testFamily.male) : '第一位伴侣')}</option><option value="female" ${hs.lead==='female'?'selected':''}>${this.escapeAttr(testFamily?.female ? this.personOptionLabel(testFamily.female) : '第二位伴侣')}</option></select></label>
             <label>第三方性别<select id="outsideTestGender"><option value="F" ${hs.gender==='F'?'selected':''}>女性</option><option value="M" ${hs.gender==='M'?'selected':''}>男性</option></select></label>
             <label>意愿剧本<select id="outsideTestMode"><option value="all" ${hs.mode==='all'?'selected':''}>三方都愿意</option><option value="partner_no" ${hs.mode==='partner_no'?'selected':''}>伴侣拒绝</option><option value="third_no" ${hs.mode==='third_no'?'selected':''}>第三方拒绝</option></select></label>
           </div>
