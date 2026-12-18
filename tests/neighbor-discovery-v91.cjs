@@ -72,3 +72,20 @@ const review=(eng,roll)=>{eng.state.day=eng.state.neighborAffairs[0].nextReviewD
   assert.equal(unrelated.satisfaction,65);
 }
 console.log('v91 Neighbor Discovery: neutral Safe/legacy stats, bounded exact-partner risk, one-time existing consequences and save persistence PASS');
+
+{
+  const {eng,entry}=fixture();
+  assert.equal(n.voluntaryExposureOptions(eng,entry.id).originalMarriages,2);
+  assert.equal(n.voluntaryExposureOptions(eng,entry.id).people.length,2);
+  assert.equal(n.voluntaryExpose(eng,entry.id,'w',{confirmed:true}).ok,false);
+  assert.equal(n.voluntaryExpose(eng,entry.id,'a').ok,false);
+  assert.equal(entry.status,'secret','preview and denied exposure leave the relationship secret');
+  const out=n.voluntaryExpose(eng,entry.id,'a',{confirmed:true});
+  assert.equal(out.ok,true);
+  assert.equal(entry.selfExposedBy,'a');
+  assert.deepEqual(eng.divorces,['home1','home2']);
+  assert.equal(eng.state.marriages[0].id,'home3');
+  assert.equal(n.voluntaryExpose(eng,entry.id,'b',{confirmed:true}).ok,false);
+  assert.equal(n.weekly(eng,()=>0),0);
+  assert.equal(eng.logs.length,1);
+}

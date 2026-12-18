@@ -82,6 +82,7 @@
     const safeGate=window.NeighborAffairs.safeOptions(eng,thread.id);
     const roster=deep?window.FamilyLife.roster(eng):null;
     const endFee=window.NeighborAffairs.endCost;
+    const disclosure=window.NeighborAffairs.voluntaryExposureOptions(eng,thread.id);
     const panel=(name,title,body)=>`<details class="neighbor-extra-panel" data-neighbor-extra="${name}" ${opened.includes(name)?'open':''}>
       <summary>${title}</summary><div class="neighbor-extra-body">${body}</div></details>`;
     const groups=[['免费卡片',offers.filter(o=>!o.cost)],['付费卡片',offers.filter(o=>o.cost>0)]].filter(([,list])=>list.length);
@@ -113,6 +114,10 @@
           <label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" ${deep.reason||deep.pregnancyReason?'disabled':''}>我接受本次怀孕的可能</label>
         </fieldset>`).join('')}
         <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>确认深入交流</button>`:''}`):'')+
+      (disclosure?.people.length?panel('reveal','自主曝光',`<p class="item-desc">以当事人的身份公开本人参与的关系。确认后不可撤回。${disclosure.originalMarriages?`仍有效的 ${number(disclosure.originalMarriages)} 户原婚姻会按曝光规则离婚。`:'没有仍有效的原婚姻需要处理。'} 不会影响之后建立的婚姻。</p>
+        <label>由谁公开<select id="neighborRevealActor"><option value="">请选择当事人</option>${disclosure.people.map(p=>`<option value="${safe(p.id)}">${safe(p.name)}</option>`).join('')}</select></label>
+        <label class="neighbor-opt"><input type="checkbox" id="neighborRevealAccept">我确认以选定当事人的身份公开这段关系</label>
+        <button type="button" class="btn-danger-subtle" id="neighborRevealConfirm" disabled>确认自主曝光</button>`):'')+
       (typeof endFee==='number'&&['secret','exposed'].includes(thread.status)?panel('end','结束往来',`<p class="item-desc">任何一方都可以免费结束。也可以选择付费调解结案；两种方式都保留历史，不改变原家庭。</p>
         <label>以谁的身份结案<select id="neighborEndActor"><option value="">请选择本人身份</option>${people.map(p=>`<option value="${safe(p.id)}">${safe(p.name)}</option>`).join('')}</select></label>
         <div class="relationship-actions">
@@ -130,7 +135,7 @@
     const affection=Math.min(100,number(thread.affection)),threshold=number(data.threshold,70);
     const help=thread.status==='neighbor'?affection>=threshold?'已达到协商门槛，双方仍可拒绝。':'达到 '+threshold+' 好感后，才可询问双方意愿。':
       thread.status==='secret'?'仅友邻台账可见，尚未在婚后面板公开。'+(thread.kept?'已选择保密，仍可能被发现。':'仍可能被发现。'):
-      thread.status==='exposed'?'双方的友邻关系已公开。':thread.status==='ended'?'往来已结束，只保留历史记录。':'仅展示台账中的记录。';
+      thread.status==='exposed'?(thread.selfExposedBy?'当事人已自主公开这段友邻关系。':'双方的友邻关系已公开。'):thread.status==='ended'?'往来已结束，只保留历史记录。':'仅展示台账中的记录。';
     const history=Array.isArray(thread.history)?thread.history.filter(row=>typeof row?.text==='string'&&row.text.trim()).slice(0,5):[];
     const idx='Detail';
     clearDetail?.();
@@ -213,6 +218,13 @@
       return window.NeighborAffairs.deepInteract(eng,threadId,
         {consentIds:picked(consents),...(pregnancyConsentIds.length?{pregnancyConsentIds}:{})});
     }));
+    const revealActor=sheet.querySelector('#neighborRevealActor'),revealAccept=sheet.querySelector('#neighborRevealAccept');
+    const revealConfirm=sheet.querySelector('#neighborRevealConfirm');
+    const syncReveal=()=>{if(revealConfirm)revealConfirm.disabled=!revealActor.value||!revealAccept.checked;};
+    revealActor?.addEventListener('change',()=>{revealAccept.checked=false;syncReveal();});
+    revealAccept?.addEventListener('change',syncReveal);
+    revealConfirm?.addEventListener('click',()=>performExtra(()=>window.NeighborAffairs.voluntaryExpose(eng,threadId,
+      revealActor.value,{confirmed:revealAccept.checked})));
     const endActor=sheet.querySelector('#neighborEndActor');
     const endings=[...sheet.querySelectorAll('[data-neighbor-end]')];
     endActor?.addEventListener('change',()=>endings.forEach(btn=>{

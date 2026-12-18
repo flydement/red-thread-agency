@@ -128,12 +128,13 @@
       if(current?.id===person.id&&current!==person)current.relationshipHistory=person.relationshipHistory;
     }
   }
-  function expose(eng,entry,{divorce=true}={}){
+  function expose(eng,entry,{divorce=true,selfExposedBy=null}={}){
     if(!usableEntry(entry)||entry.status!=='secret')return result(false,'这段友邻关系已无待曝光事项。');
     const people=livePeople(eng,entry);
     const before=entry.participantIds.map((_,i)=>originalMarriage(eng,entry,i)?.id).filter(Boolean);
     entry.status='exposed';
     entry.exposedDay=eng.state.day;
+    if(selfExposedBy)entry.selfExposedBy=selfExposedBy;
     mark(eng,entry,people);
     const ended=[];
     if(divorce)for(const mid of new Set(before)){
@@ -143,7 +144,7 @@
     entry.divorcedIds=[...new Set([...(entry.divorcedIds||[]),...ended])];
     // Set the public child record only after original spouses have separated.
     window.SecretFamily?.exposeNeighbor?.(eng,entry);
-    const msg=divorce?`友邻婚外关系已曝光，${ended.length} 户原家庭离婚，两位当事人都记入「背叛者」经历。`:
+    const msg=divorce?`${selfExposedBy?'当事人已自主公开友邻关系':'友邻婚外关系已曝光'}，${ended.length} 户原家庭离婚，两位当事人都记入「背叛者」经历。`:
       '两位已与原配分开，友邻关系转为公开记录；两位都记入「背叛者」经历。';
     eng.addEventLog?.('友邻关系曝光',msg,'affair');
     return saveNote(eng,entry,msg,{ended});
@@ -220,6 +221,20 @@
       return target?.isMarried&&eng.isMarriageArchived(target.marriage)?{person:null,marriage:null}:
         {person:person?.id===id?person:null,marriage:null};
     });
+  }
+  function voluntaryExposureOptions(eng,id){
+    const entry=find(eng,id);
+    if(!enabled(eng)||!usableEntry(entry)||entry.status!=='secret')return null;
+    const people=currentParticipants(eng,entry).flatMap(({person})=>
+      adult(person)&&!person.dead&&!person.deceased&&!['dead','deceased','archived','ordained'].includes(person.status)&&
+      !window.MonasticLife?.isUnavailable(eng,person.id)?[{id:person.id,name:person.name}]:[]);
+    return {people,originalMarriages:new Set(entry.participantIds.map((_,i)=>originalMarriage(eng,entry,i)?.id).filter(Boolean)).size};
+  }
+  function voluntaryExpose(eng,id,personId,{confirmed=false}={}){
+    const opts=voluntaryExposureOptions(eng,id);
+    if(!opts||!opts.people.some(p=>p.id===personId))return result(false,'只有仍未公开关系中的可操作当事人可以自主曝光。');
+    if(confirmed!==true)return result(false,'请确认要公开本人参与的友邻关系。');
+    return expose(eng,find(eng,id),{selfExposedBy:personId});
   }
   function deepContext(eng,entry){
     if(!usableEntry(entry)||entry.status!=='secret')return null;
@@ -335,6 +350,7 @@
         id:entry.id,status:entry.status,affection:entry.affection,note:entry.note,history:history(entry).map(row=>({...row})),kept:entry.keepSecret===true,
         nextReviewDay:entry.status==='ended'?null:entry.nextReviewDay||null,
         endedBy:entry.endedBy||null,endedDay:entry.endedDay||null,wasExposed:entry.wasExposed===true,
+        selfExposedBy:entry.selfExposedBy||null,
         deepCount:Number(entry.deepCount)||0,
         safeCount:exchangeCount(entry,'safeCount'),ordinaryCount:exchangeCount(entry,'ordinaryCount'),
         startReason:entry.status==='neighbor'?startReason(eng,entry,index):'',
@@ -345,5 +361,5 @@
       }))};
   }
   const count=eng=>enabled(eng)?rows(eng).filter(usableEntry).length:null;
-  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
+  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,voluntaryExposureOptions,voluntaryExpose,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
 })();
