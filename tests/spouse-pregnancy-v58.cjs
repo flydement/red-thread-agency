@@ -81,7 +81,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8778';
    m.children=[];w.childPlanPreference=d.childPlanPreference=true;
    const go=()=>SpousePregnancy.start(e,m.id,w.id);
    w.isUnmarriedPregnant=true;const existing=go().ok;w.isUnmarriedPregnant=false;
-   w.age=47;const over=go().ok;w.age=28;d.age=30;
+   w.age=49;const over=go().ok;w.age=28;d.age=30;
    m.forced=true;const forced=go().ok;
    e.state.money=5000;w.childPlanPreference=false;
    const forcedPaid=SpousePregnancy.start(e,m.id,w.id,{paid:true}).ok;

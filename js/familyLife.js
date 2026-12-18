@@ -39,6 +39,11 @@
     for(const row of householdSources(m))byId.set(row.key,row);
     if(byId.size)eng.state.childLifeArchive=[...byId.values()];
   }
+  const birthAge=Object.freeze({minimum:18,motherMax:48,fatherMax:70});
+  const ageFits=(person,gender,max)=>person?.gender===gender&&Number.isFinite(person.age)&&person.age>=birthAge.minimum&&person.age<=max;
+  const canStartPregnancy=person=>ageFits(person,'F',birthAge.motherMax);
+  const canFatherBirth=person=>ageFits(person,'M',birthAge.fatherMax);
+  const birthAgeLabel=`女方 ${birthAge.minimum}–${birthAge.motherMax} 岁、男方 ${birthAge.minimum}–${birthAge.fatherMax} 岁`;
   const pregnancyMax=270;
   const canBePregnant=person=>person?.gender==='F'&&person.age>=18&&person.isUnmarriedPregnant===true;
   function normalizePregnancy(person,day,remaining=120){
@@ -253,5 +258,5 @@
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }
   const status=(eng,row)=>row?{grown:byKey(eng,row.key),adult:age(eng,row.child)>=216,staying:row.child.familyLifeDecision==='stay'}:null;
-  window.FamilyLife={calendarAt,pregnancyInfo,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
+  window.FamilyLife={birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
 })();

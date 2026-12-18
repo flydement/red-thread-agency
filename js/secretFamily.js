@@ -12,8 +12,8 @@
   function getParents(c){
     const people=[c?.owner,c?.row.person];
     if(!people.every(adult)||people[0].id===people[1].id)return null;
-    const mother=people.find(p=>p.gender==='F'&&p.age<=46);
-    const father=people.find(p=>p.gender==='M'&&p.age<=65);
+    const mother=people.find(window.FamilyLife.canStartPregnancy);
+    const father=people.find(window.FamilyLife.canFatherBirth);
     return mother&&father?{mother,father}:null;
   }
   function reason(eng,c,pressure=false){
@@ -22,7 +22,7 @@
        [c.owner,c.row.person].some(p=>p.childPlanPreference===false)))return '两位当事人都明确自愿后才能登记，受压关系不能登记此计划。';
     if(window.FamilyLife.related(eng,c.owner.id,c.row.person.id))return '这组不能登记亲生子女计划。';
     const parents=getParents(c);
-    if(!parents)return '亲生子女计划须为女方 18–46 岁、男方 18–65 岁。';
+    if(!parents)return `亲生子女计划须为${window.FamilyLife.birthAgeLabel}。`;
     if(c.family?.spousePregnancyPlan||window.SpousePregnancy.activeForMother(eng,parents.mother.id))
       return '当前有重叠的子女安排，暂不能登记。';
     if(pending(eng,c.id))return '这段关系已有未完成的子女计划。';

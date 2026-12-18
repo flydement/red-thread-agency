@@ -799,7 +799,7 @@
         ? '未婚'
         : (age >= 55 && Math.random() < 0.45 ? '丧偶' : '离异');
       const hasKids = age > 20 && marital !== '未婚' && Math.random() < 0.55;
-      const isUnmarriedPregnant = (gender === 'F' && age >= 18 && age <= 38) && (sb && sb.preferPregnant ? true : (marital === '未婚' && !opts.highQuality && Math.random() < 0.065));
+      const isUnmarriedPregnant = window.FamilyLife.canStartPregnancy({gender,age}) && (sb && sb.preferPregnant ? true : (marital === '未婚' && !opts.highQuality && Math.random() < 0.065));
       const orientation = (sb && sb.preferSameSex) ? 'same_sex' : (Math.random() < 0.018 ? 'same_sex' : 'hetero');
 
       const appTier = opts.highQuality ? randInt(2, 4) : weightedTier(cfg.APPEARANCE_TIERS);
@@ -2697,9 +2697,13 @@
         return { ok: true, kind, marriage: couple, event: ev, msg: `已为 ${couple.male.name} & ${couple.female.name} 触发误会澄清反转：${ev.title}` };
       }
       if (kind === 'birth') {
+        const agesAllow=m=>{
+          const adults=[m?.male,m?.female];
+          return adults.some(window.FamilyLife.canStartPregnancy)&&adults.some(window.FamilyLife.canFatherBirth);
+        };
         const isBirthEligible = (m) => {
           if (!m || !m.male || !m.female) return false;
-          if (m.male.gender === m.female.gender||m.spousePregnancyPlan) return false;
+          if (m.spousePregnancyPlan||!agesAllow(m)) return false;
           const cnt = Array.isArray(m.children) ? m.children.length : 0;
           return cnt < 4;
         };
@@ -2709,6 +2713,7 @@
           if (explicitCouple.male && explicitCouple.female && explicitCouple.male.gender === explicitCouple.female.gender) {
             return { ok: false, msg: `${explicitCouple.male.name} & ${explicitCouple.female.name} 为同性伴侣，暂不适用自然生育添丁` };
           }
+          if(!agesAllow(explicitCouple))return {ok:false,msg:`游戏内生育年龄条件：${window.FamilyLife.birthAgeLabel}。`};
           if ((explicitCouple.children || []).length >= 4) {
             return { ok: false, msg: `${explicitCouple.male.name} & ${explicitCouple.female.name} 已有 4 个宝宝（已达上限）` };
           }
@@ -5985,13 +5990,13 @@
       if (m.male.gender === m.female.gender) return null;
       const wife = m.female.gender === 'F' ? m.female : m.male;
       const husband = wife === m.female ? m.male : m.female;
-      if ((wife.age || 0) < 18 || (husband.age || 0) < 18) return null;
+      if(!window.FamilyLife.canStartPregnancy(wife)||!window.FamilyLife.canFatherBirth(husband))return null;
 
       m.children = Array.isArray(m.children) ? m.children : [];
       if (m.children.length >= 4) return null;
 
       // A pregnancy registered before marriage follows its own due date.
-      if(m.spousePregnancyPlan||wife.isUnmarriedPregnant||(wife.age||30)>45)return null;
+      if(m.spousePregnancyPlan||wife.isUnmarriedPregnant)return null;
 
       // 多胎冷却：距上一胎至少 13 个月
       if (m.children.some(child=>this.getChildAgeMonths(child)<13))return null;

@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
      const m=e.state.marriages[0];m.female.age=31;m.female.name='阿琴';
      const a=h.inviteOpen(e,m.id,'female','F',{fixture:'all'}).row;
      const b=h.inviteOpen(e,m.id,'female','M',{fixture:'all'}).row;b.person.age=34;
-     const c1=h.inviteOpen(e,m.id,'male','F',{fixture:'all'}).row;c1.person.age=48;
+     const c1=h.inviteOpen(e,m.id,'male','F',{fixture:'all'}).row;c1.person.age=49;
      if(!a||!b||!c1)throw Error('scenario');
      e.saveGame();GameUI.setTab('marriages');
      return {m:m.id,a:a.id,b:b.id,older:c1.id,parents:[m.female.id,b.person.id]};

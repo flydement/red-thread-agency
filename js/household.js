@@ -634,7 +634,7 @@
   function birthPair(m,row) {
     const people=[m?.[row?.lead],row?.person].filter(isAdult);
     const mother=people.find(ch=>ch.gender==='F'),father=people.find(ch=>ch.gender==='M');
-    return mother&&father&&mother.age<=46&&father.age<=65 ? {mother,father} : null;
+    return window.FamilyLife.canStartPregnancy(mother)&&window.FamilyLife.canFatherBirth(father) ? {mother,father} : null;
   }
   function careCases(eng,m) {
     const visible=getVisible(eng,m);
@@ -688,7 +688,7 @@
     const birthReason=reason||(pair?[m.male,m.female,row.person].some(person=>person.childPlanPreference===false)?
       '有人尚未同意生子计划，不能登记。':'':m[row.lead].gender===row.person.gender?
       '发起方和第三者是同性组合，可登记共同照护。':
-      '不符合游戏内亲生计划的年龄条件（母方不超过 46 岁、父方不超过 65 岁），可登记共同照护。');
+      `不符合游戏内亲生计划的年龄条件（${window.FamilyLife.birthAgeLabel}），可登记共同照护。`);
     return {pair,birthReason,careReason:reason};
   }
   function planChild(eng,mid,rid,kind,{proposerId}={}) {
@@ -748,7 +748,7 @@
     if(m.spousePregnancyPlan)reason='家庭正在执行夫妻怀孕计划，暂不能另开子女安排。';
     else if(hasChildPlan(m))reason='本家已有一项进行中的子女计划，剩余 '+childPlanRemaining(eng,m)+' 个月。';
     else if((m.children||[]).length>=4)reason='本家现有子女已达游戏上限四位。';
-    else if(!birthPair(m,row))reason='这两位当事人不符合游戏内亲生计划的组合或年龄条件。';
+    else if(!birthPair(m,row))reason=`须为符合游戏内年龄条件的两位当事人（${window.FamilyLife.birthAgeLabel}）。`;
     else if(eng.state.money<pressureBirthCost)reason='现金不足，需支付 ¥'+pressureBirthCost.toLocaleString()+' 抚恤金。';
     return {reason,cost:pressureBirthCost};
   }

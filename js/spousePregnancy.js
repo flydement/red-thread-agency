@@ -17,8 +17,8 @@
     if(!m||eng.isMarriageArchived(m)||!mother||mother.id!==wifeId)return '仅可在有效婚姻的妻子档案中登记。';
     if(!father||father.id===mother.id)return '当前伴侣组合不符合游戏内夫妻亲生计划条件。';
     if(m.forced&&!pressured)return '关系仍处于受压状态，不能登记自愿怀孕计划。';
-    if(!(mother.age>=18&&father.age>=18)||starting&&!(mother.age<=46&&father.age<=65))
-      return '游戏内年龄条件：女方 18–46 岁、男方 18–65 岁。';
+    if(!(mother.age>=18&&father.age>=18)||starting&&(!window.FamilyLife.canStartPregnancy(mother)||!window.FamilyLife.canFatherBirth(father)))
+      return `游戏内年龄条件：${window.FamilyLife.birthAgeLabel}。`;
     if(window.FamilyLife.related(eng,mother.id,father.id))return '当前亲缘关系不符合游戏内计划条件。';
     if(mother.isUnmarriedPregnant)return '已有婚前孕期记录，将按原预产期处理。';
     if((m.children||[]).length>=4)return '家庭子女数已达上限。';
