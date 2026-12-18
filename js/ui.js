@@ -5226,11 +5226,16 @@
         <details class="sb-section">
           <summary>💾 存档导出、导入与重开</summary>
           <div class="sb-grid" style="margin-bottom:8px;">
-            <button type="button" class="btn-subtle" id="sbExportSave">导出存档 JSON</button>
-            <button type="button" class="btn-subtle" id="sbImportSave">粘贴导入 JSON</button>
+            <button type="button" class="btn-subtle" id="sbExportSave">下载存档 JSON</button>
+            <button type="button" class="btn-subtle" id="sbPickSaveFile">从文件导入</button>
             <button type="button" class="btn-danger-subtle" id="sbResetNew">清空存档重开</button>
           </div>
-          <textarea id="sbJsonBox" rows="4" placeholder="在此查看导出的 JSON 或粘贴要恢复的存档内容……" style="width:100%;padding:8px;border:1px solid var(--border-ink);border-radius:8px;font-family:monospace;font-size:12px;"></textarea>
+          <input type="file" id="sbSaveFile" accept=".json,application/json" hidden>
+          <details class="sb-section">
+            <summary>粘贴旧存档文字</summary>
+            <textarea id="sbJsonBox" aria-label="要导入的旧存档文字" rows="4" placeholder="只用于粘贴要恢复的旧存档内容" style="width:100%;padding:8px;border:1px solid var(--border-ink);border-radius:8px;font-family:monospace;font-size:12px;"></textarea>
+            <button type="button" class="btn-subtle" id="sbImportSave">导入已粘贴的存档</button>
+          </details>
         </details>
       `);
 
@@ -5466,18 +5471,41 @@
         this.toast('已恢复默认客源规则', 'jade');
       });
 
-      document.getElementById('sbExportSave').addEventListener('click', () => {
-        const raw = eng.exportSaveJSON();
-        const box = document.getElementById('sbJsonBox');
-        if (box) { box.value = raw; box.select(); }
-        this.toast('存档 JSON 已生成，可直接复制保存', 'jade');
+      document.getElementById('sbExportSave').addEventListener('click',()=>{
+        const time=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+        try{
+          const blob=new Blob([eng.exportSaveJSON()],{type:'application/json'});
+          const url=URL.createObjectURL(blob);
+          const link=document.createElement('a');
+          link.href=url;
+          link.download=`红线事务所-${eng.isSandbox()?'旧沙盒':'正式'}存档-${time}.json`;
+          document.body.append(link);
+          try{link.click();}
+          finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+          this.toast('已发起下载，请查看浏览器的下载列表。','jade');
+        }catch{
+          this.toast('浏览器未能创建下载，当前存档没有改动。','warn');
+        }
       });
-      document.getElementById('sbImportSave').addEventListener('click', () => {
-        const box = document.getElementById('sbJsonBox');
+      const applyImportedSave=raw=>{
         if(!confirmCurrent('导入存档'))return;
-        const res = eng.importSaveJSON(box ? box.value : '');
-        this.toast(res.msg, res.ok ? 'jade' : 'warn');
-        if (res.ok) { this.closeEncounter(); this.closeModal(); this.renderAll(); }
+        const res=eng.importSaveJSON(raw);
+        this.toast(res.msg,res.ok?'jade':'warn');
+        if(res.ok){this.closeEncounter();this.closeModal();this.renderAll();}
+      };
+      const saveFile=document.getElementById('sbSaveFile');
+      document.getElementById('sbPickSaveFile').addEventListener('click',()=>saveFile.click());
+      saveFile.addEventListener('change',async()=>{
+        const file=saveFile.files?.[0],slot=eng.saveSlot;
+        saveFile.value='';
+        if(!file)return;
+        let raw;
+        try{raw=await file.text();}
+        catch{this.toast('读取存档文件失败，当前存档没有改动。','warn');return;}
+        if(saveFile.isConnected&&slot===eng.saveSlot)applyImportedSave(raw);
+      });
+      document.getElementById('sbImportSave').addEventListener('click',()=>{
+        applyImportedSave(document.getElementById('sbJsonBox')?.value||'');
       });
       document.getElementById('sbResetNew').addEventListener('click', () => {
         if(!confirm(legacy?'只清空旧沙盒进度，正式档不变。继续？':'确定清空当前正式进度并重开？建议先导出存档。'))return;
