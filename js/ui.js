@@ -153,8 +153,24 @@
         });
       });
 
-      // 顶栏手账、音效、沙盒存档
+      // 小屏常用入口固定一排，低频操作在「更多」中；宽屏复用同一组按钮。
+      const utilityNav=document.getElementById('utilityNav');
+      const moreBtn=document.getElementById('utilityMoreBtn');
+      const utilityMedia=window.matchMedia('(max-width: 900px)');
+      const closeMore=(restore=false)=>this.setUtilityMore(false,restore);
+      moreBtn.addEventListener('click',()=>this.setUtilityMore(moreBtn.getAttribute('aria-expanded')!=='true'));
+      document.addEventListener('pointerdown',e=>{
+        if(!utilityNav.contains(e.target))closeMore();
+      });
+      utilityNav.addEventListener('focusout',e=>{
+        if(e.relatedTarget&&!utilityNav.contains(e.relatedTarget))closeMore();
+      });
+      const adaptUtility=()=>closeMore();
+      if(utilityMedia.addEventListener)utilityMedia.addEventListener('change',adaptUtility);
+      else utilityMedia.addListener(adaptUtility);
+
       document.getElementById('openHandbookBtn').addEventListener('click', () => {
+        closeMore(true);
         window.AudioSys.play('click');
         this.openHandbookModal();
       });
@@ -163,12 +179,14 @@
         const on = window.AudioSys.toggle();
         e.currentTarget.textContent = on ? '音效：开' : '音效：关';
         e.currentTarget.setAttribute('aria-pressed', String(on));
+        closeMore(true);
       });
 
-      document.getElementById('openCountyBtn').addEventListener('click',()=>this.showCountyTab());
-      document.getElementById('openInboxBtn').addEventListener('click',()=>this.showCountyTab('inbox'));
+      document.getElementById('openCountyBtn').addEventListener('click',()=>{closeMore();this.showCountyTab();});
+      document.getElementById('openInboxBtn').addEventListener('click',()=>{closeMore();this.showCountyTab('inbox');});
 
       document.getElementById('openDebugBtn').addEventListener('click', () => {
+        closeMore();
         window.AudioSys.play('click');
         this.openSandboxModal();
       });
@@ -181,6 +199,7 @@
       // ESC 键快速关闭可关闭弹窗或人物对话抽屉
       window.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
+        if (this.setUtilityMore(false,true)) { e.preventDefault(); return; }
         const overlay = document.getElementById('modalOverlay');
         if (overlay && !overlay.classList.contains('is-hidden')) {
           if (!this.modalLocked) this.closeModal();
@@ -191,6 +210,17 @@
           this.closeEncounter();
         }
       });
+    },
+
+    setUtilityMore(open, restoreFocus=false) {
+      const btn=document.getElementById('utilityMoreBtn');
+      const secondary=document.getElementById('utilitySecondary');
+      if(!btn||!secondary)return false;
+      const wasOpen=btn.getAttribute('aria-expanded')==='true';
+      btn.setAttribute('aria-expanded',String(open));
+      secondary.dataset.open=String(open);
+      if(wasOpen&&!open&&restoreFocus)btn.focus({preventScroll:true});
+      return wasOpen;
     },
 
     bindEngineEvents() {
@@ -597,7 +627,10 @@
       const countyButton=document.getElementById('openInboxBtn');
       const count=window.CountyChronicle.readInbox(window.GameEngine).length+window.HouseholdRelations.getAlerts(window.GameEngine).length;
       if(countyButton){
-        countyButton.textContent=count ? '县城来信 '+count : '县城来信';
+        const badge=document.getElementById('utilityInboxCount');
+        badge.textContent=count>99?'99+':String(count);
+        badge.hidden=count===0;
+        countyButton.setAttribute('aria-label',count?`县城来信，${count} 封待处理`:'县城来信');
         countyButton.classList.toggle('county-unread',count>0);
       }
 
