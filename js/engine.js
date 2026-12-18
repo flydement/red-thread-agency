@@ -307,6 +307,16 @@
               }
               if (m.preferFirstMarriage === undefined) m.preferFirstMarriage = false;
               if (m.preferNoEx === undefined) m.preferNoEx = false;
+              if (m.preferIntl === undefined) m.preferIntl = false;
+              if (!m.marital) m.marital = '未婚';
+              if (!m.district) m.district = m.isForeign ? '国际文化街' : '老街片区';
+              if (typeof m.willingness !== 'number' || Number.isNaN(m.willingness)) m.willingness = 72;
+              if (typeof m.patience !== 'number' || Number.isNaN(m.patience)) m.patience = 75;
+              if (typeof m.trust !== 'number' || Number.isNaN(m.trust)) m.trust = 72;
+              const _eduFix = { bachelor: '本科', master: '硕士', doctor: '博士' };
+              if (_eduFix[m.edu]) m.edu = _eduFix[m.edu];
+              if (!m.isForeign && this.isForeignOnlyJob(m.job)) m.job = '英语教师';
+              if (m.isForeign && this.isLocalOnlyJob(m.job)) m.job = '国际贸易顾问';
               if (!Array.isArray(m.exes)) m.exes = [];
               else m.exes = m.exes.map(ex => this.normalizeExEntry(ex));
               if (typeof m.paidRegFee !== 'number') m.paidRegFee = parsed.regFee || 99;
@@ -492,7 +502,41 @@
       ch.divorcedBefore = Boolean(ch.divorcedBefore || ch.divorcedReturn || (ch.marriageCount >= 1 && ch.marital === '离异'));
       ch.preferFirstMarriage = Boolean(ch.preferFirstMarriage);
       ch.preferNoEx = Boolean(ch.preferNoEx);
+      ch.preferIntl = Boolean(ch.preferIntl);
       ch.exes = Array.isArray(ch.exes) ? ch.exes : [];
+      // v23 安全兜底：防止任何手写/旧存档角色出现 undefined/NaN
+      const _cfg = window.GAME_CONFIG || {};
+      const _eduMap = { bachelor: '本科', master: '硕士', doctor: '博士', high_school: '高中', college: '大专' };
+      if (!ch.edu) ch.edu = ch.isForeign ? '本科' : '高中';
+      else if (_eduMap[ch.edu]) ch.edu = _eduMap[ch.edu];
+      const _overseasEdus = ['海归本科', '海外硕士', '海外博士'];
+      const _regions = _cfg.OVERSEAS_EDU_REGIONS || ['英国', '美国', '日本', '法国', '澳大利亚', '新加坡'];
+      ch.isOverseasEdu = Boolean(ch.isOverseasEdu || _overseasEdus.includes(ch.edu));
+      if (ch.isOverseasEdu) {
+        if (!ch.overseasEduRegion) ch.overseasEduRegion = _regions[Math.abs((ch.name || '').charCodeAt(0) || 0) % _regions.length];
+        if (!ch.charmTags.includes('海归留学')) ch.charmTags.push('海归留学');
+      }
+      if (!ch.marital) ch.marital = '未婚';
+      if (!ch.district) ch.district = ch.isForeign ? '国际文化街' : '老街片区';
+      if (!ch.job) ch.job = ch.isForeign ? '国际贸易顾问' : '自由职业';
+      if (!ch.isForeign && this.isForeignOnlyJob(ch.job)) ch.job = '英语教师';
+      if (ch.isForeign && this.isLocalOnlyJob(ch.job)) ch.job = '国际贸易顾问';
+      if (!ch.name) ch.name = ch.isForeign ? '国际友人' : '匿名嘉宾';
+      if (typeof ch.willingness !== 'number' || Number.isNaN(ch.willingness)) ch.willingness = 72;
+      if (typeof ch.patience !== 'number' || Number.isNaN(ch.patience)) ch.patience = 75;
+      if (typeof ch.trust !== 'number' || Number.isNaN(ch.trust)) ch.trust = 72;
+      if (_cfg.MAIN_TRAITS && !_cfg.MAIN_TRAITS[ch.mainTrait]) ch.mainTrait = 'honest';
+      if (Array.isArray(_cfg.STYLE_TAGS) && _cfg.STYLE_TAGS.length && !_cfg.STYLE_TAGS.some(st => st.id === ch.styleTag)) ch.styleTag = 'refined';
+      if (Array.isArray(_cfg.HIDDEN_TRAITS) && ch.hiddenTrait && ch.hiddenTrait !== 'none' && !_cfg.HIDDEN_TRAITS.some(h => h.id === ch.hiddenTrait)) ch.hiddenTrait = 'none';
+      if (ch.isForeign) {
+        if (!ch.nationality) ch.nationality = '国际友人';
+        if (!ch.ethnicityTag) ch.ethnicityTag = '白人';
+        if (!ch.faith) ch.faith = '无宗教信仰';
+      } else {
+        if (!ch.nationality) ch.nationality = '本地';
+        if (!ch.ethnicityTag) ch.ethnicityTag = '本地';
+        if (!ch.faith) ch.faith = '无宗教信仰';
+      }
       ch.needsParentConfirm = Boolean(ch.needsParentConfirm);
       ch.needsVerify = Boolean(ch.needsVerify);
       ch.isFake = Boolean(ch.isFake);
@@ -792,7 +836,7 @@
           ? opts.faith
           : pick(orig.defaultFaiths && orig.defaultFaiths.length ? orig.defaultFaiths : faithPool);
         const intlName = pick(gender === 'F' ? orig.namesF : orig.namesM);
-        const intlJobs = cfg.JOBS_BY_SCENE.intl_district || ['大学英语外教', '建筑设计师', '国际贸易顾问', '国际诊所医师', '独立摄影师'];
+        const intlJobs = (cfg.JOBS_BY_SCENE.intl_district || ['大学英语外教', '建筑设计师', '国际贸易顾问', '国际诊所医师', '独立摄影师']).filter(j => !this.isLocalOnlyJob(j));
         tpl.name = intlName;
         tpl.age = Math.max(18, gender === 'F' ? Math.min(58, tpl.age || 28) : (tpl.age || 28));
         tpl.job = pick(intlJobs);
@@ -810,6 +854,18 @@
         tpl.nationality = '本地';
         tpl.ethnicityTag = '本地';
         tpl.faith = '无宗教信仰';
+        if (this.isForeignOnlyJob(tpl.job)) {
+          tpl.job = '英语教师';
+        }
+        if ((tpl.age || 0) >= 18) {
+          tpl.preferIntl = Math.random() < 0.14;
+        }
+        if ((tpl.age || 0) >= 22 && (tpl.wealthTier || 2) >= 3 && Math.random() < 0.10) {
+          const _regs = cfg.OVERSEAS_EDU_REGIONS || ['英国', '美国', '日本', '法国', '澳大利亚', '新加坡'];
+          tpl.isOverseasEdu = true;
+          tpl.overseasEduRegion = pick(_regs);
+          tpl.edu = Math.random() < 0.55 ? '海外硕士' : '海归本科';
+        }
       }
 
       return this.instantiateCharacter(tpl, false);
@@ -2402,7 +2458,19 @@
         const target = (targetMarriageId && targetMarriageId !== 'random')
           ? (intlMarriages.find(m => m.id === targetMarriageId) || pick(intlMarriages))
           : pick(intlMarriages);
-        const ev = pick(intlPool);
+        const getRegionKey = (c) => {
+          if (!c || !c.isForeign) return null;
+          const nat = String(c.nationality || '');
+          const eth = String(c.ethnicityTag || '');
+          if (nat === '日本') return 'japan';
+          if (nat === '韩国') return 'korea';
+          if (eth === '东南亚' || ['马来西亚', '新加坡', '泰国', '越南'].includes(nat)) return 'sea';
+          if (eth === '黑人') return 'black';
+          return 'white';
+        };
+        const regions = [getRegionKey(target.male), getRegionKey(target.female)].filter(Boolean);
+        const regMatches = intlPool.filter(e => !Array.isArray(e.targetRegions) || e.targetRegions.includes('any') || e.targetRegions.some(r => regions.includes(r)));
+        const ev = pick(regMatches.length ? regMatches : intlPool);
         this.emit('marriage_event', { marriage: target, event: ev });
         return { ok: true, kind, marriage: target, event: ev, msg: `🌍 已为跨国夫妻 ${target.male.name} & ${target.female.name} 触发文化/信仰事件：${ev.title}` };
       }
@@ -3042,6 +3110,15 @@
         }
       }
       // 「介意有前任」偏好判定
+      if (viewer.preferIntl && candidate && candidate.isForeign) {
+        score += 5;
+        reasons.push('偏好跨国恋（+5）');
+      }
+      if ((viewer.isOverseasEdu && candidate && (candidate.isForeign || candidate.preferIntl)) ||
+          (candidate && candidate.isOverseasEdu && (viewer.isForeign || viewer.preferIntl))) {
+        score += 4;
+        reasons.push('海归留学·国际同频（+4）');
+      }
       if (viewer.preferNoEx) {
         const tExCount = Array.isArray(target.exes) ? target.exes.length : 0;
         if (tExCount >= 2) {
@@ -3171,6 +3248,19 @@
           }
           const mExCnt = Array.isArray(male.exes) ? male.exes.length : 0;
           const fExCnt = Array.isArray(female.exes) ? female.exes.length : 0;
+          if ((male.preferIntl && female.isForeign) || (female.preferIntl && male.isForeign)) {
+            pills.push({ label: '🌍 偏好跨国恋 (+5)', tone: 'good' });
+          }
+          if ((male.isOverseasEdu && (female.isForeign || female.preferIntl)) || (female.isOverseasEdu && (male.isForeign || male.preferIntl))) {
+            pills.push({ label: '🎓 海归留学·国际同频 (+4)', tone: 'good' });
+          }
+          if (male.gender && female.gender && male.gender === female.gender) {
+            if (male.orientation === 'same_sex' && female.orientation === 'same_sex') {
+              pills.push({ label: '🌈 同性·优先', tone: 'good' });
+            } else {
+              pills.push({ label: '取向不合 · 后期易离', tone: 'warn' });
+            }
+          }
           if ((male.preferNoEx && fExCnt > 0) || (female.preferNoEx && mExCnt > 0)) {
             pills.push({ label: '介意有前任', tone: 'warn' });
           } else if ((male.preferNoEx && fExCnt === 0) || (female.preferNoEx && mExCnt === 0)) {
@@ -4561,6 +4651,25 @@
       return Array.from(byJob.values());
     }
 
+    isForeignOnlyJob(job) {
+      return /(外教|英语外教|国际外教|外籍教师)/.test(String(job || ''));
+    }
+
+    isLocalOnlyJob(job) {
+      return /(公务员|科员|刑警|社区民警|交警|警务辅警|警校教官|派出所|法医|民警|警察)/.test(String(job || ''));
+    }
+
+    isJobAllowedForCharacter(ch, job) {
+      const isFgn = Boolean(ch && ch.isForeign);
+      if (!isFgn && this.isForeignOnlyJob(job)) {
+        return { ok: false, reason: 'foreign_only', msg: '该职业仅限外籍人士担任' };
+      }
+      if (isFgn && this.isLocalOnlyJob(job)) {
+        return { ok: false, reason: 'local_only', msg: '该公职/警务岗位需本地国籍' };
+      }
+      return { ok: true };
+    }
+
     referCharacterJob(charId, newJob, opts = {}) {
       const cfg = window.GAME_CONFIG;
       const catalog = this.getAllSwitchableCareers();
@@ -4578,6 +4687,10 @@
 
       if (ch.job === item.job) {
         return { ok: false, msg: `${ch.name} 目前已经从事「${item.job}」啦` };
+      }
+      const identityCheck = this.isJobAllowedForCharacter(ch, item.job);
+      if (!identityCheck.ok) {
+        return { ok: false, msg: `${ch.name} 无法切换为「${item.job}」：${identityCheck.msg}` };
       }
       if ((ch.age || 0) < (item.minAge || 18)) {
         return { ok: false, msg: `「${item.job}」要求年满 ${item.minAge || 18} 岁，${ch.name} 当前 ${ch.age} 岁暂不符合` };
@@ -4760,6 +4873,13 @@
       }
 
       ch.edu = newEdu;
+      if (['海归本科', '海外硕士', '海外博士'].includes(newEdu)) {
+        const _regs = (window.GAME_CONFIG && window.GAME_CONFIG.OVERSEAS_EDU_REGIONS) || ['英国', '美国', '日本', '法国', '澳大利亚', '新加坡'];
+        ch.isOverseasEdu = true;
+        if (!ch.overseasEduRegion) ch.overseasEduRegion = pick(_regs);
+        if (!Array.isArray(ch.charmTags)) ch.charmTags = [];
+        if (!ch.charmTags.includes('海归留学')) ch.charmTags.push('海归留学');
+      }
       if (isUpgrade) {
         const gain = tgtObj.rank >= 5 ? 14 : (tgtObj.rank >= 4 ? 10 : 7);
         ch.trust = clamp((ch.trust || 50) + gain, 0, 100);
@@ -4966,6 +5086,19 @@
         ok: true,
         preferNoEx: ch.preferNoEx,
         msg: ch.preferNoEx ? `已为 ${ch.name} 开启「介意有前任」偏好` : `已取消 ${ch.name} 的「介意有前任」偏好`
+      };
+    }
+
+    togglePreferIntl(charId, opts = {}) {
+      const target = this.findCharacterTarget(charId, opts);
+      if (!target || !target.char) return { ok: false, msg: '未找到该人物档案' };
+      const ch = target.char;
+      ch.preferIntl = !Boolean(ch.preferIntl);
+      this.saveGame();
+      return {
+        ok: true,
+        preferIntl: ch.preferIntl,
+        msg: ch.preferIntl ? `已为 ${ch.name} 开启「偏好跨国恋」` : `已取消 ${ch.name} 的「偏好跨国恋」`
       };
     }
 
@@ -6459,6 +6592,15 @@
       const female = couple.female;
       let score = 0;
       const reasons = [];
+      let isForcedSameSexMismatch = false;
+
+      // 0. 同性强制配对且至少一方非同性取向（纯 same_sex + same_sex 毫无惩罚）
+      if (male.gender && female.gender && male.gender === female.gender &&
+          (male.orientation !== 'same_sex' || female.orientation !== 'same_sex')) {
+        isForcedSameSexMismatch = true;
+        score += 5;
+        reasons.push('取向不合 · 后期易离');
+      }
 
       // 1. 学历差距
       const eduC = this.getEducationCompatibility ? this.getEducationCompatibility(male.edu, female.edu) : { gap: 0 };
@@ -6547,13 +6689,20 @@
         }
       }
 
-      const level = score >= 5 ? 'severe' : (score >= 3 ? 'moderate' : (score > 0 ? 'mild' : 'none'));
-      const extraQuarrelChance = level === 'severe' ? 0.34 : (level === 'moderate' ? 0.22 : (level === 'mild' ? 0.11 : 0));
-      const monthlyCompatDelta = level === 'severe' ? -4 : (level === 'moderate' ? -2 : (level === 'mild' ? -1 : 0));
-      const monthlySatDelta = level === 'severe' ? -5 : (level === 'moderate' ? -2 : (level === 'mild' ? -1 : 0));
-      const monthlyPatDelta = level === 'severe' ? -4 : (level === 'moderate' ? -2 : 0);
+      let level = score >= 5 ? 'severe' : (score >= 3 ? 'moderate' : (score > 0 ? 'mild' : 'none'));
+      let extraQuarrelChance = level === 'severe' ? 0.34 : (level === 'moderate' ? 0.22 : (level === 'mild' ? 0.11 : 0));
+      let monthlyCompatDelta = level === 'severe' ? -4 : (level === 'moderate' ? -2 : (level === 'mild' ? -1 : 0));
+      let monthlySatDelta = level === 'severe' ? -5 : (level === 'moderate' ? -2 : (level === 'mild' ? -1 : 0));
+      let monthlyPatDelta = level === 'severe' ? -4 : (level === 'moderate' ? -2 : 0);
 
-      return { score, level, reasons, extraQuarrelChance, monthlyCompatDelta, monthlySatDelta, monthlyPatDelta };
+      if (isForcedSameSexMismatch) {
+        extraQuarrelChance = Math.min(0.65, extraQuarrelChance + 0.30);
+        monthlyCompatDelta -= 7;
+        monthlySatDelta -= 8;
+        monthlyPatDelta -= 7;
+        level = 'severe';
+      }
+      return { score, level, reasons, isForcedSameSexMismatch, extraQuarrelChance, monthlyCompatDelta, monthlySatDelta, monthlyPatDelta };
     }
 
     triggerMismatchQuarrel(marriage, mismatch = null) {

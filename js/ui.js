@@ -451,7 +451,7 @@
         } else {
           // 已破冰聊熟：显示真名与职业，可立即登记建档
           nameEl.textContent = `${char.name}（${char.age}岁 · ${char.job}）`;
-          metaEl.textContent = `${char.marital} · ${char.edu} · 外观${appLabel} · 家境${wealthObj.name}${char.knownMainTrait ? ' · 性格' + (cfg.MAIN_TRAITS[char.mainTrait] || cfg.MAIN_TRAITS.honest).name : ''}`;
+          metaEl.textContent = `${char.marital || '未婚'} · ${char.edu || '本科'} · 外观${appLabel} · 家境${wealthObj ? wealthObj.name : '普通'}${char.knownMainTrait ? ' · 性格' + (cfg.MAIN_TRAITS[char.mainTrait] || cfg.MAIN_TRAITS.honest).name : ''}`;
           speechEl.textContent = `「${(cfg.MAIN_TRAITS[char.mainTrait] || cfg.MAIN_TRAITS.honest).quote}」`;
           cluesEl.textContent = char.bio;
 
@@ -1145,7 +1145,7 @@
             </div>
             <p class="polaroid-thought">「${view.thought}」</p>
             <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;">
-              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}${person.preferNoEx ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(184,37,42,0.11);color:var(--accent-red);border-color:rgba(184,37,42,0.28);">介意有前任</span>' : ''}${(Array.isArray(person.exes) && person.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(person.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = person.exes.filter(x => x.relationType === 'spouse').length; const dc = person.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + person.exes.length); })()}</span>` : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
+              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}${person.preferNoEx ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(184,37,42,0.11);color:var(--accent-red);border-color:rgba(184,37,42,0.28);">介意有前任</span>' : ''}${person.preferIntl ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(43,108,176,0.12);color:#2b6cb0;border-color:rgba(43,108,176,0.32);">偏好跨国恋</span>' : ''}${(Array.isArray(person.exes) && person.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(person.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = person.exes.filter(x => x.relationType === 'spouse').length; const dc = person.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + person.exes.length); })()}</span>` : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
               <button type="button" class="btn-subtle" style="font-size:11px;padding:2px 6px;" data-open-tea="${person.id}">喝茶</button>
             </div>
           </div>
@@ -1170,7 +1170,7 @@
             <h2 class="section-heading" style="margin:0;">双向眼缘拆解与牵线安排</h2>
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
               <button type="button" class="btn-subtle" id="btnToggleNoExOnly" style="font-size:12px;">${this.matchboardNoExOnly ? '仅看无前任 ✓' : '不限前任'}</button>
-              <button type="button" class="btn-subtle" id="btnToggleFreePair" style="font-size:12px;">${this.allowFreePair ? '自由牵线(含同性) ✓' : '常规男女牵线'}</button>
+              <button type="button" class="btn-subtle ${this.allowFreePair ? 'is-active' : ''}" id="btnToggleFreePair" style="font-size:12px;${this.allowFreePair ? 'background:rgba(184,37,42,0.12);border-color:rgba(184,37,42,0.45);color:var(--accent-red);font-weight:600;' : ''}">${this.allowFreePair ? '同性强制匹配：开 ✓' : '同性强制匹配：关'}</button>
               <button type="button" class="btn-subtle" id="btnSuggestMatch">✨ 本周最稳一对</button>
               <button type="button" class="btn-subtle" id="btnCycleTopMatch">🎲 换一组高分速配</button>
             </div>
@@ -1463,6 +1463,7 @@
         if (this.dossierFilter === 'same_sex') return m.orientation === 'same_sex';
         if (this.dossierFilter === 'no_ex') return !(Array.isArray(m.exes) && m.exes.length > 0);
         if (this.dossierFilter === 'prefer_no_ex') return Boolean(m.preferNoEx);
+        if (this.dossierFilter === 'prefer_intl') return Boolean(m.preferIntl);
         if (this.dossierFilter === 'has_ex') return Array.isArray(m.exes) && m.exes.length > 0;
         return true;
       });
@@ -1516,6 +1517,7 @@
             <button type="button" class="seg-btn ${this.dossierFilter === 'same_sex' ? 'is-active' : ''}" data-df="same_sex">同性</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'no_ex' ? 'is-active' : ''}" data-df="no_ex">无前任</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'prefer_no_ex' ? 'is-active' : ''}" data-df="prefer_no_ex">介意前任</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'prefer_intl' ? 'is-active' : ''}" data-df="prefer_intl">偏好跨国恋</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'has_ex' ? 'is-active' : ''}" data-df="has_ex">有前任</button>
           </div>
           <select id="dossierSortSelect" class="polaroid-select" style="width:auto;margin:0;font-size:12px;padding:3px 6px;" aria-label="会员排序">
@@ -1556,7 +1558,7 @@
                     ${m.job}${(Array.isArray(m.occupationHistory) && m.occupationHistory.length > 0) ? ' <span style="opacity:0.78;font-size:11px;" title="历史职业：' + this.escapeAttr(m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).join(' → ')) + '">（曾任：' + m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).slice(-2).join('→') + '）</span>' : ''} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
                   </p>
                   <p class="item-desc">
-                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.preferNoEx ? '介意有前任 · ' : ''}${(Array.isArray(m.exes) && m.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(m.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = m.exes.filter(x => x.relationType === 'spouse').length; const dc = m.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + m.exes.length); })()}</span> · ` : ''}${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
+                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.preferNoEx ? '介意有前任 · ' : ''}${m.preferIntl ? '偏好跨国恋 · ' : ''}${(Array.isArray(m.exes) && m.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(m.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = m.exes.filter(x => x.relationType === 'spouse').length; const dc = m.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + m.exes.length); })()}</span> · ` : ''}${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
                   </p>
                 </div>
                 <div class="dossier-actions">
@@ -3045,6 +3047,8 @@
       const tags = [];
       if (ch.preferFirstMarriage) tags.push('只找头婚');
       if (ch.preferNoEx) tags.push('介意有前任');
+      if (ch.preferIntl) tags.push('🌍 偏好跨国恋');
+      if (ch.isOverseasEdu) tags.push(`🎓 海归留学（${ch.overseasEduRegion || '海外'}）`);
       if (ch.orientation === 'same_sex') tags.push('同性取向');
       if (ch.isUnmarriedPregnant) tags.push('未婚先孕准妈妈');
       if (ch.isForeign) {
@@ -3119,6 +3123,7 @@
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px;">
               ${tags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(45,120,90,0.11);color:var(--accent-jade);">${t}</span>`).join('')}
               <button type="button" class="btn-subtle" id="btnProfileToggleNoEx" style="font-size:11px;padding:2px 8px;">${ch.preferNoEx ? '🚫 介意有前任：已开' : '○ 介意有前任：未开'}</button>
+              ${!ch.isForeign ? `<button type="button" class="btn-subtle" id="btnProfileTogglePreferIntl" style="font-size:11px;padding:2px 8px;">${ch.preferIntl ? '🌍 偏好跨国恋：已开' : '○ 偏好跨国恋：未开'}</button>` : ''}
             </div>
           </div>
         </div>
@@ -3271,13 +3276,17 @@
                 ${careerList.length > 0 ? `
                   <div class="profile-career-row">
                     <select id="profileCareerSelect" class="profile-career-select">
+                      ${careerList.some(c => c.job === ch.job) ? '' : `<optgroup label="当前职业"><option value="${this.escapeAttr(ch.job)}" selected>${ch.job}（当前）</option></optgroup>`}
                       ${careerGroups.map(gName => {
                         const items = careerList.filter(c => (c.group || '推荐体面职业') === gName);
                         if (!items.length) return '';
                         return `<optgroup label="${gName}">${items.map(c => {
                           const f = c.fee === 0 ? 0 : (ajieDisc ? Math.round(c.fee * 0.85) : c.fee);
                           const fLabel = f === 0 ? '免费' : ('-¥' + f);
-                          return `<option value="${this.escapeAttr(c.job)}">${c.job} (${fLabel}) · ${c.desc}</option>`;
+                          const idChk = window.GameEngine.isJobAllowedForCharacter ? window.GameEngine.isJobAllowedForCharacter(ch, c.job) : { ok: true };
+                          const idTag = idChk.ok ? '' : (idChk.reason === 'foreign_only' ? '（限外籍）' : '（限本地）');
+                          const isCur = c.job === ch.job;
+                          return `<option value="${this.escapeAttr(c.job)}" ${isCur ? 'selected' : ''} ${(!isCur && !idChk.ok) ? 'disabled' : ''}>${c.job}${isCur ? '（当前）' : idTag} (${fLabel}) · ${c.desc}</option>`;
                         }).join('')}</optgroup>`;
                       }).join('')}
                     </select>
@@ -3289,9 +3298,11 @@
                 <p class="item-title" style="margin:0 0 6px;">🎓 付费更改 / 进修学历（当前：${ch.edu || '高中'}）</p>
                 <div class="profile-career-row">
                   <select id="profileEduSelect" class="profile-career-select">
-                    ${(cfg.EDUCATION_TIERS || []).filter(t => t.edu !== (ch.edu || '高中')).map(t => {
+                    ${(cfg.EDUCATION_TIERS || []).map(t => {
+                      const curEdu = ch.edu || '高中';
+                      const isCur = t.edu === curEdu;
                       const c = window.GameEngine.getEducationChangeCost ? window.GameEngine.getEducationChangeCost(ch, t.edu) : t.baseCost;
-                      return `<option value="${this.escapeAttr(t.edu)}">${t.edu} (-¥${c}) · ${t.desc}</option>`;
+                      return `<option value="${this.escapeAttr(t.edu)}" ${isCur ? 'selected' : ''}>${t.edu}${isCur ? '（当前）' : ' (-¥' + c + ')'} · ${t.desc}</option>`;
                     }).join('')}
                   </select>
                   <button type="button" class="btn-primary" id="btnProfileChangeEdu" style="white-space:nowrap;">🎓 付费更改学历</button>
@@ -3413,6 +3424,18 @@
         }
       };
 
+      const toggleIntlBtn = document.getElementById('btnProfileTogglePreferIntl');
+      if (toggleIntlBtn) {
+        toggleIntlBtn.addEventListener('click', () => {
+          const res = window.GameEngine.togglePreferIntl(ch.id, modalTargetOpts);
+          if (res && res.ok) {
+            this.toast(res.msg, 'jade');
+            this.openProfileModal(ch.id, modalTargetOpts);
+            this.renderAll();
+          }
+        });
+      }
+
       const toggleNoExBtn = document.getElementById('btnProfileToggleNoEx');
       if (toggleNoExBtn) {
         toggleNoExBtn.addEventListener('click', () => {
@@ -3430,6 +3453,10 @@
         changeEduBtn.addEventListener('click', () => {
           const sel = document.getElementById('profileEduSelect');
           if (!sel || !sel.value) return;
+          if (sel.value === (ch.edu || '高中')) {
+            this.toast(`当前学历已是「${ch.edu || '高中'}」，请选择其他学历`, 'warn');
+            return;
+          }
           const res = window.GameEngine.changeCharacterEducation(ch.id, sel.value, modalTargetOpts);
           if (!res.ok) {
             if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
@@ -3495,6 +3522,10 @@
         referJobBtn.addEventListener('click', () => {
           const sel = document.getElementById('profileCareerSelect');
           if (!sel || !sel.value) return;
+          if (sel.value === ch.job) {
+            this.toast(`当前已是「${ch.job}」，请选择其他职业`, 'warn');
+            return;
+          }
           const res = window.GameEngine.referCharacterJob(ch.id, sel.value, modalTargetOpts);
           if (!res.ok) {
             if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
