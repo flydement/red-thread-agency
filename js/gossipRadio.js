@@ -40,19 +40,25 @@
     }
     return out;
   }
-  function fallout(eng,m,partner,rng){
+  function fallout(eng,m,partner,rng,exposedRowId){
     if(!liveMarriage(eng,m)||!adult(partner))return {affected:false,divorced:false};
+    if(window.MarriageReconciliation?.pending(eng,m)){
+      window.MarriageReconciliation.request(eng,m,partner,{kind:'radio',exposedRowId});
+      return {affected:false,divorced:false,pending:true};
+    }
     const mode=window.RelationshipDisclosure.mode(partner);
     if(mode==='easy')return {affected:false,divorced:false};
     if(mode!=='auto'){
-      const out=window.RelationshipDisclosure.react(eng,m,true,partner,{kind:'neighbor',impact:15,rng});
-      return {affected:true,divorced:Boolean(out?.separated)};
+      const out=window.RelationshipDisclosure.react(eng,m,true,partner,{kind:'radio',impact:15,rng,exposedRowId});
+      return {affected:true,divorced:Boolean(out?.separated),pending:Boolean(out?.pending)};
     }
     m.satisfaction=Math.max(0,(Number.isFinite(m.satisfaction)?m.satisfaction:60)-15);
     m.compatibility=Math.max(0,(Number.isFinite(m.compatibility)?m.compatibility:60)-8);
     partner.trust=Math.max(0,(Number.isFinite(partner.trust)?partner.trust:55)-10);
     const risk=Math.min(.65,.20+Math.max(0,70-m.satisfaction)*.008);
-    return {affected:true,divorced:Boolean((m.satisfaction===0||rng()<risk)&&eng.adviseDivorce(m.id)?.ok)};
+    const should=m.satisfaction===0||rng()<risk;
+    const pending=should&&Boolean(window.MarriageReconciliation?.request(eng,m,partner,{kind:'radio',exposedRowId}));
+    return {affected:true,pending,divorced:Boolean(should&&!pending&&eng.adviseDivorce(m.id)?.ok)};
   }
   function broadcast(eng,scene,rng=Math.random){
     const area=district(scene),fail=msg=>({ok:false,msg});
@@ -60,13 +66,13 @@
     if(!(Number.isFinite(eng.state.money)&&eng.state.money>=fee))return fail('游戏币不足 ¥3,000，未扣费。');
     const choice=pool(eng,area), c=choice[Math.min(choice.length-1,Math.max(0,Math.floor(rng()*choice.length)))];
     if(!c)return fail('这个街区没有新的可核实消息，未扣费。');
-    let affected=0,divorced=0;
-    const apply=(m,partner)=>{
-      const r=fallout(eng,m,partner,rng);affected+=Number(r.affected);divorced+=Number(r.divorced);return r.divorced;
+    let affected=0,divorced=0,pending=0;
+    const apply=(m,partner,exposedRowId)=>{
+      const r=fallout(eng,m,partner,rng,exposedRowId);affected+=Number(r.affected);divorced+=Number(r.divorced);pending+=Number(Boolean(r.pending));return r.divorced;
     };
     if(c.kind==='outside'){
       if(!window.HouseholdRelations.radioExpose(eng,c.id).ok)return fail('这段关系已经处理，未扣费。');
-      if(c.family)apply(c.family,c.partner);
+      if(c.family)apply(c.family,c.partner,c.id);
     }
     if(c.kind==='neighbor'){
       if(!window.NeighborAffairs.radioExpose(eng,c.id,(m,id,partner)=>apply(m,partner)).ok)return fail('这段关系已经处理，未扣费。');
@@ -74,7 +80,7 @@
     const [a,b]=c.actors;
     const story=c.kind==='outside'?`${a.name} 与 ${b.name} 原先未公开的第三者关系已被播出。`:
       c.kind==='neighbor'?`${a.name} 与 ${b.name} 的秘密友邻关系已被播出。`:`${a.name} 有已登记的不忠记录（历史消息）。`;
-    const outcome=divorced?` ${divorced} 户夫妻离婚。`:affected?' 对应夫妻的关系下降。':' 没有影响现有婚姻。';
+    const outcome=pending?` ${pending} 户婚姻等待处理县城来信。`:divorced?` ${divorced} 户夫妻离婚。`:affected?' 对应夫妻的关系下降。':' 没有影响现有婚姻。';
     eng.state.money-=fee;
     eng.state.stats ||= {};
     eng.state.stats.totalExpense=(Number(eng.state.stats.totalExpense)||0)+fee;
@@ -83,7 +89,7 @@
     eng.state.gossipRadioAired=[...new Set([...aired(eng),c.key])];
     eng.addEventLog('八卦电台',htmlText(`【${area}】`+story+outcome),'affair');
     eng.saveGame();
-    return {ok:true,msg:story+outcome,divorced,affected};
+    return {ok:true,msg:story+outcome,divorced,affected,pending};
   }
 
   function attach(ui){

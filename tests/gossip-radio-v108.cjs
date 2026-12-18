@@ -54,9 +54,12 @@ const {chromium}=require('playwright');
     const remote=e.state.marriages.find(m=>m.outsideRelations?.[0]?.person.name==='外区试验');
     e.state.currentScene='teachers';
     const out=GossipRadio.broadcast(e,'teachers',()=>.99);
+    const stillMarried=e.state.marriages.includes(remote);
+    if(!stillMarried||out.pending!==1)throw Error('radio must enqueue divorce choice');
+    if(!MarriageReconciliation.resolve(e,remote.id,'divorce').ok)throw Error('radio divorce choice');
     const poor=GossipRadio.broadcast(e,'teachers',()=>0);
     const persisted=GossipRadio.reports(e);
-    return {ok:out.ok,divorced:out.divorced,missing:!e.state.marriages.some(m=>m.id===remote.id),
+    return {ok:out.ok,divorced:Number(stillMarried&&!e.state.marriages.includes(remote)),missing:!e.state.marriages.some(m=>m.id===remote.id),
       money:e.state.money,number:persisted.length,poor:poor.msg,local:persisted[1].story};
    });
    assert.deepEqual({ok:later.ok,divorced:later.divorced,missing:later.missing,money:later.money,number:later.number},

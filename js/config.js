@@ -2348,7 +2348,7 @@ window.GAME_CONFIG = {
     { id: 'prop_cooking',          name: '家常私房菜体验课', cost: 120, icon: '🍲', category: '生活', desc: '将生活习惯提升为「爱做饭收拾」，显著提升眼缘与婚后餐饮维度。' },
     { id: 'prop_tea_habit',        name: '作息调理香茶包',   cost: 140, icon: '🍵', category: '生活', desc: '改善熬夜/抽烟作息为「早睡晨练」或「不抽烟不喝酒」，消除作息摩擦。' },
     { id: 'prop_pet_pass',         name: '萌宠陪伴体验券',   cost: 150, icon: '🐾', category: '生活', desc: '增添「喜欢养猫狗」同好与情绪价值，提升耐心 +10、信任 +10 与眼缘。' },
-    { id: 'prop_career_ref',       name: '体面转行推荐信',   cost: 280, icon: '📜', category: '职业', desc: '专为无业游民/失足妇女定制：体面协助转行正当职业并根除复发隐患，良心口碑大涨。' }
+    { id: 'prop_career_ref',       name: '体面转行推荐信',   cost: 280, icon: '📜', category: '职业', desc: '协助待业或争议职业人物按意愿转行，保留履历并提升信任。' }
   ],
 
   CAREER_REFERRAL_LIST: [
@@ -4781,6 +4781,30 @@ window.GAME_CONFIG = {
       resetJobPool: ['烘焙师', '药店店员', '服装买手店主', '美甲店老板', '幼儿园保育员', '茶室接待'],
       resetCost: 220,
       desc: '过往经历坎坷、承受流言压力，如今只想彻底告别从前，踏实找份正当营生与善意归宿。'
+    },
+    {
+      name: '脱衣舞女', controversial: true, chance: 0.025, scenes: ['nightclub'],
+      genders: ['F'], minAge: 18, maxAge: 58, resetCost: 200,
+      resetJobPool: ['婚庆摄影师', '服装买手店主', '花店店主'],
+      desc: '成年夜场表演从业者。街坊对此评价不一，也有人只在意相处是否合拍。'
+    },
+    {
+      name: '黑市掮客', controversial: true, chance: 0.012, scenes: ['bistro_alley', 'old_town_lane'],
+      genders: ['M', 'F'], minAge: 18, maxAge: 70, resetCost: 210,
+      resetJobPool: ['个体会计', '茶行掌柜', '保险顾问'],
+      desc: '过去替灰色交易牵线，街坊对这段职业经历看法不一。'
+    },
+    {
+      name: '地下赌场跑腿', controversial: true, chance: 0.016, scenes: ['dock_billiards'],
+      genders: ['M', 'F'], minAge: 18, maxAge: 70, resetCost: 180,
+      resetJobPool: ['快递员', '维修电工', '物流车队调度'],
+      desc: '曾在地下赌场做杂务，登门相亲时知道有人会介意这份职业经历。'
+    },
+    {
+      name: '假货推销员', controversial: true, chance: 0.014, scenes: ['market', 'nightmarket'],
+      genders: ['M', 'F'], minAge: 18, maxAge: 70, resetCost: 180,
+      resetJobPool: ['生鲜店主', '社区团购团长', '银行柜员'],
+      desc: '曾从事假货推销，打算寻找更稳定的工作。'
     },
     {
       name: '黑社会',

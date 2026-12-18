@@ -36,6 +36,20 @@
     return next;
   }
 
+  const contestedCareer=job=>window.GAME_CONFIG.RARE_OCCUPATIONS?.find(item=>item.controversial&&item.name===job);
+  const canHoldContestedCareer=(person,career)=>Number.isFinite(person?.age)&&person.age>=career.minAge&&career.genders.includes(person.gender);
+  function normalizeContestedCareer(person){
+    const career=contestedCareer(person?.job);
+    if(!career)return;
+    if(!canHoldContestedCareer(person,career)){
+      person.job=Number.isFinite(person.age)&&person.age<18?'在读学生':'自由职业';
+      if(person.rareOccName===career.name){person.isRareOccupation=false;person.rareOccName=null;}
+    }else{
+      person.isRareOccupation=true;
+      person.rareOccName=career.name;
+    }
+  }
+
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
   }
@@ -325,6 +339,7 @@
             }
             // 自动迁移旧版存档人物立绘配置至 V2 写实立绘母版
             const migrateList = (arr) => (arr || []).forEach((ch) => {
+              normalizeContestedCareer(ch);
               if (ch && ch.look && !ch.look._v2Resolved) {
                 delete ch.look.templateId;
                 if (!window.GAME_CONFIG.MAIN_TRAITS[ch.mainTrait]) {
@@ -347,7 +362,11 @@
             (parsed.marriages || []).forEach((m) => {
               if (m.male) migrateList([m.male]);
               if (m.female) migrateList([m.female]);
+              if(Array.isArray(m.outsideRelations))m.outsideRelations.forEach(row=>normalizeContestedCareer(row?.person));
             });
+            for(const rows of [parsed.dating,parsed.friends,parsed.crushes]){
+              if(Array.isArray(rows))rows.forEach(row=>[row?.male,row?.female].forEach(normalizeContestedCareer));
+            }
             // 兼容补齐旧存档缺失字段与历史ID迁移
             parsed.skills = Object.assign({ affinity: 32, insight: 28, eloquence: 28, planning: 15 }, parsed.skills || {});
             parsed.stats = Object.assign({ totalDeals: 0, forcedDeals: 0, divorces: 0, warmedUpCount: 0, totalIncome: 0, totalExpense: 0 }, parsed.stats || {});
@@ -655,6 +674,7 @@
       if (!ch.job) ch.job = ch.isForeign ? '国际贸易顾问' : '自由职业';
       if (!ch.isForeign && this.isForeignOnlyJob(ch.job)) ch.job = '英语教师';
       if (ch.isForeign && this.isLocalOnlyJob(ch.job)) ch.job = '国际贸易顾问';
+      normalizeContestedCareer(ch);
       if (!ch.name) ch.name = ch.isForeign ? '国际友人' : '匿名嘉宾';
       if (typeof ch.appTier !== 'number' || Number.isNaN(ch.appTier) || ch.appTier < 1) ch.appTier = 2;
       if (typeof ch.wealthTier !== 'number' || Number.isNaN(ch.wealthTier) || ch.wealthTier < 1) ch.wealthTier = 2;
@@ -856,7 +876,8 @@
           job = sb.preferredJob;
         }
       } else if (sb && Number(sb.rareJobMult) >= 99 && age >= 18) {
-        const elig = rareList.filter(ro => ro.genders.includes(gender) && age >= ro.minAge && age <= ro.maxAge);
+        const elig = rareList.filter(ro => ro.genders.includes(gender) && age >= ro.minAge && age <= ro.maxAge &&
+          (!ro.scenes||ro.scenes.includes(sceneId)));
         if (elig.length > 0) {
           rareOcc = pick(elig);
           job = rareOcc.name;
@@ -868,7 +889,9 @@
         for (const ro of rareList) {
           if (ro.genders.includes(gender) && age >= ro.minAge && age <= ro.maxAge) {
             let p = ro.chance;
-            if (ro.name === '黑社会') {
+            if (ro.scenes) {
+              if(!ro.scenes.includes(sceneId))p=0;
+            } else if (ro.name === '黑社会') {
               p = sceneId === 'dock_billiards' ? 0.06 : ((isNightlife || sceneId === 'bistro_alley') ? 0.015 : 0);
             } else if (ro.name === '明星') {
               p = sceneId === 'film_studio' ? 0.15 : (sceneId === 'police_compound' ? 0 : 0.008);
@@ -887,6 +910,8 @@
         }
       }
       if (rareOcc) job = rareOcc.name;
+      // These occupations affect some opinions, not the person's means or character.
+      const legacyRare=rareOcc&&!rareOcc.controversial?rareOcc:null;
       if (job === '明星') {
         wealthTier = 4;
       }
@@ -944,15 +969,15 @@
         orientation,
         appTier,
         styleTag,
-        wealthTier: rareOcc ? rareOcc.wealthTier : wealthTier,
+        wealthTier: legacyRare ? legacyRare.wealthTier : wealthTier,
         celebTags: job === '明星' ? [...((cfg.CELEBRITY_TAGS) || ['🌟 流量光环', '📸 狗仔关注', '✨ 聚光灯体质'])] : undefined,
-        wealthSub: rareOcc ? rareOcc.wealthSub : wealthSub,
+        wealthSub: legacyRare ? legacyRare.wealthSub : wealthSub,
         mainTrait,
         subTraits: [sub1, sub2],
-        hiddenTrait: rareOcc ? pick(['secretly_insecure', 'fear_lonely']) : hiddenTrait,
-        willingness: rareOcc ? randInt(44, 68) : randInt(52, 84),
+        hiddenTrait: legacyRare ? pick(['secretly_insecure', 'fear_lonely']) : hiddenTrait,
+        willingness: legacyRare ? randInt(44, 68) : randInt(52, 84),
         patience: randInt(65, 86),
-        trust: rareOcc ? randInt(28, 48) : randInt(35, 65),
+        trust: legacyRare ? randInt(28, 48) : randInt(35, 65),
         isRareOccupation: Boolean(rareOcc),
         rareOccName: rareOcc ? rareOcc.name : null,
         source: age <= 17 ? '家人代存青春交友卡（仅同龄结交）' : (sceneId ? `${cfg.SCENES[sceneId]?.shortName || '街景'}偶遇` : '自己上门'),
@@ -1373,7 +1398,7 @@
         let weeklyQuarrels = 0;
         for (let i = 0; i < s.marriages.length && weeklyQuarrels < 2; i++) {
           const m = s.marriages[i];
-          if (this.isMarriageArchived(m)) continue;
+          if (this.isMarriageArchived(m)||window.MarriageReconciliation?.pending(this,m)) continue;
           const mis = this.getCoupleMismatchProfile(m);
           if (mis.score > 0 && Math.random() < mis.extraQuarrelChance) {
             const q = this.triggerMismatchQuarrel(m, mis);
@@ -1393,7 +1418,7 @@
       window.HouseholdRelations.weekly(this);
 
       // 婚后夫妻每周概率触发生活事件（育儿 / 婚外情流言风波 / 恩爱日常；已归档家庭跳过）
-      const activeMarriagesForEv = (s.marriages || []).filter(m => !this.isMarriageArchived(m));
+      const activeMarriagesForEv = (s.marriages || []).filter(m => !this.isMarriageArchived(m)&&!window.MarriageReconciliation?.pending(this,m));
       if (!this.fastForwarding && activeMarriagesForEv.length > 0 && Math.random() < 0.54) {
         const targetM = pick(activeMarriagesForEv);
         const hasKids = Array.isArray(targetM.children) && targetM.children.length > 0;
@@ -1464,6 +1489,7 @@
         if (this.isMarriageArchived(m)) continue;
         m.monthsMarried = (m.monthsMarried || 0) + 1;
         if (window.CountyChronicle.monthlyLife(this,m)?.ok) continue;
+        if (window.MarriageReconciliation?.pending(this,m)) continue;
         if (!this.isMarriageArchived(m)) {
           const yNow = Math.floor(m.monthsMarried / 12);
           if (yNow >= 1 && yNow > (m.lastCelebratedAnniversary || 0) && m.pendingAnniversary !== yNow) {
@@ -1998,7 +2024,7 @@
         return { ok: false, msg: '该会员目前无需安排转行帮扶' };
       }
       const cfg = window.GAME_CONFIG;
-      const rareObj = (cfg.RARE_OCCUPATIONS || []).find(r => r.name === char.rareOccName || r.name === char.job);
+      const rareObj = (cfg.RARE_OCCUPATIONS || []).find(r => r.name === char.job || (!r.controversial&&r.name === char.rareOccName));
       const cost = rareObj ? rareObj.resetCost : 180;
       if (this.state.money < cost) {
         return { ok: false, msg: `帮扶转行置办经费不足 ¥${cost}` };
@@ -2017,7 +2043,8 @@
       char.unlockedHidden = true;
       if (char.lifeAttrs) char.lifeAttrs.savings = '略有存款';
       this.changeReputation({ conscience: 5, reliable: 3 }, `帮${char.name}牵线转行成为${newJob}`);
-      this.addHandbook('帮扶重启', `替曾经的「${oldJob}」${char.name}联系了份正当工作（${newJob}），TA红着眼眶说总算能抬头重新开始了！`);
+      this.addHandbook('帮扶重启', rareObj?.controversial?`按${char.name}的意愿从「${oldJob}」转做「${newJob}」，保留职业履历。`:
+        `替曾经的「${oldJob}」${char.name}联系了份正当工作（${newJob}），TA红着眼眶说总算能抬头重新开始了！`);
       this.unlockAchievement('new_leaf', '帮人重启新生活', '为身处困境的罕见职业会员牵线转行，开启安稳新篇');
       this.checkCommissions('career_reset', { char });
       this.saveGame();
@@ -3305,7 +3332,12 @@
       if (this.hasDecor('vinyl_player')) statusMod += 2;
 
       // 罕见职业（无业游民 / 失足妇女）社会压力与善意破冰加成
-      if (target.isRareOccupation && !target.careerResetDone) {
+      if(contestedCareer(target.job)){
+        if(['snob','narcissist','mama'].includes(viewer.mainTrait)){
+          penalty+=12;
+          reasons.push('对方比较看重职业名声，暂时有所顾虑');
+        }
+      } else if (target.isRareOccupation && !target.careerResetDone) {
         if (['snob', 'narcissist', 'mama'].includes(viewer.mainTrait)) {
           penalty += 18;
           reasons.push('对对方过往经历或无固定职业心存顾虑');
@@ -4306,7 +4338,7 @@
       const ageGap = Math.abs((a.age || 30) - (b.age || 30));
       if (ageGap <= 4) rhythm += 6;
       else if (ageGap >= 12) rhythm -= 9;
-      if ((a.isRareOccupation && !a.careerResetDone) || (b.isRareOccupation && !b.careerResetDone)) rhythm -= 7;
+      if ([a,b].some(person=>person.isRareOccupation&&!person.careerResetDone&&!contestedCareer(person.job))) rhythm -= 7;
       if ((m.monthsMarried || 0) >= 6) rhythm += 6;
       if (hasPregnant) rhythm += 5; // 共同迎接新生命更顾家
       if (childCount > 0) rhythm += Math.min(12, childCount * 4); // 孩子带来温暖家庭烟火气
@@ -4842,9 +4874,10 @@
         applyMarriedBoost(4, 10, 8, 1, false);
         effectDesc = `作息调理为「${ch.lifeAttrs.habit}」${isMarried ? '，夫妻生活节奏更合拍（满意度+4）' : '，有效化解生活节奏摩擦'}！`;
       } else if (propId === 'prop_career_ref') {
-        if (ch.job === '无业游民' || ch.job === '失足妇女') {
+        const career=contestedCareer(ch.job);
+        if (ch.job === '无业游民' || ch.job === '失足妇女' || career) {
           const oldPropJob = ch.job;
-          const nextPropJob = ch.gender === 'F' ? '花店花艺师' : '社区物业电工';
+          const nextPropJob = career?pick(career.resetJobPool):ch.gender === 'F' ? '花店花艺师' : '社区物业电工';
           this.recordOccupationHistory(ch, oldPropJob, nextPropJob, '推荐信转行');
           ch.job = nextPropJob;
           ch.careerResetDone = true;
@@ -4856,7 +4889,7 @@
           if (ajieBonus) ch.willingness = clamp((ch.willingness || 60) + 10, 0, 100);
           this.changeReputation({ conscience: 5 + (ajieBonus ? 3 : 0), reliable: 3 + (ajieBonus ? 2 : 0) }, target.isOutside?'完成一笔私人转行推荐':`用体面转行推荐信帮扶${ch.name}开启新生活`);
           const propReaction = isMarried && marriage ? this.computePartnerJobReaction(marriage, role, ch, oldPropJob, nextPropJob) : null;
-          effectDesc = `成功帮扶转行为「${ch.job}」并彻底告别旧行，口碑大涨${propReaction ? '｜' + propReaction.summary : '，信任+25、意愿+18'}！`;
+          effectDesc = `${career?('按本人意愿协助转行为「'+ch.job+'」，保留职业履历，口碑提升'):('成功帮扶转行为「'+ch.job+'」并彻底告别旧行，口碑大涨')}${propReaction ? '｜' + propReaction.summary : '，信任+25、意愿+18'}！`;
         } else {
           ch.trust = clamp((ch.trust || 50) + 12, 0, 100);
           ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + 3, 0, 12);
@@ -4933,6 +4966,11 @@
         desc: '特殊夜场谋生经历（需年满18岁，可触发专属事件，日后可再转正）'
       });
 
+      for(const career of (cfg.RARE_OCCUPATIONS||[]).filter(row=>row.controversial)){
+        byJob.set(career.name,{job:career.name,fee:160,minAge:career.minAge,wealthBoost:false,group:'特殊经历与待业',
+          desc:'争议职业 · '+(career.genders.length===1?'限成年女性':'需年满18岁')+' · 可转行'});
+      }
+
       // 3. 补齐游戏内所有街景、手写角色与罕见职业
       const extraJobs = new Set();
       Object.values(cfg.JOBS_BY_SCENE || {}).forEach((arr) => (arr || []).forEach(j => extraJobs.add(j)));
@@ -4964,6 +5002,11 @@
     }
 
     isJobAllowedForCharacter(ch, job) {
+      const career=contestedCareer(job);
+      if(career&&!canHoldContestedCareer(ch,career)){
+        if(!Number.isFinite(ch?.age)||ch.age<career.minAge)return {ok:false,reason:'adult_only',msg:'该职业需年满18岁'};
+        return {ok:false,reason:'female_only',msg:'该职业限成年女性'};
+      }
       const isFgn = Boolean(ch && ch.isForeign);
       if (!isFgn && this.isForeignOnlyJob(job)) {
         return { ok: false, reason: 'foreign_only', msg: '该职业仅限外籍人士担任' };
@@ -5005,8 +5048,9 @@
       }
 
       const oldJob = ch.job || '自由职业';
-      const isTargetSpecial = (item.job === '失足妇女' || item.job === '无业游民');
-      const wasReformed = (oldJob === '失足妇女' || oldJob === '无业游民') && !isTargetSpecial;
+      const targetCareer=contestedCareer(item.job),oldCareer=contestedCareer(oldJob);
+      const isTargetSpecial = (item.job === '失足妇女' || item.job === '无业游民' || Boolean(targetCareer));
+      const wasReformed = (oldJob === '失足妇女' || oldJob === '无业游民' || Boolean(oldCareer)) && !isTargetSpecial;
 
       if (fee > 0) {
         this.state.money -= fee;
@@ -5014,13 +5058,18 @@
       }
 
       const reason = wasReformed
-        ? '转行转正'
+        ? (oldCareer?'本人转行':'转行转正')
         : (item.job === '无业游民' ? '暂离职场待业' : (item.job === '失足妇女' ? '误入特殊行当' : '红娘介绍'));
       this.recordOccupationHistory(ch, oldJob, item.job, reason);
       ch.job = item.job;
 
       let wealthMsg = '';
-      if (item.job === '失足妇女') {
+      if(targetCareer){
+        ch.isRareOccupation=true;
+        ch.rareOccName=targetCareer.name;
+        ch.careerResetDone=false;
+        ch.hasReformed=false;
+      } else if (item.job === '失足妇女') {
         ch.isRareOccupation = true;
         ch.rareOccName = '失足妇女';
         ch.careerResetDone = false;
@@ -5102,7 +5151,7 @@
         : (isTargetSpecial
           ? '（已记录历史职业）'
           : `（信任+${wasReformed ? 22 : 12}、意愿+${wasReformed ? 18 : 10}）`);
-      const msg = `已为 ${ch.name} 切换职业「${oldJob} → ${item.job}」（${feeText}）${wealthMsg}${wasReformed ? '，已彻底告别旧行！' : '！'}${extraDesc}`;
+      const msg = `已为 ${ch.name} 切换职业「${oldJob} → ${item.job}」（${feeText}）${wealthMsg}${wasReformed&&!oldCareer ? '，已彻底告别旧行！' : '！'}${extraDesc}`;
       this.addHandbook('职业切换', target.isOutside?`完成一笔私人职业服务（${feeText}）。`:msg);
       this.saveGame();
       this.emit('job_referred', { char: ch, oldJob, newJob: item.job, fee, isMarried, partnerReaction });

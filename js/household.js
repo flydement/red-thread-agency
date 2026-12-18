@@ -84,7 +84,7 @@
   }
   function getAlerts(eng) {
     if(!adults(eng))return [];
-    return (eng.state.marriages||[]).flatMap(m=>getVisible(eng,m)
+    return (eng.state.marriages||[]).filter(m=>!window.MarriageReconciliation?.pending(eng,m)).flatMap(m=>getVisible(eng,m)
       .filter(row=>!row.pendingNewPartner&&(row.state==='discovered'||(row.state==='pressured'&&Number.isFinite(row.reviewOn)&&eng.state.day>=row.reviewOn&&row.reviewAcknowledgedOn!==row.reviewOn)))
       .map(row=>({marriage:m,row})));
   }
@@ -398,7 +398,8 @@
     row.state='discovered';row.revealedOn=eng.state.day;
     if(exposeFamily)window.SecretFamily.expose(eng,row.id,m);
     if(row.pendingNewPartner)row.pendingNewPartner=false;
-    if(applyImpact){
+    const partner=m[partnerKey(row.lead)],preference=window.RelationshipDisclosure?.mode(partner);
+    if(applyImpact&&preference!=='easy'){
       m.satisfaction=cap((m.satisfaction||0)-8);
       m.compatibility=cap((m.compatibility||0)-5,5);
     }
@@ -408,7 +409,9 @@
       recordExposure(eng,m,row);
       const baseRisk=cap(.84+(55-(m.satisfaction||55))*.004+(list(m).length-1)*.025,.76,.96);
       const risk=baseRisk*(row.coerced?pressureSupportRisk(eng,row,'hidden'):1);
-      if(rng()<risk){
+      if(applyImpact&&preference!=='easy'&&(preference==='strict'||rng()<risk)){
+        if(window.MarriageReconciliation?.request(eng,m,partner,{kind:'outside',exposedRowId:row.id}))
+          return {ok:true,pending:true,msg:'关系已曝光，夫妻等待处理县城来信。'};
         const done=eng.adviseDivorce(m.id,{exposedRowId:row.id});
         if(done.ok){
           const history=window.CountyChronicle.data(eng.state).history;
@@ -722,7 +725,7 @@
     const day=eng.state.day;
     let revealed=0;
     for(const m of [...(eng.state.marriages||[])]){
-      if(!valid(eng,m))continue;
+      if(!valid(eng,m)||window.MarriageReconciliation?.pending(eng,m))continue;
       const entries=list(m);
       // No bias by sex/gender/orientation: willingness and ongoing strain drive the story.
       const review=entries.find(x=>!x?.pendingNewPartner&&x?.state==='pressured'&&x.reviewOn<=day);
@@ -750,11 +753,11 @@
         const exposureRisk=window.SecretFamily.hasHiddenPending(eng,row.id)?risk*.10:risk;
         if(rng()<exposureRisk){
           const result=reveal(eng,m,row,rng);
-          if(result.divorced)break;
           if(result.ok)revealed++;
+          if(result.divorced||result.pending)break;
         }
       }
-      if(!getMarriage(eng,m.id))continue;
+      if(!getMarriage(eng,m.id)||window.MarriageReconciliation?.pending(eng,m))continue;
       if(entries.length<LIMIT && (m.monthsMarried||0)>=1 && day>=(m.outsideNextDay||0)){
         const stable=list(m).some(x=>x?.state==='open');
         const strain=cap(.035+(60-(m.satisfaction||0))*.0022+(m.compatibility<50?.045:0),.012,.19);

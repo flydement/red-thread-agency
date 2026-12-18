@@ -345,6 +345,8 @@
     if(link.kind==='dating'){
       return Boolean(eng.breakupDating?.(original.id,'私密沟通被发现后分手',false)?.ok);
     }
+    const partner=[original.male,original.female].find(p=>p?.id===link.partner);
+    if(window.MarriageReconciliation?.request(eng,original,partner,{kind:'private'}))return false;
     const index=eng.state.marriages.indexOf(original);
     if(index<0||typeof eng.handleDivorceReturn!=='function')return false;
     eng.state.marriages.splice(index,1);
@@ -365,13 +367,14 @@
       t.discovered=true;
       t.discoveredDay=today(eng);
       t.nextCheckDay=null;
-      const affected=[],fractures=[];
+      const affected=[],fractures=[];let pending=0;
       for(const {link,original} of eligible){
         if(!active(eng,link.kind).includes(original))continue;
         const target=[original.male,original.female].find(p=>p.id===link.partner);
         const custom=window.RelationshipDisclosure?.react(eng,original,link.kind==='marriages',target,{kind:'private',impact:12,rng});
         if(custom){
-          affected.push(link.kind==='marriages'?'夫妻关系':'交往关系');
+          if(!custom.noImpact)affected.push(link.kind==='marriages'?'夫妻关系':'交往关系');
+          if(custom.pending)pending++;
           if(custom.separated)fractures.push({kind:link.kind,id:link.id});
           continue;
         }
@@ -382,12 +385,12 @@
         affected.push(link.kind==='marriages'?'夫妻关系':'交往关系');
         if(fracture(eng,link,original,original[main],chats,rng)){
           fractures.push({kind:link.kind,id:link.id});
-        }
+        }else if(window.MarriageReconciliation?.pending(eng,original))pending++;
       }
       t.fractures=fractures;
       found++;
       const label=fractures.map(x=>x.kind==='marriages'?'原婚姻离婚':'原交往分手').join('、');
-      const text=`私密沟通被发现，${affected.join('、')}受到影响。${label?'发生破裂：'+label+'。':'原关系仍在。'}`;
+      const text=`私密沟通被发现。${affected.length?affected.join('、')+'受到影响。':'关系数值未受到影响。'}${label?'发生破裂：'+label+'。':''}${pending?'有婚姻等待处理县城来信。':label?'':'其余关系仍在。'}`;
       eng.addEventLog?.('私密沟通',text,'general');
     }
     if(changed)eng.saveGame();

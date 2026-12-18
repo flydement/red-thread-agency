@@ -278,7 +278,7 @@
       const custom=policy?.react(eng,pair,married,source===a?b:a,{kind:'anonymous',impact,rng});
       if(custom){
         const note=custom.noImpact?'一方得知伴侣的匿名经历，但并不介意，关系数值未改变。':
-          custom.separated?'匿名经历曝光后，伴侣选择结束关系。':'匿名经历曝光后，两人对这段关系有分歧。';
+          custom.pending?'匿名经历曝光，夫妻等待处理来信。':custom.separated?'匿名经历曝光后，伴侣选择结束关系。':'匿名经历曝光后，两人对这段关系有分歧。';
         eng.addEventLog('匿名经历曝光',note,'crisis');
         continue;
       }
@@ -296,6 +296,7 @@
       pair.lastEventNote=discovery;
       eng.addEventLog('匿名经历曝光',discovery,'crisis');
       if(separated){
+        if(married&&window.MarriageReconciliation?.request(eng,pair,source===a?b:a,{kind:'anonymous'}))continue;
         if(married){
           const i=s.marriages.indexOf(pair);
           if(i>=0){

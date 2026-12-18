@@ -168,7 +168,7 @@
     entry.exposedDay=eng.state.day;
     if(selfExposedBy)entry.selfExposedBy=selfExposedBy;
     mark(eng,entry,people);
-    const ended=[];
+    const ended=[],waiting=[];
     if(divorce)for(const {pair,actorId,partner} of before){
       const policy=window.RelationshipDisclosure;
       if(policy?.seen(eng,'neighbor',entry.id,pair.id,actorId))continue;
@@ -177,12 +177,14 @@
         continue;
       }
       const custom=policy?.react(eng,pair,true,partner,{kind:'neighbor',impact:16,rng});
-      if(custom?custom.separated:eng.adviseDivorce(pair.id).ok)ended.push(pair.id);
+      if(custom){if(custom.separated)ended.push(pair.id);if(custom.pending)waiting.push(pair.id);continue;}
+      if(window.MarriageReconciliation?.request(eng,pair,partner,{kind:'neighbor'})){waiting.push(pair.id);continue;}
+      if(eng.adviseDivorce(pair.id).ok)ended.push(pair.id);
     }
     entry.divorcedIds=[...new Set([...(entry.divorcedIds||[]),...ended])];
     // Set the public child record only after original spouses have separated.
     if(exposeFamily)window.SecretFamily?.exposeNeighbor?.(eng,entry);
-    const msg=divorce?`${selfExposedBy?'当事人已自主公开友邻关系':'友邻婚外关系已曝光'}，${ended.length} 户原家庭离婚，两位当事人都记入「背叛者」经历。`:
+    const msg=divorce?`${selfExposedBy?'当事人已自主公开友邻关系':'友邻婚外关系已曝光'}，${ended.length} 户原家庭离婚${waiting.length?`，${waiting.length} 户请到县城来信处理`:''}；两位当事人都记入「背叛者」经历。`:
       '两位已与原配分开，友邻关系转为公开记录；两位都记入「背叛者」经历。';
     eng.addEventLog?.('友邻关系曝光',msg,'affair');
     return saveNote(eng,entry,msg,{ended});

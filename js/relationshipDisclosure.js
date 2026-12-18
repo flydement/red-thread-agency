@@ -32,8 +32,9 @@
   }
   const top=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
   const down=(x,delta)=>top((Number.isFinite(x)?x:60)-delta,0,100);
-  function react(eng,pair,married,partner,{kind,impact=12,method=null,rng=Math.random}={}){
+  function react(eng,pair,married,partner,{kind,impact=12,method=null,rng=Math.random,exposedRowId}={}){
     if(!adult(partner))return null;
+    if(married&&!method&&window.MarriageReconciliation?.pending(eng,pair))return {separated:false,forgiven:false,noImpact:false,pending:true};
     const preference=mode(partner);
     if(!method&&preference==='auto')return null;
     if(preference==='easy')return {separated:false,forgiven:true,noImpact:true};
@@ -50,12 +51,15 @@
       if(pair.spousePatience)for(const role of ['male','female'])pair.spousePatience[role]=down(pair.spousePatience[role],Math.ceil(change*.4));
     }
     const risk=method?top(odds*(forgiven?.12:.68)-method.bonus*.32,0,1):odds;
-    let separated=false;
+    let separated=false,pending=false;
     if((!method&&preference==='strict')||pair[stat]===0||risk>0&&rng()<risk){
-      if(married)separated=Boolean(eng.adviseDivorce?.(pair.id)?.ok);
+      if(married){
+        pending=!method&&Boolean(window.MarriageReconciliation?.request(eng,pair,partner,{kind,exposedRowId}));
+        if(!pending)separated=Boolean(eng.adviseDivorce?.(pair.id)?.ok);
+      }
       else separated=Boolean(eng.breakupDating?.(pair.id,'伴侣得知'+labels[kind]+'后分手',false)?.ok);
     }
-    return {separated,forgiven,noImpact:false};
+    return {separated,forgiven,noImpact:false,pending};
   }
   function list(eng,id){
     const ctx=matching(eng,id);

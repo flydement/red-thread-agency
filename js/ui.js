@@ -634,7 +634,7 @@
       const mode = document.getElementById('rtSaveMode');
       if(mode) mode.hidden=!window.GameEngine.isSandbox();
       const countyButton=document.getElementById('openInboxBtn');
-      const count=window.CountyChronicle.readInbox(window.GameEngine).length+window.HouseholdRelations.getAlerts(window.GameEngine).length+window.PrivateCompanionLetters.list(window.GameEngine).length;
+      const count=window.CountyChronicle.readInbox(window.GameEngine).length+window.HouseholdRelations.getAlerts(window.GameEngine).length+window.MarriageReconciliation.list(window.GameEngine).length+window.PrivateCompanionLetters.list(window.GameEngine).length;
       if(countyButton){
         const badge=document.getElementById('utilityInboxCount');
         badge.textContent=count>99?'99+':String(count);
@@ -3207,6 +3207,7 @@
       const eng=window.GameEngine,s=eng.state,c=window.CountyChronicle,b=c.data(s);
       const all=c.readInbox(eng);
       const familyAlerts=window.HouseholdRelations.getAlerts(eng);
+      const exposurePending=window.MarriageReconciliation.list(eng).length;
       const group=this.countyFilter||'all';
       const privateLetters=window.PrivateCompanionLetters.list(eng);
       const matches=(entry,key)=>key==='all'||(key==='town'&&!entry.mature)||(entry.mature&&c.topicOf(entry.ev)===key);
@@ -3255,9 +3256,9 @@
              }).join('')}</div>`}
           ${last?`<p class="county-result">上次联办：${this.escapeAttr(last.title)} · ${this.escapeAttr(last.result)} · ${cash(last.net)}（不含独立活动账）</p>`:''}
         </section>`;
-      const inboxCount=all.length+familyAlerts.length+privateLetters.length;
+      const inboxCount=all.length+familyAlerts.length+privateLetters.length+exposurePending;
       const inboxCountFor=id=>id==='all'?inboxCount:
-        all.filter(e=>matches(e,id)).length+(id==='family'?familyAlerts.length:0);
+        all.filter(e=>matches(e,id)).length+(id==='family'?familyAlerts.length+exposurePending:0);
       const inbox=`<section class="county-panel task-list-panel" id="county-inbox">
           ${this.taskListHeading('县城来信', inboxCount, `${inboxCount} 封待处理`)}
           <p class="item-desc">来信不会打断经营。旧信优先排在前面，过期前随时可以处理。</p>
@@ -3267,6 +3268,7 @@
             <button type="button" class="btn-subtle btn-xs" id="countyPractice">去沙盒试剧情</button>
           </div>
           <label class="county-opt"><input type="checkbox" id="countyAdult" ${b.adults?'checked':''}>开启成人关系与家庭剧情（只涉及成年伴侣，可随时关闭）</label>
+          ${exposurePending&&(group==='all'||group==='family')?window.MarriageReconciliation.markup(eng,this.escapeAttr):''}
           ${familyAlerts.length&&(group==='all'||group==='family')?`<div class="county-grid outside-alerts">${familyAlerts.map(({marriage,row})=>`<article class="county-card county-private task-list-row"><strong>家庭协商 · ${row.state==='discovered'?'关系已曝光':'需要回顾压力下的安排'}</strong><p>${this.escapeAttr(marriage.male.name+' 与 '+marriage.female.name)}有一件待协商的家庭事项。</p><button type="button" class="btn-subtle btn-xs" data-outside-mid="${this.escapeAttr(marriage.id)}" data-outside-id="${this.escapeAttr(row.id)}">查看三方意愿</button></article>`).join('')}</div>`:''}
           ${b.adults&&(group==='all'||group==='private-companion')?this.renderPrivateCompanionMail(eng):''}
           <div class="county-grid">${events.length?events.map(({row,ev,pair,mature})=>`<article class="county-card task-list-row ${mature?'county-private':''}">
@@ -3299,6 +3301,13 @@
       if(!inboxOnly){[picks,promo,backup].forEach(el=>el.addEventListener('change',paint));paint();}
       pane.querySelectorAll('[data-county-program]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.plan(eng,btn.dataset.countyProgram,draft))));
       pane.querySelectorAll('[data-county-followup]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.followup(eng,btn.dataset.countyFollowup,btn.dataset.task))));
+      pane.querySelectorAll('[data-marriage-exposure]').forEach(btn=>btn.addEventListener('click',()=>{
+        const m=window.MarriageReconciliation.list(eng).find(x=>x.id===btn.dataset.marriageExposure);
+        if(!m)return;
+        const method=btn.dataset.marriageExposureChoice, c=window.MarriageReconciliation.choices[method];
+        if((method==='divorce'||c.cost)&&!window.confirm(method==='divorce'?'确定结束这段婚姻？':'确定支出 ¥10,000 游戏币尝试挽留？无论结果均扣费。'))return;
+        run(()=>window.MarriageReconciliation.resolve(eng,m.id,method));
+      }));
       pane.querySelectorAll('[data-county-choice]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.resolve(eng,btn.dataset.countyChoice,Number(btn.dataset.idx)))));
       pane.querySelectorAll('[data-county-filter]').forEach(btn=>btn.addEventListener('click',()=>{this.countyFilter=btn.dataset.countyFilter;this.renderManage();pane.querySelector(`[data-county-filter="${this.countyFilter}"]`)?.focus();}));
       pane.querySelectorAll('[data-county-collab]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.collabStart(eng,btn.dataset.countyCollab))));
@@ -4702,7 +4711,7 @@
                           const f = c.fee === 0 ? 0 : (ajieDisc ? Math.round(c.fee * 0.85) : c.fee);
                           const fLabel = f === 0 ? '免费' : ('-¥' + f);
                           const idChk = window.GameEngine.isJobAllowedForCharacter ? window.GameEngine.isJobAllowedForCharacter(ch, c.job) : { ok: true };
-                          const idTag = idChk.ok ? '' : (idChk.reason === 'foreign_only' ? '（限外籍）' : '（限本地）');
+                          const idTag = idChk.ok ? '' : ({foreign_only:'（限外籍）',female_only:'（限成年女性）',adult_only:'（限成年人）'}[idChk.reason]||'（限本地）');
                           const isCur = c.job === ch.job;
                           return `<option value="${this.escapeAttr(c.job)}" ${isCur ? 'selected' : ''} ${(!isCur && !idChk.ok) ? 'disabled' : ''}>${c.job}${isCur ? '（当前）' : idTag} (${fLabel}) · ${c.desc}</option>`;
                         }).join('')}</optgroup>`;
