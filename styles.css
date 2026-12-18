@@ -3949,3 +3949,12 @@ input[type="checkbox"] {
 #dossierMemberSearch { min-width: 0; min-height: 44px; width: 100%; font: inherit; padding-inline: .65em; }
 #dossierClearSearch { min-height: 44px; }
 #dossierSearchStatus { margin: 4px 0 0; }
+#batchMatchPairs .batch-match-pair {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: .35rem .15rem;
+  min-width: 0;
+  min-height: 37px;
+}
+#batchMatchPairs .batch-match-pair > span { min-width: 0; overflow-wrap: anywhere; }

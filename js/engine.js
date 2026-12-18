@@ -3492,9 +3492,15 @@
     evaluatePair(maleId, femaleId) {
       const male = this.state.members.find(m => m.id === maleId);
       const female = this.state.members.find(m => m.id === femaleId);
+      return this.evaluatePairPeople(male,female);
+    }
+
+    evaluatePairPeople(male,female,{preview=false}={}) {
       if (!male || !female) return null;
 
-      const bond = this.getOrInitBond(male.id, female.id);
+      const bond = preview
+        ? (this.state.pairBonds[this.getPairKey(male.id,female.id)]||{dates:0,bonusA:0,forceVal:0})
+        : this.getOrInitBond(male.id, female.id);
       const maleView = this.evaluateOneSide(male, female, bond);
       const femaleView = this.evaluateOneSide(female, male, bond);
 
@@ -3544,7 +3550,7 @@
         canNormalMarry,
         canForceMarry,
         gapAdvice,
-        chemistryTags: (() => {
+        chemistryTags: preview?[]:(() => {
           const pills = [];
           if(window.HouseholdRelations.historyConcern(male,female)||window.HouseholdRelations.historyConcern(female,male)){
             pills.push({label:'介意对方的关系经历',tone:'warn'});
@@ -3775,13 +3781,15 @@
     }
 
     // 拍板领证成单（支持两情相悦正常成婚 & 强扭勉强成婚）
-    finalizeMarriage(maleId, femaleId, isForced = false) {
+    finalizeMarriage(maleId, femaleId, isForced = false, {batch=false} = {}) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '配对不存在' };
       if(pair.restrictedPair||pair.preferenceReason)return {ok:false,msg:pair.preferenceReason||'这组不能安排交往或婚配。'};
       if ((pair.male.age || 0) < 18 || (pair.female.age || 0) < 18) {
         return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，暂不可办理领证成婚' };
       }
+      if(batch&&this.isWeddingConflict(pair.male,pair.female))
+        return {ok:false,msg:'职业冲突会导致婚礼失败，已跳过，双方仍在名册。'};
       const arrestHit = this.triggerWeddingArrestIfConflict(pair.male, pair.female, { source: 'finalizeMarriage' });
       if (arrestHit) return arrestHit;
       if (!isForced && !pair.canNormalMarry) {
@@ -7654,6 +7662,11 @@
       };
     }
 
+    isWeddingConflict(a,b) {
+      return Boolean(a&&b&&((this.isPoliceJob(a.job)&&this.isUnderworldJob(b.job))||
+        (this.isPoliceJob(b.job)&&this.isUnderworldJob(a.job))));
+    }
+
     triggerWeddingArrestIfConflict(c1, c2, opts = {}) {
       if (!c1 || !c2) return null;
       const p1 = this.isPoliceJob(c1.job);
@@ -8341,6 +8354,25 @@
         });
       }
       return items;
+    }
+
+    dailyTodoBatchTargets(data) {
+      const eligible=new Set((this.state.marriages||[]).filter(m=>m&&!this.isMarriageArchived(m)&&
+        !window.MarriageReconciliation?.pending(this,m)).map(m=>m.id));
+      return [...new Map((data?.filteredItems||[]).filter(item=>item.actionType==='revisit'&&eligible.has(item.targetId))
+        .map(item=>[item.targetId,item])).values()];
+    }
+
+    processDailyTodoBatch(opts={}) {
+      const data=this.getDailyTodoData(opts),targets=this.dailyTodoBatchTargets(data);
+      const handled=new Set(),failure=[];
+      for(const item of targets){
+        const result=this.revisitCouple(item.targetId,'phone');
+        if(result.ok)handled.add(item.targetId);
+        else failure.push(result.msg);
+      }
+      const remaining=data.filteredItems.filter(item=>item.actionType!=='revisit'||!handled.has(item.targetId)).length;
+      return {done:handled.size,failed:failure.length,remaining};
     }
 
     getDailyTodoData(opts = {}) {
