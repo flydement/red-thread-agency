@@ -110,7 +110,7 @@
       <div class="pc-selects"><label>当前操作身份
         <select id="pcActor" aria-describedby="pcActorMarital" ${lockedActor?'disabled':''}>${people.map(p=>`<option value="${esc(p.id)}" ${p.id===actor.id?'selected':''}>${esc(personName(p)+' · '+marriageStatus(p,full))}</option>`).join('')}</select>
         <small id="pcActorMarital" class="item-desc">婚姻状态：${esc(marriageStatus(actor,full))}</small></label>
-        <label>选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label></div>
+        <label class="pc-target-select">选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label></div>
       ${target?`<button type="button" class="btn-subtle btn-xs ledger-mobile-shortcut" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}
       <details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
         <label>按姓名或身份筛选 <input id="pcSearch" type="search" value="${esc(draft.query)}" placeholder="姓名、身份或年龄"></label>

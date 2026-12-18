@@ -5359,7 +5359,7 @@
     }
 
     // 移入「朋友」列表（纯友谊，允许 16~17 岁及成年人，移出牵线板）
-    addFriendPair(maleId, femaleId) {
+    addFriendPair(maleId, femaleId, initialFriendship = null) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair || !pair.male || !pair.female) return { ok: false, msg: '配对不存在' };
       const { male, female, maleView, femaleView, bond } = pair;
@@ -5377,13 +5377,13 @@
         id: 'fr_' + (this.uid++),
         male: maleCopy,
         female: femaleCopy,
-        familiarity: initFam,
-        compatibility: initCompat,
+        familiarity: Number.isFinite(initialFriendship?.familiarity) ? clamp(initialFriendship.familiarity, 0, 100) : initFam,
+        compatibility: Number.isFinite(initialFriendship?.compatibility) ? clamp(initialFriendship.compatibility, 0, 100) : initCompat,
         dates: bond ? (bond.dates || 0) : 0,
         weeksKnown: 0,
-        addedDate: this.getDateString(),
+        addedDate: typeof initialFriendship?.addedDate === 'string' ? initialFriendship.addedDate : this.getDateString(),
         lastChatDay: -1,
-        lastNote: '已移入朋友列表保持日常联络，暂不占用牵线板。'
+        lastNote: typeof initialFriendship?.lastNote === 'string' ? initialFriendship.lastNote : '已移入朋友列表保持日常联络，暂不占用牵线板。'
       };
 
       this.state.friends.unshift(friendRecord);
@@ -5415,7 +5415,8 @@
         marriages: { label: '家庭沟通辅导', fee: 160, fields: [['satisfaction', 60, 10, '满意度'], ['compatibility', 60, 4, '契合度']], note: 'lastLedgerCare' },
       };
       const plan = Object.hasOwn(plans, kind) ? plans[kind] : null;
-      const pair = plan && (this.state[kind] || []).find(row => row?.id === id);
+      const pair = plan && ((this.state[kind] || []).find(row => row?.id === id) ||
+        (kind==='friends'&&String(id).startsWith('pending-friend:')?window.AnonymousVenues?.listedFriends(this).find(r=>r.id===id):null));
       if (!pair?.male || !pair?.female) return { ok: false, reason: '未找到这段关系。' };
       const changes = plan.fields.map(([key, fallback, boost, label]) => {
         const current = clamp(Number.isFinite(pair[key]) ? pair[key] : fallback, 0, 100);
@@ -5440,6 +5441,7 @@
       for (const change of changes) pair[change.key] = change.next;
       const msg = `已支付 ¥${fee} 安排${label}，${describe}。`;
       pair[note] = msg;
+      if(pair.pendingFriend)window.AnonymousVenues.pendingFriendUpdate(this,id,pair);
       this.addEventLog(label, `${pair.male.name} 与 ${pair.female.name}：${msg}`, 'general');
       this.saveGame();
       return { ok: true, msg };

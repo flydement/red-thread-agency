@@ -69,6 +69,39 @@ const assert=require('node:assert/strict');
    assert.equal(await p.locator('#pane-manage').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await p.locator('[data-msub=friends]').click();
    assert.match(await p.locator('[data-platonic-friend]').innerText(),/匿名茶客/);
+   const pending=p.locator('.friend-ledger-card[data-platonic-friend]');
+   assert.equal(await pending.count(),1);
+   for(const card of await p.locator('.friend-ledger-card').all()){
+    const sameRow=async (left,right)=>{
+      const a=await card.locator(left).boundingBox(),b=await card.locator(right).boundingBox();
+      assert.ok(a&&b&&Math.abs(a.y-b.y)<1&&a.x<b.x,`${left} and ${right} align`);
+    };
+    await sameRow('.score-row:first-child','.score-row:last-child');
+    await sameRow('[data-friend-to-dating]','[data-friend-to-marry]');
+    assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'friend card does not overflow');
+    for(const button of await card.locator('.dating-actions button').all())
+     assert.ok((await button.boundingBox()).height>=44,'aligned buttons remain easy to tap');
+   }
+
+   assert.match(await pending.locator('.friend-progression-reasons').innerText(),/双方须先恢复单身.*[\s\S]*≥ 50.*≥ 72/);
+   assert.equal(await pending.locator('[data-friend-to-dating]').isDisabled(),true);
+   assert.equal(await pending.locator('[data-friend-to-marry]').isDisabled(),true);
+   assert.equal(await pending.locator('[data-friend-chat]').isEnabled(),true);
+   for(const card of [pending,p.locator('.friend-ledger-card:not([data-platonic-friend])').first()]){
+    await card.locator('[data-friend-profile]').first().click();
+    assert.equal(await p.locator('#modalOverlay').isVisible(),true);
+    await p.evaluate(()=>GameUI.closeModal());
+   }
+
+   const beforeContact=await p.evaluate(()=>JSON.stringify(GameEngine.state.marriages));
+   await pending.locator('[data-friend-chat]').click();
+   assert.match(await pending.locator('.friend-progression-reasons').innerText(),/当前 (5[89]|6[0-2])/);
+   assert.equal(await p.evaluate(()=>JSON.stringify(GameEngine.state.marriages)),beforeContact);
+   await p.evaluate(()=>{GameEngine.state.money=40;GameUI.renderManage();});
+   await pending.locator('[data-ledger-care]').click();
+   assert.equal(await p.evaluate(()=>GameEngine.state.money),10);
+   assert.equal(await p.evaluate(()=>JSON.stringify(GameEngine.state.marriages)),beforeContact);
+
    await p.reload();
    await p.locator('[data-tab=manage]').click();await p.locator('[data-msub=friends]').click();
    assert.equal(await p.locator('[data-platonic-friend]').count(),1);
@@ -79,7 +112,7 @@ const assert=require('node:assert/strict');
     const refuser=Object.assign(make('不愿登记','M'),{anonymousFriendPreference:false}), another=make('待联络乙','F');
     s.members.push(a,b,c,d,refuser,another);
     (s.independentChildren ||= []).push(...[c,d].map(person=>({key:'test-kin-'+person.id,person,parents:[{id:k.id,name:k.name}],registered:true})));
-    s.platonicFriends.push({ids:[a.id,b.id]},{ids:[b.id,a.id]},{ids:[c.id,d.id]},{ids:[refuser.id,another.id]});
+    s.platonicFriends.push({ids:[a.id,b.id],familiarity:66,compatibility:67},{ids:[b.id,a.id]},{ids:[c.id,d.id]},{ids:[refuser.id,another.id]});
     e.saveGame();GameUI.renderManage();
     return {ids:[a.id,b.id],kin:[c.id,d.id],refused:[refuser.id,another.id]};
    });
@@ -88,10 +121,10 @@ const assert=require('node:assert/strict');
     const migrated=await p.evaluate(o=>{
      const s=GameEngine.state, match=(r,ids)=>ids.every(id=>[r.male?.id,r.female?.id].includes(id));
      const rows=s.friends.filter(r=>match(r,o.ids));
-     return {count:rows.length,hasTag:rows.some(r=>r.source||r.anonymous),kin:s.friends.some(r=>match(r,o.kin)),
+     return {count:rows.length,familiarity:rows[0]?.familiarity,compatibility:rows[0]?.compatibility,hasTag:rows.some(r=>r.source||r.anonymous),kin:s.friends.some(r=>match(r,o.kin)),
         refused:s.friends.some(r=>match(r,o.refused)),linked:s.platonicFriends.filter(r=>r.ids.some(id=>o.ids.includes(id))).length};
     },old);
-    assert.deepEqual(migrated,{count:1,hasTag:false,kin:false,refused:false,linked:0});
+    assert.deepEqual(migrated,{count:1,familiarity:66,compatibility:67,hasTag:false,kin:false,refused:false,linked:0});
     if(!attempt){await p.reload();await p.locator('[data-tab=manage]').click();await p.locator('[data-msub=friends]').click();}
    }
 

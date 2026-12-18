@@ -3761,3 +3761,27 @@ input[type="checkbox"] {
 @media (max-width:620px) and (orientation:portrait) {
   .modal-sheet.anonymous-encounter-sheet {align-self:flex-end;}
 }
+
+/* The same friend card grid is used regardless of how the pair met. */
+.friend-ledger-card {display:grid;gap:8px;min-width:0;overflow-wrap:anywhere;}
+.friend-ledger-card .dating-card-head {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:9px;align-items:center;}
+.friend-ledger-card .dating-avatars {gap:4px;}
+.friend-ledger-card .dating-avatars .avatar-thumb {width:44px;height:44px;flex:none;}
+.friend-ledger-card .item-main,.friend-ledger-card .score-row {min-width:0;}
+.friend-ledger-card .item-title {margin:0 0 2px;line-height:1.3;}
+.friend-ledger-card .item-main .item-desc {margin:0;}
+.friend-ledger-card .score-bars-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:0!important;}
+.friend-ledger-card .score-row-head {gap:4px;}
+.friend-ledger-card .score-row-head strong {flex:none;font-variant-numeric:tabular-nums;}
+.friend-ledger-card .dating-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:6px;}
+.friend-ledger-card .dating-actions :is(button,.dating-minor-hint) {
+  width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;
+  padding:4px 5px;justify-content:center;text-align:center;line-height:1.25;
+}
+.friend-ledger-card .dating-actions small {margin-top:3px;}
+.friend-ledger-card .friend-progression-reasons {margin:0;padding:7px 9px;border-radius:7px;background:#f2e8dc;color:#664b3b;}
+.friend-ledger-card .friend-progression-reasons ul {margin:4px 0 0;padding-inline-start:1.1em;}
+
+/* A two-line actor label must not stretch the neighboring object selector. */
+.pc-selects .pc-target-select {align-self:start;align-content:start;width:min(100%,16rem);}
+.pc-selects .pc-target-select select {height:40px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}

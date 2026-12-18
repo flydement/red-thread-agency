@@ -55,7 +55,13 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
    assert.equal(await thread.locator('.avatar-thumb').count(),2);
    assert.equal(await thread.locator('[aria-current="true"]').count(),1);
    assert(await noOverflow(companion));assert(await noOverflow(thread));
-   await companion.locator('#pcTarget').selectOption(fixture.other);
+   const targetSelect=companion.locator('#pcTarget');
+   const selectBefore=await targetSelect.boundingBox();
+   await targetSelect.selectOption(fixture.other);
+   const selectAfter=await targetSelect.boundingBox();
+   assert.equal(selectAfter.height,mobile?44:40,'object chooser stays compact without shrinking tap height');
+   assert.equal(selectAfter.width,selectBefore.width,'long selected names do not stretch the chooser');
+   assert.ok(selectAfter.width<=256);
    const pcJump=companion.locator('#pcSelectedJump');
    if(mobile){
     const pairedBounds=await thread.locator('.avatar-thumb').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()));

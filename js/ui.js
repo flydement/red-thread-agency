@@ -3265,55 +3265,57 @@
         }));
       };
       if (subTab === 'friends') {
+        const rows=[...friendsList,...platonicFriends];
+        const byId=new Map(rows.map(fr=>[fr.id,fr]));
+        const engine=window.GameEngine;
+        const act=(id,mode)=>byId.get(id)?.pendingFriend?window.AnonymousVenues.pendingFriendAction(engine,id,mode):
+          mode==='remove'?engine.returnFriendToRoster(id):engine.chatFriendPair(id,mode);
         pane.innerHTML = `
           ${subTabBarHtml}
           <h2 class="section-heading" style="margin-top:4px;">🤝 朋友列表 (${friendsList.length+platonicFriends.length} 对)</h2>
-          ${platonicFriends.length?`<section class="county-card"><strong>日常朋友</strong>
-            <p class="item-desc">可保持联络；双方均为单身且符合配对条件后，会自动使用普通朋友的互动选项。</p>
-            ${platonicFriends.map(row=>`<div class="dating-card" data-platonic-friend>
-              <div class="relationship-actions">${row.people.map(person=>`<button type="button" class="relationship-person relationship-profile-link"
-                data-platonic-profile="${this.escapeAttr(person.id)}"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
-                ${this.escapeAttr(person.name)}</button>`).join('')}</div>
-            </div>`).join('')}</section>`:''}
-          ${friendsList.length === 0 && !platonicFriends.length ? `
+          ${!rows.length ? `
             <div class="empty-state-box">
               <p class="item-desc" style="margin:0 0 8px;">暂无朋友列表记录。在「红线牵线板」点击「🤝 移入朋友列表」即可把双方移到此处慢慢联络，腾出牵线板位置。</p>
               <button type="button" class="btn-subtle" id="btnSubGoMatch">去红线牵线板</button>
             </div>
-          ` : friendsList.map((fr) => {
+          ` : rows.map((fr) => {
             const isMinor = (fr.male.age || 0) < 18 || (fr.female.age || 0) < 18;
-            const canToDating = !isMinor && (fr.familiarity || 0) >= 50;
-            const canToMarry = !isMinor && (fr.familiarity || 0) >= 72;
+            const familiarity=fr.familiarity ?? 0;
+            const reasons=fr.pendingFriend?fr.reasons:
+              [isMinor?'双方须年满 18 岁':'',window.FamilyLife.related(engine,fr.male.id,fr.female.id)?'双方不得是近亲':''].filter(Boolean);
+            const blocked=fr.pendingFriend||reasons.length>0;
+            const canToDating=!blocked&&familiarity>=50;
+            const canToMarry=!blocked&&familiarity>=72;
             return `
-              <div class="dating-card" data-friend-card="${fr.id}">
+              <div class="dating-card friend-ledger-card" data-friend-card="${this.escapeAttr(fr.id)}" ${fr.pendingFriend?'data-platonic-friend':''}>
                 <div class="dating-card-head">
                   <div class="dating-avatars">
-                    <div class="avatar-thumb clickable-avatar" data-friend-profile="${fr.id}" data-role="male" title="点击查看 ${fr.male.name} 资料">${window.PortraitEngine.renderPortraitSVG(fr.male, { mode: 'avatar' })}</div>
+                    <div class="avatar-thumb clickable-avatar" data-friend-profile="${fr.id}" data-role="male" title="点击查看 ${this.escapeAttr(fr.male.name)} 资料">${window.PortraitEngine.renderPortraitSVG(fr.male, { mode: 'avatar' })}</div>
                     <span class="dating-link-icon">🤝</span>
-                    <div class="avatar-thumb clickable-avatar" data-friend-profile="${fr.id}" data-role="female" title="点击查看 ${fr.female.name} 资料">${window.PortraitEngine.renderPortraitSVG(fr.female, { mode: 'avatar' })}</div>
+                    <div class="avatar-thumb clickable-avatar" data-friend-profile="${fr.id}" data-role="female" title="点击查看 ${this.escapeAttr(fr.female.name)} 资料">${window.PortraitEngine.renderPortraitSVG(fr.female, { mode: 'avatar' })}</div>
                   </div>
                   <div class="item-main">
-                    <p class="item-title">${fr.male.name} (${fr.male.age}岁·${fr.male.job}) & ${fr.female.name} (${fr.female.age}岁·${fr.female.job})</p>
-                    <p class="item-desc">相识 ${fr.weeksKnown || 0} 周（始于 ${fr.addedDate || ''}） · ${isMinor ? '纯友谊联络阶段' : '友情升温中'}</p>
+                    <p class="item-title">${this.escapeAttr(fr.male.name)} (${fr.male.age}岁·${this.escapeAttr(fr.male.job||'职业未登记')}) & ${this.escapeAttr(fr.female.name)} (${fr.female.age}岁·${this.escapeAttr(fr.female.job||'职业未登记')})</p>
+                    <p class="item-desc">相识 ${fr.weeksKnown || 0} 周${fr.addedDate?'（始于 '+this.escapeAttr(fr.addedDate)+'）':''} · ${isMinor ? '纯友谊联络阶段' : '友情升温中'}</p>
                   </div>
                 </div>
                 <div class="score-bars-grid" style="margin:8px 0;">
-                  ${this.renderBarRow('友情 / 熟悉度', fr.familiarity || 50, 100, 'jade')}
-                  ${this.renderBarRow('契合度', fr.compatibility || 55, 100, 'gold')}
+                  ${this.renderBarRow('友情 / 熟悉度', fr.familiarity ?? 50, 100, 'jade')}
+                  ${this.renderBarRow('契合度', fr.compatibility ?? 55, 100, 'gold')}
                 </div>
                 ${fr.lastNote ? `<p class="item-desc" style="margin:0 0 8px;">${this.escapeAttr(fr.lastNote)}</p>` : ''}
                 <div class="dating-actions">
                   <button type="button" class="btn-subtle" data-friend-chat="${fr.id}">💬 闲聊联络</button>
                   ${this.renderLedgerCareButton('friends', fr.id)}
                   <button type="button" class="btn-danger-subtle" data-friend-cold="${fr.id}">😑 敷衍冷落 / 话不投机</button>
-                  ${isMinor ? `
-                    <span class="dating-minor-hint">双方满 18 岁后方可推进</span>
-                  ` : `
-                    <button type="button" class="btn-primary" data-friend-to-dating="${fr.id}" ${canToDating ? '' : 'disabled'} title="需双方满 18 岁且熟悉度 ≥ 50">💕 推进交往${canToDating ? '' : ' (需熟悉度≥50)'}</button>
-                    <button type="button" class="btn-jade" data-friend-to-marry="${fr.id}" ${canToMarry ? '' : 'disabled'} title="需双方满 18 岁且熟悉度 ≥ 72">💍 直接结婚${canToMarry ? '' : ' (需熟悉度≥72)'}</button>
-                  `}
-                  <button type="button" class="btn-subtle" data-friend-return="${fr.id}">↩️ 退回名册</button>
+                  <button type="button" class="btn-subtle" data-friend-return="${fr.id}">↩️ ${fr.pendingFriend?'结束联络':'退回名册'}</button>
+                  <button type="button" class="btn-primary" data-friend-to-dating="${fr.id}" ${canToDating?'':'disabled'}>💕 推进交往</button>
+                  <button type="button" class="btn-jade" data-friend-to-marry="${fr.id}" ${canToMarry?'':'disabled'}>💍 直接结婚</button>
                 </div>
+                ${canToDating&&canToMarry?'':`<div class="friend-progression-reasons item-desc">
+                  ${reasons.length?`<p>暂不可推进：${this.escapeAttr(reasons.join('；'))}。</p>`:''}
+                  <p>熟悉度：交往需 ≥ 50，直接结婚需 ≥ 72（当前 ${familiarity}）。</p>
+                </div>`}
               </div>
             `;
           }).join('')}
@@ -3325,27 +3327,27 @@
         });
         const goMatch = document.getElementById('btnSubGoMatch');
         if (goMatch) goMatch.addEventListener('click', () => this.setTab('matchboard'));
-        pane.querySelectorAll('[data-platonic-profile]').forEach(btn=>btn.addEventListener('click',()=>{
-          const id=btn.dataset.platonicProfile,t=this.resolveLinkedProfile(id,id);
-          if(t)this.openCharacterProfileModal(t.person,{...t.openOpts,privateFamilyViewer:id});
-        }));
         pane.querySelectorAll('[data-friend-profile]').forEach((el) => {
           el.addEventListener('click', () => {
-            const fr = friendsList.find(x => x.id === el.dataset.friendProfile);
+            const fr = byId.get(el.dataset.friendProfile);
             const role = el.dataset.role;
-            if (fr && fr[role]) this.openCharacterProfileModal(fr[role], { isFriend: true, friendId: fr.id, role });
+            if(!fr?.[role])return;
+            if(fr.pendingFriend){
+              const id=fr[role].id,t=this.resolveLinkedProfile(id,id);
+              if(t)this.openCharacterProfileModal(t.person,{...t.openOpts,privateFamilyViewer:id});
+            }else this.openCharacterProfileModal(fr[role], { isFriend: true, friendId: fr.id, role });
           });
         });
         pane.querySelectorAll('[data-friend-chat]').forEach((b) => {
           b.addEventListener('click', () => {
-            const res = window.GameEngine.chatFriendPair(b.dataset.friendChat, 'warm');
+            const res = act(b.dataset.friendChat, 'warm');
             this.toast(res.msg, res.ok ? 'jade' : 'warn');
             this.renderAll();
           });
         });
         pane.querySelectorAll('[data-friend-cold]').forEach((b) => {
           b.addEventListener('click', () => {
-            const res = window.GameEngine.chatFriendPair(b.dataset.friendCold, 'cold');
+            const res = act(b.dataset.friendCold, 'cold');
             this.toast(res.msg, 'warn');
             this.renderAll();
           });
@@ -3368,7 +3370,7 @@
         });
         pane.querySelectorAll('[data-friend-return]').forEach((b) => {
           b.addEventListener('click', () => {
-            const res = window.GameEngine.returnFriendToRoster(b.dataset.friendReturn);
+            const res = act(b.dataset.friendReturn, 'remove');
             this.toast(res.msg, res.ok ? 'jade' : 'warn');
             this.renderAll();
           });
@@ -3907,7 +3909,7 @@
         const peer=row.people.find(p=>p.id!==id);
         if(!peer||seen.has(peer.id))continue;
         const t=this.resolveLinkedProfile(peer.id,peer.id);
-        found.push({person:t?.person||peer,label:'朋友 · 纯友谊',kind:'friend',openOpts:t?.openOpts||{}});
+        found.push({person:t?.person||peer,label:'朋友',kind:'friend',openOpts:t?.openOpts||{}});
         seen.add(peer.id);
       }
       return found;

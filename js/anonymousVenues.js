@@ -83,28 +83,73 @@
   };
   const friendKey=ids=>JSON.stringify([...ids].sort());
   const friendRows=eng=>Array.isArray(eng.state.platonicFriends)?eng.state.platonicFriends:[];
+  const pendingId=ids=>'pending-friend:'+encodeURIComponent(friendKey(ids));
+  const score=(value,fallback)=>Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback;
+  function pairConditions(eng,ids,roster=window.FamilyLife.roster(eng)){
+    if(ids.length!==2||ids[0]===ids[1])return ['需两位不同的人物'];
+    const copies=ids.map(id=>roster.get(id)||[]), people=copies.map(list=>list[0]);
+    if(people.some(p=>!p||p.deceased||p.dead))return ['需双方仍在册'];
+    const reasons=[];
+    if(people.some(p=>!(p.age>=18)))reasons.push('双方须年满 18 岁');
+    const linkedPair=r=>[r.male?.id,r.female?.id].some(id=>ids.includes(id));
+    const live=(eng.state.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m));
+    if(live.some(linkedPair)||(eng.state.dating||[]).some(linkedPair)||
+      live.some(m=>(m.outsideRelations||[]).some(r=>ids.includes(r?.person?.id)))||
+      window.HouseholdRelations.deskCases(eng).some(c=>ids.includes(c.row?.person?.id)))reasons.push('双方须先恢复单身');
+    else if((eng.state.friends||[]).some(linkedPair)||ids.some(id=>!eng.state.members.some(p=>p?.id===id&&p.status==='single')))
+      reasons.push('双方须可从单身名册配对');
+    if(window.FamilyLife.related(eng,...ids))reasons.push('双方不得是近亲');
+    const same=people[0].gender===people[1].gender;
+    if(people.some(p=>(p.orientation==='same_sex')!==same))reasons.push('双方匹配偏好须相符');
+    if(copies.some(list=>list.some(p=>p.anonymousFriendPreference===false)))reasons.push('双方须确认朋友意愿');
+    return reasons;
+  }
   function listedFriends(eng) {
     if(!friendRows(eng).length)return [];
     const roster=window.FamilyLife.roster(eng);
     return friendRows(eng).flatMap(row=>{
-      if(!Array.isArray(row?.ids)||row.ids.length!==2)return [];
+      if(!Array.isArray(row?.ids)||row.ids.length!==2||row.ids[0]===row.ids[1])return [];
       const people=row.ids.map(id=>roster.get(id)?.[0]);
-      return people.every(p=>p&&!p.deceased&&!p.dead)?[{ids:row.ids,key:friendKey(row.ids),people}]:[];
+      if(!people.every(p=>p&&!p.deceased&&!p.dead))return [];
+      return [{id:pendingId(row.ids),ids:row.ids,key:friendKey(row.ids),people,male:people[0],female:people[1],pendingFriend:true,
+        reasons:pairConditions(eng,row.ids,roster),familiarity:score(row.familiarity,50),compatibility:score(row.compatibility,55),
+        weeksKnown:row.weeksKnown||0,addedDate:row.addedDate||'',lastNote:row.lastNote||''}];
     });
   }
-  function standardEligible(eng,ids){
-    const people=ids.map(id=>eng.state.members.find(p=>p.id===id&&p.status==='single'&&p.age>=18&&!p.deceased&&!p.dead));
-    if(people.some(p=>!p))return false;
-    if(ids.some(id=>window.HouseholdRelations.deskCases(eng).some(c=>c.row.person.id===id)))return false;
-    if((eng.state.marriages||[]).some(m=>!eng.isMarriageArchived(m)&&[m.male?.id,m.female?.id].some(id=>ids.includes(id)))||
-      [...(eng.state.dating||[]),...(eng.state.friends||[])].some(r=>[r.male?.id,r.female?.id].some(id=>ids.includes(id))))return false;
-    if(window.FamilyLife.related(eng,...ids))return false;
-    const same=people[0].gender===people[1].gender;
-    return people.every(p=>(p.orientation==='same_sex')===same);
-  }
-  function standardFriend(eng,ids){
+  function standardFriend(eng,ids,initialFriendship){
     const a=eng.state.members.find(p=>p.id===ids[0]),b=eng.state.members.find(p=>p.id===ids[1]);
-    return a.gender==='F'&&b.gender==='M'?eng.addFriendPair(b.id,a.id):eng.addFriendPair(a.id,b.id);
+    return a.gender==='F'&&b.gender==='M'?eng.addFriendPair(b.id,a.id,initialFriendship):eng.addFriendPair(a.id,b.id,initialFriendship);
+  }
+  function findPending(eng,id){
+    return friendRows(eng).find(row=>Array.isArray(row?.ids)&&row.ids.length===2&&pendingId(row.ids)===id);
+  }
+  function pendingFriendUpdate(eng,id,values){
+    const row=findPending(eng,id);
+    if(!row)return false;
+    row.familiarity=score(values.familiarity,50);row.compatibility=score(values.compatibility,55);
+    row.lastNote=values.lastNote;
+    if(!row.addedDate)row.addedDate=eng.getDateString();
+    return true;
+  }
+  function pendingFriendAction(eng,id,mode){
+    const row=findPending(eng,id);
+    if(!row)return {ok:false,msg:'未找到该朋友记录。'};
+    if(mode==='remove'){
+      eng.state.platonicFriends=friendRows(eng).filter(r=>r!==row);
+      eng.saveGame();
+      return {ok:true,msg:'已结束朋友联络，人物及现有关系不变。'};
+    }
+    const fr=listedFriends(eng).find(r=>r.id===id);
+    if(!fr)return {ok:false,msg:'这段朋友关系当前不可联络。'};
+    const cold=mode==='cold';
+    const random=(low,high)=>low+Math.floor(Math.random()*(high-low+1));
+    const f=cold?-random(15,22):random(8,12), c=cold?-random(2,4):random(1,3);
+    row.familiarity=score(fr.familiarity+f,50);row.compatibility=score(fr.compatibility+c,55);
+    if(cold&&row.familiarity===0)return pendingFriendAction(eng,id,'remove');
+    if(!row.addedDate)row.addedDate=eng.getDateString();
+    row.lastNote=cold?'这次话不投机，熟悉度下降。':'日常闲聊联络，熟悉度提高。';
+    eng.saveGame();
+    return {ok:true,msg:row.lastNote+' 当前熟悉度 '+row.familiarity+'。'};
   }
   function isExistingFriend(eng,ids){
     const key=friendKey(ids);
@@ -120,7 +165,7 @@
     if(isExistingFriend(eng,ids))return fail('两人已经是朋友。');
     const target=people[1], unwilling=people.find(person=>roster.get(person.id).some(p=>p.anonymousFriendPreference===false));
     if(unwilling)return fail(`${unwilling.name}暂不愿意登记朋友关系。`);
-    if(standardEligible(eng,ids)){
+    if(!pairConditions(eng,ids,roster).length){
       const r=standardFriend(eng,ids);
       if(r.ok)return {ok:true,msg:`${target.name}接受了朋友邀请。已加入「经营与活动 → 朋友」。`};
       return r;
@@ -147,13 +192,12 @@
     let moved=0;
     for(const r of pending){
       const key=keyFor(r);
-      if(!key||!standardEligible(eng,r.ids)||
-        r.ids.some(id=>!roster.has(id)||roster.get(id).some(p=>p.anonymousFriendPreference===false)))continue;
+      if(!key||pairConditions(eng,r.ids,roster).length)continue;
       // The original invitation already established mutual agreement to be friends.
       // Move through the same entry point as all other friends; don't grant extra familiarity.
       const before=eng.state.platonicFriends;
       eng.state.platonicFriends=before.filter(row=>keyFor(row)!==key);
-      const result=standardFriend(eng,r.ids);
+      const result=standardFriend(eng,r.ids,r);
       if(result.ok)moved++;
       else eng.state.platonicFriends=before;
     }
@@ -476,5 +520,5 @@
       render();
     },chooseActor,selectedVenue:()=>state.venue};
   }
-  window.AnonymousVenues={get,defaultVenue,markup,bind,listedFriends,reconcileFriends};
+  window.AnonymousVenues={get,defaultVenue,markup,bind,listedFriends,reconcileFriends,pendingFriendAction,pendingFriendUpdate};
 })();
