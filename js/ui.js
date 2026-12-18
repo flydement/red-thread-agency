@@ -1778,7 +1778,7 @@
       const e=window.GameEngine,h=window.HouseholdRelations;
       const visible=h.adults(e);
       const children=(m.children||[]).map((child,i)=>({child,key:String(child?.id||m.id+':child:'+i)})).filter(x=>x.child);
-      const pregnancies=[m.male,m.female].map(p=>({person:p,info:window.FamilyLife.pregnancyInfo(e,p)})).filter(r=>r.info);
+      const pregnancies=[m.male,m.female].map(p=>({person:p,info:window.FamilyLife.pregnancyInfo(e,p,{includeAnonymous:false})})).filter(r=>r.info);
       const spousePlans=[m.male,m.female].filter(p=>p?.gender==='F')
         .map(person=>({person,plan:window.SpousePregnancy.status(e,m,person.id,{activeOnly:true})})).filter(x=>x.plan?.active);
       const knownMothers=new Set([...pregnancies,...spousePlans].map(x=>x.person?.id));
@@ -3222,6 +3222,7 @@
           <button type="button" class="seg-btn ${subTab === 'dating' ? 'is-active' : ''}" data-msub="dating">💕 交往 (${datingList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
           ${neighborService?`<button type="button" class="seg-btn ${subTab === 'neighbors'?'is-active':''}" data-msub="neighbors">友邻${neighborCount!=null?` <span class="relationship-tab-count" aria-label="${neighborCount} 段友邻记录">${neighborCount}</span>`:''}</button>`:''}
+          <button type="button" class="seg-btn ${subTab === 'anonymous' ? 'is-active' : ''}" data-msub="anonymous">匿名者</button>
           <button type="button" class="seg-btn ${subTab === 'outside' ? 'is-active' : ''}" data-msub="outside">第三者${outsideCount!==null?` <span class="relationship-tab-count" aria-label="${outsideCount} 段在册">${outsideCount}</span>`:('')}</button>
         </div>
       `;
@@ -3236,6 +3237,7 @@
         return;
       }
       if (subTab === 'neighbors'&&neighborData&&this.renderNeighborAffairs) { this.renderNeighborAffairs(pane,subTabBarHtml,neighborData);return; }
+      if (subTab === 'anonymous') { window.AnonymousLedger.render(this,pane,subTabBarHtml);return; }
       if (subTab === 'outside') { this.renderRelationshipDesk(pane,subTabBarHtml);return; }
       if (subTab === 'county'||subTab === 'inbox') { this.renderCountyDesk(pane,subTabBarHtml,subTab==='inbox');return; }
       const bindLedgerCare = () => {
@@ -3907,7 +3909,7 @@
       const wards=window.ChildCustody.forCaregiver(window.GameEngine,ch.id);
       const wardKeys=new Set(wards.map(row=>row.key));
       const listedChildren=window.FamilyLife.forParent(window.GameEngine,ch.id).filter(row=>!wardKeys.has(row.key));
-      const pregnancy=window.FamilyLife.pregnancyInfo(window.GameEngine,ch);
+      const pregnancy=window.FamilyLife.pregnancyInfo(window.GameEngine,ch,{includeAnonymous:window.HouseholdRelations.adults(window.GameEngine)});
       const isRegisteredMember = s.members.some(m => m.id === ch.id);
       const isMarried = Boolean(opts.isMarried);
       const isDating = Boolean(opts.isDating);
@@ -4055,6 +4057,7 @@
         ${showPrivateHistory?`<details class="sb-section" id="profilePrivateHistory">
           <summary>私密档案 · <span id="profilePrivateStatus">${privateHistory.label(ch)}</span></summary>
           <p class="item-desc">只记人物自述或实际发生的剧情；恋爱、结婚和第三者身份不会自动改变状态。</p>
+          <p class="item-desc" id="profileAnonymousCount">匿名者 · 一夜情次数：${window.AnonymousLedger.countForPerson(window.GameEngine,ch.id)}</p>
           <label>性经历自述 <select id="profilePrivateHistorySelect" ${ch.intimacyConfirmed?'disabled':''}>
             <option value="unknown" ${privateHistory.status(ch)==='unknown'?'selected':''}>未登记</option>
             <option value="none" ${privateHistory.status(ch)==='none'?'selected':''}>没有性经历</option>
@@ -4080,7 +4083,7 @@
           ${secretChildren.map(r=>r.status==='pending'?`<p>秘密计划 · 还需 ${window.SecretFamily.remaining(window.GameEngine,r)} 个月</p>`:
             `<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.child.id)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,r.child))}</button>`).join('')}
         </details>`:''}
-        ${pregnancy?`<p class="county-plan" id="profilePregnancy">怀孕中 · 距预产期 ${pregnancy.remaining} 天（第 ${pregnancy.year} 年 ${pregnancy.month} 月 ${pregnancy.day} 日） · 父亲：未知</p>`:''}
+        ${pregnancy?`<p class="county-plan" id="profilePregnancy">怀孕中${pregnancy.anonymous?' · 匿名记录':''} · 距预产期 ${pregnancy.remaining} 天（第 ${pregnancy.year} 年 ${pregnancy.month} 月 ${pregnancy.day} 日） · 父亲：未知</p>`:''}
         ${householdPregnancy?`<p class="county-plan" id="profileHouseholdPregnancy">怀孕中 · 距预产期 ${this.pregnancyDaysLeft(householdPregnancy)} 天${householdPregnancy.private?' · 私密记录':''}</p>`:''}
         ${spousePregnancy?`<details class="profile-info-fold county-plan spouse-pregnancy-fold" id="profileSpousePregnancy" ${opts.keepSpousePregnancy||opts.spousePregnancyFeedback?'open':''}>
           <summary>

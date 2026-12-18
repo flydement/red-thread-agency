@@ -1191,6 +1191,7 @@
       window.SpousePregnancy.settle(this);
       window.HouseholdRelations.settleBirths(this);
       window.SecretFamily.settleNeighbors(this);
+      window.AnonymousLedger.settle(this);
       if(newMonth)this.settleMonthly();
 
       this.rollWeather();
@@ -2874,6 +2875,7 @@
       window.HouseholdRelations.settleBirths(this);
       window.SecretFamily.settleNeighbors(this);
       window.SecretFamily.settle(this);
+      window.AnonymousLedger.settle(this);
       for(const m of s.marriages||[])if(!this.isMarriageArchived(m))window.HouseholdRelations.finishChildPlan(this,m);
       window.FamilyLife.syncScenes(this);
       this.addEventLog('沙盒跨年', `全城时间快进 1 年至第 ${s.year} 年，全员自然增长 1 岁`, 'general');

@@ -59,8 +59,12 @@
     const at=Math.max(0,current+day-s.day);
     return {year:Math.floor(at/360)+1,month:Math.floor(at%360/30)+1,day:at%30+1};
   }
-  function pregnancyInfo(eng,person){
-    if(!canBePregnant(person))return null;
+  function pregnancyInfo(eng,person,{includeAnonymous=true}={}){
+    if(!canBePregnant(person)){
+      const anonymous=includeAnonymous&&person?.id&&window.AnonymousLedger?.activeForMother(eng,person.id);
+      if(!anonymous)return null;
+      return {...calendarAt(eng,anonymous.dueDay),remaining:Math.max(0,anonymous.dueDay-eng.state.day),anonymous:true};
+    }
     const due=Number.isSafeInteger(person.pregnancyDueDay)?person.pregnancyDueDay:eng.state.day+120;
     return {...calendarAt(eng,due),remaining:Math.max(0,due-eng.state.day)};
   }
@@ -70,7 +74,7 @@
     const mother=knownMother?.id===motherId?knownMother:
       eng.findCharacterTarget?.(motherId)?.char||
       window.HouseholdRelations?.deskCases?.(eng).find(c=>c.row.person?.id===motherId)?.row.person;
-    if(canBePregnant(mother)||window.SpousePregnancy?.activeForMother(eng,motherId))return true;
+    if(canBePregnant(mother)||window.SpousePregnancy?.activeForMother(eng,motherId)||window.AnonymousLedger?.activeForMother(eng,motherId))return true;
     if(plans(eng).some(r=>r?.status==='pending'&&r.parentIds?.[0]===motherId))return true;
     const hasPublic=window.HouseholdRelations?.hasActiveBirthForMother;
     if(hasPublic)return hasPublic(eng,motherId);
@@ -89,7 +93,7 @@
     const hidden=plans(eng).filter(r=>r&&!r.copiedTo&&!childIds.has(r.child?.id)&&
       ['pending','born'].includes(r.status)&&
       (r.familyId===m.id||rows.has(r.rowId)||womenIds.has(r.parentIds?.[0]))).length;
-    const pregnancies=women.reduce((total,p)=>total+Number(canBePregnant(p)||window.SpousePregnancy?.activeForMother(eng,p.id)||false),0);
+    const pregnancies=women.reduce((total,p)=>total+Number(Boolean(canBePregnant(p)||window.SpousePregnancy?.activeForMother(eng,p.id)||window.AnonymousLedger?.activeForMother(eng,p.id))),0);
     const publicSlots=window.HouseholdRelations?.pendingBirthCount?
       window.HouseholdRelations.pendingBirthCount(eng,m):Number(Boolean(m.familyChildPlan));
     return children.length+hidden+pregnancies+publicSlots;
@@ -308,5 +312,5 @@
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }
   const status=(eng,row)=>row?{grown:byKey(eng,row.key),adult:age(eng,row.child)>=216,staying:row.child.familyLifeDecision==='stay'}:null;
-  window.FamilyLife={birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,pregnancyOccupied,reservedChildren,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
+  window.FamilyLife={roster,birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,pregnancyOccupied,reservedChildren,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
 })();
