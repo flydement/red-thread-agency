@@ -7,6 +7,7 @@ const {chromium}=require('playwright');
   for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
    const p=await b.newPage({viewport:{width,height}}),errors=[];
    p.on('pageerror',e=>errors.push(e.message));
+   p.on('dialog',d=>d.accept());
    await p.route('https://fonts.googleapis.com/**',r=>r.abort());
    await p.goto(process.env.BASE_URL||'http://127.0.0.1:9048',{waitUntil:'domcontentloaded'});
    const seed=await p.evaluate(()=>{
@@ -53,7 +54,9 @@ const {chromium}=require('playwright');
    await p.locator('#batchMatchMode').selectOption('marriage');
    await rows.first().waitFor();
    assert.equal(await rows.count(),1);
-   await p.locator('#batchMatchConfirm').click();
+   await rows.locator('input').uncheck();
+   assert.equal(await p.locator('#batchMatchConfirm').isDisabled(),true);
+   await p.locator('#batchMatchAll').click();
    assert.match(await p.locator('#batchMatchStatus').innerText(),/成功 1 对，未办理 0 对。名册剩余 2 人/);
    assert.equal(await p.getByRole('heading',{name:'批量自动匹配'}).isVisible(),true,'wedding modal must not interrupt result');
    assert.deepEqual(await p.evaluate(({c,d,x,y})=>{

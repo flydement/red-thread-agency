@@ -5420,6 +5420,9 @@
     openArchiveConfirmModal(marriageId) {
       const m = window.GameEngine.state.marriages.find(x => x.id === marriageId);
       if (!m) return;
+      if(window.GameEngine.marriageArchiveBlockedByPregnancy(m)){
+        this.toast('该家庭仍有进行中的孕期，暂不能归档。','warn');return;
+      }
       this.openModal(`
         <h2 class="section-heading">📦 确认归档封存该家庭？</h2>
         <p class="advice-line" style="margin-bottom:14px;">
@@ -5441,10 +5444,10 @@
     },
 
     openBatchArchiveConfirmModal(marriageIds) {
-      const idSet = new Set(Array.isArray(marriageIds) ? marriageIds : []);
-      const targets = (window.GameEngine.state.marriages || []).filter(x => idSet.has(x.id));
-      if (targets.length === 0) {
-        this.toast('请先勾选至少一对在访家庭', 'warn');
+      const eng=window.GameEngine,{ready:targets,skippedPregnancies}=eng.marriageArchivePlan(marriageIds);
+      const skipped=skippedPregnancies.length;
+      if (!targets.length) {
+        this.toast(skipped?`已跳过 ${skipped} 户有孕期的家庭，未归档任何家庭。`:'请先勾选至少一对在访家庭','warn');
         return;
       }
       const preview = targets.slice(0, 6).map(m => `${m.male.name} & ${m.female.name}（满意度 ${m.satisfaction}）`).join('、')
@@ -5454,6 +5457,7 @@
         <p class="advice-line" style="margin-bottom:10px;">
           即将封存以下 <strong>${targets.length}</strong> 户家庭：${preview}。
         </p>
+        ${skipped?`<p class="county-plan" id="batchArchivePregnancySkip">默认跳过有孕期的 ${skipped} 户（含第三者孕期）。</p>`:''}
         <p class="item-desc" style="margin-bottom:14px;color:var(--text-muted);">
           批量归档后，所选家庭将从回访墙移除并计入顶部「已归档统计」，<strong>封存操作不可撤销</strong>；未勾选的家庭不受任何影响。
         </p>
@@ -5464,7 +5468,12 @@
       `);
       document.getElementById('btnCancelBatchArchive').addEventListener('click', () => this.closeModal());
       document.getElementById('btnConfirmBatchArchive').addEventListener('click', () => {
-        const res = window.GameEngine.batchArchiveMarriages(targets.map(x => x.id));
+        // Pass the original selection so execution can report skipped cases, rechecking each one.
+        const stillAllowed=new Set(targets.map(x=>x.id));
+        const newlyKnown=eng.marriageArchivePlan(marriageIds);
+        const toCheck=[...stillAllowed,...newlyKnown.skippedPregnancies.map(m=>m.id)];
+        const res=eng.batchArchiveMarriages(toCheck);
+        if(skipped&&res.skippedCount<skipped)res.msg+=`另有孕期状态变化的家庭未纳入本次归档。`;
         if (res.ok) {
           this.selectedMarriageIds = [];
           this.marriageBatchMode = false;

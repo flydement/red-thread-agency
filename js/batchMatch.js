@@ -116,17 +116,22 @@
       <div class="county-choices">
         <button type="button" id="batchMatchPreview" class="btn-subtle">预览候选</button>
         <button type="button" id="batchMatchConfirm" class="btn-primary" disabled>确认批量办理</button>
+        <button type="button" id="batchMatchAll" class="btn-jade" disabled>自动匹配全部</button>
         <button type="button" id="batchMatchClose" class="btn-subtle">关闭</button>
       </div><p id="batchMatchStatus" class="item-desc" role="status"></p><div id="batchMatchPairs"></div>`);
     const sheet=document.getElementById('modalSheet'),get=id=>sheet.querySelector('#'+id);
     const mode=get('batchMatchMode'),scan=get('batchMatchPreview'),submit=get('batchMatchConfirm');
-    const status=get('batchMatchStatus'),box=get('batchMatchPairs');
+    const status=get('batchMatchStatus'),box=get('batchMatchPairs'),all=get('batchMatchAll');
     let revision=0,plan=null;
-    const update=()=>{submit.disabled=!plan||!box.querySelector('input:checked');};
+    const update=()=>{
+      submit.disabled=!plan||!box.querySelector('input:checked');
+      all.disabled=!plan?.pairs.length;
+      all.textContent='自动匹配全部 · '+(labels[mode.value]||'');
+    };
     const refresh=async()=>{
       const now=++revision,selected=mode.value;
       const cancelled=()=>now!==revision||!mode.isConnected||document.getElementById('modalOverlay').classList.contains('is-hidden');
-      plan=null;box.replaceChildren();submit.disabled=true;scan.disabled=true;
+      plan=null;box.replaceChildren();update();scan.disabled=true;
       status.textContent='正在检查名单与配对条件…';
       const proposed=await preview(eng,selected,{cancelled,progress:(n,total)=>{status.textContent=`已检查 ${n}／${total} 组…`;}});
       if(cancelled())return;
@@ -141,11 +146,9 @@
     scan.addEventListener('click',refresh);mode.addEventListener('change',refresh);
     box.addEventListener('change',update);
     get('batchMatchClose').addEventListener('click',()=>{revision++;ui.closeModal();});
-    submit.addEventListener('click',()=>{
-      if(!plan)return;
-      const keys=[...box.querySelectorAll('input:checked')].map(input=>plan.pairs[Number(input.value)]?.key).filter(Boolean);
-      if(!keys.length)return;
-      submit.disabled=true;ui._batchMatchApplying=true;
+    const execute=keys=>{
+      if(!plan||!keys.length)return;
+      submit.disabled=true;all.disabled=true;ui._batchMatchApplying=true;
       let result;
       try{result=apply(eng,plan,keys);}finally{ui._batchMatchApplying=false;}
       plan=null;
@@ -154,6 +157,13 @@
       box.innerHTML=[...result.success.map(r=>`<p class="county-plan">已${labels[result.mode]}：${esc(r.names.join(' × '))}</p>`),
         ...result.failures.map(r=>`<p class="county-plan">未办理：${esc(r.names.join(' × '))} · ${esc(r.reason)}</p>`)].join('');
       ui.renderAll();
+    };
+    submit.addEventListener('click',()=>execute([...box.querySelectorAll('input:checked')]
+      .map(input=>plan?.pairs[Number(input.value)]?.key).filter(Boolean)));
+    all.addEventListener('click',()=>{
+      if(!plan?.pairs.length)return;
+      if(!window.confirm(`为当前全部 ${plan.pairs.length} 对合格候选${labels[plan.mode]}？未配到或未办成的人仍留在名册。`))return;
+      execute(plan.pairs.map(row=>row.key));
     });
     refresh();
   }

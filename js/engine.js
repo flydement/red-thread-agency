@@ -5331,10 +5331,35 @@
       return Boolean(m && m.archived);
     }
 
+    marriageArchiveBlockedByPregnancy(m,publicBirths=null) {
+      if(!m?.id)return false;
+      if(m.spousePregnancyPlan?.motherId||
+        ['birth','paid_birth','pressure_birth'].includes(m.familyChildPlan?.kind))return true;
+      const relations=Array.isArray(m.outsideRelations)?m.outsideRelations:[];
+      const rowIds=new Set(relations.map(r=>r?.id).filter(Boolean));
+      const hidden=(this.state.secretFamilyRecords||[]).some(r=>r?.status==='pending'&&
+        (r.familyId===m.id||rowIds.has(r.rowId)));
+      if(hidden)return true;
+      if((publicBirths?publicBirths.get(m.id):window.HouseholdRelations.pregnanciesInHousehold(this,m))?.length)return true;
+      return [m.male,m.female,...relations.map(r=>r?.person)].some(p=>p?.id&&
+        (p.isUnmarriedPregnant||window.FamilyLife.pregnancyOccupied(this,p.id,p)));
+    }
+
+    marriageArchivePlan(ids){
+      const wanted=new Set(Array.isArray(ids)?ids:[]);
+      const valid=(this.state.marriages||[]).filter(m=>m?.id&&wanted.has(m.id)&&!this.isMarriageArchived(m));
+      const snapshot=window.HouseholdRelations.pregnancyHouseholdSnapshot(this);
+      const ready=[],skippedPregnancies=[];
+      for(const m of valid)(this.marriageArchiveBlockedByPregnancy(m,snapshot)?skippedPregnancies:ready).push(m);
+      return {ready,skippedPregnancies};
+    }
+
     archiveMarriage(marriageId) {
       const idx = this.state.marriages.findIndex(m => m.id === marriageId);
       if (idx === -1) return { ok: false, msg: '未找到该已婚家庭记录' };
       const m = this.state.marriages[idx];
+      if(this.isMarriageArchived(m))return {ok:false,msg:'该家庭已经归档。'};
+      if(this.marriageArchiveBlockedByPregnancy(m))return {ok:false,msg:'该家庭仍有进行中的孕期，暂不能归档。'};
       this.state.archivedStats = Object.assign({
         count: 0, totalSatisfactionSum: 0, warmedCount: 0, sameSexCount: 0
       }, this.state.archivedStats || {});
@@ -6471,10 +6496,12 @@
     }
 
     batchArchiveMarriages(marriageIds) {
-      const idSet = new Set(Array.isArray(marriageIds) ? marriageIds : []);
-      const targets = (this.state.marriages || []).filter(m => idSet.has(m.id));
+      const {ready:targets,skippedPregnancies}=this.marriageArchivePlan(marriageIds);
+      const skippedCount=skippedPregnancies.length;
+      const skippedIds=skippedPregnancies.map(m=>m.id);
       if (targets.length === 0) {
-        return { ok: false, count: 0, msg: '未选中有效的在访已婚家庭' };
+        return {ok:false,count:0,skippedCount,skippedIds,msg:skippedCount?
+          `已跳过 ${skippedCount} 户有孕期的家庭，未归档任何家庭。`:'未选中有效的在访已婚家庭'};
       }
       this.state.archivedStats = Object.assign({
         count: 0, totalSatisfactionSum: 0, warmedCount: 0, sameSexCount: 0, totalChildren: 0
@@ -6507,8 +6534,9 @@
         ok: true,
         count: targets.length,
         archivedIds,
+        skippedCount,skippedIds,
         archivedStats: this.state.archivedStats,
-        msg: `已批量归档封存 ${targets.length} 户家庭，仅保留累计统计数据`
+        msg: `已归档 ${targets.length} 户家庭。${skippedCount?`已跳过 ${skippedCount} 户有孕期的家庭，仍保留在回访墙。`:''}`
       };
     }
 
