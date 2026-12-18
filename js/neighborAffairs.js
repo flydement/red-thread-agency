@@ -221,6 +221,15 @@
   function exactPair(ids,entry){
     return Array.isArray(ids)&&ids.length===2&&new Set(ids).size===2&&entry.participantIds.every(id=>ids.includes(id));
   }
+  function safeInteract(eng,id,{consentIds}={}){
+    const entry=find(eng,id),ctx=deepContext(eng,entry);
+    if(!ctx||ctx.reason)return result(false,ctx?.reason||'只有未曝光的有效友邻关系可以进行安全交流。');
+    if(!exactPair(consentIds,entry))return result(false,'安全交流也须两位当事人分别确认。');
+    const before=Number.isSafeInteger(entry.safeCount)&&entry.safeCount>=0?entry.safeCount:0;
+    entry.safeCount=Math.min(Number.MAX_SAFE_INTEGER,before+1);
+    eng.saveGame();
+    return result(true,`安全交流完成，仅登记次数（累计 ${entry.safeCount} 次）。`,{safeCount:entry.safeCount});
+  }
   function deepInteract(eng,id,{consentIds,pregnancyConsentIds,rng=Math.random}={}){
     const entry=find(eng,id),ctx=deepContext(eng,entry);
     if(!ctx||ctx.reason)return result(false,ctx?.reason||'只有未曝光的有效友邻关系可以进行深入交流。');
@@ -287,6 +296,7 @@
         nextReviewDay:entry.status==='ended'?null:entry.nextReviewDay||null,
         endedBy:entry.endedBy||null,endedDay:entry.endedDay||null,wasExposed:entry.wasExposed===true,
         deepCount:Number(entry.deepCount)||0,
+        safeCount:Number.isSafeInteger(entry.safeCount)&&entry.safeCount>0?entry.safeCount:0,
         startReason:entry.status==='neighbor'?startReason(eng,entry,index):'',
         people:livePeople(eng,entry,index).map((x,i)=>({
           ...publicPerson(x.person,x.marriage,x.spouse),originalMarried:Boolean(originalMarriage(eng,entry,i)),
@@ -295,5 +305,5 @@
       }))};
   }
   const count=eng=>enabled(eng)?rows(eng).filter(usableEntry).length:null;
-  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
+  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,safeInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
 })();
