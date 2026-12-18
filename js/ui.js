@@ -3817,22 +3817,25 @@
           ${privateAgreements.map(([key,x])=>`<p><strong>${this.escapeAttr(window.CountyChronicle.adultTopics[key]||'关系约定')}</strong>：${this.escapeAttr(x?.note||'')}（第 ${Number(x?.day)||1} 天）</p>`).join('')}
         </details>`:''}
 
-        <div class="profile-attr-grid">
-          <div class="profile-attr-card"><strong>住房情况</strong>${life.housing || '未登记'}</div>
-          <div class="profile-attr-card"><strong>出行代步</strong>${life.car || '未登记'}</div>
-          <div class="profile-attr-card"><strong>家庭氛围</strong>${life.family || '未登记'}</div>
-          <div class="profile-attr-card"><strong>生活习惯</strong>${life.habit || '未登记'}</div>
-          <div class="profile-attr-card"><strong>存款底气</strong>${life.savings || '未登记'}</div>
-          <div class="profile-attr-card"><strong>隐藏心事</strong>${ch.unlockedHidden && hObj ? hObj.name + '（' + (hObj.desc || '已摸清') + '）' : '尚未解锁（请喝茶深聊）'}</div>
-        </div>
+        <details id="profilePersonalDetails" class="profile-info-fold" ${opts.keepPersonalDetails?'open':''}>
+          <summary>个人情况</summary>
+          <div class="profile-attr-grid">
+            <div class="profile-attr-card"><strong>住房情况</strong>${life.housing || '未登记'}</div>
+            <div class="profile-attr-card"><strong>出行代步</strong>${life.car || '未登记'}</div>
+            <div class="profile-attr-card"><strong>家庭氛围</strong>${life.family || '未登记'}</div>
+            <div class="profile-attr-card"><strong>生活习惯</strong>${life.habit || '未登记'}</div>
+            <div class="profile-attr-card"><strong>存款底气</strong>${life.savings || '未登记'}</div>
+            <div class="profile-attr-card"><strong>隐藏心事</strong>${ch.unlockedHidden && hObj ? hObj.name + '（' + (hObj.desc || '已摸清') + '）' : '尚未解锁（请喝茶深聊）'}</div>
+          </div>
 
-        <div class="score-bars-grid" style="margin-bottom:14px;">
-          ${this.renderBarRow('相亲意愿', ch.willingness || 0, 100, 'jade')}
-          ${this.renderBarRow('当前耐心', ch.patience || 0, 100, 'gold')}
-          ${this.renderBarRow('对红娘信任', ch.trust || 0, 100, 'jade')}
-        </div>
+          <div class="score-bars-grid" style="margin-bottom:14px;">
+            ${this.renderBarRow('相亲意愿', ch.willingness || 0, 100, 'jade')}
+            ${this.renderBarRow('当前耐心', ch.patience || 0, 100, 'gold')}
+            ${this.renderBarRow('对红娘信任', ch.trust || 0, 100, 'jade')}
+          </div>
 
-        ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${this.escapeAttr(ch.source)}</p>` : ''}
+          ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${this.escapeAttr(ch.source)}</p>` : ''}
+        </details>
         ${window.CountyChronicle.data(s).adults && ch.familyCarePlan ? `<p class="county-plan">家庭照护：${this.escapeAttr(ch.familyCarePlan)}</p>` : ''}
         ${window.HouseholdRelations.adults(window.GameEngine)?(() => {
           const h=window.HouseholdRelations,history=h.secretHistory(ch);
@@ -3881,9 +3884,9 @@
               <strong>家庭后续安排</strong>
               <p>${this.escapeAttr(marriedRec.countyRelationship.status||'')}${marriedRec.countyRelationship.carePlan?' · '+this.escapeAttr(marriedRec.countyRelationship.carePlan):''}</p>
             </div>`:''}
-            <div class="married-chat-box">
+            <details id="profileMarriedChat" class="married-chat-box profile-info-fold" ${opts.keepMarriedChat?'open':''}>
+              <summary>婚后谈心 · 情绪开解与心事疏导</summary>
               <div class="married-chat-head">
-                <strong>💬 婚后谈心、情绪开解与心事疏导</strong>
                 <span class="item-desc" style="margin:0;">伴侣：${marriedPartner ? marriedPartner.name : '配偶'} · 满意度 <strong>${marriedRec.satisfaction}/100</strong> · 契合度 <strong>${risk.compatibility}</strong>（${risk.label}）</span>
               </div>
               <div class="spouse-patience-panel is-${patSt.tier}">
@@ -3945,7 +3948,7 @@
                   <button type="button" class="btn-subtle btn-xs" id="btnSwitchPartnerChat">另：${marriedPartner.name}也有 ${partnerPendingSecrets.length} 桩未解心事 → 切换谈心</button>
                 </div>
               ` : ''}
-            </div>
+            </details>
           `;
         })() : ''}
 
@@ -4036,19 +4039,21 @@
           `;
         })() : ''}
 
-        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+        <div class="profile-footer-actions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
           ${isRegisteredMember && !isMarried ? `
             <button type="button" class="btn-star ${ch.starred ? 'is-starred' : ''}" id="btnProfileStar">${ch.starred ? '★ 已星标' : '☆ 星标跟进'}</button>
             <button type="button" class="btn-subtle" id="btnProfileTea">找TA喝茶深聊</button>
             <button type="button" class="btn-subtle" id="btnProfileCheer">暖心安抚</button>
             <button type="button" class="btn-danger-subtle" id="btnProfileRefund">退费退会</button>
           ` : ''}
+          ${opts.onProfileBack?'<button type="button" class="btn-subtle" id="btnExitProfile">关闭资料卡</button>':''}
           <button type="button" class="btn-primary" id="btnCloseProfile">${opts.onProfileBack?(opts.profileBackLabel||'返回第三者台账'):'关闭资料卡'}</button>
         </div>
       `);
 
       const closeBtn = document.getElementById('btnCloseProfile');
       if (closeBtn) closeBtn.addEventListener('click', () => opts.onProfileBack ? opts.onProfileBack() : this.closeModal());
+      document.getElementById('btnExitProfile')?.addEventListener('click',()=>this.closeModal());
       if(opts.onProfileBack)document.querySelector('.profile-modal-head h2')?.focus({preventScroll:true});
       const bindLinkedProfiles=(attr,resolve)=>{
         const selector=`#modalSheet [${attr}]`;
@@ -4134,7 +4139,7 @@
         const switchPartnerBtn = document.getElementById('btnSwitchPartnerChat');
         if (switchPartnerBtn && marriedPartner) {
           switchPartnerBtn.addEventListener('click', () => {
-            this.openCharacterProfileModal(marriedPartner, { isMarried: true, marriageId: marriedRec.id, role: marriedPartnerRole });
+            this.openCharacterProfileModal(marriedPartner, { isMarried: true, marriageId: marriedRec.id, role: marriedPartnerRole, keepMarriedChat:true });
           });
         }
       }
@@ -4180,7 +4185,9 @@
             : { isMarried: false, allowDirectBuy: true }));
 
       const reopenProfile = (extraOpts = {}) => {
-        extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,...extraOpts};
+        extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,
+          keepMarriedChat:document.getElementById('profileMarriedChat')?.open,
+          keepPersonalDetails:document.getElementById('profilePersonalDetails')?.open,...extraOpts};
         if(canStyleOutside){
           this.openCharacterProfileModal(ch,{outsideStyle:opts.outsideStyle,...extraOpts});
         } else if (isMarried && marriedRec) {

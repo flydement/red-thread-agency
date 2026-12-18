@@ -3459,3 +3459,10 @@ input[type="checkbox"] {
 .family-growth-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(154px,100%),1fr));gap:6px}
 .family-growth-actions button {display:grid;gap:3px;text-align:start;min-width:0;white-space:normal;min-height:44px}
 .family-growth-actions span {font-size:11px}
+
+
+.profile-info-fold {margin-bottom:12px;min-width:0}
+.profile-info-fold > summary {padding:8px 10px;min-height:40px;cursor:pointer;font-weight:700}
+#profilePersonalDetails {border:1px solid var(--border-ink);border-radius:9px;background:var(--bg-paper,#fff);padding:0 8px}
+.profile-info-fold[open] > summary {border-bottom:1px solid var(--border-ink);margin-bottom:8px}
+@media(max-width:600px){.profile-info-fold > summary,.profile-footer-actions button {min-height:44px}}
