@@ -677,7 +677,7 @@
     let reason='';
     if(!row||!careCases(eng,m).some(r=>r.id===row.id)){
       reason='须为三方自愿开放，且家里没有其他受压关系，才能登记子女计划。';
-    }else if(m.spousePregnancyPlan){
+    }else if(window.SpousePregnancy.householdHasPlan(eng,m)){
       reason='家庭正在执行夫妻怀孕计划，暂不能另开子女安排。';
     }else if(hasChildPlan(m)){
       reason='本家已有一项未完成的子女计划，剩余 '+childPlanRemaining(eng,m)+' 个月。';
@@ -685,7 +685,8 @@
       reason='本家现有子女已达游戏上限四位。';
     }
     const pair=reason?null:birthPair(m,row);
-    const birthReason=reason||(pair?[m.male,m.female,row.person].some(person=>person.childPlanPreference===false)?
+    const birthReason=reason||(pair?window.SpousePregnancy.activeForMother(eng,pair.mother.id)?
+      '当前有重叠的子女安排，暂不能登记。':[m.male,m.female,row.person].some(person=>person.childPlanPreference===false)?
       '有人尚未同意生子计划，不能登记。':'':m[row.lead].gender===row.person.gender?
       '发起方和第三者是同性组合，可登记共同照护。':
       `不符合游戏内亲生计划的年龄条件（${window.FamilyLife.birthAgeLabel}），可登记共同照护。`);
@@ -745,7 +746,8 @@
   function pressureBirthStatus(eng,m,row) {
     if(!row||row.pendingNewPartner||!(row.state==='pressured'||row.state==='discovered'&&row.coerced)||!getVisible(eng,m).includes(row))return null;
     let reason='';
-    if(m.spousePregnancyPlan)reason='家庭正在执行夫妻怀孕计划，暂不能另开子女安排。';
+    if(window.SpousePregnancy.householdHasPlan(eng,m)||window.SpousePregnancy.activeForMother(eng,birthPair(m,row)?.mother.id))
+      reason='当前有重叠的子女安排，暂不能登记。';
     else if(hasChildPlan(m))reason='本家已有一项进行中的子女计划，剩余 '+childPlanRemaining(eng,m)+' 个月。';
     else if((m.children||[]).length>=4)reason='本家现有子女已达游戏上限四位。';
     else if(!birthPair(m,row))reason=`须为符合游戏内年龄条件的两位当事人（${window.FamilyLife.birthAgeLabel}）。`;

@@ -508,6 +508,8 @@
     const s=eng.state, i=s.marriages.indexOf(m);
     if(i<0 || !passed || deathRate(passed.age)===0) return {ok:false,msg:'丧偶记录无效。'};
     const survivor=passed===m.male?m.female:m.male;
+    if(m.spousePregnancyPlan?.motherId===survivor.id)window.SpousePregnancy.detachOnDivorce(eng,m,'bereavement');
+    window.SpousePregnancy.motherDied(eng,passed.id);
     window.HouseholdRelations.endMarriage(eng,m);
     const ch=JSON.parse(JSON.stringify(survivor));
     ch.status='single';ch.marital='丧偶';ch.divorcedReturn=false;

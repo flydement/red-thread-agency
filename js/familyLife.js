@@ -6,9 +6,11 @@
   const plans=eng=>Array.isArray(eng.state.secretFamilyRecords)?eng.state.secretFamilyRecords:[];
   const key=(m,c,i)=>String(c.id||m.id+':child:'+i);
   function householdSources(m){
-    return (m?.children||[]).flatMap((child,i)=>{
+    const children=m?.children;
+    if(!children?.length)return [];
+    const adults=[m.male,m.female,...(m.outsideRelations||[]).map(r=>r.person)].filter(Boolean);
+    return children.flatMap((child,i)=>{
       if(!child)return [];
-      const adults=[m.male,m.female,...(m.outsideRelations||[]).map(r=>r.person)].filter(Boolean);
       const ids=Array.isArray(child.householdParentIds)?child.householdParentIds:
         (!child.householdOrigin?[m.male,m.female].filter(p=>p&&!(child.biologicalToHusband===false&&p.gender==='M')).map(p=>p.id):[]);
       const parents=ids.filter(Boolean).map((id,i)=>({id,name:child.householdParentLabels?.[i]||adults.find(p=>p.id===id)?.name||'未登记姓名'}));
@@ -173,8 +175,7 @@
   const available=eng=>Object.keys(window.GAME_CONFIG.SCENES).filter(id=>id!=='shop'&&
     Number(window.GAME_CONFIG.SCENES[id].unlockLevel||0)<=eng.state.level);
   function hash(s){let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return h>>>0;}
-  function currentScene(eng,row){
-    const ids=available(eng);
+  function currentScene(eng,row,ids=available(eng)){
     return ids.length?ids[(hash(row.person.id)+eng.state.day)%ids.length]:null;
   }
   function personFor(eng,row){
@@ -189,22 +190,28 @@
     for(const [scene,list] of Object.entries(pools)){
       if(Array.isArray(list))pools[scene]=list.filter(p=>!p?.familyLifeKey);
     }
+    const scenes=available(eng);
+    let index;
     for(const row of entries){
       if(row.registered||eng.findCharacterTarget(row.person.id)?.char)continue;
-      const scene=currentScene(eng,row);
+      const scene=currentScene(eng,row,scenes);
       if(!scene)continue;
       const person=previous.get(row.person.id)||row.person;
-      const src=sources(eng).get(row.key);
+      const src=(index ||= sources(eng)).get(row.key);
       if(src)person.age=Math.max(18,Math.floor(age(eng,src.child)/12)-(row.ageReduction||0));
       row.person=person;
       (pools[scene] ||= []).unshift(person);
     }
   }
   function afterSceneRefresh(eng,scene,list,previous){
-    for(const row of registry(eng)){
-      if(row.registered||currentScene(eng,row)!==scene||eng.findCharacterTarget(row.person.id)?.char)continue;
+    const entries=registry(eng);
+    if(!entries.length)return;
+    const scenes=available(eng);
+    let index;
+    for(const row of entries){
+      if(row.registered||currentScene(eng,row,scenes)!==scene||eng.findCharacterTarget(row.person.id)?.char)continue;
       row.person=previous.find(p=>p?.id===row.person.id)||row.person;
-      const src=sources(eng).get(row.key);
+      const src=(index ||= sources(eng)).get(row.key);
       if(src)row.person.age=Math.max(18,Math.floor(age(eng,src.child)/12)-(row.ageReduction||0));
       list.unshift(row.person);
     }
@@ -215,6 +222,14 @@
     if(!row||!knows(eng,row,viewerId))return null;
     if(viewerId&&!row.parents.some(p=>p.id===viewerId)&&!row.careIds.includes(viewerId))return null;
     return row;
+  }
+  // For one synchronous read-only render. Never retain this lookup between renders.
+  function publicLookup(eng){
+    let index;
+    return id=>{
+      const row=(index ||= sources(eng)).get(id);
+      return row&&!isSecret(eng,row)?row:null;
+    };
   }
   const getPeople=eng=>registry(eng).map(r=>r.person);
   function reduceAgeOffset(eng,id,change){
@@ -258,5 +273,5 @@
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }
   const status=(eng,row)=>row?{grown:byKey(eng,row.key),adult:age(eng,row.child)>=216,staying:row.child.familyLifeDecision==='stay'}:null;
-  window.FamilyLife={birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
+  window.FamilyLife={birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
 })();

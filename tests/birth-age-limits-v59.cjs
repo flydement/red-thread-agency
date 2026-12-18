@@ -18,7 +18,10 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8766';
     e.state.money=5000;e.saveGame();GameUI.setTab('marriages');
     return {mid:m.id,births:e.state.stats.births,expense:e.state.stats.totalExpense,ids:[m.female.id,m.male.id]};
    });
-   const profile=()=>p.locator('[data-profile-married="'+f.mid+':female"]').first().click();
+   const profile=async()=>{
+    await p.locator('[data-profile-married="'+f.mid+':female"]').first().click();
+    await p.locator('#profileSpousePregnancy > summary').click();
+   };
    const action=k=>p.locator('[data-spouse-pregnancy-act="'+k+'"]');
    await profile();
    assert.equal(await action('free').isDisabled(),true);assert.equal(await action('paid').isDisabled(),true);

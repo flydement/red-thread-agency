@@ -14,7 +14,7 @@
     <span class="relationship-arrow" aria-hidden="true">↔</span>
     ${ui.renderRelationshipPerson(c.row.person,`${c.owner.name}的第三者`,{id:c.id,role:'third'})}
   </div>`;
-  function familyRoster(eng,h,c){
+  function familyRoster(eng,h,c,lookupChild=window.FamilyLife.publicLookup(eng)){
     if(!c.family)return null;
     const m=c.family,adults=[],seen=new Set();
     const take=(person,label,id,role)=>{
@@ -29,7 +29,7 @@
     for(const row of links)if(row.id!==c.id)add(row);
     const children=(m.children||[]).flatMap((child,i)=>{
       if(!child)return [];
-      const key=String(child.id||m.id+':child:'+i),entry=window.FamilyLife.view(eng,key);
+      const key=String(child.id||m.id+':child:'+i),entry=lookupChild(key);
       if(!entry)return [];
       return [{key,child,entry}];
     });
@@ -39,8 +39,8 @@
     person.gender==='M'?'男':person.gender==='F'?'女':'',
     Number.isFinite(person.age)?person.age+' 岁':''
   ].filter(Boolean).join(' · ');
-  function rosterSummary(eng,h,c){
-    const roster=familyRoster(eng,h,c);
+  function rosterSummary(eng,h,c,lookupChild){
+    const roster=familyRoster(eng,h,c,lookupChild);
     if(!roster)return '';
     // Group summaries should never mention a third party hidden in an individual relation.
     const names=roster.adults.filter(x=>x.id!==c.id||x.role!=='third'||c.row.state!=='hidden')
@@ -163,13 +163,14 @@
         if(!groups.has(key))groups.set(key,{name,cases:[]});
         groups.get(key).cases.push(c);
       }
+      const lookupChild=window.FamilyLife.publicLookup(eng);
       dest.innerHTML=[...groups.values()].map(g=>`
         <section class="relationship-group"><h3>${safe(g.name)} <span class="item-desc">· ${g.cases.length} 段</span></h3>
-          ${filter.group==='family'?rosterSummary(eng,h,g.cases[0]):''}
+          ${filter.group==='family'?rosterSummary(eng,h,g.cases[0],lookupChild):''}
           <div class="relationship-cards">${g.cases.map(c=>`
             <article class="county-plan relationship-case">
               ${pair(c)}
-              ${filter.group==='family'?'':rosterSummary(eng,h,c)}
+              ${filter.group==='family'?'':rosterSummary(eng,h,c,lookupChild)}
               <p class="item-desc">${safe(caseState(c,h))}${c.partner?' · 原配 '+safe(c.partner.name):''}</p>
               ${h.deskNotes(c)[0]?`<p class="item-desc relationship-last">${safe(h.deskNotes(c)[0].text)}</p>`:''}
               <button type="button" class="btn-subtle btn-xs" data-office-case="${safe(c.id)}">查看与处理</button>

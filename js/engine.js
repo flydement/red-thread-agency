@@ -1685,6 +1685,7 @@
     handleDivorceReturn(marriage) {
       const s = this.state;
       const secret=window.HouseholdRelations.prepareSecretSplit(this,marriage);
+      window.SpousePregnancy.detachOnDivorce(this,marriage);
       window.HouseholdRelations.endMarriage(this,marriage);
       window.ChildCustody.recordSplit(this,marriage);
       s.stats.divorces++;
@@ -2703,13 +2704,13 @@
         };
         const isBirthEligible = (m) => {
           if (!m || !m.male || !m.female) return false;
-          if (m.spousePregnancyPlan||!agesAllow(m)) return false;
+          if (window.SpousePregnancy.householdHasPlan(this,m)||!agesAllow(m)) return false;
           const cnt = Array.isArray(m.children) ? m.children.length : 0;
           return cnt < 4;
         };
         let targetCouple = null;
         if (explicitCouple) {
-          if(explicitCouple.spousePregnancyPlan)return {ok:false,msg:'已有夫妻怀孕计划，请等待预产期。'};
+          if(window.SpousePregnancy.householdHasPlan(this,explicitCouple))return {ok:false,msg:'已有怀孕计划，请等待预产期。'};
           if (explicitCouple.male && explicitCouple.female && explicitCouple.male.gender === explicitCouple.female.gender) {
             return { ok: false, msg: `${explicitCouple.male.name} & ${explicitCouple.female.name} 为同性伴侣，暂不适用自然生育添丁` };
           }
@@ -5239,8 +5240,8 @@
       this.state.archivedStats.totalChildren = (this.state.archivedStats.totalChildren || 0) + (Array.isArray(m.children) ? m.children.length : 0);
 
       window.FamilyGrowth.syncHousehold(m);
+      window.SpousePregnancy.detachOnDivorce(this,m,'archived');
       m.archived = true;
-      delete m.spousePregnancyPlan;
       m.archivedSatisfaction = m.satisfaction || 0;
       this.state.marriages.splice(idx, 1);
       this.addHandbook('家庭归档', `${m.male.name}与${m.female.name}的婚后档案已正式封存归档（封存时满意度 ${m.satisfaction}/100），后续仅保留累计统计。`);
@@ -5874,6 +5875,7 @@
       const valid=window.ChildCustody.validate(this,m,custody);
       if(!valid.ok)return valid;
       const secret=window.HouseholdRelations.prepareSecretSplit(this,m,exposedRowId);
+      window.SpousePregnancy.detachOnDivorce(this,m);
       window.HouseholdRelations.endMarriage(this,m);
       window.ChildCustody.recordSplit(this,m,custody);
       this.state.marriages.splice(idx, 1);
@@ -5996,7 +5998,7 @@
       if (m.children.length >= 4) return null;
 
       // A pregnancy registered before marriage follows its own due date.
-      if(m.spousePregnancyPlan||wife.isUnmarriedPregnant)return null;
+      if(window.SpousePregnancy.householdHasPlan(this,m)||wife.isUnmarriedPregnant)return null;
 
       // 多胎冷却：距上一胎至少 13 个月
       if (m.children.some(child=>this.getChildAgeMonths(child)<13))return null;
@@ -7392,6 +7394,7 @@
     }
 
     recordWeeklyProgress(goalId, amount = 1, {silent=false}={}) {
+      if(!silent)window.NeighborContracts?.credit(this,goalId,amount);
       const items = this.ensureWeeklyGoals(false);
       const item = items.find(g => g.id === goalId);
       if (!item || item.done) return null;

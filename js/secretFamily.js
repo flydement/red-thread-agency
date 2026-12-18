@@ -23,7 +23,7 @@
     if(window.FamilyLife.related(eng,c.owner.id,c.row.person.id))return '这组不能登记亲生子女计划。';
     const parents=getParents(c);
     if(!parents)return `亲生子女计划须为${window.FamilyLife.birthAgeLabel}。`;
-    if(c.family?.spousePregnancyPlan||window.SpousePregnancy.activeForMother(eng,parents.mother.id))
+    if(window.SpousePregnancy.householdHasPlan(eng,c.family)||window.SpousePregnancy.activeForMother(eng,parents.mother.id))
       return '当前有重叠的子女安排，暂不能登记。';
     if(pending(eng,c.id))return '这段关系已有未完成的子女计划。';
     const relevant=records(eng).filter(r=>r.status!=='canceled'&&!r.copiedTo&&

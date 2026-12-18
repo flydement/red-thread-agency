@@ -11,30 +11,58 @@
     const intent=Number.isFinite(person.willingness)?person.willingness:60;
     return rng()<Math.max(.10,Math.min(.92,.48+(intent-60)*.006));
   };
-  const activeForMother=(eng,id)=>(eng.state.marriages||[]).some(m=>!eng.isMarriageArchived(m)&&m.spousePregnancyPlan?.motherId===id);
-  function baseline(eng,m,wifeId,{starting=true,pressured=false}={}){
+  const detachedPlans=eng=>Array.isArray(eng.state.detachedSpousePregnancies)?eng.state.detachedSpousePregnancies:[];
+  const detachedFor=(eng,id)=>id?detachedPlans(eng).find(p=>p?.motherId===id):null;
+  const activeForMother=(eng,id)=>Boolean(detachedFor(eng,id)||(eng.state.marriages||[]).some(m=>!eng.isMarriageArchived(m)&&m.spousePregnancyPlan?.motherId===id));
+  const householdHasPlan=(eng,m)=>Boolean(m?.spousePregnancyPlan||[m?.male,m?.female].some(person=>person?.gender==='F'&&detachedFor(eng,person.id)));
+  function detachOnDivorce(eng,m,reason='divorce'){
+    const plan=m?.spousePregnancyPlan,mother=motherOf(m),father=fatherOf(m);
+    if(!plan)return false;
+    delete m.spousePregnancyPlan;
+    if(!Number.isSafeInteger(plan.due)||!mother||!father||mother.id!==plan.motherId||father.id!==plan.fatherId||
+      !(mother.age>=18)||detachedFor(eng,plan.motherId))return false;
+    eng.state.detachedSpousePregnancies=[...detachedPlans(eng),{
+      ...plan,sourceMarriageId:m.id,detachedReason:reason,
+      motherName:plan.motherName||mother.name,fatherName:plan.fatherName||father.name
+    }];
+    return true;
+  }
+  function motherDied(eng,id){
+    if(detachedFor(eng,id))eng.state.detachedSpousePregnancies=detachedPlans(eng).filter(p=>p?.motherId!==id);
+  }
+  function archiveLinks(eng,id){
+    return (eng.state.childLifeArchive||[]).flatMap(r=>r?.child?.spousePregnancyDetached&&r.parents?.some(p=>p.id===id)?
+      [{key:r.key,child:r.child,own:true,care:false,legacyIncluded:false}]:[]);
+  }
+  function baseline(eng,m,wifeId,{pressured=false}={}){
     const mother=motherOf(m),father=fatherOf(m);
     if(!m||eng.isMarriageArchived(m)||!mother||mother.id!==wifeId)return '仅可在有效婚姻的妻子档案中登记。';
     if(!father||father.id===mother.id)return '当前伴侣组合不符合游戏内夫妻亲生计划条件。';
     if(m.forced&&!pressured)return '关系仍处于受压状态，不能登记自愿怀孕计划。';
-    if(!(mother.age>=18&&father.age>=18)||starting&&(!window.FamilyLife.canStartPregnancy(mother)||!window.FamilyLife.canFatherBirth(father)))
+    if(!window.FamilyLife.canStartPregnancy(mother)||!window.FamilyLife.canFatherBirth(father))
       return `游戏内年龄条件：${window.FamilyLife.birthAgeLabel}。`;
     if(window.FamilyLife.related(eng,mother.id,father.id))return '当前亲缘关系不符合游戏内计划条件。';
     if(mother.isUnmarriedPregnant)return '已有婚前孕期记录，将按原预产期处理。';
     if((m.children||[]).length>=4)return '家庭子女数已达上限。';
     if(m.familyChildPlan||(eng.state.secretFamilyRecords||[]).some(r=>r?.status==='pending'&&r.parentIds?.includes(mother.id)))
       return '当前已有相关子女安排，不能同时登记。';
-    if(starting&&(m.children||[]).some(child=>eng.getChildAgeMonths(child)<13))
+    if((m.children||[]).some(child=>eng.getChildAgeMonths(child)<13))
       return '最近 13 个月内已有子女出生，本轮暂不另开计划。';
     return '';
   }
   function status(eng,m,wifeId){
+    const detached=detachedFor(eng,wifeId);
+    if(detached){
+      const mother={id:detached.motherId,name:detached.motherName},father={id:detached.fatherId,name:detached.fatherName};
+      return {mother,father,remaining:Math.max(0,detached.due-eng.state.day),due:window.FamilyLife.calendarAt(eng,detached.due),
+        active:true,detached:true,detachedReason:detached.detachedReason,sourceMarriageId:detached.sourceMarriageId,pressured:detached.mode==='pressured',fee};
+    }
     const mother=motherOf(m),father=fatherOf(m);
     if(!m||eng.isMarriageArchived(m)||!mother||mother.id!==wifeId)return null;
     const plan=m.spousePregnancyPlan;
     if(plan){
       const remaining=Math.max(0,plan.due-eng.state.day);
-      return {mother,father,remaining,due:window.FamilyLife.calendarAt(eng,plan.due),active:true,pressured:plan.mode==='pressured',fee};
+      return {mother,father,remaining,due:window.FamilyLife.calendarAt(eng,plan.due),active:true,detached:false,sourceMarriageId:m.id,pressured:plan.mode==='pressured',fee};
     }
     const reason=baseline(eng,m,wifeId);
     return {mother,father,active:false,reason,paidReason:baseline(eng,m,wifeId,{pressured:true})||(eng.state.money<fee?'现金不足 ¥5,000。':''),fee};
@@ -52,7 +80,7 @@
         return report(false,`${names}暂未同意。未登记计划，也未扣费。`);
       }
     }
-    m.spousePregnancyPlan={motherId:view.mother.id,fatherId:view.father.id,
+    m.spousePregnancyPlan={motherId:view.mother.id,fatherId:view.father.id,motherName:view.mother.name,fatherName:view.father.name,
       due:eng.state.day+days,placedOn:eng.state.day,mode:paid?'pressured':'voluntary',paid:paid?fee:0};
     if(paid){eng.state.money-=fee;eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+fee;}
     eng.saveGame();
@@ -60,11 +88,39 @@
       '双方均已同意。夫妻怀孕计划将在 270 天后结算。');
   }
   function cancel(eng,mid,wifeId){
-    const m=get(eng,mid);
-    if(!m?.spousePregnancyPlan||m.spousePregnancyPlan.motherId!==wifeId)return report(false,'没有可撤回的夫妻怀孕计划。');
-    delete m.spousePregnancyPlan;
-    eng.saveGame();
-    return report(true,'已取消计划，不会新增子女；如已支付费用，不予退还。');
+    return status(eng,get(eng,mid),wifeId)?.active?
+      report(false,'已经开始孕期，预产期已记录，无法撤回。'):
+      report(false,'没有仍在进行的怀孕计划。');
+  }
+  function makeChild(eng,plan,mother,father,existing=[]){
+    const s=eng.state,dob=window.FamilyLife.calendarAt(eng,plan.due),childId='kid_'+(eng.uid++);
+    const names=['安安','团团','小川','小棠','沐沐','小禾'];
+    const used=new Set(existing.map(child=>child?.nickname));
+    return {id:childId,nickname:names.find(name=>!used.has(name))||'小宝',gender:Math.random()<.5?'f':'m',
+      birthYear:dob.year,birthMonth:dob.month,birthDay:dob.day,age:0,lastAgedYear:s.year,
+      householdOrigin:plan.mode==='pressured'?'夫妻受压计划子女':'夫妻怀孕计划子女',
+      spousePregnancyMode:plan.mode==='pressured'?'pressured':'voluntary',spousePregnancyFee:Number(plan.paid)||0,
+      householdParentIds:[mother.id,father.id],householdParentLabels:[mother.name,father.name],gifted:false};
+  }
+  function settleDetached(eng,plan){
+    if(!Number.isSafeInteger(plan.due)||!plan.motherId||!plan.fatherId||plan.motherId===plan.fatherId)return;
+    const s=eng.state;
+    const current=(s.marriages||[]).find(m=>!eng.isMarriageArchived(m)&&[m?.male,m?.female].some(p=>p?.id===plan.motherId));
+    const mother=[current?.male,current?.female].find(p=>p?.id===plan.motherId)||eng.findCharacterTarget(plan.motherId)?.char;
+    const father=eng.findCharacterTarget(plan.fatherId)?.char;
+    if(mother&&!(mother.age>=18))return;
+    // The original pregnancy and biological parentage survive the end of the relationship.
+    const originalMother={id:plan.motherId,name:plan.motherName||mother?.name||'未登记姓名'};
+    const originalFather={id:plan.fatherId,name:plan.fatherName||father?.name||'未登记姓名'};
+    const child=makeChild(eng,plan,originalMother,originalFather,current?.children||[]);
+    Object.assign(child,{spousePregnancyDetached:true,custodianId:originalMother.id,
+      custodianName:mother?.name||originalMother.name,householdCareIds:[]});
+    for(const person of [mother,father])if(person)window.FamilyGrowth.syncPerson(eng,person);
+    (s.childLifeArchive ||= []).push({key:child.id,child,parents:[originalMother,originalFather],careIds:[],familyId:''});
+    if(current)window.ChildCustody.attach(eng,current);
+    for(const person of [mother,father])if(person)window.FamilyGrowth.syncPerson(eng,person);
+    s.stats.births=(s.stats.births||0)+1;
+    eng.emit('toast',{type:'jade',text:'有一项继续保留的怀孕计划已结算，子女已登记在母亲照护名下。'});
   }
   function settle(eng){
     const s=eng.state;
@@ -75,25 +131,33 @@
       delete m.spousePregnancyPlan;
       changed++;
       const mother=motherOf(m),father=fatherOf(m);
-      if(!Number.isSafeInteger(plan.due)||baseline(eng,m,plan.motherId,{starting:false,pressured:plan.mode==='pressured'})||father?.id!==plan.fatherId||
-        (plan.mode!=='pressured'&&(mother?.childPlanPreference===false||father?.childPlanPreference===false)))continue;
-      const dob=window.FamilyLife.calendarAt(eng,plan.due),childId='kid_'+(eng.uid++);
-      const names=['安安','团团','小川','小棠','沐沐','小禾'];
-      const used=new Set((m.children||[]).map(child=>child?.nickname));
-      const child={id:childId,nickname:names.find(name=>!used.has(name))||'小宝',gender:Math.random()<.5?'f':'m',
-        birthYear:dob.year,birthMonth:dob.month,birthDay:dob.day,age:0,lastAgedYear:s.year,
-        householdOrigin:plan.mode==='pressured'?'夫妻受压计划子女':'夫妻怀孕计划子女',
-        spousePregnancyMode:plan.mode==='pressured'?'pressured':'voluntary',spousePregnancyFee:Number(plan.paid)||0,
-        householdParentIds:[mother.id,father.id],
-        householdParentLabels:[mother.name,father.name],gifted:false};
+      if(!Number.isSafeInteger(plan.due)||!plan.motherId||!plan.fatherId||plan.motherId===plan.fatherId)continue;
+      if(eng.isMarriageArchived(m)||mother?.id!==plan.motherId||father?.id!==plan.fatherId){
+        settleDetached(eng,plan);
+        continue;
+      }
+      if(!(mother.age>=18))continue;
+      const child=makeChild(eng,plan,{id:mother.id,name:plan.motherName||mother.name},
+        {id:father.id,name:plan.fatherName||father.name},m.children||[]);
       window.FamilyGrowth.syncHousehold(m);
       (m.children ||= []).push(child);
       window.FamilyGrowth.syncHousehold(m);
       s.stats.births=(s.stats.births||0)+1;
       eng.emit('toast',{type:'jade',text:'有一户夫妻怀孕计划已结算，孩子已写入家庭档案。'});
     }
+    const detached=detachedPlans(eng),ready=detached.filter(plan=>plan?.due<=s.day);
+    if(ready.length){
+      const consumed=new Set(ready);
+      eng.state.detachedSpousePregnancies=detached.filter(plan=>!consumed.has(plan));
+      const born=new Set();
+      for(const plan of ready)if(!born.has(plan.motherId)){
+        settleDetached(eng,plan);
+        born.add(plan.motherId);
+      }
+      changed+=ready.length;
+    }
     if(changed)eng.saveGame();
     return changed;
   }
-  window.SpousePregnancy={start,status,cancel,settle,activeForMother};
+  window.SpousePregnancy={start,status,cancel,settle,detachOnDivorce,motherDied,activeForMother,householdHasPlan,archiveLinks};
 })();

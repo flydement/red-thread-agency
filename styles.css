@@ -3485,3 +3485,25 @@ input[type="checkbox"] {
 .office-family-kids {display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .office-family-kids button {display:grid;gap:2px;min-height:44px;max-width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere}
 .office-family-kids span,.relationship-meta {color:var(--text-muted);font-size:11px}
+
+/* Keep the most useful family information readable at a glance on phones. */
+.spouse-pregnancy-fold > summary {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;min-height:44px;list-style:none}
+.spouse-pregnancy-fold > summary::-webkit-details-marker {display:none}
+.spouse-pregnancy-fold > summary::before {content:'▸';color:var(--text-muted)}
+.spouse-pregnancy-fold[open] > summary::before {content:'▾'}
+.spouse-pregnancy-fold > summary > span:first-of-type {margin-inline-end:auto}
+.spouse-pregnancy-state {font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.spouse-pregnancy-panel {padding:2px 8px 8px}
+.spouse-pregnancy-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:6px}
+.spouse-pregnancy-actions > button {text-align:center;white-space:normal;min-height:44px;min-width:0;overflow-wrap:anywhere}
+#profileSpousePregnancyFeedback:focus {outline:2px solid var(--accent-jade);outline-offset:2px}
+.family-child-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:6px;margin:4px 0 8px;padding:0;list-style:none;min-width:0}
+.family-child-list li {min-width:0;overflow-wrap:anywhere}
+.family-child-list li p {margin:3px 4px;font-size:11px}
+.family-child-link {display:grid;gap:2px;min-height:44px;width:100%;padding:5px 7px;white-space:normal;text-align:start;overflow-wrap:anywhere}
+.family-child-link span {color:var(--text-muted);font-size:11px}
+
+#neighborContracts .list-item-row {gap:8px;align-items:flex-start}
+#neighborContracts .item-main {min-width:0;overflow-wrap:anywhere}
+#neighborContracts button {min-height:44px}
+@media(max-width:380px){#neighborContracts .list-item-row {flex-wrap:wrap} #neighborContracts [data-neighbor-accept] {margin-inline-start:auto}}
