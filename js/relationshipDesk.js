@@ -134,6 +134,7 @@
     const eng=window.GameEngine,h=window.HouseholdRelations,c=h.deskCases(eng).find(x=>x.id===id);
     if(!c){this.toast('这段关系已结束或不可见。','warn');return;}
     const {row,partner}=c,third=row.person, peers=h.deskPeers(eng,c);
+    const support=h.pressureSupportStatus(eng,c.family,row);
     const plan=row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state?row.desk.plan:null;
     this.openModal(`
       <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
@@ -151,6 +152,11 @@
         </div>
         ${menu('单独谈话','talk','officeTalk')}
       </section>
+      ${support?`<section class="relationship-controls">
+        <h3>受压关系维系</h3>
+        <p class="item-desc">${safe(support.reason||(support.hidden?'只降低曝光后的离婚风险，不降低曝光概率，也不算同意。':'只降低复盘破裂概率，不会转为自愿。'))}</p>
+        <button type="button" class="btn-subtle" id="officePressureSupport" ${support.reason?'disabled':''}>支付 ¥${support.cost} 维系费</button>
+      </section>`:''}
       <section class="relationship-controls">
         <h3>关系走向</h3>
         <div class="relationship-actions">
@@ -174,6 +180,11 @@
       const el=document.getElementById(id);
       if(el&&[...el.options].some(o=>o.value===value))el.value=value;
     }
+    document.getElementById('officePressureSupport')?.addEventListener('click',()=>{
+      const r=h.payPressureSupport(eng,c.family.id,id);
+      if(r.ok){this.renderAll();this.openRelationshipCase(id,r.msg,selection);}
+      else this.toast(r.msg,'warn');
+    });
     document.getElementById('officeFamilyOptions')?.addEventListener('click',()=>this.openOutsideCase(c.family.id,id));
     bindProfiles(document.getElementById('modalSheet'),true,feedback);
     document.getElementById('officeClose').addEventListener('click',()=>this.closeModal());

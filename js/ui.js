@@ -1770,10 +1770,10 @@
       if(pending===null&&!special.length)return '';
       return `<details class="outside-child-panel">
         <summary>家庭照护 ${(m.children||[]).length} 位子女${pending!==null?' · 有计划进行中':''}</summary>
-        ${pending!==null?`<p>进行中的${m.familyChildPlan.kind==='birth'?'亲生子女计划':'共同照护计划'} · 还需 ${pending} 个月</p>`:''}
+        ${pending!==null?`<p>进行中的${m.familyChildPlan.kind==='pressure_birth'?'强制生育计划':m.familyChildPlan.kind==='birth'?'亲生子女计划':'共同照护计划'} · 还需 ${pending} 个月</p>`:''}
         ${special.map(child=>`<p><strong>${this.escapeAttr(child.nickname)}</strong> · ${e.formatChildAge(e.getChildAgeMonths(child))} · ${visible?this.escapeAttr(child.householdOrigin):'在册子女'}
           ${visible&&child.householdParentLabels?.length?' · 亲生父母：'+child.householdParentLabels.map(n=>this.escapeAttr(n)).join('、'):''}
-          ${visible&&child.householdCareStatus?' · '+this.escapeAttr(child.householdCareStatus):''}</p>`).join('')}
+          ${visible&&child.householdCareStatus?' · '+this.escapeAttr(child.householdCareStatus):''}${visible&&child.householdBirthSupport?' · 抚恤金 ¥'+Number(child.householdBirthSupport).toLocaleString():''}</p>`).join('')}
         <p>子女不占成人头像位置；照护安排不等同于法定监护登记。</p>
       </details>`;
     },
@@ -1981,7 +1981,7 @@
         :row.state==='pressured'?'有人为了住房、经济或家庭压力留下。这不是自愿开放，继续维持会降低信任，并可能走向离婚。'
         :'夫妻知道了这段关系。先分别确认三人的意愿，再决定是否公开、结束这段关系或离婚。';
       const verdict=yes=>yes?'明确愿意':'不同意';
-      const child=h.childPlanOptions(e,m,row);
+      const child=h.childPlanOptions(e,m,row), proposedBirth=h.pressureBirthStatus(e,m,row), support=h.pressureSupportStatus(e,m,row);
       this.openModal(`
         <h2 class="section-heading">家庭关系协商 · ${h.states[row.state]}</h2>
         <div class="household-strip outside-modal-strip">
@@ -1999,9 +1999,21 @@
         <div class="choice-stack">
           ${row.state==='discovered'?`<button type="button" class="choice-option" data-outside-act="open" ${h.canOpen(m,row)?'':'disabled'}>按三方意愿，登记自愿开放</button>`:''}
           ${h.allowPressure(m,row)?'<button type="button" class="choice-option is-danger-choice" data-outside-act="pressure">在压力下维持同住（不是同意，信任下降）</button>':''}
+          ${childFeedback?`<p class="county-plan" tabindex="-1" role="status" id="outsideChildResult">${this.escapeAttr(childFeedback)}</p>`:''}
+          ${support?`<section class="family-child-controls">
+            <h3>受压关系维系</h3>
+            <p class="item-desc">降低本周期复盘时的破裂概率，不保证继续，也不等于同意。</p>
+            ${support.reason?`<p class="item-desc" id="familySupportReason">${this.escapeAttr(support.reason)}</p>`:''}
+            <button type="button" class="choice-option" id="familySupportButton" ${support.reason?'disabled aria-describedby="familySupportReason"':''}>支付 ¥${support.cost} 维系费</button>
+          </section>`:''}
+          ${proposedBirth?`<section class="family-child-controls">
+            <h3>强制生育计划</h3>
+            <p class="item-desc">抚恤金记入第三者档案。本项按游戏剧情直接登记，9 个月后结算，不改变关系的同意状态。</p>
+            ${proposedBirth.reason?`<p class="item-desc" id="pressureBirthReason">${this.escapeAttr(proposedBirth.reason)}</p>`:''}
+            <button type="button" class="choice-option is-danger-choice" id="pressureBirthButton" ${proposedBirth.reason?'disabled aria-describedby="pressureBirthReason"':''}>支付 ¥${proposedBirth.cost.toLocaleString()} 抚恤金并登记</button>
+          </section>`:''}
           ${row.state==='open'?`<section class="family-child-controls">
-            <h3 tabindex="-1" id="outsideChildTitle">子女计划</h3>
-            ${childFeedback?`<p class="county-plan" role="status" id="outsideChildResult">${this.escapeAttr(childFeedback)}</p>`:''}
+            <h3 id="outsideChildTitle">子女计划</h3>
             ${child.birthReason?`<p class="item-desc" id="outsideChildReason">${this.escapeAttr(child.birthReason)}</p>`:''}
             <button type="button" class="choice-option" data-outside-child="birth" ${child.birthReason?'disabled aria-describedby="outsideChildReason"':''}>登记亲生子女计划（9 个月）</button>
             <button type="button" class="choice-option" data-outside-child="care" ${child.careReason?'disabled aria-describedby="outsideChildReason"':''}>共同照护已有孩子（下月）</button>
@@ -2024,7 +2036,17 @@
         </div>`);
       document.getElementById('outsideCaseClose').addEventListener('click',()=>this.closeModal());
       document.getElementById('outsideCaseProfile').addEventListener('click',()=>this.openCharacterProfileModal(row.person,{outsideStyle:{mid,rowId:row.id}}));
-      if(childFeedback)document.getElementById('outsideChildTitle')?.focus({preventScroll:true});
+      if(childFeedback)document.getElementById('outsideChildResult')?.focus({preventScroll:true});
+      document.getElementById('familySupportButton')?.addEventListener('click',()=>{
+        const r=h.payPressureSupport(e,mid,id);
+        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg);}
+        else this.toast(r.msg,'warn');
+      });
+      document.getElementById('pressureBirthButton')?.addEventListener('click',()=>{
+        const r=h.planPressureBirth(e,mid,id);
+        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg);}
+        else this.toast(r.msg,'warn');
+      });
       document.querySelectorAll('[data-outside-child]').forEach(btn=>btn.addEventListener('click',()=>{
         const r=h.planChild(e,mid,id,btn.dataset.outsideChild);
         if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg);}
@@ -3729,8 +3751,10 @@
         ${window.CountyChronicle.data(s).adults && ch.familyCarePlan ? `<p class="county-plan">家庭照护：${this.escapeAttr(ch.familyCarePlan)}</p>` : ''}
         ${window.HouseholdRelations.adults(window.GameEngine)?(() => {
           const h=window.HouseholdRelations,history=h.secretHistory(ch);
+          const support=[ch.pressureBirthSupport?('生育抚恤金 ¥'+Number(ch.pressureBirthSupport).toLocaleString()):'',ch.pressureSupportReceived?('关系维系费 ¥'+Number(ch.pressureSupportReceived).toLocaleString()):''].filter(Boolean);
+          const supportLine=support.length?`<p class="item-desc" id="profileSupportRecord">私人款项：${support.join(' · ')}</p>`:'';
           const active=h.profileOutsideCases(window.GameEngine,ch.id);
-          return `${active.length?`<section class="county-plan profile-outside-relations" id="profileOutsideRelations">
+          return `${supportLine}${active.length?`<section class="county-plan profile-outside-relations" id="profileOutsideRelations">
             <h3>当前第三者关系 · ${active.length} 段${active.some(c=>c.row.state==='hidden')?'（未曝光 '+active.filter(c=>c.row.state==='hidden').length+' 段）':''}</h3>
             <ul>${active.map(c=>{
               const third=c.row.person.id===ch.id;
