@@ -23,7 +23,7 @@
     repFiveCollapsed: false,
     allowFreePair: false,
     matchboardNoExOnly: false,
-    manageSubTab: 'overview',
+    manageSubTab: 'todo',
     selectedDateSpot: 'milktea_date',
     world: null,
     activeEncounter: null,
@@ -149,6 +149,7 @@
       document.querySelectorAll('.desk-tabs .seg-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           window.AudioSys.play('click');
+          if(btn.dataset.tab==='manage')this.manageSubTab='todo';
           this.setTab(btn.dataset.tab);
         });
       });
@@ -2665,12 +2666,12 @@
       const friendsList = Array.isArray(s.friends) ? s.friends : [];
       const datingList = Array.isArray(s.dating) ? s.dating : [];
       const marriagesList = Array.isArray(s.marriages) ? s.marriages : [];
-      const subTab = this.manageSubTab || 'overview';
+      const subTab = this.manageSubTab || 'todo';
       const countyCount = window.CountyChronicle.readInbox(window.GameEngine).length;
       const subTabBarHtml = `
-        ${this.renderWeeklyGoalStrip()}
         <div class="segmented-control manage-subtabs" role="tablist" aria-label="经营与关系管理切换">
-          <button type="button" class="seg-btn ${subTab === 'overview' ? 'is-active' : ''}" data-msub="overview">🏪 经营活动</button>
+          <button type="button" class="seg-btn ${subTab === 'todo' ? 'is-active' : ''}" data-msub="todo">☑ 经营待办</button>
+          <button type="button" class="seg-btn ${subTab === 'overview' ? 'is-active' : ''}" data-msub="overview">🏪 经营工具</button>
           <button type="button" class="seg-btn ${subTab === 'county' ? 'is-active' : ''}" data-msub="county">▦ 社区周历</button>
           <button type="button" class="seg-btn ${subTab === 'inbox' ? 'is-active' : ''}" data-msub="inbox">✉ 县城来信${countyCount?' · '+countyCount:''}</button>
           <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length})</button>
@@ -2679,10 +2680,18 @@
         </div>
       `;
 
+      if (subTab === 'todo') {
+        pane.innerHTML = `${subTabBarHtml}<div id="manageTodoPage">${this.renderDailyFocusStrip()}</div>`;
+        this.bindDailyFocusStrip(pane);
+        pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{
+          this.manageSubTab=btn.dataset.msub;
+          this.renderManage();
+        }));
+        return;
+      }
       if (subTab === 'county'||subTab === 'inbox') { this.renderCountyDesk(pane,subTabBarHtml,subTab==='inbox');return; }
       if (subTab === 'friends') {
         pane.innerHTML = `
-          ${this.renderDailyFocusStrip()}
           ${subTabBarHtml}
           <h2 class="section-heading" style="margin-top:4px;">🤝 朋友列表 (${friendsList.length} 对 · 纯友谊，允许 16~17 岁加入，不占用牵线板)</h2>
           ${friendsList.length === 0 ? `
@@ -2783,7 +2792,6 @@
 
       if (subTab === 'dating') {
         pane.innerHTML = `
-          ${this.renderDailyFocusStrip()}
           ${subTabBarHtml}
           <h2 class="section-heading" style="margin-top:4px;">💕 交往中情侣 (${datingList.length} 对 · 仅限 18+ · 比已婚更易触发分手)</h2>
           ${datingList.length === 0 ? `
@@ -2878,7 +2886,6 @@
 
       if (subTab === 'married') {
         pane.innerHTML = `
-          ${this.renderDailyFocusStrip()}
           ${subTabBarHtml}
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 10px;">
             <h2 class="section-heading" style="margin:0;">💍 已婚家庭一览 (${marriagesList.length} 对在访)</h2>
@@ -2925,7 +2932,6 @@
       }
 
       pane.innerHTML = `
-        ${this.renderDailyFocusStrip()}
         ${subTabBarHtml}
         <div class="list-item-row" style="margin-bottom:12px;background:rgba(248,240,224,0.85);">
           <div class="item-main">
@@ -4534,7 +4540,7 @@
       this.pendingDateReport=null;
       this.closeModal();
       this.closeEncounter();
-      this.manageSubTab='overview';
+      this.manageSubTab='todo';
       this.switchWorldView('scene',window.GameEngine.state.currentScene);
       this.setTab('matchboard');
       this.renderAll();

@@ -41,10 +41,10 @@ const old=process.env.OLD_BASE_URL;
     await p.locator('#closeDateResultBtn').click();
     assert.equal(await goal.innerText(),'1/2');
     await p.evaluate(()=>{CountyChronicle.data(GameEngine.state);if(!GameEngine.enterSandbox('copy').ok)throw Error('copy');CountyChronicle.sandboxStory(GameEngine,'couple');GameUI.manageSubTab='dating';GameUI.setTab('manage');});
-    const dates=p.locator('#pane-manage [data-weekly-goal="goal_dates"] .goal-pill-prog');
-    assert.equal(await dates.innerText(),'1/2');
+    assert.equal(await p.locator('#pane-manage [data-weekly-goal]').count(),0,'goals only on matchboard');
     await p.locator('[data-dating-date]').first().click();
-    assert.equal(await dates.innerText(),'2/2');
+    await p.locator('[data-tab="matchboard"]').click();
+    assert.equal(await goal.innerText(),'2/2');
     const more=await p.evaluate(({oldData})=>{
       const e=GameEngine,c=CountyChronicle,s=e.state;
       const stalled=e.dateDatingCouple(s.dating[0].id);
