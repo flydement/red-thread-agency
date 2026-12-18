@@ -98,7 +98,7 @@
       'outside-involved':' 段','outside-unexposed':' 段','outside-history':' 条','unfaithful-history':' 条','secret-birth-pending':' 项'
     };
     const group=(id,label,items)=>{
-      const kept=items.filter(row=>n(row[2])>0).map(([id,label,count,qualifier])=>({id,label,count:n(count),...(units[id]?{unit:units[id]}:{}),...(qualifier?{qualifier}:{})}));
+      const kept=items.filter(row=>row[0]==='spouse-intimacy'||n(row[2])>0).map(([id,label,count,qualifier])=>({id,label,count:n(count),...(units[id]?{unit:units[id]}:{}),...(qualifier?{qualifier}:{})}));
       if(kept.length)groups.push({id,label,items:kept});
     };
     const adult=on(s,p);
@@ -114,6 +114,7 @@
       ['match-dates','牵线板记录约会',sum(match,([,r])=>r?.dates)],
       ['marriages','婚姻经历',Math.max(n(p.marriageCount),marriages.length)],
       ['current-marriages','当前婚姻',active.length],
+      ...(adult?[['spouse-intimacy','恩爱次数',window.SpouseIntimacy?.countFor(eng,id)||0]]:[]),
       ['spouse-warm','婚后关系升温',sum(marriages,r=>r.warmCount)],
       ['spouse-visits','婚后回访',sum(marriages,r=>rows(r.revisitHistory).filter(Boolean).length),'现存记录'],
       ['exes','前任记录',rows(p.exes).filter(Boolean).length,'现存记录']

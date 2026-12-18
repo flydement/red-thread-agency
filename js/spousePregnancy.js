@@ -102,6 +102,19 @@
     return report(true,paid?'已支付 ¥5,000 登记受压怀孕计划，270 天后结算。没有改写双方的意愿。':
       '双方均已同意。夫妻怀孕计划将在 270 天后结算。');
   }
+  function riskChance(eng,m,consentIds,rng=Math.random){
+    const mother=motherOf(m),father=fatherOf(m);
+    if(!mother||!father||!Array.isArray(consentIds)||consentIds.length!==2||
+      ![mother.id,father.id].every(id=>consentIds.includes(id)))
+      return '未取得双方对生育风险的单独确认，本次不会怀孕。';
+    if([mother,father].some(p=>p.childPlanPreference===false))return '有一方不愿生育，本次不会怀孕。';
+    const reason=baseline(eng,m,mother.id);
+    if(reason)return '未开启孕期：'+reason;
+    if(rng()>=.20)return '本次未怀孕。';
+    m.spousePregnancyPlan={motherId:mother.id,fatherId:father.id,motherName:mother.name,fatherName:father.name,
+      due:eng.state.day+days,placedOn:eng.state.day,mode:'voluntary',paid:0};
+    return '已登记孕期，预产期为 270 天后。';
+  }
   function cancel(eng,mid,wifeId){
     return status(eng,get(eng,mid),wifeId)?.active?
       report(false,'已经开始孕期，预产期已记录，无法撤回。'):
@@ -174,5 +187,5 @@
     if(changed)eng.saveGame();
     return changed;
   }
-  window.SpousePregnancy={start,status,cancel,settle,detachOnDivorce,motherDied,activeForMother,householdHasPlan,archiveLinks};
+  window.SpousePregnancy={start,riskChance,status,cancel,settle,detachOnDivorce,motherDied,activeForMother,householdHasPlan,archiveLinks};
 })();

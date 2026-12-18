@@ -1193,6 +1193,7 @@
       window.SecretFamily.settleNeighbors(this);
       window.AnonymousLedger.settle(this);
       if(newMonth)this.settleMonthly();
+      window.SpouseIntimacy?.settle(this);
 
       this.rollWeather();
       this.refreshHeadline();

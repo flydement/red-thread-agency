@@ -4028,6 +4028,31 @@
       const privateHistory=window.PrivateHistory;
       const showPrivateHistory=window.CountyChronicle.data(s).adults&&privateHistory.adult(ch);
       const dailyPartner=showPrivateHistory?window.PrivatePartnerDaily.view(window.GameEngine,ch.id):null;
+      const spouseIntimacy=marriedRec?window.SpouseIntimacy?.view(window.GameEngine,marriedRec.id,ch.id):null;
+      const renderIntimacy=()=>{
+        if(!spouseIntimacy)return '';
+        const v=spouseIntimacy, e=x=>this.escapeAttr(String(x??''));
+        const own=v.decisions.find(d=>d.person.id===ch.id);
+        const states={auto:'按好感度与契合度判断',yes:'明确同意',no:'明确不同意'};
+        const labels={safe:'不会触发怀孕',risk:'另获双方生育确认且符合条件时，有 20% 概率开始孕期',special:'增进好感更多，不触发怀孕'};
+        const modes=Object.entries(window.SpouseIntimacy.modes);
+        return `<details id="profileSpouseIntimacy" class="profile-info-fold spouse-intimacy" ${opts.keepSpouseIntimacy?'open':''}>
+          <summary>夫妻恩爱 · ${v.pairCount} 次</summary>
+          <p class="item-desc">本段婚姻好感度 ${v.affection}/100 · 满意度 ${v.satisfaction}/100 · 契合度 ${v.compatibility}/100</p>
+          <p class="item-desc">双方愿意且满意度连续 3 天高于 80，自动记一次安全恩爱。手动不限次数。契合度低于 80 时，每次满意度下降。</p>
+          <ul class="spouse-intimacy-choices">${v.decisions.map(d=>`<li><strong>${e(d.person.name)}</strong>：${e(states[d.preference])} · ${d.ready?'本次愿意':'本次不愿意'}</li>`).join('')}</ul>
+          <label for="profileSpouseIntimacyPreference">以 ${e(ch.name)} 的身份设置本人意愿</label>
+          <select id="profileSpouseIntimacyPreference">${Object.entries(states).map(([value,label])=>`<option value="${value}" ${own.preference===value?'selected':''}>${label}</option>`).join('')}</select>
+          ${own.blocked?'<p class="item-desc">本人私密档案已有明确拒绝，不能从这里覆盖。</p>':''}
+          <p class="item-desc">要修改对方的意愿，可点对方头像，进入对方自己的资料。</p>
+          <p class="item-desc" id="profileSpouseIntimacyFeedback" role="status">${e(opts.spouseIntimacyFeedback||v.reason||(v.canAct?'双方目前都愿意，可选择一项。':'有一方目前不愿意，不会进行恩爱。'))}</p>
+          ${v.canAct?`<fieldset class="spouse-intimacy-risk"><legend>只用于冒险恩爱的生育确认（选填）</legend>
+            ${v.decisions.map(d=>`<label><input type="checkbox" data-intimacy-pregnancy="${e(d.person.id)}"> ${e(d.person.name)}同意生育风险</label>`).join('')}</fieldset>`:''}
+          <div class="spouse-intimacy-actions">${modes.map(([key,m])=>`<button type="button" class="btn-subtle" data-spouse-intimacy="${key}" ${v.canAct?'':'disabled'}><strong>${m.label}</strong><small>${labels[key]}</small></button>`).join('')}
+            ${v.canConflict?`<button type="button" class="btn-danger-subtle" id="profileSpouseIntimacyConflict"><strong>拒绝后继续施压</strong><small>只触发争执，有 30% 离婚风险，不发生恩爱</small></button>`:''}</div>
+        </details>`;
+      };
+
       const canAskAnonymous=showPrivateHistory&&window.FamilyLife.canStartPregnancy(ch);
       const paidAnonymousEnabled=canAskAnonymous&&window.AnonymousLedger.paidConsentEnabled(window.GameEngine);
       const ownAnonymousAlready=window.AnonymousLedger.preference(ch)===true;
@@ -4372,6 +4397,7 @@
               <strong>家庭后续安排</strong>
               <p>${this.escapeAttr(marriedRec.countyRelationship.status||'')}${marriedRec.countyRelationship.carePlan?' · '+this.escapeAttr(marriedRec.countyRelationship.carePlan):''}</p>
             </div>`:''}
+            ${renderIntimacy()}
             <details id="profileMarriedChat" class="married-chat-box profile-info-fold" ${opts.keepMarriedChat?'open':''}>
               <summary>婚后谈心 · 情绪开解与心事疏导</summary>
               <div class="married-chat-head">
@@ -4699,6 +4725,7 @@
       const reopenProfile = (extraOpts = {}) => {
         extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,privateFamilyViewer:opts.privateFamilyViewer,fromAnonymous:opts.fromAnonymous,
           keepMarriedChat:document.getElementById('profileMarriedChat')?.open,
+          keepSpouseIntimacy:document.getElementById('profileSpouseIntimacy')?.open,
           keepSpousePregnancy:document.getElementById('profileSpousePregnancy')?.open,
           keepPersonalDetails:document.getElementById('profilePersonalDetails')?.open,...extraOpts};
         if(canStyleOutside){
@@ -4794,6 +4821,25 @@
         }
         document.getElementById('profilePrivateFeedback').textContent=res.msg;
       });
+
+      const intimacyBox=document.getElementById('profileSpouseIntimacy');
+      if(intimacyBox){
+        const engine=window.GameEngine,game=window.SpouseIntimacy;
+        const finish=out=>{
+          if(!out.ok){intimacyBox.querySelector('[role=status]').textContent=out.msg;return;}
+          this.renderAll();
+          if(out.divorced){
+            this.toast(out.msg,'warn');
+            this.openCharacterProfileModal(ch.id,{keepPersonalDetails:true});
+          }else reopenProfile({spouseIntimacyFeedback:out.msg,keepSpouseIntimacy:true});
+        };
+        intimacyBox.querySelector('select')?.addEventListener('change',ev=>finish(game.prefer(engine,marriedRec.id,ch.id,ev.target.value)));
+        intimacyBox.querySelectorAll('[data-spouse-intimacy]').forEach(btn=>btn.addEventListener('click',()=>{
+          const ids=[...intimacyBox.querySelectorAll('[data-intimacy-pregnancy]:checked')].map(el=>el.dataset.intimacyPregnancy);
+          finish(game.act(engine,marriedRec.id,ch.id,btn.dataset.spouseIntimacy,{pregnancyIds:ids}));
+        }));
+        intimacyBox.querySelector('#profileSpouseIntimacyConflict')?.addEventListener('click',()=>finish(game.conflict(engine,marriedRec.id,ch.id)));
+      }
       const dailyConsent=document.getElementById('profileDailyConfirm');
       const dailyTopics=[...document.querySelectorAll('[data-profile-daily-topic]')];
       const showDaily=out=>{
