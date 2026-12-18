@@ -55,6 +55,8 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
    });
    await board.locator('[data-neighbor-accept="steps"]').click();
    await p.locator('[data-tab="marriages"]').click();
+   const actions=p.locator(`[data-marriage-action-fold="wall:${mid}"]`);
+   if(!await actions.evaluate(el=>el.open))await actions.locator('summary').click();
    await p.locator('[data-revisit-id="'+mid+'"][data-revisit-mode="phone"]').click();
    assert.match(await p.locator('#modalSheet').innerText(),/婚后多维回访/);
    await p.locator('#btnCloseModal').click();

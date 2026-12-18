@@ -6,6 +6,7 @@
    ========================================================================== */
 
 (function () {
+  const openMarriageActions = new WeakMap();
   const UI = {
     activeTab: 'matchboard',
     dossierFilter: 'all',
@@ -1904,8 +1905,25 @@
     renderOpenInvite(m) {
       const h=window.HouseholdRelations,e=window.GameEngine;
       if(!h.adults(e)||!(m.male?.age>=18&&m.female?.age>=18)||e.isMarriageArchived(m))return '';
-      return `<button type="button" class="btn-subtle btn-xs outside-invite" data-outside-invite="${this.escapeAttr(m.id)}">公开邀请第三方</button>
-        <button type="button" class="btn-subtle btn-xs outside-invite" data-secret-invite="${this.escapeAttr(m.id)}">偷偷邀请第三方</button>`;
+      return `<div class="outside-invite-row" role="group" aria-label="第三方邀请">
+        <button type="button" class="btn-subtle btn-xs outside-invite" data-outside-invite="${this.escapeAttr(m.id)}">公开邀请第三方</button>
+        <button type="button" class="btn-subtle btn-xs outside-invite" data-secret-invite="${this.escapeAttr(m.id)}">偷偷邀请第三方</button>
+      </div>`;
+    },
+
+    marriageActionsOpen(key) {
+      return openMarriageActions.get(window.GameEngine.state)?.has(key) ? ' open' : '';
+    },
+
+    bindMarriageActionFolds(pane) {
+      const state=window.GameEngine.state;
+      for(const details of pane.querySelectorAll('[data-marriage-action-fold]')){
+        details.querySelector('summary').addEventListener('click',()=>{
+          if(!openMarriageActions.has(state))openMarriageActions.set(state,new Set());
+          const expanded=openMarriageActions.get(state),key=details.dataset.marriageActionFold;
+          if(details.open)expanded.delete(key);else expanded.add(key);
+        });
+      }
     },
 
     renderHouseholdPrivateCases(m) {
@@ -2640,7 +2658,9 @@
               <div class="bar-track" style="margin-bottom:8px;">
                 <div class="bar-fill ${m.satisfaction > 55 ? 'jade' : (m.satisfaction > 28 ? 'gold' : '')}" style="width:${m.satisfaction}%"></div>
               </div>
-              <div class="marriage-card-actions">
+              <details class="marriage-action-fold" data-marriage-action-fold="wall:${this.escapeAttr(m.id)}"${this.marriageActionsOpen('wall:'+m.id)}>
+                <summary>婚后操作</summary>
+                <div class="marriage-card-actions">
                 <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="date_gift">
                   纪念日小聚 (-¥${m.forced ? 380 : 200} / +9)
                 </button>
@@ -2681,7 +2701,8 @@
                 <button type="button" class="btn-danger-subtle" data-divorce-id="${m.id}">
                   劝离婚
                 </button>
-              </div>
+                </div>
+              </details>
             </div>
           `;
         }).join('')}
@@ -2707,6 +2728,7 @@
         });
       }
 
+      this.bindMarriageActionFolds(pane);
       this.bindOutsideLinks(pane);
       pane.querySelectorAll('[data-profile-married]').forEach((el) => {
         el.addEventListener('click', () => {
@@ -3496,8 +3518,11 @@
                 <div class="item-main">
                   <p class="item-title">${m.male.name} & ${m.female.name}${m.forced ? '（强扭）' : ''}</p>
                   <p class="item-desc">结婚 ${m.monthsMarried || 0} 个月 · 满意度 <strong>${m.satisfaction}/100</strong> · 契合度 <strong>${m.compatibility || 60}</strong>${(m.children && m.children.length) ? ' · 👶 ' + m.children.length + ' 娃' : ''}</p>
-                  <div class="dating-actions">${this.renderLedgerCareButton('marriages', m.id)}</div>
-                  ${m.lastLedgerCare ? `<p class="item-desc">${this.escapeAttr(m.lastLedgerCare)}</p>` : ''}
+                  <details class="marriage-action-fold" data-marriage-action-fold="ledger:${this.escapeAttr(m.id)}"${this.marriageActionsOpen('ledger:'+m.id)}>
+                    <summary>婚后操作</summary>
+                    <div class="dating-actions">${this.renderLedgerCareButton('marriages', m.id)}</div>
+                    ${m.lastLedgerCare ? `<p class="item-desc">${this.escapeAttr(m.lastLedgerCare)}</p>` : ''}
+                  </details>
                   ${this.renderOpenInvite(m)}
                     ${this.renderHouseholdPrivateCases(m)}
                   ${this.renderHouseholdChildren(m,pregnancySnapshot)}
@@ -3509,6 +3534,7 @@
         bindLedgerCare();
         this.bindDailyFocusStrip(pane);
         this.bindOutsideLinks(pane);
+        this.bindMarriageActionFolds(pane);
         pane.querySelectorAll('[data-msub]').forEach((b) => {
           b.addEventListener('click', () => { this.manageSubTab = b.dataset.msub; this.renderManage(); });
         });

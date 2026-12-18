@@ -24,6 +24,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8777';
     h.syncHousehold(m);e.saveGame();GameUI.setTab('marriages');
     return {mid:m.id,father:m.male.id,mother:m.female.id,ids:m.children.map(c=>c.id)};
    });
+   await p.locator(`[data-marriage-action-fold="wall:${f.mid}"] summary`).click();
    await p.locator('[data-divorce-id="'+f.mid+'"]').click();
    const picks=p.locator('#divorceCustody [data-custody-key]');
    assert.equal(await picks.count(),3);

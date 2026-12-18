@@ -3785,3 +3785,12 @@ input[type="checkbox"] {
 /* A two-line actor label must not stretch the neighboring object selector. */
 .pc-selects .pc-target-select {align-self:start;align-content:start;width:min(100%,16rem);}
 .pc-selects .pc-target-select select {height:40px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
+
+.outside-invite-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:4px;width:min(100%,23rem);}
+.outside-invite-row .outside-invite {width:100%;min-width:0;min-height:44px!important;margin:0;padding-inline:4px;white-space:normal;line-height:1.25;}
+.marriage-action-fold {min-width:0;margin:4px 0 6px;border:1px solid #dfceb8;border-radius:8px;}
+.marriage-action-fold > summary {cursor:pointer;padding:10px 9px;min-height:44px;box-sizing:border-box;font-size:.85rem;font-weight:650;}
+.marriage-action-fold[open] > summary {border-bottom:1px solid #dfceb8;}
+.marriage-action-fold > :is(.marriage-card-actions,.dating-actions) {padding:7px;}
+.marriage-action-fold > .item-desc {margin-inline:7px;}
+.marriage-action-fold > summary:focus-visible {outline:2px solid #8b573d;outline-offset:-2px;}
