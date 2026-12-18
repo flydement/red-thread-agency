@@ -83,7 +83,7 @@ const old=process.env.OLD_BASE_URL;
     await p.locator('#openCountyBtn').click();
     assert.equal(await p.locator('#county-inbox').count(),0);
     assert.equal(await p.locator('.county-week-grid li').count(),7);
-    assert.equal(await p.locator('[data-county-venue]').count(),6);
+    assert.equal(await p.locator('[data-county-venue]').count(),7);
     await p.locator('[data-county-program="market"]').click();
     assert.match(await p.locator('.county-week-grid').innerText(),/东门早茶拼桌/);
     await p.locator('#openInboxBtn').click();

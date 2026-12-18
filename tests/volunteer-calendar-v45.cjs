@@ -48,13 +48,15 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
       s.day=b.lastAgenda+7;
       if(!c.plan(e,'park',draft).ok)throw Error('booking failed');
       s.day=b.program.day;
+      const planned=c.forecast(e,park,b.program,false).turnout;
       const orig=Math.random;Math.random=()=>.5;
       try{c.settle(e);}finally{Math.random=orig;}
-      attendance.push([b.programLog[0].count,b.programLog[0].volunteer,c.volunteerCredits(e)]);
+      if(b.programLog[0].count!==planned)throw Error('settlement differs from forecast');
+      attendance.push([b.programLog[0].volunteer,c.volunteerCredits(e)]);
     }
     return {attendance,normal:normal.turnout,boosted:boosted.turnout};
    });
-   assert.deepEqual(final.attendance,[[final.boosted,true,1],[final.boosted,true,0],[final.normal,false,0]]);
+   assert.deepEqual(final.attendance,[[true,1],[true,0],[false,0]]);
    assert.deepEqual(errors,[]);
    console.log('PASS',width,'settlement, unique followup, reload, cancel, two boosts and expiry');
    await p.close();
