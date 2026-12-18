@@ -782,9 +782,11 @@
       for(const person of [m.male,m.female])if(person?.id&&!bySpouse.has(person.id))bySpouse.set(person.id,m);
     }
     for(const q of allBirths(eng))add(homeForBirth(eng,q,{byId,bySpouse})?.id,q);
-    for(const r of eng.state.secretFamilyRecords||[])if(r?.status==='pending'&&r.exposed&&byId.has(r.familyId)){
+    for(const r of eng.state.secretFamilyRecords||[])if(r?.status==='pending'&&r.exposed){
       const [motherId,fatherId]=r.parentIds||[],[motherName,fatherName]=r.parentNames||[];
-      if(motherId&&Number.isFinite(r.due))add(r.familyId,{motherId,fatherId,motherName,fatherName,dueDay:asDueDay(eng,r.due),kind:r.mode==='pressure'?'pressure_birth':'birth'});
+      const familyId=r.kind==='neighbor_birth'?bySpouse.get(motherId)?.id:r.familyId;
+      const dueDay=Number.isSafeInteger(r.dueDay)?r.dueDay:Number.isFinite(r.due)?asDueDay(eng,r.due):null;
+      if(motherId&&byId.has(familyId)&&dueDay!=null)add(familyId,{motherId,fatherId,motherName,fatherName,dueDay,kind:r.mode==='pressure'?'pressure_birth':'birth'});
     }
     for(const rows of byFamily.values())rows.sort((a,b)=>a.dueDay-b.dueDay);
     return byFamily;
@@ -795,9 +797,11 @@
   function pregnanciesForPerson(eng,id) {
     if(!id)return [];
     const births=allBirths(eng).filter(q=>q?.motherId===id).map(q=>birthInfo(eng,q));
-    for(const r of eng.state.secretFamilyRecords||[])if(r?.status==='pending'&&r.parentIds?.[0]===id&&Number.isFinite(r.due)&&(r.exposed||adults(eng))){
+    for(const r of eng.state.secretFamilyRecords||[])if(r?.status==='pending'&&r.parentIds?.[0]===id&&(r.exposed||adults(eng))){
       const [motherId,fatherId]=r.parentIds,[motherName,fatherName]=r.parentNames||[];
-      births.push(birthInfo(eng,{motherId,fatherId,motherName,fatherName,dueDay:asDueDay(eng,r.due),kind:r.mode==='pressure'?'pressure_birth':'birth',private:!r.exposed}));
+      const dueDay=Number.isSafeInteger(r.dueDay)?r.dueDay:Number.isFinite(r.due)?asDueDay(eng,r.due):null;
+      if(dueDay!=null)births.push(birthInfo(eng,{motherId,fatherId,motherName,fatherName,dueDay,
+        kind:r.mode==='pressure'?'pressure_birth':'birth',private:!r.exposed}));
     }
     return births.sort((a,b)=>a.dueDay-b.dueDay);
   }

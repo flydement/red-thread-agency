@@ -3207,6 +3207,11 @@
       const subTab = this.manageSubTab || 'todo';
       const countyCount = window.CountyChronicle.readInbox(window.GameEngine).length;
       const outsideCount = window.HouseholdRelations.adults(window.GameEngine)?window.HouseholdRelations.deskCases(window.GameEngine).length:null;
+      const neighborService=window.NeighborAffairs;
+      const neighborData=subTab==='neighbors'?neighborService?.snapshot(window.GameEngine):null;
+      const neighborCount=neighborData?neighborData.enabled?neighborData.threads.length:null:
+        typeof neighborService?.count==='function'?neighborService.count(window.GameEngine):
+        window.HouseholdRelations.adults(window.GameEngine)?neighborService?.snapshot(window.GameEngine)?.threads?.length:null;
       const subTabBarHtml = `
         <div class="segmented-control manage-subtabs" role="tablist" aria-label="经营与关系管理切换">
           <button type="button" class="seg-btn ${subTab === 'todo' ? 'is-active' : ''}" data-msub="todo">☑ 经营待办</button>
@@ -3216,6 +3221,7 @@
           <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'dating' ? 'is-active' : ''}" data-msub="dating">💕 交往 (${datingList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
+          ${neighborService?`<button type="button" class="seg-btn ${subTab === 'neighbors'?'is-active':''}" data-msub="neighbors">友邻${neighborCount!=null?` <span class="relationship-tab-count" aria-label="${neighborCount} 段友邻记录">${neighborCount}</span>`:''}</button>`:''}
           <button type="button" class="seg-btn ${subTab === 'outside' ? 'is-active' : ''}" data-msub="outside">第三者${outsideCount!==null?` <span class="relationship-tab-count" aria-label="${outsideCount} 段在册">${outsideCount}</span>`:('')}</button>
         </div>
       `;
@@ -3229,6 +3235,7 @@
         }));
         return;
       }
+      if (subTab === 'neighbors'&&neighborData&&this.renderNeighborAffairs) { this.renderNeighborAffairs(pane,subTabBarHtml,neighborData);return; }
       if (subTab === 'outside') { this.renderRelationshipDesk(pane,subTabBarHtml);return; }
       if (subTab === 'county'||subTab === 'inbox') { this.renderCountyDesk(pane,subTabBarHtml,subTab==='inbox');return; }
       const bindLedgerCare = () => {
@@ -3949,6 +3956,7 @@
       if (ch.preferIntl) tags.push('🌍 偏好跨国恋');
       if (ch.isOverseasEdu) tags.push(`🎓 海归留学（${ch.overseasEduRegion || '海外'}）`);
       if (ch.orientation === 'same_sex') tags.push('同性取向');
+      if(window.HouseholdRelations.adults(window.GameEngine)&&window.HouseholdRelations.secretHistory(ch).some(x=>x.source==='neighbor'&&x.kind==='unfaithful'))tags.push('背叛者');
       if(pregnancy||spousePregnancy?.active||householdPregnancy)tags.push('怀孕中');
       if (ch.isForeign) {
         tags.push(`🌍 ${ch.nationality || '国际友人'} · ${ch.ethnicityTag || '外籍'}`);
@@ -4182,12 +4190,12 @@
             <p class="item-desc">仅供事务所查阅。未曝光不计入关系经历，也不会影响相亲评价。</p>
           </section>`:''}
           ${history.length?`<details open class="outside-child-panel" id="profileRelationshipHistory">
-            <summary>关系经历 · ${[...new Set(history.map(entry=>entry.kind==='third'?'第三者':'不忠者'))].join('、')}</summary>
+            <summary>关系经历 · ${[...new Set(history.map(entry=>entry.source==='neighbor'?'背叛者':entry.kind==='third'?'第三者':'不忠者'))].join('、')}</summary>
             ${history.map(entry=>{
               const name=this.escapeAttr(entry.otherName||'未登记');
               const linked=entry.otherId&&entry.otherId!==ch.id&&this.resolveLinkedProfile(entry.otherId);
               const who=linked?`<button type="button" class="btn-subtle btn-xs" data-profile-history-link="${this.escapeAttr(entry.otherId)}" aria-label="查看${name}的个人资料">${name}</button>`:`<strong>${name}</strong>`;
-              return `<p>${entry.kind==='third'?(entry.coerced?'曾在压力下卷入第三方关系':'曾作为第三者'):'曾不忠'} · 当事人：${who} · 曝光：${this.escapeAttr(entry.date||('第 '+entry.day+' 天'))}</p>`;
+              return `<p>${entry.source==='neighbor'?'友邻婚外关系曝光 · 背叛者':entry.kind==='third'?(entry.coerced?'曾在压力下卷入第三方关系':'曾作为第三者'):'曾不忠'} · 当事人：${who} · 曝光：${this.escapeAttr(entry.date||('第 '+entry.day+' 天'))}</p>`;
             }).join('')}
             <p class="item-desc">与前任列表分开记录，不能删除。</p>
           </details>`:''}

@@ -18,7 +18,7 @@
     const bumpId = value => {
       if (typeof value !== 'string') return;
       for (const id of value.split('|')) {
-        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl|outside|preg)_(\d+)$/.exec(id);
+        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl|outside|preg|neighbor)_(\d+)$/.exec(id);
         if (!match) continue;
         const n = Number(match[1]);
         if (Number.isSafeInteger(n) && n < Number.MAX_SAFE_INTEGER) next = Math.max(next, n + 1);
@@ -1190,6 +1190,7 @@
       window.FamilyLife.settlePregnancies(this);
       window.SpousePregnancy.settle(this);
       window.HouseholdRelations.settleBirths(this);
+      window.SecretFamily.settleNeighbors(this);
       if(newMonth)this.settleMonthly();
 
       this.rollWeather();
@@ -1375,6 +1376,7 @@
         }
       }
 
+      window.NeighborAffairs.weekly(this);
       window.HouseholdRelations.weekly(this);
 
       // 婚后夫妻每周概率触发生活事件（育儿 / 婚外情流言风波 / 恩爱日常；已归档家庭跳过）
@@ -2870,6 +2872,7 @@
       window.FamilyLife.settlePregnancies(this);
       window.SpousePregnancy.settle(this);
       window.HouseholdRelations.settleBirths(this);
+      window.SecretFamily.settleNeighbors(this);
       window.SecretFamily.settle(this);
       for(const m of s.marriages||[])if(!this.isMarriageArchived(m))window.HouseholdRelations.finishChildPlan(this,m);
       window.FamilyLife.syncScenes(this);
