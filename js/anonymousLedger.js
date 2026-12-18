@@ -132,6 +132,16 @@
     if (!group.some(window.FamilyLife.canFatherBirth)) return [];
     return group.filter(p=>window.FamilyLife.canStartPregnancy(p)&&!window.FamilyLife.pregnancyOccupied(eng,p.id,p));
   }
+  const reactionPool = [
+    { mood:'愉快', text:'比预想中聊得更投缘，散场时心情很好。' },
+    { mood:'愉快', text:'原本有点拘谨，后来被轻松的气氛带笑了。' },
+    { mood:'平淡', text:'谈不上惊喜，但这次交流很自在。' },
+    { mood:'平淡', text:'各自聊了些近况，平平淡淡地结束。' },
+    { mood:'不太自在', text:'几次没接上话，觉得自己更适合人少一点的场合。' },
+    { mood:'不太自在', text:'话题没有聊到一起，散场后只想一个人静静。' }
+  ];
+  const feedback = size => Array.from({length:size},()=>reactionPool[Math.floor(Math.random()*reactionPool.length)]);
+
   function begin(eng, ids, mode, {confirmedWilling = false, motherIds = [], venueId=window.AnonymousVenues.defaultVenue} = {}) {
     const fail = msg => ({ok:false,msg});
     if (!active(eng)) return fail('请先开启成人关系与家庭剧情。');
@@ -170,7 +180,7 @@
       if (starts.length) eng.state.anonymousPregnancies = [...pregnancies(eng),...starts.map(p=>({motherId:p.id,dueDay}))];
     }
     eng.saveGame();
-    return {ok:true,venue:venueId,msg:guaranteed?'已支付 '+money(price)+' 游戏经费，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
+    return {ok:true,venue:venueId,reactions:feedback(group.length),msg:guaranteed?'已支付 '+money(price)+' 游戏经费，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
       risky?'已登记 · 已支付 '+money(price)+' 游戏经费。'+(accepted.length?'若有后续，仅在当事人个人页显示。':'当前组合不会产生孕期。'):
         '已安全登记，不会新增怀孕。'};
   }
@@ -286,17 +296,28 @@
         ${[['all','全部'],['single','单身'],['married','已婚'],['other','其他关系']].map(([val,label])=>
           `<button type="button" class="btn-subtle anonymous-filter-chip" data-anonymous-filter="${val}" aria-pressed="${val==='all'}">${label}</button>`).join('')}
       </div>
+      <label>搜索人物 <input type="search" data-anonymous-query placeholder="姓名、性别、年龄或关系状态" autocomplete="off"></label>
+      <span class="item-desc" data-anonymous-match-count role="status">找到 ${people.length} 位人物</span>
       <div class="anonymous-picker-grid">${Array.from({length:maximum},(_,i)=>
         `<label><span>参与者 ${i+1}${i>=minimum?'<small>可选</small>':''}</span><select ${attr} aria-label="参与者 ${i+1}"><option value="">${i<minimum?'请选择人物':'可留空'}</option>${opts}</select></label>`).join('')}</div>
       </div>`;
   }
   const picked=picks=>picks.map(p=>p.value).filter(Boolean);
+  const searchValue=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
   function withoutDuplicates(picks,ids){
     const used=new Set(ids);
+    const shell=picks[0]?.closest('.anonymous-picker-shell');
+    if(!shell)return;
+    const filter=shell.dataset.filter||'all';
+    const words=(shell.querySelector('[data-anonymous-query]')?.value||'').trim().split(/\s+/).map(searchValue).filter(Boolean);
+    const matches=new Set([...picks[0].options].filter(opt=>opt.value&&
+      (filter==='all'||opt.dataset.personStatus===filter)&&words.every(word=>searchValue(opt.textContent).includes(word)))
+      .map(opt=>opt.value));
+    const count=shell.querySelector('[data-anonymous-match-count]');
+    if(count)count.textContent=matches.size?'找到 '+matches.size+' 位人物':'没有符合条件的人物。已选人物保留。';
     picks.forEach(p=>{
-      const filter=p.closest('.anonymous-picker-shell')?.dataset.filter||'all';
       for(const opt of p.options){
-        const filtered=Boolean(opt.value&&opt.value!==p.value&&filter!=='all'&&opt.dataset.personStatus!==filter);
+        const filtered=Boolean(opt.value&&opt.value!==p.value&&!matches.has(opt.value));
         opt.hidden=filtered;
         opt.disabled=filtered||opt.value!==p.value&&used.has(opt.value);
       }
@@ -305,10 +326,13 @@
   }
   function bindPickerFilter(picks){
     const shell=picks[0]?.closest('.anonymous-picker-shell');
-    shell?.querySelectorAll('[data-anonymous-filter]').forEach(btn=>btn.addEventListener('click',()=>{
+    if(!shell)return;
+    const refresh=()=>withoutDuplicates(picks,picked(picks));
+    shell.querySelector('[data-anonymous-query]')?.addEventListener('input',refresh);
+    shell.querySelectorAll('[data-anonymous-filter]').forEach(btn=>btn.addEventListener('click',()=>{
       shell.dataset.filter=btn.dataset.anonymousFilter;
       shell.querySelectorAll('[data-anonymous-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));
-      withoutDuplicates(picks,picked(picks));
+      refresh();
     }));
   }
   function sandboxPicker(ui,eng){
@@ -397,7 +421,8 @@
         <p class="item-desc" id="anonymousTotal" aria-live="polite"></p>
       </details>
       <p class="item-desc">安全交流不会怀孕。性别不限；有符合生育年龄的男方时，只有符合条件且明确同意的女方才会独立判定。可在个人页「私密档案」查看本人意愿。父亲始终为未知。生育年龄：${window.FamilyLife.birthAgeLabel}。</p></section>`}
-      <p class="item-desc" id="anonymousFeedback" role="status"></p></section>`;
+      <p class="item-desc" id="anonymousFeedback" role="status"></p>
+      <section class="county-plan" id="anonymousReactions" aria-labelledby="anonymousReactionTitle" hidden></section></section>`;
     pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{ui.manageSubTab=btn.dataset.msub;ui.renderManage();}));
     const willing = pane.querySelector('#anonymousWilling');
     if (!willing) return;
@@ -471,7 +496,16 @@
       if(out.ok){drafts.delete(eng.state);willing.checked=false;picks.forEach(el=>{el.value='';});ui.renderAll();}
       const status = document.querySelector('#anonymousFeedback');
       if(status) status.textContent=out.msg+(out.ok?' · 场地：'+window.AnonymousVenues.get(out.venue).name:'');
-      if(!out.ok) sync();
+      if(out.ok){
+        const box=pane.querySelector('#anonymousReactions');
+        if(box){
+          box.innerHTML=`<h3 id="anonymousReactionTitle">本次交流反馈</h3><p class="item-desc">按登记时的参与者顺序显示。只在这里显示，不保存，也不改变关系。</p><ol>${out.reactions.map(r=>`<li><strong>${escape(r.mood)}</strong>：${escape(r.text)}</li>`).join('')}</ol>`;
+          box.hidden=false;
+          box.tabIndex=-1;
+          box.focus({preventScroll:true});
+          box.scrollIntoView({block:'nearest'});
+        }
+      }else sync();
     }));
     const fromSandbox=ui.anonymousSandboxSelection;
     const preset=fromSandbox||drafts.get(eng.state);

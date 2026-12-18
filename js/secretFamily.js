@@ -9,7 +9,9 @@
   const enabled=eng=>window.HouseholdRelations.adults(eng);
   const getCase=(eng,id)=>window.HouseholdRelations.deskCases(eng).find(c=>c.id===id);
   const isNeighborBirth=r=>r?.kind==='neighbor_birth';
-  const pending=(eng,id)=>records(eng).find(r=>!isNeighborBirth(r)&&r.rowId===id&&r.status==='pending');
+  const isCompanionBirth=r=>r?.kind==='private_companion_birth';
+  const isDatedBirth=r=>isNeighborBirth(r)||isCompanionBirth(r);
+  const pending=(eng,id)=>records(eng).find(r=>!isDatedBirth(r)&&r.rowId===id&&r.status==='pending');
   function getParents(c){
     const people=[c?.owner,c?.row.person];
     if(!people.every(adult)||people[0].id===people[1].id)return null;
@@ -77,7 +79,7 @@
   const hasHiddenPending=(eng,id)=>Boolean(pending(eng,id)&&!pending(eng,id).exposed);
   const hasPrivate=(eng,id)=>records(eng).some(r=>r.rowId===id&&!r.exposed&&['pending','born'].includes(r.status));
   function cancelForRow(eng,id){
-    for(const r of records(eng))if(!isNeighborBirth(r)&&r.rowId===id&&r.status==='pending')r.status='canceled';
+    for(const r of records(eng))if(!isDatedBirth(r)&&r.rowId===id&&r.status==='pending')r.status='canceled';
   }
   function cancelPressureForRow(eng,id){
     const r=pending(eng,id);
@@ -109,7 +111,7 @@
   }
   function expose(eng,id,family){
     for(const r of records(eng)){
-      if(isNeighborBirth(r)||r.rowId!==id||r.exposed||r.status==='canceled')continue;
+      if(isDatedBirth(r)||r.rowId!==id||r.exposed||r.status==='canceled')continue;
       r.exposed=true;
       r.familyId=family?.id||null;
       publish(eng,r,family);
@@ -119,7 +121,7 @@
     if(!enabled(eng))return 0;
     let changed=0;
     for(const r of records(eng)){
-      if(isNeighborBirth(r)||r.status!=='pending'||r.due>month(eng))continue;
+      if(isDatedBirth(r)||r.status!=='pending'||r.due>month(eng))continue;
       const c=getCase(eng,r.rowId);
       const refused=!r.monasticDetached&&r.mode!=='pressure'&&((!r.exposed&&(c?.row.coerced||c?.row.consent?.third!==true||c?.row.consent?.lead!==true))||
         r.parentIds.some(id=>[c?.owner,c?.row.person,eng.findCharacterTarget(id)?.char]
@@ -286,22 +288,61 @@
     if(changed)eng.saveGame();
     return changed;
   }
+  function companionBirthOptions(eng,pairId,people){
+    const life=window.FamilyLife;
+    if(!enabled(eng)||!Array.isArray(people)||people.length!==2||!people.every(adult)||
+      people[0].id===people[1].id||typeof pairId!=='string'||!pairId)
+      return {reason:'找不到两位有效的成年当事人。'};
+    if(!(eng.state.privateCompanionThreads||[]).some(t=>t?.id===pairId&&!t.monasticClosed&&
+      t.participantIds?.length===2&&people.every(p=>t.participantIds.includes(p.id))))
+      return {reason:'找不到这两位当事人的有效私密台账。'};
+    const recordsForPair=records(eng).filter(r=>isCompanionBirth(r)&&r.companionId===pairId&&
+      people.every(p=>r.parentIds?.includes(p.id)));
+    const active=recordsForPair.find(r=>r.status==='pending');
+    const mother=people.find(p=>p.gender==='F'),father=people.find(p=>p.gender==='M');
+    let reason='';
+    if(!mother||!father||!life.canStartPregnancy(mother)||!life.canFatherBirth(father))
+      reason='游戏内亲生子女计划须为'+life.birthAgeLabel+'。';
+    else if(life.related(eng,mother.id,father.id))reason='存在亲缘限制，不能登记。';
+    else if(people.some(p=>p.childPlanPreference===false))reason='有当事人明确不同意生育，不能登记。';
+    else if(active||life.pregnancyOccupied(eng,mother.id,mother))reason='已有孕期安排，不能重复登记。';
+    else{
+      const household=currentHousehold(eng,mother.id);
+      if((household?life.reservedChildren(eng,household):recordsForPair.filter(r=>r.status==='born').length)>=4)
+        reason='子女及进行中的计划已达四位上限。';
+    }
+    return {reason,mother,father,active:active?{remaining:Math.max(0,active.dueDay-eng.state.day)}:null};
+  }
+  function beginCompanion(eng,pairId,people,confirmedIds){
+    const {reason,mother,father}=companionBirthOptions(eng,pairId,people);
+    if(reason)return {ok:false,msg:reason};
+    if(!Array.isArray(confirmedIds)||confirmedIds.length!==2||![mother.id,father.id].every(id=>confirmedIds.includes(id)))
+      return {ok:false,msg:'两位当事人须分别明确同意生育。'};
+    eng.state.secretFamilyRecords=[...records(eng),{
+      id:'private_child_'+(eng.uid++),kind:'private_companion_birth',companionId:pairId,
+      familyId:currentHousehold(eng,mother.id)?.id||null,parentIds:[mother.id,father.id],
+      parentNames:[mother.name,father.name],proposerId:confirmedIds[0],status:'pending',exposed:false,
+      dueDay:eng.state.day+270,mode:'voluntary',support:0
+    }];
+    return {ok:true,msg:'已登记孕期，预产期为 270 天后。记录仅在当事人可见的秘密子女档案中。'};
+  }
   function settleNeighbors(eng){
     let changed=0;
     for(const r of records(eng)){
-      if(!isNeighborBirth(r)||r.status!=='pending'||!Number.isSafeInteger(r.dueDay)||r.dueDay>eng.state.day)continue;
-      if(r.exposed)syncNeighborParents(eng,r);
+      if(!isDatedBirth(r)||r.status!=='pending'||!Number.isSafeInteger(r.dueDay)||r.dueDay>eng.state.day)continue;
+      if(isNeighborBirth(r)&&r.exposed)syncNeighborParents(eng,r);
       const date=window.FamilyLife.calendarAt(eng,r.dueDay),girl=Math.random()>=.5;
       const names=girl?['小禾','桃桃','小雨','糖糖']:['小林','石头','小宇','豆豆'];
-      const used=new Set(neighborPlans(eng,r.neighborId).map(x=>x.child?.nickname));
+      const prior=isNeighborBirth(r)?neighborPlans(eng,r.neighborId):records(eng).filter(x=>isCompanionBirth(x)&&x.companionId===r.companionId);
+      const used=new Set(prior.map(x=>x.child?.nickname));
       r.child={id:'kid_'+(eng.uid++),nickname:names.find(n=>!used.has(n))||names[0],gender:girl?'f':'m',age:0,
         birthYear:date.year,birthMonth:date.month,birthDay:date.day,lastAgedYear:eng.state.year};
       r.status='born';
-      if(r.exposed)publishNeighbor(eng,r);
+      if(isNeighborBirth(r)&&r.exposed)publishNeighbor(eng,r);
       changed++;
     }
     if(changed)eng.saveGame();
     return changed;
   }
-  window.SecretFamily={begin,cancel,cancelForRow,cancelPressureForRow,hasPrivate,hasHiddenPending,expose,settle,view,forPerson,publicLinks,remaining,sandboxFinish,neighborBirthOptions,beginNeighbor,beginConsensualNeighbor,exposeNeighbor,settleNeighbors};
+  window.SecretFamily={begin,cancel,cancelForRow,cancelPressureForRow,hasPrivate,hasHiddenPending,expose,settle,view,forPerson,publicLinks,remaining,sandboxFinish,neighborBirthOptions,beginNeighbor,beginConsensualNeighbor,companionBirthOptions,beginCompanion,exposeNeighbor,settleNeighbors};
 })();

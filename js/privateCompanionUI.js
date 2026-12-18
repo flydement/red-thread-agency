@@ -105,7 +105,13 @@
         <p class="item-desc" id="pcHistory">累计私密沟通：<strong>${active.intimateCount||0} 次</strong></p>
         <p class="item-desc">只保留次数，不保存逐条往来。每对人物每天可多次沟通，只在首次完成时记 1 次；普通聊天、送礼不计入。</p>
         ${active.intimacyReason?`<p class="item-desc">${esc(active.intimacyReason)}</p>`:''}
-        <button class="btn-primary" type="button" id="pcIntimate" ${active.intimacyReason?'disabled':''}>${active.intimateToday?'再次私密沟通':'私密沟通'}</button>
+        <div class="county-choices">
+          <button class="btn-primary" type="button" id="pcIntimate" data-pc-intimate-mode="safe" ${active.intimacyReason?'disabled':''}>${active.intimateToday?'再次私密沟通':'私密沟通'}</button>
+          <button class="btn-subtle" type="button" data-pc-intimate-mode="risk" ${active.intimacyReason||active.birthReason?'disabled':''}>冒险私密沟通 · ${api.riskPercent}% 怀孕</button>
+          <button class="btn-subtle" type="button" data-pc-intimate-mode="plan" ${active.birthReason?'disabled':''}>自愿生育计划 · 符合条件时 100%</button>
+        </div>
+        ${active.birthRemaining!==null?`<p class="item-desc">怀孕中 · 距预产期 ${esc(active.birthRemaining)} 天</p>`:''}
+        ${active.birthReason&&active.birthReason!==active.intimacyReason?`<p class="item-desc">生育选项：${esc(active.birthReason)}</p>`:''}
       </section>
     </section>`:'';
     const rosterSection=`
@@ -244,16 +250,23 @@
       }
       draft.thread=thread.id;draft.notice='';render({scroll:true});
     }));
-    host.querySelector('#pcIntimate')?.addEventListener('click',()=>{
-      if(!active||active.intimacyReason)return;
+    host.querySelectorAll('[data-pc-intimate-mode]').forEach(trigger=>trigger.addEventListener('click',()=>{
+      const mode=trigger.dataset.pcIntimateMode;
+      if(!active||trigger.disabled)return;
+      const title={safe:'私密沟通',risk:'冒险私密沟通',plan:'自愿生育计划'}[mode];
+      const explanation={
+        safe:'两位成年角色分别确认自愿后，剧情淡出；每对人物当天仅首次完成时计数。不扣游戏币，也不更新人物私密档案。',
+        risk:`双方分别确认愿意进行这次互动并接受生育风险后，在符合条件时有 ${api.riskPercent}% 的概率开始孕期。当天沟通次数仍只记一次。`,
+        plan:'这是独立的生育计划，不进行私密互动，也不记沟通次数。双方分别确认愿意生育且符合条件后，必定登记孕期。'
+      }[mode];
       api.cancelIntimate(eng,active.id);
       const close=()=>{
         api.cancelIntimate(eng,active.id);
-        ui.closeModal();host.querySelector('#pcIntimate')?.focus({preventScroll:true});
+        ui.closeModal();trigger.focus({preventScroll:true});
       };
       ui.openModal(`<section id="pcIntimateDialog" aria-labelledby="pcIntimateTitle">
-        <h2 class="section-heading" id="pcIntimateTitle" tabindex="-1">私密沟通 · 双方确认</h2>
-        <p class="item-desc">两位成年角色分别确认自愿后，剧情淡出；每对人物当天仅首次完成时计数。任何一方都可以取消。不扣游戏币，也不更新人物私密档案。</p>
+        <h2 class="section-heading" id="pcIntimateTitle" tabindex="-1">${esc(title)} · 双方确认</h2>
+        <p class="item-desc">${esc(explanation)} 任何一方都可以取消。</p>
         <div class="county-choices">${active.people.map(p=>`<button type="button" class="btn-subtle" data-pc-intimate-person="${esc(p.id)}">以 ${esc(p.name)} 的身份同意</button>`).join('')}</div>
         <p class="item-desc" id="pcIntimateFeedback" role="status"></p>
         <button type="button" class="btn-subtle" id="pcIntimateCancel">暂不继续</button>
@@ -271,7 +284,7 @@
       panel.querySelector('#pcIntimateTitle').focus({preventScroll:true});
       panel.querySelector('#pcIntimateCancel').addEventListener('click',close);
       panel.querySelectorAll('[data-pc-intimate-person]').forEach(btn=>btn.addEventListener('click',()=>{
-        const out=api.intimate(eng,active.id,btn.dataset.pcIntimatePerson,'confirm');
+        const out=api.intimate(eng,active.id,btn.dataset.pcIntimatePerson,'confirm',{mode});
         if(out.completed){
           close();commit(out);return;
         }
@@ -279,7 +292,7 @@
         if(out.ok){btn.disabled=true;btn.textContent+=' · 已确认';}
         else panel.querySelectorAll('[data-pc-intimate-person]').forEach(el=>{el.disabled=true;});
       }));
-    });
+    }));
     host.querySelector('#pcAwkward')?.addEventListener('click',()=>{
       if(!actor||!peer||!active)return;
       commit(window.PrivatePartnerDaily.awkward(eng,actor.id,peer.id,active.id));

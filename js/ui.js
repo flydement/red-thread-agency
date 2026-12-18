@@ -725,13 +725,20 @@
     },
 
     // ====================== Tab 1: 红线牵线软木板 ======================
+    taskListHeading(title, count, label, level = 'h2') {
+      return `<div class="task-list-heading">
+        <${level} class="task-list-title">${this.escapeAttr(title)}</${level}>
+        <span class="task-list-count" aria-label="${this.escapeAttr(label)}">${this.escapeAttr(String(count))}</span>
+      </div>`;
+    },
+
     renderDailyTodoRowsHtml(todoData) {
       const list = todoData.filteredItems || [];
       const limit = this.todoExpanded ? list.length : 4;
       const visible = list.slice(0, limit);
       if (list.length === 0) {
         return `
-          <div class="focus-todo-empty">
+          <div class="focus-todo-empty task-list-empty">
             <span>当前筛选条件下暂无待办事项</span>
             ${(todoData.category !== 'all' || (this.todoSearch || '').trim()) ? `
               <button type="button" class="btn-subtle btn-xs" data-todo-reset="1">重置筛选</button>
@@ -740,7 +747,7 @@
         `;
       }
       const rowsHtml = visible.map((it) => `
-        <div class="focus-todo-row tone-${it.tone || 'gold'}">
+        <div class="focus-todo-row task-list-row tone-${it.tone || 'gold'}">
           <div class="focus-todo-main is-clickable" role="button" tabindex="0"
             data-todo-jump="${this.escapeAttr(it.targetKind || 'member')}"
             data-todo-id="${this.escapeAttr(it.targetId)}"
@@ -748,15 +755,15 @@
             data-todo-cat="${this.escapeAttr(it.category || '')}"
             title="点击精准定位到该对象并查看详情">
             <div class="focus-todo-title-line">
-              <span class="focus-todo-cat tone-${it.tone || 'gold'}">${it.icon} ${it.categoryLabel}</span>
+              <span class="focus-todo-cat task-list-status tone-${it.tone || 'gold'}">${it.icon} ${it.categoryLabel}</span>
               <span class="focus-todo-name">${this.escapeAttr(it.title)} <span class="todo-jump-arrow">↗</span></span>
             </div>
             <div class="focus-todo-reason">${this.escapeAttr(it.reason)}</div>
           </div>
-          <div class="focus-todo-actions">
-            <button type="button" class="btn-primary btn-xs" data-todo-act="${it.actionType}" data-todo-id="${this.escapeAttr(it.targetId)}" data-todo-role="${this.escapeAttr(it.targetRole || '')}">${it.actionLabel}</button>
+          <div class="focus-todo-actions task-list-actions">
+            <button type="button" class="btn-primary btn-xs task-list-action" data-todo-act="${it.actionType}" data-todo-id="${this.escapeAttr(it.targetId)}" data-todo-role="${this.escapeAttr(it.targetRole || '')}">${it.actionLabel}</button>
             ${it.secondaryActionType ? `
-              <button type="button" class="btn-subtle btn-xs" data-todo-act="${it.secondaryActionType}" data-todo-id="${this.escapeAttr(it.targetId)}" data-todo-role="${this.escapeAttr(it.targetRole || '')}">${it.secondaryActionLabel}</button>
+              <button type="button" class="btn-subtle btn-xs task-list-action" data-todo-act="${it.secondaryActionType}" data-todo-id="${this.escapeAttr(it.targetId)}" data-todo-role="${this.escapeAttr(it.targetRole || '')}">${it.secondaryActionLabel}</button>
             ` : ''}
           </div>
         </div>
@@ -764,7 +771,7 @@
 
       const toggleMore = list.length > 4 ? `
         <div class="focus-todo-footer">
-          <button type="button" class="focus-expand-btn" data-todo-expand-toggle="1">
+          <button type="button" class="focus-expand-btn task-list-action" data-todo-expand-toggle="1">
             ${this.todoExpanded ? `收起清单（仅看前 4 条）` : `展开全部待办（还有 ${list.length - 4} 条 · 共 ${list.length} 条）`}
           </button>
         </div>
@@ -779,9 +786,9 @@
         : null;
       if (!data || data.totalCount === 0) {
         return `
-          <div class="focus-strip is-calm" aria-label="每日经营待办提醒">
+          <div class="focus-strip task-list-panel is-calm" aria-label="每日经营待办提醒">
             <div class="focus-header">
-              <span class="focus-strip-title">📋 今日待办</span>
+              ${this.taskListHeading('今日待办', 0, '0 项待办')}
               <span class="focus-calm-text">✨ 当前事务清闲，可专心牵线或出门逛街招新</span>
             </div>
           </div>
@@ -792,21 +799,20 @@
       const activeCatObj = (data.categories || []).find(c => c.id === data.category);
       const showCollapsedCatPill = !this.todoFiltersExpanded && activeCatObj && activeCatObj.id !== 'all';
       return `
-        <div class="focus-strip is-filterable ${this.todoCollapsed ? 'is-collapsed' : ''}" aria-label="每日经营待办筛选面板">
+        <div class="focus-strip task-list-panel is-filterable ${this.todoCollapsed ? 'is-collapsed' : ''}" aria-label="每日经营待办筛选面板">
           <div class="focus-header">
             <div class="focus-header-left">
-              <span class="focus-strip-title">📋 今日待办</span>
-              <span class="focus-total-badge">共 ${data.totalCount} 项</span>
+              ${this.taskListHeading('今日待办', data.totalCount, `${data.totalCount} 项待办`)}
               ${showCollapsedCatPill ? `<span class="focus-active-cat-pill">当前：${activeCatObj.icon} ${activeCatObj.label}</span>` : ''}
             </div>
             <div class="focus-header-right">
               ${(data.category === 'unrevealed' && unrevealedCount > 0) ? `
                 <button type="button" class="btn-subtle btn-xs" data-todo-reveal-all="1" title="花费 ¥100 一次性摸底全部在册会员">🔍 一键摸底 (-¥100)</button>
               ` : ''}
-              <button type="button" class="focus-collapse-btn" data-todo-toggle-filters="1" aria-expanded="${this.todoFiltersExpanded ? 'true' : 'false'}">
+              <button type="button" class="focus-collapse-btn task-list-action" data-todo-toggle-filters="1" aria-expanded="${this.todoFiltersExpanded ? 'true' : 'false'}">
                 ${this.todoFiltersExpanded ? '收起分类 ▴' : '分类筛选 ▾'}
               </button>
-              <button type="button" class="focus-collapse-btn" data-todo-collapse="1" aria-expanded="${this.todoCollapsed ? 'false' : 'true'}">
+              <button type="button" class="focus-collapse-btn task-list-action" data-todo-collapse="1" aria-expanded="${this.todoCollapsed ? 'false' : 'true'}">
                 ${this.todoCollapsed ? '展开清单 ▾' : '折叠清单 ▴'}
               </button>
             </div>
@@ -913,8 +919,11 @@
     },
 
     jumpToCommission(commissionId) {
+      this.manageSubTab = 'overview';
       this.setTab('manage');
-      const target = document.querySelector(`[data-commission-card="${commissionId}"]`) || document.querySelector('#paneManage .section-heading');
+      const list = document.getElementById('commissionList');
+      const target = [...(list?.querySelectorAll('[data-commission-card]') || [])]
+        .find(card => card.dataset.commissionCard === commissionId) || list;
       if (target) {
         setTimeout(() => this.pulseElementHighlight(target), 40);
       }
@@ -3178,22 +3187,25 @@
              }).join('')}</div>`}
           ${last?`<p class="county-result">上次联办：${this.escapeAttr(last.title)} · ${this.escapeAttr(last.result)} · ${cash(last.net)}（不含独立活动账）</p>`:''}
         </section>`;
-      const inbox=`<section class="county-panel" id="county-inbox">
-          <div class="county-title"><h2 class="section-heading">县城来信</h2><span class="county-tag">${all.length+familyAlerts.length+privateLetters.length} 封待处理</span></div>
+      const inboxCount=all.length+familyAlerts.length+privateLetters.length;
+      const inboxCountFor=id=>id==='all'?inboxCount:
+        all.filter(e=>matches(e,id)).length+(id==='family'?familyAlerts.length:0);
+      const inbox=`<section class="county-panel task-list-panel" id="county-inbox">
+          ${this.taskListHeading('县城来信', inboxCount, `${inboxCount} 封待处理`)}
           <p class="item-desc">来信不会打断经营。旧信优先排在前面，过期前随时可以处理。</p>
           <div class="county-quicknav">
-            ${([['all','全部'],['town','街坊'],...(b.adults?Object.entries(c.adultTopics):[])]).map(([id,label])=>`<button type="button" class="btn-subtle btn-xs ${group===id?'is-active':''}" data-county-filter="${id}" aria-pressed="${group===id}">${label} ${all.filter(e=>matches(e,id)).length}</button>`).join('')}
-            ${b.adults?`<button type="button" class="btn-subtle btn-xs ${group==='private-companion'?'is-active':''}" data-county-filter="private-companion" aria-pressed="${group==='private-companion'}">私密沟通 ${privateLetters.length}</button>`:''}
+            ${([['all','全部'],['town','街坊'],...(b.adults?Object.entries(c.adultTopics):[])]).map(([id,label])=>`<button type="button" class="btn-subtle btn-xs ${group===id?'is-active':''}" data-county-filter="${id}" aria-pressed="${group===id}">${label} <span class="task-list-status">${inboxCountFor(id)}</span></button>`).join('')}
+            ${b.adults?`<button type="button" class="btn-subtle btn-xs ${group==='private-companion'?'is-active':''}" data-county-filter="private-companion" aria-pressed="${group==='private-companion'}">私密沟通 <span class="task-list-status">${privateLetters.length}</span></button>`:''}
             <button type="button" class="btn-subtle btn-xs" id="countyPractice">去沙盒试剧情</button>
           </div>
           <label class="county-opt"><input type="checkbox" id="countyAdult" ${b.adults?'checked':''}>开启成人关系与家庭剧情（只涉及成年伴侣，可随时关闭）</label>
-          ${familyAlerts.length&&(group==='all'||group==='family')?`<div class="county-grid outside-alerts">${familyAlerts.map(({marriage,row})=>`<article class="county-card county-private"><strong>家庭协商 · ${row.state==='discovered'?'关系已曝光':'需要回顾压力下的安排'}</strong><p>${this.escapeAttr(marriage.male.name+' 与 '+marriage.female.name)}有一件待协商的家庭事项。</p><button type="button" class="btn-subtle btn-xs" data-outside-mid="${this.escapeAttr(marriage.id)}" data-outside-id="${this.escapeAttr(row.id)}">查看三方意愿</button></article>`).join('')}</div>`:''}
+          ${familyAlerts.length&&(group==='all'||group==='family')?`<div class="county-grid outside-alerts">${familyAlerts.map(({marriage,row})=>`<article class="county-card county-private task-list-row"><strong>家庭协商 · ${row.state==='discovered'?'关系已曝光':'需要回顾压力下的安排'}</strong><p>${this.escapeAttr(marriage.male.name+' 与 '+marriage.female.name)}有一件待协商的家庭事项。</p><button type="button" class="btn-subtle btn-xs" data-outside-mid="${this.escapeAttr(marriage.id)}" data-outside-id="${this.escapeAttr(row.id)}">查看三方意愿</button></article>`).join('')}</div>`:''}
           ${b.adults&&(group==='all'||group==='private-companion')?this.renderPrivateCompanionMail(eng):''}
-          <div class="county-grid">${events.length?events.map(({row,ev,pair,mature})=>`<article class="county-card ${mature?'county-private':''}">
-            <div><strong>${ev.title}</strong><span class="county-tag"> ${mature?'18+ '+c.adultTopics[c.topicOf(ev)]:'街坊来信'} · ${s.day-row.day>=5?'今日到期':'剩 '+(5-(s.day-row.day))+' 天'}</span></div>
+          <div class="county-grid">${events.length?events.map(({row,ev,pair,mature})=>`<article class="county-card task-list-row ${mature?'county-private':''}">
+            <div><strong>${ev.title}</strong><span class="task-list-status ${s.day-row.day>=5?'tone-danger':''}">${mature?'18+ '+c.adultTopics[c.topicOf(ev)]:'街坊来信'} · ${s.day-row.day>=5?'今日到期':'剩 '+(5-(s.day-row.day))+' 天'}</span></div>
             ${pair?`<p><b>${this.escapeAttr(pair.male.name)} 与 ${this.escapeAttr(pair.female.name)}</b> · ${row.married?'已婚':'交往中'}</p>`:''}<p>${ev.desc}</p>
-            <div class="county-choices">${ev.choices.map((option,i)=>`<button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="${i}" ${option.cost>s.money?'disabled':''}>${option.label}${option.cost?' · ¥'+option.cost:''}</button>`).join('')}
-            <button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="-1">跳过</button></div></article>`).join(''):group==='private-companion'?(privateLetters.length?'':'<p class="item-desc">暂无待处理的私密沟通邀请。</p>'):'<p class="item-desc">这个分类暂无待处理来信。</p>'}</div>
+            <div class="county-choices task-list-actions">${ev.choices.map((option,i)=>`<button type="button" class="btn-subtle btn-xs task-list-action" data-county-choice="${row.id}" data-idx="${i}" ${option.cost>s.money?'disabled':''}>${option.label}${option.cost?' · ¥'+option.cost:''}</button>`).join('')}
+            <button type="button" class="btn-subtle btn-xs task-list-action" data-county-choice="${row.id}" data-idx="-1">跳过</button></div></article>`).join(''):group==='private-companion'?(privateLetters.length?'':'<p class="item-desc task-list-empty">暂无待处理的私密沟通邀请。</p>'):'<p class="item-desc task-list-empty">这个分类暂无待处理来信。</p>'}</div>
           ${b.history.some(h=>h&&(!h.adult||b.adults))?`<details class="county-history"><summary>最近处理记录</summary>${b.history.filter(h=>h&&(!h.adult||b.adults)).slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.note)}</p>`).join('')}</details>`:''}
           ${b.lifeLog.length?`<details class="county-history"><summary>家庭变故记录</summary>${b.lifeLog.slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.text)}</p>`).join('')}</details>`:''}
         </section>`;
@@ -3616,17 +3628,20 @@
           }).join('')}
         </div>
 
-        <h2 class="section-heading">本周县城急单委托 (${coms.length})</h2>
-        <div style="margin-bottom:16px;">
-          ${coms.length === 0 ? `<p class="item-desc">当前急单已全部结清，下周将刷新新的县城委托。</p>` : coms.map((cm) => `
-            <div class="list-item-row">
-              <div class="item-main">
-                <p class="item-title">${cm.title} · <span style="color:var(--accent-red);">剩 ${cm.daysLeft} 天</span></p>
-                <p class="item-desc">${cm.desc}（赏金 +¥${cm.rewardMoney}）</p>
-              </div>
-            </div>
-          `).join('')}
-        </div>
+        <section class="task-list-panel task-commissions" id="commissionList" aria-label="本周县城急单委托">
+          ${this.taskListHeading('本周急单委托', coms.length, `${coms.length} 项委托`)}
+          <div class="task-list-entries">
+            ${coms.length === 0 ? `<p class="item-desc task-list-empty">当前急单已全部结清，下周将刷新新的县城委托。</p>` : coms.map((cm) => `
+              <article class="task-list-row" data-commission-card="${this.escapeAttr(String(cm.id))}">
+                <div class="task-list-row-head">
+                  <strong>${this.escapeAttr(cm.title)}</strong>
+                  <span class="task-list-status ${cm.daysLeft <= 2 ? 'tone-danger' : ''}">剩 ${cm.daysLeft} 天</span>
+                </div>
+                <p class="item-desc">${this.escapeAttr(cm.desc)} · 赏金 +¥${Number(cm.rewardMoney || 0).toLocaleString('zh-CN')}</p>
+              </article>
+            `).join('')}
+          </div>
+        </section>
 
         <h2 class="section-heading">举办县城专场联谊活动</h2>
         <div style="margin-bottom:16px;">
@@ -4045,11 +4060,14 @@
           <select id="profileSpouseIntimacyPreference">${Object.entries(states).map(([value,label])=>`<option value="${value}" ${own.preference===value?'selected':''}>${label}</option>`).join('')}</select>
           ${own.blocked?'<p class="item-desc">本人私密档案已有明确拒绝，不能从这里覆盖。</p>':''}
           <p class="item-desc">要修改对方的意愿，可点对方头像，进入对方自己的资料。</p>
+          ${v.canConflict?`<div class="spouse-intimacy-actions"><button type="button" class="btn-danger-subtle" id="profileSpouseIntimacyConflict">
+            <strong>以「夫妻义务」为由施压</strong><small>满意度 −12、好感度 −8；有 30% 离婚风险。不会发生恩爱。</small>
+          </button></div>`:''}
           <p class="item-desc" id="profileSpouseIntimacyFeedback" role="status">${e(opts.spouseIntimacyFeedback||v.reason||(v.canAct?'双方目前都愿意，可选择一项。':'有一方目前不愿意，不会进行恩爱。'))}</p>
           ${v.canAct?`<fieldset class="spouse-intimacy-risk"><legend>只用于冒险恩爱的生育确认（选填）</legend>
             ${v.decisions.map(d=>`<label><input type="checkbox" data-intimacy-pregnancy="${e(d.person.id)}"> ${e(d.person.name)}同意生育风险</label>`).join('')}</fieldset>`:''}
           <div class="spouse-intimacy-actions">${modes.map(([key,m])=>`<button type="button" class="btn-subtle" data-spouse-intimacy="${key}" ${v.canAct?'':'disabled'}><strong>${m.label}</strong><small>${labels[key]}</small></button>`).join('')}
-            ${v.canConflict?`<button type="button" class="btn-danger-subtle" id="profileSpouseIntimacyConflict"><strong>拒绝后继续施压</strong><small>只触发争执，有 30% 离婚风险，不发生恩爱</small></button>`:''}</div>
+</div>
         </details>`;
       };
 
@@ -5288,22 +5306,22 @@
       const sum = window.GameEngine.getWeeklyGoalsSummary();
       if (!sum || !Array.isArray(sum.items)) return '';
       return `
-        <div class="weekly-goal-strip">
+        <section class="weekly-goal-strip task-list-panel" aria-label="每周经营目标">
           <div class="weekly-goal-head">
-            <span class="weekly-goal-title">🎯 第 ${sum.week} 周经营目标 (${sum.doneCount}/${sum.totalCount})</span>
+            ${this.taskListHeading(`第 ${sum.week} 周经营目标`, `${sum.doneCount}/${sum.totalCount}`, `已完成 ${sum.doneCount} 项，共 ${sum.totalCount} 项`)}
             ${sum.matchStreak > 0
               ? `<span class="streak-badge">🔥 黄金红娘连胜 ×${sum.matchStreak}</span>`
               : `<span class="weekly-goal-sub">无强扭连胜可获额外喜钱加成</span>`}
           </div>
           <div class="weekly-goal-list">
             ${sum.items.map(g => `
-              <div class="goal-pill ${g.done ? 'is-done' : ''}" data-weekly-goal="${g.id}" title="达成奖励：${g.rewardText}">
+              <div class="goal-pill task-list-row ${g.done ? 'is-done' : ''}" data-weekly-goal="${g.id}" title="达成奖励：${g.rewardText}">
                 <span class="goal-pill-name">${g.done ? '✓ ' : ''}${g.label}</span>
-                <span class="goal-pill-prog">${g.progress}/${g.target}</span>
+                <span class="goal-pill-prog task-list-status ${g.done?'tone-jade':''}">${g.progress}/${g.target}</span>
               </div>
             `).join('')}
           </div>
-        </div>
+        </section>
       `;
     },
 
