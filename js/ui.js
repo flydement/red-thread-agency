@@ -3622,6 +3622,7 @@
       }
       const currentRelationships=this.currentProfileRelationships(ch.id);
       const childInfo=window.FamilyGrowth.profileChildren(window.GameEngine,ch);
+      const secretChildren=window.SecretFamily.forPerson(window.GameEngine,ch.id);
       const isRegisteredMember = s.members.some(m => m.id === ch.id);
       const isMarried = Boolean(opts.isMarried);
       const isDating = Boolean(opts.isDating);
@@ -3783,6 +3784,11 @@
           ${selfPlanCase?'<button type="button" class="btn-subtle" id="profileOwnChildPlan">提出自愿子女计划</button>':''}
         </section>
 
+        ${secretChildren.length?`<details class="profile-info-fold county-plan" id="profileSecretChildren">
+          <summary>秘密子女 · ${secretChildren.filter(r=>r.status==='born').length} 位${secretChildren.some(r=>r.status==='pending')?' · 有计划进行中':''}</summary>
+          <p class="item-desc">只列本人有亲生归属的私密记录，不计入普通子女数。</p>
+          ${secretChildren.map(r=>`<p>${r.status==='pending'?'秘密计划 · 还需 '+window.SecretFamily.remaining(window.GameEngine,r)+' 个月':this.escapeAttr(r.child?.nickname||'子女')}</p>`).join('')}
+        </details>`:''}
         <section id="profileCurrentRelationships" class="profile-current-relations" aria-labelledby="profileCurrentTitle">
           <h3 id="profileCurrentTitle">当前关系${currentRelationships.length?' · '+currentRelationships.length+' 人':''}</h3>
           ${currentRelationships.length?`<ul>${currentRelationships.map(({person,label,kind})=>`<li>
@@ -3853,6 +3859,7 @@
                 <span class="county-tag" data-profile-outside-status>${this.escapeAttr(state)}</span>
                 ${c.row.coerced&&c.row.state==='hidden'?'<span class="item-desc">受压 · 非自愿</span>':''}
                 ${!c.family?'<span class="item-desc">离婚后保留</span>':''}
+                ${c.row.state==='hidden'?`<button type="button" class="btn-subtle btn-xs" data-profile-secret-family="${this.escapeAttr(c.id)}">秘密子女计划</button>`:''}
               </li>`;
             }).join('')}</ul>
             <p class="item-desc">仅供事务所查阅。未曝光不计入关系经历，也不会影响相亲评价。</p>
@@ -4077,6 +4084,13 @@
         return this.resolveLinkedProfile(c.owner.id);
       });
       bindLinkedProfiles('data-profile-history-link',id=>this.resolveLinkedProfile(id));
+      document.querySelectorAll('[data-profile-secret-family]').forEach(btn=>btn.addEventListener('click',()=>{
+        const id=btn.dataset.profileSecretFamily;
+        if(!window.HouseholdRelations.profileOutsideCases(window.GameEngine,ch.id).some(c=>c.id===id&&c.row.state==='hidden'))return;
+        this.openRelationshipCase(id);
+        document.getElementById('officePrivateChildren')?.scrollIntoView({block:'nearest'});
+      }));
+
       document.getElementById('profileFamilyGrowth')?.addEventListener('click',()=>this.openFamilyGrowth(marriedRec.id,'',()=>{
         this.openCharacterProfileModal(ch,opts);
         document.getElementById('profileFamilyGrowth')?.focus();

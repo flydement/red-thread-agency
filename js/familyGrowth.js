@@ -29,6 +29,7 @@
   }
   function profileChildren(eng,person){
     const current=(eng.state.marriages||[]).flatMap(m=>links(m,person.id));
+    current.push(...window.SecretFamily.publicLinks(eng,person.id));
     const {base,ids,unknown}=countData(person,current);
     const partners=new Set(current.filter(x=>x.care&&!ids.has(x.key)).map(x=>x.key));
     return {count:base+ids.size+(unknown?1:0),atLeast:unknown,care:partners.size};

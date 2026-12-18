@@ -1409,6 +1409,7 @@
     settleMonthly() {
       const s = this.state;
       s.trainedThisMonth = false;
+      window.SecretFamily.settle(this);
 
       // 1. 支付房租与员工月薪
       const tierObj = window.GAME_CONFIG.SHOP_TIERS[s.shopTier - 1];

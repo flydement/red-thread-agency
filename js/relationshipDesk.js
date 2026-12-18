@@ -137,6 +137,8 @@
     const {row,partner}=c,third=row.person, peers=h.deskPeers(eng,c);
     const support=h.pressureSupportStatus(eng,c.family,row);
     const voluntary=h.voluntaryStatus(eng,c),pause=h.remainingPause(eng,c);
+    const sf=window.SecretFamily,childView=sf.view(eng,id);
+    const childPending=childView?.items.some(r=>r.status==='pending');
     const plan=row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state?row.desk.plan:null;
     this.openModal(`
       <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
@@ -146,6 +148,16 @@
       ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':row.pendingNewPartner?'再婚保留关系，当前配偶未确认。':'已知情，可分别询问。'}</p>`:''}
       <p class="item-desc">谈话和处理事项都不限次数。同一天可以继续沟通，熟悉度仍有上限。</p>
       ${feedback?`<p class="county-plan" id="officeFeedback" role="status">${safe(feedback)}</p>`:''}
+      ${childView?`<section class="relationship-controls" id="officePrivateChildren">
+        <h3>${row.state==='hidden'?'秘密子女与自愿计划':'此前登记的子女计划'}</h3>
+        ${row.state==='hidden'?'<p class="item-desc">双方自愿才可登记。曝光前只显示在两位亲生父母的私密记录，不列入家庭公开子女。</p>':''}
+        ${childView.parents?`<p class="item-desc">母亲：${safe(childView.parents.mother.name)} · 父亲：${safe(childView.parents.father.name)}</p>`:''}
+        ${childView.items.map(r=>`<p class="county-plan">${r.status==='pending'?'计划进行中 · 还需 '+sf.remaining(eng,r)+' 个月':safe(r.child?.nickname||'子女')+(r.exposed?' · 普通子女':' · 秘密子女')}</p>`).join('')}
+        ${row.state==='hidden'?`<button type="button" class="btn-subtle" id="officePrivatePlan" ${childView.err?'disabled aria-describedby="officePrivatePlanReason"':''}>登记秘密子女计划（9 个月）</button>
+          ${childView.err?`<p class="item-desc" id="officePrivatePlanReason">${safe(childView.err)}</p>`:''}`:''}
+        ${childPending?'<button type="button" class="btn-subtle" id="officeCancelPrivatePlan">撤回计划</button>':''}
+        ${childPending&&eng.canUseSandboxTools()?'<button type="button" class="btn-subtle" id="officeSandboxPrivateBirth">沙盒：立即结算</button>':''}
+      </section>`:''}
       <section class="relationship-controls">
         <h3>单独对话</h3>
         <div class="relationship-filters">
@@ -195,6 +207,13 @@
     for(const [id,value] of [['officePerson',selection.person],['officeTone',selection.tone],['officePeer',selection.peer],['officeInteraction',selection.interaction]]){
       const el=document.getElementById(id);
       if(el&&[...el.options].some(o=>o.value===value))el.value=value;
+    }
+    for(const [button,method] of [['officePrivatePlan','begin'],['officeCancelPrivatePlan','cancel'],['officeSandboxPrivateBirth','sandboxFinish']]){
+      document.getElementById(button)?.addEventListener('click',()=>{
+        const result=sf[method](eng,id);
+        if(result.ok){this.renderAll();this.openRelationshipCase(id,result.msg,selection);}
+        else this.toast(result.msg,'warn');
+      });
     }
     const interaction=document.getElementById('officeInteraction'),extra=document.getElementById('officeExtra');
     const paintExtra=()=>{

@@ -229,6 +229,7 @@
     const row=continuations(person).find(r=>r.id===id);
     if(!row)return {ok:false,msg:'没有找到这段关系。'};
     person.privateContinuations=continuations(person).filter(r=>r!==row);
+    window.SecretFamily.cancelForRow(eng,row.id);
     release(eng,row,'结束原关系后重新登记');
     eng.saveGame();
     return {ok:true,msg:'已结束联系，对方回到会员池；个人经历仍保留。'};
@@ -255,7 +256,10 @@
     const first=firstDatingCandidate(m,exposed.lead);
     recordExposure(eng,m,exposed);
     // An earlier secret becomes public only when it takes the dating slot.
-    if(first?.state==='hidden')recordExposure(eng,m,first);
+    if(first?.state==='hidden'){
+      recordExposure(eng,m,first);
+      window.SecretFamily.expose(eng,first.id,m);
+    }
     window.FamilyGrowth.syncHousehold(m);
     for(const row of rows)careAfterLeaving(m,row);
     if((m.children||[]).some(child=>child?.householdOrigin)){
@@ -296,6 +300,7 @@
   function reveal(eng,m,row,rng=Math.random) {
     if(!adults(eng)||!valid(eng,m)||row?.state!=='hidden'||!list(m).includes(row)||!isAdult(row.person))return {ok:false,msg:'目前没有可曝光的关系。'};
     row.state='discovered';row.revealedOn=eng.state.day;
+    window.SecretFamily.expose(eng,row.id,m);
     if(row.pendingNewPartner)row.pendingNewPartner=false;
     m.satisfaction=cap((m.satisfaction||0)-8);
     m.compatibility=cap((m.compatibility||0)-5,5);
@@ -340,7 +345,7 @@
     const rows=list(m);
     for(const row of rows) {
       careAfterLeaving(m,row);
-      if(row.carriedIntoMarriage===m.id){
+      if(row.carriedIntoMarriage===m.id||window.SecretFamily.hasPrivate(eng,row.id)){
         const owner=m[row.lead];
         if(owner&&!continuations(owner).some(r=>r.id===row.id))owner.privateContinuations=[...continuations(owner),row];
       }else release(eng,row,'原关系已结束，独立登记');
@@ -394,6 +399,7 @@
     }else if(act==='end'){
       window.FamilyGrowth.syncHousehold(m);
       m.outsideRelations=list(m).filter(x=>x!==row);
+      window.SecretFamily.cancelForRow(eng,row.id);
       careAfterLeaving(m,row);
       release(eng,row,'家庭关系已结束，独立登记');
       consequences(eng,m,row,'end');
@@ -497,7 +503,9 @@
       for(const row of entries){
         if(!(row?.state==='hidden' && day>row.startDay && isAdult(row.person)))continue;
         const risk=cap((row.privateInvite?.26:.19)+(day-row.startDay)*.01+(m.compatibility<50?.09:0)+(row.privateInvite?(entries.length-1)*.04:0)+(row.coerced?.12:0),.18,.72);
-        if(rng()<risk){
+        // Give the nine-month plan room to play out, without guaranteeing secrecy.
+        const exposureRisk=window.SecretFamily.hasHiddenPending(eng,row.id)?risk*.10:risk;
+        if(rng()<exposureRisk){
           const result=reveal(eng,m,row,rng);
           if(result.divorced)break;
           if(result.ok)revealed++;
@@ -700,7 +708,10 @@
   function sandboxFinishChild(eng,mid) {
     if(!eng.canUseSandboxTools())return {ok:false,msg:'立即完成只在沙盒工具可用。'};
     const m=getMarriage(eng,mid);
-    if(!m?.familyChildPlan)return {ok:false,msg:'先在家庭协商面板登记一项照护计划。'};
+    if(!m?.familyChildPlan){
+      const secret=list(m).find(row=>window.SecretFamily.view(eng,row.id)?.items.some(r=>r.status==='pending'));
+      return secret?window.SecretFamily.sandboxFinish(eng,secret.id):{ok:false,msg:'先登记一项照护或秘密子女计划。'};
+    }
     m.familyChildPlan.due=monthKey(eng.state);
     return finishChildPlan(eng,m);
   }
@@ -767,7 +778,8 @@
     },...deskArchive(eng).filter(x=>x.id!==c.id)].slice(0,40);
     eng.saveGame();
   }
-  function detachDeskCase(eng,c) {
+  function detachDeskCase(eng,c,cancelPlan=true) {
+    if(cancelPlan)window.SecretFamily.cancelForRow(eng,c.id);
     if(c.family){
       window.FamilyGrowth.syncHousehold(c.family);
       c.family.outsideRelations=list(c.family).filter(r=>r!==c.row);
@@ -909,6 +921,7 @@
         row.deskDisclosed=true;
       }else{
         row.state='discovered';row.revealedOn=eng.state.day;row.deskDisclosed=true;
+        window.SecretFamily.expose(eng,row.id,null);
         if(row.privateInvite)recordExposure(eng,{[row.lead]:owner},row);
       }
       return deskNote(eng,c,family?'两位当事人已亲自说明，原配已知情。下一步要另行协商，不等于同意或转正。':'当事人同意公开说明；可另行协商是否进入正式交往。');
@@ -972,7 +985,7 @@
         return {...result,success:true,removed:true};
       }
       if(d.plan.kind==='dating'&&row.state!=='hidden'&&!row.coerced&&deskCanDate(eng,c)){
-        detachDeskCase(eng,c);d.plan=null;
+        detachDeskCase(eng,c,false);d.plan=null;
         const dating=startOutsideDating(eng,owner,third,row,'双方在事务所协商后，自愿转为正式交往。');
         keepDeskArchive(eng,c,'转入正式交往');
         return {ok:true,success:true,removed:true,dating,msg:'双方已确立正式交往；其他私下关系不变。'};
