@@ -4,13 +4,19 @@
   const ui=window.GameUI, drafts=new WeakMap();
   const esc=value=>ui.escapeAttr(String(value??''));
   const cash=amount=>'¥'+Number(amount||0).toLocaleString('zh-CN');
-  const makeDraft=()=>({actor:'',target:'',thread:'',query:'',limit:12,confirm:false,notice:''});
+  const makeDraft=()=>({actor:'',target:'',thread:'',query:'',limit:12,confirm:false,notice:'',listMode:'all'});
   function shared(eng){
     if(!drafts.has(eng.state))drafts.set(eng.state,makeDraft());
     return drafts.get(eng.state);
   }
   function personName(p){
     return `${p.name}（${p.gender==='M'?'男':p.gender==='F'?'女':'性别未登记'} · ${p.age} 岁）`;
+  }
+  function marriageStatus(p,full){
+    if(p.relation==='marriages')return '已婚';
+    const reported=full.get(p.id)?.marital;
+    const base=['未婚','离异','丧偶'].includes(reported)?reported:'单身';
+    return p.relation==='dating'?base+' · 交往中':base;
   }
   function portrait(p,full){
     const actor=full.get(p.id)||p;
@@ -33,6 +39,9 @@
     const isMine=t=>!actor||t.people.some(p=>p.id===actor.id);
     const myThreads=threads.filter(isMine);
     const active=myThreads.find(t=>t.id===draft.thread);
+    const listModes={all:'全部',ready:'今日可记录',done:'今日已记录'};
+    const matchesMode=(t,mode)=>mode==='all'||(mode==='done'&&t.intimateToday)||(mode==='ready'&&!t.intimateToday&&!t.intimacyReason);
+    const shownThreads=myThreads.filter(t=>matchesMode(t,draft.listMode||'all'));
     const state=eng.state;
     const incumbent=actor?[...(state.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m)),...(state.dating||[])]
       .map(r=>[r.male?.id,r.female?.id]).find(ids=>ids.includes(actor.id)):null;
@@ -53,10 +62,22 @@
     const depth=Object.entries(api.topics||{});
     const gifts=Object.entries(api.gifts||{});
     function threadCard(t){
-      return `<article class="county-card pc-thread">
-        <div class="pc-avatars">${t.people.map(p=>personCard(p,full,'data-pc-thread',t.id,p.relationshipLabel||personName(p))).join('')}</div>
-        <p class="item-desc">${esc(threadLabel(t))}</p>
-        <button type="button" class="btn-subtle" data-pc-thread="${esc(t.id)}">互动</button>
+      const people=t.people||[];
+      const names=people.map(p=>p.name).join(' 与 ');
+      const status=t.intimateToday?'今日已记录':t.intimacyReason?'暂不可记录':'今日可记录';
+      const state=t.intimateToday?'done':t.intimacyReason?'muted':'ready';
+      return `<article class="pc-thread" data-pc-thread-row="${esc(t.id)}">
+        <button type="button" class="pc-thread-open" data-pc-thread="${esc(t.id)}" aria-label="${esc('打开 '+names+' 的互动')}">
+          <span class="pc-thread-people">${people.map(p=>`<span class="pc-thread-person">
+            ${portrait(p,full)}<span class="pc-thread-person-label"><strong>${esc(p.name)}</strong>
+            <small>${esc(p.relationshipLabel||'成年人物')}</small></span></span>`).join('')}</span>
+          <span class="pc-thread-count"><span>累计私密沟通</span><strong>${t.intimateCount||0}</strong><span>次</span></span>
+          <span class="pc-thread-meta">
+            <span class="pc-thread-status is-${state}">${status}</span><span>好感 ${t.affinity||0}/100</span>
+            ${t.discovered?'<span class="pc-thread-alert">已被发现</span>':t.discoveryRisk?`<span class="pc-thread-alert">发现风险 ${t.discoveryRisk}%</span>`:''}
+            <span class="pc-thread-cta">互动 ›</span>
+          </span>
+        </button>
       </article>`;
     }
     const interaction=active?`<section class="county-card pc-active" id="pcActive" aria-label="当前互动">
@@ -85,7 +106,8 @@
       <p class="item-desc">台账只与现任之外的人往来。先聊天、送礼提升这里的好感，满 60 后才可主动发起或接受专属来信，进入私密沟通。</p>
       ${!model.enabled?'<p class="county-plan">请先开启成人关系与家庭剧情。</p>':!actor?'<p class="county-plan">暂无可操作的成年人物。</p>':`
       <div class="pc-selects"><label>当前操作身份
-        <select id="pcActor" ${lockedActor?'disabled':''}>${people.map(p=>`<option value="${esc(p.id)}" ${p.id===actor.id?'selected':''}>${esc(personName(p))}</option>`).join('')}</select></label>
+        <select id="pcActor" aria-describedby="pcActorMarital" ${lockedActor?'disabled':''}>${people.map(p=>`<option value="${esc(p.id)}" ${p.id===actor.id?'selected':''}>${esc(personName(p)+' · '+marriageStatus(p,full))}</option>`).join('')}</select>
+        <small id="pcActorMarital" class="item-desc">婚姻状态：${esc(marriageStatus(actor,full))}</small></label>
         <label>选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label></div>
       <details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
         <label>按姓名或身份筛选 <input id="pcSearch" type="search" value="${esc(draft.query)}" placeholder="姓名、身份或年龄"></label>
@@ -111,8 +133,12 @@
       </div>`:''}
       <p class="item-desc pc-notice" id="pcNotice" role="status">${esc(draft.notice)}</p>
       ${interaction}
-      <section class="pc-list" aria-label="私密伴侣列表"><h3>私密伴侣列表</h3>
-        <div class="pc-thread-list">${myThreads.length?myThreads.map(threadCard).join(''):'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
+      <section class="pc-list" aria-label="私密伴侣列表">
+        <div class="pc-list-head"><h3>私密伴侣列表</h3><span class="county-tag">${shownThreads.length} / ${myThreads.length}</span></div>
+        ${myThreads.length?`<div class="pc-list-filter" role="group" aria-label="筛选私密伴侣状态">${Object.entries(listModes).map(([key,label])=>
+          `<button type="button" class="btn-subtle" data-pc-list-mode="${key}" aria-pressed="${(draft.listMode||'all')===key}">${label} ${myThreads.filter(t=>matchesMode(t,key)).length}</button>`).join('')}</div>`:''}
+        <div class="pc-thread-list">${shownThreads.length?shownThreads.map(threadCard).join(''):myThreads.length?
+          '<p class="item-desc">没有符合这个筛选条件的人。</p>':'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
       </section>`}
       </section>`;
 
@@ -138,7 +164,7 @@
       ui.manageSubTab=btn.dataset.msub;ui.renderManage();
     }));
     host.querySelector('#pcActor')?.addEventListener('change',e=>{
-      draft.actor=e.target.value;draft.target='';draft.thread='';draft.query='';draft.limit=12;draft.confirm=false;draft.notice='';
+      draft.actor=e.target.value;draft.target='';draft.thread='';draft.query='';draft.limit=12;draft.listMode='all';draft.confirm=false;draft.notice='';
       render({focus:'#pcActor'});
     });
     const setTarget=id=>{draft.target=id;draft.confirm=false;draft.notice='';render({focus:'#pcTarget'});};
@@ -166,6 +192,12 @@
       if(out.ok){draft.confirm=false;ui.renderAll();}
       commit(out);
     });
+    host.querySelectorAll('[data-pc-list-mode]').forEach(btn=>btn.addEventListener('click',()=>{
+      const mode=btn.dataset.pcListMode;
+      if(!Object.hasOwn(listModes,mode))return;
+      draft.listMode=mode;
+      render({focus:`[data-pc-list-mode="${mode}"]`});
+    }));
     host.querySelectorAll('[data-pc-thread]').forEach(btn=>btn.addEventListener('click',()=>{
       draft.thread=btn.dataset.pcThread;draft.notice='';render({scroll:true});
     }));
@@ -227,7 +259,7 @@
   };
   ui.showPrivateCompanionDesk=function({actorId,threadId}={}){
     const draft=shared(window.GameEngine);
-    if(actorId){draft.actor=actorId;draft.target='';}
+    if(actorId){if(actorId!==draft.actor)draft.listMode='all';draft.actor=actorId;draft.target='';}
     if(threadId)draft.thread=threadId;
     draft.notice='';draft.confirm=false;
     this.manageSubTab='private-companion';this.setTab('manage');

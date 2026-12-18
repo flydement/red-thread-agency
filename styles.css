@@ -3644,3 +3644,28 @@ input[type="checkbox"] {
 .anonymous-venue-tile.is-destination::after {
   width:52%;margin-top:24%;background:#fff0a855;border:2px solid #ffeb9c;
 }
+
+/* Private companion summary cards remain readable on a narrow handset. */
+.pc-list-head {display:flex;align-items:center;justify-content:space-between;gap:.55rem;}
+.pc-list-head h3 {margin:0;}
+.pc-list-filter {display:flex;gap:.35rem;flex-wrap:wrap;margin:.45rem 0;}
+.pc-list-filter button[aria-pressed="true"] {background:#5b4337;color:#fffaf2;border-color:#5b4337;}
+.pc-thread-list {grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));}
+.pc-thread {min-width:0;}
+.pc-thread-open {width:100%;display:grid;gap:.34rem;text-align:left;min-width:0;padding:.55rem .65rem;color:var(--text-ink);
+  background:#fffaf3;border:1px solid #dac5ac;border-radius:12px;cursor:pointer;}
+.pc-thread-open:is(:focus-visible,:hover) {border-color:#8b5c4a;}
+.pc-thread-people {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;}
+.pc-thread-person {display:flex;min-width:0;align-items:center;gap:.34rem;}
+.pc-thread-person .avatar-thumb {width:clamp(28px,9vw,40px);height:clamp(28px,9vw,40px);flex:none;}
+.pc-thread-person-label {min-width:0;overflow-wrap:anywhere;}
+.pc-thread-person-label strong,.pc-thread-person-label small {display:block;line-height:1.25;}
+.pc-thread-person-label small {font-size:.73rem;color:var(--text-muted);}
+.pc-thread-count {display:flex;align-items:baseline;gap:.33rem;font-size:.8rem;}
+.pc-thread-count strong {font-size:1.23rem;font-variant-numeric:tabular-nums;color:#8c3b36;}
+.pc-thread-meta {display:flex;flex-wrap:wrap;align-items:center;gap:.28rem .45rem;font-size:.73rem;color:var(--text-muted);}
+.pc-thread-status {padding:.15rem .38rem;border-radius:20px;background:#ede1d2;color:#5a493d;}
+.pc-thread-status.is-ready {background:#dceee2;color:#285e40;}
+.pc-thread-status.is-done {background:#efe5d9;color:#614630;}
+.pc-thread-alert {color:#8e302c;}
+.pc-thread-cta {margin-left:auto;color:#813531;font-weight:700;}
