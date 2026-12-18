@@ -3322,3 +3322,25 @@ input[type="checkbox"] {
 .rep-five-head .section-heading { min-width:0; white-space:normal; overflow-wrap:anywhere; }
 .rep-five-toggle { min-inline-size:64px; min-block-size:36px; padding:5px 9px; line-height:1.2; white-space:nowrap; word-break:keep-all; writing-mode:horizontal-tb; }
 @media(max-width:520px){ .rep-five-toggle { min-block-size:42px; } }
+
+/* Couples and visible guests share the same portrait rail; no hidden portrait placeholder. */
+.household-strip {display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px;min-width:0;}
+.marriage-card-left:has(.outside-avatar) { flex-wrap:wrap;align-items:flex-start; }
+.household-strip>div,.household-strip>.avatar-thumb {flex:0 0 auto;}
+.outside-avatar { display:grid;justify-items:center;align-content:start;gap:2px;background:none;border:0;font:inherit;color:inherit;padding:0 2px;min-width:48px;max-width:60px;cursor:pointer; }
+.outside-avatar .avatar-thumb {width:42px;height:42px;flex:0 0 42px;display:block;border-color:#987450;}
+.outside-avatar-warn .avatar-thumb {border-color:#a24641;}
+.outside-name {font-size:11px;max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.outside-badge {font-size:9px;line-height:1.15;border-radius:6px;padding:2px 3px;background:#e9ddc7;color:#614631;white-space:nowrap;}
+.outside-avatar-warn .outside-badge {background:#f5ddd8;color:#772829;}
+.outside-invite {margin-top:4px;}
+.outside-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin:8px 0;}
+.outside-options label {display:grid;font-size:12px;gap:4px;min-width:0;}
+.outside-options select {width:100%;min-height:34px;padding:3px;font:inherit;}
+.outside-modal-strip {margin:8px 0;gap:10px;}
+.outside-modal-strip>.avatar-thumb {width:42px;height:42px;}
+.outside-votes {padding-left:20px;font-size:13px;}
+@media(max-width:480px) { .outside-avatar .avatar-thumb {width:38px;height:38px;} .outside-options select,.outside-invite {min-height:40px;} }
+.outside-child-panel { font-size:11px; line-height:1.45; margin:5px 0; color:var(--text-muted); }
+.outside-child-panel summary { cursor:pointer; color:var(--text-ink); }
+.outside-child-panel p { margin:3px 0; }

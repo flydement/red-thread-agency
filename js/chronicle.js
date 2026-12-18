@@ -476,6 +476,7 @@
     const s=eng.state, i=s.marriages.indexOf(m);
     if(i<0 || !passed || deathRate(passed.age)===0) return {ok:false,msg:'丧偶记录无效。'};
     const survivor=passed===m.male?m.female:m.male;
+    window.HouseholdRelations.endMarriage(eng,m);
     const ch=JSON.parse(JSON.stringify(survivor));
     ch.status='single';ch.marital='丧偶';ch.divorcedReturn=false;
     ch.marriageCount=Math.max(1,Number(ch.marriageCount)||0);

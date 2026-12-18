@@ -17,7 +17,7 @@
     const bumpId = value => {
       if (typeof value !== 'string') return;
       for (const id of value.split('|')) {
-        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl)_(\d+)$/.exec(id);
+        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl|outside)_(\d+)$/.exec(id);
         if (!match) continue;
         const n = Number(match[1]);
         if (Number.isSafeInteger(n) && n < Number.MAX_SAFE_INTEGER) next = Math.max(next, n + 1);
@@ -389,6 +389,7 @@
             parsed.stats.breakups = parsed.stats.breakups || 0;
             parsed.pausedOrders = Boolean(parsed.pausedOrders);
             parsed.marriages.forEach((m) => {
+              window.HouseholdRelations.normalizeMarriage(m);
               if (!m.revisitHistory) m.revisitHistory = [];
               if (!m.revisitBoosts) m.revisitBoosts = {};
               if (m.lastRevisit === undefined) m.lastRevisit = null;
@@ -1354,6 +1355,8 @@
         }
       }
 
+      window.HouseholdRelations.weekly(this);
+
       // 婚后夫妻每周概率触发生活事件（育儿 / 婚外情流言风波 / 恩爱日常；已归档家庭跳过）
       const activeMarriagesForEv = (s.marriages || []).filter(m => !this.isMarriageArchived(m));
       if (activeMarriagesForEv.length > 0 && Math.random() < 0.54) {
@@ -1519,7 +1522,8 @@
             m.warned = true;
             this.emit('toast', { type: 'warn', text: `婚变预警：${m.male.name}与${m.female.name}近期冷战频发，快去婚后面板调解！` });
           }
-          this.tryCoupleBirth(m);
+          const familyChild=window.HouseholdRelations.finishChildPlan(this,m);
+          if(!familyChild?.ok && !window.HouseholdRelations.hasChildPlan(m))this.tryCoupleBirth(m);
           this.tryEruptMarriageSecret(m);
         }
       }
@@ -1621,6 +1625,7 @@
         if (!m) return;
         ageOne(m.male);
         ageOne(m.female);
+        window.HouseholdRelations.characters(m).forEach(ageOne);
         if (Array.isArray(m.children)) {
           m.children.forEach((child) => {
             if (!child || typeof child !== 'object') return;
@@ -1659,6 +1664,7 @@
     // 离婚归来完整后果（第7.4节）
     handleDivorceReturn(marriage) {
       const s = this.state;
+      window.HouseholdRelations.endMarriage(this,marriage);
       s.stats.divorces++;
       const refund = Math.round((Number(marriage.feeCollected) || 0) * 1.5);
       s.money -= refund;
@@ -5753,6 +5759,7 @@
       const idx = this.state.marriages.findIndex(m => m.id === marriageId);
       if (idx === -1) return { ok: false, msg: '未找到该已婚家庭记录' };
       const m = this.state.marriages[idx];
+      window.HouseholdRelations.endMarriage(this,m);
       this.state.marriages.splice(idx, 1);
       this.state.stats.divorces = (this.state.stats.divorces || 0) + 1;
 
@@ -5796,6 +5803,7 @@
           ch.hasKids = true;
           ch.childrenCount = (ch.childrenCount || 0) + m.children.length;
         }
+        if(m.countyRelationship?.carePlan)ch.familyCarePlan=m.countyRelationship.carePlan;
         ch.source = '劝离重返会员库';
         window.PortraitEngine.resolveLook(ch);
         this.state.members.unshift(ch);
@@ -5818,7 +5826,7 @@
       if (!child) return 0;
       const y = this.state.year || 1;
       const mo = this.state.month || 1;
-      return Math.max(0, (y - (child.birthYear || y)) * 12 + (mo - (child.birthMonth || mo)));
+      return Math.max(0, (y - (Number.isFinite(child.birthYear) ? child.birthYear : y)) * 12 + (mo - (child.birthMonth || mo)));
     }
 
     formatChildAge(months) {

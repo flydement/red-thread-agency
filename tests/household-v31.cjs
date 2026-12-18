@@ -1,0 +1,96 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const base=process.env.BASE_URL||'http://127.0.0.1:8769';
+const formal='red_thread_agency_save_v1';
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
+ try {
+  for(const viewport of [{width:1280,height:900},{width:375,height:820}]){
+   const p=await browser.newPage({viewport});
+   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+   await p.goto(base,{waitUntil:'domcontentloaded'});
+   const seed=await p.evaluate(key=>localStorage.getItem(key),formal);
+   await p.locator('#openDebugBtn').click();
+   await p.locator('#rtaPracticeFresh').click();
+   await p.locator('#openDebugBtn').click();
+   await p.locator('#rtaPracticeAdult').check();
+   await p.locator('#outsideTestCreate').click();
+   await p.locator('#outsideTestLead').selectOption('male');
+   await p.locator('#outsideTestGender').selectOption('M');
+   await p.locator('#outsideTestMode').selectOption('all');
+   await p.locator('#outsideTestInvite').click();
+   await p.locator('#outsideTestLead').selectOption('female');
+   await p.locator('#outsideTestGender').selectOption('F');
+   await p.locator('#outsideTestMode').selectOption('partner_no');
+   await p.locator('#outsideTestHidden').click();
+   await p.locator('#outsideTestMode').selectOption('all');
+   await p.locator('#outsideTestHidden').click();
+   await p.locator('#outsideTestGo').click();
+   const card=p.locator('[data-marriage-row]').first();
+   assert.equal(await card.locator('.household-strip .outside-avatar').count(),1,'one public invitation, hidden identities not rendered');
+   assert.match(await card.locator('.outside-avatar').first().innerText(),/自愿开放/);
+   const capped=await p.evaluate(()=>{
+    const e=GameEngine,h=HouseholdRelations,m=e.state.marriages[0];
+    const entries=m.outsideRelations;
+    const fourth=h.sandboxAdd(e,m.id,'male','F','all');
+    const suppressed=h.resolve(e,m.id,entries[1].id,'open');
+    return {fourth:fourth.ok,unseen:suppressed.ok,types:entries.map(r=>[r.lead,r.person.gender,r.person.orientation,r.state]),num:entries.length};
+   });
+   assert.equal(capped.num,3);assert.equal(capped.fourth,false);assert.equal(capped.unseen,false);
+   assert.deepEqual(capped.types,[['male','M','same_sex','open'],['female','F','same_sex','hidden'],['female','F','same_sex','hidden']]);
+   await p.locator('#openDebugBtn').click();
+   await p.locator('#outsideTestReveal').click();
+   await p.locator('#outsideTestReveal').click();
+   await p.locator('#outsideTestGo').click();
+   assert.equal(await card.locator('.household-strip .avatar-thumb').count(),5);
+   const fits=await card.locator('.household-strip').evaluate(el=>el.scrollWidth<=el.clientWidth+1);
+   assert.equal(fits,true,'mobile panel has no horizontal overflow');
+   await p.locator('#openInboxBtn').click();
+   assert.equal(await p.locator('.outside-alerts [data-outside-id]').count(),2);
+   await p.locator('.outside-alerts [data-outside-id]').first().click();
+   assert.equal(await p.locator('[data-outside-act="open"]').isDisabled(),true);
+   await p.locator('[data-outside-act="pressure"]').click();
+   assert.equal(await p.locator('.outside-alerts [data-outside-id]').count(),1);
+   await p.locator('.outside-alerts [data-outside-id]').first().click();
+   await p.locator('[data-outside-act="open"]').click();
+   const d=await p.evaluate(key=>{
+     const e=GameEngine,h=HouseholdRelations,c=CountyChronicle,m=e.state.marriages[0];
+     const statuses=m.outsideRelations.map(r=>r.state);
+     if(!m.male.countyHouseholdPressure)throw Error('pressure not tied to the refusing spouse');
+     const adults=c.setAdults(e,false);
+     const visible=h.getVisible(e,m).length;
+     c.setAdults(e,true);
+     const old=e.state.members.length;
+     const blocked=h.resolve(e,m.id,m.outsideRelations[1].id,'open').ok;
+     const actual=h.sandboxReview(e,m.id,true);
+     const restored=e.state.members.length-old;
+     return {statuses,visible,adults,blocked,divorced:actual.ok,restored,formal:localStorage.getItem(key),marriages:e.state.marriages.length};
+   },formal);
+   assert.deepEqual(d.statuses,['open','pressured','open']);
+   assert.equal(d.visible,0);assert.equal(d.adults,false);assert.equal(d.blocked,false);assert.equal(d.divorced,true);assert.equal(d.restored,5);
+   assert.equal(d.marriages,0);assert.equal(d.formal,seed);
+   const cases=await p.evaluate(()=>{
+    const e=GameEngine,h=HouseholdRelations,c=CountyChronicle;
+    c.sandboxStory(e,'family');
+    const m=e.state.marriages[0];
+    const refuse=h.inviteOpen(e,m.id,'female','M',{fixture:'third_no'}).ok;
+    const attach=h.sandboxAdd(e,m.id,'male','F','all');
+    if(!attach.ok)throw Error('hidden acceptance fixture');
+    const before=m.outsideRelations[0].state;
+    e.state.day+=7;
+    h.weekly(e,()=>0);
+    const revealed=m.outsideRelations.find(x=>x.id===attach.row.id)?.state;
+    const copy=e.exportSaveJSON();
+    if(!e.importSaveJSON(copy).ok)throw Error('reload failed');
+    const restored=e.state.marriages[0].outsideRelations.find(x=>x.id===attach.row.id)?.state;
+    const m2=e.state.marriages[0];
+    m2.male.age=17;
+    return {refuse,before,revealed,restored,denyMinor:h.sandboxAdd(e,m2.id,'male','F','all').ok};
+   });
+   assert.deepEqual(cases,{refuse:false,before:'hidden',revealed:'discovered',restored:'discovered',denyMinor:false});
+   assert.deepEqual(errors,[]);
+   console.log('PASS',viewport.width,'public invitation, hidden exposure, 5-person cap, same-sex slots, refused consent, pressure, divorce, resume and sandbox isolation');
+   await p.close();
+  }
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
