@@ -68,6 +68,22 @@ const assert=require('node:assert/strict');
    await actor(fixture.single).click();
    const meet=p.locator('#anonymousEncounter');
    assert.match(await meet.innerText(),/与 单身旅客 互动/);
+   const compact=width<=620||(width<=950&&height<=520);
+   const eventSection=meet.locator('.anonymous-encounter-events');
+   const back=meet.locator('#anonymousEncounterBack');
+   assert.equal(await eventSection.evaluate(el=>el.open),!compact);
+   assert.equal(await back.isVisible(),true);
+   assert.equal(await meet.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   if(compact){
+    const before=(await back.boundingBox()).y;
+    assert.ok(before>=0&&before+44<=height);
+    for(const button of await meet.locator('.anonymous-encounter-controls button,[data-scene-encounter-topic]').all())
+     assert.ok((await button.boundingBox()).height>=44);
+    await eventSection.locator('summary').click();
+    await meet.locator('.anonymous-encounter-body').evaluate(el=>el.scrollTop=el.scrollHeight);
+    assert.ok(Math.abs((await back.boundingBox()).y-before)<2 || (await back.boundingBox()).y+44<=height,'footer remains within the viewport with activities open');
+    await eventSection.locator('summary').click();
+   }
    assert.match(await p.locator('#anonymousVenueIdentity').textContent(),/当前扮演：已婚测试主角/);
    await meet.locator('[data-scene-encounter-topic=greeting]').click();
    assert.equal(await p.locator('#modalOverlay').isVisible(),false);
@@ -88,6 +104,7 @@ const assert=require('node:assert/strict');
    assert.equal(await free.isDisabled(),true);
    assert.match(await p.locator('#anonymousVenueRapport').textContent(),/27\/100/);
    await actor(fixture.married).click();
+   if(compact)await eventSection.locator('summary').click();
    const eventChoice=meet.locator('[data-scene-encounter-event=packet_picnic]');
    await eventChoice.click();
    assert.match(await meet.locator('#anonymousEncounterFeedback').textContent(),/资金不足/);

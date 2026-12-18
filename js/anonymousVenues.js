@@ -347,28 +347,39 @@
       state.notice='';render();
       const group=venueGroup(state.venue),key=friendKey([actor.id,target.id]);
       const events=Object.entries(activities).filter(([,r])=>!r.venueGroups||r.venueGroups.includes(group));
+      const compact=window.matchMedia('(max-width:620px), (max-width:950px) and (max-height:520px)').matches;
+      const score=state.rapport.get(key)||0;
       ui.openModal(`
         <section id="anonymousEncounter" aria-labelledby="anonymousEncounterTitle">
-          <h2 class="section-heading" id="anonymousEncounterTitle" tabindex="-1">与 ${esc(target.name)} 互动</h2>
-          <div class="relationship-pair">
-            ${[actor,target].map((p,i)=>`<span class="relationship-person"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})}</span>
-            <span class="relationship-identity"><strong>${esc(p.name)}</strong><span class="item-desc">${i?'对话对象':'当前主角'}</span></span></span>`).join('')}
+          <header class="anonymous-encounter-head">
+            <h2 class="section-heading" id="anonymousEncounterTitle" tabindex="-1">与 ${esc(target.name)} 互动</h2>
+            <span class="anonymous-encounter-score">匿名好感 <strong>${score}/100</strong></span>
+          </header>
+          <div class="anonymous-encounter-body">
+            <div class="relationship-pair anonymous-encounter-pair">
+              ${[actor,target].map((p,i)=>`<span class="relationship-person"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})}</span>
+                <span class="relationship-identity"><strong>${esc(p.name)}</strong><span class="item-desc">${i?'对话对象':'当前主角'}</span></span></span>`).join('')}
+            </div>
+            <h3>免费聊天</h3>
+            <div class="anonymous-encounter-topics" aria-label="免费聊天">${Object.entries(topics).map(([id,t])=>`<button type="button" class="btn-subtle" data-scene-encounter-topic="${esc(id)}">${esc(t.label)}</button>`).join('')}</div>
+            ${events.length?`<details class="anonymous-encounter-events" ${compact?'':'open'}>
+              <summary><strong>场景活动</strong><span>${events.length} 项 · 含免费及付费</span></summary>
+              <p class="item-desc">付费活动只在成功参加时扣游戏币。</p>
+              <div class="anonymous-event-grid">${events.map(([id,event])=>{
+                const done=state.used.has(JSON.stringify([state.venue,key,id]));
+                return `<button type="button" class="btn-subtle anonymous-event" data-scene-encounter-event="${esc(id)}" ${done?'disabled':''}>
+                  <strong>${esc(event.label)}</strong><small>${done?'本次已完成':event.cost?'¥'+Number(event.cost).toLocaleString('zh-CN'):'免费'}</small></button>`;
+              }).join('')}</div></details>`:''}
           </div>
-          <p class="item-desc">本次匿名好感 ${state.rapport.get(key)||0}/100。选定活动前不会扣费。</p>
-          <div class="county-choices" aria-label="免费聊天">${Object.entries(topics).map(([id,t])=>`<button type="button" class="btn-subtle" data-scene-encounter-topic="${esc(id)}">${esc(t.label)}</button>`).join('')}</div>
-          ${events.length?`<details class="county-plan" open><summary>免费及付费活动</summary>
-            <div class="anonymous-event-grid">${events.map(([id,event])=>{
-              const done=state.used.has(JSON.stringify([state.venue,key,id]));
-              return `<button type="button" class="btn-subtle anonymous-event" data-scene-encounter-event="${esc(id)}" ${done?'disabled':''}>
-                <strong>${esc(event.label)}</strong><small>${done?'本次已完成':event.cost?'¥'+Number(event.cost).toLocaleString('zh-CN'):'免费'}</small></button>`;
-            }).join('')}</div></details>`:''}
-          <p class="item-desc" id="anonymousEncounterFeedback" role="status"></p>
-          <div class="county-choices">
-            <button type="button" class="btn-subtle" id="anonymousEncounterProfile">查看人物资料</button>
-            <button type="button" class="btn-subtle" id="anonymousEncounterSwitch">切换为主角</button>
-            <button type="button" class="btn-primary" id="anonymousEncounterBack">返回场景</button>
-          </div>
-        </section>`);
+          <footer class="anonymous-encounter-foot">
+            <p class="item-desc" id="anonymousEncounterFeedback" role="status"></p>
+            <div class="anonymous-encounter-controls">
+              <button type="button" class="btn-subtle" id="anonymousEncounterProfile">人物资料</button>
+              <button type="button" class="btn-subtle" id="anonymousEncounterSwitch">切换主角</button>
+              <button type="button" class="btn-primary" id="anonymousEncounterBack">返回场景</button>
+            </div>
+          </footer>
+        </section>`,'anonymous-encounter-sheet');
       const modal=document.getElementById('anonymousEncounter');
       modal.querySelector('#anonymousEncounterTitle').focus({preventScroll:true});
       const exit=()=>{ui.closeModal();actorButton(id)?.focus({preventScroll:true});};
