@@ -13,7 +13,7 @@
   const partnerKey=role=>role==='male'?'female':'male';
   const getMarriage=(eng,id)=>(eng.state.marriages||[]).find(m=>m?.id===id);
   const canSee=caseRow=>caseRow?.state!=='hidden'&&Boolean(states[caseRow?.state]);
-  const canOpen=(m,row)=>Boolean(!m.forced&&!row.pendingNewPartner&&row.consent?.lead===true&&row.consent?.partner===true&&row.consent?.third===true);
+  const canOpen=(m,row)=>Boolean(!m.forced&&!row.pendingNewPartner&&!row.coerced&&row.consent?.lead===true&&row.consent?.partner===true&&row.consent?.third===true);
 
   function getVisible(eng,m) {
     if(!adults(eng)||!valid(eng,m))return [];
@@ -385,6 +385,60 @@
     }
   }
 
+  const pressureOpenPrice=100000;
+  const openReviewable=row=>row?.state==='discovered'||row?.state==='open'&&row.pendingNewPartner;
+  function openReason(eng,m,row) {
+    if(!getVisible(eng,m).includes(row)||!openReviewable(row))return '须为已公开、待协商的关系。';
+    if(m.forced)return '受压婚姻不能登记为三方自愿开放。';
+    const pause=Math.max(0,(Number(row.contactPausedUntil)||0)-eng.state.day);
+    if(pause)return `已约定冷静期，还需 ${pause} 天。`;
+    if(row.coerced)return '第三者尚未自愿继续，请先到台账询问本人意愿。';
+    const names={lead:'发起方',partner:row.pendingNewPartner?'新配偶':'配偶',third:'第三者'};
+    const missing=Object.keys(names).filter(key=>row.consent?.[key]!==true||key==='partner'&&row.pendingNewPartner);
+    return missing.length?'尚未同意：'+missing.map(key=>names[key]+(row.consent?.[key]===false?'（已拒绝）':'（待确认）')).join('、')+'。':'';
+  }
+  function reconfirmOpen(eng,mid,rid,role,rng=Math.random) {
+    const m=getMarriage(eng,mid),row=getVisible(eng,m).find(x=>x.id===rid);
+    if(!openReviewable(row)||m.forced)return {ok:false,msg:'当前关系不能登记自愿开放。'};
+    if((Number(row.contactPausedUntil)||0)>eng.state.day)return {ok:false,msg:'冷静期内不重新询问。'};
+    const people={lead:m[row.lead],partner:m[partnerKey(row.lead)],third:row.person};
+    if(!Object.hasOwn(people,role))return {ok:false,msg:'请选择一位当事人。'};
+    if(role==='third'&&row.coerced)return {ok:false,msg:'先在台账取得第三者自愿继续的答复。'};
+    const person=people[role];
+    const c={row};
+    const yes=deskWilling(c,person,rng,role==='partner'?.27:.58,'openRelationshipPreference');
+    row.consent={...row.consent,[role]:yes};
+    if(role==='partner'&&yes)row.pendingNewPartner=false;
+    if(row.desk)row.desk.plan=null;
+    (row.decisions||=[]).push({day:eng.state.day,act:'ask_open',role,yes});
+    eng.saveGame();
+    return {ok:true,msg:`${person.name}${yes?'同意自愿开放。':'没有同意自愿开放。'}`};
+  }
+  function pressureOpenStatus(eng,m,row) {
+    if(!getVisible(eng,m).includes(row)||!openReviewable(row))return null;
+    const reason=m.forced?'这段婚姻本身仍受压，不能走这个选项。':
+      (Number(row.contactPausedUntil)||0)>eng.state.day?'冷静期内不可办理。':
+      row.coerced||row.consent?.lead!==true||row.consent?.third!==true?'仅配偶未同意时可用；发起方和第三者必须自愿。':
+      row.consent?.partner===true&&!row.pendingNewPartner?'配偶已同意，可免费登记自愿开放。':
+      row.consent?.partner!==false?'先确认配偶的答复。':
+      eng.state.money<pressureOpenPrice?'现金不足 ¥100,000。':'';
+    return {cost:pressureOpenPrice,reason};
+  }
+  function payPressureOpen(eng,mid,rid) {
+    const m=getMarriage(eng,mid),row=getVisible(eng,m).find(x=>x.id===rid);
+    const info=pressureOpenStatus(eng,m,row);
+    if(!info||info.reason)return {ok:false,msg:info?.reason||'当前关系不适用受压开放。'};
+    eng.state.money-=info.cost;
+    eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+info.cost;
+    row.pendingNewPartner=false;
+    row.supportUntil=Math.max(Number(row.supportUntil)||0,eng.state.day+30);
+    if(row.desk)row.desk.plan=null;
+    consequences(eng,m,row,'pressure');
+    (row.decisions||=[]).push({day:eng.state.day,act:'paid_pressure_open',amount:info.cost});
+    eng.saveGame();
+    return {ok:true,msg:'已支出 ¥100,000 登记受压开放。配偶仍未同意，维系效果持续 30 天，不能保证关系继续。'};
+  }
+
   function resolve(eng,mid,rid,act) {
     const m=getMarriage(eng,mid);
     const row=getVisible(eng,m).find(x=>x.id===rid);
@@ -394,7 +448,8 @@
       return res.ok&&!res.privateSplit?{...res,msg:'夫妻已离异并回到牵线池；第三方也不再占用这户家庭。'}:res;
     }
     if(act==='open'){
-      if(row.state!=='discovered' || !canOpen(m,row))return {ok:false,msg:'只有三人都明确愿意，才能登记为自愿开放关系。'};
+      const reason=openReason(eng,m,row);
+      if(row.state!=='discovered'||reason||!canOpen(m,row))return {ok:false,msg:reason||'只有三人都明确愿意，才能登记为自愿开放关系。'};
       consequences(eng,m,row,'open');
     }else if(act==='pressure'){
       if(row.pendingNewPartner||row.state!=='discovered'||row.consent?.third!==true||canOpen(m,row))return {ok:false,msg:'这个情形不能选择维持在压力下的同住。'};
@@ -1008,5 +1063,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

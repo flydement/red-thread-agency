@@ -2083,6 +2083,9 @@
         :'夫妻知道了这段关系。先分别确认三人的意愿，再决定是否公开、结束这段关系或离婚。';
       const verdict=yes=>yes===true?'明确愿意':yes===false?'不同意':'尚未确认';
       const child=h.childPlanOptions(e,m,row), proposedBirth=h.pressureBirthStatus(e,m,row), support=h.pressureSupportStatus(e,m,row);
+      const canReview=row.state==='discovered'||row.state==='open'&&row.pendingNewPartner;
+      const openBlock=canReview?h.openReason(e,m,row):'';
+      const paidOpen=h.pressureOpenStatus(e,m,row);
       this.openModal(`
         <h2 class="section-heading">家庭关系协商 · ${h.states[row.state]}</h2>
         <div class="household-strip outside-modal-strip">
@@ -2099,7 +2102,25 @@
           <li>${this.escapeAttr(row.person.name)}：${verdict(row.consent?.third)}</li>
         </ul>
         <div class="choice-stack">
-          ${row.state==='discovered'?`<button type="button" class="choice-option" data-outside-act="open" ${h.canOpen(m,row)?'':'disabled'}>按三方意愿，登记自愿开放</button>`:''}
+          ${canReview?`<section class="family-child-controls">
+            <h3>确认三方意愿</h3>
+            ${openBlock?`<p class="item-desc" id="familyOpenReason">${this.escapeAttr(openBlock)}</p>`:'<p class="item-desc" id="familyOpenReason">三方均已同意，可以免费登记。</p>'}
+            <label class="family-activity-picker">单独征询
+              <select id="outsideOpenParty">
+                <option value="partner">配偶 · ${this.escapeAttr(partner.name)}</option>
+                <option value="lead">发起方 · ${this.escapeAttr(lead.name)}</option>
+                <option value="third">第三者 · ${this.escapeAttr(row.person.name)}</option>
+              </select>
+            </label>
+            <button type="button" class="btn-subtle" id="outsideAskOpen">询问这位的意愿</button>
+            ${row.state==='discovered'?`<button type="button" class="choice-option" data-outside-act="open" aria-describedby="familyOpenReason" ${openBlock?'disabled':''}>按三方意愿，登记自愿开放</button>`:''}
+          </section>`:''}
+          ${paidOpen?`<section class="family-child-controls">
+            <h3>付费受压开放</h3>
+            <p class="item-desc">只在发起方和第三者都自愿、配偶明确不同意时可用。记录仍为受压，降低信任，维系 30 天；不会改写配偶意愿。</p>
+            ${paidOpen.reason?`<p class="item-desc" id="outsidePaidOpenReason">${this.escapeAttr(paidOpen.reason)}</p>`:''}
+            <button type="button" class="choice-option is-danger-choice" id="outsidePaidOpen" ${paidOpen.reason?'disabled aria-describedby="outsidePaidOpenReason"':''}>支付 ¥${paidOpen.cost.toLocaleString()} 登记受压开放</button>
+          </section>`:''}
           ${h.allowPressure(m,row)?'<button type="button" class="choice-option is-danger-choice" data-outside-act="pressure">在压力下维持同住（不是同意，信任下降）</button>':''}
           ${childFeedback?`<p class="county-plan" tabindex="-1" role="status" id="outsideChildResult">${this.escapeAttr(childFeedback)}</p>`:''}
           ${support?`<section class="family-child-controls">
@@ -2143,6 +2164,19 @@
       if(navigation.focusPlan&&!childFeedback)document.getElementById('outsideChildTitle')?.focus();
       document.getElementById('outsideCaseProfile').addEventListener('click',()=>this.openCharacterProfileModal(row.person,{outsideStyle:{mid,rowId:row.id}}));
       if(childFeedback)document.getElementById('outsideChildResult')?.focus({preventScroll:true});
+      document.getElementById('outsideAskOpen')?.addEventListener('click',()=>{
+        const select=document.getElementById('outsideOpenParty'),role=select.value;
+        const r=h.reconfirmOpen(e,mid,id,role);
+        if(r.ok){
+          this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);
+          const next=document.getElementById('outsideOpenParty');if(next)next.value=role;
+        }else this.toast(r.msg,'warn');
+      });
+      document.getElementById('outsidePaidOpen')?.addEventListener('click',()=>{
+        const r=h.payPressureOpen(e,mid,id);
+        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);}
+        else this.toast(r.msg,'warn');
+      });
       document.getElementById('familySupportButton')?.addEventListener('click',()=>{
         const r=h.payPressureSupport(e,mid,id);
         if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);}
