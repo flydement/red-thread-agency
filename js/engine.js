@@ -8,6 +8,9 @@
 
 (function () {
   const SAVE_KEY = 'red_thread_agency_save_v1';
+  const PRACTICE_SAVE_KEY = 'red_thread_agency_practice_v1';
+  const PRACTICE_CHECKPOINT_KEY = 'red_thread_agency_practice_checkpoint_v1';
+  const PRACTICE_SESSION_KEY = 'red_thread_agency_active_slot';
 
   function getNextSaveUid(save) {
     let next = Number.isSafeInteger(save.nextUid) && save.nextUid >= 100 ? save.nextUid : 100;
@@ -60,6 +63,11 @@
       this.state = null;
       this.listeners = [];
       this.uid = 100;
+      this.saveSlot = 'normal';
+      this.formalBackup = null;
+      try {
+        if (sessionStorage.getItem(PRACTICE_SESSION_KEY) === 'practice' && localStorage.getItem(PRACTICE_SAVE_KEY)) this.saveSlot = 'practice';
+      } catch {}
       if (window.PortraitEngine && window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
     }
 
@@ -71,6 +79,71 @@
       for (const fn of this.listeners) {
         fn(eventType, payload);
       }
+    }
+
+    isSandbox() { return this.saveSlot === 'practice'; }
+
+    currentSaveKey() { return this.isSandbox()?PRACTICE_SAVE_KEY:SAVE_KEY; }
+
+    selectSaveSlot(slot) {
+      this.saveSlot=slot;
+      try { sessionStorage.setItem(PRACTICE_SESSION_KEY,slot); } catch {}
+    }
+
+    sandboxSaveInfo() {
+      try {
+        return {exists:Boolean(localStorage.getItem(PRACTICE_SAVE_KEY)), checkpoint:Boolean(localStorage.getItem(PRACTICE_CHECKPOINT_KEY))};
+      } catch { return {exists:false,checkpoint:false}; }
+    }
+
+    enterSandbox(kind) {
+      if(this.isSandbox() || !['copy','fresh','resume'].includes(kind))return {ok:false,msg:'当前不能进入此沙盒模式'};
+      const prev=this.state, uid=this.uid;
+      const snapshot=this.exportSaveJSON();
+      try {
+        const stored=localStorage.getItem(PRACTICE_SAVE_KEY);
+        if(kind==='resume'&&!stored)return {ok:false,msg:'还没有沙盒存档。'};
+        this.formalBackup=snapshot;
+        this.selectSaveSlot('practice');
+        if(kind==='fresh') {
+          // 暂停旧视图接收新开局的事件；启动成功后再刷新。
+          const listeners=this.listeners;
+          this.listeners=[];
+          try { this.newGame(); } finally { this.listeners=listeners; }
+        }else if(!this.loadOrNew({raw:kind==='copy'?snapshot:stored,allowNew:false}).loaded) {
+          throw Error('practice restore');
+        }
+        localStorage.setItem(PRACTICE_SAVE_KEY,this.exportSaveJSON());
+        return {ok:true,msg:'已进入独立沙盒。'};
+      } catch {
+        this.state=prev;this.uid=uid;this.selectSaveSlot('normal');
+        return {ok:false,msg:'打开沙盒失败，正式存档未改动。'};
+      }
+    }
+
+    exitSandbox() {
+      if(!this.isSandbox()) return {ok:false,msg:'当前已在正式档。'};
+      try {
+        this.saveGame();
+        const normal=localStorage.getItem(SAVE_KEY);
+        const loaded=[normal,this.formalBackup].filter(Boolean).some(raw=>this.loadOrNew({raw,allowNew:false}).loaded);
+        if(!loaded)return {ok:false,msg:'暂时无法读取正式档，仍保留在沙盒。'};
+        this.selectSaveSlot('normal');
+        this.formalBackup=null;
+        return {ok:true,msg:'已返回正式进度。'};
+      } catch {return {ok:false,msg:'读取正式档失败，沙盒未关闭。'};}
+    }
+
+    sandboxCheckpoint(restore=false) {
+      if(!this.isSandbox())return {ok:false,msg:'测试快照只适用于沙盒。'};
+      try {
+        if(restore){
+          const raw=localStorage.getItem(PRACTICE_CHECKPOINT_KEY);
+          return raw ? this.importSaveJSON(raw) : {ok:false,msg:'你还没有保存测试快照。'};
+        }
+        localStorage.setItem(PRACTICE_CHECKPOINT_KEY,this.exportSaveJSON());
+        return {ok:true,msg:'已保存一份独立测试快照。'};
+      }catch{return {ok:false,msg:'浏览器无法读写快照。'};}
     }
 
     // 初始化全新开局（3月1日 上午，资金¥30,000，口碑245分，3位初始会员+首批街景人物）
@@ -209,7 +282,7 @@
 
     loadOrNew({ raw: incoming, allowNew = true } = {}) {
       try {
-        const raw = incoming === undefined ? localStorage.getItem(SAVE_KEY) : incoming;
+        const raw = incoming === undefined ? localStorage.getItem(this.currentSaveKey()) : incoming;
         if (raw) {
           const parsed = JSON.parse(raw);
           const cfg = window.GAME_CONFIG;
@@ -435,7 +508,7 @@
     saveGame() {
       try {
         if (this.state) {
-          localStorage.setItem(SAVE_KEY, JSON.stringify({ ...this.state, nextUid: this.uid }));
+          localStorage.setItem(this.currentSaveKey(), JSON.stringify({ ...this.state, nextUid: this.uid, saveMode:this.saveSlot }));
         }
       } catch (e) {
         // 忽略隐私模式配额限制
@@ -1052,7 +1125,8 @@
         });
       }
 
-      this.saveGame();
+      window.CountyChronicle.evening(this);
+      if (!this.fastForwarding) this.saveGame();
       this.emit('time_advanced', { reason: reasonText || '时段推进' });
     }
 
@@ -1099,6 +1173,7 @@
       this.refreshHeadline();
       this.refreshAllSceneCandidates();
       this.spawnDailyWalkIns(false);
+      window.CountyChronicle.settle(this);
       this.checkStoryEvents();
     }
 
@@ -1169,24 +1244,29 @@
 
     // 供沙盒快进使用：批量推进天数，仅在结束时触发一次重绘与存档
     fastForwardDays(days = 30) {
-      const savedListeners = this.listeners;
-      const deferredEvents = [];
-      this.listeners = [(type, payload) => {
-        if (['divorce_return', 'year_end', 'levelup', 'toast'].includes(type)) {
-          deferredEvents.push({ type, payload });
-        }
-      }];
+      if(!this.isSandbox()) return {ok:false,msg:'快进只在独立沙盒可用。'};
+      const listeners=this.listeners;
+      const start=this.state.day;
+      const prompts=[];
+      const kinds=new Set(['marriage_event','story_event','identity_reveal','secret_eruption','divorce_return','wedding_arrest','year_end','birth_celebration']);
+      this.listeners=[(type,payload)=>{if(kinds.has(type))prompts.push({type,payload});}];
+      this.fastForwarding=true;
+      let advanced=0;
       try {
-        const steps = clamp(Math.round(days), 1, 90) * 3;
-        for (let i = 0; i < steps; i++) {
+        const steps=clamp(Math.round(Number(days)||1),1,90)*3;
+        for(let i=0;i<steps;i++){
           this.advancePeriod('沙盒快进');
+          advanced++;
+          if(prompts.length)break;
         }
       } finally {
-        this.listeners = savedListeners;
+        this.listeners=listeners;
+        this.fastForwarding=false;
       }
       this.saveGame();
-      deferredEvents.slice(-5).forEach(ev => this.emit(ev.type, ev.payload));
-      this.emit('time_advanced', { reason: `快进 ${days} 天` });
+      this.emit('time_advanced',{reason:'沙盒快进'});
+      if(prompts.length)this.emit(prompts[0].type,prompts[0].payload);
+      return {ok:true,msg:`已推进 ${this.state.day-start} 天（${advanced} 个时段）${prompts.length?'，遇到剧情已暂停':''}。`};
     }
 
     settleWeekly() {
@@ -1342,6 +1422,7 @@
         const m = s.marriages[i];
         if (this.isMarriageArchived(m)) continue;
         m.monthsMarried = (m.monthsMarried || 0) + 1;
+        if (window.CountyChronicle.monthlyLife(this,m)?.ok) continue;
         if (!this.isMarriageArchived(m)) {
           const yNow = Math.floor(m.monthsMarried / 12);
           if (yNow >= 1 && yNow > (m.lastCelebratedAnniversary || 0) && m.pendingAnniversary !== yNow) {
@@ -1577,7 +1658,7 @@
     handleDivorceReturn(marriage) {
       const s = this.state;
       s.stats.divorces++;
-      const refund = Math.round(marriage.feeCollected * 1.5);
+      const refund = Math.round((Number(marriage.feeCollected) || 0) * 1.5);
       s.money -= refund;
       s.stats.totalExpense += refund;
 
@@ -1613,7 +1694,7 @@
         ch.marital = '离异';
         ch.divorcedReturn = true;
         ch.marriageCount = Math.max(1, typeof person.marriageCount === 'number' ? person.marriageCount : 1);
-        this.recordExPartner(ch, otherSpouse, '婚后感情破裂离婚', { relationType: 'spouse', yearsMarried: yearsMarHdr });
+        this.recordExPartner(ch, otherSpouse, marriage.suddenReturn ? '突然返乡，长期异地后离婚' : '婚后感情破裂离婚', { relationType: 'spouse', yearsMarried: yearsMarHdr });
         if (shiftMap[ch.mainTrait]) ch.mainTrait = shiftMap[ch.mainTrait];
         if (ch.wealthTier > 1 && Math.random() < 0.5) ch.wealthTier -= 1;
         ch.willingness = clamp(ch.willingness - 15, 25, 85);
@@ -1622,7 +1703,11 @@
         ch.hiddenTrait = 'fear_lonely';
         ch.unlockedHidden = false;
         ch.knownMainTrait = true;
-        ch.source = '离婚归来二次建档';
+        ch.source = marriage.suddenReturn?.id===ch.id ? '返乡后接受异地介绍' : '离婚归来二次建档';
+        ch.hasKids=Boolean(ch.hasKids||(marriage.children||[]).length);
+        ch.childrenCount=Math.max(ch.childrenCount||0,(marriage.children||[]).length);
+        if(marriage.countyRelationship?.carePlan)ch.familyCarePlan=marriage.countyRelationship.carePlan;
+        s.members=s.members.filter(member=>member && member.id!==ch.id);
         s.members.unshift(ch);
       });
 
@@ -2824,18 +2909,23 @@
     }
 
     exportSaveJSON() {
-      return JSON.stringify({ ...(this.state || {}), nextUid: this.uid }, null, 2);
+      return JSON.stringify({ ...(this.state || {}), nextUid: this.uid, saveMode:this.saveSlot }, null, 2);
     }
 
     importSaveJSON(rawJson) {
       const previousState = this.state;
       const previousUid = this.uid;
+      if(!this.isSandbox()) {
+        try {
+          if(JSON.parse(rawJson)?.saveMode==='practice') return {ok:false,msg:'这是沙盒备份，请进入独立沙盒再导入。'};
+        } catch { /* 由通用读取逻辑返回错误 */ }
+      }
       const restored = this.loadOrNew({ raw: String(rawJson ?? ''), allowNew: false });
       if (!restored.loaded) {
         return { ok: false, msg: '存档格式不正确或内容不完整，当前进度未改动。' };
       }
       try {
-        localStorage.setItem(SAVE_KEY, this.exportSaveJSON());
+        localStorage.setItem(this.currentSaveKey(), this.exportSaveJSON());
       } catch (err) {
         this.state = previousState;
         this.uid = previousUid;

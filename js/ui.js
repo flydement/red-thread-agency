@@ -127,6 +127,7 @@
           window.GameEngine.refreshSceneCandidates(s.currentScene);
           this.toast('在街巷转了一圈，遇到了几位新面孔', 'jade');
         }
+        window.GameEngine.saveGame();
         this.world.rebuildEntities();
         this.renderAll();
       });
@@ -587,6 +588,8 @@
       const s = window.GameEngine.state;
       if (!s) return;
 
+      const mode = document.getElementById('rtSaveMode');
+      if(mode) mode.hidden=!window.GameEngine.isSandbox();
       const shopObj = window.GAME_CONFIG.SHOP_TIERS[s.shopTier - 1];
       const lvObj = window.GAME_CONFIG.MATCHMAKER_LEVELS.find(l => l.level === s.level) || window.GAME_CONFIG.MATCHMAKER_LEVELS[0];
       const repVal = window.GameEngine.getTotalReputation();
@@ -2381,6 +2384,49 @@
     },
 
     // ====================== Tab 4: 事务所经营、专场活动、扩建与招聘 ======================
+    showCountyTab() {
+      this.manageSubTab='county';
+      this.setTab('manage');
+    },
+
+    renderCountyDesk(pane, tabs) {
+      const eng=window.GameEngine,s=eng.state,c=window.CountyChronicle,b=c.data(s);
+      const events=c.readInbox(eng);
+      const cooldown=Math.max(0,b.lastAgenda+7-s.day);
+      const cash=n=>`${n>=0?'+':'−'}¥${Math.abs(n).toLocaleString()}`;
+      const result=b.programLog[0];
+      pane.innerHTML=`${tabs}
+        <section class="county-panel">
+          <div class="county-title"><h2 class="section-heading">社区周历</h2><span class="county-tag">${b.program?'明日有活动':cooldown?`下次可约：${cooldown} 天后`:'本周可预约'}</span></div>
+          <p class="item-desc">今天付订金，明天办活动。选址、人气、策划和天气会影响实收；收益不是固定的。</p>
+          ${b.program?`<div class="county-plan"><strong>${c.programs.find(p=>p.id===b.program.id)?.name||'待办活动'}</strong> · 第 ${b.program.day} 天举办 <button type="button" class="btn-subtle btn-xs" id="countyCancel">取消（退六成）</button></div>`:''}
+          ${result?`<p class="county-result">上场：${result.name} · 到场 ${result.count} 人 · 净收支 ${cash(result.net)}</p>`:''}
+          <div class="county-grid">${c.programs.map(p=>{
+            const f=c.forecast(eng,p), scene=window.GAME_CONFIG.SCENES[p.scene];
+            const reason=s.level<scene.unlockLevel?'场地未解锁':(b.program||cooldown?'本周已排期':(s.money<p.cost?'经费不足':''));
+            return `<article class="county-card"><div><strong>${p.icon} ${p.name}</strong><span class="county-tag">${p.perk}</span></div><p>${p.desc}</p><p>预估 ${f.low}–${f.high} 人 · 票款 ¥${f.low*p.rate}–${f.high*p.rate}</p><button type="button" class="btn-subtle btn-xs" data-county-program="${p.id}" ${reason?'disabled':''}>${reason||('预约 · ¥'+p.cost)}</button></article>`;
+          }).join('')}</div>
+        </section>
+        <section class="county-panel">
+          <div class="county-title"><h2 class="section-heading">县城来信</h2><span class="county-tag">${events.length} 封待处理</span></div>
+          <p class="item-desc">县城消息可晚点再看，保留 5 天；不需要打断手上的生意。</p>
+          <label class="county-opt"><input type="checkbox" id="countyAdult" ${b.adults?'checked':''}>开启成人关系与家庭剧情（只涉及成年伴侣，可随时关闭）</label>
+          <div class="county-grid">${events.length?events.map(({row,ev,pair,mature})=>`<article class="county-card ${mature?'county-private':''}">
+            <div><strong>${ev.title}</strong><span class="county-tag">${mature?(ev.family?'18+ 家庭隐情':'18+ 关系'):'街坊来信'}</span></div>
+            ${pair?`<p><b>${this.escapeAttr(pair.male.name)} 与 ${this.escapeAttr(pair.female.name)}</b> · ${row.married?'已婚':'交往中'}</p>`:''}<p>${ev.desc}</p>
+            <div class="county-choices">${ev.choices.map((option,i)=>`<button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="${i}" ${option.cost>s.money?'disabled':''}>${option.label}${option.cost?' · ¥'+option.cost:''}</button>`).join('')}
+            <button type="button" class="btn-subtle btn-xs" data-county-choice="${row.id}" data-idx="-1">跳过</button></div></article>`).join(''):'<p class="item-desc">暂无来信，推进时段看看临江会发生什么。</p>'}</div>
+          ${b.history.some(h=>h&&(!h.adult||b.adults))?`<details class="county-history"><summary>最近处理记录</summary>${b.history.filter(h=>h&&(!h.adult||b.adults)).slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.note)}</p>`).join('')}</details>`:''}
+          ${b.lifeLog.length?`<details class="county-history"><summary>家庭变故记录</summary>${b.lifeLog.slice(0,6).map(h=>`<p>第 ${h.day} 天 · <strong>${this.escapeAttr(h.title)}</strong>：${this.escapeAttr(h.text)}</p>`).join('')}</details>`:''}
+        </section>`;
+      const run = fn => {const r=fn();this.toast(r.msg,r.ok?'jade':'warn');if(r.ok)this.renderManage();};
+      pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{this.manageSubTab=btn.dataset.msub;this.renderManage();}));
+      pane.querySelectorAll('[data-county-program]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.plan(eng,btn.dataset.countyProgram))));
+      pane.querySelectorAll('[data-county-choice]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.resolve(eng,btn.dataset.countyChoice,Number(btn.dataset.idx)))));
+      pane.querySelector('#countyCancel')?.addEventListener('click',()=>run(()=>c.cancel(eng)));
+      pane.querySelector('#countyAdult').addEventListener('change',e=>{c.setAdults(eng,e.currentTarget.checked);this.renderManage();pane.querySelector('#countyAdult').focus();});
+    },
+
     renderManage() {
       const pane = document.getElementById('pane-manage');
       const s = window.GameEngine.state;
@@ -2396,15 +2442,18 @@
       const datingList = Array.isArray(s.dating) ? s.dating : [];
       const marriagesList = Array.isArray(s.marriages) ? s.marriages : [];
       const subTab = this.manageSubTab || 'overview';
+      const countyCount = window.CountyChronicle.readInbox(window.GameEngine).length;
       const subTabBarHtml = `
         <div class="segmented-control manage-subtabs" role="tablist" aria-label="经营与关系管理切换">
           <button type="button" class="seg-btn ${subTab === 'overview' ? 'is-active' : ''}" data-msub="overview">🏪 经营活动</button>
+          <button type="button" class="seg-btn ${subTab === 'county' ? 'is-active' : ''}" data-msub="county">✉ 周历与来信${countyCount?' · '+countyCount:''}</button>
           <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'dating' ? 'is-active' : ''}" data-msub="dating">💕 交往 (${datingList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
         </div>
       `;
 
+      if (subTab === 'county') { this.renderCountyDesk(pane,subTabBarHtml);return; }
       if (subTab === 'friends') {
         pane.innerHTML = `
           ${this.renderDailyFocusStrip()}
@@ -3171,7 +3220,8 @@
           ${this.renderBarRow('对红娘信任', ch.trust || 0, 100, 'jade')}
         </div>
 
-        ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${ch.source}</p>` : ''}
+        ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${this.escapeAttr(ch.source)}</p>` : ''}
+        ${window.CountyChronicle.data(s).adults && ch.familyCarePlan ? `<p class="county-plan">家庭照护：${this.escapeAttr(ch.familyCarePlan)}</p>` : ''}
 
         ${isMarried && marriedRec ? (() => {
           const risk = window.GameEngine.getMarriageRiskProfile ? window.GameEngine.getMarriageRiskProfile(marriedRec) : { compatibility: 60, label: '磨合中' };
@@ -3186,6 +3236,10 @@
           const listenedThisMonth = marriedRec[`lastCounsel_${rKey}`] === ymKey;
           const treatedThisMonth = marriedRec[`lastTreat_${rKey}`] === ymKey;
           return `
+            ${window.CountyChronicle.data(s).adults && marriedRec.countyRelationship ? `<div class="county-plan">
+              <strong>家庭后续安排</strong>
+              <p>${this.escapeAttr(marriedRec.countyRelationship.status||'')}${marriedRec.countyRelationship.carePlan?' · '+this.escapeAttr(marriedRec.countyRelationship.carePlan):''}</p>
+            </div>`:''}
             <div class="married-chat-box">
               <div class="married-chat-head">
                 <strong>💬 婚后谈心、情绪开解与心事疏导</strong>
@@ -4051,10 +4105,11 @@
     },
 
     openDivorceReturnModal(marriage, refund) {
+      const home=marriage.suddenReturn;
       this.openModal(`
-        <h2 class="section-heading" style="color:var(--accent-warn);">离婚归来 · 口碑反噬</h2>
+        <h2 class="section-heading" style="color:var(--accent-warn);">${home?'突然返乡 · 跨国婚变':'离婚归来 · 口碑反噬'}</h2>
         <p class="encounter-speech">
-          ${marriage.male.name}与${marriage.female.name}终究没能熬过婚后摩擦，今天拿着离婚证双双找回红线事务所！不仅退还并赔付 1.5 倍谢媒金 <strong>-¥${refund.toLocaleString()}</strong>，全县街坊议论纷纷（靠谱-25，良心-30）。
+          ${home?`${this.escapeAttr(home.name)}因家事需赶回${this.escapeAttr(home.country)}长住，两人最终选择离婚，返乡者仍可接受异地介绍。`:`${marriage.male.name}与${marriage.female.name}终究没能熬过婚后摩擦，今天拿着离婚证双双找回红线事务所！`}事务所退还并赔付 1.5 倍谢媒金 <strong>-¥${refund.toLocaleString()}</strong>，全县街坊议论纷纷（靠谱-25，良心-30）。
         </p>
         <div class="theater-portraits">
           <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(marriage.male, { mood: 'divorced' })}</div>
@@ -4218,7 +4273,56 @@
       document.getElementById('closeHbBtn').addEventListener('click', () => this.closeModal());
     },
 
+    handleSlotSwitch(result) {
+      if (!result.ok) {this.toast(result.msg,'warn');return;}
+      this.closeModal();
+      this.closeEncounter();
+      this.manageSubTab='overview';
+      this.switchWorldView('scene',window.GameEngine.state.currentScene);
+      this.setTab('matchboard');
+      this.renderAll();
+      this.toast(result.msg,'jade');
+    },
+
+    openSaveSlotModal() {
+      const eng=window.GameEngine, info=eng.sandboxSaveInfo();
+      this.openModal(`
+        <h2 class="section-heading">正式存档与独立沙盒</h2>
+        <p class="item-desc">正式进度和沙盒各用自己的存档。所有刷人、余额、快进和指定事件测试只在沙盒中可用。</p>
+        <div class="sb-grid">
+          <button type="button" class="btn-primary" id="rtaPracticeCopy">复制正式档试玩</button>
+          <button type="button" class="btn-subtle" id="rtaPracticeFresh">新开沙盒</button>
+          <button type="button" class="btn-subtle" id="rtaPracticeResume" ${info.exists?'':'disabled'}>继续上次沙盒</button>
+        </div>
+        <details class="sb-section" style="margin-top:10px"><summary>正式档备份</summary>
+          <textarea id="rtaFormalJson" rows="4" aria-label="正式档 JSON"></textarea>
+          <div class="sb-grid"><button type="button" class="btn-subtle" id="rtaFormalExport">导出正式档</button><button type="button" class="btn-subtle" id="rtaFormalImport">导入正式档</button><button type="button" class="btn-danger-subtle" id="rtaFormalReset">清空正式档重开</button></div>
+        </details>
+        <button type="button" class="btn-subtle" id="rtaSlotClose">返回游戏</button>`);
+      for(const [id,mode] of [['rtaPracticeCopy','copy'],['rtaPracticeFresh','fresh'],['rtaPracticeResume','resume']]){
+        document.getElementById(id).addEventListener('click',()=>{
+          if(info.exists && mode!=='resume' && !confirm('用这个版本替换现有沙盒档？正式存档不受影响。'))return;
+          this.handleSlotSwitch(eng.enterSandbox(mode));
+        });
+      }
+      const box=document.getElementById('rtaFormalJson');
+      document.getElementById('rtaFormalExport').addEventListener('click',()=>{box.value=eng.exportSaveJSON();box.select();});
+      document.getElementById('rtaFormalImport').addEventListener('click',()=>{
+        if(confirm('导入会替换当前正式档，继续？')) this.handleSlotSwitch(eng.importSaveJSON(box.value));
+      });
+      document.getElementById('rtaFormalReset').addEventListener('click',()=>{
+        if(!confirm('确定清空正式进度？建议先导出存档。'))return;
+        eng.newGame();this.handleSlotSwitch({ok:true,msg:'已重开正式进度。'});
+      });
+      document.getElementById('rtaSlotClose').addEventListener('click',()=>this.closeModal());
+    },
+
     openSandboxModal() {
+      const engine=window.GameEngine;
+      if(!engine.isSandbox()) {this.openSaveSlotModal();return;}
+      const county=window.CountyChronicle;
+      const countyState=county.data(engine.state);
+      const info=engine.sandboxSaveInfo();
       const sb = Object.assign(window.GameEngine.getDefaultSandboxSpawn(), window.GameEngine.state.sandboxSpawn || {});
       const jobs = window.GameEngine.getAllJobOptions();
       const curW = window.GameEngine.getCurrentWeather();
@@ -4227,7 +4331,29 @@
           <h2 class="section-heading" style="margin:0;">沙盒工具箱与存档管理</h2>
           <button type="button" class="btn-close-lite" id="closeSbBtn">关闭</button>
         </div>
-        <p class="item-desc" style="margin-bottom:10px;">进度自动保存于本地浏览器。下方工具仅在你主动点击时生效，不影响正常经营：</p>
+        <p class="item-desc">正在独立沙盒中。这里的资金、剧本、导入和重开都不会改动正式档。</p>
+        <div class="sb-grid county-sandbox-tools">
+          <button type="button" class="btn-primary" id="rtaPracticeExit">返回正式档</button>
+          <button type="button" class="btn-subtle" id="rtaPracticeCheckpoint">存测试快照</button>
+          <button type="button" class="btn-subtle" id="rtaPracticeRestore" ${info.checkpoint?'':'disabled'}>恢复快照</button>
+          <button type="button" class="btn-subtle" id="rtaPracticeAll">满配经营</button>
+        </div>
+        <details class="sb-section" open>
+          <summary>🎬 指定事件与成年关系剧本</summary>
+          <label class="county-opt"><input type="checkbox" id="rtaPracticeAdult" ${countyState.adults?'checked':''}>开启成人关系与家庭剧情</label>
+          <div class="sb-grid">
+            <button type="button" class="btn-subtle" id="rtaPracticeCouple">生成成年交往剧本</button>
+            <button type="button" class="btn-subtle" id="rtaPracticeFamily">生成成年家庭剧本（已有孩子）</button>
+            <button type="button" class="btn-subtle" id="rtaPracticeIntl">生成跨国夫妻</button>
+            <button type="button" class="btn-subtle" id="rtaPracticeSenior">生成长者夫妻</button>
+            <button type="button" class="btn-subtle" id="rtaPracticeReturn">触发返乡离婚</button>
+            <button type="button" class="btn-subtle" id="rtaPracticeWidow">触发长者离世</button>
+          </div>
+          <div class="county-test-event"><label for="rtaPracticeEvent">指定来信</label><select id="rtaPracticeEvent">
+            <optgroup label="县城来信">${county.town.map(ev=>`<option value="${ev.id}">${ev.title}</option>`).join('')}</optgroup>
+            ${countyState.adults?`<optgroup label="成年剧情">${county.adult.map(ev=>`<option value="${ev.id}">${ev.title}</option>`).join('')}</optgroup>`:''}
+          </select><button type="button" class="btn-primary btn-xs" id="rtaPracticeTrigger">触发并查看</button></div>
+        </details>
 
         <details class="sb-section" open>
           <summary>💰 资金、口碑与店面快捷操作</summary>
@@ -4415,6 +4541,39 @@
         }
       };
 
+      document.getElementById('rtaPracticeExit').addEventListener('click',()=>this.handleSlotSwitch(eng.exitSandbox()));
+      document.getElementById('rtaPracticeCheckpoint').addEventListener('click',()=>{
+        runAndRefresh(eng.sandboxCheckpoint());this.openSandboxModal();
+      });
+      document.getElementById('rtaPracticeRestore').addEventListener('click',()=>{
+        if(confirm('用测试快照替换当前沙盒进度？')) this.handleSlotSwitch(eng.sandboxCheckpoint(true));
+      });
+      document.getElementById('rtaPracticeAll').addEventListener('click',()=>{
+        const s=eng.state,cfg=window.GAME_CONFIG;
+        s.money=Math.max(s.money,1000000);
+        s.level=cfg.MATCHMAKER_LEVELS.at(-1).level;
+        s.shopTier=cfg.SHOP_TIERS.length;
+        Object.keys(s.skills).forEach(k=>{s.skills[k]=100;});
+        Object.keys(s.reputation).forEach(k=>{s.reputation[k]=100;});
+        s.talkPoints=9;
+        eng.saveGame();runAndRefresh({ok:true,msg:'资金、店面、等级、技能和口碑已拉满（只作用于沙盒）。'});
+      });
+      document.getElementById('rtaPracticeAdult').addEventListener('change',e=>{county.setAdults(eng,e.currentTarget.checked);this.openSandboxModal();});
+      for(const [id,type] of [['rtaPracticeCouple','couple'],['rtaPracticeFamily','family'],['rtaPracticeIntl','international'],['rtaPracticeSenior','senior']]){
+        document.getElementById(id).addEventListener('click',()=>runAndRefresh(county.sandboxStory(eng,type)));
+      }
+      for(const [id,kind] of [['rtaPracticeReturn','return'],['rtaPracticeWidow','widow']]){
+        document.getElementById(id).addEventListener('click',()=>{
+          const result=county.sandboxLife(eng,kind);
+          this.toast(result.msg,result.ok?'jade':'warn');
+          if(result.ok && kind==='widow'){this.closeModal();this.showCountyTab();}
+        });
+      }
+      document.getElementById('rtaPracticeTrigger').addEventListener('click',()=>{
+        const result=county.sandboxEvent(eng,document.getElementById('rtaPracticeEvent').value);
+        if(result.ok){this.closeModal();this.showCountyTab();}
+        this.toast(result.msg,result.ok?'jade':'warn');
+      });
       document.getElementById('closeSbBtn').addEventListener('click', () => this.closeModal());
       const fpSlider = document.getElementById('sbFemalePct');
       const fpVal = document.getElementById('sbFemaleVal');
@@ -4526,13 +4685,13 @@
       bindTrigger('sbTrigIntlCulture', 'intl_culture');
 
       document.getElementById('sbFast7').addEventListener('click', () => {
-        this.closeModal(); eng.fastForwardDays(7); this.toast('已快进 7 天', 'jade');
+        this.closeModal(); const r=eng.fastForwardDays(7);this.toast(r.msg,r.ok?'jade':'warn');
       });
       document.getElementById('sbFastMonth').addEventListener('click', () => {
-        this.closeModal(); eng.fastForwardDays(30); this.toast('已快进 30 天并完成月度结算', 'jade');
+        this.closeModal(); const r=eng.fastForwardDays(30);this.toast(r.msg,r.ok?'jade':'warn');
       });
       document.getElementById('sbFast90').addEventListener('click', () => {
-        this.closeModal(); eng.fastForwardDays(90); this.toast('已快进 90 天（一季度）', 'jade');
+        this.closeModal(); const r=eng.fastForwardDays(90);this.toast(r.msg,r.ok?'jade':'warn');
       });
 
       document.getElementById('sbSaveSpawn').addEventListener('click', () => {
@@ -4565,6 +4724,7 @@
         if (res.ok) { this.closeEncounter(); this.closeModal(); this.renderAll(); }
       });
       document.getElementById('sbResetNew').addEventListener('click', () => {
+        if(!confirm('只清空沙盒进度，正式档不变。继续？'))return;
         eng.newGame();
         this.closeEncounter();
         this.switchWorldView('scene', 'shop');
