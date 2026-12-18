@@ -5374,6 +5374,43 @@
       };
     }
 
+    ledgerCareOffer(kind, id) {
+      const plans = {
+        friends: { label: '茶馆联络', fee: 30, fields: [['familiarity', 50, 16, '熟悉度'], ['compatibility', 55, 4, '契合度']], note: 'lastNote' },
+        dating: { label: '主题谈心', fee: 100, fields: [['affection', 60, 14, '感情度'], ['compatibility', 60, 6, '契合度']], note: 'lastEventNote' },
+        marriages: { label: '家庭沟通辅导', fee: 160, fields: [['satisfaction', 60, 10, '满意度'], ['compatibility', 60, 4, '契合度']], note: 'lastLedgerCare' },
+      };
+      const plan = Object.hasOwn(plans, kind) ? plans[kind] : null;
+      const pair = plan && (this.state[kind] || []).find(row => row?.id === id);
+      if (!pair?.male || !pair?.female) return { ok: false, reason: '未找到这段关系。' };
+      const changes = plan.fields.map(([key, fallback, boost, label]) => {
+        const current = clamp(Number.isFinite(pair[key]) ? pair[key] : fallback, 0, 100);
+        return { key, next: Math.min(100, current + boost), label, gain: Math.min(boost, 100 - current) };
+      });
+      const describe = changes.map(change => `${change.label} +${change.gain}`).join('、');
+      let reason = '';
+      if (kind === 'marriages' && this.isMarriageArchived(pair)) reason = '该家庭已归档。';
+      else if (kind !== 'friends' && (!(pair.male.age >= 18 && pair.female.age >= 18) ||
+        window.FamilyLife.related(this, pair.male.id, pair.female.id))) reason = '这段关系不符合安排条件。';
+      else if (!changes.some(change => change.gain > 0)) reason = '两项指标均已达上限，无需付费。';
+      else if (this.state.money < plan.fee) reason = `现金不足 ¥${plan.fee}。`;
+      return { ok: !reason, reason, pair, ...plan, changes, describe };
+    }
+
+    purchaseLedgerCare(kind, id) {
+      const offer = this.ledgerCareOffer(kind, id);
+      if (!offer.ok) return { ok: false, msg: offer.reason };
+      const { pair, changes, fee, label, describe, note } = offer;
+      this.state.money -= fee;
+      this.state.stats.totalExpense = (this.state.stats.totalExpense || 0) + fee;
+      for (const change of changes) pair[change.key] = change.next;
+      const msg = `已支付 ¥${fee} 安排${label}，${describe}。`;
+      pair[note] = msg;
+      this.addEventLog(label, `${pair.male.name} 与 ${pair.female.name}：${msg}`, 'general');
+      this.saveGame();
+      return { ok: true, msg };
+    }
+
     chatFriendPair(friendId, tone = 'warm') {
       const fr = (this.state.friends || []).find(x => x.id === friendId);
       if (!fr) return { ok: false, msg: '未找到该朋友记录' };

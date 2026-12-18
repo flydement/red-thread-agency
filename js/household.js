@@ -311,7 +311,7 @@
       row.consent={...row.consent,partner:null};
       recordExposure(eng,m,row);
       const baseRisk=cap(.84+(55-(m.satisfaction||55))*.004+(list(m).length-1)*.025,.76,.96);
-      const risk=baseRisk*(row.coerced&&pressureSupportActive(eng,row)?.78:1);
+      const risk=baseRisk*(row.coerced?pressureSupportRisk(eng,row,'hidden'):1);
       if(rng()<risk){
         const done=eng.adviseDivorce(m.id,{exposedRowId:row.id});
         if(done.ok){
@@ -447,6 +447,7 @@
     eng.state.money-=info.cost;
     eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+info.cost;
     row.pendingNewPartner=false;
+    if(!pressureSupportActive(eng,row))delete row.supportTier;
     row.supportUntil=Math.max(Number(row.supportUntil)||0,eng.state.day+30);
     if(row.desk)row.desk.plan=null;
     consequences(eng,m,row,'pressure');
@@ -561,7 +562,7 @@
       const review=entries.find(x=>!x?.pendingNewPartner&&x?.state==='pressured'&&x.reviewOn<=day);
       if(review){
         const baseRisk=cap(.23+(55-(m.satisfaction||0))*.009,.12,.65);
-        const risk=baseRisk*(pressureSupportActive(eng,review)?.60:1);
+        const risk=baseRisk*pressureSupportRisk(eng,review,'public');
         if(rng()<risk){
           const done=eng.adviseDivorce(m.id);
           if(done.ok){
@@ -702,26 +703,40 @@
     eng.saveGame();
     return {ok:true,msg:kind==='birth'?'已记录亲生子女计划，9 个月后结算。':'已记录共同照护计划，下月将孩子纳入家庭。'};
   }
-  const pressureSupportCost=600;
+  const pressureSupportTiers=Object.freeze({
+    basic:Object.freeze({label:'短期关照',cost:600,days:7,public:40,hidden:22}),
+    followup:Object.freeze({label:'双周回访',cost:1500,days:14,public:50,hidden:30}),
+    monthly:Object.freeze({label:'月度支持',cost:3200,days:30,public:60,hidden:40}),
+    extended:Object.freeze({label:'两月支持',cost:6200,days:60,public:65,hidden:45})
+  });
+  const getPressureTier=id=>Object.hasOwn(pressureSupportTiers,id)?pressureSupportTiers[id]:null;
   const pressureSupportActive=(eng,row)=>Number.isFinite(row?.supportUntil)&&row.supportUntil>=eng.state.day;
-  function pressureSupportStatus(eng,m,row) {
+  const pressureSupportRisk=(eng,row,kind)=>pressureSupportActive(eng,row)?
+    1-(getPressureTier(row.supportTier)||pressureSupportTiers.basic)[kind]/100:1;
+  function pressureSupportStatus(eng,m,row,tierId='basic') {
     if(!adults(eng)||!valid(eng,m)||!list(m).includes(row)||!isAdult(row?.person)||row.pendingNewPartner&&row.state!=='hidden'||
       !(row.state==='pressured'||row.state==='hidden'&&row.coerced===true))return null;
-    const active=pressureSupportActive(eng,row);
-    const reason=active?`本轮已支付，维系生效至第 ${row.supportUntil} 天。`:
-      eng.state.money<pressureSupportCost?`现金不足 ¥${pressureSupportCost}。`:'';
-    return {active,reason,cost:pressureSupportCost,hidden:row.state==='hidden'};
+    const tier=getPressureTier(tierId);
+    if(!tier)return null;
+    const active=pressureSupportActive(eng,row),hidden=row.state==='hidden';
+    const activeTier=active?(getPressureTier(row.supportTier)||pressureSupportTiers.basic):null;
+    const reason=active?`当前「${activeTier.label}」生效至第 ${row.supportUntil} 天，到期后可续办。`:
+      eng.state.money<tier.cost?`现金不足 ¥${tier.cost.toLocaleString()}。`:'';
+    return {active,activeTier,reason,hidden,label:tier.label,cost:tier.cost,days:tier.days,hiddenReduction:tier.hidden,publicReduction:tier.public};
   }
-  function payPressureSupport(eng,mid,rid) {
-    const m=getMarriage(eng,mid),row=list(m).find(r=>r?.id===rid),info=pressureSupportStatus(eng,m,row);
+  function payPressureSupport(eng,mid,rid,tierId='basic') {
+    const m=getMarriage(eng,mid),row=list(m).find(r=>r?.id===rid),info=pressureSupportStatus(eng,m,row,tierId);
+    if(!getPressureTier(tierId))return {ok:false,msg:'请选择有效的维系档位。'};
     if(!info||info.reason)return {ok:false,msg:info?.reason||'只可为仍在进行的受压关系支付维系费。'};
     eng.state.money-=info.cost;
     eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+info.cost;
-    row.supportUntil=(Number(eng.state.day)||0)+7;
+    row.supportTier=tierId;
+    row.supportUntil=(Number(eng.state.day)||0)+info.days;
     row.person.pressureSupportReceived=(Number(row.person.pressureSupportReceived)||0)+info.cost;
-    (row.decisions||=[]).push({day:eng.state.day,act:'pressure_support',amount:info.cost});
+    (row.decisions||=[]).push({day:eng.state.day,act:'pressure_support',amount:info.cost,tier:tierId,until:row.supportUntil});
     eng.saveGame();
-    return {ok:true,msg:`已支付 ¥${info.cost} 维系费，降低本周期内的${info.hidden?'曝光后离婚':'复盘破裂'}概率，但不会改为自愿。`};
+    const risk=info.hidden?'曝光后离婚':'复盘破裂',reduction=info.hidden?info.hiddenReduction:info.publicReduction;
+    return {ok:true,msg:`已支付 ¥${info.cost.toLocaleString()} 维系费（${info.label}，${info.days} 天），${risk}风险相对降低 ${reduction}%，但不会改为自愿。`};
   }
   const pressureBirthCost=3000;
   function pressureBirthStatus(eng,m,row) {
@@ -1038,6 +1053,7 @@
       if(row.state==='pressured')row.state='discovered';
       delete row.reviewOn;
       delete row.supportUntil;
+      delete row.supportTier;
       delete d.plan;
       const canceledPlan=family?.familyChildPlan?.kind==='pressure_birth'&&family.familyChildPlan.outsideId===row.id;
       const canceledPrivate=window.SecretFamily.cancelPressureForRow(eng,row.id);
@@ -1165,5 +1181,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

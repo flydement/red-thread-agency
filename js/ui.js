@@ -2072,6 +2072,45 @@
       document.getElementById('outsideInviteForce').addEventListener('click',()=>submit(true));
     },
 
+    renderPressureSupport(support,scope) {
+      const h=window.HouseholdRelations,family=scope==='family';
+      const title=scope+'SupportChoice',reason=scope+'SupportReason',preview=scope+'SupportPreview';
+      const button=family?'familySupportButton':'officePressureSupport';
+      return `<section class="${family?'family-child-controls':'relationship-controls'}">
+        <h3>受压关系维系</h3>
+        <p class="item-desc">${support.hidden?'只影响曝光后的离婚风险，不降低曝光概率。':'只影响复盘时的破裂风险。'}不代表本人同意，效果不叠加。</p>
+        <label class="family-activity-picker" for="${title}">选择维系档位
+          <select id="${title}" ${support.active?'disabled':''}>${Object.entries(h.pressureSupportTiers).map(([key,tier])=>`<option value="${key}" ${tier===support.activeTier?'selected':''}>${tier.label} · ${tier.days} 天 · ¥${tier.cost.toLocaleString()}</option>`).join('')}</select>
+        </label>
+        <p class="item-desc" id="${preview}" role="status"></p>
+        <p class="item-desc" id="${reason}" role="status"></p>
+        <button type="button" class="choice-option family-open-register" id="${button}" aria-describedby="${preview} ${reason}">支付维系费</button>
+      </section>`;
+    },
+
+    bindPressureSupport(scope,e,m,row,onPaid) {
+      const h=window.HouseholdRelations,select=document.getElementById(scope+'SupportChoice');
+      if(!select)return;
+      const button=document.getElementById(scope==='family'?'familySupportButton':'officePressureSupport');
+      const preview=document.getElementById(scope+'SupportPreview'),reason=document.getElementById(scope+'SupportReason');
+      const paint=()=>{
+        const cfg=h.pressureSupportStatus(e,m,row,select.value);
+        select.disabled=!!cfg?.active;
+        button.disabled=!cfg||Boolean(cfg.reason);
+        button.textContent=cfg?`支付 ¥${cfg.cost.toLocaleString()} 维系费`:'支付维系费';
+        reason.textContent=cfg?.reason||'';
+        const reduction=cfg&&(cfg.hidden?cfg.hiddenReduction:cfg.publicReduction);
+        preview.textContent=cfg?`${cfg.hidden?'曝光后离婚':'复盘破裂'}风险相对降低 ${reduction}%，非保证结果。`:'';
+      };
+      select.addEventListener('change',paint);
+      button.addEventListener('click',()=>{
+        const r=h.payPressureSupport(e,m.id,row.id,select.value);
+        if(r.ok)onPaid(r.msg);
+        else {paint();this.toast(r.msg,'warn');}
+      });
+      paint();
+    },
+
     openOutsideCase(mid,id,childFeedback='',selectedActivity='outing',navigation={}) {
       const e=window.GameEngine,h=window.HouseholdRelations,m=e.state.marriages.find(p=>p.id===mid);
       const row=h.getVisible(e,m).find(x=>x.id===id);
@@ -2125,12 +2164,7 @@
           </section>`:''}
           ${h.allowPressure(m,row)?'<button type="button" class="choice-option is-danger-choice" data-outside-act="pressure">在压力下维持同住（不是同意，信任下降）</button>':''}
           ${childFeedback&&!canReview?`<p class="county-plan" tabindex="-1" role="status" id="outsideChildResult">${this.escapeAttr(childFeedback)}</p>`:''}
-          ${support?`<section class="family-child-controls">
-            <h3>受压关系维系</h3>
-            <p class="item-desc">降低本周期复盘时的破裂概率，不保证继续，也不等于同意。</p>
-            ${support.reason?`<p class="item-desc" id="familySupportReason">${this.escapeAttr(support.reason)}</p>`:''}
-            <button type="button" class="choice-option" id="familySupportButton" ${support.reason?'disabled aria-describedby="familySupportReason"':''}>支付 ¥${support.cost} 维系费</button>
-          </section>`:''}
+          ${support?this.renderPressureSupport(support,'family'):''}
           ${proposedBirth?`<section class="family-child-controls">
             <h3>强制生育计划</h3>
             <p class="item-desc">抚恤金记入第三者档案。本项按游戏剧情直接登记，9 个月后结算，不改变关系的同意状态。</p>
@@ -2183,10 +2217,8 @@
         if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);}
         else this.toast(r.msg,'warn');
       });
-      document.getElementById('familySupportButton')?.addEventListener('click',()=>{
-        const r=h.payPressureSupport(e,mid,id);
-        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);}
-        else this.toast(r.msg,'warn');
+      this.bindPressureSupport('family',e,m,row,msg=>{
+        this.renderAll();this.openOutsideCase(mid,id,msg,selectedActivity,navigation);
       });
       document.getElementById('pressureBirthButton')?.addEventListener('click',()=>{
         const r=h.planPressureBirth(e,mid,id);
@@ -3042,6 +3074,16 @@
       pane.querySelector('#countyAdult')?.addEventListener('change',e=>{c.setAdults(eng,e.currentTarget.checked);this.countyFilter='all';this.renderAll();pane.querySelector('#countyAdult').focus();});
     },
 
+    renderLedgerCareButton(kind, id) {
+      const offer = window.GameEngine.ledgerCareOffer(kind, id);
+      if (!offer.label) return '';
+      return `<span style="display:inline-flex;flex-direction:column;max-width:100%;">
+        <button type="button" class="btn-subtle" data-ledger-care="${this.escapeAttr(id)}" data-ledger-kind="${kind}"
+          ${offer.ok ? '' : 'disabled'} title="${this.escapeAttr(offer.reason || offer.describe)}">${offer.label} · ¥${offer.fee}</button>
+        <small class="item-desc">${this.escapeAttr(offer.reason || offer.describe)}</small>
+      </span>`;
+    },
+
     renderManage() {
       const pane = document.getElementById('pane-manage');
       const s = window.GameEngine.state;
@@ -3083,6 +3125,14 @@
       }
       if (subTab === 'outside') { this.renderRelationshipDesk(pane,subTabBarHtml);return; }
       if (subTab === 'county'||subTab === 'inbox') { this.renderCountyDesk(pane,subTabBarHtml,subTab==='inbox');return; }
+      const bindLedgerCare = () => {
+        pane.querySelectorAll('[data-ledger-care]').forEach(button => button.addEventListener('click', () => {
+          button.disabled = true;
+          const res = window.GameEngine.purchaseLedgerCare(button.dataset.ledgerKind, button.dataset.ledgerCare);
+          this.toast(res.msg, res.ok ? 'jade' : 'warn');
+          this.renderAll();
+        }));
+      };
       if (subTab === 'friends') {
         pane.innerHTML = `
           ${subTabBarHtml}
@@ -3116,6 +3166,7 @@
                 ${fr.lastNote ? `<p class="item-desc" style="margin:0 0 8px;">${this.escapeAttr(fr.lastNote)}</p>` : ''}
                 <div class="dating-actions">
                   <button type="button" class="btn-subtle" data-friend-chat="${fr.id}">💬 闲聊联络</button>
+                  ${this.renderLedgerCareButton('friends', fr.id)}
                   <button type="button" class="btn-danger-subtle" data-friend-cold="${fr.id}">😑 敷衍冷落 / 话不投机</button>
                   ${isMinor ? `
                     <span class="dating-minor-hint">双方满 18 岁后方可推进</span>
@@ -3129,6 +3180,7 @@
             `;
           }).join('')}
         `;
+        bindLedgerCare();
         this.bindDailyFocusStrip(pane);
         pane.querySelectorAll('[data-msub]').forEach((b) => {
           b.addEventListener('click', () => { this.manageSubTab = b.dataset.msub; this.renderManage(); });
@@ -3213,6 +3265,7 @@
                 ${d.lastEventNote ? `<p class="item-desc" style="margin:0 0 8px;">${this.escapeAttr(d.lastEventNote)}</p>` : ''}
                 <div class="dating-actions">
                   <button type="button" class="btn-subtle" data-dating-chat="${d.id}">💬 谈心</button>
+                  ${this.renderLedgerCareButton('dating', d.id)}
                   <button type="button" class="btn-danger-subtle" data-dating-cold="${d.id}">😒 敷衍冷战 / 说重话</button>
                   <button type="button" class="btn-subtle" data-dating-date="${d.id}">☕ 约会升温 (-¥60)</button>
                   <button type="button" class="btn-jade" data-dating-marry="${d.id}" ${risk.canMarry ? '' : 'disabled'} title="需感情度 ≥ 72（或约会 ≥ 2 次且感情度 ≥ 65）">💍 领证结婚${risk.canMarry ? '' : ' (感情度不足)'}</button>
@@ -3222,6 +3275,7 @@
             `;
           }).join('')}
         `;
+        bindLedgerCare();
         this.bindDailyFocusStrip(pane);
         pane.querySelectorAll('[data-msub]').forEach((b) => {
           b.addEventListener('click', () => { this.manageSubTab = b.dataset.msub; this.renderManage(); });
@@ -3297,6 +3351,8 @@
                 <div class="item-main">
                   <p class="item-title">${m.male.name} & ${m.female.name}${m.forced ? '（强扭）' : ''}</p>
                   <p class="item-desc">结婚 ${m.monthsMarried || 0} 个月 · 满意度 <strong>${m.satisfaction}/100</strong> · 契合度 <strong>${m.compatibility || 60}</strong>${(m.children && m.children.length) ? ' · 👶 ' + m.children.length + ' 娃' : ''}</p>
+                  <div class="dating-actions">${this.renderLedgerCareButton('marriages', m.id)}</div>
+                  ${m.lastLedgerCare ? `<p class="item-desc">${this.escapeAttr(m.lastLedgerCare)}</p>` : ''}
                   ${this.renderOpenInvite(m)}
                     ${this.renderHouseholdPrivateCases(m)}
                   ${this.renderHouseholdChildren(m)}
@@ -3305,6 +3361,7 @@
             </div>
           `).join('')}
         `;
+        bindLedgerCare();
         this.bindDailyFocusStrip(pane);
         this.bindOutsideLinks(pane);
         pane.querySelectorAll('[data-msub]').forEach((b) => {

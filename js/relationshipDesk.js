@@ -185,11 +185,7 @@
         ${voluntary.reason?`<p class="item-desc" id="officeVoluntaryReason">${safe(voluntary.reason)}</p>`:''}
         ${voluntary.paidReason?`<p class="item-desc" id="officePaidVoluntaryReason">${safe(voluntary.paidReason)}</p>`:''}
       </section>`:row.wasCoerced?'<p class="item-desc" id="officeVoluntaryState">本人已自主同意继续，起初受压的记录保留。</p>':''}
-      ${support?`<section class="relationship-controls">
-        <h3>受压关系维系</h3>
-        <p class="item-desc">${safe(support.reason||(support.hidden?'只降低曝光后的离婚风险，不降低曝光概率，也不算同意。':'只降低复盘破裂概率，不会转为自愿。'))}</p>
-        <button type="button" class="btn-subtle" id="officePressureSupport" ${support.reason?'disabled':''}>支付 ¥${support.cost} 维系费</button>
-      </section>`:''}
+      ${support?this.renderPressureSupport(support,'office'):''}
       <section class="relationship-controls">
         <h3>更多互动</h3>
         ${pause?`<p class="item-desc">冷静期还剩 ${pause} 天，暂不推进关系。</p>`:''}
@@ -276,10 +272,9 @@
     };
     for(const select of [document.getElementById('officePerson'),interaction,peerField])select?.addEventListener('change',paintPaid);
     paintPaid();
-    document.getElementById('officePressureSupport')?.addEventListener('click',()=>{
-      const r=h.payPressureSupport(eng,c.family.id,id);
-      if(r.ok){this.renderAll();this.openRelationshipCase(id,r.msg,selection);}
-      else this.toast(r.msg,'warn');
+    this.bindPressureSupport('office',eng,c.family,row,msg=>{
+      this.renderAll();this.openRelationshipCase(id,msg,selection);
+      document.getElementById('officeFeedback')?.focus();
     });
     document.getElementById('officeFamilyOptions')?.addEventListener('click',()=>this.openOutsideCase(c.family.id,id));
     bindProfiles(document.getElementById('modalSheet'),true,feedback);
