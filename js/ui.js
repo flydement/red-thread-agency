@@ -3988,6 +3988,8 @@
         return;
       }
       const currentRelationships=this.currentProfileRelationships(ch.id);
+      const activityGroups=window.ProfileActivityStats?.forPerson(window.GameEngine,ch.id)||[];
+
       const childInfo=window.FamilyGrowth.profileChildren(window.GameEngine,ch);
       const secretChildren=window.SecretFamily.forPerson(window.GameEngine,ch.id);
       const parentLinks=window.MonasticKin.maskParents(window.GameEngine,window.FamilyLife.parents(window.GameEngine,ch.id,opts.privateFamilyViewer));
@@ -4292,6 +4294,18 @@
             ${this.renderBarRow('对红娘信任', ch.trust || 0, 100, 'jade')}
           </div>
 
+          <section id="profileActivityStats" aria-labelledby="profileActivityTitle">
+            <h3 id="profileActivityTitle">次数统计</h3>
+            <p class="item-desc">按人物及可归属的关系统计。私密往来可能在游戏事件中被伴侣发现；打开本页不会触发发现。</p>
+            ${activityGroups.length?`<div class="profile-activity-groups">${activityGroups.map(group=>`
+              <section class="profile-activity-group" data-profile-activity-group="${this.escapeAttr(group.id)}">
+                <h4>${this.escapeAttr(group.label)}</h4>
+                <dl>${group.items.map(item=>`<div data-profile-activity-stat="${this.escapeAttr(item.id)}">
+                  <dt>${this.escapeAttr(item.label)}${item.qualifier&&item.qualifier!=='至少'?` <small>（${this.escapeAttr(item.qualifier)}）</small>`:''}</dt>
+                  <dd>${item.qualifier==='至少'?'至少 ':''}${Number(item.count).toLocaleString('zh-CN')}${this.escapeAttr(item.unit||' 次')}</dd>
+                </div>`).join('')}</dl>
+              </section>`).join('')}</div>`:'<p class="item-desc">暂无可统计的个人记录。</p>'}
+          </section>
           ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${this.escapeAttr(ch.source)}</p>` : ''}
         </details>
         ${window.CountyChronicle.data(s).adults && ch.familyCarePlan ? `<p class="county-plan">家庭照护：${this.escapeAttr(ch.familyCarePlan)}</p>` : ''}

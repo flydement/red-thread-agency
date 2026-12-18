@@ -170,6 +170,31 @@
     if(entry.status==='secret'&&!entry.participantIds.some((_,j)=>originalMarriage(eng,entry,j)))return expose(eng,entry,{divorce:false});
     return saveNote(eng,entry,`${person.name}已同意结束原婚姻；${entry.status==='secret'?'另一户原家庭和秘密状态暂不变。':'公开记录保留。'}`);
   }
+  // Household-specific evidence is deliberately separate from the lifetime
+  // Deep statistic. Old saves lack dates/partner attribution; never infer it.
+  function recordDeepEvidence(eng,entry){
+    const previous=Array.isArray(entry.deepDiscoveryEvidence)?entry.deepDiscoveryEvidence:[];
+    entry.deepDiscoveryEvidence=entry.participantIds.flatMap((id,i)=>{
+      const match=originalMarriage(eng,entry,i), original=entry.originals?.[i];
+      if(!match||!original?.spouseId)return [];
+      const prior=previous.find(row=>row?.personId===id&&row?.marriageId===match.id&&row?.spouseId===original.spouseId);
+      const count=Number.isSafeInteger(prior?.count)&&prior.count>=0?prior.count:0;
+      return [{personId:id,marriageId:match.id,spouseId:original.spouseId,count:Math.min(5,count+1)}];
+    });
+  }
+  function discoveryRisk(eng,entry){
+    const evidence=Array.isArray(entry.deepDiscoveryEvidence)?entry.deepDiscoveryEvidence:[];
+    let maxCount=0;
+    for(const [i,id] of entry.participantIds.entries()){
+      const marriage=originalMarriage(eng,entry,i), original=entry.originals?.[i];
+      if(!marriage||!original?.spouseId)continue;
+      const row=evidence.find(row=>row?.personId===id&&row?.marriageId===marriage.id&&row?.spouseId===original.spouseId);
+      if(Number.isSafeInteger(row?.count))maxCount=Math.max(maxCount,Math.min(5,row.count));
+    }
+    // Use the highest single-household count, not the sum of duplicate
+    // evidence. No relationship stat is deducted here; expose owns outcomes.
+    return ((entry.keepSecret?32:24)+Math.max(0,maxCount-1)*4)/100;
+  }
   function weekly(eng,rng=Math.random){
     if(!enabled(eng))return 0;
     let exposed=0,checked=false;
@@ -177,7 +202,7 @@
       if(!usableEntry(entry)||entry.status!=='secret'||eng.state.day<(entry.nextReviewDay||0))continue;
       if(!entry.participantIds.some((_,i)=>originalMarriage(eng,entry,i)))continue;
       checked=true;entry.nextReviewDay=eng.state.day+7;
-      if(rng()<(entry.keepSecret ? .32 : .24)&&expose(eng,entry).ok)exposed++;
+      if(rng()<discoveryRisk(eng,entry)&&expose(eng,entry).ok)exposed++;
     }
     if(checked)eng.saveGame();
     return exposed;
@@ -221,19 +246,28 @@
   function exactPair(ids,entry){
     return Array.isArray(ids)&&ids.length===2&&new Set(ids).size===2&&entry.participantIds.every(id=>ids.includes(id));
   }
+  const activeExchange=(eng,entry)=>enabled(eng)&&usableEntry(entry)&&['neighbor','secret','exposed'].includes(entry.status);
+  const exchangeCount=(entry,key)=>Number.isSafeInteger(entry[key])&&entry[key]>=0?entry[key]:0;
+  function countExchange(eng,entry,key,label){
+    entry[key]=Math.min(Number.MAX_SAFE_INTEGER,exchangeCount(entry,key)+1);
+    eng.saveGame();
+    return result(true,`${label}完成，仅登记次数（累计 ${entry[key]} 次）。`,{[key]:entry[key]});
+  }
   function safeOptions(eng,id){
     const entry=find(eng,id);
-    if(!enabled(eng)||!usableEntry(entry)||!['neighbor','secret','exposed'].includes(entry.status))return null;
+    if(!activeExchange(eng,entry))return null;
     const affection=Number(entry.affection)||0;
     return {minAffection:threshold,reason:affection<threshold?`好感达到 ${threshold} 后可交流（当前 ${affection}）。`:''};
   }
   function safeInteract(eng,id){
     const entry=find(eng,id),gate=safeOptions(eng,id);
     if(!gate||gate.reason)return result(false,gate?.reason||'这段友邻往来已不可用。');
-    const before=Number.isSafeInteger(entry.safeCount)&&entry.safeCount>=0?entry.safeCount:0;
-    entry.safeCount=Math.min(Number.MAX_SAFE_INTEGER,before+1);
-    eng.saveGame();
-    return result(true,`安全交流完成，仅登记次数（累计 ${entry.safeCount} 次）。`,{safeCount:entry.safeCount});
+    return countExchange(eng,entry,'safeCount','安全交流');
+  }
+  function ordinaryInteract(eng,id){
+    const entry=find(eng,id);
+    if(!activeExchange(eng,entry))return result(false,'这段友邻往来已不可用。');
+    return countExchange(eng,entry,'ordinaryCount','普通交流');
   }
   function deepInteract(eng,id,{consentIds,pregnancyConsentIds,rng=Math.random}={}){
     const entry=find(eng,id),ctx=deepContext(eng,entry);
@@ -253,6 +287,7 @@
     // this ledger change; no spouse votes or blame flags are inferred.
     window.PrivateHistory?.record(eng,{male:ctx.people[0],female:ctx.people[1]});
     entry.deepCount=(Number(entry.deepCount)||0)+1;
+    recordDeepEvidence(eng,entry);
     const msg='双方分别确认，深入交流以淡出方式结束。'+(dueDay?
       '独立确认的怀孕意愿已生效，预产期为 270 天后。':requested?'本次未触发怀孕。':'本次未尝试怀孕。');
     return saveNote(eng,entry,msg,{pregnancyPlanned:Boolean(dueDay),...(dueDay?{dueDay}:{})});
@@ -301,7 +336,7 @@
         nextReviewDay:entry.status==='ended'?null:entry.nextReviewDay||null,
         endedBy:entry.endedBy||null,endedDay:entry.endedDay||null,wasExposed:entry.wasExposed===true,
         deepCount:Number(entry.deepCount)||0,
-        safeCount:Number.isSafeInteger(entry.safeCount)&&entry.safeCount>0?entry.safeCount:0,
+        safeCount:exchangeCount(entry,'safeCount'),ordinaryCount:exchangeCount(entry,'ordinaryCount'),
         startReason:entry.status==='neighbor'?startReason(eng,entry,index):'',
         people:livePeople(eng,entry,index).map((x,i)=>({
           ...publicPerson(x.person,x.marriage,x.spouse),originalMarried:Boolean(originalMarriage(eng,entry,i)),
@@ -310,5 +345,5 @@
       }))};
   }
   const count=eng=>enabled(eng)?rows(eng).filter(usableEntry).length:null;
-  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,safeOptions,safeInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
+  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
 })();

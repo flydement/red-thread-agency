@@ -91,7 +91,11 @@
         <span>${safe(o.description||'')}</span>${o.reason?`<small>${safe(o.reason)}</small>`:''}</button>`).join('')}</div>`).join('')):'')+
       (safeGate?panel('deep','深入交流',`<p class="item-desc"><strong>安全交流</strong>：日常往来只计次数。好感满 ${safeGate.minAffection} 即可，不触发怀孕。</p>
         ${safeGate.reason?`<p class="item-desc" id="neighborSafeReason">${safe(safeGate.reason)}</p>`:''}
-        <button type="button" class="btn-subtle" id="neighborSafeConfirm" ${safeGate.reason?'disabled aria-describedby="neighborSafeReason"':''}>安全交流 · 只记次数</button>
+        <div class="relationship-actions neighbor-casual-actions">
+          <button type="button" class="btn-subtle" id="neighborOrdinaryConfirm">普通交流 · 日常闲聊</button>
+          <button type="button" class="btn-subtle" id="neighborSafeConfirm" ${safeGate.reason?'disabled aria-describedby="neighborSafeReason"':''}>安全交流 · 只记次数</button>
+        </div>
+        <p class="item-desc">普通交流不要求最低好感，也不受受压状态限制。</p>
         ${deep?`<p class="item-desc">深入交流须双方自行确认；怀孕选项另须两人都勾选，才进入 ${number(deep.pregnancyChance*100)}% 的游戏判定；两人都不勾选也可以继续。</p>
         ${deep.reason?`<p class="item-desc" id="neighborDeepReason">${safe(deep.reason)}</p>`:''}
         <p class="item-desc">点人物头像，分别以两位当事人的身份选择；仅打开意愿选项不会记录同意。</p>
@@ -127,7 +131,7 @@
     const help=thread.status==='neighbor'?affection>=threshold?'已达到协商门槛，双方仍可拒绝。':'达到 '+threshold+' 好感后，才可询问双方意愿。':
       thread.status==='secret'?'仅友邻台账可见，尚未在婚后面板公开。'+(thread.kept?'已选择保密，仍可能被发现。':'仍可能被发现。'):
       thread.status==='exposed'?'双方的友邻关系已公开。':thread.status==='ended'?'往来已结束，只保留历史记录。':'仅展示台账中的记录。';
-    const history=Array.isArray(thread.history)?thread.history.filter(row=>typeof row?.text==='string'&&row.text.trim()).slice(0,12):[];
+    const history=Array.isArray(thread.history)?thread.history.filter(row=>typeof row?.text==='string'&&row.text.trim()).slice(0,5):[];
     const idx='Detail';
     clearDetail?.();
     ui.openModal(`
@@ -137,6 +141,7 @@
         ${pairTiles(people,roster,{full:true})}
         <div class="score-bars-grid">${ui.renderBarRow('好感度',affection,100,colors[thread.status]||'jade')}</div>
         ${thread.status!=='ended'||thread.safeCount?`<p class="item-desc" id="neighborSafeCount">安全交流：${number(thread.safeCount)} 次</p>`:''}
+        ${thread.status!=='ended'||thread.ordinaryCount?`<p class="item-desc" id="neighborOrdinaryCount">普通交流：${number(thread.ordinaryCount)} 次</p>`:''}
         <div class="county-plan"><strong>最近记录</strong>${history.length?
           `<ol class="relationship-notes item-desc" id="neighborRelationshipHistory">${history.map(row=>`<li>${Number.isInteger(row.day)&&row.day>=0?'第 '+row.day+' 天 · ':''}${safe(row.text)}</li>`).join('')}</ol>`:
           `<p class="item-desc">${safe(thread.note||'暂时没有新的来往记录。')}</p>`}</div>
@@ -202,6 +207,7 @@
       });
     });
     safeConfirm?.addEventListener('click',()=>performExtra(()=>window.NeighborAffairs.safeInteract(eng,threadId)));
+    sheet.querySelector('#neighborOrdinaryConfirm')?.addEventListener('click',()=>performExtra(()=>window.NeighborAffairs.ordinaryInteract(eng,threadId)));
     deepConfirm?.addEventListener('click',()=>performExtra(()=>{
       const pregnancyConsentIds=picked(pregnancy);
       return window.NeighborAffairs.deepInteract(eng,threadId,
@@ -229,18 +235,20 @@
     const priorBirth=latest?.status==='born'&&latest.child?.nickname?'已出生：'+latest.child.nickname:'';
     if(thread.status==='ended')return activeLine||priorBirth?`<p class="county-plan">子女档案 · ${safe(activeLine||priorBirth)}（关系已结案，原记录保留）</p>`:'';
 
-    return `<details class="family-child-controls county-plan neighbor-affair-birth" data-neighbor-affair-birth="${safe(thread.id)}"${open?' open':''}>
-      <summary>子女计划${activeLine||priorBirth?' · '+safe(activeLine||priorBirth):''}</summary>
+    return `<details class="neighbor-extra-panel neighbor-affair-birth" data-neighbor-affair-birth="${safe(thread.id)}"${open?' open':''}>
+      <summary><strong>子女计划</strong>${activeLine||priorBirth?` <span class="county-tag">${safe(activeLine||priorBirth)}</span>`:''}</summary>
+      <div class="neighbor-extra-body">
       ${mother&&father?`<p class="item-desc">母亲：${safe(mother.name)} · 父亲：${safe(father.name)}</p>`:''}
       ${hint}
       ${voluntaryReason?`<p class="item-desc" id="${freeId}">免费登记：${safe(voluntaryReason)}</p>`:''}
       ${paidReason?`<p class="item-desc" id="${paidId}">付费登记：${safe(paidReason)}</p>`:''}
-      ${mother&&father&&!active?`<div class="relationship-actions">
+      ${mother&&father&&!active?`<div class="relationship-actions neighbor-birth-options">
         ${threadAction(thread,'birth',`${mother.name} 提出免费计划`,mother,voluntaryReason?freeId:'')}
         ${threadAction(thread,'birth',`${father.name} 提出免费请求`,father,voluntaryReason?freeId:'')}
         ${threadAction(thread,'birth-paid',`${mother.name} 提出付费计划 · ¥${number(birth.cost).toLocaleString()}`,mother,paidReason?paidId:'')}
         ${threadAction(thread,'birth-paid',`${father.name} 提出付费请求 · ¥${number(birth.cost).toLocaleString()}`,father,paidReason?paidId:'')}
       </div>`:''}
+    </div>
     </details>`;
   }
 

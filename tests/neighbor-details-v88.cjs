@@ -20,6 +20,7 @@ const assert=require('node:assert/strict');
       const from=prepare(first.male,'往来人物甲'+i,'M'),to=prepare(second.female,'往来人物乙'+i,'F');
       for(let n=0;n<4;n++)if(!a.interact(e,from.id,to.id,'help').ok)throw Error('seed contact');
       const t=a.snapshot(e).threads.at(-1);
+      if(i===0)e.state.neighborAffairs.find(r=>r.id===t.id).history.push({day:1,text:'更早的往来归档'});
       if(i===1&&!a.start(e,t.id,()=>0).ok)throw Error('seed secret');
       pairs.push({id:t.id,actor:from.id,target:to.id});
     }
@@ -43,10 +44,17 @@ const assert=require('node:assert/strict');
    const safe=detail.locator('#neighborSafeConfirm');
    assert.equal(await safe.isEnabled(),true,'ordinary neighbors may use safe interaction');
    assert.equal(await detail.locator('#neighborDeepConfirm').count(),0,'no need to begin a secret relationship');
+   assert.equal(await detail.locator('#neighborRelationshipHistory li').count(),5);
+   assert.ok(await p.evaluate(()=>GameEngine.state.neighborAffairs[0].history.length>5),'only the display is trimmed');
+
    const publicHistory=await detail.locator('#neighborRelationshipHistory').innerText();
    await safe.click();
    assert.match(await detail.locator('#neighborSafeCount').innerText(),/安全交流：1 次/);
    assert.equal(await detail.locator('#neighborRelationshipHistory').innerText(),publicHistory);
+   await detail.locator('#neighborOrdinaryConfirm').click();
+   assert.match(await detail.locator('#neighborOrdinaryCount').innerText(),/普通交流：1 次/);
+   assert.equal(await detail.locator('#neighborRelationshipHistory').innerText(),publicHistory);
+
 
    await detail.locator('#neighborRelationshipBack').click();
    await p.locator(`[data-neighbor-relationship="${fixture[1].id}"]`).click();
@@ -93,6 +101,12 @@ const assert=require('node:assert/strict');
 
    await detail.locator('#neighborRelationshipBack').click();
    await p.locator(`[data-neighbor-relationship="${fixture[1].id}"]`).click();
+   const birthPlan=detail.locator('[data-neighbor-affair-birth]');
+   assert.equal(await birthPlan.evaluate(el=>el.open),false);
+   await birthPlan.locator('summary').click();
+   assert.match(await birthPlan.innerText(),/怀孕中|预产期/);
+   assert.equal(await birthPlan.locator('.neighbor-extra-body').isVisible(),true);
+   await birthPlan.locator('summary').click();
    await panels('end').locator('summary').click();
    const end=detail.locator('[data-neighbor-end=paid]');
    assert.equal(await end.isDisabled(),true);

@@ -1,0 +1,175 @@
+'use strict';
+
+(function(){
+  const rows=v=>Array.isArray(v)?v:[];
+  const n=v=>Number.isFinite(v)&&v>0?Math.min(Number.MAX_SAFE_INTEGER,Math.floor(v)):0;
+  const sum=(list,read)=>list.reduce((total,row)=>Math.min(Number.MAX_SAFE_INTEGER,total+n(read(row))),0);
+  const on=(s,p)=>s?.countyV28?.adults===true&&Number.isFinite(p?.age)&&p.age>=18;
+  const pairHas=(row,id)=>row?.male?.id===id||row?.female?.id===id;
+  const participants=(row,key,id)=>Array.isArray(row?.[key])&&row[key].includes(id);
+  const archived=(eng,row)=>typeof eng.isMarriageArchived==='function'?eng.isMarriageArchived(row):Boolean(row?.archived);
+  const byPair=(list,key,id)=>{
+    const seen=new Set();
+    return rows(list).filter(row=>{
+      if(!participants(row,key,id)||row[key].length!==2||row[key][0]===row[key][1])return false;
+      const token=row.id??row;
+      if(seen.has(token))return false;
+      seen.add(token);return true;
+    });
+  };
+  function person(eng,id){
+    const s=eng.state;
+    const live=window.FamilyLife?.roster?.(eng,{includeOrdained:true})?.get(id)?.[0];
+    if(live)return live;
+    for(const p of [...rows(s.members),...rows(s.walkIns),...rows(s.independentChildren).map(r=>r?.person),
+      ...Object.values(s.sceneCandidates||{}).flatMap(rows)])if(p?.id===id)return p;
+    for(const m of rows(s.marriages))
+      for(const p of [m?.male,m?.female,...rows(m?.outsideRelations).map(r=>r?.person)])if(p?.id===id)return p;
+    return null;
+  }
+  function privateRows(eng,id){
+    const s=eng.state;
+    return {neighbors:byPair(s.neighborAffairs,'participantIds',id),
+      companion:byPair(s.privateCompanionThreads,'participantIds',id),
+      companionSocial:byPair(s.privateCompanionSocial,'ids',id)};
+  }
+  function outsideRows(eng,id){
+    const s=eng.state, out=new Map(), owners=[];
+    const add=(row,owner)=>{
+      if(!row?.id||out.has(row.id)||!(row.person?.id===id||owner?.id===id))return;
+      out.set(row.id,row);
+    };
+    for(const m of rows(s.marriages)){
+      if(!m||archived(eng,m))continue;
+      owners.push(m.male,m.female);
+      for(const row of rows(m.outsideRelations)){
+        if(!row)continue;
+        add(row,m[row.lead]);owners.push(row.person);
+      }
+    }
+    for(const key of ['dating','friends'])for(const r of rows(s[key]))if(r)owners.push(r.male,r.female);
+    owners.push(...rows(s.members));
+    const seen=new Set();
+    for(let i=0;i<owners.length;i++){
+      const owner=owners[i];
+      if(!owner?.id||seen.has(owner.id))continue;
+      seen.add(owner.id);
+      for(const row of window.HouseholdRelations?.continuations?.(owner)||[]){
+        add(row,owner);owners.push(row.person);
+      }
+    }
+    return [...out.values()];
+  }
+  function childRecords(eng,p,privateAllowed){
+    const s=eng.state,id=p.id, map=new Map(), ownKeys=new Set(rows(p.profileChildIds).filter(x=>typeof x==='string'));
+    const add=(key,child,own,care)=>{
+      if(!key||!child)return;
+      const prior=map.get(key);
+      if(!prior&&!own&&!care)return;
+      map.set(key,{child,own:Boolean(own||prior?.own),care:Boolean(care||prior?.care)});
+    };
+    for(const r of rows(s.childLifeArchive))if(r&&!r.secretRef)
+      add(r.key,r.child,rows(r.parents).some(parent=>parent?.id===id),rows(r.careIds).includes(id)||r.child?.custodianId===id);
+    for(const m of rows(s.marriages))rows(m?.children).forEach((c,i)=>{
+      if(!c)return;
+      const own=Array.isArray(c.householdParentIds)?c.householdParentIds.includes(id):
+        !c.householdOrigin&&pairHas(m,id)&&(m.female?.id===id||!(c.fatherUnknown||c.biologicalToHusband===false));
+      add(c.id||m.id+':child:'+i,c,own,rows(c.householdCareIds).includes(id)||c.custodianId===id);
+    });
+    for(const r of rows(s.secretFamilyRecords))if(r?.status==='born'&&r.child&&participants(r,'parentIds',id)&&(r.exposed||privateAllowed)&&!map.has(r.child.id))
+      add(r.child.id,r.child,true,false);
+    for(const [key,r] of map)if(r.own)ownKeys.add(key);
+    const unknown=Boolean(p.profileChildUnknown||p.hasKids&&!n(p.childrenCount)&&!ownKeys.size&&!map.size);
+    const count=Math.max(n(p.childrenCount),n(p.profileChildBase)+ownKeys.size+Number(unknown));
+    return {count,unknown,care:[...map.values()].filter(r=>r.care&&!r.own).length,
+      growth:sum([...map.values()],r=>rows(r.child?.growthHistory).filter(h=>h?.stage).length)};
+  }
+  function forPerson(eng,id){
+    if(!eng?.state||typeof id!=='string'||!id)return [];
+    const s=eng.state,p=person(eng,id);
+    if(!p)return [];
+    const groups=[];
+    const units={
+      friends:' 位',dating:' 段',marriages:' 段','current-marriages':' 段',exes:' 条',
+      children:' 位',care:' 位','growth':' 次','relationship-history':' 条',
+      'occupation-history':' 条','education-history':' 条','monastic-records':' 条',
+      'anonymous-discovery':' 条','companion-links':' 段','companion-discovered':' 条',
+      'neighbor-links':' 段','neighbor-activity-kinds':' 项','neighbor-discovered':' 段',
+      'outside-involved':' 段','outside-unexposed':' 段','outside-history':' 条','unfaithful-history':' 条','secret-birth-pending':' 项'
+    };
+    const group=(id,label,items)=>{
+      const kept=items.filter(row=>n(row[2])>0).map(([id,label,count,qualifier])=>({id,label,count:n(count),...(units[id]?{unit:units[id]}:{}),...(qualifier?{qualifier}:{})}));
+      if(kept.length)groups.push({id,label,items:kept});
+    };
+    const adult=on(s,p);
+    const friends=rows(s.friends).filter(r=>pairHas(r,id)), dates=rows(s.dating).filter(r=>pairHas(r,id)),
+      marriages=rows(s.marriages).filter(r=>pairHas(r,id)), active=marriages.filter(r=>!archived(eng,r));
+    const pending=byPair(s.platonicFriends,'ids',id).filter(r=>!friends.some(f=>r.ids.includes(f?.male?.id)&&r.ids.includes(f?.female?.id)));
+    const match=Object.entries(s.pairBonds||{}).filter(([key])=>key.split('|').includes(id));
+    group('relationships','关系与交往',[
+      ['friends','在册朋友',friends.length+pending.length],
+      ['friend-dates','朋友档案约会',sum(friends,r=>r.dates)],
+      ['dating','当前交往关系',dates.length],
+      ['dating-dates','交往档案约会',sum(dates,r=>r.dates)],
+      ['match-dates','牵线板记录约会',sum(match,([,r])=>r?.dates)],
+      ['marriages','婚姻经历',Math.max(n(p.marriageCount),marriages.length)],
+      ['current-marriages','当前婚姻',active.length],
+      ['spouse-warm','婚后关系升温',sum(marriages,r=>r.warmCount)],
+      ['spouse-visits','婚后回访',sum(marriages,r=>rows(r.revisitHistory).filter(Boolean).length),'现存记录'],
+      ['exes','前任记录',rows(p.exes).filter(Boolean).length,'现存记录']
+    ]);
+
+    const family=childRecords(eng,p,adult);
+    group('family','子女与照护',[
+      ['children','子女',family.count,family.unknown?'至少':null],
+      ['care','共同照护子女',family.care],
+      ['growth','子女成长与教育安排',family.growth,'现存记录']
+    ]);
+    const monastic=rows(s.monasticLives).filter(r=>r?.person?.id===id);
+    group('history','个人历程',[
+      ['relationship-history','关系经历条目',rows(p.relationshipHistory).filter(h=>h&&(adult||!['third','unfaithful','neighbor_affair'].includes(h.kind))).length,'现存记录'],
+      ['occupation-history','职业变动记录',rows(p.occupationHistory).filter(Boolean).length,'现存记录'],
+      ['education-history','学历变动记录',rows(p.educationHistory).filter(Boolean).length,'现存记录'],
+      ['ordained','出家登记',monastic.length],
+      ['monastic-records','修行历程条目',sum(monastic,r=>rows(r.history).filter(Boolean).length),'现存记录'],
+      ['monastic-cleanse','六根清净',monastic.filter(r=>r.cleansed===true).length],
+      ['monastic-return','归家',monastic.filter(r=>r.stage==='returned').length],
+      ['monastic-rebirth','涅槃重生',monastic.filter(r=>r.stage==='reborn').length]
+    ]);
+    if(!adult)return groups;
+    const {neighbors,companion,companionSocial}=privateRows(eng,id);
+    const outside=outsideRows(eng,id);
+    const outsideHistory=rows(p.relationshipHistory);
+    const recordedBirthPlans=rows(s.secretFamilyRecords).filter(r=>participants(r,'parentIds',id)&&r.status==='pending');
+    const anon=Object.hasOwn(s.anonymousCounts||{},id)?n(s.anonymousCounts[id]):0;
+    group('private','私密台账',[
+      ['anonymous','匿名交流',anon],
+      ['anonymous-discovery','匿名经历已发现记录',Object.values(s.anonymousExposure||{}).filter(r=>r?.person===id&&n(r.exposed)>0).length,'现存记录'],
+      ['companion-links','私密伴侣台账记录',companion.length],
+      ['companion-social','私密伴侣社交互动',sum(companionSocial,r=>r.count)+sum(companion,r=>r.count)],
+      ['companion-chat','私密伴侣聊天',sum(companionSocial,r=>r.chatCount)+sum(companion,r=>r.chatCount)],
+      ['companion-gifts','私密伴侣礼物',sum(companionSocial,r=>r.giftCount)+sum(companion,r=>r.giftCount)],
+      ['companion-intimate','私密沟通',sum(companion,r=>r.intimateCount)],
+      ['companion-discovered','已被发现的私密沟通记录',companion.filter(r=>r.discovered===true).length]
+    ]);
+    group('neighbors','友邻',[
+      ['neighbor-links','友邻往来记录',neighbors.length],
+      ['neighbor-activity-kinds','参加过的友邻活动项目',sum(neighbors,r=>Object.values(r.activityDays||{}).filter(Number.isFinite).length),'按往来记录统计'],
+      ['neighbor-ordinary','友邻普通交流',sum(neighbors,r=>r.ordinaryCount)],
+      ['neighbor-safe','友邻安全交流',sum(neighbors,r=>r.safeCount)],
+      ['neighbor-deep','友邻深入交流',sum(neighbors,r=>r.deepCount)],
+      ['neighbor-discovered','已公开的友邻越界关系',neighbors.filter(r=>r.status==='exposed'||r.wasExposed===true).length]
+    ]);
+    group('outside','家庭边界与第三者',[
+      ['outside-involved','在册第三者关系',outside.length],
+      ['outside-unexposed','尚未曝光的第三者关系',outside.filter(r=>r.state==='hidden').length],
+      ['outside-decisions','第三者关系处理记录',sum(outside,r=>rows(r.decisions).filter(Boolean).length),'现存记录'],
+      ['outside-history','第三者经历记录',outsideHistory.filter(r=>r?.kind==='third').length,'现存记录'],
+      ['unfaithful-history','不忠经历记录',outsideHistory.filter(r=>r?.kind==='unfaithful').length,'现存记录'],
+      ['secret-birth-pending','进行中的秘密生育计划',recordedBirthPlans.length]
+    ]);
+    return groups;
+  }
+
+  window.ProfileActivityStats=Object.freeze({forPerson});
+})();
