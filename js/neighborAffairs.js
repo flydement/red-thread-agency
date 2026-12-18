@@ -1,7 +1,7 @@
 'use strict';
 
 (function(){
-  const threshold=70, MAX_THREADS=80;
+  const threshold=70, MAX_THREADS=80, MAX_HISTORY=18;
   const tones=Object.freeze({
     chat:Object.freeze({label:'邻里闲聊',gain:8,cost:0}),
     help:Object.freeze({label:'街坊互助',gain:12,cost:0}),
@@ -39,7 +39,12 @@
       [m.male.id,m.female.id].includes(data.id)&&[m.male.id,m.female.id].includes(data.spouseId));
   }
   const usableEntry=(entry)=>Boolean(entry?.id&&entry.participantIds?.length===2&&entry.participantIds[0]!==entry.participantIds[1]);
+  function history(entry){
+    if(Array.isArray(entry.history))return entry.history.filter(row=>row&&typeof row.text==='string').slice(0,MAX_HISTORY);
+    return entry.note?[{day:entry.updatedDay||entry.createdDay||null,text:entry.note}]:[];
+  }
   function saveNote(eng,entry,msg,extra={}){
+    entry.history=[{day:eng.state.day,text:msg},...history(entry)].slice(0,MAX_HISTORY);
     entry.note=msg;entry.updatedDay=eng.state.day;eng.saveGame();return result(true,msg,extra);
   }
   function pairReason(eng,a,b){
@@ -194,7 +199,7 @@
     const index=eligible(eng);
     return {enabled:true,threshold,people:[...index.values()].map(x=>publicPerson(x.person,x.marriage,x.spouse)),
       threads:rows(eng).filter(usableEntry).map(entry=>({
-        id:entry.id,status:entry.status,affection:entry.affection,note:entry.note,kept:entry.keepSecret===true,
+        id:entry.id,status:entry.status,affection:entry.affection,note:entry.note,history:history(entry).map(row=>({...row})),kept:entry.keepSecret===true,
         nextReviewDay:entry.nextReviewDay||null,
         startReason:entry.status==='neighbor'?startReason(eng,entry,index):'',
         people:livePeople(eng,entry,index).map((x,i)=>({

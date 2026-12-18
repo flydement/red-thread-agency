@@ -23,6 +23,91 @@
   const threadAction=(thread,action,labelText,person,describe='')=>
     `<button type="button" class="btn-subtle" data-neighbor-affair-act="${action}" data-neighbor-affair-id="${safe(thread.id)}"${person?` data-neighbor-affair-person="${safe(person.id)}"`:''}${describe?` aria-describedby="${safe(describe)}" disabled`:''}>${safe(labelText)}</button>`;
 
+  function personTile(person,roster,options={}) {
+    const linked=ui.resolveLinkedProfile(person.id); // Never grant private ownership from a ledger tile.
+    const live=roster.get(person.id)?.[0];
+    const canOpen=Boolean(live&&linked?.person?.id===person.id);
+    const portrait=live?window.PortraitEngine.renderPortraitSVG(live,{mode:'avatar',decorative:true}):
+      `<span aria-hidden="true">${safe(String(person.name||'档').slice(0,1))}</span>`;
+    const role=person.married===false?'当前不在婚':person.spouseName?'配偶：'+person.spouseName:'配偶未登记';
+    const body=`<span class="avatar-thumb">${portrait}</span><span class="relationship-identity"><strong>${safe(person.name)}</strong>${options.full?`<span class="item-desc">${safe(label(person))} · ${safe(role)}</span>`:''}</span>`;
+    return canOpen?`<button type="button" class="relationship-person relationship-profile-link" data-neighbor-profile="${safe(person.id)}" aria-label="查看${safe(person.name)}的资料">${body}</button>`:
+      `<span class="relationship-person">${body}</span>`;
+  }
+
+  function pairTiles(people,roster,options={}) {
+    return `<div class="relationship-pair">${people.map((person,i)=>(i?'<span class="relationship-arrow" aria-hidden="true">×</span>':'')+
+      personTile(person,roster,options)).join('')}</div>`;
+  }
+
+  function showProfile(id,profileBack,profileBackLabel='返回友邻台账') {
+    const target=ui.resolveLinkedProfile(id);
+    if(!target){ui.toast('这位友邻的人物档案目前无法打开。','warn');return false;}
+    ui.openCharacterProfileModal(target.person,{...target.openOpts,profileBackLabel,onProfileBack:profileBack});
+    return true;
+  }
+
+  // The shared dialog supports Escape/backdrop closing. Remove our transient label on
+  // replacement and restore the invoking button when the dialog closes by either path.
+  let clearDetail=null;
+  function labelDetail(sheet,heading,restore) {
+    clearDetail?.();
+    const popup=document.getElementById('modalOverlay');
+    const previous=popup.getAttribute('aria-labelledby');
+    popup.setAttribute('aria-labelledby',heading.id);
+    const clear=()=>{
+      watcher.disconnect();
+      if(popup.getAttribute('aria-labelledby')===heading.id){
+        if(previous===null)popup.removeAttribute('aria-labelledby');else popup.setAttribute('aria-labelledby',previous);
+      }
+      if(clearDetail===clear)clearDetail=null;
+    };
+    const watcher=new MutationObserver(()=>{
+      const closed=popup.classList.contains('is-hidden');
+      if(closed||!sheet.contains(heading))clear();
+      if(closed)restore();
+    });
+    watcher.observe(popup,{attributes:true,attributeFilter:['class']});
+    watcher.observe(sheet,{childList:true});
+    clearDetail=clear;
+    heading.focus({preventScroll:true});
+  }
+
+  function showRelationship(eng,threadId,restore,returnToId='') {
+    const data=window.NeighborAffairs.snapshot(eng);
+    const thread=data.enabled&&data.threads.find(row=>row.id===threadId);
+    if(!thread){ui.toast('这段友邻关系已更新。','warn');restore();return;}
+    const roster=window.FamilyLife.roster(eng),people=knownPeople(thread.people);
+    const affection=Math.min(100,number(thread.affection)),threshold=number(data.threshold,70);
+    const help=thread.status==='neighbor'?affection>=threshold?'已达到协商门槛，双方仍可拒绝。':'达到 '+threshold+' 好感后，才可询问双方意愿。':
+      thread.status==='secret'?'仅友邻台账可见，尚未在婚后面板公开。'+(thread.kept?'已选择保密，仍可能被发现。':'仍可能被发现。'):
+      thread.status==='exposed'?'双方的友邻关系已公开。':'仅展示台账中的记录。';
+    const history=Array.isArray(thread.history)?thread.history.filter(row=>typeof row?.text==='string'&&row.text.trim()).slice(0,12):[];
+    clearDetail?.();
+    ui.openModal(`
+      <section id="neighborRelationshipDetail">
+        <h2 class="section-heading" id="neighborRelationshipTitle" tabindex="-1">友邻关系详情</h2>
+        <p class="item-desc"><strong>${safe(states[thread.status]||'友邻记录')}</strong> · ${safe(help)}</p>
+        ${pairTiles(people,roster,{full:true})}
+        <div class="score-bars-grid">${ui.renderBarRow('好感度',affection,100,colors[thread.status]||'jade')}</div>
+        <div class="county-plan"><strong>最近记录</strong>${history.length?
+          `<ol class="relationship-notes item-desc" id="neighborRelationshipHistory">${history.map(row=>`<li>${Number.isInteger(row.day)&&row.day>=0?'第 '+row.day+' 天 · ':''}${safe(row.text)}</li>`).join('')}</ol>`:
+          `<p class="item-desc">${safe(thread.note||'暂时没有新的来往记录。')}</p>`}</div>
+        <button type="button" class="btn-primary" id="neighborRelationshipBack">返回友邻台账</button>
+      </section>`);
+    const sheet=document.getElementById('modalSheet');
+    const heading=sheet.querySelector('#neighborRelationshipTitle');
+    labelDetail(sheet,heading,restore);
+    sheet.querySelector('#neighborRelationshipBack').addEventListener('click',()=>ui.closeModal());
+    sheet.querySelectorAll('[data-neighbor-profile]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const id=btn.dataset.neighborProfile;
+        showProfile(id,()=>showRelationship(eng,threadId,restore,id),'返回友邻关系');
+      });
+    });
+    if(returnToId)[...sheet.querySelectorAll('[data-neighbor-profile]')].find(btn=>btn.dataset.neighborProfile===returnToId)?.focus({preventScroll:true});
+  }
+
   function birthPanel(eng,thread,index) {
     if(thread.status==='neighbor')return '';
     const birth=window.NeighborAffairs.birthOptions(eng,thread.id);
@@ -48,7 +133,7 @@
     </details>`;
   }
 
-  function card(eng,thread,threshold,index) {
+  function card(eng,thread,threshold,index,roster) {
     const people=knownPeople(thread.people),affection=Math.min(100,number(thread.affection));
     const reached=thread.status==='neighbor'&&affection>=threshold;
     const startWhy='neighborStartWhy'+index;
@@ -60,6 +145,8 @@
           <p class="item-desc">${safe(states[thread.status]||'友邻记录')}</p>
         </div>
       </div>
+      ${pairTiles(people,roster)}
+      <button type="button" class="btn-subtle btn-xs" data-neighbor-relationship="${safe(thread.id)}" aria-label="查看${safe(people.map(p=>p.name).join('与'))}的友邻关系">查看关系</button>
       <div class="score-bars-grid">${ui.renderBarRow('好感度',affection,100,colors[thread.status]||'jade')}</div>
       <p class="item-desc">${people.map(p=>safe(p.name)+(` · ${p.married===false?'已结束婚姻':p.spouseName?'配偶：'+safe(p.spouseName):'配偶未登记'}`)).join(' ／ ')}</p>
       ${thread.note?`<p class="item-desc">${safe(thread.note)}</p>`:''}
@@ -79,7 +166,7 @@
   ui.renderNeighborAffairs=function(pane,tabs,data){
     const eng=window.GameEngine,api=window.NeighborAffairs,S=selection(eng);
     const people=knownPeople(data?.people),threads=Array.isArray(data?.threads)?data.threads.filter(t=>t?.id):[];
-    const threshold=number(data?.threshold,70);
+    const threshold=number(data?.threshold,70),roster=data?.enabled?window.FamilyLife.roster(eng):new Map();
     const active=people.find(p=>p.id===S.actor);
     if(!active){S.actor='';S.target='';}
     pane.innerHTML=tabs+`<section id="neighborAffairDesk">
@@ -93,6 +180,7 @@
           <label for="neighborAffairSearch">筛选对方<input id="neighborAffairSearch" type="search" maxlength="40" placeholder="姓名或配偶姓名" value="${safe(S.search)}"></label>
           <label for="neighborAffairTarget" style="grid-column:1 / -1;">与谁来往<select id="neighborAffairTarget"></select></label>
         </div>
+        <div id="neighborAffairPairPreview" class="county-plan" hidden></div>
         <div class="relationship-actions">
           <button type="button" class="btn-subtle" data-neighbor-affair-interact="chat">在街坊聊天</button>
           <button type="button" class="btn-subtle" data-neighbor-affair-interact="help">顺手帮忙</button>
@@ -100,7 +188,7 @@
         </div>
         <p class="item-desc" id="neighborAffairTeaNote" role="status"></p>
       </section>`:'<p class="item-desc">至少需要两个不同家庭的已婚成年人，才可安排来往。</p>'}
-      ${threads.length?threads.map((thread,index)=>card(eng,thread,threshold,index)).join(''):'<p class="item-desc">暂无友邻往来。</p>'}`:
+      ${threads.length?threads.map((thread,index)=>card(eng,thread,threshold,index,roster)).join(''):'<p class="item-desc">暂无友邻往来。</p>'}`:
         '<p class="item-desc">请先在县城来信开启成年关系剧情。</p><button type="button" class="btn-subtle" id="neighborAffairGoInbox">去县城来信</button>'}
     </section>`;
 
@@ -125,6 +213,12 @@
         target.disabled=!choices.length;
       }
       const canInteract=Boolean(S.actor&&S.target),canPay=eng.state.money>=80;
+      const targetPerson=choices.find(p=>p.id===S.target);
+      const pair=desk.querySelector('#neighborAffairPairPreview');
+      if(pair){
+        pair.hidden=!(picked&&targetPerson);
+        pair.innerHTML=picked&&targetPerson?pairTiles([picked,targetPerson],roster):'';
+      }
       for(const button of interactButtons)button.disabled=!canInteract||button.dataset.neighborAffairInteract==='tea'&&!canPay;
       const teaNote=desk.querySelector('#neighborAffairTeaNote');
       if(teaNote)teaNote.textContent=!picked?'先选择发起方，再选其他家庭的人物。':
@@ -135,6 +229,17 @@
     target?.addEventListener('change',()=>{S.target=target.value;paint();});
     search?.addEventListener('input',()=>{S.search=search.value;paint();});
     paint();
+    desk.addEventListener('click',event=>{
+      const button=event.target.closest('[data-neighbor-profile],[data-neighbor-relationship]');
+      if(!button||!desk.contains(button))return;
+      const restore=()=>{if(button.isConnected)button.focus({preventScroll:true});};
+      if(button.dataset.neighborRelationship){
+        showRelationship(eng,button.dataset.neighborRelationship,restore);
+      }else{
+        const id=button.dataset.neighborProfile;
+        showProfile(id,()=>{ui.closeModal();restore();});
+      }
+    });
 
     const handle=(button,perform)=>{
       button.disabled=true;
