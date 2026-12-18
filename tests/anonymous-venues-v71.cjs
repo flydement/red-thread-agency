@@ -32,7 +32,7 @@ const assert=require('node:assert/strict');
     assert.equal(await stage.getAttribute('data-venue'),id);
    }
    assert.equal(new Set(layouts).size,4);
-   await actor(f.man).click();await actor(f.woman).click();
+   await actor(f.man).click();await actor(f.woman).click();await p.locator('#anonymousEncounterSwitch').click();
    assert.match(await p.locator('#anonymousVenueIdentity').textContent(),/当前扮演：匿名书友 · 对话对象：匿名茶客/);
    const act=key=>p.locator(`[data-anonymous-scene-action="${key}"]`);
    const log=p.locator('#anonymousVenueDialogue');
@@ -55,7 +55,7 @@ const assert=require('node:assert/strict');
    assert.equal(await p.evaluate(f=>GameEngine.state.friends.some(x=>[x.male.id,x.female.id].includes(f.man)&&[x.male.id,x.female.id].includes(f.woman)),f),true);
    await p.locator('[data-msub=anonymous]').click();
    await select.nth(3).selectOption('');await select.nth(1).selectOption('');
-   await actor(f.man).click();await actor(f.spouse).click();
+   await actor(f.man).click();await actor(f.spouse).click();await p.locator('#anonymousEncounterBack').click();
    assert.equal(await score.getAttribute('value'),'0');
    for(const id of ['greeting','place','story','boundaries'])await act(id).click();
    assert.equal(await score.getAttribute('value'),'100');

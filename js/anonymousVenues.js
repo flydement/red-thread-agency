@@ -155,14 +155,8 @@
           `<option value="${id}"${chosen===id?' selected':''}>${ui.escapeAttr(v.name)}</option>`).join('')}</select>
       </label>
       <p class="item-desc" id="anonymousVenueDescription"></p>
-      <div class="anonymous-venue-map" id="anonymousVenueMap" role="group" aria-label="人物站位"></div>
-      <p class="item-desc">点小人或「选他／选她」切换主角，不会打开弹框。点空地或方向按钮移动；对话对象可单独选择。</p>
-      <div class="anonymous-scene-move" id="anonymousSceneMove" aria-label="移动主角">
-        <button type="button" data-venue-step="up" class="btn-subtle" aria-label="向上移动">↑</button>
-        <button type="button" data-venue-step="left" class="btn-subtle" aria-label="向左移动">←</button>
-        <button type="button" data-venue-step="down" class="btn-subtle" aria-label="向下移动">↓</button>
-        <button type="button" data-venue-step="right" class="btn-subtle" aria-label="向右移动">→</button>
-      </div>
+      <div class="anonymous-venue-map" id="anonymousVenueMap" role="group" aria-label="场景导航" aria-describedby="anonymousVenueGuide"></div>
+      <p class="item-desc" id="anonymousVenueGuide">选主角后直接点地面，人物会沿通道绕开障碍走过去。点其他人物打开事件；切换主角请用「选他／选她」或事件里的切换选项。</p>
       <div id="anonymousVenueControls"></div>
       <p class="item-desc" id="anonymousVenueNotice" role="status"></p>
       <ol class="anonymous-venue-dialogue" id="anonymousVenueDialogue" aria-live="polite" aria-label="场景对话"></ol>
@@ -179,8 +173,13 @@
     if(!picker)return null;
     const esc=x=>ui.escapeAttr(String(x));
     let people=[];
-    const moves=pane.querySelector('#anonymousSceneMove');
-    function stopWalking(){state.walkSeq++;state.walking=false;}
+    function clearRoute(all=true){
+      stage.querySelectorAll(all?'.is-route,.is-destination':'.is-route').forEach(el=>{
+        el.classList.remove('is-route');
+        if(all)el.classList.remove('is-destination');
+      });
+    }
+    function stopWalking(){state.walkSeq++;state.walking=false;clearRoute();}
     function resetPositions(){
       stopWalking();
       const tiles=get(state.venue).tiles.join('');
@@ -218,7 +217,7 @@
     }
     function moveTo(to){
       const id=state.actor, from=state.positions.get(id);
-      if(!id||state.walking)return;
+      if(!id){state.notice='先选一个主角，再点地面移动。';notice.textContent=state.notice;return;}
       const occupied=new Set([...state.positions].filter(([person])=>person!==id).map(([,cell])=>cell));
       const tiles=get(state.venue).tiles.join('');
       if(to===from)return;
@@ -226,7 +225,11 @@
       if(!path.length){state.notice='这处不可走，试试通道或空地。';notice.textContent=state.notice;return;}
       const sprite=actorButton(id),canvas=sprite?.querySelector('canvas'),who=people.find(p=>p.id===id);
       if(!sprite)return;
+      clearRoute();
       const token=++state.walkSeq;
+      const destination=stage.querySelector(`[data-venue-cell="${to}"]`);
+      for(const point of path.slice(0,-1))stage.querySelector(`[data-venue-cell="${point}"]`)?.classList.add('is-route');
+      destination?.classList.add('is-destination');
       state.walking=true;
       state.notice='';
       notice.textContent='';
@@ -240,16 +243,21 @@
         sprite.dataset.sceneCell=String(cell);
         drawActor(canvas,who,!reduced,i);
         if(!reduced&&i+1<path.length)setTimeout(()=>step(i+1),105);
-        else {state.walking=false;drawActor(canvas,who);}
+        else {
+          state.walking=false;drawActor(canvas,who);clearRoute(false);
+          setTimeout(()=>{if(token===state.walkSeq)destination?.classList.remove('is-destination');},1250);
+        }
       };
       step(reduced?path.length-1:0);
     }
     function render(){
       const venue=get(state.venue);
       desc.textContent=venue.description;
+      if(state.walking)stopWalking();
       stage.dataset.venue=state.venue;
+      stage.dataset.navigating=state.actor?'yes':'no';
       stage.innerHTML=venue.tiles.flatMap(row=>[...row]).map((tile,i)=>
-        `<div class="anonymous-venue-tile tile-${/[1-5]/.test(tile)?'s':tile}" data-venue-cell="${i}" aria-hidden="true"></div>`).join('')+
+        `<div class="anonymous-venue-tile tile-${/[1-5]/.test(tile)?'s':tile}${canWalk(tile)?' is-walkable':''}" data-venue-cell="${i}" aria-hidden="true"></div>`).join('')+
         people.map((p,index)=>{
           const i=state.positions.get(p.id);
           if(!Number.isInteger(i)||i<0)return '';
@@ -257,7 +265,7 @@
           const xs=i%10;
           const nameSide=xs<2?' is-label-left':xs>7?' is-label-right':'';
           return `<button type="button" class="anonymous-venue-actor${active}${nameSide}" style="${positionStyle(i)}"
-            data-anonymous-scene-person="${esc(p.id)}" data-scene-cell="${i}" aria-label="${esc('扮演 '+p.name)}"
+            data-anonymous-scene-person="${esc(p.id)}" data-scene-cell="${i}" aria-label="${esc((state.actor===p.id?'当前主角 ':state.actor?'与 ':'扮演 ')+p.name+(state.actor&&state.actor!==p.id?'互动':''))}"
             aria-pressed="${p.id===state.actor}" title="${esc(p.name)}">
             <span class="anonymous-scene-nameplate" aria-hidden="true">
               <span class="anonymous-scene-avatar">${window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})}</span><span>${esc(p.name)}</span>
@@ -276,7 +284,6 @@
         const selected=btn.dataset.anonymousLead===state.actor;
         btn.setAttribute('aria-pressed',String(selected));
       });
-      moves.querySelectorAll('button').forEach(btn=>{btn.disabled=!actor;});
       notice.textContent=state.notice;
       controls.innerHTML=actor?`<p class="item-desc" id="anonymousVenueIdentity">当前扮演：${esc(actor.name)}${target?' · 对话对象：'+esc(target.name):' · 还未选对话对象'}</p>
         <label class="anonymous-target-picker"><span>对话对象</span><select id="anonymousSceneTarget">
@@ -306,23 +313,57 @@
       state.lines=[];state.turn=0;resetPositions();
       render();
     });
+    function openEncounter(id){
+      const actor=people.find(p=>p.id===state.actor),target=people.find(p=>p.id===id);
+      if(!target)return;
+      if(!actor){chooseActor(id);actorButton(id)?.focus({preventScroll:true});return;}
+      if(actor.id===id)return;
+      stopWalking();
+      state.target=id;
+      state.notice='';render();
+      const group=venueGroup(state.venue),key=friendKey([actor.id,target.id]);
+      const events=Object.entries(activities).filter(([,r])=>!r.venueGroups||r.venueGroups.includes(group));
+      ui.openModal(`
+        <section id="anonymousEncounter" aria-labelledby="anonymousEncounterTitle">
+          <h2 class="section-heading" id="anonymousEncounterTitle" tabindex="-1">与 ${esc(target.name)} 互动</h2>
+          <div class="relationship-pair">
+            ${[actor,target].map((p,i)=>`<span class="relationship-person"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})}</span>
+            <span class="relationship-identity"><strong>${esc(p.name)}</strong><span class="item-desc">${i?'对话对象':'当前主角'}</span></span></span>`).join('')}
+          </div>
+          <p class="item-desc">本次匿名好感 ${state.rapport.get(key)||0}/100。选定活动前不会扣费。</p>
+          <div class="county-choices" aria-label="免费聊天">${Object.entries(topics).map(([id,t])=>`<button type="button" class="btn-subtle" data-scene-encounter-topic="${esc(id)}">${esc(t.label)}</button>`).join('')}</div>
+          ${events.length?`<details class="county-plan" open><summary>免费及付费活动</summary>
+            <div class="anonymous-event-grid">${events.map(([id,event])=>{
+              const done=state.used.has(JSON.stringify([state.venue,key,id]));
+              return `<button type="button" class="btn-subtle anonymous-event" data-scene-encounter-event="${esc(id)}" ${done?'disabled':''}>
+                <strong>${esc(event.label)}</strong><small>${done?'本次已完成':event.cost?'¥'+Number(event.cost).toLocaleString('zh-CN'):'免费'}</small></button>`;
+            }).join('')}</div></details>`:''}
+          <p class="item-desc" id="anonymousEncounterFeedback" role="status"></p>
+          <div class="county-choices">
+            <button type="button" class="btn-subtle" id="anonymousEncounterProfile">查看人物资料</button>
+            <button type="button" class="btn-subtle" id="anonymousEncounterSwitch">切换为主角</button>
+            <button type="button" class="btn-primary" id="anonymousEncounterBack">返回场景</button>
+          </div>
+        </section>`);
+      const modal=document.getElementById('anonymousEncounter');
+      modal.querySelector('#anonymousEncounterTitle').focus({preventScroll:true});
+      const exit=()=>{ui.closeModal();actorButton(id)?.focus({preventScroll:true});};
+      modal.querySelector('#anonymousEncounterBack').addEventListener('click',exit);
+      modal.querySelector('#anonymousEncounterSwitch').addEventListener('click',()=>{ui.closeModal();chooseActor(id);actorButton(id)?.focus({preventScroll:true});});
+      modal.querySelector('#anonymousEncounterProfile').addEventListener('click',()=>openProfile(id));
+      modal.querySelectorAll('[data-scene-encounter-topic]').forEach(btn=>btn.addEventListener('click',()=>{
+        if(topicAction(btn.dataset.sceneEncounterTopic,actor,target))exit();
+      }));
+      modal.querySelectorAll('[data-scene-encounter-event]').forEach(btn=>btn.addEventListener('click',()=>{
+        if(eventActivity(btn.dataset.sceneEncounterEvent,actor,target))exit();
+        else modal.querySelector('#anonymousEncounterFeedback').textContent=state.notice||'该活动暂不可选。';
+      }));
+    }
     stage.addEventListener('click',e=>{
       const button=e.target.closest('[data-anonymous-scene-person]');
-      if(button){
-        const id=button.dataset.anonymousScenePerson;
-        chooseActor(id);
-        actorButton(id)?.focus({preventScroll:true});
-        return;
-      }
+      if(button){openEncounter(button.dataset.anonymousScenePerson);return;}
       const cell=e.target.closest('[data-venue-cell]');
       if(cell)moveTo(Number(cell.dataset.venueCell));
-    });
-    moves.addEventListener('click',e=>{
-      const button=e.target.closest('[data-venue-step]');
-      const i=state.positions.get(state.actor);
-      if(!button||!Number.isInteger(i))return;
-      const to={up:i-10,down:i+10,left:i-1,right:i+1}[button.dataset.venueStep];
-      if(adjacent(i).includes(to))moveTo(to);
     });
     controls.addEventListener('change',e=>{
       if(e.target.id!=='anonymousSceneTarget')return;
@@ -354,7 +395,20 @@
       state.lines.push({actor:a.name,target:b.name,say,reply});
       if(state.lines.length>4)state.lines.shift();
       state.notice=`「${event.label}」完成${price?' · 扣除 ¥'+price.toLocaleString('zh-CN'):''} · 本次匿名好感 +${next-prior}。`;
+      render();return true;
+    }
+    function topicAction(id,a,b){
+      if(!a||!b||state.walking||!Object.hasOwn(topics,id))return false;
+      const key=friendKey([a.id,b.id]);
+      const lines=id==='place'?get(state.venue).talk:topics[id].lines;
+      const [say,reply]=lines[(state.turn++)%lines.length];
+      const prior=state.rapport.get(key)||0,next=Math.min(100,prior+gains[id]);
+      state.rapport.set(key,next);
+      state.notice=next>prior?'本次匿名好感 +'+(next-prior)+'。':'本次匿名好感已达 100。';
+      state.lines.push({actor:a.name,target:b.name,say,reply});
+      if(state.lines.length>4)state.lines.shift();
       render();
+      return true;
     }
     controls.addEventListener('click',e=>{
       const btn=e.target.closest('[data-anonymous-scene-action]');
@@ -378,18 +432,7 @@
         render();
         return;
       }
-      if(!Object.hasOwn(topics,id))return;
-      const lines=id==='place'?get(state.venue).talk:topics[id].lines;
-      const offset=state.turn++;
-      const [say,reply]=lines[offset%lines.length];
-      const prior=state.rapport.get(key)||0;
-      const next=Math.min(100,prior+gains[id]);
-      state.rapport.set(key,next);
-      state.notice=next>prior?'本次匿名好感 +'+(next-prior)+'。':'本次匿名好感已达 100。';
-      state.lines.push({actor:a.name,target:b.name,say,reply});
-      if(state.lines.length>4)state.lines.shift();
-      render();
-      controls.querySelector(`[data-anonymous-scene-action="${id}"]`)?.focus({preventScroll:true});
+      if(topicAction(id,a,b))controls.querySelector(`[data-anonymous-scene-action="${id}"]`)?.focus({preventScroll:true});
     });
     return {refresh(list){
       people=list.filter(Boolean);
