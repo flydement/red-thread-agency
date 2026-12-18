@@ -3332,8 +3332,11 @@
       if (this.hasDecor('vinyl_player')) statusMod += 2;
 
       // 罕见职业（无业游民 / 失足妇女）社会压力与善意破冰加成
-      if(contestedCareer(target.job)){
-        if(['snob','narcissist','mama'].includes(viewer.mainTrait)){
+      if(window.CareerDisclosure?.disputed(target.job)){
+        const careerRecord=window.CareerDisclosure.known(this,target,viewer);
+        const loss=window.CareerDisclosure.matchImpact(this,viewer,target);
+        if(loss){penalty+=loss;reasons.push('对此人的职业信息有所顾虑');}
+        else if(!careerRecord&&window.RelationshipDisclosure?.mode(viewer)!=='easy'&&['snob','narcissist','mama'].includes(viewer.mainTrait)){
           penalty+=12;
           reasons.push('对方比较看重职业名声，暂时有所顾虑');
         }
@@ -7088,9 +7091,15 @@
       // 7. 特殊/待业职业冲突（失足妇女 / 无业游民）
       const mJob = male.job || '';
       const fJob = female.job || '';
-      if (mJob === '失足妇女' || fJob === '失足妇女') {
+      const careerConcern=[male,female].some((worker,i)=>{
+        const partner=[female,male][i], career=window.CareerDisclosure;
+        return career?.disputed(worker.job)&&career.known(this,worker,partner)?.state!=='hidden'&&
+          window.RelationshipDisclosure?.mode(partner)!=='easy'&&
+          (worker.job==='失足妇女'||['snob','narcissist','mama'].includes(partner.mainTrait));
+      });
+      if (careerConcern) {
         score += 3;
-        reasons.push('伴侣职业争议（失足妇女）');
+        reasons.push('伴侣对职业有顾虑');
       } else if (mJob === '无业游民' || fJob === '无业游民') {
         score += 1.5;
         reasons.push('伴侣长期无业游民');

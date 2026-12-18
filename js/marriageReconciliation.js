@@ -7,7 +7,7 @@
     paid:{label:'付费挽留',cost:10000,bonus:.33}
   });
   const sources={anonymous:'匿名经历曝光',neighbor:'友邻秘密关系曝光',private:'私密沟通被发现',
-    outside:'第三者关系曝光',radio:'八卦电台曝光'};
+    outside:'第三者关系曝光',radio:'八卦电台曝光',career:'争议职业告知或曝光'};
   const score=(value,fallback=55)=>Number.isFinite(value)?value:fallback;
   const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased);
   const active=(eng,m)=>Boolean(m?.id&&adult(m.male)&&adult(m.female)&&m.male.id!==m.female.id&&!eng.isMarriageArchived(m)&&

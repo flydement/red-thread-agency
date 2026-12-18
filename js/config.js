@@ -4772,6 +4772,7 @@ window.GAME_CONFIG = {
     },
     {
       name: '失足妇女',
+      careerDisclosure: true,
       chance: 0.015,
       genders: ['F'],
       minAge: 18,

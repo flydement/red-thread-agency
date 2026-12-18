@@ -25,6 +25,7 @@
     for(const c of window.NeighborAffairs.radioCases(eng))if(c.people.length===2)push('neighbor',c.id,c.people);
     // Existing explicit records may be shared, but no current spouse is blamed
     // or penalized if the archived evidence doesn't identify a live incident.
+    for(const c of window.CareerDisclosure.radioCases(eng,area))push('career',c.id,[c.actor],{job:c.job});
     const roster=window.FamilyLife.roster(eng);
     const activeIds=new Set(out.map(x=>x.id));
     for(const copies of roster.values()){
@@ -77,10 +78,18 @@
     if(c.kind==='neighbor'){
       if(!window.NeighborAffairs.radioExpose(eng,c.id,(m,id,partner)=>apply(m,partner)).ok)return fail('这段关系已经处理，未扣费。');
     }
+    let careerOutcome='';
+    if(c.kind==='career'){
+      const out=window.CareerDisclosure.expose(eng,area,c.id,rng);
+      if(!out.ok)return fail(out.msg);
+      affected+=Number(Boolean(out.impact));pending+=Number(Boolean(out.pending));
+      careerOutcome=out.msg.replace('职业记录已由电台曝光。','');
+    }
     const [a,b]=c.actors;
-    const story=c.kind==='outside'?`${a.name} 与 ${b.name} 原先未公开的第三者关系已被播出。`:
-      c.kind==='neighbor'?`${a.name} 与 ${b.name} 的秘密友邻关系已被播出。`:`${a.name} 有已登记的不忠记录（历史消息）。`;
-    const outcome=pending?` ${pending} 户婚姻等待处理县城来信。`:divorced?` ${divorced} 户夫妻离婚。`:affected?' 对应夫妻的关系下降。':' 没有影响现有婚姻。';
+    const careerStory=c.kind==='career'?`${a.name} 隐瞒的职业「${c.job}」已被播出。`:null;
+    const story=careerStory||(c.kind==='outside'?`${a.name} 与 ${b.name} 原先未公开的第三者关系已被播出。`:
+      c.kind==='neighbor'?`${a.name} 与 ${b.name} 的秘密友邻关系已被播出。`:`${a.name} 有已登记的不忠记录（历史消息）。`);
+    const outcome=careerOutcome||(pending?` ${pending} 户婚姻等待处理县城来信。`:divorced?` ${divorced} 户夫妻离婚。`:affected?' 对应夫妻的关系下降。':' 没有影响现有婚姻。');
     eng.state.money-=fee;
     eng.state.stats ||= {};
     eng.state.stats.totalExpense=(Number(eng.state.stats.totalExpense)||0)+fee;

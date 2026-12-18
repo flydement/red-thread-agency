@@ -3940,3 +3940,12 @@ input[type="checkbox"] {
 }
 #modalSheet details.profile-fold :is(button, select, textarea, input:not([type="checkbox"]):not([type="radio"])) { max-width: 100%; min-width: 0; }
 #modalSheet details.profile-fold button { white-space: normal; overflow-wrap: anywhere; }
+
+
+/* Member search keeps the controls in one row without widening small screens. */
+.dossier-search-bar { margin: 10px 0; min-width: 0; }
+.dossier-search-bar > label { display: block; margin-bottom: 4px; font-weight: 650; }
+.dossier-search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: stretch; max-width: 540px; }
+#dossierMemberSearch { min-width: 0; min-height: 44px; width: 100%; font: inherit; padding-inline: .65em; }
+#dossierClearSearch { min-height: 44px; }
+#dossierSearchStatus { margin: 4px 0 0; }

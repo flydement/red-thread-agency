@@ -1263,6 +1263,9 @@
             return banners.join('');
           })()}
           <p class="advice-line">${pair.gapAdvice}</p>
+          ${[[male,female],[female,male]].map(([a,b])=>window.CareerDisclosure.markup(window.GameEngine,
+            window.CareerDisclosure.context(window.GameEngine,a.id,b.id,true),this.escapeAttr,
+            this.careerMatchFeedback?.actor===a.id&&this.careerMatchFeedback?.peer===b.id?this.careerMatchFeedback.msg:'')).join('')}
 
           <div class="score-bars-grid">
             ${this.renderBarRow('男方 · 明面/外观', maleView.breakdown.surface + maleView.breakdown.appearance, 60)}
@@ -1349,6 +1352,13 @@
       `;
 
       this.bindDailyFocusStrip(pane);
+      pane.querySelectorAll('[data-career-choice]').forEach(btn=>btn.addEventListener('click',()=>{
+        const {careerActor:actor,careerPeer:peer,careerChoice:choice}=btn.dataset;
+        const out=window.CareerDisclosure.set(window.GameEngine,actor,peer,choice);
+        this.careerMatchFeedback={actor,peer,msg:out.msg};
+        this.renderMatchboard();
+        pane.querySelector('[data-career-disclosure][open] summary')?.focus({preventScroll:true});
+      }));
       document.getElementById('selectMalePin').addEventListener('change', (e) => {
         window.AudioSys.play('thread');
         s.selectedMaleId = e.target.value;
@@ -1600,6 +1610,15 @@
           })()}
         </div>
 
+        <div class="dossier-search-bar" role="search" aria-label="搜索建档会员">
+          <label for="dossierMemberSearch">搜索建档会员</label>
+          <div class="dossier-search-controls">
+            <input type="search" id="dossierMemberSearch" value="${this.escapeAttr(this.dossierSearch||'')}" placeholder="姓名、职业或地区" maxlength="80" autocomplete="off" />
+            <button type="button" class="btn-subtle" id="dossierClearSearch">清除</button>
+          </div>
+          <p id="dossierSearchStatus" class="item-desc" role="status"></p>
+        </div>
+        <p class="empty-state-box is-hidden" id="dossierSearchEmpty">没有符合搜索的会员。可修改关键词或切换筛选。</p>
         <div>
           ${filtered.length === 0 ? `
             <div class="empty-state-box">
@@ -1644,6 +1663,31 @@
           this.openCharacterProfileModal(el.dataset.profileId);
         });
       });
+
+      const search=pane.querySelector('#dossierMemberSearch'),clear=pane.querySelector('#dossierClearSearch');
+      const searchStatus=pane.querySelector('#dossierSearchStatus'),noSearchResult=pane.querySelector('#dossierSearchEmpty');
+      const searchable=(value)=>String(value??'').normalize('NFKC').toLocaleLowerCase();
+      const names=new Map(filtered.map(m=>[m.id,[m.name,m.job,m.district].map(searchable).join(' ')]));
+      const cards=[...pane.querySelectorAll('[data-dossier-card]')];
+      const applyMemberSearch=query=>{
+        this.dossierSearch=query;
+        const terms=searchable(query).trim().split(/\s+/).filter(Boolean);
+        let count=0;
+        for(const card of cards){
+          const text=names.get(card.dataset.dossierCard)||'';
+          const visible=terms.every(word=>text.includes(word));
+          card.classList.toggle('is-hidden',!visible);
+          if(visible)count++;
+        }
+        searchStatus.textContent=`显示 ${count} 位／当前筛选 ${cards.length} 位`;
+        clear.disabled=!query.length;
+        noSearchResult.classList.toggle('is-hidden',!terms.length||count>0||!cards.length);
+      };
+      search.addEventListener('input',e=>applyMemberSearch(e.target.value));
+      clear.addEventListener('click',()=>{
+        search.value='';applyMemberSearch('');search.focus();
+      });
+      applyMemberSearch(search.value);
 
       pane.querySelectorAll('[data-profile-entity]').forEach((el) => {
         el.addEventListener('click', () => {
@@ -1698,6 +1742,7 @@
       if (resetDf) {
         resetDf.addEventListener('click', () => {
           this.dossierFilter = 'all';
+          this.dossierSearch = '';
           this.renderDossiers();
         });
       }
@@ -4469,6 +4514,8 @@
             </button></li>`).join('')}</ul>`:'<p class="item-desc">暂无配偶、交往对象或已登记的朋友。</p>'}
         </section>
 
+        ${window.CareerDisclosure.markup(window.GameEngine,window.CareerDisclosure.profileContext(window.GameEngine,ch.id),this.escapeAttr,opts.careerFeedback)}
+
         ${canEditProfile&&window.RelationshipOrientation.editable(window.GameEngine,ch.id,opts)?`<details class="profile-fold county-plan" id="profileOrientation" ${opts.keepOrientation?'open':''}>
           <summary>个人意愿 · 取向</summary>
           <label for="profileOrientationSelect">以 ${this.escapeAttr(ch.name)} 的身份选择</label>
@@ -4953,6 +5000,19 @@
           else reopenProfile({keepDisclosure:true,disclosureFeedback:out.msg});
         }else document.getElementById('profileDisclosureFeedback').textContent=out.msg;
       };
+      document.querySelectorAll('#modalSheet [data-career-choice]').forEach(btn=>btn.addEventListener('click',()=>{
+        const {careerActor:actor,careerPeer:peer,careerChoice:choice}=btn.dataset;
+        if(actor!==ch.id)return;
+        const out=window.CareerDisclosure.set(window.GameEngine,actor,peer,choice);
+        if(out.ok){
+          this.renderAll();
+          if(out.separated){
+            const person=window.GameEngine.findCharacterTarget(ch.id)?.char;
+            if(person)this.openCharacterProfileModal(person,{careerFeedback:out.msg});else this.closeModal();
+            this.toast(out.msg,'warn');
+          }else reopenProfile({careerFeedback:out.msg});
+        }else btn.closest('[data-career-disclosure]').querySelector('[role=status]').textContent=out.msg;
+      }));
       document.getElementById('profileOrientationSave')?.addEventListener('click',()=>{
         const value=document.getElementById('profileOrientationSelect').value;
         const result=window.RelationshipOrientation.set(window.GameEngine,ch.id,modalTargetOpts,value);
