@@ -3293,6 +3293,8 @@
         }
       }
 
+      const privatePreference=window.PrivateHistory.concern(this,viewer,target);
+      if(privatePreference){penalty+=privatePreference;reasons.push('两人的私密经历与择偶偏好并不匹配');}
       const historyConcern=window.HouseholdRelations.historyConcern(viewer,target);
       if(historyConcern){penalty+=historyConcern.penalty;reasons.unshift(historyConcern.reason);}
       const total = clamp(surface + appearance + wealth + personality + statusMod + dateBonus - penalty, 5, 100);

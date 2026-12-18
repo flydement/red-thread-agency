@@ -52,6 +52,8 @@
     T('portrait_credit','谁拍的合照','一对嘉宾想把合照送给家里长辈，摄影师问能不能用其中一张做公开样片。',[C('只交付两人的私人版本','不把同意公开当成好人情。',{rep:{discreet:4}}),C('双方确认后另签一份授权','两个人和摄影师都知道授权范围。',{cost:36,rep:{reliable:2,discreet:2}})])
   ];
   const adult = [
+    T('first_private_choice','两个人的私密决定','两位成年伴侣私下谈到是否想发生性行为。只有两人都明确愿意才会继续，任一方犹豫或不愿意就停下。',[C('双方确认愿意，淡出本段剧情','两人都明确、自愿地作出决定。剧情淡出；实际发生的经历仅写入两人的私密档案。',{recordIntimacy:true}),C('今天不继续','今晚不发生性行为，彼此仍可好好相处。私密档案不变。')],{min:74,topic:'intimacy'}),
+
     T('kiss','楼道里的一句「可以吗？」','分别前，一人停下来问：「我想亲你。你也想，还是我该退半步？」对方没有急着回答。',[C('两人都明确愿意，再靠近','他们交换了一个吻，分开前又问了一次对方感受。',{bond:5}),C('今晚只抱一下','对方笑着让开了半步，拥抱在两边都愿意时才发生。',{bond:2})],{min:72}),
     T('staying','钥匙不等于默许','雨夜回不了家，一人提出留宿，也主动说客房已经收拾好。',[C('清醒商量后决定是否同住','两人确认了想法和界线；门关上，画面停在客厅的灯。',{bond:5}),C('住客房，各自休息','第二天照常吃早饭，没有人拿留宿当作别的承诺。',{bond:2})],{min:74}),
     T('morning','清晨那句「我们算什么？」','留宿后的早晨，两个人都清醒。昨晚靠得很近，今天却没人想先替对方定义这段关系。',[C('谈清是否公开和排他','他们先确认彼此想要的关系，再决定什么时候告诉朋友。',{bond:5,compat:3}),C('先不贴标签，但约好再谈','两人把暂时不能承诺的事说清，不用猜。',{bond:2})],{min:75}),
@@ -109,6 +111,11 @@
     if (!pair || (row.married && (eng.isMarriageArchived(pair)||pair.forced)) || !isAdult(pair.male) || !isAdult(pair.female)) return null;
     return pair;
   }
+  function privateStoryAllowed(pair) {
+    return Boolean(pair&&!pair.forced&&pair.male.id!==pair.female.id&&
+      !pair.male.countyHouseholdPressure&&!pair.female.countyHouseholdPressure&&
+      (!pair.male.intimacyConfirmed||!pair.female.intimacyConfirmed));
+  }
   function context(eng, ranked, sandbox=false) {
     const s=eng.state,b=data(s);
     const items=[...(s.marriages||[]).map(p=>({married:true,pairId:p?.id})),...(s.dating||[]).map(p=>({married:false,pairId:p?.id}))];
@@ -120,6 +127,7 @@
       const k=ranked.id+'|'+p.id;
       if (ranked.after && !(b.adultSeen[ranked.after+'|'+p.id]>0)) continue;
       if (ranked.children && p.male.gender===p.female.gender) continue;
+      if (ranked.id==='first_private_choice' && !privateStoryAllowed(p)) continue;
       if (ranked.id==='care_follow' && !(p.children||[]).some(x=>isChild(x)&&x.biologicalToHusband===false)) continue;
       if (!sandbox && (b.adultSeen[k] || b.inbox.some(i=>i && i.pairId===p.id))) continue;
       return row;
@@ -132,6 +140,18 @@
     b.inbox.push(entry);
     return entry;
   }
+  function invitePrivateStory(eng,pairId,married) {
+    const s=eng.state,b=data(s),row={pairId,married:married===true};
+    const ev=byId('first_private_choice'),pair=findPair(eng,row);
+    if(!b.adults||!privateStoryAllowed(pair)||!((row.married?pair.satisfaction:pair.affection)>=ev.min))
+      return {ok:false,msg:'需要两位成年、自愿的伴侣，且好感或满意度至少 74。'};
+    if(b.adultSeen[ev.id+'|'+pairId])return {ok:false,msg:'两人已处理过这次决定。'};
+    if(b.inbox.some(x=>x.pairId===pairId&&x.eventId===ev.id))return {ok:true,msg:'已有待处理的私密来信。'};
+    if(b.inbox.length>=12)return {ok:false,msg:'来信箱已满，请先处理现有来信。'};
+    enqueue(s,ev,row);
+    eng.saveGame();
+    return {ok:true,msg:'已收到私密来信，还没有发生性行为。'};
+  }
   function readInbox(eng) {
     const b=data(eng.state);
     return b.inbox.map(row=>{
@@ -139,6 +159,7 @@
       if(!ev) return null;
       const mature=adult.includes(ev);
       const pair=mature?findPair(eng,row):null;
+      if(ev.id==='first_private_choice'&&!privateStoryAllowed(pair))return null;
       if(mature && (!b.adults || !pair || (ev.children && (pair.male.gender===pair.female.gender || !(pair.children||[]).some(isChild))))) return null;
       return {row,ev,pair,mature};
     }).filter(Boolean);
@@ -171,6 +192,7 @@
     const c=index===-1 ? C('收起不处理','这件事暂不由事务所介入。') : ev.choices[index];
     if(!c)return {ok:false,msg:'请选择一个有效选项。'};
     if ((c.cost||0)>s.money && c.cost) return {ok:false,msg:'资金不足，可以选择不花钱的方案。'};
+    if(c.recordIntimacy&&!window.PrivateHistory.record(eng,pair))return {ok:false,msg:'目前不能登记这段经历。'};
     b.inbox=b.inbox.filter(x=>x!==row);
     if(mature) b.adultSeen[ev.id+'|'+pair.id]=index===-1 ? -(s.day||1) : (s.day||1);
     else {
@@ -510,5 +532,5 @@
     return m ? transition(eng,m,kind) : {ok:false,msg:'没有符合条件的夫妻，先建立对应测试剧本。'};
   }
 
-  window.CountyChronicle={programs,town,adult,adultTopics,topicOf,data,readInbox,setAdults,forecast,plan,cancel,settle,calendar,evening,resolve,sandboxEvent,sandboxStory,deathRate,returnRate,monthlyLife,sandboxLife,pricing,outreach,BACKUP_FEE,collaborations,collabView,collabStart,finishCollab,recordRegistration,followups,followup};
+  window.CountyChronicle={programs,town,adult,adultTopics,topicOf,data,readInbox,setAdults,forecast,plan,cancel,settle,calendar,evening,resolve,invitePrivateStory,sandboxEvent,sandboxStory,deathRate,returnRate,monthlyLife,sandboxLife,pricing,outreach,BACKUP_FEE,collaborations,collabView,collabStart,finishCollab,recordRegistration,followups,followup};
 })();

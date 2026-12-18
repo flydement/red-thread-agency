@@ -3619,6 +3619,8 @@
           marriedRole = (marriedRec.male && marriedRec.male.id === ch.id) ? 'male' : 'female';
         }
       }
+      const privateHistory=window.PrivateHistory;
+      const showPrivateHistory=window.CountyChronicle.data(s).adults&&privateHistory.adult(ch);
       const privateAgreements = window.CountyChronicle.data(s).adults
         ? Object.entries((marriedRec||datingRec)?.countyRelationship?.agreements||{}) : [];
       const marriedPartner = marriedRec ? (marriedRole === 'male' ? marriedRec.female : marriedRec.male) : null;
@@ -3739,6 +3741,19 @@
           </div>
         </div>
 
+        ${showPrivateHistory?`<details class="sb-section" id="profilePrivateHistory">
+          <summary>私密档案 · <span id="profilePrivateStatus">${privateHistory.label(ch)}</span></summary>
+          <p class="item-desc">只记人物自述或实际发生的剧情；恋爱、结婚和第三者身份不会自动改变状态。</p>
+          <label>性经历自述 <select id="profilePrivateHistorySelect" ${ch.intimacyConfirmed?'disabled':''}>
+            <option value="unknown" ${privateHistory.status(ch)==='unknown'?'selected':''}>未登记</option>
+            <option value="none" ${privateHistory.status(ch)==='none'?'selected':''}>没有性经历</option>
+            <option value="experienced" ${privateHistory.status(ch)==='experienced'?'selected':''}>有性经历</option>
+          </select></label>
+          <label class="county-opt"><input type="checkbox" id="profilePrivatePreference" ${ch.preferNoIntimacyExperience?'checked':''}> ${privateHistory.preferenceLabel(ch)}</label>
+          <button type="button" class="btn-subtle" id="profilePrivateSave">保存私密档案</button>
+          ${(marriedRec||datingRec)?'<button type="button" class="btn-subtle" id="profilePrivateInvite">发起伴侣私密沟通</button>':''}
+          <p class="item-desc" id="profilePrivateFeedback" role="status"></p>
+        </details>`:''}
         <section class="profile-children-summary" aria-label="子女资料">
           <strong id="profileChildCount">子女：${childInfo.atLeast?'至少 ':''}${childInfo.count} 位</strong>
           ${childInfo.care?`<span id="profileChildCareCount">另共同照护 ${childInfo.care} 位</span>`:''}
@@ -4177,6 +4192,23 @@
           }
         });
       }
+
+      document.getElementById('profilePrivateSave')?.addEventListener('click',()=>{
+        const res=privateHistory.update(window.GameEngine,ch.id,modalTargetOpts,{
+          status:document.getElementById('profilePrivateHistorySelect').value,
+          prefer:document.getElementById('profilePrivatePreference').checked
+        });
+        if(res.ok){
+          document.getElementById('profilePrivateStatus').textContent=privateHistory.label(ch);
+          this.renderAll();
+        }
+        document.getElementById('profilePrivateFeedback').textContent=res.msg;
+      });
+      document.getElementById('profilePrivateInvite')?.addEventListener('click',()=>{
+        const res=window.CountyChronicle.invitePrivateStory(window.GameEngine,(marriedRec||datingRec).id,Boolean(marriedRec));
+        if(res.ok){this.closeModal();this.countyFilter='intimacy';this.showCountyTab('inbox');}
+        else document.getElementById('profilePrivateFeedback').textContent=res.msg;
+      });
 
       const toggleNoExBtn = document.getElementById('btnProfileToggleNoEx');
       if (toggleNoExBtn) {
