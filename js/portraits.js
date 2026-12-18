@@ -1620,7 +1620,8 @@
       ? 'width:100%;height:100%;object-fit:cover;object-position:center 14%;display:block;'
       : 'width:100%;height:100%;object-fit:contain;object-position:center top;display:block;') + glamFilter;
 
-    return `<img class="char-svg ${isAvatar ? 'char-svg-avatar' : 'char-svg-card'}" src="${src}" alt="${char.name || '人物'}立绘" style="${fitStyle}" draggable="false"${pending} />`;
+    const alt = opts.decorative ? '' : String(char.name || '人物').replace(/[&"<>]/g, c => ({'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'})[c]) + '立绘';
+    return `<img class="char-svg ${isAvatar ? 'char-svg-avatar' : 'char-svg-card'}" src="${src}" alt="${alt}" style="${fitStyle}" draggable="false"${pending} />`;
   }
 
   // 获取立绘头像图像对象（供 2D 街景人物头顶写实微缩头像徽章直接绘制）

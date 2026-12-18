@@ -1742,6 +1742,13 @@
     },
 
     // ====================== Tab 3: 婚后冷暖跟踪与口碑五维 ======================
+    renderRelationshipPerson(person, label) {
+      return `<span class="relationship-person">
+        <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
+        <span class="relationship-identity"><strong>${this.escapeAttr(person.name)}</strong><span class="item-desc">${this.escapeAttr(label)}</span></span>
+      </span>`;
+    },
+
     renderOutsidePortraits(m) {
       const h=window.HouseholdRelations;
       return h.getVisible(window.GameEngine,m).map(row=>{
@@ -1804,7 +1811,8 @@
       const preview=()=>{
         const c=candidates.find(x=>x.person.id===candidate.value), terms=h.secretModes[mode.value];
         send.disabled=!c;
-        field('secretPreview').textContent=c?(mode.value==='force'?`支出 ¥${terms.cost} · 同性或异性均可 · 不改变原取向 · 不视为同意`:
+        send.textContent=mode.value==='force'?`强扭 · 支出 ¥${terms.cost}`:'发出私下邀请';
+        field('secretPreview').textContent=c?(mode.value==='force'?`支出 ¥${terms.cost} · 同性或异性均可 · 不改变原取向 · 不视为同意 · 更容易曝光`:
           `成功率 ${Math.round(Math.min(.92,c.base+terms.edge)*100)}% · 成交收入 ¥${terms.fee.toLocaleString()} · 未成交不收费`):'暂无此模式可选择的成年单身会员。';
       };
       const refresh=()=>{
@@ -1825,7 +1833,6 @@
       field('secretClose').addEventListener('click',()=>this.closeModal());
       field('secretRoster').addEventListener('click',()=>this.openSecretRoster(mid,lead.value));
       send.addEventListener('click',()=>{
-        if(mode.value==='force'&&!confirm('确认支出 ¥800 强扭？此人并未同意，取向保持不变，关系更容易曝光。'))return;
         const side=lead.value,r=h.inviteSecret(eng,mid,side,candidate.value,mode.value);
         this.toast(r.msg,r.ok?'jade':'warn');
         if(r.ok){this.renderAll();this.openSecretRoster(mid,side);}
@@ -1838,8 +1845,9 @@
       this.openModal(`
         <h2 class="section-heading">私下关系与装扮</h2>
         <p class="item-desc">仅在发起方的私下事务里查看。装扮不会改变关系、匹配分或曝光概率。</p>
-        ${rows.map(row=>`<p class="county-plan"><strong>${this.escapeAttr(row.person.name)}</strong> · ${row.coerced?'受压 · 未公开':'未公开'}
-          <button type="button" class="btn-subtle btn-xs" data-private-portrait="${this.escapeAttr(row.id)}">查看资料与更换装扮</button></p>`).join('')}
+        ${rows.map(row=>`<div class="county-plan relationship-roster-row">
+          ${this.renderRelationshipPerson(row.person,row.coerced?'受压 · 未公开':'未公开')}
+          <button type="button" class="btn-subtle btn-xs" data-private-portrait="${this.escapeAttr(row.id)}">查看资料与更换装扮</button></div>`).join('')}
         <div class="county-choices"><button class="btn-subtle" id="privateRosterMore" type="button">继续邀请</button><button class="btn-primary" id="privateRosterClose" type="button">返回游戏</button></div>`);
       document.getElementById('privateRosterClose').addEventListener('click',()=>this.closeModal());
       document.getElementById('privateRosterMore').addEventListener('click',()=>this.openSecretInvite(mid,lead));
@@ -1857,7 +1865,7 @@
       this.openModal(`
         <h2 class="section-heading">${this.escapeAttr(person.name)} · 私下关系</h2>
         <p class="item-desc">原婚姻结束后保留的关系不占交往对象席位。结束联系不会清除已有经历。</p>
-        ${rows.length?rows.map(row=>`<div class="county-plan"><strong>${this.escapeAttr(row.person.name)}</strong> · ${h.states[row.state]||'原关系仍在'} <button type="button" class="btn-subtle btn-xs" data-continuation-profile="${this.escapeAttr(row.id)}">查看资料与更换装扮</button> <button type="button" class="btn-subtle btn-xs" data-close-continuation="${this.escapeAttr(row.id)}">结束联系</button></div>`).join(''):'<p>没有保留中的关系。</p>'}
+        ${rows.length?rows.map(row=>`<div class="county-plan relationship-roster-row">${this.renderRelationshipPerson(row.person,h.states[row.state]||'原关系仍在')}<div class="relationship-actions"><button type="button" class="btn-subtle btn-xs" data-continuation-profile="${this.escapeAttr(row.id)}">查看资料与更换装扮</button> <button type="button" class="btn-subtle btn-xs" data-close-continuation="${this.escapeAttr(row.id)}">结束联系</button></div></div>`).join(''):'<p>没有保留中的关系。</p>'}
         <button type="button" class="btn-primary" id="closeContinuations">关闭</button>`);
       document.getElementById('closeContinuations').addEventListener('click',()=>this.closeModal());
       document.querySelectorAll('[data-continuation-profile]').forEach(btn=>btn.addEventListener('click',()=>{

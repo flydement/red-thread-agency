@@ -9,6 +9,11 @@
     dating:'双方自愿转为正式交往'
   };
   const caseState=(c,h)=>!c.family?'离婚后保留 · '+h.deskStatus(c):h.deskStatus(c);
+  const pair=c=>`<div class="relationship-pair">
+    ${ui.renderRelationshipPerson(c.owner,'发起方')}
+    <span class="relationship-arrow" aria-hidden="true">↔</span>
+    ${ui.renderRelationshipPerson(c.row.person,'第三者')}
+  </div>`;
   const menu=(name,action,id)=>`<button type="button" class="btn-subtle" data-office-act="${action}" ${id?'id="'+id+'"':''}>${name}</button>`;
 
   ui.renderRelationshipDesk=function(pane,tabs){
@@ -78,7 +83,7 @@
         <section class="relationship-group"><h3>${safe(g.name)} <span class="item-desc">· ${g.cases.length} 段</span></h3>
           <div class="relationship-cards">${g.cases.map(c=>`
             <article class="county-plan relationship-case">
-              <strong>${safe(c.owner.name)} ↔ ${safe(c.row.person.name)}</strong>
+              ${pair(c)}
               <p class="item-desc">${safe(caseState(c,h))}${c.partner?' · 原配 '+safe(c.partner.name):''}</p>
               ${h.deskNotes(c)[0]?`<p class="item-desc relationship-last">${safe(h.deskNotes(c)[0].text)}</p>`:''}
               <button type="button" class="btn-subtle btn-xs" data-office-case="${safe(c.id)}">查看与处理</button>
@@ -95,11 +100,12 @@
   ui.openRelationshipCase=function(id,feedback=''){
     const eng=window.GameEngine,h=window.HouseholdRelations,c=h.deskCases(eng).find(x=>x.id===id);
     if(!c){this.toast('这段关系已结束或不可见。','warn');return;}
-    const {row,owner,partner}=c,third=row.person, peers=h.deskPeers(eng,c);
+    const {row,partner}=c,third=row.person, peers=h.deskPeers(eng,c);
     const plan=row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state?row.desk.plan:null;
     this.openModal(`
       <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
-      <p><strong>${safe(owner.name)} ↔ ${safe(third.name)}</strong> · ${safe(caseState(c,h))}</p>
+      ${pair(c)}
+      <p class="item-desc">${safe(caseState(c,h))}</p>
       ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':'已知情，可分别询问。'}</p>`:''}
       <p class="item-desc">本时段剩余谈话 ${Math.max(0,eng.state.talkPoints||0)} 次。谈话和建议每天各有次数限制，不会代替当事人决定。</p>
       ${feedback?`<p class="county-plan" id="officeFeedback" role="status">${safe(feedback)}</p>`:''}

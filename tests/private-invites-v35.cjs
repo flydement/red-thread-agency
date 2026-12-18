@@ -139,7 +139,8 @@ const saveKey='red_thread_agency_save_v1';
   });
   console.log('PASS lone and same-sex third party, low-probability surviving exposure and manual divorce');
   const q=await browser.newPage({viewport:{width:390,height:840}});
-  q.on('dialog',d=>d.accept());
+  const forceDialogs=[];
+  q.on('dialog',d=>{forceDialogs.push(d.message());return d.dismiss();});
   await q.goto(url,{waitUntil:'domcontentloaded'});
   const force=await q.evaluate(()=>{
     const e=GameEngine,c=CountyChronicle;
@@ -156,7 +157,15 @@ const saveKey='red_thread_agency_save_v1';
   await q.locator('#secretMode').selectOption('force');
   await q.locator('#secretCandidate').selectOption(force.id);
   assert.match(await q.locator('#secretPreview').innerText(),/不改变原取向/);
+  assert.match(await q.locator('#secretSend').innerText(),/强扭 · 支出 ¥800/);
+  await q.evaluate(()=>{GameEngine.state.money=799;});
   await q.locator('#secretSend').click();
+  assert.equal(await q.evaluate(()=>GameEngine.state.money),799,'insufficient cash is not debited');
+  assert.equal(await q.locator('#privateRosterClose').count(),0,'insufficient cash does not create a relationship');
+  await q.evaluate(cash=>{GameEngine.state.money=cash;},force.cash);
+  await q.locator('#secretSend').click();
+  assert.deepEqual(forceDialogs,[],'force invite must not open a confirmation dialog');
+  await q.locator('.relationship-roster-row .char-svg-avatar').waitFor({state:'visible'});
   const forced=await q.evaluate(({mid})=>{
      const e=GameEngine,h=HouseholdRelations,m=e.state.marriages.find(x=>x.id===mid),row=m.outsideRelations[0];
      return {cost:e.state.money,coerced:row.coerced,orientation:row.person.orientation,consent:row.consent.third,visible:h.getVisible(e,m).length};

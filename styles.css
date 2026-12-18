@@ -3380,3 +3380,15 @@ input[type="checkbox"] {
 .relationship-peer {margin:6px 0}
 .relationship-notes {padding-inline-start:1.2em}
 @media(max-width:440px){.relationship-desk .relationship-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.relationship-desk .relationship-filters label:last-child{grid-column:1/-1}}
+
+.relationship-pair {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center}
+.relationship-arrow {color:var(--text-muted);text-align:center}
+.relationship-person {display:flex;align-items:center;gap:6px;min-width:0}
+.relationship-person .avatar-thumb {display:block;flex:0 0 38px;width:38px;height:38px}
+.relationship-identity {display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.3}
+.relationship-roster-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.relationship-roster-row .relationship-person {flex:1 1 130px}
+@media(max-width:440px){
+  .relationship-pair .relationship-person {align-items:flex-start;flex-direction:column;gap:4px}
+  .relationship-pair .relationship-person .avatar-thumb {flex:none}
+}
