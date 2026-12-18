@@ -308,6 +308,7 @@
               if (m.preferFirstMarriage === undefined) m.preferFirstMarriage = false;
               if (m.preferNoEx === undefined) m.preferNoEx = false;
               if (!Array.isArray(m.exes)) m.exes = [];
+              else m.exes = m.exes.map(ex => this.normalizeExEntry(ex));
               if (typeof m.paidRegFee !== 'number') m.paidRegFee = parsed.regFee || 99;
             });
             parsed.marriages.forEach((m) => {
@@ -781,7 +782,7 @@
       );
       if (shouldSpawnIntl && Array.isArray(cfg.INTL_ORIGINS) && cfg.INTL_ORIGINS.length > 0) {
         let origins = cfg.INTL_ORIGINS;
-        if (opts.ethnicityTag && (opts.ethnicityTag === '白人' || opts.ethnicityTag === '黑人')) {
+        if (opts.ethnicityTag && ['白人', '黑人', '东亚', '东南亚'].includes(opts.ethnicityTag)) {
           const filtered = origins.filter(o => o.ethnicityTag === opts.ethnicityTag);
           if (filtered.length) origins = filtered;
         }
@@ -1504,12 +1505,18 @@
         lastFeedback: '两人曾有过一段破裂婚姻，彼此心里留着戒备。'
       };
 
-      [marriage.male, marriage.female].forEach((person) => {
+      const yearsMarHdr = Math.floor((marriage.monthsMarried || 0) / 12);
+      const hdrPairs = [
+        [marriage.male, marriage.female],
+        [marriage.female, marriage.male]
+      ];
+      hdrPairs.forEach(([person, otherSpouse]) => {
         const ch = JSON.parse(JSON.stringify(person));
         ch.status = 'single';
         ch.marital = '离异';
         ch.divorcedReturn = true;
         ch.marriageCount = Math.max(1, typeof person.marriageCount === 'number' ? person.marriageCount : 1);
+        this.recordExPartner(ch, otherSpouse, '婚后感情破裂离婚', { relationType: 'spouse', yearsMarried: yearsMarHdr });
         if (shiftMap[ch.mainTrait]) ch.mainTrait = shiftMap[ch.mainTrait];
         if (ch.wealthTier > 1 && Math.random() < 0.5) ch.wealthTier -= 1;
         ch.willingness = clamp(ch.willingness - 15, 25, 85);
@@ -4891,21 +4898,62 @@
       return '前任';
     }
 
-    recordExPartner(ch, partner, reason = '和平分手') {
+    getExSpouseLabel(partner) {
+      if (!partner) return '前配偶';
+      if (partner.gender === 'M') return '前夫';
+      if (partner.gender === 'F') return '前妻';
+      return '前配偶';
+    }
+
+    normalizeExEntry(ex) {
+      if (!ex || typeof ex !== 'object') return ex;
+      const relationType = ex.relationType === 'spouse' ? 'spouse' : 'dating';
+      let label = ex.label;
+      if (!label) {
+        if (relationType === 'spouse') {
+          label = ex.gender === 'M' ? '前夫' : (ex.gender === 'F' ? '前妻' : '前配偶');
+        } else {
+          label = ex.gender === 'M' ? '前男友' : (ex.gender === 'F' ? '前女友' : '前任');
+        }
+      }
+      return Object.assign({}, ex, {
+        relationType,
+        label,
+        endedAt: ex.endedAt || ex.brokeUpAt || '',
+        brokeUpAt: ex.brokeUpAt || ex.endedAt || ''
+      });
+    }
+
+    recordExPartner(ch, partner, reason = '和平分手', opts = {}) {
       if (!ch || !partner) return;
       if (!Array.isArray(ch.exes)) ch.exes = [];
       const dateStr = this.getDateString ? this.getDateString() : '';
-      const last = ch.exes[ch.exes.length - 1];
-      if (last && last.id === partner.id && last.brokeUpAt === dateStr) return;
-      ch.exes.push({
+      const relationType = (opts && opts.relationType === 'spouse') ? 'spouse' : 'dating';
+      const isSameSex = Boolean(ch.gender && partner.gender && ch.gender === partner.gender);
+      const label = relationType === 'spouse'
+        ? (isSameSex ? '前配偶' : this.getExSpouseLabel(partner))
+        : (isSameSex ? '前任' : this.getExLabel(partner));
+      const yearsMarried = relationType === 'spouse'
+        ? (typeof opts.yearsMarried === 'number' && !Number.isNaN(opts.yearsMarried) ? Math.max(0, Math.floor(opts.yearsMarried)) : 0)
+        : undefined;
+      const existingIdx = ch.exes.findIndex(x => x && x.id === partner.id && (x.relationType || 'dating') === relationType && (x.endedAt || x.brokeUpAt) === dateStr);
+      const entry = {
         id: partner.id,
         name: partner.name,
         gender: partner.gender || '',
-        label: this.getExLabel(partner),
+        relationType,
+        label,
+        endedAt: dateStr,
         brokeUpAt: dateStr,
         reason
-      });
-      if (ch.exes.length > 12) ch.exes = ch.exes.slice(-12);
+      };
+      if (yearsMarried !== undefined) entry.yearsMarried = yearsMarried;
+      if (existingIdx !== -1) {
+        ch.exes[existingIdx] = entry;
+      } else {
+        ch.exes.push(entry);
+      }
+      if (ch.exes.length > 16) ch.exes = ch.exes.slice(-16);
     }
 
     togglePreferNoEx(charId, opts = {}) {
@@ -5432,13 +5480,15 @@
         lastFeedback: '两人曾体面协议离婚，彼此心里留着几分谨慎。'
       };
 
+      const yearsMarAdv = Math.floor((m.monthsMarried || 0) / 12);
       const returned = [];
-      [m.male, m.female].forEach((person) => {
+      [[m.male, m.female], [m.female, m.male]].forEach(([person, otherSpouse]) => {
         const ch = JSON.parse(JSON.stringify(person));
         ch.status = 'single';
         ch.marital = '离异';
         ch.divorcedReturn = true;
         ch.marriageCount = Math.max(1, typeof person.marriageCount === 'number' ? person.marriageCount : 1);
+        this.recordExPartner(ch, otherSpouse, '协议离婚', { relationType: 'spouse', yearsMarried: yearsMarAdv });
         ch.patience = clamp((person.patience || 60) + 5, 45, 92);
         ch.trust = clamp((person.trust || 55) + 4, 40, 90);
         ch.willingness = clamp((person.willingness || 60), 40, 88);

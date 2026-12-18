@@ -1145,7 +1145,7 @@
             </div>
             <p class="polaroid-thought">「${view.thought}」</p>
             <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;">
-              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}${person.preferNoEx ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(184,37,42,0.11);color:var(--accent-red);border-color:rgba(184,37,42,0.28);">介意有前任</span>' : ''}${(Array.isArray(person.exes) && person.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(person.exes.map(x => (x.label || '前任') + '：' + x.name).join('、'))}">前任×${person.exes.length}</span>` : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
+              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}${person.preferNoEx ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(184,37,42,0.11);color:var(--accent-red);border-color:rgba(184,37,42,0.28);">介意有前任</span>' : ''}${(Array.isArray(person.exes) && person.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(person.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = person.exes.filter(x => x.relationType === 'spouse').length; const dc = person.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + person.exes.length); })()}</span>` : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
               <button type="button" class="btn-subtle" style="font-size:11px;padding:2px 6px;" data-open-tea="${person.id}">喝茶</button>
             </div>
           </div>
@@ -1556,7 +1556,7 @@
                     ${m.job}${(Array.isArray(m.occupationHistory) && m.occupationHistory.length > 0) ? ' <span style="opacity:0.78;font-size:11px;" title="历史职业：' + this.escapeAttr(m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).join(' → ')) + '">（曾任：' + m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).slice(-2).join('→') + '）</span>' : ''} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
                   </p>
                   <p class="item-desc">
-                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.preferNoEx ? '介意有前任 · ' : ''}${(Array.isArray(m.exes) && m.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(m.exes.map(x => (x.label || '前任') + '：' + x.name).join('、'))}">前任×${m.exes.length}</span> · ` : ''}${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
+                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.preferNoEx ? '介意有前任 · ' : ''}${(Array.isArray(m.exes) && m.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(m.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = m.exes.filter(x => x.relationType === 'spouse').length; const dc = m.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + m.exes.length); })()}</span> · ` : ''}${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
                   </p>
                 </div>
                 <div class="dossier-actions">
@@ -3107,8 +3107,13 @@
             ${ch.hiddenIdentity ? `<div style="margin-top:6px;"><span class="identity-badge">🔍 隐藏身份：${ch.hiddenIdentity.badge}</span></div>` : ''}
             ${(Array.isArray(ch.exes) && ch.exes.length > 0) ? `
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 6px;font-size:11px;color:var(--text-muted);" data-ex-history="1">
-                <span>💔 前任记录：</span>
-                ${ch.exes.map(ex => `<span class="ex-badge" title="${this.escapeAttr([ex.brokeUpAt, ex.reason].filter(Boolean).join(' · '))}">${ex.label || '前任'}：${this.escapeAttr(ex.name)}</span>`).join('')}
+                <span>💔 前配偶与前任记录：</span>
+                ${ch.exes.map(ex => {
+                  const lbl = ex.label || (ex.relationType === 'spouse' ? '前配偶' : '前任');
+                  const dur = (ex.relationType === 'spouse' && typeof ex.yearsMarried === 'number' && ex.yearsMarried >= 1) ? `（婚${ex.yearsMarried}年）` : (ex.relationType === 'spouse' ? '（不满1年）' : '');
+                  const tip = [ex.endedAt || ex.brokeUpAt, ex.reason].filter(Boolean).join(' · ');
+                  return `<span class="ex-badge" style="${ex.relationType === 'spouse' ? 'background:rgba(160,36,44,0.14);border-color:rgba(160,36,44,0.34);' : ''}" title="${this.escapeAttr(tip)}">${lbl}：${this.escapeAttr(ex.name)}${dur}</span>`;
+                }).join('')}
               </div>
             ` : ''}
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px;">
@@ -4180,6 +4185,8 @@
                 <option value="">背景随机</option>
                 <option value="白人">白人</option>
                 <option value="黑人">黑人</option>
+                <option value="东亚">东亚（日/韩）</option>
+                <option value="东南亚">东南亚</option>
               </select>
             </label>
             <label>
