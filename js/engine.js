@@ -2150,8 +2150,8 @@
       };
     }
 
-    getMatchboardPools(allowFreePair = false) {
-      const s = this.state;
+    getMatchboardPools(allowFreePair = false, pinnedId = null) {
+      const s = this.state, orientation=window.RelationshipOrientation;
       const singles = (s.members || [])
         .filter(m => m.status === 'single')
         .slice()
@@ -2159,38 +2159,22 @@
 
       const leftPool = allowFreePair
         ? singles
-        : singles.filter(m => m.gender === 'M' || window.RelationshipOrientation.sameAllowed(m));
-
+        : singles.filter(m => m.gender === 'M' || orientation.sameAllowed(m) ||
+          m.id===pinnedId&&m.id===s.selectedMaleId);
       if (!leftPool.some(m => m.id === s.selectedMaleId)) {
         s.selectedMaleId = leftPool[0]?.id || null;
       }
       const sideA = singles.find(m => m.id === s.selectedMaleId) || null;
-      const autoSameSex = Boolean(sideA && sideA.orientation === 'same_sex');
+      const autoSameSex = Boolean(!allowFreePair&&sideA&&orientation.of(sideA)==='same_sex');
+      const rightCandidatesFor=left=>left?singles.filter(other=>other.id!==left.id&&
+        (allowFreePair||orientation.mutual(left,other))):[];
+      const rightPool=rightCandidatesFor(sideA);
 
-      let rightPool;
-      if (window.RelationshipOrientation.of(sideA)==='bisexual') {
-        rightPool = singles.filter(x=>x.id!==sideA.id&&window.RelationshipOrientation.mutual(sideA,x));
-      } else if (autoSameSex) {
-        rightPool = singles
-          .filter(x => x.id !== sideA.id && x.gender === sideA.gender)
-          .slice()
-          .sort((a, b) => {
-            const aSame = window.RelationshipOrientation.sameAllowed(a) ? 1 : 0;
-            const bSame = window.RelationshipOrientation.sameAllowed(b) ? 1 : 0;
-            if (bSame !== aSame) return bSame - aSame;
-            return (b.starred ? 1 : 0) - (a.starred ? 1 : 0);
-          });
-      } else if (allowFreePair) {
-        rightPool = singles.filter(x => x.id !== s.selectedMaleId);
-      } else {
-        rightPool = singles.filter(x => x.gender === 'F' && x.id !== s.selectedMaleId);
-      }
-
-      if (!rightPool.some(f => f.id === s.selectedFemaleId)) {
+      if (!rightPool.some(p => p.id === s.selectedFemaleId)) {
         s.selectedFemaleId = rightPool[0]?.id || null;
       }
 
-      return { singles, leftPool, rightPool, sideA, autoSameSex };
+      return { singles, leftPool, rightPool, sideA, autoSameSex, rightCandidatesFor };
     }
 
     recommendDateSpot(maleId, femaleId) {
@@ -7570,14 +7554,14 @@
       const noEx = Boolean(opts.noExOnly);
       const filterEx = (arr) => noEx ? arr.filter(m => !(Array.isArray(m.exes) && m.exes.length > 0)) : arr;
       const left = filterEx(pools.leftPool || []);
-      const right = filterEx(pools.rightPool || []);
-      if (!left.length || !right.length) {
+      const poolFor=a=>filterEx(pools.rightCandidatesFor?.(a)||pools.rightPool||[]);
+      if (!left.length || !left.some(a=>poolFor(a).length)) {
         return { ok: false, msg: '当前在库可配对会员不足，先去接待新客或逛街建档吧！' };
       }
       const scored = [];
       const seen = new Set();
       for (const a of left) {
-        for (const b of right) {
+        for (const b of poolFor(a)) {
           if (!a || !b || a.id === b.id) continue;
           const pairId = [a.id, b.id].sort().join('|');
           if (seen.has(pairId)) continue;

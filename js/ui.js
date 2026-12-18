@@ -1166,7 +1166,6 @@
         s.selectedMaleId=left.id;
         s.selectedFemaleId=id;
       }else{
-        if(suitableRight)this.allowFreePair=true;
         s.selectedMaleId=id;
         s.selectedFemaleId=(peers.find(p=>p.id===s.selectedFemaleId)||peers[0])?.id||null;
       }
@@ -1191,21 +1190,20 @@
       const cfg = window.GAME_CONFIG;
 
       const pools = window.GameEngine.getMatchboardPools
-        ? window.GameEngine.getMatchboardPools(this.allowFreePair)
+        ? window.GameEngine.getMatchboardPools(this.allowFreePair,this.matchboardJumpId)
         : { singles: [], leftPool: [], rightPool: [], sideA: null, autoSameSex: false };
       const singles = pools.singles;
       const noExFilter = (arr) => this.matchboardNoExOnly ? arr.filter(m => !(Array.isArray(m.exes) && m.exes.length > 0)) : arr;
       const males = noExFilter(pools.leftPool);
-      const rightPool = noExFilter(pools.rightPool);
       const females = singles.filter(m => m.gender === 'F');
-      const autoSameSex = pools.autoSameSex;
-
       if (males.length > 0 && !males.some(m => m.id === s.selectedMaleId)) {
         s.selectedMaleId = males[0].id;
       }
-      if (rightPool.length > 0 && !rightPool.some(f => f.id === s.selectedFemaleId && f.id !== s.selectedMaleId)) {
-        const alt = rightPool.find(f => f.id !== s.selectedMaleId) || rightPool[0];
-        if (alt) s.selectedFemaleId = alt.id;
+      const left=males.find(p=>p.id===s.selectedMaleId);
+      const rightPool=noExFilter(pools.rightCandidatesFor?.(left)||pools.rightPool);
+      const autoSameSex=!this.allowFreePair&&left?.orientation==='same_sex';
+      if(!rightPool.some(p=>p.id===s.selectedFemaleId)){
+        s.selectedFemaleId=rightPool[0]?.id||null;
       }
 
       if (males.length === 0 || rightPool.length === 0) {
@@ -1216,9 +1214,13 @@
             <h2 class="section-heading" style="margin-top:0;">红线牵线木板</h2>
             ${this.matchboardJumpId&&[s.selectedMaleId,s.selectedFemaleId].includes(this.matchboardJumpId)?
               `<p id="matchboardPinnedWaiting" tabindex="-1" role="status">已选中 ${this.escapeAttr(singles.find(p=>p.id===this.matchboardJumpId)?.name||'该会员')}，暂无可选择的搭档。</p>`:''}
-            <p class="advice-line">${this.matchboardNoExOnly ? '当前开启了「仅看无前任」筛选，符合条件的待牵线会员不足两人。' : `当前在库男会员 ${males.length} 人、女会员 ${females.length} 人。请先接待上门客，或出门去县城各街区搭话建档！`}</p>
+            <p class="advice-line">${this.matchboardNoExOnly ? '当前筛选下没有合适的候选，可切换会员或关闭「仅看无前任」。' :
+              left?'这位会员暂无取向相容的候选，可切换会员。':`当前在库会员不足，现有女会员 ${females.length} 位。`}</p>
+            ${males.length>1?`<label class="family-activity-picker">切换牵线会员 <select id="emptyMatchboardLeft">${males.map(p=>
+              `<option value="${this.escapeAttr(p.id)}" ${p.id===s.selectedMaleId?'selected':''}>${this.escapeAttr(this.personOptionLabel(p))}</option>`).join('')}</select></label>`:''}
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
               ${this.matchboardNoExOnly ? '<button type="button" class="btn-primary" id="btnResetNoExFilter">关闭「仅看无前任」筛选</button>' : ''}
+              <button type="button" class="btn-subtle" id="btnToggleFreePair" aria-pressed="${this.allowFreePair}">${this.allowFreePair?'同性强制匹配：开 ✓':'同性强制匹配：关'}</button>
               <button type="button" class="btn-primary" id="btnEmptyGoMap">打开临江县地图逛街</button>
               <button type="button" class="btn-subtle" id="btnEmptyGoDossier">查看在场与档案</button>
             </div>
@@ -1227,6 +1229,13 @@
         this.bindDailyFocusStrip(pane);
         const rstNoEx = document.getElementById('btnResetNoExFilter');
         if (rstNoEx) rstNoEx.addEventListener('click', () => { this.matchboardNoExOnly = false; this.renderMatchboard(); });
+        document.getElementById('btnToggleFreePair')?.addEventListener('click',()=>{
+          this.allowFreePair=!this.allowFreePair;this.renderMatchboard();document.getElementById('btnToggleFreePair')?.focus();
+        });
+        document.getElementById('emptyMatchboardLeft')?.addEventListener('change',e=>{
+          s.selectedMaleId=e.target.value;this.renderMatchboard();
+          (document.getElementById('selectMalePin')||document.getElementById('emptyMatchboardLeft'))?.focus();
+        });
         const goMap = document.getElementById('btnEmptyGoMap');
         if (goMap) goMap.addEventListener('click', () => this.switchWorldView('county_map'));
         const goDos = document.getElementById('btnEmptyGoDossier');
@@ -1291,7 +1300,7 @@
             <h2 class="section-heading" style="margin:0;">双向眼缘拆解与牵线安排</h2>
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
               <button type="button" class="btn-subtle" id="btnToggleNoExOnly" style="font-size:12px;">${this.matchboardNoExOnly ? '仅看无前任 ✓' : '不限前任'}</button>
-              <button type="button" class="btn-subtle ${this.allowFreePair ? 'is-active' : ''}" id="btnToggleFreePair" style="font-size:12px;${this.allowFreePair ? 'background:rgba(184,37,42,0.12);border-color:rgba(184,37,42,0.45);color:var(--accent-red);font-weight:600;' : ''}">${this.allowFreePair ? '同性强制匹配：开 ✓' : '同性强制匹配：关'}</button>
+              <button type="button" class="btn-subtle ${this.allowFreePair ? 'is-active' : ''}" id="btnToggleFreePair" aria-pressed="${this.allowFreePair}" style="font-size:12px;${this.allowFreePair ? 'background:rgba(184,37,42,0.12);border-color:rgba(184,37,42,0.45);color:var(--accent-red);font-weight:600;' : ''}">${this.allowFreePair ? '同性强制匹配：开 ✓' : '同性强制匹配：关'}</button>
               <button type="button" class="btn-subtle" id="btnSuggestMatch">✨ 本周最稳一对</button>
               <button type="button" class="btn-subtle" id="btnCycleTopMatch">🎲 换一组高分速配</button>
             </div>
@@ -1502,6 +1511,7 @@
         fpBtn.addEventListener('click', () => {
           this.allowFreePair = !this.allowFreePair;
           this.renderMatchboard();
+          document.getElementById('btnToggleFreePair')?.focus();
         });
       }
       const sugBtn = document.getElementById('btnSuggestMatch');
