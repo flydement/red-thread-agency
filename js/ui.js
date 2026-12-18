@@ -2857,16 +2857,17 @@
               ${day.cards.length?day.cards.map(x=>`<span class="county-day-mark" data-kind="${x.type}">${this.escapeAttr(x.label)}</span>`).join(''):'<span class="county-day-empty">暂无安排</span>'}</li>`).join('')}
           </ol>
           <p class="item-desc">友好价容易坐满，精品票客流少但单价高。先看看回本人数，再决定要不要加宣传或雨备。</p>
+          ${c.volunteerCredits(eng)?`<p class="county-plan" id="countyVolunteerCredits">志愿小队 · 剩余 ${c.volunteerCredits(eng)} 场助阵（其他周历活动预计到场 +2）</p>`:''}
           <div class="county-draft">
             <label>票价 <select id="countyPrice">${Object.entries(c.pricing).map(([id,x])=>`<option value="${id}" ${draft.price===id?'selected':''}>${x.name}</option>`).join('')}</select></label>
             <label>宣传 <select id="countyPromo">${Object.entries(c.outreach).map(([id,x])=>`<option value="${id}" ${draft.promo===id?'selected':''}>${x.name}${x.cost?' · +¥'+x.cost:''}</option>`).join('')}</select></label>
             <label class="county-opt"><input type="checkbox" id="countyBackup" ${draft.backup?'checked':''}>户外雨备 +¥${c.BACKUP_FEE}</label>
           </div>
-          ${b.program?`<div class="county-plan"><strong>${c.programs.find(p=>p.id===b.program.id)?.name||'待办活动'}</strong> · 第 ${b.program.day} 天 · 已付 ¥${b.program.prepaid} · ${c.pricing[b.program.price]?.name||'标准票价'}${b.program.backup?' · 已订雨备':''} <button type="button" class="btn-subtle btn-xs" id="countyCancel">取消（退六成）</button></div>`:''}
-          ${result?`<p class="county-result">上场：${result.name} · 到场 ${result.count} 人 · 净收支 ${cash(result.net)}${result.sheltered?' · 已启用雨备':''}</p>`:''}
+          ${b.program?`<div class="county-plan"><strong>${c.programs.find(p=>p.id===b.program.id)?.name||'待办活动'}</strong> · 第 ${b.program.day} 天 · 已付 ¥${b.program.prepaid} · ${c.pricing[b.program.price]?.name||'标准票价'}${b.program.backup?' · 已订雨备':''}${b.program.volunteer?' · 志愿小队助阵':''} <button type="button" class="btn-subtle btn-xs" id="countyCancel">取消（退六成）</button></div>`:''}
+          ${result?`<p class="county-result">上场：${result.name} · 到场 ${result.count} 人 · 净收支 ${cash(result.net)}${result.sheltered?' · 已启用雨备':''}${result.volunteer?' · 志愿小队助阵':''}</p>`:''}
           <div class="county-grid">${c.programs.map(p=>`<article class="county-card" data-county-venue="${p.id}"><div><strong>${p.icon} ${p.name}</strong><span class="county-tag">${p.perk}</span></div><p>${p.desc}</p><p data-county-quote></p><p data-county-rain></p><button type="button" class="btn-subtle btn-xs" data-county-program="${p.id}">预约</button></article>`).join('')}</div>
           ${reports.length?`<details class="county-history" open><summary>活动复盘 · 三天内可选一次</summary>${reports.map(r=>`<div class="county-plan"><strong>${this.escapeAttr(r.name)}</strong> · 到场 ${r.count} 人
-           ${c.followups.map(t=>`<button type="button" title="${t.desc}" class="btn-subtle btn-xs" data-county-followup="${this.escapeAttr(r.runId)}" data-task="${t.id}" ${(t.cost>s.money||(t.id==='callback'&&(s.pausedOrders||r.count<4)))?'disabled':''}>${t.name}${t.cost?' · ¥'+t.cost:''}</button>`).join('')}</div>`).join('')}</details>`:''}
+           ${c.followupsFor(r).map(t=>`<button type="button" title="${t.desc}" class="btn-subtle btn-xs" data-county-followup="${this.escapeAttr(r.runId)}" data-task="${t.id}" ${(t.cost>s.money||(t.id==='callback'&&(s.pausedOrders||r.count<4)))?'disabled':''}>${t.name}${t.cost?' · ¥'+t.cost:''}</button>`).join('')}</div>`).join('')}</details>`:''}
         </section>
         <section class="county-panel" id="county-collab">
           <div class="county-title"><h2 class="section-heading">街坊联办</h2><span class="county-tag">${active?'接单中':'一次只能接一项'}</span></div>
@@ -2909,7 +2910,7 @@
         for(const p of c.programs){
           const card=pane.querySelector(`[data-county-venue="${p.id}"]`);
           const f=c.forecast(eng,p,draft,false), rain=p.outdoor?c.forecast(eng,p,draft,true):null;
-          card.querySelector('[data-county-quote]').textContent=`单人 ¥${f.ticket} · ${f.low}–${f.high} 人 · 回本需 ${f.breakEven} 人`;
+          card.querySelector('[data-county-quote]').textContent=`单人 ¥${f.ticket} · ${f.low}–${f.high} 人 · 回本需 ${f.breakEven} 人${f.volunteer?" · 志愿助阵":""}`;
           card.querySelector('[data-county-rain]').textContent=rain?`雨雪天 ${rain.low}–${rain.high} 人${rain.sheltered?'（转室内，最多 8 人）':''}`:'室内活动，天气不减员';
           const btn=card.querySelector('[data-county-program]');
           const reason=s.level<window.GAME_CONFIG.SCENES[p.scene].unlockLevel?'场地未解锁':(b.program||cooldown?'本周已排期':(s.money<f.fee?'经费不足':''));
@@ -3834,7 +3835,7 @@
             <ul>${active.map(c=>{
               const third=c.row.person.id===ch.id;
               const other=third?c.owner:c.row.person;
-              const state=c.row.state==='hidden'?'未曝光':h.deskStatus(c);
+              const state=c.row.state==='hidden'?(c.row.wasCoerced?'本人自愿 · 未曝光':'未曝光'):h.deskStatus(c);
               return `<li>
                 ${this.renderRelationshipPerson(other,`${c.owner.name}的第三者`,{id:c.id,fromProfile:true})}
                 <span class="county-tag" data-profile-outside-status>${this.escapeAttr(state)}</span>

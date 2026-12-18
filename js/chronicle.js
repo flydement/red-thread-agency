@@ -10,7 +10,9 @@
     { id:'market', name:'东门早茶拼桌', icon:'🥟', scene:'market', cost:155, rate:36, capacity:12, outdoor:true,
       perk:'熟悉菜市场', desc:'菜市场摊主帮忙找话题。到场 5 人后，菜市场熟悉度 +9。' },
     { id:'swap', name:'创意园旧物交换', icon:'🎨', scene:'creative_park', cost:285, rate:55, capacity:11,
-      perk:'练习识人', desc:'让来客用一件旧物打开话题。到场 5 人后，眼力 +2。' }
+      perk:'练习识人', desc:'让来客用一件旧物打开话题。到场 5 人后，眼力 +2。' },
+    { id:'skillswap', name:'邻里技能互助夜', icon:'🧰', scene:'old_town_lane', cost:210, rate:48, capacity:12,
+      perk:'留下志愿网络', desc:'用半小时修伞、教做饭或换一门小手艺。到场至少 6 人，可在三天内复盘时组建志愿小队。' }
 
   ];
   const pricing = {
@@ -32,8 +34,12 @@
   const followups=[
     {id:'callback',name:'邀请回访',cost:45,desc:'活动之后按报名意愿邀一位新客上门。'},
     {id:'thank',name:'寄感谢卡',cost:35,desc:'在库单身会员耐心 +4。'},
-    {id:'round',name:'和场地复盘',cost:0,desc:'活动街区熟悉度 +7，方便下次组织。'}
+    {id:'round',name:'和场地复盘',cost:0,desc:'活动街区熟悉度 +7，方便下次组织。'},
+    {id:'volunteer',name:'组建志愿小队',cost:60,program:'skillswap',minimum:6,desc:'接下来两场其他周历活动预计到场 +2；取消不消耗次数。'}
   ];
+
+  const followupsFor=r=>followups.filter(t=>!t.program||t.program===r?.pid&&r.count>=t.minimum);
+  const volunteerCredits=eng=>Math.min(2,Math.max(0,Math.floor(data(eng.state).volunteerCredits||0)||0));
 
   const C = (label,note,effect={}) => ({label,note,...effect});
   const T = (id,title,desc,choices,when={})=>({id,title,desc,choices,...when});
@@ -247,8 +253,9 @@
     const capCount=sheltered?Math.min(p.capacity,8):p.capacity;
     const raw=4+local/13+(s.skills.planning||0)/24+(eng.getTotalReputation()||0)/110
       +pricing[terms.price].turnout+outreach[terms.promo].turnout-(p.outdoor&&badWeather?(sheltered?1:5):0);
-    const turnout=cap(Math.round(raw),1,capCount), low=cap(turnout-2,1,capCount),high=cap(turnout+2,1,capCount);
-    return {low,high,turnout,capCount,sheltered,...terms,breakEven:Math.ceil(terms.fee/terms.ticket)};
+    const volunteer=p.id!=='skillswap'&&volunteerCredits(eng)>0&&draft.volunteer!==false;
+    const turnout=cap(Math.round(raw+(volunteer?2:0)),1,capCount), low=cap(turnout-2,1,capCount),high=cap(turnout+2,1,capCount);
+    return {low,high,turnout,capCount,sheltered,volunteer,...terms,breakEven:Math.ceil(terms.fee/terms.ticket)};
   }
   function plan(eng,id,draft={}) {
     const s=eng.state,b=data(s),p=programs.find(x=>x.id===id);
@@ -258,7 +265,8 @@
     const term=termsFor(p,draft);
     if(s.money<term.fee)return {ok:false,msg:'经费不足，可换宣传方案或不订备用场地。'};
     deltaMoney(eng,term.fee,0);
-    b.program={id,day:s.day+1,prepaid:term.fee,price:term.price,promo:term.promo,backup:term.backup,ticket:term.ticket,runId:'program_'+b.serial++};
+    b.program={id,day:s.day+1,prepaid:term.fee,price:term.price,promo:term.promo,backup:term.backup,ticket:term.ticket,
+      volunteer:id!=='skillswap'&&volunteerCredits(eng)>0,runId:'program_'+b.serial++};
     b.lastAgenda=s.day;
     eng.saveGame();
     return {ok:true,msg:'已预约明天，预付 ¥'+term.fee+'。'};
@@ -338,7 +346,7 @@
     eng.state.walkIns.push(ch);
   }
   function followup(eng,runId,id) {
-    const s=eng.state,b=data(s),r=b.programLog.find(x=>x&&x.runId===runId),task=followups.find(t=>t.id===id);
+    const s=eng.state,b=data(s),r=b.programLog.find(x=>x&&x.runId===runId),task=followupsFor(r).find(t=>t.id===id);
     if(!r||!task||r.followup||r.day+3<s.day)return {ok:false,msg:'这场活动已经复盘，或回访已过三天。'};
     if(s.money<task.cost)return {ok:false,msg:'没有足够的回访经费。'};
     const p=programs.find(x=>x.id===r.pid);
@@ -350,6 +358,7 @@
     if(id==='callback')leadFromProgram(eng,p);
     if(id==='thank')for(const member of s.members)if(member.status==='single')member.patience=cap((member.patience||0)+4);
     if(id==='round'&&s.scenes[p.scene])s.scenes[p.scene].familiarity=cap((s.scenes[p.scene].familiarity||0)+7);
+    if(id==='volunteer')b.volunteerCredits=2;
     eng.addEventLog('活动复盘',r.name+'：'+task.name,'general');
     eng.saveGame();
     return {ok:true,msg:'已完成复盘：'+task.desc};
@@ -370,9 +379,10 @@
       delete b.program;
       const p=programs.find(x=>x.id===q.id);
       if(p){
-        const f=forecast(eng,p,q),count=cap(f.turnout+Math.floor(Math.random()*5)-2,1,f.capCount);
+        const f=forecast(eng,p,{...q,volunteer:q.volunteer===true}),count=cap(f.turnout+Math.floor(Math.random()*5)-2,1,f.capCount);
         const income=count*(q.ticket||f.ticket), net=income-q.prepaid;
         deltaMoney(eng,0,income);
+        if(f.volunteer)b.volunteerCredits=volunteerCredits(eng)-1;
         if(count>=5){
           eng.changeReputation({reliable:2,prestige:(p.id==='salon'?4:2)+(f.price==='premium'?1:0)},p.name);
           if(p.id==='tea'||f.promo==='members')for(const ch of s.members||[])if(ch.status==='single')ch.patience=cap((ch.patience||0)+(p.id==='tea'?5:3));
@@ -384,7 +394,7 @@
         const joint=b.collab&&collaborations.find(x=>x.id===b.collab.id);
         if(joint && s.day<=b.collab.due && joint.programs.includes(p.id))b.collab.best=Math.max(b.collab.best||0,count);
         b.programLog.unshift({day:s.day,pid:p.id,runId:q.runId||'program_'+b.serial++,name:p.name,count,net,income,
-          ticket:q.ticket||f.ticket,prepaid:q.prepaid,sheltered:f.sheltered,price:f.price,promo:f.promo});
+          ticket:q.ticket||f.ticket,prepaid:q.prepaid,sheltered:f.sheltered,price:f.price,promo:f.promo,volunteer:f.volunteer});
         b.programLog=b.programLog.slice(0,8);
         eng.addEventLog('社区周历',p.name+'：到场 '+count+' 人，净收支 '+net+' 元。','general');
       }
@@ -532,5 +542,5 @@
     return m ? transition(eng,m,kind) : {ok:false,msg:'没有符合条件的夫妻，先建立对应测试剧本。'};
   }
 
-  window.CountyChronicle={programs,town,adult,adultTopics,topicOf,data,readInbox,setAdults,forecast,plan,cancel,settle,calendar,evening,resolve,invitePrivateStory,sandboxEvent,sandboxStory,deathRate,returnRate,monthlyLife,sandboxLife,pricing,outreach,BACKUP_FEE,collaborations,collabView,collabStart,finishCollab,recordRegistration,followups,followup};
+  window.CountyChronicle={programs,town,adult,adultTopics,topicOf,data,readInbox,setAdults,forecast,plan,cancel,settle,calendar,evening,resolve,invitePrivateStory,sandboxEvent,sandboxStory,deathRate,returnRate,monthlyLife,sandboxLife,pricing,outreach,BACKUP_FEE,collaborations,collabView,collabStart,finishCollab,recordRegistration,followups,followupsFor,volunteerCredits,followup};
 })();

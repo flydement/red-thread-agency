@@ -177,7 +177,7 @@
       const history=secretHistory(person);
       if(history.some(x=>x.id===row.id&&x.kind===kind))return;
       person.relationshipHistory=[...history,{id:row.id,kind,otherId:other.id,otherName:other.name,
-        coerced:kind==='third'&&row.coerced===true,day:eng.state.day,date:eng.getDateString()}];
+        coerced:kind==='third'&&(row.coerced===true||row.wasCoerced===true),day:eng.state.day,date:eng.getDateString()}];
     }
     append(lead,'unfaithful',row.person);
     append(row.person,'third',lead);
@@ -716,7 +716,8 @@
     (o.owner.id===c.owner.id||o.family&&o.family===c.family));
   const deskRapport=(c,person)=>Number(c.row.desk?.rapport?.[person?.id])||0;
   function deskStatus(c) {
-    if(c.row.state==='hidden')return c.row.coerced?'受压 · 未公开':'未公开';
+    if(c.row.state==='hidden')return c.row.coerced?'受压 · 未公开':c.row.wasCoerced?'本人自愿 · 未公开':'未公开';
+    if(c.row.wasCoerced&&c.row.state==='discovered')return '本人自愿 · 开放关系待协商';
     return states[c.row.state];
   }
   const office=(c,eng)=>{
@@ -770,6 +771,13 @@
     !(eng.state.marriages||[]).some(m=>m?.male?.id===c.row.person.id||m?.female?.id===c.row.person.id)&&
     !(eng.state.dating||[]).some(d=>d?.male?.id===c.row.person.id||d?.female?.id===c.row.person.id);
 
+  function voluntaryStatus(eng,c) {
+    if(c?.row.coerced!==true||c.row.consent?.third===true)return null;
+    const remaining=Math.max(0,(Number(c.row.nextVoluntaryQuestion)||0)-eng.state.day);
+    return {reason:remaining?`请尊重上次答复，${remaining} 天后才能再问。`:
+      eng.state.talkPoints>0?'':'当前时段暂无谈话机会。'};
+  }
+
   function deskAction(eng,id,action,opts={},rng=Math.random) {
     const c=deskCases(eng).find(x=>x.id===id);
     if(!c)return {ok:false,msg:'未找到可处理的成年关系。'};
@@ -793,6 +801,30 @@
       const msg=p.name+'：「'+reply+'」';
       if(deskNotes(c).some(x=>x.day===eng.state.day&&x.text===msg))return {ok:true,success:true,msg};
       return deskNote(eng,c,msg);
+    }
+    if(action==='voluntary'){
+      const status=voluntaryStatus(eng,c);
+      if(!status||status.reason)return {ok:false,msg:status?.reason||'这段关系不需要重新确认意愿。'};
+      const wait=deskTake(eng,c,'voluntary');if(wait)return wait;
+      row.nextVoluntaryQuestion=eng.state.day+7;
+      if(!deskWilling(c,third,rng,.25,'deskVoluntaryPreference')){
+        return deskNote(eng,c,third.name+'目前不愿自愿继续。原有状态不变，没有惩罚或额外费用。',false);
+      }
+      row.wasCoerced=true;
+      row.coerced=false;
+      row.consent={...row.consent,third:true};
+      row.voluntarySince=eng.state.day;
+      (row.decisions||=[]).push({day:eng.state.day,act:'voluntary'});
+      if(row.state==='pressured')row.state='discovered';
+      delete row.reviewOn;
+      delete row.supportUntil;
+      delete d.plan;
+      const canceledPlan=family?.familyChildPlan?.kind==='pressure_birth'&&family.familyChildPlan.outsideId===row.id;
+      if(canceledPlan)delete family.familyChildPlan;
+      if(family)clearPressure(family);
+      const privacy=row.state==='hidden'?'关系仍未公开，不通知原配。':family?'不会自动登记为开放关系。':'不自动改为正式交往。';
+      return deskNote(eng,c,third.name+'已自主同意继续。过往记录及已付费用保留。'+
+        (canceledPlan?'旧的受压计划已停止。':'')+privacy);
     }
     if(action==='exit'){
       const wait=deskTake(eng,c,'exit');if(wait)return wait;
@@ -903,5 +935,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,continuations,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,voluntaryStatus,continuations,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

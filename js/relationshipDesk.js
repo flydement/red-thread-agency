@@ -67,7 +67,7 @@
             </select></label>
             <label>关系状态<select id="officeScope">
               <option value="all">所有在册</option><option value="hidden">未公开</option><option value="visible">已公开或待协商</option>
-              <option value="continued">离婚后保留</option><option value="done">本台账已处理</option>
+              <option value="voluntary">待确认意愿</option><option value="continued">离婚后保留</option><option value="done">本台账已处理</option>
             </select></label>
             <label>搜索当事人<input id="officeSearch" type="search" maxlength="40" placeholder="姓名" autocomplete="off"></label>
           </div>
@@ -83,6 +83,7 @@
     group.value=filter.group;
     query.value=filter.query;
     const dest=pane.querySelector('#officeResults'), count=pane.querySelector('#officeCount');
+    const pending=rows.filter(c=>h.voluntaryStatus(eng,c)).length;
     const draw=()=>{
       const needle=filter.query.trim().toLocaleLowerCase();
       const contains=(...names)=>!needle||names.some(n=>String(n||'').toLocaleLowerCase().includes(needle));
@@ -97,9 +98,9 @@
       }
       const filtered=rows.filter(c=>contains(c.owner.name,c.partner?.name,c.row.person.name)&&
         (filter.scope==='all'||filter.scope==='hidden'&&c.row.state==='hidden'||
-         filter.scope==='visible'&&c.row.state!=='hidden'||filter.scope==='continued'&&!c.family));
+         filter.scope==='visible'&&c.row.state!=='hidden'||filter.scope==='voluntary'&&h.voluntaryStatus(eng,c)||filter.scope==='continued'&&!c.family));
       const people=new Set(filtered.map(c=>c.row.person.id)).size;
-      count.textContent=`当前显示 ${filtered.length} 段／共 ${rows.length} 段在册关系 · ${people} 位第三者`;
+      count.textContent=`当前显示 ${filtered.length} 段／共 ${rows.length} 段在册关系 · ${people} 位第三者${pending?' · '+pending+' 段待确认意愿':''}`;
       if(!filtered.length){
         dest.innerHTML=`<div class="empty-state-box">${rows.length?'没有符合筛选条件的关系。':'暂无在册关系。到婚后面板发起第三方邀请，或从沙盒创建测试用例。'}</div>`;return;
       }
@@ -135,6 +136,7 @@
     if(!c){this.toast('这段关系已结束或不可见。','warn');return;}
     const {row,partner}=c,third=row.person, peers=h.deskPeers(eng,c);
     const support=h.pressureSupportStatus(eng,c.family,row);
+    const voluntary=h.voluntaryStatus(eng,c);
     const plan=row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state?row.desk.plan:null;
     this.openModal(`
       <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
@@ -152,6 +154,12 @@
         </div>
         ${menu('单独谈话','talk','officeTalk')}
       </section>
+      ${voluntary?`<section class="relationship-controls">
+        <h3>本人意愿</h3>
+        <p class="item-desc">请第三者单独决定是否自愿继续。可以拒绝；花钱、熟人关系和原配态度都不能代替本人同意。每次询问用 1 次谈话机会。</p>
+        <button type="button" class="btn-subtle" id="officeVoluntary" data-office-act="voluntary" ${voluntary.reason?'disabled aria-describedby="officeVoluntaryReason"':''}>询问是否自愿继续</button>
+        ${voluntary.reason?`<p class="item-desc" id="officeVoluntaryReason">${safe(voluntary.reason)}</p>`:''}
+      </section>`:row.wasCoerced?'<p class="item-desc" id="officeVoluntaryState">本人已自主同意继续，起初受压的记录保留。</p>':''}
       ${support?`<section class="relationship-controls">
         <h3>受压关系维系</h3>
         <p class="item-desc">${safe(support.reason||(support.hidden?'只降低曝光后的离婚风险，不降低曝光概率，也不算同意。':'只降低复盘破裂概率，不会转为自愿。'))}</p>
