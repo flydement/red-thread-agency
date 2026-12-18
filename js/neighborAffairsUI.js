@@ -4,6 +4,7 @@
   const ui=window.GameUI;
   const states={neighbor:'友邻往来',secret:'秘密关系 · 未曝光',exposed:'关系已公开'};
   const colors={neighbor:'jade',secret:'gold',exposed:'red'};
+  const filters={all:'全部',neighbor:'往来中',secret:'未曝光',exposed:'已曝光'};
   const safe=value=>ui.escapeAttr(value==null?'':value);
   const number=(value,fallback=0)=>Number.isFinite(Number(value))?Math.max(0,Math.floor(Number(value))):fallback;
   const label=p=>`${p.name}（${p.gender==='M'?'男':p.gender==='F'?'女':'性别未登记'}）`;
@@ -11,7 +12,7 @@
   const remembered=new WeakMap();
   const selection=eng=>{
     let saved=remembered.get(eng.state);
-    if(!saved){saved={actor:'',target:'',search:'',feedback:null};remembered.set(eng.state,saved);}
+    if(!saved){saved={actor:'',target:'',search:'',filter:'all',feedback:null};remembered.set(eng.state,saved);}
     return saved;
   };
   const inOtherFamily=(p,actor)=>{
@@ -21,7 +22,7 @@
     return !(p.spouseName===actor.name&&actor.spouseName===p.name);
   };
   const threadAction=(thread,action,labelText,person,describe='')=>
-    `<button type="button" class="btn-subtle" data-neighbor-affair-act="${action}" data-neighbor-affair-id="${safe(thread.id)}"${person?` data-neighbor-affair-person="${safe(person.id)}"`:''}${describe?` aria-describedby="${safe(describe)}" disabled`:''}>${safe(labelText)}</button>`;
+    `<button type="button" class="btn-subtle btn-xs" data-neighbor-affair-act="${action}" data-neighbor-affair-id="${safe(thread.id)}"${person?` data-neighbor-affair-person="${safe(person.id)}"`:''}${describe?` aria-describedby="${safe(describe)}" disabled`:''}>${safe(labelText)}</button>`;
 
   function personTile(person,roster,options={}) {
     const linked=ui.resolveLinkedProfile(person.id); // Never grant private ownership from a ledger tile.
@@ -73,7 +74,7 @@
     heading.focus({preventScroll:true});
   }
 
-  function showRelationship(eng,threadId,restore,returnToId='') {
+  function showRelationship(eng,threadId,restore,returnToId='',refreshList=()=>{},openBirth=false) {
     const data=window.NeighborAffairs.snapshot(eng);
     const thread=data.enabled&&data.threads.find(row=>row.id===threadId);
     if(!thread){ui.toast('这段友邻关系已更新。','warn');restore();return;}
@@ -83,6 +84,7 @@
       thread.status==='secret'?'仅友邻台账可见，尚未在婚后面板公开。'+(thread.kept?'已选择保密，仍可能被发现。':'仍可能被发现。'):
       thread.status==='exposed'?'双方的友邻关系已公开。':'仅展示台账中的记录。';
     const history=Array.isArray(thread.history)?thread.history.filter(row=>typeof row?.text==='string'&&row.text.trim()).slice(0,12):[];
+    const idx='Detail';
     clearDetail?.();
     ui.openModal(`
       <section id="neighborRelationshipDetail">
@@ -93,6 +95,10 @@
         <div class="county-plan"><strong>最近记录</strong>${history.length?
           `<ol class="relationship-notes item-desc" id="neighborRelationshipHistory">${history.map(row=>`<li>${Number.isInteger(row.day)&&row.day>=0?'第 '+row.day+' 天 · ':''}${safe(row.text)}</li>`).join('')}</ol>`:
           `<p class="item-desc">${safe(thread.note||'暂时没有新的来往记录。')}</p>`}</div>
+        <div class="relationship-controls" aria-label="友邻操作">
+          ${actionsContent(thread,threshold,idx)}
+          ${birthPanel(eng,thread,idx,openBirth)}
+        </div>
         <button type="button" class="btn-primary" id="neighborRelationshipBack">返回友邻台账</button>
       </section>`);
     const sheet=document.getElementById('modalSheet');
@@ -102,13 +108,25 @@
     sheet.querySelectorAll('[data-neighbor-profile]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const id=btn.dataset.neighborProfile;
-        showProfile(id,()=>showRelationship(eng,threadId,restore,id),'返回友邻关系');
+        showProfile(id,()=>showRelationship(eng,threadId,restore,id,refreshList,openBirth),'返回友邻关系');
+      });
+    });
+    sheet.querySelectorAll('[data-neighbor-affair-act]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        btn.disabled=true;
+        const showBirth=Boolean(btn.closest('[data-neighbor-affair-birth]'));
+        const result=performAction(eng,btn.dataset);
+        const S=selection(eng);
+        S.feedback=result?.msg||'操作未完成，请检查双方目前的关系状态。';
+        ui.toast(S.feedback,result?.ok?'jade':'warn');
+        refreshList();
+        showRelationship(eng,threadId,restore,'',refreshList,showBirth||openBirth);
       });
     });
     if(returnToId)[...sheet.querySelectorAll('[data-neighbor-profile]')].find(btn=>btn.dataset.neighborProfile===returnToId)?.focus({preventScroll:true});
   }
 
-  function birthPanel(eng,thread,index) {
+  function birthPanel(eng,thread,index,open=false) {
     if(thread.status==='neighbor')return '';
     const birth=window.NeighborAffairs.birthOptions(eng,thread.id);
     if(!birth)return '';
@@ -118,7 +136,7 @@
     const activeLine=active?(active.status==='born'||active.status==='completed'?'子女已出生':active.status==='canceled'?'原计划已结束':
       `${mother?.name||active.motherName||'登记当事人'} · 怀孕中 · 距预产期 ${number(active.remaining)} 天`):'';
     const priorBirth=latest?.status==='born'&&latest.child?.nickname?'已出生：'+latest.child.nickname:'';
-    return `<details class="family-child-controls county-plan neighbor-affair-birth" data-neighbor-affair-birth="${safe(thread.id)}">
+    return `<details class="family-child-controls county-plan neighbor-affair-birth" data-neighbor-affair-birth="${safe(thread.id)}"${open?' open':''}>
       <summary>子女计划${activeLine||priorBirth?' · '+safe(activeLine||priorBirth):''}</summary>
       ${mother&&father?`<p class="item-desc">母亲：${safe(mother.name)} · 父亲：${safe(father.name)}</p>`:''}
       ${hint}
@@ -133,32 +151,38 @@
     </details>`;
   }
 
+  function performAction(eng,{neighborAffairAct:act,neighborAffairId:id,neighborAffairPerson:person}) {
+    const api=window.NeighborAffairs;
+    if(act==='start')return api.start(eng,id);
+    if(act==='keep')return api.keepSecret(eng,id);
+    if(act==='divorce')return api.askDivorce(eng,id,person);
+    return api.planBirth(eng,id,person,{paid:act==='birth-paid'});
+  }
+
+  function actionsContent(thread,threshold,index) {
+    const touched=thread.status==='neighbor',affection=Math.min(100,number(thread.affection));
+    const startWhy='neighborStartWhy'+index;
+    const married=knownPeople(thread.people).filter(p=>p.originalMarried??p.married!==false);
+    if(touched)return affection>=threshold?
+      `${thread.startReason?`<p class="item-desc" id="${startWhy}">${safe(thread.startReason)}</p>`:''}
+      <div class="relationship-actions">${threadAction(thread,'start','询问是否发展秘密关系',null,thread.startReason?startWhy:'')}</div>`:'';
+    const reasons=married.map((person,i)=>person.divorceReason?`<p class="item-desc" id="neighborDivorceWhy${index}-${i}">${safe(person.divorceReason)}</p>`:'').join('');
+    const actions=`${thread.status==='secret'&&!thread.kept?threadAction(thread,'keep','继续保密'):''}${married.map((person,i)=>
+      threadAction(thread,'divorce',`劝 ${person.name} 离婚`,person,person.divorceReason?`neighborDivorceWhy${index}-${i}`:'')).join('')}`;
+    return reasons+` ${actions?`<div class="relationship-actions">${actions}</div>`:''}`;
+  }
+
   function card(eng,thread,threshold,index,roster) {
     const people=knownPeople(thread.people),affection=Math.min(100,number(thread.affection));
-    const reached=thread.status==='neighbor'&&affection>=threshold;
-    const startWhy='neighborStartWhy'+index;
-    const married=people.filter(p=>p.originalMarried??p.married!==false);
-    return `<article class="dating-card relationship-controls" data-neighbor-affair-thread="${safe(thread.id)}">
-      <div class="dating-card-head">
-        <div class="item-main">
-          <p class="item-title">${people.map(p=>safe(label(p))).join(' × ')}</p>
-          <p class="item-desc">${safe(states[thread.status]||'友邻记录')}</p>
-        </div>
+    return `<article class="dating-card relationship-controls" data-neighbor-affair-thread="${safe(thread.id)}" aria-label="${safe(people.map(p=>p.name).join('与')+'的友邻关系')}">
+      <div class="relationship-roster-row">
+        <strong class="item-desc">${safe(states[thread.status]||'友邻记录')}</strong>
+        <button type="button" class="btn-subtle btn-xs" data-neighbor-relationship="${safe(thread.id)}" aria-label="查看${safe(people.map(p=>p.name).join('与'))}的友邻关系">查看关系</button>
       </div>
       ${pairTiles(people,roster)}
-      <button type="button" class="btn-subtle btn-xs" data-neighbor-relationship="${safe(thread.id)}" aria-label="查看${safe(people.map(p=>p.name).join('与'))}的友邻关系">查看关系</button>
       <div class="score-bars-grid">${ui.renderBarRow('好感度',affection,100,colors[thread.status]||'jade')}</div>
-      <p class="item-desc">${people.map(p=>safe(p.name)+(` · ${p.married===false?'已结束婚姻':p.spouseName?'配偶：'+safe(p.spouseName):'配偶未登记'}`)).join(' ／ ')}</p>
-      ${thread.note?`<p class="item-desc">${safe(thread.note)}</p>`:''}
-      ${thread.status==='neighbor'?`<p class="item-desc">${reached?'已达到协商门槛，双方仍可拒绝。':'好感度达到 '+threshold+' 后，可询问双方是否发展秘密关系。'}</p>
-        ${reached&&thread.startReason?`<p class="item-desc" id="${startWhy}">${safe(thread.startReason)}</p>`:''}
-        ${reached?`<div class="relationship-actions">${threadAction(thread,'start','询问是否发展秘密关系',null,thread.startReason?startWhy:'')}</div>`:''}`:
-        `${thread.status==='secret'&&thread.kept?'<p class="item-desc">已选择继续保密，仍可能被发现。</p>':''}
-        ${married.map((person,i)=>person.divorceReason?`<p class="item-desc" id="neighborDivorceWhy${index}-${i}">${safe(person.divorceReason)}</p>`:'').join('')}
-        <div class="relationship-actions">
-          ${thread.status==='secret'&&!thread.kept?threadAction(thread,'keep','继续保密'):''}
-          ${married.map((person,i)=>threadAction(thread,'divorce',`劝 ${person.name} 离婚`,person,person.divorceReason?`neighborDivorceWhy${index}-${i}`:'')).join('')}
-        </div>`}
+      ${thread.status==='neighbor'&&affection<threshold?`<p class="item-desc">距离可协商还差 ${threshold-affection} 好感。</p>`:''}
+      ${actionsContent(thread,threshold,index)}
       ${birthPanel(eng,thread,index)}
     </article>`;
   }
@@ -169,10 +193,19 @@
     const threshold=number(data?.threshold,70),roster=data?.enabled?window.FamilyLife.roster(eng):new Map();
     const active=people.find(p=>p.id===S.actor);
     if(!active){S.actor='';S.target='';}
+    const currentFilter=Object.hasOwn(filters,S.filter)?S.filter:'all';
+    const counts=threads.reduce((result,t)=>{if(Object.hasOwn(filters,t.status)&&t.status!=='all')result[t.status]=(result[t.status]||0)+1;return result;},{all:threads.length});
+    const visible=currentFilter==='all'?threads:threads.filter(t=>t.status===currentFilter);
     pane.innerHTML=tabs+`<section id="neighborAffairDesk">
       <h2 class="section-heading">友邻 <span class="relationship-tab-count" id="neighborAffairThreadCount">${threads.length}</span></h2>
       ${data?.enabled?`<p class="item-desc">在不同家庭的已婚成年人之间安排来往。好感度达到 ${threshold} 可单独询问双方意愿；秘密关系可能被发现。</p>
+      <div class="relationship-actions" role="group" aria-label="按友邻状态筛选" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
+        ${Object.entries(filters).map(([key,title])=>`<button type="button" class="${key===currentFilter?'btn-primary':'btn-subtle'} btn-xs"
+          data-neighbor-filter="${key}" aria-pressed="${key===currentFilter}" style="min-width:0;min-height:38px;padding-inline:2px;white-space:normal;overflow-wrap:anywhere">${title} ${counts[key]||0}</button>`).join('')}
+      </div>
       <p class="county-plan" id="neighborAffairFeedback" role="status" tabindex="-1" ${S.feedback?'':'hidden'}>${safe(S.feedback)}</p>
+      <div id="neighborAffairResults">${visible.length?visible.map((thread,index)=>card(eng,thread,threshold,index,roster)).join(''):
+        `<p class="item-desc">${currentFilter==='all'?'暂无友邻往来。':'此状态暂无友邻记录。'}</p>`}</div>
       ${people.some(p=>people.some(other=>inOtherFamily(other,p)))?`<section class="relationship-controls">
         <h3>安排友邻来往</h3>
         <div class="relationship-filters">
@@ -187,8 +220,7 @@
           <button type="button" class="btn-subtle" data-neighbor-affair-interact="tea" aria-describedby="neighborAffairTeaNote">茶馆谈心 · ¥80</button>
         </div>
         <p class="item-desc" id="neighborAffairTeaNote" role="status"></p>
-      </section>`:'<p class="item-desc">至少需要两个不同家庭的已婚成年人，才可安排来往。</p>'}
-      ${threads.length?threads.map((thread,index)=>card(eng,thread,threshold,index,roster)).join(''):'<p class="item-desc">暂无友邻往来。</p>'}`:
+      </section>`:'<p class="item-desc">至少需要两个不同家庭的已婚成年人，才可安排来往。</p>'}`:
         '<p class="item-desc">请先在县城来信开启成年关系剧情。</p><button type="button" class="btn-subtle" id="neighborAffairGoInbox">去县城来信</button>'}
     </section>`;
 
@@ -202,6 +234,14 @@
     const desk=pane.querySelector('#neighborAffairDesk'),actor=desk.querySelector('#neighborAffairActor');
     const target=desk.querySelector('#neighborAffairTarget'),search=desk.querySelector('#neighborAffairSearch');
     const interactButtons=[...desk.querySelectorAll('[data-neighbor-affair-interact]')];
+    const refreshList=()=>this.renderAll();
+    desk.querySelectorAll('[data-neighbor-filter]').forEach(button=>button.addEventListener('click',()=>{
+      const next=button.dataset.neighborFilter;
+      if(S.filter===next)return;
+      S.filter=next;
+      this.renderManage();
+      pane.querySelector('[data-neighbor-filter="'+next+'"]')?.focus({preventScroll:true});
+    }));
     const paint=()=>{
       const picked=people.find(p=>p.id===S.actor),needle=S.search.trim().toLocaleLowerCase();
       const choices=picked?people.filter(p=>inOtherFamily(p,picked)&&
@@ -234,7 +274,12 @@
       if(!button||!desk.contains(button))return;
       const restore=()=>{if(button.isConnected)button.focus({preventScroll:true});};
       if(button.dataset.neighborRelationship){
-        showRelationship(eng,button.dataset.neighborRelationship,restore);
+        const id=button.dataset.neighborRelationship;
+        const restoreAfterDetail=()=>{
+          const opener=[...pane.querySelectorAll('[data-neighbor-relationship]')].find(el=>el.dataset.neighborRelationship===id);
+          (opener||pane.querySelector('[data-neighbor-filter][aria-pressed="true"]'))?.focus({preventScroll:true});
+        };
+        showRelationship(eng,id,restoreAfterDetail,'',refreshList);
       }else{
         const id=button.dataset.neighborProfile;
         showProfile(id,()=>{ui.closeModal();restore();});
@@ -255,12 +300,6 @@
     };
     interactButtons.forEach(button=>button.addEventListener('click',()=>handle(button,()=>
       api.interact(eng,S.actor,S.target,button.dataset.neighborAffairInteract))));
-    desk.querySelectorAll('[data-neighbor-affair-act]').forEach(button=>button.addEventListener('click',()=>handle(button,()=>{
-      const {neighborAffairAct:act,neighborAffairId:id,neighborAffairPerson:person}=button.dataset;
-      if(act==='start')return api.start(eng,id);
-      if(act==='keep')return api.keepSecret(eng,id);
-      if(act==='divorce')return api.askDivorce(eng,id,person);
-      return api.planBirth(eng,id,person,{paid:act==='birth-paid'});
-    })));
+    desk.querySelectorAll('[data-neighbor-affair-act]').forEach(button=>button.addEventListener('click',()=>handle(button,()=>performAction(eng,button.dataset))));
   };
 })();
