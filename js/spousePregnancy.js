@@ -3,6 +3,12 @@
 (function(){
   const days=270,fee=5000;
   const report=(ok,msg)=>({ok,msg});
+  const personLabel=person=>person?.name||'未登记姓名';
+  const ageLabel=person=>Number.isFinite(person?.age)?`${person.age} 岁`:'年龄未登记';
+  const fundsReason=eng=>{
+    const have=eng.state.money;
+    return `现金不足：需 ¥${fee.toLocaleString()}，现有 ¥${have.toLocaleString()}，还差 ¥${(fee-have).toLocaleString()}。`;
+  };
   const get=(eng,id)=>(eng.state.marriages||[]).find(m=>m?.id===id);
   const motherOf=m=>[m?.male,m?.female].find(p=>p?.gender==='F');
   const fatherOf=m=>[m?.male,m?.female].find(p=>p?.gender==='M');
@@ -39,15 +45,19 @@
     if(!m||eng.isMarriageArchived(m)||!mother||mother.id!==wifeId)return '仅可在有效婚姻的妻子档案中登记。';
     if(!father||father.id===mother.id)return '当前伴侣组合不符合游戏内夫妻亲生计划条件。';
     if(m.forced&&!pressured)return '关系仍处于受压状态，不能登记自愿怀孕计划。';
-    if(!window.FamilyLife.canStartPregnancy(mother)||!window.FamilyLife.canFatherBirth(father))
-      return `游戏内年龄条件：${window.FamilyLife.birthAgeLabel}。`;
+    const life=window.FamilyLife,ageBlockers=[
+      !life.canStartPregnancy(mother)?mother:null,!life.canFatherBirth(father)?father:null
+    ].filter(Boolean);
+    if(ageBlockers.length)
+      return `游戏内年龄条件：${life.birthAgeLabel}。当前不符合：${ageBlockers.map(p=>`${personLabel(p)}（${ageLabel(p)}）`).join('、')}。`;
     if(window.FamilyLife.related(eng,mother.id,father.id))return '当前亲缘关系不符合游戏内计划条件。';
     if(mother.isUnmarriedPregnant)return '已有婚前孕期记录，将按原预产期处理。';
-    if((m.children||[]).length>=4)return '家庭子女数已达上限。';
-    if(m.familyChildPlan||(eng.state.secretFamilyRecords||[]).some(r=>r?.status==='pending'&&r.parentIds?.includes(mother.id)))
-      return '当前已有相关子女安排，不能同时登记。';
-    if((m.children||[]).some(child=>eng.getChildAgeMonths(child)<13))
-      return '最近 13 个月内已有子女出生，本轮暂不另开计划。';
+    if(window.FamilyLife.pregnancyOccupied(eng,mother.id,mother))
+      return `${personLabel(mother)}已有重叠的孕期安排，不能重复登记。`;
+    if(window.FamilyLife.reservedChildren(eng,m)>=4)return '家庭子女及进行中的计划已达四位上限，暂不能另开计划。';
+    if((m.children||[]).some(child=>child&&eng.getChildAgeMonths(child)<13&&
+      (Array.isArray(child.householdParentIds)?child.householdParentIds.includes(mother.id):!child.householdOrigin)))
+      return '女方最近 13 个月内已有子女出生，本轮暂不另开计划。';
     return '';
   }
   function status(eng,m,wifeId,{activeOnly=false}={}){
@@ -65,20 +75,24 @@
       return {mother,father,remaining,due:window.FamilyLife.calendarAt(eng,plan.due),active:true,detached:false,sourceMarriageId:m.id,pressured:plan.mode==='pressured',fee};
     }
     if(activeOnly)return null;
-    const reason=baseline(eng,m,wifeId);
-    return {mother,father,active:false,reason,paidReason:baseline(eng,m,wifeId,{pressured:true})||(eng.state.money<fee?'现金不足 ¥5,000。':''),fee};
+    const reason=baseline(eng,m,wifeId),knownRefusals=[mother,father].filter(p=>p?.childPlanPreference===false).map(personLabel);
+    const willingnessHint=knownRefusals.length?`${knownRefusals.join('、')}明确未同意，自愿计划暂不能登记。`:'';
+    return {mother,father,active:false,reason,willingnessHint,
+      paidReason:baseline(eng,m,wifeId,{pressured:true})||(eng.state.money<fee?fundsReason(eng):''),fee};
   }
   function start(eng,mid,wifeId,{paid=false}={},rng=Math.random){
     const m=get(eng,mid),view=status(eng,m,wifeId);
     if(!view)return report(false,'请从有效婚姻的妻子档案登记。');
-    if(view.active)return report(false,'已有怀孕计划，不能重复登记。');
+    if(view.active)return report(false,`${personLabel(view.mother)}已有怀孕计划，不能重复登记。`);
     const reason=paid?view.paidReason:view.reason;
     if(reason)return report(false,reason);
     if(!paid){
       const a=willing(view.mother,rng),b=willing(view.father,rng);
       if(!a||!b){
-        const names=[a?null:view.mother.name,b?null:view.father.name].filter(Boolean).join('、');
-        return report(false,`${names}暂未同意。未登记计划，也未扣费。`);
+        const declined=[a?null:view.mother,b?null:view.father].filter(Boolean);
+        const explicit=declined.filter(p=>p.childPlanPreference===false).map(personLabel);
+        const names=declined.map(personLabel).join('、');
+        return report(false,`${names}暂未同意。${explicit.length?`${explicit.join('、')}已明确拒绝。`:''}未登记计划，也未扣费。`);
       }
     }
     m.spousePregnancyPlan={motherId:view.mother.id,fatherId:view.father.id,motherName:view.mother.name,fatherName:view.father.name,
@@ -118,7 +132,7 @@
       custodianName:mother?.name||originalMother.name,householdCareIds:[]});
     for(const person of [mother,father])if(person)window.FamilyGrowth.syncPerson(eng,person);
     (s.childLifeArchive ||= []).push({key:child.id,child,parents:[originalMother,originalFather],careIds:[],familyId:''});
-    if(current)window.ChildCustody.attach(eng,current);
+    if(current&&(current.children||[]).length<4)window.ChildCustody.attach(eng,current,{limit:4});
     for(const person of [mother,father])if(person)window.FamilyGrowth.syncPerson(eng,person);
     s.stats.births=(s.stats.births||0)+1;
     eng.emit('toast',{type:'jade',text:'有一项继续保留的怀孕计划已结算，子女已登记在母亲照护名下。'});

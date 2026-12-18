@@ -64,6 +64,36 @@
     const due=Number.isSafeInteger(person.pregnancyDueDay)?person.pregnancyDueDay:eng.state.day+120;
     return {...calendarAt(eng,due),remaining:Math.max(0,due-eng.state.day)};
   }
+  // Share one birth mutex across player-visible and private systems without disclosing its source.
+  function pregnancyOccupied(eng,motherId,knownMother=null){
+    if(!motherId)return false;
+    const mother=knownMother?.id===motherId?knownMother:
+      eng.findCharacterTarget?.(motherId)?.char||
+      window.HouseholdRelations?.deskCases?.(eng).find(c=>c.row.person?.id===motherId)?.row.person;
+    if(canBePregnant(mother)||window.SpousePregnancy?.activeForMother(eng,motherId))return true;
+    if(plans(eng).some(r=>r?.status==='pending'&&r.parentIds?.[0]===motherId))return true;
+    const hasPublic=window.HouseholdRelations?.hasActiveBirthForMother;
+    if(hasPublic)return hasPublic(eng,motherId);
+    return (eng.state.marriages||[]).some(m=>!eng.isMarriageArchived(m)&&
+      ['birth','pressure_birth'].includes(m?.familyChildPlan?.kind)&&m.familyChildPlan.parentIds?.[0]===motherId);
+  }
+  // Count both existing children and committed household slots. Completed hidden births count
+  // until placed in a household; a child already on the household card is only counted once.
+  function reservedChildren(eng,m){
+    if(!m)return 0;
+    const children=(m.children||[]).filter(Boolean);
+    const childIds=new Set(children.map(c=>c.id).filter(Boolean));
+    const women=[m.male,m.female].filter(p=>p?.gender==='F'&&p.id);
+    const womenIds=new Set(women.map(p=>p.id));
+    const rows=new Set((m.outsideRelations||[]).filter(Boolean).map(r=>r.id));
+    const hidden=plans(eng).filter(r=>r&&!r.copiedTo&&!childIds.has(r.child?.id)&&
+      ['pending','born'].includes(r.status)&&
+      (r.familyId===m.id||rows.has(r.rowId)||womenIds.has(r.parentIds?.[0]))).length;
+    const pregnancies=women.reduce((total,p)=>total+Number(canBePregnant(p)||window.SpousePregnancy?.activeForMother(eng,p.id)||false),0);
+    const publicSlots=window.HouseholdRelations?.pendingBirthCount?
+      window.HouseholdRelations.pendingBirthCount(eng,m):Number(Boolean(m.familyChildPlan));
+    return children.length+hidden+pregnancies+publicSlots;
+  }
   function roster(eng){
     const s=eng.state,groups=new Map();
     const add=person=>{
@@ -72,9 +102,14 @@
       const list=groups.get(person.id);
       if(!list.includes(person))list.push(person);
     };
-    for(const m of s.marriages||[])if(!eng.isMarriageArchived(m)){add(m.male);add(m.female);}
+    for(const m of s.marriages||[])if(!eng.isMarriageArchived(m)){
+      add(m.male);add(m.female);
+      for(const row of m.outsideRelations||[])add(row?.person);
+    }
     for(const r of [...(s.dating||[]),...(s.friends||[])]){add(r.male);add(r.female);}
     for(const p of s.members||[])add(p);
+    for(const people of groups.values())for(const person of people)
+      for(const row of window.HouseholdRelations?.continuations?.(person)||[])add(row?.person);
     return groups;
   }
   function premaritalLinks(eng,id){
@@ -85,7 +120,7 @@
     if(!m||eng.isMarriageArchived(m))return;
     const ids=new Set([m.male?.id,m.female?.id].filter(Boolean));
     const children=m.children ||= [];
-    const exists=new Set(children.map(c=>c.id));
+    const exists=new Set(children.map(c=>c.id).filter(Boolean));
     const additions=archived(eng).filter(r=>r.child?.fatherUnknown&&!exists.has(r.child.id)&&
       !r.child.custodianId&&r.child.familyLifeDecision!=='leave'&&eng.getChildAgeMonths(r.child)<216&&r.parents?.some(p=>ids.has(p.id)));
     if(!additions.length)return;
@@ -273,5 +308,5 @@
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }
   const status=(eng,row)=>row?{grown:byKey(eng,row.key),adult:age(eng,row.child)>=216,staying:row.child.familyLifeDecision==='stay'}:null;
-  window.FamilyLife={birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
+  window.FamilyLife={birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,pregnancyOccupied,reservedChildren,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
 })();

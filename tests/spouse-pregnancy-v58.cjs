@@ -39,7 +39,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8778';
    },f.mid);
    await openProfile();await expand();
    await btn('free').click();
-   assert.match(await note.innerText(),/计划丈夫暂未同意.*未扣费/);
+   assert.match(await note.innerText(),/计划丈夫.*暂未同意.*未扣费/);
    assert.equal(await p.evaluate(()=>GameEngine.state.money),5000);
    if(!paid)await p.evaluate(mid=>{
     const m=GameEngine.state.marriages.find(m=>m.id===mid);

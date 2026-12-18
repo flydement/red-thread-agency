@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
      const m=e.state.marriages[0];e.state.money=9000;m.male.age=36;m.female.age=31;
      const r=h.inviteOpen(e,m.id,'male','F',{force:true});
      if(!r.ok)throw Error(r.msg);
-     r.row.person.age=29;r.row.person.familyBirthPreference=false;
+     r.row.person.age=29;r.row.person.isUnmarriedPregnant=false;r.row.person.familyBirthPreference=false;
      e.state.money=2999;e.saveGame();GameUI.setTab('marriages');
      return {mid:m.id,row:r.row.id,children:m.children.length};
    });

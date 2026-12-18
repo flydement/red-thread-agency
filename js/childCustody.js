@@ -58,13 +58,14 @@
     return count;
   }
 
-  function attach(eng,m){
+  function attach(eng,m,{limit=4}={}){
     if(eng.isMarriageArchived(m))return 0;
     const ids=new Set(spouses(m).map(p=>p.id));
     const children=m.children ||= [];
     const known=new Set(children.map((c,i)=>c&&childKey(m,c,i)).filter(Boolean));
     const moved=[];
     for(const row of entries(eng)){
+      if(children.length+moved.length>=limit)break;
       const child=row?.child;
       if(!row?.key||known.has(row.key)||!ids.has(child?.custodianId)||!canMove(eng,child))continue;
       // Do not duplicate a child still residing in another active household.

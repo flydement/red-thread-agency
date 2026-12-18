@@ -22,7 +22,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
           res=h.inviteSecret(e,m.id,'male',woman.id,'force');
         }else res=h.inviteOpen(e,m.id,'male','F',{force:true});
         if(!res.ok)throw Error(res.msg);
-        const row=res.row;row.person.name='第三方测试人物';row.person.age=28;row.person.deskVoluntaryPreference=false;
+        const row=res.row;row.person.name='第三方测试人物';row.person.age=28;row.person.isUnmarriedPregnant=false;row.person.deskVoluntaryPreference=false;
         const paid=h.payPressureSupport(e,m.id,row.id);
         if(!paid.ok)throw Error(paid.msg);
         if(!hidden){
@@ -44,7 +44,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
       const check=()=>p.evaluate(f=>{
         const e=GameEngine,h=HouseholdRelations,m=e.state.marriages.find(x=>x.id===f.mid),row=m.outsideRelations[0];
         return {state:row.state,coerced:row.coerced,third:row.consent.third,partner:row.consent.partner,money:e.state.money,points:e.state.talkPoints,
-          pressure:!!m.female.countyHouseholdPressure,plan:m.familyChildPlan?.kind||null,activeSupport:h.pressureSupportStatus(e,m,row)?.active||false,
+          pressure:!!m.female.countyHouseholdPressure,plan:h.pregnanciesInHousehold(e,m)[0]?.kind||null,activeSupport:h.pressureSupportStatus(e,m,row)?.active||false,
           past:row.person.pressureSupportReceived,wasCoerced:!!row.wasCoerced};
       },f);
       assert.deepEqual(await check(),{state:hidden?'hidden':'pressured',coerced:true,third:false,partner:false,money:f.cash,points:f.points,
@@ -58,7 +58,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
       assert.match(await p.locator('#officeVoluntaryState').innerText(),/自主同意/);
       assert.equal(await p.locator('#officePressureSupport').count(),0);
       const expected={state:hidden?'hidden':'discovered',coerced:false,third:true,partner:false,money:f.cash,points:f.points,
-        pressure:false,plan:null,activeSupport:false,past:f.support,wasCoerced:true};
+        pressure:false,plan:hidden?null:'pressure_birth',activeSupport:false,past:f.support,wasCoerced:true};
       assert.deepEqual(await check(),expected);
       assert.equal(await p.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
       await p.locator('#officeClose').click();

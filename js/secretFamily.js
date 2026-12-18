@@ -16,21 +16,42 @@
     const father=people.find(window.FamilyLife.canFatherBirth);
     return mother&&father?{mother,father}:null;
   }
+  const personLabel=person=>person?.name||'未登记姓名';
+  const ageLabel=person=>Number.isFinite(person?.age)?`${person.age} 岁`:'年龄未登记';
+  function ageReason(c){
+    const life=window.FamilyLife,people=[c.owner,c.row.person];
+    const blockers=people.filter(p=>!(p?.gender==='F'?life.canStartPregnancy(p):life.canFatherBirth(p)));
+    const detail=(blockers.length?blockers:people).map(p=>`${personLabel(p)}（${ageLabel(p)}）`).join('、');
+    return `亲生子女计划须为${life.birthAgeLabel}。当前不符合：${detail}。`;
+  }
+  function consentReason(c){
+    const votes=[[c.owner,c.row.consent?.lead],[c.row.person,c.row.consent?.third]];
+    const declined=votes.filter(([p,v])=>v===false||p?.childPlanPreference===false).map(([p])=>personLabel(p));
+    const waiting=votes.filter(([p,v])=>v==null&&p?.childPlanPreference!==false).map(([p])=>personLabel(p));
+    const details=[];
+    if(declined.length)details.push(`${declined.join('、')}明确未同意`);
+    if(waiting.length)details.push(`${waiting.join('、')}尚未确认意愿`);
+    if(c.row.coerced&&!declined.includes(personLabel(c.row.person)))details.push(`${personLabel(c.row.person)}仍在受压关系中`);
+    return '两位当事人都明确自愿后才能登记。'+(details.length?details.join('；')+'。':'');
+  }
+  const fundsReason=(eng,cost)=>{
+    const have=eng.state.money;
+    return `现金不足：需 ¥${cost.toLocaleString()}，现有 ¥${have.toLocaleString()}，还差 ¥${(cost-have).toLocaleString()}。`;
+  };
   function reason(eng,c,pressure=false){
     if(!c||c.row.state!=='hidden')return '这段关系已不在未公开名单中。';
     if(!pressure&&(c.row.coerced||c.row.consent?.lead!==true||c.row.consent?.third!==true||
-       [c.owner,c.row.person].some(p=>p.childPlanPreference===false)))return '两位当事人都明确自愿后才能登记，受压关系不能登记此计划。';
+       [c.owner,c.row.person].some(p=>p.childPlanPreference===false)))return consentReason(c);
     if(window.FamilyLife.related(eng,c.owner.id,c.row.person.id))return '这组不能登记亲生子女计划。';
     const parents=getParents(c);
-    if(!parents)return `亲生子女计划须为${window.FamilyLife.birthAgeLabel}。`;
-    if(window.SpousePregnancy.householdHasPlan(eng,c.family)||window.SpousePregnancy.activeForMother(eng,parents.mother.id))
-      return '当前有重叠的子女安排，暂不能登记。';
-    if(pending(eng,c.id))return '这段关系已有未完成的子女计划。';
-    const relevant=records(eng).filter(r=>r.status!=='canceled'&&!r.copiedTo&&
-      (r.rowId===c.id||c.family&&r.familyId===c.family.id));
-    if((c.family?.children?.length||0)+Number(Boolean(c.family?.familyChildPlan))+relevant.length>=4)
-      return '子女及进行中的计划已达游戏上限。';
-    if(pressure&&eng.state.money<pressurePrice)return '现金不足 ¥10,000。';
+    if(!parents)return ageReason(c);
+    if(pending(eng,c.id))return '这段关系已有未完成的子女计划，不能重复登记。';
+    if(window.FamilyLife.pregnancyOccupied(eng,parents.mother.id,parents.mother))
+      return `${personLabel(parents.mother)}已有重叠的孕期安排，不能重复登记。`;
+    const reserved=c.family?window.FamilyLife.reservedChildren(eng,c.family):
+      records(eng).filter(r=>r.rowId===c.id&&!r.copiedTo&&['pending','born'].includes(r.status)).length;
+    if(reserved>=4)return '子女及进行中的计划已达游戏上限（四位），暂不能另开计划。';
+    if(pressure&&eng.state.money<pressurePrice)return fundsReason(eng,pressurePrice);
     return '';
   }
   function begin(eng,id,{pressure=false,proposerId}={}){

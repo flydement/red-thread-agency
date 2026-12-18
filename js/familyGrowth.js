@@ -30,7 +30,7 @@
   function allLinks(eng,person){
     return [...(eng.state.marriages||[]).flatMap(m=>links(m,person.id)),
       ...window.SecretFamily.publicLinks(eng,person.id),...window.FamilyLife.premaritalLinks(eng,person.id),
-      ...window.SpousePregnancy.archiveLinks(eng,person.id),
+      ...window.SpousePregnancy.archiveLinks(eng,person.id),...window.HouseholdRelations.birthLinks(eng,person.id),
       ...window.ChildCustody.forCaregiver(eng,person.id).filter(({child})=>!(child.householdParentIds||[]).includes(person.id))
         .map(({key,child})=>({key,child,own:false,care:true,legacyIncluded:false}))];
   }

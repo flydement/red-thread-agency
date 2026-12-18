@@ -18,7 +18,7 @@
     const bumpId = value => {
       if (typeof value !== 'string') return;
       for (const id of value.split('|')) {
-        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl|outside)_(\d+)$/.exec(id);
+        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl|outside|preg)_(\d+)$/.exec(id);
         if (!match) continue;
         const n = Number(match[1]);
         if (Number.isSafeInteger(n) && n < Number.MAX_SAFE_INTEGER) next = Math.max(next, n + 1);
@@ -504,6 +504,7 @@
             const nextUid = getNextSaveUid(parsed);
             this.state = parsed;
             this.uid = nextUid;
+            window.HouseholdRelations.migrateLegacyBirths(this);
             window.FamilyLife.hydratePregnancies(this);
             for(const m of parsed.marriages)window.ChildCustody.attach(this,m);
             window.FamilyLife.syncScenes(this);
@@ -1188,6 +1189,7 @@
       }
       window.FamilyLife.settlePregnancies(this);
       window.SpousePregnancy.settle(this);
+      window.HouseholdRelations.settleBirths(this);
       if(newMonth)this.settleMonthly();
 
       this.rollWeather();
@@ -2698,24 +2700,25 @@
         return { ok: true, kind, marriage: couple, event: ev, msg: `已为 ${couple.male.name} & ${couple.female.name} 触发误会澄清反转：${ev.title}` };
       }
       if (kind === 'birth') {
+        const motherOccupied=m=>[m?.male,m?.female].some(p=>p?.gender==='F'&&(p.isUnmarriedPregnant||window.FamilyLife.pregnancyOccupied(this,p.id,p)));
         const agesAllow=m=>{
           const adults=[m?.male,m?.female];
           return adults.some(window.FamilyLife.canStartPregnancy)&&adults.some(window.FamilyLife.canFatherBirth);
         };
         const isBirthEligible = (m) => {
           if (!m || !m.male || !m.female) return false;
-          if (window.SpousePregnancy.householdHasPlan(this,m)||!agesAllow(m)) return false;
+          if (motherOccupied(m)||!agesAllow(m)||window.FamilyLife.reservedChildren(this,m)>=4) return false;
           const cnt = Array.isArray(m.children) ? m.children.length : 0;
           return cnt < 4;
         };
         let targetCouple = null;
         if (explicitCouple) {
-          if(window.SpousePregnancy.householdHasPlan(this,explicitCouple))return {ok:false,msg:'已有怀孕计划，请等待预产期。'};
+          if(motherOccupied(explicitCouple))return {ok:false,msg:'已有怀孕计划，请等待预产期。'};
           if (explicitCouple.male && explicitCouple.female && explicitCouple.male.gender === explicitCouple.female.gender) {
             return { ok: false, msg: `${explicitCouple.male.name} & ${explicitCouple.female.name} 为同性伴侣，暂不适用自然生育添丁` };
           }
           if(!agesAllow(explicitCouple))return {ok:false,msg:`游戏内生育年龄条件：${window.FamilyLife.birthAgeLabel}。`};
-          if ((explicitCouple.children || []).length >= 4) {
+          if (window.FamilyLife.reservedChildren(this,explicitCouple) >= 4) {
             return { ok: false, msg: `${explicitCouple.male.name} & ${explicitCouple.female.name} 已有 4 个宝宝（已达上限）` };
           }
           targetCouple = explicitCouple;
@@ -2866,6 +2869,7 @@
       });
       window.FamilyLife.settlePregnancies(this);
       window.SpousePregnancy.settle(this);
+      window.HouseholdRelations.settleBirths(this);
       window.SecretFamily.settle(this);
       for(const m of s.marriages||[])if(!this.isMarriageArchived(m))window.HouseholdRelations.finishChildPlan(this,m);
       window.FamilyLife.syncScenes(this);
@@ -5998,7 +6002,7 @@
       if (m.children.length >= 4) return null;
 
       // A pregnancy registered before marriage follows its own due date.
-      if(window.SpousePregnancy.householdHasPlan(this,m)||wife.isUnmarriedPregnant)return null;
+      if(window.FamilyLife.pregnancyOccupied(this,wife.id,wife)||wife.isUnmarriedPregnant||window.FamilyLife.reservedChildren(this,m)>=4)return null;
 
       // 多胎冷却：距上一胎至少 13 个月
       if (m.children.some(child=>this.getChildAgeMonths(child)<13))return null;

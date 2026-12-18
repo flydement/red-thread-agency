@@ -248,6 +248,7 @@
   }
 
   function prepareSecretSplit(eng,m,exposedRowId) {
+    migrateLegacyBirths(eng);
     if(!adults(eng))return null;
     const rows=list(m);
     const exposed=rows.find(r=>r.id===exposedRowId&&isExposure(r))||
@@ -345,6 +346,7 @@
   }
 
   function endMarriage(eng,m) {
+    migrateLegacyBirths(eng);
     delete m.spousePregnancyPlan;
     window.FamilyLife.rememberHousehold(eng,m);
     window.FamilyGrowth.syncHousehold(m);
@@ -631,10 +633,13 @@
     return {ok:true,msg:'已模拟压力延续，当前家庭面板可重新处理。'};
   }
   const monthKey=s=>(s.year||1)*12+(s.month||1);
+  function birthCandidates(m,row) {
+    const people=[m?.[row?.lead],row?.person];
+    return {mother:people.find(ch=>ch?.gender==='F'),father:people.find(ch=>ch?.gender==='M')};
+  }
   function birthPair(m,row) {
-    const people=[m?.[row?.lead],row?.person].filter(isAdult);
-    const mother=people.find(ch=>ch.gender==='F'),father=people.find(ch=>ch.gender==='M');
-    return window.FamilyLife.canStartPregnancy(mother)&&window.FamilyLife.canFatherBirth(father) ? {mother,father} : null;
+    const pair=birthCandidates(m,row);
+    return window.FamilyLife.canStartPregnancy(pair.mother)&&window.FamilyLife.canFatherBirth(pair.father)?pair:null;
   }
   function careCases(eng,m) {
     const visible=getVisible(eng,m);
@@ -672,40 +677,165 @@
     return {ok:true,msg:'已完成「'+a.label+'」：家庭满意度 +'+a.satisfaction+'，三人信任各 +'+a.trust+'（上限 100）。'};
   }
   const birthAvailable=(m,row)=>Boolean(birthPair(m,row));
-  const hasChildPlan=m=>Boolean(m?.familyChildPlan);
-  function childPlanOptions(eng,m,row) {
-    let reason='';
-    if(!row||!careCases(eng,m).some(r=>r.id===row.id)){
-      reason='须为三方自愿开放，且家里没有其他受压关系，才能登记子女计划。';
-    }else if(window.SpousePregnancy.householdHasPlan(eng,m)){
-      reason='家庭正在执行夫妻怀孕计划，暂不能另开子女安排。';
-    }else if(hasChildPlan(m)){
-      reason='本家已有一项未完成的子女计划，剩余 '+childPlanRemaining(eng,m)+' 个月。';
-    }else if((m.children||[]).length>=4){
-      reason='本家现有子女已达游戏上限四位。';
+  const birthKinds=new Set(['birth','paid_birth','pressure_birth']);
+  const openBirthCost=5000, birthDays=270;
+  const allBirths=eng=>Array.isArray(eng.state.householdPregnancies)?eng.state.householdPregnancies:[];
+  function addBirth(eng,record){
+    if(!Array.isArray(eng.state.householdPregnancies))eng.state.householdPregnancies=[];
+    eng.state.householdPregnancies.push(record);
+  }
+  const legacyBirth=m=>birthKinds.has(m?.familyChildPlan?.kind)?m.familyChildPlan:null;
+  const asDueDay=(eng,month)=>Math.max(1,eng.state.day+(month-monthKey(eng.state))*30-((eng.state.dayOfMonth||1)-1));
+  function migrateLegacyBirths(eng) {
+    for(const m of eng.state.marriages||[]){
+      const q=legacyBirth(m);
+      if(!q)continue;
+      const [motherId,fatherId]=q.parentIds||[];
+      const [motherName,fatherName]=q.parentLabels||[];
+      if(motherId&&fatherId&&motherId!==fatherId&&Number.isFinite(q.due)){
+        addBirth(eng,{id:'legacy-preg:'+m.id+':'+q.outsideId,
+          familyId:m.id,outsideId:q.outsideId,dueDay:asDueDay(eng,q.due),kind:q.kind,motherId,fatherId,
+          motherName,fatherName,careIds:q.careIds||[],support:q.support||0,proposerName:q.proposerName||''});
+      }
+      delete m.familyChildPlan;
     }
-    const pair=reason?null:birthPair(m,row);
-    const birthReason=reason||(pair?window.SpousePregnancy.activeForMother(eng,pair.mother.id)?
-      '当前有重叠的子女安排，暂不能登记。':[m.male,m.female,row.person].some(person=>person.childPlanPreference===false)?
-      '有人尚未同意生子计划，不能登记。':'':m[row.lead].gender===row.person.gender?
-      '发起方和第三者是同性组合，可登记共同照护。':
-      `不符合游戏内亲生计划的年龄条件（${window.FamilyLife.birthAgeLabel}），可登记共同照护。`);
-    return {pair,birthReason,careReason:reason};
+  }
+  function homeForBirth(eng,q,index=null) {
+    if(!q?.motherId)return null;
+    const marriages=eng.state.marriages||[];
+    const original=index?index.byId.get(q.familyId):getMarriage(eng,q.familyId);
+    if(original&&!eng.isMarriageArchived(original)){
+      const row=list(original).find(r=>r?.id===q.outsideId&&r.state!=='hidden');
+      if(row&&[original.male?.id,original.female?.id,row.person?.id].includes(q.motherId))return original;
+    }
+    return index?(index.bySpouse.get(q.motherId)||null):
+      marriages.find(m=>!eng.isMarriageArchived(m)&&[m.male?.id,m.female?.id].includes(q.motherId))||null;
+  }
+  function pendingBirthCount(eng,m) {
+    if(!m)return 0;
+    return Number(Boolean(m.familyChildPlan))+allBirths(eng).filter(q=>homeForBirth(eng,q)===m).length;
+  }
+  function hasActiveBirthForMother(eng,id) {
+    return Boolean(id&&(allBirths(eng).some(q=>q?.motherId===id)||
+      (eng.state.marriages||[]).some(m=>legacyBirth(m)?.parentIds?.[0]===id)));
+  }
+  const hasChildPlan=m=>Boolean(m?.familyChildPlan);
+  const modeFor=q=>q.kind==='paid_birth'?'paid_birth':q.kind==='pressure_birth'?'pressure_birth':'birth';
+  const birthInfo=(eng,q)=>({...q,kind:modeFor(q),remaining:Math.max(0,q.dueDay-eng.state.day),dueDate:window.FamilyLife.calendarAt(eng,q.dueDay)});
+  // One transient index per rendered wall, rather than a city-wide search per household and plan.
+  function pregnancyHouseholdSnapshot(eng) {
+    const byFamily=new Map(),byId=new Map(),bySpouse=new Map();
+    const add=(id,entry)=>{
+      if(!id)return;
+      if(!byFamily.has(id))byFamily.set(id,[]);
+      byFamily.get(id).push(birthInfo(eng,entry));
+    };
+    for(const m of eng.state.marriages||[])if(m&&!eng.isMarriageArchived(m)){
+      byId.set(m.id,m);
+      for(const person of [m.male,m.female])if(person?.id&&!bySpouse.has(person.id))bySpouse.set(person.id,m);
+    }
+    for(const q of allBirths(eng))add(homeForBirth(eng,q,{byId,bySpouse})?.id,q);
+    for(const r of eng.state.secretFamilyRecords||[])if(r?.status==='pending'&&r.exposed&&byId.has(r.familyId)){
+      const [motherId,fatherId]=r.parentIds||[],[motherName,fatherName]=r.parentNames||[];
+      if(motherId&&Number.isFinite(r.due))add(r.familyId,{motherId,fatherId,motherName,fatherName,dueDay:asDueDay(eng,r.due),kind:r.mode==='pressure'?'pressure_birth':'birth'});
+    }
+    for(const rows of byFamily.values())rows.sort((a,b)=>a.dueDay-b.dueDay);
+    return byFamily;
+  }
+  function pregnanciesInHousehold(eng,m) {
+    return m?(pregnancyHouseholdSnapshot(eng).get(m.id)||[]):[];
+  }
+  function pregnanciesForPerson(eng,id) {
+    if(!id)return [];
+    const births=allBirths(eng).filter(q=>q?.motherId===id).map(q=>birthInfo(eng,q));
+    for(const r of eng.state.secretFamilyRecords||[])if(r?.status==='pending'&&r.parentIds?.[0]===id&&Number.isFinite(r.due)&&(r.exposed||adults(eng))){
+      const [motherId,fatherId]=r.parentIds,[motherName,fatherName]=r.parentNames||[];
+      births.push(birthInfo(eng,{motherId,fatherId,motherName,fatherName,dueDay:asDueDay(eng,r.due),kind:r.mode==='pressure'?'pressure_birth':'birth',private:!r.exposed}));
+    }
+    return births.sort((a,b)=>a.dueDay-b.dueDay);
+  }
+  const sameCaseBirth=(eng,m,row)=>allBirths(eng).find(q=>q?.familyId===m?.id&&q?.outsideId===row?.id);
+  const relationshipOpen=(eng,m,row)=>getVisible(eng,m).includes(row)&&row.state==='open'&&canOpen(m,row);
+  const moneyReason=(eng,fee)=>{
+    const cash=Number(eng.state.money)||0;
+    return cash>=fee?'':`现金不足：需要 ¥${fee.toLocaleString()}，当前 ¥${cash.toLocaleString()}，还差 ¥${(fee-cash).toLocaleString()}。`;
+  };
+  const fullReason=(eng,m)=>{
+    const slots=window.FamilyLife.reservedChildren(eng,m);
+    return slots>=4?`子女名额已占 ${slots}/4（含已出生和在办安排），不能新增。`:'';
+  };
+  function ageReason(m,row) {
+    const life=window.FamilyLife,{mother,father}=birthCandidates(m,row);
+    if(!mother||!father)return '这组当事人不符合游戏内亲生组合，可考虑共同照护。';
+    const report=(person,eligible)=>eligible?'':`${person.name}（${Number.isFinite(person.age)?person.age+' 岁':'年龄未登记'}）`;
+    const names=[report(mother,life.canStartPregnancy(mother)),report(father,life.canFatherBirth(father))].filter(Boolean);
+    return `年龄条件未满足：${names.join('、')}。游戏内要求${life.birthAgeLabel}；可考虑共同照护。`;
+  }
+  function birthBlock(eng,m,row,pair) {
+    if(!pair)return ageReason(m,row);
+    if(window.FamilyLife.related(eng,pair.mother.id,pair.father.id))return '这两位当事人的亲缘关系不允许亲生计划；亲生资料不会被改写。';
+    if(pair.mother.isUnmarriedPregnant||window.FamilyLife.pregnancyOccupied(eng,pair.mother.id,pair.mother)){
+      const current=allBirths(eng).find(q=>q?.motherId===pair.mother.id);
+      const remaining=current?birthInfo(eng,current).remaining:null;
+      return `${pair.mother.name}已有孕期记录${remaining!=null?'（距预产期 '+remaining+' 天）':''}，不能为同一位母亲重复登记；其他符合条件的母亲可另登记。`;
+    }
+    return fullReason(eng,m);
+  }
+  function childPlanOptions(eng,m,row) {
+    const ownOpen=Boolean(row&&relationshipOpen(eng,m,row));
+    const pair=ownOpen?birthPair(m,row):null;
+    const active=sameCaseBirth(eng,m,row);
+    const outstanding=row&&m?[['lead',m[row.lead]],['partner',m[partnerKey(row.lead)]],['third',row.person]]
+      .filter(([role,p])=>p?.id&&row.consent?.[role]!==true)
+      .map(([role,p])=>p.name+(row.consent?.[role]===false?'（未同意）':'（待确认）')):[];
+    const relationshipReason=row?.pendingNewPartner?'再婚后的新配偶尚未确认；请先征询并登记三方意愿。':
+      m?.forced?'原婚姻仍记为受压，不能按三方自愿开放登记。':
+      row?.coerced?'这段关系仍记为受压；可先到台账确认第三者本人意愿。':
+      outstanding.length?`还需确认：${outstanding.join('、')}。请先在本案登记三方意愿。`:
+      '这段关系尚未完成三方自愿开放登记；请先在本案确认三方意愿。';
+    const base=!ownOpen?relationshipReason:
+      m[row.lead].gender===row.person.gender?'发起方和第三者是同性组合，可登记共同照护。':birthBlock(eng,m,row,pair);
+    const refused=ownOpen?[m.male,m.female,row.person].filter(person=>person.childPlanPreference===false).map(person=>person.name):[];
+    const birthReason=base||(refused.length?`${refused.join('、')}尚未同意生育计划；免费登记需要三方同意。`:'');
+    const paidBirthReason=base||moneyReason(eng,openBirthCost);
+    const careReason=!ownOpen?relationshipReason:hasChildPlan(m)?
+      `这户已有共同照护安排（还需 ${Math.max(0,m.familyChildPlan.due-monthKey(eng.state))} 个月），结算后再登记。`:fullReason(eng,m);
+    return {pair,birthReason,careReason,paidBirthReason,paidBirthCost:openBirthCost,activeBirth:active?birthInfo(eng,active):null};
+  }
+  function registerBirth(eng,m,row,pair,kind,proposer,fee=0) {
+    const {mother,father}=pair;
+    const record={id:'preg_'+(eng.uid++),familyId:m.id,outsideId:row.id,dueDay:eng.state.day+birthDays,kind,
+      motherId:mother.id,fatherId:father.id,motherName:mother.name,fatherName:father.name,proposerId:proposer?.id||null,
+      careIds:[m.male.id,m.female.id,row.person.id],proposerName:proposer?.name||''};
+    if(fee){
+      eng.state.money-=fee;
+      eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+fee;
+      record.fee=fee;
+      if(kind==='pressure_birth'){
+        record.support=fee;
+        row.person.pressureBirthSupport=(Number(row.person.pressureBirthSupport)||0)+fee;
+      }
+      (row.decisions||=[]).push({day:eng.state.day,act:kind,support:fee});
+    }
+    addBirth(eng,record);
+    eng.saveGame();
+    return {ok:true,plan:birthInfo(eng,record),msg:kind==='pressure_birth'?
+      `已支付 ¥${fee.toLocaleString()} 抚恤金并登记受压生育计划；${mother.name}怀孕中，9 个月（270 天）后结算。不改变关系意愿。`:
+      kind==='paid_birth'?`已支付 ¥${fee.toLocaleString()} 登记受压怀孕计划；${mother.name}怀孕中，270 天后结算。不改变开放关系及本人意愿。`:
+      `已记录亲生子女计划；${mother.name}怀孕中，9 个月（270 天）后结算。`};
   }
   function planChild(eng,mid,rid,kind,{proposerId}={}) {
-    if(!['birth','care'].includes(kind))return {ok:false,msg:'请选择亲生计划或共同照护已有孩子。'};
+    if(!['birth','paid_birth','care'].includes(kind))return {ok:false,msg:'请选择亲生计划或共同照护已有孩子。'};
     const m=getMarriage(eng,mid),row=list(m).find(r=>r?.id===rid),eligibility=childPlanOptions(eng,m,row);
-    const reason=kind==='birth'?eligibility.birthReason:eligibility.careReason;
+    const reason=kind==='birth'?eligibility.birthReason:kind==='paid_birth'?eligibility.paidBirthReason:eligibility.careReason;
     if(reason)return {ok:false,msg:reason};
-    const pair=kind==='birth'?eligibility.pair:null;
     const proposer=proposerId==null?m[row.lead]:[m[row.lead],row.person].find(person=>person.id===proposerId);
     if(!proposer)return {ok:false,msg:'只有该关系的当事人可以提出子女计划。'};
-    const careIds=[m.male.id,m.female.id,row.person.id];
-    m.familyChildPlan={kind,outsideId:row.id,proposerId:proposer.id,proposerName:proposer.name,due:monthKey(eng.state)+(kind==='birth'?9:1),careIds,
-      parentIds:pair?[pair.mother.id,pair.father.id]:[],
-      parentLabels:pair?[pair.mother.name,pair.father.name]:[]};
+    if(kind!=='care')return registerBirth(eng,m,row,eligibility.pair,kind,proposer,kind==='paid_birth'?openBirthCost:0);
+    m.familyChildPlan={kind,outsideId:row.id,proposerId:proposer.id,proposerName:proposer.name,due:monthKey(eng.state)+1,
+      careIds:[m.male.id,m.female.id,row.person.id],parentIds:[],parentLabels:[]};
     eng.saveGame();
-    return {ok:true,msg:kind==='birth'?'已记录亲生子女计划，9 个月后结算。':'已记录共同照护计划，下月将孩子纳入家庭。'};
+    return {ok:true,msg:'已记录共同照护计划，下月将孩子纳入家庭。'};
   }
   const pressureSupportTiers=Object.freeze({
     basic:Object.freeze({label:'短期关照',cost:600,days:7,public:40,hidden:22}),
@@ -745,74 +875,104 @@
   const pressureBirthCost=3000;
   function pressureBirthStatus(eng,m,row) {
     if(!row||row.pendingNewPartner||!(row.state==='pressured'||row.state==='discovered'&&row.coerced)||!getVisible(eng,m).includes(row))return null;
-    let reason='';
-    if(window.SpousePregnancy.householdHasPlan(eng,m)||window.SpousePregnancy.activeForMother(eng,birthPair(m,row)?.mother.id))
-      reason='当前有重叠的子女安排，暂不能登记。';
-    else if(hasChildPlan(m))reason='本家已有一项进行中的子女计划，剩余 '+childPlanRemaining(eng,m)+' 个月。';
-    else if((m.children||[]).length>=4)reason='本家现有子女已达游戏上限四位。';
-    else if(!birthPair(m,row))reason=`须为符合游戏内年龄条件的两位当事人（${window.FamilyLife.birthAgeLabel}）。`;
-    else if(eng.state.money<pressureBirthCost)reason='现金不足，需支付 ¥'+pressureBirthCost.toLocaleString()+' 抚恤金。';
+    const reason=birthBlock(eng,m,row,birthPair(m,row))||moneyReason(eng,pressureBirthCost);
     return {reason,cost:pressureBirthCost};
   }
   function planPressureBirth(eng,mid,rid) {
     const m=getMarriage(eng,mid),row=getVisible(eng,m).find(r=>r.id===rid);
     const info=pressureBirthStatus(eng,m,row);
     if(!info||info.reason)return {ok:false,msg:info?.reason||'没有这段可登记的公开受压关系。'};
-    const pair=birthPair(m,row);
-    eng.state.money-=info.cost;
-    eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+info.cost;
-    row.person.pressureBirthSupport=(Number(row.person.pressureBirthSupport)||0)+info.cost;
-    (row.decisions||=[]).push({day:eng.state.day,act:'pressure_birth',support:info.cost});
-    m.familyChildPlan={kind:'pressure_birth',outsideId:row.id,due:monthKey(eng.state)+9,
-      parentIds:[pair.mother.id,pair.father.id],parentLabels:[pair.mother.name,pair.father.name],support:info.cost};
-    eng.saveGame();
-    return {ok:true,msg:'已支付 ¥'+info.cost.toLocaleString()+' 抚恤金并登记游戏内强制生育计划，9 个月后结算。关系仍按原状态记录，不视为同意。'};
+    return registerBirth(eng,m,row,birthPair(m,row),'pressure_birth',m[row.lead],info.cost);
   }
 
-  function finishChildPlan(eng,m) {
-    const q=m?.familyChildPlan;
-    if(!q||monthKey(eng.state)<q.due)return null;
-    delete m.familyChildPlan;
-    const row=list(m).find(r=>r?.id===q.outsideId),pressured=q.kind==='pressure_birth';
-    const eligible=pressured?row&&getVisible(eng,m).includes(row):
-      row?.state==='open'&&canOpen(m,row)&&!list(m).some(x=>x?.state==='pressured')&&
-      (q.kind!=='birth'||![m.male,m.female,row.person].some(person=>person.childPlanPreference===false));
-    if(!eligible||!valid(eng,m)||(m.children||[]).length>=4||!['birth','care','pressure_birth'].includes(q.kind))return {ok:false,msg:'照护计划的家庭条件已变化，本次不新增子女。'};
-    const s=eng.state;
-    const didBirth=q.kind==='birth'||pressured;
+  function birthLinks(eng,id){
+    return (eng.state.childLifeArchive||[]).filter(r=>r?.child?.publicRelationshipPregnancy&&r.parents?.some(p=>p.id===id))
+      .map(r=>({key:r.key,child:r.child,own:true,care:false,legacyIncluded:false}));
+  }
+  function settleVisibleBirth(eng,q) {
+    if(!q?.motherId||!q.fatherId||q.motherId===q.fatherId||!Number.isSafeInteger(q.dueDay))return null;
+    const s=eng.state,home=homeForBirth(eng,q);
+    const row=list(home).find(x=>x?.id===q.outsideId&&x.state!=='hidden');
+    const family=home&&(home.children||[]).length<4?home:null;
+    const people=[home?.male,home?.female,row?.person].filter(Boolean);
+    const subject=id=>people.find(p=>p.id===id)||eng.findCharacterTarget(id)?.char||
+      (s.marriages||[]).flatMap(m=>list(m).map(r=>r?.person)).find(p=>p?.id===id);
+    const mother=subject(q.motherId),father=subject(q.fatherId);
+    const parents=[{id:q.motherId,name:q.motherName||mother?.name||'未登记姓名'},{id:q.fatherId,name:q.fatherName||father?.name||'未登记姓名'}];
+    const careIds=family&&row?[family.male.id,family.female.id,row.person.id]:[];
+    const dob=window.FamilyLife.calendarAt(eng,q.dueDay);
+    const used=new Set((family?.children||[]).map(ch=>ch?.nickname));
     const boy=Math.random()<.5;
-    const used=new Set((m.children||[]).map(ch=>ch.nickname));
-    const wardrobe=boy?['小松','小桥','小禾','小川','阿岩']:['小棠','小满','小禾','小汐','阿枝'];
-    const nickname=wardrobe.find(n=>!used.has(n))||'小新';
-    const careIds=[m.male.id,m.female.id,row.person.id];
-    const child={
-      id:'kid_'+(eng.uid++),nickname,gender:boy?'m':'f',
-      age:didBirth?0:5,birthYear:didBirth?s.year:s.year-5,birthMonth:s.month,lastAgedYear:s.year,
-      householdOrigin:pressured?'受压生育计划子女':didBirth?'多关系家庭亲生子女':'家庭接回共同照护',
-      householdParentIds:didBirth?(q.parentIds||[]).slice(0,2):[],
-      householdParentLabels:didBirth?(q.parentLabels||[]).slice(0,2):[],
-      householdCareIds:careIds,householdCareStatus:pressured?'抚恤金已登记，照护安排待确认':'三位成年人共同照护',
-      ...(pressured?{householdBirthSupport:q.support}: {})
-    };
+    const names=boy?['小松','小桥','小禾','小川','阿岩']:['小棠','小满','小禾','小汐','阿枝'];
+    const child={id:'kid_'+(eng.uid++),nickname:names.find(n=>!used.has(n))||'小新',gender:boy?'m':'f',age:0,
+      birthYear:dob.year,birthMonth:dob.month,birthDay:dob.day,lastAgedYear:s.year,gifted:false,
+      householdOrigin:q.kind==='birth'?'多关系家庭亲生子女':'受压生育计划子女',publicRelationshipPregnancy:true,
+      householdParentIds:parents.map(p=>p.id),householdParentLabels:parents.map(p=>p.name),householdCareIds:careIds,
+      householdCareStatus:row&&family?'三位成年人共同照护':'由母亲照护',
+      ...(q.support?{householdBirthSupport:q.support}:{}),...(q.kind==='paid_birth'?{householdBirthFee:q.fee}:{}),
+      ...(!row||!family?{custodianId:q.motherId,custodianName:parents[0].name}:{})};
+    if(family)window.FamilyGrowth.syncHousehold(family);
+    for(const p of [mother,father])if(p)window.FamilyGrowth.syncPerson(eng,p);
+    (s.childLifeArchive ||= []).push({key:child.id,child,parents,careIds,familyId:family?.id||''});
+    if(family){
+      (family.children ||= []).push(child);
+      window.FamilyGrowth.syncHousehold(family);
+    }
+    for(const p of [mother,father])if(p)window.FamilyGrowth.syncPerson(eng,p);
+    s.stats.births=(s.stats.births||0)+1;
+    if(adults(eng))eng.emit('toast',{type:'jade',text:'一项多关系家庭怀孕计划已结算，子女档案已登记。'});
+    return {ok:true,msg:'已将孩子登记至子女档案。',child};
+  }
+  function settleBirths(eng,onlyFamily=null) {
+    if(onlyFamily&&legacyBirth(onlyFamily))migrateLegacyBirths(eng);
+    const pending=allBirths(eng),due=pending.filter(q=>q?.dueDay<=eng.state.day&&(!onlyFamily||homeForBirth(eng,q)===onlyFamily));
+    if(!due.length)return [];
+    const processed=new Set(due);
+    eng.state.householdPregnancies=pending.filter(q=>!processed.has(q));
+    const results=due.sort((a,b)=>a.dueDay-b.dueDay).map(q=>settleVisibleBirth(eng,q)).filter(Boolean);
+    eng.saveGame();
+    return results;
+  }
+  function finishChildPlan(eng,m) {
+    if(!m)return null;
+    const born=settleBirths(eng,m)[0]||null;
+    const q=m.familyChildPlan;
+    if(!q||monthKey(eng.state)<q.due)return born;
+    delete m.familyChildPlan;
+    const row=list(m).find(r=>r?.id===q.outsideId);
+    if(q.kind!=='care'||!row||!relationshipOpen(eng,m,row)||(m.children||[]).length>=4){
+      eng.saveGame();return born||{ok:false,msg:'照护计划的家庭条件已变化，本次不新增子女。'};
+    }
+    const s=eng.state,boy=Math.random()<.5;
+    const names=boy?['小松','小桥','小禾','小川','阿岩']:['小棠','小满','小禾','小汐','阿枝'];
+    const used=new Set((m.children||[]).map(ch=>ch?.nickname));
+    const child={id:'kid_'+(eng.uid++),nickname:names.find(n=>!used.has(n))||'小新',gender:boy?'m':'f',age:5,birthYear:s.year-5,birthMonth:s.month,
+      lastAgedYear:s.year,householdOrigin:'家庭接回共同照护',householdParentIds:[],householdParentLabels:[],
+      householdCareIds:[m.male.id,m.female.id,row.person.id],householdCareStatus:'三位成年人共同照护'};
     window.FamilyGrowth.syncHousehold(m);
     (m.children ||= []).push(child);
     window.FamilyGrowth.syncHousehold(m);
-    if(didBirth)s.stats.births=(s.stats.births||0)+1;
-    if(adults(eng))eng.emit('toast',{type:pressured?'warn':'jade',text:pressured?'受压生育计划已结算，抚恤和子女记录已写进家庭档案。':didBirth?'多关系家庭迎来新成员，照护安排已写进家庭档案。':'共同照护计划已完成，可在家庭面板查看。'});
+    if(adults(eng))eng.emit('toast',{type:'jade',text:'共同照护计划已完成，可在家庭面板查看。'});
     eng.saveGame();
-    return {ok:true,msg:'已将孩子纳入家庭档案。',child};
+    return born||{ok:true,msg:'已将孩子纳入家庭档案。',child};
   }
   function sandboxFinishChild(eng,mid) {
     if(!eng.canUseSandboxTools())return {ok:false,msg:'立即完成只在沙盒工具可用。'};
+    migrateLegacyBirths(eng);
     const m=getMarriage(eng,mid);
-    if(!m?.familyChildPlan){
-      const secret=list(m).find(row=>window.SecretFamily.view(eng,row.id)?.items.some(r=>r.status==='pending'));
-      return secret?window.SecretFamily.sandboxFinish(eng,secret.id):{ok:false,msg:'先登记一项照护或秘密子女计划。'};
-    }
-    m.familyChildPlan.due=monthKey(eng.state);
-    return finishChildPlan(eng,m);
+    if(!m)return {ok:false,msg:'未找到可测试的家庭。'};
+    if(m.familyChildPlan){m.familyChildPlan.due=monthKey(eng.state);return finishChildPlan(eng,m);}
+    const q=allBirths(eng).filter(r=>homeForBirth(eng,r)===m).sort((a,b)=>a.dueDay-b.dueDay)[0];
+    if(q){q.dueDay=eng.state.day;return settleBirths(eng,m)[0]||{ok:false,msg:'没有可完成的计划。'};}
+    const secret=list(m).find(row=>window.SecretFamily.view(eng,row.id)?.items.some(r=>r.status==='pending'));
+    return secret?window.SecretFamily.sandboxFinish(eng,secret.id):{ok:false,msg:'先登记一项照护或秘密子女计划。'};
   }
-  function childPlanRemaining(eng,m) { return m?.familyChildPlan ? Math.max(0,m.familyChildPlan.due-monthKey(eng.state)):null; }
+  function childPlanRemaining(eng,m) {
+    if(!m)return null;
+    const care=m.familyChildPlan?Math.max(0,m.familyChildPlan.due-monthKey(eng.state)):null;
+    const births=allBirths(eng).filter(q=>homeForBirth(eng,q)===m).map(q=>Math.ceil(Math.max(0,q.dueDay-eng.state.day)/30));
+    return births.length?Math.min(...births,...(care==null?[]:[care])):care;
+  }
 
   // The management desk is private to the player. The marriage wall and public inbox still filter hidden rows.
   function deskCases(eng) {
@@ -1189,5 +1349,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

@@ -1770,22 +1770,33 @@
       }).join('');
     },
 
-    renderHouseholdChildren(m) {
+    pregnancyDaysLeft(info) {
+      return Number.isFinite(Number(info?.remaining))?Math.max(0,Math.ceil(Number(info.remaining))):0;
+    },
+
+    renderHouseholdChildren(m,pregnancySnapshot=null) {
       const e=window.GameEngine,h=window.HouseholdRelations;
       const visible=h.adults(e);
       const children=(m.children||[]).map((child,i)=>({child,key:String(child?.id||m.id+':child:'+i)})).filter(x=>x.child);
       const pregnancies=[m.male,m.female].map(p=>({person:p,info:window.FamilyLife.pregnancyInfo(e,p)})).filter(r=>r.info);
       const spousePlans=[m.male,m.female].filter(p=>p?.gender==='F')
         .map(person=>({person,plan:window.SpousePregnancy.status(e,m,person.id,{activeOnly:true})})).filter(x=>x.plan?.active);
-      const pending=visible?h.childPlanRemaining(e,m):null;
-      if(pending===null&&!children.length&&!pregnancies.length&&!spousePlans.length)return '';
-      const dueDays=[...pregnancies.map(x=>x.info.remaining),...spousePlans.map(x=>x.plan.remaining)];
+      const knownMothers=new Set([...pregnancies,...spousePlans].map(x=>x.person?.id));
+      const outsidePregnancies=(pregnancySnapshot?.get(m.id)||(pregnancySnapshot?[]:h.pregnanciesInHousehold(e,m)))
+        .filter(info=>info?.motherId&&!info.private&&!knownMothers.has(info.motherId)&&knownMothers.add(info.motherId));
+      const plan=visible?m.familyChildPlan:null;
+      const pending=plan?h.childPlanRemaining(e,m):null;
+      const pendingLabel=plan?.kind==='care'?'共同照护计划':plan?.kind==='pressure_birth'?'受压子女计划':'亲生子女计划';
+      const showPending=pending!==null&&Boolean(plan)&&(plan.kind==='care'||!outsidePregnancies.length);
+      if(!showPending&&!children.length&&!pregnancies.length&&!spousePlans.length&&!outsidePregnancies.length)return '';
+      const dueDays=[...pregnancies.map(x=>x.info),...spousePlans.map(x=>x.plan),...outsidePregnancies].map(info=>this.pregnancyDaysLeft(info));
       const nextDue=dueDays.length?Math.min(...dueDays):null;
       return `<details class="outside-child-panel">
-        <summary>家庭照护 · ${children.length} 位子女${nextDue!==null?' · 距预产期 '+nextDue+' 天':pending!==null?' · 有计划进行中':''}</summary>
-        ${pregnancies.map(({person,info})=>`<p>${this.escapeAttr(person.name)} · 距预产期 ${info.remaining} 天 · 父亲：未知</p>`).join('')}
-        ${spousePlans.map(({person,plan})=>`<p>${this.escapeAttr(person.name)} · ${plan.detached?'原怀孕计划继续':plan.pressured?'夫妻受压计划':'夫妻自愿计划'} · 距预产期 ${plan.remaining} 天</p>`).join('')}
-        ${pending!==null?`<p>进行中的${m.familyChildPlan.kind==='pressure_birth'?'强制生育计划':m.familyChildPlan.kind==='birth'?'亲生子女计划':'共同照护计划'} · 还需 ${pending} 个月${m.familyChildPlan.proposerName?' · 提出方：'+this.escapeAttr(m.familyChildPlan.proposerName):''}</p>`:''}
+        <summary>家庭照护 · ${children.length} 位子女${nextDue!==null?' · 距预产期 '+nextDue+' 天':showPending?' · 有计划进行中':''}</summary>
+        ${pregnancies.map(({person,info})=>`<p>${this.escapeAttr(person.name)} · 怀孕中 · 距预产期 ${this.pregnancyDaysLeft(info)} 天 · 父亲：未知</p>`).join('')}
+        ${spousePlans.map(({person,plan})=>`<p>${this.escapeAttr(person.name)} · 怀孕中 · ${plan.detached?'原怀孕计划继续':plan.pressured?'夫妻受压计划':'夫妻自愿计划'} · 距预产期 ${this.pregnancyDaysLeft(plan)} 天</p>`).join('')}
+        ${outsidePregnancies.map(info=>`<p class="household-pregnancy-line">${this.escapeAttr(info.motherName||'孕期当事人')} · 怀孕中 · 距预产期 ${this.pregnancyDaysLeft(info)} 天</p>`).join('')}
+        ${showPending?`<p>进行中的${pendingLabel} · 还需 ${pending} 个月${plan.proposerName?' · 提出方：'+this.escapeAttr(plan.proposerName):''}</p>`:''}
         ${children.length?`<ul class="family-child-list">${children.map(({child,key})=>`<li>
           <button type="button" class="btn-subtle family-child-link" data-household-child="${this.escapeAttr(key)}" data-household-child-mid="${this.escapeAttr(m.id)}">
             <strong>${this.escapeAttr(child.nickname||'未取乳名')}</strong>
@@ -2152,14 +2163,19 @@
         :'夫妻知道了这段关系。先分别确认三人的意愿，再决定是否公开、结束这段关系或离婚。';
       const verdict=yes=>yes===true?'明确愿意':yes===false?'不同意':'尚未确认';
       const child=h.childPlanOptions(e,m,row), proposedBirth=h.pressureBirthStatus(e,m,row), support=h.pressureSupportStatus(e,m,row);
+      const spouseBadge=(person,role)=>`<span class="outside-avatar" data-outside-spouse="${role}" style="cursor:default">
+        <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar'})}</span>
+        <span class="outside-name" title="${this.escapeAttr(person.name)}">${this.escapeAttr(person.name)}</span>
+        <span class="outside-owner">${role==='lead'?'夫妻 · 发起方':'夫妻 · 配偶'}</span>
+      </span>`;
       const canReview=row.state==='discovered'||row.state==='open'&&row.pendingNewPartner;
       const openBlock=canReview?h.openReason(e,m,row):'';
       const paidOpen=h.pressureOpenStatus(e,m,row);
       this.openModal(`
         <h2 class="section-heading">家庭关系协商 · ${h.states[row.state]}</h2>
         <div class="household-strip outside-modal-strip">
-          <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(lead,{mode:'avatar'})}</span>
-          <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(partner,{mode:'avatar'})}</span>
+          ${spouseBadge(lead,'lead')}
+          ${spouseBadge(partner,'partner')}
           ${this.renderOutsidePortraits({ ...m,outsideRelations:[row] })}
         </div>
         <p class="encounter-speech">${row.pendingNewPartner?'这段关系沿用原状态，并不表示新配偶已同意。':line}</p>
@@ -2202,12 +2218,19 @@
             <button type="button" class="choice-option is-danger-choice" id="pressureBirthButton" ${proposedBirth.reason?'disabled aria-describedby="pressureBirthReason"':''}>支付 ¥${proposedBirth.cost.toLocaleString()} 抚恤金并登记</button>
           </section>`:''}
           ${row.state==='open'?`<section class="family-child-controls">
-            <h3 id="outsideChildTitle" tabindex="-1">自愿子女计划</h3>
+            <h3 id="outsideChildTitle" tabindex="-1">子女计划与共同照护</h3>
             ${child.pair?`<p class="item-desc" id="outsideParentRoles">母亲：${this.escapeAttr(child.pair.mother.name)} · 父亲：${this.escapeAttr(child.pair.father.name)}</p>`:''}
-            <p class="item-desc" id="outsidePlanProposer">提出方：${this.escapeAttr(navigation.fromThird?row.person.name:lead.name)}。登记需三方自愿，不会改变各自的关系身份。</p>
-            ${child.birthReason?`<p class="item-desc" id="outsideChildReason">${this.escapeAttr(child.birthReason)}</p>`:''}
-            <button type="button" class="choice-option" data-outside-child="birth" ${child.birthReason?'disabled aria-describedby="outsideChildReason"':''}>登记亲生子女计划（9 个月）</button>
-            <button type="button" class="choice-option" data-outside-child="care" ${child.careReason?'disabled aria-describedby="outsideChildReason"':''}>共同照护已有孩子（下月）</button>
+            <p class="item-desc" id="outsidePlanProposer">提出方：${this.escapeAttr(navigation.fromThird?row.person.name:lead.name)}。免费与付费计划分开登记，不改变各自的关系身份。</p>
+            ${child.activeBirth?`<p class="county-plan" id="outsideActivePregnancy">${this.escapeAttr(child.activeBirth.motherName||'孕期当事人')} · 怀孕中 · 距预产期 ${this.pregnancyDaysLeft(child.activeBirth)} 天</p>`:''}
+            <div class="spouse-pregnancy-actions">
+              <button type="button" class="choice-option" data-outside-child="birth" ${child.birthReason?'disabled aria-describedby="outsideChildReason"':''}>登记亲生子女计划（9 个月）</button>
+              ${Number.isFinite(child.paidBirthCost)?`<button type="button" class="choice-option is-danger-choice" data-outside-child="paid_birth" ${child.paidBirthReason?'disabled aria-describedby="outsidePaidChildReason"':''}>付费登记受压计划 · ¥${child.paidBirthCost.toLocaleString()}</button>`:''}
+            </div>
+            ${child.birthReason?`<p class="item-desc" id="outsideChildReason"><strong>免费登记：</strong>${this.escapeAttr(child.birthReason)}</p>`:''}
+            ${child.paidBirthReason?`<p class="item-desc" id="outsidePaidChildReason"><strong>付费登记：</strong>${this.escapeAttr(child.paidBirthReason)}</p>`:''}
+            ${Number.isFinite(child.paidBirthCost)?'<p class="item-desc">付费登记单独记作受压方案，不改变第三者或配偶的同意状态。</p>':''}
+            <button type="button" class="choice-option" data-outside-child="care" ${child.careReason?'disabled aria-describedby="outsideCareReason"':''}>共同照护已有孩子（下月）</button>
+            ${child.careReason?`<p class="item-desc" id="outsideCareReason"><strong>共同照护：</strong>${this.escapeAttr(child.careReason)}</p>`:''}
           </section>`:''}
           ${row.state==='open'?`<section class="family-child-controls">
             <h3>三人活动</h3>
@@ -2232,7 +2255,7 @@
       if(childFeedback){
         const result=document.getElementById('outsideChildResult');
         result?.focus({preventScroll:true});
-        if(canReview||navigation.focusOpen)result?.scrollIntoView({block:'nearest'});
+        if(canReview||navigation.focusOpen||navigation.focusPlanResult)result?.scrollIntoView({block:'nearest'});
       }
       document.getElementById('outsideAskOpen')?.addEventListener('click',()=>{
         const select=document.getElementById('outsideOpenParty'),role=select.value;
@@ -2256,9 +2279,10 @@
         else this.toast(r.msg,'warn');
       });
       document.querySelectorAll('[data-outside-child]').forEach(btn=>btn.addEventListener('click',()=>{
+        btn.disabled=true;
         const r=h.planChild(e,mid,id,btn.dataset.outsideChild,{proposerId});
-        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);}
-        else this.toast(r.msg,'warn');
+        if(r.ok)this.renderAll();
+        this.openOutsideCase(mid,id,r.msg,selectedActivity,{...navigation,focusPlanResult:true});
       }));
       const activitySelect=document.getElementById('familyActivityChoice');
       if(activitySelect){
@@ -2302,6 +2326,7 @@
     renderMarriagesAndRep() {
       const pane = document.getElementById('pane-marriages');
       const s = window.GameEngine.state;
+      const pregnancySnapshot=window.HouseholdRelations.pregnancyHouseholdSnapshot(window.GameEngine);
       const r = s.reputation;
 
       const career = window.GameEngine.getCareerStatsSummary ? window.GameEngine.getCareerStatsSummary() : null;
@@ -2543,7 +2568,7 @@
                     })()}</p>
                     ${this.renderOpenInvite(m)}
                     ${this.renderHouseholdPrivateCases(m)}
-                    ${this.renderHouseholdChildren(m)}
+                    ${this.renderHouseholdChildren(m,pregnancySnapshot)}
                     ${(() => {
                       const pendSec = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(m) : [];
                       const firstRole = pendSec.length > 0 && m.male && pendSec[0].memberId === m.male.id ? 'male' : 'female';
@@ -3363,6 +3388,7 @@
       }
 
       if (subTab === 'married') {
+        const pregnancySnapshot=window.HouseholdRelations.pregnancyHouseholdSnapshot(window.GameEngine);
         pane.innerHTML = `
           ${subTabBarHtml}
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 10px;">
@@ -3389,7 +3415,7 @@
                   ${m.lastLedgerCare ? `<p class="item-desc">${this.escapeAttr(m.lastLedgerCare)}</p>` : ''}
                   ${this.renderOpenInvite(m)}
                     ${this.renderHouseholdPrivateCases(m)}
-                  ${this.renderHouseholdChildren(m)}
+                  ${this.renderHouseholdChildren(m,pregnancySnapshot)}
                 </div>
               </div>
             </div>
@@ -3845,6 +3871,8 @@
         }
       }
       const spousePregnancy=window.SpousePregnancy.status(window.GameEngine,marriedRec,ch.id);
+      const householdPregnancy=ch.gender==='F'&&!pregnancy&&!spousePregnancy?.active?
+        (window.HouseholdRelations.pregnanciesForPerson?.(window.GameEngine,ch.id)||[]).find(info=>info.motherId===ch.id):null;
       const privateHistory=window.PrivateHistory;
       const showPrivateHistory=window.CountyChronicle.data(s).adults&&privateHistory.adult(ch);
       const privateAgreements = window.CountyChronicle.data(s).adults
@@ -3874,7 +3902,7 @@
       if (ch.preferIntl) tags.push('🌍 偏好跨国恋');
       if (ch.isOverseasEdu) tags.push(`🎓 海归留学（${ch.overseasEduRegion || '海外'}）`);
       if (ch.orientation === 'same_sex') tags.push('同性取向');
-      if(pregnancy)tags.push(`待产 · 剩 ${pregnancy.remaining} 天`);
+      if(pregnancy||spousePregnancy?.active||householdPregnancy)tags.push('怀孕中');
       if (ch.isForeign) {
         tags.push(`🌍 ${ch.nationality || '国际友人'} · ${ch.ethnicityTag || '外籍'}`);
       }
@@ -3997,19 +4025,20 @@
           ${secretChildren.map(r=>r.status==='pending'?`<p>秘密计划 · 还需 ${window.SecretFamily.remaining(window.GameEngine,r)} 个月</p>`:
             `<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.child.id)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,r.child))}</button>`).join('')}
         </details>`:''}
-        ${pregnancy?`<p class="county-plan" id="profilePregnancy">孕期 · 距预产期 ${pregnancy.remaining} 天（第 ${pregnancy.year} 年 ${pregnancy.month} 月 ${pregnancy.day} 日） · 父亲：未知</p>`:''}
+        ${pregnancy?`<p class="county-plan" id="profilePregnancy">怀孕中 · 距预产期 ${pregnancy.remaining} 天（第 ${pregnancy.year} 年 ${pregnancy.month} 月 ${pregnancy.day} 日） · 父亲：未知</p>`:''}
+        ${householdPregnancy?`<p class="county-plan" id="profileHouseholdPregnancy">怀孕中 · 距预产期 ${this.pregnancyDaysLeft(householdPregnancy)} 天${householdPregnancy.private?' · 私密记录':''}</p>`:''}
         ${spousePregnancy?`<details class="profile-info-fold county-plan spouse-pregnancy-fold" id="profileSpousePregnancy" ${opts.keepSpousePregnancy||opts.spousePregnancyFeedback?'open':''}>
           <summary>
             <span>夫妻怀孕计划</span>
-            <span class="spouse-pregnancy-state">${spousePregnancy.active?`距预产期 ${spousePregnancy.remaining} 天`:spousePregnancy.reason&&spousePregnancy.paidReason?'暂不可登记':'未登记'}</span>
+            <span class="spouse-pregnancy-state">${spousePregnancy.active?`怀孕中 · 距预产期 ${spousePregnancy.remaining} 天`:spousePregnancy.reason&&spousePregnancy.paidReason?'暂不可登记':'未登记'}</span>
           </summary>
           <div class="family-child-controls spouse-pregnancy-panel">
             ${spousePregnancy.active?`
-              <p class="item-desc" id="profileSpousePregnancyDue">${spousePregnancy.pressured?'受压计划 · ':''}${spousePregnancy.detached?(spousePregnancy.detachedReason==='divorce'?'离婚后继续 · ':'原计划继续 · '):''}距预产期 ${spousePregnancy.remaining} 天（第 ${spousePregnancy.due.year} 年 ${spousePregnancy.due.month} 月 ${spousePregnancy.due.day} 日）</p>
+              <p class="item-desc" id="profileSpousePregnancyDue">怀孕中 · ${spousePregnancy.pressured?'受压计划 · ':''}${spousePregnancy.detached?(spousePregnancy.detachedReason==='divorce'?'离婚后继续 · ':'原计划继续 · '):''}距预产期 ${spousePregnancy.remaining} 天（第 ${spousePregnancy.due.year} 年 ${spousePregnancy.due.month} 月 ${spousePregnancy.due.day} 日）</p>
               ${spousePregnancy.detached?`<p class="item-desc">亲生父母：${this.escapeAttr(spousePregnancy.mother?.name||'未登记')}、${this.escapeAttr(spousePregnancy.father?.name||'未登记')}</p>`:''}
               <p class="item-desc">已登记，不能撤销或重复登记。</p>`: `
               <p class="item-desc">免费计划须双方同意。付费登记受压计划，不改写意愿。两种计划登记后都锁定预产期，在 270 天后结算；不能撤销，离婚不改变预产期。</p>
-              ${spousePregnancy.reason?`<p class="item-desc" id="profileSpousePregnancyReason">${this.escapeAttr(spousePregnancy.reason)}</p>`:''}
+              ${spousePregnancy.reason?`<p class="item-desc" id="profileSpousePregnancyReason">${this.escapeAttr(spousePregnancy.reason)}</p>`:spousePregnancy.willingnessHint?`<p class="item-desc">${this.escapeAttr(spousePregnancy.willingnessHint)}</p>`:''}
               <div class="spouse-pregnancy-actions">
                 <button type="button" class="choice-option" data-spouse-pregnancy-act="free" ${spousePregnancy.reason?'disabled aria-describedby="profileSpousePregnancyReason"':''}>免费征询并登记</button>
                 <button type="button" class="choice-option" data-spouse-pregnancy-act="paid" ${spousePregnancy.paidReason?'disabled aria-describedby="profileSpousePregnancyFunds"':''}>付费登记受压计划 · ¥${spousePregnancy.fee.toLocaleString()}</button>

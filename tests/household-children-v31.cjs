@@ -10,7 +10,7 @@ const assert=require('node:assert/strict');
    const e=GameEngine,c=CountyChronicle,h=HouseholdRelations;
    if(!e.enterSandbox('fresh').ok)throw Error('sandbox');
    c.setAdults(e,true);c.sandboxStory(e,'family');
-   const s=e.state,m=s.marriages[0],original=m.children[0];
+   const s=e.state,m=s.marriages[0],original=m.children[0];m.female.isUnmarriedPregnant=false;
    const same=h.inviteOpen(e,m.id,'female','F',{fixture:'all'});
    if(!same.ok||h.birthAvailable(m,same.row)||h.planChild(e,m.id,same.row.id,'birth').ok)throw Error('same-sex biological gate');
    if(!h.planChild(e,m.id,same.row.id,'care').ok||h.childPlanRemaining(e,m)!==1)throw Error('shared care plan');
