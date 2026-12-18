@@ -27,22 +27,29 @@
     const unknown=ledger?Boolean(person.profileChildUnknown):Boolean(person.hasKids&&!legacy&&!current.some(x=>x.own||x.care));
     return {base,ids,unknown};
   }
+  function allLinks(eng,person){
+    return [...(eng.state.marriages||[]).flatMap(m=>links(m,person.id)),
+      ...window.SecretFamily.publicLinks(eng,person.id),...window.FamilyLife.premaritalLinks(eng,person.id),
+      ...window.ChildCustody.forCaregiver(eng,person.id).filter(({child})=>!(child.householdParentIds||[]).includes(person.id))
+        .map(({key,child})=>({key,child,own:false,care:true,legacyIncluded:false}))];
+  }
   function profileChildren(eng,person){
-    const current=(eng.state.marriages||[]).flatMap(m=>links(m,person.id));
-    current.push(...window.SecretFamily.publicLinks(eng,person.id));
+    const current=allLinks(eng,person);
     const {base,ids,unknown}=countData(person,current);
     const partners=new Set(current.filter(x=>x.care&&!ids.has(x.key)).map(x=>x.key));
     return {count:base+ids.size+(unknown?1:0),atLeast:unknown,care:partners.size};
   }
+  function syncCount(person,current){
+    const {base,ids,unknown}=countData(person,current);
+    person.profileChildBase=base;
+    person.profileChildUnknown=unknown;
+    person.profileChildIds=[...ids];
+    person.childrenCount=base+ids.size+(unknown?1:0);
+    person.hasKids=person.childrenCount>0;
+  }
+  function syncPerson(eng,person){syncCount(person,allLinks(eng,person));}
   function syncHousehold(m){
-    for(const person of adultsOf(m)){
-      const {base,ids,unknown}=countData(person,links(m,person.id));
-      person.profileChildBase=base;
-      person.profileChildUnknown=unknown;
-      person.profileChildIds=[...ids];
-      person.childrenCount=base+ids.size+(unknown?1:0);
-      person.hasKids=person.childrenCount>0;
-    }
+    for(const person of adultsOf(m))syncCount(person,links(m,person.id));
   }
 
   const stages=[
@@ -73,10 +80,14 @@
     const done=Boolean(stage&&child?.growthHistory?.some(r=>r.stage===stage.key));
     return {stage,done};
   }
-  function choosePrivate(eng,key,viewer,choiceKey){
-    const row=window.FamilyLife.view(eng,key,viewer);
-    if(!row?.secretRef||!window.SecretFamily.forPerson(eng,viewer).some(r=>r.child?.id===key))
-      return {ok:false,msg:'这件私密成长事项不可查看。'};
+  function chooseFromProfile(eng,key,viewer,choiceKey){
+    const row=window.FamilyLife.view(eng,key,viewer||null);
+    if(!row)return {ok:false,msg:'这件成长事项不可查看。'};
+    const privateLink=Boolean(row.secretRef&&window.SecretFamily.forPerson(eng,viewer).some(r=>r.child?.id===key));
+    const m=(eng.state.marriages||[]).find(x=>x.id===row.familyId&&!eng.isMarriageArchived(x));
+    const familyRow=m&&list(eng,m).find(x=>x.key===key);
+    if(familyRow&&!privateLink)return choose(eng,m.id,key,familyRow.stage?.key,choiceKey);
+    if(!viewer)return {ok:false,msg:'请从家庭面板或人物资料打开成长事项。'};
     const {stage,done}=education(eng,row.child);
     const a=!done&&stage?.choices.find(x=>x.key===choiceKey);
     if(!a)return {ok:false,msg:'这个成长事项已完成，或已进入下一阶段。'};
@@ -87,7 +98,7 @@
     child.growthScores={well:clamp(integer(scores.well??50)+a.well),learn:clamp(integer(scores.learn??50)+a.learn)};
     child.growthHistory=[...(child.growthHistory||[]),{stage:stage.key,title:stage.title,choice:a.label,date:eng.getDateString()}];
     eng.saveGame();
-    return {ok:true,msg:'已记录成长选择，不改变公开家庭资料。'};
+    return {ok:true,msg:privateLink?'已记录成长选择，不改变公开家庭资料。':`已记录「${a.label}」。`};
   }
   function list(eng,m){
     if(!m||eng.isMarriageArchived(m))return [];
@@ -121,5 +132,5 @@
     eng.saveGame();
     return {ok:true,msg:`${child.nickname||'孩子'}：已安排「${a.label}」。`};
   }
-  window.FamilyGrowth={profileChildren,syncHousehold,list,cooldown,choose,education,choosePrivate};
+  window.FamilyGrowth={profileChildren,syncPerson,syncHousehold,list,cooldown,choose,education,chooseFromProfile,choosePrivate:chooseFromProfile};
 })();

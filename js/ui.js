@@ -1772,14 +1772,16 @@
     renderHouseholdChildren(m) {
       const e=window.GameEngine,h=window.HouseholdRelations;
       const visible=h.adults(e);
-      const children=(m.children||[]).filter(Boolean);
+      const children=(m.children||[]).map((child,i)=>({child,key:String(child?.id||m.id+':child:'+i)})).filter(x=>x.child);
+      const pregnancies=[m.male,m.female].map(p=>({person:p,info:window.FamilyLife.pregnancyInfo(e,p)})).filter(r=>r.info);
       const pending=visible?h.childPlanRemaining(e,m):null;
-      if(pending===null&&!children.length)return '';
+      if(pending===null&&!children.length&&!pregnancies.length)return '';
       return `<details class="outside-child-panel">
-        <summary>家庭照护 ${(m.children||[]).length} 位子女${pending!==null?' · 有计划进行中':''}</summary>
+        <summary>家庭照护 ${children.length} 位子女${pending!==null?' · 有计划进行中':''}${pregnancies.length?' · 待产':''}</summary>
+        ${pregnancies.map(({person,info})=>`<p>${this.escapeAttr(person.name)} · 距预产期 ${info.remaining} 天 · 父亲：未知</p>`).join('')}
         ${pending!==null?`<p>进行中的${m.familyChildPlan.kind==='pressure_birth'?'强制生育计划':m.familyChildPlan.kind==='birth'?'亲生子女计划':'共同照护计划'} · 还需 ${pending} 个月${m.familyChildPlan.proposerName?' · 提出方：'+this.escapeAttr(m.familyChildPlan.proposerName):''}</p>`:''}
-        ${children.map(child=>`<p><strong>${this.escapeAttr(child.nickname||'未取乳名')}</strong> · ${e.formatChildAge(e.getChildAgeMonths(child))} · ${visible&&child.householdOrigin?this.escapeAttr(child.householdOrigin):'在册子女'}
-          ${visible&&child.householdParentLabels?.length?' · 亲生父母：'+child.householdParentLabels.map(n=>this.escapeAttr(n)).join('、'):''}
+        ${children.map(({child,key})=>`<p><button type="button" class="btn-subtle btn-xs" data-household-child="${this.escapeAttr(key)}" data-household-child-mid="${this.escapeAttr(m.id)}">${this.escapeAttr(child.nickname||'未取乳名')}</button> · ${e.formatChildAge(e.getChildAgeMonths(child))} · ${visible&&child.householdOrigin?this.escapeAttr(child.householdOrigin):'在册子女'}
+          ${child.fatherUnknown?' · 母亲：'+this.escapeAttr(child.householdParentLabels?.[0]||'未登记')+' · 父亲：未知':visible&&child.householdParentLabels?.length?' · 亲生父母：'+child.householdParentLabels.map(n=>this.escapeAttr(n)).join('、'):''}
           ${visible&&child.householdCareStatus?' · '+this.escapeAttr(child.householdCareStatus):''}${visible&&child.householdBirthSupport?' · 抚恤金 ¥'+Number(child.householdBirthSupport).toLocaleString():''}</p>`).join('')}
         ${children.length?`<button type="button" class="btn-subtle btn-xs" data-family-growth="${this.escapeAttr(m.id)}">查看家庭成长事件</button>`:''}
         <p>子女不占成人头像位置；照护安排不等同于法定监护登记。</p>
@@ -1791,18 +1793,21 @@
       if(!row){this.toast('这份子女档案目前不可查看。','warn');return;}
       const child=row.child,age=life.age(e,child),status=life.status(e,row);
       const secret=Boolean(row.secretRef&&window.SecretFamily.forPerson(e,viewerId).some(r=>r.child?.id===key));
-      const education=secret?g.education(e,child):null, adult=status.grown;
+      const education=!status.adult?g.education(e,child):null, adult=status.grown;
+      const home=(e.state.marriages||[]).find(m=>m.id===row.familyId&&!e.isMarriageArchived(m));
+      const wait=home&&!secret?g.cooldown(e,home):0;
       const rerender=result=>{
         if(result.ok)this.renderAll();
         this.openChildLife(key,viewerId,onBack,result.msg);
       };
       this.openModal(`
         <h2 class="section-heading">${this.escapeAttr(child.nickname||'子女档案')} · ${e.formatChildAge(age)}</h2>
-        <p class="item-desc">${secret?'秘密子女 · 独立不会自动曝光。':''}${row.parents.length?' 亲生父母：'+row.parents.map(p=>this.escapeAttr(p.name)).join('、'):''}</p>
+        <p class="item-desc">${secret?'秘密子女 · 独立不会自动曝光。':''}${child.fatherUnknown?'母亲：'+this.escapeAttr(row.parents[0]?.name||'未登记')+' · 父亲：未知':row.parents.length?' 亲生父母：'+row.parents.map(p=>this.escapeAttr(p.name)).join('、'):''}</p>
+        ${child.custodianName?`<p class="item-desc">跟随照护：${this.escapeAttr(child.custodianName)}（不改变亲生父母）</p>`:''}
         ${feedback?`<p class="county-plan" id="childLifeFeedback" role="status">${this.escapeAttr(feedback)}</p>`:''}
         ${education?.stage?`<section class="county-plan"><h3>${education.stage.title}</h3>
-          <p>${education.done?'已安排':this.escapeAttr(education.stage.intro)}</p>
-          ${education.done?'':education.stage.choices.map(a=>`<button type="button" class="btn-subtle" data-private-education="${a.key}" ${e.state.money<a.fee?'disabled':''}>${a.label} · ${a.fee?'¥'+a.fee:'免费'}</button>`).join('')}
+          <p>${education.done?'已安排':wait?`这个家庭 ${wait} 天后可处理下一件成长事项。`:this.escapeAttr(education.stage.intro)}</p>
+          ${education.done?'':education.stage.choices.map(a=>`<button type="button" class="btn-subtle" data-private-education="${a.key}" ${wait||e.state.money<a.fee?'disabled':''}>${a.label} · ${a.fee?'¥'+a.fee:'免费'}</button>`).join('')}
         </section>`:''}
         ${adult?`<p class="county-plan">已独立 · ${this.escapeAttr(life.personFor(e,adult).job)} · ${this.escapeAttr(life.personFor(e,adult).edu)}${adult.registered?'':` · 今天可在${this.escapeAttr(window.GAME_CONFIG.SCENES[life.currentScene(e,adult)]?.name||'街区')}偶遇`}</p>
           <button type="button" class="btn-subtle" id="childLifeProfile">查看成年人物详情</button>`:status.adult?`
@@ -1833,7 +1838,7 @@
         const panel=document.getElementById('childLifeAgeTest');if(panel)panel.open=true;
       });
       document.querySelectorAll('[data-private-education]').forEach(btn=>btn.addEventListener('click',()=>{
-        rerender(g.choosePrivate(e,key,viewerId,btn.dataset.privateEducation));
+        rerender(g.chooseFromProfile(e,key,viewerId,btn.dataset.privateEducation));
       }));
     },
 
@@ -1903,6 +1908,14 @@
 
     bindOutsideLinks(root) {
       root.querySelectorAll('[data-family-growth]').forEach(btn=>btn.addEventListener('click',()=>this.openFamilyGrowth(btn.dataset.familyGrowth)));
+      root.querySelectorAll('[data-household-child]').forEach(btn=>btn.addEventListener('click',()=>{
+        const e=window.GameEngine,m=e.state.marriages.find(x=>x.id===btn.dataset.householdChildMid),key=btn.dataset.householdChild;
+        const child=window.FamilyLife.view(e,key);
+        if(!m||!child)return;
+        const viewer=[m.male,m.female].find(p=>p?.id&&(child.parents.some(x=>x.id===p.id)||child.careIds.includes(p.id)));
+        // The family panel retains access for its household even if the parents are not both spouses.
+        this.openChildLife(key,viewer?.id||null);
+      }));
       root.querySelectorAll('[data-marriage-private-profile]').forEach(btn=>btn.addEventListener('click',()=>{
         const e=window.GameEngine,h=window.HouseholdRelations,mid=btn.dataset.marriagePrivateProfile,id=btn.dataset.privateRow;
         const m=e.state.marriages.find(x=>x.id===mid);
@@ -2257,6 +2270,10 @@
           if(r.ok)this.renderAll();
           this.openOutsideCase(mid,id,r.msg,selectedActivity,{...navigation,focusOpen:true});
           const next=document.getElementById('outsideOpenParty');if(next&&role)next.value=role;
+          return;
+        }
+        if(btn.dataset.outsideAct==='divorce'&&window.ChildCustody.choices(e,m).length){
+          this.openAdviseDivorceModal(mid,{exposedRowId:id,onCancel:()=>this.openOutsideCase(mid,id,childFeedback,selectedActivity,navigation)});
           return;
         }
         const r=h.resolve(e,mid,id,btn.dataset.outsideAct);
@@ -3788,7 +3805,10 @@
       const childInfo=window.FamilyGrowth.profileChildren(window.GameEngine,ch);
       const secretChildren=window.SecretFamily.forPerson(window.GameEngine,ch.id);
       const parentLinks=window.FamilyLife.parents(window.GameEngine,ch.id,opts.privateFamilyViewer);
-      const grownChildren=window.FamilyLife.forParent(window.GameEngine,ch.id).filter(r=>window.FamilyLife.status(window.GameEngine,r).adult);
+      const wards=window.ChildCustody.forCaregiver(window.GameEngine,ch.id);
+      const wardKeys=new Set(wards.map(row=>row.key));
+      const listedChildren=window.FamilyLife.forParent(window.GameEngine,ch.id).filter(row=>!wardKeys.has(row.key));
+      const pregnancy=window.FamilyLife.pregnancyInfo(window.GameEngine,ch);
       const isRegisteredMember = s.members.some(m => m.id === ch.id);
       const isMarried = Boolean(opts.isMarried);
       const isDating = Boolean(opts.isDating);
@@ -3834,7 +3854,7 @@
       if (ch.preferIntl) tags.push('🌍 偏好跨国恋');
       if (ch.isOverseasEdu) tags.push(`🎓 海归留学（${ch.overseasEduRegion || '海外'}）`);
       if (ch.orientation === 'same_sex') tags.push('同性取向');
-      if (ch.isUnmarriedPregnant) tags.push('未婚先孕准妈妈');
+      if(pregnancy)tags.push(`待产 · 剩 ${pregnancy.remaining} 天`);
       if (ch.isForeign) {
         tags.push(`🌍 ${ch.nationality || '国际友人'} · ${ch.ethnicityTag || '外籍'}`);
       }
@@ -3956,13 +3976,18 @@
           ${secretChildren.map(r=>r.status==='pending'?`<p>秘密计划 · 还需 ${window.SecretFamily.remaining(window.GameEngine,r)} 个月</p>`:
             `<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.child.id)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,r.child))}</button>`).join('')}
         </details>`:''}
-        ${grownChildren.length?`<details class="profile-info-fold county-plan"><summary>成年子女 · ${grownChildren.length} 位</summary>
-          ${grownChildren.map(r=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.key)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.FamilyLife.byKey(window.GameEngine,r.key)?'已独立':'成年安排'}</button>`).join('')}
+        ${pregnancy?`<p class="county-plan" id="profilePregnancy">孕期 · 距预产期 ${pregnancy.remaining} 天（第 ${pregnancy.year} 年 ${pregnancy.month} 月 ${pregnancy.day} 日） · 父亲：未知</p>`:''}
+        ${listedChildren.length?`<details class="profile-info-fold county-plan" id="profileChildList"><summary>子女档案 · ${listedChildren.length} 位</summary>
+          ${listedChildren.map(r=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.key)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.FamilyLife.byKey(window.GameEngine,r.key)?'已独立':window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,r.child))}</button>`).join('')}
+        </details>`:''}
+        ${wards.length?`<details class="profile-info-fold county-plan" id="profileCustody"><summary>跟随照护 · ${wards.length} 位</summary>
+          ${wards.map(({key,child})=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(key)}">${this.escapeAttr(child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,child))}</button>`).join('')}
         </details>`:''}
         ${parentLinks.length?`<section class="county-plan" id="profileParentLinks"><h3>亲生父母</h3>
           ${parentLinks.map(parent=>this.resolveLinkedProfile(parent.id,opts.privateFamilyViewer)?
             `<button type="button" class="btn-subtle btn-xs" data-profile-parent="${this.escapeAttr(parent.id)}">${this.escapeAttr(parent.name)}</button>`:
             `<span class="county-tag">${this.escapeAttr(parent.name)}</span>`).join(' ')}
+          ${window.FamilyLife.record(window.GameEngine,ch.id)?.fatherUnknown?'<span class="county-tag">父亲：未知</span>':''}
         </section>`:''}
         <section id="profileCurrentRelationships" class="profile-current-relations" aria-labelledby="profileCurrentTitle">
           <h3 id="profileCurrentTitle">当前关系${currentRelationships.length?' · '+currentRelationships.length+' 人':''}</h3>
@@ -4673,7 +4698,26 @@
       });
     },
 
-    openAdviseDivorceModal(marriageId) {
+    renderDivorceCustody(m) {
+      const e=window.GameEngine,rows=window.ChildCustody.choices(e,m);
+      if(!rows.length)return '';
+      return `<section class="family-child-controls county-plan" id="divorceCustody">
+        <h3>离婚后跟谁生活</h3>
+        <p class="item-desc">每位未独立的未成年子女都可分别安排。再婚时随指定照护方进入新家庭，亲生父母记录不变。</p>
+        ${rows.map(({key,child,defaultId})=>`<label class="family-activity-picker">
+          <span>${this.escapeAttr(child.nickname||'子女')} · ${e.formatChildAge(e.getChildAgeMonths(child))}</span>
+          <select data-custody-key="${this.escapeAttr(key)}">${[m.male,m.female].map(p=>`
+            <option value="${this.escapeAttr(p.id)}" ${p.id===defaultId?'selected':''}>跟随 ${this.escapeAttr(p.name)}</option>
+          `).join('')}</select>
+        </label>`).join('')}
+      </section>`;
+    },
+
+    readDivorceCustody() {
+      return Object.fromEntries([...document.querySelectorAll('#divorceCustody [data-custody-key]')].map(el=>[el.dataset.custodyKey,el.value]));
+    },
+
+    openAdviseDivorceModal(marriageId,{exposedRowId,onCancel,onConfirm}={}) {
       const m = window.GameEngine.state.marriages.find(x => x.id === marriageId);
       if (!m) return;
       const impactHint = m.satisfaction < 45
@@ -4687,17 +4731,19 @@
           劝离 <strong>${m.male.name} & ${m.female.name}</strong>（当前满意度 ${m.satisfaction}/100）后，两人将解除婚姻关系并<strong>双双重新回到单身会员库</strong>，婚史次数各自累加（可重新在牵线板配对）。
         </p>
         <p class="item-desc" style="margin-bottom:14px;color:var(--accent-red);">${impactHint}</p>
+        ${this.renderDivorceCustody(m)}
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button type="button" class="btn-subtle" id="btnCancelDivorce">取消</button>
           <button type="button" class="btn-primary" style="background:var(--accent-red);" id="btnConfirmDivorce">确认劝离</button>
         </div>
-      `);
-      document.getElementById('btnCancelDivorce').addEventListener('click', () => this.closeModal());
+      `, '', {locked:Boolean(onConfirm)});
+      document.getElementById('btnCancelDivorce').addEventListener('click', () => onCancel?onCancel():this.closeModal());
       document.getElementById('btnConfirmDivorce').addEventListener('click', () => {
-        const res = window.GameEngine.adviseDivorce(marriageId);
-        this.closeModal();
-        if (res.ok) window.AudioSys.play('warn');
-        this.toast(res.msg, res.ok ? 'gold' : 'warn');
+        const custody=this.readDivorceCustody();
+        const r=onConfirm?onConfirm(custody):window.GameEngine.adviseDivorce(marriageId,{exposedRowId,custody});
+        if(!r.ok){this.toast(r.msg||'无法执行离婚，请重新确认。','warn');return;}
+        this.closeModal();window.AudioSys.play('warn');
+        this.toast(r.msg||r.divorceMsg||r.note, 'gold');
         this.renderAll();
       });
     },
@@ -4913,7 +4959,13 @@
 
       document.querySelectorAll('#marEvChoices [data-midx]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const res = window.GameEngine.resolveMarriageEvent(marriage.id, event.id, Number(btn.dataset.midx));
+          const idx=Number(btn.dataset.midx);
+          if(choices[idx]?.triggerDivorce&&window.ChildCustody.choices(window.GameEngine,marriage).length){
+            this.openAdviseDivorceModal(marriage.id,{onCancel:()=>this.openMarriageEventModal(marriage,event),
+              onConfirm:custody=>window.GameEngine.resolveMarriageEvent(marriage.id,event.id,idx,{custody})});
+            return;
+          }
+          const res = window.GameEngine.resolveMarriageEvent(marriage.id, event.id, idx);
           if (!res.ok) {
             window.AudioSys.play('warn');
             this.toast(res.msg || '账面资金不足', 'warn');
@@ -5005,7 +5057,13 @@
 
       document.querySelectorAll('#secEruptChoices [data-sidx]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const res = window.GameEngine.resolveSecretEruption(marriage.id, secret.memberId, Number(btn.dataset.sidx));
+          const idx=Number(btn.dataset.sidx);
+          if(idx===2&&window.ChildCustody.choices(window.GameEngine,marriage).length){
+            this.openAdviseDivorceModal(marriage.id,{onCancel:()=>this.openSecretEruptionModal(marriage,secret,trait),
+              onConfirm:custody=>window.GameEngine.resolveSecretEruption(marriage.id,secret.memberId,idx,{custody})});
+            return;
+          }
+          const res = window.GameEngine.resolveSecretEruption(marriage.id, secret.memberId, idx);
           if (!res.ok) {
             window.AudioSys.play('warn');
             this.toast(res.msg || '账面资金不足', 'warn');
@@ -5019,7 +5077,7 @@
     },
 
     openDivorceReturnModal(marriage, refund, dating=null) {
-      const home=marriage.suddenReturn;
+      const home=marriage.suddenReturn,custody=this.renderDivorceCustody(marriage);
       this.openModal(`
         <h2 class="section-heading" style="color:var(--accent-warn);">${home?'突然返乡 · 跨国婚变':'离婚归来 · 口碑反噬'}</h2>
         <p class="encounter-speech">
@@ -5032,10 +5090,20 @@
           </div>
           <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(marriage.female, { mood: 'divorced' })}</div>
         </div>
-        <div style="display:flex;justify-content:flex-end;">
+        ${custody}
+        ${custody?'<p class="item-desc">已按默认照护人登记；如有调整，可在关闭前保存。</p>':''}
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+          ${custody?'<button type="button" class="btn-primary" id="btnSaveReturnedCustody">保存照护安排</button>':''}
           <button type="button" class="btn-primary" id="btnDivorceAck">叹气记下教训</button>
         </div>
       `);
+      document.getElementById('btnSaveReturnedCustody')?.addEventListener('click',()=>{
+        const e=window.GameEngine,c=window.ChildCustody,selection=this.readDivorceCustody();
+        const valid=c.validate(e,marriage,selection);
+        if(!valid.ok){this.toast(valid.msg,'warn');return;}
+        c.recordSplit(e,marriage,selection);
+        e.saveGame();this.closeModal();this.renderAll();this.toast('已保存子女照护安排。','jade');
+      });
       document.getElementById('btnDivorceAck').addEventListener('click', () => this.closeModal());
     },
 

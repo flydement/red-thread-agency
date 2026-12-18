@@ -503,8 +503,10 @@
             });
             const nextUid = getNextSaveUid(parsed);
             this.state = parsed;
-            window.FamilyLife.syncScenes(this);
             this.uid = nextUid;
+            window.FamilyLife.hydratePregnancies(this);
+            for(const m of parsed.marriages)window.ChildCustody.attach(this,m);
+            window.FamilyLife.syncScenes(this);
             this.backfillWeeklyDates();
             return { loaded: true, state: this.state };
           }
@@ -665,6 +667,7 @@
       ch.isFake = Boolean(ch.isFake);
       ch.isRareOccupation = Boolean(ch.isRareOccupation);
       ch.isUnmarriedPregnant = Boolean(ch.isUnmarriedPregnant && ch.gender === 'F' && ch.age >= 18);
+      window.FamilyLife.normalizePregnancy(ch,this.state?.day||1);
       ch.orientation = ch.orientation === 'same_sex' ? 'same_sex' : 'hetero';
       ch.charmTags = Array.isArray(ch.charmTags) ? ch.charmTags : [];
       if (ch.charmTags.length === 0) {
@@ -922,6 +925,7 @@
         exes: [],
         hasKids,
         isUnmarriedPregnant,
+        pregnancyDueDay:isUnmarriedPregnant?(this.state.day||1)+randInt(90,240):undefined,
         charmTags,
         useYoungPortrait,
         orientation,
@@ -1171,7 +1175,8 @@
       }
 
       // 每月结算（每30天）
-      if (s.dayOfMonth > 30) {
+      const newMonth=s.dayOfMonth>30;
+      if (newMonth) {
         s.dayOfMonth = 1;
         s.month++;
         if (s.month > 12) {
@@ -1180,8 +1185,9 @@
           s.year++;
           this.ageAllCharactersForNewYear(s.year);
         }
-        this.settleMonthly();
       }
+      window.FamilyLife.settlePregnancies(this);
+      if(newMonth)this.settleMonthly();
 
       this.rollWeather();
       this.refreshHeadline();
@@ -1679,6 +1685,7 @@
       const s = this.state;
       const secret=window.HouseholdRelations.prepareSecretSplit(this,marriage);
       window.HouseholdRelations.endMarriage(this,marriage);
+      window.ChildCustody.recordSplit(this,marriage);
       s.stats.divorces++;
       const refund = Math.round((Number(marriage.feeCollected) || 0) * 1.5);
       s.money -= refund;
@@ -2559,6 +2566,8 @@
       };
       window.HouseholdRelations.attachContinuations(marriage);
       this.state.marriages.unshift(marriage);
+      window.FamilyLife.attachPremaritalChildren(this,marriage);
+      window.ChildCustody.attach(this,marriage);
       this.state.members = this.state.members.filter(m => m.id !== male.id && m.id !== female.id);
       this.state.stats.totalDeals = (this.state.stats.totalDeals || 0) + 1;
       this.addEventLog('沙盒撮合', `快速撮合 ${male.name} 与 ${female.name} 结成家庭`, 'general');
@@ -2847,6 +2856,7 @@
           m.pendingAnniversary = yNow;
         }
       });
+      window.FamilyLife.settlePregnancies(this);
       window.SecretFamily.settle(this);
       for(const m of s.marriages||[])if(!this.isMarriageArchived(m))window.HouseholdRelations.finishChildPlan(this,m);
       window.FamilyLife.syncScenes(this);
@@ -3747,6 +3757,8 @@
       this.ensureMarriagePatience(marriageRecord);
       window.HouseholdRelations.attachContinuations(marriageRecord);
       this.state.marriages.unshift(marriageRecord);
+      window.FamilyLife.attachPremaritalChildren(this,marriageRecord);
+      window.ChildCustody.attach(this,marriageRecord);
       if (male.gender === female.gender) {
         this.unlockAchievement('match_bridge_rainbow', '彩虹红娘', '以尊重与专业促成同性伴侣喜结良缘');
       }
@@ -5782,6 +5794,8 @@
       this.ensureMarriagePatience(marriageRecord);
       window.HouseholdRelations.attachContinuations(marriageRecord);
       this.state.marriages.unshift(marriageRecord);
+      window.FamilyLife.attachPremaritalChildren(this,marriageRecord);
+      window.ChildCustody.attach(this,marriageRecord);
       this.changeReputation({ reliable: 4, success: 5, conscience: 4, prestige: 2 }, `${male.name}与${female.name}修成正果领证结婚`);
       this.addEventLog('喜结良缘', `${male.name}与${female.name}正式领证结婚！收谢媒红包 ¥${fee}${rebate ? ' + 返佣 ¥' + rebate : ''}。`, 'general');
       this.addHandbook('喜结良缘', `${male.name}与${female.name}正式领证成婚！收谢媒红包 ¥${fee}${rebate ? ' + 联盟返佣 ¥' + rebate : ''}。`);
@@ -5844,12 +5858,15 @@
       };
     }
 
-    adviseDivorce(marriageId, {exposedRowId} = {}) {
+    adviseDivorce(marriageId, {exposedRowId,custody} = {}) {
       const idx = this.state.marriages.findIndex(m => m.id === marriageId);
       if (idx === -1) return { ok: false, msg: '未找到该已婚家庭记录' };
       const m = this.state.marriages[idx];
+      const valid=window.ChildCustody.validate(this,m,custody);
+      if(!valid.ok)return valid;
       const secret=window.HouseholdRelations.prepareSecretSplit(this,m,exposedRowId);
       window.HouseholdRelations.endMarriage(this,m);
+      window.ChildCustody.recordSplit(this,m,custody);
       this.state.marriages.splice(idx, 1);
       this.state.stats.divorces = (this.state.stats.divorces || 0) + 1;
 
@@ -5933,7 +5950,7 @@
     }
 
     formatChildAge(months) {
-      if (months <= 0) return '刚满月';
+      if (months <= 0) return '新生儿';
       if (months < 12) return `${months}个月`;
       return `${Math.floor(months / 12)}岁`;
     }
@@ -5969,27 +5986,17 @@
       m.children = Array.isArray(m.children) ? m.children : [];
       if (m.children.length >= 4) return null;
 
-      const isPrePreg = Boolean(wife.isUnmarriedPregnant && m.children.length === 0);
-      if (!isPrePreg && (wife.age || 30) > 45) return null;
+      // A pregnancy registered before marriage follows its own due date.
+      if(wife.isUnmarriedPregnant||(wife.age||30)>45)return null;
 
       // 多胎冷却：距上一胎至少 13 个月
-      if (m.children.length > 0) {
-        const last = m.children[m.children.length - 1];
-        if (this.getChildAgeMonths(last) < 13) return null;
-      }
-
-      let shouldBirth = false;
-      if (isPrePreg) {
-        if ((m.monthsMarried || 0) >= 4) shouldBirth = true;
-        else if ((m.monthsMarried || 0) >= 2 && Math.random() < 0.65) shouldBirth = true;
-      } else {
-        if ((m.monthsMarried || 0) < 9) return null;
-        let p = wife.age <= 35 ? 0.14 : (wife.age <= 40 ? 0.07 : 0.03);
-        if ((m.satisfaction || 60) >= 70) p += 0.05;
-        else if ((m.satisfaction || 60) < 45) p *= 0.25;
-        p *= Math.max(0.25, 1 - 0.18 * m.children.length);
-        shouldBirth = Math.random() < p;
-      }
+      if (m.children.some(child=>this.getChildAgeMonths(child)<13))return null;
+      if ((m.monthsMarried || 0) < 9) return null;
+      let p = wife.age <= 35 ? 0.14 : (wife.age <= 40 ? 0.07 : 0.03);
+      if ((m.satisfaction || 60) >= 70) p += 0.05;
+      else if ((m.satisfaction || 60) < 45) p *= 0.25;
+      p *= Math.max(0.25, 1 - 0.18 * m.children.length);
+      const shouldBirth = Math.random() < p;
 
       if (!shouldBirth) return null;
 
@@ -6006,13 +6013,12 @@
         birthDay: this.state.dayOfMonth || 1,
         age: 0,
         lastAgedYear: this.state.year,
-        fromPreMarriage: isPrePreg,
+        fromPreMarriage: false,
         gifted: false
       };
       window.FamilyGrowth.syncHousehold(m);
       m.children.push(child);
       window.FamilyGrowth.syncHousehold(m);
-      if (isPrePreg) wife.isUnmarriedPregnant = false;
 
       this.state.stats.births = (this.state.stats.births || 0) + 1;
       const nth = m.children.length;
@@ -7170,7 +7176,7 @@
       return { marriage: m, secret: sec, trait: hObj };
     }
 
-    resolveSecretEruption(marriageId, memberId, choiceIdx = 0) {
+    resolveSecretEruption(marriageId, memberId, choiceIdx = 0, {custody} = {}) {
       const m = this.state.marriages.find(x => x.id === marriageId);
       if (!m) return { ok: false, msg: '未找到该婚姻记录' };
       if (this.isMarriageArchived(m)) return { ok: false, msg: '该家庭已归档封存，满意度已永久锁定' };
@@ -7201,19 +7207,26 @@
         return { ok: true, divorced: false, satisfaction: m.satisfaction, note: `暂时压下了争吵，但隐瞒多年的心结已造成裂痕（满意度 -18）。` };
       }
       // choiceIdx === 2: 体面分开 -> 走 adviseDivorce
+      const valid=window.ChildCustody.validate(this,m,custody);
+      if(!valid.ok)return valid;
       this.addEventLog('心结离婚', `${m.male.name} 与 ${m.female.name} 因婚前未解心事「${hObj.name}」体面分开`, 'affair');
       this.addHandbook('心结离婚', `婚前未解的「${hObj.name}」成了难以逾越的坎，你协助两人体面分开重回会员册。`);
-      const divRes = this.adviseDivorce(marriageId);
+      const divRes = this.adviseDivorce(marriageId,{custody});
+      if(!divRes.ok)return divRes;
       return { ok: true, divorced: true, satisfaction: 0, note: `心结难解，两人选择体面分开并已重新归入会员档案册。`, divorceMsg: divRes.msg || '' };
     }
 
-    resolveMarriageEvent(marriageId, eventId, choiceIdx) {
+    resolveMarriageEvent(marriageId, eventId, choiceIdx, {custody} = {}) {
       const m = this.state.marriages.find(x => x.id === marriageId);
       const occMarAll = (window.GAME_CONFIG.OCCUPATION_EVENTS || []).map(o => o.marriageEvent).filter(Boolean);
       const ev = (window.GAME_CONFIG.MARRIAGE_EVENTS || []).find(e => e.id === eventId)
         || occMarAll.find(e => e.id === eventId);
       if (!m || !ev || this.isMarriageArchived(m)) return { ok: false };
       const ch = ev.choices[choiceIdx] || ev.choices[0];
+      if(ch.triggerDivorce){
+        const valid=window.ChildCustody.validate(this,m,custody);
+        if(!valid.ok)return valid;
+      }
       if (ch.cost && this.state.money < ch.cost) {
         return { ok: false, msg: `账面资金不足 ¥${ch.cost}，请选择其他应对方式` };
       }
@@ -7246,7 +7259,8 @@
         }
         this.addEventLog('婚变劝离', `${m.male.name} 与 ${m.female.name} 因「${ev.title}」体面协议分开，重回会员册`, 'affair');
         this.addHandbook('婚后风波', `${m.male.name}与${m.female.name}因「${ev.title}」体面分开：${ch.note}`);
-        const divRes = this.adviseDivorce(marriageId);
+        const divRes = this.adviseDivorce(marriageId,{custody});
+        if(!divRes.ok)return divRes;
         return { ok: true, divorced: true, note: ch.note, satisfaction: 0, divorceMsg: divRes.msg || '' };
       }
 
@@ -8313,7 +8327,7 @@
             tone: 'gold',
             icon: '🤍',
             title: `${m.name}（${m.age}岁·${m.job || '会员'}）`,
-            reason: `准妈妈重点关照 · 耐心 ${Math.round(m.patience || 0)}`,
+            reason: `准妈妈重点关照 · 距预产期 ${window.FamilyLife.pregnancyInfo(this,m)?.remaining??0} 天`,
             targetKind: 'member',
             targetTab: 'dossiers',
             actionType: 'profile',

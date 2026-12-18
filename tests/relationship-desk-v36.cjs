@@ -6,8 +6,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
  try{
   for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
    const p=await b.newPage({viewport:{width,height},hasTouch:width<900});
-   const errs=[],dialogs=[];p.on('pageerror',e=>errs.push(e.message));
-   p.on('dialog',d=>{dialogs.push(d.message());return dialogs.length===1?d.dismiss():d.accept();});
+   const errs=[];p.on('pageerror',e=>errs.push(e.message));
    await p.goto(url,{waitUntil:'domcontentloaded'});
    await p.locator('[data-tab="manage"]').click();
    assert.equal(await p.locator('#manageTodoPage').isVisible(),true);
@@ -90,9 +89,11 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    assert.match(await p.locator('#officePlan').innerText(),/协议离婚/);
    assert.equal(await p.evaluate(({a})=>GameEngine.state.marriages.some(m=>m.id===a),f),true,'proposal must not apply automatically');
    await p.locator('#officeApply').click();
-   assert.match(dialogs[0],/确认执行/);
+   assert.equal(await p.locator('#divorceCustody select').count(),1);
+   await p.locator('#btnCancelDivorce').click();
    assert.equal(await p.evaluate(({a})=>GameEngine.state.marriages.some(m=>m.id===a),f),true,'cancelling a negotiated change still works');
    await p.locator('#officeApply').click();
+   await p.locator('#btnConfirmDivorce').click();
    const resolved=await p.evaluate(({a,xPerson,x,y,z,original})=>{
     const e=GameEngine,h=HouseholdRelations;
     const d=e.state.dating.find(d=>d.female.id===xPerson);

@@ -281,8 +281,13 @@
     document.getElementById('officeClose').addEventListener('click',()=>this.closeModal());
     document.querySelectorAll('[data-office-act]').forEach(btn=>btn.addEventListener('click',()=>{
       const action=btn.dataset.officeAct;
-      if(action==='apply'&&!confirm('确认执行已经协商好的关系变更？'))return;
       const selection={person:document.getElementById('officePerson')?.value,tone:document.getElementById('officeTone')?.value,peer:document.getElementById('officePeer')?.value,interaction:interaction.value};
+      if(action==='apply'&&plan?.kind==='split'&&window.ChildCustody.choices(eng,c.family).length){
+        this.openAdviseDivorceModal(c.family.id,{onCancel:()=>this.openRelationshipCase(id,feedback,selection),
+          onConfirm:custody=>h.deskAction(eng,id,action,{...selection,custody})});
+        return;
+      }
+      if(action==='apply'&&!confirm('确认执行已经协商好的关系变更？'))return;
       const result=h.deskAction(eng,id,action,selection);
       this.toast(result.msg,result.ok&&result.success!==false?'jade':'warn');
       if(result.removed){

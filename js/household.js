@@ -1153,9 +1153,11 @@
         return deskNote(eng,c,'已按三方同意登记为公开开放关系。');
       }
       if(d.plan.kind==='split'&&family&&row.state!=='hidden'&&!row.coerced&&firstDeskCandidate(eng,c)===row){
+        const valid=window.ChildCustody.validate(eng,family,opts.custody);
+        if(!valid.ok)return valid;
         family.deskAgreementId=row.id;
         d.plan=null;
-        const result=eng.adviseDivorce(family.id);
+        const result=eng.adviseDivorce(family.id,{custody:opts.custody});
         delete family.deskAgreementId;
         if(!result.ok)return result;
         keepDeskArchive(eng,c,'协议离婚后转入交往');

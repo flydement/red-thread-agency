@@ -18,7 +18,9 @@
   function sources(eng){
     const all=new Map();
     for(const row of archived(eng))if(row?.key&&row.child)all.set(row.key,row);
-    for(const m of eng.state.marriages||[])for(const row of householdSources(m))all.set(row.key,row);
+    const marriages=eng.state.marriages||[];
+    for(const m of [...marriages.filter(m=>eng.isMarriageArchived(m)),...marriages.filter(m=>!eng.isMarriageArchived(m))])
+      for(const row of householdSources(m))all.set(row.key,row);
     for(const r of plans(eng)){
       if(r.status!=='born'||!r.child||!Array.isArray(r.parentIds))continue;
       if(r.exposed&&all.has(r.child.id))continue;
@@ -36,6 +38,111 @@
     const byId=new Map(archived(eng).map(row=>[row.key,row]));
     for(const row of householdSources(m))byId.set(row.key,row);
     if(byId.size)eng.state.childLifeArchive=[...byId.values()];
+  }
+  const pregnancyMax=270;
+  const canBePregnant=person=>person?.gender==='F'&&person.age>=18&&person.isUnmarriedPregnant===true;
+  function normalizePregnancy(person,day,remaining=120){
+    if(!canBePregnant(person))return null;
+    if(!Number.isSafeInteger(person.pregnancyDueDay)||person.pregnancyDueDay<1||person.pregnancyDueDay>day+pregnancyMax)
+      person.pregnancyDueDay=day+remaining;
+    return person.pregnancyDueDay;
+  }
+  function calendarAt(eng,day){
+    const s=eng.state, current=((s.year||1)-1)*360+((s.month||1)-1)*30+(s.dayOfMonth||1)-1;
+    const at=Math.max(0,current+day-s.day);
+    return {year:Math.floor(at/360)+1,month:Math.floor(at%360/30)+1,day:at%30+1};
+  }
+  function pregnancyInfo(eng,person){
+    if(!canBePregnant(person))return null;
+    const due=Number.isSafeInteger(person.pregnancyDueDay)?person.pregnancyDueDay:eng.state.day+120;
+    return {...calendarAt(eng,due),remaining:Math.max(0,due-eng.state.day)};
+  }
+  function roster(eng){
+    const s=eng.state,groups=new Map();
+    const add=person=>{
+      if(!person?.id)return;
+      if(!groups.has(person.id))groups.set(person.id,[]);
+      const list=groups.get(person.id);
+      if(!list.includes(person))list.push(person);
+    };
+    for(const m of s.marriages||[])if(!eng.isMarriageArchived(m)){add(m.male);add(m.female);}
+    for(const r of [...(s.dating||[]),...(s.friends||[])]){add(r.male);add(r.female);}
+    for(const p of s.members||[])add(p);
+    return groups;
+  }
+  function premaritalLinks(eng,id){
+    return archived(eng).filter(r=>r.child?.fatherUnknown&&r.parents?.some(p=>p.id===id))
+      .map(r=>({key:r.key,child:r.child,own:true,care:false,legacyIncluded:false}));
+  }
+  function attachPremaritalChildren(eng,m){
+    if(!m||eng.isMarriageArchived(m))return;
+    const ids=new Set([m.male?.id,m.female?.id].filter(Boolean));
+    const children=m.children ||= [];
+    const exists=new Set(children.map(c=>c.id));
+    const additions=archived(eng).filter(r=>r.child?.fatherUnknown&&!exists.has(r.child.id)&&
+      !r.child.custodianId&&r.child.familyLifeDecision!=='leave'&&eng.getChildAgeMonths(r.child)<216&&r.parents?.some(p=>ids.has(p.id)));
+    if(!additions.length)return;
+    window.FamilyGrowth.syncHousehold(m);
+    for(const r of additions){children.push(r.child);r.familyId=m.id;}
+    window.FamilyGrowth.syncHousehold(m);
+  }
+  function hydratePregnancies(eng){
+    const s=eng.state;
+    for(const people of roster(eng).values()){
+      const anchor=people.find(p=>canBePregnant(p)&&Number.isSafeInteger(p.pregnancyDueDay));
+      const mother=anchor||people.find(canBePregnant);
+      if(!mother)continue;
+      const due=normalizePregnancy(mother,s.day);
+      for(const p of people)if(canBePregnant(p))p.pregnancyDueDay=due;
+    }
+    for(const m of s.marriages||[]){
+      const mother=[m.male,m.female].find(p=>p?.gender==='F');
+      const older=(m.children||[]).filter(c=>c?.fromPreMarriage===true&&!Array.isArray(c.householdParentIds));
+      if(mother&&older.length){
+        window.FamilyGrowth.syncHousehold(m);
+        for(const child of older){
+          const id=key(m,child,m.children.indexOf(child));
+          if(!child.id)child.id=id;
+          Object.assign(child,{fatherUnknown:true,biologicalToHusband:false,householdParentIds:[mother.id],householdParentLabels:[mother.name]});
+          for(const p of [m.male,m.female])if(p&&p.id!==mother.id)
+            p.profileChildIds=(p.profileChildIds||[]).filter(k=>k!==child.id);
+        }
+        window.FamilyGrowth.syncHousehold(m);
+        rememberHousehold(eng,m);
+      }
+    }
+    for(const m of s.marriages||[])attachPremaritalChildren(eng,m);
+  }
+  function settlePregnancies(eng){
+    const s=eng.state;
+    const byMother=new Map();
+    for(const m of s.marriages||[])if(!eng.isMarriageArchived(m))
+      for(const p of [m.male,m.female])if(p?.gender==='F')byMother.set(p.id,m);
+    let born=0;
+    for(const people of roster(eng).values()){
+      const primary=people[0];
+      if(!canBePregnant(primary))continue;
+      const due=normalizePregnancy(primary,s.day);
+      if(due>s.day)continue;
+      const dob=calendarAt(eng,due),id='kid_'+(eng.uid++);
+      const names=['小满','豆豆','小禾','安安','柚子','小雨','念念','星星'];
+      const child={id,nickname:names[eng.uid%names.length],gender:Math.random()<.5?'f':'m',
+        birthYear:dob.year,birthMonth:dob.month,birthDay:dob.day,age:0,lastAgedYear:s.year,
+        fromPreMarriage:true,fatherUnknown:true,biologicalToHusband:false,householdParentIds:[primary.id],
+        householdParentLabels:[primary.name],gifted:false};
+      window.FamilyGrowth.syncPerson(eng,primary);
+      (s.childLifeArchive ||= []).push({key:id,child,parents:[{id:primary.id,name:primary.name}],careIds:[],familyId:''});
+      for(const p of people){
+        p.isUnmarriedPregnant=false;
+        delete p.pregnancyDueDay;
+        window.FamilyGrowth.syncPerson(eng,p);
+      }
+      attachPremaritalChildren(eng,byMother.get(primary.id));
+      s.stats.births=(s.stats.births||0)+1;
+      // Keep the birth entry in the mother's profile, not a town-wide announcement of paternity.
+      born++;
+    }
+    return born;
   }
   const age=(eng,child)=>eng.getChildAgeMonths(child);
   function overrideAge(eng,id,viewerId,value){
@@ -126,7 +233,7 @@
     Object.assign(person,{age:Math.floor(age(eng,row.child)/12),name:row.child.nickname||person.name,status:'single',familyLifeKey:id,
       source:'独立生活 · 街区偶遇',needsParentConfirm:false,marital:'未婚',marriageCount:0,hasKids:false,isUnmarriedPregnant:false});
     row.child.familyLifeDecision='leave';
-    const created={key:id,person,parents:row.parents,secretRef:row.secretRef||null,registered:false};
+    const created={key:id,person,parents:row.parents,fatherUnknown:row.child.fatherUnknown===true,secretRef:row.secretRef||null,registered:false};
     eng.state.independentChildren=[...registry(eng),created];
     syncScenes(eng);
     eng.saveGame();
@@ -138,7 +245,7 @@
   }
   function related(eng,a,b){
     if(!a||!b)return false;
-    const p=record(eng,a)?.parents||[],q=record(eng,b)?.parents||[];
+    const p=(record(eng,a)?.parents||[]).filter(x=>x?.id),q=(record(eng,b)?.parents||[]).filter(x=>x?.id);
     return p.some(x=>x.id===b)||q.some(x=>x.id===a)||p.some(x=>q.some(y=>x.id===y.id));
   }
   function forParent(eng,id,privateOnly=false){
@@ -146,5 +253,5 @@
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }
   const status=(eng,row)=>row?{grown:byKey(eng,row.key),adult:age(eng,row.child)>=216,staying:row.child.familyLifeDecision==='stay'}:null;
-  window.FamilyLife={related,record,byKey,parents,personFor,status,forParent,view,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
+  window.FamilyLife={pregnancyInfo,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
 })();
