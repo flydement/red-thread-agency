@@ -557,7 +557,7 @@
   }
   const monthKey=s=>(s.year||1)*12+(s.month||1);
   function birthPair(m,row) {
-    const people=[m[row.lead],row.person];
+    const people=[m?.[row?.lead],row?.person].filter(isAdult);
     const mother=people.find(ch=>ch.gender==='F'),father=people.find(ch=>ch.gender==='M');
     return mother&&father&&mother.age<=46&&father.age<=65 ? {mother,father} : null;
   }
@@ -613,19 +613,22 @@
       reason='本家现有子女已达游戏上限四位。';
     }
     const pair=reason?null:birthPair(m,row);
-    const birthReason=reason||(pair?'':m[row.lead].gender===row.person.gender?
+    const birthReason=reason||(pair?[m.male,m.female,row.person].some(person=>person.childPlanPreference===false)?
+      '有人尚未同意生子计划，不能登记。':'':m[row.lead].gender===row.person.gender?
       '发起方和第三者是同性组合，可登记共同照护。':
       '不符合游戏内亲生计划的年龄条件（母方不超过 46 岁、父方不超过 65 岁），可登记共同照护。');
     return {pair,birthReason,careReason:reason};
   }
-  function planChild(eng,mid,rid,kind) {
+  function planChild(eng,mid,rid,kind,{proposerId}={}) {
     if(!['birth','care'].includes(kind))return {ok:false,msg:'请选择亲生计划或共同照护已有孩子。'};
     const m=getMarriage(eng,mid),row=list(m).find(r=>r?.id===rid),eligibility=childPlanOptions(eng,m,row);
     const reason=kind==='birth'?eligibility.birthReason:eligibility.careReason;
     if(reason)return {ok:false,msg:reason};
     const pair=kind==='birth'?eligibility.pair:null;
+    const proposer=proposerId==null?m[row.lead]:[m[row.lead],row.person].find(person=>person.id===proposerId);
+    if(!proposer)return {ok:false,msg:'只有该关系的当事人可以提出子女计划。'};
     const careIds=[m.male.id,m.female.id,row.person.id];
-    m.familyChildPlan={kind,outsideId:row.id,due:monthKey(eng.state)+(kind==='birth'?9:1),careIds,
+    m.familyChildPlan={kind,outsideId:row.id,proposerId:proposer.id,proposerName:proposer.name,due:monthKey(eng.state)+(kind==='birth'?9:1),careIds,
       parentIds:pair?[pair.mother.id,pair.father.id]:[],
       parentLabels:pair?[pair.mother.name,pair.father.name]:[]};
     eng.saveGame();
@@ -683,7 +686,8 @@
     delete m.familyChildPlan;
     const row=list(m).find(r=>r?.id===q.outsideId),pressured=q.kind==='pressure_birth';
     const eligible=pressured?row&&getVisible(eng,m).includes(row):
-      row?.state==='open'&&canOpen(m,row)&&!list(m).some(x=>x?.state==='pressured');
+      row?.state==='open'&&canOpen(m,row)&&!list(m).some(x=>x?.state==='pressured')&&
+      (q.kind!=='birth'||![m.male,m.female,row.person].some(person=>person.childPlanPreference===false));
     if(!eligible||!valid(eng,m)||(m.children||[]).length>=4||!['birth','care','pressure_birth'].includes(q.kind))return {ok:false,msg:'照护计划的家庭条件已变化，本次不新增子女。'};
     const s=eng.state;
     const didBirth=q.kind==='birth'||pressured;

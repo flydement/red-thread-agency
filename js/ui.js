@@ -1777,7 +1777,7 @@
       if(pending===null&&!children.length)return '';
       return `<details class="outside-child-panel">
         <summary>家庭照护 ${(m.children||[]).length} 位子女${pending!==null?' · 有计划进行中':''}</summary>
-        ${pending!==null?`<p>进行中的${m.familyChildPlan.kind==='pressure_birth'?'强制生育计划':m.familyChildPlan.kind==='birth'?'亲生子女计划':'共同照护计划'} · 还需 ${pending} 个月</p>`:''}
+        ${pending!==null?`<p>进行中的${m.familyChildPlan.kind==='pressure_birth'?'强制生育计划':m.familyChildPlan.kind==='birth'?'亲生子女计划':'共同照护计划'} · 还需 ${pending} 个月${m.familyChildPlan.proposerName?' · 提出方：'+this.escapeAttr(m.familyChildPlan.proposerName):''}</p>`:''}
         ${children.map(child=>`<p><strong>${this.escapeAttr(child.nickname||'未取乳名')}</strong> · ${e.formatChildAge(e.getChildAgeMonths(child))} · ${visible&&child.householdOrigin?this.escapeAttr(child.householdOrigin):'在册子女'}
           ${visible&&child.householdParentLabels?.length?' · 亲生父母：'+child.householdParentLabels.map(n=>this.escapeAttr(n)).join('、'):''}
           ${visible&&child.householdCareStatus?' · '+this.escapeAttr(child.householdCareStatus):''}${visible&&child.householdBirthSupport?' · 抚恤金 ¥'+Number(child.householdBirthSupport).toLocaleString():''}</p>`).join('')}
@@ -2017,11 +2017,12 @@
       document.getElementById('outsideInviteForce').addEventListener('click',()=>submit(true));
     },
 
-    openOutsideCase(mid,id,childFeedback='',selectedActivity='outing') {
+    openOutsideCase(mid,id,childFeedback='',selectedActivity='outing',navigation={}) {
       const e=window.GameEngine,h=window.HouseholdRelations,m=e.state.marriages.find(p=>p.id===mid);
       const row=h.getVisible(e,m).find(x=>x.id===id);
       if(!row){this.toast('这件家庭事项已结束，或尚未公开。','warn');return;}
       const lead=m[row.lead],partner=m[row.lead==='male'?'female':'male'];
+      const proposerId=navigation.fromThird?row.person.id:lead.id;
       const line=row.state==='open'?'三方都同意这一安排，可以继续，也可以撤回同意并结束关系。'
         :row.state==='pressured'?'有人为了住房、经济或家庭压力留下。这不是自愿开放，继续维持会降低信任，并可能走向离婚。'
         :'夫妻知道了这段关系。先分别确认三人的意愿，再决定是否公开、结束这段关系或离婚。';
@@ -2059,7 +2060,9 @@
             <button type="button" class="choice-option is-danger-choice" id="pressureBirthButton" ${proposedBirth.reason?'disabled aria-describedby="pressureBirthReason"':''}>支付 ¥${proposedBirth.cost.toLocaleString()} 抚恤金并登记</button>
           </section>`:''}
           ${row.state==='open'?`<section class="family-child-controls">
-            <h3 id="outsideChildTitle">子女计划</h3>
+            <h3 id="outsideChildTitle" tabindex="-1">自愿子女计划</h3>
+            ${child.pair?`<p class="item-desc" id="outsideParentRoles">母亲：${this.escapeAttr(child.pair.mother.name)} · 父亲：${this.escapeAttr(child.pair.father.name)}</p>`:''}
+            <p class="item-desc" id="outsidePlanProposer">提出方：${this.escapeAttr(navigation.fromThird?row.person.name:lead.name)}。登记需三方自愿，不会改变各自的关系身份。</p>
             ${child.birthReason?`<p class="item-desc" id="outsideChildReason">${this.escapeAttr(child.birthReason)}</p>`:''}
             <button type="button" class="choice-option" data-outside-child="birth" ${child.birthReason?'disabled aria-describedby="outsideChildReason"':''}>登记亲生子女计划（9 个月）</button>
             <button type="button" class="choice-option" data-outside-child="care" ${child.careReason?'disabled aria-describedby="outsideChildReason"':''}>共同照护已有孩子（下月）</button>
@@ -2078,25 +2081,26 @@
           <button type="button" class="choice-option" data-outside-act="end">结束第三方关系，保留夫妻关系</button>
           <button type="button" class="choice-option is-danger-choice" data-outside-act="divorce">尊重分开决定，办理离婚</button>
           <button type="button" class="btn-subtle" id="outsideCaseProfile">查看第三方资料</button>
-          <button type="button" class="btn-subtle" id="outsideCaseClose">先不决定</button>
+          <button type="button" class="btn-subtle" id="outsideCaseClose">${navigation.onBack?'返回资料':'先不决定'}</button>
         </div>`);
       document.getElementById('outsideNewPartner')?.addEventListener('click',()=>this.openRelationshipCase(id));
-      document.getElementById('outsideCaseClose').addEventListener('click',()=>this.closeModal());
+      document.getElementById('outsideCaseClose').addEventListener('click',()=>navigation.onBack?navigation.onBack():this.closeModal());
+      if(navigation.focusPlan&&!childFeedback)document.getElementById('outsideChildTitle')?.focus();
       document.getElementById('outsideCaseProfile').addEventListener('click',()=>this.openCharacterProfileModal(row.person,{outsideStyle:{mid,rowId:row.id}}));
       if(childFeedback)document.getElementById('outsideChildResult')?.focus({preventScroll:true});
       document.getElementById('familySupportButton')?.addEventListener('click',()=>{
         const r=h.payPressureSupport(e,mid,id);
-        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg);}
+        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);}
         else this.toast(r.msg,'warn');
       });
       document.getElementById('pressureBirthButton')?.addEventListener('click',()=>{
         const r=h.planPressureBirth(e,mid,id);
-        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg);}
+        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);}
         else this.toast(r.msg,'warn');
       });
       document.querySelectorAll('[data-outside-child]').forEach(btn=>btn.addEventListener('click',()=>{
-        const r=h.planChild(e,mid,id,btn.dataset.outsideChild);
-        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg);}
+        const r=h.planChild(e,mid,id,btn.dataset.outsideChild,{proposerId});
+        if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);}
         else this.toast(r.msg,'warn');
       }));
       const activitySelect=document.getElementById('familyActivityChoice');
@@ -2114,7 +2118,7 @@
         btn.addEventListener('click',()=>{
           const key=activitySelect.value,r=h.runFamilyActivity(e,mid,id,key);
           this.toast(r.msg,r.ok?'jade':'warn');
-          if(r.ok){this.renderAll();this.openOutsideCase(mid,id,'',key);document.getElementById('familyActivityChoice')?.focus();}
+          if(r.ok){this.renderAll();this.openOutsideCase(mid,id,'',key,navigation);document.getElementById('familyActivityChoice')?.focus();}
           else updateActivity();
         });
         updateActivity();
@@ -3685,6 +3689,8 @@
       const currentStyling = portrait.normalizeStyling(ch);
       const stylingOptions = portrait.getStylingChoices(ch);
       const canStyleOutside=Boolean(opts.outsideStyle&&window.HouseholdRelations.portraitTarget(window.GameEngine,opts.outsideStyle)?.id===ch.id);
+      const selfPlanCase=canStyleOutside?window.HouseholdRelations.profileOutsideCases(window.GameEngine,ch.id)
+        .find(c=>c.id===opts.outsideStyle.rowId&&c.row.person.id===ch.id&&c.family&&c.row.state==='open'&&!c.row.pendingNewPartner):null;
       const canStyle = isRegisteredMember || Boolean(marriedRec || datingRec || friendRec) || canStyleOutside;
       const personalityChoices=Object.entries(cfg.MAIN_TRAITS||{}).filter(([,trait])=>!trait.adultOnly||ch.age>=18);
       const renderWardrobeInput = (key, label) => `
@@ -3777,6 +3783,7 @@
           ${childInfo.care?`<span id="profileChildCareCount">另共同照护 ${childInfo.care} 位</span>`:''}
           ${childInfo.atLeast?'<span class="item-desc">旧档案只有「有子女」，未登记确切人数。</span>':''}
           ${marriedRec?.children?.length&&!window.GameEngine.isMarriageArchived(marriedRec)?'<button type="button" class="btn-subtle btn-xs" id="profileFamilyGrowth">家庭成长</button>':''}
+          ${selfPlanCase?'<button type="button" class="btn-subtle" id="profileOwnChildPlan">提出自愿子女计划</button>':''}
         </section>
 
         <section id="profileCurrentRelationships" class="profile-current-relations" aria-labelledby="profileCurrentTitle">
@@ -4076,6 +4083,12 @@
         this.openCharacterProfileModal(ch,opts);
         document.getElementById('profileFamilyGrowth')?.focus();
       }));
+      document.getElementById('profileOwnChildPlan')?.addEventListener('click',()=>{
+        this.openOutsideCase(selfPlanCase.family.id,selfPlanCase.id,'','outing',{fromThird:true,focusPlan:true,onBack:()=>{
+          this.openCharacterProfileModal(ch,opts);
+          document.getElementById('profileOwnChildPlan')?.focus();
+        }});
+      });
       const jumpAttributes=()=>{
         const editor=document.getElementById('profileAttributeEditor');
         if(editor){editor.open=true;editor.focus();}

@@ -3312,11 +3312,24 @@ input[type="checkbox"] {
 .county-day-mark[data-kind="claim"] { color:#854d15; }
 @media(max-width:950px){ .county-week-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media(max-width:520px){
- .county-week-grid { grid-template-columns:1fr; }
- .county-week-grid li { display:grid;grid-template-columns:minmax(94px,auto) 1fr; gap:3px 8px; }
- .county-week-grid strong { grid-row:1 / span 4;align-self:start; }
- .county-day-mark,.county-day-empty { grid-column:2;margin:0; }
+ .county-week-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:6px; }
+ .county-week-grid li {padding:6px 8px}
+ .county-week-grid li.county-week-today {grid-column:1/-1}
+ .county-week-grid strong {font-size:12px}
+ .county-day-mark,.county-day-empty {margin-top:2px}
 }
+@media(max-width:600px){
+ .relationship-controls button,.relationship-filters select,.relationship-filters input,
+ .relationship-peer select,#officeInteraction,#profileOwnChildPlan,.family-child-controls button {
+   min-height:44px;max-width:100%;
+ }
+ .relationship-controls .relationship-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+ .relationship-actions > button {min-width:0;white-space:normal;overflow-wrap:anywhere}
+ #officeInteraction {display:block;width:100%;font:inherit}
+ .family-child-controls .choice-option {width:100%;white-space:normal}
+ .profile-children-summary > button {min-height:44px;white-space:normal}
+}
+
 .manage-subtabs { flex-wrap:wrap; }
 /* 声望标题可以折行，展开按钮不能参与压缩。 */
 .rep-five-head { display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:center; gap:8px; }
