@@ -396,6 +396,7 @@
             parsed.pausedOrders = Boolean(parsed.pausedOrders);
             parsed.marriages.forEach((m) => {
               window.HouseholdRelations.normalizeMarriage(m);
+              if(!this.isMarriageArchived(m))window.HouseholdRelations.attachContinuations(m);
               if (!m.revisitHistory) m.revisitHistory = [];
               if (!m.revisitBoosts) m.revisitBoosts = {};
               if (m.lastRevisit === undefined) m.lastRevisit = null;
@@ -2553,6 +2554,7 @@
           .filter(p => p && p.hiddenTrait && p.hiddenTrait !== 'none' && !p.unlockedHidden)
           .map(p => ({ memberId: p.id, name: p.name, traitId: p.hiddenTrait, erupted: false }))
       };
+      window.HouseholdRelations.attachContinuations(marriage);
       this.state.marriages.unshift(marriage);
       this.state.members = this.state.members.filter(m => m.id !== male.id && m.id !== female.id);
       this.state.stats.totalDeals = (this.state.stats.totalDeals || 0) + 1;
@@ -3700,6 +3702,7 @@
       };
 
       this.ensureMarriagePatience(marriageRecord);
+      window.HouseholdRelations.attachContinuations(marriageRecord);
       this.state.marriages.unshift(marriageRecord);
       if (male.gender === female.gender) {
         this.unlockAchievement('match_bridge_rainbow', '彩虹红娘', '以尊重与专业促成同性伴侣喜结良缘');
@@ -5709,6 +5712,7 @@
       };
 
       this.ensureMarriagePatience(marriageRecord);
+      window.HouseholdRelations.attachContinuations(marriageRecord);
       this.state.marriages.unshift(marriageRecord);
       this.changeReputation({ reliable: 4, success: 5, conscience: 4, prestige: 2 }, `${male.name}与${female.name}修成正果领证结婚`);
       this.addEventLog('喜结良缘', `${male.name}与${female.name}正式领证结婚！收谢媒红包 ¥${fee}${rebate ? ' + 返佣 ¥' + rebate : ''}。`, 'general');

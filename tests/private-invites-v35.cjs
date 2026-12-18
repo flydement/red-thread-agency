@@ -196,6 +196,7 @@ const saveKey='red_thread_agency_save_v1';
   },force);
   assert.deepEqual(forced,{cost:force.cash-800,coerced:true,orientation:'hetero',consent:false,visible:0});
   await q.locator('[data-private-portrait]').click();
+  await q.locator('#profileJumpAttributes').click();
   await q.locator('#profileTargetTrait').selectOption('flirtatious');
   await q.locator('[data-use-prop="prop_trait_coach"]').click();
   const storedForce=await q.evaluate(k=>JSON.parse(localStorage.getItem(k)).marriages[0].outsideRelations[0],saveKey);

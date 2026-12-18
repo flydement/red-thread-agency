@@ -8,7 +8,7 @@
     split:'协议离婚，第一位符合条件的第三方转为交往',
     dating:'双方自愿转为正式交往'
   };
-  const caseState=(c,h)=>!c.family?'离婚后保留 · '+h.deskStatus(c):h.deskStatus(c);
+  const caseState=(c,h)=>!c.family?'离婚后保留 · '+h.deskStatus(c):h.deskStatus(c)+(c.row.pendingNewPartner&&c.row.state!=='hidden'?' · 新配偶待确认':'');
   const pair=c=>`<div class="relationship-pair">
     ${ui.renderRelationshipPerson(c.owner,'发起方',{id:c.id,role:'owner'})}
     <span class="relationship-arrow" aria-hidden="true">↔</span>
@@ -136,14 +136,14 @@
     if(!c){this.toast('这段关系已结束或不可见。','warn');return;}
     const {row,partner}=c,third=row.person, peers=h.deskPeers(eng,c);
     const support=h.pressureSupportStatus(eng,c.family,row);
-    const voluntary=h.voluntaryStatus(eng,c);
+    const voluntary=h.voluntaryStatus(eng,c),pause=h.remainingPause(eng,c);
     const plan=row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state?row.desk.plan:null;
     this.openModal(`
       <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
       ${pair(c)}
       <p class="county-plan"><strong>${safe(third.name)}是${safe(c.owner.name)}的第三者</strong> · ${safe(caseState(c,h))}</p>
-      ${c.family&&row.state==='open'?'<button type="button" class="btn-subtle" id="officeFamilyOptions">子女计划与三人活动</button>':''}
-      ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':'已知情，可分别询问。'}</p>`:''}
+      ${c.family&&row.state==='open'&&!row.pendingNewPartner?'<button type="button" class="btn-subtle" id="officeFamilyOptions">子女计划与三人活动</button>':''}
+      ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':row.pendingNewPartner?'再婚保留关系，当前配偶未确认。':'已知情，可分别询问。'}</p>`:''}
       <p class="item-desc">单独谈话不限次数、不消耗机会；同一人每天只增加一次熟悉度。劝退、摊牌等行动另计，本时段剩余 ${Math.max(0,eng.state.talkPoints||0)} 次机会。</p>
       ${feedback?`<p class="county-plan" id="officeFeedback" role="status">${safe(feedback)}</p>`:''}
       <section class="relationship-controls">
@@ -166,8 +166,16 @@
         <button type="button" class="btn-subtle" id="officePressureSupport" ${support.reason?'disabled':''}>支付 ¥${support.cost} 维系费</button>
       </section>`:''}
       <section class="relationship-controls">
+        <h3>更多互动</h3>
+        ${pause?`<p class="item-desc">冷静期还剩 ${pause} 天，暂不推进关系。</p>`:''}
+        <label>选择事项<select id="officeInteraction">${Object.entries(h.extraInteractions).map(([id,option])=>`<option value="${id}">${safe(option.label)}</option>`).join('')}</select></label>
+        <p class="item-desc" id="officeInteractionHint" aria-live="polite"></p>
+        ${menu('发起这项互动','extra','officeExtra')}
+      </section>
+      <section class="relationship-controls">
         <h3>关系走向</h3>
         <div class="relationship-actions">
+          ${row.pendingNewPartner&&row.state!=='hidden'?menu('征询新配偶','new_partner','officeNewPartner'):''}
           ${menu('劝其放弃','exit','officeExit')}
           ${row.state==='hidden'?menu('劝其摊牌','disclose','officeDisclose'):''}
           ${row.state!=='hidden'&&row.state!=='open'?menu('争取转正','proposal','officeProposal'):''}
@@ -184,10 +192,19 @@
       </section>
       ${h.deskNotes(c).length?`<details class="sb-section"><summary>最近谈话纪要</summary><ul class="relationship-notes">${h.deskNotes(c).map(x=>`<li>${safe(x.date)} · ${safe(x.text)}</li>`).join('')}</ul></details>`:''}
       <button type="button" class="btn-primary" id="officeClose">返回台账</button>`);
-    for(const [id,value] of [['officePerson',selection.person],['officeTone',selection.tone],['officePeer',selection.peer]]){
+    for(const [id,value] of [['officePerson',selection.person],['officeTone',selection.tone],['officePeer',selection.peer],['officeInteraction',selection.interaction]]){
       const el=document.getElementById(id);
       if(el&&[...el.options].some(o=>o.value===value))el.value=value;
     }
+    const interaction=document.getElementById('officeInteraction'),extra=document.getElementById('officeExtra');
+    const paintExtra=()=>{
+      const reason=h.interactionReason(eng,c,interaction.value);
+      document.getElementById('officeInteractionHint').textContent=h.extraInteractions[interaction.value].desc+
+        (reason?' '+reason:' 需 1 次谈话机会。');
+      extra.disabled=Boolean(reason);
+    };
+    interaction.addEventListener('change',paintExtra);
+    paintExtra();
     document.getElementById('officePressureSupport')?.addEventListener('click',()=>{
       const r=h.payPressureSupport(eng,c.family.id,id);
       if(r.ok){this.renderAll();this.openRelationshipCase(id,r.msg,selection);}
@@ -199,7 +216,7 @@
     document.querySelectorAll('[data-office-act]').forEach(btn=>btn.addEventListener('click',()=>{
       const action=btn.dataset.officeAct;
       if(action==='apply'&&!confirm('确认执行已经协商好的关系变更？'))return;
-      const selection={person:document.getElementById('officePerson')?.value,tone:document.getElementById('officeTone')?.value,peer:document.getElementById('officePeer')?.value};
+      const selection={person:document.getElementById('officePerson')?.value,tone:document.getElementById('officeTone')?.value,peer:document.getElementById('officePeer')?.value,interaction:interaction.value};
       const result=h.deskAction(eng,id,action,selection);
       this.toast(result.msg,result.ok&&result.success!==false?'jade':'warn');
       if(result.removed){

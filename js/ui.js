@@ -1764,7 +1764,7 @@
           <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(row.person,{mode:'avatar'})}</span>
           <span class="outside-name">${this.escapeAttr(row.person.name)}</span>
           <span class="outside-owner">${this.escapeAttr(owner)}的第三者</span>
-          <span class="outside-badge">${row.state==='open'?'自愿开放':row.state==='pressured'?'受压维持':'待协商'}</span>
+          <span class="outside-badge">${row.pendingNewPartner?'原'+(row.state==='open'?'开放':row.state==='pressured'?'受压':'待协商')+' · 新配偶待确认':row.state==='open'?'自愿开放':row.state==='pressured'?'受压维持':'待协商'}</span>
         </button>`;
       }).join('');
     },
@@ -1828,17 +1828,20 @@
 
     renderHouseholdPrivateCases(m) {
       const h=window.HouseholdRelations,e=window.GameEngine;
-      const rows=h.getHidden(e,m), visible=h.getVisible(e,m).length;
-      if(!rows.length&&!visible)return '';
+      if(!h.adults(e)||e.isMarriageArchived(m))return '';
+      const hidden=h.getHidden(e,m), visible=h.getVisible(e,m).length;
+      const waiting=h.carryOverCandidates(m);
+      if(!hidden.length&&!visible&&!waiting.length)return '';
       const mid=this.escapeAttr(m.id);
+      const rows=[...hidden.map(row=>({row,lead:row.lead,waiting:false})),...waiting.map(item=>({...item,waiting:true}))];
       return `<details class="marriage-private-cases" data-marriage-private="${mid}">
-        <summary>第三者 · ${rows.length+visible} 段${rows.length?`（未曝光 ${rows.length} 段）`:''}</summary>
-        <p class="item-desc">仅事务所可见；查看不会曝光，也不会通知配偶。${visible?'已曝光的关系可点家庭头像查看。':''}</p>
-        ${rows.map(row=>`<button type="button" class="relationship-person relationship-profile-link marriage-private-person"
+        <summary>第三者 · ${hidden.length+visible} 段${hidden.length?`（未曝光 ${hidden.length} 段）`:''}${waiting.length?' · 候补 '+waiting.length+' 段':''}</summary>
+        <p class="item-desc">仅事务所可见；查看不会曝光，也不会通知配偶。${visible?'已公开的关系可点家庭头像查看。':''}${waiting.length?'家庭最多 3 段在场关系，候补保留原状态，空出名额后自动补入。':''}</p>
+        ${rows.map(({row,lead,waiting})=>`<button type="button" class="relationship-person relationship-profile-link marriage-private-person"
           data-marriage-private-profile="${mid}" data-private-row="${this.escapeAttr(row.id)}">
           <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(row.person,{mode:'avatar',decorative:true})}</span>
           <span class="relationship-identity"><strong>${this.escapeAttr(row.person.name)}</strong>
-            <span class="item-desc">${this.escapeAttr(m[row.lead].name)}的第三者 · 未曝光${row.coerced?' · 受压':''}</span></span>
+            <span class="item-desc">${this.escapeAttr(m[lead].name)}的第三者 · ${waiting?'候补保留 · '+this.escapeAttr(h.states[row.state]):'未曝光'}${row.coerced&&row.state==='hidden'?' · 受压':''}</span></span>
         </button>`).join('')}
       </details>`;
     },
@@ -1848,7 +1851,7 @@
       root.querySelectorAll('[data-marriage-private-profile]').forEach(btn=>btn.addEventListener('click',()=>{
         const e=window.GameEngine,h=window.HouseholdRelations,mid=btn.dataset.marriagePrivateProfile,id=btn.dataset.privateRow;
         const m=e.state.marriages.find(x=>x.id===mid);
-        const row=h.getHidden(e,m).find(x=>x.id===id);
+        const row=h.getHidden(e,m).find(x=>x.id===id)||h.carryOverCandidates(m).find(x=>x.row.id===id)?.row;
         if(!row)return this.toast('这段未曝光关系已不在私下名单中。','warn');
         this.openCharacterProfileModal(row.person,{outsideStyle:{desk:true,rowId:id},profileBackLabel:'返回婚后页面',
           onProfileBack:()=>{
@@ -2022,7 +2025,7 @@
       const line=row.state==='open'?'三方都同意这一安排，可以继续，也可以撤回同意并结束关系。'
         :row.state==='pressured'?'有人为了住房、经济或家庭压力留下。这不是自愿开放，继续维持会降低信任，并可能走向离婚。'
         :'夫妻知道了这段关系。先分别确认三人的意愿，再决定是否公开、结束这段关系或离婚。';
-      const verdict=yes=>yes?'明确愿意':'不同意';
+      const verdict=yes=>yes===true?'明确愿意':yes===false?'不同意':'尚未确认';
       const child=h.childPlanOptions(e,m,row), proposedBirth=h.pressureBirthStatus(e,m,row), support=h.pressureSupportStatus(e,m,row);
       this.openModal(`
         <h2 class="section-heading">家庭关系协商 · ${h.states[row.state]}</h2>
@@ -2031,8 +2034,9 @@
           <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(partner,{mode:'avatar'})}</span>
           ${this.renderOutsidePortraits({ ...m,outsideRelations:[row] })}
         </div>
-        <p class="encounter-speech">${line}</p>
-        <p class="county-plan"><strong>${this.escapeAttr(row.person.name)}是${this.escapeAttr(lead.name)}的第三者</strong> · ${row.publicInvite?'经公开邀请加入':'发现后才显示'}</p>
+        <p class="encounter-speech">${row.pendingNewPartner?'这段关系沿用原状态，并不表示新配偶已同意。':line}</p>
+        <p class="county-plan"><strong>${this.escapeAttr(row.person.name)}是${this.escapeAttr(lead.name)}的第三者</strong> · ${row.carriedIntoMarriage?'再婚前保留':row.publicInvite?'经公开邀请加入':'发现后才显示'}</p>
+        ${row.pendingNewPartner?'<button class="btn-subtle" type="button" id="outsideNewPartner">去台账征询新配偶</button>':''}
         <ul class="outside-votes">
           <li>${this.escapeAttr(lead.name)}：${verdict(row.consent?.lead)}</li>
           <li>${this.escapeAttr(partner.name)}：${verdict(row.consent?.partner)}</li>
@@ -2076,6 +2080,7 @@
           <button type="button" class="btn-subtle" id="outsideCaseProfile">查看第三方资料</button>
           <button type="button" class="btn-subtle" id="outsideCaseClose">先不决定</button>
         </div>`);
+      document.getElementById('outsideNewPartner')?.addEventListener('click',()=>this.openRelationshipCase(id));
       document.getElementById('outsideCaseClose').addEventListener('click',()=>this.closeModal());
       document.getElementById('outsideCaseProfile').addEventListener('click',()=>this.openCharacterProfileModal(row.person,{outsideStyle:{mid,rowId:row.id}}));
       if(childFeedback)document.getElementById('outsideChildResult')?.focus({preventScroll:true});
@@ -3964,7 +3969,8 @@
           const traitEntries = personalityChoices;
           const ajieDisc = window.GameEngine.hasStaff && window.GameEngine.hasStaff('outreach_ajie');
           return `
-            <section id="profileAttributeEditor" tabindex="-1" class="profile-attribute-editor">
+            <details id="profileAttributeEditor" tabindex="-1" class="profile-attribute-editor">
+              <summary>修改属性</summary>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                 <p class="item-title" style="margin:0;">${canStyleOutside?'修改属性 · 性格、外观、家境与生活':'🎁 道具改造（外观 / 属性 / 家境 / 生活 · 直接扣费使用）'}</p>
                 <span class="item-desc" style="margin:0;">当前现金：<strong>¥${(s.money || 0).toLocaleString()}</strong> · 有库存优先扣库存</span>
@@ -4026,7 +4032,7 @@
                   <button type="button" class="btn-primary" id="btnProfileChangeEdu" style="white-space:nowrap;">🎓 付费更改学历</button>
                 </div>
               </div>
-            </section>
+            </details>
           `;
         })() : ''}
 
@@ -4070,7 +4076,10 @@
         this.openCharacterProfileModal(ch,opts);
         document.getElementById('profileFamilyGrowth')?.focus();
       }));
-      const jumpAttributes=()=>document.getElementById('profileAttributeEditor')?.focus();
+      const jumpAttributes=()=>{
+        const editor=document.getElementById('profileAttributeEditor');
+        if(editor){editor.open=true;editor.focus();}
+      };
       document.getElementById('profileJumpAttributes')?.addEventListener('click',jumpAttributes);
       if(opts.keepAttributeEditor)jumpAttributes();
       document.getElementById('profileSecretInvite')?.addEventListener('click',()=>this.openSecretInvite(marriedRec.id,marriedRole));
@@ -4269,7 +4278,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
           this.toast(res.msg, 'gold');
           this.renderAll();
-          reopenProfile({ lastJobReaction: res.partnerReaction || null,keepAttributeEditor:canStyleOutside });
+          reopenProfile({ lastJobReaction: res.partnerReaction || null,keepAttributeEditor:document.getElementById('profileAttributeEditor')?.open });
         });
       }
 
@@ -4316,7 +4325,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(isNeg ? 'warn' : 'match');
           this.toast(res.msg, isNeg ? 'warn' : 'gold');
           this.renderAll();
-          reopenProfile({ lastJobReaction: res.partnerReaction || null,keepAttributeEditor:canStyleOutside });
+          reopenProfile({ lastJobReaction: res.partnerReaction || null,keepAttributeEditor:document.getElementById('profileAttributeEditor')?.open });
         });
       });
 
@@ -4338,7 +4347,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
           this.toast(res.msg, 'gold');
           this.renderAll();
-          reopenProfile({keepAttributeEditor:canStyleOutside});
+          reopenProfile({keepAttributeEditor:document.getElementById('profileAttributeEditor')?.open});
         });
       }
     },
