@@ -10,11 +10,39 @@
   };
   const caseState=(c,h)=>!c.family?'离婚后保留 · '+h.deskStatus(c):h.deskStatus(c);
   const pair=c=>`<div class="relationship-pair">
-    ${ui.renderRelationshipPerson(c.owner,'发起方')}
+    ${ui.renderRelationshipPerson(c.owner,'发起方',{id:c.id,role:'owner'})}
     <span class="relationship-arrow" aria-hidden="true">↔</span>
-    ${ui.renderRelationshipPerson(c.row.person,'第三者')}
+    ${ui.renderRelationshipPerson(c.row.person,'第三者',{id:c.id,role:'third'})}
   </div>`;
   const menu=(name,action,id)=>`<button type="button" class="btn-subtle" data-office-act="${action}" ${id?'id="'+id+'"':''}>${name}</button>`;
+
+  function bindProfiles(root, fromCase, feedback=''){
+    root.querySelectorAll('[data-office-profile]').forEach(btn=>btn.addEventListener('click',()=>{
+      const eng=window.GameEngine,h=window.HouseholdRelations,id=btn.dataset.officeProfile,role=btn.dataset.officeRole;
+      const c=h.deskCases(eng).find(x=>x.id===id);
+      if(!c)return ui.toast('这段关系已结束或不可见。','warn');
+      const third=role==='third';
+      const person=third?c.row.person:c.owner;
+      let opts={};
+      if(third){
+        opts={outsideStyle:{desk:true,rowId:id}};
+      }else if(c.family){
+        opts={isMarried:true,marriageId:c.family.id,role:c.row.lead};
+      }else{
+        const d=(eng.state.dating||[]).find(x=>x.male?.id===person.id||x.female?.id===person.id);
+        if(d)opts={isDating:true,datingId:d.id,role:d.male.id===person.id?'male':'female'};
+      }
+      ui.openCharacterProfileModal(person,{...opts,
+        profileBackLabel:fromCase?'返回关系详情':'返回第三者台账',
+        onProfileBack:()=>{
+          if(fromCase&&h.deskCases(eng).some(x=>x.id===id))ui.openRelationshipCase(id,feedback);
+          else ui.closeModal();
+          const scope=document.querySelector(fromCase?'#modalSheet':'#officeResults');
+          [...(scope?.querySelectorAll('[data-office-profile]')||[])].find(el=>el.dataset.officeProfile===id&&el.dataset.officeRole===role)?.focus({preventScroll:true});
+        }
+      });
+    }));
+  }
 
   ui.renderRelationshipDesk=function(pane,tabs){
     const eng=window.GameEngine,h=window.HouseholdRelations;
@@ -42,7 +70,8 @@
             </select></label>
             <label>搜索当事人<input id="officeSearch" type="search" maxlength="40" placeholder="姓名" autocomplete="off"></label>
           </div>
-          <div id="officeResults" aria-live="polite"></div>`:
+          <p class="item-desc relationship-count" id="officeCount" role="status"></p>
+          <div id="officeResults"></div>`:
         `<div class="empty-state-box"><p>成年剧情关闭时，不显示私下关系。</p>
           <button type="button" class="btn-subtle" id="officeGoInbox">去县城来信设置</button></div>`}
       </section>`;
@@ -53,12 +82,13 @@
     scope.value=filter.scope;
     group.value=filter.group;
     query.value=filter.query;
-    const dest=pane.querySelector('#officeResults');
+    const dest=pane.querySelector('#officeResults'), count=pane.querySelector('#officeCount');
     const draw=()=>{
       const needle=filter.query.trim().toLocaleLowerCase();
       const contains=(...names)=>!needle||names.some(n=>String(n||'').toLocaleLowerCase().includes(needle));
       if(filter.scope==='done'){
         const found=archive.filter(x=>contains(x.owner,x.third,x.partner));
+        count.textContent=`当前显示 ${found.length} 段／共 ${archive.length} 段已处理关系`;
         dest.innerHTML=found.length?`<div class="relationship-cards">${found.map(x=>`
           <article class="county-plan relationship-case"><strong>${safe(x.owner)} ↔ ${safe(x.third)}</strong>
           <p class="item-desc">${safe(x.date)} · ${safe(x.reason)} · 已记录的个人经历不受影响</p></article>`).join('')}</div>`:
@@ -68,6 +98,8 @@
       const filtered=rows.filter(c=>contains(c.owner.name,c.partner?.name,c.row.person.name)&&
         (filter.scope==='all'||filter.scope==='hidden'&&c.row.state==='hidden'||
          filter.scope==='visible'&&c.row.state!=='hidden'||filter.scope==='continued'&&!c.family));
+      const people=new Set(filtered.map(c=>c.row.person.id)).size;
+      count.textContent=`当前显示 ${filtered.length} 段／共 ${rows.length} 段在册关系 · ${people} 位第三者`;
       if(!filtered.length){
         dest.innerHTML=`<div class="empty-state-box">${rows.length?'没有符合筛选条件的关系。':'暂无在册关系。到婚后面板发起第三方邀请，或从沙盒创建测试用例。'}</div>`;return;
       }
@@ -89,6 +121,7 @@
               <button type="button" class="btn-subtle btn-xs" data-office-case="${safe(c.id)}">查看与处理</button>
             </article>`).join('')}</div>
         </section>`).join('');
+      bindProfiles(dest,false);
       dest.querySelectorAll('[data-office-case]').forEach(btn=>btn.addEventListener('click',()=>this.openRelationshipCase(btn.dataset.officeCase)));
     };
     scope.addEventListener('change',()=>{filter.scope=scope.value;draw();});
@@ -136,6 +169,7 @@
       </section>
       ${h.deskNotes(c).length?`<details class="sb-section"><summary>最近谈话纪要</summary><ul class="relationship-notes">${h.deskNotes(c).map(x=>`<li>${safe(x.date)} · ${safe(x.text)}</li>`).join('')}</ul></details>`:''}
       <button type="button" class="btn-primary" id="officeClose">返回台账</button>`);
+    bindProfiles(document.getElementById('modalSheet'),true,feedback);
     document.getElementById('officeClose').addEventListener('click',()=>this.closeModal());
     document.querySelectorAll('[data-office-act]').forEach(btn=>btn.addEventListener('click',()=>{
       const action=btn.dataset.officeAct;

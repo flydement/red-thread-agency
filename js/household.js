@@ -157,6 +157,7 @@
 
   function portraitTarget(eng,scope) {
     if(!adults(eng)||!scope?.rowId)return null;
+    if(scope.desk===true)return deskCases(eng).find(c=>c.id===scope.rowId)?.row.person||null;
     if(scope.ownerId){
       const owner=eng.findCharacterTarget(scope.ownerId)?.char;
       return continuations(owner).find(r=>r.id===scope.rowId)?.person||null;
@@ -546,6 +547,10 @@
     return cases;
   }
 
+  function profileOutsideCases(eng,id) {
+    return id?deskCases(eng).filter(c=>c.owner.id===id||c.row.person.id===id):[];
+  }
+
   const deskArchive=eng=>adults(eng)&&Array.isArray(eng.state.relationshipDeskArchive)?eng.state.relationshipDeskArchive:[];
   const deskNotes=c=>Array.isArray(c.row.desk?.notes)?c.row.desk.notes:[];
   const deskPeers=(eng,c)=>deskCases(eng).filter(o=>o.id!==c.id&&o.row.person.id!==c.row.person.id&&
@@ -730,5 +735,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getAlerts,canOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,continuations,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,birthAvailable,hasChildPlan,planChild,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getAlerts,canOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,continuations,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,birthAvailable,hasChildPlan,planChild,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

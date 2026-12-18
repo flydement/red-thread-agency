@@ -3392,3 +3392,13 @@ input[type="checkbox"] {
   .relationship-pair .relationship-person {align-items:flex-start;flex-direction:column;gap:4px}
   .relationship-pair .relationship-person .avatar-thumb {flex:none}
 }
+
+.relationship-profile-link {width:100%;border:1px solid transparent;border-radius:8px;background:none;color:inherit;text-align:start;font:inherit;cursor:pointer;padding:3px;min-height:44px}
+.relationship-profile-link:hover,.relationship-profile-link:focus-visible {border-color:var(--border-ink);background:var(--surface-tint)}
+.profile-outside-relations h3 {margin:0 0 6px;font-size:14px}
+.profile-outside-relations ul {list-style:none;margin:0;padding:0}
+.profile-outside-relations li {display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 0}
+.profile-outside-relations li+li {border-top:1px solid var(--border-ink)}
+.profile-outside-relations li .relationship-person {flex:1 1 126px}
+.profile-outside-relations .county-tag {white-space:normal}
+.relationship-count {margin:0 0 8px;font-variant-numeric:tabular-nums}

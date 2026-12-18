@@ -1742,11 +1742,11 @@
     },
 
     // ====================== Tab 3: 婚后冷暖跟踪与口碑五维 ======================
-    renderRelationshipPerson(person, label) {
-      return `<span class="relationship-person">
-        <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
-        <span class="relationship-identity"><strong>${this.escapeAttr(person.name)}</strong><span class="item-desc">${this.escapeAttr(label)}</span></span>
-      </span>`;
+    renderRelationshipPerson(person, label, action) {
+      const inner=`<span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
+        <span class="relationship-identity"><strong>${this.escapeAttr(person.name)}</strong><span class="item-desc">${this.escapeAttr(label)}</span></span>`;
+      return action?`<button type="button" class="relationship-person relationship-profile-link" data-office-profile="${this.escapeAttr(action.id)}" data-office-role="${this.escapeAttr(action.role)}" aria-label="查看${this.escapeAttr(person.name)}的个人资料">${inner}</button>`:
+        `<span class="relationship-person">${inner}</span>`;
     },
 
     renderOutsidePortraits(m) {
@@ -3483,8 +3483,8 @@
             ${window.PortraitEngine.renderPortraitSVG(ch, { mood: 'calm', ignoreDivorce: isMarried })}
           </div>
           <div>
-            <h2 class="section-heading" style="margin:0 0 6px;">
-              ${ch.name} · ${ch.gender === 'F' ? '女' : '男'} · ${ch.age}岁
+            <h2 class="section-heading" tabindex="-1" style="margin:0 0 6px;">
+              ${this.escapeAttr(ch.name)} · ${ch.gender === 'F' ? '女' : '男'} · ${ch.age}岁
               <span class="marriage-badge ${(ch.marriageCount || 0) === 0 && !isMarried ? 'is-unmarried' : ''}">${mLabel}</span>
             </h2>
             <p class="item-desc" style="margin:0 0 6px;">
@@ -3583,7 +3583,23 @@
         ${window.CountyChronicle.data(s).adults && ch.familyCarePlan ? `<p class="county-plan">家庭照护：${this.escapeAttr(ch.familyCarePlan)}</p>` : ''}
         ${window.HouseholdRelations.adults(window.GameEngine)?(() => {
           const h=window.HouseholdRelations,history=h.secretHistory(ch);
-          return `${history.length?`<details open class="outside-child-panel" id="profileRelationshipHistory">
+          const active=h.profileOutsideCases(window.GameEngine,ch.id);
+          return `${active.length?`<section class="county-plan profile-outside-relations" id="profileOutsideRelations">
+            <h3>当前第三者关系 · ${active.length} 段${active.some(c=>c.row.state==='hidden')?'（未曝光 '+active.filter(c=>c.row.state==='hidden').length+' 段）':''}</h3>
+            <ul>${active.map(c=>{
+              const third=c.row.person.id===ch.id;
+              const other=third?c.owner:c.row.person;
+              const state=c.row.state==='hidden'?'未曝光':h.deskStatus(c);
+              return `<li>
+                ${this.renderRelationshipPerson(other,third?'发起方':'第三者')}
+                <span class="county-tag" data-profile-outside-status>${this.escapeAttr(state)}</span>
+                ${c.row.coerced&&c.row.state==='hidden'?'<span class="item-desc">受压 · 非自愿</span>':''}
+                ${!c.family?'<span class="item-desc">离婚后保留</span>':''}
+              </li>`;
+            }).join('')}</ul>
+            <p class="item-desc">仅供事务所查阅。未曝光不计入关系经历，也不会影响相亲评价。</p>
+          </section>`:''}
+          ${history.length?`<details open class="outside-child-panel" id="profileRelationshipHistory">
             <summary>关系经历 · ${[...new Set(history.map(entry=>entry.kind==='third'?'第三者':'不忠者'))].join('、')}</summary>
             ${history.map(entry=>`<p>${entry.kind==='third'?(entry.coerced?'曾在压力下卷入第三方关系':'曾作为第三者'):'曾不忠'} · 当事人：<strong>${this.escapeAttr(entry.otherName||'未登记')}</strong> · 曝光：${this.escapeAttr(entry.date||('第 '+entry.day+' 天'))}</p>`).join('')}
             <p class="item-desc">与前任列表分开记录，不能删除。</p>
@@ -3777,12 +3793,13 @@
             <button type="button" class="btn-subtle" id="btnProfileCheer">暖心安抚</button>
             <button type="button" class="btn-danger-subtle" id="btnProfileRefund">退费退会</button>
           ` : ''}
-          <button type="button" class="btn-primary" id="btnCloseProfile">关闭资料卡</button>
+          <button type="button" class="btn-primary" id="btnCloseProfile">${opts.onProfileBack?(opts.profileBackLabel||'返回第三者台账'):'关闭资料卡'}</button>
         </div>
       `);
 
       const closeBtn = document.getElementById('btnCloseProfile');
-      if (closeBtn) closeBtn.addEventListener('click', () => this.closeModal());
+      if (closeBtn) closeBtn.addEventListener('click', () => opts.onProfileBack ? opts.onProfileBack() : this.closeModal());
+      if(opts.onProfileBack)document.querySelector('.profile-modal-head h2')?.focus({preventScroll:true});
       document.getElementById('profileSecretInvite')?.addEventListener('click',()=>this.openSecretInvite(marriedRec.id,marriedRole));
       document.getElementById('profilePrivateContinuations')?.addEventListener('click',()=>this.openPrivateContinuations(ch));
 
@@ -3795,7 +3812,7 @@
             this.toast(res.msg, res.ok ? 'gold' : 'warn');
             this.renderAll();
             if (res.ok) {
-              this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
+              reopenProfile();
             }
           });
         });
@@ -3808,7 +3825,7 @@
             this.toast(res.msg, res.ok ? 'gold' : 'warn');
             this.renderAll();
             if (res.ok) {
-              this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
+              reopenProfile();
             }
           });
         });
@@ -3821,7 +3838,7 @@
             this.toast(res.msg, res.ok ? 'jade' : 'warn');
             this.renderAll();
             if (res.ok) {
-              this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
+              reopenProfile();
             }
           });
         }
@@ -3841,7 +3858,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'tea' : 'warn');
           this.toast(res.msg, res.ok ? 'jade' : 'warn');
           this.renderAll();
-          if (res.ok) this.openCharacterProfileModal(ch.id);
+          if (res.ok) reopenProfile();
         });
       }
 
@@ -3873,6 +3890,7 @@
             : { isMarried: false, allowDirectBuy: true }));
 
       const reopenProfile = (extraOpts = {}) => {
+        extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,...extraOpts};
         if(canStyleOutside){
           this.openCharacterProfileModal(ch,{outsideStyle:opts.outsideStyle,...extraOpts});
         } else if (isMarried && marriedRec) {
@@ -3985,7 +4003,7 @@
           const res = window.GameEngine.cheerMember(ch.id);
           this.toast(res.msg, res.ok ? 'jade' : 'warn');
           this.renderAll();
-          if (res.ok) this.openCharacterProfileModal(ch.id);
+          if (res.ok) reopenProfile();
         });
       }
 
@@ -4028,11 +4046,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
           this.toast(res.msg, 'gold');
           this.renderAll();
-          if (isMarried && marriedRec) {
-            this.openCharacterProfileModal(ch, { isMarried: true, marriageId: marriedRec.id, role: marriedRole });
-          } else {
-            this.openCharacterProfileModal(ch.id);
-          }
+          reopenProfile();
         });
       }
     },
