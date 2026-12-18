@@ -2430,7 +2430,8 @@
         <span class="outside-name" title="${this.escapeAttr(person.name)}">${this.escapeAttr(person.name)}</span>
         <span class="outside-owner">${role==='lead'?'夫妻 · 发起方':'夫妻 · 配偶'}</span>
       </span>`;
-      const canReview=row.state==='discovered'||row.state==='open'&&row.pendingNewPartner;
+      const canReview=row.state==='discovered'||row.state==='pressured'&&!row.pendingNewPartner||row.state==='open'&&row.pendingNewPartner;
+      const dueReview=row.state==='pressured'&&!row.pendingNewPartner&&Number.isFinite(row.reviewOn)&&e.state.day>=row.reviewOn&&row.reviewAcknowledgedOn!==row.reviewOn;
       const openBlock=canReview?h.openReason(e,m,row):'';
       const paidOpen=h.pressureOpenStatus(e,m,row);
       this.openModal(`
@@ -2443,6 +2444,11 @@
         <p class="encounter-speech">${row.pendingNewPartner?'这段关系沿用原状态，并不表示新配偶已同意。':line}</p>
         <p class="county-plan"><strong>${this.escapeAttr(row.person.name)}是${this.escapeAttr(lead.name)}的第三者</strong> · ${row.carriedIntoMarriage?'再婚前保留':row.publicInvite?'经公开邀请加入':'发现后才显示'}</p>
         ${row.pendingNewPartner?'<button class="btn-subtle" type="button" id="outsideNewPartner">去台账征询新配偶</button>':''}
+        <nav class="county-choices" aria-label="本次协商操作">
+          ${dueReview?'<button type="button" class="btn-primary" id="outsideAcknowledgeReview">暂不变更，标记已处理</button>':''}
+          ${canReview?'<button type="button" class="btn-subtle" id="outsideJumpOpen">查看三方意愿</button>':''}
+          <button type="button" class="btn-subtle" id="outsideJumpDecisions">结束关系／离婚选项</button>
+        </nav>
         <ul class="outside-votes">
           <li>${this.escapeAttr(lead.name)}：${verdict(row.consent?.lead)}</li>
           <li>${this.escapeAttr(partner.name)}：${verdict(row.consent?.partner)}</li>
@@ -2505,11 +2511,23 @@
             <p class="item-desc" id="familyActivityReason" role="status"></p>
             <button type="button" class="choice-option" id="familyActivitySend" aria-describedby="familyActivityPreview familyActivityReason">安排这项三人活动</button>
           </section>`:''}
+          <h3 id="outsideDecisionTitle" tabindex="-1">结束安排</h3>
           <button type="button" class="choice-option" data-outside-act="end">结束第三方关系，保留夫妻关系</button>
           <button type="button" class="choice-option is-danger-choice" data-outside-act="divorce">尊重分开决定，办理离婚</button>
           <button type="button" class="btn-subtle" id="outsideCaseProfile">查看第三方资料</button>
           <button type="button" class="btn-subtle" id="outsideCaseClose">${navigation.onBack?'返回资料':'先不决定'}</button>
         </div>`);
+      const jumpTo=id=>{
+        const el=document.getElementById(id);if(!el)return;
+        el.scrollIntoView({block:'start'});el.focus({preventScroll:true});
+      };
+      document.getElementById('outsideJumpOpen')?.addEventListener('click',()=>jumpTo('outsideOpenParty'));
+      document.getElementById('outsideJumpDecisions')?.addEventListener('click',()=>jumpTo('outsideDecisionTitle'));
+      document.getElementById('outsideAcknowledgeReview')?.addEventListener('click',()=>{
+        const out=h.acknowledgeReview(e,mid,id);
+        this.toast(out.msg,out.ok?'jade':'warn');
+        if(out.ok){this.closeModal();this.renderAll();}
+      });
       for(const action of ['outsideNewPartner','outsideVoluntaryDesk'])document.getElementById(action)?.addEventListener('click',()=>this.openRelationshipCase(id));
       document.getElementById('outsideCaseClose').addEventListener('click',()=>navigation.onBack?navigation.onBack():this.closeModal());
       if(navigation.focusPlan&&!childFeedback)document.getElementById('outsideChildTitle')?.focus();
@@ -4273,6 +4291,7 @@
           <p class="item-desc" id="profilePrivateFeedback" role="status"></p>
         </details>`:''}
         <section class="profile-children-summary" aria-label="子女资料">
+          <button type="button" class="btn-subtle btn-xs" id="profileOpenParentage" aria-controls="profileParentageRegister">亲子登记</button>
           <strong id="profileChildCount">子女：${childInfo.atLeast?'至少 ':''}${childInfo.count} 位</strong>
           ${childInfo.care?`<span id="profileChildCareCount">另共同照护 ${childInfo.care} 位</span>`:''}
           ${childInfo.atLeast?'<span class="item-desc">旧档案只有「有子女」，未登记确切人数。</span>':''}
@@ -4315,6 +4334,15 @@
         ${wards.length?`<details class="profile-info-fold county-plan profile-fold" id="profileCustody"><summary>跟随照护 · ${wards.length} 位</summary>
           ${wards.map(({key,child})=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(key)}">${this.escapeAttr(child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,child))}</button>`).join('')}
         </details>`:''}
+        <details id="profileParentageRegister" class="profile-fold">
+          <summary>亲子登记</summary>
+          ${pregnancy?`<p class="item-desc">孕期 · 生父：${pregnancy.anonymous?'未知（匿名）':this.escapeAttr(pregnancy.father?.name||'旧档未登记')}</p>`:''}
+          ${spousePregnancy?.active?`<p class="item-desc">夫妻孕期 · 生父：${this.escapeAttr(spousePregnancy.father?.name||'旧档未登记')}</p>`:''}
+          ${householdPregnancy?`<p class="item-desc">孕期 · 生父：${this.escapeAttr(window.MonasticKin.parentText(window.GameEngine,householdPregnancy.fatherId,householdPregnancy.fatherName||'旧档未登记'))}</p>`:''}
+          ${listedChildren.map(({key,child,parents})=>`<p class="item-desc"><strong>${this.escapeAttr(child.nickname||'子女')}</strong> · ${parents.length?parents.map(p=>this.escapeAttr(window.MonasticKin.parentText(window.GameEngine,p.id,p.name))).join('、'):'亲生父母未登记'}${child.fatherUnknown?' · 生父：未知':''} <button class="btn-subtle btn-xs" type="button" data-profile-child-life="${this.escapeAttr(key)}">查看档案</button></p>`).join('')}
+          ${!pregnancy&&!spousePregnancy?.active&&!householdPregnancy&&!listedChildren.length?'<p class="item-desc">目前没有可显示的孕期或已出生子女记录。</p>':''}
+          ${wifeDisclosures.length?'<button type="button" class="btn-subtle" data-profile-parentage-jump="profileWifeDisclosure">去主动告知</button>':husbandKnowledge.length?'<button type="button" class="btn-subtle" data-profile-parentage-jump="profileHusbandKnowledge">查看丈夫知情状态</button>':'<p class="item-desc">「主动告知」与「丈夫知情」只在婚内已有生父明确、且不是现任丈夫的子女时出现。匿名或无记录的旧档不能据此判断非亲生。</p>'}
+        </details>
         ${wifeDisclosures.length?`<details id="profileWifeDisclosure" class="profile-fold" ${opts.keepWifeDisclosure?'open':''}>
           <summary>亲子事实 · 主动告知</summary>
           <p class="item-desc">只处理有明确记录的子女。告知不会改写亲生父母。</p>
@@ -4648,6 +4676,13 @@
       });
       bindLinkedProfiles('data-profile-history-link',id=>this.resolveLinkedProfile(id));
       bindLinkedProfiles('data-profile-parent',id=>this.resolveLinkedProfile(id,opts.privateFamilyViewer));
+      const openParentageFold=id=>{
+        const fold=document.getElementById(id);if(!fold)return;
+        fold.open=true;fold.querySelector('summary')?.focus({preventScroll:true});
+        fold.scrollIntoView({block:'start'});
+      };
+      document.getElementById('profileOpenParentage')?.addEventListener('click',()=>openParentageFold('profileParentageRegister'));
+      document.querySelectorAll('[data-profile-parentage-jump]').forEach(btn=>btn.addEventListener('click',()=>openParentageFold(btn.dataset.profileParentageJump)));
       document.querySelectorAll('[data-profile-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
         const id=btn.dataset.profileChildLife;
         this.openChildLife(id,ch.id,()=>this.openCharacterProfileModal(ch,opts));
