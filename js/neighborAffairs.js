@@ -119,6 +119,7 @@
     const [a,b]=entry.participantIds.map(id=>index.get(id));
     const why=pairReason(eng,a,b);
     if(why)return why;
+    if(window.RelationshipOrientation?.hasConflict(a.person,b.person))return '双方的个人取向未匹配，仍可普通交流。';
     if(!originalMarriage(eng,entry,0)||!originalMarriage(eng,entry,1))return '其中一人的原婚姻已有变化，请从当前家庭重新选择。';
     if(entry.affection<threshold)return `好感 ${entry.affection||30}/100，还需达到 ${threshold} 才能发展婚外关系。`;
     const refused=[a.person,b.person].filter(p=>p.neighborAffairPreference===false).map(p=>p.name);
@@ -296,6 +297,7 @@
     if(!enabled(eng))reason='请先开启成年关系剧情。';
     else if(people.some(unavailable))reason='两位当事人必须是当前可参与的成年人。';
     else if(window.FamilyLife.related(eng,...entry.participantIds))reason='这两位有亲缘限制，不能进行本次交流。';
+    else if(window.RelationshipOrientation?.hasConflict(...people))reason='双方的个人取向未匹配，仍可普通交流。';
     else if(live.some(x=>x.marriage?.forced))
       reason='一方仍处于强扭婚姻，不能用减压替代实际关系中的自愿。';
     else if(people.some(p=>p.neighborDeepPreference===false||p.privateCompanionIntimacyPreference===false||

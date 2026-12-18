@@ -99,8 +99,7 @@
     else if((eng.state.friends||[]).some(linkedPair)||ids.some(id=>!eng.state.members.some(p=>p?.id===id&&p.status==='single')))
       reasons.push('双方须可从单身名册配对');
     if(window.FamilyLife.related(eng,...ids))reasons.push('双方不得是近亲');
-    const same=people[0].gender===people[1].gender;
-    if(people.some(p=>(p.orientation==='same_sex')!==same))reasons.push('双方匹配偏好须相符');
+    if(!window.RelationshipOrientation.mutual(...people))reasons.push('双方匹配偏好须相符');
     if(copies.some(list=>list.some(p=>p.anonymousFriendPreference===false)))reasons.push('双方须确认朋友意愿');
     return reasons;
   }

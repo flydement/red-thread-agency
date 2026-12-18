@@ -122,8 +122,10 @@
       return original?[{link,original}]:[];
     });
   }
+  const orientationReason=(left,right)=>window.RelationshipOrientation?.hasConflict(left?.person,right?.person)?
+    '双方的个人取向未匹配，仍可普通交流。':'';
   function intimacyReason(eng,left,right){
-    const blocked=connectionReason(eng,left,right);
+    const blocked=connectionReason(eng,left,right)||orientationReason(left,right);
     if(blocked)return blocked;
     const refusal=willingness(left,right);
     if(refusal)return refusal;
@@ -147,7 +149,7 @@
     }
     if(choice!=='confirm'||!['safe','risk','plan'].includes(mode))return err('请选择有效的沟通或生育选项。');
     const index=peopleIndex(eng),left=index.get(actorId),right=index.get(t.participantIds.find(p=>p!==actorId));
-    const blocked=mode==='plan'?(connectionReason(eng,left,right)||willingness(left,right)):intimacyReason(eng,left,right);
+    const blocked=mode==='plan'?(connectionReason(eng,left,right)||orientationReason(left,right)||willingness(left,right)):intimacyReason(eng,left,right);
     if(blocked){pending.delete(id);return err(blocked);}
     const people=[left.person,right.person];
     if(mode!=='safe'){

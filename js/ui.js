@@ -609,7 +609,7 @@
         }
         document.getElementById('encPinBoardBtn').addEventListener('click', () => {
           window.AudioSys.play('thread');
-          if (char.gender === 'M') s.selectedMaleId = char.id;
+          if (char.gender === 'M' || window.RelationshipOrientation.sameAllowed(char)) s.selectedMaleId = char.id;
           else s.selectedFemaleId = char.id;
           this.closeEncounter();
           this.setTab('matchboard');
@@ -1526,7 +1526,7 @@
         if (this.dossierFilter === 'rare') return Boolean(m.isRareOccupation);
         if (this.dossierFilter === 'senior') return m.age >= 50;
         if (this.dossierFilter === 'pregnant') return Boolean(m.isUnmarriedPregnant);
-        if (this.dossierFilter === 'same_sex') return m.orientation === 'same_sex';
+        if (this.dossierFilter === 'same_sex') return window.RelationshipOrientation.sameAllowed(m);
         if (this.dossierFilter === 'no_ex') return !(Array.isArray(m.exes) && m.exes.length > 0);
         if (this.dossierFilter === 'prefer_no_ex') return Boolean(m.preferNoEx);
         if (this.dossierFilter === 'prefer_intl') return Boolean(m.preferIntl);
@@ -1580,7 +1580,7 @@
             <button type="button" class="seg-btn ${this.dossierFilter === 'rare' ? 'is-active' : ''}" data-df="rare">罕见</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'senior' ? 'is-active' : ''}" data-df="senior">银发</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'pregnant' ? 'is-active' : ''}" data-df="pregnant">准妈妈</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'same_sex' ? 'is-active' : ''}" data-df="same_sex">同性</button>
+            <button type="button" class="seg-btn ${this.dossierFilter === 'same_sex' ? 'is-active' : ''}" data-df="same_sex">可同性匹配</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'no_ex' ? 'is-active' : ''}" data-df="no_ex">无前任</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'prefer_no_ex' ? 'is-active' : ''}" data-df="prefer_no_ex">介意前任</button>
             <button type="button" class="seg-btn ${this.dossierFilter === 'prefer_intl' ? 'is-active' : ''}" data-df="prefer_intl">偏好跨国恋</button>
@@ -1624,7 +1624,7 @@
                     ${m.job}${(Array.isArray(m.occupationHistory) && m.occupationHistory.length > 0) ? ' <span style="opacity:0.78;font-size:11px;" title="历史职业：' + this.escapeAttr(m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).join(' → ')) + '">（曾任：' + m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).slice(-2).join('→') + '）</span>' : ''} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
                   </p>
                   <p class="item-desc">
-                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.preferNoEx ? '介意有前任 · ' : ''}${m.preferIntl ? '偏好跨国恋 · ' : ''}${(Array.isArray(m.exes) && m.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(m.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = m.exes.filter(x => x.relationType === 'spouse').length; const dc = m.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + m.exes.length); })()}</span> · ` : ''}${m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
+                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.preferNoEx ? '介意有前任 · ' : ''}${m.preferIntl ? '偏好跨国恋 · ' : ''}${(Array.isArray(m.exes) && m.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(m.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = m.exes.filter(x => x.relationType === 'spouse').length; const dc = m.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + m.exes.length); })()}</span> · ` : ''}${m.orientation === 'bisexual' ? '双性取向 · ' : m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
                   </p>
                 </div>
                 <div class="dossier-actions">
@@ -1742,11 +1742,11 @@
           const ch = s.members.find(m => m.id === b.dataset.dossierPin);
           if (ch) {
             window.AudioSys.play('thread');
-            if (ch.orientation === 'same_sex' || ch.gender === 'M') {
+            if (window.RelationshipOrientation.sameAllowed(ch) || ch.gender === 'M') {
               s.selectedMaleId = ch.id;
               if (ch.orientation === 'same_sex') {
                 const sameCands = s.members.filter(x => x.status === 'single' && x.id !== ch.id && x.gender === ch.gender);
-                sameCands.sort((a, b) => (b.orientation === 'same_sex' ? 1 : 0) - (a.orientation === 'same_sex' ? 1 : 0));
+                sameCands.sort((a, b) => Number(window.RelationshipOrientation.accepts(b,ch)) - Number(window.RelationshipOrientation.accepts(a,ch)));
                 if (sameCands.length > 0) s.selectedFemaleId = sameCands[0].id;
               }
             } else {
@@ -3407,7 +3407,7 @@
             const isMinor = (fr.male.age || 0) < 18 || (fr.female.age || 0) < 18;
             const familiarity=fr.familiarity ?? 0;
             const reasons=fr.pendingFriend?fr.reasons:
-              [isMinor?'双方须年满 18 岁':'',window.FamilyLife.related(engine,fr.male.id,fr.female.id)?'双方不得是近亲':'',engine.crossMarriagePreferenceReason(fr.male,fr.female)].filter(Boolean);
+              [isMinor?'双方须年满 18 岁':'',window.FamilyLife.related(engine,fr.male.id,fr.female.id)?'双方不得是近亲':'',engine.romanticPreferenceReason(fr.male,fr.female)].filter(Boolean);
             const blocked=fr.pendingFriend||reasons.length>0;
             const canToDating=!blocked&&familiarity>=50;
             const canToMarry=!blocked&&familiarity>=72;
@@ -4192,7 +4192,7 @@
       if(window.GameEngine.favorsInternationalMarriage(ch))tags.push('🌍 最爱跨国婚姻');
       else if (ch.preferIntl) tags.push('🌍 偏好跨国恋');
       if (ch.isOverseasEdu) tags.push(`🎓 海归留学（${ch.overseasEduRegion || '海外'}）`);
-      if (ch.orientation === 'same_sex') tags.push('同性取向');
+      if (ch.orientation === 'same_sex'||ch.orientation==='bisexual') tags.push(window.RelationshipOrientation.labels[ch.orientation]+'取向');
       if(window.HouseholdRelations.adults(window.GameEngine)&&window.HouseholdRelations.secretHistory(ch).some(x=>x.source==='neighbor'&&x.kind==='unfaithful'))tags.push('背叛者');
       if(pregnancy||spousePregnancy?.active||householdPregnancy)tags.push('怀孕中');
       if (ch.isForeign) {
@@ -4459,6 +4459,16 @@
               <span class="relationship-identity"><strong>${this.escapeAttr(person.name)}</strong><span class="item-desc">${label}</span></span>
             </button></li>`).join('')}</ul>`:'<p class="item-desc">暂无配偶、交往对象或已登记的朋友。</p>'}
         </section>
+
+        ${canEditProfile&&window.RelationshipOrientation.editable(window.GameEngine,ch.id,opts)?`<details class="profile-fold county-plan" id="profileOrientation" ${opts.keepOrientation?'open':''}>
+          <summary>个人意愿 · 取向</summary>
+          <label for="profileOrientationSelect">以 ${this.escapeAttr(ch.name)} 的身份选择</label>
+          <select class="profile-career-select" id="profileOrientationSelect">${Object.entries(window.RelationshipOrientation.labels).map(([id,label])=>
+            `<option value="${id}" ${window.RelationshipOrientation.of(ch)===id?'selected':''}>${label}</option>`).join('')}</select>
+          <button type="button" class="btn-subtle" id="profileOrientationSave">保存本人意愿</button>
+          <p class="item-desc">双性可匹配同性或异性。改动只用于后续匹配，不替对方同意，也不改变现有关系。</p>
+          <p class="item-desc" id="profileOrientationFeedback" role="status">${this.escapeAttr(opts.orientationFeedback||'')}</p>
+        </details>`:''}
 
         ${canEditProfile ? `
           <details class="portrait-clothes profile-fold" id="portraitCloset">
@@ -4934,6 +4944,12 @@
           else reopenProfile({keepDisclosure:true,disclosureFeedback:out.msg});
         }else document.getElementById('profileDisclosureFeedback').textContent=out.msg;
       };
+      document.getElementById('profileOrientationSave')?.addEventListener('click',()=>{
+        const value=document.getElementById('profileOrientationSelect').value;
+        const result=window.RelationshipOrientation.set(window.GameEngine,ch.id,modalTargetOpts,value);
+        if(result.ok){this.renderAll();reopenProfile({keepOrientation:true,orientationFeedback:result.msg});}
+        else document.getElementById('profileOrientationFeedback').textContent=result.msg;
+      });
       document.getElementById('profileConcernSave')?.addEventListener('click',()=>{
         const value=document.getElementById('profileConcernSelect').value;
         disclosureFeedback(disclosureTool.setMode(window.GameEngine,ch.id,value,modalTargetOpts));

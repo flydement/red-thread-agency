@@ -6,7 +6,7 @@
   const status=person=>adult(person)&&values.includes(person.intimacyStatus)?person.intimacyStatus:'unknown';
   const label=person=>status(person)==='none'?(person.gender==='M'?'处男（无性经历）':person.gender==='F'?'处女（无性经历）':'无性经历'):
     status(person)==='experienced'?'有性经历':'未登记';
-  const preferenceLabel=person=>person.orientation==='same_sex'?(person.gender==='M'?'介意对方不是处男':'介意对方不是处女'):
+  const preferenceLabel=person=>person.orientation==='bisexual'?'介意对方有过性经历':person.orientation==='same_sex'?(person.gender==='M'?'介意对方不是处男':'介意对方不是处女'):
     (person.gender==='M'?'介意对方不是处女':'介意对方不是处男');
   const enabled=eng=>window.CountyChronicle.data(eng.state).adults;
 
@@ -35,7 +35,7 @@
 
   function concern(eng,viewer,target) {
     if(viewer?.preferNoIntimacyExperience!==true||!adult(viewer)||!adult(target)||!enabled(eng))return 0;
-    if((viewer.orientation==='same_sex')!==(viewer.gender===target.gender))return 0;
+    if(!window.RelationshipOrientation.accepts(viewer,target))return 0;
     return status(target)==='experienced'?14:0;
   }
 

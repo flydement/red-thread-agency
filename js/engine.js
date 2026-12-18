@@ -679,7 +679,7 @@
       ch.isRareOccupation = Boolean(ch.isRareOccupation);
       ch.isUnmarriedPregnant = Boolean(ch.isUnmarriedPregnant && ch.gender === 'F' && ch.age >= 18);
       window.FamilyLife.normalizePregnancy(ch,this.state?.day||1);
-      ch.orientation = ch.orientation === 'same_sex' ? 'same_sex' : 'hetero';
+      ch.orientation = window.RelationshipOrientation.normalize(ch.orientation);
       ch.charmTags = Array.isArray(ch.charmTags) ? ch.charmTags : [];
       if (ch.charmTags.length === 0) {
         if (ch.wealthTier === 3) ch.charmTags.push('有钱');
@@ -2083,13 +2083,13 @@
       const females = this.state.members.filter(m => m.gender === 'F' && m.status === 'single');
       const candidates = [];
       for (const m of males) {
-        if (m.orientation === 'same_sex') continue;
+        if (!window.RelationshipOrientation.acceptsGender(m,'F')) continue;
         for (const f of females) {
-          if (f.orientation === 'same_sex') continue;
+          if (!window.RelationshipOrientation.mutual(m,f)) continue;
           candidates.push([m, f]);
         }
       }
-      const sameSexList = this.state.members.filter(x => x.status === 'single' && x.orientation === 'same_sex');
+      const sameSexList = this.state.members.filter(x => x.status === 'single' && window.RelationshipOrientation.sameAllowed(x));
       for (let i = 0; i < sameSexList.length; i++) {
         for (let j = i + 1; j < sameSexList.length; j++) {
           if (sameSexList[i].gender === sameSexList[j].gender) {
@@ -2132,7 +2132,7 @@
 
       const leftPool = allowFreePair
         ? singles
-        : singles.filter(m => m.gender === 'M' || m.orientation === 'same_sex');
+        : singles.filter(m => m.gender === 'M' || window.RelationshipOrientation.sameAllowed(m));
 
       if (!leftPool.some(m => m.id === s.selectedMaleId)) {
         s.selectedMaleId = leftPool[0]?.id || null;
@@ -2141,13 +2141,15 @@
       const autoSameSex = Boolean(sideA && sideA.orientation === 'same_sex');
 
       let rightPool;
-      if (autoSameSex) {
+      if (window.RelationshipOrientation.of(sideA)==='bisexual') {
+        rightPool = singles.filter(x=>x.id!==sideA.id&&window.RelationshipOrientation.mutual(sideA,x));
+      } else if (autoSameSex) {
         rightPool = singles
           .filter(x => x.id !== sideA.id && x.gender === sideA.gender)
           .slice()
           .sort((a, b) => {
-            const aSame = a.orientation === 'same_sex' ? 1 : 0;
-            const bSame = b.orientation === 'same_sex' ? 1 : 0;
+            const aSame = window.RelationshipOrientation.sameAllowed(a) ? 1 : 0;
+            const bSame = window.RelationshipOrientation.sameAllowed(b) ? 1 : 0;
             if (bSame !== aSame) return bSame - aSame;
             return (b.starred ? 1 : 0) - (a.starred ? 1 : 0);
           });
@@ -3333,16 +3335,16 @@
       }
       // 同性取向匹配：双向尊重与共鸣
       const sameGender = viewer.gender === target.gender;
-      const vSame = viewer.orientation === 'same_sex';
-      const tSame = target.orientation === 'same_sex';
+      const ownFit=window.RelationshipOrientation.accepts(viewer,target);
+      const theirFit=window.RelationshipOrientation.accepts(target,viewer);
       if (sameGender) {
-        if (vSame && tSame) {
+        if (ownFit && theirFit) {
           statusMod += 14;
-        } else if (!vSame) {
+        } else if (!ownFit) {
           penalty += 45;
           reasons.push('情感取向不同，更适合作为普通朋友相处');
         }
-      } else if (vSame) {
+      } else if (!ownFit) {
         penalty += 38;
         reasons.push('情感取向不同，委婉表示不太合适');
       }
@@ -3461,6 +3463,13 @@
       return person?`${person.name}有「最爱跨国婚姻」偏好，只考虑外籍伴侣。`:'';
     }
 
+    romanticPreferenceReason(a,b) {
+      const orientation=window.RelationshipOrientation;
+      if(a&&b&&orientation.hasConflict(a,b))
+        return '双方的个人取向未匹配，不能推进恋爱或结婚。';
+      return this.crossMarriagePreferenceReason(a,b);
+    }
+
     evaluatePair(maleId, femaleId) {
       const male = this.state.members.find(m => m.id === maleId);
       const female = this.state.members.find(m => m.id === femaleId);
@@ -3473,7 +3482,7 @@
       const forceTotal = bond.forceVal > 0 ? bond.forceVal + Math.floor(this.state.skills.eloquence / 10) : 0;
       const isMinorPair = (male.age || 0) < 18 || (female.age || 0) < 18;
       const restrictedPair=window.FamilyLife.related(this,male.id,female.id);
-      const preferenceReason=this.crossMarriagePreferenceReason(male,female);
+      const preferenceReason=this.romanticPreferenceReason(male,female);
       const canNormalMarry = !restrictedPair && !preferenceReason && !isMinorPair && maleView.total >= 70 && femaleView.total >= 70 && (bond.dates >= 1 || (maleView.total >= 76 && femaleView.total >= 76));
       const canForceMarry = !restrictedPair && !preferenceReason && !isMinorPair && !canNormalMarry && forceTotal >= 100;
       const canStartDating = !restrictedPair && !preferenceReason && !isMinorPair && !male.needsParentConfirm && !female.needsParentConfirm && maleView.total >= 50 && femaleView.total >= 50;
@@ -3537,7 +3546,7 @@
             pills.push({ label: '🎓 海归留学·国际同频 (+4)', tone: 'good' });
           }
           if (male.gender && female.gender && male.gender === female.gender) {
-            if (male.orientation === 'same_sex' && female.orientation === 'same_sex') {
+            if (window.RelationshipOrientation.mutual(male,female)) {
               pills.push({ label: '🌈 同性·优先', tone: 'good' });
             } else {
               pills.push({ label: '取向不合 · 后期易离', tone: 'warn' });
@@ -3554,9 +3563,9 @@
           }
           if (male.district && male.district === female.district) pills.push({ label: '同片区近缘', tone: 'good' });
           if (Math.abs(male.age - female.age) <= 4) pills.push({ label: '年龄登对', tone: 'good' });
-          if (male.gender === female.gender && male.orientation === 'same_sex' && female.orientation === 'same_sex') {
+          if (male.gender === female.gender && window.RelationshipOrientation.mutual(male,female)) {
             pills.push({ label: '同性心意相通', tone: 'good' });
-          } else if ((male.gender === female.gender && (male.orientation !== 'same_sex' || female.orientation !== 'same_sex')) || (male.gender !== female.gender && (male.orientation === 'same_sex' || female.orientation === 'same_sex'))) {
+          } else if (!window.RelationshipOrientation.mutual(male,female)) {
             pills.push({ label: '情感取向不合', tone: 'warn' });
           }
           if ((male.charmTags || []).length || (female.charmTags || []).length) pills.push({ label: '魅力/家底加分', tone: 'good' });
@@ -3882,7 +3891,7 @@
           totalEarned += streakBonus;
           this.changeReputation({ prestige: 2 }, `红娘 ${this.state.stats.matchStreak} 连击喜事（额外喜钱 +¥${streakBonus}）`);
         }
-        if (male.gender === female.gender && male.orientation === 'same_sex' && female.orientation === 'same_sex') {
+        if (male.gender === female.gender && window.RelationshipOrientation.mutual(male,female)) {
           this.changeReputation({ conscience: 5, discreet: 5 }, '尊重真爱，为同性伴侣牵成暖心良缘');
           this.unlockAchievement('rainbow_thread', '彩线良缘', '以善意与保密促成一对同性伴侣的真挚归宿');
         }
@@ -3936,13 +3945,9 @@
       }
 
       // 取向与年龄跨度
-      const mOri = male.orientation || 'hetero';
-      const fOri = female.orientation || 'hetero';
-      if (mOri === 'same_sex' && fOri === 'same_sex' && male.gender === female.gender) {
-        score += 6;
-      } else if ((mOri === 'same_sex' && male.gender !== female.gender) || (fOri === 'same_sex' && male.gender !== female.gender)) {
-        score -= 18;
-      }
+      const compatibleOrientation=window.RelationshipOrientation.mutual(male,female);
+      if (male.gender===female.gender&&compatibleOrientation) score += 6;
+      else if (male.gender!==female.gender&&!compatibleOrientation) score -= 18;
       const ageGap = Math.abs((male.age || 28) - (female.age || 28));
       if (ageGap <= 5) score += 4;
       else if (ageGap >= 14) score -= 8;
@@ -5567,7 +5572,7 @@
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
       const { male, female } = fr;
-      const crossPreference=this.crossMarriagePreferenceReason(male,female);
+      const crossPreference=this.romanticPreferenceReason(male,female);
       if(crossPreference)return {ok:false,msg:crossPreference};
       if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
@@ -5622,7 +5627,7 @@
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
       const { male, female } = fr;
-      const crossPreference=this.crossMarriagePreferenceReason(male,female);
+      const crossPreference=this.romanticPreferenceReason(male,female);
       if(crossPreference)return {ok:false,msg:crossPreference};
       if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
@@ -5668,7 +5673,7 @@
       }
       prob = clamp(Number(prob.toFixed(2)), 0.04, 0.58);
       const isMinor = (d.male.age || 0) < 18 || (d.female.age || 0) < 18;
-      const canMarry = !window.FamilyLife.related(this,d.male?.id,d.female?.id) && !this.crossMarriagePreferenceReason(d.male,d.female) && !isMinor && (aff >= 72 || (aff >= 65 && (d.dates || 0) >= 2));
+      const canMarry = !window.FamilyLife.related(this,d.male?.id,d.female?.id) && !this.romanticPreferenceReason(d.male,d.female) && !isMinor && (aff >= 72 || (aff >= 65 && (d.dates || 0) >= 2));
       const label = prob >= 0.30 ? '极易分手' : (prob >= 0.18 ? '磨合脆弱' : '感情稳定');
       return { prob, pct: Math.round(prob * 100), label, canMarry };
     }
@@ -5809,7 +5814,7 @@
       if (idx === -1) return { ok: false, msg: '未找到该交往记录' };
       const d = this.state.dating[idx];
       const { male, female } = d;
-      const crossPreference=this.crossMarriagePreferenceReason(male,female);
+      const crossPreference=this.romanticPreferenceReason(male,female);
       if(crossPreference)return {ok:false,msg:crossPreference};
       if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
@@ -6965,7 +6970,7 @@
 
       // 0. 同性强制配对且至少一方非同性取向（纯 same_sex + same_sex 毫无惩罚）
       if (male.gender && female.gender && male.gender === female.gender &&
-          (male.orientation !== 'same_sex' || female.orientation !== 'same_sex')) {
+          !window.RelationshipOrientation.existingMutual(couple)) {
         isForcedSameSexMismatch = true;
         score += 5;
         reasons.push('取向不合 · 后期易离');
@@ -7026,10 +7031,7 @@
       }
 
       // 6. 情感取向不合
-      const mSame = male.orientation === 'same_sex';
-      const fSame = female.orientation === 'same_sex';
-      const sameGender = male.gender === female.gender;
-      if ((sameGender && (!mSame || !fSame)) || (!sameGender && (mSame || fSame))) {
+      if (!window.RelationshipOrientation.existingMutual(couple)) {
         score += 3.5;
         reasons.push('情感取向不合');
       }

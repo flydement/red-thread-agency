@@ -153,7 +153,7 @@
   function secretCandidates(eng,m,lead,mode='match',{includeSameSex=false}={}) {
     if(!adults(eng)||!valid(eng,m)||!roles.has(lead))return [];
     const issuer=m[lead], spouse=m[partnerKey(lead)];
-    const accepts=(p,q)=>(p.orientation==='same_sex')===(p.gender===q.gender);
+    const accepts=window.RelationshipOrientation.accepts;
     let pool;
     if(mode==='force'){
       const genders=includeSameSex===true?['M','F']:[issuer.gender==='M'?'F':'M'];
@@ -188,13 +188,14 @@
     if(!Object.hasOwn(secretModes,mode))return {ok:false,msg:'请选择有效的邀请模式。'};
     const issuer=m[lead],opposite=issuer.gender==='M'?'F':'M';
     const same=mode!=='force'&&issuer.orientation==='same_sex';
-    const genders=mode==='force'&&includeSameSex===true?[opposite,issuer.gender,issuer.gender]:Array(3).fill(same?issuer.gender:opposite);
+    const genders=mode==='force'&&includeSameSex===true?[opposite,issuer.gender,issuer.gender]:
+      mode!=='force'&&issuer.orientation==='bisexual'?[opposite,issuer.gender,opposite]:Array(3).fill(same?issuer.gender:opposite);
     const ids=[];
     for(let i=0;i<genders.length;i++){
       const ch=eng.generateRandomCharacter(['ktv','dock_billiards','nightclub'][i],{forceRandom:true,gender:genders[i]});
       if(!isAdult(ch))continue;
       // Give the new characters suitable preferences; never edit any existing member.
-      if(mode!=='force')ch.orientation=same?'same_sex':'hetero';
+      if(mode!=='force')ch.orientation=ch.gender===issuer.gender?'same_sex':'hetero';
       Object.assign(ch,{status:'single',greeted:true,needsParentConfirm:false,paidRegFee:0,source:'社区推荐 · 成年单身'});
       eng.state.members.unshift(ch);
       ids.push(ch.id);
@@ -333,7 +334,7 @@
     const owner=m[lead],spouse=m[partnerKey(lead)];
     const afterSplit=owner?.gender==='F'&&spouse?.isForeign===true?{...owner,favorsCrossBorderMarriage:true}:owner;
     return list(m).filter(r=>r?.lead===lead&&r.id&&Object.hasOwn(states,r.state)&&
-      !eng.crossMarriagePreferenceReason?.(afterSplit,r.person)&&
+      !eng.romanticPreferenceReason?.(afterSplit,r.person)&&
       !r.coerced&&r.consent?.lead!==false&&r.consent?.third===true&&isAdult(r.person)&&
       !window.FamilyLife.related(eng,m[lead]?.id,r.person.id))
       .sort((a,b)=>(a.startDay||0)-(b.startDay||0))[0]||null;
@@ -674,6 +675,7 @@
       eng.saveGame();
       return {ok:true,row,msg:'已支出 ¥'+cost+' 公开强制邀请'+(chosen?' · '+row.person.name:'')+'。家庭卡显示受压关系，不算三方自愿。'};
     }
+    if(m[lead].orientationChosen===true&&!window.RelationshipOrientation.acceptsGender(m[lead],gender))return {ok:false,msg:'受邀者性别不在发起人的个人意愿范围内。'};
     if(m.forced||list(m).some(row=>row?.state==='pressured'))return {ok:false,msg:'先处理现有的勉强关系，不能把压力当作同意。'};
     // Sandbox can supply a prepared test response. Formal play always keeps independent stances.
     const test=eng.canUseSandboxTools()&&['all','partner_no','third_no'].includes(opts.fixture)?opts.fixture:null;
@@ -1218,7 +1220,7 @@
   function firstDeskCandidate(eng,c) {
     return c.family?firstDatingCandidate(eng,c.family,c.row.lead):c.row;
   }
-  const deskCanDate=(eng,c)=>!eng.crossMarriagePreferenceReason?.(c.owner,c.row.person)&&!window.FamilyLife.related(eng,c.owner.id,c.row.person.id)&&!c.family&&c.owner.status==='single'&&(eng.state.members||[]).includes(c.owner)&&
+  const deskCanDate=(eng,c)=>!eng.romanticPreferenceReason?.(c.owner,c.row.person)&&!window.FamilyLife.related(eng,c.owner.id,c.row.person.id)&&!c.family&&c.owner.status==='single'&&(eng.state.members||[]).includes(c.owner)&&
     !(eng.state.marriages||[]).some(m=>m?.male?.id===c.row.person.id||m?.female?.id===c.row.person.id)&&
     !(eng.state.dating||[]).some(d=>d?.male?.id===c.row.person.id||d?.female?.id===c.row.person.id);
 
