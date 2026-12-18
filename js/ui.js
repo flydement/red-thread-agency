@@ -3387,7 +3387,7 @@
             const isMinor = (fr.male.age || 0) < 18 || (fr.female.age || 0) < 18;
             const familiarity=fr.familiarity ?? 0;
             const reasons=fr.pendingFriend?fr.reasons:
-              [isMinor?'双方须年满 18 岁':'',window.FamilyLife.related(engine,fr.male.id,fr.female.id)?'双方不得是近亲':''].filter(Boolean);
+              [isMinor?'双方须年满 18 岁':'',window.FamilyLife.related(engine,fr.male.id,fr.female.id)?'双方不得是近亲':'',engine.crossMarriagePreferenceReason(fr.male,fr.female)].filter(Boolean);
             const blocked=fr.pendingFriend||reasons.length>0;
             const canToDating=!blocked&&familiarity>=50;
             const canToMarry=!blocked&&familiarity>=72;
@@ -4166,7 +4166,8 @@
       const tags = [];
       if (ch.preferFirstMarriage) tags.push('只找头婚');
       if (ch.preferNoEx) tags.push('介意有前任');
-      if (ch.preferIntl) tags.push('🌍 偏好跨国恋');
+      if(window.GameEngine.favorsInternationalMarriage(ch))tags.push('🌍 最爱跨国婚姻');
+      else if (ch.preferIntl) tags.push('🌍 偏好跨国恋');
       if (ch.isOverseasEdu) tags.push(`🎓 海归留学（${ch.overseasEduRegion || '海外'}）`);
       if (ch.orientation === 'same_sex') tags.push('同性取向');
       if(window.HouseholdRelations.adults(window.GameEngine)&&window.HouseholdRelations.secretHistory(ch).some(x=>x.source==='neighbor'&&x.kind==='unfaithful'))tags.push('背叛者');

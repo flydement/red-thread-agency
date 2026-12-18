@@ -1738,7 +1738,7 @@
         ch.marital = '离异';
         ch.divorcedReturn = true;
         ch.marriageCount = Math.max(1, typeof person.marriageCount === 'number' ? person.marriageCount : 1);
-        this.recordExPartner(ch, otherSpouse, reason || marriage.anonymousBreakReason || (marriage.suddenReturn ? '突然返乡，长期异地后离婚' : '婚后感情破裂离婚'), { relationType: 'spouse', yearsMarried: yearsMarHdr });
+        this.recordExPartner(ch, otherSpouse, reason || marriage.anonymousBreakReason || (marriage.suddenReturn ? '突然返乡，长期异地后离婚' : '婚后感情破裂离婚'), { relationType: 'spouse', yearsMarried: yearsMarHdr, divorced:true });
         if(!secret && shiftMap[ch.mainTrait])ch.mainTrait=shiftMap[ch.mainTrait];
         if (ch.wealthTier > 1 && Math.random() < 0.5) ch.wealthTier -= 1;
         ch.willingness = clamp(ch.willingness - 15, 25, 85);
@@ -2101,7 +2101,7 @@
       let bestScore = -999;
       for (const [m, f] of candidates) {
         const ev = this.evaluatePair(m.id, f.id);
-        if (!ev) continue;
+        if (!ev||ev.preferenceReason)continue;
         const minSide = Math.min(ev.maleView.total, ev.femaleView.total);
         const avg = (ev.maleView.total + ev.femaleView.total) / 2;
         const combined = avg * 0.55 + minSide * 0.45;
@@ -2564,6 +2564,8 @@
         female.status = 'single';
         this.state.members.push(female);
       }
+      const crossPreference=this.crossMarriagePreferenceReason(male,female);
+      if(crossPreference)return {ok:false,msg:crossPreference};
       if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       const marriage = {
         id: 'm_sb_' + (this.uid++),
@@ -3442,6 +3444,21 @@
       return this.state.pairBonds[key];
     }
 
+    favorsInternationalMarriage(person) {
+      return person?.gender==='F'&&Number.isFinite(person.age)&&person.age>=18&&
+        (person.favorsCrossBorderMarriage===true||(Array.isArray(person.exes)&&person.exes.some(ex=>ex?.relationType==='spouse'&&ex.endedByDivorce===true&&ex.wasForeign===true)));
+    }
+
+    crossMarriageAffinity(person,other) {
+      return this.favorsInternationalMarriage(person)&&other?.isForeign===true;
+    }
+
+    crossMarriagePreferenceReason(a,b) {
+      if(!a||!b)return '';
+      const person=[a,b].find((p,i)=>this.favorsInternationalMarriage(p)&&[b,a][i].isForeign!==true);
+      return person?`${person.name}有「最爱跨国婚姻」偏好，只考虑外籍伴侣。`:'';
+    }
+
     evaluatePair(maleId, femaleId) {
       const male = this.state.members.find(m => m.id === maleId);
       const female = this.state.members.find(m => m.id === femaleId);
@@ -3454,11 +3471,12 @@
       const forceTotal = bond.forceVal > 0 ? bond.forceVal + Math.floor(this.state.skills.eloquence / 10) : 0;
       const isMinorPair = (male.age || 0) < 18 || (female.age || 0) < 18;
       const restrictedPair=window.FamilyLife.related(this,male.id,female.id);
-      const canNormalMarry = !restrictedPair && !isMinorPair && maleView.total >= 70 && femaleView.total >= 70 && (bond.dates >= 1 || (maleView.total >= 76 && femaleView.total >= 76));
-      const canForceMarry = !restrictedPair && !isMinorPair && !canNormalMarry && forceTotal >= 100;
-      const canStartDating = !restrictedPair && !isMinorPair && !male.needsParentConfirm && !female.needsParentConfirm && maleView.total >= 50 && femaleView.total >= 50;
+      const preferenceReason=this.crossMarriagePreferenceReason(male,female);
+      const canNormalMarry = !restrictedPair && !preferenceReason && !isMinorPair && maleView.total >= 70 && femaleView.total >= 70 && (bond.dates >= 1 || (maleView.total >= 76 && femaleView.total >= 76));
+      const canForceMarry = !restrictedPair && !preferenceReason && !isMinorPair && !canNormalMarry && forceTotal >= 100;
+      const canStartDating = !restrictedPair && !preferenceReason && !isMinorPair && !male.needsParentConfirm && !female.needsParentConfirm && maleView.total >= 50 && femaleView.total >= 50;
       const canAddFriend = Boolean(male && female && male.id !== female.id);
-      const canDate = !restrictedPair && bond.dates < 3 &&
+      const canDate = !restrictedPair && !preferenceReason && bond.dates < 3 &&
         maleView.total >= 36 && femaleView.total >= 36 &&
         (maleView.total >= 45 || femaleView.total >= 45) &&
         !male.needsParentConfirm && !female.needsParentConfirm;
@@ -3467,6 +3485,8 @@
       let gapAdvice = '';
       if(restrictedPair){
         gapAdvice='这组可登记朋友，但不能安排交往或婚配。';
+      }else if(preferenceReason){
+        gapAdvice=preferenceReason+'可以继续做朋友。';
       }else if (male.needsParentConfirm || female.needsParentConfirm) {
         gapAdvice = '一方是父母代报，请先在档案里找本人喝茶确认意愿';
       } else if ((!male.unlockedHidden || !female.unlockedHidden) && (maleView.total < 70 || femaleView.total < 70)) {
@@ -3487,6 +3507,7 @@
         femaleView,
         forceTotal,
         restrictedPair,
+        preferenceReason,
         canDate,
         canAddFriend,
         canStartDating,
@@ -3553,6 +3574,7 @@
       if (!pair || pair.male.status !== 'single' || pair.female.status !== 'single') return {ok:false,msg:'请先选两位仍在名册中的待牵线会员。'};
       if (pair.bond.dates >= 3) return {ok:false,msg:'这对已经正式约见满3次，请决定成单或换人。'};
       if (pair.male.needsParentConfirm || pair.female.needsParentConfirm) return {ok:false,msg:'请先喝茶确认本人意愿，再安排约见。'};
+      if(pair.preferenceReason)return {ok:false,msg:pair.preferenceReason};
       if (!pair.canDate) return {ok:false,msg:'双方意愿还不够，先喝茶聊一聊或换一对。'};
       const cfg=window.GAME_CONFIG;
       const spot=spotId ? cfg.DATE_SPOTS.find(p=>p.id===spotId) : cfg.DATE_SPOTS[0];
@@ -3669,7 +3691,7 @@
     applyForceItem(maleId, femaleId, itemId) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '请先选定双方会员' };
-      if(pair.restrictedPair)return {ok:false,msg:'这组不能安排交往或婚配。'};
+      if(pair.restrictedPair||pair.preferenceReason)return {ok:false,msg:pair.preferenceReason||'这组不能安排交往或婚配。'};
       if ((pair.male.age || 0) < 18 || (pair.female.age || 0) < 18) {
         return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，不可动用强扭成婚道具' };
       }
@@ -3726,7 +3748,7 @@
     finalizeMarriage(maleId, femaleId, isForced = false) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '配对不存在' };
-      if(pair.restrictedPair)return {ok:false,msg:'这组不能安排交往或婚配。'};
+      if(pair.restrictedPair||pair.preferenceReason)return {ok:false,msg:pair.preferenceReason||'这组不能安排交往或婚配。'};
       if ((pair.male.age || 0) < 18 || (pair.female.age || 0) < 18) {
         return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，暂不可办理领证成婚' };
       }
@@ -5345,6 +5367,10 @@
         reason
       };
       if (yearsMarried !== undefined) entry.yearsMarried = yearsMarried;
+      if(relationType==='spouse'&&opts.divorced===true){
+        entry.endedByDivorce=true;entry.wasForeign=partner.isForeign===true;
+        if(entry.wasForeign&&ch.gender==='F'&&ch.age>=18)ch.favorsCrossBorderMarriage=true;
+      }
       if (existingIdx !== -1) {
         ch.exes[existingIdx] = entry;
       } else {
@@ -5539,6 +5565,8 @@
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
       const { male, female } = fr;
+      const crossPreference=this.crossMarriagePreferenceReason(male,female);
+      if(crossPreference)return {ok:false,msg:crossPreference};
       if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
         return { ok: false, msg: '双方满 18 岁后方可推进交往，16~17 岁仅限朋友列表纯友谊联络' };
@@ -5592,6 +5620,8 @@
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
       const { male, female } = fr;
+      const crossPreference=this.crossMarriagePreferenceReason(male,female);
+      if(crossPreference)return {ok:false,msg:crossPreference};
       if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
         return { ok: false, msg: '双方满 18 岁后方可办理领证成婚，16~17 岁仅限朋友列表纯友谊联络' };
@@ -5636,7 +5666,7 @@
       }
       prob = clamp(Number(prob.toFixed(2)), 0.04, 0.58);
       const isMinor = (d.male.age || 0) < 18 || (d.female.age || 0) < 18;
-      const canMarry = !window.FamilyLife.related(this,d.male?.id,d.female?.id) && !isMinor && (aff >= 72 || (aff >= 65 && (d.dates || 0) >= 2));
+      const canMarry = !window.FamilyLife.related(this,d.male?.id,d.female?.id) && !this.crossMarriagePreferenceReason(d.male,d.female) && !isMinor && (aff >= 72 || (aff >= 65 && (d.dates || 0) >= 2));
       const label = prob >= 0.30 ? '极易分手' : (prob >= 0.18 ? '磨合脆弱' : '感情稳定');
       return { prob, pct: Math.round(prob * 100), label, canMarry };
     }
@@ -5644,7 +5674,7 @@
     startDating(maleId, femaleId) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '配对不存在' };
-      if(pair.restrictedPair)return {ok:false,msg:'这组不能安排交往或婚配。'};
+      if(pair.restrictedPair||pair.preferenceReason)return {ok:false,msg:pair.preferenceReason||'这组不能安排交往或婚配。'};
       const { male, female, maleView, femaleView, bond } = pair;
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
         return { ok: false, msg: '16~17 岁仅支持加入「朋友」列表纯友谊联络，满 18 岁后方可确立交往' };
@@ -5777,6 +5807,8 @@
       if (idx === -1) return { ok: false, msg: '未找到该交往记录' };
       const d = this.state.dating[idx];
       const { male, female } = d;
+      const crossPreference=this.crossMarriagePreferenceReason(male,female);
+      if(crossPreference)return {ok:false,msg:crossPreference};
       if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
         return { ok: false, msg: '双方满 18 岁后方可办理领证成婚' };
@@ -5947,7 +5979,7 @@
         ch.marital = '离异';
         ch.divorcedReturn = true;
         ch.marriageCount = Math.max(1, typeof person.marriageCount === 'number' ? person.marriageCount : 1);
-        this.recordExPartner(ch, otherSpouse, '协议离婚', { relationType: 'spouse', yearsMarried: yearsMarAdv });
+        this.recordExPartner(ch, otherSpouse, '协议离婚', { relationType: 'spouse', yearsMarried: yearsMarAdv, divorced:true });
         ch.patience = clamp((person.patience || 60) + 5, 45, 92);
         ch.trust = clamp((person.trust || 55) + 4, 40, 90);
         ch.willingness = clamp((person.willingness || 60), 40, 88);
@@ -7491,7 +7523,7 @@
           // 严格遵守成年人恋爱婚配规则
           if ((a.age || 18) < 18 || (b.age || 18) < 18) continue;
           const ev = this.evaluatePair(a.id, b.id);
-          if (!ev || ev.restrictedPair || !ev.maleView || !ev.femaleView) continue;
+          if (!ev || ev.restrictedPair || ev.preferenceReason || !ev.maleView || !ev.femaleView) continue;
           const minAcc = Math.min(ev.maleView.total, ev.femaleView.total);
           const avgAcc = (ev.maleView.total + ev.femaleView.total) / 2;
           const compat = this.computeInitialCompatibility ? this.computeInitialCompatibility(a, b, null, false) : 60;

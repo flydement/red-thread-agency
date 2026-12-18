@@ -15,6 +15,8 @@
     pottery:Object.freeze({label:'一只手作陶杯',cost:180,gain:20,line:'杯底留有一道浅纹，对方把它放在每天喝水的那张桌上。'})
   });
   const err=msg=>({ok:false,msg});
+  const crossGain=(eng,a,b)=>[a,b].some((p,i)=>p.privateCompanionIntimacyPreference!==false&&
+    eng.crossMarriageAffinity?.(p,[b,a][i]))?3:0;
   const today=eng=>Math.max(1,Math.trunc(Number(eng.state.day)||1));
   const numeric=(x,fallback=0)=>Number.isFinite(x)?x:fallback;
   const clamp=(x,lo=0,hi=100)=>Math.max(lo,Math.min(hi,x));
@@ -260,7 +262,7 @@
     if(no)return err(`${no.name||'一位当事人'}不愿参与这次社交往来，未扣费。`);
     let r=socialPair(eng,actorId,targetId);
     if(!r&&socialRows(eng).length>=SOCIAL_LIMIT)return err('社交联络名单已满，暂不能增加。');
-    const previous=clamp(numeric(r?.affinity)),next=clamp(previous+choice.gain);
+    const previous=clamp(numeric(r?.affinity)),next=clamp(previous+choice.gain+crossGain(eng,left.person,right.person));
     if(choice.cost&&previous===next)return err('社交好感已达上限，无需付费。');
     if(!r){
       r={ids:[actorId,targetId].sort(),affinity:0,count:0,chatCount:0,giftCount:0};
@@ -298,7 +300,7 @@
       person.privateCompanionGiftPreference===false||person.privateCompanionGiftPreferences?.[key]===false:
       person.privateCompanionTopicPreferences?.[key]===false);
     if(unwilling)return err(`${unwilling.name||'一位当事人'}不愿${kind==='gift'?'接收这件礼物':'聊这个话题'}，没有改变关系或扣费。`);
-    const previous=clamp(numeric(t.affinity)),next=clamp(previous+choice.gain);
+    const previous=clamp(numeric(t.affinity)),next=clamp(previous+choice.gain+crossGain(eng,left.person,right.person));
     if(choice.cost&&next===previous)return err('沟通好感已达上限，无需付费。');
     if(choice.cost){
       eng.state.money-=choice.cost;

@@ -112,7 +112,8 @@
         const ours=eng.evaluateOneSide(issuer,person).total;
         const score=Math.round((theirs*2+ours)/3);
         const traitBonus=person.mainTrait==='flirtatious'?.28:0;
-        const base=cap(.20+(score-45)*.01+((person.willingness||55)-55)*.003+traitBonus,traitBonus?.55:.08,traitBonus?.88:.78);
+        const crossBonus=eng.crossMarriageAffinity?.(person,issuer) ? .18 : 0;
+        const base=cap(.20+(score-45)*.01+((person.willingness||55)-55)*.003+traitBonus+crossBonus,traitBonus?.55:.08,(traitBonus||crossBonus)?.90:.78);
         return {person,score,base};
       }).sort((a,b)=>b.score-a.score||a.person.id.localeCompare(b.person.id));
   }
@@ -269,7 +270,10 @@
 
   function firstDatingCandidate(eng,m,lead) {
     // Stable sort keeps insertion order for relationships established on the same day.
+    const owner=m[lead],spouse=m[partnerKey(lead)];
+    const afterSplit=owner?.gender==='F'&&spouse?.isForeign===true?{...owner,favorsCrossBorderMarriage:true}:owner;
     return list(m).filter(r=>r?.lead===lead&&r.id&&Object.hasOwn(states,r.state)&&
+      !eng.crossMarriagePreferenceReason?.(afterSplit,r.person)&&
       !r.coerced&&r.consent?.lead!==false&&r.consent?.third===true&&isAdult(r.person)&&
       !window.FamilyLife.related(eng,m[lead]?.id,r.person.id))
       .sort((a,b)=>(a.startDay||0)-(b.startDay||0))[0]||null;
@@ -446,7 +450,7 @@
     if(row.state==='pressured'&&row.consent?.[role]===false&&person.openRelationshipPreference!==true)
       return {ok:false,msg:person.name+'已明确拒绝；只有本人表达新的自愿意愿后才能改记。'};
     const c={row};
-    const yes=deskWilling(c,person,rng,role==='partner'?.27:.58,'openRelationshipPreference');
+    const yes=deskWilling(c,person,rng,role==='partner'?.27:(.58+(role==='third'&&eng.crossMarriageAffinity?.(person,m[row.lead]) ? .18 : 0)),'openRelationshipPreference');
     row.consent={...row.consent,[role]:yes};
     if(row.desk)row.desk.plan=null;
     (row.decisions||=[]).push({day:eng.state.day,act:'ask_open',role,yes});
@@ -1120,7 +1124,7 @@
   function firstDeskCandidate(eng,c) {
     return c.family?firstDatingCandidate(eng,c.family,c.row.lead):c.row;
   }
-  const deskCanDate=(eng,c)=>!window.FamilyLife.related(eng,c.owner.id,c.row.person.id)&&!c.family&&c.owner.status==='single'&&(eng.state.members||[]).includes(c.owner)&&
+  const deskCanDate=(eng,c)=>!eng.crossMarriagePreferenceReason?.(c.owner,c.row.person)&&!window.FamilyLife.related(eng,c.owner.id,c.row.person.id)&&!c.family&&c.owner.status==='single'&&(eng.state.members||[]).includes(c.owner)&&
     !(eng.state.marriages||[]).some(m=>m?.male?.id===c.row.person.id||m?.female?.id===c.row.person.id)&&
     !(eng.state.dating||[]).some(d=>d?.male?.id===c.row.person.id||d?.female?.id===c.row.person.id);
 
