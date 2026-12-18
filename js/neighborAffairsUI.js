@@ -343,6 +343,8 @@
           <label for="neighborAffairSearch">筛选对方<input id="neighborAffairSearch" type="search" maxlength="40" placeholder="姓名或配偶姓名" value="${safe(S.search)}"></label>
           <label for="neighborAffairTarget" style="grid-column:1 / -1;">与谁来往<select id="neighborAffairTarget"></select></label>
         </div>
+        <div class="county-choices"><button type="button" class="btn-subtle" id="neighborAutoMatch">自动匹配</button></div>
+        <p class="item-desc" id="neighborAutoFeedback" role="status"></p>
         <div id="neighborAffairPairPreview" class="county-plan" hidden></div>
         <div class="relationship-actions neighbor-compose-actions">
           <button type="button" class="btn-subtle" data-neighbor-affair-interact="chat">在街坊聊天</button>
@@ -417,6 +419,16 @@
         !choices.length?'没有符合筛选条件的其他家庭人物。':
         !canPay?'现金不足 ¥80；仍可聊天或帮忙。':'茶馆谈心比免费往来更快增加好感度。';
     };
+    desk.querySelector('#neighborAutoMatch')?.addEventListener('click',()=>{
+      const needle=S.search.trim().toLocaleLowerCase();
+      const matching=people.filter(p=>!needle||[p.name,p.spouseName].some(v=>String(v||'').toLocaleLowerCase().includes(needle)));
+      const result=api.recommend(eng,S.actor,matching.map(p=>p.id));
+      const status=desk.querySelector('#neighborAutoFeedback');
+      if(!result){status.textContent='当前没有合适的候选，请换一位发起人或调整筛选。';return;}
+      S.actor=actor.value=result.actor;S.target=result.target;
+      paint();
+      status.textContent='已选好两位不同家庭的成年人。可先查看，再手动开始往来。';
+    });
     actor?.addEventListener('change',()=>{S.actor=actor.value;S.target='';paint();});
     target?.addEventListener('change',()=>{S.target=target.value;paint();});
     search?.addEventListener('input',()=>{S.search=search.value;paint();});

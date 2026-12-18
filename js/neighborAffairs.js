@@ -56,6 +56,32 @@
   function affinityPair(eng,a,b){
     return rows(eng).findLast(r=>usableEntry(r)&&r.participantIds.includes(a)&&r.participantIds.includes(b));
   }
+  function recommend(eng,actorId,candidateIds){
+    if(!enabled(eng))return null;
+    const index=eligible(eng),actor=index.get(actorId);
+    if(actorId&&!actor)return null;
+    const pool=[...index.values()];
+    const allowed=new Set(candidateIds);
+    const activeRows=rows(eng).filter(usableEntry);
+    const hasRoom=activeRows.length<MAX_THREADS;
+    for(const first of actor?[actor]:pool){
+      let best=null,high=-Infinity;
+      if(first.person.neighborAffairPreference===false)continue;
+      for(const second of pool){
+        const {person}=second;
+        if(!allowed.has(person.id)||person.neighborAffairPreference===false||pairReason(eng,first,second))continue;
+        const existing=affinityPair(eng,first.person.id,person.id);
+        if(existing&&(existing.status!=='neighbor'||existing.affection>=100||
+          !originalMarriage(eng,existing,0)||!originalMarriage(eng,existing,1)))continue;
+        if(!existing&&!hasRoom)continue;
+        const rank=(existing?0:200)+(existing?.affection||0)+
+          (eng.crossMarriageAffinity?.(first.person,person)||eng.crossMarriageAffinity?.(person,first.person)?10:0);
+        if(rank>high){high=rank;best={actor:first.person.id,target:person.id};}
+      }
+      if(best)return best;
+    }
+    return null;
+  }
   function interact(eng,actorId,targetId,kind='chat'){
     if(!enabled(eng))return result(false,'请先开启成年关系剧情。');
     const option=Object.hasOwn(tones,kind)?tones[kind]:window.NeighborActivityCards?.option(eng,actorId,targetId,kind);
@@ -382,5 +408,5 @@
       }))};
   }
   const count=eng=>enabled(eng)?rows(eng).filter(usableEntry).length:null;
-  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,voluntaryExposureOptions,voluntaryExpose,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
+  window.NeighborAffairs={count,snapshot,recommend,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,voluntaryExposureOptions,voluntaryExpose,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
 })();

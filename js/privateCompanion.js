@@ -247,6 +247,28 @@
       chatCount:Math.max(0,Math.floor(numeric(r?.chatCount))),giftCount:Math.max(0,Math.floor(numeric(r?.giftCount))),
       threshold:SOCIAL_GATE,reason};
   }
+  function recommend(eng,actorId,candidateIds){
+    if(!enabled(eng))return null;
+    const index=peopleIndex(eng),from=index.get(actorId);
+    const poolRows=socialRows(eng);
+    const existing=new Set(rows(eng).filter(t=>validRow(t)&&t.participantIds.includes(actorId))
+      .flatMap(t=>t.participantIds));
+    const canTalk=p=>p&&p.privateCompanionSocialPreference!==false&&p.privateCompanionPreference!==false&&
+      Object.keys(topics).some(key=>p.privateCompanionTopicPreferences?.[key]!==false);
+    if(!canTalk(from?.person))return null;
+    let best=null,high=-1;
+    for(const id of candidateIds){
+      const to=index.get(id);
+      if(existing.has(id)||!canTalk(to?.person)||ordinaryReason(eng,from,to)||
+        !Object.keys(topics).some(key=>[from,to].every(x=>x.person.privateCompanionTopicPreferences?.[key]!==false)))continue;
+      const current=socialPair(eng,actorId,id);
+      if(!current&&poolRows.length>=SOCIAL_LIMIT)continue;
+      const affinity=clamp(numeric(current?.affinity));
+      const score=affinity*10+crossGain(eng,from.person,to.person);
+      if(score>high){high=score;best={id,affinity,ready:affinity>=SOCIAL_GATE};}
+    }
+    return best;
+  }
   function social(eng,actorId,targetId,kind,key){
     if(!enabled(eng))return err('请先开启成年关系剧情。');
     const index=peopleIndex(eng),left=index.get(actorId),right=index.get(targetId),blocked=ordinaryReason(eng,left,right);
@@ -370,5 +392,5 @@
     return found;
   }
   const count=eng=>enabled(eng)?rows(eng).filter(validRow).length:0;
-  window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,social,start,act,intimate,cancelIntimate,weekly};
+  window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,act,intimate,cancelIntimate,weekly};
 })();

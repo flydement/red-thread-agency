@@ -31,6 +31,32 @@
     return seen.sort((a,b) => String(a.name).localeCompare(String(b.name),'zh-Hans-CN'));
   }
   // Only newly generated fixtures receive the preset; never edit an existing person's reply.
+  function recommend(eng,pool,retained,size,rng=Math.random){
+    if(!Number.isInteger(size)||size<minimum||size>maximum||retained.length>size||
+      retained.some(id=>!id)||new Set(retained).size!==retained.length)return null;
+    const cache=new Map();
+    const compatible=(a,b)=>{
+      const key=JSON.stringify(a<b?[a,b]:[b,a]);
+      if(!cache.has(key))cache.set(key,!window.FamilyLife.related(eng,a,b));
+      return cache.get(key);
+    };
+    if(retained.some((a,i)=>retained.slice(0,i).some(b=>!compatible(a,b))))return null;
+    const remaining=[...new Set(pool)].filter(id=>!retained.includes(id)&&retained.every(existing=>compatible(existing,id)));
+    if(remaining.length<size-retained.length)return null;
+    for(let attempt=0;attempt<12;attempt++){
+      const shuffled=[...remaining],out=[...retained];
+      for(let i=shuffled.length-1;i>0;i--){
+        const j=Math.floor(rng()*(i+1));
+        [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+      }
+      for(const id of shuffled){
+        if(out.length===size)break;
+        if(out.every(existing=>compatible(existing,id)))out.push(id);
+      }
+      if(out.length===size)return out;
+    }
+    return null;
+  }
   function sandboxPair(eng) {
     if(!active(eng))return {ok:false,msg:'请先开启成人关系与家庭剧情。'};
     const pair=['F','M'].map((gender,i)=>{
@@ -414,6 +440,11 @@
       </nav>
       <section id="anonymousParticipants" class="anonymous-desk-part" tabindex="-1" aria-label="选择参与者">
       ${picker(ui,eng,people,'data-anonymous-person')}
+      <div class="county-choices">
+        <label>匹配人数 <select id="anonymousAutoSize">${Array.from({length:maximum-minimum+1},(_,i)=>`<option value="${i+minimum}">${i+minimum} 人</option>`).join('')}</select></label>
+        <button class="btn-subtle" type="button" id="anonymousAutoMatch">自动匹配</button>
+      </div>
+      <p class="item-desc" id="anonymousAutoFeedback" role="status"></p>
       <div id="anonymousSelected" class="anonymous-selected-grid" aria-label="已选人物"></div></section>
       ${window.AnonymousVenues.markup(ui,eng)}
       <section id="anonymousEnrollment" class="anonymous-desk-part" tabindex="-1" aria-label="交流登记">
@@ -498,6 +529,23 @@
     const venue=window.AnonymousVenues.bind(ui,pane,eng,openProfile);
     for (const el of picks) el.addEventListener('change',()=>{
       willing.checked=false;drafts.set(eng.state,picks.map(p=>p.value));sync(true);
+    });
+    pane.querySelector('#anonymousAutoMatch')?.addEventListener('click',()=>{
+      const size=Number(pane.querySelector('#anonymousAutoSize').value);
+      const ids=selected();
+      const pool=[...new Set(picks.flatMap(el=>[...el.options].filter(o=>o.value&&!o.hidden&&!o.disabled).map(o=>o.value)))].filter(id=>byId.has(id));
+      const status=pane.querySelector('#anonymousAutoFeedback');
+      const out=recommend(eng,pool,ids,size);
+      if(!out){
+        status.textContent=ids.length>size?'当前已选人数超过目标。请减少已选人数，或提高匹配人数。':
+          '找不到符合当前筛选和亲缘条件的一组人。原有选择未改动。';
+        return;
+      }
+      let index=ids.length;
+      for(const el of picks)if(!el.value&&index<out.length)el.value=out[index++];
+      willing.checked=false;
+      drafts.set(eng.state,picks.map(p=>p.value));sync(true);
+      status.textContent='已选 '+out.length+' 位候选。请另行确认每位人物的意愿。';
     });
     willing.addEventListener('change',()=>sync());
     holder.addEventListener('change',()=>sync());

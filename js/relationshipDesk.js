@@ -100,6 +100,7 @@
     const enabled=h.adults(eng);
     const filter=this.relationshipDeskFilter||={group:'family',scope:'all',query:''};
     const rows=h.deskCases(eng), archive=h.deskArchive(eng);
+    const households=enabled?(eng.state.marriages||[]).filter(m=>!h.secretRecruitReason(eng,m,'male')):[];
     const tabsOnly=()=>pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{
       this.manageSubTab=btn.dataset.msub;
       this.renderManage();
@@ -112,6 +113,13 @@
         ${enabled?`
           <p class="relationship-count-banner" id="officeCount" role="status"></p>
           <p class="item-desc">仅供事务所查看。未曝光关系只在私下名单和当事人档案中显示，不会发来信。执行转正前需另行确认。</p>
+          <div class="county-choices">
+            <label for="officeAutoFamily">邀请方
+              <select id="officeAutoFamily">${households.length?households.flatMap((m,i)=>['male','female'].map(role=>
+                `<option value="${i}:${role}">${safe(m[role].name)} · 配偶 ${safe(m[role==='male'?'female':'male'].name)}</option>`)).join(''):
+                '<option value="">暂无有邀请名额的家庭</option>'}</select></label>
+            <button type="button" class="btn-subtle" id="officeAutoMatch" ${households.length?'':'disabled'}>自动匹配</button>
+          </div>
           <div class="relationship-filters">
             <label>查看方式<select id="officeGroup">
               <option value="family">按家庭</option><option value="owner">按发起方</option><option value="third">按第三者</option>
@@ -129,6 +137,11 @@
     tabsOnly();
     pane.querySelector('#officeGoInbox')?.addEventListener('click',()=>this.showCountyTab('inbox'));
     if(!enabled)return;
+    pane.querySelector('#officeAutoMatch')?.addEventListener('click',()=>{
+      const [index,role]=pane.querySelector('#officeAutoFamily').value.split(':');
+      const m=households[Number(index)];
+      if(m&&['male','female'].includes(role))this.openSecretInvite(m.id,role,true);
+    });
     const scope=pane.querySelector('#officeScope'), group=pane.querySelector('#officeGroup'), query=pane.querySelector('#officeSearch');
     scope.value=filter.scope;
     group.value=filter.group;

@@ -2208,7 +2208,7 @@
       root.querySelectorAll('[data-secret-invite]').forEach(el=>el.addEventListener('click',()=>this.openSecretInvite(el.dataset.secretInvite)));
     },
 
-    openSecretInvite(mid,fixedLead=null) {
+    openSecretInvite(mid,fixedLead=null,auto=false) {
       const eng=window.GameEngine,h=window.HouseholdRelations,m=eng.state.marriages.find(x=>x.id===mid);
       if(!m||!h.adults(eng)||eng.isMarriageArchived(m)||!(m.male?.age>=18&&m.female?.age>=18)){
         this.toast('只可在已开启成年剧情的婚后家庭发起。','warn');return;
@@ -2230,6 +2230,7 @@
         <p class="item-desc" id="secretCandidateCount" role="status"></p>
         <p class="item-desc" id="secretPreview" aria-live="polite"></p>
         <div class="secret-recruit-line">
+          <button class="btn-subtle btn-xs" id="secretAutoMatch" type="button">自动匹配</button>
           <button class="btn-subtle btn-xs" id="secretRecruit" type="button" aria-describedby="secretRecruitHint">请社区推荐 3 人</button>
           <small class="item-desc" id="secretRecruitHint"></small>
         </div>
@@ -2257,6 +2258,7 @@
           (!needle||[p.name,p.job].some(s=>String(s||'').toLocaleLowerCase().includes(needle))));
         field('secretCandidateCount').textContent=`当前显示 ${candidates.length} 人／共 ${total} 位可选`;
         const reason=h.secretRecruitReason(eng,m,lead.value);
+        field('secretAutoMatch').disabled=Boolean(reason)||mode.value==='force';
         recruit.disabled=Boolean(reason);
         field('secretRecruitHint').textContent=reason||'可重复请社区推荐，不消耗谈话机会。';
         const ordered=mode.value==='match'?candidates:[...candidates].sort((a,b)=>a.person.name.localeCompare(b.person.name,'zh'));
@@ -2274,6 +2276,20 @@
       sameSex.addEventListener('change',refresh);
       search.addEventListener('input',refresh);
       gender.addEventListener('change',refresh);
+      const recommend=()=>{
+        if(field('secretAutoMatch').disabled)return;
+        const match=candidates.filter(x=>x.person.secretInvitationPreference!==false&&
+          !window.FamilyLife.related(eng,x.person.id,m[lead.value==='male'?'female':'male'].id))
+          .sort((a,b)=>b.base-a.base||b.score-a.score)[0];
+        if(!match){
+          candidate.value='';preview();
+          field('secretCandidateCount').textContent='没有符合筛选条件、可询问意愿的候选。';
+          return;
+        }
+        candidate.value=match.person.id;preview();
+        field('secretCandidateCount').textContent='已推荐 '+match.person.name+'；尚未发出邀请。';
+      };
+      field('secretAutoMatch').addEventListener('click',recommend);
       recruit.addEventListener('click',()=>{
         const r=h.recruitSecretCandidates(eng,mid,lead.value,mode.value,forceOptions());
         this.toast(r.msg,r.ok?'jade':'warn');
@@ -2293,6 +2309,7 @@
         else refresh();
       });
       refresh();
+      if(auto)recommend();
     },
 
     openSecretRoster(mid,lead) {

@@ -135,6 +135,7 @@
         <select id="pcActor" aria-describedby="pcActorMarital" ${lockedActor?'disabled':''}>${people.map(p=>`<option value="${esc(p.id)}" ${p.id===actor.id?'selected':''}>${esc(personName(p)+' · '+marriageStatus(p,full))}</option>`).join('')}</select>
         <small id="pcActorMarital" class="item-desc">婚姻状态：${esc(marriageStatus(actor,full))}</small></label>
         <label class="pc-target-select">选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label></div>
+      <div class="county-choices"><button class="btn-subtle" type="button" id="pcAutoMatch">自动匹配</button></div>
       ${target?`<button type="button" class="btn-subtle btn-xs ledger-mobile-shortcut" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}
       <details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
         <label>按姓名或身份筛选 <input id="pcSearch" type="search" value="${esc(draft.query)}" placeholder="姓名、身份或年龄"></label>
@@ -190,6 +191,14 @@
     });
     const setTarget=id=>{draft.target=id;draft.confirm=false;draft.notice='';render({focus:'#pcTarget'});};
     host.querySelector('#pcTarget')?.addEventListener('change',e=>setTarget(e.target.value));
+    host.querySelector('#pcAutoMatch')?.addEventListener('click',()=>{
+      const match=api.recommend(eng,actor?.id,matches.map(p=>p.id));
+      draft.notice=match?(match.ready?'已选符合好感门槛的候选，请另行确认邀请。':
+        '已推荐一位可先聊天的候选。好感尚不足，不能直接发起私密沟通。'):
+        '没有适合的新对象。可调整筛选或更换操作身份。';
+      if(match){draft.target=match.id;draft.confirm=false;draft.thread='';}
+      render({focus:'#pcAutoMatch'});
+    });
     host.querySelector('#pcSelectedJump')?.addEventListener('click',()=>{
       const section=host.querySelector('#pcSelectedPreview');
       if(!section)return;
