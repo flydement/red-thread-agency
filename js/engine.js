@@ -5770,11 +5770,11 @@
       };
     }
 
-    adviseDivorce(marriageId) {
+    adviseDivorce(marriageId, {exposedRowId} = {}) {
       const idx = this.state.marriages.findIndex(m => m.id === marriageId);
       if (idx === -1) return { ok: false, msg: '未找到该已婚家庭记录' };
       const m = this.state.marriages[idx];
-      const secret=window.HouseholdRelations.prepareSecretSplit(this,m);
+      const secret=window.HouseholdRelations.prepareSecretSplit(this,m,exposedRowId);
       window.HouseholdRelations.endMarriage(this,m);
       this.state.marriages.splice(idx, 1);
       this.state.stats.divorces = (this.state.stats.divorces || 0) + 1;

@@ -211,18 +211,29 @@
     return {ok:true,msg:'已结束联系，对方回到会员池；个人经历仍保留。'};
   }
 
-  function prepareSecretSplit(eng,m) {
+  // Public invitations also carry a publication date, but are not discoveries.
+  const isExposure=row=>Boolean(row?.id&&roles.has(row.lead)&&isAdult(row.person)&&
+    row.revealedOn!=null&&row.state!=='hidden'&&!row.publicInvite);
+
+  function firstDatingCandidate(m,lead) {
+    // Stable sort keeps insertion order for relationships established on the same day.
+    return list(m).filter(r=>r?.lead===lead&&r.id&&Object.hasOwn(states,r.state)&&
+      !r.coerced&&r.consent?.lead!==false&&r.consent?.third===true&&isAdult(r.person))
+      .sort((a,b)=>(a.startDay||0)-(b.startDay||0))[0]||null;
+  }
+
+  function prepareSecretSplit(eng,m,exposedRowId) {
     if(!adults(eng))return null;
     const rows=list(m);
-    const exposed=rows.find(r=>r.id===m.deskAgreementId&&r.revealedOn!=null)||
-      rows.find(r=>(r.privateInvite||r.deskDisclosed)&&r.revealedOn!=null);
+    const exposed=rows.find(r=>r.id===exposedRowId&&isExposure(r))||
+      rows.find(r=>r.id===m.deskAgreementId&&isExposure(r))||
+      [...rows].reverse().filter(isExposure).sort((a,b)=>b.revealedOn-a.revealedOn)[0];
     if(!exposed)return null;
-    // The earliest still-active consensual third party of the exposed spouse takes the partner slot.
-    const eligible=rows.filter(r=>r.lead===exposed.lead&&r.consent?.third===true&&isAdult(r.person))
-      .sort((a,b)=>(a.startDay||0)-(b.startDay||0));
-    const first=eligible[0]||null;
-    // A previously undisclosed first relation becomes public with promotion; preserve its history too.
-    if(first && (first.privateInvite||first.state==='hidden'))recordExposure(eng,m,first);
+    const first=firstDatingCandidate(m,exposed.lead);
+    recordExposure(eng,m,exposed);
+    // An earlier secret becomes public only when it takes the dating slot.
+    if(first?.state==='hidden')recordExposure(eng,m,first);
+    window.FamilyGrowth.syncHousehold(m);
     for(const row of rows)careAfterLeaving(m,row);
     if((m.children||[]).some(child=>child?.householdOrigin)){
       (m.countyRelationship ||= {}).carePlan='原家庭结构已改变；维持孩子日常，再重新协商照护。';
@@ -269,7 +280,7 @@
       const baseRisk=cap(.84+(55-(m.satisfaction||55))*.004+(list(m).length-1)*.025,.76,.96);
       const risk=baseRisk*(row.coerced&&pressureSupportActive(eng,row)?.78:1);
       if(rng()<risk){
-        const done=eng.adviseDivorce(m.id);
+        const done=eng.adviseDivorce(m.id,{exposedRowId:row.id});
         if(done.ok){
           const history=window.CountyChronicle.data(eng.state).history;
           history.unshift({day:eng.state.day,title:'私下关系曝光 · 离婚',note:done.msg,adult:true});
@@ -344,7 +355,7 @@
     const row=getVisible(eng,m).find(x=>x.id===rid);
     if(!row)return {ok:false,msg:'这段关系尚未公开、已结束，或成人剧情已关闭。'};
     if(act==='divorce'){
-      const res=eng.adviseDivorce(m.id);
+      const res=eng.adviseDivorce(m.id,{exposedRowId:row.id});
       return res.ok&&!res.privateSplit?{...res,msg:'夫妻已离异并回到牵线池；第三方也不再占用这户家庭。'}:res;
     }
     if(act==='open'){
@@ -753,8 +764,7 @@
     return rng()<cap(base+((person?.trust||55)-55)*.006+deskRapport(c,person)*.017,.10,.92);
   }
   function firstDeskCandidate(c) {
-    return c.family?list(c.family).filter(r=>r.lead===c.row.lead&&r.consent?.third===true&&isAdult(r.person))
-      .sort((a,b)=>(a.startDay||0)-(b.startDay||0))[0]:c.row;
+    return c.family?firstDatingCandidate(c.family,c.row.lead):c.row;
   }
   const deskCanDate=(eng,c)=>!c.family&&c.owner.status==='single'&&(eng.state.members||[]).includes(c.owner)&&
     !(eng.state.marriages||[]).some(m=>m?.male?.id===c.row.person.id||m?.female?.id===c.row.person.id)&&
