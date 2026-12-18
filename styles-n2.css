@@ -1,0 +1,22 @@
+#n2ActorButton { margin-inline-start:auto; min-height:44px; max-width:46%; line-height:1.2; overflow-wrap:anywhere; }
+#n2CommerceStreet { min-height:40px; }
+.n2-personal #pauseOrdersBtn, .n2-personal #openCountyBtn, .n2-personal #openInboxBtn,
+.n2-personal #refreshStreetBtn, .n2-personal #openHandbookBtn { display:none; }
+.n2-label { display:grid; gap:.35rem; margin-block:.6rem; }
+.n2-label :is(input,select) { min-width:0; width:100%; font:inherit; min-height:44px; }
+.n2-people { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 210px),1fr)); gap:.5rem; }
+.n2-person-card { display:flex; gap:.6rem; align-items:center; min-height:56px; border:1px solid #d9cbb9;
+  background:#f4eadb; color:#4b3126; border-radius:10px; padding:.4rem .65rem; text-align:start; }
+.n2-person-card[hidden] { display:none; }
+.n2-person-card small { display:block; }
+.n2-person-card > span:last-child { overflow-wrap:anywhere; }
+.n2-todo { display:block; margin:.4rem 0; min-height:44px; }
+.n2-panel .county-choices button, #n2ActorConfirm, #n2ActorCancel { min-height:44px; }
+.n2-street-zone { border-radius:12px; }
+.n2-storefronts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; padding:.5rem 0 .75rem; }
+.n2-storefront { min-height:115px; white-space:normal; color:#34281f; border:2px solid #9a7755; border-radius:12px 12px 6px 6px; background:#f3dcc0; display:grid; align-content:center; padding:4px; gap:3px; }
+.n2-storefront:nth-child(2) { background:#e7d8be; }
+.n2-storefront:nth-child(3) { background:#e4d3cf; }
+.n2-storefront:nth-child(4) { background:#d9e1ce; }
+.n2-storefront > span { font-size:1.6rem; color:#983431; line-height:1.25; }
+.n2-storefront > * { display:block; overflow-wrap:anywhere; }

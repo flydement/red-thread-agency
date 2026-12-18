@@ -109,8 +109,8 @@
   }
   const birthAge=Object.freeze({minimum:18,motherMax:48,fatherMax:70});
   const ageFits=(person,gender,max)=>person?.gender===gender&&Number.isFinite(person.age)&&person.age>=birthAge.minimum&&person.age<=max;
-  const canStartPregnancy=person=>ageFits(person,'F',birthAge.motherMax);
-  const canFatherBirth=person=>ageFits(person,'M',birthAge.fatherMax);
+  const canStartPregnancy=person=>ageFits(person,'F',birthAge.motherMax)&&!window.N2?.protected(person.id);
+  const canFatherBirth=person=>ageFits(person,'M',birthAge.fatherMax)&&!window.N2?.protected(person.id);
   const birthAgeLabel=`女方 ${birthAge.minimum}–${birthAge.motherMax} 岁、男方 ${birthAge.minimum}–${birthAge.fatherMax} 岁`;
   const pregnancyMax=270;
   const canBePregnant=person=>person?.gender==='F'&&person.age>=18&&person.isUnmarriedPregnant===true;

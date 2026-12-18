@@ -7,11 +7,11 @@
    ========================================================================== */
 
 (function () {
-  const SAVE_KEY = 'red_thread_agency_save_v1';
-  const PRACTICE_SAVE_KEY = 'red_thread_agency_practice_v1';
-  const PRACTICE_CHECKPOINT_KEY = 'red_thread_agency_practice_checkpoint_v1';
-  const DIRECT_CHECKPOINT_KEY = 'red_thread_agency_direct_checkpoint_v1';
-  const PRACTICE_SESSION_KEY = 'red_thread_agency_active_slot';
+  const SAVE_KEY = 'red_thread_agency_n2_save_v1';
+  const PRACTICE_SAVE_KEY = 'red_thread_agency_n2_practice_v1';
+  const PRACTICE_CHECKPOINT_KEY = 'red_thread_agency_n2_practice_checkpoint_v1';
+  const DIRECT_CHECKPOINT_KEY = 'red_thread_agency_n2_direct_checkpoint_v1';
+  const PRACTICE_SESSION_KEY = 'red_thread_agency_n2_active_slot';
 
   function getNextSaveUid(save) {
     let next = Number.isSafeInteger(save.nextUid) && save.nextUid >= 100 ? save.nextUid : 100;
@@ -5855,17 +5855,18 @@
       return { ok: true, dating: d, msg: `谈心成功！感情度 +${affGain}（当前 ${d.affection}）、契合度 +${compGain}。` };
     }
 
-    dateDatingCouple(datingId) {
+    dateDatingCouple(datingId,{personalPayerId=null}={}) {
       const d = (this.state.dating || []).find(x => x.id === datingId);
       if (!d) return { ok: false, msg: '未找到该交往记录' };
       if(window.FamilyLife.related(this,d.male?.id,d.female?.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if (!(d.male?.age >= 18 && d.female?.age >= 18)) return {ok:false,msg:'双方未满 18 岁，不能安排交往约会。'};
       const cost = 60;
-      if (this.state.money < cost) {
+      const personal=personalPayerId&&window.N2?.actor()?.id===personalPayerId&&[d.male.id,d.female.id].includes(personalPayerId);
+      if(personalPayerId&&!personal)return {ok:false,msg:'当前身份不能为这次约会付款。'};
+      if (personal?!window.N2.pay(cost,personalPayerId):this.state.money < cost) {
         return { ok: false, msg: `现金不足，安排交往约会升温需要 ¥${cost}` };
       }
-      this.state.money -= cost;
-      this.state.stats.totalExpense += cost;
+      if(!personal){this.state.money -= cost;this.state.stats.totalExpense += cost;}
       d.lastDateDay = this.state.day;
       d.dates = (d.dates || 0) + 1;
       const affGain = randInt(12, 16);

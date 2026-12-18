@@ -45,6 +45,7 @@
     if(!m||eng.isMarriageArchived(m)||!mother||mother.id!==wifeId)return '仅可在有效婚姻的妻子档案中登记。';
     if(!father||father.id===mother.id)return '当前伴侣组合不符合游戏内夫妻亲生计划条件。';
     if(m.forced&&!pressured)return '关系仍处于受压状态，不能登记自愿怀孕计划。';
+    if([mother,father].some(p=>window.N2?.protected(p.id)))return '避孕或绝育保护生效，不能登记新孕期。';
     const life=window.FamilyLife,ageBlockers=[
       !life.canStartPregnancy(mother)?mother:null,!life.canFatherBirth(father)?father:null
     ].filter(Boolean);

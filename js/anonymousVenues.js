@@ -247,7 +247,7 @@
       <ol class="anonymous-venue-dialogue" id="anonymousVenueDialogue" aria-live="polite" aria-label="场景对话"></ol>
     </details>`;
   }
-  function bind(ui,pane,eng,openProfile) {
+  function bind(ui,pane,eng,openProfile,lockedActorId=null) {
     const state=current(eng);
     const picker=pane.querySelector('#anonymousVenueSelect');
     const stage=pane.querySelector('#anonymousVenueMap');
@@ -291,7 +291,7 @@
       }
     }
     function chooseActor(id,{scroll=false}={}){
-      if(!people.some(p=>p.id===id))return;
+      if((lockedActorId&&id!==lockedActorId)||!people.some(p=>p.id===id))return;
       stopWalking();
       const old=state.actor;
       if(old&&old!==id)state.target=old;
@@ -381,12 +381,12 @@
         ${pair?`<div id="anonymousVenueRapport"><label>本次匿名好感：<strong>${score}/100</strong><progress value="${score}" max="100"></progress></label></div>`:''}
         <div class="anonymous-venue-actions">
           <button type="button" class="btn-subtle" data-anonymous-scene-action="profile">查看当前人物资料</button>
-          ${target?'<button type="button" class="btn-subtle" data-anonymous-scene-action="swap">改为扮演对方</button>':''}
+          ${target&&!lockedActorId?'<button type="button" class="btn-subtle" data-anonymous-scene-action="swap">改为扮演对方</button>':''}
           ${target?Object.entries(topics).map(([id,t])=>`<button type="button" class="btn-subtle" data-anonymous-scene-action="${id}">${esc(t.label)}</button>`).join(''):''}
           ${pair?isFriend?'<span class="item-desc">已是朋友</span>':`<button type="button" class="btn-subtle" data-anonymous-scene-action="friend" ${score<100?'disabled':''}>邀请成为朋友${score<100?'（好感需 100）':''}</button>`:''}
         </div>
         ${pair&&available.length?`<section class="anonymous-extras" aria-label="场景活动"><strong>场景活动</strong>
-          <p class="item-desc">每组人物在每个场地的同一活动，本次只能参加一次。付费仅扣游戏币。</p>
+          <p class="item-desc">每组人物在每个场地的同一活动，本次只能参加一次。${lockedActorId?'付费按人物私人钱包在完成后结算。':'付费仅扣游戏币。'}</p>
           <div class="anonymous-event-grid">${available.map(([id,event])=>{
             const used=state.used.has(eventKey(id));
             return `<button type="button" class="btn-subtle anonymous-event" data-anonymous-venue-event="${esc(id)}" ${used?'disabled':''}>
@@ -428,7 +428,7 @@
             <div class="anonymous-encounter-topics" aria-label="免费聊天">${Object.entries(topics).map(([id,t])=>`<button type="button" class="btn-subtle" data-scene-encounter-topic="${esc(id)}">${esc(t.label)}</button>`).join('')}</div>
             ${events.length?`<details class="anonymous-encounter-events" ${compact?'':'open'}>
               <summary><strong>场景活动</strong><span>${events.length} 项 · 含免费及付费</span></summary>
-              <p class="item-desc">付费活动只在成功参加时扣游戏币。</p>
+              <p class="item-desc">${lockedActorId?'只有成功参加后才结算个人钱包。':'付费活动只在成功参加时扣游戏币。'}</p>
               <div class="anonymous-event-grid">${events.map(([id,event])=>{
                 const done=state.used.has(JSON.stringify([state.venue,key,id]));
                 return `<button type="button" class="btn-subtle anonymous-event" data-scene-encounter-event="${esc(id)}" ${done?'disabled':''}>
@@ -439,7 +439,7 @@
             <p class="item-desc" id="anonymousEncounterFeedback" role="status"></p>
             <div class="anonymous-encounter-controls">
               <button type="button" class="btn-subtle" id="anonymousEncounterProfile">人物资料</button>
-              <button type="button" class="btn-subtle" id="anonymousEncounterSwitch">切换主角</button>
+              ${lockedActorId?'':'<button type="button" class="btn-subtle" id="anonymousEncounterSwitch">切换主角</button>'}
               <button type="button" class="btn-primary" id="anonymousEncounterBack">返回场景</button>
             </div>
           </footer>
@@ -448,7 +448,7 @@
       modal.querySelector('#anonymousEncounterTitle').focus({preventScroll:true});
       const exit=()=>{ui.closeModal();actorButton(id)?.focus({preventScroll:true});};
       modal.querySelector('#anonymousEncounterBack').addEventListener('click',exit);
-      modal.querySelector('#anonymousEncounterSwitch').addEventListener('click',()=>{ui.closeModal();chooseActor(id);actorButton(id)?.focus({preventScroll:true});});
+      modal.querySelector('#anonymousEncounterSwitch')?.addEventListener('click',()=>{ui.closeModal();chooseActor(id);actorButton(id)?.focus({preventScroll:true});});
       modal.querySelector('#anonymousEncounterProfile').addEventListener('click',()=>openProfile(id));
       modal.querySelectorAll('[data-scene-encounter-topic]').forEach(btn=>btn.addEventListener('click',()=>{
         if(topicAction(btn.dataset.sceneEncounterTopic,actor,target))exit();
@@ -477,14 +477,22 @@
       const pair=[a.id,b.id],key=friendKey(pair),eventKey=JSON.stringify([state.venue,key,id]);
       if(state.used.has(eventKey))return;
       const price=event.cost;
-      if(price>0&&(!Number.isFinite(eng.state.money)||eng.state.money<price)){
+      const payment=price>0?window.AnonymousLedger.preparePersonalPayment(eng,a,[a,b],price):null;
+      if(payment&&!payment.ok){state.notice=payment.msg;render();return;}
+      if(price>0&&!payment.personal&&(!Number.isFinite(eng.state.money)||eng.state.money<price)){
         state.notice='资金不足：需要 ¥'+price.toLocaleString('zh-CN')+' 游戏币，未扣款。';render();return;
       }
+      if(payment?.personal){
+        const eligible=new Set(window.AnonymousLedger.candidates(eng).map(p=>p.id));
+        if(lockedActorId!==a.id||!eligible.has(a.id)||!eligible.has(b.id)||window.FamilyLife.related(eng,a.id,b.id)){
+          state.notice='当前身份或对话对象不符合活动条件，未扣款。';render();return;
+        }
+        if(!payment.debit()){state.notice='个人余额不足，未扣款。';render();return;}
+      }
       state.used.add(eventKey);
-      if(price>0){
+      if(price>0&&!payment.personal){
         eng.state.money-=price;
         eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+price;
-        eng.saveGame();
         const top=document.getElementById('topMoneyText');
         if(top)top.textContent='¥'+eng.state.money.toLocaleString();
       }
@@ -493,7 +501,13 @@
       const [say,reply]=event.lines[(state.turn++)%event.lines.length];
       state.lines.push({actor:a.name,target:b.name,say,reply});
       if(state.lines.length>4)state.lines.shift();
-      state.notice=`「${event.label}」完成${price?' · 扣除 ¥'+price.toLocaleString('zh-CN'):''} · 本次匿名好感 +${next-prior}。`;
+      if(payment?.personal){
+        payment.credit();
+        const balance=pane.querySelector('#anonymousPersonalBalance');
+        if(balance)balance.textContent='¥'+window.N2.profile(a.id).balance.toLocaleString('zh-CN');
+      }
+      if(price>0)eng.saveGame();
+      state.notice=`「${event.label}」完成${price?' · '+(payment.personal?payment.summary:'扣除 ¥'+price.toLocaleString('zh-CN')):''} · 本次匿名好感 +${next-prior}。`;
       render();return true;
     }
     function topicAction(id,a,b){
@@ -537,6 +551,10 @@
       people=list.filter(Boolean);
       const group=JSON.stringify(people.map(p=>p.id));
       if(group!==state.group){state.group=group;resetDialogue();}
+      if(lockedActorId&&people.some(p=>p.id===lockedActorId)&&state.actor!==lockedActorId){
+        state.actor=lockedActorId;
+        state.target=people.find(p=>p.id!==lockedActorId)?.id||null;
+      }
       render();
     },chooseActor,selectedVenue:()=>state.venue,chosenTarget:()=>state.target||null};
   }

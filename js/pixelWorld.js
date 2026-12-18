@@ -379,9 +379,16 @@
         });
       }
 
-      this.entities = ents;
+      const n2=window.N2,actor=n2?.actor();
+      if(actor&&sid==='shop'){
+        const char=n2.matchmaker();
+        ents.push({type:'n2_npc',id:char.id,char,name:char.name,badge:'事务所店主',x:390,y:220,w:38,h:58,
+          standX:416,standY:244,sprite:n2.redSprite()});
+      }
+      this.n2ActorSprite=actor?window.PortraitEngine.getPixelSpriteSpec(actor):null;
+      this.entities = actor?ents.filter(e=>e.char?.id!==actor.id):ents;
       if (this.player && this.player.pendingTarget) {
-        const stillHere = ents.some(e => e.id === this.player.pendingTarget.id);
+        const stillHere = this.entities.some(e => e.id === this.player.pendingTarget.id);
         if (!stillHere) this.player.pendingTarget = null;
       }
     }
@@ -794,7 +801,7 @@
           this.drawHD2DHumanSprite(
             this.player.x,
             this.player.y,
-            { isFemale: true, skin: '#fde4d2', hair: '#261a17', bunHair: true, top: '#c82829', inner: '#fff7ee', bottom: '#2b2329' },
+            this.n2ActorSprite || { isFemale: true, skin: '#fde4d2', hair: '#261a17', bunHair: true, top: '#c82829', inner: '#fff7ee', bottom: '#2b2329' },
             this.player.walking,
             this.player.walkFrame,
             false,
