@@ -1215,12 +1215,16 @@
     const dst = outImg.data;
     const tailored = styling.outfit !== 'original';
     const garmentPalette = {
-      summer: [199, .22, .15], daily: [121, .16, .03], formal: [335, .34, -.13]
+      summer: [200, .25, .08], daily: [132, .19, -.045], formal: [338, .41, -.19]
     }[styling.outfit];
-    const swatch = style && styling.style !== 'auto' ? style.swatch : garmentPalette;
+    const swatch = garmentPalette || (style && styling.style !== 'auto' ? style.swatch : null);
     const palette = swatch
-      ? {h: swatch[0], s: swatch[1], lShift: garmentPalette ? garmentPalette[2] : swatch[2]}
+      ? {h:swatch[0], s:swatch[1], lShift:swatch[2]}
       : (INTL_PHOTOS[look.templateId] ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0]);
+    const keepLongHair = char.gender === 'F' && ![
+      'f_auntie_market','f_senior_warm','f_elder_sixty','f_playful_beret','f_cozy_ribbon',
+      'f_intl_black_sec','f_intl_jp_kaori','f_intl_kr_soyeon'
+    ].includes(look.templateId);
     const garmentStartY = Math.max(235, tpl.anchors.collarY - 10);
 
     for (let y = 0; y < CH; y++) {
@@ -1235,12 +1239,16 @@
 
         let r = src[idx], g = src[idx + 1], b = src[idx + 2];
 
-        const bareNeckZone = y < 278 && Math.abs(x - tpl.anchors.faceCX) < 25;
-        if (blend > 0 && !bareNeckZone && !isSkinPixel(r, g, b)) {
-          // 排除深黑发尾（上半部分延伸下来的极暗像素），专注衣物换色
+        const side = Math.abs(x - tpl.anchors.faceCX);
+        // Protect the neck and long hair, not every warm-coloured pixel: linen itself can be skin-toned.
+        const neckWidth = Math.max(0, 41 - (y - garmentStartY) * .43);
+        if (blend > 0 && !(y < garmentStartY + 80 && side < neckWidth && isSkinPixel(r, g, b))) {
           const [, s0, l0] = rgbToHsl(r, g, b);
-          const isLikelyLongHair = (y < CH * 0.72 && l0 < 0.22 && s0 < 0.35);
-          if (!isLikelyLongHair && l0 > 0.07 && l0 < 0.98) {
+          const hairEdge = keepLongHair && y < 423 && side > 34 && side < 138;
+          const hairLimit = hairEdge ? (.51 - Math.max(0, y - 306) * .0009) : .18;
+          const fabricWeight = hairEdge ? Math.max(0, Math.min(1, (l0 - hairLimit) / .15)) : (l0 < .18 && s0 < .4 ? .12 : 1);
+          const recolorWeight = blend * fabricWeight;
+          if (recolorWeight > .02 && l0 > .065 && l0 < .995) {
             const at = x - tpl.anchors.faceCX;
             const clothingY = y - garmentStartY;
             let stitch = 0, thread = palette.h, saturation = palette.s;
@@ -1258,9 +1266,9 @@
             }
             const targetL = Math.max(0.1, Math.min(0.88, l0 + (palette.lShift || 0) + stitch));
             const [nr, ng, nb] = hslToRgb(thread, saturation, targetL);
-            r = Math.round(r * (1 - blend) + nr * blend);
-            g = Math.round(g * (1 - blend) + ng * blend);
-            b = Math.round(b * (1 - blend) + nb * blend);
+            r = Math.round(r * (1 - recolorWeight) + nr * recolorWeight);
+            g = Math.round(g * (1 - recolorWeight) + ng * recolorWeight);
+            b = Math.round(b * (1 - recolorWeight) + nb * recolorWeight);
           }
         }
 
