@@ -109,7 +109,7 @@
     white-space:normal;
     font-size:.74rem;
   }
-  #privateCompanionDesk .pc-thread-open {
+  #privateCompanionDesk .pc-thread-card {
     display:grid;
     grid-template-columns:minmax(0,1fr);
     gap:4px;
@@ -118,7 +118,7 @@
     padding:6px;
     text-align:start;
   }
-  #privateCompanionDesk .pc-thread-open[aria-current="true"] {
+  #privateCompanionDesk .pc-thread-card.is-current {
     border-color:#8b5c4a;
     background:var(--surface-tint);
   }

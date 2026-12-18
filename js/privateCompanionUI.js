@@ -66,18 +66,20 @@
       const names=people.map(p=>p.name).join(' 与 ');
       const status=t.intimateToday?'今日已记录':t.intimacyReason?'暂不可记录':'今日可记录';
       const state=t.intimateToday?'done':t.intimacyReason?'muted':'ready';
-      return `<article class="pc-thread" data-pc-thread-row="${esc(t.id)}">
-        <button type="button" class="pc-thread-open" data-pc-thread="${esc(t.id)}" aria-label="${esc('打开 '+names+' 的互动')}"${active?.id===t.id?' aria-current="true"':''}>
-          <span class="pc-thread-people">${people.map(p=>`<span class="pc-thread-person">
-            ${portrait(p,full)}<span class="pc-thread-person-label"><strong>${esc(p.name)}</strong>
-            <small>${esc(p.relationshipLabel||'成年人物')}</small></span></span>`).join('')}</span>
-          <span class="pc-thread-count"><span>累计私密沟通</span><strong>${t.intimateCount||0}</strong><span>次</span></span>
-          <span class="pc-thread-meta">
-            <span class="pc-thread-status is-${state}">${status}</span><span>好感 ${t.affinity||0}/100</span>
-            ${t.discovered?'<span class="pc-thread-alert">已被发现</span>':t.discoveryRisk?`<span class="pc-thread-alert">发现风险 ${t.discoveryRisk}%</span>`:''}
-            <span class="pc-thread-cta">互动 ›</span>
-          </span>
-        </button>
+      return `<article class="pc-thread pc-thread-card${active?.id===t.id?' is-current':''}" data-pc-thread-row="${esc(t.id)}">
+        <div class="pc-thread-people">${people.map(p=>{
+          const content=`${portrait(p,full)}<span class="pc-thread-person-label"><strong>${esc(p.name)}</strong>
+            <small>${esc(p.relationshipLabel||'成年人物')}</small></span>`;
+          return ui.resolveLinkedProfile(p.id)?
+            `<button type="button" class="pc-thread-person pc-thread-profile" data-pc-profile="${esc(p.id)}" aria-label="${esc('查看 '+p.name+' 的个人资料')}">${content}</button>`:
+            `<span class="pc-thread-person">${content}</span>`;
+        }).join('')}</div>
+        <div class="pc-thread-count"><span>累计私密沟通</span><strong>${t.intimateCount||0}</strong><span>次</span></div>
+        <div class="pc-thread-meta">
+          <span class="pc-thread-status is-${state}">${status}</span><span>好感 ${t.affinity||0}/100</span>
+          ${t.discovered?'<span class="pc-thread-alert">已被发现</span>':t.discoveryRisk?`<span class="pc-thread-alert">发现风险 ${t.discoveryRisk}%</span>`:''}
+          <button type="button" class="pc-thread-cta btn-subtle" data-pc-thread="${esc(t.id)}" aria-label="${esc('打开 '+names+' 的互动')}"${active?.id===t.id?' aria-current="true"':''}>互动 ›</button>
+        </div>
       </article>`;
     }
     const interaction=active?`<section class="county-card pc-active" id="pcActive" aria-label="当前互动">
@@ -205,6 +207,16 @@
       if(!Object.hasOwn(listModes,mode))return;
       draft.listMode=mode;
       render({focus:`[data-pc-list-mode="${mode}"]`});
+    }));
+    host.querySelectorAll('[data-pc-profile]').forEach(btn=>btn.addEventListener('click',()=>{
+      const id=btn.dataset.pcProfile, row=btn.closest('[data-pc-thread-row]').dataset.pcThreadRow;
+      const linked=ui.resolveLinkedProfile(id);
+      if(!linked){ui.toast('这位人物的资料目前无法打开。','warn');return;}
+      ui.openCharacterProfileModal(linked.person,{...linked.openOpts,profileBackLabel:'返回私密伴侣台账',onProfileBack:()=>{
+        ui.closeModal();
+        const card=[...host.querySelectorAll('[data-pc-thread-row]')].find(el=>el.dataset.pcThreadRow===row);
+        [...(card?.querySelectorAll('[data-pc-profile]')||[])].find(el=>el.dataset.pcProfile===id)?.focus({preventScroll:true});
+      }});
     }));
     host.querySelectorAll('[data-pc-thread]').forEach(btn=>btn.addEventListener('click',()=>{
       draft.thread=btn.dataset.pcThread;draft.notice='';render({scroll:true});

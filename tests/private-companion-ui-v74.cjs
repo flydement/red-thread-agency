@@ -60,15 +60,29 @@ const assert=require('node:assert/strict');
    assert.equal(await threadCard.locator('.avatar-thumb').count(),2);
    const [firstAvatar,secondAvatar]=await threadCard.locator('.avatar-thumb').evaluateAll(els=>els.map(e=>({x:e.getBoundingClientRect().x,width:e.getBoundingClientRect().width})));
    assert.ok(secondAvatar.x-firstAvatar.x-firstAvatar.width<145,'paired avatars stay grouped');
-   assert.ok((await threadCard.locator('button').boundingBox()).height>=44,'touch target remains usable');
+   assert.ok((await threadCard.locator('[data-pc-thread]').boundingBox()).height>=44,'touch target remains usable');
    assert.match(await threadCard.innerText(),/测试发件人.*台账陌生人/s);
    assert.match(await threadCard.innerText(),/今日可记录/);
    assert.match(await threadCard.locator('.pc-thread-count').innerText(),/累计私密沟通.*0.*次/s);
+   const prior=await p.evaluate(()=>JSON.stringify(GameEngine.state.privateCompanionThreads));
+   for(const [id,name] of [[f.actor,'测试发件人'],[f.other,'台账陌生人']]){
+    const profile=threadCard.locator(`[data-pc-profile="${id}"]`);
+    assert.ok((await profile.boundingBox()).height>=44,'avatar tap target');
+    await profile.locator('.avatar-thumb').click();
+    assert.equal(await p.locator('#modalOverlay').isVisible(),true);
+    assert.match(await p.locator('#modalSheet').innerText(),new RegExp(name));
+    assert.equal(await p.locator('#pcIntimateDialog').count(),0);
+    await p.getByRole('button',{name:'返回私密伴侣台账'}).click();
+    assert.equal(await p.locator('#modalOverlay').isVisible(),false);
+    assert.equal(await profile.evaluate(el=>document.activeElement===el),true);
+   }
+   assert.equal(await p.evaluate(()=>JSON.stringify(GameEngine.state.privateCompanionThreads)),prior);
+
    await p.locator('[data-pc-list-mode=done]').click();
    assert.equal(await p.locator('[data-pc-thread-row]').count(),0);
    await p.locator('[data-pc-list-mode=ready]').click();
    assert.equal(await p.locator('[data-pc-thread-row]').count(),1);
-   await threadCard.locator('button').click();
+   await threadCard.locator('[data-pc-thread]').click();
    await p.locator('[data-pc-action=topic][data-pc-key=listen]').click();
    await p.locator('[data-pc-action=gift][data-pc-key=tea]').click();
    assert.match(await p.locator('#pcActive').innerText(),/私密沟通 0 次/);
