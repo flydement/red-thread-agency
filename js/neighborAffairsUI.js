@@ -318,12 +318,14 @@
           <label for="neighborAffairTarget" style="grid-column:1 / -1;">与谁来往<select id="neighborAffairTarget"></select></label>
         </div>
         <div id="neighborAffairPairPreview" class="county-plan" hidden></div>
-        <div class="relationship-actions">
+        <div class="relationship-actions neighbor-compose-actions">
           <button type="button" class="btn-subtle" data-neighbor-affair-interact="chat">在街坊聊天</button>
           <button type="button" class="btn-subtle" data-neighbor-affair-interact="help">顺手帮忙</button>
           <button type="button" class="btn-subtle" data-neighbor-affair-interact="tea" aria-describedby="neighborAffairTeaNote">茶馆谈心 · ¥80</button>
+          <button type="button" class="btn-subtle" id="neighborDeepJump" aria-describedby="neighborDeepJumpHint" disabled>深入交流</button>
         </div>
         <p class="item-desc" id="neighborAffairTeaNote" role="status"></p>
+        <p class="item-desc" id="neighborDeepJumpHint"></p>
       </section>`:'<p class="item-desc">至少需要两个不同家庭的已婚成年人，才可安排来往。</p>'}`:
         '<p class="item-desc">请先在县城来信开启成年关系剧情。</p><button type="button" class="btn-subtle" id="neighborAffairGoInbox">去县城来信</button>'}
     </section>`;
@@ -343,6 +345,16 @@
     });
     const interactButtons=[...desk.querySelectorAll('[data-neighbor-affair-interact]')];
     const refreshList=()=>this.renderAll();
+    const deepJump=desk.querySelector('#neighborDeepJump'),deepHint=desk.querySelector('#neighborDeepJumpHint');
+    const selectedThread=()=>S.actor&&S.target?threads.findLast(t=>t.status!=='ended'&&
+      t.people?.some(p=>p.id===S.actor)&&t.people.some(p=>p.id===S.target)):null;
+    deepJump?.addEventListener('click',()=>{
+      const selected=selectedThread();
+      if(!selected)return;
+      const restore=()=>pane.querySelector('#neighborDeepJump:not(:disabled)')?.focus({preventScroll:true});
+      showRelationship(eng,selected.id,restore,'',refreshList,false,['deep']);
+    });
+
     desk.querySelectorAll('[data-neighbor-filter]').forEach(button=>button.addEventListener('click',()=>{
       const next=button.dataset.neighborFilter;
       if(S.filter===next)return;
@@ -368,6 +380,12 @@
         pair.innerHTML=picked&&targetPerson?pairTiles([picked,targetPerson],roster):'';
       }
       for(const button of interactButtons)button.disabled=!canInteract||button.dataset.neighborAffairInteract==='tea'&&!canPay;
+      const thread=selectedThread();
+      if(deepJump)deepJump.disabled=!thread;
+      if(deepHint){
+        deepHint.hidden=Boolean(thread)||!canInteract;
+        deepHint.textContent=thread?'':'先通过闲聊或帮忙建立往来，再进入交流面板。';
+      }
       const teaNote=desk.querySelector('#neighborAffairTeaNote');
       if(teaNote)teaNote.textContent=!picked?'先选择发起方，再选其他家庭的人物。':
         !choices.length?'没有符合筛选条件的其他家庭人物。':

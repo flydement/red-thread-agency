@@ -3848,3 +3848,6 @@ input[type="checkbox"] {
 .neighbor-affair-birth .neighbor-birth-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
 .neighbor-affair-birth .neighbor-birth-options button {min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;}
 .profile-activity-group dt small {color:var(--text-muted);font-size:.72rem;}
+
+#neighborAffairDesk .neighbor-compose-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+#neighborAffairDesk .neighbor-compose-actions > button {min-width:0;min-height:44px;white-space:normal;}
