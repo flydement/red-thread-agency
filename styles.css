@@ -3857,3 +3857,7 @@ input[type="checkbox"] {
 .pc-list-scope button[aria-pressed="true"] {background:#743e35;color:#fffaf2;border-color:#743e35;}
 .pc-thread-meta .pc-thread-cta {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
 .pc-thread-meta .pc-thread-readonly {display:inline-flex;align-items:center;color:var(--text-muted);min-height:32px;}
+
+@media(max-width:520px) {
+ .manage-nav .manage-nav-ledgers .relationship-tab-count {padding:1px 4px;margin-inline-start:1px;}
+}

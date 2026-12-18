@@ -213,5 +213,6 @@
     });
     return {candidates,rows:rows(eng),limits};
   }
-  window.MonasticLife={snapshot,enter,practice,milestone,isUnavailable,birthPeople,limits,rituals};
+  const count=eng=>rows(eng).filter(r=>r?.id).length;
+  window.MonasticLife={count,snapshot,enter,practice,milestone,isUnavailable,birthPeople,limits,rituals};
 })();

@@ -124,7 +124,7 @@
     const rows=Array.isArray(view.rows)?view.rows.filter(r=>r?.id):[];
     const inPractice=rows.filter(row=>row.stage==='ordained').length;
     pane.innerHTML=tabs+`<section class="relationship-desk" id="monasticDesk">
-      <header class="monastic-desk-head"><h2 class="section-heading">出家台账 <span class="relationship-tab-count">${rows.length}</span></h2>
+      <header class="monastic-desk-head"><h2 class="section-heading">出家台账 <span class="relationship-tab-count" aria-label="${rows.length} 条出家档案">${rows.length}</span></h2>
         <span class="monastic-tag">修行中 ${inPractice} 位</span></header>
       <p class="item-desc monastic-caption">出家结束活跃关系。点击头像或姓名查看资料；念经、讲道可重复。</p>
       <p class="county-plan" id="monasticFeedback" role="status" tabindex="-1" ${S.feedback?'':'hidden'}>${safe(S.feedback)}</p>

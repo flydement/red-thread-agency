@@ -326,5 +326,6 @@
     if(changed)eng.saveGame();
     return found;
   }
-  window.PrivateCompanion={topics,gifts,snapshot,eligibility,socialView,social,start,act,intimate,cancelIntimate,weekly};
+  const count=eng=>enabled(eng)?rows(eng).filter(validRow).length:0;
+  window.PrivateCompanion={topics,gifts,count,snapshot,eligibility,socialView,social,start,act,intimate,cancelIntimate,weekly};
 })();

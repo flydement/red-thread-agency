@@ -122,7 +122,7 @@
           '<p class="item-desc">当前身份没有关系记录，可切换到全部关系。</p>':'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
       </section>`;
     host.innerHTML=tabs+`<section class="county-panel pc-desk" aria-label="私密伴侣沟通" id="privateCompanionDesk">
-      <div class="county-title"><h2 class="section-heading">私密伴侣沟通</h2><span class="county-tag">${(lockedActor?myThreads:threads).length} 段记录</span></div>
+      <div class="county-title"><h2 class="section-heading">私密伴侣台账 <span class="relationship-tab-count" aria-label="${(lockedActor?myThreads:threads).length} 段关系记录">${(lockedActor?myThreads:threads).length}</span></h2></div>
       <p class="item-desc">台账只与现任之外的人往来。先聊天、送礼提升这里的好感，满 60 后才可主动发起或接受专属来信，进入私密沟通。</p>
       ${!model.enabled?'<p class="county-plan">请先开启成人关系与家庭剧情。</p>':!actor?`<p class="county-plan">暂无可操作的成年人物，可查看既有记录。</p>${rosterSection}`:`
       <div class="pc-selects"><label>当前操作身份

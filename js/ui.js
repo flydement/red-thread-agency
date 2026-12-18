@@ -3279,8 +3279,8 @@
           </div>
           <div class="segmented-control manage-nav-ledgers" role="group" aria-label="关系台账">
             ${neighborService?manageTab('neighbors','友邻'+tabCount(neighborCount,'段友邻记录')):''}
-            ${manageTab('private-companion','私密伴侣')}
-            ${manageTab('monastic','出家')}
+            ${manageTab('private-companion','私密伴侣'+tabCount(window.PrivateCompanion.count(window.GameEngine),'段私密伴侣记录'))}
+            ${manageTab('monastic','出家'+tabCount(window.MonasticLife.count(window.GameEngine),'条出家档案'))}
             ${manageTab('anonymous','匿名者')}
           </div>
         </nav>
