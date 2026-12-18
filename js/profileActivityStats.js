@@ -84,6 +84,18 @@
     return {count,unknown,care:[...map.values()].filter(r=>r.care&&!r.own).length,
       growth:sum([...map.values()],r=>rows(r.child?.growthHistory).filter(h=>h?.stage).length)};
   }
+  function disclosureCounts(s,id){
+    const sent=new Set(), forgiven=new Set();
+    for(const row of rows(s.relationshipDisclosures)){
+      if(!row||!row.actorId||!row.partnerId||row.actorId===row.partnerId||!row.pairId||!row.incident||
+        !['anonymous','neighbor','private'].includes(row.kind)||(row.actorId!==id&&row.partnerId!==id))continue;
+      const key=JSON.stringify([row.kind,row.incident,row.pairId,row.actorId,row.partnerId,
+        row.kind==='anonymous'?n(row.quantity):0]);
+      if(row.actorId===id)sent.add(key);
+      if(row.partnerId===id&&row.forgiven===true)forgiven.add(key);
+    }
+    return {sent:sent.size,forgiven:forgiven.size};
+  }
   function forPerson(eng,id){
     if(!eng?.state||typeof id!=='string'||!id)return [];
     const s=eng.state,p=person(eng,id);
@@ -97,8 +109,9 @@
       'neighbor-links':' 段','neighbor-activity-kinds':' 项','neighbor-discovered':' 段',
       'outside-involved':' 段','outside-unexposed':' 段','outside-history':' 条','unfaithful-history':' 条','secret-birth-pending':' 项'
     };
+    const showZero=new Set(['spouse-intimacy','confessions','forgiveness']);
     const group=(id,label,items)=>{
-      const kept=items.filter(row=>row[0]==='spouse-intimacy'||n(row[2])>0).map(([id,label,count,qualifier])=>({id,label,count:n(count),...(units[id]?{unit:units[id]}:{}),...(qualifier?{qualifier}:{})}));
+      const kept=items.filter(row=>showZero.has(row[0])||n(row[2])>0).map(([id,label,count,qualifier])=>({id,label,count:n(count),...(units[id]?{unit:units[id]}:{}),...(qualifier?{qualifier}:{})}));
       if(kept.length)groups.push({id,label,items:kept});
     };
     const adult=on(s,p);
@@ -138,6 +151,11 @@
       ['monastic-rebirth','涅槃重生',monastic.filter(r=>r.stage==='reborn').length]
     ]);
     if(!adult)return groups;
+    const disclosure=disclosureCounts(s,id);
+    group('disclosure','坦白与原谅',[
+      ['confessions','主动坦白次数',disclosure.sent],
+      ['forgiveness','原谅次数',disclosure.forgiven,'本人原谅伴侣']
+    ]);
     const {neighbors,companion,companionSocial}=privateRows(eng,id);
     const outside=outsideRows(eng,id);
     const outsideHistory=rows(p.relationshipHistory);
