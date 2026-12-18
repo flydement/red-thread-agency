@@ -73,7 +73,8 @@
     };
     if(c.kind==='outside'){
       if(!window.HouseholdRelations.radioExpose(eng,c.id).ok)return fail('这段关系已经处理，未扣费。');
-      if(c.family)apply(c.family,c.partner,c.id);
+      if(c.family&&!window.RelationshipDisclosure.seen(eng,'outside',c.id,c.family.id,c.actors[0]?.id))
+        apply(c.family,c.partner,c.id);
     }
     if(c.kind==='neighbor'){
       if(!window.NeighborAffairs.radioExpose(eng,c.id,(m,id,partner)=>apply(m,partner)).ok)return fail('这段关系已经处理，未扣费。');

@@ -88,7 +88,7 @@
     const sent=new Set(), forgiven=new Set();
     for(const row of rows(s.relationshipDisclosures)){
       if(!row||!row.actorId||!row.partnerId||row.actorId===row.partnerId||!row.pairId||!row.incident||
-        !['anonymous','neighbor','private'].includes(row.kind)||(row.actorId!==id&&row.partnerId!==id))continue;
+        !['anonymous','neighbor','private','outside'].includes(row.kind)||(row.actorId!==id&&row.partnerId!==id))continue;
       const key=JSON.stringify([row.kind,row.incident,row.pairId,row.actorId,row.partnerId,
         row.kind==='anonymous'?n(row.quantity):0]);
       if(row.actorId===id)sent.add(key);

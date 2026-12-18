@@ -399,7 +399,8 @@
     if(exposeFamily)window.SecretFamily.expose(eng,row.id,m);
     if(row.pendingNewPartner)row.pendingNewPartner=false;
     const partner=m[partnerKey(row.lead)],preference=window.RelationshipDisclosure?.mode(partner);
-    if(applyImpact&&preference!=='easy'){
+    const previouslyTold=window.RelationshipDisclosure?.seen(eng,'outside',row.id,m.id,m[row.lead]?.id);
+    if(applyImpact&&!previouslyTold&&preference!=='easy'){
       m.satisfaction=cap((m.satisfaction||0)-8);
       m.compatibility=cap((m.compatibility||0)-5,5);
     }
@@ -409,7 +410,7 @@
       recordExposure(eng,m,row);
       const baseRisk=cap(.84+(55-(m.satisfaction||55))*.004+(list(m).length-1)*.025,.76,.96);
       const risk=baseRisk*(row.coerced?pressureSupportRisk(eng,row,'hidden'):1);
-      if(applyImpact&&preference!=='easy'&&(preference==='strict'||rng()<risk)){
+      if(applyImpact&&!previouslyTold&&preference!=='easy'&&(preference==='strict'||rng()<risk)){
         if(window.MarriageReconciliation?.request(eng,m,partner,{kind:'outside',exposedRowId:row.id}))
           return {ok:true,pending:true,msg:'关系已曝光，夫妻等待处理县城来信。'};
         const done=eng.adviseDivorce(m.id,{exposedRowId:row.id});

@@ -3,7 +3,7 @@
 (function(){
   const levels=Object.freeze({auto:'自动',easy:'毫不介意',normal:'一般在意',strong:'十分在意',very:'非常在乎',strict:'精神洁癖'});
   const methods=Object.freeze({plain:{label:'普通坦白',fee:0,bonus:0},plead:{label:'恳求坦白',fee:0,bonus:.16},paid:{label:'金钱坦白',fee:10000,bonus:.32}});
-  const labels={anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣'};
+  const labels={anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣',outside:'未公开的第三者关系'};
   const profiles={normal:[.65,.12],strong:[1,.30],very:[1.35,.57],strict:[1.6,1],auto:[1,.30]};
   const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
   const rows=eng=>Array.isArray(eng.state.relationshipDisclosures)?eng.state.relationshipDisclosures:[];
@@ -68,14 +68,17 @@
     if(!ctx)return {options:[],received};
     const s=eng.state,{pair,partner,married}=ctx;
     const options=[];
-    const add=(kind,incident,label,quantity=1)=>{
+    const add=(kind,incident,label,quantity=1,subjectName='')=>{
       const previous=rows(eng).filter(r=>r.kind===kind&&r.incident===incident&&r.pairId===pair.id&&r.actorId===id&&r.partnerId===partner.id);
       if(kind==='anonymous'?previous.some(x=>x.quantity>=quantity):previous.length)return;
-      options.push({kind,incident,label,quantity});
+      options.push({kind,incident,label,quantity,subjectName});
     };
     const count=Math.max(0,(Number(window.AnonymousLedger.countForPerson(eng,id))||0)-Math.max(0,Number(s.monasticAnonymousBaselines?.[id])||0));
     const prior=Object.hasOwn(s.anonymousExposure||{},pairKey(pair))?s.anonymousExposure[pairKey(pair)]:null;
     if(count>0&&!(prior?.person===id&&prior.exposed>=count))add('anonymous','count',labels.anonymous,count);
+    if(married)for(const r of window.HouseholdRelations.getHidden(eng,pair)){
+      if(pair[r.lead]?.id===id)add('outside',r.id,labels.outside,1,r.person.name);
+    }
     if(married)for(const r of s.neighborAffairs||[]){
       if(r?.status!=='secret'||r.monasticClosed||!r.participantIds?.includes(id))continue;
       if(r.originals?.some(x=>x.id===id&&x.spouseId===partner.id&&x.marriageId===pair.id))add('neighbor',r.id,labels.neighbor);
@@ -95,15 +98,18 @@
         x.child.anonymousPregnancyDay<=r.day).map(x=>({child:x.child,record:x}));
       return [...pending,...born];
     }
-    return (eng.state.secretFamilyRecords||[]).filter(x=>(r.kind==='neighbor'?x?.neighborId:x?.companionId)===r.incident&&
+    return (eng.state.secretFamilyRecords||[]).filter(x=>(r.kind==='neighbor'?x?.neighborId:r.kind==='outside'?x?.rowId:x?.companionId)===r.incident&&
       x.parentIds?.includes(r.actorId)&&(x.status==='pending'||x.status==='born')&&
-      (!Number.isFinite(x.dueDay)||x.dueDay<=r.day+270)).map(x=>({child:x.child,dueDay:x.status==='pending'?x.dueDay:null,record:x}));
+      (!Number.isFinite(x.dueDay)||x.dueDay<=r.day+270)&&
+      (r.kind!=='outside'||!Number.isFinite(x.due)||!Number.isFinite(r.month)||x.due<=r.month+9))
+      .map(x=>({child:x.child,dueDay:x.status==='pending'?x.dueDay:null,record:x,
+        remainingMonths:x.status==='pending'&&Number.isFinite(x.due)?Math.max(0,x.due-((eng.state.year||1)*12+(eng.state.month||1))):null}));
   }
   function disclose(eng,id,kind,incident,key,rng=Math.random){
     const ctx=list(eng,id),selected=ctx.options.find(o=>o.kind===kind&&o.incident===incident),method=methods[key];
     if(!selected||!Object.hasOwn(methods,key)||!ctx.partner)return {ok:false,msg:'没有可向当前伴侣坦白的新记录。'};
     if(!Number.isFinite(eng.state.money)||eng.state.money<method.fee)return {ok:false,msg:'游戏币不足，未告知，也未扣费。'};
-    const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day};
+    const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day,month:(eng.state.year||1)*12+(eng.state.month||1),...(selected.subjectName?{subjectName:selected.subjectName}:{})};
     eng.state.relationshipDisclosures=[...rows(eng),r];
     if(method.fee){eng.state.money-=method.fee;(eng.state.stats ||= {}).totalExpense=(Number(eng.state.stats.totalExpense)||0)+method.fee;}
     const out=react(eng,ctx.pair,ctx.married,ctx.partner,{kind,method,rng});

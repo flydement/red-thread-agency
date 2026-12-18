@@ -4424,26 +4424,29 @@
         </div>
 
         ${opts.fromAnonymous?askAnonymousHtml:''}
-        ${pressureEligible&&showPrivateHistory?`<details id="profileDisclosure" class="profile-fold" ${opts.keepDisclosure?'open':''}>
+        ${showPrivateHistory&&(pressureEligible||disclosureOptions.partner||disclosureOptions.received.length)?`<details id="profileDisclosure" class="profile-fold" ${opts.keepDisclosure?'open':''}>
           <summary>伴侣往来 · 本人介意程度与坦白</summary>
           <label for="profileConcernSelect">以 ${this.escapeAttr(ch.name)} 的身份设置本人反应</label>
           <select id="profileConcernSelect" class="profile-career-select">${Object.entries(disclosureTool.levels).map(([key,label])=>
             `<option value="${key}" ${disclosureTool.mode(ch)===key?'selected':''}>${label}</option>`).join('')}</select>
           <button type="button" class="btn-subtle" id="profileConcernSave">保存本人反应</button>
           <p class="item-desc">自动沿用原规则；毫不介意时不扣关系数值，可自愿共同照护；精神洁癖在被动发现时会离婚或分手。</p>
+          <h3>主动坦白</h3>
+          <p class="item-desc">有可告知的关系记录就能坦白，不要求已怀孕或有子女。</p>
           ${disclosureOptions.options.length?`<label for="profileDisclosureCase">选择本人要坦白的记录
-            <select id="profileDisclosureCase">${disclosureOptions.options.map((item,i)=>`<option value="${i}">${item.label} · 记录 ${i+1}</option>`).join('')}</select></label>
-            <p class="item-desc">只向对应伴侣坦白。恳求和付费会提高原谅概率，但不保证结果；只告知关联孕期或子女。</p>
+            <select id="profileDisclosureCase">${disclosureOptions.options.map((item,i)=>`<option value="${i}">${this.escapeAttr(item.label)}${item.subjectName?' · '+this.escapeAttr(item.subjectName):''} · 记录 ${i+1}</option>`).join('')}</select></label>
+            <p class="item-desc">只向对应伴侣坦白。恳求和付费可提高原谅概率；若有相关孕期或子女，才会一并告知。</p>
             <div class="county-choices">${Object.entries(disclosureTool.methods).map(([key,m])=>`<button type="button" class="btn-subtle" data-profile-disclose="${key}">${m.label}${m.fee?' · ¥'+m.fee.toLocaleString():''}</button>`).join('')}</div>`:
-            '<p class="item-desc">暂无可向当前伴侣坦白的新记录。</p>'}
+            `<p class="item-desc">${disclosureOptions.partner?'暂无未告知的记录。匿名经历、友邻、私密伴侣及未公开第三者关系可在这里坦白。':'需有当前配偶或交往对象才能主动坦白。'}</p>`}
           <p id="profileDisclosureFeedback" class="item-desc" role="status">${this.escapeAttr(opts.disclosureFeedback||'')}</p>
           ${disclosureOptions.received.length?`<h3>伴侣的私下告知</h3>${disclosureOptions.received.slice(-8).reverse().map(report=>`<section class="county-plan">
-            <strong>${disclosureTool.labels[report.kind]} · 第 ${this.escapeAttr(report.day)} 天</strong>
+            <strong>${disclosureTool.labels[report.kind]}${report.subjectName?' · '+this.escapeAttr(report.subjectName):''} · 第 ${this.escapeAttr(report.day)} 天</strong>
             ${disclosureTool.linkedFacts(window.GameEngine,report).map(f=>f.child?
               `<p class="item-desc">关联子女：${this.escapeAttr(f.child.nickname||'子女')}${report.kind==='anonymous'?' · 生父未知':''}
               ${disclosureTool.mode(ch)==='easy'&&window.GameEngine.getChildAgeMonths(f.child)<216&&disclosureOptions.actor?
                 `<button type="button" class="btn-subtle btn-xs" data-disclosure-care="${this.escapeAttr(f.child.id)}" ${f.record?.careIds?.includes(ch.id)?'disabled':''}>${f.record?.careIds?.includes(ch.id)?'已共同照护':'愿意共同照护'}</button>`:''}</p>`:
-              `<p class="item-desc">关联孕期 · 距预产期 ${Math.max(0,f.dueDay-s.day)} 天${report.kind==='anonymous'?' · 生父未知':''}</p>`).join('')}
+              `<p class="item-desc">关联孕期${Number.isFinite(f.dueDay)?' · 距预产期 '+Math.max(0,f.dueDay-s.day)+' 天':
+                Number.isFinite(f.remainingMonths)?' · 距预产期约 '+f.remainingMonths+' 个月':''}${report.kind==='anonymous'?' · 生父未知':''}</p>`).join('')}
             </section>`).join('')}`:''}
         </details>`:''}
         ${pressureEligible&&showPrivateHistory?`<details id="profileOpenWill" class="profile-fold">
@@ -4876,12 +4879,19 @@
             <button type="button" class="btn-subtle" id="btnProfileCheer">暖心安抚</button>
             <button type="button" class="btn-danger-subtle" id="btnProfileRefund">退费退会</button>
           ` : ''}
+          ${showPrivateHistory&&disclosureOptions.partner?'<button type="button" class="btn-subtle" id="btnProfileDiscloseJump">主动坦白</button>':''}
           ${!canStyleOutside&&this.profileMatchboardMember(ch.id)?'<button type="button" class="btn-jade" id="btnProfilePinMatchboard">上牵线板</button>':''}
           ${opts.onProfileBack?'<button type="button" class="btn-subtle" id="btnExitProfile">关闭资料卡</button>':''}
           <button type="button" class="btn-primary" id="btnCloseProfile">${opts.onProfileBack?(opts.profileBackLabel||'返回第三者台账'):'关闭资料卡'}</button>
         </div>
       `, '', {privateDailyScope:dailyPartner?{ownerId:ch.id,pair:dailyPartner.pair}:null});
 
+      document.getElementById('btnProfileDiscloseJump')?.addEventListener('click',()=>{
+        const section=document.getElementById('profileDisclosure');
+        if(!section)return;
+        section.open=true; section.scrollIntoView({block:'start'});
+        (section.querySelector('#profileDisclosureCase')||section.querySelector('summary'))?.focus({preventScroll:true});
+      });
       document.getElementById('btnProfilePinMatchboard')?.addEventListener('click',()=>this.pinProfileToMatchboard(ch.id));
       const closeBtn = document.getElementById('btnCloseProfile');
       if (closeBtn) closeBtn.addEventListener('click', () => opts.onProfileBack ? opts.onProfileBack() : this.closeModal());
