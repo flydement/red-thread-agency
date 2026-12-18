@@ -1776,7 +1776,7 @@
       const children=(m.children||[]).map((child,i)=>({child,key:String(child?.id||m.id+':child:'+i)})).filter(x=>x.child);
       const pregnancies=[m.male,m.female].map(p=>({person:p,info:window.FamilyLife.pregnancyInfo(e,p)})).filter(r=>r.info);
       const spousePlans=[m.male,m.female].filter(p=>p?.gender==='F')
-        .map(person=>({person,plan:window.SpousePregnancy.status(e,m,person.id)})).filter(x=>x.plan?.active);
+        .map(person=>({person,plan:window.SpousePregnancy.status(e,m,person.id,{activeOnly:true})})).filter(x=>x.plan?.active);
       const pending=visible?h.childPlanRemaining(e,m):null;
       if(pending===null&&!children.length&&!pregnancies.length&&!spousePlans.length)return '';
       const dueDays=[...pregnancies.map(x=>x.info.remaining),...spousePlans.map(x=>x.plan.remaining)];

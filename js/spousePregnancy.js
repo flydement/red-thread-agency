@@ -50,7 +50,7 @@
       return '最近 13 个月内已有子女出生，本轮暂不另开计划。';
     return '';
   }
-  function status(eng,m,wifeId){
+  function status(eng,m,wifeId,{activeOnly=false}={}){
     const detached=detachedFor(eng,wifeId);
     if(detached){
       const mother={id:detached.motherId,name:detached.motherName},father={id:detached.fatherId,name:detached.fatherName};
@@ -64,6 +64,7 @@
       const remaining=Math.max(0,plan.due-eng.state.day);
       return {mother,father,remaining,due:window.FamilyLife.calendarAt(eng,plan.due),active:true,detached:false,sourceMarriageId:m.id,pressured:plan.mode==='pressured',fee};
     }
+    if(activeOnly)return null;
     const reason=baseline(eng,m,wifeId);
     return {mother,father,active:false,reason,paidReason:baseline(eng,m,wifeId,{pressured:true})||(eng.state.money<fee?'现金不足 ¥5,000。':''),fee};
   }
