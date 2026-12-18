@@ -7,7 +7,7 @@
     boundaries:{label:'说清私人空间与相处边界',bond:2,compat:3,trust:4,text:'双方说清希望怎样被关心，也约定任何一方都可以随时说停。'}
   };
   const reliefCost=10000, reliefIntent=new WeakMap();
-  const pressured=person=>Boolean(person.countyHouseholdPressure);
+  const pressured=(eng,person)=>window.TodayPressure?.blocked(eng,person)??Boolean(person.countyHouseholdPressure);
   const keyOf=pair=>JSON.stringify([pair.male.id,pair.female.id].sort());
   const has=(pair,id)=>pair?.male?.id===id||pair?.female?.id===id;
   function view(eng,id){
@@ -23,14 +23,14 @@
     const people=[member,partner];
     const pending=reliefIntent.get(pair);
     const reliefIds=pending?.day===s.day&&pending.key===key?pending.ids:[];
-    const choices=people.filter(p=>pressured(p)?reliefIds.includes(p.id):
+    const choices=people.filter(p=>pressured(eng,p)?reliefIds.includes(p.id):
       Array.isArray(topic?.confirmedIds)&&topic.confirmedIds.includes(p.id)).map(p=>p.id);
     const reason=pair.forced?'受压伴侣安排不能登记亲密经历。':
       window.FamilyLife?.related?.(eng,member.id,partner.id)?'存在亲缘限制，不能登记亲密经历。':
       (people.some(p=>p.privateDailyIntimacyPreference===false)||
         (married&&['male','female'].some(role=>pair.spouseIntimacyPrefs?.[role]==='no')))?'有一方明确不同意，不能登记亲密经历。':'';
     return {pair,member,partner,married:Boolean(married),done:Boolean(topic),confirmedIds:choices,
-      reliefCost,reliefIds:people.filter(pressured).map(p=>p.id),pendingReliefIds:people.filter(p=>pressured(p)&&reliefIds.includes(p.id)).map(p=>p.id),
+      reliefCost,reliefIds:people.filter(p=>pressured(eng,p)).map(p=>p.id),pendingReliefIds:people.filter(p=>pressured(eng,p)&&reliefIds.includes(p.id)).map(p=>p.id),
       completed:Boolean(topic?.intimacyRecorded),recorded:people.every(p=>p.intimacyConfirmed===true),reason,lastText:topic?.lastText||''};
   }
   const clamp=n=>Math.min(100,Math.max(0,n));

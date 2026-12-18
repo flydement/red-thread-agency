@@ -3451,6 +3451,7 @@ window.GAME_CONFIG = {
       marital: '未婚',
       hasKids: false,
       isUnmarriedPregnant: true,
+      premaritalFather: {id:'background_xuyuting_former',name:'周明远'},
       appTier: 3,
       styleTag: 'pure',
       wealthTier: 1,

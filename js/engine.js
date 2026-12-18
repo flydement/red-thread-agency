@@ -18,7 +18,7 @@
     const bumpId = value => {
       if (typeof value !== 'string') return;
       for (const id of value.split('|')) {
-        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl|outside|preg|neighbor)_(\d+)$/.exec(id);
+        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl|outside|preg|neighbor|background_parent)_(\d+)$/.exec(id);
         if (!match) continue;
         const n = Number(match[1]);
         if (Number.isSafeInteger(n) && n < Number.MAX_SAFE_INTEGER) next = Math.max(next, n + 1);
@@ -65,7 +65,6 @@
       this.listeners = [];
       this.uid = 100;
       this.saveSlot = 'normal';
-      this.directSandboxTools = false;
       this.formalBackup = null;
       try {
         if (sessionStorage.getItem(PRACTICE_SESSION_KEY) === 'practice' && localStorage.getItem(PRACTICE_SAVE_KEY)) this.saveSlot = 'practice';
@@ -85,9 +84,18 @@
 
     isSandbox() { return this.saveSlot === 'practice'; }
 
-    canUseSandboxTools() { return this.isSandbox() || this.directSandboxTools; }
+    canUseSandboxTools() { return this.isSandbox(); }
 
-    sandboxCheckpointKey() { return this.isSandbox()?PRACTICE_CHECKPOINT_KEY:DIRECT_CHECKPOINT_KEY; }
+    sandboxCheckpointKey() { return PRACTICE_CHECKPOINT_KEY; }
+
+    previousFormalCheckpoint(restore=false) {
+      if(this.isSandbox())return restore?{ok:false,msg:'请先返回正式游戏进度。'}:false;
+      try {
+        const raw=localStorage.getItem(DIRECT_CHECKPOINT_KEY);
+        if(!restore)return Boolean(raw);
+        return raw?this.importSaveJSON(raw):{ok:false,msg:'没有旧的正式档快照。'};
+      }catch{return restore?{ok:false,msg:'无法读取旧的正式档快照。'}:false;}
+    }
 
     currentSaveKey() { return this.isSandbox()?PRACTICE_SAVE_KEY:SAVE_KEY; }
 
@@ -509,6 +517,8 @@
             for(const m of parsed.marriages)window.ChildCustody.attach(this,m);
             window.FamilyLife.syncScenes(this);
             this.backfillWeeklyDates();
+            if(this.isSandbox()&&parsed.saveMode==='practice')window.TodayPressure?.hydrate(this);
+            else delete parsed.sandboxPressureMode;
             return { loaded: true, state: this.state };
           }
         }
@@ -521,7 +531,7 @@
     saveGame() {
       try {
         if (this.state) {
-          localStorage.setItem(this.currentSaveKey(), JSON.stringify({ ...this.state, nextUid: this.uid, saveMode:this.saveSlot }));
+          localStorage.setItem(this.currentSaveKey(), JSON.stringify(this.savePayload()));
         }
       } catch (e) {
         // 忽略隐私模式配额限制
@@ -927,6 +937,8 @@
         hasKids,
         isUnmarriedPregnant,
         pregnancyDueDay:isUnmarriedPregnant?(this.state.day||1)+randInt(90,240):undefined,
+        // Premarital story pregnancies carry a fixed biological parent from creation.
+        premaritalFather:isUnmarriedPregnant?{id:'background_parent_'+(this.uid++),name:pick(cfg.SURNAMES)+pick(cfg.NAMES_M)}:undefined,
         charmTags,
         useYoungPortrait,
         orientation,
@@ -1200,7 +1212,7 @@
       this.refreshAllSceneCandidates();
       this.spawnDailyWalkIns(false);
       window.CountyChronicle.settle(this);
-      this.checkStoryEvents();
+      if(!this.fastForwarding)this.checkStoryEvents();
     }
 
     checkStoryEvents() {
@@ -1273,9 +1285,7 @@
       if(!this.canUseSandboxTools()) return {ok:false,msg:'请先打开沙盒工具再快进。'};
       const listeners=this.listeners;
       const start=this.state.day;
-      const prompts=[];
-      const kinds=new Set(['marriage_event','story_event','identity_reveal','secret_eruption','divorce_return','wedding_arrest','year_end','birth_celebration']);
-      this.listeners=[(type,payload)=>{if(kinds.has(type))prompts.push({type,payload});}];
+      this.listeners=[];
       this.fastForwarding=true;
       let advanced=0;
       try {
@@ -1283,7 +1293,6 @@
         for(let i=0;i<steps;i++){
           this.advancePeriod('沙盒快进');
           advanced++;
-          if(prompts.length)break;
         }
       } finally {
         this.listeners=listeners;
@@ -1291,8 +1300,7 @@
       }
       this.saveGame();
       this.emit('time_advanced',{reason:'沙盒快进'});
-      if(prompts.length)this.emit(prompts[0].type,prompts[0].payload);
-      return {ok:true,msg:`已推进 ${this.state.day-start} 天（${advanced} 个时段）${prompts.length?'，遇到剧情已暂停':''}。`};
+      return {ok:true,msg:`已推进 ${this.state.day-start} 天（${advanced} 个时段），快进期间不弹出剧情选择。`};
     }
 
     settleWeekly() {
@@ -1385,7 +1393,7 @@
 
       // 婚后夫妻每周概率触发生活事件（育儿 / 婚外情流言风波 / 恩爱日常；已归档家庭跳过）
       const activeMarriagesForEv = (s.marriages || []).filter(m => !this.isMarriageArchived(m));
-      if (activeMarriagesForEv.length > 0 && Math.random() < 0.54) {
+      if (!this.fastForwarding && activeMarriagesForEv.length > 0 && Math.random() < 0.54) {
         const targetM = pick(activeMarriagesForEv);
         const hasKids = Array.isArray(targetM.children) && targetM.children.length > 0;
         const allEvs = window.GAME_CONFIG.MARRIAGE_EVENTS || [];
@@ -2739,8 +2747,11 @@
         const nickPool = ['汤圆', '安安', '乐乐', '团团', '糯米', '康康', '果果', '星辰', '晴晴', '沐沐', '豆包', '暖暖'];
         const used = new Set(targetCouple.children.map(c => c.nickname));
         const avail = nickPool.filter(n => !used.has(n));
+        const parents=[targetCouple.male,targetCouple.female].sort((a,b)=>Number(b.gender==='F')-Number(a.gender==='F'));
         const child = {
           id: 'kid_' + (this.uid++),
+          householdParentIds:parents.map(p=>p.id),
+          householdParentLabels:parents.map(p=>p.name),
           gender: Math.random() < 0.5 ? 'm' : 'f',
           nickname: pick(avail.length ? avail : nickPool),
           birthYear: s.year,
@@ -2864,7 +2875,7 @@
       const s = this.state;
       s.year = (s.year || 1) + 1;
       s.day = (s.day || 1) + 360;
-      const aged = this.ageAllCharactersByOneYear ? this.ageAllCharactersByOneYear() : 0;
+      const aged = this.ageAllCharactersForNewYear(s.year).totalAged;
       (s.marriages || []).forEach((m) => {
         if (!m || this.isMarriageArchived(m)) return;
         m.monthsMarried = (m.monthsMarried || 0) + 12;
@@ -3000,8 +3011,15 @@
       return { ok: true, count: list.length, msg: `💖 已将全部 ${list.length} 对已婚家庭满意度、契合度与忍耐度拉满至 100！` };
     }
 
+    savePayload() {
+      const payload={...(this.state||{}),nextUid:this.uid,saveMode:this.saveSlot};
+      if(this.state)payload.money=window.TodayPressure?.savedMoney(this)??this.state.money;
+      if(!this.isSandbox())delete payload.sandboxPressureMode;
+      return payload;
+    }
+
     exportSaveJSON() {
-      return JSON.stringify({ ...(this.state || {}), nextUid: this.uid, saveMode:this.saveSlot }, null, 2);
+      return JSON.stringify(this.savePayload(), null, 2);
     }
 
     importSaveJSON(rawJson) {
@@ -6040,6 +6058,8 @@
         age: 0,
         lastAgedYear: this.state.year,
         fromPreMarriage: false,
+        householdParentIds:[wife.id,husband.id],
+        householdParentLabels:[wife.name,husband.name],
         gifted: false
       };
       window.FamilyGrowth.syncHousehold(m);

@@ -250,7 +250,7 @@
       reason='一方仍处于强扭婚姻，不能用减压替代实际关系中的自愿。';
     else if(people.some(p=>p.neighborDeepPreference===false||p.privateCompanionIntimacyPreference===false||
       p.neighborAffairPreference===false))reason='有当事人明确不愿继续，不能进行本次交流。';
-    const pressureIds=reason?[]:people.filter(p=>p.countyHouseholdPressure).map(p=>p.id);
+    const pressureIds=reason?[]:people.filter(p=>window.TodayPressure?.blocked(eng,p)??p.countyHouseholdPressure).map(p=>p.id);
     return {live,people,hardReason:reason,pressureIds,
       reason:reason||(pressureIds.length?'有当事人受到外部压力。可点本人头像，自主选择仅本次减压。':''),
       pregnancyReason:reason||window.SecretFamily.neighborBirthOptions(eng,entry,live).voluntaryReason};

@@ -5,6 +5,32 @@
   const archived=eng=>Array.isArray(eng.state.childLifeArchive)?eng.state.childLifeArchive:[];
   const plans=eng=>Array.isArray(eng.state.secretFamilyRecords)?eng.state.secretFamilyRecords:[];
   const key=(m,c,i)=>String(c.id||m.id+':child:'+i);
+  function confirmedNonBiologicalChildren(m){
+    const father=[m?.male,m?.female].find(p=>p?.gender==='M');
+    const mother=[m?.male,m?.female].find(p=>p?.gender==='F');
+    if(!father?.id||!mother?.id||father.id===mother.id)return [];
+    return (m.children||[]).filter(child=>{
+      const parents=child?.householdParentIds;
+      return Boolean(child?.id&&!child.fatherUnknown&&Array.isArray(parents)&&parents.length===2&&
+        parents.every(id=>typeof id==='string'&&id)&&new Set(parents).size===2&&parents.includes(mother.id)&&!parents.includes(father.id));
+    });
+  }
+  function husbandKnowledge(eng,m,id){
+    if(!m||eng.isMarriageArchived(m))return [];
+    const husband=[m.male,m.female].find(p=>p?.id===id&&p.gender==='M'&&Number.isFinite(p.age)&&p.age>=18);
+    return husband?confirmedNonBiologicalChildren(m).map(child=>({child,
+      known:Array.isArray(child.parentageKnownToIds)&&child.parentageKnownToIds.includes(id)})):[];
+  }
+  function setHusbandKnowledge(eng,mid,id,childId,known,{save=true}={}){
+    const m=(eng.state.marriages||[]).find(m=>m?.id===mid);
+    const row=husbandKnowledge(eng,m,id).find(r=>r.child.id===childId);
+    if(!row||typeof known!=='boolean')return {ok:false,msg:'只有可核实非亲生的在场子女可以记录丈夫是否知情。'};
+    const ids=new Set(Array.isArray(row.child.parentageKnownToIds)?row.child.parentageKnownToIds:[]);
+    if(known)ids.add(id);else ids.delete(id);
+    row.child.parentageKnownToIds=[...ids];
+    if(save)eng.saveGame();
+    return {ok:true,msg:known?'已标记丈夫知情，生父记录未改变。':'已标记丈夫未被告知，生父记录未改变。'};
+  }
   function householdSources(m){
     const children=m?.children;
     if(!children?.length)return [];
@@ -12,7 +38,7 @@
     return children.flatMap((child,i)=>{
       if(!child)return [];
       const ids=Array.isArray(child.householdParentIds)?child.householdParentIds:
-        (!child.householdOrigin?[m.male,m.female].filter(p=>p&&!(child.biologicalToHusband===false&&p.gender==='M')).map(p=>p.id):[]);
+        (!child.householdOrigin?[m.male,m.female].filter(p=>p&&!((child.fatherUnknown||child.fromPreMarriage||child.biologicalToHusband===false)&&p.gender==='M')).map(p=>p.id):[]);
       const parents=ids.filter(Boolean).map((id,i)=>({id,name:child.householdParentLabels?.[i]||adults.find(p=>p.id===id)?.name||'未登记姓名'}));
       return [{key:key(m,child,i),child,parents,careIds:child.householdCareIds||[],familyId:m.id}];
     });
@@ -59,6 +85,11 @@
     const at=Math.max(0,current+day-s.day);
     return {year:Math.floor(at/360)+1,month:Math.floor(at%360/30)+1,day:at%30+1};
   }
+  function premaritalFather(person){
+    const father=person?.premaritalFather;
+    return typeof father?.id==='string'&&father.id&&father.id!==person?.id&&typeof father.name==='string'&&father.name.trim()?
+      {id:father.id,name:father.name}:null;
+  }
   function pregnancyInfo(eng,person,{includeAnonymous=true}={}){
     if(!canBePregnant(person)){
       const anonymous=includeAnonymous&&person?.id&&window.AnonymousLedger?.activeForMother(eng,person.id);
@@ -66,7 +97,7 @@
       return {...calendarAt(eng,anonymous.dueDay),remaining:Math.max(0,anonymous.dueDay-eng.state.day),anonymous:true};
     }
     const due=Number.isSafeInteger(person.pregnancyDueDay)?person.pregnancyDueDay:eng.state.day+120;
-    return {...calendarAt(eng,due),remaining:Math.max(0,due-eng.state.day)};
+    return {...calendarAt(eng,due),remaining:Math.max(0,due-eng.state.day),father:premaritalFather(person)};
   }
   // Share one birth mutex across player-visible and private systems without disclosing its source.
   function pregnancyOccupied(eng,motherId,knownMother=null){
@@ -118,7 +149,7 @@
     return groups;
   }
   function premaritalLinks(eng,id){
-    return archived(eng).filter(r=>r.child?.fatherUnknown&&r.parents?.some(p=>p.id===id))
+    return archived(eng).filter(r=>(r.child?.fromPreMarriage||r.child?.fatherUnknown)&&r.parents?.some(p=>p.id===id))
       .map(r=>({key:r.key,child:r.child,own:true,care:false,legacyIncluded:false}));
   }
   function attachPremaritalChildren(eng,m){
@@ -126,8 +157,8 @@
     const ids=new Set([m.male?.id,m.female?.id].filter(Boolean));
     const children=m.children ||= [];
     const exists=new Set(children.map(c=>c.id).filter(Boolean));
-    const additions=archived(eng).filter(r=>r.child?.fatherUnknown&&!exists.has(r.child.id)&&
-      !r.child.custodianId&&r.child.familyLifeDecision!=='leave'&&eng.getChildAgeMonths(r.child)<216&&r.parents?.some(p=>ids.has(p.id)));
+    const additions=archived(eng).filter(r=>(r.child?.fromPreMarriage||r.child?.fatherUnknown)&&!exists.has(r.child.id)&&
+      !r.child.custodianId&&r.child.familyLifeDecision!=='leave'&&eng.getChildAgeMonths(r.child)<216&&ids.has(r.parents?.[0]?.id));
     if(!additions.length)return;
     window.FamilyGrowth.syncHousehold(m);
     for(const r of additions){children.push(r.child);r.familyId=m.id;}
@@ -140,7 +171,11 @@
       const mother=anchor||people.find(canBePregnant);
       if(!mother)continue;
       const due=normalizePregnancy(mother,s.day);
-      for(const p of people)if(canBePregnant(p))p.pregnancyDueDay=due;
+      const known=people.filter(canBePregnant).map(premaritalFather).find(Boolean);
+      for(const p of people)if(canBePregnant(p)){
+        p.pregnancyDueDay=due;
+        if(known)p.premaritalFather={...known};
+      }
     }
     for(const m of s.marriages||[]){
       const mother=[m.male,m.female].find(p=>p?.gender==='F');
@@ -173,15 +208,21 @@
       if(due>s.day)continue;
       const dob=calendarAt(eng,due),id='kid_'+(eng.uid++);
       const names=['小满','豆豆','小禾','安安','柚子','小雨','念念','星星'];
+      const father=people.map(premaritalFather).find(Boolean),parents=[{id:primary.id,name:primary.name},...(father?[father]:[])];
       const child={id,nickname:names[eng.uid%names.length],gender:Math.random()<.5?'f':'m',
         birthYear:dob.year,birthMonth:dob.month,birthDay:dob.day,age:0,lastAgedYear:s.year,
-        fromPreMarriage:true,fatherUnknown:true,biologicalToHusband:false,householdParentIds:[primary.id],
-        householdParentLabels:[primary.name],gifted:false};
+        fromPreMarriage:true,fatherUnknown:!father,biologicalToHusband:!!father&&
+          [byMother.get(primary.id)?.male,byMother.get(primary.id)?.female].some(p=>p?.id===father.id),
+        householdParentIds:parents.map(p=>p.id),householdParentLabels:parents.map(p=>p.name),gifted:false};
       window.FamilyGrowth.syncPerson(eng,primary);
-      (s.childLifeArchive ||= []).push({key:id,child,parents:[{id:primary.id,name:primary.name}],careIds:[],familyId:''});
+      const knownFather=father&&eng.findCharacterTarget?.(father.id)?.char;
+      if(knownFather)window.FamilyGrowth.syncPerson(eng,knownFather);
+      (s.childLifeArchive ||= []).push({key:id,child,parents,careIds:[],familyId:''});
+      if(knownFather)window.FamilyGrowth.syncPerson(eng,knownFather);
       for(const p of people){
         p.isUnmarriedPregnant=false;
         delete p.pregnancyDueDay;
+        delete p.premaritalFather;
         window.FamilyGrowth.syncPerson(eng,p);
       }
       attachPremaritalChildren(eng,byMother.get(primary.id));
@@ -315,5 +356,5 @@
       (row.parents.some(p=>p.id===id)||row.careIds.includes(id)));
   }
   const status=(eng,row)=>row?{grown:byKey(eng,row.key),adult:age(eng,row.child)>=216,staying:row.child.familyLifeDecision==='stay'}:null;
-  window.FamilyLife={roster,birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,pregnancyOccupied,reservedChildren,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
+  window.FamilyLife={confirmedNonBiologicalChildren,husbandKnowledge,setHusbandKnowledge,roster,birthAge,canStartPregnancy,canFatherBirth,birthAgeLabel,calendarAt,pregnancyInfo,pregnancyOccupied,reservedChildren,normalizePregnancy,hydratePregnancies,settlePregnancies,attachPremaritalChildren,premaritalLinks,related,record,byKey,parents,personFor,status,forParent,view,publicLookup,age,choose,overrideAge,getPeople,reduceAgeOffset,rememberHousehold,syncScenes,afterSceneRefresh,markRegistered,currentScene};
 })();

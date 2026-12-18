@@ -14,7 +14,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8757';
     const make=(gender,name)=>Object.assign(e.generateRandomCharacter('park',{forceRandom:true,gender}),{
       age:29,status:'single',name,needsParentConfirm:false,hasKids:false,childrenCount:0,isUnmarriedPregnant:false});
     const mother=make('F','待产测试'),partner=make('M','后来的配偶');
-    mother.isUnmarriedPregnant=true;mother.pregnancyDueDay=s.day+2;
+    mother.isUnmarriedPregnant=true;mother.pregnancyDueDay=s.day+2;delete mother.premaritalFather;
     s.members=[mother,partner];s.money=10000;
     e.saveGame();
     return {mother:mother.id,partner:partner.id,due:mother.pregnancyDueDay,day:s.day,stats:s.stats.births,cash:s.money};
@@ -83,7 +83,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8757';
   const p=await browser.newPage();await p.goto(url);
   const old=await p.evaluate(()=>{
    const e=GameEngine;e.enterSandbox('fresh');const s=e.state;
-   const ch=s.members.find(p=>p.gender==='F');ch.isUnmarriedPregnant=true;delete ch.pregnancyDueDay;
+   const ch=s.members.find(p=>p.gender==='F');ch.isUnmarriedPregnant=true;delete ch.pregnancyDueDay;delete ch.premaritalFather;
    FamilyLife.hydratePregnancies(e);
    const remaining=ch.pregnancyDueDay-s.day;
    const age=e.sandboxAdvanceOneYear().ok;

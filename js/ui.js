@@ -192,6 +192,8 @@
       document.getElementById('openCountyBtn').addEventListener('click',()=>{closeMore();this.showCountyTab();});
       document.getElementById('openInboxBtn').addEventListener('click',()=>{closeMore();this.showCountyTab('inbox');});
 
+      document.getElementById('openFormalSaveBtn').addEventListener('click',()=>{closeMore();this.openFormalSaveModal();});
+
       document.getElementById('openDebugBtn').addEventListener('click', () => {
         closeMore();
         window.AudioSys.play('click');
@@ -4038,10 +4040,15 @@
         }
       }
       const spousePregnancy=window.SpousePregnancy.status(window.GameEngine,marriedRec,ch.id);
+      const husbandKnowledge=window.FamilyLife.husbandKnowledge(window.GameEngine,marriedRec,ch.id);
       const householdPregnancy=ch.gender==='F'&&!pregnancy&&!spousePregnancy?.active?
         (window.HouseholdRelations.pregnanciesForPerson?.(window.GameEngine,ch.id)||[]).find(info=>info.motherId===ch.id):null;
       const privateHistory=window.PrivateHistory;
       const showPrivateHistory=window.CountyChronicle.data(s).adults&&privateHistory.adult(ch);
+      const pressureTool=window.TodayPressure;
+      const pressureEligible=pressureTool.available(window.GameEngine,ch)&&!(marriedRec&&window.GameEngine.isMarriageArchived(marriedRec));
+      const pressureActive=pressureEligible&&pressureTool.active(window.GameEngine,ch);
+
       const dailyPartner=showPrivateHistory?window.PrivatePartnerDaily.view(window.GameEngine,ch.id):null;
       const spouseIntimacy=marriedRec?window.SpouseIntimacy?.view(window.GameEngine,marriedRec.id,ch.id):null;
       const renderIntimacy=()=>{
@@ -4207,6 +4214,12 @@
         </div>
 
         ${opts.fromAnonymous?askAnonymousHtml:''}
+        ${pressureEligible?`<section class="county-plan" id="profileTodayPressure" aria-label="今日抗压">
+          <button type="button" class="btn-subtle" id="profileBuyTodayPressure" ${pressureActive||!ch.countyHouseholdPressure?'disabled':''}>今日抗压 · ¥500</button>
+          <p class="item-desc" id="profileTodayPressureStatus" role="status">${this.escapeAttr(opts.pressureFeedback||(pressureActive?
+            (pressureTool.sandbox(window.GameEngine)?'全城今日无压力已开启。':'本人今日抗压已生效。'):
+            (ch.countyHouseholdPressure?'仅本人当天解除外部压力限制，不替任何人同意。':'目前没有外部压力，不用付费。')))}</p>
+        </section>`:''}
         ${showPrivateHistory?`<details class="sb-section profile-fold" id="profilePrivateHistory" ${opts.keepDailyProfile?'open':''}>
           <summary><span>私密档案</span><span class="profile-fold-meta" id="profilePrivateStatus">${privateHistory.label(ch)}</span></summary>
           <p class="item-desc">只记人物自述或实际发生的剧情；恋爱、结婚和第三者身份不会自动改变状态。</p>
@@ -4268,8 +4281,8 @@
           ${secretChildren.map(r=>r.status==='pending'?`<p>秘密计划 · 还需 ${window.SecretFamily.remaining(window.GameEngine,r)} 个月</p>`:
             `<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.child.id)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,r.child))}</button>`).join('')}
         </details>`:''}
-        ${pregnancy?`<p class="county-plan" id="profilePregnancy">怀孕中${pregnancy.anonymous?' · 匿名记录':''} · 距预产期 ${pregnancy.remaining} 天（第 ${pregnancy.year} 年 ${pregnancy.month} 月 ${pregnancy.day} 日） · 父亲：未知</p>`:''}
-        ${householdPregnancy?`<p class="county-plan" id="profileHouseholdPregnancy">怀孕中 · 距预产期 ${this.pregnancyDaysLeft(householdPregnancy)} 天${householdPregnancy.private?' · 私密记录':''}</p>`:''}
+        ${pregnancy?`<p class="county-plan" id="profilePregnancy">怀孕中${pregnancy.anonymous?' · 匿名记录':''} · 距预产期 ${pregnancy.remaining} 天（第 ${pregnancy.year} 年 ${pregnancy.month} 月 ${pregnancy.day} 日） · 父亲：${pregnancy.anonymous?'未知':this.escapeAttr(pregnancy.father?.name||'未知（旧档未登记）')}</p>`:''}
+        ${householdPregnancy?`<p class="county-plan" id="profileHouseholdPregnancy">怀孕中 · 距预产期 ${this.pregnancyDaysLeft(householdPregnancy)} 天${householdPregnancy.fatherName?' · 生父：'+this.escapeAttr(window.MonasticKin.parentText(window.GameEngine,householdPregnancy.fatherId,householdPregnancy.fatherName)):''}${householdPregnancy.private?' · 私密记录':''}</p>`:''}
         ${spousePregnancy?`<details class="profile-info-fold county-plan spouse-pregnancy-fold profile-fold" id="profileSpousePregnancy" ${opts.keepSpousePregnancy||opts.spousePregnancyFeedback?'open':''}>
           <summary>
             <span>夫妻怀孕计划</span>
@@ -4278,7 +4291,7 @@
           <div class="family-child-controls spouse-pregnancy-panel">
             ${spousePregnancy.active?`
               <p class="item-desc" id="profileSpousePregnancyDue">怀孕中 · ${spousePregnancy.pressured?'受压计划 · ':''}${spousePregnancy.detached?(spousePregnancy.detachedReason==='divorce'?'离婚后继续 · ':'原计划继续 · '):''}距预产期 ${spousePregnancy.remaining} 天（第 ${spousePregnancy.due.year} 年 ${spousePregnancy.due.month} 月 ${spousePregnancy.due.day} 日）</p>
-              ${spousePregnancy.detached?`<p class="item-desc">亲生父母：${this.escapeAttr(spousePregnancy.mother?.name||'未登记')}、${this.escapeAttr(spousePregnancy.father?.name||'未登记')}</p>`:''}
+              <p class="item-desc">亲生父母：${this.escapeAttr(spousePregnancy.mother?.name||'未登记')}、${this.escapeAttr(spousePregnancy.father?.name||'未登记')}</p>
               <p class="item-desc">已登记，不能撤销或重复登记。</p>`: `
               <p class="item-desc">免费计划须双方同意。付费登记受压计划，不改写意愿。两种计划登记后都锁定预产期，在 270 天后结算；不能撤销，离婚不改变预产期。</p>
               ${spousePregnancy.reason?`<p class="item-desc" id="profileSpousePregnancyReason">${this.escapeAttr(spousePregnancy.reason)}</p>`:spousePregnancy.willingnessHint?`<p class="item-desc">${this.escapeAttr(spousePregnancy.willingnessHint)}</p>`:''}
@@ -4295,6 +4308,15 @@
         </details>`:''}
         ${wards.length?`<details class="profile-info-fold county-plan profile-fold" id="profileCustody"><summary>跟随照护 · ${wards.length} 位</summary>
           ${wards.map(({key,child})=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(key)}">${this.escapeAttr(child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,child))}</button>`).join('')}
+        </details>`:''}
+        ${husbandKnowledge.length?`<details id="profileHusbandKnowledge" class="profile-fold">
+          <summary>非亲生子女 · 知情状态</summary>
+          <p class="item-desc">仅列生父已核实、且不为当前丈夫的子女。调整知情状态，不修改亲生父母。</p>
+          ${husbandKnowledge.map(({child,known})=>`<label class="county-opt">
+            <span>${this.escapeAttr(child.nickname||'子女')} · 丈夫是否知情</span>
+            <select data-husband-knowledge="${this.escapeAttr(child.id)}"><option value="no" ${known?'':'selected'}>未告知</option><option value="yes" ${known?'selected':''}>已告知</option></select>
+          </label>`).join('')}
+          <p class="item-desc" id="profileHusbandKnowledgeFeedback" role="status"></p>
         </details>`:''}
         ${parentLinks.length?`<section class="county-plan" id="profileParentLinks"><h3>亲生父母</h3>
           ${parentLinks.map(parent=>parent.clickable&&this.resolveLinkedProfile(parent.id,opts.privateFamilyViewer)?
@@ -4759,6 +4781,19 @@
           this.openCharacterProfileModal(ch.id, extraOpts);
         }
       };
+
+      document.querySelectorAll('[data-husband-knowledge]').forEach(select=>select.addEventListener('change',()=>{
+        const out=window.FamilyLife.setHusbandKnowledge(window.GameEngine,marriedRec.id,ch.id,select.dataset.husbandKnowledge,select.value==='yes');
+        document.getElementById('profileHusbandKnowledgeFeedback').textContent=out.msg;
+        if(!out.ok)select.value=select.value==='yes'?'no':'yes';
+      }));
+      document.getElementById('profileBuyTodayPressure')?.addEventListener('click',()=>{
+        const out=pressureTool.pay(window.GameEngine,ch.id,modalTargetOpts);
+        if(out.ok){
+          this.renderAll();
+          reopenProfile({pressureFeedback:out.msg,keepDailyProfile:document.getElementById('profilePrivateHistory')?.open});
+        }else document.getElementById('profileTodayPressureStatus').textContent=out.msg;
+      });
 
       const closet = document.getElementById('portraitCloset');
       if (closet) {
@@ -5668,8 +5703,11 @@
 
     openSandboxModal({storyFocus=false}={}) {
       const engine=window.GameEngine;
-      const legacy=engine.isSandbox();
-      if(!legacy)engine.directSandboxTools=true;
+      if(!engine.isSandbox()){
+        const result=engine.enterSandbox(engine.sandboxSaveInfo().exists?'resume':'fresh');
+        this.handleSlotSwitch(result);
+        if(!result.ok)return;
+      }
       const county=window.CountyChronicle;
       const countyState=county.data(engine.state);
       const households=window.HouseholdRelations.fixtures(engine);
@@ -5687,14 +5725,14 @@
           <h2 class="section-heading" style="margin:0;">沙盒工具箱与存档管理</h2>
           <button type="button" class="btn-close-lite" id="closeSbBtn">关闭</button>
         </div>
-        <p class="item-desc" id="rtaSandboxSaveNotice">${legacy?'正在使用旧沙盒存档，操作不会影响正式档。':'直接使用当前进度。加钱、快进和剧情测试会写入正式档；需要撤回时，建议先保存测试快照。'}</p>
+        <p class="item-desc" id="rtaSandboxSaveNotice">正在使用独立测试档。沙盒操作、存档和快照不会写入正式档。</p>
         <div class="sb-grid county-sandbox-tools">
-          ${legacy?'<button type="button" class="btn-primary" id="rtaPracticeExit">返回当前正式进度</button>':''}
+          <button type="button" class="btn-primary" id="rtaPracticeExit">返回正式进度</button>
           <button type="button" class="btn-subtle" id="rtaPracticeCheckpoint">存测试快照</button>
           <button type="button" class="btn-subtle" id="rtaPracticeRestore" ${info.checkpoint?'':'disabled'}>恢复快照</button>
+          <button type="button" class="btn-subtle" id="sbTransferTestSave">导出／导入测试档</button>
           <button type="button" class="btn-subtle" id="rtaPracticeAll">满配经营</button>
         </div>
-        ${!legacy&&info.exists?'<details class="sb-section"><summary>旧沙盒存档</summary><p class="item-desc">发版不会删除旧档，也不会用旧档覆盖当前进度。</p><button type="button" class="btn-subtle" id="rtaPracticeResume">打开旧沙盒</button></details>':''}
         <details class="sb-section" id="practiceStorySection" open>
           <summary>🎬 指定事件与成年关系剧本</summary>
           <label class="county-opt"><input type="checkbox" id="rtaPracticeAdult" ${countyState.adults?'checked':''}>开启成人关系与家庭剧情</label>
@@ -5731,6 +5769,13 @@
           </select><button type="button" class="btn-primary btn-xs" id="rtaPracticeTrigger">触发并查看</button></div>
         </details>
 
+        <details class="sb-section" id="sbPressureSection" open>
+          <summary>压力规则测试</summary>
+          <button type="button" class="btn-subtle" id="sbTodayNoPressure" aria-pressed="${window.TodayPressure.todaySandbox(engine)}">${window.TodayPressure.todaySandbox(engine)?'关闭今日无压力':'开启今日无压力'}</button>
+          <button type="button" class="btn-subtle" id="sbUnlimitedTest" aria-pressed="${window.TodayPressure.unlimited(engine)}">${window.TodayPressure.unlimited(engine)?'关闭无压／无限经费模式':'开启无压／无限经费模式'}</button>
+          <p class="item-desc">无限经费模式跨日有效。开关可随测试档导出，临时测试经费不会覆盖原余额。</p>
+          <p class="item-desc">免费、全城生效；同一天刷新仍有效，进入下一个游戏日即失效。不会改变明确拒绝、年龄、亲缘关系或现有关系性质。</p>
+        </details>
         <details class="sb-section" id="practiceOutsideSection" open>
           <summary>第三方关系实验台</summary>
           <p class="item-desc">先开启上面的成人剧情。公开邀请会直接显示；隐藏关系须曝光后才出现在家庭面板。每户最多 3 位第三方。</p>
@@ -5860,7 +5905,7 @@
             <button type="button" class="btn-subtle" id="sbFast90">快进 90 天</button>
             <button type="button" class="btn-subtle" id="sbAdvanceYear">跳过 1 年</button>
           </div>
-          <p class="item-desc">跳年直接推进 360 天和子女年龄，结算到期子女计划，不逐月模拟日常事件。</p>
+          <p class="item-desc">7／30／90 天快进会走完所选天数并正常结算，不弹出剧情选择。「跳过 1 年」直接推进 360 天、同步角色年龄并结算到期子女计划。</p>
           <div class="sb-grid">
             <label for="sbReduceAgeYears">全城减龄年数（1–20） <input id="sbReduceAgeYears" type="number" min="1" max="20" step="1" value="5"></label>
             <button type="button" class="btn-subtle" id="sbReduceCityAge">全城减龄</button>
@@ -5923,20 +5968,7 @@
           </div>
         </details>
 
-        <details class="sb-section">
-          <summary>💾 存档导出、导入与重开</summary>
-          <div class="sb-grid" style="margin-bottom:8px;">
-            <button type="button" class="btn-subtle" id="sbExportSave">下载存档 JSON</button>
-            <button type="button" class="btn-subtle" id="sbPickSaveFile">从文件导入</button>
-            <button type="button" class="btn-danger-subtle" id="sbResetNew">清空存档重开</button>
-          </div>
-          <input type="file" id="sbSaveFile" accept=".json,application/json" hidden>
-          <details class="sb-section">
-            <summary>粘贴旧存档文字</summary>
-            <textarea id="sbJsonBox" aria-label="要导入的旧存档文字" rows="4" placeholder="只用于粘贴要恢复的旧存档内容" style="width:100%;padding:8px;border:1px solid var(--border-ink);border-radius:8px;font-family:monospace;font-size:12px;"></textarea>
-            <button type="button" class="btn-subtle" id="sbImportSave">导入已粘贴的存档</button>
-          </details>
-        </details>
+        ${this.renderSaveControls()}
       `);
 
       const eng = window.GameEngine;
@@ -5977,28 +6009,11 @@
       testField('Child').addEventListener('click',()=>keepHousehold(h.sandboxFinishChild(eng,readHousehold().id)));
       testField('Go').addEventListener('click',()=>{this.sandboxHouseholdDraft=readHousehold();this.closeModal();this.setTab('marriages');});
       document.getElementById('rtaPracticeExit')?.addEventListener('click',()=>this.handleSlotSwitch(eng.exitSandbox()));
-      document.getElementById('rtaPracticeResume')?.addEventListener('click',()=>{
-        const result=eng.enterSandbox('resume');
-        this.handleSlotSwitch(result);
-        if(result.ok)this.openSandboxModal();
-      });
-      const confirmCurrent=action=>legacy||confirm(action+'会修改当前正式进度，继续？');
-      const confirmActions={
-        rtaPracticeAll:'满配经营',rtaPracticeReturn:'触发返乡离婚',rtaPracticeWidow:'触发长者离世',
-        outsideTestSplit:'演练离婚',sbInstantMarry:'快速成婚',sbQuickIntlMarry:'快速跨国成婚',
-        sbAdvanceYear:'快进一年',sbAdvanceMarYear:'推进婚后一年',sbFast7:'快进 7 天',
-        sbFastMonth:'快进 30 天',sbFast90:'快进 90 天',sbReduceCityAge:'为全城在场人物减龄',sbClearExes:'清空旧关系'
-      };
-      for(const [id,action] of Object.entries(confirmActions)){
-        document.getElementById(id)?.addEventListener('click',e=>{
-          if(!confirmCurrent(action)){e.preventDefault();e.stopImmediatePropagation();}
-        },true);
-      }
       document.getElementById('rtaPracticeCheckpoint').addEventListener('click',()=>{
         runAndRefresh(eng.sandboxCheckpoint());this.openSandboxModal();
       });
       document.getElementById('rtaPracticeRestore').addEventListener('click',()=>{
-        if(confirm(legacy?'用测试快照替换旧沙盒进度？':'用测试快照替换当前正式进度？')) this.handleSlotSwitch(eng.sandboxCheckpoint(true));
+        if(confirm('用测试快照替换当前测试进度？正式档不受影响。')) this.handleSlotSwitch(eng.sandboxCheckpoint(true));
       });
       document.getElementById('rtaPracticeAll').addEventListener('click',()=>{
         const s=eng.state,cfg=window.GAME_CONFIG;
@@ -6087,6 +6102,20 @@
         });
       });
 
+      document.getElementById('sbTodayNoPressure')?.addEventListener('click',ev=>{
+        const out=window.TodayPressure.toggleSandbox(eng);
+        const button=ev.currentTarget,active=window.TodayPressure.todaySandbox(eng);
+        button.setAttribute('aria-pressed',String(active));
+        button.textContent=active?'关闭今日无压力':'开启今日无压力';
+        runAndRefresh(out);
+      });
+      document.getElementById('sbUnlimitedTest')?.addEventListener('click',ev=>{
+        const out=window.TodayPressure.toggleUnlimited(eng);
+        const button=ev.currentTarget,active=window.TodayPressure.unlimited(eng);
+        button.setAttribute('aria-pressed',String(active));
+        button.textContent=active?'关闭无压／无限经费模式':'开启无压／无限经费模式';
+        runAndRefresh(out);
+      });
       document.getElementById('sbAdd2k').addEventListener('click', () => runAndRefresh(eng.sandboxAddCash(2000)));
       document.getElementById('sbAddMoney').addEventListener('click', () => runAndRefresh(eng.sandboxAddCash(10000)));
       document.getElementById('sbAdd1m').addEventListener('click', () => runAndRefresh(eng.sandboxAddCash(1000000)));
@@ -6203,6 +6232,59 @@
         this.toast('已恢复默认客源规则', 'jade');
       });
 
+      this.bindSaveControls(eng);
+      document.getElementById('sbTransferTestSave')?.addEventListener('click',()=>{
+        const panel=document.getElementById('sbSaveControls');
+        panel.open=true;
+        panel.querySelector('summary')?.focus({preventScroll:true});
+        panel.scrollIntoView({block:'start'});
+      });
+    },
+
+    renderSaveControls(){
+      return `
+        <details class="sb-section" id="sbSaveControls">
+          <summary>💾 存档导出、导入与重开</summary>
+          <div class="sb-grid" style="margin-bottom:8px;">
+            <button type="button" class="btn-subtle" id="sbExportSave">下载存档 JSON</button>
+            <button type="button" class="btn-subtle" id="sbPickSaveFile">从文件导入</button>
+            <button type="button" class="btn-danger-subtle" id="sbResetNew">清空存档重开</button>
+          </div>
+          <input type="file" id="sbSaveFile" accept=".json,application/json" hidden>
+          <details class="sb-section">
+            <summary>粘贴旧存档文字</summary>
+            <textarea id="sbJsonBox" aria-label="要导入的旧存档文字" rows="4" placeholder="只用于粘贴要恢复的旧存档内容" style="width:100%;padding:8px;border:1px solid var(--border-ink);border-radius:8px;font-family:monospace;font-size:12px;"></textarea>
+            <button type="button" class="btn-subtle" id="sbImportSave">导入已粘贴的存档</button>
+          </details>
+        </details>
+      `;
+    },
+
+    openFormalSaveModal(){
+      const eng=window.GameEngine;
+      if(eng.isSandbox()){
+        this.openModal(`<h2 class="section-heading">当前在测试沙盒</h2>
+          <p class="item-desc">要管理正式存档，请先返回正式进度。测试档会保留。</p>
+          <button type="button" class="btn-primary" id="formalSaveExitPractice">返回正式档并管理存档</button>`);
+        document.getElementById('formalSaveExitPractice').addEventListener('click',()=>{
+          const out=eng.exitSandbox();this.handleSlotSwitch(out);if(out.ok)this.openFormalSaveModal();
+        });
+        return;
+      }
+      this.openModal(`<h2 class="section-heading">正式存档</h2>
+        <p class="item-desc">这里仅管理正式档，不影响测试档。</p>
+        ${this.renderSaveControls()}
+        ${eng.previousFormalCheckpoint()?'<button type="button" class="btn-subtle" id="restorePreviousFormalCheckpoint">恢复之前保存的正式档快照</button>':''}
+        <button type="button" class="btn-subtle" id="formalSaveClose">关闭</button>`);
+      this.bindSaveControls(eng);
+      document.getElementById('formalSaveClose').addEventListener('click',()=>this.closeModal());
+      document.getElementById('restorePreviousFormalCheckpoint')?.addEventListener('click',()=>{
+        if(confirm('用旧快照替换正式档？测试档不受影响。'))this.handleSlotSwitch(eng.previousFormalCheckpoint(true));
+      });
+    },
+
+    bindSaveControls(eng){
+      const practice=eng.isSandbox();
       document.getElementById('sbExportSave').addEventListener('click',()=>{
         const time=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
         try{
@@ -6210,7 +6292,7 @@
           const url=URL.createObjectURL(blob);
           const link=document.createElement('a');
           link.href=url;
-          link.download=`红线事务所-${eng.isSandbox()?'旧沙盒':'正式'}存档-${time}.json`;
+          link.download=`红线事务所-${practice?'测试':'正式'}存档-${time}.json`;
           document.body.append(link);
           try{link.click();}
           finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
@@ -6220,7 +6302,7 @@
         }
       });
       const applyImportedSave=raw=>{
-        if(!confirmCurrent('导入存档'))return;
+        if(!confirm(practice?'导入会替换测试档，继续？':'导入会替换正式档，继续？'))return;
         const res=eng.importSaveJSON(raw);
         this.toast(res.msg,res.ok?'jade':'warn');
         if(res.ok){this.closeEncounter();this.closeModal();this.renderAll();}
@@ -6240,7 +6322,7 @@
         applyImportedSave(document.getElementById('sbJsonBox')?.value||'');
       });
       document.getElementById('sbResetNew').addEventListener('click', () => {
-        if(!confirm(legacy?'只清空旧沙盒进度，正式档不变。继续？':'确定清空当前正式进度并重开？建议先导出存档。'))return;
+        if(!confirm(practice?'只清空测试档，正式档不变。继续？':'确定清空当前正式进度并重开？建议先导出存档。'))return;
         eng.newGame();
         this.closeEncounter();
         this.switchWorldView('scene', 'shop');

@@ -37,8 +37,9 @@ const formal='red_thread_agency_save_v1',practice='red_thread_agency_practice_v1
   await page.getByRole('button',{name:'维持照护，成人另谈事实'}).click();
   const cases=await page.evaluate(({formal,practice})=>{
     const eng=GameEngine,c=CountyChronicle,s=eng.state,b=c.data(s);
-    const family=s.marriages[0],child=family.children[0];
-    if(!family.countyRelationship?.carePlan||child.biologicalToHusband!==false)throw Error('Parentage consequence missing');
+    const family=s.marriages[0],child=family.children.find(ch=>ch.countyCarePlan);
+    if(!family.countyRelationship?.carePlan||!child||child.biologicalToHusband!==false)throw Error('Parentage consequence missing');
+    if(!family.children[0].householdParentIds.includes(family.male.id)||child.householdParentIds.includes(family.male.id))throw Error('Original biological parentage was changed');
     if (b.history.filter(x=>x.adult).length!==1)throw Error('Adult event not handled');
     const offered=c.sandboxEvent(eng,'care_follow');
     if(!offered.ok)throw Error('Family follow-up missing');

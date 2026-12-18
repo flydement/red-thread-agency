@@ -110,6 +110,7 @@
   }
   const isAdult = c => Boolean(c && Number.isFinite(c.age) && c.age >= 18);
   const isChild = c => Boolean(c && typeof c.id==='string');
+  const nonBiologicalChild=pair=>window.FamilyLife?.confirmedNonBiologicalChildren?.(pair)?.[0];
   function findPair(eng, row) {
     if (!row || !row.pairId) return null;
     const arr=row.married ? eng.state.marriages : eng.state.dating;
@@ -117,9 +118,12 @@
     if (!pair || (row.married && (eng.isMarriageArchived(pair)||pair.forced)) || !isAdult(pair.male) || !isAdult(pair.female)) return null;
     return pair;
   }
-  function privateStoryAllowed(pair) {
+  function privateStoryAllowed(eng,pair) {
     return Boolean(pair&&!pair.forced&&pair.male.id!==pair.female.id&&
-      !pair.male.countyHouseholdPressure&&!pair.female.countyHouseholdPressure&&
+      [pair.male,pair.female].every(p=>p.privateDailyIntimacyPreference!==false&&
+        !(window.TodayPressure?.blocked(eng,p)??p.countyHouseholdPressure))&&
+      !['male','female'].some(role=>pair.spouseIntimacyPrefs?.[role]==='no')&&
+      !window.FamilyLife?.related?.(eng,pair.male.id,pair.female.id)&&
       (!pair.male.intimacyConfirmed||!pair.female.intimacyConfirmed));
   }
   function context(eng, ranked, sandbox=false) {
@@ -133,8 +137,8 @@
       const k=ranked.id+'|'+p.id;
       if (ranked.after && !(b.adultSeen[ranked.after+'|'+p.id]>0)) continue;
       if (ranked.children && p.male.gender===p.female.gender) continue;
-      if (ranked.id==='first_private_choice' && !privateStoryAllowed(p)) continue;
-      if (ranked.id==='care_follow' && !(p.children||[]).some(x=>isChild(x)&&x.biologicalToHusband===false)) continue;
+      if (ranked.id==='first_private_choice' && !privateStoryAllowed(eng,p)) continue;
+      if (['parentage','care_follow'].includes(ranked.id)&&!nonBiologicalChild(p))continue;
       if (!sandbox && (b.adultSeen[k] || b.inbox.some(i=>i && i.pairId===p.id))) continue;
       return row;
     }
@@ -149,7 +153,7 @@
   function invitePrivateStory(eng,pairId,married) {
     const s=eng.state,b=data(s),row={pairId,married:married===true};
     const ev=byId('first_private_choice'),pair=findPair(eng,row);
-    if(!b.adults||!privateStoryAllowed(pair)||!((row.married?pair.satisfaction:pair.affection)>=ev.min))
+    if(!b.adults||!privateStoryAllowed(eng,pair)||!((row.married?pair.satisfaction:pair.affection)>=ev.min))
       return {ok:false,msg:'需要两位成年、自愿的伴侣，且好感或满意度至少 74。'};
     if(b.adultSeen[ev.id+'|'+pairId])return {ok:false,msg:'两人已处理过这次决定。'};
     if(b.inbox.some(x=>x.pairId===pairId&&x.eventId===ev.id))return {ok:true,msg:'已有待处理的私密来信。'};
@@ -165,7 +169,8 @@
       if(!ev) return null;
       const mature=adult.includes(ev);
       const pair=mature?findPair(eng,row):null;
-      if(ev.id==='first_private_choice'&&!privateStoryAllowed(pair))return null;
+      if(ev.id==='first_private_choice'&&!privateStoryAllowed(eng,pair))return null;
+      if(['parentage','care_follow'].includes(ev.id)&&!nonBiologicalChild(pair))return null;
       if(mature && (!b.adults || !pair || (ev.children && (pair.male.gender===pair.female.gender || !(pair.children||[]).some(isChild))))) return null;
       return {row,ev,pair,mature};
     }).filter(Boolean);
@@ -223,14 +228,15 @@
           pair.countyRelationship.agreements ||= {};
           pair.countyRelationship.agreements[topicOf(ev)]={note:c.agreement,day:s.day};
         }
-        if(ev.id==='parentage' && c.care) {
-          const child=(pair.children||[]).find(isChild);
-          child.biologicalToHusband=false;
-          child.countyCarePlan=c.care;
-        }
-        if(ev.id==='care_follow' && c.care) {
-          const child=(pair.children||[]).find(x=>isChild(x)&&x.biologicalToHusband===false);
-          if(child) child.countyCarePlan=c.care;
+        if(c.care&&['parentage','care_follow'].includes(ev.id)){
+          const child=nonBiologicalChild(pair);
+          if(child){
+            child.countyCarePlan=c.care;
+            if(ev.id==='parentage'){
+              const husband=[pair.male,pair.female].find(p=>p.gender==='M');
+              window.FamilyLife.setHusbandKnowledge(eng,pair.id,husband?.id,child.id,true,{save:false});
+            }
+          }
         }
       }
     }
@@ -427,6 +433,21 @@
     if(adult.includes(ev)){
       if(!b.adults)return {ok:false,msg:'先在县城来信开启成人剧情。'};
       row=context(eng,ev,true);
+      if(!row&&id==='parentage'){
+        // Only this test command seeds a separate child; never relabel an existing one.
+        const family=(s.marriages||[]).find(m=>findPair(eng,{pairId:m.id,married:true})&&
+          [m.male,m.female].some(p=>p.gender==='M')&&[m.male,m.female].some(p=>p.gender==='F')&&
+          window.FamilyLife.reservedChildren(eng,m)<4);
+        if(family){
+          const mother=[family.male,family.female].find(p=>p.gender==='F');
+          family.children ||= [];
+          family.children.push({id:'kid_'+(eng.uid++),nickname:'小满',gender:'f',age:0,birthYear:s.year,birthMonth:s.month,
+            birthDay:s.dayOfMonth,lastAgedYear:s.year,fromPreMarriage:true,biologicalToHusband:false,
+            householdParentIds:[mother.id,'background_parent_'+(eng.uid++)],householdParentLabels:[mother.name,'周明远']});
+          window.FamilyGrowth.syncHousehold(family);
+          row=context(eng,ev,true);
+        }
+      }
       if(!row)return {ok:false,msg:'缺少符合条件的成年伴侣、孩子或前置来信，请先使用对应剧本或处理前置情节。'};
     }
     if(b.inbox.length>=12)return {ok:false,msg:'测试来信已满，请先处理几封。'};
@@ -454,7 +475,7 @@
     const id=(married?'mar_':'date_')+(eng.uid++);
     const pair={id,male,female,compatibility:type==='family'?54:83,unrevealedSecrets:[]};
     if(married){
-      const children=type==='family'?[{id:'kid_'+(eng.uid++),nickname:'小禾',gender:'f',age:5,birthYear:Math.max(1,s.year-5),birthMonth:2,lastAgedYear:s.year}]:[];
+      const children=type==='family'?[{id:'kid_'+(eng.uid++),nickname:'小禾',gender:'f',age:5,birthYear:Math.max(1,s.year-5),birthMonth:2,lastAgedYear:s.year,householdParentIds:[female.id,male.id],householdParentLabels:[female.name,male.name]}]:[];
       Object.assign(pair,{forced:false,satisfaction:65,monthsMarried:24,feeCollected:1000,children,spousePatience:{male:70,female:70},spouseGrievance:{male:'',female:''},revisitHistory:[],warmCount:0,lastRevisit:null});
       s.marriages.unshift(pair);
     }else{

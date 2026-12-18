@@ -28,7 +28,7 @@
     const affection=score(m.intimacyAffection,satisfaction);
     const reason=m.forced?'受压婚姻不能进行这项互动。':
       window.FamilyLife.related(eng,member.id,partner.id)?'存在亲缘限制，不能进行这项互动。':
-      people.some(p=>p.countyHouseholdPressure)?'有一方仍受外部压力，不能在此登记恩爱。':'';
+      people.some(p=>window.TodayPressure?.blocked(eng,p)??p.countyHouseholdPressure)?'有一方仍受外部压力，不能在此登记恩爱。':'';
     const decisions=people.map((p,i)=>{
       const role=i===0?'male':'female';
       const preference=['yes','no'].includes(m.spouseIntimacyPrefs?.[role])?m.spouseIntimacyPrefs[role]:'auto';

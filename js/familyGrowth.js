@@ -10,7 +10,8 @@
     return m.children.flatMap((c,i)=>{
       if(!c)return [];
       const explicit=Array.isArray(c.householdParentIds);
-      const own=explicit?c.householdParentIds.includes(id):!c.householdOrigin&&spouse;
+      const own=explicit?c.householdParentIds.includes(id):!c.householdOrigin&&spouse&&
+        (!(c.fatherUnknown||c.fromPreMarriage||c.biologicalToHusband===false)||adultsOf(m).find(p=>p.id===id)?.gender==='F');
       const care=!own&&Array.isArray(c.householdCareIds)&&c.householdCareIds.includes(id);
       if(!own&&!care)return [];
       // Older shared-care plans incremented only the outside participant's legacy scalar.
