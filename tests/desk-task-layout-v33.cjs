@@ -41,7 +41,7 @@ const assert=require('node:assert/strict');
    assert.equal(await p.locator('#propShopSection').isVisible(),true,'programmatic shortcut still jumps to tools');
    await p.locator('#openCountyBtn').click();await p.locator('#county-agenda').waitFor();
    await p.locator('#openInboxBtn').click();await p.locator('#county-inbox').waitFor();
-   await p.locator('#openDebugBtn').click();await p.locator('#rtaPracticeCopy').waitFor();
+   await p.locator('#openDebugBtn').click();await p.locator('#rtaSandboxSaveNotice').waitFor();
    assert.deepEqual(errors,[]);
    console.log('PASS',width,'todo-only landing, goals only on matchboard, all management and top-bar links');
    await p.close();

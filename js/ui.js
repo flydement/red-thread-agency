@@ -4547,47 +4547,14 @@
       this.toast(result.msg,'jade');
     },
 
-    openSaveSlotModal({storyFocus=false}={}) {
-      const eng=window.GameEngine, info=eng.sandboxSaveInfo();
-      this.openModal(`
-        <h2 class="section-heading">${storyFocus?'剧情实验台 · 独立沙盒':'正式存档与独立沙盒'}</h2>
-        <p class="item-desc">正式进度和沙盒各用自己的存档。所有刷人、余额、快进和指定事件测试只在沙盒中可用。</p>
-        <div class="sb-grid">
-          <button type="button" class="btn-primary" id="rtaPracticeCopy">复制正式档试玩</button>
-          <button type="button" class="btn-subtle" id="rtaPracticeFresh">新开沙盒</button>
-          <button type="button" class="btn-subtle" id="rtaPracticeResume" ${info.exists?'':'disabled'}>继续上次沙盒</button>
-        </div>
-        <details class="sb-section" style="margin-top:10px"><summary>正式档备份</summary>
-          <textarea id="rtaFormalJson" rows="4" aria-label="正式档 JSON"></textarea>
-          <div class="sb-grid"><button type="button" class="btn-subtle" id="rtaFormalExport">导出正式档</button><button type="button" class="btn-subtle" id="rtaFormalImport">导入正式档</button><button type="button" class="btn-danger-subtle" id="rtaFormalReset">清空正式档重开</button></div>
-        </details>
-        <button type="button" class="btn-subtle" id="rtaSlotClose">返回游戏</button>`);
-      for(const [id,mode] of [['rtaPracticeCopy','copy'],['rtaPracticeFresh','fresh'],['rtaPracticeResume','resume']]){
-        document.getElementById(id).addEventListener('click',()=>{
-          if(info.exists && mode!=='resume' && !confirm('用这个版本替换现有沙盒档？正式存档不受影响。'))return;
-          const result=eng.enterSandbox(mode);this.handleSlotSwitch(result);
-          if(result.ok&&storyFocus)this.openSandboxModal({storyFocus:true});
-        });
-      }
-      const box=document.getElementById('rtaFormalJson');
-      document.getElementById('rtaFormalExport').addEventListener('click',()=>{box.value=eng.exportSaveJSON();box.select();});
-      document.getElementById('rtaFormalImport').addEventListener('click',()=>{
-        if(confirm('导入会替换当前正式档，继续？')) this.handleSlotSwitch(eng.importSaveJSON(box.value));
-      });
-      document.getElementById('rtaFormalReset').addEventListener('click',()=>{
-        if(!confirm('确定清空正式进度？建议先导出存档。'))return;
-        eng.newGame();this.handleSlotSwitch({ok:true,msg:'已重开正式进度。'});
-      });
-      document.getElementById('rtaSlotClose').addEventListener('click',()=>this.closeModal());
-    },
-
     openSandboxModal({storyFocus=false}={}) {
       const engine=window.GameEngine;
-      if(!engine.isSandbox()) {this.openSaveSlotModal({storyFocus});return;}
+      const legacy=engine.isSandbox();
+      if(!legacy)engine.directSandboxTools=true;
       const county=window.CountyChronicle;
       const countyState=county.data(engine.state);
       const households=window.HouseholdRelations.fixtures(engine);
-      const hs=this.sandboxHouseholdDraft||{id:'',lead:'male',gender:'F',mode:'all'};
+      const hs=this.sandboxHouseholdDraft ||= {id:'',lead:'male',gender:'F',mode:'all'};
       if(!households.some(m=>m.id===hs.id))hs.id=households[0]?.id||'';
       const onTest=households.find(m=>m.id===hs.id);
       const info=engine.sandboxSaveInfo();
@@ -4599,13 +4566,14 @@
           <h2 class="section-heading" style="margin:0;">沙盒工具箱与存档管理</h2>
           <button type="button" class="btn-close-lite" id="closeSbBtn">关闭</button>
         </div>
-        <p class="item-desc">正在独立沙盒中。这里的资金、剧本、导入和重开都不会改动正式档。</p>
+        <p class="item-desc" id="rtaSandboxSaveNotice">${legacy?'正在使用旧沙盒存档，操作不会影响正式档。':'直接使用当前进度。加钱、快进和剧情测试会写入正式档；需要撤回时，建议先保存测试快照。'}</p>
         <div class="sb-grid county-sandbox-tools">
-          <button type="button" class="btn-primary" id="rtaPracticeExit">返回正式档</button>
+          ${legacy?'<button type="button" class="btn-primary" id="rtaPracticeExit">返回当前正式进度</button>':''}
           <button type="button" class="btn-subtle" id="rtaPracticeCheckpoint">存测试快照</button>
           <button type="button" class="btn-subtle" id="rtaPracticeRestore" ${info.checkpoint?'':'disabled'}>恢复快照</button>
           <button type="button" class="btn-subtle" id="rtaPracticeAll">满配经营</button>
         </div>
+        ${!legacy&&info.exists?'<details class="sb-section"><summary>旧沙盒存档</summary><p class="item-desc">发版不会删除旧档，也不会用旧档覆盖当前进度。</p><button type="button" class="btn-subtle" id="rtaPracticeResume">打开旧沙盒</button></details>':''}
         <details class="sb-section" id="practiceStorySection" open>
           <summary>🎬 指定事件与成年关系剧本</summary>
           <label class="county-opt"><input type="checkbox" id="rtaPracticeAdult" ${countyState.adults?'checked':''}>开启成人关系与家庭剧情</label>
@@ -4858,12 +4826,29 @@
       testField('Split').addEventListener('click',()=>keepHousehold(h.sandboxReview(eng,readHousehold().id,true)));
       testField('Child').addEventListener('click',()=>keepHousehold(h.sandboxFinishChild(eng,readHousehold().id)));
       testField('Go').addEventListener('click',()=>{this.sandboxHouseholdDraft=readHousehold();this.closeModal();this.setTab('marriages');});
-      document.getElementById('rtaPracticeExit').addEventListener('click',()=>this.handleSlotSwitch(eng.exitSandbox()));
+      document.getElementById('rtaPracticeExit')?.addEventListener('click',()=>this.handleSlotSwitch(eng.exitSandbox()));
+      document.getElementById('rtaPracticeResume')?.addEventListener('click',()=>{
+        const result=eng.enterSandbox('resume');
+        this.handleSlotSwitch(result);
+        if(result.ok)this.openSandboxModal();
+      });
+      const confirmCurrent=action=>legacy||confirm(action+'会修改当前正式进度，继续？');
+      const confirmActions={
+        rtaPracticeAll:'满配经营',rtaPracticeReturn:'触发返乡离婚',rtaPracticeWidow:'触发长者离世',
+        outsideTestSplit:'演练离婚',sbInstantMarry:'快速成婚',sbQuickIntlMarry:'快速跨国成婚',
+        sbAdvanceYear:'快进一年',sbAdvanceMarYear:'推进婚后一年',sbFast7:'快进 7 天',
+        sbFastMonth:'快进 30 天',sbFast90:'快进 90 天',sbClearExes:'清空旧关系'
+      };
+      for(const [id,action] of Object.entries(confirmActions)){
+        document.getElementById(id)?.addEventListener('click',e=>{
+          if(!confirmCurrent(action)){e.preventDefault();e.stopImmediatePropagation();}
+        },true);
+      }
       document.getElementById('rtaPracticeCheckpoint').addEventListener('click',()=>{
         runAndRefresh(eng.sandboxCheckpoint());this.openSandboxModal();
       });
       document.getElementById('rtaPracticeRestore').addEventListener('click',()=>{
-        if(confirm('用测试快照替换当前沙盒进度？')) this.handleSlotSwitch(eng.sandboxCheckpoint(true));
+        if(confirm(legacy?'用测试快照替换旧沙盒进度？':'用测试快照替换当前正式进度？')) this.handleSlotSwitch(eng.sandboxCheckpoint(true));
       });
       document.getElementById('rtaPracticeAll').addEventListener('click',()=>{
         const s=eng.state,cfg=window.GAME_CONFIG;
@@ -4873,11 +4858,18 @@
         Object.keys(s.skills).forEach(k=>{s.skills[k]=100;});
         Object.keys(s.reputation).forEach(k=>{s.reputation[k]=100;});
         s.talkPoints=9;
-        eng.saveGame();runAndRefresh({ok:true,msg:'资金、店面、等级、技能和口碑已拉满（只作用于沙盒）。'});
+        eng.saveGame();runAndRefresh({ok:true,msg:'资金、店面、等级、技能和口碑已拉满。'});
       });
       document.getElementById('rtaPracticeAdult').addEventListener('change',e=>{county.setAdults(eng,e.currentTarget.checked);this.openSandboxModal({storyFocus:true});});
       for(const [id,type] of [['rtaPracticeCouple','couple'],['rtaPracticeFamily','family'],['rtaPracticeIntl','international'],['rtaPracticeSenior','senior']]){
-        document.getElementById(id).addEventListener('click',()=>runAndRefresh(county.sandboxStory(eng,type)));
+        document.getElementById(id).addEventListener('click',()=>{
+          const result=county.sandboxStory(eng,type);
+          runAndRefresh(result);
+          if(result.ok && type!=='couple'){
+            this.sandboxHouseholdDraft.id=eng.state.marriages[0]?.id||'';
+            this.openSandboxModal({storyFocus:true});
+          }
+        });
       }
       for(const [id,kind] of [['rtaPracticeReturn','return'],['rtaPracticeWidow','widow']]){
         document.getElementById(id).addEventListener('click',()=>{
@@ -5037,12 +5029,13 @@
       });
       document.getElementById('sbImportSave').addEventListener('click', () => {
         const box = document.getElementById('sbJsonBox');
+        if(!confirmCurrent('导入存档'))return;
         const res = eng.importSaveJSON(box ? box.value : '');
         this.toast(res.msg, res.ok ? 'jade' : 'warn');
         if (res.ok) { this.closeEncounter(); this.closeModal(); this.renderAll(); }
       });
       document.getElementById('sbResetNew').addEventListener('click', () => {
-        if(!confirm('只清空沙盒进度，正式档不变。继续？'))return;
+        if(!confirm(legacy?'只清空旧沙盒进度，正式档不变。继续？':'确定清空当前正式进度并重开？建议先导出存档。'))return;
         eng.newGame();
         this.closeEncounter();
         this.switchWorldView('scene', 'shop');

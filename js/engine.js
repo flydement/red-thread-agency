@@ -10,6 +10,7 @@
   const SAVE_KEY = 'red_thread_agency_save_v1';
   const PRACTICE_SAVE_KEY = 'red_thread_agency_practice_v1';
   const PRACTICE_CHECKPOINT_KEY = 'red_thread_agency_practice_checkpoint_v1';
+  const DIRECT_CHECKPOINT_KEY = 'red_thread_agency_direct_checkpoint_v1';
   const PRACTICE_SESSION_KEY = 'red_thread_agency_active_slot';
 
   function getNextSaveUid(save) {
@@ -64,6 +65,7 @@
       this.listeners = [];
       this.uid = 100;
       this.saveSlot = 'normal';
+      this.directSandboxTools = false;
       this.formalBackup = null;
       try {
         if (sessionStorage.getItem(PRACTICE_SESSION_KEY) === 'practice' && localStorage.getItem(PRACTICE_SAVE_KEY)) this.saveSlot = 'practice';
@@ -83,6 +85,10 @@
 
     isSandbox() { return this.saveSlot === 'practice'; }
 
+    canUseSandboxTools() { return this.isSandbox() || this.directSandboxTools; }
+
+    sandboxCheckpointKey() { return this.isSandbox()?PRACTICE_CHECKPOINT_KEY:DIRECT_CHECKPOINT_KEY; }
+
     currentSaveKey() { return this.isSandbox()?PRACTICE_SAVE_KEY:SAVE_KEY; }
 
     selectSaveSlot(slot) {
@@ -92,7 +98,7 @@
 
     sandboxSaveInfo() {
       try {
-        return {exists:Boolean(localStorage.getItem(PRACTICE_SAVE_KEY)), checkpoint:Boolean(localStorage.getItem(PRACTICE_CHECKPOINT_KEY))};
+        return {exists:Boolean(localStorage.getItem(PRACTICE_SAVE_KEY)), checkpoint:Boolean(localStorage.getItem(this.sandboxCheckpointKey()))};
       } catch { return {exists:false,checkpoint:false}; }
     }
 
@@ -135,13 +141,13 @@
     }
 
     sandboxCheckpoint(restore=false) {
-      if(!this.isSandbox())return {ok:false,msg:'测试快照只适用于沙盒。'};
+      if(!this.canUseSandboxTools())return {ok:false,msg:'请先打开沙盒工具。'};
       try {
         if(restore){
-          const raw=localStorage.getItem(PRACTICE_CHECKPOINT_KEY);
+          const raw=localStorage.getItem(this.sandboxCheckpointKey());
           return raw ? this.importSaveJSON(raw) : {ok:false,msg:'你还没有保存测试快照。'};
         }
-        localStorage.setItem(PRACTICE_CHECKPOINT_KEY,this.exportSaveJSON());
+        localStorage.setItem(this.sandboxCheckpointKey(),this.exportSaveJSON());
         return {ok:true,msg:'已保存一份独立测试快照。'};
       }catch{return {ok:false,msg:'浏览器无法读写快照。'};}
     }
@@ -1247,7 +1253,7 @@
 
     // 供沙盒快进使用：批量推进天数，仅在结束时触发一次重绘与存档
     fastForwardDays(days = 30) {
-      if(!this.isSandbox()) return {ok:false,msg:'快进只在独立沙盒可用。'};
+      if(!this.canUseSandboxTools()) return {ok:false,msg:'请先打开沙盒工具再快进。'};
       const listeners=this.listeners;
       const start=this.state.day;
       const prompts=[];

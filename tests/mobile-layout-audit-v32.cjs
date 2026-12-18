@@ -35,10 +35,10 @@ await page.locator('#countyCancel').click();
 assert.equal(await page.locator('#countyCancel').count(),0);
 await page.locator('#openInboxBtn').click();await check('inbox',['#pane-manage','#county-inbox','.county-quicknav']);
 await page.locator('#openDebugBtn').click();
-await check('slot chooser',['#modalSheet','.sb-grid','.sb-section']);
+await check('direct sandbox',['#modalSheet','.sb-grid','.sb-section']);
 const k='red_thread_agency_save_v1';
 const before=await page.evaluate(k=>localStorage.getItem(k),k);
-await page.locator('#rtaPracticeCopy').click();
+await page.evaluate(()=>GameUI.handleSlotSwitch(GameEngine.enterSandbox('copy')));
 await page.locator('#openDebugBtn').click();
 await check('sandbox',['#modalSheet','#practiceStorySection','#practiceOutsideSection','.outside-options']);
 await page.evaluate(()=>{

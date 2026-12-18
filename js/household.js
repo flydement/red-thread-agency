@@ -155,7 +155,7 @@
     if(m.forced||list(m).some(row=>row?.state==='pressured'))return {ok:false,msg:'先处理现有的勉强关系，不能把压力当作同意。'};
     if(m.openInviteRetryDay===eng.state.day)return {ok:false,msg:'今天有人拒绝了邀请，下一天才能重新提出。'};
     // Sandbox can supply a prepared test response. Formal play always keeps independent stances.
-    const test=eng.isSandbox()&&['all','partner_no','third_no'].includes(opts.fixture)?opts.fixture:null;
+    const test=eng.canUseSandboxTools()&&['all','partner_no','third_no'].includes(opts.fixture)?opts.fixture:null;
     const rng=Math.random;
     const willing = (person,offset=0) => {
       if (typeof person.openRelationshipPreference==='boolean')return person.openRelationshipPreference;
@@ -237,14 +237,14 @@
     return revealed;
   }
   function sandboxAdd(eng,mid,lead,gender,mode) {
-    if(!eng.isSandbox())return {ok:false,msg:'第三方关系测试仅限独立沙盒。'};
+    if(!eng.canUseSandboxTools())return {ok:false,msg:'第三方关系测试仅限沙盒工具。'};
     const m=getMarriage(eng,mid);
     const result=registerOutside(eng,m,lead,gender,mode);
     if(result.ok) eng.saveGame();
     return result;
   }
   function sandboxReveal(eng,mid) {
-    if(!eng.isSandbox())return {ok:false,msg:'曝光测试仅限独立沙盒。'};
+    if(!eng.canUseSandboxTools())return {ok:false,msg:'曝光测试仅限沙盒工具。'};
     const m=getMarriage(eng,mid);
     const row=list(m).find(x=>x?.state==='hidden');
     const r=reveal(eng,m,row);
@@ -252,7 +252,7 @@
     return r;
   }
   function sandboxReview(eng,mid,split=false) {
-    if(!eng.isSandbox()||!adults(eng))return {ok:false,msg:'只可在独立沙盒演练复盘。'};
+    if(!eng.canUseSandboxTools()||!adults(eng))return {ok:false,msg:'只可在沙盒工具演练复盘。'};
     const m=getMarriage(eng,mid);
     const row=getVisible(eng,m).find(x=>x.state==='pressured');
     if(!row)return {ok:false,msg:'没有处于压力下的在场关系。'};
@@ -325,7 +325,7 @@
     return {ok:true,msg:'已将孩子纳入家庭档案。',child};
   }
   function sandboxFinishChild(eng,mid) {
-    if(!eng.isSandbox())return {ok:false,msg:'立即完成只在独立沙盒可用。'};
+    if(!eng.canUseSandboxTools())return {ok:false,msg:'立即完成只在沙盒工具可用。'};
     const m=getMarriage(eng,mid);
     if(!m?.familyChildPlan)return {ok:false,msg:'先在家庭协商面板登记一项照护计划。'};
     m.familyChildPlan.due=monthKey(eng.state);
@@ -334,7 +334,7 @@
   function childPlanRemaining(eng,m) { return m?.familyChildPlan ? Math.max(0,m.familyChildPlan.due-monthKey(eng.state)):null; }
 
   function fixtures(eng) {
-    if(!eng.isSandbox())return [];
+    if(!eng.canUseSandboxTools())return [];
     return (eng.state.marriages||[]).filter(m=>valid(eng,m)).map(m=>({
       id:m.id,names:`${m.male.name} × ${m.female.name}`,male:m.male.name,female:m.female.name,
       slots:list(m).length, hidden:list(m).filter(row=>row?.state==='hidden').length

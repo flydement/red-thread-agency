@@ -26,9 +26,7 @@ const formal='red_thread_agency_save_v1',practice='red_thread_agency_practice_v1
   await page.locator('[data-county-choice]').first().click();
   assert.equal(await page.evaluate(()=>CountyChronicle.data(GameEngine.state).history.length),1);
   const original=await page.evaluate(key=>localStorage.getItem(key),formal);
-  await page.locator('#openDebugBtn').click();
-  assert.equal(await page.locator('#sbAdd1m').count(),0);
-  await page.locator('#rtaPracticeCopy').click();
+  await page.evaluate(()=>GameUI.handleSlotSwitch(GameEngine.enterSandbox('copy')));
   assert.equal(await page.locator('#rtSaveMode').isVisible(),true);
   await page.locator('#openDebugBtn').click();
   await page.locator('#rtaPracticeAll').click();

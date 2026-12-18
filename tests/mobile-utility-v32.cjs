@@ -65,7 +65,7 @@ async function boxes(page, ids){
     }
     await page.locator('#openCountyBtn').click();await page.locator('#county-agenda').waitFor();
     await page.locator('#openInboxBtn').click();await page.locator('#county-inbox').waitFor();
-    await page.locator('#openDebugBtn').click();await page.locator('#rtaPracticeCopy').waitFor();
+    await page.locator('#openDebugBtn').click();await page.locator('#rtaSandboxSaveNotice').waitFor();
     assert.deepEqual(errors,[]);
     console.log('PASS',width,'one-row shortcuts, menu/badge behavior, functional entry points');
     await page.close();

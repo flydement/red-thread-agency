@@ -388,7 +388,7 @@
     }
   }
   function sandboxEvent(eng,id) {
-    if (!eng.isSandbox())return {ok:false,msg:'请先进入独立沙盒。'};
+    if (!eng.canUseSandboxTools())return {ok:false,msg:'请先进入沙盒工具。'};
     const s=eng.state,b=data(s),ev=byId(id);
     if(!ev)return {ok:false,msg:'找不到测试事件。'};
     let row={};
@@ -403,7 +403,7 @@
   }
 
   function sandboxStory(eng,type) {
-    if(!eng.isSandbox() || !['couple','family','international','senior'].includes(type))return {ok:false,msg:'该剧本仅限独立沙盒。'};
+    if(!eng.canUseSandboxTools() || !['couple','family','international','senior'].includes(type))return {ok:false,msg:'该剧本仅限沙盒工具。'};
     const s=eng.state,b=data(s);
     const married=type!=='couple';
     const male=eng.generateRandomCharacter(type==='international'?'intl_district':'park',{forceRandom:true,forceInternational:type==='international',gender:'M'});
@@ -505,7 +505,7 @@
     return r>0&&rng()<r ? transition(eng,m,'return') : null;
   }
   function sandboxLife(eng,kind) {
-    if(!eng.isSandbox())return {ok:false,msg:'这项工具只在沙盒可用。'};
+    if(!eng.canUseSandboxTools())return {ok:false,msg:'这项工具只在沙盒可用。'};
     const m=eng.state.marriages.find(p=>p&&!p.archived&&(kind==='return'?travelingSpouse(p):[p.male,p.female].some(ch=>deathRate(ch?.age)>0)));
     return m ? transition(eng,m,kind) : {ok:false,msg:'没有符合条件的夫妻，先建立对应测试剧本。'};
   }
