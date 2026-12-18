@@ -221,10 +221,15 @@
   function exactPair(ids,entry){
     return Array.isArray(ids)&&ids.length===2&&new Set(ids).size===2&&entry.participantIds.every(id=>ids.includes(id));
   }
-  function safeInteract(eng,id,{consentIds}={}){
-    const entry=find(eng,id),ctx=deepContext(eng,entry);
-    if(!ctx||ctx.reason)return result(false,ctx?.reason||'只有未曝光的有效友邻关系可以进行安全交流。');
-    if(!exactPair(consentIds,entry))return result(false,'安全交流也须两位当事人分别确认。');
+  function safeOptions(eng,id){
+    const entry=find(eng,id);
+    if(!enabled(eng)||!usableEntry(entry)||!['neighbor','secret','exposed'].includes(entry.status))return null;
+    const affection=Number(entry.affection)||0;
+    return {minAffection:threshold,reason:affection<threshold?`好感达到 ${threshold} 后可交流（当前 ${affection}）。`:''};
+  }
+  function safeInteract(eng,id){
+    const entry=find(eng,id),gate=safeOptions(eng,id);
+    if(!gate||gate.reason)return result(false,gate?.reason||'这段友邻往来已不可用。');
     const before=Number.isSafeInteger(entry.safeCount)&&entry.safeCount>=0?entry.safeCount:0;
     entry.safeCount=Math.min(Number.MAX_SAFE_INTEGER,before+1);
     eng.saveGame();
@@ -305,5 +310,5 @@
       }))};
   }
   const count=eng=>enabled(eng)?rows(eng).filter(usableEntry).length:null;
-  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,safeInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
+  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,safeOptions,safeInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
 })();

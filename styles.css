@@ -3824,6 +3824,3 @@ input[type="checkbox"] {
  #pane-manage .marriage-card-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
  #pane-manage .marriage-card-actions button {width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;}
 }
-
-#neighborRelationshipDetail .neighbor-deep-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
-#neighborRelationshipDetail .neighbor-deep-actions button {min-width:0;white-space:normal;overflow-wrap:anywhere;}

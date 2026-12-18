@@ -78,7 +78,8 @@
     if(thread.status==='ended'||people.length!==2)return '';
     const [a,b]=people;
     const offers=thread.status==='neighbor'?(window.NeighborActivityCards?.list(eng,a.id,b.id)||[]):[];
-    const deep=window.NeighborAffairs.deepOptions?.(eng,thread.id);
+    const deep=window.NeighborAffairs.deepOptions(eng,thread.id);
+    const safeGate=window.NeighborAffairs.safeOptions(eng,thread.id);
     const roster=deep?window.FamilyLife.roster(eng):null;
     const endFee=window.NeighborAffairs.endCost;
     const panel=(name,title,body)=>`<details class="neighbor-extra-panel" data-neighbor-extra="${name}" ${opened.includes(name)?'open':''}>
@@ -88,7 +89,10 @@
       `<button type="button" class="btn-subtle neighbor-activity-card" data-neighbor-card="${safe(o.id)}" ${o.available?'':'disabled'}>
         <strong>${safe(o.label)}</strong><small>${o.cost?'¥'+number(o.cost).toLocaleString('zh-CN'):'免费'} · 好感 +${number(o.actualGain??o.gain)} · 间隔 ${number(o.cooldownDays)} 天</small>
         <span>${safe(o.description||'')}</span>${o.reason?`<small>${safe(o.reason)}</small>`:''}</button>`).join('')}</div>`).join('')):'')+
-      (deep?panel('deep','深入交流',`<p class="item-desc">双方自行确认后，剧情淡出。安全交流只记次数，不触发怀孕。选择深入交流时，怀孕选项须两人都勾选，才进入 ${number(deep.pregnancyChance*100)}% 的游戏判定；两人都不勾选也可以继续。</p>
+      (safeGate?panel('deep','深入交流',`<p class="item-desc"><strong>安全交流</strong>：日常往来只计次数。好感满 ${safeGate.minAffection} 即可，不触发怀孕。</p>
+        ${safeGate.reason?`<p class="item-desc" id="neighborSafeReason">${safe(safeGate.reason)}</p>`:''}
+        <button type="button" class="btn-subtle" id="neighborSafeConfirm" ${safeGate.reason?'disabled aria-describedby="neighborSafeReason"':''}>安全交流 · 只记次数</button>
+        ${deep?`<p class="item-desc">深入交流须双方自行确认；怀孕选项另须两人都勾选，才进入 ${number(deep.pregnancyChance*100)}% 的游戏判定；两人都不勾选也可以继续。</p>
         ${deep.reason?`<p class="item-desc" id="neighborDeepReason">${safe(deep.reason)}</p>`:''}
         <p class="item-desc">点人物头像，分别以两位当事人的身份选择；仅打开意愿选项不会记录同意。</p>
         <div class="neighbor-consent-people" role="group" aria-label="选择当前操作身份">
@@ -104,10 +108,7 @@
           <label class="neighbor-opt"><input type="checkbox" data-neighbor-deep-consent value="${safe(p.id)}" ${deep.reason?'disabled':''}>我同意本次交流</label>
           <label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" ${deep.reason||deep.pregnancyReason?'disabled':''}>我接受本次怀孕的可能</label>
         </fieldset>`).join('')}
-        <div class="relationship-actions neighbor-deep-actions">
-          <button type="button" class="btn-subtle" id="neighborSafeConfirm" disabled>安全交流 · 只记次数</button>
-          <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>确认深入交流</button>
-        </div>`):'')+
+        <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>确认深入交流</button>`:''}`):'')+
       (typeof endFee==='number'&&['secret','exposed'].includes(thread.status)?panel('end','结束往来',`<p class="item-desc">任何一方都可以免费结束。也可以选择付费调解结案；两种方式都保留历史，不改变原家庭。</p>
         <label>以谁的身份结案<select id="neighborEndActor"><option value="">请选择本人身份</option>${people.map(p=>`<option value="${safe(p.id)}">${safe(p.name)}</option>`).join('')}</select></label>
         <div class="relationship-actions">
@@ -135,7 +136,7 @@
         <p class="item-desc"><strong>${safe(states[thread.status]||'友邻记录')}</strong> · ${safe(help)}</p>
         ${pairTiles(people,roster,{full:true})}
         <div class="score-bars-grid">${ui.renderBarRow('好感度',affection,100,colors[thread.status]||'jade')}</div>
-        ${thread.status==='secret'||thread.safeCount?`<p class="item-desc" id="neighborSafeCount">安全交流：${number(thread.safeCount)} 次</p>`:''}
+        ${thread.status!=='ended'||thread.safeCount?`<p class="item-desc" id="neighborSafeCount">安全交流：${number(thread.safeCount)} 次</p>`:''}
         <div class="county-plan"><strong>最近记录</strong>${history.length?
           `<ol class="relationship-notes item-desc" id="neighborRelationshipHistory">${history.map(row=>`<li>${Number.isInteger(row.day)&&row.day>=0?'第 '+row.day+' 天 · ':''}${safe(row.text)}</li>`).join('')}</ol>`:
           `<p class="item-desc">${safe(thread.note||'暂时没有新的来往记录。')}</p>`}</div>
@@ -195,14 +196,12 @@
     for(const input of [...consents,...pregnancy])input.addEventListener('change',()=>{
       const count=picked(pregnancy).length;
       deepConfirm.disabled=picked(consents).length!==2||count===1;
-      safeConfirm.disabled=picked(consents).length!==2||count!==0;
       consentPeople.forEach((tile,i)=>{
         const state=tile.querySelector('[data-neighbor-consent-state]');
         state.textContent=consents[i].checked?(pregnancy[i].checked?'已同意交流与怀孕判定':'已同意交流'):'尚未同意';
       });
     });
-    safeConfirm?.addEventListener('click',()=>performExtra(()=>window.NeighborAffairs.safeInteract(eng,threadId,
-      {consentIds:picked(consents)})));
+    safeConfirm?.addEventListener('click',()=>performExtra(()=>window.NeighborAffairs.safeInteract(eng,threadId)));
     deepConfirm?.addEventListener('click',()=>performExtra(()=>{
       const pregnancyConsentIds=picked(pregnancy);
       return window.NeighborAffairs.deepInteract(eng,threadId,
