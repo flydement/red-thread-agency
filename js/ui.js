@@ -1765,17 +1765,51 @@
     renderHouseholdChildren(m) {
       const e=window.GameEngine,h=window.HouseholdRelations;
       const visible=h.adults(e);
-      const special=(m.children||[]).filter(child=>child?.householdOrigin);
+      const children=(m.children||[]).filter(Boolean);
       const pending=visible?h.childPlanRemaining(e,m):null;
-      if(pending===null&&!special.length)return '';
+      if(pending===null&&!children.length)return '';
       return `<details class="outside-child-panel">
         <summary>家庭照护 ${(m.children||[]).length} 位子女${pending!==null?' · 有计划进行中':''}</summary>
         ${pending!==null?`<p>进行中的${m.familyChildPlan.kind==='pressure_birth'?'强制生育计划':m.familyChildPlan.kind==='birth'?'亲生子女计划':'共同照护计划'} · 还需 ${pending} 个月</p>`:''}
-        ${special.map(child=>`<p><strong>${this.escapeAttr(child.nickname)}</strong> · ${e.formatChildAge(e.getChildAgeMonths(child))} · ${visible?this.escapeAttr(child.householdOrigin):'在册子女'}
+        ${children.map(child=>`<p><strong>${this.escapeAttr(child.nickname||'未取乳名')}</strong> · ${e.formatChildAge(e.getChildAgeMonths(child))} · ${visible&&child.householdOrigin?this.escapeAttr(child.householdOrigin):'在册子女'}
           ${visible&&child.householdParentLabels?.length?' · 亲生父母：'+child.householdParentLabels.map(n=>this.escapeAttr(n)).join('、'):''}
           ${visible&&child.householdCareStatus?' · '+this.escapeAttr(child.householdCareStatus):''}${visible&&child.householdBirthSupport?' · 抚恤金 ¥'+Number(child.householdBirthSupport).toLocaleString():''}</p>`).join('')}
+        ${children.length?`<button type="button" class="btn-subtle btn-xs" data-family-growth="${this.escapeAttr(m.id)}">查看家庭成长事件</button>`:''}
         <p>子女不占成人头像位置；照护安排不等同于法定监护登记。</p>
       </details>`;
+    },
+
+    openFamilyGrowth(mid,feedback='',back=null) {
+      const eng=window.GameEngine,g=window.FamilyGrowth,m=eng.state.marriages.find(x=>x.id===mid);
+      const rows=g.list(eng,m), wait=g.cooldown(eng,m);
+      this.openModal(`
+        <h2 class="section-heading">家庭成长事件</h2>
+        <p class="item-desc">同一位孩子的每个阶段只处理一次。同一家庭每 30 天可处理一件，免费方案同样可以成长。</p>
+        ${wait?`<p class="item-desc" id="familyGrowthWait">家庭冷却：还需 ${wait} 天。</p>`:''}
+        ${feedback?`<p class="county-plan" id="familyGrowthFeedback" tabindex="-1" role="status">${this.escapeAttr(feedback)}</p>`:''}
+        ${rows.length?rows.map(({key,child,age,stage,history,done})=>{
+          const name=this.escapeAttr(child.nickname||'未取乳名'), scores=child.growthScores||{};
+          return `<section class="county-plan family-growth-card">
+            <h3>${name} · ${age===0?'新生儿':eng.formatChildAge(age)}</h3>
+            <p class="item-desc">身心 ${Number(scores.well??50)} / 100 · 学习 ${Number(scores.learn??50)} / 100</p>
+            ${stage?`<p><strong>${stage.title}</strong>${done?' · 已安排':' · '+stage.intro}</p>`:'<p>已成年，不再新增成长事件。</p>'}
+            ${stage&&!done?`<div class="family-growth-actions">${stage.choices.map(a=>{
+              const blocked=wait>0||eng.state.money<a.fee;
+              return `<button type="button" class="btn-subtle" data-growth-child="${this.escapeAttr(key)}" data-growth-stage="${stage.key}" data-growth-choice="${a.key}" ${blocked?'disabled':''}>
+              <strong>${a.label}</strong><span>${a.fee?'¥'+a.fee:'免费'} · 身心 +${a.well} · 学习 +${a.learn} · 家庭满意度 +${a.sat}${!wait&&eng.state.money<a.fee?' · 余额不足':''}</span>
+              </button>`;
+            }).join('')}</div>`:''}
+            ${history.length?`<details><summary>成长记录（${history.length} 项）</summary>${history.map(x=>`<p class="item-desc">${this.escapeAttr(x.date||'')} · ${this.escapeAttr(x.title||'')}：${this.escapeAttr(x.choice||'')}</p>`).join('')}</details>`:''}
+          </section>`;
+        }).join(''):'<p class="item-desc">当前家庭没有可查看的子女档案。</p>'}
+        <div class="county-choices"><button type="button" class="btn-primary" id="familyGrowthClose">${back?'返回个人资料':'返回婚后页面'}</button></div>`);
+      document.getElementById('familyGrowthClose').addEventListener('click',()=>back?back():this.closeModal());
+      document.getElementById('familyGrowthFeedback')?.focus({preventScroll:true});
+      document.querySelectorAll('[data-growth-choice]').forEach(btn=>btn.addEventListener('click',()=>{
+        const r=g.choose(eng,mid,btn.dataset.growthChild,btn.dataset.growthStage,btn.dataset.growthChoice);
+        if(r.ok)this.renderAll();
+        this.openFamilyGrowth(mid,r.msg,back);
+      }));
     },
 
     renderOpenInvite(m) {
@@ -1803,6 +1837,7 @@
     },
 
     bindOutsideLinks(root) {
+      root.querySelectorAll('[data-family-growth]').forEach(btn=>btn.addEventListener('click',()=>this.openFamilyGrowth(btn.dataset.familyGrowth)));
       root.querySelectorAll('[data-marriage-private-profile]').forEach(btn=>btn.addEventListener('click',()=>{
         const e=window.GameEngine,h=window.HouseholdRelations,mid=btn.dataset.marriagePrivateProfile,id=btn.dataset.privateRow;
         const m=e.state.marriages.find(x=>x.id===mid);
@@ -3562,6 +3597,7 @@
         return;
       }
       const currentRelationships=this.currentProfileRelationships(ch.id);
+      const childInfo=window.FamilyGrowth.profileChildren(window.GameEngine,ch);
       const isRegisteredMember = s.members.some(m => m.id === ch.id);
       const isMarried = Boolean(opts.isMarried);
       const isDating = Boolean(opts.isDating);
@@ -3697,6 +3733,13 @@
             </div>
           </div>
         </div>
+
+        <section class="profile-children-summary" aria-label="子女资料">
+          <strong id="profileChildCount">子女：${childInfo.atLeast?'至少 ':''}${childInfo.count} 位</strong>
+          ${childInfo.care?`<span id="profileChildCareCount">另共同照护 ${childInfo.care} 位</span>`:''}
+          ${childInfo.atLeast?'<span class="item-desc">旧档案只有「有子女」，未登记确切人数。</span>':''}
+          ${marriedRec?.children?.length&&!window.GameEngine.isMarriageArchived(marriedRec)?'<button type="button" class="btn-subtle btn-xs" id="profileFamilyGrowth">家庭成长</button>':''}
+        </section>
 
         <section id="profileCurrentRelationships" class="profile-current-relations" aria-labelledby="profileCurrentTitle">
           <h3 id="profileCurrentTitle">当前关系${currentRelationships.length?' · '+currentRelationships.length+' 人':''}</h3>
@@ -3973,6 +4016,10 @@
             [...document.querySelectorAll('#profileCurrentRelationships [data-current-profile]')].find(x=>x.dataset.currentProfile===id)?.focus();
           }
         });
+      }));
+      document.getElementById('profileFamilyGrowth')?.addEventListener('click',()=>this.openFamilyGrowth(marriedRec.id,'',()=>{
+        this.openCharacterProfileModal(ch,opts);
+        document.getElementById('profileFamilyGrowth')?.focus();
       }));
       const jumpAttributes=()=>document.getElementById('profileAttributeEditor')?.focus();
       document.getElementById('profileJumpAttributes')?.addEventListener('click',jumpAttributes);

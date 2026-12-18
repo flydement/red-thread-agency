@@ -301,6 +301,7 @@
   }
 
   function endMarriage(eng,m) {
+    window.FamilyGrowth.syncHousehold(m);
     const rows=list(m);
     for(const row of rows) {
       careAfterLeaving(m,row);
@@ -353,6 +354,7 @@
       if(row.state!=='discovered'||row.consent?.third!==true||canOpen(m,row))return {ok:false,msg:'这个情形不能选择维持在压力下的同住。'};
       consequences(eng,m,row,'pressure');
     }else if(act==='end'){
+      window.FamilyGrowth.syncHousehold(m);
       m.outsideRelations=list(m).filter(x=>x!==row);
       careAfterLeaving(m,row);
       release(eng,row,'家庭关系已结束，独立登记');
@@ -651,13 +653,9 @@
       householdCareIds:careIds,householdCareStatus:pressured?'抚恤金已登记，照护安排待确认':'三位成年人共同照护',
       ...(pressured?{householdBirthSupport:q.support}: {})
     };
+    window.FamilyGrowth.syncHousehold(m);
     (m.children ||= []).push(child);
-    for(const person of [m.male,m.female,row.person]){
-      if(child.householdParentIds.includes(person.id) || (!didBirth && person.id===row.person.id)){
-        person.hasKids=true;
-        person.childrenCount=(person.childrenCount||0)+1;
-      }
-    }
+    window.FamilyGrowth.syncHousehold(m);
     if(didBirth)s.stats.births=(s.stats.births||0)+1;
     if(adults(eng))eng.emit('toast',{type:pressured?'warn':'jade',text:pressured?'受压生育计划已结算，抚恤和子女记录已写进家庭档案。':didBirth?'多关系家庭迎来新成员，照护安排已写进家庭档案。':'共同照护计划已完成，可在家庭面板查看。'});
     eng.saveGame();
@@ -743,6 +741,7 @@
   }
   function detachDeskCase(eng,c) {
     if(c.family){
+      window.FamilyGrowth.syncHousehold(c.family);
       c.family.outsideRelations=list(c.family).filter(r=>r!==c.row);
       careAfterLeaving(c.family,c.row);
       if(c.row.state!=='hidden')consequences(eng,c.family,c.row,'end');

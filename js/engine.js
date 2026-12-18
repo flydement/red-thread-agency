@@ -1714,8 +1714,6 @@
         if(!secret){ch.hiddenTrait='fear_lonely';ch.unlockedHidden=false;}
         ch.knownMainTrait = true;
         ch.source = marriage.suddenReturn?.id===ch.id ? '返乡后接受异地介绍' : '离婚归来二次建档';
-        ch.hasKids=Boolean(ch.hasKids||(marriage.children||[]).length);
-        ch.childrenCount=Math.max(ch.childrenCount||0,(marriage.children||[]).length);
         if(marriage.countyRelationship?.carePlan)ch.familyCarePlan=marriage.countyRelationship.carePlan;
         s.members=s.members.filter(member=>member && member.id!==ch.id);
         s.members.unshift(ch);
@@ -2721,7 +2719,9 @@
           lastAgedYear: s.year,
           gifted: false
         };
+        window.FamilyGrowth.syncHousehold(targetCouple);
         targetCouple.children.push(child);
+        window.FamilyGrowth.syncHousehold(targetCouple);
         s.stats.births = (s.stats.births || 0) + 1;
         const nth = targetCouple.children.length;
         const nthLabel = nth === 1 ? '头胎' : (nth === 2 ? '二胎' : (nth === 3 ? '三胎' : '四胎'));
@@ -5179,6 +5179,7 @@
       if (m.male && m.female && m.male.gender === m.female.gender) this.state.archivedStats.sameSexCount += 1;
       this.state.archivedStats.totalChildren = (this.state.archivedStats.totalChildren || 0) + (Array.isArray(m.children) ? m.children.length : 0);
 
+      window.FamilyGrowth.syncHousehold(m);
       m.archived = true;
       m.archivedSatisfaction = m.satisfaction || 0;
       this.state.marriages.splice(idx, 1);
@@ -5814,10 +5815,6 @@
         ch.trust = clamp((person.trust || 55) + 4, 40, 90);
         ch.willingness = clamp((person.willingness || 60), 40, 88);
         ch.knownMainTrait = true;
-        if (Array.isArray(m.children) && m.children.length > 0) {
-          ch.hasKids = true;
-          ch.childrenCount = (ch.childrenCount || 0) + m.children.length;
-        }
         if(m.countyRelationship?.carePlan)ch.familyCarePlan=m.countyRelationship.carePlan;
         ch.source = '劝离重返会员库';
         window.PortraitEngine.resolveLook(ch);
@@ -5933,7 +5930,9 @@
         fromPreMarriage: isPrePreg,
         gifted: false
       };
+      window.FamilyGrowth.syncHousehold(m);
       m.children.push(child);
+      window.FamilyGrowth.syncHousehold(m);
       if (isPrePreg) wife.isUnmarriedPregnant = false;
 
       this.state.stats.births = (this.state.stats.births || 0) + 1;
@@ -6273,6 +6272,7 @@
         if (m.warmedSuccess) this.state.archivedStats.warmedCount += 1;
         if (m.male && m.female && m.male.gender === m.female.gender) this.state.archivedStats.sameSexCount += 1;
         this.state.archivedStats.totalChildren = (this.state.archivedStats.totalChildren || 0) + (Array.isArray(m.children) ? m.children.length : 0);
+        window.FamilyGrowth.syncHousehold(m);
         m.archived = true;
         m.archivedSatisfaction = m.satisfaction || 0;
         archivedIds.push(m.id);
