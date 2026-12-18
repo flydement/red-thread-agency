@@ -27,13 +27,13 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
    },pay);
    await p.locator(`[data-outside-id="${f.id}"]`).first().click();
    const allow=p.locator('[data-outside-act="open"]');
-   assert.equal(await allow.isDisabled(),true);
+   assert.equal(await allow.isDisabled(),false);
    assert.match(await p.locator('#familyOpenReason').innerText(),/配偶（已拒绝）/);
    assert.equal(await p.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await p.locator('#outsideAskOpen').click();
    if(pay){
     assert.match(await p.locator('#outsideChildResult').innerText(),/没有同意/);
-    assert.equal(await allow.isDisabled(),true);
+    assert.equal(await allow.isDisabled(),false);
     await p.locator('#outsidePaidOpen').click();
     assert.match(await p.locator('#outsideChildResult').innerText(),/配偶仍未同意/);
     assert.equal(await p.locator('#outsidePaidOpen').count(),0);

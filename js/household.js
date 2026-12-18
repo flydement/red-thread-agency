@@ -307,6 +307,8 @@
     m.satisfaction=cap((m.satisfaction||0)-8);
     m.compatibility=cap((m.compatibility||0)-5,5);
     if(row.privateInvite){
+      // A spouse who was unaware has not refused an open arrangement.
+      row.consent={...row.consent,partner:null};
       recordExposure(eng,m,row);
       const baseRisk=cap(.84+(55-(m.satisfaction||55))*.004+(list(m).length-1)*.025,.76,.96);
       const risk=baseRisk*(row.coerced&&pressureSupportActive(eng,row)?.78:1);
@@ -387,14 +389,19 @@
 
   const pressureOpenPrice=100000;
   const openReviewable=row=>row?.state==='discovered'||row?.state==='open'&&row.pendingNewPartner;
-  function openReason(eng,m,row) {
+  function openEligibility(eng,m,row) {
     if(!getVisible(eng,m).includes(row)||!openReviewable(row))return '须为已公开、待协商的关系。';
     if(m.forced)return '受压婚姻不能登记为三方自愿开放。';
     const pause=Math.max(0,(Number(row.contactPausedUntil)||0)-eng.state.day);
     if(pause)return `已约定冷静期，还需 ${pause} 天。`;
     if(row.coerced)return '第三者尚未自愿继续，请先到台账询问本人意愿。';
+    return '';
+  }
+  function openReason(eng,m,row) {
+    const blocked=openEligibility(eng,m,row);
+    if(blocked)return blocked;
     const names={lead:'发起方',partner:row.pendingNewPartner?'新配偶':'配偶',third:'第三者'};
-    const missing=Object.keys(names).filter(key=>row.consent?.[key]!==true||key==='partner'&&row.pendingNewPartner);
+    const missing=Object.keys(names).filter(key=>row.consent?.[key]!==true);
     return missing.length?'尚未同意：'+missing.map(key=>names[key]+(row.consent?.[key]===false?'（已拒绝）':'（待确认）')).join('、')+'。':'';
   }
   function reconfirmOpen(eng,mid,rid,role,rng=Math.random) {
@@ -408,11 +415,20 @@
     const c={row};
     const yes=deskWilling(c,person,rng,role==='partner'?.27:.58,'openRelationshipPreference');
     row.consent={...row.consent,[role]:yes};
-    if(role==='partner'&&yes)row.pendingNewPartner=false;
     if(row.desk)row.desk.plan=null;
     (row.decisions||=[]).push({day:eng.state.day,act:'ask_open',role,yes});
     eng.saveGame();
     return {ok:true,msg:`${person.name}${yes?'同意自愿开放。':'没有同意自愿开放。'}`};
+  }
+  function registerVoluntaryOpen(eng,mid,rid,rng=Math.random) {
+    const m=getMarriage(eng,mid),row=getVisible(eng,m).find(x=>x.id===rid);
+    const blocked=openEligibility(eng,m,row);
+    if(blocked)return {ok:false,msg:blocked};
+    for(const role of ['lead','partner','third']){
+      // Confirm only unanswered votes; a recorded refusal is never rerolled here.
+      if(row.consent?.[role]==null)reconfirmOpen(eng,mid,rid,role,rng);
+    }
+    return resolve(eng,mid,rid,'open');
   }
   function pressureOpenStatus(eng,m,row) {
     if(!getVisible(eng,m).includes(row)||!openReviewable(row))return null;
@@ -449,8 +465,10 @@
     }
     if(act==='open'){
       const reason=openReason(eng,m,row);
-      if(row.state!=='discovered'||reason||!canOpen(m,row))return {ok:false,msg:reason||'只有三人都明确愿意，才能登记为自愿开放关系。'};
-      consequences(eng,m,row,'open');
+      if(reason)return {ok:false,msg:reason};
+      row.pendingNewPartner=false;
+      if(row.state==='discovered')consequences(eng,m,row,'open');
+      if(row.desk)row.desk.plan=null;
     }else if(act==='pressure'){
       if(row.pendingNewPartner||row.state!=='discovered'||row.consent?.third!==true||canOpen(m,row))return {ok:false,msg:'这个情形不能选择维持在压力下的同住。'};
       consequences(eng,m,row,'pressure');
@@ -1086,5 +1104,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

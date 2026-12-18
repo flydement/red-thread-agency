@@ -3466,3 +3466,14 @@ input[type="checkbox"] {
 #profilePersonalDetails {border:1px solid var(--border-ink);border-radius:9px;background:var(--bg-paper,#fff);padding:0 8px}
 .profile-info-fold[open] > summary {border-bottom:1px solid var(--border-ink);margin-bottom:8px}
 @media(max-width:600px){.profile-info-fold > summary,.profile-footer-actions button {min-height:44px}}
+
+/* Keep consent controls easy to tap and their labels centered even when wrapping. */
+.family-open-controls > button,.family-child-controls > .family-open-register {
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  text-align:center;
+  white-space:normal;
+}
+#outsideChildResult:focus {outline:2px solid var(--accent-jade);outline-offset:2px}

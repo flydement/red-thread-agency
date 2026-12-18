@@ -2102,7 +2102,7 @@
           <li>${this.escapeAttr(row.person.name)}：${verdict(row.consent?.third)}</li>
         </ul>
         <div class="choice-stack">
-          ${canReview?`<section class="family-child-controls">
+          ${canReview?`<section class="family-child-controls family-open-controls">
             <h3>确认三方意愿</h3>
             ${openBlock?`<p class="item-desc" id="familyOpenReason">${this.escapeAttr(openBlock)}</p>`:'<p class="item-desc" id="familyOpenReason">三方均已同意，可以免费登记。</p>'}
             <label class="family-activity-picker">单独征询
@@ -2113,16 +2113,18 @@
               </select>
             </label>
             <button type="button" class="btn-subtle" id="outsideAskOpen">询问这位的意愿</button>
-            ${row.state==='discovered'?`<button type="button" class="choice-option" data-outside-act="open" aria-describedby="familyOpenReason" ${openBlock?'disabled':''}>按三方意愿，登记自愿开放</button>`:''}
+            <button type="button" class="choice-option family-open-register" data-outside-act="open" aria-describedby="familyOpenReason">按三方意愿，登记自愿开放</button>
+            ${childFeedback?`<p class="county-plan" tabindex="-1" role="status" id="outsideChildResult">${this.escapeAttr(childFeedback)}</p>`:''}
+            ${row.coerced?`<button type="button" class="btn-subtle" id="outsideVoluntaryDesk">到台账询问第三者本人意愿</button>`:''}
           </section>`:''}
           ${paidOpen?`<section class="family-child-controls">
             <h3>付费受压开放</h3>
             <p class="item-desc">只在发起方和第三者都自愿、配偶明确不同意时可用。记录仍为受压，降低信任，维系 30 天；不会改写配偶意愿。</p>
             ${paidOpen.reason?`<p class="item-desc" id="outsidePaidOpenReason">${this.escapeAttr(paidOpen.reason)}</p>`:''}
-            <button type="button" class="choice-option is-danger-choice" id="outsidePaidOpen" ${paidOpen.reason?'disabled aria-describedby="outsidePaidOpenReason"':''}>支付 ¥${paidOpen.cost.toLocaleString()} 登记受压开放</button>
+            <button type="button" class="choice-option is-danger-choice family-open-register" id="outsidePaidOpen" ${paidOpen.reason?'disabled aria-describedby="outsidePaidOpenReason"':''}>支付 ¥${paidOpen.cost.toLocaleString()} 登记受压开放</button>
           </section>`:''}
           ${h.allowPressure(m,row)?'<button type="button" class="choice-option is-danger-choice" data-outside-act="pressure">在压力下维持同住（不是同意，信任下降）</button>':''}
-          ${childFeedback?`<p class="county-plan" tabindex="-1" role="status" id="outsideChildResult">${this.escapeAttr(childFeedback)}</p>`:''}
+          ${childFeedback&&!canReview?`<p class="county-plan" tabindex="-1" role="status" id="outsideChildResult">${this.escapeAttr(childFeedback)}</p>`:''}
           ${support?`<section class="family-child-controls">
             <h3>受压关系维系</h3>
             <p class="item-desc">降低本周期复盘时的破裂概率，不保证继续，也不等于同意。</p>
@@ -2159,18 +2161,22 @@
           <button type="button" class="btn-subtle" id="outsideCaseProfile">查看第三方资料</button>
           <button type="button" class="btn-subtle" id="outsideCaseClose">${navigation.onBack?'返回资料':'先不决定'}</button>
         </div>`);
-      document.getElementById('outsideNewPartner')?.addEventListener('click',()=>this.openRelationshipCase(id));
+      for(const action of ['outsideNewPartner','outsideVoluntaryDesk'])document.getElementById(action)?.addEventListener('click',()=>this.openRelationshipCase(id));
       document.getElementById('outsideCaseClose').addEventListener('click',()=>navigation.onBack?navigation.onBack():this.closeModal());
       if(navigation.focusPlan&&!childFeedback)document.getElementById('outsideChildTitle')?.focus();
       document.getElementById('outsideCaseProfile').addEventListener('click',()=>this.openCharacterProfileModal(row.person,{outsideStyle:{mid,rowId:row.id}}));
-      if(childFeedback)document.getElementById('outsideChildResult')?.focus({preventScroll:true});
+      if(childFeedback){
+        const result=document.getElementById('outsideChildResult');
+        result?.focus({preventScroll:true});
+        if(canReview||navigation.focusOpen)result?.scrollIntoView({block:'nearest'});
+      }
       document.getElementById('outsideAskOpen')?.addEventListener('click',()=>{
         const select=document.getElementById('outsideOpenParty'),role=select.value;
         const r=h.reconfirmOpen(e,mid,id,role);
         if(r.ok){
           this.renderAll();this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);
           const next=document.getElementById('outsideOpenParty');if(next)next.value=role;
-        }else this.toast(r.msg,'warn');
+        }else this.openOutsideCase(mid,id,r.msg,selectedActivity,navigation);
       });
       document.getElementById('outsidePaidOpen')?.addEventListener('click',()=>{
         const r=h.payPressureOpen(e,mid,id);
@@ -2213,6 +2219,14 @@
         updateActivity();
       }
       document.querySelectorAll('[data-outside-act]').forEach(btn=>btn.addEventListener('click',()=>{
+        if(btn.dataset.outsideAct==='open'){
+          const role=document.getElementById('outsideOpenParty')?.value;
+          const r=h.registerVoluntaryOpen(e,mid,id);
+          if(r.ok)this.renderAll();
+          this.openOutsideCase(mid,id,r.msg,selectedActivity,{...navigation,focusOpen:true});
+          const next=document.getElementById('outsideOpenParty');if(next&&role)next.value=role;
+          return;
+        }
         const r=h.resolve(e,mid,id,btn.dataset.outsideAct);
         this.toast(r.msg,r.ok?'jade':'warn');
         if(r.ok){this.closeModal();this.renderAll();}
