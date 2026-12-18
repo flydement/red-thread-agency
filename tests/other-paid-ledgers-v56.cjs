@@ -26,6 +26,7 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8798';
    ]){
     await page.locator('[data-msub="'+tab+'"]').click();
     assert.ok(await page.locator(free).count()>0);
+    if(kind==='marriages')await page.locator(`[data-marriage-action-fold="ledger:${id}"] summary`).click();
     const selector='[data-ledger-kind="'+kind+'"][data-ledger-care="'+id+'"]';
     assert.match(await page.locator(selector).innerText(),new RegExp(String(cost)));
     assert.equal(await page.locator(selector).isEnabled(),true);
