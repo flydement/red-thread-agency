@@ -1132,6 +1132,59 @@
       this.bindTodoBodyEvents(stripEl);
     },
 
+    profileMatchboardMember(id) {
+      const eng=window.GameEngine,s=eng.state;
+      const member=(s.members||[]).find(m=>m.id===id);
+      if(!member||member.status!=='single'||!(member.age>=18)||member.dead||member.deceased||member.arrested||
+        window.MonasticLife?.isUnavailable(eng,id))return null;
+      const pairs=[...(s.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m)),...(s.dating||[]),...(s.friends||[])];
+      if(pairs.some(p=>p?.male?.id===id||p?.female?.id===id||(p?.outsideRelations||[]).some(r=>r?.person?.id===id)))return null;
+      const owners=[...(s.members||[]),...pairs.flatMap(p=>[p?.male,p?.female,...(p?.outsideRelations||[]).map(r=>r?.person)])];
+      const seen=new Set();
+      for(let i=0;i<owners.length;i++){
+        const person=owners[i];
+        if(!person||seen.has(person))continue;
+        seen.add(person);
+        for(const row of window.HouseholdRelations.continuations(person)){
+          if(row?.person?.id===id)return null;
+          if(row?.person)owners.push(row.person);
+        }
+      }
+      return member;
+    },
+
+    pinProfileToMatchboard(id) {
+      const eng=window.GameEngine,s=eng.state,member=this.profileMatchboardMember(id),o=window.RelationshipOrientation;
+      if(!member){this.toast('这位人物已不在可牵线的单身名单中。','warn');return false;}
+      this.matchboardJumpId=id;
+      if(this.matchboardNoExOnly&&member.exes?.length)this.matchboardNoExOnly=false;
+      const peers=(s.members||[]).filter(p=>p&&(p.id!==id)&&p.status==='single'&&!eng.romanticPreferenceReason(member,p)&&
+        !window.FamilyLife.related(eng,id,p.id)&&o.mutual(member,p)&&(!this.matchboardNoExOnly||!p.exes?.length));
+      const suitableRight=member.gender==='F'&&o.of(member)==='hetero';
+      const left=suitableRight?peers.find(p=>p.id===s.selectedMaleId)||peers[0]:null;
+      if(left){
+        s.selectedMaleId=left.id;
+        s.selectedFemaleId=id;
+      }else{
+        if(suitableRight)this.allowFreePair=true;
+        s.selectedMaleId=id;
+        s.selectedFemaleId=(peers.find(p=>p.id===s.selectedFemaleId)||peers[0])?.id||null;
+      }
+      this.closeModal();
+      if(this.activeEncounter)this.closeEncounter();
+      this.setTab('matchboard');
+      const goToPin=()=>{
+        if(this.activeTab!=='matchboard')return;
+        const target=['selectMalePin','selectFemalePin'].map(key=>document.getElementById(key)).find(el=>el?.value===id)||
+          document.getElementById('matchboardPinnedWaiting');
+        target?.scrollIntoView({block:'nearest'});
+        target?.focus({preventScroll:true});
+      };
+      if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>setTimeout(goToPin,30));else goToPin();
+      eng.saveGame();
+      return true;
+    },
+
     renderMatchboard() {
       const pane = document.getElementById('pane-matchboard');
       const s = window.GameEngine.state;
@@ -1161,6 +1214,8 @@
           ${this.renderWeeklyGoalStrip()}
           <div class="empty-state-box">
             <h2 class="section-heading" style="margin-top:0;">红线牵线木板</h2>
+            ${this.matchboardJumpId&&[s.selectedMaleId,s.selectedFemaleId].includes(this.matchboardJumpId)?
+              `<p id="matchboardPinnedWaiting" tabindex="-1" role="status">已选中 ${this.escapeAttr(singles.find(p=>p.id===this.matchboardJumpId)?.name||'该会员')}，暂无可选择的搭档。</p>`:''}
             <p class="advice-line">${this.matchboardNoExOnly ? '当前开启了「仅看无前任」筛选，符合条件的待牵线会员不足两人。' : `当前在库男会员 ${males.length} 人、女会员 ${females.length} 人。请先接待上门客，或出门去县城各街区搭话建档！`}</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
               ${this.matchboardNoExOnly ? '<button type="button" class="btn-primary" id="btnResetNoExFilter">关闭「仅看无前任」筛选</button>' : ''}
@@ -4793,11 +4848,13 @@
             <button type="button" class="btn-subtle" id="btnProfileCheer">暖心安抚</button>
             <button type="button" class="btn-danger-subtle" id="btnProfileRefund">退费退会</button>
           ` : ''}
+          ${!canStyleOutside&&this.profileMatchboardMember(ch.id)?'<button type="button" class="btn-jade" id="btnProfilePinMatchboard">上牵线板</button>':''}
           ${opts.onProfileBack?'<button type="button" class="btn-subtle" id="btnExitProfile">关闭资料卡</button>':''}
           <button type="button" class="btn-primary" id="btnCloseProfile">${opts.onProfileBack?(opts.profileBackLabel||'返回第三者台账'):'关闭资料卡'}</button>
         </div>
       `, '', {privateDailyScope:dailyPartner?{ownerId:ch.id,pair:dailyPartner.pair}:null});
 
+      document.getElementById('btnProfilePinMatchboard')?.addEventListener('click',()=>this.pinProfileToMatchboard(ch.id));
       const closeBtn = document.getElementById('btnCloseProfile');
       if (closeBtn) closeBtn.addEventListener('click', () => opts.onProfileBack ? opts.onProfileBack() : this.closeModal());
       document.getElementById('btnExitProfile')?.addEventListener('click',()=>this.closeModal());
