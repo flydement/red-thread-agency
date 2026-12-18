@@ -503,6 +503,7 @@
             });
             const nextUid = getNextSaveUid(parsed);
             this.state = parsed;
+            window.FamilyLife.syncScenes(this);
             this.uid = nextUid;
             this.backfillWeeklyDates();
             return { loaded: true, state: this.state };
@@ -702,10 +703,12 @@
         }
       }
 
-      const sb = (this.state && this.state.sandboxSpawn && this.state.sandboxSpawn.enabled) ? this.state.sandboxSpawn : null;
+      const sb = (!opts.youngAdult && this.state && this.state.sandboxSpawn && this.state.sandboxSpawn.enabled) ? this.state.sandboxSpawn : null;
       // 按 20~35 岁为主体加权生成（沙盒开启时优先遵循自定义范围）
       let age;
-      if (sb) {
+      if (opts.youngAdult) {
+        age = 18;
+      } else if (sb) {
         let lo = clamp(parseInt(sb.minAge, 10) || 16, 16, 70);
         let hi = clamp(parseInt(sb.maxAge, 10) || 70, 16, 70);
         if (lo > hi) { const t = lo; lo = hi; hi = t; }
@@ -1057,6 +1060,7 @@
       for (let i = 0; i < count; i++) {
         list.push(this.generateRandomCharacter(sceneId));
       }
+      window.FamilyLife.afterSceneRefresh(this,sceneId,list,this.state.sceneCandidates[sceneId]||[]);
       this.state.sceneCandidates[sceneId] = list;
     }
 
@@ -1088,6 +1092,7 @@
       }
 
       this.state.currentScene = sceneId;
+      window.FamilyLife.syncScenes(this);
       if (sceneId && sceneId !== 'shop') {
         this.state.visitedScenes = Array.isArray(this.state.visitedScenes) ? this.state.visitedScenes : [];
         if (!this.state.visitedScenes.includes(sceneId)) {
@@ -1142,6 +1147,7 @@
       const s = this.state;
       s.day++;
       s.dayOfMonth++;
+      window.FamilyLife.syncScenes(this);
 
       Object.values(s.scenes).forEach(sc => { sc.favoredToday = false; });
 
@@ -1807,6 +1813,7 @@
         this.state.sceneCandidates[sid] = this.state.sceneCandidates[sid].filter(c => c.id !== char.id);
       });
 
+      window.FamilyLife.markRegistered(this,char.id);
       char.status = 'single';
       char.greeted = true;
       const fee = this.state.regFee;
@@ -2530,6 +2537,7 @@
         female.status = 'single';
         this.state.members.push(female);
       }
+      if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       const marriage = {
         id: 'm_sb_' + (this.uid++),
         male,
@@ -2826,6 +2834,7 @@
     }
 
     sandboxAdvanceOneYear() {
+      if(!this.canUseSandboxTools())return {ok:false,msg:'请先打开沙盒工具再跳跃时间。'};
       const s = this.state;
       s.year = (s.year || 1) + 1;
       s.day = (s.day || 1) + 360;
@@ -2838,10 +2847,49 @@
           m.pendingAnniversary = yNow;
         }
       });
+      window.SecretFamily.settle(this);
+      for(const m of s.marriages||[])if(!this.isMarriageArchived(m))window.HouseholdRelations.finishChildPlan(this,m);
+      window.FamilyLife.syncScenes(this);
       this.addEventLog('沙盒跨年', `全城时间快进 1 年至第 ${s.year} 年，全员自然增长 1 岁`, 'general');
       this.saveGame();
       this.emit('update', this.state);
       return { ok: true, year: s.year, aged, msg: `⏩ 已跨年至第 ${s.year} 年！全城人物均已 +1 岁并同步立绘状态` };
+    }
+
+    sandboxReduceCityAge(years) {
+      if(!this.canUseSandboxTools())return {ok:false,msg:'请先打开沙盒工具。'};
+      const delta=Number(years);
+      if(!Number.isInteger(delta)||delta<1||delta>20)return {ok:false,msg:'请输入 1 至 20 的整数。'};
+      const s=this.state,byId=new Map(),seen=new Set();
+      const add=person=>{
+        if(!person||seen.has(person))return;
+        seen.add(person);
+        if(person.id&&Number.isFinite(person.age)&&person.age>=16){
+          if(!byId.has(person.id))byId.set(person.id,[]);
+          byId.get(person.id).push(person);
+        }
+        window.HouseholdRelations.continuations(person).forEach(row=>add(row.person));
+      };
+      [...s.members,...s.walkIns,...Object.values(s.sceneCandidates||{}).flat(),...window.FamilyLife.getPeople(this)].forEach(add);
+      for(const pair of [...s.friends,...s.dating,...s.marriages.filter(m=>!this.isMarriageArchived(m))]){
+        add(pair.male);add(pair.female);
+        window.HouseholdRelations.characters(pair).forEach(add);
+      }
+      let changed=0;
+      for(const [id,people] of byId){
+        const before=people[0].age;
+        const next=Math.max(before>=18?18:16,before-delta);
+        if(next===before)continue;
+        for(const person of people){
+          person.age=next;
+          this.syncCharacterPortrait(person,{preferOccupation:false});
+        }
+        window.FamilyLife.reduceAgeOffset(this,id,before-next);
+        changed++;
+      }
+      this.saveGame();
+      this.emit('update',s);
+      return {ok:true,msg:`已为 ${changed} 位在场人物减龄（最多 ${delta} 岁）；成年人物最低 18 岁，亲属关系及子女成长时间不变。`};
     }
 
     sandboxBoostAllLook(delta = 20) {
@@ -3354,18 +3402,21 @@
 
       const forceTotal = bond.forceVal > 0 ? bond.forceVal + Math.floor(this.state.skills.eloquence / 10) : 0;
       const isMinorPair = (male.age || 0) < 18 || (female.age || 0) < 18;
-      const canNormalMarry = !isMinorPair && maleView.total >= 70 && femaleView.total >= 70 && (bond.dates >= 1 || (maleView.total >= 76 && femaleView.total >= 76));
-      const canForceMarry = !isMinorPair && !canNormalMarry && forceTotal >= 100;
-      const canStartDating = !isMinorPair && !male.needsParentConfirm && !female.needsParentConfirm && maleView.total >= 50 && femaleView.total >= 50;
+      const restrictedPair=window.FamilyLife.related(this,male.id,female.id);
+      const canNormalMarry = !restrictedPair && !isMinorPair && maleView.total >= 70 && femaleView.total >= 70 && (bond.dates >= 1 || (maleView.total >= 76 && femaleView.total >= 76));
+      const canForceMarry = !restrictedPair && !isMinorPair && !canNormalMarry && forceTotal >= 100;
+      const canStartDating = !restrictedPair && !isMinorPair && !male.needsParentConfirm && !female.needsParentConfirm && maleView.total >= 50 && femaleView.total >= 50;
       const canAddFriend = Boolean(male && female && male.id !== female.id);
-      const canDate = bond.dates < 3 &&
+      const canDate = !restrictedPair && bond.dates < 3 &&
         maleView.total >= 36 && femaleView.total >= 36 &&
         (maleView.total >= 45 || femaleView.total >= 45) &&
         !male.needsParentConfirm && !female.needsParentConfirm;
 
       // 红娘缺口诊断建议
       let gapAdvice = '';
-      if (male.needsParentConfirm || female.needsParentConfirm) {
+      if(restrictedPair){
+        gapAdvice='这组可登记朋友，但不能安排交往或婚配。';
+      }else if (male.needsParentConfirm || female.needsParentConfirm) {
         gapAdvice = '一方是父母代报，请先在档案里找本人喝茶确认意愿';
       } else if ((!male.unlockedHidden || !female.unlockedHidden) && (maleView.total < 70 || femaleView.total < 70)) {
         gapAdvice = '双方还有未摸清的隐藏心事，先请喝茶深聊或许有转机';
@@ -3384,6 +3435,7 @@
         maleView,
         femaleView,
         forceTotal,
+        restrictedPair,
         canDate,
         canAddFriend,
         canStartDating,
@@ -3566,6 +3618,7 @@
     applyForceItem(maleId, femaleId, itemId) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '请先选定双方会员' };
+      if(pair.restrictedPair)return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((pair.male.age || 0) < 18 || (pair.female.age || 0) < 18) {
         return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，不可动用强扭成婚道具' };
       }
@@ -3622,6 +3675,7 @@
     finalizeMarriage(maleId, femaleId, isForced = false) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '配对不存在' };
+      if(pair.restrictedPair)return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((pair.male.age || 0) < 18 || (pair.female.age || 0) < 18) {
         return { ok: false, msg: '16~17 岁仅支持同龄青春交友建档，暂不可办理领证成婚' };
       }
@@ -5391,6 +5445,7 @@
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
       const { male, female } = fr;
+      if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
         return { ok: false, msg: '双方满 18 岁后方可推进交往，16~17 岁仅限朋友列表纯友谊联络' };
       }
@@ -5443,6 +5498,7 @@
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
       const { male, female } = fr;
+      if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
         return { ok: false, msg: '双方满 18 岁后方可办理领证成婚，16~17 岁仅限朋友列表纯友谊联络' };
       }
@@ -5486,7 +5542,7 @@
       }
       prob = clamp(Number(prob.toFixed(2)), 0.04, 0.58);
       const isMinor = (d.male.age || 0) < 18 || (d.female.age || 0) < 18;
-      const canMarry = !isMinor && (aff >= 72 || (aff >= 65 && (d.dates || 0) >= 2));
+      const canMarry = !window.FamilyLife.related(this,d.male?.id,d.female?.id) && !isMinor && (aff >= 72 || (aff >= 65 && (d.dates || 0) >= 2));
       const label = prob >= 0.30 ? '极易分手' : (prob >= 0.18 ? '磨合脆弱' : '感情稳定');
       return { prob, pct: Math.round(prob * 100), label, canMarry };
     }
@@ -5494,6 +5550,7 @@
     startDating(maleId, femaleId) {
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '配对不存在' };
+      if(pair.restrictedPair)return {ok:false,msg:'这组不能安排交往或婚配。'};
       const { male, female, maleView, femaleView, bond } = pair;
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
         return { ok: false, msg: '16~17 岁仅支持加入「朋友」列表纯友谊联络，满 18 岁后方可确立交往' };
@@ -5560,6 +5617,7 @@
     chatDatingCouple(datingId, tone = 'warm') {
       const d = (this.state.dating || []).find(x => x.id === datingId);
       if (!d) return { ok: false, msg: '未找到该交往记录' };
+      if(window.FamilyLife.related(this,d.male?.id,d.female?.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if (tone === 'cold') {
         const affDrop = randInt(16, 24);
         const compDrop = randInt(4, 6);
@@ -5600,6 +5658,7 @@
     dateDatingCouple(datingId) {
       const d = (this.state.dating || []).find(x => x.id === datingId);
       if (!d) return { ok: false, msg: '未找到该交往记录' };
+      if(window.FamilyLife.related(this,d.male?.id,d.female?.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if (!(d.male?.age >= 18 && d.female?.age >= 18)) return {ok:false,msg:'双方未满 18 岁，不能安排交往约会。'};
       const cost = 60;
       if (this.state.money < cost) {
@@ -5624,6 +5683,7 @@
       if (idx === -1) return { ok: false, msg: '未找到该交往记录' };
       const d = this.state.dating[idx];
       const { male, female } = d;
+      if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if ((male.age || 0) < 18 || (female.age || 0) < 18) {
         return { ok: false, msg: '双方满 18 岁后方可办理领证成婚' };
       }
@@ -5827,7 +5887,12 @@
       if (!child) return 0;
       const y = this.state.year || 1;
       const mo = this.state.month || 1;
-      return Math.max(0, (y - (Number.isFinite(child.birthYear) ? child.birthYear : y)) * 12 + (mo - (child.birthMonth || mo)));
+      const extra=child.sandboxAge;
+      const current=y*12+mo;
+      const actual=Number.isFinite(child.birthYear)?(y-child.birthYear)*12+(mo-(child.birthMonth||mo)):Math.max(0,Number(child.age)||0)*12;
+      const adjusted=extra&&Number.isFinite(extra.month)&&Number.isInteger(extra.years)&&extra.years>=0&&extra.years<=18?
+        extra.years*12+Math.max(0,current-extra.month):actual;
+      return Math.max(child.familyLifeDecision==='leave'?216:0,adjusted);
     }
 
     formatChildAge(months) {
@@ -7326,7 +7391,7 @@
           // 严格遵守成年人恋爱婚配规则
           if ((a.age || 18) < 18 || (b.age || 18) < 18) continue;
           const ev = this.evaluatePair(a.id, b.id);
-          if (!ev || !ev.maleView || !ev.femaleView) continue;
+          if (!ev || ev.restrictedPair || !ev.maleView || !ev.femaleView) continue;
           const minAcc = Math.min(ev.maleView.total, ev.femaleView.total);
           const avgAcc = (ev.maleView.total + ev.femaleView.total) / 2;
           const compat = this.computeInitialCompatibility ? this.computeInitialCompatibility(a, b, null, false) : 60;

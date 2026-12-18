@@ -85,7 +85,7 @@
     const currentIds=new Set(eng.state.marriages.flatMap(p=>[p.male?.id,p.female?.id,...list(p).map(r=>r.person?.id)]));
     for(const d of eng.state.dating||[]){currentIds.add(d.male?.id);currentIds.add(d.female?.id);}
     return eng.state.members.filter(p=>isAdult(p)&&p.status==='single'&&!p.needsParentConfirm&&
-      !currentIds.has(p.id)&&p.id!==issuer.id&&p.id!==spouse.id&&(mode==='force'?(includeSameSex===true||p.gender!==issuer.gender):(accepts(p,issuer)&&accepts(issuer,p))))
+      !currentIds.has(p.id)&&p.id!==issuer.id&&p.id!==spouse.id&&!window.FamilyLife.related(eng,p.id,issuer.id)&&(mode==='force'?(includeSameSex===true||p.gender!==issuer.gender):(accepts(p,issuer)&&accepts(issuer,p))))
       .map(person=>{
         const theirs=eng.evaluateOneSide(person,issuer).total;
         const ours=eng.evaluateOneSide(issuer,person).total;
@@ -239,10 +239,11 @@
   const isExposure=row=>Boolean(row?.id&&roles.has(row.lead)&&isAdult(row.person)&&
     row.revealedOn!=null&&row.state!=='hidden'&&!row.publicInvite);
 
-  function firstDatingCandidate(m,lead) {
+  function firstDatingCandidate(eng,m,lead) {
     // Stable sort keeps insertion order for relationships established on the same day.
     return list(m).filter(r=>r?.lead===lead&&r.id&&Object.hasOwn(states,r.state)&&
-      !r.coerced&&r.consent?.lead!==false&&r.consent?.third===true&&isAdult(r.person))
+      !r.coerced&&r.consent?.lead!==false&&r.consent?.third===true&&isAdult(r.person)&&
+      !window.FamilyLife.related(eng,m[lead]?.id,r.person.id))
       .sort((a,b)=>(a.startDay||0)-(b.startDay||0))[0]||null;
   }
 
@@ -253,13 +254,14 @@
       rows.find(r=>r.id===m.deskAgreementId&&isExposure(r))||
       [...rows].reverse().filter(isExposure).sort((a,b)=>b.revealedOn-a.revealedOn)[0];
     if(!exposed)return null;
-    const first=firstDatingCandidate(m,exposed.lead);
+    const first=firstDatingCandidate(eng,m,exposed.lead);
     recordExposure(eng,m,exposed);
     // An earlier secret becomes public only when it takes the dating slot.
     if(first?.state==='hidden'){
       recordExposure(eng,m,first);
       window.SecretFamily.expose(eng,first.id,m);
     }
+    window.FamilyLife.rememberHousehold(eng,m);
     window.FamilyGrowth.syncHousehold(m);
     for(const row of rows)careAfterLeaving(m,row);
     if((m.children||[]).some(child=>child?.householdOrigin)){
@@ -341,6 +343,7 @@
   }
 
   function endMarriage(eng,m) {
+    window.FamilyLife.rememberHousehold(eng,m);
     window.FamilyGrowth.syncHousehold(m);
     const rows=list(m);
     for(const row of rows) {
@@ -793,10 +796,10 @@
     if(typeof person?.[explicit]==='boolean')return person[explicit];
     return rng()<cap(base+((person?.trust||55)-55)*.006+deskRapport(c,person)*.017,.10,.92);
   }
-  function firstDeskCandidate(c) {
-    return c.family?firstDatingCandidate(c.family,c.row.lead):c.row;
+  function firstDeskCandidate(eng,c) {
+    return c.family?firstDatingCandidate(eng,c.family,c.row.lead):c.row;
   }
-  const deskCanDate=(eng,c)=>!c.family&&c.owner.status==='single'&&(eng.state.members||[]).includes(c.owner)&&
+  const deskCanDate=(eng,c)=>!window.FamilyLife.related(eng,c.owner.id,c.row.person.id)&&!c.family&&c.owner.status==='single'&&(eng.state.members||[]).includes(c.owner)&&
     !(eng.state.marriages||[]).some(m=>m?.male?.id===c.row.person.id||m?.female?.id===c.row.person.id)&&
     !(eng.state.dating||[]).some(d=>d?.male?.id===c.row.person.id||d?.female?.id===c.row.person.id);
 
@@ -958,7 +961,7 @@
         d.plan={kind:'open',day:eng.state.day,state:row.state};
         return deskNote(eng,c,'三方都愿意尝试公开的开放关系。确认后才登记，不改变婚姻。');
       }
-      const first=firstDeskCandidate(c);
+      const first=firstDeskCandidate(eng,c);
       if(first!==row)return deskNote(eng,c,'原配不接受开放；离婚后依加入先后承接，须先和最早愿意交往的第三方协商。',false);
       const acceptSplit=deskWilling(c,partner,rng,.35+(60-(family.satisfaction||60))*.009,'deskDivorcePreference');
       if(!acceptSplit)return deskNote(eng,c,'原配不接受开放，也未同意协议分开。未改变现有状态。',false);
@@ -975,7 +978,7 @@
         d.plan=null;
         return deskNote(eng,c,'已按三方同意登记为公开开放关系。');
       }
-      if(d.plan.kind==='split'&&family&&row.state!=='hidden'&&!row.coerced&&firstDeskCandidate(c)===row){
+      if(d.plan.kind==='split'&&family&&row.state!=='hidden'&&!row.coerced&&firstDeskCandidate(eng,c)===row){
         family.deskAgreementId=row.id;
         d.plan=null;
         const result=eng.adviseDivorce(family.id);

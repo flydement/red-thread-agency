@@ -1786,6 +1786,57 @@
       </details>`;
     },
 
+    openChildLife(key,viewerId=null,onBack=null,feedback='') {
+      const e=window.GameEngine,life=window.FamilyLife,g=window.FamilyGrowth, row=life.view(e,key,viewerId);
+      if(!row){this.toast('这份子女档案目前不可查看。','warn');return;}
+      const child=row.child,age=life.age(e,child),status=life.status(e,row);
+      const secret=Boolean(row.secretRef&&window.SecretFamily.forPerson(e,viewerId).some(r=>r.child?.id===key));
+      const education=secret?g.education(e,child):null, adult=status.grown;
+      const rerender=result=>{
+        if(result.ok)this.renderAll();
+        this.openChildLife(key,viewerId,onBack,result.msg);
+      };
+      this.openModal(`
+        <h2 class="section-heading">${this.escapeAttr(child.nickname||'子女档案')} · ${e.formatChildAge(age)}</h2>
+        <p class="item-desc">${secret?'秘密子女 · 独立不会自动曝光。':''}${row.parents.length?' 亲生父母：'+row.parents.map(p=>this.escapeAttr(p.name)).join('、'):''}</p>
+        ${feedback?`<p class="county-plan" id="childLifeFeedback" role="status">${this.escapeAttr(feedback)}</p>`:''}
+        ${education?.stage?`<section class="county-plan"><h3>${education.stage.title}</h3>
+          <p>${education.done?'已安排':this.escapeAttr(education.stage.intro)}</p>
+          ${education.done?'':education.stage.choices.map(a=>`<button type="button" class="btn-subtle" data-private-education="${a.key}" ${e.state.money<a.fee?'disabled':''}>${a.label} · ${a.fee?'¥'+a.fee:'免费'}</button>`).join('')}
+        </section>`:''}
+        ${adult?`<p class="county-plan">已独立 · ${this.escapeAttr(life.personFor(e,adult).job)} · ${this.escapeAttr(life.personFor(e,adult).edu)}${adult.registered?'':` · 今天可在${this.escapeAttr(window.GAME_CONFIG.SCENES[life.currentScene(e,adult)]?.name||'街区')}偶遇`}</p>
+          <button type="button" class="btn-subtle" id="childLifeProfile">查看成年人物详情</button>`:status.adult?`
+          <p class="item-desc">${status.staying?'当前选择留在家里，也可以再决定独立。':'已满 18 岁，可以留在家中，也可以独立。'}</p>
+          <button type="button" class="btn-subtle" id="childLifeStay" ${status.staying?'disabled':''}>留在家里</button>
+          <button type="button" class="btn-primary" id="childLifeLeave">独立生活</button>`:
+          '<p class="item-desc">满 18 岁后，可以选择留在家里或独立。</p>'}
+        ${e.canUseSandboxTools()?`<details class="sb-section" id="childLifeAgeTest">
+          <summary>沙盒：只改这位子女的年龄</summary>
+          <label><input type="checkbox" id="childLifeAgeEnabled" ${child.sandboxAge?'checked':''}> 启用年龄覆盖</label>
+          <label>设为几岁（0–18）<input type="number" id="childLifeAgeValue" min="0" max="18" step="1" value="${child.sandboxAge?.years??Math.min(18,Math.floor(age/12))}"></label>
+          <button type="button" class="btn-subtle" id="childLifeAgeSave">保存年龄设置</button>
+          <p class="item-desc">不改父母年龄。关闭后恢复自然年龄；独立后不能改回未成年。</p>
+        </details>`:''}
+        <button type="button" class="btn-subtle" id="childLifeBack">${onBack?'返回':'关闭'}</button>`);
+      document.getElementById('childLifeBack').addEventListener('click',()=>onBack?onBack():this.closeModal());
+      document.getElementById('childLifeStay')?.addEventListener('click',()=>rerender(life.choose(e,key,'stay',viewerId)));
+      document.getElementById('childLifeLeave')?.addEventListener('click',()=>rerender(life.choose(e,key,'leave',viewerId)));
+      document.getElementById('childLifeProfile')?.addEventListener('click',()=>{
+        const person=life.personFor(e,adult), linked=this.resolveLinkedProfile(person.id);
+        this.openCharacterProfileModal(person,{...linked?.openOpts,privateFamilyViewer:viewerId,profileBackLabel:'返回子女档案',
+          onProfileBack:()=>this.openChildLife(key,viewerId,onBack)});
+      });
+      document.getElementById('childLifeAgeSave')?.addEventListener('click',()=>{
+        const input=document.getElementById('childLifeAgeValue');
+        const enabled=document.getElementById('childLifeAgeEnabled').checked;
+        rerender(life.overrideAge(e,key,viewerId,enabled?(input.value===''?NaN:Number(input.value)):null));
+        const panel=document.getElementById('childLifeAgeTest');if(panel)panel.open=true;
+      });
+      document.querySelectorAll('[data-private-education]').forEach(btn=>btn.addEventListener('click',()=>{
+        rerender(g.choosePrivate(e,key,viewerId,btn.dataset.privateEducation));
+      }));
+    },
+
     openFamilyGrowth(mid,feedback='',back=null) {
       const eng=window.GameEngine,g=window.FamilyGrowth,m=eng.state.marriages.find(x=>x.id===mid);
       const rows=g.list(eng,m), wait=g.cooldown(eng,m);
@@ -1799,7 +1850,8 @@
           return `<section class="county-plan family-growth-card">
             <h3>${name} · ${age===0?'新生儿':eng.formatChildAge(age)}</h3>
             <p class="item-desc">身心 ${Number(scores.well??50)} / 100 · 学习 ${Number(scores.learn??50)} / 100</p>
-            ${stage?`<p><strong>${stage.title}</strong>${done?' · 已安排':' · '+stage.intro}</p>`:'<p>已成年，不再新增成长事件。</p>'}
+            ${stage?`<p><strong>${stage.title}</strong>${done?' · 已安排':' · '+stage.intro}</p>`:'<p>已成年，可决定是否独立生活。</p>'}
+            ${!stage||eng.canUseSandboxTools()?`<button type="button" class="btn-subtle" data-life-child="${this.escapeAttr(key)}">${stage?'子女档案与沙盒年龄':'成年与独立安排'}</button>`:''}
             ${stage&&!done?`<div class="family-growth-actions">${stage.choices.map(a=>{
               const blocked=wait>0||eng.state.money<a.fee;
               return `<button type="button" class="btn-subtle" data-growth-child="${this.escapeAttr(key)}" data-growth-stage="${stage.key}" data-growth-choice="${a.key}" ${blocked?'disabled':''}>
@@ -1810,6 +1862,9 @@
           </section>`;
         }).join(''):'<p class="item-desc">当前家庭没有可查看的子女档案。</p>'}
         <div class="county-choices"><button type="button" class="btn-primary" id="familyGrowthClose">${back?'返回个人资料':'返回婚后页面'}</button></div>`);
+      document.querySelectorAll('[data-life-child]').forEach(btn=>btn.addEventListener('click',()=>{
+        this.openChildLife(btn.dataset.lifeChild,null,()=>this.openFamilyGrowth(mid,'',back));
+      }));
       document.getElementById('familyGrowthClose').addEventListener('click',()=>back?back():this.closeModal());
       document.getElementById('familyGrowthFeedback')?.focus({preventScroll:true});
       document.querySelectorAll('[data-growth-choice]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -3600,10 +3655,14 @@
       return found;
     },
 
-    resolveLinkedProfile(id) {
+    resolveLinkedProfile(id,privateViewer=null) {
       const eng=window.GameEngine;
       const t=eng.findCharacterTarget(id);
-      if(!t?.char||t.char.id!==id)return null;
+      if(!t?.char||t.char.id!==id){
+        const c=window.HouseholdRelations.deskCases(eng).find(row=>row.row.person.id===id&&
+          (row.row.state!=='hidden'||[row.owner.id,row.row.person.id].includes(privateViewer)));
+        return c?{person:c.row.person,openOpts:{outsideStyle:{desk:true,rowId:c.id}}}:null;
+      }
       const openOpts=t.isMarried?{isMarried:true,marriageId:t.marriage.id,role:t.role}:
         t.isDating?{isDating:true,datingId:t.dating.id,role:t.role}:
         t.isFriend?{isFriend:true,friendId:t.friend.id,role:t.role}:{};
@@ -3623,6 +3682,8 @@
       const currentRelationships=this.currentProfileRelationships(ch.id);
       const childInfo=window.FamilyGrowth.profileChildren(window.GameEngine,ch);
       const secretChildren=window.SecretFamily.forPerson(window.GameEngine,ch.id);
+      const parentLinks=window.FamilyLife.parents(window.GameEngine,ch.id,opts.privateFamilyViewer);
+      const grownChildren=window.FamilyLife.forParent(window.GameEngine,ch.id).filter(r=>window.FamilyLife.status(window.GameEngine,r).adult);
       const isRegisteredMember = s.members.some(m => m.id === ch.id);
       const isMarried = Boolean(opts.isMarried);
       const isDating = Boolean(opts.isDating);
@@ -3787,8 +3848,17 @@
         ${secretChildren.length?`<details class="profile-info-fold county-plan" id="profileSecretChildren">
           <summary>秘密子女 · ${secretChildren.filter(r=>r.status==='born').length} 位${secretChildren.some(r=>r.status==='pending')?' · 有计划进行中':''}</summary>
           <p class="item-desc">只列本人有亲生归属的私密记录，不计入普通子女数。</p>
-          ${secretChildren.map(r=>`<p>${r.status==='pending'?'秘密计划 · 还需 '+window.SecretFamily.remaining(window.GameEngine,r)+' 个月':this.escapeAttr(r.child?.nickname||'子女')}</p>`).join('')}
+          ${secretChildren.map(r=>r.status==='pending'?`<p>秘密计划 · 还需 ${window.SecretFamily.remaining(window.GameEngine,r)} 个月</p>`:
+            `<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.child.id)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.GameEngine.formatChildAge(window.FamilyLife.age(window.GameEngine,r.child))}</button>`).join('')}
         </details>`:''}
+        ${grownChildren.length?`<details class="profile-info-fold county-plan"><summary>成年子女 · ${grownChildren.length} 位</summary>
+          ${grownChildren.map(r=>`<button type="button" class="btn-subtle btn-xs" data-profile-child-life="${this.escapeAttr(r.key)}">${this.escapeAttr(r.child.nickname||'子女')} · ${window.FamilyLife.byKey(window.GameEngine,r.key)?'已独立':'成年安排'}</button>`).join('')}
+        </details>`:''}
+        ${parentLinks.length?`<section class="county-plan" id="profileParentLinks"><h3>亲生父母</h3>
+          ${parentLinks.map(parent=>this.resolveLinkedProfile(parent.id,opts.privateFamilyViewer)?
+            `<button type="button" class="btn-subtle btn-xs" data-profile-parent="${this.escapeAttr(parent.id)}">${this.escapeAttr(parent.name)}</button>`:
+            `<span class="county-tag">${this.escapeAttr(parent.name)}</span>`).join(' ')}
+        </section>`:''}
         <section id="profileCurrentRelationships" class="profile-current-relations" aria-labelledby="profileCurrentTitle">
           <h3 id="profileCurrentTitle">当前关系${currentRelationships.length?' · '+currentRelationships.length+' 人':''}</h3>
           ${currentRelationships.length?`<ul>${currentRelationships.map(({person,label,kind})=>`<li>
@@ -4084,6 +4154,12 @@
         return this.resolveLinkedProfile(c.owner.id);
       });
       bindLinkedProfiles('data-profile-history-link',id=>this.resolveLinkedProfile(id));
+      bindLinkedProfiles('data-profile-parent',id=>this.resolveLinkedProfile(id,opts.privateFamilyViewer));
+      document.querySelectorAll('[data-profile-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
+        const id=btn.dataset.profileChildLife;
+        this.openChildLife(id,ch.id,()=>this.openCharacterProfileModal(ch,opts));
+      }));
+
       document.querySelectorAll('[data-profile-secret-family]').forEach(btn=>btn.addEventListener('click',()=>{
         const id=btn.dataset.profileSecretFamily;
         if(!window.HouseholdRelations.profileOutsideCases(window.GameEngine,ch.id).some(c=>c.id===id&&c.row.state==='hidden'))return;
@@ -4199,7 +4275,7 @@
             : { isMarried: false, allowDirectBuy: true }));
 
       const reopenProfile = (extraOpts = {}) => {
-        extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,
+        extraOpts={onProfileBack:opts.onProfileBack,profileBackLabel:opts.profileBackLabel,privateFamilyViewer:opts.privateFamilyViewer,
           keepMarriedChat:document.getElementById('profileMarriedChat')?.open,
           keepPersonalDetails:document.getElementById('profilePersonalDetails')?.open,...extraOpts};
         if(canStyleOutside){
@@ -5111,7 +5187,6 @@
             <button type="button" class="btn-subtle" id="sbSpawnMob">🕶️ 刷黑社会 (1位)</button>
             <button type="button" class="btn-subtle" id="sbSpawnCeleb">🌟 刷明星 (1位)</button>
             <button type="button" class="btn-subtle" id="sbSpawnCircle">🎬 刷圈内稳配 (1位)</button>
-            <button type="button" class="btn-subtle" id="sbAdvanceYear">🎂 跨年 +1 岁</button>
             <button type="button" class="btn-subtle" id="sbBoostLook">✨ 全员颜值 +20</button>
             <button type="button" class="btn-subtle" id="sbClearExes">🧹 清空全员前任</button>
             <button type="button" class="btn-subtle" id="sbResolveSecrets">🕊️ 化解全员心事</button>
@@ -5191,6 +5266,12 @@
             <button type="button" class="btn-subtle" id="sbFast7">快进 7 天</button>
             <button type="button" class="btn-subtle" id="sbFastMonth">快进 30 天</button>
             <button type="button" class="btn-subtle" id="sbFast90">快进 90 天</button>
+            <button type="button" class="btn-subtle" id="sbAdvanceYear">跳过 1 年</button>
+          </div>
+          <p class="item-desc">跳年直接推进 360 天和子女年龄，结算到期子女计划，不逐月模拟日常事件。</p>
+          <div class="sb-grid">
+            <label for="sbReduceAgeYears">全城减龄年数（1–20） <input id="sbReduceAgeYears" type="number" min="1" max="20" step="1" value="5"></label>
+            <button type="button" class="btn-subtle" id="sbReduceCityAge">全城减龄</button>
           </div>
         </details>
 
@@ -5314,7 +5395,7 @@
         rtaPracticeAll:'满配经营',rtaPracticeReturn:'触发返乡离婚',rtaPracticeWidow:'触发长者离世',
         outsideTestSplit:'演练离婚',sbInstantMarry:'快速成婚',sbQuickIntlMarry:'快速跨国成婚',
         sbAdvanceYear:'快进一年',sbAdvanceMarYear:'推进婚后一年',sbFast7:'快进 7 天',
-        sbFastMonth:'快进 30 天',sbFast90:'快进 90 天',sbClearExes:'清空旧关系'
+        sbFastMonth:'快进 30 天',sbFast90:'快进 90 天',sbReduceCityAge:'为全城在场人物减龄',sbClearExes:'清空旧关系'
       };
       for(const [id,action] of Object.entries(confirmActions)){
         document.getElementById(id)?.addEventListener('click',e=>{
@@ -5419,6 +5500,7 @@
       document.getElementById('sbSpawnCeleb').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('celebrity')));
       document.getElementById('sbSpawnCircle').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('circle')));
       document.getElementById('sbAdvanceYear').addEventListener('click', () => runAndRefresh(eng.sandboxAdvanceOneYear()));
+      document.getElementById('sbReduceCityAge').addEventListener('click',()=>runAndRefresh(eng.sandboxReduceCityAge(document.getElementById('sbReduceAgeYears').value)));
       document.getElementById('sbBoostLook').addEventListener('click', () => runAndRefresh(eng.sandboxBoostAllLook(20)));
       const getIntlFilter = () => ({
         ethnicityTag: (document.getElementById('sbIntlEth') && document.getElementById('sbIntlEth').value) || '',

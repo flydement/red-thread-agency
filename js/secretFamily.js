@@ -89,7 +89,7 @@
       const names=girl?['小禾','桃桃','小雨','糖糖']:['小林','石头','小宇','豆豆'];
       const used=new Set(records(eng).filter(x=>x.rowId===r.rowId).map(x=>x.child?.nickname));
       r.child={id:'kid_'+(eng.uid++),nickname:names.find(n=>!used.has(n))||names[0],gender:girl?'f':'m',age:0,
-        birthYear:eng.state.year,birthMonth:eng.state.month,lastAgedYear:eng.state.year};
+        birthYear:Math.floor((r.due-1)/12),birthMonth:(r.due-1)%12+1,lastAgedYear:eng.state.year};
       r.status='born';changed++;
       if(r.exposed)publish(eng,r,family);
     }
