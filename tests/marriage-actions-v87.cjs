@@ -26,8 +26,26 @@ const assert=require('node:assert/strict');
     await p.locator('#secretClose').click();
    }
    await invite(wall);
+   const toggle=p.locator('#btnToggleMarriageBatch'),batch=p.locator('#marriageBatchBar');
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   await toggle.click();
+   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+   await p.locator('#btnBatchSelectAll').click();
+   await p.locator('#btnCloseMarriageBatch').click();
+   assert.equal(await batch.count(),0);
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await toggle.evaluate(el=>el===document.activeElement),true);
+   await toggle.click();
+   assert.match(await batch.locator('.marriage-batch-count').innerText(),/已选 1/);
+   await toggle.click();
+   assert.equal(await batch.count(),0);
+
    await fold.locator('summary').click();
    assert.equal(await fold.locator('[data-care-act]').first().isVisible(),true);
+   const actionNames=await fold.locator('.marriage-card-actions button').allTextContents();
+   for(const name of ['纪念日小聚','真心话调解','电话回访','上门回访','默契沙龙','开解忍耐度','归档封存','劝离婚'])
+    assert.ok(actionNames.some(label=>label.includes(name)),name);
+
    await p.evaluate(()=>GameUI.renderMarriagesAndRep());
    assert.equal(await fold.evaluate(el=>el.open),true,'rerender preserves this card’s open state');
    await fold.locator('summary').click();
@@ -41,6 +59,12 @@ const assert=require('node:assert/strict');
    await invite(ledgerCard);
    await ledgerFold.locator('summary').click();
    assert.equal(await ledgerFold.locator('[data-ledger-care]').isVisible(),true);
+   assert.deepEqual(await ledgerFold.locator('.marriage-card-actions button').allTextContents(),actionNames);
+   await ledgerFold.locator('[data-profile-married]').click();
+   assert.equal(await p.locator('#profileActingIdentity').isVisible(),true,'shared chat button opens a profile in the operations ledger too');
+   await p.locator('#btnCloseProfile').click();
+   assert.equal(await ledgerFold.evaluate(el=>el.open),true);
+
    assert.equal(await p.evaluate(()=>GameEngine.state.money),f.money,'opening, canceling, and toggling never spend money');
    assert.deepEqual(errors,[]);
    console.log('PASS',width,height,'paired invites, two collapsed operation areas, live actions, no effects from browsing');

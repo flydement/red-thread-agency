@@ -1911,6 +1911,192 @@
       </div>`;
     },
 
+    renderSingleMarriageActions(m) {
+      const anniversary=window.GameEngine.getMarriageAnniversaryInfo?.(m);
+      return `
+      <div class="marriage-card-actions">
+        ${this.renderLedgerCareButton('marriages',m.id)}
+        <button type="button" class="btn-subtle" data-marriage-counsel="${this.escapeAttr(m.id)}">🌸 开解忍耐度 (免费)</button>
+        ${anniversary?.pendingYear?`<button type="button" class="btn-subtle" data-celebrate-anniv="${this.escapeAttr(m.id)}">🎂 办${anniversary.pendingYear}周年庆 (¥${anniversary.redEnvelope})</button>`:''}
+        <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="date_gift">
+          纪念日小聚 (-¥${m.forced ? 380 : 200} / +9)
+        </button>
+        <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="heart_talk">
+          真心话调解 (眼力≥26 / +11)
+        </button>
+        <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="counsel">
+          婚姻经营辅导 (-¥300 / +13)
+        </button>
+        <button type="button" class="btn-primary" style="font-size:12px;padding:4px 10px;" data-revisit-id="${m.id}" data-revisit-mode="phone">
+          电话回访 (免费)
+        </button>
+        <button type="button" class="btn-primary" style="font-size:12px;padding:4px 10px;" data-revisit-id="${m.id}" data-revisit-mode="visit" title="拎果篮上门回访（-¥30，满意度+4），约50%概率触发随机上门偶遇事件（暖心回礼/萌娃互动/隐忧线索）">
+          上门回访 (-¥30) <span class="visit-badge-hint">或触发事件</span>
+        </button>
+        <button type="button" class="btn-subtle btn-salon" data-salon-id="${m.id}" title="举办夫妻默契沙龙，直接提升长期契合度 +4~6 与满意度 +6（每月每户1次）">
+          💫 默契沙龙 (-¥80 / 契合+4)
+        </button>
+        ${(() => {
+          const pendSec = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(m) : [];
+          const targetRole = (pendSec.length > 0 && m.male && pendSec[0].memberId === m.male.id) ? 'male' : 'female';
+          if (pendSec.length > 0) {
+            return `<button type="button" class="btn-primary btn-secret-chat" data-profile-married="${m.id}:${targetRole}" title="与有心事的一方谈心，彻底化解未解心事并恢复满意度与契合度">💬 谈心解心事 (${pendSec.length})</button>`;
+          }
+          return `<button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-profile-married="${m.id}:female" title="打开伴侣资料并叙旧谈心">💬 婚后谈心</button>`;
+        })()}
+        <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-slice-theater="${m.id}" title="围观这对夫妻本月的生活小剧场（免费 · 高契合甜蜜升温，低契合可能爆发激烈争吵或婚姻危机）">
+          🎭 夫妻小剧场
+        </button>
+        ${(Array.isArray(m.children) && m.children.some(c => !c.gifted)) ? `
+          <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;color:var(--accent-jade);border-color:rgba(45,120,90,0.4);" data-baby-gift="${m.id}">
+            🎁 送满月贺礼 (-¥60)
+          </button>
+        ` : ''}
+        <button type="button" class="btn-archive-subtle" data-archive-id="${m.id}">
+          归档封存
+        </button>
+        <button type="button" class="btn-danger-subtle" data-divorce-id="${m.id}">
+          劝离婚
+        </button>
+      </div>
+      ${m.lastLedgerCare?`<p class="item-desc">${this.escapeAttr(m.lastLedgerCare)}</p>`:''}`;
+    },
+
+    bindSingleMarriageActions(pane) {
+      pane.querySelectorAll('[data-marriage-counsel]').forEach(btn=>btn.addEventListener('click',()=>{
+        const r=window.GameEngine.batchCounselPatienceMarriages([btn.dataset.marriageCounsel]);
+        this.toast(r.msg,r.ok?'jade':'warn');
+        this.renderAll();
+      }));
+      pane.querySelectorAll('[data-ledger-care][data-ledger-kind="marriages"]').forEach(btn=>btn.addEventListener('click',()=>{
+        btn.disabled=true;
+        const r=window.GameEngine.purchaseLedgerCare('marriages',btn.dataset.ledgerCare);
+        this.toast(r.msg,r.ok?'jade':'warn');
+        this.renderAll();
+      }));
+      pane.querySelectorAll('[data-profile-married]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const [mid, role] = el.dataset.profileMarried.split(':');
+          const mar = window.GameEngine.state.marriages.find(x => x.id === mid);
+          if (mar && mar[role]) this.openCharacterProfileModal(mar[role], { isMarried: true, marriageId: mar.id, role });
+        });
+      });
+
+      pane.querySelectorAll('[data-archive-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.openArchiveConfirmModal(btn.dataset.archiveId);
+        });
+      });
+
+      pane.querySelectorAll('[data-baby-gift]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.sendBabyGift(btn.dataset.babyGift);
+          this.toast(res.msg, res.ok ? 'gold' : 'warn');
+          if (res.ok && window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          this.renderAll();
+        });
+      });
+
+      pane.querySelectorAll('[data-divorce-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.openAdviseDivorceModal(btn.dataset.divorceId);
+        });
+      });
+
+      pane.querySelectorAll('[data-salon-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.hostCoupleHarmonySalon(btn.dataset.salonId);
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'match' : 'warn');
+          this.toast(res.msg, res.ok ? 'gold' : 'warn');
+          this.renderAll();
+        });
+      });
+
+      pane.querySelectorAll('[data-slice-theater]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.triggerMarriedSliceOfLife(btn.dataset.sliceTheater);
+          if (!res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          const tier = res.tier || 'warm';
+          const isBad = tier === 'crisis' || tier === 'conflict';
+          if (window.AudioSys && window.AudioSys.play) {
+            window.AudioSys.play(isBad ? 'warn' : (tier === 'mixed' ? 'tea' : 'match'));
+          }
+          const v = res.vignette;
+          const m = res.marriage;
+          const fmtD = (n) => (n >= 0 ? `+${n}` : `${n}`);
+          const artHtml = (window.EventArt && window.EventArt.renderBanner)
+            ? `<div style="margin-bottom:10px;">${window.EventArt.renderBanner(v.artMood || (isBad ? 'affair_crisis' : 'warm_anniversary'), v.title)}</div>`
+            : '';
+          const titleIcon = tier === 'crisis' ? '⛈️ 婚姻危机小剧场' : (tier === 'conflict' ? '⚡ 夫妻矛盾小剧场' : (tier === 'mixed' ? '🌤️ 婚后小插曲' : '🎭 婚后小剧场'));
+          const statColor = isBad ? 'var(--accent-red)' : (tier === 'mixed' ? '#8a5a10' : 'var(--accent-jade)');
+          const closeLabel = isBad ? '赶紧去安抚修复' : (tier === 'mixed' ? '记进手账' : '真甜，记进手账');
+          this.toast(res.msg, isBad ? 'warn' : (tier === 'mixed' ? 'gold' : 'jade'));
+          this.openModal(`
+            <h2 class="section-heading">${titleIcon} · ${v.title}</h2>
+            ${artHtml}
+            <p class="advice-line" style="margin-bottom:10px;${isBad ? 'border-left-color:var(--accent-red);' : ''}">${v.desc}</p>
+            <p class="item-desc" style="margin-bottom:${isBad ? '8px' : '14px'};color:${statColor};font-weight:600;">
+              ${m.male.name} & ${m.female.name}：满意度 ${fmtD(v.sat)} · 契合度 ${fmtD(v.comp)} · 双方忍耐度 ${fmtD(v.pat)}
+            </p>
+            ${isBad ? `<p class="item-desc" style="margin:0 0 14px;color:var(--accent-red);">⚠️ 契合度与忍耐度受损，出轨与离婚风险上升，建议尽快安排「婚后谈心 / 默契沙龙 / 婚姻经营辅导」修复！</p>` : ''}
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="button" class="btn-primary" id="btnCloseSliceTheater">${closeLabel}</button>
+            </div>
+          `);
+          const cBtn = document.getElementById('btnCloseSliceTheater');
+          if (cBtn) cBtn.addEventListener('click', () => this.closeModal());
+          this.renderAll();
+        });
+      });
+
+      pane.querySelectorAll('[data-celebrate-anniv]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.celebrateAnniversary(btn.dataset.celebrateAnniv);
+          if (!res || !res.ok) {
+            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
+            this.toast((res && res.msg) || '暂无法举办周年庆贺', 'warn');
+            return;
+          }
+          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
+          this.openAnniversaryModal(res);
+          this.renderAll();
+        });
+      });
+
+      pane.querySelectorAll('[data-revisit-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.revisitCouple(btn.dataset.revisitId, btn.dataset.revisitMode);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play(res.visitEvent ? 'match' : 'tea');
+          this.toast(res.msg, res.visitEvent ? 'gold' : 'jade');
+          this.openRevisitModal(res.marriage, res.report, res.visitEvent);
+          this.renderAll();
+        });
+      });
+
+      pane.querySelectorAll('[data-care-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = window.GameEngine.careMarriedCouple(btn.dataset.careId, btn.dataset.careAct);
+          if (!res.ok) {
+            window.AudioSys.play('warn');
+            this.toast(res.msg, 'warn');
+            return;
+          }
+          window.AudioSys.play('tea');
+          this.toast(res.msg, 'jade');
+          this.renderAll();
+        });
+      });
+    },
+
     marriageActionsOpen(key) {
       return openMarriageActions.get(window.GameEngine.state)?.has(key) ? ' open' : '';
     },
@@ -2492,8 +2678,8 @@
           <h2 class="section-heading" style="margin:0;">婚后满意度与契合度跟踪墙 (${s.marriages.length} 对在访${(s.archivedStats && s.archivedStats.count > 0) ? ' · 已归档 ' + s.archivedStats.count + ' 户' : ''})</h2>
           <div class="marriage-wall-tools">
             ${s.marriages.length > 0 ? `
-              <button type="button" class="btn-subtle btn-batch-toggle ${(this.marriageBatchMode || this.selectedMarriageIds.length > 0) ? 'is-active' : ''}" id="btnToggleMarriageBatch" title="开启或收起婚后批量勾选操作栏">
-                ☑️ 批量操作${this.selectedMarriageIds.length > 0 ? ` (${this.selectedMarriageIds.length})` : ''}
+              <button type="button" class="btn-subtle btn-batch-toggle ${this.marriageBatchMode?'is-active':''}" id="btnToggleMarriageBatch" aria-expanded="${this.marriageBatchMode}" aria-controls="marriageBatchBar">
+                ${this.marriageBatchMode?'收起批量操作':'☑️ 批量操作'}${this.selectedMarriageIds.length > 0 ? ` (${this.selectedMarriageIds.length})` : ''}
               </button>
             ` : ''}
             <button type="button" class="btn-primary btn-maintain-all" id="btnMaintainAllSat" ${s.marriages.length === 0 ? 'disabled' : ''} title="花费 ¥2,000 为全部在访已婚新人统一维护满意度 +9（最高 100）">
@@ -2510,7 +2696,7 @@
             ` : ''}
           </div>
         </div>
-        ${(s.marriages.length > 0 && (this.marriageBatchMode || this.selectedMarriageIds.length > 0)) ? (() => {
+        ${(s.marriages.length > 0 && this.marriageBatchMode) ? (() => {
           const selCount = this.selectedMarriageIds.length;
           return `
             <div class="marriage-batch-bar" id="marriageBatchBar">
@@ -2557,6 +2743,7 @@
                   </div>
                 `;
               })()}
+              <div class="marriage-batch-footer"><button type="button" class="btn-subtle" id="btnCloseMarriageBatch">收起批量操作</button></div>
             </div>
           `;
         })() : ''}
@@ -2629,7 +2816,7 @@
                     <p class="item-desc">${statusLabel} · 已婚 ${m.monthsMarried} 个月${(() => {
                       const ai = window.GameEngine.getMarriageAnniversaryInfo ? window.GameEngine.getMarriageAnniversaryInfo(m) : null;
                       if (!ai || (!ai.badgeText && !ai.pendingYear)) return '';
-                      return ` <span class="anniv-badge">${ai.badgeText}</span>` + (ai.pendingYear ? ` <button type="button" class="btn-anniv-pulse" data-celebrate-anniv="${m.id}">🎂 办${ai.pendingYear}周年庆(红包¥${ai.redEnvelope})</button>` : '');
+                      return ai.badgeText ? ` <span class="anniv-badge">${ai.badgeText}</span>` : '';
                     })()}</p>
                     ${this.renderOpenInvite(m)}
                     ${this.renderHouseholdPrivateCases(m)}
@@ -2660,48 +2847,7 @@
               </div>
               <details class="marriage-action-fold" data-marriage-action-fold="wall:${this.escapeAttr(m.id)}"${this.marriageActionsOpen('wall:'+m.id)}>
                 <summary>婚后操作</summary>
-                <div class="marriage-card-actions">
-                <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="date_gift">
-                  纪念日小聚 (-¥${m.forced ? 380 : 200} / +9)
-                </button>
-                <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="heart_talk">
-                  真心话调解 (眼力≥26 / +11)
-                </button>
-                <button type="button" class="btn-subtle" data-care-id="${m.id}" data-care-act="counsel">
-                  婚姻经营辅导 (-¥300 / +13)
-                </button>
-                <button type="button" class="btn-primary" style="font-size:12px;padding:4px 10px;" data-revisit-id="${m.id}" data-revisit-mode="phone">
-                  电话回访 (免费)
-                </button>
-                <button type="button" class="btn-primary" style="font-size:12px;padding:4px 10px;" data-revisit-id="${m.id}" data-revisit-mode="visit" title="拎果篮上门回访（-¥30，满意度+4），约50%概率触发随机上门偶遇事件（暖心回礼/萌娃互动/隐忧线索）">
-                  上门回访 (-¥30) <span class="visit-badge-hint">或触发事件</span>
-                </button>
-                <button type="button" class="btn-subtle btn-salon" data-salon-id="${m.id}" title="举办夫妻默契沙龙，直接提升长期契合度 +4~6 与满意度 +6（每月每户1次）">
-                  💫 默契沙龙 (-¥80 / 契合+4)
-                </button>
-                ${(() => {
-                  const pendSec = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(m) : [];
-                  const targetRole = (pendSec.length > 0 && m.male && pendSec[0].memberId === m.male.id) ? 'male' : 'female';
-                  if (pendSec.length > 0) {
-                    return `<button type="button" class="btn-primary btn-secret-chat" data-profile-married="${m.id}:${targetRole}" title="与有心事的一方谈心，彻底化解未解心事并恢复满意度与契合度">💬 谈心解心事 (${pendSec.length})</button>`;
-                  }
-                  return `<button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-profile-married="${m.id}:female" title="打开伴侣资料并叙旧谈心">💬 婚后谈心</button>`;
-                })()}
-                <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;" data-slice-theater="${m.id}" title="围观这对夫妻本月的生活小剧场（免费 · 高契合甜蜜升温，低契合可能爆发激烈争吵或婚姻危机）">
-                  🎭 夫妻小剧场
-                </button>
-                ${(Array.isArray(m.children) && m.children.some(c => !c.gifted)) ? `
-                  <button type="button" class="btn-subtle" style="font-size:12px;padding:4px 10px;color:var(--accent-jade);border-color:rgba(45,120,90,0.4);" data-baby-gift="${m.id}">
-                    🎁 送满月贺礼 (-¥60)
-                  </button>
-                ` : ''}
-                <button type="button" class="btn-archive-subtle" data-archive-id="${m.id}">
-                  归档封存
-                </button>
-                <button type="button" class="btn-danger-subtle" data-divorce-id="${m.id}">
-                  劝离婚
-                </button>
-                </div>
+                ${this.renderSingleMarriageActions(m)}
               </details>
             </div>
           `;
@@ -2730,34 +2876,7 @@
 
       this.bindMarriageActionFolds(pane);
       this.bindOutsideLinks(pane);
-      pane.querySelectorAll('[data-profile-married]').forEach((el) => {
-        el.addEventListener('click', () => {
-          const [mid, role] = el.dataset.profileMarried.split(':');
-          const mar = s.marriages.find(x => x.id === mid);
-          if (mar && mar[role]) this.openCharacterProfileModal(mar[role], { isMarried: true, marriageId: mar.id, role });
-        });
-      });
-
-      pane.querySelectorAll('[data-archive-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          this.openArchiveConfirmModal(btn.dataset.archiveId);
-        });
-      });
-
-      pane.querySelectorAll('[data-baby-gift]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const res = window.GameEngine.sendBabyGift(btn.dataset.babyGift);
-          this.toast(res.msg, res.ok ? 'gold' : 'warn');
-          if (res.ok && window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
-          this.renderAll();
-        });
-      });
-
-      pane.querySelectorAll('[data-divorce-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          this.openAdviseDivorceModal(btn.dataset.divorceId);
-        });
-      });
+      this.bindSingleMarriageActions(pane);
 
       const maintainBtn = document.getElementById('btnMaintainAllSat');
       if (maintainBtn) {
@@ -2777,18 +2896,14 @@
         });
       }
 
-      const batchToggleBtn = document.getElementById('btnToggleMarriageBatch');
-      if (batchToggleBtn) {
-        batchToggleBtn.addEventListener('click', () => {
-          if (this.marriageBatchMode || (this.selectedMarriageIds && this.selectedMarriageIds.length > 0)) {
-            this.marriageBatchMode = false;
-            this.selectedMarriageIds = [];
-          } else {
-            this.marriageBatchMode = true;
-          }
-          this.renderMarriagesAndRep();
-        });
-      }
+      const batchToggleBtn=pane.querySelector('#btnToggleMarriageBatch');
+      const setBatchOpen=(open)=>{
+        this.marriageBatchMode=open;
+        this.renderMarriagesAndRep();
+        pane.querySelector('#btnToggleMarriageBatch')?.focus();
+      };
+      batchToggleBtn?.addEventListener('click',()=>setBatchOpen(!this.marriageBatchMode));
+      pane.querySelector('#btnCloseMarriageBatch')?.addEventListener('click',()=>setBatchOpen(false));
 
       pane.querySelectorAll('[data-marriage-check]').forEach((cb) => {
         cb.addEventListener('change', () => {
@@ -2889,98 +3004,6 @@
         });
       }
 
-      pane.querySelectorAll('[data-salon-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const res = window.GameEngine.hostCoupleHarmonySalon(btn.dataset.salonId);
-          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'match' : 'warn');
-          this.toast(res.msg, res.ok ? 'gold' : 'warn');
-          this.renderAll();
-        });
-      });
-
-      pane.querySelectorAll('[data-slice-theater]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const res = window.GameEngine.triggerMarriedSliceOfLife(btn.dataset.sliceTheater);
-          if (!res.ok) {
-            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
-            this.toast(res.msg, 'warn');
-            return;
-          }
-          const tier = res.tier || 'warm';
-          const isBad = tier === 'crisis' || tier === 'conflict';
-          if (window.AudioSys && window.AudioSys.play) {
-            window.AudioSys.play(isBad ? 'warn' : (tier === 'mixed' ? 'tea' : 'match'));
-          }
-          const v = res.vignette;
-          const m = res.marriage;
-          const fmtD = (n) => (n >= 0 ? `+${n}` : `${n}`);
-          const artHtml = (window.EventArt && window.EventArt.renderBanner)
-            ? `<div style="margin-bottom:10px;">${window.EventArt.renderBanner(v.artMood || (isBad ? 'affair_crisis' : 'warm_anniversary'), v.title)}</div>`
-            : '';
-          const titleIcon = tier === 'crisis' ? '⛈️ 婚姻危机小剧场' : (tier === 'conflict' ? '⚡ 夫妻矛盾小剧场' : (tier === 'mixed' ? '🌤️ 婚后小插曲' : '🎭 婚后小剧场'));
-          const statColor = isBad ? 'var(--accent-red)' : (tier === 'mixed' ? '#8a5a10' : 'var(--accent-jade)');
-          const closeLabel = isBad ? '赶紧去安抚修复' : (tier === 'mixed' ? '记进手账' : '真甜，记进手账');
-          this.toast(res.msg, isBad ? 'warn' : (tier === 'mixed' ? 'gold' : 'jade'));
-          this.openModal(`
-            <h2 class="section-heading">${titleIcon} · ${v.title}</h2>
-            ${artHtml}
-            <p class="advice-line" style="margin-bottom:10px;${isBad ? 'border-left-color:var(--accent-red);' : ''}">${v.desc}</p>
-            <p class="item-desc" style="margin-bottom:${isBad ? '8px' : '14px'};color:${statColor};font-weight:600;">
-              ${m.male.name} & ${m.female.name}：满意度 ${fmtD(v.sat)} · 契合度 ${fmtD(v.comp)} · 双方忍耐度 ${fmtD(v.pat)}
-            </p>
-            ${isBad ? `<p class="item-desc" style="margin:0 0 14px;color:var(--accent-red);">⚠️ 契合度与忍耐度受损，出轨与离婚风险上升，建议尽快安排「婚后谈心 / 默契沙龙 / 婚姻经营辅导」修复！</p>` : ''}
-            <div style="display:flex;justify-content:flex-end;">
-              <button type="button" class="btn-primary" id="btnCloseSliceTheater">${closeLabel}</button>
-            </div>
-          `);
-          const cBtn = document.getElementById('btnCloseSliceTheater');
-          if (cBtn) cBtn.addEventListener('click', () => this.closeModal());
-          this.renderAll();
-        });
-      });
-
-      pane.querySelectorAll('[data-celebrate-anniv]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const res = window.GameEngine.celebrateAnniversary(btn.dataset.celebrateAnniv);
-          if (!res || !res.ok) {
-            if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
-            this.toast((res && res.msg) || '暂无法举办周年庆贺', 'warn');
-            return;
-          }
-          if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
-          this.openAnniversaryModal(res);
-          this.renderAll();
-        });
-      });
-
-      pane.querySelectorAll('[data-revisit-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const res = window.GameEngine.revisitCouple(btn.dataset.revisitId, btn.dataset.revisitMode);
-          if (!res.ok) {
-            window.AudioSys.play('warn');
-            this.toast(res.msg, 'warn');
-            return;
-          }
-          window.AudioSys.play(res.visitEvent ? 'match' : 'tea');
-          this.toast(res.msg, res.visitEvent ? 'gold' : 'jade');
-          this.openRevisitModal(res.marriage, res.report, res.visitEvent);
-          this.renderAll();
-        });
-      });
-
-      pane.querySelectorAll('[data-care-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const res = window.GameEngine.careMarriedCouple(btn.dataset.careId, btn.dataset.careAct);
-          if (!res.ok) {
-            window.AudioSys.play('warn');
-            this.toast(res.msg, 'warn');
-            return;
-          }
-          window.AudioSys.play('tea');
-          this.toast(res.msg, 'jade');
-          this.renderAll();
-        });
-      });
     },
 
     openRevisitModal(marriage, report, visitEvent = null) {
@@ -3520,8 +3543,7 @@
                   <p class="item-desc">结婚 ${m.monthsMarried || 0} 个月 · 满意度 <strong>${m.satisfaction}/100</strong> · 契合度 <strong>${m.compatibility || 60}</strong>${(m.children && m.children.length) ? ' · 👶 ' + m.children.length + ' 娃' : ''}</p>
                   <details class="marriage-action-fold" data-marriage-action-fold="ledger:${this.escapeAttr(m.id)}"${this.marriageActionsOpen('ledger:'+m.id)}>
                     <summary>婚后操作</summary>
-                    <div class="dating-actions">${this.renderLedgerCareButton('marriages', m.id)}</div>
-                    ${m.lastLedgerCare ? `<p class="item-desc">${this.escapeAttr(m.lastLedgerCare)}</p>` : ''}
+                    ${this.renderSingleMarriageActions(m)}
                   </details>
                   ${this.renderOpenInvite(m)}
                     ${this.renderHouseholdPrivateCases(m)}
@@ -3531,7 +3553,7 @@
             </div>
           `).join('')}
         `;
-        bindLedgerCare();
+        this.bindSingleMarriageActions(pane);
         this.bindDailyFocusStrip(pane);
         this.bindOutsideLinks(pane);
         this.bindMarriageActionFolds(pane);

@@ -3816,3 +3816,11 @@ input[type="checkbox"] {
 #neighborRelationshipDetail .neighbor-consent-person strong,#neighborRelationshipDetail .neighbor-consent-person small {display:block;line-height:1.2;}
 #neighborRelationshipDetail .neighbor-consent-person[aria-expanded="true"] {border-color:#8b5c4a;background:#f2e8dc;}
 #neighborRelationshipDetail [data-neighbor-consent-form][hidden] {display:none;}
+
+.marriage-batch-footer {display:flex;justify-content:flex-end;padding-top:4px;}
+.marriage-batch-footer > button {min-height:44px;}
+#pane-manage .marriage-card-actions {display:flex;gap:6px;flex-wrap:wrap;}
+@media(max-width:640px) {
+ #pane-manage .marriage-card-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+ #pane-manage .marriage-card-actions button {width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;}
+}
