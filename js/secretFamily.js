@@ -2,6 +2,7 @@
 
 // A secret child is stored separately from the household and the public birth statistics.
 (function(){
+  const pressurePrice=10000;
   const records=eng=>Array.isArray(eng.state.secretFamilyRecords)?eng.state.secretFamilyRecords:[];
   const month=eng=>(eng.state.year||1)*12+(eng.state.month||1);
   const adult=person=>Number.isFinite(person?.age)&&person.age>=18;
@@ -15,40 +16,56 @@
     const father=people.find(p=>p.gender==='M'&&p.age<=65);
     return mother&&father?{mother,father}:null;
   }
-  function reason(eng,c){
+  function reason(eng,c,pressure=false){
     if(!c||c.row.state!=='hidden')return '这段关系已不在未公开名单中。';
-    if(c.row.coerced||c.row.consent?.lead!==true||c.row.consent?.third!==true||
-       [c.owner,c.row.person].some(p=>p.childPlanPreference===false))return '两位当事人都明确自愿后才能登记，受压关系不能登记此计划。';
-    if(!getParents(c))return '这两位当事人不符合游戏内亲生子女计划的年龄或父母组合条件。';
+    if(!pressure&&(c.row.coerced||c.row.consent?.lead!==true||c.row.consent?.third!==true||
+       [c.owner,c.row.person].some(p=>p.childPlanPreference===false)))return '两位当事人都明确自愿后才能登记，受压关系不能登记此计划。';
+    if(window.FamilyLife.related(eng,c.owner.id,c.row.person.id))return '这组不能登记亲生子女计划。';
+    if(!getParents(c))return '亲生子女计划须为女方 18–46 岁、男方 18–65 岁。';
     if(pending(eng,c.id))return '这段关系已有未完成的子女计划。';
     const relevant=records(eng).filter(r=>r.status!=='canceled'&&!r.copiedTo&&
       (r.rowId===c.id||c.family&&r.familyId===c.family.id));
     if((c.family?.children?.length||0)+Number(Boolean(c.family?.familyChildPlan))+relevant.length>=4)
       return '子女及进行中的计划已达游戏上限。';
+    if(pressure&&eng.state.money<pressurePrice)return '现金不足 ¥10,000。';
     return '';
   }
-  function begin(eng,id){
-    const c=getCase(eng,id),err=reason(eng,c);
+  function begin(eng,id,{pressure=false,proposerId}={}){
+    const c=getCase(eng,id),err=reason(eng,c,pressure);
     if(err)return {ok:false,msg:err};
     const {mother,father}=getParents(c);
+    const proposer=proposerId==null?(pressure?c.owner:mother):[mother,father].find(p=>p.id===proposerId);
+    if(!proposer)return {ok:false,msg:'只能由该关系的当事人提出。'};
     const plan={id:'private_child_'+(eng.uid++),rowId:id,familyId:c.family?.id||null,
       parentIds:[mother.id,father.id],parentNames:[mother.name,father.name],due:month(eng)+9,
-      status:'pending',exposed:false};
+      proposerId:proposer.id,proposerName:proposer.name,status:'pending',exposed:false,
+      mode:pressure?'pressure':'voluntary',support:pressure?pressurePrice:0};
+    if(pressure){
+      eng.state.money-=pressurePrice;
+      eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+pressurePrice;
+    }
     eng.state.secretFamilyRecords=[...records(eng),plan];
     eng.saveGame();
-    return {ok:true,msg:'已登记自愿的秘密子女计划，9 个月后结算。未通知配偶，也不会自动曝光。'};
+    return {ok:true,msg:pressure?'已扣除 ¥10,000 并登记秘密受压剧情计划，9 个月后结算。未公开，也不改变任何同意状态。':
+      `已记录由 ${proposer.name} 提出的自愿秘密子女计划，9 个月后结算。未通知配偶，也不会自动曝光。`};
   }
   const hasHiddenPending=(eng,id)=>Boolean(pending(eng,id)&&!pending(eng,id).exposed);
   const hasPrivate=(eng,id)=>records(eng).some(r=>r.rowId===id&&!r.exposed&&['pending','born'].includes(r.status));
   function cancelForRow(eng,id){
     for(const r of records(eng))if(r.rowId===id&&r.status==='pending')r.status='canceled';
   }
+  function cancelPressureForRow(eng,id){
+    const r=pending(eng,id);
+    if(!r||r.mode!=='pressure')return false;
+    r.status='canceled';
+    return true;
+  }
   function cancel(eng,id){
     const r=pending(eng,id);
     if(!enabled(eng)||!r||!getCase(eng,id))return {ok:false,msg:'目前没有可撤回的子女计划。'};
     r.status='canceled';
     eng.saveGame();
-    return {ok:true,msg:'已撤回未完成的子女计划，关系状态不变。'};
+    return {ok:true,msg:'已撤回未完成的子女计划，关系状态不变。'+(r.support?'已支付的游戏费用保留在私人账目。':'')};
   }
   function publish(eng,r,family){
     if(r.status!=='born'||!r.child||r.publicCounted)return;
@@ -79,9 +96,10 @@
     for(const r of records(eng)){
       if(r.status!=='pending'||r.due>month(eng))continue;
       const c=getCase(eng,r.rowId);
-      if((!r.exposed&&(!c||c.row.coerced||c.row.consent?.third!==true||c.row.consent?.lead!==true))||
-         r.parentIds.some(id=>[c?.owner,c?.row.person,eng.findCharacterTarget(id)?.char]
-           .some(person=>person?.id===id&&person.childPlanPreference===false))){
+      const refused=r.mode!=='pressure'&&((!r.exposed&&(c?.row.coerced||c?.row.consent?.third!==true||c?.row.consent?.lead!==true))||
+        r.parentIds.some(id=>[c?.owner,c?.row.person,eng.findCharacterTarget(id)?.char]
+          .some(person=>person?.id===id&&person.childPlanPreference===false)));
+      if((!r.exposed&&!c)||refused){
         r.status='canceled';changed++;continue;
       }
       const family=r.exposed?(eng.state.marriages||[]).find(m=>m.id===r.familyId):null;
@@ -101,7 +119,7 @@
     if(!c)return null;
     const items=records(eng).filter(r=>r.rowId===id&&r.status!=='canceled');
     if(c.row.state!=='hidden'&&!items.length)return null;
-    return {err:reason(eng,c),parents:getParents(c),items};
+    return {err:reason(eng,c),pressureReason:reason(eng,c,true),parents:getParents(c),items};
   }
   const forPerson=(eng,id)=>enabled(eng)?records(eng).filter(r=>r.parentIds?.includes(id)&&!r.exposed&&['pending','born'].includes(r.status)):[];
   const publicLinks=(eng,id)=>records(eng).filter(r=>r.exposed&&r.child&&r.status==='born'&&r.parentIds?.includes(id))
@@ -114,5 +132,5 @@
     settle(eng);
     return {ok:r.status==='born',msg:r.status==='born'?'测试计划已结算。':'计划当前不能完成。'};
   }
-  window.SecretFamily={begin,cancel,cancelForRow,hasPrivate,hasHiddenPending,expose,settle,view,forPerson,publicLinks,remaining,sandboxFinish};
+  window.SecretFamily={begin,cancel,cancelForRow,cancelPressureForRow,hasPrivate,hasHiddenPending,expose,settle,view,forPerson,publicLinks,remaining,sandboxFinish};
 })();

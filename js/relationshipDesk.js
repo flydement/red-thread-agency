@@ -150,11 +150,15 @@
       ${feedback?`<p class="county-plan" id="officeFeedback" role="status">${safe(feedback)}</p>`:''}
       ${childView?`<section class="relationship-controls" id="officePrivateChildren">
         <h3>${row.state==='hidden'?'秘密子女与自愿计划':'此前登记的子女计划'}</h3>
-        ${row.state==='hidden'?'<p class="item-desc">双方自愿才可登记。曝光前只显示在两位亲生父母的私密记录，不列入家庭公开子女。</p>':''}
+        ${row.state==='hidden'?'<p class="item-desc">自愿与受压剧情分开登记。曝光前仅计入两位亲生父母的秘密子女记录。</p>':''}
         ${childView.parents?`<p class="item-desc">母亲：${safe(childView.parents.mother.name)} · 父亲：${safe(childView.parents.father.name)}</p>`:''}
-        ${childView.items.map(r=>`<p class="county-plan">${r.status==='pending'?'计划进行中 · 还需 '+sf.remaining(eng,r)+' 个月':safe(r.child?.nickname||'子女')+(r.exposed?' · 普通子女':' · 秘密子女')}</p>`).join('')}
-        ${row.state==='hidden'?`<button type="button" class="btn-subtle" id="officePrivatePlan" ${childView.err?'disabled aria-describedby="officePrivatePlanReason"':''}>登记秘密子女计划（9 个月）</button>
-          ${childView.err?`<p class="item-desc" id="officePrivatePlanReason">${safe(childView.err)}</p>`:''}`:''}
+        ${childView.items.map(r=>`<p class="county-plan">${r.status==='pending'?'计划进行中 · 还需 '+sf.remaining(eng,r)+' 个月':safe(r.child?.nickname||'子女')+(r.exposed?' · 普通子女':' · 秘密子女')}${r.proposerName?' · 提出方：'+safe(r.proposerName):''}${r.support?' · 受压剧情 · 已付 ¥'+r.support.toLocaleString():''}</p>`).join('')}
+        ${row.state==='hidden'?`<div class="relationship-actions">
+          <button type="button" class="btn-subtle" id="officePrivatePlan" ${childView.err?'disabled aria-describedby="officePrivatePlanReason"':''}>由女方提出自愿计划（9 个月）</button>
+          <button type="button" class="btn-danger-subtle" id="officePressurePrivatePlan" ${childView.pressureReason?'disabled aria-describedby="officePressurePrivatePlanReason"':''}>付 ¥10,000 登记受压计划</button>
+        </div>
+          ${childView.err?`<p class="item-desc" id="officePrivatePlanReason">${safe(childView.err)}</p>`:''}
+          ${childView.pressureReason?`<p class="item-desc" id="officePressurePrivatePlanReason">${safe(childView.pressureReason)}</p>`:'<p class="item-desc">仅扣游戏资金，不改变任何当事人的同意状态。</p>'}`:''}
         ${childPending?'<button type="button" class="btn-subtle" id="officeCancelPrivatePlan">撤回计划</button>':''}
         ${childPending&&eng.canUseSandboxTools()?'<button type="button" class="btn-subtle" id="officeSandboxPrivateBirth">沙盒：立即结算</button>':''}
       </section>`:''}
@@ -208,9 +212,9 @@
       const el=document.getElementById(id);
       if(el&&[...el.options].some(o=>o.value===value))el.value=value;
     }
-    for(const [button,method] of [['officePrivatePlan','begin'],['officeCancelPrivatePlan','cancel'],['officeSandboxPrivateBirth','sandboxFinish']]){
+    for(const [button,method,settings] of [['officePrivatePlan','begin'],['officePressurePrivatePlan','begin',{pressure:true}],['officeCancelPrivatePlan','cancel'],['officeSandboxPrivateBirth','sandboxFinish']]){
       document.getElementById(button)?.addEventListener('click',()=>{
-        const result=sf[method](eng,id);
+        const result=sf[method](eng,id,settings);
         if(result.ok){this.renderAll();this.openRelationshipCase(id,result.msg,selection);}
         else this.toast(result.msg,'warn');
       });

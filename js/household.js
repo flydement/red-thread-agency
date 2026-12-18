@@ -896,11 +896,12 @@
       delete row.supportUntil;
       delete d.plan;
       const canceledPlan=family?.familyChildPlan?.kind==='pressure_birth'&&family.familyChildPlan.outsideId===row.id;
+      const canceledPrivate=window.SecretFamily.cancelPressureForRow(eng,row.id);
       if(canceledPlan)delete family.familyChildPlan;
       if(family)clearPressure(family);
       const privacy=row.state==='hidden'?'关系仍未公开，不通知原配。':family?'不会自动登记为开放关系。':'不自动改为正式交往。';
       return deskNote(eng,c,third.name+'已自主同意继续。过往记录及已付费用保留。'+
-        (canceledPlan?'旧的受压计划已停止。':'')+privacy);
+        (canceledPlan||canceledPrivate?'旧的受压计划已停止。':'')+privacy);
     }
     if(action==='exit'){
       const willing=deskWilling(c,third,rng,row.coerced?.81:.48,'deskExitPreference');
