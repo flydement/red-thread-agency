@@ -9,6 +9,29 @@
 (function () {
   const SAVE_KEY = 'red_thread_agency_save_v1';
 
+  function getNextSaveUid(save) {
+    let next = Number.isSafeInteger(save.nextUid) && save.nextUid >= 100 ? save.nextUid : 100;
+    const bumpId = value => {
+      if (typeof value !== 'string') return;
+      for (const id of value.split('|')) {
+        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl)_(\d+)$/.exec(id);
+        if (!match) continue;
+        const n = Number(match[1]);
+        if (Number.isSafeInteger(n) && n < Number.MAX_SAFE_INTEGER) next = Math.max(next, n + 1);
+      }
+    };
+    const pending = [save];
+    while (pending.length) {
+      const entry = pending.pop();
+      for (const [key, value] of Object.entries(entry)) {
+        bumpId(key);
+        if (value && typeof value === 'object') pending.push(value);
+        else bumpId(value);
+      }
+    }
+    return next;
+  }
+
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
   }
@@ -184,12 +207,24 @@
       return this.state;
     }
 
-    loadOrNew() {
+    loadOrNew({ raw: incoming, allowNew = true } = {}) {
       try {
-        const raw = localStorage.getItem(SAVE_KEY);
+        const raw = incoming === undefined ? localStorage.getItem(SAVE_KEY) : incoming;
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.members && parsed.reputation) {
+          const cfg = window.GAME_CONFIG;
+          const validCore = parsed && Array.isArray(parsed.members) && parsed.reputation &&
+            typeof parsed.reputation === 'object' && !Array.isArray(parsed.reputation) &&
+            ['year', 'month', 'dayOfMonth', 'day', 'money'].every(key => Number.isFinite(parsed[key])) &&
+            Number.isInteger(parsed.shopTier) && Boolean(cfg.SHOP_TIERS[parsed.shopTier - 1]) &&
+            Number.isInteger(parsed.period) && Boolean(cfg.PERIODS[parsed.period]);
+          if (validCore) {
+            parsed.currentScene = Object.hasOwn(cfg.SCENES, parsed.currentScene) ? parsed.currentScene : 'shop';
+            parsed.sceneCandidates = parsed.sceneCandidates || {};
+            parsed.staff = parsed.staff || [];
+            parsed.alliances = parsed.alliances || [];
+            parsed.reputation = Object.assign({ reliable: 20, success: 15, conscience: 40, discreet: 30, prestige: 10 }, parsed.reputation);
+
             if (!parsed.scenes) {
               parsed.scenes = {};
               Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
@@ -385,21 +420,22 @@
                 if (!Array.isArray(sp.exes)) sp.exes = [];
               });
             });
+            const nextUid = getNextSaveUid(parsed);
             this.state = parsed;
-            this.uid = Math.max(200, (parsed.members.length + parsed.marriages.length) * 10 + 150);
+            this.uid = nextUid;
             return { loaded: true, state: this.state };
           }
         }
       } catch (err) {
-        console.warn('存档读取回退为新开局:', err);
+        if (allowNew) console.warn('存档读取回退为新开局:', err);
       }
-      return { loaded: false, state: this.newGame() };
+      return { loaded: false, state: allowNew ? this.newGame() : this.state };
     }
 
     saveGame() {
       try {
         if (this.state) {
-          localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+          localStorage.setItem(SAVE_KEY, JSON.stringify({ ...this.state, nextUid: this.uid }));
         }
       } catch (e) {
         // 忽略隐私模式配额限制
@@ -2788,23 +2824,26 @@
     }
 
     exportSaveJSON() {
-      return JSON.stringify(this.state || {}, null, 2);
+      return JSON.stringify({ ...(this.state || {}), nextUid: this.uid }, null, 2);
     }
 
     importSaveJSON(rawJson) {
-      try {
-        const parsed = JSON.parse(rawJson);
-        if (!parsed || !Array.isArray(parsed.members) || !parsed.reputation) {
-          return { ok: false, msg: '存档格式不正确：缺少 members 或 reputation 字段' };
-        }
-        localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-        if (window.PortraitEngine && window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
-        this.loadOrNew();
-        this.emit('init', this.state);
-        return { ok: true, msg: '存档导入成功，已恢复进度！' };
-      } catch (err) {
-        return { ok: false, msg: 'JSON 解析失败：请确认粘贴的是完整存档内容' };
+      const previousState = this.state;
+      const previousUid = this.uid;
+      const restored = this.loadOrNew({ raw: String(rawJson ?? ''), allowNew: false });
+      if (!restored.loaded) {
+        return { ok: false, msg: '存档格式不正确或内容不完整，当前进度未改动。' };
       }
+      try {
+        localStorage.setItem(SAVE_KEY, this.exportSaveJSON());
+      } catch (err) {
+        this.state = previousState;
+        this.uid = previousUid;
+        return { ok: false, msg: '浏览器无法写入存档，当前进度未改动。' };
+      }
+      if (window.PortraitEngine && window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
+      this.emit('init', this.state);
+      return { ok: true, msg: '存档导入成功，已恢复进度！' };
     }
 
     // ====================== 核心：双向独立接受度判定引擎（第6.1节） ======================

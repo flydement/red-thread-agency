@@ -1206,12 +1206,33 @@
   const requestedPhotos = new Set();
   const missingPhotos = new Set();
   let photoRenderQueued = false;
+  let portraitRequestId = 0;
+  const pendingPortraits = new Map();
 
-  function refreshPortraitViews() {
-    const ui = window.GameUI;
-    if (!ui) return;
-    if (typeof ui.renderAll === 'function') ui.renderAll();
-    if (ui.activeEncounter) ui.openEncounter(ui.activeEncounter);
+  function rawPortraitSource(id, char) {
+    const fallback = String(char.gender || '').toUpperCase() === 'F'
+      ? TEMPLATE_FILES.f_gentle_nurse : TEMPLATE_FILES.m_honest_tech;
+    if (missingPhotos.has(id)) return LEGACY_INTL_FILES.has(id) ? `assets/portraits/${id}.jpg` : fallback;
+    return TEMPLATE_FILES[id] || fallback;
+  }
+
+  function refreshPendingPortraits() {
+    // Only replace img.src. Reopening a dialog would discard the current dialogue and keyboard focus.
+    const active = new Set();
+    for (const img of document.querySelectorAll('img[data-portrait-request]')) {
+      const requestId = img.dataset.portraitRequest;
+      const request = pendingPortraits.get(requestId);
+      if (!request) continue;
+      const { char, mood, isAvatar, key } = request;
+      if (missingPhotos.has(key) || processedTemplates[key]) {
+        img.src = buildCompositeDataURL(char, mood, isAvatar) || rawPortraitSource(key, char);
+        delete img.dataset.portraitRequest;
+      } else if (INTL_PHOTOS[key] || !isPreloaded) active.add(requestId);
+      else delete img.dataset.portraitRequest;
+    }
+    for (const id of pendingPortraits.keys()) {
+      if (!active.has(id)) pendingPortraits.delete(id);
+    }
   }
 
   function loadPhoto(key) {
@@ -1220,7 +1241,11 @@
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
-      processedTemplates[key] = analyzeAndKeyTemplate(img, key);
+      try {
+        processedTemplates[key] = analyzeAndKeyTemplate(img, key);
+      } catch (err) {
+        missingPhotos.add(key);
+      }
       queuePhotoRender();
     };
     img.onerror = () => {
@@ -1235,7 +1260,7 @@
     photoRenderQueued = true;
     requestAnimationFrame(() => {
       photoRenderQueued = false;
-      refreshPortraitViews();
+      refreshPendingPortraits();
     });
   }
 
@@ -1245,7 +1270,7 @@
     function settled() {
       if (--remaining === 0) {
         isPreloaded = true;
-        refreshPortraitViews();
+        refreshPendingPortraits();
       }
     }
     for (const [key, src] of entries) {
@@ -1272,13 +1297,16 @@
     const isAvatar = opts.mode === 'avatar';
     const look = resolveLook(char);
     const composited = buildCompositeDataURL(char, mood, isAvatar);
-    const isF = String(char.gender || '').toUpperCase() === 'F';
-    const fallback = isF ? TEMPLATE_FILES.f_gentle_nurse : TEMPLATE_FILES.m_honest_tech;
-    let rawSrc = TEMPLATE_FILES[look.templateId] || fallback;
-    if (missingPhotos.has(look.templateId)) {
-      rawSrc = LEGACY_INTL_FILES.has(look.templateId) ? `assets/portraits/${look.templateId}.jpg` : fallback;
+    const key = look.templateId;
+    const src = composited || rawPortraitSource(key, char);
+    let pending = '';
+    if (!composited && !missingPhotos.has(key) && (INTL_PHOTOS[key] || !isPreloaded)) {
+      const id = String(++portraitRequestId);
+      pendingPortraits.set(id, { key, char, mood, isAvatar });
+      pending = ` data-portrait-request="${id}"`;
+      // Drop records for off-screen output and callers that don't insert the markup.
+      queuePhotoRender();
     }
-    const src = composited || rawSrc;
 
     const effLookScore = (typeof char.lookScore === 'number' && !Number.isNaN(char.lookScore))
       ? char.lookScore
@@ -1290,7 +1318,7 @@
       ? 'width:100%;height:100%;object-fit:cover;object-position:center 14%;display:block;'
       : 'width:100%;height:100%;object-fit:cover;object-position:center top;display:block;') + glamFilter;
 
-    return `<img class="char-svg ${isAvatar ? 'char-svg-avatar' : 'char-svg-card'}" src="${src}" alt="${char.name || '人物'}立绘" style="${fitStyle}" draggable="false" />`;
+    return `<img class="char-svg ${isAvatar ? 'char-svg-avatar' : 'char-svg-card'}" src="${src}" alt="${char.name || '人物'}立绘" style="${fitStyle}" draggable="false"${pending} />`;
   }
 
   // 获取立绘头像图像对象（供 2D 街景人物头顶写实微缩头像徽章直接绘制）
@@ -1380,9 +1408,9 @@
     const reqPrefix = isF ? 'f_' : 'm_';
     const prevLook = char.look ? Object.assign({}, char.look) : {};
     const keepManual = Boolean(prevLook._manualLocked && !opts.ignoreManual);
-    if (keepManual && prevLook.templateId && TEMPLATE_FILES[prevLook.templateId] && prevLook.templateId.startsWith(reqPrefix) &&
+    if ((keepManual || (char.isForeign && !opts.ignoreManual)) && prevLook.templateId && TEMPLATE_FILES[prevLook.templateId] && prevLook.templateId.startsWith(reqPrefix) &&
       (char.isForeign ? getInternationalPool(char).includes(prevLook.templateId) : !INTL_PHOTOS[prevLook.templateId])) {
-      // 保留玩家通过形象改造卡手动选定的立绘，但仍随职业同步听诊器等配饰
+      // 保留角色的真人面孔和玩家手选的立绘；职业变动只同步配饰。
       const jobStr = String(char.job || '');
       if (jobStr.includes('医') || jobStr.includes('护士')) prevLook.acc = 'stethoscope';
       else if (prevLook.acc === 'stethoscope') delete prevLook.acc;
