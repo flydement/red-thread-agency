@@ -2,9 +2,9 @@
 
 (function(){
   const ui=window.GameUI;
-  const states={neighbor:'友邻往来',secret:'秘密关系 · 未曝光',exposed:'关系已公开'};
+  const states={neighbor:'友邻往来',secret:'秘密关系 · 未曝光',exposed:'关系已公开',ended:'已结案'};
   const colors={neighbor:'jade',secret:'gold',exposed:'red'};
-  const filters={all:'全部',neighbor:'往来中',secret:'未曝光',exposed:'已曝光'};
+  const filters={all:'全部',neighbor:'往来中',secret:'未曝光',exposed:'已曝光',ended:'已结案'};
   const safe=value=>ui.escapeAttr(value==null?'':value);
   const number=(value,fallback=0)=>Number.isFinite(Number(value))?Math.max(0,Math.floor(Number(value))):fallback;
   const label=p=>`${p.name}（${p.gender==='M'?'男':p.gender==='F'?'女':'性别未登记'}）`;
@@ -74,7 +74,36 @@
     heading.focus({preventScroll:true});
   }
 
-  function showRelationship(eng,threadId,restore,returnToId='',refreshList=()=>{},openBirth=false) {
+  function activityPanels(eng,thread,people,opened){
+    if(thread.status==='ended'||people.length!==2)return '';
+    const [a,b]=people;
+    const offers=thread.status==='neighbor'?(window.NeighborActivityCards?.list(eng,a.id,b.id)||[]):[];
+    const deep=window.NeighborAffairs.deepOptions?.(eng,thread.id);
+    const endFee=window.NeighborAffairs.endCost;
+    const panel=(name,title,body)=>`<details class="neighbor-extra-panel" data-neighbor-extra="${name}" ${opened.includes(name)?'open':''}>
+      <summary>${title}</summary><div class="neighbor-extra-body">${body}</div></details>`;
+    const groups=[['免费卡片',offers.filter(o=>!o.cost)],['付费卡片',offers.filter(o=>o.cost>0)]].filter(([,list])=>list.length);
+    return (groups.length?panel('cards','街坊活动卡',groups.map(([heading,list])=>`<h3>${heading}</h3><div class="neighbor-activity-grid">${list.map(o=>
+      `<button type="button" class="btn-subtle neighbor-activity-card" data-neighbor-card="${safe(o.id)}" ${o.available?'':'disabled'}>
+        <strong>${safe(o.label)}</strong><small>${o.cost?'¥'+number(o.cost).toLocaleString('zh-CN'):'免费'} · 好感 +${number(o.actualGain??o.gain)} · 间隔 ${number(o.cooldownDays)} 天</small>
+        <span>${safe(o.description||'')}</span>${o.reason?`<small>${safe(o.reason)}</small>`:''}</button>`).join('')}</div>`).join('')):'')+
+      (deep?panel('deep','深入交流',`<p class="item-desc">双方自行确认后，剧情淡出。怀孕选项须两人都勾选，才进入 ${number(deep.pregnancyChance*100)}% 的游戏判定；两人都不勾选也可以继续。</p>
+        ${deep.reason?`<p class="item-desc" id="neighborDeepReason">${safe(deep.reason)}</p>`:''}
+        <fieldset><legend>双方是否同意深入交流</legend>${people.map(p=>`<label class="neighbor-opt"><input type="checkbox" data-neighbor-deep-consent value="${safe(p.id)}" ${deep.reason?'disabled':''}>${safe(p.name)}本人同意</label>`).join('')}</fieldset>
+        <fieldset><legend>是否共同接受怀孕概率</legend>
+          ${deep.pregnancyReason?`<p class="item-desc">${safe(deep.pregnancyReason)}</p>`:''}
+          ${people.map(p=>`<label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" ${deep.reason||deep.pregnancyReason?'disabled':''}>${safe(p.name)}接受本次怀孕的可能</label>`).join('')}</fieldset>
+        <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>确认深入交流</button>`):'')+
+      (typeof endFee==='number'&&['secret','exposed'].includes(thread.status)?panel('end','结束往来',`<p class="item-desc">任何一方都可以免费结束。也可以选择付费调解结案；两种方式都保留历史，不改变原家庭。</p>
+        <label>以谁的身份结案<select id="neighborEndActor"><option value="">请选择本人身份</option>${people.map(p=>`<option value="${safe(p.id)}">${safe(p.name)}</option>`).join('')}</select></label>
+        <div class="relationship-actions">
+          <button type="button" class="btn-subtle" data-neighbor-end="free" disabled>免费结束</button>
+          <button type="button" class="btn-subtle" data-neighbor-end="paid" disabled>调解结案 · ¥${number(endFee).toLocaleString('zh-CN')}</button>
+        </div>
+        ${eng.state.money<endFee?`<p class="item-desc">余额不足，仍可免费结束。</p>`:''}`):'');
+  }
+
+  function showRelationship(eng,threadId,restore,returnToId='',refreshList=()=>{},openBirth=false,opened=[],feedback='') {
     const data=window.NeighborAffairs.snapshot(eng);
     const thread=data.enabled&&data.threads.find(row=>row.id===threadId);
     if(!thread){ui.toast('这段友邻关系已更新。','warn');restore();return;}
@@ -82,7 +111,7 @@
     const affection=Math.min(100,number(thread.affection)),threshold=number(data.threshold,70);
     const help=thread.status==='neighbor'?affection>=threshold?'已达到协商门槛，双方仍可拒绝。':'达到 '+threshold+' 好感后，才可询问双方意愿。':
       thread.status==='secret'?'仅友邻台账可见，尚未在婚后面板公开。'+(thread.kept?'已选择保密，仍可能被发现。':'仍可能被发现。'):
-      thread.status==='exposed'?'双方的友邻关系已公开。':'仅展示台账中的记录。';
+      thread.status==='exposed'?'双方的友邻关系已公开。':thread.status==='ended'?'往来已结束，只保留历史记录。':'仅展示台账中的记录。';
     const history=Array.isArray(thread.history)?thread.history.filter(row=>typeof row?.text==='string'&&row.text.trim()).slice(0,12):[];
     const idx='Detail';
     clearDetail?.();
@@ -95,10 +124,11 @@
         <div class="county-plan"><strong>最近记录</strong>${history.length?
           `<ol class="relationship-notes item-desc" id="neighborRelationshipHistory">${history.map(row=>`<li>${Number.isInteger(row.day)&&row.day>=0?'第 '+row.day+' 天 · ':''}${safe(row.text)}</li>`).join('')}</ol>`:
           `<p class="item-desc">${safe(thread.note||'暂时没有新的来往记录。')}</p>`}</div>
-        <div class="relationship-controls" aria-label="友邻操作">
+        ${thread.status==='ended'?birthPanel(eng,thread,idx,openBirth):`<div class="relationship-controls" aria-label="友邻操作">
           ${actionsContent(thread,threshold,idx)}
           ${birthPanel(eng,thread,idx,openBirth)}
-        </div>
+        </div>${activityPanels(eng,thread,people,opened)}`}
+        <p class="item-desc" role="status" id="neighborActivityFeedback" tabindex="-1" ${feedback?'':'hidden'}>${safe(feedback)}</p>
         <button type="button" class="btn-primary" id="neighborRelationshipBack">返回友邻台账</button>
       </section>`);
     const sheet=document.getElementById('modalSheet');
@@ -108,7 +138,7 @@
     sheet.querySelectorAll('[data-neighbor-profile]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const id=btn.dataset.neighborProfile;
-        showProfile(id,()=>showRelationship(eng,threadId,restore,id,refreshList,openBirth),'返回友邻关系');
+        showProfile(id,()=>showRelationship(eng,threadId,restore,id,refreshList,openBirth,opened,feedback),'返回友邻关系');
       });
     });
     sheet.querySelectorAll('[data-neighbor-affair-act]').forEach(btn=>{
@@ -123,6 +153,37 @@
         showRelationship(eng,threadId,restore,'',refreshList,showBirth||openBirth);
       });
     });
+    const performExtra=(action)=>{
+      const activePanels=[...sheet.querySelectorAll('details[data-neighbor-extra][open]')].map(d=>d.dataset.neighborExtra);
+      const result=action();
+      const msg=result?.msg||'操作未完成，请检查当前关系。';
+      selection(eng).feedback=msg;
+      refreshList();
+      showRelationship(eng,threadId,restore,'',refreshList,openBirth,activePanels,msg);
+      sheet.querySelector('#neighborActivityFeedback')?.focus();
+    };
+    sheet.querySelectorAll('[data-neighbor-card]').forEach(btn=>btn.addEventListener('click',()=>performExtra(()=>
+      window.NeighborActivityCards.act(eng,people[0].id,people[1].id,btn.dataset.neighborCard))));
+    const deepConfirm=sheet.querySelector('#neighborDeepConfirm');
+    const consents=[...sheet.querySelectorAll('[data-neighbor-deep-consent]')];
+    const pregnancy=[...sheet.querySelectorAll('[data-neighbor-pregnancy-consent]')];
+    const picked=options=>options.filter(input=>input.checked&&!input.disabled).map(input=>input.value);
+    for(const input of [...consents,...pregnancy])input.addEventListener('change',()=>{
+      const count=picked(pregnancy).length;
+      deepConfirm.disabled=picked(consents).length!==2||count===1;
+    });
+    deepConfirm?.addEventListener('click',()=>performExtra(()=>{
+      const pregnancyConsentIds=picked(pregnancy);
+      return window.NeighborAffairs.deepInteract(eng,threadId,
+        {consentIds:picked(consents),...(pregnancyConsentIds.length?{pregnancyConsentIds}:{})});
+    }));
+    const endActor=sheet.querySelector('#neighborEndActor');
+    const endings=[...sheet.querySelectorAll('[data-neighbor-end]')];
+    endActor?.addEventListener('change',()=>endings.forEach(btn=>{
+      btn.disabled=!endActor.value||btn.dataset.neighborEnd==='paid'&&eng.state.money<window.NeighborAffairs.endCost;
+    }));
+    endings.forEach(btn=>btn.addEventListener('click',()=>performExtra(()=>window.NeighborAffairs.end(eng,threadId,endActor.value,
+      {paid:btn.dataset.neighborEnd==='paid'}))));
     if(returnToId)[...sheet.querySelectorAll('[data-neighbor-profile]')].find(btn=>btn.dataset.neighborProfile===returnToId)?.focus({preventScroll:true});
   }
 
@@ -136,6 +197,8 @@
     const activeLine=active?(active.status==='born'||active.status==='completed'?'子女已出生':active.status==='canceled'?'原计划已结束':
       `${mother?.name||active.motherName||'登记当事人'} · 怀孕中 · 距预产期 ${number(active.remaining)} 天`):'';
     const priorBirth=latest?.status==='born'&&latest.child?.nickname?'已出生：'+latest.child.nickname:'';
+    if(thread.status==='ended')return activeLine||priorBirth?`<p class="county-plan">子女档案 · ${safe(activeLine||priorBirth)}（关系已结案，原记录保留）</p>`:'';
+
     return `<details class="family-child-controls county-plan neighbor-affair-birth" data-neighbor-affair-birth="${safe(thread.id)}"${open?' open':''}>
       <summary>子女计划${activeLine||priorBirth?' · '+safe(activeLine||priorBirth):''}</summary>
       ${mother&&father?`<p class="item-desc">母亲：${safe(mother.name)} · 父亲：${safe(father.name)}</p>`:''}
@@ -160,6 +223,7 @@
   }
 
   function actionsContent(thread,threshold,index) {
+    if(thread.status==='ended')return '';
     const touched=thread.status==='neighbor',affection=Math.min(100,number(thread.affection));
     const startWhy='neighborStartWhy'+index;
     const married=knownPeople(thread.people).filter(p=>p.originalMarried??p.married!==false);
@@ -201,7 +265,7 @@
       <div class="ledger-neighbor-head"><h2 class="section-heading">友邻 <span class="relationship-tab-count" id="neighborAffairThreadCount">${threads.length}</span></h2>
         ${data?.enabled&&canArrange?`<button type="button" class="btn-subtle btn-xs ledger-mobile-shortcut" id="neighborAffairArrangeJump" aria-controls="neighborAffairCompose">安排往来 ↓</button>`:''}</div>
       ${data?.enabled?`<p class="item-desc">在不同家庭的已婚成年人之间安排来往。好感度达到 ${threshold} 可单独询问双方意愿；秘密关系可能被发现。</p>
-      <div class="relationship-actions neighbor-affair-filters" role="group" aria-label="按友邻状态筛选" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
+      <div class="relationship-actions neighbor-affair-filters" role="group" aria-label="按友邻状态筛选" style="display:grid;grid-template-columns:repeat(${Object.keys(filters).length},minmax(0,1fr));gap:4px">
         ${Object.entries(filters).map(([key,title])=>`<button type="button" class="${key===currentFilter?'btn-primary':'btn-subtle'} btn-xs"
           data-neighbor-filter="${key}" aria-pressed="${key===currentFilter}" style="min-width:0;min-height:38px;padding-inline:2px;white-space:normal;overflow-wrap:anywhere">${title} ${counts[key]||0}</button>`).join('')}
       </div>

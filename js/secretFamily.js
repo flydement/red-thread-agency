@@ -210,13 +210,16 @@
     const intent=Number.isFinite(person.willingness)?person.willingness:60;
     return Math.random()<Math.max(.10,Math.min(.92,.48+(intent-60)*.006));
   }
-  function beginNeighbor(eng,entry,people,proposerId,{paid=false}={}){
+  function registerNeighbor(eng,entry,people,proposerId,{paid=false,confirmedIds=null}={}){
     const opts=neighborBirthOptions(eng,entry,people),{mother,father}=opts;
     const issue=paid?opts.paidReason:opts.voluntaryReason;
     if(issue)return {ok:false,msg:issue};
     const proposer=[mother,father].find(p=>p.id===proposerId);
     if(!proposer)return {ok:false,msg:'只能由两位友邻当事人之一提出。'};
-    if(!paid){
+    const explicit=Array.isArray(confirmedIds)&&confirmedIds.length===2&&
+      new Set(confirmedIds).size===2&&[mother.id,father.id].every(id=>confirmedIds.includes(id));
+    if(confirmedIds!==null&&!explicit)return {ok:false,msg:'怀孕计划需要两位当事人分别确认。'};
+    if(!paid&&!explicit){
       const declined=[mother,father].filter(p=>!neighborWilling(p)).map(personLabel);
       if(declined.length)return {ok:false,msg:`${declined.join('、')}暂未同意，未登记计划，也未扣费。`};
     }
@@ -230,9 +233,17 @@
       eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+pressurePrice;
     }
     eng.state.secretFamilyRecords=[...records(eng),r];
-    eng.saveGame();
+    if(!explicit)eng.saveGame();
     return {ok:true,plan:r,msg:(paid?'已支付 ¥10,000 登记受压怀孕计划，不改写本人意愿。':'两位当事人均已同意，已登记友邻怀孕计划。')+
       '预产期为 270 天后；关系曝光或离婚不会改期。'};
+  }
+  function beginNeighbor(eng,entry,people,proposerId,{paid=false}={}){
+    return registerNeighbor(eng,entry,people,proposerId,{paid});
+  }
+  // Exact, separate pregnancy confirmations from the current scene. The caller
+  // saves this together with the completed scene, never as a partial action.
+  function beginConsensualNeighbor(eng,entry,people,confirmedIds){
+    return registerNeighbor(eng,entry,people,entry?.participantIds?.[0],{confirmedIds:confirmedIds??[]});
   }
   function syncNeighborParents(eng,r){
     for(const id of r.parentIds){
@@ -292,5 +303,5 @@
     if(changed)eng.saveGame();
     return changed;
   }
-  window.SecretFamily={begin,cancel,cancelForRow,cancelPressureForRow,hasPrivate,hasHiddenPending,expose,settle,view,forPerson,publicLinks,remaining,sandboxFinish,neighborBirthOptions,beginNeighbor,exposeNeighbor,settleNeighbors};
+  window.SecretFamily={begin,cancel,cancelForRow,cancelPressureForRow,hasPrivate,hasHiddenPending,expose,settle,view,forPerson,publicLinks,remaining,sandboxFinish,neighborBirthOptions,beginNeighbor,beginConsensualNeighbor,exposeNeighbor,settleNeighbors};
 })();

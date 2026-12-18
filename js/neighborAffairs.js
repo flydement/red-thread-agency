@@ -1,7 +1,7 @@
 'use strict';
 
 (function(){
-  const threshold=70, MAX_THREADS=80, MAX_HISTORY=18;
+  const threshold=70, MAX_THREADS=80, MAX_HISTORY=18, endCost=500, pregnancyChance=.35;
   const tones=Object.freeze({
     chat:Object.freeze({label:'邻里闲聊',gain:8,cost:0}),
     help:Object.freeze({label:'街坊互助',gain:12,cost:0}),
@@ -58,12 +58,14 @@
   }
   function interact(eng,actorId,targetId,kind='chat'){
     if(!enabled(eng))return result(false,'请先开启成年关系剧情。');
-    if(!Object.hasOwn(tones,kind))return result(false,'请选择一种友邻交流。');
+    const option=Object.hasOwn(tones,kind)?tones[kind]:window.NeighborActivityCards?.option(eng,actorId,targetId,kind);
+    if(!option)return result(false,'请选择一种友邻交流。');
+    if(option.reason)return result(false,option.reason);
     const index=eligible(eng), a=index.get(actorId),b=index.get(targetId),restriction=pairReason(eng,a,b);
     if(restriction)return result(false,restriction);
-    const option=tones[kind];
     let entry=affinityPair(eng,actorId,targetId);
     if(entry?.status==='neighbor'&&(!originalMarriage(eng,entry,0)||!originalMarriage(eng,entry,1)))entry=null;
+    if(entry?.status==='ended')return result(false,'这段关系已结案，不能继续安排往来。');
     if(entry&&entry.status!=='neighbor')return result(false,'这段关系已进入婚外剧情，请到对应关系卡处理。');
     if(entry?.affection>=100)return result(false,'好感已达到上限，不需要再付费。');
     if(!entry&&rows(eng).filter(usableEntry).length>=MAX_THREADS)return result(false,'友邻台账已满，暂不能增加新联络。');
@@ -78,6 +80,7 @@
     if(option.cost){eng.state.money-=option.cost;eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+option.cost;}
     const gain=Math.min(100-(entry.affection||30),option.gain);
     entry.affection=(entry.affection||30)+gain;
+    option.commit?.(entry);
     return saveNote(eng,entry,`${option.label}：${a.person.name}与${b.person.name}的好感 +${gain}（${entry.affection}/100）。`,{id:entry.id});
   }
   function willingness(person,key,base,rng){
@@ -183,9 +186,90 @@
     if(!enabled(eng)||!eng.canUseSandboxTools())return result(false,'仅可在开启成年剧情的沙盒中触发测试曝光。');
     return expose(eng,find(eng,id));
   }
+  function currentParticipants(eng,entry){
+    const index=eligible(eng);
+    return entry.participantIds.map(id=>{
+      const current=index.get(id);
+      if(current)return current;
+      const target=eng.findCharacterTarget(id),person=target?.char;
+      return target?.isMarried&&eng.isMarriageArchived(target.marriage)?{person:null,marriage:null}:
+        {person:person?.id===id?person:null,marriage:null};
+    });
+  }
+  function deepContext(eng,entry){
+    if(!usableEntry(entry)||entry.status!=='secret')return null;
+    const live=currentParticipants(eng,entry),people=live.map(x=>x.person);
+    const unavailable=p=>!adult(p)||p.dead||p.deceased||p.arrested||
+      ['dead','deceased','arrested','archived','ordained'].includes(p.status)||
+      window.MonasticLife?.isUnavailable(eng,p.id);
+    let reason='';
+    if(!enabled(eng))reason='请先开启成年关系剧情。';
+    else if(people.some(unavailable))reason='两位当事人必须是当前可参与的成年人。';
+    else if(window.FamilyLife.related(eng,...entry.participantIds))reason='这两位有亲缘限制，不能进行本次交流。';
+    else if(people.some(p=>p.countyHouseholdPressure)||live.some(x=>x.marriage?.forced))
+      reason='当前存在受压关系，不能确认双方自愿。';
+    else if(people.some(p=>p.neighborDeepPreference===false||p.privateCompanionIntimacyPreference===false||
+      p.neighborAffairPreference===false))reason='有当事人明确不愿继续，不能进行本次交流。';
+    return {live,people,reason,pregnancyReason:reason||window.SecretFamily.neighborBirthOptions(eng,entry,live).voluntaryReason};
+  }
+  function deepOptions(eng,id){
+    const ctx=deepContext(eng,find(eng,id));
+    return ctx&&{reason:ctx.reason,pregnancyReason:ctx.pregnancyReason,
+      people:ctx.live.map(x=>x.person&&publicPerson(x.person,x.marriage,x.spouse)).filter(Boolean),
+      fee:endCost,pregnancyChance};
+  }
+  function exactPair(ids,entry){
+    return Array.isArray(ids)&&ids.length===2&&new Set(ids).size===2&&entry.participantIds.every(id=>ids.includes(id));
+  }
+  function deepInteract(eng,id,{consentIds,pregnancyConsentIds,rng=Math.random}={}){
+    const entry=find(eng,id),ctx=deepContext(eng,entry);
+    if(!ctx||ctx.reason)return result(false,ctx?.reason||'只有未曝光的有效友邻关系可以进行深入交流。');
+    if(!exactPair(consentIds,entry))return result(false,'请由两位当事人分别确认本次交流；任何一位都可取消。');
+    const requested=pregnancyConsentIds!==undefined;
+    if(requested&&!exactPair(pregnancyConsentIds,entry))return result(false,'如要尝试怀孕，须由两位当事人另外分别同意。');
+    if(requested&&ctx.pregnancyReason)return result(false,ctx.pregnancyReason);
+    const roll=requested?Number(rng()):1;
+    let dueDay;
+    if(requested&&Number.isFinite(roll)&&roll>=0&&roll<pregnancyChance){
+      const birth=window.SecretFamily.beginConsensualNeighbor(eng,entry,ctx.live,pregnancyConsentIds);
+      if(!birth.ok)return birth;
+      dueDay=birth.plan.dueDay;
+    }
+    // The scene fades out. Only the two participants' own private history and
+    // this ledger change; no spouse votes or blame flags are inferred.
+    window.PrivateHistory?.record(eng,{male:ctx.people[0],female:ctx.people[1]});
+    entry.deepCount=(Number(entry.deepCount)||0)+1;
+    const msg='双方分别确认，深入交流以淡出方式结束。'+(dueDay?
+      '独立确认的怀孕意愿已生效，预产期为 270 天后。':requested?'本次未触发怀孕。':'本次未尝试怀孕。');
+    return saveNote(eng,entry,msg,{pregnancyPlanned:Boolean(dueDay),...(dueDay?{dueDay}:{})});
+  }
+  function end(eng,id,personId,{paid=false}={}){
+    const entry=find(eng,id);
+    if(!usableEntry(entry)||!['secret','exposed'].includes(entry.status)||!entry.participantIds.includes(personId))
+      return result(false,'只有这段关系的当事人可以结束当前关系。');
+    const cost=paid===true?endCost:0;
+    const available=Number(eng.state.money)||0;
+    if(cost&&available<cost)return result(false,`调解结案需要 ¥${cost}，当前 ¥${available}，仍可免费结束关系。`);
+    if(cost){
+      eng.state.money-=cost;
+      eng.state.stats ||= {};
+      eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+cost;
+    }
+    entry.wasExposed=entry.status==='exposed';
+    entry.status='ended';
+    entry.endedBy=personId;
+    entry.endedDay=eng.state.day;
+    const msg=cost?`已支付 ¥${cost} 办理调解结案，关系结束。`:'当事人已免费结束关系。';
+    return saveNote(eng,entry,msg+'旧记录和已登记的怀孕计划保留，不会改变现有婚姻。',{cost});
+  }
   function birthOptions(eng,id){
     const entry=find(eng,id);
-    if(!enabled(eng)||!usableEntry(entry)||!['secret','exposed'].includes(entry.status))return null;
+    if(!enabled(eng)||!usableEntry(entry)||!['secret','exposed','ended'].includes(entry.status))return null;
+    if(entry.status==='ended'){
+      const closed={...entry,status:entry.wasExposed?'exposed':'secret'};
+      const opts=window.SecretFamily.neighborBirthOptions(eng,closed,livePeople(eng,entry));
+      return {...opts,voluntaryReason:'关系已结束，不能发起新计划。',paidReason:'关系已结束，不能发起新计划。'};
+    }
     return window.SecretFamily.neighborBirthOptions(eng,entry,livePeople(eng,entry));
   }
   function planBirth(eng,id,personId,opts={}){
@@ -200,7 +284,9 @@
     return {enabled:true,threshold,people:[...index.values()].map(x=>publicPerson(x.person,x.marriage,x.spouse)),
       threads:rows(eng).filter(usableEntry).map(entry=>({
         id:entry.id,status:entry.status,affection:entry.affection,note:entry.note,history:history(entry).map(row=>({...row})),kept:entry.keepSecret===true,
-        nextReviewDay:entry.nextReviewDay||null,
+        nextReviewDay:entry.status==='ended'?null:entry.nextReviewDay||null,
+        endedBy:entry.endedBy||null,endedDay:entry.endedDay||null,wasExposed:entry.wasExposed===true,
+        deepCount:Number(entry.deepCount)||0,
         startReason:entry.status==='neighbor'?startReason(eng,entry,index):'',
         people:livePeople(eng,entry,index).map((x,i)=>({
           ...publicPerson(x.person,x.marriage,x.spouse),originalMarried:Boolean(originalMarriage(eng,entry,i)),
@@ -209,5 +295,5 @@
       }))};
   }
   const count=eng=>enabled(eng)?rows(eng).filter(usableEntry).length:null;
-  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,weekly,sandboxReveal};
+  window.NeighborAffairs={count,snapshot,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
 })();
