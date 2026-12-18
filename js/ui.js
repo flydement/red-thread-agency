@@ -1972,7 +1972,7 @@
       document.getElementById('outsideInviteForce').addEventListener('click',()=>submit(true));
     },
 
-    openOutsideCase(mid,id,childFeedback='') {
+    openOutsideCase(mid,id,childFeedback='',selectedActivity='outing') {
       const e=window.GameEngine,h=window.HouseholdRelations,m=e.state.marriages.find(p=>p.id===mid);
       const row=h.getVisible(e,m).find(x=>x.id===id);
       if(!row){this.toast('这件家庭事项已结束，或尚未公开。','warn');return;}
@@ -2010,11 +2010,12 @@
             <h3>三人活动</h3>
             <p class="item-desc">每户每 7 天可安排一次，需 1 次谈话机会。</p>
             ${row.lastFamilyActivity?`<p class="item-desc">上次：${this.escapeAttr(row.lastFamilyActivity.label)} · ${this.escapeAttr(row.lastFamilyActivity.date)}</p>`:''}
-            ${Object.entries(h.familyActivities).map(([key,a])=>{
-              const reason=h.familyActivityReason(e,m,row,key);
-              return `<div><button type="button" class="choice-option" data-family-activity="${key}" ${reason?'disabled':''}>${a.label}${a.cost?' · ¥'+a.cost:''}</button>
-                ${reason?`<small class="item-desc">${this.escapeAttr(reason)}</small>`:''}</div>`;
-            }).join('')}
+            <label class="family-activity-picker" for="familyActivityChoice">选择活动
+              <select id="familyActivityChoice">${Object.entries(h.familyActivities).map(([key,a])=>`<option value="${key}" ${key===selectedActivity?'selected':''}>${a.label}${a.cost?' · ¥'+a.cost:' · 免费'}</option>`).join('')}</select>
+            </label>
+            <p class="item-desc" id="familyActivityPreview" role="status"></p>
+            <p class="item-desc" id="familyActivityReason" role="status"></p>
+            <button type="button" class="choice-option" id="familyActivitySend" aria-describedby="familyActivityPreview familyActivityReason">安排这项三人活动</button>
           </section>`:''}
           <button type="button" class="choice-option" data-outside-act="end">结束第三方关系，保留夫妻关系</button>
           <button type="button" class="choice-option is-danger-choice" data-outside-act="divorce">尊重分开决定，办理离婚</button>
@@ -2029,11 +2030,26 @@
         if(r.ok){this.renderAll();this.openOutsideCase(mid,id,r.msg);}
         else this.toast(r.msg,'warn');
       }));
-      document.querySelectorAll('[data-family-activity]').forEach(btn=>btn.addEventListener('click',()=>{
-        const r=h.runFamilyActivity(e,mid,id,btn.dataset.familyActivity);
-        this.toast(r.msg,r.ok?'jade':'warn');
-        if(r.ok){this.renderAll();this.openOutsideCase(mid,id);}
-      }));
+      const activitySelect=document.getElementById('familyActivityChoice');
+      if(activitySelect){
+        const btn=document.getElementById('familyActivitySend');
+        const updateActivity=()=>{
+          const key=activitySelect.value,a=h.familyActivities[key];
+          if(!a)return;
+          const reason=h.familyActivityReason(e,m,row,key);
+          btn.disabled=Boolean(reason);
+          document.getElementById('familyActivityPreview').textContent=`${a.cost?'支出 ¥'+a.cost:'免费'} · 满意度 +${a.satisfaction} · 三人信任各 +${a.trust}（上限 100）`;
+          document.getElementById('familyActivityReason').textContent=reason;
+        };
+        activitySelect.addEventListener('change',updateActivity);
+        btn.addEventListener('click',()=>{
+          const key=activitySelect.value,r=h.runFamilyActivity(e,mid,id,key);
+          this.toast(r.msg,r.ok?'jade':'warn');
+          if(r.ok){this.renderAll();this.openOutsideCase(mid,id,'',key);document.getElementById('familyActivityChoice')?.focus();}
+          else updateActivity();
+        });
+        updateActivity();
+      }
       document.querySelectorAll('[data-outside-act]').forEach(btn=>btn.addEventListener('click',()=>{
         const r=h.resolve(e,mid,id,btn.dataset.outsideAct);
         this.toast(r.msg,r.ok?'jade':'warn');
@@ -3493,6 +3509,26 @@
 
     },
 
+    currentProfileRelationships(id) {
+      const eng=window.GameEngine,s=eng.state,found=[],seen=new Set();
+      const add=(records,kind,extra)=>{
+        for(const rec of records||[]){
+          if(!rec||!rec.id||(kind==='marriage'&&eng.isMarriageArchived(rec)))continue;
+          const role=rec.male?.id===id?'female':rec.female?.id===id?'male':null;
+          const person=role&&rec[role];
+          if(!person?.id||person.id===id||seen.has(person.id))continue;
+          seen.add(person.id);
+          const label=kind==='marriage'?'现任配偶 · 夫妻':kind==='dating'?
+            (person.gender==='M'?'现任男朋友':person.gender==='F'?'现任女朋友':'现任伴侣')+' · 交往中':'朋友';
+          found.push({person,label,kind,openOpts:{role,...extra(rec.id)}});
+        }
+      };
+      add(s.marriages,'marriage',marriageId=>({isMarried:true,marriageId}));
+      add(s.dating,'dating',datingId=>({isDating:true,datingId}));
+      add(s.friends,'friend',friendId=>({isFriend:true,friendId}));
+      return found;
+    },
+
     openCharacterProfileModal(charOrId, opts = {}) {
       const s = window.GameEngine.state;
       const cfg = window.GAME_CONFIG;
@@ -3503,6 +3539,7 @@
         this.toast('未找到该人物资料', 'warn');
         return;
       }
+      const currentRelationships=this.currentProfileRelationships(ch.id);
       const isRegisteredMember = s.members.some(m => m.id === ch.id);
       const isMarried = Boolean(opts.isMarried);
       const isDating = Boolean(opts.isDating);
@@ -3638,6 +3675,16 @@
             </div>
           </div>
         </div>
+
+        <section id="profileCurrentRelationships" class="profile-current-relations" aria-labelledby="profileCurrentTitle">
+          <h3 id="profileCurrentTitle">当前关系${currentRelationships.length?' · '+currentRelationships.length+' 人':''}</h3>
+          ${currentRelationships.length?`<ul>${currentRelationships.map(({person,label,kind})=>`<li>
+            <button type="button" class="relationship-person relationship-profile-link" data-current-profile="${this.escapeAttr(person.id)}"
+              data-current-kind="${kind}" aria-label="查看${this.escapeAttr(person.name)}的个人资料">
+              <span class="avatar-thumb">${portrait.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
+              <span class="relationship-identity"><strong>${this.escapeAttr(person.name)}</strong><span class="item-desc">${label}</span></span>
+            </button></li>`).join('')}</ul>`:'<p class="item-desc">暂无配偶、交往对象或已登记的朋友。</p>'}
+        </section>
 
         ${canStyle ? `
           <details class="portrait-clothes" id="portraitCloset">
@@ -3892,6 +3939,17 @@
       const closeBtn = document.getElementById('btnCloseProfile');
       if (closeBtn) closeBtn.addEventListener('click', () => opts.onProfileBack ? opts.onProfileBack() : this.closeModal());
       if(opts.onProfileBack)document.querySelector('.profile-modal-head h2')?.focus({preventScroll:true});
+      document.querySelectorAll('#profileCurrentRelationships [data-current-profile]').forEach(btn=>btn.addEventListener('click',()=>{
+        const id=btn.dataset.currentProfile;
+        const current=this.currentProfileRelationships(ch.id).find(r=>r.person.id===id);
+        if(!current){this.toast('这段关系已更新。','warn');return;}
+        this.openCharacterProfileModal(current.person,{...current.openOpts,profileBackLabel:'返回 '+this.escapeAttr(ch.name)+' 的资料',
+          onProfileBack:()=>{
+            this.openCharacterProfileModal(ch,opts);
+            [...document.querySelectorAll('#profileCurrentRelationships [data-current-profile]')].find(x=>x.dataset.currentProfile===id)?.focus();
+          }
+        });
+      }));
       const jumpAttributes=()=>document.getElementById('profileAttributeEditor')?.focus();
       document.getElementById('profileJumpAttributes')?.addEventListener('click',jumpAttributes);
       if(opts.keepAttributeEditor)jumpAttributes();

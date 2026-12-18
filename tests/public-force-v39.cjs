@@ -36,7 +36,7 @@ const assert=require('node:assert/strict');
    await p.reload();
    await p.locator('[data-tab="marriages"]').click();
    await p.locator('.outside-avatar').click();
-   assert.equal(await p.locator('[data-family-activity]').count(),0);
+   assert.equal(await p.locator('#familyActivityChoice').count(),0);
    assert.equal(await p.locator('[data-outside-child]').count(),0);
    assert.deepEqual(errors,[]);
    console.log('PASS',width,'voluntary refusal, one-click public forced invitation, fee, separate consent, reload and no family activity');

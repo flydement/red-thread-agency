@@ -27,9 +27,15 @@ const assert=require('node:assert/strict');
    assert.match(await p.locator('#modalSheet .county-plan').first().innerText(),/是阿琴的第三者/);
    assert.equal(await care.isEnabled(),true);
    const before=await p.evaluate(({m})=>{const e=GameEngine,rec=e.state.marriages.find(x=>x.id===m);return [e.state.money,e.state.talkPoints,rec.satisfaction];},f);
-   await p.locator('[data-family-activity="outing"]').click();
+   assert.equal(await p.locator('#familyActivityChoice option').count(),8);
+   await p.locator('#familyActivityChoice').selectOption('cooking');
+   assert.match(await p.locator('#familyActivityPreview').innerText(),/¥60.*满意度 \+5.*信任各 \+5/);
+   await p.locator('#familyActivityChoice').selectOption('outing');
+   await p.locator('#familyActivitySend').click();
    assert.match(await p.locator('#modalSheet').innerText(),/上次：三人行 · 一起出游/);
-   assert.equal(await p.locator('[data-family-activity="talk"]').isDisabled(),true);
+   await p.locator('#familyActivityChoice').selectOption('talk');
+   assert.equal(await p.locator('#familyActivitySend').isDisabled(),true);
+   assert.match(await p.locator('#familyActivityReason').innerText(),/7 天/);
    const after=await p.evaluate(({m})=>{const e=GameEngine,rec=e.state.marriages.find(x=>x.id===m);return [e.state.money,e.state.talkPoints,rec.satisfaction];},f);
    assert.deepEqual(after,[before[0]-120,before[1]-1,Math.min(100,before[2]+6)]);
    await p.evaluate(({m,a})=>{

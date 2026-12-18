@@ -130,7 +130,7 @@
     draw();
   };
 
-  ui.openRelationshipCase=function(id,feedback=''){
+  ui.openRelationshipCase=function(id,feedback='',selection={}){
     const eng=window.GameEngine,h=window.HouseholdRelations,c=h.deskCases(eng).find(x=>x.id===id);
     if(!c){this.toast('这段关系已结束或不可见。','warn');return;}
     const {row,partner}=c,third=row.person, peers=h.deskPeers(eng,c);
@@ -141,7 +141,7 @@
       <p class="county-plan"><strong>${safe(third.name)}是${safe(c.owner.name)}的第三者</strong> · ${safe(caseState(c,h))}</p>
       ${c.family&&row.state==='open'?'<button type="button" class="btn-subtle" id="officeFamilyOptions">子女计划与三人活动</button>':''}
       ${partner?`<p class="item-desc">原配：${safe(partner.name)} · ${row.state==='hidden'?'尚未知情，不可选作谈话对象。':'已知情，可分别询问。'}</p>`:''}
-      <p class="item-desc">本时段剩余谈话 ${Math.max(0,eng.state.talkPoints||0)} 次。谈话和建议每天各有次数限制，不会代替当事人决定。</p>
+      <p class="item-desc">单独谈话不限次数、不消耗机会；同一人每天只增加一次熟悉度。劝退、摊牌等行动另计，本时段剩余 ${Math.max(0,eng.state.talkPoints||0)} 次机会。</p>
       ${feedback?`<p class="county-plan" id="officeFeedback" role="status">${safe(feedback)}</p>`:''}
       <section class="relationship-controls">
         <h3>单独对话</h3>
@@ -170,20 +170,25 @@
       </section>
       ${h.deskNotes(c).length?`<details class="sb-section"><summary>最近谈话纪要</summary><ul class="relationship-notes">${h.deskNotes(c).map(x=>`<li>${safe(x.date)} · ${safe(x.text)}</li>`).join('')}</ul></details>`:''}
       <button type="button" class="btn-primary" id="officeClose">返回台账</button>`);
+    for(const [id,value] of [['officePerson',selection.person],['officeTone',selection.tone],['officePeer',selection.peer]]){
+      const el=document.getElementById(id);
+      if(el&&[...el.options].some(o=>o.value===value))el.value=value;
+    }
     document.getElementById('officeFamilyOptions')?.addEventListener('click',()=>this.openOutsideCase(c.family.id,id));
     bindProfiles(document.getElementById('modalSheet'),true,feedback);
     document.getElementById('officeClose').addEventListener('click',()=>this.closeModal());
     document.querySelectorAll('[data-office-act]').forEach(btn=>btn.addEventListener('click',()=>{
       const action=btn.dataset.officeAct;
       if(action==='apply'&&!confirm('确认执行已经协商好的关系变更？'))return;
-      const result=h.deskAction(eng,id,action,{person:document.getElementById('officePerson')?.value,tone:document.getElementById('officeTone')?.value,peer:document.getElementById('officePeer')?.value});
+      const selection={person:document.getElementById('officePerson')?.value,tone:document.getElementById('officeTone')?.value,peer:document.getElementById('officePeer')?.value};
+      const result=h.deskAction(eng,id,action,selection);
       this.toast(result.msg,result.ok&&result.success!==false?'jade':'warn');
       if(result.removed){
         this.closeModal();
         this.renderAll();
       }else if(result.ok){
         this.renderAll();
-        this.openRelationshipCase(id,result.msg);
+        this.openRelationshipCase(id,result.msg,selection);
         document.querySelector(`[data-office-act="${action}"]`)?.focus({preventScroll:true});
       }
     }));

@@ -516,7 +516,13 @@
   }
   const familyActivities={
     outing:{label:'三人行 · 一起出游',cost:120,satisfaction:6,trust:4},
-    talk:{label:'三方谈心 · 协商边界',cost:0,satisfaction:3,trust:6}
+    talk:{label:'三方谈心 · 协商边界',cost:0,satisfaction:3,trust:6},
+    cooking:{label:'一起做饭 · 三人家宴',cost:60,satisfaction:5,trust:5},
+    stroll:{label:'河堤散步 · 放松聊天',cost:0,satisfaction:4,trust:3},
+    film:{label:'看场电影 · 周末约会',cost:90,satisfaction:6,trust:3},
+    craft:{label:'手工小课 · 完成共同作品',cost:100,satisfaction:5,trust:6},
+    chores:{label:'家庭分工 · 排好家务',cost:0,satisfaction:2,trust:7},
+    photo:{label:'拍张合照 · 留下纪念',cost:150,satisfaction:7,trust:4}
   };
   function familyActivityReason(eng,m,row,kind) {
     const a=Object.hasOwn(familyActivities,kind)?familyActivities[kind]:null;
@@ -712,12 +718,21 @@
     if(action==='talk'){
       const p=deskChoices(c).find(([key])=>key===opts.person)?.[1];
       if(!p||!['listen','boundaries'].includes(opts.tone))return {ok:false,msg:'请选择一位知情的当事人和谈话主题。'};
-      const wait=deskTake(eng,c,'talk:'+p.id);if(wait)return wait;
-      d.rapport[p.id]=cap(deskRapport(c,p)+(opts.tone==='listen'?6:4),0,28);
+      const key='talk:'+p.id;
+      if(!d.used.includes(key)){
+        d.used.push(key);
+        d.rapport[p.id]=cap(deskRapport(c,p)+(opts.tone==='listen'?6:4),0,28);
+      }
+      const boundaries=opts.tone==='boundaries';
       const reply=p===third?
-        (row.coerced?'我没同意被拉进来，希望能自己决定是否留下。':row.state==='hidden'?'我会考虑自己的底线，不想别人替我决定。':'我想先弄清楚各方能不能接受，再谈留下还是退出。'):
-        p===owner?'这段关系由我承担责任，我得先把对方的意愿听清。':'我需要知道发生了什么，也保留拒绝的权利。';
-      return deskNote(eng,c,p.name+'：「'+reply+'」');
+        (row.coerced?'我没同意被拉进来，希望能自己决定是否留下。':row.state==='hidden'?
+          (boundaries?'我会考虑自己的底线，不想别人替我决定。':'我想先有人听我说，暂时不打算公开。'):
+          (boundaries?'我想先弄清楚各方的底线，再谈留下还是退出。':'我还没理清自己的想法，谢谢你先听我说。')):
+        p===owner?(boundaries?'这段关系由我承担责任，不能替对方答应。':'我得先把对方的意愿听清。'):
+          (boundaries?'我保留拒绝的权利。':'我需要知道发生了什么。');
+      const msg=p.name+'：「'+reply+'」';
+      if(deskNotes(c).some(x=>x.day===eng.state.day&&x.text===msg))return {ok:true,success:true,msg};
+      return deskNote(eng,c,msg);
     }
     if(action==='exit'){
       const wait=deskTake(eng,c,'exit');if(wait)return wait;
