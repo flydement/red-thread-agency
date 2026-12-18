@@ -875,6 +875,18 @@
     return {reason:pause?`冷静期还剩 ${pause} 天，暂不询问。`:''};
   }
 
+  const pressureCoordinationCost=5000;
+  function pressureCoordinationStatus(eng,c,peerId) {
+    const peer=deskPeers(eng,c).find(x=>x.id===peerId);
+    const prior=peer?Math.max(Number(c.row.desk?.peers?.[peer.id]?.pressureScore)||0,
+      Number(peer.row.desk?.peers?.[c.id]?.pressureScore)||0):0;
+    const reason=!peer?'请选择同一发起方或家庭的另一段关系。':
+      remainingPause(eng,c)||remainingPause(eng,peer)?'有当事人处于已约定的冷静期。':
+      prior>=100?'受压协调度已达 100，不再收费。':
+      eng.state.money<pressureCoordinationCost?'现金不足 ¥5,000。':'';
+    return {peer,prior,cost:pressureCoordinationCost,reason};
+  }
+
   function deskAction(eng,id,action,opts={},rng=Math.random) {
     const c=deskCases(eng).find(x=>x.id===id);
     if(!c)return {ok:false,msg:'未找到可处理的成年关系。'};
@@ -985,6 +997,17 @@
       }
       return deskNote(eng,c,family?'两位当事人已亲自说明，原配已知情。下一步要另行协商，不等于同意或转正。':'当事人同意公开说明；可另行协商是否进入正式交往。');
     }
+    if(action==='maintain_pressure'){
+      const info=pressureCoordinationStatus(eng,c,opts.peer);
+      if(info.reason)return {ok:false,msg:info.reason};
+      const peer=info.peer,f=office(peer,eng),pressureScore=cap(info.prior+18,0,100);
+      eng.state.money-=info.cost;
+      eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+info.cost;
+      d.peers[peer.id]={...d.peers[peer.id],pressureScore,pressureDay:eng.state.day};
+      f.peers[id]={...f.peers[id],pressureScore,pressureDay:eng.state.day};
+      f.notes=[{day:eng.state.day,date:eng.getDateString(),text:'已记录付费受压协调，不视为双方同意。',success:true},...deskNotes(peer)].slice(0,8);
+      return deskNote(eng,c,`已付 ¥${info.cost.toLocaleString()}。受压协调度 ${pressureScore}/100，自愿协调度、本人意愿和公开状态均不变。`);
+    }
     if(action==='maintain'){
       const peer=deskPeers(eng,c).find(x=>x.id===opts.peer);
       if(!peer)return {ok:false,msg:'请选择同一发起方或家庭里的另一位第三方。'};
@@ -992,8 +1015,8 @@
       const accepted=deskWilling(c,third,rng,.65,'deskMediationPreference')&&deskWilling(peer,peer.row.person,rng,.65,'deskMediationPreference');
       if(!accepted)return deskNote(eng,c,'有一方不愿参与，未建立协调约定，也未对外公开。',false);
       const score=cap((d.peers[peer.id]?.score||0)+18,0,100);
-      d.peers[peer.id]={score,day:eng.state.day};
-      f.peers[id]={score,day:eng.state.day};
+      d.peers[peer.id]={...d.peers[peer.id],score,day:eng.state.day};
+      f.peers[id]={...f.peers[id],score,day:eng.state.day};
       d.rapport[third.id]=cap(deskRapport(c,third)+3,0,28);
       f.rapport[peer.row.person.id]=cap(deskRapport(peer,peer.row.person)+3,0,28);
       f.notes=[{day:eng.state.day,date:eng.getDateString(),text:'已与 '+third.name+' 约定边界和联络节奏。',success:true},...deskNotes(peer)].slice(0,8);
@@ -1063,5 +1086,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

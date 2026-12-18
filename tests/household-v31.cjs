@@ -63,10 +63,12 @@ const formal='red_thread_agency_save_v1';
      const blocked=h.resolve(e,m.id,m.outsideRelations[1].id,'open').ok;
      const actual=h.sandboxReview(e,m.id,true);
      const restored=e.state.members.length-old;
-     return {statuses,visible,adults,blocked,divorced:actual.ok,restored,formal:localStorage.getItem(key),marriages:e.state.marriages.length};
+     const promoted=e.state.dating.length;
+     const retained=[...e.state.members,...e.state.dating.flatMap(x=>[x.male,x.female])].flatMap(h.continuations).length;
+     return {statuses,visible,adults,blocked,divorced:actual.ok,restored,promoted,retained,formal:localStorage.getItem(key),marriages:e.state.marriages.length};
    },formal);
    assert.deepEqual(d.statuses,['open','pressured','open']);
-   assert.equal(d.visible,0);assert.equal(d.adults,false);assert.equal(d.blocked,false);assert.equal(d.divorced,true);assert.equal(d.restored,5);
+   assert.equal(d.visible,0);assert.equal(d.adults,false);assert.equal(d.blocked,false);assert.equal(d.divorced,true);assert.equal(d.restored,1);assert.equal(d.promoted,1);assert.equal(d.retained,2);
    assert.equal(d.marriages,0);assert.equal(d.formal,seed);
    const cases=await p.evaluate(()=>{
     const e=GameEngine,h=HouseholdRelations,c=CountyChronicle;

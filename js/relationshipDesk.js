@@ -203,8 +203,12 @@
         <h3>维系第三者间关系</h3>
         <p class="item-desc">协调联系时间和边界。两人都愿意才建立约定，不通知原配。</p>
         ${peers.length?`<label class="relationship-peer">协调对象<select id="officePeer">${peers.map(peer=>
-          `<option value="${safe(peer.id)}">${safe(ui.personOptionLabel(peer.row.person))} · ${safe(ui.personOptionLabel(peer.owner))} · 协调度 ${Number(row.desk?.peers?.[peer.id]?.score)||0}/100</option>`).join('')}</select></label>
-          ${menu('协调两人','maintain','officeMaintain')}`:'<p class="item-desc">同一发起方或家庭里目前没有第二位可协调的第三方。</p>'}
+          `<option value="${safe(peer.id)}">${safe(ui.personOptionLabel(peer.row.person))} · 所属 ${safe(peer.owner.name)} · 自愿协调 ${Number(row.desk?.peers?.[peer.id]?.score)||0}/100${row.desk?.peers?.[peer.id]?.pressureScore?' · 受压 '+Number(row.desk.peers[peer.id].pressureScore)+'/100':''}</option>`).join('')}</select></label>
+          <div class="relationship-actions">
+            ${menu('协调两人','maintain','officeMaintain')}
+            <button type="button" class="btn-danger-subtle" id="officeMaintainPressure" data-office-act="maintain_pressure" aria-describedby="officeMaintainPressureReason">强制协调 · ¥5,000</button>
+          </div>
+          <p class="item-desc" id="officeMaintainPressureReason" aria-live="polite"></p>`:'<p class="item-desc">同一发起方或家庭里目前没有第二位可协调的第三方。</p>'}
       </section>
       ${h.deskNotes(c).length?`<details class="sb-section"><summary>最近谈话纪要</summary><ul class="relationship-notes">${h.deskNotes(c).map(x=>`<li>${safe(x.date)} · ${safe(x.text)}</li>`).join('')}</ul></details>`:''}
       <button type="button" class="btn-primary" id="officeClose">返回台账</button>`);
@@ -218,6 +222,16 @@
         if(result.ok){this.renderAll();this.openRelationshipCase(id,result.msg,selection);}
         else this.toast(result.msg,'warn');
       });
+    }
+    const peerField=document.getElementById('officePeer'),forcedCoord=document.getElementById('officeMaintainPressure');
+    if(peerField&&forcedCoord){
+      const paintCoordination=()=>{
+        const info=h.pressureCoordinationStatus(eng,c,peerField.value);
+        forcedCoord.disabled=Boolean(info.reason);
+        document.getElementById('officeMaintainPressureReason').textContent=info.reason||
+          `受压协调 ${info.prior}/100；不影响自愿协调度，不改变意愿或公开状态。`;
+      };
+      peerField.addEventListener('change',paintCoordination);paintCoordination();
     }
     const interaction=document.getElementById('officeInteraction'),extra=document.getElementById('officeExtra');
     const paintExtra=()=>{
