@@ -2017,7 +2017,8 @@
         recruit.disabled=Boolean(reason);
         field('secretRecruitHint').textContent=reason||'可重复请社区推荐，不消耗谈话机会。';
         const ordered=mode.value==='match'?candidates:[...candidates].sort((a,b)=>a.person.name.localeCompare(b.person.name,'zh'));
-        candidate.replaceChildren(...ordered.map(x=>{
+        const placeholder=mode.value==='force'?[new Option('请选择要指定的会员','')]:[];
+        candidate.replaceChildren(...placeholder,...ordered.map(x=>{
           const p=x.person;
           return new Option(`${this.personOptionLabel(p)} · ${p.age}岁 · ${p.job||'未登记'}${mode.value==='match'?' · 匹配 '+x.score:mode.value==='force'&&p.gender===m[lead.value].gender?' · 同性':''}`,p.id);
         }));
@@ -2046,6 +2047,7 @@
         const side=lead.value,r=h.inviteSecret(eng,mid,side,candidate.value,mode.value,Math.random,forceOptions());
         this.toast(r.msg,r.ok?'jade':'warn');
         if(r.ok){this.renderAll();this.openSecretRoster(mid,side);}
+        else refresh();
       });
       refresh();
     },
@@ -2093,24 +2095,69 @@
 
     openOutsideInvite(mid) {
       const e=window.GameEngine,h=window.HouseholdRelations,m=e.state.marriages.find(p=>p.id===mid);
-      if(!m||!h.adults(e)){this.toast('请先开启成年家庭剧情。','warn');return;}
+      if(!m||!h.adults(e)||e.isMarriageArchived(m)){this.toast('请先开启成年家庭剧情。','warn');return;}
       this.openModal(`
         <h2 class="section-heading">公开邀请 · 开放关系</h2>
         <p class="encounter-speech">直接发出邀请，不需要先进入隐藏关系。夫妻双方与受邀者都愿意，才会在家庭面板增加一位成员；有人拒绝就不加入。</p>
         <div class="outside-options">
           <label>发出邀请的一方<select id="outsideInviteLead"><option value="male">${this.escapeAttr(this.personOptionLabel(m.male))}</option><option value="female">${this.escapeAttr(this.personOptionLabel(m.female))}</option></select></label>
-          <label>受邀者<select id="outsideInviteGender"><option value="F">女性</option><option value="M">男性</option></select></label>
+          <label>受邀者性别<select id="outsideInviteGender"><option value="F">女性</option><option value="M">男性</option></select></label>
         </div>
+        <fieldset class="family-child-controls" style="min-width:0;">
+          <legend>强制邀请对象</legend>
+          <label class="family-activity-picker" for="outsideForceSource">选择来源
+            <select id="outsideForceSource"><option value="random">随机生成</option><option value="member">指定在册会员</option></select>
+          </label>
+          <div id="outsideForcePick" hidden>
+            <div class="family-child-controls">
+              <label class="family-activity-picker" for="outsideForceSearch">按姓名或职业筛选<input type="search" id="outsideForceSearch" maxlength="40" placeholder="如 李、教师"></label>
+              <label class="family-activity-picker" for="outsideForceCandidate">选择成年单身会员<select id="outsideForceCandidate"></select></label>
+              <p class="item-desc" id="outsideForceCandidateCount" role="status"></p>
+            </div>
+          </div>
+          <p class="item-desc">指定对象只用于「强制邀请」，不会改变取向。普通自愿邀请仍随机寻找。</p>
+        </fieldset>
         <p class="item-desc">最多 5 人：夫妻 2 人、第三方最多 3 人。关系安排不变更婚姻登记。</p>
         <p class="item-desc" id="outsideForceHint">强制加入不代表本人或配偶同意，会降低信任并进入受压复盘。</p>
+        <p class="item-desc" id="outsideForceFeedback" role="status" tabindex="-1"></p>
         <div class="county-choices"><button class="btn-primary" id="outsideInviteSend" type="button">询问三方意愿并邀请</button><button class="btn-danger-subtle" id="outsideInviteForce" type="button" aria-describedby="outsideForceHint">强制邀请 · ¥${h.secretModes.force.cost}</button><button class="btn-subtle" id="outsideInviteClose" type="button">取消</button></div>`);
-      document.getElementById('outsideInviteClose').addEventListener('click',()=>this.closeModal());
-      const submit=force=>{
-        const r=h.inviteOpen(e,mid,document.getElementById('outsideInviteLead').value,document.getElementById('outsideInviteGender').value,{force});
-        this.toast(r.msg,r.ok?(force?'warn':'jade'):'warn');if(r.ok){this.closeModal();this.renderAll();}
+      const field=id=>document.getElementById(id);
+      const lead=field('outsideInviteLead'),gender=field('outsideInviteGender'),source=field('outsideForceSource');
+      const filter=field('outsideForceSearch'),candidate=field('outsideForceCandidate'),forceButton=field('outsideInviteForce');
+      const feedback=field('outsideForceFeedback'),pick=field('outsideForcePick');
+      const refresh=()=>{
+        const named=source.value==='member';
+        pick.hidden=!named;
+        if(!named){
+          forceButton.disabled=false;
+          return;
+        }
+        const previous=candidate.value,needle=filter.value.trim().toLocaleLowerCase();
+        const available=h.publicForceCandidates(e,mid,lead.value,gender.value);
+        const shown=available.filter(p=>!needle||[p.name,p.job].some(v=>String(v||'').toLocaleLowerCase().includes(needle)))
+          .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'zh'));
+        candidate.replaceChildren(new Option('请选择会员',''),...shown.map(p=>new Option(
+          `${this.personOptionLabel(p)} · ${p.age} 岁 · ${p.job||'未登记'}${p.gender===m[lead.value].gender?' · 同性':''}`,p.id)));
+        if(shown.some(p=>p.id===previous))candidate.value=previous;
+        field('outsideForceCandidateCount').textContent=shown.length?`当前显示 ${shown.length} 人／共 ${available.length} 位可选`:
+          (available.length?'没有符合筛选条件的人。':'该性别暂无符合条件的成年单身会员。');
+        forceButton.disabled=!candidate.value;
       };
-      document.getElementById('outsideInviteSend').addEventListener('click',()=>submit(false));
-      document.getElementById('outsideInviteForce').addEventListener('click',()=>submit(true));
+      for(const node of [lead,gender,source])node.addEventListener('change',refresh);
+      filter.addEventListener('input',refresh);
+      candidate.addEventListener('change',()=>{forceButton.disabled=!candidate.value;});
+      field('outsideInviteClose').addEventListener('click',()=>this.closeModal());
+      const submit=force=>{
+        const opts={force};
+        if(force&&source.value==='member')opts.personId=candidate.value;
+        const r=h.inviteOpen(e,mid,lead.value,gender.value,opts);
+        this.toast(r.msg,r.ok?(force?'warn':'jade'):'warn');
+        if(r.ok){this.closeModal();this.renderAll();}
+        else {refresh();feedback.textContent=r.msg;feedback.focus({preventScroll:true});}
+      };
+      field('outsideInviteSend').addEventListener('click',()=>submit(false));
+      forceButton.addEventListener('click',()=>submit(true));
+      refresh();
     },
 
     renderPressureSupport(support,scope) {

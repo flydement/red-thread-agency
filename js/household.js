@@ -30,19 +30,21 @@
       .map(row=>({marriage:m,row})));
   }
 
-  function registerOutside(eng,m,lead,gender,mode,rng=Math.random) {
+  function registerOutside(eng,m,lead,gender,mode,rng=Math.random,selectedPerson=null) {
     if(!adults(eng)||!valid(eng,m)||!roles.has(lead)||!['M','F'].includes(gender))return {ok:false,msg:'需要有效的成年夫妻，且已开启成人剧情。'};
     if(list(m).length>=LIMIT)return {ok:false,msg:'这户已有 3 段在场第三方关系，须先结束一段。'};
     const key=partnerKey(lead);
-    const person=eng.generateRandomCharacter('park',{forceRandom:true,gender});
-    person.age=Math.max(person.age||0,22);
-    person.status='household_other';
-    person.orientation=person.gender===m[lead].gender?'same_sex':'hetero';
-    // When the generator picked a youth template, rebuild the current adult visual.
-    if(person.look?.templateId?.includes('_teen_')){
-      person.look=null;
-      window.PortraitEngine.resolveLook(person);
+    const person=selectedPerson||eng.generateRandomCharacter('park',{forceRandom:true,gender});
+    if(!selectedPerson){
+      person.age=Math.max(person.age||0,22);
+      person.orientation=person.gender===m[lead].gender?'same_sex':'hetero';
+      // Newly generated adults must not keep a youth portrait.
+      if(person.look?.templateId?.includes('_teen_')){
+        person.look=null;
+        window.PortraitEngine.resolveLook(person);
+      }
     }
+    person.status='household_other';
     const trustOf=p=>Number.isFinite(p.trust)?p.trust:58;
     const willingness={
       lead:true,
@@ -82,10 +84,18 @@
     if(!adults(eng)||!valid(eng,m)||!roles.has(lead))return [];
     const issuer=m[lead], spouse=m[partnerKey(lead)];
     const accepts=(p,q)=>(p.orientation==='same_sex')===(p.gender===q.gender);
-    const currentIds=new Set(eng.state.marriages.flatMap(p=>[p.male?.id,p.female?.id,...list(p).map(r=>r.person?.id)]));
-    for(const d of eng.state.dating||[]){currentIds.add(d.male?.id);currentIds.add(d.female?.id);}
-    return eng.state.members.filter(p=>isAdult(p)&&p.status==='single'&&!p.needsParentConfirm&&
-      !currentIds.has(p.id)&&p.id!==issuer.id&&p.id!==spouse.id&&!window.FamilyLife.related(eng,p.id,issuer.id)&&(mode==='force'?(includeSameSex===true||p.gender!==issuer.gender):(accepts(p,issuer)&&accepts(issuer,p))))
+    let pool;
+    if(mode==='force'){
+      const genders=includeSameSex===true?['M','F']:[issuer.gender==='M'?'F':'M'];
+      pool=genders.flatMap(gender=>publicForceCandidates(eng,m.id,lead,gender));
+    }else{
+      const currentIds=new Set(eng.state.marriages.flatMap(p=>[p.male?.id,p.female?.id,...list(p).map(r=>r.person?.id)]));
+      for(const d of eng.state.dating||[]){currentIds.add(d.male?.id);currentIds.add(d.female?.id);}
+      pool=eng.state.members.filter(p=>isAdult(p)&&p.status==='single'&&!p.needsParentConfirm&&
+        !currentIds.has(p.id)&&p.id!==issuer.id&&p.id!==spouse.id&&!window.FamilyLife.related(eng,p.id,issuer.id)&&
+        accepts(p,issuer)&&accepts(issuer,p));
+    }
+    return pool
       .map(person=>{
         const theirs=eng.evaluateOneSide(person,issuer).total;
         const ours=eng.evaluateOneSide(issuer,person).total;
@@ -123,6 +133,17 @@
     return {ok:true,ids,msg:'社区推荐了 '+ids.length+' 位成年单身会员，已加入候选。'};
   }
 
+  function moveTargetOutOfRoster(st,person) {
+    st.members=st.members.filter(ch=>ch?.id!==person.id);
+    if(Array.isArray(st.walkIns))st.walkIns=st.walkIns.filter(ch=>ch?.id!==person.id);
+    for(const [scene,people] of Object.entries(st.sceneCandidates||{}))
+      if(Array.isArray(people))st.sceneCandidates[scene]=people.filter(ch=>ch?.id!==person.id);
+    st.friends=(st.friends||[]).filter(f=>f.male?.id!==person.id&&f.female?.id!==person.id);
+    for(const bond of Object.keys(st.pairBonds||{}))if(bond.split('|').includes(person.id))delete st.pairBonds[bond];
+    if(st.selectedMaleId===person.id)st.selectedMaleId=st.members.find(ch=>ch.gender==='M')?.id||null;
+    if(st.selectedFemaleId===person.id)st.selectedFemaleId=st.members.find(ch=>ch.gender==='F')?.id||null;
+  }
+
   function inviteSecret(eng,mid,lead,personId,mode='match',rng=Math.random,{includeSameSex=false}={}) {
     const m=getMarriage(eng,mid);
     if(!adults(eng)||!valid(eng,m)||!roles.has(lead)||!Object.hasOwn(secretModes,mode))return {ok:false,msg:'仅限开启成年剧情的在婚家庭。'};
@@ -142,11 +163,7 @@
     m.outsideNextDay=eng.state.day+7;
     person.status='household_other';
     const st=eng.state;
-    st.members=st.members.filter(ch=>ch.id!==person.id);
-    st.friends=(st.friends||[]).filter(f=>f.male?.id!==person.id&&f.female?.id!==person.id);
-    for(const bond of Object.keys(st.pairBonds||{}))if(bond.split('|').includes(person.id))delete st.pairBonds[bond];
-    if(st.selectedMaleId===person.id)st.selectedMaleId=st.members.find(ch=>ch.gender==='M')?.id||null;
-    if(st.selectedFemaleId===person.id)st.selectedFemaleId=st.members.find(ch=>ch.gender==='F')?.id||null;
+    moveTargetOutOfRoster(st,person);
     if(forced){
       st.money-=terms.cost;
       st.stats.totalExpense=(st.stats.totalExpense||0)+terms.cost;
@@ -496,24 +513,54 @@
     return {ok:true,msg};
   }
 
+  function publicForceCandidates(eng,mid,lead,gender) {
+    const s=eng.state,m=getMarriage(eng,mid);
+    if(!adults(eng)||!valid(eng,m)||!roles.has(lead)||!['M','F'].includes(gender)||list(m).length>=LIMIT)return [];
+    const occupied=new Set([m.male.id,m.female.id]);
+    const addPerson=p=>{
+      if(p?.id)occupied.add(p.id);
+      for(const row of continuations(p))if(row?.person?.id)occupied.add(row.person.id);
+    };
+    for(const pair of [...(s.marriages||[]),...(s.dating||[]),...(s.friends||[])]){
+      if(!pair)continue;
+      addPerson(pair.male);addPerson(pair.female);
+      for(const row of list(pair))addPerson(row?.person);
+    }
+    const counts=new Map();
+    for(const p of s.members||[]){
+      if(!p?.id)continue;
+      counts.set(p.id,(counts.get(p.id)||0)+1);
+      if(continuations(p).length)addPerson(p);
+    }
+    return (s.members||[]).filter(p=>isAdult(p)&&typeof p.id==='string'&&counts.get(p.id)===1&&p.gender===gender&&
+      p.status==='single'&&!p.needsParentConfirm&&!occupied.has(p.id)&&
+      !window.FamilyLife.related(eng,p.id,m.male.id)&&!window.FamilyLife.related(eng,p.id,m.female.id));
+  }
+
   function inviteOpen(eng,mid,lead,gender,opts={}) {
     const m=getMarriage(eng,mid);
     if(!adults(eng)||!valid(eng,m)||!roles.has(lead)||!['M','F'].includes(gender))return {ok:false,msg:'请进入已开启成人剧情的成年家庭。'};
     if(list(m).length>=LIMIT)return {ok:false,msg:getVisible(eng,m).length>=LIMIT?'夫妻两人加三位第三方，最多五人。':'目前没有可用的邀请名额。'};
     if(opts.force===true){
       const cost=secretModes.force.cost;
+      let chosen=null;
+      if(opts.personId!=null){
+        chosen=publicForceCandidates(eng,mid,lead,gender).find(person=>person.id===opts.personId);
+        if(!chosen)return {ok:false,msg:'这位会员已不符合邀请条件，请重新选择；未扣费。'};
+      }
       if(eng.state.money<cost)return {ok:false,msg:'现金不足 ¥'+cost+'，未发出公开强制邀请。'};
-      const res=registerOutside(eng,m,lead,gender,'all');
+      const res=registerOutside(eng,m,lead,gender,'all',Math.random,chosen);
       if(!res.ok)return res;
       const row=res.row;
       Object.assign(row,{publicInvite:true,coerced:true,revealedOn:eng.state.day,consent:{lead:true,partner:false,third:false}});
       consequences(eng,m,row,'pressure');
       row.person.trust=cap((Number(row.person.trust)||0)-12);
-      row.decisions.push({day:eng.state.day,act:'public_force'});
+      row.decisions.push({day:eng.state.day,act:'public_force',...(chosen?{source:'member'}:{})});
+      if(chosen)moveTargetOutOfRoster(eng.state,chosen);
       eng.state.money-=cost;
       eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+cost;
       eng.saveGame();
-      return {ok:true,row,msg:'已支出 ¥'+cost+' 公开强制邀请。家庭卡显示受压关系，不算三方自愿。'};
+      return {ok:true,row,msg:'已支出 ¥'+cost+' 公开强制邀请'+(chosen?' · '+row.person.name:'')+'。家庭卡显示受压关系，不算三方自愿。'};
     }
     if(m.forced||list(m).some(row=>row?.state==='pressured'))return {ok:false,msg:'先处理现有的勉强关系，不能把压力当作同意。'};
     // Sandbox can supply a prepared test response. Formal play always keeps independent stances.
@@ -1349,5 +1396,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,publicForceCandidates,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();
