@@ -3065,6 +3065,18 @@
       if (ch.divorcedReturn) tags.push('离异再寻缘');
       (ch.charmTags || []).forEach(t => tags.push(t));
 
+      const portrait = window.PortraitEngine;
+      const currentStyling = portrait.normalizeStyling(ch);
+      const stylingOptions = portrait.getStylingChoices(ch);
+      const canStyle = isRegisteredMember || Boolean(marriedRec || datingRec || friendRec);
+      const renderWardrobeInput = (key, label) => `
+        <label class="portrait-clothes-field">
+          <span>${label}</span>
+          <select data-portrait-style="${key}">
+            ${stylingOptions[key].map(([id, name]) => `<option value="${id}"${currentStyling[key] === id ? ' selected' : ''}>${name}</option>`).join('')}
+          </select>
+        </label>`;
+
       this.openModal(`
         <div class="profile-modal-head">
           <div class="profile-modal-portrait">
@@ -3127,6 +3139,22 @@
             </div>
           </div>
         </div>
+
+        ${canStyle ? `
+          <details class="portrait-clothes" id="portraitCloset">
+            <summary>立绘衣橱 <span>换穿搭和配饰，不改角色属性</span></summary>
+            <div class="portrait-clothes-grid">
+              ${renderWardrobeInput('style', '气质')}
+              ${renderWardrobeInput('outfit', '穿搭')}
+              ${renderWardrobeInput('accessory', '配饰')}
+            </div>
+            <div class="portrait-clothes-actions">
+              <button id="btnSavePortraitStyle" type="button" class="btn-primary btn-xs">保存装扮</button>
+              <button id="btnResetPortraitStyle" type="button" class="btn-subtle btn-xs">还原默认</button>
+              <span id="portraitClosetStatus" role="status"></span>
+            </div>
+          </details>
+        ` : ''}
 
         <div class="profile-attr-grid">
           <div class="profile-attr-card"><strong>住房情况</strong>${life.housing || '未登记'}</div>
@@ -3423,6 +3451,37 @@
           this.openCharacterProfileModal(ch.id, extraOpts);
         }
       };
+
+      const closet = document.getElementById('portraitCloset');
+      if (closet) {
+        const selects = [...closet.querySelectorAll('[data-portrait-style]')];
+        const status = closet.querySelector('#portraitClosetStatus');
+        const preview = document.querySelector('#modalSheet .profile-modal-portrait');
+        const read = () => Object.fromEntries(selects.map(el => [el.dataset.portraitStyle, el.value]));
+        const repaint = styling => {
+          preview.innerHTML = portrait.renderPortraitSVG(ch, { mood: 'calm', ignoreDivorce: isMarried, styling });
+        };
+        const apply = styling => {
+          const result = window.GameEngine.setPortraitStyling(ch.id, styling, modalTargetOpts);
+          if (!result.ok) { status.textContent = result.msg; return; }
+          ch.portraitStyling = { ...result.styling };
+          for (const el of selects) el.value = result.styling[el.dataset.portraitStyle];
+          repaint(result.styling);
+          const encounter = this.activeEncounter;
+          if (encounter?.char?.id === ch.id) {
+            encounter.char.portraitStyling = { ...result.styling };
+            document.getElementById('encounterPortrait').innerHTML = portrait.renderPortraitSVG(encounter.char);
+          }
+          this.renderAll();
+          status.textContent = '已保存';
+        };
+        for (const el of selects) el.addEventListener('change', () => {
+          repaint(read());
+          status.textContent = '预览中，尚未保存';
+        });
+        closet.querySelector('#btnSavePortraitStyle').addEventListener('click', () => apply(read()));
+        closet.querySelector('#btnResetPortraitStyle').addEventListener('click', () => apply({}));
+      }
 
       const toggleIntlBtn = document.getElementById('btnProfileTogglePreferIntl');
       if (toggleIntlBtn) {

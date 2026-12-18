@@ -2,8 +2,6 @@
 // Start a static server; BASE_URL and optional CHROME_BIN can override the defaults.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
 const saveKey = 'red_thread_agency_save_v1';
 
@@ -26,14 +24,11 @@ const saveKey = 'red_thread_agency_save_v1';
       },saveKey);
       await old.close();
     }
-    const paths = fs.readdirSync(path.join(__dirname,'../assets/portraits/intl-photo'));
-    assert.equal(paths.length,30);
-    assert.equal(paths.filter(x=>x.startsWith('f_')).length,20);
     for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
       const page=await browser.newPage({viewport});
       const errors=[], requests=[], missing=[];
       page.on('pageerror', e=>errors.push(String(e)));
-      page.on('request',r=> {if(r.url().includes('/intl-photo/')) requests.push(r.url());});
+      page.on('request',r=> {if(/\/unified\/(west|asia|africa)\.webp/.test(r.url())) requests.push(r.url());});
       page.on('response',r=> {if(r.status()>=400) missing.push(r.url());});
       await page.goto(base,{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>window.PortraitEngine?.ready);
@@ -51,7 +46,9 @@ const saveKey = 'red_thread_agency_save_v1';
       if (process.env.SCREENSHOTS) await page.screenshot({path:`/tmp/rt-encounter-${viewport.width}.png`});
       await page.locator('#closeEncounterBtn').click();
 
-      const checked=await page.evaluate(async ({paths,prior,saveKey})=>{
+      const checked=await page.evaluate(async ({prior,saveKey})=>{
+        const paths=Object.keys(window.PORTRAIT_ATLAS).filter(id=>id.includes('_intl_'));
+        if(paths.length!==30||paths.filter(id=>id.startsWith('f_')).length!==20) throw Error('Wrong portrait roster');
         const e=window.GameEngine, p=window.PortraitEngine, cfg=window.GAME_CONFIG;
         const local=e.state.members.find(x=>!x.isForeign);
         const oldTpl=p.resolveLook(local).templateId;
@@ -71,7 +68,7 @@ const saveKey = 'red_thread_agency_save_v1';
           }
         }
         const cases=paths.map(f=>{
-          const id=f.replace('.webp','');
+          const id=f;
           const ethnicity=id.includes('_black_')?'黑人':id.includes('_sea_')?'东南亚':(/_(jp|kr)_/.test(id)?'东亚':'白人');
           const ch={id,name:id,gender:id[0].toUpperCase(),isForeign:true,age:32,nationality:id.includes('_jp_')?'日本':id.includes('_kr_')?'韩国':'',ethnicityTag:ethnicity,faith:'穆斯林',preferredTemplateId:id};
           const picked=p.resolveLook(ch).templateId;
@@ -92,7 +89,7 @@ const saveKey = 'red_thread_agency_save_v1';
         if(p.getAvatarCanvasImage(ch)===p.getAvatarCanvasImage(cases.find(x=>x.id==='f_intl_jp_haruka'))) throw Error('Avatar cache collision');
         if(prior) localStorage.setItem(saveKey,JSON.stringify(prior));
         return cases.length;
-      },{paths,prior,saveKey});
+      },{prior,saveKey});
       assert.equal(checked,30);
       if(prior){
         await page.reload({waitUntil:'domcontentloaded'});

@@ -51,6 +51,66 @@
     m_elder_sixty:     'assets/portraits/m_elder_sixty.jpg'
   };
 
+  const ATLAS = window.PORTRAIT_ATLAS;
+  const ATLAS_ROOT = 'assets/portraits/unified/';
+  const STYLE_CHOICES = [
+    ['auto','按人物气质'], ['sweet','甜美可爱'], ['playful','俏皮灵动'], ['elegant','温婉优雅'],
+    ['glam','明艳迷人'], ['retro','复古文艺'], ['smart','清爽利落']
+  ];
+  const OUTFIT_CHOICES = [
+    ['original','保留原装'], ['summer','清凉夏装'], ['daily','日常便装'], ['formal','华丽宴会装']
+  ];
+  const ACCESSORIES = [
+    ['auto','跟随气质'], ['none','不额外佩戴'], ['ribbon_bow','丝带蝴蝶结'], ['hairpin_flower','花朵发夹'],
+    ['earring_pearl','珍珠耳环'], ['jade_pendant','翡翠挂坠'], ['silk_scarf','丝巾'],
+    ['glasses_gold','金边眼镜'], ['wool_scarf','针织围巾'], ['camellia_brooch','山茶花胸针'],
+    ['star_pin','星星发卡'], ['pocket_square','缎面口袋巾']
+  ];
+  const STYLE_LOOK = {
+    sweet:   { acc: 'ribbon_bow', swatch: [343, .26, .04], tint: '#e4a3a9' },
+    playful: { acc: 'star_pin', swatch: [191, .29, .02], tint: '#8cb9bb' },
+    elegant: { acc: 'earring_pearl', swatch: [96, .16, .04], tint: '#b5c3a4' },
+    glam:    { acc: 'camellia_brooch', swatch: [337, .34, -.08], tint: '#9e526b' },
+    retro:   { acc: 'jade_pendant', swatch: [35, .34, .01], tint: '#c29d69' },
+    smart:   { acc: 'pocket_square', swatch: [212, .23, -.03], tint: '#728cac' }
+  };
+
+  function getStylingChoices(char) {
+    return {
+      style: STYLE_CHOICES.filter(([id]) => id !== 'glam' || Number(char.age) >= 18),
+      outfit: OUTFIT_CHOICES,
+      accessory: ACCESSORIES
+    };
+  }
+
+  function normalizeStyling(char, raw = char.portraitStyling) {
+    const options = getStylingChoices(char);
+    return Object.fromEntries(Object.keys(options).map(key => {
+      const value = raw && raw[key];
+      return [key, options[key].some(([id]) => id === value) ? value : options[key][0][0]];
+    }));
+  }
+
+  function getWardrobeRendering(char, look, override) {
+    const styling = normalizeStyling(char, override);
+    const persona = { pure:'sweet', sweet:'sweet', sunny:'playful', edgy:'playful', refined:'elegant',
+      glam:'glam', luxe:'glam', artsy:'retro', bookish:'retro', cool:'smart', tough:'smart' }[char.styleTag];
+    const auto = persona === 'glam' && !(Number(char.age) >= 18) ? 'smart' : persona;
+    const style = STYLE_LOOK[styling.style === 'auto' ? auto : styling.style];
+    const preferredAccessory = style && style.acc;
+    const keepsUniform = styling.style === 'auto' && ['stethoscope','apron_cloth'].includes(look.acc);
+    const acc = styling.accessory !== 'auto' ? styling.accessory
+      : (keepsUniform ? look.acc : (preferredAccessory || look.acc || 'none'));
+    return { styling, style, acc };
+  }
+
+  function minorTemplate(char, key) {
+    if (!(Number(char.age) < 18)) return key;
+    return String(char.gender || '').toUpperCase() === 'F'
+      ? (['f_teen_fresh','f_campus_bright'].includes(key) ? key : 'f_teen_fresh')
+      : 'm_teen_campus';
+  }
+
   // 同名母版兼容旧档；国际照片均为虚构成年人物，不引用真人图库。
   const INTL_PHOTOS = {
     f_intl_white_chris: ["west", 27, "#b38b62", "#efd2bf", "#c2a686", "long"],
@@ -84,11 +144,14 @@
     m_intl_kr_minjun: ["kr", 29, "#302622", "#d7a98b", "#485e52", ""],
     m_intl_sea_arun: ["sea", 31, "#322720", "#b78964", "#a27455", ""],
   };
-  for (const id of Object.keys(INTL_PHOTOS)) TEMPLATE_FILES[id] = `assets/portraits/intl-photo/${id}.webp`;
+  for (const id of Object.keys(ATLAS)) {
+    if (!TEMPLATE_FILES[id]) TEMPLATE_FILES[id] = id.startsWith('f_')
+      ? 'assets/portraits/f_gentle_nurse.jpg' : 'assets/portraits/m_honest_tech.jpg';
+  }
   const LEGACY_INTL_FILES = new Set(["f_intl_black_muslim", "f_intl_black_sec", "f_intl_jp_haruka", "f_intl_kr_jimin", "f_intl_sea_nora", "f_intl_wf_blonde_chic", "f_intl_wf_brunette_office", "f_intl_wf_redhead_artsy", "f_intl_white_chris", "f_intl_white_sec", "m_intl_black_chris", "m_intl_black_muslim", "m_intl_jp_kenta", "m_intl_kr_minjun", "m_intl_sea_arun", "m_intl_white_chris", "m_intl_white_muslim", "m_intl_wm_blonde_sporty", "m_intl_wm_brunette_suit", "m_intl_wm_senior_warm"]);
 
   // 部分母版自带原生眼镜，避免重复叠加镜框
-  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_artist_glasses', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty', 'm_intl_wm_senior_warm']);
+  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_artist_glasses', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty', 'm_intl_wm_senior_warm', 'f_intl_jp_kaori']);
 
   // 29套写实母版精确眼部锚点标定（基于 360x480 规范画布，彻底解决眼镜上下/左右偏移与比例失调）
   const TEMPLATE_EYE_CALIBRATION = {
@@ -247,12 +310,13 @@
   }
 
   // 对加载后的母版执行一次性边缘漫水抠像 + 人体五官/发际/领口坐标自动测算
-  function analyzeAndKeyTemplate(img, key) {
+  function analyzeAndKeyTemplate(img, key, tile = null) {
     const can = document.createElement('canvas');
     can.width = CW;
     can.height = CH;
     const ctx = can.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0, CW, CH);
+    if (tile) ctx.drawImage(img, tile[1] * CW, tile[2] * CH, CW, CH, 0, 0, CW, CH);
+    else ctx.drawImage(img, 0, 0, CW, CH);
     const imgData = ctx.getImageData(0, 0, CW, CH);
     const data = imgData.data;
     const total = CW * CH;
@@ -335,9 +399,9 @@
       }
     }
 
-    const cal = TEMPLATE_EYE_CALIBRATION[key];
+    const cal = tile ? {cx:180, eyeY:151, eyeSpan:62} : TEMPLATE_EYE_CALIBRATION[key];
     const faceCX = cal ? cal.cx : (skinCount > 80 ? Math.round(skinSumX / skinCount) : Math.round(CW * 0.5));
-    const faceCY = INTL_PHOTOS[key] ? cal.eyeY + 19 : skinCount > 80 ? Math.round(skinSumY / skinCount) : Math.round(CH * 0.29);
+    const faceCY = tile ? cal.eyeY + 19 : skinCount > 80 ? Math.round(skinSumY / skinCount) : Math.round(CH * 0.29);
     const eyeY = cal ? cal.eyeY : Math.round(headTopY + (faceCY - headTopY) * 0.86);
     const eyeSpan = cal ? cal.eyeSpan : 48;
     const earY = eyeY + 14;
@@ -397,7 +461,7 @@
   // 角色 -> 写实母版 + 服装色盘 + 配饰映射
 
   function getInternationalPool(char) {
-    if (!char || !char.isForeign) return [];
+    if (!char || !char.isForeign || Number(char.age) < 18) return [];
     const reqPrefix = String(char.gender || '').toUpperCase() === 'F' ? 'f_' : 'm_';
     const group = char.ethnicityTag === '黑人' ? 'africa'
       : char.ethnicityTag === '东亚' ? (char.nationality === '日本' ? 'jp' : (char.nationality === '韩国' ? 'kr' : 'eastAsia'))
@@ -427,6 +491,14 @@
   function resolveLook(char, opts = {}) {
     const isF = String(char.gender || '').toUpperCase() === 'F';
     const reqPrefix = isF ? 'f_' : 'm_';
+    if (Number(char.age) < 18) {
+      const look = char.look || {};
+      const key = minorTemplate(char, look.templateId);
+      if (!look._v2Resolved || look.templateId !== key) {
+        char.look = { templateId: key, _v2Resolved:true, wardrobeIdx:0, flipX:false, acc:'none' };
+      }
+      return char.look;
+    }
     if (
       !opts.force &&
       char.look &&
@@ -540,7 +612,14 @@
       if (!base.templateId) {
         if (isF) {
         const tags = Array.isArray(char.charmTags) ? char.charmTags : [];
-        if (char.job === '失足妇女') {
+        const styleSet = {
+          sweet:['f_cozy_ribbon','f_sweet_baker'], sunny:['f_playful_beret','f_sport_youth'],
+          refined:['f_elegant_jade','f_refined_snob'], glam:['f_glam_velvet','f_night_glam'],
+          artsy:['f_retro_camellia','f_artist_gentle']
+        }[style];
+        if (age >= 23 && age < 50 && styleSet && seed % 3 < 2 && !pickOccupationTemplate(char, true, seed)) {
+          base.templateId = styleSet[age >= 40 && style === 'sweet' ? 1 : (seed % 2)];
+        } else if (char.job === '失足妇女') {
           base.templateId = (seed % 3 === 0) ? 'f_night_glam' : 'f_night_allure';
         } else {
           const wantsYoungLook = Boolean(char.useYoungPortrait || tags.includes('保养好') || tags.includes('显年轻'));
@@ -722,7 +801,32 @@
     ctx.shadowBlur = 4;
     ctx.shadowOffsetY = 1.5;
 
-    if (acc === 'hairpin_pearl') {
+    if (acc === 'camellia_brooch' || acc === 'star_pin') {
+      const x = acc === 'star_pin' ? hairSideX + 6 : cx + 52;
+      const y = acc === 'star_pin' ? anchors.eyeY - 36 : anchors.collarY + 42;
+      ctx.translate(x, y);
+      ctx.strokeStyle = '#a9743e';
+      ctx.fillStyle = acc === 'star_pin' ? '#f2db89' : '#e9a6ab';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 5 - Math.PI / 2;
+        const r = i % 2 ? 4 : 9;
+        if (!i) ctx.moveTo(r * Math.cos(a), r * Math.sin(a));
+        else ctx.lineTo(r * Math.cos(a), r * Math.sin(a));
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b17f48';
+      ctx.beginPath(); ctx.arc(0,0,2,0,Math.PI * 2); ctx.fill();
+    } else if (acc === 'pocket_square') {
+      const x = cx + 54, y = anchors.collarY + 48;
+      ctx.fillStyle = '#e5c2a1';
+      ctx.strokeStyle = '#b9866b';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - 13,y + 6); ctx.lineTo(x - 8,y - 7); ctx.lineTo(x - 2,y);
+      ctx.lineTo(x + 5,y - 6); ctx.lineTo(x + 11,y + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (acc === 'hairpin_pearl') {
       const px = hairSideX + 8;
       const py = anchors.eyeY - 38;
       ctx.strokeStyle = '#d8b25c';
@@ -1079,19 +1183,18 @@
   }
 
   // 生成最终合成后的高清立绘 DataURL（带缓存，单次约 3ms）
-  function buildCompositeDataURL(char, mood, isAvatar) {
+  function buildCompositeDataURL(char, mood, isAvatar, override) {
     const look = resolveLook(char);
-    const tpl = processedTemplates[look.templateId];
-    if (!tpl) {
-      if (INTL_PHOTOS[look.templateId]) loadPhoto(look.templateId);
-      return null;
-    }
+    const tpl = processedTemplates[look.templateId] || loadAtlasTemplate(look.templateId);
+    if (!tpl) return null;
+    const {styling, style, acc} = getWardrobeRendering(char, look, override);
+    const adornedLook = { ...look, acc };
 
     const cacheKey = [
       char.id || char.name,
       look.templateId,
       look.wardrobeIdx || 0,
-      look.acc || 'none',
+      acc, styling.style, styling.outfit,
       look.flipX ? 1 : 0,
       mood,
       char.unlockedHidden ? 1 : 0,
@@ -1110,8 +1213,15 @@
     const outImg = fctx.createImageData(CW, CH);
     const src = tpl.rgba;
     const dst = outImg.data;
-    const palette = INTL_PHOTOS[look.templateId] ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0];
-    const garmentStartY = Math.max(Math.round(CH * 0.49), tpl.anchors.collarY - 8);
+    const tailored = styling.outfit !== 'original';
+    const garmentPalette = {
+      summer: [199, .22, .15], daily: [121, .16, .03], formal: [335, .34, -.13]
+    }[styling.outfit];
+    const swatch = style && styling.style !== 'auto' ? style.swatch : garmentPalette;
+    const palette = swatch
+      ? {h: swatch[0], s: swatch[1], lShift: garmentPalette ? garmentPalette[2] : swatch[2]}
+      : (INTL_PHOTOS[look.templateId] ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0]);
+    const garmentStartY = Math.max(235, tpl.anchors.collarY - 10);
 
     for (let y = 0; y < CH; y++) {
       const inGarmentZone = palette && y >= garmentStartY;
@@ -1125,13 +1235,29 @@
 
         let r = src[idx], g = src[idx + 1], b = src[idx + 2];
 
-        if (blend > 0 && !isSkinPixel(r, g, b)) {
+        const bareNeckZone = y < 278 && Math.abs(x - tpl.anchors.faceCX) < 25;
+        if (blend > 0 && !bareNeckZone && !isSkinPixel(r, g, b)) {
           // 排除深黑发尾（上半部分延伸下来的极暗像素），专注衣物换色
           const [, s0, l0] = rgbToHsl(r, g, b);
           const isLikelyLongHair = (y < CH * 0.72 && l0 < 0.22 && s0 < 0.35);
-          if (!isLikelyLongHair && l0 > 0.07 && l0 < 0.96) {
-            const targetL = Math.max(0.1, Math.min(0.88, l0 + (palette.lShift || 0)));
-            const [nr, ng, nb] = hslToRgb(palette.h, palette.s, targetL);
+          if (!isLikelyLongHair && l0 > 0.07 && l0 < 0.98) {
+            const at = x - tpl.anchors.faceCX;
+            const clothingY = y - garmentStartY;
+            let stitch = 0, thread = palette.h, saturation = palette.s;
+            if (tailored && a > 160) {
+              if (styling.outfit === 'summer') {
+                stitch = (x % 11 < 2 ? .024 : 0) + (y % 17 === 0 ? .018 : 0);
+              } else if (styling.outfit === 'daily') {
+                stitch = ((x + 2 * y) % 9 === 0 ? .025 : 0) - (Math.abs(at) < 5 ? .05 : 0);
+              } else {
+                const trim = Math.abs(Math.abs(at) - (.43 * clothingY + 9)) < 2 && clothingY < 130;
+                const embroidered = ((x + y) % 23 < 2 && (x - y + 600) % 23 < 3);
+                stitch = trim ? .18 : (embroidered ? .10 : 0);
+                if (trim || embroidered) { thread = 42; saturation = .45; }
+              }
+            }
+            const targetL = Math.max(0.1, Math.min(0.88, l0 + (palette.lShift || 0) + stitch));
+            const [nr, ng, nb] = hslToRgb(thread, saturation, targetL);
             r = Math.round(r * (1 - blend) + nr * blend);
             g = Math.round(g * (1 - blend) + ng * blend);
             b = Math.round(b * (1 - blend) + nb * blend);
@@ -1173,12 +1299,12 @@
       }
       sctx.drawImage(figCan, 0, 0);
       sctx.restore();
-      drawRealisticAccessories(sctx, look, tpl.anchors, char);
+      drawRealisticAccessories(sctx, adornedLook, tpl.anchors, char);
       drawMoodAndSealOverlay(sctx, char, mood, tpl.anchors, look, true);
 
       const cropSize = 236;
       const sx = Math.max(0, Math.min(CW - cropSize, Math.round(CW / 2 - cropSize / 2)));
-      const sy = Math.max(0, Math.round(tpl.anchors.headTopY - 16));
+      const sy = 43;
       mctx.drawImage(stageCan, sx, sy, cropSize, cropSize, 0, 0, 200, 200);
     } else {
       drawStudioBackdrop(mctx, char, mood);
@@ -1189,7 +1315,7 @@
       }
       mctx.drawImage(figCan, 0, 0);
       mctx.restore();
-      drawRealisticAccessories(mctx, look, tpl.anchors, char);
+      drawRealisticAccessories(mctx, adornedLook, tpl.anchors, char);
       drawMoodAndSealOverlay(mctx, char, mood, tpl.anchors, look, false);
     }
 
@@ -1203,56 +1329,74 @@
   }
 
   // 本地旧母版维持预加载。国际照片按需加载，避免没进入国际街的玩家也下载全套。
-  const requestedPhotos = new Set();
+  const atlasLoads = new Map();
   const missingPhotos = new Set();
   let photoRenderQueued = false;
   let portraitRequestId = 0;
   const pendingPortraits = new Map();
+  const LOADING_IMG = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20360%20480%22%3E%3Crect%20width=%22360%22%20height=%22480%22%20fill=%22%23eee4d8%22/%3E%3C/svg%3E';
 
-  function rawPortraitSource(id, char) {
-    const fallback = String(char.gender || '').toUpperCase() === 'F'
-      ? TEMPLATE_FILES.f_gentle_nurse : TEMPLATE_FILES.m_honest_tech;
-    if (missingPhotos.has(id)) return LEGACY_INTL_FILES.has(id) ? `assets/portraits/${id}.jpg` : fallback;
-    return TEMPLATE_FILES[id] || fallback;
+  function rawPortraitSource(key) {
+    if (ATLAS[key] && !missingPhotos.has(key)) return LOADING_IMG;
+    if (LEGACY_INTL_FILES.has(key)) return `assets/portraits/${key}.jpg`;
+    return TEMPLATE_FILES[key] || TEMPLATE_FILES.f_gentle_nurse;
   }
 
   function refreshPendingPortraits() {
-    // Only replace img.src. Reopening a dialog would discard the current dialogue and keyboard focus.
     const active = new Set();
     for (const img of document.querySelectorAll('img[data-portrait-request]')) {
       const requestId = img.dataset.portraitRequest;
       const request = pendingPortraits.get(requestId);
       if (!request) continue;
-      const { char, mood, isAvatar, key } = request;
+      const { char, mood, isAvatar, key, styling } = request;
       if (missingPhotos.has(key) || processedTemplates[key]) {
-        img.src = buildCompositeDataURL(char, mood, isAvatar) || rawPortraitSource(key, char);
+        img.src = buildCompositeDataURL(char, mood, isAvatar, styling) || rawPortraitSource(key);
         delete img.dataset.portraitRequest;
-      } else if (INTL_PHOTOS[key] || !isPreloaded) active.add(requestId);
-      else delete img.dataset.portraitRequest;
+      } else active.add(requestId);
     }
     for (const id of pendingPortraits.keys()) {
       if (!active.has(id)) pendingPortraits.delete(id);
     }
   }
 
-  function loadPhoto(key) {
-    if (requestedPhotos.has(key)) return;
-    requestedPhotos.add(key);
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      try {
-        processedTemplates[key] = analyzeAndKeyTemplate(img, key);
-      } catch (err) {
-        missingPhotos.add(key);
-      }
-      queuePhotoRender();
-    };
-    img.onerror = () => {
+  function loadAtlasTemplate(key) {
+    const tile = ATLAS[key];
+    if (!tile || missingPhotos.has(key)) return null;
+    const group = tile[0];
+    let request = atlasLoads.get(group);
+    if (!request) {
+      const img = new Image();
+      request = { img, ready:false, failed:false, pending:new Set() };
+      atlasLoads.set(group, request);
+      img.decoding = 'async';
+      img.onload = () => {
+        request.ready = true;
+        for (const id of request.pending) loadAtlasTemplate(id);
+        request.pending.clear();
+        queuePhotoRender();
+      };
+      img.onerror = () => {
+        request.failed = true;
+        for (const id of request.pending) missingPhotos.add(id);
+        request.pending.clear();
+        queuePhotoRender();
+      };
+      img.src = ATLAS_ROOT + group + '.webp?v=27';
+    }
+    if (request.failed) {
       missingPhotos.add(key);
-      queuePhotoRender();
-    };
-    img.src = TEMPLATE_FILES[key];
+      return null;
+    }
+    if (!request.ready) {
+      request.pending.add(key);
+      return null;
+    }
+    try {
+      return (processedTemplates[key] ||= analyzeAndKeyTemplate(request.img, key, tile));
+    } catch {
+      missingPhotos.add(key);
+      return null;
+    }
   }
 
   function queuePhotoRender() {
@@ -1264,31 +1408,7 @@
     });
   }
 
-  function preloadLocalTemplates() {
-    const entries = Object.entries(TEMPLATE_FILES).filter(([key]) => !INTL_PHOTOS[key]);
-    let remaining = entries.length;
-    function settled() {
-      if (--remaining === 0) {
-        isPreloaded = true;
-        refreshPendingPortraits();
-      }
-    }
-    for (const [key, src] of entries) {
-      const img = new Image();
-      img.decoding = 'async';
-      img.onload = () => {
-        try {
-          processedTemplates[key] = analyzeAndKeyTemplate(img, key);
-        } finally {
-          settled();
-        }
-      };
-      img.onerror = settled;
-      img.src = src;
-    }
-  }
-
-  preloadLocalTemplates();
+  isPreloaded = true; // 统一图集均按需加载。
 
   // 对外统一接口：输出高清写实立绘 <img> 标签（首帧未解码完时先直接展示母版原图，零闪烁零卡通感）
   function renderPortraitSVG(char, options) {
@@ -1296,13 +1416,13 @@
     const mood = opts.mood || (char.divorcedReturn && !opts.ignoreDivorce ? 'divorced' : 'calm');
     const isAvatar = opts.mode === 'avatar';
     const look = resolveLook(char);
-    const composited = buildCompositeDataURL(char, mood, isAvatar);
+    const composited = buildCompositeDataURL(char, mood, isAvatar, opts.styling);
     const key = look.templateId;
-    const src = composited || rawPortraitSource(key, char);
+    const src = composited || rawPortraitSource(key);
     let pending = '';
-    if (!composited && !missingPhotos.has(key) && (INTL_PHOTOS[key] || !isPreloaded)) {
+    if (!composited && !missingPhotos.has(key) && ATLAS[key]) {
       const id = String(++portraitRequestId);
-      pendingPortraits.set(id, { key, char, mood, isAvatar });
+      pendingPortraits.set(id, { key, char, mood, isAvatar, styling:opts.styling });
       pending = ` data-portrait-request="${id}"`;
       // Drop records for off-screen output and callers that don't insert the markup.
       queuePhotoRender();
@@ -1316,7 +1436,7 @@
       : (effLookScore >= 70 ? 'filter:contrast(1.02) saturate(1.05);' : '');
     const fitStyle = (isAvatar
       ? 'width:100%;height:100%;object-fit:cover;object-position:center 14%;display:block;'
-      : 'width:100%;height:100%;object-fit:cover;object-position:center top;display:block;') + glamFilter;
+      : 'width:100%;height:100%;object-fit:contain;object-position:center top;display:block;') + glamFilter;
 
     return `<img class="char-svg ${isAvatar ? 'char-svg-avatar' : 'char-svg-card'}" src="${src}" alt="${char.name || '人物'}立绘" style="${fitStyle}" draggable="false"${pending} />`;
   }
@@ -1338,6 +1458,9 @@
   function getPixelSpriteSpec(char) {
     const look = resolveLook(char);
     const photo = INTL_PHOTOS[look.templateId];
+    const {styling, style, acc} = getWardrobeRendering(char, look);
+    const styledTop = { summer:'#b3d2db', daily:'#788b78', formal:'#6f3e57' }[styling.outfit]
+      || (styling.style !== 'auto' && style?.tint);
     const pal = photo ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0];
 
     const defaultTemplateOutfit = {
@@ -1377,14 +1500,15 @@
       hair: photo ? photo[2] : (isElder ? '#b4b2ae' : (isSenior ? '#6a6866' : (char.gender === 'F' ? '#33221c' : '#221d1b'))),
       longHair: photo ? (photo[5] === 'long' || photo[5] === 'scarf') : ['f_teen_fresh', 'f_refined_snob', 'f_gentle_nurse', 'f_sweet_baker'].includes(look.templateId),
       bunHair: photo ? photo[5] === 'bun' : ['f_cool_teacher', 'f_career_thirty', 'f_senior_warm', 'f_elder_sixty'].includes(look.templateId),
-      top: photo ? photo[4] : (pal ? pal.spriteHex : (defaultTemplateOutfit[look.templateId] || '#3a5a78')),
+      top: styledTop || (photo ? photo[4] : (pal ? pal.spriteHex : (defaultTemplateOutfit[look.templateId] || '#3a5a78'))),
       inner: char.gender === 'F' ? '#faf5ee' : '#e8edf2',
       bottom: char.gender === 'F' ? '#3f3640' : '#28303b',
-      hasGlasses: look.acc === 'glasses_gold' || look.acc === 'glasses_black' || NATIVE_GLASSES_TEMPLATES.has(look.templateId)
+      hasGlasses: ['glasses_gold','glasses_black','glasses_round'].includes(acc) || NATIVE_GLASSES_TEMPLATES.has(look.templateId)
     };
   }
 
   function getTemplatesByGender(gender, char) {
+    if (char && Number(char.age) < 18) return char.gender === 'F' ? ['f_teen_fresh','f_campus_bright'] : ['m_teen_campus'];
     if (char && char.isForeign) return getInternationalPool(char);
     const reqPrefix = String(gender || '').toUpperCase() === 'F' ? 'f_' : 'm_';
     return Object.keys(TEMPLATE_FILES).filter(k => k.startsWith(reqPrefix) && !INTL_PHOTOS[k]);
@@ -1443,6 +1567,8 @@
     getAvatarCanvasImage,
     getPixelSpriteSpec,
     getTemplatesByGender,
+    getStylingChoices,
+    normalizeStyling,
     get ready() { return isPreloaded; }
   };
 })();

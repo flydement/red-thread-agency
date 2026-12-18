@@ -4408,6 +4408,23 @@
       return null;
     }
 
+    setPortraitStyling(charId, styling, opts = {}) {
+      const target = this.findCharacterTarget(charId, opts);
+      if (!target || !target.char) return {ok:false, msg:'请先为这位嘉宾建档。'};
+      const next = window.PortraitEngine.normalizeStyling(target.char, styling);
+      const s = this.state;
+      const all = [...(s.members || []), ...(s.walkIns || []), ...Object.values(s.sceneCandidates || {}).flat()];
+      for (const item of [...(s.friends || []), ...(s.dating || []), ...(s.marriages || [])]) {
+        if (item) all.push(item.male, item.female);
+      }
+      for (const ch of new Set([target.char, ...all])) {
+        if (ch && ch.id === charId) ch.portraitStyling = { ...next };
+      }
+      window.PortraitEngine.clearCacheForCharacter(charId);
+      this.saveGame();
+      return {ok:true, styling:next};
+    }
+
     useShopProp(charId, propId, opts = {}) {
       const cfg = window.GAME_CONFIG;
       const prop = (cfg.SHOP_PROPS || []).find(p => p.id === propId);

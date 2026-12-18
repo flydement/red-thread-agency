@@ -35,16 +35,16 @@ const assert=require('node:assert/strict');
     return {retained,keptIdentity,idMonotonic};
   },key);
   // Slow down a not-yet-viewed photo while a conversation's current feedback remains on screen.
-  await page.route('**/f_intl_wf_silver_bob.webp',async route=>{await new Promise(r=>setTimeout(r,850)); await route.continue();});
+  await page.route('**/unified/africa.webp*',async route=>{await new Promise(r=>setTimeout(r,850)); await route.continue();});
   await page.evaluate(()=>{
     const e=window.GameEngine,u=window.GameUI;
-    const g=window.GAME_CONFIG.HANDCRAFTED_CHARACTERS.find(x=>x.preferredTemplateId==='f_intl_wf_silver_bob');
+    const g=window.GAME_CONFIG.HANDCRAFTED_CHARACTERS.find(x=>x.preferredTemplateId==='f_intl_black_twists');
     const ch=e.instantiateCharacter(g,true);
     u.openEncounter({type:'member_visit',char:ch,x:15,y:15});
     document.querySelector('#encounterSpeech').textContent='刚刚完成的探问结果';
     document.querySelector('[data-tea-topic="heart"]').focus();
   });
-  await page.waitForFunction(()=>document.querySelector('#encounterPortrait img')?.src.startsWith('data:'));
+  await page.waitForFunction(()=>document.querySelector('#encounterPortrait img')?.src.startsWith('data:image/jpeg'));
   report.feedbackPreserved=await page.evaluate(()=>document.querySelector('#encounterSpeech').textContent==='刚刚完成的探问结果'&&document.activeElement?.dataset.teaTopic==='heart');
   report.matchboard=await page.locator('#pane-matchboard').innerText().then(x=>x.trim().length>50&&!x.includes('NaN'));
   report.pageErrors=errors;
