@@ -3808,3 +3808,11 @@ input[type="checkbox"] {
 #neighborRelationshipDetail .neighbor-opt {display:flex;gap:6px;align-items:center;min-height:44px;cursor:pointer;}
 #neighborRelationshipDetail .neighbor-extra-body select {display:block;width:100%;min-width:0;min-height:44px;font-size:16px;}
 #neighborRelationshipDetail .neighbor-extra-body button {min-height:44px;white-space:normal;}
+
+
+#neighborRelationshipDetail .neighbor-consent-people {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+#neighborRelationshipDetail .neighbor-consent-person {display:flex;align-items:center;gap:5px;min-width:0;padding:4px;text-align:start;}
+#neighborRelationshipDetail .neighbor-consent-person .avatar-thumb {width:34px;height:34px;flex:0 0 34px;}
+#neighborRelationshipDetail .neighbor-consent-person strong,#neighborRelationshipDetail .neighbor-consent-person small {display:block;line-height:1.2;}
+#neighborRelationshipDetail .neighbor-consent-person[aria-expanded="true"] {border-color:#8b5c4a;background:#f2e8dc;}
+#neighborRelationshipDetail [data-neighbor-consent-form][hidden] {display:none;}

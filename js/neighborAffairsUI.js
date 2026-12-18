@@ -79,6 +79,7 @@
     const [a,b]=people;
     const offers=thread.status==='neighbor'?(window.NeighborActivityCards?.list(eng,a.id,b.id)||[]):[];
     const deep=window.NeighborAffairs.deepOptions?.(eng,thread.id);
+    const roster=deep?window.FamilyLife.roster(eng):null;
     const endFee=window.NeighborAffairs.endCost;
     const panel=(name,title,body)=>`<details class="neighbor-extra-panel" data-neighbor-extra="${name}" ${opened.includes(name)?'open':''}>
       <summary>${title}</summary><div class="neighbor-extra-body">${body}</div></details>`;
@@ -89,10 +90,20 @@
         <span>${safe(o.description||'')}</span>${o.reason?`<small>${safe(o.reason)}</small>`:''}</button>`).join('')}</div>`).join('')):'')+
       (deep?panel('deep','深入交流',`<p class="item-desc">双方自行确认后，剧情淡出。怀孕选项须两人都勾选，才进入 ${number(deep.pregnancyChance*100)}% 的游戏判定；两人都不勾选也可以继续。</p>
         ${deep.reason?`<p class="item-desc" id="neighborDeepReason">${safe(deep.reason)}</p>`:''}
-        <fieldset><legend>双方是否同意深入交流</legend>${people.map(p=>`<label class="neighbor-opt"><input type="checkbox" data-neighbor-deep-consent value="${safe(p.id)}" ${deep.reason?'disabled':''}>${safe(p.name)}本人同意</label>`).join('')}</fieldset>
-        <fieldset><legend>是否共同接受怀孕概率</legend>
-          ${deep.pregnancyReason?`<p class="item-desc">${safe(deep.pregnancyReason)}</p>`:''}
-          ${people.map(p=>`<label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" ${deep.reason||deep.pregnancyReason?'disabled':''}>${safe(p.name)}接受本次怀孕的可能</label>`).join('')}</fieldset>
+        <p class="item-desc">点人物头像，分别以两位当事人的身份选择；仅打开意愿选项不会记录同意。</p>
+        <div class="neighbor-consent-people" role="group" aria-label="选择当前操作身份">
+          ${people.map((p,i)=>`<button type="button" class="btn-subtle neighbor-consent-person" data-neighbor-consent-person="${i}" aria-expanded="false"
+            aria-controls="neighborConsentForm${i}" aria-label="以${safe(p.name)}的身份设置意愿">
+            <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(roster.get(p.id)?.[0]||p,{mode:'avatar',decorative:true})}</span>
+            <span><strong>${safe(p.name)}</strong><small data-neighbor-consent-state="${i}">尚未同意</small></span>
+          </button>`).join('')}
+        </div>
+        ${deep.pregnancyReason?`<p class="item-desc">${safe(deep.pregnancyReason)}</p>`:''}
+        ${people.map((p,i)=>`<fieldset id="neighborConsentForm${i}" data-neighbor-consent-form hidden>
+          <legend>当前操作身份：${safe(p.name)}</legend>
+          <label class="neighbor-opt"><input type="checkbox" data-neighbor-deep-consent value="${safe(p.id)}" ${deep.reason?'disabled':''}>我同意本次深入交流</label>
+          <label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" ${deep.reason||deep.pregnancyReason?'disabled':''}>我接受本次怀孕的可能</label>
+        </fieldset>`).join('')}
         <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>确认深入交流</button>`):'')+
       (typeof endFee==='number'&&['secret','exposed'].includes(thread.status)?panel('end','结束往来',`<p class="item-desc">任何一方都可以免费结束。也可以选择付费调解结案；两种方式都保留历史，不改变原家庭。</p>
         <label>以谁的身份结案<select id="neighborEndActor"><option value="">请选择本人身份</option>${people.map(p=>`<option value="${safe(p.id)}">${safe(p.name)}</option>`).join('')}</select></label>
@@ -168,9 +179,21 @@
     const consents=[...sheet.querySelectorAll('[data-neighbor-deep-consent]')];
     const pregnancy=[...sheet.querySelectorAll('[data-neighbor-pregnancy-consent]')];
     const picked=options=>options.filter(input=>input.checked&&!input.disabled).map(input=>input.value);
+    const consentPeople=[...sheet.querySelectorAll('[data-neighbor-consent-person]')];
+    const consentForms=[...sheet.querySelectorAll('[data-neighbor-consent-form]')];
+    consentPeople.forEach((btn,i)=>btn.addEventListener('click',()=>{
+      const expanding=btn.getAttribute('aria-expanded')!=='true';
+      consentPeople.forEach((tile,j)=>tile.setAttribute('aria-expanded',String(expanding&&i===j)));
+      consentForms.forEach((form,j)=>{form.hidden=!expanding||i!==j;});
+      if(expanding&&!consents[i].disabled)consents[i].focus({preventScroll:true});
+    }));
     for(const input of [...consents,...pregnancy])input.addEventListener('change',()=>{
       const count=picked(pregnancy).length;
       deepConfirm.disabled=picked(consents).length!==2||count===1;
+      consentPeople.forEach((tile,i)=>{
+        const state=tile.querySelector('[data-neighbor-consent-state]');
+        state.textContent=consents[i].checked?(pregnancy[i].checked?'已同意交流与怀孕判定':'已同意交流'):'尚未同意';
+      });
     });
     deepConfirm?.addEventListener('click',()=>performExtra(()=>{
       const pregnancyConsentIds=picked(pregnancy);
