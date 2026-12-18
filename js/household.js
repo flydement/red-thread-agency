@@ -13,7 +13,66 @@
   const partnerKey=role=>role==='male'?'female':'male';
   const getMarriage=(eng,id)=>(eng.state.marriages||[]).find(m=>m?.id===id);
   const canSee=caseRow=>caseRow?.state!=='hidden'&&Boolean(states[caseRow?.state]);
-  const canOpen=(m,row)=>Boolean(!m.forced&&!row.pendingNewPartner&&!row.coerced&&row.consent?.lead===true&&row.consent?.partner===true&&row.consent?.third===true);
+  const openModes=Object.freeze({auto:'按规则',yes:'同意开放',no:'不接受',trial:'本人同意收取 ¥10,000，试行 30 天'});
+  const trialCost=10000,trialDays=30;
+  const openMode=person=>Object.hasOwn(openModes,person?.openRelationshipMode)?person.openRelationshipMode:
+    person?.openRelationshipPreference===true?'yes':person?.openRelationshipPreference===false?'no':'auto';
+  const openPeople=(m,row)=>({lead:m?.[row?.lead],partner:m?.[partnerKey(row?.lead)],third:row?.person});
+  function openTrialTerms(eng,m,row){
+    const people=Object.entries(openPeople(m,row)).filter(([,p])=>openMode(p)==='trial'&&p?.id);
+    return {cost:people.length*trialCost,days:trialDays,people:people.map(([role,p])=>({role,id:p.id,name:p.name})),
+      remaining:row?.openTrial?Math.max(0,row.openTrial.until-eng.state.day):null};
+  }
+  function clearOpenTrial(row){
+    delete row.openTrial;
+  }
+  function settleOpenTrials(eng){
+    let changed=0;
+    for(const m of eng.state.marriages||[])for(const row of list(m)){
+      if(!row?.openTrial||row.openTrial.until>eng.state.day)continue;
+      const trial=row.openTrial;
+      delete row.openTrial;
+      if(row.state!=='open')continue;
+      row.state='discovered';row.reviewOn=null;
+      for(const role of trial.roles||[])if(['lead','partner','third'].includes(role)&&row.consent?.[role]!==false)
+        row.consent={...row.consent,[role]:null};
+      if(row.desk)row.desk.plan=null;
+      (row.decisions||=[]).push({day:eng.state.day,act:'open_trial_expired'});
+      changed++;
+    }
+    return changed;
+  }
+  function setOpenMode(eng,personId,mode,opts={}){
+    const target=eng.findCharacterTarget(personId,opts),person=target?.char;
+    if(!adults(eng)||!isAdult(person)||person.id!==personId||!Object.hasOwn(openModes,mode)||
+      (target.isMarried&&eng.isMarriageArchived(target.marriage))||
+      (window.TodayPressure&&!window.TodayPressure.available(eng,person)))
+      return {ok:false,msg:'请在当前成年人物自己的资料里设置意愿。'};
+    const old=openMode(person);
+    if(old===mode)return {ok:true,msg:'本人意愿未变，未扣费。'};
+    const copies=new Set([person,...(window.FamilyLife.roster?.(eng).get(personId)||[])]);
+    for(const p of copies){
+      p.openRelationshipMode=mode;
+      if(mode==='auto')delete p.openRelationshipPreference;
+      else p.openRelationshipPreference=mode!=='no';
+    }
+    for(const m of eng.state.marriages||[])for(const row of getVisible(eng,m)){
+      const entry=Object.entries(openPeople(m,row)).find(([,p])=>p?.id===personId);
+      if(!entry)continue;
+      const [role]=entry;
+      if(role==='third'&&row.coerced&&mode!=='no')continue;
+      if(mode==='no'&&row.state==='open'){
+        row.state='discovered';row.pendingNewPartner=false;row.reviewOn=null;clearOpenTrial(row);
+      }
+      if(row.state!=='open'){
+        row.consent={...row.consent,[role]:mode==='auto'?null:mode!=='no'};
+        if(row.desk)row.desk.plan=null;
+      }
+    }
+    eng.saveGame();
+    return {ok:true,msg:'已记录本人意愿：'+openModes[mode]+'。未扣费，不替任何人同意。'};
+  }
+  const canOpen=(m,row)=>Boolean(!m.forced&&!row.pendingNewPartner&&!row.coerced&&Object.values(openPeople(m,row)).every(p=>openMode(p)!=='no')&&row.consent?.lead===true&&row.consent?.partner===true&&row.consent?.third===true);
 
   function getVisible(eng,m) {
     if(!adults(eng)||!valid(eng,m))return [];
@@ -230,6 +289,7 @@
       row.lead=lead;
       row.carriedIntoMarriage=m.id;
       row.pendingNewPartner=true;
+      clearOpenTrial(row);
       row.consent={...row.consent,partner:null};
       if(row.desk)delete row.desk.plan;
       m.outsideRelations=[...list(m),row];
@@ -436,8 +496,11 @@
     const blocked=openEligibility(eng,m,row);
     if(blocked)return blocked;
     const names={lead:'发起方',partner:row.pendingNewPartner?'新配偶':'配偶',third:'第三者'};
-    const missing=Object.keys(names).filter(key=>row.consent?.[key]!==true);
-    return missing.length?'尚未同意：'+missing.map(key=>names[key]+(row.consent?.[key]===false?'（已拒绝）':'（待确认）')).join('、')+'。':'';
+    const people=openPeople(m,row),refused=key=>row.consent?.[key]===false||openMode(people[key])==='no';
+    const missing=Object.keys(names).filter(key=>row.consent?.[key]!==true||refused(key));
+    if(missing.length)return '尚未同意：'+missing.map(key=>names[key]+(refused(key)?'（已拒绝）':'（待确认）')).join('、')+'。';
+    const trial=openTrialTerms(eng,m,row);
+    return trial.cost>eng.state.money?'试行经费不足，需 ¥'+trial.cost.toLocaleString()+'。':'';
   }
   function reconfirmOpen(eng,mid,rid,role,rng=Math.random) {
     const m=getMarriage(eng,mid),row=getVisible(eng,m).find(x=>x.id===rid);
@@ -504,7 +567,18 @@
     if(act==='open'){
       const reason=openReason(eng,m,row);
       if(reason)return {ok:false,msg:reason};
+      const trial=openTrialTerms(eng,m,row);
       row.pendingNewPartner=false;
+      if(trial.cost){
+        eng.state.money-=trial.cost;
+        eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+trial.cost;
+        row.openTrial={until:eng.state.day+trial.days,roles:trial.people.map(p=>p.role)};
+        for(const {role} of trial.people){
+          const person=openPeople(m,row)[role];
+          person.openTrialReceived=(Number(person.openTrialReceived)||0)+trialCost;
+        }
+        (row.decisions ||= []).push({day:eng.state.day,act:'open_trial',amount:trial.cost});
+      }
       if(row.state==='discovered'||row.state==='pressured'){
         consequences(eng,m,row,'open');
         delete row.supportUntil;delete row.supportTier;delete row.reviewAcknowledgedOn;
@@ -526,7 +600,8 @@
     (row.decisions ||= []).push({day:eng.state.day,act});
     eng.saveGame();
     const msg={
-      open:'第三方已与夫妻并排显示；这是三方自愿的开放安排，不改变法定夫妻记录。',
+      open:row.openTrial?`已按三方自愿登记试行，并支付约定经费。试行至第 ${row.openTrial.until} 天，到期重新确认，不自动续费。`:
+        '第三方已与夫妻并排显示；这是三方自愿的开放安排，不改变法定夫妻记录。',
       pressure:'第三方留在家庭中；配偶处于压力下，信任、满意与契合下降，之后可能自动分开。',
       end:'已结束第三方关系。对方从家庭卡片移除，作为独立会员重新登记。'
     }[act];
@@ -591,8 +666,8 @@
       const trust=Number.isFinite(person.trust)?person.trust:55;
       return rng()<cap(.34+(trust-55)*.005+((m.compatibility||55)-55)*.007+offset,.08,.88);
     };
-    const leadOK=test?true:willing(m[lead],.22);
-    const partnerOK=test?test!=='partner_no':willing(m[partnerKey(lead)]);
+    const leadOK=test&&openMode(m[lead])==='auto'?true:willing(m[lead],.22);
+    const partnerOK=test&&openMode(m[partnerKey(lead)])==='auto'?test!=='partner_no':willing(m[partnerKey(lead)]);
     const guestOK=test?test!=='third_no':rng()<.75;
     if(!(leadOK&&partnerOK&&guestOK)){
       const refused=!leadOK?m[lead].name:(!partnerOK?m[partnerKey(lead)].name:'受邀者');
@@ -600,13 +675,15 @@
     }
     const res=registerOutside(eng,m,lead,gender,'all',rng);
     if(!res.ok)return res;
-    res.row.state='open';
+    const conditional=openTrialTerms(eng,m,res.row);
+    res.row.state=conditional.cost?'discovered':'open';
     res.row.publicInvite=true;
     res.row.revealedOn=eng.state.day;
     (res.row.decisions ||= []).push({day:eng.state.day,act:'public_invite'});
     // Accepted invitations occupy a household slot but are not repeatable satisfaction bonuses.
     eng.saveGame();
-    return {ok:true,row:res.row,msg:'三人都同意；受邀者已公开加入家庭面板，不需要先走曝光剧情。'};
+    return {ok:true,row:res.row,msg:conditional.cost?'已生成自愿限期试行提案，请在家庭关系协商确认费用。未扣费。':
+      '三人都同意；受邀者已公开加入家庭面板，不需要先走曝光剧情。'};
   }
 
   function normalizeMarriage(m) {
@@ -1382,6 +1459,7 @@
     if(action==='apply'){
       if(!d.plan||d.plan.day!==eng.state.day||d.plan.state!==row.state)return {ok:false,msg:'关系状态已变化，或今天没有仍有效的协商方案。请重新问清意愿。'};
       if(d.plan.kind==='open'&&family&&row.state==='discovered'&&!family.forced&&!row.coerced){
+        if(openTrialTerms(eng,family,row).cost)return {ok:false,msg:'有当事人只同意付费试行，请在家庭关系协商查看并确认费用。'};
         const prev=row.consent;
         row.consent={lead:true,partner:true,third:true};
         const r=resolve(eng,family.id,row.id,'open');
@@ -1420,5 +1498,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,acknowledgeReview,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,publicForceCandidates,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,acknowledgeReview,openModes,openMode,openTrialTerms,setOpenMode,settleOpenTrials,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,publicForceCandidates,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

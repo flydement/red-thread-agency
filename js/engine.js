@@ -1199,6 +1199,7 @@
           this.ageAllCharactersForNewYear(s.year);
         }
       }
+      window.HouseholdRelations.settleOpenTrials?.(this);
       window.FamilyLife.settlePregnancies(this);
       window.SpousePregnancy.settle(this);
       window.HouseholdRelations.settleBirths(this);
@@ -2888,6 +2889,7 @@
           m.pendingAnniversary = yNow;
         }
       });
+      window.HouseholdRelations.settleOpenTrials?.(this);
       window.FamilyLife.settlePregnancies(this);
       window.SpousePregnancy.settle(this);
       window.HouseholdRelations.settleBirths(this);

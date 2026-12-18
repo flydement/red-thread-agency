@@ -2461,6 +2461,7 @@
       const canReview=row.state==='discovered'||row.state==='pressured'&&!row.pendingNewPartner||row.state==='open'&&row.pendingNewPartner;
       const dueReview=row.state==='pressured'&&!row.pendingNewPartner&&Number.isFinite(row.reviewOn)&&e.state.day>=row.reviewOn&&row.reviewAcknowledgedOn!==row.reviewOn;
       const openBlock=canReview?h.openReason(e,m,row):'';
+      const openTrial=h.openTrialTerms(e,m,row);
       const paidOpen=h.pressureOpenStatus(e,m,row);
       this.openModal(`
         <h2 class="section-heading">家庭关系协商 · ${h.states[row.state]}</h2>
@@ -2483,9 +2484,10 @@
           <li>${this.escapeAttr(row.person.name)}：${verdict(row.consent?.third)}</li>
         </ul>
         <div class="choice-stack">
+          ${openTrial.remaining!==null?`<p class="county-plan" id="familyOpenTrialActive">三方自愿试行 · 剩余 ${openTrial.remaining} 天，到期重新确认，不自动续费。</p>`:''}
           ${canReview?`<section class="family-child-controls family-open-controls">
             <h3>确认三方意愿</h3>
-            ${openBlock?`<p class="item-desc" id="familyOpenReason">${this.escapeAttr(openBlock)}</p>`:'<p class="item-desc" id="familyOpenReason">三方均已同意，可以免费登记。</p>'}
+            ${openBlock?`<p class="item-desc" id="familyOpenReason">${this.escapeAttr(openBlock)}</p>`:`<p class="item-desc" id="familyOpenReason">三方均已同意，${openTrial.cost?'可确认试行费用。':'可以免费登记。'}</p>`}
             <label class="family-activity-picker">单独征询
               <select id="outsideOpenParty">
                 <option value="partner">配偶 · ${this.escapeAttr(partner.name)}</option>
@@ -2494,7 +2496,8 @@
               </select>
             </label>
             <button type="button" class="btn-subtle" id="outsideAskOpen">询问这位的意愿</button>
-            <button type="button" class="choice-option family-open-register" data-outside-act="open" aria-describedby="familyOpenReason">按三方意愿，登记自愿开放</button>
+            ${openTrial.cost?`<p class="item-desc" id="familyOpenTrialTerms">本人提出的试行条件：${this.escapeAttr(openTrial.people.map(p=>p.name).join('、'))}各自收取 ¥10,000。仅三方同意并登记后才扣费，试行 30 天。</p>`:''}
+            <button type="button" class="choice-option family-open-register" data-outside-act="open" aria-describedby="familyOpenReason${openTrial.cost?' familyOpenTrialTerms':''}">${openTrial.cost?'支付 ¥'+openTrial.cost.toLocaleString()+'，登记自愿试行':'按三方意愿，登记自愿开放'}</button>
             ${childFeedback?`<p class="county-plan" tabindex="-1" role="status" id="outsideChildResult">${this.escapeAttr(childFeedback)}</p>`:''}
             ${row.coerced?`<button type="button" class="btn-subtle" id="outsideVoluntaryDesk">到台账询问第三者本人意愿</button>`:''}
           </section>`:''}
@@ -4268,6 +4271,14 @@
         </div>
 
         ${opts.fromAnonymous?askAnonymousHtml:''}
+        ${pressureEligible&&showPrivateHistory?`<details id="profileOpenWill" class="profile-fold">
+          <summary>三方开放 · 本人意愿</summary>
+          <label for="profileOpenWillSelect">以 ${this.escapeAttr(ch.name)} 的身份设置本人意愿</label>
+          <select id="profileOpenWillSelect" class="profile-career-select">${Object.entries(window.HouseholdRelations.openModes).map(([key,label])=>
+            `<option value="${key}" ${window.HouseholdRelations.openMode(ch)===key?'selected':''}>${this.escapeAttr(label)}</option>`).join('')}</select>
+          <button type="button" class="btn-subtle" id="profileOpenWillSave">保存本人意愿</button>
+          <p id="profileOpenWillFeedback" class="item-desc" role="status">仅记录本人的选择。试行条款需三方同意后在家庭协商确认，不会自动付款。</p>
+        </details>`:''}
         ${pressureEligible?`<section class="county-plan" id="profileTodayPressure" aria-label="今日抗压">
           <button type="button" class="btn-subtle" id="profileBuyTodayPressure" ${pressureActive||!ch.countyHouseholdPressure?'disabled':''}>今日抗压 · ¥500</button>
           <p class="item-desc" id="profileTodayPressureStatus" role="status">${this.escapeAttr(opts.pressureFeedback||(pressureActive?
@@ -4874,6 +4885,12 @@
         document.getElementById('profileHusbandKnowledgeFeedback').textContent=out.msg;
         if(!out.ok)select.value=select.value==='yes'?'no':'yes';
       }));
+      document.getElementById('profileOpenWillSave')?.addEventListener('click',()=>{
+        const select=document.getElementById('profileOpenWillSelect');
+        const out=window.HouseholdRelations.setOpenMode(window.GameEngine,ch.id,select.value,modalTargetOpts);
+        if(out.ok)this.renderAll();
+        document.getElementById('profileOpenWillFeedback').textContent=out.msg;
+      });
       document.getElementById('profileBuyTodayPressure')?.addEventListener('click',()=>{
         const out=pressureTool.pay(window.GameEngine,ch.id,modalTargetOpts);
         if(out.ok){
