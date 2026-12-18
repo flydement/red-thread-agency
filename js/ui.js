@@ -5494,6 +5494,7 @@
       const sb = Object.assign(window.GameEngine.getDefaultSandboxSpawn(), window.GameEngine.state.sandboxSpawn || {});
       const jobs = window.GameEngine.getAllJobOptions();
       const curW = window.GameEngine.getCurrentWeather();
+      const cleanup=window.AnonymousSandboxCleanup.inspect(engine);
       this.openModal(`
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
           <h2 class="section-heading" style="margin:0;">沙盒工具箱与存档管理</h2>
@@ -5527,6 +5528,14 @@
               启用付费同意按钮（¥10,000 游戏币）</label>
             <p class="item-desc" id="rtaPracticeAnonymousPaidStatus" role="status">${window.AnonymousLedger.paidConsentEnabled(engine)?'已开启，可在当前人物资料记录本人的决定。':'默认关闭，不影响免费询问。'}</p>
             ${window.AnonymousLedger.sandboxPicker(this,engine)}
+            <details class="sb-section" id="anonymousCleanupSection">
+              <summary>清理旧匿名沙盒人物（可删除 ${cleanup.removable.length} 位）</summary>
+              <p class="item-desc">只删除带匿名沙盒标记且没有关联记录的人物。家庭、子女、孕期和已有关系记录会保留；建议先存测试快照。</p>
+              ${cleanup.removable.length?`<p class="item-desc">将删除：${cleanup.removable.map(p=>this.escapeAttr(p.name)).join('、')}</p>`:'<p class="item-desc">暂无可以删除的测试人物。</p>'}
+              ${cleanup.protected.length?`<p class="item-desc">保留 ${cleanup.protected.length} 位关联人物：</p>
+                <ul class="item-desc">${cleanup.protected.map(p=>`<li>${this.escapeAttr(p.name)}：${this.escapeAttr(p.reason||'仍有关联记录')}</li>`).join('')}</ul>`:''}
+              <button type="button" class="btn-danger-subtle" id="anonymousCleanupConfirm" ${cleanup.removable.length?'':'disabled'}>确认删除 ${cleanup.removable.length} 位</button>
+            </details>
             ${countyState.adults?'':'<p class="item-desc">请先勾选上方「开启成人关系与家庭剧情」。</p>'}
           </div>
           <div class="county-test-event"><label for="rtaPracticeEvent">指定来信</label><select id="rtaPracticeEvent">
@@ -5820,6 +5829,18 @@
         this.setTab('manage');
       };
       window.AnonymousLedger.bindSandboxPicker(document,eng,goToAnonymous);
+      document.getElementById('anonymousCleanupConfirm').addEventListener('click',()=>{
+        const out=window.AnonymousSandboxCleanup.remove(eng,{expectedIds:cleanup.removable.map(p=>p.id)});
+        this.toast(out.msg,out.ok?'jade':'warn');
+        if(out.ok&&Array.isArray(this.anonymousSandboxSelection)){
+          const removed=new Set(out.removedIds||[]);
+          this.anonymousSandboxSelection=this.anonymousSandboxSelection.filter(id=>!removed.has(id));
+        }
+        this.renderAll();
+        this.openSandboxModal();
+        const panel=document.getElementById('anonymousCleanupSection');
+        if(panel){panel.open=true;panel.querySelector('summary')?.focus();panel.scrollIntoView({block:'nearest'});}
+      });
       document.getElementById('rtaPracticeAnonymousPaidConsent').addEventListener('change',e=>{
         const enable=e.currentTarget.checked;
         const updated=window.AnonymousLedger.setPaidConsent(eng,enable);

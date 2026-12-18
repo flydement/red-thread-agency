@@ -33,7 +33,7 @@ const assert=require('node:assert/strict');
    }
    assert.equal(new Set(layouts).size,4);
    await actor(f.man).click();await actor(f.woman).click();
-   assert.match(await p.locator('#anonymousVenueIdentity').textContent(),/当前扮演：匿名茶客 · 对话对象：匿名书友/);
+   assert.match(await p.locator('#anonymousVenueIdentity').textContent(),/当前扮演：匿名书友 · 对话对象：匿名茶客/);
    const act=key=>p.locator(`[data-anonymous-scene-action="${key}"]`);
    const log=p.locator('#anonymousVenueDialogue');
    const score=p.locator('#anonymousVenueRapport progress');
@@ -45,7 +45,7 @@ const assert=require('node:assert/strict');
    assert.notEqual(await log.locator('li').last().textContent(),first);
    assert.equal(await score.getAttribute('value'),'48');
    await act('swap').click();
-   assert.match(await p.locator('#anonymousVenueIdentity').textContent(),/当前扮演：匿名书友/);
+   assert.match(await p.locator('#anonymousVenueIdentity').textContent(),/当前扮演：匿名茶客/);
    assert.equal(await score.getAttribute('value'),'48');
    await act('greeting').click();await act('boundaries').click();await act('story').click();
    assert.equal(await score.getAttribute('value'),'100');

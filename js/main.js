@@ -4,7 +4,11 @@
    《红线事务所：临江县婚介所》启动入口 (main.js)
    ========================================================================== */
 
+// The visible release badge follows the boot script's cache version, not a separate hard-coded counter.
+const releaseId=document.currentScript?.src?new URL(document.currentScript.src).searchParams.get('v'):'';
 window.addEventListener('DOMContentLoaded', () => {
+  const versionBadge=document.getElementById('gameVersion');
+  if(versionBadge&&/^\d+(?:\.\d+)*$/.test(releaseId||''))versionBadge.textContent='v'+releaseId;
   const boot = window.GameEngine.loadOrNew();
 
   const canvas = document.getElementById('pixelCanvas');
