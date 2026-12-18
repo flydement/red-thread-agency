@@ -4475,6 +4475,10 @@
     }
 
     findCharacterTarget(charId, opts = {}) {
+      if(opts?.outsideStyle){
+        const person=window.HouseholdRelations?.portraitTarget(this,opts.outsideStyle);
+        return person?.id===charId?{char:person,isOutside:true,isMarried:false,isFriend:false,isDating:false}:null;
+      }
       const s = this.state;
       if (opts && opts.marriageId) {
         const m = (s.marriages || []).find(x => x.id === opts.marriageId);
@@ -4523,8 +4527,7 @@
     }
 
     setPortraitStyling(charId, styling, opts = {}) {
-      const outside=opts.outsideStyle?window.HouseholdRelations.portraitTarget(this,opts.outsideStyle):null;
-      const target=outside?.id===charId?{char:outside}:this.findCharacterTarget(charId,opts);
+      const target=this.findCharacterTarget(charId,opts);
       if (!target || !target.char) return {ok:false, msg:'请先为这位嘉宾建档。'};
       const next = window.PortraitEngine.normalizeStyling(target.char, styling);
       const s = this.state;
@@ -4545,8 +4548,7 @@
       const prop = (cfg.SHOP_PROPS || []).find(p => p.id === propId);
       if (!prop) return { ok: false, msg: '未找到该道具' };
 
-      const outside=propId==='prop_trait_coach'&&opts.outsideStyle?window.HouseholdRelations.portraitTarget(this,opts.outsideStyle):null;
-      const target=outside?.id===charId?{char:outside}:this.findCharacterTarget(charId,opts);
+      const target=this.findCharacterTarget(charId,opts);
       if (!target || !target.char) return { ok: false, msg: '未找到该人物档案' };
       const ch = target.char;
       if(propId==='prop_trait_coach'){
@@ -4730,7 +4732,7 @@
           needPortraitRefresh = true;
           const ajieBonus = this.hasStaff('outreach_ajie');
           if (ajieBonus) ch.willingness = clamp((ch.willingness || 60) + 10, 0, 100);
-          this.changeReputation({ conscience: 5 + (ajieBonus ? 3 : 0), reliable: 3 + (ajieBonus ? 2 : 0) }, `用体面转行推荐信帮扶${ch.name}开启新生活`);
+          this.changeReputation({ conscience: 5 + (ajieBonus ? 3 : 0), reliable: 3 + (ajieBonus ? 2 : 0) }, target.isOutside?'完成一笔私人转行推荐':`用体面转行推荐信帮扶${ch.name}开启新生活`);
           const propReaction = isMarried && marriage ? this.computePartnerJobReaction(marriage, role, ch, oldPropJob, nextPropJob) : null;
           effectDesc = `成功帮扶转行为「${ch.job}」并彻底告别旧行，口碑大涨${propReaction ? '｜' + propReaction.summary : '，信任+25、意愿+18'}！`;
         } else {
@@ -4761,7 +4763,7 @@
       }
 
       const costTag = usedInventory ? '消耗库存×1' : `直购扣费 -¥${paidCost}`;
-      if(outside)this.addHandbook('人物私教支出',`完成一笔私教服务（${costTag}）。`);
+      if(target.isOutside)this.addHandbook('私人档案服务',`完成一笔私人档案服务（${costTag}）。`);
       else this.addHandbook('道具改造', `对${isMarried ? '已婚' : '会员'}「${ch.name}」使用「${prop.name}」（${costTag}）：${effectDesc}`);
       this.saveGame();
       this.emit('prop_used', { char: ch, prop, effectDesc, paidCost, usedInventory, isMarried });
@@ -4922,7 +4924,7 @@
           ch.careerResetDone = true;
           ch.hasReformed = true;
           ch.wealthSub = '已转行稳定就业';
-          this.changeReputation({ conscience: 4, reliable: 2 }, `介绍${ch.name}从「${oldJob}」体面转行「${item.job}」`);
+          this.changeReputation({ conscience: 4, reliable: 2 }, target.isOutside?'完成一笔私人转行服务':`介绍${ch.name}从「${oldJob}」体面转行「${item.job}」`);
         }
       }
 
@@ -4979,7 +4981,7 @@
           ? '（已记录历史职业）'
           : `（信任+${wasReformed ? 22 : 12}、意愿+${wasReformed ? 18 : 10}）`);
       const msg = `已为 ${ch.name} 切换职业「${oldJob} → ${item.job}」（${feeText}）${wealthMsg}${wasReformed ? '，已彻底告别旧行！' : '！'}${extraDesc}`;
-      this.addHandbook('职业切换', msg);
+      this.addHandbook('职业切换', target.isOutside?`完成一笔私人职业服务（${feeText}）。`:msg);
       this.saveGame();
       this.emit('job_referred', { char: ch, oldJob, newJob: item.job, fee, isMarried, partnerReaction });
       return { ok: true, msg, char: ch, oldJob, newJob: item.job, fee, partnerReaction };
@@ -5067,7 +5069,7 @@
         ch.patience = clamp((ch.patience || 60) + 6, 0, 100);
         ch.propAffinityBonus = clamp((ch.propAffinityBonus || 0) + (tgtObj.rank >= 4 ? 2 : 1), 0, 12);
         if (tgtObj.rank >= 4) {
-          this.changeReputation({ prestige: tgtObj.rank >= 5 ? 2 : 1 }, `协助${ch.name}完成「${newEdu}」学历深造`);
+          this.changeReputation({ prestige: tgtObj.rank >= 5 ? 2 : 1 }, target.isOutside?'完成一笔私人进修服务':`协助${ch.name}完成「${newEdu}」学历深造`);
         }
       }
 
@@ -5153,7 +5155,7 @@
       }
 
       const msg = `已为 ${ch.name} 变更学历「${oldEdu} → ${newEdu}」（扣费 -¥${cost}）${partnerReaction ? '｜伴侣反应：' + partnerReaction.summary : (isUpgrade ? '，信任与相亲竞争力提升！' : '！')}`;
-      this.addHandbook('学历进修', msg);
+      this.addHandbook('学历进修', target.isOutside?`完成一笔私人进修服务（扣费 -¥${cost}）。`:msg);
       this.saveGame();
       this.emit('education_changed', { char: ch, oldEdu, newEdu, cost, isMarried, partnerReaction });
       return { ok: true, msg, char: ch, oldEdu, newEdu, cost, partnerReaction };

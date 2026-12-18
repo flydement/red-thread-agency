@@ -56,10 +56,11 @@
     }));
     pane.innerHTML=tabs+`
       <section class="county-panel relationship-desk" id="relationshipDesk">
-        <div class="county-title"><h2 class="section-heading">第三者关系台账</h2>
-          ${enabled?`<span class="county-tag">${rows.length} 段在册 · 本时段 ${Math.max(0,eng.state.talkPoints||0)} 次谈话</span>`:''}</div>
+        <div class="county-title"><h2 class="section-heading">第三者关系台账${enabled?` · ${rows.length} 段在册`:''}</h2>
+          ${enabled?`<span class="county-tag">本时段 ${Math.max(0,eng.state.talkPoints||0)} 次谈话</span>`:''}</div>
         ${enabled?`
-          <p class="item-desc">仅供事务所查看。未公开关系不会显示在婚后家庭卡或县城来信。催促不等于同意；执行转正前需另行确认。</p>
+          <p class="relationship-count-banner" id="officeCount" role="status"></p>
+          <p class="item-desc">仅供事务所查看。未曝光关系只在私下名单和当事人档案中显示，不会发来信。执行转正前需另行确认。</p>
           <div class="relationship-filters">
             <label>查看方式<select id="officeGroup">
               <option value="family">按家庭</option><option value="owner">按发起方</option><option value="third">按第三者</option>
@@ -70,7 +71,6 @@
             </select></label>
             <label>搜索当事人<input id="officeSearch" type="search" maxlength="40" placeholder="姓名" autocomplete="off"></label>
           </div>
-          <p class="item-desc relationship-count" id="officeCount" role="status"></p>
           <div id="officeResults"></div>`:
         `<div class="empty-state-box"><p>成年剧情关闭时，不显示私下关系。</p>
           <button type="button" class="btn-subtle" id="officeGoInbox">去县城来信设置</button></div>`}

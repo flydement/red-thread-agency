@@ -2865,6 +2865,7 @@
       const marriagesList = Array.isArray(s.marriages) ? s.marriages : [];
       const subTab = this.manageSubTab || 'todo';
       const countyCount = window.CountyChronicle.readInbox(window.GameEngine).length;
+      const outsideCount = window.HouseholdRelations.adults(window.GameEngine)?window.HouseholdRelations.deskCases(window.GameEngine).length:null;
       const subTabBarHtml = `
         <div class="segmented-control manage-subtabs" role="tablist" aria-label="经营与关系管理切换">
           <button type="button" class="seg-btn ${subTab === 'todo' ? 'is-active' : ''}" data-msub="todo">☑ 经营待办</button>
@@ -2874,7 +2875,7 @@
           <button type="button" class="seg-btn ${subTab === 'friends' ? 'is-active' : ''}" data-msub="friends">🤝 朋友 (${friendsList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'dating' ? 'is-active' : ''}" data-msub="dating">💕 交往 (${datingList.length})</button>
           <button type="button" class="seg-btn ${subTab === 'married' ? 'is-active' : ''}" data-msub="married">💍 结婚 (${marriagesList.length})</button>
-          <button type="button" class="seg-btn ${subTab === 'outside' ? 'is-active' : ''}" data-msub="outside">第三者</button>
+          <button type="button" class="seg-btn ${subTab === 'outside' ? 'is-active' : ''}" data-msub="outside">第三者${outsideCount!==null?` <span class="relationship-tab-count" aria-label="${outsideCount} 段在册">${outsideCount}</span>`:('')}</button>
         </div>
       `;
 
@@ -3630,6 +3631,7 @@
               </div>
             ` : ''}
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px;">
+              ${canStyleOutside?`<button type="button" class="btn-subtle" id="profileJumpAttributes">修改属性</button>`:''}
               ${tags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(45,120,90,0.11);color:var(--accent-jade);">${t}</span>`).join('')}
               <button type="button" class="btn-subtle" id="btnProfileToggleNoEx" style="font-size:11px;padding:2px 8px;">${ch.preferNoEx ? '🚫 介意有前任：已开' : '○ 介意有前任：未开'}</button>
               ${!ch.isForeign ? `<button type="button" class="btn-subtle" id="btnProfileTogglePreferIntl" style="font-size:11px;padding:2px 8px;">${ch.preferIntl ? '🌍 偏好跨国恋：已开' : '○ 偏好跨国恋：未开'}</button>` : ''}
@@ -3802,14 +3804,7 @@
           </div>
         ` : ''}
 
-        ${canStyleOutside ? `<div class="county-plan">
-          <label for="profileTargetTrait">性格私教目标</label>
-          <select id="profileTargetTrait"><option value="">请选择新性格（不会自动更换）</option>
-            ${personalityChoices.map(([key,trait])=>`<option value="${key}" ${key===ch.mainTrait?'disabled':''}>${trait.name}</option>`).join('')}
-          </select>
-          <button type="button" class="btn-subtle btn-xs" data-use-prop="prop_trait_coach">使用指定性格私教课</button>
-        </div>`:''}
-        ${(isRegisteredMember || (isMarried && marriedRec)) ? (() => {
+        ${(isRegisteredMember || (isMarried && marriedRec) || canStyleOutside) ? (() => {
           const allProps = cfg.SHOP_PROPS || [];
           const rawCareers = (window.GameEngine.getAllSwitchableCareers ? window.GameEngine.getAllSwitchableCareers() : (cfg.CAREER_REFERRAL_LIST || []));
           const careerList = rawCareers.filter(c => c.job !== ch.job && (ch.age || 0) >= (c.minAge || 18));
@@ -3817,9 +3812,9 @@
           const traitEntries = personalityChoices;
           const ajieDisc = window.GameEngine.hasStaff && window.GameEngine.hasStaff('outreach_ajie');
           return `
-            <div style="padding:12px;border-radius:10px;background:rgba(184,37,42,0.045);border:1px solid rgba(184,37,42,0.18);margin-bottom:14px;">
+            <section id="profileAttributeEditor" tabindex="-1" class="profile-attribute-editor">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-                <p class="item-title" style="margin:0;">🎁 道具改造（外观 / 属性 / 家境 / 生活 · 直接扣费使用）</p>
+                <p class="item-title" style="margin:0;">${canStyleOutside?'修改属性 · 性格、外观、家境与生活':'🎁 道具改造（外观 / 属性 / 家境 / 生活 · 直接扣费使用）'}</p>
                 <span class="item-desc" style="margin:0;">当前现金：<strong>¥${(s.money || 0).toLocaleString()}</strong> · 有库存优先扣库存</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
@@ -3879,7 +3874,7 @@
                   <button type="button" class="btn-primary" id="btnProfileChangeEdu" style="white-space:nowrap;">🎓 付费更改学历</button>
                 </div>
               </div>
-            </div>
+            </section>
           `;
         })() : ''}
 
@@ -3897,6 +3892,9 @@
       const closeBtn = document.getElementById('btnCloseProfile');
       if (closeBtn) closeBtn.addEventListener('click', () => opts.onProfileBack ? opts.onProfileBack() : this.closeModal());
       if(opts.onProfileBack)document.querySelector('.profile-modal-head h2')?.focus({preventScroll:true});
+      const jumpAttributes=()=>document.getElementById('profileAttributeEditor')?.focus();
+      document.getElementById('profileJumpAttributes')?.addEventListener('click',jumpAttributes);
+      if(opts.keepAttributeEditor)jumpAttributes();
       document.getElementById('profileSecretInvite')?.addEventListener('click',()=>this.openSecretInvite(marriedRec.id,marriedRole));
       document.getElementById('profilePrivateContinuations')?.addEventListener('click',()=>this.openPrivateContinuations(ch));
 
@@ -3978,7 +3976,9 @@
         });
       }
 
-      const modalTargetOpts = isMarried && marriedRec
+      const modalTargetOpts = canStyleOutside
+        ? {outsideStyle:opts.outsideStyle,allowDirectBuy:true}
+        : isMarried && marriedRec
         ? { isMarried: true, marriageId: marriedRec.id, role: marriedRole, allowDirectBuy: true }
         : (isDating && datingRec
           ? { isMarried: false, isDating: true, datingId: datingRec.id, role: marriedRole, allowDirectBuy: true }
@@ -4011,7 +4011,7 @@
           preview.innerHTML = portrait.renderPortraitSVG(ch, { mood: 'calm', ignoreDivorce: isMarried, styling });
         };
         const apply = styling => {
-          const result = window.GameEngine.setPortraitStyling(ch.id, styling, {...modalTargetOpts,outsideStyle:opts.outsideStyle});
+          const result = window.GameEngine.setPortraitStyling(ch.id, styling, modalTargetOpts);
           if (!result.ok) { status.textContent = result.msg; return; }
           ch.portraitStyling = { ...result.styling };
           for (const el of selects) el.value = result.styling[el.dataset.portraitStyle];
@@ -4038,8 +4038,8 @@
           const res = window.GameEngine.togglePreferIntl(ch.id, modalTargetOpts);
           if (res && res.ok) {
             this.toast(res.msg, 'jade');
-            this.openProfileModal(ch.id, modalTargetOpts);
             this.renderAll();
+            reopenProfile();
           }
         });
       }
@@ -4074,7 +4074,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
           this.toast(res.msg, 'gold');
           this.renderAll();
-          reopenProfile({ lastJobReaction: res.partnerReaction || null });
+          reopenProfile({ lastJobReaction: res.partnerReaction || null,keepAttributeEditor:canStyleOutside });
         });
       }
 
@@ -4110,7 +4110,7 @@
         btn.addEventListener('click', () => {
           const traitSel = document.getElementById('profileTargetTrait');
           const targetTrait = traitSel && traitSel.value ? traitSel.value : null;
-          const res = window.GameEngine.useShopProp(ch.id, btn.dataset.useProp, Object.assign({}, modalTargetOpts, {targetTrait,outsideStyle:opts.outsideStyle}));
+          const res = window.GameEngine.useShopProp(ch.id, btn.dataset.useProp, Object.assign({}, modalTargetOpts, {targetTrait}));
           if (!res.ok) {
             if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
             this.toast(res.msg, 'warn');
@@ -4121,7 +4121,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(isNeg ? 'warn' : 'match');
           this.toast(res.msg, isNeg ? 'warn' : 'gold');
           this.renderAll();
-          reopenProfile({ lastJobReaction: res.partnerReaction || null });
+          reopenProfile({ lastJobReaction: res.partnerReaction || null,keepAttributeEditor:canStyleOutside });
         });
       });
 
@@ -4143,7 +4143,7 @@
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('match');
           this.toast(res.msg, 'gold');
           this.renderAll();
-          reopenProfile();
+          reopenProfile({keepAttributeEditor:canStyleOutside});
         });
       }
     },

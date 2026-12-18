@@ -3419,3 +3419,9 @@ input[type="checkbox"] {
 .secret-recruit-line {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
 .family-child-controls .choice-option {width:100%}
 .family-child-controls small {display:block;margin-top:3px}
+
+.profile-attribute-editor {padding:12px;border-radius:10px;background:rgba(184,37,42,.045);border:1px solid rgba(184,37,42,.18);margin-bottom:14px;min-width:0}
+.profile-attribute-editor:focus-visible {outline:2px solid var(--accent-jade);outline-offset:-2px}
+#profileJumpAttributes {min-height:36px}
+.relationship-tab-count {display:inline-block;min-width:1.4em;padding:1px 4px;border-radius:99px;background:var(--surface-tint);color:var(--text-ink);font-weight:700;font-variant-numeric:tabular-nums}
+.relationship-count-banner {margin:6px 0 8px;padding:6px 8px;border:1px solid var(--border-ink);border-radius:6px;background:var(--surface-tint);color:var(--text-ink);font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
