@@ -1,0 +1,127 @@
+'use strict';
+
+(function(){
+  const levels=Object.freeze({auto:'自动',easy:'毫不介意',normal:'一般在意',strong:'十分在意',very:'非常在乎',strict:'精神洁癖'});
+  const methods=Object.freeze({plain:{label:'普通坦白',fee:0,bonus:0},plead:{label:'恳求坦白',fee:0,bonus:.16},paid:{label:'金钱坦白',fee:10000,bonus:.32}});
+  const labels={anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣'};
+  const profiles={normal:[.65,.12],strong:[1,.30],very:[1.35,.57],strict:[1.6,1],auto:[1,.30]};
+  const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
+  const rows=eng=>Array.isArray(eng.state.relationshipDisclosures)?eng.state.relationshipDisclosures:[];
+  const mode=p=>Object.hasOwn(levels,p?.relationshipConcern)?p.relationshipConcern:'auto';
+  const enabled=eng=>window.CountyChronicle.data(eng.state).adults===true;
+  const people=p=>[p?.male,p?.female];
+  const identified=(p,a,b)=>a!==b&&people(p).some(v=>v?.id===a)&&people(p).some(v=>v?.id===b);
+  const pairKey=p=>JSON.stringify(people(p).map(x=>x.id).sort());
+  const seen=(eng,kind,id,pairId,actorId)=>rows(eng).some(r=>r.kind===kind&&r.incident===id&&r.pairId===pairId&&r.actorId===actorId);
+  const matching=(eng,id)=>{
+    for(const [slot,married] of [['marriages',true],['dating',false]])for(const pair of eng.state[slot]||[]){
+      if(married&&eng.isMarriageArchived(pair)||!people(pair).every(adult))continue;
+      const actor=people(pair).find(p=>p.id===id);
+      if(actor)return {pair,married,actor,partner:people(pair).find(p=>p.id!==id)};
+    }
+    return null;
+  };
+  function setMode(eng,id,value,opts={}){
+    const target=eng.findCharacterTarget(id,opts),p=target?.char;
+    if(!enabled(eng)||!adult(p)||p.id!==id||!Object.hasOwn(levels,value)||(target.isMarried&&eng.isMarriageArchived(target.marriage)))
+      return {ok:false,msg:'只能设置当前可操作的成年人物自己的反应。'};
+    const copies=new Set([p,...(window.FamilyLife.roster?.(eng).get(id)||[])]);
+    for(const item of copies)item.relationshipConcern=value;
+    eng.saveGame();
+    return {ok:true,msg:'已保存本人介意程度：'+levels[value]+'。'};
+  }
+  const top=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+  const down=(x,delta)=>top((Number.isFinite(x)?x:60)-delta,0,100);
+  function react(eng,pair,married,partner,{kind,impact=12,method=null,rng=Math.random}={}){
+    if(!adult(partner))return null;
+    const preference=mode(partner);
+    if(!method&&preference==='auto')return null;
+    if(preference==='easy')return {separated:false,forgiven:true,noImpact:true};
+    const [scale,odds]=profiles[preference];
+    const stat=married?'satisfaction':'affection';
+    const before=Number.isFinite(pair[stat])?pair[stat]:60;
+    const forgiven=Boolean(method&&rng()<top(.19+before*.004+method.bonus-(preference==='strict'?.37:preference==='very'?.17:0),.03,.93));
+    const change=Math.max(1,Math.round(impact*scale*(method?(forgiven?.22:.72):1)));
+    pair[stat]=down(pair[stat],change);
+    pair.compatibility=down(pair.compatibility,Math.ceil(change*.55));
+    for(const p of people(pair))p.trust=down(p.trust,Math.ceil(change*.5));
+    if(married){
+      eng.ensureMarriagePatience?.(pair);
+      if(pair.spousePatience)for(const role of ['male','female'])pair.spousePatience[role]=down(pair.spousePatience[role],Math.ceil(change*.4));
+    }
+    const risk=method?top(odds*(forgiven?.12:.68)-method.bonus*.32,0,1):odds;
+    let separated=false;
+    if((!method&&preference==='strict')||pair[stat]===0||risk>0&&rng()<risk){
+      if(married)separated=Boolean(eng.adviseDivorce?.(pair.id)?.ok);
+      else separated=Boolean(eng.breakupDating?.(pair.id,'伴侣得知'+labels[kind]+'后分手',false)?.ok);
+    }
+    return {separated,forgiven,noImpact:false};
+  }
+  function list(eng,id){
+    const ctx=matching(eng,id);
+    if(!enabled(eng))return {options:[],received:[]};
+    const received=rows(eng).filter(r=>r.partnerId===id);
+    if(!ctx)return {options:[],received};
+    const s=eng.state,{pair,partner,married}=ctx;
+    const options=[];
+    const add=(kind,incident,label,quantity=1)=>{
+      const previous=rows(eng).filter(r=>r.kind===kind&&r.incident===incident&&r.pairId===pair.id&&r.actorId===id&&r.partnerId===partner.id);
+      if(kind==='anonymous'?previous.some(x=>x.quantity>=quantity):previous.length)return;
+      options.push({kind,incident,label,quantity});
+    };
+    const count=Math.max(0,(Number(window.AnonymousLedger.countForPerson(eng,id))||0)-Math.max(0,Number(s.monasticAnonymousBaselines?.[id])||0));
+    const prior=Object.hasOwn(s.anonymousExposure||{},pairKey(pair))?s.anonymousExposure[pairKey(pair)]:null;
+    if(count>0&&!(prior?.person===id&&prior.exposed>=count))add('anonymous','count',labels.anonymous,count);
+    if(married)for(const r of s.neighborAffairs||[]){
+      if(r?.status!=='secret'||r.monasticClosed||!r.participantIds?.includes(id))continue;
+      if(r.originals?.some(x=>x.id===id&&x.spouseId===partner.id&&x.marriageId===pair.id))add('neighbor',r.id,labels.neighbor);
+    }
+    for(const t of s.privateCompanionThreads||[]){
+      if(t?.discovered||t?.monasticClosed||!(t?.intimateCount>0)||!t.participantIds?.includes(id))continue;
+      if(t.originalLinks?.some(x=>x.who===id&&x.partner===partner.id&&x.id===pair.id&&x.kind===(married?'marriages':'dating')))
+        add('private',t.id,labels.private);
+    }
+    return {...ctx,options,received};
+  }
+  function linkedFacts(eng,r){
+    if(r.kind==='anonymous'){
+      const match=x=>x?.motherId===r.actorId&&Number.isFinite(x?.dueDay)&&x.dueDay<=r.day+270;
+      const pending=(eng.state.anonymousPregnancies||[]).filter(match).map(x=>({dueDay:x.dueDay}));
+      const born=(eng.state.childLifeArchive||[]).filter(x=>x?.child?.anonymousOrigin===true&&x.parents?.[0]?.id===r.actorId&&
+        x.child.anonymousPregnancyDay<=r.day).map(x=>({child:x.child,record:x}));
+      return [...pending,...born];
+    }
+    return (eng.state.secretFamilyRecords||[]).filter(x=>(r.kind==='neighbor'?x?.neighborId:x?.companionId)===r.incident&&
+      x.parentIds?.includes(r.actorId)&&(x.status==='pending'||x.status==='born')&&
+      (!Number.isFinite(x.dueDay)||x.dueDay<=r.day+270)).map(x=>({child:x.child,dueDay:x.status==='pending'?x.dueDay:null,record:x}));
+  }
+  function disclose(eng,id,kind,incident,key,rng=Math.random){
+    const ctx=list(eng,id),selected=ctx.options.find(o=>o.kind===kind&&o.incident===incident),method=methods[key];
+    if(!selected||!Object.hasOwn(methods,key)||!ctx.partner)return {ok:false,msg:'没有可向当前伴侣坦白的新记录。'};
+    if(!Number.isFinite(eng.state.money)||eng.state.money<method.fee)return {ok:false,msg:'游戏币不足，未告知，也未扣费。'};
+    const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day};
+    eng.state.relationshipDisclosures=[...rows(eng),r];
+    if(method.fee){eng.state.money-=method.fee;(eng.state.stats ||= {}).totalExpense=(Number(eng.state.stats.totalExpense)||0)+method.fee;}
+    const out=react(eng,ctx.pair,ctx.married,ctx.partner,{kind,method,rng});
+    r.forgiven=out.forgiven;r.separated=out.separated;
+    const facts=linkedFacts(eng,r);
+    eng.addEventLog?.('私下坦白','当事人已向当时的伴侣坦白。内容只在双方资料中显示。','general');
+    eng.saveGame();
+    return {ok:true,separated:out.separated,msg:`已私下告知${ctx.partner.name}。 ${out.separated?(ctx.married?'双方离婚。':'双方分手。'):
+      out.noImpact?'对方毫不介意，关系数值不变。':out.forgiven?'对方愿意原谅。':'对方暂未原谅。'}${facts.length?'已同时告知关联的孕期或子女。':''}`};
+  }
+  function offerCare(eng,id,childId){
+    const ctx=list(eng,id);
+    if(!ctx.actor||mode(ctx.actor)!=='easy')return {ok:false,msg:'当前没有本人愿意共同照护的记录。'};
+    const fact=ctx.received.flatMap(r=>linkedFacts(eng,r)).find(x=>x.child?.id===childId);
+    if(!fact?.record||!fact.child||fact.child.familyLifeDecision==='leave'||eng.getChildAgeMonths(fact.child)>=216)
+      return {ok:false,msg:'当前没有符合条件的未成年子女。'};
+    const parents=fact.record.parentIds||fact.record.parents?.map(p=>p.id)||[];
+    if(parents.includes(id))return {ok:false,msg:'本人已是登记的亲生父母。'};
+    fact.record.careIds=[...new Set([...(fact.record.careIds||[]),id])];
+    fact.child.householdCareIds=[...new Set([...(fact.child.householdCareIds||[]),id])];
+    eng.saveGame();
+    return {ok:true,msg:'已自愿加入共同照护，不改变孩子的亲生父母或主要照护人。'};
+  }
+  window.RelationshipDisclosure={levels,methods,labels,mode,setMode,seen,react,list,linkedFacts,disclose,offerCare,identified};
+})();

@@ -334,7 +334,7 @@
     for(const t of rows(eng)){
       const chats=intimateCount(t);
       if(!validRow(t)||t.discovered||!chats||!numeric(t.nextCheckDay)||t.nextCheckDay>today(eng))continue;
-      const eligible=stillAtRisk(eng,t);
+      const eligible=stillAtRisk(eng,t).filter(({link})=>!window.RelationshipDisclosure?.seen(eng,'private',t.id,link.id,link.who));
       changed=true;
       t.nextCheckDay=eligible.length?today(eng)+WEEK:null;
       if(!eligible.length||rng()>=riskFromCount(chats))continue;
@@ -343,6 +343,14 @@
       t.nextCheckDay=null;
       const affected=[],fractures=[];
       for(const {link,original} of eligible){
+        if(!active(eng,link.kind).includes(original))continue;
+        const target=[original.male,original.female].find(p=>p.id===link.partner);
+        const custom=window.RelationshipDisclosure?.react(eng,original,link.kind==='marriages',target,{kind:'private',impact:12,rng});
+        if(custom){
+          affected.push(link.kind==='marriages'?'夫妻关系':'交往关系');
+          if(custom.separated)fractures.push({kind:link.kind,id:link.id});
+          continue;
+        }
         const main=link.kind==='marriages'?'satisfaction':'affection';
         original[main]=clamp(numeric(original[main],60)-(link.kind==='marriages'?10:12));
         original.compatibility=clamp(numeric(original.compatibility,60)-5);

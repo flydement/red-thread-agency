@@ -4102,6 +4102,9 @@
       const privateHistory=window.PrivateHistory;
       const showPrivateHistory=window.CountyChronicle.data(s).adults&&privateHistory.adult(ch);
       const pressureTool=window.TodayPressure;
+      const disclosureTool=window.RelationshipDisclosure;
+      const disclosureOptions=showPrivateHistory?disclosureTool.list(window.GameEngine,ch.id):{options:[],received:[]};
+
       const pressureEligible=pressureTool.available(window.GameEngine,ch)&&!(marriedRec&&window.GameEngine.isMarriageArchived(marriedRec));
       const pressureActive=pressureEligible&&pressureTool.active(window.GameEngine,ch);
 
@@ -4271,6 +4274,28 @@
         </div>
 
         ${opts.fromAnonymous?askAnonymousHtml:''}
+        ${pressureEligible&&showPrivateHistory?`<details id="profileDisclosure" class="profile-fold" ${opts.keepDisclosure?'open':''}>
+          <summary>伴侣往来 · 本人介意程度与坦白</summary>
+          <label for="profileConcernSelect">以 ${this.escapeAttr(ch.name)} 的身份设置本人反应</label>
+          <select id="profileConcernSelect" class="profile-career-select">${Object.entries(disclosureTool.levels).map(([key,label])=>
+            `<option value="${key}" ${disclosureTool.mode(ch)===key?'selected':''}>${label}</option>`).join('')}</select>
+          <button type="button" class="btn-subtle" id="profileConcernSave">保存本人反应</button>
+          <p class="item-desc">自动沿用原规则；毫不介意时不扣关系数值，可自愿共同照护；精神洁癖在被动发现时会离婚或分手。</p>
+          ${disclosureOptions.options.length?`<label for="profileDisclosureCase">选择本人要坦白的记录
+            <select id="profileDisclosureCase">${disclosureOptions.options.map((item,i)=>`<option value="${i}">${item.label} · 记录 ${i+1}</option>`).join('')}</select></label>
+            <p class="item-desc">只向对应伴侣坦白。恳求和付费会提高原谅概率，但不保证结果；只告知关联孕期或子女。</p>
+            <div class="county-choices">${Object.entries(disclosureTool.methods).map(([key,m])=>`<button type="button" class="btn-subtle" data-profile-disclose="${key}">${m.label}${m.fee?' · ¥'+m.fee.toLocaleString():''}</button>`).join('')}</div>`:
+            '<p class="item-desc">暂无可向当前伴侣坦白的新记录。</p>'}
+          <p id="profileDisclosureFeedback" class="item-desc" role="status">${this.escapeAttr(opts.disclosureFeedback||'')}</p>
+          ${disclosureOptions.received.length?`<h3>伴侣的私下告知</h3>${disclosureOptions.received.slice(-8).reverse().map(report=>`<section class="county-plan">
+            <strong>${disclosureTool.labels[report.kind]} · 第 ${this.escapeAttr(report.day)} 天</strong>
+            ${disclosureTool.linkedFacts(window.GameEngine,report).map(f=>f.child?
+              `<p class="item-desc">关联子女：${this.escapeAttr(f.child.nickname||'子女')}${report.kind==='anonymous'?' · 生父未知':''}
+              ${disclosureTool.mode(ch)==='easy'&&window.GameEngine.getChildAgeMonths(f.child)<216&&disclosureOptions.actor?
+                `<button type="button" class="btn-subtle btn-xs" data-disclosure-care="${this.escapeAttr(f.child.id)}" ${f.record?.careIds?.includes(ch.id)?'disabled':''}>${f.record?.careIds?.includes(ch.id)?'已共同照护':'愿意共同照护'}</button>`:''}</p>`:
+              `<p class="item-desc">关联孕期 · 距预产期 ${Math.max(0,f.dueDay-s.day)} 天${report.kind==='anonymous'?' · 生父未知':''}</p>`).join('')}
+            </section>`).join('')}`:''}
+        </details>`:''}
         ${pressureEligible&&showPrivateHistory?`<details id="profileOpenWill" class="profile-fold">
           <summary>三方开放 · 本人意愿</summary>
           <label for="profileOpenWillSelect">以 ${this.escapeAttr(ch.name)} 的身份设置本人意愿</label>
@@ -4885,6 +4910,23 @@
         document.getElementById('profileHusbandKnowledgeFeedback').textContent=out.msg;
         if(!out.ok)select.value=select.value==='yes'?'no':'yes';
       }));
+      const disclosureFeedback=out=>{
+        if(out.ok){
+          this.renderAll();
+          if(out.separated)this.openCharacterProfileModal(ch.id,{keepDisclosure:true,disclosureFeedback:out.msg});
+          else reopenProfile({keepDisclosure:true,disclosureFeedback:out.msg});
+        }else document.getElementById('profileDisclosureFeedback').textContent=out.msg;
+      };
+      document.getElementById('profileConcernSave')?.addEventListener('click',()=>{
+        const value=document.getElementById('profileConcernSelect').value;
+        disclosureFeedback(disclosureTool.setMode(window.GameEngine,ch.id,value,modalTargetOpts));
+      });
+      document.querySelectorAll('[data-profile-disclose]').forEach(btn=>btn.addEventListener('click',()=>{
+        const n=Number(document.getElementById('profileDisclosureCase').value),item=disclosureOptions.options[n];
+        if(item)disclosureFeedback(disclosureTool.disclose(window.GameEngine,ch.id,item.kind,item.incident,btn.dataset.profileDisclose));
+      }));
+      document.querySelectorAll('[data-disclosure-care]').forEach(btn=>btn.addEventListener('click',()=>
+        disclosureFeedback(disclosureTool.offerCare(window.GameEngine,ch.id,btn.dataset.disclosureCare))));
       document.getElementById('profileOpenWillSave')?.addEventListener('click',()=>{
         const select=document.getElementById('profileOpenWillSelect');
         const out=window.HouseholdRelations.setOpenMode(window.GameEngine,ch.id,select.value,modalTargetOpts);

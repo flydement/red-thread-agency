@@ -93,7 +93,7 @@
       if(r.status!=='born'||!r.child||!Array.isArray(r.parentIds))continue;
       if(r.exposed&&all.has(r.child.id))continue;
       all.set(r.child.id,{key:r.child.id,child:r.child,parents:r.parentIds.map((id,i)=>({id,name:r.parentNames?.[i]||'未登记姓名'})),
-        careIds:[],secretRef:r.id,familyId:r.familyId||''});
+        careIds:r.careIds||[],secretRef:r.id,familyId:r.familyId||''});
     }
     return all;
   }

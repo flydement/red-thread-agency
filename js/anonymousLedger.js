@@ -203,7 +203,7 @@
       const names = ['小满','豆豆','小禾','安安','柚子','小雨','念念','星星'];
       const child = {id,nickname:names[eng.uid%names.length],gender:Math.random()<.5?'f':'m',
         birthYear:dob.year,birthMonth:dob.month,birthDay:dob.day,age:0,lastAgedYear:s.year,fatherUnknown:true,
-        biologicalToHusband:false,householdParentIds:[mother.id],householdParentLabels:[mother.name],
+        anonymousOrigin:true,anonymousPregnancyDay:pending.dueDay-duration,biologicalToHusband:false,householdParentIds:[mother.id],householdParentLabels:[mother.name],
         custodianId:mother.id,custodianName:mother.name,gifted:false};
       (s.childLifeArchive ||= []).push({key:id,child,parents:[{id:mother.id,name:mother.name}],careIds:[],familyId:''});
       const family = home(eng,mother.id);
@@ -234,6 +234,9 @@
       const afterCleanse=id=>Math.max(0,count(eng,id)-Math.max(0,Number(s.monasticAnonymousBaselines?.[id])||0));
       const nA=afterCleanse(a.id),nB=afterCleanse(b.id);
       const n=Math.max(nA,nB),source=nA>0?a:b;
+      const policy=window.RelationshipDisclosure;
+      const disclosed=(s.relationshipDisclosures||[]).some(r=>r.kind==='anonymous'&&r.pairId===pair.id&&r.actorId===source.id&&r.quantity>=n);
+      if(disclosed)continue;
       if(n<3||(nA>0&&nB>0))continue;
       const key=JSON.stringify([a.id,b.id].sort());
       if(!s.anonymousExposure||typeof s.anonymousExposure!=='object'||Array.isArray(s.anonymousExposure))s.anonymousExposure={};
@@ -246,6 +249,13 @@
       exposures++;
       Object.assign(memo,{person:source.id,exposed:n,exposedDay:s.day});
       const impact=Math.min(26,10+(n-3)*2);
+      const custom=policy?.react(eng,pair,married,source===a?b:a,{kind:'anonymous',impact,rng});
+      if(custom){
+        const note=custom.noImpact?'一方得知伴侣的匿名经历，但并不介意，关系数值未改变。':
+          custom.separated?'匿名经历曝光后，伴侣选择结束关系。':'匿名经历曝光后，两人对这段关系有分歧。';
+        eng.addEventLog('匿名经历曝光',note,'crisis');
+        continue;
+      }
       pair.compatibility=down(pair.compatibility,Math.ceil(impact*.65),65);
       for(const p of [a,b])p.trust=down(p.trust,Math.ceil(impact*.55),60);
       if(married){

@@ -130,18 +130,23 @@
       if(current?.id===person.id&&current!==person)current.relationshipHistory=person.relationshipHistory;
     }
   }
-  function expose(eng,entry,{divorce=true,selfExposedBy=null}={}){
+  function expose(eng,entry,{divorce=true,selfExposedBy=null,rng=Math.random}={}){
     if(!usableEntry(entry)||entry.status!=='secret')return result(false,'这段友邻关系已无待曝光事项。');
     const people=livePeople(eng,entry);
-    const before=entry.participantIds.map((_,i)=>originalMarriage(eng,entry,i)?.id).filter(Boolean);
+    const before=entry.participantIds.flatMap((actorId,i)=>{
+      const pair=originalMarriage(eng,entry,i);
+      return pair?[{pair,actorId,partner:[pair.male,pair.female].find(p=>p.id!==actorId)}]:[];
+    });
     entry.status='exposed';
     entry.exposedDay=eng.state.day;
     if(selfExposedBy)entry.selfExposedBy=selfExposedBy;
     mark(eng,entry,people);
     const ended=[];
-    if(divorce)for(const mid of new Set(before)){
-      const r=eng.adviseDivorce(mid);
-      if(r.ok)ended.push(mid);
+    if(divorce)for(const {pair,actorId,partner} of before){
+      const policy=window.RelationshipDisclosure;
+      if(policy?.seen(eng,'neighbor',entry.id,pair.id,actorId))continue;
+      const custom=policy?.react(eng,pair,true,partner,{kind:'neighbor',impact:16,rng});
+      if(custom?custom.separated:eng.adviseDivorce(pair.id).ok)ended.push(pair.id);
     }
     entry.divorcedIds=[...new Set([...(entry.divorcedIds||[]),...ended])];
     // Set the public child record only after original spouses have separated.
@@ -205,7 +210,7 @@
       if(!usableEntry(entry)||entry.status!=='secret'||eng.state.day<(entry.nextReviewDay||0))continue;
       if(!entry.participantIds.some((_,i)=>originalMarriage(eng,entry,i)))continue;
       checked=true;entry.nextReviewDay=eng.state.day+7;
-      if(rng()<discoveryRisk(eng,entry)&&expose(eng,entry).ok)exposed++;
+      if(rng()<discoveryRisk(eng,entry)&&expose(eng,entry,{rng}).ok)exposed++;
     }
     if(checked)eng.saveGame();
     return exposed;
