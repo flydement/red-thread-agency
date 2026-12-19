@@ -1215,7 +1215,11 @@
           <h3>参加社区活动</h3><p class="item-desc">先报名，当天签到，活动实际结算后两天内领取个人补贴。</p>${eventView}
           <div class="county-choices"><button class="btn-subtle" data-n2-street type="button">临江县商业街</button></div>`;
       }else{
-        content=desk.home(ui,a,personalToday(p))+lifeTools(a);
+        const goals=a.age>=18?`<div class="m3-goal-bar" aria-label="本人的成长与委托">
+          <button type="button" class="btn-subtle" data-m3-life-plan><strong>生活计划</strong><small>${esc(window.M3LifePlan.status())}</small></button>
+          <button type="button" class="btn-subtle" data-m3-requests><strong>街坊委托</strong><small>接一单街区差事</small></button>
+        </div>`:'';
+        content=goals+desk.home(ui,a,personalToday(p))+lifeTools(a);
       }
       el.innerHTML=`<section class="n2-panel n2-town">${content}</section>`;
       desk.bind(ui,el,a);
@@ -1247,6 +1251,8 @@
     el.querySelectorAll('[data-n2-street]').forEach(b=>b.onclick=()=>window.N2Street?.open(ui));
     el.querySelectorAll('[data-n2-host]').forEach(b=>b.onclick=()=>window.N2Gossip.open(ui,window.N2Town.host().id));
     el.querySelectorAll('[data-n2-life]').forEach(b=>b.onclick=()=>window.N2Life.open(ui,b.dataset.n2Life));
+    el.querySelectorAll('[data-m3-life-plan]').forEach(b=>b.onclick=()=>window.M3LifePlan.open(ui));
+    el.querySelectorAll('[data-m3-requests]').forEach(b=>b.onclick=()=>window.N2Town.openRequests(ui));
     el.querySelectorAll('[data-n2-work]').forEach(b=>b.onclick=()=>window.N2Work?.open(ui));
     el.querySelectorAll('[data-n2-tab]').forEach(b=>b.onclick=()=>{
       ui.setTab(b.dataset.n2Tab);

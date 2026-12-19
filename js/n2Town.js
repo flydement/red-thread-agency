@@ -19,6 +19,7 @@
   }
   function visit(id){
     if(!current()||!Object.hasOwn(scenes(),id))return;
+    trackRequest('visit',id);
     const row=edit(id);
     if(row.visited===day())return;
     row.visited=day();
@@ -207,6 +208,7 @@
       row.familiarity=clamp(row.familiarity+10);
       line=story.help[choice][1];
       N().personalProgress('help');
+      trackRequest('help',sc.id);
     }else if(kind==='gift'){
       if(row.gifted===day()||before>=100)return fail('心意已经收到，不用再破费啦。');
       if(source!==N().walletMode(a.id))return fail('钱包已更换，请重新确认。');
@@ -220,6 +222,7 @@
       if(row.chatted!==day())row.favor=clamp(before+10);
       row.chatted=day();
       N().personalProgress('chat');
+      trackRequest('chat',sc.id);
     }else if(kind==='introduce'){
       if(before<25)return fail('再熟悉一点吧，好感达到 25 就可以引见。');
       const peer=[...guestsAt(sc)].find(p=>!N().known(p.id)&&p.n2TalkPreference!==false);
@@ -258,9 +261,48 @@
     N().profile(a.id).walkingRouteClaimed=r.cycle;N().save();
     return {ok:true,msg:gained?`两处街区共增加 ${gained} 点本人的熟悉度。`:'已记下本期足迹，两处熟悉度皆已满。'};
   }
+  const boardStops=[['market','station','park','teahouse'],['teachers','park','teahouse','market'],['nightmarket','teahouse','station','teachers']];
+  function requests(){
+    const a=current(), today=day();
+    if(!a||!Number.isSafeInteger(today)||today<1)return null;
+    const cycle=Math.floor((today-1)/4), end=cycle*4+4;
+    const [aStop,bStop,helper,cStop]=boardStops[cycle%boardStops.length];
+    const offers=[
+      {id:'delivery',label:'送社区告示',detail:'将本期告示分送到两处站点；到站即记一份。',pay:140,steps:[['visit',aStop],['visit',bStop]]},
+      {id:'help',label:'支援街区摊位',detail:'到指定街区，为当地熟人实际帮一次忙。',pay:120,steps:[['help',helper]]},
+      {id:'interview',label:'收集街坊口述',detail:'分别到两处街区，与当地熟人聊聊近况。',pay:160,steps:[['chat',helper],['chat',cStop]]}
+    ];
+    const row=N().profile(a.id).neighborhoodRequest;
+    const stored=(!row||row.cycle!==cycle)?null:row;
+    const offer=stored&&offers.find(x=>x.id===stored.id);
+    const done=Array.isArray(stored?.done)?stored.done:[];
+    const completed=offer?offer.steps.filter(([action,id])=>done.includes(action+':'+id)).length:0;
+    return {cycle,end,offers,offer,completed,done,claimed:stored?.claimed===true,ready:Boolean(offer&&completed===offer.steps.length&&!stored?.claimed)};
+  }
+  function trackRequest(action,id){
+    const a=current(), board=requests();
+    if(!a||!board?.offer||board.claimed||!board.offer.steps.some(([key,place])=>key===action&&place===id))return;
+    const token=action+':'+id, row=N().profile(a.id).neighborhoodRequest;
+    if(!board.done.includes(token))row.done=[...board.done,token];
+  }
+  function acceptRequest(id){
+    const a=current(),board=requests();
+    if(!a||!board||N().isNearDeath?.(a.id))return fail('当前人物暂不可接委托。');
+    if(board.offer)return fail('本期已选择一项委托，每期只可接一项。');
+    if(!board.offers.some(o=>o.id===id))return fail('这项委托已不在本期告示上。');
+    N().profile(a.id).neighborhoodRequest={cycle:board.cycle,id,done:[],claimed:false};
+    N().save();return {ok:true,msg:'已接委托，只记录从现在起完成的指定任务。'};
+  }
+  function claimRequest(){
+    const a=current(),board=requests();
+    if(!a||!board?.ready)return fail('本期委托尚未完成、已过期或已经领取。');
+    if(!N().credit(board.offer.pay,a.id,{source:'personal'}))return fail('暂时无法存入本人的钱包，委托仍可领取。');
+    N().profile(a.id).neighborhoodRequest.claimed=true;
+    N().save();return {ok:true,msg:`委托已结算，本人钱包 +¥${board.offer.pay}。`};
+  }
   function notebook(ui){
     const a=current();if(!a)return;
-    const esc=ui.escapeAttr,p=progress(),list=Object.values(scenes()),r=route();
+    const esc=ui.escapeAttr,p=progress(),list=Object.values(scenes()),r=route(),board=requests();
     ui.openModal(`<section class="n2-book"><header class="n2-sheet-head"><h2>我的临江手账</h2>
       <button class="btn-subtle" id="n2BookClose" type="button">合上</button></header>
       <p>走过 ${p.visited} / ${p.total} 处 · 收集 ${p.stamps} 枚街区印章</p>
@@ -272,6 +314,18 @@
       <ul>${r.stops.map(id=>`<li>${esc(scenes()[id].name)} · ${r.visited.includes(id)?'已到访':'未到访'}</li>`).join('')}</ul>
       <p class="item-desc">办完后，每站为本人增加至多 12 点街区熟悉度。</p>
       ${r.claimed?'<p>本期已领取。</p>':`<button class="btn-subtle" id="n2ClaimWalkingRoute" type="button" ${r.ready?'':'disabled'}>记录本期足迹</button>`}</section>`:''}
+      ${board?`<section class="county-plan" id="n2NeighborhoodRequests"><h3>街坊委托公告</h3>
+      <p>第 ${board.end} 天截止；每四天刷新。每期选一项，只结算到本人钱包。</p>
+      ${(board.offer?[board.offer]:board.offers).map(o=>`<article class="county-plan"><strong>${esc(o.label)} · ¥${o.pay}</strong><p>${esc(o.detail)}</p>
+        <ul class="m3-request-steps">${o.steps.map(([action,id])=>{
+          const done=board.done.includes(action+':'+id);
+          const here=scene().id===id&&action!=='visit';
+          return `<li><span>${{visit:'到访',chat:'聊天',help:'帮忙'}[action]} · ${esc(scenes()[id].name)}${done?'（已完成）':''}</span>
+            ${board.offer&&!done?`<button type="button" class="btn-subtle" data-m3-request-go="${id}" data-action="${action}">${here?'找当地街坊':'前往'}</button>`:''}</li>`;
+        }).join('')}</ul>
+        ${board.offer?'<p>进度 '+board.completed+'/'+o.steps.length+'。'+(board.claimed?'本期已领取。':board.ready?'全部完成，可领取。':'还需完成上方未标记的行动。')+'</p>':
+         `<button type="button" class="btn-subtle" data-n2-neighborhood-request="${o.id}">接下委托</button>`}</article>`).join('')}
+      ${board.offer&&!board.claimed?`<button type="button" class="btn-subtle" id="n2ClaimNeighborhoodRequest" ${board.ready?'':'disabled'}>领取本人报酬</button>`:''}</section>`:''}
       <div class="n2-stamps">${list.map(sc=>{
         const row=read(sc.id),story=stories[sc.id],stamp=row.stamp;
         return `<button type="button" data-n2-visit="${sc.id}" class="n2-stamp ${stamp?'is-stamped':''}">
@@ -290,9 +344,22 @@
       const out=claimRoute();if(out.ok)notebook(ui);
       ui.toast(out.msg,out.ok?'jade':'warn');
     });
+    const act=fn=>{if(current()?.id!==a.id)return;const out=fn();if(out.ok)openRequests(ui);ui.toast(out.msg,out.ok?'jade':'warn');};
+    sheet.querySelectorAll('[data-m3-request-go]').forEach(btn=>btn.onclick=()=>{
+      if(current()?.id!==a.id)return;
+      const id=btn.dataset.m3RequestGo;
+      if(scene().id===id&&btn.dataset.action!=='visit')return window.N2Gossip.open(ui,host().id);
+      ui.closeModal();ui.travelAndEnterScene(id);ui.focusWorld?.();
+    });
+    sheet.querySelectorAll('[data-n2-neighborhood-request]').forEach(btn=>btn.onclick=()=>act(()=>acceptRequest(btn.dataset.n2NeighborhoodRequest)));
+    sheet.querySelector('#n2ClaimNeighborhoodRequest')?.addEventListener('click',()=>act(claimRequest));
     sheet.querySelector('#n2BookClose').onclick=()=>ui.closeModal();
     sheet.querySelector('#n2BookDiary').onclick=()=>window.N2Life.open(ui,'journal');
     sheet.querySelector('#n2BookGossip').onclick=()=>window.N2Gossip.notebook(ui);
   }
-  window.N2Town={scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,route,claimRoute};
+  function openRequests(ui){
+    notebook(ui);
+    document.getElementById('n2NeighborhoodRequests')?.scrollIntoView({block:'start'});
+  }
+  window.N2Town={scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,route,claimRoute,requests,acceptRequest,claimRequest,openRequests};
 })();

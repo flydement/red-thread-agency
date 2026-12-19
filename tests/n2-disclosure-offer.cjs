@@ -30,9 +30,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await select(ids.b);
    await p.evaluate(id=>N2.recognize(N2.people().find(r=>r.id===id)),ids.a);
    await open(ids.a);
-   const panel=l('#n2Conversation'), confess=k=>l('[data-n2-confess='+k+']').click();
+   const panel=l('#n2Conversation'), disclosure=l('#n2VoluntaryDisclosure'), confess=k=>l('[data-n2-confess='+k+']').click();
+   await disclosure.locator('summary').click();
    await confess('private');
-   assert.match(await l('#n2ConversationFeedback').innerText(),/先确认/);
+   assert.equal(await disclosure.evaluate(el=>el.open),true,'validation errors must preserve the voluntary sharing section');
+   assert.match(await disclosure.locator('#n2ConversationFeedback').innerText(),/先确认/);
    assert.equal(await p.evaluate(()=>GameEngine.state.n2Conversation?.requests?.length||0),0);
    await l('#n2ConfessionConfirm').check();await confess('private');
    await l('#n2ConfessionConfirm').check();await confess('children');
@@ -50,7 +52,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await l('[data-n2-reply="'+records[1].id+'"][data-n2-answer=no]').click();
    assert.match(await mailbox.innerText(),/匿名交流次数：11/);
    assert.doesNotMatch(await mailbox.innerText(),/未公开子女人数：1|绝不外泄/);
-   await l('#n2DisclosureClose').click();await open(ids.b);
+   await l('#n2DisclosureClose').click();await open(ids.b);await disclosure.locator('summary').click();
    assert.match(await panel.innerText(),/匿名交流次数：11/);
    assert.doesNotMatch(await panel.innerText(),/未公开子女人数：1|绝不外泄/);
    await l('#n2ConversationClose').click();await select(ids.b);
@@ -59,7 +61,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await l('#n2DisclosureClose').click();await select(ids.a);
    await p.evaluate(id=>{GameEngine.state.anonymousCounts[id]=77;GameEngine.saveGame();},ids.b);
    await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.N2?.actor());
-   await open(ids.b);
+   await open(ids.b);await disclosure.locator('summary').click();
    assert.match(await panel.innerText(),/匿名交流次数：11/);assert.doesNotMatch(await panel.innerText(),/匿名交流次数：77/);
    console.log('PASS N2 voluntary confession: own data, no early snapshot, recipient accept/decline, isolation, reload',width,height);
    await p.close();

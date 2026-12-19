@@ -92,7 +92,7 @@ const assert=require('node:assert/strict');
       await p.evaluate(id=>N2Moments.open(GameUI,id),result[6]);
       assert.match(await l('#n2Moment').innerText(),/骑行道/);
       await l('#n2MomentTalk').click();
-      await l('#n2Steps summary').click();
+      assert.equal(await l('#n2Steps').evaluate(el=>el.open),true,'relationship actions start expanded');
       assert.equal(await l('#n2DateSpot option').count(),14);
       await l('#n2RelativeActor').check();
       await l('#n2RelativeTarget').check();
