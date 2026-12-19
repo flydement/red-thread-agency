@@ -183,8 +183,8 @@
     group('outside','家庭边界与第三者',[
       ['outside-involved','在册第三者关系',outside.length],
       ['outside-interactions','第三者互动',tpInteractions],
-      ['sell-body','卖身次数',Number(window.N2?.profile?.(id)?.sellBodyCount)||0],
-      ['body-feast','人体盛宴次数',Number(window.N2?.profile?.(id)?.bodyFeastCount)||0],
+      ['sell-body','卖身次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.sellBodyCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.sellBodyCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.prostitutionCount)||0))],
+      ['body-feast','人体盛宴次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.bodyFeastCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.bodyFeastCount)||0))],
       ['outside-unexposed','尚未曝光的第三者关系',outside.filter(r=>r.state==='hidden').length],
       ['outside-decisions','第三者关系处理记录',sum(outside,r=>rows(r.decisions).filter(Boolean).length),'现存记录'],
       ['outside-history','第三者经历记录',outsideHistory.filter(r=>r?.kind==='third').length,'现存记录'],

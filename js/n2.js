@@ -50,8 +50,8 @@
     p.energyDay=clamp(p.energyDay,0,1e7,0);
     p.hongxingDay=clamp(p.hongxingDay,0,1e7,0);
     p.hongxingCount=clamp(p.hongxingCount,0,100,0);
-    p.sellBodyCount=clamp(p.sellBodyCount,0,1e6,0);
-    p.bodyFeastCount=clamp(p.bodyFeastCount,0,1e6,0);
+    p.sellBodyCount=clamp(Math.max(Number(p.sellBodyCount)||0,Number(p.prostitutionCount)||0,Number(person?.sellBodyCount)||0,Number(person?.prostitutionCount)||0),0,1e6,0);
+    p.bodyFeastCount=clamp(Math.max(Number(p.bodyFeastCount)||0,Number(person?.bodyFeastCount)||0),0,1e6,0);
     p.socialSkill=clamp(p.socialSkill,0,100,50);
     p.lifeSkill=clamp(p.lifeSkill,0,100,50);
     p.contraceptionUntil=clamp(p.contraceptionUntil,0,1e7,0);
@@ -440,9 +440,9 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${p.charm}</b> · 性感 <b>${p.appeal}</b>${a.age>=18?` · 风骚 <b>${p.flirt}</b>`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${p.charm}</b> · 性感 <b>${p.appeal}</b>${a.age>=18?` · 风骚 <b>${p.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(a.id);return ev<=0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${a.wealthSub?'（'+esc(a.wealthSub)+'）':''} · 个人 ¥${p.personalBalance.toLocaleString()}（${liquidity(p.personalBalance)}） · 共用 ¥${money().toLocaleString()}</div>
-        <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}</div>
+        <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}${a.age>=18&&((Number(p.sellBodyCount)||0)>0||(Number(p.bodyFeastCount)||0)>0)?` · 卖身 ${Number(p.sellBodyCount)||0} 次 · 人体盛宴 ${Number(p.bodyFeastCount)||0} 次`:''}</div>
       </div>
       <div class="county-choices" style="margin:8px 0;">
         <button type="button" class="btn-subtle btn-xs" id="n2ProfileFavToggle">${isFavorite(a.id)?'★ 已收藏主角（点击取消）':'☆ 收藏为主角'}</button>
@@ -452,7 +452,6 @@
       ${renderPregnancyCard(preg,esc)}
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} · 子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
       ${renderChildListFold(e,a,esc,adultOn)}
-      ${renderThirdPartyLogsFold(e,a,esc,adultOn)}
       ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100 · 本人忍耐度 ${e.getSpousePatienceStatus(e.ensureMarriagePatience(marriage)[partnerRole]).value}/100</p>`:(()=>{const hf=window.N2Relations?.homeFamilyFor?.(e,a.id);return hf?.role==='public_third'?`<p class="item-desc">我的家：${esc(hf.marriage.male.name)}与${esc(hf.marriage.female.name)}的家（公开第三者）</p>`:'';})()}
       ${careerHtml}
       ${pressureEligible?`<section class="county-plan" id="n2ProfileTodayPressure" aria-label="今日抗压">
@@ -673,14 +672,13 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="对方外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${peerProf.charm}</b> · 性感 <b>${peerProf.appeal}</b>${q.age>=18?` · 风骚 <b>${peerProf.flirt}</b>`:''} · 耐心 ${q.patience??65}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${peerProf.charm}</b> · 性感 <b>${peerProf.appeal}</b>${q.age>=18?` · 风骚 <b>${peerProf.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(q.id);return ev<=0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${q.patience??65}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${(q.knownWealthSub||unlockedSet.has('trait'))&&q.wealthSub?'（'+esc(q.wealthSub)+'）':''}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 心事：${esc((q.unlockedHidden||unlockedSet.has('secrets'))?(hObj?hObj.name:'无'):'尚未坦白')}</div>
       </div>
       ${renderPregnancyCard(preg,esc)}
       <p class="item-desc">子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${spouse?' · 现任配偶：'+esc(spouse.name):''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
       ${renderChildListFold(e,q,esc,adultOn)}
-      ${renderThirdPartyLogsFold(e,q,esc,adultOn)}
       ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100</p>`:(()=>{const hf=window.N2Relations?.homeFamilyFor?.(e,q.id);return hf?.role==='public_third'?`<p class="item-desc">家庭归属：${esc(hf.marriage.male.name)}与${esc(hf.marriage.female.name)}的家（公开第三者）</p>`:'';})()}
       ${ui.renderProfilePersonalDetails(q)}
       <details class="profile-fold"><summary>履历、当前关系与统计</summary>

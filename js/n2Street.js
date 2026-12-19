@@ -435,11 +435,11 @@
     const zeroReason=curE<=0?'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）。':'';
     const blk=ageReason||zeroReason;
     openPanel(ui,'金钱当铺',actor,
-      '<p class="county-plan">当前精力 <strong>'+curE+'/100</strong> · 卖身 '+sell+' 次 · 人体盛宴 '+feast+' 次</p>'+
+      '<p class="county-plan">当前精力 '+(curE<=0?'<strong class="n2-energy-empty">0/100（已耗尽）</strong>':'<strong>'+curE+'/100</strong>')+' · 卖身 <strong>'+sell+'</strong> 次 · 人体盛宴 <strong>'+feast+'</strong> 次</p>'+
       '<p class="item-desc">仅限成年角色（男女均可）以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法（¥500）」。</p>'+
       item(ui,actor,{id:'pawnLabor',label:'劳力换钱（精力 -70 · +¥500）',price:0},blk)+
       item(ui,actor,{id:'pawnBeauty',label:'美丽换钱（精力 -10 · +¥1,000 · 卖身 +1）',price:0},blk)+
-      item(ui,actor,{id:'pawnFeast',label:'人体盛宴（精力归零 · 满足条件 +¥10,000 并双计次）',price:0},blk)+
+      item(ui,actor,{id:'pawnFeast',label:'人体盛宴（精力归零 · 满足条件 +¥10,000 并双计次）',price:0,info:'仅未怀孕、未绝育且未避孕的成年女性可获得酬金并计入卖身/人体盛宴次数；其余情况仍会耗尽精力且无酬金与计次。'},blk)+
       ((sell>0||feast>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
         listen(root,'pawnLabor',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -459,6 +459,8 @@
           const sp=api().spendEnergy(actor.id,10,'美丽换钱');
           const prof=profile(actor);
           prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+1;
+          const roster=window.FamilyLife?.roster?.(window.GameEngine);
+          for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;}
           api().credit(1000,actor.id);
           api().save();ui.renderAll?.();
           pawn(ui,{ok:true,msg:`【美丽换钱】已入账 +¥1,000，卖身次数累计 ${prof.sellBodyCount} 次。${sp.note}`},btnSelector('pawnBeauty'));
@@ -490,6 +492,8 @@
           actor.pregnancyDueDay=day()+270;
           prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+1;
           prof.bodyFeastCount=(Number(prof.bodyFeastCount)||0)+1;
+          const roster=window.FamilyLife?.roster?.(window.GameEngine);
+          for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;c.bodyFeastCount=prof.bodyFeastCount;}
           api().credit(10000,actor.id);
           api().save();ui.renderAll?.();
           pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零（0/100），已进入怀孕状态（父亲未知），入账 +¥10,000，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));

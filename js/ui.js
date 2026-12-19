@@ -4812,7 +4812,7 @@
         ${window.CareerDisclosure.markup(window.GameEngine,window.CareerDisclosure.profileContext(window.GameEngine,ch.id),this.escapeAttr,opts.careerFeedback)}
         ${window.N2&&!window.N2.selectedId()&&window.RelationshipOrientation.editable(window.GameEngine,ch.id,opts)?`<details id="n2RedStats" class="profile-fold county-plan" ${opts.n2RedFeedback?'open':''}>
           <summary>人物属性 · 魅力与性感</summary>
-          <p>魅力 <strong data-n2-red-charm>${window.N2.profile(ch.id).charm}</strong>/100 · 性感 <strong data-n2-red-appeal>${window.N2.profile(ch.id).appeal}</strong>/100${ch.age>=18?` · 风骚 <strong data-n2-red-flirt>${window.N2.profile(ch.id).flirt}</strong>/100`:''}</p>
+          <p>魅力 <strong data-n2-red-charm>${window.N2.profile(ch.id).charm}</strong>/100 · 性感 <strong data-n2-red-appeal>${window.N2.profile(ch.id).appeal}</strong>/100${ch.age>=18?` · 风骚 <strong data-n2-red-flirt>${window.N2.profile(ch.id).flirt}</strong>/100 · 精力 ${(()=>{const ev=window.N2.getEnergy?window.N2.getEnergy(ch.id):100;return ev<=0?'<strong class="n2-energy-empty">0/100（已耗尽）</strong>':`<strong>${ev}/100</strong>`;})()}`:''}</p>
           <p class="item-desc">与角色个人模式同步，只读。提升属性需由角色本人去华润商场购买道具。</p>
           <button class="btn-subtle" type="button" id="n2RedGoShop">以此人物前往华润商场</button>
         </details>`:''}

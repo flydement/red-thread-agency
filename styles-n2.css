@@ -79,3 +79,7 @@
 #n2WorkDesk .n2-work-progress {justify-content:space-between;}
 #n2WorkDesk .n2-work-history li {display:flex;justify-content:space-between;gap:.4rem;border-bottom:1px solid var(--border-ink);padding-block:.2rem;}
 #n2WorkDesk .n2-work-history li > strong {white-space:nowrap;font-variant-numeric:tabular-nums;}
+
+.n2-energy-pill{display:inline-block;margin:2px 0 0;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#e6f0e4;color:#28593c;}
+.n2-energy-pill.is-empty{background:#f8e2df;color:#a24641;}
+.n2-energy-empty{color:#a24641;font-weight:700;}

@@ -88,7 +88,7 @@
       if(t.originalLinks?.some(x=>x.who===id&&x.partner===partner.id&&x.id===pair.id&&x.kind===(married?'marriages':'dating')))
         add('private',t.id,labels.private);
     }
-    const np=window.N2?.profile?.(id)||s.n2Profiles?.[id]||{};
+    const np=window.N2?.profile?.(id)||s.n2?.profiles?.['p:'+id]||s.n2Profiles?.[id]||{};
     const disclosedIds=Array.isArray(np.pawnDisclosedPartnerIds)?np.pawnDisclosedPartnerIds:[];
     const sell=Math.max(0,Math.floor(Number(np.sellBodyCount)||0),Math.floor(Number(np.prostitutionCount)||0));
     const feast=Math.max(0,Math.floor(Number(np.bodyFeastCount)||0));

@@ -964,14 +964,12 @@
           ${(()=>{const sp=activeThird.m[activeThird.row.lead==='female'?'male':'female'];const done=sp&&Array.isArray(activeThird.row.confrontedSpouseIds)&&activeThird.row.confrontedSpouseIds.includes(sp.id);return done?`<span class="county-tag">✓ 已向对方伴侣「${esc(sp.name)}」摊牌</span>`:`<button type="button" class="btn-danger-subtle" id="n2ThirdConfrontSpouse">${!sp?'主动找伴侣摊牌（对方暂无在任伴侣）':'主动找对方伴侣摊牌'}</button>`;})()}
           ${activeThird.role==='third'?`<button type="button" class="btn-danger-subtle" id="n2ThirdDemandDivorce">要求对方离婚</button><button type="button" class="btn-primary" id="n2ThirdPaySpouseLeave">付费要求对方伴侣离开（¥${THIRD_PARTY_FORCE_LEAVE_FEE}）</button>`:''}
         </div>
-        ${tpLogs.length?`<details class="profile-fold" style="margin-top:6px;"><summary>双方档案记录 · ${tpLogs.length} 条</summary><ul>${tpLogs.slice(0,20).map(r=>`<li>第 ${r.day} 天 · ${esc(r.actorName)} ↔ ${esc(r.partnerName)} · ${esc(r.label)}${r.amount?`（${r.amount>0?'+':''}¥${r.amount}）`:''} · ${esc(r.note)}</li>`).join('')}</ul></details>`:'<p class="item-desc">暂无第三者互动档案记录。</p>'}
       </details>`:''}
       ${!activeThird&&hasThirdHistory&&adult(actor)&&adult(p)?`<details class="county-plan" id="n2ThirdPartyHistory" open><summary>过往第三者记录与坦白（累计互动 ${tpPairCount} 次）</summary>
         <p class="item-desc">原第三者关系已结束、转正或原配已离异，仍可向当前新伴侣坦白过往经历（共 ${tpPairCount} 次）。</p>
         <div class="county-choices">
           ${disclosedToCurrentNew?`<span class="county-tag">✓ 已告知新伴侣「${esc(newPartnerForDisclose.partner.name)}」</span>`:`<button type="button" class="btn-danger-subtle" id="n2ThirdDiscloseNew">${newPartnerForDisclose?'将这段过往关系告知新伴侣（'+esc(newPartnerForDisclose.partner.name)+' · 共 '+tpPairCount+' 次）':'向新伴侣坦白（当前暂无新伴侣）'}</button>`}
         </div>
-        ${tpLogs.length?`<details class="profile-fold" style="margin-top:6px;"><summary>双方历史档案 · ${tpLogs.length} 条</summary><ul>${tpLogs.slice(0,20).map(r=>`<li>第 ${r.day} 天 · ${esc(r.actorName)} ↔ ${esc(r.partnerName)} · ${esc(r.label)}${r.amount?`（${r.amount>0?'+':''}¥${r.amount}）`:''} · ${esc(r.note)}</li>`).join('')}</ul></details>`:''}
       </details>`:''}
       ${talk.history(ui,p.id)}</div></section>`,'n2-dialogue-sheet');
     const root=document.getElementById('n2RelationshipPanel');

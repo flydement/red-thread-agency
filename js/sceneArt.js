@@ -2133,27 +2133,29 @@
     return canvas;
   }
 
-  // Each storefront is also a real button. The five 128-pixel slices join into a panorama.
+  // Each storefront is also a real button. The eight 128-pixel slices join into a panorama.
   function bakeShoppingStreet(){
-    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963,768,182);
+    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963,1024,182);
     gradient(0,92,'#97c9cb','#ffe5b4');
-    for(let x=0;x<768;x+=12){
+    for(let x=0;x<1024;x+=12){
       const y=12+int(24);
       rect(x,y,12,66,'#94aaa4');rect(x+3,y+4,3,41,'#c3c3ac');
     }
-    pavement(157,'#bda58c','#93765c',799);
+    pavement(157,'#bda58c','#93765c',1055);
     const shops=[
       ['华佗诊所','#ebdbc2','#346e61',31],
       ['华润商场','#c9835a','#ba443c',19],
       ['名媛管理铺','#e8c7cf','#a63d66',22],
       ['宜家酒店','#bf8a79','#713951',9],
       ['劳务市场','#899e94','#2e5968',26],
-      ['进修学校','#be7758','#484747',35]
+      ['进修学校','#be7758','#484747',35],
+      ['红星饭店','#e6c7b2','#b8332a',24],
+      ['金钱当铺','#6d7778','#3f4a4c',16]
     ];
     shops.forEach(([name,wall,c,y],i)=>{
       const x=128*i;
       drawBrickFacade(ctx,x+3,y,122,158-y,wall,i+53);
-      if(i===5||i===3)drawTiledRoof(ctx,x,y,128,11,'#545960');
+      if(i===5||i===3||i===7)drawTiledRoof(ctx,x,y,128,11,'#545960');
       else{rect(x,y,128,7,c);rect(x,y+7,128,3,'#44362944');}
       panes(x+14,y+14,100,70-y,6,Math.round((70-y)/16),c,['#fbb568','#597779','#ffda98']);
       panes(x+12,108,104,41,6,2,'#4b3931',['#829a93','#ffd192','#b77d47']);
@@ -2178,10 +2180,30 @@
       }else if(i===4){
         rect(x+9,119,34,29,'#90633e');rect(x+11,121,30,25,'#2d5648');
         for(let k=0;k<6;k++)rect(x+13+k%3*9,124+Math.floor(k/3)*10,7,8,k%2?'#fed381':'#ffecbd');
-      }else{
+      }else if(i===5){
         path([[x+13,36],[x+64,8],[x+116,36]],'#554c4b');
         ellipse(x+64,30,15,15,'#ffd47b');ellipse(x+64,30,12,12,'#fff8d8');
         path([[x+64,20],[x+64,30],[x+72,30]],'#4a382c',2);
+      }else if(i===6){
+        // 红星饭店: red five-pointed star emblem + warm lanterns
+        ellipse(x+64,46,16,16,'#fff3d6');
+        const star=[];
+        for(let k=0;k<10;k++){
+          const ang=-Math.PI/2+k*Math.PI/5,r=k%2===0?12:5;
+          star.push([x+64+Math.cos(ang)*r,46+Math.sin(ang)*r]);
+        }
+        path(star,'#d43228');
+        for(const u of [20,108])drawSilkLantern(ctx,x+u,40,.42);
+      }else{
+        // 金钱当铺: gold coin circular emblem with 「當」 + lattice side panels
+        ellipse(x+64,42,16,16,'#c79a3a');ellipse(x+64,42,13,13,'#303a3c');
+        ctx.fillStyle='#f6d475';ctx.font='bold 15px "Microsoft YaHei",sans-serif';
+        ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('當',x+64,43);
+        for(const lx of [14,92]){
+          rect(x+lx,119,22,28,'#3a2c24');
+          for(let g=0;g<3;g++)rect(x+lx+4+g*6,121,2,24,'#b98e46');
+          for(let h=0;h<3;h++)rect(x+lx+2,125+h*8,18,2,'#b98e46');
+        }
       }
       flowers(x+(i%2?99:23),168);
       rect(x+47,159,37,3,'#f8dbb4');

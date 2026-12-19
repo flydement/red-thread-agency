@@ -55,6 +55,7 @@
     const adultOn=window.HouseholdRelations?.adults?.(E())===true;
     const selfMar=E().state.marriages?.find(m=>!E().isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===a.id))||null;
     const selfPreg=N().pregnancySummary?.(E(),a,adultOn,selfMar)||null;
+    const selfEnergy=Number(a.age)>=18?(N().getEnergy?N().getEnergy(a.id):100):null;
     return `<div class="n2-heading"><h2>${esc(sc.name)}</h2>
       <button type="button" class="n2-link" data-n2-tab="manage">${task.claimed?'今日已领取 ¥45':count===2?'领取今日补贴 ¥45':'今日待办 '+count+' / 2'} ›</button></div>
       <div class="n2-board">
@@ -63,6 +64,7 @@
             <span class="n2-photo-frame">${portrait(a)}</span>
             <strong>${esc(a.name)} <em>我</em></strong>
             <small>${esc(a.job||'未登记')} · ${a.age} 岁</small>
+            ${selfEnergy!==null?`<small class="n2-energy-pill${selfEnergy<=0?' is-empty':''}">精力 ${selfEnergy<=0?'0/100（已耗尽）':selfEnergy+'/100'}</small>`:''}
             ${selfPreg?`<small class="n2-preg-pill">怀孕中 · ${esc(selfPreg.source)} · 剩 ${selfPreg.remaining} 天</small>`:''}
             <span class="n2-photo-hint">查看我的档案 ›</span>
           </button>
