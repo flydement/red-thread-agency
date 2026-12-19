@@ -26,6 +26,13 @@
     // Existing explicit records may be shared, but no current spouse is blamed
     // or penalized if the archived evidence doesn't identify a live incident.
     for(const c of window.CareerDisclosure.radioCases(eng,area))push('career',c.id,[c.actor],{job:c.job});
+    if(window.N2?.pawnGossipExposureBonus){
+      for(const p of (eng.state.members||[])){
+        if(p?.id&&p.age>=18&&window.N2.pawnGossipExposureBonus(p.id)>0){
+          push('pawn_feast',p.id,[p],{bonus:window.N2.pawnGossipExposureBonus(p.id)});
+        }
+      }
+    }
     const roster=window.FamilyLife.roster(eng);
     const activeIds=new Set(out.map(x=>x.id));
     for(const copies of roster.values()){
@@ -65,7 +72,11 @@
     const area=district(scene),fail=msg=>({ok:false,msg});
     if(!enabled(eng)||!area||eng.state.currentScene!==scene)return fail('请在当前街区开启成年关系剧情后再使用。');
     if(!(Number.isFinite(eng.state.money)&&eng.state.money>=fee))return fail('游戏币不足 ¥3,000，未扣费。');
-    const choice=pool(eng,area), c=choice[Math.min(choice.length-1,Math.max(0,Math.floor(rng()*choice.length)))];
+    const choice=pool(eng,area);
+    const weights=choice.map(x=>1+(x.kind==='pawn_feast'?(Number(x.bonus)||0)*4:0));
+    const totalW=weights.reduce((acc,w)=>acc+w,0);
+    let pickW=rng()*totalW,c=choice[choice.length-1];
+    for(let i=0;i<choice.length;i++){pickW-=weights[i];if(pickW<=0){c=choice[i];break;}}
     if(!c)return fail('这个街区没有新的可核实消息，未扣费。');
     let affected=0,divorced=0,pending=0;
     const apply=(m,partner,exposedRowId)=>{
@@ -86,8 +97,15 @@
       affected+=Number(Boolean(out.impact));pending+=Number(Boolean(out.pending));
       careerOutcome=out.msg.replace('职业记录已由电台曝光。','');
     }
+    if(c.kind==='pawn_feast'){
+      const p=c.actors[0];
+      const out=window.N2?.resolvePawnDisclosure?.(p.id,{rng})||{msg:''};
+      careerOutcome=out.msg||'';
+      affected+=Number(Boolean(out.ok&&out.kind!=='none'));
+      divorced+=Number(Boolean(out.ended&&out.kind==='marriage'));
+    }
     const [a,b]=c.actors;
-    const careerStory=c.kind==='career'?`${a.name} 隐瞒的职业「${c.job}」已被播出。`:null;
+    const careerStory=c.kind==='pawn_feast'?`${a.name} 曾在金钱当铺参加人体盛宴的传闻已被播出。`:c.kind==='career'?`${a.name} 隐瞒的职业「${c.job}」已被播出。`:null;
     const story=careerStory||(c.kind==='outside'?`${a.name} 与 ${b.name} 原先未公开的第三者关系已被播出。`:
       c.kind==='neighbor'?`${a.name} 与 ${b.name} 的秘密友邻关系已被播出。`:`${a.name} 有已登记的不忠记录（历史消息）。`);
     const outcome=careerOutcome||(pending?` ${pending} 户婚姻等待处理县城来信。`:divorced?` ${divorced} 户夫妻离婚。`:affected?' 对应夫妻的关系下降。':' 没有影响现有婚姻。');

@@ -163,9 +163,13 @@
     };
     if(Object.hasOwn(specs,action)){
       const subMap=tpSubOptions[action]||{};
-      const subKey=variant&&Object.hasOwn(subMap,variant)?variant:Object.keys(subMap)[0];
+      const subKeys=Object.keys(subMap);
+      const subKey=variant&&Object.hasOwn(subMap,variant)?variant:(subKeys.length?pick(subKeys):'');
       const s=subKey?subMap[subKey]:specs[action];
+      const eCheck=n2().canSpendEnergy?n2().canSpendEnergy(actor.id,specs[action].label):{ok:true};
+      if(!eCheck.ok)return bad(eCheck.msg);
       const fullLabel=subKey?`${specs[action].label}·${s.label}`:specs[action].label;
+      const eSpent=n2().spendEnergy?n2().spendEnergy(actor.id,5,specs[action].label):null;
       const prevAff=row.affection,prevRisk=row.exposureRisk;
       row.affection=clamp100(prevAff+s.aff,prevAff);
       row.exposureRisk=clamp100(prevRisk+s.risk,prevRisk);
@@ -187,7 +191,7 @@
         statBits.push(`口碑 ${s.rep>0?'+':''}${s.rep}`);
       }
       const line=pick(thirdPartyLines[action]);
-      const note=`累计互动 ${row.interactionCount} 次${bonusPct?' · 离婚风险加成 +'+bonusPct+'%':''} · 亲密 ${row.affection-prevAff>=0?'+':''}${row.affection-prevAff} · 暴露风险 ${row.exposureRisk-prevRisk>=0?'+':''}${row.exposureRisk-prevRisk}${rapD?` · 熟悉度 ${rapD>0?'+':''}${rapD}`:''}${statBits.length?' · '+statBits.join(' · '):''}`;
+      const note=`累计互动 ${row.interactionCount} 次${eSpent?' · '+eSpent.note:''}${bonusPct?' · 离婚风险加成 +'+bonusPct+'%':''} · 亲密 ${row.affection-prevAff>=0?'+':''}${row.affection-prevAff} · 暴露风险 ${row.exposureRisk-prevRisk>=0?'+':''}${row.exposureRisk-prevRisk}${rapD?` · 熟悉度 ${rapD>0?'+':''}${rapD}`:''}${statBits.length?' · '+statBits.join(' · '):''}`;
       const log=appendThirdPartyLog(e,{...baseLog,action,label:fullLabel,amount:0,ok:true,note:line+'（'+note+'）'});
       n2().save();
       return {ok:true,action,variant:subKey,interactionCount:row.interactionCount,divorceBonusPct:bonusPct,log,msg:`【${fullLabel}】「${line}」${note}`};
@@ -446,7 +450,7 @@
   }
   function publicThirdParties(m){
     if(!m||!Array.isArray(m.outsideRelations))return [];
-    return m.outsideRelations.filter(r=>r&&r.person?.id&&!r.promoted&&(r.state==='open'||r.exposed===true));
+    return m.outsideRelations.filter(r=>r&&r.person?.id&&!r.promoted&&r.state!=='hidden'&&(r.state==='open'||r.state==='discovered'||r.state==='pressured'||r.exposed===true));
   }
   function isMemberOfHousehold(m,personId){
     if(!m||!personId)return false;
@@ -938,11 +942,6 @@
       ${activeThird&&adult(actor)&&adult(p)?`<details class="county-plan" id="n2ThirdPartyPlay" open><summary>第三者互动与账本（${activeThird.row.state==='open'?'公开':'秘密'} · 互动 ${tpPairCount} 次 · 亲密 ${clamp100(activeThird.row.affection,55)} · 暴露风险 ${clamp100(activeThird.row.exposureRisk,15)}${tpDivorceBonusPct?' · 离婚风险加成 +'+tpDivorceBonusPct+'%':''}）</summary>
         ${tpDivorceBonusPct?`<p class="item-desc" style="margin:2px 0 6px;">当前因第三者互动 ${tpPairCount} 次带来<strong>离婚风险加成：+${tpDivorceBonusPct}%</strong>${tpPairCount>=10?'（高危：婚变风险大幅上升）':tpPairCount>=4?'（提醒：婚变风险上升）':'（影响轻微）'}</p>`:''}
         <div class="n2-pref-grid" style="margin-bottom:6px;">
-          <label class="n2-label">互动意境<select id="n2TpStyle">
-            <option value="tea">私下温存·清茶叙旧 / 匆匆一聚·擦肩私语 / 越界亲密·暗巷私会 / 失控纠缠·弦断难收</option>
-            <option value="work">私下温存·灯下诉心 / 匆匆一聚·片语传情 / 越界亲密·暮色同行 / 失控纠缠·越界难回</option>
-            <option value="stress">私下温存·轻声慰藉 / 匆匆一聚·悄递信物 / 越界亲密·半步逾矩 / 失控纠缠·爱恨僵持</option>
-          </select></label>
           <label class="n2-label">维持档位<select id="n2TpMaintainTier">
             <option value="gift">礼物安抚 · ¥500</option>
             <option value="steady" selected>稳固关系 · ¥800</option>
@@ -1067,16 +1066,8 @@
     root.querySelectorAll('[data-n2-tp-act]').forEach(btn=>btn.addEventListener('click',()=>{
       if(!active()||!activeThird)return;
       const act=btn.dataset.n2TpAct;
-      const styleIdx=root.querySelector('#n2TpStyle')?.selectedIndex||0;
-      const mapByAct={
-        normal:['tea','work','stress'],
-        quick:['noon','text','gift_drop'],
-        special:['bistro','walk','boundary'],
-        extreme:['tension','push','coldwar']
-      };
       const variant=act==='maintain'?(root.querySelector('#n2TpMaintainTier')?.value||'steady'):
-        act==='request_fee'?(root.querySelector('#n2TpFeeTier')?.value||'mid'):
-        (mapByAct[act]?.[styleIdx]||'');
+        act==='request_fee'?(root.querySelector('#n2TpFeeTier')?.value||'mid'):'';
       const out=thirdPartyAction(activeThird.m.id,p.id,act,{variant});
       ui.toast?.(out.msg,out.ok?(out.paid===false?'warn':'jade'):'warn');
       if(out.ok)ui.renderAll();

@@ -214,6 +214,10 @@
       if (window.FamilyLife.related(eng,group[i].id,group[j].id))
         return fail('有直系亲属或同父母的兄弟姐妹，无法登记。');
     if (confirmedWilling !== true) return fail('仅在每位成年人明确自愿后才能登记。');
+    if (actor && window.N2?.canSpendEnergy) {
+      const ec = window.N2.canSpendEnergy(actor.id, '匿名者活动');
+      if (!ec.ok) return fail(ec.msg);
+    }
 
     const risky = mode === 'risk', paidSafe = mode === 'paid_safe', guaranteed = mode === 'guaranteed';
     const mothers = risky||guaranteed ? possibleMothers(eng,group) : [];
@@ -245,6 +249,9 @@
       return fail('资金不足，需要 '+money(price)+' 游戏经费，没有扣款。');
     if(payment?.personal&&!payment.debit())return fail('个人余额不足，未扣款。');
 
+    if (actor && window.N2?.spendEnergy) {
+      window.N2.spendEnergy(actor.id, 5 * ids.length, '匿名者活动');
+    }
     const nextCounts = Object.create(null);
     Object.assign(nextCounts,counts(eng));
     for (const p of group) nextCounts[p.id] = Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id) + 1);

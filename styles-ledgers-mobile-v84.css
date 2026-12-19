@@ -436,3 +436,147 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* N2.18: Warm-paper visual polish for profile history/current-relationships & third-party panel. */
+#profileCurrentRelationships ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+#profileCurrentRelationships li {
+  min-width: 0;
+}
+#profileCurrentRelationships .relationship-profile-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(110, 78, 56, 0.22);
+  border-radius: 10px;
+  background: rgba(255, 250, 242, 0.78);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+}
+#profileCurrentRelationships .relationship-profile-link:hover,
+#profileCurrentRelationships .relationship-profile-link:focus-visible {
+  border-color: rgba(139, 87, 61, 0.55);
+  background: rgba(248, 238, 224, 0.96);
+}
+#profileCurrentRelationships .relationship-profile-link:active {
+  transform: scale(0.99);
+}
+#profileCurrentRelationships [data-current-kind="third_party"] {
+  border-color: rgba(162, 70, 65, 0.34);
+  background: rgba(248, 232, 228, 0.56);
+}
+#profileCurrentRelationships [data-current-kind="third_party"] .item-desc {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f3ddd8;
+  color: #7c2d29;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#profileCurrentRelationships [data-current-kind="marriage"] .item-desc,
+#profileCurrentRelationships [data-current-kind="dating"] .item-desc {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e7efe8;
+  color: #2f5b42;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#n2ThirdPartyPlay,
+#n2ThirdPartyHistory {
+  display: grid;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid rgba(110, 78, 56, 0.28);
+  border-radius: 12px;
+  background: rgba(252, 245, 235, 0.85);
+}
+#n2ThirdPartyPlay > summary,
+#n2ThirdPartyHistory > summary {
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text-ink, #3b2a20);
+}
+#n2ThirdPartyPlay .county-choices,
+#n2ThirdPartyHistory .county-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#n2ThirdPartyPlay .county-choices button,
+#n2ThirdPartyHistory .county-choices button {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  border-radius: 9px;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+#n2ThirdPartyPlay .county-choices .county-tag,
+#n2ThirdPartyHistory .county-choices .county-tag {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: normal;
+  text-align: center;
+}
+#n2RelationshipPanel details.profile-fold {
+  border: 1px solid rgba(110, 78, 56, 0.2);
+  border-radius: 10px;
+  padding: 7px 10px;
+  background: rgba(255, 251, 245, 0.68);
+}
+#n2RelationshipPanel details.profile-fold ul {
+  margin: 6px 0 0;
+  padding-inline-start: 1.15em;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  #n2ThirdPartyPlay .county-choices,
+  #n2ThirdPartyHistory .county-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #n2ThirdPartyPlay .county-choices #n2ThirdDiscloseNew,
+  #n2ThirdPartyPlay .county-choices #n2ThirdConfrontSpouse,
+  #n2ThirdPartyPlay .county-choices #n2ThirdDemandDivorce,
+  #n2ThirdPartyPlay .county-choices #n2ThirdPaySpouseLeave,
+  #n2ThirdPartyHistory .county-choices #n2ThirdDiscloseNew {
+    grid-column: 1 / -1;
+  }
+  #profileCurrentRelationships .relationship-profile-link {
+    padding: 8px;
+    gap: 8px;
+  }
+}

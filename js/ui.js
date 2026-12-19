@@ -4300,7 +4300,10 @@
             <div class="profile-attr-card"><strong>生活习惯</strong>${this.escapeAttr(life.habit || '未登记')}</div>
             <div class="profile-attr-card"><strong>存款底气</strong>${this.escapeAttr(life.savings || '未登记')}</div>
             <div class="profile-attr-card"><strong>隐藏心事</strong>${this.escapeAttr(ch.unlockedHidden && hObj ? hObj.name + '（' + (hObj.desc || '已摸清') + '）' : '尚未解锁（请喝茶深聊）')}</div>
-            ${ch.age>=18?`<div class="profile-attr-card"><strong>开房次数</strong>${Number(window.N2?.profile?.(ch.id)?.hotelCount ?? ch.hotelCount ?? 0).toLocaleString('zh-CN')} 次（仅宜家酒店）</div>`:''}
+            ${ch.age>=18?`<div class="profile-attr-card"><strong>精力值</strong>${(()=>{const e=window.N2?.getEnergy?window.N2.getEnergy(ch.id):100;return e<=0?'<span style="color:#a24641;font-weight:700;">0/100（已耗尽）</span>':e+'/100';})()}</div>`:''}
+            ${ch.age>=18?`<div class="profile-attr-card"><strong>开房次数</strong>${Number(window.N2?.profile?.(ch.id)?.hotelCount ?? ch.hotelCount ?? 0).toLocaleString('zh-CN')} 次</div>`:''}
+            ${ch.age>=18?`<div class="profile-attr-card"><strong>卖身次数</strong>${Number(window.N2?.profile?.(ch.id)?.sellBodyCount ?? 0).toLocaleString('zh-CN')} 次</div>`:''}
+            ${ch.age>=18?`<div class="profile-attr-card"><strong>人体盛宴次数</strong>${Number(window.N2?.profile?.(ch.id)?.bodyFeastCount ?? 0).toLocaleString('zh-CN')} 次</div>`:''}
           </div>
 
           <div class="score-bars-grid" style="margin-bottom:14px;">
@@ -4325,8 +4328,9 @@
         </details>`;
     },
 
-    currentProfileRelationships(id) {
+    currentProfileRelationships(id,{viewerId=null,isMatchmaker=false}={}) {
       const eng=window.GameEngine,s=eng.state,found=[],seen=new Set();
+      const canSeeHidden=(ownerId,thirdId)=>isMatchmaker||viewerId===ownerId||viewerId===thirdId;
       const add=(records,kind,extra)=>{
         for(const rec of records||[]){
           if(!rec||!rec.id||(kind==='marriage'&&eng.isMarriageArchived(rec)))continue;
@@ -4349,6 +4353,36 @@
         const t=this.resolveLinkedProfile(peer.id,peer.id);
         found.push({person:t?.person||peer,label:'朋友',kind:'friend',openOpts:t?.openOpts||{}});
         seen.add(peer.id);
+      }
+      if(window.HouseholdRelations?.adults?.(eng)){
+        const isAdult=p=>p&&Number(p.age)>=18;
+        for(const m of (s.marriages||[])){
+          if(!m||eng.isMarriageArchived(m)||!Array.isArray(m.outsideRelations))continue;
+          for(const row of m.outsideRelations){
+            if(!row?.person?.id||row.promoted)continue;
+            const owner=m[row.lead==='female'?'female':'male'];
+            if(!owner?.id||!isAdult(owner)||!isAdult(row.person))continue;
+            const isHidden=row.state==='hidden'&&row.exposed!==true;
+            if(isHidden&&!canSeeHidden(owner.id,row.person.id))continue;
+            const tpTag=isHidden?'秘密第三者':'公开第三者';
+            if(row.person.id===id){
+              const existing=found.find(x=>x.person?.id===owner.id);
+              if(existing){if(!existing.label.includes('第三者'))existing.label+=` · ${tpTag}`;}
+              else if(!seen.has(owner.id)){
+                seen.add(owner.id);
+                const famText=[m.male?.name,m.female?.name].filter(Boolean).join('／');
+                found.push({person:owner,label:`${tpTag}${famText?'（'+famText+'家）':''}`,kind:'third_party',openOpts:{}});
+              }
+            }else if(owner.id===id){
+              const existing=found.find(x=>x.person?.id===row.person.id);
+              if(existing){if(!existing.label.includes('第三者'))existing.label+=` · 关联${tpTag}`;}
+              else if(!seen.has(row.person.id)){
+                seen.add(row.person.id);
+                found.push({person:row.person,label:`关联${tpTag}`,kind:'third_party',openOpts:{}});
+              }
+            }
+          }
+        }
       }
       return found;
     },
@@ -4377,7 +4411,7 @@
         this.toast('未找到该人物资料', 'warn');
         return;
       }
-      const currentRelationships=this.currentProfileRelationships(ch.id);
+      const currentRelationships=this.currentProfileRelationships(ch.id,{viewerId:window.N2?.actor?.()?.id||null,isMatchmaker:!window.N2?.selectedId?.()});
 
       const childInfo=window.FamilyGrowth.profileChildren(window.GameEngine,ch);
       const secretChildren=window.SecretFamily.forPerson(window.GameEngine,ch.id);
@@ -4616,7 +4650,7 @@
             <select id="profileDisclosureCase">${disclosureOptions.options.map((item,i)=>`<option value="${i}">${this.escapeAttr(item.label)}${item.subjectName?' · '+this.escapeAttr(item.subjectName):''} · 记录 ${i+1}</option>`).join('')}</select></label>
             <p class="item-desc">只向对应伴侣坦白。恳求和付费可提高原谅概率；若有相关孕期或子女，才会一并告知。</p>
             <div class="county-choices">${Object.entries(disclosureTool.methods).map(([key,m])=>`<button type="button" class="btn-subtle" data-profile-disclose="${key}">${m.label}${m.fee?' · ¥'+m.fee.toLocaleString():''}</button>`).join('')}</div>`:
-            `<p class="item-desc">${disclosureOptions.partner?'暂无未告知的记录。匿名经历、友邻、私密伴侣及未公开第三者关系可在这里坦白。':'需有当前配偶或交往对象才能主动坦白。'}</p>`}
+            `<p class="item-desc">${disclosureOptions.partner?'暂无未告知的记录。匿名经历、友邻、私密伴侣、未公开第三者关系、卖身经历及人体盛宴经历可在这里坦白。':'需有当前配偶或交往对象才能主动坦白。'}</p>`}
           <p id="profileDisclosureFeedback" class="item-desc" role="status">${this.escapeAttr(opts.disclosureFeedback||'')}</p>
           ${disclosureOptions.received.length?`<h3>伴侣的私下告知</h3>${disclosureOptions.received.slice(-8).reverse().map(report=>`<section class="county-plan">
             <strong>${disclosureTool.labels[report.kind]}${report.subjectName?' · '+this.escapeAttr(report.subjectName):''} · 第 ${this.escapeAttr(report.day)} 天</strong>

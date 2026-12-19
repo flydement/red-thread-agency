@@ -46,6 +46,12 @@
     p.appeal=clamp(p.appeal,0,100,person?.appeal??50);
     p.flirt=clamp(p.flirt,0,100,person?.flirt??0);
     p.hotelCount=clamp(p.hotelCount,0,1e6,person?.hotelCount??0);
+    p.energy=clamp(p.energy,0,100,100);
+    p.energyDay=clamp(p.energyDay,0,1e7,0);
+    p.hongxingDay=clamp(p.hongxingDay,0,1e7,0);
+    p.hongxingCount=clamp(p.hongxingCount,0,100,0);
+    p.sellBodyCount=clamp(p.sellBodyCount,0,1e6,0);
+    p.bodyFeastCount=clamp(p.bodyFeastCount,0,1e6,0);
     p.socialSkill=clamp(p.socialSkill,0,100,50);
     p.lifeSkill=clamp(p.lifeSkill,0,100,50);
     p.contraceptionUntil=clamp(p.contraceptionUntil,0,1e7,0);
@@ -67,6 +73,113 @@
     if(source==='shared'){s.money-=amount;s.stats.totalExpense=(s.stats.totalExpense||0)+amount;}
     else profile(id).personalBalance-=amount;
     return true;
+  };
+  const getEnergy=id=>{
+    if(!id)return 100;
+    const v=Number(profile(id).energy);
+    return Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):100;
+  };
+  const setEnergy=(id,val)=>{
+    if(!id)return 0;
+    const p=profile(id);
+    const next=Number.isFinite(Number(val))?Math.max(0,Math.min(100,Math.round(Number(val)))):0;
+    p.energy=next;
+    return next;
+  };
+  const canSpendEnergy=(id,label='此互动')=>{
+    const cur=getEnergy(id);
+    if(cur<=0)return {ok:false,msg:`精力已耗尽（0/100），休息与进食均无法恢复，无法进行「${label}」。请前往华佗诊所使用「恢复大法（¥500）」。`};
+    return {ok:true,current:cur};
+  };
+  const spendEnergy=(id,cost=5,label='此互动')=>{
+    const cur=getEnergy(id);
+    const c=Math.max(0,Math.round(Number(cost)||0));
+    const next=Math.max(0,Math.min(100,cur-c));
+    setEnergy(id,next);
+    const spent=cur-next;
+    const exhausted=next===0;
+    return {ok:true,before:cur,after:next,spent,exhausted,note:`精力 -${spent}（${next}/100）${exhausted?' · 已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）':''}`};
+  };
+  const restoreEnergy=(id,amount)=>{
+    const cur=getEnergy(id);
+    const add=Math.max(0,Math.round(Number(amount)||0));
+    const next=Math.min(100,cur+add);
+    setEnergy(id,next);
+    return {before:cur,after:next,gained:next-cur};
+  };
+  const dailyEnergyRecover=(dayNum)=>{
+    const d=data(),curDay=Math.floor(Number(dayNum)||Number(E().state?.day)||1);
+    for(const [k,p] of Object.entries(d.profiles||{})){
+      if(!p||typeof p!=='object'||Array.isArray(p))continue;
+      if(p.energyDay===curDay)continue;
+      const cur=Number.isFinite(Number(p.energy))?Math.max(0,Math.min(100,Math.round(Number(p.energy)))):100;
+      if(cur>0)p.energy=Math.min(100,cur+50);
+      p.energyDay=curDay;
+      p.hongxingDay=curDay;
+      p.hongxingCount=0;
+    }
+  };
+  const pawnGossipExposureBonus=id=>{
+    if(!id)return 0;
+    const fc=Math.max(0,Math.floor(Number(profile(id).bodyFeastCount)||0));
+    return fc>0?Math.min(0.60,Math.round((0.20+Math.min(fc,4)*0.10)*100)/100):0;
+  };
+  const resolvePawnDisclosure=(personId,{rng=Math.random,kind=null}={})=>{
+    const e=E(),p=profile(personId),me=lookup(personId);
+    if(!me||!(Number(me.age)>=18))return {ok:false,msg:'此功能仅限成年角色。'};
+    const sell=Math.max(0,Math.floor(Number(p.sellBodyCount)||0),Math.floor(Number(p.prostitutionCount)||0));
+    const feast=Math.max(0,Math.floor(Number(p.bodyFeastCount)||0));
+    const onlySell=kind==='sell_body',onlyFeast=kind==='body_feast';
+    const relevantCount=onlySell?sell:onlyFeast?feast:(sell+feast);
+    if(relevantCount===0)return {ok:false,msg:onlySell?'暂无卖身经历可供坦白。':onlyFeast?'暂无人体盛宴经历可供坦白。':'暂无卖身或人体盛宴过往记录可供坦白。'};
+    if(!Array.isArray(p.pawnDisclosedPartnerIds))p.pawnDisclosedPartnerIds=[];
+    const severe=onlySell?sell>1:onlyFeast?feast>1:(sell>1||feast>1);
+    const chance=severe?0.78:0.35;
+    const topicLabel=onlySell?'卖身经历':onlyFeast?'人体盛宴经历':'卖身/人体盛宴经历';
+    const summaryText=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:`卖身 ${sell} 次 · 人体盛宴 ${feast} 次`;
+    const logNote=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:`卖身 ${sell} 次 / 人体盛宴 ${feast} 次`;
+    const discKey=spId=>kind?`${kind}:${spId}`:spId;
+    const recordLog=spName=>{
+      if(!Array.isArray(e.state.n2ThirdPartyLogs))e.state.n2ThirdPartyLogs=[];
+      e.state.n2ThirdPartyLogs.push({id:'pawnlog_'+(e.uid++),day:Number(e.state.day)||1,actorId:personId,actorName:me.name,partnerId:'',partnerName:spName,marriageId:'',visibility:'open',action:'pawn_disclose',label:'坦白'+topicLabel,amount:0,ok:true,note:logNote});
+    };
+    const mar=(e.state.marriages||[]).find(m=>m&&!e.isMarriageArchived(m)&&[m.male?.id,m.female?.id].includes(personId));
+    if(mar){
+      const spKey=mar.male?.id===personId?'female':'male';
+      const sp=mar[spKey];
+      const key=sp?.id?discKey(sp.id):'';
+      if(sp?.id&&(p.pawnDisclosedPartnerIds.includes(sp.id)||(key&&p.pawnDisclosedPartnerIds.includes(key))))return {ok:false,already:true,msg:`你已经向配偶「${sp.name}」坦白过${topicLabel}，无需重复告知。`};
+      const satD=severe?-35:-18,patD=severe?-40:-20;
+      const prevSat=clamp(mar.satisfaction,0,100,60);
+      mar.satisfaction=clamp(prevSat+satD,0,100,prevSat);
+      const patObj=e.ensureMarriagePatience?e.ensureMarriagePatience(mar):(mar.spousePatience||={male:70,female:70});
+      const prevPat=clamp(patObj[spKey],0,100,70);
+      patObj[spKey]=clamp(prevPat+patD,0,100,prevPat);
+      if(key&&!p.pawnDisclosedPartnerIds.includes(key))p.pawnDisclosedPartnerIds.push(key);
+      recordLog(sp?.name||'配偶');
+      const ended=rng()<chance;
+      if(ended&&typeof e.adviseDivorce==='function')e.adviseDivorce(mar.id);
+      save();
+      return {ok:true,kind:'marriage',topic:kind||'both',severe,ended,divorceChance:chance,partnerId:sp?.id||'',partnerName:sp?.name||'配偶',
+        msg:`已向配偶「${sp?.name||'配偶'}」坦白（${summaryText}）。满意度 ${mar.satisfaction-prevSat} · 忍耐度 ${patObj[spKey]-prevPat}${ended?'，对方无法接受并已提出离婚。':'，对方神色凝重，关系岌岌可危。'}`};
+    }
+    const dat=(e.state.dating||[]).find(d=>d&&[d.male?.id,d.female?.id].includes(personId));
+    if(dat){
+      const sp=dat.male?.id===personId?dat.female:dat.male;
+      const key=sp?.id?discKey(sp.id):'';
+      if(sp?.id&&(p.pawnDisclosedPartnerIds.includes(sp.id)||(key&&p.pawnDisclosedPartnerIds.includes(key))))return {ok:false,already:true,msg:`你已经向伴侣「${sp.name}」坦白过${topicLabel}，无需重复告知。`};
+      const affD=severe?-35:-18;
+      const prevAff=clamp(dat.affection,0,100,60);
+      dat.affection=clamp(prevAff+affD,0,100,prevAff);
+      if(key&&!p.pawnDisclosedPartnerIds.includes(key))p.pawnDisclosedPartnerIds.push(key);
+      recordLog(sp?.name||'恋人');
+      const ended=rng()<chance;
+      if(ended&&typeof e.breakupDating==='function')e.breakupDating(dat.id,'坦白金钱当铺往事后感情破裂',true);
+      save();
+      return {ok:true,kind:'dating',topic:kind||'both',severe,ended,divorceChance:chance,partnerId:sp?.id||'',partnerName:sp?.name||'恋人',
+        msg:`已向伴侣「${sp?.name||'恋人'}」坦白（${summaryText}）。感情度 ${dat.affection-prevAff}${ended?'，对方无法接受并已提出分手。':'，对方陷入沉默，关系出现裂痕。'}`};
+    }
+    return {ok:false,kind:'none',topic:kind||'both',severe,ended:false,divorceChance:chance,msg:`当前暂无在任伴侣可供坦白（${summaryText}）。`};
   };
   const credit=(amount,id=actor()?.id,{source=walletMode(id)}={})=>{
     const s=E().state;
@@ -301,7 +414,7 @@
     const orientationLabel=window.RelationshipOrientation?.label?.(a)||'未登记';
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
     const children=window.FamilyGrowth?.profileChildren(e,a);
-    const relations=ui.currentProfileRelationships(a.id);
+    const relations=ui.currentProfileRelationships(a.id,{viewerId:a.id,isMatchmaker:false});
     const marriage=e.state.marriages.find(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===a.id));
     const preg=pregnancySummary(e,a,adultOn,marriage);
     const dating=e.state.dating.find(d=>[d.male,d.female].some(x=>x?.id===a.id));
@@ -541,7 +654,7 @@
     const isKnown=known(q.id),rap=rapport(q.id);
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
     const children=window.FamilyGrowth?.profileChildren(e,q);
-    const relations=ui.currentProfileRelationships(q.id);
+    const relations=ui.currentProfileRelationships(q.id,{viewerId:a.id,isMatchmaker:false});
     const marriage=e.state.marriages.find(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===q.id));
     const preg=pregnancySummary(e,q,adultOn,marriage);
     const spouse=marriage?(marriage.male.id===q.id?marriage.female:marriage.male):null;
@@ -1066,7 +1179,15 @@
     el.querySelectorAll('[data-n2-person]').forEach(b=>b.onclick=()=>contact(ui,lookup(b.dataset.n2Person)));
     el.querySelectorAll('[data-n2-family]').forEach(b=>b.onclick=()=>{
       const m=E().state.marriages.find(m=>m.id===b.dataset.n2Family&&!E().isMarriageArchived(m));
-      if(m)window.N2Relations?.family(ui,m);
+      if(!m)return;
+      if(ui.activeTab!=='marriages'){
+        ui.setTab('marriages');
+        const body=document.getElementById('deskBody');
+        if(body)body.scrollTop=0;
+      }
+      const card=document.querySelector(`[data-n2-family="${m.id}"]`);
+      if(card?.scrollIntoView)card.scrollIntoView({block:'center',behavior:'smooth'});
+      window.N2Relations?.family(ui,m);
     });
     el.querySelectorAll('[data-n2-dating-visit]').forEach(b=>b.onclick=()=>{
       const d=(E().state.dating||[]).find(r=>r.id===b.dataset.n2DatingVisit);
@@ -1082,7 +1203,13 @@
     el.querySelectorAll('[data-n2-host]').forEach(b=>b.onclick=()=>window.N2Gossip.open(ui,window.N2Town.host().id));
     el.querySelectorAll('[data-n2-life]').forEach(b=>b.onclick=()=>window.N2Life.open(ui,b.dataset.n2Life));
     el.querySelectorAll('[data-n2-work]').forEach(b=>b.onclick=()=>window.N2Work?.open(ui));
-    el.querySelectorAll('[data-n2-tab]').forEach(b=>b.onclick=()=>ui.setTab(b.dataset.n2Tab));
+    el.querySelectorAll('[data-n2-tab]').forEach(b=>b.onclick=()=>{
+      ui.setTab(b.dataset.n2Tab);
+      if(b.dataset.n2Tab==='marriages'){
+        const body=document.getElementById('deskBody');
+        if(body)body.scrollTop=0;
+      }
+    });
     el.querySelectorAll('[data-n2-section]').forEach(b=>b.onclick=()=>{ui.manageSubTab=b.dataset.n2Section;ui.setTab('manage');});
     el.querySelectorAll('[data-n2-enable-adult]').forEach(b=>b.onclick=()=>{window.CountyChronicle?.setAdults(E(),true);ui.renderAll();ui.toast('已开启成人关系与家庭剧情。','jade');});
     el.querySelector('#n2GossipNotebookButton')?.addEventListener('click',()=>window.N2Gossip.notebook(ui));
@@ -1090,7 +1217,15 @@
     el.querySelector('#n2MyHomeBtn')?.addEventListener('click',()=>{
       const cur=actor();if(!cur)return;
       const hf=window.N2Relations?.homeFamilyFor?.(E(),cur.id);
-      if(hf?.marriage){window.N2Relations.family(ui,hf.marriage);return;}
+      if(hf?.marriage){
+        ui.setTab('marriages');
+        const body=document.getElementById('deskBody');
+        if(body)body.scrollTop=0;
+        const card=document.querySelector(`[data-n2-family="${hf.marriage.id}"]`);
+        if(card?.scrollIntoView)card.scrollIntoView({block:'center',behavior:'smooth'});
+        window.N2Relations.family(ui,hf.marriage);
+        return;
+      }
       const esc=ui.escapeAttr;
       const housing=cur.lifeAttrs?.housing||'暂未登记';
       const district=cur.district||'暂未登记';
@@ -1295,7 +1430,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,getEnergy,setEnergy,canSpendEnergy,spendEnergy,restoreEnergy,dailyEnergyRecover,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

@@ -110,7 +110,7 @@
   }
   function families(ui,a,rows,datingRows=[]){
     const esc=ui.escapeAttr;
-    const openThirds=m=>window.N2Relations?.publicThirdParties?window.N2Relations.publicThirdParties(m):(m.outsideRelations||[]).filter(r=>r&&r.person?.id&&!r.promoted&&(r.state==='open'||r.exposed===true));
+    const openThirds=m=>window.N2Relations?.publicThirdParties?window.N2Relations.publicThirdParties(m):(m.outsideRelations||[]).filter(r=>r&&r.person?.id&&!r.promoted&&r.state!=='hidden'&&(r.state==='open'||r.state==='discovered'||r.state==='pressured'||r.exposed===true));
     const own=m=>[m.male.id,m.female.id].includes(a.id);
     const isThirdHome=m=>openThirds(m).some(r=>r.person.id===a.id);
     const isHome=m=>own(m)||isThirdHome(m);

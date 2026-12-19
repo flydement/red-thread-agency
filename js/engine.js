@@ -1190,6 +1190,7 @@
     settleNewDay() {
       const s = this.state;
       s.day++;
+      window.N2?.dailyEnergyRecover?.(s.day);
       s.dayOfMonth++;
       window.FamilyLife.syncScenes(this);
 

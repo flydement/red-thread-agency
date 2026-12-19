@@ -74,12 +74,18 @@
       const declined=ctx.decisions.filter(d=>!d.ready).map(d=>d.person.name).join('、');
       return {ok:false,msg:ctx.reason||`${declined}本次未同意，未记次。`};
     }
+    const eActorId=window.N2?.actor?.()?.id||id;
+    if(window.N2?.canSpendEnergy){
+      const ec=window.N2.canSpendEnergy(eActorId,'夫妻房事');
+      if(!ec.ok)return {ok:false,msg:ec.msg};
+    }
     const {m}=ctx;
     const result=record(eng,ctx,mode);
     if(!result)return {ok:false,msg:'暂时无法登记，未记次。'};
     const pregnancy=mode==='risk'?window.SpousePregnancy.riskChance(eng,m,pregnancyIds,rng):'';
     eng.saveGame();
-    return {ok:true,msg:`${modes[mode].label}完成：好感度 +${result.gained}，满意度 ${result.sat>=0?'+':''}${result.sat}，恩爱次数 +1。${pregnancy}`};
+    const eSpent=window.N2?.spendEnergy?window.N2.spendEnergy(eActorId,5,'夫妻房事'):null;
+    return {ok:true,msg:`${modes[mode].label}完成：好感度 +${result.gained}，满意度 ${result.sat>=0?'+':''}${result.sat}，恩爱次数 +1。${eSpent?eSpent.note+' ':''}${pregnancy}`};
   }
   function conflict(eng,mid,id,rng=Math.random){
     const ctx=view(eng,mid,id);
