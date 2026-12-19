@@ -1576,19 +1576,27 @@
 
         const baseDivorce=(m.monthsMarried||0)>=2?risk.monthlyDivorceChance:0;
         const parentageDivorceChance=window.FamilyLife.parentageRisk?.(this,m)?.chance||0;
-        const divorceRoll=(m.satisfaction>0&&baseDivorce+parentageDivorceChance>0)?Math.random():1;
+        const tpCount=(Array.isArray(m.outsideRelations)?m.outsideRelations:[]).reduce((acc,r)=>acc+Math.max(0,Math.floor(Number(r?.interactionCount)||0)),0);
+        const thirdPartyDivorceChance=window.N2Relations?.thirdPartyDivorceBonus?window.N2Relations.thirdPartyDivorceBonus(tpCount):0;
+        const totalDivorceChance=Math.min(0.95,baseDivorce+parentageDivorceChance+thirdPartyDivorceChance);
+        const divorceRoll=(m.satisfaction>0&&totalDivorceChance>0)?Math.random():1;
         const lowCompatDivorce=divorceRoll<baseDivorce;
         const parentageDivorce=!lowCompatDivorce&&divorceRoll<baseDivorce+parentageDivorceChance;
+        const thirdPartyDivorce=!lowCompatDivorce&&!parentageDivorce&&divorceRoll<totalDivorceChance;
 
-        if (m.satisfaction <= 0 || lowCompatDivorce || parentageDivorce) {
+        if (m.satisfaction <= 0 || lowCompatDivorce || parentageDivorce || thirdPartyDivorce) {
           if (lowCompatDivorce) {
             this.addEventLog('低契合婚变', `${m.male.name} 与 ${m.female.name} 因长期契合度偏低（${m.compatibility}/100）难以磨合，主动提出离婚`, 'affair');
             this.addHandbook('低契合婚变', `${m.male.name}与${m.female.name}虽偶有缓和，但长期契合度仅 ${m.compatibility}/100，最终还是因三观与生活步调难合找上门闹离婚。`);
           }else if(parentageDivorce){
             this.addEventLog('告知后婚变','一户夫妻在亲子事实告知后关系破裂，既有亲子登记与照护记录保持不变。','crisis');
+          }else if(thirdPartyDivorce){
+            const tpPct=Math.round(thirdPartyDivorceChance*100);
+            this.addEventLog('第三者频密婚变', `${m.male.name} 与 ${m.female.name} 因第三者互动过于频繁（累计 ${tpCount} 次，离婚风险加成 +${tpPct}%）导致婚姻破裂离婚`, 'affair');
+            this.addHandbook('第三者频密婚变', `${m.male.name}与${m.female.name}的婚姻在频繁的第三者往来（共 ${tpCount} 次）中彻底失衡，最终走向离婚。`);
           }
           s.marriages.splice(i, 1);
-          this.handleDivorceReturn(m,parentageDivorce?{skipSecretPromotion:true,reason:'亲子告知后婚变'}:undefined);
+          this.handleDivorceReturn(m,parentageDivorce?{skipSecretPromotion:true,reason:'亲子告知后婚变'}:thirdPartyDivorce?{reason:`第三者互动频繁（${tpCount}次）导致婚变`}:undefined);
         } else {
           if (m.satisfaction <= 26 && !m.warned) {
             m.warned = true;

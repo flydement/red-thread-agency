@@ -179,8 +179,12 @@
       ['neighbor-deep','友邻深入交流',sum(neighbors,r=>r.deepCount)],
       ['neighbor-discovered','已公开的友邻越界关系',neighbors.filter(r=>r.status==='exposed'||r.wasExposed===true).length]
     ]);
+    const tpInteractions=window.N2Relations?.thirdPartyInteractionCountFor?window.N2Relations.thirdPartyInteractionCountFor(eng,id):sum(outside,r=>r.interactionCount);
+    const tpBonusPct=Math.round((window.N2Relations?.thirdPartyDivorceBonus?window.N2Relations.thirdPartyDivorceBonus(tpInteractions):0)*100);
     group('outside','家庭边界与第三者',[
       ['outside-involved','在册第三者关系',outside.length],
+      ['outside-interactions','第三者互动',tpInteractions,tpBonusPct?`离婚风险加成：+${tpBonusPct}%`:'暂无互动'],
+      ['outside-divorce-bonus','第三者互动离婚风险加成',tpBonusPct,tpInteractions>=10?'% · 高危：婚变风险大幅上升':tpInteractions>=4?'% · 提醒：婚变风险上升':'% · 影响轻微'],
       ['outside-unexposed','尚未曝光的第三者关系',outside.filter(r=>r.state==='hidden').length],
       ['outside-decisions','第三者关系处理记录',sum(outside,r=>rows(r.decisions).filter(Boolean).length),'现存记录'],
       ['outside-history','第三者经历记录',outsideHistory.filter(r=>r?.kind==='third').length,'现存记录'],

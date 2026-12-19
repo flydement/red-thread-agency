@@ -4,10 +4,10 @@
   const THIRD_PARTY_MAINTAIN_FEE=800;
   const THIRD_PARTY_REQUEST_FEE=1000;
   const thirdPartyLines={
-    normal:['两个人坐下来喝了杯茶，把各自近况轻声聊开。','聊起最近工作里的琐事，气氛平稳又克制。','只说眼下能说的分寸话，彼此都松了口气。'],
-    quick:['趁着午休匆匆碰面十分钟，交换了几个眼神就分开。','手机里几句简短问候，节奏快得像在躲视线。','路边转角匆匆交代完近况，各自转身汇入人流。'],
-    special:['刻意挑了偏僻的小馆子长谈，情绪在拉扯里迅速升温。','平时压在心底的试探今天全摊开了，关系变得更微妙。','这次见面既让人心动，又让彼此都多了几分顾忌。'],
-    extreme:['理智与克制几乎被拉满到极限，张力骤升，风险也随之放大。','明知外面风声渐紧，两人还是没忍住把界限再往前推了一步。','高度紧张的情绪交锋过后，秘密似乎比昨天更难遮掩了。']
+    normal:['窗边一盏清茶，两颗心在分寸间轻轻靠拢。','灯下把近来心事慢慢说完，气氛温柔又克制。','几句轻声安慰，让原本紧绷的夜色多了点余温。'],
+    quick:['人流擦肩的一瞬，压低的几句私语已足够心照不宣。','屏幕亮起又暗下，寥寥数语却藏着不敢明说的挂念。','转角处悄然递过的小物件，来不及多看一眼便各自转身。'],
+    special:['避开熟人耳目的暗巷私会，情绪在欲言又止里骤然升温。','暮色渐沉，两人并肩多走了半程，界限悄然往后退了一寸。','平时藏在心底的试探终究迈出半步，心动与顾忌同时疯长。'],
+    extreme:['克制与执念拉紧到临界，弦音将断未断，风声也愈发逼人。','明知再前一步便是难以回头，两人却还是在沉默里失了分寸。','爱意与戒备僵持不下，这段秘密正变得越来越难遮掩。']
   };
   const clamp100=(v,fallback=0)=>{const n=Number(v);return Math.max(0,Math.min(100,Number.isFinite(n)?Math.round(n):fallback));};
   function ensureThirdPartyLogs(e){
@@ -34,6 +34,49 @@
     };
     logs.push(rec);
     return rec;
+  }
+  const THIRD_PARTY_INTERACTION_ACTIONS=['normal','quick','special','extreme'];
+  const thirdPartyPairKey=(a,b)=>[String(a||''),String(b||'')].sort().join('::');
+  function ensureThirdPartyCounts(e){
+    if(!e.state.n2ThirdPartyCounts||typeof e.state.n2ThirdPartyCounts!=='object')e.state.n2ThirdPartyCounts={};
+    if(!e.state.n2ThirdPartyPairCounts||typeof e.state.n2ThirdPartyPairCounts!=='object')e.state.n2ThirdPartyPairCounts={};
+    return {byPerson:e.state.n2ThirdPartyCounts,byPair:e.state.n2ThirdPartyPairCounts};
+  }
+  function thirdPartyDivorceBonus(count){
+    const n=Math.max(0,Math.floor(Number(count)||0));
+    if(n<=0)return 0;
+    if(n<=3)return Math.round(n*0.02*100)/100;
+    if(n<=9)return Math.round((0.06+(n-3)*0.03)*100)/100;
+    return Math.min(0.45,Math.round((0.24+(n-9)*0.04)*100)/100);
+  }
+  function thirdPartyInteractionCountFor(e,personId,peerId=''){
+    if(!e?.state||!personId)return 0;
+    const safeInt=v=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>0?n:0;};
+    const {byPerson,byPair}=ensureThirdPartyCounts(e);
+    const logs=ensureThirdPartyLogs(e).filter(r=>r&&THIRD_PARTY_INTERACTION_ACTIONS.includes(r.action));
+    if(peerId){
+      const key=thirdPartyPairKey(personId,peerId);
+      let rowCount=0;
+      for(const m of marriages(e)){
+        for(const row of (m.outsideRelations||[])){
+          const leadId=m[row.lead==='female'?'female':'male']?.id;
+          if((row?.person?.id===personId&&leadId===peerId)||(row?.person?.id===peerId&&leadId===personId)){
+            rowCount+=safeInt(row.interactionCount);
+          }
+        }
+      }
+      const logCount=logs.filter(r=>(r.actorId===personId&&r.partnerId===peerId)||(r.actorId===peerId&&r.partnerId===personId)).length;
+      return Math.max(rowCount,safeInt(byPair[key]),logCount);
+    }
+    let rowTotal=0;
+    for(const m of marriages(e)){
+      for(const row of (m.outsideRelations||[])){
+        const leadId=m[row.lead==='female'?'female':'male']?.id;
+        if(row?.person?.id===personId||leadId===personId)rowTotal+=safeInt(row.interactionCount);
+      }
+    }
+    const logTotal=logs.filter(r=>r.actorId===personId||r.partnerId===personId).length;
+    return Math.max(rowTotal,safeInt(byPerson[personId]),logTotal);
   }
   function thirdPartyLogsFor(e,personId){
     if(!personId)return [];
@@ -70,24 +113,24 @@
   }
   const tpSubOptions={
     normal:{
-      tea:{label:'喝茶叙旧',aff:6,rap:4,risk:-3,charm:0,appeal:0,flirt:0,rep:0},
-      work:{label:'聊工作近况',aff:4,rap:7,risk:-2,charm:1,appeal:0,flirt:0,rep:0},
-      stress:{label:'互诉压力',aff:8,rap:5,risk:-1,charm:0,appeal:1,flirt:0,rep:0}
+      tea:{label:'清茶叙旧',aff:6,rap:4,risk:-3,charm:0,appeal:0,flirt:0,rep:0},
+      work:{label:'灯下诉心',aff:4,rap:7,risk:-2,charm:1,appeal:0,flirt:0,rep:0},
+      stress:{label:'轻声慰藉',aff:8,rap:5,risk:-1,charm:0,appeal:1,flirt:0,rep:0}
     },
     quick:{
-      noon:{label:'午休短碰',aff:3,rap:2,risk:1,charm:0,appeal:0,flirt:0,rep:0},
-      text:{label:'简短问候',aff:2,rap:3,risk:0,charm:0,appeal:0,flirt:0,rep:0},
-      gift_drop:{label:'顺路捎物',aff:5,rap:4,risk:-1,charm:1,appeal:0,flirt:0,rep:0}
+      noon:{label:'擦肩私语',aff:3,rap:2,risk:1,charm:0,appeal:0,flirt:0,rep:0},
+      text:{label:'片语传情',aff:2,rap:3,risk:0,charm:0,appeal:0,flirt:0,rep:0},
+      gift_drop:{label:'悄递信物',aff:5,rap:4,risk:-1,charm:1,appeal:0,flirt:0,rep:0}
     },
     special:{
-      bistro:{label:'小馆长谈',aff:12,rap:8,risk:5,charm:1,appeal:1,flirt:1,rep:0},
-      walk:{label:'夜游散步',aff:14,rap:9,risk:7,charm:2,appeal:1,flirt:1,rep:-1},
-      boundary:{label:'试探底线',aff:10,rap:6,risk:9,charm:0,appeal:2,flirt:2,rep:-1}
+      bistro:{label:'暗巷私会',aff:12,rap:8,risk:5,charm:1,appeal:1,flirt:1,rep:0},
+      walk:{label:'暮色同行',aff:14,rap:9,risk:7,charm:2,appeal:1,flirt:1,rep:-1},
+      boundary:{label:'半步逾矩',aff:10,rap:6,risk:9,charm:0,appeal:2,flirt:2,rep:-1}
     },
     extreme:{
-      tension:{label:'高压拉扯',aff:20,rap:12,risk:15,charm:1,appeal:2,flirt:3,rep:-2},
-      push:{label:'破界试探',aff:16,rap:10,risk:18,charm:0,appeal:3,flirt:4,rep:-3},
-      coldwar:{label:'冷战对峙',aff:-8,rap:-4,risk:14,charm:0,appeal:1,flirt:1,rep:-2}
+      tension:{label:'弦断难收',aff:20,rap:12,risk:15,charm:1,appeal:2,flirt:3,rep:-2},
+      push:{label:'越界难回',aff:16,rap:10,risk:18,charm:0,appeal:3,flirt:4,rep:-3},
+      coldwar:{label:'爱恨僵持',aff:-8,rap:-4,risk:14,charm:0,appeal:1,flirt:1,rep:-2}
     },
     maintain:{
       gift:{label:'礼物安抚',fee:500,aff:10,risk:-12,rep:0},
@@ -113,10 +156,10 @@
     const pick=arr=>arr[Math.min(arr.length-1,Math.max(0,Math.floor((Number(rng())||0)*arr.length)))];
     const baseLog={actorId:actor.id,actorName:actor.name,partnerId:partner.id,partnerName:partner.name,marriageId:m.id,visibility:row.state};
     const specs={
-      normal:{label:'普通交流',aff:6,rap:4,risk:-2,flirt:0},
-      quick:{label:'快速交流',aff:3,rap:2,risk:1,flirt:0},
-      special:{label:'特殊交流',aff:12,rap:8,risk:6,flirt:0},
-      extreme:{label:'极限交流',aff:20,rap:12,risk:15,flirt:3}
+      normal:{label:'私下温存',aff:6,rap:4,risk:-2,flirt:0},
+      quick:{label:'匆匆一聚',aff:3,rap:2,risk:1,flirt:0},
+      special:{label:'越界亲密',aff:12,rap:8,risk:6,flirt:0},
+      extreme:{label:'失控纠缠',aff:20,rap:12,risk:15,flirt:3}
     };
     if(Object.hasOwn(specs,action)){
       const subMap=tpSubOptions[action]||{};
@@ -126,6 +169,13 @@
       const prevAff=row.affection,prevRisk=row.exposureRisk;
       row.affection=clamp100(prevAff+s.aff,prevAff);
       row.exposureRisk=clamp100(prevRisk+s.risk,prevRisk);
+      row.interactionCount=Math.max(0,Math.floor(Number(row.interactionCount)||0))+1;
+      const {byPerson,byPair}=ensureThirdPartyCounts(e);
+      const pKey=thirdPartyPairKey(actor.id,partner.id);
+      byPerson[actor.id]=Math.max(0,Math.floor(Number(byPerson[actor.id])||0))+1;
+      byPerson[partner.id]=Math.max(0,Math.floor(Number(byPerson[partner.id])||0))+1;
+      byPair[pKey]=Math.max(row.interactionCount,Math.floor(Number(byPair[pKey])||0)+1);
+      const bonusPct=Math.round(thirdPartyDivorceBonus(row.interactionCount)*100);
       const rapD=n2().adjustRapport?n2().adjustRapport(partner.id,s.rap):0;
       const ap=n2().profile?n2().profile(actor.id):null;
       const statBits=[];
@@ -137,10 +187,10 @@
         statBits.push(`口碑 ${s.rep>0?'+':''}${s.rep}`);
       }
       const line=pick(thirdPartyLines[action]);
-      const note=`亲密 ${row.affection-prevAff>=0?'+':''}${row.affection-prevAff} · 暴露风险 ${row.exposureRisk-prevRisk>=0?'+':''}${row.exposureRisk-prevRisk}${rapD?` · 熟悉度 ${rapD>0?'+':''}${rapD}`:''}${statBits.length?' · '+statBits.join(' · '):''}`;
+      const note=`累计互动 ${row.interactionCount} 次${bonusPct?' · 离婚风险加成 +'+bonusPct+'%':''} · 亲密 ${row.affection-prevAff>=0?'+':''}${row.affection-prevAff} · 暴露风险 ${row.exposureRisk-prevRisk>=0?'+':''}${row.exposureRisk-prevRisk}${rapD?` · 熟悉度 ${rapD>0?'+':''}${rapD}`:''}${statBits.length?' · '+statBits.join(' · '):''}`;
       const log=appendThirdPartyLog(e,{...baseLog,action,label:fullLabel,amount:0,ok:true,note:line+'（'+note+'）'});
       n2().save();
-      return {ok:true,action,variant:subKey,log,msg:`【${fullLabel}】「${line}」${note}`};
+      return {ok:true,action,variant:subKey,interactionCount:row.interactionCount,divorceBonusPct:bonusPct,log,msg:`【${fullLabel}】「${line}」${note}`};
     }
     if(action==='maintain'){
       const tier=tpSubOptions.maintain[variant]||tpSubOptions.maintain.steady;
@@ -224,13 +274,15 @@
       if(!r.disclosedToPartnerIds.includes(partner.id))r.disclosedToPartnerIds.push(partner.id);
     }
     const tpName=n2().lookup?.(thirdPartyPeerId)?.name||'前第三者对象';
+    const tpCount=thirdPartyInteractionCountFor(e,actor.id,thirdPartyPeerId);
+    const countText=`私下温存等共 ${tpCount} 次`;
     appendThirdPartyLog(e,{
       actorId:actor.id,actorName:actor.name,partnerId:thirdPartyPeerId,partnerName:tpName,
-      marriageId:'',visibility:'open',action:'disclose',label:'已告知新伴侣 '+partner.name,
-      amount:0,ok:true,note:impact,disclosedToPartnerIds:[partner.id]
+      marriageId:'',visibility:'open',action:'disclose',label:`已告知新伴侣 ${partner.name}（${countText}）`,
+      amount:0,ok:true,note:`曾与 ${tpName} 保持第三者关系（${countText}） · ${impact}`,disclosedToPartnerIds:[partner.id]
     });
     n2().save();
-    return {ok:true,partnerId:partner.id,partnerName:partner.name,msg:`已向新伴侣「${partner.name}」坦白这段第三者关系。${impact}`};
+    return {ok:true,partnerId:partner.id,partnerName:partner.name,interactionCount:tpCount,msg:`已向新伴侣「${partner.name}」坦白：曾与「${tpName}」保持第三者关系（${countText}）。${impact}`};
   }
   const confrontLines=[
     '把一直藏在暗处的话直接摊到了台面上，屋里的空气瞬间僵住了。',
@@ -806,8 +858,12 @@
     const canJoinThemThird=Boolean(family&&!own);
     const canInviteMyThird=Boolean(ownMarriage&&!own&&!contains(ownMarriage,p.id));
     const activeThird=getThirdPartyRelation(actor.id,p.id);
-    const newPartnerForDisclose=activeThird?findNewPartner(e,actor.id,p.id):null;
-    const tpLogs=activeThird?thirdPartyLogsFor(e,actor.id).filter(r=>r.partnerId===p.id||r.actorId===p.id):[];
+    const tpLogs=thirdPartyLogsFor(e,actor.id).filter(r=>r.partnerId===p.id||r.actorId===p.id);
+    const tpPairCount=thirdPartyInteractionCountFor(e,actor.id,p.id);
+    const tpDivorceBonusPct=Math.round(thirdPartyDivorceBonus(tpPairCount)*100);
+    const hasThirdHistory=Boolean(activeThird||tpLogs.length||tpPairCount>0);
+    const newPartnerForDisclose=hasThirdHistory?findNewPartner(e,actor.id,p.id):null;
+    const disclosedToCurrentNew=Boolean(newPartnerForDisclose&&tpLogs.length&&tpLogs.every(r=>Array.isArray(r.disclosedToPartnerIds)&&r.disclosedToPartnerIds.includes(newPartnerForDisclose.partner.id)));
     const talk=window.N2Talk,turn=talk.last(p.id);
     const ready=[actor,p].every(q=>q.n2TalkPreference!==false);
     const status=dating?'交往中 · 感情 '+dating.affection:friend?'朋友 · 熟悉 '+friend.familiarity:own?'伴侣 · 满意度 '+family.satisfaction:known?'已认识':'初次见面';
@@ -822,11 +878,12 @@
         <button type="button" class="btn-subtle" id="n2OpenPeerProfile">查看对方资料</button>
         <button type="button" class="btn-primary" id="n2OpenConversation">打探隐私 / 付费强制坦白</button>
         ${known&&ready?'<button type="button" class="btn-jade" id="n2PeerInvite">约 TA 出门</button>':''}
-        ${!own&&!dating?`<button type="button" class="${friend?'btn-subtle':'btn-primary'}" id="n2QuickAddFriend" ${friend?'disabled':''}>${friend?'已是朋友':'新增为朋友'}</button>`:''}
+        ${!own&&!dating&&!friend?`<button type="button" class="btn-primary" id="n2QuickAddFriend">新增为朋友</button>`:''}
+        ${!own&&!dating&&friend?`<span class="county-tag">✓ 已是朋友</span>`:''}
         ${dating?`<button type="button" class="btn-danger-subtle" id="n2ProactiveBreakup">主动要求分手</button>`:''}
         ${own&&adult(actor)&&adult(p)?`<button type="button" class="btn-subtle" id="n2SpouseArgue">吵架</button><button type="button" class="btn-danger-subtle" id="n2SpouseUnreasonable">无理取闹</button>`:''}
         ${own?`<button type="button" class="btn-danger-subtle" id="n2ProactiveDivorce">主动要求离婚</button>`:''}
-        ${!own?`<button type="button" class="btn-subtle" id="n2QuickAnonTogether" ${!(actor.age>=18&&p.age>=18)?'disabled':''}>${!(actor.age>=18&&p.age>=18)?'匿名者活动（需满18岁）':'一起参与匿名者活动'}</button>`:''}
+        ${!own?`<button type="button" class="btn-subtle" id="n2QuickAnonTogether">${!(actor.age>=18&&p.age>=18)?'匿名者活动（需满18岁）':'一起参与匿名者活动'}</button>`:''}
         ${family?`<button type="button" id="n2RelativeFamily" class="btn-subtle">${own?'回家看看':'拜访家庭'}</button>`:''}
       </div>
       ${window.RelationshipBackground?.bonus(actor,p)>0?'<p class="item-desc">符合你的背景偏好，聊天可多得熟悉度。</p>':''}
@@ -858,11 +915,14 @@
           </div></div>`:''}
         ${canJoinThemThird||canInviteMyThird?`<div class="county-plan"><strong>第三者关系邀约</strong>
           <div class="county-choices">
-            ${canJoinThemThird?`<button type="button" class="btn-subtle" data-n2-adult-act="third_public_apply">要求成为公开第三者</button>
-              <button type="button" class="btn-primary" data-n2-adult-act="third_public_force">付费强行成为公开第三者（¥${FORCE_PUBLIC_THIRD_FEE}）</button>
-              <button type="button" class="btn-subtle" data-n2-adult-act="third_secret_apply">要求成为秘密第三者</button>
+            ${canJoinThemThird&&!(activeThird?.role==='third'&&activeThird.row.state==='open')?`<button type="button" class="btn-subtle" data-n2-adult-act="third_public_apply">要求成为公开第三者</button>
+              <button type="button" class="btn-primary" data-n2-adult-act="third_public_force">付费强行成为公开第三者（¥${FORCE_PUBLIC_THIRD_FEE}）</button>`:''}
+            ${canJoinThemThird&&activeThird?.role==='third'&&activeThird.row.state==='open'?'<span class="county-tag">✓ 已是公开第三者</span>':''}
+            ${canJoinThemThird&&!(activeThird?.role==='third'&&activeThird.row.state==='hidden')?`<button type="button" class="btn-subtle" data-n2-adult-act="third_secret_apply">要求成为秘密第三者</button>
               <button type="button" class="btn-primary" data-n2-adult-act="third_secret_force">付费强制成为秘密第三者（¥${FORCE_SECRET_THIRD_FEE}）</button>`:''}
-            ${canInviteMyThird?'<button type="button" class="btn-subtle" data-n2-adult-act="third_invite_mine">要求对方加入我家（第三者）</button>':''}
+            ${canJoinThemThird&&activeThird?.role==='third'&&activeThird.row.state==='hidden'?'<span class="county-tag">✓ 已是秘密第三者</span>':''}
+            ${canInviteMyThird&&activeThird?.role!=='lead'?'<button type="button" class="btn-subtle" data-n2-adult-act="third_invite_mine">要求对方加入我家（第三者）</button>':''}
+            ${canInviteMyThird&&activeThird?.role==='lead'?'<span class="county-tag">✓ 对方已是你家第三者</span>':''}
             <button type="button" class="btn-subtle" data-n2-adult-jump="outside">打开第三者台账</button>
           </div></div>`:''}`}
       </details>`:''}
@@ -875,12 +935,13 @@
       ${friend||dating?`<button type="button" class="btn-danger-subtle" data-n2-tool="end">${dating?'双方结束交往':'双方结束友谊'}</button>`:''}</div>`:''}
       <h3>本人的来往记录</h3>${privateRecord.history?.length?`<ol>${privateRecord.history.map(r=>`<li>第 ${r.day} 天 · ${esc(r.label)}</li>`).join('')}</ol>`:'<p>暂无个人记录。</p>'}
       </details>`:''}
-      ${activeThird&&adult(actor)&&adult(p)?`<details class="county-plan" id="n2ThirdPartyPlay" open><summary>第三者互动与账本（${activeThird.row.state==='open'?'公开':'秘密'} · 亲密 ${clamp100(activeThird.row.affection,55)} · 暴露风险 ${clamp100(activeThird.row.exposureRisk,15)}）</summary>
+      ${activeThird&&adult(actor)&&adult(p)?`<details class="county-plan" id="n2ThirdPartyPlay" open><summary>第三者互动与账本（${activeThird.row.state==='open'?'公开':'秘密'} · 互动 ${tpPairCount} 次 · 亲密 ${clamp100(activeThird.row.affection,55)} · 暴露风险 ${clamp100(activeThird.row.exposureRisk,15)}${tpDivorceBonusPct?' · 离婚风险加成 +'+tpDivorceBonusPct+'%':''}）</summary>
+        ${tpDivorceBonusPct?`<p class="item-desc" style="margin:2px 0 6px;">当前因第三者互动 ${tpPairCount} 次带来<strong>离婚风险加成：+${tpDivorceBonusPct}%</strong>${tpPairCount>=10?'（高危：婚变风险大幅上升）':tpPairCount>=4?'（提醒：婚变风险上升）':'（影响轻微）'}</p>`:''}
         <div class="n2-pref-grid" style="margin-bottom:6px;">
-          <label class="n2-label">交流主题<select id="n2TpStyle">
-            <option value="tea">普通·喝茶叙旧 / 快速·午休短碰 / 特殊·小馆长谈 / 极限·高压拉扯</option>
-            <option value="work">普通·聊工作 / 快速·简短问候 / 特殊·夜游散步 / 极限·破界试探</option>
-            <option value="stress">普通·互诉压力 / 快速·顺路捎物 / 特殊·试探底线 / 极限·冷战对峙</option>
+          <label class="n2-label">互动意境<select id="n2TpStyle">
+            <option value="tea">私下温存·清茶叙旧 / 匆匆一聚·擦肩私语 / 越界亲密·暗巷私会 / 失控纠缠·弦断难收</option>
+            <option value="work">私下温存·灯下诉心 / 匆匆一聚·片语传情 / 越界亲密·暮色同行 / 失控纠缠·越界难回</option>
+            <option value="stress">私下温存·轻声慰藉 / 匆匆一聚·悄递信物 / 越界亲密·半步逾矩 / 失控纠缠·爱恨僵持</option>
           </select></label>
           <label class="n2-label">维持档位<select id="n2TpMaintainTier">
             <option value="gift">礼物安抚 · ¥500</option>
@@ -894,17 +955,24 @@
           </select></label>
         </div>
         <div class="county-choices">
-          <button type="button" class="btn-subtle" data-n2-tp-act="normal">普通交流</button>
-          <button type="button" class="btn-subtle" data-n2-tp-act="quick">快速交流</button>
-          <button type="button" class="btn-jade" data-n2-tp-act="special">特殊交流</button>
-          <button type="button" class="btn-primary" data-n2-tp-act="extreme">极限交流</button>
+          <button type="button" class="btn-subtle" data-n2-tp-act="normal">私下温存</button>
+          <button type="button" class="btn-subtle" data-n2-tp-act="quick">匆匆一聚</button>
+          <button type="button" class="btn-jade" data-n2-tp-act="special">越界亲密</button>
+          <button type="button" class="btn-primary" data-n2-tp-act="extreme">失控纠缠</button>
           <button type="button" class="btn-subtle" data-n2-tp-act="maintain">付费维持关系</button>
           <button type="button" class="btn-subtle" data-n2-tp-act="request_fee">要求付费</button>
-          <button type="button" class="btn-danger-subtle" id="n2ThirdDiscloseNew" ${newPartnerForDisclose?'':'disabled'}>${newPartnerForDisclose?'将这段关系告知新伴侣（'+esc(newPartnerForDisclose.partner.name)+'）':'暂无新伴侣'}</button>
-          ${(()=>{const sp=activeThird.m[activeThird.row.lead==='female'?'male':'female'];const done=sp&&Array.isArray(activeThird.row.confrontedSpouseIds)&&activeThird.row.confrontedSpouseIds.includes(sp.id);return `<button type="button" class="btn-danger-subtle" id="n2ThirdConfrontSpouse" ${!sp||done?'disabled':''}>${!sp?'对方暂无在任伴侣':done?'已向对方伴侣摊牌':'主动找对方伴侣摊牌'}</button>`;})()}
-          ${activeThird.role==='third'?`<button type="button" class="btn-danger-subtle" id="n2ThirdDemandDivorce">要求对方离婚</button><button type="button" class="btn-primary" id="n2ThirdPaySpouseLeave" ${activeThird.m[activeThird.row.lead==='female'?'male':'female']?'':'disabled'}>付费要求对方伴侣离开（¥${THIRD_PARTY_FORCE_LEAVE_FEE}）</button>`:''}
+          ${disclosedToCurrentNew?`<span class="county-tag">✓ 已告知新伴侣「${esc(newPartnerForDisclose.partner.name)}」</span>`:`<button type="button" class="btn-danger-subtle" id="n2ThirdDiscloseNew">${newPartnerForDisclose?'将这段关系告知新伴侣（'+esc(newPartnerForDisclose.partner.name)+' · 共 '+tpPairCount+' 次）':'向新伴侣坦白（当前暂无新伴侣）'}</button>`}
+          ${(()=>{const sp=activeThird.m[activeThird.row.lead==='female'?'male':'female'];const done=sp&&Array.isArray(activeThird.row.confrontedSpouseIds)&&activeThird.row.confrontedSpouseIds.includes(sp.id);return done?`<span class="county-tag">✓ 已向对方伴侣「${esc(sp.name)}」摊牌</span>`:`<button type="button" class="btn-danger-subtle" id="n2ThirdConfrontSpouse">${!sp?'主动找伴侣摊牌（对方暂无在任伴侣）':'主动找对方伴侣摊牌'}</button>`;})()}
+          ${activeThird.role==='third'?`<button type="button" class="btn-danger-subtle" id="n2ThirdDemandDivorce">要求对方离婚</button><button type="button" class="btn-primary" id="n2ThirdPaySpouseLeave">付费要求对方伴侣离开（¥${THIRD_PARTY_FORCE_LEAVE_FEE}）</button>`:''}
         </div>
         ${tpLogs.length?`<details class="profile-fold" style="margin-top:6px;"><summary>双方档案记录 · ${tpLogs.length} 条</summary><ul>${tpLogs.slice(0,20).map(r=>`<li>第 ${r.day} 天 · ${esc(r.actorName)} ↔ ${esc(r.partnerName)} · ${esc(r.label)}${r.amount?`（${r.amount>0?'+':''}¥${r.amount}）`:''} · ${esc(r.note)}</li>`).join('')}</ul></details>`:'<p class="item-desc">暂无第三者互动档案记录。</p>'}
+      </details>`:''}
+      ${!activeThird&&hasThirdHistory&&adult(actor)&&adult(p)?`<details class="county-plan" id="n2ThirdPartyHistory" open><summary>过往第三者记录与坦白（累计互动 ${tpPairCount} 次）</summary>
+        <p class="item-desc">原第三者关系已结束、转正或原配已离异，仍可向当前新伴侣坦白过往经历（共 ${tpPairCount} 次）。</p>
+        <div class="county-choices">
+          ${disclosedToCurrentNew?`<span class="county-tag">✓ 已告知新伴侣「${esc(newPartnerForDisclose.partner.name)}」</span>`:`<button type="button" class="btn-danger-subtle" id="n2ThirdDiscloseNew">${newPartnerForDisclose?'将这段过往关系告知新伴侣（'+esc(newPartnerForDisclose.partner.name)+' · 共 '+tpPairCount+' 次）':'向新伴侣坦白（当前暂无新伴侣）'}</button>`}
+        </div>
+        ${tpLogs.length?`<details class="profile-fold" style="margin-top:6px;"><summary>双方历史档案 · ${tpLogs.length} 条</summary><ul>${tpLogs.slice(0,20).map(r=>`<li>第 ${r.day} 天 · ${esc(r.actorName)} ↔ ${esc(r.partnerName)} · ${esc(r.label)}${r.amount?`（${r.amount>0?'+':''}¥${r.amount}）`:''} · ${esc(r.note)}</li>`).join('')}</ul></details>`:''}
       </details>`:''}
       ${talk.history(ui,p.id)}</div></section>`,'n2-dialogue-sheet');
     const root=document.getElementById('n2RelationshipPanel');
@@ -1038,7 +1106,7 @@
       open(ui,p,out);
     });
     root.querySelector('#n2ThirdDiscloseNew')?.addEventListener('click',()=>{
-      if(!active()||!activeThird)return;
+      if(!active()||!hasThirdHistory)return;
       const out=discloseThirdPartyToNewPartner(p.id);
       ui.toast?.(out.msg,out.ok?'gold':'warn');
       if(out.ok)ui.renderAll();
@@ -1218,5 +1286,5 @@
     pane.querySelectorAll('[data-n2-dating-profile]').forEach(b=>b.onclick=()=>active()&&n2().openPeerProfile?.(ui,n2().lookup(b.dataset.n2DatingProfile)));
     pane.querySelector('#n2DatingVisitClose').onclick=()=>ui.closeModal();
   }
-  window.N2Relations={open,family,datingVisit,relationship,household,personal,joinThirdParty,spouseConflict,thirdPartyAction,thirdPartyLogsFor,discloseThirdPartyToNewPartner,confrontSpouse,demandDivorceAndDate,paySpouseLeave,getThirdPartyRelation,findNewPartner,publicThirdParties,isMemberOfHousehold,homeFamilyFor,THIRD_PARTY_MAINTAIN_FEE,THIRD_PARTY_REQUEST_FEE,THIRD_PARTY_FORCE_LEAVE_FEE};
+  window.N2Relations={open,family,datingVisit,relationship,household,personal,joinThirdParty,spouseConflict,thirdPartyAction,thirdPartyLogsFor,thirdPartyInteractionCountFor,thirdPartyDivorceBonus,discloseThirdPartyToNewPartner,confrontSpouse,demandDivorceAndDate,paySpouseLeave,getThirdPartyRelation,findNewPartner,publicThirdParties,isMemberOfHousehold,homeFamilyFor,THIRD_PARTY_MAINTAIN_FEE,THIRD_PARTY_REQUEST_FEE,THIRD_PARTY_FORCE_LEAVE_FEE};
 })();
