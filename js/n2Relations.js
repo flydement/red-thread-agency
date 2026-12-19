@@ -216,7 +216,7 @@
     }
     if(action==='request_fee'){
       const tier=tpSubOptions.request_fee[variant]||tpSubOptions.request_fee.mid;
-      const targetAmt=tier.amount;
+      const targetAmt=n2().hasSuccubusTraining?.(actor.id)?tier.amount*2:tier.amount;
       const ap=n2().profile?.(actor.id)||{};
       const flirt=clamp100(ap.flirt,0);
       const wealthMap={poor:0,modest:0.05,comfortable:0.12,wealthy:0.20,rich:0.26};

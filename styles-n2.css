@@ -83,3 +83,17 @@
 .n2-energy-pill{display:inline-block;margin:2px 0 0;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#e6f0e4;color:#28593c;}
 .n2-energy-pill.is-empty{background:#f8e2df;color:#a24641;}
 .n2-energy-empty{color:#a24641;font-weight:700;}
+
+.n2-hotel-picked{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0;}
+.n2-hotel-picked:empty{display:none;}
+.n2-hotel-avatar-btn,.n2-hotel-rand-chip{display:inline-flex;align-items:center;gap:8px;min-height:48px;max-width:100%;padding:5px 10px 5px 6px;border-radius:12px;border:1px solid #d5bfa4;background:#fffaf0;color:#3d2b1f;font:inherit;text-align:left;cursor:pointer;}
+.n2-hotel-avatar-btn:hover,.n2-hotel-avatar-btn:focus-visible{background:#fff0d4;border-color:#ac5937;outline:none;}
+.n2-hotel-avatar-btn .avatar-thumb{width:36px;height:36px;flex:none;border-radius:50%;overflow:hidden;border:1px solid #d9c3a7;background:#f4ead8;}
+.n2-hotel-avatar-btn>span:last-child,.n2-hotel-rand-chip>span{display:grid;min-width:0;line-height:1.25;}
+.n2-hotel-avatar-btn strong,.n2-hotel-rand-chip strong{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;}
+.n2-hotel-avatar-btn small,.n2-hotel-rand-chip small{font-size:.72rem;color:#7a614b;}
+.n2-hotel-rand-chip{cursor:default;border-style:dashed;background:#f7f0e2;}
+.n2-hotel-rand-chip>i{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#eadcc4;font-style:normal;font-size:1.05rem;flex:none;}
+
+.n2-succubus-badge{display:inline-block;margin:2px 0 0;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe;}
+.n2-succubus-text{color:#7e22ce;font-weight:700;}

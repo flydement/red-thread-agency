@@ -56,6 +56,7 @@
     p.lifeSkill=clamp(p.lifeSkill,0,100,50);
     p.contraceptionUntil=clamp(p.contraceptionUntil,0,1e7,0);
     p.sterile=p.sterile===true;
+    p.succubusTrainingUntilDay=clamp(p.succubusTrainingUntilDay,0,1e7,0);
     if(!Array.isArray(p.unspokenSecrets))p.unspokenSecrets=[];
     return p;
   };
@@ -91,14 +92,34 @@
     if(cur<=0)return {ok:false,msg:`精力已耗尽（0/100），休息与进食均无法恢复，无法进行「${label}」。请前往华佗诊所使用「恢复大法（¥500）」。`};
     return {ok:true,current:cur};
   };
-  const spendEnergy=(id,cost=5,label='此互动')=>{
+  const succubusTrainingRemainingDays=id=>{
+    const person=lookup(id);
+    if(!person||!(Number(person.age)>=18))return 0;
+    const curDay=Number(E().state?.day)||1;
+    const until=Number(profile(id).succubusTrainingUntilDay)||0;
+    return until>curDay?until-curDay:0;
+  };
+  const hasSuccubusTraining=id=>succubusTrainingRemainingDays(id)>0;
+  const activateSuccubusTraining=(id,days=3)=>{
+    const person=lookup(id);
+    if(!person||!(Number(person.age)>=18))return {ok:false,msg:'性奴魅魔培训仅限成年角色（18岁及以上）。'};
+    const curDay=Number(E().state?.day)||1;
+    const p=profile(id);
+    const d=Math.max(1,Math.floor(Number(days)||3));
+    p.succubusTrainingUntilDay=curDay+d;
+    save();
+    return {ok:true,remaining:d,untilDay:p.succubusTrainingUntilDay,msg:`已启用「性奴魅魔培训」（剩余 ${d} 天）。`};
+  };
+  const spendEnergy=(id,cost=5,label='此互动',opts={})=>{
     const cur=getEnergy(id);
-    const c=Math.max(0,Math.round(Number(cost)||0));
+    const raw=Math.max(0,Math.round(Number(cost)||0));
+    const halved=!opts?.skipSuccubusHalve&&hasSuccubusTraining(id)&&raw>0;
+    const c=halved?Math.max(1,Math.ceil(raw*0.5)):raw;
     const next=Math.max(0,Math.min(100,cur-c));
     setEnergy(id,next);
     const spent=cur-next;
     const exhausted=next===0;
-    return {ok:true,before:cur,after:next,spent,exhausted,note:`精力 -${spent}（${next}/100）${exhausted?' · 已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）':''}`};
+    return {ok:true,before:cur,after:next,spent,halved,exhausted,note:`精力 -${spent}${halved?'（魅魔培训减半）':''}（${next}/100）${exhausted?' · 已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）':''}`};
   };
   const restoreEnergy=(id,amount)=>{
     const cur=getEnergy(id);
@@ -111,6 +132,7 @@
     const d=data(),curDay=Math.floor(Number(dayNum)||Number(E().state?.day)||1);
     for(const [k,p] of Object.entries(d.profiles||{})){
       if(!p||typeof p!=='object'||Array.isArray(p))continue;
+      if(Number(p.succubusTrainingUntilDay)>0&&Number(p.succubusTrainingUntilDay)<=curDay)p.succubusTrainingUntilDay=0;
       if(p.energyDay===curDay)continue;
       const cur=Number.isFinite(Number(p.energy))?Math.max(0,Math.min(100,Math.round(Number(p.energy)))):100;
       if(cur>0)p.energy=Math.min(100,cur+50);
@@ -440,7 +462,7 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${p.charm}</b> · 性感 <b>${p.appeal}</b>${a.age>=18?` · 风骚 <b>${p.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(a.id);return ev<=0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${p.charm}</b> · 性感 <b>${p.appeal}</b>${a.age>=18?` · 风骚 <b>${p.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(a.id);return ev<=0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}${(()=>{const d=succubusTrainingRemainingDays(a.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${a.wealthSub?'（'+esc(a.wealthSub)+'）':''} · 个人 ¥${p.personalBalance.toLocaleString()}（${liquidity(p.personalBalance)}） · 共用 ¥${money().toLocaleString()}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}${a.age>=18&&((Number(p.sellBodyCount)||0)>0||(Number(p.bodyFeastCount)||0)>0)?` · 卖身 ${Number(p.sellBodyCount)||0} 次 · 人体盛宴 ${Number(p.bodyFeastCount)||0} 次`:''}</div>
       </div>
@@ -672,7 +694,7 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="对方外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${peerProf.charm}</b> · 性感 <b>${peerProf.appeal}</b>${q.age>=18?` · 风骚 <b>${peerProf.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(q.id);return ev<=0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${q.patience??65}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${peerProf.charm}</b> · 性感 <b>${peerProf.appeal}</b>${q.age>=18?` · 风骚 <b>${peerProf.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(q.id);return ev<=0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${q.patience??65}${(()=>{const d=succubusTrainingRemainingDays(q.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${(q.knownWealthSub||unlockedSet.has('trait'))&&q.wealthSub?'（'+esc(q.wealthSub)+'）':''}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 心事：${esc((q.unlockedHidden||unlockedSet.has('secrets'))?(hObj?hObj.name:'无'):'尚未坦白')}</div>
       </div>
@@ -1307,8 +1329,10 @@
       if(!(Number.isFinite(person.age)&&person.age>=18))continue;
       const p=profile(person.id);
       const val=clamp(p.flirt,0,100,0);
-      const bonus=flirtBonusAmount(val);
-      if(bonus<=0)continue;
+      const baseBonus=flirtBonusAmount(val);
+      if(baseBonus<=0)continue;
+      const doubled=hasSuccubusTraining(person.id);
+      const bonus=doubled?baseBonus*2:baseBonus;
       if(isPersonal){
         credit(bonus,person.id);
       }else{
@@ -1317,7 +1341,7 @@
         p.personalBalance=Math.min(1e9,(Number(p.personalBalance)||0)+bonus);
       }
       total+=bonus;
-      notes.push(`${person.name||'参与者'}（风骚 ${val}）+¥${bonus}`);
+      notes.push(`${person.name||'参与者'}（风骚 ${val}${doubled?' · 魅魔培训 ×2':''}）+¥${bonus}`);
     }
     const msg=notes.length?` ${activityLabel}风骚值收益：${notes.join('，')}。`:'';
     return {total,notes,msg};
@@ -1428,7 +1452,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,getEnergy,setEnergy,canSpendEnergy,spendEnergy,restoreEnergy,dailyEnergyRecover,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,getEnergy,setEnergy,canSpendEnergy,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

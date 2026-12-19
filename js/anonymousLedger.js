@@ -232,7 +232,8 @@
     let guaranteedPay=null;
     if(guaranteed){
       if(actor&&actor.gender==='F'){
-        guaranteedPay={ok:true,delta:+price,summary:`${window.N2.walletLabel(actor.id)}入账 +${money(price)}`,apply:()=>window.N2.credit(price,actor.id)};
+        const payout=window.N2?.hasSuccubusTraining?.(actor.id)?price*2:price;
+        guaranteedPay={ok:true,delta:+payout,summary:`${window.N2.walletLabel(actor.id)}入账 +${money(payout)}${payout>price?'（魅魔培训 ×2）':''}`,apply:()=>window.N2.credit(payout,actor.id)};
       }else if(actor){
         const bal=Number(window.N2.profile?.(actor.id)?.balance);
         if(!Number.isFinite(bal)||bal<price)return fail(`余额不足，需要 -${money(price)}（当前 ${money(Number.isFinite(bal)?bal:0)}），未扣款。`);
