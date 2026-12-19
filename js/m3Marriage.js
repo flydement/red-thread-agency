@@ -26,6 +26,13 @@
   function repairBlock(c,start){
     if(!c?.m||!c.enabled)return '须开启成人关系剧情，且双方仍为成年夫妻。';
     if(c.crisis)return '先处理离婚协商，才能安排修复。';
+    // Check both canonical spouse records on every action. The current N2
+    // avatar can be a duplicate roster object, not the marital record.
+    const spouses=[c.m.male,c.m.female];
+    if(c.m.forced||spouses.some(p=>p?.countyHouseholdPressure))
+      return '婚姻或当事人目前受到压力，不能开始或继续修复。';
+    if(spouses.some(p=>p?.n2RepairPreference===false))
+      return '有一方目前不愿修复；不推进计划，也不会扣费。';
     if(start){
       if(c.recovering)return '已有进行中的修复计划。';
       if(c.progress?.finished+7>c.day)return '上次计划刚结束，七天后再复盘。';

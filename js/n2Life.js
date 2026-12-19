@@ -128,7 +128,10 @@
       const incoming=own.filter(r=>active(r)&&r.status==='invited'&&r.to===a.id);
       const outgoing=own.filter(r=>active(r)&&r.status==='invited'&&r.from===a.id);
       const pending=window.N2Conversation?.unread(a.id)||0;
+      const partner=window.M3PartnerInvites?.view();
+      const partnerUnread=window.M3PartnerInvites?.unread(a.id)||0;
       view=`${window.N2Conversation?`<button type="button" id="n2LifeDisclosures" class="btn-subtle">坦白请求${pending?' · '+pending:''}</button>`:''}
+        ${partner?`<button type="button" id="m34LifeInvites" class="btn-subtle">伴侣私密邀约${partnerUnread?' · '+partnerUnread+' 封待答复':''}</button>`:''}
         <h3>收到的邀约</h3>${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p>没有待回信的邀约。</p>'}
         <h3>已寄出</h3>${outgoing.map(r=>card(r,action(r.id,'cancel','撤回'))).join('')||'<p>没有等待回复的邀约。</p>'}`;
     }else if(section==='journal'){
@@ -161,6 +164,7 @@
     };
     el.querySelectorAll('[data-n2-moment]').forEach(b=>b.onclick=()=>window.N2Moments.open(ui,b.dataset.n2Moment));
     el.querySelector('#n2LifeMeet')?.addEventListener('click',()=>{ui.closeModal();ui.setTab('dossiers');});
+    el.querySelector('#m34LifeInvites')?.addEventListener('click',()=>window.M3PartnerInvites.open(ui));
     el.querySelector('#n2LifeDisclosures')?.addEventListener('click',()=>window.N2Conversation.mail(ui));
     el.querySelectorAll('[data-n2-life-tab]').forEach(b=>b.onclick=()=>open(ui,b.dataset.n2LifeTab));
     el.querySelectorAll('[data-n2-life-act]').forEach(b=>b.onclick=()=>{
@@ -197,6 +201,6 @@
     };
     el.querySelector('#n2LifeClose').onclick=()=>{ui.closeModal();ui.renderAll();};
   }
-  const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length:0;
+  const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length+(window.M3PartnerInvites?.unread(id)||0):0;
   window.N2Life={open,unread,send,forceDate,decide,places,upcoming,preview};
 })();

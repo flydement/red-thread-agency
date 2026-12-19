@@ -511,3 +511,7 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 #m33Pact h4 { margin:0 0 4px; }
 #m33Pact ul { margin:8px 0; padding-left:1.35em; }
 #m3IncomeReputation ul { margin:6px 0; padding-left:1.35em; }
+#m34PartnerInvite .county-plan { min-width:0; margin:0; }
+#m34PartnerInvite .county-choices { flex-wrap:wrap; gap:8px; }
+#m34PartnerInvite button { min-height:44px; max-width:100%; white-space:normal; }
+#m34InviteFeedback:not(:empty) { background:#f5eee0; border-left:3px solid #a45a43; padding:8px 10px; }

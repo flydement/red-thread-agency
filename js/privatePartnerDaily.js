@@ -50,6 +50,8 @@
   }
   function decide(eng,ownerId,actorId,willing,{selfRelief=false}={}){
     const ctx=view(eng,ownerId);
+    const personalId=window.N2?.actor?.()?.id;
+    if(personalId&&personalId!==actorId)return {ok:false,msg:'请用本人身份确认，不能替另一方确认。'};
     if(!ctx?.done||typeof willing!=='boolean'||!has(ctx.pair,actorId))
       return {ok:false,msg:'需先完成今天和现任伴侣的沟通，由双方各自确认。'};
     if(ctx.completed)return {ok:false,msg:'这对伴侣今天已完成亲密登记，不会重复计次。'};
@@ -76,6 +78,7 @@
       }
       info.confirmedIds=[...ids];
       info.intimacyRecorded=true;
+      ctx.pair.m34LastIntimacyDay=eng.state.day;
       if(ctx.married)window.SpouseIntimacy.credit(eng,ctx.pair);
       reliefIntent.delete(ctx.pair);
       eng.saveGame();

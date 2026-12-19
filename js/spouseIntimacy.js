@@ -64,6 +64,7 @@
     m.intimacyAffection=clamp(affection+modes[mode].gain);
     m.satisfaction=clamp(satisfaction+satDelta);
     credit(eng,m);
+    m.m34LastIntimacyDay=eng.state.day;
     if(automatic)m.spouseIntimacyLastAuto=eng.state.day;
     return {gained:m.intimacyAffection-affection,sat:m.satisfaction-satisfaction};
   }
@@ -74,17 +75,18 @@
       const declined=ctx.decisions.filter(d=>!d.ready).map(d=>d.person.name).join('、');
       return {ok:false,msg:ctx.reason||`${declined}本次未同意，未记次。`};
     }
-    const eActorId=window.N2?.actor?.()?.id||id;
-    if(window.N2?.canSpendEnergy){
-      const ec=window.N2.canSpendEnergy(eActorId,'夫妻房事');
+    const eActorId=window.N2?.actor?.()?.id;
+    if(eActorId&&eActorId!==id)return {ok:false,msg:'请用当事人本人身份操作。'};
+    if(eActorId&&window.N2?.canSpendEnergy){
+      const ec=window.N2.canSpendEnergy(eActorId,'伴侣亲密');
       if(!ec.ok)return {ok:false,msg:ec.msg};
     }
     const {m}=ctx;
     const result=record(eng,ctx,mode);
     if(!result)return {ok:false,msg:'暂时无法登记，未记次。'};
     const pregnancy=mode==='risk'?window.SpousePregnancy.riskChance(eng,m,pregnancyIds,rng):'';
+    const eSpent=eActorId&&window.N2?.spendEnergy?window.N2.spendEnergy(eActorId,5,'伴侣亲密'):null;
     eng.saveGame();
-    const eSpent=window.N2?.spendEnergy?window.N2.spendEnergy(eActorId,5,'夫妻房事'):null;
     return {ok:true,msg:`${modes[mode].label}完成：好感度 +${result.gained}，满意度 ${result.sat>=0?'+':''}${result.sat}，恩爱次数 +1。${eSpent?eSpent.note+' ':''}${pregnancy}`};
   }
   function conflict(eng,mid,id,rng=Math.random){
@@ -114,7 +116,7 @@
       if(progress?.day===day)continue;
       const days=progress?.day===day-1?count(progress.days)+1:1;
       m.spouseIntimacyProgress={day,days:days>=3?0:days};
-      if(days>=3)record(eng,ctx,'safe',true);
+      if(days>=3&&m.m34LastIntimacyDay!==day)record(eng,ctx,'safe',true);
     }
   }
   window.SpouseIntimacy={modes,countFor,credit,view,prefer,act,conflict,settle};
