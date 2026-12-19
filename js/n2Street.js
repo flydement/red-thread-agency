@@ -6,6 +6,7 @@
     temporary:{id:'temporary',label:'购买避孕药',price:45,info:'游戏内获得 7 天防护，可重复续期。'},
     permanent:{id:'permanent',label:'绝育（游戏设定）',price:250,info:'在当前游戏内长期有效，可在诊所恢复。'},
     restore:{id:'restore',label:'恢复绝育（游戏设定）',price:60,info:'恢复生育剧情资格，不会清除已记录剧情。'},
+    terminatePregnancy:{id:'terminatePregnancy',label:'中止怀孕',price:10000,info:'仅限成年且当前处于怀孕状态的女性角色办理。清除当前所有来源的孕期记录，不影响已有子女。'},
     flirtUpgrade:{id:'flirtUpgrade',label:'魅力形象调理（风骚值 +5）',price:120,info:'仅限成年角色。风骚值 +5（上限 100）；达 80 起参与匿名活动/私密伴侣每次额外获 ¥500（每多 1 点 +¥50）。'},
     grooming:{id:'grooming',label:'购置护理用品',price:65,info:'性感值 +5。'},
     fashion:{id:'fashion',label:'选购搭配',price:85,info:'个人魅力 +5。'},
@@ -130,16 +131,65 @@
         });
       });
   }
+  function isCurrentlyPregnant(eng,actor){
+    if(!actor||actor.gender!=='F'||!adult(actor))return false;
+    if(actor.isUnmarriedPregnant===true)return true;
+    const adultOn=window.HouseholdRelations?.adults?.(eng)===true;
+    const mar=(eng.state?.marriages||[]).find(m=>!eng.isMarriageArchived?.(m)&&[m.male,m.female].some(x=>x?.id===actor.id))||null;
+    if(api()?.pregnancySummary?.(eng,actor,adultOn,mar)?.active)return true;
+    if(window.FamilyLife?.pregnancyInfo?.(eng,actor,{includeAnonymous:true}))return true;
+    if(window.SpousePregnancy?.activeForMother?.(eng,actor.id))return true;
+    if(window.AnonymousLedger?.activeForMother?.(eng,actor.id))return true;
+    if(window.HouseholdRelations?.hasActiveBirthForMother?.(eng,actor.id))return true;
+    return false;
+  }
+  function terminatePregnancyFor(actor){
+    const eng=window.GameEngine;
+    if(!actor)return {ok:false,msg:'未找到当前角色。'};
+    if(!adult(actor))return {ok:false,msg:'仅限年满 18 岁的成年角色办理。'};
+    if(actor.gender!=='F')return {ok:false,msg:'仅限女性角色办理。'};
+    if(!isCurrentlyPregnant(eng,actor))return {ok:false,msg:'当前未处于怀孕状态。'};
+    const fee=terms.terminatePregnancy.price;
+    const bal=Number(profile(actor)?.balance);
+    if(!Number.isFinite(bal)||bal<fee)return {ok:false,msg:'余额不足，中止怀孕需要 '+cash(fee)+'（当前 '+cash(Number.isFinite(bal)?bal:0)+'），未扣款。'};
+    if(!api().pay(fee))return {ok:false,msg:'当前钱包余额不足，本次没有扣款。'};
+    const roster=window.FamilyLife?.roster?.(eng,{includeOrdained:true});
+    for(const c of roster?.get?.(actor.id)||[actor]){
+      c.isUnmarriedPregnant=false;
+      delete c.pregnancyDueDay;
+      delete c.premaritalFather;
+    }
+    if(Array.isArray(eng.state.anonymousPregnancies)){
+      eng.state.anonymousPregnancies=eng.state.anonymousPregnancies.filter(r=>r?.motherId!==actor.id);
+    }
+    for(const m of eng.state.marriages||[]){
+      if(m?.spousePregnancyPlan?.motherId===actor.id)delete m.spousePregnancyPlan;
+      if(m?.familyChildPlan&&['birth','pressure_birth'].includes(m.familyChildPlan.kind)&&m.familyChildPlan.parentIds?.[0]===actor.id){
+        delete m.familyChildPlan;
+      }
+    }
+    if(Array.isArray(eng.state.detachedSpousePregnancies)){
+      eng.state.detachedSpousePregnancies=eng.state.detachedSpousePregnancies.filter(r=>r?.motherId!==actor.id);
+    }
+    if(Array.isArray(eng.state.secretFamilyRecords)){
+      eng.state.secretFamilyRecords=eng.state.secretFamilyRecords.filter(r=>!(r?.status==='pending'&&r.parentIds?.[0]===actor.id));
+    }
+    api().save();
+    return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
+  }
   function clinic(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const p=profile(actor),ageReason=adult(actor)?'':'仅成年人物可办理。';
     const flirtVal=Number(p.flirt)||0;
     const flirtReason=ageReason||(flirtVal>=100?'风骚值已达上限 100。':'');
+    const pregActive=isCurrentlyPregnant(window.GameEngine,actor);
+    const termReason=ageReason||(actor.gender!=='F'?'仅限女性角色办理。':!pregActive?'当前未处于怀孕状态。':'');
     openPanel(ui,'华佗诊所',actor,
-      '<p class="county-plan">'+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      '<p class="county-plan">'+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
       item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
       item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason)+
-      item(ui,actor,terms.flirtUpgrade,flirtReason),root=>{
+      item(ui,actor,terms.flirtUpgrade,flirtReason)+
+      item(ui,actor,terms.terminatePregnancy,termReason),root=>{
         if(!adult(actor))return;
         const again=(message,id)=>clinic(ui,message,id);
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
@@ -147,6 +197,13 @@
         },again));
         listen(root,'permanent',()=>buy(ui,actor,terms.permanent,q=>{q.sterile=true;},again));
         listen(root,'restore',()=>buy(ui,actor,terms.restore,q=>{q.sterile=false;},again));
+        listen(root,'terminatePregnancy',()=>{
+          if(!sameActor(actor)){open(ui);return;}
+          const res=terminatePregnancyFor(actor);
+          if(res.ok)ui.renderAll?.();
+          ui.toast?.(res.msg,res.ok?'jade':'warn');
+          again(res,'terminatePregnancy');
+        });
         listen(root,'flirtUpgrade',()=>buy(ui,actor,terms.flirtUpgrade,q=>{
           const next=Math.min(100,(Number(q.flirt)||0)+5);
           q.flirt=next;
@@ -383,5 +440,5 @@
         });
       });
   }
-  window.N2Street={open,clinic,shop,wardrobe,salon,hotel,careers,school};
+  window.N2Street={terminatePregnancyFor,isCurrentlyPregnant,open,clinic,shop,wardrobe,salon,hotel,careers,school};
 })();

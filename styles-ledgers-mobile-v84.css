@@ -186,3 +186,253 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* N2.16: Unified mobile layout polish across all ledger tabs (360-414px, max 600px). */
+@media (max-width: 600px) {
+  /* Prevent horizontal overflow across every ledger container and control */
+  #relationshipDesk,
+  #neighborAffairDesk,
+  #privateCompanionDesk,
+  .anonymous-desk,
+  #monasticDesk,
+  .friend-ledger-card,
+  #encounterGossipRadio {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+
+  /* 1. Headers, badges, and summary banners wrap cleanly without squeezing */
+  #relationshipDesk .county-title,
+  #neighborAffairDesk .county-title,
+  #privateCompanionDesk .county-title,
+  .anonymous-desk .county-title,
+  #monasticDesk .monastic-desk-head,
+  #encounterGossipRadio > summary {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    min-width: 0;
+  }
+  #relationshipDesk .county-title .section-heading,
+  #neighborAffairDesk .county-title .section-heading,
+  #privateCompanionDesk .county-title .section-heading,
+  .anonymous-desk .county-title .section-heading,
+  #monasticDesk .monastic-desk-head h2 {
+    flex: 1 1 10rem;
+    min-width: 0;
+    margin: 0;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  #relationshipDesk .county-tag,
+  #neighborAffairDesk .county-tag,
+  #privateCompanionDesk .county-tag,
+  .anonymous-desk .county-tag,
+  #monasticDesk .monastic-tag,
+  #monasticDesk .monastic-points {
+    white-space: normal;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+  #relationshipDesk .relationship-count-banner {
+    padding: 7px 9px;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  /* 2. Stacked / full-width filter & action form rows (no orphaned left-aligned buttons) */
+  #relationshipDesk > .county-choices,
+  #neighborAffairCompose .county-choices,
+  #privateCompanionDesk > .county-choices,
+  #anonymousParticipants .county-choices {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding-top: 4px;
+  }
+  #relationshipDesk > .county-choices label,
+  #neighborAffairCompose .county-choices label,
+  #privateCompanionDesk > .county-choices label,
+  #anonymousParticipants .county-choices label {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    font-size: 13px;
+  }
+  #relationshipDesk select,
+  #relationshipDesk input[type="search"],
+  #relationshipDesk input[type="text"],
+  #neighborAffairDesk select,
+  #neighborAffairDesk input[type="search"],
+  #privateCompanionDesk select,
+  #privateCompanionDesk input[type="search"],
+  .anonymous-desk select,
+  .anonymous-desk input[type="search"],
+  .anonymous-desk input[type="text"] {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+    font-size: 15px;
+  }
+  #officeAutoMatch,
+  #neighborAutoMatch,
+  #pcAutoMatch,
+  #anonymousAutoMatch,
+  #officeGoInbox,
+  #neighborAffairGoInbox,
+  #radioBroadcast {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #anonymousEnrollment .county-choices {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+  #anonymousEnrollment .county-choices button {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* 3. Third-party ledger cards & dual-avatar pair layout */
+  #relationshipDesk .relationship-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #relationshipDesk .relationship-case {
+    display: grid;
+    gap: 8px;
+    padding: 11px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  #relationshipDesk .relationship-case p {
+    margin: 0;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  #relationshipDesk .relationship-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  #relationshipDesk .relationship-pair .relationship-person {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+    min-width: 0;
+    width: 100%;
+  }
+  #relationshipDesk .relationship-pair .relationship-person .avatar-thumb {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    margin: 0 auto;
+  }
+  #relationshipDesk .relationship-pair .relationship-identity {
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  #relationshipDesk .relationship-pair .relationship-arrow {
+    align-self: center;
+    padding: 0 2px;
+    font-size: 1rem;
+    line-height: 1;
+  }
+  #relationshipDesk .relationship-case > [data-office-case] {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    margin-top: 2px;
+    justify-content: center;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: normal;
+  }
+
+  /* 4. Consistent comfortable touch targets across all ledger action groups */
+  #neighborAffairCompose .neighbor-compose-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #neighborAffairCompose .neighbor-compose-actions > button {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #encounterGossipRadio {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+  }
+  #encounterGossipRadio ul {
+    margin: 6px 0 0;
+    padding-inline-start: 1.2em;
+    overflow-wrap: anywhere;
+  }
+
+  /* Prevent any embedded tables from causing page-wide horizontal scroll */
+  #relationshipDesk table,
+  #neighborAffairDesk table,
+  #privateCompanionDesk table,
+  .anonymous-desk table,
+  #monasticDesk table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  #relationshipDesk .relationship-pair .relationship-person .avatar-thumb {
+    width: 42px;
+    height: 42px;
+    flex-basis: 42px;
+  }
+  #relationshipDesk .relationship-filters,
+  #neighborAffairCompose .relationship-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #neighborAffairCompose .neighbor-compose-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -927,6 +927,10 @@
   }
   const sameCaseBirth=(eng,m,row)=>allBirths(eng).find(q=>q?.familyId===m?.id&&q?.outsideId===row?.id);
   const relationshipOpen=(eng,m,row)=>getVisible(eng,m).includes(row)&&row.state==='open'&&canOpen(m,row);
+  const isFemaleThirdActor=row=>{
+    const a=window.N2?.actor?.();
+    return Boolean(a&&a.gender==='F'&&Number(a.age)>=18&&row?.person?.id===a.id);
+  };
   const moneyReason=(eng,fee)=>{
     const cash=Number(eng.state.money)||0;
     return cash>=fee?'':`现金不足：需要 ¥${fee.toLocaleString()}，当前 ¥${cash.toLocaleString()}，还差 ¥${(fee-cash).toLocaleString()}。`;
@@ -968,32 +972,48 @@
       m[row.lead].gender===row.person.gender?'发起方和第三者是同性组合，可登记共同照护。':birthBlock(eng,m,row,pair);
     const refused=ownOpen?[m.male,m.female,row.person].filter(person=>person.childPlanPreference===false).map(person=>person.name):[];
     const birthReason=base||(refused.length?`${refused.join('、')}尚未同意生育计划；免费登记需要三方同意。`:'');
-    const paidBirthReason=base||moneyReason(eng,openBirthCost);
+    const paidBirthReason=base||(isFemaleThirdActor(row)?'':moneyReason(eng,openBirthCost));
     const careReason=!ownOpen?relationshipReason:hasChildPlan(m)?
       `这户已有共同照护安排（还需 ${Math.max(0,m.familyChildPlan.due-monthKey(eng.state))} 个月），结算后再登记。`:fullReason(eng,m);
     return {pair,birthReason,careReason,paidBirthReason,paidBirthCost:openBirthCost,activeBirth:active?birthInfo(eng,active):null};
   }
   function registerBirth(eng,m,row,pair,kind,proposer,fee=0) {
     const {mother,father}=pair;
+    const femaleRecipient=['pressure_birth','paid_birth'].includes(kind)&&isFemaleThirdActor(row);
+    const resolvedMother=femaleRecipient?row.person:mother;
+    if(!isAdult(resolvedMother))return {ok:false,msg:'受压怀孕计划仅限年满 18 岁的成年女性角色。'};
     const record={id:'preg_'+(eng.uid++),familyId:m.id,outsideId:row.id,dueDay:eng.state.day+birthDays,kind,
-      motherId:mother.id,fatherId:father.id,motherName:mother.name,fatherName:father.name,proposerId:proposer?.id||null,
+      motherId:resolvedMother.id,fatherId:father.id,motherName:resolvedMother.name,fatherName:father.name,proposerId:proposer?.id||null,
       careIds:[m.male.id,m.female.id,row.person.id],proposerName:proposer?.name||''};
     if(fee){
-      eng.state.money-=fee;
-      eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+fee;
-      record.fee=fee;
-      if(kind==='pressure_birth'){
+      if(femaleRecipient){
+        const prof=window.N2?.profile?.(row.person.id);
+        if(prof&&typeof prof==='object'){
+          prof.personalBalance=(Number.isFinite(Number(prof.personalBalance))?Number(prof.personalBalance):0)+fee;
+        }
         record.support=fee;
+        record.recipientPaid=true;
         row.person.pressureBirthSupport=(Number(row.person.pressureBirthSupport)||0)+fee;
+        (row.decisions||=[]).push({day:eng.state.day,act:kind,support:fee,received:true});
+      }else{
+        eng.state.money-=fee;
+        eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+fee;
+        record.fee=fee;
+        if(kind==='pressure_birth'){
+          record.support=fee;
+          row.person.pressureBirthSupport=(Number(row.person.pressureBirthSupport)||0)+fee;
+        }
+        (row.decisions||=[]).push({day:eng.state.day,act:kind,support:fee});
       }
-      (row.decisions||=[]).push({day:eng.state.day,act:kind,support:fee});
     }
     addBirth(eng,record);
     eng.saveGame();
-    return {ok:true,plan:birthInfo(eng,record),msg:kind==='pressure_birth'?
-      `已支付 ¥${fee.toLocaleString()} 抚恤金并登记受压生育计划；${mother.name}怀孕中，9 个月（270 天）后结算。不改变关系意愿。`:
-      kind==='paid_birth'?`已支付 ¥${fee.toLocaleString()} 登记受压怀孕计划；${mother.name}怀孕中，270 天后结算。不改变开放关系及本人意愿。`:
-      `已记录亲生子女计划；${mother.name}怀孕中，9 个月（270 天）后结算。`};
+    return {ok:true,plan:birthInfo(eng,record),recipientPaid:femaleRecipient,msg:femaleRecipient?
+      `已登记受压怀孕计划并向本人发放 +¥${fee.toLocaleString()} 补偿（不扣主角费用）；${resolvedMother.name}怀孕中，9 个月（270 天）后结算。`:
+      kind==='pressure_birth'?
+      `已支付 ¥${fee.toLocaleString()} 抚恤金并登记受压生育计划；${resolvedMother.name}怀孕中，9 个月（270 天）后结算。不改变关系意愿。`:
+      kind==='paid_birth'?`已支付 ¥${fee.toLocaleString()} 登记受压怀孕计划；${resolvedMother.name}怀孕中，270 天后结算。不改变开放关系及本人意愿。`:
+      `已记录亲生子女计划；${resolvedMother.name}怀孕中，9 个月（270 天）后结算。`};
   }
   function planChild(eng,mid,rid,kind,{proposerId}={}) {
     if(!['birth','paid_birth','care'].includes(kind))return {ok:false,msg:'请选择亲生计划或共同照护已有孩子。'};
@@ -1046,8 +1066,9 @@
   const pressureBirthCost=3000;
   function pressureBirthStatus(eng,m,row) {
     if(!row||row.pendingNewPartner||!(row.state==='pressured'||row.state==='discovered'&&row.coerced)||!getVisible(eng,m).includes(row))return null;
-    const reason=birthBlock(eng,m,row,birthPair(m,row))||moneyReason(eng,pressureBirthCost);
-    return {reason,cost:pressureBirthCost};
+    const recipientMode=isFemaleThirdActor(row);
+    const reason=birthBlock(eng,m,row,birthPair(m,row))||(recipientMode?'':moneyReason(eng,pressureBirthCost));
+    return {reason,cost:pressureBirthCost,recipientMode};
   }
   function planPressureBirth(eng,mid,rid) {
     const m=getMarriage(eng,mid),row=getVisible(eng,m).find(r=>r.id===rid);

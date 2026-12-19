@@ -110,20 +110,27 @@
   }
   function families(ui,a,rows,datingRows=[]){
     const esc=ui.escapeAttr;
+    const openThirds=m=>window.N2Relations?.publicThirdParties?window.N2Relations.publicThirdParties(m):(m.outsideRelations||[]).filter(r=>r&&r.person?.id&&!r.promoted&&(r.state==='open'||r.exposed===true));
     const own=m=>[m.male.id,m.female.id].includes(a.id);
-    const canVisit=m=>own(m)||[m.male.id,m.female.id].some(id=>N().known(id));
-    const rank=m=>own(m)?0:canVisit(m)?1:2;
+    const isThirdHome=m=>openThirds(m).some(r=>r.person.id===a.id);
+    const isHome=m=>own(m)||isThirdHome(m);
+    const canVisit=m=>isHome(m)||[m.male.id,m.female.id].some(id=>N().known(id));
+    const rank=m=>isHome(m)?0:canVisit(m)?1:2;
     const sortedMar=[...rows].sort((x,y)=>rank(x)-rank(y));
     const sortedDat=[...datingRows].sort((x,y)=>rank(x)-rank(y));
     return `<div class="n2-heading"><h2>已婚家庭</h2><small>${sortedMar.length} 户人家</small></div>
       <p class="item-desc">先和一位家庭或情侣成员认识，就可以上门拜访、聊天或一起小聚。</p>
-      <div class="n2-families">${sortedMar.map(m=>`
-        <button class="n2-neighbor" type="button" data-n2-family="${esc(m.id)}">
-          <span class="n2-neighbor-pair">${thumb(m.male)}${thumb(m.female)}</span>
-          <span><strong>${esc(m.male.name)} · ${esc(m.female.name)}</strong>
-          <small>${own(m)?'我的家 · 满意度 '+Number(m.satisfaction||0)+'/100':canVisit(m)?'认识的已婚家庭 · 可以拜访':'先打个招呼'}</small></span>
+      <div class="n2-families">${sortedMar.map(m=>{
+        const tp=openThirds(m).map(r=>r.person).filter(Boolean);
+        const names=[m.male.name,m.female.name,...tp.map(p=>p.name+'（公开第三者）')].join(' · ');
+        const note=own(m)?'我的家 · 满意度 '+Number(m.satisfaction||0)+'/100':isThirdHome(m)?'我的家（公开第三者） · 满意度 '+Number(m.satisfaction||0)+'/100':canVisit(m)?'认识的已婚家庭 · 可以拜访':'先打个招呼';
+        return `<button class="n2-neighbor" type="button" data-n2-family="${esc(m.id)}">
+          <span class="n2-neighbor-pair">${thumb(m.male)}${thumb(m.female)}${tp.slice(0,2).map(p=>thumb(p)).join('')}</span>
+          <span><strong>${esc(names)}</strong>
+          <small>${note}</small></span>
           <b>›</b>
-        </button>`).join('')||'<p class="item-desc">还没有已结婚的家庭。</p>'}</div>
+        </button>`;
+      }).join('')||'<p class="item-desc">还没有已结婚的家庭。</p>'}</div>
       <div class="n2-heading" style="margin-top:14px;"><h2>交往中的情侣</h2><small>${sortedDat.length} 对</small></div>
       <div class="n2-families">${sortedDat.map(d=>`
         <button class="n2-neighbor" type="button" data-n2-dating-visit="${esc(d.id)}">

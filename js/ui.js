@@ -2700,7 +2700,7 @@
             <h3>强制生育计划</h3>
             <p class="item-desc">抚恤金记入第三者档案。本项按游戏剧情直接登记，9 个月后结算，不改变关系的同意状态。</p>
             ${proposedBirth.reason?`<p class="item-desc" id="pressureBirthReason">${this.escapeAttr(proposedBirth.reason)}</p>`:''}
-            <button type="button" class="choice-option is-danger-choice" id="pressureBirthButton" ${proposedBirth.reason?'disabled aria-describedby="pressureBirthReason"':''}>支付 ¥${proposedBirth.cost.toLocaleString()} 抚恤金并登记</button>
+            <button type="button" class="choice-option is-danger-choice" id="pressureBirthButton" ${proposedBirth.reason?'disabled aria-describedby="pressureBirthReason"':''}>${proposedBirth.recipientMode?`领取 +¥${proposedBirth.cost.toLocaleString()} 补偿并登记（本人怀孕）`:`支付 ¥${proposedBirth.cost.toLocaleString()} 抚恤金并登记`}</button>
           </section>`:''}
           ${row.state==='open'?`<section class="family-child-controls">
             <h3 id="outsideChildTitle" tabindex="-1">子女计划与共同照护</h3>
