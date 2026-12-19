@@ -4578,10 +4578,29 @@
         </div>
 
         ${opts.fromAnonymous?askAnonymousHtml:''}
-        ${(()=>{const entries=window.GameEngine.getUnspokenSecretEntries?.(ch)||[];return `<details id="profileUnspokenSecrets" class="profile-fold n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
+        ${(()=>{const eng=window.GameEngine,entries=eng.getUnspokenSecretEntries?.(ch)||[],set=new Set(entries.map(x=>x.text)),presets=eng.getUnspokenSecretPresets?.()||[],catalog=eng.getUnspokenSecretEffectCatalog?.()||[];return `<details id="profileUnspokenSecrets" class="profile-fold n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
           <summary>🔒 不能说的秘密 · 全局私有属性（${entries.length}）</summary>
-          <p class="item-desc">与个人模式全局同步；红娘模式可查看全部秘密及生效方向，个人模式下仅本人可见（其他街坊不可见）。</p>
-          ${entries.length?`<div class="n2-secret-chips">${entries.map(entry=>`<span class="n2-secret-chip" title="${this.escapeAttr(entry.desc)}">${this.escapeAttr(entry.text)}<em class="n2-secret-eff">${this.escapeAttr(entry.label)}</em></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">该人物暂未记录不能说的秘密。</p>'}
+          <p class="item-desc">红娘模式可直接增删并实时全局同步；个人模式下仅该人物自己可见（其他街坊不可见）。</p>
+          ${entries.length?`<div class="n2-secret-chips">${entries.map((entry,i)=>`<span class="n2-secret-chip" title="${this.escapeAttr(entry.desc)}">${this.escapeAttr(entry.text)}<em class="n2-secret-eff">${this.escapeAttr(entry.label)}</em><button type="button" class="n2-secret-del" data-profile-secret-del="${i}" aria-label="移除${this.escapeAttr(entry.text)}" title="移除">×</button></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">该人物暂未记录不能说的秘密。</p>'}
+          <div class="n2-secret-section">
+            <h3>快速点选添加 / 取消</h3>
+            <div class="n2-secret-presets">${presets.map((item,i)=>{const eff=eng.normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-profile-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${this.escapeAttr(eff?.desc||'')}">${set.has(item)?'✓ ':'+ '}${this.escapeAttr(item)}</button>`;}).join('')}</div>
+          </div>
+          <form id="profileSecretCustomForm" class="n2-secret-section">
+            <label class="n2-label" for="profileSecretCustomInput">自定义私有属性（最多 30 字）
+              <div class="n2-secret-input-row">
+                <input type="text" id="profileSecretCustomInput" maxlength="30" placeholder="例如：迷恋韩国欧巴、偏爱已婚富豪…" autocomplete="off">
+                <button type="submit" class="btn-primary">添加</button>
+              </div>
+            </label>
+            <label class="n2-label" for="profileSecretEffectSelect">生效效果方向（持久保存）
+              <select id="profileSecretEffectSelect" class="n2-secret-select">
+                <option value="auto">自动按关键词识别（未命中则启用通用私密加成）</option>
+                ${catalog.map(ef=>`<option value="${this.escapeAttr(ef.id)}">${this.escapeAttr(ef.label)} · ${this.escapeAttr(ef.desc)}</option>`).join('')}
+              </select>
+            </label>
+          </form>
+          ${opts.secretFeedback?`<p class="n2-feedback" role="status">${this.escapeAttr(opts.secretFeedback)}</p>`:''}
         </details>`;})()}
         ${showPrivateHistory&&(pressureEligible||disclosureOptions.partner||disclosureOptions.received.length)?`<details id="profileDisclosure" class="profile-fold" ${opts.keepDisclosure?'open':''}>
           <summary>伴侣往来 · 本人介意程度与坦白</summary>
@@ -5295,6 +5314,32 @@
           }
         });
       }
+
+      const profileSecretEntries = window.GameEngine.getUnspokenSecretEntries?.(ch) || [];
+      const profileSecretPresets = window.GameEngine.getUnspokenSecretPresets?.() || [];
+      const profileSecretSet = new Set(profileSecretEntries.map(x => x.text));
+      document.querySelectorAll('[data-profile-secret-del]').forEach(btn => btn.addEventListener('click', () => {
+        const entry = profileSecretEntries[Number(btn.dataset.profileSecretDel)];
+        if (!entry) return;
+        const res = window.GameEngine.removeUnspokenSecret(ch.id, entry.text);
+        if (res?.ok) { this.renderAll(); reopenProfile({ keepUnspokenSecrets: true, secretFeedback: res.msg }); }
+      }));
+      document.querySelectorAll('[data-profile-secret-preset]').forEach(btn => btn.addEventListener('click', () => {
+        const item = profileSecretPresets[Number(btn.dataset.profileSecretPreset)];
+        if (!item) return;
+        const res = profileSecretSet.has(item)
+          ? window.GameEngine.removeUnspokenSecret(ch.id, item)
+          : window.GameEngine.addUnspokenSecret(ch.id, item, 'auto');
+        if (res?.ok) { this.renderAll(); reopenProfile({ keepUnspokenSecrets: true, secretFeedback: res.msg }); }
+      }));
+      document.getElementById('profileSecretCustomForm')?.addEventListener('submit', ev => {
+        ev.preventDefault();
+        const inp = document.getElementById('profileSecretCustomInput');
+        const eff = document.getElementById('profileSecretEffectSelect')?.value || 'auto';
+        const res = window.GameEngine.addUnspokenSecret(ch.id, inp?.value, eff);
+        if (res?.ok) { this.renderAll(); reopenProfile({ keepUnspokenSecrets: true, secretFeedback: res.msg }); }
+        else reopenProfile({ keepUnspokenSecrets: true, secretFeedback: res?.msg || '添加失败' });
+      });
 
       const confirmAnonymous=document.getElementById('profileConfirmAnonymousPregnancy');
       const showAnonymousReply=out=>{
