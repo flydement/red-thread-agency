@@ -340,7 +340,8 @@
       '<p class="item-desc">任何一方不同意，可以返回且不扣费。</p>'+
       '<fieldset class="n2-consent"><legend>入住确认</legend>'+
       opt('n2HotelActorAgree',actor.name+' 同意本次入住及私密剧情')+
-      opt('n2HotelGuestAgree',other.name+' 同意本次入住及私密剧情')+'</fieldset>'+
+      opt('n2HotelGuestAgree',other.name+' 同意本次入住及私密剧情')+
+      opt('n2HotelAskServiceFee','是否索取服务费（男女同理：普通职业勾选 +¥500；失足妇女基础 +¥1,000，勾选另 +¥500）')+'</fieldset>'+
       (showRisk?'<details class="n2-risk-options"><summary>生育剧情选项（可不选）</summary>'+
         opt('n2HotelActorRisk',actor.name+' 同意本次可能出现生育剧情')+
         opt('n2HotelGuestRisk',other.name+' 同意本次可能出现生育剧情')+'</details>':
@@ -363,8 +364,21 @@
           if(!liveProtection&&showRisk&&checked('n2HotelActorRisk')&&checked('n2HotelGuestRisk')){
             note=model.hotelPregnancy?.(actor,other,[actor.id,other.id])?.msg||'本次未触发生育剧情。';
           }
+          const askFee=checked('n2HotelAskServiceFee');
+          model.recordHotelCheckin?.([actor,other],'宜家酒店');
+          const svcFee=model.calcHotelServiceFee?model.calcHotelServiceFee(actor,askFee):0;
+          const isSpecial=actor.job==='失足妇女'||actor.rareOccName==='失足妇女';
+          let feeNote='';
+          if(svcFee>0){
+            const credited=model.credit(svcFee,actor.id);
+            const detail=isSpecial?(askFee?'失足妇女基础 ¥1,000 + 索取服务费 ¥500':'失足妇女基础 ¥1,000'):'索取服务费 ¥500';
+            feeNote=credited?actor.name+' 已入账服务费 +'+cash(svcFee)+'（'+detail+'）。':'服务费计算为 '+cash(svcFee)+'，但钱包已达上限未入账。';
+          }
+          const myHotelCount=Number(model.profile(actor.id)?.hotelCount)||0;
           model.save();
-          openPanel(ui,'旅馆 · 已入住',actor,'<p class="n2-street-note" role="status">双方分别同意，剧情在这里淡出。已支付 '+cash(terms.hotel.price)+'。</p>'+
+          ui.renderAll?.();
+          openPanel(ui,'旅馆 · 已入住',actor,'<p class="n2-street-note" role="status">双方分别同意，剧情在这里淡出。已支付 '+cash(terms.hotel.price)+'。宜家酒店开房次数累计 '+myHotelCount+' 次。</p>'+
+            (feeNote?'<p class="n2-street-note">'+safe(ui,feeNote)+'</p>':'')+
             (note?'<p class="item-desc">'+safe(ui,note)+'</p>':''),()=>{},{backTo:()=>open(ui,'hotel')});
         });
       });

@@ -315,6 +315,8 @@
         <button type="button" class="btn-subtle" id="n2OpenPeerProfile">查看对方资料</button>
         <button type="button" class="btn-primary" id="n2OpenConversation">打探隐私 / 付费强制坦白</button>
         ${known&&ready?'<button type="button" class="btn-jade" id="n2PeerInvite">约 TA 出门</button>':''}
+        ${!own&&!dating?`<button type="button" class="${friend?'btn-subtle':'btn-primary'}" id="n2QuickAddFriend" ${friend?'disabled':''}>${friend?'已是朋友':'新增为朋友'}</button>`:''}
+        ${!own?`<button type="button" class="btn-subtle" id="n2QuickAnonTogether" ${!(actor.age>=18&&p.age>=18)?'disabled':''}>${!(actor.age>=18&&p.age>=18)?'匿名者活动（需满18岁）':'一起参与匿名者活动'}</button>`:''}
         ${family?`<button type="button" id="n2RelativeFamily" class="btn-subtle">${own?'回家看看':'拜访家庭'}</button>`:''}
       </div>
       ${window.RelationshipBackground?.bonus(actor,p)>0?'<p class="item-desc">符合你的背景偏好，聊天可多得熟悉度。</p>':''}
@@ -421,6 +423,21 @@
     root.querySelector('#n2OpenPeerProfile')?.addEventListener('click',()=>active()&&n2().openPeerProfile?.(ui,p));
     root.querySelector('#n2OpenConversation').onclick=()=>active()&&window.N2Conversation.open(ui,p);
     root.querySelector('#n2PeerInvite')?.addEventListener('click',()=>active()&&window.N2Life.open(ui,'invite','',p.id));
+    root.querySelector('#n2QuickAddFriend')?.addEventListener('click',()=>{
+      if(!active())return;
+      if(friend)return open(ui,p,{ok:false,msg:'你们已经是朋友了。'});
+      const r=e.addFriendPair(actor.id,p.id,{familiarity:Math.max(35,n2().rapport(p.id)),lastNote:'在个人模式中结为朋友。'});
+      if(r?.ok){e.saveGame?.();ui.renderAll();ui.toast?.(r.msg||'已结为朋友。','jade');}
+      open(ui,p,r||{ok:false,msg:'暂时无法添加为朋友。'});
+    });
+    root.querySelector('#n2QuickAnonTogether')?.addEventListener('click',()=>{
+      if(!active())return;
+      if(!(actor.age>=18&&p.age>=18))return open(ui,p,{ok:false,msg:'匿名者活动仅限双方均满 18 岁。'});
+      if(!adultOn)return open(ui,p,{ok:false,msg:'请先开启成人关系与家庭剧情。'});
+      const r=window.AnonymousLedger?.begin?.(e,[actor.id,p.id],'safe',{confirmedWilling:true})||{ok:false,msg:'匿名者活动模块未就绪。'};
+      if(r.ok){ui.renderAll();ui.toast?.(r.msg,'jade');}
+      open(ui,p,r);
+    });
     const fam=root.querySelector('#n2RelativeFamily');if(fam)fam.onclick=()=>active()&&window.N2Relations.family(ui,family);
   }
   function family(ui,m,feedback=''){

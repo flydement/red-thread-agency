@@ -45,6 +45,7 @@
     p.charm=clamp(p.charm,0,100,person?.charm??50);
     p.appeal=clamp(p.appeal,0,100,person?.appeal??50);
     p.flirt=clamp(p.flirt,0,100,person?.flirt??0);
+    p.hotelCount=clamp(p.hotelCount,0,1e6,person?.hotelCount??0);
     p.socialSkill=clamp(p.socialSkill,0,100,50);
     p.lifeSkill=clamp(p.lifeSkill,0,100,50);
     p.contraceptionUntil=clamp(p.contraceptionUntil,0,1e7,0);
@@ -1128,7 +1129,30 @@
     const msg=notes.length?` ${activityLabel}风骚值收益：${notes.join('，')}。`:'';
     return {total,notes,msg};
   }
-  window.N2={actor,profile,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  function calcHotelServiceFee(person,askServiceFee=false){
+    if(!person||!(Number.isFinite(person.age)&&person.age>=18))return 0;
+    const isSpecial=person.job==='失足妇女'||person.rareOccName==='失足妇女';
+    const base=isSpecial?1000:0;
+    const extra=askServiceFee?500:0;
+    return base+extra;
+  }
+  function recordHotelCheckin(participants,venueName=''){
+    if(venueName!=='宜家酒店'||!Array.isArray(participants)||!participants.length)return {recorded:false,count:0};
+    const seen=new Set();
+    let count=0;
+    for(const person of participants){
+      if(!person?.id||seen.has(person.id))continue;
+      seen.add(person.id);
+      if(!(Number.isFinite(person.age)&&person.age>=18))continue;
+      const p=profile(person.id);
+      p.hotelCount=Math.min(1e6,(Number(p.hotelCount)||0)+1);
+      const roster=window.FamilyLife?.roster?.(E());
+      for(const c of roster?.get?.(person.id)||[person])c.hotelCount=p.hotelCount;
+      count++;
+    }
+    return {recorded:count>0,count};
+  }
+  window.N2={actor,profile,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

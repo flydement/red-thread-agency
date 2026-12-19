@@ -4300,6 +4300,7 @@
             <div class="profile-attr-card"><strong>生活习惯</strong>${this.escapeAttr(life.habit || '未登记')}</div>
             <div class="profile-attr-card"><strong>存款底气</strong>${this.escapeAttr(life.savings || '未登记')}</div>
             <div class="profile-attr-card"><strong>隐藏心事</strong>${this.escapeAttr(ch.unlockedHidden && hObj ? hObj.name + '（' + (hObj.desc || '已摸清') + '）' : '尚未解锁（请喝茶深聊）')}</div>
+            ${ch.age>=18?`<div class="profile-attr-card"><strong>开房次数</strong>${Number(window.N2?.profile?.(ch.id)?.hotelCount ?? ch.hotelCount ?? 0).toLocaleString('zh-CN')} 次（仅宜家酒店）</div>`:''}
           </div>
 
           <div class="score-bars-grid" style="margin-bottom:14px;">
