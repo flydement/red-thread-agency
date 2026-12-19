@@ -4164,6 +4164,42 @@
 
     },
 
+    renderProfilePersonalDetails(ch,{open=false}={}) {
+      const life=ch.lifeAttrs||{},hObj=(window.GAME_CONFIG.HIDDEN_TRAITS||[]).find(h=>h.id===ch.hiddenTrait);
+      const activityGroups=window.ProfileActivityStats?.forPerson(window.GameEngine,ch.id)||[];
+      return `<details id="profilePersonalDetails" class="profile-info-fold profile-fold" ${open?'open':''}>
+          <summary>个人情况</summary>
+          <div class="profile-attr-grid">
+            <div class="profile-attr-card"><strong>住房情况</strong>${this.escapeAttr(life.housing || '未登记')}</div>
+            <div class="profile-attr-card"><strong>出行代步</strong>${this.escapeAttr(life.car || '未登记')}</div>
+            <div class="profile-attr-card"><strong>家庭氛围</strong>${this.escapeAttr(life.family || '未登记')}</div>
+            <div class="profile-attr-card"><strong>生活习惯</strong>${this.escapeAttr(life.habit || '未登记')}</div>
+            <div class="profile-attr-card"><strong>存款底气</strong>${this.escapeAttr(life.savings || '未登记')}</div>
+            <div class="profile-attr-card"><strong>隐藏心事</strong>${this.escapeAttr(ch.unlockedHidden && hObj ? hObj.name + '（' + (hObj.desc || '已摸清') + '）' : '尚未解锁（请喝茶深聊）')}</div>
+          </div>
+
+          <div class="score-bars-grid" style="margin-bottom:14px;">
+            ${this.renderBarRow('相亲意愿', ch.willingness || 0, 100, 'jade')}
+            ${this.renderBarRow('当前耐心', ch.patience || 0, 100, 'gold')}
+            ${this.renderBarRow('对红娘信任', ch.trust || 0, 100, 'jade')}
+          </div>
+
+          <section id="profileActivityStats" aria-labelledby="profileActivityTitle">
+            <h3 id="profileActivityTitle">次数统计</h3>
+            <p class="item-desc">按人物及可归属的关系统计。私密往来可能在游戏事件中被伴侣发现；打开本页不会触发发现。</p>
+            ${activityGroups.length?`<div class="profile-activity-groups">${activityGroups.map(group=>`
+              <section class="profile-activity-group" data-profile-activity-group="${this.escapeAttr(group.id)}">
+                <h4>${this.escapeAttr(group.label)}</h4>
+                <dl>${group.items.map(item=>`<div data-profile-activity-stat="${this.escapeAttr(item.id)}">
+                  <dt>${this.escapeAttr(item.label)}${item.qualifier&&item.qualifier!=='至少'?` <small>（${this.escapeAttr(item.qualifier)}）</small>`:''}</dt>
+                  <dd>${item.qualifier==='至少'?'至少 ':''}${Number(item.count).toLocaleString('zh-CN')}${this.escapeAttr(item.unit||' 次')}</dd>
+                </div>`).join('')}</dl>
+              </section>`).join('')}</div>`:'<p class="item-desc">暂无可统计的个人记录。</p>'}
+          </section>
+          ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${this.escapeAttr(ch.source)}</p>` : ''}
+        </details>`;
+    },
+
     currentProfileRelationships(id) {
       const eng=window.GameEngine,s=eng.state,found=[],seen=new Set();
       const add=(records,kind,extra)=>{
@@ -4217,7 +4253,6 @@
         return;
       }
       const currentRelationships=this.currentProfileRelationships(ch.id);
-      const activityGroups=window.ProfileActivityStats?.forPerson(window.GameEngine,ch.id)||[];
 
       const childInfo=window.FamilyGrowth.profileChildren(window.GameEngine,ch);
       const secretChildren=window.SecretFamily.forPerson(window.GameEngine,ch.id);
@@ -4320,7 +4355,6 @@
       const tObj = cfg.MAIN_TRAITS[ch.mainTrait] || cfg.MAIN_TRAITS.honest;
       const hObj = (cfg.HIDDEN_TRAITS || []).find(h => h.id === ch.hiddenTrait);
       const mLabel = window.GameEngine.formatMarriageCount(ch, isMarried);
-      const life = ch.lifeAttrs || {};
       const inv = s.inventory || {};
       const ownedProps = (cfg.SHOP_PROPS || []).filter(p => (inv[p.id] || 0) > 0);
       const tags = [];
@@ -4650,37 +4684,7 @@
           ${privateAgreements.map(([key,x])=>`<p><strong>${this.escapeAttr(window.CountyChronicle.adultTopics[key]||'关系约定')}</strong>：${this.escapeAttr(x?.note||'')}（第 ${Number(x?.day)||1} 天）</p>`).join('')}
         </details>`:''}
 
-        <details id="profilePersonalDetails" class="profile-info-fold profile-fold" ${opts.keepPersonalDetails?'open':''}>
-          <summary>个人情况</summary>
-          <div class="profile-attr-grid">
-            <div class="profile-attr-card"><strong>住房情况</strong>${life.housing || '未登记'}</div>
-            <div class="profile-attr-card"><strong>出行代步</strong>${life.car || '未登记'}</div>
-            <div class="profile-attr-card"><strong>家庭氛围</strong>${life.family || '未登记'}</div>
-            <div class="profile-attr-card"><strong>生活习惯</strong>${life.habit || '未登记'}</div>
-            <div class="profile-attr-card"><strong>存款底气</strong>${life.savings || '未登记'}</div>
-            <div class="profile-attr-card"><strong>隐藏心事</strong>${ch.unlockedHidden && hObj ? hObj.name + '（' + (hObj.desc || '已摸清') + '）' : '尚未解锁（请喝茶深聊）'}</div>
-          </div>
-
-          <div class="score-bars-grid" style="margin-bottom:14px;">
-            ${this.renderBarRow('相亲意愿', ch.willingness || 0, 100, 'jade')}
-            ${this.renderBarRow('当前耐心', ch.patience || 0, 100, 'gold')}
-            ${this.renderBarRow('对红娘信任', ch.trust || 0, 100, 'jade')}
-          </div>
-
-          <section id="profileActivityStats" aria-labelledby="profileActivityTitle">
-            <h3 id="profileActivityTitle">次数统计</h3>
-            <p class="item-desc">按人物及可归属的关系统计。私密往来可能在游戏事件中被伴侣发现；打开本页不会触发发现。</p>
-            ${activityGroups.length?`<div class="profile-activity-groups">${activityGroups.map(group=>`
-              <section class="profile-activity-group" data-profile-activity-group="${this.escapeAttr(group.id)}">
-                <h4>${this.escapeAttr(group.label)}</h4>
-                <dl>${group.items.map(item=>`<div data-profile-activity-stat="${this.escapeAttr(item.id)}">
-                  <dt>${this.escapeAttr(item.label)}${item.qualifier&&item.qualifier!=='至少'?` <small>（${this.escapeAttr(item.qualifier)}）</small>`:''}</dt>
-                  <dd>${item.qualifier==='至少'?'至少 ':''}${Number(item.count).toLocaleString('zh-CN')}${this.escapeAttr(item.unit||' 次')}</dd>
-                </div>`).join('')}</dl>
-              </section>`).join('')}</div>`:'<p class="item-desc">暂无可统计的个人记录。</p>'}
-          </section>
-          ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${this.escapeAttr(ch.source)}</p>` : ''}
-        </details>
+        ${this.renderProfilePersonalDetails(ch,{open:opts.keepPersonalDetails})}
         ${window.CountyChronicle.data(s).adults && ch.familyCarePlan ? `<p class="county-plan">家庭照护：${this.escapeAttr(ch.familyCarePlan)}</p>` : ''}
         ${window.HouseholdRelations.adults(window.GameEngine)?(() => {
           const h=window.HouseholdRelations,history=h.secretHistory(ch);

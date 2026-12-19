@@ -173,6 +173,7 @@
     const privateRecord=journal(actor.id,p.id), shared=Boolean(friend||dating||own), known=Boolean(meets(x));
     ui.openModal(`<section id="n2RelationshipPanel"><h2>${esc(p.name)} · 个人来往</h2>
       <p>个人好感：${Math.round(Number(n2().rapport(p.id))||0)}/100</p>
+      ${window.N2Conversation?'<button type="button" class="btn-subtle" id="n2OpenConversation">了解资料与坦白请求</button>':''}
       ${window.RelationshipBackground?.bonus(actor,p)>0?'<p class="item-desc">符合你选择的背景偏好；只影响个人交流加成，不代表对方已同意。</p>':''}
       <p class="item-desc">${dating?`当前感情度 ${dating.affection||0}；达到 72，或至少约会两次且达到 65，可自愿结婚。`:friend?`当前熟悉度 ${friend.familiarity||0}；达到 50 后可提出交往。`:family?'可以拜访已认识成员的家庭。':'个人好感达到 25 后，可提出结为朋友。'}</p>
       <label><input type="checkbox" id="n2RelativeActor"> ${esc(actor.name)} 本人同意本次关系邀请</label>
@@ -207,6 +208,7 @@
       else if(out&&btn.dataset.n2Tool!=='note')for(const input of root.querySelectorAll('#n2ToolsMe,#n2ToolsThem'))input.checked=false;
       const feedback=document.getElementById('n2RelativeFeedback');if(feedback)feedback.textContent=out?.msg||'操作未完成。';
     });
+    root.querySelector('#n2OpenConversation')?.addEventListener('click',()=>window.N2Conversation.open(ui,p));
     root.querySelector('#n2RelativeClose').onclick=()=>ui.closeModal();
     const fam=root.querySelector('#n2RelativeFamily');if(fam)fam.onclick=()=>window.N2Relations.family(ui,family);
   }

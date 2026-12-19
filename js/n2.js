@@ -98,6 +98,7 @@
     data().rapport[key]=r;personalProgress('chat');save();
     return {ok:true,msg:`${a.name}和${p.name}聊了聊，熟悉度 ${r}/100。`+(applied?` 符合本人背景偏好，额外 +${applied}。`:''),rapport:r};
   };
+  const careerFee=120;
   const careers=()=>{
     const cfg=window.GAME_CONFIG,a=actor();
     return uniq([...Object.values(cfg.JOBS_BY_SCENE||{}).flat(),...(cfg.JOBS_YOUTH||[]),...(cfg.JOBS_SENIOR||[]),
@@ -109,6 +110,7 @@
     const a=actor(),e=E(),cfg=window.GAME_CONFIG;
     if(!a||!careers().includes(job))return {ok:false,msg:'此职业不适用于当前人物。'};
     if(a.job===job)return {ok:false,msg:'当前已经是该职业。'};
+    if(!pay(careerFee,a.id))return {ok:false,msg:'当前钱包余额不足，未办理换职。'};
     const old=a.job,rare=(cfg.RARE_OCCUPATIONS||[]).find(r=>r.name===job);
     for(const p of window.FamilyLife.roster(e).get(a.id)||[a]){
       e.recordOccupationHistory(p,old,job,'本人到劳务市场换职');
@@ -120,7 +122,7 @@
       const role=['male','female'].find(r=>m[r]?.id===a.id);
       if(role)e.computePartnerJobReaction(m,role,m[role],old,job);
     }
-    save();return {ok:true,msg:`已由 ${old||'未登记'} 换为 ${job}，保留从业记录。`};
+    save();return {ok:true,msg:`已由 ${old||'未登记'} 换为 ${job}，保留从业记录；已支付 ¥${careerFee} 办理费。`};
   };
   function hotelPregnancy(a,b,confirmedIds=[],rng=Math.random){
     const e=E(),s=e.state,life=window.FamilyLife,active=actor();
@@ -169,14 +171,41 @@
   const redSprite=()=>({isFemale:true,skin:'#fde4d2',hair:'#261a17',bunHair:true,top:'#c82829',inner:'#fff7ee',bottom:'#2b2329'});
   function openOwnProfile(ui){
     const a=actor();if(!a)return;
-    const p=profile(a.id),esc=ui.escapeAttr;
-    ui.openModal(`<h2 class="section-heading">我的档案 · ${esc(a.name)}</h2>
-      <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)}</p>
+    const p=profile(a.id),esc=ui.escapeAttr, e=E(),cfg=window.GAME_CONFIG;
+    const t=cfg.MAIN_TRAITS[a.mainTrait],w=cfg.WEALTH_TIERS[a.wealthTier], look=cfg.APPEARANCE_TIERS[a.appTier];
+    const face=a.gender==='F'?look?.labelF:look?.labelM;
+    const style=cfg.STYLE_TAGS?.find(row=>row.id===a.styleTag)?.name;
+    const ownBackground=window.RelationshipBackground?.options.find(r=>r.id===window.RelationshipBackground.get(a))?.label||'全部';
+    const preg=window.FamilyLife.pregnancyInfo(e,a,{includeAnonymous:window.HouseholdRelations.adults(e)});
+    const children=window.FamilyGrowth?.profileChildren(e,a);
+    const relations=ui.currentProfileRelationships(a.id);
+    const marriage=e.state.marriages.find(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===a.id));
+    const partnerRole=marriage?.male.id===a.id?'male':'female';
+    const history=(list,key)=>Array.isArray(list)&&list.length?list.slice(-10).map(row=>
+      `<li>${esc(typeof row==='string'?row:[row[key],row.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`).join(''):'<li>暂无变动记录</li>';
+    ui.openModal(`<div class="profile-modal-head"><div class="profile-modal-portrait">
+        ${window.PortraitEngine.renderPortraitSVG(a,{mood:'calm',ignoreDivorce:!!marriage})}
+      </div><div><h2 class="section-heading">我的档案 · ${esc(a.name)}</h2>
+      <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)} · ${esc(e.formatMarriageCount(a,!!marriage))}</p>
+      <p>学历：${esc(a.edu||'未登记')} · 街区：${esc(a.district||'未登记')}</p>
+      <p>外观：${esc(face||'未登记')}${style?' · '+esc(style):''} · 家境：${esc(w?.name||'未登记')} · 性格：${esc(t?.name||'未登记')}</p>
+      <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}${a.faith?' · '+esc(a.faith):''} · 本人偏好：${esc(ownBackground)}</p>
+      </div></div>
       <p>个人余额 ¥${p.personalBalance.toLocaleString()}（财力：${liquidity(p.personalBalance)}） · 共用余额 ¥${money().toLocaleString()}</p>
       <p data-n2-profile-stats>魅力 <strong>${p.charm}</strong>/100 · 性感 <strong>${p.appeal}</strong>/100</p>
       <p>耐心 ${a.patience??65}/100 · 社交力 ${p.socialSkill}/100 · 生活力 ${p.lifeSkill}/100</p>
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'}</p>
-      <p class="item-desc">档案只用于查看。提升属性请去华润商场，换职请去劳务市场。</p>
+      <p class="item-desc">子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}</p>
+      ${preg?`<p class="item-desc">本人孕期 · 距预产期 ${preg.remaining} 天</p>`:''}
+      ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100 · 本人忍耐度 ${e.getSpousePatienceStatus(e.ensureMarriagePatience(marriage)[partnerRole]).value}/100</p>`:''}
+      ${ui.renderProfilePersonalDetails(a)}
+      <details class="profile-fold"><summary>履历与当前关系</summary>
+       <h3>职业轨迹</h3><ul>${history(a.occupationHistory,'job')}</ul>
+       <h3>学历轨迹</h3><ul>${history(a.educationHistory,'edu')}</ul>
+       <h3>当前关系</h3><ul>${relations.length?relations.map(r=>`<li>${esc(r.person.name)} · ${esc(r.label)}</li>`).join(''):'<li>暂无在册关系。</li>'}</ul>
+       ${a.exes?.length?`<h3>前任记录</h3><ul>${a.exes.map(p=>`<li>${esc(p.label||'前任')}：${esc(p.name||'未登记')}</li>`).join('')}</ul>`:''}
+      </details>
+      <p class="item-desc">档案只用于查看。改动请到商业街，由本人付费办理。</p>
       <div class="county-choices"><button id="n2ProfileGoShop" type="button" class="btn-primary">去华润商场</button>
       <button id="n2CloseProfile" type="button" class="btn-subtle">关闭</button></div>`);
     document.getElementById('n2ProfileGoShop').onclick=()=>{if(actor()?.id===a.id)window.N2Street.shop(ui);};
@@ -345,7 +374,7 @@
     return {ok:true,msg};
   }
   function lifeTools(a){
-    const count=window.N2Life.unread(a.id);
+    const count=window.N2Life.unread(a.id)+(window.N2Conversation?.unread(a.id)||0);
     return `<section class="n2-life-shortcuts">
       <h3>我的生活</h3><div class="n2-life-grid">
         <button class="btn-subtle" data-n2-life="calendar" type="button"><strong>个人周历</strong><small>已约行程与社区报名</small></button>
@@ -483,6 +512,6 @@
   function matchmaker(){
     return {id:'n2-matchmaker',name:'红娘',gender:'F',age:29,job:'婚介所老板',look:{skin:'#fde4d2'}};
   }
-  window.N2={actor,profile,people,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,setCareer,
+  window.N2={actor,profile,people,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

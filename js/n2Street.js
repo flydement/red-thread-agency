@@ -144,7 +144,8 @@
       '<p class="county-plan">耐心 '+(actor.patience??65)+'/100 · 社交力 '+p.socialSkill+'/100 · 生活力 '+p.lifeSkill+'/100</p>'+
       item(ui,actor,terms.patience,atMax(actor.patience)?'耐心已达上限。':'')+
       item(ui,actor,terms.social,atMax(p.socialSkill)?'社交力已达上限。':'')+
-      item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':''),root=>{
+      item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':'')+actions(button('growth','生活、形象与进修')),root=>{
+        listen(root,'growth',()=>window.N2Growth.open(ui));
         const again=(message,id)=>shop(ui,message,id);
         listen(root,'grooming',()=>buy(ui,actor,terms.grooming,q=>{q.appeal=Math.min(100,(Number(q.appeal)||0)+5);},again));
         listen(root,'fashion',()=>buy(ui,actor,terms.fashion,q=>{q.charm=Math.min(100,(Number(q.charm)||0)+5);},again));
@@ -189,7 +190,7 @@
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const D=draft(actor),jobs=[...new Set(api().careers?.()||[])].filter(job=>typeof job==='string'&&job&&job!==actor.job);
     openPanel(ui,'劳务市场',actor,'<p class="county-plan">当前职业：<strong>'+safe(ui,actor.job||'未登记')+'</strong></p>'+
-      '<p class="item-desc">只显示符合当前人物条件的职业；原有职业限制不变。</p>'+
+      '<p class="item-desc">只显示符合当前人物条件的职业。每次成功换职的办理费为 ¥'+api().careerFee+'，按所选钱包结算。</p>'+
       (window.N2Work?actions(button('work','工作与工资')):'')+
       (jobs.length?picker(ui,'n2CareerJob','n2CareerQuery','搜索职业','想更换的职业',D.jobQuery)+
         actions(button('apply','确认换工作',true)):'<p class="county-plan">当前暂无其他可选职业。</p>'),root=>{
@@ -198,7 +199,7 @@
           value:job=>job,text:job=>job,draftState:D,queryKey:'jobQuery',selectionKey:'job',onPick:job=>{
             if(!sameActor(actor)){open(ui);return;}
             openPanel(ui,'确认更换职业',actor,'<p class="item-desc">将'+safe(ui,actor.name)+'的职业从「'+
-              safe(ui,actor.job||'未登记')+'」改为「'+safe(ui,job)+'」。</p>'+
+              safe(ui,actor.job||'未登记')+'」改为「'+safe(ui,job)+'」。</p>'+checkout(ui,actor,api().careerFee)+
               actions(button('cancel','取消')+button('confirm','确认更换',true)),dialog=>{
                 listen(dialog,'cancel',()=>careers(ui,null,'#n2CareerJob'));
                 listen(dialog,'confirm',event=>{

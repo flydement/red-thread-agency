@@ -89,7 +89,9 @@
     }else if(section==='inbox'){
       const incoming=own.filter(r=>active(r)&&r.status==='invited'&&r.to===a.id);
       const outgoing=own.filter(r=>active(r)&&r.status==='invited'&&r.from===a.id);
-      view=`<h3>收到的邀约</h3>${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p>没有待回信的邀约。</p>'}
+      const pending=window.N2Conversation?.unread(a.id)||0;
+      view=`${window.N2Conversation?`<button type="button" id="n2LifeDisclosures" class="btn-subtle">坦白请求${pending?' · '+pending:''}</button>`:''}
+        <h3>收到的邀约</h3>${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p>没有待回信的邀约。</p>'}
         <h3>已寄出</h3>${outgoing.map(r=>card(r,action(r.id,'cancel','撤回'))).join('')||'<p>没有等待回复的邀约。</p>'}`;
     }else if(section==='journal'){
       view='<h3>最近 30 天的出行记录</h3>'+
@@ -114,6 +116,7 @@
       <button type="button" class="btn-subtle" id="n2LifeClose">关闭</button></section>`);
     const el=document.getElementById('n2Life');
     const respond=(r,next=section)=>open(ui,r.ok?next:section,r.msg);
+    el.querySelector('#n2LifeDisclosures')?.addEventListener('click',()=>window.N2Conversation.mail(ui));
     el.querySelectorAll('[data-n2-life-tab]').forEach(b=>b.onclick=()=>open(ui,b.dataset.n2LifeTab));
     el.querySelectorAll('[data-n2-life-act]').forEach(b=>b.onclick=()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();

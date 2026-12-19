@@ -1,0 +1,148 @@
+'use strict';
+(()=>{
+  const E=()=>window.GameEngine,N=()=>window.N2;
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fields={private:'私密互动次数',children:'未公开子女人数'};
+  const topics={chat:{label:'聊聊近况',threshold:0},deepen:{label:'深入了解',threshold:20},follow:{label:'继续追问普通资料',threshold:40}};
+  const fail=msg=>({ok:false,msg}), ok=msg=>({ok:true,msg});
+  const adult=p=>Boolean(p?.id&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
+  const person=id=>N()?.people().find(p=>p.id===id);
+  const pair=(a,b)=>JSON.stringify([a,b]);
+  const rows=()=>Array.isArray(E().state.n2Conversation?.requests)?E().state.n2Conversation.requests:[];
+  const ordered=()=>E().state.n2Conversation?.ordinary||{};
+  const mode=()=>window.HouseholdRelations?.adults(E())===true;
+  function data(){
+    const s=E().state;
+    if(!s.n2Conversation||typeof s.n2Conversation!=='object'||Array.isArray(s.n2Conversation))s.n2Conversation={};
+    const d=s.n2Conversation;
+    if(!Array.isArray(d.requests))d.requests=[];
+    if(!d.ordinary||typeof d.ordinary!=='object'||Array.isArray(d.ordinary))d.ordinary={};
+    if(!Number.isSafeInteger(d.next)||d.next<1)d.next=1;
+    return d;
+  }
+  function context(id){
+    const a=N()?.actor(),b=person(id);
+    return adult(a)&&adult(b)&&a.id!==b.id?{a,b}:null;
+  }
+  function privateReason(a,b,kind){
+    if(!Object.hasOwn(fields,kind))return '请选择有效的请求项目。';
+    if(!mode())return '需先用红娘身份去「县城来信」开启成人关系与家庭剧情。';
+    if(window.FamilyLife?.related(E(),a.id,b.id))return '此请求不适用于这两位人物。';
+    if(b.n2DisclosurePreference===false)return '对方不接受此类资料请求。';
+    if(kind==='private'&&!window.ProfileActivityStats?.forPerson)return '私密统计暂不可用。';
+    if(kind==='children'&&!window.SecretFamily?.forPerson)return '家庭资料暂不可用。';
+    return '';
+  }
+  function view(id){
+    const x=context(id);if(!x)return null;
+    const {a,b}=x, rapport=Number(N().rapport(id))||0, stage=Number(ordered()[pair(a.id,id)]?.stage)||0;
+    const found=rows().filter(r=>r.senderId===a.id&&r.recipientId===id);
+    const permitted=mode()&&!window.FamilyLife?.related(E(),a.id,b.id);
+    const career=window.CareerDisclosure?.known(E(),b,a);
+    return {name:b.name,age:b.age,job:career?.state==='hidden'?'暂未公开':b.job,rapport,stage,education:stage>=1?(b.edu||b.education||'未登记'):null,
+      district:stage>=2?(b.district||'未登记'):null,
+      topics:Object.entries(topics).map(([kind,topic])=>({kind,...topic,reason:kind==='follow'&&stage<1?'先完成深入了解。':rapport<topic.threshold?`熟悉度需达到 ${topic.threshold}。`:''})),
+      requests:Object.entries(fields).map(([kind,label])=>{
+        const record=found.findLast(r=>r.kind===kind);
+        return {kind,label,status:record?.status||'',reason:privateReason(a,b,kind)||(!N().known(id)||rapport<60||stage<2?'需完成普通资料追问，且熟悉度达到 60。':''),
+          snapshot:permitted&&record?.status==='accepted'?record.snapshot:null};
+      })};
+  }
+  function interact(id,kind){
+    const x=context(id),t=Object.hasOwn(topics,kind)?topics[kind]:null;
+    if(!x||!t)return fail('请选择有效的交流。');
+    const check=view(id).topics.find(r=>r.kind===kind);
+    if(check.reason)return fail(check.reason);
+    if(x.b.n2TalkPreference===false||(kind!=='chat'&&x.b.n2FollowupPreference===false))return fail('对方暂时不愿谈这个话题。');
+    if(kind==='chat')return N().talk(x.b);
+    const d=data(),key=pair(x.a.id,id),stage=d.ordinary[key]?.stage||0,desired=kind==='deepen'?1:2;
+    if(stage>=desired)return fail('这个普通话题已聊过，可继续日常交流。');
+    d.ordinary[key]={stage:desired};
+    N().gainRapport(id,kind==='deepen'?5:3);N().save();
+    return ok(kind==='deepen'?'对方愿意谈谈自己的学历。':'对方愿意介绍自己熟悉的生活片区。');
+  }
+  function request(id,kind){
+    const x=context(id);if(!x)return fail('请选择有效的成年收件人。');
+    const item=view(id).requests.find(r=>r.kind===kind);
+    if(!item||item.reason)return fail(item?.reason||'请选择有效的请求。');
+    if(item.status)return fail('这项已发送，不能重复请求。');
+    const d=data();
+    if(d.requests.length>=1000)return fail('资料来信已达上限。');
+    let rid;
+    do{rid='n2_disclosure_'+d.next++;}while(d.requests.some(r=>r.id===rid));
+    d.requests.push({id:rid,senderId:x.a.id,recipientId:x.b.id,kind,status:'pending',day:E().state.day});
+    N().save();
+    return ok('已发出资料请求；对方自愿授权前不会显示任何相关数据。');
+  }
+  function capture(kind,p){
+    if(kind==='children'){
+      const count=new Set(window.SecretFamily.forPerson(E(),p.id).filter(r=>r.status==='born'&&!r.exposed&&r.parentIds?.includes(p.id)).map(r=>r.child?.id||r.childId||r.id).filter(Boolean)).size;
+      return [{label:'未公开子女人数',value:count}];
+    }
+    const groups=window.ProfileActivityStats.forPerson(E(),p.id);
+    const items=groups.find(r=>r.id==='private')?.items||[];
+    const labels={anonymous:'匿名交流次数','companion-chat':'私密台账聊天次数','companion-gifts':'私密台账礼物次数','companion-intimate':'私密沟通次数'};
+    return Object.entries(labels).map(([id,label])=>({label,value:Number(items.find(r=>r.id===id)?.count)||0}));
+  }
+  function respond(requestId,accept){
+    const a=N()?.actor(),r=rows().find(row=>row.id===requestId);
+    if(!adult(a)||!r||r.recipientId!==a.id||r.status!=='pending'||typeof accept!=='boolean')return fail('只有当前收件人可答复自己的待处理来信。');
+    if(accept){
+      const sender=person(r.senderId);
+      if(!adult(sender))return fail('原请求人已不可用。');
+      const reason=privateReason(sender,a,r.kind);
+      if(reason)return fail(reason);
+      r.snapshot=capture(r.kind,a);
+    }
+    r.status=accept?'accepted':'declined';r.repliedDay=E().state.day;N().save();
+    return ok(accept?'已只向这位请求人公开这一次的统计快照。':'已拒绝。不会披露任何相关资料。');
+  }
+  const unread=id=>N()?.actor()?.id===id?rows().filter(r=>r.recipientId===id&&r.status==='pending').length:0;
+  const snapshots=rows=>Array.isArray(rows)?`<ul>${rows.map(row=>`<li>${esc(row.label)}：${esc(row.value)}</li>`).join('')}</ul>`:'';
+  function open(ui,p,feedback=''){
+    const v=view(p?.id),who=N()?.actor()?.id;
+    if(!v)return ui.toast?.('请选择另一位当前可联系的成年人物。','warn');
+    ui.openModal(`<section id="n2Conversation"><h2>与 ${esc(v.name)} 聊天</h2>
+      <p>${esc(v.name)} · ${esc(v.age)} 岁 · ${esc(v.job||'职业未登记')} · 熟悉度 ${v.rapport}/100</p>
+      ${v.stage>=1?`<p>学历：${esc(v.education)}</p>`:''}${v.stage>=2?`<p>生活片区：${esc(v.district)}</p>`:''}
+      <div class="county-choices">${v.topics.map(t=>`<button class="btn-subtle" type="button" data-n2-topic="${t.kind}" ${t.reason?'disabled':''}>${t.label}</button>`).join('')}</div>
+      <p class="item-desc">熟悉度 20 可深入了解，40 可追问普通资料。熟悉度不会直接公开受保护的资料。</p>
+      <h3>向对方询问私密资料</h3>
+      ${v.requests.map(item=>`<article class="county-plan"><strong>${item.label}</strong>
+       ${item.status==='accepted'?(item.snapshot?`<p>对方此前同意分享：</p>${snapshots(item.snapshot)}`:'<p>目前不显示该快照。</p>'):item.status==='declined'?'<p>对方已拒绝。</p>':
+        item.status==='pending'?'<p>等待对方决定。</p>':
+        `<button class="btn-subtle" type="button" data-n2-disclosure="${item.kind}" ${item.reason?'disabled':''}>发送自愿披露请求</button>${item.reason?`<p class="item-desc">${esc(item.reason)}</p>`:''}`}</article>`).join('')}
+      <p id="n2ConversationFeedback" role="status">${esc(feedback)}</p>
+      <div class="county-choices"><button class="btn-subtle" type="button" id="n2ConversationMail">我的资料来信</button>
+      <button class="btn-primary" type="button" id="n2ConversationClose">关闭</button></div></section>`);
+    const pane=document.getElementById('n2Conversation');
+    const run=fn=>{if(N()?.actor()?.id===who)open(ui,p,fn().msg);};
+    pane.querySelectorAll('[data-n2-topic]').forEach(btn=>btn.onclick=()=>run(()=>interact(p.id,btn.dataset.n2Topic)));
+    pane.querySelectorAll('[data-n2-disclosure]').forEach(btn=>btn.onclick=()=>run(()=>request(p.id,btn.dataset.n2Disclosure)));
+    pane.querySelector('#n2ConversationMail').onclick=()=>{if(N()?.actor()?.id===who)mail(ui);};
+    pane.querySelector('#n2ConversationClose').onclick=()=>ui.closeModal();
+  }
+  function mail(ui,feedback=''){
+    const a=N()?.actor();if(!adult(a))return;
+    const incoming=rows().filter(r=>r.recipientId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
+    const sent=rows().filter(r=>r.senderId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
+    const label={pending:'待答复',accepted:'已同意',declined:'已拒绝'};
+    ui.openModal(`<section id="n2DisclosureMail"><h2>${esc(a.name)}的资料来信</h2>
+      <p class="item-desc">同意后只向请求人显示当前这次的对应统计。不公开姓名、身份或持续更新。</p>
+      <h3>我收到的请求</h3>${incoming.map(r=>`<article class="county-plan"><strong>${esc(person(r.senderId)?.name||'已离开人物')} · ${fields[r.kind]}</strong><p>${label[r.status]||''}</p>
+      ${r.status==='pending'?`<div class="county-choices"><button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="yes">我自愿披露</button>
+      <button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="no">不披露</button></div>`:''}</article>`).join('')||'<p>没有资料请求。</p>'}
+      <h3>我发出的请求</h3>${sent.map(r=>{
+        const v=view(r.recipientId)?.requests.find(item=>item.kind===r.kind);
+        return `<article class="county-plan"><strong>${esc(person(r.recipientId)?.name||'已离开人物')} · ${fields[r.kind]}</strong><p>${label[r.status]||''}</p>
+          ${r.status==='accepted'?snapshots(v?.snapshot):''}</article>`;
+      }).join('')||'<p>还没发送资料请求。</p>'}
+      <p id="n2DisclosureFeedback" role="status">${esc(feedback)}</p><button class="btn-primary" type="button" id="n2DisclosureClose">关闭</button></section>`);
+    const pane=document.getElementById('n2DisclosureMail');
+    pane.querySelectorAll('[data-n2-reply]').forEach(btn=>btn.onclick=()=>{
+      if(N()?.actor()?.id===a.id){const result=respond(btn.dataset.n2Reply,btn.dataset.n2Answer==='yes');mail(ui,result.msg);}
+    });
+    pane.querySelector('#n2DisclosureClose').onclick=()=>ui.closeModal();
+  }
+  window.N2Conversation={open,mail,unread,view,interact,request,respond};
+})();
