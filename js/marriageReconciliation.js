@@ -34,12 +34,15 @@
     const penalty={auto:0,normal:.04,strong:.14,very:.24}[preference]||0;
     return Math.max(.04,Math.min(.86,.12+score(c.base)*.004-penalty+choices[key].bonus));
   }
-  function resolve(eng,id,key,rng=Math.random){
+  function resolve(eng,id,key,rng=Math.random,{personalId=null}={}){
     const m=list(eng).find(p=>p.id===id);
     if(!m||!Object.hasOwn(choices,key))return {ok:false,msg:'这项协商已处理，或已不适用。'};
     const pendingRecord=m.exposureChoice,partner=who(m),choice=choices[key];
+    const requester=[m.male,m.female].find(p=>p.id!==partner.id);
+    if(personalId!==null&&(window.N2?.actor()?.id!==personalId||!(personalId===requester?.id||(personalId===partner.id&&key==='divorce'))))return {ok:false,msg:'只能代表本人作出婚姻决定。'};
     if(key!=='divorce'&&challenge(m,key)===0)return {ok:false,msg:'对方是精神洁癖，不接受任何挽留。未扣费。'};
-    if(choice.cost&&!(eng.state.money>=choice.cost))return {ok:false,msg:'游戏币不足，未提出付费挽留。'};
+    const balance=personalId===null?eng.state.money:window.N2.balance(personalId,'personal');
+    if(choice.cost&&!(balance>=choice.cost))return {ok:false,msg:personalId===null?'游戏币不足，未提出付费挽留。':'个人钱包余额不足，未提出付费挽留。'};
     const stays=key!=='divorce'&&rng()<challenge(m,key);
     delete m.exposureChoice;
     let msg;
@@ -57,10 +60,13 @@
       msg=key==='divorce'?'已办理离婚。':'对方没有接受挽留，婚姻已结束。';
     }
     if(choice.cost){
-      eng.state.money-=choice.cost;
-      eng.state.stats ||= {};
-      eng.state.stats.totalExpense=(Number(eng.state.stats.totalExpense)||0)+choice.cost;
-      msg+=' 已支出 ¥10,000 游戏币。';
+      if(personalId!==null)window.N2.pay(choice.cost,personalId,{source:'personal'});
+      else{
+        eng.state.money-=choice.cost;
+        eng.state.stats ||= {};
+        eng.state.stats.totalExpense=(Number(eng.state.stats.totalExpense)||0)+choice.cost;
+      }
+      msg+=personalId===null?' 已支出 ¥10,000 游戏币。':' 已从个人钱包支出 ¥10,000。';
     }
     eng.addEventLog?.('曝光后的家庭协商',msg,'crisis');
     eng.saveGame();

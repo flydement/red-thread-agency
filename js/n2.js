@@ -604,7 +604,7 @@
     document.querySelectorAll('[data-n2-profile-disclose]').forEach(btn=>btn.addEventListener('click',()=>{
       const idx=Number(document.getElementById('n2ProfileDisclosureCase')?.value),item=disclosureOptions.options[idx];
       if(!item)return;
-      const res=disclosureTool.disclose(e,a.id,item.kind,item.incident,btn.dataset.n2ProfileDisclose);
+      const res=disclosureTool.disclose(e,a.id,item.kind,item.incident,btn.dataset.n2ProfileDisclose,Math.random,{personalId:a.id});
       if(res?.ok){ui.renderAll();reopen({keepDisclosure:true,disclosureFeedback:res.msg});}
       else document.getElementById('n2ProfileDisclosureFeedback').textContent=res?.msg||'操作失败';
     }));
@@ -1218,6 +1218,8 @@
         const goals=a.age>=18?`<div class="m3-goal-bar" aria-label="本人的成长与委托">
           <button type="button" class="btn-subtle" data-m3-life-plan><strong>生活计划</strong><small>${esc(window.M3LifePlan.status())}</small></button>
           <button type="button" class="btn-subtle" data-m3-requests><strong>街坊委托</strong><small>接一单街区差事</small></button>
+          <button type="button" class="btn-subtle" data-m3-marriage><strong>婚姻与隐情</strong><small>${esc(window.M3Marriage.status())}</small></button>
+          <button type="button" class="btn-subtle" data-m3-income><strong>街坊兼职</strong><small>${esc(window.M3Income?.status?.()||'工钱进个人钱包')}</small></button>
         </div>`:'';
         content=goals+desk.home(ui,a,personalToday(p))+lifeTools(a);
       }
@@ -1252,6 +1254,8 @@
     el.querySelectorAll('[data-n2-host]').forEach(b=>b.onclick=()=>window.N2Gossip.open(ui,window.N2Town.host().id));
     el.querySelectorAll('[data-n2-life]').forEach(b=>b.onclick=()=>window.N2Life.open(ui,b.dataset.n2Life));
     el.querySelectorAll('[data-m3-life-plan]').forEach(b=>b.onclick=()=>window.M3LifePlan.open(ui));
+    el.querySelectorAll('[data-m3-marriage]').forEach(b=>b.onclick=()=>window.M3Marriage.open(ui));
+    el.querySelectorAll('[data-m3-income]').forEach(b=>b.onclick=()=>window.M3Income?.open(ui));
     el.querySelectorAll('[data-m3-requests]').forEach(b=>b.onclick=()=>window.N2Town.openRequests(ui));
     el.querySelectorAll('[data-n2-work]').forEach(b=>b.onclick=()=>window.N2Work?.open(ui));
     el.querySelectorAll('[data-n2-tab]').forEach(b=>b.onclick=()=>{

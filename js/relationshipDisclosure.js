@@ -81,7 +81,7 @@
       if(pair[r.lead]?.id===id)add('outside',r.id,labels.outside,1,r.person.name);
     }
     if(married)for(const r of s.neighborAffairs||[]){
-      if(r?.status!=='secret'||r.monasticClosed||!r.participantIds?.includes(id))continue;
+      if(!(r?.status==='secret'||(r?.status==='ended'&&r.wasExposed===false))||r.monasticClosed||!r.participantIds?.includes(id))continue;
       if(r.originals?.some(x=>x.id===id&&x.spouseId===partner.id&&x.marriageId===pair.id))add('neighbor',r.id,labels.neighbor);
     }
     for(const t of s.privateCompanionThreads||[]){
@@ -118,15 +118,25 @@
       .map(x=>({child:x.child,dueDay:x.status==='pending'?x.dueDay:null,record:x,
         remainingMonths:x.status==='pending'&&Number.isFinite(x.due)?Math.max(0,x.due-((eng.state.year||1)*12+(eng.state.month||1))):null}));
   }
-  function disclose(eng,id,kind,incident,key,rng=Math.random){
+  function disclose(eng,id,kind,incident,key,rng=Math.random,{personalId=null}={}){
     const ctx=list(eng,id),selected=ctx.options.find(o=>o.kind===kind&&o.incident===incident),method=methods[key];
+    if(personalId!==null&&(personalId!==id||window.N2?.actor()?.id!==id))return {ok:false,msg:'只能坦白本人的记录。'};
     if(!selected||!Object.hasOwn(methods,key)||!ctx.partner)return {ok:false,msg:'没有可向当前伴侣坦白的新记录。'};
-    if(!Number.isFinite(eng.state.money)||eng.state.money<method.fee)return {ok:false,msg:'游戏币不足，未告知，也未扣费。'};
+    const balance=personalId===null?eng.state.money:window.N2.balance(personalId,'personal');
+    if(method.fee&&!(balance>=method.fee))return {ok:false,msg:personalId===null?'游戏币不足，未告知，也未扣费。':'个人钱包余额不足，未告知，也未扣费。'};
+    const charge=()=>{
+      if(!method.fee)return;
+      if(personalId!==null)window.N2.pay(method.fee,personalId,{source:'personal'});
+      else{
+        eng.state.money-=method.fee;
+        (eng.state.stats ||= {}).totalExpense=(Number(eng.state.stats.totalExpense)||0)+method.fee;
+      }
+    };
     if(kind==='sell_body'||kind==='body_feast'||kind==='fifty_shades'){
       if(typeof window.N2?.resolvePawnDisclosure!=='function')return {ok:false,msg:'暂无法处理该过往经历坦白。'};
       const pawnOut=window.N2.resolvePawnDisclosure(id,{rng,kind});
       if(!pawnOut?.ok)return pawnOut||{ok:false,msg:'暂无法坦白该过往经历。'};
-      if(method.fee){eng.state.money-=method.fee;(eng.state.stats ||= {}).totalExpense=(Number(eng.state.stats.totalExpense)||0)+method.fee;}
+      charge();
       const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day,month:(eng.state.year||1)*12+(eng.state.month||1),forgiven:!pawnOut.ended,separated:Boolean(pawnOut.ended)};
       eng.state.relationshipDisclosures=[...rows(eng),r];
       eng.addEventLog?.('私下坦白',`当事人已向当时的伴侣坦白${labels[kind]}。内容只在双方资料中显示。`,'general');
@@ -135,7 +145,7 @@
     }
     const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day,month:(eng.state.year||1)*12+(eng.state.month||1),...(selected.subjectName?{subjectName:selected.subjectName}:{})};
     eng.state.relationshipDisclosures=[...rows(eng),r];
-    if(method.fee){eng.state.money-=method.fee;(eng.state.stats ||= {}).totalExpense=(Number(eng.state.stats.totalExpense)||0)+method.fee;}
+    charge();
     const out=react(eng,ctx.pair,ctx.married,ctx.partner,{kind,method,rng});
     r.forgiven=out.forgiven;r.separated=out.separated;
     const facts=linkedFacts(eng,r);

@@ -1,0 +1,125 @@
+'use strict';
+(()=>{
+  const E=()=>window.GameEngine,N=()=>window.N2,D=()=>window.RelationshipDisclosure,R=()=>window.MarriageReconciliation;
+  const adult=p=>p?.age>=18&&N().playable(p);
+  const score=(value,fallback=60)=>Number.isFinite(value)?Math.max(0,Math.min(100,Math.round(value))):fallback;
+  const cash=n=>'¥'+n.toLocaleString('zh-CN');
+  const fail=msg=>({ok:false,msg});
+  const steps=[
+    {name:'听完彼此怎么想',note:'先听完，不急着解释。双方有权决定接下来要不要修复。',energy:5,sat:2,trust:2},
+    {name:'兑现一件家务承诺',note:'把商量好的事情做完。忙不过来可以请人帮忙，不会得到更多信任。',energy:9,sat:4,trust:3},
+    {name:'约好今后的边界',note:'明确哪些往来会越界、遇到问题该怎么开口，不会抹掉过去。',energy:6,sat:5,trust:5}
+  ];
+  function context(withDetails=true){
+    const e=E(),a=N().actor();
+    if(!adult(a))return null;
+    const m=(e.state.marriages||[]).find(r=>r&&[r.male,r.female].every(adult)&&!e.isMarriageArchived(r)&&[r.male.id,r.female.id].includes(a.id));
+    const mate=m&&[m.male,m.female].find(p=>p.id!==a.id);
+    const day=e.state.day,enabled=window.HouseholdRelations.adults(e);
+    const q=enabled&&withDetails?D().list(e,a.id):null,crisis=enabled&&m&&R().pending(e,m)?m.exposureChoice:null;
+    const item=m?.m3Repair,progress=item&&Number.isInteger(item.step)&&item.step>=0&&item.step<=3&&Number.isSafeInteger(item.started)&&item.started>0&&item.started<=day?item:null;
+    const recovering=progress&&progress.step<3&&day<=progress.started+6;
+    const outside=enabled&&withDetails?(e.state.neighborAffairs||[]).filter(r=>r&&['secret','exposed'].includes(r.status)&&!r.monasticClosed&&r.participantIds?.includes(a.id))
+      .map(r=>({id:r.id,name:N().lookup(r.participantIds.find(id=>id!==a.id))?.name,secret:r.status==='secret'})).filter(x=>x.name).slice(0,12):[];
+    return {e,a,m,mate,day,enabled,q,crisis,progress,recovering,outside};
+  }
+  function repairBlock(c,start){
+    if(!c?.m||!c.enabled)return '须开启成人关系剧情，且双方仍为成年夫妻。';
+    if(c.crisis)return '先处理离婚协商，才能安排修复。';
+    if(start){
+      if(c.recovering)return '已有进行中的修复计划。';
+      if(c.progress?.finished+7>c.day)return '上次计划刚结束，七天后再复盘。';
+      if(score(c.m.satisfaction)>=75&&score(c.mate.trust)>=70)return '关系目前稳定，不需要启动修复。';
+      if(score(c.m.satisfaction)<15||score(c.mate.trust)<15)return '关系太紧张，对方目前不愿一起制订计划。可以先回家谈心。';
+    }else{
+      if(!c.recovering)return '没有进行中的修复计划，或七天期限已到。';
+      if(c.progress.last===c.day)return '今天已经完成一步，明天继续。';
+      if(score(c.m.satisfaction)<15||score(c.mate.trust)<15)return '对方暂不愿继续。等关系缓和后再试。';
+    }
+    return '';
+  }
+  function start(){
+    const c=context(),reason=repairBlock(c,true);
+    if(reason)return fail(reason);
+    c.m.m3Repair={step:0,started:c.day,last:0,promises:[]};
+    N().save();return {ok:true,msg:'已一起订好计划。每个游戏日最多完成一步，七天内完成。'};
+  }
+  function doStep(useHelp=false){
+    const c=context(),reason=repairBlock(c,false);
+    if(reason)return fail(reason);
+    const p=c.progress,s=steps[p.step],fee=useHelp&&p.step===1?260:0,energy=fee?3:s.energy;
+    if(useHelp&&!fee)return fail('只有兑现家务承诺时才能请帮手。');
+    if(N().getEnergy(c.a.id)<=energy)return fail('精力不足，先休息，不会扣钱。');
+    if(fee&&!N().pay(fee,c.a.id,{source:'personal'}))return fail('个人钱包余额不足，未请帮手。');
+    N().setEnergy(c.a.id,N().getEnergy(c.a.id)-energy);
+    c.m.satisfaction=score(score(c.m.satisfaction)+s.sat);
+    for(const member of [c.m.male,c.m.female])member.trust=score(score(member.trust)+s.trust);
+    p.promises=[...(Array.isArray(p.promises)?p.promises:[]),{actor:c.a.id,day:c.day,step:p.step,fee}].slice(-3);
+    p.last=c.day;p.step++;
+    if(p.step===3){p.finished=c.day;c.m.compatibility=score(score(c.m.compatibility)+3);}
+    N().save();
+    return {ok:true,msg:s.name+'已完成：满意度 +'+s.sat+'，双方信任 +'+s.trust+'，本人精力 −'+energy+(fee?'，个人钱包 −'+cash(fee):'')+(p.step===3?'。本期完成，契合度 +3。':'。')};
+  }
+  const status=()=>{const c=context(false);return c?.crisis?'有婚姻协商待处理':c?.recovering?'修复中 '+c.progress.step+'/3':c?.m?'经营婚姻、处理隐情':c?.enabled?'伴侣近况与坦白':'成人关系与家庭剧情';};
+  function open(ui,feedback=''){
+    const c=context();if(!c)return ui.toast('请先选择成年角色。','warn');
+    const {m,mate,q,crisis,enabled,progress}=c,esc=ui.escapeAttr,option=q?.options||[];
+    const history=(c.e.state.relationshipDisclosures||[]).filter(row=>row?.actorId===c.a.id||row?.partnerId===c.a.id).slice(-5).reverse();
+    const canAsk=crisis&&crisis.partnerId!==c.a.id;
+    const block=repairBlock(c,!c.recovering);
+    ui.openModal(`<section id="m3Marriage" class="n2-street-panel">
+      <header class="n2-street-top"><h2 class="section-heading">我的婚姻与隐情</h2><button type="button" class="btn-subtle" id="m3MarriageClose">关闭</button></header>
+      <p class="item-desc">${esc(c.a.name)} · 个人钱包 ${cash(N().balance(c.a.id,'personal'))}</p>
+      <p id="m3MarriageFeedback" role="status">${esc(feedback)}</p>
+      ${!enabled?`<article class="county-plan"><p>开启后可处理成年角色的婚姻危机、外遇坦白与伴侣关系。默认关闭。</p><button type="button" class="btn-primary" id="m3MarriageEnable">开启成人关系剧情</button></article>`:`
+      ${m?`<article class="county-plan"><h3>与 ${esc(mate.name)} 的婚姻</h3><p>满意度 ${score(m.satisfaction)} · 契合度 ${score(m.compatibility)} · 伴侣信任 ${score(mate.trust)} / 100</p>
+        <button type="button" class="btn-subtle" id="m3MarriageFamily">回家看看</button></article>`:q?.partner?`<article class="county-plan"><h3>与 ${esc(q.partner.name)} 交往中</h3><p>可以主动坦白；婚姻修复计划仅对夫妻开放。</p></article>`:'<p class="item-desc">目前没有现任伴侣。认识街坊、发展关系后，这里会显示伴侣近况。</p>'}
+      ${crisis?`<article class="county-plan"><h3>婚姻危机 · ${esc(R().sources[crisis.kind]||'关系曝光')}</h3>
+        <p>${canAsk?'只能提出一次挽留。对方可以拒绝；成功也会留下关系损伤。付费失败仍会扣费。':'你是收到消息的一方。可以决定离婚，也可以先不作决定。'}</p>
+        <div class="county-choices">${Object.entries(R().choices).filter(([k])=>canAsk||k==='divorce').map(([k,x])=>{
+          const pct=k==='divorce'?null:Math.round(R().challenge(m,k)*100);
+          return `<button type="button" class="btn-subtle" data-m3-crisis="${k}" ${pct===0?'disabled':''}>${x.label}${x.cost?' · '+cash(x.cost):''}${pct===null?'':pct===0?' · 对方不接受':' · '+pct+'%'}${k==='divorce'?'…':''}</button>`;}).join('')}</div>
+        <div id="m3DivorceConfirm" class="county-choices" hidden><p>确定办理离婚？将结束当前婚姻。</p><button type="button" class="btn-danger-subtle" id="m3DivorceNow">确认离婚</button><button type="button" class="btn-subtle" id="m3DivorceCancel">取消</button></div></article>`:''}
+      ${q?.partner?`<article class="county-plan"><h3>主动坦白 ${option.length?('· '+option.length+' 条待告知'):''}</h3><p class="item-desc">只向当前伴侣披露本人的记录及关联家庭事实。付费选项用个人钱包，不能替对方决定是否原谅。</p>
+       ${option.length?`<label class="n2-label">选择本人要说的事<select id="m3MarriageIncident">${option.map((x,i)=>`<option value="${i}">${esc(x.label)}${x.subjectName?' · '+esc(x.subjectName):''}</option>`).join('')}</select></label>
+       <div class="county-choices">${Object.entries(D().methods).map(([k,x])=>`<button type="button" class="btn-subtle" data-m3-confess="${k}">${x.label}${x.fee?' · '+cash(x.fee):''}</button>`).join('')}</div>`:'<p>没有待告知的新记录。</p>'}</article>`:''}
+      ${c.outside.length?`<article class="county-plan"><h3>我的友邻婚外关系</h3><p class="item-desc">可以结束本人的往来。历史和已登记的子女计划不会删除；尚未坦白的记录仍可选择告知。</p>
+        ${c.outside.map((x,i)=>`<div class="county-choices"><p>${esc(x.name)} · ${x.secret?'未公开':'已公开'}</p><button class="btn-subtle" type="button" data-m3-end-affair="${i}">结束往来…</button></div>`).join('')}
+        <div id="m3EndConfirm" class="county-choices" hidden><p>确定结束这段友邻往来？</p><button type="button" class="btn-danger-subtle" id="m3EndNow">确认结束</button><button type="button" class="btn-subtle" id="m3EndCancel">取消</button></div>
+      </article>`:''}
+      ${m?`<article class="county-plan"><h3>七日修复计划</h3><p class="item-desc">${c.recovering?'第 '+progress.started+'–'+(progress.started+6)+' 天 · '+progress.step+'/3 步':progress?.step===3?'上次完成于第 '+progress.finished+' 天':'每个游戏日最多一步，由双方一起修复。'}</p>
+        ${block?`<p>${block}</p>`:''}
+        ${c.recovering?`<h4>${steps[progress.step].name}</h4><p>${steps[progress.step].note}</p><div class="county-choices"><button type="button" class="btn-subtle" id="m3RepairStep" ${block?'disabled':''}>自己安排 · ${steps[progress.step].energy} 精力</button>
+        ${progress.step===1?`<button type="button" class="btn-subtle" id="m3RepairHelp" ${block?'disabled':''}>请帮手 · ¥260 + 3 精力</button>`:''}</div>`:`<button type="button" class="btn-subtle" id="m3RepairStart" ${block?'disabled':''}>开始七日计划</button>`}</article>`:''}
+      ${history.length?`<details class="county-plan"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary><ul>${history.map(x=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')} · ${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</li>`).join('')}</ul></details>`:''}`}
+    </section>`,'n2-street-modal');
+    const root=document.getElementById('m3Marriage'),sel=s=>root.querySelector(s);
+    const run=fn=>{if(!root.isConnected||N().actor()?.id!==c.a.id)return;const out=fn(); if(out.ok){ui.renderAll();open(ui,out.msg);}else sel('#m3MarriageFeedback').textContent=out.msg;};
+    const bind=(id,fn)=>sel(id)?.addEventListener('click',fn);
+    bind('#m3MarriageClose',()=>ui.closeModal());
+    bind('#m3MarriageEnable',()=>run(()=>{window.CountyChronicle.setAdults(c.e,true);return {ok:true,msg:'已开启成人关系与家庭剧情。'};}));
+    bind('#m3MarriageFamily',()=>{if(N().actor()?.id===c.a.id)window.N2Relations.family(ui,m);});
+    bind('#m3RepairStart',()=>run(start));
+    bind('#m3RepairStep',()=>run(()=>doStep(false)));
+    bind('#m3RepairHelp',()=>run(()=>doStep(true)));
+    const resolve=k=>run(()=>R().resolve(c.e,m.id,k,Math.random,{personalId:c.a.id}));
+    root.querySelectorAll('[data-m3-crisis]').forEach(b=>b.onclick=()=>{
+      if(b.dataset.m3Crisis==='divorce'){sel('#m3DivorceConfirm').hidden=false;sel('#m3DivorceNow').focus();}
+      else resolve(b.dataset.m3Crisis);
+    });
+    bind('#m3DivorceNow',()=>resolve('divorce'));
+    bind('#m3DivorceCancel',()=>{sel('#m3DivorceConfirm').hidden=true;sel('[data-m3-crisis=divorce]').focus();});
+    let ending=null;
+    root.querySelectorAll('[data-m3-end-affair]').forEach(b=>b.onclick=()=>{
+      ending=c.outside[b.dataset.m3EndAffair];sel('#m3EndConfirm p').textContent='确定结束与 '+ending.name+' 的友邻往来？';
+      sel('#m3EndConfirm').hidden=false;sel('#m3EndNow').focus();
+    });
+    bind('#m3EndCancel',()=>{sel('#m3EndConfirm').hidden=true;ending=null;});
+    bind('#m3EndNow',()=>run(()=>ending?window.NeighborAffairs.end(c.e,ending.id,c.a.id):fail('先选一段关系。')));
+    root.querySelectorAll('[data-m3-confess]').forEach(b=>b.onclick=()=>run(()=>{
+      const x=option[sel('#m3MarriageIncident').value];
+      return x?D().disclose(c.e,c.a.id,x.kind,x.incident,b.dataset.m3Confess,Math.random,{personalId:c.a.id}):fail('请选择要坦白的记录。');
+    }));
+  }
+  window.M3Marriage={open,status,start,doStep};
+})();

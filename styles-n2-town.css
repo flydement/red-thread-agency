@@ -499,3 +499,11 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 .m3-request-steps li { display:flex; align-items:center; gap:8px; justify-content:space-between; margin:5px 0; }
 .m3-request-steps li > span { min-width:0; overflow-wrap:anywhere; }
 .m3-request-steps button { flex:none; min-height:40px; }
+
+#m3Marriage .county-plan,#m3Income .county-plan { min-width:0; margin:0; }
+#m3Marriage .county-choices,#m3Income .county-choices { flex-wrap:wrap; gap:8px; }
+#m3Marriage .county-choices > button,#m3Income .county-choices > button { min-height:44px; max-width:100%; white-space:normal; }
+#m3Marriage .county-choices[hidden] { display:none; }
+#m3Marriage select { max-width:100%; width:100%; }
+#m3MarriageFeedback,#m3IncomeFeedback { position:sticky; top:0; z-index:1; margin:0; }
+#m3MarriageFeedback:not(:empty),#m3IncomeFeedback:not(:empty) { background:#f5eee0; border-left:3px solid #a45a43; padding:8px 10px; }

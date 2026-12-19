@@ -1152,6 +1152,7 @@
       <p class="n2-feedback" id="n2FamilyFeedback" role="status">${esc(feedback)}</p>
       ${openThirdPeople.length?`<p class="item-desc">家庭公开成员：${esc(m.male.name)}、${esc(m.female.name)}、${openThirdPeople.map(p=>esc(p.name)+'（公开第三者）').join('、')}</p>`:''}
       <div class="county-choices">
+        ${own?'<button type="button" id="m3FamilyMarriage" class="btn-subtle">婚姻与隐情</button>':''}
         ${!homeLike&&familiar&&!visited?'<button type="button" id="n2FamilyVisit" class="btn-primary">进门拜访</button>':''}
         ${couple.filter(p=>p.id!==actor.id).map(p=>`<button type="button" class="btn-jade" data-n2-family-talk="${esc(p.id)}">和${esc(p.name)}聊聊</button>`).join('')}
         ${openThirdPeople.filter(p=>p.id!==actor.id).map(p=>`<button type="button" class="btn-subtle" data-n2-family-talk="${esc(p.id)}">和${esc(p.name)}聊聊（公开第三者）</button>`).join('')}
@@ -1176,6 +1177,7 @@
       <button id="n2FamilyClose" type="button" class="btn-subtle">离开</button></div></section>`,'n2-dialogue-sheet');
     const pane=document.getElementById('n2FamilyPanel');
     const active=()=>pane.isConnected&&actor.id===n2().actor()?.id;
+    pane.querySelector('#m3FamilyMarriage')?.addEventListener('click',()=>{if(active())window.M3Marriage.open(ui);});
     window.N2Talk.postcard(ui,pane.querySelector('#n2FamilyPhoto'),{scene:done?.scene||'old_town_lane',people:couple,title,note:status,mood:own?'heart':'calm'});
     document.getElementById('modalSheet').scrollTop=0;
     const run=(kind,activity)=>{
