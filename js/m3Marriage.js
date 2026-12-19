@@ -60,7 +60,82 @@
     N().save();
     return {ok:true,msg:s.name+'已完成：满意度 +'+s.sat+'，双方信任 +'+s.trust+'，本人精力 −'+energy+(fee?'，个人钱包 −'+cash(fee):'')+(p.step===3?'。本期完成，契合度 +3。':'。')};
   }
-  const status=()=>{const c=context(false);return c?.crisis?'有婚姻协商待处理':c?.recovering?'修复中 '+c.progress.step+'/3':c?.m?'经营婚姻、处理隐情':c?.enabled?'伴侣近况与坦白':'成人关系与家庭剧情';};
+  const pacts=Object.freeze({
+    home:{title:'把日子过稳',goals:{noodles:'一起做手擀面',garden:'给阳台添点绿'},
+      desc:'做顿饭，再给窗边添一盆绿。两件事要分两天做，顺序不限。',reward:'双方信任各 +4',
+      memory:'面粉擦净了，薄荷还在长。两个人开始重新相信，对方说过的小事真的会做。'},
+    time:{title:'留一点时间给彼此',goals:{album:'翻一翻老相册',cards:'围坐玩纸牌'},
+      desc:'找一天翻旧照片，另一天玩一局牌，把时间真正留给对方。',reward:'契合度 +4',
+      memory:'谁也没赢得太多。洗好的几张旧照片，倒是又摆回了桌上。'}
+  });
+  function pactView(c){
+    const m=c?.m,x=m?.m3Pact,now=c?.day;
+    const valid=Boolean(x&&Object.hasOwn(pacts,x.kind)&&Number.isSafeInteger(x.from)&&x.from>0&&x.from<=now);
+    const def=valid?pacts[x.kind]:null;
+    const done=Object.fromEntries(Object.keys(def?.goals||{}).map(k=>[k,false]));
+    const days=new Set();
+    if(valid)for(const r of (Array.isArray(m.n2FamilyDays)?m.n2FamilyDays:[])){
+      if(Object.hasOwn(done,r?.activity)&&Number.isSafeInteger(r.day)&&r.day>=x.from&&r.day<=Math.min(now,x.from+6)&&
+        !days.has(r.day)&&!done[r.activity]&&!(r.day===x.from&&r.activity===x.before)){days.add(r.day);done[r.activity]=true;}
+    }
+    return {x:valid?x:null,def,done,count:Object.values(done).filter(Boolean).length,
+      active:valid&&!x.ended&&!x.completed&&now<=x.from+6,expired:valid&&!x.ended&&!x.completed&&now>x.from+6};
+  }
+  function pactBlock(c){
+    if(!c?.m||!c.enabled)return '须开启成人关系剧情，且双方仍为成年夫妻。';
+    if(c.crisis||c.recovering)return '先处理婚姻危机或完成修复，再继续约定。';
+    if(c.m.forced||[c.a,c.mate].some(p=>p.countyHouseholdPressure||p.n2TalkPreference===false||p.n2VisitPreference===false))
+      return '至少一方今天不愿安排共同活动，可以改天再提。';
+    if(score(c.mate.trust)<30||score(c.m.satisfaction)<35)
+      return '关系仍紧张，暂不宜定新约。可以先谈心或修复。';
+    return '';
+  }
+  function pactAct(act,kind){
+    const c=context(false),v=pactView(c);
+    if(act==='stop'&&v.active){v.x.ended=c.day;N().save();return {ok:true,msg:'已暂停约定，不扣任何关系数值。本期不能用暂停反复领取。'};}
+    const block=pactBlock(c);
+    if(block)return fail(block);
+    if(act==='start'){
+      if(!Object.hasOwn(pacts,kind)||v.active||v.x?.from+7>c.day)return fail('本期已经有过约定，等下一期再选。');
+      const log=Array.isArray(c.m.n2FamilyDays)?c.m.n2FamilyDays:[];
+      c.m.m3Pact={kind,from:c.day,before:log.find(r=>r?.day===c.day)?.activity||''};
+      N().save();return {ok:true,msg:'两人已约好「'+pacts[kind].title+'」，第 '+(c.day+6)+' 天前可回顾。'};
+    }
+    if(act!=='claim'||!v.active||v.count<2)return fail('两件事还未做完、已经回顾，或约定已到期。');
+    v.x.completed=c.day;
+    const m=c.m;
+    let message=v.def.reward+'。';
+    if(v.x.kind==='home'){
+      const people=[m.male,m.female], gains=people.map(member=>{const old=score(member.trust);member.trust=score(old+4);return member.trust-old;});
+      message='双方实际信任 +' + gains.join(' / +')+'。';
+    }else{const old=score(m.compatibility);m.compatibility=score(old+4);message='契合度 +'+(m.compatibility-old)+'。';}
+    m.m3PactMemories=[{kind:v.x.kind,day:c.day},...(Array.isArray(m.m3PactMemories)?m.m3PactMemories:[])].slice(0,5);
+    N().save();return {ok:true,msg:'已留下回忆。'+message};
+  }
+  function pactMarkup(c,esc){
+    const v=pactView(c),x=v.x,block=pactBlock(c),mem=(Array.isArray(c.m.m3PactMemories)?c.m.m3PactMemories:[])
+      .filter(r=>Object.hasOwn(pacts,r?.kind)&&Number.isSafeInteger(r.day)).slice(0,5);
+    const available=!v.active&&!(x?.from+7>c.day), caution=block?'<p class="item-desc">'+esc(block)+'</p>':'';
+    return `<article class="county-plan" id="m33Pact"><h3>七日生活约定</h3><p class="item-desc">修复完或日子平稳时都能约。不买好感，不清空旧事；只记这期实际在家一起做的事。</p>
+      ${x?`<p>${v.def.title} · ${x.completed?'已留下回忆':x.ended?'已暂停':v.expired?'本期结束，未回顾':v.count+'/2 · 第 '+(x.from+6)+' 天截止'}</p>`:''}
+      ${v.active?`<ul>${Object.entries(v.def.goals).map(([id,title])=>`<li>${v.done[id]?'已完成':'待完成'} · ${title}</li>`).join('')}</ul>
+        <p>完成后回顾：${v.def.reward}</p>${caution}<div class="county-choices">
+        <button type="button" class="btn-subtle" id="m33PactHome">回家做一件事</button><button type="button" class="btn-subtle" data-m33-pact="claim" ${block||v.count<2?'disabled':''}>一起回顾</button>
+        <button type="button" class="btn-subtle" id="m33PactPause">暂停本期…</button></div>
+        <div class="county-choices" id="m33PactPauseConfirm" hidden><p>暂停后，本期进度不能恢复。不会扣关系数值。</p>
+        <button type="button" class="btn-subtle" data-m33-pact="stop">确认暂停</button><button type="button" class="btn-subtle" id="m33PactPauseCancel">返回</button></div>`:
+        `${caution}${available?Object.entries(pacts).map(([id,def])=>`<div><h4>${def.title}</h4><p>${def.desc} 回顾：${def.reward}。</p>
+          <button type="button" class="btn-subtle" data-m33-pact="start" data-m33-kind="${id}" ${block?'disabled':''}>选「${def.title}」</button></div>`).join(''):'<p class="item-desc">第 '+(x.from+7)+' 天可订下一期。</p>'}`}
+      ${mem.length?`<details><summary>两人的相册 · ${mem.length} 段回忆</summary><ul>${mem.map(r=>`<li>第 ${r.day} 天 · ${pacts[r.kind].memory}</li>`).join('')}</ul></details>`:''}</article>`;
+  }
+  const status=()=>{
+    const c=context(false);
+    if(c?.crisis)return '有婚姻协商待处理';
+    if(c?.recovering)return '修复中 '+c.progress.step+'/3';
+    const v=pactView(c);
+    if(c?.enabled&&v.active)return '生活约定 '+v.count+'/2';
+    return c?.m?'经营婚姻、处理隐情':c?.enabled?'伴侣近况与坦白':'成人关系与家庭剧情';
+  };
   function open(ui,feedback=''){
     const c=context();if(!c)return ui.toast('请先选择成年角色。','warn');
     const {m,mate,q,crisis,enabled,progress}=c,esc=ui.escapeAttr,option=q?.options||[];
@@ -91,6 +166,7 @@
         ${block?`<p>${block}</p>`:''}
         ${c.recovering?`<h4>${steps[progress.step].name}</h4><p>${steps[progress.step].note}</p><div class="county-choices"><button type="button" class="btn-subtle" id="m3RepairStep" ${block?'disabled':''}>自己安排 · ${steps[progress.step].energy} 精力</button>
         ${progress.step===1?`<button type="button" class="btn-subtle" id="m3RepairHelp" ${block?'disabled':''}>请帮手 · ¥260 + 3 精力</button>`:''}</div>`:`<button type="button" class="btn-subtle" id="m3RepairStart" ${block?'disabled':''}>开始七日计划</button>`}</article>`:''}
+      ${m?pactMarkup(c,esc):''}
       ${history.length?`<details class="county-plan"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary><ul>${history.map(x=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')} · ${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</li>`).join('')}</ul></details>`:''}`}
     </section>`,'n2-street-modal');
     const root=document.getElementById('m3Marriage'),sel=s=>root.querySelector(s);
@@ -99,6 +175,10 @@
     bind('#m3MarriageClose',()=>ui.closeModal());
     bind('#m3MarriageEnable',()=>run(()=>{window.CountyChronicle.setAdults(c.e,true);return {ok:true,msg:'已开启成人关系与家庭剧情。'};}));
     bind('#m3MarriageFamily',()=>{if(N().actor()?.id===c.a.id)window.N2Relations.family(ui,m);});
+    bind('#m33PactHome',()=>{if(N().actor()?.id===c.a.id)window.N2Relations.family(ui,m);});
+    bind('#m33PactPause',()=>{sel('#m33PactPauseConfirm').hidden=false;sel('[data-m33-pact=stop]').focus();});
+    bind('#m33PactPauseCancel',()=>{sel('#m33PactPauseConfirm').hidden=true;sel('#m33PactPause').focus();});
+    root.querySelectorAll('[data-m33-pact]').forEach(b=>b.onclick=()=>run(()=>pactAct(b.dataset.m33Pact,b.dataset.m33Kind)));
     bind('#m3RepairStart',()=>run(start));
     bind('#m3RepairStep',()=>run(()=>doStep(false)));
     bind('#m3RepairHelp',()=>run(()=>doStep(true)));
@@ -121,5 +201,5 @@
       return x?D().disclose(c.e,c.a.id,x.kind,x.incident,b.dataset.m3Confess,Math.random,{personalId:c.a.id}):fail('请选择要坦白的记录。');
     }));
   }
-  window.M3Marriage={open,status,start,doStep};
+  window.M3Marriage={open,status,start,doStep,pactAct};
 })();

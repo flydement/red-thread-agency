@@ -507,3 +507,7 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 #m3Marriage select { max-width:100%; width:100%; }
 #m3MarriageFeedback,#m3IncomeFeedback { position:sticky; top:0; z-index:1; margin:0; }
 #m3MarriageFeedback:not(:empty),#m3IncomeFeedback:not(:empty) { background:#f5eee0; border-left:3px solid #a45a43; padding:8px 10px; }
+#m33Pact > div:has([data-m33-kind]) { border-top:1px solid #dfd0bc; padding-top:8px; margin-top:8px; }
+#m33Pact h4 { margin:0 0 4px; }
+#m33Pact ul { margin:8px 0; padding-left:1.35em; }
+#m3IncomeReputation ul { margin:6px 0; padding-left:1.35em; }
