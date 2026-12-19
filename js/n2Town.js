@@ -34,6 +34,7 @@
   function travel(id){
     const e=E(),s=e.state,a=current();
     if(!a||!Object.hasOwn(scenes(),id))return fail('当前人物暂时无法出行。');
+    if(N()?.isNearDeath?.(a.id))return fail('当前处于濒死状态，请先前往医院（华佗诊所）进行起死回生。');
     if(id!=='shop'&&!s.sceneCandidates[id]?.length)e.refreshSceneCandidates(id);
     s.currentScene=id;
     N().profile(a.id).lastScene=id;

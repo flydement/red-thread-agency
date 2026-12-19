@@ -46,18 +46,21 @@
     p.appeal=clamp(p.appeal,0,100,person?.appeal??50);
     p.flirt=clamp(p.flirt,0,100,person?.flirt??0);
     p.hotelCount=clamp(p.hotelCount,0,1e6,person?.hotelCount??0);
-    p.energy=clamp(p.energy,0,100,100);
+    p.energy=clamp(p.energy,-100,100,100);
     p.energyDay=clamp(p.energyDay,0,1e7,0);
     p.hongxingDay=clamp(p.hongxingDay,0,1e7,0);
     p.hongxingCount=clamp(p.hongxingCount,0,100,0);
     p.sellBodyCount=clamp(Math.max(Number(p.sellBodyCount)||0,Number(p.prostitutionCount)||0,Number(person?.sellBodyCount)||0,Number(person?.prostitutionCount)||0),0,1e6,0);
     p.bodyFeastCount=clamp(Math.max(Number(p.bodyFeastCount)||0,Number(person?.bodyFeastCount)||0),0,1e6,0);
+    p.fiftyShadesCount=clamp(Math.max(Number(p.fiftyShadesCount)||0,Number(person?.fiftyShadesCount)||0),0,1e6,0);
+    p.sexKeyPurchasedForTraining=p.sexKeyPurchasedForTraining===true;
     p.socialSkill=clamp(p.socialSkill,0,100,50);
     p.lifeSkill=clamp(p.lifeSkill,0,100,50);
     p.contraceptionUntil=clamp(p.contraceptionUntil,0,1e7,0);
     p.sterile=p.sterile===true;
     p.succubusTrainingUntilDay=clamp(p.succubusTrainingUntilDay,0,1e7,0);
     if(!Array.isArray(p.unspokenSecrets))p.unspokenSecrets=[];
+    if(!p.items||typeof p.items!=='object'||Array.isArray(p.items))p.items={};
     return p;
   };
   const protectedAt=(id,state=E().state)=>Boolean(id&&state?.n2?.profiles?.['p:'+id]&&
@@ -78,17 +81,19 @@
   const getEnergy=id=>{
     if(!id)return 100;
     const v=Number(profile(id).energy);
-    return Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):100;
+    return Number.isFinite(v)?Math.max(-100,Math.min(100,Math.round(v))):100;
   };
   const setEnergy=(id,val)=>{
     if(!id)return 0;
     const p=profile(id);
-    const next=Number.isFinite(Number(val))?Math.max(0,Math.min(100,Math.round(Number(val)))):0;
+    const next=Number.isFinite(Number(val))?Math.max(-100,Math.min(100,Math.round(Number(val)))):0;
     p.energy=next;
     return next;
   };
+  const isNearDeath=id=>Boolean(id&&getEnergy(id)<0);
   const canSpendEnergy=(id,label='此互动')=>{
     const cur=getEnergy(id);
+    if(cur<0)return {ok:false,nearDeath:true,msg:'当前处于濒死状态，请先前往医院（华佗诊所）进行起死回生。'};
     if(cur<=0)return {ok:false,msg:`精力已耗尽（0/100），休息与进食均无法恢复，无法进行「${label}」。请前往华佗诊所使用「恢复大法（¥500）」。`};
     return {ok:true,current:cur};
   };
@@ -107,6 +112,8 @@
     const p=profile(id);
     const d=Math.max(1,Math.floor(Number(days)||3));
     p.succubusTrainingUntilDay=curDay+d;
+    p.succubusTrainingVersion=(Number(p.succubusTrainingVersion)||0)+1;
+    p.sexKeyPurchasedForTraining=false;
     save();
     return {ok:true,remaining:d,untilDay:p.succubusTrainingUntilDay,msg:`已启用「性奴魅魔培训」（剩余 ${d} 天）。`};
   };
@@ -134,7 +141,7 @@
       if(!p||typeof p!=='object'||Array.isArray(p))continue;
       if(Number(p.succubusTrainingUntilDay)>0&&Number(p.succubusTrainingUntilDay)<=curDay)p.succubusTrainingUntilDay=0;
       if(p.energyDay===curDay)continue;
-      const cur=Number.isFinite(Number(p.energy))?Math.max(0,Math.min(100,Math.round(Number(p.energy)))):100;
+      const cur=Number.isFinite(Number(p.energy))?Math.max(-100,Math.min(100,Math.round(Number(p.energy)))):100;
       if(cur>0)p.energy=Math.min(100,cur+50);
       p.energyDay=curDay;
       p.hongxingDay=curDay;
@@ -143,7 +150,10 @@
   };
   const pawnGossipExposureBonus=id=>{
     if(!id)return 0;
-    const fc=Math.max(0,Math.floor(Number(profile(id).bodyFeastCount)||0));
+    const prof=profile(id);
+    const fc=Math.max(0,Math.floor(Number(prof.bodyFeastCount)||0));
+    const fs=Math.max(0,Math.floor(Number(prof.fiftyShadesCount)||0));
+    if(fs>0)return Math.min(0.90,Math.round((0.45+Math.min(fs,3)*0.12+(fc>0?Math.min(fc,4)*0.05:0))*100)/100);
     return fc>0?Math.min(0.60,Math.round((0.20+Math.min(fc,4)*0.10)*100)/100):0;
   };
   const resolvePawnDisclosure=(personId,{rng=Math.random,kind=null}={})=>{
@@ -151,15 +161,17 @@
     if(!me||!(Number(me.age)>=18))return {ok:false,msg:'此功能仅限成年角色。'};
     const sell=Math.max(0,Math.floor(Number(p.sellBodyCount)||0),Math.floor(Number(p.prostitutionCount)||0));
     const feast=Math.max(0,Math.floor(Number(p.bodyFeastCount)||0));
-    const onlySell=kind==='sell_body',onlyFeast=kind==='body_feast';
-    const relevantCount=onlySell?sell:onlyFeast?feast:(sell+feast);
-    if(relevantCount===0)return {ok:false,msg:onlySell?'暂无卖身经历可供坦白。':onlyFeast?'暂无人体盛宴经历可供坦白。':'暂无卖身或人体盛宴过往记录可供坦白。'};
+    const fifty=Math.max(0,Math.floor(Number(p.fiftyShadesCount)||0));
+    const onlySell=kind==='sell_body',onlyFeast=kind==='body_feast',onlyFifty=kind==='fifty_shades';
+    const relevantCount=onlySell?sell:onlyFeast?feast:onlyFifty?fifty:(sell+feast+fifty);
+    if(relevantCount===0)return {ok:false,msg:onlySell?'暂无卖身经历可供坦白。':onlyFeast?'暂无人体盛宴经历可供坦白。':onlyFifty?'暂无五十度灰经历可供坦白。':'暂无卖身、人体盛宴或五十度灰过往记录可供坦白。'};
     if(!Array.isArray(p.pawnDisclosedPartnerIds))p.pawnDisclosedPartnerIds=[];
-    const severe=onlySell?sell>1:onlyFeast?feast>1:(sell>1||feast>1);
-    const chance=severe?0.78:0.35;
-    const topicLabel=onlySell?'卖身经历':onlyFeast?'人体盛宴经历':'卖身/人体盛宴经历';
-    const summaryText=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:`卖身 ${sell} 次 · 人体盛宴 ${feast} 次`;
-    const logNote=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:`卖身 ${sell} 次 / 人体盛宴 ${feast} 次`;
+    const hasFifty=onlyFifty?fifty>0:(!onlySell&&!onlyFeast&&fifty>0);
+    const severe=hasFifty||(onlySell?sell>1:onlyFeast?feast>1:(sell>1||feast>1));
+    const chance=hasFifty?0.92:(severe?0.78:0.35);
+    const topicLabel=onlySell?'卖身经历':onlyFeast?'人体盛宴经历':onlyFifty?'五十度灰经历':(hasFifty?'五十度灰/卖身经历':'卖身/人体盛宴经历');
+    const summaryText=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:onlyFifty?`五十度灰 ${fifty} 次`:(`卖身 ${sell} 次 · 人体盛宴 ${feast} 次`+(fifty>0?` · 五十度灰 ${fifty} 次`:''));
+    const logNote=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:onlyFifty?`五十度灰 ${fifty} 次`:(`卖身 ${sell} 次 / 人体盛宴 ${feast} 次`+(fifty>0?` / 五十度灰 ${fifty} 次`:''));
     const discKey=spId=>kind?`${kind}:${spId}`:spId;
     const recordLog=spName=>{
       if(!Array.isArray(e.state.n2ThirdPartyLogs))e.state.n2ThirdPartyLogs=[];
@@ -171,7 +183,7 @@
       const sp=mar[spKey];
       const key=sp?.id?discKey(sp.id):'';
       if(sp?.id&&(p.pawnDisclosedPartnerIds.includes(sp.id)||(key&&p.pawnDisclosedPartnerIds.includes(key))))return {ok:false,already:true,msg:`你已经向配偶「${sp.name}」坦白过${topicLabel}，无需重复告知。`};
-      const satD=severe?-35:-18,patD=severe?-40:-20;
+      const satD=hasFifty?-55:(severe?-35:-18),patD=hasFifty?-60:(severe?-40:-20);
       const prevSat=clamp(mar.satisfaction,0,100,60);
       mar.satisfaction=clamp(prevSat+satD,0,100,prevSat);
       const patObj=e.ensureMarriagePatience?e.ensureMarriagePatience(mar):(mar.spousePatience||={male:70,female:70});
@@ -190,7 +202,7 @@
       const sp=dat.male?.id===personId?dat.female:dat.male;
       const key=sp?.id?discKey(sp.id):'';
       if(sp?.id&&(p.pawnDisclosedPartnerIds.includes(sp.id)||(key&&p.pawnDisclosedPartnerIds.includes(key))))return {ok:false,already:true,msg:`你已经向伴侣「${sp.name}」坦白过${topicLabel}，无需重复告知。`};
-      const affD=severe?-35:-18;
+      const affD=hasFifty?-55:(severe?-35:-18);
       const prevAff=clamp(dat.affection,0,100,60);
       dat.affection=clamp(prevAff+affD,0,100,prevAff);
       if(key&&!p.pawnDisclosedPartnerIds.includes(key))p.pawnDisclosedPartnerIds.push(key);
@@ -459,10 +471,11 @@
       <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)} · ${esc(e.formatMarriageCount(a,!!marriage))}</p>
       <p>学历：${esc(a.edu||'未登记')} · 街区：${esc(a.district||'未登记')} · 取向：${esc(orientationLabel)}</p>
       <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}${a.faith?' · '+esc(a.faith):''} · 本人偏好：${esc(ownBackground)}</p>
+      ${adultOn&&privateHistory&&a.age>=18?`<p class="item-desc n2-sex-exp-line">性经历：<strong>${esc(privateHistory.label(a,e))}</strong></p>`:''}
       </div></div>
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${p.charm}</b> · 性感 <b>${p.appeal}</b>${a.age>=18?` · 风骚 <b>${p.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(a.id);return ev<=0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}${(()=>{const d=succubusTrainingRemainingDays(a.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${p.charm}</b> · 性感 <b>${p.appeal}</b>${a.age>=18?` · 风骚 <b>${p.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(a.id);return ev<0?`<b class="n2-energy-empty">${ev}/100（濒死）</b>`:ev===0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}${(()=>{const d=succubusTrainingRemainingDays(a.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${a.wealthSub?'（'+esc(a.wealthSub)+'）':''} · 个人 ¥${p.personalBalance.toLocaleString()}（${liquidity(p.personalBalance)}） · 共用 ¥${money().toLocaleString()}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}${a.age>=18&&((Number(p.sellBodyCount)||0)>0||(Number(p.bodyFeastCount)||0)>0)?` · 卖身 ${Number(p.sellBodyCount)||0} 次 · 人体盛宴 ${Number(p.bodyFeastCount)||0} 次`:''}</div>
       </div>
@@ -513,17 +526,17 @@
         ${window.RelationshipBackground?.markup?`${window.RelationshipBackground.markup(ui,a)}<button type="button" class="btn-subtle" id="n2ProfileBackgroundSave">保存地区与背景偏好</button><p id="n2ProfileBackgroundFeedback" class="item-desc" role="status"></p>`:''}
       </details>`:''}
       ${adultOn&&privateHistory?`<details id="n2ProfilePrivateHistory" class="profile-fold county-plan">
-        <summary>私密档案 · ${esc(privateHistory.label(a))}</summary>
+        <summary>私密档案 · ${esc(privateHistory.label(a,e))}</summary>
         ${a.gender==='F'?`<label>匿名怀孕意愿 <select id="n2ProfileAnonVote">
           <option value="ask" ${window.AnonymousLedger.preference(a)===null?'selected':''}>尚未答复</option>
           <option value="yes" ${window.AnonymousLedger.preference(a)===true?'selected':''}>本人同意</option>
           <option value="no" ${window.AnonymousLedger.preference(a)===false?'selected':''}>本人不同意</option>
         </select></label><button type="button" class="btn-subtle" id="n2ProfileAnonVoteSave">记录答复</button>`:''}
-        <label>性经历自述 <select id="n2ProfilePrivateSelect" ${a.intimacyConfirmed?'disabled':''}>
-          <option value="unknown" ${privateHistory.status(a)==='unknown'?'selected':''}>未登记</option>
-          <option value="none" ${privateHistory.status(a)==='none'?'selected':''}>没有性经历</option>
-          <option value="experienced" ${privateHistory.status(a)==='experienced'?'selected':''}>有性经历</option>
-        </select></label>
+        ${(()=>{const locked=privateHistory.isLocked?privateHistory.isLocked(a,e):Boolean(a.intimacyConfirmed);const stVal=privateHistory.status(a,e);return `<label>性经历自述 <select id="n2ProfilePrivateSelect" ${locked?'disabled':''}>
+          <option value="unknown" ${stVal==='unknown'?'selected':''}>未登记</option>
+          <option value="none" ${stVal==='none'?'selected':''}>没有性经历</option>
+          <option value="experienced" ${stVal==='experienced'?'selected':''}>${locked?'有性经历（已固定）':'有性经历'}</option>
+        </select></label>${locked?'<p class="item-desc">性经历已固定为「有」，不可再变更。</p>':''}`;})()}
         <label class="county-opt"><input type="checkbox" id="n2ProfilePrivatePref" ${a.preferNoIntimacyExperience?'checked':''}> ${esc(privateHistory.preferenceLabel(a))}</label>
         <button type="button" class="btn-subtle" id="n2ProfilePrivateSave">保存私密档案</button>
         <p id="n2ProfilePrivateFeedback" class="item-desc" role="status"></p>
@@ -694,7 +707,7 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="对方外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${peerProf.charm}</b> · 性感 <b>${peerProf.appeal}</b>${q.age>=18?` · 风骚 <b>${peerProf.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(q.id);return ev<=0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${q.patience??65}${(()=>{const d=succubusTrainingRemainingDays(q.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${peerProf.charm}</b> · 性感 <b>${peerProf.appeal}</b>${q.age>=18?` · 风骚 <b>${peerProf.flirt}</b> · 精力 ${(()=>{const ev=getEnergy(q.id);return ev<0?`<b class="n2-energy-empty">${ev}/100（濒死）</b>`:ev===0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${q.patience??65}${(()=>{const d=succubusTrainingRemainingDays(q.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${(q.knownWealthSub||unlockedSet.has('trait'))&&q.wealthSub?'（'+esc(q.wealthSub)+'）':''}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 心事：${esc((q.unlockedHidden||unlockedSet.has('secrets'))?(hObj?hObj.name:'无'):'尚未坦白')}</div>
       </div>
@@ -1012,6 +1025,7 @@
         <button class="btn-subtle" id="n2PersonalSettings" type="button"><strong>个人设置</strong><small>钱包、意愿与成人剧情</small></button>
         <button class="btn-subtle" id="n2MyHomeBtn" type="button"><strong>我的家</strong><small>${(()=>{const hf=window.N2Relations?.homeFamilyFor?.(E(),a.id);if(!hf)return (a.lifeAttrs?.housing||a.district||'暂未安家');const m=hf.marriage,tp=(window.N2Relations.publicThirdParties?.(m)||[]).map(r=>r.person?.name).filter(Boolean);const role=hf.role==='public_third'?' · 公开第三者':'';return [m.male?.name,m.female?.name,...tp].filter(Boolean).join('·')+role;})()}</small></button>
         <button class="btn-subtle" id="n2OwnProfileBtn" type="button"><strong>我的档案</strong><small>查看属性、履历与关系</small></button>
+        <button class="btn-subtle n2-items-shortcut" id="n2MyItemsBtn" type="button"><strong>我的物品</strong><small>${(()=>{const cnt=window.N2Items?.totalCount?.(a.id)||0;return cnt?`共 ${cnt} 件 · 点击查看与使用`:`查看道具与使用去向`;})()}</small></button>
         <button class="btn-subtle n2-secret-shortcut" id="n2UnspokenSecretsBtn" type="button"><strong>🔒 不能说的秘密</strong><small>${(()=>{const n=getUnspokenSecrets(a.id).length;return n?`已藏 ${n} 条 · 全局同步`:'点开添加私有属性 · 全局同步';})()}</small></button>
         <button class="btn-subtle" data-n2-section="neighbors" type="button"><strong>友邻与台账</strong><small>${adultOn?'友邻·伴侣·匿名·第三者':'点击开启成人关系玩法'}</small></button>
         <button class="btn-subtle" id="n2OpenSandboxBtn" type="button"><strong>沙盒与存档</strong><small>${inSandbox?'测试沙盒中 · 工具箱':'进入独立沙盒测试'}</small></button>
@@ -1260,6 +1274,7 @@
       document.getElementById('n2HomeClose')?.addEventListener('click',()=>ui.closeModal());
     });
     el.querySelector('#n2OwnProfileBtn')?.addEventListener('click',()=>openOwnProfile(ui));
+    el.querySelector('#n2MyItemsBtn')?.addEventListener('click',()=>window.N2Items?.openListModal?.(ui));
     el.querySelector('#n2UnspokenSecretsBtn')?.addEventListener('click',()=>openUnspokenSecrets(ui));
     el.querySelector('#n2OpenSandboxBtn')?.addEventListener('click',()=>ui.openSandboxModal());
   }
@@ -1452,7 +1467,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,getEnergy,setEnergy,canSpendEnergy,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,getEnergy,setEnergy,isNearDeath,canSpendEnergy,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

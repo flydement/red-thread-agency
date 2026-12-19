@@ -4300,10 +4300,6 @@
             <div class="profile-attr-card"><strong>生活习惯</strong>${this.escapeAttr(life.habit || '未登记')}</div>
             <div class="profile-attr-card"><strong>存款底气</strong>${this.escapeAttr(life.savings || '未登记')}</div>
             <div class="profile-attr-card"><strong>隐藏心事</strong>${this.escapeAttr(ch.unlockedHidden && hObj ? hObj.name + '（' + (hObj.desc || '已摸清') + '）' : '尚未解锁（请喝茶深聊）')}</div>
-            ${ch.age>=18?`<div class="profile-attr-card"><strong>精力值</strong>${(()=>{const e=window.N2?.getEnergy?window.N2.getEnergy(ch.id):100;return e<=0?'<span style="color:#a24641;font-weight:700;">0/100（已耗尽）</span>':e+'/100';})()}</div>`:''}
-            ${ch.age>=18?`<div class="profile-attr-card"><strong>开房次数</strong>${Number(window.N2?.profile?.(ch.id)?.hotelCount ?? ch.hotelCount ?? 0).toLocaleString('zh-CN')} 次</div>`:''}
-            ${ch.age>=18?`<div class="profile-attr-card"><strong>卖身次数</strong>${Number(window.N2?.profile?.(ch.id)?.sellBodyCount ?? 0).toLocaleString('zh-CN')} 次</div>`:''}
-            ${ch.age>=18?`<div class="profile-attr-card"><strong>人体盛宴次数</strong>${Number(window.N2?.profile?.(ch.id)?.bodyFeastCount ?? 0).toLocaleString('zh-CN')} 次</div>`:''}
           </div>
 
           <div class="score-bars-grid" style="margin-bottom:14px;">
@@ -4687,11 +4683,12 @@
             <option value="no" ${window.AnonymousLedger.preference(ch)===false?'selected':''}>本人不同意</option>
           </select></label><button type="button" class="btn-subtle" id="profileAnonymousVoteSave">记录本人答复</button>
           <p class="item-desc" id="profileAnonymousVoteFeedback" role="status"></p>`:''}
-          <label>性经历自述 <select id="profilePrivateHistorySelect" ${ch.intimacyConfirmed?'disabled':''}>
-            <option value="unknown" ${privateHistory.status(ch)==='unknown'?'selected':''}>未登记</option>
-            <option value="none" ${privateHistory.status(ch)==='none'?'selected':''}>没有性经历</option>
-            <option value="experienced" ${privateHistory.status(ch)==='experienced'?'selected':''}>有性经历</option>
-          </select></label>
+          ${(()=>{const locked=privateHistory.isLocked?privateHistory.isLocked(ch,window.GameEngine):Boolean(ch.intimacyConfirmed);const stVal=privateHistory.status(ch,window.GameEngine);return `<p class="item-desc n2-sex-exp-line">性经历：<strong>${this.escapeAttr(privateHistory.label(ch,window.GameEngine))}</strong></p>
+          <label>性经历自述 <select id="profilePrivateHistorySelect" ${locked?'disabled':''}>
+            <option value="unknown" ${stVal==='unknown'?'selected':''}>未登记</option>
+            <option value="none" ${stVal==='none'?'selected':''}>没有性经历</option>
+            <option value="experienced" ${stVal==='experienced'?'selected':''}>${locked?'有性经历（已固定）':'有性经历'}</option>
+          </select></label>${locked?'<p class="item-desc">性经历已固定为「有」，不可再变更。</p>':''}`;})()}
           <label class="county-opt"><input type="checkbox" id="profilePrivatePreference" ${ch.preferNoIntimacyExperience?'checked':''}> ${privateHistory.preferenceLabel(ch)}</label>
           <button type="button" class="btn-subtle" id="profilePrivateSave">保存私密档案</button>
           ${dailyPartner?`<section class="county-plan" id="profileDailyPartner">
@@ -4812,7 +4809,7 @@
         ${window.CareerDisclosure.markup(window.GameEngine,window.CareerDisclosure.profileContext(window.GameEngine,ch.id),this.escapeAttr,opts.careerFeedback)}
         ${window.N2&&!window.N2.selectedId()&&window.RelationshipOrientation.editable(window.GameEngine,ch.id,opts)?`<details id="n2RedStats" class="profile-fold county-plan" ${opts.n2RedFeedback?'open':''}>
           <summary>人物属性 · 魅力与性感</summary>
-          <p>魅力 <strong data-n2-red-charm>${window.N2.profile(ch.id).charm}</strong>/100 · 性感 <strong data-n2-red-appeal>${window.N2.profile(ch.id).appeal}</strong>/100${ch.age>=18?` · 风骚 <strong data-n2-red-flirt>${window.N2.profile(ch.id).flirt}</strong>/100 · 精力 ${(()=>{const ev=window.N2.getEnergy?window.N2.getEnergy(ch.id):100;return ev<=0?'<strong class="n2-energy-empty">0/100（已耗尽）</strong>':`<strong>${ev}/100</strong>`;})()}`:''}</p>
+          <p>魅力 <strong data-n2-red-charm>${window.N2.profile(ch.id).charm}</strong>/100 · 性感 <strong data-n2-red-appeal>${window.N2.profile(ch.id).appeal}</strong>/100${ch.age>=18?` · 风骚 <strong data-n2-red-flirt>${window.N2.profile(ch.id).flirt}</strong>/100 · 精力 ${(()=>{const ev=window.N2.getEnergy?window.N2.getEnergy(ch.id):100;return ev<0?`<strong class="n2-energy-empty">${ev}/100（濒死）</strong>`:ev===0?'<strong class="n2-energy-empty">0/100（已耗尽）</strong>':`<strong>${ev}/100</strong>`;})()}`:''}</p>
           <p class="item-desc">与角色个人模式同步，只读。提升属性需由角色本人去华润商场购买道具。</p>
           <button class="btn-subtle" type="button" id="n2RedGoShop">以此人物前往华润商场</button>
         </details>`:''}

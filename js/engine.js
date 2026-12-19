@@ -4033,6 +4033,15 @@
       if (fJob === '失足妇女') score -= 10;
       else if (fJob === '无业游民') score -= 5;
 
+      // 「五十度灰」过往显著降低单身相亲契合度
+      const getFifty = p => {
+        if (!p || !p.id) return 0;
+        const prof = this.state?.n2?.profiles?.['p:' + p.id];
+        return Math.max(0, Math.floor(Number(prof?.fiftyShadesCount) || 0), Math.floor(Number(p.fiftyShadesCount) || 0));
+      };
+      if (male.status === 'single' && getFifty(male) > 0) score -= 22;
+      if (female.status === 'single' && getFifty(female) > 0) score -= 22;
+
       // 婚前未解心事扣减长期契合度
       const unrevCount = [male, female].filter(p => p && p.hiddenTrait && p.hiddenTrait !== 'none' && !p.unlockedHidden).length;
       score -= unrevCount * 4;

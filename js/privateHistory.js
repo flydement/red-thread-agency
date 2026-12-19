@@ -3,12 +3,48 @@
 (function () {
   const adult=person=>Number.isFinite(person?.age)&&person.age>=18;
   const values=['unknown','none','experienced'];
-  const status=person=>adult(person)&&values.includes(person.intimacyStatus)?person.intimacyStatus:'unknown';
-  const label=person=>status(person)==='none'?(person.gender==='M'?'处男（无性经历）':person.gender==='F'?'处女（无性经历）':'无性经历'):
-    status(person)==='experienced'?'有性经历':'未登记';
+  const getEng=eng=>eng||window.GameEngine||null;
+  const hasLegacyExperience=(person,eng)=>{
+    if(!person)return false;
+    if(person.intimacyConfirmed===true||person.sexualHistoryLocked===true||person.intimacyStatus==='experienced')return true;
+    if(person.isUnmarriedPregnant===true||person.isPregnant===true)return true;
+    const e=getEng(eng),id=person.id;
+    const np=id?(window.N2?.profile?.(id)||e?.state?.n2?.profiles?.['p:'+id]||{}):{};
+    if((Number(np.hotelCount)||0)>0||(Number(person.hotelCount)||0)>0)return true;
+    if((Number(np.sellBodyCount)||0)>0||(Number(np.prostitutionCount)||0)>0||(Number(person.sellBodyCount)||0)>0||(Number(person.prostitutionCount)||0)>0)return true;
+    if((Number(np.bodyFeastCount)||0)>0||(Number(person.bodyFeastCount)||0)>0)return true;
+    if(id&&e&&(window.N2Relations?.thirdPartyInteractionCountFor?.(e,id)||0)>0)return true;
+    if(id&&e&&(window.FamilyLife?.childrenForPerson?.(e,id)?.length||0)>0)return true;
+    return false;
+  };
+  const isLocked=(person,eng)=>adult(person)&&hasLegacyExperience(person,eng);
+  const status=(person,eng)=>{
+    if(!adult(person))return 'unknown';
+    if(isLocked(person,eng))return 'experienced';
+    return values.includes(person.intimacyStatus)?person.intimacyStatus:'unknown';
+  };
+  const label=(person,eng)=>{
+    if(isLocked(person,eng))return '有性经历（已固定）';
+    const st=status(person,eng);
+    return st==='none'?(person.gender==='M'?'处男（无性经历）':person.gender==='F'?'处女（无性经历）':'无性经历'):
+      st==='experienced'?'有性经历':'未登记';
+  };
   const preferenceLabel=person=>person.orientation==='bisexual'?'介意对方有过性经历':person.orientation==='same_sex'?(person.gender==='M'?'介意对方不是处男':'介意对方不是处女'):
     (person.gender==='M'?'介意对方不是处女':'介意对方不是处男');
   const enabled=eng=>window.CountyChronicle.data(eng.state).adults;
+  const lockPerson=(eng,person)=>{
+    if(!adult(person))return false;
+    const targets=new Set([person]);
+    if(person.id&&eng){
+      for(const copy of window.FamilyLife?.roster?.(eng)?.get?.(person.id)||[])targets.add(copy);
+    }
+    for(const t of targets){
+      t.intimacyStatus='experienced';
+      t.intimacyConfirmed=true;
+      t.sexualHistoryLocked=true;
+    }
+    return true;
+  };
 
   function update(eng,id,opts,changes={}) {
     const target=eng.findCharacterTarget(id,opts),person=target?.char;
@@ -16,8 +52,9 @@
        (target.isMarried&&eng.isMarriageArchived(target.marriage)))return {ok:false,msg:'仅可登记有效的成年人物私密档案。'};
     if(Object.hasOwn(changes,'status')){
       if(!values.includes(changes.status))return {ok:false,msg:'请选择有效的登记状态。'};
-      if(person.intimacyConfirmed===true&&changes.status!=='experienced')return {ok:false,msg:'已有明确发生过的剧情记录，不能改回「无性经历」或「未登记」。'};
-      person.intimacyStatus=changes.status;
+      if(isLocked(person,eng)&&changes.status!=='experienced')return {ok:false,msg:'性经历已固定为「有」，不可再变更为「无」或「未登记」。'};
+      if(changes.status==='experienced')lockPerson(eng,person);
+      else person.intimacyStatus=changes.status;
     }
     if(typeof changes.prefer==='boolean')person.preferNoIntimacyExperience=changes.prefer;
     eng.saveGame();
@@ -26,18 +63,28 @@
 
   function record(eng,pair) {
     if(!enabled(eng)||!adult(pair?.male)||!adult(pair?.female)||pair.male.id===pair.female.id||pair.forced)return false;
-    for(const person of [pair.male,pair.female]){
-      person.intimacyStatus='experienced';
-      person.intimacyConfirmed=true;
-    }
+    lockPerson(eng,pair.male);
+    lockPerson(eng,pair.female);
     return true;
+  }
+
+  function recordOne(eng,person) {
+    if(!eng||!enabled(eng)||!adult(person))return false;
+    return lockPerson(eng,person);
+  }
+
+  function recordMany(eng,people) {
+    if(!eng||!enabled(eng)||!Array.isArray(people))return false;
+    let any=false;
+    for(const p of people){if(adult(p)&&lockPerson(eng,p))any=true;}
+    return any;
   }
 
   function concern(eng,viewer,target) {
     if(viewer?.preferNoIntimacyExperience!==true||!adult(viewer)||!adult(target)||!enabled(eng))return 0;
     if(!window.RelationshipOrientation.accepts(viewer,target))return 0;
-    return status(target)==='experienced'?14:0;
+    return status(target,eng)==='experienced'?14:0;
   }
 
-  window.PrivateHistory={adult,values,status,label,preferenceLabel,update,record,concern};
+  window.PrivateHistory={adult,values,isLocked,hasLegacyExperience,status,label,preferenceLabel,update,record,recordOne,recordMany,concern};
 })();

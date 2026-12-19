@@ -173,7 +173,7 @@
         `存款底气：${life.savings||'未登记'}`
       ],
       prefs:[
-        `恋爱取向：${orientation} · 性经历自述：${privateExp}`,
+        `恋爱取向：${orientation}\n性经历自述：${privateExp}`,
         `伴侣往来介意度：${concern} · 三方开放意愿：${openWill}`,
         `前任记录：${exText}`
       ],

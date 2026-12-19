@@ -73,7 +73,7 @@
     if(!enabled(eng)||!area||eng.state.currentScene!==scene)return fail('请在当前街区开启成年关系剧情后再使用。');
     if(!(Number.isFinite(eng.state.money)&&eng.state.money>=fee))return fail('游戏币不足 ¥3,000，未扣费。');
     const choice=pool(eng,area);
-    const weights=choice.map(x=>1+(x.kind==='pawn_feast'?(Number(x.bonus)||0)*4:0));
+    const weights=choice.map(x=>1+(x.kind==='pawn_feast'?(Number(x.bonus)||0)*5:0));
     const totalW=weights.reduce((acc,w)=>acc+w,0);
     let pickW=rng()*totalW,c=choice[choice.length-1];
     for(let i=0;i<choice.length;i++){pickW-=weights[i];if(pickW<=0){c=choice[i];break;}}
@@ -105,7 +105,7 @@
       divorced+=Number(Boolean(out.ended&&out.kind==='marriage'));
     }
     const [a,b]=c.actors;
-    const careerStory=c.kind==='pawn_feast'?`${a.name} 曾在金钱当铺参加人体盛宴的传闻已被播出。`:c.kind==='career'?`${a.name} 隐瞒的职业「${c.job}」已被播出。`:null;
+    const careerStory=c.kind==='pawn_feast'?((Number(window.N2?.profile?.(a.id)?.fiftyShadesCount)||0)>0?`${a.name} 曾在金钱当铺参与「五十度灰」的传闻已被播出。`:`${a.name} 曾在金钱当铺参加人体盛宴的传闻已被播出。`):c.kind==='career'?`${a.name} 隐瞒的职业「${c.job}」已被播出。`:null;
     const story=careerStory||(c.kind==='outside'?`${a.name} 与 ${b.name} 原先未公开的第三者关系已被播出。`:
       c.kind==='neighbor'?`${a.name} 与 ${b.name} 的秘密友邻关系已被播出。`:`${a.name} 有已登记的不忠记录（历史消息）。`);
     const outcome=careerOutcome||(pending?` ${pending} 户婚姻等待处理县城来信。`:divorced?` ${divorced} 户夫妻离婚。`:affected?' 对应夫妻的关系下降。':' 没有影响现有婚姻。');

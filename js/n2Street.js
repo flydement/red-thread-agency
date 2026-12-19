@@ -14,6 +14,7 @@
     social:{id:'social',label:'购买谈话练习册',price:90,info:'社交力 +5。每提高 5 点，日常聊天可多加 1 点熟悉度。'},
     life:{id:'life',label:'购买生活进阶手册',price:95,info:'生活力 +5。每提高 5 点，可多获得 1 点工作经验。'},
     recovery:{id:'recovery',label:'恢复大法',price:500},
+    revive:{id:'revive',label:'起死回生',price:300000,info:'仅限濒死状态（精力 < 0）时办理，将精力恢复至 0/100 并解除濒死限制；之后仍需使用「恢复大法（¥500）」恢复至 100。'},
     hotel:{id:'hotel',label:'办理入住',price:120}
   };
   const cash=n=>'¥'+Math.max(0,Number(n)||0).toLocaleString('zh-CN');
@@ -22,6 +23,9 @@
   const adult=p=>p?.id&&Number.isFinite(p.age)&&p.age>=18;
   const profile=person=>api().profile(person.id)||{};
   const sameActor=person=>Boolean(api()?.actor()?.id===person?.id);
+  const NEAR_DEATH_MSG='当前处于濒死状态，请先前往医院（华佗诊所）进行起死回生。';
+  const nearDeathReason=actor=>Boolean(actor?.id&&api()?.isNearDeath?.(actor.id))?NEAR_DEATH_MSG:'';
+  const formatEnergy=ev=>ev<0?'<strong class="n2-energy-empty">'+ev+'/100（濒死）</strong>':ev===0?'<strong class="n2-energy-empty">0/100（已耗尽）</strong>':'<strong>'+ev+'/100</strong>';
   const viewMemo=new WeakMap();
   function draft(actor){
     const state=window.GameEngine.state;
@@ -93,7 +97,9 @@
       ['hongxing','红星饭店','恢复精力 · 每日限 5 次','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100'],
       ['pawn','金钱当铺','精力换钱 · 成年限定','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100']
     ];
+    const ndMsg=nearDeathReason(actor);
     openPanel(ui,'临江县商业街',actor,
+      (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+
       '<div class="n2-storefronts" aria-label="商业街店铺">'+
       stores.map(([id,name,category,info])=>
         '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><canvas aria-hidden="true" width="128" height="182"></canvas>'+
@@ -105,14 +111,19 @@
           ctx.drawImage(street,128*index,0,128,182,0,0,128,182);
           if(window.GameEngine.state.period===2){ctx.fillStyle='#27204045';ctx.fillRect(0,0,128,182);}
         });
+        const guardShop=fn=>()=>{
+          const nd=nearDeathReason(actor);
+          if(nd){ui.toast?.(nd,'warn');open(ui,'clinic');return;}
+          fn();
+        };
         listen(root,'clinic',()=>clinic(ui));
-        listen(root,'shop',()=>shop(ui));
-        listen(root,'salon',()=>salon(ui));
-        listen(root,'hotel',()=>hotel(ui));
-        listen(root,'careers',()=>careers(ui));
-        listen(root,'school',()=>school(ui));
-        listen(root,'hongxing',()=>hongxing(ui));
-        listen(root,'pawn',()=>pawn(ui));
+        listen(root,'shop',guardShop(()=>shop(ui)));
+        listen(root,'salon',guardShop(()=>salon(ui)));
+        listen(root,'hotel',guardShop(()=>hotel(ui)));
+        listen(root,'careers',guardShop(()=>careers(ui)));
+        listen(root,'school',guardShop(()=>school(ui)));
+        listen(root,'hongxing',guardShop(()=>hongxing(ui)));
+        listen(root,'pawn',guardShop(()=>pawn(ui)));
         listen(root,'close',()=>ui.closeModal());
       },{focus:focus?btnSelector(focus):''});
   }
@@ -190,12 +201,17 @@
     const flirtReason=ageReason||(flirtVal>=100?'风骚值已达上限 100。':'');
     const pregActive=isCurrentlyPregnant(window.GameEngine,actor);
     const termReason=ageReason||(actor.gender!=='F'?'仅限女性角色办理。':!pregActive?'当前未处于怀孕状态。':'');
+    const curEnergy=api()?.getEnergy?api().getEnergy(actor.id):100;
+    const isND=curEnergy<0;
+    const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/100）。':'');
+    const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=100?'精力已满（100/100），无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
-      '<p class="county-plan">'+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      '<p class="county-plan">精力 '+formatEnergy(curEnergy)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      item(ui,actor,terms.revive,reviveReason)+
+      item(ui,actor,terms.recovery,recoveryReason)+
       item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
       item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason)+
       item(ui,actor,terms.flirtUpgrade,flirtReason)+
-      item(ui,actor,terms.recovery,ageReason||((api()?.getEnergy?api().getEnergy(actor.id):100)>=100?'精力已满（100/100），无需恢复。':''))+
       item(ui,actor,terms.terminatePregnancy,termReason),root=>{
         if(!adult(actor))return;
         const again=(message,id)=>clinic(ui,message,id);
@@ -204,9 +220,20 @@
         },again));
         listen(root,'permanent',()=>buy(ui,actor,terms.permanent,q=>{q.sterile=true;},again));
         listen(root,'restore',()=>buy(ui,actor,terms.restore,q=>{q.sterile=false;},again));
+        listen(root,'revive',()=>{
+          if(!sameActor(actor)){open(ui);return;}
+          const curE=api()?.getEnergy?api().getEnergy(actor.id):100;
+          if(curE>=0){again({ok:false,msg:'当前未处于濒死状态，无需办理起死回生。'},'revive');return;}
+          if(!api().pay(terms.revive.price,actor.id)){again({ok:false,msg:'余额不足，需要 ¥300,000，未扣款。'},'revive');return;}
+          api()?.setEnergy?.(actor.id,0);
+          api()?.save?.();
+          ui.renderAll?.();
+          again({ok:true,msg:'【起死回生】已扣除 ¥300,000，精力恢复至 0/100 并解除濒死限制。如需继续活动，请再使用「恢复大法（¥500）」。'},'revive');
+        });
         listen(root,'recovery',()=>{
           if(!sameActor(actor)){open(ui);return;}
           const curE=api()?.getEnergy?api().getEnergy(actor.id):100;
+          if(curE<0){again({ok:false,msg:'当前处于濒死状态，请先办理「起死回生（¥300,000）」。'},'recovery');return;}
           if(curE>=100){again({ok:false,msg:'当前精力已满（100/100），无需使用恢复大法。'},'recovery');return;}
           buy(ui,actor,terms.recovery,()=>{
             api()?.setEnergy?.(actor.id,100);
@@ -282,6 +309,7 @@
       '<p class="county-plan">当前性格：<strong>'+safe(ui,cur?.name||'未登记')+'</strong>'+(cur?.desc?' · '+safe(ui,cur.desc):'')+'</p>'+
       '<p class="item-desc">付费即可将本人核心性格修改为下列任意类型，全城档案实时同步。</p>'+
       (()=>{const rem=api()?.succubusTrainingRemainingDays?api().succubusTrainingRemainingDays(actor.id):0;const why=!adult(actor)?'仅限年满 18 岁的成年角色购买。':'';return item(ui,actor,{id:'succubus-training',label:'性奴魅魔培训',price:20000,info:'限时 3 天：亲密类活动精力减半、收益翻倍；人体盛宴仅需 20 精力且免孕检拿奖。'+(rem>0?'（当前生效中 · 剩 '+rem+' 天，重复购买刷新为 3 天）':'')},why);})()+
+      (()=>{const rem=api()?.succubusTrainingRemainingDays?api().succubusTrainingRemainingDays(actor.id):0;const bought=Boolean(profile(actor).sexKeyPurchasedForTraining);const keyWhy=!adult(actor)?'仅限年满 18 岁的成年角色购买。':rem<=0?'需先完成「性奴魅魔培训」（生效期内）后方可购买。':bought?'本轮培训已限购 1 次，重新进行「性奴魅魔培训」后可再次购买。':'';return item(ui,actor,{id:'buy-sex-key',label:'道具·性钥匙',price:1000,info:'用于解锁并参加金钱当铺「五十度灰」活动（每次培训周期限购 1 次）。购买后可在「我的生活 → 我的物品」查看并使用。'},keyWhy);})()+
       rows.map(row=>item(ui,actor,row)).join('')+
       actions(button('salon-growth','外观 / 家境 / 生活 / 心事升级')),root=>{
         listen(root,'succubus-training',()=>{
@@ -291,6 +319,21 @@
           const act=api().activateSuccubusTraining?api().activateSuccubusTraining(actor.id,3):{ok:false,msg:'暂无法启用培训。'};
           ui.renderAll?.();
           salon(ui,{ok:act.ok,msg:'已购入「性奴魅魔培训」（-¥20,000）：'+(act.msg||'')},'succubus-training');
+        });
+        listen(root,'buy-sex-key',()=>{
+          if(!sameActor(actor)){open(ui);return;}
+          if(!adult(actor)){salon(ui,{ok:false,msg:'道具·性钥匙仅限年满 18 岁的成年角色购买。'},'buy-sex-key');return;}
+          const rem=api()?.succubusTrainingRemainingDays?api().succubusTrainingRemainingDays(actor.id):0;
+          if(rem<=0){salon(ui,{ok:false,msg:'需先完成「性奴魅魔培训」（生效期内）后方可购买「道具·性钥匙」。'},'buy-sex-key');return;}
+          const prof=profile(actor);
+          if(prof.sexKeyPurchasedForTraining===true){salon(ui,{ok:false,msg:'本轮培训已限购 1 次，重新进行「性奴魅魔培训」后可再次购买。'},'buy-sex-key');return;}
+          if(!api().pay(1000,actor.id)){salon(ui,{ok:false,msg:'余额不足，需要 ¥1,000，未扣款。'},'buy-sex-key');return;}
+          prof.sexKeyPurchasedForTraining=true;
+          window.N2Items?.addItem?.('sex_key',1,actor.id);
+          api()?.save?.();
+          ui.renderAll?.();
+          ui.toast?.('已购入「道具·性钥匙」×1，已放入「我的物品」。','jade');
+          salon(ui,{ok:true,msg:'已购入「道具·性钥匙」×1（-¥1,000）。可在「我的生活 → 我的物品」点击「去使用」前往金钱当铺。'},'buy-sex-key');
         });
         listen(root,'salon-growth',()=>window.N2Growth.open(ui));
         const again=(message,id)=>salon(ui,message,id);
@@ -405,6 +448,7 @@
   ];
   function hongxing(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
+    const ndHx=nearDeathReason(actor);if(ndHx){open(ui,'clinic');ui.toast?.(ndHx,'warn');return;}
     const p=profile(actor),curDay=day();
     if(p.hongxingDay!==curDay){p.hongxingDay=curDay;p.hongxingCount=0;}
     const used=Number(p.hongxingCount)||0;
@@ -437,20 +481,58 @@
         }
       },{backTo:()=>open(ui,'hongxing'),notice,focus:focus||''});
   }
+  function checkFiftyShades(eng,actor){
+    const reasons=[];
+    if(!actor?.id)return {ok:false,reasons:['未选择有效角色。']};
+    const p=profile(actor);
+    if(!adult(actor))reasons.push('需年满 18 岁');
+    if(actor.gender!=='F')reasons.push('仅限女性角色');
+    if(!((Number(p.charm)||0)>90))reasons.push('魅力值需大于 90（当前 '+(Number(p.charm)||0)+'）');
+    if(!((Number(p.appeal)||0)>90))reasons.push('性感值需大于 90（当前 '+(Number(p.appeal)||0)+'）');
+    if(!((Number(p.flirt)||0)>90))reasons.push('风骚值需大于 90（当前 '+(Number(p.flirt)||0)+'）');
+    const appTier=Number(actor.appTier ?? actor.appearance?.appTier ?? 0)||0;
+    if(appTier<3)reasons.push('外观需达到「美丽」及以上');
+    const pregNow=isCurrentlyPregnant(eng,actor);
+    const sterileNow=p.sterile===true;
+    const protNow=Boolean(api()?.protected?.(actor.id));
+    if(pregNow||sterileNow||protNow){
+      reasons.push(pregNow?'当前已怀孕（需处于可怀孕状态）':sterileNow?'当前已绝育（需处于可怀孕状态）':'当前处于避孕保护期（需处于可怀孕状态）');
+    }
+    const keyCount=window.N2Items?.getCount?window.N2Items.getCount('sex_key',actor.id):0;
+    if(keyCount<1)reasons.push('需持有「道具·性钥匙」≥ 1');
+    return {ok:reasons.length===0,reasons};
+  }
+  function calcFiftyShadesReward(eng,actor){
+    const base=500000;
+    const virgin=!Boolean(window.PrivateHistory?.isLocked?.(eng,actor));
+    const nonWorker=!isSexWorker(actor);
+    const virginBonus=virgin?20000:0;
+    const nonWorkerBonus=nonWorker?80000:0;
+    const subtotal=base+virginBonus+nonWorkerBonus;
+    const buff=Boolean(api()?.hasSuccubusTraining?.(actor?.id));
+    const total=buff?subtotal*2:subtotal;
+    return {base,virgin,virginBonus,nonWorker,nonWorkerBonus,subtotal,buff,total};
+  }
   function pawn(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const p=profile(actor),curE=api()?.getEnergy?api().getEnergy(actor.id):100;
-    const sell=Number(p.sellBodyCount)||0,feast=Number(p.bodyFeastCount)||0;
+    const sell=Number(p.sellBodyCount)||0,feast=Number(p.bodyFeastCount)||0,fifty=Number(p.fiftyShadesCount)||0;
+    const ndMsg=nearDeathReason(actor);
+    if(ndMsg){open(ui,'clinic');ui.toast?.(ndMsg,'warn');return;}
     const ageReason=adult(actor)?'':'仅限年满 18 岁的成年角色办理。';
     const zeroReason=curE<=0?'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）。':'';
     const blk=ageReason||zeroReason;
+    const fsCheck=checkFiftyShades(window.GameEngine,actor);
+    const fsBlk=zeroReason||(fsCheck.ok?'':'未满足：'+fsCheck.reasons.join('、')+'。');
+    const fsReward=calcFiftyShadesReward(window.GameEngine,actor);
     openPanel(ui,'金钱当铺',actor,
-      '<p class="county-plan">当前精力 '+(curE<=0?'<strong class="n2-energy-empty">0/100（已耗尽）</strong>':'<strong>'+curE+'/100</strong>')+' · 卖身 <strong>'+sell+'</strong> 次 · 人体盛宴 <strong>'+feast+'</strong> 次</p>'+
-      '<p class="item-desc">仅限成年角色（男女均可）以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法（¥500）」。</p>'+
+      '<p class="county-plan">当前精力 '+formatEnergy(curE)+' · 卖身 <strong>'+sell+'</strong> 次 · 人体盛宴 <strong>'+feast+'</strong> 次 · 五十度灰 <strong>'+fifty+'</strong> 次</p>'+
+      '<p class="item-desc">仅限成年角色以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法（¥500）」；濒死（-100）须先办理「起死回生（¥300,000）」。</p>'+
       item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
       item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 -10 · 卖身次数 +1',price:0,priceLabel:'+¥1,000'},blk)+
-      item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零，卖身与人体盛宴次数各 +1；仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +¥10,000'},blk)+
-      ((sell>0||feast>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
+      item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零，卖身次数 +5、人体盛宴次数 +1；仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +¥10,000'},blk)+
+      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:'消耗「道具·性钥匙」×1；卖身 +50、五十度灰 +1；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。基础 ¥500,000，无性经历 +¥20,000，非失足妇女 +¥80,000'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
+      ((sell>0||feast>0||fifty>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
         listen(root,'pawnLabor',()=>{
           if(!sameActor(actor)){open(ui);return;}
           if(!adult(actor)){pawn(ui,{ok:false,msg:'仅限年满 18 岁的成年角色办理。'});return;}
@@ -467,10 +549,12 @@
           const ec=api().canSpendEnergy(actor.id,'美丽换钱');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           const sp=api().spendEnergy(actor.id,10,'美丽换钱');
+          window.PrivateHistory?.recordOne?.(window.GameEngine,actor);
           const prof=profile(actor);
           prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+1;
           const roster=window.FamilyLife?.roster?.(window.GameEngine);
           for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;}
+          window.PrivateHistory?.recordOne?.(window.GameEngine,actor);
           const buff=Boolean(api().hasSuccubusTraining?.(actor.id));
           const reward=buff?2000:1000;
           api().credit(reward,actor.id);
@@ -484,7 +568,7 @@
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           const buff=Boolean(api().hasSuccubusTraining?.(actor.id));
           const prof=profile(actor);
-          prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+1;
+          prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+5;
           prof.bodyFeastCount=(Number(prof.bodyFeastCount)||0)+1;
           const roster=window.FamilyLife?.roster?.(window.GameEngine);
           for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;c.bodyFeastCount=prof.bodyFeastCount;}
@@ -509,12 +593,12 @@
           api().setEnergy(actor.id,0);
           if(actor.gender!=='F'){
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因角色非女性无法受孕，本次无金钱奖励，但次数已 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因角色非女性无法受孕，本次无金钱奖励，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));return;
           }
           if(pregNow||sterileNow||protNow){
             const why=pregNow?'当前已怀孕':sterileNow?'当前已绝育':'当前处于避孕保护期';
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因${why}无法受孕，本次无金钱奖励，但次数已 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因${why}无法受孕，本次无金钱奖励，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));return;
           }
           actor.isUnmarriedPregnant=true;
           actor.pregnancyFatherId='';
@@ -524,6 +608,44 @@
           api().credit(10000,actor.id);
           api().save();ui.renderAll?.();
           pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零（0/100），已进入怀孕状态（父亲未知），入账 +¥10,000，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));
+        });
+        listen(root,'pawnFiftyShades',()=>{
+          if(!sameActor(actor)){open(ui);return;}
+          const eng=window.GameEngine;
+          const ec=api().canSpendEnergy(actor.id,'五十度灰');
+          if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
+          const chk=checkFiftyShades(eng,actor);
+          if(!chk.ok){pawn(ui,{ok:false,msg:'暂无法参加「五十度灰」：'+chk.reasons.join('、')+'。'},btnSelector('pawnFiftyShades'));return;}
+          const rewardInfo=calcFiftyShadesReward(eng,actor);
+          const rm=window.N2Items?.removeItem?.('sex_key',1,actor.id);
+          if(!rm?.ok){pawn(ui,{ok:false,msg:'消耗「道具·性钥匙」失败，请确认背包数量。'},btnSelector('pawnFiftyShades'));return;}
+          const prof=profile(actor);
+          prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+50;
+          prof.fiftyShadesCount=(Number(prof.fiftyShadesCount)||0)+1;
+          prof.charm=0;prof.flirt=0;prof.appeal=0;prof.lifeSkill=0;prof.socialSkill=0;
+          const roster=window.FamilyLife?.roster?.(eng);
+          for(const c of roster?.get?.(actor.id)||[actor]){
+            c.sellBodyCount=prof.sellBodyCount;
+            c.prostitutionCount=prof.sellBodyCount;
+            c.fiftyShadesCount=prof.fiftyShadesCount;
+            c.charm=0;c.flirt=0;c.appeal=0;c.patience=0;c.lifeSkill=0;c.socialSkill=0;
+            c.isUnmarriedPregnant=true;
+            c.pregnancyFatherId='';
+            c.pregnancyFatherName='未知';
+            c.pregnancyUnknownFather=true;
+            c.pregnancyDueDay=day()+270;
+          }
+          window.PrivateHistory?.recordOne?.(eng,actor);
+          api().setEnergy(actor.id,-100);
+          api().credit(rewardInfo.total,actor.id);
+          api().save();
+          ui.renderAll?.();
+          const detailParts=['基础 '+cash(rewardInfo.base)];
+          if(rewardInfo.virginBonus)detailParts.push('无性经历 +'+cash(rewardInfo.virginBonus));
+          if(rewardInfo.nonWorkerBonus)detailParts.push('非失足妇女 +'+cash(rewardInfo.nonWorkerBonus));
+          if(rewardInfo.buff)detailParts.push('魅魔培训总收益 ×2');
+          ui.toast?.(`已完成「五十度灰」，入账 +${cash(rewardInfo.total)}，当前处于濒死状态（-100/100）。`,'warn');
+          open(ui,'clinic');
         });
         listen(root,'pawnDisclose',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -742,6 +864,7 @@
           }
           const askFee=checked('n2HotelAskServiceFee');
           model.recordHotelCheckin?.(participants,'宜家酒店');
+          window.PrivateHistory?.recordMany?.(window.GameEngine,participants);
           const bargainAmt=Number(bSel?.value)||0;
           const bargain=resolveHotelBargain(actor,bargainAmt,model,Math.random);
           const outcome=calcHotelOutcome(actor,guests,askFee,model,bargain.bonus);
@@ -772,5 +895,6 @@
         });
       });
   }
-  window.N2Street={terminatePregnancyFor,isCurrentlyPregnant,open,clinic,shop,wardrobe,salon,hotel,careers,school,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome};
+  function openShop(ui,shopId){if(shopId==='clinic')return clinic(ui);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
+  window.N2Street={terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome};
 })();

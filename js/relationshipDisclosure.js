@@ -3,7 +3,7 @@
 (function(){
   const levels=Object.freeze({auto:'自动',easy:'毫不介意',normal:'一般在意',strong:'十分在意',very:'非常在乎',strict:'精神洁癖'});
   const methods=Object.freeze({plain:{label:'普通坦白',fee:0,bonus:0},plead:{label:'恳求坦白',fee:0,bonus:.16},paid:{label:'金钱坦白',fee:10000,bonus:.32}});
-  const labels={anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣',outside:'未公开的第三者关系',sell_body:'卖身经历',body_feast:'人体盛宴经历'};
+  const labels={anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣',outside:'未公开的第三者关系',sell_body:'卖身经历',body_feast:'人体盛宴经历',fifty_shades:'五十度灰经历'};
   const profiles={normal:[.65,.12],strong:[1,.30],very:[1.35,.57],strict:[1.6,1],auto:[1,.30]};
   const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
   const rows=eng=>Array.isArray(eng.state.relationshipDisclosures)?eng.state.relationshipDisclosures:[];
@@ -41,7 +41,8 @@
     const [scale,odds]=profiles[preference];
     const stat=married?'satisfaction':'affection';
     const before=Number.isFinite(pair[stat])?pair[stat]:60;
-    const forgiven=Boolean(method&&rng()<top(.19+before*.004+method.bonus-(preference==='strict'?.37:preference==='very'?.17:0),.03,.93));
+    const fsPenalty=kind==='fifty_shades'?0.35:0;
+    const forgiven=Boolean(method&&rng()<top(.19+before*.004+method.bonus-(preference==='strict'?.37:preference==='very'?.17:0)-fsPenalty,.02,.93));
     const change=Math.max(1,Math.round(impact*scale*(method?(forgiven?.22:.72):1)));
     pair[stat]=down(pair[stat],change);
     pair.compatibility=down(pair.compatibility,Math.ceil(change*.55));
@@ -50,7 +51,7 @@
       eng.ensureMarriagePatience?.(pair);
       if(pair.spousePatience)for(const role of ['male','female'])pair.spousePatience[role]=down(pair.spousePatience[role],Math.ceil(change*.4));
     }
-    const risk=method?top(odds*(forgiven?.12:.68)-method.bonus*.32,0,1):odds;
+    const risk=method?top(odds*(forgiven?.12:.68)-method.bonus*.32+(kind==='fifty_shades'?.35:0),0,1):top(odds+(kind==='fifty_shades'?.35:0),0,1);
     let separated=false,pending=false;
     if((!method&&preference==='strict')||pair[stat]===0||risk>0&&rng()<risk){
       if(married){
@@ -96,10 +97,13 @@
       add('sell_body','count',`卖身经历（${sell} 次）`,sell);
     if(feast>0&&!disclosedIds.includes(partner.id)&&!disclosedIds.includes(`body_feast:${partner.id}`))
       add('body_feast','count',`人体盛宴经历（${feast} 次）`,feast);
+    const fifty=Math.max(0,Math.floor(Number(np.fiftyShadesCount)||0));
+    if(fifty>0&&!disclosedIds.includes(partner.id)&&!disclosedIds.includes(`fifty_shades:${partner.id}`))
+      add('fifty_shades','count',`五十度灰经历（${fifty} 次）`,fifty);
     return {...ctx,options,received};
   }
   function linkedFacts(eng,r){
-    if(r.kind==='sell_body'||r.kind==='body_feast')return [];
+    if(r.kind==='sell_body'||r.kind==='body_feast'||r.kind==='fifty_shades')return [];
     if(r.kind==='anonymous'){
       const match=x=>x?.motherId===r.actorId&&Number.isFinite(x?.dueDay)&&x.dueDay<=r.day+270;
       const pending=(eng.state.anonymousPregnancies||[]).filter(match).map(x=>({dueDay:x.dueDay}));
@@ -118,7 +122,7 @@
     const ctx=list(eng,id),selected=ctx.options.find(o=>o.kind===kind&&o.incident===incident),method=methods[key];
     if(!selected||!Object.hasOwn(methods,key)||!ctx.partner)return {ok:false,msg:'没有可向当前伴侣坦白的新记录。'};
     if(!Number.isFinite(eng.state.money)||eng.state.money<method.fee)return {ok:false,msg:'游戏币不足，未告知，也未扣费。'};
-    if(kind==='sell_body'||kind==='body_feast'){
+    if(kind==='sell_body'||kind==='body_feast'||kind==='fifty_shades'){
       if(typeof window.N2?.resolvePawnDisclosure!=='function')return {ok:false,msg:'暂无法处理该过往经历坦白。'};
       const pawnOut=window.N2.resolvePawnDisclosure(id,{rng,kind});
       if(!pawnOut?.ok)return pawnOut||{ok:false,msg:'暂无法坦白该过往经历。'};
