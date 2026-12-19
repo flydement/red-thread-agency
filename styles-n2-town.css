@@ -300,9 +300,9 @@
 .n2-fitting .portrait-clothes-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .n2-fitting button { min-height:42px; }
 @media(max-width:720px) {
-  .n2-storefronts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .n2-storefronts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
   .n2-storefront { min-width:0; width:100%; }
-  .n2-storefront canvas { width:100%; height:auto; max-height:112px; object-fit:cover; }
+  .n2-storefront canvas { width:100%; height:auto; max-height:132px; object-fit:cover; }
   .n2-manage-nav { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; scrollbar-width:thin; }
   .n2-manage-nav button { flex:0 0 auto; white-space:nowrap; min-height:38px; padding:6px 11px; }
   .n2-profile-pillars { grid-template-columns:1fr; gap:6px; }
@@ -331,4 +331,134 @@
   .n2-board-buttons>button,.n2-board-links>button { min-height:44px; }
   .n2-heading h2 { font-size:16px; }
   .n2-dialogue-controls .county-choices > button { flex:1 1 100%; min-height:42px; }
+}
+
+/* 不能说的秘密（仅本人可见私有属性） */
+.n2-town .n2-life-grid button.n2-secret-shortcut { background:#fbf3f5; border-color:#dfc0ca; }
+.n2-town .n2-life-grid button.n2-secret-shortcut strong { color:#7a2e46; }
+.n2-town .n2-life-grid button.n2-secret-shortcut:hover { border-color:#b56b82; background:#f8eaee; }
+.n2-secret-lock { font-size:12px; font-weight:700; color:#7a2e46; background:#f7e4ea; border:1px solid #dfb9c6; padding:3px 9px; border-radius:99px; white-space:nowrap; }
+.n2-secret-box { margin:10px 0 12px; padding:10px 12px; border-radius:10px; border:1px solid #e3c8d1; background:#fdf7f9; }
+.n2-secret-box-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:13px; color:#6b2a3e; }
+.n2-secret-box-head small { color:#8d6874; }
+.n2-secret-empty { margin:0; color:#8d6874; }
+.n2-secret-chips { display:flex; flex-wrap:wrap; gap:7px; }
+.n2-secret-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 9px 4px 11px; border-radius:99px; font-size:13px; color:#6c243a; background:#f5dfe6; border:1px solid #d9b2bf; line-height:1.4; }
+.n2-secret-del { border:0; background:transparent; color:#8e3953; font-size:15px; line-height:1; padding:0 2px; cursor:pointer; min-height:22px; min-width:20px; border-radius:50%; }
+.n2-secret-del:hover { background:#e7c5d0; color:#5a162b; }
+.n2-secret-section { margin-top:12px; }
+.n2-secret-section h3 { margin:0 0 8px; font-size:13.5px; color:#5e372a; }
+.n2-secret-presets { display:flex; flex-wrap:wrap; gap:7px; }
+.n2-secret-preset { padding:6px 11px; border-radius:99px; font-size:13px; color:#4f3529; background:#fffaf3; border:1px solid #d9c4ad; cursor:pointer; transition:background .14s ease, border-color .14s ease, color .14s ease; }
+.n2-secret-preset:hover { border-color:#b35f78; background:#fcf0f4; }
+.n2-secret-preset.is-active { background:#7a2e46; border-color:#7a2e46; color:#fff8fa; font-weight:600; }
+.n2-secret-input-row { display:flex; gap:8px; align-items:stretch; margin-top:4px; }
+.n2-secret-input-row input { flex:1; min-width:0; padding:8px 10px; border:1px solid #cfb8a2; border-radius:7px; background:#fffdf9; font:inherit; min-height:42px; }
+.n2-secret-input-row button { flex:none; min-height:42px; padding-inline:16px; }
+.n2-secret-fold { border-color:#dfc4cd; background:#fdf8fa; }
+.n2-secret-fold > summary { color:#7a2e46; font-weight:700; }
+.n2-secret-eff { font-style:normal; font-size:11px; color:#8f3d56; background:#fff6f9; border:1px solid #e3c2ce; padding:1px 6px; border-radius:99px; }
+.n2-secret-select { width:100%; min-height:40px; padding:6px 8px; border:1px solid #cfb8a2; border-radius:7px; background:#fffdf9; font:inherit; font-size:13.5px; }
+
+/* =========================================================
+ * 全局局部质感与手机端排版优化
+ * ========================================================= */
+html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
+
+/* 顶部导航栏精致层次 */
+.top-bar { box-shadow:0 3px 14px rgba(42,20,14,.18); }
+.top-bar .metric-item { padding:4px 8px; border-radius:8px; background:rgba(255,248,236,.07); border:1px solid rgba(255,232,196,.12); }
+.top-bar .metric-val { font-variant-numeric:tabular-nums; letter-spacing:.01em; }
+
+/* 工作台标签栏胶囊化 */
+.desk-tabs { padding:6px 8px; gap:6px; background:linear-gradient(180deg,#f7eedf 0%,#efe2cc 100%); border-bottom:1px solid #dec9ad; }
+.desk-tabs .seg-btn { border-radius:9px; font-weight:600; transition:background .15s ease, color .15s ease, box-shadow .15s ease; }
+.desk-tabs .seg-btn.is-active { box-shadow:0 2px 8px rgba(154,36,34,.18); }
+
+/* 我的生活快捷网格卡片升级 */
+.n2-life-shortcuts { margin-top:16px; }
+.n2-town .n2-life-grid { gap:9px; }
+.n2-town .n2-life-grid button {
+  display:flex; flex-direction:column; justify-content:center; align-items:flex-start;
+  padding:10px 11px; border-radius:11px; min-height:68px;
+  background:linear-gradient(180deg,#fffdf9 0%,#faf1e3 100%);
+  border:1px solid #e3d2bc; box-shadow:0 2px 6px rgba(74,44,24,.05);
+  transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease;
+}
+.n2-town .n2-life-grid button strong { font-size:13.5px; color:#3d2419; line-height:1.35; }
+.n2-town .n2-life-grid button small { margin-top:3px; font-size:11.5px; color:#7a6250; line-height:1.4; }
+.n2-town .n2-life-grid button:hover { transform:translateY(-1.5px); border-color:#c1926c; box-shadow:0 5px 12px rgba(84,46,24,.1); background:#fffaf0; }
+.n2-town .n2-life-grid button.n2-secret-shortcut { background:linear-gradient(180deg,#fff8fa 0%,#f9eaef 100%); border-color:#e2c0cb; }
+.n2-town .n2-life-grid button.n2-secret-shortcut:hover { border-color:#b56b82; background:#f8e4eb; }
+
+/* 四维档案卡 & 折叠区质感 */
+.n2-profile-pillars { gap:9px; margin:12px 0; }
+.n2-profile-pillars .profile-attr-card {
+  padding:10px 12px; border-radius:10px; background:linear-gradient(180deg,#fffdf9 0%,#f9f1e4 100%);
+  border:1px solid #e5d5bf; border-left:3px solid #c5885c; box-shadow:0 1px 4px rgba(74,44,24,.04);
+}
+#modalSheet {
+  border-radius:16px; box-shadow:0 18px 46px rgba(38,18,12,.28);
+  padding-bottom:max(20px, env(safe-area-inset-bottom));
+  scrollbar-width:thin; scrollbar-color:#d4bfa4 transparent;
+}
+#modalSheet details.profile-fold {
+  border-radius:11px; margin-block:9px; padding-inline:12px;
+  border:1px solid #e3d3be; background:#fffcf7;
+}
+#modalSheet details.profile-fold > summary { padding-block:10px; font-size:14px; }
+#modalSheet details.profile-fold.n2-secret-fold { border-color:#dfc4cd; background:#fdf8fa; }
+
+/* 联络簿与家庭/交往卡片呼吸感 */
+.n2-people { gap:9px; }
+.n2-people .n2-person-card { border-radius:11px; padding:8px 10px; box-shadow:0 1px 5px rgba(74,44,24,.05); transition:border-color .15s ease, box-shadow .15s ease; }
+.n2-people .n2-person-card:hover { box-shadow:0 4px 12px rgba(84,46,24,.1); }
+.n2-neighbor,.n2-continue { border-radius:11px; padding:10px 12px; box-shadow:0 1px 5px rgba(74,44,24,.05); }
+.dating-card.friend-ledger-card { border-radius:12px; padding:12px; box-shadow:0 2px 8px rgba(74,44,24,.06); }
+
+/* 手机端精细排版（<= 720px） */
+@media(max-width:720px) {
+  .desk-body { padding:12px 10px max(18px, env(safe-area-inset-bottom)); }
+  .desk-tabs { padding:5px 6px; gap:4px; }
+  .desk-tabs .seg-btn { font-size:12.5px; padding:7px 4px; min-height:38px; }
+  .modal-backdrop { padding:8px; align-items:flex-end; }
+  #modalSheet {
+    width:min(100%, calc(100vw - 16px)); max-width:100%;
+    border-radius:16px 16px 12px 12px;
+    padding:14px 12px max(20px, env(safe-area-inset-bottom));
+    max-height:90dvh;
+  }
+  .modal-sheet.n2-street-modal { border-radius:16px 16px 12px 12px; max-height:90dvh; }
+  .n2-secret-box-head { flex-direction:column; align-items:flex-start; gap:2px; }
+  .n2-secret-chip { font-size:12.5px; padding:4px 8px 4px 10px; max-width:100%; flex-wrap:wrap; }
+  .n2-secret-preset { font-size:12.5px; padding:7px 11px; min-height:36px; }
+  .n2-secret-input-row { flex-direction:column; gap:7px; }
+  .n2-secret-input-row input, .n2-secret-select { font-size:16px; min-height:44px; }
+  .n2-secret-input-row button { width:100%; min-height:44px; }
+  .dating-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .dating-actions > button { width:100%; min-height:40px; font-size:12.5px; padding:6px 8px; }
+}
+
+/* 小屏手机紧凑优化（<= 480px） */
+@media(max-width:480px) {
+  .top-bar { padding:8px 9px; gap:6px; }
+  .top-bar .metrics-bar { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+  .top-bar .metric-item { padding:4px 5px; text-align:center; align-items:center; justify-content:center; }
+  .top-bar .metric-label { font-size:10.5px; }
+  .top-bar .metric-val { font-size:12.5px; }
+  .top-bar .utility-nav { gap:5px; }
+  .top-bar .nav-link { min-height:36px; padding:5px 7px; font-size:12px; }
+  .n2-board { padding:9px; border-radius:12px; }
+  .n2-board-pair { gap:8px; }
+  .n2-board-pair .n2-photo { padding:6px 6px 8px; border-radius:10px; }
+  .n2-board-pair .n2-photo strong { font-size:.94rem; }
+  .n2-photo-hint { font-size:11px; padding:2px 7px; }
+  .n2-board-note { padding:10px 11px; }
+  .n2-board-note p { font-size:13.5px; line-height:1.58; }
+  .n2-town .n2-life-grid { gap:7px; }
+  .n2-town .n2-life-grid button { padding:8px 9px; min-height:62px; }
+  .n2-town .n2-life-grid button strong { font-size:13px; }
+  .n2-town .n2-life-grid button small { font-size:11px; }
+  .n2-board-links { gap:7px; }
+  .n2-board-links > button { font-size:12.5px; padding-inline:6px; }
 }

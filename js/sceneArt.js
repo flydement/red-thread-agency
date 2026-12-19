@@ -2135,9 +2135,9 @@
 
   // Each storefront is also a real button. The five 128-pixel slices join into a panorama.
   function bakeShoppingStreet(){
-    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963);
+    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963,768,182);
     gradient(0,92,'#97c9cb','#ffe5b4');
-    for(let x=0;x<640;x+=12){
+    for(let x=0;x<768;x+=12){
       const y=12+int(24);
       rect(x,y,12,66,'#94aaa4');rect(x+3,y+4,3,41,'#c3c3ac');
     }
@@ -2145,6 +2145,7 @@
     const shops=[
       ['华佗诊所','#ebdbc2','#346e61',31],
       ['华润商场','#c9835a','#ba443c',19],
+      ['名媛管理铺','#e8c7cf','#a63d66',22],
       ['宜家酒店','#bf8a79','#713951',9],
       ['劳务市场','#899e94','#2e5968',26],
       ['进修学校','#be7758','#484747',35]
@@ -2152,7 +2153,7 @@
     shops.forEach(([name,wall,c,y],i)=>{
       const x=128*i;
       drawBrickFacade(ctx,x+3,y,122,158-y,wall,i+53);
-      if(i===4||i===2)drawTiledRoof(ctx,x,y,128,11,'#545960');
+      if(i===5||i===3)drawTiledRoof(ctx,x,y,128,11,'#545960');
       else{rect(x,y,128,7,c);rect(x,y+7,128,3,'#44362944');}
       panes(x+14,y+14,100,70-y,6,Math.round((70-y)/16),c,['#fbb568','#597779','#ffda98']);
       panes(x+12,108,104,41,6,2,'#4b3931',['#829a93','#ffd192','#b77d47']);
@@ -2165,12 +2166,16 @@
       }else if(i===1){
         for(const u of [18,108])drawSilkLantern(ctx,x+u,39,.4);
       }else if(i===2){
+        rect(x+46,36,36,24,'#fff5f8');
+        ellipse(x+64,48,9,9,'#d45a82');ellipse(x+64,48,5,5,'#ffe1ea');
+        for(const u of [20,106])drawSilkLantern(ctx,x+u,41,.38);
+      }else if(i===3){
         for(let j=0;j<3;j++){
           rect(x+11+36*j,33,33,14,'#5d2936');
           for(let k=0;k<6;k++)rect(x+13+36*j+5*k,36,3,9,'#df9a74');
         }
         drawSilkLantern(ctx,x+26,118,.45);drawSilkLantern(ctx,x+101,118,.45);
-      }else if(i===3){
+      }else if(i===4){
         rect(x+9,119,34,29,'#90633e');rect(x+11,121,30,25,'#2d5648');
         for(let k=0;k<6;k++)rect(x+13+k%3*9,124+Math.floor(k/3)*10,7,8,k%2?'#fed381':'#ffecbd');
       }else{

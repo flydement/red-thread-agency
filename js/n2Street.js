@@ -95,12 +95,9 @@
         '<strong>'+safe(ui,name)+'</strong><i>'+safe(ui,category)+' ›</i><small>'+safe(ui,info)+'</small></button>').join('')+'</div>'+
       actions(button('close','返回个人模式')),root=>{
         const street=window.SceneArt.getBakedScene('n2_shopping');
-        const sliceMap=[0,1,1,2,3,4];
         root.querySelectorAll('.n2-storefront canvas').forEach((el,index)=>{
           const ctx=el.getContext('2d');
-          const slice=sliceMap[index]??(index%5);
-          ctx.drawImage(street,128*slice,0,128,182,0,0,128,182);
-          if(index===2){ctx.fillStyle='#b93b6b38';ctx.fillRect(0,0,128,182);}
+          ctx.drawImage(street,128*index,0,128,182,0,0,128,182);
           if(window.GameEngine.state.period===2){ctx.fillStyle='#27204045';ctx.fillRect(0,0,128,182);}
         });
         listen(root,'clinic',()=>clinic(ui));

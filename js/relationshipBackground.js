@@ -17,9 +17,10 @@
       default:return false;
     }
   }
-  const bonus=(viewer,target)=>matches(viewer,target)?3:0;
+  const secretBonus=(viewer,target)=>adult(viewer)&&adult(target)&&viewer.id!==target.id?(window.GameEngine?.evaluateUnspokenSecretBonus?.(viewer,target,'chat')||{chat:0,chance:0}):{chat:0,chance:0};
+  const bonus=(viewer,target)=>(matches(viewer,target)?3:0)+(secretBonus(viewer,target).chat||0);
   const pair=(a,b)=>Math.max(bonus(a,b),bonus(b,a));
-  const chance=(viewer,target)=>.02*bonus(viewer,target);
+  const chance=(viewer,target)=>.02*(matches(viewer,target)?3:0)+(secretBonus(viewer,target).chance||0);
   function set(eng,person,value){
     if(!eng?.state||!adult(person)||!Object.hasOwn(labels,value))return {ok:false,msg:'只能为当前成年人物保存有效偏好。'};
     const others=window.FamilyLife.roster(eng).get(person.id)||[];

@@ -3400,6 +3400,10 @@
         statusMod += 5;
         reasons.push('偏好跨国恋（+5）');
       }
+      const secretMod = this.evaluateUnspokenSecretBonus ? this.evaluateUnspokenSecretBonus(viewer, target, 'match') : null;
+      if (secretMod && secretMod.score > 0) {
+        statusMod += secretMod.score;
+      }
       if ((viewer.isOverseasEdu && target && (target.isForeign || target.preferIntl)) ||
           (target && target.isOverseasEdu && (viewer.isForeign || viewer.preferIntl))) {
         statusMod += 4;
@@ -3579,6 +3583,15 @@
           const fExCnt = Array.isArray(female.exes) ? female.exes.length : 0;
           if ((male.preferIntl && female.isForeign) || (female.preferIntl && male.isForeign)) {
             pills.push({ label: '🌍 偏好跨国恋 (+5)', tone: 'good' });
+          }
+          if (!window.N2?.selectedId?.() && this.evaluateUnspokenSecretBonus) {
+            const sm1 = this.evaluateUnspokenSecretBonus(male, female, 'match');
+            const sm2 = this.evaluateUnspokenSecretBonus(female, male, 'match');
+            const totalSec = sm1.score + sm2.score;
+            const labels = [...new Set([...sm1.labels, ...sm2.labels])];
+            if (totalSec > 0 && labels.length) {
+              pills.push({ label: `🔒 ${labels.slice(0, 2).join('·')} (+${totalSec})`, tone: 'good' });
+            }
           }
           if ((male.isOverseasEdu && (female.isForeign || female.preferIntl)) || (female.isOverseasEdu && (male.isForeign || male.preferIntl))) {
             pills.push({ label: '🎓 海归留学·国际同频 (+4)', tone: 'good' });
@@ -5499,6 +5512,190 @@
         preferIntl: ch.preferIntl,
         msg: ch.preferIntl ? `已为 ${ch.name} 开启「偏好跨国恋」` : `已取消 ${ch.name} 的「偏好跨国恋」`
       };
+    }
+
+    getUnspokenSecretEffectCatalog() {
+      return [
+        { id: 'foreign', label: '外籍全面加成', desc: '对外籍对象交流+4、心动+12、第三者/秘密关系概率+18%', re: /外国人|外籍|跨国|洋人|老外/ },
+        { id: 'black', label: '偏好黑人', desc: '对黑人对象交流+4、心动+10、秘密关系概率+14%', re: /黑人|非裔|非洲/ },
+        { id: 'korea', label: '偏好韩国人', desc: '对韩国对象交流+4、心动+10、秘密关系概率+14%', re: /韩国|韩籍|欧巴|首尔/ },
+        { id: 'western', label: '偏好欧美', desc: '对欧美/白人对象交流+4、心动+10、秘密关系概率+14%', re: /欧美|白人|欧洲|美国|英国|法国/ },
+        { id: 'wealth', label: '偏爱有钱人', desc: '对富裕/豪门对象交流+3、心动+10、秘密关系概率+12%', re: /有钱|富豪|豪门|资产|阔佬|富裕|多金|金主/ },
+        { id: 'multi_anon', label: '多人/匿名加成', desc: '匿名与私密交流+4、第三者自愿开放与秘密关系概率+15%', re: /多人|匿名|邂逅|无负担|陌生人/ },
+        { id: 'special_couple', label: '特殊夫妻恩爱', desc: '恋人/夫妻互动与约会+4、心动+8、私密交流+3', re: /夫妻|恩爱|特殊|情趣|花样|亲密/ },
+        { id: 'younger', label: '偏好年下', desc: '对年小≥3岁对象交流+3、心动+9、秘密关系概率+10%', re: /年下|姐弟|年轻|弟弟|妹妹|小奶狗|小狼狗/ },
+        { id: 'older', label: '偏好年上', desc: '对年长≥4岁对象交流+3、心动+9、秘密关系概率+10%', re: /年上|成熟|大叔|姐姐|御姐|稳重/ },
+        { id: 'flirt_multi', label: '多段暧昧倾向', desc: '聊天与私密互动+3、第三者与隐秘邀约接受率+12%', re: /暧昧|多段|偷偷|隐秘|偷情/ },
+        { id: 'acquaintance', label: '熟人圈隐秘', desc: '友邻与熟人私密交流+4、友邻婚外关系概率+15%', re: /熟人|邻居|同事|圈内|身边|友邻/ },
+        { id: 'dominant', label: '偏爱强势型', desc: '对强势/高家境对象心动+10、交流+3、秘密关系概率+10%', re: /强势|支配|霸道|控制|霸总|高冷/ },
+        { id: 'looks', label: '外貌身材优先', desc: '对高颜值对象心动+12、交流+3、秘密关系概率+10%', re: /外表|颜值|身材|好看|漂亮|性感|长腿/ },
+        { id: 'roleplay', label: '身份扮演约会', desc: '聊天、约会与私密/匿名交流全面+3、心动+5', re: /扮演|身份|角色|伪装|新鲜感|变装/ },
+        { id: 'married_target', label: '偏爱已婚对象', desc: '做第三者/小三与友邻婚外接受率+18%、私密交流+4', re: /已婚|有伴侣|人夫|人妻|小三|第三者|插足/ },
+        { id: 'travel_free', label: '异地放飞倾向', desc: '陌生结识、匿名交流与约会升温+4、秘密关系概率+10%', re: /陌生|异地|旅行|放飞|出差|酒店/ },
+        { id: 'custom_spark', label: '私密情愫加成', desc: '通用私密偏好：交流与秘密互动+2、心动+4、秘密关系概率+6%', re: null }
+      ];
+    }
+
+    inferUnspokenSecretEffect(text, explicitEffect = '') {
+      const catalog = this.getUnspokenSecretEffectCatalog();
+      if (explicitEffect && explicitEffect !== 'auto' && catalog.some(e => e.id === explicitEffect)) {
+        return explicitEffect;
+      }
+      const str = String(text || '');
+      const hit = catalog.find(e => e.re && e.re.test(str));
+      return hit ? hit.id : 'custom_spark';
+    }
+
+    normalizeUnspokenSecretEntry(item) {
+      const text = typeof item === 'string' ? item.trim() : String(item?.text || '').trim();
+      if (!text) return null;
+      const effect = this.inferUnspokenSecretEffect(text, typeof item === 'object' ? item?.effect : '');
+      const meta = this.getUnspokenSecretEffectCatalog().find(e => e.id === effect) || this.getUnspokenSecretEffectCatalog().slice(-1)[0];
+      return { text, effect: meta.id, label: meta.label, desc: meta.desc };
+    }
+
+    getUnspokenSecretEntries(personOrId) {
+      const id = typeof personOrId === 'string' ? personOrId : personOrId?.id;
+      if (!id) return [];
+      const byText = new Map();
+      const pushAll = arr => {
+        if (!Array.isArray(arr)) return;
+        for (const item of arr) {
+          const norm = this.normalizeUnspokenSecretEntry(item);
+          if (norm && !byText.has(norm.text)) byText.set(norm.text, norm);
+        }
+      };
+      if (personOrId && typeof personOrId === 'object') pushAll(personOrId.unspokenSecrets);
+      const copies = window.FamilyLife?.roster?.(this)?.get?.(id) || [];
+      for (const c of copies) pushAll(c?.unspokenSecrets);
+      pushAll(this.state?.n2?.profiles?.['p:' + id]?.unspokenSecrets);
+      return [...byText.values()];
+    }
+
+    getUnspokenSecrets(personOrId) {
+      return this.getUnspokenSecretEntries(personOrId).map(e => e.text);
+    }
+
+    hasUnspokenSecret(personOrId, label) {
+      if (!personOrId || !label) return false;
+      return this.getUnspokenSecrets(personOrId).includes(label);
+    }
+
+    lovesForeigners(personOrId) {
+      return this.getUnspokenSecretEntries(personOrId).some(e => e.effect === 'foreign');
+    }
+
+    evaluateUnspokenSecretBonus(viewer, target, context = 'general') {
+      const res = { score: 0, chat: 0, chance: 0, labels: [] };
+      if (!viewer || !target || viewer.id === target.id) return res;
+      const entries = this.getUnspokenSecretEntries(viewer);
+      if (!entries.length) return res;
+      const targetMarried = Boolean((this.state?.marriages || []).some(m => !this.isMarriageArchived(m) && (m.male?.id === target.id || m.female?.id === target.id)));
+      const targetPartnered = targetMarried || Boolean((this.state?.dating || []).some(d => d.male?.id === target.id || d.female?.id === target.id));
+      const ageDiff = (Number(target.age) || 0) - (Number(viewer.age) || 0);
+      const add = (entry, score, chat, chance) => {
+        res.score += score;
+        res.chat += chat;
+        res.chance += chance;
+        if (!res.labels.includes(entry.text)) res.labels.push(entry.text);
+      };
+      for (const entry of entries) {
+        switch (entry.effect) {
+          case 'foreign':
+            if (target.isForeign === true) add(entry, 12, 4, 0.18);
+            break;
+          case 'black':
+            if (target.ethnicityTag === '黑人') add(entry, 10, 4, 0.14);
+            break;
+          case 'korea':
+            if (target.nationality === '韩国') add(entry, 10, 4, 0.14);
+            break;
+          case 'western':
+            if (target.ethnicityTag === '白人' || ['美国', '英国', '法国', '德国', '加拿大', '澳大利亚', '意大利', '俄罗斯'].includes(target.nationality)) add(entry, 10, 4, 0.14);
+            break;
+          case 'wealth':
+            if ((Number(target.wealthTier) || 1) >= 3) add(entry, 10, 3, 0.12);
+            break;
+          case 'multi_anon':
+            add(entry, 5, 4, 0.15);
+            break;
+          case 'special_couple':
+            add(entry, 8, 4, 0.10);
+            break;
+          case 'younger':
+            if (ageDiff <= -3) add(entry, 9, 3, 0.10);
+            break;
+          case 'older':
+            if (ageDiff >= 4) add(entry, 9, 3, 0.10);
+            break;
+          case 'flirt_multi':
+            add(entry, 6, 3, 0.12);
+            break;
+          case 'acquaintance':
+            add(entry, 5, 4, 0.15);
+            break;
+          case 'dominant':
+            if (['snob', 'narcissist', 'ambitious', 'stubborn'].includes(target.mainTrait) || (Number(target.wealthTier) || 1) >= 3) add(entry, 10, 3, 0.10);
+            break;
+          case 'looks':
+            if ((Number(target.appTier) || 1) >= 3) add(entry, 12, 3, 0.10);
+            break;
+          case 'roleplay':
+            add(entry, 5, 3, 0.08);
+            break;
+          case 'married_target':
+            if (targetPartnered || context === 'third' || context === 'neighbor') add(entry, 10, 4, 0.18);
+            break;
+          case 'travel_free':
+            add(entry, 5, 4, 0.10);
+            break;
+          default:
+            add(entry, 4, 2, 0.06);
+            break;
+        }
+      }
+      res.score = Math.min(24, res.score);
+      res.chat = Math.min(10, res.chat);
+      res.chance = Math.min(0.32, Number(res.chance.toFixed(3)));
+      return res;
+    }
+
+    syncUnspokenSecrets(charId, nextList) {
+      const byText = new Map();
+      for (const item of (Array.isArray(nextList) ? nextList : [])) {
+        const norm = this.normalizeUnspokenSecretEntry(item);
+        if (norm && !byText.has(norm.text)) byText.set(norm.text, { text: norm.text, effect: norm.effect });
+      }
+      const clean = [...byText.values()];
+      const copies = window.FamilyLife?.roster?.(this)?.get?.(charId) || [];
+      for (const c of copies) c.unspokenSecrets = clean.map(x => ({ ...x }));
+      if (!this.state.n2 || typeof this.state.n2 !== 'object') this.state.n2 = {};
+      if (!this.state.n2.profiles || typeof this.state.n2.profiles !== 'object') this.state.n2.profiles = {};
+      const key = 'p:' + charId;
+      if (!this.state.n2.profiles[key] || typeof this.state.n2.profiles[key] !== 'object') this.state.n2.profiles[key] = {};
+      this.state.n2.profiles[key].unspokenSecrets = clean.map(x => ({ ...x }));
+      this.saveGame();
+      return clean;
+    }
+
+    addUnspokenSecret(charId, raw, explicitEffect = 'auto') {
+      if (!charId) return { ok: false, msg: '未找到人物档案。' };
+      const text = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+      if (!text) return { ok: false, msg: '请输入要添加的私有属性内容。' };
+      const cur = this.getUnspokenSecretEntries(charId);
+      if (cur.some(x => x.text === text)) return { ok: false, msg: '该私有属性已在列表中。' };
+      const norm = this.normalizeUnspokenSecretEntry({ text, effect: explicitEffect });
+      this.syncUnspokenSecrets(charId, [...cur, norm]);
+      return { ok: true, msg: `已记下「${text}」· 生效效果：${norm.label}（${norm.desc}）` };
+    }
+
+    removeUnspokenSecret(charId, raw) {
+      if (!charId) return { ok: false, msg: '未找到人物档案。' };
+      const cur = this.getUnspokenSecretEntries(charId);
+      const next = cur.filter(x => x.text !== raw);
+      if (next.length === cur.length) return { ok: false, msg: '未找到该条记录。' };
+      this.syncUnspokenSecrets(charId, next);
+      return { ok: true, msg: `已移除「${raw}」。` };
     }
 
     // 移入「朋友」列表（纯友谊，允许 16~17 岁及成年人，移出牵线板）

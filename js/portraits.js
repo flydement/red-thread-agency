@@ -62,8 +62,10 @@
     ['original','沿用原风格'], ['summer','清凉夏装'], ['daily','日常便装'], ['formal','华丽宴会装']
   ];
   const GARMENT_CHOICES = [
-    ['original','保留原装款式'], ['tshirt','短袖圆领衫'], ['skirt','衬衣百褶裙'], ['suit','翻领西装'], ['hanfu','交领汉服'],
-    ['qipao','盘扣旗袍'], ['western','复古洋装'], ['knit','学院针织衫'], ['trench','双排扣风衣']
+    ['original','保留原装款式'], ['tshirt','短袖圆领衫'], ['polo','翻领短袖 Polo'], ['camisole','清爽吊带背心'],
+    ['tank','运动无袖背心'], ['chiffon','雪纺短袖衫'], ['hoodie','休闲连帽卫衣'], ['skirt','衬衣百褶裙'],
+    ['suit','翻领西装'], ['hanfu','交领汉服'], ['qipao','盘扣旗袍'], ['western','复古洋装'],
+    ['knit','学院针织衫'], ['trench','双排扣风衣']
   ];
   const COLOR_CHOICES = [
     ['auto','跟随原装'], ['navy','藏蓝'], ['vermilion','朱砂红'], ['jade','松石绿'], ['ivory','米白'],
@@ -76,8 +78,9 @@
   // Individual tailoring keeps the source portrait's lighting, head geometry and silhouette.
   const GARMENT_SWATCHES = {
     summer:[200,.25,.08], daily:[132,.19,-.045], formal:[338,.41,-.19],
-    tshirt:[196,.32,.07], skirt:[349,.29,-.025], suit:[224,.25,-.23], hanfu:[166,.30,.04],
-    qipao:[355,.46,-.12], western:[276,.28,-.04], knit:[32,.29,.04], trench:[35,.33,.05]
+    tshirt:[196,.32,.07], polo:[204,.34,-.02], camisole:[345,.36,.08], tank:[188,.28,.05],
+    chiffon:[26,.34,.11], hoodie:[222,.24,-.06], skirt:[349,.29,-.025], suit:[224,.25,-.23],
+    hanfu:[166,.30,.04], qipao:[355,.46,-.12], western:[276,.28,-.04], knit:[32,.29,.04], trench:[35,.33,.05]
   };
   const COLOR_SWATCHES = {
     navy:[216,.29,-.12,'#536988'],vermilion:[3,.55,-.01,'#b35f56'],jade:[162,.32,-.02,'#5e8c79'],
@@ -1213,14 +1216,16 @@
 
   function drawHairAdornment(ctx, look, anchors, key) {
     if(!['silk_band','jade_pin','pearl_comb'].includes(key))return;
-    // Opposite side from the normal clip accessories, with conservative face clearance.
-    const dx=anchors.faceCX+Math.max(29,(anchors.eyeSpan||64)*.52);
-    const x=look.flipX?CW-dx:dx, y=anchors.eyeY-38;
+    const span=anchors.eyeSpan||54;
+    const scale=Math.max(.62,Math.min(1.05,span/74));
+    const dx=anchors.faceCX+Math.round(span*.58);
+    const x=look.flipX?CW-dx:dx, y=anchors.eyeY-Math.round(span*.62);
     ctx.save();
     ctx.translate(x,y);
     if(look.flipX)ctx.scale(-1,1);
-    ctx.rotate(-.26);
-    ctx.shadowColor='rgba(24,13,17,.35)';
+    ctx.scale(scale,scale);
+    ctx.rotate(-.24);
+    ctx.shadowColor='rgba(24,13,17,.32)';
     ctx.shadowBlur=3;ctx.shadowOffsetY=1.5;
     const oval=(x,y,rx,ry,shade)=>{ctx.fillStyle=shade;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
     const gloss=ctx.createLinearGradient(-12,0,14,4);
@@ -1242,62 +1247,61 @@
     ctx.restore();
   }
 
-  const REAR_HAIR=new Set(['gathered_bun']);
+  const REAR_HAIR=new Set(['gathered_bun','tied_pony']);
 
   function hairTint(tpl) {
     if(tpl.hairTint)return tpl.hairTint;
     const {faceCX,eyeY,headTopY}=tpl.anchors;
     const swatches=[];
-    const start=Math.max(16,headTopY+10),end=Math.max(start+8,eyeY-58);
-    for(let y=start;y<end;y+=4)for(let x=faceCX-60;x<faceCX+60;x+=5){
+    const start=Math.max(12,headTopY+6),end=Math.max(start+8,eyeY-Math.round((tpl.anchors.eyeSpan||54)*.62));
+    for(let y=start;y<end;y+=4)for(let x=faceCX-46;x<faceCX+46;x+=5){
       const p=(y*CW+x)*4,px=tpl.rgba;
-      if(px[p+3]<220||px[p]+px[p+1]+px[p+2]>685)continue;
+      if(px[p+3]<220||px[p]+px[p+1]+px[p+2]>660)continue;
       swatches.push([px[p],px[p+1],px[p+2]]);
     }
     swatches.sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));
-    return (tpl.hairTint=swatches[Math.round((swatches.length-1)*.49)]||[62,43,40]);
+    return (tpl.hairTint=swatches[Math.round((swatches.length-1)*.45)]||[54,37,33]);
   }
 
   function drawHairSilhouette(ctx,tpl,look,key,rear) {
-    if(rear?!REAR_HAIR.has(key):!['side_fringe','tied_pony'].includes(key))return;
-    const {faceCX,eyeY}=tpl.anchors;
+    if(rear?!REAR_HAIR.has(key):key!=='side_fringe')return;
+    const {faceCX,eyeY,eyeSpan}=tpl.anchors;
+    const scale=Math.max(.52,Math.min(1.02,(eyeSpan||54)/84));
     const [r,g,b]=hairTint(tpl);
-    const shade=(amount,alpha=1)=>`rgba(${Math.max(0,r+amount)},${Math.max(0,g+amount)},${Math.max(0,b+amount)},${alpha})`;
+    const shade=(amount,alpha=1)=>`rgba(${Math.max(0,Math.min(255,r+amount))},${Math.max(0,Math.min(255,g+amount))},${Math.max(0,Math.min(255,b+amount))},${alpha})`;
     ctx.save();
     if(look.flipX){ctx.translate(CW,0);ctx.scale(-1,1);}
     ctx.translate(faceCX,eyeY);
+    ctx.scale(scale,scale);
     let contour,ox,oy,endX,endY;
     if(key==='gathered_bun'){
-      ox=60;oy=-80;endX=108;endY=-20;
-      // A rounded side bun sits behind the head and changes its external outline.
-      contour=new Path2D('M43 -31 C57 -44 50 -61 57 -81 C63 -103 87 -105 105 -90 C122 -76 122 -47 109 -33 C94 -18 71 -19 58 -26 Z');
+      ox=54;oy=-76;endX=102;endY=-22;
+      contour=new Path2D('M42 -32 C54 -44 50 -60 56 -78 C62 -98 84 -100 100 -86 C115 -72 115 -46 102 -32 C88 -19 68 -20 56 -27 Z');
     }else if(key==='tied_pony'){
-      ox=60;oy=4;endX=130;endY=135;
-      // Visible length swept away from the head, leaving the cheeks and neck untouched.
-      contour=new Path2D('M58 -12 C78 -9 98 4 108 25 C116 46 110 82 119 102 C126 121 134 130 140 138 C114 138 99 123 88 101 C76 74 79 47 68 27 C61 13 53 4 58 -12 Z');
+      ox=52;oy=0;endX=118;endY=128;
+      contour=new Path2D('M50 -14 C70 -10 88 2 98 22 C106 42 100 76 109 96 C116 114 122 122 128 130 C104 130 90 116 80 94 C69 69 72 44 62 24 C55 11 46 2 50 -14 Z');
     }else{
-      ox=-55;oy=-73;endX=46;endY=-15;
-      // Soft edge side-swept strands only on the forehead, always above the brows.
-      contour=new Path2D('M-57 -67 C-34 -100 8 -101 46 -74 C61 -63 62 -48 57 -38 C39 -55 21 -63 4 -62 C-12 -55 -28 -32 -53 -23 C-45 -38 -42 -46 -40 -54 C-48 -50 -53 -44 -57 -37 C-62 -46 -61 -56 -57 -67 Z');
+      ox=-52;oy=-68;endX=44;endY=-18;
+      contour=new Path2D('M-54 -64 C-32 -94 8 -95 44 -70 C58 -60 58 -46 53 -37 C36 -53 19 -60 3 -59 C-12 -52 -27 -31 -50 -23 C-42 -37 -40 -44 -38 -52 C-45 -48 -50 -42 -54 -36 C-59 -44 -58 -54 -54 -64 Z');
     }
     const glaze=ctx.createLinearGradient(ox,oy,endX,endY);
-    glaze.addColorStop(0,shade(-17));glaze.addColorStop(.31,shade(17));
-    glaze.addColorStop(.58,shade(9));glaze.addColorStop(1,shade(-19));
-    if(!rear)ctx.globalAlpha=.92;
+    glaze.addColorStop(0,shade(-14));glaze.addColorStop(.32,shade(16));
+    glaze.addColorStop(.58,shade(8));glaze.addColorStop(1,shade(-16));
+    ctx.globalAlpha=rear?.95:.78;
     ctx.fillStyle=glaze;ctx.fill(contour);
     ctx.clip(contour);
     ctx.lineCap='round';
-    for(let i=0;i<27;i++){
-      const a=i/26;
-      ctx.lineWidth=i%4===0?1.2:.65;
-      ctx.strokeStyle=i%4===0?shade(28,.54):shade(i%3===0?15:-24,.40);
+    for(let i=0;i<24;i++){
+      const a=i/23;
+      ctx.lineWidth=i%4===0?1.1:.6;
+      ctx.strokeStyle=i%4===0?shade(26,.48):shade(i%3===0?14:-22,.36);
       ctx.beginPath();
       if(key==='gathered_bun'){
-        ctx.moveTo(51+a*8,-29);ctx.bezierCurveTo(61+a*65,-37,112-a*11,-110,74+a*34,-85);
+        ctx.moveTo(49+a*8,-30);ctx.bezierCurveTo(58+a*58,-36,104-a*10,-102,70+a*30,-80);
       }else if(key==='tied_pony'){
-        ctx.moveTo(55+a*10,-4);ctx.bezierCurveTo(104+a*12,11,72+a*54,111,124+a*14,147);
+        ctx.moveTo(48+a*10,-6);ctx.bezierCurveTo(94+a*12,10,66+a*48,104,114+a*12,136);
       }else{
-        ctx.moveTo(55-a*6,-42);ctx.bezierCurveTo(20+a*5,-103+a*41,-28+a*11,-79+a*14,-65+a*17,-20-a*8);
+        ctx.moveTo(52-a*6,-40);ctx.bezierCurveTo(18+a*5,-96+a*38,-26+a*10,-74+a*14,-60+a*16,-20-a*8);
       }
       ctx.stroke();
     }
@@ -1436,6 +1440,31 @@
                 if(chest)stitch-=.035;
                 if(chest&&(clothingY<88||ad>70))stitch-=.075;
                 stitch+=.014*Math.sin(y*.76);
+              }else if(cut==='polo'){
+                const collar=clothingY<56&&ad<48&&Math.abs(clothingY-(30+ad*.42))<5;
+                const placket=ad<7&&clothingY>42&&clothingY<96;
+                if(collar||placket)stitch+=.14;
+                if(ad<3&&clothingY>54&&clothingY<90&&clothingY%16<4){thread=42;saturation=.25;stitch=-.22;}
+                if(defaultTexture)stitch+=(x+y)%7===0?.02:0;
+              }else if(cut==='camisole'){
+                const strap=Math.abs(ad-38)<5&&clothingY<72;
+                const neckline=clothingY>66&&clothingY<74&&ad<42;
+                if(strap||neckline){stitch+=.16;saturation*=.85;}
+                else if(clothingY>72&&defaultTexture)stitch+=fabricDetail('floral',x,y)*.7;
+              }else if(cut==='tank'){
+                const trim=Math.abs(ad-40)<6&&clothingY<76||Math.abs(clothingY-(62-14*(at/40)**2))<4.5&&ad<40;
+                if(trim)stitch-=.14;
+                stitch+=.016*Math.cos(x*.55);
+              }else if(cut==='chiffon'){
+                const vneck=Math.abs(ad-(42-clothingY*.45))<4&&clothingY<82;
+                if(vneck)stitch+=.18;
+                stitch+=.022*Math.sin(at*.18+clothingY*.06);
+              }else if(cut==='hoodie'){
+                const cord=Math.abs(ad-14)<2.6&&clothingY>46&&clothingY<108;
+                const pocket=clothingY>124&&clothingY<158&&ad<54;
+                if(cord){thread=40;saturation=.12;stitch=.24;}
+                else if(pocket)stitch-=.09;
+                if(Math.abs(clothingY-124)<2.5&&ad<54)stitch-=.14;
               }else if(cut==='skirt'){
                 // Cream shirt, broad waistband with buckle, and visible contrasting upper pleats.
                 const waist=107+.0016*at*at;
@@ -1741,7 +1770,8 @@
     const photo = INTL_PHOTOS[look.templateId];
     const {styling, style, acc} = getWardrobeRendering(char, look);
     const styledTop = COLOR_SWATCHES[styling.color]?.[3] || {
-      summer:'#b3d2db',daily:'#788b78',formal:'#6f3e57',tshirt:'#9dbbc4',skirt:'#aa6876',suit:'#465571',
+      summer:'#b3d2db',daily:'#788b78',formal:'#6f3e57',tshirt:'#9dbbc4',polo:'#5a86a8',camisole:'#d990a2',
+      tank:'#7ba9b5',chiffon:'#e5c4a8',hoodie:'#6b7999',skirt:'#aa6876',suit:'#465571',
       hanfu:'#6fada1',qipao:'#a85958',western:'#9286ac',knit:'#c2a578',trench:'#ab9575'
     }[styling.garment==='original'?styling.outfit:styling.garment]
       || (styling.style !== 'auto' && style?.tint);

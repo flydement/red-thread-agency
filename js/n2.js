@@ -48,6 +48,7 @@
     p.lifeSkill=clamp(p.lifeSkill,0,100,50);
     p.contraceptionUntil=clamp(p.contraceptionUntil,0,1e7,0);
     p.sterile=p.sterile===true;
+    if(!Array.isArray(p.unspokenSecrets))p.unspokenSecrets=[];
     return p;
   };
   const protectedAt=(id,state=E().state)=>Boolean(id&&state?.n2?.profiles?.['p:'+id]&&
@@ -92,7 +93,7 @@
     const key=bondKey(a.id,p.id);
     if(!data().rapport[key])data().rapport[key]=1;return true;
   };
-  const backgroundBonus=(viewer,target)=>clamp(window.RelationshipBackground?.bonus(viewer,target),0,3,0);
+  const backgroundBonus=(viewer,target)=>clamp(window.RelationshipBackground?.bonus(viewer,target),0,8,0);
   function syncFriend(a,b,value){
     const pair=E().state.friends?.find(r=>[r.male.id,r.female.id].includes(a)&&[r.male.id,r.female.id].includes(b));
     if(pair)pair.familiarity=Math.min(100,Math.max(Number(pair.familiarity)||0,value));
@@ -188,6 +189,95 @@
   };
   const ui=window.GameUI;
   const redSprite=()=>({isFemale:true,skin:'#fde4d2',hair:'#261a17',bunHair:true,top:'#c82829',inner:'#fff7ee',bottom:'#2b2329'});
+  const UNSPOKEN_SECRET_PRESETS=[
+    '爱上外国人',
+    '偏好与黑人交流',
+    '喜欢有钱人',
+    '喜欢多人匿名交流',
+    '喜欢韩国人',
+    '喜爱特殊夫妻恩爱',
+    '偏好欧美外籍人士',
+    '喜欢年下 / 姐弟恋',
+    '偏爱年上成熟伴侣',
+    '喜欢偷偷保持多段暧昧',
+    '偏好熟人圈内的隐秘关系',
+    '容易被强势支配型吸引',
+    '向往匿名无负担的短暂邂逅',
+    '更看重外表与身材胜过性格',
+    '私下喜欢扮演不同身份约会',
+    '对已婚或有伴侣的人更有兴趣',
+    '喜欢在陌生城市彻底放飞自我'
+  ];
+  const getUnspokenSecretEntries=(id=actor()?.id)=>id?(E().getUnspokenSecretEntries?.(id)||[]):[];
+  const getUnspokenSecrets=(id=actor()?.id)=>getUnspokenSecretEntries(id).map(x=>x.text);
+  function addUnspokenSecret(id,raw,effect='auto'){
+    const a=actor();if(!a||a.id!==id)return {ok:false,msg:'仅本人可编辑私有属性。'};
+    return E().addUnspokenSecret(id,raw,effect);
+  }
+  function removeUnspokenSecret(id,raw){
+    const a=actor();if(!a||a.id!==id)return {ok:false,msg:'仅本人可编辑私有属性。'};
+    return E().removeUnspokenSecret(id,raw);
+  }
+  function openUnspokenSecrets(ui,opts={}){
+    const a=actor();if(!a)return;
+    const esc=ui.escapeAttr,entries=getUnspokenSecretEntries(a.id),set=new Set(entries.map(x=>x.text));
+    const catalog=E().getUnspokenSecretEffectCatalog?.()||[];
+    const returnToProfile=Boolean(opts.returnToProfile);
+    const renderAgain=(feedback='')=>openUnspokenSecrets(ui,{...opts,feedback});
+    ui.openModal(`<div class="n2-sheet-head"><h2 class="section-heading">🔒 不能说的秘密 · ${esc(a.name)}</h2>
+        <span class="n2-secret-lock">仅本人与红娘可见</span></div>
+      <p class="item-desc">每条秘密都会绑定真实效果并全局同步（红娘模式可查看，个人模式仅自己可见）。自定义输入会自动按关键词匹配效果，也可手动指定生效方向，读档后永久保留。</p>
+      <div class="n2-secret-box">
+        <div class="n2-secret-box-head"><strong>已收藏的私有属性（${entries.length}）</strong><small>悬停查看详细加成 · 点击 × 移除</small></div>
+        ${entries.length?`<div class="n2-secret-chips">${entries.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}">${esc(entry.text)}<em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span>`).join('')}</div>`:
+          '<p class="item-desc n2-secret-empty">还没有添加任何不能说的秘密，点下方标签一键加入或自己写一条。</p>'}
+      </div>
+      <div class="n2-secret-section">
+        <h3>快速点选添加（每项均有独立效果）</h3>
+        <div class="n2-secret-presets">${UNSPOKEN_SECRET_PRESETS.map((item,i)=>{const eff=E().normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${esc(eff?.desc||'')}">${set.has(item)?'✓ ':'+ '}${esc(item)}</button>`;}).join('')}</div>
+      </div>
+      <form id="n2SecretCustomForm" class="n2-secret-section">
+        <label class="n2-label" for="n2SecretCustomInput">自定义私有属性（最多 30 字）
+          <div class="n2-secret-input-row">
+            <input type="text" id="n2SecretCustomInput" maxlength="30" placeholder="例如：迷恋韩国欧巴、偏爱已婚富豪、喜欢雨夜约会…" autocomplete="off">
+            <button type="submit" class="btn-primary">添加</button>
+          </div>
+        </label>
+        <label class="n2-label" for="n2SecretEffectSelect">生效效果方向（持久保存）
+          <select id="n2SecretEffectSelect" class="n2-secret-select">
+            <option value="auto">自动按关键词识别（未命中则启用通用私密加成）</option>
+            ${catalog.map(ef=>`<option value="${esc(ef.id)}">${esc(ef.label)} · ${esc(ef.desc)}</option>`).join('')}
+          </select>
+        </label>
+      </form>
+      ${opts.feedback?`<p class="n2-feedback" role="status">${esc(opts.feedback)}</p>`:''}
+      <div class="county-choices" style="margin-top:12px;">
+        ${returnToProfile?'<button type="button" class="btn-subtle" id="n2SecretBackProfile">返回我的档案</button>':''}
+        <button type="button" class="btn-subtle" id="n2SecretClose">关闭</button>
+      </div>`);
+    document.querySelectorAll('[data-secret-del]').forEach(btn=>btn.addEventListener('click',()=>{
+      const entry=entries[Number(btn.dataset.secretDel)];
+      if(!entry)return;
+      const res=removeUnspokenSecret(a.id,entry.text);
+      ui.renderAll();renderAgain(res.msg);
+    }));
+    document.querySelectorAll('[data-secret-preset]').forEach(btn=>btn.addEventListener('click',()=>{
+      const item=UNSPOKEN_SECRET_PRESETS[Number(btn.dataset.secretPreset)];
+      if(!item)return;
+      const res=set.has(item)?removeUnspokenSecret(a.id,item):addUnspokenSecret(a.id,item,'auto');
+      ui.renderAll();renderAgain(res.msg);
+    }));
+    document.getElementById('n2SecretCustomForm')?.addEventListener('submit',ev=>{
+      ev.preventDefault();
+      const inp=document.getElementById('n2SecretCustomInput');
+      const eff=document.getElementById('n2SecretEffectSelect')?.value||'auto';
+      const res=addUnspokenSecret(a.id,inp?.value,eff);
+      if(res.ok){ui.renderAll();renderAgain(res.msg);}
+      else renderAgain(res.msg);
+    });
+    document.getElementById('n2SecretBackProfile')?.addEventListener('click',()=>openOwnProfile(ui,{keepUnspokenSecrets:true}));
+    document.getElementById('n2SecretClose')?.addEventListener('click',()=>ui.closeModal());
+  }
   function openOwnProfile(ui,opts={}){
     const a=actor();if(!a)return;
     const p=profile(a.id),esc=ui.escapeAttr, e=E(),cfg=window.GAME_CONFIG;
@@ -289,6 +379,12 @@
         <button type="button" class="btn-subtle" id="n2ProfilePrivateSave">保存私密档案</button>
         <p id="n2ProfilePrivateFeedback" class="item-desc" role="status"></p>
       </details>`:''}
+      ${(()=>{const sec=getUnspokenSecretEntries(a.id);return `<details id="n2ProfileUnspokenSecrets" class="profile-fold county-plan n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
+        <summary>🔒 不能说的秘密 · 仅自己可见（${sec.length}）</summary>
+        <p class="item-desc">每条均有独立效果并已同步到全局（红娘模式可查看，个人模式仅自己可见）。</p>
+        ${sec.length?`<div class="n2-secret-chips">${sec.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}">${esc(entry.text)}<em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-n2-profile-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">暂未添加私有属性。</p>'}
+        <div class="county-choices" style="margin-top:8px;"><button type="button" class="btn-subtle" id="n2ProfileOpenSecrets">+ 添加 / 管理秘密</button></div>
+      </details>`;})()}
       ${ui.renderProfilePersonalDetails(a)}
       <details class="profile-fold"><summary>履历与当前关系</summary>
        <h3>职业轨迹</h3><ul>${history(a.occupationHistory,'job')}</ul>
@@ -375,6 +471,13 @@
       document.getElementById('n2ProfilePrivateFeedback').textContent=res?.msg||'已保存。';
       if(res?.ok)ui.renderAll();
     });
+    document.getElementById('n2ProfileOpenSecrets')?.addEventListener('click',()=>{if(actor()?.id===a.id)openUnspokenSecrets(ui,{returnToProfile:true});});
+    document.querySelectorAll('[data-n2-profile-secret-del]').forEach(btn=>btn.addEventListener('click',()=>{
+      const sec=getUnspokenSecrets(a.id),item=sec[Number(btn.dataset.n2ProfileSecretDel)];
+      if(!item)return;
+      const res=removeUnspokenSecret(a.id,item);
+      if(res.ok){ui.toast(res.msg,'jade');ui.renderAll();reopen({keepUnspokenSecrets:true});}
+    }));
     document.getElementById('n2ProfileGoShop').onclick=()=>{if(actor()?.id===a.id)window.N2Street.shop(ui);};
     document.getElementById('n2ProfileGoGrowth').onclick=()=>{if(actor()?.id===a.id)window.N2Growth.open(ui);};
     document.getElementById('n2ProfileGoSalon').onclick=()=>{if(actor()?.id===a.id)window.N2Street.salon?.(ui);};
@@ -731,6 +834,7 @@
         <button class="btn-subtle" id="n2GossipNotebookButton" type="button"><strong>街坊传闻</strong><small>本人听过的线索与八卦</small></button>
         <button class="btn-subtle" id="n2PersonalSettings" type="button"><strong>个人设置</strong><small>钱包、意愿与成人剧情</small></button>
         <button class="btn-subtle" id="n2OwnProfileBtn" type="button"><strong>我的档案</strong><small>查看属性、履历与关系</small></button>
+        <button class="btn-subtle n2-secret-shortcut" id="n2UnspokenSecretsBtn" type="button"><strong>🔒 不能说的秘密</strong><small>${(()=>{const n=getUnspokenSecrets(a.id).length;return n?`已藏 ${n} 条 · 全局同步`:'点开添加私有属性 · 全局同步';})()}</small></button>
         <button class="btn-subtle" data-n2-section="neighbors" type="button"><strong>友邻与台账</strong><small>${adultOn?'友邻·伴侣·匿名·第三者':'点击开启成人关系玩法'}</small></button>
         <button class="btn-subtle" id="n2OpenSandboxBtn" type="button"><strong>沙盒与存档</strong><small>${inSandbox?'测试沙盒中 · 工具箱':'进入独立沙盒测试'}</small></button>
       </div></section>`;
@@ -938,6 +1042,7 @@
     el.querySelector('#n2GossipNotebookButton')?.addEventListener('click',()=>window.N2Gossip.notebook(ui));
     el.querySelector('#n2PersonalSettings')?.addEventListener('click',()=>settings(ui));
     el.querySelector('#n2OwnProfileBtn')?.addEventListener('click',()=>openOwnProfile(ui));
+    el.querySelector('#n2UnspokenSecretsBtn')?.addEventListener('click',()=>openUnspokenSecrets(ui));
     el.querySelector('#n2OpenSandboxBtn')?.addEventListener('click',()=>ui.openSandboxModal());
   }
   const originalProfile=ui.openCharacterProfileModal,originalEncounter=ui.openEncounter,originalActive=ui.renderActiveTab,
@@ -990,7 +1095,7 @@
     return {id:'n2-matchmaker',name:'红娘',gender:'F',age:29,job:'婚介所老板',look:{skin:'#fde4d2',templateId:'f_career_thirty'},
       portraitStyling:{color:'vermilion',accessory:'camellia_brooch'}};
   }
-  window.N2={actor,profile,people,playable,lookup,contact,openOwnProfile,openPeerProfile,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={actor,profile,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

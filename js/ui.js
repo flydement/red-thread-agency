@@ -4486,6 +4486,7 @@
       if (ch.preferNoEx) tags.push('介意有前任');
       if(window.GameEngine.favorsInternationalMarriage(ch))tags.push('🌍 最爱跨国婚姻');
       else if (ch.preferIntl) tags.push('🌍 偏好跨国恋');
+      if(window.GameEngine.lovesForeigners?.(ch))tags.push('💘 爱上外国人');
       if (ch.isOverseasEdu) tags.push(`🎓 海归留学（${ch.overseasEduRegion || '海外'}）`);
       if (ch.orientation === 'same_sex'||ch.orientation==='bisexual') tags.push(window.RelationshipOrientation.labels[ch.orientation]+'取向');
       if(window.HouseholdRelations.adults(window.GameEngine)&&window.HouseholdRelations.secretHistory(ch).some(x=>x.source==='neighbor'&&x.kind==='unfaithful'))tags.push('背叛者');
@@ -4577,6 +4578,11 @@
         </div>
 
         ${opts.fromAnonymous?askAnonymousHtml:''}
+        ${(()=>{const entries=window.GameEngine.getUnspokenSecretEntries?.(ch)||[];return `<details id="profileUnspokenSecrets" class="profile-fold n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
+          <summary>🔒 不能说的秘密 · 全局私有属性（${entries.length}）</summary>
+          <p class="item-desc">与个人模式全局同步；红娘模式可查看全部秘密及生效方向，个人模式下仅本人可见（其他街坊不可见）。</p>
+          ${entries.length?`<div class="n2-secret-chips">${entries.map(entry=>`<span class="n2-secret-chip" title="${this.escapeAttr(entry.desc)}">${this.escapeAttr(entry.text)}<em class="n2-secret-eff">${this.escapeAttr(entry.label)}</em></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">该人物暂未记录不能说的秘密。</p>'}
+        </details>`;})()}
         ${showPrivateHistory&&(pressureEligible||disclosureOptions.partner||disclosureOptions.received.length)?`<details id="profileDisclosure" class="profile-fold" ${opts.keepDisclosure?'open':''}>
           <summary>伴侣往来 · 本人介意程度与坦白</summary>
           <label for="profileConcernSelect">以 ${this.escapeAttr(ch.name)} 的身份设置本人反应</label>
