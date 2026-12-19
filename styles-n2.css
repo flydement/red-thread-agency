@@ -20,3 +20,52 @@
 .n2-storefront:nth-child(4) { background:#d9e1ce; }
 .n2-storefront > span { font-size:1.6rem; color:#983431; line-height:1.25; }
 .n2-storefront > * { display:block; overflow-wrap:anywhere; }
+
+/* Only the personal-mode commercial street uses this modal theme. */
+.modal-sheet.n2-street-modal {padding:0; max-height:88dvh; overscroll-behavior:contain;}
+#n2StreetPanel {min-width:0; overflow-wrap:anywhere;}
+.n2-street-head {position:sticky; top:0; z-index:2; padding:.65rem .85rem; background:var(--surface-paper);
+  border-bottom:1px solid var(--border-ink,#d2bdaa);}
+.n2-street-top {display:flex; align-items:center; justify-content:space-between; gap:.5rem;}
+.n2-street-top {min-width:0;}
+.n2-street-top h2 {margin:0; min-width:0; font-size:clamp(1rem,5vw,1.32rem);}
+.n2-street-top [data-n2-street=back] {min-height:44px; flex:none; padding-inline:.5rem;}
+.n2-street-wallet {display:flex; align-items:baseline; flex-wrap:wrap; gap:.2rem .55rem; margin:.24rem 0 0; font-size:.8rem;}
+.n2-street-wallet strong {color:#873c2d;font-size:1rem;font-variant-numeric:tabular-nums;}
+.n2-street-wallet small {color:var(--text-muted,#62706a);}
+.n2-street-body {display:grid; gap:.5rem; min-width:0; padding:.72rem .86rem .9rem;}
+.n2-street-body > p {margin:0;}
+.n2-street-body .n2-storefronts {padding:0; gap:.45rem;}
+.n2-street-body .n2-storefront {gap:.15rem; min-height:101px; padding:.45rem; font:inherit; text-align:start;}
+.n2-street-body .n2-storefront:focus-visible {outline:2px solid #513325; outline-offset:2px;}
+.n2-street-body .n2-storefront > span {font-size:1.28rem;}
+.n2-street-body .n2-storefront > i {font-size:.71rem;font-style:normal;color:#633e31;}
+.n2-street-body .n2-storefront > small {line-height:1.25;font-size:.72rem;}
+.n2-street-actions {display:flex;flex-wrap:wrap;gap:.4rem;}
+.n2-street-actions button,.n2-street-item button {min-height:44px;white-space:normal;}
+.n2-street-item {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:center;
+  padding:.48rem .63rem;border:1px solid var(--border-ink,#d2bdaa);border-radius:8px;background:var(--surface-tint);}
+.n2-street-item-copy {min-width:0;}
+.n2-street-item-copy p {margin:.2rem 0 0;}
+.n2-street-item-price {display:grid;justify-items:end;gap:.15rem;font-variant-numeric:tabular-nums;}
+.n2-street-item-price strong {color:#873c2d;}
+.n2-street-note {margin:.55rem .86rem 0;padding:.45rem .6rem;border-radius:6px;background:#e5efdf;color:#234d32;}
+.n2-street-body .n2-street-note {margin:0;}
+.n2-street-note-warn {background:#f6e1d2;color:#80372c;}
+.n2-cost-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin:0;}
+.n2-cost-summary > div {padding:.4rem .5rem;border-radius:7px;background:var(--surface-tint);min-width:0;}
+.n2-cost-summary dd {margin:0;font-weight:700;font-variant-numeric:tabular-nums;}
+.n2-cost-summary dt {font-size:.75rem;}
+.n2-street-picker {display:grid;gap:.35rem;min-width:0;}
+.n2-street-picker .relationship-peer,.n2-street-picker input,.n2-street-picker select {min-width:0;width:100%;}
+.n2-street-picker input,.n2-street-picker select {min-height:44px;font:inherit;font-size:16px;}
+.n2-street-picker p {margin:0;}
+.n2-consent,.n2-risk-options {min-width:0;margin:0;padding:.4rem .56rem;border:1px solid var(--border-ink,#d2bdaa);border-radius:8px;}
+.n2-consent legend,.n2-risk-options summary {font-weight:700;}
+.n2-risk-options summary {align-content:center;min-height:44px;cursor:pointer;}
+.n2-consent .county-opt,.n2-risk-options .county-opt {min-height:44px;}
+@media(max-width:390px){
+  .n2-street-head,.n2-street-body {padding-inline:.59rem;}
+  .n2-street-note {margin-inline:.59rem;}
+  .n2-street-body .n2-storefront {min-height:94px;}
+}

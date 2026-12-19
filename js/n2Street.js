@@ -1,227 +1,257 @@
 'use strict';
-// N2 business street is a personal-mode view. It never charges the agency.
+// The commercial street is personal. Agency money is never used here.
 (function(){
-  const uiApi=()=>window.N2;
+  const api=()=>window.N2;
   const terms={
     temporary:{id:'temporary',label:'购买避孕药',price:45,info:'游戏内获得 7 天防护，可重复续期。'},
-    permanent:{id:'permanent',label:'绝育（游戏设定）',price:250,info:'在当前游戏内长期有效，可在诊所取消。'},
-    restore:{id:'restore',label:'恢复绝育（游戏设定）',price:60,info:'只更改游戏内长期设定，不会清除已记录剧情。'},
+    permanent:{id:'permanent',label:'绝育（游戏设定）',price:250,info:'在当前游戏内长期有效，可在诊所恢复。'},
+    restore:{id:'restore',label:'恢复绝育（游戏设定）',price:60,info:'恢复生育剧情资格，不会清除已记录剧情。'},
     grooming:{id:'grooming',label:'购置护理用品',price:65,info:'性感值 +5。'},
     fashion:{id:'fashion',label:'选购搭配',price:85,info:'个人魅力 +5。'},
     hotel:{id:'hotel',label:'办理入住',price:120}
   };
   const cash=n=>'¥'+Math.max(0,Number(n)||0).toLocaleString('zh-CN');
   const safe=(ui,v)=>ui.escapeAttr(String(v??''));
-  const currentDay=()=>window.GameEngine?.state?.day??0;
+  const day=()=>window.GameEngine?.state?.day??0;
   const adult=p=>p?.id&&Number.isFinite(p.age)&&p.age>=18;
-  const profile=(person)=>uiApi().profile(person.id)||{};
-  function finance(ui,actor){
-    const p=profile(actor);
-    return '<p class="item-desc">个人余额 <strong>'+cash(p.balance)+'</strong> · 商业街费用不从事务所扣除。</p>';
-  }
-  function openPanel(ui,title,body,bind){
-    ui.openModal('<section class="relationship-desk" id="n2StreetPanel" aria-labelledby="n2StreetTitle">'+
-      '<h2 class="section-heading" id="n2StreetTitle" tabindex="-1">'+safe(ui,title)+'</h2>'+body+'</section>');
-    const root=document.getElementById('n2StreetPanel');
-    bind(root);
-    root.querySelector('#n2StreetTitle')?.focus({preventScroll:true});
-    return root;
+  const profile=person=>api().profile(person.id)||{};
+  const sameActor=person=>Boolean(api()?.actor()?.id===person?.id);
+  const viewMemo=new WeakMap();
+  function draft(actor){
+    const state=window.GameEngine.state;
+    let group=viewMemo.get(state);if(!group){group=new Map();viewMemo.set(state,group);}
+    if(!group.has(actor.id))group.set(actor.id,{hotelQuery:'',hotelGuest:'',jobQuery:'',job:''});
+    return group.get(actor.id);
   }
   const button=(id,label,primary=false)=>'<button type="button" data-n2-street="'+id+'" class="'+
     (primary?'btn-primary':'btn-subtle')+'">'+label+'</button>';
-  function listen(root,id,accept){
-    root.querySelector('[data-n2-street="'+id+'"]')?.addEventListener('click',accept);
+  const actions=contents=>'<div class="relationship-actions n2-street-actions">'+contents+'</div>';
+  const btnSelector=id=>'[data-n2-street="'+id+'"]';
+  function listen(root,id,accept){root.querySelector(btnSelector(id))?.addEventListener('click',accept);}
+  function hint(ui,notice){
+    return notice?.msg?'<p class="n2-street-note'+(notice.ok?'':' n2-street-note-warn')+'" id="n2StreetFeedback" role="status">'+safe(ui,notice.msg)+'</p>':'';
   }
-  function back(root,ui){
-    listen(root,'back',()=>open(ui));
+  function protection(p){
+    const remaining=Math.max(0,(Number(p.contraceptionUntil)||0)-day());
+    return p.sterile?'长期防护已开启':remaining?'暂时防护 · 余 '+remaining+' 天':'未开启防护';
   }
-  function feedback(ui,text,ok=true){
-    ui.toast?.(text,ok?'jade':'warn');
+  function canPay(actor,price){return Number(profile(actor).balance)>=price;}
+  function checkout(ui,actor,price){
+    const balance=Number(profile(actor).balance)||0;
+    return '<dl class="n2-cost-summary"><div><dt>本次应付</dt><dd>'+cash(price)+'</dd></div>'+
+      '<div><dt>'+(balance>=price?'支付后余额':'尚差')+'</dt><dd>'+cash(balance>=price?balance-price:price-balance)+'</dd></div></dl>';
   }
-  function sameActor(actor){
-    return Boolean(actor?.id&&uiApi()?.actor()?.id===actor.id);
+  let releaseLabel=null;
+  function openPanel(ui,title,actor,body,bind,{backTo,notice,focus}={}){
+    releaseLabel?.();
+    ui.openModal('<section class="relationship-desk" id="n2StreetPanel" aria-labelledby="n2StreetTitle">'+
+      '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="n2StreetTitle" tabindex="-1">'+safe(ui,title)+'</h2>'+
+      (backTo?button('back','返回商业街'):'')+'</div>'+
+      '<p class="n2-street-wallet"><span>个人余额</span><strong id="n2StreetBalance">'+cash(profile(actor).balance)+'</strong>'+
+      '<small>不扣事务所资金</small></p></header>'+hint(ui,notice)+'<div class="n2-street-body">'+body+'</div></section>','n2-street-modal');
+    const root=document.getElementById('n2StreetPanel');
+    const sheet=document.getElementById('modalSheet'),overlay=document.getElementById('modalOverlay');
+    if(!root)return;
+    if(sheet&&overlay){
+      sheet.scrollTop=0;
+      const old=overlay.getAttribute('aria-labelledby');
+      overlay.setAttribute('aria-labelledby','n2StreetTitle');
+      const stop=()=>{
+        observer.disconnect();
+        if(overlay.getAttribute('aria-labelledby')==='n2StreetTitle'){
+          if(old===null)overlay.removeAttribute('aria-labelledby');else overlay.setAttribute('aria-labelledby',old);
+        }
+        if(releaseLabel===stop)releaseLabel=null;
+      };
+      const observer=new MutationObserver(()=>{if(!sheet.contains(root)||overlay.classList.contains('is-hidden'))stop();});
+      observer.observe(overlay,{attributes:true,attributeFilter:['class']});
+      observer.observe(sheet,{childList:true});
+      releaseLabel=stop;
+    }
+    if(backTo)listen(root,'back',backTo);
+    bind(root);
+    (focus&&root.querySelector(focus)||root.querySelector('#n2StreetTitle'))?.focus({preventScroll:true});
   }
-  function open(ui){
-    const actor=uiApi()?.actor();
-    if(!actor){feedback(ui,'请先进入个人模式。',false);return;}
-    openPanel(ui,'临江县商业街',finance(ui,actor)+
-      '<p class="item-desc">逛诊所、商店、旅馆和劳务市场。办理业务前可先查看游戏效果。</p>'+
+  function open(ui,focus=''){
+    const actor=api()?.actor();
+    if(!actor){ui.toast?.('请先进入个人模式。','warn');return;}
+    const p=profile(actor);
+    const stores=[
+      ['clinic','华佗诊所','生育保护',protection(p),'✚'],
+      ['shop','华润商场','个人装扮','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0),'✦'],
+      ['hotel','宜家酒店','同行与休息','房费 '+cash(terms.hotel.price)+' · 双方确认','▣'],
+      ['careers','劳务市场','职业选择','当前：'+(actor.job||'未登记'),'⚒']
+    ];
+    openPanel(ui,'临江县商业街',actor,
       '<div class="n2-storefronts" aria-label="商业街店铺">'+
-        [['clinic','华佗诊所','避孕与生育保护','✚'],['shop','华润商场','购置魅力与性感道具','✦'],
-          ['hotel','宜家酒店','和已认识的人休息','▣'],['careers','劳务市场','查看岗位与自主换职','⚒']]
-          .map(([id,name,description,sign])=>'<button type="button" class="n2-storefront" data-n2-street="'+id+'"><span aria-hidden="true">'+sign+'</span><strong>'+name+'</strong><small>'+description+'</small></button>').join('')+'</div>'+
-      '<p class="item-desc">这些选项只影响游戏存档。</p><div class="relationship-actions">'+button('close','返回个人模式')+'</div>',root=>{
+      stores.map(([id,name,category,info,sign])=>
+        '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><span aria-hidden="true">'+sign+
+        '</span><i>'+safe(ui,category)+'</i><strong>'+safe(ui,name)+'</strong><small>'+safe(ui,info)+'</small></button>').join('')+'</div>'+
+      actions(button('close','返回个人模式')),root=>{
         listen(root,'clinic',()=>clinic(ui));
         listen(root,'shop',()=>shop(ui));
         listen(root,'hotel',()=>hotel(ui));
         listen(root,'careers',()=>careers(ui));
         listen(root,'close',()=>ui.closeModal());
-      });
+      },{focus:focus?btnSelector(focus):''});
   }
-  function item(ui,row,off=false,why=''){
-    return '<div class="dating-card"><strong>'+safe(ui,row.label)+' · '+cash(row.price)+'</strong>'+
-      '<p class="item-desc">'+safe(ui,why||row.info)+'</p>'+
-      '<button type="button" class="btn-subtle" data-n2-street="'+row.id+'"'+(off?' disabled':'')+'>选择</button></div>';
+  function item(ui,actor,row,why=''){
+    const unavailable=why||(!canPay(actor,row.price)?'余额不足，尚差 '+cash(row.price-(Number(profile(actor).balance)||0))+'。':'');
+    return '<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+safe(ui,row.label)+'</strong>'+
+      '<p class="item-desc">'+safe(ui,row.info)+'</p>'+(unavailable?'<p class="item-desc">'+safe(ui,unavailable)+'</p>':'')+'</div>'+
+      '<div class="n2-street-item-price"><strong>'+cash(row.price)+'</strong>'+
+      '<button type="button" class="btn-subtle" data-n2-street="'+row.id+'"'+(unavailable?' disabled':'')+'>选择</button></div></article>';
   }
   function buy(ui,actor,row,apply,returnTo){
-    openPanel(ui,'确认：'+row.label,'<p class="item-desc">'+safe(ui,row.info)+'</p><p class="item-desc">将从'+
-      safe(ui,actor.name)+'的个人余额扣除 '+cash(row.price)+'。</p><div class="relationship-actions">'+
-      button('confirm','确认支付',true)+button('cancel','取消')+'</div>',root=>{
-        listen(root,'cancel',returnTo);
+    openPanel(ui,'确认：'+row.label,actor,'<p class="item-desc">'+safe(ui,row.info)+'</p>'+checkout(ui,actor,row.price)+
+      actions(button('cancel','取消')+button('confirm','确认支付',true)),root=>{
+        listen(root,'cancel',()=>returnTo(null,row.id));
         listen(root,'confirm',event=>{
-          const api=uiApi();
-          if(!sameActor(actor)){feedback(ui,'操作人物已变更。',false);open(ui);return;}
+          if(!sameActor(actor)){open(ui);return;}
           event.currentTarget.disabled=true;
-          if(!api.pay(row.price)){feedback(ui,'个人余额不足。',false);returnTo();return;}
-          apply(profile(actor));
-          api.save();
-          returnTo();
-          feedback(ui,row.label+'已完成。');
+          if(!api().pay(row.price)){returnTo({ok:false,msg:'个人余额不足，本次没有扣款。'},row.id);return;}
+          apply(profile(actor));api().save();
+          returnTo({ok:true,msg:row.label+'已完成，已支付 '+cash(row.price)+'。'},row.id);
         });
       });
   }
-  function clinic(ui){
-    const actor=uiApi()?.actor();
-    if(!actor){open(ui);return;}
-    const p=profile(actor),until=Number(p.contraceptionUntil)||0;
-    const state=p.sterile?'已登记长期不生育':until>currentDay()?'防护至第 '+until+' 天':'当前没有防护设定';
-    openPanel(ui,'商业街 · 华佗诊所',finance(ui,actor)+'<p class="county-plan">'+safe(ui,state)+'</p>'+
-      '<p class="item-desc">仅为游戏内生育设定，不代表医疗建议。</p>'+
-      item(ui,terms.temporary,!adult(actor)||p.sterile)+
-      item(ui,p.sterile?terms.restore:terms.permanent,!adult(actor))+
-      '<div class="relationship-actions">'+button('back','返回商业街')+'</div>',root=>{
-        back(root,ui);
+  function clinic(ui,notice,focus){
+    const actor=api()?.actor();if(!actor){open(ui);return;}
+    const p=profile(actor),ageReason=adult(actor)?'':'仅成年人物可办理。';
+    openPanel(ui,'华佗诊所',actor,
+      '<p class="county-plan">'+safe(ui,protection(p))+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
+      item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason),root=>{
         if(!adult(actor))return;
+        const again=(message,id)=>clinic(ui,message,id);
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
-          q.contraceptionUntil=Math.max(currentDay(),Number(q.contraceptionUntil)||0)+7;
-        },()=>clinic(ui)));
-        listen(root,'permanent',()=>buy(ui,actor,terms.permanent,q=>{q.sterile=true;},()=>clinic(ui)));
-        listen(root,'restore',()=>buy(ui,actor,terms.restore,q=>{q.sterile=false;},()=>clinic(ui)));
-      });
+          q.contraceptionUntil=Math.max(day(),Number(q.contraceptionUntil)||0)+7;
+        },again));
+        listen(root,'permanent',()=>buy(ui,actor,terms.permanent,q=>{q.sterile=true;},again));
+        listen(root,'restore',()=>buy(ui,actor,terms.restore,q=>{q.sterile=false;},again));
+      },{backTo:()=>open(ui,'clinic'),notice,focus:focus?btnSelector(focus):''});
   }
-  function shop(ui){
-    const actor=uiApi()?.actor();
-    if(!actor){open(ui);return;}
+  function shop(ui,notice,focus){
+    const actor=api()?.actor();if(!actor){open(ui);return;}
     const p=profile(actor),atMax=v=>(Number(v)||0)>=100;
-    openPanel(ui,'商业街 · 华润商场',finance(ui,actor)+
-      '<p class="item-desc">魅力 '+(Number(p.charm)||0)+'/100 · 性感值 '+(Number(p.appeal)||0)+'/100</p>'+
-      item(ui,terms.grooming,atMax(p.appeal),atMax(p.appeal)?'性感值已达上限。':'')+
-      item(ui,terms.fashion,atMax(p.charm),atMax(p.charm)?'魅力已达上限。':'')+
-      '<div class="relationship-actions">'+button('back','返回商业街')+'</div>',root=>{
-        back(root,ui);
-        listen(root,'grooming',()=>buy(ui,actor,terms.grooming,q=>{
-          q.appeal=Math.min(100,(Number(q.appeal)||0)+5);
-        },()=>shop(ui)));
-        listen(root,'fashion',()=>buy(ui,actor,terms.fashion,q=>{
-          q.charm=Math.min(100,(Number(q.charm)||0)+5);
-        },()=>shop(ui)));
-      });
+    openPanel(ui,'华润商场',actor,
+      '<p class="county-plan">魅力 '+(Number(p.charm)||0)+'/100 · 性感值 '+(Number(p.appeal)||0)+'/100</p>'+
+      item(ui,actor,terms.grooming,atMax(p.appeal)?'性感值已达上限。':'')+
+      item(ui,actor,terms.fashion,atMax(p.charm)?'魅力已达上限。':''),root=>{
+        const again=(message,id)=>shop(ui,message,id);
+        listen(root,'grooming',()=>buy(ui,actor,terms.grooming,q=>{q.appeal=Math.min(100,(Number(q.appeal)||0)+5);},again));
+        listen(root,'fashion',()=>buy(ui,actor,terms.fashion,q=>{q.charm=Math.min(100,(Number(q.charm)||0)+5);},again));
+      },{backTo:()=>open(ui,'shop'),notice,focus:focus?btnSelector(focus):''});
   }
-  function careers(ui){
-    const api=uiApi(),actor=api?.actor();
-    if(!actor){open(ui);return;}
-    const jobs=[...new Set(api.careers?.()||[])].filter(job=>typeof job==='string'&&job&&job!==actor.job);
-    openPanel(ui,'商业街 · 劳务市场',finance(ui,actor)+
-      '<p class="item-desc">当前职业：<strong>'+safe(ui,actor.job||'未登记')+'</strong>。可浏览符合人物条件的职业，原有的年龄、身份等职业限制仍适用。</p>'+
-      (jobs.length?'<label class="relationship-peer" for="n2CareerQuery">搜索职业<input id="n2CareerQuery" type="search" placeholder="输入职业名称"></label>'+
-        '<label class="relationship-peer" for="n2CareerJob">想更换的职业<select id="n2CareerJob"></select></label>'+
-        '<div class="relationship-actions">'+button('apply','确认换工作',true)+'</div>':
-        '<p class="county-plan">当前暂无其他可选职业。</p>')+
-      '<div class="relationship-actions">'+button('back','返回商业街')+'</div>',root=>{
-        back(root,ui);
-        const query=root.querySelector('#n2CareerQuery'),select=root.querySelector('#n2CareerJob'),apply=root.querySelector('[data-n2-street=apply]');
-        if(!query||!select||!apply)return;
-        const paint=()=>{
-          const term=query.value.trim().toLocaleLowerCase(),old=select.value;
-          const matches=term?jobs.filter(j=>j.toLocaleLowerCase().includes(term)):jobs;
-          select.innerHTML='<option value="">'+(matches.length?'请选择':'未找到符合条件的职业')+'</option>'+
-            matches.map(job=>'<option value="'+safe(ui,job)+'">'+safe(ui,job)+'</option>').join('');
-          if(matches.includes(old))select.value=old;
-          apply.disabled=!select.value;
-        };
-        query.addEventListener('input',paint);
-        select.addEventListener('change',()=>{apply.disabled=!select.value;});
-        paint();
-        listen(root,'apply',()=>{
-          const job=select.value;
-          if(!sameActor(actor)||!jobs.includes(job)){careers(ui);return;}
-          openPanel(ui,'确认更换职业','<p class="item-desc">将'+safe(ui,actor.name)+'的职业从「'+safe(ui,actor.job||'未登记')+'」改为「'+safe(ui,job)+'」。</p>'+
-            '<div class="relationship-actions">'+button('confirm','确认更换',true)+button('cancel','取消')+'</div>',dialog=>{
-              listen(dialog,'cancel',()=>careers(ui));
-              listen(dialog,'confirm',event=>{
-                event.currentTarget.disabled=true;
-                const result=sameActor(actor)?api.setCareer?.(job):null;
-                careers(ui);
-                feedback(ui,result?.msg||'无法更换，请检查当前人物及职业条件。',Boolean(result?.ok));
+  function picker(ui,id,queryId,queryTitle,title,query){
+    return '<div class="n2-street-picker"><label class="relationship-peer" for="'+queryId+'">'+queryTitle+
+      '<input id="'+queryId+'" type="search" maxlength="40" value="'+safe(ui,query)+'"></label>'+
+      '<label class="relationship-peer" for="'+id+'">'+title+'<select id="'+id+'"></select></label>'+
+      '<p class="item-desc" id="'+id+'Matches" role="status"></p></div>';
+  }
+  function bindPicker(ui,root,{items,queryId,selectId,action,value,text,draftState,queryKey,selectionKey,onPick}){
+    const query=root.querySelector('#'+queryId),select=root.querySelector('#'+selectId),submit=root.querySelector(btnSelector(action));
+    if(!query||!select||!submit)return;
+    const paint=()=>{
+      draftState[queryKey]=query.value;
+      const needle=query.value.trim().toLocaleLowerCase(),matches=needle?
+        items.filter(entry=>text(entry).toLocaleLowerCase().includes(needle)):items;
+      select.replaceChildren(new Option(matches.length?'请选择':'没有符合条件的选项',''),
+        ...matches.map(entry=>new Option(text(entry),value(entry))));
+      if(matches.some(entry=>value(entry)===draftState[selectionKey]))select.value=draftState[selectionKey];
+      else draftState[selectionKey]='';
+      select.disabled=!matches.length;
+      root.querySelector('#'+selectId+'Matches').textContent=matches.length+' / '+items.length+' 项';
+      submit.disabled=!select.value;
+    };
+    query.addEventListener('input',paint);
+    select.addEventListener('change',()=>{draftState[selectionKey]=select.value;submit.disabled=!select.value;});
+    paint();
+    listen(root,action,()=>{
+      const chosen=items.find(entry=>value(entry)===select.value);
+      if(chosen)onPick(chosen);
+    });
+  }
+  function careers(ui,notice,focus){
+    const actor=api()?.actor();if(!actor){open(ui);return;}
+    const D=draft(actor),jobs=[...new Set(api().careers?.()||[])].filter(job=>typeof job==='string'&&job&&job!==actor.job);
+    openPanel(ui,'劳务市场',actor,'<p class="county-plan">当前职业：<strong>'+safe(ui,actor.job||'未登记')+'</strong></p>'+
+      '<p class="item-desc">只显示符合当前人物条件的职业；原有职业限制不变。</p>'+
+      (jobs.length?picker(ui,'n2CareerJob','n2CareerQuery','搜索职业','想更换的职业',D.jobQuery)+
+        actions(button('apply','确认换工作',true)):'<p class="county-plan">当前暂无其他可选职业。</p>'),root=>{
+        bindPicker(ui,root,{items:jobs,queryId:'n2CareerQuery',selectId:'n2CareerJob',action:'apply',
+          value:job=>job,text:job=>job,draftState:D,queryKey:'jobQuery',selectionKey:'job',onPick:job=>{
+            if(!sameActor(actor)){open(ui);return;}
+            openPanel(ui,'确认更换职业',actor,'<p class="item-desc">将'+safe(ui,actor.name)+'的职业从「'+
+              safe(ui,actor.job||'未登记')+'」改为「'+safe(ui,job)+'」。</p>'+
+              actions(button('cancel','取消')+button('confirm','确认更换',true)),dialog=>{
+                listen(dialog,'cancel',()=>careers(ui,null,'#n2CareerJob'));
+                listen(dialog,'confirm',event=>{
+                  event.currentTarget.disabled=true;
+                  const out=sameActor(actor)?api().setCareer?.(job):null;
+                  if(out?.ok){D.job='';D.jobQuery='';}
+                  careers(ui,{ok:Boolean(out?.ok),msg:out?.msg||'无法更换，请检查当前人物及职业条件。'});
+                });
               });
-            });
-        });
-      });
+          }});
+      },{backTo:()=>open(ui,'careers'),notice,focus});
   }
-  function eligibleHotel(a,b,api){
-    const eng=window.GameEngine;
-    return Boolean(adult(a)&&adult(b)&&a.id!==b.id&&api.known(b.id)&&
-      !window.FamilyLife?.related?.(eng,a.id,b.id)&&[a,b].every(p=>
+  function eligibleHotel(a,b,model){
+    return Boolean(adult(a)&&adult(b)&&a.id!==b.id&&model.known(b.id)&&
+      !window.FamilyLife?.related?.(window.GameEngine,a.id,b.id)&&[a,b].every(p=>
         p.privateCompanionIntimacyPreference!==false&&p.n2HotelPreference!==false&&!p.countyHouseholdPressure));
   }
-  function hotel(ui){
-    const api=uiApi(),actor=api?.actor();
-    if(!actor){open(ui);return;}
-    const people=(api.people()||[]).filter(p=>eligibleHotel(actor,p,api));
-    openPanel(ui,'商业街 · 宜家酒店',finance(ui,actor)+
-      '<p class="item-desc">房费 '+cash(terms.hotel.price)+'。只可邀请已认识的成年人，双方分别确认后才会扣费并进入剧情淡出。</p>'+
-      (!adult(actor)?'<p class="county-plan">旅馆互动仅对年满 18 岁的人物开放。</p>':!people.length?
+  function hotel(ui,notice,focus){
+    const model=api(),actor=model?.actor();if(!actor){open(ui);return;}
+    const D=draft(actor),people=(model.people()||[]).filter(p=>eligibleHotel(actor,p,model));
+    openPanel(ui,'宜家酒店',actor,
+      '<p class="item-desc">房费 '+cash(terms.hotel.price)+'。只可邀请已认识的成年人；双方分别确认后才会扣费。</p>'+
+      (!adult(actor)?'<p class="county-plan">旅馆互动仅向成年人开放。</p>':!people.length?
         '<p class="county-plan">暂无符合条件的已认识成年人。</p>':
-        '<label class="relationship-peer" for="n2HotelGuest">入住对象<select id="n2HotelGuest"><option value="">请选择</option>'+
-        people.map(p=>'<option value="'+safe(ui,p.id)+'">'+safe(ui,p.name)+' · '+p.age+' 岁</option>').join('')+'</select></label>'+
-        '<div class="relationship-actions">'+button('continue','查看双方确认',true)+'</div>')+
-      '<div class="relationship-actions">'+button('back','返回商业街')+'</div>',root=>{
-        back(root,ui);
-        const guest=root.querySelector('#n2HotelGuest'),next=root.querySelector('[data-n2-street=continue]');
-        if(!guest||!next)return;
-        next.disabled=true;
-        guest.addEventListener('change',()=>{next.disabled=!guest.value;});
-        listen(root,'continue',()=>{
-          const other=people.find(p=>p.id===guest.value);
-          if(!sameActor(actor)||!eligibleHotel(actor,other,api)){hotel(ui);return;}
-          hotelConsent(ui,actor,other);
-        });
-      });
+        picker(ui,'n2HotelGuest','n2HotelQuery','搜索同行人','入住对象',D.hotelQuery)+
+        actions(button('continue','查看双方确认',true))),root=>{
+        bindPicker(ui,root,{items:people,queryId:'n2HotelQuery',selectId:'n2HotelGuest',action:'continue',
+          value:p=>p.id,text:p=>p.name+' · '+p.age+' 岁',draftState:D,queryKey:'hotelQuery',selectionKey:'hotelGuest',
+          onPick:other=>{
+            if(!sameActor(actor)||!eligibleHotel(actor,other,model)){hotel(ui);return;}
+            hotelConsent(ui,actor,other);
+          }});
+      },{backTo:()=>open(ui,'hotel'),notice,focus});
   }
   function hotelConsent(ui,actor,other){
-    const api=uiApi(),protectedPair=api.protected(actor.id)||api.protected(other.id);
+    const model=api(),protectedPair=model.protected(actor.id)||model.protected(other.id);
     const showRisk=!protectedPair&&actor.gender!==other.gender&&[actor,other].every(p=>p.childPlanPreference!==false);
     const opt=(id,text)=>'<label class="county-opt"><input type="checkbox" id="'+id+'">'+safe(ui,text)+'</label>';
-    openPanel(ui,'旅馆 · 双方分别确认',finance(ui,actor)+
-      '<p class="item-desc">任何一方不同意，请返回，不扣费。</p>'+
+    openPanel(ui,'旅馆 · 双方分别确认',actor,checkout(ui,actor,terms.hotel.price)+
+      '<p class="item-desc">任何一方不同意，可以返回且不扣费。</p>'+
+      '<fieldset class="n2-consent"><legend>入住确认</legend>'+
       opt('n2HotelActorAgree',actor.name+' 同意本次入住及私密剧情')+
-      opt('n2HotelGuestAgree',other.name+' 同意本次入住及私密剧情')+
-      (showRisk?'<details class="county-plan"><summary>生育剧情选项（可不选）</summary>'+
+      opt('n2HotelGuestAgree',other.name+' 同意本次入住及私密剧情')+'</fieldset>'+
+      (showRisk?'<details class="n2-risk-options"><summary>生育剧情选项（可不选）</summary>'+
         opt('n2HotelActorRisk',actor.name+' 同意本次可能出现生育剧情')+
         opt('n2HotelGuestRisk',other.name+' 同意本次可能出现生育剧情')+'</details>':
-        '<p class="item-desc">本次不会触发生育剧情。</p>')+
-      '<div class="relationship-actions">'+button('checkin','确认支付 '+cash(terms.hotel.price),true)+
-      button('cancel','返回，不付款')+'</div>',root=>{
+        '<p class="item-desc">'+(protectedPair?'至少一人已有防护，本次不会触发生育剧情。':'本次不会触发生育剧情。')+'</p>')+
+      actions(button('cancel','返回选择')+button('checkin','支付 '+cash(terms.hotel.price)+' 并入住',true)),root=>{
         const checked=id=>Boolean(root.querySelector('#'+id)?.checked);
         const mutual=()=>checked('n2HotelActorAgree')&&checked('n2HotelGuestAgree');
-        const submit=root.querySelector('[data-n2-street=checkin]');
-        const sync=()=>{submit.disabled=!mutual();};
+        const submit=root.querySelector(btnSelector('checkin'));
+        const sync=()=>{submit.disabled=!mutual()||!canPay(actor,terms.hotel.price);};
         root.addEventListener('change',sync);sync();
-        listen(root,'cancel',()=>hotel(ui));
+        listen(root,'cancel',()=>hotel(ui,null,'#n2HotelGuest'));
         listen(root,'checkin',()=>{
-          if(!mutual()||!sameActor(actor)||!eligibleHotel(actor,other,api)){hotel(ui);return;}
+          if(!mutual()||!sameActor(actor)||!eligibleHotel(actor,other,model)){hotel(ui);return;}
           submit.disabled=true;
-          if(!api.pay(terms.hotel.price)){feedback(ui,'个人余额不足。',false);hotel(ui);return;}
-          const liveProtection=api.protected(actor.id)||api.protected(other.id);
+          if(!model.pay(terms.hotel.price)){
+            hotel(ui,{ok:false,msg:'个人余额不足，本次没有扣款。'});return;
+          }
+          const liveProtection=model.protected(actor.id)||model.protected(other.id);
           let note='';
           if(!liveProtection&&showRisk&&checked('n2HotelActorRisk')&&checked('n2HotelGuestRisk')){
-            const result=api.hotelPregnancy?.(actor,other,[actor.id,other.id]);
-            note=result?.msg||'本次未触发生育剧情。';
+            note=model.hotelPregnancy?.(actor,other,[actor.id,other.id])?.msg||'本次未触发生育剧情。';
           }
-          api.save();
-          openPanel(ui,'旅馆 · 已入住','<p class="county-plan">双方分别同意，剧情在这里淡出。</p>'+
-            (note?'<p class="item-desc">'+safe(ui,note)+'</p>':'')+
-            finance(ui,actor)+'<div class="relationship-actions">'+button('back','返回商业街',true)+'</div>',result=>back(result,ui));
+          model.save();
+          openPanel(ui,'旅馆 · 已入住',actor,'<p class="n2-street-note" role="status">双方分别同意，剧情在这里淡出。已支付 '+cash(terms.hotel.price)+'。</p>'+
+            (note?'<p class="item-desc">'+safe(ui,note)+'</p>':''),()=>{},{backTo:()=>open(ui,'hotel')});
         });
       });
   }

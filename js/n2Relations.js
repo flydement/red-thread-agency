@@ -83,6 +83,7 @@
     if(kind==='visit'){
       if([m.male,m.female].some(p=>p.n2VisitPreference===false))return bad('这户家庭现在不便接待。');
       [m.male,m.female].filter(p=>p.id!==actor.id).forEach(p=>n2().recognize(p));
+      n2().personalProgress?.('visit');
       n2().save();
       return {ok:true,msg:'拜访完成，已认识这户家庭的两位成员。'};
     }
@@ -119,6 +120,7 @@
     }
     ui.openModal(`<section id="n2RelationshipPanel"><h2>${esc(p.name)} · 个人来往</h2>
       <p>个人好感：${Math.round(Number(n2().rapport(p.id))||0)}/100</p>
+      <p class="item-desc">${dating?`当前感情度 ${dating.affection||0}；达到 72，或至少约会两次且达到 65，可自愿结婚。`:friend?`当前熟悉度 ${friend.familiarity||0}；达到 50 后可提出交往。`:family?'可以拜访已认识成员的家庭。':'个人好感达到 25 后，可提出结为朋友。'}</p>
       <label><input type="checkbox" id="n2RelativeActor"> ${esc(actor.name)} 本人同意本次关系邀请</label>
       <label><input type="checkbox" id="n2RelativeTarget"> ${esc(p.name)} 本人同意本次关系邀请</label>
       <div class="county-choices">${actions.map(([key,label])=>`<button type="button" class="btn-subtle" data-n2-relative="${key}">${label}</button>`).join('')}

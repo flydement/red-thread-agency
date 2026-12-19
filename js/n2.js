@@ -26,7 +26,11 @@
   };
   const protectedAt=(id,state=E().state)=>Boolean(id&&state?.n2?.profiles?.['p:'+id]&&
     (state.n2.profiles['p:'+id].sterile===true||state.n2.profiles['p:'+id].contraceptionUntil>state.day));
-  const save=()=>E().saveGame();
+  const save=()=>{
+    E().saveGame();
+    const current=actor(),money=document.getElementById('topMoneyText');
+    if(current&&money)money.textContent='¥'+profile(current.id).balance.toLocaleString();
+  };
   const pay=(amount,id=actor()?.id)=>{
     if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||profile(id).balance<amount)return false;
     profile(id).balance-=amount;return true;
@@ -40,7 +44,7 @@
     return [...(s.friends||[]),...(s.dating||[]),...(s.marriages||[]).filter(m=>!E().isMarriageArchived(m))]
       .flatMap(r=>[r.male,r.female].some(p=>p?.id===id)?[r.male,r.female].filter(p=>p.id!==id):
         (r.outsideRelations||[]).filter(row=>row.person?.id===id).flatMap(row=>
-          row.state==='hidden'?[r[row.ownerRole==='female'?'female':'male']]:[r.male,r.female]));
+          row.state==='hidden'?[r[row.lead==='female'?'female':'male']]:[r.male,r.female]));
   };
   const bondKey=(a,b)=>JSON.stringify([a,b].sort());
   const rapport=id=>actor()&&id&&id!==actor().id?clamp(data().rapport[bondKey(actor().id,id)],0,100,0):0;
@@ -53,7 +57,7 @@
   const talk=p=>{
     const a=actor();if(!recognize(p))return {ok:false,msg:'请选择一位其他人物。',rapport:0};
     const key=bondKey(a.id,p.id),r=Math.min(100,data().rapport[key]+8);
-    data().rapport[key]=r;save();
+    data().rapport[key]=r;personalProgress('chat');save();
     return {ok:true,msg:`${a.name}和${p.name}聊了聊，熟悉度 ${r}/100。`,rapport:r};
   };
   const careers=()=>{
@@ -196,14 +200,92 @@
   }
   function chooser(ui){
     const esc=ui.escapeAttr, a=actor();
-    const options=people().map(p=>`<option value="${esc(p.id)}"${a?.id===p.id?' selected':''}>${esc(p.name)} · ${status(p.id)} · ${p.age} 岁</option>`).join('');
+    const candidates=people().map(p=>({p,label:status(p.id)}))
+      .sort((a,b)=>a.p.name.localeCompare(b.p.name,'zh'));
     ui.openModal(`<h2 class="section-heading">选择当前人物</h2>
       <p class="item-desc">默认以红娘经营事务所。切换后只从所选人物的视角行动，个人钱包与事务所分开。</p>
-      <label class="n2-label">当前身份 <select id="n2ActorSelect"><option value="">红娘 · 事务所</option>${options}</select></label>
+      <label class="n2-label">查找人物 <input type="search" id="n2ActorSearch" placeholder="按姓名、职业或关系状态搜索" autocomplete="off"></label>
+      <label class="n2-label">当前身份 <select id="n2ActorSelect"><option value="">红娘 · 事务所</option></select></label>
+      <p class="item-desc" id="n2ActorCount" role="status"></p>
       <div class="county-choices"><button id="n2ActorConfirm" class="btn-primary" type="button">确认切换</button>
       <button id="n2ActorCancel" class="btn-subtle" type="button">取消</button></div>`);
+    const search=document.getElementById('n2ActorSearch'),picker=document.getElementById('n2ActorSelect');
+    const paint=keep=>{
+      const key=search.value.normalize('NFKC').trim().toLowerCase();
+      const found=candidates.filter(({p,label})=>!key||[p.name,p.job,label].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(key)));
+      picker.innerHTML='<option value="">红娘 · 事务所</option>'+found.map(({p,label})=>
+        `<option value="${esc(p.id)}">${esc(p.name)} · ${label} · ${p.age} 岁</option>`).join('');
+      const retained=found.some(({p})=>p.id===keep);
+      if(retained)picker.value=keep;
+      if(key&&keep&&!retained){
+        const placeholder=new Option('请选择搜索结果，或切回红娘','',true,true);
+        placeholder.disabled=true;
+        picker.prepend(placeholder);
+        placeholder.selected=true;
+      }
+      document.getElementById('n2ActorCount').textContent=found.length?`${found.length} 位人物可切换`:'没有找到人物。仍可切换回红娘。';
+      document.getElementById('n2ActorConfirm').disabled=Boolean(key&&keep&&!retained);
+    };
+    picker.addEventListener('change',()=>{document.getElementById('n2ActorConfirm').disabled=false;});
+    search.addEventListener('input',()=>paint(picker.value));
+    paint(a?.id);
     document.getElementById('n2ActorConfirm').onclick=()=>select(ui,document.getElementById('n2ActorSelect').value);
     document.getElementById('n2ActorCancel').onclick=()=>ui.closeModal();
+  }
+  const personalGoals={chat:'与一位街坊聊聊',visit:'亲自拜访一户家庭'};
+  const personalToday=p=>{
+    const day=E().state.day,row=p.personalTodo;
+    if(row?.day===day&&row.done&&typeof row.done==='object')return row;
+    return {day,done:{},claimed:false};
+  };
+  function personalProgress(kind){
+    const a=actor();
+    if(!a||!Object.hasOwn(personalGoals,kind))return;
+    const p=profile(a.id),row=personalToday(p);
+    if(row.done[kind]===true)return;
+    row.done[kind]=true;p.personalTodo=row;save();
+  }
+  function claimPersonalTodo(){
+    const a=actor();if(!a)return fail('请先选择本人。');
+    const p=profile(a.id),row=personalToday(p);
+    if(row.claimed||!Object.keys(personalGoals).every(k=>row.done[k]===true))return fail('待办尚未完成或已经领取。');
+    if(!credit(45,a.id))return fail('暂时无法记入个人钱包。');
+    row.claimed=true;p.personalTodo=row;save();
+    return {ok:true,msg:'今日个人待办完成，个人钱包 +¥45。'};
+  }
+  function personalEvents(id){
+    const e=E(), day=e.state.day,b=window.CountyChronicle.data(e.state),p=profile(id);
+    const current=b.program, live=new Map(), entries=p.communityParticipation||{};
+    if(current?.runId){
+      const def=window.CountyChronicle.programs.find(x=>x.id===current.id);
+      if(def)live.set(current.runId,{id:current.runId,pid:current.id,day:current.day,name:def.name,settled:false});
+    }
+    for(const r of b.programLog||[])if(typeof r?.runId==='string'&&day-r.day<=2)
+      live.set(r.runId,{id:r.runId,pid:r.pid,day:r.day,name:r.name,settled:true});
+    return [...live.values()].map(event=>{
+      const state=entries[event.id];
+      const legacy=Object.entries(p.rsvps||{}).some(([key,value])=>value===event.day&&key.endsWith('|'+event.name+' · 活动结算'));
+      return {...event, stage:state?.stage||(legacy?'signed':''),legacy};
+    });
+  }
+  function personalEvent(runId,action){
+    const a=actor(),day=E().state.day;
+    if(!a)return fail('请先选择本人。');
+    const event=personalEvents(a.id).find(r=>r.id===runId);
+    if(!event)return fail('活动已取消或超过办理期限。');
+    const p=profile(a.id), row={day:event.day,name:event.name}, stage=event.stage;
+    let msg;
+    if(action==='signup'&&!stage&&day<=event.day&&!event.settled){row.stage='signed';msg='已报名。活动当天需本人签到。';}
+    else if(action==='cancel'&&stage==='signed'&&day<=event.day){row.stage='canceled';msg='已取消本人报名。';}
+    else if(action==='signup'&&stage==='canceled'&&day<=event.day&&!event.settled){row.stage='signed';msg='已重新报名。';}
+    else if(action==='attend'&&stage==='signed'&&day===event.day){row.stage='attended';msg='已签到参加。该场活动结算后可领取个人补贴。';}
+    else if(action==='claim'&&stage==='attended'&&event.settled&&day>=event.day&&day<=event.day+2){
+      if(!credit(80,a.id))return fail('暂时无法记入个人钱包。');
+      row.stage='claimed';msg='活动已结算，个人钱包 +¥80。';
+    }else return fail('当前阶段不能执行此操作；没有扣费或发放奖励。');
+    const kept=Object.fromEntries(Object.entries(p.communityParticipation||{}).filter(([,r])=>r&&r.day+2>=day));
+    kept[event.id]=row;p.communityParticipation=kept;save();
+    return {ok:true,msg};
   }
   function personal(ui){
     const a=actor();if(!a)return;
@@ -227,19 +309,31 @@
         content=`<h2 class="section-heading">访问家庭</h2>
           <div class="n2-people">${s.marriages.filter(m=>!e.isMarriageArchived(m)).map(m=>`<button class="btn-subtle" type="button" data-n2-family="${esc(m.id)}">访问 ${esc(m.male.name)}与${esc(m.female.name)} 家</button>`).join('')||'<p>现在还没有可访问家庭。</p>'}</div>`;
       }else if(ui.activeTab==='manage'){
-        const ownFamilies=s.marriages.filter(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(q=>q.id===a.id));
-        const ownIds=new Set(ownFamilies.map(m=>m.id));
-        const todo=(e.getDailyTodoData({}).items||[]).filter(r=>r.targetId===a.id||ownIds.has(r.targetId));
-        const schedule=window.CountyChronicle.calendar(e).filter(d=>d.day>=s.day).flatMap(d=>
-          d.cards.filter(c=>c.type==='booking').map((c,i)=>({day:d.day,text:c.label,key:d.day+'|'+i+'|'+c.label})));
-        const rsvps=p.rsvps&&typeof p.rsvps==='object'&&!Array.isArray(p.rsvps)?p.rsvps:{};
-        const pendingView=`<h3>参加社区活动</h3>${schedule.map((event,i)=>`<button class="btn-subtle n2-todo" type="button" data-n2-rsvp="${i}">
-          第 ${event.day} 天 · ${esc(event.text)} · ${Object.hasOwn(rsvps,event.key)?'取消个人报名':'以本人报名'}</button>`).join('')||'<p class="item-desc">还没有开放的社区活动。</p>'}`;
-        content=nav+`<h2 class="section-heading">我的经营待办</h2><p class="item-desc">待办只显示与本角色或其家庭有关的条目。事务所接单、批量处理和报表由红娘操作。</p>
-          ${todo.map(r=>`<button type="button" class="btn-subtle n2-todo" ${r.targetId===a.id?`data-n2-person="${esc(a.id)}"`:`data-n2-family="${esc(r.targetId)}"`}>${esc(r.categoryLabel)} · ${esc(r.reason)}</button>`).join('')||'<p>目前没有需要你处理的个人待办。</p>'}
-          ${pendingView}
+        const tasks=personalToday(p),done=Object.keys(personalGoals).every(k=>tasks.done[k]===true);
+        const events=personalEvents(a.id);
+        const ownIds=new Set(s.marriages.filter(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(q=>q.id===a.id)).map(m=>m.id));
+        const officeTodo=(e.getDailyTodoData({}).items||[]).filter(r=>r.targetId===a.id||ownIds.has(r.targetId));
+        const relatedView=officeTodo.length?`<h3>与我有关的事务所待办</h3>
+          ${officeTodo.map(r=>`<button type="button" class="btn-subtle n2-todo" ${r.targetId===a.id?
+            `data-n2-person="${esc(a.id)}"`:`data-n2-family="${esc(r.targetId)}"`}>${esc(r.categoryLabel)} · ${esc(r.reason)}</button>`).join('')}`:'';
+        const button=(event,key,label)=>`<button class="btn-subtle" type="button" data-n2-event="${esc(event.id)}" data-n2-event-act="${key}">${label}</button>`;
+        const eventView=events.map(event=>{
+          const stage=event.stage, today=event.day===s.day;
+          const controls=stage==='claimed'?'已领取个人补贴':
+            stage==='attended'?(event.settled?button(event,'claim','领取个人补贴 ¥80'):'已到场，等待结算'):
+            stage==='signed'?(today?button(event,'attend','本人签到'):'')+(event.day>=s.day?button(event,'cancel','取消报名'):'已错过签到'):
+            !event.settled&&event.day>=s.day?button(event,'signup','个人报名'):'已结束';
+          return `<article class="county-plan"><strong>第 ${event.day} 天 · ${esc(event.name)}</strong><div class="county-choices">${controls}</div></article>`;
+        }).join('')||'<p class="item-desc">还没有开放的社区活动。事务所预约后会在此出现。</p>';
+        content=nav+`<h2 class="section-heading">我的待办</h2>
+          <p class="item-desc">由本人完成，不代替事务所办理业务。每日更新。</p>
+          <ul>${Object.entries(personalGoals).map(([key,label])=>`<li>${label} · ${tasks.done[key]?'已完成':'待完成'}</li>`).join('')}</ul>
+          <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tab="dossiers">去聊天</button>
+          <button type="button" class="btn-subtle" data-n2-tab="marriages">去拜访</button>
+          ${tasks.claimed?'已领取 ¥45':done?'<button type="button" class="btn-primary" id="n2ClaimPersonalTodo">领取今日补贴 ¥45</button>':''}</div>
+          ${relatedView}
+          <h3>参加社区活动</h3><p class="item-desc">先报名，当天签到，活动实际结算后两天内领取个人补贴。</p>${eventView}
           <div class="county-choices"><button class="btn-subtle" data-n2-street type="button">临江县商业街</button></div>`;
-        el._n2Schedule=schedule;
       }else{
         content=`<h2 class="section-heading">个人行动</h2>${avatar(a)}
           <p class="item-desc">个人余额 ${meMoney(a)} · 魅力 ${p.charm} · 性感 ${p.appeal}</p>
@@ -255,16 +349,12 @@
       const m=E().state.marriages.find(m=>m.id===b.dataset.n2Family&&!E().isMarriageArchived(m));
       if(m)window.N2Relations?.family(ui,m);
     });
-    el.querySelectorAll('[data-n2-rsvp]').forEach(b=>b.onclick=()=>{
-      const r=el._n2Schedule?.[Number(b.dataset.n2Rsvp)];
-      if(!r||a.id!==actor()?.id||r.day<s.day)return;
-      const p=profile(a.id);
-      if(!p.rsvps||typeof p.rsvps!=='object'||Array.isArray(p.rsvps))p.rsvps={};
-      p.rsvps=Object.fromEntries(Object.entries(p.rsvps).filter(([,day])=>day>=s.day));
-      if(Object.hasOwn(p.rsvps,r.key)){delete p.rsvps[r.key];ui.toast('已取消本人的活动报名。','jade');}
-      else {p.rsvps[r.key]=r.day;ui.toast('已记入本人的活动安排。','jade');}
-      save();ui.renderActiveTab();
+    const respond=out=>{if(out.ok){top(ui);ui.renderActiveTab();}ui.toast(out.msg,out.ok?'jade':'warn');};
+    el.querySelectorAll('[data-n2-event]').forEach(b=>b.onclick=()=>{
+      if(a.id===actor()?.id)respond(personalEvent(b.dataset.n2Event,b.dataset.n2EventAct));
     });
+    const claim=el.querySelector('#n2ClaimPersonalTodo');
+    if(claim)claim.onclick=()=>{if(a.id===actor()?.id)respond(claimPersonalTodo());};
     el.querySelectorAll('[data-n2-street]').forEach(b=>b.onclick=()=>window.N2Street?.open(ui));
     el.querySelectorAll('[data-n2-tab]').forEach(b=>b.onclick=()=>ui.setTab(b.dataset.n2Tab));
     el.querySelectorAll('[data-n2-section]').forEach(b=>b.onclick=()=>{ui.manageSubTab=b.dataset.n2Section;ui.setTab('manage');});
@@ -293,5 +383,5 @@
     return {id:'n2-matchmaker',name:'红娘',gender:'F',age:29,job:'婚介所老板',look:{skin:'#fde4d2'}};
   }
   window.N2={actor,profile,people,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,setCareer,
-    hotelPregnancy,invite,matchmaker,redSprite,status,select};
+    hotelPregnancy,invite,matchmaker,redSprite,status,select,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();
