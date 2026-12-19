@@ -136,17 +136,10 @@
       '<button type="button" class="btn-subtle" data-n2-street="'+row.id+'"'+(unavailable?' disabled':'')+'>选择</button></div></article>';
   }
   function buy(ui,actor,row,apply,returnTo){
-    openPanel(ui,'确认：'+row.label,actor,'<p class="item-desc">'+safe(ui,row.info)+'</p>'+checkout(ui,actor,row.price)+
-      actions(button('cancel','取消')+button('confirm','确认支付',true)),root=>{
-        listen(root,'cancel',()=>returnTo(null,row.id));
-        listen(root,'confirm',event=>{
-          if(!sameActor(actor)){open(ui);return;}
-          event.currentTarget.disabled=true;
-          if(!api().pay(row.price)){returnTo({ok:false,msg:'当前钱包余额不足，本次没有扣款。'},row.id);return;}
-          apply(profile(actor));api().save();
-          returnTo({ok:true,msg:row.label+'已完成，已支付 '+cash(row.price)+'。'},row.id);
-        });
-      });
+    if(!sameActor(actor)){open(ui);return;}
+    if(!api().pay(row.price)){returnTo({ok:false,msg:'当前钱包余额不足，本次没有扣款。'},row.id);return;}
+    apply(profile(actor));api().save();
+    returnTo({ok:true,msg:row.label+'已完成，已支付 '+cash(row.price)+'。'},row.id);
   }
   function isCurrentlyPregnant(eng,actor){
     if(!actor||actor.gender!=='F'||!adult(actor))return false;
@@ -454,11 +447,11 @@
     const used=Number(p.hongxingCount)||0;
     const curE=api()?.getEnergy?api().getEnergy(actor.id):100;
     const dailyReason=used>=5?'今日已在红星饭店用餐 5 次，请明天再来。':'';
-    const zeroReason=curE<=0?'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）。':'';
+    const zeroReason=curE<=0?'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法。':'';
     const fullReason=curE>=100?'精力已满（100/100），无需进食恢复。':'';
     openPanel(ui,'红星饭店',actor,
       '<p class="county-plan">当前精力 <strong>'+curE+'/100</strong> · 今日已用餐 '+used+'/5 次</p>'+
-      '<p class="item-desc">提供 ¥0–¥100 餐食，每份恢复 5–20 精力，每人每天最多 5 次（精力为 0 时无法通过进食恢复）。</p>'+
+      '<p class="item-desc">每份恢复 5–20 精力，每人每天最多 5 次（精力为 0 时无法通过进食恢复）。</p>'+
       hongxingMeals.map(m=>item(ui,actor,{id:m.id,label:m.label,info:'恢复精力 +'+m.gain,price:m.price},zeroReason||dailyReason||fullReason)).join(''),root=>{
         for(const meal of hongxingMeals){
           listen(root,meal.id,()=>{
@@ -466,7 +459,7 @@
             const prof=profile(actor);
             if(prof.hongxingDay!==day()){prof.hongxingDay=day();prof.hongxingCount=0;}
             const eNow=api()?.getEnergy?api().getEnergy(actor.id):100;
-            if(eNow<=0){hongxing(ui,{ok:false,msg:'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）。'},btnSelector(meal.id));return;}
+            if(eNow<=0){hongxing(ui,{ok:false,msg:'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法。'},btnSelector(meal.id));return;}
             if((Number(prof.hongxingCount)||0)>=5){hongxing(ui,{ok:false,msg:'今日已在红星饭店用餐 5 次，请明天再来。'},btnSelector(meal.id));return;}
             if(eNow>=100){hongxing(ui,{ok:false,msg:'当前精力已满（100/100），无需进食恢复。'},btnSelector(meal.id));return;}
             if(meal.price>0&&!api().pay(meal.price,actor.id)){
@@ -520,18 +513,18 @@
     const ndMsg=nearDeathReason(actor);
     if(ndMsg){open(ui,'clinic');ui.toast?.(ndMsg,'warn');return;}
     const ageReason=adult(actor)?'':'仅限年满 18 岁的成年角色办理。';
-    const zeroReason=curE<=0?'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）。':'';
+    const zeroReason=curE<=0?'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法。':'';
     const blk=ageReason||zeroReason;
     const fsCheck=checkFiftyShades(window.GameEngine,actor);
     const fsBlk=zeroReason||(fsCheck.ok?'':'未满足：'+fsCheck.reasons.join('、')+'。');
     const fsReward=calcFiftyShadesReward(window.GameEngine,actor);
     openPanel(ui,'金钱当铺',actor,
       '<p class="county-plan">当前精力 '+formatEnergy(curE)+' · 卖身 <strong>'+sell+'</strong> 次 · 人体盛宴 <strong>'+feast+'</strong> 次 · 五十度灰 <strong>'+fifty+'</strong> 次</p>'+
-      '<p class="item-desc">仅限成年角色以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法（¥500）」；濒死（-100）须先办理「起死回生（¥300,000）」。</p>'+
+      '<p class="item-desc">仅限成年角色以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法」；濒死（-100）须先办理「起死回生」。</p>'+
       item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
       item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 -10 · 卖身次数 +1',price:0,priceLabel:'+¥1,000'},blk)+
       item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零，卖身次数 +5、人体盛宴次数 +1；仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +¥10,000'},blk)+
-      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:'消耗「道具·性钥匙」×1；卖身 +50、五十度灰 +1；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。基础 ¥500,000，无性经历 +¥20,000，非失足妇女 +¥80,000'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
+      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:'消耗「道具·性钥匙」×1；卖身 +50、五十度灰 +1；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
       ((sell>0||feast>0||fifty>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
         listen(root,'pawnLabor',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -734,7 +727,7 @@
         '<p class="county-plan">暂无符合条件的已认识成年人。</p>':
         '<div class="n2-street-picker">'+
         '<label for="n2HotelQuery">搜索同行人</label><input id="n2HotelQuery" type="search" placeholder="输入姓名或职业筛选" value="'+safe(ui,D.hotelQuery)+'">'+
-        '<label for="n2HotelGuest">入住对象（必选）</label><select id="n2HotelGuest">'+mkOpts(people,D.hotelGuest||HOTEL_RANDOM,false)+'</select>'+
+        '<label for="n2HotelGuest">入住对象（必选）</label><select id="n2HotelGuest">'+mkOpts(people,D.hotelGuest||'',true)+'</select>'+
         '<label for="n2HotelGuest2">第二同伴（可选）</label><select id="n2HotelGuest2">'+mkOpts(people,D.hotelGuest2||'',true)+'</select>'+
         '<label for="n2HotelGuest3">第三同伴（可选）</label><select id="n2HotelGuest3">'+mkOpts(people,D.hotelGuest3||'',true)+'</select>'+
         '</div>'+
@@ -750,10 +743,10 @@
           const kw=(qEl?.value||'').trim().toLowerCase();
           D.hotelQuery=qEl?.value||'';
           const filtered=kw?people.filter(p=>hotelPersonLabel(p).toLowerCase().includes(kw)):people;
-          const keep1=D.hotelGuest||s1.value||HOTEL_RANDOM;
+          const keep1=D.hotelGuest!==undefined?D.hotelGuest:(s1.value||'');
           const keep2=D.hotelGuest2!==undefined?D.hotelGuest2:(s2?.value||'');
           const keep3=D.hotelGuest3!==undefined?D.hotelGuest3:(s3?.value||'');
-          s1.innerHTML=mkOpts(filtered,keep1,false);
+          s1.innerHTML=mkOpts(filtered,keep1,true);
           if(s2)s2.innerHTML=mkOpts(filtered,keep2,true);
           if(s3)s3.innerHTML=mkOpts(filtered,keep3,true);
         };
@@ -764,6 +757,10 @@
           const vals=[s1?.value||'',s2?.value||'',s3?.value||''];
           const seen=new Set();
           const cards=[];
+          const mySvg=window.PortraitEngine?.renderPortraitSVG?window.PortraitEngine.renderPortraitSVG(actor,{mode:'avatar',decorative:true,ignoreDivorce:true}):'';
+          cards.push('<button type="button" class="n2-hotel-avatar-btn is-self" data-n2-hotel-self="'+safe(ui,actor.id)+'" title="点击查看我的资料">'+
+            '<span class="avatar-thumb">'+mySvg+'</span>'+
+            '<span><strong>我 · '+safe(ui,actor.name)+'</strong><small>'+safe(ui,hotelGenderLabel(actor))+' · 查看资料</small></span></button>');
           vals.forEach((v,idx)=>{
             if(!v)return;
             if(v===HOTEL_RANDOM){
@@ -779,11 +776,15 @@
               '<span><strong>'+safe(ui,p.name)+'</strong><small>'+safe(ui,hotelGenderLabel(p))+' · 点击对话</small></span></button>');
           });
           pickedEl.innerHTML=cards.join('');
+          const backToHotel=()=>hotel(ui);
+          pickedEl.querySelector('[data-n2-hotel-self]')?.addEventListener('click',()=>{
+            window.N2?.openOwnProfile?.(ui,{onClose:backToHotel});
+          });
           pickedEl.querySelectorAll('[data-n2-hotel-talk]').forEach(btn=>btn.addEventListener('click',()=>{
             const target=byId.get(btn.dataset.n2HotelTalk);
             if(!target)return;
-            if(window.N2Relations?.open)window.N2Relations.open(ui,target);
-            else window.N2?.openPeerProfile?.(ui,target);
+            if(window.N2Relations?.open)window.N2Relations.open(ui,target,{onLeave:backToHotel});
+            else window.N2?.openPeerProfile?.(ui,target,{onClose:backToHotel});
           }));
         };
         qEl?.addEventListener('input',()=>{refresh();renderPicked();});
@@ -885,13 +886,18 @@
             feeNote=credited?actor.name+' 已入账 +'+cash(totalReward)+'（'+parts.join(' + ')+'）。':'奖励计算为 '+cash(totalReward)+'，但钱包已达上限未入账。';
           }
           const myHotelCount=Number(model.profile(actor.id)?.hotelCount)||0;
+          const D=draft(actor);
+          D.hotelQuery='';
+          D.hotelGuest='';
+          D.hotelGuest2='';
+          D.hotelGuest3='';
           model.save();
           ui.renderAll?.();
           openPanel(ui,'旅馆 · 已入住（'+participants.length+' 人）',actor,'<p class="n2-street-note" role="status">全体参与者分别同意，剧情在这里淡出。已支付 '+cash(terms.hotel.price)+'（'+safe(ui,participants.map(p=>p.name).join('、'))+'）。开房次数累计 '+myHotelCount+' 次（全员各 +1）。</p>'+
             (bargain.note?'<p class="n2-street-note">'+safe(ui,bargain.note)+'</p>':'')+
             (eSpent?'<p class="n2-street-note">'+safe(ui,eSpent.note)+'</p>':'')+
             (feeNote?'<p class="n2-street-note">'+safe(ui,feeNote)+'</p>':'')+
-            (note?'<p class="item-desc">'+safe(ui,note)+'</p>':''),()=>{},{backTo:()=>open(ui,'hotel')});
+            (note?'<p class="item-desc">'+safe(ui,note)+'</p>':''),()=>{},{backTo:()=>hotel(ui)});
         });
       });
   }

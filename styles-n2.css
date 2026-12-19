@@ -126,3 +126,6 @@
   .n2-item-detail-hero{flex-direction:column;align-items:center;text-align:center;}
   .n2-item-actions button{flex:1 1 auto;min-height:42px;}
 }
+
+.n2-hotel-avatar-btn.is-self{background:#f5efe4;border-color:#c59a6e;}
+.n2-hotel-avatar-btn.is-self strong{color:#6f3c1e;}

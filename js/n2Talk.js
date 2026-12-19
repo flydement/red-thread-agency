@@ -163,12 +163,12 @@
         </div>
       </div>`;
   }
-  function mount(ui,root,focus){
+  function mount(ui,root,focus,onClose){
     const canvas=root.querySelector('[data-n2-scenery]');
     paintScene(canvas,canvas.dataset.n2Scenery);
     const sheet=document.getElementById('modalSheet');
     sheet.scrollTop=0;
-    root.querySelector('.n2-landscape button').onclick=()=>ui.closeModal();
+    root.querySelector('.n2-landscape button').onclick=()=>typeof onClose==='function'?onClose():ui.closeModal();
     const control=focus&&root.querySelector(focus);
     if(control)control.focus({preventScroll:true});
   }

@@ -487,7 +487,7 @@
       ${renderPregnancyCard(preg,esc)}
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} · 子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
       ${renderChildListFold(e,a,esc,adultOn)}
-      ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100 · 本人忍耐度 ${e.getSpousePatienceStatus(e.ensureMarriagePatience(marriage)[partnerRole]).value}/100</p>`:(()=>{const hf=window.N2Relations?.homeFamilyFor?.(e,a.id);return hf?.role==='public_third'?`<p class="item-desc">我的家：${esc(hf.marriage.male.name)}与${esc(hf.marriage.female.name)}的家（公开第三者）</p>`:'';})()}
+      ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100 · 本人忍耐度 ${e.getSpousePatienceStatus(e.ensureMarriagePatience(marriage)[partnerRole]).value}/100</p>`:(()=>{const hf=window.N2Relations?.homeFamilyFor?.(e,a.id,{includeSecret:true});return hf?.role==='public_third'?`<p class="item-desc">我的家：${esc(hf.marriage.male.name)}与${esc(hf.marriage.female.name)}的家（公开第三者）</p>`:hf?.role==='secret_third'?`<p class="item-desc">我的家：${esc(hf.marriage.male.name)}与${esc(hf.marriage.female.name)}的家（秘密第三者 · 仅自己可见）</p>`:'';})()}
       ${careerHtml}
       ${pressureEligible?`<section class="county-plan" id="n2ProfileTodayPressure" aria-label="今日抗压">
         <button type="button" class="btn-subtle" id="n2ProfileBuyTodayPressure" ${pressureActive||!a.countyHouseholdPressure?'disabled':''}>今日抗压 · ¥500</button>
@@ -668,9 +668,9 @@
         ui.toast(`${a.name} 已出家修行，角色不可再选，已切回红娘模式并打开出家台账。`,'jade');
       };
     };
-    document.getElementById('n2CloseProfile').onclick=()=>ui.closeModal();
+    document.getElementById('n2CloseProfile').onclick=()=>typeof opts?.onClose==='function'?opts.onClose():ui.closeModal();
   }
-  function openPeerProfile(ui,target){
+  function openPeerProfile(ui,target,opts={}){
     const a=actor(),q=typeof target==='string'?lookup(target):lookup(target?.id)||target;
     if(!a||!q)return;
     if(q.id===a.id)return openOwnProfile(ui);
@@ -737,7 +737,7 @@
     document.getElementById('n2PeerProfileConv').onclick=()=>{if(actor()?.id===a.id)window.N2Conversation.open(ui,q);};
     document.getElementById('n2PeerProfileInvite')?.addEventListener('click',()=>{if(actor()?.id===a.id)window.N2Life.open(ui,'invite','',q.id);});
     document.getElementById('n2PeerProfileFamily')?.addEventListener('click',()=>{if(actor()?.id===a.id)window.N2Relations.family(ui,marriage);});
-    document.getElementById('n2ClosePeerProfile').onclick=()=>ui.closeModal();
+    document.getElementById('n2ClosePeerProfile').onclick=()=>typeof opts?.onClose==='function'?opts.onClose():ui.closeModal();
   }
   function settings(ui){
     const a=actor();if(!a)return;
@@ -1023,7 +1023,7 @@
         <button class="btn-subtle" data-n2-work type="button"><strong>工作与成长</strong><small>${work?.done?'今日已下班':'今日可赚 ¥'+(work?.wage||0)}</small></button>
         <button class="btn-subtle" id="n2GossipNotebookButton" type="button"><strong>街坊传闻</strong><small>本人听过的线索与八卦</small></button>
         <button class="btn-subtle" id="n2PersonalSettings" type="button"><strong>个人设置</strong><small>钱包、意愿与成人剧情</small></button>
-        <button class="btn-subtle" id="n2MyHomeBtn" type="button"><strong>我的家</strong><small>${(()=>{const hf=window.N2Relations?.homeFamilyFor?.(E(),a.id);if(!hf)return (a.lifeAttrs?.housing||a.district||'暂未安家');const m=hf.marriage,tp=(window.N2Relations.publicThirdParties?.(m)||[]).map(r=>r.person?.name).filter(Boolean);const role=hf.role==='public_third'?' · 公开第三者':'';return [m.male?.name,m.female?.name,...tp].filter(Boolean).join('·')+role;})()}</small></button>
+        <button class="btn-subtle" id="n2MyHomeBtn" type="button"><strong>我的家</strong><small>${(()=>{const hf=window.N2Relations?.homeFamilyFor?.(E(),a.id,{includeSecret:true});if(!hf)return (a.lifeAttrs?.housing||a.district||'暂未安家');const m=hf.marriage,tp=(window.N2Relations.publicThirdParties?.(m)||[]).map(r=>r.person?.name).filter(Boolean);const role=hf.role==='public_third'?' · 公开第三者':hf.role==='secret_third'?' · 秘密第三者':'';return [m.male?.name,m.female?.name,...tp].filter(Boolean).join('·')+role;})()}</small></button>
         <button class="btn-subtle" id="n2OwnProfileBtn" type="button"><strong>我的档案</strong><small>查看属性、履历与关系</small></button>
         <button class="btn-subtle n2-items-shortcut" id="n2MyItemsBtn" type="button"><strong>我的物品</strong><small>${(()=>{const cnt=window.N2Items?.totalCount?.(a.id)||0;return cnt?`共 ${cnt} 件 · 点击查看与使用`:`查看道具与使用去向`;})()}</small></button>
         <button class="btn-subtle n2-secret-shortcut" id="n2UnspokenSecretsBtn" type="button"><strong>🔒 不能说的秘密</strong><small>${(()=>{const n=getUnspokenSecrets(a.id).length;return n?`已藏 ${n} 条 · 全局同步`:'点开添加私有属性 · 全局同步';})()}</small></button>
@@ -1250,7 +1250,7 @@
     el.querySelector('#n2PersonalSettings')?.addEventListener('click',()=>settings(ui));
     el.querySelector('#n2MyHomeBtn')?.addEventListener('click',()=>{
       const cur=actor();if(!cur)return;
-      const hf=window.N2Relations?.homeFamilyFor?.(E(),cur.id);
+      const hf=window.N2Relations?.homeFamilyFor?.(E(),cur.id,{includeSecret:true});
       if(hf?.marriage){
         ui.setTab('marriages');
         const body=document.getElementById('deskBody');
