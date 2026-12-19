@@ -210,7 +210,7 @@
     const pressureTool=window.TodayPressure,pressureEligible=Boolean(pressureTool?.available?.(e,a));
     const pressureActive=Boolean(pressureTool?.active?.(e,a));
     const disclosureTool=window.RelationshipDisclosure;
-    const disclosureOptions=disclosureTool&&adultOn?disclosureTool.options(e,a.id):{options:[],received:[],partner:null};
+    const disclosureOptions=disclosureTool?.list&&adultOn?disclosureTool.list(e,a.id):{options:[],received:[],partner:null};
     const careerCtx=window.CareerDisclosure?.profileContext?.(e,a.id);
     const careerHtml=careerCtx?window.CareerDisclosure.markup(e,careerCtx,esc,opts.careerFeedback):'';
     const privateHistory=window.PrivateHistory;

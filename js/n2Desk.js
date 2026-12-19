@@ -56,13 +56,17 @@
       <button type="button" class="n2-link" data-n2-tab="manage">${task.claimed?'今日已领取 ¥45':count===2?'领取今日补贴 ¥45':'今日待办 '+count+' / 2'} ›</button></div>
       <div class="n2-board">
         <div class="n2-board-pair">
-          <button type="button" class="n2-person-card n2-photo" data-n2-person="${esc(a.id)}">
-            <span class="n2-photo-frame">${portrait(a)}</span><strong>${esc(a.name)} <em>我</em></strong>
+          <button type="button" class="n2-person-card n2-photo is-self" data-n2-person="${esc(a.id)}" title="点击查看我的档案">
+            <span class="n2-photo-frame">${portrait(a)}</span>
+            <strong>${esc(a.name)} <em>我</em></strong>
             <small>${esc(a.job||'未登记')} · ${a.age} 岁</small>
+            <span class="n2-photo-hint">查看我的档案 ›</span>
           </button>
-          <button type="button" class="n2-photo" data-n2-here="${esc(q.id)}">
-            <span class="n2-photo-frame">${portrait(q)}</span><strong>${esc(label)}</strong>
+          <button type="button" class="n2-photo" data-n2-here="${esc(q.id)}" title="点击与${esc(label)}互动">
+            <span class="n2-photo-frame">${portrait(q)}</span>
+            <strong>${esc(label)}</strong>
             <small>${host?'街坊好感 '+(row.favor||0):met?'熟悉度 '+N().rapport(q.id):esc(item.note)}</small>
+            <span class="n2-photo-hint">${host?'对话与帮忙 ›':met?'继续聊聊 ›':'认识一下 ›'}</span>
           </button>
         </div>
         <div class="n2-board-note">

@@ -1711,20 +1711,9 @@
     const effLookScore = (typeof char.lookScore === 'number' && !Number.isNaN(char.lookScore))
       ? char.lookScore
       : ({ 1: 42, 2: 62, 3: 78, 4: 92 }[char.appTier || 2] || 62);
-    let fallbackFilter = '';
-    if (!composited) {
-      const { styling, style } = getWardrobeRendering(char, look, opts.styling);
-      const sw = COLOR_SWATCHES[styling.color] || GARMENT_SWATCHES[styling.garment !== 'original' ? styling.garment : styling.outfit] || (styling.style !== 'auto' ? style?.swatch : null);
-      if (sw) {
-        const hue = Math.round((sw[0] - 200) * 0.45);
-        const sat = (1 + (sw[1] - 0.25) * 0.6).toFixed(2);
-        const bri = (1 + (sw[2] || 0) * 0.45).toFixed(2);
-        fallbackFilter = `filter:hue-rotate(${hue}deg) saturate(${sat}) brightness(${bri});`;
-      }
-    }
-    const glamFilter = fallbackFilter || (effLookScore >= 85
+    const glamFilter = effLookScore >= 85
       ? 'filter:contrast(1.04) saturate(1.09) brightness(1.03);box-shadow:inset 0 0 0 2px rgba(242,201,125,0.55);'
-      : (effLookScore >= 70 ? 'filter:contrast(1.02) saturate(1.05);' : ''));
+      : (effLookScore >= 70 ? 'filter:contrast(1.02) saturate(1.05);' : '');
     const fitStyle = (isAvatar
       ? 'width:100%;height:100%;object-fit:cover;object-position:center 14%;display:block;'
       : 'width:100%;height:100%;object-fit:contain;object-position:center top;display:block;') + glamFilter;
