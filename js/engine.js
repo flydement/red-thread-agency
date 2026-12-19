@@ -533,6 +533,7 @@
             this.uid = nextUid;
             window.HouseholdRelations.migrateLegacyBirths(this);
             window.FamilyLife.hydratePregnancies(this);
+            this.pruneInactiveRelationshipLedgers();
             for(const m of parsed.marriages)window.ChildCustody.attach(this,m);
             window.FamilyLife.syncScenes(this);
             this.backfillWeeklyDates();
@@ -5331,6 +5332,33 @@
       return Boolean(m && m.archived);
     }
 
+    // Relationship desks are live ledgers. Old snapshots must not keep a removed
+    // person interactive, and deleting a desk row never deletes family history.
+    pruneInactiveRelationshipLedgers() {
+      const s=this.state, roster=window.FamilyLife.roster(this,{includeOrdained:true});
+      const live=new Set([...roster].filter(([,people])=>people.some(p=>
+        p&&!p.dead&&!p.deceased&&!p.arrested&&!['dead','deceased','archived','arrested'].includes(p.status)))
+        .map(([id])=>id));
+      const keepPair=ids=>Array.isArray(ids)&&ids.length===2&&ids[0]!==ids[1]&&ids.every(id=>live.has(id));
+      let removed=0;
+      const prune=(key,keep,onRemove)=>{
+        if(!Array.isArray(s[key]))return;
+        const old=s[key], next=old.filter(row=>{
+          if(keep(row))return true;
+          if(row)onRemove?.(row);
+          return false;
+        });
+        if(old.length!==next.length){removed+=old.length-next.length;s[key]=next;}
+      };
+      prune('neighborAffairs',r=>keepPair(r?.participantIds));
+      prune('privateCompanionThreads',r=>keepPair(r?.participantIds),r=>window.PrivateCompanion?.cancelIntimate(this,r.id));
+      prune('privateCompanionSocial',r=>keepPair(r?.ids));
+      // Pending notices are actionable; old resolved notices have no live button.
+      prune('privateCompanionLetters',r=>Boolean(r)&&(r.status!=='pending'||keepPair([r.senderId,r.recipientId])));
+      removed+=window.HouseholdRelations.pruneDeskReferences(this,live,roster);
+      return removed;
+    }
+
     marriageArchiveBlockedByPregnancy(m,publicBirths=null) {
       if(!m?.id)return false;
       if(m.spousePregnancyPlan?.motherId||
@@ -5375,12 +5403,13 @@
       m.archived = true;
       m.archivedSatisfaction = m.satisfaction || 0;
       this.state.marriages.splice(idx, 1);
+      const removed=this.pruneInactiveRelationshipLedgers();
       this.addHandbook('家庭归档', `${m.male.name}与${m.female.name}的婚后档案已正式封存归档（封存时满意度 ${m.satisfaction}/100），后续仅保留累计统计。`);
       this.saveGame();
       this.emit('marriage_archived', { archivedStats: this.state.archivedStats });
       return {
         ok: true,
-        msg: `已将 ${m.male.name} & ${m.female.name} 归档封存，后续仅保留统计数据`,
+        msg: `已将 ${m.male.name} & ${m.female.name} 归档封存，后续仅保留统计数据${removed?`；已清理 ${removed} 条失效台账记录`: ''}`,
         archivedStats: this.state.archivedStats
       };
     }
@@ -6524,6 +6553,7 @@
 
       const removeSet = new Set(archivedIds);
       this.state.marriages = this.state.marriages.filter(m => !removeSet.has(m.id));
+      const removed=this.pruneInactiveRelationshipLedgers();
 
       const previewNames = names.slice(0, 3).join('、') + (names.length > 3 ? ` 等 ${names.length} 户` : '');
       this.addHandbook('批量归档', `已批量封存归档 ${targets.length} 户家庭（${previewNames}），累计统计已同步更新。`);
@@ -6536,7 +6566,7 @@
         archivedIds,
         skippedCount,skippedIds,
         archivedStats: this.state.archivedStats,
-        msg: `已归档 ${targets.length} 户家庭。${skippedCount?`已跳过 ${skippedCount} 户有孕期的家庭，仍保留在回访墙。`:''}`
+        msg: `已归档 ${targets.length} 户家庭。${skippedCount?`已跳过 ${skippedCount} 户有孕期的家庭，仍保留在回访墙。`:''}${removed?`另已清理 ${removed} 条失效台账记录。`:''}`
       };
     }
 

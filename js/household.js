@@ -1155,7 +1155,7 @@
       seenRows.add(row.id);owners.push(row.person);
     }
     for(const m of st.marriages||[]){
-      if(!m)continue;
+      if(!m||eng.isMarriageArchived(m))continue;
       owners.push(m.male,m.female);
       if(valid(eng,m))for(const r of list(m))if(roles.has(r?.lead))add(m[r.lead],m[partnerKey(r.lead)],r,m);
     }
@@ -1168,6 +1168,39 @@
       for(const r of continuations(owner))add(owner,null,r,null);
     }
     return cases;
+  }
+
+  function pruneDeskReferences(eng,live,roster){
+    const state=eng.state, cases=[];
+    let removed=0;
+    const filter=(rows,owns)=>rows.filter(r=>{
+      if(r?.id&&live.has(r.person?.id)&&owns(r)){cases.push(r);return true;}
+      removed++;
+      return false;
+    });
+    for(const m of state.marriages||[]){
+      if(m&&Array.isArray(m.outsideRelations)){
+        if(eng.isMarriageArchived(m)){removed+=m.outsideRelations.length;m.outsideRelations=[];continue;}
+        m.outsideRelations=filter(m.outsideRelations,row=>live.has(m[row.lead]?.id));
+      }
+    }
+    const records=new Set([...roster.values()].flat());
+    for(const p of records)if(live.has(p.id)&&Array.isArray(p.privateContinuations))
+      p.privateContinuations=filter(p.privateContinuations,()=>true);
+    const ids=new Set(cases.map(r=>r.id));
+    for(const row of cases){
+      for(const [ref,active] of [['rapport',live],['peers',ids]]){
+        const map=row.desk?.[ref];
+        if(map&&typeof map==='object')for(const id of Object.keys(map))if(!active.has(id))delete map[id];
+      }
+    }
+    if(Array.isArray(state.relationshipDeskArchive)){
+      const old=state.relationshipDeskArchive;
+      // Old summaries have display names only. Do not guess identity by name.
+      state.relationshipDeskArchive=old.filter(row=>row&&[row.ownerId,row.thirdId].every(id=>!id||live.has(id)));
+      removed+=old.length-state.relationshipDeskArchive.length;
+    }
+    return removed;
   }
 
   function profileOutsideCases(eng,id) {
@@ -1201,7 +1234,7 @@
   }
   function keepDeskArchive(eng,c,reason) {
     eng.state.relationshipDeskArchive=[{
-      id:c.id,owner:c.owner.name,third:c.row.person.name,partner:c.partner?.name||'',reason,
+      id:c.id,ownerId:c.owner.id,thirdId:c.row.person.id,owner:c.owner.name,third:c.row.person.name,partner:c.partner?.name||'',reason,
       date:eng.getDateString(),notes:deskNotes(c).slice(0,4)
     },...deskArchive(eng).filter(x=>x.id!==c.id)].slice(0,40);
     eng.saveGame();
@@ -1521,5 +1554,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,radioExpose,acknowledgeReview,openModes,openMode,openTrialTerms,setOpenMode,settleOpenTrials,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,publicForceCandidates,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,getVisible,getHidden,getAlerts,radioExpose,acknowledgeReview,openModes,openMode,openTrialTerms,setOpenMode,settleOpenTrials,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,publicForceCandidates,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,pruneDeskReferences,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();
