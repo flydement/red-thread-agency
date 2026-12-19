@@ -36,7 +36,7 @@ const {chromium}=require('playwright');
    assert.match(await html('#modalSheet').innerText(),/我的档案.*林测试/);
    assert.equal(await html('#modalSheet input, #modalSheet select').count(),0);
    await html('#n2CloseProfile').click();
-   await html('#n2CommerceStreet').click();assert.equal(await html('.n2-storefront').count(),4);
+   await html('#n2CommerceStreet').click();assert.equal(await html('.n2-storefront').count(),5);
    assert.equal(await html('#modalSheet').evaluate(x=>x.scrollWidth<=x.clientWidth+1),true);
    await html('[data-n2-street=clinic]').click();
    await html('[data-n2-street=temporary]').click();

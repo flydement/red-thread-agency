@@ -381,6 +381,7 @@
         <button class="btn-subtle" data-n2-life="inbox" type="button"><strong>个人来信${count?' · '+count:''}</strong><small>收信、同意或谢绝</small></button>
         <button class="btn-subtle" data-n2-life="invite" type="button"><strong>安排邀约</strong><small>散步、茶馆、读书会</small></button>
         <button class="btn-subtle" data-n2-work type="button"><strong>工作与成长</strong><small>赚取个人收入、培养技能</small></button>
+        <button class="btn-subtle" id="n2GossipNotebookButton" type="button"><strong>街坊传闻</strong><small>本人听过的线索与八卦</small></button>
         <button class="btn-subtle" id="n2PersonalSettings" type="button"><strong>个人设置</strong><small>钱包与本人意愿</small></button>
       </div></section>`;
   }
@@ -462,6 +463,7 @@
     el.querySelectorAll('[data-n2-work]').forEach(b=>b.onclick=()=>window.N2Work?.open(ui));
     el.querySelectorAll('[data-n2-tab]').forEach(b=>b.onclick=()=>ui.setTab(b.dataset.n2Tab));
     el.querySelectorAll('[data-n2-section]').forEach(b=>b.onclick=()=>{ui.manageSubTab=b.dataset.n2Section;ui.setTab('manage');});
+    el.querySelector('#n2GossipNotebookButton')?.addEventListener('click',()=>window.N2Gossip.notebook(ui));
     el.querySelector('#n2PersonalSettings')?.addEventListener('click',()=>settings(ui));
     const find=el.querySelector('#n2FindPerson'),scope=el.querySelector('#n2ContactScope');
     if(find&&scope){
@@ -486,9 +488,14 @@
     if(selectedId())return actor()?contact(this,typeof ch==='string'?lookup(ch)||E().findCharacterTarget(ch)?.char:ch):chooser(this);
     return originalProfile.call(this,ch,...args);
   };
-  ui.openEncounter=function(ent){if(selectedId())return actor()?contact(this,ent.char):chooser(this);return originalEncounter.call(this,ent);};
+  ui.openEncounter=function(ent){
+    if(!selectedId())return originalEncounter.call(this,ent);
+    if(!actor())return chooser(this);
+    return window.N2Gossip?.source(ent?.id)?window.N2Gossip.open(this,ent.id):contact(this,ent?.char);
+  };
   ui.handleWorldEntityClick=function(ent){
     if(selectedId()&&!actor())return chooser(this);
+    if(actor()&&window.N2Gossip?.source(ent?.id))return window.N2Gossip.open(this,ent.id);
     if(actor()&&ent?.char)return contact(this,ent.char);
     return originalWorld.call(this,ent);
   };

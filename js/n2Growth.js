@@ -27,10 +27,11 @@
     if(N().profile(a.id).educationProgram)return [];
     return tiers.filter(t=>t.rank===prev+1&&!/海归|海外/.test(t.edu)).map(t=>row(t.edu,t.edu,600+t.rank*400));
   }
-  function apply(group,id){
+  function apply(group,id,{source}={}){
     const a=N().actor(),e=E(),row=options(group).find(r=>r.id===id);
     if(!a||!row)return fail('该服务已不可办理，未扣款。');
-    if(!N().pay(row.price,a.id))return fail('当前钱包余额不足，未扣款。');
+    if(source&&N().walletMode(a.id)!==source)return fail('钱包已更换，请重新确认报名；未扣款。');
+    if(!N().pay(row.price,a.id,source?{source}:undefined))return fail('当前钱包余额不足，未扣款。');
     if(group==='education'){
       N().profile(a.id).educationProgram={from:a.edu||'高中',to:row.id,due:e.state.day+7};
       N().save();return {ok:true,msg:`已报名进修并支付 ¥${row.price}。七天后可来办理结业。`};
@@ -64,13 +65,11 @@
   }
   function open(ui,feedback=''){
     const a=N().actor();if(!a)return;
-    const esc=ui.escapeAttr,p=N().profile(a.id),course=p.educationProgram;
+    const esc=ui.escapeAttr,p=N().profile(a.id);
     ui.openModal(`<section class="relationship-desk" id="n2Growth">
       <h2 class="section-heading">华润商场 · 属性服务</h2>
       <p class="item-desc">${N().walletLabel(a.id)} ¥${p.balance.toLocaleString()}。历史统计不能购买或改写。</p>
-      ${course?`<p class="county-plan">当前进修：${esc(course.to)} · 第 ${Number(course.due)} 天结业
-        <button class="btn-subtle" id="n2GrowthFinish" type="button" ${E().state.day<course.due?'disabled':''}>办理结业</button></p>`:''}
-      <label class="n2-label">服务类别<select id="n2GrowthType">${Object.entries(groups).map(([id,g])=>`<option value="${id}">${g.label}</option>`).join('')}</select></label>
+      <label class="n2-label">服务类别<select id="n2GrowthType">${Object.entries(groups).filter(([id])=>id!=='education').map(([id,g])=>`<option value="${id}">${g.label}</option>`).join('')}</select></label>
       <label class="n2-label">选择项目<select id="n2GrowthOption"></select></label>
       <p class="item-desc" id="n2GrowthDescription"></p><p class="item-desc" id="n2GrowthFeedback" role="status">${esc(feedback)}</p>
       <div class="county-choices"><button class="btn-primary" type="button" id="n2GrowthApply">确认付款</button>
@@ -89,7 +88,6 @@
       if(!window.confirm(`从${N().walletLabel(a.id)}支付 ¥${q.price.toLocaleString()} 办理「${q.label}」？`))return;
       open(ui,apply(type.value,q.id).msg);
     };
-    const finishBtn=el.querySelector('#n2GrowthFinish');if(finishBtn)finishBtn.onclick=()=>{if(N().actor()?.id===a.id)open(ui,finish().msg);};
     el.querySelector('#n2GrowthBack').onclick=()=>window.N2Street.shop(ui);
   }
   window.N2Growth={open,options,apply,finish};

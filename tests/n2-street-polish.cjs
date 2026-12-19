@@ -30,7 +30,7 @@ const {chromium}=require('playwright');
    const original=await balance();
    await html('#n2CommerceStreet').click();
    const sheet=html('#modalSheet');
-   assert.equal(await html('.n2-storefront').count(),4);
+   assert.equal(await html('.n2-storefront').count(),5);
    assert.match(await html('#n2StreetBalance').innerText(),/¥/);
    assert.equal(await html('#modalOverlay').getAttribute('aria-labelledby'),'n2StreetTitle');
    const fits=()=>sheet.evaluate(x=>x.scrollWidth<=x.clientWidth+1);

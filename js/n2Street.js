@@ -83,7 +83,8 @@
       ['clinic','华佗诊所','生育保护',protection(p),'✚'],
       ['shop','华润商场','个人装扮','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0),'✦'],
       ['hotel','宜家酒店','同行与休息','房费 '+cash(terms.hotel.price)+' · 双方确认','▣'],
-      ['careers','劳务市场','职业选择','当前：'+(actor.job||'未登记'),'⚒']
+      ['careers','劳务市场','职业选择','当前：'+(actor.job||'未登记'),'⚒'],
+      ['school','临江进修学校','学历进修',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前：'+(actor.edu||'未登记'),'▤']
     ];
     openPanel(ui,'临江县商业街',actor,
       '<div class="n2-storefronts" aria-label="商业街店铺">'+
@@ -95,6 +96,7 @@
         listen(root,'shop',()=>shop(ui));
         listen(root,'hotel',()=>hotel(ui));
         listen(root,'careers',()=>careers(ui));
+        listen(root,'school',()=>school(ui));
         listen(root,'close',()=>ui.closeModal());
       },{focus:focus?btnSelector(focus):''});
   }
@@ -144,7 +146,7 @@
       '<p class="county-plan">耐心 '+(actor.patience??65)+'/100 · 社交力 '+p.socialSkill+'/100 · 生活力 '+p.lifeSkill+'/100</p>'+
       item(ui,actor,terms.patience,atMax(actor.patience)?'耐心已达上限。':'')+
       item(ui,actor,terms.social,atMax(p.socialSkill)?'社交力已达上限。':'')+
-      item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':'')+actions(button('growth','生活、形象与进修')),root=>{
+      item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':'')+actions(button('growth','生活与形象服务')),root=>{
         listen(root,'growth',()=>window.N2Growth.open(ui));
         const again=(message,id)=>shop(ui,message,id);
         listen(root,'grooming',()=>buy(ui,actor,terms.grooming,q=>{q.appeal=Math.min(100,(Number(q.appeal)||0)+5);},again));
@@ -156,6 +158,42 @@
         listen(root,'social',()=>buy(ui,actor,terms.social,q=>{q.socialSkill=Math.min(100,q.socialSkill+5);},again));
         listen(root,'life',()=>buy(ui,actor,terms.life,q=>{q.lifeSkill=Math.min(100,q.lifeSkill+5);},again));
       },{backTo:()=>open(ui,'shop'),notice,focus:focus?btnSelector(focus):''});
+  }
+  function school(ui,notice,focus){
+    const actor=api()?.actor();if(!actor){open(ui);return;}
+    const growth=window.N2Growth,course=profile(actor).educationProgram;
+    const current='<p class="county-plan">当前学历：<strong>'+safe(ui,actor.edu||'未登记')+'</strong></p>';
+    const rows=growth.options('education').map((row,index)=>({...row,id:'school-course-'+index,key:row.id,
+      info:'下一档学历 · 第 '+(day()+7)+' 天起可办理结业。'}));
+    const ready=course&&Number.isSafeInteger(course.due)&&day()>=course.due;
+    const content=course?
+      '<p class="item-desc">已报名：'+safe(ui,course.from)+' → '+safe(ui,course.to)+'。第 '+safe(ui,course.due)+' 天起可办理结业。</p>'+
+      (ready?actions(button('school-finish','办理结业（无需再付费）',true)):
+        '<p class="county-plan">学习中 · 剩余 '+Math.max(0,Number(course.due)-day()||0)+' 天；不能提前结业。</p>'):
+      rows.length?'<p class="item-desc">选择下一档学历。报名当天付款，学习满 7 天后回学校结业；报名不立即改变学历。</p>'+
+        rows.map(row=>item(ui,actor,row)).join(''):
+        '<p class="item-desc">当前已达到进修学校可授予的最高学历。</p>';
+    openPanel(ui,'临江进修学校',actor,current+content,root=>{
+      listen(root,'school-finish',event=>{
+        if(!sameActor(actor)){open(ui);return;}
+        event.currentTarget.disabled=true;
+        school(ui,growth.finish());
+      });
+      for(const row of rows)listen(root,row.id,()=>{
+        if(!sameActor(actor)){open(ui);return;}
+        const source=api().walletMode(actor.id);
+        openPanel(ui,'确认报名：'+row.label,actor,
+          '<p class="item-desc">从'+safe(ui,api().walletLabel(actor.id))+'支付报名费。第 '+(day()+7)+' 天起可免费办理结业。</p>'+
+          checkout(ui,actor,row.price)+actions(button('cancel','返回学校')+button('confirm','确认报名并支付',true)),dialog=>{
+            listen(dialog,'cancel',()=>school(ui,null,row.id));
+            listen(dialog,'confirm',event=>{
+              if(!sameActor(actor)){open(ui);return;}
+              event.currentTarget.disabled=true;
+              school(ui,growth.apply('education',row.key,{source}));
+            });
+          });
+      });
+    },{backTo:()=>open(ui,'school'),notice,focus:focus?btnSelector(focus):''});
   }
   function picker(ui,id,queryId,queryTitle,title,query){
     return '<div class="n2-street-picker"><label class="relationship-peer" for="'+queryId+'">'+queryTitle+
@@ -271,5 +309,5 @@
         });
       });
   }
-  window.N2Street={open,clinic,shop,hotel,careers};
+  window.N2Street={open,clinic,shop,hotel,careers,school};
 })();
