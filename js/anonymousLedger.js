@@ -240,12 +240,13 @@
       if (starts.length) eng.state.anonymousPregnancies = [...pregnancies(eng),...starts.map(p=>({motherId:p.id,dueDay}))];
     }
     if(payment?.personal)payment.credit();
+    const flirtReward=window.N2?.awardFlirtBonus?.(group,'匿名活动')||{total:0,msg:''};
     eng.saveGame();
     const paid=payment?.personal?payment.summary:'已支付 '+money(price)+' 游戏经费';
-    return {ok:true,venue:venueId,reactions:feedback(group.length),msg:guaranteed?paid+'，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
+    return {ok:true,venue:venueId,reactions:feedback(group.length),flirtBonus:flirtReward.total,msg:(guaranteed?paid+'，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
       paidSafe?'已安全付费登记 · '+paid+'，不会新增怀孕。':
       risky?'已登记 · '+paid+'。'+(accepted.length?'若有后续，仅在当事人个人页显示。':'当前组合不会产生孕期。'):
-        '已安全登记，不会新增怀孕。'};
+        '已安全登记，不会新增怀孕。')+flirtReward.msg};
   }
 
   function settle(eng) {

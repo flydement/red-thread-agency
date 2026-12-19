@@ -4581,10 +4581,10 @@
         ${(()=>{const eng=window.GameEngine,entries=eng.getUnspokenSecretEntries?.(ch)||[],set=new Set(entries.map(x=>x.text)),presets=eng.getUnspokenSecretPresets?.()||[],catalog=eng.getUnspokenSecretEffectCatalog?.()||[];return `<details id="profileUnspokenSecrets" class="profile-fold n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
           <summary>🔒 不能说的秘密 · 全局私有属性（${entries.length}）</summary>
           <p class="item-desc">红娘模式可直接增删并实时全局同步；个人模式下仅该人物自己可见（其他街坊不可见）。</p>
-          ${entries.length?`<div class="n2-secret-chips">${entries.map((entry,i)=>`<span class="n2-secret-chip" title="${this.escapeAttr(entry.desc)}">${this.escapeAttr(entry.text)}<em class="n2-secret-eff">${this.escapeAttr(entry.label)}</em><button type="button" class="n2-secret-del" data-profile-secret-del="${i}" aria-label="移除${this.escapeAttr(entry.text)}" title="移除">×</button></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">该人物暂未记录不能说的秘密。</p>'}
+          ${entries.length?`<div class="n2-secret-chips">${entries.map((entry,i)=>`<span class="n2-secret-chip" title="${this.escapeAttr(entry.desc)}"><span class="n2-secret-chip-main"><strong>${this.escapeAttr(entry.text)}</strong><em class="n2-secret-eff">${this.escapeAttr(entry.label)}</em><button type="button" class="n2-secret-del" data-profile-secret-del="${i}" aria-label="移除${this.escapeAttr(entry.text)}" title="移除">×</button></span><small class="n2-secret-eff-desc">${this.escapeAttr(entry.desc)}</small></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">该人物暂未记录不能说的秘密。</p>'}
           <div class="n2-secret-section">
             <h3>快速点选添加 / 取消</h3>
-            <div class="n2-secret-presets">${presets.map((item,i)=>{const eff=eng.normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-profile-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${this.escapeAttr(eff?.desc||'')}">${set.has(item)?'✓ ':'+ '}${this.escapeAttr(item)}</button>`;}).join('')}</div>
+            <div class="n2-secret-presets">${presets.map((item,i)=>{const eff=eng.normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-profile-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${this.escapeAttr(eff?.desc||'')}"><span>${set.has(item)?'✓ ':'+ '}${this.escapeAttr(item)}</span>${eff?.label?`<small class="n2-secret-preset-eff">${this.escapeAttr(eff.label)}</small>`:''}</button>`;}).join('')}</div>
           </div>
           <form id="profileSecretCustomForm" class="n2-secret-section">
             <label class="n2-label" for="profileSecretCustomInput">自定义私有属性（最多 30 字）
@@ -4777,7 +4777,7 @@
         ${window.CareerDisclosure.markup(window.GameEngine,window.CareerDisclosure.profileContext(window.GameEngine,ch.id),this.escapeAttr,opts.careerFeedback)}
         ${window.N2&&!window.N2.selectedId()&&window.RelationshipOrientation.editable(window.GameEngine,ch.id,opts)?`<details id="n2RedStats" class="profile-fold county-plan" ${opts.n2RedFeedback?'open':''}>
           <summary>人物属性 · 魅力与性感</summary>
-          <p>魅力 <strong data-n2-red-charm>${window.N2.profile(ch.id).charm}</strong>/100 · 性感 <strong data-n2-red-appeal>${window.N2.profile(ch.id).appeal}</strong>/100</p>
+          <p>魅力 <strong data-n2-red-charm>${window.N2.profile(ch.id).charm}</strong>/100 · 性感 <strong data-n2-red-appeal>${window.N2.profile(ch.id).appeal}</strong>/100${ch.age>=18?` · 风骚 <strong data-n2-red-flirt>${window.N2.profile(ch.id).flirt}</strong>/100`:''}</p>
           <p class="item-desc">与角色个人模式同步，只读。提升属性需由角色本人去华润商场购买道具。</p>
           <button class="btn-subtle" type="button" id="n2RedGoShop">以此人物前往华润商场</button>
         </details>`:''}
@@ -6249,7 +6249,7 @@
         </div>
         ${n2Actor?`<details class="sb-section" id="n2SandboxSection" open>
           <summary>🧪 个人模式沙盒工具（当前身份：${this.escapeAttr(n2Actor.name)}）</summary>
-          <p class="item-desc">当前个人钱包 ¥${window.N2.profile(n2Actor.id).personalBalance.toLocaleString()} · 魅力 ${window.N2.profile(n2Actor.id).charm} · 性感 ${window.N2.profile(n2Actor.id).appeal} · 社交 ${window.N2.profile(n2Actor.id).socialSkill} · 生活 ${window.N2.profile(n2Actor.id).lifeSkill} · ${window.N2.protected(n2Actor.id)?'生育保护生效中':'无生育保护'}</p>
+          <p class="item-desc">当前个人钱包 ¥${window.N2.profile(n2Actor.id).personalBalance.toLocaleString()} · 魅力 ${window.N2.profile(n2Actor.id).charm} · 性感 ${window.N2.profile(n2Actor.id).appeal}${n2Actor.age>=18?` · 风骚 ${window.N2.profile(n2Actor.id).flirt}`:''} · 社交 ${window.N2.profile(n2Actor.id).socialSkill} · 生活 ${window.N2.profile(n2Actor.id).lifeSkill} · ${window.N2.protected(n2Actor.id)?'生育保护生效中':'无生育保护'}</p>
           <div class="sb-grid">
             <button type="button" class="btn-subtle" id="n2SbAdd10k">个人钱包 +¥10,000</button>
             <button type="button" class="btn-subtle" id="n2SbAdd100k">个人钱包 +¥100,000</button>
@@ -6564,10 +6564,12 @@
         document.getElementById('n2SbMaxStats')?.addEventListener('click',()=>{
           const prof=window.N2.profile(n2Actor.id);
           prof.charm=100;prof.appeal=100;prof.socialSkill=100;prof.lifeSkill=100;
+          if(n2Actor.age>=18)prof.flirt=100;
           for(const copy of window.FamilyLife.roster(eng).get(n2Actor.id)||[n2Actor]){
             copy.charm=100;copy.appeal=100;copy.patience=100;
+            if(copy.age>=18)copy.flirt=100;
           }
-          n2Refresh(`${n2Actor.name} 的魅力、性感、社交、生活与耐心已全部拉满。`);
+          n2Refresh(`${n2Actor.name} 的魅力、性感${n2Actor.age>=18?'、风骚':''}、社交、生活与耐心已全部拉满。`);
         });
         document.getElementById('n2SbMaxRapport')?.addEventListener('click',()=>{
           let count=0;

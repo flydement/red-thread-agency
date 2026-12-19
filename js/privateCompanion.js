@@ -181,9 +181,10 @@
       if(t.intimateCount===1)delete t.nextCheckDay; // Old text-only activity is not a private encounter.
       if(!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
     }
-    if(!already||mode==='risk')eng.saveGame();
+    const flirtReward=window.N2?.awardFlirtBonus?.(people,'私密伴侣')||{total:0,msg:''};
+    if(!already||mode==='risk'||flirtReward.total>0)eng.saveGame();
     const msg=already?'双方已分别同意，私密沟通已完成；今天已记过，不重复计数。':`双方已分别同意，私密沟通记 1 次（累计 ${t.intimateCount} 次）。`;
-    return {ok:true,completed:true,count:t.intimateCount,msg:msg+(birth||'')};
+    return {ok:true,completed:true,count:t.intimateCount,flirtBonus:flirtReward.total,msg:msg+(birth||'')+flirtReward.msg};
   }
   function cancelIntimate(eng,id){pendingFor(eng).delete(id);}
 

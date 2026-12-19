@@ -44,6 +44,7 @@
     }
     p.charm=clamp(p.charm,0,100,person?.charm??50);
     p.appeal=clamp(p.appeal,0,100,person?.appeal??50);
+    p.flirt=clamp(p.flirt,0,100,person?.flirt??0);
     p.socialSkill=clamp(p.socialSkill,0,100,50);
     p.lifeSkill=clamp(p.lifeSkill,0,100,50);
     p.contraceptionUntil=clamp(p.contraceptionUntil,0,1e7,0);
@@ -228,13 +229,13 @@
         <span class="n2-secret-lock">仅本人与红娘可见</span></div>
       <p class="item-desc">每条秘密都会绑定真实效果并全局同步（红娘模式可查看，个人模式仅自己可见）。自定义输入会自动按关键词匹配效果，也可手动指定生效方向，读档后永久保留。</p>
       <div class="n2-secret-box">
-        <div class="n2-secret-box-head"><strong>已收藏的私有属性（${entries.length}）</strong><small>悬停查看详细加成 · 点击 × 移除</small></div>
-        ${entries.length?`<div class="n2-secret-chips">${entries.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}">${esc(entry.text)}<em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span>`).join('')}</div>`:
+        <div class="n2-secret-box-head"><strong>已收藏的私有属性（${entries.length}）</strong><small>效果已直接显示 · 点击 × 移除</small></div>
+        ${entries.length?`<div class="n2-secret-chips">${entries.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}"><span class="n2-secret-chip-main"><strong>${esc(entry.text)}</strong><em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span><small class="n2-secret-eff-desc">${esc(entry.desc)}</small></span>`).join('')}</div>`:
           '<p class="item-desc n2-secret-empty">还没有添加任何不能说的秘密，点下方标签一键加入或自己写一条。</p>'}
       </div>
       <div class="n2-secret-section">
         <h3>快速点选添加（每项均有独立效果）</h3>
-        <div class="n2-secret-presets">${UNSPOKEN_SECRET_PRESETS.map((item,i)=>{const eff=E().normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${esc(eff?.desc||'')}">${set.has(item)?'✓ ':'+ '}${esc(item)}</button>`;}).join('')}</div>
+        <div class="n2-secret-presets">${UNSPOKEN_SECRET_PRESETS.map((item,i)=>{const eff=E().normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${esc(eff?.desc||'')}"><span>${set.has(item)?'✓ ':'+ '}${esc(item)}</span>${eff?.label?`<small class="n2-secret-preset-eff">${esc(eff.label)}</small>`:''}</button>`;}).join('')}</div>
       </div>
       <form id="n2SecretCustomForm" class="n2-secret-section">
         <label class="n2-label" for="n2SecretCustomInput">自定义私有属性（最多 30 字）
@@ -316,7 +317,7 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${p.charm}</b> · 性感 <b>${p.appeal}</b> · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${p.charm}</b> · 性感 <b>${p.appeal}</b>${a.age>=18?` · 风骚 <b>${p.flirt}</b>`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${a.wealthSub?'（'+esc(a.wealthSub)+'）':''} · 个人 ¥${p.personalBalance.toLocaleString()}（${liquidity(p.personalBalance)}） · 共用 ¥${money().toLocaleString()}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}</div>
       </div>
@@ -382,7 +383,7 @@
       ${(()=>{const sec=getUnspokenSecretEntries(a.id);return `<details id="n2ProfileUnspokenSecrets" class="profile-fold county-plan n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
         <summary>🔒 不能说的秘密 · 仅自己可见（${sec.length}）</summary>
         <p class="item-desc">每条均有独立效果并已同步到全局（红娘模式可查看，个人模式仅自己可见）。</p>
-        ${sec.length?`<div class="n2-secret-chips">${sec.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}">${esc(entry.text)}<em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-n2-profile-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">暂未添加私有属性。</p>'}
+        ${sec.length?`<div class="n2-secret-chips">${sec.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}"><span class="n2-secret-chip-main"><strong>${esc(entry.text)}</strong><em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-n2-profile-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span><small class="n2-secret-eff-desc">${esc(entry.desc)}</small></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">暂未添加私有属性。</p>'}
         <div class="county-choices" style="margin-top:8px;"><button type="button" class="btn-subtle" id="n2ProfileOpenSecrets">+ 添加 / 管理秘密</button></div>
       </details>`;})()}
       ${ui.renderProfilePersonalDetails(a)}
@@ -536,7 +537,7 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="对方外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${peerProf.charm}</b> · 性感 <b>${peerProf.appeal}</b> · 耐心 ${q.patience??65}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${peerProf.charm}</b> · 性感 <b>${peerProf.appeal}</b>${q.age>=18?` · 风骚 <b>${peerProf.flirt}</b>`:''} · 耐心 ${q.patience??65}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${(q.knownWealthSub||unlockedSet.has('trait'))&&q.wealthSub?'（'+esc(q.wealthSub)+'）':''}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 心事：${esc((q.unlockedHidden||unlockedSet.has('secrets'))?(hObj?hObj.name:'无'):'尚未坦白')}</div>
       </div>
@@ -988,21 +989,22 @@
         const ownIds=new Set(s.marriages.filter(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(q=>q.id===a.id)).map(m=>m.id));
         const officeTodo=(e.getDailyTodoData({}).items||[]).filter(r=>r.targetId===a.id||ownIds.has(r.targetId));
         const relatedView=officeTodo.length?`<h3>与我有关的事务所待办</h3>
-          ${officeTodo.map(r=>`<button type="button" class="btn-subtle n2-todo" ${r.targetId===a.id?
-            `data-n2-person="${esc(a.id)}"`:`data-n2-family="${esc(r.targetId)}"`}>${esc(r.categoryLabel)} · ${esc(r.reason)}</button>`).join('')}`:'';
+          <div class="n2-todo-grid">${officeTodo.map(r=>`<button type="button" class="btn-subtle n2-todo" ${r.targetId===a.id?
+            `data-n2-person="${esc(a.id)}"`:`data-n2-family="${esc(r.targetId)}"`}>${esc(r.categoryLabel)} · ${esc(r.reason)}</button>`).join('')}</div>`:'';
         const button=(event,key,label)=>`<button class="btn-subtle" type="button" data-n2-event="${esc(event.id)}" data-n2-event-act="${key}">${label}</button>`;
-        const eventView=events.map(event=>{
+        const eventCards=events.map(event=>{
           const stage=event.stage, today=event.day===s.day;
           const controls=stage==='claimed'?'已领取个人补贴':
             stage==='attended'?(event.settled?button(event,'claim','领取个人补贴 ¥80'):'已到场，等待结算'):
             stage==='signed'?(today?button(event,'attend','本人签到'):'')+(event.day>=s.day?button(event,'cancel','取消报名'):'已错过签到'):
             !event.settled&&event.day>=s.day?button(event,'signup','个人报名'):'已结束';
-          return `<article class="county-plan"><strong>第 ${event.day} 天 · ${esc(event.name)}</strong><div class="county-choices">${controls}</div></article>`;
-        }).join('')||'<p class="item-desc">还没有开放的社区活动。事务所预约后会在此出现。</p>';
+          return `<article class="county-plan n2-todo-card"><strong>第 ${event.day} 天 · ${esc(event.name)}</strong><div class="county-choices">${controls}</div></article>`;
+        }).join('');
+        const eventView=eventCards?`<div class="n2-todo-grid">${eventCards}</div>`:'<p class="item-desc">还没有开放的社区活动。事务所预约后会在此出现。</p>';
         content=nav+adultPrompt+`<h2 class="section-heading">我的待办</h2>
           <p class="item-desc">每天聊一次天，再拜访家庭或帮一次忙，可领取 ¥45。</p>
-          <ul><li>${personalGoals.chat} · ${tasks.done.chat?'已完成':'待完成'}</li>
-          <li>拜访家庭或帮街坊的忙 · ${tasks.done.visit||tasks.done.help?'已完成':'待完成'}</li></ul>
+          <ul class="n2-todo-grid n2-todo-goals"><li class="n2-todo-goal${tasks.done.chat?' is-done':''}">${personalGoals.chat} · ${tasks.done.chat?'已完成':'待完成'}</li>
+          <li class="n2-todo-goal${tasks.done.visit||tasks.done.help?' is-done':''}">拜访家庭或帮街坊的忙 · ${tasks.done.visit||tasks.done.help?'已完成':'待完成'}</li></ul>
           <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tab="dossiers">去聊天</button>
           <button type="button" class="btn-subtle" data-n2-host>去帮忙</button>
           <button type="button" class="btn-subtle" data-n2-tab="marriages">去拜访</button>
@@ -1095,7 +1097,38 @@
     return {id:'n2-matchmaker',name:'红娘',gender:'F',age:29,job:'婚介所老板',look:{skin:'#fde4d2',templateId:'f_career_thirty'},
       portraitStyling:{color:'vermilion',accessory:'camellia_brooch'}};
   }
-  window.N2={actor,profile,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  function flirtBonusAmount(value){
+    const v=Math.floor(Number(value)||0);
+    return v>=80?500+(v-80)*50:0;
+  }
+  function awardFlirtBonus(participants,activityLabel='私密活动'){
+    const eng=E(),s=eng?.state;
+    if(!s||!Array.isArray(participants)||!participants.length)return {total:0,notes:[],msg:''};
+    const seen=new Set(),notes=[];
+    let total=0;
+    const isPersonal=Boolean(selectedId());
+    for(const person of participants){
+      if(!person?.id||seen.has(person.id))continue;
+      seen.add(person.id);
+      if(!(Number.isFinite(person.age)&&person.age>=18))continue;
+      const p=profile(person.id);
+      const val=clamp(p.flirt,0,100,0);
+      const bonus=flirtBonusAmount(val);
+      if(bonus<=0)continue;
+      if(isPersonal){
+        credit(bonus,person.id);
+      }else{
+        s.money=(Number(s.money)||0)+bonus;
+        if(s.stats)s.stats.totalIncome=(s.stats.totalIncome||0)+bonus;
+        p.personalBalance=Math.min(1e9,(Number(p.personalBalance)||0)+bonus);
+      }
+      total+=bonus;
+      notes.push(`${person.name||'参与者'}（风骚 ${val}）+¥${bonus}`);
+    }
+    const msg=notes.length?` ${activityLabel}风骚值收益：${notes.join('，')}。`:'';
+    return {total,notes,msg};
+  }
+  window.N2={actor,profile,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

@@ -6,6 +6,7 @@
     temporary:{id:'temporary',label:'购买避孕药',price:45,info:'游戏内获得 7 天防护，可重复续期。'},
     permanent:{id:'permanent',label:'绝育（游戏设定）',price:250,info:'在当前游戏内长期有效，可在诊所恢复。'},
     restore:{id:'restore',label:'恢复绝育（游戏设定）',price:60,info:'恢复生育剧情资格，不会清除已记录剧情。'},
+    flirtUpgrade:{id:'flirtUpgrade',label:'魅力形象调理（风骚值 +5）',price:120,info:'仅限成年角色。风骚值 +5（上限 100）；达 80 起参与匿名活动/私密伴侣每次额外获 ¥500（每多 1 点 +¥50）。'},
     grooming:{id:'grooming',label:'购置护理用品',price:65,info:'性感值 +5。'},
     fashion:{id:'fashion',label:'选购搭配',price:85,info:'个人魅力 +5。'},
     patience:{id:'patience',label:'购买舒缓茶点',price:50,info:'耐心 +5。不改变个人意愿。'},
@@ -81,7 +82,7 @@
     const p=profile(actor);
     const curTrait=((window.GAME_CONFIG.MAIN_TRAITS||{})[actor.mainTrait]?.name)||'未登记';
     const stores=[
-      ['clinic','华佗诊所','生育保护',protection(p)],
+      ['clinic','华佗诊所','生育保护 · 风骚调理',protection(p)+(adult(actor)?' · 风骚 '+(Number(p.flirt)||0):'')],
       ['shop','华润商场','外观·属性·家境·生活','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0)],
       ['salon','名媛管理铺','付费修改性格','当前性格 · '+curTrait],
       ['hotel','宜家酒店','同行与休息','房费 '+cash(terms.hotel.price)+' · 双方确认'],
@@ -132,10 +133,13 @@
   function clinic(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const p=profile(actor),ageReason=adult(actor)?'':'仅成年人物可办理。';
+    const flirtVal=Number(p.flirt)||0;
+    const flirtReason=ageReason||(flirtVal>=100?'风骚值已达上限 100。':'');
     openPanel(ui,'华佗诊所',actor,
-      '<p class="county-plan">'+safe(ui,protection(p))+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      '<p class="county-plan">'+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
       item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
-      item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason),root=>{
+      item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason)+
+      item(ui,actor,terms.flirtUpgrade,flirtReason),root=>{
         if(!adult(actor))return;
         const again=(message,id)=>clinic(ui,message,id);
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
@@ -143,6 +147,13 @@
         },again));
         listen(root,'permanent',()=>buy(ui,actor,terms.permanent,q=>{q.sterile=true;},again));
         listen(root,'restore',()=>buy(ui,actor,terms.restore,q=>{q.sterile=false;},again));
+        listen(root,'flirtUpgrade',()=>buy(ui,actor,terms.flirtUpgrade,q=>{
+          const next=Math.min(100,(Number(q.flirt)||0)+5);
+          q.flirt=next;
+          const roster=window.FamilyLife?.roster?.(window.GameEngine);
+          for(const c of roster?.get?.(actor.id)||[actor])c.flirt=next;
+          ui.renderAll?.();
+        },again));
       },{backTo:()=>open(ui,'clinic'),notice,focus:focus?btnSelector(focus):''});
   }
   function shop(ui,notice,focus){
