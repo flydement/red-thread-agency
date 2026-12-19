@@ -130,7 +130,11 @@
       const pending=window.N2Conversation?.unread(a.id)||0;
       const partner=window.M3PartnerInvites?.view();
       const partnerUnread=window.M3PartnerInvites?.unread(a.id)||0;
-      view=`${window.N2Conversation?`<button type="button" id="n2LifeDisclosures" class="btn-subtle">坦白请求${pending?' · '+pending:''}</button>`:''}
+      const hotel=window.M3Experience?.offer(a),hotelCard=hotel?`<article class="county-plan" id="m36HotelMail">
+        <h3>宜家酒店来信</h3><p>${esc(hotel.name)}（${hotel.known?'熟人':'陌生人'}）邀请你到宜家酒店见面。当天有效，不会自动入住或扣款。</p>
+        <div class="county-choices"><button type="button" class="btn-primary" id="m36HotelGo">确认 · 前往宜家酒店</button>
+        <button type="button" class="btn-subtle" id="m36HotelDecline">谢绝</button></div></article>`:'';
+      view=`${hotelCard}${window.N2Conversation?`<button type="button" id="n2LifeDisclosures" class="btn-subtle">坦白请求${pending?' · '+pending:''}</button>`:''}
         ${partner?`<button type="button" id="m34LifeInvites" class="btn-subtle">伴侣私密邀约${partnerUnread?' · '+partnerUnread+' 封待答复':''}</button>`:''}
         <h3>收到的邀约</h3>${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p>没有待回信的邀约。</p>'}
         <h3>已寄出</h3>${outgoing.map(r=>card(r,action(r.id,'cancel','撤回'))).join('')||'<p>没有等待回复的邀约。</p>'}`;
@@ -164,6 +168,15 @@
     };
     el.querySelectorAll('[data-n2-moment]').forEach(b=>b.onclick=()=>window.N2Moments.open(ui,b.dataset.n2Moment));
     el.querySelector('#n2LifeMeet')?.addEventListener('click',()=>{ui.closeModal();ui.setTab('dossiers');});
+    const hotel=section==='inbox'?window.M3Experience?.offer(a):null;
+    el.querySelector('#m36HotelGo')?.addEventListener('click',()=>{
+      if(!window.N2Street.openHotelInvite(ui,hotel))open(ui,'inbox','这封邀约已不可用。');
+    });
+    el.querySelector('#m36HotelDecline')?.addEventListener('click',()=>{
+      const ok=window.M3Experience.dismiss(hotel);
+      if(ok)ui.renderAll();
+      open(ui,'inbox',ok?'已谢绝酒店邀约。':'这封邀约已不可用。');
+    });
     el.querySelector('#m34LifeInvites')?.addEventListener('click',()=>window.M3PartnerInvites.open(ui));
     el.querySelector('#n2LifeDisclosures')?.addEventListener('click',()=>window.N2Conversation.mail(ui));
     el.querySelectorAll('[data-n2-life-tab]').forEach(b=>b.onclick=()=>open(ui,b.dataset.n2LifeTab));
@@ -201,6 +214,6 @@
     };
     el.querySelector('#n2LifeClose').onclick=()=>{ui.closeModal();ui.renderAll();};
   }
-  const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length+(window.M3PartnerInvites?.unread(id)||0):0;
+  const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length+(window.M3PartnerInvites?.unread(id)||0)+(window.M3Experience?.unread(id)||0):0;
   window.N2Life={open,unread,send,forceDate,decide,places,upcoming,preview};
 })();

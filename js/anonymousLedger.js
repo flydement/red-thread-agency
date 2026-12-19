@@ -253,7 +253,7 @@
     if (actor && window.N2?.spendEnergy) {
       window.N2.spendEnergy(actor.id, 5 * ids.length, '匿名者活动');
     }
-    window.PrivateHistory?.recordMany?.(eng, ids.map(pid=>window.N2?.lookup?.(pid)).filter(Boolean));
+    window.PrivateHistory?.recordMany?.(eng, group);
     const nextCounts = Object.create(null);
     Object.assign(nextCounts,counts(eng));
     for (const p of group) nextCounts[p.id] = Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id) + 1);

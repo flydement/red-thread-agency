@@ -518,10 +518,12 @@
     const fsCheck=checkFiftyShades(window.GameEngine,actor);
     const fsBlk=zeroReason||(fsCheck.ok?'':'未满足：'+fsCheck.reasons.join('、')+'。');
     const fsReward=calcFiftyShadesReward(window.GameEngine,actor);
+    const xp=window.M3Experience, projected=xp?.quote(actor,true)||0n;
+    const bonusLine=projected?'<p class="item-desc">完成下列私密项目时另有经验酬金 '+xp.cash(projected)+'（入个人钱包）；劳力换钱不计。</p>':'';
     openPanel(ui,'金钱当铺',actor,
       '<p class="county-plan">当前精力 '+formatEnergy(curE)+' · 卖身 <strong>'+sell+'</strong> 次 · 人体盛宴 <strong>'+feast+'</strong> 次 · 五十度灰 <strong>'+fifty+'</strong> 次</p>'+
       '<p class="item-desc">仅限成年角色以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法」；濒死（-100）须先办理「起死回生」。</p>'+
-      item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
+      bonusLine+item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
       item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 -10 · 卖身次数 +1',price:0,priceLabel:'+¥1,000'},blk)+
       item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零，卖身次数 +5、人体盛宴次数 +1；仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +¥10,000'},blk)+
       item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:'消耗「道具·性钥匙」×1；卖身 +50、五十度灰 +1；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
@@ -547,12 +549,12 @@
           prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+1;
           const roster=window.FamilyLife?.roster?.(window.GameEngine);
           for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;}
-          window.PrivateHistory?.recordOne?.(window.GameEngine,actor);
+          const xpNote=xp?.settle(actor)||'';
           const buff=Boolean(api().hasSuccubusTraining?.(actor.id));
           const reward=buff?2000:1000;
           api().credit(reward,actor.id);
           api().save();ui.renderAll?.();
-          pawn(ui,{ok:true,msg:`【美丽换钱】已入账 +¥${reward.toLocaleString('zh-CN')}${buff?'（魅魔培训 ×2）':''}，卖身次数累计 ${prof.sellBodyCount} 次。${sp.note}`},btnSelector('pawnBeauty'));
+          pawn(ui,{ok:true,msg:`【美丽换钱】已入账 +¥${reward.toLocaleString('zh-CN')}${buff?'（魅魔培训 ×2）':''}，卖身次数累计 ${prof.sellBodyCount} 次。${sp.note}${xpNote}`},btnSelector('pawnBeauty'));
         });
         listen(root,'pawnFeast',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -570,6 +572,8 @@
           const sterileNow=prof.sterile===true;
           const protNow=Boolean(api().protected?.(actor.id));
           const canPreg=actor.gender==='F'&&!pregNow&&!sterileNow&&!protNow;
+          window.PrivateHistory?.recordOne?.(eng,actor);
+          const xpNote=xp?.settle(actor)||'';
           if(buff){
             const sp=api().spendEnergy(actor.id,20,'人体盛宴',{skipSuccubusHalve:true});
             if(canPreg){
@@ -581,17 +585,17 @@
             }
             api().credit(20000,actor.id);
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:true,msg:`【人体盛宴 · 魅魔培训】免孕检直接入账 +¥20,000（×2）${canPreg?'，已进入怀孕状态（父亲未知）':''}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。${sp.note}`},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:true,msg:`【人体盛宴 · 魅魔培训】免孕检直接入账 +¥20,000（×2）${canPreg?'，已进入怀孕状态（父亲未知）':''}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。${sp.note}${xpNote}`},btnSelector('pawnFeast'));return;
           }
           api().setEnergy(actor.id,0);
           if(actor.gender!=='F'){
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因角色非女性无法受孕，本次无金钱奖励，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因角色非女性无法受孕，本次无基础酬金，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));return;
           }
           if(pregNow||sterileNow||protNow){
             const why=pregNow?'当前已怀孕':sterileNow?'当前已绝育':'当前处于避孕保护期';
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因${why}无法受孕，本次无金钱奖励，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因${why}无法受孕，本次无基础酬金，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));return;
           }
           actor.isUnmarriedPregnant=true;
           actor.pregnancyFatherId='';
@@ -600,7 +604,7 @@
           actor.pregnancyDueDay=day()+270;
           api().credit(10000,actor.id);
           api().save();ui.renderAll?.();
-          pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零（0/100），已进入怀孕状态（父亲未知），入账 +¥10,000，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));
+          pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零（0/100），已进入怀孕状态（父亲未知），入账 +¥10,000，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));
         });
         listen(root,'pawnFiftyShades',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -631,13 +635,14 @@
           window.PrivateHistory?.recordOne?.(eng,actor);
           api().setEnergy(actor.id,-100);
           api().credit(rewardInfo.total,actor.id);
+          const xpNote=xp?.settle(actor)||'';
           api().save();
           ui.renderAll?.();
           const detailParts=['基础 '+cash(rewardInfo.base)];
           if(rewardInfo.virginBonus)detailParts.push('无性经历 +'+cash(rewardInfo.virginBonus));
           if(rewardInfo.nonWorkerBonus)detailParts.push('非失足妇女 +'+cash(rewardInfo.nonWorkerBonus));
           if(rewardInfo.buff)detailParts.push('魅魔培训总收益 ×2');
-          ui.toast?.(`已完成「五十度灰」，入账 +${cash(rewardInfo.total)}，当前处于濒死状态（-100/100）。`,'warn');
+          ui.toast?.(`已完成「五十度灰」，入账 +${cash(rewardInfo.total)}，当前处于濒死状态（-100/100）。${xpNote}`,'warn');
           open(ui,'clinic');
         });
         listen(root,'pawnDisclose',()=>{
@@ -801,10 +806,19 @@
         });
       },{backTo:()=>open(ui,'hotel'),notice,focus});
   }
-  function hotelConsent(ui,actor,guestOrList){
+  function openHotelInvite(ui,invite){
+    if(!window.M3Experience?.valid(invite))return false;
+    const model=api(),actor=model.actor(),guest=model.lookup(invite.from);
+    if(!guest)return false;
+    hotelConsent(ui,actor,[guest],invite);return true;
+  }
+  function hotelConsent(ui,actor,guestOrList,invite=null){
     const guests=Array.isArray(guestOrList)?guestOrList:[guestOrList].filter(Boolean);
     const participants=[actor,...guests];
-    const model=api(),protectedAny=participants.some(p=>model.protected(p.id));
+    const model=api(),protectedAny=participants.some(p=>model.protected(p.id)),xp=window.M3Experience;
+    const bonusPreview=participants.map(p=>({person:p,amount:xp?.quote(p,true)||0n})).filter(x=>x.amount);
+    const back=()=>invite?window.N2Life.open(ui,'inbox'):hotel(ui,null,'#n2HotelGuest');
+    const available=()=>invite?xp.valid(invite):guests.every(g=>eligibleHotel(actor,g,model));
     const singleOpposite=guests.length===1&&actor.gender!==guests[0].gender;
     const showRisk=!protectedAny&&singleOpposite&&[actor,guests[0]].every(p=>p.childPlanPreference!==false);
     const opt=(id,text)=>'<label class="county-opt"><input type="checkbox" id="'+id+'">'+safe(ui,text)+'</label>';
@@ -813,6 +827,7 @@
     openPanel(ui,'旅馆 · 确认入住（'+participants.length+' 人）',actor,checkout(ui,actor,terms.hotel.price)+
       '<p class="item-desc">参与者：'+safe(ui,participants.map(p=>hotelPersonLabel(p)).join('、'))+'</p>'+
       '<p class="item-desc">精力预计消耗：<strong id="n2HotelEnergyPreview">'+(5*participants.length)+'</strong> 点'+safe(ui,trioHint)+'。任何一方不同意，可以返回且不扣费。</p>'+
+      (bonusPreview.length?'<p class="item-desc">完成后进个人钱包的经验酬金：'+safe(ui,bonusPreview.map(x=>x.person.name+' +'+xp.cash(x.amount)).join('、'))+'。</p>':'')+
       '<fieldset class="n2-consent"><legend>入住确认</legend>'+
       opt('n2HotelActorAgree',actor.name+' 同意本次入住及私密剧情')+
       guests.map((g,i)=>opt('n2HotelGuestAgree_'+i,g.name+' 同意本次入住及私密剧情')).join('')+
@@ -824,7 +839,7 @@
         opt('n2HotelActorRisk',actor.name+' 同意本次可能出现生育剧情')+
         opt('n2HotelGuestRisk',guests[0].name+' 同意本次可能出现生育剧情')+'</details>':
         '<p class="item-desc">'+(protectedAny?'至少一人已有防护，本次不会触发生育剧情。':'本次不会触发生育剧情。')+'</p>')+
-      actions(button('cancel','返回选择')+button('checkin','支付 '+cash(terms.hotel.price)+' 并入住',true)),root=>{
+      actions(button('cancel',invite?'返回来信':'返回选择')+button('checkin','支付 '+cash(terms.hotel.price)+' 并入住',true)),root=>{
         const checked=id=>Boolean(root.querySelector('#'+id)?.checked);
         const mutual=()=>checked('n2HotelActorAgree')&&guests.every((_,i)=>checked('n2HotelGuestAgree_'+i));
         const submit=root.querySelector(btnSelector('checkin'));
@@ -849,15 +864,16 @@
           submit.disabled=!mutual()||!canPay(actor,terms.hotel.price);
         };
         root.addEventListener('change',sync);sync();
-        listen(root,'cancel',()=>hotel(ui,null,'#n2HotelGuest'));
+        listen(root,'cancel',back);
         listen(root,'checkin',()=>{
-          if(!mutual()||!sameActor(actor)||!guests.every(g=>eligibleHotel(actor,g,model))){hotel(ui);return;}
+          if(!root.isConnected||!mutual()||!sameActor(actor)||!available()){back();return;}
           const eCheck=model.canSpendEnergy?model.canSpendEnergy(actor.id,'宜家酒店开房'):{ok:true};
-          if(!eCheck.ok){hotel(ui,{ok:false,msg:eCheck.msg});return;}
+          if(!eCheck.ok){if(invite)ui.toast?.(eCheck.msg,'warn');else hotel(ui,{ok:false,msg:eCheck.msg});return;}
           submit.disabled=true;
           if(!model.pay(terms.hotel.price)){
-            hotel(ui,{ok:false,msg:'当前钱包余额不足，本次没有扣款。'});return;
+            ui.toast?.('当前钱包余额不足，本次没有扣款。','warn');sync();return;
           }
+          if(invite)xp.dismiss(invite,{save:false});
           const liveProtection=participants.some(p=>model.protected(p.id));
           let note='';
           if(!liveProtection&&showRisk&&checked('n2HotelActorRisk')&&checked('n2HotelGuestRisk')){
@@ -866,6 +882,7 @@
           const askFee=checked('n2HotelAskServiceFee');
           model.recordHotelCheckin?.(participants,'宜家酒店');
           window.PrivateHistory?.recordMany?.(window.GameEngine,participants);
+          const xpNote=participants.map(p=>xp?.settle(p)||'').filter(Boolean).join(' ');
           const bargainAmt=Number(bSel?.value)||0;
           const bargain=resolveHotelBargain(actor,bargainAmt,model,Math.random);
           const outcome=calcHotelOutcome(actor,guests,askFee,model,bargain.bonus);
@@ -897,10 +914,11 @@
             (bargain.note?'<p class="n2-street-note">'+safe(ui,bargain.note)+'</p>':'')+
             (eSpent?'<p class="n2-street-note">'+safe(ui,eSpent.note)+'</p>':'')+
             (feeNote?'<p class="n2-street-note">'+safe(ui,feeNote)+'</p>':'')+
-            (note?'<p class="item-desc">'+safe(ui,note)+'</p>':''),()=>{},{backTo:()=>hotel(ui)});
+            (xpNote?'<p class="n2-street-note" id="m36HotelExperience">'+safe(ui,xpNote)+'</p>':'')+
+            (note?'<p class="item-desc">'+safe(ui,note)+'</p>':''),()=>{},{backTo:back});
         });
       });
   }
   function openShop(ui,shopId){if(shopId==='clinic')return clinic(ui);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
-  window.N2Street={terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome};
+  window.N2Street={terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();

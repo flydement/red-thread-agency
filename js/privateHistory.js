@@ -65,18 +65,22 @@
     if(!enabled(eng)||!adult(pair?.male)||!adult(pair?.female)||pair.male.id===pair.female.id||pair.forced)return false;
     lockPerson(eng,pair.male);
     lockPerson(eng,pair.female);
+    window.M3Experience?.record(eng,[pair.male,pair.female]);
     return true;
   }
 
   function recordOne(eng,person) {
     if(!eng||!enabled(eng)||!adult(person))return false;
-    return lockPerson(eng,person);
+    if(!lockPerson(eng,person))return false;
+    window.M3Experience?.record(eng,[person]);
+    return true;
   }
 
-  function recordMany(eng,people) {
+  function recordMany(eng,people,{count=true}={}) {
     if(!eng||!enabled(eng)||!Array.isArray(people))return false;
     let any=false;
     for(const p of people){if(adult(p)&&lockPerson(eng,p))any=true;}
+    if(any&&count)window.M3Experience?.record(eng,people);
     return any;
   }
 

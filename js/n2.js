@@ -547,6 +547,7 @@
         ${sec.length?`<div class="n2-secret-chips">${sec.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}"><span class="n2-secret-chip-main"><strong>${esc(entry.text)}</strong><em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-n2-profile-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span><small class="n2-secret-eff-desc">${esc(entry.desc)}</small></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">暂未添加私有属性。</p>'}
         <div class="county-choices" style="margin-top:8px;"><button type="button" class="btn-subtle" id="n2ProfileOpenSecrets">+ 添加 / 管理秘密</button></div>
       </details>`;})()}
+      ${adultOn&&window.M3Experience?window.M3Experience.profileMarkup(a):''}
       ${ui.renderProfilePersonalDetails(a)}
       <details class="profile-fold"><summary>履历与当前关系</summary>
        <h3>职业轨迹</h3><ul>${history(a.occupationHistory,'job')}</ul>
@@ -627,6 +628,12 @@
       save();ui.renderAll();
       const fb=document.getElementById('n2ProfileBackgroundFeedback');
       if(fb)fb.textContent=res?.msg||'已保存地区与背景偏好。';
+    });
+    document.getElementById('m36ReceiveHotel')?.addEventListener('change',ev=>{
+      if(actor()?.id!==a.id||!window.M3Experience.setMail(ev.target.checked))return;
+      document.getElementById('m36MailStatus').textContent=ev.target.checked?
+        '已开启。达到 12 级后可收到来信，是否赴约仍由自己决定。':'已关闭，不再显示酒店邀约。';
+      ui.renderAll();
     });
     document.getElementById('n2ProfileAnonVoteSave')?.addEventListener('click',()=>{
       const v=document.getElementById('n2ProfileAnonVote').value;
