@@ -44,15 +44,3 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git am --3way /tmp/update.patch || (git am --abort && exit 1)
           git push origin HEAD:N2
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "."
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
