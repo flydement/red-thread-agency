@@ -2,7 +2,9 @@
 (()=>{
   const E=()=>window.GameEngine;
   const uniq=(xs)=>[...new Set(xs)];
-  const people=()=>[...window.FamilyLife.roster(E()).values()].map(list=>list[0]).filter(p=>p.age>=18&&!p.dead&&!p.deceased&&!p.arrested);
+  const playable=p=>Boolean(p?.id&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
+    !['dead','deceased','archived','arrested','ordained'].includes(p.status));
+  const people=()=>[...window.FamilyLife.roster(E()).values()].map(list=>list.find(playable)).filter(Boolean);
   const lookup=id=>people().find(p=>p.id===id);
   const data=()=>{
     const s=E().state;
@@ -11,13 +13,26 @@
     if(!s.n2.rapport||typeof s.n2.rapport!=='object'||Array.isArray(s.n2.rapport))s.n2.rapport={};
     return s.n2;
   };
-  const actor=()=>E().state&&E().state.n2?.actorId?lookup(E().state.n2.actorId)||null:null;
+  const selectedId=()=>E().state?.n2?.actorId||'';
+  const actor=()=>selectedId()?lookup(selectedId())||null:null;
+  const money=()=>Number.isFinite(E().state?.money)?E().state.money:0;
+  const walletMode=(id=actor()?.id)=>E().state?.n2?.profiles?.['p:'+id]?.walletSource==='shared'?'shared':'personal';
+  const walletLabel=(id=actor()?.id)=>walletMode(id)==='shared'?'共用钱包':'个人钱包';
+  const startingFunds=p=>({1:10000,2:20000,3:35000,4:55000}[p?.wealthTier]??20000);
+  const liquidity=amount=>amount>=35000?'宽裕':amount>=15000?'稳健':amount>=5000?'一般':'紧张';
   const clamp=(n,lo,hi,fallback)=>Number.isFinite(n)?Math.min(hi,Math.max(lo,Math.round(n))):fallback;
   const profile=id=>{
     const key='p:'+id,d=data().profiles;
     if(!Object.hasOwn(d,key)||!d[key]||typeof d[key]!=='object'||Array.isArray(d[key]))d[key]={};
     const p=d[key],person=lookup(id);
-    p.balance=clamp(p.balance,0,1e9,20000);
+    // Migrate existing savings exactly once; only new wallets are seeded by wealth tier.
+    const walletField=Object.getOwnPropertyDescriptor(p,'balance');
+    if(!Number.isFinite(p.personalBalance))
+      p.personalBalance=clamp(walletField?.value??p.legacyBalance,0,1e9,startingFunds(person));
+    if(!walletField?.get){
+      Object.defineProperty(p,'balance',{get:()=>walletMode(id)==='shared'?money():p.personalBalance,
+        enumerable:false,configurable:true});
+    }
     p.charm=clamp(p.charm,0,100,person?.charm??50);
     p.appeal=clamp(p.appeal,0,100,person?.appeal??50);
     p.contraceptionUntil=clamp(p.contraceptionUntil,0,1e7,0);
@@ -31,14 +46,34 @@
     const current=actor(),money=document.getElementById('topMoneyText');
     if(current&&money)money.textContent='¥'+profile(current.id).balance.toLocaleString();
   };
-  const pay=(amount,id=actor()?.id)=>{
-    if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||profile(id).balance<amount)return false;
-    profile(id).balance-=amount;return true;
+  const balance=(id=actor()?.id,source=walletMode(id))=>source==='shared'?money():profile(id).personalBalance;
+  const pay=(amount,id=actor()?.id,{source=walletMode(id)}={})=>{
+    const s=E().state;
+    if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||balance(id,source)<amount)return false;
+    if(source==='shared'){s.money-=amount;s.stats.totalExpense=(s.stats.totalExpense||0)+amount;}
+    else profile(id).personalBalance-=amount;
+    return true;
   };
-  const credit=(amount,id=actor()?.id)=>{
-    if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0)return false;
-    const p=profile(id);if(p.balance+amount>1e9)return false;p.balance+=amount;return true;
+  const credit=(amount,id=actor()?.id,{source=walletMode(id)}={})=>{
+    const s=E().state;
+    if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||balance(id,source)+amount>1e9)return false;
+    if(source==='shared'){s.money+=amount;s.stats.totalIncome=(s.stats.totalIncome||0)+amount;}
+    else profile(id).personalBalance+=amount;
+    return true;
   };
+  function setWalletMode(id,source){
+    if(actor()?.id!==id||!['personal','shared'].includes(source))return false;
+    profile(id).walletSource=source;save();return true;
+  }
+  const redStore=Object.freeze({charm:{title:'搭配道具',price:85},appeal:{title:'护理用品',price:65}});
+  function redBoost(id,kind){
+    if(selectedId()||!lookup(id)||!Object.hasOwn(redStore,kind))return {ok:false,msg:'请用红娘身份查看当前成年角色。'};
+    const p=profile(id),item=redStore[kind];
+    if(p[kind]>=100)return {ok:false,msg:'这项属性已满，无需购买。'};
+    if(!pay(item.price,id,{source:'shared'}))return {ok:false,msg:'事务所余额不足，未扣款。'};
+    const gain=Math.min(5,100-p[kind]);p[kind]+=gain;save();
+    return {ok:true,msg:`已购买${item.title}，${kind==='charm'?'魅力':'性感'} +${gain}。`};
+  }
   const listRelationMates=(id)=>{
     const s=E().state;
     return [...(s.friends||[]),...(s.dating||[]),...(s.marriages||[]).filter(m=>!E().isMarriageArchived(m))]
@@ -55,6 +90,13 @@
     if(!data().rapport[key])data().rapport[key]=1;return true;
   };
   const backgroundBonus=(viewer,target)=>clamp(window.RelationshipBackground?.bonus(viewer,target),0,3,0);
+  function gainRapport(peerId,amount){
+    const a=actor(),peer=lookup(peerId);
+    if(!a||!peer||a.id===peerId||!Number.isFinite(amount)||amount<0)return 0;
+    const key=bondKey(a.id,peerId),before=rapport(peerId);
+    data().rapport[key]=Math.min(100,before+amount);
+    return data().rapport[key]-before;
+  }
   const talk=p=>{
     const a=actor();if(!recognize(p))return {ok:false,msg:'请选择一位其他人物。',rapport:0};
     const extra=backgroundBonus(a,p), key=bondKey(a.id,p.id), before=data().rapport[key];
@@ -116,9 +158,10 @@
     if(Math.random()>=Math.min(.94,.4+rapport(live.id)/200+(live.willingness||60)/250+backgroundBonus(a,live)/100))return fail('对方想再考虑一下，没有收费。');
     const r=e.registerMember(live);
     if(!r.ok)return r;
-    const bonus=Math.floor(r.fee*.5);
-    if(bonus&&credit(bonus)){s.money-=bonus;s.stats.totalIncome-=bonus;}
-    save();return {ok:true,msg:`对方自愿完成建档。个人收到 ¥${bonus} 推荐费。`};
+    const bonus=walletMode(a.id)==='personal'?Math.floor(r.fee*.5):0;
+    const received=bonus&&credit(bonus,a.id)?bonus:0;
+    if(received){s.money-=received;s.stats.totalIncome-=received;}
+    save();return {ok:true,msg:received?`对方自愿完成建档。个人收到 ¥${received} 推荐费。`:`对方自愿完成建档。共用钱包收到登记费 ¥${r.fee}。`};
   }
   const status=(id)=>{
     const e=E(),s=e.state;
@@ -140,15 +183,22 @@
       </select></label>`;
     ui.openModal(`<h2 class="section-heading">我的档案 · ${esc(a.name)}</h2>
       <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)}</p>
-      <p>个人余额 ¥${p.balance.toLocaleString()} · 魅力 ${p.charm}/100 · 性感 ${p.appeal}/100</p>
+      <p>个人余额 ¥${p.personalBalance.toLocaleString()}（财力：${liquidity(p.personalBalance)}） · 共用余额 ¥${money().toLocaleString()}</p>
+      <p class="item-desc">魅力 ${p.charm}/100 · 性感 ${p.appeal}/100。新角色起始存款按财富档位发放，既有余额不重置。</p>
+      <label class="n2-label">当前收支钱包 <select id="n2WalletSource">
+        <option value="personal" ${walletMode(a.id)==='personal'?'selected':''}>自己的钱包（默认）</option>
+        <option value="shared" ${walletMode(a.id)==='shared'?'selected':''}>红娘的共用钱包</option>
+      </select></label>
       <label class="n2-label">我的昵称 <input id="n2MyName" value="${esc(a.name)}" maxlength="20"></label>
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} 魅力和性感可去华润商场提升。</p>
-      ${opts('n2RelationshipPreference','关系推进')}${opts('n2HotelPreference','酒店邀约')}${opts('childPlanPreference','生育剧情')}
+      ${opts('n2RelationshipPreference','关系推进')}${opts('n2OutingPreference','普通出行邀约')}${opts('n2HotelPreference','酒店邀约')}${opts('childPlanPreference','生育剧情')}
       ${window.RelationshipBackground?.markup(ui,a)||''}
       <div class="county-choices"><button id="n2SaveName"  type="button" class="btn-primary">保存</button><button id="n2CloseProfile" type="button" class="btn-subtle">关闭</button></div>`);
     document.getElementById('n2SaveName').onclick=()=>{
       const name=document.getElementById('n2MyName').value.trim();
       if(!name||actor()?.id!==a.id)return ui.toast('请填写昵称。','warn');
+      const wallet=document.getElementById('n2WalletSource').value;
+      profile(a.id).walletSource=wallet==='shared'?'shared':'personal';
       const background=document.querySelector('#modalSheet [data-background-pref]');
       if(background){
         const setting=window.RelationshipBackground;
@@ -190,24 +240,24 @@
   const tabLabels={matchboard:['红线牵线板','个人行动'],dossiers:['现场与档案','联系会员'],marriages:['婚后与口碑','访问家庭'],manage:['经营与活动','待办与活动']};
   function select(ui,id){
     if(id&&!lookup(id))return;
-    if(id)data().actorId=id;
-    else delete data().actorId;
+    if(id){data().actorId=id;data().actorName=lookup(id).name;}
+    else{delete data().actorId;delete data().actorName;}
     ui.closeEncounter();ui.closeModal();
     ui.manageSubTab='todo';
     ui.setTab('matchboard');ui.world.rebuildEntities();save();ui.renderAll();
   }
   function top(ui){
     const a=actor(),el=document.getElementById('n2ActorButton');
-    el.textContent=a?a.name+' · 本人':'红娘 · 选人物';
-    document.body.classList.toggle('n2-personal',Boolean(a));
-    if(a){
-      document.getElementById('topMoneyText').textContent=meMoney(a);
-      document.querySelector('.metrics-bar .metric-label').textContent='个人余额';
-    }else document.querySelector('.metrics-bar .metric-label').textContent='账面资金';
+    const chosen=Boolean(selectedId());
+    if(a)data().actorName=a.name;
+    el.textContent=a?a.name+' · 本人':chosen?(data().actorName||'当前人物')+' · 暂不可用':'红娘 · 选人物';
+    document.body.classList.toggle('n2-personal',chosen);
+    if(a)document.getElementById('topMoneyText').textContent=meMoney(a);
+    document.querySelector('.metrics-bar .metric-label').textContent=a?(walletMode(a.id)==='shared'?'共用余额':'个人余额'):'账面资金';
     for(const b of document.querySelectorAll('.desk-tabs [data-tab]')){
       const labels=tabLabels[b.dataset.tab];if(!labels)continue;
       const textNode=[...b.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());
-      if(textNode)textNode.textContent=labels[a?1:0]+' ';
+      if(textNode)textNode.textContent=labels[chosen?1:0]+' ';
     }
   }
   function chooser(ui){
@@ -215,7 +265,7 @@
     const candidates=people().map(p=>({p,label:status(p.id)}))
       .sort((a,b)=>a.p.name.localeCompare(b.p.name,'zh'));
     ui.openModal(`<h2 class="section-heading">选择当前人物</h2>
-      <p class="item-desc">默认以红娘经营事务所。切换后只从所选人物的视角行动，个人钱包与事务所分开。</p>
+      <p class="item-desc">默认以红娘经营事务所。切换后只从所选人物的视角行动，默认用本人的钱包，也可在个人档案切到红娘的共用钱包。</p>
       <label class="n2-label">查找人物 <input type="search" id="n2ActorSearch" placeholder="按姓名、职业或关系状态搜索" autocomplete="off"></label>
       <label class="n2-label">当前身份 <select id="n2ActorSelect"><option value="">红娘 · 事务所</option></select></label>
       <p class="item-desc" id="n2ActorCount" role="status"></p>
@@ -261,9 +311,9 @@
     const a=actor();if(!a)return fail('请先选择本人。');
     const p=profile(a.id),row=personalToday(p);
     if(row.claimed||!Object.keys(personalGoals).every(k=>row.done[k]===true))return fail('待办尚未完成或已经领取。');
-    if(!credit(45,a.id))return fail('暂时无法记入个人钱包。');
+    if(!credit(45,a.id))return fail('暂时无法记入当前钱包。');
     row.claimed=true;p.personalTodo=row;save();
-    return {ok:true,msg:'今日个人待办完成，个人钱包 +¥45。'};
+    return {ok:true,msg:'今日个人待办完成，'+walletLabel(a.id)+' +¥45。'};
   }
   function personalEvents(id){
     const e=E(), day=e.state.day,b=window.CountyChronicle.data(e.state),p=profile(id);
@@ -292,12 +342,22 @@
     else if(action==='signup'&&stage==='canceled'&&day<=event.day&&!event.settled){row.stage='signed';msg='已重新报名。';}
     else if(action==='attend'&&stage==='signed'&&day===event.day){row.stage='attended';msg='已签到参加。该场活动结算后可领取个人补贴。';}
     else if(action==='claim'&&stage==='attended'&&event.settled&&day>=event.day&&day<=event.day+2){
-      if(!credit(80,a.id))return fail('暂时无法记入个人钱包。');
-      row.stage='claimed';msg='活动已结算，个人钱包 +¥80。';
+      if(!credit(80,a.id))return fail('暂时无法记入当前钱包。');
+      row.stage='claimed';msg='活动已结算，'+walletLabel(a.id)+' +¥80。';
     }else return fail('当前阶段不能执行此操作；没有扣费或发放奖励。');
     const kept=Object.fromEntries(Object.entries(p.communityParticipation||{}).filter(([,r])=>r&&r.day+2>=day));
     kept[event.id]=row;p.communityParticipation=kept;save();
     return {ok:true,msg};
+  }
+  function lifeTools(a){
+    const count=window.N2Life.unread(a.id);
+    return `<section class="n2-life-shortcuts">
+      <h3>我的生活</h3><div class="n2-life-grid">
+        <button class="btn-subtle" data-n2-life="calendar" type="button"><strong>个人周历</strong><small>已约行程与社区报名</small></button>
+        <button class="btn-subtle" data-n2-life="inbox" type="button"><strong>个人来信${count?' · '+count:''}</strong><small>收信、同意或谢绝</small></button>
+        <button class="btn-subtle" data-n2-life="invite" type="button"><strong>安排邀约</strong><small>散步、茶馆、读书会</small></button>
+        <button class="btn-subtle" data-n2-work type="button"><strong>工作与成长</strong><small>赚取个人收入、培养技能</small></button>
+      </div></section>`;
   }
   function personal(ui){
     const a=actor();if(!a)return;
@@ -316,6 +376,10 @@
       if(ui.activeTab==='dossiers'){
         content=`<h2 class="section-heading">联系本地会员</h2>
         <label class="n2-label">搜索人物 <input type="search" id="n2FindPerson" placeholder="姓名或职业"></label>
+        <label class="n2-label">联系人筛选
+          <select id="n2ContactScope"><option value="all">全部会员</option><option value="known">已认识</option>
+            <option value="new">未认识</option><option value="married">已婚</option></select></label>
+        <p class="item-desc" id="n2ContactCount" role="status"></p>
         <div class="n2-people">${humans.filter(q=>q.id!==a.id&&status(q.id)!=='第三者').map(avatar).join('')||'<p>目前没有其他已建档人物。</p>'}</div>`;
       }else if(ui.activeTab==='marriages'){
         content=`<h2 class="section-heading">访问家庭</h2>
@@ -348,11 +412,12 @@
           <div class="county-choices"><button class="btn-subtle" data-n2-street type="button">临江县商业街</button></div>`;
       }else{
         content=`<h2 class="section-heading">个人行动</h2>${avatar(a)}
-          <p class="item-desc">个人余额 ${meMoney(a)} · 魅力 ${p.charm} · 性感 ${p.appeal}</p>
+          <p class="item-desc">${walletLabel(a.id)} ${meMoney(a)} · 魅力 ${p.charm} · 性感 ${p.appeal}</p>
           <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tab="dossiers">联系会员</button>
            <button type="button" class="btn-subtle" data-n2-tab="marriages">访问家庭</button>
            <button type="button" class="btn-subtle" data-n2-section="anonymous">前往匿名者</button>
-           <button type="button" class="btn-primary" data-n2-street>临江县商业街</button></div>`;
+           <button type="button" class="btn-primary" data-n2-street>临江县商业街</button></div>
+          ${lifeTools(a)}`;
       }
       el.innerHTML=`<section class="county-panel n2-panel">${content}</section>`;
     }
@@ -368,23 +433,50 @@
     const claim=el.querySelector('#n2ClaimPersonalTodo');
     if(claim)claim.onclick=()=>{if(a.id===actor()?.id)respond(claimPersonalTodo());};
     el.querySelectorAll('[data-n2-street]').forEach(b=>b.onclick=()=>window.N2Street?.open(ui));
+    el.querySelectorAll('[data-n2-life]').forEach(b=>b.onclick=()=>window.N2Life.open(ui,b.dataset.n2Life));
+    el.querySelectorAll('[data-n2-work]').forEach(b=>b.onclick=()=>window.N2Work?.open(ui));
     el.querySelectorAll('[data-n2-tab]').forEach(b=>b.onclick=()=>ui.setTab(b.dataset.n2Tab));
     el.querySelectorAll('[data-n2-section]').forEach(b=>b.onclick=()=>{ui.manageSubTab=b.dataset.n2Section;ui.setTab('manage');});
-    const find=el.querySelector('#n2FindPerson');
-    if(find)find.oninput=()=>{const key=find.value.trim().toLowerCase();el.querySelectorAll('[data-n2-person]').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(key));};
+    const find=el.querySelector('#n2FindPerson'),scope=el.querySelector('#n2ContactScope');
+    if(find&&scope){
+      const refresh=()=>{
+        const key=find.value.normalize('NFKC').trim().toLowerCase();
+        const picked=scope.value;
+        let shown=0;
+        el.querySelectorAll('[data-n2-person]').forEach(b=>{
+          const id=b.dataset.n2Person;
+          const fits=picked==='all'||(picked==='known'&&known(id))||(picked==='new'&&!known(id))||
+            (picked==='married'&&status(id)==='已婚');
+          b.hidden=!fits||!b.textContent.normalize('NFKC').toLowerCase().includes(key);if(!b.hidden)shown++;
+        });
+        el.querySelector('#n2ContactCount').textContent=shown?`显示 ${shown} 位会员`:'没有符合筛选条件的会员。';
+      };
+      find.addEventListener('input',refresh);scope.addEventListener('change',refresh);refresh();
+    }
   }
   const originalProfile=ui.openCharacterProfileModal,originalEncounter=ui.openEncounter,originalActive=ui.renderActiveTab,
     originalAll=ui.renderAll,originalInit=ui.init,originalWorld=ui.handleWorldEntityClick;
   ui.openCharacterProfileModal=function(ch,...args){
-    if(actor())return contact(this,typeof ch==='string'?lookup(ch)||E().findCharacterTarget(ch)?.char:ch);
+    if(selectedId())return actor()?contact(this,typeof ch==='string'?lookup(ch)||E().findCharacterTarget(ch)?.char:ch):chooser(this);
     return originalProfile.call(this,ch,...args);
   };
-  ui.openEncounter=function(ent){if(actor())return contact(this,ent.char);return originalEncounter.call(this,ent);};
+  ui.openEncounter=function(ent){if(selectedId())return actor()?contact(this,ent.char):chooser(this);return originalEncounter.call(this,ent);};
   ui.handleWorldEntityClick=function(ent){
+    if(selectedId()&&!actor())return chooser(this);
     if(actor()&&ent?.char)return contact(this,ent.char);
     return originalWorld.call(this,ent);
   };
-  ui.renderActiveTab=function(...args){if(actor())return personal(this);return originalActive.apply(this,args);};
+  ui.renderActiveTab=function(...args){
+    if(!selectedId())return originalActive.apply(this,args);
+    if(actor())return personal(this);
+    const el=document.getElementById('pane-'+this.activeTab);
+    if(!el)return;
+    el.innerHTML=`<section class="county-panel"><h2 class="section-heading">当前人物暂不可用</h2>
+      <p class="item-desc">${this.escapeAttr(data().actorName||'已选择的人物')}目前不在可操作名单中。可能已离场、归档或退出本局。</p>
+      <p>不会自动进入红娘模式。请手动选择下一位人物，或切回红娘。</p>
+      <button type="button" class="btn-primary" id="n2UnavailableChoose">选择人物</button></section>`;
+    el.querySelector('#n2UnavailableChoose').onclick=()=>chooser(this);
+  };
   ui.renderAll=function(...args){const r=originalAll.apply(this,args);top(this);return r;};
   ui.init=function(...args){
     document.getElementById('n2ActorButton').onclick=()=>chooser(this);
@@ -395,5 +487,5 @@
     return {id:'n2-matchmaker',name:'红娘',gender:'F',age:29,job:'婚介所老板',look:{skin:'#fde4d2'}};
   }
   window.N2={actor,profile,people,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,setCareer,
-    hotelPregnancy,invite,matchmaker,redSprite,status,select,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
+    selectedId,balance,walletMode,walletLabel,setWalletMode,redStore,redBoost,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

@@ -18,7 +18,7 @@
     const bumpId = value => {
       if (typeof value !== 'string') return;
       for (const id of value.split('|')) {
-        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl|outside|preg|neighbor|background_parent)_(\d+)$/.exec(id);
+        const match = /^(?:char|hb|m_sb|kid|mar|fr|date|tmp|evl|outside|preg|neighbor|background_parent|n2out)_(\d+)$/.exec(id);
         if (!match) continue;
         const n = Number(match[1]);
         if (Number.isSafeInteger(n) && n < Number.MAX_SAFE_INTEGER) next = Math.max(next, n + 1);
@@ -1341,6 +1341,10 @@
         const m = s.members[i];
         if (m.status !== 'single') continue;
         m.patience = clamp(m.patience + (hasJr ? 1 : -2), 0, 100);
+        if(m.patience<=0&&window.N2?.selectedId()===m.id){
+          // The player decides whether their own character leaves the roster.
+          m.patience=1;continue;
+        }
         if (m.patience <= 0) {
           s.members.splice(i, 1);
           this.changeReputation({ reliable: -3 }, `${m.name}久等无果退会了`);
@@ -1591,6 +1595,7 @@
           this.tryEruptMarriageSecret(m);
         }
       }
+      window.N2Work?.monthly();
     }
 
     settleYearEnd() {
@@ -5863,7 +5868,7 @@
       if (!(d.male?.age >= 18 && d.female?.age >= 18)) return {ok:false,msg:'双方未满 18 岁，不能安排交往约会。'};
       const cost = 60;
       const personal=personalPayerId&&window.N2?.actor()?.id===personalPayerId&&[d.male.id,d.female.id].includes(personalPayerId);
-      if(personalPayerId&&!personal)return {ok:false,msg:'当前身份不能为这次约会付款。'};
+      if(personalPayerId&&!personal)return {ok:false,msg:'当前身份不能发起这次约会。'};
       if (personal?!window.N2.pay(cost,personalPayerId):this.state.money < cost) {
         return { ok: false, msg: `现金不足，安排交往约会升温需要 ¥${cost}` };
       }

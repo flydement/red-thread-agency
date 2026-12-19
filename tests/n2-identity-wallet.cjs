@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
      const e=GameEngine;e.enterSandbox('fresh');
      const person=(name,gender)=>Object.assign(e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}),{
        name,gender,orientation:'hetero',status:'single',age:28,willingness:90,isUnmarriedPregnant:false,
-       needsParentConfirm:false,job:'教师',favorsCrossBorderMarriage:false,n2RelationshipPreference:true
+       needsParentConfirm:false,job:'教师',wealthTier:2,favorsCrossBorderMarriage:false,n2RelationshipPreference:true
      });
      const a=person('刘实测','M'),b=person('曹实测','F'),c=person('许已婚','F'),d=person('陌生人','M');
      e.state.members=[a,b,c,d];e.state.marriages=[];e.state.friends=[];e.state.dating=[];

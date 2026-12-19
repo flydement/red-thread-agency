@@ -69,3 +69,10 @@
   .n2-street-note {margin-inline:.59rem;}
   .n2-street-body .n2-storefront {min-height:94px;}
 }
+
+#n2WorkDesk {min-width:0;overflow-wrap:anywhere;}
+#n2WorkDesk #n2WorkBack,#n2WorkDesk #n2WorkShift {min-height:44px;white-space:normal;}
+#n2WorkDesk #n2WorkBack {flex:none;}
+#n2WorkDesk .n2-work-progress {justify-content:space-between;}
+#n2WorkDesk .n2-work-history li {display:flex;justify-content:space-between;gap:.4rem;border-bottom:1px solid var(--border-ink);padding-block:.2rem;}
+#n2WorkDesk .n2-work-history li > strong {white-space:nowrap;font-variant-numeric:tabular-nums;}

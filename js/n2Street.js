@@ -47,8 +47,8 @@
     ui.openModal('<section class="relationship-desk" id="n2StreetPanel" aria-labelledby="n2StreetTitle">'+
       '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="n2StreetTitle" tabindex="-1">'+safe(ui,title)+'</h2>'+
       (backTo?button('back','返回商业街'):'')+'</div>'+
-      '<p class="n2-street-wallet"><span>个人余额</span><strong id="n2StreetBalance">'+cash(profile(actor).balance)+'</strong>'+
-      '<small>不扣事务所资金</small></p></header>'+hint(ui,notice)+'<div class="n2-street-body">'+body+'</div></section>','n2-street-modal');
+      '<p class="n2-street-wallet"><span>'+safe(ui,api().walletLabel(actor.id))+'</span><strong id="n2StreetBalance">'+cash(profile(actor).balance)+'</strong>'+
+      '<small>'+(api().walletMode(actor.id)==='shared'?'与红娘共用':'不扣事务所资金')+'</small></p></header>'+hint(ui,notice)+'<div class="n2-street-body">'+body+'</div></section>','n2-street-modal');
     const root=document.getElementById('n2StreetPanel');
     const sheet=document.getElementById('modalSheet'),overlay=document.getElementById('modalOverlay');
     if(!root)return;
@@ -109,7 +109,7 @@
         listen(root,'confirm',event=>{
           if(!sameActor(actor)){open(ui);return;}
           event.currentTarget.disabled=true;
-          if(!api().pay(row.price)){returnTo({ok:false,msg:'个人余额不足，本次没有扣款。'},row.id);return;}
+          if(!api().pay(row.price)){returnTo({ok:false,msg:'当前钱包余额不足，本次没有扣款。'},row.id);return;}
           apply(profile(actor));api().save();
           returnTo({ok:true,msg:row.label+'已完成，已支付 '+cash(row.price)+'。'},row.id);
         });
@@ -177,8 +177,10 @@
     const D=draft(actor),jobs=[...new Set(api().careers?.()||[])].filter(job=>typeof job==='string'&&job&&job!==actor.job);
     openPanel(ui,'劳务市场',actor,'<p class="county-plan">当前职业：<strong>'+safe(ui,actor.job||'未登记')+'</strong></p>'+
       '<p class="item-desc">只显示符合当前人物条件的职业；原有职业限制不变。</p>'+
+      (window.N2Work?actions(button('work','工作与工资')):'')+
       (jobs.length?picker(ui,'n2CareerJob','n2CareerQuery','搜索职业','想更换的职业',D.jobQuery)+
         actions(button('apply','确认换工作',true)):'<p class="county-plan">当前暂无其他可选职业。</p>'),root=>{
+        listen(root,'work',()=>window.N2Work?.open(ui,{onBack:()=>careers(ui,null,btnSelector('work'))}));
         bindPicker(ui,root,{items:jobs,queryId:'n2CareerQuery',selectId:'n2CareerJob',action:'apply',
           value:job=>job,text:job=>job,draftState:D,queryKey:'jobQuery',selectionKey:'job',onPick:job=>{
             if(!sameActor(actor)){open(ui);return;}
@@ -242,7 +244,7 @@
           if(!mutual()||!sameActor(actor)||!eligibleHotel(actor,other,model)){hotel(ui);return;}
           submit.disabled=true;
           if(!model.pay(terms.hotel.price)){
-            hotel(ui,{ok:false,msg:'个人余额不足，本次没有扣款。'});return;
+            hotel(ui,{ok:false,msg:'当前钱包余额不足，本次没有扣款。'});return;
           }
           const liveProtection=model.protected(actor.id)||model.protected(other.id);
           let note='';

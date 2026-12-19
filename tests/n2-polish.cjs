@@ -12,7 +12,7 @@ const {chromium}=require('playwright');
    await p.waitForFunction(()=>GameEngine.state&&GameUI.world);
    const ids=await p.evaluate(()=>{
     const e=GameEngine,s=e.state;
-    const mk=(name,gender)=>Object.assign(e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}),{name,gender,age:30,status:'single',needsParentConfirm:false});
+    const mk=(name,gender)=>Object.assign(e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}),{name,gender,age:30,status:'single',wealthTier:2,needsParentConfirm:false});
     const a=mk('报名本人','M'),b=mk('邻居','M'),c=mk('邻居配偶','F');
     s.members=[a];s.marriages=[{id:'n2_test_home',male:b,female:c,satisfaction:75,compatibility:70,children:[]}];
     s.friends=[];s.dating=[];s.day=15;s.money=30000;s.level=99;

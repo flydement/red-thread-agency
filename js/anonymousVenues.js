@@ -495,6 +495,8 @@
         eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+price;
         const top=document.getElementById('topMoneyText');
         if(top)top.textContent='¥'+eng.state.money.toLocaleString();
+        const shared=document.getElementById('anonymousPersonalBalance');
+        if(shared)shared.textContent='¥'+eng.state.money.toLocaleString('zh-CN');
       }
       const prior=state.rapport.get(key)||0,next=Math.min(100,prior+event.gain+(window.RelationshipBackground?.pair(a,b)||0));
       state.rapport.set(key,next);

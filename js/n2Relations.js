@@ -74,6 +74,58 @@
     }
     return bad('请选择有效的互动。');
   }
+  const personalGifts=Object.freeze({tea:{name:'茶点',cost:40,gain:3},book:{name:'喜欢的书',cost:100,gain:5},flowers:{name:'时令花束',cost:180,gain:8}});
+  const recentLimit=18, noteLimit=120;
+  function journal(actorId,id,create=false){
+    const p=n2().profile(actorId), key='r:'+id;
+    if(!p||(!create&&!p.personalContacts))return {};
+    if(create)p.personalContacts ||= {};
+    if(create&&!Object.hasOwn(p.personalContacts,key))p.personalContacts[key]={};
+    return p.personalContacts?.[key]||{};
+  }
+  function remember(x,label){
+    const r=journal(x.actor.id,x.person.id,true);
+    r.history=[{label,day:x.e.state.day},...(Array.isArray(r.history)?r.history:[])].slice(0,recentLimit);
+    n2().save();
+  }
+  function personal(id,kind,{key,actorConfirmed=false,targetConfirmed=false,note=''}={}){
+    const x=resolve(id);
+    if(!x||!meets(x))return bad('请先认识对方。');
+    const {actor,person,e,friend,dating,family,own}=x;
+    if(kind==='note'){
+      journal(actor.id,id,true).note=String(note).trim().slice(0,noteLimit);
+      n2().save();
+      return {ok:true,msg:'已保存本人私记，对方不会看到。'};
+    }
+    if(kind==='end'){
+      if(!actorConfirmed||!targetConfirmed)return bad('解除记录前，需两位当事人分别确认。');
+      if([actor,person].some(p=>p.n2EndPreference===false))return bad('双方尚未达成共同结束的约定。');
+      const out=dating?e.breakupDating(dating.id,'双方自行结束交往',false):
+        friend?e.returnFriendToRoster(friend.id):bad('只能结束本人的当前交往或友谊；婚姻请使用家庭协商。');
+      if(out?.ok)remember(x,dating?'双方结束交往':'双方结束友谊');
+      return out;
+    }
+    const pair=dating||friend||(own?family:null), stat=dating?'affection':friend?'familiarity':'satisfaction';
+    if(!pair||pair.forced||[actor,person].some(p=>p.countyHouseholdPressure))return bad('只有当前自愿建立的关系可以执行此操作。');
+    if(!actorConfirmed||!targetConfirmed)return bad('需要两位当事人分别确认这一次互动。');
+    if([actor,person].some(p=>(kind==='gift'?p.n2GiftPreference:p.n2RepairPreference)===false))return bad('有一方不愿进行这项互动。');
+    if(kind!=='gift'&&kind!=='repair')return bad('没有这项个人行动。');
+    const gift=kind==='gift'&&Object.hasOwn(personalGifts,key)?personalGifts[key]:null;
+    if(kind==='gift'&&!gift)return bad('请选择礼物。');
+    const r=journal(actor.id,id), day=e.state.day;
+    if(r[kind+'Day']===day)return bad('今天已经进行过这项互动，明天再来。');
+    const before=Number.isFinite(pair[stat])?pair[stat]:50;
+    const gain=Math.max(0,Math.min(100-before,gift?.gain||4));
+    const compat=Number.isFinite(pair.compatibility)?pair.compatibility:55;
+    if(!gain&&(gift||compat>=100))return bad('当前关系值已达上限，不扣款。');
+    if(gift&&!n2().pay(gift.cost,actor.id))return bad('个人钱包余额不足，未扣款。');
+    pair[stat]=before+gain;
+    if(!gift)pair.compatibility=Math.min(100,compat+3);
+    journal(actor.id,id,true)[kind+'Day']=day;
+    const label=gift?`送出「${gift.name}」 · 个人钱包 −¥${gift.cost} · 关系 +${gain}`:`完成修复谈心 · 关系 +${gain} · 契合 +${Math.min(3,100-compat)}`;
+    remember(x,label);
+    return {ok:true,msg:label+'。'};
+  }
   function household(mid,kind,{lead,consentIds=[],rng=Math.random}={}){
     const e=engine(), actor=n2().actor(), m=marriages(e).find(p=>p.id===mid);
     if(!adult(actor)||!m||![m.male,m.female].every(adult))return bad('未找到有效的成年家庭。');
@@ -114,10 +166,11 @@
     const {actor,friend,dating,family,own}=x, p=x.person;
     const actions=[['talk','聊天']];
     if(meets(x)){
-      if(dating)actions.push(['date','安排约会（事务所 ¥60）'],['wedding','自愿结婚']);
+      if(dating)actions.push(['date','安排约会（个人钱包 ¥60）'],['wedding','自愿结婚']);
       else if(friend)actions.push(['dating','提出正式交往']);
       else if(!family)actions.push(['friend','结为朋友']);
     }
+    const privateRecord=journal(actor.id,p.id), shared=Boolean(friend||dating||own), known=Boolean(meets(x));
     ui.openModal(`<section id="n2RelationshipPanel"><h2>${esc(p.name)} · 个人来往</h2>
       <p>个人好感：${Math.round(Number(n2().rapport(p.id))||0)}/100</p>
       ${window.RelationshipBackground?.bonus(actor,p)>0?'<p class="item-desc">符合你选择的背景偏好；只影响个人交流加成，不代表对方已同意。</p>':''}
@@ -126,12 +179,33 @@
       <label><input type="checkbox" id="n2RelativeTarget"> ${esc(p.name)} 本人同意本次关系邀请</label>
       <div class="county-choices">${actions.map(([key,label])=>`<button type="button" class="btn-subtle" data-n2-relative="${key}">${label}</button>`).join('')}
       ${family?`<button type="button" id="n2RelativeFamily" class="btn-subtle">${own?'自己的家庭':'拜访家庭'}</button>`:''}</div>
+      ${known?`<details class="county-plan" id="n2PersonalRelationTools"><summary>本人的礼物、谈心和私记</summary>
+      ${shared?`<label><input id="n2ToolsMe" type="checkbox"> ${esc(actor.name)} 本人同意本次操作</label>
+      <label><input id="n2ToolsThem" type="checkbox"> ${esc(p.name)} 本人同意本次操作</label>
+      <label>选择礼物 <select id="n2PersonalGift">${Object.entries(personalGifts).map(([key,g])=>`<option value="${key}">${g.name} · ¥${g.cost}</option>`).join('')}</select></label>
+      <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tool="gift">送礼（个人钱包）</button>
+      <button type="button" class="btn-subtle" data-n2-tool="repair">修复谈心（免费）</button>
+      ${friend||dating?`<button type="button" class="btn-danger-subtle" data-n2-tool="end">${dating?'双方结束交往':'双方结束友谊'}</button>`:''}</div>`:''}
+      <label>本人私记（最多 ${noteLimit} 字） <textarea id="n2PersonalNote" maxlength="${noteLimit}">${esc(privateRecord.note||'')}</textarea></label>
+      <button type="button" class="btn-subtle" data-n2-tool="note">保存私记</button>
+      <h3>本人的来往记录</h3>${privateRecord.history?.length?`<ol>${privateRecord.history.map(r=>`<li>第 ${r.day} 天 · ${esc(r.label)}</li>`).join('')}</ol>`:'<p>暂无个人记录。</p>'}
+      </details>`:''}
       <p id="n2RelativeFeedback" role="status"></p><button id="n2RelativeClose" type="button" class="btn-primary">关闭</button></section>`);
     const root=document.getElementById('n2RelationshipPanel');
     root.querySelectorAll('[data-n2-relative]').forEach(btn=>btn.onclick=()=>{
+      if(n2().actor()?.id!==actor.id)return;
       const out=relationship(p.id,btn.dataset.n2Relative,{confirmed:root.querySelector('#n2RelativeActor').checked&&root.querySelector('#n2RelativeTarget').checked});
-      if(out.ok){ui.renderAll?.();open(ui,p);}
+      if(out.ok){remember(x,actions.find(([key])=>key===btn.dataset.n2Relative)?.[1]||'个人互动');ui.renderAll?.();open(ui,p);}
       const feedback=document.getElementById('n2RelativeFeedback');if(feedback)feedback.textContent=out.msg;
+    });
+    root.querySelectorAll('[data-n2-tool]').forEach(btn=>btn.onclick=()=>{
+      if(n2().actor()?.id!==actor.id)return;
+      const out=personal(p.id,btn.dataset.n2Tool,{key:root.querySelector('#n2PersonalGift')?.value,
+        note:root.querySelector('#n2PersonalNote')?.value,actorConfirmed:root.querySelector('#n2ToolsMe')?.checked,
+        targetConfirmed:root.querySelector('#n2ToolsThem')?.checked});
+      if(out?.ok){ui.renderAll?.();open(ui,p);const details=document.getElementById('n2PersonalRelationTools');if(details)details.open=true;}
+      else if(out&&btn.dataset.n2Tool!=='note')for(const input of root.querySelectorAll('#n2ToolsMe,#n2ToolsThem'))input.checked=false;
+      const feedback=document.getElementById('n2RelativeFeedback');if(feedback)feedback.textContent=out?.msg||'操作未完成。';
     });
     root.querySelector('#n2RelativeClose').onclick=()=>ui.closeModal();
     const fam=root.querySelector('#n2RelativeFamily');if(fam)fam.onclick=()=>window.N2Relations.family(ui,family);
@@ -162,5 +236,5 @@
     }
     pane.querySelector('#n2FamilyClose').onclick=()=>ui.closeModal();
   }
-  window.N2Relations={open,family,relationship,household};
+  window.N2Relations={open,family,relationship,household,personal};
 })();
