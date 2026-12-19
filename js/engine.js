@@ -7,11 +7,11 @@
    ========================================================================== */
 
 (function () {
-  const SAVE_KEY = 'red_thread_agency_n2_save_v1';
-  const PRACTICE_SAVE_KEY = 'red_thread_agency_n2_practice_v1';
-  const PRACTICE_CHECKPOINT_KEY = 'red_thread_agency_n2_practice_checkpoint_v1';
-  const DIRECT_CHECKPOINT_KEY = 'red_thread_agency_n2_direct_checkpoint_v1';
-  const PRACTICE_SESSION_KEY = 'red_thread_agency_n2_active_slot';
+  const SAVE_KEY = 'red_thread_agency_m3_save_v1';
+  const PRACTICE_SAVE_KEY = 'red_thread_agency_m3_practice_v1';
+  const PRACTICE_CHECKPOINT_KEY = 'red_thread_agency_m3_practice_checkpoint_v1';
+  const DIRECT_CHECKPOINT_KEY = 'red_thread_agency_m3_direct_checkpoint_v1';
+  const PRACTICE_SESSION_KEY = 'red_thread_agency_m3_active_slot';
 
   function getNextSaveUid(save) {
     let next = Number.isSafeInteger(save.nextUid) && save.nextUid >= 100 ? save.nextUid : 100;
@@ -112,6 +112,17 @@
     }
 
     currentSaveKey() { return this.isSandbox()?PRACTICE_SAVE_KEY:SAVE_KEY; }
+
+    copyN2FormalSave({confirmed=false}={}) {
+      if(this.isSandbox()) return confirmed?{ok:false,msg:'请先返回 M3 正式进度。'}:false;
+      let raw;
+      try { raw=localStorage.getItem('red_thread_agency_n2_save_v1'); }
+      catch { return confirmed?{ok:false,msg:'浏览器无法读取 N2 存档，M3 进度未改动。'}:false; }
+      if(!confirmed) return Boolean(raw);
+      if(!raw) return {ok:false,msg:'此浏览器没有 N2 正式存档。'};
+      const out=this.importSaveJSON(raw);
+      return out.ok?{ok:true,msg:'已复制到 M3。N2 和 M3 测试沙盒均未改动。'}:out;
+    }
 
     selectSaveSlot(slot) {
       this.saveSlot=slot;

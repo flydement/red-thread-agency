@@ -234,15 +234,44 @@
       kind==='help'?'街区印章 · '+story.stamp:'',amount?N().walletLabel(a.id)+' −¥'+amount:''].filter(Boolean).join(' · ')};
   }
   const guestsAt=sc=>sc.id==='shop'?[...guests(),...nearby(sc)]:nearby(sc);
+  const routes=[
+    {label:'江边到夜市',stops:['park','nightmarket']},
+    {label:'清晨买菜、午后听书',stops:['market','teahouse']},
+    {label:'旧书角与候车亭',stops:['teachers','station']}
+  ];
+  function route(){
+    if(!current()||!Number.isSafeInteger(day())||day()<1)return null;
+    const cycle=Math.floor((day()-1)/3), start=cycle*3+1, def=routes[cycle%routes.length];
+    const visited=def.stops.filter(id=>Number.isSafeInteger(read(id).visited)&&read(id).visited>=start&&read(id).visited<=day());
+    const helped=def.stops.some(id=>Number.isSafeInteger(read(id).helped)&&read(id).helped>=start&&read(id).helped<=day());
+    const claimed=N().profile(current().id).walkingRouteClaimed===cycle;
+    return {cycle,start,end:start+2,...def,visited,helped,claimed,ready:visited.length===def.stops.length&&helped&&!claimed};
+  }
+  function claimRoute(){
+    const a=current(), r=route();
+    if(!a||!r?.ready||N().isNearDeath?.(a.id))return fail('需完成本期行程且尚未领奖。');
+    let gained=0;
+    for(const id of r.stops){
+      const row=edit(id),before=clamp(row.familiarity||0);
+      row.familiarity=clamp(before+12);gained+=row.familiarity-before;
+    }
+    N().profile(a.id).walkingRouteClaimed=r.cycle;N().save();
+    return {ok:true,msg:gained?`两处街区共增加 ${gained} 点本人的熟悉度。`:'已记下本期足迹，两处熟悉度皆已满。'};
+  }
   function notebook(ui){
     const a=current();if(!a)return;
-    const esc=ui.escapeAttr,p=progress(),list=Object.values(scenes());
+    const esc=ui.escapeAttr,p=progress(),list=Object.values(scenes()),r=route();
     ui.openModal(`<section class="n2-book"><header class="n2-sheet-head"><h2>我的临江手账</h2>
       <button class="btn-subtle" id="n2BookClose" type="button">合上</button></header>
       <p>走过 ${p.visited} / ${p.total} 处 · 收集 ${p.stamps} 枚街区印章</p>
       <div class="n2-book-actions"><button class="btn-subtle" id="n2BookDiary" type="button">出行手账</button>
       <button class="btn-subtle" id="n2BookGossip" type="button">街坊传闻</button></div>
       <p class="item-desc">点击街区前往，和当地熟人说说话、搭把手，留下一枚印章。</p>
+      ${r?`<section class="county-plan" id="n2WalkingRoute"><h3>三日走读 · ${esc(r.label)}</h3>
+      <p>第 ${r.start}–${r.end} 天 · 到访 ${r.visited.length}/2 · ${r.helped?'已帮忙':'在任一站帮一次忙'}</p>
+      <ul>${r.stops.map(id=>`<li>${esc(scenes()[id].name)} · ${r.visited.includes(id)?'已到访':'未到访'}</li>`).join('')}</ul>
+      <p class="item-desc">办完后，每站为本人增加至多 12 点街区熟悉度。</p>
+      ${r.claimed?'<p>本期已领取。</p>':`<button class="btn-subtle" id="n2ClaimWalkingRoute" type="button" ${r.ready?'':'disabled'}>记录本期足迹</button>`}</section>`:''}
       <div class="n2-stamps">${list.map(sc=>{
         const row=read(sc.id),story=stories[sc.id],stamp=row.stamp;
         return `<button type="button" data-n2-visit="${sc.id}" class="n2-stamp ${stamp?'is-stamped':''}">
@@ -256,9 +285,14 @@
       ui.closeModal();ui.travelAndEnterScene(btn.dataset.n2Visit);
       ui.focusWorld?.();
     });
+    sheet.querySelector('#n2ClaimWalkingRoute')?.addEventListener('click',()=>{
+      if(current()?.id!==a.id)return;
+      const out=claimRoute();if(out.ok)notebook(ui);
+      ui.toast(out.msg,out.ok?'jade':'warn');
+    });
     sheet.querySelector('#n2BookClose').onclick=()=>ui.closeModal();
     sheet.querySelector('#n2BookDiary').onclick=()=>window.N2Life.open(ui,'journal');
     sheet.querySelector('#n2BookGossip').onclick=()=>window.N2Gossip.notebook(ui);
   }
-  window.N2Town={scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook};
+  window.N2Town={scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,route,claimRoute};
 })();

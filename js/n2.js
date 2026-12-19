@@ -891,6 +891,7 @@
   }
   function chooser(ui){
     const esc=ui.escapeAttr, a=actor();
+    let draftId=selectedId();
     const buildCandidates=()=>people().map(p=>({p,fav:isFavorite(p.id),label:status(p.id)==='第三者'?'街坊':status(p.id),job:window.N2Town.job(p,a)}))
       .sort((x,y)=>(y.fav?1:0)-(x.fav?1:0)||x.p.name.localeCompare(y.p.name,'zh'));
     let candidates=buildCandidates();
@@ -904,56 +905,66 @@
       <button id="n2ActorFavToggle" class="btn-subtle" type="button">☆ 收藏主角</button>
       <button id="n2ActorCancel" class="btn-subtle" type="button">取消</button></div>`);
     const search=document.getElementById('n2ActorSearch'),picker=document.getElementById('n2ActorSelect');
-    const cast=document.getElementById('n2Cast');
+    const cast=document.getElementById('n2Cast'),confirm=document.getElementById('n2ActorConfirm');
+    const selectedOption=()=>picker.selectedOptions[0];
+    const hasSelection=()=>Boolean(selectedOption()&&!selectedOption().disabled&&picker.value===draftId);
     let matches=[];
     const preview=()=>{
-      const id=picker.value;
+      const id=hasSelection()?draftId:null;
       const cards=matches.slice(0,3),choice=matches.find(row=>row.p.id===id);
       if(choice&&!cards.includes(choice))cards[2]=choice;
       cards.push({p:matchmaker(),label:'红娘',job:'经营事务所',office:true});
       const favBtn=document.getElementById('n2ActorFavToggle');
       if(favBtn){favBtn.disabled=!id;favBtn.textContent=id&&isFavorite(id)?'★ 取消收藏':'☆ 收藏主角';}
       cast.innerHTML=cards.map(({p,fav,label,job,office})=>`<button type="button" data-n2-pick="${office?'':esc(p.id)}"
-          aria-pressed="${!picker.selectedOptions[0]?.disabled&&id===(office?'':p.id)}">
+          aria-pressed="${id===(office?'':p.id)}">
           <span>${window.PortraitEngine.renderPortraitSVG(p,{mode:'card',decorative:true,ignoreDivorce:true})}</span>
           <strong>${!office&&fav?'★ ':''}${esc(p.name)}</strong><small>${office?'事务所':p.age+' 岁 · '+(fav?'已收藏':'')+esc(fav?' · '+label:label)}</small><small>${esc(job)}</small></button>`).join('');
       cast.querySelectorAll('[data-n2-pick]').forEach(btn=>btn.onclick=()=>{
-        picker.value=btn.dataset.n2Pick;
-        document.getElementById('n2ActorConfirm').disabled=false;
+        draftId=btn.dataset.n2Pick;
+        picker.value=draftId;
+        confirm.disabled=!hasSelection();
         const fb=document.getElementById('n2ActorFavToggle');
         if(fb){fb.disabled=!picker.value;fb.textContent=picker.value&&isFavorite(picker.value)?'★ 取消收藏':'☆ 收藏主角';}
         cast.querySelectorAll('[data-n2-pick]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
       });
     };
-    const paint=keep=>{
+    const paint=()=>{
       const key=search.value.normalize('NFKC').trim().toLowerCase();
       const found=matches=candidates.filter(({p,label,job})=>!key||[p.name,job,label].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(key)));
       picker.innerHTML='<option value="">红娘 · 事务所</option>'+found.map(({p,fav,label})=>
         `<option value="${esc(p.id)}">${fav?'★ 已收藏 · ':''}${esc(p.name)} · ${label} · ${p.age} 岁</option>`).join('');
-      const retained=found.some(({p})=>p.id===keep);
-      if(retained)picker.value=keep;
-      if(key&&keep&&!retained){
-        const placeholder=new Option('请选择搜索结果，或切回红娘','',true,true);
+      const retained=!draftId||found.some(({p})=>p.id===draftId);
+      if(retained)picker.value=draftId;
+      else{
+        // Search must never reinterpret a filtered-out personal selection as the office.
+        const placeholder=new Option('请选择搜索结果，或明确选回红娘','__n2_filtered_pick__',true,true);
         placeholder.disabled=true;
         picker.prepend(placeholder);
         placeholder.selected=true;
       }
-      document.getElementById('n2ActorCount').textContent=found.length?`${found.length} 位人物可切换`:'没有找到人物。仍可切换回红娘。';
-      document.getElementById('n2ActorConfirm').disabled=Boolean(key&&keep&&!retained);
+      const summary=found.length?`${found.length} 位人物可切换。`:'没有找到人物。';
+      document.getElementById('n2ActorCount').textContent=summary+(retained?'':' 当前所选人物不在列表，可清空搜索或重新选择。');
+      confirm.disabled=!hasSelection();
       preview();
     };
-    picker.addEventListener('change',()=>{document.getElementById('n2ActorConfirm').disabled=false;preview();});
-    search.addEventListener('input',()=>paint(picker.value));
-    paint(a?.id);
+    picker.addEventListener('change',()=>{
+      if(selectedOption()?.disabled)return;
+      draftId=picker.value;
+      confirm.disabled=!hasSelection();
+      preview();
+    });
+    search.addEventListener('input',paint);
+    paint();
     document.getElementById('n2ActorFavToggle')?.addEventListener('click',()=>{
-      const id=picker.value;
-      if(!id)return;
+      if(!hasSelection()||!draftId)return;
+      const id=draftId;
       const out=toggleFavorite(id);
       ui.toast?.(out.msg,out.favorited?'gold':'jade');
       candidates=buildCandidates();
-      paint(id);
+      paint();
     });
-    document.getElementById('n2ActorConfirm').onclick=()=>select(ui,document.getElementById('n2ActorSelect').value);
+    confirm.onclick=()=>{if(hasSelection())select(ui,draftId);};
     document.getElementById('n2ActorCancel').onclick=()=>ui.closeModal();
   }
   const personalGoals={chat:'与一位街坊聊聊',visit:'拜访一户家庭',help:'帮一位街坊的忙'};

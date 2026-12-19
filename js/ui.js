@@ -32,23 +32,23 @@
 
     loadTodoUiPrefs() {
       try {
-        const savedFilter = localStorage.getItem('rta_ui_todo_filter');
+        const savedFilter = localStorage.getItem('rta_m3_ui_todo_filter');
         if (savedFilter) this.todoFilter = savedFilter;
-        const savedCollapsed = localStorage.getItem('rta_ui_todo_collapsed');
+        const savedCollapsed = localStorage.getItem('rta_m3_ui_todo_collapsed');
         if (savedCollapsed !== null) this.todoCollapsed = savedCollapsed === '1';
-        const savedFilters = localStorage.getItem('rta_ui_todo_filters_expanded');
+        const savedFilters = localStorage.getItem('rta_m3_ui_todo_filters_expanded');
         if (savedFilters !== null) {
           this.todoFiltersExpanded = savedFilters === '1';
         } else if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) {
           this.todoFiltersExpanded = false;
         }
-        const savedCareer = localStorage.getItem('rta_ui_career_collapsed');
+        const savedCareer = localStorage.getItem('rta_m3_ui_career_collapsed');
         if (savedCareer !== null) {
           this.careerStatsCollapsed = savedCareer === '1';
         } else if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) {
           this.careerStatsCollapsed = true;
         }
-        const savedRep5 = localStorage.getItem('rta_ui_rep5_collapsed');
+        const savedRep5 = localStorage.getItem('rta_m3_ui_rep5_collapsed');
         if (savedRep5 !== null) {
           this.repFiveCollapsed = savedRep5 === '1';
         } else if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) {
@@ -59,11 +59,11 @@
 
     saveTodoUiPrefs() {
       try {
-        localStorage.setItem('rta_ui_todo_filter', this.todoFilter || 'all');
-        localStorage.setItem('rta_ui_todo_collapsed', this.todoCollapsed ? '1' : '0');
-        localStorage.setItem('rta_ui_todo_filters_expanded', this.todoFiltersExpanded ? '1' : '0');
-        localStorage.setItem('rta_ui_career_collapsed', this.careerStatsCollapsed ? '1' : '0');
-        localStorage.setItem('rta_ui_rep5_collapsed', this.repFiveCollapsed ? '1' : '0');
+        localStorage.setItem('rta_m3_ui_todo_filter', this.todoFilter || 'all');
+        localStorage.setItem('rta_m3_ui_todo_collapsed', this.todoCollapsed ? '1' : '0');
+        localStorage.setItem('rta_m3_ui_todo_filters_expanded', this.todoFiltersExpanded ? '1' : '0');
+        localStorage.setItem('rta_m3_ui_career_collapsed', this.careerStatsCollapsed ? '1' : '0');
+        localStorage.setItem('rta_m3_ui_rep5_collapsed', this.repFiveCollapsed ? '1' : '0');
       } catch (e) {}
     },
 
@@ -6894,12 +6894,17 @@
         return;
       }
       this.openModal(`<h2 class="section-heading">正式存档</h2>
-        <p class="item-desc">这里仅管理正式档，不影响测试档。</p>
+        <p class="item-desc">M3 的游戏进度与 N2、正式上线版以及测试沙盒独立。</p>
+        ${eng.copyN2FormalSave()?'<button type="button" class="btn-subtle" id="m3CopyN2">复制此浏览器的 N2 正式存档</button>':''}
         ${this.renderSaveControls()}
         ${eng.previousFormalCheckpoint()?'<button type="button" class="btn-subtle" id="restorePreviousFormalCheckpoint">恢复之前保存的正式档快照</button>':''}
         <button type="button" class="btn-subtle" id="formalSaveClose">关闭</button>`);
       this.bindSaveControls(eng);
       document.getElementById('formalSaveClose').addEventListener('click',()=>this.closeModal());
+      document.getElementById('m3CopyN2')?.addEventListener('click',()=>{
+        if(confirm('用 N2 正式存档替换当前 M3 正式进度？N2 原档和 M3 测试档不会改动。'))
+          this.handleSlotSwitch(eng.copyN2FormalSave({confirmed:true}));
+      });
       document.getElementById('restorePreviousFormalCheckpoint')?.addEventListener('click',()=>{
         if(confirm('用旧快照替换正式档？测试档不受影响。'))this.handleSlotSwitch(eng.previousFormalCheckpoint(true));
       });
@@ -6914,7 +6919,7 @@
           const url=URL.createObjectURL(blob);
           const link=document.createElement('a');
           link.href=url;
-          link.download=`红线事务所-${practice?'测试':'正式'}存档-${time}.json`;
+          link.download=`红线事务所-M3-${practice?'测试':'正式'}存档-${time}.json`;
           document.body.append(link);
           try{link.click();}
           finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
