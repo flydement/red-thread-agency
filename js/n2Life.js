@@ -6,12 +6,14 @@
     park:{label:'公园散步',price:0,gain:12},
     teahouse:{label:'茶馆小聚',price:45,gain:18},
     book:{label:'书店读书会',price:70,gain:22},
+    ...Object.fromEntries(window.GAME_CONFIG.DATE_SPOTS.filter(p=>p.id!=='park_walk')
+      .map(p=>[p.id,{label:p.name,price:p.cost,gain:12+p.baseBonus}])),
   });
   const fail=msg=>({ok:false,msg});
   const success=msg=>({ok:true,msg});
   const today=()=>E().state.day;
-  const person=id=>N().people().find(p=>p.id===id);
-  const rows=()=>Array.isArray(E().state.n2Outings)?E().state.n2Outings:[];
+  const person=id=>N().lookup(id);
+  const rows=()=>Array.isArray(E().state.n2Outings)?E().state.n2Outings.filter(r=>r?.id&&r.from!==r.to&&Object.hasOwn(places,r.place)):[];
   const involves=(row,id)=>row?.from===id||row?.to===id;
   const active=row=>['invited','accepted'].includes(row?.status)&&row.day>=today();
   const other=(row,id)=>row.from===id?row.to:row.from;
@@ -24,7 +26,7 @@
     if(!offer||!Number.isSafeInteger(day)||day<today()||day>today()+6)return fail('请从未来七天中选一天。');
     if(assigned(day,a.id)||assigned(day,b.id))return fail('所选日期已有一场确认的个人活动。');
     if(rows().some(r=>active(r)&&involves(r,a.id)&&involves(r,b.id)))return fail('双方已有未完成的邀约，请先处理旧邀约。');
-    if(rows().filter(r=>r.created===today()&&r.from===a.id).length>=5)return fail('今日最多发送 5 封邀约。');
+    if(rows().filter(r=>r.kind!=='date'&&r.created===today()&&r.from===a.id).length>=5)return fail('今日最多发送 5 封邀约。');
     const state=E().state;
     state.n2Outings=[...rows().filter(r=>r.day>=today()-30),{
       id:'n2out_'+(E().uid++),from:a.id,to:b.id,place,day,status:'invited',created:today(),source:N().walletMode(a.id),attendance:[]
@@ -50,7 +52,7 @@
     }
     if(kind!=='attend'||r.status!=='accepted'||r.day!==today())return fail('必须在约定当天签到。');
     if(!availability(initiator,guest))return fail('有一方目前不愿参加。');
-    const sign=new Set(Array.isArray(r.attendance)?r.attendance:[]);
+    const sign=new Set(Array.isArray(r.attendance)?r.attendance.filter(id=>involves(r,id)):[]);
     if(sign.has(a.id))return fail('本人已签到。');
     sign.add(a.id);
     if(sign.size<2){
@@ -64,15 +66,31 @@
     N().save();return success(`活动完成，熟悉度 +${r.gain}。 ${offer.price?`${source==='shared'?'共用钱包':'发起人的个人钱包'}支出 ¥${offer.price}。`:'没有扣费。'}`);
   }
   const status={invited:'待回信',accepted:'已约定',done:'已完成',declined:'已谢绝',canceled:'已取消',expired:'已过期'};
-  function open(ui,section='calendar',feedback=''){
+  function upcoming(id){
+    if(N().actor()?.id!==id)return null;
+    const plan=rows().filter(r=>involves(r,id)&&active(r)&&r.status==='accepted').sort((a,b)=>a.day-b.day)[0];
+    if(!plan)return null;
+    const when=plan.day===today()?(plan.attendance?.includes(id)?'今天 · 已签到':'今天 · 去签到'):'第 '+plan.day+' 天';
+    return {title:when+' · '+places[plan.place].label,note:'和'+(person(other(plan,id))?.name||'街坊')+'的约定'};
+  }
+  function preview(ui,el,a,b,place){
+    const spot=window.N2Moments.scripts[place],offer=places[place];
+    if(!a||!b||!spot||!offer){el.replaceChildren();return;}
+    window.N2Talk.postcard(ui,el,{scene:spot.scene,people:[a,b],title:spot.title,
+      note:offer.label+' · '+(offer.price?N().walletLabel(a.id)+' ¥'+offer.price:'免费')});
+  }
+  function open(ui,section='calendar',feedback='',peerId=''){
     const a=N().actor();
     if(!a)return;
-    const e=E(),esc=ui.escapeAttr,day=today(),own=rows().filter(r=>involves(r,a.id)&&places[r.place]);
+    const esc=ui.escapeAttr,day=today(),own=rows().filter(r=>involves(r,a.id));
     const name=id=>person(id)?.name||'不在册人物';
     const action=(id,key,label)=>`<button type="button" class="btn-subtle" data-n2-life-id="${esc(id)}" data-n2-life-act="${key}">${label}</button>`;
     const card=(r,buttons='')=>`<article class="county-plan n2-life-entry"><div><strong>${places[r.place].label} · ${esc(name(other(r,a.id)))}</strong>
-      <p class="item-desc">第 ${r.day} 天 · ${status[active(r)||!['invited','accepted'].includes(r.status)?r.status:'expired']||'未登记'}
-      ${r.status==='accepted'?` · 已签到 ${r.attendance?.length||0}/2`:''}</p></div><div class="county-choices">${buttons}</div></article>`;
+      <p class="item-desc">第 ${Number(r.day)} 天 · ${status[active(r)||!['invited','accepted'].includes(r.status)?r.status:'expired']||'未登记'}
+      ${r.status==='accepted'?` · 已签到 ${Number(r.attendance?.length)||0}/2`:''}
+      ${places[r.place].price?' · '+(r.from===a.id?(r.source==='shared'?'共用钱包':'个人钱包'):'邀请人支付')+' ¥'+places[r.place].price:' · 免费'}</p></div>
+      <div class="county-choices">${buttons}${r.status==='done'&&person(other(r,a.id))?
+        `<button type="button" class="${r.memory?'btn-subtle':'btn-jade'}" data-n2-moment="${esc(r.id)}">${r.memory?'重温':'走进'}「${esc(window.N2Moments.scripts[r.place].title)}」</button>`:''}</div></article>`;
     const nav=`<nav class="county-choices" aria-label="个人日程入口">
       ${[['calendar','个人周历'],['inbox','个人来信'],['invite','安排邀约'],['journal','出行手账']].map(([id,label])=>
         `<button type="button" class="btn-subtle" data-n2-life-tab="${id}" aria-pressed="${id===section}">${label}</button>`).join('')}
@@ -80,12 +98,14 @@
     let view='';
     if(section==='invite'){
       const known=N().people().filter(b=>availability(a,b)&&N().known(b.id));
-      view=known.length?`<p class="item-desc">对方同意才上日程。双方在活动当天分别签到后，才从寄出时选择的钱包结算。</p>
-        <label class="n2-label">邀请对象<select id="n2LifePeer">${known.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label>
+      view=peerId&&!known.some(b=>b.id===peerId)?'<p class="county-plan">这位街坊暂时不方便赴约，改天再问问吧。</p>':
+        known.length?`<div id="n2LifePreview" aria-live="polite"></div>
+        <p class="item-desc">对方同意才上日程。双方在活动当天分别签到后，才从寄出时选择的钱包结算。</p>
+        <label class="n2-label">邀请对象<select id="n2LifePeer">${known.map(b=>`<option value="${esc(b.id)}" ${peerId===b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
         <label class="n2-label">场地<select id="n2LifePlace">${Object.entries(places).map(([id,p])=>`<option value="${id}">${p.label} · ${p.price?'¥'+p.price:'免费'}</option>`).join('')}</select></label>
         <label class="n2-label">安排日期<select id="n2LifeDay">${Array.from({length:7},(_,i)=>`<option value="${day+i}">第 ${day+i} 天${i===0?'（今天）':''}</option>`).join('')}</select></label>
         <button type="button" class="btn-primary" id="n2LifeSend">寄出邀约</button>`:
-        '<p class="county-plan">还没有可约的熟人。先到「联系会员」聊天认识街坊。</p>';
+        '<p class="county-plan">还没有可约的熟人。<button type="button" class="btn-jade" id="n2LifeMeet">去现场认识街坊</button></p>';
     }else if(section==='inbox'){
       const incoming=own.filter(r=>active(r)&&r.status==='invited'&&r.to===a.id);
       const outgoing=own.filter(r=>active(r)&&r.status==='invited'&&r.from===a.id);
@@ -95,10 +115,11 @@
         <h3>已寄出</h3>${outgoing.map(r=>card(r,action(r.id,'cancel','撤回'))).join('')||'<p>没有等待回复的邀约。</p>'}`;
     }else if(section==='journal'){
       view='<h3>最近 30 天的出行记录</h3>'+
-        (own.filter(r=>!active(r)&&r.day>=day-30).sort((a,b)=>b.day-a.day).slice(0,12).map(r=>card(r)).join('')||'<p>尚无已办结活动。</p>');
+        (own.filter(r=>!active(r)&&r.day>=day-30).reverse().sort((a,b)=>b.day-a.day).map(r=>card(r)).join('')||'<p>尚无已办结活动。</p>');
     }else{
       const ownEvents=N().personalEvents(a.id).filter(r=>r.stage&&r.stage!=='canceled'&&r.day>=day&&r.day<=day+6);
-      view=`<p class="item-desc">只显示本人的已确认行程和社区报名。活动当天可签到。</p>
+      view=`${own.filter(r=>r.day===day&&r.status==='done').reverse().map(r=>card(r)).join('')}
+        <p class="item-desc">只显示本人的已确认行程和社区报名。活动当天可签到。</p>
         <ol class="n2-life-week">${Array.from({length:7},(_,i)=>{
           const d=day+i;
           const plans=own.filter(r=>active(r)&&r.status==='accepted'&&r.day===d);
@@ -115,7 +136,13 @@
       ${nav}<p class="item-desc" id="n2LifeFeedback" role="status">${esc(feedback)}</p>${view}
       <button type="button" class="btn-subtle" id="n2LifeClose">关闭</button></section>`);
     const el=document.getElementById('n2Life');
-    const respond=(r,next=section)=>open(ui,r.ok?next:section,r.msg);
+    const respond=(r,next=section)=>{
+      if(r.ok)ui.renderAll();
+      if(!r.ok&&section==='invite'){el.querySelector('#n2LifeFeedback').textContent=r.msg;return;}
+      open(ui,r.ok?next:section,r.msg);
+    };
+    el.querySelectorAll('[data-n2-moment]').forEach(b=>b.onclick=()=>window.N2Moments.open(ui,b.dataset.n2Moment));
+    el.querySelector('#n2LifeMeet')?.addEventListener('click',()=>{ui.closeModal();ui.setTab('dossiers');});
     el.querySelector('#n2LifeDisclosures')?.addEventListener('click',()=>window.N2Conversation.mail(ui));
     el.querySelectorAll('[data-n2-life-tab]').forEach(b=>b.onclick=()=>open(ui,b.dataset.n2LifeTab));
     el.querySelectorAll('[data-n2-life-act]').forEach(b=>b.onclick=()=>{
@@ -125,12 +152,17 @@
     });
     el.querySelectorAll('[data-n2-life-community]').forEach(b=>b.onclick=()=>{ui.closeModal();ui.manageSubTab='todo';ui.setTab('manage');});
     const sendBtn=el.querySelector('#n2LifeSend');
+    if(sendBtn){
+      const peer=el.querySelector('#n2LifePeer'),place=el.querySelector('#n2LifePlace');
+      const draw=()=>preview(ui,el.querySelector('#n2LifePreview'),a,person(peer.value),place.value);
+      peer.onchange=place.onchange=draw;draw();
+    }
     if(sendBtn)sendBtn.onclick=()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
       respond(send(el.querySelector('#n2LifePeer').value,el.querySelector('#n2LifePlace').value,Number(el.querySelector('#n2LifeDay').value)),'inbox');
     };
     el.querySelector('#n2LifeClose').onclick=()=>{ui.closeModal();ui.renderAll();};
   }
-  const unread=id=>rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length;
-  window.N2Life={open,unread,send,decide};
+  const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length:0;
+  window.N2Life={open,unread,send,decide,places,upcoming,preview};
 })();

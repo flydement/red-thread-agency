@@ -1,0 +1,171 @@
+'use strict';
+(()=>{
+  const N=()=>window.N2,T=()=>window.N2Town,E=()=>window.GameEngine;
+  const portrait=(p,avatar=false)=>window.PortraitEngine.renderPortraitSVG(p,{mode:avatar?'avatar':'card',decorative:true,ignoreDivorce:true});
+  const thumb=p=>`<span class="avatar-thumb">${portrait(p,true)}</span>`;
+  const deskState=new WeakMap();
+  function draft(a){
+    const s=E().state;
+    if(!deskState.has(s))deskState.set(s,new Map());
+    const list=deskState.get(s);
+    if(!list.has(a.id))list.set(a.id,{query:'',filter:'all'});
+    return list.get(a.id);
+  }
+  function scenePeople(ui){
+    const sc=T().scene(),host=T().host(sc);
+    const npc=ui.world.entities.find(row=>row.id===host.id)?.char||{...host,...host.appearance};
+    return [{p:npc,role:'host',label:host.name,note:T().read().stamp?'已集章':'街坊小事'},
+      ...(sc.id==='shop'?T().guests().map(p=>({p,role:'contact',label:p.name,note:'同桌茶客'})):[]),
+      ...T().nearby().map(p=>({p,role:'guest',label:sc.id==='shop'?p.name:window.N2Talk.viewName(p),
+        note:N().known(p.id)?'再聊聊':sc.id==='shop'?'来访街坊':'打个招呼'}))];
+  }
+  function nearby(ui){
+    const esc=ui.escapeAttr,sc=T().scene(),peers=scenePeople(ui);
+    return `<div class="n2-heading"><h2>${esc(sc.name)} · 现场</h2><small>${peers.length} 人</small></div>
+      <div class="n2-here">${peers.map(({p,role,label,note})=>
+        `<button type="button" data-n2-here="${esc(p.id)}" class="n2-here-${role}">
+          ${thumb(p)}<span><strong>${esc(label)}</strong><small>${esc(note)}</small></span></button>`).join('')}
+      </div>`;
+  }
+  function relationship(a,id){
+    const s=E().state;
+    const match=r=>(r.male.id===id&&r.female.id===a.id)||(r.female.id===id&&r.male.id===a.id);
+    if(s.marriages.some(m=>!E().isMarriageArchived(m)&&match(m)))return '我的伴侣';
+    if(s.dating.some(match))return '交往中';
+    if(s.friends.some(match))return '我的朋友';
+    return '';
+  }
+  function home(ui,a,task){
+    const esc=ui.escapeAttr,p=N().profile(a.id),sc=T().scene(),row=T().read(),d=draft(a);
+    const peers=scenePeople(ui);
+    const known=N().people().filter(q=>q.id!==a.id&&N().known(q.id)&&N().status(q.id)!=='第三者');
+    for(const q of known){
+      if(!peers.some(r=>r.p.id===q.id))peers.push({p:q,role:'contact',label:q.name,note:relationship(a,q.id)||'我的熟人'});
+    }
+    const preferred=d.scene===sc.id?d.focus:null;
+    const item=peers.find(r=>r.p.id===preferred)||peers[0];
+    const {p:q,label,role}=item;
+    const index=peers.indexOf(item),host=role==='host',met=N().known(q.id),turn=window.N2Talk.last(q.id);
+    const line=host?(row.helped===E().state.day?'今天可多亏了你，坐下来歇歇吧。':T().stories[sc.id].line):
+      turn?.say||(met?'有段日子没见了，最近忙什么呢？':'你好呀，一起坐坐吗？');
+    const count=Number(!!task.done.chat)+Number(!!(task.done.help||task.done.visit));
+    const recent=N().lookup(p.lastPeer);
+    const latest=recent&&recent.id!==a.id&&recent.id!==q.id&&N().known(recent.id)?window.N2Talk.last(recent.id):null;
+    const plan=window.N2Life.upcoming?.(a.id);
+    return `<div class="n2-heading"><h2>${esc(sc.name)}</h2>
+      <button type="button" class="n2-link" data-n2-tab="manage">${task.claimed?'今日已领取 ¥45':count===2?'领取今日补贴 ¥45':'今日待办 '+count+' / 2'} ›</button></div>
+      <div class="n2-board">
+        <div class="n2-board-pair">
+          <button type="button" class="n2-person-card n2-photo" data-n2-person="${esc(a.id)}">
+            <span class="n2-photo-frame">${portrait(a)}</span><strong>${esc(a.name)} <em>我</em></strong>
+            <small>${esc(a.job||'未登记')} · ${a.age} 岁</small>
+          </button>
+          <button type="button" class="n2-photo" data-n2-here="${esc(q.id)}">
+            <span class="n2-photo-frame">${portrait(q)}</span><strong>${esc(label)}</strong>
+            <small>${host?'街坊好感 '+(row.favor||0):met?'熟悉度 '+N().rapport(q.id):esc(item.note)}</small>
+          </button>
+        </div>
+        <div class="n2-board-note">
+          <p>${esc(line)}</p>
+          <div class="n2-board-buttons">
+            <button type="button" class="btn-primary" data-n2-here="${esc(q.id)}">${host?'和'+esc(label)+'聊聊':met?'接着聊':'打个招呼'}</button>
+            ${peers.length>1?`<button type="button" class="btn-subtle" id="n2NextPeer" data-next="${esc(peers[(index+1)%peers.length].p.id)}">换一位 · ${index+1}/${peers.length}</button>`:''}
+          </div>
+        </div>
+      </div>
+      ${latest?`<button class="n2-continue" type="button" data-n2-here="${esc(recent.id)}">${thumb(recent)}
+        <span><strong>接着和${esc(recent.name)}聊</strong><small>${esc(latest.say)}</small></span><b>›</b></button>`:''}
+      ${plan?`<button class="n2-continue" type="button" data-n2-calendar><span><strong>${esc(plan.title)}</strong><small>${esc(plan.note)}</small></span><b>›</b></button>`:''}
+      <div class="n2-board-links">
+        <button type="button" class="btn-subtle" data-n2-tab="dossiers">现场与来往</button>
+        <button type="button" class="btn-subtle" data-n2-tab="marriages">访问家庭</button>
+        <button type="button" class="btn-subtle" data-n2-wardrobe>立绘衣橱</button>
+        <button type="button" class="btn-jade" data-n2-street>逛商业街</button>
+      </div>`;
+  }
+  function contacts(ui,a,members){
+    const esc=ui.escapeAttr;
+    return `${nearby(ui)}<div class="n2-heading"><h2>我的联络簿</h2><small id="n2ContactCount" role="status"></small></div>
+      <div class="n2-search">
+        <input type="search" aria-label="搜索人物" id="n2FindPerson" placeholder="姓名或职业">
+        <select id="n2ContactScope" aria-label="联系人筛选"><option value="all">全部会员</option><option value="known">已认识</option>
+          <option value="close">我的关系</option><option value="new">未认识</option><option value="married">已婚</option></select>
+      </div>
+      <div class="n2-people">${members.map(q=>{
+        const rel=relationship(a,q.id),familiar=N().known(q.id);
+        return `<button type="button" class="n2-person-card" data-n2-person="${esc(q.id)}" data-close="${rel?'yes':'no'}" data-met="${familiar?'yes':'no'}">
+          ${thumb(q)}<span><strong>${esc(q.name)}</strong> <small>${q.age} 岁 · ${esc(T().job(q,a))}</small>
+          <small class="n2-contact-status">${rel||N().status(q.id)} · ${familiar?'熟悉度 '+N().rapport(q.id):'未认识'}</small></span></button>`;
+      }).join('')||'<p>目前没有其他已建档人物，可以去街上认识新朋友。</p>'}</div>`;
+  }
+  function families(ui,a,rows){
+    const esc=ui.escapeAttr;
+    const own=m=>[m.male.id,m.female.id].includes(a.id);
+    const canVisit=m=>own(m)||[m.male.id,m.female.id].some(id=>N().known(id));
+    const rank=m=>own(m)?0:canVisit(m)?1:2;
+    return `<div class="n2-heading"><h2>亲友与街坊</h2><small>${rows.length} 户人家</small></div>
+      <p class="item-desc">先和一位家庭成员认识，再去家里做客。</p>
+      <div class="n2-families">${rows.sort((a,b)=>rank(a)-rank(b)).map(m=>`
+        <button class="n2-neighbor" type="button" data-n2-family="${esc(m.id)}">
+          <span class="n2-neighbor-pair">${thumb(m.male)}${thumb(m.female)}</span>
+          <span><strong>${esc(m.male.name)} · ${esc(m.female.name)}</strong>
+          <small>${own(m)?'我的家 · 满意度 '+Number(m.satisfaction||0)+'/100':canVisit(m)?'认识的街坊 · 可以拜访':'先打个招呼'}</small></span>
+          <b>›</b>
+        </button>`).join('')||'<p>还没有成立的家庭。和朋友聊熟以后，可以一起出门，也可以试着交往。</p>'}</div>
+      <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tab="dossiers">联系朋友</button>
+      <button type="button" class="btn-subtle" data-n2-host>去帮街坊的忙</button></div>`;
+  }
+  function bind(ui,el,a){
+    const d=draft(a),sc=T().scene();
+    const active=()=>N().actor()?.id===a.id&&T().scene()===sc;
+    el.querySelectorAll('[data-n2-here]').forEach(btn=>btn.onclick=()=>{
+      if(!active()||!btn.isConnected)return;
+      const id=btn.dataset.n2Here;
+      d.focus=id;d.scene=sc.id;
+      if(window.N2Gossip.source(id))return window.N2Gossip.open(ui,id);
+      N().contact(ui,N().lookup(id)||T().nearby().find(q=>q.id===id));
+    });
+    const next=el.querySelector('#n2NextPeer');
+    if(next)next.onclick=()=>{
+      if(!active())return;
+      d.focus=next.dataset.next;d.scene=sc.id;
+      ui.renderActiveTab();el.querySelector('#n2NextPeer')?.focus({preventScroll:true});
+    };
+    el.querySelector('[data-n2-wardrobe]')?.addEventListener('click',()=>active()&&wardrobe(ui,a));
+    el.querySelector('[data-n2-calendar]')?.addEventListener('click',()=>active()&&window.N2Life.open(ui));
+    const search=el.querySelector('#n2FindPerson'),select=el.querySelector('#n2ContactScope');
+    if(!search||!select)return;
+    search.value=d.query;select.value=d.filter;
+    const update=()=>{
+      d.query=search.value;d.filter=select.value;
+      const key=d.query.normalize('NFKC').trim().toLowerCase();
+      let count=0;
+      el.querySelectorAll('[data-n2-person]').forEach(btn=>{
+        const met=btn.dataset.met==='yes';
+        const match=d.filter==='all'||(d.filter==='known'&&met)||(d.filter==='new'&&!met)||
+          (d.filter==='close'&&btn.dataset.close==='yes')||(d.filter==='married'&&N().status(btn.dataset.n2Person)==='已婚');
+        btn.hidden=!match||!btn.textContent.normalize('NFKC').toLowerCase().includes(key);
+        if(!btn.hidden)count++;
+      });
+      el.querySelector('#n2ContactCount').textContent=count?'显示 '+count+' 位会员':'没有符合筛选的会员';
+    };
+    search.addEventListener('input',update);select.addEventListener('change',update);update();
+  }
+  function wardrobe(ui,a){
+    if(N().actor()?.id!==a.id)return;
+    ui.openModal(`<section id="n2Closet">
+      <header class="n2-sheet-head"><h2>${ui.escapeAttr(a.name)}的立绘衣橱</h2>
+        <button type="button" class="btn-subtle" id="n2ClosetClose">关闭</button></header>
+      <div class="n2-fitting">
+        <div class="profile-modal-portrait">${portrait(a)}</div>
+        <div id="portraitCloset">
+          <p class="item-desc">先试穿，满意再保存。换装免费，只改变本人的外观。</p>
+          ${ui.wardrobeFields(a)}
+        </div>
+      </div></section>`,'n2-closet-sheet');
+    document.getElementById('modalSheet').scrollTop=0;
+    document.getElementById('n2ClosetClose').onclick=()=>ui.closeModal();
+    ui.bindWardrobe(a,{},true);
+  }
+  window.N2Desk={home,contacts,families,bind,wardrobe};
+})();

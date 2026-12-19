@@ -61,6 +61,10 @@
 
       this.bindEvents();
       this.resize();
+      if(window.ResizeObserver){
+        this.resizeObserver=new ResizeObserver(()=>this.resize());
+        this.resizeObserver.observe(canvas);
+      }
       window.addEventListener('resize', () => this.resize());
       requestAnimationFrame((ts) => this.loop(ts));
     }
@@ -82,6 +86,8 @@
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.max(640, Math.floor(rect.width * dpr));
       const h = Math.max(360, Math.floor(rect.height * dpr));
+      this.compactLabels=rect.width<580;
+      this.pixelRatio=w/Math.max(1,rect.width);
       if (this.canvas.width !== w || this.canvas.height !== h) {
         this.canvas.width = w;
         this.canvas.height = h;
@@ -114,7 +120,7 @@
 
       window.addEventListener('keydown', (e) => {
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-        if (document.querySelector('.modal-overlay:not(.is-hidden)')) return;
+        if (document.querySelector('.modal-overlay:not(.is-hidden), .encounter-drawer:not(.is-hidden)')) return;
         const k = e.key.toLowerCase();
         if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
           if (k.startsWith('arrow')) e.preventDefault();
@@ -168,18 +174,22 @@
     rebuildEntities() {
       const state = window.GameEngine ? window.GameEngine.state : null;
       if (!state) return;
+      const n2=window.N2, town=window.N2Town, actor=n2?.actor();
+      this.n2ActorSprite=actor?window.PortraitEngine.getPixelSpriteSpec(actor):null;
+      this.playerLabel=actor?actor.name+'（我）':n2?.selectedId()?'人物暂不可用':'红娘掌柜（我）';
+      this.hoverEntity=null;
 
       if (this.mode === 'county_map') {
         this.mapNodes = Object.values(window.GAME_CONFIG.SCENES).map((sc) => {
           const x = Math.round((sc.mapPos.x / 100) * LW);
           const y = Math.round((sc.mapPos.y / 100) * LH);
-          const locked = state.level < sc.unlockLevel;
-          const isGolden = sc.goldenPeriods.includes(state.period) || (sc.weekendHot && (state.day % 7 === 6 || state.day % 7 === 0));
-          const count = sc.id === 'shop' ? state.walkIns.length : (state.sceneCandidates[sc.id] || []).length;
+          const locked = town?town.locked(sc):state.level < sc.unlockLevel;
+          const isGolden = sc.goldenPeriods.includes(state.period) || (sc.weekendHot && state.day % 7 >= 5);
+          const count = actor?town.nearby(sc).length:sc.id === 'shop' ? state.walkIns.length : (state.sceneCandidates[sc.id] || []).length;
           return {
             type: 'map_node',
             id: sc.id,
-            name: sc.shortName,
+            name: town?town.name(sc):sc.shortName,
             fullName: sc.name,
             x,
             y,
@@ -189,7 +199,8 @@
             unlockLevel: sc.unlockLevel,
             isGolden,
             count,
-            fam: state.scenes[sc.id]?.familiarity || 0
+            stamped:actor&&Boolean(town.read(sc.id).stamp),
+            fam: actor?town.read(sc.id).familiarity||0:state.scenes[sc.id]?.familiarity || 0
           };
         });
         return;
@@ -201,17 +212,17 @@
       if (sid === 'shop') {
         ents.push({
           type: 'prop', id: 'prop_board', action: 'open_matchboard',
-          name: '红线牵线板', hint: '点击配对男女会员',
+          name: actor?'我的临江手账':'红线牵线板', hint: actor?'看看走过的地方':'点击配对男女会员',
           x: 320, y: 98, w: 126, h: 66, standX: 320, standY: 188
         });
         ents.push({
           type: 'prop', id: 'prop_cabinet', action: 'open_dossiers',
-          name: '樟木档案柜', hint: `已建档 ${state.members.length} 人`,
+          name: actor?'我的联络簿':'樟木档案柜', hint: actor?'找街坊聊聊':`已建档 ${state.members.length} 人`,
           x: 96, y: 126, w: 78, h: 80, standX: 112, standY: 196
         });
         ents.push({
           type: 'prop', id: 'prop_ledger', action: 'open_marriages',
-          name: '回访电话与喜账', hint: `跟踪夫妻 ${state.marriages.length} 对`,
+          name: actor?'拜访亲友':'回访电话与喜账', hint: actor?'看看街坊家庭':`跟踪夫妻 ${state.marriages.length} 对`,
           x: 532, y: 138, w: 94, h: 58, standX: 506, standY: 204
         });
         ents.push({
@@ -237,19 +248,19 @@
         }
 
         const shopSlots = [
-          { x: 184, y: 238 },
-          { x: 256, y: 234 },
-          { x: 132, y: 282 },
-          { x: 236, y: 298 }
+          { x: 108, y: 215 },
+          { x: 242, y: 213 },
+          { x: 95, y: 317 },
+          { x: 227, y: 316 }
         ];
-        state.walkIns.forEach((char, idx) => {
+        (actor?town.nearby():state.walkIns).forEach((char, idx) => {
           const pos = shopSlots[idx % shopSlots.length];
           ents.push({
             type: 'walkin',
             id: char.id,
             char,
             name: char.name,
-            badge: char.walkInTypeLabel || '登门问姻缘',
+            badge: actor?'来访的街坊':char.walkInTypeLabel || '登门问姻缘',
             bubble: '问询',
             x: pos.x,
             y: pos.y,
@@ -263,8 +274,8 @@
           });
         });
 
-        const teaGuests = state.members.filter(m => m.status === 'single').slice(0, 2);
-        const teaSlots = [{ x: 392, y: 236 }, { x: 528, y: 274 }];
+        const teaGuests = actor?town.guests():state.members.filter(m => m.status === 'single').slice(0, 2);
+        const teaSlots = [{ x: actor?400:392, y: actor?316:236 }, { x: 537, y: 292 }];
         teaGuests.forEach((char, idx) => {
           const pos = teaSlots[idx % teaSlots.length];
           ents.push({
@@ -272,8 +283,8 @@
             id: char.id,
             char,
             name: char.name,
-            badge: !char.unlockedHidden ? '可看茶话心事' : '在库会员',
-            bubble: !char.unlockedHidden ? '品茶' : '会员',
+            badge: actor?(n2.known(char.id)?'坐下叙旧':'打个招呼'):!char.unlockedHidden ? '可看茶话心事' : '在库会员',
+            bubble: actor?'闲聊':!char.unlockedHidden ? '品茶' : '会员',
             x: pos.x,
             y: pos.y,
             baseX: pos.x,
@@ -329,7 +340,7 @@
             keyNpc: kn,
             char: knChar,
             name: kn.name,
-            badge: '街区熟人线人',
+            badge: actor?'街坊 · '+kn.role:'街区熟人线人',
             bubble: '熟人',
             x: kp.x,
             y: kp.y,
@@ -343,7 +354,7 @@
           });
         }
 
-        const cands = state.sceneCandidates[sid] || [];
+        const cands = actor?town.nearby(sc):state.sceneCandidates[sid] || [];
         const spots = [
           { x: 288, y: 232 },
           { x: 416, y: 218 },
@@ -353,18 +364,19 @@
         ];
         cands.forEach((char, idx) => {
           const pos = spots[idx % spots.length];
-          const fam = state.scenes[sid]?.familiarity || 0;
+          const fam = actor?town.read(sid).familiarity||0:state.scenes[sid]?.familiarity || 0;
+          const met=actor?n2.known(char.id):char.greeted;
           const styleObj = window.GAME_CONFIG.STYLE_TAGS.find(s => s.id === char.styleTag);
           const roughTag = fam >= 25
-            ? `${char.age}岁 · ${char.job}`
+            ? `${char.age}岁 · ${actor?town.job(char,actor):char.job}`
             : `${char.gender === 'F' ? '女' : '男'} · ${styleObj ? styleObj.name : '街坊'}气质`;
           ents.push({
             type: 'candidate',
             id: char.id,
             char,
-            name: char.greeted ? char.name : `${sc.shortName}${char.gender === 'F' ? '姑娘' : '青年'}`,
+            name: met?char.name:actor?(styleObj?.name||'路过的')+'街坊':`${sc.shortName}${char.gender === 'F' ? '姑娘' : '青年'}`,
             badge: roughTag,
-            bubble: char.greeted ? '可建档' : '搭话',
+            bubble: met?(actor?'叙旧':'可建档'):'搭话',
             x: pos.x,
             y: pos.y,
             baseX: pos.x,
@@ -379,17 +391,14 @@
         });
       }
 
-      const n2=window.N2,actor=n2?.actor();
       if(actor&&sid==='shop'){
         const char=n2.matchmaker();
-        ents.push({type:'n2_npc',id:char.id,char,name:char.name,badge:'事务所店主',x:390,y:220,w:38,h:58,
-          standX:416,standY:244,sprite:n2.redSprite()});
+        ents.push({type:'n2_npc',id:char.id,char,name:char.name,badge:'事务所店主',x:373,y:201,w:38,h:58,
+          standX:407,standY:224,sprite:n2.redSprite()});
       }
-      this.n2ActorSprite=actor?window.PortraitEngine.getPixelSpriteSpec(actor):null;
       this.entities = actor?ents.filter(e=>e.char?.id!==actor.id):ents;
       if (this.player && this.player.pendingTarget) {
-        const stillHere = this.entities.some(e => e.id === this.player.pendingTarget.id);
-        if (!stillHere) this.player.pendingTarget = null;
+        this.player.pendingTarget=this.entities.find(e=>e.id===this.player.pendingTarget.id)||null;
       }
     }
 
@@ -402,14 +411,16 @@
       let hit = null;
       if (this.mode === 'county_map') {
         for (const n of this.mapNodes) {
-          if (Math.abs(px - n.x) <= n.w * 0.55 && Math.abs(py - n.y) <= n.h * 0.58) {
+          if (Math.abs(px - n.x) <= 49 && py>=n.y-29 && py<=n.y+45) {
             hit = n;
             break;
           }
         }
       } else {
         const sorted = [...this.entities].sort((a, b) => b.y - a.y);
-        for (const ent of sorted) {
+        const tag=sorted.find(({tagBounds:b})=>b&&px>=b.left&&px<=b.right&&py>=b.top&&py<=b.bottom);
+        if(tag)hit=tag;
+        else for (const ent of sorted) {
           const ex = ent.liveX !== undefined ? ent.liveX : ent.x;
           const ey = ent.y;
           if (Math.abs(px - ex) <= ent.w * 0.62 && py >= ey - ent.h && py <= ey + 12) {
@@ -423,6 +434,8 @@
     }
 
     handleClick(px, py) {
+      // A tap need not be preceded by a mousemove.
+      this.mouse={px,py};
       this.updateHover();
       if (this.mode === 'county_map') {
         if (this.hoverEntity && this.cb.onSelectMapScene) {
@@ -637,7 +650,7 @@
       ctx.fillRect(tx0 + torsoW, torsoY + 13 - Math.round(legR * 0.4), 3, 3);
 
       // 主角红娘手持烫金红线手账册
-      if (isPlayer) {
+      if (isPlayer && !this.n2ActorSprite) {
         ctx.fillStyle = '#9e191d';
         ctx.fillRect(tx0 + torsoW + 1, torsoY + 8, 5, 7);
         ctx.fillStyle = '#f2c968';
@@ -720,25 +733,9 @@
           this.bctx.strokeRect(bx - 4, by - 4, 60, 42);
         }
 
-        const roof = node.id === 'shop' ? '#b8252a'
-          : node.id === 'market' ? '#25638a'
-          : node.id === 'park' ? '#2c7554'
-          : node.id === 'milktea' ? '#245c49'
-          : node.id === 'teachers' ? '#a64d38'
-          : node.id === 'industrial' ? '#365880'
-          : node.id === 'station' ? '#2b6b4c'
-          : '#634335';
-
-        this.bctx.fillStyle = node.locked ? '#7c7874' : '#f2e4ce';
-        this.bctx.fillRect(bx, by + 10, 52, 24);
-        window.SceneArt.drawTiledRoof(this.bctx, bx - 3, by, 58, 12, node.locked ? '#524f4c' : roof);
-
-        this.bctx.fillStyle = '#4a3126';
-        this.bctx.fillRect(bx + 21, by + 20, 10, 14);
-        const winCol = state.period === 2 ? '#ffe082' : '#5b7e91';
-        this.bctx.fillStyle = winCol;
-        this.bctx.fillRect(bx + 7, by + 16, 9, 8);
-        this.bctx.fillRect(bx + 36, by + 16, 9, 8);
+        this.bctx.globalAlpha=node.locked?.64:1;
+        this.bctx.drawImage(window.SceneArt.landmark(node.id,state.period===2),node.x-38,node.y-27);
+        this.bctx.globalAlpha=1;
       }
 
       this.applyTimeOfDayLighting(state, true);
@@ -852,7 +849,8 @@
       const ch = this.canvas.height;
       const sx = cw / LW;
       const sy = ch / LH;
-      const fontPx = Math.max(12, Math.round(cw / 68));
+      const compact=this.compactLabels;
+      const fontPx = Math.max(Math.min(Math.round(23*sx),Math.round((compact?10.5:12)*this.pixelRatio)), Math.round(cw / 68));
 
       ctx.save();
       ctx.textBaseline = 'middle';
@@ -875,11 +873,11 @@
           const isHov = this.hoverEntity && this.hoverEntity.id === n.id;
 
           ctx.font = `600 ${fontPx}px "Noto Sans SC", sans-serif`;
-          const label = n.locked ? `${n.name} (Lv.${n.unlockLevel}解锁)` : `${n.name}${n.count > 0 ? ' · ' + n.count + '人' : ''}`;
-          const tw = ctx.measureText(label).width + 20;
-          const th = fontPx + 11;
+          const label = compact?n.name:n.name+(n.locked?' Lv.'+n.unlockLevel:n.stamped?' ✓':n.count?' · '+n.count:'');
+          const tw = Math.min(98*sx,ctx.measureText(label).width+14*sx);
+          const th = fontPx + 10*sx;
 
-          ctx.fillStyle = isHov ? '#c82829' : (n.locked ? 'rgba(34,30,28,0.8)' : 'rgba(26,19,17,0.9)');
+          ctx.fillStyle = isHov||state.currentScene===n.id?'#b8252a':n.stamped?'#1a6056':n.locked?'#504d49':'rgba(26,19,17,0.93)';
           ctx.beginPath();
           ctx.roundRect(cx - tw / 2, cy - th / 2, tw, th, 7);
           ctx.fill();
@@ -891,7 +889,14 @@
           }
 
           ctx.fillStyle = '#faf6ef';
-          ctx.fillText(label, cx, cy + 0.5);
+          ctx.fillText(label, cx, cy + 0.5,tw-9*sx);
+          if(compact&&(n.stamped||n.locked)){
+            const tx=cx+23*sx,ty=cy-35*sy;
+            ctx.fillStyle=n.locked?'#4a413b':'#136558';
+            ctx.beginPath();ctx.arc(tx,ty,13*sx,0,Math.PI*2);ctx.fill();
+            ctx.fillStyle='#fff3ba';
+            ctx.fillText(n.locked?'L'+n.unlockLevel:'✓',tx,ty,21*sx);
+          }
         }
       } else {
         for (const ent of this.entities) {
@@ -902,13 +907,14 @@
           if (ent.sprite) {
             // 带写实立绘微缩圆章的精致人物名牌
             ctx.font = `600 ${Math.round(fontPx * 0.94)}px "Noto Sans SC", sans-serif`;
-            const avSize = Math.round(fontPx * 1.55);
+            const avSize = Math.round(fontPx * (compact?1.22:1.55));
             const textStr = ent.name;
-            const textW = ctx.measureText(textStr).width;
-            const pillW = avSize + textW + 18;
-            const pillH = avSize + 6;
-            const leftX = ex - pillW / 2;
+            const textW = Math.min(ctx.measureText(textStr).width,(compact?68:82)*sx);
+            const pillW = avSize + textW + (compact?13:18)*sx;
+            const pillH = avSize + 6*sx;
+            const leftX = Math.max(1,Math.min(cw-pillW-1,ex-pillW/2));
             const topY = ey - pillH;
+            ent.tagBounds={left:leftX/sx,right:(leftX+pillW)/sx,top:topY/sy,bottom:ey/sy};
 
             ctx.fillStyle = isHov ? '#c82829' : (ent.type === 'key_npc' ? 'rgba(136, 28, 30, 0.92)' : 'rgba(26, 19, 17, 0.86)');
             ctx.beginPath();
@@ -920,7 +926,7 @@
 
             // 圆形写实微缩头像裁切绘制
             const avImg = ent.char ? window.PortraitEngine.getAvatarCanvasImage(ent.char) : null;
-            const acx = leftX + 3 + avSize / 2;
+            const acx = leftX + 3*sx + avSize / 2;
             const acy = topY + pillH / 2;
             ctx.save();
             ctx.beginPath();
@@ -936,7 +942,7 @@
 
             ctx.textAlign = 'left';
             ctx.fillStyle = '#faf6ef';
-            ctx.fillText(textStr, leftX + avSize + 9, acy + 0.5);
+            ctx.fillText(textStr, leftX + avSize + (compact?6:9)*sx, acy + 0.5,textW);
 
             if (isHov && ent.badge) {
               ctx.textAlign = 'center';
@@ -953,23 +959,28 @@
             const showAlways = !isHov && (ent.id === 'prop_board' || ent.id === 'prop_return_map');
             const label = isHov ? `${ent.name} · ${ent.hint}` : ent.name;
             ctx.font = `600 ${Math.round(fontPx * (showAlways ? 0.86 : 0.92))}px "Noto Sans SC", sans-serif`;
-            const tw = ctx.measureText(label).width + 16;
+            const tw = Math.min(cw-2,ctx.measureText(label).width + 16);
+            const tx = Math.max(tw/2,Math.min(cw-tw/2,ex));
             const th = fontPx + 7;
             ctx.fillStyle = isHov ? '#c82829' : 'rgba(26, 19, 17, 0.76)';
             ctx.beginPath();
-            ctx.roundRect(ex - tw / 2, ey - th, tw, th, 6);
+            ctx.roundRect(tx - tw / 2, ey - th, tw, th, 6);
             ctx.fill();
             ctx.fillStyle = '#faf6ef';
-            ctx.fillText(label, ex, ey - th / 2 + 0.5);
+            ctx.fillText(label, tx, ey - th / 2 + 0.5,tw-10);
           }
         }
 
         ctx.textAlign = 'center';
         const px = this.player.x * sx;
         const py = (this.player.y + 11) * sy;
-        ctx.font = `600 ${Math.round(fontPx * 0.82)}px "Noto Sans SC", sans-serif`;
-        ctx.fillStyle = 'rgba(250, 246, 239, 0.92)';
-        ctx.fillText('红娘掌柜(你)', px, py);
+        ctx.font = `600 ${fontPx}px "Noto Sans SC", sans-serif`;
+        const labelWidth=Math.min(115*sx,ctx.measureText(this.playerLabel).width+14);
+        const labelX=Math.max(labelWidth/2,Math.min(cw-labelWidth/2,px));
+        ctx.fillStyle = this.n2ActorSprite?'#155449':'#962725';
+        ctx.beginPath();ctx.roundRect(labelX-labelWidth/2,py-fontPx/2-3,labelWidth,fontPx+6,5);ctx.fill();
+        ctx.fillStyle = '#fff8de';
+        ctx.fillText(this.playerLabel, labelX, py,labelWidth-8);
 
         for (const p of this.particles) {
           if (p.text) {

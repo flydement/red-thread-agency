@@ -80,18 +80,24 @@
     if(!actor){ui.toast?.('请先进入个人模式。','warn');return;}
     const p=profile(actor);
     const stores=[
-      ['clinic','华佗诊所','生育保护',protection(p),'✚'],
-      ['shop','华润商场','个人装扮','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0),'✦'],
-      ['hotel','宜家酒店','同行与休息','房费 '+cash(terms.hotel.price)+' · 双方确认','▣'],
-      ['careers','劳务市场','职业选择','当前：'+(actor.job||'未登记'),'⚒'],
-      ['school','临江进修学校','学历进修',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前：'+(actor.edu||'未登记'),'▤']
+      ['clinic','华佗诊所','生育保护',protection(p)],
+      ['shop','华润商场','个人装扮','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0)],
+      ['hotel','宜家酒店','同行与休息','房费 '+cash(terms.hotel.price)+' · 双方确认'],
+      ['careers','劳务市场','职业选择','当前 · '+(actor.job||'未登记')],
+      ['school','临江进修学校','学历进修',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前 · '+(actor.edu||'未登记')]
     ];
     openPanel(ui,'临江县商业街',actor,
       '<div class="n2-storefronts" aria-label="商业街店铺">'+
-      stores.map(([id,name,category,info,sign])=>
-        '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><span aria-hidden="true">'+sign+
-        '</span><i>'+safe(ui,category)+'</i><strong>'+safe(ui,name)+'</strong><small>'+safe(ui,info)+'</small></button>').join('')+'</div>'+
+      stores.map(([id,name,category,info])=>
+        '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><canvas aria-hidden="true" width="128" height="182"></canvas>'+
+        '<strong>'+safe(ui,name)+'</strong><i>'+safe(ui,category)+' ›</i><small>'+safe(ui,info)+'</small></button>').join('')+'</div>'+
       actions(button('close','返回个人模式')),root=>{
+        const street=window.SceneArt.getBakedScene('n2_shopping');
+        root.querySelectorAll('.n2-storefront canvas').forEach((el,index)=>{
+          const ctx=el.getContext('2d');
+          ctx.drawImage(street,128*index,0,128,182,0,0,128,182);
+          if(window.GameEngine.state.period===2){ctx.fillStyle='#27204045';ctx.fillRect(0,0,128,182);}
+        });
         listen(root,'clinic',()=>clinic(ui));
         listen(root,'shop',()=>shop(ui));
         listen(root,'hotel',()=>hotel(ui));

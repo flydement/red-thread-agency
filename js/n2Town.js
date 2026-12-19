@@ -1,0 +1,263 @@
+'use strict';
+// The map is shared. A resident's visits, introductions and favours belong to that resident.
+(()=>{
+  const E=()=>window.GameEngine, N=()=>window.N2, scenes=()=>window.GAME_CONFIG.SCENES;
+  const scene=()=>scenes()[E().state.currentScene];
+  const fail=msg=>({ok:false,msg});
+  const current=()=>N().selectedId()&&N().actor();
+  const clamp=n=>Math.max(0,Math.min(100,Math.round(n)||0));
+  const day=()=>E().state.day;
+  const name=sc=>sc.id==='shop'&&N().selectedId()?'事务所':sc.shortName;
+  const locked=sc=>N().selectedId()?!N().actor():E().state.level<sc.unlockLevel;
+  const job=(person,viewer=N().actor())=>window.CareerDisclosure?.known(E(),person,viewer)?.state==='hidden'?'暂未公开':person.job||'职业未登记';
+  const records=()=>E().state.n2?.profiles?.['p:'+N().selectedId()]?.neighborhoods||{};
+  const read=(id=scene().id)=>records()[id]||{};
+  function edit(id){
+    const p=N().profile(N().selectedId());
+    p.neighborhoods ||= {};
+    return p.neighborhoods[id] ||= {familiarity:0,favor:0};
+  }
+  function visit(id){
+    if(!current()||!Object.hasOwn(scenes(),id))return;
+    const row=edit(id);
+    if(row.visited===day())return;
+    row.visited=day();
+    row.familiarity=clamp((row.familiarity||0)+6);
+  }
+  function locationFor(id,prior){
+    const s=E().state;
+    if(!prior&&id)s.n2.officeScene=s.currentScene;
+    if(prior&&N().actor())N().profile(prior).lastScene=s.currentScene;
+    const next=id?N().profile(id).lastScene||s.currentScene:s.n2.officeScene||s.currentScene;
+    return Object.hasOwn(scenes(),next)&&(id||s.level>=scenes()[next].unlockLevel)?next:'shop';
+  }
+  function travel(id){
+    const e=E(),s=e.state,a=current();
+    if(!a||!Object.hasOwn(scenes(),id))return fail('当前人物暂时无法出行。');
+    if(id!=='shop'&&!s.sceneCandidates[id]?.length)e.refreshSceneCandidates(id);
+    s.currentScene=id;
+    N().profile(a.id).lastScene=id;
+    visit(id);
+    window.FamilyLife.syncScenes(e);
+    N().save();
+    e.emit('scene_changed',id);
+    return {ok:true,scene:scenes()[id]};
+  }
+  const nearby=(sc=scene())=>{
+    const s=E().state;
+    const list=sc.id==='shop'?s.walkIns:s.sceneCandidates[sc.id];
+    return (list||[]).filter(p=>N().playable(p)&&p.id!==N().selectedId()&&!p.needsParentConfirm);
+  };
+  function guests(){
+    const list=E().state.members.filter(p=>N().playable(p)&&p.status==='single'&&p.id!==N().selectedId());
+    const offset=read('shop').teaOffset||0;
+    return list.length?Array.from({length:Math.min(2,list.length)},(_,i)=>list[(offset+i)%list.length]):[];
+  }
+  function refresh(ui){
+    if(!current())return;
+    if(ui.world.mode==='county_map')return ui.switchWorldView('scene');
+    const sc=scene();
+    if(sc.id==='shop'){
+      const row=edit('shop');
+      row.teaOffset=(row.teaOffset||0)+1;
+      ui.toast('换了个茶座，看看谁也在这里。','jade');
+    }else{
+      E().refreshSceneCandidates(sc.id);
+      ui.toast('沿街逛了一圈，又遇到了新面孔。','jade');
+    }
+    N().save();
+    ui.world.rebuildEntities();
+    ui.renderAll();
+  }
+  // Each location supplies a question, two ways of helping, and a keepsake.
+  // Resident opening lines follow the same style matches and prices as the scene approaches.
+  const stories={
+    shop:{
+      stamp:'红豆爪印',line:'红豆又趴在刚写好的信上。街坊快来取信了，你说怎么办？',
+      help:[['拿个纸箱哄它挪窝','它钻进去就睡了。我把箱子搁窗边，往后这儿就是它的座了。'],['在信封上补一枚猫爪印','你瞧，收信人笑了。她说，以后寄信都请红豆来盖章。']],
+      open:['一起给红豆挠挠下巴','聊聊来事务所的路','倒杯热茶，先自我介绍']
+    },
+    market:{
+      stamp:'竹篮青鱼',line:'鱼摊刚开张，隔壁阿婆买了条鲫鱼，一手撑伞一手拎菜，腾不出手了。',
+      help:[['把鱼袋扎牢，跟她送一程','她回头塞给你两根小葱，说煮鱼汤少了这个可不行。'],['借她我的菜篮车','她让孙子送回了车，还带了一碟自己腌的萝卜。']],
+      open:['帮着拎一把菜篮','请教怎么挑一条鲜鱼','分享一张拿手菜方子']
+    },
+    park:{
+      stamp:'榕树红伞',line:'舞队里新来两位，光站树下看，音乐响了也不敢往前走。',
+      help:[['陪她们从慢四拍学起','这下好，慢拍班一下就凑了六个人，明天还来不来？'],['拉开一点队形，留个空位','最后一个转身，她俩居然跟上了！你看树下那两把伞都忘了拿。']],
+      open:['跟着拍子夸一句舞步','聊聊红伞下写的心愿','在江边长椅边递瓶水']
+    },
+    milktea:{
+      stamp:'百花冰杯',line:'店里的新饮品还没名字，青梅加桂花，酸甜各占一半，你给出个主意？',
+      help:[['写上「桂花落梅」','招牌一挂，来拍照的人排到巷口。第一杯留给你。'],['叫「放学路上」','刚才有位客人读着名字就乐了，说想起了中学门口的冰袋。']],
+      open:['请喝杯杨枝甘露','一起抽支心愿签','问问拼桌等餐行不行']
+    },
+    teachers:{
+      stamp:'粉笔板书',line:'楼下办了个旧书角，孩子们一股脑把书堆上来，找一本要翻半天。',
+      help:[['按书脊颜色排出彩虹','那排蓝封皮的科普书最抢手，半天就借空了。'],['写几张不剧透的推荐卡','你那句「最后一页藏着一只船」把大人都勾来了。']],
+      open:['问问旧书角什么时候开放','一起读阅报栏上的短文','分享一本最近读过的书']
+    },
+    industrial:{
+      stamp:'蓝色齿轮',line:'夜班散场，最后一趟厂车改道了，还有人正往老车站跑呢。',
+      help:[['去旧站台带个路','赶上了！车窗里那几双手是在跟你道谢呢。'],['把新路线画在公告板上','大伙把你的地图拍进了手机，连新来的学徒都能看明白。']],
+      open:['在夜宵摊问哪家好吃','聊聊换班后的休息日','说说在县城安家的打算']
+    },
+    station:{
+      stamp:'返乡车票',line:'这位大爷要去的老街换了名字，偏偏手里只攥着一张老照片。',
+      help:[['认一认照片里的桥','就是临江桥！到了桥头，大爷一眼就认出了自家的窗。'],['请老街司机来看看','老师傅认得那块匾，顺手在票背面画好了路。']],
+      open:['搭把手抬行李','到候车亭坐下歇歇','用临江乡音聊老街']
+    },
+    mahjong:{
+      stamp:'白玉棋子',line:'门口一盘残棋，少了一枚红车。两位棋友谁也不肯先散场。',
+      help:[['捡颗扁石头写个「车」','这枚石头立了功，三步将军！他们说下回还要用。'],['借颗瓶盖做记号','小孙子看得入神，收了半口袋瓶盖，要给爷爷做副新棋。']],
+      open:['添杯茶，夸一句棋艺','坐在廊下聊聊老朋友','开个手气好的小玩笑']
+    },
+    teahouse:{
+      stamp:'古榕茶盏',line:'说书先生讲到紧要关头嗓子哑了，下面一屋子人都在等结局。',
+      help:[['端去一盏温茶','他喝完一拍醒木，说书里那人，正是当年茶馆的小伙计。'],['请老茶客接着讲一段','你一言我一语，硬是给故事添了个团圆结局。']],
+      open:['聊一本本地旧书','一起听半段评书','闻闻这壶茶的香气']
+    },
+    nightmarket:{
+      stamp:'江畔灯串',line:'江风把价签都吹跑了，客人端着空盘，愣是不知道点什么。',
+      help:[['拿竹签把价目表支起来','风一吹，菜单像船帆似的鼓起来。有人冲着这小帆船点了一桌。'],['帮着喊一回今日招牌','这句「先尝一口再选辣」够亲切，连隔壁摊主都过来了。']],
+      open:['请一份烤串和冰粉','聊聊在临江打拼的趣事','打听哪儿看江景最好']
+    },
+    nightclub:{
+      stamp:'幻彩柠檬',line:'舞台灯刚熄，一条银手链落在吧台角落。得想法子让主人找回来。',
+      help:[['写张不带细节的失物招领','来认领的人说出了内侧的小字，原来是她姐姐送的。'],['请吧台同事保管并留条','人回来了，看到纸条直说幸好。她托我跟你说声谢谢。']],
+      open:['递杯温柠檬水','聊夜班结束后怎么放松','问问今晚最喜欢哪首歌']
+    },
+    ktv:{
+      stamp:'金色话筒',line:'隔壁包间在办同学会，大家都想不起当年的校歌叫什么了。',
+      help:[['跟着哼两句找旋律','才哼到第三句，走廊里的人就跟着唱上了。'],['找找歌单里的校庆合唱','就是这一版！领唱还是他们当年的班长呢。']],
+      open:['去茶水间聊聊点歌单','夸一句刚才的高音','找一首大家都会的老歌']
+    },
+    morning_alley:{
+      stamp:'巷口油条',line:'豆浆锅一开，来不及给甜咸两种碗分记号了。',
+      help:[['甜的碗边点一粒红豆','刚好！小朋友指着红豆，说这碗一看就甜。'],['在桌上摆两块小木牌','你画的糖罐和葱花，不认字的老街坊也看懂了。']],
+      open:['端碗豆浆问声早','聊聊甜口咸口','分享一家藏在巷里的早餐铺']
+    },
+    creative_park:{
+      stamp:'棉纺线轴',line:'老纺织厂头一次办市集，入口这段空墙，该挂点什么才好？',
+      help:[['把旧线轴串成一道帘','风一吹，木头轻轻碰着。退休的师傅说，真像当年的车间。'],['贴上街坊带来的老照片','照片里有个抱着布匹的姑娘，她女儿今天也来摆摊了。']],
+      open:['夸夸手作的配色','请喝手冲，听创作故事','约着逛一圈版画摊']
+    },
+    river_jog:{
+      stamp:'逆风跑鞋',line:'跑团最后一位落下好远，前头的人都快拐过桥洞了。',
+      help:[['慢下来陪着跑完这段','最后一百米是大家一起跑的，今天谁也没落单。'],['在岔路口等着指路','他看见你就笑了，原来是停下来拍了一张白鹭。']],
+      open:['递瓶水，聊坚持的诀窍','问问桥下那段跑道','打听周末徒步路线']
+    },
+    old_town_lane:{
+      stamp:'青石书签',line:'晒旧书时掉出来一片压平的银杏叶，还能看见当年的墨迹。',
+      help:[['替它做一枚透明书签','叶脉透着光，背面那行字是「秋天再见」。'],['翻一翻是哪本书夹的','找着了，《城南旧事》。这一页正好留着淡淡的叶影。']],
+      open:['借本旧县志一起看','邀坐石凳品桂花乌龙','聊聊书页里夹的纪念品']
+    },
+    office_plaza:{
+      stamp:'午休咖啡',line:'午休高峰，两个客人都叫小李，咖啡一杯要热的，一杯要冰的。',
+      help:[['在杯套上画太阳和雪花','以后店里就用你这两个记号了，远远一看就知道。'],['对一下小票，分开放好','一人一杯没拿错，两个小李还交换了名片。']],
+      open:['问哪张桌子适合看书','请杯拿铁，聊下班生活','说说上班路上的小确幸']
+    },
+    bistro_alley:{
+      stamp:'木吉他弦',line:'今晚开放麦，台上那位第一次唱自己的歌，握着拨片不敢开头。',
+      help:[['给她拍一段轻轻的节奏','她顺着拍子唱起来，唱的是桥边卖花的阿婆。'],['把靠近舞台的灯调暖','暖灯底下，她把最后一段又唱了一遍，送给第一排的你。']],
+      open:['聊聊民谣的歌词','请一杯无酒精果饮','听听今天工作里发生的趣事']
+    },
+    police_compound:{
+      stamp:'梧桐树影',line:'院里准备放露天电影，大伙儿搬来的小凳子快把过道堵住了。',
+      help:[['用粉笔划一条通道','推婴儿车的街坊也能进来了。给你留了个正中间的位置。'],['把高凳子搬去最后一排','这下坐前面的小朋友都能看清了，片头一亮就拍起手来。']],
+      open:['在梧桐树下泡壶茶','聊一部喜欢的老电影','到球场旁递瓶水']
+    },
+    dock_billiards:{
+      stamp:'码头八号球',line:'新人局开张了，来围观的多，没几个敢拿球杆。',
+      help:[['摆一颗最容易进袋的球','第一杆进了！大家围上来要试，球杆都不够分。'],['和新手组队打一场','最后一杆没进，倒是交了几个新朋友，这才叫好玩。']],
+      open:['请教功夫茶怎么冲','夸一句清台的手艺','聊聊码头这几年的变化']
+    },
+    intl_district:{
+      stamp:'双语明信片',line:'读书会来了一桌新朋友，大家说的语言不一样，开场还有点拘谨。',
+      help:[['请大家画出家乡的早餐','有面包、有米粉，还有一碗画得特别认真的汤。大家都聊饿了。'],['教大家用临江话打招呼','听起来还挺地道，走的时候连「下回见」都会说了。']],
+      open:['请喝手冲，一起参加双语读书会','聊聊各自喜欢的节日','推荐一条老街美食路线']
+    },
+    film_studio:{
+      stamp:'星光场记板',line:'电影散场了，有位爷爷还在等片尾字幕，想找到孙女的名字。',
+      help:[['陪着看完美术组的名单','找到了！他把名字念了两遍，说等会儿得打电话告诉家里。'],['问场务能不能留张海报','海报背后写满了剧组的祝福，老人一路抱着都舍不得卷。']],
+      open:['问问散场后的彩蛋','请杯美式，聊聊片场趣闻','互相推荐一部好电影']
+    }
+  };
+  function host(sc=scene()){
+    return sc.keyNpc||{...N().matchmaker(),role:'红线事务所店主',giftName:'桂花糕',giftCost:40};
+  }
+  const progress=()=>Object.keys(scenes()).reduce((out,id)=>{
+    const row=read(id);
+    if(row.visited)out.visited++;
+    if(row.stamp)out.stamps++;
+    return out;
+  },{visited:0,stamps:0,total:Object.keys(scenes()).length});
+  function interact(npcId,kind,choice,{source=N().walletMode()}={}){
+    const a=current(),sc=scene(),npc=host(sc),story=stories[sc.id];
+    if(!a||!story||npc.id!==npcId)return fail('请先到这位街坊所在的地方。');
+    const row=edit(sc.id),before=row.favor||0;
+    let line,amount=0;
+    if(kind==='help'){
+      if(row.helped===day())return fail('今天已经帮过忙了，明天再来坐坐。');
+      if(!Number.isInteger(choice)||!story.help[choice])return fail('请选择一种帮忙方式。');
+      row.helped=day();
+      row.stamp ||= {day:day(),choice};
+      row.favor=clamp(before+15);
+      row.familiarity=clamp(row.familiarity+10);
+      line=story.help[choice][1];
+      N().personalProgress('help');
+    }else if(kind==='gift'){
+      if(row.gifted===day()||before>=100)return fail('心意已经收到，不用再破费啦。');
+      if(source!==N().walletMode(a.id))return fail('钱包已更换，请重新确认。');
+      amount=npc.giftCost;
+      if(!N().pay(amount,a.id))return fail('当前钱包余额不足，没送出礼物。');
+      row.gifted=day();
+      row.favor=clamp(before+12);
+      line='你还记得我喜欢'+npc.giftName+'啊。快坐，给你留着好位置呢。';
+    }else if(kind==='chat'){
+      line=row.helped===day()?'刚才多亏了你。要认识这附近的朋友，就让我来引个见。':story.line;
+      if(row.chatted!==day())row.favor=clamp(before+10);
+      row.chatted=day();
+      N().personalProgress('chat');
+    }else if(kind==='introduce'){
+      if(before<25)return fail('再熟悉一点吧，好感达到 25 就可以引见。');
+      const peer=[...guestsAt(sc)].find(p=>!N().known(p.id)&&p.n2TalkPreference!==false);
+      if(!peer)return fail('现在没有能引见的新朋友，换个时段再来吧。');
+      N().recognize(peer);
+      line='给你介绍一位新朋友，这位是'+peer.name+'。你们先聊，我去忙一会儿。';
+      N().save();return {ok:true,line,peer,msg:'已认识 '+peer.name+'，可以打个招呼了。'};
+    }else return fail('没有这项街坊互动。');
+    visit(sc.id);
+    N().save();
+    return {ok:true,line,msg:[row.favor>before?'好感 +'+(row.favor-before):'',
+      kind==='help'?'街区印章 · '+story.stamp:'',amount?N().walletLabel(a.id)+' −¥'+amount:''].filter(Boolean).join(' · ')};
+  }
+  const guestsAt=sc=>sc.id==='shop'?[...guests(),...nearby(sc)]:nearby(sc);
+  function notebook(ui){
+    const a=current();if(!a)return;
+    const esc=ui.escapeAttr,p=progress(),list=Object.values(scenes());
+    ui.openModal(`<section class="n2-book"><header class="n2-sheet-head"><h2>我的临江手账</h2>
+      <button class="btn-subtle" id="n2BookClose" type="button">合上</button></header>
+      <p>走过 ${p.visited} / ${p.total} 处 · 收集 ${p.stamps} 枚街区印章</p>
+      <div class="n2-book-actions"><button class="btn-subtle" id="n2BookDiary" type="button">出行手账</button>
+      <button class="btn-subtle" id="n2BookGossip" type="button">街坊传闻</button></div>
+      <p class="item-desc">点击街区前往，和当地熟人说说话、搭把手，留下一枚印章。</p>
+      <div class="n2-stamps">${list.map(sc=>{
+        const row=read(sc.id),story=stories[sc.id],stamp=row.stamp;
+        return `<button type="button" data-n2-visit="${sc.id}" class="n2-stamp ${stamp?'is-stamped':''}">
+          <small>${esc(sc.name)}</small><strong>${stamp?story.stamp:row.visited?'到访过':'未到访'}</strong>
+          <span>${stamp?'第 '+Number(stamp.day)+' 天 · '+esc(story.help[stamp.choice]?.[0]):'找 '+esc(host(sc).name)}</span></button>`;
+      }).join('')}</div></section>`,'n2-book-sheet');
+    const sheet=document.getElementById('modalSheet');
+    sheet.scrollTop=0;
+    sheet.querySelectorAll('[data-n2-visit]').forEach(btn=>btn.onclick=()=>{
+      if(current()?.id!==a.id)return;
+      ui.closeModal();ui.travelAndEnterScene(btn.dataset.n2Visit);
+      ui.focusWorld?.();
+    });
+    sheet.querySelector('#n2BookClose').onclick=()=>ui.closeModal();
+    sheet.querySelector('#n2BookDiary').onclick=()=>window.N2Life.open(ui,'journal');
+    sheet.querySelector('#n2BookGossip').onclick=()=>window.N2Gossip.notebook(ui);
+  }
+  window.N2Town={scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook};
+})();

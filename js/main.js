@@ -28,6 +28,6 @@ window.addEventListener('DOMContentLoaded', () => {
   window.GameUI.init(world);
 
   if (!boot.loaded) {
-    window.GameUI.toast('欢迎来到临江县「红线事务所」！点击店里客人奉茶接待，或打开全景地图走街串巷吧。', 'gold');
+    window.N2.welcome(window.GameUI);
   }
 });

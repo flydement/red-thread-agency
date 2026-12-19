@@ -93,6 +93,7 @@
       const pauseBtn = document.getElementById('pauseOrdersBtn');
       if (pauseBtn) {
         pauseBtn.addEventListener('click', () => {
+          if(window.N2?.selectedId())return;
           const res = window.GameEngine.togglePausedOrders();
           window.AudioSys.play('click');
           this.toast(res.msg, res.pausedOrders ? 'gold' : 'jade');
@@ -121,6 +122,7 @@
         const s = window.GameEngine.state;
         window.AudioSys.play('click');
         this.closeEncounter();
+        if(window.N2?.selectedId())return window.N2.utility(this,'refresh');
         if (s.currentScene === 'shop') {
           if (s.money < 60) {
             this.toast('发传单经费不足 ¥60', 'warn');
@@ -179,6 +181,7 @@
       document.getElementById('openHandbookBtn').addEventListener('click', () => {
         closeMore(true);
         window.AudioSys.play('click');
+        if(window.N2?.selectedId())return window.N2.utility(this,'book');
         this.openHandbookModal();
       });
 
@@ -189,14 +192,20 @@
         closeMore(true);
       });
 
-      document.getElementById('openCountyBtn').addEventListener('click',()=>{closeMore();this.showCountyTab();});
-      document.getElementById('openInboxBtn').addEventListener('click',()=>{closeMore();this.showCountyTab('inbox');});
+      const agenda=section=>{
+        closeMore();
+        if(window.N2?.selectedId())return window.N2.utility(this,section||'calendar');
+        this.showCountyTab(section);
+      };
+      document.getElementById('openCountyBtn').addEventListener('click',()=>agenda());
+      document.getElementById('openInboxBtn').addEventListener('click',()=>agenda('inbox'));
 
       document.getElementById('openFormalSaveBtn').addEventListener('click',()=>{closeMore();this.openFormalSaveModal();});
 
       document.getElementById('openDebugBtn').addEventListener('click', () => {
         closeMore();
         window.AudioSys.play('click');
+        if(window.N2?.selectedId())return window.N2.utility(this,'profile');
         this.openSandboxModal();
       });
 
@@ -237,6 +246,7 @@
 
       eng.onChange((type, payload) => {
         if(this._batchMatchApplying)return;
+        if(window.N2?.selectedId()&&window.N2.personalEventUI(this,type,payload))return;
         if (type === 'toast' && payload) {
           this.toast(payload.text, payload.type);
         } else if (type === 'levelup' && payload) {
@@ -283,6 +293,10 @@
         this.world.setMode(mode, sceneId || window.GameEngine.state.currentScene);
       }
       this.renderWorldBars();
+    },
+
+    focusWorld() {
+      if(window.innerWidth<=1100)requestAnimationFrame(()=>document.querySelector('.world-panel')?.scrollIntoView({block:'start'}));
     },
 
     travelAndEnterScene(sceneId) {
@@ -375,6 +389,10 @@
       const speechEl = document.getElementById('encounterSpeech');
       const cluesEl = document.getElementById('encounterClues');
       const actBox = document.getElementById('encounterActions');
+      ptBox.onclick=null;
+      ptBox.classList.remove('clickable-avatar');
+      ptBox.removeAttribute('title');
+      window.N2Talk?.paintScene(document.getElementById('encounterScenery'),window.GameEngine.state.currentScene);
 
       if (drawer.classList.contains('is-hidden')) {
         this._encounterScrollSnap = this.captureScrollState();
@@ -635,12 +653,12 @@
       const mode = document.getElementById('rtSaveMode');
       if(mode) mode.hidden=!window.GameEngine.isSandbox();
       const countyButton=document.getElementById('openInboxBtn');
-      const count=window.CountyChronicle.readInbox(window.GameEngine).length+window.HouseholdRelations.getAlerts(window.GameEngine).length+window.MarriageReconciliation.list(window.GameEngine).length+window.PrivateCompanionLetters.list(window.GameEngine).length;
+      const count=window.N2?.selectedId()?window.N2.unread():window.CountyChronicle.readInbox(window.GameEngine).length+window.HouseholdRelations.getAlerts(window.GameEngine).length+window.MarriageReconciliation.list(window.GameEngine).length+window.PrivateCompanionLetters.list(window.GameEngine).length;
       if(countyButton){
         const badge=document.getElementById('utilityInboxCount');
         badge.textContent=count>99?'99+':String(count);
         badge.hidden=count===0;
-        countyButton.setAttribute('aria-label',count?`县城来信，${count} 封待处理`:'县城来信');
+        countyButton.setAttribute('aria-label',(window.N2?.selectedId()?'个人来信':'县城来信')+(count?`，${count} 封待处理`:''));
         countyButton.classList.toggle('county-unread',count>0);
       }
 
@@ -678,18 +696,40 @@
       const s = window.GameEngine.state;
       const cfg = window.GAME_CONFIG;
       const strip = document.getElementById('sceneQuickStrip');
+      const actor=window.N2?.actor(),town=window.N2Town;
+      const left=strip.scrollLeft;
 
       strip.innerHTML = Object.values(cfg.SCENES).map((sc) => {
-        const locked = s.level < sc.unlockLevel;
+        const locked = town?town.locked(sc):s.level < sc.unlockLevel;
         const isCur = this.world?.mode === 'scene' && s.currentScene === sc.id;
         const isGolden = sc.goldenPeriods.includes(s.period) || (sc.weekendHot && (s.day % 7 >= 5));
-        const cnt = sc.id === 'shop' ? s.walkIns.length : (s.sceneCandidates[sc.id] || []).length;
+        const cnt = actor?town.nearby(sc).length:sc.id === 'shop' ? s.walkIns.length : (s.sceneCandidates[sc.id] || []).length;
+        const stamp = actor&&town.read(sc.id).stamp;
         return `<button type="button" class="scene-tab ${isCur ? 'is-current' : ''} ${isGolden ? 'is-golden' : ''}"
-                  data-goto-scene="${sc.id}" ${locked ? 'disabled' : ''}
-                  title="${locked ? 'Lv.' + sc.unlockLevel + ' 解锁' : sc.desc}">
-                  ${sc.shortName}${locked ? ' (Lv.' + sc.unlockLevel + ')' : (cnt > 0 ? ' · ' + cnt : '')}
+                  data-goto-scene="${sc.id}" ${locked ? 'disabled' : ''} ${isCur?'aria-current="location"':''}
+                  title="${locked ? 'Lv.' + sc.unlockLevel + ' 解锁' : actor?sc.name+' · '+town.host(sc).name+(stamp?' · 已集章':''):sc.desc}">
+                  ${town?town.name(sc):sc.shortName}${locked ? ' Lv.' + sc.unlockLevel : stamp?' ✓':cnt>0?' · '+cnt:''}
                 </button>`;
       }).join('');
+      strip.scrollLeft=left;
+      const active=strip.querySelector('.is-current');
+      if(active&&strip.scrollWidth>strip.clientWidth){
+        const dx=active.getBoundingClientRect().left-strip.getBoundingClientRect().left;
+        if(dx<-.5||dx+active.offsetWidth>strip.clientWidth+1)strip.scrollLeft+=dx-(strip.clientWidth-active.offsetWidth)/2;
+      }
+      const prev=document.getElementById('n2PrevStreet'),next=document.getElementById('n2NextStreet');
+      const edges=()=>{
+        prev.disabled=strip.scrollLeft<1;
+        next.disabled=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-1;
+      };
+      strip.onscroll=edges;
+      prev.onclick=()=>strip.scrollLeft-=strip.clientWidth+4;
+      next.onclick=()=>strip.scrollLeft+=strip.clientWidth+4;
+      if(!this.stripObserver&&window.ResizeObserver){
+        this.stripObserver=new ResizeObserver(edges);
+        this.stripObserver.observe(strip);
+      }
+      edges();
 
       strip.querySelectorAll('[data-goto-scene]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -715,6 +755,14 @@
       const refBtn = document.getElementById('refreshStreetBtn');
       if (refBtn) {
         refBtn.textContent = curSc.id === 'shop' ? '派传单招新客 (-¥60)' : '寻访新面孔';
+      }
+      if(actor){
+        const row=town.read(curSc.id);
+        document.getElementById('footerSceneFam').textContent=isMap?`已收集 ${town.progress().stamps} 枚印章`:
+          `熟悉度 ${row.familiarity||0}/100 · ${town.host(curSc).name}${row.stamp?' · 已集章':''}`;
+        document.getElementById('footerSceneDesc').textContent=isMap?'点地标前往，金边表示当下热闹，✓ 表示已集章。':
+          curSc.id==='shop'?'点红娘聊街坊小事，找客人喝茶，墙上可以翻手账。':'点名牌走近搭话。找当地熟人搭把手，收集街区印章。';
+        if(refBtn)refBtn.textContent=isMap?'返回街景':curSc.id==='shop'?'换个茶座':'寻访新面孔';
       }
     },
 
@@ -4164,6 +4212,68 @@
 
     },
 
+    wardrobeFields(ch) {
+      const portrait=window.PortraitEngine;
+      const currentStyling = portrait.normalizeStyling(ch);
+      const stylingOptions = portrait.getStylingChoices(ch);
+      const renderWardrobeInput = (key, label) => `
+        <label class="portrait-clothes-field">
+          <span>${label}</span>
+          <select data-portrait-style="${key}">
+            ${stylingOptions[key].map(([id, name]) => `<option value="${id}"${currentStyling[key] === id ? ' selected' : ''}>${name}</option>`).join('')}
+          </select>
+        </label>`;
+      return `<div class="portrait-clothes-grid">
+              ${renderWardrobeInput('style', '气质')}
+              ${renderWardrobeInput('outfit', '穿搭')}
+              ${renderWardrobeInput('accessory', '配饰')}
+              ${renderWardrobeInput('garment', '衣服')}
+              ${renderWardrobeInput('hair', '妆发')}
+              ${renderWardrobeInput('color', '配色')}
+            </div>
+            <div class="portrait-clothes-actions">
+              <button id="btnSavePortraitStyle" type="button" class="btn-primary btn-xs">保存装扮</button>
+              <button id="btnResetPortraitStyle" type="button" class="btn-subtle btn-xs">还原默认</button>
+              <span id="portraitClosetStatus" role="status"></span>
+            </div>`;
+    },
+
+    bindWardrobe(ch,modalTargetOpts,isMarried) {
+      const portrait=window.PortraitEngine;
+      const closet = document.getElementById('portraitCloset');
+      if (closet) {
+        const selects = [...closet.querySelectorAll('[data-portrait-style]')];
+        const status = closet.querySelector('#portraitClosetStatus');
+        const preview = document.querySelector('#modalSheet .profile-modal-portrait');
+        const read = () => Object.fromEntries(selects.map(el => [el.dataset.portraitStyle, el.value]));
+        const repaint = styling => {
+          preview.innerHTML = portrait.renderPortraitSVG(ch, { mood: 'calm', ignoreDivorce: isMarried, styling });
+        };
+        const apply = styling => {
+          if(!closet.isConnected)return;
+          const result = window.GameEngine.setPortraitStyling(ch.id, styling, modalTargetOpts);
+          if (!result.ok) { status.textContent = result.msg; return; }
+          ch.portraitStyling = { ...result.styling };
+          for (const el of selects) el.value = result.styling[el.dataset.portraitStyle];
+          repaint(result.styling);
+          const encounter = this.activeEncounter;
+          if (encounter?.char?.id === ch.id) {
+            encounter.char.portraitStyling = { ...result.styling };
+            document.getElementById('encounterPortrait').innerHTML = portrait.renderPortraitSVG(encounter.char);
+          }
+          this.world?.rebuildEntities();
+          this.renderAll();
+          status.textContent = '已保存';
+        };
+        for (const el of selects) el.addEventListener('change', () => {
+          repaint(read());
+          status.textContent = '预览中，尚未保存';
+        });
+        closet.querySelector('#btnSavePortraitStyle').addEventListener('click', () => apply(read()));
+        closet.querySelector('#btnResetPortraitStyle').addEventListener('click', () => apply({}));
+      }
+    },
+
     renderProfilePersonalDetails(ch,{open=false}={}) {
       const life=ch.lifeAttrs||{},hObj=(window.GAME_CONFIG.HIDDEN_TRAITS||[]).find(h=>h.id===ch.hiddenTrait);
       const activityGroups=window.ProfileActivityStats?.forPerson(window.GameEngine,ch.id)||[];
@@ -4381,20 +4491,11 @@
       (ch.charmTags || []).forEach(t => tags.push(t));
 
       const portrait = window.PortraitEngine;
-      const currentStyling = portrait.normalizeStyling(ch);
-      const stylingOptions = portrait.getStylingChoices(ch);
       const canStyleOutside=Boolean(opts.outsideStyle&&window.HouseholdRelations.portraitTarget(window.GameEngine,opts.outsideStyle)?.id===ch.id);
       const selfPlanCase=canStyleOutside?window.HouseholdRelations.profileOutsideCases(window.GameEngine,ch.id)
         .find(c=>c.id===opts.outsideStyle.rowId&&c.row.person.id===ch.id&&c.family&&c.row.state==='open'&&!c.row.pendingNewPartner):null;
       const canEditProfile = isRegisteredMember || Boolean(marriedRec || datingRec || friendRec) || canStyleOutside;
       const personalityChoices=Object.entries(cfg.MAIN_TRAITS||{}).filter(([,trait])=>!trait.adultOnly||ch.age>=18);
-      const renderWardrobeInput = (key, label) => `
-        <label class="portrait-clothes-field">
-          <span>${label}</span>
-          <select data-portrait-style="${key}">
-            ${stylingOptions[key].map(([id, name]) => `<option value="${id}"${currentStyling[key] === id ? ' selected' : ''}>${name}</option>`).join('')}
-          </select>
-        </label>`;
 
       this.openModal(`
         <div class="profile-modal-head">
@@ -4663,19 +4764,7 @@
         ${canEditProfile ? `
           <details class="portrait-clothes profile-fold" id="portraitCloset">
             <summary><span>立绘衣橱</span><span class="profile-fold-meta">六项装扮独立预览，不改角色属性</span></summary>
-            <div class="portrait-clothes-grid">
-              ${renderWardrobeInput('style', '气质')}
-              ${renderWardrobeInput('outfit', '穿搭')}
-              ${renderWardrobeInput('accessory', '配饰')}
-              ${renderWardrobeInput('garment', '衣服')}
-              ${renderWardrobeInput('hair', '妆发')}
-              ${renderWardrobeInput('color', '配色')}
-            </div>
-            <div class="portrait-clothes-actions">
-              <button id="btnSavePortraitStyle" type="button" class="btn-primary btn-xs">保存装扮</button>
-              <button id="btnResetPortraitStyle" type="button" class="btn-subtle btn-xs">还原默认</button>
-              <span id="portraitClosetStatus" role="status"></span>
-            </div>
+            ${this.wardrobeFields(ch)}
           </details>
         ` : ''}
 
@@ -5173,36 +5262,7 @@
         }else document.getElementById('profileTodayPressureStatus').textContent=out.msg;
       });
 
-      const closet = document.getElementById('portraitCloset');
-      if (closet) {
-        const selects = [...closet.querySelectorAll('[data-portrait-style]')];
-        const status = closet.querySelector('#portraitClosetStatus');
-        const preview = document.querySelector('#modalSheet .profile-modal-portrait');
-        const read = () => Object.fromEntries(selects.map(el => [el.dataset.portraitStyle, el.value]));
-        const repaint = styling => {
-          preview.innerHTML = portrait.renderPortraitSVG(ch, { mood: 'calm', ignoreDivorce: isMarried, styling });
-        };
-        const apply = styling => {
-          const result = window.GameEngine.setPortraitStyling(ch.id, styling, modalTargetOpts);
-          if (!result.ok) { status.textContent = result.msg; return; }
-          ch.portraitStyling = { ...result.styling };
-          for (const el of selects) el.value = result.styling[el.dataset.portraitStyle];
-          repaint(result.styling);
-          const encounter = this.activeEncounter;
-          if (encounter?.char?.id === ch.id) {
-            encounter.char.portraitStyling = { ...result.styling };
-            document.getElementById('encounterPortrait').innerHTML = portrait.renderPortraitSVG(encounter.char);
-          }
-          this.renderAll();
-          status.textContent = '已保存';
-        };
-        for (const el of selects) el.addEventListener('change', () => {
-          repaint(read());
-          status.textContent = '预览中，尚未保存';
-        });
-        closet.querySelector('#btnSavePortraitStyle').addEventListener('click', () => apply(read()));
-        closet.querySelector('#btnResetPortraitStyle').addEventListener('click', () => apply({}));
-      }
+      this.bindWardrobe(ch,modalTargetOpts,isMarried);
 
       const toggleIntlBtn = document.getElementById('btnProfileTogglePreferIntl');
       if (toggleIntlBtn) {

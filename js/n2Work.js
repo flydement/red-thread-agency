@@ -154,7 +154,9 @@
     root.querySelector('#n2WorkShift')?.addEventListener('click',event=>{
       event.currentTarget.disabled=true;
       if(model()?.actor()?.id!==v.actor.id){ui.closeModal();return;}
-      open(ui,{onBack},work());
+      const out=work();
+      if(out.ok)ui.renderAll();
+      open(ui,{onBack},out);
     });
   }
   window.N2Work={open,snapshot,work,monthly};

@@ -60,25 +60,61 @@
       const target=person(btn.dataset.n2GossipSubject);if(target)window.N2Conversation.open(ui,target);
     });
   }
-  function open(ui,npcId,feedback='',clue=null){
+  function open(ui,npcId,feedback='',clue=null,result={}){
     const actor=N().actor(),npc=source(npcId),esc=ui.escapeAttr;
     if(!actor||!npc)return;
     const known=N().people().filter(p=>p.id!==actor.id&&N().known(p.id));
-    ui.openModal(`<section class="relationship-desk" id="n2GossipVisit"><h2 class="section-heading">${esc(npc.name)} · 街坊闲聊</h2>
+    const town=window.N2Town,sc=scene(),host=town.host(sc),story=town.stories[sc.id],row=town.read(sc.id);
+    const isHost=npc.id===host.id,day=state().day;
+    const person=ui.world.entities.find(r=>r.id===npcId)?.char||{...npc,...sc.keyNpc?.appearance};
+    const gift=host.giftCost,sourceWallet=N().walletMode();
+    const greeting=isHost?(row.helped===day?'今天帮了我大忙！歇一会儿，想听点什么？':story.line):'你好呀，喝杯茶吧。红娘在里头，街上的新鲜事也可以问我。';
+    ui.openModal(`<section id="n2GossipVisit">
+      ${window.N2Talk.stage(ui,person,{title:npc.name,meta:isHost?host.role:'事务所前台',value:isHost?row.favor||0:undefined,
+        label:'好感',line:result.line||greeting,ask:result.ask,closeId:'n2GossipClose'})}
+      <div class="n2-dialogue-controls">
+      <p class="n2-feedback" id="n2GossipFeedback" role="status">${esc(feedback)}</p>
+      ${isHost?`
+        ${row.helped===day?`<p class="n2-earned">今日已帮忙 · ${story.stamp}</p>`:
+          `<div class="n2-replies"><h3>搭把手 · 收集「${story.stamp}」</h3>
+          ${story.help.map(([label],i)=>`<button type="button" class="n2-choice" data-n2-local="help" data-n2-option="${i}">${esc(label)}</button>`).join('')}</div>`}
+        <div class="county-choices">
+        <button class="btn-subtle" type="button" data-n2-local="chat">闲聊${row.chatted===day?'':' · 好感 +10'}</button>
+        <button class="btn-subtle" type="button" data-n2-local="gift" ${row.gifted===day||row.favor>=100?'disabled':''}>${row.gifted===day?'今天已送礼':'送'+esc(host.giftName)+' · ¥'+gift}</button>
+        <button class="btn-jade" type="button" data-n2-local="introduce" ${(row.favor||0)<25?'disabled':''}>引见新朋友${(row.favor||0)<25?' · 好感 25':''}</button>
+        </div><p class="item-desc">送礼使用${N().walletLabel()}，余额 ¥${N().balance().toLocaleString()}。帮忙和闲聊都免费。</p>
+        ${result.peer?`<button type="button" id="n2MeetPeer" class="btn-primary">和${esc(result.peer.name)}打招呼</button>`:''}`:
+        '<button type="button" id="n2FrontDesk" class="btn-subtle">去找红娘</button>'}
+      <h3>街坊闲聊</h3>
       <p class="item-desc">${esc(npc.street)}。NPC 只转述公开线索或未经证实的闲谈，不会确定秘密亲子身份或报出私密次数。</p>
       ${!enabled()?'<p class="item-desc">如要打听家庭传闻，请先切回红娘，在「县城来信」开启成人关系与家庭剧情。</p>':
         known.length?`<label class="n2-label">打听已认识的人 <select id="n2GossipTarget">${known.map(p=>`<option value="${esc(p.id)}" ${p.id===clue?.subjectId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
         <label class="n2-label">话题 <select id="n2GossipTopic">${Object.entries(topics).map(([id,label])=>`<option value="${id}" ${id===clue?.topic?'selected':''}>${label}</option>`).join('')}</select></label>
         <button type="button" class="btn-primary" id="n2GossipAsk">聊聊八卦（免费）</button>`:'<p>先认识一位会员，再来问相关消息。</p>'}
-      <p class="item-desc" id="n2GossipFeedback" role="status">${esc(feedback)}</p>
       ${clue?renderClue(ui,clue,true):''}
       <div class="county-choices"><button type="button" class="btn-subtle" id="n2GossipNotes">我的传闻手账</button>
-      <button type="button" class="btn-subtle" id="n2GossipClose">关闭</button></div></section>`);
+      <button type="button" class="btn-subtle" id="n2GossipBook">街区印章</button></div></div></section>`,'n2-dialogue-sheet');
     const pane=document.getElementById('n2GossipVisit');
+    window.N2Talk.mount(ui,pane);
+    const active=()=>N().actor()?.id===actor.id&&scene()===sc&&pane.isConnected;
+    pane.querySelectorAll('[data-n2-local]').forEach(b=>b.onclick=()=>{
+      if(!active())return;
+      const out=town.interact(npcId,b.dataset.n2Local,Number(b.dataset.n2Option),{source:sourceWallet});
+      if(out.ok){
+        out.ask=b.textContent.split(' · ')[0];
+        window.AudioSys.play(out.peer?'bell':'tea');
+        ui.world.rebuildEntities();ui.renderAll();
+      }
+      open(ui,npcId,out.msg,null,out);
+    });
+    pane.querySelector('#n2MeetPeer')?.addEventListener('click',()=>{if(active())N().contact(ui,result.peer);});
+    pane.querySelector('#n2FrontDesk')?.addEventListener('click',()=>{if(active())open(ui,host.id);});
+    pane.querySelector('#n2GossipBook').onclick=()=>active()&&town.notebook(ui);
     pane.querySelector('#n2GossipAsk')?.addEventListener('click',()=>{
       if(N().actor()?.id!==actor.id)return ui.closeModal();
       const r=hear(npc.id,pane.querySelector('#n2GossipTarget').value,pane.querySelector('#n2GossipTopic').value);
       open(ui,npc.id,r.msg,r.row);
+      document.querySelector('.n2-gossip-clue')?.scrollIntoView({block:'nearest'});
     });
     pane.querySelector('#n2GossipNotes').onclick=()=>notebook(ui,npc.id);
     pane.querySelector('#n2GossipClose').onclick=()=>ui.closeModal();

@@ -1114,6 +1114,7 @@
 
     // ====================== 场景移动与时段推进 ======================
     travelToScene(sceneId) {
+      if(window.N2?.selectedId()&&window.N2Town)return window.N2Town.travel(sceneId);
       const sc = window.GAME_CONFIG.SCENES[sceneId];
       if (!sc) return { ok: false, msg: '未知场景' };
       if (this.state.level < sc.unlockLevel) {
@@ -1152,12 +1153,13 @@
     // 推进一个时段（上午 -> 下午 -> 晚上 -> 次日上午）
     advancePeriod(reasonText) {
       const s = this.state;
+      const officeAway=(s.n2?.actorId?s.n2.officeScene||'shop':s.currentScene)!=='shop';
 
       // 若没有前台且红娘不在店里，店里苦等的上门客可能跑单1位
-      if (s.currentScene !== 'shop' && s.walkIns.length > 0 && !s.staff.includes('receptionist') && s.period === 2) {
+      if (officeAway && s.walkIns.length > 0 && !s.staff.includes('receptionist') && s.period === 2) {
         const missed = s.walkIns.pop();
         this.changeReputation({ reliable: -1 }, `${missed.name}在店门外没等到人离开了`);
-      } else if (s.staff.includes('receptionist') && s.walkIns.length > 0 && s.currentScene !== 'shop') {
+      } else if (s.staff.includes('receptionist') && s.walkIns.length > 0 && officeAway) {
         // 前台小妹自动帮忙登记1位普通上门客
         const idx = s.walkIns.findIndex(w => w.walkInType === 'self' || w.walkInType === 'referral');
         if (idx >= 0) {
@@ -1243,6 +1245,8 @@
 
     checkStoryEvents() {
       const s = this.state;
+      // Wait for the shopkeeper to make the choice before consuming a one-off story.
+      if(s.n2?.actorId)return;
       const list = window.GAME_CONFIG.STORY_EVENTS || [];
       const rep = this.getTotalReputation();
       for (const ev of list) {
@@ -1805,6 +1809,7 @@
 
     // 在场景中选方式搭话路人（第4.4节）
     greetSceneCandidate(sceneId, charId, approachId) {
+      if(this.state.n2?.actorId)return {ok:false,msg:'个人请从当前街景和对方搭话。'};
       const list = this.state.sceneCandidates[sceneId] || [];
       const char = list.find(c => c.id === charId);
       if (!char) return { ok: false, msg: '对方已经走远了' };
@@ -1914,6 +1919,7 @@
 
     // 关键关系人互动：送礼 / 帮忙攒熟悉度 / 讨要优质单身线索（第8.2节）
     interactKeyNpc(sceneId, mode) {
+      if(this.state.n2?.actorId)return {ok:false,msg:'请用本人的街坊来往。'};
       const sc = window.GAME_CONFIG.SCENES[sceneId];
       const scState = this.state.scenes[sceneId];
       if (!sc || !sc.keyNpc || !scState) return { ok: false, msg: '无关键熟人' };
@@ -1965,6 +1971,7 @@
 
     // 会员看茶深聊 / 核验 / 本人意愿沟通（解锁家底细分、副性格、隐藏心事）
     consultMember(charId, topic, {batch=false} = {}) {
+      if(this.state.n2?.actorId)return {ok:false,msg:'会员核验仅限红娘办理。'};
       const char = this.state.members.find(m => m.id === charId);
       if (!char) return { ok: false, msg: '未找到该会员档案' };
 
@@ -4682,11 +4689,14 @@
     }
 
     setPortraitStyling(charId, styling, opts = {}) {
-      const target=this.findCharacterTarget(charId,opts);
+      const personal=Boolean(this.state.n2?.actorId);
+      const target=personal?{char:window.N2?.actor()}:this.findCharacterTarget(charId,opts);
+      if(personal&&target?.char?.id!==charId)return {ok:false,msg:'只能给本人换装。'};
       if (!target || !target.char) return {ok:false, msg:'请先为这位嘉宾建档。'};
       const next = window.PortraitEngine.normalizeStyling(target.char, styling);
       const s = this.state;
       const all = [...(s.members || []), ...(s.walkIns || []), ...Object.values(s.sceneCandidates || {}).flat()];
+      if(personal)all.push(...(window.FamilyLife.roster(this).get(charId)||[]));
       for (const item of [...(s.friends || []), ...(s.dating || []), ...(s.marriages || [])]) {
         if (item) all.push(item.male, item.female);
       }
@@ -5642,11 +5652,13 @@
     }
 
     // 从朋友推进至交往（严格限制双方 >= 18 岁）
-    promoteFriendToDating(friendId) {
+    promoteFriendToDating(friendId, {personalActorId=null}={}) {
       const idx = (this.state.friends || []).findIndex(x => x.id === friendId);
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
       const { male, female } = fr;
+      const personal=Boolean(personalActorId&&window.N2?.actor()?.id===personalActorId&&[male.id,female.id].includes(personalActorId));
+      if((personalActorId||this.state.n2?.actorId)&&!personal)return {ok:false,msg:'当前角色不能推进这段关系。'};
       const crossPreference=this.romanticPreferenceReason(male,female);
       if(crossPreference)return {ok:false,msg:crossPreference};
       if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
@@ -5686,7 +5698,7 @@
       this.state.stats.datingStarted = (this.state.stats.datingStarted || 0) + 1;
       this.addEventLog('交往', `${male.name}与${female.name}从朋友推进为男女朋友，移入交往列表。`, 'general');
       this.addHandbook('友达以上', `${male.name}与${female.name}由朋友正式确立交往关系！`);
-      this.recordWeeklyProgress('goal_match');
+      if(!personal)this.recordWeeklyProgress('goal_match');
       this.saveGame();
       this.emit('dating_started', { dating: datingRecord });
       return {
@@ -5698,6 +5710,7 @@
 
     // 从朋友直接结婚（严格限制双方 >= 18 岁）
     promoteFriendToMarriage(friendId) {
+      if(this.state.n2?.actorId)return {ok:false,msg:"由红娘代办，或以本人身份先确立交往。"};
       const idx = (this.state.friends || []).findIndex(x => x.id === friendId);
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
@@ -5861,35 +5874,43 @@
       return { ok: true, dating: d, msg: `谈心成功！感情度 +${affGain}（当前 ${d.affection}）、契合度 +${compGain}。` };
     }
 
-    dateDatingCouple(datingId,{personalPayerId=null}={}) {
+    dateDatingCouple(datingId,{personalPayerId=null,spotId=''}={}) {
+      if(this.state.n2?.actorId&&!personalPayerId)return {ok:false,msg:'请用本人的身份提出约会。'};
       const d = (this.state.dating || []).find(x => x.id === datingId);
       if (!d) return { ok: false, msg: '未找到该交往记录' };
       if(window.FamilyLife.related(this,d.male?.id,d.female?.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
       if (!(d.male?.age >= 18 && d.female?.age >= 18)) return {ok:false,msg:'双方未满 18 岁，不能安排交往约会。'};
-      const cost = 60;
       const personal=personalPayerId&&window.N2?.actor()?.id===personalPayerId&&[d.male.id,d.female.id].includes(personalPayerId);
       if(personalPayerId&&!personal)return {ok:false,msg:'当前身份不能发起这次约会。'};
+      if(personal&&[d.male,d.female].some(p=>!window.N2.playable(p)||p.n2RelationshipPreference===false||
+        p.n2TalkPreference===false||p.n2OutingPreference===false))return {ok:false,msg:'有一方现在不方便约会。'};
+      const spot=personal&&spotId?window.GAME_CONFIG.DATE_SPOTS.find(p=>p.id===spotId):null;
+      if(spotId&&!spot)return {ok:false,msg:'请重新选择有效的约会地点。'};
+      const cost=spot?.cost??60;
       if (personal?!window.N2.pay(cost,personalPayerId):this.state.money < cost) {
         return { ok: false, msg: `现金不足，安排交往约会升温需要 ¥${cost}` };
       }
       if(!personal){this.state.money -= cost;this.state.stats.totalExpense += cost;}
       d.lastDateDay = this.state.day;
       d.dates = (d.dates || 0) + 1;
-      const affGain = randInt(12, 16)+(window.RelationshipBackground?.pair(d.male,d.female)||0);
+      const bonus=spot?Math.floor(spot.baseBonus/2)+[d.male,d.female].filter(p=>spot.prefTraits.includes(p.mainTrait)).length:0;
+      const affGain = Math.min(100-(d.affection||60),randInt(12,16)+bonus+(window.RelationshipBackground?.pair(d.male,d.female)||0));
       const compGain = randInt(4, 6)+(window.RelationshipBackground?.pair(d.male,d.female)?1:0);
       d.affection = clamp((d.affection || 60) + affGain, 5, 100);
       d.compatibility = clamp((d.compatibility || 60) + compGain, 5, 100);
       d.lastEventNote = `安排浪漫约会升温（第 ${d.dates} 次），感情度 +${affGain}、契合度 +${compGain}。`;
-      this.recordWeeklyProgress('goal_dates');
+      if(!personal)this.recordWeeklyProgress('goal_dates');
       this.saveGame();
-      return { ok: true, dating: d, msg: `约会升温成功 (-¥${cost})！感情度 +${affGain}（当前 ${d.affection}）、契合度 +${compGain}。` };
+      return { ok: true, dating: d, msg: `${spot?.name||'约会升温成功'}（${cost?'−¥'+cost:'免费'}）！感情度 +${affGain}（当前 ${d.affection}）、契合度 +${compGain}。` };
     }
 
-    promoteDatingToMarriage(datingId) {
+    promoteDatingToMarriage(datingId, {personalActorId=null}={}) {
       const idx = (this.state.dating || []).findIndex(x => x.id === datingId);
       if (idx === -1) return { ok: false, msg: '未找到该交往记录' };
       const d = this.state.dating[idx];
       const { male, female } = d;
+      const personal=Boolean(personalActorId&&window.N2?.actor()?.id===personalActorId&&[male.id,female.id].includes(personalActorId));
+      if((personalActorId||this.state.n2?.actorId)&&!personal)return {ok:false,msg:'当前角色不能办理这段关系的登记。'};
       const crossPreference=this.romanticPreferenceReason(male,female);
       if(crossPreference)return {ok:false,msg:crossPreference};
       if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
@@ -5910,20 +5931,22 @@
       const repTier = this.getReputationTier();
       const festMult = this.getCurrentFestival()?.feeMult || 1.0;
       const redPacketMult = (0.98 + Math.random() * 0.4) * repTier.feeBonus * festMult;
-      const fee = Math.round(((mBase + fBase) / 2) * redPacketMult);
+      const fee = personal ? 0 : Math.round(((mBase + fBase) / 2) * redPacketMult);
 
       let rebate = 0;
-      this.state.alliances.forEach((aid) => {
+      if(!personal)this.state.alliances.forEach((aid) => {
         const al = cfg.ALLIANCES.find(a => a.id === aid);
         if (al) rebate += al.rebate;
       });
 
       const totalEarned = fee + rebate;
-      this.state.money += totalEarned;
-      this.state.stats.totalIncome += totalEarned;
-      this.state.stats.totalDeals += 1;
+      if(!personal){
+        this.state.money += totalEarned;
+        this.state.stats.totalIncome += totalEarned;
+        this.state.stats.totalDeals += 1;
+      }
 
-      const photoBonus = this.state.alliances.includes('ally_photo') ? 6 : 0;
+      const photoBonus = !personal && this.state.alliances.includes('ally_photo') ? 6 : 0;
       const initSat = clamp(Math.round(62 + (d.affection - 65) * 0.7 + photoBonus), 55, 96);
       male.marriageCount = (typeof male.marriageCount === 'number' ? male.marriageCount : 0) + 1;
       female.marriageCount = (typeof female.marriageCount === 'number' ? female.marriageCount : 0) + 1;
@@ -5956,11 +5979,15 @@
       this.state.marriages.unshift(marriageRecord);
       window.FamilyLife.attachPremaritalChildren(this,marriageRecord);
       window.ChildCustody.attach(this,marriageRecord);
-      this.changeReputation({ reliable: 4, success: 5, conscience: 4, prestige: 2 }, `${male.name}与${female.name}修成正果领证结婚`);
-      this.addEventLog('喜结良缘', `${male.name}与${female.name}正式领证结婚！收谢媒红包 ¥${fee}${rebate ? ' + 返佣 ¥' + rebate : ''}。`, 'general');
-      this.addHandbook('喜结良缘', `${male.name}与${female.name}正式领证成婚！收谢媒红包 ¥${fee}${rebate ? ' + 联盟返佣 ¥' + rebate : ''}。`);
-      this.checkCommissions('marriage', { male, female, isForced: false });
-      this.recordWeeklyProgress('goal_match');
+      if(personal){
+        this.addEventLog('喜结良缘', `${male.name}与${female.name}自行登记结婚。`, 'general');
+      }else{
+        this.changeReputation({ reliable: 4, success: 5, conscience: 4, prestige: 2 }, `${male.name}与${female.name}修成正果领证结婚`);
+        this.addEventLog('喜结良缘', `${male.name}与${female.name}正式领证结婚！收谢媒红包 ¥${fee}${rebate ? ' + 返佣 ¥' + rebate : ''}。`, 'general');
+        this.addHandbook('喜结良缘', `${male.name}与${female.name}正式领证成婚！收谢媒红包 ¥${fee}${rebate ? ' + 联盟返佣 ¥' + rebate : ''}。`);
+        this.checkCommissions('marriage', { male, female, isForced: false });
+        this.recordWeeklyProgress('goal_match');
+      }
       this.saveGame();
       this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced: false });
       return {
@@ -8091,6 +8118,7 @@
     }
 
     togglePausedOrders(forceVal) {
+      if(this.state.n2?.actorId)return {ok:false,msg:'只有红娘能调整营业状态。'};
       const next = typeof forceVal === 'boolean' ? forceVal : !this.state.pausedOrders;
       this.state.pausedOrders = next;
       if (next) {

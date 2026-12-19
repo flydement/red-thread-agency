@@ -1,0 +1,248 @@
+'use strict';
+// Shared scenery and a resident's first-person dialogue. No consultation secrets are read here.
+(()=>{
+  const N=()=>window.N2, E=()=>window.GameEngine, town=()=>window.N2Town;
+  const config=()=>window.GAME_CONFIG;
+  const fail=msg=>({ok:false,msg});
+  const live=id=>N().lookup(id)||town().nearby().find(c=>c.id===id);
+  const style=p=>config().STYLE_TAGS.find(s=>s.id===p.styleTag)?.name||'随和';
+  const periods=['上午','午后','夜晚'];
+  const scope=()=>E().state;
+  const same=(a,root)=>N().actor()?.id===a.id&&root.isConnected;
+  const talkable=(a,b)=>a&&b&&a.id!==b.id&&a.n2TalkPreference!==false&&b.n2TalkPreference!==false;
+  const log=()=>scope().n2?.profiles?.['p:'+N().selectedId()]?.dialogue||[];
+  const recent=id=>Array.isArray(log())?log().filter(row=>row?.peer===id).slice(0,10):[];
+  const last=id=>recent(id)[0];
+  const weatherReply={
+    sunny:'日头这么好，连晾在窗外的被子都晒得蓬松了。',
+    rainy:'屋檐的水滴了一路。还好出门带了伞。',
+    hot:'刚才路过冰室，光听见冰块叮当响就觉得凉快。',
+    breezy:'江风把树叶吹得沙沙响，我差点坐过站。',
+    snowy:'天冷的时候，一双手抱着热茶杯，心也跟着暖了。'
+  };
+  function voice(p){
+    if(['romantic','gentle','insecure'].includes(p.mainTrait))return 'warm';
+    if(['fiery','generous','narcissist','flirtatious'].includes(p.mainTrait))return 'lively';
+    if(['independent','ambitious','guarded','realistic'].includes(p.mainTrait))return 'quiet';
+    return 'steady';
+  }
+  // A topic ends with a choice. The response depends on the other person's temperament.
+  const topics={
+    daily:{label:'聊聊近况',min:0,scenes:[
+      {ask:'今天过得怎么样？',say:'刚忙完，难得有一会儿空。你平常怎么给自己放个假？',
+        choices:[['去最热闹的摊子吃点东西','lively','好呀，我知道哪家摊主记得每个人爱吃几分辣。','下班路上有碗热的，确实舒坦。'],['找个能听见江水的地方','quiet','我也喜欢。桥墩下有条小路，只听得见风和水。','听你这么一说，脚步都慢下来了。']]},
+      {ask:'最近有没有碰上开心的事？',say:'常坐的那班公交，司机居然记得我要在哪站下。临江有时真小。',
+        choices:[['好像有人特意在等你','warm','对，就是这种感觉。有人记得自己，心里很踏实。','听你这么解释，还真挺暖和的。'],['记得下回跟师傅道声早','steady','已经约好了，明天给他捎个热烧饼。','好，下次遇上我就试试。']]},
+      {ask:'回家的路上，你最喜欢哪一段？',say:'过桥那段。偶尔能看到满载着橘子的小船，远远看像一片灯。',
+        choices:[['想拍张照留住这个瞬间','warm','下次碰上我喊你。天快黑的时候最好看。','我总是看得入迷，忘了拍照。'],['我想知道船开去哪儿','lively','沿江一直开，开到有晚市的渡口。等哪天去瞧瞧？','我猜是码头，那里每天都有人来收货。']]}
+    ]},
+    leisure:{label:'周末怎么过',min:0,scenes:[
+      {ask:'多出半天时间，你会去哪儿？',say:'上周路过旧书铺，店主给每本书夹了张纸条，写着上一位读者的留言。',
+        choices:[['留一句只有读完才懂的话','quiet','懂了，像把小小的暗号传给下一个人。','我也去找找，看能不能猜中。'],['写下附近最好吃的面馆','steady','这个好，书看完了正好肚子饿。','哈哈，这下我想知道是哪家面馆了。']]},
+      {ask:'周末想出去走走吗？',say:'听说公园有场小演出，凳子得自己带。你会坐哪儿？',
+        choices:[['坐前排，跟着鼓点打拍子','lively','第一排算我一个，掌声可不能少了。','前排看得清，我还真没坐过。'],['树荫下，听得清就好','quiet','跟我想的一样，我知道一棵大榕树，底下凉快。','听一半想走走也方便。']]}
+    ]},
+    future:{label:'说说心愿',min:20,scenes:[
+      {ask:'今年想为自己做件什么事？',say:'想学点新东西，又怕过两天就没了劲。换成你，会怎么开始？',
+        choices:[['把第一步拆得很小，今天就做','steady','那就先去问问学校什么时候开课吧。','今天就试一试，应该没那么难。'],['找个伴儿，互相打气','warm','和你说完我就想试了。过几天记得问我。','有个人听我说这些，已经很有用了。']]},
+      {ask:'十年后的临江会是什么样？',say:'我盼着那时还有人在街口修伞。小时候坏了的东西总有人能修好。',
+        choices:[['把这门手艺学下来','lively','先挑一把坏伞练手，修好了咱们就开张。','这倒是个有意思的主意。'],['去听老师傅讲讲过去','quiet','我也想多听听，坐一下午也不嫌长。','咱们可以把故事写下来。']]}
+    ]},
+    heart:{label:'坐下谈谈心',min:40,scenes:[
+      {ask:'心里有事的时候，希望别人怎么陪你？',say:'有时候我都不知道从哪儿说起。你也会这样吗？',
+        choices:[['会的。先坐会儿，想说再说','quiet','谢谢你没催我。其实能这样坐一会儿就很好。','嗯，我慢慢想，你也不用急着回答。'],['会。要不要我先说一件小事？','warm','好啊。听你讲的时候，我就没那么紧张了。','那就从今天的第一件事说起吧。']]},
+      {ask:'总是忙着赶路，会不会累？',say:'有一点。有时等车的时候反而最轻松，什么都不用赶。',
+        choices:[['下回早点出门，慢慢吃个早饭','steady','我要去老巷子坐下来喝豆浆，不拎着跑了。','吃点热乎的，一天都不一样。'],['今天就多等一班，咱们再聊会儿','lively','就这么办。说吧，这次聊点什么？','再坐一会儿也挺好。']]}
+    ]}
+  };
+  function remember(a,p,entry){
+    const owner=N().profile(a.id);
+    owner.dialogueNo=(Number.isSafeInteger(owner.dialogueNo)?owner.dialogueNo:0)+1;
+    const turn={peer:p.id,day:scope().day,scene:scope().currentScene,seq:owner.dialogueNo,...entry};
+    owner.dialogue=[turn,...(Array.isArray(owner.dialogue)?owner.dialogue:[])].slice(0,80);
+    if(N().lookup(p.id))owner.lastPeer=p.id;
+    N().save();
+    return turn;
+  }
+  function begin(id,key){
+    const a=N().actor(),p=live(id),t=Object.hasOwn(topics,key)&&topics[key];
+    if(!t||!talkable(a,p))return fail('对方现在不方便聊，改天再来吧。');
+    if(N().rapport(id)<t.min)return fail('熟悉度达到 '+t.min+' 再聊这个话题。');
+    if(t.min&&p.n2FollowupPreference===false)return fail('这个话题对方想晚点再谈。');
+    const prior=recent(id).find(r=>r.key===key&&!r.response);
+    const seed=[...String(p.id)].reduce((n,c)=>n+c.codePointAt(0),scope().day+scope().period);
+    const index=Number.isSafeInteger(prior?.index)?(prior.index+1)%t.scenes.length:seed%t.scenes.length;
+    const turn=t.scenes[index],before=N().rapport(id),out=N().talk(p);
+    if(!out.ok)return out;
+    const prefix=key==='daily'&&index===0?(weatherReply[scope().weather]||''):'';
+    const entry=remember(a,p,{key,index,ask:turn.ask,say:prefix+turn.say});
+    return {...out,entry,gain:N().rapport(id)-before};
+  }
+  function ordinary(id,kind){
+    const a=N().actor(),p=N().lookup(id),v=window.N2Conversation.view(id);
+    if(!talkable(a,p)||!v||p.n2FollowupPreference===false)return;
+    if(kind==='deepen'&&v.stage>=1)return remember(a,p,{
+      ask:'你读书那会儿，有没有什么特别的记忆？',
+      say:(v.education==='未登记'?'我的学历还没登记。':'我的学历是'+v.education+'。')+
+        ({warm:'毕业那天，有人把全班的名字绣在了一张手帕上。',lively:'我最喜欢运动会，给同学加油能把嗓子喊哑。',steady:'有位老师还记得我，逢年过节总要去看看。',quiet:'最想念图书馆的窗边。坐在那里能把一本书读完。'})[voice(p)]
+    });
+    if(kind==='follow'&&v.stage>=2)return remember(a,p,{
+      ask:'平时常在哪一带走动？',
+      say:v.district==='未登记'?'我没什么固定的去处。临江的路慢慢走，总有些新鲜事。':
+        '我常在'+v.district+'那边。'+({warm:'雨天闻得到桂花香。',lively:'晚上那边好热闹。',steady:'附近的小店都挺熟的。',quiet:'清早散步很舒服。'})[voice(p)]
+    });
+  }
+  function replies(turn){
+    if(!turn||turn.response||!Object.hasOwn(topics,turn.key))return [];
+    return topics[turn.key].scenes[turn.index]?.choices||[];
+  }
+  function reply(id,seq,index){
+    const a=N().actor(),p=live(id),turn=last(id);
+    const choice=Number.isInteger(index)&&replies(turn)[index];
+    if(!talkable(a,p)||!choice||turn.seq!==seq)return fail('这段话已经聊完，或对方现在不方便。');
+    if(topics[turn.key].min&&p.n2FollowupPreference===false)return fail('先换个轻松点的话题吧。');
+    const fit=choice[1]===voice(p);
+    const gain=N().gainRapport(id,fit?6:3);
+    const entry=remember(a,p,{response:true,ask:choice[0],say:choice[fit?2:3],fit});
+    return {ok:true,entry,gain,msg:(fit?'聊到一块儿了 · ':'')+'熟悉度 '+(gain?'+'+gain:'已满')};
+  }
+  function approach(id,index,source){
+    const a=N().actor(),p=town().nearby().find(r=>r.id===id),sc=town().scene();
+    const ask=Number.isInteger(index)&&town().stories[sc.id]?.open[index];
+    if(!talkable(a,p)||!ask||N().known(id))return fail('暂时不能这样搭话。');
+    const item=sc.approaches[index],fee=item?.cost||0,fit=item?.bonusStyle?.includes(p.styleTag);
+    if(fee&&source!==N().walletMode(a.id))return fail('钱包已更换，请重新确认。');
+    if(fee&&!N().pay(fee,a.id))return fail('当前钱包余额不足，可以换个方式聊。');
+    const out=N().talk(p);
+    if(!out.ok)return out;
+    if(fit)N().gainRapport(id,6);
+    const entry=remember(a,p,{ask,say:(fit?'真巧，咱们想到一块儿去了！':'你好呀，')+'我叫'+p.name+'。'+
+      ({warm:'谢谢你先跟我打招呼。',quiet:'我平时慢热，慢慢聊吧。',steady:'我常来这一带，有空一起坐坐。',lively:'来都来了，多聊两句嘛！'})[voice(p)],fit});
+    return {ok:true,entry,msg:[fit?'投缘 +6':'已认识',fee?N().walletLabel(a.id)+' −¥'+fee:''].filter(Boolean).join(' · ')};
+  }
+  function paintScene(canvas,id){
+    if(!canvas)return;
+    const world=window.GameUI.world,source=world.photoImages?.[id]||window.SceneArt.getBakedScene(id,scope().shopTier);
+    if(!source)return;
+    const ctx=canvas.getContext('2d');
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(source,0,0,640,360);
+    if(scope().period!==0){
+      ctx.fillStyle=scope().period===2?'#1b244b63':'#e39b3921';
+      ctx.fillRect(0,0,640,360);
+    }
+  }
+  const viewName=p=>N().known(p.id)?p.name:style(p)+'街坊';
+  function postcard(ui,el,{scene,people,title,note='',mood='calm'}){
+    const esc=ui.escapeAttr;
+    el.innerHTML=`<div class="n2-postcard">
+      <canvas aria-hidden="true" width="640" height="360"></canvas>
+      ${people.map(p=>`<span>${window.PortraitEngine.renderPortraitSVG(p,{mode:'card',mood,decorative:true,ignoreDivorce:true})}</span>`).join('')}
+      <div><strong>${esc(title)}</strong><small>${esc(note)}</small></div>
+    </div>`;
+    paintScene(el.querySelector('canvas'),scene);
+  }
+  function stage(ui,p,{title=p.name,meta='',line='',ask='',actor=N().actor(),sceneId=scope().currentScene,
+    sceneName=config().SCENES[sceneId]?.name,closeId='n2TalkLeave',close='离开',mood='calm',value,label='熟悉度'}={}){
+    const esc=ui.escapeAttr;
+    const art=q=>window.PortraitEngine.renderPortraitSVG(q,{mood,decorative:true,ignoreDivorce:true});
+    return `<div class="n2-dialogue">
+        <div class="n2-landscape">
+          <canvas aria-hidden="true" width="640" height="360" data-n2-scenery="${esc(sceneId)}"></canvas>
+          <span>${esc(sceneName)} · ${periods[scope().period]}</span>
+          <button id="${closeId}" type="button" class="btn-close-lite">${esc(close)} ✕</button>
+        </div>
+        <div class="n2-dialogue-body">
+          <div class="n2-peer-art">${art(p)}</div>
+          <div class="n2-peer-name"><h2>${esc(title)}</h2><p class="item-desc">${esc(meta)}</p>
+          ${Number.isFinite(value)?`<div class="n2-rapport"><span>${esc(label)} ${value}/100</span><progress max="100" value="${value}"></progress></div>`:''}</div>
+          <div class="n2-lines" aria-live="polite">
+            ${ask&&actor?`<div class="n2-mine"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(actor,{mode:'avatar',decorative:true})}</span><span>${esc(ask)}</span></div>`:''}
+            <p class="n2-speech">${esc(line)}</p>
+          </div>
+        </div>
+      </div>`;
+  }
+  function mount(ui,root,focus){
+    const canvas=root.querySelector('[data-n2-scenery]');
+    paintScene(canvas,canvas.dataset.n2Scenery);
+    const sheet=document.getElementById('modalSheet');
+    sheet.scrollTop=0;
+    root.querySelector('.n2-landscape button').onclick=()=>ui.closeModal();
+    const control=focus&&root.querySelector(focus);
+    if(control)control.focus({preventScroll:true});
+  }
+  function topicButtons(id,guest=false){
+    const value=N().rapport(id),turn=last(id);
+    const choices=replies(turn);
+    return `${choices.length?`<div class="n2-replies"><h3>我会这样接话</h3>${choices.map(([label],i)=>
+      `<button type="button" class="n2-choice" data-n2-reply-line="${i}" data-n2-seq="${Number(turn.seq)}">${label}</button>`).join('')}</div>`:''}
+      <div class="n2-topics">${Object.entries(topics).map(([key,t])=>{
+        const available=value>=t.min;
+        const shortcut=key==='daily'?(guest?'id="n2ChatGuest"':'data-n2-relative="talk"'):'';
+        return `<button type="button" class="${key==='daily'?'btn-primary':'btn-subtle'}" ${shortcut} data-n2-say="${key}" ${available?'':'disabled'}>
+          ${t.label}${available?'':' · '+t.min}</button>`;
+      }).join('')}</div>`;
+  }
+  function bindTopics(ui,root,id,reopen){
+    const a=N().actor();
+    function run(fn){
+      if(!same(a,root))return;
+      const result=fn();
+      if(result.ok){
+        window.AudioSys.play('tea');
+        ui.world.rebuildEntities();ui.renderAll();
+      }
+      reopen(result);
+    }
+    root.querySelectorAll('[data-n2-say]').forEach(b=>b.onclick=()=>run(()=>begin(id,b.dataset.n2Say)));
+    root.querySelectorAll('[data-n2-reply-line]').forEach(b=>b.onclick=()=>run(()=>reply(id,Number(b.dataset.n2Seq),Number(b.dataset.n2ReplyLine))));
+  }
+  function history(ui,id){
+    const rows=recent(id),esc=ui.escapeAttr;
+    if(!rows.length)return '';
+    return `<details class="n2-words"><summary>最近聊过的话 · ${rows.length}</summary>
+      <ol>${rows.map(r=>`<li><small>第 ${Number(r.day)} 天 · ${esc(config().SCENES[r.scene]?.name||'临江')}</small>
+        <p>我说「${esc(r.ask)}」</p><p>对方「${esc(r.say)}」</p></li>`).join('')}</ol></details>`;
+  }
+  function guest(ui,id,result={}){
+    const a=N().actor(),sc=town().scene(),p=town().nearby(sc).find(r=>r.id===id);
+    if(!a||!p)return ui.toast('这位街坊已经离开。','warn');
+    const esc=ui.escapeAttr,met=N().known(id),turn=last(id),able=talkable(a,p),value=N().rapport(id);
+    const source=N().walletMode(a.id);
+    const intro=able?(met?'真巧又碰上了。今天想聊点什么？':'刚好有点空，想一起坐坐吗？'):'我这会儿不方便聊天，改天见吧。';
+    const caption=met?`${p.age} 岁 · ${town().job(p,a)} · ${style(p)}`:`看起来有些${style(p)}，选个合适的开场吧。`;
+    const openers=town().stories[sc.id].open.map((text,i)=>{
+      const price=sc.approaches[i]?.cost;
+      return `<button type="button" class="n2-choice" data-n2-approach="${i}">${esc(text)}${price?' · ¥'+price:''}</button>`;
+    }).join('');
+    ui.openModal(`<section id="n2GuestPanel">
+      ${stage(ui,p,{title:viewName(p),meta:caption,value,line:able&&turn?turn.say:intro,ask:turn?.ask,closeId:'n2CloseContact',mood:turn?.fit?'heart':'calm'})}
+      <div class="n2-dialogue-controls"><p class="n2-feedback" role="status" id="n2TalkStatus">${esc(result.msg)}</p>
+      ${!able?'':met?`${topicButtons(id,true)}
+        <div class="county-choices"><button class="btn-jade" type="button" id="n2InviteGuest" ${value<17?'disabled':''}>
+        ${value<17?'熟悉度 17 可邀请入会':'询问是否愿意入会'}</button></div>
+        <p class="item-desc">入会后可以继续联系，由对方自己决定。</p>`:
+        `<div class="n2-replies"><h3>怎么打招呼？</h3>${openers}</div>
+        <p class="item-desc">聊得投缘可多得 6 点熟悉度。当前使用${N().walletLabel(a.id)}，余额 ¥${N().balance().toLocaleString()}。</p>`}
+        ${history(ui,id)}
+      </div></section>`,'n2-dialogue-sheet');
+    const panel=document.getElementById('n2GuestPanel');
+    mount(ui,panel,result.ok?'[data-n2-reply-line], [data-n2-say]':'');
+    bindTopics(ui,panel,id,r=>guest(ui,id,r));
+    panel.querySelectorAll('[data-n2-approach]').forEach(btn=>btn.onclick=()=>{
+      if(!same(a,panel)||town().scene()!==sc)return;
+      const r=approach(id,Number(btn.dataset.n2Approach),source);
+      if(r.ok){window.AudioSys.play('tea');ui.world.rebuildEntities();ui.renderAll();}
+      guest(ui,id,r);
+    });
+    panel.querySelector('#n2InviteGuest')?.addEventListener('click',()=>{
+      if(!same(a,panel)||town().scene()!==sc)return;
+      const r=N().invite(p);
+      if(!r.ok)return guest(ui,id,r);
+      ui.world.rebuildEntities();ui.renderAll();
+      window.N2Relations.open(ui,p,r);
+    });
+  }
+  window.N2Talk={stage,paintScene,postcard,mount,guest,topicButtons,bindTopics,history,viewName,topics,style,recent,last,begin,replies,reply,approach,ordinary};
+})();

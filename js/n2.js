@@ -4,8 +4,16 @@
   const uniq=(xs)=>[...new Set(xs)];
   const playable=p=>Boolean(p?.id&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
     !['dead','deceased','archived','arrested','ordained'].includes(p.status));
-  const people=()=>[...window.FamilyLife.roster(E()).values()].map(list=>list.find(playable)).filter(Boolean);
-  const lookup=id=>people().find(p=>p.id===id);
+  // A single render can read the roster hundreds of times. Never retain it across actions.
+  let rendering=null;
+  const people=()=>rendering?.list||[...window.FamilyLife.roster(E()).values()].map(list=>list.find(playable)).filter(Boolean);
+  const lookup=id=>rendering?rendering.byId.get(id):people().find(p=>p.id===id);
+  function withRoster(fn){
+    if(rendering||!selectedId())return fn();
+    const list=people();
+    rendering={list,byId:new Map(list.map(p=>[p.id,p]))};
+    try{return fn();}finally{rendering=null;}
+  }
   const data=()=>{
     const s=E().state;
     if(!s.n2||typeof s.n2!=='object'||Array.isArray(s.n2))s.n2={};
@@ -77,25 +85,33 @@
   const bondKey=(a,b)=>JSON.stringify([a,b].sort());
   const rapport=id=>actor()&&id&&id!==actor().id?clamp(data().rapport[bondKey(actor().id,id)],0,100,0):0;
   const known=id=>Boolean(rapport(id)||actor()&&listRelationMates(actor().id).some(p=>p.id===id));
+  const peerById=id=>lookup(id)||window.N2Town?.nearby().find(p=>p.id===id);
   const recognize=p=>{
-    const a=actor();if(!a||!p?.id||p.id===a.id)return false;
+    const a=actor();if(!a||!playable(p)||p.id===a.id||!peerById(p.id))return false;
     const key=bondKey(a.id,p.id);
     if(!data().rapport[key])data().rapport[key]=1;return true;
   };
   const backgroundBonus=(viewer,target)=>clamp(window.RelationshipBackground?.bonus(viewer,target),0,3,0);
+  function syncFriend(a,b,value){
+    const pair=E().state.friends?.find(r=>[r.male.id,r.female.id].includes(a)&&[r.male.id,r.female.id].includes(b));
+    if(pair)pair.familiarity=Math.min(100,Math.max(Number(pair.familiarity)||0,value));
+  }
   function gainRapport(peerId,amount){
-    const a=actor(),peer=lookup(peerId);
+    const a=actor(),peer=peerById(peerId);
     if(!a||!peer||a.id===peerId||!Number.isFinite(amount)||amount<0)return 0;
     const key=bondKey(a.id,peerId),before=rapport(peerId);
     data().rapport[key]=Math.min(100,before+amount);
+    syncFriend(a.id,peerId,data().rapport[key]);
     return data().rapport[key]-before;
   }
   const talk=p=>{
-    const a=actor();if(!recognize(p))return {ok:false,msg:'请选择一位其他人物。',rapport:0};
+    const a=actor();p=a&&peerById(p?.id);
+    if(!p||p.n2TalkPreference===false||a.n2TalkPreference===false||!recognize(p))
+      return {ok:false,msg:'对方现在不方便交谈，改天再聊吧。',rapport:0};
     const extra=backgroundBonus(a,p), key=bondKey(a.id,p.id), before=data().rapport[key];
     const skill=Math.max(0,Math.floor((profile(a.id).socialSkill-50)/5));
     const r=Math.min(100,before+8+skill+extra), applied=Math.max(0,r-before-8-skill);
-    data().rapport[key]=r;personalProgress('chat');save();
+    data().rapport[key]=r;syncFriend(a.id,p.id,r);personalProgress('chat');save();
     return {ok:true,msg:`${a.name}和${p.name}聊了聊，熟悉度 ${r}/100。`+(applied?` 符合本人背景偏好，额外 +${applied}。`:''),rapport:r};
   };
   const careerFee=120;
@@ -147,9 +163,9 @@
   const fail=(msg)=>({ok:false,msg});
   function invite(p){
     const e=E(),a=actor(),s=e.state;
-    const live=[...s.walkIns,...Object.values(s.sceneCandidates||{}).flat()].find(c=>c.id===p?.id);
+    const live=window.N2Town.nearby().find(c=>c.id===p?.id);
     if(!a||!live||lookup(live.id))return fail('只能邀请当前街景中尚未建档的陌生人。');
-    if(!(live.age>=18)||live.needsParentConfirm||live.willingness===0||live.n2InvitePreference===false)return fail('该人物目前不愿或不能登记。');
+    if(!(live.age>=18)||live.needsParentConfirm||live.willingness===0||live.n2InvitePreference===false||live.n2TalkPreference===false)return fail('该人物目前不愿或不能登记。');
     if(rapport(live.id)<17)return fail('先聊几句；认识后才能询问对方是否愿意入会。');
     if(Math.random()>=Math.min(.94,.4+rapport(live.id)/200+(live.willingness||60)/250+backgroundBonus(a,live)/100))return fail('对方想再考虑一下，没有收费。');
     const r=e.registerMember(live);
@@ -225,14 +241,23 @@
         <option value="personal" ${walletMode(a.id)==='personal'?'selected':''}>自己的钱包（默认） · ¥${p.personalBalance.toLocaleString()}</option>
         <option value="shared" ${walletMode(a.id)==='shared'?'selected':''}>红娘的共用钱包 · ¥${money().toLocaleString()}</option>
       </select></label>
-      ${opts('n2RelationshipPreference','关系推进')}${opts('n2OutingPreference','普通出行邀约')}${opts('n2HotelPreference','酒店邀约')}${opts('childPlanPreference','生育剧情')}
+      <div class="n2-pref-grid">
+        ${opts('n2TalkPreference','聊天来往')}${opts('n2FollowupPreference','深入交谈和追问')}
+        ${opts('n2OutingPreference','出行和约会')}${opts('n2VisitPreference','家中做客')}
+        ${opts('n2GiftPreference','关系内赠礼')}${opts('n2RepairPreference','修复谈心')}
+        ${opts('n2RelationshipPreference','关系推进')}${opts('n2EndPreference','协商结束关系')}
+        ${opts('n2DisclosurePreference','分享个人统计')}${opts('n2HearDisclosurePreference','听取对方坦白')}
+        ${opts('n2HotelPreference','酒店邀约')}${opts('childPlanPreference','生育剧情')}
+      </div>
       ${window.RelationshipBackground?.markup(ui,a)||''}
       <div class="county-choices"><button id="n2SaveSettings" type="button" class="btn-primary">保存设置</button><button id="n2CloseSettings" type="button" class="btn-subtle">关闭</button></div>`);
     const sheet=document.getElementById('modalSheet');
+    const prefKeys=new Set([...sheet.querySelectorAll('[data-n2-mypref]')].map(el=>el.dataset.n2Mypref));
     document.getElementById('n2SaveSettings').onclick=()=>{
       if(actor()?.id!==a.id)return ui.closeModal();
       const copies=window.FamilyLife.roster(E()).get(a.id)||[a];
       for(const q of copies)for(const el of sheet.querySelectorAll('[data-n2-mypref]')){
+        if(!prefKeys.has(el.dataset.n2Mypref))continue;
         if(!el.value)delete q[el.dataset.n2Mypref];
         else q[el.dataset.n2Mypref]=el.value==='yes';
       }
@@ -244,61 +269,143 @@
     document.getElementById('n2CloseSettings').onclick=()=>ui.closeModal();
   }
   function contact(ui,p){
-    if(!p)return;
+    if(!actor()||!p)return;
     if(p.id===actor()?.id)return openOwnProfile(ui);
-    if(lookup(p.id)&&window.N2Relations)return window.N2Relations.open(ui,lookup(p.id));
-    const esc=ui.escapeAttr;
-    const isGuest=[...E().state.walkIns,...Object.values(E().state.sceneCandidates||{}).flat()].some(c=>c.id===p.id);
-    ui.openModal(`<h2 class="section-heading">${esc(p.name||'街坊')}</h2><p>当前以 ${esc(actor()?.name)} 本人的身份交谈。</p>
-      <p id="n2TalkStatus" role="status" class="item-desc">${p.id==='n2-matchmaker'?'「我在店里等街坊来牵线。想回到事务所经营，就切回红娘吧。」':'熟悉度 '+rapport(p.id)+'/100'}</p>
-      <div class="county-choices">${p.id!=='n2-matchmaker'?'<button class="btn-subtle" id="n2ChatGuest" type="button">聊一聊</button>':''}
-      ${isGuest?'<button class="btn-primary" id="n2InviteGuest" type="button">邀请加入会员</button>':''}
-      <button class="btn-subtle" id="n2CloseContact" type="button">关闭</button></div>`);
-    const out=document.getElementById('n2TalkStatus');
-    const chat=document.getElementById('n2ChatGuest'),enroll=document.getElementById('n2InviteGuest');
-    if(chat)chat.onclick=()=>{out.textContent=talk(p).msg;};
-    if(enroll)enroll.onclick=()=>{const r=invite(p);out.textContent=r.msg;if(r.ok){enroll.disabled=true;ui.world.rebuildEntities();ui.renderAll();}};
-    document.getElementById('n2CloseContact').onclick=()=>ui.closeModal();
+    if(window.N2Gossip.source(p.id))return window.N2Gossip.open(ui,p.id);
+    if(lookup(p.id))return window.N2Relations.open(ui,lookup(p.id));
+    return window.N2Talk.guest(ui,p.id);
   }
   const meMoney=a=>`¥${profile(a.id).balance.toLocaleString()}`;
-  const tabLabels={matchboard:['红线牵线板','个人行动'],dossiers:['现场与档案','联系会员'],marriages:['婚后与口碑','访问家庭'],manage:['经营与活动','待办与活动']};
+  const tabLabels={matchboard:['红线牵线板','个人行动'],dossiers:['现场与档案','现场与来往'],marriages:['婚后与口碑','访问家庭'],manage:['经营与活动','待办与活动']};
   function select(ui,id){
     if(id&&!lookup(id))return;
+    document.getElementById('n2Welcome')?.remove();
+    const s=E().state,d=data(),next=window.N2Town.locationFor(id,selectedId());
     if(id){data().actorId=id;data().actorName=lookup(id).name;}
-    else{delete data().actorId;delete data().actorName;}
+    else{delete d.actorId;delete d.actorName;delete d.officeScene;}
+    s.currentScene=next;
+    if(id)window.N2Town.visit(next);
+    ui.pendingDateReport=null;
     ui.closeEncounter();ui.closeModal();
     ui.manageSubTab='todo';
-    ui.setTab('matchboard');ui.world.rebuildEntities();save();ui.renderAll();
+    document.querySelectorAll('.desk-body .tab-pane,#modalSheet,#encounterActions,#toastStack').forEach(node=>node.replaceChildren());
+    ui.switchWorldView('scene',next);
+    ui.setTab('matchboard');save();ui.renderAll();
+    document.getElementById('deskBody').scrollTop=0;
+  }
+  const unread=()=>actor()?window.N2Life.unread(selectedId())+window.N2Conversation.unread(selectedId()):0;
+  function utility(ui,kind){
+    if(!actor())return chooser(ui);
+    if(kind==='profile')return openOwnProfile(ui);
+    if(kind==='refresh')return window.N2Town.refresh(ui);
+    if(kind==='book')return window.N2Town.notebook(ui);
+    if(['calendar','inbox'].includes(kind))return window.N2Life.open(ui,kind);
+  }
+  function personalEventUI(ui,type,payload){
+    // Office popups may contain other families' information and agency spending controls.
+    if(!['toast','levelup','marriage_created','marriage_event','identity_reveal','birth_celebration',
+      'secret_eruption','divorce_return','year_end','story_event','wedding_arrest'].includes(type))return false;
+    const m=payload?.marriage;
+    if(m&&[m.male?.id,m.female?.id].includes(selectedId())){
+      const msg={birth_celebration:'家里添了一位新成员，回家看看吧。',marriage_event:'家里有了新近况，和伴侣聊聊吧。',
+        divorce_return:'婚姻关系发生变化，详情可以在我的档案查看。',secret_eruption:'伴侣有心事，找个时间聊聊吧。'};
+      if(msg[type])ui.toast(msg[type],'gold');
+      if(type==='marriage_created')window.AudioSys.play('match');
+    }
+    return true;
   }
   function top(ui){
     const a=actor(),el=document.getElementById('n2ActorButton');
     const chosen=Boolean(selectedId());
+    if(welcomeState&&welcomeState!==E().state){
+      document.getElementById('n2Welcome')?.remove();
+      welcomeState=null;
+    }
     if(a)data().actorName=a.name;
     el.textContent=a?a.name+' · 本人':chosen?(data().actorName||'当前人物')+' · 暂不可用':'红娘 · 选人物';
     document.body.classList.toggle('n2-personal',chosen);
-    if(a)document.getElementById('topMoneyText').textContent=meMoney(a);
-    document.querySelector('.metrics-bar .metric-label').textContent=a?(walletMode(a.id)==='shared'?'共用余额':'个人余额'):'账面资金';
+    document.querySelector('.desk-panel').setAttribute('aria-label',chosen?'个人生活与来往':'红娘案头工作台');
+    const labels=chosen?[walletMode(a?.id)==='shared'?'共用余额':'个人余额','认识街坊','街区印章']:['账面资金','县城口碑','累计成单'];
+    document.querySelectorAll('.metrics-bar .metric-label').forEach((label,i)=>label.textContent=labels[i]);
+    if(chosen){
+      const members=a?people().filter(p=>p.id!==a.id&&status(p.id)!=='第三者'):[];
+      const book=window.N2Town.progress();
+      document.getElementById('topShopLevel').textContent=a?jobLine(a):'请重新选择人物';
+      document.getElementById('topMoneyText').textContent=a?meMoney(a):'—';
+      document.getElementById('topRepText').textContent=members.filter(p=>known(p.id)).length+' 人';
+      document.getElementById('topDealsText').textContent=book.stamps+' / '+book.total;
+      document.getElementById('dossierCountText').textContent='('+members.length+')';
+      document.getElementById('marriageCountText').textContent='('+families().length+')';
+      document.getElementById('manageDatingCount').textContent='';
+      document.getElementById('topFestivalText').textContent=[E().getCurrentWeather().name,E().getCurrentFestival()?.name].filter(Boolean).join(' · ');
+    }
+    for(const [selector,wide,short] of [
+      ['openCountyBtn',chosen?'个人周历':'社区周历','周历'],
+      ['openInboxBtn',chosen?'个人来信':'县城来信','来信'],
+      ['openDebugBtn',chosen?'我的档案':'沙盒与存档',chosen?'档案':'沙盒']]){
+      const btn=document.getElementById(selector);
+      btn.querySelector('.nav-label-wide').textContent=wide;
+      btn.querySelector('.nav-label-short').textContent=short;
+      if(selector!=='openInboxBtn')btn.setAttribute('aria-label',wide);
+    }
+    document.getElementById('openHandbookBtn').textContent=chosen?'临江手账':'红娘手账';
     for(const b of document.querySelectorAll('.desk-tabs [data-tab]')){
       const labels=tabLabels[b.dataset.tab];if(!labels)continue;
       const textNode=[...b.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());
       if(textNode)textNode.textContent=labels[chosen?1:0]+' ';
     }
   }
+  const jobLine=a=>[a.age+' 岁',status(a.id)].join(' · ');
+  const families=()=>E().state.marriages.filter(m=>!E().isMarriageArchived(m)&&[m.male,m.female].every(playable));
+  let welcomeState=null;
+  function welcome(ui){
+    const cast=people().slice(0,3),esc=ui.escapeAttr;
+    if(!cast.length||selectedId())return;
+    const el=document.createElement('section');
+    el.id='n2Welcome';el.setAttribute('aria-label','选择个人身份开始游戏');
+    el.innerHTML=`<strong>以个人开局</strong>
+      ${cast.map(p=>`<button type="button" data-n2-start="${esc(p.id)}">
+        <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})}</span>
+        <span>${esc(p.name)}<small>${p.age} 岁</small></span></button>`).join('')}
+      <button type="button" id="n2KeepAgency">继续当红娘</button>`;
+    welcomeState=E().state;
+    document.querySelector('.world-panel').prepend(el);
+    el.querySelectorAll('[data-n2-start]').forEach(b=>b.onclick=()=>select(ui,b.dataset.n2Start));
+    el.querySelector('#n2KeepAgency').onclick=()=>{el.remove();welcomeState=null;};
+  }
   function chooser(ui){
     const esc=ui.escapeAttr, a=actor();
-    const candidates=people().map(p=>({p,label:status(p.id)}))
+    const candidates=people().map(p=>({p,label:status(p.id)==='第三者'?'街坊':status(p.id),job:window.N2Town.job(p,a)}))
       .sort((a,b)=>a.p.name.localeCompare(b.p.name,'zh'));
     ui.openModal(`<h2 class="section-heading">选择当前人物</h2>
-      <p class="item-desc">默认以红娘经营事务所。切换后只从所选人物的视角行动，默认用本人的钱包，也可在个人档案切到红娘的共用钱包。</p>
+      <p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。每人有自己的钱包、来信和手账。切回红娘可经营事务所。</p>
+      <div id="n2Cast" class="n2-cast"></div>
       <label class="n2-label">查找人物 <input type="search" id="n2ActorSearch" placeholder="按姓名、职业或关系状态搜索" autocomplete="off"></label>
       <label class="n2-label">当前身份 <select id="n2ActorSelect"><option value="">红娘 · 事务所</option></select></label>
       <p class="item-desc" id="n2ActorCount" role="status"></p>
       <div class="county-choices"><button id="n2ActorConfirm" class="btn-primary" type="button">确认切换</button>
       <button id="n2ActorCancel" class="btn-subtle" type="button">取消</button></div>`);
     const search=document.getElementById('n2ActorSearch'),picker=document.getElementById('n2ActorSelect');
+    const cast=document.getElementById('n2Cast');
+    let matches=[];
+    const preview=()=>{
+      const id=picker.value;
+      const cards=matches.slice(0,3),choice=matches.find(row=>row.p.id===id);
+      if(choice&&!cards.includes(choice))cards[2]=choice;
+      cards.push({p:matchmaker(),label:'红娘',job:'经营事务所',office:true});
+      cast.innerHTML=cards.map(({p,label,job,office})=>`<button type="button" data-n2-pick="${office?'':esc(p.id)}"
+          aria-pressed="${!picker.selectedOptions[0]?.disabled&&id===(office?'':p.id)}">
+          <span>${window.PortraitEngine.renderPortraitSVG(p,{mode:'card',decorative:true,ignoreDivorce:true})}</span>
+          <strong>${esc(p.name)}</strong><small>${office?'事务所':p.age+' 岁 · '+esc(label)}</small><small>${esc(job)}</small></button>`).join('');
+      cast.querySelectorAll('[data-n2-pick]').forEach(btn=>btn.onclick=()=>{
+        picker.value=btn.dataset.n2Pick;
+        document.getElementById('n2ActorConfirm').disabled=false;
+        cast.querySelectorAll('[data-n2-pick]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+      });
+    };
     const paint=keep=>{
       const key=search.value.normalize('NFKC').trim().toLowerCase();
-      const found=candidates.filter(({p,label})=>!key||[p.name,p.job,label].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(key)));
+      const found=matches=candidates.filter(({p,label,job})=>!key||[p.name,job,label].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(key)));
       picker.innerHTML='<option value="">红娘 · 事务所</option>'+found.map(({p,label})=>
         `<option value="${esc(p.id)}">${esc(p.name)} · ${label} · ${p.age} 岁</option>`).join('');
       const retained=found.some(({p})=>p.id===keep);
@@ -311,14 +418,16 @@
       }
       document.getElementById('n2ActorCount').textContent=found.length?`${found.length} 位人物可切换`:'没有找到人物。仍可切换回红娘。';
       document.getElementById('n2ActorConfirm').disabled=Boolean(key&&keep&&!retained);
+      preview();
     };
-    picker.addEventListener('change',()=>{document.getElementById('n2ActorConfirm').disabled=false;});
+    picker.addEventListener('change',()=>{document.getElementById('n2ActorConfirm').disabled=false;preview();});
     search.addEventListener('input',()=>paint(picker.value));
     paint(a?.id);
     document.getElementById('n2ActorConfirm').onclick=()=>select(ui,document.getElementById('n2ActorSelect').value);
     document.getElementById('n2ActorCancel').onclick=()=>ui.closeModal();
   }
-  const personalGoals={chat:'与一位街坊聊聊',visit:'亲自拜访一户家庭'};
+  const personalGoals={chat:'与一位街坊聊聊',visit:'拜访一户家庭',help:'帮一位街坊的忙'};
+  const completed=row=>Boolean(row.done.chat&&(row.done.visit||row.done.help));
   const personalToday=p=>{
     const day=E().state.day,row=p.personalTodo;
     if(row?.day===day&&row.done&&typeof row.done==='object')return row;
@@ -334,7 +443,7 @@
   function claimPersonalTodo(){
     const a=actor();if(!a)return fail('请先选择本人。');
     const p=profile(a.id),row=personalToday(p);
-    if(row.claimed||!Object.keys(personalGoals).every(k=>row.done[k]===true))return fail('待办尚未完成或已经领取。');
+    if(row.claimed||!completed(row))return fail('待办尚未完成或已经领取。');
     if(!credit(45,a.id))return fail('暂时无法记入当前钱包。');
     row.claimed=true;p.personalTodo=row;save();
     return {ok:true,msg:'今日个人待办完成，'+walletLabel(a.id)+' +¥45。'};
@@ -374,13 +483,13 @@
     return {ok:true,msg};
   }
   function lifeTools(a){
-    const count=window.N2Life.unread(a.id)+(window.N2Conversation?.unread(a.id)||0);
+    const count=unread(),work=window.N2Work.snapshot();
     return `<section class="n2-life-shortcuts">
-      <h3>我的生活</h3><div class="n2-life-grid">
+      <div class="n2-heading"><h2>我的生活</h2><button class="n2-link" data-n2-section="anonymous" type="button">前往匿名者 ›</button></div><div class="n2-life-grid">
         <button class="btn-subtle" data-n2-life="calendar" type="button"><strong>个人周历</strong><small>已约行程与社区报名</small></button>
         <button class="btn-subtle" data-n2-life="inbox" type="button"><strong>个人来信${count?' · '+count:''}</strong><small>收信、同意或谢绝</small></button>
-        <button class="btn-subtle" data-n2-life="invite" type="button"><strong>安排邀约</strong><small>散步、茶馆、读书会</small></button>
-        <button class="btn-subtle" data-n2-work type="button"><strong>工作与成长</strong><small>赚取个人收入、培养技能</small></button>
+        <button class="btn-subtle" data-n2-life="invite" type="button"><strong>安排邀约</strong><small>约个日子一起出门</small></button>
+        <button class="btn-subtle" data-n2-work type="button"><strong>工作与成长</strong><small>${work?.done?'今日已下班':'今日可赚 ¥'+(work?.wage||0)}</small></button>
         <button class="btn-subtle" id="n2GossipNotebookButton" type="button"><strong>街坊传闻</strong><small>本人听过的线索与八卦</small></button>
         <button class="btn-subtle" id="n2PersonalSettings" type="button"><strong>个人设置</strong><small>钱包与本人意愿</small></button>
       </div></section>`;
@@ -395,23 +504,14 @@
     if(ui.activeTab==='manage'&&ui.manageSubTab==='anonymous'){
       window.AnonymousLedger.render(ui,el,nav);
     }else {
-      const humans=people(),avatar=(q)=>`<button type="button" class="n2-person-card" data-n2-person="${esc(q.id)}">
-        <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(q,{mode:'avatar'})}</span>
-        <span><strong>${esc(q.name)}</strong><small>${status(q.id)} · ${esc(q.job)} · ${q.age} 岁</small></span></button>`;
+      const desk=window.N2Desk;
       let content='';
       if(ui.activeTab==='dossiers'){
-        content=`<h2 class="section-heading">联系本地会员</h2>
-        <label class="n2-label">搜索人物 <input type="search" id="n2FindPerson" placeholder="姓名或职业"></label>
-        <label class="n2-label">联系人筛选
-          <select id="n2ContactScope"><option value="all">全部会员</option><option value="known">已认识</option>
-            <option value="new">未认识</option><option value="married">已婚</option></select></label>
-        <p class="item-desc" id="n2ContactCount" role="status"></p>
-        <div class="n2-people">${humans.filter(q=>q.id!==a.id&&status(q.id)!=='第三者').map(avatar).join('')||'<p>目前没有其他已建档人物。</p>'}</div>`;
+        content=desk.contacts(ui,a,people().filter(q=>q.id!==a.id&&status(q.id)!=='第三者'));
       }else if(ui.activeTab==='marriages'){
-        content=`<h2 class="section-heading">访问家庭</h2>
-          <div class="n2-people">${s.marriages.filter(m=>!e.isMarriageArchived(m)).map(m=>`<button class="btn-subtle" type="button" data-n2-family="${esc(m.id)}">访问 ${esc(m.male.name)}与${esc(m.female.name)} 家</button>`).join('')||'<p>现在还没有可访问家庭。</p>'}</div>`;
+        content=desk.families(ui,a,families());
       }else if(ui.activeTab==='manage'){
-        const tasks=personalToday(p),done=Object.keys(personalGoals).every(k=>tasks.done[k]===true);
+        const tasks=personalToday(p),done=completed(tasks);
         const events=personalEvents(a.id);
         const ownIds=new Set(s.marriages.filter(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(q=>q.id===a.id)).map(m=>m.id));
         const officeTodo=(e.getDailyTodoData({}).items||[]).filter(r=>r.targetId===a.id||ownIds.has(r.targetId));
@@ -428,24 +528,21 @@
           return `<article class="county-plan"><strong>第 ${event.day} 天 · ${esc(event.name)}</strong><div class="county-choices">${controls}</div></article>`;
         }).join('')||'<p class="item-desc">还没有开放的社区活动。事务所预约后会在此出现。</p>';
         content=nav+`<h2 class="section-heading">我的待办</h2>
-          <p class="item-desc">由本人完成，不代替事务所办理业务。每日更新。</p>
-          <ul>${Object.entries(personalGoals).map(([key,label])=>`<li>${label} · ${tasks.done[key]?'已完成':'待完成'}</li>`).join('')}</ul>
+          <p class="item-desc">每天聊一次天，再拜访家庭或帮一次忙，可领取 ¥45。</p>
+          <ul><li>${personalGoals.chat} · ${tasks.done.chat?'已完成':'待完成'}</li>
+          <li>拜访家庭或帮街坊的忙 · ${tasks.done.visit||tasks.done.help?'已完成':'待完成'}</li></ul>
           <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tab="dossiers">去聊天</button>
+          <button type="button" class="btn-subtle" data-n2-host>去帮忙</button>
           <button type="button" class="btn-subtle" data-n2-tab="marriages">去拜访</button>
           ${tasks.claimed?'已领取 ¥45':done?'<button type="button" class="btn-primary" id="n2ClaimPersonalTodo">领取今日补贴 ¥45</button>':''}</div>
           ${relatedView}
           <h3>参加社区活动</h3><p class="item-desc">先报名，当天签到，活动实际结算后两天内领取个人补贴。</p>${eventView}
           <div class="county-choices"><button class="btn-subtle" data-n2-street type="button">临江县商业街</button></div>`;
       }else{
-        content=`<h2 class="section-heading">个人行动</h2>${avatar(a)}
-          <p class="item-desc">${walletLabel(a.id)} ${meMoney(a)} · 魅力 ${p.charm} · 性感 ${p.appeal}</p>
-          <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tab="dossiers">联系会员</button>
-           <button type="button" class="btn-subtle" data-n2-tab="marriages">访问家庭</button>
-           <button type="button" class="btn-subtle" data-n2-section="anonymous">前往匿名者</button>
-           <button type="button" class="btn-primary" data-n2-street>临江县商业街</button></div>
-          ${lifeTools(a)}`;
+        content=desk.home(ui,a,personalToday(p))+lifeTools(a);
       }
-      el.innerHTML=`<section class="county-panel n2-panel">${content}</section>`;
+      el.innerHTML=`<section class="n2-panel n2-town">${content}</section>`;
+      desk.bind(ui,el,a);
     }
     el.querySelectorAll('[data-n2-person]').forEach(b=>b.onclick=()=>contact(ui,lookup(b.dataset.n2Person)));
     el.querySelectorAll('[data-n2-family]').forEach(b=>b.onclick=()=>{
@@ -459,28 +556,13 @@
     const claim=el.querySelector('#n2ClaimPersonalTodo');
     if(claim)claim.onclick=()=>{if(a.id===actor()?.id)respond(claimPersonalTodo());};
     el.querySelectorAll('[data-n2-street]').forEach(b=>b.onclick=()=>window.N2Street?.open(ui));
+    el.querySelectorAll('[data-n2-host]').forEach(b=>b.onclick=()=>window.N2Gossip.open(ui,window.N2Town.host().id));
     el.querySelectorAll('[data-n2-life]').forEach(b=>b.onclick=()=>window.N2Life.open(ui,b.dataset.n2Life));
     el.querySelectorAll('[data-n2-work]').forEach(b=>b.onclick=()=>window.N2Work?.open(ui));
     el.querySelectorAll('[data-n2-tab]').forEach(b=>b.onclick=()=>ui.setTab(b.dataset.n2Tab));
     el.querySelectorAll('[data-n2-section]').forEach(b=>b.onclick=()=>{ui.manageSubTab=b.dataset.n2Section;ui.setTab('manage');});
     el.querySelector('#n2GossipNotebookButton')?.addEventListener('click',()=>window.N2Gossip.notebook(ui));
     el.querySelector('#n2PersonalSettings')?.addEventListener('click',()=>settings(ui));
-    const find=el.querySelector('#n2FindPerson'),scope=el.querySelector('#n2ContactScope');
-    if(find&&scope){
-      const refresh=()=>{
-        const key=find.value.normalize('NFKC').trim().toLowerCase();
-        const picked=scope.value;
-        let shown=0;
-        el.querySelectorAll('[data-n2-person]').forEach(b=>{
-          const id=b.dataset.n2Person;
-          const fits=picked==='all'||(picked==='known'&&known(id))||(picked==='new'&&!known(id))||
-            (picked==='married'&&status(id)==='已婚');
-          b.hidden=!fits||!b.textContent.normalize('NFKC').toLowerCase().includes(key);if(!b.hidden)shown++;
-        });
-        el.querySelector('#n2ContactCount').textContent=shown?`显示 ${shown} 位会员`:'没有符合筛选条件的会员。';
-      };
-      find.addEventListener('input',refresh);scope.addEventListener('change',refresh);refresh();
-    }
   }
   const originalProfile=ui.openCharacterProfileModal,originalEncounter=ui.openEncounter,originalActive=ui.renderActiveTab,
     originalAll=ui.renderAll,originalInit=ui.init,originalWorld=ui.handleWorldEntityClick;
@@ -495,13 +577,20 @@
   };
   ui.handleWorldEntityClick=function(ent){
     if(selectedId()&&!actor())return chooser(this);
-    if(actor()&&window.N2Gossip?.source(ent?.id))return window.N2Gossip.open(this,ent.id);
-    if(actor()&&ent?.char)return contact(this,ent.char);
+    if(actor()){
+      if(ent?.char){window.AudioSys.play('tea');return this.openEncounter(ent);}
+      if(ent?.action==='open_matchboard')return window.N2Town.notebook(this);
+      if(ent?.action==='open_dossiers'||ent?.action==='open_marriages'){
+        this.setTab(ent.action==='open_dossiers'?'dossiers':'marriages');
+        if(window.innerWidth<=1100)document.querySelector('.desk-panel')?.scrollIntoView({block:'start'});
+        return;
+      }
+    }
     return originalWorld.call(this,ent);
   };
   ui.renderActiveTab=function(...args){
     if(!selectedId())return originalActive.apply(this,args);
-    if(actor())return personal(this);
+    if(actor())return withRoster(()=>personal(this));
     const el=document.getElementById('pane-'+this.activeTab);
     if(!el)return;
     el.innerHTML=`<section class="county-panel"><h2 class="section-heading">当前人物暂不可用</h2>
@@ -510,15 +599,18 @@
       <button type="button" class="btn-primary" id="n2UnavailableChoose">选择人物</button></section>`;
     el.querySelector('#n2UnavailableChoose').onclick=()=>chooser(this);
   };
-  ui.renderAll=function(...args){const r=originalAll.apply(this,args);top(this);return r;};
+  ui.renderAll=function(...args){return withRoster(()=>{const r=originalAll.apply(this,args);top(this);return r;});};
   ui.init=function(...args){
+    if(actor())window.N2Town.visit(E().state.currentScene);
     document.getElementById('n2ActorButton').onclick=()=>chooser(this);
     document.getElementById('n2CommerceStreet').onclick=()=>actor()?window.N2Street?.open(this):chooser(this);
     return originalInit.apply(this,args);
   };
   function matchmaker(){
-    return {id:'n2-matchmaker',name:'红娘',gender:'F',age:29,job:'婚介所老板',look:{skin:'#fde4d2'}};
+    return {id:'n2-matchmaker',name:'红娘',gender:'F',age:29,job:'婚介所老板',look:{skin:'#fde4d2',templateId:'f_career_thirty'},
+      portraitStyling:{color:'vermilion',accessory:'camellia_brooch'}};
   }
-  window.N2={actor,profile,people,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={actor,profile,people,playable,lookup,contact,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+    welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

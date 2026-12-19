@@ -6,7 +6,7 @@
   const topics={chat:{label:'聊聊近况',threshold:0},deepen:{label:'深入了解',threshold:20},follow:{label:'继续追问普通资料',threshold:40}};
   const fail=msg=>({ok:false,msg}), ok=msg=>({ok:true,msg});
   const adult=p=>Boolean(p?.id&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
-  const person=id=>N()?.people().find(p=>p.id===id);
+  const person=id=>N()?.lookup(id);
   const pair=(a,b)=>JSON.stringify([a,b]);
   const rows=()=>Array.isArray(E().state.n2Conversation?.requests)?E().state.n2Conversation.requests:[];
   const ordered=()=>E().state.n2Conversation?.ordinary||{};
@@ -62,13 +62,15 @@
     if(!x||!t)return fail('请选择有效的交流。');
     const check=view(id).topics.find(r=>r.kind===kind);
     if(check.reason)return fail(check.reason);
-    if(x.b.n2TalkPreference===false||(kind!=='chat'&&x.b.n2FollowupPreference===false))return fail('对方暂时不愿谈这个话题。');
-    if(kind==='chat')return N().talk(x.b);
+    if([x.a,x.b].some(p=>p.n2TalkPreference===false)||(kind!=='chat'&&x.b.n2FollowupPreference===false))return fail('暂时不方便谈这个话题。');
+    if(kind==='chat')return window.N2Talk.begin(id,'daily');
     const d=data(),key=pair(x.a.id,id),stage=d.ordinary[key]?.stage||0,desired=kind==='deepen'?1:2;
     if(stage>=desired)return fail('这个普通话题已聊过，可继续日常交流。');
     d.ordinary[key]={stage:desired};
-    N().gainRapport(id,kind==='deepen'?5:3);N().save();
-    return ok(kind==='deepen'?'对方愿意谈谈自己的学历。':'对方愿意介绍自己熟悉的生活片区。');
+    const gain=N().gainRapport(id,kind==='deepen'?5:3);
+    N().personalProgress('chat');
+    window.N2Talk.ordinary(id,kind);
+    return ok('已记下'+(kind==='deepen'?'学历':'生活片区')+(gain?' · 熟悉度 +'+gain:''));
   }
   function request(id,kind){
     const x=context(id);if(!x)return fail('请选择有效的成年收件人。');
@@ -127,11 +129,18 @@
   function open(ui,p,feedback=''){
     const v=view(p?.id),who=N()?.actor()?.id;
     if(!v)return ui.toast?.('请选择另一位当前可联系的成年人物。','warn');
-    ui.openModal(`<section id="n2Conversation"><h2>与 ${esc(v.name)} 聊天</h2>
-      <p>${esc(v.name)} · ${esc(v.age)} 岁 · ${esc(v.job||'职业未登记')} · 熟悉度 ${v.rapport}/100</p>
-      ${v.stage>=1?`<p>学历：${esc(v.education)}</p>`:''}${v.stage>=2?`<p>生活片区：${esc(v.district)}</p>`:''}
-      <div class="county-choices">${v.topics.map(t=>`<button class="btn-subtle" type="button" data-n2-topic="${t.kind}" ${t.reason?'disabled':''}>${t.label}</button>`).join('')}</div>
+    p=person(p.id);
+    const talk=window.N2Talk,turn=talk.last(p.id),ready=[N().actor(),p].every(q=>q.n2TalkPreference!==false);
+    ui.openModal(`<section id="n2Conversation">
+      ${talk.stage(ui,p,{title:'与 '+v.name+' 聊天',meta:v.age+' 岁 · '+(v.job||'职业未登记'),value:v.rapport,
+        ask:ready?turn?.ask:'',line:ready?turn?.say||'可以先从轻松的话题聊起。你想了解什么？':'今天先不聊了，改天见吧。'})}
+      <div class="n2-dialogue-controls">
+      <p class="n2-feedback" id="n2ConversationFeedback" role="status">${esc(feedback)}</p>
+      ${v.stage>=1?`<p>学历 · ${esc(v.education)}${v.stage>=2?'　生活片区 · '+esc(v.district):''}</p>`:''}
+      <div class="county-choices">${v.topics.map((t,i)=>`<button class="btn-subtle" type="button" data-n2-topic="${t.kind}" ${!ready||t.reason||(i>0&&v.stage>=i)?'disabled':''}>${t.label}${i>0&&v.stage>=i?' ✓':''}</button>`).join('')}</div>
       <p class="item-desc">熟悉度 20 可深入了解，40 可追问普通资料。熟悉度不会直接公开受保护的资料。</p>
+      <button type="button" id="n2ConversationBack" class="btn-jade">回到交谈 · 接着聊</button>
+      <details class="n2-words" ${mode()?'open':''}><summary>自愿分享与坦白</summary>
       <h3>向对方询问私密资料</h3>
       ${v.requests.map(item=>`<article class="county-plan"><strong>${item.label}</strong>
        ${item.status==='accepted'?(item.snapshot?`<p>对方此前同意分享：</p>${snapshots(item.snapshot)}`:'<p>目前不显示该快照。</p>'):item.status==='declined'?'<p>对方已拒绝。</p>':
@@ -143,11 +152,18 @@
         ${item.status?`<p>${{pending:'已邀请，等待对方决定。',accepted:'对方已同意听取。',declined:'对方不愿听取。'}[item.status]||''}</p>`:
           `<button class="btn-subtle" type="button" data-n2-confess="${item.kind}" ${item.reason?'disabled':''}>提出主动坦白</button>${item.reason?`<p class="item-desc">${esc(item.reason)}</p>`:''}`}
         ${item.snapshot?`<p>对方主动分享给你的资料：</p>${snapshots(item.snapshot)}`:item.receivedStatus==='pending'?'<p>对方提出主动坦白，请到资料来信决定是否听取。</p>':''}</article>`).join('')}
-      <p id="n2ConversationFeedback" role="status">${esc(feedback)}</p>
+      </details>
       <div class="county-choices"><button class="btn-subtle" type="button" id="n2ConversationMail">我的资料来信</button>
-      <button class="btn-primary" type="button" id="n2ConversationClose">关闭</button></div></section>`);
+      <button class="btn-primary" type="button" id="n2ConversationClose">关闭</button></div></div></section>`,'n2-dialogue-sheet');
     const pane=document.getElementById('n2Conversation');
-    const run=fn=>{if(N()?.actor()?.id===who)open(ui,p,fn().msg);};
+    talk.mount(ui,pane);
+    const run=fn=>{
+      if(N()?.actor()?.id!==who||!pane.isConnected)return;
+      const out=fn();
+      if(out.ok)ui.renderAll();
+      open(ui,p,out.msg);
+    };
+    pane.querySelector('#n2ConversationBack').onclick=()=>{if(N()?.actor()?.id===who)N().contact(ui,p);};
     pane.querySelectorAll('[data-n2-topic]').forEach(btn=>btn.onclick=()=>run(()=>interact(p.id,btn.dataset.n2Topic)));
     pane.querySelectorAll('[data-n2-disclosure]').forEach(btn=>btn.onclick=()=>run(()=>request(p.id,btn.dataset.n2Disclosure)));
     pane.querySelectorAll('[data-n2-confess]').forEach(btn=>btn.onclick=()=>run(()=>offer(p.id,btn.dataset.n2Confess,{confirmed:pane.querySelector('#n2ConfessionConfirm').checked})));
@@ -176,7 +192,7 @@
       <p id="n2DisclosureFeedback" role="status">${esc(feedback)}</p><button class="btn-primary" type="button" id="n2DisclosureClose">关闭</button></section>`);
     const pane=document.getElementById('n2DisclosureMail');
     pane.querySelectorAll('[data-n2-reply]').forEach(btn=>btn.onclick=()=>{
-      if(N()?.actor()?.id===a.id){const result=respond(btn.dataset.n2Reply,btn.dataset.n2Answer==='yes');mail(ui,result.msg);}
+      if(N()?.actor()?.id===a.id){const result=respond(btn.dataset.n2Reply,btn.dataset.n2Answer==='yes');if(result.ok)ui.renderAll();mail(ui,result.msg);}
     });
     pane.querySelector('#n2DisclosureClose').onclick=()=>ui.closeModal();
   }

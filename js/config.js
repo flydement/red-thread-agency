@@ -158,7 +158,7 @@ window.GAME_CONFIG = {
       goldenPeriods: [0, 1],
       bgTheme: 'shop',
       desc: '你的婚介小门面。八仙桌沏着热茶，墙上挂着红绳牵线木板，守店时街坊会推门进来问姻缘。',
-      mapPos: { x: 46, y: 52 },
+      mapPos: { x: 50, y: 32 },
       keyNpc: null,
       approaches: []
     },
@@ -171,7 +171,7 @@ window.GAME_CONFIG = {
       goldenPeriods: [0],
       bgTheme: 'market',
       desc: '清晨最热闹的烟火集市。买菜街坊和摊主消息最灵通，帮人搭把手就能聊出谁家孩子还没对象。',
-      mapPos: { x: 24, y: 36 },
+      mapPos: { x: 10, y: 32 },
       keyNpc: {
         id: 'npc_chen',
         name: '卖鱼陈大姐',
@@ -198,7 +198,7 @@ window.GAME_CONFIG = {
       weekendHot: true,
       bgTheme: 'park',
       desc: '大榕树下早上有晨练老人，晚上有王阿姨广场舞队，每逢周末更是全县最火的红伞相亲角！',
-      mapPos: { x: 68, y: 32 },
+      mapPos: { x: 70, y: 32 },
       keyNpc: {
         id: 'npc_wang',
         name: '领队王阿姨',
@@ -224,7 +224,7 @@ window.GAME_CONFIG = {
       goldenPeriods: [1, 2],
       bgTheme: 'milktea',
       desc: '县城年轻人扎堆的霓虹步行街。小美的百花冰室就在街口，不仅能偶遇潮男靓女，还是热门约会地。',
-      mapPos: { x: 58, y: 68 },
+      mapPos: { x: 50, y: 61 },
       keyNpc: {
         id: 'npc_xiaomei',
         name: '店长小美',
@@ -250,7 +250,7 @@ window.GAME_CONFIG = {
       goldenPeriods: [1],
       bgTheme: 'teachers',
       desc: '绿树成荫的红砖机关与学校家属院。住的多是老师、医生和公务员，资料真实靠谱，但眼光也挑。',
-      mapPos: { x: 78, y: 55 },
+      mapPos: { x: 58, y: 10 },
       keyNpc: {
         id: 'npc_zhou',
         name: '退休周老师',
@@ -276,7 +276,7 @@ window.GAME_CONFIG = {
       goldenPeriods: [2],
       bgTheme: 'industrial',
       desc: '傍晚下班铃一响，大批技术员、工程师和年轻厂工涌出大门。踏实肯干的适龄男青年尤其多。',
-      mapPos: { x: 18, y: 66 },
+      mapPos: { x: 10, y: 61 },
       keyNpc: {
         id: 'npc_guard',
         name: '车间林班长',
@@ -302,7 +302,7 @@ window.GAME_CONFIG = {
       goldenPeriods: [0, 1],
       bgTheme: 'station',
       desc: '南来北往的县城门户。返乡创业青年、跑车司机和省城回来的白领都在这儿落脚，节假日客流爆棚。',
-      mapPos: { x: 34, y: 78 },
+      mapPos: { x: 30, y: 61 },
       keyNpc: {
         id: 'npc_zhao',
         name: '小卖部老赵',
@@ -328,7 +328,7 @@ window.GAME_CONFIG = {
       goldenPeriods: [1, 2],
       bgTheme: 'mahjong',
       desc: '竹椅盖碗茶配清脆麻将声。离异单身、银发搭伴和家里有矿的闲散房东常在这儿消磨半天。',
-      mapPos: { x: 36, y: 20 },
+      mapPos: { x: 25, y: 10 },
       keyNpc: {
         id: 'npc_qian',
         name: '茶室钱老板',
@@ -354,7 +354,7 @@ window.GAME_CONFIG = {
       goldenPeriods: [0, 1],
       bgTheme: 'teahouse',
       desc: '青砖黛瓦掩映竹影，一壶明前毛峰配一折慢评书。爱清静的文艺青年、体面职场人和退休长者都爱在这儿歇脚。',
-      mapPos: { x: 52, y: 24 },
+      mapPos: { x: 42, y: 10 },
       keyNpc: {
         id: 'npc_wen',
         name: '茶馆温掌柜',
@@ -381,7 +381,7 @@ window.GAME_CONFIG = {
       weekendHot: true,
       bgTheme: 'nightmarket',
       desc: '入夜霓虹倒映江水，炭火烧烤、冰粉糖水香气四溢。下班放松的蓝领、司机、年轻创客和夜猫子都在这儿碰杯畅聊。',
-      mapPos: { x: 82, y: 74 },
+      mapPos: { x: 70, y: 61 },
       keyNpc: {
         id: 'npc_ma',
         name: '烧烤老马',
@@ -409,7 +409,7 @@ window.GAME_CONFIG = {
       adultOnly: true,
       bgTheme: 'nightclub',
       desc: '西环霓虹深处的成人夜场（仅限18+）。熬夜讨生活的调酒师、代驾、迷茫待业青年与渴望上岸的姑娘常在此歇脚。',
-      mapPos: { x: 14, y: 80 },
+      mapPos: { x: 25, y: 84 },
       keyNpc: {
         id: 'npc_qiao',
         name: '调酒师小乔',
@@ -437,7 +437,7 @@ window.GAME_CONFIG = {
       adultOnly: true,
       bgTheme: 'ktv',
       desc: '灯光昏黄的午夜量贩歌厅（仅限18+）。白天打零工、晚上来唱歌解闷的待业游民和经历坎坷的夜场从业者常在这里碰面。',
-      mapPos: { x: 26, y: 88 },
+      mapPos: { x: 42, y: 84 },
       keyNpc: {
         id: 'npc_hua',
         name: '前台花姐',
@@ -464,7 +464,7 @@ window.GAME_CONFIG = {
       weekendHot: true,
       bgTheme: 'market',
       desc: '清晨六点豆浆油条飘香，青石巷口满是早起买菜的街坊、早餐摊主和实在热心的邻里，最容易遇到会过日子的踏实人。',
-      mapPos: { x: 22, y: 24 },
+      mapPos: { x: 9, y: 10 },
       keyNpc: {
         id: 'npc_zhao_zaoshi',
         name: '油条赵叔',
@@ -491,7 +491,7 @@ window.GAME_CONFIG = {
       weekendHot: true,
       bgTheme: 'milktea',
       desc: '老厂房改造的红砖市集，聚集了独立摄影师、烘焙甜点师、非遗手艺人与自媒体青年，文艺浪漫气息拉满。',
-      mapPos: { x: 64, y: 34 },
+      mapPos: { x: 30, y: 32 },
       keyNpc: {
         id: 'npc_xu_curator',
         name: '策展人许晴',
@@ -518,7 +518,7 @@ window.GAME_CONFIG = {
       weekendHot: true,
       bgTheme: 'park',
       desc: '江风清朗、塑胶跑道沿江蜿蜒。爱运动自律的医生、教师、宠物医生与阳光白领常来晨跑夜跑，身心状态极佳。',
-      mapPos: { x: 46, y: 20 },
+      mapPos: { x: 90, y: 32 },
       keyNpc: {
         id: 'npc_lu_runner',
         name: '跑团团长陆哥',
@@ -545,7 +545,7 @@ window.GAME_CONFIG = {
       weekendHot: true,
       bgTheme: 'teahouse',
       desc: '白墙黛瓦、灯笼轻摇的古城慢街。非遗手艺人、书画茶客与温和内敛的慢热单身常在此淘旧书、品清茶。',
-      mapPos: { x: 74, y: 54 },
+      mapPos: { x: 75, y: 10 },
       keyNpc: {
         id: 'npc_shen_antique',
         name: '旧书铺沈老',
@@ -572,7 +572,7 @@ window.GAME_CONFIG = {
       weekendHot: false,
       bgTheme: 'teachers',
       desc: '玻璃幕墙下咖啡与轻食飘香，午休走出大楼的律师、金融白领、工程师与医护人员步履匆匆，最缺高效靠谱的红娘牵线。',
-      mapPos: { x: 52, y: 62 },
+      mapPos: { x: 90, y: 61 },
       keyNpc: {
         id: 'npc_he_barista',
         name: '咖啡师何安',
@@ -600,7 +600,7 @@ window.GAME_CONFIG = {
       adultOnly: true,
       bgTheme: 'nightclub',
       desc: '暖黄串灯下的成年人清吧微醺巷（仅限18+）。下班小酌的律师、摄影师、主播、夜班医护与都市单身在此卸下疲惫、坦诚交心。',
-      mapPos: { x: 36, y: 82 },
+      mapPos: { x: 58, y: 84 },
       keyNpc: {
         id: 'npc_lin_bistro',
         name: '清吧老板林舟',
@@ -628,7 +628,7 @@ window.GAME_CONFIG = {
       adultOnly: true,
       bgTheme: 'police_compound',
       desc: '老梧桐遮荫的红砖家属院（仅限18+）。院门口挂着平安执勤公告栏，傍晚篮球场满是刚下执勤的年轻刑警、民警、交警与法医，邻里热心靠谱，最看重人品与清白家风。',
-      mapPos: { x: 84, y: 36 },
+      mapPos: { x: 91, y: 10 },
       keyNpc: {
         id: 'npc_zhao_police',
         name: '退休老赵政委',
@@ -656,7 +656,7 @@ window.GAME_CONFIG = {
       adultOnly: true,
       bgTheme: 'dock_billiards',
       desc: '老码头红砖巷里的怀旧霓虹台球厅与深夜功夫茶摊（仅限18+）。爱打台球的爽快老哥、夜宵跑腿与行踪神秘的江湖人物常在此聚首，牵线前务必摸清底细。',
-      mapPos: { x: 14, y: 80 },
+      mapPos: { x: 9, y: 84 },
       keyNpc: {
         id: 'npc_biao_dock',
         name: '台球厅彪哥',
@@ -684,7 +684,7 @@ window.GAME_CONFIG = {
       adultOnly: true,
       bgTheme: 'intl_district',
       desc: '外文书店、手工烘焙坊、露天咖啡露台与双语路牌相映成趣（仅限18+）。常有在本地任教、行医、做设计或经营咖啡烘焙的各国友人漫步交流，适合结识跨国缘分！',
-      mapPos: { x: 82, y: 24 },
+      mapPos: { x: 75, y: 84 },
       keyNpc: {
         id: 'npc_maya_cafe',
         name: '玛雅老板娘',
@@ -716,7 +716,7 @@ window.GAME_CONFIG = {
       adultOnly: true,
       bgTheme: 'film_studio',
       desc: '复古影城霓虹灯牌、场记板拱门与片场咖啡车林立（仅限18+）。常有回乡取景的顶流明星、导演、制片人、金牌经纪人与顶奢造型师出没，高颜值高收入云集！',
-      mapPos: { x: 82, y: 78 },
+      mapPos: { x: 91, y: 84 },
       keyNpc: {
         id: 'npc_qi_director',
         name: '制片齐姐',
