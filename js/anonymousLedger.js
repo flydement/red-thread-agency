@@ -222,10 +222,26 @@
       accepted.filter(p=>motherIds.includes(p.id)):[];
     if(guaranteed&&(!selected.length||selected.length!==motherIds.length))
       return fail('请选择本次符合条件且本人明确同意的参与者；有退选、拒绝或未答复时不会扣款。');
+    if(guaranteed&&group.some(p=>!Number.isFinite(p?.age)||p.age<18))
+      return fail('指定怀孕仅限双方均满 18 岁，未结算。');
     const price = guaranteed ? guaranteedFee*selected.length : (risky||paidSafe) ? fee : 0;
-    const payment=price?preparePersonalPayment(eng,group[0],group,price,guaranteed?selected:group):null;
+    let guaranteedPay=null;
+    if(guaranteed){
+      if(actor&&actor.gender==='F'){
+        guaranteedPay={ok:true,delta:+price,summary:`${window.N2.walletLabel(actor.id)}入账 +${money(price)}`,apply:()=>window.N2.credit(price,actor.id)};
+      }else if(actor){
+        const bal=Number(window.N2.profile?.(actor.id)?.balance);
+        if(!Number.isFinite(bal)||bal<price)return fail(`余额不足，需要 -${money(price)}（当前 ${money(Number.isFinite(bal)?bal:0)}），未扣款。`);
+        guaranteedPay={ok:true,delta:-price,summary:`${window.N2.walletLabel(actor.id)}扣除 -${money(price)}`,apply:()=>window.N2.pay(price,actor.id)};
+      }else{
+        const bal=Number(eng.state.money);
+        if(!Number.isFinite(bal)||bal<price)return fail(`资金不足，需要 -${money(price)} 游戏经费（当前 ${money(Number.isFinite(bal)?bal:0)}），未扣款。`);
+        guaranteedPay={ok:true,delta:-price,summary:`红娘公账扣除 -${money(price)}`,apply:()=>{eng.state.money-=price;if(eng.state.stats)eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+price;return true;}};
+      }
+    }
+    const payment=(!guaranteed&&price)?preparePersonalPayment(eng,group[0],group,price,group):null;
     if(payment&&!payment.ok)return payment;
-    if (price && !payment.personal && (!Number.isFinite(eng.state.money) || eng.state.money < price))
+    if (!guaranteed && price && !payment.personal && (!Number.isFinite(eng.state.money) || eng.state.money < price))
       return fail('资金不足，需要 '+money(price)+' 游戏经费，没有扣款。');
     if(payment?.personal&&!payment.debit())return fail('个人余额不足，未扣款。');
 
@@ -233,7 +249,11 @@
     Object.assign(nextCounts,counts(eng));
     for (const p of group) nextCounts[p.id] = Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id) + 1);
     eng.state.anonymousCounts = nextCounts;
-    if(price&&!payment.personal){eng.state.money-=price;if(identity()&&window.N2.sharedWallet)eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+price;}
+    if(guaranteed&&guaranteedPay){
+      if(!guaranteedPay.apply()){
+        return fail(guaranteedPay.delta>0?'钱包已达上限，无法入账，未登记预产期。':'余额不足，未扣款，未登记预产期。');
+      }
+    }else if(price&&!payment.personal){eng.state.money-=price;if(identity()&&window.N2.sharedWallet)eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+price;}
     if (risky || guaranteed) {
       const dueDay = eng.state.day + duration;
       const starts = guaranteed ? selected : accepted.filter(() => Math.random()*100 < riskPercent(group.length));
@@ -242,8 +262,8 @@
     if(payment?.personal)payment.credit();
     const flirtReward=window.N2?.awardFlirtBonus?.(group,'匿名活动')||{total:0,msg:''};
     eng.saveGame();
-    const paid=payment?.personal?payment.summary:'已支付 '+money(price)+' 游戏经费';
-    return {ok:true,venue:venueId,reactions:feedback(group.length),flirtBonus:flirtReward.total,msg:(guaranteed?paid+'，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
+    const paid=guaranteed?guaranteedPay.summary:payment?.personal?payment.summary:'已支付 '+money(price)+' 游戏经费';
+    return {ok:true,venue:venueId,reactions:feedback(group.length),flirtBonus:flirtReward.total,guaranteedDelta:guaranteed?guaranteedPay.delta:0,msg:(guaranteed?paid+'，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
       paidSafe?'已安全付费登记 · '+paid+'，不会新增怀孕。':
       risky?'已登记 · '+paid+'。'+(accepted.length?'若有后续，仅在当事人个人页显示。':'当前组合不会产生孕期。'):
         '已安全登记，不会新增怀孕。')+flirtReward.msg};
@@ -501,7 +521,7 @@
       <ul id="anonymousReplies" class="item-desc" aria-label="各人怀孕意愿"></ul>
       <details class="county-plan" id="anonymousGuaranteedPlan">
         <summary>指定怀孕 · 100% · 每位 ${money(guaranteedFee)}</summary>
-        <p class="item-desc">仅可勾选本人已同意的参与者，可选多位。${actor?'按人物钱包结算。':'费用为游戏经费。'}</p>
+        <p class="item-desc">仅可勾选本人已同意的参与者，可选多位。${actor&&actor.gender==='F'?'当前主角为女性：结算 +¥50,000 / 位。':actor?'当前主角为男性：结算 -¥50,000 / 位。':'红娘模式：结算 -¥50,000 / 位（公账扣除）。'}</p>
         <div id="anonymousMothers"></div>
         <button type="button" class="btn-subtle" data-anonymous-mode="guaranteed" disabled>确认登记</button>
         <p class="item-desc" id="anonymousTotal" aria-live="polite"></p>
@@ -552,7 +572,7 @@
       odds.textContent=!valid?'冒险交流：'+scale:allowed.length?`本次 ${ids.length} 人，明确同意的 ${allowed.length} 位女性各有 ${riskPercent(ids.length)}% 概率。`:
         '当前无人符合条件并明确同意，怀孕概率为 0%，建议选择免费安全交流。';
       const n=chosen().length;
-      total.textContent=n?`已选 ${n} 位，共 ${money(n*guaranteedFee)} ${actor?window.N2.walletLabel(actor.id)+'结算':'游戏经费'}。`:'任选已同意的人，勾选后显示合计。';
+      total.textContent=n?`已选 ${n} 位，结算 ${actor&&actor.gender==='F'?'+':'-'}${money(n*guaranteedFee)}（${actor?window.N2.walletLabel(actor.id):'红娘公账'}）。`:'任选已同意的人，勾选后显示合计。';
       buttons.forEach(btn=>{btn.disabled=!willing.checked||!valid||(btn.dataset.anonymousMode==='guaranteed'&&!n);});
       withoutDuplicates(picks,ids);
     }
