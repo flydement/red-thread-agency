@@ -33,6 +33,24 @@
     }];
     N().save();return success('邀约已寄出。对方须以本人身份回信，本次不扣费。');
   }
+  const forceDateExtraFee=300;
+  function forceDate(targetId,place){
+    const a=N().actor(),b=person(targetId),offer=Object.hasOwn(places,place)?places[place]:null;
+    if(!a||!b||a.id===b.id||!offer)return fail('请选择有效的成年约会对象与场地。');
+    if(!N().known(b.id))N().recognize?.(b);
+    const totalCost=(Number(offer.price)||0)+forceDateExtraFee;
+    const source=N().walletMode(a.id)==='shared'?'shared':'personal';
+    if(!N().pay(totalCost,a.id,{source}))return fail(`当前钱包余额不足 ¥${totalCost.toLocaleString()}，未扣款。`);
+    const id='n2out_'+(E().uid++);
+    const boost=window.RelationshipBackground?.pair(a,b)||0;
+    const gain=N().gainRapport(b.id,offer.gain+boost);
+    const state=E().state;
+    const entry={id,from:a.id,to:b.id,place,day:today(),status:'done',created:today(),completed:today(),source,attendance:[a.id,b.id],gain,forcedImmediate:true};
+    state.n2Outings=[...rows().filter(r=>r.day>=today()-30),entry];
+    N().personalProgress?.('outing');
+    N().save();
+    return {ok:true,id,gain,msg:`已支付 ¥${totalCost.toLocaleString()}（场地费 + ¥${forceDateExtraFee} 加急费），立刻与 ${b.name} 完成「${offer.label}」约会！熟悉度 +${gain}。`};
+  }
   function decide(id,kind){
     const a=N().actor(),r=rows().find(r=>r.id===id);
     if(!a||!r||!involves(r,a.id)||!active(r))return fail('这封邀约不属于当前人物，或已过期。');
@@ -97,14 +115,14 @@
       </nav>`;
     let view='';
     if(section==='invite'){
-      const known=N().people().filter(b=>availability(a,b)&&N().known(b.id));
-      view=peerId&&!known.some(b=>b.id===peerId)?'<p class="county-plan">这位街坊暂时不方便赴约，改天再问问吧。</p>':
-        known.length?`<div id="n2LifePreview" aria-live="polite"></div>
-        <p class="item-desc">对方同意才上日程。双方在活动当天分别签到后，才从寄出时选择的钱包结算。</p>
+      const known=N().people().filter(b=>b.id!==a.id&&N().known(b.id));
+      view=known.length?`<div id="n2LifePreview" aria-live="polite"></div>
+        <p class="item-desc">普通邀约需对方同意并按期签到；也可选择「付费强制立刻约会」（场地费 + ¥${forceDateExtraFee} 加急费），跳过等待立即赴约。</p>
         <label class="n2-label">邀请对象<select id="n2LifePeer">${known.map(b=>`<option value="${esc(b.id)}" ${peerId===b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
         <label class="n2-label">场地<select id="n2LifePlace">${Object.entries(places).map(([id,p])=>`<option value="${id}">${p.label} · ${p.price?'¥'+p.price:'免费'}</option>`).join('')}</select></label>
-        <label class="n2-label">安排日期<select id="n2LifeDay">${Array.from({length:7},(_,i)=>`<option value="${day+i}">第 ${day+i} 天${i===0?'（今天）':''}</option>`).join('')}</select></label>
-        <button type="button" class="btn-primary" id="n2LifeSend">寄出邀约</button>`:
+        <label class="n2-label">安排日期（普通邀约）<select id="n2LifeDay">${Array.from({length:7},(_,i)=>`<option value="${day+i}">第 ${day+i} 天${i===0?'（今天）':''}</option>`).join('')}</select></label>
+        <div class="county-choices"><button type="button" class="btn-subtle" id="n2LifeSend">寄出普通邀约</button>
+        <button type="button" class="btn-primary" id="n2LifeForceDate">付费强制立刻约会</button></div>`:
         '<p class="county-plan">还没有可约的熟人。<button type="button" class="btn-jade" id="n2LifeMeet">去现场认识街坊</button></p>';
     }else if(section==='inbox'){
       const incoming=own.filter(r=>active(r)&&r.status==='invited'&&r.to===a.id);
@@ -152,17 +170,33 @@
     });
     el.querySelectorAll('[data-n2-life-community]').forEach(b=>b.onclick=()=>{ui.closeModal();ui.manageSubTab='todo';ui.setTab('manage');});
     const sendBtn=el.querySelector('#n2LifeSend');
+    const forceBtn=el.querySelector('#n2LifeForceDate');
     if(sendBtn){
       const peer=el.querySelector('#n2LifePeer'),place=el.querySelector('#n2LifePlace');
-      const draw=()=>preview(ui,el.querySelector('#n2LifePreview'),a,person(peer.value),place.value);
+      const draw=()=>{
+        preview(ui,el.querySelector('#n2LifePreview'),a,person(peer.value),place.value);
+        if(forceBtn){
+          const fee=(Number(places[place.value]?.price)||0)+forceDateExtraFee;
+          forceBtn.textContent=`付费强制立刻约会 · ¥${fee}`;
+        }
+      };
       peer.onchange=place.onchange=draw;draw();
     }
     if(sendBtn)sendBtn.onclick=()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
       respond(send(el.querySelector('#n2LifePeer').value,el.querySelector('#n2LifePlace').value,Number(el.querySelector('#n2LifeDay').value)),'inbox');
     };
+    if(forceBtn)forceBtn.onclick=()=>{
+      if(N().actor()?.id!==a.id)return ui.closeModal();
+      const out=forceDate(el.querySelector('#n2LifePeer').value,el.querySelector('#n2LifePlace').value);
+      if(!out.ok){el.querySelector('#n2LifeFeedback').textContent=out.msg;return;}
+      ui.renderAll();
+      ui.toast?.(out.msg,'jade');
+      if(out.id&&window.N2Moments?.open)return window.N2Moments.open(ui,out.id,out.msg);
+      open(ui,'journal',out.msg);
+    };
     el.querySelector('#n2LifeClose').onclick=()=>{ui.closeModal();ui.renderAll();};
   }
   const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length:0;
-  window.N2Life={open,unread,send,decide,places,upcoming,preview};
+  window.N2Life={open,unread,send,forceDate,decide,places,upcoming,preview};
 })();

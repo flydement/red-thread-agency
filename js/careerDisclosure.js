@@ -3,7 +3,8 @@
   const enabled=eng=>window.HouseholdRelations.adults(eng);
   const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
     !['dead','deceased','archived','arrested','ordained'].includes(p.status));
-  const disputed=job=>Boolean(window.GAME_CONFIG.RARE_OCCUPATIONS?.some(c=>(c.controversial||c.careerDisclosure)&&c.name===job));
+  const disputed=job=>Boolean(job&&(window.GAME_CONFIG.RARE_OCCUPATIONS?.some(c=>(c.controversial||c.careerDisclosure)&&c.name===job)||
+    (window.GAME_CONFIG.UNDERWORLD_JOBS||[]).includes(job)));
   const items=eng=>Array.isArray(eng.state.careerDisclosures)?eng.state.careerDisclosures:[];
   const key=(actor,peer,job)=>JSON.stringify([actor,peer,job]);
   const known=(eng,actor,peer)=>actor&&peer?items(eng).find(r=>r?.key===key(actor.id,peer.id,actor.job)):null;

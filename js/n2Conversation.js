@@ -124,23 +124,147 @@
     return ok(accept?(r.direction==='offer'?'已同意听取。仅自己会看到对方主动分享的统计快照。':
       '已只向这位请求人公开这一次的统计快照。'):'已拒绝。不会披露任何相关资料。');
   }
+  const privacyTiers=[
+    {id:'trait',label:'真实性格与家境细项',threshold:15,cost:300},
+    {id:'life',label:'生活情况（住房·代步·家庭·习惯·存款）',threshold:30,cost:300},
+    {id:'prefs',label:'取向·伴侣介意度·三方开放·性经历与前任',threshold:45,cost:500},
+    {id:'secrets',label:'隐藏心事·真实职业·私密互动与未公开关系',threshold:60,cost:800}
+  ];
+  const forceAllCost=1500;
+  function privacyStore(create=false){
+    const d=data();
+    if(create&&(!d.privacy||typeof d.privacy!=='object'||Array.isArray(d.privacy)))d.privacy={};
+    return d.privacy&&typeof d.privacy==='object'&&!Array.isArray(d.privacy)?d.privacy:{};
+  }
+  function syncKnownRoster(b,tiers){
+    const e=E(),copies=window.FamilyLife?.roster?.(e)?.get?.(b.id)||[b];
+    for(const q of copies){
+      if(tiers.includes('trait')){q.knownMainTrait=true;q.knownWealthSub=true;}
+      if(tiers.includes('secrets'))q.unlockedHidden=true;
+    }
+  }
+  function privacyView(id){
+    const x=context(id);if(!x)return null;
+    const {a,b}=x,e=E(),cfg=window.GAME_CONFIG,rap=Number(N().rapport(id))||0;
+    const rec=privacyStore()[pair(a.id,b.id)]||{};
+    const unlocked=new Set(Array.isArray(rec.unlocked)?rec.unlocked:[]);
+    if(b.knownMainTrait&&b.knownWealthSub)unlocked.add('trait');
+    if(b.unlockedHidden&&rap>=60)unlocked.add('secrets');
+    const adultOn=mode();
+    const tObj=(cfg.MAIN_TRAITS||{})[b.mainTrait],wObj=(cfg.WEALTH_TIERS||{})[b.wealthTier];
+    const hObj=(cfg.HIDDEN_TRAITS||[]).find(h=>h.id===b.hiddenTrait);
+    const life=b.lifeAttrs||{};
+    const orientation=window.RelationshipOrientation?.label?.(b)||'未登记';
+    const concern=window.RelationshipDisclosure?.levels?.[window.RelationshipDisclosure?.mode?.(b)]||'自动';
+    const openWill=window.HouseholdRelations?.openModes?.[window.HouseholdRelations?.openMode?.(b)]||'默认';
+    const privateExp=window.PrivateHistory?.label?.(b)||'未登记';
+    const exText=Array.isArray(b.exes)&&b.exes.length?b.exes.map(ex=>`${ex.label||'前任'}：${ex.name||'未登记'}`).join('、'):'暂无前任记录';
+    const activeOutside=adultOn&&window.HouseholdRelations?.profileOutsideCases?window.HouseholdRelations.profileOutsideCases(e,b.id):[];
+    const secretKids=adultOn&&window.SecretFamily?.forPerson?window.SecretFamily.forPerson(e,b.id).filter(r=>r.status==='born'&&!r.exposed&&r.parentIds?.includes(b.id)).length:0;
+    const privateStats=adultOn&&window.ProfileActivityStats?.forPerson?capture('private',b):[];
+    const details={
+      trait:[
+        `真实性格：${tObj?.name||'未登记'}${tObj?.desc?'（'+tObj.desc+'）':''}`,
+        `家境档位：${wObj?.name||'未登记'}${b.wealthSub?'（'+b.wealthSub+'）':''}`
+      ],
+      life:[
+        `住房情况：${life.housing||'未登记'} · 出行代步：${life.car||'未登记'}`,
+        `家庭氛围：${life.family||'未登记'} · 生活习惯：${life.habit||'未登记'}`,
+        `存款底气：${life.savings||'未登记'}`
+      ],
+      prefs:[
+        `恋爱取向：${orientation} · 性经历自述：${privateExp}`,
+        `伴侣往来介意度：${concern} · 三方开放意愿：${openWill}`,
+        `前任记录：${exText}`
+      ],
+      secrets:[
+        `隐藏心事：${hObj?`${hObj.name}（${hObj.desc||''}）`:'无隐藏心事'}`,
+        `真实职业：${b.job||'未登记'}${window.CareerDisclosure?.disputed?.(b.job)?'（敏感/争议职业）':''}`,
+        ...(adultOn?[
+          `私密互动统计：${privateStats.map(s=>`${s.label} ${s.value}`).join(' · ')||'暂无'}`,
+          `当前第三者关系：${activeOutside.length} 段 · 未公开子女：${secretKids} 位`
+        ]:['开启成人关系与家庭剧情后可查看更多私密互动统计。'])
+      ]
+    };
+    const items=privacyTiers.map(tier=>({
+      ...tier,
+      unlocked:unlocked.has(tier.id),
+      canFree:rap>=tier.threshold,
+      lines:unlocked.has(tier.id)?details[tier.id]:[]
+    }));
+    const allUnlocked=items.every(it=>it.unlocked);
+    return {items,allUnlocked,forced:Boolean(rec.forced),rapport:rap};
+  }
+  function probePrivacy(id,tierId){
+    const x=context(id),tier=privacyTiers.find(t=>t.id===tierId);
+    if(!x||!tier)return fail('未找到可打探的隐私项目。');
+    const pv=privacyView(id);
+    if(pv.items.find(i=>i.id===tierId)?.unlocked)return fail('这项隐私已经了解清楚了。');
+    if(pv.rapport<tier.threshold)return fail(`聊天打探「${tier.label}」需要熟悉度达到 ${tier.threshold}（当前 ${pv.rapport}），或可直接付费强制要求对方坦白。`);
+    if(x.b.n2DisclosurePreference===false)return fail('对方不愿主动透露这项隐私，可尝试付费强制要求对方坦白。');
+    const store=privacyStore(true),k=pair(x.a.id,x.b.id);
+    store[k] ||= {unlocked:[]};
+    if(!store[k].unlocked.includes(tierId))store[k].unlocked.push(tierId);
+    syncKnownRoster(x.b,[tierId]);
+    N().save();
+    return ok(`通过深入聊天，已了解 ${x.b.name} 的「${tier.label}」，档案已同步。`);
+  }
+  function forceConfess(id,tierId='all'){
+    const x=context(id);if(!x)return fail('请选择有效的成年人物。');
+    const pv=privacyView(id);
+    if(tierId==='all'){
+      if(pv.allUnlocked)return fail('对方的全部隐私均已坦白，无需重复付费。');
+      if(!N().pay(forceAllCost,x.a.id))return fail(`当前钱包余额不足 ¥${forceAllCost.toLocaleString()}，未扣款。`);
+      const allIds=privacyTiers.map(t=>t.id);
+      const store=privacyStore(true),k=pair(x.a.id,x.b.id);
+      store[k]={unlocked:allIds,forced:true,day:E().state.day};
+      syncKnownRoster(x.b,allIds);
+      N().save();
+      return ok(`已支付 ¥${forceAllCost.toLocaleString()}，强制要求 ${x.b.name} 坦白全部隐私与隐情，全城档案已永久同步。`);
+    }
+    const tier=privacyTiers.find(t=>t.id===tierId);
+    if(!tier)return fail('未找到对应隐私项。');
+    if(pv.items.find(i=>i.id===tierId)?.unlocked)return fail('这项隐私已经坦白，无需重复付费。');
+    if(!N().pay(tier.cost,x.a.id))return fail(`当前钱包余额不足 ¥${tier.cost.toLocaleString()}，未扣款。`);
+    const store=privacyStore(true),k=pair(x.a.id,x.b.id);
+    store[k] ||= {unlocked:[]};
+    if(!store[k].unlocked.includes(tierId))store[k].unlocked.push(tierId);
+    store[k].forced=true;
+    store[k].day=E().state.day;
+    syncKnownRoster(x.b,[tierId]);
+    N().save();
+    return ok(`已支付 ¥${tier.cost.toLocaleString()}，强制要求 ${x.b.name} 坦白「${tier.label}」，档案已同步。`);
+  }
   const unread=id=>N()?.actor()?.id===id?rows().filter(r=>r.recipientId===id&&r.status==='pending').length:0;
   const snapshots=rows=>Array.isArray(rows)?`<ul>${rows.map(row=>`<li>${esc(row.label)}：${esc(row.value)}</li>`).join('')}</ul>`:'';
   function open(ui,p,feedback=''){
-    const v=view(p?.id),who=N()?.actor()?.id;
-    if(!v)return ui.toast?.('请选择另一位当前可联系的成年人物。','warn');
+    const v=view(p?.id),who=N()?.actor()?.id,pv=privacyView(p?.id);
+    if(!v||!pv)return ui.toast?.('请选择另一位当前可联系的成年人物。','warn');
     p=person(p.id);
     const talk=window.N2Talk,turn=talk.last(p.id),ready=[N().actor(),p].every(q=>q.n2TalkPreference!==false);
+    const walletLabel=N().walletLabel(who),bal=N().balance(who);
     ui.openModal(`<section id="n2Conversation">
-      ${talk.stage(ui,p,{title:'与 '+v.name+' 聊天',meta:v.age+' 岁 · '+(v.job||'职业未登记'),value:v.rapport,
+      ${talk.stage(ui,p,{title:'与 '+v.name+' 聊天与隐私打探',meta:v.age+' 岁 · '+(v.job||'职业未登记'),value:v.rapport,
         ask:ready?turn?.ask:'',line:ready?turn?.say||'可以先从轻松的话题聊起。你想了解什么？':'今天先不聊了，改天见吧。'})}
       <div class="n2-dialogue-controls">
       <p class="n2-feedback" id="n2ConversationFeedback" role="status">${esc(feedback)}</p>
       ${v.stage>=1?`<p>学历 · ${esc(v.education)}${v.stage>=2?'　生活片区 · '+esc(v.district):''}</p>`:''}
       <div class="county-choices">${v.topics.map((t,i)=>`<button class="btn-subtle" type="button" data-n2-topic="${t.kind}" ${!ready||t.reason||(i>0&&v.stage>=i)?'disabled':''}>${t.label}${i>0&&v.stage>=i?' ✓':''}</button>`).join('')}</div>
-      <p class="item-desc">熟悉度 20 可深入了解，40 可追问普通资料。熟悉度不会直接公开受保护的资料。</p>
-      <button type="button" id="n2ConversationBack" class="btn-jade">回到交谈 · 接着聊</button>
-      <details class="n2-words" ${mode()?'open':''}><summary>自愿分享与坦白</summary>
+      <p class="item-desc">熟悉度 20 可深入了解，40 可追问普通资料。当前钱包：${esc(walletLabel)} ¥${bal.toLocaleString()}。</p>
+      <div class="county-choices">
+        <button type="button" id="n2ConversationBack" class="btn-jade">回到交谈 · 接着聊</button>
+        ${!pv.allUnlocked?`<button type="button" id="n2ForceConfessAll" class="btn-primary">付费强制坦白全部隐私 · ¥${forceAllCost.toLocaleString()}</button>`:''}
+      </div>
+      <details class="n2-words" id="n2PrivacyPanel" open><summary>深入打探隐私与强制坦白（${pv.items.filter(i=>i.unlocked).length}/${pv.items.length} 已解锁）</summary>
+        <p class="item-desc">可通过聊天提升熟悉度免费打探，或直接付费强制要求对方当场坦白（无视熟悉度与拒绝偏好，结果同步至红娘与个人档案）。</p>
+        ${pv.items.map(item=>`<article class="county-plan"><strong>${esc(item.label)}${item.unlocked?' ✓ 已坦白':''}</strong>
+          ${item.unlocked?`<ul>${item.lines.map(line=>`<li>${esc(line)}</li>`).join('')}</ul>`:`
+          <div class="county-choices">
+            <button class="btn-subtle" type="button" data-n2-probe="${item.id}" ${item.canFree?'':'disabled'}>免费聊天打探（需熟悉度 ${item.threshold}）</button>
+            <button class="btn-primary" type="button" data-n2-force="${item.id}">付费强制坦白 · ¥${item.cost}</button>
+          </div>`}</article>`).join('')}
+      </details>
+      <details class="n2-words"><summary>自愿分享与坦白来信</summary>
       <h3>向对方询问私密资料</h3>
       ${v.requests.map(item=>`<article class="county-plan"><strong>${item.label}</strong>
        ${item.status==='accepted'?(item.snapshot?`<p>对方此前同意分享：</p>${snapshots(item.snapshot)}`:'<p>目前不显示该快照。</p>'):item.status==='declined'?'<p>对方已拒绝。</p>':
@@ -164,6 +288,9 @@
       open(ui,p,out.msg);
     };
     pane.querySelector('#n2ConversationBack').onclick=()=>{if(N()?.actor()?.id===who)N().contact(ui,p);};
+    pane.querySelector('#n2ForceConfessAll')?.addEventListener('click',()=>run(()=>forceConfess(p.id,'all')));
+    pane.querySelectorAll('[data-n2-probe]').forEach(btn=>btn.onclick=()=>run(()=>probePrivacy(p.id,btn.dataset.n2Probe)));
+    pane.querySelectorAll('[data-n2-force]').forEach(btn=>btn.onclick=()=>run(()=>forceConfess(p.id,btn.dataset.n2Force)));
     pane.querySelectorAll('[data-n2-topic]').forEach(btn=>btn.onclick=()=>run(()=>interact(p.id,btn.dataset.n2Topic)));
     pane.querySelectorAll('[data-n2-disclosure]').forEach(btn=>btn.onclick=()=>run(()=>request(p.id,btn.dataset.n2Disclosure)));
     pane.querySelectorAll('[data-n2-confess]').forEach(btn=>btn.onclick=()=>run(()=>offer(p.id,btn.dataset.n2Confess,{confirmed:pane.querySelector('#n2ConfessionConfirm').checked})));
@@ -196,5 +323,5 @@
     });
     pane.querySelector('#n2DisclosureClose').onclick=()=>ui.closeModal();
   }
-  window.N2Conversation={open,mail,unread,view,interact,request,offer,respond};
+  window.N2Conversation={open,mail,unread,view,interact,request,offer,respond,privacyView,probePrivacy,forceConfess};
 })();

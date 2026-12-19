@@ -269,6 +269,14 @@
 .n2-neighbor,.n2-continue,.n2-here button,.n2-people .n2-person-card { display:flex; align-items:center; gap:10px; min-width:0; padding:9px 10px;
   text-align:left; color:#3f2419; background:#fffaf2; border:1px solid var(--border-ink); border-radius:8px; cursor:pointer; overflow-wrap:anywhere; }
 .n2-people .n2-person-card[hidden] { display:none; }
+.n2-people .n2-person-card { padding:6px 8px; gap:8px; cursor:default; }
+.n2-avatar-btn { flex:none; padding:0; border:2px solid transparent; border-radius:8px; background:transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:transform .14s ease, border-color .14s ease, box-shadow .14s ease; }
+.n2-avatar-btn:hover,.n2-avatar-btn:focus-visible { border-color:var(--accent-red); box-shadow:0 0 0 2px rgba(200,40,41,.18); transform:scale(1.04); }
+.n2-person-main { flex:1; min-width:0; border:none; background:transparent; padding:3px 2px; text-align:left; color:inherit; cursor:pointer; font:inherit; }
+.n2-contact-hint { margin:-4px 0 8px; }
+.n2-manage-nav { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.n2-manage-nav button { font-size:12px; padding:6px 9px; min-height:34px; }
+.n2-adult-cta { margin-bottom:10px; }
 .n2-continue { width:100%; margin-top:10px; }
 .n2-continue>span:not(.avatar-thumb) { min-width:0; }
 .n2-continue small { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
@@ -283,21 +291,43 @@
 .n2-people .n2-person-card .n2-contact-status { color:var(--accent-jade); margin-top:4px; }
 .n2-search { display:grid; grid-template-columns:1fr auto; gap:8px; margin-bottom:10px; }
 .n2-search :is(input,select) { min-width:0; min-height:42px; padding-inline:8px; border:1px solid #bda88d; border-radius:6px; font-size:15px; }
+.n2-profile-pillars { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
+.n2-profile-pillars .profile-attr-card { margin:0; padding:8px 10px; line-height:1.55; font-size:13px; }
+.n2-profile-pillars .profile-attr-card strong { display:block; margin-bottom:2px; color:#6b3b2c; }
 .n2-fitting { display:grid; grid-template-columns:minmax(0,.68fr) minmax(0,1fr); margin-top:14px; gap:18px; }
 .n2-fitting .profile-modal-portrait { width:100%; height:auto; aspect-ratio:3/4; }
 .n2-fitting .portrait-clothes-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .n2-fitting button { min-height:42px; }
+@media(max-width:720px) {
+  .n2-storefronts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .n2-storefront { min-width:0; width:100%; }
+  .n2-storefront canvas { width:100%; height:auto; max-height:112px; object-fit:cover; }
+  .n2-manage-nav { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; scrollbar-width:thin; }
+  .n2-manage-nav button { flex:0 0 auto; white-space:nowrap; min-height:38px; padding:6px 11px; }
+  .n2-profile-pillars { grid-template-columns:1fr; gap:6px; }
+  .profile-modal-head { flex-direction:column; align-items:center; text-align:center; gap:10px; }
+  .profile-modal-head .profile-modal-portrait { width:124px; height:164px; margin:0 auto; }
+  #modalSheet { padding:14px 12px 18px; max-height:92dvh; }
+  #modalSheet .county-choices { gap:7px; }
+  #modalSheet .county-choices > button { flex:1 1 calc(50% - 7px); min-height:42px; font-size:13px; }
+  .n2-street-item { flex-direction:column; align-items:stretch; gap:8px; }
+  .n2-street-item-price { flex-direction:row; justify-content:space-between; align-items:center; width:100%; }
+}
 @media(max-width:600px) {
   .n2-fitting { display:block; }
-  .n2-fitting .profile-modal-portrait { max-width:158px; margin:auto; }
+  .n2-fitting .profile-modal-portrait { max-width:158px; margin:0 auto 12px; }
+  .n2-fitting .portrait-clothes-grid { grid-template-columns:1fr; }
   .n2-town .n2-life-grid,.n2-board-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .n2-board { padding:10px; }
   .n2-board-pair { gap:9px; }
   .n2-board-pair .n2-photo { padding:5px; }
   .n2-photo .n2-photo-frame { height:auto; aspect-ratio:3/4; }
-  .n2-here button { padding:6px; gap:6px; }
-  .n2-here .avatar-thumb { width:36px; height:36px; }
+  .n2-here { grid-template-columns:1fr; }
+  .n2-here button { padding:8px; gap:8px; }
+  .n2-here .avatar-thumb { width:38px; height:38px; }
+  .n2-search { grid-template-columns:1fr; }
   .n2-board-buttons { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); }
   .n2-board-buttons>button,.n2-board-links>button { min-height:44px; }
   .n2-heading h2 { font-size:16px; }
+  .n2-dialogue-controls .county-choices > button { flex:1 1 100%; min-height:42px; }
 }

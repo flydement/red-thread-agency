@@ -33,6 +33,7 @@
     const model=api.snapshot(eng);
     const people=model.people||[], threads=model.threads||[];
     const full=new Map([...window.FamilyLife.roster(eng)].map(([id,list])=>[id,list[0]]));
+    if(lockedActor&&people.some(p=>p.id===lockedActor))draft.actor=lockedActor;
     const canSelect=people.some(p=>p.id===draft.actor);
     if(!canSelect)draft.actor=lockedActor||people[0]?.id||'';
     const actor=people.find(p=>p.id===draft.actor);
@@ -319,8 +320,10 @@
     }));
   }
 
-  ui.renderPrivateCompanionDesk=function(pane,tabs){
-    const eng=window.GameEngine;draw(pane,shared(eng),{tabs});
+  ui.renderPrivateCompanionDesk=function(pane,tabs,opts={}){
+    const eng=window.GameEngine,d=shared(eng);
+    if(opts?.lockedActor)d.actor=opts.lockedActor;
+    draw(pane,d,{tabs,lockedActor:opts?.lockedActor||''});
   };
   ui.showPrivateCompanionDesk=function({actorId,threadId}={}){
     const draft=shared(window.GameEngine);

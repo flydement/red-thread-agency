@@ -79,9 +79,11 @@
     const actor=api()?.actor();
     if(!actor){ui.toast?.('请先进入个人模式。','warn');return;}
     const p=profile(actor);
+    const curTrait=((window.GAME_CONFIG.MAIN_TRAITS||{})[actor.mainTrait]?.name)||'未登记';
     const stores=[
       ['clinic','华佗诊所','生育保护',protection(p)],
-      ['shop','华润商场','个人装扮','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0)],
+      ['shop','华润商场','外观·属性·家境·生活','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0)],
+      ['salon','名媛管理铺','付费修改性格','当前性格 · '+curTrait],
       ['hotel','宜家酒店','同行与休息','房费 '+cash(terms.hotel.price)+' · 双方确认'],
       ['careers','劳务市场','职业选择','当前 · '+(actor.job||'未登记')],
       ['school','临江进修学校','学历进修',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前 · '+(actor.edu||'未登记')]
@@ -93,13 +95,17 @@
         '<strong>'+safe(ui,name)+'</strong><i>'+safe(ui,category)+' ›</i><small>'+safe(ui,info)+'</small></button>').join('')+'</div>'+
       actions(button('close','返回个人模式')),root=>{
         const street=window.SceneArt.getBakedScene('n2_shopping');
+        const sliceMap=[0,1,1,2,3,4];
         root.querySelectorAll('.n2-storefront canvas').forEach((el,index)=>{
           const ctx=el.getContext('2d');
-          ctx.drawImage(street,128*index,0,128,182,0,0,128,182);
+          const slice=sliceMap[index]??(index%5);
+          ctx.drawImage(street,128*slice,0,128,182,0,0,128,182);
+          if(index===2){ctx.fillStyle='#b93b6b38';ctx.fillRect(0,0,128,182);}
           if(window.GameEngine.state.period===2){ctx.fillStyle='#27204045';ctx.fillRect(0,0,128,182);}
         });
         listen(root,'clinic',()=>clinic(ui));
         listen(root,'shop',()=>shop(ui));
+        listen(root,'salon',()=>salon(ui));
         listen(root,'hotel',()=>hotel(ui));
         listen(root,'careers',()=>careers(ui));
         listen(root,'school',()=>school(ui));
@@ -152,8 +158,11 @@
       '<p class="county-plan">耐心 '+(actor.patience??65)+'/100 · 社交力 '+p.socialSkill+'/100 · 生活力 '+p.lifeSkill+'/100</p>'+
       item(ui,actor,terms.patience,atMax(actor.patience)?'耐心已达上限。':'')+
       item(ui,actor,terms.social,atMax(p.socialSkill)?'社交力已达上限。':'')+
-      item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':'')+actions(button('growth','生活与形象服务')),root=>{
+      item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':'')+
+      actions(button('wardrobe','服装与配饰换装 · ¥120',true)+button('growth','升级外观 / 家境 / 生活 / 心事')+button('goto-salon','前往名媛管理铺（改性格）')),root=>{
+        listen(root,'wardrobe',()=>wardrobe(ui));
         listen(root,'growth',()=>window.N2Growth.open(ui));
+        listen(root,'goto-salon',()=>salon(ui));
         const again=(message,id)=>shop(ui,message,id);
         listen(root,'grooming',()=>buy(ui,actor,terms.grooming,q=>{q.appeal=Math.min(100,(Number(q.appeal)||0)+5);},again));
         listen(root,'fashion',()=>buy(ui,actor,terms.fashion,q=>{q.charm=Math.min(100,(Number(q.charm)||0)+5);},again));
@@ -164,6 +173,43 @@
         listen(root,'social',()=>buy(ui,actor,terms.social,q=>{q.socialSkill=Math.min(100,q.socialSkill+5);},again));
         listen(root,'life',()=>buy(ui,actor,terms.life,q=>{q.lifeSkill=Math.min(100,q.lifeSkill+5);},again));
       },{backTo:()=>open(ui,'shop'),notice,focus:focus?btnSelector(focus):''});
+  }
+  function wardrobe(ui,notice){
+    const actor=api()?.actor();if(!actor){open(ui);return;}
+    const fee=120;
+    openPanel(ui,'华润商场 · 服装与配饰试衣间',actor,
+      '<p class="item-desc">与红娘面板六项衣橱（气质、穿搭、配饰、衣服、妆发、配色）完全一致，可自由试穿预览，确认保存需支付 '+cash(fee)+'；保存后红娘与个人模式立绘同步生效。</p>'+
+      '<div class="n2-fitting"><div class="profile-modal-portrait">'+window.PortraitEngine.renderPortraitSVG(actor,{mood:'calm',ignoreDivorce:true})+'</div>'+
+      '<div id="portraitCloset">'+ui.wardrobeFields(actor)+'</div></div>',root=>{
+        ui.bindWardrobe(actor,{},true,{fee,onSaved:()=>{
+          const walletEl=root.querySelector('.n2-street-wallet strong');
+          if(walletEl)walletEl.textContent=cash(Number(profile(actor).balance)||0);
+        }});
+      },{backTo:()=>shop(ui,'wardrobe'),notice});
+  }
+  function salon(ui,notice,focus){
+    const actor=api()?.actor();if(!actor){open(ui);return;}
+    const traits=window.GAME_CONFIG.MAIN_TRAITS||{};
+    const adultOn=window.HouseholdRelations?.adults?.(window.GameEngine)===true;
+    const cur=traits[actor.mainTrait];
+    const fee=900;
+    const rows=Object.entries(traits).filter(([id,t])=>id!==actor.mainTrait&&(!t.adultOnly||adultOn)).map(([id,t])=>({
+      id:'trait-'+id,traitId:id,label:'重塑性格：'+t.name,price:fee,
+      info:(t.desc||'改变核心性格特质')+(t.quote?' · 「'+t.quote+'」':'')
+    }));
+    openPanel(ui,'名媛管理铺 · 性格重塑',actor,
+      '<p class="county-plan">当前性格：<strong>'+safe(ui,cur?.name||'未登记')+'</strong>'+(cur?.desc?' · '+safe(ui,cur.desc):'')+'</p>'+
+      '<p class="item-desc">付费即可将本人核心性格修改为下列任意类型，全城档案实时同步。</p>'+
+      rows.map(row=>item(ui,actor,row)).join('')+
+      actions(button('salon-growth','外观 / 家境 / 生活 / 心事升级')),root=>{
+        listen(root,'salon-growth',()=>window.N2Growth.open(ui));
+        const again=(message,id)=>salon(ui,message,id);
+        for(const row of rows)listen(root,row.id,()=>buy(ui,actor,row,()=>{
+          const roster=window.FamilyLife.roster(window.GameEngine);
+          for(const q of roster.get(actor.id)||[actor]){q.mainTrait=row.traitId;q.knownMainTrait=true;}
+          ui.renderAll?.();
+        },again));
+      },{backTo:()=>open(ui,'salon'),notice,focus:focus?btnSelector(focus):''});
   }
   function school(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
@@ -315,5 +361,5 @@
         });
       });
   }
-  window.N2Street={open,clinic,shop,hotel,careers,school};
+  window.N2Street={open,clinic,shop,wardrobe,salon,hotel,careers,school};
 })();

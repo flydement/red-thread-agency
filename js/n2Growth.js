@@ -3,13 +3,20 @@
   const E=()=>window.GameEngine,N=()=>window.N2;
   const fail=msg=>({ok:false,msg});
   const groups=Object.freeze({
-    attire:{label:'形象顾问',description:'提升外观评价一档，不改变五官、年龄或身高。'},
-    home:{label:'住房安排',description:'改为本人实际选用的住房。'},
-    travel:{label:'通勤方式',description:'购买本人使用的代步工具。'},
+    attire:{label:'外观升级',description:'提升外观评价一档，不改变五官、年龄或身高。'},
+    style:{label:'外观风格',description:'重塑穿搭与气质风格，同步到个人资料与相亲匹配。'},
+    wealth:{label:'家境升级',description:'通过资产置办与投资提升家境档位，最高可至顶流豪门。'},
+    home:{label:'住房情况',description:'改为本人实际选用的住房条件。'},
+    travel:{label:'出行代步',description:'购买或更换本人使用的代步工具。'},
+    family:{label:'家庭氛围',description:'改善并重新登记本人的家庭氛围标签。'},
     habit:{label:'生活习惯',description:'选一个游戏内想养成的日常习惯。'},
-    temperament:{label:'性格私教',description:'只按本人选项改变，不自动更换性格。'},
+    savings:{label:'存款底气',description:'升级本人的存款底气评价，提升婚恋条件。'},
+    hidden:{label:'隐藏心事',description:'化解或调整本人的隐藏心事，立即生效并同步档案。'},
+    temperament:{label:'性格私教',description:'只按本人选项改变性格（也可前往商业街「名媛管理铺」办理）。'},
     education:{label:'学历进修',description:'先付报名费，游戏内学习 7 天后到商业街办理结业。'},
   });
+  const wealthUpgradeCost={2:5000,3:15000,4:50000};
+  const wealthDefaultSub={2:'稳定工薪有按揭',3:'全款房车无负担',4:'一线商业代言不断'};
   function options(group){
     const a=N().actor(),cfg=window.GAME_CONFIG;
     if(!a||!Object.hasOwn(groups,group))return [];
@@ -18,11 +25,51 @@
       const tier=Math.max(1,Number(a.appTier)||1)+1,def=cfg.APPEARANCE_TIERS[tier];
       return def?[row(String(tier),a.gender==='F'?def.labelF:def.labelM,400*tier)]:[];
     }
-    if(group==='home')return [row('租房过渡','租房过渡',600),row('按揭商品房','按揭商品房',6000),row('县城全款房','县城全款房',22000)].filter(x=>a.lifeAttrs?.housing!==x.id);
-    if(group==='travel')return [row('有电动车通勤','有电动车通勤',850),row('有代步轿车','有代步轿车',9000)].filter(x=>a.lifeAttrs?.car!==x.id);
-    if(group==='habit')return ['早睡晨练','不抽烟不喝酒','爱做饭收拾','喜欢养猫狗'].filter(x=>a.lifeAttrs?.habit!==x).map(x=>row(x,x,180));
-    if(group==='temperament')return Object.entries(cfg.MAIN_TRAITS||{}).filter(([key])=>key!==a.mainTrait)
-      .map(([key,v])=>row(key,v.name,900));
+    if(group==='style'){
+      return (cfg.STYLE_TAGS||[]).filter(t=>t.id!==a.styleTag).map(t=>row(t.id,t.name,350));
+    }
+    if(group==='wealth'){
+      const next=Math.max(1,Number(a.wealthTier)||1)+1,def=(cfg.WEALTH_TIERS||{})[next];
+      return def?[row(String(next),`${def.name}（${def.desc||''}）`,wealthUpgradeCost[next]||12000)]:[];
+    }
+    if(group==='home')return [
+      row('租房过渡','租房过渡',600),
+      row('按揭商品房','按揭商品房',6000),
+      row('县城全款房','县城全款房',22000),
+      row('江景独栋大平层','江景独栋大平层',48000)
+    ].filter(x=>a.lifeAttrs?.housing!==x.id);
+    if(group==='travel')return [
+      row('有电动车通勤','有电动车通勤',850),
+      row('有代步轿车','有代步轿车',9000),
+      row('豪华座驾','豪华座驾',28000)
+    ].filter(x=>a.lifeAttrs?.car!==x.id);
+    if(group==='family')return [
+      row('父母开明健在','父母开明健在',1200),
+      row('独生子女','独生子女',1500),
+      row('和睦双职工家庭','和睦双职工家庭',1800),
+      row('书香门第','书香门第',2800)
+    ].filter(x=>a.lifeAttrs?.family!==x.id);
+    if(group==='habit')return ['早睡晨练','不抽烟不喝酒','爱做饭收拾','喜欢养猫狗','规律健身饮食清淡']
+      .filter(x=>a.lifeAttrs?.habit!==x).map(x=>row(x,x,180));
+    if(group==='savings')return [
+      row('略有存款','略有存款',500),
+      row('攒有首付','攒有首付',2500),
+      row('积蓄充裕','积蓄充裕',8000),
+      row('资产稳健','资产稳健',18000)
+    ].filter(x=>a.lifeAttrs?.savings!==x.id);
+    if(group==='hidden'){
+      const list=[];
+      if(a.hiddenTrait)list.push(row('__clear__','彻底化解当前隐藏心事',1200));
+      for(const h of (cfg.HIDDEN_TRAITS||[])){
+        if(h.id!==a.hiddenTrait)list.push(row(h.id,`${h.name} · ${h.desc||''}`,800));
+      }
+      return list;
+    }
+    if(group==='temperament'){
+      const adultOn=window.HouseholdRelations?.adults?.(E())===true;
+      return Object.entries(cfg.MAIN_TRAITS||{}).filter(([key,v])=>key!==a.mainTrait&&(!v.adultOnly||adultOn))
+        .map(([key,v])=>row(key,v.name,900));
+    }
     const tiers=cfg.EDUCATION_TIERS||[],prev=tiers.find(t=>t.edu===a.edu)?.rank??2;
     if(N().profile(a.id).educationProgram)return [];
     return tiers.filter(t=>t.rank===prev+1&&!/海归|海外/.test(t.edu)).map(t=>row(t.edu,t.edu,600+t.rank*400));
@@ -38,12 +85,24 @@
     }
     for(const p of window.FamilyLife.roster(e).get(a.id)||[a]){
       if(group==='attire')p.appTier=Number(row.id);
+      if(group==='style')p.styleTag=row.id;
+      if(group==='wealth'){
+        const next=Number(row.id);
+        p.wealthTier=next;
+        p.wealthSub=wealthDefaultSub[next]||p.wealthSub;
+        p.knownWealthSub=true;
+      }
       if(group==='temperament'){p.mainTrait=row.id;p.knownMainTrait=true;}
-      if(['home','travel','habit'].includes(group)){
-        const key={home:'housing',travel:'car',habit:'habit'}[group];p.lifeAttrs={...p.lifeAttrs,[key]:row.id};
+      if(group==='hidden'){
+        if(row.id==='__clear__'){p.hiddenTrait=null;p.unlockedHidden=true;}
+        else{p.hiddenTrait=row.id;p.unlockedHidden=true;}
+      }
+      if(['home','travel','family','habit','savings'].includes(group)){
+        const key={home:'housing',travel:'car',family:'family',habit:'habit',savings:'savings'}[group];
+        p.lifeAttrs={...p.lifeAttrs,[key]:row.id};
       }
     }
-    N().save();return {ok:true,msg:`已办理「${row.label}」，支出 ¥${row.price}。档案已同步。`};
+    N().save();return {ok:true,msg:`已办理「${row.label}」，支出 ¥${row.price.toLocaleString()}。档案已同步。`};
   }
   function finish(){
     const a=N().actor();if(!a)return fail('请先选择当前人物。');
@@ -63,21 +122,38 @@
     }
     delete p.educationProgram;N().save();return {ok:true,msg:`已结业，学历更新为「${course.to}」，无需再次付费。`};
   }
-  function open(ui,feedback=''){
+  function currentText(a,group){
+    const cfg=window.GAME_CONFIG,life=a.lifeAttrs||{};
+    if(group==='attire'){const d=cfg.APPEARANCE_TIERS[a.appTier];return a.gender==='F'?d?.labelF:d?.labelM||'未登记';}
+    if(group==='style')return (cfg.STYLE_TAGS||[]).find(t=>t.id===a.styleTag)?.name||'未登记';
+    if(group==='wealth')return (cfg.WEALTH_TIERS||{})[a.wealthTier]?.name||'未登记';
+    if(group==='home')return life.housing||'未登记';
+    if(group==='travel')return life.car||'未登记';
+    if(group==='family')return life.family||'未登记';
+    if(group==='habit')return life.habit||'未登记';
+    if(group==='savings')return life.savings||'未登记';
+    if(group==='hidden')return (cfg.HIDDEN_TRAITS||[]).find(h=>h.id===a.hiddenTrait)?.name||'无隐藏心事';
+    if(group==='temperament')return (cfg.MAIN_TRAITS||{})[a.mainTrait]?.name||'未登记';
+    return a.edu||'未登记';
+  }
+  function open(ui,feedback='',initialGroup=''){
     const a=N().actor();if(!a)return;
     const esc=ui.escapeAttr,p=N().profile(a.id);
+    const editableGroups=Object.entries(groups).filter(([id])=>id!=='education');
+    const selectedGroup=editableGroups.some(([id])=>id===initialGroup)?initialGroup:'attire';
     ui.openModal(`<section class="relationship-desk" id="n2Growth">
-      <h2 class="section-heading">华润商场 · 属性服务</h2>
-      <p class="item-desc">${N().walletLabel(a.id)} ¥${p.balance.toLocaleString()}。历史统计不能购买或改写。</p>
-      <label class="n2-label">服务类别<select id="n2GrowthType">${Object.entries(groups).filter(([id])=>id!=='education').map(([id,g])=>`<option value="${id}">${g.label}</option>`).join('')}</select></label>
+      <h2 class="section-heading">华润商场 · 外观 / 家境 / 生活 / 心事升级</h2>
+      <p class="item-desc">${N().walletLabel(a.id)} ¥${p.balance.toLocaleString()}。住房、代步、家庭氛围、生活习惯、存款底气、隐藏心事及外观家境均可在此付费修改。</p>
+      <label class="n2-label">服务类别<select id="n2GrowthType">${editableGroups.map(([id,g])=>`<option value="${id}" ${id===selectedGroup?'selected':''}>${g.label}（当前：${esc(currentText(a,id))}）</option>`).join('')}</select></label>
       <label class="n2-label">选择项目<select id="n2GrowthOption"></select></label>
       <p class="item-desc" id="n2GrowthDescription"></p><p class="item-desc" id="n2GrowthFeedback" role="status">${esc(feedback)}</p>
       <div class="county-choices"><button class="btn-primary" type="button" id="n2GrowthApply">确认付款</button>
+      <button class="btn-subtle" type="button" id="n2GrowthSalon">前往名媛管理铺（改性格）</button>
       <button class="btn-subtle" type="button" id="n2GrowthBack">返回商场</button></div></section>`);
     const el=document.getElementById('n2Growth'),type=el.querySelector('#n2GrowthType'),pick=el.querySelector('#n2GrowthOption'),btn=el.querySelector('#n2GrowthApply');
     const sync=()=>{
       const choices=options(type.value);
-      pick.replaceChildren(new Option(choices.length?'请选择':'当前没有可办项目',''),
+      pick.replaceChildren(new Option(choices.length?'请选择':'当前已达最高档或无其他可选项',''),
         ...choices.map(r=>new Option(r.label+' · ¥'+r.price.toLocaleString(),r.id)));
       btn.disabled=true;el.querySelector('#n2GrowthDescription').textContent=groups[type.value].description;
     };
@@ -86,8 +162,12 @@
       if(N().actor()?.id!==a.id)return ui.closeModal();
       const q=options(type.value).find(r=>r.id===pick.value);if(!q)return;
       if(!window.confirm(`从${N().walletLabel(a.id)}支付 ¥${q.price.toLocaleString()} 办理「${q.label}」？`))return;
-      open(ui,apply(type.value,q.id).msg);
+      const g=type.value;
+      const res=apply(g,q.id);
+      if(res.ok)ui.renderAll?.();
+      open(ui,res.msg,g);
     };
+    el.querySelector('#n2GrowthSalon').onclick=()=>window.N2Street.salon?.(ui);
     el.querySelector('#n2GrowthBack').onclick=()=>window.N2Street.shop(ui);
   }
   window.N2Growth={open,options,apply,finish};

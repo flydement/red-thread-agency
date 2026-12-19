@@ -186,8 +186,26 @@
     enter.addEventListener('click',()=>{
       const person=candidates.find(p=>p.id===S.candidate);
       if(!person)return;
-      confirmAction('确认安排出家',person,'出家会结束婚姻、交往等活跃关系，原有经历和子女档案保留；修行期间不能继续参与其他关系台账活动。确认后请到这里查看修行档案。',
-        ()=>run(()=>{const res=api.enter(eng,person.id,{confirmed:true});if(res?.ok)S.arrangeOpen=false;return res;}),()=>enter.focus({preventScroll:true}));
+      const isCurrentPersonal=window.N2?.selectedId?.()===person.id;
+      confirmAction('确认安排出家',person,isCurrentPersonal?
+        '本人出家会结束婚姻、交往等活跃关系，原有经历和子女档案保留；出家后该角色将不可再选，并自动切回红娘模式查看出家台账。':
+        '出家会结束婚姻、交往等活跃关系，原有经历和子女档案保留；修行期间不能继续参与其他关系台账活动。确认后请到这里查看修行档案。',
+        ()=>{
+          const res=api.enter(eng,person.id,{confirmed:true});
+          if(res?.ok){
+            S.arrangeOpen=false;
+            if(window.N2?.selectedId?.()===person.id){
+              const saved=getChoice(eng);
+              saved.feedback=res.msg+' 该角色已不可选，已自动切回红娘模式。';
+              window.N2.select(this,'');
+              this.manageSubTab='monastic';
+              this.setTab('manage');
+              this.toast(saved.feedback,'jade');
+              return;
+            }
+          }
+          run(()=>res);
+        },()=>enter.focus({preventScroll:true}));
     });
     desk.querySelectorAll('[data-monastic-action]').forEach(btn=>btn.addEventListener('click',()=>{
       const {monasticAction:action,monasticId:id}=btn.dataset;

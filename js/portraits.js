@@ -1523,11 +1523,12 @@
             // Low skin/hair areas still retain the source through the garment mask above.
             let clothLight=l0;
             if(separateCut){
-              const broad=.505+.073*Math.cos((x-tpl.anchors.faceCX)*.016)
-                +.045*Math.sin((y-garmentStartY)*.024+x*.019)+.018*Math.cos(x*.115+y*.018);
-              clothLight=broad*.90+l0*.10;
+              const broad=.505+.055*Math.cos((x-tpl.anchors.faceCX)*.016)
+                +.035*Math.sin((y-garmentStartY)*.024+x*.019);
+              clothLight=l0*.78+broad*.22;
             }
-            const targetL = Math.max(0.1, Math.min(separateCut?0.91:0.88, clothLight + (palette?.lShift || 0) + stitch));
+            const clampedStitch=Math.max(-.16,Math.min(.18,stitch*(separateCut?.62:1)));
+            const targetL = Math.max(0.12, Math.min(separateCut?0.89:0.88, clothLight + (palette?.lShift || 0) + clampedStitch));
             const [nr, ng, nb] = hslToRgb(thread, saturation, targetL);
             r = Math.round(r * (1 - recolorWeight) + nr * recolorWeight);
             g = Math.round(g * (1 - recolorWeight) + ng * recolorWeight);
@@ -1710,9 +1711,20 @@
     const effLookScore = (typeof char.lookScore === 'number' && !Number.isNaN(char.lookScore))
       ? char.lookScore
       : ({ 1: 42, 2: 62, 3: 78, 4: 92 }[char.appTier || 2] || 62);
-    const glamFilter = effLookScore >= 85
+    let fallbackFilter = '';
+    if (!composited) {
+      const { styling, style } = getWardrobeRendering(char, look, opts.styling);
+      const sw = COLOR_SWATCHES[styling.color] || GARMENT_SWATCHES[styling.garment !== 'original' ? styling.garment : styling.outfit] || (styling.style !== 'auto' ? style?.swatch : null);
+      if (sw) {
+        const hue = Math.round((sw[0] - 200) * 0.45);
+        const sat = (1 + (sw[1] - 0.25) * 0.6).toFixed(2);
+        const bri = (1 + (sw[2] || 0) * 0.45).toFixed(2);
+        fallbackFilter = `filter:hue-rotate(${hue}deg) saturate(${sat}) brightness(${bri});`;
+      }
+    }
+    const glamFilter = fallbackFilter || (effLookScore >= 85
       ? 'filter:contrast(1.04) saturate(1.09) brightness(1.03);box-shadow:inset 0 0 0 2px rgba(242,201,125,0.55);'
-      : (effLookScore >= 70 ? 'filter:contrast(1.02) saturate(1.05);' : '');
+      : (effLookScore >= 70 ? 'filter:contrast(1.02) saturate(1.05);' : ''));
     const fitStyle = (isAvatar
       ? 'width:100%;height:100%;object-fit:cover;object-position:center 14%;display:block;'
       : 'width:100%;height:100%;object-fit:contain;object-position:center top;display:block;') + glamFilter;
@@ -1801,11 +1813,19 @@
     if (!charId) {
       compositeCache.clear();
       avatarImages.clear();
+      pendingPortraits.clear();
       return;
     }
     const prefix = String(charId) + '|';
     Array.from(compositeCache.keys()).forEach((k) => {
-      if (k.startsWith(prefix)) compositeCache.delete(k);
+      if (k.startsWith(prefix)) {
+        const oldUrl = compositeCache.get(k);
+        if (oldUrl) avatarImages.delete(oldUrl);
+        compositeCache.delete(k);
+      }
+    });
+    Array.from(pendingPortraits.entries()).forEach(([reqId, req]) => {
+      if (req?.char?.id === charId) pendingPortraits.delete(reqId);
     });
   }
 

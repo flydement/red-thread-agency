@@ -45,6 +45,16 @@
     const preference=e.romanticPreferenceReason(actor,person);
     if(preference)return bad(preference);
     if(kind==='dating')return friend?e.promoteFriendToDating(friend.id,{personalActorId:actor.id}):bad('请先建立友谊。');
+    if(kind==='friend_wedding'){
+      if(!friend)return bad('请先建立友谊。');
+      if((friend.familiarity||0)<72)return bad('朋友熟悉度需达到 72 才能直接结婚。');
+      if(e.isWeddingConflict?.(actor,person))return bad('两位当前存在婚礼冲突，没有办理婚姻登记。');
+      const result=e.promoteFriendToMarriage(friend.id);
+      if(!result.ok)return result;
+      const received=n2().credit(reward);
+      n2().save();
+      return {...result,msg:'我们直接领证啦！'+(received?`${n2().walletLabel(actor.id)}收到婚礼礼金 +¥${reward.toLocaleString('zh-CN')}。`:'钱包已到上限，未入账。')};
+    }
     if(!dating)return bad('此操作需要当前的正式交往记录。');
     if(kind==='date'){
       const spot=window.GAME_CONFIG.DATE_SPOTS.find(p=>p.id===spotId);
@@ -201,17 +211,96 @@
     if(rng()>=.25+appeal*.006)return bad('家庭暂未接受申请。没有新增关系或扣费。');
     return window.HouseholdRelations.inviteSecret(e,mid,lead,actor.id,'match',rng,{includeSameSex:true});
   }
+  function syncPrivateAffinity(e,actorId,peerId){
+    const rap=Number(n2().rapport(peerId))||0;
+    if(rap<=0)return;
+    const list=e.state.privateCompanionSocial ||= [];
+    const pair=[actorId,peerId].sort();
+    let row=list.find(r=>Array.isArray(r?.ids)&&r.ids.length===2&&r.ids.includes(actorId)&&r.ids.includes(peerId));
+    if(!row){row={ids:pair,affinity:0,count:0,chatCount:0,giftCount:0};list.push(row);}
+    if((Number(row.affinity)||0)<rap)row.affinity=Math.min(100,rap);
+  }
+  function proactiveAdult(id,action,{confirmed=false}={}){ 
+    const x=resolve(id);
+    if(!x)return bad('未找到可互动的成年人物。');
+    const {e,actor,person,family,own}=x;
+    if(!window.HouseholdRelations?.adults?.(e))return bad('请先开启成人关系与家庭剧情。');
+    const ownMarriage=marriages(e).find(m=>contains(m,actor.id))||null;
+    if(action==='pc_social'){
+      syncPrivateAffinity(e,actor.id,person.id);
+      const out=window.PrivateCompanion.social(e,actor.id,person.id,'topic','daily');
+      if(out.ok)n2().save();
+      return out;
+    }
+    if(action==='pc_start'){
+      if(!confirmed)return bad('请先勾选双方自愿确认框。');
+      syncPrivateAffinity(e,actor.id,person.id);
+      const out=window.PrivateCompanion.start(e,actor.id,person.id,{confirmed:true,source:'panel'});
+      if(out.ok)n2().save();
+      return out;
+    }
+    if(action==='pc_letter'){
+      if(!confirmed)return bad('请先勾选双方自愿确认框。');
+      syncPrivateAffinity(e,actor.id,person.id);
+      const out=window.PrivateCompanionLetters.offer(e,actor.id,person.id);
+      if(out.ok)n2().save();
+      return out;
+    }
+    if(action==='third_join_them'){
+      if(!confirmed)return bad('请先勾选双方自愿确认框。');
+      if(!family||own)return bad('对方目前没有可申请加入的已婚家庭。');
+      const lead=family.male.id===person.id?'male':'female';
+      return household(family.id,'apply',{lead,consentIds:[family.male.id,family.female.id,actor.id]});
+    }
+    if(action==='third_invite_mine'){
+      if(!confirmed)return bad('请先勾选双方自愿确认框。');
+      if(!ownMarriage||contains(ownMarriage,person.id))return bad('需要本人已婚，且对方不在本人家庭中。');
+      const lead=ownMarriage.male.id===actor.id?'male':'female';
+      const out=window.HouseholdRelations.inviteSecret(e,ownMarriage.id,lead,person.id,'match',Math.random,{includeSameSex:true});
+      if(out?.ok)n2().save();
+      return out;
+    }
+    if(action==='neighbor_chat'){
+      if(!ownMarriage||!family||ownMarriage.id===family.id)return bad('需要本人与对方分别处于不同已婚家庭，才能建立友邻往来。');
+      const out=window.NeighborAffairs.interact(e,actor.id,person.id,'chat');
+      if(out.ok){
+        const entry=(e.state.neighborAffairs||[]).find(r=>r.id===out.id);
+        const rap=Number(n2().rapport(person.id))||0;
+        if(entry&&entry.status==='neighbor'&&rap>entry.affection)entry.affection=Math.min(100,rap);
+        n2().save();
+      }
+      return out;
+    }
+    if(action==='neighbor_start'){
+      if(!confirmed)return bad('请先勾选双方自愿确认框。');
+      const entry=(e.state.neighborAffairs||[]).find(r=>Array.isArray(r?.participantIds)&&r.participantIds.includes(actor.id)&&r.participantIds.includes(person.id)&&!r.monasticClosed);
+      if(!entry)return bad('请先点击「要求加入友邻」建立友邻联络。');
+      const out=window.NeighborAffairs.start(e,entry.id);
+      if(out.ok)n2().save();
+      return out;
+    }
+    return bad('无效的邀约操作。');
+  }
   function open(ui,person,result={}){
     const x=resolve(person?.id);
     if(!x){ui.toast?.('仅可互动当前有效的成年人物。','warn');return;}
-    const {actor,friend,dating,family,own}=x, p=x.person;
+    const {e,actor,friend,dating,family,own}=x, p=x.person;
     const wallet=n2().walletLabel(actor.id),actions=[];
     const privateRecord=journal(actor.id,p.id),shared=Boolean(friend||dating||own),known=Boolean(meets(x));
     if(known){
-      if(dating)actions.push(['date','一起去约会'],['wedding','自愿结婚']);
-      else if(friend)actions.push(['dating','提出正式交往']);
-      else if(!busy(x.e,p.id)&&!busy(x.e,actor.id))actions.push(['friend','结为朋友']);
+      if(dating)actions.push(['date','一起去约会'],['wedding','要求结婚领证']);
+      else if(friend)actions.push(['dating','要求正式交往'],['friend_wedding','直接要求结婚']);
+      else if(!busy(e,p.id)&&!busy(e,actor.id))actions.push(['friend','要求成为朋友']);
     }
+    const adultOn=window.HouseholdRelations?.adults?.(e)===true;
+    const ownMarriage=marriages(e).find(m=>contains(m,actor.id))||null;
+    const canNeighbor=Boolean(ownMarriage&&family&&ownMarriage.id!==family.id);
+    const neighborEntry=canNeighbor?(e.state.neighborAffairs||[]).find(r=>Array.isArray(r?.participantIds)&&r.participantIds.includes(actor.id)&&r.participantIds.includes(p.id)&&!r.monasticClosed):null;
+    const pcThread=adultOn?(e.state.privateCompanionThreads||[]).find(t=>Array.isArray(t?.participantIds)&&t.participantIds.includes(actor.id)&&t.participantIds.includes(p.id)&&!t.monasticClosed):null;
+    const pcSocial=adultOn&&!own&&!dating&&window.PrivateCompanion?.socialView?window.PrivateCompanion.socialView(e,actor.id,p.id):null;
+    const pcDisplayAffinity=Math.max(Number(pcSocial?.affinity)||0,Number(n2().rapport(p.id))||0);
+    const canJoinThemThird=Boolean(family&&!own);
+    const canInviteMyThird=Boolean(ownMarriage&&!own&&!contains(ownMarriage,p.id));
     const talk=window.N2Talk,turn=talk.last(p.id);
     const ready=[actor,p].every(q=>q.n2TalkPreference!==false);
     const status=dating?'交往中 · 感情 '+dating.affection:friend?'朋友 · 熟悉 '+friend.familiarity:own?'伴侣 · 满意度 '+family.satisfaction:known?'已认识':'初次见面';
@@ -223,13 +312,14 @@
       <p class="n2-feedback" id="n2RelativeFeedback" role="status">${esc(result.msg)}</p>
       ${ready?talk.topicButtons(p.id):''}
       <div class="county-choices n2-related-links">
-        <button type="button" class="btn-subtle" id="n2OpenConversation">了解资料与坦白</button>
+        <button type="button" class="btn-subtle" id="n2OpenPeerProfile">查看对方资料</button>
+        <button type="button" class="btn-primary" id="n2OpenConversation">打探隐私 / 付费强制坦白</button>
         ${known&&ready?'<button type="button" class="btn-jade" id="n2PeerInvite">约 TA 出门</button>':''}
         ${family?`<button type="button" id="n2RelativeFamily" class="btn-subtle">${own?'回家看看':'拜访家庭'}</button>`:''}
       </div>
       ${window.RelationshipBackground?.bonus(actor,p)>0?'<p class="item-desc">符合你的背景偏好，聊天可多得熟悉度。</p>':''}
-      ${actions.length?`<details class="n2-words" id="n2Steps"><summary>${dating?'约会与结婚':friend?'从朋友到交往':'结为朋友'}</summary>
-        <p class="item-desc">${dating?'感情度达到 72，或约会至少两次且感情度达到 65，可自愿结婚。':friend?'朋友熟悉度达到 50 后可提出交往。':'熟悉度达到 25 后，可提出结为朋友。'}</p>
+      ${actions.length?`<details class="n2-words" id="n2Steps" open><summary>${dating?'主动推进：约会与结婚':friend?'主动推进：交往或结婚':'主动推进：成为朋友'}</summary>
+        <p class="item-desc">${dating?'感情度达到 72，或约会至少两次且感情度达到 65，可要求结婚领证。':friend?'通过聊天深入：熟悉度 ≥ 50 可要求交往，熟悉度 ≥ 72 可直接要求结婚。':'通过聊天深入：熟悉度达到 25 后，即可主动要求成为朋友。'}</p>
         ${dating?`<label class="n2-label">约会地点 · ${wallet} ¥${n2().balance().toLocaleString()}<select id="n2DateSpot">
           ${window.GAME_CONFIG.DATE_SPOTS.map(spot=>`<option value="${spot.id}">${esc(spot.name)} · ${spot.cost?'¥'+spot.cost:'免费'}</option>`).join('')}
         </select></label><div id="n2DatePreview" aria-live="polite"></div>`:''}
@@ -237,15 +327,37 @@
         <label><input type="checkbox" id="n2RelativeTarget"> ${esc(p.name)} 本人同意本次邀请</label>
         <div class="county-choices">${actions.map(([key,label])=>`<button type="button" class="btn-subtle" data-n2-relative="${key}">${label}</button>`).join('')}</div>
       </details>`:''}
-      ${known?`<details class="county-plan" id="n2PersonalRelationTools"><summary>本人的礼物、谈心和私记</summary>
+      ${!own?`<details class="n2-words" id="n2AdultRequests" ${canNeighbor?'open':''}><summary>${ownMarriage?'主动邀约：加入友邻 / 私密伴侣 / 第三者':'主动邀约：私密伴侣 / 加入第三者'}</summary>
+        ${!adultOn?'<p class="item-desc">尚未开启成人关系与家庭剧情。</p><button type="button" class="btn-primary" id="n2EnableAdultInline">一键开启成人关系与家庭剧情</button>':`
+        <p class="item-desc">${canNeighbor?'双方均已结婚且分属不同家庭，可优先要求加入友邻往来。':'可在聊天深入后主动要求添加私密伴侣或加入第三者关系。'}</p>
+        <label><input type="checkbox" id="n2AdultConsent"> 确认双方自愿发起本次关系邀约</label>
+        ${canNeighbor?`<div class="county-plan"><strong>婚后友邻往来${neighborEntry?' · 当前好感 '+neighborEntry.affection+'/100（'+({neighbor:'友邻阶段',secret:'秘密友邻',exposed:'已公开'}[neighborEntry.status]||'已建立')+'）':''}</strong>
+          <div class="county-choices">
+            ${!neighborEntry||neighborEntry.status==='neighbor'?`<button type="button" class="btn-primary" data-n2-adult-act="neighbor_chat">${neighborEntry?'继续友邻聊天 (+好感)':'要求加入友邻'}</button>`:''}
+            ${neighborEntry?.status==='neighbor'?`<button type="button" class="btn-jade" data-n2-adult-act="neighbor_start">要求发展秘密友邻${neighborEntry.affection<70?'（需好感70）':''}</button>`:''}
+            <button type="button" class="btn-subtle" data-n2-adult-jump="neighbors">打开友邻台账</button>
+          </div></div>`:''}
+        ${!dating?`<div class="county-plan"><strong>私密伴侣${pcThread?' · 已建立':' · 好感 '+pcDisplayAffinity+'/60'}</strong>
+          <div class="county-choices">
+            ${pcThread?'<button type="button" class="btn-primary" data-n2-adult-jump="private-companion">打开私密伴侣台账</button>':`
+              <button type="button" class="btn-subtle" data-n2-adult-act="pc_social">普通聊天提升好感</button>
+              <button type="button" class="btn-primary" data-n2-adult-act="pc_start">要求添加私密伴侣</button>
+              <button type="button" class="btn-subtle" data-n2-adult-act="pc_letter">寄送私密伴侣邀请</button>`}
+          </div></div>`:''}
+        ${canJoinThemThird||canInviteMyThird?`<div class="county-plan"><strong>第三者关系邀约</strong>
+          <div class="county-choices">
+            ${canJoinThemThird?'<button type="button" class="btn-subtle" data-n2-adult-act="third_join_them">要求加入对方家庭（第三者）</button>':''}
+            ${canInviteMyThird?'<button type="button" class="btn-subtle" data-n2-adult-act="third_invite_mine">要求对方加入我家（第三者）</button>':''}
+            <button type="button" class="btn-subtle" data-n2-adult-jump="outside">打开第三者台账</button>
+          </div></div>`:''}`}
+      </details>`:''}
+      ${known&&(shared||privateRecord.history?.length)?`<details class="county-plan" id="n2PersonalRelationTools"><summary>本人的礼物与谈心</summary>
       ${shared?`<label><input id="n2ToolsMe" type="checkbox"> ${esc(actor.name)} 本人同意本次操作</label>
       <label><input id="n2ToolsThem" type="checkbox"> ${esc(p.name)} 本人同意本次操作</label>
       <label>选择礼物 <select id="n2PersonalGift">${Object.entries(personalGifts).map(([key,g])=>`<option value="${key}">${g.name} · ¥${g.cost}</option>`).join('')}</select></label>
       <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tool="gift">送礼（${wallet}）</button>
       <button type="button" class="btn-subtle" data-n2-tool="repair">修复谈心（免费）</button>
       ${friend||dating?`<button type="button" class="btn-danger-subtle" data-n2-tool="end">${dating?'双方结束交往':'双方结束友谊'}</button>`:''}</div>`:''}
-      <label>本人私记（最多 ${noteLimit} 字） <textarea id="n2PersonalNote" maxlength="${noteLimit}">${esc(privateRecord.note||'')}</textarea></label>
-      <button type="button" class="btn-subtle" data-n2-tool="note">保存私记</button>
       <h3>本人的来往记录</h3>${privateRecord.history?.length?`<ol>${privateRecord.history.map(r=>`<li>第 ${r.day} 天 · ${esc(r.label)}</li>`).join('')}</ol>`:'<p>暂无个人记录。</p>'}
       </details>`:''}
       ${talk.history(ui,p.id)}</div></section>`,'n2-dialogue-sheet');
@@ -264,6 +376,7 @@
       };
       place.onchange=show;
       root.querySelector('#n2Steps').ontoggle=ev=>{if(ev.currentTarget.open)show();};
+      show();
     }
     root.querySelectorAll('#n2Steps [data-n2-relative]').forEach(btn=>btn.onclick=()=>{
       if(!active())return;
@@ -278,6 +391,24 @@
       else for(const input of root.querySelectorAll('#n2Steps input'))input.checked=false;
       const feedback=document.getElementById('n2RelativeFeedback');if(feedback)feedback.textContent=out.msg;
     });
+    root.querySelector('#n2EnableAdultInline')?.addEventListener('click',()=>{
+      if(!active())return;
+      window.CountyChronicle?.setAdults(e,true);ui.renderAll?.();open(ui,p,{msg:'已开启成人关系与家庭剧情。'});
+      const d=document.getElementById('n2AdultRequests');if(d)d.open=true;
+    });
+    root.querySelectorAll('[data-n2-adult-act]').forEach(btn=>btn.onclick=()=>{
+      if(!active())return;
+      const out=proactiveAdult(p.id,btn.dataset.n2AdultAct,{confirmed:Boolean(root.querySelector('#n2AdultConsent')?.checked)});
+      ui.toast?.(out.msg,out.ok?'jade':'warn');
+      if(out.ok){ui.renderAll?.();open(ui,p,out);const d=document.getElementById('n2AdultRequests');if(d)d.open=true;}
+      else{
+        const feedback=document.getElementById('n2RelativeFeedback');if(feedback)feedback.textContent=out.msg;
+      }
+    });
+    root.querySelectorAll('[data-n2-adult-jump]').forEach(btn=>btn.onclick=()=>{
+      if(!active())return;
+      ui.closeModal();ui.manageSubTab=btn.dataset.n2AdultJump;ui.setTab('manage');
+    });
     root.querySelectorAll('[data-n2-tool]').forEach(btn=>btn.onclick=()=>{
       if(!active())return;
       const out=personal(p.id,btn.dataset.n2Tool,{key:root.querySelector('#n2PersonalGift')?.value,
@@ -287,6 +418,7 @@
       else if(out&&btn.dataset.n2Tool!=='note')for(const input of root.querySelectorAll('#n2ToolsMe,#n2ToolsThem'))input.checked=false;
       const feedback=document.getElementById('n2RelativeFeedback');if(feedback)feedback.textContent=out?.msg||'操作未完成。';
     });
+    root.querySelector('#n2OpenPeerProfile')?.addEventListener('click',()=>active()&&n2().openPeerProfile?.(ui,p));
     root.querySelector('#n2OpenConversation').onclick=()=>active()&&window.N2Conversation.open(ui,p);
     root.querySelector('#n2PeerInvite')?.addEventListener('click',()=>active()&&window.N2Life.open(ui,'invite','',p.id));
     const fam=root.querySelector('#n2RelativeFamily');if(fam)fam.onclick=()=>active()&&window.N2Relations.family(ui,family);
@@ -353,5 +485,72 @@
     pane.querySelector('#n2FamilyLead')?.addEventListener('change',()=>pane.querySelectorAll('input').forEach(el=>el.checked=false));
     pane.querySelector('#n2FamilyClose').onclick=()=>ui.closeModal();
   }
-  window.N2Relations={open,family,relationship,household,personal};
+  function datingVisit(ui,d,feedback=''){
+    const e=engine(),actor=n2().actor();
+    d=(e.state.dating||[]).find(p=>p.id===d?.id);
+    if(!d||!actor||![d.male,d.female].every(adult))return ui.toast('这对交往中的街坊现在不便接待。','warn');
+    const own=contains(d,actor.id),couple=[d.male,d.female];
+    const p=n2().profile(actor.id);
+    const key='dating:'+d.id;
+    const book=p.visits?.[key]||{};
+    const visited=book.day===e.state.day;
+    const familiar=own||couple.some(q=>n2().known(q.id));
+    const log=(own?d:book).n2DatingDays||[];
+    const done=pastimes[log.find(row=>row.day===e.state.day)?.activity];
+    const title=own?'我们的二人时光':d.male.name+'与'+d.female.name+'（交往中）';
+    const status=`交往中 · 感情 ${Number(d.affection||0)}/100 · 契合 ${Number(d.compatibility||0)}/100`;
+    const say=done?done.say:own?'难得聚在一起，今天想一起做点什么？':visited?'快请坐！正好刚泡好茶，一块儿聊会儿。':
+      familiar?'真巧呀，要不要一起坐下来聊两句？':'你好呀，我们正在这儿逛逛，有空打个招呼吧。';
+    ui.openModal(`<section id="n2DatingVisitPanel">
+      <div id="n2DatingVisitPhoto"></div><div class="n2-dialogue-controls">
+      <p class="n2-speech">${esc(say)}</p>
+      <p class="n2-feedback" id="n2DatingVisitFeedback" role="status">${esc(feedback)}</p>
+      <div class="county-choices">
+        ${!own&&familiar&&!visited?'<button type="button" id="n2DatingDoVisit" class="btn-primary">上门拜访</button>':''}
+        ${couple.filter(q=>q.id!==actor.id).map(q=>`<button type="button" class="btn-jade" data-n2-dating-talk="${esc(q.id)}">和${esc(q.name)}聊聊</button>`).join('')}
+        ${couple.filter(q=>q.id!==actor.id).map(q=>`<button type="button" class="btn-subtle" data-n2-dating-profile="${esc(q.id)}">查看${esc(q.name)}资料</button>`).join('')}
+      </div>
+      ${own||visited?`<div class="n2-replies"><h3>${done?'今天一起做的事':'今天一起做些什么？'}</h3>
+        ${done?`<strong>${done.name} · 明天再来</strong>`:Object.entries(pastimes).map(([id,x])=>`<button class="n2-choice" type="button" data-n2-dating-together="${id}">${x.name}</button>`).join('')}
+      </div>`:''}
+      ${log.length?`<details class="n2-words"><summary>${own?'交往回忆录':'我的拜访日记'} · ${log.length} 段回忆</summary>
+        <ol>${log.map(row=>`<li><small>第 ${Number(row.day)} 天 · ${esc(pastimes[row.activity]?.name)}</small><br>${esc(pastimes[row.activity]?.say)}</li>`).join('')}</ol>
+      </details>`:''}
+      <button id="n2DatingVisitClose" type="button" class="btn-subtle">离开</button></div></section>`,'n2-dialogue-sheet');
+    const pane=document.getElementById('n2DatingVisitPanel');
+    const active=()=>pane.isConnected&&actor.id===n2().actor()?.id;
+    window.N2Talk.postcard(ui,pane.querySelector('#n2DatingVisitPhoto'),{scene:done?.scene||'park',people:couple,title,note:status,mood:own?'heart':'calm'});
+    document.getElementById('modalSheet').scrollTop=0;
+    pane.querySelector('#n2DatingDoVisit')?.addEventListener('click',()=>{
+      if(!active())return;
+      if([d.male,d.female].some(q=>q.n2VisitPreference===false))return datingVisit(ui,d,'这对情侣现在不便接待。');
+      couple.filter(q=>q.id!==actor.id).forEach(q=>n2().recognize(q));
+      p.visits ||= {};p.visits[key]={...(p.visits[key]||{}),day:e.state.day};
+      n2().personalProgress?.('visit');n2().save();ui.renderAll();
+      datingVisit(ui,d,'拜访完成，已认识这对交往中的两位成员。');
+    });
+    pane.querySelectorAll('[data-n2-dating-together]').forEach(b=>b.onclick=()=>{
+      if(!active())return;
+      const actId=b.dataset.n2DatingTogether;
+      if(!Object.hasOwn(pastimes,actId))return;
+      p.visits ||= {};p.visits[key] ||= {};
+      const targetBook=own?d:p.visits[key];
+      const list=Array.isArray(targetBook.n2DatingDays)?targetBook.n2DatingDays:[];
+      if(list.some(entry=>entry.day===e.state.day))return datingVisit(ui,d,'今天已经一起度过一段时光，明天再来吧。');
+      const peers=couple.filter(q=>q.id!==actor.id);
+      let message=peers.map(q=>q.name+' 熟悉度 +'+n2().gainRapport(q.id,4)).join(' · ');
+      if(own){
+        const before=Number.isFinite(d.affection)?d.affection:50;
+        d.affection=Math.min(100,before+3);
+        message+=' · 感情度 +'+(d.affection-before);
+      }
+      targetBook.n2DatingDays=[{day:e.state.day,activity:actId},...list].slice(0,12);
+      n2().personalProgress?.('visit');n2().save();ui.renderAll();
+      datingVisit(ui,d,message);
+    });
+    pane.querySelectorAll('[data-n2-dating-talk]').forEach(b=>b.onclick=()=>active()&&open(ui,n2().lookup(b.dataset.n2DatingTalk)));
+    pane.querySelectorAll('[data-n2-dating-profile]').forEach(b=>b.onclick=()=>active()&&n2().openPeerProfile?.(ui,n2().lookup(b.dataset.n2DatingProfile)));
+    pane.querySelector('#n2DatingVisitClose').onclick=()=>ui.closeModal();
+  }
+  window.N2Relations={open,family,datingVisit,relationship,household,personal};
 })();

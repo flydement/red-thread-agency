@@ -4695,8 +4695,12 @@
       if (!target || !target.char) return {ok:false, msg:'请先为这位嘉宾建档。'};
       const next = window.PortraitEngine.normalizeStyling(target.char, styling);
       const s = this.state;
-      const all = [...(s.members || []), ...(s.walkIns || []), ...Object.values(s.sceneCandidates || {}).flat()];
-      if(personal)all.push(...(window.FamilyLife.roster(this).get(charId)||[]));
+      const all = [
+        ...(s.members || []),
+        ...(s.walkIns || []),
+        ...Object.values(s.sceneCandidates || {}).flat(),
+        ...(window.FamilyLife?.roster?.(this)?.get?.(charId) || [])
+      ];
       for (const item of [...(s.friends || []), ...(s.dating || []), ...(s.marriages || [])]) {
         if (item) all.push(item.male, item.female);
       }

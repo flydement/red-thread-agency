@@ -202,7 +202,7 @@
     if (!active(eng)) return fail('请先开启成人关系与家庭剧情。');
     const venue=window.AnonymousVenues.get(venueId);
     if(!venue)return fail('请选择可用的场地。');
-    if (!['safe','risk','guaranteed'].includes(mode)) return fail('请选择有效的安排。');
+    if (!['safe','paid_safe','risk','guaranteed'].includes(mode)) return fail('请选择有效的安排。');
     if (!Array.isArray(ids) || ids.length < minimum || ids.length > maximum || new Set(ids).size !== ids.length)
       return fail('请选择 2–5 位不同的成年角色。');
     const options = new Map(candidates(eng).map(p => [p.id,p]));
@@ -215,14 +215,14 @@
         return fail('有直系亲属或同父母的兄弟姐妹，无法登记。');
     if (confirmedWilling !== true) return fail('仅在每位成年人明确自愿后才能登记。');
 
-    const risky = mode === 'risk', guaranteed = mode === 'guaranteed';
+    const risky = mode === 'risk', paidSafe = mode === 'paid_safe', guaranteed = mode === 'guaranteed';
     const mothers = risky||guaranteed ? possibleMothers(eng,group) : [];
     const accepted=mothers.filter(p=>consented(eng,p));
     const selected=guaranteed&&Array.isArray(motherIds)&&new Set(motherIds).size===motherIds.length?
       accepted.filter(p=>motherIds.includes(p.id)):[];
     if(guaranteed&&(!selected.length||selected.length!==motherIds.length))
       return fail('请选择本次符合条件且本人明确同意的参与者；有退选、拒绝或未答复时不会扣款。');
-    const price = guaranteed ? guaranteedFee*selected.length : risky ? fee : 0;
+    const price = guaranteed ? guaranteedFee*selected.length : (risky||paidSafe) ? fee : 0;
     const payment=price?preparePersonalPayment(eng,group[0],group,price,guaranteed?selected:group):null;
     if(payment&&!payment.ok)return payment;
     if (price && !payment.personal && (!Number.isFinite(eng.state.money) || eng.state.money < price))
@@ -234,7 +234,7 @@
     for (const p of group) nextCounts[p.id] = Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id) + 1);
     eng.state.anonymousCounts = nextCounts;
     if(price&&!payment.personal){eng.state.money-=price;if(identity()&&window.N2.sharedWallet)eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+price;}
-    if (price) {
+    if (risky || guaranteed) {
       const dueDay = eng.state.day + duration;
       const starts = guaranteed ? selected : accepted.filter(() => Math.random()*100 < riskPercent(group.length));
       if (starts.length) eng.state.anonymousPregnancies = [...pregnancies(eng),...starts.map(p=>({motherId:p.id,dueDay}))];
@@ -243,6 +243,7 @@
     eng.saveGame();
     const paid=payment?.personal?payment.summary:'已支付 '+money(price)+' 游戏经费';
     return {ok:true,venue:venueId,reactions:feedback(group.length),msg:guaranteed?paid+'，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
+      paidSafe?'已安全付费登记 · '+paid+'，不会新增怀孕。':
       risky?'已登记 · '+paid+'。'+(accepted.length?'若有后续，仅在当事人个人页显示。':'当前组合不会产生孕期。'):
         '已安全登记，不会新增怀孕。'};
   }
@@ -493,6 +494,7 @@
       ${actor?`<p class="item-desc" id="anonymousPersonalWallet">当前身份：${escape(actor.name)} · ${window.N2.walletLabel(actor.id)} <span id="anonymousPersonalBalance">${money(window.N2.profile(actor.id).balance)}</span>。${window.N2.sharedWallet?'付费从共用钱包结算，只扣一次。':actor.gender==='F'?'付费交流须有余额充足的成年男参与者支付。':'付费从本人钱包扣除，符合条件的女参与者在完成后到账。'}</p>`:''}
       <label style="display:flex;align-items:flex-start;gap:.4em"><input type="checkbox" id="anonymousWilling">确认每位成年角色都明确自愿，没有任何人受到压力。</label>
       <div class="county-choices"><button type="button" class="btn-subtle" data-anonymous-mode="safe" disabled>安全交流 · 免费</button>
+      <button type="button" class="btn-subtle" data-anonymous-mode="paid_safe" disabled>付费安全交流 · ${money(fee)}</button>
       <button type="button" class="btn-subtle" data-anonymous-mode="risk" disabled>付费冒险交流 · ${money(fee)}</button></div>
       <p class="item-desc" id="anonymousOdds" aria-live="polite">冒险交流：2 人 25%、3 人 35%、4 人 45%、5 人 55%。</p>
       <ul id="anonymousReplies" class="item-desc" aria-label="各人怀孕意愿"></ul>

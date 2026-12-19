@@ -205,7 +205,6 @@
       document.getElementById('openDebugBtn').addEventListener('click', () => {
         closeMore();
         window.AudioSys.play('click');
-        if(window.N2?.selectedId())return window.N2.utility(this,'profile');
         this.openSandboxModal();
       });
 
@@ -4238,19 +4237,32 @@
             </div>`;
     },
 
-    bindWardrobe(ch,modalTargetOpts,isMarried) {
+    bindWardrobe(ch,modalTargetOpts,isMarried,opts={}) {
       const portrait=window.PortraitEngine;
       const closet = document.getElementById('portraitCloset');
       if (closet) {
         const selects = [...closet.querySelectorAll('[data-portrait-style]')];
         const status = closet.querySelector('#portraitClosetStatus');
-        const preview = document.querySelector('#modalSheet .profile-modal-portrait');
+        const preview = closet.closest('#modalSheet')?.querySelector('.profile-modal-portrait')
+          || document.querySelector('#modalSheet .profile-modal-portrait');
+        const fee = Math.max(0, Number(opts.fee) || 0);
+        const saveBtn = closet.querySelector('#btnSavePortraitStyle');
+        const resetBtn = closet.querySelector('#btnResetPortraitStyle');
+        if (saveBtn && fee > 0) saveBtn.textContent = `付费保存装扮 · ¥${fee}`;
         const read = () => Object.fromEntries(selects.map(el => [el.dataset.portraitStyle, el.value]));
         const repaint = styling => {
+          if (!preview) return;
+          portrait.clearCacheForCharacter(ch.id);
           preview.innerHTML = portrait.renderPortraitSVG(ch, { mood: 'calm', ignoreDivorce: isMarried, styling });
         };
-        const apply = styling => {
+        const apply = (styling, isReset = false) => {
           if(!closet.isConnected)return;
+          if (fee > 0 && !isReset) {
+            if (!window.N2?.pay?.(fee, ch.id)) {
+              status.textContent = `余额不足 ¥${fee}，未保存。`;
+              return;
+            }
+          }
           const result = window.GameEngine.setPortraitStyling(ch.id, styling, modalTargetOpts);
           if (!result.ok) { status.textContent = result.msg; return; }
           ch.portraitStyling = { ...result.styling };
@@ -4259,18 +4271,20 @@
           const encounter = this.activeEncounter;
           if (encounter?.char?.id === ch.id) {
             encounter.char.portraitStyling = { ...result.styling };
-            document.getElementById('encounterPortrait').innerHTML = portrait.renderPortraitSVG(encounter.char);
+            const encEl = document.getElementById('encounterPortrait');
+            if (encEl) encEl.innerHTML = portrait.renderPortraitSVG(encounter.char);
           }
           this.world?.rebuildEntities();
           this.renderAll();
-          status.textContent = '已保存';
+          status.textContent = fee > 0 && !isReset ? `已支付 ¥${fee} 并保存装扮` : '已保存';
+          opts.onSaved?.(result.styling);
         };
         for (const el of selects) el.addEventListener('change', () => {
           repaint(read());
-          status.textContent = '预览中，尚未保存';
+          status.textContent = fee > 0 ? `预览中（保存需 ¥${fee}）` : '预览中，尚未保存';
         });
-        closet.querySelector('#btnSavePortraitStyle').addEventListener('click', () => apply(read()));
-        closet.querySelector('#btnResetPortraitStyle').addEventListener('click', () => apply({}));
+        saveBtn?.addEventListener('click', () => apply(read(), false));
+        resetBtn?.addEventListener('click', () => apply({}, true));
       }
     },
 
@@ -6151,11 +6165,13 @@
     openSandboxModal({storyFocus=false}={}) {
       const engine=window.GameEngine;
       if(!engine.isSandbox()){
-        const result=engine.enterSandbox(engine.sandboxSaveInfo().exists?'resume':'fresh');
+        const startKind=engine.sandboxSaveInfo().exists?'resume':(window.N2?.selectedId()?'copy':'fresh');
+        const result=engine.enterSandbox(startKind);
         this.handleSlotSwitch(result);
         if(!result.ok)return;
       }
       const county=window.CountyChronicle;
+      const n2Actor=window.N2?.actor?.()||null;
       const countyState=county.data(engine.state);
       const households=window.HouseholdRelations.fixtures(engine);
       const hs=this.sandboxHouseholdDraft ||= {id:'',lead:'male',gender:'F',mode:'all'};
@@ -6180,6 +6196,19 @@
           <button type="button" class="btn-subtle" id="sbTransferTestSave">导出／导入测试档</button>
           <button type="button" class="btn-subtle" id="rtaPracticeAll">满配经营</button>
         </div>
+        ${n2Actor?`<details class="sb-section" id="n2SandboxSection" open>
+          <summary>🧪 个人模式沙盒工具（当前身份：${this.escapeAttr(n2Actor.name)}）</summary>
+          <p class="item-desc">当前个人钱包 ¥${window.N2.profile(n2Actor.id).personalBalance.toLocaleString()} · 魅力 ${window.N2.profile(n2Actor.id).charm} · 性感 ${window.N2.profile(n2Actor.id).appeal} · 社交 ${window.N2.profile(n2Actor.id).socialSkill} · 生活 ${window.N2.profile(n2Actor.id).lifeSkill} · ${window.N2.protected(n2Actor.id)?'生育保护生效中':'无生育保护'}</p>
+          <div class="sb-grid">
+            <button type="button" class="btn-subtle" id="n2SbAdd10k">个人钱包 +¥10,000</button>
+            <button type="button" class="btn-subtle" id="n2SbAdd100k">个人钱包 +¥100,000</button>
+            <button type="button" class="btn-subtle" id="n2SbMaxStats">本人五维拉满 (100)</button>
+            <button type="button" class="btn-subtle" id="n2SbMaxRapport">全员熟悉度拉满 (100)</button>
+            <button type="button" class="btn-subtle" id="n2SbToggleProtect">${window.N2.protected(n2Actor.id)?'解除生育保护':'开启生育保护 (1年)'}</button>
+            <button type="button" class="btn-subtle" id="n2SbSettlePreg">立即结算本人孕期</button>
+            <button type="button" class="btn-subtle" id="n2SbSwitchActor">切换人物 / 回红娘</button>
+          </div>
+        </details>`:''}
         <details class="sb-section" id="practiceStorySection" open>
           <summary>🎬 指定事件与成年关系剧本</summary>
           <label class="county-opt"><input type="checkbox" id="rtaPracticeAdult" ${countyState.adults?'checked':''}>开启成人关系与家庭剧情</label>
@@ -6471,6 +6500,67 @@
         Object.keys(s.reputation).forEach(k=>{s.reputation[k]=100;});
         eng.saveGame();runAndRefresh({ok:true,msg:'资金、店面、等级、技能和口碑已拉满。'});
       });
+      if(n2Actor){
+        const n2Refresh=(msg)=>{window.N2.save();this.renderAll();this.toast(msg,'jade');this.openSandboxModal();};
+        document.getElementById('n2SbAdd10k')?.addEventListener('click',()=>{
+          if(window.N2.credit(10000,n2Actor.id,{source:'personal'}))n2Refresh('个人钱包已注入 +¥10,000。');
+          else this.toast('个人钱包已达上限。','warn');
+        });
+        document.getElementById('n2SbAdd100k')?.addEventListener('click',()=>{
+          if(window.N2.credit(100000,n2Actor.id,{source:'personal'}))n2Refresh('个人钱包已注入 +¥100,000。');
+          else this.toast('个人钱包已达上限。','warn');
+        });
+        document.getElementById('n2SbMaxStats')?.addEventListener('click',()=>{
+          const prof=window.N2.profile(n2Actor.id);
+          prof.charm=100;prof.appeal=100;prof.socialSkill=100;prof.lifeSkill=100;
+          for(const copy of window.FamilyLife.roster(eng).get(n2Actor.id)||[n2Actor]){
+            copy.charm=100;copy.appeal=100;copy.patience=100;
+          }
+          n2Refresh(`${n2Actor.name} 的魅力、性感、社交、生活与耐心已全部拉满。`);
+        });
+        document.getElementById('n2SbMaxRapport')?.addEventListener('click',()=>{
+          let count=0;
+          for(const p of window.N2.people()){
+            if(p.id===n2Actor.id)continue;
+            window.N2.recognize(p);
+            window.N2.gainRapport(p.id,100);
+            count++;
+          }
+          n2Refresh(`已与全城 ${count} 位成年人物熟悉度拉满 (100/100)。`);
+        });
+        document.getElementById('n2SbToggleProtect')?.addEventListener('click',()=>{
+          const prof=window.N2.profile(n2Actor.id);
+          if(window.N2.protected(n2Actor.id)){
+            prof.sterile=false;prof.contraceptionUntil=0;
+            n2Refresh('已解除本人生育保护。');
+          }else{
+            prof.contraceptionUntil=eng.state.day+365;
+            n2Refresh('已为本人开启 365 天生育保护。');
+          }
+        });
+        document.getElementById('n2SbSettlePreg')?.addEventListener('click',()=>{
+          let settled=false;
+          const ownMar=(eng.state.marriages||[]).find(m=>!eng.isMarriageArchived(m)&&[m.male?.id,m.female?.id].includes(n2Actor.id));
+          if(ownMar?.spousePregnancyPlan){
+            ownMar.spousePregnancyPlan.dueDay=eng.state.day;
+            if(typeof window.SpousePregnancy?.tick==='function')window.SpousePregnancy.tick(eng);
+            settled=true;
+          }
+          for(const copy of window.FamilyLife.roster(eng).get(n2Actor.id)||[n2Actor]){
+            if(copy.isUnmarriedPregnant){
+              copy.pregnancyDueDay=eng.state.day;
+              settled=true;
+            }
+          }
+          if(settled){
+            eng.fastForwardDays?.(1);
+            n2Refresh('已触发本人/配偶孕期结算。');
+          }else{
+            this.toast('当前本人及配偶暂无进行中的孕期。','warn');
+          }
+        });
+        document.getElementById('n2SbSwitchActor')?.addEventListener('click',()=>window.N2.chooser?.(this));
+      }
       const goToAnonymous=ids=>{
         this.anonymousSandboxSelection=ids;
         this.closeModal();
