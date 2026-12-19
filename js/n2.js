@@ -54,11 +54,13 @@
     const key=bondKey(a.id,p.id);
     if(!data().rapport[key])data().rapport[key]=1;return true;
   };
+  const backgroundBonus=(viewer,target)=>clamp(window.RelationshipBackground?.bonus(viewer,target),0,3,0);
   const talk=p=>{
     const a=actor();if(!recognize(p))return {ok:false,msg:'请选择一位其他人物。',rapport:0};
-    const key=bondKey(a.id,p.id),r=Math.min(100,data().rapport[key]+8);
+    const extra=backgroundBonus(a,p), key=bondKey(a.id,p.id), before=data().rapport[key];
+    const r=Math.min(100,before+8+extra), applied=Math.max(0,r-before-8);
     data().rapport[key]=r;personalProgress('chat');save();
-    return {ok:true,msg:`${a.name}和${p.name}聊了聊，熟悉度 ${r}/100。`,rapport:r};
+    return {ok:true,msg:`${a.name}和${p.name}聊了聊，熟悉度 ${r}/100。`+(applied?` 符合本人背景偏好，额外 +${applied}。`:''),rapport:r};
   };
   const careers=()=>{
     const cfg=window.GAME_CONFIG,a=actor();
@@ -109,9 +111,9 @@
     const e=E(),a=actor(),s=e.state;
     const live=[...s.walkIns,...Object.values(s.sceneCandidates||{}).flat()].find(c=>c.id===p?.id);
     if(!a||!live||lookup(live.id))return fail('只能邀请当前街景中尚未建档的陌生人。');
-    if(!(live.age>=18)||live.needsParentConfirm||live.willingness===0)return fail('该人物目前不愿或不能登记。');
+    if(!(live.age>=18)||live.needsParentConfirm||live.willingness===0||live.n2InvitePreference===false)return fail('该人物目前不愿或不能登记。');
     if(rapport(live.id)<17)return fail('先聊几句；认识后才能询问对方是否愿意入会。');
-    if(Math.random()>=Math.min(.94,.4+rapport(live.id)/200+(live.willingness||60)/250))return fail('对方想再考虑一下，没有收费。');
+    if(Math.random()>=Math.min(.94,.4+rapport(live.id)/200+(live.willingness||60)/250+backgroundBonus(a,live)/100))return fail('对方想再考虑一下，没有收费。');
     const r=e.registerMember(live);
     if(!r.ok)return r;
     const bonus=Math.floor(r.fee*.5);
@@ -142,10 +144,20 @@
       <label class="n2-label">我的昵称 <input id="n2MyName" value="${esc(a.name)}" maxlength="20"></label>
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} 魅力和性感可去华润商场提升。</p>
       ${opts('n2RelationshipPreference','关系推进')}${opts('n2HotelPreference','酒店邀约')}${opts('childPlanPreference','生育剧情')}
+      ${window.RelationshipBackground?.markup(ui,a)||''}
       <div class="county-choices"><button id="n2SaveName"  type="button" class="btn-primary">保存</button><button id="n2CloseProfile" type="button" class="btn-subtle">关闭</button></div>`);
     document.getElementById('n2SaveName').onclick=()=>{
       const name=document.getElementById('n2MyName').value.trim();
       if(!name||actor()?.id!==a.id)return ui.toast('请填写昵称。','warn');
+      const background=document.querySelector('#modalSheet [data-background-pref]');
+      if(background){
+        const setting=window.RelationshipBackground;
+        if(!setting?.options.some(row=>row.id===background.value))return ui.toast('请选择有效的背景偏好。','warn');
+        if(setting.get(a)!==background.value){
+          const result=setting.set(E(),a,background.value);
+          if(result===false||result?.ok===false)return ui.toast(result?.msg||'未能保存背景偏好。','warn');
+        }
+      }
       for(const q of window.FamilyLife.roster(E()).get(a.id)||[a]){
         q.name=name;
         for(const el of document.querySelectorAll('[data-n2-mypref]')){

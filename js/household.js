@@ -224,7 +224,7 @@
     if(!target)return {ok:false,msg:'这位会员已不在可邀请名单中，请重新选择。'};
     const forced=mode==='force',terms=secretModes[mode];
     if(forced&&eng.state.money<terms.cost)return {ok:false,msg:'现金不足 ¥'+terms.cost+'，尚未发起强扭。'};
-    if(!forced&&(target.person.secretInvitationPreference===false||rng()>=cap(target.base+terms.edge,.08,.92))){
+    if(!forced&&(target.person.secretInvitationPreference===false||rng()>=cap(target.base+terms.edge+(window.RelationshipBackground?.chance(target.person,m[lead])||0),.08,.92))){
       eng.saveGame();
       return {ok:false,msg:'对方拒绝了邀请，未建立关系，也没有收入。'};
     }
@@ -535,7 +535,7 @@
     if(row.state==='pressured'&&row.consent?.[role]===false&&person.openRelationshipPreference!==true)
       return {ok:false,msg:person.name+'已明确拒绝；只有本人表达新的自愿意愿后才能改记。'};
     const c={row};
-    const yes=deskWilling(c,person,rng,role==='partner'?.27:(.58+(role==='third'&&eng.crossMarriageAffinity?.(person,m[row.lead]) ? .18 : 0)),'openRelationshipPreference');
+    const yes=deskWilling(c,person,rng,role==='partner'?.27:(.58+(role==='third'&&eng.crossMarriageAffinity?.(person,m[row.lead]) ? .18 : 0)+(role==='third'?(window.RelationshipBackground?.chance(person,m[row.lead])||0):0)),'openRelationshipPreference');
     row.consent={...row.consent,[role]:yes};
     if(row.desk)row.desk.plan=null;
     (row.decisions||=[]).push({day:eng.state.day,act:'ask_open',role,yes});

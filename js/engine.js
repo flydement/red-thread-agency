@@ -686,7 +686,7 @@
       if (Array.isArray(_cfg.HIDDEN_TRAITS) && ch.hiddenTrait && ch.hiddenTrait !== 'none' && !_cfg.HIDDEN_TRAITS.some(h => h.id === ch.hiddenTrait)) ch.hiddenTrait = 'none';
       if (ch.isForeign) {
         if (!ch.nationality) ch.nationality = '国际友人';
-        if (!ch.ethnicityTag) ch.ethnicityTag = '白人';
+        if (!ch.ethnicityTag) ch.ethnicityTag = '未登记';
         if (!ch.faith) ch.faith = '无宗教信仰';
       } else {
         if (!ch.nationality) ch.nationality = '本地';
@@ -3237,6 +3237,7 @@
       if (viewer.willingness < 40) statusMod -= 5;
       if (this.getCurrentFestival()?.dateBonus) statusMod += 3;
       const dateBonus = pairBond ? (pairBond.bonusA || 0) : 0;
+      statusMod += window.RelationshipBackground?.bonus(viewer,target)||0;
 
       // 6. 抗拒项（直接扣分与内心OS原因）
       let penalty = 0;
@@ -5601,8 +5602,8 @@
         };
       }
       fr.lastChatDay = this.state.day;
-      const famGain = randInt(8, 12);
-      const compGain = randInt(1, 3);
+      const famGain = randInt(8, 12)+(window.RelationshipBackground?.pair(fr.male,fr.female)||0);
+      const compGain = randInt(1, 3)+(window.RelationshipBackground?.pair(fr.male,fr.female)?1:0);
       fr.familiarity = clamp((fr.familiarity || 50) + famGain, 0, 100);
       fr.compatibility = clamp((fr.compatibility || 55) + compGain, 0, 100);
       fr.lastNote = `日常闲聊联络，友情熟悉度 +${famGain}、契合度 +${compGain}。`;
@@ -5846,8 +5847,8 @@
         };
       }
       d.lastChatDay = this.state.day;
-      const affGain = randInt(6, 10);
-      const compGain = randInt(2, 4);
+      const affGain = randInt(6, 10)+(window.RelationshipBackground?.pair(d.male,d.female)||0);
+      const compGain = randInt(2, 4)+(window.RelationshipBackground?.pair(d.male,d.female)?1:0);
       d.affection = clamp((d.affection || 60) + affGain, 0, 100);
       d.compatibility = clamp((d.compatibility || 60) + compGain, 0, 100);
       d.lastEventNote = `日常谈心增进理解，感情度 +${affGain}、契合度 +${compGain}。`;
@@ -5869,8 +5870,8 @@
       if(!personal){this.state.money -= cost;this.state.stats.totalExpense += cost;}
       d.lastDateDay = this.state.day;
       d.dates = (d.dates || 0) + 1;
-      const affGain = randInt(12, 16);
-      const compGain = randInt(4, 6);
+      const affGain = randInt(12, 16)+(window.RelationshipBackground?.pair(d.male,d.female)||0);
+      const compGain = randInt(4, 6)+(window.RelationshipBackground?.pair(d.male,d.female)?1:0);
       d.affection = clamp((d.affection || 60) + affGain, 5, 100);
       d.compatibility = clamp((d.compatibility || 60) + compGain, 5, 100);
       d.lastEventNote = `安排浪漫约会升温（第 ${d.dates} 次），感情度 +${affGain}、契合度 +${compGain}。`;

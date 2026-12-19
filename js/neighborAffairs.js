@@ -105,7 +105,7 @@
     }
     if(option.cost){eng.state.money-=option.cost;eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+option.cost;}
     const cross=[a.person,b.person].some((p,i)=>p.neighborAffairPreference!==false&&eng.crossMarriageAffinity?.(p,[b.person,a.person][i]));
-    const gain=Math.min(100-(entry.affection||30),option.gain+(cross?3:0));
+    const gain=Math.min(100-(entry.affection||30),option.gain+(cross?3:0)+(window.RelationshipBackground?.pair(a.person,b.person)||0));
     entry.affection=(entry.affection||30)+gain;
     option.commit?.(entry);
     return saveNote(eng,entry,`${option.label}：${a.person.name}与${b.person.name}的好感 +${gain}（${entry.affection}/100）。`,{id:entry.id});
@@ -131,7 +131,7 @@
     if(why)return result(false,why);
     const people=livePeople(eng,entry,index);
     const refused=people.filter(({person},i)=>!willingness(person,'neighborAffairPreference',.72+(entry.affection-threshold)*.006+
-      (eng.crossMarriageAffinity?.(person,people[1-i].person) ? .15 : 0),rng)).map(({person})=>person.name);
+      (eng.crossMarriageAffinity?.(person,people[1-i].person) ? .15 : 0)+(window.RelationshipBackground?.chance(person,people[1-i].person)||0),rng)).map(({person})=>person.name);
     if(refused.length)return result(false,`${refused.join('、')}目前不愿发展婚外关系。关系未变。`);
     entry.status='secret';
     entry.keepSecret=false;
