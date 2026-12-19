@@ -4604,10 +4604,8 @@
         ${window.N2&&!window.N2.selectedId()&&window.RelationshipOrientation.editable(window.GameEngine,ch.id,opts)?`<details id="n2RedStats" class="profile-fold county-plan" ${opts.n2RedFeedback?'open':''}>
           <summary>人物属性 · 魅力与性感</summary>
           <p>魅力 <strong data-n2-red-charm>${window.N2.profile(ch.id).charm}</strong>/100 · 性感 <strong data-n2-red-appeal>${window.N2.profile(ch.id).appeal}</strong>/100</p>
-          <p class="item-desc">与角色个人模式同步。红娘在这里买道具，从事务所账面资金扣款。</p>
-          <div class="county-choices">${Object.entries(window.N2.redStore).map(([key,item])=>
-            `<button class="btn-subtle" type="button" data-n2-red-boost="${key}" ${window.N2.profile(ch.id)[key]>=100?'disabled':''}>${item.title} · ¥${item.price}</button>`).join('')}</div>
-          <p id="n2RedFeedback" class="item-desc" role="status">${this.escapeAttr(opts.n2RedFeedback||'')}</p>
+          <p class="item-desc">与角色个人模式同步，只读。提升属性需由角色本人去华润商场购买道具。</p>
+          <button class="btn-subtle" type="button" id="n2RedGoShop">以此人物前往华润商场</button>
         </details>`:''}
 
 
@@ -5128,13 +5126,12 @@
           }else reopenProfile({careerFeedback:out.msg});
         }else btn.closest('[data-career-disclosure]').querySelector('[role=status]').textContent=out.msg;
       }));
-      document.querySelectorAll('[data-n2-red-boost]').forEach(button=>button.addEventListener('click',()=>{
-        const key=button.dataset.n2RedBoost,item=window.N2.redStore[key];
-        if(!item||!window.confirm(`使用事务所资金 ¥${item.price} 为 ${ch.name} 购买${item.title}？`))return;
-        const result=window.N2.redBoost(ch.id,key);
-        if(result.ok){this.renderAll();reopenProfile({n2RedFeedback:result.msg});}
-        else document.getElementById('n2RedFeedback').textContent=result.msg;
-      }));
+      document.getElementById('n2RedGoShop')?.addEventListener('click',()=>{
+        const n=window.N2;
+        if(!n||n.selectedId()||!n.people().some(p=>p.id===ch.id))return;
+        n.select(this,ch.id);
+        if(n.actor()?.id===ch.id)window.N2Street.shop(this);
+      });
       document.getElementById('profileBackgroundSave')?.addEventListener('click',()=>{
         const details=document.getElementById('profileBackground'),eng=window.GameEngine;
         const target=window.RelationshipOrientation.editable(eng,ch.id,modalTargetOpts);

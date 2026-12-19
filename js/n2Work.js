@@ -92,7 +92,7 @@
       Number.isSafeInteger(row.wage)&&row.wage>=0&&row.wage<=rankLimits.wage).slice(0,rankLimits.history):[];
     return {actor,day,job:actor.job||'临时零工',key,track,grade,rank:rank+1,next,xp,wage,earned,last,recent,
       balance:money(api,actor.id),walletLabel:wallet(api,actor.id),monthlyRate:monthlyRate(actor,stored),salary:payrollHistory(p),
-      salaryTotal:capped(p.salary?.total,rankLimits.total),done:last>=day,skillGain:Math.min(12,rankLimits.xp-xp),skills:Object.keys(tracks).flatMap(id=>{
+      salaryTotal:capped(p.salary?.total,rankLimits.total),done:last>=day,skillGain:Math.min(12+Math.max(0,Math.floor((p.lifeSkill-50)/5)),rankLimits.xp-xp),skills:Object.keys(tracks).flatMap(id=>{
         const total=capped(stored.skills?.[id],rankLimits.xp);
         return total?[{key:id,name:tracks[id].name,xp:total,grade:grades.findLast(g=>total>=g.xp).name}]:[];
       })};

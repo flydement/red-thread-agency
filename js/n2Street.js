@@ -1,5 +1,5 @@
 'use strict';
-// The commercial street is personal. Agency money is never used here.
+// The commercial street upgrades the active person and uses their selected wallet.
 (function(){
   const api=()=>window.N2;
   const terms={
@@ -8,6 +8,9 @@
     restore:{id:'restore',label:'恢复绝育（游戏设定）',price:60,info:'恢复生育剧情资格，不会清除已记录剧情。'},
     grooming:{id:'grooming',label:'购置护理用品',price:65,info:'性感值 +5。'},
     fashion:{id:'fashion',label:'选购搭配',price:85,info:'个人魅力 +5。'},
+    patience:{id:'patience',label:'购买舒缓茶点',price:50,info:'耐心 +5。不改变个人意愿。'},
+    social:{id:'social',label:'购买谈话练习册',price:90,info:'社交力 +5。每提高 5 点，日常聊天可多加 1 点熟悉度。'},
+    life:{id:'life',label:'购买生活进阶手册',price:95,info:'生活力 +5。每提高 5 点，可多获得 1 点工作经验。'},
     hotel:{id:'hotel',label:'办理入住',price:120}
   };
   const cash=n=>'¥'+Math.max(0,Number(n)||0).toLocaleString('zh-CN');
@@ -137,10 +140,20 @@
     openPanel(ui,'华润商场',actor,
       '<p class="county-plan">魅力 '+(Number(p.charm)||0)+'/100 · 性感值 '+(Number(p.appeal)||0)+'/100</p>'+
       item(ui,actor,terms.grooming,atMax(p.appeal)?'性感值已达上限。':'')+
-      item(ui,actor,terms.fashion,atMax(p.charm)?'魅力已达上限。':''),root=>{
+      item(ui,actor,terms.fashion,atMax(p.charm)?'魅力已达上限。':'')+
+      '<p class="county-plan">耐心 '+(actor.patience??65)+'/100 · 社交力 '+p.socialSkill+'/100 · 生活力 '+p.lifeSkill+'/100</p>'+
+      item(ui,actor,terms.patience,atMax(actor.patience)?'耐心已达上限。':'')+
+      item(ui,actor,terms.social,atMax(p.socialSkill)?'社交力已达上限。':'')+
+      item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':''),root=>{
         const again=(message,id)=>shop(ui,message,id);
         listen(root,'grooming',()=>buy(ui,actor,terms.grooming,q=>{q.appeal=Math.min(100,(Number(q.appeal)||0)+5);},again));
         listen(root,'fashion',()=>buy(ui,actor,terms.fashion,q=>{q.charm=Math.min(100,(Number(q.charm)||0)+5);},again));
+        listen(root,'patience',()=>buy(ui,actor,terms.patience,()=>{
+          const roster=window.FamilyLife.roster(window.GameEngine);
+          for(const q of roster.get(actor.id)||[actor])q.patience=Math.min(100,(q.patience??65)+5);
+        },again));
+        listen(root,'social',()=>buy(ui,actor,terms.social,q=>{q.socialSkill=Math.min(100,q.socialSkill+5);},again));
+        listen(root,'life',()=>buy(ui,actor,terms.life,q=>{q.lifeSkill=Math.min(100,q.lifeSkill+5);},again));
       },{backTo:()=>open(ui,'shop'),notice,focus:focus?btnSelector(focus):''});
   }
   function picker(ui,id,queryId,queryTitle,title,query){
