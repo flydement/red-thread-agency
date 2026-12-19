@@ -295,6 +295,7 @@
         const futureSlots = Math.max(0,window.FamilyLife.reservedChildren(eng,family) - (family.children || []).length - 1);
         window.ChildCustody.attach(eng,family,{limit:Math.max(0,4-futureSlots)});
       }
+      window.FamilyGrowth?.syncPerson?.(eng,mother);
       s.stats.births = (s.stats.births || 0) + 1;
     }
     eng.state.anonymousPregnancies = kept.filter(p => !completed.has(p.motherId));

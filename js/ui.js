@@ -3476,7 +3476,7 @@
         const m=window.MarriageReconciliation.list(eng).find(x=>x.id===btn.dataset.marriageExposure);
         if(!m)return;
         const method=btn.dataset.marriageExposureChoice, c=window.MarriageReconciliation.choices[method];
-        if((method==='divorce'||c.cost)&&!window.confirm(method==='divorce'?'确定结束这段婚姻？':'确定支出 ¥10,000 游戏币尝试挽留？无论结果均扣费。'))return;
+        if(method==='divorce'&&!window.confirm('确定结束这段婚姻？'))return;
         run(()=>window.MarriageReconciliation.resolve(eng,m.id,method));
       }));
       pane.querySelectorAll('[data-county-choice]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.resolve(eng,btn.dataset.countyChoice,Number(btn.dataset.idx)))));

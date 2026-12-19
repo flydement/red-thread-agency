@@ -161,7 +161,7 @@
     btn.onclick=()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
       const q=options(type.value).find(r=>r.id===pick.value);if(!q)return;
-      if(!window.confirm(`从${N().walletLabel(a.id)}支付 ¥${q.price.toLocaleString()} 办理「${q.label}」？`))return;
+      // 付费升级直接校验余额并扣费执行，不再弹出确认框
       const g=type.value;
       const res=apply(g,q.id);
       if(res.ok)ui.renderAll?.();

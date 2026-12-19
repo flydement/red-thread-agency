@@ -224,6 +224,7 @@
           <button class="btn-jade" type="button" id="n2InviteGuest" ${value<17?'disabled':''}>${value<17?'熟悉度 17 可邀请入会':'询问是否愿意入会'}</button>
           <button class="${isFr?'btn-subtle':'btn-primary'}" type="button" id="n2AddFriendGuest" ${isFr?'disabled':''}>${isFr?'已是朋友':'新增为朋友'}</button>
           <button class="btn-subtle" type="button" id="n2AnonTogetherGuest" ${!bothAdult?'disabled':''}>${!bothAdult?'匿名者活动（需双方满18岁）':!adultOn?'一起参与匿名者活动（需开启成人剧情）':'一起参与匿名者活动'}</button>
+          ${(()=>{const m=(eng.state.marriages||[]).find(r=>r&&!eng.isMarriageArchived(r)&&(r.male?.id===id||r.female?.id===id));if(!m||m.male?.id===a.id||m.female?.id===a.id)return '';const canThird=bothAdult&&m.male?.age>=18&&m.female?.age>=18;return `<button class="btn-subtle" type="button" id="n2SecretThirdApplyGuest" ${!canThird?'disabled':''}>${!canThird?'秘密第三者（需满18岁）':'要求成为秘密第三者'}</button><button class="btn-primary" type="button" id="n2SecretThirdForceGuest" ${!canThird?'disabled':''}>${!canThird?'强制秘密第三者（需满18岁）':'付费强制成为秘密第三者（¥2000）'}</button>`;})()}
         </div>`;})()}
         <p class="item-desc">入会后可以继续联系，由对方自己决定。匿名者活动仅限双方满 18 岁且已开启成人剧情。</p>`:
         `<div class="n2-replies"><h3>怎么打招呼？</h3>${openers}</div>
@@ -255,6 +256,20 @@
       if(r?.ok){eng.saveGame?.();ui.world.rebuildEntities();ui.renderAll();ui.toast?.(r.msg||'已结为朋友。','jade');}
       guest(ui,id,r||{ok:false,msg:'暂时无法添加为朋友。'});
     });
+    const handleSecretThird=force=>{
+      if(!same(a,panel)||town().scene()!==sc)return;
+      const eng=window.GameEngine;
+      const m=(eng.state.marriages||[]).find(r=>r&&!eng.isMarriageArchived(r)&&(r.male?.id===id||r.female?.id===id));
+      if(!m||m.male?.id===a.id||m.female?.id===a.id)return guest(ui,id,{ok:false,msg:'对方目前没有可加入的已婚家庭。'});
+      if(!(a.age>=18&&p.age>=18&&m.male?.age>=18&&m.female?.age>=18))return guest(ui,id,{ok:false,msg:'第三者关系仅限涉事双方及配偶均满 18 岁。'});
+      const lead=m.male?.id===id?'male':'female';
+      const r=window.N2Relations?.joinThirdParty?.(m.id,lead,{visibility:'hidden',force,fee:2000})||{ok:false,msg:'关系模块未就绪。'};
+      ui.toast?.(r.msg,r.ok?'jade':'warn');
+      if(r.ok)ui.renderAll();
+      guest(ui,id,r);
+    };
+    panel.querySelector('#n2SecretThirdApplyGuest')?.addEventListener('click',()=>handleSecretThird(false));
+    panel.querySelector('#n2SecretThirdForceGuest')?.addEventListener('click',()=>handleSecretThird(true));
     panel.querySelector('#n2AnonTogetherGuest')?.addEventListener('click',()=>{
       if(!same(a,panel)||town().scene()!==sc)return;
       const eng=window.GameEngine;

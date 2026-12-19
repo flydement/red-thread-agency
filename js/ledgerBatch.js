@@ -112,7 +112,7 @@
       if(!chosen.length)return;
       const quoted=chosen.reduce((n,p)=>n+p.cost,0);
       const effect=action==='end'?(kind==='dating'?'分手双方会回到名册，并互记前任。':'结束联络不记前任；已存在的其他关系不变。'):'不符合条件的仍留在原列表。';
-      if(!window.confirm(`确认对勾选的 ${chosen.length} 对执行「${label(kind,action)}」${quoted?`（最多支出 ¥${quoted.toLocaleString()}）`:''}？${effect}`))return;
+      if(action==='end'&&!window.confirm(`确认对勾选的 ${chosen.length} 对执行「${label(kind,action)}」？${effect}`))return;
       if(eng.state!==state)return;
       if(quoted>state.money){update();return;}
       busy=true;

@@ -6361,13 +6361,14 @@
     }
 
     formatChildAge(months) {
-      if (months <= 0) return '新生儿';
-      if (months < 12) return `${months}个月`;
-      return `${Math.floor(months / 12)}岁`;
+      const m = Number.isFinite(Number(months)) ? Math.floor(Number(months)) : 0;
+      if (m <= 0) return '新生儿';
+      if (m < 12) return `${m}个月`;
+      return `${Math.floor(m / 12)}岁`;
     }
 
     getCoupleChildrenText(m) {
-      const list = (m && Array.isArray(m.children)) ? m.children : [];
+      const list = (m && Array.isArray(m.children)) ? m.children.filter(Boolean) : [];
       if (list.length === 0) return '暂无子女';
       const hasBoy = list.some(c => c.gender === 'm');
       const hasGirl = list.some(c => c.gender === 'f');

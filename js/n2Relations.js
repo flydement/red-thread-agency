@@ -1,7 +1,7 @@
 'use strict';
 
 (()=>{
-  const reward=1200;
+  const reward=1200, FORCE_PUBLIC_THIRD_FEE=1500, FORCE_SECRET_THIRD_FEE=2000;
   const bad=msg=>({ok:false,msg});
   const contains=(pair,id)=>pair?.male?.id===id||pair?.female?.id===id;
   const both=(pair,a,b)=>a!==b&&contains(pair,a)&&contains(pair,b);
@@ -246,6 +246,14 @@
       if(out.ok)n2().save();
       return out;
     }
+    if(['third_public_apply','third_public_force','third_secret_apply','third_secret_force'].includes(action)){
+      if(!family||own)return bad('对方目前没有可加入的已婚家庭。');
+      const lead=family.male.id===person.id?'male':'female';
+      const isPublic=action.startsWith('third_public');
+      const isForce=action.endsWith('_force');
+      const fee=isPublic?FORCE_PUBLIC_THIRD_FEE:FORCE_SECRET_THIRD_FEE;
+      return joinThirdParty(family.id,lead,{visibility:isPublic?'open':'hidden',force:isForce,fee});
+    }
     if(action==='third_join_them'){
       if(!confirmed)return bad('请先勾选双方自愿确认框。');
       if(!family||own)return bad('对方目前没有可申请加入的已婚家庭。');
@@ -280,6 +288,41 @@
       return out;
     }
     return bad('无效的邀约操作。');
+  }
+  function joinThirdParty(marriageId,lead,{visibility='open',force=false,fee=0,rng=Math.random}={}){
+    const e=engine(),actor=n2().actor();
+    const m=marriages(e).find(r=>r.id===marriageId);
+    if(!actor||!m)return bad('未找到有效的已婚家庭。');
+    if(![actor,m.male,m.female].every(adult))return bad('第三者关系仅限涉事双方及配偶均满 18 岁。');
+    if(!window.HouseholdRelations?.adults?.(e))return bad('请先开启成人关系与家庭剧情。');
+    if(contains(m,actor.id))return bad('你已经是该家庭的配偶，不能作为第三者加入。');
+    const role=lead==='female'?'female':'male';
+    const target=m[role];
+    if(!Array.isArray(m.outsideRelations))m.outsideRelations=[];
+    const existing=m.outsideRelations.find(r=>r?.person?.id===actor.id);
+    if(existing)return bad(`你已经是该家庭的${existing.state==='open'?'公开':'秘密'}第三者了。`);
+    if(force){
+      const bal=Number(n2().profile?.(actor.id)?.balance);
+      if(!Number.isFinite(bal)||bal<fee)return bad(`余额不足，强行加入需要 ¥${fee.toLocaleString('zh-CN')}（当前 ¥${Number.isFinite(bal)?bal.toLocaleString('zh-CN'):0}），未扣款。`);
+      if(!n2().pay(fee,actor.id))return bad('余额不足，未扣款。');
+    }else{
+      const appeal=Math.min(100,Math.max(0,Number(n2().profile(actor.id)?.appeal)||0));
+      const rap=Math.min(100,Math.max(0,Number(n2().rapport(target.id))||0));
+      const chance=Math.min(0.92,0.28+appeal*0.004+rap*0.004);
+      if(rng()>=chance)return bad(`${target.name} 暂时拒绝了你的${visibility==='open'?'公开':'秘密'}第三者申请，未扣费。`);
+    }
+    const row={
+      id:'n2third_'+(e.uid++),
+      lead:role,
+      state:visibility==='open'?'open':'hidden',
+      person:actor,
+      sinceDay:e.state.day,
+      affection:Math.max(55,Number(n2().rapport(target.id))||0),
+      source:force?'personal_force':'personal_apply'
+    };
+    m.outsideRelations.push(row);
+    n2().save();
+    return {ok:true,row,msg:force?`已支付 ¥${fee.toLocaleString('zh-CN')}，强行成为「${target.name}」的${visibility==='open'?'公开':'秘密'}第三者。`:`申请成功！已成为「${target.name}」的${visibility==='open'?'公开':'秘密'}第三者。`};
   }
   function open(ui,person,result={}){
     const x=resolve(person?.id);
@@ -316,6 +359,8 @@
         <button type="button" class="btn-primary" id="n2OpenConversation">打探隐私 / 付费强制坦白</button>
         ${known&&ready?'<button type="button" class="btn-jade" id="n2PeerInvite">约 TA 出门</button>':''}
         ${!own&&!dating?`<button type="button" class="${friend?'btn-subtle':'btn-primary'}" id="n2QuickAddFriend" ${friend?'disabled':''}>${friend?'已是朋友':'新增为朋友'}</button>`:''}
+        ${dating?`<button type="button" class="btn-danger-subtle" id="n2ProactiveBreakup">主动要求分手</button>`:''}
+        ${own?`<button type="button" class="btn-danger-subtle" id="n2ProactiveDivorce">主动要求离婚</button>`:''}
         ${!own?`<button type="button" class="btn-subtle" id="n2QuickAnonTogether" ${!(actor.age>=18&&p.age>=18)?'disabled':''}>${!(actor.age>=18&&p.age>=18)?'匿名者活动（需满18岁）':'一起参与匿名者活动'}</button>`:''}
         ${family?`<button type="button" id="n2RelativeFamily" class="btn-subtle">${own?'回家看看':'拜访家庭'}</button>`:''}
       </div>
@@ -348,7 +393,10 @@
           </div></div>`:''}
         ${canJoinThemThird||canInviteMyThird?`<div class="county-plan"><strong>第三者关系邀约</strong>
           <div class="county-choices">
-            ${canJoinThemThird?'<button type="button" class="btn-subtle" data-n2-adult-act="third_join_them">要求加入对方家庭（第三者）</button>':''}
+            ${canJoinThemThird?`<button type="button" class="btn-subtle" data-n2-adult-act="third_public_apply">要求成为公开第三者</button>
+              <button type="button" class="btn-primary" data-n2-adult-act="third_public_force">付费强行成为公开第三者（¥${FORCE_PUBLIC_THIRD_FEE}）</button>
+              <button type="button" class="btn-subtle" data-n2-adult-act="third_secret_apply">要求成为秘密第三者</button>
+              <button type="button" class="btn-primary" data-n2-adult-act="third_secret_force">付费强制成为秘密第三者（¥${FORCE_SECRET_THIRD_FEE}）</button>`:''}
             ${canInviteMyThird?'<button type="button" class="btn-subtle" data-n2-adult-act="third_invite_mine">要求对方加入我家（第三者）</button>':''}
             <button type="button" class="btn-subtle" data-n2-adult-jump="outside">打开第三者台账</button>
           </div></div>`:''}`}
@@ -438,6 +486,22 @@
       if(r.ok){ui.renderAll();ui.toast?.(r.msg,'jade');}
       open(ui,p,r);
     });
+    root.querySelector('#n2ProactiveBreakup')?.addEventListener('click',ev=>{
+      if(!active()||!dating)return;
+      const btn=ev.currentTarget;
+      if(!btn.dataset.armed){btn.dataset.armed='1';btn.textContent='确认分手（记为前任）？';return;}
+      const out=e.breakupDating(dating.id,'个人主角主动提出分手',true);
+      if(out?.ok){e.saveGame?.();ui.renderAll();ui.toast?.(out.msg||'已分手并记录前任。','gold');ui.closeModal();}
+      else ui.toast?.(out?.msg||'分手操作失败。','warn');
+    });
+    root.querySelector('#n2ProactiveDivorce')?.addEventListener('click',ev=>{
+      if(!active()||!own||!family)return;
+      const btn=ev.currentTarget;
+      if(!btn.dataset.armed){btn.dataset.armed='1';btn.textContent='确认离婚（记为前配偶）？';return;}
+      const out=e.adviseDivorce(family.id);
+      if(out?.ok){e.saveGame?.();ui.renderAll();ui.toast?.(out.msg||'已离婚并记录前配偶。','gold');ui.closeModal();}
+      else ui.toast?.(out?.msg||'离婚操作失败。','warn');
+    });
     const fam=root.querySelector('#n2RelativeFamily');if(fam)fam.onclick=()=>active()&&window.N2Relations.family(ui,family);
   }
   function family(ui,m,feedback=''){
@@ -470,10 +534,14 @@
       </details>`:''}
       ${showPlans?`<details class="n2-words" id="n2FamilyPlans"><summary>${own?'商量家庭计划':'商量家庭关系'}</summary>
         ${people.map(p=>`<label><input type="checkbox" data-n2-family-consent="${esc(p.id)}"> ${esc(p.name)} 本人同意</label>`).join('')}
-        ${own?'<button type="button" id="n2FamilyBirth" class="btn-subtle">提出自愿子女计划</button>':
+        ${own?'<div class="county-choices"><button type="button" id="n2FamilyBirth" class="btn-subtle">提出自愿子女计划</button><button type="button" id="n2FamilyDivorce" class="btn-danger-subtle">主动要求离婚</button></div>':
         `<label class="n2-label">申请与谁建立第三方关系<select id="n2FamilyLead"><option value="male">${esc(m.male.name)}</option><option value="female">${esc(m.female.name)}</option></select></label>
-        <p class="item-desc">申请须三人分别同意。个人吸引力只影响申请机会，获接纳后按原规则私下登记。</p>
-        <button type="button" id="n2FamilyApply" class="btn-subtle">自愿申请</button>`}
+        <p class="item-desc">可普通申请或付费强行加入（仅限成年角色，公开 ¥${FORCE_PUBLIC_THIRD_FEE} / 秘密 ¥${FORCE_SECRET_THIRD_FEE}）。</p>
+        <div class="county-choices">
+          <button type="button" id="n2FamilyApply" class="btn-subtle">自愿申请</button>
+          <button type="button" id="n2FamilyPublicApply" class="btn-subtle">要求成为公开第三者</button>
+          <button type="button" id="n2FamilyPublicForce" class="btn-primary">付费强行公开第三者（¥${FORCE_PUBLIC_THIRD_FEE}）</button>
+        </div>`}
       </details>`:''}
       <button id="n2FamilyClose" type="button" class="btn-subtle">离开</button></div></section>`,'n2-dialogue-sheet');
     const pane=document.getElementById('n2FamilyPanel');
@@ -500,6 +568,28 @@
     pane.querySelectorAll('[data-n2-together]').forEach(b=>b.onclick=()=>run('together',b.dataset.n2Together));
     pane.querySelectorAll('[data-n2-family-talk]').forEach(b=>b.onclick=()=>active()&&open(ui,n2().lookup(b.dataset.n2FamilyTalk)));
     pane.querySelector('#n2FamilyLead')?.addEventListener('change',()=>pane.querySelectorAll('input').forEach(el=>el.checked=false));
+    pane.querySelector('#n2FamilyDivorce')?.addEventListener('click',ev=>{
+      if(!active()||!own)return;
+      const btn=ev.currentTarget;
+      if(!btn.dataset.armed){btn.dataset.armed='1';btn.textContent='确认离婚（记为前配偶）？';return;}
+      const out=e.adviseDivorce(m.id);
+      if(out?.ok){e.saveGame?.();ui.renderAll();ui.toast?.(out.msg||'已离婚并记录前配偶。','gold');ui.closeModal();}
+      else ui.toast?.(out?.msg||'离婚操作失败。','warn');
+    });
+    pane.querySelector('#n2FamilyPublicApply')?.addEventListener('click',()=>{
+      if(!active()||own)return;
+      const out=joinThirdParty(m.id,pane.querySelector('#n2FamilyLead')?.value||'male',{visibility:'open',force:false,fee:0});
+      ui.toast?.(out.msg,out.ok?'jade':'warn');
+      if(out.ok){ui.renderAll();family(ui,m,out.msg);}
+      else{const info=pane.querySelector('#n2FamilyFeedback');if(info)info.textContent=out.msg;}
+    });
+    pane.querySelector('#n2FamilyPublicForce')?.addEventListener('click',()=>{
+      if(!active()||own)return;
+      const out=joinThirdParty(m.id,pane.querySelector('#n2FamilyLead')?.value||'male',{visibility:'open',force:true,fee:FORCE_PUBLIC_THIRD_FEE});
+      ui.toast?.(out.msg,out.ok?'jade':'warn');
+      if(out.ok){ui.renderAll();family(ui,m,out.msg);}
+      else{const info=pane.querySelector('#n2FamilyFeedback');if(info)info.textContent=out.msg;}
+    });
     pane.querySelector('#n2FamilyClose').onclick=()=>ui.closeModal();
   }
   function datingVisit(ui,d,feedback=''){
@@ -569,5 +659,5 @@
     pane.querySelectorAll('[data-n2-dating-profile]').forEach(b=>b.onclick=()=>active()&&n2().openPeerProfile?.(ui,n2().lookup(b.dataset.n2DatingProfile)));
     pane.querySelector('#n2DatingVisitClose').onclick=()=>ui.closeModal();
   }
-  window.N2Relations={open,family,datingVisit,relationship,household,personal};
+  window.N2Relations={open,family,datingVisit,relationship,household,personal,joinThirdParty};
 })();

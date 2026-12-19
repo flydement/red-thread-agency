@@ -291,10 +291,10 @@
     const ownBackground=window.RelationshipBackground?.options.find(r=>r.id===window.RelationshipBackground.get(a))?.label||'全部';
     const orientationLabel=window.RelationshipOrientation?.label?.(a)||'未登记';
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
-    const preg=window.FamilyLife.pregnancyInfo(e,a,{includeAnonymous:adultOn});
     const children=window.FamilyGrowth?.profileChildren(e,a);
     const relations=ui.currentProfileRelationships(a.id);
     const marriage=e.state.marriages.find(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===a.id));
+    const preg=pregnancySummary(e,a,adultOn,marriage);
     const dating=e.state.dating.find(d=>[d.male,d.female].some(x=>x?.id===a.id));
     const partnerRole=marriage?.male.id===a.id?'male':'female';
     const targetOpts=marriage?{isMarried:true,marriageId:marriage.id,role:partnerRole}:
@@ -323,10 +323,13 @@
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}</div>
       </div>
       <div class="county-choices" style="margin:8px 0;">
+        <button type="button" class="btn-subtle btn-xs" id="n2ProfileFavToggle">${isFavorite(a.id)?'★ 已收藏主角（点击取消）':'☆ 收藏为主角'}</button>
         <button type="button" class="btn-subtle btn-xs" id="n2ProfileToggleNoEx">${a.preferNoEx?'🚫 介意有前任：已开':'○ 介意有前任：未开'}</button>
         ${!a.isForeign?`<button type="button" class="btn-subtle btn-xs" id="n2ProfileToggleIntl">${a.preferIntl?'🌍 偏好跨国恋：已开':'○ 偏好跨国恋：未开'}</button>`:''}
       </div>
-      <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} · 子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${preg?' · 孕期剩 '+preg.remaining+' 天':''}</p>
+      ${renderPregnancyCard(preg,esc)}
+      <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} · 子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
+      ${renderChildListFold(e,a,esc,adultOn)}
       ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100 · 本人忍耐度 ${e.getSpousePatienceStatus(e.ensureMarriagePatience(marriage)[partnerRole]).value}/100</p>`:''}
       ${careerHtml}
       ${pressureEligible?`<section class="county-plan" id="n2ProfileTodayPressure" aria-label="今日抗压">
@@ -402,6 +405,15 @@
         <button id="n2ProfileOrdain" type="button" class="btn-danger-subtle">本人皈依出家</button>
         <button id="n2CloseProfile" type="button" class="btn-subtle">关闭</button>
       </div>`);
+    document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
+      if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
+    }));
+    document.getElementById('n2ProfileFavToggle')?.addEventListener('click',()=>{
+      if(actor()?.id!==a.id)return;
+      const out=toggleFavorite(a.id);
+      ui.toast?.(out.msg,out.favorited?'gold':'jade');
+      reopen();
+    });
     document.getElementById('n2ProfileToggleNoEx')?.addEventListener('click',()=>{
       const res=e.togglePreferNoEx?.(a.id,targetOpts);
       if(res?.ok){ui.toast(res.msg,'jade');ui.renderAll();reopen();}
@@ -518,10 +530,10 @@
     const jobText=unlockedSet.has('secrets')?(q.job||'未登记'):(window.N2Town?.job?window.N2Town.job(q,a):(q.job||'未登记'));
     const isKnown=known(q.id),rap=rapport(q.id);
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
-    const preg=window.FamilyLife.pregnancyInfo(e,q,{includeAnonymous:adultOn});
     const children=window.FamilyGrowth?.profileChildren(e,q);
     const relations=ui.currentProfileRelationships(q.id);
     const marriage=e.state.marriages.find(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===q.id));
+    const preg=pregnancySummary(e,q,adultOn,marriage);
     const spouse=marriage?(marriage.male.id===q.id?marriage.female:marriage.male):null;
     const ownMarriage=marriage&&[marriage.male.id,marriage.female.id].includes(a.id);
     const peerProf=profile(q.id);
@@ -542,7 +554,9 @@
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${(q.knownWealthSub||unlockedSet.has('trait'))&&q.wealthSub?'（'+esc(q.wealthSub)+'）':''}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 心事：${esc((q.unlockedHidden||unlockedSet.has('secrets'))?(hObj?hObj.name:'无'):'尚未坦白')}</div>
       </div>
-      <p class="item-desc">子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${spouse?' · 现任配偶：'+esc(spouse.name):''}${preg?' · 孕期剩 '+preg.remaining+' 天':''}</p>
+      ${renderPregnancyCard(preg,esc)}
+      <p class="item-desc">子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${spouse?' · 现任配偶：'+esc(spouse.name):''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
+      ${renderChildListFold(e,q,esc,adultOn)}
       ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100</p>`:''}
       ${ui.renderProfilePersonalDetails(q)}
       <details class="profile-fold"><summary>履历、当前关系与统计</summary>
@@ -559,6 +573,9 @@
         ${marriage?`<button id="n2PeerProfileFamily" type="button" class="btn-subtle">${ownMarriage?'回家看看':'拜访家庭'}</button>`:''}
         <button id="n2ClosePeerProfile" type="button" class="btn-subtle">关闭</button>
       </div>`);
+    document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
+      if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
+    }));
     document.getElementById('n2PeerProfileChat').onclick=()=>{if(actor()?.id===a.id)contact(ui,q);};
     document.getElementById('n2PeerProfileConv').onclick=()=>{if(actor()?.id===a.id)window.N2Conversation.open(ui,q);};
     document.getElementById('n2PeerProfileInvite')?.addEventListener('click',()=>{if(actor()?.id===a.id)window.N2Life.open(ui,'invite','',q.id);});
@@ -717,15 +734,17 @@
   }
   function chooser(ui){
     const esc=ui.escapeAttr, a=actor();
-    const candidates=people().map(p=>({p,label:status(p.id)==='第三者'?'街坊':status(p.id),job:window.N2Town.job(p,a)}))
-      .sort((a,b)=>a.p.name.localeCompare(b.p.name,'zh'));
+    const buildCandidates=()=>people().map(p=>({p,fav:isFavorite(p.id),label:status(p.id)==='第三者'?'街坊':status(p.id),job:window.N2Town.job(p,a)}))
+      .sort((x,y)=>(y.fav?1:0)-(x.fav?1:0)||x.p.name.localeCompare(y.p.name,'zh'));
+    let candidates=buildCandidates();
     ui.openModal(`<h2 class="section-heading">选择当前人物</h2>
-      <p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。每人有自己的钱包、来信和手账。切回红娘可经营事务所。</p>
+      <p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。已收藏的主角会优先排在最前面。</p>
       <div id="n2Cast" class="n2-cast"></div>
       <label class="n2-label">查找人物 <input type="search" id="n2ActorSearch" placeholder="按姓名、职业或关系状态搜索" autocomplete="off"></label>
       <label class="n2-label">当前身份 <select id="n2ActorSelect"><option value="">红娘 · 事务所</option></select></label>
       <p class="item-desc" id="n2ActorCount" role="status"></p>
       <div class="county-choices"><button id="n2ActorConfirm" class="btn-primary" type="button">确认切换</button>
+      <button id="n2ActorFavToggle" class="btn-subtle" type="button">☆ 收藏主角</button>
       <button id="n2ActorCancel" class="btn-subtle" type="button">取消</button></div>`);
     const search=document.getElementById('n2ActorSearch'),picker=document.getElementById('n2ActorSelect');
     const cast=document.getElementById('n2Cast');
@@ -735,21 +754,25 @@
       const cards=matches.slice(0,3),choice=matches.find(row=>row.p.id===id);
       if(choice&&!cards.includes(choice))cards[2]=choice;
       cards.push({p:matchmaker(),label:'红娘',job:'经营事务所',office:true});
-      cast.innerHTML=cards.map(({p,label,job,office})=>`<button type="button" data-n2-pick="${office?'':esc(p.id)}"
+      const favBtn=document.getElementById('n2ActorFavToggle');
+      if(favBtn){favBtn.disabled=!id;favBtn.textContent=id&&isFavorite(id)?'★ 取消收藏':'☆ 收藏主角';}
+      cast.innerHTML=cards.map(({p,fav,label,job,office})=>`<button type="button" data-n2-pick="${office?'':esc(p.id)}"
           aria-pressed="${!picker.selectedOptions[0]?.disabled&&id===(office?'':p.id)}">
           <span>${window.PortraitEngine.renderPortraitSVG(p,{mode:'card',decorative:true,ignoreDivorce:true})}</span>
-          <strong>${esc(p.name)}</strong><small>${office?'事务所':p.age+' 岁 · '+esc(label)}</small><small>${esc(job)}</small></button>`).join('');
+          <strong>${!office&&fav?'★ ':''}${esc(p.name)}</strong><small>${office?'事务所':p.age+' 岁 · '+(fav?'已收藏':'')+esc(fav?' · '+label:label)}</small><small>${esc(job)}</small></button>`).join('');
       cast.querySelectorAll('[data-n2-pick]').forEach(btn=>btn.onclick=()=>{
         picker.value=btn.dataset.n2Pick;
         document.getElementById('n2ActorConfirm').disabled=false;
+        const fb=document.getElementById('n2ActorFavToggle');
+        if(fb){fb.disabled=!picker.value;fb.textContent=picker.value&&isFavorite(picker.value)?'★ 取消收藏':'☆ 收藏主角';}
         cast.querySelectorAll('[data-n2-pick]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
       });
     };
     const paint=keep=>{
       const key=search.value.normalize('NFKC').trim().toLowerCase();
       const found=matches=candidates.filter(({p,label,job})=>!key||[p.name,job,label].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(key)));
-      picker.innerHTML='<option value="">红娘 · 事务所</option>'+found.map(({p,label})=>
-        `<option value="${esc(p.id)}">${esc(p.name)} · ${label} · ${p.age} 岁</option>`).join('');
+      picker.innerHTML='<option value="">红娘 · 事务所</option>'+found.map(({p,fav,label})=>
+        `<option value="${esc(p.id)}">${fav?'★ 已收藏 · ':''}${esc(p.name)} · ${label} · ${p.age} 岁</option>`).join('');
       const retained=found.some(({p})=>p.id===keep);
       if(retained)picker.value=keep;
       if(key&&keep&&!retained){
@@ -765,6 +788,14 @@
     picker.addEventListener('change',()=>{document.getElementById('n2ActorConfirm').disabled=false;preview();});
     search.addEventListener('input',()=>paint(picker.value));
     paint(a?.id);
+    document.getElementById('n2ActorFavToggle')?.addEventListener('click',()=>{
+      const id=picker.value;
+      if(!id)return;
+      const out=toggleFavorite(id);
+      ui.toast?.(out.msg,out.favorited?'gold':'jade');
+      candidates=buildCandidates();
+      paint(id);
+    });
     document.getElementById('n2ActorConfirm').onclick=()=>select(ui,document.getElementById('n2ActorSelect').value);
     document.getElementById('n2ActorCancel').onclick=()=>ui.closeModal();
   }
@@ -1136,6 +1167,84 @@
     const extra=askServiceFee?500:0;
     return base+extra;
   }
+  function favoriteIds(){
+    const d=data();
+    if(!Array.isArray(d.favorites))d.favorites=[];
+    return d.favorites;
+  }
+  function pregnancySummary(e,person,adultOn,marriage=null){
+    if(!person||!(Number(person.age)>=18))return null;
+    const preg=window.FamilyLife?.pregnancyInfo?.(e,person,{includeAnonymous:adultOn})||null;
+    if(preg){
+      const rem=Math.max(0,Number(preg.remaining)||0);
+      const weeks=Math.max(0,Math.floor((270-Math.min(270,rem))/7));
+      return {active:true,source:preg.anonymous?'匿名记录':'婚前记录',remaining:rem,weeks,
+        due:`第 ${preg.year} 年 ${preg.month} 月 ${preg.day} 日`,
+        father:preg.anonymous?'未知':(preg.father?.name||'未知（旧档未登记）')};
+    }
+    const sp=window.SpousePregnancy?.status?.(e,marriage,person.id,{activeOnly:true})||null;
+    if(sp?.active){
+      const rem=Math.max(0,Number(sp.remaining)||0);
+      const weeks=Math.max(0,Math.floor((270-Math.min(270,rem))/7));
+      const src=sp.detached?(sp.detachedReason==='divorce'?'离婚后继续':'原计划继续'):sp.pressured?'夫妻受压计划':'夫妻自愿计划';
+      return {active:true,source:src,remaining:rem,weeks,
+        due:sp.due?`第 ${sp.due.year} 年 ${sp.due.month} 月 ${sp.due.day} 日`:'',
+        father:sp.father?.name||'未知（旧档未登记）'};
+    }
+    const hh=person.gender==='F'?(window.HouseholdRelations?.pregnanciesForPerson?.(e,person.id)||[]).find(info=>info?.motherId===person.id):null;
+    if(hh){
+      const rawRem=Number.isFinite(Number(hh.remaining))?Number(hh.remaining):
+        Number.isSafeInteger(hh.dueDay)?hh.dueDay-Number(e.state?.day||0):
+        Number.isSafeInteger(hh.due)?hh.due-Number(e.state?.day||0):0;
+      const rem=Math.max(0,rawRem);
+      const weeks=Math.max(0,Math.floor((270-Math.min(270,rem))/7));
+      const fatherName=hh.fatherName?(window.MonasticKin?.parentText?.(e,hh.fatherId,hh.fatherName)||hh.fatherName):'未登记';
+      return {active:true,source:hh.private?'私密孕期':'家庭孕期',remaining:rem,weeks,due:'',father:fatherName};
+    }
+    return null;
+  }
+  function renderPregnancyCard(info,esc){
+    if(!info?.active)return '';
+    return `<div class="county-plan n2-pregnancy-banner" id="n2ProfilePregnancyCard" role="status"><strong>怀孕中 · ${esc(info.source)}</strong><p class="item-desc">当前约第 ${info.weeks} 周 · 距预产期 ${info.remaining} 天${info.due?'（'+esc(info.due)+'）':''} · 生父：${esc(info.father)}</p></div>`;
+  }
+  function renderChildListFold(e,person,esc,adultOn){
+    if(!person?.id)return '';
+    const wards=window.ChildCustody?.forCaregiver?.(e,person.id)||[];
+    const wardKeys=new Set(wards.map(r=>r.key));
+    const records=window.FamilyLife?.forParent?.(e,person.id)||[];
+    const listed=records.filter(r=>!wardKeys.has(r.key));
+    const secret=adultOn&&window.SecretFamily?.forPerson?window.SecretFamily.forPerson(e,person.id):[];
+    const childBtn=(key,child)=>{
+      const g=child?.gender==='m'?'男':child?.gender==='f'?'女':'';
+      const ageText=window.FamilyLife?.byKey?.(e,key)?'已独立':(e.formatChildAge?.(window.FamilyLife?.age?.(e,child)??0)||'新生儿');
+      const name=child?.nickname||'子女';
+      const extra=[g,ageText,child?.fatherUnknown?'父亲未知':''].filter(Boolean).join(' · ');
+      return `<button type="button" class="btn-subtle btn-xs" data-n2-child-life="${esc(key)}">${esc(name)}（${esc(extra)}）</button>`;
+    };
+    const parts=[];
+    if(listed.length){
+      parts.push(`<details class="profile-fold county-plan"><summary>子女档案 · ${listed.length} 位</summary><div class="county-choices">${listed.map(r=>childBtn(r.key,r.child)).join('')}</div></details>`);
+    }
+    if(wards.length){
+      parts.push(`<details class="profile-fold county-plan"><summary>跟随照护 · ${wards.length} 位</summary><div class="county-choices">${wards.map(r=>childBtn(r.key,r.child)).join('')}</div></details>`);
+    }
+    if(secret.length){
+      const born=secret.filter(r=>r.status==='born').length;
+      const pending=secret.some(r=>r.status==='pending');
+      parts.push(`<details class="profile-fold county-plan"><summary>秘密子女 · ${born} 位${pending?' · 有计划进行中':''}</summary><div class="county-choices">${secret.map(r=>r.status==='pending'?`<span class="item-desc">秘密计划 · 还需 ${window.SecretFamily.remaining(e,r)} 个月</span>`:childBtn(r.child?.id||'',r.child)).join('')}</div></details>`);
+    }
+    return parts.join('');
+  }
+  function isFavorite(id){return Boolean(id&&favoriteIds().includes(id));}
+  function toggleFavorite(id){
+    if(!id||!lookup(id))return {ok:false,favorited:false,msg:'未找到可收藏的人物。'};
+    const list=favoriteIds(),idx=list.indexOf(id);
+    let favorited=false;
+    if(idx>=0){list.splice(idx,1);favorited=false;}
+    else{list.push(id);favorited=true;}
+    save();
+    return {ok:true,favorited,msg:favorited?'★ 已收藏该主角，切换时将优先排在最前面。':'已取消收藏该主角。'};
+  }
   function recordHotelCheckin(participants,venueName=''){
     if(venueName!=='宜家酒店'||!Array.isArray(participants)||!participants.length)return {recorded:false,count:0};
     const seen=new Set();
@@ -1152,7 +1261,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={actor,profile,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();
