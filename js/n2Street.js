@@ -118,9 +118,10 @@
   }
   function item(ui,actor,row,why=''){
     const unavailable=why||(!canPay(actor,row.price)?'余额不足，尚差 '+cash(row.price-(Number(profile(actor).balance)||0))+'。':'');
+    const priceText=row.hidePrice?'':(typeof row.priceLabel==='string'?row.priceLabel:cash(row.price));
     return '<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+safe(ui,row.label)+'</strong>'+
-      '<p class="item-desc">'+safe(ui,row.info)+'</p>'+(unavailable?'<p class="item-desc">'+safe(ui,unavailable)+'</p>':'')+'</div>'+
-      '<div class="n2-street-item-price"><strong>'+cash(row.price)+'</strong>'+
+      (row.info?'<p class="item-desc">'+safe(ui,row.info)+'</p>':'')+(unavailable?'<p class="item-desc">'+safe(ui,unavailable)+'</p>':'')+'</div>'+
+      '<div class="n2-street-item-price">'+(priceText?'<strong>'+safe(ui,priceText)+'</strong>':'')+
       '<button type="button" class="btn-subtle" data-n2-street="'+row.id+'"'+(unavailable?' disabled':'')+'>选择</button></div></article>';
   }
   function buy(ui,actor,row,apply,returnTo){
@@ -405,7 +406,7 @@
     openPanel(ui,'红星饭店',actor,
       '<p class="county-plan">当前精力 <strong>'+curE+'/100</strong> · 今日已用餐 '+used+'/5 次</p>'+
       '<p class="item-desc">提供 ¥0–¥100 餐食，每份恢复 5–20 精力，每人每天最多 5 次（精力为 0 时无法通过进食恢复）。</p>'+
-      hongxingMeals.map(m=>item(ui,actor,{id:m.id,label:m.label+'（精力 +'+m.gain+'）',price:m.price},zeroReason||dailyReason||fullReason)).join(''),root=>{
+      hongxingMeals.map(m=>item(ui,actor,{id:m.id,label:m.label,info:'恢复精力 +'+m.gain,price:m.price},zeroReason||dailyReason||fullReason)).join(''),root=>{
         for(const meal of hongxingMeals){
           listen(root,meal.id,()=>{
             if(!sameActor(actor)){open(ui);return;}
@@ -437,9 +438,9 @@
     openPanel(ui,'金钱当铺',actor,
       '<p class="county-plan">当前精力 '+(curE<=0?'<strong class="n2-energy-empty">0/100（已耗尽）</strong>':'<strong>'+curE+'/100</strong>')+' · 卖身 <strong>'+sell+'</strong> 次 · 人体盛宴 <strong>'+feast+'</strong> 次</p>'+
       '<p class="item-desc">仅限成年角色（男女均可）以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法（¥500）」。</p>'+
-      item(ui,actor,{id:'pawnLabor',label:'劳力换钱（精力 -70 · +¥500）',price:0},blk)+
-      item(ui,actor,{id:'pawnBeauty',label:'美丽换钱（精力 -10 · +¥1,000 · 卖身 +1）',price:0},blk)+
-      item(ui,actor,{id:'pawnFeast',label:'人体盛宴（精力归零 · 满足条件 +¥10,000 并双计次）',price:0,info:'仅未怀孕、未绝育且未避孕的成年女性可获得酬金并计入卖身/人体盛宴次数；其余情况仍会耗尽精力且无酬金与计次。'},blk)+
+      item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
+      item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 -10 · 卖身次数 +1',price:0,priceLabel:'+¥1,000'},blk)+
+      item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零，卖身与人体盛宴次数各 +1；仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +¥10,000'},blk)+
       ((sell>0||feast>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
         listen(root,'pawnLabor',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -472,28 +473,28 @@
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           api().setEnergy(actor.id,0);
           const prof=profile(actor);
+          prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+1;
+          prof.bodyFeastCount=(Number(prof.bodyFeastCount)||0)+1;
+          const roster=window.FamilyLife?.roster?.(window.GameEngine);
+          for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;c.bodyFeastCount=prof.bodyFeastCount;}
           const eng=window.GameEngine;
           const pregNow=isCurrentlyPregnant(eng,actor);
           const sterileNow=prof.sterile===true;
           const protNow=Boolean(api().protected?.(actor.id));
           if(actor.gender!=='F'){
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:false,msg:'【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因角色非女性无法受孕，本次无金钱奖励，请前往华佗诊所使用恢复大法（¥500）。'},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因角色非女性无法受孕，本次无金钱奖励，但次数已 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));return;
           }
           if(pregNow||sterileNow||protNow){
             const why=pregNow?'当前已怀孕':sterileNow?'当前已绝育':'当前处于避孕保护期';
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因${why}无法受孕，本次无金钱奖励，请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因${why}无法受孕，本次无金钱奖励，但次数已 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));return;
           }
           actor.isUnmarriedPregnant=true;
           actor.pregnancyFatherId='';
           actor.pregnancyFatherName='未知';
           actor.pregnancyUnknownFather=true;
           actor.pregnancyDueDay=day()+270;
-          prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+1;
-          prof.bodyFeastCount=(Number(prof.bodyFeastCount)||0)+1;
-          const roster=window.FamilyLife?.roster?.(window.GameEngine);
-          for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;c.bodyFeastCount=prof.bodyFeastCount;}
           api().credit(10000,actor.id);
           api().save();ui.renderAll?.();
           pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零（0/100），已进入怀孕状态（父亲未知），入账 +¥10,000，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。`},btnSelector('pawnFeast'));
