@@ -488,7 +488,7 @@
         const top=document.getElementById('topMoneyText');
         if(top)top.textContent='¥'+eng.state.money.toLocaleString();
       }
-      const prior=state.rapport.get(key)||0,next=Math.min(100,prior+event.gain);
+      const prior=state.rapport.get(key)||0,next=Math.min(100,prior+event.gain+(window.RelationshipBackground?.pair(a,b)||0));
       state.rapport.set(key,next);
       const [say,reply]=event.lines[(state.turn++)%event.lines.length];
       state.lines.push({actor:a.name,target:b.name,say,reply});
@@ -501,7 +501,7 @@
       const key=friendKey([a.id,b.id]);
       const lines=id==='place'?get(state.venue).talk:topics[id].lines;
       const [say,reply]=lines[(state.turn++)%lines.length];
-      const prior=state.rapport.get(key)||0,next=Math.min(100,prior+gains[id]);
+      const prior=state.rapport.get(key)||0,next=Math.min(100,prior+gains[id]+(window.RelationshipBackground?.pair(a,b)||0));
       state.rapport.set(key,next);
       state.notice=next>prior?'本次匿名好感 +'+(next-prior)+'。':'本次匿名好感已达 100。';
       state.lines.push({actor:a.name,target:b.name,say,reply});

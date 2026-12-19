@@ -4602,6 +4602,13 @@
 
         ${window.CareerDisclosure.markup(window.GameEngine,window.CareerDisclosure.profileContext(window.GameEngine,ch.id),this.escapeAttr,opts.careerFeedback)}
 
+        ${canEditProfile&&window.RelationshipOrientation.editable(window.GameEngine,ch.id,opts)?`<details class="profile-fold county-plan" id="profileBackground">
+          <summary>个人偏好 · 人种与地区</summary>
+          ${window.RelationshipBackground.markup(this,ch)}
+          <button type="button" class="btn-subtle" id="profileBackgroundSave">保存偏好</button>
+          <p class="item-desc" id="profileBackgroundFeedback" role="status"></p>
+        </details>`:''}
+
         ${canEditProfile&&window.RelationshipOrientation.editable(window.GameEngine,ch.id,opts)?`<details class="profile-fold county-plan" id="profileOrientation" ${opts.keepOrientation?'open':''}>
           <summary>个人意愿 · 取向</summary>
           <label for="profileOrientationSelect">以 ${this.escapeAttr(ch.name)} 的身份选择</label>
@@ -5112,6 +5119,13 @@
           }else reopenProfile({careerFeedback:out.msg});
         }else btn.closest('[data-career-disclosure]').querySelector('[role=status]').textContent=out.msg;
       }));
+      document.getElementById('profileBackgroundSave')?.addEventListener('click',()=>{
+        const details=document.getElementById('profileBackground'),eng=window.GameEngine;
+        const target=window.RelationshipOrientation.editable(eng,ch.id,modalTargetOpts);
+        const result=window.RelationshipBackground.set(eng,target?.char,details.querySelector('[data-background-pref]').value);
+        details.querySelector('[role=status]').textContent=result.msg;
+        if(result.ok)this.renderAll();
+      });
       document.getElementById('profileOrientationSave')?.addEventListener('click',()=>{
         const value=document.getElementById('profileOrientationSelect').value;
         const result=window.RelationshipOrientation.set(window.GameEngine,ch.id,modalTargetOpts,value);
