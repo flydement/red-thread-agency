@@ -84,11 +84,25 @@
     return any;
   }
 
+  // Quote once using the actual participants; charge only after successful recording.
+  function energyQuote(people,base=5,payers=people){
+    const n=window.N2;
+    if(!n?.energyCost||!n?.getEnergy)return {costs:[],reason:''};
+    const costs=payers.map(p=>({id:p.id,cost:n.energyCost(p.id,base,{bodyActivity:'intimacy',intimacyPartners:people}).cost}));
+    const low=people.find(p=>{const value=n.getEnergy(p.id),cost=costs.find(c=>c.id===p.id)?.cost||0;
+      return value<=0||value<cost;});
+    return {costs,reason:low?low.name+' 的精力不足，未扣除、未记次。':''};
+  }
+  function chargeEnergy(quote){
+    if(!quote||quote.reason)return '';
+    for(const {id,cost} of quote.costs)if(cost>0)window.N2.setEnergy(id,window.N2.getEnergy(id)-cost);
+    return quote.costs.length?' 精力 '+quote.costs.map(x=>'−'+x.cost).join(' / ')+'。':'';
+  }
   function concern(eng,viewer,target) {
     if(viewer?.preferNoIntimacyExperience!==true||!adult(viewer)||!adult(target)||!enabled(eng))return 0;
     if(!window.RelationshipOrientation.accepts(viewer,target))return 0;
     return status(target,eng)==='experienced'?14:0;
   }
 
-  window.PrivateHistory={adult,values,isLocked,hasLegacyExperience,status,label,preferenceLabel,update,record,recordOne,recordMany,concern};
+  window.PrivateHistory={adult,values,isLocked,hasLegacyExperience,status,label,preferenceLabel,update,record,recordOne,recordMany,energyQuote,chargeEnergy,concern};
 })();

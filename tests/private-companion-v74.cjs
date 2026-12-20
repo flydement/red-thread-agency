@@ -2,8 +2,10 @@
 const assert=require('node:assert/strict');
 global.window={
  HouseholdRelations:{adults:e=>e.state.enabled},
+ CountyChronicle:{data:s=>({adults:s.enabled})},
  FamilyLife:{related:(e,a,b)=>[a,b].includes('kin')}
 };
+require('../js/privateHistory.js');
 require('../js/privateCompanion.js');
 const h=window.PrivateCompanion;
 const char=(id,gender='F',extra={})=>({id,name:'人物'+id,age:29,gender,intimacyStatus:'none',...extra});
@@ -82,20 +84,20 @@ assert.equal(b.countyHouseholdPressure,true,'unrelated pressure flag is neither 
 delete b.countyHouseholdPressure;
 delete m.forced;
 assert.equal(list(live.id).intimateToday,true);
-const sameDayBefore=JSON.stringify(eng.state);
+const sameDayBefore=eng.state.privateCompanionThreads.find(x=>x.id===live.id).nextCheckDay;
 assert.equal(h.intimate(eng,live.id,b.id,'confirm').completed,false);
 assert.equal(h.intimate(eng,live.id,b.id,'confirm').ok,false,'each repeat needs both participants');
 assert.equal(h.intimate(eng,live.id,e.id,'decline').completed,false);
-assert.match(intimate(live.id,e.id,b.id).msg,/不重复计数/);
-assert.match(intimate(live.id,b.id,e.id).msg,/不重复计数/);
-assert.equal(JSON.stringify(eng.state),sameDayBefore,'same-day repeats do not mutate save data or discovery schedule');
-assert.equal(list(live.id).intimateCount,1);
+assert.match(intimate(live.id,e.id,b.id).msg,/记 1 次/);
+assert.match(intimate(live.id,b.id,e.id).msg,/记 1 次/);
+assert.equal(eng.state.privateCompanionThreads.find(x=>x.id===live.id).nextCheckDay,sameDayBefore,'repeats keep the initial discovery schedule');
+assert.equal(list(live.id).intimateCount,3);
 assert.deepEqual([list(live.id).chatCount,list(live.id).giftCount],[1,1]);
-assert.deepEqual([a.intimacyStatus,b.intimacyStatus],['none','none'],'ledger chatting and gifting do not touch intimate history');
+assert.deepEqual([a.intimacyStatus,b.intimacyStatus],['none','experienced'],'only completed encounters change intimate history');
 assert.equal(h.socialView(eng,e.id,b.id).affinity,61,'private actions do not modify social progression');
 eng.state.day++;
 assert.equal(list(live.id).intimateToday,false,'a new game day clears only the daily flag');
-assert.equal(list(live.id).intimateCount,1);
+assert.equal(list(live.id).intimateCount,3);
 eng.state.neighborAffairs=[{id:'old',participantIds:[a.id,c.id],status:'neighbor',affection:66}];
 const beforeNeighbor=JSON.stringify(eng.state.neighborAffairs);
 assert.equal(gate(a.id,c.id).ok,false,'external neighboring friendship must not bypass ledger threshold');

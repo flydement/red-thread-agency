@@ -4699,12 +4699,12 @@
           <button type="button" class="btn-subtle" id="profilePrivateSave">保存私密档案</button>
           ${dailyPartner?`<section class="county-plan" id="profileDailyPartner">
             <strong>现任伴侣沟通 · ${this.escapeAttr(dailyPartner.partner.name)}</strong>
-            <p class="item-desc">仅限当前伴侣，每个游戏日一次。不计入私密伴侣台账。${dailyPartner.married?'夫妻双方确认并完成亲密登记后，恩爱次数 +1。':''}</p>
+            <p class="item-desc">每日谈心仍有一次关系加成；之后可分别确认多次亲密互动，按精力结算。不计入私密伴侣台账。${dailyPartner.married?'夫妻双方确认并完成亲密登记后，恩爱次数 +1。':''}</p>
             ${dailyPartner.done?`<p id="profileDailyDone">今日已沟通。${this.escapeAttr(dailyPartner.lastText)}</p>`:`
               <label class="county-opt"><input type="checkbox" id="profileDailyConfirm">双方都愿意进行今天的对话</label>
               <div class="county-choices">${Object.entries(window.PrivatePartnerDaily.topics).map(([key,t])=>
                 `<button class="btn-subtle" type="button" data-profile-daily-topic="${key}" disabled>${this.escapeAttr(t.label)}</button>`).join('')}</div>`}
-            ${dailyPartner.done&&!dailyPartner.completed&&(dailyPartner.married||!dailyPartner.recorded)?`<div class="county-choices">
+            ${dailyPartner.done?`<div class="county-choices">
               ${dailyPartner.reason?`<p class="item-desc">${this.escapeAttr(dailyPartner.reason)}</p>`:`
                 <p class="item-desc">如双方自愿，可另行登记亲密经历。沟通或送礼都不等于同意。两人分别点击自己的头像确认后才登记。</p>
                 ${dailyPartner.reliefIds.length?'<p class="item-desc">外部压力只能由该人物选择处理，游戏币仅在双方分别同意并登记成功后扣除；不会替另一方同意，也不会改变关系状态。</p>':''}
@@ -4719,7 +4719,7 @@
                   </button>`;
                 }).join('')}`}
             </div>`:''}
-            ${dailyPartner.married&&dailyPartner.completed?'<p class="item-desc">今日这对夫妻已从此处记录 1 次恩爱。</p>':''}
+            ${dailyPartner.completedCount?`<p class="item-desc">今日已从这里完成 ${dailyPartner.completedCount} 次亲密互动；每次都需重新确认。</p>`:''}
             <p class="item-desc" id="profileDailyFeedback" role="status">${this.escapeAttr(opts.dailyFeedback||'')}</p>
           </section>`:''}
           ${(marriedRec||datingRec)?'<button type="button" class="btn-subtle" id="profilePrivateInvite">查看旧版伴侣私密剧情</button>':''}

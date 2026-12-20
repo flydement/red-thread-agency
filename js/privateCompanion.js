@@ -152,7 +152,7 @@
     const index=peopleIndex(eng),left=index.get(actorId),right=index.get(t.participantIds.find(p=>p!==actorId));
     const blocked=mode==='plan'?(connectionReason(eng,left,right)||orientationReason(left,right)||willingness(left,right)):intimacyReason(eng,left,right);
     if(blocked){pending.delete(id);return err(blocked);}
-    if(window.N2?.canSpendEnergy){
+    if(mode!=='plan'&&window.N2?.canSpendEnergy){
       const ec=window.N2.canSpendEnergy(actorId,'私密伴侣互动');
       if(!ec.ok)return err(ec.msg);
     }
@@ -176,22 +176,22 @@
       eng.saveGame();
       return {...out,completed:true};
     }
+    const history=window.PrivateHistory;
+    const initiator=people.find(p=>p.id===[...step.ids][0]);
+    const energy=history.energyQuote(people,5,[initiator]);
+    if(energy.reason)return err(energy.reason);
+    if(!history.recordMany(eng,people,{unprotected:mode==='risk'}))return err('当前不能登记，本次未扣除精力。');
     const birth=mode==='risk'&&(rng()<pregnancyRisk(people)?
       window.SecretFamily.beginCompanion(eng,id,people,[...step.ids]).msg:'本次未开始孕期。');
-    // Repeat encounters still require fresh consent, but do not write another daily record.
-    const already=t.intimateLastDay===today(eng);
-    if(!already){
-      t.intimateCount=Math.min(Number.MAX_SAFE_INTEGER,intimateCount(t)+1);
-      t.intimateLastDay=today(eng);
-      if(t.intimateCount===1)delete t.nextCheckDay; // Old text-only activity is not a private encounter.
-      if(!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
-    }
-    const eSpent=window.N2?.spendEnergy?window.N2.spendEnergy(actorId,5,'私密伴侣互动',{bodyActivity:'intimacy',intimacyPartners:people}):null;
-    window.PrivateHistory?.recordMany?.(eng,people,{unprotected:mode==='risk'});
+    t.intimateCount=Math.min(Number.MAX_SAFE_INTEGER,intimateCount(t)+1);
+    t.intimateLastDay=today(eng);
+    if(t.intimateCount===1)delete t.nextCheckDay;
+    if(!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
+    const energyNote=history.chargeEnergy(energy);
     const flirtReward=window.N2?.awardFlirtBonus?.(people,'私密伴侣')||{total:0,msg:''};
     eng.saveGame();
-    const msg=already?'双方已分别同意，私密沟通已完成；今天已记过，不重复计数。':`双方已分别同意，私密沟通记 1 次（累计 ${t.intimateCount} 次）。`;
-    return {ok:true,completed:true,count:t.intimateCount,flirtBonus:flirtReward.total,msg:msg+(birth||'')+flirtReward.msg+(eSpent?' '+eSpent.note:'')};
+    const msg=`双方已分别同意，私密沟通记 1 次（累计 ${t.intimateCount} 次）。`;
+    return {ok:true,completed:true,count:t.intimateCount,flirtBonus:flirtReward.total,msg:msg+(birth||'')+flirtReward.msg+energyNote};
   }
   function cancelIntimate(eng,id){pendingFor(eng).delete(id);}
 

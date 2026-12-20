@@ -45,7 +45,7 @@
     const scope=lockedActor?'mine':draft.listScope||'all';
     const visibleScope=scope==='mine'?myThreads:[...myThreads,...threads.filter(t=>!isMine(t))];
     const listModes={all:'全部',ready:'今日可记录',done:'今日已记录'};
-    const matchesMode=(t,mode)=>mode==='all'||(mode==='done'&&t.intimateToday)||(mode==='ready'&&!t.intimateToday&&!t.intimacyReason);
+    const matchesMode=(t,mode)=>mode==='all'||(mode==='done'&&t.intimateToday)||(mode==='ready'&&!t.intimacyReason);
     const shownThreads=visibleScope.filter(t=>matchesMode(t,draft.listMode||'all'));
     const state=eng.state;
     const incumbent=actor?[...(state.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m)),...(state.dating||[])]
@@ -113,7 +113,7 @@
       <details class="pc-section-fold pc-intimate-box" aria-label="私密沟通" data-pc-fold="intimate" ${draft.folds.intimate?'open':''}>
         <summary class="pc-disclosure-head"><strong>私密沟通</strong><small id="pcHistory">累计 <b>${active.intimateCount||0}</b> 次</small></summary>
         <div class="pc-disclosure-body">
-        <p class="item-desc">只保留次数，不保存逐条往来。每对人物每天可多次沟通，只在首次完成时记 1 次；普通聊天、送礼不计入。</p>
+        <p class="item-desc">只保留次数，不保存逐条往来。精力足够时同一天可以多次沟通，每次完成都记 1 次；普通聊天、送礼不计入。</p>
         ${active.intimacyReason?`<p class="item-desc">${esc(active.intimacyReason)}</p>`:''}
         <div class="county-choices">
           <button class="btn-primary" type="button" id="pcIntimate" data-pc-intimate-mode="safe" ${active.intimacyReason?'disabled':''}>${active.intimateToday?'再次私密沟通':'私密沟通'}</button>
@@ -282,8 +282,8 @@
       if(!active||trigger.disabled)return;
       const title={safe:'私密沟通',risk:'冒险私密沟通',plan:'自愿生育计划'}[mode];
       const explanation={
-        safe:'两位成年角色分别确认后，剧情淡出。个人档案记录本次经历；台账里，同一对当天只记一次。不扣游戏币，也不会开启孕期。',
-        risk:`双方分别确认愿意进行这次互动并接受生育风险后，在符合条件时有 ${active.riskPercent??api.riskPercent}% 的概率开始孕期。个人档案记录本次经历，台账里同一对当天只记一次。`,
+        safe:'两位成年角色分别确认后，剧情淡出。本次完成后，个人档案和台账各记 1 次，先点确认的人消耗精力。不扣游戏币，也不会开启孕期。',
+        risk:`双方分别确认愿意进行这次互动并接受生育风险后，在符合条件时有 ${active.riskPercent??api.riskPercent}% 的概率开始孕期。本次完成后，个人档案和台账各记 1 次，先点确认的人消耗精力。`,
         plan:'这是独立的生育计划，不进行私密互动，也不记沟通次数。双方分别确认愿意生育且符合条件后，必定登记孕期。'
       }[mode];
       api.cancelIntimate(eng,active.id);

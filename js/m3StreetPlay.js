@@ -106,6 +106,7 @@
   }
   return table;
  }
+ const settledDrafts=new WeakSet();
  const completedToday=(id,scene,kind)=>box(id)?.day===S().day&&box(id)?.today?.[scene+':'+kind]===true;
  function candidateMap(a,kind){
   const locals=kind==='social'?window.N2Town.nearby():[];
@@ -129,7 +130,7 @@
   const map=candidateMap(a,d.kind),guests=ids.map(id=>map.get(id));
   if(guests.some(p=>!p))return '有同行者已不在候选范围，或目前不便参加。';
   const people=[a,...guests];
-  if(people.some(p=>completedToday(p.id,d.scene,d.kind)))return '有人今天已完成本街景同类活动，不会重复结算。';
+  if(d.kind==='social'&&people.some(p=>completedToday(p.id,d.scene,d.kind)))return '有人今天已完成本街景的普通活动。';
   if(d.kind!=='social'){
    const threshold=group?45:30;
    const unfamiliar=guests.find(p=>N().rapport(p.id)<threshold);
@@ -149,6 +150,7 @@
  }
  function finish(d,confirmations,{persist=true}={}){
   if(!Array.isArray(confirmations))return bad('请逐位确认。');
+  if(d&&settledDrafts.has(d))return bad('本次确认已结算，请发起新活动。');
   const check=checked(d,confirmations);
   if(typeof check==='string')return bad(check);
   const {people,rule,energy}=check,a=people[0];
@@ -168,6 +170,7 @@
   }
   migrateLegacy();
   record(d.scene,d.kind,people.map(p=>p.id),rule.title);
+  settledDrafts.add(d);
   if(persist)N().save();
   return ok(d.kind==='social'?venues[d.scene][3]+(d.way==='twist'?' 你们试了即兴玩法。':'')+' 已记普通活动 1 场。':'所有人分别确认后，画面淡出。每位参加者各记 1 人次，没有改变关系或触发生育。');
  }
@@ -209,7 +212,7 @@
     <fieldset class="m348-pick"><legend>${group?'选择 2–4 位同行者':'选择 1 位同行者'}</legend>${options.length?options.map(p=>{
       const gender=p.gender==='F'?'女':p.gender==='M'?'男':'未登记';
       const r=N().rapport(p.id),label=p.name+' · '+gender+' · '+p.age+' 岁';
-      return `<label class="m348-check" data-m348-search="${esc(label)}"><input type="${group?'checkbox':'radio'}" name="guest" value="${esc(p.id)}" ${selected.has(p.id)?'checked':''}><span>${esc(label)}<small>熟悉度 ${r} · ${completedToday(p.id,scene,kind)?'今日已完成':'可选'}</small></span></label>`;
+      return `<label class="m348-check" data-m348-search="${esc(label)}"><input type="${group?'checkbox':'radio'}" name="guest" value="${esc(p.id)}" ${selected.has(p.id)?'checked':''}><span>${esc(label)}<small>熟悉度 ${r} · ${kind==='social'&&completedToday(p.id,scene,kind)?'今日已完成':'可选'}</small></span></label>`;
     }).join(''):'<p>暂无候选。可以先聊聊这条街的街坊。</p>'}</fieldset>
     ${kind==='social'?'<label class="n2-label">怎么参加<select name="playStyle"><option value="classic">按常规完成</option><option value="twist" '+(way==='twist'?'selected':'')+'>'+esc(sidePaths[scene])+'</option></select></label>':''}
     <div class="county-choices"><button class="btn-primary" type="submit" ${options.length?'':'disabled'}>核对人员与费用</button></div></form>`}

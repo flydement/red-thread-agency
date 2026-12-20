@@ -26,7 +26,8 @@ const decide=(e,who,yes=true,selfRelief=true)=>n.decide(e,'a',who,yes,{selfRelie
   assert.equal(a.countyHouseholdPressure,true);
   assert.equal(b.countyHouseholdPressure,false);
   assert.ok(a.intimacyConfirmed&&b.intimacyConfirmed);
-  assert.equal(decide(e,'a').ok,false,'cannot charge twice');
+  assert.equal(decide(e,'a').ok,true,'new round must start with fresh consent');
+  assert.equal(e.state.money,10000,'no repeat charge before second consent');
 }
 {
   const {e,a,b}=fixture(['a','b'],15000);
@@ -111,8 +112,8 @@ const decide=(e,who,yes=true,selfRelief=true)=>n.decide(e,'a',who,yes,{selfRelie
   assert.equal(decide(e,'a').ok,false);
   assert.equal(e.state.spouseIntimacyCounts,undefined);
   delete pair.spouseIntimacyPrefs;
-  pair.privateDaily.intimacyRecorded=true;
-  assert.equal(decide(e,'b').ok,false,'an already completed legacy private record must not be backfilled');
+  pair.privateDaily.intimacyRecorded=true;pair.privateDaily.confirmedIds=['a','b'];
+  assert.equal(decide(e,'b').ok,true,'allow a fresh approval');
   assert.equal(e.state.spouseIntimacyCounts,undefined);
 }
 console.log('v94 Daily relief: actor-specific approvals, nonpersisted intent, forced/refusal/age/kin/ledger failure, exact current pair/day and atomic single/double charge PASS');

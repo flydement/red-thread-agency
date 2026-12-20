@@ -49,7 +49,7 @@
  const future=r=>['booked','met'].includes(r.status)&&at(r)>=now();
  const validDay=()=>Number.isSafeInteger(S().day)&&S().day>0&&[0,1,2].includes(S().period);
  const shouldShow=r=>future(r)||r.day===S().day&&r.status!=='cancelled';
- const key=r=>JSON.stringify([r.from,r.to,r.scene,r.day,r.choice]);
+ const key=r=>JSON.stringify([r.from,r.to,r.scene,r.day,r.choice,r.m375Serial??0]);
  function pairBlock(a,b,sc,choice){
   if(!adults())return '请先开启成人关系剧情。';
   if(!okPerson(a)||!okPerson(b)||a.id===b.id||!N().known(b.id))return '请选一位已认识、目前愿意交谈和赴约的成年人。';
@@ -77,9 +77,12 @@
   const match=times.find(r=>!pairBlock(a,b,sc,r.choice));
   if(!match)return bad(pairBlock(a,b,sc,times[0].choice));
   const old=rows().filter(r=>r.status!=='cancelled');
-  if(old.some(r=>(has(r,a.id)||has(r,b.id))&&
-    (future(r)||r.day===match.day&&['met','closed','done'].includes(r.status))))return bad('有人已有未结束的预约，或当天已赴过约。');
-  S().m354VenueInvites=[...old,{from:a.id,to:b.id,scene:sc,choice:match.choice,day:match.day,status:'booked'}];
+  if(old.some(r=>(has(r,a.id)||has(r,b.id))&&future(r)))return bad('有人已有未结束的预约，请先完成或取消。');
+  const serial=Math.max(integer(S().m375VenueSequence),...old.map(r=>integer(r.m375Serial)))+1;
+  S().m375VenueSequence=serial;
+  const completed=old.filter(r=>!future(r)).slice(-120);
+  S().m354VenueInvites=[...old.filter(future),...completed,
+    {from:a.id,to:b.id,scene:sc,choice:match.choice,day:match.day,status:'booked',m375Serial:serial}];
   N().save();
   return good('双方互选成功：第 '+match.day+' 天'+periodNames[match.hour]+'见。只是预约，未扣款、不计性行为。');
  }
@@ -93,8 +96,9 @@
   const block=pairBlock(a,b,r.scene,r.choice);if(block)return bad(block);
   if(!checkBoth(ids(r),confirmations))return bad('双方需分别确认本次选择，未勾选不算同意。');
   if(action==='arrive'&&r.status==='booked'){
+   const todayBonus=rows().some(x=>x!==r&&x.day===r.day&&(has(x,a.id)||has(x,b.id))&&['met','closed','done'].includes(x.status));
    r.status='met';record(a.id,'dates');record(b.id,'dates');
-   const p=plan(r.scene,r.choice),pts=N().gainRapport(b.id,p[3],{affection:false});
+   const p=plan(r.scene,r.choice),pts=todayBonus?0:N().gainRapport(b.id,p[3],{affection:false});
    N().save();
    return good(p[4]+' 熟悉度 +'+pts+'；没有增加性行为次数和性经验。');
   }
