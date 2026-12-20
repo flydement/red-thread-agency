@@ -43,7 +43,7 @@
     if(!b)return fail('今晚没有共同勾选至少 5 类、且可以接受邀请的成年对象。未计次。');
     const occurrences=1+Math.max(0,Math.min(4,Math.floor(rng()*5)||0));
     if(!saveRow(c,{...c.row,stage:'offered',peer:b.id,occurrences}))return fail('存档失败，邀约尚未发起。');
-    return ok('已提出邀请，尚未结算。');
+    return ok('已随机匹配 1 位对象，尚未结算。');
   }
   function stop(){
     const c=context();
@@ -62,17 +62,18 @@
     const fields=['intimacyStatus','intimacyConfirmed','sexualHistoryLocked'];
     const peopleState=[...copies].map(p=>[p,fields.map(k=>[k,Object.hasOwn(p,k),p[k]])]);
     c.e.state.m36Experience={...before};
-    if(!window.PrivateHistory.recordMany(c.e,[c.a,b],{occurrences:r.occurrences,activity:'club'})||
-        !saveRow(c,{...r,stage:'done'})){
+    const unprotected=view.usingProtection===false;
+    if(!window.PrivateHistory.recordMany(c.e,[c.a,b],{occurrences:r.occurrences,activity:'club',unprotected})||
+        !saveRow(c,{...r,stage:'done',unprotected})){
       c.e.state.m36Experience=before;
       for(const [p,previous] of peopleState)for(const [f,had,v] of previous){
         if(had)p[f]=v;else delete p[f];
       }
       return fail('这次没有写入存档，经历次数未增加。');
     }
-    return ok('双方清醒并确认，已为各自记 '+r.occurrences+' 人次；新增至少 5 个双方共同勾选的类型。');
+    return ok('双方已确认，各记 '+r.occurrences+' 次互动。');
   }
-  function open(ui,back,notice=''){
+  function open(ui,back,result=null,inputs={}){
     const c=context();
     if(!c){
       ui.openModal('<section class="n2-street-panel"><h2 class="section-heading">夜店小酌 · 散场再约</h2>'+
@@ -81,34 +82,81 @@
     }
     const esc=ui.escapeAttr,r=c.row,peer=r?.peer?N().lookup(r.peer):null;
     const button=(id,label,cl='btn-subtle')=>'<button type="button" id="'+id+'" class="'+cl+'">'+label+'</button>';
-    const roster=peer?[c.a,peer]:[];
-    const check=(name,id)=>'<label class="county-opt"><input type="checkbox" data-m389-clear="'+esc(id)+'"> '+esc(name)+'：我已清醒，自愿确认本次邀约</label>';
-    const body=!r?
-      '<p>票价 ¥500，从个人钱包支付。买票、喝酒和聊天本身不计亲密经历。</p>'+
-        '<p>当前个人钱包：¥'+N().balance(c.a.id,'personal').toLocaleString('zh-CN')+'</p>'+button('m389ClubPay','支付 ¥500 入场','btn-primary'):
-      r.stage==='social'?'<p>已入场。清醒并且自己想继续，才可以主动发起；也能只聊天，直接离开。</p>'+
-        '<label class="county-opt"><input type="checkbox" id="m389ClubSober"> 我现在清醒，愿意主动发起邀约</label>'+
-        '<div class="county-choices">'+button('m389ClubInvite','主动邀约','btn-primary')+button('m389ClubStop','今晚只聊天')+'</div>':
-      r.stage==='offered'&&peer?'<p>准备邀请 <strong>'+esc(peer.name)+'</strong>，完成后各记 <strong>'+r.occurrences+
-        ' 人次</strong>。不会替任何一位确认。</p><fieldset class="n2-consent"><legend>分别确认</legend>'+
-        roster.map(person=>check(person.name,person.id)).join('')+'</fieldset><div class="county-choices">'+
-        button('m389ClubFinish','确认并结算','btn-primary')+button('m389ClubStop','不继续')+'</div>':
-      '<p>'+(r.stage==='done'?'本张票已结算，不会重复计次。':'本张票已结束，没有新增经历。')+'</p>'+
-      button('m389ClubPay','再买一张 · ¥500','btn-primary');
-    ui.openModal('<section id="m389Club" class="n2-street-panel" aria-labelledby="m389ClubTitle">'+
-      '<header class="n2-street-top"><h2 class="section-heading" id="m389ClubTitle">夜店小酌 · 散场再约</h2>'+
-      button('m389ClubBack','返回负责人')+'</header><div class="county-plan">'+body+'</div>'+
-      '<p class="n2-street-note" role="status">'+esc(notice)+'</p></section>','n2-street-modal');
+    const actions=(contents,solo=false)=>'<div class="m390-club-actions'+(solo?' m390-club-single':'')+'">'+contents+'</div>';
+    const ticket=r?.stage||'entry',offered=ticket==='offered',done=ticket==='done';
+    const count=Number.isSafeInteger(r?.occurrences)&&r.occurrences>=1&&r.occurrences<=5?r.occurrences:'—';
+    const protection=inputs.usingProtection!==false;
+    const proof=(p)=>'<label class="m390-club-check"><input type="checkbox" data-m389-clear="'+esc(p.id)+'" '+
+      (inputs.ids?.includes(p.id)?'checked':'')+'><span><strong>'+esc(p.name)+(p.id===c.a.id?' · 我':'')+
+      '</strong><small>我已清醒，自愿同意本次邀约和上面的安全措施选项。</small></span></label>';
+    const numbers='<dl class="m390-club-numbers"><div><dt>邀约对象</dt><dd>1 <small>位</small></dd></div>'+
+      '<div><dt>'+(done?'实际互动':'预计互动')+'</dt><dd>'+count+' <small>次</small></dd></div></dl>';
+    const who='<p class="m390-club-matched"><span>对象</span><strong>'+esc(peer?.name||'已记录对象')+'</strong></p>';
+    const unit=done?'共 2 位参与者；与同一位对象互动 '+count+' 次，双方各记 '+count+' 次。':
+      '共 2 位参与者；预计与同一位对象互动 '+count+' 次。互动次数不是对象人数。';
+    let body,tag;
+    if(!r){
+      tag='尚未入场';
+      body='<p>门票从个人钱包支付。买票、小酌或聊天，不计亲密互动。</p>'+
+        '<p class="m390-club-matched"><span>个人钱包</span><strong>¥'+N().balance(c.a.id,'personal').toLocaleString('zh-CN')+'</strong></p>'+
+        actions(button('m389ClubPay','支付 ¥500 入场','btn-primary'),true);
+    }else if(ticket==='social'){
+      tag='已入场';
+      body='<p>想继续时，随机邀约 <strong>1 位</strong>符合条件的成年对象。也可以只聊天，不记互动次数。</p>'+
+        '<label class="m390-club-check"><input type="checkbox" id="m389ClubSober" '+(inputs.sober?'checked':'')+
+        '><span>我现在清醒，愿意主动发起邀约。</span></label>'+
+        actions(button('m389ClubInvite','随机邀 1 位','btn-primary')+button('m389ClubStop','只聊天'));
+    }else if(offered&&peer){
+      tag='待双方确认';
+      body=who+numbers+'<p class="m390-club-note">'+unit+'</p>'+
+        '<label class="m390-club-check m390-club-protection"><input type="checkbox" id="m390Protection" '+
+          (protection?'checked':'')+'><span><strong>使用安全措施</strong><small id="m390ProtectionStatus">'+
+          (protection?'本场计入「使用安全措施」。':'本场计入「未使用安全措施」。')+'仅影响次数统计。</small></span></label>'+
+        '<fieldset class="m390-club-confirm"><legend>两位分别确认</legend>'+[c.a,peer].map(proof).join('')+'</fieldset>'+
+        actions(button('m389ClubFinish','确认并结算','btn-primary')+button('m389ClubStop','不继续'));
+    }else if(offered){
+      tag='对象暂不可用';
+      body='<p>对象已不在当前名册，无法结算这张票。</p>'+actions(button('m389ClubStop','结束本次邀约'),true);
+    }else if(done){
+      tag='已结算';
+      body=who+numbers+'<p class="m390-club-note">'+unit+'</p>'+
+        '<p class="m390-club-receipt"><strong>'+(r.unprotected===true?'未使用安全措施':'使用安全措施')+
+        '</strong><span>本张票不会重复记次。</span></p>'+actions(button('m389ClubPay','再买一张 · ¥500','btn-primary'),true);
+    }else{
+      tag='已结束';
+      body='<p>没有新增互动记录。</p>'+actions(button('m389ClubPay','再买一张 · ¥500','btn-primary'),true);
+    }
+    const feedback=result?.msg&&!(done&&result.ok)?'<p class="m390-club-feedback'+(result.ok?'':' m390-club-warning')+
+      '" role="status">'+esc(result.msg)+'</p>':'';
+    ui.openModal('<section id="m389Club" class="n2-street-panel m390-club" aria-labelledby="m389ClubTitle">'+
+      '<header class="m390-club-head"><div><span class="m390-club-tag">'+tag+'</span>'+
+      '<h2 class="section-heading" id="m389ClubTitle">夜店小酌 · 散场再约</h2></div>'+
+      button('m389ClubBack','返回负责人')+'</header><div class="m390-club-body">'+body+feedback+'</div></section>','n2-street-modal');
     const root=document.getElementById('m389Club'),at=id=>root.querySelector('#'+id);
+    const checks=()=>[...root.querySelectorAll('[data-m389-clear]')];
+    const values=()=>checks().filter(x=>x.checked).map(x=>x.dataset.m389Clear);
+    const snapshot=()=>({ids:values(),usingProtection:at('m390Protection')?.checked,sober:at('m389ClubSober')?.checked});
     const act=(id,fn)=>at(id)?.addEventListener('click',()=>{
       if(!root.isConnected||context()?.a?.id!==c.a.id)return;
-      const {msg}=fn();open(ui,back,msg);
+      const old=snapshot(),res=fn(old);open(ui,back,res,res.ok?{}:old);
     });
+    const sync=()=>{
+      if(at('m389ClubInvite'))at('m389ClubInvite').disabled=!at('m389ClubSober').checked;
+      if(at('m389ClubFinish'))at('m389ClubFinish').disabled=values().length!==2;
+    };
+    root.addEventListener('change',e=>{
+      if(e.target===at('m390Protection')){
+        for(const input of checks())input.checked=false;
+        at('m390ProtectionStatus').textContent=(e.target.checked?'本场计入「使用安全措施」。':'本场计入「未使用安全措施」。')+
+          '选项已变更，请两位重新确认。';
+      }
+      sync();
+    });
+    sync();
     at('m389ClubBack').addEventListener('click',back);
     act('m389ClubPay',pay);act('m389ClubStop',stop);
-    act('m389ClubInvite',()=>invite({sober:at('m389ClubSober').checked}));
-    act('m389ClubFinish',()=>finish(Array.from(root.querySelectorAll('[data-m389-clear]:checked')).map(x=>x.dataset.m389Clear),
-      {day:c.day,actor:c.a.id,peer:r?.peer,ticket:r?.ticket}));
+    act('m389ClubInvite',v=>invite({sober:v.sober}));
+    act('m389ClubFinish',v=>finish(v.ids,{day:c.day,actor:c.a.id,peer:r?.peer,ticket:r?.ticket,usingProtection:v.usingProtection}));
   }
   window.M389Nightclub=Object.freeze({open,context,pay,invite,stop,finish});
 })();

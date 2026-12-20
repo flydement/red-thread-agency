@@ -38,7 +38,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const old=await read(index);
   await page.getByText('类型明细',{exact:true}).click();
   assert.doesNotMatch(await page.locator('#m386ExperienceBreakdown').innerText(),/旧档估算/);
-  await page.locator('#m386ExperienceBreakdown').getByText('预留分类',{exact:true}).click();
+  await page.locator('#m386ExperienceBreakdown').getByText('特殊分类',{exact:true}).click();
   assert.match(await page.locator('#m386ExperienceBreakdown').innerText(),/拳交\s*0 次/);
   assert.match(await page.locator('#m386ExperienceBreakdown').innerText(),/阴交\s*40 次/);
   assert.deepEqual(old.estimated,{hand:0,oral:20,chest:20,foot:13,vaginal:40,anal:8,sm:0,exposure:0});
@@ -110,6 +110,15 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(Object.values(body.feastDem).reduce((a,b)=>a+b,0),5);
   assert(Object.values(body.categories).every(v=>v===0));
   assert.equal((await read(index)).feast,0);
+  const legacyFeast=await page.evaluate(()=>{
+    const id='test-legacy-feast',e=GameEngine;
+    e.state.m36Experience['p:'+id]={count:'10'};
+    e.state.n2.profiles['p:'+id]={bodyFeastCount:2};
+    const q=M386ExperienceDetails.report(e,id,10n);
+    return [Number(q.feast),Number(q.feastDem.local),Number(q.feastDem.black+q.feastDem.white+q.feastDem.same),Number(q.backgrounds.local)];
+  });
+  assert.deepEqual(legacyFeast,[10,10,0,10]);
+
   const defaults=await page.evaluate(()=>{
     const e=GameEngine, male=N2.lookup('test-black');
     const before=M386ExperienceDetails.report(e,male.id,M3Experience.summary(e,male.id).total);

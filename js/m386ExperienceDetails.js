@@ -205,7 +205,7 @@
     const backgrounds=Object.fromEntries(Object.keys(demographics).map(k=>[k,n(x.dem?.[k])]));
     backgrounds.white+=fixed;
     backgrounds.genderUnknown+=fixed+feastLegacy;
-    backgrounds.unknown+=feastLegacy;
+    backgrounds.local+=feastLegacy;
     const shared=Object.entries(r.shared335||{}).filter(([k,v])=>k.startsWith('p:')&&n(v)>n(x.shared?.[k]));
     const roster=shared.length?window.FamilyLife?.roster?.(e,{includeOrdained:true}):null;
     const self=roster?.get(id)?.[0]||window.N2?.lookup?.(id),archived=new Map();
@@ -235,6 +235,7 @@
     const fromStreet=oldGeneric*BigInt(cutA)/100n,fromHotel=oldGeneric*BigInt(cutB)/100n-fromStreet;
     bySource.street+=fromStreet;bySource.hotel+=fromHotel;bySource.dating+=oldGeneric-fromStreet-fromHotel;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
+    feastDem.local+=feastLegacy;
     return {categories,estimated,backgrounds,legacy:oldGeneric,groups:n(x.groups)+fifties+feasts,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
       feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};
@@ -247,7 +248,7 @@
     return '<details class="m386-subfold m386-settings"><summary>性交接受范围 <span>可多选</span></summary>'+
       '<fieldset class="m386-fold-content" id="m386ExperienceOptions" aria-label="性交接受范围">'+
       '<p class="m386-caption">只影响以后的类型。双方只取共同接受项，不替代当次确认；全不选不记类型明细。</p>'+
-      opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>预留分类 <span>按活动开放</span></summary>'+
+      opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>特殊分类 <span>按活动开放</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。夜店仅抽适用项目，未开放项目不会计次。</p>'+
       opts(Object.keys(future))+'</div></details><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
       '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>';
@@ -270,14 +271,13 @@
       ' 次</strong><small>'+format(q.groupPeers)+' 对象人次</small></div>';
     return '<div id="m386ExperienceBreakdown">'+
       fold('类型明细',cells(types,q.categories)+
-        fold('预留分类',cells(future,q.categories))+
+        fold('特殊分类',cells(future,q.categories))+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
         '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
       fold('参与对象',activityTotals+cells({local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',same:'同性'},q.backgrounds)+
         '<p class="m386-caption">两人及以上每场加 1 次。对象按人次计；缺背景按固定随机补分（国人为主），缺性别按男性。同性和背景可以重叠。</p>')+
       fold('按来源',cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
-      (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem)+
-        (q.feastLegacy?'<p class="m386-caption">另有旧档 '+format(q.feastLegacy)+' 人次未记录分组。</p>':''),
+      (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
   window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,clubRange,background});
