@@ -1,6 +1,7 @@
 """Bake fit points for 360x480 portrait atlas cells. Models are build-time only.
 
 Usage: python tools/calibrate-portrait-fit.py FACE_LANDMARKER.task POSE_LITE.task SELFIE_MULTICLASS.tflite
+Optionally pass atlas group names after the model paths to update only those groups.
 Requires mediapipe, numpy and Pillow. It never loads user saves or photos.
 """
 from pathlib import Path
@@ -17,6 +18,12 @@ maps = json.loads(subprocess.check_output([
 console.log(JSON.stringify({...PORTRAIT_ATLAS,...Object.fromEntries(Object.values(PORTRAIT_NPC).map(e=>[e.template,e.tile])),
  ...Object.fromEntries(Object.entries(PORTRAIT_SUMMER).map(([k,e])=>[k,e.tile]))}));"""
 ], cwd=root))
+groups=set(sys.argv[4:])
+if groups:
+    unknown=groups-{value[0] for value in maps.values()}
+    if unknown:
+        sys.exit('Unknown atlas group: '+', '.join(sorted(unknown)))
+    maps={key:value for key,value in maps.items() if value[0] in groups}
 vision = mp.tasks.vision
 model = lambda p: mp.tasks.BaseOptions(model_asset_path=p)
 face = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(
@@ -108,4 +115,13 @@ for k,(file,x,y) in maps.items():
     fit[k]={'eye':ints(*L,*R),'ear':ear,'neck':ints(*ends,nx,ny,sy),'top':top,'pin':pins,'clip':corridor}
 face.close();pose.close();seg.close()
 print(f'{len(fit)} / {len(maps)} calibrated; missing: {", ".join(no_face)}')
-(target:=root/'js/portraitFit.js').write_text("'use strict';\n// Measured portrait accessory landmarks, in 360×480 cell coordinates. No model runs in the browser.\nwindow.PORTRAIT_FIT = Object.freeze({\n"+'\n'.join('  '+json.dumps(k)+':'+json.dumps(v,separators=(',',':'))+',' for k,v in fit.items())+'\n});\n')
+if no_face:
+    sys.exit('No output replaced: unresolved landmark(s).')
+target=root/'js/portraitFit.js'
+if groups:
+    prior=json.loads(subprocess.check_output([
+        'node','-e',"global.window=global;require('./js/portraitFit');console.log(JSON.stringify(PORTRAIT_FIT));"
+    ],cwd=root))
+    prior.update(fit)
+    fit=prior
+target.write_text("'use strict';\n// Measured portrait accessory landmarks, in 360×480 cell coordinates. No model runs in the browser.\nwindow.PORTRAIT_FIT = Object.freeze({\n"+'\n'.join('  '+json.dumps(k)+':'+json.dumps(v,separators=(',',':'))+',' for k,v in fit.items())+'\n});\n')

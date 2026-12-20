@@ -33,16 +33,26 @@ const {chromium}=require('playwright');
    if(!['f_teen_fresh','f_campus_bright'].includes(PortraitEngine.resolveLook(teen).templateId))throw Error('Minor portrait not enforced');
    const portraits=list.concat(teen);
    if(all) {
+    if(Object.keys(PORTRAIT_SUMMER).length!==133)throw Error('Summer roster missing');
+    for(const [templateId,m] of Object.entries(PORTRAIT_SUMMER)){
+     const nationality={jp:'日本',kr:'韩国',sea:'印尼',africa:'尼日利亚',west:'法国'}[m.region];
+     const ethnicityTag={jp:'东亚',kr:'东亚',sea:'东南亚',africa:'黑人',west:'白人'}[m.region];
+     const c={id:'audit_'+templateId,gender:templateId[0].toUpperCase(),age:m.age,isForeign:!!m.region,nationality,ethnicityTag,faith:m.hair==='scarf'?'穆斯林':'',
+       look:{templateId,_v2Resolved:true,_manualLocked:true,acc:'none'}};
+     if(PortraitEngine.resolveLook(c).templateId!==templateId)throw Error('Summer fixture did not keep '+templateId);
+     portraits.push(c);
+    }
     if(Object.keys(PORTRAIT_ATLAS).length!==74)throw Error('Legacy roster missing');
     for(const [id,tile] of Object.entries(PORTRAIT_ATLAS)){
-     if(!tile[0].match(/^redraw6[45]-/))throw Error('Legacy mapping missing '+id);
+     if(!tile[0].match(/^(redraw65-|studio66-)/))throw Error('Legacy mapping missing '+id);
      const gender=id[0].toUpperCase();
      const c={id:'test_'+id,gender,age:27,look:{templateId:id,_v2Resolved:true,_manualLocked:true,acc:'none'}};
      if(id.includes('_intl_')){
-      c.isForeign=true;
+      c.isForeign=true;c.faith='穆斯林';
       c.nationality=id.includes('_jp_')?'日本':id.includes('_kr_')?'韩国':id.includes('_sea_')?'印尼':id.includes('_black_')?'尼日利亚':'法国';
       c.ethnicityTag=id.includes('_black_')?'黑人':id.includes('_white_')||id.includes('_wf_')||id.includes('_wm_')?'白人':id.includes('_sea_')?'东南亚':'东亚';
      }
+     if(PortraitEngine.resolveLook(c).templateId!==id)throw Error('Legacy fixture did not keep '+id);
      portraits.push(c);
     }
    }

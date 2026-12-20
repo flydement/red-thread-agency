@@ -15,10 +15,10 @@ figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:9px;overf
 .art{aspect-ratio:3/4;background-color:#fcfcfa;background-repeat:no-repeat}
 figure.hero{border-color:#749a86}figcaption{padding:6px 8px;font-size:.82rem}
 </style>
-<script src="js/portraitCatalog.js?v=m3.65" defer></script>
-<script src="js/portraitSummer.js?v=m3.65" defer></script></head>
+<script src="js/portraitCatalog.js?v=m3.66" defer></script>
+<script src="js/portraitSummer.js?v=m3.66" defer></script></head>
 <body><main>
-<a href="./?v=m3.65">返回红线事务所</a>
+<a href="./?v=m3.66">返回红线事务所</a>
 <h1>夏日新面孔</h1><p>浏览夏日系列、旧立绘转绘及固定 NPC。已有角色沿用自己的立绘编号与换装。</p>
 <div class="filters" id="filters" aria-label="筛选立绘">
 <button type="button" data-filter="all" aria-pressed="true">夏日系列</button>
@@ -36,7 +36,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  const rows=Object.entries(window.PORTRAIT_SUMMER||{}).sort((a,b)=>Number(b[1].glasses&&b[1].tile[0].endsWith('-reference'))-Number(a[1].glasses&&a[1].tile[0].endsWith('-reference')));
  const grid=document.getElementById('grid'),count=document.getElementById('count'),filters=document.getElementById('filters');
  const origin={jp:'日本',kr:'韩国',sea:'东南亚',africa:'非洲裔',west:'欧美'};
- const observer=new IntersectionObserver(entries=>{for(const v of entries)if(v.isIntersecting){v.target.style.backgroundImage='url("assets/portraits/unified/'+v.target.dataset.pack+'.webp?v='+(v.target.dataset.pack.startsWith('summer63-')?'363':v.target.dataset.pack==='redraw65-cast'?'365':'364')+'")';observer.unobserve(v.target);}},{rootMargin:'160px'});
+ const observer=new IntersectionObserver(entries=>{for(const v of entries)if(v.isIntersecting){v.target.style.backgroundImage='url("assets/portraits/unified/'+v.target.dataset.pack+'.webp?v='+(v.target.dataset.pack.startsWith('summer63-')?'363':v.target.dataset.pack==='redraw65-cast'?'365':v.target.dataset.pack.startsWith('studio66-')?'366':'364')+'")';observer.unobserve(v.target);}},{rootMargin:'160px'});
  function draw(key){
   observer.disconnect();grid.replaceChildren();
   const chosen=key==='legacy'?Object.entries(window.PORTRAIT_ATLAS||{}).map(([id,tile])=>[id,{tile,redraw:true}])
@@ -46,8 +46,8 @@ window.addEventListener('DOMContentLoaded',()=>{
   for(const [id,m] of chosen){
    const f=document.createElement('figure'),art=document.createElement('div'),cap=document.createElement('figcaption');
    const [pack,x,y]=m.tile,single=pack.endsWith('-reference')||pack.endsWith('-reception');
-   const columns=pack==='redraw65-cast'?2:pack.startsWith('redraw64-')&&(pack.endsWith('-misc')||pack.endsWith('-women-2'))?3:4;
-   const label=m.name||({m_sport_coach:'程志远 · 驾校教练',f_gentle_nurse:'苏晴 · 儿科护士'}[id])||(m.redraw?(id.includes('_intl_')?'外国角色':'本地角色')+' · '+(id.startsWith('f_')?'女':'男'):(single?'细框眼镜 · 浅粉挂脖':(m.region?origin[m.region]:'本地')+' · '+(id.startsWith('f_')?'女性':'男性')));
+   const columns=pack==='redraw65-cast'?2:pack.startsWith('studio66-')&&(pack.endsWith('-misc')||pack.endsWith('-women-2'))?3:4;
+   const label=m.name||({m_sport_coach:'程志远 · 驾校教练',f_gentle_nurse:'苏晴 · 儿科护士',m_honest_tech:'周建军 · 初始会员',f_refined_snob:'林晓薇 · 初始会员'}[id])||(m.redraw?(id.includes('_intl_')?'外国角色':'本地角色')+' · '+(id.startsWith('f_')?'女':'男'):(single?'细框眼镜 · 浅粉挂脖':(m.region?origin[m.region]:'本地')+' · '+(id.startsWith('f_')?'女性':'男性')));
    f.classList.toggle('hero',single);art.className='art';art.dataset.pack=pack;
    const rows=pack==='redraw65-cast'?2:3;
    art.style.backgroundSize=single?'100% 100%':(columns*100)+'% '+(rows*100)+'%';

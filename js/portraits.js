@@ -6,7 +6,7 @@
    - 自动边缘漫水抠像（完整保留白衬衫/小香风外套等衣物内部亮部，仅剔除纯白外背景）
    - 像素级 HSL 服装换色（100% 保留粗花呢/针织/西装/风衣真实布料纹理、纽扣与光影褶皱）
    - 自动轮廓锚点识别：精准叠加写实细金丝眼镜、珍珠/玉兰发簪、耳坠、金链/玉坠与工牌挂绳
-   - 6 种写实情绪氛围光影（平静 / 心动暖霞 / 犹豫微汗 / 嫌弃冷影 / 勉强成婚 / 离婚沧桑）
+   - 柔光背景提供轻微色温反馈，情绪不再叠加在脸上
    ========================================================================== */
 
 (function () {
@@ -15,7 +15,7 @@
   const residents = window.PORTRAIT_NPC || {};
   const accessoryFit = window.PORTRAIT_FIT || {};
   const residentFaces = Object.fromEntries(Object.values(residents).map(entry=>[entry.template,entry]));
-  const fallback = { f:'assets/portraits/unified/redraw64-fallback-f.webp',m:'assets/portraits/unified/redraw64-fallback-m.webp' };
+  const fallback = { f:'assets/portraits/unified/studio66-fallback-f.webp',m:'assets/portraits/unified/studio66-fallback-m.webp' };
   const portraitExtra = {...summer,...residentFaces};
   const ATLAS = {...legacy,...Object.fromEntries(Object.entries(portraitExtra).map(([id,entry])=>[id,entry.tile]))};
   const TEMPLATE_FILES = Object.fromEntries(Object.keys(ATLAS).map(id=>[id,fallback[id[0]]]));
@@ -761,63 +761,20 @@
     return base;
   }
 
-  // 绘制国风暖宣纸与木格窗光影背景
+  // Seamless studio light across every source: never add grid, halo or mood stickers to the face.
   function drawStudioBackdrop(ctx, char, mood) {
-    const isRich = char.wealthTier === 3;
-    const grad = ctx.createRadialGradient(CW * 0.5, CH * 0.34, 24, CW * 0.5, CH * 0.45, CH * 0.72);
-
-    if (mood === 'heart') {
-      grad.addColorStop(0, '#fff7f5');
-      grad.addColorStop(0.55, '#f7e1dc');
-      grad.addColorStop(1, '#e4c2ba');
-    } else if (mood === 'disgust') {
-      grad.addColorStop(0, '#f0f1f4');
-      grad.addColorStop(0.65, '#d9dce2');
-      grad.addColorStop(1, '#bcc2cc');
-    } else if (mood === 'divorced') {
-      grad.addColorStop(0, '#efeae4');
-      grad.addColorStop(0.65, '#d6cec4');
-      grad.addColorStop(1, '#b8afa4');
-    } else if (isRich) {
-      grad.addColorStop(0, '#fffaf0');
-      grad.addColorStop(0.6, '#f3e4c8');
-      grad.addColorStop(1, '#dec59a');
-    } else {
-      grad.addColorStop(0, '#fcf8f2');
-      grad.addColorStop(0.6, '#ede3d4');
-      grad.addColorStop(1, '#d8cab7');
-    }
-
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, CW, CH);
-
-    // 柔和中式月亮门光晕与古典窗棂暗影
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 252, 246, 0.46)';
-    ctx.beginPath();
-    ctx.arc(CW * 0.5, CH * 0.35, 132, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(138, 108, 78, 0.13)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(CW * 0.5, CH * 0.35, 122, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 顶部雅致窗格纹理
-    ctx.strokeStyle = 'rgba(120, 90, 65, 0.08)';
-    ctx.lineWidth = 1;
-    for (let gx = 24; gx < CW; gx += 36) {
-      ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, 96);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(0, 46);
-    ctx.lineTo(CW, 46);
-    ctx.stroke();
-    ctx.restore();
+    const tones={
+      heart:['#fbf6f0','#ebe1d8','#d8c6ba'],
+      disgust:['#f4f3f0','#e3e2dc','#c6c8c3'],
+      divorced:['#f3efe9','#e3dcd1','#c6bbac']
+    };
+    const [light,mid,shade]=tones[mood]||['#faf7f0','#ebe4d8','#d1c8b8'];
+    const grad=ctx.createRadialGradient(CW*.33,CH*.25,12,CW*.47,CH*.40,CH*.80);
+    grad.addColorStop(0,light);
+    grad.addColorStop(.61,mid);
+    grad.addColorStop(1,shade);
+    ctx.fillStyle=grad;
+    ctx.fillRect(0,0,CW,CH);
   }
 
   // 绘制写实高质感发饰、细金丝眼镜、珍珠耳饰与项链挂绳
@@ -1187,54 +1144,9 @@
     ctx.restore();
   }
 
-  // 绘制写实情绪光影滤镜 + 隐藏心事朱砂印签
-  function drawMoodAndSealOverlay(ctx, char, mood, anchors, look, isAvatar) {
-    const cx = look.flipX ? (CW - anchors.faceCX) : anchors.faceCX;
-    const cy = anchors.faceCY;
-
+  // 保留已解锁的隐藏心事印签，不覆盖人物面孔
+  function drawMoodAndSealOverlay(ctx, char, isAvatar) {
     ctx.save();
-    if (mood === 'heart') {
-      // 自然红晕与暖金柔光花瓣
-      [cx - 24, cx + 24].forEach((bx) => {
-        const rg = ctx.createRadialGradient(bx, cy + 8, 1, bx, cy + 8, 20);
-        rg.addColorStop(0, 'rgba(235, 105, 120, 0.28)');
-        rg.addColorStop(1, 'rgba(235, 105, 120, 0)');
-        ctx.fillStyle = rg;
-        ctx.fillRect(bx - 22, cy - 14, 44, 44);
-      });
-      // 柔和良缘光斑
-      [[54, 78, 5], [304, 92, 6], [286, 152, 4]].forEach(([px, py, r]) => {
-        ctx.fillStyle = 'rgba(220, 58, 72, 0.65)';
-        ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    } else if (mood === 'hesitate' || mood === 'forced') {
-      // 额角微汗水珠与暖黄思索光晕
-      const sx = cx + 38;
-      const sy = anchors.eyeY - 12;
-      ctx.fillStyle = 'rgba(145, 208, 242, 0.88)';
-      ctx.beginPath();
-      ctx.moveTo(sx, sy - 6);
-      ctx.quadraticCurveTo(sx + 5, sy + 2, sx, sy + 6);
-      ctx.quadraticCurveTo(sx - 5, sy + 2, sx, sy - 6);
-      ctx.fill();
-    } else if (mood === 'disgust') {
-      // 冷调阴影压暗上半部
-      const dg = ctx.createLinearGradient(0, 0, 0, CH * 0.55);
-      dg.addColorStop(0, 'rgba(38, 46, 62, 0.28)');
-      dg.addColorStop(1, 'rgba(38, 46, 62, 0)');
-      ctx.fillStyle = dg;
-      ctx.fillRect(0, 0, CW, CH);
-    } else if (mood === 'divorced') {
-      // 沧桑电影感暗角
-      const vg = ctx.createRadialGradient(CW * 0.5, CH * 0.4, CW * 0.28, CW * 0.5, CH * 0.45, CH * 0.72);
-      vg.addColorStop(0, 'rgba(0,0,0,0)');
-      vg.addColorStop(1, 'rgba(42, 36, 34, 0.34)');
-      ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, CW, CH);
-    }
-
     // 非小头像模式下：展示解锁的隐藏心事朱砂印签 + 服饰特色微标
     if (!isAvatar) {
       if (char.unlockedHidden && char.hiddenTrait) {
@@ -1669,7 +1581,7 @@
       drawHairSilhouette(sctx,tpl,look,styling.hair,false);
       drawRealisticAccessories(sctx, adornedLook, tpl.anchors, char);
       drawHairAdornment(sctx, look, tpl.anchors, styling.hair);
-      drawMoodAndSealOverlay(sctx, char, mood, tpl.anchors, look, true);
+      drawMoodAndSealOverlay(sctx, char, true);
 
       // Use the same centered square from the normalized 360x480 across presets and templates.
       // To show garment construction rather than face alone, retain the shoulders and upper chest.
@@ -1690,7 +1602,7 @@
       drawHairSilhouette(mctx,tpl,look,styling.hair,false);
       drawRealisticAccessories(mctx, adornedLook, tpl.anchors, char);
       drawHairAdornment(mctx, look, tpl.anchors, styling.hair);
-      drawMoodAndSealOverlay(mctx, char, mood, tpl.anchors, look, false);
+      drawMoodAndSealOverlay(mctx, char, false);
     }
 
     const url = mainCan.toDataURL('image/jpeg', 0.9);
@@ -1754,7 +1666,7 @@
         request.pending.clear();
         queuePhotoRender();
       };
-      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : '.webp?v=364');
+      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : '.webp?v=364');
     }
     if (request.failed) {
       missingPhotos.add(key);
