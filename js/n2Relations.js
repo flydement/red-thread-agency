@@ -28,6 +28,7 @@
       action:String(entry.action||'normal'),
       label:String(entry.label||'互动'),
       amount:Number.isFinite(Number(entry.amount))?Number(entry.amount):0,
+      ...(entry.payerId&&entry.payeeId?{payerId:entry.payerId,payeeId:entry.payeeId}:{}),
       ok:entry.ok!==false,
       note:String(entry.note||''),
       disclosedToPartnerIds:Array.isArray(entry.disclosedToPartnerIds)?[...entry.disclosedToPartnerIds]:[]
@@ -143,6 +144,23 @@
       big:{label:'大额补偿',amount:2000,bonus:-0.16}
     }
   };
+  const gameCash=amount=>'¥'+amount.toLocaleString('zh-CN');
+  const feeTier=(kind,key,fallback)=>tpSubOptions[kind][Object.hasOwn(tpSubOptions[kind],key)?key:fallback];
+  function thirdPartyTransfer(payer,payee,amount,{settle=false}={}){
+    const n=n2(),source='personal',options={source};
+    if(!payer?.id||!payee?.id||payer.id===payee.id||!Number.isSafeInteger(amount)||amount<=0||
+      !n.lookup(payer.id)||!n.lookup(payee.id))return bad('找不到有效的收付款账户，未转账。');
+    const cost=gameCash(amount),before=n.balance(payer.id,source);
+    if(before<amount)return bad(`${payer.name}的个人钱包余额不足：需 ${cost}，现有 ${gameCash(before)}。未转账。`);
+    if(n.balance(payee.id,source)+amount>1e9)return bad(`${payee.name}的个人钱包已接近上限，未转账。`);
+    if(!settle)return {ok:true};
+    if(!n.pay(amount,payer.id,options))return bad('付款失败，未转账。');
+    if(!n.credit(amount,payee.id,options)){
+      n.credit(amount,payer.id,options);
+      return bad('收款失败，已退回该笔金额。');
+    }
+    return {ok:true};
+  }
   function thirdPartyAction(marriageId,peerId,action,{rng=Math.random,variant=''}={}){
     const e=engine(),actor=n2().actor();
     if(!actor)return bad('请先选择个人主角。');
@@ -198,36 +216,38 @@
       return {ok:true,action,variant:subKey,interactionCount:row.interactionCount,divorceBonusPct:bonusPct,log,msg:`【${fullLabel}】「${line}」${note}`};
     }
     if(action==='maintain'){
-      const tier=tpSubOptions.maintain[variant]||tpSubOptions.maintain.steady;
-      const fee=tier.fee;
-      const bal=Number(n2().profile?.(actor.id)?.balance);
-      if(!Number.isFinite(bal)||bal<fee){
-        const msg=`余额不足，${tier.label}需要 ¥${fee.toLocaleString('zh-CN')}（当前 ¥${Number.isFinite(bal)?bal.toLocaleString('zh-CN'):0}），未扣款。`;
-        return bad(msg);
-      }
-      if(!n2().pay(fee,actor.id))return bad('余额不足，未扣款。');
-      if(partner?.id&&typeof n2().credit==='function'){n2().credit(fee,partner.id,{source:'personal'});}
+      const tier=feeTier('maintain',variant,'steady'),fee=tier.fee;
+      const receiving=rel.role==='third',payer=receiving?partner:actor,payee=receiving?actor:partner;
+      const paid=thirdPartyTransfer(payer,payee,fee,{settle:true});
+      if(!paid.ok)return paid;
       const prevAff=row.affection,prevRisk=row.exposureRisk;
       row.affection=clamp100(prevAff+tier.aff,prevAff);
       row.exposureRisk=clamp100(prevRisk+tier.risk,prevRisk);
       if(tier.rep&&Number.isFinite(Number(e.state?.reputation)))e.state.reputation=clamp100(Number(e.state.reputation)+tier.rep,50);
-      const note=`你向「${partner.name}」支付 -¥${fee} · 亲密 +${row.affection-prevAff} · 暴露风险 ${row.exposureRisk-prevRisk}${tier.rep?' · 口碑 +'+tier.rep:''}`;
-      const log=appendThirdPartyLog(e,{...baseLog,action:'maintain',label:`向第三者付款·${tier.label}`,amount:-fee,ok:true,note});
+      const transfer=`${payer.name} → ${payee.name} · ${gameCash(fee)}`;
+      const effect=`亲密 +${row.affection-prevAff} · 暴露风险 ${row.exposureRisk-prevRisk}${tier.rep?' · 口碑 +'+tier.rep:''}`;
+      const log=appendThirdPartyLog(e,{...baseLog,action:'maintain',label:`关系维持费·${tier.label}`,
+        amount:receiving?fee:-fee,payerId:payer.id,payeeId:payee.id,ok:true,note:transfer+' · '+effect});
       n2().save();
-      return {ok:true,action,variant:variant||'steady',log,msg:`【向第三者付款·${tier.label}】你向「${partner.name}」支付了 ¥${fee}。${note}`};
+      return {ok:true,action,variant:variant||'steady',log,msg:receiving?
+        `已收到「${payer.name}」的维持费 ${gameCash(fee)}，已存入你的个人钱包。${effect}`:
+        `已向「${payee.name}」支付维持费 ${gameCash(fee)}，已从你的个人钱包扣除。${effect}`};
     }
     if(action==='request_fee'){
-      const tier=tpSubOptions.request_fee[variant]||tpSubOptions.request_fee.mid;
+      const tier=feeTier('request_fee',variant,'mid');
       const targetAmt=n2().hasSuccubusTraining?.(actor.id)?tier.amount*2:tier.amount;
-      const ap=n2().profile?.(actor.id)||{};
+      const available=thirdPartyTransfer(partner,actor,targetAmt);
+      if(!available.ok)return available;
       const flirt=n2().effectiveStat(actor.id,'flirt');
       const wealthMap={poor:0,modest:0.05,comfortable:0.12,wealthy:0.20,rich:0.26};
       const wealthBonus=wealthMap[partner.wealthTier]||0.06;
       const chance=Math.max(0.10,Math.min(0.92,0.25+row.affection*0.004+flirt*0.003+wealthBonus+tier.bonus));
       if(rng()<chance){
-        ap.personalBalance=(Number.isFinite(Number(ap.personalBalance))?Number(ap.personalBalance):0)+targetAmt;
-        const note=`入账 +¥${targetAmt}（成功率 ${Math.round(chance*100)}%）`;
-        const log=appendThirdPartyLog(e,{...baseLog,action:'request_fee',label:`索费·${tier.label}（成功）`,amount:targetAmt,ok:true,note});
+        const paid=thirdPartyTransfer(partner,actor,targetAmt,{settle:true});
+        if(!paid.ok)return paid;
+        const note=`${partner.name} → ${actor.name} · ${gameCash(targetAmt)}（成功率 ${Math.round(chance*100)}%）`;
+        const log=appendThirdPartyLog(e,{...baseLog,action:'request_fee',label:`索费·${tier.label}（成功）`,amount:targetAmt,
+          payerId:partner.id,payeeId:actor.id,ok:true,note});
         n2().save();
         return {ok:true,action,variant:variant||'mid',paid:true,amount:targetAmt,log,msg:`【索费成功·${tier.label}】「${partner.name}」答应了你的要求，已入账 ¥${targetAmt}。`};
       }
@@ -874,7 +894,10 @@
     const canJoinThemThird=Boolean(family&&!own);
     const canInviteMyThird=Boolean(ownMarriage&&!own&&!contains(ownMarriage,p.id));
     const activeThird=getThirdPartyRelation(actor.id,p.id);
+    const receivingFee=activeThird?.role==='third';
+    const feeRecipient=receivingFee?actor:p,feePayer=receivingFee?p:actor;
     const tpLogs=thirdPartyLogsFor(e,actor.id).filter(r=>r.partnerId===p.id||r.actorId===p.id);
+    const recentTransfers=tpLogs.filter(r=>r.ok&&r.payerId&&r.payeeId&&r.marriageId===activeThird?.m.id).slice(0,5);
     const tpPairCount=thirdPartyInteractionCountFor(e,actor.id,p.id);
     const tpDivorceBonusPct=Math.round(thirdPartyDivorceBonus(tpPairCount)*100);
     const hasThirdHistory=Boolean(activeThird||tpLogs.length||tpPairCount>0);
@@ -954,28 +977,30 @@
       ${activeThird&&adult(actor)&&adult(p)?`<details class="county-plan" id="n2ThirdPartyPlay" open><summary>第三者互动与账本（${activeThird.row.state==='open'?'公开':'秘密'} · 互动 ${tpPairCount} 次 · 亲密 ${clamp100(activeThird.row.affection,55)} · 暴露风险 ${clamp100(activeThird.row.exposureRisk,15)}${tpDivorceBonusPct?' · 离婚风险加成 +'+tpDivorceBonusPct+'%':''}）</summary>
         ${tpDivorceBonusPct?`<p class="item-desc" style="margin:2px 0 6px;">当前因第三者互动 ${tpPairCount} 次带来<strong>离婚风险加成：+${tpDivorceBonusPct}%</strong>${tpPairCount>=10?'（高危：婚变风险大幅上升）':tpPairCount>=4?'（提醒：婚变风险上升）':'（影响轻微）'}</p>`:''}
         <div class="n2-pref-grid" style="margin-bottom:6px;">
-          <label class="n2-label">维持档位<select id="n2TpMaintainTier">
+          <label class="n2-label">维持费 · ${receivingFee?'你收款':'你付款'}<select id="n2TpMaintainTier">
             <option value="gift">礼物安抚 · ¥500</option>
             <option value="steady" selected>稳固关系 · ¥800</option>
             <option value="seal">全面封口维稳 · ¥1,500</option>
           </select></label>
-          <label class="n2-label">索费档位<select id="n2TpFeeTier">
-            <option value="small">日常零花 · ¥600</option>
-            <option value="mid" selected>周转资助 · ¥1,000</option>
-            <option value="big">大额补偿 · ¥2,000</option>
+          <label class="n2-label">请求资助 · 你收款<select id="n2TpFeeTier">
+             ${Object.entries(tpSubOptions.request_fee).map(([key,t])=>`<option value="${key}" ${key==='mid'?'selected':''}>${t.label} · ${gameCash(t.amount*(n2().hasSuccubusTraining?.(actor.id)?2:1))}</option>`).join('')}
           </select></label>
         </div>
+        <p class="item-desc" id="n2TpFeeRoute">维持费：${esc(feePayer.name)} → ${esc(feeRecipient.name)} · ¥800。使用双方个人钱包，不走事务所经费。</p>
         <div class="county-choices">
           <button type="button" class="btn-subtle" data-n2-tp-act="normal">私下温存</button>
           <button type="button" class="btn-subtle" data-n2-tp-act="quick">匆匆一聚</button>
           <button type="button" class="btn-jade" data-n2-tp-act="special">越界亲密</button>
           <button type="button" class="btn-primary" data-n2-tp-act="extreme">失控纠缠</button>
-          <button type="button" class="btn-subtle" data-n2-tp-act="maintain">向第三者付款（维持关系）</button>
-          <button type="button" class="btn-subtle" data-n2-tp-act="request_fee">要求付费</button>
+          <button type="button" class="btn-subtle" data-n2-tp-act="maintain">${receivingFee?'收取':'支付'}维持费 · ¥800</button>
+          <button type="button" class="btn-subtle" data-n2-tp-act="request_fee">向对方请求资助</button>
           ${disclosedToCurrentNew?`<span class="county-tag">✓ 已告知新伴侣「${esc(newPartnerForDisclose.partner.name)}」</span>`:`<button type="button" class="btn-danger-subtle" id="n2ThirdDiscloseNew">${newPartnerForDisclose?'将这段关系告知新伴侣（'+esc(newPartnerForDisclose.partner.name)+' · 共 '+tpPairCount+' 次）':'向新伴侣坦白（当前暂无新伴侣）'}</button>`}
           ${(()=>{const sp=activeThird.m[activeThird.row.lead==='female'?'male':'female'];const done=sp&&Array.isArray(activeThird.row.confrontedSpouseIds)&&activeThird.row.confrontedSpouseIds.includes(sp.id);return done?`<span class="county-tag">✓ 已向对方伴侣「${esc(sp.name)}」摊牌</span>`:`<button type="button" class="btn-danger-subtle" id="n2ThirdConfrontSpouse">${!sp?'主动找伴侣摊牌（对方暂无在任伴侣）':'主动找对方伴侣摊牌'}</button>`;})()}
           ${activeThird.role==='third'?`<button type="button" class="btn-danger-subtle" id="n2ThirdDemandDivorce">要求对方离婚</button><button type="button" class="btn-primary" id="n2ThirdPaySpouseLeave">付费要求对方伴侣离开（¥${THIRD_PARTY_FORCE_LEAVE_FEE}）</button>`:''}
         </div>
+        ${recentTransfers.length?`<details class="profile-fold county-plan"><summary>最近收支 · ${recentTransfers.length} 笔</summary>
+          <ul>${recentTransfers.map(r=>`<li>第 ${esc(r.day)} 天 · ${esc(r.label)} · ${r.payeeId===actor.id?'收入 +':'支出 −'}${gameCash(Math.abs(r.amount))}</li>`).join('')}</ul>
+        </details>`:''}
       </details>`:''}
       ${!activeThird&&hasThirdHistory&&adult(actor)&&adult(p)?`<details class="county-plan" id="n2ThirdPartyHistory" open><summary>过往第三者记录与坦白（累计互动 ${tpPairCount} 次）</summary>
         <p class="item-desc">原第三者关系已结束、转正或原配已离异，仍可向当前新伴侣坦白过往经历（共 ${tpPairCount} 次）。</p>
@@ -1073,6 +1098,12 @@
       if(out?.ok){ui.renderAll();ui.toast?.(out.msg,mode==='unreasonable'?'danger':'warn');reopen(out);}
       else open(ui,p,out||{ok:false,msg:'当前无法执行该互动。'});
     };
+    root.querySelector('#n2TpMaintainTier')?.addEventListener('change',ev=>{
+      if(!active()||!activeThird)return;
+      const fee=gameCash(feeTier('maintain',ev.target.value,'steady').fee);
+      root.querySelector('#n2TpFeeRoute').textContent=`维持费：${feePayer.name} → ${feeRecipient.name} · ${fee}。使用双方个人钱包，不走事务所经费。`;
+      root.querySelector('[data-n2-tp-act=maintain]').textContent=`${receivingFee?'收取':'支付'}维持费 · ${fee}`;
+    });
     root.querySelectorAll('[data-n2-tp-act]').forEach(btn=>btn.addEventListener('click',()=>{
       if(!active()||!activeThird)return;
       const act=btn.dataset.n2TpAct;
