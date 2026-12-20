@@ -87,16 +87,26 @@
   function streetGuide(ui,sc,npc){
     const m=window.M3StreetPlay,esc=ui.escapeAttr;
     if(!m||!Object.hasOwn(m.venues,sc.id))return '';
-    return `${window.M3StreetCraft?.nav[sc.id]?`<button type="button" class="btn-jade m353-host-entry" id="m353CraftOpen"><strong>${esc(window.M3StreetCraft.nav[sc.id].title)}</strong><small>${esc(window.M3StreetCraft.nav[sc.id].lead)}</small></button>`:''}
-      ${window.M3VenueInvites?.venues[sc.id]?`<button type="button" class="btn-jade m354-host-entry" id="m354VenueOpen"><strong>${esc(window.M3VenueInvites.venues[sc.id][0])} · 互选再见</strong><small>各选各的，约上再见面</small></button>`:''}
-      <section id="m350HostActivities" class="county-plan" aria-labelledby="m350HostTitle">
+    const craft=window.M3StreetCraft?.nav[sc.id],venue=window.M3VenueInvites?.venues[sc.id];
+    const story=window.M3StreetStories?.cards[sc.id];
+    const extras=[
+      sc.id==='nightmarket'&&window.M3NeonMeet&&['m332NightOpen','霓虹舞邀 · 互选再见'],
+      sc.id==='teahouse'&&state().period!==2&&window.M3TeaTable&&['m333TeaOpen','拼桌茶话'],
+      sc.id==='teahouse'&&window.M3TeaEvenings&&['m334TeaEveningsOpen','晚间预约']
+    ].filter(Boolean);
+    return `<section id="m350HostActivities" class="county-plan" aria-labelledby="m350HostTitle">
       <h3 id="m350HostTitle">问${esc(npc.name)} · 本地活动</h3>
       <p class="item-desc">${esc(hostLines[sc.id])}</p>
       <div class="m350-host-menu">
-       ${[['social','普通活动'],['duo','两人私密邀约'],['group','多人夜场']].map(([kind,label])=>`
-        <button type="button" class="btn-subtle" data-m350-host="${kind}"><strong>${label}</strong><small>${esc(m.title(sc.id,kind))}</small></button>`).join('')}
-      </div><p class="item-desc">邀请谁、谁同意，都在活动页处理，不用切换人物。</p></section>
-      ${window.M3StreetStories?.cards[sc.id]?`<button type="button" class="btn-jade m351-story-entry" id="m351StoryOpen"><strong>${esc(window.M3StreetStories.cards[sc.id][0])}</strong><small>街坊故事 · ${esc(window.M3StreetStories.status(N().actor().id,sc.id))}</small></button>`:''}`;
+        ${craft?`<button type="button" class="btn-subtle m355-host-feature" id="m353CraftOpen"><strong>${esc(craft.title)}</strong><small>场景小游戏</small></button>`:''}
+        ${venue?`<button type="button" class="btn-subtle m355-host-feature" id="m354VenueOpen"><strong>${esc(venue[0])} · 互选再见</strong><small>双方互选后预约</small></button>`:''}
+        ${[['social','普通活动'],['duo','两人私密邀约'],['group','多人夜场']].map(([kind,label])=>`
+          <button type="button" class="btn-subtle" data-m350-host="${kind}"><strong>${label}</strong><small>${esc(m.title(sc.id,kind))}</small></button>`).join('')}
+        ${story?`<button type="button" class="btn-subtle" id="m351StoryOpen"><strong>${esc(story[0])}</strong><small>街坊故事 · ${esc(window.M3StreetStories.status(N().actor().id,sc.id))}</small></button>`:''}
+        ${extras.map(([id,label])=>`<button type="button" class="btn-subtle" id="${id}"><strong>${label}</strong></button>`).join('')}
+      </div>
+      <p class="item-desc">邀约和确认都在活动页，不用切换人物。</p>
+    </section>`;
   }
   function open(ui,npcId,feedback='',clue=null,result={}){
     const actor=N().actor(),npc=source(npcId),esc=ui.escapeAttr;
@@ -107,7 +117,7 @@
     const person=ui.world.entities.find(r=>r.id===npcId)?.char||{...npc,...sc.keyNpc?.appearance};
     const gift=host.giftCost,sourceWallet=N().walletMode();
     const greeting=isHost?(row.helped===day?'今天帮了我大忙！歇一会儿，想听点什么？':story.line):'你好呀，喝杯茶吧。红娘在里头，街上的新鲜事也可以问我。';
-    ui.openModal(`<section id="n2GossipVisit">
+    ui.openModal(`<section id="n2GossipVisit"${isHost?' class="m355-host-dialogue"':''}>
       ${window.N2Talk.stage(ui,person,{title:npc.name,meta:isHost?host.role:'事务所前台',value:isHost?row.favor||0:undefined,
         label:'好感',line:result.line||greeting,ask:result.ask,closeId:'n2GossipClose'})}
       <div class="n2-dialogue-controls">
@@ -117,14 +127,11 @@
         ${row.helped===day?`<p class="n2-earned">今日已帮忙 · ${story.stamp}</p>`:
           `<div class="n2-replies"><h3>搭把手 · 收集「${story.stamp}」</h3>
           ${story.help.map(([label],i)=>`<button type="button" class="n2-choice" data-n2-local="help" data-n2-option="${i}">${esc(label)}</button>`).join('')}</div>`}
-        <div class="county-choices">
+        <div class="county-choices m355-host-local">
         <button class="btn-subtle" type="button" data-n2-local="chat">闲聊${row.chatted===day?'':' · 好感 +10'}</button>
         <button class="btn-subtle" type="button" data-n2-local="gift" ${row.gifted===day||row.favor>=100?'disabled':''}>${row.gifted===day?'今天已送礼':'送'+esc(host.giftName)+' · ¥'+gift}</button>
         <button class="btn-jade" type="button" data-n2-local="introduce" ${(row.favor||0)<25?'disabled':''}>引见新朋友${(row.favor||0)<25?' · 好感 25':''}</button>
         </div><p class="item-desc">送礼使用${N().walletLabel()}，余额 ¥${N().balance().toLocaleString()}。帮忙和闲聊都免费。</p>
-        ${sc.id==='nightmarket'&&window.M3NeonMeet?`<button type="button" id="m332NightOpen" class="btn-jade">霓虹舞邀 · 互选再见</button>`:''}
-        ${sc.id==='teahouse'&&state().period!==2&&window.M3TeaTable?`<button type="button" id="m333TeaOpen" class="btn-jade">拼桌茶话</button>`:''}
-        ${sc.id==='teahouse'&&window.M3TeaEvenings?`<button type="button" id="m334TeaEveningsOpen" class="btn-jade">晚间预约</button>`:''}
         ${result.peer?`<button type="button" id="n2MeetPeer" class="btn-primary">和${esc(result.peer.name)}打招呼</button>`:''}`:
         '<button type="button" id="n2FrontDesk" class="btn-subtle">去找红娘</button>'}
       <h3>街坊闲聊</h3>

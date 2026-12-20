@@ -27,7 +27,20 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     if(viewport.width!==320&&!['shop','market','teahouse','nightmarket'].includes(scene))continue;
     await travel(scene);assert.equal((await greet()).actor,a);
     const menu=loc('#m350HostActivities');
-    assert.equal(await menu.locator('button').count(),3);
+    assert.equal(await menu.locator('[data-m350-host]').count(),3);
+    assert.ok(await menu.locator('#m354VenueOpen').count());
+    const bounds=await menu.locator('.m350-host-menu').evaluate(grid=>{
+     const r=grid.getBoundingClientRect(), buttons=[...grid.querySelectorAll('button')];
+     return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+      fills:Math.abs(buttons[0].getBoundingClientRect().left-r.left)<1&&
+       Math.abs(buttons.reduce((right,b)=>Math.max(right,b.getBoundingClientRect().right),0)-r.right)<1,
+      fits:buttons.every(b=>b.clientWidth>=b.scrollWidth&&b.clientHeight>=b.scrollHeight&&b.getBoundingClientRect().height>=44),
+      rows:new Set(buttons.map(b=>b.getBoundingClientRect().top)).size};
+    });
+    assert.equal(bounds.columns,viewport.width<=520?2:3);
+    assert.equal(bounds.fills,true);
+    assert.equal(bounds.fits,true);
+    assert.equal(bounds.rows,Math.ceil(await menu.locator("button").count()/bounds.columns));
     const text=await menu.locator('[data-m350-host=social] small').textContent();
     assert.equal(text,await p.evaluate(scene=>M3StreetPlay.title(scene,'social'),scene));
     if(scene==='teahouse')assert.equal(await loc('#m333TeaOpen, #m334TeaEveningsOpen').count(),2);
