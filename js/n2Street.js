@@ -929,8 +929,10 @@
   function contestParty(actor,ids){
     const model=api(),xp=window.M3Experience,e=window.GameEngine;
     if(!sameActor(actor)||!adult(actor)||!xp?.enabled())return {msg:'仅限开启成人剧情的成年主角。'};
-    if(!ids.length||ids.length>4||new Set(ids).size!==ids.length)return {msg:'请选 1–4 位不同的成年同行人。'};
+    if(ids.length>4||new Set(ids).size!==ids.length)return {msg:'最多选 4 位不同的成年同行人。'};
     const party=[model.actor(),...ids.map(id=>model.lookup(id))];
+    if(!ids.length&&(party[0].privateCompanionIntimacyPreference===false||party[0].n2HotelPreference===false||
+      party[0].countyHouseholdPressure))return {msg:'当前主角已拒绝此类活动，或暂不可参加。'};
     if(party.slice(1).some(p=>!p||!model.known(p.id)))return {msg:'同行人必须是当前可参加的成年熟人。'};
     for(let i=0;i<party.length;i++)for(let j=i+1;j<party.length;j++)
       if(!xp.allowed(e,party[i],party[j]))return {msg:'有人已拒绝、暂不可参加，或参与者之间有亲属限制。'};
@@ -943,14 +945,14 @@
     const people=model.people().filter(p=>model.known(p.id)&&xp.allowed(e,actor,p)&&!model.isNearDeath(p.id));
     const selector=i=>'m38ContestGuest'+i;
     openPanel(ui,'宜家酒店 · 百人大赛',actor,
-      '<p class="item-desc">共 2–5 人，主角固定第一位。完成后仅主角性经历 +100、百人大赛次数 +1、爱玩次数 +100。不触发生育，也不结算普通入住奖励。</p>'+
+      '<p class="item-desc">支持 1–5 人，主角固定第一位。不选同行人即可单独参加。完成后仅主角性经历 +100、百人大赛次数 +1、爱玩次数 +100。不触发生育，也不结算普通入住奖励。</p>'+
       '<p class="county-plan">第 1 位 · 主角：<strong>'+safe(ui,actor.name)+'</strong></p>'+
       (people.length?'<div class="n2-street-picker">'+Array.from({length:4},(_,i)=>
         '<label for="'+selector(i)+'">第 '+(i+2)+' 位 · 同行人</label><select id="'+selector(i)+'">'+
         '<option value="">不选择</option>'+people.map(p=>'<option value="'+safe(ui,p.id)+'"'+
           (keep[i]===p.id?' selected':'')+'>'+safe(ui,hotelPersonLabel(p))+'</option>').join('')+'</select>').join('')+'</div>':
-        '<p class="item-desc">暂时没有可邀请的成年熟人。</p>')+
-      actions(button('contestCancel','返回酒店')+(people.length?button('contestReview','查看确认 · '+cash(contestPrice),true):'')),root=>{
+        '<p class="item-desc">暂时没有可邀请的成年熟人，仍可单独参加。</p>')+
+      actions(button('contestCancel','返回酒店')+button('contestReview','查看确认 · '+cash(contestPrice),true)),root=>{
         listen(root,'contestCancel',()=>hotel(ui));
         listen(root,'contestReview',()=>{
           const selections=Array.from({length:4},(_,i)=>root.querySelector('#'+selector(i))?.value||'');
@@ -964,7 +966,8 @@
     const model=api(),e=window.GameEngine;
     const back=(note)=>contest(ui,selections,note);
     openPanel(ui,'百人大赛 · 确认参加',actor,checkout(ui,actor,contestPrice)+
-      '<fieldset class="n2-consent"><legend>每位参与者分别确认</legend>'+
+      '<p class="item-desc">'+(party.length===1?'模式：单独参加':'模式：同行 · '+party.length+' 人')+'</p>'+
+      '<fieldset class="n2-consent"><legend>'+(party.length===1?'主角本人确认':'每位参与者分别确认')+'</legend>'+
       party.map((p,i)=>'<label class="county-opt"><input type="checkbox" data-m38-agree="'+i+'"> '+safe(ui,p.name)+' 同意参加本次活动</label>').join('')+
       '</fieldset><p class="item-desc" id="m38ContestNotice" role="status"></p>'+
       actions(button('contestEdit','返回选择')+button('contestPay','支付 '+cash(contestPrice)+' 并完成',true)),root=>{
