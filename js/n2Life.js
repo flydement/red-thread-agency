@@ -138,7 +138,7 @@
           <div class="county-choices"><button type="button" class="btn-primary" data-m36-hotel-go="${i}">确认 · 前往宜家酒店</button>
           <button type="button" class="btn-subtle" data-m36-hotel-decline="${i}">谢绝</button></div></article>`).join('')}</section>`:'';
       view=`${hotelCard}${window.N2Conversation?`<button type="button" id="n2LifeDisclosures" class="btn-subtle">坦白请求${pending?' · '+pending:''}</button>`:''}
-        ${partner?`<button type="button" id="m34LifeInvites" class="btn-subtle">伴侣私密邀约${partnerUnread?' · '+partnerUnread+' 封待答复':''}</button>`:''}
+        ${partner?`<button type="button" id="m34LifeInvites" class="btn-subtle">伴侣私密邀约${partnerUnread?' · '+partnerUnread+' 封待答复':partner.followupWindow&&!partner.waiting?' · 可回访':''}</button>`:''}
         <h3>收到的邀约</h3>${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p>没有待回信的邀约。</p>'}
         <h3>已寄出</h3>${outgoing.map(r=>card(r,action(r.id,'cancel','撤回'))).join('')||'<p>没有等待回复的邀约。</p>'}`;
     }else if(section==='journal'){
@@ -179,7 +179,7 @@
       if(ok)ui.renderAll();
       open(ui,'inbox',ok?'已谢绝酒店邀约。':'这封邀约已不可用。');
     }));
-    el.querySelector('#m34LifeInvites')?.addEventListener('click',()=>window.M3PartnerInvites.open(ui));
+    el.querySelector('#m34LifeInvites')?.addEventListener('click',()=>window.M3PartnerInvites.open(ui,'',()=>open(ui,'inbox')));
     el.querySelector('#n2LifeDisclosures')?.addEventListener('click',()=>window.N2Conversation.mail(ui));
     el.querySelectorAll('[data-n2-life-tab]').forEach(b=>b.onclick=()=>open(ui,b.dataset.n2LifeTab));
     el.querySelectorAll('[data-n2-life-act]').forEach(b=>b.onclick=()=>{
