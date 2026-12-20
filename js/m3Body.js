@@ -103,9 +103,34 @@
       provider:'美容医院',stats:stats.map(({label,gain})=>({label,gain}))};
     body.bodyCare={baseScore:foundation(id)+gain,equipped,history:[record,...rows].slice(0,100)};
   }
+  // The portrait assets are aligned on the same 300×390 stage as the original gear.
+  // Each attachment point is calibrated separately so replacing the model cannot move saved gear.
+  const studio = Object.freeze({
+    female:{head:[151,23,.70,.81],neck:[152,91,.88,.92],upper:[152,86,.89,1.08],hands:[107,188,.78,.88],chest:[152,112,.97,1],belly:[151,153,.95,.91],waist:[151,160,.95,.90],hips:[151,193,.98,.92],pelvis:[151,208,1,.97],legs:[150,208,1.10,1.07],feet:[149,345,1.12,.85]},
+    male:{head:[151,24,.72,.84],neck:[151,94,.90,.95],upper:[150,90,.94,1.09],hands:[103,190,.84,.90],chest:[151,116,1.02,1],belly:[151,157,1,.93],waist:[150,163,.98,.91],hips:[150,197,.99,.94],pelvis:[150,211,1,1],legs:[150,210,1.12,1.07],feet:[150,345,1.15,.86]},
+  });
+  const wearOrigin = Object.freeze({
+    head:[150,34],neck:[150,92],upper:[150,90],hands:[99,185],chest:[150,108],belly:[150,166],waist:[150,167],
+    hips:[150,200],pelvis:[150,221],legs:[150,218],feet:[150,341]
+  });
+  const bodyLeader = Object.freeze({
+    head:[78,47,118,47,132,58], neck:[78,109,105,109,138,79], upper:[222,59,199,59,179,97],
+    hands:[78,179,85,179,98,191], chest:[222,121,203,121,150,122], belly:[222,183,192,183,150,167],
+    waist:[78,250,108,250,135,180], pelvis:[222,238,197,238,150,221], hips:[222,296,197,296,177,211],
+    legs:[78,320,108,320,138,274], feet:[222,347,195,347,168,347]
+  });
+  const place=(fit,part,x,y)=>{
+    const [ox,oy]=wearOrigin[part],[ax,ay,sx,sy]=fit[part];
+    return [Math.round(ax+(x-ox)*sx),Math.round(ay+(y-oy)*sy)];
+  };
+  const leaderPoints=fit=>Object.entries(bodyLeader).map(([part,[x,y,ex,ey,tx,ty]])=>[
+    part,x,y,ex,ey,...(fit?place(fit,part,tx,ty):[tx,ty])
+  ]);
   function shape(a,equipped,esc){
     const female=a.gender==='F',model=female?'female':'male';
-    // Featureless dress-form mannequins: no garment seams, facial texture or intimate detail.
+    const fit=Number(a.age)>=18?studio[model]:null;
+    const leaders=leaderPoints(fit);
+    // Neutral illustration for age-safe fallback or a missing studio asset.
     const silhouette=female?
       'M141 70 Q143 84 134 87 L122 92 Q109 98 105 114 L94 170 89 185 Q86 193 91 200 Q98 205 105 199 L112 183 123 137 Q127 137 128 147 Q132 159 128 172 Q117 195 120 216 L125 251 129 284 130 326 Q129 335 119 343 Q114 353 126 355 Q142 356 145 345 L145 310 149 254 Q150 243 151 254 L155 310 155 345 Q158 356 174 355 Q186 353 181 343 Q171 335 170 326 L171 284 175 251 180 216 Q183 195 172 172 Q168 159 172 147 Q173 137 177 137 L188 183 195 199 Q202 205 209 200 Q214 193 211 185 L206 170 195 114 Q191 98 178 92 L166 87 Q157 84 159 70 Z':
       'M140 70 Q141 84 132 86 L111 92 Q98 96 96 116 L90 170 86 186 Q83 195 90 201 Q97 204 104 199 L111 183 122 127 Q125 128 125 142 L127 174 Q122 192 123 217 L126 259 129 292 130 325 Q129 335 118 343 Q112 351 123 355 L138 355 Q145 354 146 343 L148 281 149 253 Q150 245 151 253 L152 281 154 343 Q155 354 162 355 L177 355 Q188 351 182 343 Q171 335 170 325 L171 292 174 259 177 217 Q178 192 173 174 L175 142 Q175 128 178 127 L189 183 196 199 Q203 204 210 201 Q217 195 214 186 L210 170 204 116 Q202 96 189 92 L168 86 Q159 84 160 70 Z';
@@ -114,11 +139,13 @@
     const hair=female?'M127 54Q119 30 139 24Q164 16 174 36Q178 48 171 61L166 48Q151 46 141 33Q133 41 131 54L129 65Z':
       'M130 53Q122 33 139 26Q159 20 170 30Q176 41 170 57L166 47Q155 44 147 38Q141 44 132 45L132 58Z';
     return `<svg class="m310-figure" data-m312-model="${model}" viewBox="0 0 300 390" role="img"
-      aria-label="${female?'女':'男'}性全身素模" xmlns="http://www.w3.org/2000/svg">
+      aria-label="${female?'女':'男'}性全身换装模特" xmlns="http://www.w3.org/2000/svg">
       <defs><linearGradient id="m312Ceramic" x1="0%" x2="100%" y1="0%" y2="62%">
         <stop stop-color="#f0e2c8"/><stop offset=".65" stop-color="#dec9a7"/><stop offset="1" stop-color="#c6af8c"/>
       </linearGradient></defs>
       <rect x="87" y="13" width="126" height="354" rx="62" fill="#e9e6d7"/>
+      ${fit?'<ellipse cx="150" cy="357" rx="38" ry="4" fill="#554b41" opacity=".10"/>':''}
+      <g data-m368-fallback ${fit?'style="display:none"':''}>
       <path d="M150 10v358 M94 54h112 M94 111h112 M94 167h112 M94 223h112 M94 279h112 M94 335h112"
         stroke="#c4c1b2" opacity=".55" stroke-dasharray="3 6"/>
       <ellipse cx="150" cy="357" rx="48" ry="8" fill="#555348" opacity=".19"/>
@@ -128,16 +155,20 @@
         'M131 52 Q132 32 150 31 Q168 32 170 52 L167 66 Q163 77 150 80 Q137 77 133 66Z'}"
         fill="url(#m312Ceramic)" stroke="#a58e70" stroke-width="1.5"/>
       <path data-m312-hair d="${hair}" fill="#554b49"/>
+      </g>
+      ${fit?`<image data-m368-model-art="${model}" data-m368-base="opaque" x="0" y="0" width="300" height="390"
+        href="assets/portraits/studio-models/m368-${model}.webp?v=368" onerror="this.style.display='none';this.previousElementSibling.style.display='';this.parentNode.querySelectorAll('[data-m314-wear]').forEach(img=>img.removeAttribute('transform'))"/>`:''}
       ${['legs','hips','pelvis','chest','feet','upper','waist','belly','hands','neck','head'].map(part=>{
         const it=equipped[part];
-        return it?.wearArt?`<image data-m314-wear="${part}" x="0" y="0" width="300" height="390" href="${esc(it.wearArt)}"/>`:'';
+        if(!it?.wearArt)return '';
+        const [ox,oy]=wearOrigin[part], f=fit?.[part];
+        const matrix=f?` transform="matrix(${f[2]} 0 0 ${f[3]} ${(f[0]-ox*f[2]).toFixed(2)} ${(f[1]-oy*f[3]).toFixed(2)})"`:'';
+        return `<image data-m314-wear="${part}" x="0" y="0" width="300" height="390" href="${esc(it.wearArt)}"${matrix}/>`;
       }).join('')}
-      <g stroke="#777e70"  stroke-width="1.2" fill="none" opacity=".82">
-        <path d="M78 47h40l14 4 M78 109h27l33-30 M222 59h-23l-20 38 M78 179h7l13 12 M222 121h-72 M222 183h-30l-42-16 M78 250h30l27-60 M222 238h-25l-47-11 M222 296h-25l-27-90 M78 320h30l30-46 M222 347h-54"/>
-      </g><g fill="#faf5e5" stroke="#5d6d60" stroke-width="1.6">
-        <circle cx="138" cy="79" r="4"/><circle cx="179" cy="97" r="4"/><circle cx="135" cy="190" r="4"/>
-        <circle cx="132" cy="51" r="4"/><circle cx="150" cy="122" r="4"/><circle cx="150" cy="167" r="4"/>
-        <circle cx="98" cy="191" r="4"/><circle cx="150" cy="221" r="4"/><circle cx="138" cy="274" r="4"/><circle cx="168" cy="347" r="4"/>
+      <g stroke="#777e70" stroke-width="1.2" fill="none" opacity=".82" aria-hidden="true">
+        ${leaders.map(([part,x,y,ex,ey,tx,ty])=>`<path d="M${x} ${y} L${ex} ${ey} L${tx} ${ty}"/>`).join('')}
+      </g><g fill="#faf5e5" stroke="#5d6d60" stroke-width="1.6" aria-hidden="true">
+        ${leaders.map(([part,,,,,tx,ty])=>`<circle data-m368-marker="${part}" cx="${tx}" cy="${ty}" r="3.6"/>`).join('')}
       </g></svg>`;
   }
   function preview(id,row,esc){

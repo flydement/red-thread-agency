@@ -45,18 +45,18 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
      const b=i.parentElement.getBoundingClientRect(),r=i.getBoundingClientRect(),s=getComputedStyle(i);
      return {box:[b.width,b.height],natural:i.naturalWidth/i.naturalHeight,fit:s.objectFit,
        inside:r.top>=b.top&&r.left>=b.left&&r.right<=b.right+.1&&r.bottom<=b.bottom+.1,
-       original:decodeURIComponent(i.src).includes('viewBox="116 212 68 129"')};
+       studio:i.src.includes('/studio65/')};
    }));
    assert.equal(boxes.length,5);
    assert(boxes.every(x=>x.inside&&x.fit==='contain'&&Math.abs(x.box[0]-x.box[1])<1));
-   assert(boxes[1].original&&boxes[1].natural<.65);
-   assert(boxes[0].natural>1);
+   assert(boxes[1].studio&&Math.abs(boxes[1].natural-1)<.01);
+   assert(boxes[0].studio&&Math.abs(boxes[0].natural-1)<.01);
  };
  await verify();
  if(process.env.M329_SHOT&&width===390)await p.locator(".m310-map").screenshot({path:process.env.M329_SHOT});
  await p.reload({waitUntil:'domcontentloaded'});await p.evaluate(()=>N2.openOwnProfile(GameUI));await verify();
  assert.match(decodeURIComponent(await p.locator('[data-m314-wear=legs]').getAttribute('href')),/M123 218q10 6 25 5/);
- console.log('PASS',width,height,'seven worn slots on the body; original art and constrained details verified');await p.close();
+ console.log('PASS',width,height,'seven worn slots on the body; square studio product icons and constrained details verified');await p.close();
 }
 }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
