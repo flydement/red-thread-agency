@@ -76,11 +76,11 @@
     return true;
   }
 
-  function recordMany(eng,people,{count=true}={}) {
+  function recordMany(eng,people,{count=true,actual=false}={}) {
     if(!eng||!enabled(eng)||!Array.isArray(people))return false;
     let any=false;
     for(const p of people){if(adult(p)&&lockPerson(eng,p))any=true;}
-    if(any&&count)window.M3Experience?.record(eng,people);
+    if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count});
     return any;
   }
 

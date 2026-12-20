@@ -2,7 +2,7 @@
 (()=>{
   const E=()=>window.GameEngine,N=()=>window.N2;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const fields={private:'私密互动次数',children:'未公开子女人数'};
+  const fields={private:'私密互动次数',children:'未公开子女人数',experience:'性经历统计'};
   const topics={chat:{label:'聊聊近况',threshold:0},deepen:{label:'深入了解',threshold:20},follow:{label:'继续追问普通资料',threshold:40}};
   const fail=msg=>({ok:false,msg}), ok=msg=>({ok:true,msg});
   const adult=p=>Boolean(p?.id&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
@@ -30,6 +30,8 @@
     if(window.FamilyLife?.related(E(),a.id,b.id))return '此请求不适用于这两位人物。';
     if(b.n2DisclosurePreference===false)return '对方不接受此类资料请求。';
     if(kind==='private'&&!window.ProfileActivityStats?.forPerson)return '私密统计暂不可用。';
+    if(kind==='experience'&&(!window.M3Experience?.currentPartner||
+       window.M3Experience.currentPartner(E(),a.id)!==b.id||window.M3Experience.currentPartner(E(),b.id)!==a.id))return '仅能向现任伴侣主动分享这项统计。';
     if(kind==='children'&&!window.SecretFamily?.forPerson)return '家庭资料暂不可用。';
     return '';
   }
@@ -47,11 +49,12 @@
       topics:Object.entries(topics).map(([kind,topic])=>({kind,...topic,reason:kind==='follow'&&stage<1?'先完成深入了解。':rapport<topic.threshold?`熟悉度需达到 ${topic.threshold}。`:''})),
       offers:Object.entries(fields).map(([kind,label])=>{
         const own=offered.findLast(r=>r.kind===kind), other=received.findLast(r=>r.kind===kind);
-        return {kind,label,status:own?.status||'',receivedStatus:other?.status||'',
-          reason:privateReason(b,a,kind)||(!N().known(id)?'请先认识对方。':''),
+        const ready=kind==='experience'&&window.M3Experience?.summary(E(),a.id,id).unshared>0n;
+        return {kind,label,status:own?.status==='accepted'&&ready?'':own?.status||'',receivedStatus:other?.status||'',
+          reason:privateReason(b,a,kind)||(kind==='experience'?(ready?'':'暂无新的可坦白次数。'):!N().known(id)?'请先认识对方。':''),
           snapshot:permitted&&other?.status==='accepted'?other.snapshot:null};
       }),
-      requests:Object.entries(fields).map(([kind,label])=>{
+      requests:Object.entries(fields).filter(([kind])=>kind!=='experience').map(([kind,label])=>{
         const record=found.findLast(r=>r.kind===kind);
         return {kind,label,status:record?.status||'',reason:privateReason(a,b,kind)||(!N().known(id)||rapport<60||stage<2?'需完成普通资料追问，且熟悉度达到 60。':''),
           snapshot:permitted&&record?.status==='accepted'?record.snapshot:null};
@@ -86,14 +89,16 @@
     if(!item||item.reason)return fail(item?.reason||'请选择有效的坦白项目。');
     if(item.status)return fail('这项坦白已发送，不会重复打扰对方。');
     if(x.b.n2HearDisclosurePreference===false)return fail('对方不愿接收此类坦白。');
-    return send(x,kind,'offer');
+    const draft=kind==='experience'?window.M3Experience.prepareDisclosure(E(),x.a.id,x.b.id):null;
+    if(kind==='experience'&&!draft)return fail('当前暂无新的可坦白次数。');
+    return send(x,kind,'offer',draft);
   }
-  function send(x,kind,direction){
+  function send(x,kind,direction,draft){
     const d=data();
     if(d.requests.length>=1000)return fail('资料来信已达上限。');
     let rid;
     do{rid='n2_disclosure_'+d.next++;}while(d.requests.some(r=>r.id===rid));
-    d.requests.push({id:rid,senderId:x.a.id,recipientId:x.b.id,kind,direction,status:'pending',day:E().state.day});
+    d.requests.push({id:rid,senderId:x.a.id,recipientId:x.b.id,kind,direction,status:'pending',day:E().state.day,...(draft?{experienceDraft:draft}:{})});
     N().save();
     return ok(direction==='offer'?'已发出本人的自愿坦白邀请。对方同意听取前，不会看到任何统计。':
       '已发出资料请求；对方自愿授权前不会显示任何相关数据。');
@@ -118,8 +123,14 @@
       const reason=privateReason(reader,subject,r.kind);
       if(reason)return fail(reason);
       if(isOffer&&a.n2HearDisclosurePreference===false)return fail('当前收件人已表示不愿听取。');
-      r.snapshot=capture(r.kind,subject);
+      if(r.kind==='experience'){
+        if(!isOffer)return fail('此项必须由本人主动分享。');
+        const snapshot=window.M3Experience.finishDisclosure(E(),subject.id,reader.id,r.experienceDraft);
+        if(!snapshot)return fail('这项统计分享已无法完成。');
+        r.snapshot=snapshot;
+      }else r.snapshot=capture(r.kind,subject);
     }
+    delete r.experienceDraft;
     r.status=accept?'accepted':'declined';r.repliedDay=E().state.day;N().save();
     return ok(accept?(r.direction==='offer'?'已同意听取。仅自己会看到对方主动分享的统计快照。':
       '已只向这位请求人公开这一次的统计快照。'):'已拒绝。不会披露任何相关资料。');
@@ -320,9 +331,10 @@
       <p class="item-desc">同意后只向请求人显示当前这次的对应统计。不公开姓名、身份或持续更新。</p>
       <h3>我收到的资料来信</h3>${incoming.map(r=>{
         const isOffer=r.direction==='offer', v=isOffer?view(r.senderId)?.offers.find(item=>item.kind===r.kind):null;
+        const acceptedSnapshot=r.kind==='experience'&&r.status==='accepted'?r.snapshot:v?.snapshot;
         return `<article class="county-plan"><strong>${esc(person(r.senderId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${label[r.status]||''}</p>
         ${r.status==='pending'?`<div class="county-choices"><button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="yes">${isOffer?'我愿意听取':'我自愿披露'}</button>
-        <button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="no">${isOffer?'不听取':'不披露'}</button></div>`:isOffer&&r.status==='accepted'?snapshots(v?.snapshot):''}</article>`;
+        <button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="no">${isOffer?'不听取':'不披露'}</button></div>`:isOffer&&r.status==='accepted'?snapshots(acceptedSnapshot):''}</article>`;
       }).join('')||'<p>没有资料来信。</p>'}
       <h3>我发出的资料来信</h3>${sent.map(r=>{
         const isOffer=r.direction==='offer';

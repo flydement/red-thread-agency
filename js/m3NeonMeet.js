@@ -31,6 +31,48 @@
    const match=pairOK(a,b)?latest:null;
    return {a,b,day,picks,encounters,own,match};
  }
+ const TONIGHT_RAPPORT=55;
+ const adultStory=()=>Boolean(window.HouseholdRelations?.adults(E()));
+ const tonightState=r=>r?.tonight&&['offered','accepted','done','stopped'].includes(r.tonight.phase)&&
+    r.ids.includes(r.tonight.from)?r.tonight:null;
+ function tonightBlock(c,forIntimacy=false){
+   if(!c.match||c.day!==c.match.day||!night()||!Object.hasOwn(lines,c.match.line))return '仅能在互选并聊过的当晚安排。';
+   const rapport=N().rapport(c.b.id);
+   if(rapport<TONIGHT_RAPPORT)return '熟悉度 '+rapport+'/'+TONIGHT_RAPPORT+'；先熟悉彼此再约。';
+   if([c.a,c.b].some(p=>p.n2OutingPreference===false||N().isNearDeath(p.id)))return '有一方目前不愿或不便赴约。';
+   if(forIntimacy&&!adultStory())return '开启成人剧情后才可提出亲密，普通约会不受影响。';
+   if(forIntimacy&&[c.a,c.b].some(p=>p.privateDailyIntimacyPreference===false))return '有一方未接受亲密安排。';
+   return '';
+ }
+ function tonightAct(c,action){
+   const r=c.match,a=c.a.id,row=tonightState(r);
+   if(!r||c.day!==r.day||!night())return fail('已过了当晚。');
+   if(action==='tonightStop'){
+     if(!row||!['offered','accepted'].includes(row.phase))return fail('没有可取消的预约。');
+     row.phase='stopped';delete row.confirmed;save(c);return ok('已结束当晚邀约，没有新增亲密记录。');
+   }
+   const block=tonightBlock(c,action==='tonightPrivate');
+   if(block)return fail(block);
+   if(action==='tonightOffer'){
+     if(row)return fail('当晚邀请已处理，不重复发起。');
+     r.tonight={phase:'offered',from:a};
+     save(c);return ok('已向舞伴提出当晚约，等待对方本人确认。');
+   }
+   if(action==='tonightAccept'){
+     if(row?.phase!=='offered'||row.from===a)return fail('只有收件人能确认今晚约。');
+     row.phase='accepted';row.confirmed=[];
+     save(c);return ok('当晚约已约定。约会不代表同意亲密。');
+   }
+   if(action!=='tonightPrivate'||row?.phase!=='accepted')return fail('要先各自同意当晚约。');
+   const ids=r.ids.filter(id=>Array.isArray(row.confirmed)&&row.confirmed.includes(id));
+   if(ids.includes(a))return fail('你已确认，请等对方本人答复。');
+   if(ids.length===1){
+     if(!window.PrivateHistory?.recordMany(E(),[c.a,c.b]))return fail('现在无法记入本人经历，没有增加次数。');
+     row.phase='done';delete row.confirmed;
+     save(c);return ok('两人都已确认。画面淡出，只给参与者记一次经历。不生成伴侣通知或公开事件。');
+   }
+   row.confirmed=[a];save(c);return ok('已记录你本人的确认。等对方同意之前，什么都不会发生。');
+ }
  const ownPick=c=>Object.hasOwn(c.picks,c.a.id)?c.picks[c.a.id]:null;
  const matchedToday=(c,id)=>c.encounters.some(r=>r.day===c.day&&r.ids.includes(id));
  const interests=r=>[...new Set((Array.isArray(r?.interest)?r.interest:[]).filter(id=>r.ids.includes(id)))];
@@ -40,6 +82,7 @@
    const c=context(sessionDay);
    if(!c)return fail('请用符合条件的成年人物本人，在滨江夜市操作。');
    const {a,b,match}=c;
+   if(['tonightOffer','tonightAccept','tonightPrivate','tonightStop'].includes(action))return tonightAct(c,action);
    if((action==='pick'||action==='line')&&!night())return fail('霓虹舞邀晚上才开放；白天仍可处理昨晚的再约。');
    if(action==='pick'||action==='withdraw'){
      if(matchedToday(c,a.id))return fail('今天已互选成功，明天再选新的舞伴。');
@@ -84,6 +127,21 @@
    const pickedToday=matchedToday(c,a.id);
    const opts=pickedToday?[]:N().people().filter(p=>pairOK(a,p));
    const btn=(action,label)=>`<button type="button" class="btn-subtle" data-m332-night="${action}">${label}</button>`;
+   const tonight=(()=>{
+     if(!match?.line||match.day!==c.day||!night())return '';
+     const row=tonightState(match),block=tonightBlock(c),privateBlock=tonightBlock(c,true);
+     if(!row)return `<section class="county-plan" id="m335Tonight"><h3>当晚约</h3>
+       <p>熟悉度达到 ${TONIGHT_RAPPORT} 可约当晚。普通约会和亲密确认分开。</p>
+       ${block?`<p>${esc(block)}</p>`:btn('tonightOffer','提出当晚约')}</section>`;
+     if(row.phase==='stopped'||row.phase==='done')return `<section class="county-plan" id="m335Tonight"><h3>当晚约</h3>
+       <p>${row.phase==='stopped'?'今晚已取消，未新增亲密经历。':'双方已确认亲密，只记录参与者本人的经历；没有发送伴侣通知。'}</p></section>`;
+     const offered=row.phase==='offered',mine=Array.isArray(row.confirmed)&&row.confirmed.includes(a.id);
+     return `<section class="county-plan" id="m335Tonight"><h3>当晚约 · ${offered?'等本人答复':'双方已约定'}</h3>
+       <p>${offered?'只接受当晚约，不代表同意亲密。':'亲密需要双方分别确认。不判定怀孕，不公开对方姓名。'}</p>
+       ${(offered?block:privateBlock)?`<p>${esc(offered?block:privateBlock)}</p>`:''}
+       <div class="county-choices">${offered?(row.from===a.id?'等待对方本人确认':block?'':btn('tonightAccept','本人同意当晚约')):
+         mine?'你已确认，等待对方本人答复':privateBlock?'':btn('tonightPrivate','本人同意亲密')} ${btn('tonightStop',offered?(row.from===a.id?'撤回':'谢绝'):'结束今晚')}</div></section>`;
+   })();
    const pairView=match?`<article class="county-plan"><h3>${esc(b.name)} · 互选成功</h3>
      ${!match.line?(c.day===match.day&&night()?`<p>一首歌就要结束了，你打算怎么开口？</p>${Object.entries(lines).map(([key,[ask]])=>
        `<button type="button" class="n2-choice" data-m332-night="line" data-m332-line="${key}">${ask}</button>`).join('')}`:'<p>昨晚没来得及说话，这轮已经结束。</p>'):`
@@ -96,7 +154,7 @@
      ${btn('back',onBack?'返回夜市':'关闭')}</header>
      <p class="item-desc">${esc(a.name)} · 滨江夜市。免费选一位成年非伴侣，只有互选才揭晓。不会自动交往或成为第三者。</p>
      <p role="status">${esc(feedback)}</p>
-     ${c.own.length>1?`<div class="county-choices">${btn('today','今天的互选')}${btn('yesterday','昨晚的互选')}</div>`:''}${pairView}
+     ${c.own.length>1?`<div class="county-choices">${btn('today','今天的互选')}${btn('yesterday','昨晚的互选')}</div>`:''}${pairView}${tonight}
      ${pickedToday?'<p>今天已互选，明天还能再来看看。</p>':!night()?'<p>晚间可选今晚的舞伴。白天仍可处理昨晚的再约。</p>':opts.length?`
        <label class="n2-label">今晚想邀请谁<select id="m332NightTarget"><option value="">请选择</option>
          ${opts.map(p=>`<option value="${esc(p.id)}" ${p.id===chosen?'selected':''}>${esc(p.name)} · ${p.age} 岁</option>`).join('')}

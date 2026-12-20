@@ -70,12 +70,56 @@
     return {count:n,level,title:levels[idx][1],next:next?{at:next[0],title:next[1]}:null};
   }
   const forPerson=(e,p)=>rank(indexFor(e,p.id));
-  function record(e,people){
+  const min=(a,b)=>a>b?b:a;
+  const fmt=n=>n.toLocaleString('zh-CN');
+  const savedValue=(d,id)=>d&&Object.hasOwn(d,'p:'+id)?normalize(d['p:'+id]):0n;
+  function currentPartner(e,id){
+    const s=e.state,valid=r=>r?.male?.id&&r?.female?.id&&r.male.id!==r.female.id&&[r.male.id,r.female.id].includes(id);
+    const m=(s.marriages||[]).find(r=>valid(r)&&!e.isMarriageArchived(r));
+    const r=m||(s.dating||[]).find(valid);
+    const other=r?.male.id===id?r.female:r?.male;
+    return r&&adult(other)?other.id:'';
+  }
+  function summary(e,id,partner=currentPartner(e,id)){
+    const d=entry(e,id)||{};
+    const actual=normalize(d.actual335),bulk=min(count(e,id),normalize(d.playCount));
+    const rankedActual=min(min(count(e,id)-bulk,normalize(d.rankEvents335)),actual);
+    const unclassified=count(e,id)-bulk-rankedActual;
+    const together=partner?min(actual,savedValue(d.shared335,partner)):null;
+    const outside=partner?actual-together:null;
+    const disclosed=partner?min(outside,savedValue(d.disclosed335,partner)):null;
+    return {partner,total:actual+unclassified,together,disclosed,unshared:partner?outside-disclosed:null,unclassified};
+  }
+  function prepareDisclosure(e,id,recipient){
+    if(!enabled(e)||N()?.actor()?.id!==id||currentPartner(e,id)!==recipient)return null;
+    const q=summary(e,id,recipient);
+    if(q.unshared<=0n)return null;
+    const covered=q.disclosed+q.unshared;
+    return {covered:covered.toString(),snapshot:[
+      {label:'所有性行为次数（游戏记录）',value:fmt(q.total)},
+      {label:'其中与你共同参与（不计坦白）',value:fmt(q.together)},
+      {label:'本次新坦白的次数',value:fmt(q.unshared)},
+      {label:'接受后合计坦白次数',value:fmt(covered)},
+      {label:'旧档未分类次数',value:fmt(q.unclassified)}
+    ]};
+  }
+  function finishDisclosure(e,id,recipient,data){
+    if(!enabled(e)||N()?.actor()?.id!==recipient||currentPartner(e,id)!==recipient||currentPartner(e,recipient)!==id||
+       typeof data?.covered!=='string'||!Array.isArray(data.snapshot))return null;
+    const row=entry(e,id)||{},q=summary(e,id,recipient),prior=q.disclosed;
+    const amount=min(normalize(data.covered),q.disclosed+q.unshared);
+    if(amount>prior)put(e,id,{disclosed335:{...row.disclosed335,['p:'+recipient]:amount.toString()}});
+    return data.snapshot;
+  }
+  function record(e,people,{countForRank=true}={}){
     if(!enabled(e))return;
-    const unique=new Set();
-    for(const p of people){
-      if(!adult(p)||unique.has(p.id))continue;
-      unique.add(p.id);put(e,p.id,{count:(count(e,p.id)+1n).toString()});
+    const unique=new Map();
+    for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
+    for(const id of unique.keys()){
+      const row=entry(e,id)||{},shared={...row.shared335};
+      for(const other of unique.keys())if(other!==id)shared['p:'+other]=(savedValue(shared,other)+1n).toString();
+      put(e,id,{actual335:(normalize(row.actual335)+1n).toString(),shared335:shared,
+        ...(countForRank?{count:(count(e,id)+1n).toString(),rankEvents335:(normalize(row.rankEvents335)+1n).toString()}:{})});
     }
   }
   function contestStats(e,id){
@@ -125,9 +169,16 @@
   }
   function profileMarkup(p){
     const r=forPerson(E(),p);
-    const actual=count(E(),p.id),trained=trainingStats(E(),p.id).points;
+    const stats=summary(E(),p.id),trained=trainingStats(E(),p.id).points;
+    const own=stats.partner&&N().lookup(stats.partner);
+    const audit='<section id="m335ExperienceStats" class="county-plan"><h3>性经历统计</h3>'+
+      '<p>所有性行为次数（游戏记录）：<strong>'+fmt(stats.total)+' 次</strong>。不计培训或比赛的批量积分。</p>'+
+      (stats.partner?'<p>对现任伴侣：已坦白 <strong>'+fmt(stats.disclosed)+' 次</strong> · 未坦白 <strong>'+fmt(stats.unshared)+' 次</strong> · 共同参与 '+fmt(stats.together)+' 次（不是坦白）。</p>':
+      '<p>当前没有伴侣，已坦白与未坦白暂不分类。</p>')+
+      '<p>旧档未分类 '+fmt(stats.unclassified)+' 次。旧档没有足够信息时不推断披露状态。</p>'+
+      (own&&stats.unshared?'<button type="button" class="btn-subtle" id="m335DiscloseExperience">向现任伴侣分享次数</button>':'')+'</section>';
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+
-      '<p class="item-desc">实际性经历 '+actual.toLocaleString('zh-CN')+' 次 · 性知识培训加分 '+trained.toLocaleString('zh-CN')+' 点。</p>'+
+      audit+'<p class="item-desc">性知识培训加分 '+fmt(trained)+' 点。</p>'+
       '<p class="item-desc">'+(r.next?'下一级「'+r.next.title+'」需 '+r.next.at.toLocaleString('zh-CN')+' 点。':
         '已是最高显示等级，指数继续累计；每满 100 点，基础酬金增加 ¥50。')+'</p>'+
       '<p class="item-desc">达到 12 级后，完成宜家酒店或金钱当铺的私密项目可另获经验酬金。'+
@@ -193,5 +244,5 @@
   }
   const unread=id=>N().actor()?.id===id?offers().length:0;
   window.M3Experience={enabled,levels,rank,count,forPerson,record,amount,quote,settle,setMail,profileMarkup,textFor,
-    cash,offers,valid,dismiss,unread,maxPerPeriod,allowed,contestStats,recordContest,trainingStats,trainingTiers,trainingCourse,buyTraining,finishTraining,indexFor};
+    cash,offers,valid,dismiss,unread,maxPerPeriod,allowed,contestStats,recordContest,summary,currentPartner,prepareDisclosure,finishDisclosure,trainingStats,trainingTiers,trainingCourse,buyTraining,finishTraining,indexFor};
 })();

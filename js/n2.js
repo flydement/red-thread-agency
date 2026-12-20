@@ -700,6 +700,11 @@
       const fb=document.getElementById('n2ProfileBackgroundFeedback');
       if(fb)fb.textContent=res?.msg||'已保存地区与背景偏好。';
     });
+    document.getElementById('m335DiscloseExperience')?.addEventListener('click',()=>{
+      if(actor()?.id!==a.id)return;
+      const partner=lookup(window.M3Experience?.currentPartner(e,a.id));
+      if(partner)window.N2Conversation?.open(ui,partner,'',{privacyOpen:false,voluntaryOpen:true,scrollTop:0});
+    });
     document.getElementById('m36ReceiveHotel')?.addEventListener('change',ev=>{
       if(actor()?.id!==a.id||!window.M3Experience.setMail(ev.target.checked))return;
       document.getElementById('m36MailStatus').textContent=ev.target.checked?
