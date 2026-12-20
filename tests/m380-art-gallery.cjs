@@ -50,7 +50,7 @@ const assert=require('node:assert/strict');
    assert.equal(await button('gallery').evaluate(el=>el===document.activeElement),true);
    await p.evaluate(()=>N2.openOwnProfile(GameUI));
    await p.locator('#profilePersonalDetails > summary').click();
-   assert.equal(await p.locator('[data-profile-activity-group=art] h4').innerText(),'艺术献身');
+   assert.equal(await p.locator('[data-profile-activity-group=art] h4').innerText(),'艺术献身 · 公开');
    assert.match(await p.locator('[data-profile-activity-stat=nude-model]').innerText(),/裸体模特[\s\S]*1 次/);
    await p.reload({waitUntil:'domcontentloaded'});await check(12500,20,1);
    await p.evaluate(f=>{N2.setEnergy(f.a,7);N2Street.openShop(GameUI,'gallery');},f);

@@ -31,7 +31,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.deepEqual(await stats(),[10880,87,0,15000]);
    await act('figure-model').click();await act('art-confirm').click();
    assert.deepEqual(await stats(),[14880,47,1,15000]);
-   const img=page.locator('#m381Commission canvas');
+   const img=page.locator('#m381Commission img');
    await act('buy-full-portrait').click();await img.waitFor();
    assert.equal(await act('art-download').isVisible(),false);
    assert.equal(await wallet(),14880);
@@ -40,14 +40,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await wallet(),14380);
    assert.equal(await act('art-buy-confirm').isVisible(),false);
    const saved=await Promise.all([page.waitForEvent('download'),act('art-download').click()]).then(v=>v[0]);
-   assert.match(saved.suggestedFilename(),/全身写真\.png$/);
-   const data=fs.readFileSync(await saved.path());assert.equal(data.toString('hex',0,8),'89504e470d0a1a0a');
-   assert.equal(data.readUInt32BE(16),720);assert.equal(data.readUInt32BE(20),960);
+   assert.match(saved.suggestedFilename(),/头像\.jpg$/);
+   const data=fs.readFileSync(await saved.path());assert.equal(data.toString('hex',0,3),'ffd8ff');
+   assert.deepEqual(await img.evaluate(el=>[el.naturalWidth,el.naturalHeight]),[200,200]);
+   const expected=await page.evaluate(async()=>{
+    const a=N2.actor();return PortraitEngine.loadExactPortrait(a,PortraitEngine.resolveLook(a).templateId,{mode:'avatar'});
+   });
+   assert.deepEqual(data,Buffer.from(expected.split(',')[1],'base64'),'download is exactly the game avatar');
    await act('art-view-close').click();await act('buy-figure-oil').click();await img.waitFor();
-   assert.match(await img.getAttribute('aria-label'),/裸体油画.*林女士/);
+   assert.match(await img.getAttribute('alt'),/维纳斯的诞生.*卡巴内尔/);
+   assert.deepEqual(await img.evaluate(el=>[el.naturalWidth,el.naturalHeight]),[1200,711]);
    await act('art-buy-confirm').click();
    assert.deepEqual(await stats(),[12380,47,1,15000]);
-   if(width===390)await img.screenshot({path:'/tmp/m381-oil-check.png'});
+   const oil=await Promise.all([page.waitForEvent('download'),act('art-download').click()]).then(v=>v[0]);
+   assert.match(oil.suggestedFilename(),/1875\.jpg$/);
+   assert.deepEqual(fs.readFileSync(await oil.path()),fs.readFileSync('assets/gallery/cabanel-birth-of-venus-1875.jpg'));
    await page.reload({waitUntil:'domcontentloaded'});
    await page.locator('#n2CommerceStreet').click();await act('gallery').click();
    await act('view-figure-oil').click();await img.waitFor();
@@ -56,7 +63,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await wallet(),12380);
    assert.equal(await page.locator('#m381Commission').evaluate(x=>x.scrollWidth<=x.clientWidth+1),true);
    assert.deepEqual(errors,[]);
-   console.log('PASS',width,height,'profession, stamina/pay, optional PNG, no charge on cancel, persistence');
+   console.log('PASS',width,height,'profession, stamina/pay, original JPG exports, no charge on cancel, persistence');
    await page.close();
   }
  }finally{await b.close();}

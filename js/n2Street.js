@@ -1317,7 +1317,7 @@
   }
   const artJobs=[
     {id:'fashion-model',label:'充当模特',reward:500,energy:25,description:'为艺术馆的服装展示摆姿势。'},
-    {id:'figure-model',label:'充当裸模',reward:2000,energy:80,description:'为成年人的闭门人体写生课担任模特。不上镜，不保存肖像。'}
+    {id:'figure-model',label:'充当裸模',reward:2000,energy:80,description:'为艺术馆人体写生课担任模特。工作经历公开，不公开照片或画稿。'}
   ];
   const artEnergyOptions={skipSuccubusHalve:true};
   const figureCount=p=>Number.isSafeInteger(p?.artFigureModelCount)&&p.artFigureModelCount>=0?p.artFigureModelCount:0;
@@ -1336,9 +1336,11 @@
       nearDeathReason(actor)||
       (model.getEnergy(actor.id)<=0||model.getEnergy(actor.id)<cost(job)?'精力不足，本场需要 '+cost(job)+' 点。':
         model.balance(actor.id,'personal')+reward(job)>1e9?'个人钱包空间不足，无法领取这笔报酬。':'');
+    const artPartner=art.currentPartner(window.GameEngine,actor.id);
+    const artRisk=artPartner?'当前伴侣有 '+Math.round(art.reactionChance*100)+'% 概率介意，可能降低'+artPartner.label+'。':'';
     const jobCard=job=>{
       const reason=why(job);
-      const infos=job.id==='figure-model'?'完成后，「艺术献身」的裸体模特次数 +1。':'不计入「艺术献身」。';
+      const infos=job.id==='figure-model'?'完成后，「艺术献身」的裸体模特次数 +1。'+artRisk:'不计入「艺术献身」。';
       return '<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+safe(ui,job.label)+' · +'+cash(reward(job))+'</strong>'+
         '<p class="item-desc">'+safe(ui,job.description)+' 消耗 '+cost(job)+' 点精力。'+infos+'</p>'+
         (reason?'<p class="item-desc">'+safe(ui,reason)+'</p>':'')+'</div>'+
@@ -1349,7 +1351,7 @@
       catalogSection('gallery-work','模特兼职',
         '<p class="item-desc">裸模职业：兼职报酬 ×2、基础精力减半（向上取整）。'+(isModel()?' 当前已生效。':' 可到劳务市场换职。')+'</p>'+artJobs.map(jobCard).join(''))+
       catalogSection('gallery-commissions','付费委托',
-        '<p class="item-desc">先预览，满意再付费。每种作品保留最近一幅，可随时回来看或下载 PNG。</p>'+commissionCards)+
+        '<p class="item-desc">先预览，满意再付费。每种作品保留最近一份，可随时回看或下载 JPG。</p>'+commissionCards)+
       '<p class="county-plan">艺术献身 · 裸体模特 <strong id="m380FigureCount">'+figureCount(profile(actor)).toLocaleString('zh-CN')+'</strong> 次</p>',
       root=>{
         for(const service of art.services){
@@ -1363,7 +1365,7 @@
         dialog.id='m380ArtConfirm';dialog.className='m344-purchase-dialog';
         dialog.setAttribute('aria-labelledby','m380ArtTitle');
         dialog.innerHTML='<h2 class="section-heading" id="m380ArtTitle">'+safe(ui,job.label)+'</h2>'+
-          '<p class="item-desc">'+safe(ui,job.description)+' 本场报酬 '+cash(reward(job))+'，完成扣 '+cost(job)+' 点精力。</p>'+
+          '<p class="item-desc">'+safe(ui,job.description)+' 本场报酬 '+cash(reward(job))+'，完成扣 '+cost(job)+' 点精力。'+(job.id==='figure-model'?artRisk:'')+'</p>'+
           '<p id="m380ArtStatus" class="item-desc" role="status"></p>'+
           actions(button('art-cancel','取消')+button('art-confirm','确认并完成',true));
         root.append(dialog);
@@ -1383,13 +1385,15 @@
           }
           settled=true;
           const energy=model.spendEnergy(actor.id,baseEnergy(job),'艺术馆兼职',artEnergyOptions);
+          let reaction='';
           if(job.id==='figure-model'){
             const p=profile(actor);
             p.artFigureModelCount=Math.min(Number.MAX_SAFE_INTEGER,figureCount(p)+1);
+            reaction=art.reactToFigureWork(window.GameEngine,actor.id);
           }
           model.save();dismiss();
           ui.renderAll?.();
-          gallery(ui,{ok:true,msg:'已完成'+job.label+'，个人钱包 +'+cash(reward(job))+'。 '+energy.note,inlineReceipt:true});
+          gallery(ui,{ok:true,msg:'已完成'+job.label+'，个人钱包 +'+cash(reward(job))+'。 '+energy.note+reaction,inlineReceipt:true});
           restorePurchase(document.getElementById('n2StreetPanel'),btnSelector(job.id),position);
         });
         dialog.showModal();
@@ -1407,9 +1411,10 @@
     dialog.setAttribute('aria-labelledby','m381CommissionTitle');
     dialog.innerHTML='<h2 class="section-heading" id="m381CommissionTitle">'+safe(ui,service.label)+'</h2>'+
       '<p class="item-desc">'+(owned?'已购作品 · 重新查看不扣款':'预览免费 · 确认后从个人钱包支付 '+cash(service.price))+'</p>'+
-      '<div class="m381-art-preview"></div><p class="item-desc" id="m381CommissionStatus" role="status">正在绘制…</p>'+
+      (service.artwork?'<p class="item-desc"><a href="'+service.artwork.source+'" target="_blank" rel="noopener noreferrer">大都会艺术博物馆藏品 · 公有领域</a></p>':'')+
+      '<div class="m381-art-preview"></div><p class="item-desc" id="m381CommissionStatus" role="status">正在加载图片…</p>'+
       actions(button('art-view-close','返回艺术馆')+(owned?'':button('art-buy-confirm','确认付款',true))+
-        '<button type="button" class="btn-jade" data-n2-street="art-download" hidden>下载 PNG</button>');
+        '<button type="button" class="btn-jade" data-n2-street="art-download" hidden>下载 JPG</button>');
     root.append(dialog);
     const confirm=dialog.querySelector(btnSelector('art-buy-confirm')),download=dialog.querySelector(btnSelector('art-download'));
     const status=dialog.querySelector('#m381CommissionStatus');
@@ -1417,7 +1422,7 @@
     const active=()=>root.isConnected&&dialog.open&&window.GameEngine.state===state&&sameActor(actor)&&adult(model.actor());
     if(confirm)confirm.disabled=true;
     const close=()=>{
-      dialog.close();dialog.remove();
+      dialog.close();dialog.remove();art.revoke(work);
       if(changed&&sameActor(actor)&&window.GameEngine.state===state)gallery(ui,{ok:true,msg:'已完成 '+service.label+' 委托，个人钱包支付 '+cash(service.price)+'。',inlineReceipt:true});
       restorePurchase(document.getElementById('n2StreetPanel'),btnSelector(origin.dataset.n2Street),position);
     };
@@ -1438,9 +1443,13 @@
     dialog.showModal();
     dialog.querySelector(btnSelector('art-view-close'))?.focus({preventScroll:true});
     art.render(recipe).then(asset=>{
-      if(!active())return;
-      work=asset;asset.canvas.setAttribute('role','img');asset.canvas.setAttribute('aria-label',service.label+' · '+actor.name);
-      dialog.querySelector('.m381-art-preview').replaceChildren(asset.canvas);
+      if(!active()){art.revoke(asset);return;}
+      work=asset;
+      const observer=new MutationObserver(()=>{if(!dialog.isConnected||!dialog.open){art.revoke(asset);observer.disconnect();}});
+      observer.observe(root,{childList:true});
+      observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+      const sheet=root.parentElement;if(sheet)observer.observe(sheet,{childList:true});
+      dialog.querySelector('.m381-art-preview').replaceChildren(asset.preview);
       status.textContent=owned?'已购作品，可再次下载。':'预览已完成，未扣款。';
       if(confirm)confirm.disabled=false;
       download.hidden=!paid;

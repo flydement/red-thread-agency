@@ -150,8 +150,7 @@
       ['monastic-return','归家',monastic.filter(r=>r.stage==='returned').length],
       ['monastic-rebirth','涅槃重生',monastic.filter(r=>r.stage==='reborn').length]
     ]);
-    const role=window.N2?.selectedId?.();
-    if(Number.isFinite(p.age)&&p.age>=18&&(!role||role===id))group('art','艺术献身',[
+    if(Number.isFinite(p.age)&&p.age>=18)group('art','艺术献身 · 公开',[
       ['nude-model','裸体模特',s.n2?.profiles?.['p:'+id]?.artFigureModelCount]
     ]);
     if(!adult)return groups;

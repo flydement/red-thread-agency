@@ -3510,6 +3510,8 @@
       if(privatePreference){penalty+=privatePreference;reasons.push('两人的私密经历与择偶偏好并不匹配');}
       const historyConcern=window.HouseholdRelations.historyConcern(viewer,target);
       if(historyConcern){penalty+=historyConcern.penalty;reasons.unshift(historyConcern.reason);}
+      const artImpression=window.M3ArtGallery?.firstImpression(this,viewer,target,pairBond)||0;
+      if(artImpression){penalty+=artImpression;reasons.push('对对方公开的人体写生模特经历略有顾虑');}
       const total = clamp(surface + appearance + wealth + personality + statusMod + dateBonus - penalty, 5, 100);
       const mood = total >= 70 ? 'heart' : (total >= 40 ? 'hesitate' : 'disgust');
       const verdict = total >= 70 ? '心动接受' : (total >= 40 ? '尚在犹豫' : '明确抗拒');
@@ -3535,7 +3537,7 @@
         mood,
         verdict,
         thought,
-        breakdown: { surface, appearance, wealth, personality, statusMod, dateBonus, penalty },
+        breakdown: { surface, appearance, wealth, personality, statusMod, dateBonus, penalty, ...(artImpression?{artImpression}:{}) },
         rawAff
       };
     }

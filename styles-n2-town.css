@@ -611,6 +611,6 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 .m376-catalog-section .county-plan{margin:0}
 
 .m381-art-preview:empty{display:none}
-.m381-art-preview canvas{display:block;width:auto;height:auto;max-width:100%;max-height:min(54dvh,520px);margin:.4rem auto;border:1px solid #b59a7b;border-radius:.3rem}
+.m381-art-preview img{display:block;width:auto;height:auto;max-width:100%;max-height:min(54dvh,520px);margin:.4rem auto;border:1px solid #b59a7b;border-radius:.3rem}
 #m381Commission [hidden]{display:none!important}
 section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;justify-content:end}

@@ -1653,7 +1653,7 @@
       resolveLook(char).templateId === key);
   }
 
-  async function loadExactPortrait(char, key, {retry = false} = {}) {
+  async function loadExactPortrait(char, key, {retry = false,mode} = {}) {
     if (!ATLAS[key] || resolveLook(char).templateId !== key) return null;
     if (!processedTemplates[key]) {
       loadAtlasTemplate(key, retry);
@@ -1662,7 +1662,7 @@
     }
     if (!exactPortraitReady(char, key)) return null;
     try {
-      return buildCompositeDataURL(char, char.divorcedReturn ? 'divorced' : 'calm', false) || null;
+      return buildCompositeDataURL(char, char.divorcedReturn&&mode!=='avatar' ? 'divorced' : 'calm', mode==='avatar') || null;
     } catch {
       return null;
     }
