@@ -505,13 +505,13 @@ input {
 }
 
 .red-thread-svg {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 92px;
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: block;
+  width: min(55%, 200px);
+  height: 18px;
+  margin-bottom: -4px;
   pointer-events: none;
-  z-index: 3;
 }
 
 .polaroid-card {
@@ -521,15 +521,6 @@ input {
   padding: 8px 8px 10px;
   box-shadow: 0 4px 12px rgba(36, 20, 10, 0.22);
   z-index: 2;
-}
-
-.pin-nail {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background-color: var(--accent-red);
-  border: 2px solid #f9e0a2;
-  margin: -2px auto 6px;
 }
 
 .polaroid-select {
@@ -556,10 +547,14 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  column-gap: 4px;
   margin-top: 7px;
   font-size: var(--fs-sm);
   font-weight: 700;
 }
+
+.polaroid-score { white-space: nowrap; flex: 0 0 auto; }
+.portrait-known-note { color: var(--text-muted); overflow-wrap: anywhere; }
 
 .verdict-heart {
   color: var(--accent-red);

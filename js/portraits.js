@@ -55,20 +55,20 @@
     rose:[350,.40,.06,'#c38b9b']
   };
   const ACCESSORIES = [
-    ['auto','跟随气质'], ['none','不额外佩戴'], ['ribbon_bow','丝带蝴蝶结'], ['hairpin_flower','花朵发夹'],
+    ['auto','默认原图'], ['none','不额外佩戴'], ['ribbon_bow','丝带蝴蝶结'], ['hairpin_flower','花朵发夹'],
     ['earring_pearl','珍珠耳环'], ['jade_pendant','翡翠挂坠'], ['silk_scarf','丝巾'],
     ['glasses_gold','金边眼镜'], ['wool_scarf','针织围巾'], ['camellia_brooch','山茶花胸针'],
     ['star_pin','星星发卡'], ['pocket_square','缎面口袋巾']
   ];
   const STYLE_LOOK = {
-    sweet:   { acc: 'ribbon_bow', swatch: [343, .26, .04], tint: '#e4a3a9' },
-    playful: { acc: 'star_pin', swatch: [191, .29, .02], tint: '#8cb9bb' },
-    elegant: { acc: 'earring_pearl', swatch: [96, .16, .04], tint: '#b5c3a4' },
-    glam:    { acc: 'camellia_brooch', swatch: [337, .34, -.08], tint: '#9e526b' },
-    retro:   { acc: 'jade_pendant', swatch: [35, .34, .01], tint: '#c29d69' },
-    smart:   { acc: 'pocket_square', swatch: [212, .23, -.03], tint: '#728cac' },
-    sultry:  { acc: 'camellia_brooch', swatch: [326, .56, -.16], tint:'#875071', cheek:[181,81,118,.22] },
-    allure:  { acc: 'earring_pearl', swatch: [4, .44, -.12], tint:'#a65751', cheek:[190,91,87,.20] }
+    sweet:   { swatch: [343, .26, .04], tint: '#e4a3a9' },
+    playful: { swatch: [191, .29, .02], tint: '#8cb9bb' },
+    elegant: { swatch: [96, .16, .04], tint: '#b5c3a4' },
+    glam:    { swatch: [337, .34, -.08], tint: '#9e526b' },
+    retro:   { swatch: [35, .34, .01], tint: '#c29d69' },
+    smart:   { swatch: [212, .23, -.03], tint: '#728cac' },
+    sultry:  { swatch: [326, .56, -.16], tint:'#875071', cheek:[181,81,118,.22] },
+    allure:  { swatch: [4, .44, -.12], tint:'#a65751', cheek:[190,91,87,.20] }
   };
 
   function getStylingChoices(char) {
@@ -96,10 +96,9 @@
       glam:'glam', luxe:'glam', artsy:'retro', bookish:'retro', cool:'smart', tough:'smart' }[char.styleTag];
     const auto = persona === 'glam' && !(Number(char.age) >= 18) ? 'smart' : persona;
     const style = STYLE_LOOK[styling.style === 'auto' ? auto : styling.style];
-    const preferredAccessory = style && style.acc;
-    const keepsUniform = styling.style === 'auto' && ['stethoscope','apron_cloth'].includes(look.acc);
-    const acc = styling.accessory !== 'auto' ? styling.accessory
-      : (keepsUniform ? look.acc : (preferredAccessory || look.acc || 'none'));
+    // Portraits already have their own clothing and accessories. Old job/trait
+    // overrides are not manual wardrobe choices; never stamp them onto the photo.
+    const acc = styling.accessory === 'auto' ? 'none' : styling.accessory;
     return { styling, style, acc };
   }
 
@@ -559,7 +558,6 @@
     }
     const age = char.age || 27;
     const app = char.appTier || 2;
-    const wealth = char.wealthTier || 2;
     const trait = char.mainTrait || 'honest';
     const style = char.styleTag || 'neighbor';
     const seed = hashSeed(char.id || char.name || 'char');
@@ -725,31 +723,6 @@
     if (base.flipX === undefined) {
       const isSignature = char.starter || (char.id && (char.id.startsWith('c_') || char.id.startsWith('npc_')));
       base.flipX = !isSignature && (seed % 2 === 1);
-    }
-
-    // 4. 发饰、眼镜、耳饰、项链配饰配置
-    if (!base.acc) {
-      const jobStr = char.job || '';
-      if (jobStr.includes('医') || jobStr.includes('护士')) {
-        base.acc = 'stethoscope';
-      } else if (isF) {
-        if (age >= 58) base.acc = ['jade_pendant', 'wool_scarf', 'silk_scarf'][seed % 3];
-        else if (age <= 20) base.acc = ['ribbon_bow', 'hairpin_flower', 'none'][seed % 3];
-        else if (wealth === 3 || trait === 'snob') base.acc = (seed % 2 === 0) ? 'earring_pearl' : 'silk_scarf';
-        else if (style === 'bookish' || style === 'artsy') base.acc = (seed % 2 === 0) ? 'glasses_round' : 'glasses_gold';
-        else if (style === 'sweet' || trait === 'romantic') base.acc = (seed % 2 === 0) ? 'ribbon_bow' : 'hairpin_pearl';
-        else if (trait === 'gentle') base.acc = (seed % 2 === 0) ? 'hairpin_flower' : 'silver_earring';
-        else if (jobStr.includes('烘焙') || jobStr.includes('花店') || jobStr.includes('咖啡') || jobStr.includes('茶')) base.acc = (seed % 2 === 0) ? 'apron_cloth' : 'beret_hat';
-        else if (jobStr.includes('美甲') || jobStr.includes('美容')) base.acc = (seed % 2 === 0) ? 'hair_clip' : 'pearl_necklace';
-        else base.acc = ['none', 'hairpin_pearl', 'jade_pendant', 'silver_earring', 'silk_scarf', 'pearl_necklace', 'hair_clip', 'beret_hat'][seed % 8];
-      } else {
-        if (age >= 58) base.acc = ['wool_scarf', 'none', 'jade_pendant'][seed % 3];
-        else if (wealth === 3 && (trait === 'fiery' || trait === 'generous')) base.acc = 'gold_chain';
-        else if ((style === 'bookish' || style === 'artsy') && !NATIVE_GLASSES_TEMPLATES.has(base.templateId)) base.acc = (seed % 2 === 0) ? 'glasses_round' : 'glasses_gold';
-        else if (jobStr.includes('厂') || jobStr.includes('技') || jobStr.includes('汽修') || jobStr.includes('快递')) base.acc = 'lanyard';
-        else if (jobStr.includes('教练') || jobStr.includes('外卖') || jobStr.includes('烧烤') || jobStr.includes('邮递')) base.acc = (seed % 2 === 0) ? 'baseball_cap' : 'apron_cloth';
-        else base.acc = ['none', 'wool_scarf', 'lanyard', 'baseball_cap', 'apron_cloth'][seed % 5];
-      }
     }
 
     // 终极性别防呆校验：严禁女性立绘落到男性角色或反向错配
@@ -1144,36 +1117,6 @@
     ctx.restore();
   }
 
-  // 保留已解锁的隐藏心事印签，不覆盖人物面孔
-  function drawMoodAndSealOverlay(ctx, char, isAvatar) {
-    ctx.save();
-    // 非小头像模式下：展示解锁的隐藏心事朱砂印签 + 服饰特色微标
-    if (!isAvatar) {
-      if (char.unlockedHidden && char.hiddenTrait) {
-        const hObj = (window.GAME_CONFIG.HIDDEN_TRAITS || []).find(h => h.id === char.hiddenTrait);
-        if (hObj) {
-          ctx.fillStyle = 'rgba(28, 20, 18, 0.84)';
-          ctx.strokeStyle = '#d9a85c';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.roundRect(16, CH - 46, 128, 30, 15);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.fillStyle = '#c82829';
-          ctx.beginPath();
-          ctx.arc(32, CH - 31, 5, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#faf5ed';
-          ctx.font = '600 13px "Noto Sans SC", sans-serif';
-          ctx.fillText(hObj.name, 43, CH - 26);
-        }
-      }
-    }
-    ctx.restore();
-  }
-
   function drawHairAdornment(ctx, look, anchors, key) {
     if(!['silk_band','jade_pin','pearl_comb'].includes(key))return;
     const fit=anchors.fit,eye=fit?.eye, pin=fit?.pin;
@@ -1308,7 +1251,6 @@
       acc, styling.style, styling.outfit, styling.garment, styling.color, styling.hair,
       look.flipX ? 1 : 0,
       mood,
-      char.unlockedHidden ? 1 : 0,
       isAvatar ? 'av' : 'full'
     ].join('|');
 
@@ -1581,7 +1523,6 @@
       drawHairSilhouette(sctx,tpl,look,styling.hair,false);
       drawRealisticAccessories(sctx, adornedLook, tpl.anchors, char);
       drawHairAdornment(sctx, look, tpl.anchors, styling.hair);
-      drawMoodAndSealOverlay(sctx, char, true);
 
       // Use the same centered square from the normalized 360x480 across presets and templates.
       // To show garment construction rather than face alone, retain the shoulders and upper chest.
@@ -1602,7 +1543,6 @@
       drawHairSilhouette(mctx,tpl,look,styling.hair,false);
       drawRealisticAccessories(mctx, adornedLook, tpl.anchors, char);
       drawHairAdornment(mctx, look, tpl.anchors, styling.hair);
-      drawMoodAndSealOverlay(mctx, char, false);
     }
 
     const url = mainCan.toDataURL('image/jpeg', 0.9);

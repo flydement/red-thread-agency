@@ -1318,10 +1318,10 @@
         const list = isMale ? males : rightPool;
         const wName = cfg.WEALTH_TIERS[person.wealthTier].name;
         const tName = person.knownMainTrait ? (cfg.MAIN_TRAITS[person.mainTrait] || cfg.MAIN_TRAITS.honest).name : '性格待摸底';
+        const knownNote=person.unlockedHidden?(cfg.HIDDEN_TRAITS||[]).find(h=>h.id===person.hiddenTrait)?.name:null;
         const vClass = view.mood === 'heart' ? 'verdict-heart' : (view.mood === 'hesitate' ? 'verdict-hesitate' : 'verdict-disgust');
         return `
           <div class="polaroid-card">
-            <div class="pin-nail"></div>
             <select class="polaroid-select" id="${isMale ? 'selectMalePin' : 'selectFemalePin'}" aria-label="${isMale ? '选择男方会员' : '选择女方会员'}">
               ${list.map(p => `<option value="${p.id}" ${p.id === person.id ? 'selected' : ''}>${p.starred ? '★ ' : ''}${this.escapeAttr(this.personOptionLabel(p))} (${this.escapeAttr(p.age)}岁·${this.escapeAttr(p.job)})</option>`).join('')}
             </select>
@@ -1330,11 +1330,11 @@
             </div>
             <div class="polaroid-verdict ${vClass}">
               <span>${person.gender === 'M' ? '男方态度' : '女方态度'}：${view.verdict}</span>
-              <span>${pair.insightLevel === 'fuzzy' ? '~' : view.total + '分'}</span>
+              <span class="polaroid-score">${pair.insightLevel === 'fuzzy' ? '~' : view.total + '分'}</span>
             </div>
             <p class="polaroid-thought">「${view.thought}」</p>
             <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;">
-              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}${person.preferNoEx ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(184,37,42,0.11);color:var(--accent-red);border-color:rgba(184,37,42,0.28);">介意有前任</span>' : ''}${person.preferIntl ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(43,108,176,0.12);color:#2b6cb0;border-color:rgba(43,108,176,0.32);">偏好跨国恋</span>' : ''}${(Array.isArray(person.exes) && person.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(person.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = person.exes.filter(x => x.relationType === 'spouse').length; const dc = person.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + person.exes.length); })()}</span>` : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? '心事已解' : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
+              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}${person.preferNoEx ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(184,37,42,0.11);color:var(--accent-red);border-color:rgba(184,37,42,0.28);">介意有前任</span>' : ''}${person.preferIntl ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(43,108,176,0.12);color:#2b6cb0;border-color:rgba(43,108,176,0.32);">偏好跨国恋</span>' : ''}${(Array.isArray(person.exes) && person.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(person.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = person.exes.filter(x => x.relationType === 'spouse').length; const dc = person.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + person.exes.length); })()}</span>` : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? (knownNote?`<span class="portrait-known-note">已解心事：${this.escapeAttr(knownNote)}</span>`:'心事已解') : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
               <button type="button" class="btn-subtle" style="font-size:11px;padding:2px 6px;" data-open-tea="${person.id}">喝茶</button>
             </div>
           </div>
@@ -1345,9 +1345,9 @@
         ${this.renderWeeklyGoalStrip()}
         <div class="corkboard-stage">
           <div class="cork-pair-grid">
-            <svg class="red-thread-svg" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M 95 10 Q 200 68 305 10" fill="none" stroke="${threadColor}" stroke-width="3.2" ${threadDash} />
-              <circle cx="200" cy="39" r="7" fill="${threadColor}" stroke="#f9e2af" stroke-width="1.8" />
+            <svg class="red-thread-svg" viewBox="0 0 200 24" aria-hidden="true">
+              <path d="M 30 4 Q 100 25 170 4" fill="none" stroke="${threadColor}" stroke-width="2" ${threadDash} />
+              <circle cx="100" cy="14.5" r="3.3" fill="${threadColor}" stroke="#f9e2af" stroke-width="1" />
             </svg>
             ${renderCard(male, maleView, true)}
             ${renderCard(female, femaleView, false)}
@@ -4562,6 +4562,7 @@
             <p class="item-desc" style="margin:0 0 6px;">
               职业：<strong>${ch.job}</strong>${ch.edu ? ' · ' + ch.edu : ''}${ch.district ? ' · 片区：' + ch.district : ''}
             </p>
+            ${ch.unlockedHidden&&hObj?.name?`<p class="portrait-known-note item-desc" data-profile-known-note>已解心事：${this.escapeAttr(hObj.name)}</p>`:''}
             ${opts.lastJobReaction ? `
               <div style="margin:4px 0 8px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.45;background:${opts.lastJobReaction.tier === 'crisis' ? 'rgba(184,37,42,0.10)' : (opts.lastJobReaction.tier === 'anxious' ? 'rgba(196,138,32,0.14)' : 'rgba(45,120,90,0.11)')};border:1px solid ${opts.lastJobReaction.tier === 'crisis' ? 'rgba(184,37,42,0.3)' : (opts.lastJobReaction.tier === 'anxious' ? 'rgba(196,138,32,0.35)' : 'rgba(45,120,90,0.28)')};color:var(--text-ink);" data-partner-job-reaction="1">
                 <strong>💬 伴侣反应：</strong>${this.escapeAttr(opts.lastJobReaction.summary)}
