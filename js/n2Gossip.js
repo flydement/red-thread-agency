@@ -93,7 +93,8 @@
       <div class="m350-host-menu">
        ${[['social','普通活动'],['duo','两人私密邀约'],['group','多人夜场']].map(([kind,label])=>`
         <button type="button" class="btn-subtle" data-m350-host="${kind}"><strong>${label}</strong><small>${esc(m.title(sc.id,kind))}</small></button>`).join('')}
-      </div><p class="item-desc">邀请谁、谁同意，都在活动页处理，不用切换人物。</p></section>`;
+      </div><p class="item-desc">邀请谁、谁同意，都在活动页处理，不用切换人物。</p></section>
+      ${window.M3StreetStories?.cards[sc.id]?`<button type="button" class="btn-jade m351-story-entry" id="m351StoryOpen"><strong>${esc(window.M3StreetStories.cards[sc.id][0])}</strong><small>街坊故事 · ${esc(window.M3StreetStories.status(N().actor().id,sc.id))}</small></button>`:''}`;
   }
   function open(ui,npcId,feedback='',clue=null,result={}){
     const actor=N().actor(),npc=source(npcId),esc=ui.escapeAttr;
@@ -144,6 +145,14 @@
         document.querySelector('#n2GossipVisit [data-m350-host="'+kind+'"]')?.focus();
       });
     }));
+    pane.querySelector('#m351StoryOpen')?.addEventListener('click',()=>{
+      if(!active())return;
+      window.M3StreetStories.open(ui,()=>{
+        if(N().actor()?.id!==actor.id||scene()!==sc)return ui.closeModal();
+        open(ui,npcId,feedback,clue,result);
+        document.querySelector('#m351StoryOpen')?.focus();
+      });
+    });
     pane.querySelectorAll('[data-n2-local]').forEach(b=>b.onclick=()=>{
       if(!active())return;
       const out=town.interact(npcId,b.dataset.n2Local,Number(b.dataset.n2Option),{source:sourceWallet});

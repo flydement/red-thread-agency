@@ -183,7 +183,7 @@
  }
  function profileMarkup(ui,id){
   const markup=statsMarkup(ui,id);
-  return markup?`<details id="m348Profile" class="profile-fold county-plan"><summary>街景活动统计 · 全城</summary>${markup}</details>`:'';
+  return markup?`<details id="m348Profile" class="profile-fold county-plan"><summary>街景活动统计 · 全城</summary>${markup}</details>${window.M3StreetStories?.statsMarkup(ui,id)||''}`:'';
  }
  function open(ui,kind='social',guestIds=[],step='pick',feedback='',way='classic',onBack=null){
   const a=N().actor(),scene=place();if(!a||!Object.hasOwn(venues,scene))return;
