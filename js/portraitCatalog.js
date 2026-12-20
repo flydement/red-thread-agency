@@ -1,6 +1,7 @@
 'use strict';
 // UTF-8: portrait cell [atlas name, column, row]; every cell is 360×480.
 window.PORTRAIT_ATLAS = Object.freeze({
+  "f_midlife_tea": ["midlife-teahouse", 0, 0],
   "f_intl_white_chris": [
     "west",
     0,

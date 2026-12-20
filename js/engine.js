@@ -766,10 +766,12 @@
 
     generateRandomCharacter(sceneId, opts = {}) {
       const cfg = window.GAME_CONFIG;
+      const isNightlife = ['nightclub','ktv','dock_billiards'].includes(sceneId);
+      const isAdultScene = isNightlife || Boolean(cfg.SCENES[sceneId]?.adultOnly);
       // 优先从手写角色池抽取对应场景尚未登场的特色NPC
       if (!opts.forceRandom && !opts.forceInternational) {
         const hand = cfg.HANDCRAFTED_CHARACTERS.find(
-          c => !c.starter && (!opts.gender || c.gender === opts.gender) && !this.state.usedHandcraftedIds.includes(c.id) && (!sceneId || c.scenePool === sceneId)
+          c => !c.starter && (!isAdultScene || c.age >= 18) && (!opts.gender || c.gender === opts.gender) && !this.state.usedHandcraftedIds.includes(c.id) && (!sceneId || c.scenePool === sceneId)
         );
         if (hand) {
           this.state.usedHandcraftedIds.push(hand.id);
@@ -789,6 +791,11 @@
         age = randInt(lo, hi);
       } else if (opts.senior) {
         age = Math.random() < 0.30 ? randInt(59, 70) : randInt(48, 58);
+      } else if (opts.streetEncounter) {
+        // Street encounters only; custom sandbox ranges and explicitly themed roles keep priority.
+        const roll = Math.random();
+        age = roll < .02 && !isAdultScene ? randInt(16,17) :
+          roll < .82 ? randInt(18,35) : roll < .97 ? randInt(36,45) : randInt(46,70);
       } else if (sceneId === 'mahjong' && Math.random() < 0.14) {
         age = Math.random() < 0.25 ? randInt(59, 70) : randInt(38, 58);
       } else if (sceneId === 'milktea' && Math.random() < 0.45) {
@@ -827,9 +834,6 @@
           gender = Math.random() < femaleProb ? 'F' : 'M';
         }
       }
-      const scObj = cfg.SCENES[sceneId];
-      const isNightlife = Boolean(sceneId === 'nightclub' || sceneId === 'ktv' || sceneId === 'dock_billiards');
-      const isAdultScene = Boolean(isNightlife || (scObj && scObj.adultOnly));
       // 成年专属/夜场街景仅限成年人（18+），严禁生成未成年角色
       if (isAdultScene && age < 18) {
         age = randInt(18, 28);
@@ -1140,7 +1144,7 @@
       const count = isGolden ? 4 : 3;
       const list = [];
       for (let i = 0; i < count; i++) {
-        list.push(this.generateRandomCharacter(sceneId));
+        list.push(this.generateRandomCharacter(sceneId, { streetEncounter:true }));
       }
       window.FamilyLife.afterSceneRefresh(this,sceneId,list,this.state.sceneCandidates[sceneId]||[]);
       this.state.sceneCandidates[sceneId] = list;

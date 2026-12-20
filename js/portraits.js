@@ -29,6 +29,7 @@
     f_mature_forty:    'assets/portraits/f_mature_forty.jpg',
     f_auntie_market:   'assets/portraits/f_auntie_market.jpg',
     f_senior_warm:     'assets/portraits/f_senior_warm.jpg',
+    f_midlife_tea:     'assets/portraits/unified/midlife-teahouse.webp?v=360',
     f_elder_sixty:     'assets/portraits/f_elder_sixty.jpg',
     m_teen_campus:     'assets/portraits/m_teen_campus.jpg',
     m_rugged_worker:   'assets/portraits/m_rugged_worker.jpg',
@@ -531,6 +532,12 @@
       }
       return char.look;
     }
+    // Update only the mismatched automatic portrait on older random saves.
+    // Handwritten and manually picked faces keep their original appearance.
+    if (!opts.force && isF && !char.isForeign && /^char_\d+$/.test(String(char.id)) &&
+        char.age >= 50 && char.age < 60 && char.look?.templateId === 'f_senior_warm' && !char.look._manualLocked) {
+      char.look = {...char.look,templateId:'f_midlife_tea'};
+    }
     if (
       !opts.force &&
       char.look &&
@@ -657,8 +664,10 @@
           const wantsYoungLook = Boolean(char.useYoungPortrait || tags.includes('保养好') || tags.includes('显年轻'));
           if (age >= 40 && wantsYoungLook) {
           base.templateId = ['f_summer_breeze', 'f_summer_chic', 'f_refined_snob', 'f_night_glam', 'f_cool_teacher', 'f_career_thirty', 'f_gentle_nurse', 'f_artist_gentle'][seed % 8];
+        } else if (age >= 60) {
+          base.templateId = (seed % 2 === 0) ? 'f_senior_warm' : 'f_elder_sixty';
         } else if (age >= 50) {
-          base.templateId = (seed % 2 === 0) ? 'f_senior_warm' : 'f_mature_forty';
+          base.templateId = (seed % 2 === 0) ? 'f_midlife_tea' : 'f_mature_forty';
         } else if (age >= 40) {
           base.templateId = (seed % 2 === 0) ? 'f_mature_forty' : 'f_auntie_market';
         } else if (age >= 30) {
@@ -1790,6 +1799,7 @@
       f_career_thirty: '#8d5b6e',
       f_mature_forty: '#2f6a58',
       f_senior_warm: '#364356',
+      f_midlife_tea: '#4e7368',
       f_elder_sixty: '#8c2d38',
       m_teen_campus: '#d8ceb9',
       m_rugged_worker: '#5a4636',

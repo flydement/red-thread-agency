@@ -479,7 +479,7 @@
       if (ent.type === 'candidate') {
         const sc = cfg.SCENES[s.currentScene];
         if (!char.greeted) {
-          nameEl.textContent = `${sc.shortName}偶遇的${char.gender === 'F' ? '姑娘' : '先生'}`;
+          nameEl.textContent = `${sc.shortName}偶遇的${char.age < 18 ? '年轻路人' : char.gender === 'F' ? '女士' : '先生'}`;
           metaEl.textContent = `第一眼印象：外观${appLabel}(${appObj.stars}) · 气质偏「${styleObj ? styleObj.name : '随和'}」 · 约${Math.round(char.age / 5) * 5}岁上下`;
           speechEl.textContent = `对方正在${sc.name}驻足，选一种最投其气质的方式自然搭话破冰吧：`;
           cluesEl.textContent = `提示：根据对方穿搭气质（${styleObj ? styleObj.name : '日常'}）挑选契合的破冰方式，成功率大增且能直接摸透主性格！`;
