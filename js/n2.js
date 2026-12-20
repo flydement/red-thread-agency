@@ -121,23 +121,41 @@
     else profile(id).personalBalance-=amount;
     return true;
   };
-  const getEnergy=id=>{
-    if(!id)return 100;
-    const v=Number(profile(id).energy);
-    return Number.isFinite(v)?Math.max(-100,Math.min(100,Math.round(v))):100;
+  const baseEnergyMax=100, reserveMax=500;
+  const energyCap=(id,roster)=>id&&adultSecretOwner(roster?roster.get(id)?.find(playable):lookup(id))&&
+    E().getUnspokenSecretEntries(id,roster).some(entry=>entry.effect==='stamina_reserve')?baseEnergyMax+reserveMax:baseEnergyMax;
+  const getBaseEnergy=id=>id?profile(id).energy:baseEnergyMax;
+  const reserveEnergy=p=>clamp(p.staminaReserve347,0,reserveMax,reserveMax);
+  const currentEnergy=(p,max)=>p.energy>0&&max>baseEnergyMax?p.energy+reserveEnergy(p):p.energy;
+  const getEnergy=id=>id?currentEnergy(profile(id),energyCap(id)):baseEnergyMax;
+  const energyText=(id,ev=getEnergy(id),max=energyCap(id))=>`${ev}/${max}${ev<0?'（濒死）':ev===0?'（已耗尽）':''}`;
+  const energyMarkup=(id,showReserve=true)=>{
+    const ev=showReserve?getEnergy(id):getBaseEnergy(id),max=showReserve?energyCap(id):baseEnergyMax;
+    return `<b${ev<=0?' class="n2-energy-empty"':''}>${energyText(id,ev,max)}</b>`;
   };
-  const setEnergy=(id,val)=>{
-    if(!id)return 0;
-    const p=profile(id);
-    const next=Number.isFinite(Number(val))?Math.max(-100,Math.min(100,Math.round(Number(val)))):0;
-    p.energy=next;
+  const applyEnergy=(p,val,max)=>{
+    const next=Number.isFinite(Number(val))?clamp(Number(val),-100,max,0):0;
+    if(next<=0){
+      p.energy=next;
+      if(max>baseEnergyMax||p.staminaReserve347!==undefined)p.staminaReserve347=0;
+    }else if(max===baseEnergyMax){
+      p.energy=next;
+    }else{
+      const cur=currentEnergy(p,max);
+      // Spend reserve first; refill the base meter first. Removing the trait
+      // hides, but does not refill, its saved reserve.
+      const base=next<cur?Math.min(p.energy,next):Math.min(baseEnergyMax,Math.max(0,p.energy)+next-Math.max(0,cur));
+      p.energy=base;
+      p.staminaReserve347=next-base;
+    }
     return next;
   };
+  const setEnergy=(id,val)=>id?applyEnergy(profile(id),val,energyCap(id)):0;
   const isNearDeath=id=>Boolean(id&&getEnergy(id)<0);
   const canSpendEnergy=(id,label='此互动')=>{
     const cur=getEnergy(id);
     if(cur<0)return {ok:false,nearDeath:true,msg:'当前处于濒死状态，请先前往医院（华佗诊所）进行起死回生。'};
-    if(cur<=0)return {ok:false,msg:`精力已耗尽（0/100），休息与进食均无法恢复，无法进行「${label}」。请前往华佗诊所使用「恢复大法（¥500）」。`};
+    if(cur<=0)return {ok:false,msg:`精力已耗尽（0/${energyCap(id)}），休息与进食均无法恢复，无法进行「${label}」。请前往华佗诊所使用「恢复大法（¥500）」。`};
     return {ok:true,current:cur};
   };
   const succubusTrainingRemainingDays=id=>{
@@ -171,27 +189,30 @@
   }
   const spendEnergy=(id,cost=5,label='此互动',opts={})=>{
     const cur=getEnergy(id),calc=energyCost(id,cost,opts);
-    const next=Math.max(0,Math.min(100,cur-calc.cost));
+    const next=Math.max(0,cur-calc.cost);
     setEnergy(id,next);
     const spent=cur-next,exhausted=next===0,{halved,secretDiscount,bodySaved}=calc;
     return {ok:true,before:cur,after:next,spent,halved,secretDiscount,bodySaved,exhausted,
-      note:`精力 -${spent}${secretDiscount>0&&secretDiscount>=(halved ? .5 : 0)?(secretDiscount===.5?'（私密偏好减半）':'（私密偏好减耗 25%）'):halved?'（魅魔培训减半）':''}${bodySaved?'（身体值减耗 '+bodySaved+'）':''}（${next}/100）${exhausted?' · 已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）':''}`};
+      note:`精力 -${spent}${secretDiscount>0&&secretDiscount>=(halved ? .5 : 0)?(secretDiscount===.5?'（私密偏好减半）':'（私密偏好减耗 25%）'):halved?'（魅魔培训减半）':''}${bodySaved?'（身体值减耗 '+bodySaved+'）':''}（${next}/${energyCap(id)}）${exhausted?' · 已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）':''}`};
   };
   const restoreEnergy=(id,amount)=>{
     const cur=getEnergy(id);
     const add=Math.max(0,Math.round(Number(amount)||0));
-    const next=Math.min(100,cur+add);
+    const next=cur<=0?cur:Math.min(energyCap(id),cur+add);
     setEnergy(id,next);
     return {before:cur,after:next,gained:next-cur};
   };
   const dailyEnergyRecover=(dayNum)=>{
     const d=data(),curDay=Math.floor(Number(dayNum)||Number(E().state?.day)||1);
+    const roster=window.FamilyLife.roster(E());
     for(const [k,p] of Object.entries(d.profiles||{})){
       if(!p||typeof p!=='object'||Array.isArray(p))continue;
       if(Number(p.succubusTrainingUntilDay)>0&&Number(p.succubusTrainingUntilDay)<=curDay)p.succubusTrainingUntilDay=0;
       if(p.energyDay===curDay)continue;
-      const cur=Number.isFinite(Number(p.energy))?Math.max(-100,Math.min(100,Math.round(Number(p.energy)))):100;
-      if(cur>0)p.energy=Math.min(100,cur+(window.M3Body?.benefits(k.slice(2)).overnight??50));
+      const id=k.slice(2),max=energyCap(id,roster);
+      p.energy=clamp(p.energy,-100,baseEnergyMax,baseEnergyMax);
+      const cur=currentEnergy(p,max);
+      if(cur>0)applyEnergy(p,cur+(window.M3Body?.benefits(id).overnight??50),max);
       p.energyDay=curDay;
       p.hongxingDay=curDay;
       p.hongxingCount=0;
@@ -396,30 +417,6 @@
   };
   const ui=window.GameUI;
   const redSprite=()=>({isFemale:true,skin:'#fde4d2',hair:'#261a17',bunHair:true,top:'#c82829',inner:'#fff7ee',bottom:'#2b2329'});
-  const UNSPOKEN_SECRET_PRESETS=[
-    '爱上外国人',
-    '偏好与黑人交流',
-    '偏爱大黑屌',
-    '天选小姐之人',
-    '偏爱现任伴侣的私密时光',
-    '喜欢两人独处',
-    '偏好多人成伴',
-    '喜欢有钱人',
-    '喜欢多人匿名交流',
-    '喜欢韩国人',
-    '喜爱特殊夫妻恩爱',
-    '偏好欧美外籍人士',
-    '喜欢年下 / 姐弟恋',
-    '偏爱年上成熟伴侣',
-    '喜欢偷偷保持多段暧昧',
-    '偏好熟人圈内的隐秘关系',
-    '容易被强势支配型吸引',
-    '向往匿名无负担的短暂邂逅',
-    '更看重外表与身材胜过性格',
-    '私下喜欢扮演不同身份约会',
-    '对已婚或有伴侣的人更有兴趣',
-    '喜欢在陌生城市彻底放飞自我'
-  ];
   const getUnspokenSecretEntries=(id=actor()?.id)=>id?(E().getUnspokenSecretEntries?.(id)||[]):[];
   const getUnspokenSecrets=(id=actor()?.id)=>getUnspokenSecretEntries(id).map(x=>x.text);
   function addUnspokenSecret(id,raw,effect='auto'){
@@ -433,7 +430,7 @@
   function openUnspokenSecrets(ui,opts={}){
     const a=actor();if(!a)return;
     const esc=ui.escapeAttr,entries=getUnspokenSecretEntries(a.id),set=new Set(entries.map(x=>x.text));
-    const catalog=E().getUnspokenSecretEffectCatalog?.()||[];
+    const catalog=E().getUnspokenSecretEffectCatalog?.()||[],presets=E().getUnspokenSecretPresets();
     const returnToProfile=Boolean(opts.returnToProfile);
     const renderAgain=(feedback='')=>openUnspokenSecrets(ui,{...opts,feedback});
     ui.openModal(`<div class="n2-sheet-head"><h2 class="section-heading">🔒 不能说的秘密 · ${esc(a.name)}</h2>
@@ -446,7 +443,7 @@
       </div>
       <div class="n2-secret-section">
         <h3>快速点选添加（每项均有独立效果）</h3>
-        <div class="n2-secret-presets">${UNSPOKEN_SECRET_PRESETS.map((item,i)=>{const eff=E().normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${esc(eff?.desc||'')}"><span>${set.has(item)?'✓ ':'+ '}${esc(item)}</span>${eff?.label?`<small class="n2-secret-preset-eff">${esc(eff.label)}</small>`:''}</button>`;}).join('')}</div>
+        <div class="n2-secret-presets">${presets.map((item,i)=>{const eff=E().normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${esc(eff?.desc||'')}"><span>${set.has(item)?'✓ ':'+ '}${esc(item)}</span>${eff?.label?`<small class="n2-secret-preset-eff">${esc(eff.label)}</small>`:''}</button>`;}).join('')}</div>
       </div>
       <form id="n2SecretCustomForm" class="n2-secret-section">
         <label class="n2-label" for="n2SecretCustomInput">自定义私有属性（最多 30 字）
@@ -474,7 +471,7 @@
       ui.renderAll();renderAgain(res.msg);
     }));
     document.querySelectorAll('[data-secret-preset]').forEach(btn=>btn.addEventListener('click',()=>{
-      const item=UNSPOKEN_SECRET_PRESETS[Number(btn.dataset.secretPreset)];
+      const item=presets[Number(btn.dataset.secretPreset)];
       if(!item)return;
       const res=set.has(item)?removeUnspokenSecret(a.id,item):addUnspokenSecret(a.id,item,'auto');
       ui.renderAll();renderAgain(res.msg);
@@ -531,7 +528,7 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${statDisplay(a.id,'charm')}</b> · 性感 <b>${statDisplay(a.id,'appeal')}</b>${a.age>=18?` · 风骚 <b>${statDisplay(a.id,'flirt')}</b> · 精力 ${(()=>{const ev=getEnergy(a.id);return ev<0?`<b class="n2-energy-empty">${ev}/100（濒死）</b>`:ev===0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}${(()=>{const d=succubusTrainingRemainingDays(a.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${statDisplay(a.id,'charm')}</b> · 性感 <b>${statDisplay(a.id,'appeal')}</b>${a.age>=18?` · 风骚 <b>${statDisplay(a.id,'flirt')}</b> · 精力 ${energyMarkup(a.id)}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}${(()=>{const d=succubusTrainingRemainingDays(a.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${a.wealthSub?'（'+esc(a.wealthSub)+'）':''} · 个人 ¥${p.personalBalance.toLocaleString()}（${liquidity(p.personalBalance)}） · 共用 ¥${money().toLocaleString()}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}${a.age>=18&&((Number(p.sellBodyCount)||0)>0||(Number(p.bodyFeastCount)||0)>0)?` · 卖身 ${Number(p.sellBodyCount)||0} 次 · 人体盛宴 ${Number(p.bodyFeastCount)||0} 次`:''}</div>
       </div>
@@ -800,7 +797,7 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="对方外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${statDisplay(q.id,'charm')}</b> · 性感 <b>${statDisplay(q.id,'appeal')}</b>${q.age>=18?` · 风骚 <b>${statDisplay(q.id,'flirt')}</b> · 精力 ${(()=>{const ev=getEnergy(q.id);return ev<0?`<b class="n2-energy-empty">${ev}/100（濒死）</b>`:ev===0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${q.patience??65}${(()=>{const d=succubusTrainingRemainingDays(q.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${statDisplay(q.id,'charm')}</b> · 性感 <b>${statDisplay(q.id,'appeal')}</b>${q.age>=18?` · 风骚 <b>${statDisplay(q.id,'flirt')}</b> · 精力 ${energyMarkup(q.id,false)}`:''} · 耐心 ${q.patience??65}${(()=>{const d=succubusTrainingRemainingDays(q.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${(q.knownWealthSub||unlockedSet.has('trait'))&&q.wealthSub?'（'+esc(q.wealthSub)+'）':''}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 心事：${esc((q.unlockedHidden||unlockedSet.has('secrets'))?(hObj?hObj.name:'无'):'尚未坦白')}</div>
       </div>
@@ -1583,7 +1580,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

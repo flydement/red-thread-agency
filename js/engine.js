@@ -5549,6 +5549,7 @@
         '偏好与黑人交流',
         '偏爱大黑屌',
         '天选小姐之人',
+        '超强精力者',
         '偏爱现任伴侣的私密时光',
         '喜欢两人独处',
         '偏好多人成伴',
@@ -5573,6 +5574,7 @@
     getUnspokenSecretEffectCatalog() {
       return [
         { id: 'foreign', label: '外籍全面加成', desc: '对外籍对象交流+4、心动+12、第三者/秘密关系概率+18%', re: /外国人|外籍|跨国|洋人|老外/ },
+        { id: 'stamina_reserve', label: '额外精力 +500', desc: '额外精力上限 +500，优先消耗，不叠加。休息、用餐与诊所可恢复；不会解除精力耗尽或濒死。', re: /^超强精力者$/ },
         { id: 'chosen_worker', label: '成人职业专长', desc: '现职为失足妇女时，成人活动费用与精力减半、专属收入翻倍、风骚额外 +100；自然风险降至 1%，不改特殊剧情。', re: /^天选小姐之人$/ },
         { id: 'black_intimacy', label: '私密亲密偏好', desc: '与符合偏好的黑人成年角色自愿亲密，精力消耗减半；作为其有效第三者期间，额外风骚 +5，不叠加。不会改变同意或交流概率。', re: /^偏爱大黑屌$/ },
         { id: 'partner_intimacy', label: '现任伴侣减耗', desc: '与现任成年伴侣单独自愿亲密时，精力消耗减半。', re: /^偏爱现任伴侣的私密时光$/ },
@@ -5615,7 +5617,7 @@
       return { text, effect: meta.id, label: meta.label, desc: meta.desc };
     }
 
-    getUnspokenSecretEntries(personOrId) {
+    getUnspokenSecretEntries(personOrId, roster = window.FamilyLife?.roster?.(this)) {
       const id = typeof personOrId === 'string' ? personOrId : personOrId?.id;
       if (!id) return [];
       const byText = new Map();
@@ -5627,7 +5629,7 @@
         }
       };
       if (personOrId && typeof personOrId === 'object') pushAll(personOrId.unspokenSecrets);
-      const copies = window.FamilyLife?.roster?.(this)?.get?.(id) || [];
+      const copies = roster?.get?.(id) || [];
       for (const c of copies) pushAll(c?.unspokenSecrets);
       pushAll(this.state?.n2?.profiles?.['p:' + id]?.unspokenSecrets);
       return [...byText.values()];
@@ -5665,6 +5667,7 @@
           case 'foreign':
             if (target.isForeign === true) add(entry, 12, 4, 0.18);
             break;
+          case 'stamina_reserve':
           case 'chosen_worker':
           case 'partner_intimacy':
           case 'quiet_intimacy':

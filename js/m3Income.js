@@ -124,7 +124,7 @@
     const offers=v.offers.filter(j=>filter==='nearby'?j.scene===v.scene:filter==='available'?!j.locked:true);
     const rerender=(msg='',more={})=>open(ui,msg,{filter,onClose:options.onClose,...more});
     ui.openModal(`<section id="m3Income" class="n2-street-panel m341-action-panel"><header class="n2-street-top"><h2 class="section-heading">街坊兼职</h2><button type="button" id="m3IncomeClose" class="btn-subtle">关闭</button></header>
-      <div class="m341-metrics"><span>个人钱包 <strong>¥${v.personal.toLocaleString('zh-CN')}</strong></span><span>精力 <strong>${v.energy}/100</strong></span></div>
+      <div class="m341-metrics"><span>个人钱包 <strong>¥${v.personal.toLocaleString('zh-CN')}</strong></span><span>精力 <strong>${N().energyText(v.actorId,v.energy)}</strong></span></div>
       <p id="m3IncomeFeedback" role="status" aria-live="polite">${esc(feedback)}</p>
 
       ${a?`<article class="county-plan"><h3>${a.title}</h3><p>${esc(place(a.scene))} · 第 ${a.deadline} 天截止 · 工时 ${a.progress}/${a.shifts}</p><progress class="m341-progress" value="${a.progress}" max="${a.shifts}" aria-label="兼职工时进度"></progress>

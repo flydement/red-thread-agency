@@ -15,7 +15,7 @@
     social:{id:'social',label:'购买谈话练习册',price:90,info:'社交力 +5。每提高 5 点，日常聊天可多加 1 点熟悉度。'},
     life:{id:'life',label:'购买生活进阶手册',price:95,info:'生活力 +5。每提高 5 点，可多获得 1 点工作经验。'},
     recovery:{id:'recovery',label:'恢复大法',price:500},
-    revive:{id:'revive',label:'起死回生',price:300000,info:'仅限濒死状态（精力 < 0）时办理，将精力恢复至 0/100 并解除濒死限制；之后仍需使用「恢复大法（¥500）」恢复至 100。'},
+    revive:{id:'revive',label:'起死回生',price:300000,info:'仅限濒死状态（精力 < 0）时办理，将精力恢复至 0 并解除濒死限制；之后仍需使用「恢复大法（¥500）」回满精力。'},
     hotel:{id:'hotel',label:'办理入住',price:120}
   };
   const cash=n=>'¥'+Math.max(0,Number(n)||0).toLocaleString('zh-CN');
@@ -26,7 +26,7 @@
   const sameActor=person=>Boolean(api()?.actor()?.id===person?.id);
   const NEAR_DEATH_MSG='当前处于濒死状态，请先前往医院（华佗诊所）进行起死回生。';
   const nearDeathReason=actor=>Boolean(actor?.id&&api()?.isNearDeath?.(actor.id))?NEAR_DEATH_MSG:'';
-  const formatEnergy=ev=>ev<0?'<strong class="n2-energy-empty">'+ev+'/100（濒死）</strong>':ev===0?'<strong class="n2-energy-empty">0/100（已耗尽）</strong>':'<strong>'+ev+'/100</strong>';
+  const energyCap=id=>api().energyCap(id);
   const viewMemo=new WeakMap();
   function draft(actor){
     const state=window.GameEngine.state;
@@ -152,8 +152,8 @@
       ['hotel','宜家酒店','同行与休息','房费 '+cash(adultFee(actor,terms.hotel.price))+' · 双方确认'],
       ['careers','劳务市场','职业选择','当前 · '+(actor.job||'未登记')],
       ['school','临江进修学校','学历进修与知识培训',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前 · '+(actor.edu||'未登记')],
-      ['hongxing','红星饭店','恢复精力 · 每日限 5 次','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100'],
-      ['pawn','金钱当铺','精力换钱 · 成年限定','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100'],
+      ['hongxing','红星饭店','恢复精力 · 每日限 5 次','当前精力 '+api().energyText(actor.id)],
+      ['pawn','金钱当铺','精力换钱 · 成年限定','当前精力 '+api().energyText(actor.id)],
       ['beauty','美容医院','外观护理 · 成年限定','外观护理 · 可预览实际效果'],
       ['clothing','服装店','服装 · 配饰 · 身体护理','可试穿并比较装备加成']
     ];
@@ -369,10 +369,10 @@
     const termReason=ageReason||(actor.gender!=='F'?'仅限女性角色办理。':!pregActive?'当前未处于怀孕状态。':'');
     const curEnergy=api()?.getEnergy?api().getEnergy(actor.id):100;
     const isND=curEnergy<0;
-    const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/100）。':'');
-    const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=100?'精力已满（100/100），无需恢复。':'');
+    const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/'+energyCap(actor.id)+'）。':'');
+    const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
-      '<p class="county-plan">精力 '+formatEnergy(curEnergy)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
       item(ui,actor,terms.revive,reviveReason)+
       item(ui,actor,terms.recovery,recoveryReason)+
       item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
@@ -394,15 +394,15 @@
           api()?.setEnergy?.(actor.id,0);
           api()?.save?.();
           ui.renderAll?.();
-          again({ok:true,msg:'【起死回生】已扣除 ¥300,000，精力恢复至 0/100 并解除濒死限制。如需继续活动，请再使用「恢复大法（¥500）」。'},'revive');
+          again({ok:true,msg:'【起死回生】已扣除 ¥300,000，精力恢复至 0 并解除濒死限制。如需继续活动，请再使用「恢复大法（¥500）」。'},'revive');
         });
         listen(root,'recovery',()=>{
           if(!sameActor(actor)){open(ui);return;}
           const curE=api()?.getEnergy?api().getEnergy(actor.id):100;
           if(curE<0){again({ok:false,msg:'当前处于濒死状态，请先办理「起死回生（¥300,000）」。'},'recovery');return;}
-          if(curE>=100){again({ok:false,msg:'当前精力已满（100/100），无需使用恢复大法。'},'recovery');return;}
+          if(curE>=energyCap(actor.id)){again({ok:false,msg:'当前精力已满，无需使用恢复大法。'},'recovery');return;}
           buy(ui,actor,terms.recovery,()=>{
-            api()?.setEnergy?.(actor.id,100);
+            api()?.setEnergy?.(actor.id,energyCap(actor.id));
             ui.renderAll?.();
           },again);
         });
@@ -669,11 +669,11 @@
     const used=Number(p.hongxingCount)||0;
     const curE=api()?.getEnergy?api().getEnergy(actor.id):100;
     const dailyReason=used>=5?'今日已在红星饭店用餐 5 次，请明天再来。':'';
-    const zeroReason=curE<=0?'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法。':'';
-    const fullReason=curE>=100?'精力已满（100/100），无需进食恢复。':'';
+    const zeroReason=curE<=0?'精力已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法。':'';
+    const fullReason=curE>=energyCap(actor.id)?'精力已满，无需进食恢复。':'';
     const food=window.M3Body?.benefits(actor.id).food||0;
     openPanel(ui,'红星饭店',actor,
-      '<p class="county-plan">当前精力 <strong>'+curE+'/100</strong> · 今日已用餐 '+used+'/5 次</p>'+
+      '<p class="county-plan">当前精力 '+api().energyMarkup(actor.id)+' · 今日已用餐 '+used+'/5 次</p>'+
       '<p class="item-desc">每份基础恢复 5–20 精力，每人每天最多 5 次（精力为 0 时无法通过进食恢复）。'+(food?' 当前身体值：每餐额外 +'+food+'。':'')+'</p>'+
       hongxingMeals.map(m=>item(ui,actor,{id:m.id,label:m.label,info:'恢复精力 +'+(m.gain+food),price:m.price},zeroReason||dailyReason||fullReason)).join(''),root=>{
         for(const meal of hongxingMeals){
@@ -682,9 +682,9 @@
             const prof=profile(actor);
             if(prof.hongxingDay!==day()){prof.hongxingDay=day();prof.hongxingCount=0;}
             const eNow=api()?.getEnergy?api().getEnergy(actor.id):100;
-            if(eNow<=0){hongxing(ui,{ok:false,msg:'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法。'},btnSelector(meal.id));return;}
+            if(eNow<=0){hongxing(ui,{ok:false,msg:'精力已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法。'},btnSelector(meal.id));return;}
             if((Number(prof.hongxingCount)||0)>=5){hongxing(ui,{ok:false,msg:'今日已在红星饭店用餐 5 次，请明天再来。'},btnSelector(meal.id));return;}
-            if(eNow>=100){hongxing(ui,{ok:false,msg:'当前精力已满（100/100），无需进食恢复。'},btnSelector(meal.id));return;}
+            if(eNow>=energyCap(actor.id)){hongxing(ui,{ok:false,msg:'当前精力已满，无需进食恢复。'},btnSelector(meal.id));return;}
             if(meal.price>0&&!api().pay(meal.price,actor.id)){
               hongxing(ui,{ok:false,msg:'余额不足，需要 '+cash(meal.price)+'。'},btnSelector(meal.id));return;
             }
@@ -692,7 +692,7 @@
             prof.hongxingCount=(Number(prof.hongxingCount)||0)+1;
             api().save();
             ui.renderAll?.();
-            hongxing(ui,{ok:true,msg:`享用了「${meal.label}」，精力 +${r.gained}（${r.after}/100），今日 ${prof.hongxingCount}/5 次。`},btnSelector(meal.id));
+            hongxing(ui,{ok:true,msg:`享用了「${meal.label}」，精力 +${r.gained}（${r.after}/${energyCap(actor.id)}），今日 ${prof.hongxingCount}/5 次。`},btnSelector(meal.id));
           });
         }
       },{backTo:()=>open(ui,'hongxing'),notice,focus:focus||''});
@@ -736,7 +736,7 @@
     const ndMsg=nearDeathReason(actor);
     if(ndMsg){open(ui,'clinic');ui.toast?.(ndMsg,'warn');return;}
     const ageReason=adult(actor)?'':'仅限年满 18 岁的成年角色办理。';
-    const zeroReason=curE<=0?'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法。':'';
+    const zeroReason=curE<=0?'精力已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法。':'';
     const blk=ageReason||zeroReason;
     const fsCheck=checkFiftyShades(window.GameEngine,actor);
     const fsBlk=zeroReason||(fsCheck.ok?'':'未满足：'+fsCheck.reasons.join('、')+'。');
@@ -744,7 +744,7 @@
     const xp=window.M3Experience, projected=xp?.quote(actor,true)||0n;
     const bonusLine=projected?'<p class="item-desc">完成下列私密项目时另有经验酬金 '+xp.cash(projected)+'（入个人钱包）；劳力换钱不计。</p>':'';
     openPanel(ui,'金钱当铺',actor,
-      '<p class="county-plan">当前精力 '+formatEnergy(curE)+' · 卖身 <strong>'+sell+'</strong> 次 · 人体盛宴 <strong>'+feast+'</strong> 次 · 五十度灰 <strong>'+fifty+'</strong> 次</p>'+
+      '<p class="county-plan">当前精力 '+api().energyMarkup(actor.id)+' · 卖身 <strong>'+sell+'</strong> 次 · 人体盛宴 <strong>'+feast+'</strong> 次 · 五十度灰 <strong>'+fifty+'</strong> 次</p>'+
       '<p class="item-desc">仅限成年角色以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法」；濒死（-100）须先办理「起死回生」。</p>'+
       bonusLine+item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
       item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 −'+api().energyCost(actor.id,10,{bodyActivity:'intimacy'}).cost+' · 卖身次数 +1',price:0,priceLabel:'+'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?2000:1000))},blk)+
@@ -813,12 +813,12 @@
           api().setEnergy(actor.id,0);
           if(actor.gender!=='F'){
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因角色非女性无法受孕，本次无基础酬金，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零，无法通过休息或进食恢复。因角色非女性无法受孕，本次无基础酬金，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));return;
           }
           if(pregNow||sterileNow||protNow){
             const why=pregNow?'当前已怀孕':sterileNow?'当前已绝育':'当前处于避孕保护期';
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零（0/100），无法通过休息或进食恢复。因${why}无法受孕，本次无基础酬金，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零，无法通过休息或进食恢复。因${why}无法受孕，本次无基础酬金，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));return;
           }
           actor.isUnmarriedPregnant=true;
           actor.pregnancyFatherId='';
@@ -827,7 +827,7 @@
           actor.pregnancyDueDay=day()+270;
           api().credit(adultRevenue(actor,10000),actor.id);
           api().save();ui.renderAll?.();
-          pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零（0/100），已进入怀孕状态（父亲未知），入账 +${cash(adultRevenue(actor,10000))}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));
+          pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零，已进入怀孕状态（父亲未知），入账 +${cash(adultRevenue(actor,10000))}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));
         });
         listen(root,'pawnFiftyShades',()=>{
           if(!sameActor(actor)){open(ui);return;}

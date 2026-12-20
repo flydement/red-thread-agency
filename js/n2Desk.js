@@ -65,7 +65,7 @@
             <span class="n2-photo-frame">${portrait(a)}</span>
             <strong>${esc(a.name)} <em>我</em></strong>
             <small>${esc(a.job||'未登记')} · ${a.age} 岁</small>
-            ${selfEnergy!==null?`<small class="n2-energy-pill${selfEnergy<=0?' is-empty':''}">精力 ${selfEnergy<0?selfEnergy+'/100（濒死）':selfEnergy===0?'0/100（已耗尽）':selfEnergy+'/100'}</small>`:''}
+            ${selfEnergy!==null?`<small class="n2-energy-pill${selfEnergy<=0?' is-empty':''}">精力 ${N().energyText(a.id,selfEnergy)}</small>`:''}
             ${window.M3Body?`<small class="m310-home-value">身体值 ${window.M3Body.score(a.id)} / 1000</small>`:''}
             ${selfSuccubusDays>0?`<small class="n2-succubus-badge">性奴魅魔培训 · 剩 ${selfSuccubusDays} 天</small>`:''}
             ${selfPreg?`<small class="n2-preg-pill">怀孕中 · ${esc(selfPreg.source)} · 剩 ${selfPreg.remaining} 天</small>`:''}
