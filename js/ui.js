@@ -4255,10 +4255,10 @@
           portrait.clearCacheForCharacter(ch.id);
           preview.innerHTML = portrait.renderPortraitSVG(ch, { mood: 'calm', ignoreDivorce: isMarried, styling });
         };
-        const apply = (styling, isReset = false) => {
+        const apply = (styling, isReset = false, source) => {
           if(!closet.isConnected)return;
           if (fee > 0 && !isReset) {
-            if (!window.N2?.pay?.(fee, ch.id)) {
+            if (!window.N2?.pay?.(fee,ch.id,source?{source}:undefined)) {
               status.textContent = `余额不足 ¥${fee}，未保存。`;
               return;
             }
@@ -4278,12 +4278,17 @@
           this.renderAll();
           status.textContent = fee > 0 && !isReset ? `已支付 ¥${fee} 并保存装扮` : '已保存';
           opts.onSaved?.(result.styling);
+          return {ok:true};
         };
         for (const el of selects) el.addEventListener('change', () => {
           repaint(read());
           status.textContent = fee > 0 ? `预览中（保存需 ¥${fee}）` : '预览中，尚未保存';
         });
-        saveBtn?.addEventListener('click', () => apply(read(), false));
+        saveBtn?.addEventListener('click',event=>{
+          const styling=read();
+          if(fee&&opts.confirmPurchase)opts.confirmPurchase(event.currentTarget,source=>apply(styling,false,source));
+          else apply(styling,false);
+        });
         resetBtn?.addEventListener('click', () => apply({}, true));
       }
     },

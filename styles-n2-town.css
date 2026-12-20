@@ -533,3 +533,14 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 .m332-heart-matches { list-style:none; padding:0; }
 .m332-heart-matches li { display:grid; }
 @media(max-width:440px){ .m332-heart-choices,.m332-heart-matches { grid-template-columns:minmax(0,1fr); } }
+
+/* M3.44: unified purchase confirmation above the still-mounted shop. */
+.m344-purchase-dialog {box-sizing:border-box;width:min(32rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);padding:.85rem;border:1px solid #c7b092;border-radius:.75rem;background:#fbf5e9;color:#33241f;overscroll-behavior:contain;overflow:auto}
+.m344-purchase-dialog::backdrop {background:#20160fcc}
+.m344-purchase-dialog .section-heading {margin:0 0 .5rem;overflow-wrap:anywhere}
+.m344-purchase-dialog .n2-street-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.6rem}
+.m344-purchase-dialog button {min-height:44px;white-space:normal}
+.m344-purchase-dialog #m344PurchaseFeedback:not(:empty) {padding:.45rem;border-left:3px solid #9f4b2b;background:#f6e6d4}
+.m344-purchase-dialog #m344PurchaseFeedback:empty {display:none}
+/* The visible receipt is a toast; the live region doesn't shift the catalog. */
+.m344-sr-receipt {position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}

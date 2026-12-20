@@ -39,7 +39,7 @@
   const btnSelector=id=>'[data-n2-street="'+id+'"]';
   function listen(root,id,accept){root.querySelector(btnSelector(id))?.addEventListener('click',accept);}
   function hint(ui,notice){
-    return notice?.msg?'<p class="n2-street-note'+(notice.ok?'':' n2-street-note-warn')+'" id="n2StreetFeedback" role="status">'+safe(ui,notice.msg)+'</p>':'';
+    return notice?.msg?'<p class="n2-street-note'+(notice.ok?'':' n2-street-note-warn')+(notice.inlineReceipt?' m344-sr-receipt':'')+'" id="n2StreetFeedback" role="status">'+safe(ui,notice.msg)+'</p>':'';
   }
   function protection(p){
     const remaining=Math.max(0,(Number(p.contraceptionUntil)||0)-day());
@@ -50,6 +50,61 @@
     const balance=Number(profile(actor).balance)||0;
     return '<dl class="n2-cost-summary"><div><dt>本次应付</dt><dd>'+cash(price)+'</dd></div>'+
       '<div><dt>'+(balance>=price?'支付后余额':'尚差')+'</dt><dd>'+cash(balance>=price?balance-price:price-balance)+'</dd></div></dl>';
+  }
+  // Keep the source panel mounted during checkout; only the confirmed purchase refreshes it.
+  function purchasePosition(trigger){
+    const sheet=document.getElementById('modalSheet');
+    return {scroll:sheet?.scrollTop??0,offset:trigger&&sheet?trigger.getBoundingClientRect().top-sheet.getBoundingClientRect().top:null};
+  }
+  function restorePurchase(root,selector,position){
+    const sheet=document.getElementById('modalSheet'),target=root?.querySelector(selector);
+    if(!sheet||!position)return;
+    sheet.scrollTop=position.scroll;
+    if(target&&position.offset!==null){
+      sheet.scrollTop+=target.getBoundingClientRect().top-sheet.getBoundingClientRect().top-position.offset;
+      const focus=target.disabled?target.closest('article'):target;
+      if(focus){if(target.disabled)focus.tabIndex=-1;focus.focus({preventScroll:true});}
+    }
+  }
+  function confirmPurchase(ui,actor,trigger,{title,cost,description='',extraHtml='',cancelId='cancel',confirmId='confirm',
+      cancelLabel='取消',validate,onConfirm,onResult}={}){
+    const root=trigger?.closest('#n2StreetPanel,#n2Growth'),model=api();
+    if(!root?.isConnected||!sameActor(actor)||root.querySelector('#m344PurchaseDialog')||
+       !Number.isSafeInteger(cost)||cost<0)return;
+    const state=window.GameEngine.state,source=model.walletMode(actor.id),position=purchasePosition(trigger);
+    const dialog=document.createElement('dialog');
+    dialog.id='m344PurchaseDialog';dialog.className='m344-purchase-dialog';
+    dialog.setAttribute('aria-labelledby','m344PurchaseTitle');
+    dialog.innerHTML='<h2 class="section-heading" id="m344PurchaseTitle">'+safe(ui,title)+'</h2>'+
+      '<p class="item-desc">付款钱包：'+safe(ui,model.walletLabel(actor.id))+'</p>'+
+      (description?'<p class="item-desc">'+safe(ui,description)+'</p>':'')+extraHtml+
+      checkout(ui,actor,cost)+'<p class="item-desc" id="m344PurchaseFeedback" role="status"></p>'+
+      actions(button(cancelId,cancelLabel)+button(confirmId,'确认付款',true));
+    root.append(dialog);
+    const submit=dialog.querySelector(btnSelector(confirmId));
+    let done=false;
+    const dismiss=()=>{
+      if(done)return;done=true;dialog.close();dialog.remove();
+      if(trigger.isConnected){trigger.focus({preventScroll:true});restorePurchase(root,btnSelector(trigger.dataset.n2Street||'') ,position);}
+    };
+    listen(dialog,cancelId,dismiss);
+    dialog.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();dismiss();}});
+    dialog.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
+    submit.disabled=!canPay(actor,cost);
+    listen(dialog,confirmId,()=>{
+      if(done||submit.disabled||!dialog.isConnected||!dialog.open)return;
+      const failure=window.GameEngine.state!==state||!sameActor(actor)?'当前人物已更换，未扣款。':
+        model.walletMode(actor.id)!==source?'付款钱包已更换，未扣款。':
+        !canPay(actor,cost)?'钱包余额不足，未扣款。':validate?.();
+      if(failure){dialog.querySelector('#m344PurchaseFeedback').textContent=failure;submit.disabled=true;return;}
+      submit.disabled=true;
+      const result=onConfirm(source);
+      dismiss();
+      if(onResult)onResult(result,position);
+      if(result?.msg)ui.toast?.(result.msg,result.ok?'jade':'warn');
+    });
+    dialog.showModal();
+    dialog.querySelector(btnSelector(cancelId))?.focus({preventScroll:true});
   }
   let releaseLabel=null;
   function openPanel(ui,title,actor,body,bind,{backTo,backLabel='返回商业街',notice,focus}={}){
@@ -193,7 +248,7 @@
     api().save();
     return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
   }
-  function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',query='',lastBought=null,scroll=null,onBodyBack=null,onProfileBack=null}={}){
+  function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',query='',lastBought=null,scroll=null,purchaseView=null,onBodyBack=null,onProfileBack=null}={}){
     const model=api(),actor=model?.actor(),store=window.M3Clothing, inv=window.N2Items;
     if(!actor){open(ui);return;}
     const allowed=store.catalog.filter(row=>store.canView(row,actor));
@@ -221,10 +276,10 @@
         '<p class="item-desc">身体值 +'+row.points+(stats?' · '+stats:'')+(stock?' · 背包 '+stock:'')+'</p>'+
         '<p class="item-desc">'+safe(ui,row.desc)+'</p></div>'+
         '<button type="button" data-n2-street="buy-'+row.id+'" class="btn-subtle" '+(unavailable?'disabled':'')+'>'+
-        (unavailable?'余额不足 · ':'购买 · ')+cash(cost)+'</button></article>';
+        (unavailable?'余额不足 · ':'购买 · ')+cash(cost)+'</button>'+
+        (bought?.id===row.id?button('clothing-new','前往'+window.M3Body.parts.find(p=>p.id===bought.part).label+(bought.type==='equipment'?'装备':'使用'),true):'')+'</article>';
     }).join('');
     openPanel(ui,'服装店',actor,'<p class="item-desc">同部位按价格从低到高。确认前可比较实得加成；购买不会自动装备。</p>'+
-      (bought?actions(button('clothing-new','前往'+window.M3Body.parts.find(p=>p.id===bought.part).label+(bought.type==='equipment'?'装备':'使用'),true)):'')+
       '<form id="m327ShopSearch" class="m327-shop-search" role="search"><label for="m327ShopQuery">搜服装与道具</label>'+
       '<input id="m327ShopQuery" type="search" maxlength="40" placeholder="例如：鞋、颈饰" value="'+safe(ui,query)+'">'+
       '<button class="btn-subtle" type="submit">搜索</button></form>'+
@@ -240,6 +295,7 @@
         root.querySelector('#m322ShopType').onchange=ev=>clothing(ui,null,'#m322ShopType',{...state,itemType:ev.target.value});
         const sheet=document.getElementById('modalSheet');
         if(scroll!==null&&sheet)sheet.scrollTop=scroll;
+        if(purchaseView&&focus)restorePurchase(root,focus,purchaseView);
         root.querySelector('#m327ShopSearch').onsubmit=ev=>{
           ev.preventDefault();clothing(ui,null,'#m327ShopQuery',{...state,query:root.querySelector('#m327ShopQuery').value.trim()});
         };
@@ -250,9 +306,9 @@
           const position=sheet?.scrollTop??0;
           inv.openListModal(ui,{onBack:()=>{if(sameActor(actor))clothing(ui,notice,btnSelector('clothing-bag'),{...state,lastBought,scroll:position});},backLabel:'返回服装店'});
         });
-        for(const row of visible)listen(root,'buy-'+row.id,()=>{
+        for(const row of visible)listen(root,'buy-'+row.id,event=>{
           if(!sameActor(actor)){open(ui);return;}
-          const source=model.walletMode(actor.id),cost=price(row),position=sheet?.scrollTop??0;
+          const cost=price(row);
           const preview=window.M3Body.preview(actor.id,row,value=>safe(ui,value));
           const comparison=preview?'<div class="m327-shop-compare"><strong>'+preview.part+' · '+(row.type==='equipment'?'装备预估':'使用预估')+'</strong>'+
             '<p>身体值 '+preview.before+' → '+preview.after+' / 1000</p>'+
@@ -261,25 +317,19 @@
               (preview.statChanges?.length?'<p>净变化：'+preview.statChanges.join(' · ')+'</p>':''))+
             (row.type==='consumable'&&preview.before===preview.after?'<p>身体值已满，现在使用不会消耗道具。</p>':'')+
             (preview.art?'<details><summary>查看试穿效果</summary>'+preview.art+'</details>':'')+'</div>':'';
-          openPanel(ui,'确认购买 · '+row.name,actor,'<div class="m322-shop-preview"><img class="m323-shop-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'"><div><strong>'+safe(ui,row.name)+'</strong><p>'+safe(ui,row.desc)+'</p><p>身体值 +'+row.points+
-              (window.M3Body.describeStats(row.statEffects)?' · '+window.M3Body.describeStats(row.statEffects):'')+'</p></div></div>'+comparison+checkout(ui,actor,cost)+
-            '<p class="item-desc">购买后放入背包，不会自动装备或加分。</p>'+
-            actions(button('clothing-cancel','返回服装店')+button('clothing-confirm','确认购买',true)),dialog=>{
-              const submit=dialog.querySelector(btnSelector('clothing-confirm'));
-              submit.disabled=!canPay(actor,cost);
-              listen(dialog,'clothing-cancel',()=>clothing(ui,null,btnSelector('buy-'+row.id),{...state,scroll:position}));
-              listen(dialog,'clothing-confirm',()=>{
-                if(!dialog.isConnected||submit.disabled)return;
-                submit.disabled=true;
-                const result=price(row)===cost?store.buy(actor.id,row.id,source):{ok:false,msg:'价格已变动，请重新确认。'};
-                if(result.ok)ui.renderAll?.();
-                clothing(ui,result,result.ok?btnSelector('clothing-new'):btnSelector('buy-'+row.id),{...state,lastBought:result.ok?row.id:null,scroll:result.ok?0:position});
-              });
-            });
+          const extra='<div class="m322-shop-preview"><img class="m323-shop-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'"><div><strong>'+safe(ui,row.name)+'</strong><p>'+safe(ui,row.desc)+'</p></div></div>'+comparison;
+          confirmPurchase(ui,actor,event.currentTarget,{title:'确认购买 · '+row.name,cost,
+            description:'购买后放入背包，不会自动装备或加分。',extraHtml:extra,cancelId:'clothing-cancel',confirmId:'clothing-confirm',
+            validate:()=>price(row)!==cost?'价格已变动，请重新确认。':'',
+            onConfirm:source=>store.buy(actor.id,row.id,source),
+            onResult:(result,pos)=>{
+              if(result.ok)ui.renderAll?.();
+              clothing(ui,{...result,inlineReceipt:true},btnSelector('buy-'+row.id),{...state,lastBought:result.ok?row.id:lastBought,purchaseView:pos});
+            }});
         });
       },{backTo:onProfileBack||(()=>open(ui,'clothing')),backLabel:onProfileBack?'返回个人页':'返回商业街',notice,focus});
   }
-  function beauty(ui,notice,focus){
+  function beauty(ui,notice,focus,position){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const service=window.M3Beauty, model=api(), p=profile(actor);
     const actual=q=>q.ok?(q.row.selfDescription?'解锁经历自述 · 不改经历记录和次数':
@@ -296,30 +346,16 @@
       cards+actions(button('beauty-history','查看道具历史')+(service.selfDescription(actor.id)?button('beauty-description','编辑经历自述'):'')),root=>{
         listen(root,'beauty-description',()=>{if(sameActor(actor))model.openOwnProfile(ui,{keepPrivateHistory:true});});
         listen(root,'beauty-history',()=>window.M3Body.open(ui,{onBack:()=>beauty(ui),backLabel:'返回美容医院',historyFocus:true}));
-        for(const row of visible)listen(root,'beauty-'+row.key,()=>{
-          if(!sameActor(actor)){open(ui);return;}
+        if(position&&focus)restorePurchase(root,focus,position);
+        for(const row of visible)listen(root,'beauty-'+row.key,event=>{
           const q=service.preview(actor,row.key),failure=blocked(q);
-          if(failure){beauty(ui,{ok:false,msg:failure});return;}
-          const source=model.walletMode(actor.id);
-          openPanel(ui,'确认办理 · '+row.name,actor,checkout(ui,actor,row.price)+
-            '<p class="county-plan">'+safe(ui,actual(q))+'</p><p class="item-desc">'+
-            (row.selfDescription?safe(ui,row.desc):'加成以当前上限为准，取消不会扣款。')+'</p>'+
-            actions(button('beauty-cancel','返回美容医院')+button('beauty-confirm','确认购买',true)),dialog=>{
-              const submit=dialog.querySelector(btnSelector('beauty-confirm'));
-              submit.disabled=!canPay(actor,row.price);
-              listen(dialog,'beauty-cancel',()=>beauty(ui,null,btnSelector('beauty-'+row.key)));
-              listen(dialog,'beauty-confirm',()=>{
-                if(!dialog.isConnected||submit.disabled)return;
-                submit.disabled=true;
-                const live=service.preview(actor,row.key);
-                if(blocked(live)||actual(live)!==actual(q)){
-                  beauty(ui,{ok:false,msg:blocked(live)||'属性已变化，请核对新的加成后再购买。'});return;
-                }
-                const out=service.buy(actor.id,row.key,source);
-                if(out.ok)ui.renderAll?.();
-                beauty(ui,out,btnSelector('beauty-'+row.key));
-              });
-            });
+          if(failure){ui.toast?.(failure,'warn');return;}
+          confirmPurchase(ui,actor,event.currentTarget,{title:'确认办理 · '+row.name,cost:row.price,
+            description:row.selfDescription?row.desc:'加成以当前上限为准，取消不会扣款。',
+            extraHtml:'<p class="county-plan">'+safe(ui,actual(q))+'</p>',cancelId:'beauty-cancel',confirmId:'beauty-confirm',
+            validate:()=>{const live=service.preview(actor,row.key);return blocked(live)||(actual(live)!==actual(q)?'属性已变化，请重新核对加成。':'');},
+            onConfirm:source=>service.buy(actor.id,row.key,source),
+            onResult:(out,pos)=>{if(out.ok)ui.renderAll?.();beauty(ui,{...out,inlineReceipt:true},btnSelector('beauty-'+row.key),pos);}});
         });
       },{backTo:()=>open(ui,'beauty'),notice,focus});
   }
@@ -385,7 +421,7 @@
         },again));
       },{backTo:()=>open(ui,'clinic'),notice,focus:focus?btnSelector(focus):''});
   }
-  function shop(ui,notice,focus){
+  function shop(ui,notice,focus,position){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const p=profile(actor),atMax=v=>(Number(v)||0)>=100;
     openPanel(ui,'华润商场',actor,
@@ -397,32 +433,46 @@
       item(ui,actor,terms.social,atMax(p.socialSkill)?'社交力已达上限。':'')+
       item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':'')+
       actions(button('wardrobe','服装与配饰换装 · ¥120',true)+button('growth','升级外观 / 家境 / 生活 / 心事')+button('goto-salon','前往名媛管理铺（改性格）')),root=>{
-        listen(root,'wardrobe',()=>wardrobe(ui));
-        listen(root,'growth',()=>window.N2Growth.open(ui));
+        if(position&&focus)restorePurchase(root,btnSelector(focus),position);
+        const returnFrom=(id,event,next)=>{const pos=purchasePosition(event.currentTarget);next(()=>shop(ui,null,id,pos));};
+        listen(root,'wardrobe',event=>returnFrom('wardrobe',event,onBack=>wardrobe(ui,null,{onBack})));
+        listen(root,'growth',event=>returnFrom('growth',event,onBack=>window.N2Growth.open(ui,'','',{onBack})));
         listen(root,'goto-salon',()=>salon(ui));
-        const again=(message,id)=>shop(ui,message,id);
-        listen(root,'grooming',()=>buy(ui,actor,terms.grooming,q=>{q.appeal=Math.min(100,(Number(q.appeal)||0)+5);},again));
-        listen(root,'fashion',()=>buy(ui,actor,terms.fashion,q=>{q.charm=Math.min(100,(Number(q.charm)||0)+5);},again));
-        listen(root,'patience',()=>buy(ui,actor,terms.patience,()=>{
-          const roster=window.FamilyLife.roster(window.GameEngine);
-          for(const q of roster.get(actor.id)||[actor])q.patience=Math.min(100,(q.patience??65)+5);
-        },again));
-        listen(root,'social',()=>buy(ui,actor,terms.social,q=>{q.socialSkill=Math.min(100,q.socialSkill+5);},again));
-        listen(root,'life',()=>buy(ui,actor,terms.life,q=>{q.lifeSkill=Math.min(100,q.lifeSkill+5);},again));
+        const current={
+          grooming:()=>profile(actor).appeal,fashion:()=>profile(actor).charm,
+          patience:()=>api().actor()?.patience??65,social:()=>profile(actor).socialSkill,life:()=>profile(actor).lifeSkill
+        };
+        for(const [id,get] of Object.entries(current))listen(root,id,event=>{
+          const row=terms[id];
+          confirmPurchase(ui,actor,event.currentTarget,{title:'确认购买 · '+row.label,cost:row.price,description:row.info,
+            validate:()=>atMax(get())?'该属性已达上限，没有扣款。':'',
+            onConfirm:source=>{
+              if(!api().pay(row.price,actor.id,{source}))return {ok:false,msg:'钱包余额不足，未扣款。'};
+              const next=Math.min(100,(Number(get())||0)+5);
+              if(id==='patience'){
+                for(const q of window.FamilyLife.roster(window.GameEngine).get(actor.id)||[actor])q.patience=next;
+              }else profile(actor)[{grooming:'appeal',fashion:'charm',social:'socialSkill',life:'lifeSkill'}[id]]=next;
+              api().save();return {ok:true,msg:row.label+'已完成，已支付 '+cash(row.price)+'。'};
+            },
+            onResult:(result,pos)=>{if(result.ok)ui.renderAll?.();shop(ui,{...result,inlineReceipt:true},id,pos);}});
+        });
       },{backTo:()=>open(ui,'shop'),notice,focus:focus?btnSelector(focus):''});
   }
-  function wardrobe(ui,notice){
+  function wardrobe(ui,notice,{onBack}={}){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const fee=120;
     openPanel(ui,'华润商场 · 服装与配饰试衣间',actor,
       '<p class="item-desc">与红娘面板六项衣橱（气质、穿搭、配饰、衣服、妆发、配色）完全一致，可自由试穿预览，确认保存需支付 '+cash(fee)+'；保存后红娘与个人模式立绘同步生效。</p>'+
       '<div class="n2-fitting"><div class="profile-modal-portrait">'+window.PortraitEngine.renderPortraitSVG(actor,{mood:'calm',ignoreDivorce:true})+'</div>'+
       '<div id="portraitCloset">'+ui.wardrobeFields(actor)+'</div></div>',root=>{
-        ui.bindWardrobe(actor,{},true,{fee,onSaved:()=>{
+        ui.bindWardrobe(actor,{},true,{fee,confirmPurchase:(trigger,apply)=>{
+          confirmPurchase(ui,actor,trigger,{title:'确认保存试衣装扮',cost:fee,description:'保存当前预览。取消后仍可继续试穿，不扣款。',
+            onConfirm:source=>apply(source)});
+        },onSaved:()=>{
           const walletEl=root.querySelector('.n2-street-wallet strong');
           if(walletEl)walletEl.textContent=cash(Number(profile(actor).balance)||0);
         }});
-      },{backTo:()=>shop(ui,'wardrobe'),notice});
+      },{backTo:onBack||(()=>shop(ui,null,'wardrobe')),backLabel:'返回商场',notice});
   }
   function salon(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
@@ -1174,5 +1224,5 @@
       });
   }
   function openShop(ui,shopId,options){if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
-  window.N2Street={terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
+  window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();

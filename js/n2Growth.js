@@ -136,7 +136,7 @@
     if(group==='temperament')return (cfg.MAIN_TRAITS||{})[a.mainTrait]?.name||'未登记';
     return a.edu||'未登记';
   }
-  function open(ui,feedback='',initialGroup=''){
+  function open(ui,feedback='',initialGroup='',{onBack,position,selection}={}){
     const a=N().actor();if(!a)return;
     const esc=ui.escapeAttr,p=N().profile(a.id);
     const editableGroups=Object.entries(groups).filter(([id])=>id!=='education');
@@ -147,7 +147,7 @@
       <label class="n2-label">服务类别<select id="n2GrowthType">${editableGroups.map(([id,g])=>`<option value="${id}" ${id===selectedGroup?'selected':''}>${g.label}（当前：${esc(currentText(a,id))}）</option>`).join('')}</select></label>
       <label class="n2-label">选择项目<select id="n2GrowthOption"></select></label>
       <p class="item-desc" id="n2GrowthDescription"></p><p class="item-desc" id="n2GrowthFeedback" role="status">${esc(feedback)}</p>
-      <div class="county-choices"><button class="btn-primary" type="button" id="n2GrowthApply">确认付款</button>
+      <div class="county-choices"><button class="btn-primary" type="button" id="n2GrowthApply">查看费用并确认</button>
       <button class="btn-subtle" type="button" id="n2GrowthSalon">前往名媛管理铺（改性格）</button>
       <button class="btn-subtle" type="button" id="n2GrowthBack">返回商场</button></div></section>`);
     const el=document.getElementById('n2Growth'),type=el.querySelector('#n2GrowthType'),pick=el.querySelector('#n2GrowthOption'),btn=el.querySelector('#n2GrowthApply');
@@ -158,17 +158,22 @@
       btn.disabled=true;el.querySelector('#n2GrowthDescription').textContent=groups[type.value].description;
     };
     type.onchange=sync;pick.onchange=()=>{btn.disabled=!pick.value;};sync();
+    if(selection&&[...pick.options].some(row=>row.value===selection))pick.value=selection;
+    btn.disabled=!pick.value;
+    if(position)window.N2Street.restorePurchase(el,'#n2GrowthApply',position);
     btn.onclick=()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
-      const q=options(type.value).find(r=>r.id===pick.value);if(!q)return;
-      // 付费升级直接校验余额并扣费执行，不再弹出确认框
-      const g=type.value;
-      const res=apply(g,q.id);
-      if(res.ok)ui.renderAll?.();
-      open(ui,res.msg,g);
+      const g=type.value,q=options(g).find(r=>r.id===pick.value);if(!q)return;
+      window.N2Street.confirmPurchase(ui,a,btn,{title:'确认办理 · '+q.label,cost:q.price,description:groups[g].description,
+        validate:()=>options(g).find(r=>r.id===q.id)?.price!==q.price?'项目或价格已变化，请返回重新选择。':'',
+        onConfirm:source=>apply(g,q.id,{source}),
+        onResult:(res,pos)=>{
+          if(res.ok)ui.renderAll?.();
+          open(ui,res.msg,g,{onBack,position:pos,selection:res.ok?'':q.id});
+        }});
     };
     el.querySelector('#n2GrowthSalon').onclick=()=>window.N2Street.salon?.(ui);
-    el.querySelector('#n2GrowthBack').onclick=()=>window.N2Street.shop(ui);
+    el.querySelector('#n2GrowthBack').onclick=()=>onBack?onBack():window.N2Street.shop(ui);
   }
   window.N2Growth={open,options,apply,finish};
 })();
