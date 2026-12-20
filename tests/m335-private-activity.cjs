@@ -29,7 +29,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.deepEqual(await read(a),{partner:b,total:7,together:1,disclosed:0,unshared:2,unclassified:4,protectedCount:6,unprotected:1,outsideUnprotected:1,disclosedUnprotected:0,unsharedUnprotected:1});
   assert.deepEqual(await p.evaluate(id=>[Number(M3Experience.count(GameEngine,id)),Number(M3Experience.indexFor(GameEngine,id))],a),[205,255]);
   const rep=await ownReport();
-  assert.match(await rep.locator('.m386-total').innerText(),/7 次/);
+  assert.match(await rep.locator('.m386-total').innerText(),/7 人次/);
   for(const [k,v] of Object.entries({protected:6,unprotected:1,disclosed:0,unshared:2,shared:1}))
     assert.match(await rep.locator('[data-experience-metric='+k+'] dd').innerText(),new RegExp(v+' 次'));
   await rep.getByText('统计说明',{exact:true}).click();

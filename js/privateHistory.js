@@ -78,11 +78,11 @@
     return true;
   }
 
-  function recordMany(eng,people,{count=true,actual=false,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds}={}) {
+  function recordMany(eng,people,{count=true,actual=false,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts}={}) {
     if(!eng||!enabled(eng)||!Array.isArray(people)||people.some(p=>!adult(p)||!p.id))return false;
     let any=false;
     for(const p of people){if(adult(p)&&lockPerson(eng,p))any=true;}
-    if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count,unprotected,occurrences,perPeerOccurrences,activity,groupSkipIds});
+    if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count,unprotected,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts});
     return any;
   }
 

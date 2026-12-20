@@ -25,8 +25,9 @@ try{
       let draws=0;
       try{
         const ids=decline||married?[b.id]:[b.id,second.id];
+        const draw=[.25,0,.6,.99,.99];
         const res=M389Nightclub.finish([a.id,...ids],{day:e.state.day,actor:a.id,ticket:1,selected:ids,usingProtection:safe===true},
-          {rng:()=>{draws++;return miss?.99:0;}});
+          {rng:()=>{draws++;return miss?.99:0;},drawRng:()=>draw.shift()??.99});
         const pregnancy=N2.profile(a.id).m389Club.pregnancy;
         return {ok:res.ok,pregnancy,draws,due:a.pregnancyDueDay??null,father:a.premaritalFather?.id??null,
           plan:wedding.spousePregnancyPlan?.fatherId??null,total:Number(M3Experience.summary(e,a.id).total),day:e.state.day};

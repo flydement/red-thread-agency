@@ -94,7 +94,33 @@
     if(!sex(a)||!sex(b))tally(row.dem,'genderUnknown',i);
     else if(sex(a)===sex(b))tally(row.dem,'same',i);
   }
-  function settled(e,people,occurrences,perPeer,activity,groupSkipIds=[]){
+  const clubWeights={hand:25,oral:27,chest:13,foot:6,vaginal:27,anal:10,sm:2,exposure:2,
+    fist:2,urine:2,swallow:4,scope:2,wax:4,props:5};
+  const unit=rng=>Math.min(.99999999,Math.max(0,Number(rng())||0));
+  function chooseClubType(available,focus,rng){
+    const weight=k=>clubWeights[k]*(k===focus?8:1);
+    let draw=unit(rng)*available.reduce((n,k)=>n+weight(k),0);
+    return available.find(k=>(draw-=weight(k))<0);
+  }
+  const clubLimit=n=>Math.min(30,12+6*(Math.max(1,n)-1));
+  function planClub(e,a,guests,{fixedCount,focus='',seed='',rng=randomFor(JSON.stringify([e.state.day,a.id,seed]))}={}){
+    const options=guests.map(p=>({id:p.id,range:clubRange(e,a,p),acts:{},occurrences:0})).filter(x=>x.range.length);
+    if(!options.length)return [];
+    const ceiling=clubLimit(options.length);
+    const total=Number.isSafeInteger(fixedCount)&&fixedCount>=1&&fixedCount<=5?fixedCount:
+      1+Math.floor(unit(rng)*(unit(rng)<.25?Math.min(5,ceiling):ceiling));
+    const shuffled=options.slice();
+    for(let i=shuffled.length-1;i>0;i--){
+      const j=Math.floor(unit(rng)*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+    }
+    for(let i=0;i<total;i++){
+      const row=shuffled[i]||shuffled[Math.floor(unit(rng)*shuffled.length)];
+      const type=chooseClubType(row.range,focus,rng);
+      row.occurrences++;row.acts[type]=(row.acts[type]||0)+1;
+    }
+    return shuffled.filter(row=>row.occurrences>0).map(({id,occurrences,acts})=>({id,occurrences,acts}));
+  }
+  function settled(e,people,occurrences,perPeer,activity,groupSkipIds=[],clubActCounts){
     const d=new Map(),total=BigInt(occurrences),peerCount=BigInt(perPeer);
     const preset=Object.hasOwn(presets,activity)?activity:'';
     const group=people.length>1||Boolean(preset)||activity==='feast';
@@ -116,22 +142,15 @@
     }
     if(preset)return d;
     if(activity==='club'&&people.length===2){
-      const [a,b]=people,available=clubRange(e,a,b),rng=randomFor(JSON.stringify([
-        e.state.day,activity,a.id,b.id,d.get(a.id).covered,d.get(b.id).covered]));
-      const selectedCount=Math.min(available.length,5+Math.floor(rng()*4));
-      const shuffle=available.slice();
-      for(let i=shuffle.length-1;i>0;i--){
-        const j=Math.floor(rng()*(i+1));
-        [shuffle[i],shuffle[j]]=[shuffle[j],shuffle[i]];
-      }
+      const [a,b]=people,allowed=clubRange(e,a,b);
+      const entries=Object.entries(clubActCounts||{});
+      const measured=entries.length&&entries.every(([k,n])=>allowed.includes(k)&&Number.isSafeInteger(n)&&n>0&&n<=occurrences)&&
+        entries.reduce((n,[,qty])=>n+qty,0)===occurrences;
       for(const [self,peer] of [[a,b],[b,a]]){
         const x=d.get(self.id);
         addPeer(x,self,peer,total);tally(x,'groupPeers',total);
       }
-      for(const k of shuffle.slice(0,selectedCount)){
-        let times=1n;for(let i=1;i<occurrences;i++)if(rng()<.45)times++;
-        for(const x of d.values())tally(x.acts,k,times);
-      }
+      if(measured)for(const [k,qty] of entries)for(const x of d.values())tally(x.acts,k,BigInt(qty));
       return d;
     }
     const seeds=[e.state.day,activity||'standard',...people.flatMap(p=>[p.id,d.get(p.id).covered])];
@@ -280,5 +299,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,clubRange,background,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,clubRange,planClub,clubLimit,background,actLabels:range});
 })();

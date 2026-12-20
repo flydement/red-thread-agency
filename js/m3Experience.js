@@ -139,13 +139,13 @@
     const unprotected=risk>q.disclosedUnprotected?min(total,risk-q.disclosedUnprotected):0n;
     return Number(unprotected*1000n/total)/1000;
   }
-  function record(e,people,{countForRank=true,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds}={}){
+  function record(e,people,{countForRank=true,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts}={}){
     if(!enabled(e)||!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return;
     if(!Number.isSafeInteger(perPeerOccurrences)||perPeerOccurrences<1||perPeerOccurrences>occurrences)return;
     const increment=BigInt(occurrences),peerIncrement=BigInt(perPeerOccurrences),unique=new Map();
     for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
     if(unique.size!==new Set(people.map(p=>p?.id)).size)return;
-    const details=window.M386ExperienceDetails?.settled(e,[...unique.values()],occurrences,perPeerOccurrences,activity,groupSkipIds);
+    const details=window.M386ExperienceDetails?.settled(e,[...unique.values()],occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts);
     for(const id of unique.keys()){
       const row=entry(e,id)||{},shared={...row.shared335},unsafe={...row.sharedUnprotected343};
       for(const other of unique.keys())if(other!==id){
@@ -220,8 +220,8 @@
     const metric=(name,value,key)=>'<div class="m386-metric" data-experience-metric="'+key+'"><dt>'+name+
       '</dt><dd>'+fmt(value)+'<small> 次</small></dd></div>';
     const audit='<section id="m335ExperienceStats" class="m386-stat-sheet" aria-labelledby="m386StatsTitle">'+
-      '<div class="m386-total"><div><h3 id="m386StatsTitle">性经历统计</h3><p>总次数 · 按结算人次</p></div>'+
-      '<strong aria-label="所有性行为次数 '+fmt(stats.total)+' 次">'+fmt(stats.total)+' <small>次</small></strong></div>'+
+      '<div class="m386-total"><div><h3 id="m386StatsTitle">性经历统计</h3><p>累计互动人次 · 同一对象可重复计</p></div>'+
+      '<strong aria-label="所有性行为次数 '+fmt(stats.total)+' 次">'+fmt(stats.total)+' <small>人次</small></strong></div>'+
       '<dl class="m386-metrics">'+metric('使用安全措施',stats.protectedCount,'protected')+
       metric('未使用安全措施',stats.unprotected,'unprotected')+'</dl>'+
       (stats.partner?'<h4 class="m386-subhead">对现任伴侣</h4><dl class="m386-metrics m386-three">'+

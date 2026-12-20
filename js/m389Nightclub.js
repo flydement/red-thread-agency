@@ -13,7 +13,7 @@
   }
   function allowed(c,b){
     return adult(b)&&b.id!==c.a.id&&pref(c.a)&&pref(b)&&window.M3Experience.allowed(c.e,c.a,b)&&
-      window.RelationshipOrientation.mutual(c.a,b)&&D().clubRange(c.e,c.a,b).length>=5;
+      window.RelationshipOrientation.mutual(c.a,b)&&D().clubRange(c.e,c.a,b).length>0;
   }
   const pick=(a,rng)=>a[Math.max(0,Math.min(a.length-1,Math.floor(rng()*a.length)||0))];
   const local=b=>['local','unknown'].includes(D().background(b));
@@ -48,7 +48,7 @@
     if(!c||c.row?.stage!=='social')return fail('没有可用的入场记录。');
     if(sober!==true)return fail('请本人先确认清醒并愿意主动发起。');
     const candidateIds=candidates(c,rng);
-    if(!candidateIds.length)return fail('今晚没有共同勾选至少 5 类、且可以接受邀请的成年对象。未计次。');
+    if(!candidateIds.length)return fail('今晚没有共同接受类型、且可以接受邀约的成年对象。未计次。');
     if(!saveRow(c,{...c.row,stage:'offered',candidateIds}))return fail('存档失败，邀约尚未发起。');
     return ok('抽到 '+candidateIds.length+' 位可选对象，尚未结算。');
   }
@@ -59,8 +59,6 @@
   }
   const choices=r=>Array.isArray(r?.candidateIds)?[...new Set(r.candidateIds.filter(id=>typeof id==='string'))].slice(0,5):r?.peer?[r.peer]:[];
   const legacyCount=r=>!Array.isArray(r?.candidateIds)&&Number.isSafeInteger(r?.occurrences)&&r.occurrences>=1&&r.occurrences<=5?r.occurrences:1;
-  const rawActs=(state,id)=>state.m36Experience?.['p:'+id]?.details386?.acts||{};
-  const amount=v=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):0n;
   function eligibility(c,b){
     const life=window.FamilyLife,pair=[c.a,b];
     if(pair.some(p=>p.childPlanPreference===false))return null;
@@ -83,7 +81,7 @@
     }
     return '已登记孕期，预产期为 270 天后。';
   }
-  function finish(ids,view,{rng=Math.random}={}){
+  function finish(ids,view,{rng=Math.random,drawRng}={}){
     const c=context(),r=c?.row,offers=choices(r);
     if(!c||r?.stage!=='offered'||view?.day!==c.day||view.actor!==c.a.id||view.ticket!==r.ticket)
       return fail('这场邀约已变更或已经处理。');
@@ -107,21 +105,21 @@
       for(const [p,fields] of previous)for(const [f,had,v] of fields){if(had)p[f]=v;else delete p[f];}
       return fail('这次没有写入存档，次数和孕期都未变动。');
     };
-    const unprotected=view.usingProtection===false,occurrences=legacyCount(r),completed=[],qualifying=[];
+    const unprotected=view.usingProtection===false,completed=[],qualifying=[];
+    const planned=D().planClub(c.e,c.a,guests,{
+      fixedCount:Array.isArray(r.candidateIds)?null:legacyCount(r),focus:view.focus,seed:r.ticket,rng:drawRng
+    });
+    if(!planned.length)return fail('没有符合双方选择的类型，未计次。');
     c.e.state.m36Experience={...before};
-    for(const b of guests){
-      const prior=rawActs(c.e.state,c.a.id);
-      if(!window.PrivateHistory.recordMany(c.e,[c.a,b],{occurrences,activity:'club',unprotected,
-        groupSkipIds:completed.length?[c.a.id]:[]}))return rollback();
-      const after=rawActs(c.e.state,c.a.id),acts={};
-      for(const k of Object.keys(D().actLabels)){
-        const v=amount(after[k])-amount(prior[k]);if(v>0n)acts[k]=Number(v);
-      }
+    for(const item of planned){
+      const {id,occurrences,acts}=item,b=guests.find(p=>p.id===id);
+      if(!b||!window.PrivateHistory.recordMany(c.e,[c.a,b],{occurrences,activity:'club',unprotected,
+        clubActCounts:acts,groupSkipIds:completed.length?[c.a.id]:[]}))return rollback();
       if(acts.vaginal)qualifying.push(b);
       completed.push({peer:b.id,name:b.name,occurrences,acts});
     }
     const pregnancy=unprotected?conception(c,qualifying,roster,rng):'';
-    if(!saveRow(c,{...r,stage:'done',unprotected,completed,...(pregnancy?{pregnancy}:{})}))return rollback();
+    if(!saveRow(c,{...r,stage:'done',unprotected,completed,selectedCount:selected.length,partitioned:true,...(pregnancy?{pregnancy}:{})}))return rollback();
     return ok('已完成 '+completed.length+' 位对象的邀约。');
   }
   function open(ui,back,result=null,inputs={}){
@@ -136,6 +134,8 @@
     const people=offered?choices(r).map(N().lookup).filter(b=>allowed(c,b)):[];
     const selected=(inputs.selected||(!r?.candidateIds&&r?.peer?[r.peer]:[])).filter(id=>people.some(p=>p.id===id));
     const protection=inputs.usingProtection!==false,perPeer=legacyCount(r);
+    const eligibleFocus=[...new Set(people.filter(p=>selected.includes(p.id)).flatMap(b=>D().clubRange(c.e,c.a,b)))];
+    const focus=eligibleFocus.includes(inputs.focus)?inputs.focus:'';
     const receipt=Array.isArray(r?.completed)?r.completed:r?.peer?[{peer:r.peer,name:N().lookup(r.peer)?.name||'该对象',occurrences:perPeer}]:[];
     const actions=(contents,solo=false)=>'<div class="m390-club-actions'+(solo?' m390-club-single':'')+'">'+contents+'</div>';
     const check=(p,attr,on,copy)=>'<label class="m390-club-check"><input type="checkbox" '+attr+'="'+esc(p.id)+'" '+
@@ -150,8 +150,10 @@
       for(const row of receipt)for(const [k,v] of Object.entries(row.acts||{}))
         if(Object.hasOwn(D().actLabels,k)&&Number.isSafeInteger(v)&&v>0)tallies[k]=(tallies[k]||0)+v;
       const types=Object.entries(tallies).map(([k,v])=>'<li><span>'+esc(D().actLabels[k])+'</span><strong>+'+v+'</strong></li>').join('');
-      return numbers(receipt.length,total,'实际互动')+'<p class="m390-club-note">对象：'+receipt.map(x=>esc(x.name)).join('、')+
-        '。你的统计 +'+total+' 次。</p>'+
+      return numbers(r.selectedCount??receipt.length,total,'实际互动')+'<p class="m390-club-note">实际互动对象 '+receipt.length+
+        ' 位，你的统计 +'+total+' 次。'+(r.partitioned?' 各类型相加 = '+total+' 次。':'')+'</p>'+
+        '<ul class="m391-club-types m392-club-people" aria-label="按对象查看互动次数">'+
+        receipt.map(x=>'<li><span>'+esc(x.name)+'</span><strong>'+Number(x.occurrences)+' 次</strong></li>').join('')+'</ul>'+
         '<p class="m390-club-receipt"><strong>'+(r.unprotected?'未使用安全措施':'使用安全措施')+
         '</strong><span>本张票不会重复记次。</span></p>'+
         (r.pregnancy?'<p class="m390-club-note">'+esc(r.pregnancy)+'</p>':'')+
@@ -176,7 +178,12 @@
       const confirmations=[c.a,...people.filter(p=>selected.includes(p.id))];
       body=people.length?'<fieldset class="m390-club-confirm"><legend>可选对象 · '+people.length+' 位</legend>'+
         people.map(p=>check(p,'data-m391-pick',selected.includes(p.id),'')).join('')+'</fieldset>'+
-        numbers(selected.length,selected.length*perPeer,'预计互动')+
+        numbers(selected.length,Array.isArray(r.candidateIds)?'随机':selected.length*perPeer,'预计互动')+
+        (selected.length&&Array.isArray(r.candidateIds)?
+          '<p class="m390-club-note">本场可抽 1–'+D().clubLimit(selected.length)+' 次，有人确认后也可能不被抽中。每次只记一种共同接受的类型。</p>'+
+          '<label class="n2-label">本场类型偏好 <select id="m392ClubFocus"><option value="">按普通权重抽</option>'+
+          eligibleFocus.map(k=>'<option value="'+esc(k)+'" '+(k===focus?'selected':'')+'>'+esc(D().actLabels[k])+'</option>').join('')+
+          '</select><small class="m390-club-note">只提高该类型权重，不会抽到对方未接受的类型。</small></label>':'')+
         '<label class="m390-club-check m390-club-protection"><input type="checkbox" id="m390Protection" '+(protection?'checked':'')+
         '><span><strong>使用安全措施</strong><small id="m390ProtectionStatus">'+esc(protectionLabel(protection))+'</small></span></label>'+
         (selected.length?'<fieldset class="m390-club-confirm"><legend>你和每位选中对象分别确认</legend>'+
@@ -196,7 +203,7 @@
     const inputsFor=key=>[...root.querySelectorAll('['+key+']')];
     const chosen=key=>inputsFor(key).filter(i=>i.checked).map(i=>i.getAttribute(key));
     const snapshot=()=>({ids:chosen('data-m389-clear'),selected:chosen('data-m391-pick'),
-      usingProtection:at('m390Protection')?.checked,sober:at('m389ClubSober')?.checked});
+      usingProtection:at('m390Protection')?.checked,sober:at('m389ClubSober')?.checked,focus:at('m392ClubFocus')?.value});
     const act=(id,fn)=>at(id)?.addEventListener('click',()=>{
       if(!root.isConnected||context()?.a?.id!==c.a.id)return;
       const old=snapshot(),res=fn(old);open(ui,back,res,res.ok?{}:old);
@@ -213,6 +220,7 @@
         if(document.getElementById('modalSheet'))document.getElementById('modalSheet').scrollTop=scroll;
         return;
       }
+      if(e.target===at('m392ClubFocus'))for(const input of inputsFor('data-m389-clear'))input.checked=false;
       if(e.target===at('m390Protection')){
         for(const input of inputsFor('data-m389-clear'))input.checked=false;
         at('m390ProtectionStatus').textContent=protectionLabel(e.target.checked)+' 请各人重新确认。';
@@ -223,7 +231,7 @@
     at('m389ClubBack').addEventListener('click',back);
     act('m389ClubPay',pay);act('m389ClubStop',stop);
     act('m389ClubInvite',v=>invite({sober:v.sober}));
-    act('m389ClubFinish',v=>finish(v.ids,{day:c.day,actor:c.a.id,selected:v.selected,ticket:r?.ticket,usingProtection:v.usingProtection}));
+    act('m389ClubFinish',v=>finish(v.ids,{day:c.day,actor:c.a.id,selected:v.selected,ticket:r?.ticket,usingProtection:v.usingProtection,focus:v.focus}));
   }
   window.M389Nightclub=Object.freeze({open,context,pay,invite,stop,finish});
 })();

@@ -41,7 +41,7 @@ try{
   assert.equal(invited.row.candidateIds[0],'club-local');
   await p.locator('[data-m391-pick="club-local"]').check();
   await p.locator('[data-m391-pick="club-jp"]').check();
-  assert.match(await p.locator('.m390-club-numbers').innerText(),/邀约对象\s*2 位.*预计互动\s*2 次/s);
+  assert.match(await p.locator('.m390-club-numbers').innerText(),/邀约对象\s*2 位.*预计互动\s*随机/s);
   assert(await p.locator('#m389ClubFinish').isDisabled());
   for(const id of ['club-self','club-local','club-jp'])await p.locator('[data-m389-clear="'+id+'"]').check();
   await p.locator('#m390Protection').uncheck();assert.equal(await p.locator('[data-m389-clear]:checked').count(),0);
@@ -51,16 +51,23 @@ try{
   assert.deepEqual(await get(),invited);
   await p.evaluate(()=>{N2.save=window.oldSave391;});
   await click('m389ClubFinish');const after=await get();
-  assert.equal(after.row.stage,'done');assert.equal(after.row.completed.length,2);
+  assert.equal(after.row.stage,'done');assert(after.row.completed.length>=1&&after.row.completed.length<=2);
   assert.equal(after.row.pregnancy,'本场未抽到阴交，不判定怀孕。');
-  assert.deepEqual([after.me.total,after.local.total,after.jp.total,after.kr.total,after.me.groups,after.me.unprotected],[2,1,1,0,1,2]);
-  assert.deepEqual([after.me.backgrounds.local,after.me.backgrounds.japan,after.local.backgrounds.japan],[1,1,0]);
+  const actual=after.row.completed.reduce((n,r)=>n+r.occurrences,0);
+  assert(actual>=1&&actual<=18);
+  assert.deepEqual([after.me.total,after.local.total+after.jp.total,after.kr.total,after.me.groups,after.me.unprotected],
+    [actual,actual,0,1,actual]);
+  assert.deepEqual([after.me.backgrounds.local,after.me.backgrounds.japan,after.local.backgrounds.japan],
+    [after.local.total,after.jp.total,0]);
+  assert.equal(after.row.selectedCount,2);
+  assert.equal(Object.values(after.me.categories).reduce((n,v)=>n+v,0),actual);
+  for(const row of after.row.completed)assert.equal(Object.values(row.acts).reduce((n,v)=>n+v,0),row.occurrences);
   assert.equal(after.office,before.office);
-  assert((await p.locator('.m391-club-types li').count())>=5);
+  assert((await p.locator('.m391-club-types li').count())>=2);
   assert(await p.locator('#m389Club').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
-  assert.doesNotMatch(await p.locator('.m391-club-types').innerText(),/犬交|马交|性奴|灌醉/);
+  assert.doesNotMatch((await p.locator('.m391-club-types').allTextContents()).join(' '),/犬交|马交|性奴|灌醉/);
   await p.reload({waitUntil:'domcontentloaded'});await p.evaluate(()=>M389Nightclub.open(GameUI,()=>{}));
-  assert.deepEqual(await get(),after);assert((await p.locator('.m391-club-types li').count())>=5);
+  assert.deepEqual(await get(),after);assert((await p.locator('.m391-club-types li').count())>=2);
   await click('m389ClubPay');
   const retry=await p.evaluate(()=>{
     const e=GameEngine,a=N2.actor(),p=N2.profile(a.id);
@@ -68,7 +75,7 @@ try{
     return M389Nightclub.finish([a.id,'club-local'],{day:e.state.day,actor:a.id,peer:'club-local',ticket:2,usingProtection:true}).ok;
   });
   assert.equal(retry,true);
-  assert.deepEqual([(await get()).me.total,(await get()).wallet],[6,1600]);
+  assert.deepEqual([(await get()).me.total,(await get()).wallet],[actual+4,1600]);
   assert.deepEqual(errors,[]);
   await p.close();console.log('PASS',width,height,'1–5 options, selected-only counts, protection, rollback, exact categories and old paid tickets');
  }
