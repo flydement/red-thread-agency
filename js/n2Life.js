@@ -129,6 +129,7 @@
       const outgoing=own.filter(r=>active(r)&&r.status==='invited'&&r.from===a.id);
       const pending=window.N2Conversation?.unread(a.id)||0;
       const partner=window.M3PartnerInvites?.view();
+      const teaUnread=window.M3TeaEvenings?.unread(a.id)||0;
       const partnerUnread=window.M3PartnerInvites?.unread(a.id)||0;
       hotelLetters=window.M3Experience?.offers(a,{deliver:true})||[];
       const hotelCard=hotelLetters.length?`<section id="m36HotelInbox"><h3>宜家酒店来信 · ${hotelLetters.length} 封待答复</h3>
@@ -139,6 +140,7 @@
           <button type="button" class="btn-subtle" data-m36-hotel-decline="${i}">谢绝</button></div></article>`).join('')}</section>`:'';
       view=`${hotelCard}${window.N2Conversation?`<button type="button" id="n2LifeDisclosures" class="btn-subtle">坦白请求${pending?' · '+pending:''}</button>`:''}
         ${partner?`<button type="button" id="m34LifeInvites" class="btn-subtle">伴侣私密邀约${partnerUnread?' · '+partnerUnread+' 封待答复':partner.followupWindow&&!partner.waiting?' · 可回访':''}</button>`:''}
+        ${window.M3TeaEvenings?.visible(a.id)?`<button type="button" id="m334TeaEveningsMail" class="btn-subtle">茶馆晚间预约${teaUnread?' · '+teaUnread+' 封待答复':''}</button>`:''}
         <h3>收到的邀约</h3>${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p>没有待回信的邀约。</p>'}
         <h3>已寄出</h3>${outgoing.map(r=>card(r,action(r.id,'cancel','撤回'))).join('')||'<p>没有等待回复的邀约。</p>'}`;
     }else if(section==='journal'){
@@ -179,6 +181,7 @@
       if(ok)ui.renderAll();
       open(ui,'inbox',ok?'已谢绝酒店邀约。':'这封邀约已不可用。');
     }));
+    el.querySelector('#m334TeaEveningsMail')?.addEventListener('click',()=>window.M3TeaEvenings.open(ui,'',()=>open(ui,'inbox')));
     el.querySelector('#m34LifeInvites')?.addEventListener('click',()=>window.M3PartnerInvites.open(ui,'',()=>open(ui,'inbox')));
     el.querySelector('#n2LifeDisclosures')?.addEventListener('click',()=>window.N2Conversation.mail(ui));
     el.querySelectorAll('[data-n2-life-tab]').forEach(b=>b.onclick=()=>open(ui,b.dataset.n2LifeTab));
@@ -216,6 +219,6 @@
     };
     el.querySelector('#n2LifeClose').onclick=()=>{ui.closeModal();ui.renderAll();};
   }
-  const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length+(window.M3PartnerInvites?.unread(id)||0)+(window.M3Experience?.unread(id)||0):0;
+  const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length+(window.M3PartnerInvites?.unread(id)||0)+(window.M3Experience?.unread(id)||0)+(window.M3TeaEvenings?.unread(id)||0):0;
   window.N2Life={open,unread,send,forceDate,decide,places,upcoming,preview};
 })();

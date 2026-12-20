@@ -85,6 +85,7 @@
         </div><p class="item-desc">送礼使用${N().walletLabel()}，余额 ¥${N().balance().toLocaleString()}。帮忙和闲聊都免费。</p>
         ${sc.id==='nightmarket'&&window.M3NeonMeet?`<button type="button" id="m332NightOpen" class="btn-jade">霓虹舞邀 · 互选再见</button>`:''}
         ${sc.id==='teahouse'&&state().period!==2&&window.M3TeaTable?`<button type="button" id="m333TeaOpen" class="btn-jade">拼桌茶话</button>`:''}
+        ${sc.id==='teahouse'&&window.M3TeaEvenings?`<button type="button" id="m334TeaEveningsOpen" class="btn-jade">晚间预约</button>`:''}
         ${result.peer?`<button type="button" id="n2MeetPeer" class="btn-primary">和${esc(result.peer.name)}打招呼</button>`:''}`:
         '<button type="button" id="n2FrontDesk" class="btn-subtle">去找红娘</button>'}
       <h3>街坊闲聊</h3>
@@ -111,6 +112,7 @@
     });
     pane.querySelector('#m332NightOpen')?.addEventListener('click',()=>{if(active())window.M3NeonMeet.open(ui,'',()=>open(ui,npcId));});
     pane.querySelector('#m333TeaOpen')?.addEventListener('click',()=>{if(active())window.M3TeaTable.open(ui,'',()=>open(ui,npcId));});
+    pane.querySelector('#m334TeaEveningsOpen')?.addEventListener('click',()=>{if(active())window.M3TeaEvenings.open(ui,'',()=>open(ui,npcId));});
     pane.querySelector('#n2MeetPeer')?.addEventListener('click',()=>{if(active())N().contact(ui,result.peer);});
     pane.querySelector('#n2FrontDesk')?.addEventListener('click',()=>{if(active())open(ui,host.id);});
     pane.querySelector('#n2GossipBook').onclick=()=>active()&&town.notebook(ui);

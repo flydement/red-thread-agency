@@ -1,0 +1,64 @@
+'use strict';
+const assert=require('node:assert/strict'),{chromium}=require('playwright'),path=require('node:path');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+ try{
+ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
+  const p=await browser.newPage({viewport:{width,height}}),errors=[];
+  p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));
+  await p.route('https://fonts.googleapis.com/**',r=>r.abort());
+  const load=async()=>{
+   await p.goto(process.env.BASE_URL||'http://127.0.0.1:9341/M3/',{waitUntil:'domcontentloaded'});
+   if(!await p.evaluate(()=>Boolean(window.M3TeaEvenings)))await p.addScriptTag({path:path.join(__dirname,'../js/m3TeaEvenings.js')});
+  };
+  await load();
+  const ids=await p.evaluate(()=>{
+    const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);CountyChronicle.sandboxStory(e,'family');
+    const original=e.state.marriages[0];
+    const folks=[original.male,original.female];
+    function set(who,id,name){Object.assign(who,{id,name,age:30,countyHouseholdPressure:false,n2TalkPreference:true,n2OutingPreference:true});return who;}
+    const a=set(folks[0],'eve-a','赵甲'),b=set(folks[1],'eve-b','李乙');
+    const c=set({...a},'eve-c','周丙'),d=set({...b},'eve-d','马丁');
+    const spare=set({...a},'eve-e','旁观者');
+    e.state.members=[spare];e.state.friends=[];e.state.dating=[];
+    e.state.marriages=[{...original,male:a,female:b,forced:false},{...original,id:'test-marriage-evening-2',male:c,female:d,forced:false}];
+    e.state.day=21;e.state.period=0;
+    N2.select(GameUI,a.id);N2Town.travel('teahouse');N2.recognize(b);N2.save();
+    return {a:a.id,b:b.id,c:c.id,d:d.id,e:spare.id};
+  });
+  const pane=p.locator('#m334TeaEvenings'),button=a=>pane.locator('[data-m334-tea='+a+']');
+  const fromVenue=async()=>{await p.evaluate(()=>N2Gossip.open(GameUI,N2Town.host().id));await p.locator('#m334TeaEveningsOpen').click();};
+  const role=async(who,day,period=0,venue='teahouse')=>p.evaluate(({who,day,period,venue})=>{
+    GameEngine.state.day=day;GameEngine.state.period=period;N2.select(GameUI,who);N2Town.travel(venue);N2.save();
+  },{who,day,period,venue});
+  const mail=async()=>{await p.locator('#openInboxBtn').click();await p.locator('#m334TeaEveningsMail').click();};
+  const send=async(kind,other)=>{await pane.locator('#m334TeaKind').selectOption(kind);await pane.locator('#m334TeaOther').selectOption(other);await button('send').click();};
+  const state=()=>p.evaluate(()=>({money:GameEngine.state.money,ids:GameEngine.state.marriages.map(x=>[x.male.id,x.female.id]),
+     friends:GameEngine.state.friends.length,dating:GameEngine.state.dating.length}));
+  const before=await state(),other=JSON.stringify([ids.c,ids.d].sort());
+  await fromVenue();await send('tonight',ids.b);
+  assert.match(await pane.innerText(),/本人确认 1\/2/);
+  await role(ids.e,21,0,'park');await p.locator('#openInboxBtn').click();assert.equal(await p.locator('#m334TeaEveningsMail').count(),0);
+  await role(ids.b,21,1,'park');await mail();assert(await button('confirm').isVisible());await button('refuse').click();
+  assert.match(await pane.innerText(),/有人谢绝/);
+  await role(ids.a,21);await fromVenue();await send('tonight',ids.b);assert.match(await pane.getByRole('status').innerText(),/不再重复/);
+  await send('double',other);assert.match(await pane.innerText(),/本人确认 1\/4/);await button('revoke').click();
+  assert.match(await pane.innerText(),/已撤回/);
+  await send('swap',other);
+  assert.match(await pane.innerText(),/赵甲 ↔ 马丁；李乙 ↔ 周丙/);assert.match(await pane.innerText(),/本人确认 1\/4/);
+  assert.equal(await button('confirm').count(),0);
+  await role(ids.b,21,0,'park');await mail();await button('confirm').click();
+  await role(ids.c,21,0,'park');await mail();await button('confirm').click();
+  await load();await role(ids.d,21,0,'park');await mail();await button('confirm').click();
+  assert.match(await pane.innerText(),/签到 0\/4/);assert.equal(await button('check').count(),0);
+  for(const id of [ids.a,ids.b,ids.c,ids.d]){await role(id,21,2);await fromVenue();await button('check').click();}
+  assert.match(await pane.innerText(),/已完成/);assert.deepEqual(await state(),before);
+  await role(ids.a,22);await fromVenue();await send('double',other);
+  assert.match(await pane.innerText(),/本人确认 1\/4/);
+  await role(ids.c,23);await mail();assert.match(await pane.innerText(),/已过期/);
+  assert.equal(await button('confirm').count(),0);
+  assert(await pane.evaluate(x=>x.scrollWidth<=x.clientWidth+2));assert.deepEqual(errors,[]);
+  console.log('PASS',width,height,'normal/group/swap, distinct consent, cancel, archive, expiry and reload');await p.close();
+ }
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
