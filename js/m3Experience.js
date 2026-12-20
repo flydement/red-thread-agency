@@ -229,6 +229,7 @@
         metric('共同参与',stats.together,'shared')+'</dl>':'<p class="m386-caption">没有现任伴侣，暂不区分已坦白与未坦白。</p>')+
       (own&&stats.unshared?'<button type="button" class="btn-subtle" id="m335DiscloseExperience">向现任伴侣分享次数</button>':'')+
       (details?.statsMarkup(E(),p.id,stats.total)||'')+
+      (window.M393PerformanceStats?.markup(E(),p.id)||'')+
       '<details class="m386-subfold"><summary>统计说明</summary><div class="m386-fold-content">'+
       '<p>培训不计人次。共同参与不等于坦白；旧档未注明安全措施时记作使用。</p>'+
       '<p>旧档按默认分类，原总次数保留。默认分类不改实际关系和坦白记录。</p></div></details></section>';
