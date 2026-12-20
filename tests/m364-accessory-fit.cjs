@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.route('https://fonts.googleapis.com/**',r=>r.abort());
   await page.goto(process.env.BASE_URL,{waitUntil:'domcontentloaded'});
   const checks=await page.evaluate(()=>{
-   const fits=PORTRAIT_FIT,all=[...Object.keys(PORTRAIT_SUMMER),...Object.keys(PORTRAIT_ATLAS),...Object.values(PORTRAIT_NPC).map(n=>n.template)];
+   const fits=PORTRAIT_FIT,all=[...Object.keys(PORTRAIT_SUMMER),...Object.keys(PORTRAIT_RETRO),...Object.keys(PORTRAIT_ATLAS),...Object.values(PORTRAIT_NPC).map(n=>n.template)];
    const ok=all.every(k=>{
     const a=fits[k];if(!a)return false;
     const [lx,ly,rx,ry]=a.eye,[aL,,aR,,nx,ny,sy]=a.neck;
@@ -52,7 +52,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    }
    return {ok,count:all.length,unique:new Set(all).size};
   });
-  assert.deepEqual(checks,{ok:true,count:230,unique:230});
+  assert.deepEqual(checks,{ok:true,count:240,unique:240});
   await page.waitForFunction(()=>[...document.querySelectorAll('#samples img')].every(i=>i.complete&&!i.dataset.portraitRequest&&i.src.startsWith('data:image/jpeg')));
   const diffs=await page.evaluate(()=>{
    const pixels=im=>{const c=document.createElement('canvas');c.width=360;c.height=480;const x=c.getContext('2d');x.drawImage(im,0,0);return x.getImageData(0,0,360,480).data;};
@@ -73,6 +73,6 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.ok(diffs.every(r=>r.avatar===200));
   assert.deepEqual(errors,[]);
   await page.screenshot({path:'/tmp/m364-accessories-mobile.png',fullPage:true});
-  console.log('PASS all 230 fit records; mirrored necklaces, photographed fixture, native glasses, hats, hair pieces, avatars');
+  console.log('PASS all 240 fit records; mirrored necklaces, photographed fixture, native glasses, hats, hair pieces, avatars');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

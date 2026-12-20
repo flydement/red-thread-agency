@@ -10,7 +10,7 @@
    ========================================================================== */
 
 (function () {
-  const summer = window.PORTRAIT_SUMMER || {};
+  const summer = {...window.PORTRAIT_SUMMER,...window.PORTRAIT_RETRO};
   const legacy = window.PORTRAIT_ATLAS || {};
   const residents = window.PORTRAIT_NPC || {};
   const accessoryFit = window.PORTRAIT_FIT || {};
@@ -1666,7 +1666,7 @@
         request.pending.clear();
         queuePhotoRender();
       };
-      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : '.webp?v=364');
+      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group.startsWith('retro67-') ? '.webp?v=367' : '.webp?v=364');
     }
     if (request.failed) {
       missingPhotos.add(key);

@@ -16,7 +16,7 @@ root = Path(__file__).resolve().parents[1]
 maps = json.loads(subprocess.check_output([
     'node','-e',"""global.window=global;require('./js/portraitCatalog');require('./js/portraitSummer');
 console.log(JSON.stringify({...PORTRAIT_ATLAS,...Object.fromEntries(Object.values(PORTRAIT_NPC).map(e=>[e.template,e.tile])),
- ...Object.fromEntries(Object.entries(PORTRAIT_SUMMER).map(([k,e])=>[k,e.tile]))}));"""
+ ...Object.fromEntries(Object.entries({...PORTRAIT_SUMMER,...window.PORTRAIT_RETRO}).map(([k,e])=>[k,e.tile]))}));"""
 ], cwd=root))
 groups=set(sys.argv[4:])
 if groups:

@@ -135,3 +135,18 @@ window.PORTRAIT_SUMMER = Object.freeze({
   "m_m363_west_men_12": {"region":"west","age":32,"top":"#d4c2a9","hairColor":"#35251e","skin":"#b17b58","hair":"","glasses":false,"tile":["summer63-west-men",3,2]},
   "f_m363_reference_01": {"region":null,"age":29,"top":"#cfa09d","hairColor":"#281b14","skin":"#be8b78","hair":"bun","glasses":true,"tile":["summer63-reference",0,0]}
 });
+
+
+// Original adult photo portraits in two themed collections.
+window.PORTRAIT_RETRO = Object.freeze({
+  "f_m367_ribbon_ivory": {"name":"象牙蕾丝 · 黑缎盘发","age":26,"top":"#e4d8c9","hairColor":"#2e2422","skin":"#bd8f76","hair":"bun","glasses":false,"tile":["retro67-ribbon",0,0]},
+  "f_m367_ribbon_ink": {"name":"墨色短袖 · 海军蓝发结","age":29,"top":"#292b31","hairColor":"#261e1d","skin":"#be8d73","hair":"bun","glasses":false,"tile":["retro67-ribbon",1,0]},
+  "f_m367_ribbon_jade": {"name":"翠绿绣边 · 半束发带","age":31,"top":"#316052","hairColor":"#332725","skin":"#b4826b","hair":"long","glasses":false,"tile":["retro67-ribbon",2,0]},
+  "f_m367_ribbon_wine": {"name":"酒红衬衫 · 绒带低盘发","age":34,"top":"#703944","hairColor":"#2d231e","skin":"#a97b64","hair":"bun","glasses":false,"tile":["retro67-ribbon",0,1]},
+  "f_m367_ribbon_rose": {"name":"豆沙针织 · 波浪短发","age":27,"top":"#b68178","hairColor":"#392b25","skin":"#c5927d","hair":"","glasses":false,"tile":["retro67-ribbon",1,1]},
+  "f_m367_copper_ivory": {"name":"铜红直发 · 金色发夹","age":25,"top":"#dcd2bd","hairColor":"#995137","skin":"#c69177","hair":"long","glasses":false,"tile":["retro67-copper",0,0]},
+  "f_m367_copper_pearl": {"name":"利落短发 · 珍珠发夹","age":29,"top":"#8798a1","hairColor":"#9a563a","skin":"#c58e75","hair":"","glasses":false,"tile":["retro67-copper",1,0]},
+  "f_m367_copper_auburn": {"name":"深栗马尾 · 金属发扣","age":33,"top":"#302e32","hairColor":"#623829","skin":"#af8067","hair":"long","glasses":false,"tile":["retro67-copper",2,0]},
+  "f_m367_copper_olive": {"name":"暖栗波浪 · 橄榄亚麻","age":36,"top":"#677050","hairColor":"#82503a","skin":"#b7896d","hair":"long","glasses":false,"tile":["retro67-copper",0,1]},
+  "f_m367_copper_mist": {"name":"红棕短卷 · 雾蓝上衣","age":28,"top":"#77888e","hairColor":"#9f6044","skin":"#c8967a","hair":"","glasses":false,"tile":["retro67-copper",1,1]}
+});

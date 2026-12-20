@@ -34,7 +34,7 @@ const {chromium}=require('playwright');
    const portraits=list.concat(teen);
    if(all) {
     if(Object.keys(PORTRAIT_SUMMER).length!==133)throw Error('Summer roster missing');
-    for(const [templateId,m] of Object.entries(PORTRAIT_SUMMER)){
+    for(const [templateId,m] of Object.entries({...PORTRAIT_SUMMER,...PORTRAIT_RETRO})){
      const nationality={jp:'日本',kr:'韩国',sea:'印尼',africa:'尼日利亚',west:'法国'}[m.region];
      const ethnicityTag={jp:'东亚',kr:'东亚',sea:'东南亚',africa:'黑人',west:'白人'}[m.region];
      const c={id:'audit_'+templateId,gender:templateId[0].toUpperCase(),age:m.age,isForeign:!!m.region,nationality,ethnicityTag,faith:m.hair==='scarf'?'穆斯林':'',
@@ -69,7 +69,7 @@ const {chromium}=require('playwright');
    await p.waitForFunction(()=>document.querySelector('#encounterPortrait img')?.src.startsWith('data:image/jpeg'));
    await p.screenshot({path:'/tmp/m364-host-mobile.png'});
    await p.goto(new URL('portraits-summer.html',base).href,{waitUntil:'domcontentloaded'});
-   for(const [filter,count] of [['all',133],['legacy',74],['npc',23]]){
+   for(const [filter,count] of [['all',133],['legacy',74],['npc',23],['retro',5],['copper',5]]){
     await p.locator('[data-filter="'+filter+'"]').click();
     assert.equal(await p.locator('#grid figure').count(),count);
     await p.waitForFunction(()=>document.querySelector('#grid .art')?.style.backgroundImage.includes('.webp'));
