@@ -133,7 +133,22 @@
         <circle cx="98" cy="191" r="4"/><circle cx="150" cy="221" r="4"/><circle cx="138" cy="274" r="4"/><circle cx="168" cy="347" r="4"/>
       </g></svg>`;
   }
-  function open(ui,{selected='head',onBack,backLabel='返回我的档案',notice='',focus=false,pending=null,historyFocus=false,onShop=null}={}){
+  function preview(id,row,esc){
+    const a=N()?.actor(),part=byId.get(row?.part);
+    if(!a||a.id!==id||!part||(row.adultOnly&&!adultAvailable(id)))return null;
+    const before=score(id),base=foundation(id),equipped=slots(id),prior=storedSlots(id)[part.id];
+    if(row.type!=='equipment')return {before,after:Math.min(MAX,before+row.points),part:part.label};
+    if(prior?.adultOnly&&!adultAvailable(id))return {before,after:before,part:part.label,paused:true};
+    const next={...equipped,[part.id]:row};
+    const statChanges=Object.entries(statNames).flatMap(([key,label])=>{
+      const base=(v)=>cleanStats(v?.statEffects).find(x=>x.key===key)?.points||0;
+      const delta=base(row)-base(prior);
+      return delta?[label+' '+signed(delta)]:[];
+    });
+    return {before,after:effective(base,next),part:part.label,current:prior?.name,same:prior?.id===row.id,statChanges,
+      art:row.wearArt?shape(a,next,esc):''};
+  }
+  function open(ui,{selected='head',onBack,backLabel='返回我的档案',notice='',focus=false,pending=null,historyFocus=false,partFocus=false,onShop=null}={}){
     const a=N().actor();if(!a||!N().playable(a))return;
     const part=byId.get(selected)||parts[0],s=score(a.id),b=benefits(a.id),rows=history(a.id).filter(r=>!r.adultOnly||adultAvailable(a.id)),esc=ui.escapeAttr;
     const equipped=slots(a.id),current=equipped[part.id],choices=items(a.id,part.id);
@@ -198,7 +213,7 @@
       if(result.ok)ui.renderAll?.();
       redraw(part.id,result.msg);
     };
-    root.querySelector('#m321GoShop')?.addEventListener('click',()=>onShop?onShop(part.id):window.N2Street?.openShop(ui,'clothing',{clothingPart:part.id,onProfileBack:()=>{if(N().actor()?.id===a.id)N().openOwnProfile(ui);},onBodyBack:()=>open(ui,{selected:part.id,onBack,backLabel})}));
+    root.querySelector('#m321GoShop')?.addEventListener('click',()=>onShop?onShop(part.id):window.N2Street?.openShop(ui,'clothing',{clothingPart:part.id,onProfileBack:()=>{if(N().actor()?.id===a.id)N().openOwnProfile(ui);},onBodyBack:picked=>open(ui,{selected:picked||part.id,partFocus:Boolean(picked),onBack,backLabel})}));
     root.querySelector('#m311Cancel')?.addEventListener('click',()=>redraw(part.id,''));
     root.querySelector('#m311Confirm')?.addEventListener('click',ev=>{
       if(!root.isConnected||N().actor()?.id!==a.id||ev.target.disabled)return;
@@ -219,8 +234,12 @@
       if(it.type==='equipment'&&current)return redraw(part.id,'',{id:it.id,old:current.id});
       apply(it);
     });
-    if(historyFocus)root.querySelector('#m313History')?.focus();
+    if(partFocus){
+      const heading=root.querySelector('#m310PartHeading');
+      heading?.scrollIntoView({block:'nearest'});
+      heading?.focus({preventScroll:true});
+    }else if(historyFocus)root.querySelector('#m313History')?.focus();
     else if(focus)(root.querySelector('#m311Confirm')||root.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
-  window.M3Body=Object.freeze({score,benefits,cost,history,use,open,parts,slots,recordService,statBonus,describeStats,MAX});
+  window.M3Body=Object.freeze({score,benefits,cost,history,use,open,parts,slots,recordService,statBonus,describeStats,preview,MAX});
 })();

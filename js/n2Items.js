@@ -298,7 +298,7 @@
     if(!a||!ui?.openModal)return;
     const item=getOwnedItems(a.id).find(x=>x.id===itemId&&available(x,a));
     if(!item){
-      openListModal(ui,{feedback:'未找到该道具或当前未持有。'});
+      openListModal(ui,{...opts,feedback:'未找到该道具或当前未持有。'});
       return;
     }
     const esc=v=>escText(ui,v);
@@ -326,9 +326,9 @@
     </section>`);
     document.getElementById('n2ItemUseBtn')?.addEventListener('click',()=>{
       const res=useItem(ui,item.id,a.id);
-      if(!res?.ok)openDetailModal(ui,item.id,{feedback:res?.msg||'目标场景暂未开放。'});
+      if(!res?.ok)openDetailModal(ui,item.id,{...opts,feedback:res?.msg||'目标场景暂未开放。'});
     });
-    document.getElementById('n2ItemBackBtn')?.addEventListener('click',()=>openListModal(ui));
+    document.getElementById('n2ItemBackBtn')?.addEventListener('click',()=>openListModal(ui,{...opts,feedback:''}));
     document.getElementById('n2ItemCloseBtn')?.addEventListener('click',()=>ui.closeModal?.());
   }
 
@@ -362,12 +362,14 @@
           <p class="item-desc">到商业街的服装店挑选装备或护理道具。</p>
         </div>`}
       <div class="county-choices n2-item-actions">
+        ${opts.onBack?`<button type="button" class="btn-subtle" id="n2ItemsOriginBtn">${esc(opts.backLabel||'返回')}</button>`:''}
         <button type="button" class="btn-subtle" id="n2ItemsCloseBtn">关闭</button>
       </div>
     </section>`);
     document.querySelectorAll('[data-n2-item-id]').forEach(btn=>{
-      btn.addEventListener('click',()=>openDetailModal(ui,btn.dataset.n2ItemId));
+      btn.addEventListener('click',()=>openDetailModal(ui,btn.dataset.n2ItemId,{...opts,feedback:''}));
     });
+    if(opts.onBack)document.getElementById('n2ItemsOriginBtn')?.addEventListener('click',opts.onBack);
     document.getElementById('n2ItemsCloseBtn')?.addEventListener('click',()=>ui.closeModal?.());
   }
 
