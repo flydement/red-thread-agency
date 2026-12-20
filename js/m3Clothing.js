@@ -87,7 +87,20 @@
   const pump=(color,label)=>`<path d="M43 24v-9h10v4h13v5H51" fill="#57544e"/><rect x="38" y="24" width="20" height="9" rx="2" fill="#8e8173"/><path d="M39 33h18q12 0 12 12v32q0 6-6 6H33q-6 0-6-6V45q0-12 12-12z" fill="${color}"/><rect x="32" y="49" width="32" height="17" rx="3" fill="${label}"/><path d="M38 55h20m-18 5h16" opacity=".35"/>`;
   const jar=(color,cap,detail='')=>`<path d="M25 41h46v32q0 8-8 9H33q-8-1-8-9z" fill="${color}"/><rect x="22" y="35" width="52" height="12" rx="4" fill="${cap}"/><path d="M31 72q17 5 34 0" fill="none" stroke="#fff1d6" opacity=".65"/>${detail}`;
   const flask=(color,cap)=>`<path d="M41 34h14q13 3 13 15v28q0 6-6 6H34q-6 0-6-6V49q0-12 13-15z" fill="${color}"/><rect x="39" y="19" width="18" height="16" rx="2" fill="${cap}"/><path d="M34 53q14 4 28 0v17q-14 4-28 0z" fill="#e9dbc4"/>`;
+  // Folded pairs for the shop and inventory; the full-length layer stays on the mannequin.
+  const foldedStockings=(main,band,seam)=>`<g>
+    <path d="M37 24h27l-5 21 13 12q6 6-1 10-5 3-11 0L45 57q-4-3-3-8z" fill="${main}" fill-opacity=".72"/>
+    <path d="M36 24h29l-2 7H37z" fill="${band}"/>
+    <path d="M26 35h27l-5 23 15 10q6 5 1 10-4 4-12 1L34 68q-4-3-4-8z" fill="${main}"/>
+    <path d="M25 35h29l-2 8H26z" fill="${band}"/><path d="m31 45 3 16q1 4 6 6l15 9m-25-37h18" fill="none" stroke="${seam}"/>
+  </g>`;
+  const thumbBySku={
+    rta_silk_stockings:'silk-stockings',
+    m321_legs_style:'moon-stockings'
+  };
   const illustrations={
+    'silk-stockings':foldedStockings('#6d607a','#4e4259','#bba6c7'),
+    'moon-stockings':foldedStockings('#69445e','#483246','#b99abb'),
     'choker':'<ellipse cx="48" cy="43" rx="34" ry="15" fill="#a65b63"/><ellipse cx="48" cy="40" rx="29" ry="9" fill="#f0e7d5"/><rect x="44" y="27" width="8" height="7" rx="2" fill="#ccac68"/><path d="M48 68c-15-9-7-17 0-10 7-7 15 1 0 10z" fill="#c8a053"/>',
     'wrist-ribbons':'<g fill="#9c4b5a"><ellipse cx="48" cy="37" rx="33" ry="10"/><ellipse cx="48" cy="60" rx="33" ry="10"/></g><path d="M21 36q15-6 22 1-10 7-22-1zm32 1q9-7 22-1-12 8-22 1zM21 59q15-6 22 1-10 7-22-1zm32 1q9-7 22-1-12 8-22 1z" fill="#643640"/><rect x="43" y="31" width="10" height="12" rx="2" fill="#d5b177"/><rect x="43" y="54" width="10" height="12" rx="2" fill="#d5b177"/>',
     'pearl-jewelry':'<path d="M24 18q-12 38 24 41 36-3 24-41m-51 23q5 29 27 27 22 2 27-27M23 51q9 28 25 28 16 0 25-28" fill="none" stroke="#a18454"/><path d="M21 29q-3 22 27 29 30-7 27-29M22 47q8 22 26 21 18 1 26-21M27 60q9 19 21 19t21-19" stroke="#f9e8bf" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 5" fill="none"/>',
@@ -151,7 +164,7 @@
     'm322_'+artKey,name,part,price,points,null,'','一次性情趣护理用品，使用后增加基础身体值。',{},'adult','consumable',artKey
   ]);
   const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables].map((
-    [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',artKey='']
+    [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',artKey=thumbBySku[id]||'']
   )=>Object.freeze({
     id,name,part,price,points,desc,image:artKey?productIcon(artKey):svg(box,art),artKey,
     wearArt:type==='equipment'&&art?svg('0 0 300 390',art):'',type,kind,adultOnly:kind==='adult',
