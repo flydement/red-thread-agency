@@ -169,7 +169,7 @@
       const eCheck=n2().canSpendEnergy?n2().canSpendEnergy(actor.id,specs[action].label):{ok:true};
       if(!eCheck.ok)return bad(eCheck.msg);
       const fullLabel=subKey?`${specs[action].label}·${s.label}`:specs[action].label;
-      const eSpent=n2().spendEnergy?n2().spendEnergy(actor.id,5,specs[action].label):null;
+      const eSpent=n2().spendEnergy?n2().spendEnergy(actor.id,5,specs[action].label,{intimacyPartners:row.state!=='pressured'&&window.M3Experience?.allowed(e,actor,partner)?[partner]:[]}):null;
       window.PrivateHistory?.recordMany?.(e,[actor,partner],{count:false});
       const prevAff=row.affection,prevRisk=row.exposureRisk;
       row.affection=clamp100(prevAff+s.aff,prevAff);

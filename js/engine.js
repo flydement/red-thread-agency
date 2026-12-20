@@ -5547,6 +5547,10 @@
       return [
         '爱上外国人',
         '偏好与黑人交流',
+        '偏爱大黑屌',
+        '偏爱现任伴侣的私密时光',
+        '喜欢两人独处',
+        '偏好多人成伴',
         '喜欢有钱人',
         '喜欢多人匿名交流',
         '喜欢韩国人',
@@ -5568,6 +5572,10 @@
     getUnspokenSecretEffectCatalog() {
       return [
         { id: 'foreign', label: '外籍全面加成', desc: '对外籍对象交流+4、心动+12、第三者/秘密关系概率+18%', re: /外国人|外籍|跨国|洋人|老外/ },
+        { id: 'black_intimacy', label: '私密亲密偏好', desc: '与符合偏好的黑人成年角色自愿亲密，精力消耗减半；作为其有效第三者期间，额外风骚 +5，不叠加。不会改变同意或交流概率。', re: /^偏爱大黑屌$/ },
+        { id: 'partner_intimacy', label: '现任伴侣减耗', desc: '与现任成年伴侣单独自愿亲密时，精力消耗减半。', re: /^偏爱现任伴侣的私密时光$/ },
+        { id: 'quiet_intimacy', label: '两人独处减耗', desc: '与一位成年同伴自愿亲密时，精力消耗减少 25%。', re: /^喜欢两人独处$/ },
+        { id: 'group_intimacy', label: '多人成伴减耗', desc: '与至少两位成年同伴自愿亲密时，精力消耗减少 25%。', re: /^偏好多人成伴$/ },
         { id: 'black', label: '偏好黑人', desc: '对黑人对象交流+4、心动+10、秘密关系概率+14%', re: /黑人|非裔|非洲/ },
         { id: 'korea', label: '偏好韩国人', desc: '对韩国对象交流+4、心动+10、秘密关系概率+14%', re: /韩国|韩籍|欧巴|首尔/ },
         { id: 'western', label: '偏好欧美', desc: '对欧美/白人对象交流+4、心动+10、秘密关系概率+14%', re: /欧美|白人|欧洲|美国|英国|法国/ },
@@ -5654,6 +5662,11 @@
         switch (entry.effect) {
           case 'foreign':
             if (target.isForeign === true) add(entry, 12, 4, 0.18);
+            break;
+          case 'partner_intimacy':
+          case 'quiet_intimacy':
+          case 'group_intimacy':
+          case 'black_intimacy': // Applies to expense and derived stats, never acceptance or chat odds.
             break;
           case 'black':
             if (target.ethnicityTag === '黑人') add(entry, 10, 4, 0.14);

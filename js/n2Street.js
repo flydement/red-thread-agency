@@ -1043,8 +1043,8 @@
           const bAmt=Number(bSel?.value)||0;
           const bTier=HOTEL_BARGAIN_TIERS.find(t=>t.amount===bAmt)||HOTEL_BARGAIN_TIERS[0];
           if(ePreview){
-            const base=model.energyCost(actor.id,preview.energyCost,{bodyActivity:'intimacy'});
-            const higher=model.energyCost(actor.id,preview.energyCost+bTier.extraEnergy,{bodyActivity:'intimacy'});
+            const base=model.energyCost(actor.id,preview.energyCost,{bodyActivity:'intimacy',intimacyPartners:guests});
+            const higher=model.energyCost(actor.id,preview.energyCost+bTier.extraEnergy,{bodyActivity:'intimacy',intimacyPartners:guests});
             ePreview.textContent=String(base.cost)+(bTier.extraEnergy?'（若讲价成功共 '+higher.cost+'）':'');
           }
           if(bPreview){
@@ -1084,7 +1084,7 @@
           const succubusOn=Boolean(model.hasSuccubusTraining?.(actor.id));
           const totalEnergyCost=outcome.energyCost+bargain.extraEnergy;
           const totalReward=succubusOn?outcome.totalReward*2:outcome.totalReward;
-          const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房',{bodyActivity:'intimacy'}):null;
+          const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房',{bodyActivity:'intimacy',intimacyPartners:guests}):null;
           let feeNote='';
           if(totalReward>0){
             const credited=model.credit(totalReward,actor.id);

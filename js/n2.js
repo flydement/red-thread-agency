@@ -63,13 +63,40 @@
     if(!p.items||typeof p.items!=='object'||Array.isArray(p.items))p.items={};
     return p;
   };
+  const adultSecretOwner=p=>Boolean(p&&Number.isFinite(p.age)&&p.age>=18&&playable(p));
+  const matchesSecretPeer=p=>adultSecretOwner(p)&&p.ethnicityTag==='黑人';
+  const secretIntimacyRules=p=>adultSecretOwner(p)&&window.CountyChronicle?.data(E().state)?.adults===true?
+    (E().getUnspokenSecretEntries?.(p)||[]).map(r=>r.effect):[];
+  function privateDiscount(id,participants){
+    const peers=[...new Map(participants.filter(p=>p?.id!==id&&adultSecretOwner(p)).map(p=>[p.id,p])).values()];
+    if(!peers.length)return 0;
+    const rules=secretIntimacyRules(lookup(id));
+    if(rules.includes('black_intimacy')&&peers.some(matchesSecretPeer))return .5;
+    if(peers.length===1&&rules.includes('partner_intimacy')){
+      const e=E(),isPair=row=>row?.male?.id&&row?.female?.id&&[row.male.id,row.female.id].includes(id)&&[row.male.id,row.female.id].includes(peers[0].id);
+      if((e.state.marriages||[]).some(m=>isPair(m)&&!e.isMarriageArchived(m))||(e.state.dating||[]).some(isPair))return .5;
+    }
+    if((peers.length===1&&rules.includes('quiet_intimacy'))||(peers.length>=2&&rules.includes('group_intimacy')))return .25;
+    return 0;
+  }
+  function privateFlirtBonus(id,key){
+    if(key!=='flirt'||!id)return 0;
+    const e=E();
+    const active=(e.state.marriages||[]).some(m=>m&&!e.isMarriageArchived(m)&&
+      (m.outsideRelations||[]).some(r=>r?.person?.id===id&&!r.promoted&&
+        ['hidden','open','discovered','pressured'].includes(r.state)&&
+        m[r.lead==='female'?'female':'male']?.id!==id&&matchesSecretPeer(m[r.lead==='female'?'female':'male'])));
+    return active&&secretIntimacyRules(lookup(id)).includes('black_intimacy')?5:0;
+  }
   function effectiveStat(id,key){
     const base=Number(profile(id)[key])||0;
-    return base+(window.M3Body?.statBonus(id,key)||0);
+    return base+(window.M3Body?.statBonus(id,key)||0)+privateFlirtBonus(id,key);
   }
   function statDisplay(id,key){
-    const base=Number(profile(id)[key])||0,bonus=window.M3Body?.statBonus(id,key)||0;
-    return bonus?(base+bonus)+'（基础 '+base+' + 装备 '+bonus+'）':String(base);
+    const base=Number(profile(id)[key])||0,gear=window.M3Body?.statBonus(id,key)||0;
+    const secret=actor()?.id===id?privateFlirtBonus(id,key):0;
+    const parts=[gear?'装备 '+gear:'',secret?'私密加成 '+secret:''].filter(Boolean);
+    return parts.length?(base+gear+secret)+'（基础 '+base+' + '+parts.join(' + ')+'）':String(base);
   }
   const protectedAt=(id,state=E().state)=>Boolean(id&&state?.n2?.profiles?.['p:'+id]&&
     (state.n2.profiles['p:'+id].sterile===true||state.n2.profiles['p:'+id].contraceptionUntil>state.day));
@@ -128,17 +155,19 @@
   function energyCost(id,cost,opts={}){
     const raw=Math.max(0,Math.round(Number(cost)||0));
     const halved=!opts.skipSuccubusHalve&&hasSuccubusTraining(id)&&raw>0;
-    const standard=halved?Math.max(1,Math.ceil(raw*0.5)):raw;
+    const partners=Array.isArray(opts.intimacyPartners)?opts.intimacyPartners:[];
+    const secretDiscount=raw>0&&partners.length?privateDiscount(id,partners):0;
+    const standard=Math.ceil(raw*(1-Math.max(halved ? .5 : 0,secretDiscount)));
     const final=window.M3Body?.cost(id,standard,opts.bodyActivity)??standard;
-    return {cost:final,halved,bodySaved:standard-final};
+    return {cost:final,halved,secretDiscount,bodySaved:standard-final};
   }
   const spendEnergy=(id,cost=5,label='此互动',opts={})=>{
     const cur=getEnergy(id),calc=energyCost(id,cost,opts);
     const next=Math.max(0,Math.min(100,cur-calc.cost));
     setEnergy(id,next);
-    const spent=cur-next,exhausted=next===0,{halved,bodySaved}=calc;
-    return {ok:true,before:cur,after:next,spent,halved,bodySaved,exhausted,
-      note:`精力 -${spent}${halved?'（魅魔培训减半）':''}${bodySaved?'（身体值减耗 '+bodySaved+'）':''}（${next}/100）${exhausted?' · 已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）':''}`};
+    const spent=cur-next,exhausted=next===0,{halved,secretDiscount,bodySaved}=calc;
+    return {ok:true,before:cur,after:next,spent,halved,secretDiscount,bodySaved,exhausted,
+      note:`精力 -${spent}${secretDiscount>0&&secretDiscount>=(halved ? .5 : 0)?(secretDiscount===.5?'（私密偏好减半）':'（私密偏好减耗 25%）'):halved?'（魅魔培训减半）':''}${bodySaved?'（身体值减耗 '+bodySaved+'）':''}（${next}/100）${exhausted?' · 已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）':''}`};
   };
   const restoreEnergy=(id,amount)=>{
     const cur=getEnergy(id);
@@ -362,6 +391,10 @@
   const UNSPOKEN_SECRET_PRESETS=[
     '爱上外国人',
     '偏好与黑人交流',
+    '偏爱大黑屌',
+    '偏爱现任伴侣的私密时光',
+    '喜欢两人独处',
+    '偏好多人成伴',
     '喜欢有钱人',
     '喜欢多人匿名交流',
     '喜欢韩国人',
@@ -396,7 +429,7 @@
     const renderAgain=(feedback='')=>openUnspokenSecrets(ui,{...opts,feedback});
     ui.openModal(`<div class="n2-sheet-head"><h2 class="section-heading">🔒 不能说的秘密 · ${esc(a.name)}</h2>
         <span class="n2-secret-lock">仅本人与红娘可见</span></div>
-      <p class="item-desc">每条秘密都会绑定真实效果并全局同步（红娘模式可查看，个人模式仅自己可见）。自定义输入会自动按关键词匹配效果，也可手动指定生效方向，读档后永久保留。</p>
+      <p class="item-desc">每条秘密都会绑定真实效果并全局同步（红娘模式可查看，个人模式仅自己可见）。自定义输入会自动按关键词匹配效果，也可手动指定生效方向，读档后永久保留。亲密减耗类规则只取最高一项，不能叠加。</p>
       <div class="n2-secret-box">
         <div class="n2-secret-box-head"><strong>已收藏的私有属性（${entries.length}）</strong><small>效果已直接显示 · 点击 × 移除</small></div>
         ${entries.length?`<div class="n2-secret-chips">${entries.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}"><span class="n2-secret-chip-main"><strong>${esc(entry.text)}</strong><em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span><small class="n2-secret-eff-desc">${esc(entry.desc)}</small></span>`).join('')}</div>`:
