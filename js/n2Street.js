@@ -1313,39 +1313,54 @@
       });
   }
   const artJobs=[
-    {id:'fashion-model',label:'充当模特',reward:500,energy:8,description:'为艺术馆的服装展示摆姿势。'},
-    {id:'figure-model',label:'充当裸模',reward:2000,energy:15,description:'为成年人的闭门人体写生课担任模特。不上镜，不保存肖像。'}
+    {id:'fashion-model',label:'充当模特',reward:500,energy:25,description:'为艺术馆的服装展示摆姿势。'},
+    {id:'figure-model',label:'充当裸模',reward:2000,energy:80,description:'为成年人的闭门人体写生课担任模特。不上镜，不保存肖像。'}
   ];
   const artEnergyOptions={skipSuccubusHalve:true};
   const figureCount=p=>Number.isSafeInteger(p?.artFigureModelCount)&&p.artFigureModelCount>=0?p.artFigureModelCount:0;
   function gallery(ui,notice){
     const model=api(),actor=model?.actor(),state=window.GameEngine.state;
     if(!adult(actor)){ui.toast?.('艺术馆兼职仅限成年角色。','warn');return;}
-    const cost=job=>model.energyCost(actor.id,job.energy,artEnergyOptions).cost;
+    const isModel=()=>model.actor()?.job==='裸模';
+    const baseEnergy=job=>Math.ceil(job.energy/(isModel()?2:1));
+    const cost=job=>model.energyCost(actor.id,baseEnergy(job),artEnergyOptions).cost;
+    const reward=job=>job.reward*(isModel()?2:1);
+    const art=window.M3ArtGallery;
+    const commissionCards=art.services.map(service=>'<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+
+      safe(ui,service.label)+' · '+cash(service.price)+'</strong><p class="item-desc">'+safe(ui,service.description)+'</p></div>'+
+      actions(button('buy-'+service.id,'生成预览')+(art.latest(profile(actor),service)?button('view-'+service.id,'查看已购'):''))+'</article>').join('');
     const why=job=>!adult(model.actor())||!sameActor(actor)||window.GameEngine.state!==state?'当前人物或存档已切换，未结算。':
       nearDeathReason(actor)||
       (model.getEnergy(actor.id)<=0||model.getEnergy(actor.id)<cost(job)?'精力不足，本场需要 '+cost(job)+' 点。':
-        model.balance(actor.id,'personal')+job.reward>1e9?'个人钱包空间不足，无法领取这笔报酬。':'');
+        model.balance(actor.id,'personal')+reward(job)>1e9?'个人钱包空间不足，无法领取这笔报酬。':'');
     const jobCard=job=>{
       const reason=why(job);
       const infos=job.id==='figure-model'?'完成后，「艺术献身」的裸体模特次数 +1。':'不计入「艺术献身」。';
-      return '<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+safe(ui,job.label)+' · +'+cash(job.reward)+'</strong>'+
+      return '<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+safe(ui,job.label)+' · +'+cash(reward(job))+'</strong>'+
         '<p class="item-desc">'+safe(ui,job.description)+' 消耗 '+cost(job)+' 点精力。'+infos+'</p>'+
         (reason?'<p class="item-desc">'+safe(ui,reason)+'</p>':'')+'</div>'+
         '<button type="button" class="btn-subtle" data-n2-street="'+job.id+'" '+(reason?'disabled':'')+'>选择</button></article>';
     };
     openPanel(ui,'临江艺术馆',actor,
       '<p class="item-desc">报酬结入本人钱包。仅在本人确认并完成后结算。</p>'+
-      catalogSection('gallery-work','模特兼职',artJobs.map(jobCard).join(''))+
+      catalogSection('gallery-work','模特兼职',
+        '<p class="item-desc">裸模职业：兼职报酬 ×2、基础精力减半（向上取整）。'+(isModel()?' 当前已生效。':' 可到劳务市场换职。')+'</p>'+artJobs.map(jobCard).join(''))+
+      catalogSection('gallery-commissions','付费委托',
+        '<p class="item-desc">先预览，满意再付费。每种作品保留最近一幅，可随时回来看或下载 PNG。</p>'+commissionCards)+
       '<p class="county-plan">艺术献身 · 裸体模特 <strong id="m380FigureCount">'+figureCount(profile(actor)).toLocaleString('zh-CN')+'</strong> 次</p>',
-      root=>artJobs.forEach(job=>listen(root,job.id,event=>{
+      root=>{
+        for(const service of art.services){
+          listen(root,'buy-'+service.id,e=>galleryCommission(ui,actor,service,e.currentTarget));
+          listen(root,'view-'+service.id,e=>galleryCommission(ui,actor,service,e.currentTarget,true));
+        }
+        artJobs.forEach(job=>listen(root,job.id,event=>{
         const origin=event.currentTarget;
         if(!root.isConnected||why(job)||root.querySelector('#m380ArtConfirm'))return;
         const position=purchasePosition(origin),dialog=document.createElement('dialog');
         dialog.id='m380ArtConfirm';dialog.className='m344-purchase-dialog';
         dialog.setAttribute('aria-labelledby','m380ArtTitle');
         dialog.innerHTML='<h2 class="section-heading" id="m380ArtTitle">'+safe(ui,job.label)+'</h2>'+
-          '<p class="item-desc">'+safe(ui,job.description)+' 本场报酬 '+cash(job.reward)+'，完成扣 '+cost(job)+' 点精力。</p>'+
+          '<p class="item-desc">'+safe(ui,job.description)+' 本场报酬 '+cash(reward(job))+'，完成扣 '+cost(job)+' 点精力。</p>'+
           '<p id="m380ArtStatus" class="item-desc" role="status"></p>'+
           actions(button('art-cancel','取消')+button('art-confirm','确认并完成',true));
         root.append(dialog);
@@ -1359,24 +1374,76 @@
         listen(dialog,'art-confirm',()=>{
           if(settled||!root.isConnected||!dialog.open)return;
           const reason=why(job);
-          if(reason||!model.credit(job.reward,actor.id,{source:'personal'})){
+          if(reason||!model.credit(reward(job),actor.id,{source:'personal'})){
             dialog.querySelector('#m380ArtStatus').textContent=reason||'报酬无法入账，未扣精力。';
             return;
           }
           settled=true;
-          const energy=model.spendEnergy(actor.id,job.energy,'艺术馆兼职',artEnergyOptions);
+          const energy=model.spendEnergy(actor.id,baseEnergy(job),'艺术馆兼职',artEnergyOptions);
           if(job.id==='figure-model'){
             const p=profile(actor);
             p.artFigureModelCount=Math.min(Number.MAX_SAFE_INTEGER,figureCount(p)+1);
           }
           model.save();dismiss();
           ui.renderAll?.();
-          gallery(ui,{ok:true,msg:'已完成'+job.label+'，个人钱包 +'+cash(job.reward)+'。 '+energy.note,inlineReceipt:true});
+          gallery(ui,{ok:true,msg:'已完成'+job.label+'，个人钱包 +'+cash(reward(job))+'。 '+energy.note,inlineReceipt:true});
           restorePurchase(document.getElementById('n2StreetPanel'),btnSelector(job.id),position);
         });
         dialog.showModal();
         dialog.querySelector(btnSelector('art-cancel'))?.focus({preventScroll:true});
-      })),{notice,backTo:()=>open(ui,'gallery'),walletSource:'personal'});
+        }));
+      },{notice,backTo:()=>open(ui,'gallery'),walletSource:'personal'});
+  }
+  function galleryCommission(ui,actor,service,origin,owned=false){
+    const root=origin?.closest('#n2StreetPanel'),model=api(),art=window.M3ArtGallery,state=window.GameEngine.state;
+    if(!root?.isConnected||!sameActor(actor)||!adult(model.actor())||root.querySelector('dialog'))return;
+    const p=profile(actor),recipe=owned?art.latest(p,service):art.recipe(actor,service);
+    if(!recipe)return;
+    const position=purchasePosition(origin),dialog=document.createElement('dialog');
+    dialog.id='m381Commission';dialog.className='m344-purchase-dialog';
+    dialog.setAttribute('aria-labelledby','m381CommissionTitle');
+    dialog.innerHTML='<h2 class="section-heading" id="m381CommissionTitle">'+safe(ui,service.label)+'</h2>'+
+      '<p class="item-desc">'+(owned?'已购作品 · 重新查看不扣款':'预览免费 · 确认后从个人钱包支付 '+cash(service.price))+'</p>'+
+      '<div class="m381-art-preview"></div><p class="item-desc" id="m381CommissionStatus" role="status">正在绘制…</p>'+
+      actions(button('art-view-close','返回艺术馆')+(owned?'':button('art-buy-confirm','确认付款',true))+
+        '<button type="button" class="btn-jade" data-n2-street="art-download" hidden>下载 PNG</button>');
+    root.append(dialog);
+    const confirm=dialog.querySelector(btnSelector('art-buy-confirm')),download=dialog.querySelector(btnSelector('art-download'));
+    const status=dialog.querySelector('#m381CommissionStatus');
+    let work=null,paid=owned,changed=false;
+    const active=()=>root.isConnected&&dialog.open&&window.GameEngine.state===state&&sameActor(actor)&&adult(model.actor());
+    if(confirm)confirm.disabled=true;
+    const close=()=>{
+      dialog.close();dialog.remove();
+      if(changed&&sameActor(actor)&&window.GameEngine.state===state)gallery(ui,{ok:true,msg:'已完成 '+service.label+' 委托，个人钱包支付 '+cash(service.price)+'。',inlineReceipt:true});
+      restorePurchase(document.getElementById('n2StreetPanel'),btnSelector(origin.dataset.n2Street),position);
+    };
+    listen(dialog,'art-view-close',close);
+    dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+    dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}});
+    listen(dialog,'art-buy-confirm',()=>{
+      if(!active()||!work||paid)return;
+      if(!model.pay(service.price,actor.id,{source:'personal'})){status.textContent='个人钱包余额不足，未扣款。';return;}
+      paid=true;changed=true;confirm.hidden=true;
+      p.artCommissions={...p.artCommissions,[service.id]:recipe};
+      model.save();
+      root.querySelector('#n2StreetBalance').textContent=cash(model.balance(actor.id,'personal'));
+      status.textContent='已付款。作品已留在艺术馆，可下载，也可直接返回。';
+      download.hidden=false;
+    });
+    listen(dialog,'art-download',()=>{if(active()&&paid&&work)art.download(work);});
+    dialog.showModal();
+    dialog.querySelector(btnSelector('art-view-close'))?.focus({preventScroll:true});
+    art.render(recipe).then(asset=>{
+      if(!active())return;
+      work=asset;asset.canvas.setAttribute('role','img');asset.canvas.setAttribute('aria-label',service.label+' · '+actor.name);
+      dialog.querySelector('.m381-art-preview').replaceChildren(asset.canvas);
+      status.textContent=owned?'已购作品，可再次下载。':'预览已完成，未扣款。';
+      if(confirm)confirm.disabled=false;
+      download.hidden=!paid;
+    }).catch(()=>{
+      if(active())status.textContent=owned?'暂时无法重新生成，请返回后重试。':'暂时无法生成作品，请返回后重试。未扣款。';
+    });
   }
   function openShop(ui,shopId,options){if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
