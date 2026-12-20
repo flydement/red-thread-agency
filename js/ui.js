@@ -6891,6 +6891,7 @@
       const eng=window.GameEngine;
       if(eng.isSandbox()){
         this.openModal(`<h2 class="section-heading">当前在测试沙盒</h2>
+          <p><a class="btn-subtle" href="${window.M3SaveRecovery.recoveryLink()}" target="_blank" rel="noopener">查找本机存档</a></p>
           <p class="item-desc">要管理正式存档，请先返回正式进度。测试档会保留。</p>
           <button type="button" class="btn-primary" id="formalSaveExitPractice">返回正式档并管理存档</button>`);
         document.getElementById('formalSaveExitPractice').addEventListener('click',()=>{
@@ -6900,6 +6901,7 @@
       }
       this.openModal(`<h2 class="section-heading">正式存档</h2>
         <p class="item-desc">M3 的游戏进度与 N2、正式上线版以及测试沙盒独立。</p>
+        <a class="btn-subtle" href="${window.M3SaveRecovery.recoveryLink()}" target="_blank" rel="noopener">查找本机存档</a>
         ${eng.copyN2FormalSave()?'<button type="button" class="btn-subtle" id="m3CopyN2">复制此浏览器的 N2 正式存档</button>':''}
         ${this.renderSaveControls()}
         ${eng.previousFormalCheckpoint()?'<button type="button" class="btn-subtle" id="restorePreviousFormalCheckpoint">恢复之前保存的正式档快照</button>':''}
@@ -6960,7 +6962,7 @@
         this.switchWorldView('scene', 'shop');
         this.closeModal();
         this.renderAll();
-        this.toast('已清空存档重新开局', 'jade');
+        this.toast('已切换到新开局；若页面提示没有保存，请先导出本页进度。', 'jade');
       });
     },
 

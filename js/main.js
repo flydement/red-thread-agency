@@ -9,7 +9,11 @@ const releaseId=document.currentScript?.src?new URL(document.currentScript.src).
 window.addEventListener('DOMContentLoaded', () => {
   const versionBadge=document.getElementById('gameVersion');
   if(versionBadge&&/^\d+(?:\.\d+)*$/.test(releaseId||''))versionBadge.textContent='v'+releaseId;
-  const boot = window.GameEngine.loadOrNew();
+  const recovery=window.M3SaveRecovery, engine=window.GameEngine;
+  if(recovery&&!recovery.beforeBoot(engine))return;
+  recovery?.attachWarnings(engine);
+  const boot = engine.loadOrNew();
+  if(boot.error){recovery?.show(boot.error);return;}
 
   const canvas = document.getElementById('pixelCanvas');
   const world = new window.PixelWorld(canvas, {

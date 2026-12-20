@@ -80,6 +80,7 @@
       this.uid = 100;
       this.saveSlot = 'normal';
       this.formalBackup = null;
+      this.saveBaseline = new Map();
       try {
         if (sessionStorage.getItem(PRACTICE_SESSION_KEY) === 'practice' && localStorage.getItem(PRACTICE_SAVE_KEY)) this.saveSlot = 'practice';
       } catch {}
@@ -141,6 +142,7 @@
       const snapshot=this.exportSaveJSON();
       try {
         const stored=localStorage.getItem(PRACTICE_SAVE_KEY);
+        this.saveBaseline.set(PRACTICE_SAVE_KEY,stored);
         if(kind==='resume'&&!stored)return {ok:false,msg:'还没有沙盒存档。'};
         this.formalBackup=snapshot;
         this.selectSaveSlot('practice');
@@ -152,7 +154,7 @@
         }else if(!this.loadOrNew({raw:kind==='copy'?snapshot:stored,allowNew:false}).loaded) {
           throw Error('practice restore');
         }
-        localStorage.setItem(PRACTICE_SAVE_KEY,this.exportSaveJSON());
+        this.writeLiveSave(this.exportSaveJSON());
         return {ok:true,msg:'已进入独立沙盒。'};
       } catch {
         this.state=prev;this.uid=uid;this.selectSaveSlot('normal');
@@ -163,14 +165,16 @@
     exitSandbox() {
       if(!this.isSandbox()) return {ok:false,msg:'当前已在正式档。'};
       try {
-        this.saveGame();
+        if(!this.saveGame())return {ok:false,msg:'测试档未能写入。请先导出本页进度，再返回正式档。'};
         const normal=localStorage.getItem(SAVE_KEY);
-        const loaded=[normal,this.formalBackup].filter(Boolean).some(raw=>this.loadOrNew({raw,allowNew:false}).loaded);
-        if(!loaded)return {ok:false,msg:'暂时无法读取正式档，仍保留在沙盒。'};
+        const source=normal!==null?normal:this.formalBackup;
         this.selectSaveSlot('normal');
+        const loaded=Boolean(source)&&this.loadOrNew({raw:source,allowNew:false}).loaded;
+        if(!loaded){this.selectSaveSlot('practice');return {ok:false,msg:'暂时无法读取正式档，仍保留在沙盒。'};}
+        this.saveBaseline.set(SAVE_KEY,normal);
         this.formalBackup=null;
         return {ok:true,msg:'已返回正式进度。'};
-      } catch {return {ok:false,msg:'读取正式档失败，沙盒未关闭。'};}
+      } catch {this.selectSaveSlot('practice');return {ok:false,msg:'读取正式档失败，沙盒未关闭。'};}
     }
 
     sandboxCheckpoint(restore=false) {
@@ -320,8 +324,12 @@
     }
 
     loadOrNew({ raw: incoming, allowNew = true } = {}) {
+      const previousState=this.state, previousUid=this.uid;
+      const live=incoming===undefined, key=this.currentSaveKey();
+      let readOK=false, raw;
       try {
-        const raw = incoming === undefined ? localStorage.getItem(this.currentSaveKey()) : incoming;
+        raw=live?localStorage.getItem(key):incoming;
+        readOK=true;
         if (raw) {
           const parsed = JSON.parse(raw);
           const cfg = window.GAME_CONFIG;
@@ -549,22 +557,43 @@
             this.backfillWeeklyDates();
             if(this.isSandbox()&&parsed.saveMode==='practice')window.TodayPressure?.hydrate(this);
             else delete parsed.sandboxPressureMode;
+            if(live)this.saveBaseline.set(key,raw);
             return { loaded: true, state: this.state };
           }
         }
       } catch (err) {
-        if (allowNew) console.warn('存档读取回退为新开局:', err);
+        if(allowNew)console.warn('存档无法读取，原档未写入:', err);
       }
-      return { loaded: false, state: allowNew ? this.newGame() : this.state };
+      this.state=previousState;
+      this.uid=previousUid;
+      // Only a successful read of an absent key can trigger an automatic new game.
+      if (allowNew&&live&&readOK&&raw===null) {
+        this.saveBaseline.set(key,null);
+        return {loaded:false,state:this.newGame()};
+      }
+      return {loaded:false,state:this.state,error:readOK?'unreadable':'storage'};
+    }
+
+    writeLiveSave(value) {
+      const key=this.currentSaveKey(), stored=localStorage.getItem(key);
+      const expected=this.saveBaseline.has(key)?this.saveBaseline.get(key):null;
+      if(stored!==expected){
+        const error=new Error('存档已在其他页面更新，本页未覆盖。请先导出本页进度，再打开最新存档。');
+        error.saveConflict=true;throw error;
+      }
+      localStorage.setItem(key,value);
+      this.saveBaseline.set(key,value);
+      window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:true}}));
     }
 
     saveGame() {
       try {
-        if (this.state) {
-          localStorage.setItem(this.currentSaveKey(), JSON.stringify(this.savePayload()));
-        }
-      } catch (e) {
-        // 忽略隐私模式配额限制
+        if(!this.state)return false;
+        this.writeLiveSave(JSON.stringify(this.savePayload()));
+        return true;
+      } catch(e) {
+        window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:false,reason:e?.saveConflict?'conflict':'storage'}}));
+        return false;
       }
     }
 
@@ -3086,11 +3115,11 @@
         return { ok: false, msg: '存档格式不正确或内容不完整，当前进度未改动。' };
       }
       try {
-        localStorage.setItem(this.currentSaveKey(), this.exportSaveJSON());
+        this.writeLiveSave(this.exportSaveJSON());
       } catch (err) {
         this.state = previousState;
         this.uid = previousUid;
-        return { ok: false, msg: '浏览器无法写入存档，当前进度未改动。' };
+        return { ok: false, msg:err?.saveConflict?err.message:'浏览器无法写入存档，当前进度未改动。' };
       }
       if (window.PortraitEngine && window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
       this.emit('init', this.state);
