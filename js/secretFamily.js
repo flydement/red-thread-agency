@@ -11,6 +11,7 @@
   const isNeighborBirth=r=>r?.kind==='neighbor_birth';
   const isCompanionBirth=r=>r?.kind==='private_companion_birth';
   const isDatedBirth=r=>isNeighborBirth(r)||isCompanionBirth(r);
+  const scheduled=r=>r?.status==='pending'&&(!isDatedBirth(r)||Number.isSafeInteger(r.dueDay)&&r.dueDay>=1);
   const pending=(eng,id)=>records(eng).find(r=>!isDatedBirth(r)&&r.rowId===id&&r.status==='pending');
   function getParents(c){
     const people=[c?.owner,c?.row.person];
@@ -183,14 +184,16 @@
     const mother=participants.find(p=>p?.gender==='F')||null;
     const father=participants.find(p=>p?.gender==='M')||null;
     const entries=neighborPlans(eng,entry.id).filter(r=>sameNeighborPair(r,entry));
-    const current=entries.find(r=>r.status==='pending');
+    const current=entries.find(scheduled);
     const active=current?{
       remaining:Math.max(0,current.dueDay-eng.state.day),status:'pending',dueDay:current.dueDay,
       due:life.calendarAt(eng,current.dueDay),exposed:current.exposed
     }:null;
     const latest=entries.length?entries[entries.length-1]:null;
     let blocked='';
-    if(!mother||!father||!life.canStartPregnancy(mother)||!life.canFatherBirth(father))
+    if([mother,father].some(p=>p?.id&&window.N2?.protected(p.id,eng.state)))
+      blocked='有一方的避孕或绝育保护仍生效，不能登记新孕期。';
+    else if(!mother||!father||!life.canStartPregnancy(mother)||!life.canFatherBirth(father))
       blocked=ageReason({owner:participants[0],row:{person:participants[1]}});
     else if(life.related(eng,mother.id,father.id))blocked='这组有不得登记亲生子女计划的亲缘关系。';
     else if(active)blocked='这段友邻关系已有未完成的怀孕计划，不能重复登记。';
@@ -199,7 +202,7 @@
     else{
       const household=currentHousehold(eng,mother.id);
       const occupied=household?life.reservedChildren(eng,household):
-        entries.filter(r=>r.status==='born'||r.status==='pending').length;
+        entries.filter(r=>r.status==='born'||scheduled(r)).length;
       if(occupied>=4)blocked='母亲所在家庭的子女及进行中的计划已达四位上限。';
     }
     const refused=participants.filter(p=>p?.childPlanPreference===false).map(personLabel);
@@ -298,7 +301,7 @@
       return {reason:'找不到这两位当事人的有效私密台账。'};
     const recordsForPair=records(eng).filter(r=>isCompanionBirth(r)&&r.companionId===pairId&&
       people.every(p=>r.parentIds?.includes(p.id)));
-    const active=recordsForPair.find(r=>r.status==='pending');
+    const active=recordsForPair.find(scheduled);
     const mother=people.find(p=>p.gender==='F'),father=people.find(p=>p.gender==='M');
     let reason='';
     if(!mother||!father||!life.canStartPregnancy(mother)||!life.canFatherBirth(father))
@@ -329,7 +332,7 @@
   function settleNeighbors(eng){
     let changed=0;
     for(const r of records(eng)){
-      if(!isDatedBirth(r)||r.status!=='pending'||!Number.isSafeInteger(r.dueDay)||r.dueDay>eng.state.day)continue;
+      if(!isDatedBirth(r)||!scheduled(r)||r.dueDay>eng.state.day)continue;
       if(isNeighborBirth(r)&&r.exposed)syncNeighborParents(eng,r);
       const date=window.FamilyLife.calendarAt(eng,r.dueDay),girl=Math.random()>=.5;
       const names=girl?['小禾','桃桃','小雨','糖糖']:['小林','石头','小宇','豆豆'];
@@ -344,5 +347,5 @@
     if(changed)eng.saveGame();
     return changed;
   }
-  window.SecretFamily={begin,cancel,cancelForRow,cancelPressureForRow,hasPrivate,hasHiddenPending,expose,settle,view,forPerson,publicLinks,remaining,sandboxFinish,neighborBirthOptions,beginNeighbor,beginConsensualNeighbor,companionBirthOptions,beginCompanion,exposeNeighbor,settleNeighbors};
+  window.SecretFamily={scheduled,begin,cancel,cancelForRow,cancelPressureForRow,hasPrivate,hasHiddenPending,expose,settle,view,forPerson,publicLinks,remaining,sandboxFinish,neighborBirthOptions,beginNeighbor,beginConsensualNeighbor,companionBirthOptions,beginCompanion,exposeNeighbor,settleNeighbors};
 })();

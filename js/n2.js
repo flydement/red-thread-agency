@@ -821,7 +821,7 @@
         <button id="n2PeerProfileConv" type="button" class="btn-jade">打探隐私 / 付费强制坦白</button>
         ${isKnown?'<button id="n2PeerProfileInvite" type="button" class="btn-subtle">安排邀约</button>':''}
         ${marriage?`<button id="n2PeerProfileFamily" type="button" class="btn-subtle">${ownMarriage?'回家看看':'拜访家庭'}</button>`:''}
-        <button id="n2ClosePeerProfile" type="button" class="btn-subtle">关闭</button>
+        <button id="n2ClosePeerProfile" type="button" class="btn-subtle">${esc(opts.closeLabel||'关闭')}</button>
       </div>`);
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
       if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
@@ -1194,7 +1194,7 @@
         const isMinor=(fr.male.age||0)<18||(fr.female.age||0)<18;
         const familiarity=fr.familiarity??0;
         const reasons=fr.pendingFriend?fr.reasons:
-          [isMinor?'双方须年满 18 岁':'',window.FamilyLife.related(e,fr.male.id,fr.female.id)?'双方不得是近亲':'',e.romanticPreferenceReason(fr.male,fr.female)].filter(Boolean);
+          [isMinor?'双方须年满 18 岁':'',window.FamilyLife.related(e,fr.male.id,fr.female.id)?'双方不得是近亲':'',e.romanticPreferenceReason(fr.male,fr.female),e.friendFormalConflict(fr.male.id,fr.female.id)?'有一方已有正式交往或婚姻':''].filter(Boolean);
         const blocked=fr.pendingFriend||reasons.length>0;
         const canToDating=!blocked&&familiarity>=50;
         const canToMarry=!blocked&&familiarity>=72;

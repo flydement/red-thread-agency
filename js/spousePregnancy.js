@@ -18,9 +18,10 @@
     return rng()<Math.max(.10,Math.min(.92,.48+(intent-60)*.006));
   };
   const detachedPlans=eng=>Array.isArray(eng.state.detachedSpousePregnancies)?eng.state.detachedSpousePregnancies:[];
-  const detachedFor=(eng,id)=>id?detachedPlans(eng).find(p=>p?.motherId===id):null;
-  const activeForMother=(eng,id)=>Boolean(detachedFor(eng,id)||(eng.state.marriages||[]).some(m=>!eng.isMarriageArchived(m)&&m.spousePregnancyPlan?.motherId===id));
-  const householdHasPlan=(eng,m)=>Boolean(m?.spousePregnancyPlan||[m?.male,m?.female].some(person=>person?.gender==='F'&&detachedFor(eng,person.id)));
+  const validPlan=p=>Number.isSafeInteger(p?.due)&&p.due>=1&&Boolean(p.motherId&&p.fatherId&&p.motherId!==p.fatherId);
+  const detachedFor=(eng,id)=>id?detachedPlans(eng).find(p=>p?.motherId===id&&validPlan(p)):null;
+  const activeForMother=(eng,id)=>Boolean(detachedFor(eng,id)||(eng.state.marriages||[]).some(m=>!eng.isMarriageArchived(m)&&m.spousePregnancyPlan?.motherId===id&&validPlan(m.spousePregnancyPlan)));
+  const householdHasPlan=(eng,m)=>Boolean(validPlan(m?.spousePregnancyPlan)||[m?.male,m?.female].some(person=>person?.gender==='F'&&detachedFor(eng,person.id)));
   function detachOnDivorce(eng,m,reason='divorce'){
     const plan=m?.spousePregnancyPlan,mother=motherOf(m),father=fatherOf(m);
     if(!plan)return false;
@@ -71,7 +72,7 @@
     const mother=motherOf(m),father=fatherOf(m);
     if(!m||eng.isMarriageArchived(m)||!mother||mother.id!==wifeId)return null;
     const plan=m.spousePregnancyPlan;
-    if(plan){
+    if(validPlan(plan)){
       const remaining=Math.max(0,plan.due-eng.state.day);
       return {mother,father,remaining,due:window.FamilyLife.calendarAt(eng,plan.due),active:true,detached:false,sourceMarriageId:m.id,pressured:plan.mode==='pressured',fee};
     }

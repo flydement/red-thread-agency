@@ -3641,7 +3641,7 @@ input[type="checkbox"] {
 }
 
 /* Private companion summary cards remain readable on a narrow handset. */
-/* Keep both rosters together; selected-person controls follow below. */
+/* Keep both rosters together below the selected-person controls. */
 .pc-desk #pcCandidates {margin-bottom:.4rem;}
 .pc-desk .pc-notice:empty {display:none;}
 .pc-list {margin-bottom:.5rem;}
@@ -3669,6 +3669,9 @@ input[type="checkbox"] {
 .pc-thread-alert {color:#8e302c;}
 .pc-thread-profile {padding:2px;text-align:start;color:inherit;background:transparent;border:0;border-radius:8px;font:inherit;cursor:pointer;min-height:44px;}
 .pc-thread-profile:is(:focus-visible,:hover) {background:#f0e4d6;}
+.pc-desk .pc-selected-person {width:100%;gap:.6rem;min-height:52px;}
+.pc-desk .pc-selected-person .avatar-thumb {width:48px;height:48px;}
+.pc-desk .pc-selected-person .pc-thread-person-label strong {font-size:.95rem;}
 .pc-thread-meta .pc-thread-cta {margin-inline-start:auto;color:#813531;font-weight:700;min-height:44px;min-width:52px;padding:4px 8px;}
 
 /* Management navigation: four related ledgers share one distinct, reachable row. */

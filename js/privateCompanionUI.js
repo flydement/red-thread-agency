@@ -143,6 +143,14 @@
           '<p class="item-desc">没有符合这个筛选条件的关系。</p>':!lockedActor&&scope==='mine'&&threads.length?
           '<p class="item-desc">当前身份没有关系记录，可切换到全部关系。</p>':'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
       </section>`;
+    const selectedPortrait=target?(()=>{
+      const canOpen=Boolean(ui.resolveLinkedProfile(target.id));
+      const content=`${portrait(target,full)}<span class="pc-thread-person-label"><strong>已选择：${esc(personName(target))}</strong>
+        ${canOpen?'<small>查看人物资料 ›</small>':''}</span>`;
+      return canOpen?
+        `<button type="button" class="pc-thread-person pc-thread-profile pc-selected-person" id="pcSelectedProfile" data-pc-profile="${esc(target.id)}" aria-label="${esc('查看 '+target.name+' 的个人资料')}">${content}</button>`:
+        `<div class="pc-thread-person pc-selected-person">${content}</div>`;
+    })():'';
     host.innerHTML=tabs+`<section class="county-panel pc-desk" aria-label="私密伴侣沟通" id="privateCompanionDesk">
       <div class="county-title"><h2 class="section-heading">私密伴侣台账 <span class="relationship-tab-count" aria-label="${(lockedActor?myThreads:threads).length} 段关系记录">${(lockedActor?myThreads:threads).length}</span></h2></div>
       <p class="item-desc">台账只与现任之外的人往来。先聊天、送礼提升这里的好感，满 60 后才可主动发起或接受专属来信，进入私密沟通。</p>
@@ -153,6 +161,16 @@
         <label class="pc-target-select">选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label></div>
       <div class="county-choices"><button class="btn-subtle" type="button" id="pcAutoMatch">自动匹配</button></div>
       ${target?`<button type="button" class="btn-subtle btn-xs ledger-mobile-shortcut" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}
+      ${target?`<div class="county-plan pc-preview" id="pcSelectedPreview">${selectedPortrait}
+        <p class="item-desc">${esc(issue||(existing?'已建立记录，可直接打开互动。':'开场资格已满足；对方仍然可以拒绝。'))}</p>
+        ${social?`<p class="item-desc" id="pcSocialStatus">台账好感 ${social.affinity||0}/100 · 普通聊天 ${social.chatCount||0} 次 · 礼物 ${social.giftCount||0} 次</p>`:''}
+        ${!existing?`<div class="pc-disclosure-stack">${socialFolds('social')}</div>`:''}
+        ${existing?`<button type="button" class="btn-subtle" data-pc-thread="${esc(existing.id)}">打开既有互动</button>`:`
+          <label class="county-opt"><input type="checkbox" id="pcConfirm" ${draft.confirm?'checked':''}>以当前人物身份确认发起邀请</label>
+          <div class="county-choices">
+            <button type="button" class="btn-primary" id="pcStart" ${issue||!draft.confirm?'disabled':''}>主动发起沟通</button>
+            <button type="button" class="btn-subtle" id="pcMail" ${issue||!draft.confirm?'disabled':''}>寄送专属邀请</button></div>`}
+      </div>`:''}
       <details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
         <label>按姓名或身份筛选 <input id="pcSearch" type="search" value="${esc(draft.query)}" placeholder="姓名、身份或年龄"></label>
         <div class="pc-people">${matches.slice(0,draft.limit).map(p=>{
@@ -163,16 +181,6 @@
         ${matches.length?'':'<p class="item-desc">没有匹配的人物。</p>'}
       </details>
       ${rosterSection}
-      ${target?`<div class="county-plan pc-preview" id="pcSelectedPreview"><strong>已选择：${esc(personName(target))}</strong>
-        <p class="item-desc">${esc(issue||(existing?'已建立记录，可直接打开互动。':'开场资格已满足；对方仍然可以拒绝。'))}</p>
-        ${social?`<p class="item-desc" id="pcSocialStatus">台账好感 ${social.affinity||0}/100 · 普通聊天 ${social.chatCount||0} 次 · 礼物 ${social.giftCount||0} 次</p>`:''}
-        ${!existing?`<div class="pc-disclosure-stack">${socialFolds('social')}</div>`:''}
-        ${existing?`<button type="button" class="btn-subtle" data-pc-thread="${esc(existing.id)}">打开既有互动</button>`:`
-          <label class="county-opt"><input type="checkbox" id="pcConfirm" ${draft.confirm?'checked':''}>以当前人物身份确认发起邀请</label>
-          <div class="county-choices">
-            <button type="button" class="btn-primary" id="pcStart" ${issue||!draft.confirm?'disabled':''}>主动发起沟通</button>
-            <button type="button" class="btn-subtle" id="pcMail" ${issue||!draft.confirm?'disabled':''}>寄送专属邀请</button></div>`}
-      </div>`:''}
       <p class="item-desc pc-notice" id="pcNotice" role="status">${draft.noticeArea?'':esc(draft.notice)}</p>
       ${interaction}`}
       </section>`;
@@ -260,14 +268,19 @@
       render({focus:`[data-pc-list-mode="${mode}"]`});
     }));
     host.querySelectorAll('[data-pc-profile]').forEach(btn=>btn.addEventListener('click',()=>{
-      const id=btn.dataset.pcProfile, row=btn.closest('[data-pc-thread-row]').dataset.pcThreadRow;
+      const id=btn.dataset.pcProfile, row=btn.closest('[data-pc-thread-row]')?.dataset.pcThreadRow;
       const linked=ui.resolveLinkedProfile(id);
       if(!linked){ui.toast('这位人物的资料目前无法打开。','warn');return;}
-      ui.openCharacterProfileModal(linked.person,{...linked.openOpts,profileBackLabel:'返回私密伴侣台账',onProfileBack:()=>{
+      const back=()=>{
         ui.closeModal();
-        const card=[...host.querySelectorAll('[data-pc-thread-row]')].find(el=>el.dataset.pcThreadRow===row);
-        [...(card?.querySelectorAll('[data-pc-profile]')||[])].find(el=>el.dataset.pcProfile===id)?.focus({preventScroll:true});
-      }});
+        const area=row?[...host.querySelectorAll('[data-pc-thread-row]')].find(el=>el.dataset.pcThreadRow===row):host.querySelector('#pcSelectedPreview');
+        [...(area?.querySelectorAll('[data-pc-profile]')||[])].find(el=>el.dataset.pcProfile===id)?.focus({preventScroll:true});
+      };
+      if(!row&&lockedActor&&window.N2?.actor()?.id===lockedActor){
+        window.N2.openPeerProfile(ui,linked.person,{onClose:back,closeLabel:'返回私密伴侣台账'});
+      }else{
+        ui.openCharacterProfileModal(linked.person,{...linked.openOpts,profileBackLabel:'返回私密伴侣台账',onProfileBack:back});
+      }
     }));
     host.querySelectorAll('[data-pc-thread]').forEach(btn=>btn.addEventListener('click',()=>{
       const thread=visibleScope.find(t=>t.id===btn.dataset.pcThread),who=thread&&actingFor(thread);

@@ -4,6 +4,7 @@
   const levels=Object.freeze({auto:'自动',easy:'毫不介意',normal:'一般在意',strong:'十分在意',very:'非常在乎',strict:'精神洁癖'});
   const methods=Object.freeze({plain:{label:'普通坦白',fee:0,bonus:0},plead:{label:'恳求坦白',fee:0,bonus:.16},paid:{label:'金钱坦白',fee:10000,bonus:.32}});
   const labels={anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣',outside:'未公开的第三者关系',sell_body:'卖身经历',body_feast:'人体盛宴经历',fifty_shades:'五十度灰经历'};
+  const displayCount=n=>Math.max(0,Math.floor(Number.isFinite(Number(n))?Number(n):0)).toLocaleString('zh-CN');
   const profiles={normal:[.65,.12],strong:[1,.30],very:[1.35,.57],strict:[1.6,1],auto:[1,.30]};
   const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
   const rows=eng=>Array.isArray(eng.state.relationshipDisclosures)?eng.state.relationshipDisclosures:[];
@@ -88,18 +89,42 @@
     };
     const count=Math.max(0,(Number(window.AnonymousLedger.countForPerson(eng,id))||0)-Math.max(0,Number(s.monasticAnonymousBaselines?.[id])||0));
     const prior=Object.hasOwn(s.anonymousExposure||{},pairKey(pair))?s.anonymousExposure[pairKey(pair)]:null;
-    if(count>0&&!(prior?.person===id&&prior.exposed>=count))add('anonymous','count',labels.anonymous,count);
-    if(married)for(const r of window.HouseholdRelations.getHidden(eng,pair)){
-      if(pair[r.lead]?.id===id)add('outside',r.id,labels.outside,1,r.person.name);
+    if(count>0&&!(prior?.person===id&&prior.exposed>=count))add('anonymous','count',`${labels.anonymous}（${displayCount(count)} 次）`,count);
+    const household=window.HouseholdRelations,thirdSeen=new Set();
+    const addThird=(incident,peerId,peerName,interactionCount)=>{
+      if(!incident||!peerId||peerId===id||peerId===partner.id||thirdSeen.has(incident))return;
+      thirdSeen.add(incident);
+      const already=(s.n2ThirdPartyLogs||[]).some(r=>r?.action==='disclose'&&r.actorId===id&&r.partnerId===peerId&&
+        Array.isArray(r.disclosedToPartnerIds)&&r.disclosedToPartnerIds.includes(partner.id));
+      if(already)return;
+      const n=Number.isSafeInteger(interactionCount)&&interactionCount>=0?interactionCount:
+        (window.N2Relations?.thirdPartyInteractionCountFor?.(eng,id,peerId)||0);
+      add('outside',incident,`第三者关系（互动 ${displayCount(n)} 次）`,1,peerName);
+    };
+    if(married)for(const r of household.getHidden(eng,pair)){
+      if(pair[r.lead]?.id===id)addThird(r.id,r.person.id,r.person.name,r.interactionCount);
+    }
+    for(const c of household.profileOutsideCases?.(eng,id)||[]){
+      const r=c.row,own=c.owner?.id===id,third=r?.person?.id===id;
+      if((!own&&!third)||!adult(c.owner)||!adult(r.person))continue;
+      // A household's existing public record isn't news to its own spouse.
+      if(own&&c.family?.id===pair.id&&r.state!=='hidden'&&r.pendingNewPartner!==true)continue;
+      const peer=own?r.person:c.owner;
+      addThird(c.id,peer.id,peer.name,r.interactionCount);
+    }
+    for(const r of household.deskArchive?.(eng,id)||[]){
+      if(r.ownerId!==id&&r.thirdId!==id)continue;
+      const own=r.ownerId===id;
+      addThird(r.id,own?r.thirdId:r.ownerId,own?r.third:r.owner,undefined);
     }
     if(married)for(const r of s.neighborAffairs||[]){
       if(!(r?.status==='secret'||(r?.status==='ended'&&r.wasExposed===false))||r.monasticClosed||!r.participantIds?.includes(id))continue;
-      if(r.originals?.some(x=>x.id===id&&x.spouseId===partner.id&&x.marriageId===pair.id))add('neighbor',r.id,labels.neighbor);
+      if(r.originals?.some(x=>x.id===id&&x.spouseId===partner.id&&x.marriageId===pair.id))add('neighbor',r.id,`${labels.neighbor}（深入交流 ${displayCount(r.deepCount)} 次）`);
     }
     for(const t of s.privateCompanionThreads||[]){
       if(t?.discovered||t?.monasticClosed||!(t?.intimateCount>0)||!t.participantIds?.includes(id))continue;
       if(t.originalLinks?.some(x=>x.who===id&&x.partner===partner.id&&x.id===pair.id&&x.kind===(married?'marriages':'dating')))
-        add('private',t.id,labels.private);
+        add('private',t.id,`${labels.private}（私密沟通 ${displayCount(t.intimateCount)} 次）`);
     }
     const np=window.N2?.profile?.(id)||s.n2?.profiles?.['p:'+id]||s.n2Profiles?.[id]||{};
     const disclosedIds=Array.isArray(np.pawnDisclosedPartnerIds)?np.pawnDisclosedPartnerIds:[];

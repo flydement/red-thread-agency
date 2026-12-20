@@ -261,6 +261,14 @@
     }
     return bad('未知的第三者互动类型。');
   }
+  function alreadyConfessedThirdParty(e,actorId,peerId,target){
+    const ids=new Set((window.HouseholdRelations.profileOutsideCases(e,actorId)||[])
+      .filter(c=>c.owner.id===peerId||c.row.person.id===peerId).map(c=>c.id));
+    for(const r of window.HouseholdRelations.deskArchive(e,actorId))
+      if(r.ownerId===peerId||r.thirdId===peerId)ids.add(r.id);
+    return (e.state.relationshipDisclosures||[]).some(r=>r.kind==='outside'&&ids.has(r.incident)&&
+      r.actorId===actorId&&r.partnerId===target.partner.id&&r.pairId===target.record.id);
+  }
   function discloseThirdPartyToNewPartner(thirdPartyPeerId){
     const e=engine(),actor=n2().actor();
     if(!actor)return bad('请先选择个人主角。');
@@ -270,7 +278,8 @@
     const {kind,record,partner}=target;
     if(!adult(partner))return bad('新伴侣须年满 18 岁。');
     const relatedLogs=ensureThirdPartyLogs(e).filter(r=>r&&((r.actorId===actor.id&&r.partnerId===thirdPartyPeerId)||(r.actorId===thirdPartyPeerId&&r.partnerId===actor.id)));
-    if(relatedLogs.length&&relatedLogs.every(r=>Array.isArray(r.disclosedToPartnerIds)&&r.disclosedToPartnerIds.includes(partner.id))){
+    if(alreadyConfessedThirdParty(e,actor.id,thirdPartyPeerId,target)||
+       relatedLogs.length&&relatedLogs.every(r=>Array.isArray(r.disclosedToPartnerIds)&&r.disclosedToPartnerIds.includes(partner.id))){
       return bad(`这段关系已告知过「${partner.name}」，无需重复告知。`);
     }
     const trait=partner.mainTrait||'';
@@ -514,9 +523,9 @@
     return {e,actor,person,friend,dating,family,own};
   }
   function meets(ctx){return n2().known(ctx.person.id)||ctx.friend||ctx.dating||ctx.own;}
-  function busy(e,id){
+  function busy(e,id,{allowFriends=false}={}){
     return marriages(e).some(p=>contains(p,id)||(p.outsideRelations||[]).some(r=>r.person?.id===id))||
-      (e.state.dating||[]).some(p=>contains(p,id))||(e.state.friends||[]).some(p=>contains(p,id));
+      (e.state.dating||[]).some(p=>contains(p,id))||(!allowFriends&&(e.state.friends||[]).some(p=>contains(p,id)));
   }
   const placeKey=spotId=>spotId==='park_walk'?'park':spotId;
   function relationship(id,kind,{confirmed=false,rng=Math.random,spotId=''}={}){
@@ -530,7 +539,8 @@
     if(!meets(x)||!confirmed)return bad('先认识对方，并分别确认这次邀请。');
     if(person.n2RelationshipPreference===false||actor.n2RelationshipPreference===false)return bad('有人拒绝推进这段关系。');
     if(kind==='friend'){
-      if(busy(e,actor.id)||busy(e,id))return bad('有一方已在其他关系名单中，不能建立重复记录。');
+      if(friend)return bad('你们已经是朋友了。');
+      if(busy(e,actor.id,{allowFriends:true})||busy(e,id,{allowFriends:true}))return bad('有一方已在其他关系名单中，不能建立这段友谊。');
       const rapport=n2().rapport(id);
       if(rapport<25)return bad('个人好感达到 25 后才能建立友谊。');
       return e.addFriendPair(actor.id,id,{familiarity:Math.max(35,rapport),lastNote:'在个人模式中保持来往。'});
@@ -881,7 +891,8 @@
     const tpDivorceBonusPct=Math.round(thirdPartyDivorceBonus(tpPairCount)*100);
     const hasThirdHistory=Boolean(activeThird||tpLogs.length||tpPairCount>0);
     const newPartnerForDisclose=hasThirdHistory?findNewPartner(e,actor.id,p.id):null;
-    const disclosedToCurrentNew=Boolean(newPartnerForDisclose&&tpLogs.length&&tpLogs.every(r=>Array.isArray(r.disclosedToPartnerIds)&&r.disclosedToPartnerIds.includes(newPartnerForDisclose.partner.id)));
+    const disclosedToCurrentNew=Boolean(newPartnerForDisclose&&(alreadyConfessedThirdParty(e,actor.id,p.id,newPartnerForDisclose)||
+      tpLogs.length&&tpLogs.every(r=>Array.isArray(r.disclosedToPartnerIds)&&r.disclosedToPartnerIds.includes(newPartnerForDisclose.partner.id))));
     return {activeThird,receivingFee,feePayer,feeRecipient,tpPairCount,tpDivorceBonusPct,
       hasThirdHistory,newPartnerForDisclose,disclosedToCurrentNew,recentTransfers};
   }
@@ -1006,7 +1017,7 @@
     if(known){
       if(dating)actions.push(['date','一起去约会'],['wedding','要求结婚领证']);
       else if(friend)actions.push(['dating','要求正式交往'],['friend_wedding','直接要求结婚']);
-      else if(!busy(e,p.id)&&!busy(e,actor.id))actions.push(['friend','要求成为朋友']);
+      else if(!busy(e,p.id,{allowFriends:true})&&!busy(e,actor.id,{allowFriends:true}))actions.push(['friend','要求成为朋友']);
     }
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
     const ownMarriage=marriages(e).find(m=>contains(m,actor.id))||null;

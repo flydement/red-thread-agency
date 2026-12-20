@@ -42,7 +42,7 @@ const {chromium}=require('playwright');
       assert.equal((await state()).ended,'ended');
       assert.match(await ui.innerText(),/1 条待告知/);
       await ui.locator('[data-m3-confess=plain]').click();
-      assert.match(await ui.innerText(),/没有待告知的新记录/);
+      assert.match(await ui.locator('#m341Confession > summary').innerText(),/暂无待告知/);
       await ui.locator('#m3RepairStart').click();await ui.locator('#m3RepairStep').click();
       assert(await ui.locator('#m3RepairStep').isDisabled());
       await p.evaluate(()=>{GameEngine.state.day+=1;N2.save();});

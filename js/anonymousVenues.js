@@ -96,8 +96,9 @@
     if(live.some(linkedPair)||(eng.state.dating||[]).some(linkedPair)||
       live.some(m=>(m.outsideRelations||[]).some(r=>ids.includes(r?.person?.id)))||
       window.HouseholdRelations.deskCases(eng).some(c=>ids.includes(c.row?.person?.id)))reasons.push('双方须先恢复单身');
-    else if((eng.state.friends||[]).some(linkedPair)||ids.some(id=>!eng.state.members.some(p=>p?.id===id&&p.status==='single')))
-      reasons.push('双方须可从单身名册配对');
+    else if(ids.some(id=>!(eng.state.friends||[]).some(r=>[r.male?.id,r.female?.id].includes(id))&&
+      !eng.state.members.some(p=>p?.id===id&&p.status==='single')))
+      reasons.push('双方须是在册单身人物或已有普通朋友记录');
     if(window.FamilyLife.related(eng,...ids))reasons.push('双方不得是近亲');
     if(!window.RelationshipOrientation.mutual(...people))reasons.push('双方匹配偏好须相符');
     if(copies.some(list=>list.some(p=>p.anonymousFriendPreference===false)))reasons.push('双方须确认朋友意愿');
@@ -116,7 +117,9 @@
     });
   }
   function standardFriend(eng,ids,initialFriendship){
-    const a=eng.state.members.find(p=>p.id===ids[0]),b=eng.state.members.find(p=>p.id===ids[1]);
+    const roster=window.FamilyLife.roster(eng);
+    const [a,b]=ids.map(id=>roster.get(id)?.[0]);
+    if(!a||!b)return {ok:false,msg:'双方须仍在册。'};
     return a.gender==='F'&&b.gender==='M'?eng.addFriendPair(b.id,a.id,initialFriendship):eng.addFriendPair(a.id,b.id,initialFriendship);
   }
   function findPending(eng,id){

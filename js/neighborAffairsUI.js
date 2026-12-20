@@ -100,7 +100,7 @@
           <button type="button" class="btn-subtle" id="neighborSafeConfirm" ${safeGate.reason?'disabled aria-describedby="neighborSafeReason"':''}>安全交流 · 只记次数</button>
         </div>
         <p class="item-desc">普通交流不要求最低好感，也不受受压状态限制。</p>
-        ${deep?`<p class="item-desc">深入交流须双方自行确认；怀孕选项另须两人都勾选，才进入 ${number(deep.pregnancyChance*100)}% 的游戏判定；两人都不勾选也可以继续。</p>
+        ${deep?`<p class="item-desc">${deep.pregnancyReason?'深入交流仍须双方确认。怀孕选项当前不可用，只进行交流，不触发新孕期。':'深入交流须双方自行确认；怀孕选项另须两人都勾选，才进入 '+number(deep.pregnancyChance*100)+'% 的游戏判定；两人都不勾选也可以继续。'}</p>
         ${deep.reason?`<p class="item-desc" id="neighborDeepReason">${safe(deep.reason)}</p>`:''}
         <p class="item-desc">点人物头像，分别以两位当事人的身份选择；仅打开意愿选项不会记录同意。</p>
         <div class="neighbor-consent-people" role="group" aria-label="选择当前操作身份">
@@ -110,16 +110,16 @@
             <span><strong>${safe(p.name)}</strong><small data-neighbor-consent-state="${i}">尚未同意</small></span>
           </button>`).join('')}
         </div>
-        ${deep.pregnancyReason?`<p class="item-desc">${safe(deep.pregnancyReason)}</p>`:''}
+        ${deep.pregnancyReason?`<p class="item-desc" id="neighborPregnancyUnavailable"><strong>怀孕选项不可选：</strong>${safe(deep.pregnancyReason)}</p>`:''}
         ${people.map((p,i)=>`<fieldset id="neighborConsentForm${i}" data-neighbor-consent-form hidden>
           <legend>当前操作身份：${safe(p.name)}</legend>
           ${deep.pressureIds.includes(p.id)?`<label class="neighbor-opt"><input type="checkbox" data-neighbor-self-relief value="${safe(p.id)}">我选择本次自主减压 · ¥${number(deep.selfReliefCost).toLocaleString('zh-CN')}</label>
             <p class="item-desc">只有双方完成本次交流才扣费，不替另一位同意。</p>`:''}
           <label class="neighbor-opt"><input type="checkbox" data-neighbor-deep-consent value="${safe(p.id)}" data-allowed="${deep.hardReason?'no':'yes'}" ${deep.hardReason||deep.pressureIds.includes(p.id)?'disabled':''}>我同意本次交流</label>
-          <label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" data-allowed="${deep.pregnancyReason?'no':'yes'}" ${deep.pregnancyReason||deep.pressureIds.includes(p.id)?'disabled':''}>我接受本次怀孕的可能</label>
+          <label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" data-allowed="${deep.pregnancyReason?'no':'yes'}" ${deep.pregnancyReason?'aria-describedby="neighborPregnancyUnavailable"':''} ${deep.pregnancyReason||deep.pressureIds.includes(p.id)?'disabled':''}>我接受本次怀孕的可能</label>
         </fieldset>`).join('')}
         <p class="item-desc" id="neighborReliefCost" role="status"></p>
-        <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>确认深入交流</button>`:''}`):'')+
+        <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>${deep.pregnancyReason?'确认深入交流（不触发怀孕）':'确认深入交流'}</button>`:''}`):'')+
       (disclosure?.people.length?panel('reveal','自主曝光',`<p class="item-desc">以当事人的身份公开本人参与的关系。确认后不可撤回。${disclosure.originalMarriages?`仍有效的 ${number(disclosure.originalMarriages)} 户原婚姻会按曝光规则离婚。`:'没有仍有效的原婚姻需要处理。'} 不会影响之后建立的婚姻。</p>
         <label>由谁公开<select id="neighborRevealActor"><option value="">请选择当事人</option>${disclosure.people.map(p=>`<option value="${safe(p.id)}">${safe(p.name)}</option>`).join('')}</select></label>
         <label class="neighbor-opt"><input type="checkbox" id="neighborRevealAccept">我确认以选定当事人的身份公开这段关系</label>

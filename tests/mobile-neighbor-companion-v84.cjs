@@ -75,6 +75,8 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
     assert.equal(await companion.locator('#pcSelectedPreview').evaluate(el=>el===document.activeElement),true);
     assert(await noOverflow(companion.locator('#pcSelectedPreview')));
    }else assert.equal(await pcJump.isVisible(),false);
+   await companion.locator('#pcSelectedPreview [data-pc-thread]').click();
+   await companion.locator('.pc-intimate-box > summary').click();
    await companion.locator('#pcIntimate').click();
    const dialog=page.locator('#pcIntimateDialog');
    assert(await noOverflow(dialog));

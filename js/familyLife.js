@@ -146,7 +146,8 @@
       eng.findCharacterTarget?.(motherId)?.char||
       window.HouseholdRelations?.deskCases?.(eng).find(c=>c.row.person?.id===motherId)?.row.person;
     if(canBePregnant(mother)||window.SpousePregnancy?.activeForMother(eng,motherId)||window.AnonymousLedger?.activeForMother(eng,motherId))return true;
-    if(plans(eng).some(r=>r?.status==='pending'&&r.parentIds?.[0]===motherId))return true;
+    if(plans(eng).some(r=>r?.parentIds?.[0]===motherId&&
+        (window.SecretFamily?.scheduled?.(r)??r.status==='pending')))return true;
     const hasPublic=window.HouseholdRelations?.hasActiveBirthForMother;
     if(hasPublic)return hasPublic(eng,motherId);
     return (eng.state.marriages||[]).some(m=>!eng.isMarriageArchived(m)&&
@@ -162,7 +163,7 @@
     const womenIds=new Set(women.map(p=>p.id));
     const rows=new Set((m.outsideRelations||[]).filter(Boolean).map(r=>r.id));
     const hidden=plans(eng).filter(r=>r&&!r.copiedTo&&!childIds.has(r.child?.id)&&
-      ['pending','born'].includes(r.status)&&
+      (r.status==='born'||(window.SecretFamily?.scheduled?.(r)??r.status==='pending'))&&
       (r.familyId===m.id||rows.has(r.rowId)||womenIds.has(r.parentIds?.[0]))).length;
     const pregnancies=women.reduce((total,p)=>total+Number(Boolean(canBePregnant(p)||window.SpousePregnancy?.activeForMother(eng,p.id)||window.AnonymousLedger?.activeForMother(eng,p.id))),0);
     const publicSlots=window.HouseholdRelations?.pendingBirthCount?
