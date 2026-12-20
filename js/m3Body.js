@@ -5,8 +5,8 @@
     {id:'head',label:'头',x:15,y:12}, {id:'neck',label:'颈部',x:15,y:28},
     {id:'upper',label:'上身',x:85,y:15}, {id:'hands',label:'手',x:15,y:46},
     {id:'chest',label:'胸部',x:85,y:31}, {id:'belly',label:'肚子',x:85,y:47},
-    {id:'waist',label:'腰部',x:15,y:64}, {id:'pelvis',label:'私密部位',x:85,y:65},
-    {id:'legs',label:'腿',x:15,y:82}, {id:'feet',label:'脚',x:85,y:89}
+    {id:'waist',label:'腰部',x:15,y:64}, {id:'pelvis',label:'私密部位',x:85,y:61},
+    {id:'hips',label:'臀部',x:85,y:76}, {id:'legs',label:'腿',x:15,y:82}, {id:'feet',label:'脚',x:85,y:91}
   ].map(Object.freeze));
   const byId=new Map(parts.map(p=>[p.id,p]));
   const N=()=>window.N2,E=()=>window.GameEngine, I=()=>window.N2Items;
@@ -17,11 +17,17 @@
   const adultAvailable=(id,e=E())=>N()?.lookup(id)?.age>=18&&Boolean(window.HouseholdRelations?.adults(e));
   const storedSlots=(id,e=E())=>{
     const row=saved(id,e)?.equipped;
-    return Object.fromEntries(parts.flatMap(({id:part})=>{
+    const equipped=Object.fromEntries(parts.flatMap(({id:part})=>{
       const it=row?.[part];
       return it&&typeof it.id==='string'&&typeof it.name==='string'&&pointsFor(it.points)!==null?
         [[part,it]]:[];
     }));
+    const old=equipped.pelvis;
+    if(old&&window.M3Clothing?.oldSlotItem(old.id,old.name)){
+      if(!equipped.hips)equipped.hips=old;
+      delete equipped.pelvis;
+    }
+    return equipped;
   };
   const activeSlots=(equipped,id,e=E())=>Object.fromEntries(Object.entries(equipped).filter(([,it])=>!it.adultOnly||adultAvailable(id,e)));
   const slots=(id,e=E())=>Object.fromEntries(Object.entries(activeSlots(storedSlots(id,e),id,e)).map(([part,it])=>{
@@ -52,14 +58,15 @@
   }
   const history=id=>Array.isArray(saved(id)?.history)?saved(id).history.filter(r=>r&&byId.has(r.part)&&
     typeof r.item==='string'&&Number.isSafeInteger(r.day)&&Number.isSafeInteger(r.gain)&&
-    (r.gain>0||r.type==='equipment'||r.type==='service')).slice(0,100):[];
+    (r.gain>0||r.type==='equipment'||r.type==='service')).slice(0,100).map(r=>
+      r.part==='pelvis'&&r.type==='equipment'&&window.M3Clothing?.oldSlotItem(r.itemId,r.item)?{...r,part:'hips'}:r):[];
   const items=(id,part)=>I().getOwnedItems(id).filter(d=>Object.hasOwn(d.bodyEffects||{},part)&&(!d.adultOnly||adultAvailable(id))).map(d=>
     ({...d,points:d.bodyEffects[part],stock:d.count}));
   const icon=(it,esc,eager=false)=>it?.image?
     `<img src="${esc(it.image)}" alt="" loading="${eager?'eager':'lazy'}">`:
     `<span aria-hidden="true">${esc(it?.icon||'🎒')}</span>`;
   const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'±0';
-  const markers={head:[47,12],neck:[46,20],upper:[60,26],hands:[33,49],chest:[50,31],belly:[50,43],waist:[45,49],pelvis:[50,57],legs:[46,70],feet:[56,89]};
+  const markers={head:[47,12],neck:[46,20],upper:[60,26],hands:[33,49],chest:[50,31],belly:[50,43],waist:[45,49],pelvis:[50,62],hips:[58,53],legs:[46,70],feet:[56,89]};
   function use(id,partId,itemId,{replace=null}={}){
     const a=N().actor(),part=byId.get(partId),it=I().getItem(itemId);
     const fail=msg=>({ok:false,msg});
@@ -121,12 +128,12 @@
         'M131 52 Q132 32 150 31 Q168 32 170 52 L167 66 Q163 77 150 80 Q137 77 133 66Z'}"
         fill="url(#m312Ceramic)" stroke="#a58e70" stroke-width="1.5"/>
       <path data-m312-hair d="${hair}" fill="#554b49"/>
-      ${['legs','pelvis','chest','feet','upper','waist','belly','hands','neck','head'].map(part=>{
+      ${['legs','hips','pelvis','chest','feet','upper','waist','belly','hands','neck','head'].map(part=>{
         const it=equipped[part];
         return it?.wearArt?`<image data-m314-wear="${part}" x="0" y="0" width="300" height="390" href="${esc(it.wearArt)}"/>`:'';
       }).join('')}
       <g stroke="#777e70"  stroke-width="1.2" fill="none" opacity=".82">
-        <path d="M78 47h40l14 4 M78 109h27l33-30 M222 59h-23l-20 38 M78 179h7l13 12 M222 121h-72 M222 183h-30l-42-16 M78 250h30l27-60 M222 253h-25l-47-32 M78 320h30l30-46 M222 347h-54"/>
+        <path d="M78 47h40l14 4 M78 109h27l33-30 M222 59h-23l-20 38 M78 179h7l13 12 M222 121h-72 M222 183h-30l-42-16 M78 250h30l27-60 M222 238h-25l-47-11 M222 296h-25l-27-90 M78 320h30l30-46 M222 347h-54"/>
       </g><g fill="#faf5e5" stroke="#5d6d60" stroke-width="1.6">
         <circle cx="138" cy="79" r="4"/><circle cx="179" cy="97" r="4"/><circle cx="135" cy="190" r="4"/>
         <circle cx="132" cy="51" r="4"/><circle cx="150" cy="122" r="4"/><circle cx="150" cy="167" r="4"/>

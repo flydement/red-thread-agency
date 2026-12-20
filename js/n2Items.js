@@ -52,7 +52,7 @@
     const type=def.type==='equipment'?'equipment':'consumable';
     const bodyEffects={};
     for(const [part,points] of Object.entries(def.bodyEffects||{})){
-      if(['head','neck','upper','hands','chest','belly','waist','pelvis','legs','feet'].includes(part)&&
+      if(['head','neck','upper','hands','chest','belly','waist','hips','pelvis','legs','feet'].includes(part)&&
         Number.isSafeInteger(points)&&points>=(type==='equipment'?0:1)&&points<=1000)bodyEffects[part]=points;
     }
     return {

@@ -25,8 +25,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const femaleContour=await body.locator('[data-m312-contour]').getAttribute('d');
   const femaleHair=await body.locator('[data-m312-hair]').getAttribute('d');
   assert.equal(await body.locator('#m310Garment').count(),0);
-  assert.equal(await body.locator('.m310-part[data-m310-part]').count(),10);
-  for(const [part,label] of [['head','头'],['hands','手'],['chest','胸部'],['belly','肚子'],['pelvis','私密部位'],['legs','腿'],['feet','脚'],['neck','颈部'],['upper','上身'],['waist','腰部']]){
+  assert.equal(await body.locator('.m310-part[data-m310-part]').count(),11);
+  for(const [part,label] of [['head','头'],['hands','手'],['chest','胸部'],['belly','肚子'],['pelvis','私密部位'],['hips','臀部'],['legs','腿'],['feet','脚'],['neck','颈部'],['upper','上身'],['waist','腰部']]){
     await body.locator('[data-m310-part='+part+']').click();
     assert.match(await body.locator('#m310PartHeading').innerText(),new RegExp(label));
     assert.equal(await body.locator('[data-m310-item]:enabled').count(),0);

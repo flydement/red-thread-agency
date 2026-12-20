@@ -3,9 +3,9 @@
   // Product thumbnails and worn layers share a flat illustrated palette.
   const svg=(box,art)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'">'+art+'</svg>');
-  const categories=Object.freeze([['head','头戴'],['neck','颈饰'],['upper','身穿'],['hands','手饰'],['chest','贴身上装'],['belly','腹部'],['waist','腰饰'],['pelvis','贴身下装'],['legs','腿部'],['feet','脚穿']].map(Object.freeze));
+  const categories=Object.freeze([['head','头戴'],['neck','颈饰'],['upper','身穿'],['hands','手饰'],['chest','贴身上装'],['belly','腹部'],['waist','腰饰'],['hips','臀部 · 内搭'],['pelvis','私密部位'],['legs','腿部'],['feet','脚穿']].map(Object.freeze));
   const kinds=Object.freeze({daily:'日常',style:'性感穿搭',adult:'成人情趣'});
-  const artBox={head:'95 2 112 54',neck:'122 78 59 42',upper:'82 75 136 110',hands:'78 169 43 38',chest:'116 78 68 65',belly:'126 147 48 42',waist:'113 155 74 43',pelvis:'113 184 74 51',legs:'116 212 68 129',feet:'103 323 94 42'};
+  const artBox={head:'95 2 112 54',neck:'122 78 59 42',upper:'82 75 136 110',hands:'78 169 43 38',chest:'116 78 68 65',belly:'126 147 48 42',waist:'113 155 74 43',hips:'113 184 74 51',legs:'116 212 68 129',feet:'103 323 94 42'};
   const accents={
     neck:'<path d="M130 86q20 27 40 0" fill="none" stroke-width="4"/><path d="m150 103 5 6-5 7-5-7z"/>',
     hands:'<path d="M88 180q8 5 19 7l-2 5q-13-3-19-8z"/><circle cx="99" cy="186" r="3" fill="#f6e8cd"/>',
@@ -18,7 +18,7 @@
     if(part==='upper')return top(main,edge,'#f0e6c9',false);
     if(part==='feet')return shoes(main,edge,'#ebdcc3');
     if(part==='chest')return bralette.replace('#aa738b',main).replace('#66526b',edge);
-    if(part==='pelvis')return underwear.replace('#826286',main).replace('#534658',edge);
+    if(part==='hips')return underwear.replace('#826286',main).replace('#534658',edge);
     if(part==='legs')return hosiery.replace('#645a73',main).replace('#4c4557',edge);
     return '<g stroke="'+edge+'" stroke-linejoin="round" fill="'+main+'">'+accents[part]+'</g>';
   }
@@ -63,7 +63,7 @@
     ['rta_cream_sneakers','米白帆布鞋','feet',180,12,'103 323 94 42',shoes('#eddec1','#ddd5c3','#786858'),'浅色帆布鞋身，带对比色鞋带。'],
     ['rta_brown_walkers','栗棕系带鞋','feet',260,18,'103 323 94 42',shoes('#986c53','#473d3a','#e3cbaa'),'栗棕鞋面和深色鞋底。'],
     ['rta_silk_stockings','丝质丝袜','legs',190,8,'116 212 68 129',hosiery,'腿部装备，带独立属性加成。',{appeal:6,flirt:3}],
-    ['rta_lace_underwear','情趣内裤','pelvis',230,8,'113 184 74 51',underwear,'私密部位装备，带独立属性加成。',{appeal:7,flirt:5}],
+    ['rta_lace_underwear','情趣内裤','hips',230,8,'113 184 74 51',underwear,'臀部内搭，带独立属性加成。',{appeal:7,flirt:5}],
     ['rta_lace_bra','性感文胸','chest',280,10,'116 78 68 65',bralette,'胸部装备，带独立属性加成。',{appeal:8,flirt:4}]
   ];
   // Body points, charm, appeal and flirt are separate from consent and pregnancy rules.
@@ -79,8 +79,8 @@
     ['legs','厚棉长袜','月影过膝丝袜','马栗舒缓凝露',80,1050,220,'#7d859e','#65435f',6,36,11,1,10,7],
     ['feet','街坊便鞋','漆皮细跟鞋','薄荷足浴盐',110,1650,120,'#99966d','#a94755',7,40,8,5,8,4]
   ].flatMap(([part,ordinary,elegant,care,basic,premium,supply,baseColor,styleColor,a,b,c,charm,appeal,flirt])=>[
-    ['m321_'+part+'_daily',ordinary,part,basic,a,artBox[part],themed(part,baseColor,'#454241'),'日常装备；性价比优先。',{charm},'daily'],
-    ['m321_'+part+'_style',elegant,part,premium,b,artBox[part],themed(part,styleColor,'#423247'),'精品穿搭；替换时移除原来的装备加成。',{charm:charm+2,appeal,flirt},'style'],
+    ['m321_'+part+'_daily',ordinary,part==='pelvis'?'hips':part,basic,a,artBox[part==='pelvis'?'hips':part],themed(part==='pelvis'?'hips':part,baseColor,'#454241'),'日常装备；性价比优先。',{charm},'daily'],
+    ['m321_'+part+'_style',elegant,part==='pelvis'?'hips':part,premium,b,artBox[part==='pelvis'?'hips':part],themed(part==='pelvis'?'hips':part,styleColor,'#423247'),'精品穿搭；替换时移除原来的装备加成。',{charm:charm+2,appeal,flirt},'style'],
     ['m321_'+part+'_care',care,part,supply,c,'0 0 96 96',boxed(baseColor,'#564538','care'),'一次性护理；使用后提升基础身体值，不占装备槽。',{},'daily','consumable']
   ]);
   // Real-world silhouettes in the same muted, outlined vector style as the clothing.
@@ -150,7 +150,54 @@
   ].map(([artKey,name,part,price,points])=>[
     'm322_'+artKey,name,part,price,points,null,'','一次性情趣护理用品，使用后增加基础身体值。',{},'adult','consumable',artKey
   ]);
-  const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables].map((
+  // Longer cuts cover the mannequin; product art depicts only the garments or packaging.
+  const innerLayer=(fill,trim,cut)=>`<g fill="${fill}" stroke="#574e4c" stroke-width="1.6" stroke-linejoin="round">
+    <path d="${cut==='short'?'M125 189q25 8 50 0l4 39-24 2-5-10-5 10-24-2z':cut==='high'?'M127 177q23 7 46 0l5 29q-15 3-22 22h-12q-4-18-22-22z':'M123 192q27 8 54 0l-1 16q-13 3-20 20h-12q-6-15-20-20z'}"/>
+    <path d="${cut==='high'?'M126 185q24 7 48 0':'M123 198q27 8 54 0'}" fill="none" stroke="${trim}" stroke-width="3"/>
+    <path d="M140 203q10 4 20 0" stroke="${trim}" fill="none" opacity=".7"/>
+  </g>`;
+  const hipItems=[
+    ['rib','灰蓝罗纹内裤',65,4,'#8396ad','#c6d6dd','brief',{charm:1}],
+    ['boxer','墨绿平角内裤',125,8,'#546c59','#b9be96','short',{charm:3}],
+    ['high','燕麦高腰内裤',240,12,'#ba9775','#f1dfbe','high',{charm:4}],
+    ['silk','海棠丝缎内裤',620,22,'#995b73','#e4b6bb','brief',{appeal:6,flirt:4}],
+    ['trim','珍珠滚边内搭',1320,38,'#60597b','#f4dfc6','high',{charm:6,appeal:10,flirt:7}]
+  ].map(([key,name,price,points,fill,trim,cut,stats])=>[
+    'm330_hips_'+key,name,'hips',price,points,'112 172 76 66',innerLayer(fill,trim,cut),
+    ({short:'平角版型，裤脚有撞色细节。',high:'高腰版型，搭配撞色包边。',brief:'轻薄三角版型，配对比色腰带。'})[cut],
+    stats,stats.appeal?'style':'daily','equipment'
+  ]);
+  const razor='<g><path d="M44 32h10l4 46H39z" fill="#7b9b8f"/><rect x="26" y="23" width="44" height="13" rx="4" fill="#9da3a7"/><path d="M32 29h32m-23 16h14m-14 7h14" fill="none"/></g>';
+  const wrappedDevice=(fill,edge,seal,form)=>`<g><rect x="15" y="20" width="66" height="56" rx="12" fill="${fill}"/>
+    <path d="M16 46h64" opacity=".45"/>
+    ${form===0?`<circle cx="48" cy="51" r="13" fill="${edge}"/><circle cx="48" cy="51" r="6" fill="${fill}"/>`:
+      form===1?`<rect x="31" y="45" width="33" height="12" rx="6" fill="${edge}"/><path d="M52 47v8" stroke="${seal}"/>`:
+        `<path d="M35 56q-6-12 9-14 12-3 19 10-11 10-28 4z" fill="${edge}"/><path d="m43 51 8-3" stroke="${seal}"/>`}
+    <rect x="37" y="23" width="22" height="6" rx="3" fill="${seal}"/></g>`;
+  const privateGear=[
+    ['loop','柔韧环形情趣配件',420,14,4,6,'#a57d8d','#795d75','#e3c1bb',0],
+    ['mini','迷你静音情趣设备',1080,26,8,12,'#7b829d','#4f566d','#d5c5ab',1],
+    ['soft','轻柔款情趣设备',2780,56,16,23,'#b299ad','#75546b','#efd0b0',2]
+  ].map(([key,name,price,points,appeal,flirt,fill,edge,seal,form])=>{
+    illustrations['m330-'+key]=wrappedDevice(fill,edge,seal,form);
+    return ['m330_pelvis_'+key,name,'pelvis',price,points,null,'',
+      '私密部位专用装备，保留至更换。人物图上仅显示商品图标。',
+      {appeal,flirt},'adult','equipment','m330-'+key];
+  });
+  const privateCare=[
+    ['razor','一次性剃毛刀',35,3,'daily',razor],
+    ['wipes','私密洁护湿巾',75,6,'daily',illustrations['care-pouch']],
+    ['cream','私处美容霜',240,14,'daily',jar('#b191a0','#e7c7bb','<path d="M38 56h20v10H38z" fill="#eddbc5"/>')],
+    ['soothe','私密舒缓凝露',460,23,'daily',pump('#9eb2a1','#e4e2c7')],
+    ['travel','旅行护理套装',780,35,'daily',boxed('#9aa99c','#4b625b','care')],
+    ['pleasure','快感液',320,12,'adult',flask('#855b73','#b99968')+'<path d="M47 47l4 7 4 2-4 3-4 7-3-7-5-3 5-2z" fill="#f7dfb9"/>']
+  ].map(([key,name,price,points,kind,art])=>{
+    illustrations['m330-'+key]=art;
+    return ['m330_pelvis_'+key,name,'pelvis',price,points,null,'',
+      key==='pleasure'?'虚构游戏道具：使用后增加基础身体值，不改变人物意愿或关系。':'一次性外观护理：使用后增加基础身体值，不占装备槽。',
+      {},kind,'consumable','m330-'+key];
+  });
+  const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables,...hipItems,...privateGear,...privateCare].map((
     [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',artKey='']
   )=>Object.freeze({
     id,name,part,price,points,desc,image:artKey?productIcon(artKey):svg(box,art),artKey,
@@ -159,8 +206,10 @@
   })));
   const byId=new Map(catalog.map(row=>[row.id,row]));
   const legacyAdultArt=new Map(adultEquipment.filter(([id])=>id.startsWith('m321_')).map(([id,name])=>[name,byId.get(id)]));
+  const movedUnderwear=['rta_lace_underwear','m321_pelvis_daily','m321_pelvis_style'].map(id=>byId.get(id));
+  const oldSlotItem=(id,name)=>movedUnderwear.find(row=>id===row.id||(!id&&name===row.name));
   // Early history entries did not store the SKU. Resolve only matching names at their recorded slot.
-  const productArt=(id,name,part)=>byId.get(id)||(part?catalog.find(row=>row.part===part&&row.name===name):legacyAdultArt.get(name));
+  const productArt=(id,name,part)=>byId.get(id)||(part?((part==='pelvis'||part==='hips')&&oldSlotItem(id,name)||catalog.find(row=>row.part===part&&row.name===name)):legacyAdultArt.get(name));
   const N=()=>window.N2,I=()=>window.N2Items;
   const canView=(row,a)=>!row.adultOnly||Boolean(a?.age>=18&&window.HouseholdRelations?.adults(window.GameEngine));
   const quote=(row,id)=>row.adultOnly?(N().adultFee(id,row.price)):row.price;
@@ -175,5 +224,5 @@
     return {ok:true,msg:'已购买「'+row.name+'」，已放入背包。请到「我的外观」使用。'};
   }
   I().registerAll(catalog);
-  window.M3Clothing=Object.freeze({categories,kinds,catalog,buy,canView,quote,productArt});
+  window.M3Clothing=Object.freeze({categories,kinds,catalog,buy,canView,quote,productArt,oldSlotItem});
 })();
