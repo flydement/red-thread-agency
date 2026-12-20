@@ -20,3 +20,4 @@
 .m337-night-portrait .avatar-thumb {display:block;flex:0 0 38px;width:38px;height:38px;overflow:hidden;border-radius:.4rem}
 .m337-night-portrait .avatar-thumb>img,.m337-night-portrait .avatar-thumb>svg {display:block;width:100%;height:100%;object-fit:cover}
 .m337-night-portrait strong,.m337-night-portrait small {display:block;overflow-wrap:anywhere}
+.m338-venue-portraits {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));gap:.4rem}

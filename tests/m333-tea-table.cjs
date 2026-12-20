@@ -29,7 +29,19 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),path
   await open();assert.equal(await sel.locator('option[value=tea-f]').count(),0);
   assert(await pane.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   const balance=await p.evaluate(()=>N2.balance());
-  await start(ids[1],'oldshop');assert.match(await pane.innerText(),/意想不到/);
+  await sel.selectOption(ids[1]);await pane.locator('#m333TeaTopic').selectOption('oldshop');
+  const portrait=pane.locator('#m338TeaTablePortrait button');
+  assert.equal(await portrait.locator('.avatar-thumb').count(),1);
+  await portrait.click();assert.match(await p.locator('#modalSheet h2').innerText(),/人物资料/);
+  await p.getByRole('button',{name:'返回拼桌茶话'}).click();
+  assert.equal(await sel.inputValue(),ids[1]);
+  assert.equal(await pane.locator('#m333TeaTopic').inputValue(),'oldshop');
+  assert.equal(await btn('reply').count(),0);
+  await btn('start').click();assert.match(await pane.innerText(),/意想不到/);
+  await pane.locator('article [data-m338-venue-profile]').click();
+  await p.getByRole('button',{name:'返回拼桌茶话'}).click();
+  assert.equal(await btn('reply').count(),3);
+
   await load();await open();assert.match(await pane.innerText(),/老店的招牌/);
   await btn('reply').nth(2).click();assert.match(await pane.getByRole('status').innerText(),/熟悉度 \+3/);
   assert.match(await pane.innerText(),/招牌还红/);

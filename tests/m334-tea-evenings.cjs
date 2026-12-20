@@ -36,7 +36,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),path
   const state=()=>p.evaluate(()=>({money:GameEngine.state.money,ids:GameEngine.state.marriages.map(x=>[x.male.id,x.female.id]),
      friends:GameEngine.state.friends.length,dating:GameEngine.state.dating.length}));
   const before=await state(),other=JSON.stringify([ids.c,ids.d].sort());
-  await fromVenue();await send('tonight',ids.b);
+  await fromVenue();
+  const avatar=pane.locator('#m338TeaEveningPortraits button'),target=pane.locator('#m334TeaOther');
+  await target.selectOption(ids.b);
+  assert.equal(await avatar.count(),1);
+  await avatar.click();assert.match(await p.locator('#modalSheet h2').innerText(),/人物资料 · 李乙/);
+  await p.getByRole('button',{name:'返回晚间预约'}).click();assert.equal(await target.inputValue(),ids.b);
+  assert.equal(await pane.locator('article').count(),0);
+  await button('send').click();
   assert.match(await pane.innerText(),/本人确认 1\/2/);
   await role(ids.e,21,0,'park');await p.locator('#openInboxBtn').click();assert.equal(await p.locator('#m334TeaEveningsMail').count(),0);
   await role(ids.b,21,1,'park');await mail();assert(await button('confirm').isVisible());await button('refuse').click();
@@ -44,7 +51,17 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),path
   await role(ids.a,21);await fromVenue();await send('tonight',ids.b);assert.match(await pane.getByRole('status').innerText(),/不再重复/);
   await send('double',other);assert.match(await pane.innerText(),/本人确认 1\/4/);await button('revoke').click();
   assert.match(await pane.innerText(),/已撤回/);
-  await send('swap',other);
+  await pane.locator('#m334TeaKind').selectOption('swap');await target.selectOption(other);
+  assert.equal(await avatar.count(),2);
+  for(const [index,name] of ['周丙','马丁'].entries()){
+    await avatar.nth(index).click();
+    assert.match(await p.locator('#modalSheet h2').innerText(),new RegExp('人物资料 · '+name));
+    await p.getByRole('button',{name:'返回晚间预约'}).click();
+    assert.equal(await pane.locator('#m334TeaKind').inputValue(),'swap');
+    assert.equal(await target.inputValue(),other);
+    assert.match(await pane.locator('#m334TeaPreview').innerText(),/赵甲 ↔ 马丁/);
+  }
+  await button('send').click();
   assert.match(await pane.innerText(),/赵甲 ↔ 马丁；李乙 ↔ 周丙/);assert.match(await pane.innerText(),/本人确认 1\/4/);
   assert.equal(await button('confirm').count(),0);
   await role(ids.b,21,0,'park');await mail();await button('confirm').click();

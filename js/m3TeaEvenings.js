@@ -101,7 +101,7 @@
  }
  const unread=id=>N().actor()?.id===id?rows().filter(r=>member(r,id)&&status(r)==='pending'&&!acceptedIds(r).includes(id)).length:0;
  const visible=id=>N().actor()?.id===id&&rows().some(r=>member(r,id)&&S().day-r.day<=2);
- function open(ui,feedback='',onBack,kind='tonight'){
+ function open(ui,feedback='',onBack,kind='tonight',selected=''){
    const a=N().actor();if(!a)return;
    const esc=ui.escapeAttr,hasVenue=venue();
    if(!Object.hasOwn(labels,kind))kind='tonight';
@@ -129,6 +129,7 @@
       ${kind==='tonight'&&people.length||kind!=='tonight'&&couples.length?`<label class="n2-label" for="m334TeaOther">${kind==='tonight'?'邀请对象':'邀请另一对'}<select id="m334TeaOther"><option value="">请选择</option>
         ${kind==='tonight'?people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''):
           couples.map(([key,x])=>`<option value="${esc(key)}">${x.map(id=>esc(name(id))).join(' ＋ ')}</option>`).join('')}</select></label>
+        <div id="m338TeaEveningPortraits" class="m338-venue-portraits"></div>
         ${kind==='swap'?'<p id="m334TeaPreview" class="item-desc" aria-live="polite">先选择另一对，核对舞伴安排。</p>':''}
         ${button('send','以本人身份发出预约')}`:'<p>目前没有符合这类预约的人选。</p>'}`:'<p class="item-desc">发起或签到请前往老街茶馆；本人可从这里答复。</p>'}
       <h3>我的预约</h3>${cards||'<p>暂时没有预约。</p>'}</section>`,'n2-street-modal');
@@ -136,11 +137,29 @@
    const active=()=>pane.isConnected&&S()===state&&N().actor()?.id===a.id;
    pane.querySelector('#m334TeaKind')?.addEventListener('change',ev=>{if(active())open(ui,'',onBack,ev.target.value);});
    const sel=pane.querySelector('#m334TeaOther'),preview=pane.querySelector('#m334TeaPreview');
-   sel?.addEventListener('change',()=>{
-      if(!active()||!preview)return;
+   const portraits=pane.querySelector('#m338TeaEveningPortraits');
+   const selection=()=>kind==='tonight'?people.filter(p=>p.id===sel?.value):
+     (couples.find(([key])=>key===sel?.value)?.[1]||[]).map(person).filter(Boolean);
+   const refresh=()=>{
+      if(!active())return;
+      if(portraits)portraits.innerHTML=selection().map(p=>window.M3VenuePortrait.card(ui,p)).join('');
+      if(!preview)return;
       const target=cs.get(sel.value);
       preview.textContent=target?'舞伴安排：'+a.name+' ↔ '+name(target[1])+'；'+name(own.find(id=>id!==a.id))+' ↔ '+name(target[0])+'。':
         '先选择另一对，核对舞伴安排。';
+   };
+   if(sel){
+      if([...sel.options].some(o=>o.value===selected))sel.value=selected;
+      sel.addEventListener('change',refresh);refresh();
+   }
+   pane.addEventListener('click',ev=>{
+      const button=ev.target.closest('[data-m338-venue-profile]');
+      if(!button||!active()||!venue())return;
+      const p=selection().find(p=>p.id===button.dataset.m338VenueProfile);
+      const before=sel?.value||'';
+      window.M3VenuePortrait.open(ui,p,'返回晚间预约',()=>{
+        open(ui,feedback,onBack,kind,before);return document.getElementById('m334TeaEvenings');
+      });
    });
    pane.querySelectorAll('[data-m334-tea]').forEach(el=>el.onclick=()=>{
       if(!active())return;
@@ -148,7 +167,7 @@
       if(action==='back')return onBack?onBack():ui.closeModal();
       const result=action==='send'?make(kind,sel?.value||''):act(el.dataset.m334Id,action);
       if(result.ok)ui.renderAll?.();
-      open(ui,result.msg,onBack,kind);
+      open(ui,result.msg,onBack,kind,action==='send'&&result.ok?'':sel?.value);
       document.querySelector('#m334TeaEvenings [role=status]')?.scrollIntoView({block:'nearest'});
    });
  }

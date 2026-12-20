@@ -70,7 +70,7 @@
   store(c);
   return ok((matched?'这句话接得投缘。':'你们都笑了，但各自想的重点不同。')+(gain?'熟悉度 +'+gain+'。':'熟悉度已满。'));
  }
- function open(ui,feedback='',onBack){
+ function open(ui,feedback='',onBack,draft={}){
   const c=current();if(!c)return ui.toast?.('拼桌茶话只在茶馆白天开放。','warn');
   const a=c.a,esc=ui.escapeAttr,pending=ownDraft(c),target=N().lookup(pending?.target);
   const t=pending&&Object.hasOwn(topics,pending.topic)&&topics[pending.topic];
@@ -84,12 +84,13 @@
     <p class="item-desc">白天免费拼桌。根据对方给的线索接一句，聊得投缘加 3 点熟悉度，其他接法加 1 点。不自动改变关系。</p>
     <p class="item-desc">今日已聊 ${counted(c)}/3 桌 · 同一对角色每天只结算一桌。</p><p role="status">${esc(feedback)}</p>
     ${pending?canFinish?`<article class="county-plan">
-       <h3>${esc(target.name)} · ${t.label}</h3><p>掌柜开场：「${t.opening}」</p>
+       <h3>${esc(target.name)} · ${t.label}</h3>${window.M3VenuePortrait.card(ui,target)}<p>掌柜开场：「${t.opening}」</p>
        <p>${esc(target.name)}：「${vibes[tone(target)]}」</p>
        ${t.choices.map((row,i)=>`<button type="button" class="n2-choice" data-m333-tea="reply" data-m333-choice="${i}">${row[1]}</button>`).join('')}
        ${btn('cancel','先到这里')}</article>`:`<p>对方已不便继续，或今日已经结算。</p>${btn('cancel','结束本桌')}`:
       counted(c)>=3?'<p>今天已经聊了三桌，明天再来。</p>':choices.length?`
       <label class="n2-label">跟谁拼桌<select id="m333TeaPerson"><option value="">请选择</option>${choices.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
+      <div id="m338TeaTablePortrait"></div>
       <label class="n2-label">请掌柜开个话题<select id="m333TeaTopic">${Object.entries(topics).map(([key,t])=>`<option value="${key}">${t.label}</option>`).join('')}</select></label>
       ${btn('start','询问是否愿拼桌')}`:'<p>暂无可拼桌的熟人。先去认识街坊，或明天再来。</p>'}
     ${recent.length?`<details class="county-plan" ${feedback.includes('投缘')||feedback.includes('重点')?'open':''}><summary>最近的茶话</summary><ol>${recent.map(r=>`<li>
@@ -97,13 +98,31 @@
       <p>接话：「${say(r)?.[1]||''}」</p><p>回应：「${r.matched?(say(r)?.[2]||''):'我倒没从这个角度想过，听着也有意思。'}」 · 熟悉度 +${Number(r.gain)||0}</p></li>`).join('')}</ol></details>`:''}
    </section>`,'n2-street-modal');
   const pane=document.getElementById('m333TeaTable'),state=S();
+  const select=pane.querySelector('#m333TeaPerson'),topic=pane.querySelector('#m333TeaTopic'),portrait=pane.querySelector('#m338TeaTablePortrait');
+  const currentPick=()=>choices.find(p=>p.id===select?.value);
+  const refresh=()=>{if(portrait)portrait.innerHTML=window.M3VenuePortrait.card(ui,currentPick());};
+  if(select){
+    if(choices.some(p=>p.id===draft.target))select.value=draft.target;
+    if(Object.hasOwn(topics,draft.topic))topic.value=draft.topic;
+    select.addEventListener('change',refresh);refresh();
+  }
+  pane.addEventListener('click',ev=>{
+    const button=ev.target.closest('[data-m338-venue-profile]');
+    if(!button||!pane.isConnected||S()!==state||N().actor()?.id!==a.id||!atTable())return;
+    const p=canFinish?target:currentPick();
+    if(p?.id!==button.dataset.m338VenueProfile)return;
+    const before={target:select?.value,topic:topic?.value};
+    window.M3VenuePortrait.open(ui,p,'返回拼桌茶话',()=>{
+      open(ui,feedback,onBack,before);return document.getElementById('m333TeaTable');
+    });
+  });
   pane.querySelectorAll('[data-m333-tea]').forEach(el=>el.onclick=()=>{
    if(!pane.isConnected||S()!==state||N().actor()?.id!==a.id||!atTable())return;
    const action=el.dataset.m333Tea;
    if(action==='back')return onBack?onBack():ui.closeModal();
    const result=act(action,el.dataset.m333Choice??pane.querySelector('#m333TeaPerson')?.value??'',pane.querySelector('#m333TeaTopic')?.value);
    if(result.ok)ui.renderAll?.();
-   open(ui,result.msg,onBack);document.querySelector('#m333TeaTable [role=status]')?.scrollIntoView({block:'nearest'});
+   open(ui,result.msg,onBack,result.ok?{}:{target:select?.value,topic:topic?.value});document.querySelector('#m333TeaTable [role=status]')?.scrollIntoView({block:'nearest'});
   });
  }
  window.M3TeaTable={open,act};
