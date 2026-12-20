@@ -94,12 +94,12 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8769';
    await p.evaluate(()=>{const m=GameEngine.state.marriages[0];GameUI.openCharacterProfileModal(m.female,{isMarried:true,marriageId:m.id,role:'female'});});
    assert.match(await p.locator('#profilePregnancy').innerText(),/怀孕中 · 匿名记录.*父亲：未知/);
    await p.locator('#profilePrivateHistory summary').click();
-   assert.match(await p.locator('#profileAnonymousCount').innerText(),/一夜情次数：1/);
+   assert.match(await p.locator('#profileAnonymousCount').innerText(),/一夜情次数：3/);
    assert.ok(!(await p.locator('#profilePrivateHistory').innerText()).includes('匿名测试单身'));
    await p.reload();
    const after = await p.evaluate(f=>{
     const e=GameEngine,s=e.state,m=s.marriages[0];
-    if(AnonymousLedger.countForPerson(e,f.male)!==2 || s.anonymousPregnancies.length!==3)throw Error('save lost pending or count');
+    if(AnonymousLedger.countForPerson(e,f.male)!==4 || s.anonymousPregnancies.length!==3)throw Error('save lost pending or count');
     m.children=Array.from({length:4},(_,i)=>({id:'full-anon-'+i,nickname:'旧记录'+i,gender:'f',birthYear:s.year,birthMonth:s.month,birthDay:1,age:0}));
     e.sandboxAdvanceOneYear();
     const births=s.childLifeArchive.filter(r=>r.child?.fatherUnknown&&[f.single,f.spouse,f.third].includes(r.child.custodianId));

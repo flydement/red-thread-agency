@@ -76,11 +76,11 @@
     return true;
   }
 
-  function recordMany(eng,people,{count=true,actual=false,unprotected=false,occurrences=1}={}) {
+  function recordMany(eng,people,{count=true,actual=false,unprotected=false,occurrences=1,perPeerOccurrences=occurrences}={}) {
     if(!eng||!enabled(eng)||!Array.isArray(people))return false;
     let any=false;
     for(const p of people){if(adult(p)&&lockPerson(eng,p))any=true;}
-    if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count,unprotected,occurrences});
+    if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count,unprotected,occurrences,perPeerOccurrences});
     return any;
   }
 

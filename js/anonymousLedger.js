@@ -269,10 +269,12 @@
     if (actor && window.N2?.spendEnergy) {
       window.N2.spendEnergy(actor.id, 5 * ids.length, '匿名者活动',{bodyActivity:'intimacy',intimacyPartners:group});
     }
-    window.PrivateHistory?.recordMany?.(eng,group,{unprotected:risky||guaranteed});
+    // Every participant counts each other participant once. A specific pair still shares one encounter.
+    const occurrences=group.length-1;
+    window.PrivateHistory?.recordMany?.(eng,group,{unprotected:risky||guaranteed,occurrences,perPeerOccurrences:1});
     const nextCounts = Object.create(null);
     Object.assign(nextCounts,counts(eng));
-    for (const p of group) nextCounts[p.id] = Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id) + 1);
+    for (const p of group) nextCounts[p.id] = Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id) + occurrences);
     eng.state.anonymousCounts = nextCounts;
     if(!guaranteed&&price&&!payment.personal){eng.state.money-=sharedCost;if(identity()&&window.N2.sharedWallet)eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+sharedCost;}
     if (risky || guaranteed) {
@@ -284,10 +286,10 @@
     const flirtReward=window.N2?.awardFlirtBonus?.(group,'匿名活动')||{total:0,msg:''};
     eng.saveGame();
     const paid=guaranteed?guaranteedPay.summary:payment?.personal?payment.summary:'已支付 '+money(sharedCost)+' 游戏经费';
-    return {ok:true,venue:venueId,reactions:feedback(group.length),flirtBonus:flirtReward.total,guaranteedDelta:guaranteed?guaranteedPay.delta:0,msg:(guaranteed?paid+'，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
+    return {ok:true,venue:venueId,occurrences,reactions:feedback(group.length),flirtBonus:flirtReward.total,guaranteedDelta:guaranteed?guaranteedPay.delta:0,msg:(guaranteed?paid+'，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
       paidSafe?'已安全付费登记 · '+paid+'，不会新增怀孕。':
       risky?'已登记 · '+paid+'。'+(accepted.length?'若有后续，仅在当事人个人页显示。':'当前组合不会产生孕期。'):
-        '已安全登记，不会新增怀孕。')+flirtReward.msg};
+        '已安全登记，不会新增怀孕。')+`本场 ${group.length} 人，每位参与者计 +${occurrences} 次。`+flirtReward.msg};
   }
 
   function settle(eng) {
@@ -527,7 +529,7 @@
         ${actor&&active(eng)?`<p class="item-desc" id="anonymousPersonalCount">本人已登记 ${count(eng,actor.id)} 次</p>`:''}</header>
       ${!active(eng)?'<p class="item-desc">请在县城来信开启成人关系与家庭剧情。</p>':!people.length?
       '<p class="item-desc">当前没有可选择的成年角色。</p>':actor&&!people.some(p=>p.id===actor.id)?
-      '<p class="item-desc">当前身份不能参加成人匿名交流。请切换到符合条件且愿意的成年角色。</p>':`<p class="item-desc">选择 2–5 位成年人。只记录每个人独立的私密次数，不保存与谁一起；不会改变关系、好感或伴侣。</p>
+      '<p class="item-desc">当前身份不能参加成人匿名交流。请切换到符合条件且愿意的成年角色。</p>':`<p class="item-desc">选择 2–5 位成年人。完成后每人按同场其他参与者人数计次，不计自己；例如 4 人场每人记 3 次。台账只显示本人累计次数。</p>
       <nav class="anonymous-local-nav" aria-label="匿名者台账分区">
         <button type="button" class="btn-subtle" data-anonymous-jump="anonymousParticipants">① 选人物 <span id="anonymousPickerCount">0/5</span></button>
         <button type="button" class="btn-subtle" data-anonymous-jump="anonymousVenueSection">② 场景互动</button>

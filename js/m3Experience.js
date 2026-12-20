@@ -140,15 +140,16 @@
     const unprotected=risk>q.disclosedUnprotected?min(total,risk-q.disclosedUnprotected):0n;
     return Number(unprotected*1000n/total)/1000;
   }
-  function record(e,people,{countForRank=true,unprotected=false,occurrences=1}={}){
+  function record(e,people,{countForRank=true,unprotected=false,occurrences=1,perPeerOccurrences=occurrences}={}){
     if(!enabled(e)||!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return;
-    const increment=BigInt(occurrences),unique=new Map();
+    if(!Number.isSafeInteger(perPeerOccurrences)||perPeerOccurrences<1||perPeerOccurrences>occurrences)return;
+    const increment=BigInt(occurrences),peerIncrement=BigInt(perPeerOccurrences),unique=new Map();
     for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
     for(const id of unique.keys()){
       const row=entry(e,id)||{},shared={...row.shared335},unsafe={...row.sharedUnprotected343};
       for(const other of unique.keys())if(other!==id){
-        const key='p:'+other;shared[key]=(savedValue(shared,other)+increment).toString();
-        if(unprotected===true)unsafe[key]=(savedValue(unsafe,other)+increment).toString();
+        const key='p:'+other;shared[key]=(savedValue(shared,other)+peerIncrement).toString();
+        if(unprotected===true)unsafe[key]=(savedValue(unsafe,other)+peerIncrement).toString();
       }
       put(e,id,{actual335:(normalize(row.actual335)+increment).toString(),shared335:shared,
         ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+increment).toString(),sharedUnprotected343:unsafe}:{}),
