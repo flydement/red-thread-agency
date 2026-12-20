@@ -16,9 +16,9 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
   document.querySelector('#n2CommerceStreet').click();return p.id;
  });
  const btn=id=>page.locator('[data-n2-street='+id+']');
- const byArt=page.locator('[data-catalog-art]:not([data-catalog-art$="-stockings"]) img');
+ const byArt=page.locator('[data-catalog-art] img');
  await btn('clothing').click();
- await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('[data-catalog-art]:not([data-catalog-art$="-stockings"]) img')];return imgs.length===22&&imgs.every(i=>i.complete&&i.naturalWidth>0&&i.naturalHeight>0);});
+ await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('[data-catalog-art] img')];return imgs.length===22&&imgs.every(i=>i.complete&&i.naturalWidth>0&&i.naturalHeight>0);});
  assert.equal(await byArt.evaluateAll(imgs=>new Set(imgs.map(i=>i.src)).size),22);
  const styleCheck=await page.locator('.m314-product img').evaluateAll(imgs=>{
   const style=i=>{const s=getComputedStyle(i);return [i.getBoundingClientRect().width,i.getBoundingClientRect().height,s.backgroundColor,s.padding,s.objectFit].join(',');};

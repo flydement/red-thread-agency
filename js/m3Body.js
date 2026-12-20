@@ -141,7 +141,7 @@
     const paused=storedSlots(a.id)[part.id]?.adultOnly&&!adultAvailable(a.id);
     const replacement=current&&choices.find(x=>pending?.id===x.id&&pending.old===current.id);
     const log=r=>{
-      const art=window.M3Clothing?.productArt(r.itemId,r.item);
+      const art=window.M3Clothing?.productArt(r.itemId,r.item,r.part);
       if(art)r={...r,image:art.image||r.image,desc:art.desc};
       return `<li><span class="m311-record"><i class="m311-icon">${icon(r,esc)}</i><span>
       <strong>${esc(byId.get(r.part).label)} · ${esc(r.item)}</strong>${r.desc?`<small>${esc(r.desc)}</small>`:''}
@@ -198,7 +198,7 @@
       if(result.ok)ui.renderAll?.();
       redraw(part.id,result.msg);
     };
-    root.querySelector('#m321GoShop')?.addEventListener('click',()=>onShop?onShop(part.id):window.N2Street?.openShop(ui,'clothing',{clothingPart:part.id,onBodyBack:()=>open(ui,{selected:part.id,onBack,backLabel})}));
+    root.querySelector('#m321GoShop')?.addEventListener('click',()=>onShop?onShop(part.id):window.N2Street?.openShop(ui,'clothing',{clothingPart:part.id,onProfileBack:()=>{if(N().actor()?.id===a.id)N().openOwnProfile(ui);},onBodyBack:()=>open(ui,{selected:part.id,onBack,backLabel})}));
     root.querySelector('#m311Cancel')?.addEventListener('click',()=>redraw(part.id,''));
     root.querySelector('#m311Confirm')?.addEventListener('click',ev=>{
       if(!root.isConnected||N().actor()?.id!==a.id||ev.target.disabled)return;

@@ -52,11 +52,11 @@
       '<div><dt>'+(balance>=price?'支付后余额':'尚差')+'</dt><dd>'+cash(balance>=price?balance-price:price-balance)+'</dd></div></dl>';
   }
   let releaseLabel=null;
-  function openPanel(ui,title,actor,body,bind,{backTo,notice,focus}={}){
+  function openPanel(ui,title,actor,body,bind,{backTo,backLabel='返回商业街',notice,focus}={}){
     releaseLabel?.();
     ui.openModal('<section class="relationship-desk" id="n2StreetPanel" aria-labelledby="n2StreetTitle">'+
       '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="n2StreetTitle" tabindex="-1">'+safe(ui,title)+'</h2>'+
-      (backTo?button('back','返回商业街'):'')+'</div>'+
+      (backTo?button('back',backLabel):'')+'</div>'+
       '<p class="n2-street-wallet"><span>'+safe(ui,api().walletLabel(actor.id))+'</span><strong id="n2StreetBalance">'+cash(profile(actor).balance)+'</strong>'+
       '<small>'+(api().walletMode(actor.id)==='shared'?'与红娘共用':'不扣事务所资金')+'</small></p></header>'+hint(ui,notice)+'<div class="n2-street-body">'+body+'</div></section>','n2-street-modal');
     const root=document.getElementById('n2StreetPanel');
@@ -193,7 +193,7 @@
     api().save();
     return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
   }
-  function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',onBodyBack=null}={}){
+  function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',onBodyBack=null,onProfileBack=null}={}){
     const model=api(),actor=model?.actor(),store=window.M3Clothing, inv=window.N2Items;
     if(!actor){open(ui);return;}
     const allowed=store.catalog.filter(row=>store.canView(row,actor));
@@ -202,7 +202,7 @@
     if(!store.categories.some(([id])=>id===clothingPart))clothingPart='all';
     const types=[['all','全部类型'],['equipment','装备'],['consumable','消耗品']];
     if(!types.some(([id])=>id===itemType))itemType='all';
-    const state={clothingPart,kind,itemType,onBodyBack};
+    const state={clothingPart,kind,itemType,onBodyBack,onProfileBack};
     const price=row=>store.quote(row,actor.id);
     const visible=allowed.filter(row=>(clothingPart==='all'||row.part===clothingPart)&&(kind==='all'||row.kind===kind)&&(itemType==='all'||row.type===itemType));
     const select=(id,label,options,value)=>'<label for="'+id+'">'+label+'<select id="'+id+'">'+options.map(([key,title])=>
@@ -249,7 +249,7 @@
               });
             });
         });
-      },{backTo:()=>open(ui,'clothing'),notice,focus});
+      },{backTo:onProfileBack||(()=>open(ui,'clothing')),backLabel:onProfileBack?'返回个人页':'返回商业街',notice,focus});
   }
   function beauty(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
