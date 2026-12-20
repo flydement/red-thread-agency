@@ -8,6 +8,8 @@
     {key:'contour',name:'胸部增大',icon:'◇',part:'chest',price:1200,body:45,stats:{appeal:6},desc:'提升胸部外观护理评分。'},
     {key:'laser',name:'激光脱毛',icon:'✦',part:'legs',price:600,body:30,stats:{},desc:'提升腿部外观护理评分，不改其他属性。'},
     {key:'personal',name:'私处美容',icon:'❀',part:'pelvis',price:950,body:35,stats:{appeal:2,flirt:4},desc:'提升私密部位外观护理评分。'},
+    {key:'koreanMakeover',name:'韩式整容',icon:'✦',part:'head',price:20000,body:0,stats:{},makeover:true,
+     desc:'按角色性别选择新立绘，可对比预览。只改变立绘，不改身体值、属性或关系。'},
     {key:'selfDescription',name:'处女膜修复',icon:'◇',part:'pelvis',price:5000,body:0,stats:{},selfDescription:true,
      desc:'仅限虚构游戏。办理后解锁「经历自述」；只改个人档案的自述展示，不修改真实记录、次数或属性。外观不能证明性经历。'}
   ].map(row=>Object.freeze({...row,stats:Object.freeze(row.stats)})));
@@ -16,9 +18,35 @@
   function eligible(p){
     return Boolean(p&&Number.isFinite(p.age)&&p.age>=18&&N().playable(p)&&!N().isNearDeath(p.id));
   }
+  const portraits=()=>window.PortraitEngine;
+  function portraitClone(actor,templateId){
+    const clone={...actor,look:{...actor.look}};
+    if(templateId)Object.assign(clone.look,{templateId,_v2Resolved:true,_manualLocked:true});
+    return clone;
+  }
+  function makeoverOptions(actor){
+    const engine=portraits(),gender=actor.gender,prefix=gender==='F'?'f_':'m_';
+    const before=engine.resolveLook(portraitClone(actor)).templateId;
+    const meta={...window.PORTRAIT_SUMMER,...window.PORTRAIT_RETRO};
+    const candidates=engine.getTemplatesByGender(gender,actor).filter(id=>
+      id.startsWith(prefix)&&id!==before&&!['f_teen_fresh','m_teen_campus'].includes(id)&&
+      engine.resolveLook(portraitClone(actor,id)).templateId===id);
+    const ageGap=id=>Number.isFinite(meta[id]?.age)?Math.abs(meta[id].age-actor.age):100;
+    candidates.sort((a,b)=>ageGap(a)-ageGap(b));
+    return {before,gender,candidates:candidates.map((id,i)=>({id,label:meta[id]?.name||((gender==='F'?'女士':'男士')+'方案 '+(i+1))}))};
+  }
+  function makeoverArt(actor,templateId){
+    return portraits().renderPortraitSVG(portraitClone(actor,templateId));
+  }
   function preview(actor,key){
     const row=byKey.get(key);
     if(!row||!eligible(actor)||N().actor()?.id!==actor.id)return fail('仅当前可行动的成年角色可办理。');
+    if(row.makeover){
+      if(!['F','M'].includes(actor.gender)||!portraits())return fail('没有可用的立绘方案。');
+      const options=makeoverOptions(actor);
+      if(!options.candidates.length)return fail('当前人物没有其他可换的立绘。');
+      return {ok:true,row,body:0,stats:[],hasChange:true,...options};
+    }
     const p=N().profile(actor.id);
     if(row.selfDescription){
       if(!window.CountyChronicle.data(E().state).adults)return fail('请先开启成人剧情。');
@@ -30,15 +58,25 @@
     const hasChange=body>0||stats.some(s=>s.gain>0);
     return {ok:true,body,stats,hasChange,row};
   }
-  function buy(actorId,key,source){
+  function buy(actorId,key,source,selection){
     const model=N(),e=E(),actor=model.actor();
     if(!actor||actor.id!==actorId||source!==model.walletMode(actorId))return fail('主角或付款钱包已切换，请返回重新确认。');
     const q=preview(actor,key);
     if(!q.ok)return q;
     if(!q.hasChange)return fail('该项目涉及的属性都已到上限，未扣款。');
+    if(q.row.makeover&&(!selection||selection.before!==q.before||
+       !q.candidates.some(row=>row.id===selection.templateId)))return fail('请选择不同的有效立绘；原立绘变更后需要重新预览。未扣款。');
     const profile=model.profile(actorId);
 
     if(!model.pay(q.row.price,actorId,{source}))return fail('当前钱包余额不足，未扣款。');
+    if(q.row.makeover){
+      const copies=new Set([actor,...(window.FamilyLife.roster(e).get(actorId)||[])]);
+      for(const person of copies)person.look=portraitClone(person,selection.templateId).look;
+      portraits().clearCacheForCharacter(actorId);
+      B().recordService(actorId,{...q.row,desc:'已更换立绘，未改变属性或关系。'},0,[]);
+      model.save();
+      return {ok:true,msg:'已支付 ¥20,000，韩式整容的新立绘已生效。'};
+    }
     if(q.row.selfDescription){
       profile.m332SelfDescription={unlocked:true,choice:'record'};
       model.save();
@@ -67,5 +105,5 @@
     N().save();
     return {ok:true,msg:'已保存经历自述。原有统计和规则未改动。'};
   }
-  window.M3Beauty=Object.freeze({catalog,preview,buy,selfLabels,selfDescription,updateSelfDescription});
+  window.M3Beauty=Object.freeze({catalog,preview,buy,makeoverArt,selfLabels,selfDescription,updateSelfDescription});
 })();

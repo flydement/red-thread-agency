@@ -68,7 +68,7 @@
     }
   }
   function confirmPurchase(ui,actor,trigger,{title,cost,description='',extraHtml='',cancelId='cancel',confirmId='confirm',
-      cancelLabel='取消',validate,onConfirm,onResult}={}){
+      cancelLabel='取消',validate,onConfirm,onResult,setup}={}){
     const root=trigger?.closest('#n2StreetPanel,#n2Growth'),model=api();
     if(!root?.isConnected||!sameActor(actor)||root.querySelector('#m344PurchaseDialog')||
        !Number.isSafeInteger(cost)||cost<0)return;
@@ -92,6 +92,7 @@
     dialog.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();dismiss();}});
     dialog.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
     submit.disabled=!canPay(actor,cost);
+    setup?.(dialog,submit);
     listen(dialog,confirmId,()=>{
       if(done||submit.disabled||!dialog.isConnected||!dialog.open)return;
       const failure=window.GameEngine.state!==state||!sameActor(actor)?'当前人物已更换，未扣款。':
@@ -330,10 +331,36 @@
         });
       },{backTo:onProfileBack||(()=>open(ui,'clothing')),backLabel:onProfileBack?'返回个人页':'返回商业街',notice,focus});
   }
+  function makeoverCheckout(ui,actor,trigger,q,onResult){
+    const service=window.M3Beauty,label=q.gender==='F'?'女士':'男士';
+    const art=(id)=>service.makeoverArt(actor,id);
+    let selected='';
+    confirmPurchase(ui,actor,trigger,{title:'韩式整容 · '+label+'立绘',cost:q.row.price,
+      description:'仅更换立绘。确认前可预览，不扣款。',
+      extraHtml:'<label class="n2-label m370-look-select">选择'+label+'立绘<select id="m370LookChoice">'+
+        '<option value="">请选择新立绘</option>'+q.candidates.map(p=>'<option value="'+safe(ui,p.id)+'">'+safe(ui,p.label)+'</option>').join('')+'</select></label>'+
+        '<div class="m370-look-preview"><figure>'+art(q.before)+'<figcaption>当前立绘</figcaption></figure>'+
+        '<figure><div id="m370LookPreview" aria-live="polite"><span>选择后预览</span></div><figcaption>新立绘</figcaption></figure></div>',
+      cancelId:'beauty-cancel',confirmId:'beauty-confirm',
+      setup:(dialog,submit)=>{
+        const select=dialog.querySelector('#m370LookChoice'),preview=dialog.querySelector('#m370LookPreview');
+        const update=()=>{
+          selected=q.candidates.some(p=>p.id===select.value)?select.value:'';
+          preview.innerHTML=selected?art(selected):'<span>选择后预览</span>';
+          submit.disabled=!selected||!canPay(actor,q.row.price);
+        };
+        select.addEventListener('change',update);update();
+      },
+      validate:()=>{const live=service.preview(actor,q.row.key);return !live.ok?live.msg:
+        live.before!==q.before||!live.candidates.some(p=>p.id===selected)?'立绘或可选方案已变化，请重新确认。':'';},
+      onConfirm:source=>service.buy(actor.id,q.row.key,source,{before:q.before,templateId:selected}),
+      onResult
+    });
+  }
   function beauty(ui,notice,focus,position){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const service=window.M3Beauty, model=api(), p=profile(actor);
-    const actual=q=>q.ok?(q.row.selfDescription?'解锁经历自述 · 不改经历记录和次数':
+    const actual=q=>q.ok?(q.row.makeover?'可选 '+q.candidates.length+' 款'+(q.gender==='F'?'女士':'男士')+'立绘':q.row.selfDescription?'解锁经历自述 · 不改经历记录和次数':
       ['身体值 +'+q.body,...q.stats.map(stat=>stat.label+' +'+stat.gain)].join(' · ')):'';
     const blocked=q=>!q.ok?q.msg:!q.hasChange?'身体值和本项目关联的属性都已满。':'';
     const visible=service.catalog.filter(row=>!row.selfDescription||window.CountyChronicle.data(window.GameEngine.state).adults);
@@ -351,12 +378,14 @@
         for(const row of visible)listen(root,'beauty-'+row.key,event=>{
           const q=service.preview(actor,row.key),failure=blocked(q);
           if(failure){ui.toast?.(failure,'warn');return;}
+          const onResult=(out,pos)=>{if(out.ok)ui.renderAll?.();beauty(ui,{...out,inlineReceipt:true},btnSelector('beauty-'+row.key),pos);};
+          if(row.makeover)return makeoverCheckout(ui,actor,event.currentTarget,q,onResult);
           confirmPurchase(ui,actor,event.currentTarget,{title:'确认办理 · '+row.name,cost:row.price,
             description:row.selfDescription?row.desc:'加成以当前上限为准，取消不会扣款。',
             extraHtml:'<p class="county-plan">'+safe(ui,actual(q))+'</p>',cancelId:'beauty-cancel',confirmId:'beauty-confirm',
             validate:()=>{const live=service.preview(actor,row.key);return blocked(live)||(actual(live)!==actual(q)?'属性已变化，请重新核对加成。':'');},
             onConfirm:source=>service.buy(actor.id,row.key,source),
-            onResult:(out,pos)=>{if(out.ok)ui.renderAll?.();beauty(ui,{...out,inlineReceipt:true},btnSelector('beauty-'+row.key),pos);}});
+            onResult});
         });
       },{backTo:()=>open(ui,'beauty'),notice,focus});
   }

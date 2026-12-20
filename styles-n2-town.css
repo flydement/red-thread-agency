@@ -586,3 +586,12 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 @media(max-width:640px),(max-height:520px) {
   #encounterActions > button { min-height: 44px; }
 }
+
+.m370-look-select{display:grid;gap:.3rem;margin:.6rem 0}
+.m370-look-select select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px}
+.m370-look-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;max-width:23rem;margin:.55rem auto;text-align:center}
+.m370-look-preview figure{display:grid;grid-template-rows:1fr auto;gap:.25rem;min-width:0;margin:0}
+.m370-look-preview figure>img,.m370-look-preview figure>div{box-sizing:border-box;width:100%;aspect-ratio:3/4;max-height:31dvh;min-width:0;overflow:hidden;border:1px solid #d7c6ad;border-radius:.5rem;background:#f1e7d7}
+.m370-look-preview figure>div{display:grid;place-items:center}
+.m370-look-preview figure img{max-height:31dvh}
+.m370-look-preview figcaption{font-size:.92rem}
