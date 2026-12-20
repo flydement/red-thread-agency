@@ -16,22 +16,29 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
   document.querySelector('#n2CommerceStreet').click();return p.id;
  });
  const btn=id=>page.locator('[data-n2-street='+id+']');
- const byPhoto=page.locator('.m322-packshot img');
+ const byArt=page.locator('[data-catalog-art] img');
  await btn('clothing').click();
- await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('.m322-packshot img')];return imgs.length===22&&imgs.every(i=>i.complete&&i.naturalWidth===384&&i.naturalHeight===384);});
- assert.equal(await byPhoto.evaluateAll(imgs=>new Set(imgs.map(i=>i.src)).size),22);
+ await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('[data-catalog-art] img')];return imgs.length===22&&imgs.every(i=>i.complete&&i.naturalWidth>0&&i.naturalHeight>0);});
+ assert.equal(await byArt.evaluateAll(imgs=>new Set(imgs.map(i=>i.src)).size),22);
+ const styleCheck=await page.locator('.m314-product img').evaluateAll(imgs=>{
+  const style=i=>{const s=getComputedStyle(i);return [i.getBoundingClientRect().width,i.getBoundingClientRect().height,s.backgroundColor,s.padding,s.objectFit].join(',');};
+  return {same:new Set(imgs.map(style)).size===1,allSvg:imgs.every(i=>i.getAttribute('src').startsWith('data:image/svg+xml;'))};
+ });
+ assert.deepEqual(styleCheck,{same:true,allSvg:true});
  const shop=page.locator('#n2StreetPanel');
  assert(await shop.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
  await shop.locator('#m322ShopType').selectOption('consumable');
  await shop.locator('#m321ShopKind').selectOption('daily');
- assert.equal(await byPhoto.count(),9);
+ assert.equal(await byArt.count(),9);
  await btn('buy-m322_hand-cream').click();
- assert(await shop.locator('.m322-shop-preview img').isVisible());await btn('clothing-confirm').click();
+ assert(await shop.locator('.m322-shop-preview img').isVisible());
+ assert.match(decodeURIComponent(await shop.locator('.m322-shop-preview img').getAttribute('src')),/data-product="hand-cream"/);
+ await btn('clothing-confirm').click();
  await shop.locator('#m321ShopKind').selectOption('adult');
- assert.equal(await byPhoto.count(),5);
+ assert.equal(await byArt.count(),5);
  await btn('buy-m322_personal-gel').click();await btn('clothing-confirm').click();
  await shop.locator('#m322ShopType').selectOption('equipment');
- assert.equal(await byPhoto.count(),8);
+ assert.equal(await byArt.count(),8);
  await btn('buy-m322_eye-mask').click();await btn('clothing-confirm').click();
  await btn('clothing-body').click();
  const body=page.locator('#m310Body'),part=id=>body.locator('.m310-part[data-m310-part='+id+']');
@@ -59,10 +66,10 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
   return {paths,stats:N2.balance(id,'personal'),blocked:blocked.ok,capped:capped.ok,
     gel:N2Items.getCount('m322_personal-gel',id),cream:N2Items.getCount('m322_hand-cream',id)};
  },actor);
- assert(checks.paths.length>=2&&checks.paths.every(path=>path.includes('travel-massager.webp')));
+ assert(checks.paths.length>=2&&checks.paths.every(path=>decodeURIComponent(path).includes('data-product="travel-massager"')));
  assert.deepEqual([checks.stats,checks.blocked,checks.capped,checks.gel,checks.cream],[9505,false,false,1,1]);
  assert.deepEqual(errors,[]);
- console.log('PASS',width,height,'22 product photos, filters, checkout preview, effect, old equipment photos, reload, mode and cap');
+ console.log('PASS',width,height,'22 unified retail illustrations, filters, checkout preview, effect, old equipment artwork, reload, mode and cap');
  await page.close();
 }
 }finally{await browser.close()}

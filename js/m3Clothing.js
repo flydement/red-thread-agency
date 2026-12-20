@@ -1,6 +1,6 @@
 'use strict';
 (function(){
-  // Photo packshots are separate from the small illustrated on-body overlays.
+  // Product thumbnails and worn layers share a flat illustrated palette.
   const svg=(box,art)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'">'+art+'</svg>');
   const categories=Object.freeze([['head','头戴'],['neck','颈饰'],['upper','身穿'],['hands','手饰'],['chest','贴身上装'],['belly','腹部'],['waist','腰饰'],['pelvis','贴身下装'],['legs','腿部'],['feet','脚穿']].map(Object.freeze));
@@ -83,7 +83,36 @@
     ['m321_'+part+'_style',elegant,part,premium,b,artBox[part],themed(part,styleColor,'#423247'),'精品穿搭；替换时移除原来的装备加成。',{charm:charm+2,appeal,flirt},'style'],
     ['m321_'+part+'_care',care,part,supply,c,'0 0 96 96',boxed(baseColor,'#564538','care'),'一次性护理；使用后提升基础身体值，不占装备槽。',{},'daily','consumable']
   ]);
-  const photos='assets/m3-catalog/';
+  // Real-world silhouettes in the same muted, outlined vector style as the clothing.
+  const pump=(color,label)=>`<path d="M43 24v-9h10v4h13v5H51" fill="#57544e"/><rect x="38" y="24" width="20" height="9" rx="2" fill="#8e8173"/><path d="M39 33h18q12 0 12 12v32q0 6-6 6H33q-6 0-6-6V45q0-12 12-12z" fill="${color}"/><rect x="32" y="49" width="32" height="17" rx="3" fill="${label}"/><path d="M38 55h20m-18 5h16" opacity=".35"/>`;
+  const jar=(color,cap,detail='')=>`<path d="M25 41h46v32q0 8-8 9H33q-8-1-8-9z" fill="${color}"/><rect x="22" y="35" width="52" height="12" rx="4" fill="${cap}"/><path d="M31 72q17 5 34 0" fill="none" stroke="#fff1d6" opacity=".65"/>${detail}`;
+  const flask=(color,cap)=>`<path d="M41 34h14q13 3 13 15v28q0 6-6 6H34q-6 0-6-6V49q0-12 13-15z" fill="${color}"/><rect x="39" y="19" width="18" height="16" rx="2" fill="${cap}"/><path d="M34 53q14 4 28 0v17q-14 4-28 0z" fill="#e9dbc4"/>`;
+  const illustrations={
+    'choker':'<ellipse cx="48" cy="43" rx="34" ry="15" fill="#a65b63"/><ellipse cx="48" cy="40" rx="29" ry="9" fill="#f0e7d5"/><rect x="44" y="27" width="8" height="7" rx="2" fill="#ccac68"/><path d="M48 68c-15-9-7-17 0-10 7-7 15 1 0 10z" fill="#c8a053"/>',
+    'wrist-ribbons':'<g fill="#9c4b5a"><ellipse cx="48" cy="37" rx="33" ry="10"/><ellipse cx="48" cy="60" rx="33" ry="10"/></g><path d="M21 36q15-6 22 1-10 7-22-1zm32 1q9-7 22-1-12 8-22 1zM21 59q15-6 22 1-10 7-22-1zm32 1q9-7 22-1-12 8-22 1z" fill="#643640"/><rect x="43" y="31" width="10" height="12" rx="2" fill="#d5b177"/><rect x="43" y="54" width="10" height="12" rx="2" fill="#d5b177"/>',
+    'pearl-jewelry':'<path d="M24 18q-12 38 24 41 36-3 24-41m-51 23q5 29 27 27 22 2 27-27M23 51q9 28 25 28 16 0 25-28" fill="none" stroke="#a18454"/><path d="M21 29q-3 22 27 29 30-7 27-29M22 47q8 22 26 21 18 1 26-21M27 60q9 19 21 19t21-19" stroke="#f9e8bf" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 5" fill="none"/>',
+    'travel-massager':'<path d="M18 58c0-14 23-28 44-26 11 1 18 7 17 16-1 15-25 25-46 25-9 0-15-6-15-15z" fill="#784d69"/><path d="M24 56q13-15 33-17" fill="none" stroke="#ad7b8c"/><circle cx="60" cy="54" r="4" fill="#ad7b8c"/><path d="M33 71q24 3 41-11" fill="none" stroke="#563851"/>',
+    'quiet-massager':'<path d="M19 62c0-12 13-20 27-24 13-4 21-16 29-12 10 5 2 16-1 24-6 18-17 26-36 24-11-1-19-5-19-12z" fill="#9c83a2"/><path d="M20 63q20 14 46-2l-4 8q-23 17-42-1z" fill="#bfaa85"/><path d="M28 54q11-10 27-13" fill="none" stroke="#c5aac7"/><circle cx="61" cy="52" r="3" fill="#c5aac7"/>',
+    'eye-mask':'<path d="M17 42q31-16 62 0v13q-31-13-62 0z" fill="#9b5f70"/><path d="M23 38q25-10 50 0v18q-1 13-13 11l-12-7-12 7q-12 2-13-11z" fill="#bd8190"/><path d="M28 43q20-8 40 0" fill="none" stroke="#ebbbc0"/>',
+    'personal-gel':pump('#ac748b','#e9d5c7'),
+    'massage-oil':flask('#a36d44','#c3a064'),
+    'care-pouch':'<rect x="15" y="30" width="57" height="35" rx="10" fill="#855b73"/><path d="M17 38h53m-9 0v6" fill="none" stroke="#e0b56f"/><path d="m52 53 27 2-1 22-29-3z" fill="#f1e3ce"/><path d="m57 50 25 4-2 20-25-3z" fill="#f9edd9"/><path d="m59 56 19 3m-19 3 18 3" opacity=".35"/>',
+    'moon-chain':'<ellipse cx="48" cy="45" rx="34" ry="19" fill="none" stroke="#a98950"/><ellipse cx="48" cy="45" rx="34" ry="19" fill="none" stroke="#dcc080" stroke-dasharray="0 5" stroke-linecap="round" stroke-width="4"/><path d="M49 62v5m3 0q-11 6-2 13 8 2 9-4-10 2-7-9z" fill="#d2ac58"/>',
+    'support-cushion':'<path d="m18 40 40-8 22 28-40 10-22-9z" fill="#a77283"/><path d="m18 40 22 30 40-10v8l-40 12-22-10z" fill="#865667"/><path d="m23 42 33-6 18 23-33 8z" fill="none" stroke="#cb9ca5" stroke-dasharray="2 3"/>',
+    'rose-candle':'<path d="M24 37h39l-3 38q-16 5-33 0z" fill="#ad6b70"/><ellipse cx="43.5" cy="37" rx="19.5" ry="8" fill="#edbeb2"/><path d="M44 37v-6" fill="none"/><ellipse cx="68" cy="63" rx="9" ry="20" transform="rotate(-25 68 63)" fill="#c8a577"/>',
+    'massage-balm':jar('#a0809d','#c2b0af','<path d="M33 60q16-10 30 0-15 10-30 0z" fill="#e7c899"/>'),
+    'hair-serum':flask('#a7ae85','#72815d')+'<path d="M43 19v-5q0-5 5-5t5 5v5" fill="#72815d"/>',
+    'neck-mask':'<path d="m17 30 54-7 6 41-54 7z" fill="#a6aa83"/><path d="m26 37 55-3 2 39-55 4z" fill="#f1e6cf"/><path d="m30 41 47-2m-45 33 46-3m-33-18 17-1" fill="none" stroke="#999c7b"/>',
+    'body-scrub':jar('#87a9ac','#dbddcb','<path d="M36 58h24v9H36z" fill="#d2ded4"/><path d="M39 63h18" opacity=".45"/>'),
+    'hand-cream':'<path d="M28 24h40l-9 46H37z" fill="#e2c88d"/><path d="M28 24h40v6H28zm9 46h22v10H37z" fill="#eee0be"/><path d="M39 44q9-7 18 0-9 7-18 0zm3 8h12" fill="#a08361" opacity=".67"/>',
+    'body-balm':jar('#c58e95','#d9aaa8','<path d="M34 59q14-8 28 0-14 9-28 0z" fill="#e9b8aa"/>'),
+    'warm-compress':'<rect x="20" y="26" width="56" height="47" rx="6" fill="#c88957"/><rect x="25" y="31" width="46" height="37" rx="4" fill="#da9d66" stroke-dasharray="2 3"/><path d="M39 57q-4-5 0-11m9 11q-4-5 0-11m9 11q-4-5 0-11" fill="none" stroke="#f6d5ac"/>',
+    'leg-lotion':pump('#7b8967','#e3dfbe'),
+    'foot-salts':jar('#8888a3','#bbb2c0','<path d="m40 60 6-7 5 7-5 7zm11 4 5-5 5 5-5 6z" fill="#d0c2db"/>'),
+    'care-lotion':pump('#c99756','#f0dbac')
+  };
+  const productIcon=key=>svg('0 0 96 96',`<g data-product="${key}"><ellipse cx="48" cy="82" rx="30" ry="4" fill="#76604f" opacity=".13"/><g stroke="#51453f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${illustrations[key]}</g></g>`);
+
   const premiumCare=[
     ['hair-serum','青柚发丝精华','head',280,16],
     ['neck-mask','双片保湿颈膜','neck',420,23],
@@ -94,8 +123,8 @@
     ['leg-lotion','积雪草舒缓乳','legs',510,25],
     ['foot-salts','薰衣草矿盐泡脚粉','feet',260,14],
     ['care-lotion','琥珀滋养身体乳','waist',980,46]
-  ].map(([photo,name,part,price,points])=>[
-    'm322_'+photo,name,part,price,points,null,'','一次性护理：使用后增加基础身体值，不占装备槽。',{},'daily','consumable',photo
+  ].map(([artKey,name,part,price,points])=>[
+    'm322_'+artKey,name,part,price,points,null,'','一次性护理：使用后增加基础身体值，不占装备槽。',{},'daily','consumable',artKey
   ]);
   const maskArt='<g fill="#b67785" stroke="#724554" stroke-width="1.5"><path d="M128 49q22-5 44 0l-2 10q-9 4-15 0-5-4-10 0-6 4-15 0z"/><path d="M133 51q6-2 12-1m10 0q6-1 12 1" stroke="#efbec5" fill="none"/></g>';
   const pearlArt='<g fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M136 89q14 25 28 0" stroke="#a58a52"/><path d="M131 102q19 22 38 0m-40 6q21 24 42 0" stroke="#fff0cb" stroke-dasharray="0 4"/></g>';
@@ -109,8 +138,8 @@
     ['m322_eye-mask','eye-mask','玫瑰缎面眼罩','head',250,12,3,4,maskArt,'轻薄玫瑰色缎面配柔软束带。'],
     ['m322_moon-chain','moon-chain','月弧情趣腰链','waist',1750,42,12,14,chainArt,'黄铜细链，配弯月吊饰。'],
     ['m322_support-cushion','support-cushion','绒面情趣靠垫','belly',2450,52,6,12,'','用配件图标标在腹部；不更改身形。']
-  ].map(([id,photo,name,part,price,points,appeal,flirt,art,desc])=>[
-    id,name,part,price,points,null,art,desc,{appeal,flirt},'adult','equipment',photo
+  ].map(([id,artKey,name,part,price,points,appeal,flirt,art,desc])=>[
+    id,name,part,price,points,null,art,desc,{appeal,flirt},'adult','equipment',artKey
   ]);
   const adultConsumables=[
     ['personal-gel','水基润滑凝露','pelvis',180,11],
@@ -118,13 +147,13 @@
     ['care-pouch','随身清洁湿巾','hands',100,6],
     ['rose-candle','晚香氛围蜡烛','belly',290,15],
     ['massage-balm','紫雾按摩膏','legs',760,35]
-  ].map(([photo,name,part,price,points])=>[
-    'm322_'+photo,name,part,price,points,null,'','一次性情趣护理用品，使用后增加基础身体值。',{},'adult','consumable',photo
+  ].map(([artKey,name,part,price,points])=>[
+    'm322_'+artKey,name,part,price,points,null,'','一次性情趣护理用品，使用后增加基础身体值。',{},'adult','consumable',artKey
   ]);
   const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables].map((
-    [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',photo='']
+    [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',artKey='']
   )=>Object.freeze({
-    id,name,part,price,points,desc,image:photo?photos+photo+'.webp?v=1':svg(box,art),photo:Boolean(photo),
+    id,name,part,price,points,desc,image:artKey?productIcon(artKey):svg(box,art),artKey,
     wearArt:type==='equipment'&&art?svg('0 0 300 390',art):'',type,kind,adultOnly:kind==='adult',
     bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze(statEffects),buyLocation:'服装店',targetLabel:'我的外观'
   })));

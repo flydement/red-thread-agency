@@ -210,7 +210,7 @@
     const cards=(part)=>visible.filter(row=>row.part===part).sort((a,b)=>price(a)-price(b)).map(row=>{
       const stock=inv.getCount(row.id,actor.id), cost=price(row), unavailable=!canPay(actor,cost);
       const stats=window.M3Body.describeStats(row.statEffects);
-      return '<article class="m314-product'+(row.photo?' m322-packshot':'')+'"><img decoding="async" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name+'商品立绘')+'">'+
+      return '<article class="m314-product"'+(row.artKey?' data-catalog-art="'+safe(ui,row.artKey)+'"':'')+'><img class="m323-shop-thumb" decoding="async" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name+'商品立绘')+'">'+
         '<div><strong>'+safe(ui,row.name)+'</strong><p class="m321-kind">'+store.kinds[row.kind]+' · '+(row.type==='equipment'?'装备':'消耗品')+'</p>'+
         '<p class="item-desc">身体值 +'+row.points+(stats?' · '+stats:'')+(stock?' · 背包 '+stock:'')+'</p>'+
         '<p class="item-desc">'+safe(ui,row.desc)+'</p></div>'+
@@ -233,8 +233,8 @@
         for(const row of visible)listen(root,'buy-'+row.id,()=>{
           if(!sameActor(actor)){open(ui);return;}
           const source=model.walletMode(actor.id),cost=price(row);
-          openPanel(ui,'确认购买 · '+row.name,actor,(row.photo?'<div class="m322-shop-preview"><img src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'"><div><strong>'+safe(ui,row.name)+'</strong><p>'+safe(ui,row.desc)+'</p><p>身体值 +'+row.points+
-              (window.M3Body.describeStats(row.statEffects)?' · '+window.M3Body.describeStats(row.statEffects):'')+'</p></div></div>':'')+checkout(ui,actor,cost)+
+          openPanel(ui,'确认购买 · '+row.name,actor,'<div class="m322-shop-preview"><img class="m323-shop-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'"><div><strong>'+safe(ui,row.name)+'</strong><p>'+safe(ui,row.desc)+'</p><p>身体值 +'+row.points+
+              (window.M3Body.describeStats(row.statEffects)?' · '+window.M3Body.describeStats(row.statEffects):'')+'</p></div></div>'+checkout(ui,actor,cost)+
             '<p class="item-desc">购买后放入背包，不会自动装备或加分。</p>'+
             actions(button('clothing-cancel','返回服装店')+button('clothing-confirm','确认购买',true)),dialog=>{
               const submit=dialog.querySelector(btnSelector('clothing-confirm'));

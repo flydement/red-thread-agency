@@ -26,7 +26,7 @@
   const activeSlots=(equipped,id,e=E())=>Object.fromEntries(Object.entries(equipped).filter(([,it])=>!it.adultOnly||adultAvailable(id,e)));
   const slots=(id,e=E())=>Object.fromEntries(Object.entries(activeSlots(storedSlots(id,e),id,e)).map(([part,it])=>{
     const row=window.M3Clothing?.productArt(it.id,it.name);
-    return [part,row?.photo?{...it,image:row.image,wearArt:row.wearArt,desc:row.desc}:it];
+    return [part,row?.artKey?{...it,image:row.image,wearArt:row.wearArt,desc:row.desc}:it];
   }));
   const effective=(base,equipped)=>Math.min(MAX,base+Object.values(equipped).reduce((total,it)=>total+it.points,0));
   const score=(id,e=E())=>effective(foundation(id,e),slots(id,e));
@@ -141,7 +141,7 @@
     const replacement=current&&choices.find(x=>pending?.id===x.id&&pending.old===current.id);
     const log=r=>{
       const art=window.M3Clothing?.productArt(r.itemId,r.item);
-      if(art?.photo)r={...r,image:art.image,desc:art.desc};
+      if(art?.artKey)r={...r,image:art.image,desc:art.desc};
       return `<li><span class="m311-record"><i class="m311-icon">${icon(r,esc)}</i><span>
       <strong>${esc(byId.get(r.part).label)} · ${esc(r.item)}</strong>${r.desc?`<small>${esc(r.desc)}</small>`:''}
       ${describeStats(r.statEffects)?`<small>装备加成：${describeStats(r.statEffects)}</small>`:''}
