@@ -20,6 +20,11 @@
   const assigned=(day,id,except='')=>rows().some(r=>r.id!==except&&r.day===day&&r.status==='accepted'&&involves(r,id));
   const availability=(initiator,guest)=>Boolean(initiator&&guest&&initiator.id!==guest.id&&
     [initiator,guest].every(p=>p.n2TalkPreference!==false&&p.n2OutingPreference!==false));
+  const thriftyPlaces=new Set(['teahouse','book']);
+  const thrifty=(id,place,source)=>source==='personal'&&thriftyPlaces.has(place)&&
+    E().getUnspokenSecretEntries(id).some(entry=>entry.effect==='thrifty_outings');
+  const fare=(place,discount)=>discount&&thriftyPlaces.has(place)?Math.ceil(places[place].price*4/5):places[place].price;
+  const rowFare=row=>fare(row.place,row.thriftyFare===true&&row.source==='personal'&&row.kind!=='date'&&!row.forcedImmediate);
   const quickPlaces=new Set(['park','teahouse','book']);
   const mayQuickAccept=(a,b,place)=>quickPlaces.has(place)&&availability(a,b)&&b.n2OutingQuickOptIn===true&&
     [a,b].every(p=>p.age>=18&&N().playable(p)&&p.willingness!==0&&!p.needsParentConfirm&&!p.countyHouseholdPressure&&!N().isNearDeath(p.id))&&
@@ -32,9 +37,10 @@
     if(rows().some(r=>active(r)&&involves(r,a.id)&&involves(r,b.id)))return fail('双方已有未完成的邀约，请先处理旧邀约。');
     if(rows().filter(r=>r.kind!=='date'&&r.created===today()&&r.from===a.id).length>=5)return fail('今日最多发送 5 封邀约。');
     const state=E().state;
-    const quick=mayQuickAccept(a,b,place);
+    const quick=mayQuickAccept(a,b,place),source=N().walletMode(a.id);
+    const discount=thrifty(a.id,place,source);
     state.n2Outings=[...rows().filter(r=>r.day>=today()-30),{
-      id:'n2out_'+(E().uid++),from:a.id,to:b.id,place,day,status:quick?'accepted':'invited',created:today(),source:N().walletMode(a.id),attendance:[]
+      id:'n2out_'+(E().uid++),from:a.id,to:b.id,place,day,status:quick?'accepted':'invited',created:today(),source,attendance:[],...(discount?{thriftyFare:true}:{})
     }];
     N().save();return quick?{ok:true,quick,msg:'对方已开启快捷接约。行程已加入双方周历，仍需当天签到；现在不扣费。'}:success('邀约已寄出。对方须以本人身份回信，本次不扣费。');
   }
@@ -82,11 +88,12 @@
       r.attendance=[...sign];N().save();return success('已签到，等待另一位本人确认到场。');
     }
     const source=r.source==='shared'?'shared':'personal';
-    if(!N().pay(offer.price,r.from,{source}))return fail((source==='shared'?'共用':'发起人个人')+'钱包余额不足，未结算。');
+    const cost=rowFare(r);
+    if(!N().pay(cost,r.from,{source}))return fail((source==='shared'?'共用':'发起人个人')+'钱包余额不足，未结算。');
     r.attendance=[...sign];r.status='done';r.completed=today();
     const boost=window.RelationshipBackground?.pair(initiator,guest)||0;
     r.gain=N().gainRapport(other(r,a.id),offer.gain+boost);
-    N().save();return success(`活动完成，熟悉度 +${r.gain}。 ${offer.price?`${source==='shared'?'共用钱包':'发起人的个人钱包'}支出 ¥${offer.price}。`:'没有扣费。'}`);
+    N().save();return success(`活动完成，熟悉度 +${r.gain}。 ${cost?`${source==='shared'?'共用钱包':'发起人的个人钱包'}支出 ¥${cost}。`:'没有扣费。'}`);
   }
   const status={invited:'待回信',accepted:'已约定',done:'已完成',declined:'已谢绝',canceled:'已取消',expired:'已过期'};
   function upcoming(id){
@@ -99,8 +106,9 @@
   function preview(ui,el,a,b,place){
     const spot=window.N2Moments.scripts[place],offer=places[place];
     if(!a||!b||!spot||!offer){el.replaceChildren();return;}
+    const discount=thrifty(a.id,place,N().walletMode(a.id)),cost=fare(place,discount);
     window.N2Talk.postcard(ui,el,{scene:spot.scene,people:[a,b],title:spot.title,
-      note:offer.label+' · '+(offer.price?N().walletLabel(a.id)+' ¥'+offer.price:'免费')});
+      note:offer.label+' · '+(cost?N().walletLabel(a.id)+' ¥'+cost+(discount?' · 精打细算八折':''):'免费')});
   }
   function open(ui,section='calendar',feedback='',peerId=''){
     const a=N().actor();
@@ -111,7 +119,7 @@
     const card=(r,buttons='')=>`<article class="county-plan n2-life-entry"><div><strong>${places[r.place].label} · ${esc(name(other(r,a.id)))}</strong>
       <p class="item-desc">第 ${Number(r.day)} 天 · ${status[active(r)||!['invited','accepted'].includes(r.status)?r.status:'expired']||'未登记'}
       ${r.status==='accepted'?` · 已签到 ${Number(r.attendance?.length)||0}/2`:''}
-      ${places[r.place].price?' · '+(r.from===a.id?(r.source==='shared'?'共用钱包':'个人钱包'):'邀请人支付')+' ¥'+places[r.place].price:' · 免费'}</p></div>
+      ${places[r.place].price?' · '+(r.from===a.id?(r.source==='shared'?'共用钱包':'个人钱包'):'邀请人支付')+' ¥'+rowFare(r)+(r.thriftyFare===true?'（八折）':''):' · 免费'}</p></div>
       <div class="county-choices">${buttons}${r.status==='done'&&person(other(r,a.id))?
         `<button type="button" class="${r.memory?'btn-subtle':'btn-jade'}" data-n2-moment="${esc(r.id)}">${r.memory?'重温':'走进'}「${esc(window.N2Moments.scripts[r.place].title)}」</button>`:''}</div></article>`;
     const nav=`<nav class="county-choices" aria-label="个人日程入口">
@@ -124,7 +132,7 @@
       view=known.length?`<div id="n2LifePreview" aria-live="polite"></div>
         <p class="item-desc">普通邀约需对方同意并按期签到；也可选择「付费强制立刻约会」（场地费 + ¥${forceDateExtraFee} 加急费），跳过等待立即赴约。</p>
         <label class="n2-label">邀请对象<select id="n2LifePeer">${known.map(b=>`<option value="${esc(b.id)}" ${peerId===b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
-        <label class="n2-label">场地<select id="n2LifePlace">${Object.entries(places).map(([id,p])=>`<option value="${id}">${p.label} · ${p.price?'¥'+p.price:'免费'}</option>`).join('')}</select></label>
+        <label class="n2-label">场地<select id="n2LifePlace">${Object.entries(places).map(([id,p])=>`<option value="${id}">${p.label} · ${p.price?'¥'+fare(id,thrifty(a.id,id,N().walletMode(a.id))):'免费'}</option>`).join('')}</select></label>
         <label class="n2-label">安排日期（普通邀约）<select id="n2LifeDay">${Array.from({length:7},(_,i)=>`<option value="${day+i}">第 ${day+i} 天${i===0?'（今天）':''}</option>`).join('')}</select></label>
         <p class="item-desc" id="n2LifeQuickHint" role="status" hidden></p>
         <div class="county-choices"><button type="button" class="btn-subtle" id="n2LifeSend">寄出普通邀约</button>

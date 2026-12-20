@@ -5580,6 +5580,8 @@
         '天选小姐之人',
         '超强精力者',
         '交流王者',
+        '精打细算',
+        '街坊能手',
         '偏爱现任伴侣的私密时光',
         '喜欢两人独处',
         '偏好多人成伴',
@@ -5604,6 +5606,8 @@
     getUnspokenSecretEffectCatalog() {
       return [
         { id: 'foreign', label: '外籍全面加成', desc: '对外籍对象交流+4、心动+12、第三者/秘密关系概率+18%', re: /外国人|外籍|跨国|洋人|老外/ },
+        { id: 'thrifty_outings', label: '普通出行费八折', desc: '用个人钱包发起茶馆小聚或书店读书会时，场地费八折。发邀约时锁价，双方到场才扣费。不影响共用钱包、酒店和加急约会。', re: /^精打细算$/ },
+        { id: 'neighborhood_pro', label: '街坊兼职完工薪酬 +20%', desc: '新接的街坊兼职完工薪酬增加 20%，接单时锁价。仍须完成规定工时，薪酬只发到自己的钱包。', re: /^街坊能手$/ },
         { id: 'conversation_king', label: '话题熟悉度 · 快速接约', desc: '普通对话不限次数，重复话题也能继续增加熟悉度，最高 100。仅主动开启快捷接约的熟人会即时接受普通活动；酒店、亲密与私密预约仍须各自确认。', re: /^交流王者$/ },
         { id: 'stamina_reserve', label: '额外精力 +500', desc: '额外精力上限 +500，优先消耗，不叠加。休息、用餐与诊所可恢复；不会解除精力耗尽或濒死。', re: /^超强精力者$/ },
         { id: 'chosen_worker', label: '成人职业专长', desc: '现职为失足妇女时，成人活动费用与精力减半、专属收入翻倍、风骚额外 +100；自然风险降至 1%，不改特殊剧情。', re: /^天选小姐之人$/ },
@@ -5698,6 +5702,8 @@
           case 'foreign':
             if (target.isForeign === true) add(entry, 12, 4, 0.18);
             break;
+          case 'thrifty_outings':
+          case 'neighborhood_pro':
           case 'conversation_king': // Not a general acceptance modifier.
           case 'stamina_reserve':
           case 'chosen_worker':
