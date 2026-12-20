@@ -52,7 +52,8 @@
     m_elder_sixty:     'assets/portraits/m_elder_sixty.jpg'
   };
 
-  const ATLAS = window.PORTRAIT_ATLAS;
+  const summer = window.PORTRAIT_SUMMER || {};
+  const ATLAS = Object.assign({},window.PORTRAIT_ATLAS,Object.fromEntries(Object.entries(summer).map(([id,entry])=>[id,entry.tile])));
   const ATLAS_ROOT = 'assets/portraits/unified/';
   const STYLE_CHOICES = [
     ['auto','按人物气质'], ['sweet','甜美可爱'], ['playful','俏皮灵动'], ['elegant','温婉优雅'],
@@ -177,6 +178,9 @@
     m_intl_kr_minjun: ["kr", 29, "#302622", "#d7a98b", "#485e52", ""],
     m_intl_sea_arun: ["sea", 31, "#322720", "#b78964", "#a27455", ""],
   };
+  for (const [id,entry] of Object.entries(summer)) {
+    if (entry.region) INTL_PHOTOS[id] = [entry.region,entry.age,entry.hairColor,entry.skin,entry.top,entry.hair];
+  }
   for (const id of Object.keys(ATLAS)) {
     if (!TEMPLATE_FILES[id]) TEMPLATE_FILES[id] = id.startsWith('f_')
       ? 'assets/portraits/f_gentle_nurse.jpg' : 'assets/portraits/m_honest_tech.jpg';
@@ -184,7 +188,7 @@
   const LEGACY_INTL_FILES = new Set(["f_intl_black_muslim", "f_intl_black_sec", "f_intl_jp_haruka", "f_intl_kr_jimin", "f_intl_sea_nora", "f_intl_wf_blonde_chic", "f_intl_wf_brunette_office", "f_intl_wf_redhead_artsy", "f_intl_white_chris", "f_intl_white_sec", "m_intl_black_chris", "m_intl_black_muslim", "m_intl_jp_kenta", "m_intl_kr_minjun", "m_intl_sea_arun", "m_intl_white_chris", "m_intl_white_muslim", "m_intl_wm_blonde_sporty", "m_intl_wm_brunette_suit", "m_intl_wm_senior_warm"]);
 
   // 部分母版自带原生眼镜，避免重复叠加镜框
-  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_artist_glasses', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty', 'm_intl_wm_senior_warm', 'f_intl_jp_kaori']);
+  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_artist_glasses', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty', 'm_intl_wm_senior_warm', 'f_intl_jp_kaori', ...Object.keys(summer).filter(id=>summer[id].glasses)]);
 
   // 29套写实母版精确眼部锚点标定（基于 360x480 规范画布，彻底解决眼镜上下/左右偏移与比例失调）
   const TEMPLATE_EYE_CALIBRATION = {
@@ -512,13 +516,39 @@
     if (!pool.length) return null;
     const pref = char.preferredTemplateId;
     if (pool.includes(pref) && (!opts.force || pref !== opts.prevTemplateId)) return pref;
-    if (pool.length > 1) pool = pool.filter(id => id !== opts.prevTemplateId);
     const age = Number(char.age) || 30;
+    // Do not prefer young summer faces for older new people; keep saved/manual ones.
+    const matchesAge = pool.filter(id => !summer[id] || Math.abs(summer[id].age-age) <= 10);
+    if (matchesAge.length) pool = matchesAge;
+    if (pool.length > 1) pool = pool.filter(id => id !== opts.prevTemplateId);
     const target = char.useYoungPortrait ? Math.min(age, 34) : age;
     const distance = id => Math.abs(INTL_PHOTOS[id][1] - target);
     const nearest = Math.min(...pool.map(distance));
     const nearAge = pool.filter(id => distance(id) <= nearest + 9);
     return nearAge[hashSeed(char.id || char.name) % nearAge.length];
+  }
+
+  const summerLocal = {
+    F:Object.keys(summer).filter(id=>id.startsWith('f_')&&!summer[id].region),
+    M:Object.keys(summer).filter(id=>id.startsWith('m_')&&!summer[id].region)
+  };
+  function rotateStreetPortrait(char, used, shown) {
+    const first=resolveLook(char);
+    // Only new, automatically illustrated adult street extras in the new art's age range.
+    if (!/^char_\d+$/.test(String(char?.id)) || char.age < 18 || char.age > 38 ||
+        first._manualLocked || char.preferredTemplateId) {
+      shown.add(first.templateId);
+      return first.templateId;
+    }
+    const gender=char.gender==='F'?'F':'M';
+    const source=char.isForeign?getInternationalPool(char).filter(id=>summer[id]):summerLocal[gender];
+    const similar=source.filter(id=>Math.abs(summer[id].age-char.age)<=8);
+    const pick=(ids)=>ids.length?ids[hashSeed(char.id+'|summer')%ids.length]:null;
+    const key=pick(similar.filter(id=>!shown.has(id)&&!used.has(id)))||
+      pick(similar.filter(id=>!shown.has(id)))||first.templateId;
+    if(key!==first.templateId)char.look={...first,templateId:key,_v2Resolved:true};
+    shown.add(key);
+    return key;
   }
 
   function resolveLook(char, opts = {}) {
@@ -1382,7 +1412,7 @@
       : baseSwatch;
     const palette = swatch
       ? {h:swatch[0], s:swatch[1], lShift:swatch[2]}
-      : (INTL_PHOTOS[look.templateId] ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0]);
+      : ((INTL_PHOTOS[look.templateId] || summer[look.templateId]) ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0]);
     const keepLongHair = char.gender === 'F' && ![
       'f_auntie_market','f_senior_warm','f_elder_sixty','f_playful_beret','f_cozy_ribbon',
       'f_intl_black_sec','f_intl_jp_kaori','f_intl_kr_soyeon'
@@ -1699,7 +1729,7 @@
         request.pending.clear();
         queuePhotoRender();
       };
-      img.src = ATLAS_ROOT + group + '.webp?v=27';
+      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : '.webp?v=27');
     }
     if (request.failed) {
       missingPhotos.add(key);
@@ -1776,7 +1806,8 @@
   // 同步输出 32-bit 高清像素小人配色特征（与写实立绘衣着颜色完全对应）
   function getPixelSpriteSpec(char) {
     const look = resolveLook(char);
-    const photo = INTL_PHOTOS[look.templateId];
+    const extra=summer[look.templateId];
+    const photo = INTL_PHOTOS[look.templateId] || (extra?[null,extra.age,extra.hairColor,extra.skin,extra.top,extra.hair]:null);
     const {styling, style, acc} = getWardrobeRendering(char, look);
     const styledTop = COLOR_SWATCHES[styling.color]?.[3] || {
       summer:'#b3d2db',daily:'#788b78',formal:'#6f3e57',tshirt:'#9dbbc4',polo:'#5a86a8',camisole:'#d990a2',
@@ -1895,6 +1926,7 @@
     clearCacheForCharacter,
     refreshLookForAttributes,
     resolveLook,
+    rotateStreetPortrait,
     renderPortraitSVG,
     getAvatarCanvasImage,
     getPixelSpriteSpec,

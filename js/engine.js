@@ -1159,11 +1159,16 @@
       if (!sc) return;
       const isGolden = sc.goldenPeriods.includes(this.state.period) || (sc.weekendHot && (this.state.day % 7 >= 5));
       const count = isGolden ? 4 : 3;
+      const previous=this.state.sceneCandidates[sceneId]||[];
+      const recentLooks=new Set(previous.map(p=>p.look?.templateId).filter(Boolean));
+      const shown=new Set();
       const list = [];
       for (let i = 0; i < count; i++) {
-        list.push(this.generateRandomCharacter(sceneId, { streetEncounter:true }));
+        const char=this.generateRandomCharacter(sceneId, { streetEncounter:true });
+        window.PortraitEngine?.rotateStreetPortrait?.(char,recentLooks,shown);
+        list.push(char);
       }
-      window.FamilyLife.afterSceneRefresh(this,sceneId,list,this.state.sceneCandidates[sceneId]||[]);
+      window.FamilyLife.afterSceneRefresh(this,sceneId,list,previous);
       this.state.sceneCandidates[sceneId] = list;
     }
 

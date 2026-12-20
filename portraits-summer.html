@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>红线事务所 · 夏日新面孔</title>
+<style>
+:root{color-scheme:light;--paper:#f8f1e6;--ink:#30271e;--jade:#275c4c;--line:#e2d3bf}*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+main{max-width:1080px;padding:clamp(14px,4vw,32px);margin:auto}
+a{color:var(--jade);text-underline-offset:.25em}h1{margin:.45rem 0;font:700 clamp(26px,5vw,40px)/1.2 Georgia,serif}
+p{margin:.45rem 0 .8rem}.filters{display:flex;flex-wrap:wrap;gap:7px;margin:1rem 0}
+button{min-height:44px;padding:6px 13px;border:1px solid var(--line);border-radius:7px;background:#fffaf2;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--jade);color:white;border-color:var(--jade)}
+#grid{display:grid;gap:9px;grid-template-columns:repeat(auto-fill,minmax(min(130px,42vw),1fr))}
+figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fffdf7}
+.art{aspect-ratio:3/4;background-color:#fcfcfa;background-repeat:no-repeat}
+figure.hero{border-color:#749a86}figcaption{padding:6px 8px;font-size:.82rem}
+</style>
+<script src="js/portraitSummer.js?v=m3.63" defer></script></head>
+<body><main>
+<a href="./?v=m3.63">返回红线事务所</a>
+<h1>夏日新面孔</h1><p>街景新遇到的成年街坊会从新旧立绘中挑选。已经认识的人保留原来的脸。</p>
+<div class="filters" id="filters" aria-label="筛选立绘">
+<button type="button" data-filter="all" aria-pressed="true">全部</button>
+<button type="button" data-filter="local" aria-pressed="false">本地</button>
+<button type="button" data-filter="intl" aria-pressed="false">外国角色</button>
+<button type="button" data-filter="f" aria-pressed="false">女性</button>
+<button type="button" data-filter="m" aria-pressed="false">男性</button>
+</div>
+<p id="count" role="status"></p><div id="grid"></div>
+</main>
+<script>
+window.addEventListener('DOMContentLoaded',()=>{
+ const rows=Object.entries(window.PORTRAIT_SUMMER||{}).sort((a,b)=>Number(b[1].glasses&&b[1].tile[0].endsWith('-reference'))-Number(a[1].glasses&&a[1].tile[0].endsWith('-reference')));
+ const grid=document.getElementById('grid'),count=document.getElementById('count'),filters=document.getElementById('filters');
+ const origin={jp:'日本',kr:'韩国',sea:'东南亚',africa:'非洲裔',west:'欧美'};
+ const observer=new IntersectionObserver(entries=>{for(const v of entries)if(v.isIntersecting){v.target.style.backgroundImage='url("assets/portraits/unified/'+v.target.dataset.pack+'.webp?v=363")';observer.unobserve(v.target);}},{rootMargin:'160px'});
+ function draw(key){
+  observer.disconnect();grid.replaceChildren();
+  const chosen=rows.filter(([id,m])=>key==='all'||key==='intl'&&m.region||key==='local'&&!m.region||id.startsWith(key+'_'));
+  count.textContent='显示 '+chosen.length+' / '+rows.length+' 张新立绘';
+  for(const [id,m] of chosen){
+   const f=document.createElement('figure'),art=document.createElement('div'),cap=document.createElement('figcaption');
+   const [pack,x,y]=m.tile,single=pack.endsWith('-reference');
+   const label=single?'细框眼镜 · 浅粉挂脖':(m.region?origin[m.region]:'本地')+' · '+(id.startsWith('f_')?'女性':'男性');
+   f.classList.toggle('hero',single);art.className='art';art.dataset.pack=pack;
+   art.style.backgroundSize=single?'100% 100%':'400% 300%';
+   art.style.backgroundPosition=(x*100/3)+'% '+(y*50)+'%';
+   art.setAttribute('role','img');art.setAttribute('aria-label',label);
+   cap.textContent=label;f.append(art,cap);grid.append(f);observer.observe(art);
+  }
+ }
+ filters.addEventListener('click',e=>{const btn=e.target.closest('[data-filter]');if(!btn)return;for(const q of filters.querySelectorAll('button'))q.setAttribute('aria-pressed',String(q===btn));draw(btn.dataset.filter);});
+ draw('all');
+});
+</script></body></html>
