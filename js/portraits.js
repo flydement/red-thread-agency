@@ -1504,6 +1504,7 @@
     mainCan.width = isAvatar ? 200 : CW;
     mainCan.height = isAvatar ? 200 : CH;
     const mctx = mainCan.getContext('2d');
+    const frame=window.PortraitFraming?.box(look.templateId);
 
     if (isAvatar) {
       // 头像框：聚焦人物头肩特写
@@ -1526,9 +1527,10 @@
 
       // Use the same centered square from the normalized 360x480 across presets and templates.
       // To show garment construction rather than face alone, retain the shoulders and upper chest.
-      const cropSize = 344;
-      const sx = Math.round((CW-cropSize)/2);
-      const sy = 34;
+      const scale=frame?.scale||1;
+      const cropSize=344/scale;
+      const sx=(frame?.x||0)+8/scale;
+      const sy=(frame?.y||0)+34/scale;
       mctx.drawImage(stageCan, sx, sy, cropSize, cropSize, 0, 0, 200, 200);
     } else {
       drawStudioBackdrop(mctx, char, mood);
@@ -1545,7 +1547,12 @@
       drawHairAdornment(mctx, look, tpl.anchors, styling.hair);
     }
 
-    const url = mainCan.toDataURL('image/jpeg', 0.9);
+    let rendered=mainCan;
+    if(frame&&!isAvatar){
+      rendered=document.createElement('canvas');rendered.width=CW;rendered.height=CH;
+      rendered.getContext('2d').drawImage(mainCan,frame.x,frame.y,frame.w,frame.h,0,0,CW,CH);
+    }
+    const url = rendered.toDataURL('image/jpeg', 0.9);
     if (compositeCache.size > 260) {
       const firstKey = compositeCache.keys().next().value;
       compositeCache.delete(firstKey);
@@ -1618,7 +1625,7 @@
       const timer = setTimeout(() => finish(false), 20000);
       img.onload = () => finish(true);
       img.onerror = () => finish(false);
-      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group === 'studio73-black-men' ? '.webp?v=373' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
+      img.src = ATLAS_ROOT + group + (['summer63-local-men','summer63-west-men'].includes(group) ? '.webp?v=374' : group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group === 'studio73-black-men' ? '.webp?v=373' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
     }
     if (request.failed) {
       missingPhotos.add(key);
