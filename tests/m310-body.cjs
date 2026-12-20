@@ -10,9 +10,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.goto(process.env.BASE_URL||'http://127.0.0.1:9318',{waitUntil:'domcontentloaded'});
   const ids=await page.evaluate(()=>{
    const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
-   const make=name=>({...e.generateRandomCharacter('park',{gender:'F',forceRandom:true,youngAdult:true}),
+   const make=(name,gender)=>({...e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}),
      name,age:30,status:'single',isUnmarriedPregnant:false});
-   const a=make('外观主角'),b=make('另一位角色');
+   const a=make('外观主角','F'),b=make('另一位角色','M');
    e.state.members=[a,b];e.state.friends=[];e.state.dating=[];e.state.marriages=[];
    N2.select(GameUI,a.id);N2.save();return [a.id,b.id];
   });
@@ -21,7 +21,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.locator('#pane-matchboard .is-self.n2-person-card').click();
   await page.locator('#m310Appearance').click();
   assert.match(await body.innerText(),/我的外观.*500 \/ 1000/s);
-  assert.equal(await body.locator('svg.m310-figure').count(),1);
+  assert.equal(await body.locator('svg.m310-figure[data-m312-model=female]').count(),1);
+  const femaleContour=await body.locator('[data-m312-contour]').getAttribute('d');
+  const femaleHair=await body.locator('[data-m312-hair]').getAttribute('d');
+  assert.equal(await body.locator('#m310Garment').count(),0);
   assert.equal(await body.locator('[data-m310-part]').count(),7);
   for(const [part,label] of [['head','头'],['hands','手'],['chest','胸部'],['belly','肚子'],['pelvis','私密部位'],['legs','腿'],['feet','脚']]){
     await body.locator('[data-m310-part='+part+']').click();
@@ -65,6 +68,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.deepEqual(outcome,{overnight:[85,0],discounted:5,ordinary:10,min:1,work:20,food:2,other:500});
   await page.evaluate(([a,b])=>{N2.select(GameUI,b);N2Items.register({id:'__body_fixture',name:'回归测试用',bodyEffects:{head:175}});},ids);
   assert.equal(await page.evaluate(id=>M3Body.use(id,'head','__body_fixture').ok,actor),false);
+  await page.evaluate(()=>M3Body.open(GameUI));
+  assert.equal(await body.locator('svg.m310-figure[data-m312-model=male]').count(),1);
+  assert.notEqual(await body.locator('[data-m312-contour]').getAttribute('d'),femaleContour);
+  assert.notEqual(await body.locator('[data-m312-hair]').getAttribute('d'),femaleHair);
   assert.deepEqual(errors,[]);await page.close();
   console.log('PASS',width,height,'seven controls, cap, inventory, history, role isolation, recovery and fatigue');
  }

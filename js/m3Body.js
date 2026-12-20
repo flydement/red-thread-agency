@@ -71,29 +71,30 @@
       '已用于'+part.label+'：'+it.name+'，身体值 +'+gain+'。'};
   }
   function shape(a){
-    const palette=a.gender==='F'?['#527c72','#2e4d55','#faf0cf']:['#4d646f','#304252','#eadbb8'];
-    return `<svg class="m310-figure" viewBox="0 0 300 390" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-      <defs><linearGradient id="m310Garment" x1="0" x2="1" y1="0" y2="1">
-        <stop stop-color="${palette[0]}"/><stop offset="1" stop-color="${palette[1]}"/>
+    const female=a.gender==='F',model=female?'female':'male';
+    // Featureless dress-form mannequins: no garment seams, facial texture or intimate detail.
+    const silhouette=female?
+      'M141 70 Q143 84 134 87 L122 92 Q109 98 105 114 L94 170 89 185 Q86 193 91 200 Q98 205 105 199 L112 183 123 137 Q127 137 128 147 Q132 159 128 172 Q117 195 120 216 L125 251 129 284 130 326 Q129 335 119 343 Q114 353 126 355 Q142 356 145 345 L145 310 149 254 Q150 243 151 254 L155 310 155 345 Q158 356 174 355 Q186 353 181 343 Q171 335 170 326 L171 284 175 251 180 216 Q183 195 172 172 Q168 159 172 147 Q173 137 177 137 L188 183 195 199 Q202 205 209 200 Q214 193 211 185 L206 170 195 114 Q191 98 178 92 L166 87 Q157 84 159 70 Z':
+      'M140 70 Q141 84 132 86 L111 92 Q98 96 96 116 L90 170 86 186 Q83 195 90 201 Q97 204 104 199 L111 183 122 127 Q125 128 125 142 L127 174 Q122 192 123 217 L126 259 129 292 130 325 Q129 335 118 343 Q112 351 123 355 L138 355 Q145 354 146 343 L148 281 149 253 Q150 245 151 253 L152 281 154 343 Q155 354 162 355 L177 355 Q188 351 182 343 Q171 335 170 325 L171 292 174 259 177 217 Q178 192 173 174 L175 142 Q175 128 178 127 L189 183 196 199 Q203 204 210 201 Q217 195 214 186 L210 170 204 116 Q202 96 189 92 L168 86 Q159 84 160 70 Z';
+    const backHair=female?
+      '<path data-m312-hair-back d="M152 23Q176 24 176 53Q175 79 190 92Q181 103 164 92Q156 87 156 74L145 73Q139 91 124 95Q113 98 108 89Q123 74 123 50Q124 25 152 23Z" fill="#554b49"/>':'';
+    const hair=female?'M127 54Q119 30 139 24Q164 16 174 36Q178 48 171 61L166 48Q151 46 141 33Q133 41 131 54L129 65Z':
+      'M130 53Q122 33 139 26Q159 20 170 30Q176 41 170 57L166 47Q155 44 147 38Q141 44 132 45L132 58Z';
+    return `<svg class="m310-figure" data-m312-model="${model}" viewBox="0 0 300 390" role="img"
+      aria-label="${female?'女':'男'}性全身素模" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="m312Ceramic" x1="0%" x2="100%" y1="0%" y2="62%">
+        <stop stop-color="#f0e2c8"/><stop offset=".65" stop-color="#dec9a7"/><stop offset="1" stop-color="#c6af8c"/>
       </linearGradient></defs>
       <rect x="87" y="13" width="126" height="354" rx="62" fill="#e9e6d7"/>
       <path d="M150 10v358 M94 54h112 M94 111h112 M94 167h112 M94 223h112 M94 279h112 M94 335h112"
         stroke="#c4c1b2" opacity=".55" stroke-dasharray="3 6"/>
       <ellipse cx="150" cy="357" rx="48" ry="8" fill="#555348" opacity=".19"/>
-      <path d="M127 208h46l-1 56-8 69h-15l2-62-2-32-3 33-2 61h-15l-5-68z" fill="${palette[1]}" stroke="#303c41" stroke-width="2" />
-      <path d="M130 328h15v14q-4 11-21 11h-6q-5-5 4-12z M149 328h16l8 13q10 7 5 12h-22q-9 0-9-9z"
-        fill="#393736" stroke="#303c41" stroke-width="2"/>
-      <path d="M126 92q-14 4-19 17l-13 74 13 3 17-57z M174 92q14 4 19 17l13 74-13 3-17-57z"
-        fill="url(#m310Garment)" stroke="#34474d" stroke-width="2"/>
-      <path d="m94 181-3 12q0 12 9 11l7-7 1-12z M205 181l4 12q0 12-10 11l-7-7-1-12z" fill="#d7a486" stroke="#a77760"/>
-      <path d="M136 83l-12 8-6 39 9 39-5 46q26 8 56 0l-5-46 9-39-6-39-13-8z"
-        fill="url(#m310Garment)" stroke="#34474d" stroke-width="2"/>
-      <path d="M137 84l13 17 13-17-3-12h-20z" fill="#d7a486" stroke="#a77760"/>
-      <path d="M131 88l8-4 11 14 10-14 8 4-8 19-10-6-10 6z" fill="${palette[2]}" opacity=".9"/>
-      <path d="M150 102v106m-22-50h12m20 0h12 M128 208h44" stroke="${palette[2]}" stroke-opacity=".52" fill="none"/>
-      <ellipse cx="150" cy="54" rx="20" ry="25" fill="#d9a98d" stroke="#a77760"/>
-      <path d="M130 55q-8-26 14-31 29-6 27 27l-5 13-3-19q-14 1-24-6l-6 19z" fill="#373336"/>
-      <path d="M140 54h3m13 0h3m-13 11q4 3 8 0" stroke="#624a44" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+      ${backHair}
+      <path data-m312-contour d="${silhouette}" fill="url(#m312Ceramic)" stroke="#a58e70" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="${female?'M130 53 Q130 32 150 31 Q169 32 170 53 Q168 73 150 79 Q133 74 130 53Z':
+        'M131 52 Q132 32 150 31 Q168 32 170 52 L167 66 Q163 77 150 80 Q137 77 133 66Z'}"
+        fill="url(#m312Ceramic)" stroke="#a58e70" stroke-width="1.5"/>
+      <path data-m312-hair d="${hair}" fill="#554b49"/>
       <g stroke="#777e70" stroke-width="1.2" fill="none" opacity=".82">
         <path d="M78 51h54 M222 109h-47l-25 13 M222 164h-48l-24 3 M78 191h20 M222 226h-48l-24-5 M78 285h40l20-11 M222 347h-54"/>
       </g><g fill="#faf5e5" stroke="#5d6d60" stroke-width="1.6">
