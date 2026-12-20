@@ -89,6 +89,7 @@
       ${latest?`<button class="n2-continue" type="button" data-n2-here="${esc(recent.id)}">${thumb(recent)}
         <span><strong>接着和${esc(recent.name)}聊</strong><small>${esc(latest.say)}</small></span><b>›</b></button>`:''}
       ${plan?`<button class="n2-continue" type="button" data-n2-calendar><span><strong>${esc(plan.title)}</strong><small>${esc(plan.note)}</small></span><b>›</b></button>`:''}
+      <button type="button" class="n2-continue" data-m348-street><span><strong>${esc(sc.shortName)} · 街景活动</strong><small>普通活动 · 两人私密邀约 · 多人夜场</small></span><b>›</b></button>
       <div class="n2-board-links">
         <button type="button" class="btn-subtle" data-n2-tab="dossiers">现场与来往</button>
         <button type="button" class="btn-subtle" data-n2-tab="marriages">访问家庭</button>
@@ -163,6 +164,7 @@
       d.focus=next.dataset.next;d.scene=sc.id;
       ui.renderActiveTab();el.querySelector('#n2NextPeer')?.focus({preventScroll:true});
     };
+    el.querySelector('[data-m348-street]')?.addEventListener('click',()=>active()&&window.M3StreetPlay.open(ui));
     el.querySelector('[data-n2-wardrobe]')?.addEventListener('click',()=>active()&&wardrobe(ui,a));
     el.querySelector('[data-n2-calendar]')?.addEventListener('click',()=>active()&&window.N2Life.open(ui));
     const search=el.querySelector('#n2FindPerson'),select=el.querySelector('#n2ContactScope');

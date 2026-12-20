@@ -1,0 +1,15 @@
+.m348-panel,.m348-panel form,.m348-pick{min-width:0}
+.m348-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;margin:.8rem 0}
+.m348-tabs button{min-height:44px;overflow-wrap:anywhere;padding:.35rem;font-size:.85rem}
+.m348-tabs [aria-pressed=true]{background:#245b50;color:white}
+.m348-panel fieldset{border:1px solid #d7c9b8;border-radius:.6rem;padding:.55rem;margin:.65rem 0}
+.m348-pick{max-height:13rem;overflow:auto}
+.m348-check{display:flex;align-items:center;gap:.55rem;min-height:44px;padding:.16rem .3rem;border-bottom:1px solid #d7c9b8;overflow-wrap:anywhere}
+.m348-check[hidden]{display:none}
+.m348-check input{flex:none;width:1.1rem;height:1.1rem;accent-color:#245b50}
+.m348-check small{display:block}
+.m348-feedback:empty{display:none}
+.m348-feedback{padding:.4rem .55rem;border-inline-start:3px solid #245b50}
+.m348-totals,.m348-stats li{font-variant-numeric:tabular-nums}
+.m348-stats{list-style:none;margin:.4rem 0;padding:0}
+.m348-stats li{display:flex;justify-content:space-between;gap:.4rem;align-items:baseline;border-bottom:1px solid #d7c9b8;padding:.22rem 0}

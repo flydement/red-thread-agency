@@ -47,6 +47,7 @@
  function completeTonight(c,row){
    if(!window.PrivateHistory?.recordMany(E(),[c.a,c.b]))return fail('现在无法记入本人经历，没有增加次数。');
    row.phase='done';delete row.confirmed;
+   window.M3StreetPlay?.recordLegacy('neon',row,[c.a.id,c.b.id],c.day);
    save(c);return ok('两人都已确认。画面淡出，只给参与者记一次经历。不生成伴侣通知或公开事件。');
  }
  function tonightAct(c,action,value){
@@ -87,7 +88,7 @@
  const matchedToday=(c,id)=>c.encounters.some(r=>r.day===c.day&&r.ids.includes(id));
  const interests=r=>[...new Set((Array.isArray(r?.interest)?r.interest:[]).filter(id=>r.ids.includes(id)))];
  const followReady=r=>interests(r).length===2;
- const save=c=>{S().m332NightMeet={today:c.day,picks:c.picks,encounters:c.encounters};N().save();};
+ const save=c=>{window.M3StreetPlay?.migrateLegacy();S().m332NightMeet={today:c.day,picks:c.picks,encounters:c.encounters};N().save();};
  function matchPair(c,who){
    const ids=[c.a.id,who.id].sort();
    delete c.picks[c.a.id];delete c.picks[who.id];

@@ -36,7 +36,7 @@
    typeof r.from==='string'&&typeof r.to==='string'&&Object.hasOwn(topics,r.topic)&&Number.isInteger(r.choice)&&r.choice>=0&&r.choice<3);
   return {a,day,pairs,drafts,recent};
  }
- function store(c){S().m333TeaTable={day:c.day,pairs:c.pairs,drafts:c.drafts,recent:c.recent.slice(0,120)};N().save();}
+ function store(c){window.M3StreetPlay?.migrateLegacy();S().m333TeaTable={day:c.day,pairs:c.pairs,drafts:c.drafts,recent:c.recent.slice(0,120)};N().save();}
  const ownDraft=c=>Object.hasOwn(c.drafts,c.a.id)?c.drafts[c.a.id]:null;
  const mayTalk=(a,b)=>eligible(a)&&eligible(b)&&a.id!==b.id&&N().known(b.id)&&!N().isNearDeath(a.id);
  const pairDone=(c,b)=>Object.hasOwn(c.pairs,pair(c.a.id,b.id));
@@ -66,7 +66,9 @@
   const gain=N().gainRapport(target.id,matched?3:1,{affection:false});
   c.pairs[pair(c.a.id,target.id)]=[c.a.id,target.id];
   delete c.drafts[c.a.id];
-  c.recent.unshift({from:c.a.id,to:target.id,day:c.day,topic:pending.topic,choice:index,matched,gain});
+  const receipt={from:c.a.id,to:target.id,day:c.day,topic:pending.topic,choice:index,matched,gain};
+  window.M3StreetPlay?.recordLegacy('teaTable',receipt,[c.a.id,target.id]);
+  c.recent.unshift(receipt);
   store(c);
   return ok((matched?'这句话接得投缘。':'你们都笑了，但各自想的重点不同。')+(gain?'熟悉度 +'+gain+'。':'熟悉度已满。'));
  }

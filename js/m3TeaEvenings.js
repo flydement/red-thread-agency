@@ -70,6 +70,7 @@
    if(ownRows.length>=3)return fail('今天最多发出三封预约。');
    if(rows().some(x=>x.day===day&&x.kind===kind&&x.ids.length===r.ids.length&&x.ids.every(id=>r.ids.includes(id))))
      return fail('这组人今天已收到过这类预约，不再重复发送。');
+   window.M3StreetPlay?.migrateLegacy();
    S().m334TeaEvenings=[r,...rows().filter(x=>day-x.day<=14&&x.day<=day)].slice(0,180);
    N().save();return ok('已发出预约。可以在下方分别代入受邀者答复，也可从本人来信处理。');
  }
@@ -98,7 +99,7 @@
        return fail('须全员确认，且当晚在茶馆才能签到。');
      if(here.includes(answering))return fail(asId?'这位受邀者已经签到。':'本人已经签到。');
      r.checked=[...here,answering];
-     if(r.checked.length===r.ids.length)r.status='done';
+     if(r.checked.length===r.ids.length){r.status='done';window.M3StreetPlay?.recordLegacy('teaEvening',r,r.ids);}
      N().save();return ok(r.status==='done'?'全员已签到，今晚的茶馆小聚已完成。':asId?name(asId)+' 已签到，等其他人到场。':'本人已签到，等其他人到场。');
    }
    return fail('无法识别此操作。');

@@ -609,6 +609,7 @@
         ${sec.length?`<div class="n2-secret-chips">${sec.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}"><span class="n2-secret-chip-main"><strong>${esc(entry.text)}</strong><em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-n2-profile-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span><small class="n2-secret-eff-desc">${esc(entry.desc)}</small></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">暂未添加私有属性。</p>'}
         <div class="county-choices" style="margin-top:8px;"><button type="button" class="btn-subtle" id="n2ProfileOpenSecrets">+ 添加 / 管理秘密</button></div>
       </details>`;})()}
+      ${window.M3StreetPlay?.profileMarkup(ui,a.id)||''}
       ${adultOn&&window.M3Experience?window.M3Experience.profileMarkup(a):''}
       ${ui.renderProfilePersonalDetails(a)}
       <details class="profile-fold"><summary>履历与当前关系</summary>
