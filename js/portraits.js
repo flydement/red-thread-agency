@@ -1666,7 +1666,7 @@
         request.pending.clear();
         queuePhotoRender();
       };
-      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group.startsWith('retro67-') ? '.webp?v=367' : '.webp?v=364');
+      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=369' : '.webp?v=364');
     }
     if (request.failed) {
       missingPhotos.add(key);

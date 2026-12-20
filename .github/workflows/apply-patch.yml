@@ -1,4 +1,4 @@
-name: Apply Patch and Deploy Pages
+name: Validate uploaded patches (no push)
 
 on:
   push:
@@ -7,29 +7,26 @@ on:
       - "patches/*.patch"
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
-  group: "pages-patch"
+  group: pages-patch-main
   cancel-in-progress: false
 
 jobs:
   apply-and-deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Apply uploaded patch files
         run: |
-          set -e
+          set -euo pipefail
+          base=$(git rev-parse HEAD)
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           shopt -s nullglob
@@ -40,20 +37,20 @@ jobs:
           fi
           for p in "${patches[@]}"; do
             echo "Applying $p ..."
-            git am --3way "$p" || (git am --abort && exit 1)
+            git -c core.hooksPath=/dev/null am --3way "$p" || (git am --abort && exit 1)
           done
-          git rm -f patches/*.patch
-          git commit -m "chore: remove applied patch file(s)"
-          git push origin HEAD:main
+          if [[ -n "$(git log --format= --name-only "$base..HEAD" -- .github)" ]]; then
+            echo "::error::Changes to .github must be reviewed and committed separately."
+            exit 1
+          fi
+          git diff --check "$base" HEAD
+          git format-patch --binary --stdout "$base"..HEAD > "$RUNNER_TEMP/reviewed.patch"
+          printf '仅校验了补丁；没有推送分支或部署 Pages。\n' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload patch for review
+        uses: actions/upload-artifact@v4
         with:
-          path: "."
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          name: patch-review-main
+          path: ${{ runner.temp }}/reviewed.patch
+          if-no-files-found: warn
+          retention-days: 7

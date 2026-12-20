@@ -22,28 +22,46 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}N2/
     runs-on: ubuntu-latest
     steps:
-      - name: Check out N2 Preview
+      - name: Check out main
         uses: actions/checkout@v4
         with:
-          path: preview
-      - name: Check out unchanged production site
-        uses: actions/checkout@v4
-        with:
-          ref: main
+          ref: refs/heads/main
           path: stable
+          persist-credentials: false
+      - name: Check out N2
+        uses: actions/checkout@v4
+        with:
+          ref: refs/heads/N2
+          path: n2
+          persist-credentials: false
+      - name: Check out M3
+        uses: actions/checkout@v4
+        with:
+          ref: refs/heads/M3
+          path: m3
+          persist-credentials: false
       - uses: actions/configure-pages@v5
-      - name: Assemble production root plus isolated N2 folder
+      - name: Assemble and verify all three entries
         run: |
-          mkdir -p site/N2
+          set -euo pipefail
+          mkdir -p site/N2 site/M3
           git -C stable archive HEAD | tar -x -C site
-          rm -rf site/.github
-          cp -R preview/assets preview/js preview/*.html preview/*.css site/N2/
+          rm -rf site/.github site/patches
+          cp -R n2/assets n2/js n2/*.html n2/*.css site/N2/
+          cp -R m3/assets m3/js m3/*.html m3/*.css site/M3/
+          cmp stable/index.html site/index.html
+          cmp n2/index.html site/N2/index.html
+          cmp m3/index.html site/M3/index.html
+          for folder in site/js site/N2/js site/M3/js; do
+            for script in "$folder"/*.js; do node --check "$script"; done
+          done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
           name: github-pages-${{ github.run_attempt }}
       - run: sleep 20
-      - uses: actions/deploy-pages@v4
+      - name: Deploy to GitHub Pages
         id: deploy
+        uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
