@@ -28,3 +28,7 @@
 .m390-club-feedback {padding:.55rem .65rem;background:#e8f0e6;border-radius:.55rem;color:#285343;font-size:.88rem}
 .m390-club-warning {background:#faeadf;color:#85412e}
 .m390-club-receipt {display:flex;flex-wrap:wrap;gap:.2rem .65rem;padding:.55rem .65rem;border-radius:.55rem;background:#e8f0e6;color:#285343;font-size:.88rem}
+.m391-club-types-title {font-size:1rem;margin:.12rem 0 0}
+.m391-club-types {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;list-style:none;margin:0;padding:0}
+.m391-club-types li {display:flex;justify-content:space-between;gap:.3rem;border:1px solid #e0d1bc;border-radius:.45rem;padding:.32rem .5rem;background:#fffaf1;font-size:.88rem}
+.m391-club-types strong {color:#285343;white-space:nowrap}

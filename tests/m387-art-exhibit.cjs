@@ -69,6 +69,17 @@ try{
   const next=await current();
   assert.equal(next.wallet,600);
   assert.notDeepEqual([...next.visits].sort(),[...tour.visits].sort());
+  assert.equal(await stage().locator('.m387-exhibit-piece').count(),10);
+  assert(await stage().locator('.m387-exhibit-piece a').count()>=4);
+  await btn('back').click();
+  await btn('exhibit-buy').click();await page.locator('input[name=m391Hall][value=photo]').check();await btn('exhibit-confirm').click();
+  assert.match(await page.locator('#n2StreetTitle').innerText(),/人体摄影厅/);
+  assert.equal((await current()).wallet,100);
+  assert.equal(await stage().locator('.m387-exhibit-piece').count(),10);
+  assert((await stage().locator('.m387-exhibit-tag').allTextContents()).every(x=>x==='人体摄影'));
+  assert(await stage().locator('a').count()>=14);
+  await btn('back').click();await btn('exhibit-resume').click();
+  assert.match(await page.locator('#n2StreetTitle').innerText(),/人体摄影厅/);
   await btn('back').click();
   await page.evaluate(id=>{N2.profile(id).personalBalance=499;N2Street.openShop(GameUI,'gallery');},id);
   await btn('exhibit-buy').click();assert(await btn('exhibit-confirm').isDisabled());

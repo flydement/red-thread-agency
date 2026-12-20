@@ -1359,7 +1359,7 @@
     openPanel(ui,'临江艺术馆',actor,
       (exhibit?catalogSection('gallery-exhibit','展馆',
         '<article class="n2-street-item m387-exhibit-offer"><div class="n2-street-item-copy"><strong>逛展馆 · '+cash(exhibit.price)+'</strong>'+
-        '<p class="item-desc">每张门票随机展出 10 件公有领域馆藏，含人体油画、摄影和雕塑。只在展厅观赏，不提供下载。</p></div>'+
+        '<p class="item-desc">可选油画、人体摄影或雕塑厅；随机混合展览可看 10 件。只在展厅观赏，不提供下载。</p></div>'+
         actions(button('exhibit-buy',currentTour.length?'换一期展览':'购票逛展',true)+
           (currentTour.length?button('exhibit-resume','继续看已购展览'):''))+'</article>'):'')+
       '<p class="item-desc">兼职报酬结入本人钱包，只在本人确认并完成后结算。</p>'+
@@ -1371,7 +1371,7 @@
       root=>{
         listen(root,'exhibit-buy',()=>galleryAdmission(ui,actor));
         listen(root,'exhibit-resume',()=>{
-          if(sameActor(actor)&&adult(model.actor())&&currentTour.length)galleryTour(ui,actor,currentTour);
+          if(sameActor(actor)&&adult(model.actor())&&currentTour.length)galleryTour(ui,actor,currentTour,exhibit.scope(profile(actor)));
         });
         for(const service of art.services){
           listen(root,'buy-'+service.id,e=>galleryCommission(ui,actor,service,e.currentTarget));
@@ -1435,8 +1435,12 @@
     const cost=exhibit.price,already=exhibit.current(profile(actor)).length>0;
     const amount=model.balance(actor.id,'personal');
     openPanel(ui,'临江艺术馆 · 购票',actor,
-      '<p class="item-desc">从个人钱包支付 '+cash(cost)+'，随机看 10 件不同藏品。'+
-      (already?'换展后会替换上一期。未付款前仍可返回原展厅。':'购票后可免费回看本期。')+'</p>'+
+      '<p class="item-desc">从个人钱包支付 '+cash(cost)+'。'+
+      (already?'确认购票后会替换上一期，取消则保留原展。':'购票后可免费回看本期。')+'</p>'+
+      '<fieldset class="m391-gallery-halls"><legend>选择展厅</legend>'+
+        Object.entries(exhibit.halls).map(([id,label])=>'<label><input type="radio" name="m391Hall" value="'+id+'" '+(id==='mix'?'checked':'')+
+          '><span><strong>'+safe(ui,label)+'</strong><small>'+exhibit.countFor(id)+' 件'+(id==='mix'?' · 三种展厅都会出现':'')+'</small></span></label>').join('')+
+      '</fieldset>'+
       '<dl class="n2-cost-summary"><div><dt>本次应付</dt><dd>'+cash(cost)+'</dd></div><div><dt>'+
       (amount>=cost?'支付后余额':'尚差')+'</dt><dd>'+cash(Math.abs(amount-cost))+'</dd></div></dl>'+
       '<p id="m387TicketFeedback" class="item-desc" role="status"></p>'+
@@ -1448,20 +1452,21 @@
         submit.addEventListener('click',()=>{
           if(submit.disabled||!root.isConnected)return;
           submit.disabled=true;
-          const result=exhibit.ticket({model,actor,state});
+          const kind=root.querySelector('input[name=m391Hall]:checked')?.value;
+          const result=exhibit.ticket({model,actor,state,kind});
           if(!result.ok){
             submit.disabled=!(sameActor(actor)&&window.GameEngine.state===state&&model.balance(actor.id,'personal')>=cost);
             feedback.textContent=result.msg;return;
           }
           ui.renderAll?.();
-          galleryTour(ui,actor,result.tour);
+          galleryTour(ui,actor,result.tour,result.kind);
         });
       },{walletSource:'personal',backTo:()=>gallery(ui),backLabel:'返回艺术馆'});
   }
-  function galleryTour(ui,actor,tour){
+  function galleryTour(ui,actor,tour,kind){
     if(!sameActor(actor)||!adult(api().actor())||!tour?.length)return;
     const exhibit=window.M387ArtExhibit;
-    openPanel(ui,'临江艺术馆 · 人体艺术展',actor,exhibit.markup(ui,tour),exhibit.bind,
+    openPanel(ui,'临江艺术馆 · '+(exhibit.halls[kind]||exhibit.halls.mix),actor,exhibit.markup(ui,tour),exhibit.bind,
       {walletSource:'personal',backTo:()=>gallery(ui),backLabel:'退出展厅'});
   }
   function galleryCommission(ui,actor,service,origin,owned=false){

@@ -1,5 +1,5 @@
 'use strict';
-// The Metropolitan Museum of Art collection API verified isPublicDomain=true for every object.
+// Legacy Met assets are public domain. New photographs list their creator, source and Creative Commons license.
 window.M387ArtCatalog=Object.freeze([
   {
     "id": "met-435831",
@@ -180,5 +180,123 @@ window.M387ArtCatalog=Object.freeze([
     "source": "https://www.metmuseum.org/art/collection/search/207485",
     "credit": "Gift of Iris and B. Gerald Cantor Foundation, 1984",
     "medium": "Bronze, black marble base"
+  }
+,
+  {
+    "id": "cc-shadow",
+    "kind": "photo",
+    "title": "舞动的影子",
+    "artist": "MAnAsViNi",
+    "date": "2017",
+    "asset": "assets/gallery/exhibit/cc-shadow.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Shadow_that_dances.jpg",
+    "institution": "Wikimedia Commons · 创作者授权",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "modern": true
+  },
+  {
+    "id": "cc-ballet",
+    "kind": "photo",
+    "title": "独舞者",
+    "artist": "Frankie Fouganthin",
+    "date": "2015",
+    "asset": "assets/gallery/exhibit/cc-ballet.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:The_lone_ballet_dancer.jpg",
+    "institution": "Wikimedia Commons · 创作者授权",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modern": true
+  },
+  {
+    "id": "cc-romeo",
+    "kind": "photo",
+    "title": "《罗密欧与朱丽叶》舞台瞬间",
+    "artist": "Steven3845",
+    "date": "2015",
+    "asset": "assets/gallery/exhibit/cc-romeo.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Hee_Seo,_American_Ballet_Theatre,_Romeo_and_Juliet,_June_19,_2015.jpg",
+    "institution": "Wikimedia Commons · 创作者授权",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modern": true
+  },
+  {
+    "id": "cc-duet",
+    "kind": "photo",
+    "title": "双人舞练习",
+    "artist": "Jennifer Monson",
+    "date": "2012",
+    "asset": "assets/gallery/exhibit/cc-duet.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Jennifer_Monson_and_Niall_Jones%2C_2012.jpg",
+    "institution": "Wikimedia Commons · 创作者授权",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "modern": true
+  },
+  {
+    "id": "cc-ice",
+    "kind": "photo",
+    "title": "冰上双人舞",
+    "artist": "FloweringDagwood",
+    "date": "2025",
+    "asset": "assets/gallery/exhibit/cc-ice.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Lilah_Fear_%26_Lewis_Gibson_2025_Worlds_Rhythm_Dance_07.jpg",
+    "institution": "Wikimedia Commons · 创作者授权",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "modern": true
+  },
+  {
+    "id": "cc-company",
+    "kind": "photo",
+    "title": "独处的自画像",
+    "artist": "Neil Dalphin",
+    "date": "2017",
+    "asset": "assets/gallery/exhibit/cc-company.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Keeping_myself_company_%2836218382186%29.jpg",
+    "institution": "Wikimedia Commons · 创作者授权",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "modern": true
+  },
+  {
+    "id": "cc-figure01",
+    "kind": "photo",
+    "title": "人体光影习作 01",
+    "artist": "Rick Doble",
+    "date": "2002",
+    "asset": "assets/gallery/exhibit/cc-figure01.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:01_figure_study_experimental_digital_photography_by_Rick_Doble.jpg",
+    "institution": "Wikimedia Commons · 创作者授权",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modern": true
+  },
+  {
+    "id": "cc-figure02",
+    "kind": "photo",
+    "title": "人体光影习作 02",
+    "artist": "Rick Doble",
+    "date": "2003",
+    "asset": "assets/gallery/exhibit/cc-figure02.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:02_figure_study_experimental_digital_photography_by_Rick_Doble.jpg",
+    "institution": "Wikimedia Commons · 创作者授权",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modern": true
+  },
+  {
+    "id": "cc-figure16",
+    "kind": "photo",
+    "title": "慢快门人体习作 16",
+    "artist": "Rick Doble",
+    "date": "2008",
+    "asset": "assets/gallery/exhibit/cc-figure16.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:16_figure_study_experimental_digital_photography_by_Rick_Doble.jpg",
+    "institution": "Wikimedia Commons · 创作者授权",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modern": true
   }
 ].map(Object.freeze));

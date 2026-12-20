@@ -94,7 +94,7 @@
     if(!sex(a)||!sex(b))tally(row.dem,'genderUnknown',i);
     else if(sex(a)===sex(b))tally(row.dem,'same',i);
   }
-  function settled(e,people,occurrences,perPeer,activity){
+  function settled(e,people,occurrences,perPeer,activity,groupSkipIds=[]){
     const d=new Map(),total=BigInt(occurrences),peerCount=BigInt(perPeer);
     const preset=Object.hasOwn(presets,activity)?activity:'';
     const group=people.length>1||Boolean(preset)||activity==='feast';
@@ -103,7 +103,7 @@
       const old=row(e,p.id)?.details386||{},x={...old,acts:{...old.acts},dem:{...old.dem},shared:{...old.shared},sources:{...old.sources}};
       tally(x.sources,Object.hasOwn(sources,activity)&&activity!=='archived'?activity:'other',total);
       tally(x,'covered',total);
-      if(group)tally(x,'groups');
+      if(group&&!groupSkipIds.includes(p.id))tally(x,'groups');
       for(const other of people)if(other.id!==p.id)tally(x.shared,key(other.id),peerCount);
       if(preset){
         for(const k of presets[preset])tally(x.acts,k,total);
@@ -280,5 +280,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,clubRange,background});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,clubRange,background,actLabels:range});
 })();
