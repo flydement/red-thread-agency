@@ -149,12 +149,12 @@
     const history=(c.e.state.relationshipDisclosures||[]).filter(row=>row?.actorId===c.a.id||row?.partnerId===c.a.id).slice(-5).reverse();
     const canAsk=crisis&&crisis.partnerId!==c.a.id;
     const block=repairBlock(c,!c.recovering);
-    ui.openModal(`<section id="m3Marriage" class="n2-street-panel">
+    ui.openModal(`<section id="m3Marriage" class="n2-street-panel m341-action-panel">
       <header class="n2-street-top"><h2 class="section-heading">我的婚姻与隐情</h2><button type="button" class="btn-subtle" id="m3MarriageClose">关闭</button></header>
       <p class="item-desc">${esc(c.a.name)} · 个人钱包 ${cash(N().balance(c.a.id,'personal'))}</p>
       <p id="m3MarriageFeedback" role="status">${esc(feedback)}</p>
       ${!enabled?`<article class="county-plan"><p>开启后可处理成年角色的婚姻危机、外遇坦白与伴侣关系。默认关闭。</p><button type="button" class="btn-primary" id="m3MarriageEnable">开启成人关系剧情</button></article>`:`
-      ${m?`<article class="county-plan"><h3>与 ${esc(mate.name)} 的婚姻</h3><p>满意度 ${score(m.satisfaction)} · 契合度 ${score(m.compatibility)} · 伴侣信任 ${score(mate.trust)} / 100</p>
+      ${m?`<article class="county-plan"><h3>与 ${esc(mate.name)} 的婚姻</h3><div class="m341-metrics"><span>满意度 <strong>${score(m.satisfaction)}</strong></span><span>契合度 <strong>${score(m.compatibility)}</strong></span><span>伴侣信任 <strong>${score(mate.trust)}/100</strong></span></div>
         <button type="button" class="btn-subtle" id="m3MarriageFamily">回家看看</button></article>`:q?.partner?`<article class="county-plan"><h3>与 ${esc(q.partner.name)} 交往中</h3><p>可以主动坦白；婚姻修复计划仅对夫妻开放。</p></article>`:'<p class="item-desc">目前没有现任伴侣。认识街坊、发展关系后，这里会显示伴侣近况。</p>'}
       ${crisis?`<article class="county-plan"><h3>婚姻危机 · ${esc(R().sources[crisis.kind]||'关系曝光')}</h3>
         <p>${canAsk?'只能提出一次挽留。对方可以拒绝；成功也会留下关系损伤。付费失败仍会扣费。':'你是收到消息的一方。可以决定离婚，也可以先不作决定。'}</p>
@@ -162,21 +162,22 @@
           const pct=k==='divorce'?null:Math.round(R().challenge(m,k)*100);
           return `<button type="button" class="btn-subtle" data-m3-crisis="${k}" ${pct===0?'disabled':''}>${x.label}${x.cost?' · '+cash(x.cost):''}${pct===null?'':pct===0?' · 对方不接受':' · '+pct+'%'}${k==='divorce'?'…':''}</button>`;}).join('')}</div>
         <div id="m3DivorceConfirm" class="county-choices" hidden><p>确定办理离婚？将结束当前婚姻。</p><button type="button" class="btn-danger-subtle" id="m3DivorceNow">确认离婚</button><button type="button" class="btn-subtle" id="m3DivorceCancel">取消</button></div></article>`:''}
-      ${q?.partner?`<article class="county-plan"><h3>主动坦白 ${option.length?('· '+option.length+' 条待告知'):''}</h3><p class="item-desc">只向当前伴侣披露本人的记录及关联家庭事实。付费选项用个人钱包，不能替对方决定是否原谅。</p>
+      ${q?.partner?`<details class="county-plan m341-detail" id="m341Confession" ${option.length?'open':''}><summary>主动坦白 ${option.length?'· '+option.length+' 条待告知':'· 暂无待告知'}</summary><p class="item-desc">只向当前伴侣披露本人的记录及关联家庭事实。付费选项用个人钱包，不能替对方决定是否原谅。</p>
        ${option.length?`<label class="n2-label">选择本人要说的事<select id="m3MarriageIncident">${option.map((x,i)=>`<option value="${i}">${esc(x.label)}${x.subjectName?' · '+esc(x.subjectName):''}</option>`).join('')}</select></label>
-       <div class="county-choices">${Object.entries(D().methods).map(([k,x])=>`<button type="button" class="btn-subtle" data-m3-confess="${k}">${x.label}${x.fee?' · '+cash(x.fee):''}</button>`).join('')}</div>`:'<p>没有待告知的新记录。</p>'}</article>`:''}
+       <div class="county-choices">${Object.entries(D().methods).map(([k,x])=>`<button type="button" class="btn-subtle" data-m3-confess="${k}">${x.label}${x.fee?' · '+cash(x.fee):''}</button>`).join('')}</div>`:'<p>没有待告知的新记录。</p>'}</details>`:''}
       ${c.outside.length?`<article class="county-plan"><h3>我的友邻婚外关系</h3><p class="item-desc">可以结束本人的往来。历史和已登记的子女计划不会删除；尚未坦白的记录仍可选择告知。</p>
         ${c.outside.map((x,i)=>`<div class="county-choices"><p>${esc(x.name)} · ${x.secret?'未公开':'已公开'}</p><button class="btn-subtle" type="button" data-m3-end-affair="${i}">结束往来…</button></div>`).join('')}
         <div id="m3EndConfirm" class="county-choices" hidden><p>确定结束这段友邻往来？</p><button type="button" class="btn-danger-subtle" id="m3EndNow">确认结束</button><button type="button" class="btn-subtle" id="m3EndCancel">取消</button></div>
       </article>`:''}
-      ${m?`<article class="county-plan"><h3>七日修复计划</h3><p class="item-desc">${c.recovering?'第 '+progress.started+'–'+(progress.started+6)+' 天 · '+progress.step+'/3 步':progress?.step===3?'上次完成于第 '+progress.finished+' 天':'每个游戏日最多一步，由双方一起修复。'}</p>
+      ${m?`<article class="county-plan"><h3>七日修复计划</h3>${c.recovering?`<progress class="m341-progress" value="${progress.step}" max="3" aria-label="婚姻修复进度"></progress>`: ''}<p class="item-desc">${c.recovering?'第 '+progress.started+'–'+(progress.started+6)+' 天 · '+progress.step+'/3 步':progress?.step===3?'上次完成于第 '+progress.finished+' 天':'每个游戏日最多一步，由双方一起修复。'}</p>
         ${block?`<p>${block}</p>`:''}
         ${c.recovering?`<h4>${steps[progress.step].name}</h4><p>${steps[progress.step].note}</p><div class="county-choices"><button type="button" class="btn-subtle" id="m3RepairStep" ${block?'disabled':''}>自己安排 · ${steps[progress.step].energy} 精力</button>
         ${progress.step===1?`<button type="button" class="btn-subtle" id="m3RepairHelp" ${block?'disabled':''}>请帮手 · ¥260 + 3 精力</button>`:''}</div>`:`<button type="button" class="btn-subtle" id="m3RepairStart" ${block?'disabled':''}>开始七日计划</button>`}</article>`:''}
       ${m?pactMarkup(c,esc):''}
-      ${history.length?`<details class="county-plan"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary><ul>${history.map(x=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')} · ${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</li>`).join('')}</ul></details>`:''}`}
-    </section>`,'n2-street-modal');
+      ${history.length?`<details class="county-plan m341-detail"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary><ul>${history.map(x=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')} · ${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</li>`).join('')}</ul></details>`:''}`}
+    </section>`,'n2-street-modal m341-action-sheet');
     const root=document.getElementById('m3Marriage'),sel=s=>root.querySelector(s);
+    document.getElementById('modalSheet').scrollTop=0;
     const run=fn=>{if(!root.isConnected||N().actor()?.id!==c.a.id)return;const out=fn(); if(out.ok){ui.renderAll();open(ui,out.msg);}else sel('#m3MarriageFeedback').textContent=out.msg;};
     const bind=(id,fn)=>sel(id)?.addEventListener('click',fn);
     bind('#m3MarriageClose',()=>ui.closeModal());

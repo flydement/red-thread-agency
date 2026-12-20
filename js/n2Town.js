@@ -300,12 +300,12 @@
     N().profile(a.id).neighborhoodRequest.claimed=true;
     N().save();return {ok:true,msg:`委托已结算，本人钱包 +¥${board.offer.pay}。`};
   }
-  function notebook(ui){
+  function notebook(ui,requestsOnly=false){
     const a=current();if(!a)return;
     const esc=ui.escapeAttr,p=progress(),list=Object.values(scenes()),r=route(),board=requests();
-    ui.openModal(`<section class="n2-book"><header class="n2-sheet-head"><h2>我的临江手账</h2>
-      <button class="btn-subtle" id="n2BookClose" type="button">合上</button></header>
-      <p>走过 ${p.visited} / ${p.total} 处 · 收集 ${p.stamps} 枚街区印章</p>
+    ui.openModal(`<section class="n2-book ${requestsOnly?'m341-action-panel':''}"><header class="n2-sheet-head ${requestsOnly?'n2-street-top':''}"><h2>${requestsOnly?'街坊委托':'我的临江手账'}</h2>
+      <button class="btn-subtle" id="n2BookClose" type="button">${requestsOnly?'关闭':'合上'}</button></header>
+      ${requestsOnly?'':`<p>走过 ${p.visited} / ${p.total} 处 · 收集 ${p.stamps} 枚街区印章</p>
       <div class="n2-book-actions"><button class="btn-subtle" id="n2BookDiary" type="button">出行手账</button>
       <button class="btn-subtle" id="n2BookGossip" type="button">街坊传闻</button></div>
       <p class="item-desc">点击街区前往，和当地熟人说说话、搭把手，留下一枚印章。</p>
@@ -313,25 +313,27 @@
       <p>第 ${r.start}–${r.end} 天 · 到访 ${r.visited.length}/2 · ${r.helped?'已帮忙':'在任一站帮一次忙'}</p>
       <ul>${r.stops.map(id=>`<li>${esc(scenes()[id].name)} · ${r.visited.includes(id)?'已到访':'未到访'}</li>`).join('')}</ul>
       <p class="item-desc">办完后，每站为本人增加至多 12 点街区熟悉度。</p>
-      ${r.claimed?'<p>本期已领取。</p>':`<button class="btn-subtle" id="n2ClaimWalkingRoute" type="button" ${r.ready?'':'disabled'}>记录本期足迹</button>`}</section>`:''}
-      ${board?`<section class="county-plan" id="n2NeighborhoodRequests"><h3>街坊委托公告</h3>
-      <p>第 ${board.end} 天截止；每四天刷新。每期选一项，只结算到本人钱包。</p>
-      ${(board.offer?[board.offer]:board.offers).map(o=>`<article class="county-plan"><strong>${esc(o.label)} · ¥${o.pay}</strong><p>${esc(o.detail)}</p>
+      ${r.claimed?'<p>本期已领取。</p>':`<button class="btn-subtle" id="n2ClaimWalkingRoute" type="button" ${r.ready?'':'disabled'}>记录本期足迹</button>`}</section>`:''}`}
+      ${board?`<section class="county-plan" id="n2NeighborhoodRequests"><h3>${board.offer?'本期委托':'可接委托'}</h3>
+      <p>第 ${board.end} 天截止 · 每期可接一项</p>
+      ${(board.offer?[board.offer]:board.offers).map(o=>`<article class="county-plan"><strong>${esc(o.label)} · ¥${o.pay}</strong>
+        ${board.offer?`<div class="m341-metrics"><span>进度 <strong>${board.completed}/${o.steps.length}</strong></span><span>${board.claimed?'本期已领取':board.ready?'可领取':'进行中'}</span></div>`:''}
+        <details class="m341-detail" ${board.offer?'open':''}><summary>任务步骤</summary><p>${esc(o.detail)}</p>
         <ul class="m3-request-steps">${o.steps.map(([action,id])=>{
           const done=board.done.includes(action+':'+id);
           const here=scene().id===id&&action!=='visit';
           return `<li><span>${{visit:'到访',chat:'聊天',help:'帮忙'}[action]} · ${esc(scenes()[id].name)}${done?'（已完成）':''}</span>
             ${board.offer&&!done?`<button type="button" class="btn-subtle" data-m3-request-go="${id}" data-action="${action}">${here?'找当地街坊':'前往'}</button>`:''}</li>`;
-        }).join('')}</ul>
-        ${board.offer?'<p>进度 '+board.completed+'/'+o.steps.length+'。'+(board.claimed?'本期已领取。':board.ready?'全部完成，可领取。':'还需完成上方未标记的行动。')+'</p>':
+        }).join('')}</ul></details>
+        ${board.offer?'':
          `<button type="button" class="btn-subtle" data-n2-neighborhood-request="${o.id}">接下委托</button>`}</article>`).join('')}
       ${board.offer&&!board.claimed?`<button type="button" class="btn-subtle" id="n2ClaimNeighborhoodRequest" ${board.ready?'':'disabled'}>领取本人报酬</button>`:''}</section>`:''}
-      <div class="n2-stamps">${list.map(sc=>{
+      ${requestsOnly?'<p class="item-desc">委托每四天刷新，报酬发到本人钱包。</p>':`<div class="n2-stamps">${list.map(sc=>{
         const row=read(sc.id),story=stories[sc.id],stamp=row.stamp;
         return `<button type="button" data-n2-visit="${sc.id}" class="n2-stamp ${stamp?'is-stamped':''}">
           <small>${esc(sc.name)}</small><strong>${stamp?story.stamp:row.visited?'到访过':'未到访'}</strong>
           <span>${stamp?'第 '+Number(stamp.day)+' 天 · '+esc(story.help[stamp.choice]?.[0]):'找 '+esc(host(sc).name)}</span></button>`;
-      }).join('')}</div></section>`,'n2-book-sheet');
+      }).join('')}</div>`}</section>`,requestsOnly?'n2-street-modal m341-action-sheet':'n2-book-sheet');
     const sheet=document.getElementById('modalSheet');
     sheet.scrollTop=0;
     sheet.querySelectorAll('[data-n2-visit]').forEach(btn=>btn.onclick=()=>{
@@ -354,12 +356,11 @@
     sheet.querySelectorAll('[data-n2-neighborhood-request]').forEach(btn=>btn.onclick=()=>act(()=>acceptRequest(btn.dataset.n2NeighborhoodRequest)));
     sheet.querySelector('#n2ClaimNeighborhoodRequest')?.addEventListener('click',()=>act(claimRequest));
     sheet.querySelector('#n2BookClose').onclick=()=>ui.closeModal();
-    sheet.querySelector('#n2BookDiary').onclick=()=>window.N2Life.open(ui,'journal');
-    sheet.querySelector('#n2BookGossip').onclick=()=>window.N2Gossip.notebook(ui);
+    sheet.querySelector('#n2BookDiary')?.addEventListener('click',()=>window.N2Life.open(ui,'journal'));
+    sheet.querySelector('#n2BookGossip')?.addEventListener('click',()=>window.N2Gossip.notebook(ui));
   }
   function openRequests(ui){
-    notebook(ui);
-    document.getElementById('n2NeighborhoodRequests')?.scrollIntoView({block:'start'});
+    notebook(ui,true);
   }
   window.N2Town={scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,route,claimRoute,requests,acceptRequest,claimRequest,openRequests};
 })();

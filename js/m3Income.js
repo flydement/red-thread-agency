@@ -123,26 +123,27 @@
     const filter=options.filter||'all';
     const offers=v.offers.filter(j=>filter==='nearby'?j.scene===v.scene:filter==='available'?!j.locked:true);
     const rerender=(msg='',more={})=>open(ui,msg,{filter,onClose:options.onClose,...more});
-    ui.openModal(`<section id="m3Income" class="n2-street-panel"><header class="n2-street-top"><h2 class="section-heading">街区兼职</h2><button type="button" id="m3IncomeClose" class="btn-subtle">关闭</button></header>
-      <p>本人的钱包 ¥${v.personal.toLocaleString('zh-CN')} · 精力 ${v.energy}/100</p>
-      <p class="item-desc">每日最多一次到岗；完工可稍后领薪。薪酬不会进入共用钱包。</p>
+    ui.openModal(`<section id="m3Income" class="n2-street-panel m341-action-panel"><header class="n2-street-top"><h2 class="section-heading">街坊兼职</h2><button type="button" id="m3IncomeClose" class="btn-subtle">关闭</button></header>
+      <div class="m341-metrics"><span>个人钱包 <strong>¥${v.personal.toLocaleString('zh-CN')}</strong></span><span>精力 <strong>${v.energy}/100</strong></span></div>
       <p id="m3IncomeFeedback" role="status" aria-live="polite">${esc(feedback)}</p>
 
-      ${a?`<article class="county-plan"><h3>${a.title}</h3><p>${esc(place(a.scene))} · 第 ${a.deadline} 天截止 · 工时 ${a.progress}/${a.shifts}</p>
+      ${a?`<article class="county-plan"><h3>${a.title}</h3><p>${esc(place(a.scene))} · 第 ${a.deadline} 天截止 · 工时 ${a.progress}/${a.shifts}</p><progress class="m341-progress" value="${a.progress}" max="${a.shifts}" aria-label="兼职工时进度"></progress>
         <p>${!a.expired&&!a.complete?`剩余可到岗 ${a.shiftsLeft} 天，还需 ${a.shifts-a.progress} 班。 `:''}${a.expired?'未在期限内完成，无法领薪。':a.complete?'全部工时已完成，薪酬可领取。':esc(v.reason||'已到达工作地点，可以开始当日班次。')}</p>
         <div class="county-choices">${a.complete?'<button class="btn-primary" data-m3-income-act="claim" type="button">领取本人薪酬</button>':
         `${a.expired||a.impossible?'':`<button class="btn-subtle" data-m3-income-travel="${a.scene}" type="button">去工作地点</button><button class="btn-primary" data-m3-income-act="shift" type="button" ${v.reason?'disabled':''}>到岗 · 精力 −${workCost(v.actorId,a.energy)}</button>`}
           ${options.confirmDrop?`<p role="status">放弃后，本次已完成的 ${a.progress} 班不会发薪。</p><button class="btn-subtle" data-m3-income-act="drop" type="button">确认放弃</button><button class="btn-subtle" data-m3-income-keep type="button">保留兼职</button>`:
           `<button class="btn-subtle" data-m3-income-act="${!a.expired&&a.progress?'askDrop':'drop'}" type="button">${a.expired?'清除已过期兼职':'放弃兼职'}</button>`}`}</div></article>`:''}
-      ${(!a||a.expired)?`<section class="m3-income-board"><h3>招工公告</h3><p class="item-desc">当前位置：${esc(place(v.scene))}。限时公告每两天轮换，接单后仍按自己的工期结算。</p>
+      ${(!a||a.expired)?`<section class="m3-income-board"><h3>招工公告</h3><p class="item-desc">当前位置：${esc(place(v.scene))} · ${offers.length} 项</p>
       <div class="m3-income-filters" role="group" aria-label="筛选兼职">${[['all','全部'],['nearby','当前地点'],['available','可接兼职']].map(([key,label])=>`<button class="btn-subtle" data-m3-income-filter="${key}" type="button" aria-pressed="${filter===key}">${label}</button>`).join('')}</div>
-      ${offers.length?offers.map(j=>`<article class="county-plan"><h3>${j.title}</h3>${j.featured?`<p class="item-desc">限时招工 · 第 ${v.rotationEnd} 天结束</p>`:''}<p>${j.detail}</p><p>${esc(place(j.scene))} · ${j.days} 天内上班 ${j.shifts} 次 · 每次精力 −${workCost(v.actorId,j.energy)} · 完工 ¥${j.pay}</p>
-      <button class="btn-subtle" type="button" data-m3-income-act="hire" data-m3-income-id="${j.id}" ${j.locked?'disabled':''}>${j.locked?'当地口碑满 2 点解锁':'接下兼职'}</button></article>`).join(''):'<p class="county-plan">这个地点暂无兼职，切换「全部」查看其他街区。</p>'}</section>`:''}
-      <details class="county-plan" id="m3IncomeReputation"><summary>地点口碑</summary>
+      <div class="m341-cards">${offers.length?offers.map(j=>`<article class="county-plan"><h3>${j.title}</h3>${j.featured?`<p class="item-desc">限时招工 · 第 ${v.rotationEnd} 天结束</p>`:''}<div class="m341-metrics"><span>完工 <strong>¥${j.pay}</strong></span><span>${j.days} 天内 ${j.shifts} 班</span></div><p>${esc(place(j.scene))} · 每班精力 −${workCost(v.actorId,j.energy)}</p>
+      <button class="btn-subtle" type="button" data-m3-income-act="hire" data-m3-income-id="${j.id}" ${j.locked?'disabled':''}>${j.locked?'当地口碑满 2 点解锁':'接下兼职'}</button><details class="m341-detail"><summary>工作内容</summary><p>${j.detail}</p></details></article>`).join(''):'<p class="county-plan">这个地点暂无兼职，切换「全部」查看其他街区。</p>'}</div></section>`:''}
+      <details class="county-plan m341-detail"><summary>到岗与结算规则</summary><p>每天最多到岗一次；薪酬只进个人钱包。限时招工每两天轮换，接单后按各自工期执行。</p></details>
+      <details class="county-plan m341-detail" id="m3IncomeReputation"><summary>地点口碑</summary>
       <p class="item-desc">基础领薪 +1，进阶 +2。早市、茶馆和车站的口碑满 2 点解锁对应进阶兼职；6 点为骨干。</p>
       <ul>${[...v.venues,...v.specialVenues].map(x=>`<li>${esc(place(x.scene))} · ${x.tier} · ${x.points} 点</li>`).join('')}</ul></details>
-      ${v.history.length?`<details class="county-plan"><summary>最近领薪 · ${v.history.length} 笔</summary><ul>${v.history.map(r=>`<li>第 ${r.day} 天 · ${byId.get(r.id).title} · +¥${byId.get(r.id).pay}</li>`).join('')}</ul></details>`:''}</section>`,'n2-street-modal');
+      ${v.history.length?`<details class="county-plan"><summary>最近领薪 · ${v.history.length} 笔</summary><ul>${v.history.map(r=>`<li>第 ${r.day} 天 · ${byId.get(r.id).title} · +¥${byId.get(r.id).pay}</li>`).join('')}</ul></details>`:''}</section>`,'n2-street-modal m341-action-sheet');
     const pane=document.getElementById('m3Income');
+    document.getElementById('modalSheet').scrollTop=0;
     const paneFocus=selector=>document.querySelector('#m3Income '+selector)?.focus({preventScroll:true});
     pane.querySelector('#m3IncomeFeedback').tabIndex=-1;
     pane.querySelectorAll('[data-m3-income-filter]').forEach(btn=>btn.onclick=()=>{

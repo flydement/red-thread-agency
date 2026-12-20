@@ -36,6 +36,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       assert.deepEqual(await amounts(),[before[0]+120,before[1]]);
       assert.equal(await p.evaluate(()=>M3LifePlan.claim().ok),false);
       await p.reload({waitUntil:'domcontentloaded'});await button.click();
+      assert.equal(await p.locator('#m3LifePlan .m341-cards').isVisible(),false);
+      await p.getByText('查看三条路线',{exact:true}).click();
       assert.match(await p.locator('#m3LifePlan').innerText(),/立足临江 · 1\/3/);
       await p.evaluate(({a,c})=>{
         N2.select(GameUI,c); if(M3LifePlan.view().tiers.career!==0)throw Error('Shared progress');

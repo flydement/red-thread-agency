@@ -69,26 +69,30 @@
     if(!v)return ui.toast('请先选择成年角色。','warn');
     const {active:x}=v,l=x?lanes[x.lane]:null;
     const disabled=Boolean(x&&!x.expired&&!x.claimed)||v.next>v.now;
-    ui.openModal(`<section id="m3LifePlan" class="n2-street-panel">
+    ui.openModal(`<section id="m3LifePlan" class="n2-street-panel m341-action-panel">
       <header class="n2-street-top"><h2 class="section-heading">临江生活计划</h2><button class="btn-subtle" id="m3PlanClose" type="button">关闭</button></header>
-      <p class="item-desc">每七天选一条路线做小目标，三条路线各有三阶称号。奖赏只进本人的钱包，不计事务所业绩。选择后开始记录。</p>
+
       <p role="status" id="m3PlanFeedback">${ui.escapeAttr(feedback)}</p>
       ${x?`<article class="county-plan"><h3>${l.label} · 第 ${x.level+1} 阶</h3>
         <p>${x.claimed?'已领取 · '+l.titles[x.level]:x.expired?'已过期，本期未领奖':x.progress>=x.goal?'已完成，可以领取':'进行中'} · 第 ${x.start}–${x.end} 天</p>
-        <p>${Math.min(x.progress,x.goal)} / ${x.goal} ${l.unit} · ${cash(x.award)}</p>
+        <div class="m341-metrics"><span>进度 <strong>${Math.min(x.progress,x.goal)} / ${x.goal} ${l.unit}</strong></span><span>奖金 <strong>${cash(x.award)}</strong></span></div>
+        <progress class="m341-progress" aria-label="生活计划进度" value="${Math.min(x.progress,x.goal)}" max="${x.goal}"></progress>
         ${x.claimed||x.expired?'':`<div class="county-choices">
           <button class="btn-subtle" type="button" id="m3PlanJump">${l.go}</button>
           <button class="btn-primary" type="button" id="m3PlanClaim" ${x.progress<x.goal?'disabled':''}>领取称号与奖金</button></div>`}</article>`:''}
       ${disabled?`<p class="item-desc">下一次可选：第 ${v.next} 天。</p>`:''}
-      <div class="n2-todo-grid">${Object.entries(lanes).map(([id,row])=>{
+      <details class="county-plan m341-detail" ${disabled?'':'open'}><summary>${disabled?'查看三条路线':'选择本期路线'}</summary>
+      <div class="n2-todo-grid m341-cards">${Object.entries(lanes).map(([id,row])=>{
         const level=v.tiers[id];
         return `<article class="county-plan"><h3>${row.label} · ${level}/3</h3><p>${row.description}</p>
           ${level?`<p class="item-desc">已获：${row.titles.slice(0,level).join('、')}</p>`:''}
           ${level<3?`<p>下一阶：${row.goals[level]} ${row.unit} · ${cash(row.awards[level])}</p>
           <button class="btn-subtle" data-m3-plan="${id}" type="button" ${disabled?'disabled':''}>选择此路线</button>`:'<p>已完成全部三阶。</p>'}</article>`;
-      }).join('')}</div>
-    </section>`,'n2-street-modal');
+      }).join('')}</div></details>
+      <details class="county-plan m341-detail"><summary>玩法说明</summary><p>每七天选一条路线，各有三阶称号。奖金进个人钱包，不计事务所业绩。选定路线后才开始记录进度。</p></details>
+    </section>`,'n2-street-modal m341-action-sheet');
     const root=document.getElementById('m3LifePlan');
+    document.getElementById('modalSheet').scrollTop=0;
     const act=fn=>{if(N().actor()?.id!==v.a.id)return ui.closeModal();const out=fn();if(out.ok)ui.renderAll();open(ui,out.msg);};
     root.querySelectorAll('[data-m3-plan]').forEach(btn=>btn.onclick=()=>act(()=>start(btn.dataset.m3Plan)));
     root.querySelector('#m3PlanClaim')?.addEventListener('click',()=>act(claim));

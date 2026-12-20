@@ -25,3 +25,26 @@
 .m339-tea-answers {margin:.5rem 0;overflow-wrap:anywhere}
 .m339-tea-answers>summary {cursor:pointer;min-height:44px;align-content:center;font-weight:700}
 .m339-tea-answers button {min-height:44px;white-space:normal}
+
+/* Personal action dialogs: visible close control and front-loaded status. */
+.modal-sheet.m341-action-sheet {padding:0;overscroll-behavior:contain}
+.m341-action-panel {padding:0 .75rem .75rem;min-width:0;overflow-wrap:anywhere}
+.m341-action-panel>header {position:sticky;top:0;z-index:2;background:#f8f3e8;border-bottom:1px solid #d9c8b3;margin:0 -.75rem .55rem;padding:.55rem .75rem}
+.m341-action-panel>header button {min-height:44px;flex:none}
+.m341-action-panel :is(h3,h4,p,ul) {margin-block:.4rem}
+.m341-action-panel [role=status]:empty {display:none}
+.m341-action-panel [role=status]:not(:empty) {padding:.45rem .55rem;border-left:3px solid #377659;background:#edf0e8}
+.m341-action-panel .m341-metrics {display:flex;flex-wrap:wrap;gap:.35rem;margin:.45rem 0;min-width:0}
+.m341-metrics>span {display:inline-flex;flex-wrap:wrap;gap:.25em;padding:.25rem .45rem;border-radius:.45rem;background:#f0e8d8}
+.m341-action-panel .m341-progress {display:block;width:100%;height:.65rem;accent-color:#377659;margin:.45rem 0}
+.m341-action-panel .m341-detail>summary {min-height:44px;align-content:center;cursor:pointer;font-weight:700}
+.m341-action-panel .m341-cards {display:grid;gap:.45rem;grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr))}
+.m341-action-panel .county-choices button,.m341-action-panel>article button,.m341-action-panel .m341-cards button {min-height:44px;min-width:0;max-width:100%;white-space:normal}
+.m341-action-panel .county-choices[hidden] {display:none}
+.m341-action-panel :is(button,summary,select) {scroll-margin-top:4.4rem}
+.m341-action-panel .m3-request-steps li {gap:.35rem}
+@media (max-width:520px) {
+ .m341-action-panel .m341-cards {grid-template-columns:minmax(0,1fr)}
+ .m341-action-panel .m3-income-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem}
+ .m341-action-panel .m3-income-filters button {padding-inline:.2rem;min-height:44px}
+}
