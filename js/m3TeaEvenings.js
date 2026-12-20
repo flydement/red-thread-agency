@@ -71,22 +71,25 @@
    if(rows().some(x=>x.day===day&&x.kind===kind&&x.ids.length===r.ids.length&&x.ids.every(id=>r.ids.includes(id))))
      return fail('这组人今天已收到过这类预约，不再重复发送。');
    S().m334TeaEvenings=[r,...rows().filter(x=>day-x.day<=14&&x.day<=day)].slice(0,180);
-   N().save();return ok('已发出预约。其余每个人须从本人来信确认；任何一位谢绝都会结束预约。');
+   N().save();return ok('已发出预约。可以在下方分别代入受邀者答复，也可从本人来信处理。');
  }
- function act(id,action){
+ function act(id,action,asId=''){
    const a=N().actor(),r=rows().find(x=>x.id===id);
    if(!a||!r||!member(r,a.id))return fail('该预约不属于当前本人。');
+   if(asId&&(!venue()||!ready(a)||a.id!==r.host||asId===a.id||!member(r,asId)||!['confirm','refuse'].includes(action)))
+     return fail('只有茶馆里的发起人可在此切换受邀者的答复视角。');
+   const answering=asId||a.id;
    const phase=status(r),confirmed=acceptedIds(r),here=checkedIds(r);
    if(!['pending','accepted'].includes(phase))return fail('这封预约已结束或已经过期。');
    if(action==='revoke'||action==='refuse'){
-     if((action==='revoke')!==(a.id===r.host))return fail('请使用有权作此操作的本人身份。');
+     if((action==='revoke')!==(answering===r.host))return fail('请使用有权作此操作的本人身份。');
      r.status=action==='revoke'?'cancelled':'refused';
      N().save();return ok(action==='revoke'?'发起人撤回了预约。':'已谢绝，整桌取消。不扣数值。');
    }
    if(action==='confirm'){
-     if(phase!=='pending'||confirmed.includes(a.id))return fail('本人已答复或预约已确认。');
+     if(phase!=='pending'||confirmed.includes(answering))return fail('本人已答复或预约已确认。');
      if(conflicts(r))return fail('参加者与今晚另一场预约冲突，未确认。');
-     r.accepted=[...confirmed,a.id];
+     r.accepted=[...confirmed,answering];
      if(r.accepted.length===r.ids.length)r.status='accepted';
      N().save();return ok(r.status==='accepted'?'所有人已各自同意。今晚到老街茶馆分别签到。':'已记录本人同意，仍须等待其他人。');
    }
@@ -108,7 +111,7 @@
    const people=N().people().filter(p=>p.id!==a.id&&ready(p)&&N().known(p.id));
    const cs=coupleList(kind),own=[...cs.values()].find(x=>x.includes(a.id));
    const couples=own?[...cs].filter(([,x])=>x.every(id=>!own.includes(id))):[];
-   const button=(action,label,id='')=>`<button type="button" class="btn-subtle" data-m334-tea="${action}" data-m334-id="${esc(id)}">${label}</button>`;
+   const button=(action,label,id='',who='')=>`<button type="button" class="btn-subtle" data-m334-tea="${action}" data-m334-id="${esc(id)}"${who?` data-m339-tea-person="${esc(who)}"`: ''}>${label}</button>`;
    const cards=rows().filter(r=>member(r,a.id)).slice(0,5).map(r=>{
       const phase=status(r),yes=acceptedIds(r),checked=checkedIds(r),host=a.id===r.host;
       return `<article class="county-plan"><h3>${labels[r.kind]} · ${outcomes[phase]}</h3>
@@ -118,11 +121,19 @@
         <div class="county-choices">${phase==='pending'&&!yes.includes(a.id)?button('confirm','本人同意',r.id):''}
         ${['pending','accepted'].includes(phase)?(host?button('revoke','撤回预约',r.id):button('refuse','谢绝整桌',r.id)):''}
         ${phase==='accepted'&&hasVenue&&S().period===2&&!checked.includes(a.id)?button('check','本人到场',r.id):''}</div>
+        ${host&&hasVenue&&['pending','accepted'].includes(phase)?`<details class="m339-tea-answers" data-m339-tea-row="${esc(r.id)}">
+          <summary>在这页分别答复</summary>
+          <p class="item-desc">下列选择分别代表每位受邀者；同意不等于签到。任何人谢绝，整桌取消。</p>
+          ${r.ids.filter(id=>id!==a.id).map(id=>`<div class="county-plan">
+            <strong>${esc(name(id))} · ${yes.includes(id)?'已同意':'未答复'}</strong>
+            <div class="county-choices">${!yes.includes(id)?button('confirmAs','同意预约',r.id,id):''}${button('refuseAs','谢绝预约',r.id,id)}</div>
+          </div>`).join('')}
+        </details>`:''}
         ${phase==='done'?'<p>'+desc[r.kind]+' 本次没有扣费，不改关系或数值。</p>':''}</article>`;
    }).join('');
    ui.openModal(`<section id="m334TeaEvenings" class="n2-street-panel"><header class="n2-street-top">
       <h2 class="section-heading">晚间预约</h2>${button('back',onBack?'返回':'关闭')}</header>
-      <p class="item-desc">仅当日夜晚有效。所有参加者分别以本人身份答复，任何人谢绝即取消。签到在茶馆完成。</p>
+      <p class="item-desc">仅当日夜晚有效。所有参加者分别答复，任何人谢绝即取消。预约发出后可以同页答复，签到仍在茶馆完成。</p>
       <p role="status">${esc(feedback)}</p>
       ${hasVenue?`<label class="n2-label" for="m334TeaKind">预约种类<select id="m334TeaKind">${Object.entries(labels).map(([key,label])=>`<option value="${key}" ${key===kind?'selected':''}>${label}</option>`).join('')}</select></label>
       <p class="item-desc">${desc[kind]}</p>
@@ -165,10 +176,16 @@
       if(!active())return;
       const action=el.dataset.m334Tea;
       if(action==='back')return onBack?onBack():ui.closeModal();
-      const result=action==='send'?make(kind,sel?.value||''):act(el.dataset.m334Id,action);
+      const who=el.dataset.m339TeaPerson||'';
+      const result=action==='send'?make(kind,sel?.value||''):
+        act(el.dataset.m334Id,who?action==='confirmAs'?'confirm':'refuse':action,who);
       if(result.ok)ui.renderAll?.();
       open(ui,result.msg,onBack,kind,action==='send'&&result.ok?'':sel?.value);
-      document.querySelector('#m334TeaEvenings [role=status]')?.scrollIntoView({block:'nearest'});
+      const updated=document.getElementById('m334TeaEvenings');
+      const replies=who&&[...(updated?.querySelectorAll('[data-m339-tea-row]')||[])]
+        .find(node=>node.dataset.m339TeaRow===el.dataset.m334Id);
+      if(replies){replies.open=true;replies.querySelector('summary')?.focus();}
+      else updated?.querySelector('[role=status]')?.scrollIntoView({block:'nearest'});
    });
  }
  window.M3TeaEvenings={open,unread,visible,make,act};

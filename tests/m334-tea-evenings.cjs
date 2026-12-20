@@ -72,8 +72,24 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),path
   assert.match(await pane.innerText(),/已完成/);assert.deepEqual(await state(),before);
   await role(ids.a,22);await fromVenue();await send('double',other);
   assert.match(await pane.innerText(),/本人确认 1\/4/);
+  const answers=pane.locator('[data-m339-tea-row]').first();
+  await answers.locator('summary').click();
+  await answers.locator('[data-m334-tea=confirmAs][data-m339-tea-person=eve-c]').click();
+  assert.match(await pane.innerText(),/本人确认 2\/4/);
+  assert.equal(await answers.evaluate(el=>el.open),true);
+  assert.equal(await p.evaluate(()=>N2.actor().id),ids.a);
   await role(ids.c,23);await mail();assert.match(await pane.innerText(),/已过期/);
   assert.equal(await button('confirm').count(),0);
+  await role(ids.a,24);await fromVenue();await send('swap',other);
+  await answers.locator('summary').click();
+  for(const id of [ids.b,ids.c,ids.d]){
+    await answers.locator(`[data-m334-tea=confirmAs][data-m339-tea-person=${id}]`).click();
+    assert.equal(await p.evaluate(()=>N2.actor().id),ids.a);
+  }
+  assert.match(await pane.innerText(),/本人确认 4\/4 · 签到 0\/4/);
+  await answers.locator('[data-m334-tea=refuseAs][data-m339-tea-person=eve-d]').click();
+  assert.match(await pane.innerText(),/有人谢绝/);
+  assert.deepEqual(await state(),before);
   assert(await pane.evaluate(x=>x.scrollWidth<=x.clientWidth+2));assert.deepEqual(errors,[]);
   console.log('PASS',width,height,'normal/group/swap, distinct consent, cancel, archive, expiry and reload');await p.close();
  }

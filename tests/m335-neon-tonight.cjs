@@ -103,6 +103,18 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.match(await p.locator('#n2RelativeFeedback').innerText(),/聊聊近况/);
 
   await open();
+  assert.equal((await action('pickPeer',ids.b)).ok,false);
+  await choose(ids.b);
+  assert.equal(await btn('line').count(),0);
+  await p.reload({waitUntil:'domcontentloaded'});await open();
+  assert.equal(await btn('pickPeer').isVisible(),true);
+  assert.equal((await action('pickPeer',ids.s)).ok,false);
+  await btn('pickPeer').click();
+  assert.equal(await active(),ids.a);
+  assert.match(await pane.innerText(),/互选成功/);
+  assert.equal(await btn('line').count(),3);
+  assert.equal((await action('pickPeer',ids.b)).ok,false);
+  assert.deepEqual(await stats(),expected);
   assert(await pane.evaluate(el=>el.scrollWidth<=el.clientWidth+2));assert.deepEqual(errors,[]);
   console.log('PASS',width,height,'combined filters, same-window confirmation, refusal, reload, private counts');
   await p.close();

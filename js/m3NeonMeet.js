@@ -88,25 +88,32 @@
  const interests=r=>[...new Set((Array.isArray(r?.interest)?r.interest:[]).filter(id=>r.ids.includes(id)))];
  const followReady=r=>interests(r).length===2;
  const save=c=>{S().m332NightMeet={today:c.day,picks:c.picks,encounters:c.encounters};N().save();};
+ function matchPair(c,who){
+   const ids=[c.a.id,who.id].sort();
+   delete c.picks[c.a.id];delete c.picks[who.id];
+   c.encounters=[{ids,day:c.day,interest:[]},...c.encounters];
+   N().recognize(who);
+   save(c);return ok('你们选中了彼此，可以一起聊两句。');
+ }
  function act(action,value='',sessionDay){
    const c=context(sessionDay);
    if(!c)return fail('请用符合条件的成年人物本人，在滨江夜市操作。');
    const {a,b,match}=c;
    if(['tonightOffer','tonightAccept','tonightPrivate','tonightStop','tonightConfirmDate','tonightConfirmPrivate'].includes(action))return tonightAct(c,action,value);
-   if((action==='pick'||action==='line')&&!night())return fail('霓虹舞邀晚上才开放；白天仍可处理昨晚的再约。');
-   if(action==='pick'||action==='withdraw'){
+   if(['pick','pickPeer','line'].includes(action)&&!night())return fail('霓虹舞邀晚上才开放；白天仍可处理昨晚的再约。');
+   if(['pick','pickPeer','withdraw'].includes(action)){
      if(matchedToday(c,a.id))return fail('今天已互选成功，明天再选新的舞伴。');
      if(action==='withdraw'){delete c.picks[a.id];save(c);return ok('已撤回自己的选择。');}
      const who=N().lookup(value);
      if(!pairOK(a,who))return fail('这位人物当前不可选。');
-     c.picks={...c.picks,[a.id]:who.id};
-     if(!matchedToday(c,who.id)&&Object.hasOwn(c.picks,who.id)&&c.picks[who.id]===a.id){
-       const ids=[a.id,who.id].sort();
-       delete c.picks[a.id];delete c.picks[who.id];
-       c.encounters=[{ids,day:c.day,interest:[]},...c.encounters];
-       N().recognize(who);
-       save(c);return ok('你们选中了彼此，可以一起聊两句。');
+     if(action==='pickPeer'){
+       if(ownPick(c)!==who.id)return fail('请先保存你本人对这位人物的选择。');
+       if(matchedToday(c,who.id))return fail('这位人物今晚已完成互选，不能再另选。');
+       // This explicit action plays the other character's choice for this pairing only.
+       return matchPair(c,who);
      }
+     c.picks={...c.picks,[a.id]:who.id};
+     if(!matchedToday(c,who.id)&&Object.hasOwn(c.picks,who.id)&&c.picks[who.id]===a.id)return matchPair(c,who);
      save(c);return ok('已保存自己的选择。只有互选成功才会公开。');
    }
    if(!match)return fail('当前没有有效的互选。');
@@ -140,7 +147,7 @@
    if(!c)return ui.toast?.('请用符合条件的成年人物本人，在滨江夜市操作。','warn');
    const esc=ui.escapeAttr,{a,b,match}=c;
    const chosen=ownPick(c);
-   const pickedToday=matchedToday(c,a.id);
+   const pickedToday=matchedToday(c,a.id),savedPerson=chosen?N().lookup(chosen):null;
    const opts=pickedToday||!night()?[]:N().people().filter(p=>pairOK(a,p))
      .map(p=>({id:p.id,name:p.name,gender:p.gender,age:p.age,label:genderLabel(p),status:publicStatus(p)}));
    const go=(feedback='',day=sessionDay)=>open(ui,feedback,onBack,day,filters);
@@ -194,7 +201,11 @@
        <small id="m336NightResults" class="item-desc" aria-live="polite"></small>
        <div id="m337NightPreview"></div>
        ${chosen?`<p class="item-desc">已保存：${esc(N().lookup(chosen)?.name||'原人选')}。对方也选你后，舞池对话会出现在这里。</p>`:''}
-       <div class="county-choices">${btn('pick','保存本人选择')}${chosen?btn('withdraw','撤回本人选择'):''}</div>`:'<p>当前没有可选的人物。</p>'}
+       <div class="county-choices">${btn('pick','保存本人选择')}${chosen?btn('withdraw','撤回本人选择'):''}</div>
+       ${pairOK(a,savedPerson)&&!matchedToday(c,savedPerson.id)?`<section class="county-plan" id="m339OtherChoice">
+         <h3>代入 ${esc(savedPerson.name)}</h3>
+         <p>只有你希望以 ${esc(savedPerson.name)} 的身份选择 ${esc(a.name)} 时才保存。不想互选，可以保留现状。</p>
+         ${btn('pickPeer','保存 '+esc(savedPerson.name)+' 的选择')}</section>`:''}`:'<p>当前没有可选的人物。</p>'}
      <small class="item-desc">未互选的内容不会出现在游戏公开资料。若再约，仍走普通来信，场地费按原规则结算。</small></section>`,'n2-street-modal');
    const pane=document.getElementById('m332NightMeet'),state=S();
    const target=pane.querySelector('#m332NightTarget');
@@ -203,6 +214,7 @@
      if(!target||!preview)return;
      const p=target.value&&N().lookup(target.value);
      preview.innerHTML=p?portraitCard(p,p.id===chosen?'已保存':'尚未保存'):'';
+     const quick=pane.querySelector('#m339OtherChoice');if(quick)quick.hidden=target.value!==chosen;
    };
    if(target){
      const search=pane.querySelector('#m336NightSearch'),gender=pane.querySelector('#m336NightGender'),status=pane.querySelector('#m336NightStatus');
@@ -255,9 +267,9 @@
      const confirmations=action===group?.dataset.m336Confirm?Array.from(group.querySelectorAll('input:checked'),el=>el.value):null;
      const result=act(action,confirmations||el.dataset.m332Line||target?.value||'',match?.day);
      if(result.ok){
-       if(action==='pick'||action==='withdraw')delete filters.target;
+       if(['pick','pickPeer','withdraw'].includes(action))delete filters.target;
        ui.renderAll?.();
-       open(ui,result.msg,onBack,['pick','withdraw'].includes(action)?undefined:sessionDay,filters);
+       open(ui,result.msg,onBack,['pick','pickPeer','withdraw'].includes(action)?undefined:sessionDay,filters);
      }else pane.querySelector('[role=status]').textContent=result.msg;
      const updated=document.getElementById('m332NightMeet');
      (result.ok&&action.startsWith('tonight')?updated?.querySelector('#m335Tonight h3'):updated?.querySelector('[role=status]'))
