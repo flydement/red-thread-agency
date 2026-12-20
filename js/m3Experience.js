@@ -84,7 +84,9 @@
     const d=entry(e,id)||{};
     const actual=normalize(d.actual335),bulk=min(count(e,id),normalize(d.playCount));
     const rankedActual=min(min(count(e,id)-bulk,normalize(d.rankEvents335)),actual);
-    const unclassified=count(e,id)-bulk-rankedActual;
+    // A pre-M3.46 contest saved its count, but not a draw or a guest list.
+    const contests=normalize(d.contestCount),oldContests=contests-min(contests,normalize(d.countedContest346));
+    const unclassified=count(e,id)-bulk-rankedActual+oldContests;
     const together=partner?min(actual,savedValue(d.shared335,partner)):null;
     const outside=partner?actual-together:null;
     const disclosed=partner?min(outside,savedValue(d.disclosed335,partner)):null;
@@ -138,19 +140,19 @@
     const unprotected=risk>q.disclosedUnprotected?min(total,risk-q.disclosedUnprotected):0n;
     return Number(unprotected*1000n/total)/1000;
   }
-  function record(e,people,{countForRank=true,unprotected=false}={}){
-    if(!enabled(e))return;
-    const unique=new Map();
+  function record(e,people,{countForRank=true,unprotected=false,occurrences=1}={}){
+    if(!enabled(e)||!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return;
+    const increment=BigInt(occurrences),unique=new Map();
     for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
     for(const id of unique.keys()){
       const row=entry(e,id)||{},shared={...row.shared335},unsafe={...row.sharedUnprotected343};
       for(const other of unique.keys())if(other!==id){
-        const key='p:'+other;shared[key]=(savedValue(shared,other)+1n).toString();
-        if(unprotected===true)unsafe[key]=(savedValue(unsafe,other)+1n).toString();
+        const key='p:'+other;shared[key]=(savedValue(shared,other)+increment).toString();
+        if(unprotected===true)unsafe[key]=(savedValue(unsafe,other)+increment).toString();
       }
-      put(e,id,{actual335:(normalize(row.actual335)+1n).toString(),shared335:shared,
-        ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+1n).toString(),sharedUnprotected343:unsafe}:{}),
-        ...(countForRank?{count:(count(e,id)+1n).toString(),rankEvents335:(normalize(row.rankEvents335)+1n).toString()}:{})});
+      put(e,id,{actual335:(normalize(row.actual335)+increment).toString(),shared335:shared,
+        ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+increment).toString(),sharedUnprotected343:unsafe}:{}),
+        ...(countForRank?{count:(count(e,id)+increment).toString(),rankEvents335:(normalize(row.rankEvents335)+increment).toString()}:{})});
     }
   }
   function contestStats(e,id){
@@ -158,12 +160,21 @@
     const contests=Number.isSafeInteger(row?.contestCount)&&row.contestCount>0?row.contestCount:0;
     return {contests,play:Number(normalize(row?.playCount)>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):normalize(row?.playCount))};
   }
-  function recordContest(e,p){
-    if(!enabled(e)||!adult(p))return false;
-    const prior=entry(e,p.id),{contests}=contestStats(e,p.id);
-    put(e,p.id,{count:(count(e,p.id)+100n).toString(),
-      contestCount:Math.min(Number.MAX_SAFE_INTEGER,contests+1),playCount:(normalize(prior?.playCount)+100n).toString()});
-    return true;
+  function recordContest(e,p,party=[p],rng=Math.random){
+    if(!enabled(e)||!adult(p)||!Array.isArray(party)||party.length<1||party.length>5||party[0]?.id!==p.id||
+       !party.every(adult)||new Set(party.map(person=>person.id)).size!==party.length)return 0;
+    // Draw once on completion. Everyone who confirmed this same event shares the draw.
+    const value=Number(rng()),draw=1+Math.min(99,Math.max(0,Math.floor((Number.isFinite(value)?value:0)*100)));
+    if(!window.PrivateHistory?.recordMany(e,party,{count:false,actual:true,occurrences:draw}))return 0;
+    const add=BigInt(draw);
+    for(const person of party){
+      const id=person.id,prior=entry(e,id),{contests}=contestStats(e,id);
+      put(e,id,{count:(count(e,id)+add).toString(),
+        contestCount:Math.min(Number.MAX_SAFE_INTEGER,contests+1),
+        countedContest346:(normalize(prior?.countedContest346)+1n).toString(),
+        playCount:(normalize(prior?.playCount)+add).toString()});
+    }
+    return draw;
   }
   function amount(value,p){
     const {level,count:n}=rank(value);
@@ -203,11 +214,11 @@
     const stats=summary(E(),p.id),trained=trainingStats(E(),p.id).points;
     const own=stats.partner&&N().lookup(stats.partner);
     const audit='<section id="m335ExperienceStats" class="county-plan"><h3>性经历统计</h3>'+
-      '<p>所有性行为次数（游戏记录）：<strong>'+fmt(stats.total)+' 次</strong>。不计培训或比赛的批量积分。</p>'+
+      '<p>所有性行为次数（游戏记录）：<strong>'+fmt(stats.total)+' 次</strong>。培训加分不计入；已完成活动按结算的人次登记。</p>'+
       '<p>使用安全措施：<strong>'+fmt(stats.protectedCount)+' 次</strong> · 未使用安全措施：<strong>'+fmt(stats.unprotected)+' 次</strong>。未注明按使用计。</p>'+
       (stats.partner?'<p>对现任伴侣：已坦白 <strong>'+fmt(stats.disclosed)+' 次</strong> · 未坦白 <strong>'+fmt(stats.unshared)+' 次</strong> · 共同参与 '+fmt(stats.together)+' 次（不是坦白）。</p>':
       '<p>当前没有伴侣，已坦白与未坦白暂不分类。</p>')+
-      '<p>旧档未分类 '+fmt(stats.unclassified)+' 次。旧档没有足够信息时不推断披露状态。</p>'+
+      '<p>旧档未分类 '+fmt(stats.unclassified)+' 次。旧档已有的大赛场次按每场 1 人次保留，不补猜同行人或掷骰结果。</p>'+
       (own&&stats.unshared?'<button type="button" class="btn-subtle" id="m335DiscloseExperience">向现任伴侣分享次数</button>':'')+'</section>';
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+
       audit+'<p class="item-desc">性知识培训加分 '+fmt(trained)+' 点。</p>'+

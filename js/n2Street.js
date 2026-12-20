@@ -2,6 +2,7 @@
 // The commercial street upgrades the active person and uses their selected wallet.
 (function(){
   const api=()=>window.N2;
+  const pawnFeastOccurrences=5,pawnFiftyOccurrences=50;
   const terms={
     temporary:{id:'temporary',label:'购买避孕药',price:45,info:'游戏内获得 7 天防护，可重复续期。'},
     permanent:{id:'permanent',label:'绝育（游戏设定）',price:250,info:'在当前游戏内长期有效，可在诊所恢复。'},
@@ -785,7 +786,7 @@
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           const buff=Boolean(api().hasSuccubusTraining?.(actor.id));
           const prof=profile(actor);
-          prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+5;
+          prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+pawnFeastOccurrences;
           prof.bodyFeastCount=(Number(prof.bodyFeastCount)||0)+1;
           const roster=window.FamilyLife?.roster?.(window.GameEngine);
           for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;c.bodyFeastCount=prof.bodyFeastCount;}
@@ -794,7 +795,7 @@
           const sterileNow=prof.sterile===true;
           const protNow=Boolean(api().protected?.(actor.id));
           const canPreg=actor.gender==='F'&&!pregNow&&!sterileNow&&!protNow;
-          window.PrivateHistory?.recordOne?.(eng,actor);
+          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFeastOccurrences});
           const xpNote=xp?.settle(actor)||'';
           if(buff){
             const sp=api().spendEnergy(actor.id,20,'人体盛宴',{skipSuccubusHalve:true,bodyActivity:'intimacy'});
@@ -839,7 +840,7 @@
           const rm=window.N2Items?.removeItem?.('sex_key',1,actor.id);
           if(!rm?.ok){pawn(ui,{ok:false,msg:'消耗「道具·性钥匙」失败，请确认背包数量。'},btnSelector('pawnFiftyShades'));return;}
           const prof=profile(actor);
-          prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+50;
+          prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+pawnFiftyOccurrences;
           prof.fiftyShadesCount=(Number(prof.fiftyShadesCount)||0)+1;
           prof.charm=0;prof.flirt=0;prof.appeal=0;prof.lifeSkill=0;prof.socialSkill=0;
           const roster=window.FamilyLife?.roster?.(eng);
@@ -854,7 +855,7 @@
             c.pregnancyUnknownFather=true;
             c.pregnancyDueDay=day()+270;
           }
-          window.PrivateHistory?.recordOne?.(eng,actor);
+          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFiftyOccurrences});
           api().setEnergy(actor.id,-100);
           api().credit(rewardInfo.total,actor.id);
           const xpNote=xp?.settle(actor)||'';
@@ -864,7 +865,7 @@
           if(rewardInfo.virginBonus)detailParts.push('无性经历 +'+cash(rewardInfo.virginBonus));
           if(rewardInfo.nonWorkerBonus)detailParts.push('非失足妇女 +'+cash(rewardInfo.nonWorkerBonus));
           if(rewardInfo.buff)detailParts.push('魅魔培训总收益 ×2');
-          ui.toast?.(`已完成「五十度灰」，入账 +${cash(rewardInfo.total)}，当前处于濒死状态（-100/100）。${xpNote}`,'warn');
+          ui.toast?.(`已完成「五十度灰」，总次数 +${pawnFiftyOccurrences}，入账 +${cash(rewardInfo.total)}，当前处于濒死状态（-100/100）。${xpNote}`,'warn');
           open(ui,'clinic');
         });
         listen(root,'pawnDisclose',()=>{
@@ -1050,7 +1051,7 @@
     const people=model.people().filter(p=>model.known(p.id)&&xp.allowed(e,actor,p)&&!model.isNearDeath(p.id));
     const selector=i=>'m38ContestGuest'+i;
     openPanel(ui,'宜家酒店 · 百人大赛',actor,
-      '<p class="item-desc">支持 1–5 人，主角固定第一位。不选同行人即可单独参加。完成后仅主角性经历 +100、百人大赛次数 +1、爱玩次数 +100。不触发生育，也不结算普通入住奖励。</p>'+
+      '<p class="item-desc">支持 1–5 人，主角固定第一位。不选同行人即可单独参加。完成时随机抽 1–100，每位确认参赛者按同一个结果增加人次；每人参赛场次 +1。不触发生育，也不结算普通入住奖励。</p>'+
       '<p class="county-plan">第 1 位 · 主角：<strong>'+safe(ui,actor.name)+'</strong></p>'+
       (people.length?'<div class="n2-street-picker">'+Array.from({length:4},(_,i)=>
         '<label for="'+selector(i)+'">第 '+(i+2)+' 位 · 同行人</label><select id="'+selector(i)+'">'+
@@ -1094,11 +1095,10 @@
           if(price!==adultFee(actor,contestPrice))return back({ok:false,msg:'费用已变化，请重新确认。'});
           submit.disabled=true;
           if(!model.pay(price,actor.id,{source})){sync();return;}
-          window.PrivateHistory.recordMany(e,[check.party[0]],{count:false});
-          window.M3Experience.recordContest(e,check.party[0]);
+          const trips=window.M3Experience.recordContest(e,check.party[0],check.party);
           model.save();ui.renderAll?.();
           openPanel(ui,'百人大赛 · 已完成',actor,'<p class="n2-street-note" role="status">已支付 '+cash(price)+'。'+
-            safe(ui,actor.name)+'：性经历 +100、百人大赛次数 +1、爱玩次数 +100。</p>'+
+            safe(ui,check.party.map(p=>p.name).join('、'))+'：每位总次数 +'+trips+'、百人大赛场次 +1。</p>'+
             actions(button('contestReturn','返回酒店')),dialog=>listen(dialog,'contestReturn',()=>hotel(ui)));
         });
       });
