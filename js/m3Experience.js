@@ -22,6 +22,43 @@
   const normalize=v=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):
     Number.isSafeInteger(v)&&v>=0?BigInt(v):typeof v==='bigint'&&v>=0n?v:0n;
   const count=(e,id)=>normalize(entry(e,id)?.count);
+  const trainingStats=(e,id)=>{
+    const row=entry(e,id);
+    return {points:normalize(row?.trainingPoints),courses:normalize(row?.trainingCourses)};
+  };
+  const indexFor=(e,id)=>count(e,id)+trainingStats(e,id).points;
+  const trainingTiers=Object.freeze([10,50,100,250,500].map((points,i)=>Object.freeze({
+    points,price:points*200,days:[1,2,3,5,7][i]
+  })));
+  function trainingCourse(e,id){
+    const row=entry(e,id)?.trainingCourse;
+    if(!row||!trainingTiers.some(t=>t.points===row.points)||!Number.isSafeInteger(row.due))return null;
+    return {points:row.points,due:row.due,remaining:Math.max(0,row.due-e.state.day)};
+  }
+  function buyTraining(id,points,{source}={}){
+    const e=E(),model=N(),actor=model.actor();
+    const tier=trainingTiers.find(t=>t.points===points);
+    if(!tier||!enabled(e)||!adult(actor)||actor.id!==id||!model.playable(actor))return {ok:false,msg:'仅限当前成年主角购买有效的培训档位。'};
+    if(trainingCourse(e,id))return {ok:false,msg:'已有一门未领取成果的培训，不能重复报名。'};
+    if(source!==model.walletMode(id))return {ok:false,msg:'付款钱包已变更，请返回学校重新确认。'};
+    if(!model.pay(tier.price,id,{source}))return {ok:false,msg:'当前钱包余额不足，未扣款也未记录培训。'};
+    const due=e.state.day+tier.days;
+    put(e,id,{trainingCourse:{points:tier.points,due}});
+    model.save();
+    return {ok:true,msg:'已支付 '+cash(tier.price)+' 并报名。第 '+due+' 天起可回学校领取成果。'};
+  }
+  function finishTraining(id){
+    const e=E(),model=N(),actor=model.actor();
+    if(!enabled(e)||!adult(actor)||actor.id!==id||!model.playable(actor))return {ok:false,msg:'请以报名的成年角色身份领取。'};
+    const course=trainingCourse(e,id);
+    if(!course)return {ok:false,msg:'没有待领取的性知识培训。'};
+    if(course.remaining>0)return {ok:false,msg:'还有 '+course.remaining+' 天，尚不能领取。'};
+    const old=trainingStats(e,id);
+    put(e,id,{trainingCourse:null,trainingPoints:(old.points+BigInt(course.points)).toString(),
+      trainingCourses:(old.courses+1n).toString()});
+    model.save();
+    return {ok:true,msg:'已领取培训成果：性能力指数 +'+course.points+'，性知识培训 +1 次。'};
+  }
   function rank(value){
     const n=normalize(value);
     let idx=levels.length-1;
@@ -30,7 +67,7 @@
     const next=levels[level];
     return {count:n,level,title:levels[idx][1],next:next?{at:next[0],title:next[1]}:null};
   }
-  const forPerson=(e,p)=>rank(count(e,p.id));
+  const forPerson=(e,p)=>rank(indexFor(e,p.id));
   function record(e,people){
     if(!enabled(e))return;
     const unique=new Set();
@@ -59,7 +96,7 @@
   }
   function quote(p,next=false){
     if(!enabled()||!adult(p))return 0n;
-    return amount(count(E(),p.id)+(next?1n:0n),p);
+    return amount(indexFor(E(),p.id)+(next?1n:0n),p);
   }
   function settle(p){
     const value=quote(p);
@@ -81,18 +118,20 @@
   }
   function textFor(p){
     const r=forPerson(E(),p);
-    return '性能力 '+r.count.toLocaleString('zh-CN')+' 次 · '+r.level+' 级「'+r.title+'」';
+    return '性能力指数 '+r.count.toLocaleString('zh-CN')+' 点 · '+r.level+' 级「'+r.title+'」';
   }
   function profileMarkup(p){
     const r=forPerson(E(),p);
+    const actual=count(E(),p.id),trained=trainingStats(E(),p.id).points;
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+
-      '<p class="item-desc">'+(r.next?'下一级「'+r.next.title+'」需 '+r.next.at.toLocaleString('zh-CN')+' 次。':
-        '已是最高显示等级，次数继续累计；每满 100 次，基础酬金增加 ¥50。')+'</p>'+
+      '<p class="item-desc">实际性经历 '+actual.toLocaleString('zh-CN')+' 次 · 性知识培训加分 '+trained.toLocaleString('zh-CN')+' 点。</p>'+
+      '<p class="item-desc">'+(r.next?'下一级「'+r.next.title+'」需 '+r.next.at.toLocaleString('zh-CN')+' 点。':
+        '已是最高显示等级，指数继续累计；每满 100 点，基础酬金增加 ¥50。')+'</p>'+
       '<p class="item-desc">达到 12 级后，完成宜家酒店或金钱当铺的私密项目可另获经验酬金。'+
         (quote(p)?'按当前次数计算：'+cash(quote(p))+'。':'')+'</p>'+
       '<label class="county-opt"><input type="checkbox" id="m36ReceiveHotel" '+(opted(p.id)?'checked':'')+'> 接收宜家酒店邀约来信</label>'+
       '<p class="item-desc" id="m36MailStatus" role="status">'+(r.level<12?'开关可提前保存，达到 12 级后生效。':'上午、下午、晚上各最多收 2 封；不代表同意入住。')+'</p>'+
-      '<details><summary>查看全部 24 级</summary><ol>'+levels.map(([at,name])=>'<li>'+name+' · '+at.toLocaleString('zh-CN')+' 次</li>').join('')+'</ol></details></details>';
+      '<details><summary>查看全部 24 级</summary><ol>'+levels.map(([at,name])=>'<li>'+name+' · '+at.toLocaleString('zh-CN')+' 点</li>').join('')+'</ol></details></details>';
   }
   function allowed(e,a,b){
     return adult(a)&&adult(b)&&a.id!==b.id&&N().playable(a)&&N().playable(b)&&
@@ -104,7 +143,7 @@
   const maxPerPeriod=2;
   function offers(a=N().actor(),{deliver=false}={}){
     const e=E(),day=e.state.day,period=e.state.period;
-    if(!enabled(e)||!adult(a)||a.id!==N().actor()?.id||!opted(a.id)||rank(count(e,a.id)).level<12||
+    if(!enabled(e)||!adult(a)||a.id!==N().actor()?.id||!opted(a.id)||forPerson(e,a).level<12||
       !window.GAME_CONFIG.PERIODS.some(t=>t.id===period))return [];
     const saved=entry(e,a.id), mail=saved?.hotelMail;
     const periods=mail?.day===day&&mail.periods&&typeof mail.periods==='object'?mail.periods:{};
@@ -151,5 +190,5 @@
   }
   const unread=id=>N().actor()?.id===id?offers().length:0;
   window.M3Experience={enabled,levels,rank,count,forPerson,record,amount,quote,settle,setMail,profileMarkup,textFor,
-    cash,offers,valid,dismiss,unread,maxPerPeriod,allowed,contestStats,recordContest};
+    cash,offers,valid,dismiss,unread,maxPerPeriod,allowed,contestStats,recordContest,trainingStats,trainingTiers,trainingCourse,buyTraining,finishTraining,indexFor};
 })();

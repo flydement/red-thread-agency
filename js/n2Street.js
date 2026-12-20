@@ -93,7 +93,7 @@
       ['salon','名媛管理铺','付费修改性格','当前性格 · '+curTrait],
       ['hotel','宜家酒店','同行与休息','房费 '+cash(terms.hotel.price)+' · 双方确认'],
       ['careers','劳务市场','职业选择','当前 · '+(actor.job||'未登记')],
-      ['school','临江进修学校','学历进修',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前 · '+(actor.edu||'未登记')],
+      ['school','临江进修学校','学历进修与知识培训',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前 · '+(actor.edu||'未登记')],
       ['hongxing','红星饭店','恢复精力 · 每日限 5 次','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100'],
       ['pawn','金钱当铺','精力换钱 · 成年限定','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100']
     ];
@@ -351,7 +351,41 @@
       rows.length?'<p class="item-desc">选择下一档学历。报名当天付款，学习满 7 天后回学校结业；报名不立即改变学历。</p>'+
         rows.map(row=>item(ui,actor,row)).join(''):
         '<p class="item-desc">当前已达到进修学校可授予的最高学历。</p>';
-    openPanel(ui,'临江进修学校',actor,current+content,root=>{
+    const xp=window.M3Experience,showTraining=adult(actor)&&xp?.enabled();
+    const training=showTraining?xp.trainingCourse(window.GameEngine,actor.id):null;
+    const knowledge=showTraining?'<details class="county-plan profile-fold" id="m39SchoolTraining" '+(notice?.training||training?'open':'')+'>'+
+      '<summary>性知识培训 · 5 个档位</summary><p class="item-desc">只加性能力指数。回学校领取成果后记 1 次培训，不改变学历或实际性经历。</p>'+
+      (training?'<p class="county-plan">已报名 '+training.points+' 点档 · 第 '+training.due+' 天起可领取。'+
+        (training.remaining?' 还需 '+training.remaining+' 天。':' 已到期。')+'</p>'+
+        (!training.remaining?actions(button('trainingFinish','领取培训成果',true)):''):
+        xp.trainingTiers.map(row=>item(ui,actor,{...row,id:'knowledge-'+row.points,label:row.points+' 点',
+          info:'学习 '+row.days+' 天 · 结业领取后指数 +'+row.points})).join(''))+'</details>':'';
+    openPanel(ui,'临江进修学校',actor,current+content+knowledge,root=>{
+      listen(root,'trainingFinish',event=>{
+        if(!root.isConnected||!sameActor(actor))return;
+        event.currentTarget.disabled=true;
+        const r=xp.finishTraining(actor.id);
+        if(r.ok)ui.renderAll?.();
+        school(ui,{...r,training:true});
+      });
+      if(showTraining&&!training)for(const tier of xp.trainingTiers)listen(root,'knowledge-'+tier.points,()=>{
+        if(!sameActor(actor))return open(ui);
+        const source=api().walletMode(actor.id);
+        openPanel(ui,'确认性知识培训 · '+tier.points+' 点',actor,
+          '<p class="item-desc">从'+safe(ui,api().walletLabel(actor.id))+'支付报名费。学习 '+tier.days+' 天后回学校领取 '+tier.points+' 点指数；不需要再付费。</p>'+
+          checkout(ui,actor,tier.price)+actions(button('trainingBack','返回学校')+button('trainingPay','确认支付',true)),dialog=>{
+            listen(dialog,'trainingBack',()=>school(ui,{training:true},'knowledge-'+tier.points));
+            const submit=dialog.querySelector(btnSelector('trainingPay'));
+            submit.disabled=!canPay(actor,tier.price);
+            listen(dialog,'trainingPay',()=>{
+              if(!dialog.isConnected||submit.disabled)return;
+              submit.disabled=true;
+              const r=xp.buyTraining(actor.id,tier.points,{source});
+              if(r.ok)ui.renderAll?.();
+              school(ui,{...r,training:true},'knowledge-'+tier.points);
+            });
+          });
+      });
       listen(root,'school-finish',event=>{
         if(!sameActor(actor)){open(ui);return;}
         event.currentTarget.disabled=true;

@@ -552,6 +552,9 @@
       <details class="profile-fold"><summary>履历与当前关系</summary>
        <h3>职业轨迹</h3><ul>${history(a.occupationHistory,'job')}</ul>
        <h3>学历轨迹</h3><ul>${history(a.educationHistory,'edu')}</ul>
+       ${adultOn&&window.M3Experience?`<section id="m39ProfileTraining"><h3>学历培训</h3>
+        <p>性知识培训 <strong>${window.M3Experience.trainingStats(e,a.id).courses.toLocaleString('zh-CN')}</strong> 次（已领取）</p>
+        ${(()=>{const t=window.M3Experience.trainingCourse(e,a.id);return t?`<p class="item-desc">${t.remaining?'第 '+t.due+' 天起可领取':'培训已到期，可去临江进修学校领取'}。</p>`:'';})()}</section>`:''}
        <h3>当前关系</h3><ul>${relations.length?relations.map(r=>`<li>${esc(r.person.name)} · ${esc(r.label)}</li>`).join(''):'<li>暂无在册关系。</li>'}</ul>
        ${a.exes?.length?`<h3>前任记录</h3><ul>${a.exes.map(p=>`<li>${esc(p.label||'前任')}：${esc(p.name||'未登记')}</li>`).join('')}</ul>`:''}
       </details>

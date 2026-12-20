@@ -38,7 +38,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      hotel:ids.map(id=>N2.profile(id).hotelCount)
    }),ids);
    const rank=()=>page.locator('#m36Experience summary').first();
-   await own();assert.match(await rank().innerText(),/0 次.*新茶待焙/);
+   await own();assert.match(await rank().innerText(),/0 点.*新茶待焙/);
    assert.equal(await page.locator('#m36ReceiveHotel').isChecked(),false);
    await rank().click();await page.locator('#m36ReceiveHotel').check();
    await inbox();assert.equal(await page.locator('[data-m36-hotel-go]').count(),0);
