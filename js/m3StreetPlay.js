@@ -147,7 +147,7 @@
       new Set(confirmations).size!==people.length||!people.every(p=>confirmations.includes(p.id))))return '请逐位确认本人意愿。有人未确认或谢绝，就不要完成。';
   return {people,rule,energy};
  }
- function finish(d,confirmations){
+ function finish(d,confirmations,{persist=true}={}){
   if(!Array.isArray(confirmations))return bad('请逐位确认。');
   const check=checked(d,confirmations);
   if(typeof check==='string')return bad(check);
@@ -168,7 +168,7 @@
   }
   migrateLegacy();
   record(d.scene,d.kind,people.map(p=>p.id),rule.title);
-  N().save();
+  if(persist)N().save();
   return ok(d.kind==='social'?venues[d.scene][3]+(d.way==='twist'?' 你们试了即兴玩法。':'')+' 已记普通活动 1 场。':'所有人分别确认后，画面淡出。每位参加者各记 1 人次，没有改变关系或触发生育。');
  }
  function statsMarkup(ui,id,onlyScene=''){
@@ -183,7 +183,7 @@
  }
  function profileMarkup(ui,id){
   const markup=statsMarkup(ui,id);
-  return markup?`<details id="m348Profile" class="profile-fold county-plan"><summary>街景活动统计 · 全城</summary>${markup}</details>${window.M3StreetStories?.statsMarkup(ui,id)||''}${window.M3StreetCraft?.profileMarkup(ui,id)||''}`:'';
+  return markup?`<details id="m348Profile" class="profile-fold county-plan"><summary>街景活动统计 · 全城</summary>${markup}</details>${window.M3VenueInvites?.listMarkup(ui,id)||''}`:'';
  }
  function open(ui,kind='social',guestIds=[],step='pick',feedback='',way='classic',onBack=null){
   const a=N().actor(),scene=place();if(!a||!Object.hasOwn(venues,scene))return;
@@ -244,5 +244,5 @@
   }
  }
  const openFromHost=(ui,kind,onBack)=>open(ui,kind,[],'pick','','classic',onBack);
- window.M3StreetPlay={venues,openFromHost,open,profileMarkup,counts,finish,recordLegacy,migrateLegacy,title};
+ window.M3StreetPlay={venues,openFromHost,open,profileMarkup,counts,finish,recordLegacy,migrateLegacy,title,quote:get};
 })();

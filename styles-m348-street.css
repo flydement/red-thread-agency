@@ -46,3 +46,11 @@
 .m353-timeline i:nth-of-type(2){background:#997749;border-color:#795f3a}.m353-timeline i:nth-of-type(3){background:#8b5476;border-color:#653a54}
 .m353-billiard{display:block;width:100%;max-width:36rem;margin:.45rem auto}
 .m353-craft [data-craft-result]{padding:.55rem .7rem;margin:.75rem 0;border-inline-start:4px solid var(--craft-ink);background:#efe9de;line-height:1.55}
+
+.m354-host-entry{width:100%;min-height:52px;margin:.35rem 0 .65rem;text-align:left;white-space:normal}
+.m354-host-entry small,.m354-venue small{display:block;margin-top:.16rem;line-height:1.35}
+.m354-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.m354-venue fieldset,.m354-venue .n2-label select{min-width:0;max-width:100%;box-sizing:border-box}
+.m354-venue button{min-height:44px;white-space:normal}
+.m354-venue form{margin-bottom:.45rem}
+@media(max-width:560px){.m354-choice-grid{grid-template-columns:1fr}}

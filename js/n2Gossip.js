@@ -88,6 +88,7 @@
     const m=window.M3StreetPlay,esc=ui.escapeAttr;
     if(!m||!Object.hasOwn(m.venues,sc.id))return '';
     return `${window.M3StreetCraft?.nav[sc.id]?`<button type="button" class="btn-jade m353-host-entry" id="m353CraftOpen"><strong>${esc(window.M3StreetCraft.nav[sc.id].title)}</strong><small>${esc(window.M3StreetCraft.nav[sc.id].lead)}</small></button>`:''}
+      ${window.M3VenueInvites?.venues[sc.id]?`<button type="button" class="btn-jade m354-host-entry" id="m354VenueOpen"><strong>${esc(window.M3VenueInvites.venues[sc.id][0])} · 互选再见</strong><small>各选各的，约上再见面</small></button>`:''}
       <section id="m350HostActivities" class="county-plan" aria-labelledby="m350HostTitle">
       <h3 id="m350HostTitle">问${esc(npc.name)} · 本地活动</h3>
       <p class="item-desc">${esc(hostLines[sc.id])}</p>
@@ -146,6 +147,14 @@
         document.querySelector('#n2GossipVisit [data-m350-host="'+kind+'"]')?.focus();
       });
     }));
+    pane.querySelector('#m354VenueOpen')?.addEventListener('click',()=>{
+      if(!active())return;
+      window.M3VenueInvites.open(ui,()=>{
+        if(N().actor()?.id!==actor.id||scene()!==sc)return ui.closeModal();
+        open(ui,npcId,feedback,clue,result);
+        document.querySelector('#m354VenueOpen')?.focus();
+      });
+    });
     pane.querySelector('#m353CraftOpen')?.addEventListener('click',()=>{
       if(!active())return;
       window.M3StreetCraft.open(ui,()=>{

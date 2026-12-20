@@ -42,7 +42,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    assert.match(await l('#m351StreetStory').innerText(),/¥45/);
    await l('[data-m351-back]').click();await l('#m351StoryOpen').click();
    assert.equal(await l('[data-m351-choice]').count(),0);
-   assert.deepEqual(await p.evaluate(({a,b})=>[N2.balance(a,'personal'),GameEngine.state.money,M3StreetPlay.counts(a).teahouse.social,M3StreetStories.status(b,'teahouse'),localStorage.getItem('red_thread_agency_m3_save_v1'),M3StreetStories.statsMarkup(GameUI,a).includes('1/22')],r),[r.bal+45,r.office,0,'两回合 · 免费',r.old,true]);
+   assert.deepEqual(await p.evaluate(({a,b})=>[N2.balance(a,'personal'),GameEngine.state.money,M3StreetPlay.counts(a).teahouse.social,M3StreetStories.status(b,'teahouse'),localStorage.getItem('red_thread_agency_m3_save_v1'),!M3StreetPlay.profileMarkup(GameUI,a).includes('街坊故事小册')],r),[r.bal+45,r.office,0,'两回合 · 免费',r.old,true]);
    await p.reload({waitUntil:'domcontentloaded'});await greet('teahouse');await l('#m351StoryOpen').click();
    assert.match(await l('#m351StreetStory').innerText(),/¥45/);
    assert.equal(await p.evaluate(id=>N2.balance(id,'personal'),r.a),r.bal+45);

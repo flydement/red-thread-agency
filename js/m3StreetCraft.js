@@ -29,22 +29,8 @@
  ];
  const tables=[[[57,130],[273,125]],[[72,135],[250,105]],[[63,113],[282,137]]], scores=['未过关','入门','熟手','招牌'];
  const bind=(r,sel,cb)=>r.querySelectorAll(sel).forEach(el=>el.addEventListener('click',()=>cb(el)));
- const validScore=v=>Number.isInteger(v)&&v>=0&&v<=3?v:0;
- const read=(id,scene)=>S().n2?.profiles?.['p:'+id]?.streetCraft353?.[scene];
- const upTo=(r,now)=>Number.isSafeInteger(r?.day)&&r.day>=1&&r.day<=now;
  const actor=()=>{const a=N().actor();return a&&N().playable(a)&&!a.needsParentConfirm&&!N().isNearDeath(a.id)?a:null;};
  const machine=(scene,day)=>({teahouse:tea,nightmarket:menus,dock_billiards:tables,film_studio:films}[scene])[(day-1)%3];
- function tally(id,scene,day,stars){
-  const a=actor();
-  if(!a||a.id!==id||S().currentScene!==scene||S().day!==day)return '';
-  const old=read(id,scene), rank=scores[stars];
-  if(upTo(old,day)&&old.day===day)return '练习成绩：'+rank+'。今天的正式成绩已经保存，不重复登记。';
-  const p=N().profile(id), bag=p.streetCraft353;
-  if(!bag||typeof bag!=='object'||Array.isArray(bag))p.streetCraft353={};
-  p.streetCraft353[scene]={day,last:stars,best:Math.max(upTo(old,day)?validScore(old.best):0,stars),runs:Math.min(999999,(upTo(old,day)&&Number.isSafeInteger(old.runs)&&old.runs>0?old.runs:0)+1)};
-  N().save();
-  return '正式成绩：'+rank+'。已记入个人档案；今天仍可自由练习。';
- }
  function teaGame(root,[name,clue,pieces,answer],settle){
   let order=[];const box=root.querySelector('[data-craft-board]');
   function draw(){
@@ -142,8 +128,8 @@
  const games={teahouse:teaGame,nightmarket:marketGame,dock_billiards:dockGame,film_studio:filmGame};
  function open(ui,onBack){
   const a=actor(),scene=S().currentScene,day=S().day;if(!a||!Object.hasOwn(nav,scene))return;
-  const data=machine(scene,day), n=nav[scene], old=read(a.id,scene), already=upTo(old,day)&&old.day===day;
-  ui.openModal('<section id="m353Craft" class="n2-street-panel m353-craft m353-'+scene+'"><header class="n2-street-top"><h2 class="section-heading">'+n.title+'</h2><button type="button" class="btn-subtle" data-craft-back>返回负责人</button></header><p class="m353-lead">'+n.lead+'</p><p>第 '+day+' 天 · '+(already?'已登记「'+scores[validScore(old.last)]+'」，现在是练习':'今天可登记一场，提交前可反复调整')+'</p><div data-craft-board></div><div role="status" tabindex="-1" data-craft-result hidden></div><button type="button" class="btn-subtle" data-craft-redo hidden>再练一次</button></section>','n2-street-modal');
+  const data=machine(scene,day), n=nav[scene];
+  ui.openModal('<section id="m353Craft" class="n2-street-panel m353-craft m353-'+scene+'"><header class="n2-street-top"><h2 class="section-heading">'+n.title+'</h2><button type="button" class="btn-subtle" data-craft-back>返回负责人</button></header><p class="m353-lead">'+n.lead+'</p><p>第 '+day+' 天 · '+'可反复玩，本局结果只在这里显示，不存档'+'</p><div data-craft-board></div><div role="status" tabindex="-1" data-craft-result hidden></div><button type="button" class="btn-subtle" data-craft-redo hidden>再练一次</button></section>','n2-street-modal');
   const root=document.querySelector('#m353Craft'), valid=()=>root.isConnected&&actor()?.id===a.id&&S().currentScene===scene&&S().day===day;
   bind(root,'[data-craft-back]',()=>valid()?onBack():ui.closeModal());
   bind(root,'[data-craft-redo]',()=>valid()?open(ui,onBack):ui.closeModal());
@@ -152,18 +138,11 @@
   games[scene](root,data,(stars,note)=>{
    if(submitted)return;
    if(!valid()){ui.closeModal();return;}
-   const r=tally(a.id,scene,day,stars);
-   if(!r)return;
+   const r='本局：'+scores[stars]+'。';
    submitted=true;
    root.querySelectorAll('[data-craft-board] button,[data-craft-board] input').forEach(b=>b.disabled=true);
    out.hidden=false;out.textContent=r+' '+note;root.querySelector('[data-craft-redo]').hidden=false;out.focus();
   });
  }
- function profileMarkup(ui,id){
-  if(N().actor()?.id!==id)return '';
-  const items=Object.entries(nav).map(([scene,n])=>[n,read(id,scene)]).filter(([,r])=>upTo(r,S().day));
-  return '<details class="county-plan" id="m353CraftProfile"><summary>场景专属玩法成绩 · '+items.length+'/4</summary>'+
-   (items.length?'<ul class="m348-stats">'+items.map(([n,r])=>'<li><strong>'+n.title+'</strong><span>最佳 '+scores[validScore(r.best)]+' · '+(Number.isSafeInteger(r.runs)?r.runs:0)+' 场</span></li>').join('')+'</ul>':'<p>找茶馆、夜市、码头或片场的负责人，体验独立玩法。</p>')+'</details>';
- }
- window.M3StreetCraft={nav,open,profileMarkup};
+ window.M3StreetCraft={nav,open};
 })();

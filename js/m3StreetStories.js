@@ -55,13 +55,6 @@
   const r=read(id,scene);
   return complete(r)?labels[r.first+r.second]:!r?'两回合 · 免费':S().day>r.started?'第二回合可做':'明天回来续篇';
  }
- function statsMarkup(ui,id){
-  if(N().actor()?.id!==id)return '';
-  const esc=ui.escapeAttr, started=Object.keys(cards).filter(sc=>read(id,sc)), n=started.filter(sc=>complete(read(id,sc))).length;
-  return `<details class="county-plan" id="m351StoryStats"><summary>街坊故事小册 · ${n}/${Object.keys(cards).length} 街区</summary>
-   <p>从街景负责人对话领取。每个故事分两天，完成才领酬，不计入同伴活动次数。</p>
-   ${started.length?`<ul class="m348-stats">${started.map(sc=>`<li><strong>${esc(cards[sc][0])}</strong><span>${esc(status(id,sc))}</span></li>`).join('')}</ul>`:''}</details>`;
- }
  function open(ui,onBack){
   const a=check(), scene=S().currentScene, day=S().day, entry=Object.hasOwn(cards,scene)&&cards[scene];
   if(!a||!entry)return;
@@ -70,7 +63,7 @@
   const feedback=(idx,correct)=>correct?entry[idx+1][2]:'负责人把这次没解决的地方记了下来，下次按新的办法试。';
   ui.openModal(`<section id="m351StreetStory" class="n2-street-panel m348-panel">
     <header class="n2-street-top"><h2 class="section-heading">${esc(entry[0])}</h2><button type="button" class="btn-subtle" data-m351-back>返回负责人</button></header>
-    <p>街坊故事小册 · ${done?'已完成 2/2':waiting?'已完成 1/2':'第 '+(step+1)+' 回合 / 2'} · 免费</p>
+    <p>街坊故事 · ${done?'已完成 2/2':waiting?'已完成 1/2':'第 '+(step+1)+' 回合 / 2'} · 免费</p>
     ${r?`<div class="county-plan"><h3>第一回合</h3><p>${esc(feedback(0,r.first))}</p></div>`:''}
     ${done?`<div class="county-plan"><h3>${labels[score]} · 第二回合已结案</h3><p>${esc(feedback(1,r.second))}</p><p>个人钱包已入账 ¥${r.reward??cash[score]}，不重复发放。</p></div>`:
      waiting?`<div class="county-plan"><h3>第 ${r.started+1} 天起可回访</h3><p>之后哪天来都可以，没到场不扣分。</p></div>`:
@@ -86,5 +79,5 @@
    if(choose(a.id,scene,day,step,Number(b.dataset.m351Choice))){ui.renderAll?.();open(ui,onBack);}
   });
  }
- window.M3StreetStories={cards,open,status,statsMarkup};
+ window.M3StreetStories={cards,open,status};
 })();
