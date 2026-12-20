@@ -292,18 +292,18 @@
     if(!data().rapport[key])data().rapport[key]=1;return true;
   };
   const backgroundBonus=(viewer,target)=>clamp(window.RelationshipBackground?.bonus(viewer,target),0,8,0);
-  function syncFriend(a,b,value){
+  function syncFriend(a,b,value,affection=true){
     const pair=E().state.friends?.find(r=>[r.male.id,r.female.id].includes(a)&&[r.male.id,r.female.id].includes(b));
     if(pair)pair.familiarity=Math.min(100,Math.max(Number(pair.familiarity)||0,value));
     const dating=E().state.dating?.find(r=>[r.male.id,r.female.id].includes(a)&&[r.male.id,r.female.id].includes(b));
-    if(dating)dating.affection=Math.min(100,(Number(dating.affection)||50)+2);
+    if(dating&&affection)dating.affection=Math.min(100,(Number(dating.affection)||50)+2);
   }
-  function gainRapport(peerId,amount){
+  function gainRapport(peerId,amount,{affection=true}={}){
     const a=actor(),peer=peerById(peerId);
     if(!a||!peer||a.id===peerId||!Number.isFinite(amount)||amount<0)return 0;
     const key=bondKey(a.id,peerId),before=rapport(peerId);
     data().rapport[key]=Math.min(100,before+amount);
-    syncFriend(a.id,peerId,data().rapport[key]);
+    syncFriend(a.id,peerId,data().rapport[key],affection);
     return data().rapport[key]-before;
   }
   function adjustRapport(peerId,amount){
@@ -315,14 +315,14 @@
     syncFriend(a.id,peerId,next);
     return next-before;
   }
-  const talk=p=>{
+  const talk=(p,{limit=Infinity,affection=true}={})=>{
     const a=actor();p=a&&peerById(p?.id);
     if(!p||p.n2TalkPreference===false||a.n2TalkPreference===false||!recognize(p))
       return {ok:false,msg:'对方现在不方便交谈，改天再聊吧。',rapport:0};
     const extra=backgroundBonus(a,p), key=bondKey(a.id,p.id), before=data().rapport[key];
     const skill=Math.max(0,Math.floor((profile(a.id).socialSkill-50)/5));
-    const r=Math.min(100,before+8+skill+extra), applied=Math.max(0,r-before-8-skill);
-    data().rapport[key]=r;syncFriend(a.id,p.id,r);personalProgress('chat');save();
+    const r=Math.min(100,before+Math.min(limit,8+skill+extra)), applied=Math.max(0,r-before-8-skill);
+    data().rapport[key]=r;syncFriend(a.id,p.id,r,affection);personalProgress('chat');save();
     return {ok:true,msg:`${a.name}和${p.name}聊了聊，熟悉度 ${r}/100。`+(applied?` 符合本人背景偏好，额外 +${applied}。`:''),rapport:r};
   };
   const careerFee=120;

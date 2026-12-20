@@ -27,6 +27,7 @@
     return 'steady';
   }
   // A topic ends with a choice. The response depends on the other person's temperament.
+  const tones={warm:'体贴',lively:'活泼',quiet:'安静',steady:'务实'};
   const topics={
     daily:{label:'聊聊近况',min:0,scenes:[
       {ask:'今天过得怎么样？',say:'刚忙完，难得有一会儿空。你平常怎么给自己放个假？',
@@ -41,6 +42,18 @@
         choices:[['留一句只有读完才懂的话','quiet','懂了，像把小小的暗号传给下一个人。','我也去找找，看能不能猜中。'],['写下附近最好吃的面馆','steady','这个好，书看完了正好肚子饿。','哈哈，这下我想知道是哪家面馆了。']]},
       {ask:'周末想出去走走吗？',say:'听说公园有场小演出，凳子得自己带。你会坐哪儿？',
         choices:[['坐前排，跟着鼓点打拍子','lively','第一排算我一个，掌声可不能少了。','前排看得清，我还真没坐过。'],['树荫下，听得清就好','quiet','跟我想的一样，我知道一棵大榕树，底下凉快。','听一半想走走也方便。']]}
+    ]},
+    hometown:{label:'聊聊临江',min:0,scenes:[
+      {ask:'有朋友头一回来临江，你会带他去哪儿？',say:'我会先带他过桥，从桥上看两岸的店一盏盏把灯打开。',
+        choices:[['再买两份糖炒栗子，边走边吃','lively','走！这时候栗子摊最香，排队的人都能聊起来。','好，买一纸袋就够咱们走到河边。'],['看完灯，找个安静的台阶坐会儿','quiet','那儿刚好有个旧码头，夜里只听得见水拍石阶。','坐一坐也好，省得光顾着赶路。']]},
+      {ask:'县城有什么东西是你舍不得换掉的？',say:'马路边那块老钟。它慢了五分钟，但小时候放学就看它。',
+        choices:[['给它留块牌子，写写它的来历','steady','我去问原来的修表师傅，他肯定知道比我多。','也行，别光写是哪一年装的。'],['走过它就像和小时候打招呼','warm','对，我妈当年就站在钟底下等我放学。','这么说的话，怪不得我一直舍不得。']]}
+    ]},
+    workday:{label:'聊聊工作',min:12,scenes:[
+      {ask:'最近工作里有什么拿手的小本事？',say:'我每回收工前先把明早要用的东西摆好。别小看那几分钟，赶上雨就知道了。',
+        choices:[['把这几步记下来，新同事也用得上','steady','这就写到门背后，开门的人都能看见。','好，先写三条，没人爱看一大页。'],['那能不能也给自己留杯热茶？','warm','还真没有。我总记得工具，忘了给自己留点舒服的。','说得对，喝完这杯再急也来得及。']]},
+      {ask:'如果明天能多休息一小时，会怎么用？',say:'舍不得睡掉，可一时又想不到该干点什么。',
+        choices:[['去从没去过的摊子吃顿午饭','lively','就挑排队最热闹的那家，点招牌，不做功课！','那我要问老板，他自己最爱吃哪一道。'],['沿江慢慢走，不定目的地','quiet','正好试试那条没走到底的河堤。一个小时就够。','不赶时间的话，走到哪儿算哪儿。']]}
     ]},
     future:{label:'说说心愿',min:20,scenes:[
       {ask:'今年想为自己做件什么事？',say:'想学点新东西，又怕过两天就没了劲。换成你，会怎么开始？',
@@ -64,19 +77,41 @@
     N().save();
     return turn;
   }
+  // Shared by the pair, even when the player switches the active character.
+  // The current day's counters are independent of the bounded conversation history.
+  const pairKey=(a,id)=>JSON.stringify([a.id,id].sort());
+  const readRounds=(a,id)=>{
+    const d=scope().n2?.chatRounds;
+    const row=d?.day===scope().day&&d.pairs?.[pairKey(a,id)];
+    return Array.isArray(row)?row.filter(key=>Object.hasOwn(topics,key)).slice(0,2):[];
+  };
+  function recordRound(a,id,rounds){
+    const d=scope().n2;
+    if(d.chatRounds?.day!==scope().day||!d.chatRounds.pairs||typeof d.chatRounds.pairs!=='object'||Array.isArray(d.chatRounds.pairs))
+      d.chatRounds={day:scope().day,pairs:{}};
+    d.chatRounds.pairs[pairKey(a,id)]=rounds;
+  }
+  const topicBlock=(p,t,value)=>value<t.min?'熟悉度 '+t.min+' 解锁':t.min&&p?.n2FollowupPreference===false?'对方暂不想深聊':'';
+  const delta=(amount,id)=>amount?'熟悉度 +'+amount+'，现为 '+N().rapport(id)+'/100':'';
   function begin(id,key){
     const a=N().actor(),p=live(id),t=Object.hasOwn(topics,key)&&topics[key];
     if(!t||!talkable(a,p))return fail('对方现在不方便聊，改天再来吧。');
-    if(N().rapport(id)<t.min)return fail('熟悉度达到 '+t.min+' 再聊这个话题。');
-    if(t.min&&p.n2FollowupPreference===false)return fail('这个话题对方想晚点再谈。');
+    const before=N().rapport(id),blocked=topicBlock(p,t,before);
+    if(blocked)return fail(blocked+'。先换个话题吧。');
     const prior=recent(id).find(r=>r.key===key&&!r.response);
     const seed=[...String(p.id)].reduce((n,c)=>n+c.codePointAt(0),scope().day+scope().period);
-    const index=Number.isSafeInteger(prior?.index)?(prior.index+1)%t.scenes.length:seed%t.scenes.length;
-    const turn=t.scenes[index],before=N().rapport(id),out=N().talk(p);
-    if(!out.ok)return out;
+    const index=Number.isSafeInteger(prior?.index)&&prior.index>=0?(prior.index+1)%t.scenes.length:seed%t.scenes.length;
+    const rounds=readRounds(a,id),reward=!rounds.includes(key)&&rounds.length<2?rounds.length+1:0;
+    const turn=t.scenes[index];
+    if(reward){
+      const out=N().talk(p,{limit:reward===1?12:5,affection:reward===1});
+      if(!out.ok)return out;
+      recordRound(a,id,[...rounds,key]);
+    }else N().personalProgress('chat');
     const prefix=key==='daily'&&index===0?(weatherReply[scope().weather]||''):'';
-    const entry=remember(a,p,{key,index,ask:turn.ask,say:prefix+turn.say});
-    return {...out,entry,gain:N().rapport(id)-before};
+    const entry=remember(a,p,{key,index,ask:turn.ask,say:prefix+turn.say,reward});
+    const gain=N().rapport(id)-before;
+    return {ok:true,entry,gain,rapport:N().rapport(id),msg:delta(gain,id)||(reward?'熟悉度已满。':'可以接着聊，今天这轮不再增加熟悉度。')};
   }
   function ordinary(id,kind){
     const a=N().actor(),p=N().lookup(id),v=window.N2Conversation.view(id);
@@ -102,9 +137,10 @@
     if(!talkable(a,p)||!choice||turn.seq!==seq)return fail('这段话已经聊完，或对方现在不方便。');
     if(topics[turn.key].min&&p.n2FollowupPreference===false)return fail('先换个轻松点的话题吧。');
     const fit=choice[1]===voice(p);
-    const gain=N().gainRapport(id,fit?6:3);
+    const reward=turn.day===scope().day&&(turn.reward===1||turn.reward===2)?turn.reward:0;
+    const gain=reward?N().gainRapport(id,reward===1?(fit?4:2):(fit?2:1),{affection:false}):0;
     const entry=remember(a,p,{response:true,ask:choice[0],say:choice[fit?2:3],fit});
-    return {ok:true,entry,gain,msg:(fit?'聊到一块儿了 · ':'')+'熟悉度 '+(gain?'+'+gain:'已满')};
+    return {ok:true,entry,gain,msg:(fit?'聊到一块儿了。':'')+(delta(gain,id)||(reward?'熟悉度已满。':'这次接话只记进聊天记录，不增加熟悉度。'))};
   }
   function approach(id,index,source){
     const a=N().actor(),p=town().nearby().find(r=>r.id===id),sc=town().scene();
@@ -170,24 +206,30 @@
     sheet.scrollTop=0;
     root.querySelector('.n2-landscape button').onclick=()=>typeof onClose==='function'?onClose():ui.closeModal();
     const control=focus&&root.querySelector(focus);
-    if(control)control.focus({preventScroll:true});
+    if(control){
+      control.focus({preventScroll:true});
+      const status=root.querySelector('.n2-dialogue-controls > [role="status"]:not(:empty)');
+      (status||control).scrollIntoView({block:'nearest'});
+    }
   }
   function topicButtons(id,guest=false){
-    const value=N().rapport(id),turn=last(id);
-    const choices=replies(turn);
-    return `${choices.length?`<div class="n2-replies"><h3>我会这样接话</h3>${choices.map(([label],i)=>
-      `<button type="button" class="n2-choice" data-n2-reply-line="${i}" data-n2-seq="${Number(turn.seq)}">${label}</button>`).join('')}</div>`:''}
+    const a=N().actor(),p=live(id),value=N().rapport(id),turn=last(id);
+    const rounds=a?readRounds(a,id):[],choices=topics[turn?.key]&&topicBlock(p,topics[turn.key],value)?[]:replies(turn);
+    return `${choices.length?`<div class="n2-replies"><h3>我会这样接话</h3>${choices.map(([label,tone],i)=>
+      `<button type="button" class="n2-choice m328-reply" data-n2-reply-line="${i}" data-n2-seq="${Number(turn.seq)}"><span>${label}<small>${tones[tone]}</small></span></button>`).join('')}</div>`:''}
+      <section class="m328-topics" aria-label="街坊话题"><p class="m328-chat-rule"><strong>今日话题加成 ${rounds.length}/2</strong><span>同一对每天两个不同话题有加成，之后仍可聊天。</span></p>
       <div class="n2-topics">${Object.entries(topics).map(([key,t])=>{
-        const available=value>=t.min;
+        const blocked=topicBlock(p,t,value);
+        const note=blocked||(rounds.includes(key)?'今天已聊':rounds.length>=2?'只聊天':rounds.length?'小幅加成':'可增熟悉度');
         const shortcut=key==='daily'?(guest?'id="n2ChatGuest"':'data-n2-relative="talk"'):'';
-        return `<button type="button" class="${key==='daily'?'btn-primary':'btn-subtle'}" ${shortcut} data-n2-say="${key}" ${available?'':'disabled'}>
-          ${t.label}${available?'':' · '+t.min}</button>`;
-      }).join('')}</div>`;
+        return `<button type="button" class="${key==='daily'?'btn-primary':'btn-subtle'} m328-topic" ${shortcut} data-n2-say="${key}" ${blocked?'disabled':''}>
+          <strong>${t.label}</strong><small>${note}</small></button>`;
+      }).join('')}</div></section>`;
   }
   function bindTopics(ui,root,id,reopen){
-    const a=N().actor();
+    const a=N().actor(),state=scope();
     function run(fn){
-      if(!same(a,root))return;
+      if(!same(a,root)||state!==scope())return;
       const result=fn();
       if(result.ok){
         window.AudioSys.play('tea');
