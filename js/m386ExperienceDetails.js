@@ -3,7 +3,11 @@
   const types=Object.freeze({
     hand:'手交',oral:'口交',chest:'胸推',foot:'足交',vaginal:'阴交',anal:'肛交',sm:'SM',exposure:'露出'
   });
-  const keys=Object.keys(types);
+  const future=Object.freeze({
+    fist:'拳交',dog:'犬交',horse:'马交',servitude:'性奴',urine:'饮尿',swallow:'吞精'
+  });
+  const keys=Object.keys(types),rangeKeys=[...keys,...Object.keys(future)];
+  const range={...types,...future};
   const standard=['hand','oral','chest','foot','vaginal'];
   const demographics={local:'国人',black:'黑人',white:'白人',other:'其他已登记背景',unknown:'背景未记录',same:'同性',genderUnknown:'性别未记录'};
   const presets={fifty:keys,contest:['vaginal']};
@@ -30,9 +34,9 @@
   function setRange(id,values){
     const e=window.GameEngine,model=window.N2,p=model?.actor();
     if(!window.M3Experience.enabled(e)||p?.id!==id||!adult(p)||!model.playable(p)||
-        !Array.isArray(values)||values.some(v=>!Object.hasOwn(types,v)))return {ok:false,msg:'只能保存当前成年角色的有效选项。'};
+        !Array.isArray(values)||values.some(v=>!Object.hasOwn(range,v)))return {ok:false,msg:'只能保存当前成年角色的有效选项。'};
     const before=e.state.m36Experience,k=key(id);
-    const next={...before,[k]:{...row(e,id),accepted386:keys.filter(v=>values.includes(v))}};
+    const next={...before,[k]:{...row(e,id),accepted386:rangeKeys.filter(v=>values.includes(v))}};
     e.state.m36Experience=next;
     if(model.save()===false){e.state.m36Experience=before;return {ok:false,msg:'存档没有写入，偏好未更改。'};}
     return {ok:true,msg:'已保存。仅影响今后的类型，不改旧记录，也不代替当次确认。'};
@@ -150,7 +154,7 @@
       hand:0n,oral:oldGeneric/2n,chest:oldGeneric/2n,foot:oldGeneric/3n,
       vaginal:oldGeneric,anal:oldGeneric/5n,sm:0n,exposure:0n
     };
-    const categories=Object.fromEntries(keys.map(k=>[k,n(x.acts?.[k])+fixed]));
+    const categories=Object.fromEntries(keys.map(k=>[k,n(x.acts?.[k])+fixed+estimated[k]]));
     const backgrounds=Object.fromEntries(Object.keys(demographics).map(k=>[k,n(x.dem?.[k])]));
     backgrounds.white+=fixed;
     backgrounds.genderUnknown+=fixed+feastLegacy;
@@ -174,6 +178,8 @@
     const unknown=minus(oldGeneric,observed);
     backgrounds.unknown+=unknown;
     backgrounds.genderUnknown+=unknown;
+    backgrounds.local+=backgrounds.unknown;
+    if((sex(self)||'M')==='M')backgrounds.same+=backgrounds.genderUnknown;
     const bySource=Object.fromEntries(Object.keys(sources).map(k=>[k,n(x.sources?.[k])]));
     bySource.fifty+=fixed;bySource.feast+=feastLegacy;bySource.archived+=oldGeneric;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
@@ -184,12 +190,14 @@
   const format=v=>v.toLocaleString('zh-CN');
   function settingsMarkup(e,id){
     const current=selected(e,id);
+    const opts=list=>'<div class="m386-choice-grid">'+list.map(k=>'<label>'+
+      '<input type="checkbox" data-m386-accept="'+k+'" '+(current.includes(k)?'checked':'')+'> '+range[k]+'</label>').join('')+'</div>';
     return '<details class="m386-subfold m386-settings"><summary>性交接受范围 <span>可多选</span></summary>'+
       '<fieldset class="m386-fold-content" id="m386ExperienceOptions" aria-label="性交接受范围">'+
       '<p class="m386-caption">只影响以后的类型。双方只取共同接受项，不替代当次确认；全不选不记类型明细。</p>'+
-      '<div class="m386-choice-grid">'+keys.map(k=>'<label>'+
-        '<input type="checkbox" data-m386-accept="'+k+'" '+(current.includes(k)?'checked':'')+'> '+types[k]+'</label>').join('')+
-      '</div><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
+      opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>预留分类 <span>尚未开放玩法</span></summary>'+
+      '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。可保存偏好，但当前没有场景会触发或计次。</p>'+
+      opts(Object.keys(future))+'</div></details><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
       '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>';
   }
   function bind(root,id){
@@ -201,20 +209,20 @@
   }
   function statsMarkup(e,id,total){
     const q=report(e,id,total);
-    const cells=(labels,values,est={})=>'<dl class="m386-metrics">'+Object.keys(labels).map(k=>
+    const cells=(labels,values)=>'<dl class="m386-metrics">'+Object.keys(labels).map(k=>
       '<div class="m386-metric"><dt>'+labels[k]+'</dt><dd>'+format(values[k])+'<small> 次</small></dd>'+
-      (est[k]?'<dd class="m386-estimate">旧档估算 '+format(est[k])+'</dd>':'')+'</div>').join('')+'</dl>';
+      '</div>').join('')+'</dl>';
     const fold=(name,body,extra='')=>'<details class="m386-subfold"><summary>'+name+extra+
       '</summary><div class="m386-fold-content">'+body+'</div></details>';
     const activityTotals='<div class="m386-group-strip"><span>两人及以上</span><strong>'+format(q.groups)+
       ' 次</strong><small>'+format(q.groupPeers)+' 对象人次</small></div>';
     return '<div id="m386ExperienceBreakdown">'+
-      fold('类型明细',cells(types,q.categories,q.estimated)+
-        (q.legacy?'<p class="m386-caption">'+format(q.legacy)+' 人次没有旧档逐项记录；按比例另列估算，足交暂按 1/3。</p>':'')+
+      fold('类型明细',cells(types,q.categories)+
+        fold('预留分类',cells(future,Object.fromEntries(Object.keys(future).map(k=>[k,0n]))))+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
         '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
-      fold('参与对象',activityTotals+cells(demographics,q.backgrounds)+
-        '<p class="m386-caption">两人及以上每场加 1 次。对象按人次计；同性可和背景重叠。</p>')+
+      fold('参与对象',activityTotals+cells({local:'国人',black:'黑人',white:'白人',other:'其他已登记背景',same:'同性'},q.backgrounds)+
+        '<p class="m386-caption">两人及以上每场加 1 次。对象按人次计；缺背景按国人，缺性别按男性。同性和背景可以重叠。</p>')+
       fold('按来源',cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem)+
         (q.feastLegacy?'<p class="m386-caption">另有旧档 '+format(q.feastLegacy)+' 人次未记录分组。</p>':''),

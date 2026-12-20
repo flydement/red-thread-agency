@@ -163,7 +163,7 @@
       ['pawn','金钱当铺','精力换钱 · 成年限定','当前精力 '+api().energyText(actor.id)],
       ['beauty','美容医院','外观护理 · 成年限定','外观护理 · 可预览实际效果'],
       ['clothing','服装店','服装 · 配饰 · 身体护理','可试穿并比较装备加成'],
-      ['gallery','艺术馆','模特兼职','时装走台 · 人体写生']
+      ['gallery','艺术馆','展览与模特兼职','馆藏展览 · 时装走台 · 人体写生']
     ];
     const directory=[
       ['look','穿搭与形象',['shop','clothing','beauty','salon']],
@@ -1337,7 +1337,8 @@
     const baseEnergy=job=>Math.ceil(job.energy/(isModel()?2:1));
     const cost=job=>model.energyCost(actor.id,baseEnergy(job),artEnergyOptions).cost;
     const reward=job=>job.reward*(isModel()?2:1);
-    const art=window.M3ArtGallery;
+    const art=window.M3ArtGallery,exhibit=window.M387ArtExhibit;
+    const currentTour=exhibit?.current(profile(actor))||[];
     const commissionCards=art.services.map(service=>'<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+
       safe(ui,service.label)+' · '+cash(service.price)+'</strong><p class="item-desc">'+safe(ui,service.description)+'</p></div>'+
       actions(button('buy-'+service.id,'生成预览')+(art.latest(profile(actor),service)?button('view-'+service.id,'查看已购'):''))+'</article>').join('');
@@ -1356,13 +1357,22 @@
         '<button type="button" class="btn-subtle" data-n2-street="'+job.id+'" '+(reason?'disabled':'')+'>选择</button></article>';
     };
     openPanel(ui,'临江艺术馆',actor,
-      '<p class="item-desc">报酬结入本人钱包。仅在本人确认并完成后结算。</p>'+
+      (exhibit?catalogSection('gallery-exhibit','展馆',
+        '<article class="n2-street-item m387-exhibit-offer"><div class="n2-street-item-copy"><strong>逛展馆 · '+cash(exhibit.price)+'</strong>'+
+        '<p class="item-desc">每张门票随机展出 10 件公有领域馆藏，含人体油画、摄影和雕塑。只在展厅观赏，不提供下载。</p></div>'+
+        actions(button('exhibit-buy',currentTour.length?'换一期展览':'购票逛展',true)+
+          (currentTour.length?button('exhibit-resume','继续看已购展览'):''))+'</article>'):'')+
+      '<p class="item-desc">兼职报酬结入本人钱包，只在本人确认并完成后结算。</p>'+
       catalogSection('gallery-work','模特兼职',
         '<p class="item-desc">裸模职业：兼职报酬 ×2、基础精力减半（向上取整）。'+(isModel()?' 当前已生效。':' 可到劳务市场换职。')+'</p>'+artJobs.map(jobCard).join(''))+
       catalogSection('gallery-commissions','付费委托',
         '<p class="item-desc">先预览，满意再付费。每种作品保留最近一份，可随时回看或下载 JPG。</p>'+commissionCards)+
       '<p class="county-plan">艺术献身 · 裸体模特 <strong id="m380FigureCount">'+figureCount(profile(actor)).toLocaleString('zh-CN')+'</strong> 次</p>',
       root=>{
+        listen(root,'exhibit-buy',()=>galleryAdmission(ui,actor));
+        listen(root,'exhibit-resume',()=>{
+          if(sameActor(actor)&&adult(model.actor())&&currentTour.length)galleryTour(ui,actor,currentTour);
+        });
         for(const service of art.services){
           listen(root,'buy-'+service.id,e=>galleryCommission(ui,actor,service,e.currentTarget));
           listen(root,'view-'+service.id,e=>galleryCommission(ui,actor,service,e.currentTarget,true));
@@ -1418,6 +1428,41 @@
         dialog.querySelector(btnSelector('art-cancel'))?.focus({preventScroll:true});
         }));
       },{notice,backTo:()=>open(ui,'gallery'),walletSource:'personal'});
+  }
+  function galleryAdmission(ui,actor){
+    const model=api(),exhibit=window.M387ArtExhibit,state=window.GameEngine.state;
+    if(!sameActor(actor)||!adult(model.actor())||!exhibit)return;
+    const cost=exhibit.price,already=exhibit.current(profile(actor)).length>0;
+    const amount=model.balance(actor.id,'personal');
+    openPanel(ui,'临江艺术馆 · 购票',actor,
+      '<p class="item-desc">从个人钱包支付 '+cash(cost)+'，随机看 10 件不同藏品。'+
+      (already?'换展后会替换上一期。未付款前仍可返回原展厅。':'购票后可免费回看本期。')+'</p>'+
+      '<dl class="n2-cost-summary"><div><dt>本次应付</dt><dd>'+cash(cost)+'</dd></div><div><dt>'+
+      (amount>=cost?'支付后余额':'尚差')+'</dt><dd>'+cash(Math.abs(amount-cost))+'</dd></div></dl>'+
+      '<p id="m387TicketFeedback" class="item-desc" role="status"></p>'+
+      actions(button('exhibit-confirm','支付 '+cash(cost)+' 并入馆',true)),root=>{
+        const submit=root.querySelector(btnSelector('exhibit-confirm'));
+        const feedback=root.querySelector('#m387TicketFeedback');
+        submit.disabled=amount<cost||Boolean(nearDeathReason(actor));
+        if(submit.disabled)feedback.textContent=nearDeathReason(actor)||'个人钱包余额不足。';
+        submit.addEventListener('click',()=>{
+          if(submit.disabled||!root.isConnected)return;
+          submit.disabled=true;
+          const result=exhibit.ticket({model,actor,state});
+          if(!result.ok){
+            submit.disabled=!(sameActor(actor)&&window.GameEngine.state===state&&model.balance(actor.id,'personal')>=cost);
+            feedback.textContent=result.msg;return;
+          }
+          ui.renderAll?.();
+          galleryTour(ui,actor,result.tour);
+        });
+      },{walletSource:'personal',backTo:()=>gallery(ui),backLabel:'返回艺术馆'});
+  }
+  function galleryTour(ui,actor,tour){
+    if(!sameActor(actor)||!adult(api().actor())||!tour?.length)return;
+    const exhibit=window.M387ArtExhibit;
+    openPanel(ui,'临江艺术馆 · 人体艺术展',actor,exhibit.markup(ui,tour),exhibit.bind,
+      {walletSource:'personal',backTo:()=>gallery(ui),backLabel:'退出展厅'});
   }
   function galleryCommission(ui,actor,service,origin,owned=false){
     const root=origin?.closest('#n2StreetPanel'),model=api(),art=window.M3ArtGallery,state=window.GameEngine.state;

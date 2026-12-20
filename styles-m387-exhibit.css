@@ -1,0 +1,38 @@
+.m387-exhibit-offer {
+  border-color:#cbb397!important;
+  background:linear-gradient(125deg,#fff9ef 5%,#f1e6d4 95%);
+}
+.m387-exhibit {min-width:0}
+.m387-exhibit .m387-intro {margin:0 0 .55rem;font-size:.9rem;color:#604d3e;line-height:1.4}
+.m387-exhibit-track {
+  display:flex; width:100%; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory;
+  overscroll-behavior-inline:contain; scrollbar-width:none; border:1px solid #cbb397; border-radius:.75rem; background:#fffcf6;
+}
+.m387-exhibit-track::-webkit-scrollbar {display:none}
+.m387-exhibit-piece {flex:0 0 100%;width:100%;min-width:0;margin:0;scroll-snap-align:start;scroll-snap-stop:always}
+.m387-exhibit-frame {
+  display:grid;place-items:center;height:clamp(145px,48dvh,530px);
+  padding:.65rem;background:radial-gradient(ellipse at 55% 38%,#483b2f,#261f1a 78%);
+}
+.m387-exhibit-frame img {
+  display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;
+  border:1px solid #b2a08c;border-radius:.2rem;user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none;
+}
+.m387-exhibit-frame [hidden] {display:none}
+.m387-exhibit-piece figcaption {padding:.65rem .85rem .7rem}
+.m387-exhibit-piece figcaption p,.m387-exhibit-piece h3 {margin:.18rem 0}
+.m387-exhibit-piece h3 {font-size:1.08rem;line-height:1.35}
+.m387-exhibit-piece figcaption p,.m387-exhibit-piece figcaption small {color:#635240;line-height:1.4;overflow-wrap:anywhere}
+.m387-exhibit-piece figcaption small {font-size:.8rem}
+.m387-exhibit-tag {background:#e6eee6;color:#235648;border-radius:1rem;padding:.18rem .52rem;font-size:.79rem;font-weight:700}
+.m387-exhibit-controls {
+  display:grid;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);align-items:center;
+  gap:.45rem;margin-top:.6rem;
+}
+.m387-exhibit-controls button {min-height:44px;padding-inline:.25rem}
+.m387-exhibit-progress {font-weight:700;font-variant-numeric:tabular-nums;color:#594637}
+@media (max-height:500px) and (orientation:landscape) {
+  .m387-exhibit-frame {height:clamp(120px,38dvh,215px)}
+}
+
+#m387ReservedRange {margin:0 0 .6rem}
