@@ -4459,7 +4459,7 @@
         const v=spouseIntimacy, e=x=>this.escapeAttr(String(x??''));
         const own=v.decisions.find(d=>d.person.id===ch.id);
         const states={auto:'按好感度与契合度判断',yes:'明确同意',no:'明确不同意'};
-        const labels={safe:'不会触发怀孕',risk:'另获双方生育确认且符合条件时，有 20% 概率开始孕期',special:'增进好感更多，不触发怀孕'};
+        const labels={safe:'不会触发怀孕',risk:'另获双方生育确认且符合条件时，有 '+v.riskPercent+'% 概率开始孕期',special:'增进好感更多，不触发怀孕'};
         const modes=Object.entries(window.SpouseIntimacy.modes);
         return `<details id="profileSpouseIntimacy" class="profile-info-fold spouse-intimacy profile-fold" ${opts.keepSpouseIntimacy?'open':''}>
           <summary>夫妻恩爱 · ${v.pairCount} 次</summary>
@@ -4488,7 +4488,7 @@
         <strong>匿名怀孕意愿：<span id="profileAnonymousReply">${window.AnonymousLedger.replyText(window.AnonymousLedger.preference(ch))}</span></strong>
         <div class="${paidAnonymousEnabled?'anonymous-inquiry-actions':'county-choices'}">
           <button type="button" class="btn-subtle" id="profileAskAnonymousPregnancy">询问怀孕意愿</button>
-          ${paidAnonymousEnabled?`<button type="button" class="btn-subtle" id="profileConfirmAnonymousPregnancy" ${ownAnonymousAlready?'disabled':''}>本人同意 · ¥${window.AnonymousLedger.askFee.toLocaleString('zh-CN')}</button>`:''}
+          ${paidAnonymousEnabled?`<button type="button" class="btn-subtle" id="profileConfirmAnonymousPregnancy" ${ownAnonymousAlready?'disabled':''}>本人同意 · ¥${window.AnonymousLedger.rateFee(ch.id,window.AnonymousLedger.askFee).toLocaleString('zh-CN')}</button>`:''}
         </div>
         <p class="item-desc" id="profileAskAnonymousReply" role="status">${paidAnonymousEnabled?'你正在以当前人物身份操作，可直接记录本人的决定，无需先询问。只记录意愿，不会开始孕期。':'询问免费且不限次。付费同意按钮目前关闭，可在沙盒开启。'}</p>
       </section>`:'';

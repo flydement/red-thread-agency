@@ -37,7 +37,8 @@
         (preference==='yes'||(preference==='auto'&&affection>=65&&affection*.6+compatibility*.4>=72));
       return {person:p,preference,ready,blocked:p.privateDailyIntimacyPreference===false};
     });
-    return {m,member,partner,decisions,reason,satisfaction,compatibility,affection,
+    const riskPercent=Math.round((window.N2?.ordinaryPregnancyRisk?.(people.find(p=>p.gender==='F'),.20)??.20)*100);
+    return {m,member,partner,decisions,reason,satisfaction,compatibility,affection,riskPercent,
       pairCount:count(m.spouseIntimacyCount),canAct:!reason&&decisions.every(d=>d.ready)};
   }
   function prefer(eng,mid,id,value){

@@ -67,6 +67,14 @@
   const matchesSecretPeer=p=>adultSecretOwner(p)&&p.ethnicityTag==='黑人';
   const secretIntimacyRules=p=>adultSecretOwner(p)&&window.CountyChronicle?.data(E().state)?.adults===true?
     (E().getUnspokenSecretEntries?.(p)||[]).map(r=>r.effect):[];
+  function chosenWorker(id){
+    if(!id)return false;
+    const p=lookup(id);
+    return p?.job==='失足妇女'&&secretIntimacyRules(p).includes('chosen_worker');
+  }
+  const adultFee=(id,value)=>chosenWorker(id)?Math.ceil(value/2):value;
+  const adultRevenue=(id,value)=>chosenWorker(id)?(typeof value==='bigint'?value*2n:value*2):value;
+  const ordinaryPregnancyRisk=(mother,rate)=>chosenWorker(mother?.id)?Math.min(rate,.01):rate;
   function privateDiscount(id,participants){
     const peers=[...new Map(participants.filter(p=>p?.id!==id&&adultSecretOwner(p)).map(p=>[p.id,p])).values()];
     if(!peers.length)return 0;
@@ -86,7 +94,7 @@
       (m.outsideRelations||[]).some(r=>r?.person?.id===id&&!r.promoted&&
         ['hidden','open','discovered','pressured'].includes(r.state)&&
         m[r.lead==='female'?'female':'male']?.id!==id&&matchesSecretPeer(m[r.lead==='female'?'female':'male'])));
-    return active&&secretIntimacyRules(lookup(id)).includes('black_intimacy')?5:0;
+    return (active&&secretIntimacyRules(lookup(id)).includes('black_intimacy')?5:0)+(chosenWorker(id)?100:0);
   }
   function effectiveStat(id,key){
     const base=Number(profile(id)[key])||0;
@@ -156,7 +164,7 @@
     const raw=Math.max(0,Math.round(Number(cost)||0));
     const halved=!opts.skipSuccubusHalve&&hasSuccubusTraining(id)&&raw>0;
     const partners=Array.isArray(opts.intimacyPartners)?opts.intimacyPartners:[];
-    const secretDiscount=raw>0&&partners.length?privateDiscount(id,partners):0;
+    const secretDiscount=raw>0?(opts.bodyActivity==='intimacy'&&chosenWorker(id) ? .5 : partners.length?privateDiscount(id,partners):0):0;
     const standard=Math.ceil(raw*(1-Math.max(halved ? .5 : 0,secretDiscount)));
     const final=window.M3Body?.cost(id,standard,opts.bodyActivity)??standard;
     return {cost:final,halved,secretDiscount,bodySaved:standard-final};
@@ -352,7 +360,7 @@
     if(pair.some(p=>protectedAt(p.id)))return {ok:false,msg:'有避孕或绝育保护，本次不会怀孕。'};
     const m=pair.find(p=>life.canStartPregnancy(p)),f=pair.find(p=>life.canFatherBirth(p));
     if(!m||!f||life.pregnancyOccupied(e,m.id,m))return {ok:false,msg:'当前不符合游戏内登记条件，或已有孕期。'};
-    if(rng()>=.2)return {ok:false,msg:'这次没有怀孕。'};
+    if(rng()>=ordinaryPregnancyRisk(m,.2))return {ok:false,msg:'这次没有怀孕。'};
     const current=(s.marriages||[]).find(x=>!e.isMarriageArchived(x)&&[x.male.id,x.female.id].every(id=>pair.some(p=>p.id===id)));
     if(current){
       const msg=window.SpousePregnancy.riskChance(e,current,[m.id,f.id],()=>0);
@@ -392,6 +400,7 @@
     '爱上外国人',
     '偏好与黑人交流',
     '偏爱大黑屌',
+    '天选小姐之人',
     '偏爱现任伴侣的私密时光',
     '喜欢两人独处',
     '偏好多人成伴',
@@ -1429,7 +1438,7 @@
       const baseBonus=flirtBonusAmount(val);
       if(baseBonus<=0)continue;
       const doubled=hasSuccubusTraining(person.id);
-      const bonus=doubled?baseBonus*2:baseBonus;
+      const bonus=adultRevenue(person.id,doubled?baseBonus*2:baseBonus);
       if(isPersonal){
         credit(bonus,person.id);
       }else{
@@ -1549,7 +1558,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

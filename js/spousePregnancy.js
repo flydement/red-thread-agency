@@ -111,7 +111,7 @@
     if([mother,father].some(p=>p.childPlanPreference===false))return '有一方不愿生育，本次不会怀孕。';
     const reason=baseline(eng,m,mother.id);
     if(reason)return '未开启孕期：'+reason;
-    if(rng()>=.20)return '本次未怀孕。';
+    if(rng()>=(window.N2?.ordinaryPregnancyRisk?.(mother,.20)??.20))return '本次未怀孕。';
     m.spousePregnancyPlan={motherId:mother.id,fatherId:father.id,motherName:mother.name,fatherName:father.name,
       due:eng.state.day+days,placedOn:eng.state.day,mode:'voluntary',paid:0};
     return '已登记孕期，预产期为 270 天后。';

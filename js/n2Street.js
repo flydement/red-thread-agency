@@ -82,6 +82,8 @@
     bind(root);
     (focus&&root.querySelector(focus)||root.querySelector('#n2StreetTitle'))?.focus({preventScroll:true});
   }
+  const adultFee=(actor,price)=>api()?.adultFee?.(actor?.id,price)??price;
+  const adultRevenue=(actor,price)=>api()?.adultRevenue?.(actor?.id,price)??price;
   function open(ui,focus=''){
     const actor=api()?.actor();
     if(!actor){ui.toast?.('请先进入个人模式。','warn');return;}
@@ -91,7 +93,7 @@
       ['clinic','华佗诊所','生育保护 · 风骚调理',protection(p)+(adult(actor)?' · 风骚 '+(Number(p.flirt)||0):'')],
       ['shop','华润商场','外观·属性·家境·生活','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0)],
       ['salon','名媛管理铺','付费修改性格','当前性格 · '+curTrait],
-      ['hotel','宜家酒店','同行与休息','房费 '+cash(terms.hotel.price)+' · 双方确认'],
+      ['hotel','宜家酒店','同行与休息','房费 '+cash(adultFee(actor,terms.hotel.price))+' · 双方确认'],
       ['careers','劳务市场','职业选择','当前 · '+(actor.job||'未登记')],
       ['school','临江进修学校','学历进修与知识培训',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前 · '+(actor.edu||'未登记')],
       ['hongxing','红星饭店','恢复精力 · 每日限 5 次','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100'],
@@ -376,6 +378,7 @@
     const adultOn=window.HouseholdRelations?.adults?.(window.GameEngine)===true;
     const cur=traits[actor.mainTrait];
     const fee=900;
+    const trainingFee=adultFee(actor,20000),keyFee=adultFee(actor,1000);
     const rows=Object.entries(traits).filter(([id,t])=>id!==actor.mainTrait&&(!t.adultOnly||adultOn)).map(([id,t])=>({
       id:'trait-'+id,traitId:id,label:'重塑性格：'+t.name,price:fee,
       info:(t.desc||'改变核心性格特质')+(t.quote?' · 「'+t.quote+'」':'')
@@ -383,17 +386,17 @@
     openPanel(ui,'名媛管理铺 · 性格重塑',actor,
       '<p class="county-plan">当前性格：<strong>'+safe(ui,cur?.name||'未登记')+'</strong>'+(cur?.desc?' · '+safe(ui,cur.desc):'')+'</p>'+
       '<p class="item-desc">付费即可将本人核心性格修改为下列任意类型，全城档案实时同步。</p>'+
-      (()=>{const rem=api()?.succubusTrainingRemainingDays?api().succubusTrainingRemainingDays(actor.id):0;const why=!adult(actor)?'仅限年满 18 岁的成年角色购买。':'';return item(ui,actor,{id:'succubus-training',label:'性奴魅魔培训',price:20000,info:'限时 3 天：亲密类活动精力减半、收益翻倍；人体盛宴仅需 20 精力且免孕检拿奖。'+(rem>0?'（当前生效中 · 剩 '+rem+' 天，重复购买刷新为 3 天）':'')},why);})()+
-      (()=>{const rem=api()?.succubusTrainingRemainingDays?api().succubusTrainingRemainingDays(actor.id):0;const bought=Boolean(profile(actor).sexKeyPurchasedForTraining);const keyWhy=!adult(actor)?'仅限年满 18 岁的成年角色购买。':rem<=0?'需先完成「性奴魅魔培训」（生效期内）后方可购买。':bought?'本轮培训已限购 1 次，重新进行「性奴魅魔培训」后可再次购买。':'';return item(ui,actor,{id:'buy-sex-key',label:'道具·性钥匙',price:1000,info:'用于解锁并参加金钱当铺「五十度灰」活动（每次培训周期限购 1 次）。购买后可在「我的生活 → 我的物品」查看并使用。'},keyWhy);})()+
+      (()=>{const rem=api()?.succubusTrainingRemainingDays?api().succubusTrainingRemainingDays(actor.id):0;const why=!adult(actor)?'仅限年满 18 岁的成年角色购买。':'';return item(ui,actor,{id:'succubus-training',label:'性奴魅魔培训',price:trainingFee,info:'限时 3 天：亲密类活动精力减半、收益翻倍；人体盛宴仅需 20 精力且免孕检拿奖。'+(rem>0?'（当前生效中 · 剩 '+rem+' 天，重复购买刷新为 3 天）':'')},why);})()+
+      (()=>{const rem=api()?.succubusTrainingRemainingDays?api().succubusTrainingRemainingDays(actor.id):0;const bought=Boolean(profile(actor).sexKeyPurchasedForTraining);const keyWhy=!adult(actor)?'仅限年满 18 岁的成年角色购买。':rem<=0?'需先完成「性奴魅魔培训」（生效期内）后方可购买。':bought?'本轮培训已限购 1 次，重新进行「性奴魅魔培训」后可再次购买。':'';return item(ui,actor,{id:'buy-sex-key',label:'道具·性钥匙',price:keyFee,info:'用于解锁并参加金钱当铺「五十度灰」活动（每次培训周期限购 1 次）。购买后可在「我的生活 → 我的物品」查看并使用。'},keyWhy);})()+
       rows.map(row=>item(ui,actor,row)).join('')+
       actions(button('salon-growth','外观 / 家境 / 生活 / 心事升级')),root=>{
         listen(root,'succubus-training',()=>{
           if(!sameActor(actor)){open(ui);return;}
           if(!adult(actor)){salon(ui,{ok:false,msg:'性奴魅魔培训仅限年满 18 岁的成年角色购买。'},'succubus-training');return;}
-          if(!api().pay(20000,actor.id)){salon(ui,{ok:false,msg:'余额不足，需要 ¥20,000，未扣款。'},'succubus-training');return;}
+          if(!api().pay(trainingFee,actor.id)){salon(ui,{ok:false,msg:'余额不足，需要 '+cash(trainingFee)+'，未扣款。'},'succubus-training');return;}
           const act=api().activateSuccubusTraining?api().activateSuccubusTraining(actor.id,3):{ok:false,msg:'暂无法启用培训。'};
           ui.renderAll?.();
-          salon(ui,{ok:act.ok,msg:'已购入「性奴魅魔培训」（-¥20,000）：'+(act.msg||'')},'succubus-training');
+          salon(ui,{ok:act.ok,msg:'已购入「性奴魅魔培训」（-'+cash(trainingFee)+'）：'+(act.msg||'')},'succubus-training');
         });
         listen(root,'buy-sex-key',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -402,13 +405,13 @@
           if(rem<=0){salon(ui,{ok:false,msg:'需先完成「性奴魅魔培训」（生效期内）后方可购买「道具·性钥匙」。'},'buy-sex-key');return;}
           const prof=profile(actor);
           if(prof.sexKeyPurchasedForTraining===true){salon(ui,{ok:false,msg:'本轮培训已限购 1 次，重新进行「性奴魅魔培训」后可再次购买。'},'buy-sex-key');return;}
-          if(!api().pay(1000,actor.id)){salon(ui,{ok:false,msg:'余额不足，需要 ¥1,000，未扣款。'},'buy-sex-key');return;}
+          if(!api().pay(keyFee,actor.id)){salon(ui,{ok:false,msg:'余额不足，需要 '+cash(keyFee)+'，未扣款。'},'buy-sex-key');return;}
           prof.sexKeyPurchasedForTraining=true;
           window.N2Items?.addItem?.('sex_key',1,actor.id);
           api()?.save?.();
           ui.renderAll?.();
           ui.toast?.('已购入「道具·性钥匙」×1，已放入「我的物品」。','jade');
-          salon(ui,{ok:true,msg:'已购入「道具·性钥匙」×1（-¥1,000）。可在「我的生活 → 我的物品」点击「去使用」前往金钱当铺。'},'buy-sex-key');
+          salon(ui,{ok:true,msg:'已购入「道具·性钥匙」×1（-'+cash(keyFee)+'）。可在「我的生活 → 我的物品」点击「去使用」前往金钱当铺。'},'buy-sex-key');
         });
         listen(root,'salon-growth',()=>window.N2Growth.open(ui));
         const again=(message,id)=>salon(ui,message,id);
@@ -440,7 +443,7 @@
       (training?'<p class="county-plan">已报名 '+training.points+' 点档 · 第 '+training.due+' 天起可领取。'+
         (training.remaining?' 还需 '+training.remaining+' 天。':' 已到期。')+'</p>'+
         (!training.remaining?actions(button('trainingFinish','领取培训成果',true)):''):
-        xp.trainingTiers.map(row=>item(ui,actor,{...row,id:'knowledge-'+row.points,label:row.points+' 点',
+        xp.trainingTiers.map(row=>item(ui,actor,{...row,price:adultFee(actor,row.price),id:'knowledge-'+row.points,label:row.points+' 点',
           info:'学习 '+row.days+' 天 · 结业领取后指数 +'+row.points})).join(''))+'</details>':'';
     openPanel(ui,'临江进修学校',actor,current+content+knowledge,root=>{
       listen(root,'trainingFinish',event=>{
@@ -452,17 +455,17 @@
       });
       if(showTraining&&!training)for(const tier of xp.trainingTiers)listen(root,'knowledge-'+tier.points,()=>{
         if(!sameActor(actor))return open(ui);
-        const source=api().walletMode(actor.id);
+        const source=api().walletMode(actor.id), price=adultFee(actor,tier.price);
         openPanel(ui,'确认性知识培训 · '+tier.points+' 点',actor,
           '<p class="item-desc">从'+safe(ui,api().walletLabel(actor.id))+'支付报名费。学习 '+tier.days+' 天后回学校领取 '+tier.points+' 点指数；不需要再付费。</p>'+
-          checkout(ui,actor,tier.price)+actions(button('trainingBack','返回学校')+button('trainingPay','确认支付',true)),dialog=>{
+          checkout(ui,actor,price)+actions(button('trainingBack','返回学校')+button('trainingPay','确认支付',true)),dialog=>{
             listen(dialog,'trainingBack',()=>school(ui,{training:true},'knowledge-'+tier.points));
             const submit=dialog.querySelector(btnSelector('trainingPay'));
-            submit.disabled=!canPay(actor,tier.price);
+            submit.disabled=!canPay(actor,price);
             listen(dialog,'trainingPay',()=>{
               if(!dialog.isConnected||submit.disabled)return;
               submit.disabled=true;
-              const r=xp.buyTraining(actor.id,tier.points,{source});
+              const r=xp.buyTraining(actor.id,tier.points,{source,quotedPrice:price});
               if(r.ok)ui.renderAll?.();
               school(ui,{...r,training:true},'knowledge-'+tier.points);
             });
@@ -620,7 +623,7 @@
     const nonWorkerBonus=nonWorker?80000:0;
     const subtotal=base+virginBonus+nonWorkerBonus;
     const buff=Boolean(api()?.hasSuccubusTraining?.(actor?.id));
-    const total=buff?subtotal*2:subtotal;
+    const total=adultRevenue(actor,buff?subtotal*2:subtotal);
     return {base,virgin,virginBonus,nonWorker,nonWorkerBonus,subtotal,buff,total};
   }
   function pawn(ui,notice,focus){
@@ -641,8 +644,8 @@
       '<p class="county-plan">当前精力 '+formatEnergy(curE)+' · 卖身 <strong>'+sell+'</strong> 次 · 人体盛宴 <strong>'+feast+'</strong> 次 · 五十度灰 <strong>'+fifty+'</strong> 次</p>'+
       '<p class="item-desc">仅限成年角色以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法」；濒死（-100）须先办理「起死回生」。</p>'+
       bonusLine+item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
-      item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 -10 · 卖身次数 +1',price:0,priceLabel:'+¥1,000'},blk)+
-      item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零，卖身次数 +5、人体盛宴次数 +1；仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +¥10,000'},blk)+
+      item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 −'+api().energyCost(actor.id,10,{bodyActivity:'intimacy'}).cost+' · 卖身次数 +1',price:0,priceLabel:'+'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?2000:1000))},blk)+
+      item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零，卖身次数 +5、人体盛宴次数 +1；仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?20000:10000))},blk)+
       item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:'消耗「道具·性钥匙」×1；卖身 +50、五十度灰 +1；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
       ((sell>0||feast>0||fifty>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
         listen(root,'pawnLabor',()=>{
@@ -660,7 +663,7 @@
           if(!adult(actor)){pawn(ui,{ok:false,msg:'仅限年满 18 岁的成年角色办理。'});return;}
           const ec=api().canSpendEnergy(actor.id,'美丽换钱');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
-          const sp=api().spendEnergy(actor.id,10,'美丽换钱');
+          const sp=api().spendEnergy(actor.id,10,'美丽换钱',{bodyActivity:'intimacy'});
           window.PrivateHistory?.recordOne?.(window.GameEngine,actor);
           const prof=profile(actor);
           prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+1;
@@ -668,7 +671,7 @@
           for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;}
           const xpNote=xp?.settle(actor)||'';
           const buff=Boolean(api().hasSuccubusTraining?.(actor.id));
-          const reward=buff?2000:1000;
+          const reward=adultRevenue(actor,buff?2000:1000);
           api().credit(reward,actor.id);
           api().save();ui.renderAll?.();
           pawn(ui,{ok:true,msg:`【美丽换钱】已入账 +¥${reward.toLocaleString('zh-CN')}${buff?'（魅魔培训 ×2）':''}，卖身次数累计 ${prof.sellBodyCount} 次。${sp.note}${xpNote}`},btnSelector('pawnBeauty'));
@@ -692,7 +695,7 @@
           window.PrivateHistory?.recordOne?.(eng,actor);
           const xpNote=xp?.settle(actor)||'';
           if(buff){
-            const sp=api().spendEnergy(actor.id,20,'人体盛宴',{skipSuccubusHalve:true});
+            const sp=api().spendEnergy(actor.id,20,'人体盛宴',{skipSuccubusHalve:true,bodyActivity:'intimacy'});
             if(canPreg){
               actor.isUnmarriedPregnant=true;
               actor.pregnancyFatherId='';
@@ -700,9 +703,9 @@
               actor.pregnancyUnknownFather=true;
               actor.pregnancyDueDay=day()+270;
             }
-            api().credit(20000,actor.id);
+            api().credit(adultRevenue(actor,20000),actor.id);
             api().save();ui.renderAll?.();
-            pawn(ui,{ok:true,msg:`【人体盛宴 · 魅魔培训】免孕检直接入账 +¥20,000（×2）${canPreg?'，已进入怀孕状态（父亲未知）':''}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。${sp.note}${xpNote}`},btnSelector('pawnFeast'));return;
+            pawn(ui,{ok:true,msg:`【人体盛宴 · 魅魔培训】免孕检直接入账 +${cash(adultRevenue(actor,20000))}${canPreg?'，已进入怀孕状态（父亲未知）':''}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。${sp.note}${xpNote}`},btnSelector('pawnFeast'));return;
           }
           api().setEnergy(actor.id,0);
           if(actor.gender!=='F'){
@@ -719,9 +722,9 @@
           actor.pregnancyFatherName='未知';
           actor.pregnancyUnknownFather=true;
           actor.pregnancyDueDay=day()+270;
-          api().credit(10000,actor.id);
+          api().credit(adultRevenue(actor,10000),actor.id);
           api().save();ui.renderAll?.();
-          pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零（0/100），已进入怀孕状态（父亲未知），入账 +¥10,000，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));
+          pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零（0/100），已进入怀孕状态（父亲未知），入账 +${cash(adultRevenue(actor,10000))}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));
         });
         listen(root,'pawnFiftyShades',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -844,8 +847,8 @@
       '<option value="'+HOTEL_RANDOM+'"'+(selected===HOTEL_RANDOM?' selected':'')+'>随机人选</option>'+
       list.map(p=>'<option value="'+safe(ui,p.id)+'"'+(selected===p.id?' selected':'')+'>'+safe(ui,hotelPersonLabel(p))+'</option>').join('');
     openPanel(ui,'宜家酒店',actor,
-      (adult(actor)&&window.M3Experience?.enabled()?actions(button('contest','百人大赛 · '+cash(contestPrice),true)):'')+
-      '<p class="item-desc">房费 '+cash(terms.hotel.price)+'。最多可邀请 3 位已认识成年人；各选框均支持「随机人选」，精力按 5 × 参与人数计算。</p>'+
+      (adult(actor)&&window.M3Experience?.enabled()?actions(button('contest','百人大赛 · '+cash(adultFee(actor,contestPrice)),true)):'')+
+      '<p class="item-desc">房费 '+cash(adultFee(actor,terms.hotel.price))+'。最多可邀请 3 位已认识成年人；各选框均支持「随机人选」，精力按 5 × 参与人数计算。</p>'+
       (!adult(actor)?'<p class="county-plan">旅馆互动仅向成年人开放。</p>':!people.length?
         '<p class="county-plan">暂无符合条件的已认识成年人。</p>':
         '<div class="n2-street-picker">'+
@@ -952,7 +955,7 @@
         '<option value="">不选择</option>'+people.map(p=>'<option value="'+safe(ui,p.id)+'"'+
           (keep[i]===p.id?' selected':'')+'>'+safe(ui,hotelPersonLabel(p))+'</option>').join('')+'</select>').join('')+'</div>':
         '<p class="item-desc">暂时没有可邀请的成年熟人，仍可单独参加。</p>')+
-      actions(button('contestCancel','返回酒店')+button('contestReview','查看确认 · '+cash(contestPrice),true)),root=>{
+      actions(button('contestCancel','返回酒店')+button('contestReview','查看确认 · '+cash(adultFee(actor,contestPrice)),true)),root=>{
         listen(root,'contestCancel',()=>hotel(ui));
         listen(root,'contestReview',()=>{
           const selections=Array.from({length:4},(_,i)=>root.querySelector('#'+selector(i))?.value||'');
@@ -963,20 +966,20 @@
       },{notice});
   }
   function contestConfirm(ui,actor,ids,selections,party){
-    const model=api(),e=window.GameEngine;
+    const model=api(),e=window.GameEngine,price=adultFee(actor,contestPrice);
     const back=(note)=>contest(ui,selections,note);
-    openPanel(ui,'百人大赛 · 确认参加',actor,checkout(ui,actor,contestPrice)+
+    openPanel(ui,'百人大赛 · 确认参加',actor,checkout(ui,actor,price)+
       '<p class="item-desc">'+(party.length===1?'模式：单独参加':'模式：同行 · '+party.length+' 人')+'</p>'+
       '<fieldset class="n2-consent"><legend>'+(party.length===1?'主角本人确认':'每位参与者分别确认')+'</legend>'+
       party.map((p,i)=>'<label class="county-opt"><input type="checkbox" data-m38-agree="'+i+'"> '+safe(ui,p.name)+' 同意参加本次活动</label>').join('')+
       '</fieldset><p class="item-desc" id="m38ContestNotice" role="status"></p>'+
-      actions(button('contestEdit','返回选择')+button('contestPay','支付 '+cash(contestPrice)+' 并完成',true)),root=>{
+      actions(button('contestEdit','返回选择')+button('contestPay','支付 '+cash(price)+' 并完成',true)),root=>{
         const submit=root.querySelector(btnSelector('contestPay'));
         const checked=()=>[...root.querySelectorAll('[data-m38-agree]:checked')].length===party.length;
         const feedback=root.querySelector('#m38ContestNotice');
         const source=model.walletMode(actor.id);
         const sync=()=>{
-          const funded=model.balance(actor.id,source)>=contestPrice;
+          const funded=model.balance(actor.id,source)>=price;
           submit.disabled=!checked()||!funded;
           feedback.textContent=funded?'取消不会扣费或记次。':'当前钱包余额不足，尚未扣费。';
         };
@@ -986,12 +989,13 @@
           if(!root.isConnected||submit.disabled||!checked())return;
           const check=contestParty(actor,ids);
           if(!check.party)return back({ok:false,msg:check.msg});
+          if(price!==adultFee(actor,contestPrice))return back({ok:false,msg:'费用已变化，请重新确认。'});
           submit.disabled=true;
-          if(!model.pay(contestPrice,actor.id,{source})){sync();return;}
+          if(!model.pay(price,actor.id,{source})){sync();return;}
           window.PrivateHistory.recordMany(e,[check.party[0]],{count:false});
           window.M3Experience.recordContest(e,check.party[0]);
           model.save();ui.renderAll?.();
-          openPanel(ui,'百人大赛 · 已完成',actor,'<p class="n2-street-note" role="status">已支付 ¥500。'+
+          openPanel(ui,'百人大赛 · 已完成',actor,'<p class="n2-street-note" role="status">已支付 '+cash(price)+'。'+
             safe(ui,actor.name)+'：性经历 +100、百人大赛次数 +1、爱玩次数 +100。</p>'+
             actions(button('contestReturn','返回酒店')),dialog=>listen(dialog,'contestReturn',()=>hotel(ui)));
         });
@@ -1006,7 +1010,7 @@
   function hotelConsent(ui,actor,guestOrList,invite=null){
     const guests=Array.isArray(guestOrList)?guestOrList:[guestOrList].filter(Boolean);
     const participants=[actor,...guests];
-    const model=api(),protectedAny=participants.some(p=>model.protected(p.id)),xp=window.M3Experience;
+    const model=api(),price=adultFee(actor,terms.hotel.price),protectedAny=participants.some(p=>model.protected(p.id)),xp=window.M3Experience;
     const bonusPreview=participants.map(p=>({person:p,amount:xp?.quote(p,true)||0n})).filter(x=>x.amount);
     const back=()=>invite?window.N2Life.open(ui,'inbox'):hotel(ui,null,'#n2HotelGuest');
     const available=()=>invite?xp.valid(invite):guests.every(g=>eligibleHotel(actor,g,model));
@@ -1015,7 +1019,7 @@
     const opt=(id,text)=>'<label class="county-opt"><input type="checkbox" id="'+id+'">'+safe(ui,text)+'</label>';
     const multiMaleHint=guests.filter(p=>p?.gender==='M').length>=2?'（多名男顾客：精力翻倍 · 额外收益 +80%）':'';
     const trioHint=(isSexWorker(actor)&&participants.length>=3&&guests.some(isSexWorker)?'（含失足妇女同行三人行及以上：额外奖励 +¥1,000）':'')+multiMaleHint;
-    openPanel(ui,'旅馆 · 确认入住（'+participants.length+' 人）',actor,checkout(ui,actor,terms.hotel.price)+
+    openPanel(ui,'旅馆 · 确认入住（'+participants.length+' 人）',actor,checkout(ui,actor,price)+
       '<p class="item-desc">参与者：'+safe(ui,participants.map(p=>hotelPersonLabel(p)).join('、'))+'</p>'+
       '<p class="item-desc">精力预计消耗：<strong id="n2HotelEnergyPreview">'+(5*participants.length)+'</strong> 点'+safe(ui,trioHint)+'。任何一方不同意，可以返回且不扣费。</p>'+
       (bonusPreview.length?'<p class="item-desc">完成后进个人钱包的经验酬金：'+safe(ui,bonusPreview.map(x=>x.person.name+' +'+xp.cash(x.amount)).join('、'))+'。</p>':'')+
@@ -1028,9 +1032,9 @@
       '</select></label><p class="item-desc" id="n2HotelBargainPreview" role="status"></p></fieldset>'+
       (showRisk?'<details class="n2-risk-options"><summary>生育剧情选项（可不选）</summary>'+
         opt('n2HotelActorRisk',actor.name+' 同意本次可能出现生育剧情')+
-        opt('n2HotelGuestRisk',guests[0].name+' 同意本次可能出现生育剧情')+'</details>':
+        opt('n2HotelGuestRisk',guests[0].name+' 同意本次可能出现生育剧情')+'<p class="item-desc">满足条件时：'+Math.round((model.ordinaryPregnancyRisk?.(participants.find(p=>p.gender==='F'),.2)??.2)*100)+'% 概率。</p></details>':
         '<p class="item-desc">'+(protectedAny?'至少一人已有防护，本次不会触发生育剧情。':'本次不会触发生育剧情。')+'</p>')+
-      actions(button('cancel',invite?'返回来信':'返回选择')+button('checkin','支付 '+cash(terms.hotel.price)+' 并入住',true)),root=>{
+      actions(button('cancel',invite?'返回来信':'返回选择')+button('checkin','支付 '+cash(price)+' 并入住',true)),root=>{
         const checked=id=>Boolean(root.querySelector('#'+id)?.checked);
         const mutual=()=>checked('n2HotelActorAgree')&&guests.every((_,i)=>checked('n2HotelGuestAgree_'+i));
         const submit=root.querySelector(btnSelector('checkin'));
@@ -1056,7 +1060,7 @@
               bPreview.textContent='当前不讲价，无额外收益与额外精力消耗。';
             }
           }
-          submit.disabled=!mutual()||!canPay(actor,terms.hotel.price);
+          submit.disabled=!mutual()||!canPay(actor,price);
         };
         root.addEventListener('change',sync);sync();
         listen(root,'cancel',back);
@@ -1064,8 +1068,9 @@
           if(!root.isConnected||!mutual()||!sameActor(actor)||!available()){back();return;}
           const eCheck=model.canSpendEnergy?model.canSpendEnergy(actor.id,'宜家酒店开房'):{ok:true};
           if(!eCheck.ok){if(invite)ui.toast?.(eCheck.msg,'warn');else hotel(ui,{ok:false,msg:eCheck.msg});return;}
+          if(price!==adultFee(actor,terms.hotel.price))return hotelConsent(ui,actor,guests,invite);
           submit.disabled=true;
-          if(!model.pay(terms.hotel.price)){
+          if(!model.pay(price)){
             ui.toast?.('当前钱包余额不足，本次没有扣款。','warn');sync();return;
           }
           if(invite)xp.dismiss(invite,{save:false});
@@ -1083,7 +1088,7 @@
           const outcome=calcHotelOutcome(actor,guests,askFee,model,bargain.bonus);
           const succubusOn=Boolean(model.hasSuccubusTraining?.(actor.id));
           const totalEnergyCost=outcome.energyCost+bargain.extraEnergy;
-          const totalReward=succubusOn?outcome.totalReward*2:outcome.totalReward;
+          const totalReward=adultRevenue(actor,succubusOn?outcome.totalReward*2:outcome.totalReward);
           const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房',{bodyActivity:'intimacy',intimacyPartners:guests}):null;
           let feeNote='';
           if(totalReward>0){
@@ -1095,6 +1100,7 @@
             if(bargain.bonus>0)parts.push('讲价成功 +¥'+bargain.bonus.toLocaleString('zh-CN'));
             if(outcome.multiMale)parts.push('多名男顾客：额外收益 +80% · 精力翻倍'+(outcome.extraBoost>0?'（加成 +¥'+outcome.extraBoost.toLocaleString('zh-CN')+'）':''));
             if(succubusOn)parts.push('性奴魅魔培训：收益 ×2');
+            if(model.chosenWorker?.(actor.id))parts.push('职业秘密：收益 ×2');
             feeNote=credited?actor.name+' 已入账 +'+cash(totalReward)+'（'+parts.join(' + ')+'）。':'奖励计算为 '+cash(totalReward)+'，但钱包已达上限未入账。';
           }
           const myHotelCount=Number(model.profile(actor.id)?.hotelCount)||0;
@@ -1105,7 +1111,7 @@
           D.hotelGuest3='';
           model.save();
           ui.renderAll?.();
-          openPanel(ui,'旅馆 · 已入住（'+participants.length+' 人）',actor,'<p class="n2-street-note" role="status">全体参与者分别同意，剧情在这里淡出。已支付 '+cash(terms.hotel.price)+'（'+safe(ui,participants.map(p=>p.name).join('、'))+'）。开房次数累计 '+myHotelCount+' 次（全员各 +1）。</p>'+
+          openPanel(ui,'旅馆 · 已入住（'+participants.length+' 人）',actor,'<p class="n2-street-note" role="status">全体参与者分别同意，剧情在这里淡出。已支付 '+cash(price)+'（'+safe(ui,participants.map(p=>p.name).join('、'))+'）。开房次数累计 '+myHotelCount+' 次（全员各 +1）。</p>'+
             (bargain.note?'<p class="n2-street-note">'+safe(ui,bargain.note)+'</p>':'')+
             (eSpent?'<p class="n2-street-note">'+safe(ui,eSpent.note)+'</p>':'')+
             (feeNote?'<p class="n2-street-note">'+safe(ui,feeNote)+'</p>':'')+

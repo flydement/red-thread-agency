@@ -108,7 +108,7 @@
         ${active.intimacyReason?`<p class="item-desc">${esc(active.intimacyReason)}</p>`:''}
         <div class="county-choices">
           <button class="btn-primary" type="button" id="pcIntimate" data-pc-intimate-mode="safe" ${active.intimacyReason?'disabled':''}>${active.intimateToday?'再次私密沟通':'私密沟通'}</button>
-          <button class="btn-subtle" type="button" data-pc-intimate-mode="risk" ${active.intimacyReason||active.birthReason?'disabled':''}>冒险私密沟通 · ${api.riskPercent}% 怀孕</button>
+          <button class="btn-subtle" type="button" data-pc-intimate-mode="risk" ${active.intimacyReason||active.birthReason?'disabled':''}>冒险私密沟通 · ${active.riskPercent??api.riskPercent}% 怀孕</button>
           <button class="btn-subtle" type="button" data-pc-intimate-mode="plan" ${active.birthReason?'disabled':''}>自愿生育计划 · 符合条件时 100%</button>
         </div>
         ${active.birthRemaining!==null?`<p class="item-desc">怀孕中 · 距预产期 ${esc(active.birthRemaining)} 天</p>`:''}
@@ -266,7 +266,7 @@
       const title={safe:'私密沟通',risk:'冒险私密沟通',plan:'自愿生育计划'}[mode];
       const explanation={
         safe:'两位成年角色分别确认自愿后，剧情淡出；每对人物当天仅首次完成时计数。不扣游戏币，也不更新人物私密档案。',
-        risk:`双方分别确认愿意进行这次互动并接受生育风险后，在符合条件时有 ${api.riskPercent}% 的概率开始孕期。当天沟通次数仍只记一次。`,
+        risk:`双方分别确认愿意进行这次互动并接受生育风险后，在符合条件时有 ${active.riskPercent??api.riskPercent}% 的概率开始孕期。当天沟通次数仍只记一次。`,
         plan:'这是独立的生育计划，不进行私密互动，也不记沟通次数。双方分别确认愿意生育且符合条件后，必定登记孕期。'
       }[mode];
       api.cancelIntimate(eng,active.id);

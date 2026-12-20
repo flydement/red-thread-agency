@@ -35,17 +35,19 @@
     if(!row||!trainingTiers.some(t=>t.points===row.points)||!Number.isSafeInteger(row.due))return null;
     return {points:row.points,due:row.due,remaining:Math.max(0,row.due-e.state.day)};
   }
-  function buyTraining(id,points,{source}={}){
+  function buyTraining(id,points,{source,quotedPrice}={}){
     const e=E(),model=N(),actor=model.actor();
     const tier=trainingTiers.find(t=>t.points===points);
     if(!tier||!enabled(e)||!adult(actor)||actor.id!==id||!model.playable(actor))return {ok:false,msg:'仅限当前成年主角购买有效的培训档位。'};
     if(trainingCourse(e,id))return {ok:false,msg:'已有一门未领取成果的培训，不能重复报名。'};
     if(source!==model.walletMode(id))return {ok:false,msg:'付款钱包已变更，请返回学校重新确认。'};
-    if(!model.pay(tier.price,id,{source}))return {ok:false,msg:'当前钱包余额不足，未扣款也未记录培训。'};
+    const fee=model.adultFee?.(id,tier.price)??tier.price;
+    if(quotedPrice!==undefined&&quotedPrice!==fee)return {ok:false,msg:'报名费用已变化，请重新确认。'};
+    if(!model.pay(fee,id,{source}))return {ok:false,msg:'当前钱包余额不足，未扣款也未记录培训。'};
     const due=e.state.day+tier.days;
     put(e,id,{trainingCourse:{points:tier.points,due}});
     model.save();
-    return {ok:true,msg:'已支付 '+cash(tier.price)+' 并报名。第 '+due+' 天起可回学校领取成果。'};
+    return {ok:true,msg:'已支付 '+cash(fee)+' 并报名。第 '+due+' 天起可回学校领取成果。'};
   }
   function finishTraining(id){
     const e=E(),model=N(),actor=model.actor();
@@ -96,7 +98,8 @@
   }
   function quote(p,next=false){
     if(!enabled()||!adult(p))return 0n;
-    return amount(indexFor(E(),p.id)+(next?1n:0n),p);
+    const base=amount(indexFor(E(),p.id)+(next?1n:0n),p);
+    return N().adultRevenue?.(p.id,base)??base;
   }
   function settle(p){
     const value=quote(p);

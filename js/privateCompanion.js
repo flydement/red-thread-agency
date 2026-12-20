@@ -2,6 +2,7 @@
 
 (function(){
   const LIMIT=80,SOCIAL_LIMIT=180,SOCIAL_GATE=60,WEEK=7,RISK_CHANCE=.25;
+  const pregnancyRisk=people=>window.N2?.ordinaryPregnancyRisk?.(people.find(p=>p?.gender==='F'),RISK_CHANCE)??RISK_CHANCE;
   const topics=Object.freeze({
     everyday:Object.freeze({label:'聊聊近况',cost:0,gain:4,line:'挑一件最近发生的小事，轮流说说它为什么值得记住。'}),
     listen:Object.freeze({label:'认真听彼此说',cost:0,gain:7,line:'先听对方完整说完，再复述自己听懂的部分，不急着给建议。'}),
@@ -175,7 +176,7 @@
       eng.saveGame();
       return {...out,completed:true};
     }
-    const birth=mode==='risk'&&(rng()<RISK_CHANCE?
+    const birth=mode==='risk'&&(rng()<pregnancyRisk(people)?
       window.SecretFamily.beginCompanion(eng,id,people,[...step.ids]).msg:'本次未开始孕期。');
     // Repeat encounters still require fresh consent, but do not write another daily record.
     const already=t.intimateLastDay===today(eng);
@@ -213,7 +214,7 @@
       const birthReason=connectionReason(eng,a,b)||(a&&b?willingness(a,b):'当前不可联络');
       const birth=birthReason?{reason:birthReason,active:null}:window.SecretFamily?.companionBirthOptions(eng,t.id,[a.person,b.person]);
       return {id:t.id,birthReason:birth?.reason||'',birthRemaining:birth?.active?.remaining??null,participantIds:[...t.participantIds],status:t.discovered?'discovered':'private',
-        people,count:Math.max(0,Math.floor(numeric(t.count))),chatCount:Math.max(0,Math.floor(numeric(t.chatCount))),
+        people,riskPercent:Math.round(pregnancyRisk([a?.person,b?.person])*100),count:Math.max(0,Math.floor(numeric(t.count))),chatCount:Math.max(0,Math.floor(numeric(t.chatCount))),
         giftCount:Math.max(0,Math.floor(numeric(t.giftCount))),affinity:clamp(numeric(t.affinity)),
         intimateCount:intimateCount(t),intimateToday:t.intimateLastDay===today(eng),intimacyReason:intimacyReason(eng,a,b),
         confirmations:confirmations.get(eng.state)?.get(t.id)?.day===today(eng)?[...confirmations.get(eng.state).get(t.id).ids]:[],
