@@ -88,7 +88,7 @@
     const m=window.M3StreetPlay,esc=ui.escapeAttr;
     if(!m||!Object.hasOwn(m.venues,sc.id))return '';
     const craft=window.M3StreetCraft?.nav[sc.id],venue=window.M3VenueInvites?.venues[sc.id];
-    const story=window.M3StreetStories?.cards[sc.id];
+    const story=window.M3StreetStories?.cards[sc.id],market=window.M3StreetMarket?.cards[sc.id];
     const extras=[
       sc.id==='nightmarket'&&window.M3NeonMeet&&['m332NightOpen','霓虹舞邀 · 互选再见'],
       sc.id==='teahouse'&&state().period!==2&&window.M3TeaTable&&['m333TeaOpen','拼桌茶话'],
@@ -98,6 +98,7 @@
       <h3 id="m350HostTitle">问${esc(npc.name)} · 本地活动</h3>
       <p class="item-desc">${esc(hostLines[sc.id])}</p>
       <div class="m350-host-menu">
+        ${market?`<button type="button" class="btn-subtle m355-host-feature" id="m384StreetMarketOpen"><strong>${esc(market[0])}</strong><small>${esc(market[1])}</small></button>`:''}
         ${craft?`<button type="button" class="btn-subtle m355-host-feature" id="m353CraftOpen"><strong>${esc(craft.title)}</strong><small>场景小游戏</small></button>`:''}
         ${venue?`<button type="button" class="btn-subtle m355-host-feature" id="m354VenueOpen"><strong>${esc(venue[0])} · 互选再见</strong><small>双方互选后预约</small></button>`:''}
         ${[['social','普通活动'],['duo','两人私密邀约'],['group','多人夜场']].map(([kind,label])=>`
@@ -156,6 +157,14 @@
         document.querySelector('#n2GossipVisit [data-m350-host="'+kind+'"]')?.focus();
       });
     }));
+    pane.querySelector('#m384StreetMarketOpen')?.addEventListener('click',()=>{
+      if(!active())return;
+      window.M3StreetMarket.open(ui,()=>{
+        if(N().actor()?.id!==actor.id||scene()!==sc)return ui.closeModal();
+        open(ui,npcId,feedback,clue,result);
+        document.querySelector('#m384StreetMarketOpen')?.focus();
+      });
+    });
     pane.querySelector('#m354VenueOpen')?.addEventListener('click',()=>{
       if(!active())return;
       window.M3VenueInvites.open(ui,()=>{

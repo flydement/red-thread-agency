@@ -52,6 +52,7 @@
     const recent=N().lookup(p.lastPeer);
     const latest=recent&&recent.id!==a.id&&recent.id!==q.id&&N().known(recent.id)?window.N2Talk.last(recent.id):null;
     const plan=window.N2Life.upcoming?.(a.id);
+    const shipment=window.M3StreetMarket?.pending(a.id),market=window.M3StreetMarket?.cards[sc.id];
     const adultOn=window.HouseholdRelations?.adults?.(E())===true;
     const selfMar=E().state.marriages?.find(m=>!E().isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===a.id))||null;
     const selfPreg=N().pregnancySummary?.(E(),a,adultOn,selfMar)||null;
@@ -89,6 +90,8 @@
       ${latest?`<button class="n2-continue" type="button" data-n2-here="${esc(recent.id)}">${thumb(recent)}
         <span><strong>接着和${esc(recent.name)}聊</strong><small>${esc(latest.say)}</small></span><b>›</b></button>`:''}
       ${plan?`<button class="n2-continue" type="button" data-n2-calendar><span><strong>${esc(plan.title)}</strong><small>${esc(plan.note)}</small></span><b>›</b></button>`:''}
+      ${shipment?`<button type="button" class="n2-continue" data-m384-shipment><span><strong>${esc(shipment.title)}</strong><small>${esc(shipment.note)} · 前往交件</small></span><b>›</b></button>`:''}
+      ${market?`<button type="button" class="n2-continue" data-m384-market><span><strong>${esc(market[0])}</strong><small>${esc(market[1])}</small></span><b>›</b></button>`:''}
       <button type="button" class="n2-continue" data-m348-street><span><strong>${esc(sc.shortName)} · 街景活动</strong><small>普通活动 · 两人私密邀约 · 多人夜场</small></span><b>›</b></button>
       <div class="n2-board-links">
         <button type="button" class="btn-subtle" data-n2-tab="dossiers">现场与来往</button>
@@ -164,6 +167,21 @@
       d.focus=next.dataset.next;d.scene=sc.id;
       ui.renderActiveTab();el.querySelector('#n2NextPeer')?.focus({preventScroll:true});
     };
+    el.querySelector('[data-m384-market]')?.addEventListener('click',()=>{
+      if(!active())return;
+      window.M3StreetMarket.open(ui,()=>window.N2Gossip.open(ui,T().host().id));
+    });
+    el.querySelector('[data-m384-shipment]')?.addEventListener('click',()=>{
+      if(!active())return;
+      const shipment=window.M3StreetMarket.pending(a.id);
+      if(!shipment)return;
+      if(T().scene().id!==shipment.target){
+        const trip=T().travel(shipment.target);
+        if(!trip.ok){ui.toast?.(trip.msg,'warn');return;}
+        ui.renderAll();
+      }
+      window.M3StreetMarket.open(ui,()=>window.N2Gossip.open(ui,T().host().id));
+    });
     el.querySelector('[data-m348-street]')?.addEventListener('click',()=>active()&&window.M3StreetPlay.open(ui));
     el.querySelector('[data-n2-wardrobe]')?.addEventListener('click',()=>active()&&wardrobe(ui,a));
     el.querySelector('[data-n2-calendar]')?.addEventListener('click',()=>active()&&window.N2Life.open(ui));

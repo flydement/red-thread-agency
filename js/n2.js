@@ -109,9 +109,10 @@
   const protectedAt=(id,state=E().state)=>Boolean(id&&state?.n2?.profiles?.['p:'+id]&&
     (state.n2.profiles['p:'+id].sterile===true||state.n2.profiles['p:'+id].contraceptionUntil>state.day));
   const save=()=>{
-    E().saveGame();
+    if(!E().saveGame())return false;
     const current=actor(),money=document.getElementById('topMoneyText');
     if(current&&money)money.textContent='¥'+profile(current.id).balance.toLocaleString();
+    return true;
   };
   const balance=(id=actor()?.id,source=walletMode(id))=>source==='shared'?money():profile(id).personalBalance;
   const pay=(amount,id=actor()?.id,{source=walletMode(id)}={})=>{

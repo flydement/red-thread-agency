@@ -1321,6 +1321,11 @@
   ];
   const artEnergyOptions={skipSuccubusHalve:true};
   const figureCount=p=>Number.isSafeInteger(p?.artFigureModelCount)&&p.artFigureModelCount>=0?p.artFigureModelCount:0;
+  // Capture only transaction-owned fields; preserve absent fields in older saves.
+  function galleryRollback(target,...keys){
+    const before=keys.map(key=>[key,Object.hasOwn(target,key),target[key]]);
+    return ()=>{for(const [key,existed,value] of before){if(existed)target[key]=value;else delete target[key];}};
+  }
   function gallery(ui,notice){
     const model=api(),actor=model?.actor(),state=window.GameEngine.state;
     if(!adult(actor)){ui.toast?.('艺术馆兼职仅限成年角色。','warn');return;}
@@ -1379,19 +1384,28 @@
         listen(dialog,'art-confirm',()=>{
           if(settled||!root.isConnected||!dialog.open)return;
           const reason=why(job);
-          if(reason||!model.credit(reward(job),actor.id,{source:'personal'})){
-            dialog.querySelector('#m380ArtStatus').textContent=reason||'报酬无法入账，未扣精力。';
+          const status=dialog.querySelector('#m380ArtStatus');
+          if(reason){status.textContent=reason;return;}
+          const p=profile(actor);
+          const restore=galleryRollback(p,'personalBalance','energy','staminaReserve347','artFigureModelCount');
+          if(!model.credit(reward(job),actor.id,{source:'personal'})){
+            status.textContent='报酬无法入账，未扣精力。';
             return;
           }
-          settled=true;
           const energy=model.spendEnergy(actor.id,baseEnergy(job),'艺术馆兼职',artEnergyOptions);
-          let reaction='';
+          let reaction='',restorePartner;
           if(job.id==='figure-model'){
-            const p=profile(actor);
+            const partner=art.currentPartner(window.GameEngine,actor.id);
+            if(partner)restorePartner=galleryRollback(partner.pair,partner.field);
             p.artFigureModelCount=Math.min(Number.MAX_SAFE_INTEGER,figureCount(p)+1);
             reaction=art.reactToFigureWork(window.GameEngine,actor.id);
           }
-          model.save();dismiss();
+          if(!model.save()){
+            restore();restorePartner?.();
+            status.textContent='存档未写入，本次未结算。精力、报酬和履历均未变动。';
+            return;
+          }
+          dismiss();
           ui.renderAll?.();
           gallery(ui,{ok:true,msg:'已完成'+job.label+'，个人钱包 +'+cash(reward(job))+'。 '+energy.note+reaction,inlineReceipt:true});
           restorePurchase(document.getElementById('n2StreetPanel'),btnSelector(job.id),position);
@@ -1431,10 +1445,15 @@
     dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}});
     listen(dialog,'art-buy-confirm',()=>{
       if(!active()||!work||paid)return;
+      const restore=galleryRollback(p,'personalBalance','artCommissions');
       if(!model.pay(service.price,actor.id,{source:'personal'})){status.textContent='个人钱包余额不足，未扣款。';return;}
-      paid=true;changed=true;confirm.hidden=true;
       p.artCommissions={...p.artCommissions,[service.id]:recipe};
-      model.save();
+      if(!model.save()){
+        restore();
+        status.textContent='存档未写入，未扣款。可继续预览，作品尚未购买。';
+        return;
+      }
+      paid=true;changed=true;confirm.hidden=true;
       root.querySelector('#n2StreetBalance').textContent=cash(model.balance(actor.id,'personal'));
       status.textContent='已付款。作品已留在艺术馆，可下载，也可直接返回。';
       download.hidden=false;
