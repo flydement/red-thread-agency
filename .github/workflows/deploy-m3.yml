@@ -22,32 +22,39 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}M3/
     runs-on: ubuntu-latest
     steps:
-      - name: Check out M3 preview
+      - name: Check out main
         uses: actions/checkout@v4
         with:
-          path: m3
-      - name: Check out unchanged N2 preview
-        uses: actions/checkout@v4
-        with:
-          ref: N2
-          path: n2
-      - name: Check out unchanged production site
-        uses: actions/checkout@v4
-        with:
-          ref: main
+          ref: refs/heads/main
           path: stable
+          persist-credentials: false
+      - name: Check out N2
+        uses: actions/checkout@v4
+        with:
+          ref: refs/heads/N2
+          path: n2
+          persist-credentials: false
+      - name: Check out M3
+        uses: actions/checkout@v4
+        with:
+          ref: refs/heads/M3
+          path: m3
+          persist-credentials: false
       - uses: actions/configure-pages@v5
-      - name: Assemble production, N2 and M3 side by side
+      - name: Assemble and verify all three entries
         run: |
+          set -euo pipefail
           mkdir -p site/N2 site/M3
           git -C stable archive HEAD | tar -x -C site
-          rm -rf site/.github
+          rm -rf site/.github site/patches
           cp -R n2/assets n2/js n2/*.html n2/*.css site/N2/
           cp -R m3/assets m3/js m3/*.html m3/*.css site/M3/
           cmp stable/index.html site/index.html
           cmp n2/index.html site/N2/index.html
           cmp m3/index.html site/M3/index.html
-          for script in site/M3/js/*.js; do node --check "$script"; done
+          for folder in site/js site/N2/js site/M3/js; do
+            for script in "$folder"/*.js; do node --check "$script"; done
+          done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

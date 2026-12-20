@@ -19,9 +19,10 @@ figure.hero{border-color:#749a86}figcaption{padding:6px 8px;font-size:.82rem}
 <script src="js/portraitSummer.js?v=m3.69" defer></script></head>
 <body><main>
 <a href="./?v=m3.69">返回红线事务所</a>
-<h1>夏日新面孔</h1><p>浏览夏日系列、旧立绘转绘、复古发带、铜红窗光及固定 NPC。已有角色沿用自己的立绘编号与换装。</p>
+<h1>夏日新面孔</h1><p>浏览夏日系列、新增七款、旧立绘转绘、复古发带、铜红窗光及固定 NPC。已有角色沿用自己的立绘编号与换装。</p>
 <div class="filters" id="filters" aria-label="筛选立绘">
 <button type="button" data-filter="all" aria-pressed="true">夏日系列</button>
+<button type="button" data-filter="seven" aria-pressed="false">新增 7 张</button>
 <button type="button" data-filter="local" aria-pressed="false">本地</button>
 <button type="button" data-filter="intl" aria-pressed="false">外国角色</button>
 <button type="button" data-filter="f" aria-pressed="false">女性</button>
@@ -43,9 +44,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   observer.disconnect();grid.replaceChildren();
   const chosen=key==='legacy'?Object.entries(window.PORTRAIT_ATLAS||{}).map(([id,tile])=>[id,{tile,redraw:true}])
    :['retro','copper'].includes(key)?Object.entries(window.PORTRAIT_RETRO||{}).filter(([,m])=>m.tile[0]===(key==='retro'?'retro67-ribbon':'retro67-copper'))
+   :key==='seven'?rows.filter(([,m])=>m.tile[0]==='summer69-seven')
    :key==='npc'?Object.values(window.PORTRAIT_NPC||{}).map(m=>[m.template,m])
    :rows.filter(([id,m])=>key==='all'||key==='intl'&&m.region||key==='local'&&!m.region||id.startsWith(key+'_'));
-  count.textContent='显示 '+chosen.length+' / '+(['legacy','npc','retro','copper'].includes(key)?chosen.length:rows.length)+' 张立绘';
+  count.textContent='显示 '+chosen.length+' / '+(['legacy','npc','retro','copper','seven'].includes(key)?chosen.length:rows.length)+' 张立绘';
   for(const [id,m] of chosen){
    const f=document.createElement('figure'),art=document.createElement('div'),cap=document.createElement('figcaption');
    const [pack,x,y]=m.tile,single=pack.endsWith('-reference')||pack.endsWith('-reception');
