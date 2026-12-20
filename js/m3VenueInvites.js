@@ -110,7 +110,7 @@
  function listMarkup(ui,id){
   if(personContext()!==id)return '';
   const e=ui.escapeAttr,d=counts(id),waiting=rows().filter(r=>has(r,id)&&future(r));
-  return '<details class="county-plan" id="m354MeetupsProfile"><summary>街景私密预约</summary><p>已赴约 '+integer(d?.dates)+' 次 · 其中完成亲密 '+integer(d?.private)+' 次</p>'+
+  return '<details class="profile-fold county-plan" id="m354MeetupsProfile"><summary>街景私密预约</summary><p>已赴约 '+integer(d?.dates)+' 次 · 其中完成亲密 '+integer(d?.private)+' 次</p>'+
     (waiting.length?'<ul>'+waiting.map(r=>'<li>'+e(sceneName(r.scene))+' · 第 '+r.day+' 天'+periodNames[plan(r.scene,r.choice)[1]]+' · '+e(plan(r.scene,r.choice)[0])+'</li>').join('')+'</ul>':'')+
     '<p>通用性行为总数和性经验在个人统计查看；仅预约和赴约不会增加这些次数。</p></details>';
  }

@@ -544,3 +544,30 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 .m344-purchase-dialog #m344PurchaseFeedback:empty {display:none}
 /* The visible receipt is a toast; the live region doesn't shift the catalog. */
 .m344-sr-receipt {position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+
+/* My dossier: consistent reading size and independent private-history rows. */
+#modalSheet.n2-own-profile { --n2-dossier-text: max(15px, var(--fs-body)); }
+#modalSheet.n2-own-profile details.profile-fold > summary {
+  min-height: 44px; font-size: var(--n2-dossier-text);
+}
+#modalSheet.n2-own-profile .n2-profile-pillars .profile-attr-card,
+#modalSheet.n2-own-profile #m354MeetupsProfile :is(p,li) {
+  font-size: var(--n2-dossier-text); line-height: 1.5; overflow-wrap: anywhere;
+}
+#modalSheet.n2-own-profile .n2-own-actions {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px;
+  align-items: stretch; margin: 8px 0;
+}
+#modalSheet.n2-own-profile .n2-own-actions > button,
+#modalSheet.n2-own-profile :is(#n2ProfilePrivateHistory,#n2ProfileTodayPressure) button {
+  min-height: 44px; min-width: 0; padding: 8px; text-align: center;
+  font-size: var(--n2-dossier-text); font-weight: 650; line-height: 1.35;
+  white-space: normal; overflow-wrap: anywhere;
+}
+#modalSheet.n2-own-profile .n2-own-actions > button:last-child:nth-child(odd) { grid-column: 1/-1; }
+.n2-own-private-row { display: grid; min-width: 0; gap: 5px; margin: 0 0 10px; }
+.n2-own-private-row > label { font-size: max(15px, var(--fs-body)); font-weight: 600; }
+.n2-own-private-controls { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
+.n2-own-private-row select { display: block; width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+#n2ProfilePrivateHistory .county-opt { display: flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 6px; }
+#n2ProfilePrivateFeedback:empty,#m332SelfDescriptionFeedback:empty { display: none; }

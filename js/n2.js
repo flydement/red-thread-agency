@@ -532,11 +532,11 @@
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${a.wealthSub?'（'+esc(a.wealthSub)+'）':''} · 个人 ¥${p.personalBalance.toLocaleString()}（${liquidity(p.personalBalance)}） · 共用 ¥${money().toLocaleString()}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}${a.age>=18&&((Number(p.sellBodyCount)||0)>0||(Number(p.bodyFeastCount)||0)>0)?` · 卖身 ${Number(p.sellBodyCount)||0} 次 · 人体盛宴 ${Number(p.bodyFeastCount)||0} 次`:''}</div>
       </div>
-      <div class="county-choices" style="margin:8px 0;">
+      <div class="county-choices n2-own-actions">
         ${window.M3Body?`<button type="button" class="btn-jade" id="m310Appearance">我的外观 · 身体值 ${window.M3Body.score(a.id)}/1000</button>`:''}
-        <button type="button" class="btn-subtle btn-xs" id="n2ProfileFavToggle">${isFavorite(a.id)?'★ 已收藏主角（点击取消）':'☆ 收藏为主角'}</button>
-        <button type="button" class="btn-subtle btn-xs" id="n2ProfileToggleNoEx">${a.preferNoEx?'🚫 介意有前任：已开':'○ 介意有前任：未开'}</button>
-        ${!a.isForeign?`<button type="button" class="btn-subtle btn-xs" id="n2ProfileToggleIntl">${a.preferIntl?'🌍 偏好跨国恋：已开':'○ 偏好跨国恋：未开'}</button>`:''}
+        <button type="button" class="btn-subtle" id="n2ProfileFavToggle">${isFavorite(a.id)?'★ 已收藏主角（点击取消）':'☆ 收藏为主角'}</button>
+        <button type="button" class="btn-subtle" id="n2ProfileToggleNoEx">${a.preferNoEx?'🚫 介意有前任：已开':'○ 介意有前任：未开'}</button>
+        ${!a.isForeign?`<button type="button" class="btn-subtle" id="n2ProfileToggleIntl">${a.preferIntl?'🌍 偏好跨国恋：已开':'○ 偏好跨国恋：未开'}</button>`:''}
       </div>
       ${renderPregnancyCard(preg,esc)}
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} · 子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
@@ -581,21 +581,21 @@
       </details>`:''}
       ${adultOn&&privateHistory?`<details id="n2ProfilePrivateHistory" class="profile-fold county-plan" ${opts.keepPrivateHistory?'open':''}>
         <summary>私密档案 · ${esc(privateHistory.label(a,e))}</summary>
-        ${a.gender==='F'?`<label>匿名怀孕意愿 <select id="n2ProfileAnonVote">
+        ${a.gender==='F'?`<div class="n2-own-private-row"><label for="n2ProfileAnonVote">匿名怀孕意愿</label><div class="n2-own-private-controls"><select id="n2ProfileAnonVote">
           <option value="ask" ${window.AnonymousLedger.preference(a)===null?'selected':''}>尚未答复</option>
           <option value="yes" ${window.AnonymousLedger.preference(a)===true?'selected':''}>本人同意</option>
           <option value="no" ${window.AnonymousLedger.preference(a)===false?'selected':''}>本人不同意</option>
-        </select></label><button type="button" class="btn-subtle" id="n2ProfileAnonVoteSave">记录答复</button>`:''}
-        ${(()=>{const locked=privateHistory.isLocked?privateHistory.isLocked(a,e):Boolean(a.intimacyConfirmed);const stVal=privateHistory.status(a,e);return `<label>原始性经历记录 <select id="n2ProfilePrivateSelect" ${locked?'disabled':''}>
+        </select><button type="button" class="btn-subtle" id="n2ProfileAnonVoteSave">记录答复</button></div></div>`:''}
+        ${(()=>{const locked=privateHistory.isLocked?privateHistory.isLocked(a,e):Boolean(a.intimacyConfirmed);const stVal=privateHistory.status(a,e);return `<div class="n2-own-private-row"><label for="n2ProfilePrivateSelect">原始性经历记录</label><select id="n2ProfilePrivateSelect" ${locked?'disabled':''}>
           <option value="unknown" ${stVal==='unknown'?'selected':''}>未登记</option>
           <option value="none" ${stVal==='none'?'selected':''}>没有性经历</option>
           <option value="experienced" ${stVal==='experienced'?'selected':''}>${locked?'有性经历（已固定）':'有性经历'}</option>
-        </select></label>${locked?'<p class="item-desc">性经历已固定为「有」，不可再变更。</p>':''}`;})()}
-        ${selfChoice?`<section class="county-plan" aria-label="经历自述">
+        </select></div>${locked?'<p class="item-desc">性经历已固定为「有」，不可再变更。</p>':''}`;})()}
+        ${selfChoice?`<section class="county-plan n2-own-private-row" aria-label="经历自述">
           <label for="m332SelfDescription">经历自述（只改档案展示）</label>
-          <select id="m332SelfDescription">${Object.entries(beauty.selfLabels).map(([key,label])=>
+          <div class="n2-own-private-controls"><select id="m332SelfDescription">${Object.entries(beauty.selfLabels).map(([key,label])=>
             `<option value="${key}" ${key===selfChoice?'selected':''}>${esc(label)}</option>`).join('')}</select>
-          <button type="button" class="btn-subtle" id="m332SelfDescriptionSave">保存经历自述</button>
+          <button type="button" class="btn-subtle" id="m332SelfDescriptionSave">保存经历自述</button></div>
           <p class="item-desc">原始记录仍保留在本人私密档案。自述不改变统计、关系条件、个人意愿或生育状态；外观不能证明性经历。</p>
           <p id="m332SelfDescriptionFeedback" class="item-desc" role="status"></p>
         </section>`:''}
@@ -622,13 +622,13 @@
        ${a.exes?.length?`<h3>前任记录</h3><ul>${a.exes.map(p=>`<li>${esc(p.label||'前任')}：${esc(p.name||'未登记')}</li>`).join('')}</ul>`:''}
       </details>
       <p class="item-desc">外观、属性、家境、生活、隐藏心事与性格均可在商业街付费升级；个人与红娘模式数据完全同步。</p>
-      <div class="county-choices">
+      <div class="county-choices n2-own-actions n2-own-footer">
         <button id="n2ProfileGoShop" type="button" class="btn-primary">去华润商场</button>
         <button id="n2ProfileGoGrowth" type="button" class="btn-jade">外观/家境/生活/心事升级</button>
         <button id="n2ProfileGoSalon" type="button" class="btn-subtle">名媛管理铺（改性格）</button>
         <button id="n2ProfileOrdain" type="button" class="btn-danger-subtle">本人皈依出家</button>
         <button id="n2CloseProfile" type="button" class="btn-subtle">关闭</button>
-      </div>`);
+      </div>`,'n2-own-profile');
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
       if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
     }));
