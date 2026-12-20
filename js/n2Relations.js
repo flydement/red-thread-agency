@@ -702,7 +702,7 @@
     const ownMarriage=marriages(e).find(m=>contains(m,actor.id))||null;
     if(action==='pc_social'){
       syncPrivateAffinity(e,actor.id,person.id);
-      const out=window.PrivateCompanion.social(e,actor.id,person.id,'topic','daily');
+      const out=window.PrivateCompanion.social(e,actor.id,person.id,'topic','everyday');
       if(out.ok)n2().save();
       return out;
     }

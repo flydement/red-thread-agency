@@ -580,3 +580,20 @@
     gap: 8px;
   }
 }
+
+/* M3 private-companion controls: keep the summary compact on small screens. */
+#privateCompanionDesk .pc-disclosure-stack {display:grid;gap:.45rem;margin:.5rem 0;min-width:0}
+#privateCompanionDesk .pc-section-fold {border:1px solid #ded1c2;border-radius:.55rem;min-width:0;background:#faf6ed}
+#privateCompanionDesk .pc-disclosure-head {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.5rem;align-content:center;min-height:44px;padding:.35rem .55rem;cursor:pointer;overflow-wrap:anywhere;list-style:none}
+#privateCompanionDesk .pc-disclosure-head::-webkit-details-marker {display:none}
+#privateCompanionDesk .pc-disclosure-head::before {content:'▸';grid-row:1;grid-column:1}
+#privateCompanionDesk details[open]>.pc-disclosure-head::before {content:'▾'}
+#privateCompanionDesk .pc-disclosure-head>strong {grid-column:2;grid-row:1}
+#privateCompanionDesk .pc-disclosure-head>small {grid-column:2;color:#665548}
+#privateCompanionDesk .pc-disclosure-body {padding:0 .55rem .55rem;min-width:0}
+#privateCompanionDesk .pc-disclosure-body>p {margin:.45rem 0}
+#privateCompanionDesk .pc-choice-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+#privateCompanionDesk .pc-choice-grid button {min-height:44px;min-width:0;padding:.4rem;white-space:normal;overflow-wrap:anywhere}
+#privateCompanionDesk .pc-choice-grid button>small {display:block;margin-top:.12rem}
+#privateCompanionDesk .pc-fold-feedback {margin:.5rem 0 0;overflow-wrap:anywhere}
+#privateCompanionDesk .pc-intimate-box .county-choices button {min-height:44px;min-width:0;white-space:normal}

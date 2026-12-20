@@ -145,6 +145,9 @@
      .map(p=>({id:p.id,name:p.name,gender:p.gender,age:p.age,label:genderLabel(p),status:publicStatus(p)}));
    const go=(feedback='',day=sessionDay)=>open(ui,feedback,onBack,day,filters);
    const btn=(action,label)=>`<button type="button" class="btn-subtle" data-m332-night="${action}">${label}</button>`;
+   const portraitCard=(p,caption='查看人物资料')=>p?`<button type="button" class="btn-subtle m337-night-portrait" data-m337-night-profile="${esc(p.id)}" aria-label="${esc('查看 '+p.name+' 的人物资料')}">
+     <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})}</span>
+     <span><strong>${esc(p.name)}</strong><small>${esc(genderLabel(p))} · ${p.age} 岁 · ${esc(caption)}</small></span></button>`:'';
    const tonight=(()=>{
      if(!match?.line||match.day!==c.day||!night())return '';
      const row=tonightState(match),block=tonightBlock(c),privateBlock=tonightBlock(c,true);
@@ -168,6 +171,7 @@
        <div class="county-choices">${btn('tonightStop',offered?(row.from===a.id?'撤回':'谢绝'):'只赴约，不继续')}</div></section>`;
    })();
    const pairView=match?`<article class="county-plan"><h3>${esc(b.name)} · 互选成功</h3>
+     ${portraitCard(b)}
      ${!match.line?(c.day===match.day&&night()?`<p>一首歌就要结束了，你打算怎么开口？</p>${Object.entries(lines).map(([key,[ask]])=>
        `<button type="button" class="n2-choice" data-m332-night="line" data-m332-line="${key}">${ask}</button>`).join('')}`:'<p>昨晚没来得及说话，这轮已经结束。</p>'):`
        <p>「${lines[match.line]?.[0]||''}」</p><p>「${lines[match.line]?.[1]||''}」</p>
@@ -188,11 +192,18 @@
        </div>
        <label class="n2-label">今晚想邀请谁<select id="m332NightTarget"></select></label>
        <small id="m336NightResults" class="item-desc" aria-live="polite"></small>
-       ${chosen?`<p class="item-desc">已保存的选择：${esc(N().lookup(chosen)?.name||'原人选')}</p>`:''}
+       <div id="m337NightPreview"></div>
+       ${chosen?`<p class="item-desc">已保存：${esc(N().lookup(chosen)?.name||'原人选')}。对方也选你后，舞池对话会出现在这里。</p>`:''}
        <div class="county-choices">${btn('pick','保存本人选择')}${chosen?btn('withdraw','撤回本人选择'):''}</div>`:'<p>当前没有可选的人物。</p>'}
      <small class="item-desc">未互选的内容不会出现在游戏公开资料。若再约，仍走普通来信，场地费按原规则结算。</small></section>`,'n2-street-modal');
    const pane=document.getElementById('m332NightMeet'),state=S();
    const target=pane.querySelector('#m332NightTarget');
+   const preview=pane.querySelector('#m337NightPreview');
+   const showPick=()=>{
+     if(!target||!preview)return;
+     const p=target.value&&N().lookup(target.value);
+     preview.innerHTML=p?portraitCard(p,p.id===chosen?'已保存':'尚未保存'):'';
+   };
    if(target){
      const search=pane.querySelector('#m336NightSearch'),gender=pane.querySelector('#m336NightGender'),status=pane.querySelector('#m336NightStatus');
      const results=pane.querySelector('#m336NightResults'),pick=pane.querySelector('[data-m332-night=pick]');
@@ -205,14 +216,33 @@
          ...rows.map(p=>new Option(p.name+' · '+p.label+' · '+p.age+' 岁 · '+p.status,p.id)));
        if(rows.some(p=>p.id===wanted))target.value=wanted;
        target.disabled=!rows.length;pick.disabled=!target.value;
+       showPick();
        results.textContent=rows.length?`可选 ${rows.length} 人`:'没有匹配的人物，试试清空姓名或放宽筛选。';
      };
      const applyFilters=()=>{Object.assign(filters,{name:search.value,gender:gender.value,status:status.value});refresh();};
      search.addEventListener('input',applyFilters);
      gender.onchange=status.onchange=applyFilters;
-     target.onchange=()=>{pick.disabled=!target.value;};
-     refresh(chosen);
+     target.onchange=()=>{pick.disabled=!target.value;showPick();};
+     refresh(filters.target??chosen);
    }
+   pane.addEventListener('click',ev=>{
+     const button=ev.target.closest('[data-m337-night-profile]');
+     if(!button||!pane.isConnected||S()!==state||N().actor()?.id!==a.id||!venue())return;
+     const id=button.dataset.m337NightProfile,person=N().lookup(id);
+     if(!pairOK(a,person)||id!==target?.value&&id!==b?.id)return;
+     if(target)filters.target=target.value;
+     N().openPeerProfile(ui,person,{onClose:()=>{
+       go(feedback);
+       const updated=document.getElementById('m332NightMeet');
+       [...(updated?.querySelectorAll('[data-m337-night-profile]')||[])].find(el=>el.dataset.m337NightProfile===id)?.focus();
+     }});
+     const back=document.getElementById('n2ClosePeerProfile');
+     if(back){
+       back.textContent='返回霓虹舞邀';
+       const close=document.createElement('button');close.type='button';close.className='btn-subtle';
+       close.textContent='关闭';close.onclick=()=>ui.closeModal();back.after(close);
+     }
+   });
    const group=pane.querySelector('[data-m336-confirm]');
    if(group)group.onchange=()=>{
      group.querySelector('button').disabled=group.querySelectorAll('input:checked').length!==2;
@@ -225,6 +255,7 @@
      const confirmations=action===group?.dataset.m336Confirm?Array.from(group.querySelectorAll('input:checked'),el=>el.value):null;
      const result=act(action,confirmations||el.dataset.m332Line||target?.value||'',match?.day);
      if(result.ok){
+       if(action==='pick'||action==='withdraw')delete filters.target;
        ui.renderAll?.();
        open(ui,result.msg,onBack,['pick','withdraw'].includes(action)?undefined:sessionDay,filters);
      }else pane.querySelector('[role=status]').textContent=result.msg;

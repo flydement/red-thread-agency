@@ -4,7 +4,7 @@
   const ui=window.GameUI, drafts=new WeakMap();
   const esc=value=>ui.escapeAttr(String(value??''));
   const cash=amount=>'¥'+Number(amount||0).toLocaleString('zh-CN');
-  const makeDraft=()=>({actor:'',target:'',thread:'',query:'',limit:12,confirm:false,notice:'',listMode:'all',listScope:'all'});
+  const makeDraft=()=>({actor:'',target:'',thread:'',query:'',limit:12,confirm:false,notice:'',listMode:'all',listScope:'all',folds:{},noticeArea:''});
   function shared(eng){
     if(!drafts.has(eng.state))drafts.set(eng.state,makeDraft());
     return drafts.get(eng.state);
@@ -88,22 +88,31 @@
         </div>
       </article>`;
     }
-    const interaction=active?`<section class="county-card pc-active" id="pcActive" aria-label="当前互动">
-      <div class="county-title"><strong>与 ${esc(peer?.name||'当事人')} 沟通</strong><span class="county-tag">${esc(threadLabel(active))}</span></div>
+    const socialFolds=(kind,disabled=false)=>['topic','gift'].map(type=>{
+      const fold=kind+'-'+type, paid=type==='gift';
+      return `<details class="pc-section-fold" data-pc-fold="${fold}" ${draft.folds[fold]?'open':''}>
+        <summary class="pc-disclosure-head"><strong>${paid?'送礼物':'普通聊天'}</strong><small>${paid?'游戏币':'免费'}</small></summary>
+        <div class="pc-disclosure-body">
+          <div class="pc-choice-grid">${(paid?gifts:depth).map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-${kind}="${type}" data-pc-key="${esc(key)}" ${disabled?'disabled':''}>
+            <strong>${esc(t.label)}</strong>${paid?`<small>${cash(t.cost)}${eng.state.money<t.cost?' · 余额不足':''}</small>`:''}</button>`).join('')}</div>
+          ${draft.noticeArea===fold?`<p class="pc-fold-feedback" role="status">${esc(draft.notice)}</p>`:''}
+        </div>
+      </details>`;
+    }).join('');
+    const interaction=active?`<details class="county-card pc-active" id="pcActive" aria-label="当前互动" data-pc-fold="current" ${draft.folds.current!==false?'open':''}>
+      <summary class="pc-disclosure-head"><strong>与 ${esc(peer?.name||'当事人')} 沟通</strong><small>${esc(threadLabel(active))}</small></summary>
+      <div class="pc-disclosure-body">
       <p class="item-desc">${active.incumbentRisk?'与现任之外的人私聊有被发现的可能；被发现时可能影响原有交往或婚姻。':'聊天与礼物只作用于这段沟通，不改变匿名或第三方记录。'}</p>
       ${currentCheck&&!currentCheck.ok?`<p class="item-desc">${esc(currentCheck.reason||currentCheck.msg)}</p>`:''}
       ${currentPartner?`<div class="county-plan">
         <p class="item-desc">这位人物已成为现任。若继续从旧台账联系，会触发一次尴尬事件，使当前关系的${currentPartner.married?'满意度':'感情度'}减半。</p>
         <button type="button" class="btn-subtle" id="pcAwkward" ${currentPartner.pair.privateCompanionAwkward?'disabled':''}>从旧台账联系现任（${currentPartner.pair.privateCompanionAwkward?'已处理':'关系减半'}）</button>
       </div>`:''}
-      <div class="pc-actions">
-        <fieldset><legend>普通聊天 · 免费</legend>${depth.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-action="topic" data-pc-key="${esc(key)}"
-          ${currentCheck&&!currentCheck.ok?'disabled':''}>${esc(t.label)}</button>`).join('')}</fieldset>
-        <fieldset><legend>付费礼物 · 游戏经费</legend>${gifts.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-action="gift" data-pc-key="${esc(key)}"
-          ${currentCheck&&!currentCheck.ok?'disabled':''}>${esc(t.label)} · ${cash(t.cost)}${eng.state.money<t.cost?'（余额不足）':''}</button>`).join('')}</fieldset>
-      </div>
-      <section class="county-plan pc-intimate-box" aria-label="私密沟通">
-        <p class="item-desc" id="pcHistory">累计私密沟通：<strong>${active.intimateCount||0} 次</strong></p>
+      <div class="pc-disclosure-stack">
+        ${socialFolds('action',currentCheck&&!currentCheck.ok)}
+      <details class="pc-section-fold pc-intimate-box" aria-label="私密沟通" data-pc-fold="intimate" ${draft.folds.intimate?'open':''}>
+        <summary class="pc-disclosure-head"><strong>私密沟通</strong><small id="pcHistory">累计 <b>${active.intimateCount||0}</b> 次</small></summary>
+        <div class="pc-disclosure-body">
         <p class="item-desc">只保留次数，不保存逐条往来。每对人物每天可多次沟通，只在首次完成时记 1 次；普通聊天、送礼不计入。</p>
         ${active.intimacyReason?`<p class="item-desc">${esc(active.intimacyReason)}</p>`:''}
         <div class="county-choices">
@@ -113,8 +122,12 @@
         </div>
         ${active.birthRemaining!==null?`<p class="item-desc">怀孕中 · 距预产期 ${esc(active.birthRemaining)} 天</p>`:''}
         ${active.birthReason&&active.birthReason!==active.intimacyReason?`<p class="item-desc">生育选项：${esc(active.birthReason)}</p>`:''}
-      </section>
-    </section>`:'';
+        ${draft.noticeArea==='intimate'?`<p class="pc-fold-feedback" role="status">${esc(draft.notice)}</p>`:''}
+        </div>
+      </details>
+      </div>
+      </div>
+    </details>`:'';
     const rosterSection=`
       <section class="pc-list" aria-label="私密伴侣列表">
         <div class="pc-list-head"><h3>私密伴侣列表</h3><span class="county-tag">${shownThreads.length} / ${visibleScope.length}</span></div>
@@ -151,17 +164,14 @@
       ${target?`<div class="county-plan pc-preview" id="pcSelectedPreview"><strong>已选择：${esc(personName(target))}</strong>
         <p class="item-desc">${esc(issue||(existing?'已建立记录，可直接打开互动。':'开场资格已满足；对方仍然可以拒绝。'))}</p>
         ${social?`<p class="item-desc" id="pcSocialStatus">台账好感 ${social.affinity||0}/100 · 普通聊天 ${social.chatCount||0} 次 · 礼物 ${social.giftCount||0} 次</p>`:''}
-        ${!existing?`<div class="pc-actions">
-          <fieldset><legend>普通聊天 · 免费</legend>${depth.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-social="topic" data-pc-key="${esc(key)}">${esc(t.label)}</button>`).join('')}</fieldset>
-          <fieldset><legend>普通问候礼 · 游戏经费</legend>${gifts.map(([key,t])=>`<button type="button" class="btn-subtle" data-pc-social="gift" data-pc-key="${esc(key)}">${esc(t.label)} · ${cash(t.cost)}${eng.state.money<t.cost?'（余额不足）':''}</button>`).join('')}</fieldset>
-        </div>`:''}
+        ${!existing?`<div class="pc-disclosure-stack">${socialFolds('social')}</div>`:''}
         ${existing?`<button type="button" class="btn-subtle" data-pc-thread="${esc(existing.id)}">打开既有互动</button>`:`
           <label class="county-opt"><input type="checkbox" id="pcConfirm" ${draft.confirm?'checked':''}>以当前人物身份确认发起邀请</label>
           <div class="county-choices">
             <button type="button" class="btn-primary" id="pcStart" ${issue||!draft.confirm?'disabled':''}>主动发起沟通</button>
             <button type="button" class="btn-subtle" id="pcMail" ${issue||!draft.confirm?'disabled':''}>寄送专属邀请</button></div>`}
       </div>`:''}
-      <p class="item-desc pc-notice" id="pcNotice" role="status">${esc(draft.notice)}</p>
+      <p class="item-desc pc-notice" id="pcNotice" role="status">${draft.noticeArea?'':esc(draft.notice)}</p>
       ${interaction}`}
       </section>`;
 
@@ -171,8 +181,10 @@
       if(scroll)host.querySelector('#pcActive')?.scrollIntoView({block:'nearest'});
       if(focus)host.querySelector(focus)?.focus({preventScroll:true});
     }
-    function commit(out,{scroll=false,balance=false}={}){
-      draft.notice=out.msg||'';
+    function commit(out,{scroll=false,balance=false,area='',focus=''}={}){
+      draft.notice=out.msg||'';draft.noticeArea=area;
+      if(area)draft.folds[area]=true;
+      if(scroll&&out.ok)draft.folds={current:true};
       if(out.ok){
         if(out.id&&scroll)draft.thread=out.id;
         if(balance){
@@ -181,23 +193,24 @@
         }
         if(onInbox)ui.renderAll();
       }
-      render({scroll});
+      render({scroll,focus});
     }
     host.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{
       ui.manageSubTab=btn.dataset.msub;ui.renderManage();
     }));
     host.querySelector('#pcActor')?.addEventListener('change',e=>{
-      draft.actor=e.target.value;draft.target='';draft.thread='';draft.query='';draft.limit=12;draft.listMode='all';draft.confirm=false;draft.notice='';
-      render({focus:'#pcActor'});
+      draft.actor=e.target.value;draft.target='';draft.thread='';draft.query='';draft.limit=12;draft.listMode='all';draft.confirm=false;draft.notice='';draft.noticeArea='';
+      draft.folds={};render({focus:'#pcActor'});
     });
-    const setTarget=id=>{draft.target=id;draft.confirm=false;draft.notice='';render({focus:'#pcTarget'});};
+    const setTarget=id=>{if(draft.target!==id){draft.thread='';draft.folds={};}draft.target=id;draft.confirm=false;draft.notice='';draft.noticeArea='';render({focus:'#pcTarget'});};
     host.querySelector('#pcTarget')?.addEventListener('change',e=>setTarget(e.target.value));
     host.querySelector('#pcAutoMatch')?.addEventListener('click',()=>{
       const match=api.recommend(eng,actor?.id,matches.map(p=>p.id));
       draft.notice=match?(match.ready?'已选符合好感门槛的候选，请另行确认邀请。':
         '已推荐一位可先聊天的候选。好感尚不足，不能直接发起私密沟通。'):
         '没有适合的新对象。可调整筛选或更换操作身份。';
-      if(match){draft.target=match.id;draft.confirm=false;draft.thread='';}
+      draft.noticeArea='';
+      if(match){draft.target=match.id;draft.confirm=false;draft.thread='';draft.folds={};}
       render({focus:'#pcAutoMatch'});
     });
     host.querySelector('#pcSelectedJump')?.addEventListener('click',()=>{
@@ -258,15 +271,19 @@
       if(who.id!==draft.actor){
         draft.actor=who.id;draft.target='';draft.confirm=false;draft.query='';
       }
-      draft.thread=thread.id;draft.notice='';render({scroll:true});
+      if(draft.thread!==thread.id)draft.folds={};
+      draft.folds.current=true;draft.thread=thread.id;draft.notice='';draft.noticeArea='';render({scroll:true});
+    }));
+    host.querySelectorAll('[data-pc-fold]').forEach(el=>el.addEventListener('toggle',()=>{
+      if(host.contains(el))draft.folds[el.dataset.pcFold]=el.open;
     }));
     host.querySelectorAll('[data-pc-intimate-mode]').forEach(trigger=>trigger.addEventListener('click',()=>{
       const mode=trigger.dataset.pcIntimateMode;
       if(!active||trigger.disabled)return;
       const title={safe:'私密沟通',risk:'冒险私密沟通',plan:'自愿生育计划'}[mode];
       const explanation={
-        safe:'两位成年角色分别确认自愿后，剧情淡出；每对人物当天仅首次完成时计数。不扣游戏币，也不更新人物私密档案。',
-        risk:`双方分别确认愿意进行这次互动并接受生育风险后，在符合条件时有 ${active.riskPercent??api.riskPercent}% 的概率开始孕期。当天沟通次数仍只记一次。`,
+        safe:'两位成年角色分别确认后，剧情淡出。个人档案记录本次经历；台账里，同一对当天只记一次。不扣游戏币，也不会开启孕期。',
+        risk:`双方分别确认愿意进行这次互动并接受生育风险后，在符合条件时有 ${active.riskPercent??api.riskPercent}% 的概率开始孕期。个人档案记录本次经历，台账里同一对当天只记一次。`,
         plan:'这是独立的生育计划，不进行私密互动，也不记沟通次数。双方分别确认愿意生育且符合条件后，必定登记孕期。'
       }[mode];
       api.cancelIntimate(eng,active.id);
@@ -296,7 +313,7 @@
       panel.querySelectorAll('[data-pc-intimate-person]').forEach(btn=>btn.addEventListener('click',()=>{
         const out=api.intimate(eng,active.id,btn.dataset.pcIntimatePerson,'confirm',{mode});
         if(out.completed){
-          close();commit(out);return;
+          close();commit(out,{area:'intimate',focus:`[data-pc-intimate-mode=${mode}]`});return;
         }
         panel.querySelector('#pcIntimateFeedback').textContent=out.msg||'';
         if(out.ok){btn.disabled=true;btn.textContent+=' · 已确认';}
@@ -311,12 +328,12 @@
       if(!target||!actor)return;
       draft.confirm=false;
       const out=api.social(eng,actor.id,target.id,btn.dataset.pcSocial,btn.dataset.pcKey);
-      commit(out,{balance:btn.dataset.pcSocial==='gift'});
+      commit(out,{balance:btn.dataset.pcSocial==='gift',area:'social-'+btn.dataset.pcSocial,focus:`[data-pc-social][data-pc-key=${btn.dataset.pcKey}]`});
     }));
     host.querySelectorAll('[data-pc-action]').forEach(btn=>btn.addEventListener('click',()=>{
       if(!active||!actor)return;
       const out=api.act(eng,active.id,actor.id,btn.dataset.pcAction,btn.dataset.pcKey);
-      commit(out,{scroll:false,balance:btn.dataset.pcAction==='gift'});
+      commit(out,{balance:btn.dataset.pcAction==='gift',area:'action-'+btn.dataset.pcAction,focus:`[data-pc-action][data-pc-key=${btn.dataset.pcKey}]`});
     }));
   }
 
@@ -328,8 +345,8 @@
   ui.showPrivateCompanionDesk=function({actorId,threadId}={}){
     const draft=shared(window.GameEngine);
     if(actorId){if(actorId!==draft.actor)draft.listMode='all';draft.actor=actorId;draft.target='';}
-    if(threadId)draft.thread=threadId;
-    draft.notice='';draft.confirm=false;
+    if(threadId){if(draft.thread!==threadId)draft.folds={};draft.thread=threadId;draft.folds.current=true;}
+    draft.notice='';draft.noticeArea='';draft.confirm=false;
     this.manageSubTab='private-companion';this.setTab('manage');
   };
   ui.renderPrivateCompanionMail=function(eng){
