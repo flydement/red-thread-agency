@@ -103,16 +103,16 @@
     const seed=[...String(p.id)].reduce((n,c)=>n+c.codePointAt(0),scope().day+scope().period);
     const index=Number.isSafeInteger(prior?.index)&&prior.index>=0?(prior.index+1)%t.scenes.length:seed%t.scenes.length;
     const rounds=readRounds(a,id),reward=!rounds.includes(key)&&rounds.length<rewardLimit(a)?Math.min(3,rounds.length+1):0;
-    const turn=t.scenes[index];
-    if(reward){
+    const turn=t.scenes[index],repeatBoost=!reward&&before<100&&N().conversationKing(a);
+    if(reward||repeatBoost){
       const out=N().talk(p,{limit:reward===1?12:reward===2?5:3,affection:reward===1});
       if(!out.ok)return out;
-      recordRound(a,id,[...rounds,key]);
+      if(reward)recordRound(a,id,[...rounds,key]);
     }else N().personalProgress('chat');
     const prefix=key==='daily'&&index===0?(weatherReply[scope().weather]||''):'';
     const entry=remember(a,p,{key,index,ask:turn.ask,say:prefix+turn.say,reward});
     const gain=N().rapport(id)-before;
-    return {ok:true,entry,gain,rapport:N().rapport(id),msg:delta(gain,id)||(reward?'熟悉度已满。':'可以接着聊，今天这轮不再增加熟悉度。')};
+    return {ok:true,entry,gain,rapport:N().rapport(id),msg:delta(gain,id)||(before>=100||reward?'熟悉度已满。':'可以接着聊，今天这轮不再增加熟悉度。')};
   }
   function ordinary(id,kind){
     const a=N().actor(),p=N().lookup(id),v=window.N2Conversation.view(id);
@@ -219,10 +219,10 @@
     const cap=rewardLimit(a);
     return `${choices.length?`<div class="n2-replies"><h3>我会这样接话</h3>${choices.map(([label,tone],i)=>
       `<button type="button" class="n2-choice m328-reply" data-n2-reply-line="${i}" data-n2-seq="${Number(turn.seq)}"><span>${label}<small>${tones[tone]}</small></span></button>`).join('')}</div>`:''}
-      <section class="m328-topics" aria-label="街坊话题"><p class="m328-chat-rule"><strong>今日话题加成 ${Math.min(rounds.length,cap)}/${cap}</strong><span>${cap>2?'交流王者：已解锁的话题各有一次加成，重复聊天不限次数。':'同一对每天两个不同话题有加成，之后仍可聊天。'}</span></p>
+      <section class="m328-topics" aria-label="街坊话题"><p class="m328-chat-rule"><strong>今日话题加成 ${Math.min(rounds.length,cap)}/${cap}</strong><span>${cap>2?'交流王者：重复聊同一个话题也能加熟悉度，最高 100。':'同一对每天两个不同话题有加成，之后仍可聊天。'}</span></p>
       <div class="n2-topics">${Object.entries(topics).map(([key,t])=>{
         const blocked=topicBlock(p,t,value);
-        const note=blocked||(rounds.includes(key)?'今天已聊':rounds.length>=cap?'只聊天':rounds.length?'小幅加成':'可增熟悉度');
+        const note=blocked||(cap>2&&value>=100?'熟悉度已满':rounds.includes(key)?(cap>2?'继续聊 · 熟悉度 +3':'今天已聊'):rounds.length>=cap?'只聊天':rounds.length?'小幅加成':'可增熟悉度');
         const shortcut=key==='daily'?(guest?'id="n2ChatGuest"':'data-n2-relative="talk"'):'';
         return `<button type="button" class="${key==='daily'?'btn-primary':'btn-subtle'} m328-topic" ${shortcut} data-n2-say="${key}" ${blocked?'disabled':''}>
           <strong>${t.label}</strong><small>${note}</small></button>`;

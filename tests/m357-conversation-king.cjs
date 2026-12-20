@@ -17,19 +17,25 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const loc=s=>page.locator(s);
   await loc('#n2UnspokenSecretsBtn').click();
   await page.getByRole('button',{name:/交流王者/}).click();
+  await page.evaluate(({b})=>N2.contact(GameUI,N2.lookup(b)),seed);
+  await loc('[data-n2-say=daily]').click();
+  const one=await page.evaluate(({b})=>N2.rapport(b),seed);
+  await loc('[data-n2-say=daily]').click();
+  assert.equal(await page.evaluate(({b})=>N2.rapport(b),seed),one+3);
   const chat=await page.evaluate(({b,a})=>{
    const e=GameEngine,x=N2.actor(),q=N2.lookup(b);
    const results=['daily','leisure','hometown','workday','future','heart'].map(key=>N2Talk.begin(b,key));
-   const repeated=N2.rapport(b),loops=Array.from({length:12},()=>N2Talk.begin(b,'daily'));
+   const repeated=N2.rapport(b),loops=Array.from({length:40},()=>N2Talk.begin(b,'daily'));
+   const last=N2Talk.begin(b,'daily');
    q.n2TalkPreference=false;
    const refused=N2Talk.begin(b,'daily');q.n2TalkPreference=true;q.n2FollowupPreference=false;
    const depth=N2Talk.begin(b,'heart');q.n2FollowupPreference=true;
-   return {has:N2.conversationKing(x),results:results.map(r=>[r.ok,r.gain]),repeated,final:N2.rapport(b),loops:loops.every(r=>r.ok),refused:refused.ok,depth:depth.ok,
+   return {has:N2.conversationKing(x),results:results.map(r=>[r.ok,r.gain]),repeated,final:N2.rapport(b),loops:loops.every(r=>r.ok),bumps:loops.map(r=>r.gain),last:last.gain,refused:refused.ok,depth:depth.ok,
     count:e.state.n2.chatRounds.pairs[JSON.stringify([a,b].sort())].length,bonus:e.evaluateUnspokenSecretBonus(x,q,'hotel').chance};
   },seed);
   assert.ok(chat.has&&chat.loops);
   assert.ok(chat.results.every(([ok,g])=>ok&&g>0));
-  assert.equal(chat.final,chat.repeated);assert.equal(chat.count,6);
+  assert.ok(chat.repeated<100);assert.equal(chat.bumps[0],3);assert.equal(chat.final,100);assert.equal(chat.last,0);assert.equal(chat.count,6);
   assert.equal(chat.refused,false);assert.equal(chat.depth,false);assert.equal(chat.bonus,0);
   await page.evaluate(({b})=>{N2.select(GameUI,b);},seed);
   await loc('#n2PersonalSettings').click();
@@ -59,7 +65,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const loaded=await page.evaluate(({a,b,bytes})=>({status:GameEngine.state.n2Outings.find(r=>r.to===b).status,opt:N2.lookup(b).n2OutingQuickOptIn,has:N2.conversationKing(N2.lookup(a)),same:localStorage.getItem('red_thread_agency_m3_save_v1')===bytes}),seed);
   assert.deepEqual(loaded,{status:'accepted',opt:true,has:true,same:true});
   assert.deepEqual(errors,[]);
-  console.log('PASS',width,height,'daily topics, no repeat reward, opt-in-only ordinary invites, refused/locked guards, persistence');
+  console.log('PASS',width,height,'repeat a real topic to 100 and keep cap, opt-in-only ordinary invites, refused/locked guards, persistence');
   await page.close();
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
