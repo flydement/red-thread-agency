@@ -15,16 +15,19 @@ figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:9px;overf
 .art{aspect-ratio:3/4;background-color:#fcfcfa;background-repeat:no-repeat}
 figure.hero{border-color:#749a86}figcaption{padding:6px 8px;font-size:.82rem}
 </style>
-<script src="js/portraitSummer.js?v=m3.63" defer></script></head>
+<script src="js/portraitCatalog.js?v=m3.64" defer></script>
+<script src="js/portraitSummer.js?v=m3.64" defer></script></head>
 <body><main>
-<a href="./?v=m3.63">返回红线事务所</a>
-<h1>夏日新面孔</h1><p>街景新遇到的成年街坊会从新旧立绘中挑选。已经认识的人保留原来的脸。</p>
+<a href="./?v=m3.64">返回红线事务所</a>
+<h1>夏日新面孔</h1><p>浏览夏日系列、旧立绘转绘及固定 NPC。已有角色沿用自己的立绘编号与换装。</p>
 <div class="filters" id="filters" aria-label="筛选立绘">
-<button type="button" data-filter="all" aria-pressed="true">全部</button>
+<button type="button" data-filter="all" aria-pressed="true">夏日系列</button>
 <button type="button" data-filter="local" aria-pressed="false">本地</button>
 <button type="button" data-filter="intl" aria-pressed="false">外国角色</button>
 <button type="button" data-filter="f" aria-pressed="false">女性</button>
 <button type="button" data-filter="m" aria-pressed="false">男性</button>
+<button type="button" data-filter="legacy" aria-pressed="false">旧立绘重绘</button>
+<button type="button" data-filter="npc" aria-pressed="false">固定 NPC</button>
 </div>
 <p id="count" role="status"></p><div id="grid"></div>
 </main>
@@ -33,18 +36,21 @@ window.addEventListener('DOMContentLoaded',()=>{
  const rows=Object.entries(window.PORTRAIT_SUMMER||{}).sort((a,b)=>Number(b[1].glasses&&b[1].tile[0].endsWith('-reference'))-Number(a[1].glasses&&a[1].tile[0].endsWith('-reference')));
  const grid=document.getElementById('grid'),count=document.getElementById('count'),filters=document.getElementById('filters');
  const origin={jp:'日本',kr:'韩国',sea:'东南亚',africa:'非洲裔',west:'欧美'};
- const observer=new IntersectionObserver(entries=>{for(const v of entries)if(v.isIntersecting){v.target.style.backgroundImage='url("assets/portraits/unified/'+v.target.dataset.pack+'.webp?v=363")';observer.unobserve(v.target);}},{rootMargin:'160px'});
+ const observer=new IntersectionObserver(entries=>{for(const v of entries)if(v.isIntersecting){v.target.style.backgroundImage='url("assets/portraits/unified/'+v.target.dataset.pack+'.webp?v='+(v.target.dataset.pack.startsWith('summer63-')?'363':'364')+'")';observer.unobserve(v.target);}},{rootMargin:'160px'});
  function draw(key){
   observer.disconnect();grid.replaceChildren();
-  const chosen=rows.filter(([id,m])=>key==='all'||key==='intl'&&m.region||key==='local'&&!m.region||id.startsWith(key+'_'));
-  count.textContent='显示 '+chosen.length+' / '+rows.length+' 张新立绘';
+  const chosen=key==='legacy'?Object.entries(window.PORTRAIT_ATLAS||{}).map(([id,tile])=>[id,{tile,redraw:true}])
+   :key==='npc'?Object.values(window.PORTRAIT_NPC||{}).map(m=>[m.template,m])
+   :rows.filter(([id,m])=>key==='all'||key==='intl'&&m.region||key==='local'&&!m.region||id.startsWith(key+'_'));
+  count.textContent='显示 '+chosen.length+' / '+(['legacy','npc'].includes(key)?chosen.length:rows.length)+' 张立绘';
   for(const [id,m] of chosen){
    const f=document.createElement('figure'),art=document.createElement('div'),cap=document.createElement('figcaption');
-   const [pack,x,y]=m.tile,single=pack.endsWith('-reference');
-   const label=single?'细框眼镜 · 浅粉挂脖':(m.region?origin[m.region]:'本地')+' · '+(id.startsWith('f_')?'女性':'男性');
+   const [pack,x,y]=m.tile,single=pack.endsWith('-reference')||pack.endsWith('-reception');
+   const columns=pack.startsWith('redraw64-')&&(pack.endsWith('-misc')||pack.endsWith('-women-2'))?3:4;
+   const label=m.name||(m.redraw?(id.includes('_intl_')?'外国角色':'本地角色')+' · '+(id.startsWith('f_')?'女':'男'):(single?'细框眼镜 · 浅粉挂脖':(m.region?origin[m.region]:'本地')+' · '+(id.startsWith('f_')?'女性':'男性')));
    f.classList.toggle('hero',single);art.className='art';art.dataset.pack=pack;
-   art.style.backgroundSize=single?'100% 100%':'400% 300%';
-   art.style.backgroundPosition=(x*100/3)+'% '+(y*50)+'%';
+   art.style.backgroundSize=single?'100% 100%':(columns*100)+'% 300%';
+   art.style.backgroundPosition=(x*100/(columns-1))+'% '+(y*50)+'%';
    art.setAttribute('role','img');art.setAttribute('aria-label',label);
    cap.textContent=label;f.append(art,cap);grid.append(f);observer.observe(art);
   }

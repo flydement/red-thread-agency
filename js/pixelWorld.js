@@ -237,13 +237,13 @@
         });
 
         if (state.staff.includes('receptionist')) {
-          const staffFake = { id: 'npc_xiaomei', name: '前台小妹', gender: 'F', age: 24 };
+          const staffFake = { id: 'npc_xiaomei', portraitRole:'staff_rec', name: '前台小妹', gender: 'F', age: 24 };
           ents.push({
             type: 'staff', id: 'staff_rec', action: 'talk_staff',
             char: staffFake,
             name: '前台小妹', badge: '自动奉茶留客中',
             x: 504, y: 194, w: 38, h: 58, standX: 468, standY: 214,
-            sprite: { isFemale: true, skin: '#f8decb', hair: '#2e1f1a', bunHair: true, top: '#b8252a', inner: '#fff7f0', bottom: '#362f38' }
+            sprite: window.PortraitEngine.getPixelSpriteSpec(staffFake)
           });
         }
 

@@ -2,7 +2,7 @@
 
 /* ==========================================================================
    《红线事务所》写实国风人物立绘合成与换装引擎 V2 (portraits.js)
-   - 基于 14 套接近真人比例的半写实国风人物立绘母版 (assets/portraits/*.jpg)
+   - 使用统一画风的半写实角色图集与独立 NPC 肖像
    - 自动边缘漫水抠像（完整保留白衬衫/小香风外套等衣物内部亮部，仅剔除纯白外背景）
    - 像素级 HSL 服装换色（100% 保留粗花呢/针织/西装/风衣真实布料纹理、纽扣与光影褶皱）
    - 自动轮廓锚点识别：精准叠加写实细金丝眼镜、珍珠/玉兰发簪、耳坠、金链/玉坠与工牌挂绳
@@ -10,50 +10,15 @@
    ========================================================================== */
 
 (function () {
-  const TEMPLATE_FILES = {
-    f_teen_fresh:      'assets/portraits/f_teen_fresh.jpg',
-    f_refined_snob:    'assets/portraits/f_refined_snob.jpg',
-    f_night_glam:      'assets/portraits/f_night_glam.jpg',
-    f_night_allure:    'assets/portraits/f_night_allure.jpg',
-    f_summer_breeze:   'assets/portraits/f_summer_breeze.jpg',
-    f_summer_chic:     'assets/portraits/f_summer_chic.jpg',
-    f_retro_qipao:     'assets/portraits/f_retro_qipao.jpg',
-    f_campus_bright:   'assets/portraits/f_campus_bright.jpg',
-    f_gentle_nurse:    'assets/portraits/f_gentle_nurse.jpg',
-    f_cool_teacher:    'assets/portraits/f_cool_teacher.jpg',
-    f_sweet_baker:     'assets/portraits/f_sweet_baker.jpg',
-    f_sport_youth:     'assets/portraits/f_sport_youth.jpg',
-    f_artist_gentle:   'assets/portraits/f_artist_gentle.jpg',
-    f_plain_honest:    'assets/portraits/f_plain_honest.jpg',
-    f_career_thirty:   'assets/portraits/f_career_thirty.jpg',
-    f_mature_forty:    'assets/portraits/f_mature_forty.jpg',
-    f_auntie_market:   'assets/portraits/f_auntie_market.jpg',
-    f_senior_warm:     'assets/portraits/f_senior_warm.jpg',
-    f_midlife_tea:     'assets/portraits/unified/midlife-teahouse.webp?v=360',
-    f_elder_sixty:     'assets/portraits/f_elder_sixty.jpg',
-    m_teen_campus:     'assets/portraits/m_teen_campus.jpg',
-    m_rugged_worker:   'assets/portraits/m_rugged_worker.jpg',
-    m_honest_tech:     'assets/portraits/m_honest_tech.jpg',
-    m_tough_boss:      'assets/portraits/m_tough_boss.jpg',
-    m_charm_sales:     'assets/portraits/m_charm_sales.jpg',
-    m_handsome_casual: 'assets/portraits/m_handsome_casual.jpg',
-    m_handsome_charm:  'assets/portraits/m_handsome_charm.jpg',
-    m_sporty_handsome: 'assets/portraits/m_sporty_handsome.jpg',
-    m_doctor_clean:    'assets/portraits/m_doctor_clean.jpg',
-    m_retro_artisan:   'assets/portraits/m_retro_artisan.jpg',
-    m_bookish_civil:   'assets/portraits/m_bookish_civil.jpg',
-    m_artist_glasses:  'assets/portraits/m_artist_glasses.jpg',
-    m_sunny_founder:   'assets/portraits/m_sunny_founder.jpg',
-    m_sport_coach:     'assets/portraits/m_sport_coach.jpg',
-    m_steady_thirty:   'assets/portraits/m_steady_thirty.jpg',
-    m_mature_forty:    'assets/portraits/m_mature_forty.jpg',
-    m_chubby_merchant: 'assets/portraits/m_chubby_merchant.jpg',
-    m_senior_scholar:  'assets/portraits/m_senior_scholar.jpg',
-    m_elder_sixty:     'assets/portraits/m_elder_sixty.jpg'
-  };
-
   const summer = window.PORTRAIT_SUMMER || {};
-  const ATLAS = Object.assign({},window.PORTRAIT_ATLAS,Object.fromEntries(Object.entries(summer).map(([id,entry])=>[id,entry.tile])));
+  const legacy = window.PORTRAIT_ATLAS || {};
+  const residents = window.PORTRAIT_NPC || {};
+  const accessoryFit = window.PORTRAIT_FIT || {};
+  const residentFaces = Object.fromEntries(Object.values(residents).map(entry=>[entry.template,entry]));
+  const fallback = { f:'assets/portraits/unified/redraw64-fallback-f.webp',m:'assets/portraits/unified/redraw64-fallback-m.webp' };
+  const portraitExtra = {...summer,...residentFaces};
+  const ATLAS = {...legacy,...Object.fromEntries(Object.entries(portraitExtra).map(([id,entry])=>[id,entry.tile]))};
+  const TEMPLATE_FILES = Object.fromEntries(Object.keys(ATLAS).map(id=>[id,fallback[id[0]]]));
   const ATLAS_ROOT = 'assets/portraits/unified/';
   const STYLE_CHOICES = [
     ['auto','按人物气质'], ['sweet','甜美可爱'], ['playful','俏皮灵动'], ['elegant','温婉优雅'],
@@ -181,14 +146,8 @@
   for (const [id,entry] of Object.entries(summer)) {
     if (entry.region) INTL_PHOTOS[id] = [entry.region,entry.age,entry.hairColor,entry.skin,entry.top,entry.hair];
   }
-  for (const id of Object.keys(ATLAS)) {
-    if (!TEMPLATE_FILES[id]) TEMPLATE_FILES[id] = id.startsWith('f_')
-      ? 'assets/portraits/f_gentle_nurse.jpg' : 'assets/portraits/m_honest_tech.jpg';
-  }
-  const LEGACY_INTL_FILES = new Set(["f_intl_black_muslim", "f_intl_black_sec", "f_intl_jp_haruka", "f_intl_kr_jimin", "f_intl_sea_nora", "f_intl_wf_blonde_chic", "f_intl_wf_brunette_office", "f_intl_wf_redhead_artsy", "f_intl_white_chris", "f_intl_white_sec", "m_intl_black_chris", "m_intl_black_muslim", "m_intl_jp_kenta", "m_intl_kr_minjun", "m_intl_sea_arun", "m_intl_white_chris", "m_intl_white_muslim", "m_intl_wm_blonde_sporty", "m_intl_wm_brunette_suit", "m_intl_wm_senior_warm"]);
-
   // 部分母版自带原生眼镜，避免重复叠加镜框
-  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_artist_glasses', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty', 'm_intl_wm_senior_warm', 'f_intl_jp_kaori', ...Object.keys(summer).filter(id=>summer[id].glasses)]);
+  const NATIVE_GLASSES_TEMPLATES = new Set(['m_bookish_civil', 'm_artist_glasses', 'm_teen_campus', 'm_senior_scholar', 'm_elder_sixty', 'm_intl_wm_senior_warm', 'f_intl_jp_kaori', ...Object.keys(portraitExtra).filter(id=>portraitExtra[id].glasses)]);
 
   // 29套写实母版精确眼部锚点标定（基于 360x480 规范画布，彻底解决眼镜上下/左右偏移与比例失调）
   const TEMPLATE_EYE_CALIBRATION = {
@@ -460,7 +419,7 @@
       height: CH,
       rgba: data,
       bgMask,
-      anchors: { headTopY, faceCX, faceCY, eyeY, eyeSpan, earY, hairLeftX, hairRightX, collarY }
+      anchors: { headTopY, faceCX, faceCY, eyeY, eyeSpan, earY, hairLeftX, hairRightX, collarY, fit:accessoryFit[key] }
     };
   }
 
@@ -561,6 +520,11 @@
         char.look = { templateId: key, _v2Resolved:true, wardrobeIdx:0, flipX:false, acc:'none' };
       }
       return char.look;
+    }
+    const resident = residents[char.portraitRole || char.id];
+    if (resident && resident.template.startsWith(reqPrefix)) {
+      // Presentation-only override: no roster or save rewrite for fixed NPCs.
+      return {...char.look,templateId:resident.template,_v2Resolved:true,wardrobeIdx:0,acc:'none',flipX:false};
     }
     // Update only the mismatched automatic portrait on older random saves.
     // Handwritten and manually picked faces keep their original appearance.
@@ -864,17 +828,59 @@
       return;
     }
 
-    const cx = look.flipX ? (CW - anchors.faceCX) : anchors.faceCX;
-    const hairSideX = look.flipX ? (CW - anchors.hairLeftX - 18) : (anchors.hairLeftX + 18);
+    const fit=anchors.fit;
+    const mirror=x=>look.flipX?CW-x:x;
+    const face=fit?.eye;
+    const cx=mirror(face?(face[0]+face[2])/2:anchors.faceCX);
+    const eyeY=face?(face[1]+face[3])/2:anchors.eyeY;
+    const span=face?Math.hypot(face[2]-face[0],face[3]-face[1]):anchors.eyeSpan||48;
+    const eyeTilt=face?Math.atan2(face[3]-face[1],face[2]-face[0])*(look.flipX?-1:1):0;
+    const leftPin=fit?.pin?.[0]?[fit.pin[0],fit.pin[1]]:null;
+    const rightPin=fit?.pin?.[2]?[fit.pin[2],fit.pin[3]]:null;
+    const isHairClip=acc==='hair_clip';
+    const pin=isHairClip?(rightPin||leftPin):(leftPin||rightPin);
+    const pinAcc=['star_pin','hairpin_pearl','hairpin_flower','ribbon_bow','hair_clip'].includes(acc);
+    if(fit&&pinAcc&&!pin)return; // No visible hair at this pose (e.g. a headscarf).
+    const pinX=pin?mirror(pin[0]):mirror(anchors.hairLeftX+30);
+    const pinY=pin?pin[1]:eyeY-35;
+    const ears=fit?[fit.ear.slice(0,3),fit.ear.slice(3,6)].filter(p=>p[2]).map(p=>[mirror(p[0]),p[1]+4])
+      :[[cx-46,anchors.earY+14],[cx+46,anchors.earY+14]];
+    const neckAcc=['gold_chain','silk_scarf','wool_scarf','stethoscope','apron_cloth','pearl_necklace','jade_pendant','lanyard'].includes(acc);
+    const glasses=['glasses_gold','glasses_black','glasses_round'].includes(acc);
+    const top=fit?.top??anchors.headTopY;
+    const bodyX=fit?mirror(fit.neck[4]):cx;
+    const bodyY=fit?fit.neck[6]:anchors.collarY;
+    const hatScale=Math.min(1.28,Math.max(.69,span/58));
 
     ctx.save();
+    if(neckAcc&&fit){
+      // The visible silhouette is measured on the original (unflipped) tile.
+      // Clip the overlay before the necklace/scarf transform, so long hair naturally covers it.
+      if(fit.clip.length>=2){
+        ctx.beginPath();
+        fit.clip.forEach(([y,l],i)=>i?ctx.lineTo(mirror(l),y):ctx.moveTo(mirror(l),y));
+        if(acc==='apron_cloth'||acc==='lanyard'){
+          const [y,l,r]=fit.clip.at(-1);
+          ctx.lineTo(mirror(l),CH);ctx.lineTo(mirror(r),CH);ctx.lineTo(mirror(r),y);
+        }
+        for(let i=fit.clip.length-1;i>=0;i--){const [y,,r]=fit.clip[i];ctx.lineTo(mirror(r),y);}
+        ctx.closePath();ctx.clip();
+      }
+      const [lx,ly,rx,ry,nx,ny]=fit.neck;
+      const size=Math.min(1.37,Math.max(.68,(rx-lx)/61));
+      const tilt=Math.atan2(ry-ly,rx-lx)*(look.flipX?-1:1);
+      ctx.translate(mirror(nx),ny-3);ctx.rotate(tilt);ctx.scale(size,size);
+      ctx.translate(-cx,-anchors.collarY);
+    }else if(glasses&&fit){
+      ctx.translate(cx,eyeY);ctx.rotate(eyeTilt);ctx.translate(-cx,-eyeY);
+    }
     ctx.shadowColor = 'rgba(28, 18, 14, 0.28)';
     ctx.shadowBlur = 4;
     ctx.shadowOffsetY = 1.5;
 
     if (acc === 'camellia_brooch' || acc === 'star_pin') {
-      const x = acc === 'star_pin' ? hairSideX + 6 : cx + 52;
-      const y = acc === 'star_pin' ? anchors.eyeY - 36 : anchors.collarY + 42;
+      const x = acc === 'star_pin' ? pinX : bodyX + 52;
+      const y = acc === 'star_pin' ? pinY : bodyY + 38;
       ctx.translate(x, y);
       ctx.strokeStyle = '#a9743e';
       ctx.fillStyle = acc === 'star_pin' ? '#f2db89' : '#e9a6ab';
@@ -890,7 +896,7 @@
       ctx.fillStyle = '#b17f48';
       ctx.beginPath(); ctx.arc(0,0,2,0,Math.PI * 2); ctx.fill();
     } else if (acc === 'pocket_square') {
-      const x = cx + 54, y = anchors.collarY + 48;
+      const x = bodyX + 54, y = bodyY + 44;
       ctx.fillStyle = '#e5c2a1';
       ctx.strokeStyle = '#b9866b';
       ctx.lineWidth = 1;
@@ -898,8 +904,8 @@
       ctx.moveTo(x - 13,y + 6); ctx.lineTo(x - 8,y - 7); ctx.lineTo(x - 2,y);
       ctx.lineTo(x + 5,y - 6); ctx.lineTo(x + 11,y + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (acc === 'hairpin_pearl') {
-      const px = hairSideX + 8;
-      const py = anchors.eyeY - 38;
+      const px = pinX - 6;
+      const py = pinY;
       ctx.strokeStyle = '#d8b25c';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -918,8 +924,8 @@
         ctx.fill();
       });
     } else if (acc === 'hairpin_flower') {
-      const px = hairSideX + 10;
-      const py = anchors.eyeY - 36;
+      const px = pinX;
+      const py = pinY;
       ctx.strokeStyle = '#829c7a';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -938,10 +944,7 @@
       ctx.arc(px, py, 2.6, 0, Math.PI * 2);
       ctx.fill();
     } else if (acc === 'earring_pearl') {
-      const lx = cx - 46;
-      const rx = cx + 46;
-      const ey = anchors.earY + 14;
-      [lx, rx].forEach((ex) => {
+      ears.forEach(([ex,ey]) => {
         ctx.strokeStyle = '#d9b462';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
@@ -958,8 +961,7 @@
         ctx.fill();
       });
     } else if (acc === 'glasses_gold' || acc === 'glasses_black') {
-      const ey = anchors.eyeY;
-      const span = anchors.eyeSpan || 48;
+      const ey = eyeY;
       const hs = span / 2;
       const lw = Math.round(span * 0.60);
       const lh = Math.round(span * 0.42);
@@ -1031,8 +1033,7 @@
       ctx.arc(cx, ny + 48, 8, 0, Math.PI * 2);
       ctx.fill();
     } else if (acc === 'glasses_round' && !NATIVE_GLASSES_TEMPLATES.has(look.templateId)) {
-      const ey = anchors.eyeY;
-      const span = anchors.eyeSpan || 48;
+      const ey = eyeY;
       const hs = span / 2;
       const rad = Math.round(span * 0.27);
       ctx.strokeStyle = 'rgba(130, 96, 56, 0.92)';
@@ -1052,8 +1053,8 @@
       ctx.lineTo(cx + hs + rad + Math.round(span * 0.14), ey - 3);
       ctx.stroke();
     } else if (acc === 'ribbon_bow') {
-      const px = hairSideX + 12;
-      const py = anchors.eyeY - 34;
+      const px = pinX;
+      const py = pinY;
       ctx.fillStyle = '#e48ca0';
       ctx.beginPath();
       ctx.ellipse(px - 8, py, 9, 5, -0.3, 0, Math.PI * 2);
@@ -1064,8 +1065,7 @@
       ctx.arc(px, py, 3.6, 0, Math.PI * 2);
       ctx.fill();
     } else if (acc === 'silver_earring') {
-      const ey = anchors.earY + 12;
-      [cx - 45, cx + 45].forEach((ex) => {
+      ears.forEach(([ex,ey]) => {
         ctx.strokeStyle = '#d7dde4';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
@@ -1093,27 +1093,36 @@
       ctx.arc(cx, ny + 14, 2.2, 0, Math.PI * 2);
       ctx.fill();
     } else if (acc === 'beret_hat') {
-      const hx = cx + 4;
-      const hy = Math.max(24, anchors.hairTopY + 12);
-      ctx.fillStyle = '#8b2f3c';
-      ctx.beginPath();
-      ctx.ellipse(hx, hy, 56, 20, -0.14, 0, Math.PI * 2);
+      const hx = cx + (look.flipX ? -5 : 5);
+      const hy = Math.max(26,top + 19);
+      ctx.translate(hx,hy);ctx.scale(hatScale,hatScale);
+      ctx.rotate((look.flipX ? .14 : -.14)+eyeTilt*.20);
+      const wool=ctx.createLinearGradient(0,-26,0,16);
+      wool.addColorStop(0,'#a75565');wool.addColorStop(.55,'#8b2f43');wool.addColorStop(1,'#572635');
+      ctx.fillStyle=wool;
+      ctx.beginPath();ctx.moveTo(-57,4);
+      ctx.bezierCurveTo(-69,-16,-35,-28,-7,-28);
+      ctx.bezierCurveTo(27,-29,58,-20,59,-1);
+      ctx.quadraticCurveTo(43,16,5,16);ctx.quadraticCurveTo(-39,17,-57,4);
       ctx.fill();
-      ctx.strokeStyle = '#5c1a24';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#6b202b';
-      ctx.fillRect(hx - 2, hy - 22, 4, 8);
+      ctx.fillStyle='#552431';ctx.beginPath();
+      ctx.moveTo(-43,9);ctx.quadraticCurveTo(1,18,43,8);ctx.quadraticCurveTo(3,25,-43,15);ctx.fill();
     } else if (acc === 'baseball_cap') {
-      const hy = Math.max(26, anchors.hairTopY + 18);
-      ctx.fillStyle = '#2d4b73';
-      ctx.beginPath();
-      ctx.ellipse(cx, hy, 52, 22, 0, Math.PI, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#1e3554';
-      ctx.beginPath();
-      ctx.ellipse(cx + 12, hy + 4, 46, 8, 0.08, 0, Math.PI * 2);
-      ctx.fill();
+      const hy = Math.max(27,top + 23);
+      ctx.translate(cx,hy);ctx.rotate(eyeTilt*.28);
+      ctx.scale(look.flipX?-hatScale:hatScale,hatScale);
+      const fabric=ctx.createLinearGradient(0,-36,0,20);
+      fabric.addColorStop(0,'#526e90');fabric.addColorStop(.62,'#304e74');fabric.addColorStop(1,'#1e3554');
+      ctx.fillStyle=fabric;
+      ctx.beginPath();ctx.moveTo(-53,11);
+      ctx.bezierCurveTo(-54,-28,-23,-37,2,-36);
+      ctx.bezierCurveTo(29,-36,51,-19,50,10);
+      ctx.quadraticCurveTo(5,23,-53,11);ctx.fill();
+      ctx.strokeStyle='rgba(206,219,237,.29)';ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.moveTo(1,-35);ctx.quadraticCurveTo(27,-19,26,11);ctx.stroke();
+      ctx.fillStyle='#233a5c';ctx.beginPath();ctx.moveTo(-29,13);
+      ctx.quadraticCurveTo(23,10,50,9);ctx.quadraticCurveTo(75,15,60,22);
+      ctx.quadraticCurveTo(36,29,-29,17);ctx.fill();
     } else if (acc === 'apron_cloth') {
       const ny = anchors.collarY + 20;
       ctx.fillStyle = 'rgba(222, 206, 178, 0.90)';
@@ -1145,8 +1154,8 @@
         ctx.stroke();
       }
     } else if (acc === 'hair_clip') {
-      const hx = cx + 38;
-      const hy = anchors.hairTopY + 42;
+      const hx = pinX;
+      const hy = pinY;
       ctx.save();
       ctx.translate(hx, hy);
       ctx.rotate(-0.35);
@@ -1255,10 +1264,13 @@
 
   function drawHairAdornment(ctx, look, anchors, key) {
     if(!['silk_band','jade_pin','pearl_comb'].includes(key))return;
-    const span=anchors.eyeSpan||54;
+    const fit=anchors.fit,eye=fit?.eye, pin=fit?.pin;
+    const preferred=pin?.[2]?[pin[2],pin[3]]:pin?.[0]?[pin[0],pin[1]]:null;
+    if(fit&&!preferred)return;
+    const span=eye?Math.hypot(eye[2]-eye[0],eye[3]-eye[1]):anchors.eyeSpan||54;
     const scale=Math.max(.62,Math.min(1.05,span/74));
-    const dx=anchors.faceCX+Math.round(span*.58);
-    const x=look.flipX?CW-dx:dx, y=anchors.eyeY-Math.round(span*.62);
+    const dx=preferred?.[0]??anchors.faceCX+Math.round(span*.58);
+    const x=look.flipX?CW-dx:dx, y=preferred?.[1]??anchors.eyeY-Math.round(span*.62);
     ctx.save();
     ctx.translate(x,y);
     if(look.flipX)ctx.scale(-1,1);
@@ -1304,7 +1316,11 @@
 
   function drawHairSilhouette(ctx,tpl,look,key,rear) {
     if(rear?!REAR_HAIR.has(key):key!=='side_fringe')return;
-    const {faceCX,eyeY,eyeSpan}=tpl.anchors;
+    const f=tpl.anchors.fit, e=f?.eye;
+    if(f&&!f.pin[0]&&!f.pin[2])return;
+    const faceCX=e?(e[0]+e[2])*.5:tpl.anchors.faceCX;
+    const eyeY=e?(e[1]+e[3])*.5:tpl.anchors.eyeY;
+    const eyeSpan=e?Math.hypot(e[2]-e[0],e[3]-e[1]):tpl.anchors.eyeSpan;
     const scale=Math.max(.52,Math.min(1.02,(eyeSpan||54)/84));
     const [r,g,b]=hairTint(tpl);
     const shade=(amount,alpha=1)=>`rgba(${Math.max(0,Math.min(255,r+amount))},${Math.max(0,Math.min(255,g+amount))},${Math.max(0,Math.min(255,b+amount))},${alpha})`;
@@ -1412,7 +1428,7 @@
       : baseSwatch;
     const palette = swatch
       ? {h:swatch[0], s:swatch[1], lShift:swatch[2]}
-      : ((INTL_PHOTOS[look.templateId] || summer[look.templateId]) ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0]);
+      : ((INTL_PHOTOS[look.templateId] || portraitExtra[look.templateId]) ? null : WARDROBE_PALETTES[look.wardrobeIdx || 0]);
     const keepLongHair = char.gender === 'F' && ![
       'f_auntie_market','f_senior_warm','f_elder_sixty','f_playful_beret','f_cozy_ribbon',
       'f_intl_black_sec','f_intl_jp_kaori','f_intl_kr_soyeon'
@@ -1686,8 +1702,7 @@
 
   function rawPortraitSource(key) {
     if (ATLAS[key] && !missingPhotos.has(key)) return LOADING_IMG;
-    if (LEGACY_INTL_FILES.has(key)) return `assets/portraits/${key}.jpg`;
-    return TEMPLATE_FILES[key] || TEMPLATE_FILES.f_gentle_nurse;
+    return TEMPLATE_FILES[key] || fallback[key?.[0]] || fallback.f;
   }
 
   function refreshPendingPortraits() {
@@ -1729,7 +1744,7 @@
         request.pending.clear();
         queuePhotoRender();
       };
-      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : '.webp?v=27');
+      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : '.webp?v=364');
     }
     if (request.failed) {
       missingPhotos.add(key);
@@ -1806,7 +1821,7 @@
   // 同步输出 32-bit 高清像素小人配色特征（与写实立绘衣着颜色完全对应）
   function getPixelSpriteSpec(char) {
     const look = resolveLook(char);
-    const extra=summer[look.templateId];
+    const extra=portraitExtra[look.templateId];
     const photo = INTL_PHOTOS[look.templateId] || (extra?[null,extra.age,extra.hairColor,extra.skin,extra.top,extra.hair]:null);
     const {styling, style, acc} = getWardrobeRendering(char, look);
     const styledTop = COLOR_SWATCHES[styling.color]?.[3] || {
@@ -1866,7 +1881,7 @@
     if (char && Number(char.age) < 18) return char.gender === 'F' ? ['f_teen_fresh','f_campus_bright'] : ['m_teen_campus'];
     if (char && char.isForeign) return getInternationalPool(char);
     const reqPrefix = String(gender || '').toUpperCase() === 'F' ? 'f_' : 'm_';
-    return Object.keys(TEMPLATE_FILES).filter(k => k.startsWith(reqPrefix) && !INTL_PHOTOS[k]);
+    return Object.keys(TEMPLATE_FILES).filter(k => k.startsWith(reqPrefix) && !INTL_PHOTOS[k] && !residentFaces[k]);
   }
 
   function clearCacheForCharacter(charId) {

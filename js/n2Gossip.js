@@ -114,7 +114,9 @@
     const known=N().people().filter(p=>p.id!==actor.id&&N().known(p.id));
     const town=window.N2Town,sc=scene(),host=town.host(sc),story=town.stories[sc.id],row=town.read(sc.id);
     const isHost=npc.id===host.id,day=state().day;
-    const person=ui.world.entities.find(r=>r.id===npcId)?.char||{...npc,...sc.keyNpc?.appearance};
+    const person=ui.world.entities.find(r=>r.id===npcId)?.char||(npc.id==='n2-matchmaker'?N().matchmaker():sc.id==='shop'
+      ?{...npc,portraitRole:'staff_rec',gender:'F',age:24}
+      :{...npc,...sc.keyNpc?.appearance});
     const gift=host.giftCost,sourceWallet=N().walletMode();
     const greeting=isHost?(row.helped===day?'今天帮了我大忙！歇一会儿，想听点什么？':story.line):'你好呀，喝杯茶吧。红娘在里头，街上的新鲜事也可以问我。';
     ui.openModal(`<section id="n2GossipVisit"${isHost?' class="m355-host-dialogue"':''}>

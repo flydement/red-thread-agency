@@ -1,370 +1,104 @@
 'use strict';
-// UTF-8: portrait cell [atlas name, column, row]; every cell is 360×480.
+// Legacy IDs never change. Each cell is a redrawn 360×480 image.
 window.PORTRAIT_ATLAS = Object.freeze({
-  "f_midlife_tea": ["midlife-teahouse", 0, 0],
-  "f_intl_white_chris": [
-    "west",
-    0,
-    0
-  ],
-  "f_intl_white_sec": [
-    "west",
-    1,
-    0
-  ],
-  "f_intl_wf_blonde_chic": [
-    "west",
-    2,
-    0
-  ],
-  "f_intl_wf_brunette_office": [
-    "west",
-    0,
-    1
-  ],
-  "f_intl_wf_redhead_artsy": [
-    "west",
-    1,
-    1
-  ],
-  "f_intl_wf_silver_bob": [
-    "west",
-    2,
-    1
-  ],
-  "f_intl_wf_chestnut": [
-    "west",
-    0,
-    2
-  ],
-  "m_intl_white_chris": [
-    "west",
-    1,
-    2
-  ],
-  "m_intl_white_muslim": [
-    "west",
-    2,
-    2
-  ],
-  "m_intl_wm_blonde_sporty": [
-    "west",
-    0,
-    3
-  ],
-  "m_intl_wm_brunette_suit": [
-    "west",
-    1,
-    3
-  ],
-  "m_intl_wm_senior_warm": [
-    "west",
-    2,
-    3
-  ],
-  "f_intl_black_muslim": [
-    "africa",
-    0,
-    0
-  ],
-  "f_intl_black_sec": [
-    "africa",
-    1,
-    0
-  ],
-  "f_intl_black_twists": [
-    "africa",
-    2,
-    0
-  ],
-  "f_intl_black_ochre": [
-    "africa",
-    0,
-    1
-  ],
-  "m_intl_black_chris": [
-    "africa",
-    1,
-    1
-  ],
-  "m_intl_black_muslim": [
-    "africa",
-    2,
-    1
-  ],
-  "f_intl_jp_haruka": [
-    "asia",
-    0,
-    0
-  ],
-  "f_intl_jp_misaki": [
-    "asia",
-    1,
-    0
-  ],
-  "f_intl_jp_kaori": [
-    "asia",
-    2,
-    0
-  ],
-  "f_intl_kr_jimin": [
-    "asia",
-    0,
-    1
-  ],
-  "f_intl_kr_soyeon": [
-    "asia",
-    1,
-    1
-  ],
-  "f_intl_kr_eunhee": [
-    "asia",
-    2,
-    1
-  ],
-  "f_intl_sea_nora": [
-    "asia",
-    0,
-    2
-  ],
-  "f_intl_sea_thuha": [
-    "asia",
-    1,
-    2
-  ],
-  "f_intl_sea_nida": [
-    "asia",
-    2,
-    2
-  ],
-  "m_intl_jp_kenta": [
-    "asia",
-    0,
-    3
-  ],
-  "m_intl_kr_minjun": [
-    "asia",
-    1,
-    3
-  ],
-  "m_intl_sea_arun": [
-    "asia",
-    2,
-    3
-  ],
-  "m_artist_glasses": [
-    "local-a",
-    0,
-    0
-  ],
-  "m_bookish_civil": [
-    "local-a",
-    1,
-    0
-  ],
-  "m_charm_sales": [
-    "local-a",
-    2,
-    0
-  ],
-  "m_chubby_merchant": [
-    "local-a",
-    0,
-    1
-  ],
-  "m_doctor_clean": [
-    "local-a",
-    1,
-    1
-  ],
-  "m_elder_sixty": [
-    "local-a",
-    2,
-    1
-  ],
-  "m_handsome_casual": [
-    "local-a",
-    0,
-    2
-  ],
-  "m_handsome_charm": [
-    "local-a",
-    1,
-    2
-  ],
-  "m_honest_tech": [
-    "local-a",
-    2,
-    2
-  ],
-  "m_mature_forty": [
-    "local-a",
-    0,
-    3
-  ],
-  "m_retro_artisan": [
-    "local-a",
-    1,
-    3
-  ],
-  "m_rugged_worker": [
-    "local-a",
-    2,
-    3
-  ],
-  "m_senior_scholar": [
-    "local-b",
-    0,
-    0
-  ],
-  "m_sport_coach": [
-    "local-b",
-    1,
-    0
-  ],
-  "m_sporty_handsome": [
-    "local-b",
-    2,
-    0
-  ],
-  "m_steady_thirty": [
-    "local-b",
-    0,
-    1
-  ],
-  "m_sunny_founder": [
-    "local-b",
-    1,
-    1
-  ],
-  "m_teen_campus": [
-    "local-b",
-    2,
-    1
-  ],
-  "m_tough_boss": [
-    "local-b",
-    0,
-    2
-  ],
-  "f_cozy_ribbon": [
-    "local-b",
-    1,
-    2
-  ],
-  "f_playful_beret": [
-    "local-b",
-    2,
-    2
-  ],
-  "f_elegant_jade": [
-    "local-b",
-    0,
-    3
-  ],
-  "f_glam_velvet": [
-    "local-b",
-    1,
-    3
-  ],
-  "f_retro_camellia": [
-    "local-b",
-    2,
-    3
-  ],
-  "f_artist_gentle": [
-    "original-women-1",
-    0,
-    0
-  ],
-  "f_auntie_market": [
-    "original-women-1",
-    1,
-    0
-  ],
-  "f_campus_bright": [
-    "original-women-1",
-    2,
-    0
-  ],
-  "f_career_thirty": [
-    "original-women-1",
-    0,
-    1
-  ],
-  "f_cool_teacher": [
-    "original-women-1",
-    1,
-    1
-  ],
-  "f_elder_sixty": [
-    "original-women-1",
-    2,
-    1
-  ],
-  "f_gentle_nurse": [
-    "original-women-1",
-    0,
-    2
-  ],
-  "f_mature_forty": [
-    "original-women-1",
-    1,
-    2
-  ],
-  "f_night_allure": [
-    "original-women-1",
-    2,
-    2
-  ],
-  "f_night_glam": [
-    "original-women-1",
-    0,
-    3
-  ],
-  "f_plain_honest": [
-    "original-women-1",
-    1,
-    3
-  ],
-  "f_refined_snob": [
-    "original-women-1",
-    2,
-    3
-  ],
-  "f_retro_qipao": [
-    "original-women-2",
-    0,
-    0
-  ],
-  "f_senior_warm": [
-    "original-women-2",
-    1,
-    0
-  ],
-  "f_sport_youth": [
-    "original-women-2",
-    2,
-    0
-  ],
-  "f_summer_breeze": [
-    "original-women-2",
-    0,
-    1
-  ],
-  "f_summer_chic": [
-    "original-women-2",
-    1,
-    1
-  ],
-  "f_sweet_baker": [
-    "original-women-2",
-    2,
-    1
-  ],
-  "f_teen_fresh": [
-    "original-women-2",
-    0,
-    2
-  ]
+  "f_intl_white_chris": ["redraw64-west", 0, 0],
+  "f_intl_white_sec": ["redraw64-west", 1, 0],
+  "f_intl_wf_blonde_chic": ["redraw64-west", 2, 0],
+  "f_intl_wf_brunette_office": ["redraw64-west", 3, 0],
+  "f_intl_wf_redhead_artsy": ["redraw64-west", 0, 1],
+  "f_intl_wf_silver_bob": ["redraw64-west", 1, 1],
+  "f_intl_wf_chestnut": ["redraw64-west", 2, 1],
+  "m_intl_white_chris": ["redraw64-west", 3, 1],
+  "m_intl_white_muslim": ["redraw64-west", 0, 2],
+  "m_intl_wm_blonde_sporty": ["redraw64-west", 1, 2],
+  "m_intl_wm_brunette_suit": ["redraw64-west", 2, 2],
+  "m_intl_wm_senior_warm": ["redraw64-west", 3, 2],
+  "f_intl_jp_haruka": ["redraw64-asia", 0, 0],
+  "f_intl_jp_misaki": ["redraw64-asia", 1, 0],
+  "f_intl_jp_kaori": ["redraw64-asia", 2, 0],
+  "f_intl_kr_jimin": ["redraw64-asia", 3, 0],
+  "f_intl_kr_soyeon": ["redraw64-asia", 0, 1],
+  "f_intl_kr_eunhee": ["redraw64-asia", 1, 1],
+  "f_intl_sea_nora": ["redraw64-asia", 2, 1],
+  "f_intl_sea_thuha": ["redraw64-asia", 3, 1],
+  "f_intl_sea_nida": ["redraw64-asia", 0, 2],
+  "m_intl_jp_kenta": ["redraw64-asia", 1, 2],
+  "m_intl_kr_minjun": ["redraw64-asia", 2, 2],
+  "m_intl_sea_arun": ["redraw64-asia", 3, 2],
+  "m_artist_glasses": ["redraw64-local-a", 0, 0],
+  "m_bookish_civil": ["redraw64-local-a", 1, 0],
+  "m_charm_sales": ["redraw64-local-a", 2, 0],
+  "m_chubby_merchant": ["redraw64-local-a", 3, 0],
+  "m_doctor_clean": ["redraw64-local-a", 0, 1],
+  "m_elder_sixty": ["redraw64-local-a", 1, 1],
+  "m_handsome_casual": ["redraw64-local-a", 2, 1],
+  "m_handsome_charm": ["redraw64-local-a", 3, 1],
+  "m_honest_tech": ["redraw64-local-a", 0, 2],
+  "m_mature_forty": ["redraw64-local-a", 1, 2],
+  "m_retro_artisan": ["redraw64-local-a", 2, 2],
+  "m_rugged_worker": ["redraw64-local-a", 3, 2],
+  "m_senior_scholar": ["redraw64-local-b", 0, 0],
+  "m_sport_coach": ["redraw64-local-b", 1, 0],
+  "m_sporty_handsome": ["redraw64-local-b", 2, 0],
+  "m_steady_thirty": ["redraw64-local-b", 3, 0],
+  "m_sunny_founder": ["redraw64-local-b", 0, 1],
+  "m_teen_campus": ["redraw64-local-b", 1, 1],
+  "m_tough_boss": ["redraw64-local-b", 2, 1],
+  "f_cozy_ribbon": ["redraw64-local-b", 3, 1],
+  "f_playful_beret": ["redraw64-local-b", 0, 2],
+  "f_elegant_jade": ["redraw64-local-b", 1, 2],
+  "f_glam_velvet": ["redraw64-local-b", 2, 2],
+  "f_retro_camellia": ["redraw64-local-b", 3, 2],
+  "f_artist_gentle": ["redraw64-original-women-1", 0, 0],
+  "f_auntie_market": ["redraw64-original-women-1", 1, 0],
+  "f_campus_bright": ["redraw64-original-women-1", 2, 0],
+  "f_career_thirty": ["redraw64-original-women-1", 3, 0],
+  "f_cool_teacher": ["redraw64-original-women-1", 0, 1],
+  "f_elder_sixty": ["redraw64-original-women-1", 1, 1],
+  "f_gentle_nurse": ["redraw64-original-women-1", 2, 1],
+  "f_mature_forty": ["redraw64-original-women-1", 3, 1],
+  "f_night_allure": ["redraw64-original-women-1", 0, 2],
+  "f_night_glam": ["redraw64-original-women-1", 1, 2],
+  "f_plain_honest": ["redraw64-original-women-1", 2, 2],
+  "f_refined_snob": ["redraw64-original-women-1", 3, 2],
+  "f_retro_qipao": ["redraw64-original-women-2", 0, 0],
+  "f_senior_warm": ["redraw64-original-women-2", 1, 0],
+  "f_sport_youth": ["redraw64-original-women-2", 2, 0],
+  "f_summer_breeze": ["redraw64-original-women-2", 0, 1],
+  "f_summer_chic": ["redraw64-original-women-2", 1, 1],
+  "f_sweet_baker": ["redraw64-original-women-2", 2, 1],
+  "f_teen_fresh": ["redraw64-original-women-2", 0, 2],
+  "f_intl_black_muslim": ["redraw64-misc", 0, 0],
+  "f_intl_black_sec": ["redraw64-misc", 1, 0],
+  "f_intl_black_twists": ["redraw64-misc", 2, 0],
+  "f_intl_black_ochre": ["redraw64-misc", 0, 1],
+  "m_intl_black_chris": ["redraw64-misc", 1, 1],
+  "m_intl_black_muslim": ["redraw64-misc", 2, 1],
+  "f_midlife_tea": ["redraw64-misc", 0, 2],
+});
+// Reserved identities; never included in the editable character template picker.
+window.PORTRAIT_NPC = Object.freeze({
+  "npc_chen": {"template": "f_m364_npc_chen", "name": "卖鱼陈大姐", "age": 46, "top": "#375c64", "hairColor": "#2c2422", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-a", 0, 0]},
+  "npc_wang": {"template": "f_m364_npc_wang", "name": "领队王阿姨", "age": 55, "top": "#a45052", "hairColor": "#3a2d2b", "skin": "#d0a382", "hair": "bun", "glasses": false, "tile": ["redraw64-hosts-a", 1, 0]},
+  "npc_xiaomei": {"template": "f_m364_npc_xiaomei", "name": "店长小美", "age": 26, "top": "#a28c75", "hairColor": "#5c3828", "skin": "#d0a382", "hair": "bun", "glasses": false, "tile": ["redraw64-hosts-a", 2, 0]},
+  "npc_zhou": {"template": "m_m364_npc_zhou", "name": "退休周老师", "age": 63, "top": "#545059", "hairColor": "#8d8b88", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-a", 3, 0]},
+  "npc_guard": {"template": "m_m364_npc_guard", "name": "车间林班长", "age": 42, "top": "#526f81", "hairColor": "#232020", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-a", 0, 1]},
+  "npc_zhao": {"template": "m_m364_npc_zhao", "name": "小卖部老赵", "age": 51, "top": "#bb9f74", "hairColor": "#332c28", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-a", 1, 1]},
+  "npc_qian": {"template": "m_m364_npc_qian", "name": "茶室钱老板", "age": 57, "top": "#555d45", "hairColor": "#5b5653", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-a", 2, 1]},
+  "npc_wen": {"template": "m_m364_npc_wen", "name": "茶馆温掌柜", "age": 44, "top": "#363f53", "hairColor": "#2c2523", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-a", 3, 1]},
+  "npc_ma": {"template": "m_m364_npc_ma", "name": "烧烤老马", "age": 48, "top": "#805936", "hairColor": "#221f1e", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-a", 0, 2]},
+  "npc_qiao": {"template": "m_m364_npc_qiao", "name": "调酒师小乔", "age": 30, "top": "#51434f", "hairColor": "#242024", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-a", 1, 2]},
+  "npc_hua": {"template": "f_m364_npc_hua", "name": "前台花姐", "age": 43, "top": "#745264", "hairColor": "#3a2229", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-a", 2, 2]},
+  "npc_zhao_zaoshi": {"template": "m_m364_npc_zhao_zaoshi", "name": "油条赵叔", "age": 52, "top": "#526472", "hairColor": "#2c2624", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-a", 3, 2]},
+  "npc_xu_curator": {"template": "f_m364_npc_xu_curator", "name": "策展人许晴", "age": 31, "top": "#a18c75", "hairColor": "#2e2422", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 0, 0]},
+  "npc_lu_runner": {"template": "m_m364_npc_lu_runner", "name": "跑团团长陆哥", "age": 34, "top": "#4e624f", "hairColor": "#201d1c", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-b", 1, 0]},
+  "npc_shen_antique": {"template": "m_m364_npc_shen_antique", "name": "旧书铺沈老", "age": 58, "top": "#765b4c", "hairColor": "#5a5652", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 2, 0]},
+  "npc_he_barista": {"template": "m_m364_npc_he_barista", "name": "咖啡师何安", "age": 29, "top": "#746960", "hairColor": "#25211f", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 3, 0]},
+  "npc_lin_bistro": {"template": "m_m364_npc_lin_bistro", "name": "清吧老板林舟", "age": 36, "top": "#7a7d68", "hairColor": "#262120", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 0, 1]},
+  "npc_zhao_police": {"template": "m_m364_npc_zhao_police", "name": "退休老赵政委", "age": 61, "top": "#434e62", "hairColor": "#6d6b69", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 1, 1]},
+  "npc_biao_dock": {"template": "m_m364_npc_biao_dock", "name": "台球厅彪哥", "age": 44, "top": "#56685b", "hairColor": "#252222", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-b", 2, 1]},
+  "npc_maya_cafe": {"template": "f_m364_npc_maya_cafe", "name": "玛雅老板娘", "age": 34, "top": "#cba092", "hairColor": "#3a2a24", "skin": "#ab805d", "hair": "bun", "glasses": true, "tile": ["redraw64-hosts-b", 3, 1]},
+  "npc_qi_director": {"template": "f_m364_npc_qi_director", "name": "制片齐姐", "age": 38, "top": "#626973", "hairColor": "#2c2220", "skin": "#d0a382", "hair": "bun", "glasses": true, "tile": ["redraw64-hosts-b", 0, 2]},
+  "n2-matchmaker": {"template": "f_m364_n2_matchmaker", "name": "红娘", "age": 29, "top": "#922e3f", "hairColor": "#2c2220", "skin": "#d0a382", "hair": "bun", "glasses": false, "tile": ["redraw64-hosts-b", 1, 2]},
+  "staff_rec": {"template": "f_m364_staff_rec", "name": "前台小妹", "age": 24, "top": "#a52230", "hairColor": "#2e1f1a", "skin": "#d0a382", "hair": "bun", "glasses": false, "tile": ["redraw64-reception", 0, 0]},
 });
