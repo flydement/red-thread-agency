@@ -410,11 +410,15 @@
       return result(false,'请先在友邻台账建立有效的成年关系。');
     return window.SecretFamily.beginNeighbor(eng,entry,livePeople(eng,entry),personId,opts);
   }
+  // The personal ledger follows the selected role, not the pair picked in the form.
+  const ledgerActorId=eng=>eng.state.n2?.actorId||'';
+  const canViewThread=(eng,entry)=>usableEntry(entry)&&(!ledgerActorId(eng)||entry.participantIds.includes(ledgerActorId(eng)));
+  const canViewLedgerThread=(eng,id)=>enabled(eng)&&canViewThread(eng,find(eng,id));
   function snapshot(eng){
     if(!enabled(eng))return {enabled:false,threshold,people:[],threads:[]};
     const index=eligible(eng);
-    return {enabled:true,threshold,people:[...index.values()].map(x=>publicPerson(x.person,x.marriage,x.spouse)),
-      threads:rows(eng).filter(usableEntry).map(entry=>({
+    return {enabled:true,threshold,ledgerActorId:ledgerActorId(eng),people:[...index.values()].map(x=>publicPerson(x.person,x.marriage,x.spouse)),
+      threads:rows(eng).filter(entry=>canViewThread(eng,entry)).map(entry=>({
         id:entry.id,status:entry.status,affection:entry.affection,note:entry.note,history:history(entry).map(row=>({...row})),kept:entry.keepSecret===true,
         nextReviewDay:entry.status==='ended'?null:entry.nextReviewDay||null,
         endedBy:entry.endedBy||null,endedDay:entry.endedDay||null,wasExposed:entry.wasExposed===true,
@@ -428,6 +432,6 @@
         }))
       }))};
   }
-  const count=eng=>enabled(eng)?rows(eng).filter(usableEntry).length:null;
-  window.NeighborAffairs={count,snapshot,recommend,radioCases,radioExpose,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,voluntaryExposureOptions,voluntaryExpose,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
+  const count=eng=>enabled(eng)?rows(eng).filter(entry=>canViewThread(eng,entry)).length:null;
+  window.NeighborAffairs={count,snapshot,canViewLedgerThread,recommend,radioCases,radioExpose,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,voluntaryExposureOptions,voluntaryExpose,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
 })();
