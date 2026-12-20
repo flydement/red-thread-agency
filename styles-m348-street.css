@@ -24,3 +24,25 @@
 #m351StreetStory fieldset{max-height:none;overflow:visible}
 #m351StreetStory legend{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .m351-story-choice{display:block;width:100%;margin:.35rem 0;text-align:left;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+
+.m353-host-entry{width:100%;min-height:52px;text-align:left;white-space:normal;margin:.35rem 0 .55rem}
+.m353-host-entry small,.m353-grid small{display:block;margin-top:.18rem;line-height:1.35}
+.m353-craft,.m353-craft fieldset{min-width:0}
+.m353-lead{padding:.65rem;border-inline-start:4px solid var(--craft-ink);background:#f2ead9}
+.m353-teahouse{--craft-ink:#7e4937}.m353-nightmarket{--craft-ink:#994f22}.m353-dock_billiards{--craft-ink:#246758}.m353-film_studio{--craft-ink:#4a5e8a}
+.m353-craft input[type=range]{width:100%;display:block;min-height:32px;margin:0;box-sizing:border-box;max-width:100%;accent-color:var(--craft-ink)}
+.m353-craft output{font-weight:bold}
+.m353-craft fieldset{border:1px solid #cfbca8;border-radius:.55rem;margin:.6rem 0;padding:.55rem}
+.m353-craft label{display:block}
+.m353-storyorder{padding-inline-start:2rem;line-height:1.4}
+.m353-storyorder li{padding:.3rem;border-bottom:1px dashed #cabcaa}
+.m353-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin:.55rem 0}
+.m353-grid button{min-width:0;min-height:48px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.m353-grid [aria-pressed=true]{background:#215e51;color:white}
+.m353-customers{list-style:none;padding:0;margin:.6rem 0}
+.m353-customers li{padding:.38rem .5rem;background:#f3ead7;border-radius:.32rem;margin:.2rem 0}
+.m353-timeline{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:1.25rem;column-gap:1px;row-gap:3px;margin:.55rem 0;font-size:.7rem;text-align:center;color:#3a4967;background:#eeebef;padding:.35rem;border-radius:.4rem}
+.m353-timeline i{border-radius:.25rem;background:#526995;border:1px solid #354974}
+.m353-timeline i:nth-of-type(2){background:#997749;border-color:#795f3a}.m353-timeline i:nth-of-type(3){background:#8b5476;border-color:#653a54}
+.m353-billiard{display:block;width:100%;max-width:36rem;margin:.45rem auto}
+.m353-craft [data-craft-result]{padding:.55rem .7rem;margin:.75rem 0;border-inline-start:4px solid var(--craft-ink);background:#efe9de;line-height:1.55}
