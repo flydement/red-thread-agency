@@ -193,22 +193,24 @@
     api().save();
     return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
   }
-  function clothing(ui,notice,focus,{clothingPart='all',kind='all',onBodyBack=null}={}){
+  function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',onBodyBack=null}={}){
     const model=api(),actor=model?.actor(),store=window.M3Clothing, inv=window.N2Items;
     if(!actor){open(ui);return;}
     const allowed=store.catalog.filter(row=>store.canView(row,actor));
     const kinds=[['all','全部风格'],...Object.entries(store.kinds).filter(([id])=>allowed.some(row=>row.kind===id))];
     if(!kinds.some(([id])=>id===kind))kind='all';
     if(!store.categories.some(([id])=>id===clothingPart))clothingPart='all';
-    const state={clothingPart,kind,onBodyBack};
+    const types=[['all','全部类型'],['equipment','装备'],['consumable','消耗品']];
+    if(!types.some(([id])=>id===itemType))itemType='all';
+    const state={clothingPart,kind,itemType,onBodyBack};
     const price=row=>store.quote(row,actor.id);
-    const visible=allowed.filter(row=>(clothingPart==='all'||row.part===clothingPart)&&(kind==='all'||row.kind===kind));
+    const visible=allowed.filter(row=>(clothingPart==='all'||row.part===clothingPart)&&(kind==='all'||row.kind===kind)&&(itemType==='all'||row.type===itemType));
     const select=(id,label,options,value)=>'<label for="'+id+'">'+label+'<select id="'+id+'">'+options.map(([key,title])=>
       '<option value="'+key+'" '+(key===value?'selected':'')+'>'+title+'</option>').join('')+'</select></label>';
     const cards=(part)=>visible.filter(row=>row.part===part).sort((a,b)=>price(a)-price(b)).map(row=>{
       const stock=inv.getCount(row.id,actor.id), cost=price(row), unavailable=!canPay(actor,cost);
       const stats=window.M3Body.describeStats(row.statEffects);
-      return '<article class="m314-product"><img src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name+'商品立绘')+'">'+
+      return '<article class="m314-product'+(row.photo?' m322-packshot':'')+'"><img decoding="async" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name+'商品立绘')+'">'+
         '<div><strong>'+safe(ui,row.name)+'</strong><p class="m321-kind">'+store.kinds[row.kind]+' · '+(row.type==='equipment'?'装备':'消耗品')+'</p>'+
         '<p class="item-desc">身体值 +'+row.points+(stats?' · '+stats:'')+(stock?' · 背包 '+stock:'')+'</p>'+
         '<p class="item-desc">'+safe(ui,row.desc)+'</p></div>'+
@@ -217,20 +219,22 @@
     }).join('');
     openPanel(ui,'服装店',actor,'<p class="item-desc">同部位按价格从低到高。买下后到「我的外观」装备或使用；旧装备替换后不退回。</p>'+
       '<div class="m321-shop-filters">'+select('m321ShopPart','按部位',[['all','所有部位'],...store.categories],clothingPart)+
-      select('m321ShopKind','按风格',kinds,kind)+'</div>'+
+      select('m321ShopKind','按风格',kinds,kind)+select('m322ShopType','按类型',types,itemType)+'</div>'+
       actions(button('clothing-body',onBodyBack?'返回我的外观':'去我的外观')+button('clothing-bag','看我的物品'))+
       '<p class="item-desc" aria-live="polite">'+(visible.length?'共 '+visible.length+' 件商品':'没有符合这两个筛选条件的商品。')+'</p>'+
       store.categories.filter(([id])=>visible.some(row=>row.part===id)).map(([id,label])=>'<section class="m314-category"><h3>'+label+'</h3>'+
         '<div class="m314-products">'+cards(id)+'</div></section>').join(''),root=>{
         root.querySelector('#m321ShopPart').onchange=ev=>clothing(ui,null,'#m321ShopPart',{...state,clothingPart:ev.target.value});
         root.querySelector('#m321ShopKind').onchange=ev=>clothing(ui,null,'#m321ShopKind',{...state,kind:ev.target.value});
+        root.querySelector('#m322ShopType').onchange=ev=>clothing(ui,null,'#m322ShopType',{...state,itemType:ev.target.value});
         listen(root,'clothing-body',()=>onBodyBack?onBodyBack():window.M3Body.open(ui,{selected:clothingPart,onBack:()=>clothing(ui,null,null,state),
-          onShop:part=>clothing(ui,null,'#m321ShopPart',{...state,clothingPart:part,kind:'all'}),backLabel:'返回服装店'}));
+          onShop:part=>clothing(ui,null,'#m321ShopPart',{...state,clothingPart:part,kind:'all',itemType:'all'}),backLabel:'返回服装店'}));
         listen(root,'clothing-bag',()=>inv.openListModal(ui));
         for(const row of visible)listen(root,'buy-'+row.id,()=>{
           if(!sameActor(actor)){open(ui);return;}
           const source=model.walletMode(actor.id),cost=price(row);
-          openPanel(ui,'确认购买 · '+row.name,actor,checkout(ui,actor,cost)+
+          openPanel(ui,'确认购买 · '+row.name,actor,(row.photo?'<div class="m322-shop-preview"><img src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'"><div><strong>'+safe(ui,row.name)+'</strong><p>'+safe(ui,row.desc)+'</p><p>身体值 +'+row.points+
+              (window.M3Body.describeStats(row.statEffects)?' · '+window.M3Body.describeStats(row.statEffects):'')+'</p></div></div>':'')+checkout(ui,actor,cost)+
             '<p class="item-desc">购买后放入背包，不会自动装备或加分。</p>'+
             actions(button('clothing-cancel','返回服装店')+button('clothing-confirm','确认购买',true)),dialog=>{
               const submit=dialog.querySelector(btnSelector('clothing-confirm'));

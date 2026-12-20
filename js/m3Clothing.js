@@ -1,6 +1,6 @@
 'use strict';
 (function(){
-  // Each illustration and worn layer uses the same cut and palette.
+  // Photo packshots are separate from the small illustrated on-body overlays.
   const svg=(box,art)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'">'+art+'</svg>');
   const categories=Object.freeze([['head','头戴'],['neck','颈饰'],['upper','身穿'],['hands','手饰'],['chest','贴身上装'],['belly','腹部'],['waist','腰饰'],['pelvis','贴身下装'],['legs','腿部'],['feet','脚穿']].map(Object.freeze));
@@ -83,25 +83,59 @@
     ['m321_'+part+'_style',elegant,part,premium,b,artBox[part],themed(part,styleColor,'#423247'),'精品穿搭；替换时移除原来的装备加成。',{charm:charm+2,appeal,flirt},'style'],
     ['m321_'+part+'_care',care,part,supply,c,'0 0 96 96',boxed(baseColor,'#564538','care'),'一次性护理；使用后提升基础身体值，不占装备槽。',{},'daily','consumable']
   ]);
-  const adult=[
-    ['neck','缎面情趣颈饰',480,15,5,7,'#643a55'],
-    ['hands','丝带情趣腕饰',680,20,7,10,'#b27184'],
-    ['chest','珍珠情趣胸饰',1280,35,13,16,'#81536f'],
-    ['pelvis','旅行款情趣玩具',1880,44,15,20,'#754d8a'],
-    ['pelvis','静音款情趣玩具',4200,70,20,30,'#5e5279']
-  ].map(([part,name,price,points,appeal,flirt,main],i)=>[
-    'm321_adult_'+i,name,part,price,points,'0 0 96 96',boxed(main,'#514054','adult'),
-    '仅限成年主角本人使用。以收纳盒图标表示；加成不改变角色意愿或怀孕规则。',{appeal,flirt},'adult'
+  const photos='assets/m3-catalog/';
+  const premiumCare=[
+    ['hair-serum','青柚发丝精华','head',280,16],
+    ['neck-mask','双片保湿颈膜','neck',420,23],
+    ['body-scrub','海盐身体磨砂膏','upper',640,31],
+    ['hand-cream','乳木果手霜','hands',65,4],
+    ['body-balm','玫瑰润肤膏','chest',390,20],
+    ['warm-compress','桂皮暖腹贴','belly',75,5],
+    ['leg-lotion','积雪草舒缓乳','legs',510,25],
+    ['foot-salts','薰衣草矿盐泡脚粉','feet',260,14],
+    ['care-lotion','琥珀滋养身体乳','waist',980,46]
+  ].map(([photo,name,part,price,points])=>[
+    'm322_'+photo,name,part,price,points,null,'','一次性护理：使用后增加基础身体值，不占装备槽。',{},'daily','consumable',photo
   ]);
-  const catalog=Object.freeze([...definitions,...additions,...adult].map(([id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment'])=>Object.freeze({
-    id,name,part,price,points,desc,image:svg(box,art),wearArt:type==='equipment'&&kind!=='adult'?svg('0 0 300 390',art):'',type,kind,adultOnly:kind==='adult',
+  const maskArt='<g fill="#b67785" stroke="#724554" stroke-width="1.5"><path d="M128 49q22-5 44 0l-2 10q-9 4-15 0-5-4-10 0-6 4-15 0z"/><path d="M133 51q6-2 12-1m10 0q6-1 12 1" stroke="#efbec5" fill="none"/></g>';
+  const pearlArt='<g fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M136 89q14 25 28 0" stroke="#a58a52"/><path d="M131 102q19 22 38 0m-40 6q21 24 42 0" stroke="#fff0cb" stroke-dasharray="0 4"/></g>';
+  const chainArt='<g fill="none" stroke="#ae8a43" stroke-width="2.5" stroke-linecap="round"><path d="M125 163q25 11 50 0" stroke-dasharray="1 4"/><path d="M153 171q-4 8 4 9-3-4-1-8"/></g>';
+  const adultEquipment=[
+    ['m321_adult_0','choker','缎面情趣颈饰','neck',480,15,5,7,themed('neck','#743d53','#ad8252'),'缎面颈饰配黄铜心形吊坠。'],
+    ['m321_adult_1','wrist-ribbons','丝带情趣腕饰','hands',680,20,7,10,themed('hands','#833844','#aa7d53'),'有金属扣的酒红色丝带腕饰。'],
+    ['m321_adult_2','pearl-jewelry','珍珠情趣胸饰','chest',1280,35,13,16,pearlArt,'多层珠链，可搭配外衣。'],
+    ['m321_adult_3','travel-massager','旅行款情趣玩具','pelvis',1880,44,15,20,'','小巧的旅行款，装备后以商品缩略图标记。'],
+    ['m321_adult_4','quiet-massager','静音款情趣玩具','pelvis',4200,70,20,30,'','静音进阶款，与旅行款占同一槽。'],
+    ['m322_eye-mask','eye-mask','玫瑰缎面眼罩','head',250,12,3,4,maskArt,'轻薄玫瑰色缎面配柔软束带。'],
+    ['m322_moon-chain','moon-chain','月弧情趣腰链','waist',1750,42,12,14,chainArt,'黄铜细链，配弯月吊饰。'],
+    ['m322_support-cushion','support-cushion','绒面情趣靠垫','belly',2450,52,6,12,'','用配件图标标在腹部；不更改身形。']
+  ].map(([id,photo,name,part,price,points,appeal,flirt,art,desc])=>[
+    id,name,part,price,points,null,art,desc,{appeal,flirt},'adult','equipment',photo
+  ]);
+  const adultConsumables=[
+    ['personal-gel','水基润滑凝露','pelvis',180,11],
+    ['massage-oil','琥珀按摩油','upper',360,18],
+    ['care-pouch','随身清洁湿巾','hands',100,6],
+    ['rose-candle','晚香氛围蜡烛','belly',290,15],
+    ['massage-balm','紫雾按摩膏','legs',760,35]
+  ].map(([photo,name,part,price,points])=>[
+    'm322_'+photo,name,part,price,points,null,'','一次性情趣护理用品，使用后增加基础身体值。',{},'adult','consumable',photo
+  ]);
+  const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables].map((
+    [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',photo='']
+  )=>Object.freeze({
+    id,name,part,price,points,desc,image:photo?photos+photo+'.webp?v=1':svg(box,art),photo:Boolean(photo),
+    wearArt:type==='equipment'&&art?svg('0 0 300 390',art):'',type,kind,adultOnly:kind==='adult',
     bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze(statEffects),buyLocation:'服装店',targetLabel:'我的外观'
   })));
+  const byId=new Map(catalog.map(row=>[row.id,row]));
+  const legacyAdultArt=new Map(adultEquipment.filter(([id])=>id.startsWith('m321_')).map(([id,name])=>[name,byId.get(id)]));
+  const productArt=(id,name)=>byId.get(id)||legacyAdultArt.get(name);
   const N=()=>window.N2,I=()=>window.N2Items;
   const canView=(row,a)=>!row.adultOnly||Boolean(a?.age>=18&&window.HouseholdRelations?.adults(window.GameEngine));
   const quote=(row,id)=>row.adultOnly?(N().adultFee(id,row.price)):row.price;
   function buy(actorId,key,source){
-    const n=N(),a=n.actor(),row=catalog.find(x=>x.id===key);
+    const n=N(),a=n.actor(),row=byId.get(key);
     if(!row||!a||a.id!==actorId||!n.playable(a)||n.isNearDeath(actorId)||source!==n.walletMode(actorId))
       return {ok:false,msg:'主角或钱包已切换，或当前无法购买，请返回重试。'};
     if(!canView(row,a))return {ok:false,msg:'仅限开启成人剧情的成年主角购买。'};
@@ -111,5 +145,5 @@
     return {ok:true,msg:'已购买「'+row.name+'」，已放入背包。请到「我的外观」使用。'};
   }
   I().registerAll(catalog);
-  window.M3Clothing=Object.freeze({categories,kinds,catalog,buy,canView,quote});
+  window.M3Clothing=Object.freeze({categories,kinds,catalog,buy,canView,quote,productArt});
 })();

@@ -24,7 +24,10 @@
     }));
   };
   const activeSlots=(equipped,id,e=E())=>Object.fromEntries(Object.entries(equipped).filter(([,it])=>!it.adultOnly||adultAvailable(id,e)));
-  const slots=(id,e=E())=>activeSlots(storedSlots(id,e),id,e);
+  const slots=(id,e=E())=>Object.fromEntries(Object.entries(activeSlots(storedSlots(id,e),id,e)).map(([part,it])=>{
+    const row=window.M3Clothing?.productArt(it.id,it.name);
+    return [part,row?.photo?{...it,image:row.image,wearArt:row.wearArt,desc:row.desc}:it];
+  }));
   const effective=(base,equipped)=>Math.min(MAX,base+Object.values(equipped).reduce((total,it)=>total+it.points,0));
   const score=(id,e=E())=>effective(foundation(id,e),slots(id,e));
   const statNames=Object.freeze({charm:'魅力',appeal:'性感',flirt:'风骚'});
@@ -79,7 +82,7 @@
     }
     const rows=history(id),stock=I().removeItem(itemId,1,id,{save:false});
     if(!stock.ok)return fail(stock.msg||'持有数量不足。');
-    const record={part:partId,item:it.name,icon:it.icon,image:it.image,desc:it.desc,type:it.type,adultOnly:it.adultOnly,day:E().state.day,gain,statEffects:it.statEffects};
+    const record={part:partId,itemId:it.id,item:it.name,icon:it.icon,image:it.image,desc:it.desc,type:it.type,adultOnly:it.adultOnly,day:E().state.day,gain,statEffects:it.statEffects};
     if(isGear&&prior)record.replaced=prior.name;
     N().profile(id).bodyCare={baseScore:base,equipped,history:[record,...rows].slice(0,100)};
     N().save();
@@ -136,11 +139,15 @@
     const equipped=slots(a.id),current=equipped[part.id],choices=items(a.id,part.id);
     const paused=storedSlots(a.id)[part.id]?.adultOnly&&!adultAvailable(a.id);
     const replacement=current&&choices.find(x=>pending?.id===x.id&&pending.old===current.id);
-    const log=r=>`<li><span class="m311-record"><i class="m311-icon">${icon(r,esc)}</i><span>
+    const log=r=>{
+      const art=window.M3Clothing?.productArt(r.itemId,r.item);
+      if(art?.photo)r={...r,image:art.image,desc:art.desc};
+      return `<li><span class="m311-record"><i class="m311-icon">${icon(r,esc)}</i><span>
       <strong>${esc(byId.get(r.part).label)} · ${esc(r.item)}</strong>${r.desc?`<small>${esc(r.desc)}</small>`:''}
       ${describeStats(r.statEffects)?`<small>装备加成：${describeStats(r.statEffects)}</small>`:''}
       ${r.replaced?`<small>已替换 ${esc(r.replaced)}</small>`:''}</span></span>
       <small>第 ${r.day} 天 · ${r.type==='service'?'美容医院':r.type==='equipment'?'装备':'消耗'} · 身体值 ${signed(r.gain)}${r.type==='service'&&Array.isArray(r.stats)?r.stats.filter(s=>s&&typeof s.label==='string'&&Number.isSafeInteger(s.gain)&&s.gain>0).map(s=>' · '+esc(s.label)+' '+signed(s.gain)).join(''):''}</small></li>`;
+    };
     const effects=[
       ['过夜恢复','+'+b.overnight+' 精力'],['用餐额外恢复','+'+b.food+' 精力'],
       ['兼职消耗','最多省 '+b.work+' 精力'],['自愿亲密活动','最多省 '+b.intimacy+' 精力']
