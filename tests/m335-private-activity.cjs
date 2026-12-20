@@ -33,7 +33,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   for(const [k,v] of Object.entries({protected:6,unprotected:1,disclosed:0,unshared:2,shared:1}))
     assert.match(await rep.locator('[data-experience-metric='+k+'] dd').innerText(),new RegExp(v+' 次'));
   await rep.getByText('统计说明',{exact:true}).click();
-  assert.match(await rep.innerText(),/旧档未分类 4 次/);
+  assert.match(await rep.innerText(),/旧档按默认分类/);
   assert(await rep.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   assert.equal(await p.evaluate(id=>N2Conversation.offer(id,'experience',{confirmed:true}).ok,c),false);
   assert.equal(await p.evaluate(id=>N2Conversation.request(id,'experience').ok,b),false);

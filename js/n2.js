@@ -525,9 +525,10 @@
       </div><div><h2 class="section-heading">我的档案 · ${esc(a.name)}</h2>
       <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)} · ${esc(e.formatMarriageCount(a,!!marriage))}</p>
       <p>学历：${esc(a.edu||'未登记')} · 街区：${esc(a.district||'未登记')} · 取向：${esc(orientationLabel)}</p>
-      <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}${a.faith?' · '+esc(a.faith):''} · 本人偏好：${esc(ownBackground)}</p>
+      <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}<span id="m390CurrentFaith">${a.faith?' · '+esc(a.faith):''}</span> · 本人偏好：${esc(ownBackground)}</p>
       ${adultOn&&privateHistory&&a.age>=18?`<p class="item-desc n2-sex-exp-line"><span id="n2OwnExperienceCaption">${selfLabel?'性经历自述':'性经历'}：</span><br><strong id="n2OwnExperienceLine">${esc(selfLabel||privateHistory.label(a,e))}</strong></p>`:''}
       </div></div>
+      ${window.M390Culture?.ownMarkup(ui,a)||''}
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
         <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${statDisplay(a.id,'charm')}</b> · 性感 <b>${statDisplay(a.id,'appeal')}</b>${a.age>=18?` · 风骚 <b>${statDisplay(a.id,'flirt')}</b> · 精力 ${energyMarkup(a.id)}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}${(()=>{const d=succubusTrainingRemainingDays(a.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
@@ -705,6 +706,7 @@
       const partner=lookup(window.M3Experience?.currentPartner(e,a.id));
       if(partner)window.N2Conversation?.open(ui,partner,'',{privacyOpen:false,voluntaryOpen:true,scrollTop:0});
     });
+    window.M390Culture?.mountProfile(a);
     window.M386ExperienceDetails?.bind(document,a.id);
     document.getElementById('m36ReceiveHotel')?.addEventListener('change',ev=>{
       if(actor()?.id!==a.id||!window.M3Experience.setMail(ev.target.checked))return;

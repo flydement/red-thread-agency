@@ -113,8 +113,7 @@
       {label:'其中与你共同参与（不计坦白）',value:fmt(q.together)},
       {label:'本次新坦白的次数',value:fmt(q.unshared)},
       {label:'本次新坦白中未使用安全措施',value:fmt(q.unsharedUnprotected)},
-      {label:'接受后合计坦白次数',value:fmt(covered)},
-      {label:'旧档未分类次数',value:fmt(q.unclassified)}
+      {label:'接受后合计坦白次数',value:fmt(covered)}
     ]};
   }
   function finishDisclosure(e,id,recipient,data){
@@ -232,7 +231,7 @@
       (details?.statsMarkup(E(),p.id,stats.total)||'')+
       '<details class="m386-subfold"><summary>统计说明</summary><div class="m386-fold-content">'+
       '<p>培训不计人次。共同参与不等于坦白；旧档未注明安全措施时记作使用。</p>'+
-      '<p>旧档未分类 '+fmt(stats.unclassified)+' 次。只保存了大赛场次的旧记录按每场 1 人次保留，不补猜同行人或掷骰结果。</p></div></details></section>';
+      '<p>旧档按默认分类，原总次数保留。默认分类不改实际关系和坦白记录。</p></div></details></section>';
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+
       audit+(details?.settingsMarkup(E(),p.id)||'')+'<p class="item-desc">性知识培训加分 '+fmt(trained)+' 点。</p>'+
       '<p class="item-desc">'+(r.next?'下一级「'+r.next.title+'」需 '+r.next.at.toLocaleString('zh-CN')+' 点。':

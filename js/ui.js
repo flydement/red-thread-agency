@@ -6415,14 +6415,13 @@
                 <option value="黑人">黑人</option>
                 <option value="东亚">东亚（日/韩）</option>
                 <option value="东南亚">东南亚</option>
+                <option value="南亚">印度人</option>
               </select>
             </label>
             <label>
               <select id="sbIntlFaith" style="padding:3px 6px;border-radius:6px;border:1px solid var(--border-warm);background:#fff;font-size:12px;">
                 <option value="">信仰随机</option>
-                <option value="基督教">基督教</option>
-                <option value="穆斯林">穆斯林</option>
-                <option value="无宗教信仰">无宗教信仰</option>
+                ${window.GAME_CONFIG.FAITH_OPTIONS.map(f=>`<option value="${this.escapeAttr(f)}">${this.escapeAttr(f)}</option>`).join('')}
               </select>
             </label>
           </div>

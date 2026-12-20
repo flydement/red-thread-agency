@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-  const labels=Object.freeze({all:'全部',local:'国人',black:'黑人',white:'白人',southeast:'东南亚人',japan:'日本人',korea:'韩国人'});
+  const labels=Object.freeze({all:'全部',local:'国人',black:'黑人',white:'白人',southeast:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人'});
   const options=Object.freeze(Object.entries(labels).map(([id,label])=>Object.freeze({id,label})));
   const adult=p=>Boolean(p?.id&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
   const get=p=>Object.hasOwn(labels,p?.backgroundPreference)?p.backgroundPreference:'all';
@@ -11,6 +11,7 @@
       case 'local':return target.nationality==='中国'||target.nationality==='本地'||(target.isForeign!==true&&target.ethnicityTag==='本地');
       case 'japan':return target.nationality==='日本';
       case 'korea':return target.nationality==='韩国';
+      case 'india':return target.nationality==='印度'||target.ethnicityTag==='印度人';
       case 'southeast':return target.ethnicityTag==='东南亚'||southeast.has(target.nationality);
       case 'black':return target.ethnicityTag==='黑人';
       case 'white':return target.ethnicityTag==='白人';

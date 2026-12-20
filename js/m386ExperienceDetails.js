@@ -9,12 +9,15 @@
   });
   const keys=Object.keys(types),rangeKeys=[...keys,...Object.keys(future)];
   const range={...types,...future};
+  const supportedExtra=['fist','urine','swallow','scope','wax','props'];
+  const clubKeys=[...keys,...supportedExtra];
+  const southeast=new Set(['马来西亚','新加坡','泰国','越南','印度尼西亚','印尼','菲律宾','缅甸','柬埔寨','老挝','文莱','东帝汶']);
   const standard=['hand','oral','chest','foot','vaginal'];
-  const demographics={local:'国人',black:'黑人',white:'白人',other:'其他已登记背景',unknown:'背景未记录',same:'同性',genderUnknown:'性别未记录'};
+  const demographics={local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',unknown:'背景未记录',same:'同性',genderUnknown:'性别未记录'};
   const presets={fifty:keys,contest:['vaginal']};
   const sources={spouse:'夫妻',dating:'情侣',outside:'第三者',anonymous:'匿名者',companion:'私密伴侣',neighbor:'友邻',
-    booking:'街景私密预约',street:'其他街景邀约',hotel:'酒店入住',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
-    feast:'人体盛宴',other:'其他',archived:'旧档来源未分类'};
+    booking:'街景私密预约',street:'其他街景邀约',club:'夜店·散场再约',hotel:'酒店入住',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
+    feast:'人体盛宴',other:'其他'};
   const n=v=>typeof v==='bigint'&&v>=0n?v:typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):
     Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
   const min=(a,b)=>a<b?a:b;
@@ -25,6 +28,8 @@
   const profile=(e,id)=>e.state.n2?.profiles?.[key(id)];
   const adult=p=>typeof p?.id==='string'&&p.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
     !['archived','dead','deceased','ordained','arrested'].includes(p.status);
+  const clubRange=(e,a,b)=>clubKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k)&&
+    (k!=='vaginal'||a.gender==='F'||b.gender==='F'));
   const selected=(e,id)=>Array.isArray(row(e,id)?.accepted386)?row(e,id).accepted386:standard;
   // The preset is expressly described before joining. An explicit custom range still wins.
   function allowsPreset(e,person,preset){
@@ -73,6 +78,10 @@
   }
   function background(p){
     if(!p)return 'unknown';
+    if(p.nationality==='日本')return 'japan';
+    if(p.nationality==='韩国')return 'korea';
+    if(p.nationality==='印度'||p.ethnicityTag==='印度人')return 'india';
+    if(p.ethnicityTag==='东南亚'||southeast.has(p.nationality))return 'sea';
     if(p.ethnicityTag==='黑人')return 'black';
     if(p.ethnicityTag==='白人')return 'white';
     if(['中国','本地'].includes(p.nationality)||p.isForeign===false||p.ethnicityTag==='本地')return 'local';
@@ -106,6 +115,25 @@
       d.set(p.id,x);
     }
     if(preset)return d;
+    if(activity==='club'&&people.length===2){
+      const [a,b]=people,available=clubRange(e,a,b),rng=randomFor(JSON.stringify([
+        e.state.day,activity,a.id,b.id,d.get(a.id).covered,d.get(b.id).covered]));
+      const selectedCount=Math.min(available.length,5+Math.floor(rng()*4));
+      const shuffle=available.slice();
+      for(let i=shuffle.length-1;i>0;i--){
+        const j=Math.floor(rng()*(i+1));
+        [shuffle[i],shuffle[j]]=[shuffle[j],shuffle[i]];
+      }
+      for(const [self,peer] of [[a,b],[b,a]]){
+        const x=d.get(self.id);
+        addPeer(x,self,peer,total);tally(x,'groupPeers',total);
+      }
+      for(const k of shuffle.slice(0,selectedCount)){
+        let times=1n;for(let i=1;i<occurrences;i++)if(rng()<.45)times++;
+        for(const x of d.values())tally(x.acts,k,times);
+      }
+      return d;
+    }
     const seeds=[e.state.day,activity||'standard',...people.flatMap(p=>[p.id,d.get(p.id).covered])];
     const rng=randomFor(JSON.stringify(seeds));
     if(activity==='feast'){
@@ -146,6 +174,24 @@
     }
     return d;
   }
+  const fallbackBackgrounds={local:68,black:6,white:8,sea:7,japan:4,korea:4,india:3};
+  function fillUnknownBackgrounds(backgrounds,id){
+    const unknown=backgrounds.unknown;
+    if(!unknown)return;
+    const rng=randomFor('m389-unknown-background:'+id);
+    const list=Object.entries(fallbackBackgrounds).map(([k,w])=>[k,unknown*BigInt(w)]);
+    let remainder=unknown;
+    for(const [k,amount] of list){
+      const base=amount/100n;remainder-=base;backgrounds[k]+=base;
+    }
+    // Distribute only the rounding remainders by weight; no per-person loop on large old saves.
+    const pool=list.map(([k,amount])=>[k,Number(amount%100n)]).filter(([,weight])=>weight);
+    for(let i=0;i<Number(remainder)&&pool.length;i++){
+      let ticket=rng()*pool.reduce((a,[,w])=>a+w,0),index=pool.findIndex(([,w])=>(ticket-=w)<0);
+      if(index<0)index=pool.length-1;
+      backgrounds[pool.splice(index,1)[0][0]]+=1n;
+    }
+  }
   function report(e,id,total){
     const r=row(e,id)||{},x=r.details386||{},p=profile(e,id)||{},past=minus(total,n(x.covered));
     // Prior presets are identified by the old completion counters, not by face or by enrollment.
@@ -155,7 +201,7 @@
       hand:0n,oral:oldGeneric/2n,chest:oldGeneric/2n,foot:oldGeneric/3n,
       vaginal:oldGeneric,anal:oldGeneric/5n,sm:0n,exposure:0n
     };
-    const categories=Object.fromEntries(keys.map(k=>[k,n(x.acts?.[k])+fixed+estimated[k]]));
+    const categories=Object.fromEntries(rangeKeys.map(k=>[k,n(x.acts?.[k])+(Object.hasOwn(types,k)?fixed+estimated[k]:0n)]));
     const backgrounds=Object.fromEntries(Object.keys(demographics).map(k=>[k,n(x.dem?.[k])]));
     backgrounds.white+=fixed;
     backgrounds.genderUnknown+=fixed+feastLegacy;
@@ -179,10 +225,15 @@
     const unknown=minus(oldGeneric,observed);
     backgrounds.unknown+=unknown;
     backgrounds.genderUnknown+=unknown;
-    backgrounds.local+=backgrounds.unknown;
+    fillUnknownBackgrounds(backgrounds,id);
     if((sex(self)||'M')==='M')backgrounds.same+=backgrounds.genderUnknown;
     const bySource=Object.fromEntries(Object.keys(sources).map(k=>[k,n(x.sources?.[k])]));
-    bySource.fifty+=fixed;bySource.feast+=feastLegacy;bySource.archived+=oldGeneric;
+    bySource.fifty+=fixed;bySource.feast+=feastLegacy;
+    // Stable game defaults for aggregate pre-tracking saves. Never use these to infer a partner or a disclosure.
+    const legacyRandom=randomFor('m389-legacy-source:'+id);
+    const cutA=26+Math.floor(legacyRandom()*19),cutB=55+Math.floor(legacyRandom()*19);
+    const fromStreet=oldGeneric*BigInt(cutA)/100n,fromHotel=oldGeneric*BigInt(cutB)/100n-fromStreet;
+    bySource.street+=fromStreet;bySource.hotel+=fromHotel;bySource.dating+=oldGeneric-fromStreet-fromHotel;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     return {categories,estimated,backgrounds,legacy:oldGeneric,groups:n(x.groups)+fifties+feasts,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
@@ -196,8 +247,8 @@
     return '<details class="m386-subfold m386-settings"><summary>性交接受范围 <span>可多选</span></summary>'+
       '<fieldset class="m386-fold-content" id="m386ExperienceOptions" aria-label="性交接受范围">'+
       '<p class="m386-caption">只影响以后的类型。双方只取共同接受项，不替代当次确认；全不选不记类型明细。</p>'+
-      opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>预留分类 <span>尚未开放玩法</span></summary>'+
-      '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。可保存偏好，但当前没有场景会触发或计次。</p>'+
+      opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>预留分类 <span>按活动开放</span></summary>'+
+      '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。夜店仅抽适用项目，未开放项目不会计次。</p>'+
       opts(Object.keys(future))+'</div></details><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
       '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>';
   }
@@ -219,15 +270,15 @@
       ' 次</strong><small>'+format(q.groupPeers)+' 对象人次</small></div>';
     return '<div id="m386ExperienceBreakdown">'+
       fold('类型明细',cells(types,q.categories)+
-        fold('预留分类',cells(future,Object.fromEntries(Object.keys(future).map(k=>[k,0n]))))+
+        fold('预留分类',cells(future,q.categories))+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
         '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
-      fold('参与对象',activityTotals+cells({local:'国人',black:'黑人',white:'白人',other:'其他已登记背景',same:'同性'},q.backgrounds)+
-        '<p class="m386-caption">两人及以上每场加 1 次。对象按人次计；缺背景按国人，缺性别按男性。同性和背景可以重叠。</p>')+
+      fold('参与对象',activityTotals+cells({local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',same:'同性'},q.backgrounds)+
+        '<p class="m386-caption">两人及以上每场加 1 次。对象按人次计；缺背景按固定随机补分（国人为主），缺性别按男性。同性和背景可以重叠。</p>')+
       fold('按来源',cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem)+
         (q.feastLegacy?'<p class="m386-caption">另有旧档 '+format(q.feastLegacy)+' 人次未记录分组。</p>':''),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,clubRange,background});
 })();

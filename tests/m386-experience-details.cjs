@@ -42,8 +42,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.match(await page.locator('#m386ExperienceBreakdown').innerText(),/拳交\s*0 次/);
   assert.match(await page.locator('#m386ExperienceBreakdown').innerText(),/阴交\s*40 次/);
   assert.deepEqual(old.estimated,{hand:0,oral:20,chest:20,foot:13,vaginal:40,anal:8,sm:0,exposure:0});
-  assert.equal(old.backgrounds.black,2);
-  assert.equal(old.backgrounds.local,38);
+  const totalBackgrounds=q=>['local','black','white','sea','japan','korea','india','other'].reduce((s,k)=>s+q.backgrounds[k],0);
+  assert(old.backgrounds.black>=2);
+  assert.equal(totalBackgrounds(old),40);
+  assert(old.backgrounds.local>old.backgrounds.white);
   assert.equal(old.feast,0);
   for(const k of ['oral','chest','foot','vaginal'])await choose(k).uncheck();
   await save();
@@ -59,9 +61,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   assert.deepEqual(work,{failed:false,mixed:false,valid:true});
   const pair=await read(index);
-  assert.deepEqual([pair.bySource.other,pair.bySource.archived],[1,40]);
+  assert.deepEqual([pair.bySource.other,pair.bySource.street+pair.bySource.hotel+pair.bySource.dating],[1,40]);
   assert.deepEqual(pair.categories,{...old.categories,hand:1});
-  assert.deepEqual([pair.total,pair.groups,pair.groupPeers,pair.backgrounds.black],[41,1,1,3]);
+  assert.deepEqual([pair.total,pair.groups,pair.groupPeers,pair.backgrounds.black-old.backgrounds.black],[41,1,1,1]);
   assert.deepEqual(pair.estimated,old.estimated);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.evaluate(()=>N2.openOwnProfile(GameUI));await folder().click();await page.locator('.m386-settings > summary').click();
@@ -75,8 +77,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     PrivateHistory.recordMany(GameEngine,people,{occurrences:2,perPeerOccurrences:1});N2.save();
   });
   const group=await read(index);
-  assert.deepEqual([group.total,group.groups,group.groupPeers,group.backgrounds.black,group.backgrounds.white,group.backgrounds.same],
-    [43,2,3,4,1,1]);
+  assert.deepEqual([group.total,group.groups,group.groupPeers,group.backgrounds.black-pair.backgrounds.black,group.backgrounds.white-pair.backgrounds.white,group.backgrounds.same],
+    [43,2,3,1,1,1]);
   await page.evaluate(()=>{
     N2.profile('test-owner').bodyCare={history:[{type:'service',part:'chest',item:'胸部增大',day:GameEngine.state.day-6}]};
   });
@@ -102,7 +104,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   }
   const fifty=await read(other),body=await read(feast);
   assert.equal(fifty.backgrounds.white,50);assert.equal(fifty.bySource.fifty,50);assert.equal(body.bySource.feast,5);
-  assert(Object.values(fifty.categories).every(v=>v>=50&&v<=52));
+  assert(['hand','oral','chest','foot','vaginal','anal','sm','exposure'].every(k=>fifty.categories[k]>=50&&fifty.categories[k]<=52));
+  assert.equal(fifty.categories.fist,0);
   assert.deepEqual([body.feast,body.total,body.groups,body.groupPeers],[5,5,1,5]);
   assert.equal(Object.values(body.feastDem).reduce((a,b)=>a+b,0),5);
   assert(Object.values(body.categories).every(v=>v===0));
@@ -112,7 +115,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const before=M386ExperienceDetails.report(e,male.id,M3Experience.summary(e,male.id).total);
     PrivateHistory.recordOne(e,male);
     const after=M386ExperienceDetails.report(e,male.id,M3Experience.summary(e,male.id).total);
-    return [Number(after.backgrounds.local-before.backgrounds.local),Number(after.backgrounds.same-before.backgrounds.same)];
+    const fold=x=>['local','black','white','sea','japan','korea','india','other'].reduce((a,k)=>a+x.backgrounds[k],0n);
+    return [Number(fold(after)-fold(before)),Number(after.backgrounds.same-before.backgrounds.same)];
   });
   assert.deepEqual(defaults,[1,1]);
   const random=await page.evaluate(()=>{

@@ -458,7 +458,7 @@
   function getInternationalPool(char) {
     if (!char || !char.isForeign || Number(char.age) < 18) return [];
     const reqPrefix = String(char.gender || '').toUpperCase() === 'F' ? 'f_' : 'm_';
-    const group = char.ethnicityTag === '黑人' ? 'africa'
+    const group = char.nationality === '印度' || char.ethnicityTag === '印度人' ? 'india' : char.ethnicityTag === '黑人' ? 'africa'
       : char.ethnicityTag === '东亚' ? (char.nationality === '日本' ? 'jp' : (char.nationality === '韩国' ? 'kr' : 'eastAsia'))
       : char.ethnicityTag === '东南亚' ? 'sea' : 'west';
     return Object.keys(INTL_PHOTOS).filter(id => {
@@ -1625,7 +1625,7 @@
       const timer = setTimeout(() => finish(false), 20000);
       img.onload = () => finish(true);
       img.onerror = () => finish(false);
-      img.src = ATLAS_ROOT + group + (['summer63-local-men','summer63-west-men'].includes(group) ? '.webp?v=374' : group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group === 'studio73-black-men' ? '.webp?v=373' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
+      img.src = ATLAS_ROOT + group + (['summer63-local-men','summer63-west-men'].includes(group) ? '.webp?v=374' : group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group === 'studio90-india' ? '.webp?v=390' : group.startsWith('studio66-') ? '.webp?v=366' : group === 'studio73-black-men' ? '.webp?v=373' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
     }
     if (request.failed) {
       missingPhotos.add(key);

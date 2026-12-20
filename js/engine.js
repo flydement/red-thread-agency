@@ -1055,7 +1055,7 @@
       );
       if (shouldSpawnIntl && Array.isArray(cfg.INTL_ORIGINS) && cfg.INTL_ORIGINS.length > 0) {
         let origins = cfg.INTL_ORIGINS;
-        if (opts.ethnicityTag && ['白人', '黑人', '东亚', '东南亚'].includes(opts.ethnicityTag)) {
+        if (opts.ethnicityTag && ['白人', '黑人', '东亚', '东南亚', '南亚'].includes(opts.ethnicityTag)) {
           const filtered = origins.filter(o => o.ethnicityTag === opts.ethnicityTag);
           if (filtered.length) origins = filtered;
         }
@@ -1063,7 +1063,7 @@
         const faithPool = (cfg.FAITH_OPTIONS || ['基督教', '穆斯林', '无宗教信仰']);
         const chosenFaith = (opts.faith && faithPool.includes(opts.faith))
           ? opts.faith
-          : pick(orig.defaultFaiths && orig.defaultFaiths.length ? orig.defaultFaiths : faithPool);
+          : (window.M390Culture?.roll(true) || pick(orig.defaultFaiths && orig.defaultFaiths.length ? orig.defaultFaiths : faithPool));
         const intlName = pick(gender === 'F' ? orig.namesF : orig.namesM);
         const intlJobs = (cfg.JOBS_BY_SCENE.intl_district || ['大学英语外教', '建筑设计师', '国际贸易顾问', '国际诊所医师', '独立摄影师']).filter(j => !this.isLocalOnlyJob(j));
         tpl.name = intlName;
@@ -1082,7 +1082,7 @@
         tpl.isForeign = false;
         tpl.nationality = '本地';
         tpl.ethnicityTag = '本地';
-        tpl.faith = '无宗教信仰';
+        tpl.faith = cfg.FAITH_OPTIONS?.includes(opts.faith)?opts.faith:(window.M390Culture?.roll(false)||'无宗教信仰');
         if (this.isForeignOnlyJob(tpl.job)) {
           tpl.job = '英语教师';
         }
