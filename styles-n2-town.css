@@ -598,3 +598,14 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 
 #m370LookPreview:not(:has(img)){align-content:center;gap:.25rem;padding:.35rem;font-size:.88rem}
 #m370LookPreview img{display:block;width:100%;height:100%;object-fit:contain}
+
+.m376-catalog-section{display:grid;gap:.45rem;min-width:0;padding-bottom:.6rem}
+.m376-catalog-section + .m376-catalog-section{padding-top:.65rem;border-top:1px solid var(--border-ink,#d2bdaa)}
+.m376-catalog-section h3,.m376-catalog-slot h4{margin:0;font-family:var(--font-serif);overflow-wrap:anywhere}
+.m376-catalog-section h3{font-size:1rem}
+.m376-catalog-slot h4{font-size:.86rem;color:var(--text-muted);margin-bottom:.25rem}
+.m376-catalog-section h3 small,.m376-tabs small{font-weight:500;color:var(--text-muted)}
+.m376-tabs{display:flex;flex-wrap:wrap;gap:.35rem}
+.m376-tabs button{min-height:44px;max-width:100%;padding:.25rem .5rem}
+.m376-tabs [aria-pressed="true"]{background:#e6efe6;color:#285b49;border-color:#a6bbae}
+.m376-catalog-section .county-plan{margin:0}

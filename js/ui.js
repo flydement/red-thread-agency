@@ -3953,7 +3953,11 @@
 
         <h2 class="section-heading" id="propShopSection">红娘道具铺（购入后点击任意会员头像即可使用${window.GameEngine.hasStaff('stylist_chen') ? ' · 妆造顾问85折生效中' : ''}）</h2>
         <div style="margin-bottom:18px;">
-          ${(cfg.SHOP_PROPS || []).map((p) => {
+          ${[...new Set((cfg.SHOP_PROPS||[]).map(p=>p.category||'其他'))].map((category,i)=>{
+            const products=(cfg.SHOP_PROPS||[]).filter(p=>(p.category||'其他')===category)
+              .sort((a,b)=>window.GameEngine.getPropCost(a)-window.GameEngine.getPropCost(b));
+            return `<section class="m376-catalog-section" aria-labelledby="prop-category-${i}">
+              <h3 id="prop-category-${i}">${this.escapeAttr(category)} <small>${products.length} 件</small></h3>${products.map(p=>{
             const owned = (s.inventory && s.inventory[p.id]) || 0;
             const finalCost = window.GameEngine.getPropCost(p);
             return `
@@ -3967,6 +3971,7 @@
                 </button>
               </div>
             `;
+           }).join('')}</section>`;
           }).join('')}
         </div>
 

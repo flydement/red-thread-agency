@@ -36,6 +36,11 @@
   }
   const button=(id,label,primary=false)=>'<button type="button" data-n2-street="'+id+'" class="'+
     (primary?'btn-primary':'btn-subtle')+'">'+label+'</button>';
+  const catalogSection=(id,label,contents)=>'<section class="m376-catalog-section" aria-labelledby="m376-'+id+'">'+
+    '<h3 id="m376-'+id+'">'+label+'</h3>'+contents+'</section>';
+  const shopKinds=Object.freeze([['outer','服饰鞋帽'],['accessories','饰品'],['inner','贴身衣物'],['care','身体护理'],['private','私密用品']]);
+  const productKind=row=>row.adultOnly?'private':row.type==='consumable'?'care':
+    ['head','upper','feet'].includes(row.part)?'outer':['chest','hips','legs'].includes(row.part)?'inner':'accessories';
   const actions=contents=>'<div class="relationship-actions n2-street-actions">'+contents+'</div>';
   const btnSelector=id=>'[data-n2-street="'+id+'"]';
   function listen(root,id,accept){root.querySelector(btnSelector(id))?.addEventListener('click',accept);}
@@ -158,18 +163,24 @@
       ['beauty','美容医院','外观护理 · 成年限定','外观护理 · 可预览实际效果'],
       ['clothing','服装店','服装 · 配饰 · 身体护理','可试穿并比较装备加成']
     ];
+    const directory=[
+      ['look','穿搭与形象',['shop','clothing','beauty','salon']],
+      ['care','医疗与休息',['clinic','hongxing','hotel']],
+      ['career','工作与进修',['careers','school','pawn']]
+    ];
+    const storefronts=Object.fromEntries(stores.map(([id,name,category,info],index)=>[id,
+      '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><canvas aria-hidden="true" data-store-art="'+index+'" width="128" height="182"></canvas>'+
+      '<strong>'+safe(ui,name)+'</strong><i>'+safe(ui,category)+' ›</i><small>'+safe(ui,info)+'</small></button>']));
     const ndMsg=nearDeathReason(actor);
     openPanel(ui,'临江县商业街',actor,
       (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+
-      '<div class="n2-storefronts" aria-label="商业街店铺">'+
-      stores.map(([id,name,category,info])=>
-        '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><canvas aria-hidden="true" width="128" height="182"></canvas>'+
-        '<strong>'+safe(ui,name)+'</strong><i>'+safe(ui,category)+' ›</i><small>'+safe(ui,info)+'</small></button>').join('')+'</div>'+
+      directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
+        '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>')).join('')+
       actions(button('close','返回个人模式')),root=>{
         const street=window.SceneArt.getBakedScene('n2_shopping');
-        root.querySelectorAll('.n2-storefront canvas').forEach((el,index)=>{
+        root.querySelectorAll('.n2-storefront canvas').forEach(el=>{
           const ctx=el.getContext('2d');
-          ctx.drawImage(street,128*index,0,128,182,0,0,128,182);
+          ctx.drawImage(street,128*Number(el.dataset.storeArt),0,128,182,0,0,128,182);
           if(window.GameEngine.state.period===2){ctx.fillStyle='#27204045';ctx.fillRect(0,0,128,182);}
         });
         const guardShop=fn=>()=>{
@@ -250,7 +261,7 @@
     api().save();
     return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
   }
-  function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',query='',lastBought=null,scroll=null,purchaseView=null,onBodyBack=null,onProfileBack=null}={}){
+  function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',productGroup='all',query='',lastBought=null,scroll=null,purchaseView=null,onBodyBack=null,onProfileBack=null}={}){
     const model=api(),actor=model?.actor(),store=window.M3Clothing, inv=window.N2Items;
     if(!actor){open(ui);return;}
     const allowed=store.catalog.filter(row=>store.canView(row,actor));
@@ -259,21 +270,23 @@
     if(!store.categories.some(([id])=>id===clothingPart))clothingPart='all';
     const types=[['all','全部类型'],['equipment','装备'],['consumable','消耗品']];
     if(!types.some(([id])=>id===itemType))itemType='all';
-    const state={clothingPart,kind,itemType,query,onBodyBack,onProfileBack};
+    const groups=shopKinds.filter(([id])=>allowed.some(row=>productKind(row)===id));
+    if(productGroup!=='all'&&!groups.some(([key])=>key===productGroup))productGroup='all';
+    const state={clothingPart,kind,itemType,productGroup,query,onBodyBack,onProfileBack};
     const norm=v=>String(v??'').normalize('NFKC').toLowerCase().trim();
     const searchWords=norm(query).slice(0,40).split(/\s+/).filter(Boolean);
     const bought=lastBought&&allowed.find(row=>row.id===lastBought);
     const goBody=part=>onBodyBack?onBodyBack(part):window.M3Body.open(ui,{selected:part||clothingPart,partFocus:Boolean(part),onBack:()=>clothing(ui,null,null,state),
-      onShop:next=>clothing(ui,null,'#m321ShopPart',{...state,query:'',clothingPart:next,kind:'all',itemType:'all'}),backLabel:'返回服装店'});
+      onShop:next=>clothing(ui,null,'#m321ShopPart',{...state,query:'',clothingPart:next,kind:'all',itemType:'all',productGroup:'all'}),backLabel:'返回服装店'});
     const price=row=>store.quote(row,actor.id);
-    const visible=allowed.filter(row=>(clothingPart==='all'||row.part===clothingPart)&&(kind==='all'||row.kind===kind)&&(itemType==='all'||row.type===itemType)&&
-      searchWords.every(word=>norm(row.name+' '+store.categories.find(([key])=>key===row.part)?.[1]+' '+store.kinds[row.kind]).includes(word)));
+    const visible=allowed.filter(row=>(productGroup==='all'||productKind(row)===productGroup)&&(clothingPart==='all'||row.part===clothingPart)&&(kind==='all'||row.kind===kind)&&(itemType==='all'||row.type===itemType)&&
+      searchWords.every(word=>norm(row.name+' '+store.categories.find(([key])=>key===row.part)?.[1]+' '+store.kinds[row.kind]+' '+shopKinds.find(([id])=>id===productKind(row))?.[1]).includes(word)));
     const select=(id,label,options,value)=>'<label for="'+id+'">'+label+'<select id="'+id+'">'+options.map(([key,title])=>
       '<option value="'+key+'" '+(key===value?'selected':'')+'>'+title+'</option>').join('')+'</select></label>';
-    const cards=(part)=>visible.filter(row=>row.part===part).sort((a,b)=>price(a)-price(b)).map(row=>{
+    const cards=rows=>rows.slice().sort((a,b)=>price(a)-price(b)).map(row=>{
       const stock=inv.getCount(row.id,actor.id), cost=price(row), unavailable=!canPay(actor,cost);
       const stats=window.M3Body.describeStats(row.statEffects);
-      return '<article class="m314-product"'+(row.artKey?' data-catalog-art="'+safe(ui,row.artKey)+'"':'')+'><img class="m323-shop-thumb" decoding="async" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name+'商品立绘')+'">'+
+      return '<article class="m314-product"'+(row.artKey?' data-catalog-art="'+safe(ui,row.artKey)+'"':'')+'><img class="m323-shop-thumb" loading="lazy" decoding="async" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name+'商品立绘')+'">'+
         '<div><strong>'+safe(ui,row.name)+'</strong><p class="m321-kind">'+store.kinds[row.kind]+' · '+(row.type==='equipment'?'装备':'消耗品')+'</p>'+
         '<p class="item-desc">身体值 +'+row.points+(stats?' · '+stats:'')+(stock?' · 背包 '+stock:'')+'</p>'+
         '<p class="item-desc">'+safe(ui,row.desc)+'</p></div>'+
@@ -281,7 +294,10 @@
         (unavailable?'余额不足 · ':'购买 · ')+cash(cost)+'</button>'+
         (bought?.id===row.id?button('clothing-new','前往'+window.M3Body.parts.find(p=>p.id===bought.part).label+(bought.type==='equipment'?'装备':'使用'),true):'')+'</article>';
     }).join('');
-    openPanel(ui,'服装店',actor,'<p class="item-desc">同部位按价格从低到高。确认前可比较实得加成；购买不会自动装备。</p>'+
+    const groupLinks='<div class="m376-tabs" role="group" aria-label="按商品用途筛选">'+[['all','全部商品'],...groups].map(([key,title])=>
+      '<button type="button" class="btn-subtle" data-product-group="'+key+'" aria-pressed="'+(productGroup===key)+'">'+title+' <small>'+
+      allowed.filter(row=>key==='all'||productKind(row)===key).length+'</small></button>').join('')+'</div>';
+    openPanel(ui,'服装店',actor,'<p class="item-desc">先按用途找商品。同一用途内再按部位和价格排列；购买不自动装备。</p>'+groupLinks+
       '<form id="m327ShopSearch" class="m327-shop-search" role="search"><label for="m327ShopQuery">搜服装与道具</label>'+
       '<input id="m327ShopQuery" type="search" maxlength="40" placeholder="例如：鞋、颈饰" value="'+safe(ui,query)+'">'+
       '<button class="btn-subtle" type="submit">搜索</button></form>'+
@@ -289,9 +305,17 @@
       select('m321ShopKind','按风格',kinds,kind)+select('m322ShopType','按类型',types,itemType)+'</div>'+
       actions(button('clothing-body',onBodyBack?'返回我的外观':'去我的外观')+button('clothing-bag','看我的物品'))+
       '<p class="item-desc" aria-live="polite">'+(visible.length?'共 '+visible.length+' 件商品':'没有符合条件的商品。')+'</p>'+
-      (query||clothingPart!=='all'||kind!=='all'||itemType!=='all'?actions(button('clothing-reset','清除筛选')):'')+
-      store.categories.filter(([id])=>visible.some(row=>row.part===id)).map(([id,label])=>'<section class="m314-category"><h3>'+label+'</h3>'+
-        '<div class="m314-products">'+cards(id)+'</div></section>').join(''),root=>{
+      (query||productGroup!=='all'||clothingPart!=='all'||kind!=='all'||itemType!=='all'?actions(button('clothing-reset','清除筛选')):'')+
+      groups.filter(([group])=>visible.some(row=>productKind(row)===group)).map(([group,label])=>{
+        const list=visible.filter(row=>productKind(row)===group);
+        return catalogSection('product-'+group,label+' <small>'+list.length+' 件</small>',
+          store.categories.filter(([part])=>list.some(row=>row.part===part)).map(([part,name])=>
+            '<div class="m314-category m376-catalog-slot"><h4>'+name+'</h4><div class="m314-products">'+cards(list.filter(row=>row.part===part))+'</div></div>').join(''));
+      }).join(''),root=>{
+        root.querySelectorAll('[data-product-group]').forEach(btn=>btn.onclick=()=>{
+          const group=btn.dataset.productGroup;
+          clothing(ui,null,'[data-product-group="'+group+'"]',{...state,productGroup:group,clothingPart:'all',kind:'all',itemType:'all',query:''});
+        });
         root.querySelector('#m321ShopPart').onchange=ev=>clothing(ui,null,'#m321ShopPart',{...state,clothingPart:ev.target.value});
         root.querySelector('#m321ShopKind').onchange=ev=>clothing(ui,null,'#m321ShopKind',{...state,kind:ev.target.value});
         root.querySelector('#m322ShopType').onchange=ev=>clothing(ui,null,'#m322ShopType',{...state,itemType:ev.target.value});
@@ -390,14 +414,17 @@
       ['身体值 +'+q.body,...q.stats.map(stat=>stat.label+' +'+stat.gain)].join(' · ')):'';
     const blocked=q=>!q.ok?q.msg:!q.hasChange?'身体值和本项目关联的属性都已满。':'';
     const visible=service.catalog.filter(row=>!row.selfDescription||window.CountyChronicle.data(window.GameEngine.state).adults);
-    const cards=visible.map(row=>{
+    const cards=rows=>rows.map(row=>{
       const q=service.preview(actor,row.key);
       return item(ui,actor,{id:'beauty-'+row.key,label:row.name,info:row.desc+' '+actual(q),price:row.price},blocked(q));
     }).join('');
     openPanel(ui,'美容医院',actor,
       '<p class="county-plan">身体值 '+window.M3Body.score(actor.id)+'/1000 · 魅力 '+p.charm+' · 性感 '+p.appeal+' · 风骚 '+p.flirt+'</p>'+
       '<p class="item-desc">办理后立即生效，并记入「我的外观 → 道具历史」。只改变游戏属性，不产生背包物品、不占装备槽，也不改变生育或亲密意愿。</p>'+
-      cards+actions(button('beauty-history','查看道具历史')+(service.selfDescription(actor.id)?button('beauty-description','编辑经历自述'):'')),root=>{
+      catalogSection('beauty-care','身体护理',cards(visible.filter(row=>!row.makeover&&!row.selfDescription)))+
+      catalogSection('beauty-look','立绘焕新',cards(visible.filter(row=>row.makeover)))+
+      (visible.some(row=>row.selfDescription)?catalogSection('beauty-record','档案服务',cards(visible.filter(row=>row.selfDescription))):'')+
+      actions(button('beauty-history','查看道具历史')+(service.selfDescription(actor.id)?button('beauty-description','编辑经历自述'):'')),root=>{
         listen(root,'beauty-description',()=>{if(sameActor(actor))model.openOwnProfile(ui,{keepPrivateHistory:true});});
         listen(root,'beauty-history',()=>window.M3Body.open(ui,{onBack:()=>beauty(ui),backLabel:'返回美容医院',historyFocus:true}));
         if(position&&focus)restorePurchase(root,focus,position);
@@ -428,12 +455,13 @@
     const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
       '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
-      item(ui,actor,terms.revive,reviveReason)+
-      item(ui,actor,terms.recovery,recoveryReason)+
+      catalogSection('clinic-energy','急救与精力恢复',
+        item(ui,actor,terms.revive,reviveReason)+item(ui,actor,terms.recovery,recoveryReason))+
+      catalogSection('clinic-care','生育与防护',
       item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
       item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason)+
-      item(ui,actor,terms.flirtUpgrade,flirtReason)+
-      item(ui,actor,terms.terminatePregnancy,termReason),root=>{
+      item(ui,actor,terms.terminatePregnancy,termReason))+
+      catalogSection('clinic-adjust','形象调理',item(ui,actor,terms.flirtUpgrade,flirtReason)),root=>{
         if(!adult(actor))return;
         const again=(message,id)=>clinic(ui,message,id);
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
@@ -481,14 +509,17 @@
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const p=profile(actor),atMax=v=>(Number(v)||0)>=100;
     openPanel(ui,'华润商场',actor,
+      catalogSection('mall-look','形象护理',
       '<p class="county-plan">魅力 '+(Number(p.charm)||0)+'/100 · 性感值 '+(Number(p.appeal)||0)+'/100</p>'+
       item(ui,actor,terms.grooming,atMax(p.appeal)?'性感值已达上限。':'')+
-      item(ui,actor,terms.fashion,atMax(p.charm)?'魅力已达上限。':'')+
+      item(ui,actor,terms.fashion,atMax(p.charm)?'魅力已达上限。':''))+
+      catalogSection('mall-skills','能力提升',
       '<p class="county-plan">耐心 '+(actor.patience??65)+'/100 · 社交力 '+p.socialSkill+'/100 · 生活力 '+p.lifeSkill+'/100</p>'+
       item(ui,actor,terms.patience,atMax(actor.patience)?'耐心已达上限。':'')+
       item(ui,actor,terms.social,atMax(p.socialSkill)?'社交力已达上限。':'')+
-      item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':'')+
-      actions(button('wardrobe','服装与配饰换装 · ¥120',true)+button('growth','升级外观 / 家境 / 生活 / 心事')+button('goto-salon','前往名媛管理铺（改性格）')),root=>{
+      item(ui,actor,terms.life,atMax(p.lifeSkill)?'生活力已达上限。':''))+
+      catalogSection('mall-services','试衣与升级服务',
+      actions(button('wardrobe','服装与配饰换装 · ¥120',true)+button('growth','升级外观 / 家境 / 生活 / 心事')+button('goto-salon','前往名媛管理铺（改性格）'))),root=>{
         if(position&&focus)restorePurchase(root,btnSelector(focus),position);
         const returnFrom=(id,event,next)=>{const pos=purchasePosition(event.currentTarget);next(()=>shop(ui,null,id,pos));};
         listen(root,'wardrobe',event=>returnFrom('wardrobe',event,onBack=>wardrobe(ui,null,{onBack})));
@@ -603,7 +634,7 @@
         (!training.remaining?actions(button('trainingFinish','领取培训成果',true)):''):
         xp.trainingTiers.map(row=>item(ui,actor,{...row,price:adultFee(actor,row.price),id:'knowledge-'+row.points,label:row.points+' 点',
           info:'学习 '+row.days+' 天 · 结业领取后指数 +'+row.points})).join(''))+'</details>':'';
-    openPanel(ui,'临江进修学校',actor,current+content+knowledge,root=>{
+    openPanel(ui,'临江进修学校',actor,catalogSection('school-education','学历进修',current+content)+knowledge,root=>{
       listen(root,'trainingFinish',event=>{
         if(!root.isConnected||!sameActor(actor))return;
         event.currentTarget.disabled=true;
