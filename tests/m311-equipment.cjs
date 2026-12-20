@@ -23,7 +23,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    {id:'test-new',type:'equipment',name:'测试乙装备',desc:'身体值加成 100',icon:'🟨',bodyEffects:{head:100}},
    {id:'test-zero',type:'equipment',name:'测试零点装备',desc:'只显示外观',icon:'🟪',bodyEffects:{feet:0}}
   ]);
-  assert.equal(await page.evaluate(()=>N2Items.listRegistry().filter(x=>Object.keys(x.bodyEffects).length).length),0);
+  assert.equal(await page.evaluate(()=>N2Items.listRegistry().filter(x=>Object.keys(x.bodyEffects).length).length),9);
   await page.evaluate(register);
   await page.evaluate(id=>{for(const item of N2Items.listRegistry().filter(x=>x.id.startsWith('test-')))N2Items.addItem(item.id,1,id);
     N2Items.openDetailModal(GameUI,'test-consumable');},actor);

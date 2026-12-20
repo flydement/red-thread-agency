@@ -25,11 +25,11 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const femaleContour=await body.locator('[data-m312-contour]').getAttribute('d');
   const femaleHair=await body.locator('[data-m312-hair]').getAttribute('d');
   assert.equal(await body.locator('#m310Garment').count(),0);
-  assert.equal(await body.locator('[data-m310-part]').count(),7);
-  for(const [part,label] of [['head','头'],['hands','手'],['chest','胸部'],['belly','肚子'],['pelvis','私密部位'],['legs','腿'],['feet','脚']]){
+  assert.equal(await body.locator('.m310-part[data-m310-part]').count(),10);
+  for(const [part,label] of [['head','头'],['hands','手'],['chest','胸部'],['belly','肚子'],['pelvis','私密部位'],['legs','腿'],['feet','脚'],['neck','颈部'],['upper','上身'],['waist','腰部']]){
     await body.locator('[data-m310-part='+part+']').click();
     assert.match(await body.locator('#m310PartHeading').innerText(),new RegExp(label));
-    assert.equal(await body.locator('[data-m310-item]').count(),0);
+    assert.equal(await body.locator('[data-m310-item]:enabled').count(),0);
   }
   assert(await body.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   assert(await body.locator('[data-m310-part=pelvis]').evaluate(e=>e.getBoundingClientRect().height>=44));
@@ -41,17 +41,17 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.evaluate(fixture);
   await page.evaluate(id=>N2Items.addItem('__body_fixture',3,id),actor);
   await body.locator('[data-m310-part=hands]').click();
-  assert.equal(await body.locator('[data-m310-item]').count(),0);
+  assert.equal(await body.locator('[data-m310-item]:enabled').count(),0);
   assert.equal(await page.evaluate(id=>M3Body.use(id,'hands','__body_fixture').ok,actor),false);
   await body.locator('[data-m310-part=head]').click();
-  await body.locator('[data-m310-item="0"]').click();
+  await body.locator('.m310-items li').filter({hasText:'回归测试用'}).getByRole('button').click();
   assert.match(await body.locator('#m310Score').innerText(),/675 \/ 1000/);
   assert.match(await body.locator('.m310-history').innerText(),/头 · 回归测试用.*\+175/s);
   await body.locator('[data-m310-part=feet]').click();
-  await body.locator('[data-m310-item="0"]').click();
+  await body.locator('.m310-items li').filter({hasText:'回归测试用'}).getByRole('button').click();
   assert.match(await body.locator('#m310Score').innerText(),/1000 \/ 1000/);
   assert.match(await body.locator('.m310-history').innerText(),/脚 · 回归测试用.*\+325/s);
-  assert(await body.locator('[data-m310-item="0"]').isDisabled());
+  assert(await body.locator('.m310-items li').filter({hasText:'回归测试用'}).getByRole('button').isDisabled());
   assert.equal(await page.evaluate(id=>N2Items.getCount('__body_fixture',id),actor),1);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.evaluate(()=>M3Body.open(GameUI));

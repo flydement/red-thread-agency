@@ -220,7 +220,7 @@
       const tier=tpSubOptions.request_fee[variant]||tpSubOptions.request_fee.mid;
       const targetAmt=n2().hasSuccubusTraining?.(actor.id)?tier.amount*2:tier.amount;
       const ap=n2().profile?.(actor.id)||{};
-      const flirt=clamp100(ap.flirt,0);
+      const flirt=n2().effectiveStat(actor.id,'flirt');
       const wealthMap={poor:0,modest:0.05,comfortable:0.12,wealthy:0.20,rich:0.26};
       const wealthBonus=wealthMap[partner.wealthTier]||0.06;
       const chance=Math.max(0.10,Math.min(0.92,0.25+row.affection*0.004+flirt*0.003+wealthBonus+tier.bonus));
@@ -679,10 +679,10 @@
     if(window.FamilyLife.related(e,actor.id,m.male.id)||window.FamilyLife.related(e,actor.id,m.female.id))return bad('存在亲缘限制。');
     const refusal=e.romanticPreferenceReason(actor,m[lead]);
     if(refusal)return bad(refusal);
-    const appeal=Math.min(100,Math.max(0,Number(n2().profile(actor.id)?.appeal)||0));
+    const appeal=n2().effectiveStat(actor.id,'appeal');
     // Appeal affects only whether the application gets a favourable reception,
     // not anybody's explicit answer or the existing invitation checks.
-    if(rng()>=.25+appeal*.006)return bad('家庭暂未接受申请。没有新增关系或扣费。');
+    if(rng()>=Math.min(.95,.25+appeal*.006))return bad('家庭暂未接受申请。没有新增关系或扣费。');
     return window.HouseholdRelations.inviteSecret(e,mid,lead,actor.id,'match',rng,{includeSameSex:true});
   }
   function syncPrivateAffinity(e,actorId,peerId){
@@ -780,7 +780,7 @@
       if(!Number.isFinite(bal)||bal<fee)return bad(`余额不足，强行加入需要 ¥${fee.toLocaleString('zh-CN')}（当前 ¥${Number.isFinite(bal)?bal.toLocaleString('zh-CN'):0}），未扣款。`);
       if(!n2().pay(fee,actor.id))return bad('余额不足，未扣款。');
     }else{
-      const appeal=Math.min(100,Math.max(0,Number(n2().profile(actor.id)?.appeal)||0));
+      const appeal=n2().effectiveStat(actor.id,'appeal');
       const rap=Math.min(100,Math.max(0,Number(n2().rapport(target.id))||0));
       const chance=Math.min(0.92,0.28+appeal*0.004+rap*0.004);
       if(rng()>=chance)return bad(`${target.name} 暂时拒绝了你的${visibility==='open'?'公开':'秘密'}第三者申请，未扣费。`);

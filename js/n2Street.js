@@ -96,7 +96,8 @@
       ['school','临江进修学校','学历进修与知识培训',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前 · '+(actor.edu||'未登记')],
       ['hongxing','红星饭店','恢复精力 · 每日限 5 次','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100'],
       ['pawn','金钱当铺','精力换钱 · 成年限定','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100'],
-      ['beauty','美容医院','外观护理 · 成年限定','四个项目 · 可预览实际加成']
+      ['beauty','美容医院','外观护理 · 成年限定','四个项目 · 可预览实际加成'],
+      ['clothing','服装店','头戴 · 身穿 · 脚穿','九件可装备商品']
     ];
     const ndMsg=nearDeathReason(actor);
     openPanel(ui,'临江县商业街',actor,
@@ -126,6 +127,7 @@
         listen(root,'hongxing',guardShop(()=>hongxing(ui)));
         listen(root,'pawn',guardShop(()=>pawn(ui)));
         listen(root,'beauty',guardShop(()=>beauty(ui)));
+        listen(root,'clothing',guardShop(()=>clothing(ui)));
         listen(root,'close',()=>ui.closeModal());
       },{focus:focus?btnSelector(focus):''});
   }
@@ -188,6 +190,44 @@
     }
     api().save();
     return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
+  }
+  function clothing(ui,notice,focus){
+    const model=api(),actor=model?.actor(),store=window.M3Clothing, inv=window.N2Items;
+    if(!actor){open(ui);return;}
+    const cards=(part)=>store.catalog.filter(row=>row.part===part).map(row=>{
+      const stock=inv.getCount(row.id,actor.id);
+      const unavailable=!canPay(actor,row.price);
+      return '<article class="m314-product"><img src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name+'商品立绘')+'">'+
+        '<div><strong>'+safe(ui,row.name)+'</strong><p class="item-desc">'+safe(ui,row.desc)+'</p>'+
+        '<p class="item-desc">身体值 +'+row.points+' · 持有 '+stock+' 件'+(window.M3Body.describeStats(row.statEffects)?' · '+window.M3Body.describeStats(row.statEffects):'')+'</p></div>'+
+        '<button type="button" data-n2-street="buy-'+row.id+'" class="btn-subtle" '+(unavailable?'disabled':'')+'>'+
+        (unavailable?'余额不足 · ':'购买 · ')+cash(row.price)+'</button></article>';
+    }).join('');
+    openPanel(ui,'服装店',actor,'<p class="item-desc">商品先放进背包。装备后才会显示在全身图上；同一部位替换时，旧装备不会退回。</p>'+
+      store.categories.map(([id,label])=>'<section class="m314-category"><h3>'+label+'</h3>'+
+        '<div class="m314-products">'+cards(id)+'</div></section>').join('')+
+      actions(button('clothing-body','去我的外观')+button('clothing-bag','看我的物品')),root=>{
+        listen(root,'clothing-body',()=>window.M3Body.open(ui,{onBack:()=>clothing(ui),backLabel:'返回服装店'}));
+        listen(root,'clothing-bag',()=>inv.openListModal(ui));
+        for(const row of store.catalog)listen(root,'buy-'+row.id,()=>{
+          if(!sameActor(actor)){open(ui);return;}
+          const source=model.walletMode(actor.id);
+          openPanel(ui,'确认购买 · '+row.name,actor,checkout(ui,actor,row.price)+
+            '<p class="item-desc">购买后放入背包，不会自动装备或加分。</p>'+
+            actions(button('clothing-cancel','返回服装店')+button('clothing-confirm','确认购买',true)),dialog=>{
+              const submit=dialog.querySelector(btnSelector('clothing-confirm'));
+              submit.disabled=!canPay(actor,row.price);
+              listen(dialog,'clothing-cancel',()=>clothing(ui,null,btnSelector('buy-'+row.id)));
+              listen(dialog,'clothing-confirm',()=>{
+                if(!dialog.isConnected||submit.disabled)return;
+                submit.disabled=true;
+                const result=store.buy(actor.id,row.id,source);
+                if(result.ok)ui.renderAll?.();
+                clothing(ui,result,btnSelector('buy-'+row.id));
+              });
+            });
+        });
+      },{backTo:()=>open(ui,'clothing'),notice,focus});
   }
   function beauty(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
@@ -763,8 +803,8 @@
   function calcHotelBargainChance(actor,amount,model){
     const tier=HOTEL_BARGAIN_TIERS.find(t=>t.amount===Number(amount))||HOTEL_BARGAIN_TIERS[0];
     if(tier.amount<=0)return 0;
-    const rawFlirt=Number((model?.profile?model.profile(actor?.id)?.flirt:null)??actor?.flirt??0);
-    const flirt=Number.isFinite(rawFlirt)?Math.max(0,Math.min(100,Math.round(rawFlirt))):0;
+    const rawFlirt=Number(model?.effectiveStat?.(actor?.id,'flirt')??(model?.profile?model.profile(actor?.id)?.flirt:null)??actor?.flirt??0);
+    const flirt=Number.isFinite(rawFlirt)?Math.max(0,Math.round(rawFlirt)):0;
     return Math.max(0.05,Math.min(0.95,Math.round((tier.baseChance+flirt*0.006)*1000)/1000));
   }
   function resolveHotelBargain(actor,amount,model,rng=Math.random){
@@ -1007,7 +1047,7 @@
           if(bPreview){
             if(bAmt>0){
               const ch=calcHotelBargainChance(actor,bAmt,model);
-              const fl=Math.max(0,Math.min(100,Math.round(Number(model?.profile?.(actor.id)?.flirt??actor.flirt??0)||0)));
+              const fl=Math.max(0,Math.round(Number(model?.effectiveStat?.(actor.id,'flirt')??actor.flirt??0)||0));
               bPreview.textContent=`当前风骚值 ${fl}，讲价 ¥${bAmt.toLocaleString('zh-CN')} 成功率约 ${Math.round(ch*100)}%；成功后额外入账 +¥${bAmt.toLocaleString('zh-CN')} 并额外扣除精力 ${bTier.extraEnergy} 点。`;
             }else{
               bPreview.textContent='当前不讲价，无额外收益与额外精力消耗。';
@@ -1071,6 +1111,6 @@
         });
       });
   }
-  function openShop(ui,shopId){if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
+  function openShop(ui,shopId){if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();

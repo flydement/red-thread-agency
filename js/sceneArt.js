@@ -2133,11 +2133,11 @@
     return canvas;
   }
 
-  // Each storefront is also a real button. The nine 128-pixel slices join into a panorama.
+  // Each storefront is also a real button. The ten 128-pixel slices join into a panorama.
   function bakeShoppingStreet(){
-    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963,1152,182);
+    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963,1280,182);
     gradient(0,92,'#97c9cb','#ffe5b4');
-    for(let x=0;x<1152;x+=12){
+    for(let x=0;x<1280;x+=12){
       const y=12+int(24);
       rect(x,y,12,66,'#94aaa4');rect(x+3,y+4,3,41,'#c3c3ac');
     }
@@ -2151,7 +2151,8 @@
       ['进修学校','#be7758','#484747',35],
       ['红星饭店','#e6c7b2','#b8332a',24],
       ['金钱当铺','#6d7778','#3f4a4c',16],
-      ['美容医院','#dfcfd8','#733f70',23]
+      ['美容医院','#dfcfd8','#733f70',23],
+      ['服装店','#dfcba7','#376666',27]
     ];
     shops.forEach(([name,wall,c,y],i)=>{
       const x=128*i;
@@ -2205,10 +2206,14 @@
           for(let g=0;g<3;g++)rect(x+lx+4+g*6,121,2,24,'#b98e46');
           for(let h=0;h<3;h++)rect(x+lx+2,125+h*8,18,2,'#b98e46');
         }
-      }else{
+      }else if(i===8){
         ellipse(x+64,44,18,18,'#fff2e8');
         path([[x+64,30],[x+68,40],[x+77,44],[x+68,48],[x+64,58],[x+60,48],[x+51,44],[x+60,40]],'#875681');
         for(const xx of [22,106]){rect(x+xx-6,122,12,21,'#f4d9e5');rect(x+xx-4,124,8,17,'#ad7097');}
+      }else{
+        rect(x+45,38,38,28,'#f6e5c5');
+        path([[x+57,43],[x+62,47],[x+67,47],[x+71,43],[x+80,49],[x+76,54],[x+72,52],[x+72,62],[x+56,62],[x+56,52],[x+52,54],[x+48,49]],'#47736a');
+        for(const [xx,col] of [[20,'#ab6860'],[96,'#d2ae64']])rect(x+xx,119,11,23,col);
       }
       flowers(x+(i%2?99:23),168);
       rect(x+47,159,37,3,'#f8dbb4');

@@ -18,6 +18,8 @@
  *     buyLocation: string,  // 购买地点说明（可选，后续补充）
  *     price: number         // 预留价格字段（可选）
  *     type: string          // consumable（默认）或 equipment
+ *     statEffects: object   // 装备时独立增加 appeal/flirt，不写回基础属性
+ *     wearArt: string       // 可选：匹配 300×390 全身图的透明 SVG 图层
  *     bodyEffects: object   // 可选：按部位设置点数；装备可用 0 点纯外观
  *   }
  * - 存档字段：state.n2.profiles['p:<actorId>'].items = { [itemId]: count }
@@ -50,12 +52,17 @@
     const type=def.type==='equipment'?'equipment':'consumable';
     const bodyEffects={};
     for(const [part,points] of Object.entries(def.bodyEffects||{})){
-      if(['head','hands','chest','belly','pelvis','legs','feet'].includes(part)&&
+      if(['head','neck','upper','hands','chest','belly','waist','pelvis','legs','feet'].includes(part)&&
         Number.isSafeInteger(points)&&points>=(type==='equipment'?0:1)&&points<=1000)bodyEffects[part]=points;
     }
     return {
       id,
       type,
+      statEffects:Object.freeze(Object.fromEntries(['appeal','flirt'].flatMap(key=>{
+        const n=def.statEffects?.[key];
+        return type==='equipment'&&Number.isSafeInteger(n)&&n>0?[[key,n]]:[];
+      }))),
+      wearArt:typeof def.wearArt==='string'?def.wearArt:'',
       bodyEffects:Object.freeze(bodyEffects),
       name:typeof def.name==='string'&&def.name.trim()?def.name.trim():id,
       desc:typeof def.desc==='string'?def.desc.trim():'',
