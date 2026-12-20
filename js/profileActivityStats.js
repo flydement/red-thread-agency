@@ -109,7 +109,7 @@
       'neighbor-links':' 段','neighbor-activity-kinds':' 项','neighbor-discovered':' 段',
       'outside-involved':' 段','outside-unexposed':' 段','outside-history':' 条','unfaithful-history':' 条','secret-birth-pending':' 项'
     };
-    const showZero=new Set(['spouse-intimacy','confessions','forgiveness','hotel-count','body-feast','sell-body','fifty-shades','hotel-contest','hotel-play']);
+    const showZero=new Set(['spouse-intimacy','confessions','forgiveness','hotel-count','body-feast','sell-body','fifty-shades','hotel-contest','hotel-play','nude-model']);
     const group=(id,label,items)=>{
       const kept=items.filter(row=>showZero.has(row[0])||n(row[2])>0).map(([id,label,count,qualifier])=>({id,label,count:n(count),...(units[id]?{unit:units[id]}:{}),...(qualifier?{qualifier}:{})}));
       if(kept.length)groups.push({id,label,items:kept});
@@ -149,6 +149,10 @@
       ['monastic-cleanse','六根清净',monastic.filter(r=>r.cleansed===true).length],
       ['monastic-return','归家',monastic.filter(r=>r.stage==='returned').length],
       ['monastic-rebirth','涅槃重生',monastic.filter(r=>r.stage==='reborn').length]
+    ]);
+    const role=window.N2?.selectedId?.();
+    if(Number.isFinite(p.age)&&p.age>=18&&(!role||role===id))group('art','艺术献身',[
+      ['nude-model','裸体模特',s.n2?.profiles?.['p:'+id]?.artFigureModelCount]
     ]);
     if(!adult)return groups;
     const disclosure=disclosureCounts(s,id);

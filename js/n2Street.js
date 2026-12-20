@@ -114,13 +114,14 @@
     dialog.querySelector(btnSelector(cancelId))?.focus({preventScroll:true});
   }
   let releaseLabel=null;
-  function openPanel(ui,title,actor,body,bind,{backTo,backLabel='返回商业街',notice,focus}={}){
+  function openPanel(ui,title,actor,body,bind,{backTo,backLabel='返回商业街',notice,focus,walletSource}={}){
     releaseLabel?.();
+    const personalWallet=walletSource==='personal';
     ui.openModal('<section class="relationship-desk" id="n2StreetPanel" aria-labelledby="n2StreetTitle">'+
       '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="n2StreetTitle" tabindex="-1">'+safe(ui,title)+'</h2>'+
       (backTo?button('back',backLabel):'')+'</div>'+
-      '<p class="n2-street-wallet"><span>'+safe(ui,api().walletLabel(actor.id))+'</span><strong id="n2StreetBalance">'+cash(profile(actor).balance)+'</strong>'+
-      '<small>'+(api().walletMode(actor.id)==='shared'?'与红娘共用':'不扣事务所资金')+'</small></p></header>'+hint(ui,notice)+'<div class="n2-street-body">'+body+'</div></section>','n2-street-modal');
+      '<p class="n2-street-wallet"><span>'+safe(ui,personalWallet?'个人钱包':api().walletLabel(actor.id))+'</span><strong id="n2StreetBalance">'+cash(personalWallet?api().balance(actor.id,'personal'):profile(actor).balance)+'</strong>'+
+      '<small>'+(!personalWallet&&api().walletMode(actor.id)==='shared'?'与红娘共用':'与事务所资金分开')+'</small></p></header>'+hint(ui,notice)+'<div class="n2-street-body">'+body+'</div></section>','n2-street-modal');
     const root=document.getElementById('n2StreetPanel');
     const sheet=document.getElementById('modalSheet'),overlay=document.getElementById('modalOverlay');
     if(!root)return;
@@ -161,12 +162,13 @@
       ['hongxing','红星饭店','恢复精力 · 每日限 5 次','当前精力 '+api().energyText(actor.id)],
       ['pawn','金钱当铺','精力换钱 · 成年限定','当前精力 '+api().energyText(actor.id)],
       ['beauty','美容医院','外观护理 · 成年限定','外观护理 · 可预览实际效果'],
-      ['clothing','服装店','服装 · 配饰 · 身体护理','可试穿并比较装备加成']
+      ['clothing','服装店','服装 · 配饰 · 身体护理','可试穿并比较装备加成'],
+      ['gallery','艺术馆','模特兼职','时装走台 · 人体写生']
     ];
     const directory=[
       ['look','穿搭与形象',['shop','clothing','beauty','salon']],
       ['care','医疗与休息',['clinic','hongxing','hotel']],
-      ['career','工作与进修',['careers','school','pawn']]
+      ['career','工作与进修',['careers','school','pawn','gallery']]
     ];
     const storefronts=Object.fromEntries(stores.map(([id,name,category,info],index)=>[id,
       '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><canvas aria-hidden="true" data-store-art="'+index+'" width="128" height="182"></canvas>'+
@@ -198,6 +200,7 @@
         listen(root,'pawn',guardShop(()=>pawn(ui)));
         listen(root,'beauty',guardShop(()=>beauty(ui)));
         listen(root,'clothing',guardShop(()=>clothing(ui)));
+        listen(root,'gallery',guardShop(()=>gallery(ui)));
         listen(root,'close',()=>ui.closeModal());
       },{focus:focus?btnSelector(focus):''});
   }
@@ -1309,6 +1312,72 @@
         });
       });
   }
-  function openShop(ui,shopId,options){if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
+  const artJobs=[
+    {id:'fashion-model',label:'充当模特',reward:500,energy:8,description:'为艺术馆的服装展示摆姿势。'},
+    {id:'figure-model',label:'充当裸模',reward:2000,energy:15,description:'为成年人的闭门人体写生课担任模特。不上镜，不保存肖像。'}
+  ];
+  const artEnergyOptions={skipSuccubusHalve:true};
+  const figureCount=p=>Number.isSafeInteger(p?.artFigureModelCount)&&p.artFigureModelCount>=0?p.artFigureModelCount:0;
+  function gallery(ui,notice){
+    const model=api(),actor=model?.actor(),state=window.GameEngine.state;
+    if(!adult(actor)){ui.toast?.('艺术馆兼职仅限成年角色。','warn');return;}
+    const cost=job=>model.energyCost(actor.id,job.energy,artEnergyOptions).cost;
+    const why=job=>!adult(model.actor())||!sameActor(actor)||window.GameEngine.state!==state?'当前人物或存档已切换，未结算。':
+      nearDeathReason(actor)||
+      (model.getEnergy(actor.id)<=0||model.getEnergy(actor.id)<cost(job)?'精力不足，本场需要 '+cost(job)+' 点。':
+        model.balance(actor.id,'personal')+job.reward>1e9?'个人钱包空间不足，无法领取这笔报酬。':'');
+    const jobCard=job=>{
+      const reason=why(job);
+      const infos=job.id==='figure-model'?'完成后，「艺术献身」的裸体模特次数 +1。':'不计入「艺术献身」。';
+      return '<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+safe(ui,job.label)+' · +'+cash(job.reward)+'</strong>'+
+        '<p class="item-desc">'+safe(ui,job.description)+' 消耗 '+cost(job)+' 点精力。'+infos+'</p>'+
+        (reason?'<p class="item-desc">'+safe(ui,reason)+'</p>':'')+'</div>'+
+        '<button type="button" class="btn-subtle" data-n2-street="'+job.id+'" '+(reason?'disabled':'')+'>选择</button></article>';
+    };
+    openPanel(ui,'临江艺术馆',actor,
+      '<p class="item-desc">报酬结入本人钱包。仅在本人确认并完成后结算。</p>'+
+      catalogSection('gallery-work','模特兼职',artJobs.map(jobCard).join(''))+
+      '<p class="county-plan">艺术献身 · 裸体模特 <strong id="m380FigureCount">'+figureCount(profile(actor)).toLocaleString('zh-CN')+'</strong> 次</p>',
+      root=>artJobs.forEach(job=>listen(root,job.id,event=>{
+        const origin=event.currentTarget;
+        if(!root.isConnected||why(job)||root.querySelector('#m380ArtConfirm'))return;
+        const position=purchasePosition(origin),dialog=document.createElement('dialog');
+        dialog.id='m380ArtConfirm';dialog.className='m344-purchase-dialog';
+        dialog.setAttribute('aria-labelledby','m380ArtTitle');
+        dialog.innerHTML='<h2 class="section-heading" id="m380ArtTitle">'+safe(ui,job.label)+'</h2>'+
+          '<p class="item-desc">'+safe(ui,job.description)+' 本场报酬 '+cash(job.reward)+'，完成扣 '+cost(job)+' 点精力。</p>'+
+          '<p id="m380ArtStatus" class="item-desc" role="status"></p>'+
+          actions(button('art-cancel','取消')+button('art-confirm','确认并完成',true));
+        root.append(dialog);
+        let settled=false;
+        const dismiss=()=>{
+          settled=true;dialog.close();dialog.remove();restorePurchase(root,btnSelector(job.id),position);
+        };
+        listen(dialog,'art-cancel',dismiss);
+        dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
+        dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismiss();}});
+        listen(dialog,'art-confirm',()=>{
+          if(settled||!root.isConnected||!dialog.open)return;
+          const reason=why(job);
+          if(reason||!model.credit(job.reward,actor.id,{source:'personal'})){
+            dialog.querySelector('#m380ArtStatus').textContent=reason||'报酬无法入账，未扣精力。';
+            return;
+          }
+          settled=true;
+          const energy=model.spendEnergy(actor.id,job.energy,'艺术馆兼职',artEnergyOptions);
+          if(job.id==='figure-model'){
+            const p=profile(actor);
+            p.artFigureModelCount=Math.min(Number.MAX_SAFE_INTEGER,figureCount(p)+1);
+          }
+          model.save();dismiss();
+          ui.renderAll?.();
+          gallery(ui,{ok:true,msg:'已完成'+job.label+'，个人钱包 +'+cash(job.reward)+'。 '+energy.note,inlineReceipt:true});
+          restorePurchase(document.getElementById('n2StreetPanel'),btnSelector(job.id),position);
+        });
+        dialog.showModal();
+        dialog.querySelector(btnSelector('art-cancel'))?.focus({preventScroll:true});
+      })),{notice,backTo:()=>open(ui,'gallery'),walletSource:'personal'});
+  }
+  function openShop(ui,shopId,options){if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();
