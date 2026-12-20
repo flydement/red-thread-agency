@@ -483,10 +483,11 @@
     const dailyReason=used>=5?'今日已在红星饭店用餐 5 次，请明天再来。':'';
     const zeroReason=curE<=0?'精力已耗尽（0/100），休息与进食均无法恢复，请前往华佗诊所使用恢复大法。':'';
     const fullReason=curE>=100?'精力已满（100/100），无需进食恢复。':'';
+    const food=window.M3Body?.benefits(actor.id).food||0;
     openPanel(ui,'红星饭店',actor,
       '<p class="county-plan">当前精力 <strong>'+curE+'/100</strong> · 今日已用餐 '+used+'/5 次</p>'+
-      '<p class="item-desc">每份恢复 5–20 精力，每人每天最多 5 次（精力为 0 时无法通过进食恢复）。</p>'+
-      hongxingMeals.map(m=>item(ui,actor,{id:m.id,label:m.label,info:'恢复精力 +'+m.gain,price:m.price},zeroReason||dailyReason||fullReason)).join(''),root=>{
+      '<p class="item-desc">每份基础恢复 5–20 精力，每人每天最多 5 次（精力为 0 时无法通过进食恢复）。'+(food?' 当前身体值：每餐额外 +'+food+'。':'')+'</p>'+
+      hongxingMeals.map(m=>item(ui,actor,{id:m.id,label:m.label,info:'恢复精力 +'+(m.gain+food),price:m.price},zeroReason||dailyReason||fullReason)).join(''),root=>{
         for(const meal of hongxingMeals){
           listen(root,meal.id,()=>{
             if(!sameActor(actor)){open(ui);return;}
@@ -499,7 +500,7 @@
             if(meal.price>0&&!api().pay(meal.price,actor.id)){
               hongxing(ui,{ok:false,msg:'余额不足，需要 '+cash(meal.price)+'。'},btnSelector(meal.id));return;
             }
-            const r=api().restoreEnergy(actor.id,meal.gain);
+            const r=api().restoreEnergy(actor.id,meal.gain+(window.M3Body?.benefits(actor.id).food||0));
             prof.hongxingCount=(Number(prof.hongxingCount)||0)+1;
             api().save();
             ui.renderAll?.();
@@ -956,7 +957,11 @@
           const preview=calcHotelOutcome(actor,guests,askFee,model);
           const bAmt=Number(bSel?.value)||0;
           const bTier=HOTEL_BARGAIN_TIERS.find(t=>t.amount===bAmt)||HOTEL_BARGAIN_TIERS[0];
-          if(ePreview)ePreview.textContent=String(preview.energyCost)+(bTier.extraEnergy?'（若讲价成功再 -'+bTier.extraEnergy+'）':'');
+          if(ePreview){
+            const base=model.energyCost(actor.id,preview.energyCost,{bodyActivity:'intimacy'});
+            const higher=model.energyCost(actor.id,preview.energyCost+bTier.extraEnergy,{bodyActivity:'intimacy'});
+            ePreview.textContent=String(base.cost)+(bTier.extraEnergy?'（若讲价成功共 '+higher.cost+'）':'');
+          }
           if(bPreview){
             if(bAmt>0){
               const ch=calcHotelBargainChance(actor,bAmt,model);
@@ -994,7 +999,7 @@
           const succubusOn=Boolean(model.hasSuccubusTraining?.(actor.id));
           const totalEnergyCost=outcome.energyCost+bargain.extraEnergy;
           const totalReward=succubusOn?outcome.totalReward*2:outcome.totalReward;
-          const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房'):null;
+          const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房',{bodyActivity:'intimacy'}):null;
           let feeNote='';
           if(totalReward>0){
             const credited=model.credit(totalReward,actor.id);

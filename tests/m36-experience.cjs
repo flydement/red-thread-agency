@@ -12,7 +12,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
     e.state.members=[];e.state.friends=[];e.state.dating=[];e.state.marriages=[];
     const make=(name,gender)=>({ ...e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}), name, age:32, status:'single',
-      job:'职工', countyHouseholdPressure:false, n2HotelPreference:true, privateCompanionIntimacyPreference:true });
+      job:'职工', rareOccName:'', countyHouseholdPressure:false, n2HotelPreference:true, privateCompanionIntimacyPreference:true });
     const a=make('启信人','F'), b=make('客居人','M');e.state.members=[a,b];e.state.day=10;
     N2.select(GameUI,a.id);N2.profile(a.id).personalBalance=20000;N2.profile(b.id).personalBalance=20000;N2.save();
     return [a.id,b.id];

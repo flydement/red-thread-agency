@@ -251,7 +251,7 @@
     if(payment?.personal&&!payment.debit())return fail('个人余额不足，未扣款。');
 
     if (actor && window.N2?.spendEnergy) {
-      window.N2.spendEnergy(actor.id, 5 * ids.length, '匿名者活动');
+      window.N2.spendEnergy(actor.id, 5 * ids.length, '匿名者活动',{bodyActivity:'intimacy'});
     }
     window.PrivateHistory?.recordMany?.(eng, group);
     const nextCounts = Object.create(null);

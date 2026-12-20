@@ -34,6 +34,7 @@
   const bad=msg=>({ok:false,msg}),good=msg=>({ok:true,msg});
   const today=()=>E().state.day;
   const readyActor=()=>{const a=N()?.actor();return a?.age>=18&&N().playable(a)?a:null;};
+  const workCost=(id,raw)=>N().energyCost(id,raw,{skipSuccubusHalve:true,bodyActivity:'work'}).cost;
   function view(){
     const a=readyActor();if(!a)return null;
     const day=today(), p=N().profile(a.id), record=p.sideJob;
@@ -46,7 +47,7 @@
     if(active&&!active.complete&&!active.expired){
       if(E().state.currentScene!==active.scene)reason='需要先到工作地点。';
       else if(onShift)reason='今天已完成一次兼职，下一次须等明天。';
-      else if(N().getEnergy(a.id)<=active.energy)reason=`精力不足，须高于 ${active.energy}，以免耗尽。`;
+      else if(N().getEnergy(a.id)<=workCost(a.id,active.energy))reason=`精力不足，须高于 ${workCost(a.id,active.energy)}，以免耗尽。`;
     }
     const history=(Array.isArray(p.sideJobHistory)?p.sideJobHistory:[]).filter(r=>byId.has(r?.id)&&Number.isSafeInteger(r.day)&&r.day>0).slice(0,5);
     const rep=reputation(p,day);
@@ -73,9 +74,9 @@
     if(kind==='shift'){
       if(active.expired||active.complete)return bad('本兼职已到期或已经完工。');
       if(v.reason)return bad(v.reason);
-      N().spendEnergy(actorId,active.energy,'兼职到岗',{skipSuccubusHalve:true});
+      const paid=N().spendEnergy(actorId,active.energy,'兼职到岗',{skipSuccubusHalve:true,bodyActivity:'work'});
       p.sideJob.done=active.progress+1;p.sideJobLastShift=day;N().save();
-      return good(`已到岗，工时 ${p.sideJob.done}/${active.shifts}，精力 −${active.energy}。`);
+      return good(`已到岗，工时 ${p.sideJob.done}/${active.shifts}，精力 −${paid.spent}。`);
     }
     if(kind==='claim'&&active.complete){
       if(!N().credit(active.pay,actorId,{source:'personal'}))return bad('个人钱包暂不能收款，可以稍后再领。');
@@ -104,9 +105,9 @@
       ${a?`<article class="county-plan"><h3>${a.title}</h3><p>${esc(place(a.scene))} · 第 ${a.deadline} 天截止 · 工时 ${a.progress}/${a.shifts}</p>
         <p>${a.expired?'未在期限内完成，无法领薪。':a.complete?'全部工时已完成，薪酬可领取。':esc(v.reason||'已到达工作地点，可以开始当日班次。')}</p>
         <div class="county-choices">${a.complete?'<button class="btn-primary" data-m3-income-act="claim" type="button">领取本人薪酬</button>':
-        `${a.expired?'':`<button class="btn-subtle" data-m3-income-travel="${a.scene}" type="button">去工作地点</button><button class="btn-primary" data-m3-income-act="shift" type="button" ${v.reason?'disabled':''}>到岗 · 精力 −${a.energy}</button>`}
+        `${a.expired?'':`<button class="btn-subtle" data-m3-income-travel="${a.scene}" type="button">去工作地点</button><button class="btn-primary" data-m3-income-act="shift" type="button" ${v.reason?'disabled':''}>到岗 · 精力 −${workCost(v.actorId,a.energy)}</button>`}
           <button class="btn-subtle" data-m3-income-act="drop" type="button">${a.expired?'清除已过期兼职':'放弃兼职（未结算不发薪）'}</button>`}</div></article>`:''}
-      ${(!a||a.expired)?v.offers.map(j=>`<article class="county-plan"><h3>${j.title}</h3><p>${j.detail}</p><p>${esc(place(j.scene))} · ${j.days} 天内上班 ${j.shifts} 次 · 每次精力 −${j.energy} · 完工 ¥${j.pay}</p>
+      ${(!a||a.expired)?v.offers.map(j=>`<article class="county-plan"><h3>${j.title}</h3><p>${j.detail}</p><p>${esc(place(j.scene))} · ${j.days} 天内上班 ${j.shifts} 次 · 每次精力 −${workCost(v.actorId,j.energy)} · 完工 ¥${j.pay}</p>
       <button class="btn-subtle" type="button" data-m3-income-act="hire" data-m3-income-id="${j.id}" ${j.locked?'disabled':''}>${j.locked?'当地口碑满 2 点解锁':'接下兼职'}</button></article>`).join(''):''}
       ${v.history.length?`<details class="county-plan"><summary>最近领薪 · ${v.history.length} 笔</summary><ul>${v.history.map(r=>`<li>第 ${r.day} 天 · ${byId.get(r.id).title} · +¥${byId.get(r.id).pay}</li>`).join('')}</ul></details>`:''}</section>`,'n2-street-modal');
     const pane=document.getElementById('m3Income');

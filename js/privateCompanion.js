@@ -185,7 +185,7 @@
       if(t.intimateCount===1)delete t.nextCheckDay; // Old text-only activity is not a private encounter.
       if(!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
     }
-    const eSpent=window.N2?.spendEnergy?window.N2.spendEnergy(actorId,5,'私密伴侣互动'):null;
+    const eSpent=window.N2?.spendEnergy?window.N2.spendEnergy(actorId,5,'私密伴侣互动',{bodyActivity:'intimacy'}):null;
     window.PrivateHistory?.recordMany?.(eng,people);
     const flirtReward=window.N2?.awardFlirtBonus?.(people,'私密伴侣')||{total:0,msg:''};
     eng.saveGame();

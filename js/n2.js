@@ -117,16 +117,20 @@
     save();
     return {ok:true,remaining:d,untilDay:p.succubusTrainingUntilDay,msg:`已启用「性奴魅魔培训」（剩余 ${d} 天）。`};
   };
-  const spendEnergy=(id,cost=5,label='此互动',opts={})=>{
-    const cur=getEnergy(id);
+  function energyCost(id,cost,opts={}){
     const raw=Math.max(0,Math.round(Number(cost)||0));
-    const halved=!opts?.skipSuccubusHalve&&hasSuccubusTraining(id)&&raw>0;
-    const c=halved?Math.max(1,Math.ceil(raw*0.5)):raw;
-    const next=Math.max(0,Math.min(100,cur-c));
+    const halved=!opts.skipSuccubusHalve&&hasSuccubusTraining(id)&&raw>0;
+    const standard=halved?Math.max(1,Math.ceil(raw*0.5)):raw;
+    const final=window.M3Body?.cost(id,standard,opts.bodyActivity)??standard;
+    return {cost:final,halved,bodySaved:standard-final};
+  }
+  const spendEnergy=(id,cost=5,label='此互动',opts={})=>{
+    const cur=getEnergy(id),calc=energyCost(id,cost,opts);
+    const next=Math.max(0,Math.min(100,cur-calc.cost));
     setEnergy(id,next);
-    const spent=cur-next;
-    const exhausted=next===0;
-    return {ok:true,before:cur,after:next,spent,halved,exhausted,note:`精力 -${spent}${halved?'（魅魔培训减半）':''}（${next}/100）${exhausted?' · 已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）':''}`};
+    const spent=cur-next,exhausted=next===0,{halved,bodySaved}=calc;
+    return {ok:true,before:cur,after:next,spent,halved,bodySaved,exhausted,
+      note:`精力 -${spent}${halved?'（魅魔培训减半）':''}${bodySaved?'（身体值减耗 '+bodySaved+'）':''}（${next}/100）${exhausted?' · 已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法（¥500）':''}`};
   };
   const restoreEnergy=(id,amount)=>{
     const cur=getEnergy(id);
@@ -142,7 +146,7 @@
       if(Number(p.succubusTrainingUntilDay)>0&&Number(p.succubusTrainingUntilDay)<=curDay)p.succubusTrainingUntilDay=0;
       if(p.energyDay===curDay)continue;
       const cur=Number.isFinite(Number(p.energy))?Math.max(-100,Math.min(100,Math.round(Number(p.energy)))):100;
-      if(cur>0)p.energy=Math.min(100,cur+50);
+      if(cur>0)p.energy=Math.min(100,cur+(window.M3Body?.benefits(k.slice(2)).overnight??50));
       p.energyDay=curDay;
       p.hongxingDay=curDay;
       p.hongxingCount=0;
@@ -480,6 +484,7 @@
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}${a.age>=18&&((Number(p.sellBodyCount)||0)>0||(Number(p.bodyFeastCount)||0)>0)?` · 卖身 ${Number(p.sellBodyCount)||0} 次 · 人体盛宴 ${Number(p.bodyFeastCount)||0} 次`:''}</div>
       </div>
       <div class="county-choices" style="margin:8px 0;">
+        ${window.M3Body?`<button type="button" class="btn-jade" id="m310Appearance">我的外观 · 身体值 ${window.M3Body.score(a.id)}/1000</button>`:''}
         <button type="button" class="btn-subtle btn-xs" id="n2ProfileFavToggle">${isFavorite(a.id)?'★ 已收藏主角（点击取消）':'☆ 收藏为主角'}</button>
         <button type="button" class="btn-subtle btn-xs" id="n2ProfileToggleNoEx">${a.preferNoEx?'🚫 介意有前任：已开':'○ 介意有前任：未开'}</button>
         ${!a.isForeign?`<button type="button" class="btn-subtle btn-xs" id="n2ProfileToggleIntl">${a.preferIntl?'🌍 偏好跨国恋：已开':'○ 偏好跨国恋：未开'}</button>`:''}
@@ -569,6 +574,9 @@
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
       if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
     }));
+    document.getElementById('m310Appearance')?.addEventListener('click',()=>{
+      if(actor()?.id===a.id)window.M3Body.open(ui,{onBack:()=>reopen()});
+    });
     document.getElementById('n2ProfileFavToggle')?.addEventListener('click',()=>{
       if(actor()?.id!==a.id)return;
       const out=toggleFavorite(a.id);
@@ -1498,7 +1506,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,getEnergy,setEnergy,isNearDeath,canSpendEnergy,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

@@ -85,7 +85,7 @@
     const result=record(eng,ctx,mode);
     if(!result)return {ok:false,msg:'暂时无法登记，未记次。'};
     const pregnancy=mode==='risk'?window.SpousePregnancy.riskChance(eng,m,pregnancyIds,rng):'';
-    const eSpent=eActorId&&window.N2?.spendEnergy?window.N2.spendEnergy(eActorId,5,'伴侣亲密'):null;
+    const eSpent=eActorId&&window.N2?.spendEnergy?window.N2.spendEnergy(eActorId,5,'伴侣亲密',{bodyActivity:'intimacy'}):null;
     eng.saveGame();
     return {ok:true,msg:`${modes[mode].label}完成：好感度 +${result.gained}，满意度 ${result.sat>=0?'+':''}${result.sat}，恩爱次数 +1。${eSpent?eSpent.note+' ':''}${pregnancy}`};
   }

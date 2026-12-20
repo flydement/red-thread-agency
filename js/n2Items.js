@@ -17,6 +17,7 @@
  *     targetLabel: string,  // 目标场景显示文案（可选）
  *     buyLocation: string,  // 购买地点说明（可选，后续补充）
  *     price: number         // 预留价格字段（可选）
+ *     bodyEffects: object   // 可选：按部位 id 配置身体值增量，如 { head: 10 }
  *   }
  * - 存档字段：state.n2.profiles['p:<actorId>'].items = { [itemId]: count }
  *   旧存档无该字段时自动视为 {}。
@@ -45,8 +46,14 @@
     if(!def||typeof def!=='object')return null;
     const id=typeof def.id==='string'?def.id.trim():'';
     if(!id)return null;
+    const bodyEffects={};
+    for(const [part,points] of Object.entries(def.bodyEffects||{})){
+      if(['head','hands','chest','belly','pelvis','legs','feet'].includes(part)&&
+        Number.isSafeInteger(points)&&points>0&&points<=1000)bodyEffects[part]=points;
+    }
     return {
       id,
+      bodyEffects:Object.freeze(bodyEffects),
       name:typeof def.name==='string'&&def.name.trim()?def.name.trim():id,
       desc:typeof def.desc==='string'?def.desc.trim():'',
       image:typeof def.image==='string'?def.image.trim():'',
@@ -159,7 +166,7 @@
     return {ok:true,count:bag[key]};
   }
 
-  function removeItem(itemId,amount=1,actorId){
+  function removeItem(itemId,amount=1,actorId,{save=true}={}){
     const key=typeof itemId==='string'?itemId.trim():'';
     const delta=clampCount(Number(amount));
     if(!key||delta<=0)return {ok:false,count:0,msg:'道具或数量无效。'};
@@ -170,7 +177,7 @@
     const next=cur-delta;
     if(next>0)bag[key]=next;
     else delete bag[key];
-    N()?.save?.();
+    if(save)N()?.save?.();
     return {ok:true,count:next};
   }
 
