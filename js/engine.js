@@ -13,6 +13,25 @@
   const DIRECT_CHECKPOINT_KEY = 'red_thread_agency_m3_direct_checkpoint_v1';
   const PRACTICE_SESSION_KEY = 'red_thread_agency_m3_active_slot';
 
+  // New random street visitors: 16–17, 18–35, 36–45, 46–70 (sum 100).
+  const streetAgeWeights = {
+    market:[1,74,21,4], park:[2,80,15,3], milktea:[5,89,5,1],
+    teachers:[1,74,20,5], industrial:[0,77,20,3], station:[1,81,15,3],
+    mahjong:[0,63,25,12], teahouse:[1,68,24,7], nightmarket:[2,85,11,2],
+    nightclub:[0,93,6,1], ktv:[0,89,10,1], morning_alley:[1,74,19,6],
+    creative_park:[3,86,9,2], river_jog:[3,84,11,2], old_town_lane:[2,72,20,6],
+    office_plaza:[0,79,18,3], bistro_alley:[0,84,14,2], police_compound:[0,73,22,5],
+    dock_billiards:[0,83,14,3], intl_district:[0,81,16,3], film_studio:[0,87,11,2]
+  };
+  function streetEncounterAge(sceneId, adultOnly) {
+    const [teen,young,mid] = Object.hasOwn(streetAgeWeights,sceneId)?streetAgeWeights[sceneId]:[2,80,15,3];
+    let roll=Math.random()*100;
+    if(!adultOnly&&roll<teen)return randInt(16,17);
+    roll-=teen+young;
+    if(roll<0)return randInt(18,35);
+    return roll<mid?randInt(36,45):randInt(46,70);
+  }
+
   function getNextSaveUid(save) {
     let next = Number.isSafeInteger(save.nextUid) && save.nextUid >= 100 ? save.nextUid : 100;
     const bumpId = value => {
@@ -793,9 +812,7 @@
         age = Math.random() < 0.30 ? randInt(59, 70) : randInt(48, 58);
       } else if (opts.streetEncounter) {
         // Street encounters only; custom sandbox ranges and explicitly themed roles keep priority.
-        const roll = Math.random();
-        age = roll < .02 && !isAdultScene ? randInt(16,17) :
-          roll < .82 ? randInt(18,35) : roll < .97 ? randInt(36,45) : randInt(46,70);
+        age = streetEncounterAge(sceneId,isAdultScene);
       } else if (sceneId === 'mahjong' && Math.random() < 0.14) {
         age = Math.random() < 0.25 ? randInt(59, 70) : randInt(38, 58);
       } else if (sceneId === 'milktea' && Math.random() < 0.45) {

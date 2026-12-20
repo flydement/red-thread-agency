@@ -20,7 +20,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     try{
      bins=[0,0,0,0];
      for(let i=0;i<1000;i++){
-      const c=e.generateRandomCharacter('teahouse',{gender:'M',forceRandom:true,streetEncounter:true});
+      const c=e.generateRandomCharacter('park',{gender:'M',forceRandom:true,streetEncounter:true});
       bins[c.age<18?0:c.age<=35?1:c.age<=45?2:3]++;
      }
      e.state.usedHandcraftedIds=[];
