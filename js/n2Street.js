@@ -98,7 +98,7 @@
       ['school','临江进修学校','学历进修与知识培训',p.educationProgram?'进修中 · 第 '+p.educationProgram.due+' 天可结业':'当前 · '+(actor.edu||'未登记')],
       ['hongxing','红星饭店','恢复精力 · 每日限 5 次','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100'],
       ['pawn','金钱当铺','精力换钱 · 成年限定','当前精力 '+(api()?.getEnergy?api().getEnergy(actor.id):100)+'/100'],
-      ['beauty','美容医院','外观护理 · 成年限定','四个项目 · 可预览实际加成'],
+      ['beauty','美容医院','外观护理 · 成年限定','外观护理 · 可预览实际效果'],
       ['clothing','服装店','服装 · 配饰 · 身体护理','可试穿并比较装备加成']
     ];
     const ndMsg=nearDeathReason(actor);
@@ -282,24 +282,28 @@
   function beauty(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const service=window.M3Beauty, model=api(), p=profile(actor);
-    const actual=q=>q.ok?['身体值 +'+q.body,...q.stats.map(stat=>stat.label+' +'+stat.gain)].join(' · '):'';
+    const actual=q=>q.ok?(q.row.selfDescription?'解锁经历自述 · 不改经历记录和次数':
+      ['身体值 +'+q.body,...q.stats.map(stat=>stat.label+' +'+stat.gain)].join(' · ')):'';
     const blocked=q=>!q.ok?q.msg:!q.hasChange?'身体值和本项目关联的属性都已满。':'';
-    const cards=service.catalog.map(row=>{
+    const visible=service.catalog.filter(row=>!row.selfDescription||window.CountyChronicle.data(window.GameEngine.state).adults);
+    const cards=visible.map(row=>{
       const q=service.preview(actor,row.key);
       return item(ui,actor,{id:'beauty-'+row.key,label:row.name,info:row.desc+' '+actual(q),price:row.price},blocked(q));
     }).join('');
     openPanel(ui,'美容医院',actor,
       '<p class="county-plan">身体值 '+window.M3Body.score(actor.id)+'/1000 · 魅力 '+p.charm+' · 性感 '+p.appeal+' · 风骚 '+p.flirt+'</p>'+
       '<p class="item-desc">办理后立即生效，并记入「我的外观 → 道具历史」。只改变游戏属性，不产生背包物品、不占装备槽，也不改变生育或亲密意愿。</p>'+
-      cards+actions(button('beauty-history','查看道具历史')),root=>{
+      cards+actions(button('beauty-history','查看道具历史')+(service.selfDescription(actor.id)?button('beauty-description','编辑经历自述'):'')),root=>{
+        listen(root,'beauty-description',()=>{if(sameActor(actor))model.openOwnProfile(ui,{keepPrivateHistory:true});});
         listen(root,'beauty-history',()=>window.M3Body.open(ui,{onBack:()=>beauty(ui),backLabel:'返回美容医院',historyFocus:true}));
-        for(const row of service.catalog)listen(root,'beauty-'+row.key,()=>{
+        for(const row of visible)listen(root,'beauty-'+row.key,()=>{
           if(!sameActor(actor)){open(ui);return;}
           const q=service.preview(actor,row.key),failure=blocked(q);
           if(failure){beauty(ui,{ok:false,msg:failure});return;}
           const source=model.walletMode(actor.id);
           openPanel(ui,'确认办理 · '+row.name,actor,checkout(ui,actor,row.price)+
-            '<p class="county-plan">'+safe(ui,actual(q))+'</p><p class="item-desc">加成以当前上限为准，取消不会扣款。</p>'+
+            '<p class="county-plan">'+safe(ui,actual(q))+'</p><p class="item-desc">'+
+            (row.selfDescription?safe(ui,row.desc):'加成以当前上限为准，取消不会扣款。')+'</p>'+
             actions(button('beauty-cancel','返回美容医院')+button('beauty-confirm','确认购买',true)),dialog=>{
               const submit=dialog.querySelector(btnSelector('beauty-confirm'));
               submit.disabled=!canPay(actor,row.price);

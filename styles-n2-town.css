@@ -525,3 +525,11 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 .m328-reply small { margin-top:2px; color:#506357; }
 .n2-dialogue-sheet .m328-topics .n2-topics { grid-template-columns:repeat(3,minmax(0,1fr)); }
 @media(max-width:520px) { .n2-dialogue-sheet .m328-topics .n2-topics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.m332-heart-choices,.m332-heart-matches { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:8px 0; }
+.m332-heart-choices label,.m332-heart-matches li { display:flex; align-items:flex-start; gap:7px; padding:8px; background:#f8eee1; border:1px solid #d6c2aa; border-radius:8px; }
+.m332-heart-choices label:has(input:checked) { border-color:#5a7968; background:#e8efe4; }
+.m332-heart-choices small { display:block; color:#5b5348; margin-top:3px; overflow-wrap:anywhere; }
+.m332-heart-matches { list-style:none; padding:0; }
+.m332-heart-matches li { display:grid; }
+@media(max-width:440px){ .m332-heart-choices,.m332-heart-matches { grid-template-columns:minmax(0,1fr); } }

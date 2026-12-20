@@ -516,6 +516,8 @@
     const careerCtx=window.CareerDisclosure?.profileContext?.(e,a.id);
     const careerHtml=careerCtx?window.CareerDisclosure.markup(e,careerCtx,esc,opts.careerFeedback):'';
     const privateHistory=window.PrivateHistory;
+    const beauty=window.M3Beauty,selfChoice=beauty?.selfDescription(a.id);
+    const selfLabel=selfChoice&&selfChoice!=='record'?beauty.selfLabels[selfChoice]:'';
     const history=(list,key)=>Array.isArray(list)&&list.length?list.slice(-10).map(row=>
       `<li>${esc(typeof row==='string'?row:[row[key],row.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`).join(''):'<li>暂无变动记录</li>';
     const reopen=(next={})=>{if(actor()?.id===a.id)openOwnProfile(ui,{...opts,...next});};
@@ -525,7 +527,7 @@
       <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)} · ${esc(e.formatMarriageCount(a,!!marriage))}</p>
       <p>学历：${esc(a.edu||'未登记')} · 街区：${esc(a.district||'未登记')} · 取向：${esc(orientationLabel)}</p>
       <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}${a.faith?' · '+esc(a.faith):''} · 本人偏好：${esc(ownBackground)}</p>
-      ${adultOn&&privateHistory&&a.age>=18?`<p class="item-desc n2-sex-exp-line">性经历：<strong>${esc(privateHistory.label(a,e))}</strong></p>`:''}
+      ${adultOn&&privateHistory&&a.age>=18?`<p class="item-desc n2-sex-exp-line"><span id="n2OwnExperienceCaption">${selfLabel?'性经历自述':'性经历'}：</span><br><strong id="n2OwnExperienceLine">${esc(selfLabel||privateHistory.label(a,e))}</strong></p>`:''}
       </div></div>
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
@@ -580,18 +582,26 @@
         <p id="n2ProfileOrientationFeedback" class="item-desc" role="status">${esc(opts.orientationFeedback||'')}</p>
         ${window.RelationshipBackground?.markup?`${window.RelationshipBackground.markup(ui,a)}<button type="button" class="btn-subtle" id="n2ProfileBackgroundSave">保存地区与背景偏好</button><p id="n2ProfileBackgroundFeedback" class="item-desc" role="status"></p>`:''}
       </details>`:''}
-      ${adultOn&&privateHistory?`<details id="n2ProfilePrivateHistory" class="profile-fold county-plan">
+      ${adultOn&&privateHistory?`<details id="n2ProfilePrivateHistory" class="profile-fold county-plan" ${opts.keepPrivateHistory?'open':''}>
         <summary>私密档案 · ${esc(privateHistory.label(a,e))}</summary>
         ${a.gender==='F'?`<label>匿名怀孕意愿 <select id="n2ProfileAnonVote">
           <option value="ask" ${window.AnonymousLedger.preference(a)===null?'selected':''}>尚未答复</option>
           <option value="yes" ${window.AnonymousLedger.preference(a)===true?'selected':''}>本人同意</option>
           <option value="no" ${window.AnonymousLedger.preference(a)===false?'selected':''}>本人不同意</option>
         </select></label><button type="button" class="btn-subtle" id="n2ProfileAnonVoteSave">记录答复</button>`:''}
-        ${(()=>{const locked=privateHistory.isLocked?privateHistory.isLocked(a,e):Boolean(a.intimacyConfirmed);const stVal=privateHistory.status(a,e);return `<label>性经历自述 <select id="n2ProfilePrivateSelect" ${locked?'disabled':''}>
+        ${(()=>{const locked=privateHistory.isLocked?privateHistory.isLocked(a,e):Boolean(a.intimacyConfirmed);const stVal=privateHistory.status(a,e);return `<label>原始性经历记录 <select id="n2ProfilePrivateSelect" ${locked?'disabled':''}>
           <option value="unknown" ${stVal==='unknown'?'selected':''}>未登记</option>
           <option value="none" ${stVal==='none'?'selected':''}>没有性经历</option>
           <option value="experienced" ${stVal==='experienced'?'selected':''}>${locked?'有性经历（已固定）':'有性经历'}</option>
         </select></label>${locked?'<p class="item-desc">性经历已固定为「有」，不可再变更。</p>':''}`;})()}
+        ${selfChoice?`<section class="county-plan" aria-label="经历自述">
+          <label for="m332SelfDescription">经历自述（只改档案展示）</label>
+          <select id="m332SelfDescription">${Object.entries(beauty.selfLabels).map(([key,label])=>
+            `<option value="${key}" ${key===selfChoice?'selected':''}>${esc(label)}</option>`).join('')}</select>
+          <button type="button" class="btn-subtle" id="m332SelfDescriptionSave">保存经历自述</button>
+          <p class="item-desc">原始记录仍保留在本人私密档案。自述不改变统计、关系条件、个人意愿或生育状态；外观不能证明性经历。</p>
+          <p id="m332SelfDescriptionFeedback" class="item-desc" role="status"></p>
+        </section>`:''}
         <label class="county-opt"><input type="checkbox" id="n2ProfilePrivatePref" ${a.preferNoIntimacyExperience?'checked':''}> ${esc(privateHistory.preferenceLabel(a))}</label>
         <button type="button" class="btn-subtle" id="n2ProfilePrivateSave">保存私密档案</button>
         <p id="n2ProfilePrivateFeedback" class="item-desc" role="status"></p>
@@ -701,6 +711,17 @@
       const ok=window.AnonymousLedger.setPreference(e,a.id,v==='ask'?null:v==='yes');
       document.getElementById('n2ProfilePrivateFeedback').textContent=ok?'已记录匿名怀孕意愿。':'当前无法记录。';
       if(ok)ui.renderAll();
+    });
+    document.getElementById('m332SelfDescriptionSave')?.addEventListener('click',()=>{
+      if(actor()?.id!==a.id||E()!==e)return;
+      const choice=document.getElementById('m332SelfDescription').value;
+      const result=beauty.updateSelfDescription(a.id,choice);
+      const line=document.getElementById('n2OwnExperienceLine');
+      if(result.ok&&line){
+        document.getElementById('n2OwnExperienceCaption').textContent=choice==='record'?'性经历：':'性经历自述：';
+        line.textContent=choice==='record'?privateHistory.label(a,e):beauty.selfLabels[choice];
+      }
+      document.getElementById('m332SelfDescriptionFeedback').textContent=result.msg;
     });
     document.getElementById('n2ProfilePrivateSave')?.addEventListener('click',()=>{
       const res=privateHistory.update(e,a.id,targetOpts,{

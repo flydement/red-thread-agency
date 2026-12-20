@@ -113,7 +113,7 @@
     if(c.hasBoundary||(status==='done'&&c.entry.kind==='boundaries'))c.pair.m35BoundariesAgreement=c.pairKey;
     c.pair.m34InviteHistory=[{...c.entry},...c.history].slice(0,5);
   }
-  function act(action,kind,option=''){
+  function act(action,kind,option='',signalKey=''){
     const c=view();
     if(!c)return fail('须开启成人剧情，并使用现任成年伴侣之一的本人身份。');
     const {pair,entry,day,own,other}=c;
@@ -123,6 +123,7 @@
       N().save();return {ok:true,msg:action==='pause'?'已暂停本人的自愿亲密邀约。未改变其他关系或数值。':'已恢复接收亲密邀约，仍须逐次以本人身份确认。'};
     }
     if(action==='send'){
+      if(signalKey&&(kind!=='closeness'||option||window.M3HeartCards?.activeSignal(c)!==signalKey))return fail('没有可用的双人暗号。');
       if(!Object.hasOwn(choices,kind))return fail('请选择一个有效的邀约主题。');
       if(kind==='values'&&!Object.hasOwn(values,option))return fail('请选择要谈的关系议题。');
       if(kind==='closeness'&&option&&!Object.hasOwn(themes,option))return fail('请选择有效的相处主题。');
@@ -136,6 +137,7 @@
       }
       if(entry?.status==='waiting')closeEntry(c,'expired');
       pair.m34PartnerInvite={kind,from:own.id,to:other.id,day,status:'waiting',
+        ...(signalKey?{signalKey}:{}),
         ...(followupKind(kind)?{sourceDay:c.sourceDay}:{}),
         ...(option&&(kind==='closeness'||kind==='values'||kind==='body')?{option}:{})};
       const until=followupKind(kind)?Math.min(day+1,c.sourceDay+3):day+1;
@@ -227,6 +229,7 @@
     if(!c)return ui.toast('开启成人剧情后，可由现任成年伴侣本人发起和答复。','warn');
     const {entry,waiting,reasons,own,other,history}=c,esc=ui.escapeAttr,sent=entry?.from===own.id;
     const body=entry?.kind==='body'?bodyQuote(c,entry.option,entry.from):null;
+    const signalLabel=window.M3HeartCards?.signalText(entry?.signalKey);
     const blocked=entry&&(reasons[entry.kind]||body?.block||(c.staleFollowup?'这场回访已失效。':''));
     const theme=entry?.kind==='closeness'&&Object.hasOwn(themes,entry.option)?themes[entry.option]:null;
     const value=entry?.kind==='values'&&Object.hasOwn(values,entry.option)?values[entry.option]:null;
@@ -250,8 +253,9 @@
       <header class="n2-street-top"><h2 class="section-heading">伴侣私密邀约</h2><div class="county-choices">${onBack?'<button type="button" class="btn-subtle" id="m317InviteBack">返回来信</button>':''}<button type="button" class="btn-subtle" id="m34InviteClose">关闭</button></div></header>
       <p class="item-desc">${esc(own.name)} ↔ ${esc(other.name)} · 仅当前伴侣双方可见</p>
       <p id="m34InviteFeedback" role="status" tabindex="-1">${esc(feedback)}</p>
+      <button type="button" id="m332HeartOpen" class="btn-subtle">双盲心动卡与暗号</button>
       ${waiting?`<article class="county-plan"><h3>${choices[entry.kind].label} · ${sent?'已寄出':'待本人答复'}</h3><p>${entry.counter?'这是替代提议，原亲密邀约已结束。':''}${c.notYet?'明天再答复。':'第 '+c.deadline+' 天结束前答复。'}拒绝或撤回不扣关系数值。</p>
-        <p>${choices[entry.kind].desc}</p>${body?.plan?`<p><strong>${body.plan.label}</strong>：${esc(body.text)}</p>`:theme?`<p><strong>${theme.label}</strong>：${quote(c,entry.option).text}</p>`:value?`<p><strong>${value.label}</strong>：${value.line}</p>`:''}${blocked?'<p>'+esc(blocked)+'</p>':''}
+        ${signalLabel?`<p><strong>暗号来信：</strong>「${esc(signalLabel)}」。请独立决定是否愿意。</p>`: ''}<p>${choices[entry.kind].desc}</p>${body?.plan?`<p><strong>${body.plan.label}</strong>：${esc(body.text)}</p>`:theme?`<p><strong>${theme.label}</strong>：${quote(c,entry.option).text}</p>`:value?`<p><strong>${value.label}</strong>：${value.line}</p>`:''}${blocked?'<p>'+esc(blocked)+'</p>':''}
         <div class="county-choices">${sent?'<button type="button" class="btn-subtle" data-m34-act="withdraw">撤回邀约</button>':
           `<button type="button" class="btn-primary" data-m34-act="accept" ${blocked||c.notYet?'disabled':''}>本人同意并完成</button><button type="button" class="btn-subtle" data-m34-act="decline">本人谢绝</button>
           ${c.canDefer?'<button type="button" class="btn-subtle" data-m34-act="defer">明天再答复</button>':''}
@@ -273,6 +277,7 @@
       ${history.length?`<details class="county-plan"><summary>双方的最近邀约 · ${history.length} 条</summary><ul>${history.map(r=>`<li>第 ${r.day} 天 · ${choices[r.kind].label}${r.kind==='body'&&bodyOption(r.option)?'／'+bodyOption(r.option).label:r.kind==='closeness'&&Object.hasOwn(themes,r.option)?'／'+themes[r.option].label:r.kind==='values'&&Object.hasOwn(values,r.option)?'／'+values[r.option].label:''} · ${outcomes[r.status]}</li>`).join('')}</ul></details>`:''}
     </section>`,'n2-street-modal');
     const el=document.getElementById('m34PartnerInvite');
+    el.querySelector('#m332HeartOpen')?.addEventListener('click',()=>window.M3HeartCards?.open(ui,'',onBack));
     el.querySelector('#m317InviteBack')?.addEventListener('click',onBack);
     el.querySelector('#m34InviteClose').onclick=()=>ui.closeModal();
     const chosenTheme=el.querySelector('#m318Option-closeness'),chosenValue=el.querySelector('#m318Option-values');
