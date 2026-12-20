@@ -334,7 +334,7 @@
   function makeoverCheckout(ui,actor,trigger,q,onResult){
     const service=window.M3Beauty,label=q.gender==='F'?'女士':'男士';
     const art=(id)=>service.makeoverArt(actor,id);
-    let selected='';
+    let confirmedTemplate='';
     confirmPurchase(ui,actor,trigger,{title:'韩式整容 · '+label+'立绘',cost:q.row.price,
       description:'仅更换立绘。确认前可预览，不扣款。',
       extraHtml:'<label class="n2-label m370-look-select">选择'+label+'立绘<select id="m370LookChoice">'+
@@ -344,16 +344,42 @@
       cancelId:'beauty-cancel',confirmId:'beauty-confirm',
       setup:(dialog,submit)=>{
         const select=dialog.querySelector('#m370LookChoice'),preview=dialog.querySelector('#m370LookPreview');
-        const update=()=>{
-          selected=q.candidates.some(p=>p.id===select.value)?select.value:'';
-          preview.innerHTML=selected?art(selected):'<span>选择后预览</span>';
-          submit.disabled=!selected||!canPay(actor,q.row.price);
+        let revision=0;
+        const showMessage=msg=>{
+          const note=document.createElement('span');note.textContent=msg;preview.replaceChildren(note);
         };
-        select.addEventListener('change',update);update();
+        const update=async(retry=false)=>{
+          const id=select.value, seq=++revision;
+          const choice=q.candidates.find(p=>p.id===id);
+          confirmedTemplate='';submit.disabled=true;
+          if(!choice){showMessage('选择后预览');return;}
+          const stillCurrent=()=>seq===revision&&select.value===id&&dialog.isConnected&&dialog.open;
+          showMessage('正在加载所选立绘…');
+          const url=await service.loadMakeoverArt(actor,id,retry).catch(()=>null);
+          if(!stillCurrent())return;
+          if(url){
+            const img=new Image();
+            img.className='char-svg char-svg-card';
+            img.alt=choice.label;img.dataset.makeoverTemplate=id;img.draggable=false;img.src=url;
+            try{
+              await img.decode();
+              if(!stillCurrent())return;
+              preview.replaceChildren(img);confirmedTemplate=id;
+              submit.disabled=!canPay(actor,q.row.price);
+              return;
+            }catch{if(!stillCurrent())return;}
+          }
+          showMessage('所选立绘未加载，无法付款。');
+          const retryButton=document.createElement('button');
+          retryButton.type='button';retryButton.className='btn-subtle';retryButton.textContent='重试加载';
+          retryButton.addEventListener('click',()=>update(true));preview.append(retryButton);
+        };
+        select.addEventListener('change',()=>update());update();
       },
       validate:()=>{const live=service.preview(actor,q.row.key);return !live.ok?live.msg:
-        live.before!==q.before||!live.candidates.some(p=>p.id===selected)?'立绘或可选方案已变化，请重新确认。':'';},
-      onConfirm:source=>service.buy(actor.id,q.row.key,source,{before:q.before,templateId:selected}),
+        live.before!==q.before||!live.candidates.some(p=>p.id===confirmedTemplate)||
+        document.getElementById('m370LookChoice')?.value!==confirmedTemplate?'立绘未加载或方案已变化，请重新确认。':'';},
+      onConfirm:source=>service.buy(actor.id,q.row.key,source,{before:q.before,templateId:confirmedTemplate}),
       onResult
     });
   }

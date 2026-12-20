@@ -38,6 +38,9 @@
   function makeoverArt(actor,templateId){
     return portraits().renderPortraitSVG(portraitClone(actor,templateId));
   }
+  function loadMakeoverArt(actor,templateId,retry){
+    return portraits().loadExactPortrait(portraitClone(actor,templateId),templateId,{retry});
+  }
   function preview(actor,key){
     const row=byKey.get(key);
     if(!row||!eligible(actor)||N().actor()?.id!==actor.id)return fail('仅当前可行动的成年角色可办理。');
@@ -66,6 +69,8 @@
     if(!q.hasChange)return fail('该项目涉及的属性都已到上限，未扣款。');
     if(q.row.makeover&&(!selection||selection.before!==q.before||
        !q.candidates.some(row=>row.id===selection.templateId)))return fail('请选择不同的有效立绘；原立绘变更后需要重新预览。未扣款。');
+    if(q.row.makeover&&!portraits().exactPortraitReady(portraitClone(actor,selection.templateId),selection.templateId))
+      return fail('所选立绘尚未加载，未扣款。');
     const profile=model.profile(actorId);
 
     if(!model.pay(q.row.price,actorId,{source}))return fail('当前钱包余额不足，未扣款。');
@@ -105,5 +110,5 @@
     N().save();
     return {ok:true,msg:'已保存经历自述。原有统计和规则未改动。'};
   }
-  window.M3Beauty=Object.freeze({catalog,preview,buy,makeoverArt,selfLabels,selfDescription,updateSelfDescription});
+  window.M3Beauty=Object.freeze({catalog,preview,buy,makeoverArt,loadMakeoverArt,selfLabels,selfDescription,updateSelfDescription});
 })();

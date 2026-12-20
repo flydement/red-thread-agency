@@ -15,10 +15,10 @@ figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:9px;overf
 .art{aspect-ratio:3/4;background-color:#fcfcfa;background-repeat:no-repeat}
 figure.hero{border-color:#749a86}figcaption{padding:6px 8px;font-size:.82rem}
 </style>
-<script src="js/portraitCatalog.js?v=m3.69" defer></script>
-<script src="js/portraitSummer.js?v=m3.69" defer></script></head>
+<script src="js/portraitCatalog.js?v=m3.71" defer></script>
+<script src="js/portraitSummer.js?v=m3.71" defer></script></head>
 <body><main>
-<a href="./?v=m3.69">返回红线事务所</a>
+<a href="./?v=m3.71">返回红线事务所</a>
 <h1>夏日新面孔</h1><p>浏览夏日系列、新增七款、旧立绘转绘、复古发带、铜红窗光及固定 NPC。已有角色沿用自己的立绘编号与换装。</p>
 <div class="filters" id="filters" aria-label="筛选立绘">
 <button type="button" data-filter="all" aria-pressed="true">夏日系列</button>
@@ -39,7 +39,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  const rows=Object.entries(window.PORTRAIT_SUMMER||{}).sort((a,b)=>Number(b[1].glasses&&b[1].tile[0].endsWith('-reference'))-Number(a[1].glasses&&a[1].tile[0].endsWith('-reference')));
  const grid=document.getElementById('grid'),count=document.getElementById('count'),filters=document.getElementById('filters');
  const origin={jp:'日本',kr:'韩国',sea:'东南亚',africa:'非洲裔',west:'欧美'};
- const observer=new IntersectionObserver(entries=>{for(const v of entries)if(v.isIntersecting){v.target.style.backgroundImage='url("assets/portraits/unified/'+v.target.dataset.pack+'.webp?v='+(v.target.dataset.pack.startsWith('summer63-')?'363':v.target.dataset.pack==='redraw65-cast'?'365':v.target.dataset.pack.startsWith('studio66-')?'366':v.target.dataset.pack.startsWith('retro67-')?'367':v.target.dataset.pack.startsWith('summer69-')?'369':'364')+'")';observer.unobserve(v.target);}},{rootMargin:'160px'});
+ const observer=new IntersectionObserver(entries=>{for(const v of entries)if(v.isIntersecting){v.target.style.backgroundImage='url("assets/portraits/unified/'+v.target.dataset.pack+'.webp?v='+(v.target.dataset.pack.startsWith('summer63-')?'363':v.target.dataset.pack==='redraw65-cast'?'365':v.target.dataset.pack.startsWith('studio66-')?'366':v.target.dataset.pack.startsWith('retro67-')?'367':v.target.dataset.pack.startsWith('summer69-')?'371':'364')+'")';observer.unobserve(v.target);}},{rootMargin:'160px'});
  function draw(key){
   observer.disconnect();grid.replaceChildren();
   const chosen=key==='legacy'?Object.entries(window.PORTRAIT_ATLAS||{}).map(([id,tile])=>[id,{tile,redraw:true}])

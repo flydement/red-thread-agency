@@ -1644,29 +1644,41 @@
     }
   }
 
-  function loadAtlasTemplate(key) {
+  function loadAtlasTemplate(key, retry = false) {
     const tile = ATLAS[key];
-    if (!tile || missingPhotos.has(key)) return null;
+    if (!tile) return null;
     const group = tile[0];
     let request = atlasLoads.get(group);
+    if (retry && request?.failed) {
+      atlasLoads.delete(group);
+      for (const id of missingPhotos) if (ATLAS[id]?.[0] === group) missingPhotos.delete(id);
+      request = null;
+    }
+    if (missingPhotos.has(key)) return null;
     if (!request) {
       const img = new Image();
-      request = { img, ready:false, failed:false, pending:new Set() };
+      let done;
+      request = { img, ready:false, failed:false, pending:new Set(),
+        settled:new Promise(resolve => { done = resolve; }) };
       atlasLoads.set(group, request);
       img.decoding = 'async';
-      img.onload = () => {
-        request.ready = true;
-        for (const id of request.pending) loadAtlasTemplate(id);
+      const finish = ok => {
+        if (request.ready || request.failed) return;
+        clearTimeout(timer);
+        request.ready = ok;
+        request.failed = !ok;
+        for (const id of request.pending) {
+          if (ok) loadAtlasTemplate(id);
+          else missingPhotos.add(id);
+        }
         request.pending.clear();
+        done(ok);
         queuePhotoRender();
       };
-      img.onerror = () => {
-        request.failed = true;
-        for (const id of request.pending) missingPhotos.add(id);
-        request.pending.clear();
-        queuePhotoRender();
-      };
-      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=369' : '.webp?v=364');
+      const timer = setTimeout(() => finish(false), 20000);
+      img.onload = () => finish(true);
+      img.onerror = () => finish(false);
+      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
     }
     if (request.failed) {
       missingPhotos.add(key);
@@ -1677,9 +1689,34 @@
       return null;
     }
     try {
+      if ((tile[1] + 1) * CW > request.img.naturalWidth || (tile[2] + 1) * CH > request.img.naturalHeight) {
+        missingPhotos.add(key);
+        return null;
+      }
       return (processedTemplates[key] ||= analyzeAndKeyTemplate(request.img, key, tile));
     } catch {
       missingPhotos.add(key);
+      return null;
+    }
+  }
+
+  // Paid previews must match the selected template; never use the generic fallback.
+  function exactPortraitReady(char, key) {
+    return Boolean(ATLAS[key] && processedTemplates[key] && !missingPhotos.has(key) &&
+      resolveLook(char).templateId === key);
+  }
+
+  async function loadExactPortrait(char, key, {retry = false} = {}) {
+    if (!ATLAS[key] || resolveLook(char).templateId !== key) return null;
+    if (!processedTemplates[key]) {
+      loadAtlasTemplate(key, retry);
+      const request = atlasLoads.get(ATLAS[key][0]);
+      if (!request || !await request.settled) return null;
+    }
+    if (!exactPortraitReady(char, key)) return null;
+    try {
+      return buildCompositeDataURL(char, char.divorcedReturn ? 'divorced' : 'calm', false) || null;
+    } catch {
       return null;
     }
   }
@@ -1865,6 +1902,8 @@
     resolveLook,
     rotateStreetPortrait,
     renderPortraitSVG,
+    exactPortraitReady,
+    loadExactPortrait,
     getAvatarCanvasImage,
     getPixelSpriteSpec,
     getTemplatesByGender,

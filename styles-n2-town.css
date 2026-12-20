@@ -595,3 +595,6 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 .m370-look-preview figure>div{display:grid;place-items:center}
 .m370-look-preview figure img{max-height:31dvh}
 .m370-look-preview figcaption{font-size:.92rem}
+
+#m370LookPreview:not(:has(img)){align-content:center;gap:.25rem;padding:.35rem;font-size:.88rem}
+#m370LookPreview img{display:block;width:100%;height:100%;object-fit:contain}
