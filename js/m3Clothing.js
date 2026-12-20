@@ -1,6 +1,6 @@
 'use strict';
 (function(){
-  // Product thumbnails and worn layers share a flat illustrated palette.
+  // Studio product photography and geometrically fitted transparent worn layers.
   const svg=(box,art)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'">'+art+'</svg>');
   const categories=Object.freeze([['head','头戴'],['neck','颈饰'],['upper','身穿'],['hands','手饰'],['chest','贴身上装'],['belly','腹部'],['waist','腰饰'],['hips','臀部 · 内搭'],['pelvis','私密部位'],['legs','腿部'],['feet','脚穿']].map(Object.freeze));
@@ -197,11 +197,63 @@
       key==='pleasure'?'虚构游戏道具：使用后增加基础身体值，不改变人物意愿或关系。':'一次性外观护理：使用后增加基础身体值，不占装备槽。',
       {},kind,'consumable','m330-'+key];
   });
+  // Catalog art is deliberately separate from the transparent worn layer. Historic inventory
+  // references the same SKU and resolves the current photographs without migration.
+  const photography=Object.freeze({
+    'rta_fern_cap':'olive-hat','rta_berry_beret':'wine-beret',
+    'rta_jade_shirt':'jade-shirt','rta_ink_jacket':'navy-jacket',
+    'rta_cream_sneakers':'cream-sneakers','rta_brown_walkers':'brown-shoes',
+    'rta_silk_stockings':'mauve-stockings','rta_lace_underwear':'lace-briefs','rta_lace_bra':'lace-bralette',
+    'm321_head_daily':'linen-sunhat','m321_head_style':'wine-hat','m321_head_care':'hair-mask-daily',
+    'm321_neck_daily':'linen-scarf','m321_neck_style':'velvet-choker','m321_neck_care':'neck-cream-daily',
+    'm321_upper_daily':'cotton-shirt','m321_upper_style':'velvet-shirt','m321_upper_care':'fragrance',
+    'm321_hands_daily':'wood-bracelet','m321_hands_style':'crystal-bracelet','m321_hands_care':'milk-hand-cream',
+    'm321_chest_daily':'cotton-tank','m321_chest_style':'floral-bralette','m321_chest_care':'pearl-body-lotion',
+    'm321_belly_daily':'heat-pouch','m321_belly_style':'star-charm','m321_belly_care':'amber-oil',
+    'm321_waist_daily':'coffee-belt','m321_waist_style':'gold-chain','m321_waist_care':'citrus-balm',
+    'm321_pelvis_daily':'teal-briefs','m321_pelvis_style':'wine-satin-briefs','m321_pelvis_care':'dual-sachets',
+    'm321_legs_daily':'tall-socks','m321_legs_style':'plum-stockings','m321_legs_care':'care-spray',
+    'm321_feet_daily':'cloth-loafers','m321_feet_style':'wine-heels','m321_feet_care':'mint-foot-salt',
+    'm330_hips_rib':'rib-briefs','m330_hips_boxer':'cotton-boxers','m330_hips_high':'oatmeal-briefs',
+    'm330_hips_silk':'satin-briefs','m330_hips_trim':'pearl-briefs',
+    'm330_pelvis_loop':'sealed-rose','m330_pelvis_mini':'sealed-navy','m330_pelvis_soft':'toiletry-carton',
+    'm330_pelvis_razor':'mint-razor','m330_pelvis_wipes':'zip-pouch',
+    'm330_pelvis_cream':'green-cream','m330_pelvis_soothe':'soothing-gel',
+    'm330_pelvis_travel':'travel-pouch','m330_pelvis_pleasure':'purple-dropper'
+  });
+  const studio=(id,artKey)=>photography[id]?'assets/m3-catalog/studio65/'+photography[id]+'.webp':
+    artKey?'assets/m3-catalog/'+artKey+'.webp':'';
+
+  // Work in the named body slots' original coordinates. Tinted gradient fills
+  // give highlights and thickness to shaped seams without moving any SVG path.
+  const shade=(hex,target,amount)=>{
+    const n=Number.parseInt(hex.slice(1),16);
+    return '#'+[16,8,0].map(shift=>Math.round(((n>>shift)&255)*(1-amount)+target*amount).toString(16).padStart(2,'0')).join('');
+  };
+  function worn(art,part){
+    const defs=new Map();
+    const fabric=['head','upper','chest','hips','legs','feet'].includes(part);
+    const painted=art.replace(/\b(fill|stroke)="(#[0-9a-f]{6})"/gi,(_,prop,hex)=>{
+      const id='cloth'+hex.slice(1).toLowerCase();
+      if(!defs.has(id))defs.set(id,'<linearGradient id="'+id+'" x1="0" x2="1" y1="0" y2=".75"><stop stop-color="'+
+        shade(hex,248,.31)+'"/><stop offset=".37" stop-color="'+hex+'"/><stop offset=".72" stop-color="'+
+        shade(hex,39,.12)+'"/><stop offset="1" stop-color="'+shade(hex,32,.30)+'"/></linearGradient>');
+      return prop+'="url(#'+id+')"';
+    });
+    if(!defs.size)return svg('0 0 300 390',art);
+    const texture=fabric?'<filter id="surface" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">'+
+      '<feTurbulence type="fractalNoise" baseFrequency=".44" numOctaves="2" seed="8" result="noise"/>'+
+      '<feColorMatrix in="noise" type="matrix" values="0 0 0 0 .23  0 0 0 0 .19  0 0 0 0 .14  .07 .06 .05 0 0" result="grain"/>'+
+      '<feComposite in="grain" in2="SourceAlpha" operator="in" result="clipped"/>'+
+      '<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="clipped"/></feMerge></filter>':'';
+    return svg('0 0 300 390','<defs>'+[...defs.values()].join('')+texture+'</defs><g'+(texture?' filter="url(#surface)"':'')+'>'+painted+'</g>');
+  }
+
   const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables,...hipItems,...privateGear,...privateCare].map((
     [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',artKey='']
   )=>Object.freeze({
-    id,name,part,price,points,desc,image:artKey?productIcon(artKey):svg(box,art),artKey,
-    wearArt:type==='equipment'&&art?svg('0 0 300 390',art):'',type,kind,adultOnly:kind==='adult',
+    id,name,part,price,points,desc,image:studio(id,artKey)||(artKey?productIcon(artKey):svg(box,art)),artKey,
+    wearArt:type==='equipment'&&art?worn(art,part):'',type,kind,adultOnly:kind==='adult',
     bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze(statEffects),buyLocation:'服装店',targetLabel:'我的外观'
   })));
   const byId=new Map(catalog.map(row=>[row.id,row]));

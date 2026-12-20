@@ -35,7 +35,7 @@ const {chromium}=require('playwright');
    if(all) {
     if(Object.keys(PORTRAIT_ATLAS).length!==74)throw Error('Legacy roster missing');
     for(const [id,tile] of Object.entries(PORTRAIT_ATLAS)){
-     if(!tile[0].startsWith('redraw64-'))throw Error('Legacy mapping missing '+id);
+     if(!tile[0].match(/^redraw6[45]-/))throw Error('Legacy mapping missing '+id);
      const gender=id[0].toUpperCase();
      const c={id:'test_'+id,gender,age:27,look:{templateId:id,_v2Resolved:true,_manualLocked:true,acc:'none'}};
      if(id.includes('_intl_')){

@@ -1446,7 +1446,7 @@
   };
   function matchmaker(){
     return {id:'n2-matchmaker',name:'红娘',gender:'F',age:29,job:'婚介所老板',look:{skin:'#fde4d2',templateId:'f_career_thirty'},
-      portraitStyling:{color:'vermilion',accessory:'camellia_brooch'}};
+      portraitStyling:{accessory:'camellia_brooch'}};
   }
   function flirtBonusAmount(value){
     const v=Math.floor(Number(value)||0);

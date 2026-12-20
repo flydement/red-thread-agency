@@ -30,13 +30,12 @@
   const registry=new Map();
 
   // 默认预留空列表；后续可在此数组或通过 window.N2Items.register(...) 添加正式道具。
-  const SEX_KEY_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fdf6ec"/><stop offset="100%" stop-color="#f5e6d8"/></linearGradient><linearGradient id="rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f4a8be"/><stop offset="100%" stop-color="#d56888"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e3b679"/><stop offset="100%" stop-color="#a87035"/></linearGradient></defs><rect width="96" height="96" rx="20" fill="url(#bg)" stroke="#e5cfb8" stroke-width="2"/><g transform="rotate(-38 48 48)"><path d="M48 45 C40 42 36 47 40 52 C43 55 46 53 48 49 C50 53 53 55 56 52 C60 47 56 42 48 45 Z" fill="#f3a6bc" stroke="#c85c7b" stroke-width="1.2"/><path d="M45 50 C39 58 34 62 31 66 M51 50 C57 58 61 63 65 65" fill="none" stroke="#e486a2" stroke-width="2.6" stroke-linecap="round"/><rect x="45.5" y="42" width="5" height="36" rx="2.5" fill="url(#gold)" stroke="#8c5826" stroke-width="1.2"/><path d="M50.5 64 h9 a2 2 0 0 1 0 4 h-9 M50.5 71 h6.5 a2 2 0 0 1 0 4 h-6.5" fill="none" stroke="url(#gold)" stroke-width="3.6" stroke-linecap="round"/><path d="M48 40 C48 40 31 31 31 21 C31 14 37 10 42.5 10 C45.8 10 47.4 12.2 48 14.2 C48.6 12.2 50.2 10 53.5 10 C59 10 65 14 65 21 C65 31 48 40 48 40 Z" fill="url(#rose)" stroke="#b8506f" stroke-width="1.8" stroke-linejoin="round"/><path d="M48 33 C48 33 38 27 38 21.5 C38 18 40.8 16 43.2 16 C45.4 16 47.1 17.5 48 19.2 C48.9 17.5 50.6 16 52.8 16 C55.2 16 58 18 58 21.5 C58 27 48 33 48 33 Z" fill="#fdf6ec" stroke="#d1738f" stroke-width="1.2"/><circle cx="41.5" cy="18" r="1.8" fill="#fff" opacity="0.8"/></g></svg>');
   const ITEM_REGISTRY=[
     {
       id:'sex_key',
       name:'道具·性钥匙',
       desc:'用于解锁并参加金钱当铺「五十度灰」活动（使用消耗 1 个）。点击「去使用」将前往金钱当铺。',
-      image:SEX_KEY_SVG,
+      image:'assets/m3-catalog/studio65/brass-heart-key.webp',
       icon:'🗝️',
       targetScene:'street:pawn',
       targetLabel:'金钱当铺',

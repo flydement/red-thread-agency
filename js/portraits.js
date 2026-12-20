@@ -1433,7 +1433,10 @@
       'f_auntie_market','f_senior_warm','f_elder_sixty','f_playful_beret','f_cozy_ribbon',
       'f_intl_black_sec','f_intl_jp_kaori','f_intl_kr_soyeon'
     ].includes(look.templateId);
+    const fit = tpl.anchors.fit;
     const garmentStartY = Math.max(235, tpl.anchors.collarY - 10);
+    const eyeSpan = fit ? fit.eye[2]-fit.eye[0] : tpl.anchors.eyeSpan;
+    const faceX = fit ? (fit.eye[0]+fit.eye[2])/2 : tpl.anchors.faceCX;
     const faceTone={silk_band:[194,91,102,.19],jade_pin:[193,116,77,.17],pearl_comb:[234,163,163,.18]}[styling.hair]||style?.cheek;
     const cheekY=tpl.anchors.eyeY+22;
     const cheekX=(tpl.anchors.eyeSpan||60)*.43;
@@ -1460,8 +1463,15 @@
           b=Math.round(b+(faceTone[2]-b)*alpha);
         }
         // Protect the neck and long hair, not every warm-coloured pixel: linen itself can be skin-toned.
-        const neckWidth = Math.max(0, 41 - (y - garmentStartY) * .43);
-        if (blend > 0 && !(y < garmentStartY + 80 && side < neckWidth && isSkinPixel(r, g, b))) {
+        const skinPixel = isSkinPixel(r, g, b);
+        const fittedSkin = fit && skinPixel && (
+          (y <= fit.neck[5] && Math.abs(x-faceX) < eyeSpan * 1.23) ||
+          (y <= fit.neck[6] + eyeSpan * .30 &&
+            Math.abs(x-fit.neck[4]) <= (fit.neck[2]-fit.neck[0]) * .57)
+        );
+        const oldNeckWidth = Math.max(0, 41 - (y - garmentStartY) * .43);
+        const oldNeck = !fit && skinPixel && y < garmentStartY + 80 && side < oldNeckWidth;
+        if (blend > 0 && !fittedSkin && !oldNeck) {
           const [h0, s0, l0] = rgbToHsl(r, g, b);
           const hairEdge = keepLongHair && y < 423 && side > 34 && side < 138;
           const hairLimit = hairEdge ? (.51 - Math.max(0, y - 306) * .0009) : .18;
@@ -1744,7 +1754,7 @@
         request.pending.clear();
         queuePhotoRender();
       };
-      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : '.webp?v=364');
+      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : '.webp?v=364');
     }
     if (request.failed) {
       missingPhotos.add(key);
