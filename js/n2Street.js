@@ -803,9 +803,10 @@
     if(pregNow||sterileNow||protNow){
       reasons.push(pregNow?'当前已怀孕（需处于可怀孕状态）':sterileNow?'当前已绝育（需处于可怀孕状态）':'当前处于避孕保护期（需处于可怀孕状态）');
     }
-    const keyCount=window.N2Items?.getCount?window.N2Items.getCount('sex_key',actor.id):0;
-    if(keyCount<1)reasons.push('需持有「道具·性钥匙」≥ 1');
-    return {ok:reasons.length===0,reasons};
+    const keyWaived=api()?.chosenWorker?.(actor.id)===true;
+    const keyCount=keyWaived?0:window.N2Items?.getCount?.('sex_key',actor.id)||0;
+    if(!keyWaived&&keyCount<1)reasons.push('需持有「道具·性钥匙」≥ 1');
+    return {ok:reasons.length===0,reasons,keyWaived};
   }
   function calcFiftyShadesReward(eng,actor){
     const base=500000;
@@ -838,7 +839,7 @@
       bonusLine+item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
       item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 −'+api().energyCost(actor.id,10,{bodyActivity:'intimacy'}).cost+' · 卖身次数 +1',price:0,priceLabel:'+'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?2000:1000))},blk)+
       item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零，卖身次数 +5、人体盛宴次数 +1；仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?20000:10000))},blk)+
-      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:'消耗「道具·性钥匙」×1；卖身 +50、五十度灰 +1；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
+      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:(fsCheck.keyWaived?'天选小姐之人：无需钥匙，不扣背包库存；':'消耗「道具·性钥匙」×1；')+'卖身 +50、五十度灰 +1；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
       ((sell>0||feast>0||fifty>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
         listen(root,'pawnLabor',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -926,8 +927,10 @@
           const chk=checkFiftyShades(eng,actor);
           if(!chk.ok){pawn(ui,{ok:false,msg:'暂无法参加「五十度灰」：'+chk.reasons.join('、')+'。'},btnSelector('pawnFiftyShades'));return;}
           const rewardInfo=calcFiftyShadesReward(eng,actor);
-          const rm=window.N2Items?.removeItem?.('sex_key',1,actor.id);
-          if(!rm?.ok){pawn(ui,{ok:false,msg:'消耗「道具·性钥匙」失败，请确认背包数量。'},btnSelector('pawnFiftyShades'));return;}
+          if(!chk.keyWaived){
+            const rm=window.N2Items?.removeItem?.('sex_key',1,actor.id);
+            if(!rm?.ok){pawn(ui,{ok:false,msg:'消耗「道具·性钥匙」失败，请确认背包数量。'},btnSelector('pawnFiftyShades'));return;}
+          }
           const prof=profile(actor);
           prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+pawnFiftyOccurrences;
           prof.fiftyShadesCount=(Number(prof.fiftyShadesCount)||0)+1;
