@@ -113,7 +113,7 @@
       ${[['calendar','个人周历'],['inbox','个人来信'],['invite','安排邀约'],['journal','出行手账']].map(([id,label])=>
         `<button type="button" class="btn-subtle" data-n2-life-tab="${id}" aria-pressed="${id===section}">${label}</button>`).join('')}
       </nav>`;
-    let view='';
+    let view='',hotelLetters=[];
     if(section==='invite'){
       const known=N().people().filter(b=>b.id!==a.id&&N().known(b.id));
       view=known.length?`<div id="n2LifePreview" aria-live="polite"></div>
@@ -130,10 +130,13 @@
       const pending=window.N2Conversation?.unread(a.id)||0;
       const partner=window.M3PartnerInvites?.view();
       const partnerUnread=window.M3PartnerInvites?.unread(a.id)||0;
-      const hotel=window.M3Experience?.offer(a),hotelCard=hotel?`<article class="county-plan" id="m36HotelMail">
-        <h3>宜家酒店来信</h3><p>${esc(hotel.name)}（${hotel.known?'熟人':'陌生人'}）邀请你到宜家酒店见面。当天有效，不会自动入住或扣款。</p>
-        <div class="county-choices"><button type="button" class="btn-primary" id="m36HotelGo">确认 · 前往宜家酒店</button>
-        <button type="button" class="btn-subtle" id="m36HotelDecline">谢绝</button></div></article>`:'';
+      hotelLetters=window.M3Experience?.offers(a,{deliver:true})||[];
+      const hotelCard=hotelLetters.length?`<section id="m36HotelInbox"><h3>宜家酒店来信 · ${hotelLetters.length} 封待答复</h3>
+        <p class="item-desc">每个时段最多 2 封，当天有效。不会自动入住或扣款。</p>
+        ${hotelLetters.map((hotel,i)=>`<article class="county-plan m36HotelMail">
+          <p><strong>${esc(hotel.name)}</strong>（${hotel.known?'熟人':'陌生人'}）邀请你到宜家酒店见面。<small> · ${esc(window.GAME_CONFIG.PERIODS[hotel.period]?.name)}</small></p>
+          <div class="county-choices"><button type="button" class="btn-primary" data-m36-hotel-go="${i}">确认 · 前往宜家酒店</button>
+          <button type="button" class="btn-subtle" data-m36-hotel-decline="${i}">谢绝</button></div></article>`).join('')}</section>`:'';
       view=`${hotelCard}${window.N2Conversation?`<button type="button" id="n2LifeDisclosures" class="btn-subtle">坦白请求${pending?' · '+pending:''}</button>`:''}
         ${partner?`<button type="button" id="m34LifeInvites" class="btn-subtle">伴侣私密邀约${partnerUnread?' · '+partnerUnread+' 封待答复':''}</button>`:''}
         <h3>收到的邀约</h3>${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p>没有待回信的邀约。</p>'}
@@ -168,15 +171,14 @@
     };
     el.querySelectorAll('[data-n2-moment]').forEach(b=>b.onclick=()=>window.N2Moments.open(ui,b.dataset.n2Moment));
     el.querySelector('#n2LifeMeet')?.addEventListener('click',()=>{ui.closeModal();ui.setTab('dossiers');});
-    const hotel=section==='inbox'?window.M3Experience?.offer(a):null;
-    el.querySelector('#m36HotelGo')?.addEventListener('click',()=>{
-      if(!window.N2Street.openHotelInvite(ui,hotel))open(ui,'inbox','这封邀约已不可用。');
-    });
-    el.querySelector('#m36HotelDecline')?.addEventListener('click',()=>{
-      const ok=window.M3Experience.dismiss(hotel);
+    el.querySelectorAll('[data-m36-hotel-go]').forEach(btn=>btn.addEventListener('click',()=>{
+      if(!window.N2Street.openHotelInvite(ui,hotelLetters[btn.dataset.m36HotelGo]))open(ui,'inbox','这封邀约已不可用。');
+    }));
+    el.querySelectorAll('[data-m36-hotel-decline]').forEach(btn=>btn.addEventListener('click',()=>{
+      const ok=window.M3Experience.dismiss(hotelLetters[btn.dataset.m36HotelDecline]);
       if(ok)ui.renderAll();
       open(ui,'inbox',ok?'已谢绝酒店邀约。':'这封邀约已不可用。');
-    });
+    }));
     el.querySelector('#m34LifeInvites')?.addEventListener('click',()=>window.M3PartnerInvites.open(ui));
     el.querySelector('#n2LifeDisclosures')?.addEventListener('click',()=>window.N2Conversation.mail(ui));
     el.querySelectorAll('[data-n2-life-tab]').forEach(b=>b.onclick=()=>open(ui,b.dataset.n2LifeTab));

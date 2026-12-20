@@ -632,7 +632,7 @@
     document.getElementById('m36ReceiveHotel')?.addEventListener('change',ev=>{
       if(actor()?.id!==a.id||!window.M3Experience.setMail(ev.target.checked))return;
       document.getElementById('m36MailStatus').textContent=ev.target.checked?
-        '已开启。达到 12 级后可收到来信，是否赴约仍由自己决定。':'已关闭，不再显示酒店邀约。';
+        '已开启。达到 12 级后每个时段最多收 2 封，是否赴约仍由自己决定。':'已关闭，不再显示酒店邀约。';
       ui.renderAll();
     });
     document.getElementById('n2ProfileAnonVoteSave')?.addEventListener('click',()=>{
