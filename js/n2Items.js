@@ -17,7 +17,8 @@
  *     targetLabel: string,  // 目标场景显示文案（可选）
  *     buyLocation: string,  // 购买地点说明（可选，后续补充）
  *     price: number         // 预留价格字段（可选）
- *     bodyEffects: object   // 可选：按部位 id 配置身体值增量，如 { head: 10 }
+ *     type: string          // consumable（默认）或 equipment
+ *     bodyEffects: object   // 可选：按部位设置点数；装备可用 0 点纯外观
  *   }
  * - 存档字段：state.n2.profiles['p:<actorId>'].items = { [itemId]: count }
  *   旧存档无该字段时自动视为 {}。
@@ -46,13 +47,15 @@
     if(!def||typeof def!=='object')return null;
     const id=typeof def.id==='string'?def.id.trim():'';
     if(!id)return null;
+    const type=def.type==='equipment'?'equipment':'consumable';
     const bodyEffects={};
     for(const [part,points] of Object.entries(def.bodyEffects||{})){
       if(['head','hands','chest','belly','pelvis','legs','feet'].includes(part)&&
-        Number.isSafeInteger(points)&&points>0&&points<=1000)bodyEffects[part]=points;
+        Number.isSafeInteger(points)&&points>=(type==='equipment'?0:1)&&points<=1000)bodyEffects[part]=points;
     }
     return {
       id,
+      type,
       bodyEffects:Object.freeze(bodyEffects),
       name:typeof def.name==='string'&&def.name.trim()?def.name.trim():id,
       desc:typeof def.desc==='string'?def.desc.trim():'',
@@ -141,6 +144,7 @@
     for(const [id,count] of Object.entries(bag)){
       const def=getItem(id)||{
         id,
+        type:'consumable',
         name:id,
         desc:'该道具说明待后续版本补充。',
         image:'',
@@ -210,6 +214,12 @@
       const msg='当前未持有该道具。';
       ui?.toast?.(msg,'warn');
       return {ok:false,msg};
+    }
+    const bodyPart=Object.keys(item?.bodyEffects||{})[0];
+    if(bodyPart&&window.M3Body){
+      if(resolveActorId(actorId)!==N()?.actor?.()?.id)return {ok:false,msg:'请以持有道具的角色身份使用。'};
+      window.M3Body.open(ui,{selected:bodyPart,onBack:()=>openListModal(ui),backLabel:'返回我的物品'});
+      return {ok:true,type:'body'};
     }
     const target=item?.targetScene||'';
     if(!target){
@@ -281,7 +291,7 @@
       return;
     }
     const esc=v=>escText(ui,v);
-    const tLabel=targetLabelFor(item);
+    const tLabel=Object.keys(item.bodyEffects||{}).length?'我的外观':targetLabelFor(item);
     ui.openModal(`<section class="n2-items-modal n2-item-detail" aria-label="道具详情">
       <div class="n2-sheet-head">
         <h2 class="section-heading">${esc(item.name)}</h2>
@@ -290,6 +300,7 @@
       <div class="n2-item-detail-hero">
         ${renderPortrait(ui,item,true)}
         <div class="n2-item-detail-meta">
+          <p class="item-desc"><strong>类型：</strong>${item.type==='equipment'?'装备道具':'消耗道具'}</p>
           <p class="n2-item-detail-desc">${esc(item.desc||'暂无道具说明。')}</p>
           <p class="item-desc"><strong>购买地点：</strong>${esc(item.buyLocation||'待后续开放')}</p>
           <p class="item-desc"><strong>使用去向：</strong>${esc(tLabel||'暂未配置场景')}</p>
@@ -331,7 +342,7 @@
               <strong>${esc(item.name)}</strong>
               <span class="n2-item-qty">×${item.count}</span>
             </div>
-            <p class="n2-item-desc">${esc(item.desc||'暂无说明。')}</p>
+            <p class="n2-item-desc">${item.type==='equipment'?'装备道具':'消耗道具'} · ${esc(item.desc||'暂无说明。')}</p>
           </div>
         </button>`).join('')}</div>`:
         `<div class="empty-state-box n2-items-empty">

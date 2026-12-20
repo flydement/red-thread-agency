@@ -33,3 +33,15 @@
   .m310-map { max-width:282px; }
   .m310-head .btn-subtle { min-height:44px; }
 }
+
+.m311-record,.m311-worn { display:inline-flex; align-items:center; gap:8px; min-width:0; }
+.m311-record span,.m311-worn span { overflow-wrap:anywhere; }
+.m311-record small,.m311-worn small { display:block; }
+.m311-worn { margin:0 0 8px; }
+.m311-icon,.m311-equipped-point { display:inline-grid; place-items:center; border:1px solid #bbb8a4; background:#fff8e5; }
+.m311-icon { flex:none; width:28px; height:28px; border-radius:7px; font-style:normal; }
+.m311-icon img,.m311-equipped-point img { width:100%; height:100%; object-fit:contain; }
+.m311-equipped-point { position:absolute; left:var(--mx); top:var(--my); transform:translate(-50%,-50%); width:34px; height:34px; border-radius:9px; cursor:pointer; z-index:1; }
+.m311-equipped-point:focus-visible { outline:3px solid #b27336; outline-offset:2px; }
+.m311-replace { border:1px solid #c9af7a; border-radius:9px; padding:8px; margin-bottom:8px; }
+.m311-replace p { margin:0 0 6px; }
