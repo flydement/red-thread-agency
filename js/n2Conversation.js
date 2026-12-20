@@ -2,6 +2,7 @@
 (()=>{
   const E=()=>window.GameEngine,N=()=>window.N2;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const replyLabel=r=>r?.experienceReaction?'伴侣反应：'+(r.experienceReaction.forgiven?'愿意原谅。':'暂未原谅。'):'';
   const fields={private:'私密互动次数',children:'未公开子女人数',experience:'性经历统计'};
   const topics={chat:{label:'聊聊近况',threshold:0},deepen:{label:'深入了解',threshold:20},follow:{label:'继续追问普通资料',threshold:40}};
   const fail=msg=>({ok:false,msg}), ok=msg=>({ok:true,msg});
@@ -52,7 +53,7 @@
         const ready=kind==='experience'&&window.M3Experience?.summary(E(),a.id,id).unshared>0n;
         return {kind,label,status:own?.status==='accepted'&&ready?'':own?.status||'',receivedStatus:other?.status||'',
           reason:privateReason(b,a,kind)||(kind==='experience'?(ready?'':'暂无新的可坦白次数。'):!N().known(id)?'请先认识对方。':''),
-          snapshot:permitted&&other?.status==='accepted'?other.snapshot:null};
+          snapshot:permitted&&other?.status==='accepted'?other.snapshot:null,reply:permitted?replyLabel(own):''};
       }),
       requests:Object.entries(fields).filter(([kind])=>kind!=='experience').map(([kind,label])=>{
         const record=found.findLast(r=>r.kind===kind);
@@ -125,9 +126,12 @@
       if(isOffer&&a.n2HearDisclosurePreference===false)return fail('当前收件人已表示不愿听取。');
       if(r.kind==='experience'){
         if(!isOffer)return fail('此项必须由本人主动分享。');
+        const ratio=window.M3Experience.disclosureMeasureRatio(E(),subject.id,reader.id,r.experienceDraft);
         const snapshot=window.M3Experience.finishDisclosure(E(),subject.id,reader.id,r.experienceDraft);
         if(!snapshot)return fail('这项统计分享已无法完成。');
         r.snapshot=snapshot;
+        const reaction=window.RelationshipDisclosure?.experienceReaction(E(),subject.id,reader.id,ratio);
+        if(reaction)r.experienceReaction=reaction;
       }else r.snapshot=capture(r.kind,subject);
     }
     delete r.experienceDraft;
@@ -288,6 +292,7 @@
       ${v.offers.map(item=>`<article class="county-plan"><strong>${item.label}</strong>
         ${item.status?`<p>${{pending:'已邀请，等待对方决定。',accepted:'对方已同意听取。',declined:'对方不愿听取。'}[item.status]||''}</p>`:
           `<button class="btn-subtle" type="button" data-n2-confess="${item.kind}" ${item.reason?'disabled':''}>提出主动坦白</button>${item.reason?`<p class="item-desc">${esc(item.reason)}</p>`:''}`}
+        ${item.reply?`<p>${esc(item.reply)}</p>`:''}
         ${item.snapshot?`<p>对方主动分享给你的资料：</p>${snapshots(item.snapshot)}`:item.receivedStatus==='pending'?'<p>对方提出主动坦白，请到资料来信决定是否听取。</p>':''}</article>`).join('')}
       </details>
       <div class="county-choices"><button class="btn-subtle" type="button" id="n2ConversationMail">我的资料来信</button>
@@ -333,6 +338,7 @@
         const isOffer=r.direction==='offer', v=isOffer?view(r.senderId)?.offers.find(item=>item.kind===r.kind):null;
         const acceptedSnapshot=r.kind==='experience'&&r.status==='accepted'?r.snapshot:v?.snapshot;
         return `<article class="county-plan"><strong>${esc(person(r.senderId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${label[r.status]||''}</p>
+        ${r.status==='accepted'&&replyLabel(r)?`<p>本次回应：${r.experienceReaction.forgiven?'愿意原谅。':'暂未原谅。'}</p>`:''}
         ${r.status==='pending'?`<div class="county-choices"><button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="yes">${isOffer?'我愿意听取':'我自愿披露'}</button>
         <button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="no">${isOffer?'不听取':'不披露'}</button></div>`:isOffer&&r.status==='accepted'?snapshots(acceptedSnapshot):''}</article>`;
       }).join('')||'<p>没有资料来信。</p>'}
@@ -340,7 +346,7 @@
         const isOffer=r.direction==='offer';
         const v=isOffer?null:view(r.recipientId)?.requests.find(item=>item.kind===r.kind);
         return `<article class="county-plan"><strong>${esc(person(r.recipientId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${label[r.status]||''}</p>
-          ${r.status==='accepted'&&!isOffer?snapshots(v?.snapshot):''}</article>`;
+          ${r.status==='accepted'&&!isOffer?snapshots(v?.snapshot):''}${replyLabel(r)?`<p>${esc(replyLabel(r))}</p>`:''}</article>`;
       }).join('')||'<p>还没发送资料来信。</p>'}
       <p id="n2DisclosureFeedback" role="status">${esc(feedback)}</p><button class="btn-primary" type="button" id="n2DisclosureClose">关闭</button></section>`);
     const pane=document.getElementById('n2DisclosureMail');

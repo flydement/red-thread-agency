@@ -88,17 +88,29 @@
     const together=partner?min(actual,savedValue(d.shared335,partner)):null;
     const outside=partner?actual-together:null;
     const disclosed=partner?min(outside,savedValue(d.disclosed335,partner)):null;
-    return {partner,total:actual+unclassified,together,disclosed,unshared:partner?outside-disclosed:null,unclassified};
+    const total=actual+unclassified,unprotected=min(actual,normalize(d.unprotected343));
+    const protectedCount=total-unprotected;
+    // Old versions did not record measures. Their existing totals stay intact.
+    const sharedUnprotected=partner?min(min(together,unprotected),savedValue(d.sharedUnprotected343,partner)):0n;
+    const outsideUnprotected=partner?min(outside,unprotected-sharedUnprotected):0n;
+    const disclosedUnprotected=partner?min(min(outsideUnprotected,disclosed),savedValue(d.disclosedUnprotected343,partner)):0n;
+    const unshared=partner?outside-disclosed:null;
+    const unsharedUnprotected=partner?min(unshared,outsideUnprotected-disclosedUnprotected):0n;
+    return {partner,total,together,disclosed,unshared,unclassified,protectedCount,unprotected,
+      outsideUnprotected,disclosedUnprotected,unsharedUnprotected};
   }
   function prepareDisclosure(e,id,recipient){
     if(!enabled(e)||N()?.actor()?.id!==id||currentPartner(e,id)!==recipient)return null;
     const q=summary(e,id,recipient);
     if(q.unshared<=0n)return null;
-    const covered=q.disclosed+q.unshared;
-    return {covered:covered.toString(),snapshot:[
+    const covered=q.disclosed+q.unshared,unprotectedCovered=q.disclosedUnprotected+q.unsharedUnprotected;
+    return {covered:covered.toString(),unprotectedCovered:unprotectedCovered.toString(),snapshot:[
       {label:'所有性行为次数（游戏记录）',value:fmt(q.total)},
+      {label:'使用安全措施',value:fmt(q.protectedCount)},
+      {label:'未使用安全措施',value:fmt(q.unprotected)},
       {label:'其中与你共同参与（不计坦白）',value:fmt(q.together)},
       {label:'本次新坦白的次数',value:fmt(q.unshared)},
+      {label:'本次新坦白中未使用安全措施',value:fmt(q.unsharedUnprotected)},
       {label:'接受后合计坦白次数',value:fmt(covered)},
       {label:'旧档未分类次数',value:fmt(q.unclassified)}
     ]};
@@ -108,17 +120,36 @@
        typeof data?.covered!=='string'||!Array.isArray(data.snapshot))return null;
     const row=entry(e,id)||{},q=summary(e,id,recipient),prior=q.disclosed;
     const amount=min(normalize(data.covered),q.disclosed+q.unshared);
-    if(amount>prior)put(e,id,{disclosed335:{...row.disclosed335,['p:'+recipient]:amount.toString()}});
+    if(amount>prior){
+      const key='p:'+recipient;
+      const extra=min(min(amount-prior,q.unsharedUnprotected),normalize(data.unprotectedCovered)>q.disclosedUnprotected?
+        normalize(data.unprotectedCovered)-q.disclosedUnprotected:0n);
+      put(e,id,{disclosed335:{...row.disclosed335,[key]:amount.toString()},
+        disclosedUnprotected343:{...row.disclosedUnprotected343,[key]:(q.disclosedUnprotected+extra).toString()}});
+    }
     return data.snapshot;
   }
-  function record(e,people,{countForRank=true}={}){
+  function disclosureMeasureRatio(e,id,recipient,data){
+    // Called before applying the receipt. This uses only the frozen newly shared portion, not later activity.
+    if(typeof data?.unprotectedCovered!=='string')return null;
+    const q=summary(e,id,recipient),covered=min(normalize(data.covered),q.disclosed+q.unshared);
+    if(covered<=q.disclosed)return null;
+    const total=covered-q.disclosed,risk=min(min(normalize(data.unprotectedCovered),q.outsideUnprotected),covered);
+    const unprotected=risk>q.disclosedUnprotected?min(total,risk-q.disclosedUnprotected):0n;
+    return Number(unprotected*1000n/total)/1000;
+  }
+  function record(e,people,{countForRank=true,unprotected=false}={}){
     if(!enabled(e))return;
     const unique=new Map();
     for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
     for(const id of unique.keys()){
-      const row=entry(e,id)||{},shared={...row.shared335};
-      for(const other of unique.keys())if(other!==id)shared['p:'+other]=(savedValue(shared,other)+1n).toString();
+      const row=entry(e,id)||{},shared={...row.shared335},unsafe={...row.sharedUnprotected343};
+      for(const other of unique.keys())if(other!==id){
+        const key='p:'+other;shared[key]=(savedValue(shared,other)+1n).toString();
+        if(unprotected===true)unsafe[key]=(savedValue(unsafe,other)+1n).toString();
+      }
       put(e,id,{actual335:(normalize(row.actual335)+1n).toString(),shared335:shared,
+        ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+1n).toString(),sharedUnprotected343:unsafe}:{}),
         ...(countForRank?{count:(count(e,id)+1n).toString(),rankEvents335:(normalize(row.rankEvents335)+1n).toString()}:{})});
     }
   }
@@ -173,6 +204,7 @@
     const own=stats.partner&&N().lookup(stats.partner);
     const audit='<section id="m335ExperienceStats" class="county-plan"><h3>性经历统计</h3>'+
       '<p>所有性行为次数（游戏记录）：<strong>'+fmt(stats.total)+' 次</strong>。不计培训或比赛的批量积分。</p>'+
+      '<p>使用安全措施：<strong>'+fmt(stats.protectedCount)+' 次</strong> · 未使用安全措施：<strong>'+fmt(stats.unprotected)+' 次</strong>。未注明按使用计。</p>'+
       (stats.partner?'<p>对现任伴侣：已坦白 <strong>'+fmt(stats.disclosed)+' 次</strong> · 未坦白 <strong>'+fmt(stats.unshared)+' 次</strong> · 共同参与 '+fmt(stats.together)+' 次（不是坦白）。</p>':
       '<p>当前没有伴侣，已坦白与未坦白暂不分类。</p>')+
       '<p>旧档未分类 '+fmt(stats.unclassified)+' 次。旧档没有足够信息时不推断披露状态。</p>'+
@@ -244,5 +276,5 @@
   }
   const unread=id=>N().actor()?.id===id?offers().length:0;
   window.M3Experience={enabled,levels,rank,count,forPerson,record,amount,quote,settle,setMail,profileMarkup,textFor,
-    cash,offers,valid,dismiss,unread,maxPerPeriod,allowed,contestStats,recordContest,summary,currentPartner,prepareDisclosure,finishDisclosure,trainingStats,trainingTiers,trainingCourse,buyTraining,finishTraining,indexFor};
+    cash,offers,valid,dismiss,unread,maxPerPeriod,allowed,contestStats,recordContest,summary,currentPartner,prepareDisclosure,finishDisclosure,disclosureMeasureRatio,trainingStats,trainingTiers,trainingCourse,buyTraining,finishTraining,indexFor};
 })();

@@ -61,11 +61,11 @@
     return {ok:true,msg:'已保存私密档案。'};
   }
 
-  function record(eng,pair) {
+  function record(eng,pair,{unprotected=false}={}) {
     if(!enabled(eng)||!adult(pair?.male)||!adult(pair?.female)||pair.male.id===pair.female.id||pair.forced)return false;
     lockPerson(eng,pair.male);
     lockPerson(eng,pair.female);
-    window.M3Experience?.record(eng,[pair.male,pair.female]);
+    window.M3Experience?.record(eng,[pair.male,pair.female],{unprotected});
     return true;
   }
 
@@ -76,11 +76,11 @@
     return true;
   }
 
-  function recordMany(eng,people,{count=true,actual=false}={}) {
+  function recordMany(eng,people,{count=true,actual=false,unprotected=false}={}) {
     if(!eng||!enabled(eng)||!Array.isArray(people))return false;
     let any=false;
     for(const p of people){if(adult(p)&&lockPerson(eng,p))any=true;}
-    if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count});
+    if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count,unprotected});
     return any;
   }
 

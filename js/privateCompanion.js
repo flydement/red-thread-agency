@@ -187,7 +187,7 @@
       if(!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
     }
     const eSpent=window.N2?.spendEnergy?window.N2.spendEnergy(actorId,5,'私密伴侣互动',{bodyActivity:'intimacy',intimacyPartners:people}):null;
-    window.PrivateHistory?.recordMany?.(eng,people);
+    window.PrivateHistory?.recordMany?.(eng,people,{unprotected:mode==='risk'});
     const flirtReward=window.N2?.awardFlirtBonus?.(people,'私密伴侣')||{total:0,msg:''};
     eng.saveGame();
     const msg=already?'双方已分别同意，私密沟通已完成；今天已记过，不重复计数。':`双方已分别同意，私密沟通记 1 次（累计 ${t.intimateCount} 次）。`;

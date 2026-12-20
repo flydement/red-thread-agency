@@ -1128,12 +1128,13 @@
           if(invite)xp.dismiss(invite,{save:false});
           const liveProtection=participants.some(p=>model.protected(p.id));
           let note='';
-          if(!liveProtection&&showRisk&&checked('n2HotelActorRisk')&&checked('n2HotelGuestRisk')){
+          const agreedRisk=showRisk&&checked('n2HotelActorRisk')&&checked('n2HotelGuestRisk');
+          if(!liveProtection&&agreedRisk){
             note=model.hotelPregnancy?.(actor,guests[0],[actor.id,guests[0].id])?.msg||'本次未触发生育剧情。';
           }
           const askFee=checked('n2HotelAskServiceFee');
           model.recordHotelCheckin?.(participants,'宜家酒店');
-          window.PrivateHistory?.recordMany?.(window.GameEngine,participants);
+          window.PrivateHistory?.recordMany?.(window.GameEngine,participants,{unprotected:agreedRisk});
           const xpNote=participants.map(p=>xp?.settle(p)||'').filter(Boolean).join(' ');
           const bargainAmt=Number(bSel?.value)||0;
           const bargain=resolveHotelBargain(actor,bargainAmt,model,Math.random);

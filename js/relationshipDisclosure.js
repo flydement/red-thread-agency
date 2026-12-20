@@ -62,6 +62,18 @@
     }
     return {separated,forgiven,noImpact:false,pending};
   }
+  function experienceReaction(eng,senderId,recipientId,unprotectedRatio,rng=Math.random){
+    const ctx=matching(eng,recipientId);
+    if(!enabled(eng)||ctx?.partner?.id!==senderId||!Number.isFinite(unprotectedRatio))return null;
+    const preference=mode(ctx.actor);
+    if(preference==='easy')return {forgiven:true};
+    if(preference==='strict')return {forgiven:false};
+    const value=ctx.pair[ctx.married?'satisfaction':'affection'];
+    const before=Number.isFinite(value)?value:60;
+    const chance=top(.19+before*.004-(preference==='very'?.17:0)-top(unprotectedRatio,0,1)*.20,.02,.93);
+    // Reading statistics alone does not modify scores or trigger a breakup.
+    return {forgiven:rng()<chance};
+  }
   function list(eng,id){
     const ctx=matching(eng,id);
     if(!enabled(eng))return {options:[],received:[]};
@@ -167,5 +179,5 @@
     eng.saveGame();
     return {ok:true,msg:'已自愿加入共同照护，不改变孩子的亲生父母或主要照护人。'};
   }
-  window.RelationshipDisclosure={levels,methods,labels,mode,setMode,seen,react,list,linkedFacts,disclose,offerCare,identified};
+  window.RelationshipDisclosure={levels,methods,labels,mode,setMode,seen,react,experienceReaction,list,linkedFacts,disclose,offerCare,identified};
 })();
