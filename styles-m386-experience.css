@@ -1,0 +1,52 @@
+/* Scoped to the personal experience section. */
+#m36Experience .m386-stat-sheet { display: grid; gap: .6rem; min-width: 0; margin-block: .15rem .7rem; }
+#m36Experience .m386-total {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem;
+  padding: .75rem .9rem; border: 1px solid #b9d0c5; border-radius: .75rem;
+  background: #edf2e9; color: #214e41;
+}
+#m36Experience .m386-total h3, #m36Experience .m386-total p, #m36Experience .m386-subhead { margin: 0; }
+#m36Experience .m386-total h3 { font: inherit; font-weight: 750; }
+#m36Experience .m386-total p { margin-top: .15rem; font-size: .85rem; }
+#m36Experience .m386-total strong { font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.15; min-width: 0; overflow-wrap: anywhere; }
+#m36Experience .m386-total small, #m36Experience .m386-metric small { font-size: .82rem; font-weight: 500; }
+#m36Experience .m386-metrics, #m36Experience .m386-choice-grid {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; margin: 0; min-width: 0;
+}
+#m36Experience .m386-three { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#m36Experience .m386-metric {
+  margin: 0; padding: .45rem .55rem; border: 1px solid #dfd1bc; border-radius: .55rem;
+  background: #fffaf2; overflow-wrap: anywhere; min-width: 0;
+}
+#m36Experience .m386-metric dt { font-size: .83rem; line-height: 1.35; color: #634f3e; }
+#m36Experience .m386-metric dd { margin: .16rem 0 0; font-size: 1.03rem; font-weight: 750; line-height: 1.25; }
+#m36Experience .m386-metric .m386-estimate { font-size: .8rem; font-weight: 500; color: #674e37; }
+#m36Experience .m386-caption, #m36Experience .m386-fold-content p {
+  margin: .5rem 0 0; font-size: .875rem; line-height: 1.45; color: #604f42;
+}
+#m36Experience .m386-caption:empty { display: none; }
+#m36Experience #m335DiscloseExperience, #m36Experience #m386SaveRange { min-height: 44px; justify-self: start; }
+#m36Experience #m386ExperienceBreakdown { display: grid; gap: .45rem; min-width: 0; }
+#m36Experience .m386-subfold { min-width: 0; border: 1px solid #dfd1bc; border-radius: .55rem; background: #faf5eb; }
+#m36Experience .m386-subfold > summary {
+  display: flex; align-items: center; gap: .45rem; min-height: 44px; padding: .38rem .65rem;
+  cursor: pointer; list-style: none; line-height: 1.35; font-weight: 700;
+}
+#m36Experience .m386-subfold > summary::-webkit-details-marker { display: none; }
+#m36Experience .m386-subfold > summary::before { content: '›'; font-weight: 750; color: #67503c; }
+#m36Experience .m386-subfold[open] > summary::before { transform: rotate(90deg); }
+#m36Experience .m386-subfold > summary span { margin-inline-start: auto; font-size: .8rem; font-weight: 600; color: #635148; }
+#m36Experience .m386-fold-content { margin: 0; padding: .15rem .6rem .6rem; min-inline-size: 0; border: 0; }
+#m36Experience .m386-group-strip {
+  display: flex; flex-wrap: wrap; gap: .15rem .55rem; align-items: baseline; font-size: .86rem;
+  margin: 0 0 .5rem; color: #255647;
+}
+#m36Experience .m386-group-strip strong { font-size: 1rem; }
+#m36Experience .m386-settings { margin-bottom: .65rem; }
+#m36Experience .m386-choice-grid { margin: .55rem 0; }
+#m36Experience .m386-choice-grid label {
+  display: flex; align-items: center; gap: .42rem; min-height: 44px; padding: .3rem .5rem;
+  border: 1px solid #ddcfbc; border-radius: .5rem; background: #fffaf2;
+}
+#m36Experience .m386-choice-grid input { margin: 0; flex: none; width: 1.1rem; height: 1.1rem; accent-color: #246953; }
+#m36Experience .m386-choice-grid label:has(input:checked) { background: #edf2e9; border-color: #b9d0c5; }

@@ -45,7 +45,7 @@
    return '';
  }
  function completeTonight(c,row){
-   if(!window.PrivateHistory?.recordMany(E(),[c.a,c.b]))return fail('现在无法记入本人经历，没有增加次数。');
+   if(!window.PrivateHistory?.recordMany(E(),[c.a,c.b],{activity:'street'}))return fail('现在无法记入本人经历，没有增加次数。');
    row.phase='done';delete row.confirmed;
    window.M3StreetPlay?.recordLegacy('neon',row,[c.a.id,c.b.id],c.day);
    save(c);return ok('两人都已确认。画面淡出，只给参与者记一次经历。不生成伴侣通知或公开事件。');

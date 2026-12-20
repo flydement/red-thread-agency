@@ -792,6 +792,8 @@
     const p=profile(actor);
     if(!adult(actor))reasons.push('需年满 18 岁');
     if(actor.gender!=='F')reasons.push('仅限女性角色');
+    if(window.M386ExperienceDetails&&!window.M386ExperienceDetails.allowsPreset(eng,actor,'fifty'))
+      reasons.push('自定义接受范围未包含本项目的全部八类');
     if(!((Number(p.charm)||0)>90))reasons.push('魅力值需大于 90（当前 '+(Number(p.charm)||0)+'）');
     if(!((Number(p.appeal)||0)>90))reasons.push('性感值需大于 90（当前 '+(Number(p.appeal)||0)+'）');
     if(!((Number(p.flirt)||0)>90))reasons.push('风骚值需大于 90（当前 '+(Number(p.flirt)||0)+'）');
@@ -838,8 +840,8 @@
       '<p class="item-desc">仅限成年角色以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法」；濒死（-100）须先办理「起死回生」。</p>'+
       bonusLine+item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
       item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 −'+api().energyCost(actor.id,10,{bodyActivity:'intimacy'}).cost+' · 卖身次数 +1',price:0,priceLabel:'+'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?2000:1000))},blk)+
-      item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零，卖身次数 +5、人体盛宴次数 +1；仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?20000:10000))},blk)+
-      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:(fsCheck.keyWaived?'天选小姐之人：无需钥匙，不扣背包库存；':'消耗「道具·性钥匙」×1；')+'卖身 +50、五十度灰 +1；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
+      item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零；专属 5 人次随机分到国人、黑人、白人、同性；卖身次数 +5、人体盛宴场次 +1。仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?20000:10000))},blk)+
+      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:(fsCheck.keyWaived?'天选小姐之人：无需钥匙，不扣背包库存；':'消耗「道具·性钥匙」×1；')+'卖身 +50、五十度灰 +1；八种类型各 +50，背景白人 +50（项目固定设定）；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
       ((sell>0||feast>0||fifty>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
         listen(root,'pawnLabor',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -857,7 +859,7 @@
           const ec=api().canSpendEnergy(actor.id,'美丽换钱');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           const sp=api().spendEnergy(actor.id,10,'美丽换钱',{bodyActivity:'intimacy'});
-          window.PrivateHistory?.recordOne?.(window.GameEngine,actor);
+          window.PrivateHistory?.recordOne?.(window.GameEngine,actor,{activity:'pawn'});
           const prof=profile(actor);
           prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+1;
           const roster=window.FamilyLife?.roster?.(window.GameEngine);
@@ -885,7 +887,7 @@
           const sterileNow=prof.sterile===true;
           const protNow=Boolean(api().protected?.(actor.id));
           const canPreg=actor.gender==='F'&&!pregNow&&!sterileNow&&!protNow;
-          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFeastOccurrences});
+          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFeastOccurrences,activity:'feast'});
           const xpNote=xp?.settle(actor)||'';
           if(buff){
             const sp=api().spendEnergy(actor.id,20,'人体盛宴',{skipSuccubusHalve:true,bodyActivity:'intimacy'});
@@ -947,7 +949,7 @@
             c.pregnancyUnknownFather=true;
             c.pregnancyDueDay=day()+270;
           }
-          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFiftyOccurrences});
+          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFiftyOccurrences,activity:'fifty'});
           api().setEnergy(actor.id,-100);
           api().credit(rewardInfo.total,actor.id);
           const xpNote=xp?.settle(actor)||'';
@@ -1135,6 +1137,8 @@
     for(let i=0;i<party.length;i++)for(let j=i+1;j<party.length;j++)
       if(!xp.allowed(e,party[i],party[j]))return {msg:'有人已拒绝、暂不可参加，或参与者之间有亲属限制。'};
     if(party.some(p=>model.isNearDeath(p.id)))return {msg:'当前有参与者处于濒死状态，无法参加。'};
+    if(window.M386ExperienceDetails&&party.some(p=>!window.M386ExperienceDetails.allowsPreset(e,p,'contest')))
+      return {msg:'有参与者的接受范围不包含阴交，未扣费或记次。'};
     return {party};
   }
   function contest(ui,keep=[],notice){
@@ -1143,7 +1147,7 @@
     const people=model.people().filter(p=>model.known(p.id)&&xp.allowed(e,actor,p)&&!model.isNearDeath(p.id));
     const selector=i=>'m38ContestGuest'+i;
     openPanel(ui,'宜家酒店 · 百人大赛',actor,
-      '<p class="item-desc">支持 1–5 人，主角固定第一位。不选同行人即可单独参加。完成时随机抽 1–100，每位确认参赛者按同一个结果增加人次；每人参赛场次 +1。不触发生育，也不结算普通入住奖励。</p>'+
+      '<p class="item-desc">支持 1–5 人，主角固定第一位。不选同行人即可单独参加。每位确认参赛者固定记 100 人次：国人 50、黑人 50，类型仅阴交；参赛场次 +1。不触发生育，也不结算普通入住奖励。</p>'+
       '<p class="county-plan">第 1 位 · 主角：<strong>'+safe(ui,actor.name)+'</strong></p>'+
       (people.length?'<div class="n2-street-picker">'+Array.from({length:4},(_,i)=>
         '<label for="'+selector(i)+'">第 '+(i+2)+' 位 · 同行人</label><select id="'+selector(i)+'">'+
@@ -1164,7 +1168,7 @@
     const model=api(),e=window.GameEngine,price=adultFee(actor,contestPrice);
     const back=(note)=>contest(ui,selections,note);
     openPanel(ui,'百人大赛 · 确认参加',actor,checkout(ui,actor,price)+
-      '<p class="item-desc">'+(party.length===1?'模式：单独参加':'模式：同行 · '+party.length+' 人')+'</p>'+
+      '<p class="item-desc">'+(party.length===1?'模式：单独参加':'模式：同行 · '+party.length+' 人')+' · 固定 100 人次（国人 50、黑人 50；仅阴交）</p>'+
       '<fieldset class="n2-consent"><legend>'+(party.length===1?'主角本人确认':'每位参与者分别确认')+'</legend>'+
       party.map((p,i)=>'<label class="county-opt"><input type="checkbox" data-m38-agree="'+i+'"> '+safe(ui,p.name)+' 同意参加本次活动</label>').join('')+
       '</fieldset><p class="item-desc" id="m38ContestNotice" role="status"></p>'+
@@ -1276,7 +1280,7 @@
           }
           const askFee=checked('n2HotelAskServiceFee');
           model.recordHotelCheckin?.(participants,'宜家酒店');
-          window.PrivateHistory?.recordMany?.(window.GameEngine,participants,{unprotected:agreedRisk});
+          window.PrivateHistory?.recordMany?.(window.GameEngine,participants,{unprotected:agreedRisk,activity:'hotel'});
           const xpNote=participants.map(p=>xp?.settle(p)||'').filter(Boolean).join(' ');
           const bargainAmt=Number(bSel?.value)||0;
           const bargain=resolveHotelBargain(actor,bargainAmt,model,Math.random);

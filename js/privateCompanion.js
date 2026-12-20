@@ -180,7 +180,7 @@
     const initiator=people.find(p=>p.id===[...step.ids][0]);
     const energy=history.energyQuote(people,5,[initiator]);
     if(energy.reason)return err(energy.reason);
-    if(!history.recordMany(eng,people,{unprotected:mode==='risk'}))return err('当前不能登记，本次未扣除精力。');
+    if(!history.recordMany(eng,people,{unprotected:mode==='risk',activity:'companion'}))return err('当前不能登记，本次未扣除精力。');
     const birth=mode==='risk'&&(rng()<pregnancyRisk(people)?
       window.SecretFamily.beginCompanion(eng,id,people,[...step.ids]).msg:'本次未开始孕期。');
     t.intimateCount=Math.min(Number.MAX_SAFE_INTEGER,intimateCount(t)+1);

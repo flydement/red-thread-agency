@@ -104,7 +104,7 @@
   }
   if(action==='private'&&r.status==='met'){
    if(!window.M3Experience?.enabled(E()))return bad('当前不能记录个人经历，未结算。');
-   const out=window.M3StreetPlay.finish({actor:a.id,scene:r.scene,day:r.day,kind:'duo',guests:[b.id]},confirmations,{persist:false});
+   const out=window.M3StreetPlay.finish({actor:a.id,scene:r.scene,day:r.day,kind:'duo',guests:[b.id],fromBooking:true},confirmations,{persist:false});
    if(!out.ok)return out;
    r.status='done';record(a.id,'private');record(b.id,'private');
    N().save();return good('画面淡出。两位参加者各记 1 次性行为、1 点性经验；不改变关系、不判定怀孕。');

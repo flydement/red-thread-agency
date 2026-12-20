@@ -140,11 +140,13 @@
     const unprotected=risk>q.disclosedUnprotected?min(total,risk-q.disclosedUnprotected):0n;
     return Number(unprotected*1000n/total)/1000;
   }
-  function record(e,people,{countForRank=true,unprotected=false,occurrences=1,perPeerOccurrences=occurrences}={}){
+  function record(e,people,{countForRank=true,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity}={}){
     if(!enabled(e)||!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return;
     if(!Number.isSafeInteger(perPeerOccurrences)||perPeerOccurrences<1||perPeerOccurrences>occurrences)return;
     const increment=BigInt(occurrences),peerIncrement=BigInt(perPeerOccurrences),unique=new Map();
     for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
+    if(unique.size!==new Set(people.map(p=>p?.id)).size)return;
+    const details=window.M386ExperienceDetails?.settled(e,[...unique.values()],occurrences,perPeerOccurrences,activity);
     for(const id of unique.keys()){
       const row=entry(e,id)||{},shared={...row.shared335},unsafe={...row.sharedUnprotected343};
       for(const other of unique.keys())if(other!==id){
@@ -152,6 +154,7 @@
         if(unprotected===true)unsafe[key]=(savedValue(unsafe,other)+peerIncrement).toString();
       }
       put(e,id,{actual335:(normalize(row.actual335)+increment).toString(),shared335:shared,
+        ...(details?.has(id)?{details386:details.get(id)}:{}),
         ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+increment).toString(),sharedUnprotected343:unsafe}:{}),
         ...(countForRank?{count:(count(e,id)+increment).toString(),rankEvents335:(normalize(row.rankEvents335)+increment).toString()}:{})});
     }
@@ -161,12 +164,12 @@
     const contests=Number.isSafeInteger(row?.contestCount)&&row.contestCount>0?row.contestCount:0;
     return {contests,play:Number(normalize(row?.playCount)>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):normalize(row?.playCount))};
   }
-  function recordContest(e,p,party=[p],rng=Math.random){
+  function recordContest(e,p,party=[p]){
     if(!enabled(e)||!adult(p)||!Array.isArray(party)||party.length<1||party.length>5||party[0]?.id!==p.id||
        !party.every(adult)||new Set(party.map(person=>person.id)).size!==party.length)return 0;
-    // Draw once on completion. Everyone who confirmed this same event shares the draw.
-    const value=Number(rng()),draw=1+Math.min(99,Math.max(0,Math.floor((Number.isFinite(value)?value:0)*100)));
-    if(!window.PrivateHistory?.recordMany(e,party,{count:false,actual:true,occurrences:draw}))return 0;
+    if(window.M386ExperienceDetails&&party.some(person=>!window.M386ExperienceDetails.allowsPreset(e,person,'contest')))return 0;
+    const draw=100;
+    if(!window.PrivateHistory?.recordMany(e,party,{count:false,actual:true,occurrences:draw,activity:'contest'}))return 0;
     const add=BigInt(draw);
     for(const person of party){
       const id=person.id,prior=entry(e,id),{contests}=contestStats(e,id);
@@ -214,15 +217,24 @@
     const r=forPerson(E(),p);
     const stats=summary(E(),p.id),trained=trainingStats(E(),p.id).points;
     const own=stats.partner&&N().lookup(stats.partner);
-    const audit='<section id="m335ExperienceStats" class="county-plan"><h3>性经历统计</h3>'+
-      '<p>所有性行为次数（游戏记录）：<strong>'+fmt(stats.total)+' 次</strong>。培训加分不计入；已完成活动按结算的人次登记。</p>'+
-      '<p>使用安全措施：<strong>'+fmt(stats.protectedCount)+' 次</strong> · 未使用安全措施：<strong>'+fmt(stats.unprotected)+' 次</strong>。未注明按使用计。</p>'+
-      (stats.partner?'<p>对现任伴侣：已坦白 <strong>'+fmt(stats.disclosed)+' 次</strong> · 未坦白 <strong>'+fmt(stats.unshared)+' 次</strong> · 共同参与 '+fmt(stats.together)+' 次（不是坦白）。</p>':
-      '<p>当前没有伴侣，已坦白与未坦白暂不分类。</p>')+
-      '<p>旧档未分类 '+fmt(stats.unclassified)+' 次。旧档已有的大赛场次按每场 1 人次保留，不补猜同行人或掷骰结果。</p>'+
-      (own&&stats.unshared?'<button type="button" class="btn-subtle" id="m335DiscloseExperience">向现任伴侣分享次数</button>':'')+'</section>';
+    const details=window.M386ExperienceDetails;
+    const metric=(name,value,key)=>'<div class="m386-metric" data-experience-metric="'+key+'"><dt>'+name+
+      '</dt><dd>'+fmt(value)+'<small> 次</small></dd></div>';
+    const audit='<section id="m335ExperienceStats" class="m386-stat-sheet" aria-labelledby="m386StatsTitle">'+
+      '<div class="m386-total"><div><h3 id="m386StatsTitle">性经历统计</h3><p>总次数 · 按结算人次</p></div>'+
+      '<strong aria-label="所有性行为次数 '+fmt(stats.total)+' 次">'+fmt(stats.total)+' <small>次</small></strong></div>'+
+      '<dl class="m386-metrics">'+metric('使用安全措施',stats.protectedCount,'protected')+
+      metric('未使用安全措施',stats.unprotected,'unprotected')+'</dl>'+
+      (stats.partner?'<h4 class="m386-subhead">对现任伴侣</h4><dl class="m386-metrics m386-three">'+
+        metric('已坦白',stats.disclosed,'disclosed')+metric('未坦白',stats.unshared,'unshared')+
+        metric('共同参与',stats.together,'shared')+'</dl>':'<p class="m386-caption">没有现任伴侣，暂不区分已坦白与未坦白。</p>')+
+      (own&&stats.unshared?'<button type="button" class="btn-subtle" id="m335DiscloseExperience">向现任伴侣分享次数</button>':'')+
+      (details?.statsMarkup(E(),p.id,stats.total)||'')+
+      '<details class="m386-subfold"><summary>统计说明</summary><div class="m386-fold-content">'+
+      '<p>培训不计人次。共同参与不等于坦白；旧档未注明安全措施时记作使用。</p>'+
+      '<p>旧档未分类 '+fmt(stats.unclassified)+' 次。只保存了大赛场次的旧记录按每场 1 人次保留，不补猜同行人或掷骰结果。</p></div></details></section>';
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+
-      audit+'<p class="item-desc">性知识培训加分 '+fmt(trained)+' 点。</p>'+
+      audit+(details?.settingsMarkup(E(),p.id)||'')+'<p class="item-desc">性知识培训加分 '+fmt(trained)+' 点。</p>'+
       '<p class="item-desc">'+(r.next?'下一级「'+r.next.title+'」需 '+r.next.at.toLocaleString('zh-CN')+' 点。':
         '已是最高显示等级，指数继续累计；每满 100 点，基础酬金增加 ¥50。')+'</p>'+
       '<p class="item-desc">达到 12 级后，完成宜家酒店或金钱当铺的私密项目可另获经验酬金。'+

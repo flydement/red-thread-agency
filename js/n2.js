@@ -705,6 +705,7 @@
       const partner=lookup(window.M3Experience?.currentPartner(e,a.id));
       if(partner)window.N2Conversation?.open(ui,partner,'',{privacyOpen:false,voluntaryOpen:true,scrollTop:0});
     });
+    window.M386ExperienceDetails?.bind(document,a.id);
     document.getElementById('m36ReceiveHotel')?.addEventListener('change',ev=>{
       if(actor()?.id!==a.id||!window.M3Experience.setMail(ev.target.checked))return;
       document.getElementById('m36MailStatus').textContent=ev.target.checked?

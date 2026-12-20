@@ -72,7 +72,7 @@
     if(ids.has(ctx.member.id)&&ids.has(ctx.partner.id)){
       const cost=relief.size*reliefCost;
       if(cost&&!(Number(eng.state.money)>=cost))return {ok:false,msg:`游戏资金不足：双方本次共需 ¥${cost.toLocaleString('zh-CN')}，未扣款、未登记。`};
-      if(!window.PrivateHistory.record(eng,ctx.pair))return {ok:false,msg:'当前不能登记亲密经历。'};
+      if(!window.PrivateHistory.record(eng,ctx.pair,{activity:ctx.married?'spouse':'dating'}))return {ok:false,msg:'当前不能登记亲密经历。'};
       if(cost){
         eng.state.money=Number(eng.state.money)-cost;
         eng.state.stats ||= {};

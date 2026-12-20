@@ -271,7 +271,7 @@
     }
     // Every participant counts each other participant once. A specific pair still shares one encounter.
     const occurrences=group.length-1;
-    window.PrivateHistory?.recordMany?.(eng,group,{unprotected:risky||guaranteed,occurrences,perPeerOccurrences:1});
+    window.PrivateHistory?.recordMany?.(eng,group,{unprotected:risky||guaranteed,occurrences,perPeerOccurrences:1,activity:'anonymous'});
     const nextCounts = Object.create(null);
     Object.assign(nextCounts,counts(eng));
     for (const p of group) nextCounts[p.id] = Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id) + occurrences);

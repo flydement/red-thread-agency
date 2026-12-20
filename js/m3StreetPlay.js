@@ -162,7 +162,7 @@
     N().gainRapport(p.id,points,{affection:false});
    }
   }else{
-   if(!window.PrivateHistory.recordMany(E(),people)){
+   if(!window.PrivateHistory.recordMany(E(),people,{activity:d.fromBooking===true?'booking':'street'})){
     if(rule.price)N().credit(rule.price,a.id,{source:'personal'});
     return bad('当前无法记录经历，未收取费用。');
    }

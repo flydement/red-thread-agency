@@ -61,26 +61,28 @@
     return {ok:true,msg:'已保存私密档案。'};
   }
 
-  function record(eng,pair,{unprotected=false}={}) {
+  function record(eng,pair,{unprotected=false,activity}={}) {
     if(!enabled(eng)||!adult(pair?.male)||!adult(pair?.female)||pair.male.id===pair.female.id||pair.forced)return false;
     lockPerson(eng,pair.male);
     lockPerson(eng,pair.female);
-    window.M3Experience?.record(eng,[pair.male,pair.female],{unprotected});
+    window.M3Experience?.record(eng,[pair.male,pair.female],{unprotected,
+      activity:activity||(eng.state.marriages?.includes(pair)?'spouse':eng.state.dating?.includes(pair)?'dating':undefined)});
     return true;
   }
 
-  function recordOne(eng,person,{occurrences=1}={}) {
-    if(!eng||!enabled(eng)||!adult(person))return false;
+  function recordOne(eng,person,{occurrences=1,activity}={}) {
+    if(!eng||!enabled(eng)||!adult(person)||
+      (activity==='fifty'&&window.M386ExperienceDetails&&!window.M386ExperienceDetails.allowsPreset(eng,person,activity)))return false;
     if(!lockPerson(eng,person))return false;
-    window.M3Experience?.record(eng,[person],{occurrences});
+    window.M3Experience?.record(eng,[person],{occurrences,activity});
     return true;
   }
 
-  function recordMany(eng,people,{count=true,actual=false,unprotected=false,occurrences=1,perPeerOccurrences=occurrences}={}) {
-    if(!eng||!enabled(eng)||!Array.isArray(people))return false;
+  function recordMany(eng,people,{count=true,actual=false,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity}={}) {
+    if(!eng||!enabled(eng)||!Array.isArray(people)||people.some(p=>!adult(p)||!p.id))return false;
     let any=false;
     for(const p of people){if(adult(p)&&lockPerson(eng,p))any=true;}
-    if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count,unprotected,occurrences,perPeerOccurrences});
+    if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count,unprotected,occurrences,perPeerOccurrences,activity});
     return any;
   }
 

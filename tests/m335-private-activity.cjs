@@ -28,8 +28,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const read=id=>p.evaluate(id=>{const e=GameEngine,q=M3Experience.summary(e,id);return Object.fromEntries(Object.entries(q).map(([k,v])=>[k,typeof v==='bigint'?Number(v):v]));},id);
   assert.deepEqual(await read(a),{partner:b,total:7,together:1,disclosed:0,unshared:2,unclassified:4,protectedCount:6,unprotected:1,outsideUnprotected:1,disclosedUnprotected:0,unsharedUnprotected:1});
   assert.deepEqual(await p.evaluate(id=>[Number(M3Experience.count(GameEngine,id)),Number(M3Experience.indexFor(GameEngine,id))],a),[205,255]);
-  const rep=await ownReport();assert.match(await rep.innerText(),/7 次[\s\S]*已坦白\s+0 次[\s\S]*未坦白\s+2 次[\s\S]*共同参与 1 次[\s\S]*旧档未分类 4 次/);
-  assert.match(await rep.innerText(),/使用安全措施：\s*6 次.*未使用安全措施：\s*1 次/);
+  const rep=await ownReport();
+  assert.match(await rep.locator('.m386-total').innerText(),/7 次/);
+  for(const [k,v] of Object.entries({protected:6,unprotected:1,disclosed:0,unshared:2,shared:1}))
+    assert.match(await rep.locator('[data-experience-metric='+k+'] dd').innerText(),new RegExp(v+' 次'));
+  await rep.getByText('统计说明',{exact:true}).click();
+  assert.match(await rep.innerText(),/旧档未分类 4 次/);
   assert(await rep.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   assert.equal(await p.evaluate(id=>N2Conversation.offer(id,'experience',{confirmed:true}).ok,c),false);
   assert.equal(await p.evaluate(id=>N2Conversation.request(id,'experience').ok,b),false);

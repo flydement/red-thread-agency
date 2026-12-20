@@ -54,17 +54,16 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    // Replacing the invalid guest requires fresh confirmations.
    await page.locator('#m38ContestGuest3').selectOption(ids[5]);await button('contestReview').click();
    for(let i=0;i<5;i++)await page.locator('[data-m38-agree="'+i+'"]').check();
-   const draw=(value)=>page.evaluate(value=>{const original=Math.random;Math.random=()=>{Math.random=original;return value;};},value);
-   await draw(.41);await button('contestPay').click();
-   assert.match(await page.locator('#n2StreetPanel').innerText(),/每位总次数 \+42、百人大赛场次 \+1/);
-   const after=await read(), group=[42,42,42,42,0,42];
+   await button('contestPay').click();
+   assert.match(await page.locator('#n2StreetPanel').innerText(),/每位总次数 \+100、百人大赛场次 \+1/);
+   const after=await read(), group=[100,100,100,100,0,100];
    assert.deepEqual(after,{...before,balance:[1200,...before.balance.slice(1)],xp:group,total:group,
      stats:group.map(v=>({contests:v?1:0,play:v}))});
    await page.reload({waitUntil:'domcontentloaded'});
    assert.deepEqual(await read(),after);
    await page.evaluate(()=>N2.openOwnProfile(GameUI));
    await page.locator('#profilePersonalDetails > summary').click();
-   assert.match(await page.locator('[data-profile-activity-group=yihongyuan]').innerText(),/百人大赛次数\s*1 次[\s\S]*爱玩次数\s*42 次/);
+   assert.match(await page.locator('[data-profile-activity-group=yihongyuan]').innerText(),/百人大赛次数\s*1 次[\s\S]*爱玩次数\s*100 次/);
    // An actor with no known people must still be able to sign up alone.
    await page.evaluate(([owner,id])=>{
      for(const p of N2.people())if(p.id!==id)delete GameEngine.state.n2.rapport[JSON.stringify([p.id,id].sort())];
@@ -75,12 +74,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    assert.match(await page.locator('#n2StreetPanel').innerText(),/仍可单独参加/);
    await button('contestReview').click();
    assert.equal(await page.locator('[data-m38-agree]').count(),1);
-   await page.locator('[data-m38-agree="0"]').check();await draw(.9999);await button('contestPay').click();
+   await page.locator('[data-m38-agree="0"]').check();await button('contestPay').click();
    assert.match(await page.locator('#n2StreetPanel').innerText(),/参赛人5：每位总次数 \+100/);
    const solo=await read();
-   assert.deepEqual(solo.xp,[42,42,42,42,0,142]);
+   assert.deepEqual(solo.xp,[100,100,100,100,0,200]);
    assert.deepEqual(solo.total,solo.xp);
-   assert.deepEqual(solo.stats[5],{contests:2,play:142});
+   assert.deepEqual(solo.stats[5],{contests:2,play:200});
    assert.equal(solo.balance[5],600);assert.deepEqual(solo.hotels,before.hotels);
    await page.evaluate(([a,b])=>{N2.select(GameUI,a);N2.profile(a).personalBalance=499;N2Street.openShop(GameUI,'hotel');},ids);
    await button('contest').click();await page.locator('#m38ContestGuest0').selectOption(ids[1]);
@@ -88,7 +87,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await page.locator('[data-m38-agree="0"]').check();await page.locator('[data-m38-agree="1"]').check();
    assert(await button('contestPay').isDisabled());assert.match(await page.locator('#m38ContestNotice').innerText(),/余额不足/);
    assert(await page.locator('#n2StreetPanel').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
-   assert.equal(await page.evaluate(()=>M3Experience.recordContest(GameEngine,N2.actor(),[N2.actor()],()=>0)),1);
+   assert.equal(await page.evaluate(()=>M3Experience.recordContest(GameEngine,N2.actor(),[N2.actor()])),100);
    assert.deepEqual(errors,[]);await page.close();
    console.log('PASS',width,height,'solo and max 5, consent, stale refusal, price, counts, save, no room/pregnancy side effects');
  }

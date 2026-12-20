@@ -362,7 +362,7 @@
     }
     // The scene fades out. Only the two participants' own private history and
     // this ledger change; no spouse votes or blame flags are inferred.
-    window.PrivateHistory?.record(eng,{male:ctx.people[0],female:ctx.people[1]});
+    window.PrivateHistory?.record(eng,{male:ctx.people[0],female:ctx.people[1]},{activity:'neighbor'});
     if(reliefCost){
       eng.state.money-=reliefCost;
       eng.state.stats ||= {};

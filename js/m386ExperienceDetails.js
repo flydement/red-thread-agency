@@ -1,0 +1,224 @@
+'use strict';
+(()=>{
+  const types=Object.freeze({
+    hand:'手交',oral:'口交',chest:'胸推',foot:'足交',vaginal:'阴交',anal:'肛交',sm:'SM',exposure:'露出'
+  });
+  const keys=Object.keys(types);
+  const standard=['hand','oral','chest','foot','vaginal'];
+  const demographics={local:'国人',black:'黑人',white:'白人',other:'其他已登记背景',unknown:'背景未记录',same:'同性',genderUnknown:'性别未记录'};
+  const presets={fifty:keys,contest:['vaginal']};
+  const sources={spouse:'夫妻',dating:'情侣',outside:'第三者',anonymous:'匿名者',companion:'私密伴侣',neighbor:'友邻',
+    booking:'街景私密预约',street:'其他街景邀约',hotel:'酒店入住',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
+    feast:'人体盛宴',other:'其他',archived:'旧档来源未分类'};
+  const n=v=>typeof v==='bigint'&&v>=0n?v:typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):
+    Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
+  const min=(a,b)=>a<b?a:b;
+  const minus=(a,b)=>a>b?a-b:0n;
+  const key=id=>'p:'+id;
+  const tally=(o,k,i=1n)=>{o[k]=(n(o[k])+i).toString();};
+  const row=(e,id)=>e.state.m36Experience?.[key(id)];
+  const profile=(e,id)=>e.state.n2?.profiles?.[key(id)];
+  const adult=p=>typeof p?.id==='string'&&p.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
+    !['archived','dead','deceased','ordained','arrested'].includes(p.status);
+  const selected=(e,id)=>Array.isArray(row(e,id)?.accepted386)?row(e,id).accepted386:standard;
+  // The preset is expressly described before joining. An explicit custom range still wins.
+  function allowsPreset(e,person,preset){
+    if(!adult(person)||!Object.hasOwn(presets,preset))return false;
+    const saved=row(e,person.id)?.accepted386;
+    return !Array.isArray(saved)||presets[preset].every(k=>saved.includes(k));
+  }
+  function setRange(id,values){
+    const e=window.GameEngine,model=window.N2,p=model?.actor();
+    if(!window.M3Experience.enabled(e)||p?.id!==id||!adult(p)||!model.playable(p)||
+        !Array.isArray(values)||values.some(v=>!Object.hasOwn(types,v)))return {ok:false,msg:'只能保存当前成年角色的有效选项。'};
+    const before=e.state.m36Experience,k=key(id);
+    const next={...before,[k]:{...row(e,id),accepted386:keys.filter(v=>values.includes(v))}};
+    e.state.m36Experience=next;
+    if(model.save()===false){e.state.m36Experience=before;return {ok:false,msg:'存档没有写入，偏好未更改。'};}
+    return {ok:true,msg:'已保存。仅影响今后的类型，不改旧记录，也不代替当次确认。'};
+  }
+  const boost=(e,id)=>{
+    const day=e.state.day,h=profile(e,id)?.bodyCare?.history;
+    return Array.isArray(h)&&h.some(r=>r?.type==='service'&&r.part==='chest'&&
+      ['胸部增大','隆胸'].includes(r.item)&&Number.isSafeInteger(r.day)&&r.day<=day&&day-r.day<7);
+  };
+  function randomFor(seed){
+    let a=2166136261;
+    for(const c of seed)a=Math.imul(a^c.charCodeAt(0),16777619);
+    return ()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};
+  }
+  const weights={hand:30,oral:34,chest:16,foot:6,anal:5,sm:1,exposure:1,vaginal:0};
+  function drawTypes(allowed,extraVariety,chestBoost,rng){
+    const main=allowed.includes('vaginal'),out=main?['vaginal']:[];
+    const common=['hand','oral'].filter(k=>allowed.includes(k));
+    out.push(...common);
+    const pool=allowed.filter(k=>!['vaginal','hand','oral'].includes(k)&&
+      (k!=='sm'||rng()<.025)&&(k!=='exposure'||rng()<.015));
+    let slots=(extraVariety?4+(rng()<.35?1:0):3)-common.length;
+    const weight=k=>weights[k]*(k==='chest'&&chestBoost?3:1);
+    for(let pick=0;pick<slots&&pool.length;pick++){
+      const sum=pool.reduce((size,k)=>size+weight(k),0);
+      // A narrower preference does not turn a rare choice into a guaranteed one.
+      const skip=pool.includes('chest')?(pick===0&&common.length===2?0:5):pick===0&&common.length===2?18:23;
+      let ticket=rng()*(sum+skip);
+      const i=pool.findIndex(k=>(ticket-=weight(k))<0);
+      if(i>=0)out.push(...pool.splice(i,1));
+    }
+    return out;
+  }
+  function background(p){
+    if(!p)return 'unknown';
+    if(p.ethnicityTag==='黑人')return 'black';
+    if(p.ethnicityTag==='白人')return 'white';
+    if(['中国','本地'].includes(p.nationality)||p.isForeign===false||p.ethnicityTag==='本地')return 'local';
+    if((p.ethnicityTag&&p.ethnicityTag!=='未登记')||(p.nationality&&!['国际友人','未登记'].includes(p.nationality)))return 'other';
+    return 'unknown';
+  }
+  const sex=p=>['M','F'].includes(p?.gender)?p.gender:'';
+  function addPeer(row,a,b,i){
+    tally(row.dem,b?background(b):'unknown',i);
+    if(!sex(a)||!sex(b))tally(row.dem,'genderUnknown',i);
+    else if(sex(a)===sex(b))tally(row.dem,'same',i);
+  }
+  function settled(e,people,occurrences,perPeer,activity){
+    const d=new Map(),total=BigInt(occurrences),peerCount=BigInt(perPeer);
+    const preset=Object.hasOwn(presets,activity)?activity:'';
+    const group=people.length>1||Boolean(preset)||activity==='feast';
+    const extraVariety=people.length>2;
+    for(const p of people){
+      const old=row(e,p.id)?.details386||{},x={...old,acts:{...old.acts},dem:{...old.dem},shared:{...old.shared},sources:{...old.sources}};
+      tally(x.sources,Object.hasOwn(sources,activity)&&activity!=='archived'?activity:'other',total);
+      tally(x,'covered',total);
+      if(group)tally(x,'groups');
+      for(const other of people)if(other.id!==p.id)tally(x.shared,key(other.id),peerCount);
+      if(preset){
+        for(const k of presets[preset])tally(x.acts,k,total);
+        if(preset==='fifty'){tally(x,'fifties');tally(x.dem,'white',total);}
+        else{tally(x.dem,'local',50n);tally(x.dem,'black',50n);}
+        tally(x.dem,'genderUnknown',total);
+        tally(x,'groupPeers',total);
+      }else if(activity==='feast')tally(x,'feasts');
+      d.set(p.id,x);
+    }
+    if(preset)return d;
+    const seeds=[e.state.day,activity||'standard',...people.flatMap(p=>[p.id,d.get(p.id).covered])];
+    const rng=randomFor(JSON.stringify(seeds));
+    if(activity==='feast'){
+      const population=['local','black','white','same'];
+      for(const x of d.values()){
+        tally(x,'groupPeers',total);
+        x.feastDem={...x.feastDem};
+        for(let r=0;r<occurrences;r++){
+          const bucket=population[Math.floor(rng()*population.length)];
+          tally(x.feastDem,bucket);
+          tally(x.dem,bucket);
+          if(bucket==='same')tally(x.dem,'unknown');
+          else tally(x.dem,'genderUnknown');
+        }
+      }
+      return d;
+    }
+    const ranges=people.map(p=>new Set(selected(e,p.id))),boosted=people.map(p=>boost(e,p.id));
+    for(let i=0;i<people.length;i++){
+      const a=people[i],x=d.get(a.id);
+      for(let j=i+1;j<people.length;j++){
+        const b=people[j],y=d.get(b.id);
+        const allowed=keys.filter(k=>ranges[i].has(k)&&ranges[j].has(k)&&
+          (k!=='vaginal'||sex(a)==='F'||sex(b)==='F'));
+        addPeer(x,a,b,peerCount);addPeer(y,b,a,peerCount);
+        for(let r=0;r<perPeer;r++)for(const k of drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng)){
+          tally(x.acts,k);tally(y.acts,k);
+        }
+      }
+      const known=peerCount*BigInt(people.length-1),unknown=minus(total,known);
+      if(group)tally(x,'groupPeers',known+unknown);
+      if(unknown){
+        addPeer(x,a,null,unknown);
+        // No known counterpart: use only the default guest range, never guess their demographics.
+        const allowed=standard.filter(k=>ranges[i].has(k));
+        for(let r=0;r<Number(unknown);r++)for(const k of drawTypes(allowed,extraVariety,boosted[i],rng))tally(x.acts,k);
+      }
+    }
+    return d;
+  }
+  function report(e,id,total){
+    const r=row(e,id)||{},x=r.details386||{},p=profile(e,id)||{},past=minus(total,n(x.covered));
+    // Prior presets are identified by the old completion counters, not by face or by enrollment.
+    const fifties=min(past/50n,minus(n(p.fiftyShadesCount),n(x.fifties))),fixed=fifties*50n;
+    const feasts=min((past-fixed)/5n,minus(n(p.bodyFeastCount),n(x.feasts))),feastLegacy=feasts*5n,oldGeneric=past-fixed-feastLegacy;
+    const estimated={
+      hand:0n,oral:oldGeneric/2n,chest:oldGeneric/2n,foot:oldGeneric/3n,
+      vaginal:oldGeneric,anal:oldGeneric/5n,sm:0n,exposure:0n
+    };
+    const categories=Object.fromEntries(keys.map(k=>[k,n(x.acts?.[k])+fixed]));
+    const backgrounds=Object.fromEntries(Object.keys(demographics).map(k=>[k,n(x.dem?.[k])]));
+    backgrounds.white+=fixed;
+    backgrounds.genderUnknown+=fixed+feastLegacy;
+    backgrounds.unknown+=feastLegacy;
+    const shared=Object.entries(r.shared335||{}).filter(([k,v])=>k.startsWith('p:')&&n(v)>n(x.shared?.[k]));
+    const roster=shared.length?window.FamilyLife?.roster?.(e,{includeOrdained:true}):null;
+    const self=roster?.get(id)?.[0]||window.N2?.lookup?.(id),archived=new Map();
+    if(shared.length)for(const m of e.state.marriages||[])for(const person of [m?.male,m?.female,...(m?.outsideRelations||[]).map(o=>o?.person)])
+      if(person?.id)archived.set(person.id,person);
+    let observed=0n;
+    for(const [k,v] of shared){
+      const idOther=k.slice(2);
+      if(idOther===id)continue;
+      const qty=minus(n(v),n(x.shared?.[k])),peer=roster?.get(idOther)?.[0]||archived.get(idOther);
+      const real=peer?.age>=18?peer:null;
+      backgrounds[background(real)]+=qty;
+      if(!sex(self)||!sex(real))backgrounds.genderUnknown+=qty;
+      else if(sex(self)===sex(real))backgrounds.same+=qty;
+      observed+=qty;
+    }
+    const unknown=minus(oldGeneric,observed);
+    backgrounds.unknown+=unknown;
+    backgrounds.genderUnknown+=unknown;
+    const bySource=Object.fromEntries(Object.keys(sources).map(k=>[k,n(x.sources?.[k])]));
+    bySource.fifty+=fixed;bySource.feast+=feastLegacy;bySource.archived+=oldGeneric;
+    const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
+    return {categories,estimated,backgrounds,legacy:oldGeneric,groups:n(x.groups)+fifties+feasts,
+      groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
+      feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};
+  }
+  const format=v=>v.toLocaleString('zh-CN');
+  function settingsMarkup(e,id){
+    const current=selected(e,id);
+    return '<details class="m386-subfold m386-settings"><summary>性交接受范围 <span>可多选</span></summary>'+
+      '<fieldset class="m386-fold-content" id="m386ExperienceOptions" aria-label="性交接受范围">'+
+      '<p class="m386-caption">只影响以后的类型。双方只取共同接受项，不替代当次确认；全不选不记类型明细。</p>'+
+      '<div class="m386-choice-grid">'+keys.map(k=>'<label>'+
+        '<input type="checkbox" data-m386-accept="'+k+'" '+(current.includes(k)?'checked':'')+'> '+types[k]+'</label>').join('')+
+      '</div><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
+      '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>';
+  }
+  function bind(root,id){
+    const form=root?.querySelector('#m386ExperienceOptions');
+    form?.querySelector('#m386SaveRange')?.addEventListener('click',()=>{
+      const result=setRange(id,[...form.querySelectorAll('[data-m386-accept]:checked')].map(input=>input.dataset.m386Accept));
+      form.querySelector('#m386RangeStatus').textContent=result.msg;
+    });
+  }
+  function statsMarkup(e,id,total){
+    const q=report(e,id,total);
+    const cells=(labels,values,est={})=>'<dl class="m386-metrics">'+Object.keys(labels).map(k=>
+      '<div class="m386-metric"><dt>'+labels[k]+'</dt><dd>'+format(values[k])+'<small> 次</small></dd>'+
+      (est[k]?'<dd class="m386-estimate">旧档估算 '+format(est[k])+'</dd>':'')+'</div>').join('')+'</dl>';
+    const fold=(name,body,extra='')=>'<details class="m386-subfold"><summary>'+name+extra+
+      '</summary><div class="m386-fold-content">'+body+'</div></details>';
+    const activityTotals='<div class="m386-group-strip"><span>两人及以上</span><strong>'+format(q.groups)+
+      ' 次</strong><small>'+format(q.groupPeers)+' 对象人次</small></div>';
+    return '<div id="m386ExperienceBreakdown">'+
+      fold('类型明细',cells(types,q.categories,q.estimated)+
+        (q.legacy?'<p class="m386-caption">'+format(q.legacy)+' 人次没有旧档逐项记录；按比例另列估算，足交暂按 1/3。</p>':'')+
+        (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
+        '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
+      fold('参与对象',activityTotals+cells(demographics,q.backgrounds)+
+        '<p class="m386-caption">两人及以上每场加 1 次。对象按人次计；同性可和背景重叠。</p>')+
+      fold('按来源',cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
+      (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem)+
+        (q.feastLegacy?'<p class="m386-caption">另有旧档 '+format(q.feastLegacy)+' 人次未记录分组。</p>':''),
+        '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
+  }
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind});
+})();
