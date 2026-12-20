@@ -1618,7 +1618,7 @@
       const timer = setTimeout(() => finish(false), 20000);
       img.onload = () => finish(true);
       img.onerror = () => finish(false);
-      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
+      img.src = ATLAS_ROOT + group + (group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group.startsWith('studio66-') ? '.webp?v=366' : group === 'studio73-black-men' ? '.webp?v=373' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
     }
     if (request.failed) {
       missingPhotos.add(key);

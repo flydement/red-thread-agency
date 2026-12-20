@@ -140,7 +140,17 @@ window.PORTRAIT_SUMMER = Object.freeze({
   "f_m369_seven_sage": {"name":"短发 · 豆绿衬衫","region":null,"age":23,"top":"#88967c","hairColor":"#232022","skin":"#c89d86","hair":"","glasses":false,"tile":["summer69-seven",0,1]},
   "f_m369_seven_burgundy": {"name":"低盘发 · 酒红西装","region":null,"age":31,"top":"#6b2c35","hairColor":"#4a3028","skin":"#c5967e","hair":"bun","glasses":false,"tile":["summer69-seven",1,1]},
   "f_m369_seven_stripe": {"name":"高马尾 · 条纹开衫","region":null,"age":26,"top":"#2b3446","hairColor":"#2f2420","skin":"#c89c84","hair":"long","glasses":false,"tile":["summer69-seven",2,1]},
-  "f_m369_seven_camibow": {"name":"黑蝴蝶结 · 蕾丝吊带","region":null,"age":28,"top":"#f2eee9","hairColor":"#282220","skin":"#c99b82","hair":"bun","glasses":false,"tile":["summer69-seven",0,2]}
+  "f_m369_seven_camibow": {"name":"黑蝴蝶结 · 蕾丝吊带","region":null,"age":28,"top":"#f2eee9","hairColor":"#282220","skin":"#c99b82","hair":"bun","glasses":false,"tile":["summer69-seven",0,2]},
+  "m_m373_black_charcoal": {"name":"短卷发 · 炭灰短袖","region":"africa","age":23,"top":"#3a3a40","hairColor":"#272021","skin":"#583524","hair":"","glasses":false,"tile":["studio73-black-men",0,0]},
+  "m_m373_black_wave": {"name":"短波纹 · 雾蓝亨利衫","region":"africa","age":25,"top":"#557589","hairColor":"#272021","skin":"#754734","hair":"","glasses":false,"tile":["studio73-black-men",1,0]},
+  "m_m373_black_twist": {"name":"短扭辫 · 赤陶亚麻衫","region":"africa","age":27,"top":"#a0513f","hairColor":"#272021","skin":"#865440","hair":"","glasses":false,"tile":["studio73-black-men",2,0]},
+  "m_m373_black_sage": {"name":"渐层短发 · 豆绿外衫","region":"africa","age":29,"top":"#71856f","hairColor":"#272021","skin":"#643b28","hair":"","glasses":false,"tile":["studio73-black-men",3,0]},
+  "m_m373_black_knit": {"name":"短胡须 · 米白针织衫","region":"africa","age":31,"top":"#cec5ae","hairColor":"#272021","skin":"#74452d","hair":"","glasses":false,"tile":["studio73-black-men",0,1]},
+  "m_m373_black_plum": {"name":"自然卷 · 梅紫圆领衫","region":"africa","age":34,"top":"#684a5d","hairColor":"#272021","skin":"#8d5638","hair":"","glasses":false,"tile":["studio73-black-men",1,1]},
+  "m_m373_black_teal": {"name":"清爽寸头 · 深青开领衫","region":"africa","age":36,"top":"#325a5a","hairColor":"#272021","skin":"#5f392a","hair":"","glasses":false,"tile":["studio73-black-men",2,1]},
+  "m_m373_black_sand": {"name":"束脏辫 · 沙色休闲西装","region":"africa","age":40,"top":"#ad9375","hairColor":"#272021","skin":"#784c35","hair":"","glasses":false,"tile":["studio73-black-men",3,1]},
+  "m_m373_black_navy": {"name":"灰黑短须 · 藏蓝开衫","region":"africa","age":46,"top":"#30394f","hairColor":"#524b47","skin":"#85604a","hair":"","glasses":false,"tile":["studio73-black-men",0,2]},
+  "m_m373_black_olive": {"name":"银鬓 · 橄榄绿亚麻衫","region":"africa","age":54,"top":"#58684d","hairColor":"#524b47","skin":"#704e3b","hair":"","glasses":false,"tile":["studio73-black-men",1,2]}
 });
 
 
