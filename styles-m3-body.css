@@ -40,7 +40,6 @@
 .m311-worn { margin:0 0 8px; }
 .m311-icon,.m311-equipped-point { display:inline-grid; place-items:center; border:1px solid #bbb8a4; background:#fff8e5; }
 .m311-icon { flex:none; width:28px; height:28px; border-radius:7px; font-style:normal; }
-.m311-icon img,.m311-equipped-point img { width:100%; height:100%; object-fit:contain; }
 .m311-equipped-point { position:absolute; left:var(--mx); top:var(--my); transform:translate(-50%,-50%); width:34px; height:34px; border-radius:9px; cursor:pointer; z-index:1; }
 .m311-equipped-point:focus-visible { outline:3px solid #b27336; outline-offset:2px; }
 .m311-replace { border:1px solid #c9af7a; border-radius:9px; padding:8px; margin-bottom:8px; }
@@ -66,24 +65,19 @@
 .m322-shop-preview p { margin:4px 0; font-size:.88rem; }
 @media(max-width:375px){ .m321-shop-filters { gap:5px; } .m321-shop-filters select { font-size:.77rem; padding:4px; } }
 
-.m324-equipped { min-width:0; padding:10px; border:1px solid var(--body-line); border-radius:12px; background:#fbf9f0; }
-.m324-equipped h3 { display:flex; align-items:baseline; gap:8px; }
-.m324-equipped h3 small,.m324-equipped-item small { color:#59645b; font-size:.72rem; font-weight:500; }
-.m324-equipped-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-.m324-equipped-item { display:flex; align-items:center; gap:6px; min-width:0; min-height:48px; padding:5px; border-radius:8px; border:1px solid #d8d8c7; background:#fffaf0; color:inherit; text-align:left; cursor:pointer; }
-.m324-equipped-item > span { min-width:0; overflow-wrap:anywhere; }
-.m324-equipped-item small,.m324-equipped-item strong { display:block; }
-.m324-equipped-item .m311-icon { width:36px; height:36px; background:#eee7d7; }
-.m324-equipped-item strong { font-size:.8rem; line-height:1.25; }
-@media(max-width:580px){ .m324-equipped-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-
-/* Keep a tall image's intrinsic ratio out of the history icon's grid sizing. */
-.m310-history .m311-icon { position:relative; overflow:hidden; }
-.m310-history .m311-icon > img {
+/* Size the image against its frame, not the image's intrinsic dimensions. */
+.m311-icon { position:relative; }
+.m311-icon,.m311-equipped-point { overflow:hidden; }
+.m311-icon > img,.m311-equipped-point > img {
   position:absolute; inset:0; display:block;
   width:100%; height:100%; max-width:100%; max-height:100%;
   object-fit:contain; object-position:center;
 }
+.m310-part[data-m329-wearing]::after {
+  content:""; position:absolute; top:4px; right:4px;
+  width:6px; height:6px; border-radius:50%; background:#b17b2d; pointer-events:none;
+}
+.m310-part[data-m329-wearing][aria-pressed=true]::after { background:#f7d48d; }
 
 .m327-shop-search { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 8px; align-items:stretch; }
 .m327-shop-search label { grid-column:1/-1; font-weight:650; font-size:.85rem; }

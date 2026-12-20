@@ -63,11 +63,10 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
  const reopen=async()=>{
    await page.evaluate(()=>N2.openOwnProfile(GameUI));
    await page.locator('#m310Appearance').click();
-   const tiles=body.locator('[data-m324-equipped] img');
-   assert.equal(await tiles.count(),2);
-   await page.waitForFunction(()=>[...document.querySelectorAll('[data-m324-equipped] img')].every(i=>i.complete&&i.naturalWidth>0));
+   assert.equal(await body.locator('.m324-equipped').count(),0);
+   assert.equal(await body.locator('[data-m329-wearing]').count(),2);
    assert.equal(await body.locator('[data-m314-wear=upper]').count(),1);
-   await body.locator('[data-m324-equipped=upper]').click();
+   await body.locator('[data-m329-wearing=upper]').click();
    assert.match(await body.locator('#m311Worn').innerText(),/青玉短袖衫/);
  };
  await reopen();

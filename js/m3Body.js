@@ -152,7 +152,6 @@
     const a=N().actor();if(!a||!N().playable(a))return;
     const part=byId.get(selected)||parts[0],s=score(a.id),b=benefits(a.id),rows=history(a.id).filter(r=>!r.adultOnly||adultAvailable(a.id)),esc=ui.escapeAttr;
     const equipped=slots(a.id),current=equipped[part.id],choices=items(a.id,part.id);
-    const worn=parts.flatMap(p=>equipped[p.id]?[[p,equipped[p.id]]]:[]);
     const paused=storedSlots(a.id)[part.id]?.adultOnly&&!adultAvailable(a.id);
     const replacement=current&&choices.find(x=>pending?.id===x.id&&pending.old===current.id);
     const log=r=>{
@@ -174,16 +173,16 @@
         <button type="button" class="btn-subtle" id="m310Close">关闭</button></header>
       <div class="m310-score"><div><strong>身体值</strong><b id="m310Score">${s} / ${MAX}</b></div>
         <meter min="0" max="${MAX}" value="${s}" aria-label="当前身体值">${s} / ${MAX}</meter></div>
-      ${worn.length?`<section class="m324-equipped" aria-labelledby="m324EquippedHeading">
-        <h3 id="m324EquippedHeading">已装备 <small>${worn.length} 件</small></h3>
-        <div class="m324-equipped-list">${worn.map(([p,it])=>`<button type="button" class="m324-equipped-item" data-m310-part="${p.id}" data-m324-equipped="${p.id}" aria-label="${esc(p.label+'装备：'+it.name)}">
-          <i class="m311-icon">${icon(it,esc,true)}</i><span><small>${p.label}</small><strong>${esc(it.name)}</strong></span></button>`).join('')}</div></section>`:''}
       <div class="m310-layout"><div class="m310-map" aria-label="全身示意图与部位">
         ${shape(a,equipped,esc)}${Object.entries(equipped).filter(([,it])=>!it.wearArt).map(([id,it])=>`<button type="button" class="m311-equipped-point"
           data-m310-part="${id}" data-m311-equipped="${id}" style="--mx:${markers[id][0]}%;--my:${markers[id][1]}%"
           aria-label="${esc(byId.get(id).label+'装备：'+it.name)}" title="${esc(it.name)}">${icon(it,esc,true)}</button>`).join('')}
-        ${parts.map(p=>`<button type="button" class="m310-part" data-m310-part="${p.id}"
-          style="--mx:${p.x}%;--my:${p.y}%" aria-pressed="${part.id===p.id}">${p.label}</button>`).join('')}
+        ${parts.map(p=>{
+          const it=equipped[p.id];
+          return `<button type="button" class="m310-part" data-m310-part="${p.id}"
+          ${it?`data-m329-wearing="${p.id}" aria-label="${esc(p.label+'，已装备 '+it.name)}" title="${esc(it.name)}"`:''}
+          style="--mx:${p.x}%;--my:${p.y}%" aria-pressed="${part.id===p.id}">${p.label}</button>`;
+        }).join('')}
         </div><section class="m310-side">
           <div class="m310-part-box"><h3 id="m310PartHeading" tabindex="-1">${part.label} · 已拥有道具</h3>
           ${paused?'<p class="item-desc">该部位的成人装备已暂停生效；再次开启成人剧情后恢复。</p>':''}
@@ -221,7 +220,7 @@
     });
     root.querySelectorAll('[data-m310-part]').forEach(btn=>btn.onclick=()=>{
       redraw(btn.dataset.m310Part,'');
-      if(btn.hasAttribute('data-m324-equipped')){
+      if(btn.hasAttribute('data-m329-wearing')||btn.hasAttribute('data-m311-equipped')){
         const panel=document.querySelector('#m310PartHeading');
         panel?.scrollIntoView({block:'nearest'});
         panel?.focus({preventScroll:true});
