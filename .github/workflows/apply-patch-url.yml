@@ -1,58 +1,82 @@
-name: Apply Patch from URL and Deploy Pages
+name: Validate Patch from URL (no push)
 
 on:
   workflow_dispatch:
     inputs:
+      branch:
+        description: "目标分支（必须与上方运行分支一致）"
+        required: true
+        type: choice
+        options:
+          - main
+          - N2
+          - M3
       patch_url:
-        description: "补丁下载链接或 Google Drive 分享链接"
+        description: "已审核的 HTTPS 补丁下载链接或 Google Drive 分享链接"
         required: true
         type: string
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
-  group: "pages-patch-url"
+  group: pages-patch-${{ inputs.branch }}
   cancel-in-progress: false
 
 jobs:
-  apply-and-deploy:
+  apply:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout repository
+      - name: Verify target branch
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          case "$TARGET_BRANCH" in
+            main|N2|M3) ;;
+            *) echo "::error::Invalid target branch"; exit 1 ;;
+          esac
+          if [[ "$GITHUB_REF" != "refs/heads/$TARGET_BRANCH" ]]; then
+            echo "::error::The selected workflow ref and target branch must match."
+            exit 1
+          fi
+
+      - name: Check out the verified target
         uses: actions/checkout@v4
         with:
+          ref: refs/heads/${{ inputs.branch }}
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Download, apply patch, and push
+      - name: Download, validate, and apply the reviewed patch
         env:
           RAW_URL: ${{ inputs.patch_url }}
         run: |
-          set -e
+          set -euo pipefail
           URL=$(printf '%s' "$RAW_URL" | tr -d '\r\n\t ')
-          if echo "$URL" | grep -qE "drive\.google\.com/file/d/"; then
-            FID=$(echo "$URL" | sed -n 's|.*/file/d/\([^/]*\).*|\1|p')
-            URL="https://drive.google.com/uc?export=download&id=${FID}"
+          if [[ "$URL" =~ ^https://drive\.google\.com/file/d/([[:alnum:]_-]+)(/|\?|$) ]]; then
+            URL="https://drive.google.com/uc?export=download&id=${BASH_REMATCH[1]}"
           fi
-          curl -fL "$URL" -o /tmp/update.patch
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git am --3way /tmp/update.patch || (git am --abort && exit 1)
-          git push origin HEAD:main
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+          PATCH=$(mktemp)
+          trap 'rm -f "$PATCH"' EXIT
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --max-redirs 5 --max-time 90 --max-filesize 26214400 --output "$PATCH" -- "$URL"
+          base=$(git rev-parse HEAD)
+          git -c core.hooksPath=/dev/null -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' am --3way "$PATCH"
+          if [[ "$(git rev-parse HEAD)" == "$base" ]]; then
+            echo "::error::No patch commits were applied."
+            exit 1
+          fi
+          if [[ -n "$(git log --format= --name-only "$base..HEAD" -- .github)" ]]; then
+            echo "::error::Changes to .github must be reviewed and committed separately."
+            exit 1
+          fi
+          git diff --check "$base" HEAD
+          git format-patch --binary --stdout "$base"..HEAD > "$RUNNER_TEMP/reviewed.patch"
+          printf '仅校验了补丁；没有推送分支或部署 Pages。\n' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload patch for review
+        uses: actions/upload-artifact@v4
         with:
-          path: "."
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          name: patch-review-${{ inputs.branch }}
+          path: ${{ runner.temp }}/reviewed.patch
+          if-no-files-found: error
+          retention-days: 7
