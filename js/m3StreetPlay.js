@@ -185,8 +185,9 @@
   const markup=statsMarkup(ui,id);
   return markup?`<details id="m348Profile" class="profile-fold county-plan"><summary>街景活动统计 · 全城</summary>${markup}</details>`:'';
  }
- function open(ui,kind='social',guestIds=[],step='pick',feedback='',way='classic'){
+ function open(ui,kind='social',guestIds=[],step='pick',feedback='',way='classic',onBack=null){
   const a=N().actor(),scene=place();if(!a||!Object.hasOwn(venues,scene))return;
+  const again=(nextKind,ids=[],nextStep='pick',message='',nextWay='classic')=>open(ui,nextKind,ids,nextStep,message,nextWay,onBack);
   if(!Object.hasOwn(kinds,kind))kind='social';
   const esc=ui.escapeAttr, rule=get(scene,kind), map=candidateMap(a,kind);
   const draft={actor:a.id,scene,day:S().day,kind,guests:guestIds,way};
@@ -194,7 +195,7 @@
   const selected=new Set(guestIds), group=kind==='group';
   const options=[...map.values()].sort((x,y)=>Number(selected.has(y.id))-Number(selected.has(x.id))||N().rapport(y.id)-N().rapport(x.id)||x.name.localeCompare(y.name,'zh-CN'));
   ui.openModal(`<section id="m348Street" class="n2-street-panel m348-panel">
-   <header class="n2-street-top"><h2 class="section-heading">${esc(sceneName(scene))} · 街景活动</h2><button class="btn-subtle" type="button" data-m348-close>关闭</button></header>
+   <header class="n2-street-top"><h2 class="section-heading">${esc(sceneName(scene))} · 街景活动</h2><button class="btn-subtle" type="button" data-m348-close>${onBack?'返回负责人':'关闭'}</button></header>
    <div class="m348-tabs" aria-label="活动分类">${Object.entries(kinds).map(([key,label])=>`<button type="button" class="btn-subtle" data-m348-kind="${key}" aria-pressed="${kind===key}">${label}</button>`).join('')}</div>
    <div class="county-plan"><h3>${esc(rule.title)}</h3><p>${kind==='social'?('常规熟悉度 +'+rule.gain+' · 即兴视人物性格上下浮动 2 点'):(group?'3–5 人':'2 人')+' · 成人自愿剧情，画面淡出 · 本人经历每人 +1'}</p>
    <p>发起者个人钱包 · ${rule.price?'¥'+rule.price:'免费'}${rule.energy?' · 基础精力每人 −'+rule.energy:''}</p></div>
@@ -216,18 +217,18 @@
    </section>`,'n2-street-modal');
   const root=document.getElementById('m348Street');
   if(!root)return;
-  root.querySelector('[data-m348-close]').onclick=()=>ui.closeModal();
   const stillHere=()=>a.id===N().actor()?.id&&scene===place()&&draft.day===S().day;
-  root.querySelectorAll('[data-m348-kind]').forEach(b=>b.onclick=()=>stillHere()?open(ui,b.dataset.m348Kind):ui.closeModal());
-  root.querySelector('[data-m348-back]')?.addEventListener('click',()=>open(ui,kind,guestIds,'pick','',way));
-  root.querySelector('[data-m348-cancel]')?.addEventListener('click',()=>open(ui,kind,[],'pick','已取消本次，不扣费、不计数。'));
+  root.querySelector('[data-m348-close]').onclick=()=>onBack&&stillHere()?onBack(kind):ui.closeModal();
+  root.querySelectorAll('[data-m348-kind]').forEach(b=>b.onclick=()=>stillHere()?again(b.dataset.m348Kind):ui.closeModal());
+  root.querySelector('[data-m348-back]')?.addEventListener('click',()=>stillHere()?again(kind,guestIds,'pick','',way):ui.closeModal());
+  root.querySelector('[data-m348-cancel]')?.addEventListener('click',()=>stillHere()?again(kind,[],'pick','已取消本次，不扣费、不计数。'):ui.closeModal());
   const search=root.querySelector('#m348Search');
   if(search)search.oninput=()=>root.querySelectorAll('[data-m348-search]').forEach(row=>row.hidden=!row.dataset.m348Search.toLowerCase().includes(search.value.trim().toLowerCase()));
   const choose=root.querySelector('#m348Choose');
   if(choose)choose.onsubmit=e=>{
     e.preventDefault();if(!stillHere()){ui.closeModal();return;}
     const ids=[...choose.querySelectorAll('input[name=guest]:checked')].map(x=>x.value);
-    open(ui,kind,ids,'confirm','',choose.elements.playStyle?.value||'classic');
+    again(kind,ids,'confirm','',choose.elements.playStyle?.value||'classic');
   };
   const form=root.querySelector('#m348Confirm');
   if(form){
@@ -237,10 +238,11 @@
     const result=finish(draft,[...form.querySelectorAll('input:checked')].map(x=>x.value));
     if(!stillHere()){ui.closeModal();return;}
     if(result.ok)ui.renderAll?.();
-    open(ui,kind,result.ok?[]:guestIds,result.ok?'pick':'confirm',result.msg,way);
+    again(kind,result.ok?[]:guestIds,result.ok?'pick':'confirm',result.msg,way);
     if(result.ok)document.getElementById('m348VenueStats').open=true;
    };
   }
  }
- window.M3StreetPlay={venues,open,profileMarkup,counts,finish,recordLegacy,migrateLegacy,title};
+ const openFromHost=(ui,kind,onBack)=>open(ui,kind,[],'pick','','classic',onBack);
+ window.M3StreetPlay={venues,openFromHost,open,profileMarkup,counts,finish,recordLegacy,migrateLegacy,title};
 })();

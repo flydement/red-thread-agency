@@ -60,6 +60,41 @@
       const target=person(btn.dataset.n2GossipSubject);if(target)window.N2Conversation.open(ui,target);
     });
   }
+  const hostLines=Object.freeze({
+    shop:'红豆今天又守着信封呢。想找点事做，我给你说说。',
+    market:'秤和菜篮都备好了。先挑个玩法，再喊上你想约的人。',
+    park:'榕树下今天留了空位。想学舞步，还是另约一场？',
+    milktea:'新配方刚冰好。试一杯也行，等收店了再约也行。',
+    teachers:'旧书角的新卡片到了。来挑一张，或者留个回约。',
+    industrial:'等最后一班厂车走，就有空了。今天的活动在这儿。',
+    station:'车站不只送别。有人在等车，也有人想再见一面。',
+    mahjong:'棋都摆齐了。先下一盘，散桌以后想去哪里再商量。',
+    teahouse:'醒木刚放下。想续一段故事，还是另外留一桌？',
+    nightmarket:'来早了就挑小吃，来晚了还能赶上最后一曲。',
+    nightclub:'点什么曲你说了算。散场另有安排，得大家都点头。',
+    ktv:'包间的歌单在这儿。先唱哪首，你们自己挑。',
+    morning_alley:'锅才开呢。甜的咸的都尝尝，想留位也能说一声。',
+    creative_park:'油墨还没干，试试这张版。想另约，同样从这儿登记。',
+    river_jog:'桥边灯都亮了。想跑一圈还是散步，我给你说说路线。',
+    old_town_lane:'老门环还在，别走错巷。要约谁，先在这里商量。',
+    office_plaza:'午休还有一点时间。线索卡够玩一轮，其他安排也能先看看。',
+    bistro_alley:'先尝杯没酒精的特调。要留桌，也别忘了问同行的人。',
+    police_compound:'院里有个寻线索的小活动；晚些要约的话，去院外更合适。',
+    dock_billiards:'球杆都擦过了。想试一杆花式，还是约散桌后的时间？',
+    intl_district:'明信片就在架上，想听谁讲家乡话，可以从这里约。',
+    film_studio:'字幕马上滚完。愿意的话，先给这段片子配一句台词。'
+  });
+  function streetGuide(ui,sc,npc){
+    const m=window.M3StreetPlay,esc=ui.escapeAttr;
+    if(!m||!Object.hasOwn(m.venues,sc.id))return '';
+    return `<section id="m350HostActivities" class="county-plan" aria-labelledby="m350HostTitle">
+      <h3 id="m350HostTitle">问${esc(npc.name)} · 本地活动</h3>
+      <p class="item-desc">${esc(hostLines[sc.id])}</p>
+      <div class="m350-host-menu">
+       ${[['social','普通活动'],['duo','两人私密邀约'],['group','多人夜场']].map(([kind,label])=>`
+        <button type="button" class="btn-subtle" data-m350-host="${kind}"><strong>${label}</strong><small>${esc(m.title(sc.id,kind))}</small></button>`).join('')}
+      </div><p class="item-desc">邀请谁、谁同意，都在活动页处理，不用切换人物。</p></section>`;
+  }
   function open(ui,npcId,feedback='',clue=null,result={}){
     const actor=N().actor(),npc=source(npcId),esc=ui.escapeAttr;
     if(!actor||!npc)return;
@@ -75,6 +110,7 @@
       <div class="n2-dialogue-controls">
       <p class="n2-feedback" id="n2GossipFeedback" role="status">${esc(feedback)}</p>
       ${isHost?`
+        ${streetGuide(ui,sc,npc)}
         ${row.helped===day?`<p class="n2-earned">今日已帮忙 · ${story.stamp}</p>`:
           `<div class="n2-replies"><h3>搭把手 · 收集「${story.stamp}」</h3>
           ${story.help.map(([label],i)=>`<button type="button" class="n2-choice" data-n2-local="help" data-n2-option="${i}">${esc(label)}</button>`).join('')}</div>`}
@@ -100,6 +136,14 @@
     const pane=document.getElementById('n2GossipVisit');
     window.N2Talk.mount(ui,pane);
     const active=()=>N().actor()?.id===actor.id&&scene()===sc&&pane.isConnected;
+    pane.querySelectorAll('[data-m350-host]').forEach(b=>b.addEventListener('click',()=>{
+      if(!active())return;
+      window.M3StreetPlay.openFromHost(ui,b.dataset.m350Host,kind=>{
+        if(N().actor()?.id!==actor.id||scene()!==sc)return ui.closeModal();
+        open(ui,npcId,feedback,clue,result);
+        document.querySelector('#n2GossipVisit [data-m350-host="'+kind+'"]')?.focus();
+      });
+    }));
     pane.querySelectorAll('[data-n2-local]').forEach(b=>b.onclick=()=>{
       if(!active())return;
       const out=town.interact(npcId,b.dataset.n2Local,Number(b.dataset.n2Option),{source:sourceWallet});

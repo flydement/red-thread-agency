@@ -8,7 +8,7 @@
   ['red_thread_agency_n2_save_v1','N2 正式档']
  ];
  const params=()=>new URLSearchParams(location.search);
- const home=(slot)=>{const path=new URL('./',location.href);path.searchParams.set('v','m3.49');if(slot)path.searchParams.set('slot',slot);return path.href;};
+ const home=(slot)=>{const path=new URL('./',location.href);if(typeof releaseId==='string'&&releaseId)path.searchParams.set('v',releaseId);if(slot)path.searchParams.set('slot',slot);return path.href;};
  function download(raw,label){
   const a=document.createElement('a'),url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
   a.href=url;a.download='红线事务所-'+label+'-原始备份.json';document.body.append(a);
