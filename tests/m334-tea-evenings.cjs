@@ -90,6 +90,35 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),path
   await answers.locator('[data-m334-tea=refuseAs][data-m339-tea-person=eve-d]').click();
   assert.match(await pane.innerText(),/有人谢绝/);
   assert.deepEqual(await state(),before);
+
+  await role(ids.a,25);await fromVenue();await send('double',other);
+  const rowId=await p.evaluate(()=>GameEngine.state.m334TeaEvenings[0].id);
+  const attempt=(who)=>p.evaluate(({id,who})=>M3TeaEvenings.act(id,'check',who),{id:rowId,who});
+  assert.equal((await attempt(ids.b)).ok,false);
+  assert.equal(await pane.locator('[data-m345-tea-check]').count(),0);
+  await answers.locator('summary').click();
+  for(const id of [ids.b,ids.c,ids.d])await answers.locator(`[data-m334-tea=confirmAs][data-m339-tea-person=${id}]`).click();
+  const box=pane.locator(`[data-m345-tea-list="${rowId}"]`);
+  const check=id=>box.locator(`[data-m345-tea-check="${id}"]`);
+  assert.equal(await check(ids.b).isDisabled(),true);
+  assert.equal((await attempt(ids.b)).ok,false);
+  await role(ids.a,25,2,'park');await mail();
+  assert.equal((await attempt(ids.b)).ok,false);
+  await role(ids.b,25,2);await fromVenue();
+  assert.equal(await box.count(),0);assert.equal((await attempt(ids.c)).ok,false);
+  await role(ids.a,25,2);await fromVenue();assert.equal((await attempt(ids.e)).ok,false);
+  await check(ids.b).check();assert.equal(await check(ids.b).isChecked(),true);
+  assert.equal(await check(ids.b).isDisabled(),true);assert.equal((await attempt(ids.b)).ok,false);
+  assert.match(await pane.innerText(),/签到 1\/4/);
+  await load();await fromVenue();
+  assert.equal(await check(ids.b).isChecked(),true);
+  await button('check').click();assert.match(await pane.innerText(),/签到 2\/4/);
+  await check(ids.c).check();assert.match(await pane.innerText(),/签到 3\/4/);
+  await check(ids.d).check();assert.match(await pane.innerText(),/已完成/);
+  assert.equal(await check(ids.d).isChecked(),true);assert.equal(await check(ids.d).isDisabled(),true);
+  assert.equal((await attempt(ids.d)).ok,false);
+  assert.equal(await p.evaluate(()=>N2.actor().id),ids.a);
+  assert.deepEqual(await state(),before);
   assert(await pane.evaluate(x=>x.scrollWidth<=x.clientWidth+2));assert.deepEqual(errors,[]);
   console.log('PASS',width,height,'normal/group/swap, distinct consent, cancel, archive, expiry and reload');await p.close();
  }

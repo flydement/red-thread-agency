@@ -48,3 +48,8 @@
  .m341-action-panel .m3-income-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem}
  .m341-action-panel .m3-income-filters button {padding-inline:.2rem;min-height:44px}
 }
+.m345-tea-checklist {margin-top:.55rem}
+.m345-tea-checklist h4 {margin:0 0 .3rem}
+.m345-tea-check {display:flex;align-items:center;gap:.55rem;min-height:44px;padding:0 .4rem;border-bottom:1px solid #e2d7c7;overflow-wrap:anywhere;cursor:pointer}
+.m345-tea-check:last-child {border-bottom:0}
+.m345-tea-check input {flex:none;width:1.15rem;height:1.15rem;accent-color:#377659}
