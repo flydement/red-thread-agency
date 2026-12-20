@@ -4,7 +4,8 @@
     hand:'手交',oral:'口交',chest:'胸推',foot:'足交',vaginal:'阴交',anal:'肛交',sm:'SM',exposure:'露出'
   });
   const future=Object.freeze({
-    fist:'拳交',dog:'犬交',horse:'马交',servitude:'性奴',urine:'饮尿',swallow:'吞精'
+    fist:'拳交',dog:'犬交',horse:'马交',servitude:'性奴',urine:'饮尿',swallow:'吞精',
+    scope:'内窥',wax:'滴蜡',props:'道具',intoxication:'灌醉'
   });
   const keys=Object.keys(types),rangeKeys=[...keys,...Object.keys(future)];
   const range={...types,...future};
