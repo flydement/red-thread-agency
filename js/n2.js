@@ -529,7 +529,7 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${p.charm}</b> · 性感 <b>${statDisplay(a.id,'appeal')}</b>${a.age>=18?` · 风骚 <b>${statDisplay(a.id,'flirt')}</b> · 精力 ${(()=>{const ev=getEnergy(a.id);return ev<0?`<b class="n2-energy-empty">${ev}/100（濒死）</b>`:ev===0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}${(()=>{const d=succubusTrainingRemainingDays(a.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${statDisplay(a.id,'charm')}</b> · 性感 <b>${statDisplay(a.id,'appeal')}</b>${a.age>=18?` · 风骚 <b>${statDisplay(a.id,'flirt')}</b> · 精力 ${(()=>{const ev=getEnergy(a.id);return ev<0?`<b class="n2-energy-empty">${ev}/100（濒死）</b>`:ev===0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}${(()=>{const d=succubusTrainingRemainingDays(a.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${a.wealthSub?'（'+esc(a.wealthSub)+'）':''} · 个人 ¥${p.personalBalance.toLocaleString()}（${liquidity(p.personalBalance)}） · 共用 ¥${money().toLocaleString()}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}${a.age>=18&&((Number(p.sellBodyCount)||0)>0||(Number(p.bodyFeastCount)||0)>0)?` · 卖身 ${Number(p.sellBodyCount)||0} 次 · 人体盛宴 ${Number(p.bodyFeastCount)||0} 次`:''}</div>
       </div>
@@ -761,7 +761,6 @@
     const preg=pregnancySummary(e,q,adultOn,marriage);
     const spouse=marriage?(marriage.male.id===q.id?marriage.female:marriage.male):null;
     const ownMarriage=marriage&&[marriage.male.id,marriage.female.id].includes(a.id);
-    const peerProf=profile(q.id);
     const history=(list,key)=>Array.isArray(list)&&list.length?list.slice(-10).map(row=>
       `<li>${esc(typeof row==='string'?row:[row[key],row.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`).join(''):'<li>暂无变动记录</li>';
     const activityGroups=adultOn&&window.ProfileActivityStats?.forPerson?window.ProfileActivityStats.forPerson(e,q.id):[];
@@ -775,7 +774,7 @@
       </div></div>
       <div class="n2-profile-pillars" aria-label="对方外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
-        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${peerProf.charm}</b> · 性感 <b>${statDisplay(q.id,'appeal')}</b>${q.age>=18?` · 风骚 <b>${statDisplay(q.id,'flirt')}</b> · 精力 ${(()=>{const ev=getEnergy(q.id);return ev<0?`<b class="n2-energy-empty">${ev}/100（濒死）</b>`:ev===0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${q.patience??65}${(()=>{const d=succubusTrainingRemainingDays(q.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
+        <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(q.knownMainTrait||unlockedSet.has('trait')?(t?.name||'未登记'):'待打探')} · 魅力 <b>${statDisplay(q.id,'charm')}</b> · 性感 <b>${statDisplay(q.id,'appeal')}</b>${q.age>=18?` · 风骚 <b>${statDisplay(q.id,'flirt')}</b> · 精力 ${(()=>{const ev=getEnergy(q.id);return ev<0?`<b class="n2-energy-empty">${ev}/100（濒死）</b>`:ev===0?'<b class="n2-energy-empty">0/100（已耗尽）</b>':`<b>${ev}/100</b>`;})()}`:''} · 耐心 ${q.patience??65}${(()=>{const d=succubusTrainingRemainingDays(q.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
         <div class="profile-attr-card"><strong>家境</strong>${esc(w?.name||'未登记')}${(q.knownWealthSub||unlockedSet.has('trait'))&&q.wealthSub?'（'+esc(q.wealthSub)+'）':''}</div>
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 心事：${esc((q.unlockedHidden||unlockedSet.has('secrets'))?(hObj?hObj.name:'无'):'尚未坦白')}</div>
       </div>

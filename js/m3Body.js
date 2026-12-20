@@ -14,7 +14,8 @@
   const bounded=v=>Number.isSafeInteger(v)?Math.min(MAX,Math.max(0,v)):BASE;
   const pointsFor=v=>Number.isSafeInteger(v)&&v>=0&&v<=MAX?v:null;
   const foundation=(id,e=E())=>bounded(saved(id,e)?.baseScore??saved(id,e)?.score);
-  const slots=(id,e=E())=>{
+  const adultAvailable=(id,e=E())=>N()?.lookup(id)?.age>=18&&Boolean(window.HouseholdRelations?.adults(e));
+  const storedSlots=(id,e=E())=>{
     const row=saved(id,e)?.equipped;
     return Object.fromEntries(parts.flatMap(({id:part})=>{
       const it=row?.[part];
@@ -22,9 +23,11 @@
         [[part,it]]:[];
     }));
   };
+  const activeSlots=(equipped,id,e=E())=>Object.fromEntries(Object.entries(equipped).filter(([,it])=>!it.adultOnly||adultAvailable(id,e)));
+  const slots=(id,e=E())=>activeSlots(storedSlots(id,e),id,e);
   const effective=(base,equipped)=>Math.min(MAX,base+Object.values(equipped).reduce((total,it)=>total+it.points,0));
   const score=(id,e=E())=>effective(foundation(id,e),slots(id,e));
-  const statNames=Object.freeze({appeal:'性感',flirt:'风骚'});
+  const statNames=Object.freeze({charm:'魅力',appeal:'性感',flirt:'风骚'});
   const cleanStats=stats=>Object.entries(statNames).flatMap(([key,label])=>{
     const points=stats?.[key];
     return Number.isSafeInteger(points)&&points>0?[{key,label,points}]:[];
@@ -47,8 +50,8 @@
   const history=id=>Array.isArray(saved(id)?.history)?saved(id).history.filter(r=>r&&byId.has(r.part)&&
     typeof r.item==='string'&&Number.isSafeInteger(r.day)&&Number.isSafeInteger(r.gain)&&
     (r.gain>0||r.type==='equipment'||r.type==='service')).slice(0,100):[];
-  const items=(id,part)=>I().listRegistry().filter(d=>Object.hasOwn(d.bodyEffects||{},part)).map(d=>
-    ({...d,points:d.bodyEffects[part],stock:I().getCount(d.id,id)}));
+  const items=(id,part)=>I().getOwnedItems(id).filter(d=>Object.hasOwn(d.bodyEffects||{},part)&&(!d.adultOnly||adultAvailable(id))).map(d=>
+    ({...d,points:d.bodyEffects[part],stock:d.count}));
   const icon=(it,esc)=>it?.image?
     `<img src="${esc(it.image)}" alt="" loading="lazy">`:
     `<span aria-hidden="true">${esc(it?.icon||'🎒')}</span>`;
@@ -59,14 +62,16 @@
     const fail=msg=>({ok:false,msg});
     if(!a||a.id!==id||a.age<18||!N().playable(a))return fail('请在成年主角本人的外观页使用道具。');
     if(!part||!Object.hasOwn(it?.bodyEffects||{},partId))return fail('这个道具不能用于该部位。');
-    const equipped=slots(id),prior=equipped[partId];
+    if(it.adultOnly&&!adultAvailable(id))return fail('请先开启成人剧情。');
+    const equipped=storedSlots(id),prior=equipped[partId];
+    if(it.type==='equipment'&&prior?.adultOnly&&!adultAvailable(id))return fail('该槽有暂停生效的装备；如需替换，请先开启成人剧情。');
     const isGear=it.type==='equipment',before=score(id);
     let base=foundation(id),gain;
     if(isGear){
       if(prior?.id===it.id)return fail('这个部位已经佩戴同款装备。');
       if((prior?.id??null)!==replace)return fail('请先确认替换原装备；原装备不会退回。');
-      equipped[partId]={id:it.id,name:it.name,icon:it.icon,image:it.image,wearArt:it.wearArt,statEffects:it.statEffects,desc:it.desc,points:it.bodyEffects[partId]};
-      gain=effective(base,equipped)-before;
+      equipped[partId]={id:it.id,name:it.name,icon:it.icon,image:it.image,wearArt:it.wearArt,adultOnly:it.adultOnly,statEffects:it.statEffects,desc:it.desc,points:it.bodyEffects[partId]};
+      gain=effective(base,activeSlots(equipped,id))-before;
     }else{
       gain=Math.min(MAX-before,it.bodyEffects[partId]);
       if(!gain)return fail('身体值已满，不会消耗道具。');
@@ -74,7 +79,7 @@
     }
     const rows=history(id),stock=I().removeItem(itemId,1,id,{save:false});
     if(!stock.ok)return fail(stock.msg||'持有数量不足。');
-    const record={part:partId,item:it.name,icon:it.icon,image:it.image,desc:it.desc,type:it.type,day:E().state.day,gain,statEffects:it.statEffects};
+    const record={part:partId,item:it.name,icon:it.icon,image:it.image,desc:it.desc,type:it.type,adultOnly:it.adultOnly,day:E().state.day,gain,statEffects:it.statEffects};
     if(isGear&&prior)record.replaced=prior.name;
     N().profile(id).bodyCare={baseScore:base,equipped,history:[record,...rows].slice(0,100)};
     N().save();
@@ -83,7 +88,7 @@
       '已用于'+part.label+'：'+it.name+'，身体值 +'+gain+'。'};
   }
   function recordService(id,row,gain,stats){
-    const body=N().profile(id),rows=history(id),equipped=slots(id);
+    const body=N().profile(id),rows=history(id),equipped=storedSlots(id);
     const record={type:'service',part:row.part,item:row.name,desc:row.desc,icon:row.icon,day:E().state.day,gain,
       provider:'美容医院',stats:stats.map(({label,gain})=>({label,gain}))};
     body.bodyCare={baseScore:foundation(id)+gain,equipped,history:[record,...rows].slice(0,100)};
@@ -113,7 +118,7 @@
         'M131 52 Q132 32 150 31 Q168 32 170 52 L167 66 Q163 77 150 80 Q137 77 133 66Z'}"
         fill="url(#m312Ceramic)" stroke="#a58e70" stroke-width="1.5"/>
       <path data-m312-hair d="${hair}" fill="#554b49"/>
-      ${['legs','pelvis','chest','feet','upper','waist','neck','head'].map(part=>{
+      ${['legs','pelvis','chest','feet','upper','waist','belly','hands','neck','head'].map(part=>{
         const it=equipped[part];
         return it?.wearArt?`<image data-m314-wear="${part}" x="0" y="0" width="300" height="390" href="${esc(it.wearArt)}"/>`:'';
       }).join('')}
@@ -125,10 +130,11 @@
         <circle cx="98" cy="191" r="4"/><circle cx="150" cy="221" r="4"/><circle cx="138" cy="274" r="4"/><circle cx="168" cy="347" r="4"/>
       </g></svg>`;
   }
-  function open(ui,{selected='head',onBack,backLabel='返回我的档案',notice='',focus=false,pending=null,historyFocus=false}={}){
+  function open(ui,{selected='head',onBack,backLabel='返回我的档案',notice='',focus=false,pending=null,historyFocus=false,onShop=null}={}){
     const a=N().actor();if(!a||!N().playable(a))return;
-    const part=byId.get(selected)||parts[0],s=score(a.id),b=benefits(a.id),rows=history(a.id),esc=ui.escapeAttr;
+    const part=byId.get(selected)||parts[0],s=score(a.id),b=benefits(a.id),rows=history(a.id).filter(r=>!r.adultOnly||adultAvailable(a.id)),esc=ui.escapeAttr;
     const equipped=slots(a.id),current=equipped[part.id],choices=items(a.id,part.id);
+    const paused=storedSlots(a.id)[part.id]?.adultOnly&&!adultAvailable(a.id);
     const replacement=current&&choices.find(x=>pending?.id===x.id&&pending.old===current.id);
     const log=r=>`<li><span class="m311-record"><i class="m311-icon">${icon(r,esc)}</i><span>
       <strong>${esc(byId.get(r.part).label)} · ${esc(r.item)}</strong>${r.desc?`<small>${esc(r.desc)}</small>`:''}
@@ -152,7 +158,8 @@
         ${parts.map(p=>`<button type="button" class="m310-part" data-m310-part="${p.id}"
           style="--mx:${p.x}%;--my:${p.y}%" aria-pressed="${part.id===p.id}">${p.label}</button>`).join('')}
         </div><section class="m310-side">
-          <div class="m310-part-box"><h3 id="m310PartHeading">${part.label} · 可用道具</h3>
+          <div class="m310-part-box"><h3 id="m310PartHeading">${part.label} · 已拥有道具</h3>
+          ${paused?'<p class="item-desc">该部位的成人装备已暂停生效；再次开启成人剧情后恢复。</p>':''}
           ${current?`<p class="m311-worn" id="m311Worn"><i class="m311-icon">${icon(current,esc)}</i><span>当前装备：<strong>${esc(current.name)}</strong><small>身体值加成 +${current.points}${describeStats(current.statEffects)?' · '+describeStats(current.statEffects):''} · 替换后不退回${current.desc?' · '+esc(current.desc):''}</small></span></p>`:''}
           ${replacement?`<div class="m311-replace" role="group" aria-label="确认替换"><p>将「${esc(current.name)}」替换为「${esc(replacement.name)}」？旧装备会消失。</p>
              <button type="button" class="btn-subtle" id="m311Cancel">取消</button>
@@ -160,10 +167,11 @@
           ${choices.length?`<ul class="m310-items">${choices.map((d,i)=>`<li><div class="m311-record"><i class="m311-icon">${icon(d,esc)}</i><span><strong>${esc(d.name)}</strong>
             <small>${d.type==='equipment'?'装备':'消耗'} · 身体值 +${d.points} · 持有 ${d.stock}${describeStats(d.statEffects)?' · '+describeStats(d.statEffects):''}</small>
             ${d.desc?`<small>${esc(d.desc)}</small>`:''}</span></div>
-            <button class="btn-subtle" type="button" data-m310-item="${i}" ${!d.stock||(d.type==='consumable'&&s===MAX)||current?.id===d.id?'disabled':''}>${d.type==='equipment'?(current?'替换':'装备'):'使用'}</button></li>`).join('')}</ul>`:
-            '<p>这个部位还没有配置道具。配置后，持有的道具会在这里显示。</p>'}
+            <button class="btn-subtle" type="button" data-m310-item="${i}" ${(d.type==='equipment'&&paused)||(d.type==='consumable'&&s===MAX)||current?.id===d.id?'disabled':''}>${d.type==='equipment'?(current?'替换':'装备'):'使用'}</button></li>`).join('')}</ul>`:
+            (current?'':'<p>还没有持有这个部位的道具。</p>')}
+          ${!choices.length?'<button type="button" class="btn-subtle" id="m321GoShop">去服装店看看</button>':''}
           <p class="item-desc" id="m310Feedback" role="status">${esc(notice)}</p></div>
-          <div class="m310-effects"><h3>当前身体值效果</h3><p class="item-desc">当前装备另加：性感 +${statBonus(a.id,'appeal')} · 风骚 +${statBonus(a.id,'flirt')}。与基础值分开。</p><dl>${effects.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
+          <div class="m310-effects"><h3>当前身体值效果</h3><p class="item-desc">当前装备另加：魅力 +${statBonus(a.id,'charm')} · 性感 +${statBonus(a.id,'appeal')} · 风骚 +${statBonus(a.id,'flirt')}。与基础值分开。</p><dl>${effects.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
             <details><summary>查看成长规则</summary><p>默认 500。超过 500 后，每满 100 点，过夜多恢复 3 点精力，指定兼职和自愿亲密活动少消耗 1 点（至少消耗 1 点）；每满 200 点，用餐额外恢复 1 点。不改变亲密意愿、成功率或生育规则；已耗尽或濒死仍需去诊所。</p></details>
           </div></section></div>
       <section class="m310-history"><h3 id="m313History" tabindex="-1">道具历史</h3>${rows.length?`<ol>${rows.slice(0,5).map(log).join('')}</ol>
@@ -172,12 +180,13 @@
     const root=document.getElementById('m310Body');
     root.querySelector('#m310Close').onclick=()=>ui.closeModal();
     root.querySelector('#m310Back').onclick=()=>onBack?onBack():N().openOwnProfile(ui);
-    const redraw=(p,notice,next=null)=>{if(root.isConnected&&N().actor()?.id===a.id)open(ui,{selected:p,onBack,backLabel,notice,focus:true,pending:next});};
+    const redraw=(p,notice,next=null)=>{if(root.isConnected&&N().actor()?.id===a.id)open(ui,{selected:p,onBack,backLabel,notice,focus:true,pending:next,onShop});};
     const apply=(it,replace=null)=>{
       const result=use(a.id,part.id,it.id,{replace});
       if(result.ok)ui.renderAll?.();
       redraw(part.id,result.msg);
     };
+    root.querySelector('#m321GoShop')?.addEventListener('click',()=>onShop?onShop(part.id):window.N2Street?.openShop(ui,'clothing',{clothingPart:part.id,onBodyBack:()=>open(ui,{selected:part.id,onBack,backLabel})}));
     root.querySelector('#m311Cancel')?.addEventListener('click',()=>redraw(part.id,''));
     root.querySelector('#m311Confirm')?.addEventListener('click',ev=>{
       if(!root.isConnected||N().actor()?.id!==a.id||ev.target.disabled)return;

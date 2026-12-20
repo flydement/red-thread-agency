@@ -18,7 +18,7 @@
  *     buyLocation: string,  // 购买地点说明（可选，后续补充）
  *     price: number         // 预留价格字段（可选）
  *     type: string          // consumable（默认）或 equipment
- *     statEffects: object   // 装备时独立增加 appeal/flirt，不写回基础属性
+ *     statEffects: object   // 装备时独立增加 charm/appeal/flirt，不写回基础属性
  *     wearArt: string       // 可选：匹配 300×390 全身图的透明 SVG 图层
  *     bodyEffects: object   // 可选：按部位设置点数；装备可用 0 点纯外观
  *   }
@@ -58,10 +58,11 @@
     return {
       id,
       type,
-      statEffects:Object.freeze(Object.fromEntries(['appeal','flirt'].flatMap(key=>{
+      statEffects:Object.freeze(Object.fromEntries(['charm','appeal','flirt'].flatMap(key=>{
         const n=def.statEffects?.[key];
         return type==='equipment'&&Number.isSafeInteger(n)&&n>0?[[key,n]]:[];
       }))),
+      adultOnly:def.adultOnly===true,
       wearArt:typeof def.wearArt==='string'?def.wearArt:'',
       bodyEffects:Object.freeze(bodyEffects),
       name:typeof def.name==='string'&&def.name.trim()?def.name.trim():id,
@@ -222,6 +223,7 @@
       ui?.toast?.(msg,'warn');
       return {ok:false,msg};
     }
+    if(item?.adultOnly&&!available(item,N()?.actor?.()))return {ok:false,msg:"成人剧情未开启。"};
     const bodyPart=Object.keys(item?.bodyEffects||{})[0];
     if(bodyPart&&window.M3Body){
       if(resolveActorId(actorId)!==N()?.actor?.()?.id)return {ok:false,msg:'请以持有道具的角色身份使用。'};
@@ -289,10 +291,12 @@
     return {ok:false,msg};
   }
 
+  const available=(item,a)=>!item.adultOnly||Boolean(a?.age>=18&&window.HouseholdRelations?.adults(E()));
+
   function openDetailModal(ui,itemId,opts={}){
     const a=N()?.actor?.();
     if(!a||!ui?.openModal)return;
-    const item=getOwnedItems(a.id).find(x=>x.id===itemId);
+    const item=getOwnedItems(a.id).find(x=>x.id===itemId&&available(x,a));
     if(!item){
       openListModal(ui,{feedback:'未找到该道具或当前未持有。'});
       return;
@@ -332,14 +336,14 @@
     const a=N()?.actor?.();
     if(!a||!ui?.openModal)return;
     const esc=v=>escText(ui,v);
-    const owned=getOwnedItems(a.id);
+    const owned=getOwnedItems(a.id).filter(item=>available(item,a));
     const total=owned.reduce((s,x)=>s+x.count,0);
     ui.openModal(`<section class="n2-items-modal" aria-label="我的物品">
       <div class="n2-sheet-head">
         <h2 class="section-heading">我的物品 · ${esc(a.name)}</h2>
         <span class="n2-item-count-badge">共 ${total} 件</span>
       </div>
-      <p class="item-desc">点击道具可查看详情并前往对应场景使用。道具可在指定地点购买，后续将陆续开放更多道具。</p>
+      <p class="item-desc">点击道具可查看详情并前往对应场景使用。服装和护理道具可以在商业街购买。</p>
       ${opts.feedback?`<p class="n2-feedback" role="status">${esc(opts.feedback)}</p>`:''}
       ${owned.length?`<div class="n2-items-grid">${owned.map(item=>`
         <button type="button" class="n2-item-card" data-n2-item-id="${esc(item.id)}">
@@ -355,7 +359,7 @@
         `<div class="empty-state-box n2-items-empty">
           <div class="n2-items-empty-icon" aria-hidden="true">🎒</div>
           <p class="item-desc"><strong>背包里还没有任何道具</strong></p>
-          <p class="item-desc">道具可在指定地点购买，后续版本补充清单与购买位置后将在此展示。</p>
+          <p class="item-desc">到商业街的服装店挑选装备或护理道具。</p>
         </div>`}
       <div class="county-choices n2-item-actions">
         <button type="button" class="btn-subtle" id="n2ItemsCloseBtn">关闭</button>

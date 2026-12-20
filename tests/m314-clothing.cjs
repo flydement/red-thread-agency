@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.route('https://fonts.googleapis.com/**',r=>r.abort());
   await page.goto(process.env.BASE_URL||'http://127.0.0.1:9324',{waitUntil:'domcontentloaded'});
   const ids=await page.evaluate(()=>{
-   const e=GameEngine;e.enterSandbox('fresh');
+   const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,false);
    const make=(name,gender)=>({...e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}),name,age:32,status:'single'});
    const a=make('换装甲','F'),b=make('换装乙','M');e.state.members=[a,b];e.state.friends=[];e.state.dating=[];e.state.marriages=[];
    N2.select(GameUI,a.id);N2.profile(a.id).personalBalance=2000;N2.save();return [a.id,b.id];
@@ -24,9 +24,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.locator('#n2CommerceStreet').click();
   assert.equal(await page.locator('.n2-storefront').count(),10);
   await btn('clothing').click();assert.match(await page.locator('#n2StreetTitle').innerText(),/服装店/);
-  assert.equal(await page.locator('.m314-product img').count(),9);
+  assert.equal(await page.locator('.m314-product img').count(),39);
   await page.waitForFunction(()=>[...document.querySelectorAll('.m314-product img')].every(img=>img.complete&&img.naturalWidth>0));
-  assert.equal(await page.locator('.m314-product img').evaluateAll(imgs=>new Set(imgs.map(i=>i.src)).size),9);
+  assert.equal(await page.locator('.m314-product img').evaluateAll(imgs=>new Set(imgs.map(i=>i.src)).size),39);
   assert(await page.locator('#n2StreetPanel').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   await btn('buy-'+newGear[0]).click();await btn('clothing-cancel').click();
   assert.deepEqual(await read(),{money:2000,score:500,bag:{},gear:{}});
@@ -76,8 +76,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
 
   await page.evaluate(id=>{N2.select(GameUI,id);M3Body.open(GameUI);},ids[1]);
   assert.equal(await body.locator('[data-m314-wear]').count(),0);
-  await openShop();assert.equal(await page.locator('.m314-product').count(),9);
-  assert.deepEqual(errors,[]);await page.close();console.log('PASS',width,height,'nine illustrations, ten slots, layered equip, uncapped persistent stat bonus, separate base, replacement and reload');
+  await openShop();assert.equal(await page.locator('.m314-product').count(),39);
+  assert.deepEqual(errors,[]);await page.close();console.log('PASS',width,height,'39 illustrations, ten slots, layered equip, uncapped persistent stat bonus, separate base, replacement and reload');
  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;});

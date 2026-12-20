@@ -534,13 +534,13 @@
       const spot=window.GAME_CONFIG.DATE_SPOTS.find(p=>p.id===spotId);
       if(spotId&&!spot)return bad('请选择有效的约会地点。');
       if([actor,person].some(p=>p.n2OutingPreference===false||p.n2TalkPreference===false))return bad('有一方现在不方便约会。');
-      const charm=Number(n2().profile(actor.id)?.charm)||0;
+      const charm=n2().effectiveStat(actor.id,'charm');
       if(rng()>=Math.min(.98,.52+charm*.004+(n2().rapport(id)||0)*.0007))
         return bad('对方没能赴约。未从个人钱包扣费。');
       const result=e.dateDatingCouple(dating.id,{personalPayerId:actor.id,spotId});
       if(!result.ok)return result;
       const before=dating.affection;
-      dating.affection=Math.min(100,before+Math.min(8,Math.floor((Number(n2().profile(actor.id)?.charm)||0)/12)));
+      dating.affection=Math.min(100,before+Math.min(8,Math.floor((n2().effectiveStat(actor.id,'charm'))/12)));
       if(spot){
         const s=e.state,entries=Array.isArray(s.n2Outings)?s.n2Outings:[];
         result.momentId='n2out_'+(e.uid++);
