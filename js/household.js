@@ -1195,7 +1195,11 @@
     return id?deskCases(eng).filter(c=>c.owner.id===id||c.row.person.id===id):[];
   }
 
-  const deskArchive=eng=>adults(eng)&&Array.isArray(eng.state.relationshipDeskArchive)?eng.state.relationshipDeskArchive:[];
+  function deskArchive(eng,actorId=''){
+    const rows=adults(eng)&&Array.isArray(eng.state.relationshipDeskArchive)?eng.state.relationshipDeskArchive:[];
+    // Older summaries only have names: don't infer private ownership from a matching name.
+    return actorId?rows.filter(row=>row?.ownerId===actorId||row?.thirdId===actorId):rows;
+  }
   const deskNotes=c=>Array.isArray(c.row.desk?.notes)?c.row.desk.notes:[];
   const deskPeers=(eng,c)=>deskCases(eng).filter(o=>o.id!==c.id&&o.row.person.id!==c.row.person.id&&
     (o.owner.id===c.owner.id||o.family&&o.family===c.family));
@@ -1222,7 +1226,7 @@
   }
   function keepDeskArchive(eng,c,reason) {
     eng.state.relationshipDeskArchive=[{
-      id:c.id,owner:c.owner.name,third:c.row.person.name,partner:c.partner?.name||'',reason,
+      id:c.id,ownerId:c.owner.id,thirdId:c.row.person.id,owner:c.owner.name,third:c.row.person.name,partner:c.partner?.name||'',reason,
       date:eng.getDateString(),notes:deskNotes(c).slice(0,4)
     },...deskArchive(eng).filter(x=>x.id!==c.id)].slice(0,40);
     eng.saveGame();

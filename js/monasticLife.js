@@ -204,15 +204,17 @@
     history(row,msg,eng);eng.saveGame();
     return {ok:true,msg,stage:row.stage,rebornId:row.rebornId};
   }
-  function snapshot(eng){
+  const ledgerRows=(eng,actorId='')=>rows(eng).filter(r=>r?.id&&
+    (!actorId||r.person?.id===actorId||r.rebornId===actorId));
+  function snapshot(eng,actorId=''){
     const s=eng.state, index=candidateIndex(eng);
-    const candidates=[...index.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh-CN')).map(p=>{
+    const candidates=(actorId?[index.get(actorId)].filter(Boolean):[...index.values()]).sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh-CN')).map(p=>{
       const status=read(s.marriages).some(m=>m&&!eng.isMarriageArchived(m)&&same(m,p.id))?'已婚':
         read(s.dating).some(r=>same(r,p.id))?'交往中':read(s.friends).some(r=>same(r,p.id))?'朋友':'单身';
       return {...p,relationshipLabel:status};
     });
-    return {candidates,rows:rows(eng),limits};
+    return {candidates,rows:ledgerRows(eng,actorId),limits};
   }
-  const count=eng=>rows(eng).filter(r=>r?.id).length;
+  const count=(eng,actorId='')=>ledgerRows(eng,actorId).length;
   window.MonasticLife={count,snapshot,enter,practice,milestone,isUnavailable,birthPeople,limits,rituals};
 })();

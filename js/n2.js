@@ -1142,7 +1142,7 @@
   function renderPersonalRadio(ui,el,nav,a){
     const e=E(),esc=ui.escapeAttr,adultOn=window.HouseholdRelations?.adults?.(e)===true;
     const sc=window.GAME_CONFIG.SCENES?.[e.state.currentScene],area=sc?.district||'当前街区';
-    const reports=Array.isArray(e.state.gossipRadioReports)?e.state.gossipRadioReports:[];
+    const reports=Array.isArray(e.state.gossipRadioReports)?e.state.gossipRadioReports.slice(0,15):[];
     el.innerHTML=`<section class="n2-panel n2-town">${nav}
       <div class="county-title"><h2 class="section-heading">八卦电台 · ${esc(area)}</h2><span class="county-tag">¥3,000 / 次</span></div>
       <p class="item-desc">支付 ¥3,000（按当前选择的${walletLabel(a.id)}结算），随机公开当前街区一条已核实的秘密关系或隐瞒职业消息；没有新消息不扣费。</p>
@@ -1151,8 +1151,8 @@
         <button type="button" class="btn-primary" id="n2RadioBroadcast">支付 ¥3,000 并全县播报</button>
       </div>
       <p class="item-desc" id="n2RadioFeedback" role="status"></p>`}
-      <h3>最近全县播报 (${reports.length})</h3>
-      ${reports.length?`<ul class="item-desc">${reports.slice(0,15).map(r=>`<li>第 ${Number(r.day)||0} 天 · 【${esc(r.district||'临江')}】${esc(r.story||'')}${esc(r.outcome||'')}</li>`).join('')}</ul>`:'<p class="item-desc">暂无电台播报记录。</p>'}
+      <h3>最近公开播报 (${reports.length})</h3>
+      ${reports.length?`<ul class="item-desc">${reports.map(r=>`<li>第 ${Number(r.day)||0} 天 · 【${esc(r.district||'临江')}】${esc(r.story||'')}${esc(r.outcome||'')}</li>`).join('')}</ul>`:'<p class="item-desc">暂无电台播报记录。</p>'}
     </section>`;
     el.querySelector('#n2RadioBroadcast')?.addEventListener('click',()=>{
       if(actor()?.id!==a.id)return;
@@ -1174,16 +1174,13 @@
       top(ui);
     });
   }
-  function renderPersonalFriends(ui,el,nav,a){
-    const e=E(),s=e.state,esc=ui.escapeAttr;
-    window.AnonymousVenues?.reconcileFriends?.(e);
-    const regular=Array.isArray(s.friends)?s.friends:[];
-    const platonic=window.AnonymousVenues?.listedFriends?window.AnonymousVenues.listedFriends(e):[];
-    const rows=[...regular,...platonic].sort((x,y)=>{
-      const xm=[x.male?.id,x.female?.id].includes(a.id)?0:1;
-      const ym=[y.male?.id,y.female?.id].includes(a.id)?0:1;
-      return xm-ym;
-    });
+  function personalFriendRows(eng,id){
+    const regular=Array.isArray(eng.state.friends)?eng.state.friends:[];
+    const platonic=window.AnonymousVenues?.listedFriends?.(eng)||[];
+    return [...regular,...platonic].filter(row=>row?.male?.id&&row?.female?.id&&[row.male.id,row.female.id].includes(id));
+  }
+  function renderPersonalFriends(ui,el,nav,a,rows){
+    const e=E(),esc=ui.escapeAttr;
     const byId=new Map(rows.map(fr=>[fr.id,fr]));
     const act=(id,mode)=>byId.get(id)?.pendingFriend?window.AnonymousVenues.pendingFriendAction(e,id,mode):
       mode==='remove'?e.returnFriendToRoster(id):e.chatFriendPair(id,mode);
@@ -1243,25 +1240,28 @@
     if(!el)return;
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
     const sub=ui.manageSubTab||'todo';
-    const frCount=(s.friends?.length||0)+(s.platonicFriends?.length||0);
+    if(ui.activeTab==='manage'&&sub==='friends')window.AnonymousVenues?.reconcileFriends?.(e);
+    const ownFriends=ui.activeTab==='manage'?personalFriendRows(e,a.id):[];
+    const frCount=ownFriends.length;
     const nCount=adultOn&&window.NeighborAffairs?.count?window.NeighborAffairs.count(e):null;
-    const pcCount=window.PrivateCompanion?.count?window.PrivateCompanion.count(e):0;
-    const outCount=adultOn&&window.HouseholdRelations?.deskCases?window.HouseholdRelations.deskCases(e).length:null;
-    const monCount=window.MonasticLife?.count?window.MonasticLife.count(e):0;
+    const pcCount=window.PrivateCompanion?.count?window.PrivateCompanion.count(e,a.id):0;
+    const outCount=adultOn&&window.HouseholdRelations?.deskCases?window.HouseholdRelations.profileOutsideCases(e,a.id).length:null;
+    const anonCount=adultOn?window.AnonymousLedger?.countForPerson?.(e,a.id):null;
+    const monCount=window.MonasticLife?.count?window.MonasticLife.count(e,a.id):0;
     const navBtn=(id,label)=>`<button type="button" class="${sub===id?'btn-primary':'btn-subtle'}" data-n2-section="${id}" data-msub="${id}"${sub===id?' aria-current="page"':''}>${label}</button>`;
     const nav=`<div class="county-choices n2-manage-nav">
       ${navBtn('todo','我的待办')}
-      ${navBtn('friends','朋友'+(frCount?' ('+frCount+')':''))}
+      ${navBtn('friends','朋友 ('+frCount+')')}
       ${navBtn('neighbors','友邻'+(nCount!=null?' ('+nCount+')':''))}
-      ${navBtn('private-companion','私密伴侣'+(pcCount?' ('+pcCount+')':''))}
-      ${navBtn('anonymous','匿名者')}
+      ${navBtn('private-companion','私密伴侣'+(adultOn?' ('+pcCount+')':''))}
+      ${navBtn('anonymous','匿名者'+(anonCount!=null?' ('+anonCount+')':''))}
       ${navBtn('outside','第三者'+(outCount!=null?' ('+outCount+')':''))}
-      ${navBtn('monastic','出家'+(monCount?' ('+monCount+')':''))}
+      ${navBtn('monastic','出家 ('+monCount+')')}
       ${navBtn('radio','八卦电台')}
     </div>`;
     const adultPrompt=!adultOn?`<div class="county-plan n2-adult-cta"><strong>成人关系与家庭剧情未开启</strong><p class="item-desc">开启后可在个人模式直接游玩友邻、私密伴侣、第三者、匿名者、八卦电台与街坊传闻。</p><button type="button" class="btn-primary" data-n2-enable-adult>一键开启成人关系与家庭剧情</button></div>`:'';
     if(ui.activeTab==='manage'&&sub==='friends'){
-      renderPersonalFriends(ui,el,nav,a);
+      renderPersonalFriends(ui,el,nav,a,ownFriends);
     }else if(ui.activeTab==='manage'&&sub==='anonymous'){
       window.AnonymousLedger.render(ui,el,nav+adultPrompt);
     }else if(ui.activeTab==='manage'&&sub==='private-companion'){
@@ -1272,7 +1272,7 @@
     }else if(ui.activeTab==='manage'&&sub==='outside'){
       ui.renderRelationshipDesk(el,nav+adultPrompt);
     }else if(ui.activeTab==='manage'&&sub==='monastic'){
-      ui.renderMonasticLedger(el,nav);
+      ui.renderMonasticLedger(el,nav,{actorId:a.id});
     }else if(ui.activeTab==='manage'&&sub==='radio'){
       renderPersonalRadio(ui,el,nav,a);
     }else {

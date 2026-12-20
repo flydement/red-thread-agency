@@ -6,8 +6,10 @@
   const cash=amount=>'¥'+Number(amount||0).toLocaleString('zh-CN');
   const makeDraft=()=>({actor:'',target:'',thread:'',query:'',limit:12,confirm:false,notice:'',listMode:'all',listScope:'all',folds:{},noticeArea:''});
   function shared(eng){
-    if(!drafts.has(eng.state))drafts.set(eng.state,makeDraft());
-    return drafts.get(eng.state);
+    if(!drafts.has(eng.state))drafts.set(eng.state,new Map());
+    const byRole=drafts.get(eng.state),role=eng.state.n2?.actorId||'';
+    if(!byRole.has(role))byRole.set(role,makeDraft());
+    return byRole.get(role);
   }
   function personName(p){
     return `${p.name}（${p.gender==='M'?'男':p.gender==='F'?'女':'性别未登记'} · ${p.age} 岁）`;
@@ -30,14 +32,14 @@
 
   function draw(host,draft,{tabs='',lockedActor='',onInbox=false}={}){
     const eng=window.GameEngine, api=window.PrivateCompanion, mail=window.PrivateCompanionLetters;
-    const model=api.snapshot(eng);
+    const model=api.snapshot(eng,lockedActor,{includeRoster:true});
     const people=model.people||[], threads=model.threads||[];
     const full=new Map([...window.FamilyLife.roster(eng)].map(([id,list])=>[id,list[0]]));
-    if(lockedActor&&people.some(p=>p.id===lockedActor))draft.actor=lockedActor;
+    if(lockedActor)draft.actor=lockedActor;
     const canSelect=people.some(p=>p.id===draft.actor);
     if(!canSelect)draft.actor=lockedActor||people[0]?.id||'';
     const actor=people.find(p=>p.id===draft.actor);
-    const isMine=t=>Boolean(actor&&t.people.some(p=>p.id===actor.id));
+    const isMine=t=>Boolean((lockedActor||actor?.id)&&t.people.some(p=>p.id===(lockedActor||actor?.id)));
     const myThreads=threads.filter(isMine);
     const active=myThreads.find(t=>t.id===draft.thread);
     const operable=new Set(people.map(p=>p.id));
@@ -138,7 +140,7 @@
         ${visibleScope.length?`<div class="pc-list-filter" role="group" aria-label="筛选私密伴侣状态">${Object.entries(listModes).map(([key,label])=>
           `<button type="button" class="btn-subtle" data-pc-list-mode="${key}" aria-pressed="${(draft.listMode||'all')===key}">${label} ${visibleScope.filter(t=>matchesMode(t,key)).length}</button>`).join('')}</div>`:''}
         <div class="pc-thread-list">${shownThreads.length?shownThreads.map(threadCard).join(''):visibleScope.length?
-          '<p class="item-desc">没有符合这个筛选条件的关系。</p>':scope==='mine'&&threads.length?
+          '<p class="item-desc">没有符合这个筛选条件的关系。</p>':!lockedActor&&scope==='mine'&&threads.length?
           '<p class="item-desc">当前身份没有关系记录，可切换到全部关系。</p>':'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
       </section>`;
     host.innerHTML=tabs+`<section class="county-panel pc-desk" aria-label="私密伴侣沟通" id="privateCompanionDesk">
@@ -175,6 +177,8 @@
       ${interaction}`}
       </section>`;
 
+    const personalBadge=lockedActor&&host.querySelector('[data-msub="private-companion"]');
+    if(personalBadge&&model.enabled)personalBadge.textContent='私密伴侣 ('+myThreads.length+')';
     function render({focus='',scroll=false}={}){
       if(!host.isConnected)return;
       draw(host,draft,{tabs,lockedActor,onInbox});

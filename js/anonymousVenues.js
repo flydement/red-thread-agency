@@ -227,8 +227,11 @@
   const gains={greeting:20,place:24,story:25,boundaries:31};
   const get=id=>Object.hasOwn(venues,id)?venues[id]:null;
   const current=eng=>{
-    if(!drafts.has(eng.state))drafts.set(eng.state,{venue:defaultVenue,actor:null,target:null,group:'',lines:[],turn:0,rapport:new Map(),notice:'',positions:new Map(),used:new Set(),walkSeq:0,walking:false});
-    return drafts.get(eng.state);
+    const role=eng.state.n2?.actorId||'';
+    let byRole=drafts.get(eng.state);
+    if(!byRole){byRole=new Map();drafts.set(eng.state,byRole);}
+    if(!byRole.has(role))byRole.set(role,{venue:defaultVenue,actor:null,target:null,group:'',lines:[],turn:0,rapport:new Map(),notice:'',positions:new Map(),used:new Set(),walkSeq:0,walking:false});
+    return byRole.get(role);
   };
   function markup(ui,eng) {
     const chosen=current(eng).venue;

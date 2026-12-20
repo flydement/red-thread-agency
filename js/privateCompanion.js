@@ -195,11 +195,11 @@
   }
   function cancelIntimate(eng,id){pendingFor(eng).delete(id);}
 
-  function snapshot(eng,personId){
+  function snapshot(eng,personId,{includeRoster=false}={}){
     if(!enabled(eng))return {enabled:false,people:[],threads:[]};
     const index=peopleIndex(eng),actor=personId?index.get(personId):null;
-    const people=[...index.values()].filter(p=>!personId||actor&&!ordinaryReason(eng,actor,p)).map(p=>{
-      if(!actor)return personData(p);
+    const people=[...index.values()].filter(p=>includeRoster||!personId||actor&&!ordinaryReason(eng,actor,p)).map(p=>{
+      if(!actor||includeRoster)return personData(p);
       const reason=connectionReason(eng,actor,p);
       return {...personData(p),eligible:!reason,reason};
     });
@@ -404,6 +404,6 @@
     if(changed)eng.saveGame();
     return found;
   }
-  const count=eng=>enabled(eng)?rows(eng).filter(validRow).length:0;
+  const count=(eng,personId)=>enabled(eng)?rows(eng).filter(t=>validRow(t)&&(!personId||t.participantIds.includes(personId))).length:0;
   window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,act,intimate,cancelIntimate,weekly};
 })();

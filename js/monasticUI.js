@@ -13,9 +13,11 @@
   const count=value=>Number.isFinite(Number(value))?Math.max(0,Math.floor(Number(value))):0;
   const portrait=person=>person?.id?`<span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>`:'';
   const stageOf=row=>stages[row.stage]||'已归档';
-  const getChoice=eng=>{
-    if(!choiceBySave.has(eng.state))choiceBySave.set(eng.state,{search:'',candidate:'',feedback:'',arrangeOpen:null,expanded:new Map()});
-    return choiceBySave.get(eng.state);
+  const getChoice=(eng,actorId='')=>{
+    if(!choiceBySave.has(eng.state))choiceBySave.set(eng.state,new Map());
+    const choices=choiceBySave.get(eng.state);
+    if(!choices.has(actorId))choices.set(actorId,{search:'',candidate:actorId,feedback:'',arrangeOpen:null,expanded:new Map()});
+    return choices.get(actorId);
   };
   let clearDialog=null;
 
@@ -118,26 +120,27 @@
     });
   }
 
-  ui.renderMonasticLedger=function(pane,tabs){
-    const eng=window.GameEngine,api=window.MonasticLife,view=api.snapshot(eng),S=getChoice(eng);
+  ui.renderMonasticLedger=function(pane,tabs,{actorId=window.N2?.selectedId?.()||''}={}){
+    const eng=window.GameEngine,api=window.MonasticLife,view=api.snapshot(eng,actorId),S=getChoice(eng,actorId);
+    const activeScope=()=>eng===window.GameEngine&&(window.N2?.selectedId?.()||'')===actorId;
     const candidates=Array.isArray(view.candidates)?view.candidates.filter(p=>p?.id):[];
     const rows=Array.isArray(view.rows)?view.rows.filter(r=>r?.id):[];
     const inPractice=rows.filter(row=>row.stage==='ordained').length;
     pane.innerHTML=tabs+`<section class="relationship-desk" id="monasticDesk">
       <header class="monastic-desk-head"><h2 class="section-heading">出家台账 <span class="relationship-tab-count" aria-label="${rows.length} 条出家档案">${rows.length}</span></h2>
         <span class="monastic-tag">修行中 ${inPractice} 位</span></header>
-      <p class="item-desc monastic-caption">出家结束活跃关系。点击头像或姓名查看资料；念经、讲道可重复。</p>
+      <p class="item-desc monastic-caption">${actorId?'仅显示本人的出家档案。':''}出家结束活跃关系。点击头像或姓名查看资料；念经、讲道可重复。</p>
       <p class="county-plan" id="monasticFeedback" role="status" tabindex="-1" ${S.feedback?'':'hidden'}>${safe(S.feedback)}</p>
       <details class="monastic-disclosure monastic-enroll" id="monasticEnroll"${(S.arrangeOpen??rows.length===0)?' open':''}>
-        <summary id="monasticEnterTitle"><strong>安排出家</strong><span>${candidates.length} 位可选</span></summary>
+        <summary id="monasticEnterTitle"><strong>${actorId?'本人出家':'安排出家'}</strong><span>${candidates.length} 位可选</span></summary>
         <div class="monastic-enter-body">
-          <div class="relationship-filters">
+          <div class="relationship-filters"${actorId?' hidden style="display:none"':''}>
             <label for="monasticSearch">按姓名查找<input type="search" id="monasticSearch" maxlength="40" placeholder="输入姓名" value="${safe(S.search)}"></label>
             <label for="monasticCandidate">在册人物<select id="monasticCandidate"></select></label>
           </div>
           <div class="county-plan" id="monasticCandidatePreview" hidden></div>
           <p class="item-desc" id="monasticCandidateHint"></p>
-          <div class="relationship-actions"><button type="button" class="btn-primary" id="monasticEnter" disabled>安排出家</button></div>
+          <div class="relationship-actions"><button type="button" class="btn-primary" id="monasticEnter" disabled>${actorId?'本人出家':'安排出家'}</button></div>
         </div>
       </details>
       <div class="monastic-records">${rows.length?rows.map(row=>previewRow(row,S)).join(''):'<p class="item-desc monastic-empty">暂无出家档案。</p>'}</div>
@@ -163,7 +166,8 @@
       const filtered=candidates.filter(p=>!needle||String(p.name||'').toLocaleLowerCase().includes(needle));
       select.replaceChildren(new Option(filtered.length?'请选择在册成年人':'没有符合条件的人物',''),
         ...filtered.map(p=>new Option(`${p.name} · ${count(p.age)} 岁`,p.id)));
-      if(!filtered.some(p=>p.id===S.candidate))S.candidate='';
+      if(actorId)S.candidate=filtered[0]?.id||'';
+      else if(!filtered.some(p=>p.id===S.candidate))S.candidate='';
       select.value=S.candidate;
       select.disabled=!filtered.length;
       desk.querySelector('#monasticCandidateHint').textContent=candidates.length?
@@ -174,23 +178,25 @@
     search.addEventListener('input',()=>{S.search=search.value;filter();});
     select.addEventListener('change',()=>{S.candidate=select.value;displayPick();});
     const run=perform=>{
+      if(!activeScope())return;
       const result=perform();
-      const saved=getChoice(eng);
+      const saved=getChoice(eng,actorId);
       saved.feedback=result?.msg||'当前无法办理，请查看人物或修行状态。';
       this.toast(saved.feedback,result?.ok?'jade':'warn');
       this.renderAll?.();
-      if(pane.querySelector('#monasticDesk')===desk)this.renderMonasticLedger(pane,tabs);
+      if(pane.querySelector('#monasticDesk')===desk)this.renderMonasticLedger(pane,tabs,{actorId});
       pane.querySelector('#monasticFeedback')?.focus({preventScroll:true});
       return result;
     };
     enter.addEventListener('click',()=>{
       const person=candidates.find(p=>p.id===S.candidate);
-      if(!person)return;
+      if(!person||!activeScope())return;
       const isCurrentPersonal=window.N2?.selectedId?.()===person.id;
       confirmAction('确认安排出家',person,isCurrentPersonal?
         '本人出家会结束婚姻、交往等活跃关系，原有经历和子女档案保留；出家后该角色将不可再选，并自动切回红娘模式查看出家台账。':
         '出家会结束婚姻、交往等活跃关系，原有经历和子女档案保留；修行期间不能继续参与其他关系台账活动。确认后请到这里查看修行档案。',
         ()=>{
+          if(!activeScope()||!api.snapshot(eng,actorId).candidates.some(p=>p.id===person.id))return;
           const res=api.enter(eng,person.id,{confirmed:true});
           if(res?.ok){
             S.arrangeOpen=false;
@@ -209,7 +215,8 @@
     });
     desk.querySelectorAll('[data-monastic-action]').forEach(btn=>btn.addEventListener('click',()=>{
       const {monasticAction:action,monasticId:id}=btn.dataset;
-      const row=api.snapshot(eng).rows.find(r=>r.id===id);
+      if(!activeScope())return;
+      const row=api.snapshot(eng,actorId).rows.find(r=>r.id===id);
       if(!row)return;
       const restore=()=>{if(btn.isConnected)btn.focus({preventScroll:true});};
       if(action==='details'){details(row,restore);return;}
