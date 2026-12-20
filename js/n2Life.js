@@ -45,13 +45,23 @@
     N().save();return quick?{ok:true,quick,msg:'对方已开启快捷接约。行程已加入双方周历，仍需当天签到；现在不扣费。'}:success('邀约已寄出。对方须以本人身份回信，本次不扣费。');
   }
   const forceDateExtraFee=300;
+  const rushBlock=(a,b)=>{
+    if(!N().playable(a)||!N().playable(b)||a.id===b.id)return '请选择有效的成年对象。';
+    if(!availability(a,b)||[a,b].some(p=>p.needsParentConfirm||p.willingness===0||
+      p.countyHouseholdPressure||N().isNearDeath(p.id)))return '有一方不愿或暂时不能参加，未扣费。';
+    if(b.n2OutingPreference!==true)return '对方尚未明确愿意出行，可先发送普通邀约。';
+    if([a.id,b.id].some(id=>assigned(today(),id)))return '今天已有确认的个人活动，未扣费。';
+    return '';
+  };
   function forceDate(targetId,place){
     const a=N().actor(),b=person(targetId),offer=Object.hasOwn(places,place)?places[place]:null;
-    if(!a||!b||a.id===b.id||!offer)return fail('请选择有效的成年约会对象与场地。');
-    if(!N().known(b.id))N().recognize?.(b);
+    if(!offer)return fail('请选择有效的普通活动场地。');
+    const blocked=rushBlock(a,b);
+    if(blocked)return fail(blocked);
     const totalCost=(Number(offer.price)||0)+forceDateExtraFee;
     const source=N().walletMode(a.id)==='shared'?'shared':'personal';
     if(!N().pay(totalCost,a.id,{source}))return fail(`当前钱包余额不足 ¥${totalCost.toLocaleString()}，未扣款。`);
+    if(!N().known(b.id))N().recognize(b);
     const id='n2out_'+(E().uid++);
     const boost=window.RelationshipBackground?.pair(a,b)||0;
     const gain=N().gainRapport(b.id,offer.gain+boost);
@@ -60,7 +70,7 @@
     state.n2Outings=[...rows().filter(r=>r.day>=today()-30),entry];
     N().personalProgress?.('outing');
     N().save();
-    return {ok:true,id,gain,msg:`已支付 ¥${totalCost.toLocaleString()}（场地费 + ¥${forceDateExtraFee} 加急费），立刻与 ${b.name} 完成「${offer.label}」约会！熟悉度 +${gain}。`};
+    return {ok:true,id,gain,msg:`已支付 ¥${totalCost.toLocaleString()}（场地费 + ¥${forceDateExtraFee} 加急费），立刻与 ${b.name} 完成「${offer.label}」！熟悉度 +${gain}。`};
   }
   function decide(id,kind){
     const a=N().actor(),r=rows().find(r=>r.id===id);
@@ -130,13 +140,14 @@
     if(section==='invite'){
       const known=N().people().filter(b=>b.id!==a.id&&N().known(b.id));
       view=known.length?`<div id="n2LifePreview" aria-live="polite"></div>
-        <p class="item-desc">普通邀约需对方同意并按期签到；也可选择「付费强制立刻约会」（场地费 + ¥${forceDateExtraFee} 加急费），跳过等待立即赴约。</p>
+        <p class="item-desc">普通邀约需对方同意并按期签到。双方都愿意且可参加时，可付 ¥${forceDateExtraFee} 加急费另加场地费，当天完成普通活动。</p>
         <label class="n2-label">邀请对象<select id="n2LifePeer">${known.map(b=>`<option value="${esc(b.id)}" ${peerId===b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
         <label class="n2-label">场地<select id="n2LifePlace">${Object.entries(places).map(([id,p])=>`<option value="${id}">${p.label} · ${p.price?'¥'+fare(id,thrifty(a.id,id,N().walletMode(a.id))):'免费'}</option>`).join('')}</select></label>
         <label class="n2-label">安排日期（普通邀约）<select id="n2LifeDay">${Array.from({length:7},(_,i)=>`<option value="${day+i}">第 ${day+i} 天${i===0?'（今天）':''}</option>`).join('')}</select></label>
         <p class="item-desc" id="n2LifeQuickHint" role="status" hidden></p>
+        <p class="item-desc" id="n2LifeRushHint" role="status" hidden></p>
         <div class="county-choices"><button type="button" class="btn-subtle" id="n2LifeSend">寄出普通邀约</button>
-        <button type="button" class="btn-primary" id="n2LifeForceDate">付费强制立刻约会</button></div>`:
+        <button type="button" class="btn-primary" id="n2LifeForceDate">加急安排普通活动</button></div>`:
         '<p class="county-plan">还没有可约的熟人。<button type="button" class="btn-jade" id="n2LifeMeet">去现场认识街坊</button></p>';
     }else if(section==='inbox'){
       const incoming=own.filter(r=>active(r)&&r.status==='invited'&&r.to===a.id);
@@ -218,7 +229,11 @@
         sendBtn.textContent=quick?'发送并加入周历':'寄出普通邀约';
         if(forceBtn){
           const fee=(Number(places[place.value]?.price)||0)+forceDateExtraFee;
-          forceBtn.textContent=`付费强制立刻约会 · ¥${fee}`;
+          const reason=rushBlock(a,person(peer.value)),hint=el.querySelector('#n2LifeRushHint');
+          forceBtn.disabled=Boolean(reason);
+          forceBtn.textContent=`加急安排普通活动 · ¥${fee}`;
+          hint.hidden=!reason;
+          hint.textContent=reason;
         }
       };
       peer.onchange=place.onchange=draw;draw();

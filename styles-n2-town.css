@@ -571,3 +571,18 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 .n2-own-private-row select { display: block; width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
 #n2ProfilePrivateHistory .county-opt { display: flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 6px; }
 #n2ProfilePrivateFeedback:empty,#m332SelfDescriptionFeedback:empty { display: none; }
+
+/* Pin the encounter exit over the scenery without consuming another row on narrow screens. */
+#encounterCard #encounterScenery,.encounter-toolbar { grid-area: 1/1/2/-1; }
+.encounter-toolbar {
+  position: sticky; top: 0; z-index: 2; justify-self: end; align-self: start;
+  margin: 2px 3px 0 0;
+}
+.encounter-toolbar #closeEncounterBtn {
+  min-height: 44px; min-width: 62px; padding: 5px 9px; white-space: nowrap;
+  color: #fffaf2; background: #291e18; border: 1px solid #ffedca88;
+}
+.encounter-toolbar #closeEncounterBtn:hover { background: var(--accent-red); }
+@media(max-width:640px),(max-height:520px) {
+  #encounterActions > button { min-height: 44px; }
+}
