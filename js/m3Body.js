@@ -26,7 +26,7 @@
   const activeSlots=(equipped,id,e=E())=>Object.fromEntries(Object.entries(equipped).filter(([,it])=>!it.adultOnly||adultAvailable(id,e)));
   const slots=(id,e=E())=>Object.fromEntries(Object.entries(activeSlots(storedSlots(id,e),id,e)).map(([part,it])=>{
     const row=window.M3Clothing?.productArt(it.id,it.name);
-    return [part,row?.artKey?{...it,image:row.image,wearArt:row.wearArt,desc:row.desc}:it];
+    return [part,row?{...it,image:row.image||it.image,wearArt:row.wearArt,desc:row.desc}:it];
   }));
   const effective=(base,equipped)=>Math.min(MAX,base+Object.values(equipped).reduce((total,it)=>total+it.points,0));
   const score=(id,e=E())=>effective(foundation(id,e),slots(id,e));
@@ -55,8 +55,8 @@
     (r.gain>0||r.type==='equipment'||r.type==='service')).slice(0,100):[];
   const items=(id,part)=>I().getOwnedItems(id).filter(d=>Object.hasOwn(d.bodyEffects||{},part)&&(!d.adultOnly||adultAvailable(id))).map(d=>
     ({...d,points:d.bodyEffects[part],stock:d.count}));
-  const icon=(it,esc)=>it?.image?
-    `<img src="${esc(it.image)}" alt="" loading="lazy">`:
+  const icon=(it,esc,eager=false)=>it?.image?
+    `<img src="${esc(it.image)}" alt="" loading="${eager?'eager':'lazy'}">`:
     `<span aria-hidden="true">${esc(it?.icon||'🎒')}</span>`;
   const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'±0';
   const markers={head:[47,12],neck:[46,20],upper:[60,26],hands:[33,49],chest:[50,31],belly:[50,43],waist:[45,49],pelvis:[50,57],legs:[46,70],feet:[56,89]};
@@ -137,11 +137,12 @@
     const a=N().actor();if(!a||!N().playable(a))return;
     const part=byId.get(selected)||parts[0],s=score(a.id),b=benefits(a.id),rows=history(a.id).filter(r=>!r.adultOnly||adultAvailable(a.id)),esc=ui.escapeAttr;
     const equipped=slots(a.id),current=equipped[part.id],choices=items(a.id,part.id);
+    const worn=parts.flatMap(p=>equipped[p.id]?[[p,equipped[p.id]]]:[]);
     const paused=storedSlots(a.id)[part.id]?.adultOnly&&!adultAvailable(a.id);
     const replacement=current&&choices.find(x=>pending?.id===x.id&&pending.old===current.id);
     const log=r=>{
       const art=window.M3Clothing?.productArt(r.itemId,r.item);
-      if(art?.artKey)r={...r,image:art.image,desc:art.desc};
+      if(art)r={...r,image:art.image||r.image,desc:art.desc};
       return `<li><span class="m311-record"><i class="m311-icon">${icon(r,esc)}</i><span>
       <strong>${esc(byId.get(r.part).label)} · ${esc(r.item)}</strong>${r.desc?`<small>${esc(r.desc)}</small>`:''}
       ${describeStats(r.statEffects)?`<small>装备加成：${describeStats(r.statEffects)}</small>`:''}
@@ -158,16 +159,20 @@
         <button type="button" class="btn-subtle" id="m310Close">关闭</button></header>
       <div class="m310-score"><div><strong>身体值</strong><b id="m310Score">${s} / ${MAX}</b></div>
         <meter min="0" max="${MAX}" value="${s}" aria-label="当前身体值">${s} / ${MAX}</meter></div>
+      ${worn.length?`<section class="m324-equipped" aria-labelledby="m324EquippedHeading">
+        <h3 id="m324EquippedHeading">已装备 <small>${worn.length} 件</small></h3>
+        <div class="m324-equipped-list">${worn.map(([p,it])=>`<button type="button" class="m324-equipped-item" data-m310-part="${p.id}" data-m324-equipped="${p.id}" aria-label="${esc(p.label+'装备：'+it.name)}">
+          <i class="m311-icon">${icon(it,esc,true)}</i><span><small>${p.label}</small><strong>${esc(it.name)}</strong></span></button>`).join('')}</div></section>`:''}
       <div class="m310-layout"><div class="m310-map" aria-label="全身示意图与部位">
         ${shape(a,equipped,esc)}${Object.entries(equipped).filter(([,it])=>!it.wearArt).map(([id,it])=>`<button type="button" class="m311-equipped-point"
           data-m310-part="${id}" data-m311-equipped="${id}" style="--mx:${markers[id][0]}%;--my:${markers[id][1]}%"
-          aria-label="${esc(byId.get(id).label+'装备：'+it.name)}" title="${esc(it.name)}">${icon(it,esc)}</button>`).join('')}
+          aria-label="${esc(byId.get(id).label+'装备：'+it.name)}" title="${esc(it.name)}">${icon(it,esc,true)}</button>`).join('')}
         ${parts.map(p=>`<button type="button" class="m310-part" data-m310-part="${p.id}"
           style="--mx:${p.x}%;--my:${p.y}%" aria-pressed="${part.id===p.id}">${p.label}</button>`).join('')}
         </div><section class="m310-side">
-          <div class="m310-part-box"><h3 id="m310PartHeading">${part.label} · 已拥有道具</h3>
+          <div class="m310-part-box"><h3 id="m310PartHeading" tabindex="-1">${part.label} · 已拥有道具</h3>
           ${paused?'<p class="item-desc">该部位的成人装备已暂停生效；再次开启成人剧情后恢复。</p>':''}
-          ${current?`<p class="m311-worn" id="m311Worn"><i class="m311-icon">${icon(current,esc)}</i><span>当前装备：<strong>${esc(current.name)}</strong><small>身体值加成 +${current.points}${describeStats(current.statEffects)?' · '+describeStats(current.statEffects):''} · 替换后不退回${current.desc?' · '+esc(current.desc):''}</small></span></p>`:''}
+          ${current?`<p class="m311-worn" id="m311Worn"><i class="m311-icon">${icon(current,esc,true)}</i><span>当前装备：<strong>${esc(current.name)}</strong><small>身体值加成 +${current.points}${describeStats(current.statEffects)?' · '+describeStats(current.statEffects):''} · 替换后不退回${current.desc?' · '+esc(current.desc):''}</small></span></p>`:''}
           ${replacement?`<div class="m311-replace" role="group" aria-label="确认替换"><p>将「${esc(current.name)}」替换为「${esc(replacement.name)}」？旧装备会消失。</p>
              <button type="button" class="btn-subtle" id="m311Cancel">取消</button>
              <button type="button" class="btn-primary" id="m311Confirm">确认替换</button></div>`:''}
@@ -199,7 +204,14 @@
       if(!root.isConnected||N().actor()?.id!==a.id||ev.target.disabled)return;
       ev.target.disabled=true;apply(replacement,pending.old);
     });
-    root.querySelectorAll('[data-m310-part]').forEach(btn=>btn.onclick=()=>redraw(btn.dataset.m310Part,''));
+    root.querySelectorAll('[data-m310-part]').forEach(btn=>btn.onclick=()=>{
+      redraw(btn.dataset.m310Part,'');
+      if(btn.hasAttribute('data-m324-equipped')){
+        const panel=document.querySelector('#m310PartHeading');
+        panel?.scrollIntoView({block:'nearest'});
+        panel?.focus({preventScroll:true});
+      }
+    });
     root.querySelectorAll('[data-m310-item]').forEach(btn=>btn.onclick=()=>{
       if(!root.isConnected||N().actor()?.id!==a.id||btn.disabled)return;
       btn.disabled=true;

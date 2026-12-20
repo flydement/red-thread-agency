@@ -50,8 +50,30 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
  ],actor);
  assert.deepEqual(await summary(),[9505,527,515,0,3]);
  assert.equal(await body.locator('[data-m314-wear=head]').count(),1);
+ await page.evaluate(id=>{
+   N2Items.addItem('rta_jade_shirt',1,id);
+   M3Body.use(id,'upper','rta_jade_shirt');
+   // Simulate a saved equipped item that has its ID but no usable image.
+   const shirt=N2.profile(id).bodyCare.equipped.upper;
+   shirt.image='broken://old-art';
+   delete shirt.wearArt;
+   N2.save();
+ },actor);
+ await body.locator('#m310Close').click();
+ const reopen=async()=>{
+   await page.evaluate(()=>N2.openOwnProfile(GameUI));
+   await page.locator('#m310Appearance').click();
+   const tiles=body.locator('[data-m324-equipped] img');
+   assert.equal(await tiles.count(),2);
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-m324-equipped] img')].every(i=>i.complete&&i.naturalWidth>0));
+   assert.equal(await body.locator('[data-m314-wear=upper]').count(),1);
+   await body.locator('[data-m324-equipped=upper]').click();
+   assert.match(await body.locator('#m311Worn').innerText(),/青玉短袖衫/);
+ };
+ await reopen();
  await page.reload({waitUntil:'domcontentloaded'});
- assert.deepEqual(await summary(),[9505,527,515,0,3]);
+ await reopen();
+ assert.deepEqual(await summary(),[9505,545,515,0,4]);
  const checks=await page.evaluate(id=>{
   const old=N2.profile(id).bodyCare, legacy='旅行款情趣玩具', oldIcon='old-svg';
   old.equipped.pelvis={id:'m321_adult_3',name:legacy,points:44,image:oldIcon,adultOnly:true,statEffects:{appeal:15,flirt:20}};
