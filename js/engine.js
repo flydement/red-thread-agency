@@ -5579,6 +5579,7 @@
         '偏爱大黑屌',
         '天选小姐之人',
         '超强精力者',
+        '交流王者',
         '偏爱现任伴侣的私密时光',
         '喜欢两人独处',
         '偏好多人成伴',
@@ -5603,6 +5604,7 @@
     getUnspokenSecretEffectCatalog() {
       return [
         { id: 'foreign', label: '外籍全面加成', desc: '对外籍对象交流+4、心动+12、第三者/秘密关系概率+18%', re: /外国人|外籍|跨国|洋人|老外/ },
+        { id: 'conversation_king', label: '话题熟悉度 · 快速接约', desc: '普通对话不限次数，当天每个已解锁的话题首次聊都有加成。仅主动开启快捷接约的熟人会即时接受普通活动；酒店、亲密与私密预约仍须各自确认。', re: /^交流王者$/ },
         { id: 'stamina_reserve', label: '额外精力 +500', desc: '额外精力上限 +500，优先消耗，不叠加。休息、用餐与诊所可恢复；不会解除精力耗尽或濒死。', re: /^超强精力者$/ },
         { id: 'chosen_worker', label: '成人职业专长', desc: '现职为失足妇女时，成人活动费用与精力减半、专属收入翻倍、风骚额外 +100；自然风险降至 1%，不改特殊剧情。', re: /^天选小姐之人$/ },
         { id: 'black_intimacy', label: '私密亲密偏好', desc: '与符合偏好的黑人成年角色自愿亲密，精力消耗减半；作为其有效第三者期间，额外风骚 +5，不叠加。不会改变同意或交流概率。', re: /^偏爱大黑屌$/ },
@@ -5696,6 +5698,7 @@
           case 'foreign':
             if (target.isForeign === true) add(entry, 12, 4, 0.18);
             break;
+          case 'conversation_king': // Not a general acceptance modifier.
           case 'stamina_reserve':
           case 'chosen_worker':
           case 'partner_intimacy':

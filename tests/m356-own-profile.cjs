@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await p.goto(process.env.BASE_URL,{waitUntil:'domcontentloaded'});
   const person=await p.evaluate(()=>{
    GameEngine.enterSandbox('fresh');CountyChronicle.setAdults(GameEngine,true);
-   const a={...GameEngine.generateRandomCharacter('park',{gender:'F',forceRandom:true,youngAdult:true}),name:'版式测试',gender:'F',age:30,status:'single',isForeign:false};
+   const a={...GameEngine.generateRandomCharacter('park',{gender:'F',forceRandom:true,youngAdult:true}),name:'版式测试',gender:'F',age:30,status:'single',isForeign:false,intimacyStatus:'unknown',intimacyConfirmed:false,sexualHistoryLocked:false,isUnmarriedPregnant:false,isPregnant:false};
    GameEngine.state.members=[a];N2.select(GameUI,a.id);
    N2.profile(a.id).m332SelfDescription={unlocked:true,choice:'record'};
    return a.id;

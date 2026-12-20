@@ -419,6 +419,7 @@
   const redSprite=()=>({isFemale:true,skin:'#fde4d2',hair:'#261a17',bunHair:true,top:'#c82829',inner:'#fff7ee',bottom:'#2b2329'});
   const getUnspokenSecretEntries=(id=actor()?.id)=>id?(E().getUnspokenSecretEntries?.(id)||[]):[];
   const getUnspokenSecrets=(id=actor()?.id)=>getUnspokenSecretEntries(id).map(x=>x.text);
+  const conversationKing=p=>Boolean(p?.age>=18&&playable(p)&&getUnspokenSecretEntries(p.id).some(x=>x.effect==='conversation_king'));
   function addUnspokenSecret(id,raw,effect='auto'){
     const a=actor();if(!a||a.id!==id)return {ok:false,msg:'仅本人可编辑私有属性。'};
     return E().addUnspokenSecret(id,raw,effect);
@@ -852,6 +853,9 @@
         ${opts('n2DisclosurePreference','分享个人统计')}${opts('n2HearDisclosurePreference','听取对方坦白')}
         ${opts('n2HotelPreference','酒店邀约')}${opts('childPlanPreference','生育剧情')}
       </div>
+      <label class="county-opt"><input type="checkbox" id="n2QuickOutingOptIn" ${a.n2OutingQuickOptIn===true?'checked':''}>
+        自动接受「交流王者」熟人的普通活动邀约</label>
+      <p class="item-desc">默认关闭。只适用于公园散步、茶馆小聚和书店读书会；记入周历后仍可取消，也需要当天签到。拒绝出行或聊天时不会自动接约。</p>
       <label class="county-opt"><input type="checkbox" id="n2AdultModeToggle" ${window.HouseholdRelations?.adults?.(E())?'checked':''}>开启成人关系与家庭剧情（解锁友邻、私密伴侣、第三者、匿名者、八卦电台与传闻）</label>
       ${window.RelationshipBackground?.markup(ui,a)||''}
       <div class="county-choices"><button id="n2SaveSettings" type="button" class="btn-primary">保存设置</button><button id="n2CloseSettings" type="button" class="btn-subtle">关闭</button></div>`);
@@ -865,6 +869,8 @@
         if(!el.value)delete q[el.dataset.n2Mypref];
         else q[el.dataset.n2Mypref]=el.value==='yes';
       }
+      const quick=sheet.querySelector('#n2QuickOutingOptIn')?.checked;
+      for(const q of copies){if(quick)q.n2OutingQuickOptIn=true;else delete q.n2OutingQuickOptIn;}
       profile(a.id).walletSource=document.getElementById('n2WalletSource').value==='shared'?'shared':'personal';
       const adultToggle=sheet.querySelector('#n2AdultModeToggle');
       if(adultToggle&&window.CountyChronicle?.setAdults)window.CountyChronicle.setAdults(E(),adultToggle.checked);
@@ -1581,7 +1587,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

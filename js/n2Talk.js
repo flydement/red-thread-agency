@@ -83,7 +83,7 @@
   const readRounds=(a,id)=>{
     const d=scope().n2?.chatRounds;
     const row=d?.day===scope().day&&d.pairs?.[pairKey(a,id)];
-    return Array.isArray(row)?row.filter(key=>Object.hasOwn(topics,key)).slice(0,2):[];
+    return Array.isArray(row)?[...new Set(row.filter(key=>Object.hasOwn(topics,key)))].slice(0,Object.keys(topics).length):[];
   };
   function recordRound(a,id,rounds){
     const d=scope().n2;
@@ -92,6 +92,7 @@
     d.chatRounds.pairs[pairKey(a,id)]=rounds;
   }
   const topicBlock=(p,t,value)=>value<t.min?'熟悉度 '+t.min+' 解锁':t.min&&p?.n2FollowupPreference===false?'对方暂不想深聊':'';
+  const rewardLimit=a=>N().conversationKing(a)?Object.keys(topics).length:2;
   const delta=(amount,id)=>amount?'熟悉度 +'+amount+'，现为 '+N().rapport(id)+'/100':'';
   function begin(id,key){
     const a=N().actor(),p=live(id),t=Object.hasOwn(topics,key)&&topics[key];
@@ -101,10 +102,10 @@
     const prior=recent(id).find(r=>r.key===key&&!r.response);
     const seed=[...String(p.id)].reduce((n,c)=>n+c.codePointAt(0),scope().day+scope().period);
     const index=Number.isSafeInteger(prior?.index)&&prior.index>=0?(prior.index+1)%t.scenes.length:seed%t.scenes.length;
-    const rounds=readRounds(a,id),reward=!rounds.includes(key)&&rounds.length<2?rounds.length+1:0;
+    const rounds=readRounds(a,id),reward=!rounds.includes(key)&&rounds.length<rewardLimit(a)?Math.min(3,rounds.length+1):0;
     const turn=t.scenes[index];
     if(reward){
-      const out=N().talk(p,{limit:reward===1?12:5,affection:reward===1});
+      const out=N().talk(p,{limit:reward===1?12:reward===2?5:3,affection:reward===1});
       if(!out.ok)return out;
       recordRound(a,id,[...rounds,key]);
     }else N().personalProgress('chat');
@@ -215,12 +216,13 @@
   function topicButtons(id,guest=false){
     const a=N().actor(),p=live(id),value=N().rapport(id),turn=last(id);
     const rounds=a?readRounds(a,id):[],choices=topics[turn?.key]&&topicBlock(p,topics[turn.key],value)?[]:replies(turn);
+    const cap=rewardLimit(a);
     return `${choices.length?`<div class="n2-replies"><h3>我会这样接话</h3>${choices.map(([label,tone],i)=>
       `<button type="button" class="n2-choice m328-reply" data-n2-reply-line="${i}" data-n2-seq="${Number(turn.seq)}"><span>${label}<small>${tones[tone]}</small></span></button>`).join('')}</div>`:''}
-      <section class="m328-topics" aria-label="街坊话题"><p class="m328-chat-rule"><strong>今日话题加成 ${rounds.length}/2</strong><span>同一对每天两个不同话题有加成，之后仍可聊天。</span></p>
+      <section class="m328-topics" aria-label="街坊话题"><p class="m328-chat-rule"><strong>今日话题加成 ${Math.min(rounds.length,cap)}/${cap}</strong><span>${cap>2?'交流王者：已解锁的话题各有一次加成，重复聊天不限次数。':'同一对每天两个不同话题有加成，之后仍可聊天。'}</span></p>
       <div class="n2-topics">${Object.entries(topics).map(([key,t])=>{
         const blocked=topicBlock(p,t,value);
-        const note=blocked||(rounds.includes(key)?'今天已聊':rounds.length>=2?'只聊天':rounds.length?'小幅加成':'可增熟悉度');
+        const note=blocked||(rounds.includes(key)?'今天已聊':rounds.length>=cap?'只聊天':rounds.length?'小幅加成':'可增熟悉度');
         const shortcut=key==='daily'?(guest?'id="n2ChatGuest"':'data-n2-relative="talk"'):'';
         return `<button type="button" class="${key==='daily'?'btn-primary':'btn-subtle'} m328-topic" ${shortcut} data-n2-say="${key}" ${blocked?'disabled':''}>
           <strong>${t.label}</strong><small>${note}</small></button>`;

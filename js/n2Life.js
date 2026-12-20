@@ -20,6 +20,10 @@
   const assigned=(day,id,except='')=>rows().some(r=>r.id!==except&&r.day===day&&r.status==='accepted'&&involves(r,id));
   const availability=(initiator,guest)=>Boolean(initiator&&guest&&initiator.id!==guest.id&&
     [initiator,guest].every(p=>p.n2TalkPreference!==false&&p.n2OutingPreference!==false));
+  const quickPlaces=new Set(['park','teahouse','book']);
+  const mayQuickAccept=(a,b,place)=>quickPlaces.has(place)&&availability(a,b)&&b.n2OutingQuickOptIn===true&&
+    [a,b].every(p=>p.age>=18&&N().playable(p)&&p.willingness!==0&&!p.needsParentConfirm&&!p.countyHouseholdPressure&&!N().isNearDeath(p.id))&&
+    N().conversationKing(a);
   function send(targetId,place,day){
     const a=N().actor(),b=person(targetId),offer=Object.hasOwn(places,place)?places[place]:null;
     if(!a||!availability(a,b)||!N().known(b.id))return fail('只能邀请已认识、愿意往来的成年人物。');
@@ -28,10 +32,11 @@
     if(rows().some(r=>active(r)&&involves(r,a.id)&&involves(r,b.id)))return fail('双方已有未完成的邀约，请先处理旧邀约。');
     if(rows().filter(r=>r.kind!=='date'&&r.created===today()&&r.from===a.id).length>=5)return fail('今日最多发送 5 封邀约。');
     const state=E().state;
+    const quick=mayQuickAccept(a,b,place);
     state.n2Outings=[...rows().filter(r=>r.day>=today()-30),{
-      id:'n2out_'+(E().uid++),from:a.id,to:b.id,place,day,status:'invited',created:today(),source:N().walletMode(a.id),attendance:[]
+      id:'n2out_'+(E().uid++),from:a.id,to:b.id,place,day,status:quick?'accepted':'invited',created:today(),source:N().walletMode(a.id),attendance:[]
     }];
-    N().save();return success('邀约已寄出。对方须以本人身份回信，本次不扣费。');
+    N().save();return quick?{ok:true,quick,msg:'对方已开启快捷接约。行程已加入双方周历，仍需当天签到；现在不扣费。'}:success('邀约已寄出。对方须以本人身份回信，本次不扣费。');
   }
   const forceDateExtraFee=300;
   function forceDate(targetId,place){
@@ -121,6 +126,7 @@
         <label class="n2-label">邀请对象<select id="n2LifePeer">${known.map(b=>`<option value="${esc(b.id)}" ${peerId===b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
         <label class="n2-label">场地<select id="n2LifePlace">${Object.entries(places).map(([id,p])=>`<option value="${id}">${p.label} · ${p.price?'¥'+p.price:'免费'}</option>`).join('')}</select></label>
         <label class="n2-label">安排日期（普通邀约）<select id="n2LifeDay">${Array.from({length:7},(_,i)=>`<option value="${day+i}">第 ${day+i} 天${i===0?'（今天）':''}</option>`).join('')}</select></label>
+        <p class="item-desc" id="n2LifeQuickHint" role="status" hidden></p>
         <div class="county-choices"><button type="button" class="btn-subtle" id="n2LifeSend">寄出普通邀约</button>
         <button type="button" class="btn-primary" id="n2LifeForceDate">付费强制立刻约会</button></div>`:
         '<p class="county-plan">还没有可约的熟人。<button type="button" class="btn-jade" id="n2LifeMeet">去现场认识街坊</button></p>';
@@ -197,6 +203,11 @@
       const peer=el.querySelector('#n2LifePeer'),place=el.querySelector('#n2LifePlace');
       const draw=()=>{
         preview(ui,el.querySelector('#n2LifePreview'),a,person(peer.value),place.value);
+        const quick=mayQuickAccept(a,person(peer.value),place.value);
+        const hint=el.querySelector('#n2LifeQuickHint');
+        hint.hidden=!quick;
+        hint.textContent=quick?'对方允许这类普通邀约即时加入周历；不代表同意任何私密活动。':'';
+        sendBtn.textContent=quick?'发送并加入周历':'寄出普通邀约';
         if(forceBtn){
           const fee=(Number(places[place.value]?.price)||0)+forceDateExtraFee;
           forceBtn.textContent=`付费强制立刻约会 · ¥${fee}`;
@@ -206,7 +217,8 @@
     }
     if(sendBtn)sendBtn.onclick=()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
-      respond(send(el.querySelector('#n2LifePeer').value,el.querySelector('#n2LifePlace').value,Number(el.querySelector('#n2LifeDay').value)),'inbox');
+      const out=send(el.querySelector('#n2LifePeer').value,el.querySelector('#n2LifePlace').value,Number(el.querySelector('#n2LifeDay').value));
+      respond(out,out.quick?'calendar':'inbox');
     };
     if(forceBtn)forceBtn.onclick=()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
