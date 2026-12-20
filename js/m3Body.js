@@ -34,7 +34,7 @@
   }
   const history=id=>Array.isArray(saved(id)?.history)?saved(id).history.filter(r=>r&&byId.has(r.part)&&
     typeof r.item==='string'&&Number.isSafeInteger(r.day)&&Number.isSafeInteger(r.gain)&&
-    (r.gain>0||r.type==='equipment')).slice(0,100):[];
+    (r.gain>0||r.type==='equipment'||r.type==='service')).slice(0,100):[];
   const items=(id,part)=>I().listRegistry().filter(d=>Object.hasOwn(d.bodyEffects||{},part)).map(d=>
     ({...d,points:d.bodyEffects[part],stock:I().getCount(d.id,id)}));
   const icon=(it,esc)=>it?.image?
@@ -70,6 +70,12 @@
       (prior?'已替换「'+prior.name+'」为':'已装备')+'「'+it.name+'」，身体值 '+signed(gain)+'。':
       '已用于'+part.label+'：'+it.name+'，身体值 +'+gain+'。'};
   }
+  function recordService(id,row,gain,stats){
+    const body=N().profile(id),rows=history(id),equipped=slots(id);
+    const record={type:'service',part:row.part,item:row.name,desc:row.desc,icon:row.icon,day:E().state.day,gain,
+      provider:'美容医院',stats:stats.map(({label,gain})=>({label,gain}))};
+    body.bodyCare={baseScore:foundation(id)+gain,equipped,history:[record,...rows].slice(0,100)};
+  }
   function shape(a){
     const female=a.gender==='F',model=female?'female':'male';
     // Featureless dress-form mannequins: no garment seams, facial texture or intimate detail.
@@ -102,7 +108,7 @@
         <circle cx="98" cy="191" r="4"/><circle cx="150" cy="221" r="4"/><circle cx="138" cy="274" r="4"/><circle cx="168" cy="347" r="4"/>
       </g></svg>`;
   }
-  function open(ui,{selected='head',onBack,backLabel='返回我的档案',notice='',focus=false,pending=null}={}){
+  function open(ui,{selected='head',onBack,backLabel='返回我的档案',notice='',focus=false,pending=null,historyFocus=false}={}){
     const a=N().actor();if(!a||!N().playable(a))return;
     const part=byId.get(selected)||parts[0],s=score(a.id),b=benefits(a.id),rows=history(a.id),esc=ui.escapeAttr;
     const equipped=slots(a.id),current=equipped[part.id],choices=items(a.id,part.id);
@@ -110,7 +116,7 @@
     const log=r=>`<li><span class="m311-record"><i class="m311-icon">${icon(r,esc)}</i><span>
       <strong>${esc(byId.get(r.part).label)} · ${esc(r.item)}</strong>${r.desc?`<small>${esc(r.desc)}</small>`:''}
       ${r.replaced?`<small>已替换 ${esc(r.replaced)}</small>`:''}</span></span>
-      <small>第 ${r.day} 天 · ${r.type==='equipment'?'装备':'消耗'} · 身体值 ${signed(r.gain)}</small></li>`;
+      <small>第 ${r.day} 天 · ${r.type==='service'?'美容医院':r.type==='equipment'?'装备':'消耗'} · 身体值 ${signed(r.gain)}${r.type==='service'&&Array.isArray(r.stats)?r.stats.filter(s=>s&&typeof s.label==='string'&&Number.isSafeInteger(s.gain)&&s.gain>0).map(s=>' · '+esc(s.label)+' '+signed(s.gain)).join(''):''}</small></li>`;
     const effects=[
       ['过夜恢复','+'+b.overnight+' 精力'],['用餐额外恢复','+'+b.food+' 精力'],
       ['兼职消耗','最多省 '+b.work+' 精力'],['自愿亲密活动','最多省 '+b.intimacy+' 精力']
@@ -142,7 +148,7 @@
           <div class="m310-effects"><h3>当前身体值效果</h3><dl>${effects.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
             <details><summary>查看成长规则</summary><p>默认 500。超过 500 后，每满 100 点，过夜多恢复 3 点精力，指定兼职和自愿亲密活动少消耗 1 点（至少消耗 1 点）；每满 200 点，用餐额外恢复 1 点。不改变亲密意愿、成功率或生育规则；已耗尽或濒死仍需去诊所。</p></details>
           </div></section></div>
-      <section class="m310-history"><h3>道具历史</h3>${rows.length?`<ol>${rows.slice(0,5).map(log).join('')}</ol>
+      <section class="m310-history"><h3 id="m313History" tabindex="-1">道具历史</h3>${rows.length?`<ol>${rows.slice(0,5).map(log).join('')}</ol>
         ${rows.length>5?`<details><summary>更早记录（${rows.length-5} 条）</summary><ol start="6">${rows.slice(5).map(log).join('')}</ol></details>`:''}`:'<p>还没有使用记录。</p>'}</section>
       <button type="button" class="btn-subtle" id="m310Back">${esc(backLabel)}</button></section>`,'m310-modal');
     const root=document.getElementById('m310Body');
@@ -167,7 +173,8 @@
       if(it.type==='equipment'&&current)return redraw(part.id,'',{id:it.id,old:current.id});
       apply(it);
     });
-    if(focus)(root.querySelector('#m311Confirm')||root.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
+    if(historyFocus)root.querySelector('#m313History')?.focus();
+    else if(focus)(root.querySelector('#m311Confirm')||root.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
-  window.M3Body=Object.freeze({score,benefits,cost,history,use,open,parts,slots,MAX});
+  window.M3Body=Object.freeze({score,benefits,cost,history,use,open,parts,slots,recordService,MAX});
 })();
