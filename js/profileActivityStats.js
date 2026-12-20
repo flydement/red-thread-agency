@@ -109,7 +109,7 @@
       'neighbor-links':' 段','neighbor-activity-kinds':' 项','neighbor-discovered':' 段',
       'outside-involved':' 段','outside-unexposed':' 段','outside-history':' 条','unfaithful-history':' 条','secret-birth-pending':' 项'
     };
-    const showZero=new Set(['spouse-intimacy','confessions','forgiveness','hotel-count','body-feast','sell-body','fifty-shades']);
+    const showZero=new Set(['spouse-intimacy','confessions','forgiveness','hotel-count','body-feast','sell-body','fifty-shades','hotel-contest','hotel-play']);
     const group=(id,label,items)=>{
       const kept=items.filter(row=>showZero.has(row[0])||n(row[2])>0).map(([id,label,count,qualifier])=>({id,label,count:n(count),...(units[id]?{unit:units[id]}:{}),...(qualifier?{qualifier}:{})}));
       if(kept.length)groups.push({id,label,items:kept});
@@ -189,7 +189,10 @@
       ['unfaithful-history','不忠经历记录',outsideHistory.filter(r=>r?.kind==='unfaithful').length,'现存记录'],
       ['secret-birth-pending','进行中的秘密生育计划',recordedBirthPlans.length]
     ]);
+    const viewer=window.N2?.selectedId?.();
+    const contest=!viewer||viewer===id?window.M3Experience?.contestStats(eng,id):null;
     group('yihongyuan','怡红院内',[
+      ...(contest?[['hotel-contest','百人大赛次数',contest.contests],['hotel-play','爱玩次数',contest.play]]:[]),
       ['hotel-count','开房次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.hotelCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.hotelCount)||0),Math.floor(Number(p?.hotelCount)||0))],
       ['body-feast','人体盛宴次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.bodyFeastCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.bodyFeastCount)||0))],
       ['sell-body','卖身次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.sellBodyCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.sellBodyCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.prostitutionCount)||0))],

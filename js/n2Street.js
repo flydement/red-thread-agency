@@ -727,6 +727,7 @@
       '<option value="'+HOTEL_RANDOM+'"'+(selected===HOTEL_RANDOM?' selected':'')+'>随机人选</option>'+
       list.map(p=>'<option value="'+safe(ui,p.id)+'"'+(selected===p.id?' selected':'')+'>'+safe(ui,hotelPersonLabel(p))+'</option>').join('');
     openPanel(ui,'宜家酒店',actor,
+      (adult(actor)&&window.M3Experience?.enabled()?actions(button('contest','百人大赛 · '+cash(contestPrice),true)):'')+
       '<p class="item-desc">房费 '+cash(terms.hotel.price)+'。最多可邀请 3 位已认识成年人；各选框均支持「随机人选」，精力按 5 × 参与人数计算。</p>'+
       (!adult(actor)?'<p class="county-plan">旅馆互动仅向成年人开放。</p>':!people.length?
         '<p class="county-plan">暂无符合条件的已认识成年人。</p>':
@@ -738,6 +739,7 @@
         '</div>'+
         '<div class="n2-hotel-picked" id="n2HotelPicked" aria-label="已选同伴"></div>'+
         actions(button('continue','查看入住确认',true))),root=>{
+        listen(root,'contest',()=>contest(ui));
         const qEl=root.querySelector('#n2HotelQuery');
         const s1=root.querySelector('#n2HotelGuest');
         const s2=root.querySelector('#n2HotelGuest2');
@@ -805,6 +807,75 @@
           hotelConsent(ui,actor,guests);
         });
       },{backTo:()=>open(ui,'hotel'),notice,focus});
+  }
+  const contestPrice=500;
+  function contestParty(actor,ids){
+    const model=api(),xp=window.M3Experience,e=window.GameEngine;
+    if(!sameActor(actor)||!adult(actor)||!xp?.enabled())return {msg:'仅限开启成人剧情的成年主角。'};
+    if(!ids.length||ids.length>4||new Set(ids).size!==ids.length)return {msg:'请选 1–4 位不同的成年同行人。'};
+    const party=[model.actor(),...ids.map(id=>model.lookup(id))];
+    if(party.slice(1).some(p=>!p||!model.known(p.id)))return {msg:'同行人必须是当前可参加的成年熟人。'};
+    for(let i=0;i<party.length;i++)for(let j=i+1;j<party.length;j++)
+      if(!xp.allowed(e,party[i],party[j]))return {msg:'有人已拒绝、暂不可参加，或参与者之间有亲属限制。'};
+    if(party.some(p=>model.isNearDeath(p.id)))return {msg:'当前有参与者处于濒死状态，无法参加。'};
+    return {party};
+  }
+  function contest(ui,keep=[],notice){
+    const model=api(),actor=model.actor(),xp=window.M3Experience,e=window.GameEngine;
+    if(!adult(actor)||!xp?.enabled())return hotel(ui);
+    const people=model.people().filter(p=>model.known(p.id)&&xp.allowed(e,actor,p)&&!model.isNearDeath(p.id));
+    const selector=i=>'m38ContestGuest'+i;
+    openPanel(ui,'宜家酒店 · 百人大赛',actor,
+      '<p class="item-desc">共 2–5 人，主角固定第一位。完成后仅主角性经历 +100、百人大赛次数 +1、爱玩次数 +100。不触发生育，也不结算普通入住奖励。</p>'+
+      '<p class="county-plan">第 1 位 · 主角：<strong>'+safe(ui,actor.name)+'</strong></p>'+
+      (people.length?'<div class="n2-street-picker">'+Array.from({length:4},(_,i)=>
+        '<label for="'+selector(i)+'">第 '+(i+2)+' 位 · 同行人</label><select id="'+selector(i)+'">'+
+        '<option value="">不选择</option>'+people.map(p=>'<option value="'+safe(ui,p.id)+'"'+
+          (keep[i]===p.id?' selected':'')+'>'+safe(ui,hotelPersonLabel(p))+'</option>').join('')+'</select>').join('')+'</div>':
+        '<p class="item-desc">暂时没有可邀请的成年熟人。</p>')+
+      actions(button('contestCancel','返回酒店')+(people.length?button('contestReview','查看确认 · '+cash(contestPrice),true):'')),root=>{
+        listen(root,'contestCancel',()=>hotel(ui));
+        listen(root,'contestReview',()=>{
+          const selections=Array.from({length:4},(_,i)=>root.querySelector('#'+selector(i))?.value||'');
+          const ids=selections.filter(Boolean),check=contestParty(actor,ids);
+          if(!check.party)return contest(ui,selections,{ok:false,msg:check.msg});
+          contestConfirm(ui,actor,ids,selections,check.party);
+        });
+      },{notice});
+  }
+  function contestConfirm(ui,actor,ids,selections,party){
+    const model=api(),e=window.GameEngine;
+    const back=(note)=>contest(ui,selections,note);
+    openPanel(ui,'百人大赛 · 确认参加',actor,checkout(ui,actor,contestPrice)+
+      '<fieldset class="n2-consent"><legend>每位参与者分别确认</legend>'+
+      party.map((p,i)=>'<label class="county-opt"><input type="checkbox" data-m38-agree="'+i+'"> '+safe(ui,p.name)+' 同意参加本次活动</label>').join('')+
+      '</fieldset><p class="item-desc" id="m38ContestNotice" role="status"></p>'+
+      actions(button('contestEdit','返回选择')+button('contestPay','支付 '+cash(contestPrice)+' 并完成',true)),root=>{
+        const submit=root.querySelector(btnSelector('contestPay'));
+        const checked=()=>[...root.querySelectorAll('[data-m38-agree]:checked')].length===party.length;
+        const feedback=root.querySelector('#m38ContestNotice');
+        const source=model.walletMode(actor.id);
+        const sync=()=>{
+          const funded=model.balance(actor.id,source)>=contestPrice;
+          submit.disabled=!checked()||!funded;
+          feedback.textContent=funded?'取消不会扣费或记次。':'当前钱包余额不足，尚未扣费。';
+        };
+        root.addEventListener('change',sync);sync();
+        listen(root,'contestEdit',()=>back());
+        listen(root,'contestPay',()=>{
+          if(!root.isConnected||submit.disabled||!checked())return;
+          const check=contestParty(actor,ids);
+          if(!check.party)return back({ok:false,msg:check.msg});
+          submit.disabled=true;
+          if(!model.pay(contestPrice,actor.id,{source})){sync();return;}
+          window.PrivateHistory.recordMany(e,[check.party[0]],{count:false});
+          window.M3Experience.recordContest(e,check.party[0]);
+          model.save();ui.renderAll?.();
+          openPanel(ui,'百人大赛 · 已完成',actor,'<p class="n2-street-note" role="status">已支付 ¥500。'+
+            safe(ui,actor.name)+'：性经历 +100、百人大赛次数 +1、爱玩次数 +100。</p>'+
+            actions(button('contestReturn','返回酒店')),dialog=>listen(dialog,'contestReturn',()=>hotel(ui)));
+        });
+      });
   }
   function openHotelInvite(ui,invite){
     if(!window.M3Experience?.valid(invite))return false;

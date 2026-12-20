@@ -39,6 +39,18 @@
       unique.add(p.id);put(e,p.id,{count:(count(e,p.id)+1n).toString()});
     }
   }
+  function contestStats(e,id){
+    const row=entry(e,id);
+    const contests=Number.isSafeInteger(row?.contestCount)&&row.contestCount>0?row.contestCount:0;
+    return {contests,play:Number(normalize(row?.playCount)>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):normalize(row?.playCount))};
+  }
+  function recordContest(e,p){
+    if(!enabled(e)||!adult(p))return false;
+    const prior=entry(e,p.id),{contests}=contestStats(e,p.id);
+    put(e,p.id,{count:(count(e,p.id)+100n).toString(),
+      contestCount:Math.min(Number.MAX_SAFE_INTEGER,contests+1),playCount:(normalize(prior?.playCount)+100n).toString()});
+    return true;
+  }
   function amount(value,p){
     const {level,count:n}=rank(value);
     if(level<12)return 0n;
@@ -139,5 +151,5 @@
   }
   const unread=id=>N().actor()?.id===id?offers().length:0;
   window.M3Experience={enabled,levels,rank,count,forPerson,record,amount,quote,settle,setMail,profileMarkup,textFor,
-    cash,offers,valid,dismiss,unread,maxPerPeriod};
+    cash,offers,valid,dismiss,unread,maxPerPeriod,allowed,contestStats,recordContest};
 })();
