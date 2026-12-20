@@ -129,3 +129,12 @@
 
 .n2-hotel-avatar-btn.is-self{background:#f5efe4;border-color:#c59a6e;}
 .n2-hotel-avatar-btn.is-self strong{color:#6f3c1e;}
+
+
+.m3-income-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.7rem 0;}
+.m3-income-filters > button {white-space:normal;min-width:0;min-height:44px;padding:.35rem .2rem;}
+.m3-income-filters > button[aria-pressed="true"] {background:#305546;color:#fff;border-color:#305546;}
+#m3IncomeFeedback:empty {display:none;}
+#m3IncomeFeedback:not(:empty) {background:#edf2e9;border-radius:.6rem;padding:.6rem .8rem;}
+#m3Income .county-plan {margin-block:.65rem;}
+#m3Income .county-choices > button {min-height:44px;}

@@ -1229,7 +1229,9 @@
           return `<article class="county-plan n2-todo-card"><strong>第 ${event.day} 天 · ${esc(event.name)}</strong><div class="county-choices">${controls}</div></article>`;
         }).join('');
         const eventView=eventCards?`<div class="n2-todo-grid">${eventCards}</div>`:'<p class="item-desc">还没有开放的社区活动。事务所预约后会在此出现。</p>';
+        const sideJob=window.M3Income?.todo?.();
         content=nav+adultPrompt+`<h2 class="section-heading">我的待办</h2>
+          ${sideJob?`<div class="county-choices"><button type="button" class="btn-subtle" data-m3-income>${esc(sideJob)}</button></div>`:''}
           <p class="item-desc">每天聊一次天，再拜访家庭或帮一次忙，可领取 ¥45。</p>
           <ul class="n2-todo-grid n2-todo-goals"><li class="n2-todo-goal${tasks.done.chat?' is-done':''}">${personalGoals.chat} · ${tasks.done.chat?'已完成':'待完成'}</li>
           <li class="n2-todo-goal${tasks.done.visit||tasks.done.help?' is-done':''}">拜访家庭或帮街坊的忙 · ${tasks.done.visit||tasks.done.help?'已完成':'待完成'}</li></ul>

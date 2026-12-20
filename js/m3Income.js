@@ -11,7 +11,15 @@
     Object.freeze({id:'tea-lead',title:'茶馆管事',scene:'teahouse',shifts:3,days:4,energy:16,pay:660,unlock:2,detail:'负责排班和拼桌客人的登记，每次交班要对账。'}),
     Object.freeze({id:'station-lead',title:'车站行李领班',scene:'station',shifts:4,days:5,energy:21,pay:1200,unlock:2,detail:'验收包裹、组织交接，确保四次班次交割无误。'})
   ]);
-  const all=Object.freeze([...catalog,...advanced]);
+  const specials=Object.freeze([
+    Object.freeze({id:'park-board',title:'江滨活动布置',scene:'park',shifts:1,days:2,energy:10,pay:155,detail:'帮领队摆好公共活动的路牌与折椅。'}),
+    Object.freeze({id:'creative-stock',title:'文创市集盘货',scene:'creative_park',shifts:2,days:3,energy:14,pay:425,detail:'两次到岗，分别给寄售商品贴签并核对交接。'}),
+    Object.freeze({id:'night-close',title:'夜市收摊协助',scene:'nightmarket',shifts:1,days:2,energy:14,pay:210,detail:'清点摊位桌椅，归还公用物品。游戏内任一时段均可到岗。'})
+  ]);
+  const all=Object.freeze([...catalog,...advanced,...specials]);
+  const specialIndex=day=>Math.floor((day-1)/2)%specials.length;
+  const rotationEnd=day=>day+(day%2);
+  const specialIds=new Set(specials.map(j=>j.id));
   const level=points=>points>=6?'骨干':points>=2?'熟练':'见习';
   function reputation(p,day){
     const stored=p.sideJobReputation;
@@ -43,17 +51,26 @@
     const active=job&&Number.isSafeInteger(record.deadline)?{...job,progress,deadline:record.deadline,expired:progress<job.shifts&&day>record.deadline,
       complete:progress===job.shifts}:null;
     const onShift=p.sideJobLastShift===day;
+    const scene=E().state.currentScene;
+    if(active){
+      active.shiftsLeft=Math.max(0,active.deadline-day+1-Number(onShift));
+      active.impossible=!active.complete&&!active.expired&&active.shiftsLeft<active.shifts-active.progress;
+    }
     let reason='';
     if(active&&!active.complete&&!active.expired){
-      if(E().state.currentScene!==active.scene)reason='需要先到工作地点。';
+      if(N().isNearDeath(a.id))reason='精力已耗尽，先到华佗诊所恢复。';
+      else if(active.impossible)reason='剩余可到岗天数不足，无法完成这份兼职。';
+      else if(scene!==active.scene)reason='需要先到工作地点。';
       else if(onShift)reason='今天已完成一次兼职，下一次须等明天。';
       else if(N().getEnergy(a.id)<=workCost(a.id,active.energy))reason=`精力不足，须高于 ${workCost(a.id,active.energy)}，以免耗尽。`;
     }
     const history=(Array.isArray(p.sideJobHistory)?p.sideJobHistory:[]).filter(r=>byId.has(r?.id)&&Number.isSafeInteger(r.day)&&r.day>0).slice(0,5);
     const rep=reputation(p,day);
-    const venues=catalog.map(job=>{const points=pointsFor(rep,job.scene);return {scene:job.scene,points,tier:level(points)};});
-    const offers=all.map(job=>({...job,locked:Boolean(job.unlock&&pointsFor(rep,job.scene)<job.unlock)}));
-    return {actorId:a.id,day,active,onShift,reason,history,venues,offers,personal:N().balance(a.id,'personal'),energy:N().getEnergy(a.id)};
+    const venueInfo=job=>{const points=pointsFor(rep,job.scene);return {scene:job.scene,points,tier:level(points)};};
+    const venues=catalog.map(venueInfo),specialVenues=specials.map(venueInfo);
+    const featured=specials[specialIndex(day)];
+    const offers=[featured,...catalog,...advanced].map(job=>({...job,featured:job===featured,locked:Boolean(job.unlock&&pointsFor(rep,job.scene)<job.unlock)}));
+    return {actorId:a.id,day,scene,rotationEnd:rotationEnd(day),active,onShift,reason,history,venues,specialVenues,offers,personal:N().balance(a.id,'personal'),energy:N().getEnergy(a.id)};
   }
   function act(kind,id){
     const v=view();if(!v)return bad('只能由当前成年人物亲自处理兼职。');
@@ -61,6 +78,7 @@
     if(kind==='hire'){
       const job=byId.get(id);
       if(!job||N().isNearDeath(actorId))return bad('当前不能接这项兼职。');
+      if(specialIds.has(job.id)&&job.id!==specials[specialIndex(day)].id)return bad('这份限时招工已下架，请选择当前的招工。');
       if(job.unlock&&pointsFor(reputation(p,day),job.scene)<job.unlock)return bad('该地点的个人口碑尚未达标，先完成基础兼职。');
       if(active&&!active.expired)return bad('先完成或退出手上的兼职。');
       p.sideJob={id:job.id,deadline:day+job.days-1,done:0};N().save();
@@ -84,45 +102,67 @@
       p.sideJobReputation={...rep,[active.scene]:after};
       p.sideJobHistory=[{id:active.id,day},...v.history].slice(0,5);
       delete p.sideJob;N().save();
-      return good(`薪酬 ¥${active.pay} 已发到本人钱包，事务所账面不变。该地点个人口碑 +${after-before}（${level(after)}）${before<2&&after>=2?'，已解锁该地点进阶兼职':''}。`);
+      return good(`薪酬 ¥${active.pay} 已发到本人钱包，事务所账面不变。该地点个人口碑 +${after-before}（${level(after)}）${!specialIds.has(active.id)&&before<2&&after>=2?'，已解锁该地点进阶兼职':''}。`);
     }
     return bad('需要完成全部工时后才能结算。');
   }
   function status(){
     const x=view()?.active;
-    return !x||x.expired?'接一份本人的零工':x.complete?'工钱可领取':x.title+' '+x.progress+'/'+x.shifts+' 班';
+    return !x?'接一份本人的零工':x.expired?'兼职已过期':x.complete?'工钱可领取':x.impossible?'剩余工期不足':x.title+' '+x.progress+'/'+x.shifts+' 班';
   }
-  function open(ui,feedback=''){
+  function todo(){
+    const v=view(),a=v?.active;
+    if(!a)return '';
+    if(a.complete)return '兼职工资可领 · ¥'+a.pay;
+    if(a.expired||a.impossible)return '兼职已无法完成 · 查看处理';
+    return '兼职 '+a.progress+'/'+a.shifts+' 班 · '+(v.onShift?'今日已到岗':'第 '+a.deadline+' 天截止');
+  }
+  function open(ui,feedback='',options={}){
     const v=view();if(!v){ui.toast?.('请先切换到成年个人角色。','warn');return;}
     const esc=ui.escapeAttr, a=v.active, place=scene=>window.GAME_CONFIG.SCENES?.[scene]?.name||scene;
+    const filter=options.filter||'all';
+    const offers=v.offers.filter(j=>filter==='nearby'?j.scene===v.scene:filter==='available'?!j.locked:true);
+    const rerender=(msg='',more={})=>open(ui,msg,{filter,onClose:options.onClose,...more});
     ui.openModal(`<section id="m3Income" class="n2-street-panel"><header class="n2-street-top"><h2 class="section-heading">街区兼职</h2><button type="button" id="m3IncomeClose" class="btn-subtle">关闭</button></header>
       <p>本人的钱包 ¥${v.personal.toLocaleString('zh-CN')} · 精力 ${v.energy}/100</p>
       <p class="item-desc">每日最多一次到岗；完工可稍后领薪。薪酬不会进入共用钱包。</p>
-      <p id="m3IncomeFeedback" role="status">${esc(feedback)}</p>
-      <section class="county-plan" id="m3IncomeReputation"><h3>各地点的个人口碑</h3>
-        <p class="item-desc">基础完工领薪 +1，进阶 +2；同一地点达到 2 解锁进阶，达到 6 为骨干。旧档只使用最近保留的领薪记录，不补算更早的兼职。</p>
-        <ul>${v.venues.map(x=>`<li>${esc(place(x.scene))} · ${x.tier} · ${x.points} 点</li>`).join('')}</ul></section>
+      <p id="m3IncomeFeedback" role="status" aria-live="polite">${esc(feedback)}</p>
+
       ${a?`<article class="county-plan"><h3>${a.title}</h3><p>${esc(place(a.scene))} · 第 ${a.deadline} 天截止 · 工时 ${a.progress}/${a.shifts}</p>
-        <p>${a.expired?'未在期限内完成，无法领薪。':a.complete?'全部工时已完成，薪酬可领取。':esc(v.reason||'已到达工作地点，可以开始当日班次。')}</p>
+        <p>${!a.expired&&!a.complete?`剩余可到岗 ${a.shiftsLeft} 天，还需 ${a.shifts-a.progress} 班。 `:''}${a.expired?'未在期限内完成，无法领薪。':a.complete?'全部工时已完成，薪酬可领取。':esc(v.reason||'已到达工作地点，可以开始当日班次。')}</p>
         <div class="county-choices">${a.complete?'<button class="btn-primary" data-m3-income-act="claim" type="button">领取本人薪酬</button>':
-        `${a.expired?'':`<button class="btn-subtle" data-m3-income-travel="${a.scene}" type="button">去工作地点</button><button class="btn-primary" data-m3-income-act="shift" type="button" ${v.reason?'disabled':''}>到岗 · 精力 −${workCost(v.actorId,a.energy)}</button>`}
-          <button class="btn-subtle" data-m3-income-act="drop" type="button">${a.expired?'清除已过期兼职':'放弃兼职（未结算不发薪）'}</button>`}</div></article>`:''}
-      ${(!a||a.expired)?v.offers.map(j=>`<article class="county-plan"><h3>${j.title}</h3><p>${j.detail}</p><p>${esc(place(j.scene))} · ${j.days} 天内上班 ${j.shifts} 次 · 每次精力 −${workCost(v.actorId,j.energy)} · 完工 ¥${j.pay}</p>
-      <button class="btn-subtle" type="button" data-m3-income-act="hire" data-m3-income-id="${j.id}" ${j.locked?'disabled':''}>${j.locked?'当地口碑满 2 点解锁':'接下兼职'}</button></article>`).join(''):''}
+        `${a.expired||a.impossible?'':`<button class="btn-subtle" data-m3-income-travel="${a.scene}" type="button">去工作地点</button><button class="btn-primary" data-m3-income-act="shift" type="button" ${v.reason?'disabled':''}>到岗 · 精力 −${workCost(v.actorId,a.energy)}</button>`}
+          ${options.confirmDrop?`<p role="status">放弃后，本次已完成的 ${a.progress} 班不会发薪。</p><button class="btn-subtle" data-m3-income-act="drop" type="button">确认放弃</button><button class="btn-subtle" data-m3-income-keep type="button">保留兼职</button>`:
+          `<button class="btn-subtle" data-m3-income-act="${!a.expired&&a.progress?'askDrop':'drop'}" type="button">${a.expired?'清除已过期兼职':'放弃兼职'}</button>`}`}</div></article>`:''}
+      ${(!a||a.expired)?`<section class="m3-income-board"><h3>招工公告</h3><p class="item-desc">当前位置：${esc(place(v.scene))}。限时公告每两天轮换，接单后仍按自己的工期结算。</p>
+      <div class="m3-income-filters" role="group" aria-label="筛选兼职">${[['all','全部'],['nearby','当前地点'],['available','可接兼职']].map(([key,label])=>`<button class="btn-subtle" data-m3-income-filter="${key}" type="button" aria-pressed="${filter===key}">${label}</button>`).join('')}</div>
+      ${offers.length?offers.map(j=>`<article class="county-plan"><h3>${j.title}</h3>${j.featured?`<p class="item-desc">限时招工 · 第 ${v.rotationEnd} 天结束</p>`:''}<p>${j.detail}</p><p>${esc(place(j.scene))} · ${j.days} 天内上班 ${j.shifts} 次 · 每次精力 −${workCost(v.actorId,j.energy)} · 完工 ¥${j.pay}</p>
+      <button class="btn-subtle" type="button" data-m3-income-act="hire" data-m3-income-id="${j.id}" ${j.locked?'disabled':''}>${j.locked?'当地口碑满 2 点解锁':'接下兼职'}</button></article>`).join(''):'<p class="county-plan">这个地点暂无兼职，切换「全部」查看其他街区。</p>'}</section>`:''}
+      <details class="county-plan" id="m3IncomeReputation"><summary>地点口碑</summary>
+      <p class="item-desc">基础领薪 +1，进阶 +2。早市、茶馆和车站的口碑满 2 点解锁对应进阶兼职；6 点为骨干。</p>
+      <ul>${[...v.venues,...v.specialVenues].map(x=>`<li>${esc(place(x.scene))} · ${x.tier} · ${x.points} 点</li>`).join('')}</ul></details>
       ${v.history.length?`<details class="county-plan"><summary>最近领薪 · ${v.history.length} 笔</summary><ul>${v.history.map(r=>`<li>第 ${r.day} 天 · ${byId.get(r.id).title} · +¥${byId.get(r.id).pay}</li>`).join('')}</ul></details>`:''}</section>`,'n2-street-modal');
     const pane=document.getElementById('m3Income');
+    const paneFocus=selector=>document.querySelector('#m3Income '+selector)?.focus({preventScroll:true});
+    pane.querySelector('#m3IncomeFeedback').tabIndex=-1;
+    pane.querySelectorAll('[data-m3-income-filter]').forEach(btn=>btn.onclick=()=>{
+      const key=btn.dataset.m3IncomeFilter;
+      rerender('',{filter:key});paneFocus(`[data-m3-income-filter="${key}"]`);
+    });
+    pane.querySelector('[data-m3-income-keep]')?.addEventListener('click',()=>{rerender();paneFocus('[data-m3-income-act="askDrop"]');});
     pane.querySelectorAll('[data-m3-income-act]').forEach(btn=>btn.onclick=()=>{
       if(readyActor()?.id!==v.actorId)return;
+      if(btn.dataset.m3IncomeAct==='askDrop'){rerender('',{confirmDrop:true});paneFocus('[data-m3-income-keep]');return;}
       const out=act(btn.dataset.m3IncomeAct,btn.dataset.m3IncomeId);
-      if(out.ok){ui.renderAll?.();open(ui,out.msg);}
+      if(out.ok){ui.renderAll?.();rerender(out.msg);paneFocus('#m3IncomeFeedback');}
       else pane.querySelector('#m3IncomeFeedback').textContent=out.msg;
     });
     pane.querySelector('[data-m3-income-travel]')?.addEventListener('click',event=>{
       if(readyActor()?.id!==v.actorId)return;
       const out=window.N2Town.travel(event.currentTarget.dataset.m3IncomeTravel);
-      open(ui,out.ok?'已到工作地点。':out.msg);
+      rerender(out.ok?'已到工作地点。':out.msg);
     });
-    pane.querySelector('#m3IncomeClose').onclick=()=>ui.closeModal();
+    pane.querySelector('#m3IncomeClose').onclick=()=>{ui.closeModal();options.onClose?.();};
   }
-  window.M3Income={open,view,act,status};
+  window.M3Income={open,view,act,status,todo};
 })();
