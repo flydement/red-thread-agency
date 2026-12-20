@@ -61,6 +61,7 @@ const {chromium}=require('playwright');
    assert.equal(await p.locator('[data-anonymous-mode=safe]').isDisabled(),true);
    assert.equal(await p.locator('.anonymous-desk').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await tab('outside');
+   await p.locator('#m342AutoMatchTools>summary').click();
    await p.locator('#officeAutoFamily').selectOption('0:male');
    await p.locator('#officeAutoMatch').click();
    const candidate=await p.locator('#secretCandidate').inputValue();

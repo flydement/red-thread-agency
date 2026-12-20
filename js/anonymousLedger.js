@@ -513,24 +513,27 @@
   function render(ui,pane,tabs) {
     const eng = window.GameEngine, escape = s => ui.escapeAttr(String(s));
     const people = candidates(eng),actor=identity();
-    pane.innerHTML = `${tabs}<section class="county-card anonymous-desk" aria-label="匿名者台账">
-      <strong>匿名者 · 成人私密台账</strong>
+    pane.innerHTML = `${tabs}<section class="county-card anonymous-desk m342-anonymous-desk" aria-label="匿名者台账">
+      <header class="m342-ledger-head"><div class="county-title"><h2 class="section-heading">匿名者台账</h2>
+        ${actor?`<span class="county-tag">${escape(actor.name)} · 当前身份</span>`:''}</div></header>
       ${!active(eng)?'<p class="item-desc">请在县城来信开启成人关系与家庭剧情。</p>':!people.length?
       '<p class="item-desc">当前没有可选择的成年角色。</p>':actor&&!people.some(p=>p.id===actor.id)?
       '<p class="item-desc">当前身份不能参加成人匿名交流。请切换到符合条件且愿意的成年角色。</p>':`<p class="item-desc">选择 2–5 位成年人。只记录每个人独立的私密次数，不保存与谁一起；不会改变关系、好感或伴侣。</p>
       <nav class="anonymous-local-nav" aria-label="匿名者台账分区">
-        <button type="button" class="btn-subtle" data-anonymous-jump="anonymousParticipants">选人物 <span id="anonymousPickerCount">0/5</span></button>
-        <button type="button" class="btn-subtle" data-anonymous-jump="anonymousVenueSection">场景互动</button>
-        <button type="button" class="btn-subtle" data-anonymous-jump="anonymousEnrollment">交流登记</button>
+        <button type="button" class="btn-subtle" data-anonymous-jump="anonymousParticipants">① 选人物 <span id="anonymousPickerCount">0/5</span></button>
+        <button type="button" class="btn-subtle" data-anonymous-jump="anonymousVenueSection">② 场景互动</button>
+        <button type="button" class="btn-subtle" data-anonymous-jump="anonymousEnrollment">③ 交流登记</button>
       </nav>
       <section id="anonymousParticipants" class="anonymous-desk-part" tabindex="-1" aria-label="选择参与者">
+      <h3>参与者</h3>
+      <div id="anonymousSelected" class="anonymous-selected-grid" aria-label="已选人物"></div>
       ${picker(ui,eng,people,'data-anonymous-person',actor)}
-      <div class="county-choices">
+      <div class="county-choices m342-ledger-actions">
         <label>匹配人数 <select id="anonymousAutoSize">${Array.from({length:maximum-minimum+1},(_,i)=>`<option value="${i+minimum}">${i+minimum} 人</option>`).join('')}</select></label>
         <button class="btn-subtle" type="button" id="anonymousAutoMatch">自动匹配</button>
       </div>
       <p class="item-desc" id="anonymousAutoFeedback" role="status"></p>
-      <div id="anonymousSelected" class="anonymous-selected-grid" aria-label="已选人物"></div></section>
+      </section>
       ${window.AnonymousVenues.markup(ui,eng)}
       <section id="anonymousEnrollment" class="anonymous-desk-part" tabindex="-1" aria-label="交流登记">
       <h3>交流登记</h3>
@@ -539,6 +542,7 @@
       <div class="county-choices"><button type="button" class="btn-subtle" data-anonymous-mode="safe" disabled>安全交流 · 免费</button>
       <button type="button" class="btn-subtle" data-anonymous-mode="paid_safe" disabled>付费安全交流 · ${money(fee)}</button>
       <button type="button" class="btn-subtle" data-anonymous-mode="risk" disabled>付费冒险交流 · ${money(fee)}</button></div>
+      <p class="item-desc m342-anonymous-feedback" id="anonymousFeedback" role="status"></p>
       <p class="item-desc" id="anonymousOdds" aria-live="polite">冒险交流：2 人 25%、3 人 35%、4 人 45%、5 人 55%。</p>
       <ul id="anonymousReplies" class="item-desc" aria-label="各人怀孕意愿"></ul>
       <details class="county-plan" id="anonymousGuaranteedPlan">
@@ -548,8 +552,7 @@
         <button type="button" class="btn-subtle" data-anonymous-mode="guaranteed" disabled>确认登记</button>
         <p class="item-desc" id="anonymousTotal" aria-live="polite"></p>
       </details>
-      <p class="item-desc">安全交流不会怀孕。性别不限；有符合生育年龄的男方时，只有符合条件且明确同意的女方才会独立判定。可在个人页「私密档案」查看本人意愿。父亲始终为未知。生育年龄：${window.FamilyLife.birthAgeLabel}。</p></section>`}
-      <p class="item-desc" id="anonymousFeedback" role="status"></p>
+      <details class="county-plan m342-detail"><summary>规则与记录说明</summary><p class="item-desc">安全交流不会怀孕。性别不限；有符合生育年龄的男方时，只有符合条件且明确同意的女方才会独立判定。可在个人页「私密档案」查看本人意愿。父亲始终为未知。生育年龄：${window.FamilyLife.birthAgeLabel}。</p></details></section>`}
       <section class="county-plan" id="anonymousReactions" aria-labelledby="anonymousReactionTitle" hidden></section>
       <section class="county-plan" id="anonymousCompletedFriends" aria-labelledby="anonymousCompletedFriendsTitle" hidden></section></section>`;
     pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{ui.manageSubTab=btn.dataset.msub;ui.renderManage();}));
@@ -583,7 +586,7 @@
         const cases=new Map();
         for(const row of window.HouseholdRelations.deskCases(eng))
           if(!cases.has(row.row.person.id))cases.set(row.row.person.id,row);
-        cards.innerHTML=ids.map(id=>participantCard(ui,eng,byId.get(id),cases.get(id),actor)).join('');
+        cards.innerHTML=ids.map(id=>participantCard(ui,eng,byId.get(id),cases.get(id),actor)).join('')||'<p class="item-desc">还没选人。选中后，头像和状态会显示在这里。</p>';
         venue?.refresh(ids.map(id=>byId.get(id)));
         holder.innerHTML=allowed.length?allowed.map(p=>`<label style="display:flex;gap:.4em;align-items:flex-start"><input type="checkbox" value="${escape(p.id)}"> ${escape(p.name)}</label>`).join(''):'<p class="item-desc">暂无符合条件且明确同意的参与者。</p>';
         replies.innerHTML=mothers.map(p=>{
@@ -686,7 +689,10 @@
           box.focus({preventScroll:true});
           box.scrollIntoView({block:'nearest'});
         }
-      }else sync();
+      }else{
+        sync();
+        status?.scrollIntoView({block:'nearest'});
+      }
     }));
     const fromSandbox=ui.anonymousSandboxSelection;
     const preset=fromSandbox||ownData(drafts,eng.state);

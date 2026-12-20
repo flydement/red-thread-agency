@@ -30,7 +30,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8769';
      a.female.openRelationshipPreference=false;a.female.deskDivorcePreference=true;
      target.person.deskExitPreference=true;
      e.state.talkPoints=18;
-     e.saveGame();GameUI.closeModal();GameUI.renderAll();
+     e.saveGame();GameUI.closeModal();GameUI.manageSubTab='outside';GameUI.setTab('manage');GameUI.renderAll();
      return {a:a.id,x:x.id,y:y.id,z:z.id,o:target.id,xPerson:x.person.id,other:other.id,original:a.female.id};
    });
    const noOverflow=async(list)=>{

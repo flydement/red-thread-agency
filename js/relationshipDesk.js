@@ -63,6 +63,43 @@
       </div>`:''}
     </section>`;
   }
+  const member=(c,actor)=>actor&&(c.owner.id===actor.id||c.row.person.id===actor.id);
+  function canOpenPersonal(c,actor,available){
+    const n=window.N2,actions=window.N2Relations;
+    if(!c.family||!n||!actions?.openThirdPartyPanel)return false;
+    const a=c.owner,b=c.row.person;
+    if(actor&&!member(c,actor)||!n.playable(a)||!n.playable(b))return false;
+    if(available)return available.has(a.id)&&available.has(b.id);
+    return Boolean(n.lookup(a.id)&&n.lookup(b.id)&&actions.getThirdPartyRelation(a.id,b.id)?.row.id===c.id);
+  }
+  function openPersonal(ui,id,{returnCase}={}){
+    const e=window.GameEngine,h=window.HouseholdRelations,n=window.N2;
+    const c=h.deskCases(e).find(row=>row.id===id),actor=n?.actor?.();
+    if(!c||!canOpenPersonal(c,actor))return ui.toast('当前身份不能在这段关系里进行个人互动。','warn');
+    const back=()=>{
+      if(returnCase&&h.deskCases(e).some(row=>row.id===id))return returnCase();
+      ui.closeModal();
+      [...document.querySelectorAll('[data-m342-office-play]')].find(el=>el.dataset.m342OfficePlay===id)?.focus({preventScroll:true});
+    };
+    const show=who=>window.N2Relations.openThirdPartyPanel(ui,
+      who.id===c.owner.id?c.row.person.id:c.owner.id,id,{onBack:back});
+    if(actor)return show(actor);
+    ui.openModal(`<section id="m342ThirdRole" class="n2-street-panel m341-action-panel">
+      <header class="n2-street-top"><h2 class="section-heading">以谁的身份互动？</h2>
+        <button class="btn-subtle" type="button" id="m342ThirdRoleBack">返回</button></header>
+      <p class="item-desc">红娘仍可做事务所协商。以下选项会明确切换成当事人，收支不走事务所。</p>
+      <div class="m342-ledger-actions">${[c.owner,c.row.person].map(p=>`<button type="button" class="btn-subtle" data-m342-office-role="${safe(p.id)}">以 ${safe(p.name)} 的身份互动</button>`).join('')}</div></section>`,'n2-street-modal m341-action-sheet');
+    const modal=document.getElementById('m342ThirdRole');
+    document.getElementById('modalSheet').scrollTop=0;
+    modal.querySelector('#m342ThirdRoleBack').onclick=back;
+    modal.querySelectorAll('[data-m342-office-role]').forEach(btn=>btn.onclick=()=>{
+      if(!modal.isConnected||n.actor()||!canOpenPersonal(c,null))return;
+      n.select(ui,btn.dataset.m342OfficeRole);
+      const who=n.actor();
+      if(who?.id!==btn.dataset.m342OfficeRole)return;
+      ui.manageSubTab='outside';ui.setTab('manage');show(who);
+    });
+  }
   const menu=(name,action,id)=>`<button type="button" class="btn-subtle" data-office-act="${action}" ${id?'id="'+id+'"':''}>${name}</button>`;
 
   function bindProfiles(root, fromCase='', feedback='', selection={}){
@@ -99,7 +136,10 @@
     const eng=window.GameEngine,h=window.HouseholdRelations;
     const enabled=h.adults(eng);
     const filter=this.relationshipDeskFilter||={group:'family',scope:'all',query:''};
-    const rows=h.deskCases(eng), archive=h.deskArchive(eng);
+    const rows=h.deskCases(eng), archive=h.deskArchive(eng),actor=window.N2?.actor?.();
+    const available=new Set(enabled?(window.N2?.people?.()||[]).map(p=>p.id):[]);
+    const mine=actor?rows.filter(c=>member(c,actor)).length:0;
+    if(filter.scope==='mine'&&!actor)filter.scope='all';
     const households=enabled?(eng.state.marriages||[]).filter(m=>!h.secretRecruitReason(eng,m,'male')):[];
     const tabsOnly=()=>pane.querySelectorAll('[data-msub]').forEach(btn=>btn.addEventListener('click',()=>{
       this.manageSubTab=btn.dataset.msub;
@@ -108,28 +148,31 @@
     }));
     pane.innerHTML=tabs+`
       <section class="county-panel relationship-desk" id="relationshipDesk">
-        <div class="county-title"><h2 class="section-heading">第三者关系台账${enabled?` · ${rows.length} 段在册`:''}</h2>
-          ${enabled?`<span class="county-tag">互动不限次数</span>`:''}</div>
+        <header class="m342-ledger-head"><div class="county-title"><h2 class="section-heading">第三者关系台账</h2>
+          ${enabled?`<span class="county-tag">${actor?'当前：'+safe(actor.name):'红娘 · 事务所'}</span>`:''}</div>
+          ${enabled?`<div class="m342-ledger-metrics"><span><strong>${rows.length}</strong> 在册</span>
+            ${actor?`<span><strong>${mine}</strong> 与我有关</span>`:''}
+            <span><strong>${archive.length}</strong> 已处理</span></div>`:''}</header>
         ${enabled?`
-          <p class="relationship-count-banner" id="officeCount" role="status"></p>
-          <p class="item-desc">仅供事务所查看。未曝光关系只在私下名单和当事人档案中显示，不会发来信。执行转正前需另行确认。</p>
-          <div class="county-choices">
+          <p class="item-desc m342-ledger-intro">「当事人互动」使用个人身份；「查看与处理」保留事务所协商。秘密关系仍不对外公开。</p>
+          <details class="county-plan m342-detail" id="m342AutoMatchTools"><summary>邀请与自动匹配</summary><div class="m342-ledger-actions">
             <label for="officeAutoFamily">邀请方
               <select id="officeAutoFamily">${households.length?households.flatMap((m,i)=>['male','female'].map(role=>
                 `<option value="${i}:${role}">${safe(m[role].name)} · 配偶 ${safe(m[role==='male'?'female':'male'].name)}</option>`)).join(''):
                 '<option value="">暂无有邀请名额的家庭</option>'}</select></label>
             <button type="button" class="btn-subtle" id="officeAutoMatch" ${households.length?'':'disabled'}>自动匹配</button>
-          </div>
+          </div></details>
           <div class="relationship-filters">
             <label>查看方式<select id="officeGroup">
               <option value="family">按家庭</option><option value="owner">按发起方</option><option value="third">按第三者</option>
             </select></label>
             <label>关系状态<select id="officeScope">
-              <option value="all">所有在册</option><option value="hidden">未公开</option><option value="visible">已公开或待协商</option>
+              <option value="all">所有在册</option>${actor?'<option value="mine">与我有关</option>':''}<option value="hidden">未公开</option><option value="visible">已公开或待协商</option>
               <option value="voluntary">待确认意愿</option><option value="continued">离婚后保留</option><option value="done">本台账已处理</option>
             </select></label>
             <label>搜索当事人<input id="officeSearch" type="search" maxlength="40" placeholder="姓名" autocomplete="off"></label>
           </div>
+          <p class="relationship-count-banner" id="officeCount" role="status"></p>
           <div id="officeResults"></div>`:
         `<div class="empty-state-box"><p>成年剧情关闭时，不显示私下关系。</p>
           <button type="button" class="btn-subtle" id="officeGoInbox">去县城来信设置</button></div>`}
@@ -161,7 +204,7 @@
         return;
       }
       const filtered=rows.filter(c=>contains(c.owner.name,c.partner?.name,c.row.person.name)&&
-        (filter.scope==='all'||filter.scope==='hidden'&&c.row.state==='hidden'||
+        (filter.scope==='all'||filter.scope==='mine'&&member(c,actor)||filter.scope==='hidden'&&c.row.state==='hidden'||
          filter.scope==='visible'&&c.row.state!=='hidden'||filter.scope==='voluntary'&&h.voluntaryStatus(eng,c)||filter.scope==='continued'&&!c.family));
       const people=new Set(filtered.map(c=>c.row.person.id)).size;
       count.textContent=`当前显示 ${filtered.length} 段／共 ${rows.length} 段在册关系 · ${people} 位第三者${pending?' · '+pending+' 段待确认意愿':''}`;
@@ -182,14 +225,20 @@
           ${filter.group==='family'?rosterSummary(eng,h,g.cases[0],lookupChild):''}
           <div class="relationship-cards">${g.cases.map(c=>`
             <article class="county-plan relationship-case">
+              <div class="m342-case-top"><span class="county-tag ${c.row.state==='hidden'?'m342-secret-tag':''}">${safe(caseState(c,h))}</span>
+                <span class="item-desc">互动 ${window.N2Relations?.thirdPartyInteractionCountFor(eng,c.owner.id,c.row.person.id)||0} 次</span></div>
               ${pair(c)}
               ${filter.group==='family'?'':rosterSummary(eng,h,c,lookupChild)}
-              <p class="item-desc">${safe(caseState(c,h))}${c.partner?' · 原配 '+safe(c.partner.name):''}</p>
+              ${c.partner?`<p class="item-desc">现任配偶：${safe(c.partner.name)}</p>`:''}
               ${h.deskNotes(c)[0]?`<p class="item-desc relationship-last">${safe(h.deskNotes(c)[0].text)}</p>`:''}
-              <button type="button" class="btn-subtle btn-xs" data-office-case="${safe(c.id)}">查看与处理</button>
+              <div class="m342-ledger-actions">
+                ${canOpenPersonal(c,actor,available)?`<button type="button" class="btn-jade" data-m342-office-play="${safe(c.id)}">当事人互动</button>`:''}
+                <button type="button" class="btn-subtle" data-office-case="${safe(c.id)}">查看与处理</button>
+              </div>
             </article>`).join('')}</div>
         </section>`).join('');
       bindProfiles(dest,false);
+      dest.querySelectorAll('[data-m342-office-play]').forEach(btn=>btn.addEventListener('click',()=>openPersonal(this,btn.dataset.m342OfficePlay)));
       dest.querySelectorAll('[data-office-case]').forEach(btn=>btn.addEventListener('click',()=>this.openRelationshipCase(btn.dataset.officeCase)));
     };
     scope.addEventListener('change',()=>{filter.scope=scope.value;draw();});
@@ -209,7 +258,10 @@
     const paidButton=(action,label,reason)=>`<button type="button" class="btn-subtle" data-office-act="paid_${action}" data-desk-paid="${action}" data-paid-label="${label}" aria-describedby="${reason}">${label}</button>`;
     const plan=row.desk?.plan?.day===eng.state.day&&row.desk.plan.state===row.state?row.desk.plan:null;
     this.openModal(`
-      <h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
+      <section class="m341-action-panel m342-office-case-panel">
+      <header class="n2-street-top"><h2 class="section-heading">私下协商 · ${safe(third.name)}</h2>
+        <button type="button" class="btn-subtle" id="officeClose">返回台账</button></header>
+      ${canOpenPersonal(c,window.N2?.actor?.())?'<button type="button" class="btn-jade" id="m342OfficeCasePlay">当事人互动</button>':''}
       ${rosterCards(eng,h,c)}
       <p class="county-plan"><strong>${safe(third.name)}是${safe(c.owner.name)}的第三者</strong> · ${safe(caseState(c,h))}</p>
       ${c.family&&row.state==='open'&&!row.pendingNewPartner?'<button type="button" class="btn-subtle" id="officeFamilyOptions">子女计划与三人活动</button>':''}
@@ -291,7 +343,7 @@
           <p class="item-desc" id="officeMaintainPressureReason" aria-live="polite"></p>`:'<p class="item-desc">同一发起方或家庭里目前没有第二位可协调的第三方。</p>'}
       </section>
       ${h.deskNotes(c).length?`<details class="sb-section"><summary>最近谈话纪要</summary><ul class="relationship-notes">${h.deskNotes(c).map(x=>`<li>${safe(x.date)} · ${safe(x.text)}</li>`).join('')}</ul></details>`:''}
-      <button type="button" class="btn-primary" id="officeClose">返回台账</button>`);
+      </section>`,'n2-street-modal m341-action-sheet m342-third-modal');
     for(const [id,value] of [['officePerson',selection.person],['officeTone',selection.tone],['officePeer',selection.peer],['officeInteraction',selection.interaction]]){
       const el=document.getElementById(id);
       if(el&&[...el.options].some(o=>o.value===value))el.value=value;
@@ -348,6 +400,10 @@
     const currentSelection=()=>({person:document.getElementById('officePerson')?.value,tone:document.getElementById('officeTone')?.value,
       peer:document.getElementById('officePeer')?.value,interaction:interaction.value});
     bindProfiles(sheet,id,feedback,currentSelection);
+    sheet.querySelector('#m342OfficeCasePlay')?.addEventListener('click',()=>{
+      const prev=currentSelection();
+      openPersonal(this,id,{returnCase:()=>this.openRelationshipCase(id,feedback,prev)});
+    });
     sheet.querySelectorAll('[data-office-family-child]').forEach(btn=>btn.addEventListener('click',()=>{
       const state=currentSelection(),key=btn.dataset.officeFamilyChild;
       const roster=familyRoster(eng,h,h.deskCases(eng).find(x=>x.id===id)||{});

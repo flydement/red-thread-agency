@@ -597,3 +597,37 @@
 #privateCompanionDesk .pc-choice-grid button>small {display:block;margin-top:.12rem}
 #privateCompanionDesk .pc-fold-feedback {margin:.5rem 0 0;overflow-wrap:anywhere}
 #privateCompanionDesk .pc-intimate-box .county-choices button {min-height:44px;min-width:0;white-space:normal}
+
+/* M3.42: third-party ledger, scoped to this sheet and list. */
+#relationshipDesk .m342-ledger-head {padding:.65rem .75rem;border:1px solid #d7c4a9;border-radius:.7rem;background:linear-gradient(125deg,#f3ead9,#fffbf0);min-width:0}
+#relationshipDesk .m342-ledger-head .county-title {margin:0;flex-wrap:wrap;gap:.4rem}
+#relationshipDesk .m342-ledger-metrics {display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem}
+#relationshipDesk .m342-ledger-metrics span {display:inline-flex;align-items:baseline;gap:.35em;padding:.25rem .55rem;border-radius:.4rem;color:#554536;background:#fff9ec}
+#relationshipDesk .m342-ledger-metrics strong {font-size:1.1rem;color:#2d4b3b}
+#relationshipDesk .m342-ledger-intro {margin:.55rem 0}
+#relationshipDesk .relationship-filters :is(input,select),#officeAutoFamily {min-height:44px;width:100%;min-width:0}
+#relationshipDesk .relationship-case {padding:.6rem;border-color:#dac9b2;border-radius:.65rem;min-width:0}
+#relationshipDesk .relationship-case .relationship-pair {padding:.35rem 0;border-block:1px solid #e6dbcb}
+#relationshipDesk .m342-case-top {display:flex;gap:.35rem;align-items:center;justify-content:space-between;flex-wrap:wrap;min-width:0}
+#relationshipDesk .m342-secret-tag {background:#e9e0ee;color:#564361}
+.m342-ledger-actions,.m342-couple-actions,.m342-fee-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));gap:.4rem}
+.m342-ledger-actions :is(button,label),.m342-couple-actions button,.m342-fee-grid label {min-width:0}
+.m342-ledger-actions button,.m342-couple-actions button,.m342-fee-grid select {min-height:44px;white-space:normal;width:100%;margin:0}
+.m342-fee-grid select {min-width:0}
+.m342-detail>summary,.m342-fees>summary {min-height:44px;align-content:center;cursor:pointer;font-weight:700}
+#m342ThirdInteraction #n2ThirdPartyPlay {padding:.6rem}
+#m342ThirdInteraction #n2ThirdPartyPlay>summary {overflow-wrap:anywhere;margin-bottom:.5rem}
+.m342-office-case-panel .relationship-controls {padding:.5rem .55rem;border:1px solid #ded0be;border-radius:.65rem;background:#fffbf2}
+.m342-office-case-panel .relationship-actions button {min-height:44px;min-width:0;white-space:normal}
+.m342-anonymous-desk .m342-ledger-head {padding:.55rem .65rem;border:1px solid #dccab0;border-radius:.6rem;background:#f6eddd}
+.m342-anonymous-desk .m342-ledger-head .county-title {margin:0;flex-wrap:wrap}
+.m342-anonymous-desk .anonymous-local-nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.m342-anonymous-desk .anonymous-local-nav button {width:100%;min-height:44px;padding-inline:.25rem;white-space:normal;overflow-wrap:anywhere}
+.m342-anonymous-desk .anonymous-desk-part {padding:.55rem;border:1px solid #dfd1bc;border-radius:.65rem;margin:.6rem 0;min-width:0}
+.m342-anonymous-desk .anonymous-desk-part>h3 {margin:0 0 .4rem}
+.m342-anonymous-desk .anonymous-selected-grid {margin:0 0 .55rem}
+.m342-anonymous-desk .anonymous-selected-grid>p {grid-column:1/-1;margin:.25rem 0}
+.m342-anonymous-desk #anonymousEnrollment>.county-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.4rem}
+.m342-anonymous-desk #anonymousEnrollment>.county-choices button {min-height:44px;white-space:normal}
+.m342-anonymous-feedback:empty {display:none}
+.m342-anonymous-feedback:not(:empty) {padding:.5rem;background:#eee7d8;border-left:3px solid #765741}
