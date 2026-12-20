@@ -25,7 +25,8 @@
     const reliefIds=pending?.day===s.day&&pending.key===key?pending.ids:[];
     const choices=people.filter(p=>pressured(eng,p)?reliefIds.includes(p.id):
       Array.isArray(topic?.confirmedIds)&&topic.confirmedIds.includes(p.id)).map(p=>p.id);
-    const reason=pair.forced?'受压伴侣安排不能登记亲密经历。':
+    const until=window.M3PartnerInvites?.spaceUntil(pair,eng.state.day);
+    const reason=until?'双方约定的留白期仍在生效，第 '+until+' 天恢复亲密安排。':pair.forced?'受压伴侣安排不能登记亲密经历。':
       window.FamilyLife?.related?.(eng,member.id,partner.id)?'存在亲缘限制，不能登记亲密经历。':
       (people.some(p=>p.privateDailyIntimacyPreference===false)||
         (married&&['male','female'].some(role=>pair.spouseIntimacyPrefs?.[role]==='no')))?'有一方明确不同意，不能登记亲密经历。':'';

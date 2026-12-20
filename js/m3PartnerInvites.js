@@ -5,9 +5,35 @@
     boundaries:{label:'边界与期待',desc:'各说一件希望对方理解的事。双方完成后各加 3 点信任，不记亲密次数。'},
     reconcile:{label:'信任复谈',desc:'聊聊猜疑、外界传言或误会，把下一次怎样求证说清楚。信任各加 2，契合度加 3，不主动揭露任何私事。'},
     closeness:{label:'自愿亲密',desc:'双方本人确认后以淡出呈现，只记私密档案；不判定怀孕、不扣款。'},
+    values:{label:'我们怎么相处',desc:'选择一个关系议题，请伴侣一起确认。只写入两人的约定，不改数值、不曝光旧事、不代替任何人同意。'},
     checkin:{label:'说说那天的感受',desc:'回想彼此舒服和不舒服的地方。完成后双方信任各 +2；夫妻满意度 +3，交往伴侣好感度 +3。'},
-    space:{label:'给彼此两天空间',desc:'双方确认后，暂停这对伴侣的亲密邀约到第 3 天恢复。仍可谈心，不扣关系数值。'}
+    space:{label:'给彼此两天空间',desc:'双方确认后，暂停夫妻恩爱、伴侣私密档案中的亲密确认和本页邀约，到第 3 天恢复。仍可谈心，不扣关系数值。'}
   });
+  const themes=Object.freeze({
+    quiet:{label:'安静相伴',reward:'双方信任各 +2',line:'两人关掉手机，留出一段不必赶时间的晚上。'},
+    rhythm:{label:'换个节奏',reward:'契合度 +3',line:'两人把平日的安排换了个顺序，发现彼此都喜欢更从容一点。'},
+    date:{label:'把今晚留给彼此',reward:'满意度或好感 +3',line:'晚餐后谁也没急着收桌，两人又坐了一会儿。'}
+  });
+  const values=Object.freeze({
+    honesty:{label:'遇到传言先问本人',line:'听见传言先问彼此，不把猜测当作事实。'},
+    privacy:{label:'隐私先征求本人同意',line:'别人的私事要得到本人许可再分享。'},
+    promises:{label:'改变关系前先谈清楚',line:'想改变原有关系约定，先说清楚；任何人仍可不同意。'}
+  });
+  const validDay=(day,today)=>Number.isSafeInteger(day)&&day>0&&day<=today;
+  const spaceUntil=(pair,day)=>validDay(day,day)&&Number.isSafeInteger(pair?.m317SpaceUntil)&&pair.m317SpaceUntil>day?pair.m317SpaceUntil:0;
+  const countWindow=(pair,day)=>[...new Set((Array.isArray(pair.m318SessionDays)?pair.m318SessionDays:[]).filter(d=>validDay(d,day)&&day-d<7))];
+  const rewardsWithin=(pair,day)=>Object.entries(themes).flatMap(([key])=>{
+    const at=pair.m318ThemeDays?.[key];
+    return validDay(at,day)&&day-at<7?[{key,at}]:[];
+  });
+  function quote(c,key){
+    const t=Object.hasOwn(themes,key)?themes[key]:null;
+    if(!t)return {text:'只记录亲密经历，不增加关系值。'};
+    const used=rewardsWithin(c.pair,c.day),own=used.find(x=>x.key===key);
+    if(own)return {text:'该主题第 '+(own.at+7)+' 天恢复加成；现在仍可安排。'};
+    if(used.length>=2)return {text:'近 7 天已领两项主题加成，第 '+(Math.min(...used.map(x=>x.at))+7)+' 天可再领；现在仍可安排。'};
+    return {eligible:true,text:'完成后最多 '+(key==='date'?(c.married?'满意度':'好感度')+' +3':t.reward)+'。'};
+  }
   const outcomes=Object.freeze({done:'已完成',declined:'已谢绝',withdrawn:'已撤回',expired:'已过期',countered:'已改提谈心'});
   const followupKind=kind=>kind==='checkin'||kind==='space';
   const fail=msg=>({ok:false,msg});
@@ -40,7 +66,7 @@
     const common=pair.forced||[a,b].some(p=>p.countyHouseholdPressure)?'有一方处于压力中，本次不能安排伴侣互动。':
       window.FamilyLife.related(e,a.id,b.id)?'亲缘关系不能安排此类邀约。':'';
     const talk=common||([a,b].some(p=>p.privateDailyTalkPreference===false||p.n2TalkPreference===false)?'有一方目前不愿谈心。':'');
-    const spaceDays=Number.isSafeInteger(pair.m317SpaceUntil)?Math.max(0,pair.m317SpaceUntil-day):0;
+    const spaceDays=spaceUntil(pair,day)>0?pair.m317SpaceUntil-day:0;
     const intimacy=common||(spaceDays?'双方约定暂缓亲密邀约，第 '+pair.m317SpaceUntil+' 天恢复。':'')||([a,b].some(p=>paused(p)||p.privateDailyIntimacyPreference===false)||
       (married&&['male','female'].some(role=>pair.spouseIntimacyPrefs?.[role]==='no'))?'有一方暂停了亲密或明确不同意。':
       (pair.m34LastIntimacyDay===day||pair.spouseIntimacyLastAuto===day||
@@ -52,15 +78,15 @@
     const followup=talk||crisis||(!followupWindow?'只有完成自愿亲密后的 3 天内可回访，且每次只能落实一项。':'');
     const staleFollowup=followupKind(entry?.kind)&&entry?.sourceDay!==sourceDay;
     return {e,own,other,pair,pairKey,hasBoundary,married:Boolean(married),day,entry,waiting,deferred,canDefer,deadline,notYet,paused:paused(own),
-      sourceDay,followupWindow,staleFollowup,spaceDays,
-      reasons:{boundaries:talk,reconcile:reopen,closeness:intimacy,checkin:followup,space:followup},history:snapshots};
+      sourceDay,followupWindow,staleFollowup,spaceDays,recentDays:countWindow(pair,day),
+      reasons:{boundaries:talk,reconcile:reopen,closeness:intimacy,values:talk||crisis,checkin:followup,space:followup},history:snapshots};
   }
   function closeEntry(c,status){
     c.entry.status=status;
     if(c.hasBoundary||(status==='done'&&c.entry.kind==='boundaries'))c.pair.m35BoundariesAgreement=c.pairKey;
     c.pair.m34InviteHistory=[{...c.entry},...c.history].slice(0,5);
   }
-  function act(action,kind){
+  function act(action,kind,option=''){
     const c=view();
     if(!c)return fail('须开启成人剧情，并使用现任成年伴侣之一的本人身份。');
     const {pair,entry,day,own,other}=c;
@@ -71,13 +97,16 @@
     }
     if(action==='send'){
       if(!Object.hasOwn(choices,kind))return fail('请选择一个有效的邀约主题。');
+      if(kind==='values'&&!Object.hasOwn(values,option))return fail('请选择要谈的关系议题。');
+      if(kind==='closeness'&&option&&!Object.hasOwn(themes,option))return fail('请选择有效的相处主题。');
       if(c.waiting)return fail('已有待答复的邀约。');
       if(entry?.day===day)return fail('今天已经寄过，明天再发新邀约。');
       const block=c.reasons[kind];
       if(block)return fail(block);
       if(entry?.status==='waiting')closeEntry(c,'expired');
       pair.m34PartnerInvite={kind,from:own.id,to:other.id,day,status:'waiting',
-        ...(followupKind(kind)?{sourceDay:c.sourceDay}:{})};
+        ...(followupKind(kind)?{sourceDay:c.sourceDay}:{}),
+        ...(option&&((kind==='closeness')||(kind==='values'))?{option}:{})};
       const until=followupKind(kind)?Math.min(day+1,c.sourceDay+3):day+1;
       N().save();return {ok:true,msg:'已寄给现任伴侣，可在第 '+until+' 天结束前从个人来信答复。未扣费、未记次。'};
     }
@@ -107,28 +136,52 @@
     if(action!=='accept')return fail('无法识别此操作。');
     const block=c.reasons[entry.kind]||(c.staleFollowup?'这场回访已失效，未改变任何数值。':'');
     if(block)return fail(block);
+    let themeNote='';
     if(entry.kind==='closeness'){
       if(!window.PrivateHistory.record(c.e,pair))return fail('当前不能登记，未增加次数。');
       if(c.married)window.SpouseIntimacy.credit(c.e,pair);
       pair.m34LastIntimacyDay=day;
+      pair.m318SessionDays=[day,...c.recentDays.filter(d=>d!==day)].slice(0,7);
+      if(Object.hasOwn(themes,entry.option)){
+        const t=themes[entry.option],benefit=quote(c,entry.option);
+        if(benefit.eligible){
+          pair.m318ThemeDays={...pair.m318ThemeDays,[entry.option]:day};
+          if(entry.option==='quiet')for(const p of [own,other])p.trust=score(score(p.trust)+2);
+          if(entry.option==='rhythm')pair.compatibility=score(score(pair.compatibility)+3);
+          if(entry.option==='date'){
+            const field=c.married?'satisfaction':'affection';
+            pair[field]=score(score(pair[field])+3);
+          }
+        }
+        themeNote=t.line+' '+benefit.text.replace('完成后最多','本次最多');
+      }
+    }else if(entry.kind==='values'){
+      if(!Object.hasOwn(values,entry.option))return fail('这条提议已失效。');
+      pair.m318Agreement={kind:entry.option,day,key:c.pairKey};
     }else if(followupKind(entry.kind)){
       pair.m317FollowupDone=entry.sourceDay;
       if(entry.kind==='checkin'){
         for(const p of [own,other])p.trust=score(score(p.trust)+2);
         const field=c.married?'satisfaction':'affection';
         pair[field]=score(score(pair[field])+3);
-      }else pair.m317SpaceUntil=day+3;
+      }else{
+        pair.m317SpaceUntil=day+3;
+        if(pair.privateDaily?.day===day&&!pair.privateDaily.intimacyRecorded)pair.privateDaily.confirmedIds=[];
+        window.PrivatePartnerDaily?.clearRelief(pair);
+        delete pair.spouseIntimacyProgress;
+      }
     }else{
       const gain=entry.kind==='reconcile'?2:3;
       for(const p of [own,other])p.trust=score(score(p.trust)+gain);
       if(entry.kind==='reconcile')pair.compatibility=score(score(pair.compatibility)+3);
     }
     closeEntry(c,'done');N().save();
+    if(entry.kind==='values')return {ok:true,msg:'两人记下了这条约定：'+values[entry.option].line+' 未公开任何私事。'};
     if(entry.kind==='checkin')return {ok:true,msg:'「下次不舒服，我们就直接说。」两人把感受说开了，信任各最多 +2，'+(c.married?'满意度':'好感度')+'最多 +3。不记亲密次数。'};
-    if(entry.kind==='space')return {ok:true,msg:'「过两天我们再约，晚上还是一起吃饭。」亲密邀约将于第 '+pair.m317SpaceUntil+' 天恢复，不影响谈心或关系数值。'};
+    if(entry.kind==='space')return {ok:true,msg:'「过两天我们再约，晚上还是一起吃饭。」亲密安排将于第 '+pair.m317SpaceUntil+' 天恢复，不影响谈心或关系数值。'};
     return {ok:true,msg:entry.kind==='boundaries'?'两人把各自的底线说清了：亲近之前先问，想安静时也可以直说。信任最多各 +3，不记亲密次数。':
       entry.kind==='reconcile'?'「下次听到传言，我先问你，不替你下结论。」两人重新约好了求证的方式。信任最多各 +2，契合度最多 +3，不记亲密次数。':
-      '双方分别确认。亲密经历已记录'+(c.married?'，夫妻恩爱次数 +1':'')+'。未扣费、不判定怀孕、不计私密伴侣台账。'};
+      '双方分别确认。亲密经历已记录'+(c.married?'，夫妻恩爱次数 +1':'')+'。未扣费、不判定怀孕、不计私密伴侣台账。'+(themeNote?' '+themeNote:'')};
   }
   const unread=id=>{const c=view();return c?.own.id===id&&c.waiting&&!c.notYet&&c.entry.to===id?1:0;};
   function open(ui,feedback='',onBack){
@@ -136,14 +189,23 @@
     if(!c)return ui.toast('开启成人剧情后，可由现任成年伴侣本人发起和答复。','warn');
     const {entry,waiting,reasons,own,other,history}=c,esc=ui.escapeAttr,sent=entry?.from===own.id;
     const blocked=entry&&(reasons[entry.kind]||(c.staleFollowup?'这场回访已失效。':''));
+    const theme=entry?.kind==='closeness'&&Object.hasOwn(themes,entry.option)?themes[entry.option]:null;
+    const value=entry?.kind==='values'&&Object.hasOwn(values,entry.option)?values[entry.option]:null;
+    const agreement=c.pair.m318Agreement;
+    const agreed=agreement?.key===c.pairKey&&Object.hasOwn(values,agreement.kind)?values[agreement.kind]:null;
+    const choice=(id,options,label)=>`<label class="n2-label">${label}<select id="m318Option-${id}" ${reasons[id]||entry?.day===c.day?'disabled':''}>
+      ${id==='closeness'?'<option value="">日常相伴 · 不加数值</option>':''}
+      ${Object.entries(options).map(([key,o])=>`<option value="${key}">${o.label}</option>`).join('')}</select></label>`;
     const offer=([id,x])=>`<article class="county-plan"><h3>${x.label}</h3><p>${x.desc}</p>${reasons[id]?'<p>'+reasons[id]+'</p>':''}
+      ${id==='closeness'?choice(id,themes,'安排今晚')+'<p id="m318ThemeQuote" class="item-desc" aria-live="polite">只记录亲密经历，不增加关系值。</p>':
+        id==='values'?choice(id,values,'关系议题')+'<p id="m318ValueQuote" class="item-desc" aria-live="polite">'+values.honesty.line+'</p>':''}
       <button type="button" class="btn-subtle" data-m34-act="send" data-m34-kind="${id}" ${reasons[id]||entry?.day===c.day?'disabled':''}>寄出邀约</button></article>`;
     ui.openModal(`<section id="m34PartnerInvite" class="n2-street-panel">
       <header class="n2-street-top"><h2 class="section-heading">伴侣私密邀约</h2><div class="county-choices">${onBack?'<button type="button" class="btn-subtle" id="m317InviteBack">返回来信</button>':''}<button type="button" class="btn-subtle" id="m34InviteClose">关闭</button></div></header>
       <p class="item-desc">${esc(own.name)} ↔ ${esc(other.name)} · 仅当前伴侣双方可见</p>
       <p id="m34InviteFeedback" role="status" tabindex="-1">${esc(feedback)}</p>
       ${waiting?`<article class="county-plan"><h3>${choices[entry.kind].label} · ${sent?'已寄出':'待本人答复'}</h3><p>${entry.counter?'这是替代提议，原亲密邀约已结束。':''}${c.notYet?'明天再答复。':'第 '+c.deadline+' 天结束前答复。'}拒绝或撤回不扣关系数值。</p>
-        <p>${choices[entry.kind].desc}</p>${blocked?'<p>'+blocked+'</p>':''}
+        <p>${choices[entry.kind].desc}</p>${theme?`<p><strong>${theme.label}</strong>：${quote(c,entry.option).text}</p>`:value?`<p><strong>${value.label}</strong>：${value.line}</p>`:''}${blocked?'<p>'+blocked+'</p>':''}
         <div class="county-choices">${sent?'<button type="button" class="btn-subtle" data-m34-act="withdraw">撤回邀约</button>':
           `<button type="button" class="btn-primary" data-m34-act="accept" ${blocked||c.notYet?'disabled':''}>本人同意并完成</button><button type="button" class="btn-subtle" data-m34-act="decline">本人谢绝</button>
           ${c.canDefer?'<button type="button" class="btn-subtle" data-m34-act="defer">明天再答复</button>':''}
@@ -154,19 +216,28 @@
         ${Object.entries(choices).filter(([id])=>followupKind(id)).map(offer).join('')}</section>`:''}
         ${Object.entries(choices).filter(([id])=>!followupKind(id)).map(offer).join('')}
         ${entry?.day===c.day?'<p class="item-desc">同一对伴侣每天最多寄出一封，明天可以再约。</p>':''}`}
+      <details class="county-plan"><summary>相处约定与最近节奏</summary>
+        <p>${agreed?'当前约定：'+agreed.line:'尚无共同约定。可通过「我们怎么相处」提出。'}</p>
+        <p>近 7 个游戏日内，${c.recentDays.length} 天完成了本页亲密邀约。只记录本版本起的新邀约，不补算旧档或其他台账，也不把频率当作诊断。</p>
+        <p>每对伴侣在滚动 7 天内最多享受两项主题加成，同一主题每 7 天只加一次。无加成仍可自愿安排。</p>
+      </details>
       <article class="county-plan"><h3>本人意愿</h3><p>只影响这对伴侣的「自愿亲密」邀约；不影响普通谈心。恢复接收也不代表同意下一次。</p>
         <button class="btn-subtle" type="button" data-m34-act="${c.paused?'resume':'pause'}">${c.paused?'恢复接收':'暂停亲密邀约'}</button></article>
-      ${history.length?`<details class="county-plan"><summary>双方的最近邀约 · ${history.length} 条</summary><ul>${history.map(r=>`<li>第 ${r.day} 天 · ${choices[r.kind].label} · ${outcomes[r.status]}</li>`).join('')}</ul></details>`:''}
+      ${history.length?`<details class="county-plan"><summary>双方的最近邀约 · ${history.length} 条</summary><ul>${history.map(r=>`<li>第 ${r.day} 天 · ${choices[r.kind].label}${r.kind==='closeness'&&Object.hasOwn(themes,r.option)?'／'+themes[r.option].label:r.kind==='values'&&Object.hasOwn(values,r.option)?'／'+values[r.option].label:''} · ${outcomes[r.status]}</li>`).join('')}</ul></details>`:''}
     </section>`,'n2-street-modal');
     const el=document.getElementById('m34PartnerInvite');
     el.querySelector('#m317InviteBack')?.addEventListener('click',onBack);
     el.querySelector('#m34InviteClose').onclick=()=>ui.closeModal();
+    const chosenTheme=el.querySelector('#m318Option-closeness'),chosenValue=el.querySelector('#m318Option-values');
+    chosenTheme?.addEventListener('change',()=>{el.querySelector('#m318ThemeQuote').textContent=quote(c,chosenTheme.value).text;});
+    chosenValue?.addEventListener('change',()=>{el.querySelector('#m318ValueQuote').textContent=values[chosenValue.value].line;});
     el.querySelectorAll('[data-m34-act]').forEach(b=>b.onclick=()=>{
       if(!el.isConnected||N().actor()?.id!==own.id)return;
-      const res=act(b.dataset.m34Act,b.dataset.m34Kind);
+      const kind=b.dataset.m34Kind;
+      const res=act(b.dataset.m34Act,kind,el.querySelector('#m318Option-'+kind)?.value||'');
       if(res.ok){ui.renderAll();open(ui,res.msg,onBack);document.querySelector('#m34InviteFeedback')?.focus({preventScroll:true});}
       else el.querySelector('#m34InviteFeedback').textContent=res.msg;
     });
   }
-  window.M3PartnerInvites={open,view,act,unread};
+  window.M3PartnerInvites={open,view,act,unread,spaceUntil};
 })();
