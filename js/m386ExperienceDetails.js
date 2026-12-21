@@ -40,6 +40,7 @@
   }
   const canApply=(a,b,k)=>k!=='vaginal'||a?.gender==='F'||b?.gender==='F';
   const html=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const shortCategoryLabel=label=>label.replace(/（[^（）]*）$/, '');
   function activityMarkup(e,people,{soberByFlow=false}={}){
     if(!window.M3Experience?.enabled(e))return '';
     const list=commonTypes(e,people),allowed=new Set(list);
@@ -47,7 +48,7 @@
       const unlocked=allowed.has(k),supported=supportedKeys.includes(k);
       const cause=!supported?'暂不可用':'尚未选齐参加者';
       return '<label class="m3104-category-card"><input type="checkbox" data-m398-type value="'+k+'" '+(unlocked?'':'disabled')+
-        '><span>'+html(range[k].replace(/（[^（）]*）$/, ''))+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
+        '><span>'+html(shortCategoryLabel(range[k]))+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
     return '<details data-m398-activity class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">长期范围只用于默认选项。本次勾选不改长期设置，须参加者确认；不适用的搭配不计对应分类。</p>'+
@@ -336,7 +337,7 @@
   function settingsMarkup(e,id){
     const current=selected(e,id);
     const opts=list=>'<div class="m386-choice-grid">'+list.map(k=>'<label>'+
-      '<input type="checkbox" data-m386-accept="'+k+'" '+(current.includes(k)?'checked':'')+'> '+range[k]+'</label>').join('')+'</div>';
+      '<input type="checkbox" data-m386-accept="'+k+'" '+(current.includes(k)?'checked':'')+'> '+html(shortCategoryLabel(range[k]))+'</label>').join('')+'</div>';
     return '<details class="m386-subfold m386-settings"><summary>性交接受范围 <span>可多选</span></summary>'+
       '<fieldset class="m386-fold-content" id="m386ExperienceOptions" aria-label="性交接受范围">'+
       '<p class="m386-caption">这里设置长期默认范围。本次未单独勾选时，按共同默认项记录；本次另选须重新确认，不会改这里。</p>'+
@@ -368,6 +369,7 @@
   }
   function statsMarkup(e,id,total){
     const q=report(e,id,total);
+    const shortSpecialLabels=Object.fromEntries(Object.entries(future).map(([key,label])=>[key,shortCategoryLabel(label)]));
     const cells=(labels,values)=>'<dl class="m386-metrics">'+Object.keys(labels).map(k=>
       '<div class="m386-metric"><dt>'+labels[k]+'</dt><dd>'+format(values[k])+'<small> 次</small></dd>'+
       '</div>').join('')+'</dl>';
@@ -377,7 +379,7 @@
       ' 次</strong><small>'+format(q.groupPeers)+' 对象人次</small></div>';
     return '<div id="m386ExperienceBreakdown">'+
       fold('类型明细',cells(types,q.categories)+
-        fold('特殊分类',cells(future,q.categories))+
+        fold('特殊分类',cells(shortSpecialLabels,q.categories))+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
         '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
       fold('参与对象',activityTotals+cells({local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',same:'同性'},q.backgrounds)+
