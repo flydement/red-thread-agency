@@ -47,34 +47,70 @@
     const saved=e.state.n2?.profiles?.['p:'+id]?.[prefKey];
     return typeEntries.filter(([key])=>atVenue(key,venue)&&(!Array.isArray(saved)||saved.includes(key)));
   }
+  const scopes={all:'全部',nightclub:'夜店剧场',backroom:'后门剧场'};
   function settingsMarkup(e,id){
     const a=N().actor();
     if(a?.id!==id||!performer(a))return '';
     const enabled=new Set(programsFor(e,id).map(([key])=>key));
+    const pick=key=>'<button type="button" class="btn-subtle" data-m3160-theatre-filter="'+key+'" aria-controls="m3160TheatreList" aria-pressed="'+(key==='all')+'">'+scopes[key]+'</button>';
     return '<div class="m3119-theatre-settings"><details class="m386-subfold"><summary>性表演类型 <span>'+enabled.size+' / '+typeEntries.length+'</span></summary>'+
-      '<div class="m386-fold-content" id="m395TheatrePreferences"><div class="m386-choice-grid">'+
+      '<div class="m386-fold-content" id="m395TheatrePreferences">'+
+      '<div class="m3160-theatre-filters" role="group" aria-label="按场地筛选">'+Object.keys(scopes).map(pick).join('')+'</div>'+
+      '<div class="m3160-theatre-tools"><button type="button" class="btn-subtle" data-m3160-theatre-bulk="select">全选</button>'+
+      '<button type="button" class="btn-subtle" data-m3160-theatre-bulk="clear">清空</button>'+
+      '<span data-m3160-theatre-count aria-live="polite">已选 '+enabled.size+' / '+typeEntries.length+'</span></div>'+
+      '<p class="m386-caption">全选和清空仅作用于当前筛选；更改自动保存。</p>'+
+      '<div class="m386-choice-grid" id="m3160TheatreList">'+
       typeEntries.map(([key,label])=>'<label class="county-opt"><input type="checkbox" data-m395-program="'+key+'" '+(enabled.has(key)?'checked':'')+'>'+label+'</label>').join('')+
       '</div><p role="status" class="m386-caption" id="m395TheatrePrefStatus"></p></div></details>'+rulesMarkup()+'</div>';
   }
   function bindSettings(doc,id){
     const root=doc.getElementById('m395TheatrePreferences');
-    if(!root)return;
-    const all=()=>[...root.querySelectorAll('[data-m395-program]')];
-    root.addEventListener('change',event=>{
-      if(!event.target.matches('[data-m395-program]')||!root.isConnected||N().actor()?.id!==id)return;
-      const p=N().profile(id),old=p[prefKey];
-      p[prefKey]=all().filter(input=>input.checked).map(input=>input.dataset.m395Program);
-      let saved=false;try{saved=N().save()!==false;}catch{}
-      if(!saved){
+    if(!root||root.dataset.m3160Bound)return;
+    root.dataset.m3160Bound='yes';
+    const all=[...root.querySelectorAll('[data-m395-program]')];
+    const filters=[...root.querySelectorAll('[data-m3160-theatre-filter]')];
+    const select=root.querySelector('[data-m3160-theatre-bulk="select"]'),clear=root.querySelector('[data-m3160-theatre-bulk="clear"]');
+    const status=root.querySelector('#m395TheatrePrefStatus'),count=root.querySelector('[data-m3160-theatre-count]');
+    const globalCount=root.previousElementSibling.querySelector('span');
+    const active=()=>root.isConnected&&N().actor()?.id===id&&performer(N().actor());
+    let scope='all';
+    const shown=()=>all.filter(input=>atVenue(input.dataset.m395Program,scope));
+    function sync(){
+      const visible=new Set(shown()),marked=[...visible].filter(input=>input.checked).length;
+      for(const input of all)input.closest('label').hidden=!visible.has(input);
+      for(const filter of filters)filter.setAttribute('aria-pressed',String(filter.dataset.m3160TheatreFilter===scope));
+      select.disabled=visible.size===0||marked===visible.size;
+      clear.disabled=marked===0;
+      count.textContent='已选 '+marked+' / '+visible.size;
+      globalCount.textContent=all.filter(input=>input.checked).length+' / '+all.length;
+    }
+    function save(){
+      const p=N().profile(id),old=p[prefKey],next=all.filter(input=>input.checked).map(input=>input.dataset.m395Program);
+      p[prefKey]=next;
+      let written=false;try{written=N().save()!==false;}catch{}
+      if(!written){
         if(old===undefined)delete p[prefKey];else p[prefKey]=old;
         const previous=new Set(programsFor(E(),id).map(([key])=>key));
-        for(const input of all())input.checked=previous.has(input.dataset.m395Program);
+        for(const input of all)input.checked=previous.has(input.dataset.m395Program);
       }
-      const count=all().filter(input=>input.checked).length;
-      root.previousElementSibling.querySelector('span').textContent=count+' / '+typeEntries.length;
-      root.querySelector('#m395TheatrePrefStatus').textContent=!saved?'未保存，已恢复原设置。':
-        count?'已保存。':'已保存。未勾选节目时不能登台。';
+      sync();
+      status.textContent=!written?'未保存，已恢复原设置。':
+        next.length?'已保存。':'已保存。未勾选节目时不能登台。';
+    }
+    for(const filter of filters)filter.addEventListener('click',()=>{
+      if(!active())return;
+      scope=filter.dataset.m3160TheatreFilter;status.textContent='';sync();
     });
+    for(const button of [select,clear])button.addEventListener('click',()=>{
+      if(!active()||button.disabled)return;
+      for(const input of shown())input.checked=button===select;
+      save();
+    });
+    root.addEventListener('change',event=>{
+      if(active()&&all.includes(event.target)&&!event.target.closest('label').hidden)save();
+    });
+    sync();
   }
   const jobs=new Set(['失足妇女','脱衣舞女']);
   const adult=p=>Number.isFinite(p?.age)&&p.age>=18&&N().playable(p)&&!N().isNearDeath(p.id);

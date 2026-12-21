@@ -169,3 +169,11 @@
 #m36Experience .m3119-profile-card h3 { font:inherit; font-weight:750; }
 #m36Experience .m3119-profile-card label { min-height:44px; }
 #m36Experience .m3119-level-list { margin:.2rem 0 0; padding-inline-start:1.45rem; line-height:1.65; }
+
+/* Venue-scoped theatre preferences. */
+#m395TheatrePreferences .m3160-theatre-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;margin-bottom:.5rem}
+#m395TheatrePreferences .m3160-theatre-tools {display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin-bottom:.3rem}
+#m395TheatrePreferences :is(.m3160-theatre-filters,.m3160-theatre-tools) button {min-width:0;min-height:44px;padding:.3rem .4rem;margin:0;white-space:normal;font-size:.9rem}
+#m395TheatrePreferences .m3160-theatre-filters button[aria-pressed="true"] {background:#245e55;border-color:#245e55;color:#fff}
+#m395TheatrePreferences [data-m3160-theatre-count] {margin-inline-start:auto;font-size:.88rem}
+#m3160TheatreList label[hidden] {display:none}
