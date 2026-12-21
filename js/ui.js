@@ -4330,6 +4330,7 @@
                 </div>`).join('')}</dl>
               </section>`).join('')}</div>`:'<p class="item-desc">暂无可统计的个人记录。</p>'}
           </section>
+          ${window.M393PerformanceStats?.personalMarkup(window.GameEngine,ch.id)||''}
           ${ch.source ? `<p class="item-desc" style="margin-bottom:12px;">来源备注：${this.escapeAttr(ch.source)}</p>` : ''}
         </details>`;
     },

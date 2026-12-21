@@ -41,14 +41,14 @@ try{
   });
   assert.deepEqual(result,[false,false,false,true,false,false,true,true,1]);
   await open();
-  assert.deepEqual(await totals(),['3 场','18 人次','5 次']);
+  assert.deepEqual(await totals(),['3 场','23 人次','5 次']);
   const rows=panel().locator('.m393-performance-type');
   assert.equal(await rows.count(),2);
-  assert.match(await rows.first().innerText(),/登台示例.*2 场.*14 人次.*5 次/s);
+  assert.match(await rows.first().innerText(),/登台示例.*2 场.*19 人次.*5 次/s);
   assert.match(await rows.last().innerText(),/合排示例.*1 场.*4 人次.*0 次/s);
   await p.reload({waitUntil:'domcontentloaded'});
   await p.evaluate(()=>N2.openOwnProfile(GameUI));
-  await open();assert.deepEqual(await totals(),['3 场','18 人次','5 次']);
+  await open();assert.deepEqual(await totals(),['3 场','23 人次','5 次']);
   await p.evaluate(()=>{N2.select(GameUI,'perf-b');N2.openOwnProfile(GameUI);});
   await open();assert.deepEqual(await totals(),['0 场','0 人次','0 次']);
   assert.deepEqual(errors,[]);

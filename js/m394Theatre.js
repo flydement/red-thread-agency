@@ -130,6 +130,10 @@
       next=S().nextState(next,{id:star.id,receipt:'theatre-'+serial+'-'+row.type,type:row.type,label:types[row.type],
         audience:watch.length,interactions:interact.length,completed:true});
       if(!next)return fail('本场已登记，不会重复结算。');
+      for(const id of [...watch,...interact]){
+        next=S().nextVisitorState(next,{id,type:row.type,label:types[row.type],interacted:interact.includes(id)});
+        if(!next)return fail('本场观众记录无法登记，未扣费。');
+      }
     }
     const personal={source:'personal'},pp=N().profile(c.a.id),sp=N().profile(star.id);
     const pb=pp.personalBalance,sb=sp.personalBalance;
@@ -175,7 +179,7 @@
       (receipt.mode==='perform'?'<p>性能力指数 +'+receipt.shows+' 点。</p>'+
         '<ul class="m391-club-types">'+Object.entries(receipt.bonuses||{}).map(([key,sum])=>
         '<li><span>'+bonusLabels[key]+'加成</span><strong>+'+yen(sum)+'</strong></li>').join('')+'</ul>':'')+
-      '<p>完成 '+receipt.shows+' 场 · 仅观看 '+receipt.audience+' 人次 · 互动 '+receipt.interactions+' 次。</p>'+
+      '<p>完成 '+receipt.shows+' 场 · 观看 '+(receipt.audience+receipt.interactions)+' 人次 · 互动 '+receipt.interactions+' 次。</p>'+
       '<ul class="m391-club-types">'+receipt.lines.map(x=>'<li><span>'+esc(x.label)+(receipt.mode==='perform'?' · 累计 '+BigInt(x.count).toLocaleString()+' 场':'')+'</span>'+
         (receipt.mode==='perform'?'<strong>'+yen(x.total)+'</strong>':'')+'</li>').join('')+'</ul>'+nav;
     else if(mode==='perform'){

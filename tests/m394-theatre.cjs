@@ -103,7 +103,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await check('program','cactus').check();
   await check('confirm','演员甲').check();await check('confirm','观众乙').check();await check('confirm','观众丙').check();
   await p.locator('#m394Finish').click();
-  assert.match(await p.locator('#m394Theatre').innerText(),/到账 ¥2,227.*指数 \+1 点.*身体值加成.*165.*风骚值加成.*165.*性感值加成.*247.*1 场.*观看 1 人次.*互动 1 次/s);
+  assert.match(await p.locator('#m394Theatre').innerText(),/到账 ¥2,227.*指数 \+1 点.*身体值加成.*165.*风骚值加成.*165.*性感值加成.*247.*1 场.*观看 2 人次.*互动 1 次/s);
   assert(await p.locator('#m394Theatre').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   await p.evaluate(()=>{
     N2.select(GameUI,'观众乙');GameEngine.state.currentScene='nightclub';GameEngine.state.period=2;
@@ -143,6 +143,23 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.deepEqual(await p.evaluate(()=>[N2.balance('观众乙','personal'),N2.balance('演员丁','personal'),
     Number(M393PerformanceStats.summary(GameEngine,'演员丁').totals.shows),
     N2.profile('演员甲').theatrePrograms395]),[8800,11500,2,['cactus']]);
+  const guestStats=await p.evaluate(()=>{
+    const reader=id=>{const s=M393PerformanceStats.personalSummary(GameEngine,id);
+      const values=x=>[Number(x.shows),Number(x.watch),Number(x.joined)];
+      return [values(s.totals),Object.fromEntries(s.types.map(x=>[x.id,values(x)]))];};
+    return [reader('演员甲'),reader('观众乙'),reader('观众丙'),reader('演员丁')];
+  });
+  assert.deepEqual(guestStats,[
+    [[117,0,0],{cactus:[110,0,0],dance:[7,0,0]}],[[0,3,1],{cactus:[0,1,0],strip_dance:[0,2,1]}],
+    [[0,1,1],{cactus:[0,1,1]}],[[2,0,0],{strip_dance:[2,0,0]}]
+  ]);
+  await p.evaluate(()=>N2.openOwnProfile(GameUI));
+  await p.locator('#profilePersonalDetails > summary').click();
+  await p.locator('#m399PersonalPerformance > summary').click();
+  const section=p.locator('#m399PersonalPerformance');
+  assert.match(await section.innerText(),/按节目分类.*脱衣性舞/s);
+  assert.deepEqual(await section.locator('.m386-metrics').first().locator('dd').allInnerTexts(),['0 场','3 次','1 次']);
+  assert(await section.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   assert.deepEqual(errors,[]);await p.close();console.log('PASS',width,height,'entry, opt-in, per-type thresholds, wallets and reload');
  }
  }finally{await browser.close();}

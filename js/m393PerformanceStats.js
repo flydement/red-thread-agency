@@ -5,7 +5,7 @@
   const amount=v=>typeof v==='string'&&/^[0-9]+$/.test(v)?BigInt(v):
     Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
   const fmt=n=>n.toLocaleString('zh-CN');
-  const dimensions={shows:['性表演次数','场'],audience:['仅观看人次','人次'],interactions:['实际互动次数','次']};
+  const dimensions={shows:['性表演次数','场'],audience:['观看次数','人次'],interactions:['互动次数','次']};
   const keys=Object.keys(dimensions);
   const validKey=k=>typeof k==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(k);
   const validLabel=s=>typeof s==='string'&&s.trim().length>0&&s.trim().length<=40;
@@ -33,9 +33,28 @@
     const next={label:label.trim(),shows:(amount(prev.shows)+1n).toString(),
       audience:(amount(prev.audience)+BigInt(audience)).toString(),
       interactions:(amount(prev.interactions)+BigInt(interactions)).toString()};
-    return {...old,[profileId(id)]:{
+    return {...old,[profileId(id)]:{...actor,
       types:{...actor.types,[type]:next},receipts:{...actor.receipts,[code]:true}
     }};
+  }
+  function nextVisitorState(old,{id,type,label,interacted=false}={}){
+    if(typeof id!=='string'||!id||!validKey(type)||!validLabel(label))return null;
+    const key=profileId(id),actor=old?.[key]||{},prior=Object.hasOwn(actor.visits||{},type)?actor.visits[type]:{};
+    const row={label:label.trim(),watch:(amount(prior.watch)+1n).toString(),
+      joined:(amount(prior.joined)+(interacted?1n:0n)).toString()};
+    return {...old,[key]:{...actor,visits:{...actor.visits,[type]:row}}};
+  }
+  function personalSummary(e,id){
+    const data=summary(e,id),byType=new Map(data.types.map(row=>[row.id,{id:row.id,label:row.label,shows:row.shows,watch:0n,joined:0n}]));
+    const totals={shows:data.totals.shows,watch:0n,joined:0n};
+    for(const [key,value] of Object.entries(own(e,id)?.visits||{})){
+      if(!validKey(key)||!validLabel(value?.label))continue;
+      const watch=amount(value.watch),joined=amount(value.joined);
+      if(!(watch||joined))continue;
+      const row=byType.get(key)||{id:key,label:value.label,shows:0n};
+      byType.set(key,{...row,watch,joined});totals.watch+=watch;totals.joined+=joined;
+    }
+    return {totals,types:[...byType.values()]};
   }
   function recordCompleted(entry={}){
     const e=window.GameEngine,n=window.N2;
@@ -51,21 +70,33 @@
     return true;
   }
   function escape(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-  function metrics(values){
-    return '<dl class="m386-metrics m386-three">'+keys.map(k=>
-      '<div class="m386-metric" data-performance="'+k+'"><dt>'+dimensions[k][0]+'</dt><dd>'+
-      fmt(values[k])+'<small> '+dimensions[k][1]+'</small></dd></div>').join('')+'</dl>';
+  function metrics(values,labels=dimensions){
+    return '<dl class="m386-metrics m386-three">'+Object.keys(labels).map(k=>
+      '<div class="m386-metric" data-performance="'+k+'"><dt>'+labels[k][0]+'</dt><dd>'+
+      fmt(values[k])+'<small> '+labels[k][1]+'</small></dd></div>').join('')+'</dl>';
   }
+  const attendance=values=>({...values,audience:values.audience+values.interactions});
   function markup(e,id){
     if(!allowed(id))return '';
     const data=summary(e,id);
     return '<details id="m393PerformanceStats" class="m386-subfold">'+
       '<summary>性表演统计 <span>'+fmt(data.totals.shows)+' 场</span></summary>'+
-      '<div class="m386-fold-content"><h4 class="m386-subhead">总次数统计</h4>'+metrics(data.totals)+
-      '<p class="m386-caption">每完成一场计一次。仅观看不算互动；互动只记实际完成次数，不并入性经历总数。</p>'+
+      '<div class="m386-fold-content"><h4 class="m386-subhead">总次数统计</h4>'+metrics(attendance(data.totals))+
+      '<p class="m386-caption">每完成一场计一次。互动者也计入观看；只记已完成场次，不并入性经历总数。</p>'+
       '<h4 class="m393-performance-heading">按表演类型</h4>'+
-      (data.types.length?data.types.map(row=>'<section class="m393-performance-type"><h5>'+escape(row.label)+'</h5>'+metrics(row)+'</section>').join(''):
+      (data.types.length?data.types.map(row=>'<section class="m393-performance-type"><h5>'+escape(row.label)+'</h5>'+metrics(attendance(row))+'</section>').join(''):
         '<p class="m386-caption">还没有完成的表演记录。普通活动和旧档不会补算。</p>')+'</div></details>';
   }
-  window.M393PerformanceStats=Object.freeze({summary,recordCompleted,markup,nextState});
+  const personalLabels={shows:['登台场次','场'],watch:['观看次数','次'],joined:['互动次数','次']};
+  function personalMarkup(e,id){
+    if(!allowed(id))return '';
+    const data=personalSummary(e,id);
+    return '<details id="m399PersonalPerformance" class="m386-subfold"><summary>性表演统计</summary>'+
+      '<div class="m386-fold-content"><h4 class="m386-subhead">总计</h4>'+metrics(data.totals,personalLabels)+
+      '<h4 class="m393-performance-heading">按节目分类</h4>'+
+      (data.types.length?data.types.map(row=>'<section class="m393-performance-type"><h5>'+escape(row.label)+'</h5>'+metrics(row,personalLabels)+'</section>').join(''):
+      '<p class="m386-caption">当前没有记录。</p>')+
+      '<p class="m386-caption">这里记录的是本人登台、观看或互动。发生互动也计入同场观看次数。旧档未记录个人观演明细的场次不补算。</p></div></details>';
+  }
+  window.M393PerformanceStats=Object.freeze({summary,recordCompleted,markup,nextState,nextVisitorState,personalSummary,personalMarkup});
 })();
