@@ -328,7 +328,7 @@
         '<p class="item-desc">'+safe(ui,row.desc)+'</p></div>'+
         '<button type="button" data-n2-street="buy-'+row.id+'" class="btn-subtle" '+(unavailable?'disabled':'')+'>'+
         (unavailable?'余额不足 · ':'购买 · ')+cash(cost)+'</button>'+
-        button('preview-'+row.id,row.type==='equipment'?'预览试穿':'查看使用预估')+
+        button('preview-'+row.id,row.type==='equipment'?(row.wearArt?'预览试穿':'查看装备预览'):'查看使用预估')+
         (bought?.id===row.id?button('clothing-new','前往'+window.M3Body.parts.find(p=>p.id===bought.part).label+(bought.type==='equipment'?'装备':'使用'),true):'')+'</article>';
     }).join('');
     const groupLinks='<div class="m376-tabs" role="group" aria-label="按商品用途筛选">'+[['all','全部商品'],...groups].map(([key,title])=>
@@ -378,7 +378,8 @@
             '<p class="item-desc">身体值 '+preview.before+' / '+preview.beforeCapacity+' → '+preview.after+' / '+preview.afterCapacity+'</p>'+
             (preview.current?'<p class="item-desc">当前：'+safe(ui,preview.current)+'</p>':'')+
             (preview.statChanges?.length?'<p class="item-desc">'+preview.statChanges.join(' · ')+'</p>':'')+
-            (preview.art||'')+actions(button('close-item-preview','返回商品'));
+            (preview.art||'<img class="m323-shop-thumb m3-catalog-preview-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name+'商品立绘')+'">'+
+              (row.type==='equipment'?'<p class="item-desc">装备后仅显示商品缩略图。</p>':''))+actions(button('close-item-preview','返回商品'));
           root.append(dialog);
           const close=()=>{dialog.close();dialog.remove();restorePurchase(root,btnSelector('preview-'+row.id),position);};
           listen(dialog,'close-item-preview',close);

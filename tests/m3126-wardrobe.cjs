@@ -39,11 +39,18 @@ function catalogAndRules(){
     assert.equal(row.image,'assets/m3-catalog/studio126/'+row.id.slice(6)+'.webp');
     assert(existsSync(resolve(base,row.image)),row.id);
   }
-  for(const r of products.filter(r=>r.adultOnly&&!r.id.startsWith('m3126_'))){
-    assert.ok(r.artKey,r.id);assert.ok(r.image.startsWith('data:image/svg+xml'),r.id);
-    assert.match(decodeURIComponent(r.image),new RegExp('data-product="'+r.artKey+'"'));
-    assert.doesNotMatch(decodeURIComponent(r.image),/<image|https?:\/\/(?!www\.w3\.org)/);
+  assert.equal(new Set(products.map(r=>r.image)).size,products.length,'Every SKU gets unique product art');
+  for(const r of products){
+    assert.match(r.image,/^assets\/m3-catalog\/.*\.webp$/,r.id);
+    const image=readFileSync(resolve(base,r.image));
+    assert.equal(image.subarray(0,4).toString(),'RIFF',r.id);
+    assert.equal(image.subarray(8,12).toString(),'WEBP',r.id);
+    if(r.wearArt) assert.match(r.wearArt,/^data:image\/svg\+xml/,r.id);
+    if(r.type==='consumable'||r.adultOnly&&r.part==='pelvis')assert.equal(r.wearArt,'',r.id);
   }
+  assert.equal(shop.productArt('m321_adult_3').image,'assets/m3-catalog/travel-massager.webp');
+  assert.equal(shop.productArt('m330_pelvis_soft').image,'assets/m3-catalog/studio-audit/soft-device.webp');
+  assert.equal(shop.productArt('m330_pelvis_wipes').image,'assets/m3-catalog/studio-audit/sealed-wipes.webp');
   for(const slot of Object.values(profile.bodyCare.equipped))slot.points=1000;
   assert.equal(b.capacity(actor.id),2000);assert.equal(b.score(actor.id),1983);
   profile.bodyCare.equipped={pelvis:{id:'rta_lace_underwear',name:'旧内搭',points:8}};
@@ -65,6 +72,25 @@ async function actualShop(){
         N2.select(GameUI,p.id);N2.profile(p.id).personalBalance=50000;N2Street.openShop(GameUI,'clothing');
       });
       const search=async s=>{await page.locator('#m327ShopQuery').fill(s);await page.locator('#m327ShopSearch button[type=submit]').click();};
+      if(width===320){
+        const assets=await page.evaluate(async()=>{
+          const result=await Promise.all(M3Clothing.catalog.map(async item=>{
+            const img=new Image();img.src=item.image;
+            try{await img.decode();return img.naturalWidth===img.naturalHeight?null:item.id+' non-square';}
+            catch{return item.id+' failed to decode';}
+          }));
+          return result.filter(Boolean);
+        });
+        assert.deepEqual(assets,[]);
+      }
+      await search('轻柔款');
+      const propCard=page.locator('.m314-product').filter({hasText:'轻柔款情趣设备'});
+      const propSrc=await propCard.locator('img').getAttribute('src');
+      await propCard.getByRole('button',{name:'查看装备预览',exact:true}).click();
+      const propDialog=page.locator('dialog[open]');
+      assert.equal(await propDialog.locator('.m3-catalog-preview-thumb').getAttribute('src'),propSrc);
+      assert.equal(await propDialog.locator('[data-m314-wear]').count(),0);
+      await propDialog.getByRole('button',{name:'返回商品',exact:true}).click();
       await search('短裤');
       const card=page.locator('.m314-product').filter({hasText:'临江工坊 · 靛蓝短裤'});
       assert.equal(await card.count(),1);

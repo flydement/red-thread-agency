@@ -279,8 +279,17 @@
     'm330_pelvis_cream':'green-cream','m330_pelvis_soothe':'soothing-gel',
     'm330_pelvis_travel':'travel-pouch','m330_pelvis_pleasure':'purple-dropper'
   });
-  const directArt=new Set(['m330-loop','m330-mini','m330-soft','travel-massager','quiet-massager','support-cushion']);
-  const studio=(id,artKey)=>directArt.has(artKey)?'':photography[id]?'assets/m3-catalog/studio65/'+photography[id]+'.webp':
+  const correctedStudio=Object.freeze({
+    'rta_ink_jacket':'ink-jacket',
+    'm330_pelvis_loop':'flex-loop',
+    'm330_pelvis_mini':'mini-device',
+    'm330_pelvis_soft':'soft-device',
+    'm330_pelvis_wipes':'sealed-wipes'
+  });
+  // Any new product needs a dedicated photograph; the illustration remains a
+  // fallback only, never an override of a valid product photo.
+  const studio=(id,artKey)=>correctedStudio[id]?'assets/m3-catalog/studio-audit/'+correctedStudio[id]+'.webp':
+    photography[id]?'assets/m3-catalog/studio65/'+photography[id]+'.webp':
     artKey?'assets/m3-catalog/'+artKey+'.webp':'';
 
   // M3.126 garments use the same neutral studio treatment as the older catalogue.
@@ -315,7 +324,7 @@
   const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables,...hipItems,...privateGear,...privateCare,...newWardrobe].map((
     [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',artKey='']
   )=>Object.freeze({
-    id,name,part,price,points,desc,image:wardrobeStudio(id)||(kind!=='adult'&&studio(id,artKey))||(artKey?productIcon(artKey):svg(box,art)),artKey,
+    id,name,part,price,points,desc,image:wardrobeStudio(id)||studio(id,artKey)||(artKey?productIcon(artKey):svg(box,art)),artKey,
     wearArt:type==='equipment'&&art?worn(art,part):'',type,kind,adultOnly:kind==='adult',
     bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze(statEffects),buyLocation:'服装店',targetLabel:'我的外观'
   })));
