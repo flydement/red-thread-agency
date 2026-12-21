@@ -293,6 +293,16 @@
 .n2-people .n2-person-card .n2-contact-status { color:var(--accent-jade); margin-top:4px; }
 .n2-search { display:grid; grid-template-columns:1fr auto; gap:8px; margin-bottom:10px; }
 .n2-search :is(input,select) { min-width:0; min-height:42px; padding-inline:8px; border:1px solid #bda88d; border-radius:6px; font-size:15px; }
+.n2-search.n2-contact-search { grid-template-columns:minmax(0,1fr) minmax(0,7rem); }
+.n2-contact-search :is(input,select) { width:100%; min-height:44px; box-sizing:border-box; font-size:16px; }
+.n2-contact-search details,.n2-contact-search #n2ContactReset { grid-column:1/-1; }
+.n2-contact-search details { min-width:0; border:1px solid var(--border-ink); border-radius:8px; padding-inline:10px; background:#fffaf2; }
+.n2-contact-search summary { box-sizing:border-box; min-height:44px; padding-block:11px; cursor:pointer; font-weight:600; }
+.n2-contact-search summary small { margin-inline-start:.45em; color:var(--accent-jade); }
+.n2-contact-filter-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-bottom:10px; }
+.n2-contact-filter-grid label { display:grid; min-width:0; gap:4px; font-size:14px; }
+.n2-contact-search #n2ContactReset { min-height:44px; justify-self:start; }
+.n2-contact-search [hidden] { display:none !important; }
 .n2-profile-pillars { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
 .n2-profile-pillars .profile-attr-card { margin:0; padding:8px 10px; line-height:1.55; font-size:13px; }
 .n2-profile-pillars .profile-attr-card strong { display:block; margin-bottom:2px; color:#6b3b2c; }

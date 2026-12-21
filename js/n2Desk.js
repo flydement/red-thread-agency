@@ -101,14 +101,31 @@
         <button type="button" class="btn-jade" data-n2-street>逛商业街</button>
       </div>`;
   }
+  const contactAges=[['under18','18 岁以下',0,17],['18-25','18–25 岁',18,25],
+    ['26-35','26–35 岁',26,35],['36-45','36–45 岁',36,45],['46plus','46 岁及以上',46,Infinity]];
+  const contactDistrict=q=>String(q.district||'').trim()||'未登记';
   function contacts(ui,a,members){
-    draft(a).members=members;
+    const d=draft(a),esc=ui.escapeAttr;
+    d.members=members;
+    const districts=[...new Set(members.map(contactDistrict))].sort((x,y)=>x.localeCompare(y,'zh-CN'));
+    const options=(label,rows)=>`<option value="">${label}</option>${rows.map(([id,name])=>
+      `<option value="${esc(id)}">${esc(name)}</option>`).join('')}`;
     return `${nearby(ui)}<div class="n2-heading"><h2>我的联络簿</h2><small id="n2ContactCount" role="status"></small></div>
       <p class="item-desc n2-contact-hint">点击头像查看对方个人资料，点击右侧卡片开始聊天与互动。</p>
-      <div class="n2-search">
+      <div class="n2-search n2-contact-search">
         <input type="search" aria-label="搜索人物" id="n2FindPerson" placeholder="姓名或职业">
-        <select id="n2ContactScope" aria-label="联系人筛选"><option value="all">全部会员</option><option value="known">已认识</option>
-          <option value="close">我的关系</option><option value="new">未认识</option><option value="married">已婚</option></select>
+        <select id="n2ContactScope" aria-label="认识情况"><option value="all">全部会员</option><option value="known">已认识</option>
+          <option value="close">我的关系</option><option value="new">未认识</option></select>
+        <details id="n2ContactFilters"${d.contactOpen?' open':''}>
+          <summary>更多筛选 <small id="n2ContactFilterCount" hidden></small></summary>
+          <div class="n2-contact-filter-grid">
+            <label>性别<select data-contact-filter="gender">${options('不限性别',[['F','女'],['M','男']])}</select></label>
+            <label>年龄<select data-contact-filter="age">${options('不限年龄',contactAges)}</select></label>
+            <label>关系状态<select data-contact-filter="status">${options('不限状态',[['single','单身'],['dating','交往中'],['married','已婚']])}</select></label>
+            <label>登记街区<select data-contact-filter="district">${options('不限街区',districts.map(v=>['district:'+v,v]))}</select></label>
+          </div>
+        </details>
+        <button type="button" class="btn-subtle" id="n2ContactReset" hidden>清空搜索与筛选</button>
       </div>
       <div class="n2-people" id="n2ContactResults"></div>
       <p class="item-desc" id="n2ContactsEmpty" hidden>没有符合条件的联系人。</p>
@@ -248,7 +265,16 @@
     }
     const search=el.querySelector('#n2FindPerson'),select=el.querySelector('#n2ContactScope');
     if(!search||!select)return;
-    search.value=d.query;select.value=d.filter;
+    search.value=d.query;
+    select.value=d.filter==='married'?'all':d.filter;
+    const details=el.querySelector('#n2ContactFilters'),resetButton=el.querySelector('#n2ContactReset');
+    const filters=[...details.querySelectorAll('[data-contact-filter]')];
+    const saved=d.contactFilters||{};
+    for(const field of filters){
+      const value=saved[field.dataset.contactFilter];
+      if([...field.options].some(option=>option.value===value))field.value=value;
+    }
+    details.addEventListener('toggle',()=>{d.contactOpen=details.open;});
     const grid=el.querySelector('#n2ContactResults'),pager=el.querySelector('#n2ContactPager');
     if(!grid||!pager)return;
     const prev=pager.querySelector('[data-contact-page="-1"]'),nextPage=pager.querySelector('[data-contact-page="1"]');
@@ -256,12 +282,25 @@
     function update(reset=false){
       if(reset)d.page=0;
       d.query=search.value;d.filter=select.value;
-      const key=normal(d.query);
+      const f=d.contactFilters=Object.fromEntries(filters.map(field=>[field.dataset.contactFilter,field.value]));
+      const key=normal(d.query),age=contactAges.find(([id])=>id===f.age);
+      const filterCount=filters.filter(field=>field.value).length;
+      const badge=details.querySelector('#n2ContactFilterCount');
+      badge.hidden=!filterCount;badge.textContent='已选 '+filterCount+' 项';
+      resetButton.hidden=!d.query&&d.filter==='all'&&!filterCount;
       const matches=(d.members||[]).filter(q=>{
-        const met=N().known(q.id);
-        const match=d.filter==='all'||(d.filter==='known'&&met)||(d.filter==='new'&&!met)||
-          (d.filter==='close'&&relationship(a,q.id))||(d.filter==='married'&&N().status(q.id)==='已婚');
-        return match&&(!key||[q.name,T().job(q,a)].some(value=>normal(value).includes(key)));
+        if(d.filter==='known'&&!N().known(q.id))return false;
+        if(d.filter==='new'&&N().known(q.id))return false;
+        if(d.filter==='close'&&!relationship(a,q.id))return false;
+        if(f.gender&&q.gender!==f.gender)return false;
+        if(age&&(q.age==null||!(q.age>=age[2]&&q.age<=age[3])))return false;
+        if(f.district&&'district:'+contactDistrict(q)!==f.district)return false;
+        if(f.status){
+          const status=N().status(q.id);
+          const id=status==='已婚'?'married':status==='交往'?'dating':'single';
+          if(id!==f.status)return false;
+        }
+        return !key||[q.name,T().job(q,a)].some(value=>normal(value).includes(key));
       });
       const perPage=5,pages=Math.ceil(matches.length/perPage);
       d.page=Math.min(Math.max(0,Number(d.page)||0),Math.max(0,pages-1));
@@ -284,7 +323,15 @@
       if(!btn||btn.disabled||!active())return;
       d.page+=Number(btn.dataset.contactPage);update();
     };
-    search.addEventListener('input',()=>update(true));select.addEventListener('change',()=>update(true));update();
+    search.addEventListener('input',event=>{if(!event.isComposing)update(true);});
+    search.addEventListener('compositionend',()=>update(true));
+    for(const field of [select,...filters])field.addEventListener('change',()=>update(true));
+    resetButton.onclick=()=>{
+      search.value='';select.value='all';
+      for(const field of filters)field.value='';
+      update(true);search.focus({preventScroll:true});
+    };
+    update();
   }
   function wardrobe(ui,a){
     if(N().actor()?.id!==a.id)return;
