@@ -161,6 +161,12 @@
       return fail('其他互动者请从在场、自己认识的人里选。已确认的工友无需再次选择。');
     const all=[star.id,...cast];
     if((fixed?new Set([...confirmed,fixed.id]):new Set(confirmed)).size!==all.length||!all.every(id=>confirmed.includes(id)||id===fixed?.id))return fail('请让每一位到场角色分别确认。');
+    const pelvicTypes=new Set(['crew_power','crew_dust','crew_site','crew_trio','crew_close','crew_drill','crew_queue']);
+    for(const type of types)if(pelvicTypes.has(type)){
+      const acting=type==='crew_trio'&&exactTrio(types)?trioCast:joined;
+      const blocked=window.M3174ProfileHealth?.pelvicReason(c.e,[star,...acting.map(id=>byId.get(id))]);
+      if(blocked)return fail(blocked);
+    }
     const show=(c.book.shows||0)+1;
     if(!Number.isSafeInteger(show)||show<1)return fail('场次编号异常。');
     const oldStats=c.s.m393PerformanceStats,bookBefore=c.s[stateKey];

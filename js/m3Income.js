@@ -142,6 +142,7 @@
         if(!q||q.selected.length<2)return bad('至少选择两项双方都接受的项目。');
         if(N().getEnergy(a.id)<q.cost)return bad('精力不足，共需 '+q.cost+' 点；未登记、未扣除。');
         const people=[a,b];
+        const blocked=D().healthBlock?.(E(),people,{types:q.selected});if(blocked)return bad(blocked);
         if(!D().withTypes(E(),people,q.selected,()=>window.PrivateHistory.recordMany(E(),people,{activity:'canary'})))
           return bad('本班未能登记，未扣精力。');
         N().setEnergy(a.id,N().getEnergy(a.id)-q.cost);

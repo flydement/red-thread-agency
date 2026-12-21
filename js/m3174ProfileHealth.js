@@ -24,6 +24,11 @@
       value:bound(Object.hasOwn(slots||{},key)?slots[key]:undefined)
     }))};
   }
+  const pelvicScore=(e,id)=>bound(stored(e,id)?.parts?.pelvis);
+  function pelvicReason(e,people){
+    const affected=(people||[]).find(p=>p?.gender==='F'&&p.age>=18&&pelvicScore(e,p.id)<60);
+    return affected?'阴部健康度低于 60，本次不能完成涉及阴部的项目。':'';
+  }
   function statuses({energy,protectedNow,adultOn,pregnancy,pressureRelief}={}){
     const list=[];
     if(Number.isFinite(energy)&&energy<0)list.push({id:'critical',label:'濒死',warn:true});
@@ -49,5 +54,5 @@
       (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,applyStagePelvicInjury});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,applyStagePelvicInjury});
 })();

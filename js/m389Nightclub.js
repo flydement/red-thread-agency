@@ -108,6 +108,8 @@
       return fail('这次没有写入存档，次数和孕期都未变动。');
     };
     const unprotected=view.usingProtection===false,completed=[],qualifying=[];
+    const blocked=view.types?.length?D().healthBlock?.(c.e,participants,{types:view.types}):'';
+    if(blocked)return fail(blocked);
     const planned=D().planClub(c.e,c.a,guests,{
       fixedCount:Array.isArray(r.candidateIds)?null:legacyCount(r),focus:view.focus,types:view.types,seed:r.ticket,rng:drawRng
     });

@@ -943,6 +943,8 @@
         listen(root,'pawnBeauty',()=>{
           if(!sameActor(actor)){open(ui);return;}
           if(!adult(actor)){pawn(ui,{ok:false,msg:'仅限年满 18 岁的成年角色办理。'});return;}
+          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'pawn'});
+          if(healthBlock){pawn(ui,{ok:false,msg:healthBlock});return;}
           const ec=api().canSpendEnergy(actor.id,'美丽换钱');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           const sp=api().spendEnergy(actor.id,10,'美丽换钱',{bodyActivity:'intimacy'});
@@ -961,6 +963,8 @@
         listen(root,'pawnFeast',()=>{
           if(!sameActor(actor)){open(ui);return;}
           if(!adult(actor)){pawn(ui,{ok:false,msg:'仅限年满 18 岁的成年角色办理。'});return;}
+          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'feast'});
+          if(healthBlock){pawn(ui,{ok:false,msg:healthBlock});return;}
           const ec=api().canSpendEnergy(actor.id,'人体盛宴');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           const buff=Boolean(api().hasSuccubusTraining?.(actor.id));
@@ -1011,6 +1015,8 @@
         listen(root,'pawnFiftyShades',()=>{
           if(!sameActor(actor)){open(ui);return;}
           const eng=window.GameEngine;
+          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'fifty'});
+          if(healthBlock){pawn(ui,{ok:false,msg:healthBlock});return;}
           const ec=api().canSpendEnergy(actor.id,'五十度灰');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           const chk=checkFiftyShades(eng,actor);
@@ -1275,6 +1281,8 @@
           if(!root.isConnected||submit.disabled||!checked())return;
           const check=contestParty(actor,ids);
           if(!check.party)return back({ok:false,msg:check.msg});
+          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(e,check.party,{activity:'contest'});
+          if(healthBlock)return back({ok:false,msg:healthBlock});
           if(price!==adultFee(actor,contestPrice))return back({ok:false,msg:'费用已变化，请重新确认。'});
           submit.disabled=true;
           if(!model.pay(price,actor.id,{source})){sync();return;}
@@ -1369,6 +1377,11 @@
             const cost=model.energyCost(actor.id,quote.energyCost+tier.extraEnergy,costOpts()).cost;
             if(model.getEnergy(actor.id)<cost){ui.toast?.('精力不足，所选项目最多需 '+cost+' 点，未扣款。','warn');return;}
           }
+          const agreedRisk=showRisk&&checked('n2HotelActorRisk')&&checked('n2HotelGuestRisk');
+          const picks=window.M386ExperienceDetails?.activitySelection(root)||[];
+          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,participants,
+            {types:picks.length?picks:undefined,force:agreedRisk});
+          if(healthBlock){ui.toast?.(healthBlock,'warn');return;}
           if(price!==adultFee(actor,terms.hotel.price))return hotelConsent(ui,actor,guests,invite);
           submit.disabled=true;
           if(!model.pay(price)){
@@ -1377,7 +1390,6 @@
           if(invite)xp.dismiss(invite,{save:false});
           const liveProtection=participants.some(p=>model.protected(p.id));
           let note='';
-          const agreedRisk=showRisk&&checked('n2HotelActorRisk')&&checked('n2HotelGuestRisk');
           if(!liveProtection&&agreedRisk){
             note=model.hotelPregnancy?.(actor,guests[0],[actor.id,guests[0].id])?.msg||'本次未触发生育剧情。';
           }

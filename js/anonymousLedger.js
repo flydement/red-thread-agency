@@ -326,6 +326,8 @@
     }
 
     const risky = mode === 'risk', paidSafe = mode === 'paid_safe', guaranteed = mode === 'guaranteed';
+    const blocked=window.M386ExperienceDetails?.healthBlock?.(eng,group,{force:risky||guaranteed});
+    if(blocked)return fail(blocked);
     const mothers = risky||guaranteed ? possibleMothers(eng,group) : [];
     const accepted=mothers.filter(p=>consented(eng,p));
     const selected=guaranteed&&Array.isArray(motherIds)&&new Set(motherIds).size===motherIds.length?

@@ -142,6 +142,7 @@
     for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
     if(unique.size!==new Set(people.map(p=>p?.id)).size)return;
     const participants=[...unique.values()];
+    if(window.M386ExperienceDetails?.healthBlock?.(e,participants,{activity,clubActCounts,force:unprotected&&activity!=='club'}))return;
     const quality=window.M3115IntimacyQuality?.makeSession(e,participants,activity,occurrences);
     const harmonies=new Map();
     const onPair=(a,b,types,qty=1)=>{

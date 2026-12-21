@@ -146,6 +146,23 @@ const {chromium}=require('playwright');
    await page.evaluate(()=>N2.openOwnProfile(GameUI));
    assert.equal(await $('[data-m3174-health=pelvis] dd strong').textContent(),'0');
    assert.equal(await $('[data-m3174-status=stage_pelvic_injury]').count(),1);
+   const recoveryGate=await page.evaluate(()=>{
+     const g=GameEngine,t=M3169IndustryStage,d=M386ExperienceDetails,h=PrivateHistory;
+     const a=N2.lookup('i-s'),b=N2.lookup('i-w'),p=N2.profile(a.id),people=[a,b];
+     const view=()=>({mode:'perform',keys:['crew_power'],audience:[b.id],interact:[b.id],
+       confirmed:[a.id,b.id],performStamp:g.state.m3169IndustryStage.shows});
+     const before=N2.balance(a.id,'personal'),blocked=t.finish(view());
+     const noPay=N2.balance(a.id,'personal')===before;
+     const blockedVaginal=d.withTypes(g,people,['vaginal'],()=>h.recordMany(g,people,{activity:'test'}));
+     const okayOther=d.withTypes(g,people,['oral'],()=>h.recordMany(g,people,{activity:'test'}));
+     p.health174.parts.pelvis=59;
+     const below=!!d.healthBlock(g,people,{types:['vaginal']});
+     p.health174.parts.pelvis=60;
+     const boundary=!!d.healthBlock(g,people,{types:['vaginal']});
+     return [blocked.ok,blocked.msg.includes('60'),noPay,blockedVaginal,okayOther,below,boundary];
+   });
+   assert.deepEqual(recoveryGate,[false,true,true,false,true,true,false]);
+
 
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS industry venue: two-step, known crew, price, stage statistics, three-person, queue, no refund, bonuses',width,height);

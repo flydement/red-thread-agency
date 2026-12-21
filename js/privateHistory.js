@@ -78,7 +78,7 @@
     return Number.isFinite(n)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(n))):0;
   };
   function record(eng,pair,{unprotected=false,activity}={}) {
-    if(!enabled(eng)||!adult(pair?.male)||!adult(pair?.female)||pair.male.id===pair.female.id||pair.forced)return false;
+    if(!enabled(eng)||!adult(pair?.male)||!adult(pair?.female)||pair.male.id===pair.female.id||pair.forced||window.M386ExperienceDetails?.healthBlock?.(eng,[pair.male,pair.female],{activity,force:unprotected}))return false;
     if(eng.state.dating?.includes(pair))pair.datingIntimacy149=Math.min(Number.MAX_SAFE_INTEGER,datingCount(pair)+1);
     lockPerson(eng,pair.male);
     lockPerson(eng,pair.female);
@@ -89,14 +89,16 @@
 
   function recordOne(eng,person,{occurrences=1,activity}={}) {
     if(!eng||!enabled(eng)||!adult(person)||
-      (activity==='fifty'&&window.M386ExperienceDetails&&!window.M386ExperienceDetails.allowsPreset(eng,person,activity)))return false;
+      (activity==='fifty'&&window.M386ExperienceDetails&&!window.M386ExperienceDetails.allowsPreset(eng,person,activity))||
+      window.M386ExperienceDetails?.healthBlock?.(eng,[person],{activity}))return false;
     if(!lockPerson(eng,person))return false;
     window.M3Experience?.record(eng,[person],{occurrences,activity});
     return true;
   }
 
   function recordMany(eng,people,{count=true,actual=false,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts}={}) {
-    if(!eng||!enabled(eng)||!Array.isArray(people)||people.some(p=>!adult(p)||!p.id))return false;
+    if(!eng||!enabled(eng)||!Array.isArray(people)||people.some(p=>!adult(p)||!p.id)||
+      window.M386ExperienceDetails?.healthBlock?.(eng,people,{activity,clubActCounts,force:unprotected&&activity!=='club'}))return false;
     let any=false;
     for(const p of people){if(adult(p)&&lockPerson(eng,p))any=true;}
     if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count,unprotected,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts});

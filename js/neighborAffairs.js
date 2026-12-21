@@ -353,6 +353,8 @@
     const requested=pregnancyConsentIds!==undefined;
     if(requested&&!exactPair(pregnancyConsentIds,entry))return result(false,'如要尝试怀孕，须由两位当事人另外分别同意。');
     if(requested&&ctx.pregnancyReason)return result(false,ctx.pregnancyReason);
+    const blocked=window.M386ExperienceDetails?.healthBlock?.(eng,ctx.people,{force:requested});
+    if(blocked)return result(false,blocked);
     const selected=window.M386ExperienceDetails?.sceneTypes(eng,ctx.people)||[];
     const energy=selected.length?window.PrivateHistory.energyQuote(ctx.people):null;
     if(energy?.reason)return result(false,energy.reason);
