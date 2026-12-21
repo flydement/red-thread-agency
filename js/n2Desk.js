@@ -8,7 +8,7 @@
     const s=E().state;
     if(!deskState.has(s))deskState.set(s,new Map());
     const list=deskState.get(s);
-    if(!list.has(a.id))list.set(a.id,{query:'',filter:'all'});
+    if(!list.has(a.id))list.set(a.id,{query:'',filter:'all',page:0});
     return list.get(a.id);
   }
   function scenePeople(ui){
@@ -101,7 +101,7 @@
       </div>`;
   }
   function contacts(ui,a,members){
-    const esc=ui.escapeAttr;
+    draft(a).members=members;
     return `${nearby(ui)}<div class="n2-heading"><h2>我的联络簿</h2><small id="n2ContactCount" role="status"></small></div>
       <p class="item-desc n2-contact-hint">点击头像查看对方个人资料，点击右侧卡片开始聊天与互动。</p>
       <div class="n2-search">
@@ -109,13 +109,21 @@
         <select id="n2ContactScope" aria-label="联系人筛选"><option value="all">全部会员</option><option value="known">已认识</option>
           <option value="close">我的关系</option><option value="new">未认识</option><option value="married">已婚</option></select>
       </div>
-      <div class="n2-people">${members.map(q=>{
-        const rel=relationship(a,q.id),familiar=N().known(q.id);
-        return `<div class="n2-person-card" data-person-id="${esc(q.id)}" data-close="${rel?'yes':'no'}" data-met="${familiar?'yes':'no'}">
-          <button type="button" class="n2-avatar-btn" data-n2-profile="${esc(q.id)}" title="查看${esc(q.name)}的个人资料" aria-label="查看${esc(q.name)}的个人资料">${thumb(q)}</button>
-          <button type="button" class="n2-person-main" data-n2-person="${esc(q.id)}"><span><strong>${esc(q.name)}</strong> <small>${q.age} 岁 · ${esc(T().job(q,a))}</small>
-          <small class="n2-contact-status">${rel||N().status(q.id)} · ${familiar?'熟悉度 '+N().rapport(q.id):'未认识'}</small></span></button></div>`;
-      }).join('')||'<p>目前没有其他已建档人物，可以去街上认识新朋友。</p>'}</div>`;
+      <div class="n2-people" id="n2ContactResults"></div>
+      <p class="item-desc" id="n2ContactsEmpty" hidden>没有符合条件的联系人。</p>
+      <nav class="m3112-contact-pager" id="n2ContactPager" aria-label="联络簿分页" hidden>
+        <button type="button" class="btn-subtle" data-contact-page="-1">上一页</button>
+        <span id="n2ContactPage" aria-live="polite"></span>
+        <button type="button" class="btn-subtle" data-contact-page="1">下一页</button>
+      </nav>`;
+  }
+  function contactCard(ui,a,q){
+    const esc=ui.escapeAttr,rel=relationship(a,q.id),familiar=N().known(q.id);
+    const gender=q.gender==='F'?'女':q.gender==='M'?'男':'';
+    return `<div class="n2-person-card" data-person-id="${esc(q.id)}">
+      <button type="button" class="n2-avatar-btn" data-n2-profile="${esc(q.id)}" title="查看${esc(q.name)}的个人资料" aria-label="查看${esc(q.name)}的个人资料">${thumb(q)}</button>
+      <button type="button" class="n2-person-main" data-n2-person="${esc(q.id)}"><span><strong>${esc(q.name)}</strong> <small>${q.age} 岁${gender?' · '+gender:''} · ${esc(T().job(q,a))}</small>
+      <small class="n2-contact-status">${rel||N().status(q.id)} · ${familiar?'熟悉度 '+N().rapport(q.id):'未认识'}</small></span></button></div>`;
   }
   function families(ui,a,rows,datingRows=[]){
     const esc=ui.escapeAttr;
@@ -127,27 +135,35 @@
     const rank=m=>isHome(m)?0:canVisit(m)?1:2;
     const sortedMar=[...rows].sort((x,y)=>rank(x)-rank(y));
     const sortedDat=[...datingRows].sort((x,y)=>rank(x)-rank(y));
-    return `<div class="n2-heading"><h2>已婚家庭</h2><small>${sortedMar.length} 户人家</small></div>
+    return `<section id="n2FamilyDirectory"><div class="n2-heading"><h2>访问家庭</h2><small id="n2FamilySearchCount" role="status"></small></div>
+      <div class="n2-search"><input type="search" id="n2FamilySearch" aria-label="搜索家庭成员" placeholder="按成员姓名搜索"></div>
+      <div class="n2-heading" data-family-heading="married"><h2>已婚家庭</h2><small>${sortedMar.length} 户人家</small></div>
       <p class="item-desc">先和一位家庭或情侣成员认识，就可以上门拜访、聊天或一起小聚。</p>
       <div class="n2-families">${sortedMar.map(m=>{
         const tp=openThirds(m).map(r=>r.person).filter(Boolean);
         const names=[m.male.name,m.female.name,...tp.map(p=>p.name+'（公开第三者）')].join(' · ');
         const note=own(m)?'我的家 · 满意度 '+Number(m.satisfaction||0)+'/100':isThirdHome(m)?'我的家（公开第三者） · 满意度 '+Number(m.satisfaction||0)+'/100':canVisit(m)?'认识的已婚家庭 · 可以拜访':'先打个招呼';
-        return `<button class="n2-neighbor" type="button" data-n2-family="${esc(m.id)}">
+        return `<button class="n2-neighbor" type="button" data-family-page-item="married" data-family-name="${esc(names)}" data-n2-family="${esc(m.id)}">
           <span class="n2-neighbor-pair">${thumb(m.male)}${thumb(m.female)}${tp.slice(0,2).map(p=>thumb(p)).join('')}</span>
           <span><strong>${esc(names)}</strong>
           <small>${note}</small></span>
           <b>›</b>
         </button>`;
-      }).join('')||'<p class="item-desc">还没有已结婚的家庭。</p>'}</div>
-      <div class="n2-heading" style="margin-top:14px;"><h2>交往中的情侣</h2><small>${sortedDat.length} 对</small></div>
+      }).join('')||'<p class="item-desc"></p>'}</div>
+      <div class="n2-heading" data-family-heading="dating" style="margin-top:14px;"><h2>交往中的情侣</h2><small>${sortedDat.length} 对</small></div>
       <div class="n2-families">${sortedDat.map(d=>`
-        <button class="n2-neighbor" type="button" data-n2-dating-visit="${esc(d.id)}">
+        <button class="n2-neighbor" type="button" data-family-page-item="dating" data-family-name="${esc(d.male.name+' · '+d.female.name)}" data-n2-dating-visit="${esc(d.id)}">
           <span class="n2-neighbor-pair">${thumb(d.male)}${thumb(d.female)}</span>
           <span><strong>${esc(d.male.name)} · ${esc(d.female.name)}</strong>
           <small>${own(d)?'我的交往 · 感情 '+Number(d.affection||0)+'/100':canVisit(d)?'认识的交往情侣 · 可以拜访':'先打个招呼'}</small></span>
           <b>›</b>
-        </button>`).join('')||'<p class="item-desc">还没有正在交往中的情侣。和朋友聊熟后可以试着交往。</p>'}</div>
+        </button>`).join('')||'<p class="item-desc">和朋友聊熟后可以试着交往。</p>'}</div>
+      <p class="item-desc" id="n2FamilyEmpty" hidden>没有符合条件的家庭或情侣。</p>
+      <nav class="m3112-contact-pager" id="n2FamilyPager" aria-label="访问家庭分页" hidden>
+        <button type="button" class="btn-subtle" data-family-step="-1">上一页</button>
+        <span id="n2FamilyPage" aria-live="polite"></span>
+        <button type="button" class="btn-subtle" data-family-step="1">下一页</button>
+      </nav></section>
       <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tab="dossiers">联系朋友</button>
       <button type="button" class="btn-subtle" data-n2-host>去帮街坊的忙</button></div>`;
   }
@@ -185,24 +201,74 @@
     el.querySelector('[data-m348-street]')?.addEventListener('click',()=>active()&&window.M3StreetPlay.open(ui));
     el.querySelector('[data-n2-wardrobe]')?.addEventListener('click',()=>active()&&wardrobe(ui,a));
     el.querySelector('[data-n2-calendar]')?.addEventListener('click',()=>active()&&window.N2Life.open(ui));
+    const family=el.querySelector('#n2FamilyDirectory');
+    if(family){
+      const input=family.querySelector('#n2FamilySearch'),pager=family.querySelector('#n2FamilyPager');
+      const prev=pager.querySelector('[data-family-step="-1"]'),next=pager.querySelector('[data-family-step="1"]');
+      const items=[...family.querySelectorAll('[data-family-page-item]')];
+      const normal=v=>String(v||'').normalize('NFKC').trim().toLowerCase();
+      input.value=d.familyQuery||'';
+      function updateFamilies(reset=false){
+        if(reset)d.familyPage=0;
+        d.familyQuery=input.value;
+        const key=normal(d.familyQuery),matched=items.filter(el=>normal(el.dataset.familyName).includes(key));
+        const pages=Math.ceil(matched.length/5);
+        d.familyPage=Math.max(0,Math.min(d.familyPage||0,pages-1));
+        const shown=new Set(matched.slice(d.familyPage*5,d.familyPage*5+5));
+        for(const row of items)row.hidden=!shown.has(row);
+        for(const head of family.querySelectorAll('[data-family-heading]'))
+          head.hidden=![...shown].some(row=>row.dataset.familyPageItem===head.dataset.familyHeading);
+        family.querySelector('#n2FamilySearchCount').textContent='符合 '+matched.length+' 组';
+        family.querySelector('#n2FamilyEmpty').hidden=matched.length>0;
+        pager.hidden=pages<=1;prev.disabled=!d.familyPage;next.disabled=d.familyPage+1>=pages;
+        family.querySelector('#n2FamilyPage').textContent=pages?'第 '+(d.familyPage+1)+' / '+pages+' 页':'';
+      }
+      input.addEventListener('input',()=>updateFamilies(true));
+      pager.onclick=event=>{
+        const btn=event.target.closest('[data-family-step]');
+        if(btn&&!btn.disabled&&active()){d.familyPage+=Number(btn.dataset.familyStep);updateFamilies();}
+      };
+      updateFamilies();
+    }
     const search=el.querySelector('#n2FindPerson'),select=el.querySelector('#n2ContactScope');
     if(!search||!select)return;
     search.value=d.query;select.value=d.filter;
-    const update=()=>{
+    const grid=el.querySelector('#n2ContactResults'),pager=el.querySelector('#n2ContactPager');
+    if(!grid||!pager)return;
+    const prev=pager.querySelector('[data-contact-page="-1"]'),nextPage=pager.querySelector('[data-contact-page="1"]');
+    const normal=value=>String(value||'').normalize('NFKC').trim().toLowerCase();
+    function update(reset=false){
+      if(reset)d.page=0;
       d.query=search.value;d.filter=select.value;
-      const key=d.query.normalize('NFKC').trim().toLowerCase();
-      let count=0;
-      el.querySelectorAll('.n2-people .n2-person-card').forEach(card=>{
-        const pid=card.dataset.personId||card.dataset.n2Person||'';
-        const met=card.dataset.met==='yes';
+      const key=normal(d.query);
+      const matches=(d.members||[]).filter(q=>{
+        const met=N().known(q.id);
         const match=d.filter==='all'||(d.filter==='known'&&met)||(d.filter==='new'&&!met)||
-          (d.filter==='close'&&card.dataset.close==='yes')||(d.filter==='married'&&N().status(pid)==='已婚');
-        card.hidden=!match||!card.textContent.normalize('NFKC').toLowerCase().includes(key);
-        if(!card.hidden)count++;
+          (d.filter==='close'&&relationship(a,q.id))||(d.filter==='married'&&N().status(q.id)==='已婚');
+        return match&&(!key||[q.name,T().job(q,a)].some(value=>normal(value).includes(key)));
       });
-      el.querySelector('#n2ContactCount').textContent=count?'显示 '+count+' 位会员':'没有符合筛选的会员';
+      const perPage=5,pages=Math.ceil(matches.length/perPage);
+      d.page=Math.min(Math.max(0,Number(d.page)||0),Math.max(0,pages-1));
+      const range=matches.slice(d.page*perPage,(d.page+1)*perPage);
+      grid.innerHTML=range.map(q=>contactCard(ui,a,q)).join('');
+      el.querySelector('#n2ContactsEmpty').hidden=matches.length>0;
+      el.querySelector('#n2ContactCount').textContent=matches.length?'符合 '+matches.length+' 位':'没有符合筛选的会员';
+      pager.hidden=pages<=1;prev.disabled=d.page===0;nextPage.disabled=d.page+1>=pages;
+      pager.querySelector('#n2ContactPage').textContent=pages?'第 '+(d.page+1)+' / '+pages+' 页':'';
+    }
+    grid.onclick=event=>{
+      const btn=event.target.closest('[data-n2-profile],[data-n2-person]');
+      if(!btn||!active())return;
+      event.stopPropagation();
+      const person=N().lookup(btn.dataset.n2Profile||btn.dataset.n2Person);
+      if(person){if(btn.dataset.n2Profile)N().openPeerProfile(ui,person);else N().contact(ui,person);}
     };
-    search.addEventListener('input',update);select.addEventListener('change',update);update();
+    pager.onclick=event=>{
+      const btn=event.target.closest('[data-contact-page]');
+      if(!btn||btn.disabled||!active())return;
+      d.page+=Number(btn.dataset.contactPage);update();
+    };
+    search.addEventListener('input',()=>update(true));select.addEventListener('change',()=>update(true));update();
   }
   function wardrobe(ui,a){
     if(N().actor()?.id!==a.id)return;

@@ -3,7 +3,7 @@
 .m348-tabs button{min-height:44px;overflow-wrap:anywhere;padding:.35rem;font-size:.85rem}
 .m348-tabs [aria-pressed=true]{background:#245b50;color:white}
 .m348-panel fieldset{border:1px solid #d7c9b8;border-radius:.6rem;padding:.55rem;margin:.65rem 0}
-.m348-pick{max-height:13rem;overflow:auto}
+.m348-pick{max-height:none;overflow:visible;max-width:100%}
 .m348-check{display:flex;align-items:center;gap:.55rem;min-height:44px;padding:.16rem .3rem;border-bottom:1px solid #d7c9b8;overflow-wrap:anywhere}
 .m348-check[hidden]{display:none}
 .m348-check input{flex:none;width:1.1rem;height:1.1rem;accent-color:#245b50}
@@ -27,7 +27,6 @@
 #n2GossipVisit .m355-host-local{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:520px){
   #n2GossipVisit :is(.m350-host-menu,.m355-host-local){grid-template-columns:repeat(2,minmax(0,1fr))}
-  #n2GossipVisit :is(.m350-host-menu,.m355-host-local)>button:last-child:nth-child(odd){grid-column:1/-1}
 }
 #m351StreetStory fieldset{max-height:none;overflow:visible}
 #m351StreetStory legend{max-width:100%;white-space:normal;overflow-wrap:anywhere}
@@ -74,3 +73,15 @@
   box-sizing:border-box; width:100%; max-width:100%; min-width:0; min-height:44px;
   padding:.45rem .65rem; font-size:max(16px,1rem);
 }
+#m348Street .n2-label select,#m348Street .n2-label input{box-sizing:border-box;max-width:100%;min-width:0}
+#m350HostActivities .m350-host-menu>button{grid-column:auto;max-width:100%}
+.m3112-scene-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;margin:.45rem 0;min-width:0}
+.m3112-scene-totals>div{min-width:0;padding:.35rem .4rem;background:#fffaf2;border:1px solid #dfd1bc;border-radius:.45rem}
+.m3112-scene-totals dt{font-size:.74rem;color:#625146}
+.m3112-scene-totals dd{margin:.14rem 0 0;font-weight:750;overflow-wrap:anywhere}
+.m3112-scene-totals dd small{font-size:.72rem;font-weight:500}
+.m3112-scene-history h4{margin:.62rem 0 .25rem;font-size:.85rem}
+.m3112-scene-history h4 small{font-weight:500;color:#625146}
+.m3112-scene-history ul{list-style:none;margin:0;padding:0}
+.m3112-scene-history li{display:flex;justify-content:space-between;align-items:baseline;gap:.25rem .5rem;flex-wrap:wrap;padding:.32rem 0;border-top:1px solid #ddd0bd;font-size:.82rem}
+.m3112-scene-history li span{color:#625146;white-space:nowrap}

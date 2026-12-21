@@ -230,6 +230,8 @@
     if (actor && window.N2?.canSpendEnergy) {
       const ec = window.N2.canSpendEnergy(actor.id, '匿名者活动');
       if (!ec.ok) return fail(ec.msg);
+      const cost=window.N2.energyCost?.(actor.id,5*ids.length,{bodyActivity:'intimacy',intimacyPartners:group})?.cost;
+      if((window.M386ExperienceDetails?.energyItems(eng,actor.id)??1)>1&&Number.isFinite(cost)&&window.N2.getEnergy?.(actor.id)<cost)return fail('精力不足，所选项目共需 '+cost+' 点，未扣费。');
     }
 
     const risky = mode === 'risk', paidSafe = mode === 'paid_safe', guaranteed = mode === 'guaranteed';

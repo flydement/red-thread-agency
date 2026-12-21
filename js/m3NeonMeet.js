@@ -45,10 +45,14 @@
    return '';
  }
  function completeTonight(c,row){
-   if(!window.PrivateHistory?.recordMany(E(),[c.a,c.b],{activity:'street'}))return fail('现在无法记入本人经历，没有增加次数。');
+   const people=[c.a,c.b],selected=window.M386ExperienceDetails?.sceneTypes(E(),people)||[];
+   const energy=selected.length?window.PrivateHistory.energyQuote(people):null;
+   if(energy?.reason)return fail(energy.reason);
+   if(!window.PrivateHistory?.recordMany(E(),people,{activity:'street'}))return fail('现在无法记入本人经历，没有增加次数。');
+   const energyNote=window.PrivateHistory?.chargeEnergy(energy)||'';
    row.phase='done';delete row.confirmed;
    window.M3StreetPlay?.recordLegacy('neon',row,[c.a.id,c.b.id],c.day);
-   save(c);return ok('两人都已确认。画面淡出，只给参与者记一次经历。不生成伴侣通知或公开事件。');
+   save(c);return ok('两人都已确认。画面淡出，只给参与者记一次经历。不生成伴侣通知或公开事件。'+energyNote);
  }
  function tonightAct(c,action,value){
    const r=c.match,a=c.a.id,row=tonightState(r);

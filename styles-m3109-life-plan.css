@@ -45,3 +45,42 @@
 @media(min-width:720px) {
  #n2NeighborhoodRequests .m3110-request-cards:has(.m3110-request-card:nth-child(2)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+#m3Income .m3112-work-cards { display:grid; gap:.5rem; grid-template-columns:minmax(0,1fr); margin-top:.5rem; }
+#m3Income .m3112-work-card,#m3Income .m3112-shift-card {
+  display:grid; align-content:start; min-width:0; gap:.35rem; padding:.65rem;
+  background:#fffaf2; border:1px solid #dfd1bc; border-radius:.55rem;
+}
+#m3Income .m3112-work-card h3,#m3Income .m3112-shift-card h3 { margin:0; font-size:1.02rem; }
+#m3Income .m3112-work-card p,#m3Income .m3112-shift-card p { margin:0; font-size:.84rem; line-height:1.45; }
+#m3Income .m3112-work-card > button { min-height:44px; justify-self:start; }
+#m3Income .m3112-work-card .m341-metrics { margin:0; gap:.25rem; font-size:.83rem; }
+#m3Income .m3112-work-card details summary { min-height:40px; padding:.4rem 0; font-size:.83rem; }
+#m3Income .m3-income-filters { display:flex; flex-wrap:wrap; gap:.35rem; }
+#m3Income .m3-income-filters button { min-height:44px; font-size:.84rem; }
+#m3112Canary .m3112-service-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
+#m3112Canary .m3112-service-grid label { display:flex; gap:.45rem; align-items:center; padding:.4rem; min-width:0; min-height:44px; border:1px solid #dfd1bc; border-radius:.5rem; overflow-wrap:anywhere; }
+#m3112Canary .m3112-service-grid label:has(:checked) { background:#edf2e9; border-color:#a5c5b4; }
+#m3112Canary .m3112-service-grid small { display:block; color:#27594a; }
+#m3112Canary fieldset label { display:block; min-height:44px; }
+#m3112Canary [data-submit] { min-height:44px; }
+@media(min-width:720px) { #m3Income .m3112-work-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.m3112-contact-pager:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:.4rem; margin:.55rem 0; }
+.m3112-contact-pager button { min-height:44px; min-width:0; padding-inline:.4rem; }
+.m3112-contact-pager span { font-size:.82rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
+#n2FamilyDirectory [hidden], #n2ContactsEmpty[hidden] { display:none !important; }
+.m3112-ledger-hidden, #neighborAffairFeedback[hidden], #neighborAffairFeedback:empty,
+#neighborAutoFeedback[hidden], #neighborAutoFeedback:empty { display:none !important; }
+.m3112-radio-pick { min-width:0; margin-block:.5rem; }
+.m3112-radio-pick summary { min-height:44px; padding-block:.35rem; cursor:pointer; }
+.m3112-radio-pick [data-radio-search] { display:block; width:100%; min-height:44px; margin-bottom:.4rem; }
+.m3112-radio-pick [data-radio-list] { display:grid; gap:.3rem; }
+.m3112-radio-pick [data-radio-list] button { min-height:44px; text-align:left; overflow-wrap:anywhere; }
+.m3112-radio-pick [data-radio-list] button[aria-pressed=true] { border-color:#95b7a9; background:#edf2e9; }
+.m3112-radio-pick [data-radio-confirm-wrap]:not([hidden]) { display:block; min-height:42px; }
+.m3112-radio-pick [data-radio-selected]:empty { display:none; }
+.m3112-street-receipt { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin:.45rem 0; }
+.m3112-street-receipt div { padding:.45rem .55rem; border:1px solid #b9d0c5; border-radius:.5rem; background:#edf2e9; min-width:0; }
+.m3112-street-receipt dt { font-size:.8rem; color:#214e41; }
+.m3112-street-receipt dd { margin:.14rem 0 0; font-weight:750; font-variant-numeric:tabular-nums; }

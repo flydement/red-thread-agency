@@ -82,6 +82,8 @@
     if(eActorId&&window.N2?.canSpendEnergy){
       const ec=window.N2.canSpendEnergy(eActorId,'伴侣亲密');
       if(!ec.ok)return {ok:false,msg:ec.msg};
+      const cost=window.N2.energyCost?.(eActorId,5,{bodyActivity:'intimacy',intimacyPartners:[ctx.partner]})?.cost;
+      if((window.M386ExperienceDetails?.energyItems(eng,eActorId)??1)>1&&Number.isFinite(cost)&&window.N2.getEnergy?.(eActorId)<cost)return {ok:false,msg:'精力不足，所选项目共需 '+cost+' 点。'};
     }
     const {m}=ctx;
     const result=record(eng,ctx,mode);

@@ -186,7 +186,9 @@
     const secretDiscount=raw>0?(opts.bodyActivity==='intimacy'&&chosenWorker(id) ? .5 : partners.length?privateDiscount(id,partners):0):0;
     const standard=Math.ceil(raw*(1-Math.max(halved ? .5 : 0,secretDiscount)));
     const final=window.M3Body?.cost(id,standard,opts.bodyActivity)??standard;
-    return {cost:final,halved,secretDiscount,bodySaved:standard-final};
+    const items=opts.bodyActivity==='intimacy'?(Number.isSafeInteger(opts.categoryItems)&&opts.categoryItems>0
+      ?opts.categoryItems:window.M386ExperienceDetails?.energyItems(E(),id)??1):1;
+    return {cost:final*items,halved,secretDiscount,bodySaved:(standard-final)*items};
   }
   const spendEnergy=(id,cost=5,label='此互动',opts={})=>{
     const cur=getEnergy(id),calc=energyCost(id,cost,opts);
@@ -1155,34 +1157,32 @@
     const reports=Array.isArray(e.state.gossipRadioReports)?e.state.gossipRadioReports.slice(0,15):[];
     el.innerHTML=`<section class="n2-panel n2-town">${nav}
       <div class="county-title"><h2 class="section-heading">八卦电台 · ${esc(area)}</h2><span class="county-tag">¥3,000 / 次</span></div>
-      <p class="item-desc">支付 ¥3,000（按当前选择的${walletLabel(a.id)}结算），随机公开当前街区一条已核实的秘密关系或隐瞒职业消息；没有新消息不扣费。</p>
+      <p class="item-desc">支付 ¥3,000（按当前选择的${walletLabel(a.id)}结算），可随机播报，也可搜索当前街区已核实的消息。没有新消息不扣费。</p>
       ${!adultOn?'<div class="county-plan"><p class="item-desc">尚未开启成人关系与家庭剧情。</p><button type="button" class="btn-primary" data-n2-enable-adult>一键开启成人关系与家庭剧情</button></div>':`
       <div class="county-choices">
-        <button type="button" class="btn-primary" id="n2RadioBroadcast">支付 ¥3,000 并全县播报</button>
+        <button type="button" class="btn-primary" id="n2RadioBroadcast">支付 ¥3,000 随机播报</button>
       </div>
+      ${window.GossipRadio?.pickerMarkup()||''}
       <p class="item-desc" id="n2RadioFeedback" role="status"></p>`}
       <h3>最近公开播报 (${reports.length})</h3>
       ${reports.length?`<ul class="item-desc">${reports.map(r=>`<li>第 ${Number(r.day)||0} 天 · 【${esc(r.district||'临江')}】${esc(r.story||'')}${esc(r.outcome||'')}</li>`).join('')}</ul>`:'<p class="item-desc">暂无电台播报记录。</p>'}
     </section>`;
-    el.querySelector('#n2RadioBroadcast')?.addEventListener('click',()=>{
+    const submitRadio=key=>{
       if(actor()?.id!==a.id)return;
       const fee=3000,usePersonal=walletMode(a.id)==='personal';
       if(usePersonal&&balance(a.id,'personal')<fee){
         const fb=el.querySelector('#n2RadioFeedback');if(fb)fb.textContent='个人钱包余额不足 ¥3,000，未扣费。';
         ui.toast('个人钱包余额不足 ¥3,000，未扣费。','warn');return;
       }
-      let bumped=false;
-      if(usePersonal){e.state.money=(Number(e.state.money)||0)+fee;bumped=true;}
-      const out=window.GossipRadio.broadcast(e,e.state.currentScene);
-      if(bumped){
-        if(out.ok){pay(fee,a.id,{source:'personal'});e.state.stats.totalExpense=Math.max(0,(e.state.stats.totalExpense||0)-fee);save();}
-        else{e.state.money=Math.max(0,(Number(e.state.money)||0)-fee);}
-      }
+      const payer=usePersonal?{debit:n=>pay(n,a.id,{source:'personal'}),refund:n=>credit(n,a.id,{source:'personal'})}:null;
+      const out=window.GossipRadio.broadcast(e,e.state.currentScene,Math.random,key,payer);
       ui.toast(out.msg,out.ok?'jade':'warn');
       renderPersonalRadio(ui,el,nav,a);
       const fb=el.querySelector('#n2RadioFeedback');if(fb)fb.textContent=out.msg;
       top(ui);
-    });
+    };
+    el.querySelector('#n2RadioBroadcast')?.addEventListener('click',()=>submitRadio(null));
+    if(adultOn)window.GossipRadio?.bindPicker(el,e,e.state.currentScene,submitRadio);
   }
   function personalFriendRows(eng,id){
     const regular=Array.isArray(eng.state.friends)?eng.state.friends:[];

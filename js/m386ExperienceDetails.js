@@ -16,7 +16,7 @@
   const demographics={local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',unknown:'背景未记录',same:'同性',genderUnknown:'性别未记录'};
   const presets={fifty:keys,contest:['vaginal']};
   const sources={spouse:'夫妻',dating:'情侣',outside:'第三者',anonymous:'匿名者',companion:'私密伴侣',neighbor:'友邻',
-    booking:'街景私密预约',street:'其他街景邀约',club:'夜店·散场再约',hotel:'酒店入住',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
+    booking:'街景私密预约',street:'其他街景邀约',club:'夜店·散场再约',hotel:'酒店入住',canary:'美丽金丝雀',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
     feast:'人体盛宴',other:'其他'};
   const n=v=>typeof v==='bigint'&&v>=0n?v:typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):
     Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
@@ -51,7 +51,7 @@
         '><span>'+html(shortCategoryLabel(range[k]))+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
     return '<details data-m398-activity class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
-      '<div class="m386-fold-content"><p class="m386-caption">长期范围只用于默认选项。本次勾选不改长期设置，须参加者确认；不适用的搭配不计对应分类。</p>'+
+      '<div class="m386-fold-content"><p class="m386-caption">长期范围只用于默认选项。本次勾选不改长期设置。每个实际选用的项目按该场景规则单独扣精力；不适用的项目不计。</p>'+
       '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
       '>全选可用项</button><button type="button" class="btn-subtle" data-m398-none '+(list.length?'':'disabled')+
       '>清空</button><span data-m3104-type-count role="status">已选 0 项</span></div>'+
@@ -88,21 +88,30 @@
   }
   function billableActivity(e,people,root){
     const picked=new Set(activitySelection(root));
+    const applicable=k=>people.some((a,i)=>people.slice(i+1).some(b=>canApply(a,b,k)));
     const sober=[...(root?.querySelectorAll('[data-m398-sober]')||[])];
-    return commonTypes(e,people).filter(k=>picked.has(k)&&
+    return commonTypes(e,people).filter(k=>picked.has(k)&&applicable(k)&&
       (k!=='intoxication'||(sober.length===people.length&&sober.every(box=>box.checked))));
   }
   const sceneTypes=(e,people)=>{
     const plan=livePlans.get(e);
     return plan?.key===identity(people)?plan.types:[];
   };
-  function withActivity(e,people,root,fn){
-    const chosen=activitySelection(root);
-    if(!chosen.length||!people.every(adult))return fn();
-    const prev=livePlans.get(e);
-    livePlans.set(e,{key:identity(people),types:billableActivity(e,people,root)});
+  const itemCount=keys=>Math.max(1,new Set(keys||[]).size);
+  function energyItems(e,id){
+    const plan=livePlans.get(e);
+    return plan?.people.includes(id)?itemCount(plan.types):1;
+  }
+  function withTypes(e,people,chosen,fn){
+    if(!people.every(adult))return fn();
+    const prev=livePlans.get(e),possible=commonTypes(e,people).filter(k=>people.some((a,i)=>
+      people.slice(i+1).some(b=>canApply(a,b,k))));
+    livePlans.set(e,{key:identity(people),people:people.map(p=>p.id),types:possible.filter(k=>chosen.includes(k))});
     try{return fn();}
     finally{if(prev)livePlans.set(e,prev);else livePlans.delete(e);}
+  }
+  function withActivity(e,people,root,fn){
+    return activitySelection(root).length?withTypes(e,people,billableActivity(e,people,root),fn):fn();
   }
   // The preset is expressly described before joining. An explicit custom range still wins.
   function allowsPreset(e,person,preset){
@@ -437,5 +446,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,actLabels:range});
 })();

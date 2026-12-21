@@ -186,8 +186,11 @@
       const s=subKey?subMap[subKey]:specs[action];
       const eCheck=n2().canSpendEnergy?n2().canSpendEnergy(actor.id,specs[action].label):{ok:true};
       if(!eCheck.ok)return bad(eCheck.msg);
+      const partners=row.state!=='pressured'&&window.M3Experience?.allowed(e,actor,partner)?[partner]:[];
+      const cost=n2().energyCost?.(actor.id,5,{bodyActivity:'intimacy',intimacyPartners:partners})?.cost;
+      if((window.M386ExperienceDetails?.energyItems(e,actor.id)??1)>1&&Number.isFinite(cost)&&n2().getEnergy?.(actor.id)<cost)return bad('精力不足，所选项目共需 '+cost+' 点。');
       const fullLabel=subKey?`${specs[action].label}·${s.label}`:specs[action].label;
-      const eSpent=n2().spendEnergy?n2().spendEnergy(actor.id,5,specs[action].label,{bodyActivity:'intimacy',intimacyPartners:row.state!=='pressured'&&window.M3Experience?.allowed(e,actor,partner)?[partner]:[]}):null;
+      const eSpent=n2().spendEnergy?n2().spendEnergy(actor.id,5,specs[action].label,{bodyActivity:'intimacy',intimacyPartners:partners}):null;
       window.PrivateHistory?.recordMany?.(e,[actor,partner],{count:false,actual:row.state!=='pressured'&&window.M3Experience?.allowed(e,actor,partner),activity:'outside'});
       const prevAff=row.affection,prevRisk=row.exposureRisk;
       row.affection=clamp100(prevAff+s.aff,prevAff);

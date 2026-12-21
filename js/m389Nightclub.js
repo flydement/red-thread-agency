@@ -100,7 +100,9 @@
     for(const m of c.e.state.marriages||[])if(!c.e.isMarriageArchived(m)&&[m.male?.id,m.female?.id].includes(c.a.id)&&
         selected.some(id=>[m.male?.id,m.female?.id].includes(id)))
       previous.push([m,[['spousePregnancyPlan',Object.hasOwn(m,'spousePregnancyPlan'),m.spousePregnancyPlan]]]);
+    const oldEnergy=new Map();
     const rollback=()=>{
+      for(const [id,energy] of oldEnergy)N().setEnergy(id,energy);
       c.e.state.m36Experience=before;
       for(const [p,fields] of previous)for(const [f,had,v] of fields){if(had)p[f]=v;else delete p[f];}
       return fail('这次没有写入存档，次数和孕期都未变动。');
@@ -110,6 +112,21 @@
       fixedCount:Array.isArray(r.candidateIds)?null:legacyCount(r),focus:view.focus,types:view.types,seed:r.ticket,rng:drawRng
     });
     if(!planned.length)return fail('没有符合双方选择的类型，未计次。');
+    const costs=new Map();
+    if(view.types?.length&&N().energyCost&&N().getEnergy&&N().setEnergy){
+      for(const item of planned){
+        const peer=guests.find(p=>p.id===item.id),pair=[c.a,peer];
+        for(const p of pair){
+          const cost=N().energyCost(p.id,5,{bodyActivity:'intimacy',intimacyPartners:pair,categoryItems:Object.keys(item.acts).length}).cost;
+          costs.set(p.id,(costs.get(p.id)||0)+cost);
+        }
+      }
+      for(const [id,cost] of costs){
+        const value=N().getEnergy(id);
+        if(value<=0||value<cost)return fail('有参与者精力不足，未记次或扣除。');
+        oldEnergy.set(id,value);
+      }
+    }
     c.e.state.m36Experience={...before};
     for(const item of planned){
       const {id,occurrences,acts}=item,b=guests.find(p=>p.id===id);
@@ -119,6 +136,7 @@
       completed.push({peer:b.id,name:b.name,occurrences,acts});
     }
     const pregnancy=unprotected?conception(c,qualifying,roster,rng):'';
+    for(const [id,cost] of costs)if(cost)N().setEnergy(id,oldEnergy.get(id)-cost);
     if(!saveRow(c,{...r,stage:'done',unprotected,completed,selectedCount:selected.length,partitioned:true,...(pregnancy?{pregnancy}:{})}))return rollback();
     return ok('已完成 '+completed.length+' 位对象的邀约。');
   }

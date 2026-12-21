@@ -172,7 +172,8 @@
   record(d.scene,d.kind,people.map(p=>p.id),rule.title);
   settledDrafts.add(d);
   if(persist)N().save();
-  return ok(d.kind==='social'?venues[d.scene][3]+(d.way==='twist'?' 你们试了即兴玩法。':'')+' 已记普通活动 1 场。':'所有人分别确认后，画面淡出。每位参加者各记 1 人次，没有改变关系或触发生育。');
+  return {...ok(d.kind==='social'?venues[d.scene][3]+(d.way==='twist'?' 你们试了即兴玩法。':''):'活动已完成，没有改变关系或触发生育。'),
+    receipt:{sessions:1,participants:people.length,perPerson:d.kind==='social'?0:1,total:integer(box(a.id)?.counts?.[d.scene]?.[d.kind])}};
  }
  function statsMarkup(ui,id,onlyScene=''){
   if(id!==N().actor()?.id)return '';
@@ -180,9 +181,11 @@
   const dirs=onlyScene&&t[onlyScene]?[onlyScene]:Object.keys(t).filter(scene=>Object.values(t[scene]).some(Boolean));
   const sum=kind=>dirs.reduce((n,sc)=>n+t[sc][kind],0);
   const history=(Array.isArray(box(id)?.recent)?box(id).recent:[]).filter(r=>r&&Object.hasOwn(venues,r.scene)&&typeof r.label==='string'&&(!onlyScene||onlyScene===r.scene));
-  return `<p class="m348-totals">普通 <b>${sum('social')}</b> · 两人私密 <b>${sum('duo')}</b> · 多人夜场 <b>${sum('group')}</b></p>
+  return `<dl class="m348-totals m3112-scene-totals">${[['social','普通'],['duo','两人私密'],['group','多人夜场']].map(([key,label])=>
+      `<div><dt>${label}</dt><dd>${sum(key)} <small>场</small></dd></div>`).join('')}</dl>
     ${!onlyScene&&dirs.length?`<ul class="m348-stats">${dirs.map(sc=>`<li><strong>${esc(sceneName(sc))}</strong><span>${t[sc].social} · ${t[sc].duo} · ${t[sc].group}</span></li>`).join('')}</ul>`:''}
-    ${history.length?`<details class="county-plan"><summary>最近完成（${history.length}）</summary><ul>${history.map(r=>`<li>第 ${integer(r.day)} 天 · ${esc(r.label)} · ${integer(r.people)} 人</li>`).join('')}</ul></details>`:''}`;
+    ${history.length?`<section class="m3112-scene-history"><h4>最近完成 <small>${history.length} 场</small></h4><ul>${history.map(r=>
+      `<li><strong>${esc(r.label)}</strong><span>第 ${integer(r.day)} 天 · ${integer(r.people)} 人</span></li>`).join('')}</ul></section>`:''}`;
  }
  function profileMarkup(ui,id){
   const markup=statsMarkup(ui,id);
@@ -193,6 +196,7 @@
   const again=(nextKind,ids=[],nextStep='pick',message='',nextWay='classic')=>open(ui,nextKind,ids,nextStep,message,nextWay,onBack);
   if(!Object.hasOwn(kinds,kind))kind='social';
   const esc=ui.escapeAttr, rule=get(scene,kind), map=candidateMap(a,kind);
+  const receipt=feedback?.receipt||null,feedbackText=feedback?.msg||feedback;
   const draft={actor:a.id,scene,day:S().day,kind,guests:guestIds,way};
   const test=step==='confirm'?checked(draft):null, confirming=step==='confirm'&&typeof test!=='string';
   const selected=new Set(guestIds), group=kind==='group';
@@ -200,9 +204,14 @@
   ui.openModal(`<section id="m348Street" class="n2-street-panel m348-panel">
    <header class="n2-street-top"><h2 class="section-heading">${esc(sceneName(scene))} · 街景活动</h2><button class="btn-subtle" type="button" data-m348-close>${onBack?'返回负责人':'关闭'}</button></header>
    <div class="m348-tabs" aria-label="活动分类">${Object.entries(kinds).map(([key,label])=>`<button type="button" class="btn-subtle" data-m348-kind="${key}" aria-pressed="${kind===key}">${label}</button>`).join('')}</div>
-   <div class="county-plan"><h3>${esc(rule.title)}</h3><p>${kind==='social'?('常规熟悉度 +'+rule.gain+' · 即兴视人物性格上下浮动 2 点'):(group?'3–5 人':'2 人')+' · 成人自愿剧情，画面淡出 · 本人经历每人 +1'}</p>
+   <div class="county-plan"><h3>${esc(rule.title)}</h3><p>${kind==='social'?('常规熟悉度 +'+rule.gain+' · 即兴视人物性格上下浮动 2 点'):(group?'3–5 人':'2 人')+' · 自愿参加 · 完成后各记 1 次经历'}</p>
    <p>发起者个人钱包 · ${rule.price?'¥'+rule.price:'免费'}${rule.energy?' · 基础精力每人 −'+rule.energy:''}</p></div>
-   <p class="m348-feedback" role="status">${esc(feedback||(!confirming&&typeof test==='string'?test:''))}</p>
+   <p class="m348-feedback" role="status">${esc(feedbackText||(!confirming&&typeof test==='string'?test:''))}</p>
+   ${receipt?`<dl class="m3112-street-receipt" aria-label="本次结算">
+     <div><dt>本次场次</dt><dd>${receipt.sessions} 场</dd></div>
+     <div><dt>实际参加</dt><dd>${receipt.participants} 人</dd></div>
+     <div><dt>${receipt.perPerson?'每位经历':'经历统计'}</dt><dd>${receipt.perPerson?'+'+receipt.perPerson+' 次':'不计'}</dd></div>
+     <div><dt>本人本街景累计</dt><dd>${receipt.total} 场</dd></div></dl>`:''}
    ${kind!=='social'&&!adultOn()?'<p>开启成人剧情后可安排；普通活动不受影响。</p>':
     confirming?`<form id="m348Confirm"><fieldset><legend>逐位确认 · 无需切换人物</legend><p>未勾选就不算同意。本次可以直接取消，不会扣费或记次数。</p>
      ${kind==='social'&&way==='twist'?'<p>本次玩法：'+esc(sidePaths[scene])+'</p>':''}
@@ -281,7 +290,7 @@
     const result=kind==='social'?run():window.M386ExperienceDetails.withActivity(E(),test.people,form,run);
     if(!stillHere()){ui.closeModal();return;}
     if(result.ok)ui.renderAll?.();
-    again(kind,result.ok?[]:guestIds,result.ok?'pick':'confirm',result.msg,way);
+    again(kind,result.ok?[]:guestIds,result.ok?'pick':'confirm',result.ok?result:result.msg,way);
     if(result.ok)document.getElementById('m348VenueStats').open=true;
    };
   }
