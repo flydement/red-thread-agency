@@ -101,3 +101,45 @@
 }
 #modalSheet .m3102-secret-options select:disabled { opacity:.7; }
 #modalSheet .secret-recruit-line > button { min-height:40px; font-size:13px; }
+
+/* Shared 5-per-page character dialog. The original control still owns its form value. */
+select.m3103-select-source {
+  position:absolute !important; inline-size:1px !important; block-size:1px !important;
+  min-inline-size:1px !important; min-block-size:1px !important; padding:0 !important;
+  margin:0 !important; overflow:hidden !important; opacity:0 !important; pointer-events:none;
+}
+.m3103-picker-button {
+  width:100%; min-width:0; min-height:44px; display:flex; align-items:center; justify-content:space-between;
+  gap:.45rem; padding:.5rem .65rem; font:500 15px/1.35 var(--font-sans); text-align:left;
+}
+.m3103-picker-button > :first-child { min-width:0; overflow-wrap:anywhere; white-space:normal; }
+.m3103-picker {
+  box-sizing:border-box; width:min(32rem,calc(100% - 1.4rem)); max-height:calc(100dvh - 1.4rem);
+  overflow:auto; overscroll-behavior:contain; padding:.8rem; border:1px solid #c7b092; border-radius:.95rem;
+  background:var(--surface-paper); color:var(--text-primary); font:15px/1.4 var(--font-sans);
+}
+.m3103-picker::backdrop { background:#20160f99; }
+.m3103-picker [hidden] { display:none !important; }
+.m3103-picker header { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.5rem; }
+.m3103-picker h2 { font:700 19px/1.35 var(--font-sans); margin:0; }
+.m3103-picker :is(input[type="search"],button) { min-height:44px; }
+.m3103-picker input[type="search"] { width:100%; border:1px solid var(--border-ink); border-radius:.45rem; padding:.4rem .55rem; font:16px/1.3 var(--font-sans); }
+.m3103-picker [data-m3103-rows] { display:grid; gap:.32rem; }
+.m3103-card {
+  width:100%; display:grid; grid-template-columns:2.5rem minmax(0,1fr) 1.2rem; align-items:center; gap:.55rem;
+  min-height:52px; padding:.38rem .55rem; border:1px solid var(--border-ink); background:#fffaf2;
+  color:var(--text-primary); border-radius:.55rem; text-align:left; font:inherit; cursor:pointer;
+}
+.m3103-card[aria-pressed=true] { background:#e7f0e7; border-color:#9ebaab; }
+.m3103-card:disabled { opacity:.55; cursor:not-allowed; }
+.m3103-card strong,.m3103-card small { display:block; overflow-wrap:anywhere; }
+.m3103-card small { font-size:13px; color:var(--text-muted); }
+.m3103-face { display:grid; place-items:center; width:2.5rem; height:2.5rem; overflow:hidden; background:#ede1ce; border-radius:.45rem; }
+.m3103-face :is(svg,img) { display:block; width:100%; height:100%; object-fit:cover; }
+.m3103-mark { color:var(--accent-jade); font-weight:700; }
+.m3103-pages { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; margin-top:.45rem; }
+.m3103-picker [data-m3103-special] button { margin-top:.4rem; }
+.m3103-face-pair { grid-template-columns: repeat(2,minmax(0,1fr)); align-items:stretch; }
+.m3103-face-pair :is(svg,img) { min-width:0; }
+.m348-pick .m3103-group-card { display:grid; grid-template-columns:auto 2.5rem minmax(0,1fr); align-items:center; margin:.32rem 0; }
+.m348-pick :is(.m3103-group-card,#m3103GroupPager)[hidden] { display:none !important; }

@@ -214,8 +214,11 @@
       `<label class="n2-label">同行者 <select id="m348SingleGuest" name="guest" required></select></label><p id="m3101GuestMatches" class="item-desc" role="status"></p>`:options.map(p=>{
       const gender=p.gender==='F'?'女':p.gender==='M'?'男':'未登记';
       const r=N().rapport(p.id),label=p.name+' · '+gender+' · '+p.age+' 岁';
-      return `<label class="m348-check" data-m348-search="${esc(label)}"><input type="checkbox" name="guest" value="${esc(p.id)}" ${selected.has(p.id)?'checked':''}><span>${esc(label)}<small>熟悉度 ${r} · ${kind==='social'&&completedToday(p.id,scene,kind)?'今日已完成':'可选'}</small></span></label>`;
-    }).join('')}</fieldset>
+      return `<label class="m348-check m3103-group-card" data-m348-search="${esc(label)}"><input type="checkbox" name="guest" value="${esc(p.id)}" ${selected.has(p.id)?'checked':''}>
+        <span class="m3103-face" aria-hidden="true">${window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true,ignoreDivorce:true})||''}</span>
+        <span><strong>${esc(p.name)}</strong><small>${p.age} 岁 · ${gender} · 熟悉度 ${r}</small></span></label>`;
+    }).join('')}
+    ${group&&options.length?`<p id="m3103GroupCount" class="item-desc" role="status"></p><div id="m3103GroupPager" class="m3103-pages"><button type="button" class="btn-subtle" data-m3103-group-page="-1">上一页</button><button type="button" class="btn-subtle" data-m3103-group-page="1">下一页</button></div>`:''}</fieldset>
     ${kind==='social'?'<label class="n2-label">怎么参加<select name="playStyle"><option value="classic">按常规完成</option><option value="twist" '+(way==='twist'?'selected':'')+'>'+esc(sidePaths[scene])+'</option></select></label>':''}
     <div class="county-choices"><button class="btn-primary" type="submit" ${options.length?'':'disabled'}>核对人员与费用</button></div></form>`}
     <details id="m348VenueStats" class="county-plan"><summary>本街景活动统计 · 本人</summary>${statsMarkup(ui,a.id,scene)}</details>
@@ -229,6 +232,9 @@
   root.querySelector('[data-m348-cancel]')?.addEventListener('click',()=>stillHere()?again(kind,[],'pick','已取消本次，不扣费、不计数。'):ui.closeModal());
   const search=root.querySelector('#m348Search');
   const single=root.querySelector('#m348SingleGuest');
+  let page=0;
+  const groupMembers=[...root.querySelectorAll('[data-m348-search]')];
+  const groupPager=root.querySelector('#m3103GroupPager');
   const repaint=()=>{
     const key=(search?.value||'').trim().toLowerCase();
     if(single){
@@ -241,10 +247,22 @@
       single.disabled=!menu.length;
       root.querySelector('#m3101GuestMatches').textContent='找到 '+menu.length+' 位人物';
       root.querySelector('#m348Choose [type=submit]').disabled=!menu.length;
-    }else root.querySelectorAll('[data-m348-search]').forEach(row=>row.hidden=!row.dataset.m348Search.toLowerCase().includes(key));
+    }else if(groupPager){
+      const matching=groupMembers.filter(row=>row.dataset.m348Search.toLowerCase().includes(key));
+      const pages=Math.max(1,Math.ceil(matching.length/5));page=Math.min(pages-1,Math.max(0,page));
+      const shown=new Set(matching.slice(page*5,page*5+5));for(const row of groupMembers)row.hidden=!shown.has(row);
+      root.querySelector('#m3103GroupCount').textContent='符合 '+matching.length+' 位 · 已选 '+groupMembers.filter(x=>x.querySelector('input').checked).length+' 位 · 第 '+(page+1)+' / '+pages+' 页';
+      groupPager.hidden=pages<=1;
+      groupPager.querySelector('[data-m3103-group-page="-1"]').disabled=!page;
+      groupPager.querySelector('[data-m3103-group-page="1"]').disabled=page>=pages-1;
+    }
   };
-  if(search)search.oninput=repaint;
-  if(single)repaint();
+  if(search)search.oninput=()=>{page=0;repaint();};
+  if(groupPager){
+    groupPager.querySelectorAll('button').forEach(b=>b.onclick=()=>{page+=Number(b.dataset.m3103GroupPage);repaint();});
+    groupMembers.forEach(row=>row.querySelector('input').addEventListener('change',repaint));
+  }
+  if(single||groupPager)repaint();
   const choose=root.querySelector('#m348Choose');
   if(choose)choose.onsubmit=e=>{
     e.preventDefault();if(!stillHere()){ui.closeModal();return;}
