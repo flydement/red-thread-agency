@@ -38,7 +38,9 @@
     if(lockedActor)draft.actor=lockedActor;
     const canSelect=people.some(p=>p.id===draft.actor);
     if(!canSelect)draft.actor=lockedActor||people[0]?.id||'';
-    const actor=people.find(p=>p.id===draft.actor);
+    const onRoster=people.find(p=>p.id===draft.actor);
+    const self=lockedActor&&window.N2?.actor?.()?.id===lockedActor?full.get(lockedActor):null;
+    const actor=onRoster||(self?{...self,relation:'outside',relationshipLabel:'仅可管理既有关系'}:null);
     const isMine=t=>Boolean((lockedActor||actor?.id)&&t.people.some(p=>p.id===(lockedActor||actor?.id)));
     const myThreads=threads.filter(isMine);
     const active=myThreads.find(t=>t.id===draft.thread&&!t.ended);
@@ -52,7 +54,7 @@
     const state=eng.state;
     const incumbent=actor?[...(state.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m)),...(state.dating||[])]
       .map(r=>[r.male?.id,r.female?.id]).find(ids=>ids.includes(actor.id)):null;
-    const targetPool=people.filter(p=>p.id!==actor?.id&&!(incumbent||[]).includes(p.id));
+    const targetPool=onRoster?people.filter(p=>p.id!==actor?.id&&!(incumbent||[]).includes(p.id)):[];
     const query=draft.query.trim().toLowerCase();
     const matches=targetPool.filter(p=>!query||[p.name,p.relationshipLabel,p.gender==='F'?'女':'男',p.age].some(x=>String(x??'').toLowerCase().includes(query)));
     const options=targetPool.map(p=>`<option value="${esc(p.id)}"${p.id===draft.target?' selected':''}>${esc(personName(p)+' · '+(p.relationshipLabel||'成年人物'))}</option>`).join('');
@@ -62,6 +64,7 @@
     const issue=check&&!check.ok?check.reason||check.msg:'';
     const existing=target&&myThreads.find(t=>!t.ended&&t.people.some(p=>p.id===target.id));
     const peer=active&&active.people.find(p=>p.id!==actor?.id);
+    const canEnd=Boolean(active&&lockedActor&&actor?.id===lockedActor&&window.N2?.actor()?.id===lockedActor);
     const currentCheck=peer?how(peer):null;
     const currentPartner=peer&&incumbent?.includes(peer.id)?window.PrivatePartnerDaily.view(eng,actor.id):null;
     const threadLabel=t=>`私密沟通 ${t.intimateCount||0} 次 · 好感 ${t.affinity||0}/100${t.discovered?' · 已发现':t.discoveryRisk?' · 发现风险 '+t.discoveryRisk+'%':''}`;
@@ -84,8 +87,8 @@
         }).join('')}</div>
         <div class="pc-thread-count"><span>累计私密沟通</span><strong>${t.intimateCount||0}</strong><span>次</span></div>
         <div class="pc-thread-meta">
-          <span class="pc-thread-status is-${state}">${status}</span><span>好感 ${t.affinity||0}/100</span>
-          ${t.discovered?'<span class="pc-thread-alert">已被发现</span>':t.discoveryRisk?`<span class="pc-thread-alert">发现风险 ${t.discoveryRisk}%</span>`:''}
+          <div class="pc-thread-metrics"><span class="pc-thread-status is-${state}">${status}</span><span>好感 ${t.affinity||0}/100</span>
+          ${t.discovered?'<span class="pc-thread-alert">已被发现</span>':t.discoveryRisk?`<span class="pc-thread-alert">发现风险 ${t.discoveryRisk}%</span>`:''}</div>
           ${who?`<button type="button" class="pc-thread-cta btn-subtle" data-pc-thread="${esc(t.id)}" aria-label="${esc((switches?'以 '+who.name+' 的身份打开 ':'打开 ')+names+' 的互动')}"${active?.id===t.id?' aria-current="true"':''}>${switches?esc('以 '+who.name+' 互动'):'互动 ›'}</button>`:'<span class="pc-thread-cta pc-thread-readonly">仅查看记录</span>'}
         </div>
       </article>`;
@@ -128,6 +131,7 @@
         </div>
       </details>
       </div>
+      ${canEnd?`<div class="pc-active-end"><button type="button" class="btn-danger-subtle" id="pcEndRelationship">结束关系</button></div>`:''}
       </div>
     </details>`:'';
     const rosterSection=`
@@ -153,25 +157,26 @@
     })():'';
     host.innerHTML=tabs+`<section class="county-panel pc-desk" aria-label="私密伴侣沟通" id="privateCompanionDesk">
       <div class="county-title"><h2 class="section-heading">私密伴侣台账 <span class="relationship-tab-count" aria-label="${(lockedActor?myThreads:threads).length} 段关系记录">${(lockedActor?myThreads:threads).length}</span></h2></div>
-      <p class="item-desc">台账只与现任之外的人往来。先聊天、送礼提升这里的好感，满 60 后才可主动发起或接受专属来信，进入私密沟通。</p>
+      <p class="item-desc">这里只记录与现任之外的往来。聊天或送礼可增加好感，满 60 后可发起或接受专属邀请。</p>
       ${!model.enabled?'<p class="county-plan">请先开启成人关系与家庭剧情。</p>':!actor?`<p class="county-plan">暂无可操作的成年人物，可查看既有记录。</p>${rosterSection}`:`
-      <div class="pc-selects"><label>当前操作身份
-        <select id="pcActor" aria-describedby="pcActorMarital" ${lockedActor?'disabled':''}>${people.map(p=>`<option value="${esc(p.id)}" ${p.id===actor.id?'selected':''}>${esc(personName(p)+' · '+marriageStatus(p,full))}</option>`).join('')}</select>
-        <small id="pcActorMarital" class="item-desc">婚姻状态：${esc(marriageStatus(actor,full))}</small></label>
-        <label class="pc-target-select">选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label></div>
-      <div class="county-choices"><button class="btn-subtle" type="button" id="pcAutoMatch">自动匹配</button></div>
-      ${target?`<button type="button" class="btn-subtle btn-xs ledger-mobile-shortcut" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}
+      <div class="pc-selects${lockedActor?' pc-locked-selects':''}">${lockedActor?`<div class="pc-locked-actor"><span>当前身份</span> <strong>${esc(actor.name)}</strong><small id="pcActorMarital">${esc(marriageStatus(actor,full))}</small></div>`: `<label>当前操作身份
+        <select id="pcActor" aria-describedby="pcActorMarital">${people.map(p=>`<option value="${esc(p.id)}" ${p.id===actor.id?'selected':''}>${esc(personName(p)+' · '+marriageStatus(p,full))}</option>`).join('')}</select>
+        <small id="pcActorMarital" class="item-desc">婚姻状态：${esc(marriageStatus(actor,full))}</small></label>`}
+        ${onRoster?`<label class="pc-target-select">选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label>`:
+          '<p class="item-desc">当前身份不能发起新邀请，仍可管理本人的既有关系。</p>'}</div>
+      ${onRoster?`<div class="pc-target-tools${target?' has-target':''}"><button class="btn-subtle" type="button" id="pcAutoMatch">自动匹配</button>
+      ${target?`<button type="button" class="btn-subtle btn-xs" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}</div>`:''}
       ${target?`<div class="county-plan pc-preview" id="pcSelectedPreview">${selectedPortrait}
-        <p class="item-desc">${esc(issue||(existing?'已建立记录，可直接打开互动。':'开场资格已满足；对方仍然可以拒绝。'))}</p>
-        ${social?`<p class="item-desc" id="pcSocialStatus">台账好感 ${social.affinity||0}/100 · 普通聊天 ${social.chatCount||0} 次 · 礼物 ${social.giftCount||0} 次</p>`:''}
+        ${social?`<div class="pc-social-overview" id="pcSocialStatus"><span>好感 <b>${social.affinity||0}/100</b></span>
+          <span>普通聊天 <b>${social.chatCount||0}</b> 次</span><span>礼物 <b>${social.giftCount||0}</b> 次</span></div>`:''}
         ${!existing?`<div class="pc-disclosure-stack">${socialFolds('social')}</div>`:''}
         ${existing?`<button type="button" class="btn-subtle" data-pc-thread="${esc(existing.id)}">打开既有互动</button>`:`
-          <label class="county-opt"><input type="checkbox" id="pcConfirm" ${draft.confirm?'checked':''}>以当前人物身份确认发起邀请</label>
-          <div class="county-choices">
-            <button type="button" class="btn-primary" id="pcStart" ${issue||!draft.confirm?'disabled':''}>主动发起沟通</button>
-            <button type="button" class="btn-subtle" id="pcMail" ${issue||!draft.confirm?'disabled':''}>寄送专属邀请</button></div>`}
+          <div class="pc-invite-controls"><p class="item-desc">${esc(issue||'开场资格已满足；对方仍然可以拒绝。')}</p>
+            <label class="county-opt"><input type="checkbox" id="pcConfirm" ${draft.confirm?'checked':''}>以当前人物身份确认发起邀请</label>
+            <div class="pc-invite-buttons"><button type="button" class="btn-primary" id="pcStart" ${issue||!draft.confirm?'disabled':''}>主动发起沟通</button>
+              <button type="button" class="btn-subtle" id="pcMail" ${issue||!draft.confirm?'disabled':''}>寄送专属邀请</button></div></div>`}
       </div>`:''}
-      <details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
+      ${onRoster?`<details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
         <label>按姓名或身份筛选 <input id="pcSearch" type="search" value="${esc(draft.query)}" placeholder="姓名、身份或年龄"></label>
         <div class="pc-people">${matches.slice(0,draft.limit).map(p=>{
           const gate=how(p);
@@ -179,9 +184,9 @@
         }).join('')}</div>
         ${matches.length>draft.limit?`<button type="button" class="btn-subtle" id="pcMore">再看 ${Math.min(12,matches.length-draft.limit)} 位</button>`:''}
         ${matches.length?'':'<p class="item-desc">没有匹配的人物。</p>'}
-      </details>
+      </details>`:''}
       ${rosterSection}
-      <p class="item-desc pc-notice" id="pcNotice" role="status">${draft.noticeArea?'':esc(draft.notice)}</p>
+      <p class="item-desc pc-notice" id="pcNotice" role="status" tabindex="-1">${draft.noticeArea?'':esc(draft.notice)}</p>
       ${interaction}`}
       </section>`;
 
@@ -189,7 +194,9 @@
     if(personalBadge&&model.enabled)personalBadge.textContent='私密伴侣 ('+myThreads.length+')';
     function render({focus='',scroll=false}={}){
       if(!host.isConnected)return;
+      const prior=scroll?null:ui.captureScrollState?.();
       draw(host,draft,{tabs,lockedActor,onInbox});
+      if(prior)ui.restoreScrollState?.(prior);
       if(scroll)host.querySelector('#pcActive')?.scrollIntoView({block:'nearest'});
       if(focus)host.querySelector(focus)?.focus({preventScroll:true});
     }
@@ -294,6 +301,32 @@
     host.querySelectorAll('[data-pc-fold]').forEach(el=>el.addEventListener('toggle',()=>{
       if(host.contains(el))draft.folds[el.dataset.pcFold]=el.open;
     }));
+    host.querySelector('#pcEndRelationship')?.addEventListener('click',event=>{
+      const trigger=event.currentTarget;
+      if(!canEnd||!peer||host.querySelector('#pcEndDialog'))return;
+      const valid=()=>trigger.isConnected&&eng.state===state&&window.N2?.actor()?.id===lockedActor&&draft.thread===active.id;
+      if(!valid())return;
+      const dialog=document.createElement('dialog');
+      dialog.id='pcEndDialog';dialog.className='m344-purchase-dialog';
+      dialog.setAttribute('aria-labelledby','pcEndTitle');
+      dialog.innerHTML=`<h3 id="pcEndTitle">确认结束关系？</h3><p>只结束与 <strong>${esc(peer.name)}</strong> 的这段关系。既有记录和已登记的子女计划保留，不收费。</p>
+        <p class="item-desc" role="status"></p><div class="pc-invite-buttons"><button type="button" class="btn-subtle" id="pcEndCancel">取消</button>
+        <button type="button" class="btn-danger-subtle" id="pcEndConfirm">确认结束</button></div>`;
+      host.append(dialog);
+      const cancel=dialog.querySelector('#pcEndCancel'),confirm=dialog.querySelector('#pcEndConfirm');
+      const dismiss=()=>{dialog.close();dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});};
+      cancel.onclick=dismiss;
+      dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
+      dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation();});
+      confirm.onclick=()=>{
+        if(!dialog.open||!valid())return dismiss();
+        confirm.disabled=true;
+        const out=api.end(eng,active.id,lockedActor,{confirmed:true});
+        if(!out.ok){dialog.querySelector('[role=status]').textContent=out.msg;confirm.disabled=false;return;}
+        dismiss();draft.thread='';draft.folds={};commit(out,{focus:'#pcNotice'});
+      };
+      dialog.showModal();cancel.focus({preventScroll:true});
+    });
     host.querySelectorAll('[data-pc-intimate-mode]').forEach(trigger=>trigger.addEventListener('click',()=>{
       const mode=trigger.dataset.pcIntimateMode;
       if(!active||trigger.disabled)return;

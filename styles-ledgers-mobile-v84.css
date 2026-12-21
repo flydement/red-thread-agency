@@ -631,3 +631,51 @@
 .m342-anonymous-desk #anonymousEnrollment>.county-choices button {min-height:44px;white-space:normal}
 .m342-anonymous-feedback:empty {display:none}
 .m342-anonymous-feedback:not(:empty) {padding:.5rem;background:#eee7d8;border-left:3px solid #765741}
+
+/* Personal identity is fixed here; only the communication target is a picker. */
+#privateCompanionDesk .pc-locked-selects {grid-template-columns:minmax(0,1fr);gap:8px}
+#privateCompanionDesk .pc-locked-actor {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;padding:6px 8px;border-radius:7px;background:#f8f3e9}
+#privateCompanionDesk .pc-locked-actor :is(span,small) {color:var(--text-muted);font-size:.8rem}
+#privateCompanionDesk .pc-target-tools {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:6px 0}
+#privateCompanionDesk .pc-target-tools.has-target {grid-template-columns:repeat(2,minmax(0,1fr))}
+#privateCompanionDesk .pc-target-tools button {min-height:44px;min-width:0;white-space:normal;padding:5px}
+#privateCompanionDesk #pcSelectedPreview {display:grid;align-items:start;gap:8px;margin:6px 0 9px;padding:9px;border-radius:9px}
+#privateCompanionDesk #pcSelectedPreview .pc-disclosure-stack {margin:0}
+#privateCompanionDesk .pc-social-overview {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;font-size:.8rem}
+#privateCompanionDesk .pc-social-overview span,#privateCompanionDesk .pc-thread-metrics>span {padding:3px 6px;border-radius:5px;background:#f8f3e9}
+#privateCompanionDesk .pc-invite-controls {display:grid;gap:6px;padding-top:7px;border-top:1px solid #ded1c2}
+#privateCompanionDesk .pc-invite-controls p {margin:0}
+#privateCompanionDesk .pc-invite-controls label {display:flex;align-items:center;gap:6px;margin:0;min-height:42px;min-width:0}
+:is(#privateCompanionDesk,#pcEndDialog) .pc-invite-buttons {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+:is(#privateCompanionDesk,#pcEndDialog) .pc-invite-buttons button {min-height:44px;min-width:0;white-space:normal;padding:5px}
+#privateCompanionDesk .pc-thread-meta {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+#privateCompanionDesk .pc-thread-metrics {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;min-width:0}
+#privateCompanionDesk .pc-thread-metrics>.is-ready {background:#dceee2}
+#privateCompanionDesk .pc-thread-metrics>.is-done {background:#eae0d1}
+#privateCompanionDesk .pc-thread-cta {max-width:7rem;min-height:44px;white-space:normal}
+#privateCompanionDesk .pc-active-end {border-top:1px solid #ded1c2;padding-top:6px}
+#privateCompanionDesk .pc-active-end button {min-height:44px}
+
+#relationshipDesk .m3138-ledger-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#relationshipDesk .m3138-ledger-filters .m3138-ledger-search {grid-column:1/-1}
+#relationshipDesk .m342-case-top {display:grid;grid-template-columns:minmax(0,1fr) max-content}
+#relationshipDesk .m342-case-top > :first-child {justify-self:start;min-width:0;overflow-wrap:anywhere}
+#relationshipDesk .relationship-case .relationship-pair {padding-block:6px}
+.m3138-case-buttons {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.m3138-case-buttons button {min-width:0;min-height:44px;padding:5px 8px;white-space:normal;overflow-wrap:anywhere}
+.m3138-case-buttons > button:last-child:nth-child(odd) {grid-column:1/-1}
+.m3138-case-buttons:empty {display:none}
+#modalSheet.m3138-case-modal {padding:0;scroll-padding-top:60px}
+#m3138OfficeCase .m3138-case-body {display:grid;gap:8px;min-width:0}
+#m3138OfficeCase .m3138-case-overview {display:grid;gap:6px;min-width:0;padding:8px;border:1px solid #ded0be;border-radius:8px;background:#fffaf1}
+#m3138OfficeCase .m3138-case-body > *,#m3138OfficeCase .m3138-case-overview :is(p,.county-plan) {margin:0}
+#m3138OfficeCase .m3138-case-status {display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:.82rem}
+#m3138OfficeCase .relationship-controls {margin:0;padding:8px}
+#m3138OfficeCase .relationship-controls h3 {margin:0 0 5px}
+#m3138OfficeCase .relationship-controls .relationship-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#m3138OfficeCase .relationship-controls .relationship-filters {margin:6px 0}
+#m3138OfficeCase .relationship-controls :is(input,select) {max-width:100%;min-width:0}
+@media(min-width:360px) {
+  #relationshipDesk .relationship-case .relationship-pair .relationship-person,
+  #m3138OfficeCase .m3138-case-overview .relationship-pair .relationship-person {flex-direction:row;align-items:center;text-align:start}
+}
