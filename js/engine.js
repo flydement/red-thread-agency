@@ -2694,6 +2694,7 @@
       this.state.members = this.state.members.filter(m => m.id !== male.id && m.id !== female.id);
       this.state.stats.totalDeals = (this.state.stats.totalDeals || 0) + 1;
       this.addEventLog('沙盒撮合', `快速撮合 ${male.name} 与 ${female.name} 结成家庭`, 'general');
+      this.applyNewMarriageDistrict(marriage);
       this.saveGame();
       return { ok: true, marriage, msg: `已快速撮合 ${male.name} & ${female.name} 成为已婚家庭！` };
     }
@@ -4032,12 +4033,26 @@
         this.changeReputation({ conscience: 6, reliable: 3 }, '真心护航未婚先孕准妈妈收获温暖归宿');
       }
       this.checkCommissions('marriage', { male, female, isForced });
+      this.applyNewMarriageDistrict(marriageRecord);
       this.saveGame();
       this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced });
       return { ok: true, marriage: marriageRecord, totalEarned };
     }
 
     // ====================== 婚后跟踪关怀与事件处理 ======================
+    applyNewMarriageDistrict(marriage) {
+      const left=marriage?.male,right=marriage?.female;
+      if(!left?.id||!right?.id||left.id===right.id)return;
+      // The legacy male/female keys are display slots; same-sex pairs use the left slot.
+      const anchor=left.gender!==right.gender&&right.gender==='M'?right:left;
+      const district=typeof anchor.district==='string'?anchor.district.trim():'';
+      if(!district)return;
+      const roster=window.FamilyLife.roster(this);
+      for(const person of [left,right]){
+        for(const copy of new Set([person,...(roster.get(person.id)||[])]))copy.district=district;
+      }
+    }
+
     computeInitialCompatibility(male, female, pairEval = null, isForced = false) {
       if (!male || !female) return 55;
       let baseAvg = 58;
@@ -6346,6 +6361,7 @@
         this.checkCommissions('marriage', { male, female, isForced: false });
         this.recordWeeklyProgress('goal_match');
       }
+      this.applyNewMarriageDistrict(marriageRecord);
       this.saveGame();
       this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced: false });
       return {

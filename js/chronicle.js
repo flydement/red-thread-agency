@@ -478,6 +478,7 @@
       const children=type==='family'?[{id:'kid_'+(eng.uid++),nickname:'小禾',gender:'f',age:5,birthYear:Math.max(1,s.year-5),birthMonth:2,lastAgedYear:s.year,householdParentIds:[female.id,male.id],householdParentLabels:[female.name,male.name]}]:[];
       Object.assign(pair,{forced:false,satisfaction:65,monthsMarried:24,feeCollected:1000,children,spousePatience:{male:70,female:70},spouseGrievance:{male:'',female:''},revisitHistory:[],warmCount:0,lastRevisit:null});
       s.marriages.unshift(pair);
+      eng.applyNewMarriageDistrict(pair);
     }else{
       Object.assign(pair,{affection:85,dates:3,daysDating:21,weeksDating:3,startedDate:eng.getDateString(),lastChatDay:-1,lastDateDay:-1});
       s.dating.unshift(pair);
