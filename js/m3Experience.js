@@ -149,7 +149,14 @@
     if(unique.size!==new Set(people.map(p=>p?.id)).size)return;
     const participants=[...unique.values()];
     const quality=window.M3115IntimacyQuality?.makeSession(e,participants,activity,occurrences);
-    const details=window.M386ExperienceDetails?.settled(e,participants,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,quality?.pair);
+    const harmonies=new Map();
+    const onPair=(a,b,types,qty=1)=>{
+      quality?.pair(a,b,types,qty);
+      const key=JSON.stringify([a.id,b.id].sort());
+      const row=harmonies.get(key)||{a,b,qty:0};
+      row.qty+=qty;harmonies.set(key,row);
+    };
+    const details=window.M386ExperienceDetails?.settled(e,participants,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,onPair);
     for(const id of unique.keys()){
       const row=entry(e,id)||{},shared={...row.shared335},unsafe={...row.sharedUnprotected343};
       for(const other of unique.keys())if(other!==id){
@@ -162,6 +169,7 @@
         ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+increment).toString(),sharedUnprotected343:unsafe}:{}),
         ...(countForRank?{count:(count(e,id)+increment).toString(),rankEvents335:(normalize(row.rankEvents335)+increment).toString()}:{})});
     }
+    for(const {a,b,qty} of harmonies.values())window.M3123Harmony?.encounter(e,a,b,qty);
     if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,participants,activity);
     quality?.notify();
   }

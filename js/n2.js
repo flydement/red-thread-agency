@@ -435,7 +435,7 @@
   function openUnspokenSecrets(ui,opts={}){
     const a=actor();if(!a)return;
     const esc=ui.escapeAttr,entries=getUnspokenSecretEntries(a.id),set=new Set(entries.map(x=>x.text));
-    const catalog=E().getUnspokenSecretEffectCatalog?.()||[],presets=E().getUnspokenSecretPresets();
+    const catalog=(E().getUnspokenSecretEffectCatalog?.()||[]).filter(ef=>!ef.gender),presets=E().getUnspokenSecretPresets(a);
     const returnToProfile=Boolean(opts.returnToProfile);
     const renderAgain=(feedback='')=>openUnspokenSecrets(ui,{...opts,feedback});
     ui.openModal(`<div class="n2-sheet-head"><h2 class="section-heading">🔒 不能说的秘密 · ${esc(a.name)}</h2>
@@ -448,7 +448,7 @@
       </div>
       <div class="n2-secret-section">
         <h3>快速点选添加（每项均有独立效果）</h3>
-        <div class="n2-secret-presets">${presets.map((item,i)=>{const eff=E().normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${esc(eff?.desc||'')}"><span>${set.has(item)?'✓ ':'+ '}${esc(item)}</span>${eff?.label?`<small class="n2-secret-preset-eff">${esc(eff.label)}</small>`:''}</button>`;}).join('')}</div>
+        <div class="n2-secret-presets">${presets.map((item,i)=>{const eff=E().normalizeUnspokenSecretEntry?.(item,a);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${esc(eff?.desc||'')}"><span>${set.has(item)?'✓ ':'+ '}${esc(item)}</span>${eff?.label?`<small class="n2-secret-preset-eff">${esc(eff.label)}</small>`:''}</button>`;}).join('')}</div>
       </div>
       <form id="n2SecretCustomForm" class="n2-secret-section">
         <label class="n2-label" for="n2SecretCustomInput">自定义私有属性（最多 30 字）
@@ -539,7 +539,7 @@
         <div class="profile-attr-card"><strong>生活</strong>住房：${esc(life.housing||'未登记')} · 代步：${esc(life.car||'未登记')} · 家庭：${esc(life.family||'未登记')} · 习惯：${esc(life.habit||'未登记')} · 存款：${esc(life.savings||'未登记')} · 心事：${esc(hObj?hObj.name:'无')}${a.age>=18&&((Number(p.sellBodyCount)||0)>0||(Number(p.bodyFeastCount)||0)>0)?` · 卖身 ${Number(p.sellBodyCount)||0} 次 · 人体盛宴 ${Number(p.bodyFeastCount)||0} 次`:''}</div>
       </div>
       <div class="county-choices n2-own-actions">
-        ${window.M3Body?`<button type="button" class="btn-jade" id="m310Appearance">我的外观 · 身体值 ${window.M3Body.score(a.id)}/1000</button>`:''}
+        ${window.M3Body?`<button type="button" class="btn-jade" id="m310Appearance">我的外观 · 身体值 ${window.M3Body.score(a.id)}/${window.M3Body.capacity(a.id)}</button>`:''}
         <button type="button" class="btn-subtle" id="n2ProfileFavToggle">${isFavorite(a.id)?'★ 已收藏主角（点击取消）':'☆ 收藏为主角'}</button>
         <button type="button" class="btn-subtle" id="n2ProfileToggleNoEx">${a.preferNoEx?'🚫 介意有前任：已开':'○ 介意有前任：未开'}</button>
         ${!a.isForeign?`<button type="button" class="btn-subtle" id="n2ProfileToggleIntl">${a.preferIntl?'🌍 偏好跨国恋：已开':'○ 偏好跨国恋：未开'}</button>`:''}
@@ -1246,10 +1246,19 @@
     el.querySelectorAll('[data-n2-fdating]').forEach(b=>b.onclick=()=>{const res=e.promoteFriendToDating(b.dataset.n2Fdating,{personalActorId:a.id});ui.toast(res.msg,res.ok?'gold':'warn');ui.renderAll();});
     el.querySelectorAll('[data-n2-fmarry]').forEach(b=>b.onclick=()=>{const res=e.promoteFriendToMarriage(b.dataset.n2Fmarry);ui.toast(res.msg,res.ok?'gold':'warn');ui.renderAll();});
   }
+  const marriageBackPanes=new WeakSet();
   function personal(ui){
     const a=actor();if(!a)return;
     const esc=ui.escapeAttr,p=profile(a.id),e=E(),s=e.state,el=document.getElementById('pane-'+ui.activeTab);
     if(!el)return;
+    if(ui.activeTab==='manage'&&!marriageBackPanes.has(el)){
+      marriageBackPanes.add(el);
+      el.addEventListener('click',event=>{
+        if(event.target.closest('[data-m3123-marriage-back]')&&actor()&&ui.activeTab==='manage'&&
+          ['outside','private-companion'].includes(ui.manageSubTab)&&window.HouseholdRelations?.adults(E()))
+          window.M3Marriage.open(ui);
+      });
+    }
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
     const sub=ui.manageSubTab||'todo';
     if(ui.activeTab==='manage'&&sub==='friends')window.AnonymousVenues?.reconcileFriends?.(e);
@@ -1274,18 +1283,20 @@
       ${navBtn('monastic','出家 ('+monCount+')')}
       ${navBtn('radio','八卦电台')}
     </div>`;
+    const marriageReturn=adultOn&&['outside','private-companion'].includes(sub)?
+      '<div class="county-choices m3123-ledger-return"><button type="button" class="btn-subtle" data-m3123-marriage-back>返回婚姻与隐情</button></div>':'';
     const adultPrompt=!adultOn?`<div class="county-plan n2-adult-cta"><strong>成人关系与家庭剧情未开启</strong><p class="item-desc">开启后可在个人模式直接游玩友邻、私密伴侣、第三者、匿名者、八卦电台与街坊传闻。</p><button type="button" class="btn-primary" data-n2-enable-adult>一键开启成人关系与家庭剧情</button></div>`:'';
     if(ui.activeTab==='manage'&&sub==='friends'){
       renderPersonalFriends(ui,el,nav,a,ownFriends);
     }else if(ui.activeTab==='manage'&&sub==='anonymous'){
       window.AnonymousLedger.render(ui,el,nav+adultPrompt);
     }else if(ui.activeTab==='manage'&&sub==='private-companion'){
-      ui.renderPrivateCompanionDesk(el,nav+adultPrompt,{lockedActor:a.id});
+      ui.renderPrivateCompanionDesk(el,nav+marriageReturn+adultPrompt,{lockedActor:a.id});
     }else if(ui.activeTab==='manage'&&sub==='neighbors'){
       const nData=window.NeighborAffairs?.snapshot(e);
       if(nData&&ui.renderNeighborAffairs)ui.renderNeighborAffairs(el,nav+adultPrompt,nData);
     }else if(ui.activeTab==='manage'&&sub==='outside'){
-      ui.renderRelationshipDesk(el,nav+adultPrompt);
+      ui.renderRelationshipDesk(el,nav+marriageReturn+adultPrompt);
     }else if(ui.activeTab==='manage'&&sub==='monastic'){
       ui.renderMonasticLedger(el,nav,{actorId:a.id});
     }else if(ui.activeTab==='manage'&&sub==='radio'){
@@ -1301,9 +1312,10 @@
         const tasks=personalToday(p),done=completed(tasks);
         const events=personalEvents(a.id);
         const ownIds=new Set(s.marriages.filter(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(q=>q.id===a.id)).map(m=>m.id));
-        const officeTodo=(e.getDailyTodoData({}).items||[]).filter(r=>r.targetId===a.id||ownIds.has(r.targetId));
-        const relatedView=officeTodo.length?`<h3>与我有关的事务所待办</h3>
-          <div class="n2-todo-grid">${officeTodo.map(r=>`<button type="button" class="btn-subtle n2-todo" ${r.targetId===a.id?
+        const personalAlerts=(e.getDailyTodoData({}).items||[]).filter(r=>
+          r.category==='pregnant'&&r.targetId===a.id||r.category==='low_compat'&&ownIds.has(r.targetId));
+        const relatedView=personalAlerts.length?`<h3>与我有关的提醒</h3>
+          <div class="n2-todo-grid">${personalAlerts.map(r=>`<button type="button" class="btn-subtle n2-todo" ${r.targetId===a.id?
             `data-n2-person="${esc(a.id)}"`:`data-n2-family="${esc(r.targetId)}"`}>${esc(r.categoryLabel)} · ${esc(r.reason)}</button>`).join('')}</div>`:'';
         const button=(event,key,label)=>`<button class="btn-subtle" type="button" data-n2-event="${esc(event.id)}" data-n2-event-act="${key}">${label}</button>`;
         const eventCards=events.map(event=>{

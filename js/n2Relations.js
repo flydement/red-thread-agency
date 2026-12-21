@@ -813,9 +813,14 @@
       if(!Number.isFinite(bal)||bal<fee)return bad(`余额不足，强行加入需要 ¥${fee.toLocaleString('zh-CN')}（当前 ¥${Number.isFinite(bal)?bal.toLocaleString('zh-CN'):0}），未扣款。`);
       if(!n2().pay(fee,actor.id))return bad('余额不足，未扣款。');
     }else{
+      const house=window.HouseholdRelations;
+      if(m.forced||actor.countyHouseholdPressure||target.countyHouseholdPressure||target.secretInvitationPreference===false||
+         (visibility==='open'&&(target.openRelationshipPreference===false||house.openMode?.(target)==='no'))||
+         window.FamilyLife?.related?.(e,actor.id,target.id)||e.romanticPreferenceReason?.(actor,target))
+        return bad('对方不愿或目前不适合建立这段关系，未扣费。');
       const appeal=n2().effectiveStat(actor.id,'appeal');
       const rap=Math.min(100,Math.max(0,Number(n2().rapport(target.id))||0));
-      const chance=Math.min(0.92,0.28+appeal*0.004+rap*0.004);
+      const chance=Math.min(0.92,0.28+appeal*0.004+rap*0.004+(house.harmonyChanceBonus?.(e,m)||0));
       if(rng()>=chance)return bad(`${target.name} 暂时拒绝了你的${visibility==='open'?'公开':'秘密'}第三者申请，未扣费。`);
     }
     const row={

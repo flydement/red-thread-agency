@@ -327,7 +327,7 @@
       ${id==='closeness'?'<option value="">日常相伴 · 不加数值</option>':''}
       ${Object.entries(options).map(([key,o])=>`<option value="${key}">${o.label}</option>`).join('')}</select></label>`;
     const scoreNow=window.M3Body.score(own.id);
-    const bodyChoices=()=>`<p class="item-desc">发起者身体值：${scoreNow}/1000</p>
+    const bodyChoices=()=>`<p class="item-desc">发起者身体值：${scoreNow}/${window.M3Body.capacity(own.id)}</p>
       <label class="n2-label">相处安排<select id="m318Option-body" ${reasons.body?'disabled':''}>
         <option value="">请选择</option>
         ${Object.entries(bodyPlans).map(([key,plan])=>`<option value="${key}" ${scoreNow<plan.min?'disabled':''}>${plan.min} · ${plan.label}</option>`).join('')}

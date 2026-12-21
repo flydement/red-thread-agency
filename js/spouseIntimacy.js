@@ -111,6 +111,7 @@
     const day=eng.state.day;
     for(const m of eng.state.marriages||[]){
       if(!m||m.spouseIntimacyLastAuto===day)continue;
+      if(window.M3123Harmony?.hasBarrier(eng,m)){delete m.spouseIntimacyProgress;continue;}
       const ctx=opted(eng)&&Number(m.satisfaction)>80?view(eng,m.id,idOf(m.male),m):null;
       if(!ctx?.canAct){
         delete m.spouseIntimacyProgress;

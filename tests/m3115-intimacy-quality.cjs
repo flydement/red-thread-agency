@@ -6,7 +6,7 @@ const c={id:'c',name:'丙',gender:'M',age:38,charm:100,appeal:100,flirt:60};
 const profiles={'p:a':{bodyCare:{baseScore:500,equipped:{head:{name:'帽子',id:'hat',points:30}}}},'p:b':{preferred3111:['hand']},'p:c':{preferred3111:[]}};
 const e={state:{day:1,n2:{profiles}}};
 const receipts=[];
-const window={GameEngine:e,CountyChronicle:{data:()=>({adults:true})},N2:{actor:()=>a,playable:()=>true,lookup:id=>[a,b,c].find(p=>p.id===id),profile:id=>profiles['p:'+id]??={},effectiveStat:(id,k)=>[a,b,c].find(p=>p.id===id)[k],save:()=>true},N2Items:{getItem:()=>({type:'consumable',name:'护理',bodyEffects:{head:20}}),removeItem:()=>({ok:true})},GameUI:{toast:s=>receipts.push(s)}};
+const window={GameEngine:e,CountyChronicle:{data:()=>({adults:true})},N2:{actor:()=>a,playable:()=>true,lookup:id=>[a,b,c].find(p=>p.id===id),profile:id=>e.state.n2.profiles['p:'+id]??={},effectiveStat:(id,k)=>[a,b,c].find(p=>p.id===id)[k],save:()=>true},N2Items:{getItem:()=>({type:'consumable',name:'护理',bodyEffects:{head:20}}),removeItem:()=>({ok:true})},GameUI:{toast:s=>receipts.push(s)}};
 const ctx=vm.createContext({window,document:{},queueMicrotask});
 for(const name of ['m386ExperienceDetails','m3Experience','m3115IntimacyQuality','m3Body'])
  vm.runInContext(fs.readFileSync(path.join(root,'js',name+'.js'),'utf8'),ctx);
@@ -82,5 +82,11 @@ async function flush(){await Promise.resolve();await Promise.resolve();}
   const beginner=breadthRating(0), experienced=breadthRating(20), veteran=breadthRating(100);
   assert.ok(beginner<experienced&&experienced<veteran);
   assert.ok(veteran-beginner<=7);
+  e.state={day:1,n2:{profiles:{'p:a':{bodyCare:{baseScore:990,equipped:{head:{name:'帽子',id:'hat',points:30}}}}}}};
+  assert.deepEqual([body.foundation('a'),body.score('a'),body.capacity('a')],[990,1020,1030]);
+  assert.equal(body.use('a','head','care').ok,true);
+  assert.deepEqual([body.foundation('a'),body.score('a'),body.capacity('a')],[1000,1030,1030]);
+  settle([a,b],['hand']);
+  assert.deepEqual([body.foundation('a'),body.score('a'),body.capacity('a')],[999,1029,1030]);
   console.log('M3.115 分类经验、逐人满意度、身体值、回滚与存档测试通过');
 })().catch(err=>{console.error(err);process.exit(1)});

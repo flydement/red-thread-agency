@@ -460,7 +460,7 @@
       return item(ui,actor,{id:'beauty-'+row.key,label:row.name,info:row.desc+' '+actual(q),price:row.price},blocked(q));
     }).join('');
     openPanel(ui,'美容医院',actor,
-      '<p class="county-plan">身体值 '+window.M3Body.score(actor.id)+'/1000 · 魅力 '+p.charm+' · 性感 '+p.appeal+' · 风骚 '+p.flirt+'</p>'+
+      '<p class="county-plan">身体值 '+window.M3Body.score(actor.id)+'/'+window.M3Body.capacity(actor.id)+' · 魅力 '+p.charm+' · 性感 '+p.appeal+' · 风骚 '+p.flirt+'</p>'+
       '<p class="item-desc">办理后立即生效，并记入「我的外观 → 道具历史」。只改变游戏属性，不产生背包物品、不占装备槽，也不改变生育或亲密意愿。</p>'+
       catalogSection('beauty-care','身体护理',cards(visible.filter(row=>!row.makeover&&!row.selfDescription)))+
       catalogSection('beauty-look','立绘焕新',cards(visible.filter(row=>row.makeover)))+

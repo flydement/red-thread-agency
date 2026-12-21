@@ -4630,13 +4630,13 @@
         </div>
 
         ${opts.fromAnonymous?askAnonymousHtml:''}
-        ${(()=>{const eng=window.GameEngine,entries=eng.getUnspokenSecretEntries?.(ch)||[],set=new Set(entries.map(x=>x.text)),presets=eng.getUnspokenSecretPresets?.()||[],catalog=eng.getUnspokenSecretEffectCatalog?.()||[];return `<details id="profileUnspokenSecrets" class="profile-fold n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
+        ${(()=>{const eng=window.GameEngine,entries=eng.getUnspokenSecretEntries?.(ch)||[],set=new Set(entries.map(x=>x.text)),presets=eng.getUnspokenSecretPresets?.(ch)||[],catalog=(eng.getUnspokenSecretEffectCatalog?.()||[]).filter(ef=>!ef.gender);return `<details id="profileUnspokenSecrets" class="profile-fold n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
           <summary>🔒 不能说的秘密 · 全局私有属性（${entries.length}）</summary>
           <p class="item-desc">红娘模式可直接增删并实时全局同步；个人模式下仅该人物自己可见（其他街坊不可见）。</p>
           ${entries.length?`<div class="n2-secret-chips">${entries.map((entry,i)=>`<span class="n2-secret-chip" title="${this.escapeAttr(entry.desc)}"><span class="n2-secret-chip-main"><strong>${this.escapeAttr(entry.text)}</strong><em class="n2-secret-eff">${this.escapeAttr(entry.label)}</em><button type="button" class="n2-secret-del" data-profile-secret-del="${i}" aria-label="移除${this.escapeAttr(entry.text)}" title="移除">×</button></span><small class="n2-secret-eff-desc">${this.escapeAttr(entry.desc)}</small></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">该人物暂未记录不能说的秘密。</p>'}
           <div class="n2-secret-section">
             <h3>快速点选添加 / 取消</h3>
-            <div class="n2-secret-presets">${presets.map((item,i)=>{const eff=eng.normalizeUnspokenSecretEntry?.(item);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-profile-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${this.escapeAttr(eff?.desc||'')}"><span>${set.has(item)?'✓ ':'+ '}${this.escapeAttr(item)}</span>${eff?.label?`<small class="n2-secret-preset-eff">${this.escapeAttr(eff.label)}</small>`:''}</button>`;}).join('')}</div>
+            <div class="n2-secret-presets">${presets.map((item,i)=>{const eff=eng.normalizeUnspokenSecretEntry?.(item,ch);return `<button type="button" class="n2-secret-preset${set.has(item)?' is-active':''}" data-profile-secret-preset="${i}" aria-pressed="${set.has(item)}" title="${this.escapeAttr(eff?.desc||'')}"><span>${set.has(item)?'✓ ':'+ '}${this.escapeAttr(item)}</span>${eff?.label?`<small class="n2-secret-preset-eff">${this.escapeAttr(eff.label)}</small>`:''}</button>`;}).join('')}</div>
           </div>
           <form id="profileSecretCustomForm" class="n2-secret-section">
             <label class="n2-label" for="profileSecretCustomInput">自定义私有属性（最多 30 字）
@@ -5369,7 +5369,7 @@
       }
 
       const profileSecretEntries = window.GameEngine.getUnspokenSecretEntries?.(ch) || [];
-      const profileSecretPresets = window.GameEngine.getUnspokenSecretPresets?.() || [];
+      const profileSecretPresets = window.GameEngine.getUnspokenSecretPresets?.(ch) || [];
       const profileSecretSet = new Set(profileSecretEntries.map(x => x.text));
       document.querySelectorAll('[data-profile-secret-del]').forEach(btn => btn.addEventListener('click', () => {
         const entry = profileSecretEntries[Number(btn.dataset.profileSecretDel)];

@@ -1,0 +1,32 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const p=(id,gender,fx)=>({id,gender,age:30,fx,status:'married'});
+const a=p('a','M'),b=p('b','F'),c=p('c','F'),d=p('d','M'),f=p('f','F'),g=p('g','M','male_intimacy_difficulty'),h=p('h','F','female_intimacy_difficulty');
+const pair=(id,male,female)=>({id,male,female,outsideRelations:[]});
+const yours=pair('m1',a,b),bg=pair('m2',d,f),limited=pair('m3',g,h);
+const prefs={a:['hand'],b:['hand'],d:['hand'],f:['hand']};
+const e={state:{day:1,adults:true,n2:{actorId:a.id},marriages:[yours,bg,limited]},isMarriageArchived:m=>!!m.archived,
+ getUnspokenSecretEntries:p=>p.fx?[{effect:p.fx}]:[]};
+const w={CountyChronicle:{data:s=>({adults:s.adults})},M386ExperienceDetails:{preference:(_,id)=>prefs[id]||[]}};
+vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../js/m3123Harmony.js'),'utf8'),{window:w});
+const H=w.M3123Harmony;
+H.start(e,yours);H.start(e,bg);H.start(e,limited);
+assert.deepEqual([H.value(e,yours),H.value(e,bg),H.value(e,limited)],[100,100,0]);
+assert.deepEqual([a.intimacyStatus,b.intimacyStatus,g.intimacyStatus,h.intimacyStatus],['experienced','experienced',undefined,undefined]);
+assert.equal(e.state.m36Experience,undefined);
+e.state.day=2;H.daily(e);H.daily(e);
+assert.deepEqual([H.value(e,yours),H.value(e,bg),H.value(e,limited)],[90,100,0]);
+H.encounter(e,a,b,2);assert.equal(H.value(e,yours),92);
+H.encounter(e,a,c);assert.equal(H.value(e,yours),92);
+yours.outsideRelations.push({lead:'male',person:c,state:'hidden'});
+H.encounter(e,c,a);assert.equal(H.value(e,yours),82);
+yours.outsideRelations[0].state='pressured';H.encounter(e,c,a);assert.equal(H.value(e,yours),82);
+for(let i=3;i<=13;i++){e.state.day=i;H.daily(e);}
+assert.equal(H.value(e,yours),0);
+assert.equal(H.lowStreak(e,yours),7);
+H.encounter(e,a,b,51);assert.equal(H.value(e,yours),51);assert.equal(H.lowStreak(e,yours),0);
+f.privateDailyIntimacyPreference=false;e.state.day++;H.daily(e);assert.equal(H.value(e,bg),90);
+delete f.privateDailyIntimacyPreference;e.state.day++;H.daily(e);assert.equal(H.value(e,bg),100);
+e.state.day++; e.state.adults=false; H.daily(e);H.encounter(e,a,b);assert.equal(H.value(e,bg),100);
+assert.equal(e.state.m36Experience['p:a'].actual335,undefined);
+console.log('M3.123 和谐初始值、默契不造次数、每日一次、手动加分、第三者扣分、七天与回升清零：通过');

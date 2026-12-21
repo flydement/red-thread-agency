@@ -53,3 +53,23 @@
 .m345-tea-check {display:flex;align-items:center;gap:.55rem;min-height:44px;padding:0 .4rem;border-bottom:1px solid #e2d7c7;overflow-wrap:anywhere;cursor:pointer}
 .m345-tea-check:last-child {border-bottom:0}
 .m345-tea-check input {flex:none;width:1.15rem;height:1.15rem;accent-color:#377659}
+
+.m3123-marriage-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;margin:.55rem 0;min-width:0}
+.m3123-marriage-metrics>div {min-width:0;display:grid;gap:.12rem;padding:.42rem .5rem;border:1px solid #ded0bb;border-radius:.52rem;background:#fffaf2}
+.m3123-marriage-metrics dt {font-size:.82rem;line-height:1.35;color:#625042}
+.m3123-marriage-metrics dd {margin:0;font-weight:800;font-size:1.1rem;white-space:nowrap;line-height:1.3;font-variant-numeric:tabular-nums}
+.m3123-marriage-metrics dd small {font-size:.74rem;color:#665648;font-weight:500}
+.m3123-marriage-metrics .m3123-harmony-card {background:#edf1e9;border-color:#c6d5c8}
+.m3123-harmony-card dd {color:#235744}
+.m3123-harmony-rules {margin:.2rem 0 .42rem}
+.m3123-harmony-rules > summary {display:list-item;cursor:pointer;min-height:44px;padding:.55rem 0;font-size:.86rem;color:#524837}
+@media (max-width:620px) {
+  .m3123-marriage-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+.m3123-related-ledgers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin:.5rem 0}
+.m3123-related-ledgers > button {display:grid;gap:.16rem;text-align:left;min-width:0;min-height:68px;white-space:normal;padding:.5rem .6rem}
+.m3123-related-ledgers small,.m3123-related-ledgers button>span {font-size:.8rem;line-height:1.35}
+.m3123-related-ledgers small {color:#655549}
+.m3123-related-ledgers button>span {color:#235744}
+.m3123-ledger-return button {min-height:44px}

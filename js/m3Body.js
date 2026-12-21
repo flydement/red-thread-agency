@@ -40,7 +40,9 @@
     const row=window.M3Clothing?.productArt(it.id,it.name);
     return [part,row?{...it,image:row.image||it.image,wearArt:row.wearArt,desc:row.desc}:it];
   }));
-  const effective=(base,equipped)=>Math.min(MAX,base+Object.values(equipped).reduce((total,it)=>total+it.points,0));
+  const gearPoints=equipped=>Object.values(equipped).reduce((total,it)=>total+it.points,0);
+  const effective=(base,equipped)=>base+gearPoints(equipped);
+  const capacity=(id,e=E())=>MAX+gearPoints(slots(id,e));
   const score=(id,e=E())=>effective(foundation(id,e),slots(id,e));
   const statNames=Object.freeze({charm:'魅力',appeal:'性感',flirt:'风骚'});
   const cleanStats=stats=>Object.entries(statNames).flatMap(([key,label])=>{
@@ -195,7 +197,7 @@
   function open(ui,{selected='head',onBack,backLabel='返回我的档案',notice='',focus=false,pending=null,historyFocus=false,partFocus=false,onShop=null}={}){
     const a=N().actor();if(!a||!N().playable(a))return;
     const part=byId.get(selected)||parts[0],s=score(a.id),b=benefits(a.id),rows=history(a.id).filter(r=>!r.adultOnly||adultAvailable(a.id)),esc=ui.escapeAttr;
-    const equipped=slots(a.id),current=equipped[part.id],choices=items(a.id,part.id);
+    const equipped=slots(a.id),current=equipped[part.id],choices=items(a.id,part.id),cap=MAX+gearPoints(equipped);
     const paused=storedSlots(a.id)[part.id]?.adultOnly&&!adultAvailable(a.id);
     const replacement=current&&choices.find(x=>pending?.id===x.id&&pending.old===current.id);
     const log=r=>{
@@ -215,9 +217,9 @@
       <header class="m310-head"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(a,{mode:'avatar',decorative:true})}</span>
         <div><p>个人档案 · ${esc(a.name)}</p><h2 class="section-heading">我的外观</h2></div>
         <button type="button" class="btn-subtle" id="m310Close">关闭</button></header>
-      <div class="m310-score"><div><strong>身体值</strong><b id="m310Score">${s} / ${MAX}</b></div>
-        <meter min="0" max="${MAX}" value="${s}" aria-label="当前身体值">${s} / ${MAX}</meter>
-        <small>基础 ${foundation(a.id)} · 装备附加 +${Object.values(equipped).reduce((sum,it)=>sum+it.points,0)}</small></div>
+      <div class="m310-score"><div><strong>身体值</strong><b id="m310Score">${s} / ${cap}</b></div>
+        <meter min="0" max="${cap}" value="${s}" aria-label="当前身体值">${s} / ${cap}</meter>
+        <small>基础 ${foundation(a.id)} / ${MAX} · 装备附加 +${gearPoints(equipped)}</small></div>
       <div class="m310-layout"><div class="m310-map" aria-label="全身示意图与部位">
         ${shape(a,equipped,esc)}${Object.entries(equipped).filter(([,it])=>!it.wearArt).map(([id,it])=>`<button type="button" class="m311-equipped-point"
           data-m310-part="${id}" data-m311-equipped="${id}" style="--mx:${markers[id][0]}%;--my:${markers[id][1]}%"
@@ -243,7 +245,7 @@
           ${!choices.length?'<button type="button" class="btn-subtle" id="m321GoShop">去服装店看看</button>':''}
           <p class="item-desc" id="m310Feedback" role="status">${esc(notice)}</p></div>
           <div class="m310-effects"><h3>当前身体值效果</h3><p class="item-desc">当前装备另加：魅力 +${statBonus(a.id,'charm')} · 性感 +${statBonus(a.id,'appeal')} · 风骚 +${statBonus(a.id,'flirt')}。与基础值分开。</p><dl>${effects.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
-            <details><summary>查看成长规则</summary><p>默认 500。道具增加基础值，装备仅附加。实际完成的分类扣基础值：轻量类 −1，其余普通类 −2，特殊类 −3；未登记分类按 −1 结算。装备不损耗。超过 500 后，每满 100 点，过夜多恢复 3 点精力，指定兼职和自愿亲密活动少消耗 1 点（至少消耗 1 点）；每满 200 点，用餐额外恢复 1 点。不改变亲密意愿、成功率或生育规则；已耗尽或濒死仍需去诊所。</p></details>
+            <details><summary>查看成长规则</summary><p>默认 500。基础上限 1,000。道具补基础值；装备同时提高当前总值和总上限。实际完成的分类扣基础值：轻量类 −1，其余普通类 −2，特殊类 −3；未登记分类按 −1 结算。装备不损耗。超过 500 后，每满 100 点，过夜多恢复 3 点精力，指定兼职和自愿亲密活动少消耗 1 点（至少消耗 1 点）；每满 200 点，用餐额外恢复 1 点。不改变亲密意愿、成功率或生育规则；已耗尽或濒死仍需去诊所。</p></details>
           </div></section></div>
       <section class="m310-history"><h3 id="m313History" tabindex="-1">道具历史</h3>${rows.length?`<ol>${rows.slice(0,5).map(log).join('')}</ol>
         ${rows.length>5?`<details><summary>更早记录（${rows.length-5} 条）</summary><ol start="6">${rows.slice(5).map(log).join('')}</ol></details>`:''}`:'<p>还没有使用记录。</p>'}</section>
@@ -285,5 +287,5 @@
     }else if(historyFocus)root.querySelector('#m313History')?.focus();
     else if(focus)(root.querySelector('#m311Confirm')||root.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
-  window.M3Body=Object.freeze({score,foundation,benefits,cost,history,use,open,parts,slots,recordService,statBonus,describeStats,preview,MAX});
+  window.M3Body=Object.freeze({score,capacity,foundation,benefits,cost,history,use,open,parts,slots,recordService,statBonus,describeStats,preview,MAX});
 })();

@@ -120,6 +120,7 @@
   }
   function privateStoryAllowed(eng,pair) {
     return Boolean(pair&&!pair.forced&&pair.male.id!==pair.female.id&&
+      (!(eng.state.marriages||[]).includes(pair)||!window.M3123Harmony?.hasBarrier(eng,pair))&&
       [pair.male,pair.female].every(p=>p.privateDailyIntimacyPreference!==false&&
         !(window.TodayPressure?.blocked(eng,p)??p.countyHouseholdPressure))&&
       !['male','female'].some(role=>pair.spouseIntimacyPrefs?.[role]==='no')&&
@@ -479,6 +480,7 @@
       Object.assign(pair,{forced:false,satisfaction:65,monthsMarried:24,feeCollected:1000,children,spousePatience:{male:70,female:70},spouseGrievance:{male:'',female:''},revisitHistory:[],warmCount:0,lastRevisit:null});
       s.marriages.unshift(pair);
       eng.applyNewMarriageDistrict(pair);
+      window.M3123Harmony?.start(eng,pair);
     }else{
       Object.assign(pair,{affection:85,dates:3,daysDating:21,weeksDating:3,startedDate:eng.getDateString(),lastChatDay:-1,lastDateDay:-1});
       s.dating.unshift(pair);

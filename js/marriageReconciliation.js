@@ -27,12 +27,15 @@
     }else if(exposedRowId&&!m.exposureChoice.exposedRowId)m.exposureChoice.exposedRowId=exposedRowId;
     return true;
   }
-  function challenge(m,key){
+  function challenge(m,key,eng=window.GameEngine){
     const c=m.exposureChoice,partner=who(m),preference=mode(partner);
     if(key==='divorce')return 0;
     if(c.strict||preference==='strict')return 0;
     const penalty={auto:0,normal:.04,strong:.14,very:.24}[preference]||0;
-    return Math.max(.04,Math.min(.86,.12+score(c.base)*.004-penalty+choices[key].bonus));
+    const outside=c.kind==='outside'||(c.kind==='radio'&&c.exposedRowId&&
+      m.outsideRelations?.some(row=>row?.id===c.exposedRowId&&!row.coerced));
+    const bonus=outside&&eng?(window.HouseholdRelations?.harmonyChanceBonus?.(eng,m)||0):0;
+    return Math.max(.04,Math.min(.86,.12+score(c.base)*.004-penalty+choices[key].bonus+bonus));
   }
   function resolve(eng,id,key,rng=Math.random,{personalId=null}={}){
     const m=list(eng).find(p=>p.id===id);
@@ -40,10 +43,10 @@
     const pendingRecord=m.exposureChoice,partner=who(m),choice=choices[key];
     const requester=[m.male,m.female].find(p=>p.id!==partner.id);
     if(personalId!==null&&(window.N2?.actor()?.id!==personalId||!(personalId===requester?.id||(personalId===partner.id&&key==='divorce'))))return {ok:false,msg:'只能代表本人作出婚姻决定。'};
-    if(key!=='divorce'&&challenge(m,key)===0)return {ok:false,msg:'对方是精神洁癖，不接受任何挽留。未扣费。'};
+    if(key!=='divorce'&&challenge(m,key,eng)===0)return {ok:false,msg:'对方是精神洁癖，不接受任何挽留。未扣费。'};
     const balance=personalId===null?eng.state.money:window.N2.balance(personalId,'personal');
     if(choice.cost&&!(balance>=choice.cost))return {ok:false,msg:personalId===null?'游戏币不足，未提出付费挽留。':'个人钱包余额不足，未提出付费挽留。'};
-    const stays=key!=='divorce'&&rng()<challenge(m,key);
+    const stays=key!=='divorce'&&rng()<challenge(m,key,eng);
     delete m.exposureChoice;
     let msg;
     if(stays){

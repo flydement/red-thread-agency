@@ -145,17 +145,34 @@
   };
   function open(ui,feedback=''){
     const c=context();if(!c)return ui.toast('请先选择成年角色。','warn');
+    const state=c.e.state;
     const {m,mate,q,crisis,enabled,progress}=c,esc=ui.escapeAttr,option=q?.options||[];
     const history=(c.e.state.relationshipDisclosures||[]).filter(row=>row?.actorId===c.a.id||row?.partnerId===c.a.id).slice(-5).reverse();
     const canAsk=crisis&&crisis.partnerId!==c.a.id;
     const block=repairBlock(c,!c.recovering);
+    const outsideCount=enabled?window.HouseholdRelations.profileOutsideCases?.(c.e,c.a.id)?.length||0:0;
+    const privateCount=enabled?window.PrivateCompanion?.count?.(c.e,c.a.id)||0:0;
     ui.openModal(`<section id="m3Marriage" class="n2-street-panel m341-action-panel">
       <header class="n2-street-top"><h2 class="section-heading">我的婚姻与隐情</h2><button type="button" class="btn-subtle" id="m3MarriageClose">关闭</button></header>
       <p class="item-desc">${esc(c.a.name)} · 个人钱包 ${cash(N().balance(c.a.id,'personal'))}</p>
       <p id="m3MarriageFeedback" role="status">${esc(feedback)}</p>
       ${!enabled?`<article class="county-plan"><p>开启后可处理成年角色的婚姻危机、外遇坦白与伴侣关系。默认关闭。</p><button type="button" class="btn-primary" id="m3MarriageEnable">开启成人关系剧情</button></article>`:`
-      ${m?`<article class="county-plan"><h3>与 ${esc(mate.name)} 的婚姻</h3><div class="m341-metrics"><span>满意度 <strong>${score(m.satisfaction)}</strong></span><span>契合度 <strong>${score(m.compatibility)}</strong></span><span>伴侣信任 <strong>${score(mate.trust)}/100</strong></span></div>
+      ${m?`<article class="county-plan"><h3>与 ${esc(mate.name)} 的婚姻</h3><dl class="m3123-marriage-metrics" aria-label="婚姻指标">
+        <div><dt>满意度</dt><dd>${score(m.satisfaction)}<small> / 100</small></dd></div>
+        <div><dt>契合度</dt><dd>${score(m.compatibility)}<small> / 100</small></dd></div>
+        <div><dt>伴侣信任</dt><dd>${score(mate.trust)}<small> / 100</small></dd></div>
+        <div class="m3123-harmony-card"><dt>性和谐</dt><dd data-m3123-harmony>${score(window.M3123Harmony?.value(c.e,m),100)}<small> / 100</small></dd></div>
+      </dl>
+      <details class="m3123-harmony-rules"><summary>和谐度规则</summary>
+        <p class="item-desc">每日 −10；夫妻实际亲密每次 +1；夫妻一方与在册第三者发生亲密，每次 −10。合乎条件的非操作夫妻可按共同偏好自动回升，不增加经历记录。</p>
+        <p class="item-desc">连续 7 个游戏日低于 50，从第 8 天起提高寻找第三者、接受相关邀约，以及发现隐藏第三者关系后原谅的概率。明确拒绝和手动选择仍然有效。</p></details>
         <button type="button" class="btn-subtle" id="m3MarriageFamily">回家看看</button></article>`:q?.partner?`<article class="county-plan"><h3>与 ${esc(q.partner.name)} 交往中</h3><p>可以主动坦白；婚姻修复计划仅对夫妻开放。</p></article>`:'<p class="item-desc">目前没有现任伴侣。认识街坊、发展关系后，这里会显示伴侣近况。</p>'}
+      <section class="m3123-related-ledgers" aria-label="本人的私密关系台账">
+        <button type="button" class="btn-subtle" data-m3123-marriage-ledger="outside"><strong>第三者</strong>
+          <small>本人参与 · ${outsideCount} 段</small><span>查看关系 ›</span></button>
+        <button type="button" class="btn-subtle" data-m3123-marriage-ledger="private-companion"><strong>私密伴侣</strong>
+          <small>本人参与 · ${privateCount} 段</small><span>查看关系 ›</span></button>
+      </section>
       ${crisis?`<article class="county-plan"><h3>婚姻危机 · ${esc(R().sources[crisis.kind]||'关系曝光')}</h3>
         <p>${canAsk?'只能提出一次挽留。对方可以拒绝；成功也会留下关系损伤。付费失败仍会扣费。':'你是收到消息的一方。可以决定离婚，也可以先不作决定。'}</p>
         <div class="county-choices">${Object.entries(R().choices).filter(([k])=>canAsk||k==='divorce').map(([k,x])=>{
@@ -190,6 +207,19 @@
     };
     const bind=(id,fn)=>sel(id)?.addEventListener('click',fn);
     bind('#m3MarriageClose',()=>ui.closeModal());
+    root.querySelectorAll('[data-m3123-marriage-ledger]').forEach(button=>button.onclick=()=>{
+      const sub=button.dataset.m3123MarriageLedger;
+      if(!root.isConnected||E().state!==state||N().actor()?.id!==c.a.id||
+        !window.HouseholdRelations.adults(c.e)||!['outside','private-companion'].includes(sub))return;
+      ui.closeModal();
+      ui.manageSubTab=sub;
+      ui.setTab('manage');
+      const body=document.getElementById('deskBody');
+      if(body)body.scrollTop=0;
+      const target=document.querySelector('#pane-manage [data-n2-section="'+sub+'"]');
+      target?.scrollIntoView({block:'nearest'});
+      target?.focus({preventScroll:true});
+    });
     bind('#m3MarriageEnable',()=>run(()=>{window.CountyChronicle.setAdults(c.e,true);return {ok:true,msg:'已开启成人关系与家庭剧情。'};}));
     bind('#m3MarriageFamily',()=>{if(N().actor()?.id===c.a.id)window.N2Relations.family(ui,m);});
     bind('#m33PactHome',()=>{if(N().actor()?.id===c.a.id)window.N2Relations.family(ui,m);});

@@ -1300,7 +1300,8 @@
       window.SecretFamily.settleNeighbors(this);
       window.AnonymousLedger.settle(this);
       if(newMonth)this.settleMonthly();
-      window.SpouseIntimacy?.settle(this);
+      if(window.M3123Harmony)window.M3123Harmony.daily(this);
+      else window.SpouseIntimacy?.settle(this);
 
       this.rollWeather();
       this.refreshHeadline();
@@ -2695,6 +2696,7 @@
       this.state.stats.totalDeals = (this.state.stats.totalDeals || 0) + 1;
       this.addEventLog('沙盒撮合', `快速撮合 ${male.name} 与 ${female.name} 结成家庭`, 'general');
       this.applyNewMarriageDistrict(marriage);
+      window.M3123Harmony?.start(this,marriage);
       this.saveGame();
       return { ok: true, marriage, msg: `已快速撮合 ${male.name} & ${female.name} 成为已婚家庭！` };
     }
@@ -4034,6 +4036,7 @@
       }
       this.checkCommissions('marriage', { male, female, isForced });
       this.applyNewMarriageDistrict(marriageRecord);
+      window.M3123Harmony?.start(this,marriageRecord);
       this.saveGame();
       this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced });
       return { ok: true, marriage: marriageRecord, totalEarned };
@@ -5615,8 +5618,9 @@
       };
     }
 
-    getUnspokenSecretPresets() {
+    getUnspokenSecretPresets(person) {
       return [
+        ...(person?.age>=18?person.gender==='M'?['我是阳痿']:person.gender==='F'?['石女一个']:[]:[]),
         '爱上外国人',
         '偏好与黑人交流',
         '偏爱大黑屌',
@@ -5648,6 +5652,10 @@
 
     getUnspokenSecretEffectCatalog() {
       return [
+        { id: 'male_intimacy_difficulty', label: '暂停夫妻自动亲密', gender: 'M', re: /^我是阳痿$/,
+          desc: '仅限成年男性角色的游戏设定。暂停夫妻自动亲密与和谐回升；双方仍可自愿安排手动亲密。' },
+        { id: 'female_intimacy_difficulty', label: '暂停夫妻自动亲密', gender: 'F', re: /^石女一个$/,
+          desc: '仅限成年女性角色的游戏设定。暂停夫妻自动亲密与和谐回升；双方仍可自愿安排手动亲密。' },
         { id: 'foreign', label: '外籍全面加成', desc: '对外籍对象交流+4、心动+12、第三者/秘密关系概率+18%', re: /外国人|外籍|跨国|洋人|老外/ },
         { id: 'thrifty_outings', label: '普通出行费八折', desc: '用个人钱包发起茶馆小聚或书店读书会时，场地费八折。发邀约时锁价，双方到场才扣费。不影响共用钱包、酒店和加急约会。', re: /^精打细算$/ },
         { id: 'neighborhood_pro', label: '街坊兼职完工薪酬 +20%', desc: '新接的街坊兼职完工薪酬增加 20%，接单时锁价。仍须完成规定工时，薪酬只发到自己的钱包。', re: /^街坊能手$/ },
@@ -5679,35 +5687,41 @@
 
     inferUnspokenSecretEffect(text, explicitEffect = '') {
       const catalog = this.getUnspokenSecretEffectCatalog();
-      if (explicitEffect && explicitEffect !== 'auto' && catalog.some(e => e.id === explicitEffect)) {
+      const str = String(text || '');
+      const reserved = catalog.find(e => e.gender && e.re.test(str));
+      if (reserved) return reserved.id;
+      if (explicitEffect && explicitEffect !== 'auto' && catalog.some(e => e.id === explicitEffect && !e.gender)) {
         return explicitEffect;
       }
-      const str = String(text || '');
       const hit = catalog.find(e => e.re && e.re.test(str));
       return hit ? hit.id : 'custom_spark';
     }
 
-    normalizeUnspokenSecretEntry(item) {
+    normalizeUnspokenSecretEntry(item, person) {
       const text = typeof item === 'string' ? item.trim() : String(item?.text || '').trim();
       if (!text) return null;
       const effect = this.inferUnspokenSecretEffect(text, typeof item === 'object' ? item?.effect : '');
       const meta = this.getUnspokenSecretEffectCatalog().find(e => e.id === effect) || this.getUnspokenSecretEffectCatalog().slice(-1)[0];
+      if (meta.gender && person!==undefined && !(person?.age>=18 && person?.gender===meta.gender &&
+        !person.dead && !person.deceased && !person.arrested &&
+        !['dead','deceased','arrested','archived','ordained'].includes(person.status))) return null;
       return { text, effect: meta.id, label: meta.label, desc: meta.desc };
     }
 
     getUnspokenSecretEntries(personOrId, roster = window.FamilyLife?.roster?.(this)) {
       const id = typeof personOrId === 'string' ? personOrId : personOrId?.id;
       if (!id) return [];
+      const copies = roster?.get?.(id) || [];
+      const person = copies[0] || (typeof personOrId==='object'?personOrId:null) || this.findCharacterTarget(id)?.char || null;
       const byText = new Map();
       const pushAll = arr => {
         if (!Array.isArray(arr)) return;
         for (const item of arr) {
-          const norm = this.normalizeUnspokenSecretEntry(item);
+          const norm = this.normalizeUnspokenSecretEntry(item, person);
           if (norm && !byText.has(norm.text)) byText.set(norm.text, norm);
         }
       };
       if (personOrId && typeof personOrId === 'object') pushAll(personOrId.unspokenSecrets);
-      const copies = roster?.get?.(id) || [];
       for (const c of copies) pushAll(c?.unspokenSecrets);
       pushAll(this.state?.n2?.profiles?.['p:' + id]?.unspokenSecrets);
       return [...byText.values()];
@@ -5753,6 +5767,8 @@
           case 'partner_intimacy':
           case 'quiet_intimacy':
           case 'group_intimacy':
+          case 'male_intimacy_difficulty':
+          case 'female_intimacy_difficulty':
           case 'black_intimacy': // Applies to expense and derived stats, never acceptance or chat odds.
             break;
           case 'black':
@@ -5812,13 +5828,14 @@
     }
 
     syncUnspokenSecrets(charId, nextList) {
+      const copies = window.FamilyLife?.roster?.(this)?.get?.(charId) || [];
+      const person = copies[0] || this.findCharacterTarget(charId)?.char || null;
       const byText = new Map();
       for (const item of (Array.isArray(nextList) ? nextList : [])) {
-        const norm = this.normalizeUnspokenSecretEntry(item);
+        const norm = this.normalizeUnspokenSecretEntry(item, person);
         if (norm && !byText.has(norm.text)) byText.set(norm.text, { text: norm.text, effect: norm.effect });
       }
       const clean = [...byText.values()];
-      const copies = window.FamilyLife?.roster?.(this)?.get?.(charId) || [];
       for (const c of copies) c.unspokenSecrets = clean.map(x => ({ ...x }));
       if (!this.state.n2 || typeof this.state.n2 !== 'object') this.state.n2 = {};
       if (!this.state.n2.profiles || typeof this.state.n2.profiles !== 'object') this.state.n2.profiles = {};
@@ -5835,7 +5852,11 @@
       if (!text) return { ok: false, msg: '请输入要添加的私有属性内容。' };
       const cur = this.getUnspokenSecretEntries(charId);
       if (cur.some(x => x.text === text)) return { ok: false, msg: '该私有属性已在列表中。' };
-      const norm = this.normalizeUnspokenSecretEntry({ text, effect: explicitEffect });
+      const target = window.FamilyLife?.roster?.(this)?.get?.(charId)?.[0] || this.findCharacterTarget(charId)?.char || null;
+      if (this.getUnspokenSecretEffectCatalog().some(e => e.gender && e.id===explicitEffect && !e.re.test(text)))
+        return { ok: false, msg: '这项私有属性须使用对应的预设文字。' };
+      const norm = this.normalizeUnspokenSecretEntry({ text, effect: explicitEffect }, target);
+      if (!norm) return { ok: false, msg: '这项私有属性仅适用于对应性别的成年角色。' };
       this.syncUnspokenSecrets(charId, [...cur, norm]);
       return { ok: true, msg: `已记下「${text}」· 生效效果：${norm.label}（${norm.desc}）` };
     }
@@ -6362,6 +6383,7 @@
         this.recordWeeklyProgress('goal_match');
       }
       this.applyNewMarriageDistrict(marriageRecord);
+      window.M3123Harmony?.start(this,marriageRecord);
       this.saveGame();
       this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced: false });
       return {
