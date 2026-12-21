@@ -244,8 +244,10 @@
       const eng = window.GameEngine;
 
       eng.onChange((type, payload) => {
+        const relationEnded=['dating_breakup','marriage_divorced','divorce_return'].includes(type);
+        if(relationEnded&&payload)this.queueRelationshipResult(type,payload);
         if(this._batchMatchApplying)return;
-        if(window.N2?.selectedId()&&window.N2.personalEventUI(this,type,payload))return;
+        if(!relationEnded&&window.N2?.selectedId()&&window.N2.personalEventUI(this,type,payload))return;
         if (type === 'toast' && payload) {
           this.toast(payload.text, payload.type);
         } else if (type === 'levelup' && payload) {
@@ -263,10 +265,6 @@
           this.openBirthCelebrationModal(payload.marriage, payload.child, payload.nthLabel);
         } else if (type === 'secret_eruption' && payload) {
           this.openSecretEruptionModal(payload.marriage, payload.secret, payload.trait);
-        } else if (type === 'divorce_return' && payload) {
-          window.AudioSys.play('warn');
-          this.world.triggerRipple('shop', false);
-          this.openDivorceReturnModal(payload.marriage, payload.refund, payload.dating);
         } else if (type === 'year_end' && payload) {
           window.AudioSys.play('match');
           this.openYearEndModal(payload);
@@ -4256,7 +4254,7 @@
         this.pendingDateReport=null;
         report();
       });
-
+      this.scheduleRelationshipResult();
     },
 
     wardrobeFields(ch) {
@@ -6122,12 +6120,63 @@
       });
     },
 
+    queueRelationshipResult(type, data) {
+      const pair = type === 'dating_breakup' ? data.dating : data.marriage;
+      const people = [pair?.male, pair?.female];
+      if (people.some(p=>!p?.id)) return;
+      const actor = window.N2?.selectedId() || '';
+      if (actor && !people.some(p=>p.id===actor)) return;
+      const state = window.GameEngine.state;
+      const queue = this._relationshipResults ||= [];
+      if (queue.some(item=>item.state===state&&item.actor===actor&&item.type===type&&item.data===data)) return;
+      queue.push({type,data,actor,state,names:people.map(p=>p.name||'未具名')});
+      this.scheduleRelationshipResult();
+    },
+
+    scheduleRelationshipResult() {
+      if (this._relationshipResultFrame || !this._relationshipResults?.length) return;
+      // Caller may still close or re-render its confirmation panel after a successful engine action.
+      this._relationshipResultFrame = requestAnimationFrame(()=>{
+        this._relationshipResultFrame = 0;
+        const actor = window.N2?.selectedId() || '';
+        this._relationshipResults = this._relationshipResults.filter(item=>item.state===window.GameEngine.state&&item.actor===actor);
+        const overlay = document.getElementById('modalOverlay');
+        if (!overlay?.classList.contains('is-hidden') && (this.modalLocked||
+          document.querySelector('#relationshipEndResult,#btnDivorceAck,#closeDateResultBtn'))) return;
+        const item = this._relationshipResults.shift();
+        if (!item) return;
+        if (item.type==='divorce_return'&&!actor) {
+          window.AudioSys?.play?.('warn');
+          this.world?.triggerRipple?.('shop',false);
+          this.openDivorceReturnModal(item.data.marriage,item.data.refund,item.data.dating);
+          return;
+        }
+        this.openRelationshipResult(item);
+      });
+    },
+
+    openRelationshipResult({type,data,names,actor}) {
+      const breakup=type==='dating_breakup';
+      const title=breakup?'已分手':'已离婚', relation=breakup?'交往':'婚姻';
+      const [a,b]=names.map(name=>this.escapeAttr(name));
+      const reason=breakup&&!actor&&data.reason?'<p class="item-desc">分手原因：'+this.escapeAttr(data.reason)+'</p>':'';
+      this.openModal(`<section id="relationshipEndResult" aria-labelledby="relationshipEndTitle">
+        <h2 class="section-heading" id="relationshipEndTitle">${title}</h2>
+        <p class="encounter-speech">${a} 与 ${b} 已结束${relation}关系。</p>
+        <p class="item-desc">双方档案已记入${breakup?'前任记录':'前配偶记录'}。</p>${reason}
+        <button type="button" class="btn-primary" id="relationshipEndAck">知道了</button>
+      </section>`, '', {viewKey:'relationship-result',resetScroll:true});
+      const ack=document.getElementById('relationshipEndAck');
+      ack.addEventListener('click',()=>this.closeModal());
+      ack.focus({preventScroll:true});
+    },
+
     openDivorceReturnModal(marriage, refund, dating=null) {
       const home=marriage.suddenReturn,custody=this.renderDivorceCustody(marriage);
       this.openModal(`
-        <h2 class="section-heading" style="color:var(--accent-warn);">${home?'突然返乡 · 跨国婚变':'离婚归来 · 口碑反噬'}</h2>
+        <h2 class="section-heading" style="color:var(--accent-warn);">${home?'已离婚 · 跨国返乡':'已离婚 · 退费与照护'}</h2>
         <p class="encounter-speech">
-          ${home?`${this.escapeAttr(home.name)}因家事需赶回${this.escapeAttr(home.country)}长住，两人最终选择离婚，返乡者仍可接受异地介绍。`:`${marriage.male.name}与${marriage.female.name}终究没能熬过婚后摩擦，今天拿着离婚证双双找回红线事务所！`}事务所退还并赔付 1.5 倍谢媒金 <strong>-¥${refund.toLocaleString()}</strong>，全县街坊议论纷纷（靠谱-25，良心-30）。
+          ${home?`${this.escapeAttr(home.name)}因家事需赶回${this.escapeAttr(home.country)}长住，两人最终选择离婚，返乡者仍可接受异地介绍。`:`${this.escapeAttr(marriage.male.name)} 与 ${this.escapeAttr(marriage.female.name)} 已办妥离婚，双方档案已记入前配偶记录。`}事务所退还并赔付 1.5 倍谢媒金 <strong>-¥${refund.toLocaleString()}</strong>，全县街坊议论纷纷（靠谱-25，良心-30）。
         </p>
         <div class="theater-portraits">
           <div class="theater-card">${window.PortraitEngine.renderPortraitSVG(marriage.male, { mood: 'divorced' })}</div>
@@ -6140,7 +6189,7 @@
         ${custody?'<p class="item-desc">已按默认照护人登记；如有调整，可在关闭前保存。</p>':''}
         <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
           ${custody?'<button type="button" class="btn-primary" id="btnSaveReturnedCustody">保存照护安排</button>':''}
-          <button type="button" class="btn-primary" id="btnDivorceAck">叹气记下教训</button>
+          <button type="button" class="btn-primary" id="btnDivorceAck">知道了</button>
         </div>
       `);
       document.getElementById('btnSaveReturnedCustody')?.addEventListener('click',()=>{

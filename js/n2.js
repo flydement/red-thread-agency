@@ -799,10 +799,14 @@
     const preg=pregnancySummary(e,q,adultOn,marriage);
     const spouse=marriage?(marriage.male.id===q.id?marriage.female:marriage.male):null;
     const ownMarriage=marriage&&[marriage.male.id,marriage.female.id].includes(a.id);
-    const history=(list,key)=>Array.isArray(list)&&list.length?list.slice(-10).map(row=>
-      `<li>${esc(typeof row==='string'?row:[row[key],row.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`).join(''):'<li>暂无变动记录</li>';
+    const dossierBlock=(title,lines,empty)=>`<section class="n2-peer-record"><h3>${title}</h3>${
+      lines?.length?`<ul>${lines.join('')}</ul>`:`<p class="item-desc">${empty}</p>`}</section>`;
+    const history=(list,key)=>(Array.isArray(list)?list:[]).slice(-10).map(row=>
+      `<li>${esc(typeof row==='string'?row:[row?.[key],row?.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`);
     const activityGroups=adultOn&&window.ProfileActivityStats?.forPerson?window.ProfileActivityStats.forPerson(e,q.id):[];
-    const activityHtml=activityGroups.length?`<h3>活跃与互动统计</h3>${activityGroups.map(g=>`<p class="item-desc"><strong>${esc(g.label||g.title)}</strong>：${(g.items||[]).map(it=>`${esc(it.label)} ${Number(it.count)||0}`).join(' · ')}</p>`).join('')}`:'';
+    const activityHtml=activityGroups.length?`<section class="n2-peer-record n2-peer-activity"><h3>活跃与互动统计</h3>
+      <dl>${activityGroups.map(g=>`<div><dt>${esc(g.label||g.title)}</dt><dd>${(g.items||[]).map(it=>
+        `<span>${esc(it.label)} <b>${(Number(it.count)||0).toLocaleString('zh-CN')}</b></span>`).join('')}</dd></div>`).join('')}</dl></section>`:'';
     ui.openModal(`<div class="profile-modal-head"><div class="profile-modal-portrait">
         ${window.PortraitEngine.renderPortraitSVG(q,{mood:'calm',ignoreDivorce:!!marriage})}
       </div><div><h2 class="section-heading">人物资料 · ${esc(q.name)}</h2>
@@ -822,16 +826,18 @@
       ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100</p>`:(()=>{const hf=window.N2Relations?.homeFamilyFor?.(e,q.id);return hf?.role==='public_third'?`<p class="item-desc">家庭归属：${esc(hf.marriage.male.name)}与${esc(hf.marriage.female.name)}的家（公开第三者）</p>`:'';})()}
       ${window.N2Conversation?.preferenceCard(q.id)||''}
       ${ui.renderProfilePersonalDetails(q)}
-      <details class="profile-fold"><summary>履历、当前关系与统计</summary>
-        <h3>职业轨迹</h3><ul>${history(q.occupationHistory,'job')}</ul>
-        <h3>学历轨迹</h3><ul>${history(q.educationHistory,'edu')}</ul>
-        <h3>当前关系</h3><ul>${relations.length?relations.map(r=>`<li>${esc(r.person.name)} · ${esc(r.label)}</li>`).join(''):'<li>暂无在册关系。</li>'}</ul>
-        ${q.exes?.length?`<h3>前任记录</h3><ul>${q.exes.map(x=>`<li>${esc(x.label||'前任')}：${esc(x.name||'未登记')}</li>`).join('')}</ul>`:''}
-        ${activityHtml}
+      <details class="profile-fold" id="n2PeerRecords"><summary>履历、当前关系与统计</summary>
+        <div class="n2-peer-record-grid">
+          ${dossierBlock('职业轨迹',history(q.occupationHistory,'job'),'暂无变动')}
+          ${dossierBlock('学历轨迹',history(q.educationHistory,'edu'),'暂无变动')}
+          ${dossierBlock('当前关系',relations.map(r=>`<li>${esc(r.person.name)} · ${esc(r.label)}</li>`),'暂无在册关系')}
+          ${dossierBlock('前任记录',(Array.isArray(q.exes)?q.exes:[]).map(x=>`<li>${esc(x.label||'前任')}：${esc(x.name||'未登记')}</li>`),'暂无记录')}
+          ${activityHtml}
+        </div>
       </details>
-      <div class="county-choices">
+      <div class="n2-peer-actions" aria-label="人物资料操作">
         <button id="n2PeerProfileChat" type="button" class="btn-primary">找 TA 聊天</button>
-        <button id="n2PeerProfileConv" type="button" class="btn-jade">打探隐私 / 付费强制坦白</button>
+        <button id="n2PeerProfileConv" type="button" class="btn-jade">打探隐私</button>
         ${isKnown?'<button id="n2PeerProfileInvite" type="button" class="btn-subtle">安排邀约</button>':''}
         ${marriage?`<button id="n2PeerProfileFamily" type="button" class="btn-subtle">${ownMarriage?'回家看看':'拜访家庭'}</button>`:''}
         <button id="n2ClosePeerProfile" type="button" class="btn-subtle">${esc(opts.closeLabel||'关闭')}</button>

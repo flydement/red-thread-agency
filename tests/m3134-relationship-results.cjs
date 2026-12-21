@@ -1,0 +1,71 @@
+'use strict';
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/tmp/chromium',args:['--no-sandbox']});try{
+ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
+  const p=await browser.newPage({viewport:{width,height}});
+  await p.route('https://fonts.googleapis.com/**',r=>r.abort());
+  await p.goto(process.env.BASE_URL||'http://127.0.0.1:9462/',{waitUntil:'domcontentloaded'});
+  await p.waitForFunction(()=>GameEngine.state?.members?.length&&GameUI.world);
+  await p.evaluate(()=>{
+   const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
+   const person=(id,name,gender)=>({...e.generateRandomCharacter('park',{forceRandom:true,gender,youngAdult:true}),id,name,age:30,gender,status:'single',occupationHistory:[],educationHistory:[],exes:[]});
+   const a=person('qa-a','档案甲','F'),b=person('qa-b','档案乙','M'),c=person('qa-c','姓名很长的档案丙','M');
+   const d=person('qa-d','其他人甲','F'),f=person('qa-f','其他人乙','M');
+   const makeDating=(id,male,female)=>({id,male:{...male,status:'dating'},female:{...female,status:'dating'},affection:50});
+   window.makeMarriage=(id,male,female)=>({id,male:{...male,status:'married'},female:{...female,status:'married'},satisfaction:60,compatibility:60,monthsMarried:12,children:[]});
+   window.qaPeople={a,b,c,d,f};
+   e.state.members=[c];e.state.friends=[];e.state.marriages=[];
+   e.state.dating=[makeDating('qa-dating',b,a),makeDating('qa-unrelated',f,d)];
+   N2.select(GameUI,a.id);
+   N2.gainRapport(b.id,65);
+   N2Relations.open(GameUI,N2.lookup(b.id));
+  });
+  const result=p.locator('#relationshipEndResult'), ack=p.locator('#relationshipEndAck');
+  await p.locator('#n2ProactiveBreakup').click();
+  assert.equal(await result.count(),0);
+  await p.locator('#n2ProactiveBreakup').click();
+  await result.waitFor();
+  assert.match(await result.innerText(),/已分手[\s\S]*档案乙 与 档案甲/);
+  await ack.click();
+  await p.evaluate(()=>{GameEngine.breakupDating('qa-unrelated','普通分手',false);});
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.equal(await result.isVisible(),false);
+  assert.equal(await p.evaluate(()=>GameEngine.adviseDivorce('no-record').ok),false);
+  assert.equal(await result.isVisible(),false);
+  await p.evaluate(()=>{
+   const e=GameEngine,{a,c}=qaPeople;e.state.members=e.state.members.filter(x=>x.id!==a.id&&x.id!==c.id);
+   e.state.marriages=[makeMarriage('qa-marriage',c,N2.lookup(a.id)||a)];
+   N2Relations.open(GameUI,N2.lookup(c.id));
+  });
+  await p.locator('#n2ProactiveDivorce').click();
+  assert.equal(await result.isVisible(),false);
+  await p.locator('#n2ProactiveDivorce').click();
+  await result.waitFor();assert.match(await result.innerText(),/已离婚[\s\S]*前配偶记录/);
+  await ack.click();
+  await p.evaluate(()=>{N2.gainRapport('qa-c',65);N2.openPeerProfile(GameUI,'qa-c');});
+  await p.locator('#n2PeerRecords summary').click();
+  assert.equal(await p.locator('#n2PeerRecords .n2-peer-record').count(),5);
+  assert.match(await p.locator('#n2PeerRecords').innerText(),/前任记录[\s\S]*档案甲[\s\S]*活跃与互动统计/);
+  const buttons=await p.locator('.n2-peer-actions button').evaluateAll(rows=>rows.map(x=>[x.offsetWidth,x.offsetHeight]));
+  assert.equal(buttons.length,4);assert.ok(buttons.every(x=>x[1]>=44&&x[0]===buttons[0][0]&&x[1]===buttons[0][1]));
+  assert.equal(await p.locator('#modalSheet').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+  await p.getByRole('button',{name:'打探隐私',exact:true}).click();
+  assert.ok(await p.locator('#n2Conversation').count());
+  await p.evaluate(()=>{
+   const e=GameEngine,{d,f}=qaPeople;
+   N2.select(GameUI,'');
+   e.state.members=e.state.members.filter(x=>x.id!==d.id&&x.id!==f.id);
+   const m=makeMarriage('qa-return',f,d);
+   m.feeCollected=1000;
+   GameUI.openModal('<h2>请先处理这条消息</h2><button type="button" id="qaLockedClose">知道了</button>','',{locked:true});
+   document.querySelector('#qaLockedClose').onclick=()=>GameUI.closeModal();
+   e.handleDivorceReturn(m);
+  });
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.equal(await p.locator('#btnDivorceAck').count(),0);
+  await p.locator('#qaLockedClose').click();
+  await p.locator('#btnDivorceAck').waitFor();
+  assert.match(await p.locator('#modalSheet').innerText(),/已离婚.*退费/);
+  await p.close();console.log('PASS',width,height);
+ }
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
