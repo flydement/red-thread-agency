@@ -22,8 +22,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    return {size:css('#m354MeetupsProfile > summary','fontSize'),ref:css('#m348Profile > summary','fontSize'),
     height:rect('#m354MeetupsProfile > summary').height,refHeight:rect('#m348Profile > summary').height,
     weight:css('#m354MeetupsProfile > summary','fontWeight'),refWeight:css('#m348Profile > summary','fontWeight'),
-    buttonFonts:['#m310Appearance','#n2ProfileFavToggle','#n2ProfileToggleNoEx','#n2ProfileToggleIntl'].map(s=>css(s,'fontSize')),
-    buttonHeights:['#m310Appearance','#n2ProfileFavToggle','#n2ProfileToggleNoEx','#n2ProfileToggleIntl'].map(s=>rect(s).height),
+    buttonFonts:['#m310Appearance','#n2OwnGoSettings'].map(s=>css(s,'fontSize')),
+    buttonHeights:['#m310Appearance','#n2OwnGoSettings'].map(s=>rect(s).height),
     fit:sheet.scrollWidth<=sheet.clientWidth+1};
   });
   assert.equal(metrics.size,metrics.ref);
@@ -33,11 +33,11 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(new Set(metrics.buttonFonts).size,1);
   assert.ok(metrics.buttonHeights.every(h=>h>=44));
   assert.equal(metrics.buttonHeights[0],metrics.buttonHeights[1]);
-  assert.equal(metrics.buttonHeights[2],metrics.buttonHeights[3]);
   assert.ok(metrics.fit);
   await l('#m354MeetupsProfile > summary').click();
   assert.match(await l('#m354MeetupsProfile').innerText(),/已赴约 0 次/);
   assert.ok(parseFloat(await l('#m354MeetupsProfile > p').first().evaluate(el=>getComputedStyle(el).fontSize))>=15);
+  await l('#n2OwnGoSettings').click();
   await l('#n2ProfilePrivateHistory > summary').click();
   const rows=await l('#n2ProfilePrivateHistory').evaluate(el=>{
    const r=s=>el.querySelector(s).getBoundingClientRect();

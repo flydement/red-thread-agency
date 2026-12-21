@@ -200,6 +200,7 @@
       document.getElementById('openCountyBtn').addEventListener('click',()=>agenda());
       document.getElementById('openInboxBtn').addEventListener('click',()=>agenda('inbox'));
 
+      document.getElementById('openPersonalSettingsBtn')?.addEventListener('click',()=>{closeMore();window.N2?.settings(this);});
       document.getElementById('openFormalSaveBtn').addEventListener('click',()=>{closeMore();this.openFormalSaveModal();});
 
       document.getElementById('openDebugBtn').addEventListener('click', () => {

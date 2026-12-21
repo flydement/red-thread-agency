@@ -77,7 +77,7 @@
       typeEntries.map(([key,label])=>'<label class="county-opt"><input type="checkbox" data-m395-program="'+key+'" '+(enabled.has(key)?'checked':'')+'>'+label+'</label>').join('')+
       '</div><p role="status" class="m386-caption" id="m395TheatrePrefStatus"></p></div></details>'+rulesMarkup()+'</div>';
   }
-  function bindSettings(doc,id){
+  function bindSettings(doc,id,run=fn=>fn()){
     const root=doc.getElementById('m395TheatrePreferences');
     if(!root||root.dataset.m3160Bound)return;
     root.dataset.m3160Bound='yes';
@@ -86,7 +86,7 @@
     const select=root.querySelector('[data-m3160-theatre-bulk="select"]'),clear=root.querySelector('[data-m3160-theatre-bulk="clear"]');
     const status=root.querySelector('#m395TheatrePrefStatus'),count=root.querySelector('[data-m3160-theatre-count]');
     const globalCount=root.previousElementSibling.querySelector('span');
-    const active=()=>root.isConnected&&N().actor()?.id===id&&performer(N().actor());
+    const active=()=>root.isConnected&&run(()=>N().actor()?.id===id&&performer(N().actor()));
     let scope='all';
     const shown=()=>all.filter(input=>atVenue(input.dataset.m395Program,scope));
     function sync(){
@@ -118,10 +118,10 @@
     for(const button of [select,clear])button.addEventListener('click',()=>{
       if(!active()||button.disabled)return;
       for(const input of shown())input.checked=button===select;
-      save();
+      run(save);
     });
     root.addEventListener('change',event=>{
-      if(active()&&all.includes(event.target)&&!event.target.closest('label').hidden)save();
+      if(active()&&all.includes(event.target)&&!event.target.closest('label').hidden)run(save);
     });
     sync();
   }

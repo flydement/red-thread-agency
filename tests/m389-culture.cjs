@@ -36,10 +36,12 @@ try{
     assert.equal(r.all.length,2);assert(r.all.every(x=>x.startsWith(r.gender.toLowerCase()+'_m390_india')));
     assert(r.all.includes(r.picked));assert.equal(r.actual,true);
   }
+  await page.locator('#n2OwnGoSettings').click();
   await page.locator('#m390FaithFold > summary').click();
   await page.locator('#m390FaithChoice').selectOption('道教');
   await page.locator('#m390FaithSave').click();
   assert.match(await page.locator('#m390FaithStatus').innerText(),/已保存/);
+  await page.locator('#n2SettingsProfile').click();
   assert.match(await page.locator('#m390CurrentFaith').innerText(),/道教/);
   await page.reload({waitUntil:'domcontentloaded'});
   assert.deepEqual(await page.evaluate(([a,b])=>[N2.lookup(a).faith,N2.lookup(b).faith],data.ids),['道教','佛教']);

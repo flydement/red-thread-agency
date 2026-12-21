@@ -21,7 +21,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   assert.deepEqual(initial.old,['anal']);assert.deepEqual(initial.pool,['hand','anal']);
   assert(!initial.rangeSave&&!initial.preferenceSave);assert.equal(initial.oldCount,'2');assert.equal(initial.next,0);
-  await page.locator('#m36Experience>summary').click();
+  await page.locator('#n2OwnGoSettings').click();
   for(const k of initial.keys){
    assert.equal(await page.locator('#m386ExperienceOptions [data-m386-accept="'+k+'"]').count(),0);
    assert.equal(await page.locator('#m3111Preferences [value="'+k+'"]').count(),0);

@@ -417,15 +417,17 @@
     return '<details class="m386-subfold m3104-rules"><summary>性交内容描述</summary><dl class="m386-fold-content">'+
       rangeKeys.map(key=>'<div><dt><strong>'+range[key]+'</strong></dt><dd>'+descriptions[key]+'</dd></div>').join('')+'</dl></details>';
   }
-  function bind(root,id){
+  function bind(root,id,run=fn=>fn()){
     const preferences=root?.querySelector('#m3111Preferences');
     preferences?.querySelector('[data-m3111-save]')?.addEventListener('click',()=>{
-      const result=savePreference(id,[...preferences.querySelectorAll('input:checked')].map(input=>input.value));
+      const result=run(()=>savePreference(id,[...preferences.querySelectorAll('input:checked')].map(input=>input.value)));
+      if(!result)return;
       preferences.querySelector('[data-m3111-status]').textContent=result.msg;
     });
     const form=root?.querySelector('#m386ExperienceOptions');
     form?.querySelector('#m386SaveRange')?.addEventListener('click',()=>{
-      const result=setRange(id,[...form.querySelectorAll('[data-m386-accept]:checked')].map(input=>input.dataset.m386Accept));
+      const result=run(()=>setRange(id,[...form.querySelectorAll('[data-m386-accept]:checked')].map(input=>input.dataset.m386Accept)));
+      if(!result)return;
       form.querySelector('#m386RangeStatus').textContent=result.msg;
     });
   }

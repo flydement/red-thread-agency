@@ -251,7 +251,7 @@
       '<p>培训不计人次。共同参与不等于坦白；旧档未注明安全措施时记作使用。</p>'+
       '<p>旧档按默认分类，原总次数保留。默认分类不改实际关系和坦白记录。</p></div></details></section>';
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+
-      audit+(details?.settingsMarkup(E(),p.id)||'')+(window.M394Theatre?.settingsMarkup(E(),p.id)||'')+
+      audit+
       '<div class="m3119-profile-extras">'+
       '<section class="m3119-profile-card" aria-labelledby="m3119Progress"><h3 id="m3119Progress">加分与升级</h3>'+
       '<dl class="m386-metrics"><div class="m386-metric"><dt>性表演加分</dt><dd>'+fmt(performancePoints(E(),p.id))+' <small>点</small></dd></div>'+
@@ -263,10 +263,16 @@
       '<details class="m386-subfold"><summary>经验酬金说明</summary><div class="m386-fold-content">'+
       '<p>达到 12 级后，完成宜家酒店或金钱当铺的私密项目可另获经验酬金；每满 100 点，基础酬金增加 ¥50。</p>'+
       (quote(p)?'<p>按当前次数计算：<strong>'+cash(quote(p))+'</strong>。</p>':'')+'</div></details>'+
+      '</div></details>';
+  }
+  function settingsMarkup(p){
+    const r=forPerson(E(),p);
+    return (window.M386ExperienceDetails?.settingsMarkup(E(),p.id)||'')+
+      (window.M394Theatre?.settingsMarkup(E(),p.id)||'')+
       '<section class="m3119-profile-card" aria-label="来信设置"><label class="county-opt"><input type="checkbox" id="m36ReceiveHotel" '+
       (opted(p.id)?'checked':'')+'> 接收宜家酒店邀约来信</label>'+
       '<p class="item-desc" id="m36MailStatus" role="status">'+(r.level<12?'开关可提前保存，达到 12 级后生效。':'上午、下午、晚上各最多收 2 封；不代表同意入住。')+
-      '</p></section></div></details>';
+      '</p></section>';
   }
   function allowed(e,a,b){
     return adult(a)&&adult(b)&&a.id!==b.id&&N().playable(a)&&N().playable(b)&&
@@ -324,6 +330,6 @@
     return true;
   }
   const unread=id=>N().actor()?.id===id?offers().length:0;
-  window.M3Experience={enabled,levels,rank,count,forPerson,record,amount,quote,settle,setMail,profileMarkup,textFor,
+  window.M3Experience={enabled,levels,rank,count,forPerson,record,amount,quote,settle,setMail,profileMarkup,settingsMarkup,textFor,
     cash,offers,valid,dismiss,unread,maxPerPeriod,allowed,contestStats,recordContest,summary,currentPartner,prepareDisclosure,finishDisclosure,disclosureMeasureRatio,trainingStats,trainingTiers,trainingCourse,buyTraining,finishTraining,indexFor};
 })();

@@ -23,7 +23,9 @@
     return s.n2;
   };
   const selectedId=()=>E().state?.n2?.actorId||'';
-  const actor=()=>selectedId()?lookup(selectedId())||null:null;
+  let settingsActor=null;
+  const actor=()=>settingsActor||(selectedId()?lookup(selectedId())||null:null);
+  function asSettingsActor(a,fn){const previous=settingsActor;settingsActor=a;try{return fn();}finally{settingsActor=previous;}}
   const money=()=>Number.isFinite(E().state?.money)?E().state.money:0;
   const walletMode=(id=actor()?.id)=>E().state?.n2?.profiles?.['p:'+id]?.walletSource==='shared'?'shared':'personal';
   const walletLabel=(id=actor()?.id)=>walletMode(id)==='shared'?'共用钱包':'个人钱包';
@@ -438,7 +440,11 @@
     return E().removeUnspokenSecret(id,raw);
   }
   function openUnspokenSecrets(ui,opts={}){
-    const a=actor();if(!a)return;
+    const settingsOpts=opts.settings,proxy=settingsOpts?.proxy;
+    const a=opts.subjectId?lookup(opts.subjectId):actor();
+    const allowed=()=>a&&(proxy?proxy.id===a.id&&proxy.valid():actor()?.id===a.id);
+    if(!allowed())return;
+    const run=fn=>allowed()&&modalMarker?.isConnected?asSettingsActor(a,fn):{ok:false,msg:'当前角色或授权已改变。'};
     const esc=ui.escapeAttr,entries=getUnspokenSecretEntries(a.id),set=new Set(entries.map(x=>x.text));
     const catalog=(E().getUnspokenSecretEffectCatalog?.()||[]).filter(ef=>!ef.gender&&!ef.presetOnly),presets=E().getUnspokenSecretPresets(a);
     const returnToProfile=Boolean(opts.returnToProfile);
@@ -471,30 +477,31 @@
       </form>
       ${opts.feedback?`<p class="n2-feedback" role="status">${esc(opts.feedback)}</p>`:''}
       <div class="county-choices" style="margin-top:12px;">
-        ${returnToProfile?'<button type="button" class="btn-subtle" id="n2SecretBackProfile">返回我的档案</button>':''}
+        ${(returnToProfile||settingsOpts)?'<button type="button" class="btn-subtle" id="n2SecretBackProfile">返回'+(settingsOpts?'个人设置':'我的档案')+'</button>':''}
         <button type="button" class="btn-subtle" id="n2SecretClose">关闭</button>
       </div>`);
+    const modalMarker=document.getElementById('n2SecretCustomForm');
     document.querySelectorAll('[data-secret-del]').forEach(btn=>btn.addEventListener('click',()=>{
       const entry=entries[Number(btn.dataset.secretDel)];
       if(!entry)return;
-      const res=removeUnspokenSecret(a.id,entry.text);
+      const res=run(()=>removeUnspokenSecret(a.id,entry.text));
       ui.renderAll();renderAgain(res.msg);
     }));
     document.querySelectorAll('[data-secret-preset]').forEach(btn=>btn.addEventListener('click',()=>{
       const item=presets[Number(btn.dataset.secretPreset)];
       if(!item)return;
-      const res=set.has(item)?removeUnspokenSecret(a.id,item):addUnspokenSecret(a.id,item,'auto');
+      const res=run(()=>set.has(item)?removeUnspokenSecret(a.id,item):addUnspokenSecret(a.id,item,'auto'));
       ui.renderAll();renderAgain(res.msg);
     }));
     document.getElementById('n2SecretCustomForm')?.addEventListener('submit',ev=>{
       ev.preventDefault();
       const inp=document.getElementById('n2SecretCustomInput');
       const eff=document.getElementById('n2SecretEffectSelect')?.value||'auto';
-      const res=addUnspokenSecret(a.id,inp?.value,eff);
+      const res=run(()=>addUnspokenSecret(a.id,inp?.value,eff));
       if(res.ok){ui.renderAll();renderAgain(res.msg);}
       else renderAgain(res.msg);
     });
-    document.getElementById('n2SecretBackProfile')?.addEventListener('click',()=>openOwnProfile(ui,{keepUnspokenSecrets:true}));
+    document.getElementById('n2SecretBackProfile')?.addEventListener('click',()=>settingsOpts?settings(ui,settingsOpts):openOwnProfile(ui,{keepUnspokenSecrets:true}));
     document.getElementById('n2SecretClose')?.addEventListener('click',()=>ui.closeModal());
   }
   function openOwnProfile(ui,opts={}){
@@ -536,7 +543,6 @@
       <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}<span id="m390CurrentFaith">${a.faith?' · '+esc(a.faith):''}</span> · 本人偏好：${esc(ownBackground)}</p>
       ${adultOn&&privateHistory&&a.age>=18?`<p class="item-desc n2-sex-exp-line"><span id="n2OwnExperienceCaption">${selfLabel?'性经历自述':'性经历'}：</span><br><strong id="n2OwnExperienceLine">${esc(selfLabel||privateHistory.label(a,e))}</strong></p>`:''}
       </div></div>
-      ${window.M390Culture?.ownMarkup(ui,a)||''}
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
         <div class="profile-attr-card"><strong>属性</strong>性格 ${esc(t?.name||'未登记')} · 魅力 <b data-n2-profile-stats>${statDisplay(a.id,'charm')}</b> · 性感 <b>${statDisplay(a.id,'appeal')}</b>${a.age>=18?` · 风骚 <b>${statDisplay(a.id,'flirt')}</b> · 精力 ${energyMarkup(a.id)}`:''} · 耐心 ${a.patience??65} · 社交 ${p.socialSkill} · 生活 ${p.lifeSkill}${(()=>{const d=succubusTrainingRemainingDays(a.id);return d>0?` · <span class="n2-succubus-text">性奴魅魔培训 · 剩 ${d} 天</span>`:'';})()}</div>
@@ -545,9 +551,7 @@
       </div>
       <div class="county-choices n2-own-actions">
         ${window.M3Body?`<button type="button" class="btn-jade" id="m310Appearance">我的外观 · 身体值 ${window.M3Body.score(a.id)}/${window.M3Body.capacity(a.id)}</button>`:''}
-        <button type="button" class="btn-subtle" id="n2ProfileFavToggle">${isFavorite(a.id)?'★ 已收藏主角（点击取消）':'☆ 收藏为主角'}</button>
-        <button type="button" class="btn-subtle" id="n2ProfileToggleNoEx">${a.preferNoEx?'🚫 介意有前任：已开':'○ 介意有前任：未开'}</button>
-        ${!a.isForeign?`<button type="button" class="btn-subtle" id="n2ProfileToggleIntl">${a.preferIntl?'🌍 偏好跨国恋：已开':'○ 偏好跨国恋：未开'}</button>`:''}
+        <button type="button" class="btn-subtle" id="n2OwnGoSettings">编辑个人设置</button>
       </div>
       ${renderPregnancyCard(preg,esc)}
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} · 子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
@@ -561,65 +565,13 @@
           (a.countyHouseholdPressure?'仅本人当天解除外部压力限制，红娘与个人模式通用。':'目前没有外部压力，不用付费。')))}</p>
       </section>`:''}
       ${adultOn&&disclosureTool?`<details id="n2ProfileDisclosure" class="profile-fold county-plan" ${opts.keepDisclosure?'open':''}>
-        <summary>伴侣往来 · 本人介意程度与坦白</summary>
-        <label for="n2ProfileConcernSelect">以 ${esc(a.name)} 的身份设置本人反应</label>
-        <select id="n2ProfileConcernSelect" class="profile-career-select">${Object.entries(disclosureTool.levels).map(([key,label])=>
-          `<option value="${key}" ${disclosureTool.mode(a)===key?'selected':''}>${esc(label)}</option>`).join('')}</select>
-        <button type="button" class="btn-subtle" id="n2ProfileConcernSave">保存本人反应</button>
-        <p class="item-desc">自动沿用原规则；毫不介意时不扣关系数值；精神洁癖在被动发现时会离婚或分手。</p>
+        <summary>伴侣往来 · 主动坦白</summary>
         ${disclosureOptions.options.length?`<label for="n2ProfileDisclosureCase">选择要坦白的记录
           <select id="n2ProfileDisclosureCase">${disclosureOptions.options.map((item,i)=>`<option value="${i}">${esc(item.label)}${item.subjectName?' · '+esc(item.subjectName):''} · 记录 ${i+1}</option>`).join('')}</select></label>
           <div class="county-choices">${Object.entries(disclosureTool.methods).map(([key,m])=>`<button type="button" class="btn-subtle" data-n2-profile-disclose="${key}">${m.label}${m.fee?' · ¥'+m.fee.toLocaleString():''}</button>`).join('')}</div>`:
           `<p class="item-desc">${disclosureOptions.partner?'暂无未告知的记录。':'需有当前配偶或交往对象才能主动坦白。'}</p>`}
         <p id="n2ProfileDisclosureFeedback" class="item-desc" role="status">${esc(opts.disclosureFeedback||'')}</p>
       </details>`:''}
-      ${adultOn&&window.HouseholdRelations?.openModes?`<details id="n2ProfileOpenWill" class="profile-fold county-plan" ${opts.keepOpenWill?'open':''}>
-        <summary>三方开放 · 本人意愿</summary>
-        <label for="n2ProfileOpenWillSelect">以 ${esc(a.name)} 的身份设置本人意愿</label>
-        <select id="n2ProfileOpenWillSelect" class="profile-career-select">${Object.entries(window.HouseholdRelations.openModes).map(([key,label])=>
-          `<option value="${key}" ${window.HouseholdRelations.openMode(a)===key?'selected':''}>${esc(label)}</option>`).join('')}</select>
-        <button type="button" class="btn-subtle" id="n2ProfileOpenWillSave">保存本人意愿</button>
-        <p id="n2ProfileOpenWillFeedback" class="item-desc" role="status">${esc(opts.openWillFeedback||'仅记录本人的选择，红娘与个人模式实时同步。')}</p>
-      </details>`:''}
-      ${window.RelationshipOrientation?.labels?`<details id="n2ProfileOrientation" class="profile-fold county-plan" ${opts.keepOrientation?'open':''}>
-        <summary>个人意愿 · 取向与背景偏好</summary>
-        <label for="n2ProfileOrientationSelect">恋爱取向</label>
-        <select id="n2ProfileOrientationSelect" class="profile-career-select">${Object.entries(window.RelationshipOrientation.labels).map(([id,label])=>
-          `<option value="${id}" ${window.RelationshipOrientation.of(a)===id?'selected':''}>${esc(label)}</option>`).join('')}</select>
-        <button type="button" class="btn-subtle" id="n2ProfileOrientationSave">保存取向</button>
-        <p id="n2ProfileOrientationFeedback" class="item-desc" role="status">${esc(opts.orientationFeedback||'')}</p>
-        ${window.RelationshipBackground?.markup?`${window.RelationshipBackground.markup(ui,a)}<button type="button" class="btn-subtle" id="n2ProfileBackgroundSave">保存地区与背景偏好</button><p id="n2ProfileBackgroundFeedback" class="item-desc" role="status"></p>`:''}
-      </details>`:''}
-      ${adultOn&&privateHistory?`<details id="n2ProfilePrivateHistory" class="profile-fold county-plan" ${opts.keepPrivateHistory?'open':''}>
-        <summary>私密档案 · ${esc(privateHistory.label(a,e))}</summary>
-        ${a.gender==='F'?`<div class="n2-own-private-row"><label for="n2ProfileAnonVote">匿名怀孕意愿</label><div class="n2-own-private-controls"><select id="n2ProfileAnonVote">
-          <option value="ask" ${window.AnonymousLedger.preference(a)===null?'selected':''}>尚未答复</option>
-          <option value="yes" ${window.AnonymousLedger.preference(a)===true?'selected':''}>本人同意</option>
-          <option value="no" ${window.AnonymousLedger.preference(a)===false?'selected':''}>本人不同意</option>
-        </select><button type="button" class="btn-subtle" id="n2ProfileAnonVoteSave">记录答复</button></div></div>`:''}
-        ${(()=>{const locked=privateHistory.isLocked?privateHistory.isLocked(a,e):Boolean(a.intimacyConfirmed);const stVal=privateHistory.status(a,e);return `<div class="n2-own-private-row"><label for="n2ProfilePrivateSelect">原始性经历记录</label><select id="n2ProfilePrivateSelect" ${locked?'disabled':''}>
-          <option value="unknown" ${stVal==='unknown'?'selected':''}>未登记</option>
-          <option value="none" ${stVal==='none'?'selected':''}>没有性经历</option>
-          <option value="experienced" ${stVal==='experienced'?'selected':''}>${locked?'有性经历（已固定）':'有性经历'}</option>
-        </select></div>${locked?'<p class="item-desc">性经历已固定为「有」，不可再变更。</p>':''}`;})()}
-        ${selfChoice?`<section class="county-plan n2-own-private-row" aria-label="经历自述">
-          <label for="m332SelfDescription">经历自述（只改档案展示）</label>
-          <div class="n2-own-private-controls"><select id="m332SelfDescription">${Object.entries(beauty.selfLabels).map(([key,label])=>
-            `<option value="${key}" ${key===selfChoice?'selected':''}>${esc(label)}</option>`).join('')}</select>
-          <button type="button" class="btn-subtle" id="m332SelfDescriptionSave">保存经历自述</button></div>
-          <p class="item-desc">原始记录仍保留在本人私密档案。自述不改变统计、关系条件、个人意愿或生育状态；外观不能证明性经历。</p>
-          <p id="m332SelfDescriptionFeedback" class="item-desc" role="status"></p>
-        </section>`:''}
-        <label class="county-opt"><input type="checkbox" id="n2ProfilePrivatePref" ${a.preferNoIntimacyExperience?'checked':''}> ${esc(privateHistory.preferenceLabel(a))}</label>
-        <button type="button" class="btn-subtle" id="n2ProfilePrivateSave">保存私密档案</button>
-        <p id="n2ProfilePrivateFeedback" class="item-desc" role="status"></p>
-      </details>`:''}
-      ${(()=>{const sec=getUnspokenSecretEntries(a.id);return `<details id="n2ProfileUnspokenSecrets" class="profile-fold county-plan n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
-        <summary>🔒 不能说的秘密 · 仅自己可见（${sec.length}）</summary>
-        <p class="item-desc">每条均有独立效果并已同步到全局（红娘模式可查看，个人模式仅自己可见）。</p>
-        ${sec.length?`<div class="n2-secret-chips">${sec.map((entry,i)=>`<span class="n2-secret-chip" title="${esc(entry.desc)}"><span class="n2-secret-chip-main"><strong>${esc(entry.text)}</strong><em class="n2-secret-eff">${esc(entry.label)}</em><button type="button" class="n2-secret-del" data-n2-profile-secret-del="${i}" aria-label="移除${esc(entry.text)}" title="移除">×</button></span><small class="n2-secret-eff-desc">${esc(entry.desc)}</small></span>`).join('')}</div>`:'<p class="item-desc n2-secret-empty">暂未添加私有属性。</p>'}
-        <div class="county-choices" style="margin-top:8px;"><button type="button" class="btn-subtle" id="n2ProfileOpenSecrets">+ 添加 / 管理秘密</button></div>
-      </details>`;})()}
       ${window.M3StreetPlay?.profileMarkup(ui,a.id)||''}
       ${adultOn&&window.M3115IntimacyQuality?window.M3115IntimacyQuality.markup(e,a.id):''}
       ${adultOn&&window.M3Experience?window.M3Experience.profileMarkup(a):''}
@@ -647,20 +599,7 @@
     document.getElementById('m310Appearance')?.addEventListener('click',()=>{
       if(actor()?.id===a.id)window.M3Body.open(ui,{onBack:()=>reopen()});
     });
-    document.getElementById('n2ProfileFavToggle')?.addEventListener('click',()=>{
-      if(actor()?.id!==a.id)return;
-      const out=toggleFavorite(a.id);
-      ui.toast?.(out.msg,out.favorited?'gold':'jade');
-      reopen();
-    });
-    document.getElementById('n2ProfileToggleNoEx')?.addEventListener('click',()=>{
-      const res=e.togglePreferNoEx?.(a.id,targetOpts);
-      if(res?.ok){ui.toast(res.msg,'jade');ui.renderAll();reopen();}
-    });
-    document.getElementById('n2ProfileToggleIntl')?.addEventListener('click',()=>{
-      const res=e.togglePreferIntl?.(a.id,targetOpts);
-      if(res?.ok){ui.toast(res.msg,'jade');ui.renderAll();reopen();}
-    });
+    document.getElementById('n2OwnGoSettings').onclick=()=>{if(actor()?.id===a.id)settings(ui,{onBack:reopen});};
     document.querySelectorAll('[data-career-choice]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=window.CareerDisclosure?.set(e,btn.dataset.careerActor,btn.dataset.careerPeer,btn.dataset.careerChoice);
       if(res?.ok){ui.renderAll();reopen({careerFeedback:res.msg});}
@@ -677,12 +616,6 @@
       if(out.ok){ui.renderAll();reopen({pressureFeedback:out.msg});}
       else document.getElementById('n2ProfileTodayPressureStatus').textContent=out.msg;
     });
-    document.getElementById('n2ProfileConcernSave')?.addEventListener('click',()=>{
-      const val=document.getElementById('n2ProfileConcernSelect').value;
-      const res=disclosureTool.setMode(e,a.id,val,targetOpts);
-      if(res?.ok){ui.renderAll();reopen({keepDisclosure:true,disclosureFeedback:res.msg});}
-      else document.getElementById('n2ProfileDisclosureFeedback').textContent=res?.msg||'保存失败';
-    });
     document.querySelectorAll('[data-n2-profile-disclose]').forEach(btn=>btn.addEventListener('click',()=>{
       const idx=Number(document.getElementById('n2ProfileDisclosureCase')?.value),item=disclosureOptions.options[idx];
       if(!item)return;
@@ -690,72 +623,11 @@
       if(res?.ok){ui.renderAll();reopen({keepDisclosure:true,disclosureFeedback:res.msg});}
       else document.getElementById('n2ProfileDisclosureFeedback').textContent=res?.msg||'操作失败';
     }));
-    document.getElementById('n2ProfileOpenWillSave')?.addEventListener('click',()=>{
-      const val=document.getElementById('n2ProfileOpenWillSelect').value;
-      const res=window.HouseholdRelations.setOpenMode(e,a.id,val,targetOpts);
-      if(res?.ok){ui.renderAll();reopen({keepOpenWill:true,openWillFeedback:res.msg});}
-      else document.getElementById('n2ProfileOpenWillFeedback').textContent=res?.msg||'保存失败';
-    });
-    document.getElementById('n2ProfileOrientationSave')?.addEventListener('click',()=>{
-      const val=document.getElementById('n2ProfileOrientationSelect').value;
-      const res=window.RelationshipOrientation.set(e,a.id,targetOpts,val);
-      if(res?.ok){ui.renderAll();reopen({keepOrientation:true,orientationFeedback:res.msg});}
-      else document.getElementById('n2ProfileOrientationFeedback').textContent=res?.msg||'保存失败';
-    });
-    document.getElementById('n2ProfileBackgroundSave')?.addEventListener('click',()=>{
-      const sel=document.querySelector('#n2ProfileOrientation [data-background-pref]');
-      if(!sel)return;
-      const res=window.RelationshipBackground.set(e,a,sel.value);
-      save();ui.renderAll();
-      const fb=document.getElementById('n2ProfileBackgroundFeedback');
-      if(fb)fb.textContent=res?.msg||'已保存地区与背景偏好。';
-    });
     document.getElementById('m335DiscloseExperience')?.addEventListener('click',()=>{
       if(actor()?.id!==a.id)return;
       const partner=lookup(window.M3Experience?.currentPartner(e,a.id));
       if(partner)window.N2Conversation?.open(ui,partner,'',{privacyOpen:false,voluntaryOpen:true,scrollTop:0});
     });
-    window.M390Culture?.mountProfile(a);
-    window.M386ExperienceDetails?.bind(document,a.id);
-    window.M394Theatre?.bindSettings(document,a.id);
-    document.getElementById('m36ReceiveHotel')?.addEventListener('change',ev=>{
-      if(actor()?.id!==a.id||!window.M3Experience.setMail(ev.target.checked))return;
-      document.getElementById('m36MailStatus').textContent=ev.target.checked?
-        '已开启。达到 12 级后每个时段最多收 2 封，是否赴约仍由自己决定。':'已关闭，不再显示酒店邀约。';
-      ui.renderAll();
-    });
-    document.getElementById('n2ProfileAnonVoteSave')?.addEventListener('click',()=>{
-      const v=document.getElementById('n2ProfileAnonVote').value;
-      const ok=window.AnonymousLedger.setPreference(e,a.id,v==='ask'?null:v==='yes');
-      document.getElementById('n2ProfilePrivateFeedback').textContent=ok?'已记录匿名怀孕意愿。':'当前无法记录。';
-      if(ok)ui.renderAll();
-    });
-    document.getElementById('m332SelfDescriptionSave')?.addEventListener('click',()=>{
-      if(actor()?.id!==a.id||E()!==e)return;
-      const choice=document.getElementById('m332SelfDescription').value;
-      const result=beauty.updateSelfDescription(a.id,choice);
-      const line=document.getElementById('n2OwnExperienceLine');
-      if(result.ok&&line){
-        document.getElementById('n2OwnExperienceCaption').textContent=choice==='record'?'性经历：':'性经历自述：';
-        line.textContent=choice==='record'?privateHistory.label(a,e):beauty.selfLabels[choice];
-      }
-      document.getElementById('m332SelfDescriptionFeedback').textContent=result.msg;
-    });
-    document.getElementById('n2ProfilePrivateSave')?.addEventListener('click',()=>{
-      const res=privateHistory.update(e,a.id,targetOpts,{
-        status:document.getElementById('n2ProfilePrivateSelect').value,
-        prefer:document.getElementById('n2ProfilePrivatePref').checked
-      });
-      document.getElementById('n2ProfilePrivateFeedback').textContent=res?.msg||'已保存。';
-      if(res?.ok)ui.renderAll();
-    });
-    document.getElementById('n2ProfileOpenSecrets')?.addEventListener('click',()=>{if(actor()?.id===a.id)openUnspokenSecrets(ui,{returnToProfile:true});});
-    document.querySelectorAll('[data-n2-profile-secret-del]').forEach(btn=>btn.addEventListener('click',()=>{
-      const sec=getUnspokenSecrets(a.id),item=sec[Number(btn.dataset.n2ProfileSecretDel)];
-      if(!item)return;
-      const res=removeUnspokenSecret(a.id,item);
-      if(res.ok){ui.toast(res.msg,'jade');ui.renderAll();reopen({keepUnspokenSecrets:true});}
-    }));
     document.getElementById('n2ProfileGoShop').onclick=()=>{if(actor()?.id===a.id)window.N2Street.shop(ui);};
     document.getElementById('n2ProfileGoGrowth').onclick=()=>{if(actor()?.id===a.id)window.N2Growth.open(ui);};
     document.getElementById('n2ProfileGoSalon').onclick=()=>{if(actor()?.id===a.id)window.N2Street.salon?.(ui);};
@@ -852,45 +724,151 @@
     document.getElementById('n2PeerProfileFamily')?.addEventListener('click',()=>{if(actor()?.id===a.id)window.N2Relations.family(ui,marriage);});
     document.getElementById('n2ClosePeerProfile').onclick=()=>typeof opts?.onClose==='function'?opts.onClose():ui.closeModal();
   }
-  function settings(ui){
-    const a=actor();if(!a)return;
+  function settings(ui,opts={}){
+    const e=E(),proxy=opts.proxy;
+    const a=proxy?lookup(proxy.id):actor();
+    if(!a)return selectSettingsActor(ui);
+    if(proxy&&(!proxy.valid()||!playable(a)))return selectSettingsActor(ui);
+    const adultOn=a.age>=18&&window.HouseholdRelations?.adults?.(e)===true;
+    const disclosureTool=window.RelationshipDisclosure,privateHistory=window.PrivateHistory;
+    const beauty=window.M3Beauty,selfChoice=beauty?.selfDescription(a.id);
+    const marriage=e.state.marriages.find(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===a.id));
+    const dating=e.state.dating.find(d=>[d.male,d.female].some(x=>x?.id===a.id));
+    const role=row=>row.male?.id===a.id?'male':'female';
+    const targetOpts=marriage?{isMarried:true,marriageId:marriage.id,role:role(marriage)}:
+      dating?{isDating:true,datingId:dating.id,role:role(dating)}:{};
+
     const p=profile(a.id),esc=ui.escapeAttr;
-    const opts=(key,name)=>`<label class="n2-label">${name}
+    const willingness=(key,name)=>`<label class="n2-label">${name}
       <select data-n2-mypref="${key}"><option value="">保持默认</option>
         <option value="yes" ${a[key]===true?'selected':''}>愿意考虑</option>
         <option value="no" ${a[key]===false?'selected':''}>不接受</option>
       </select></label>`;
     ui.openModal(`<h2 class="section-heading">个人设置 · ${esc(a.name)}</h2>
-      <p class="item-desc">这里只改收支方式和本人意愿。人物属性不能在此编辑。</p>
+      <p class="item-desc" id="n2SettingsScope">${proxy?'当前以红娘身份代改 '+esc(a.name)+' 的个人设置，不会切换主角或确认活动。':'这里是可修改的选项。履历与各项统计在「我的档案」。'}</p>
+      ${!proxy?'<button type="button" class="btn-subtle" id="n2SettingsProfile">查看我的档案</button>':''}
+      <details class="profile-fold county-plan" open><summary>钱包与日常意愿</summary>
       <label class="n2-label">当前收支钱包 <select id="n2WalletSource">
         <option value="personal" ${walletMode(a.id)==='personal'?'selected':''}>自己的钱包（默认） · ¥${p.personalBalance.toLocaleString()}</option>
         <option value="shared" ${walletMode(a.id)==='shared'?'selected':''}>红娘的共用钱包 · ¥${money().toLocaleString()}</option>
       </select></label>
       <div class="n2-pref-grid">
-        ${opts('n2TalkPreference','聊天来往')}${opts('n2FollowupPreference','深入交谈和追问')}
-        ${opts('n2OutingPreference','出行和约会')}${opts('n2VisitPreference','家中做客')}
-        ${opts('n2GiftPreference','关系内赠礼')}${opts('n2RepairPreference','修复谈心')}
-        ${opts('n2RelationshipPreference','关系推进')}${opts('n2EndPreference','协商结束关系')}
-        ${opts('n2DisclosurePreference','分享个人统计')}${opts('n2HearDisclosurePreference','听取对方坦白')}
-        ${opts('n2HotelPreference','酒店邀约')}${opts('childPlanPreference','生育剧情')}
+        ${willingness('n2TalkPreference','聊天来往')}${willingness('n2FollowupPreference','深入交谈和追问')}
+        ${willingness('n2OutingPreference','出行和约会')}${willingness('n2VisitPreference','家中做客')}
+        ${willingness('n2GiftPreference','关系内赠礼')}${willingness('n2RepairPreference','修复谈心')}
+        ${willingness('n2RelationshipPreference','关系推进')}${willingness('n2EndPreference','协商结束关系')}
+        ${willingness('n2DisclosurePreference','分享个人统计')}${willingness('n2HearDisclosurePreference','听取对方坦白')}
+        ${willingness('n2HotelPreference','酒店邀约')}${willingness('childPlanPreference','生育剧情')}
       </div>
       <label class="county-opt"><input type="checkbox" id="n2QuickOutingOptIn" ${a.n2OutingQuickOptIn===true?'checked':''}>
         自动接受「交流王者」熟人的普通活动邀约</label>
       <p class="item-desc">默认关闭。只适用于公园散步、茶馆小聚和书店读书会；记入周历后仍可取消，也需要当天签到。拒绝出行或聊天时不会自动接约。</p>
-      <label class="county-opt"><input type="checkbox" id="n2AdultModeToggle" ${window.HouseholdRelations?.adults?.(E())?'checked':''}>开启成人关系与家庭剧情（解锁友邻、私密伴侣、第三者、匿名者、八卦电台与传闻）</label>
+      ${proxy?'':`<label class="county-opt"><input type="checkbox" id="n2AdultModeToggle" ${window.HouseholdRelations?.adults?.(E())?'checked':''}>开启成人关系与家庭剧情（解锁友邻、私密伴侣、第三者、匿名者、八卦电台与传闻）</label>`}
       ${window.M394Theatre?.canPerform(a)?`<label class="county-opt"><input type="checkbox" id="n2TheatrePerformanceOptIn" ${p.theatrePerformanceEnabled===true?'checked':''}>允许本人在剧场登台</label>
       <p class="item-desc">默认关闭。观看不受影响；打开后仍需符合演员职业并逐人确认。</p>`:''}
       ${window.RelationshipBackground?.markup(ui,a)||''}
       ${window.AnonymousLedger?.preferenceMarkup(E(),a.id)||''}
-      <div class="county-choices"><button id="n2SaveSettings" type="button" class="btn-primary">保存设置</button><button id="n2CloseSettings" type="button" class="btn-subtle">关闭</button></div>`);
+      <div class="county-choices"><button id="n2SaveSettings" type="button" class="btn-primary">保存日常设置</button></div></details>
+      <details class="profile-fold county-plan"><summary>角色与匹配偏好</summary><div class="county-choices">
+        <button type="button" class="btn-subtle" id="n2ProfileFavToggle">${isFavorite(a.id)?'★ 已收藏主角（点击取消）':'☆ 收藏为主角'}</button>
+        <button type="button" class="btn-subtle" id="n2ProfileToggleNoEx">${a.preferNoEx?'🚫 介意有前任：已开':'○ 介意有前任：未开'}</button>
+        ${!a.isForeign?`<button type="button" class="btn-subtle" id="n2ProfileToggleIntl">${a.preferIntl?'🌍 偏好跨国恋：已开':'○ 偏好跨国恋：未开'}</button>`:''}
+      </div></details>
+      ${window.M390Culture?.ownMarkup(ui,a)||''}
+      ${adultOn&&disclosureTool?`<details class="profile-fold county-plan"><summary>伴侣往来 · 本人介意程度</summary>
+        <label for="n2ProfileConcernSelect">以 ${esc(a.name)} 的身份设置本人反应</label>
+        <select id="n2ProfileConcernSelect" class="profile-career-select">${Object.entries(disclosureTool.levels).map(([key,label])=>
+          `<option value="${key}" ${disclosureTool.mode(a)===key?'selected':''}>${esc(label)}</option>`).join('')}</select>
+        <button type="button" class="btn-subtle" id="n2ProfileConcernSave">保存本人反应</button>
+        <p class="item-desc">自动沿用原规则；毫不介意时不扣关系数值；精神洁癖在被动发现时会离婚或分手。</p>
+        <p class="item-desc" id="n2ProfileDisclosureFeedback" role="status"></p>
+      </details>`:''}
+      ${adultOn&&window.HouseholdRelations?.openModes?`<details id="n2ProfileOpenWill" class="profile-fold county-plan" ${opts.keepOpenWill?'open':''}>
+        <summary>三方开放 · 本人意愿</summary>
+        <label for="n2ProfileOpenWillSelect">以 ${esc(a.name)} 的身份设置本人意愿</label>
+        <select id="n2ProfileOpenWillSelect" class="profile-career-select">${Object.entries(window.HouseholdRelations.openModes).map(([key,label])=>
+          `<option value="${key}" ${window.HouseholdRelations.openMode(a)===key?'selected':''}>${esc(label)}</option>`).join('')}</select>
+        <button type="button" class="btn-subtle" id="n2ProfileOpenWillSave">保存本人意愿</button>
+        <p id="n2ProfileOpenWillFeedback" class="item-desc" role="status">${esc(opts.openWillFeedback||'仅记录本人的选择，红娘与个人模式实时同步。')}</p>
+      </details>`:''}
+      ${window.RelationshipOrientation?.labels?`<details id="n2ProfileOrientation" class="profile-fold county-plan" ${opts.keepOrientation?'open':''}>
+        <summary>个人意愿 · 取向与背景偏好</summary>
+        <label for="n2ProfileOrientationSelect">恋爱取向</label>
+        <select id="n2ProfileOrientationSelect" class="profile-career-select">${Object.entries(window.RelationshipOrientation.labels).map(([id,label])=>
+          `<option value="${id}" ${window.RelationshipOrientation.of(a)===id?'selected':''}>${esc(label)}</option>`).join('')}</select>
+        <button type="button" class="btn-subtle" id="n2ProfileOrientationSave">保存取向</button>
+        <p id="n2ProfileOrientationFeedback" class="item-desc" role="status">${esc(opts.orientationFeedback||'')}</p>
+      </details>`:''}
+      ${adultOn&&privateHistory?`<details id="n2ProfilePrivateHistory" class="profile-fold county-plan" ${opts.keepPrivateHistory?'open':''}>
+        <summary>私密档案 · ${esc(privateHistory.label(a,e))}</summary>
+        ${a.gender==='F'?`<div class="n2-own-private-row"><label for="n2ProfileAnonVote">匿名怀孕意愿</label><div class="n2-own-private-controls"><select id="n2ProfileAnonVote">
+          <option value="ask" ${window.AnonymousLedger.preference(a)===null?'selected':''}>尚未答复</option>
+          <option value="yes" ${window.AnonymousLedger.preference(a)===true?'selected':''}>本人同意</option>
+          <option value="no" ${window.AnonymousLedger.preference(a)===false?'selected':''}>本人不同意</option>
+        </select><button type="button" class="btn-subtle" id="n2ProfileAnonVoteSave">记录答复</button></div></div>`:''}
+        ${(()=>{const locked=privateHistory.isLocked?privateHistory.isLocked(a,e):Boolean(a.intimacyConfirmed);const stVal=privateHistory.status(a,e);return `<div class="n2-own-private-row"><label for="n2ProfilePrivateSelect">原始性经历记录</label><select id="n2ProfilePrivateSelect" ${locked?'disabled':''}>
+          <option value="unknown" ${stVal==='unknown'?'selected':''}>未登记</option>
+          <option value="none" ${stVal==='none'?'selected':''}>没有性经历</option>
+          <option value="experienced" ${stVal==='experienced'?'selected':''}>${locked?'有性经历（已固定）':'有性经历'}</option>
+        </select></div>${locked?'<p class="item-desc">性经历已固定为「有」，不可再变更。</p>':''}`;})()}
+        ${selfChoice?`<section class="county-plan n2-own-private-row" aria-label="经历自述">
+          <label for="m332SelfDescription">经历自述（只改档案展示）</label>
+          <div class="n2-own-private-controls"><select id="m332SelfDescription">${Object.entries(beauty.selfLabels).map(([key,label])=>
+            `<option value="${key}" ${key===selfChoice?'selected':''}>${esc(label)}</option>`).join('')}</select>
+          <button type="button" class="btn-subtle" id="m332SelfDescriptionSave">保存经历自述</button></div>
+          <p class="item-desc">原始记录仍保留在本人私密档案。自述不改变统计、关系条件、个人意愿或生育状态；外观不能证明性经历。</p>
+          <p id="m332SelfDescriptionFeedback" class="item-desc" role="status"></p>
+        </section>`:''}
+        <label class="county-opt"><input type="checkbox" id="n2ProfilePrivatePref" ${a.preferNoIntimacyExperience?'checked':''}> ${esc(privateHistory.preferenceLabel(a))}</label>
+        <button type="button" class="btn-subtle" id="n2ProfilePrivateSave">保存私密档案</button>
+        <p id="n2ProfilePrivateFeedback" class="item-desc" role="status"></p>
+      </details>`:''}
+      ${(()=>{const sec=getUnspokenSecretEntries(a.id);return `<details id="n2ProfileUnspokenSecrets" class="profile-fold county-plan n2-secret-fold" ${opts.keepUnspokenSecrets?'open':''}>
+        <summary>🔒 不能说的秘密 · 仅自己可见（${sec.length}）</summary>
+        <p class="item-desc">在设置里管理本人秘密。此入口不会开启或确认任何活动。</p>
+        <div class="county-choices"><button type="button" class="btn-subtle" id="n2ProfileOpenSecrets">管理秘密</button></div>
+      </details>`;})()}
+      ${adultOn&&window.M3Experience?.settingsMarkup?`<section id="m3168ExperienceSettings" class="county-plan" aria-label="私人偏好与来信">
+        ${asSettingsActor(a,()=>window.M3Experience.settingsMarkup(a))}</section>`:''}
+      <div class="county-choices"><button id="n2CloseSettings" type="button" class="btn-subtle">${proxy?'返回选择角色':'关闭'}</button></div>`);
     const sheet=document.getElementById('modalSheet');
+    const anchor=sheet.querySelector('#n2SettingsScope');
+    const valid=()=>anchor.isConnected&&E().state===state&&(proxy?proxy.valid():actor()?.id===a.id)&&playable(lookup(a.id));
+    const state=e.state;
+    const run=fn=>valid()?asSettingsActor(a,fn):null;
+    const find=id=>sheet.querySelector('#'+id);
+    const on=(id,fn)=>find(id)?.addEventListener('click',fn);
+    const change=(id,fb,fn)=>on(id,()=>{
+      const out=run(fn);
+      if(!out)return;
+      if(fb) find(fb).textContent=out.msg||'已保存。';
+      if(out.ok!==false)ui.renderAll();
+    });
+    on('n2SettingsProfile',()=>{if(valid())openOwnProfile(ui);});
+    on('n2ProfileFavToggle',()=>{const r=run(()=>toggleFavorite(a.id));if(r){find('n2ProfileFavToggle').textContent=r.favorited?'★ 已收藏主角（点击取消）':'☆ 收藏为主角';ui.renderAll();}});
+    const toggle=(id,key,yes,no)=>on(id,()=>{const r=run(()=>e[key]?.(a.id,targetOpts));if(r?.ok){find(id).textContent=lookup(a.id)[key==='togglePreferNoEx'?'preferNoEx':'preferIntl']?yes:no;ui.renderAll();}});
+    toggle('n2ProfileToggleNoEx','togglePreferNoEx','介意有前任：已开','介意有前任：未开');
+    toggle('n2ProfileToggleIntl','togglePreferIntl','偏好跨国恋：已开','偏好跨国恋：未开');
+    change('n2ProfileConcernSave','n2ProfileDisclosureFeedback',()=>disclosureTool.setMode(e,a.id,find('n2ProfileConcernSelect').value,targetOpts));
+    change('n2ProfileOpenWillSave','n2ProfileOpenWillFeedback',()=>window.HouseholdRelations.setOpenMode(e,a.id,find('n2ProfileOpenWillSelect').value,targetOpts));
+    change('n2ProfileOrientationSave','n2ProfileOrientationFeedback',()=>window.RelationshipOrientation.set(e,a.id,targetOpts,find('n2ProfileOrientationSelect').value));
+    change('n2ProfileAnonVoteSave','n2ProfilePrivateFeedback',()=>{const v=find('n2ProfileAnonVote').value;const ok=window.AnonymousLedger.setPreference(e,a.id,v==='ask'?null:v==='yes');return {ok,msg:ok?'已记录本人设置。':'当前无法记录。'};});
+    change('m332SelfDescriptionSave','m332SelfDescriptionFeedback',()=>beauty.updateSelfDescription(a.id,find('m332SelfDescription').value));
+    change('n2ProfilePrivateSave','n2ProfilePrivateFeedback',()=>privateHistory.update(e,a.id,targetOpts,{status:find('n2ProfilePrivateSelect').value,prefer:find('n2ProfilePrivatePref').checked}));
+    window.M390Culture?.mountProfile(a,run);
+    window.M386ExperienceDetails?.bind(sheet,a.id,run);
+    window.M394Theatre?.bindSettings(document,a.id,run);
+    find('m36ReceiveHotel')?.addEventListener('change',ev=>{
+      if(run(()=>window.M3Experience.setMail(ev.target.checked)))find('m36MailStatus').textContent=ev.target.checked?'已开启。是否赴约仍由本人决定。':'已关闭。';
+    });
+    on('n2ProfileOpenSecrets',()=>{if(valid())openUnspokenSecrets(ui,{settings:opts,subjectId:a.id});});
     const prefKeys=new Set([...sheet.querySelectorAll('[data-n2-mypref]')].map(el=>el.dataset.n2Mypref));
     const anonymousWilling=sheet.querySelector('#m3151AnonWilling');
     anonymousWilling?.addEventListener('input',()=>{
       sheet.querySelector('#m3151AnonLevel').value=anonymousWilling.value+'/100';
     });
     document.getElementById('n2SaveSettings').onclick=()=>{
-      if(actor()?.id!==a.id)return ui.closeModal();
+      const written=run(()=>{
       const copies=window.FamilyLife.roster(E()).get(a.id)||[a];
       for(const q of copies)for(const el of sheet.querySelectorAll('[data-n2-mypref]')){
         if(!prefKeys.has(el.dataset.n2Mypref))continue;
@@ -907,10 +885,42 @@
       if(adultToggle&&window.CountyChronicle?.setAdults)window.CountyChronicle.setAdults(E(),adultToggle.checked);
       const background=sheet.querySelector('[data-background-pref]');
       if(background)window.RelationshipBackground?.set(E(),a,background.value);
-      if(save()===false)return ui.toast('个人设置未写入存档。','warn');
-      ui.closeModal();ui.renderAll();ui.toast('个人设置已保存，属性未改动。','jade');
+      return save()!==false;
+      });
+      if(!written)return ui.toast('个人设置未写入存档。','warn');
+      ui.renderAll();ui.toast('日常设置已保存。','jade');
     };
-    document.getElementById('n2CloseSettings').onclick=()=>ui.closeModal();
+    document.getElementById('n2CloseSettings').onclick=()=>proxy?selectSettingsActor(ui):(opts.onBack?opts.onBack():ui.closeModal());
+  }
+  function selectSettingsActor(ui){
+    if(selectedId())return settings(ui);
+    const e=E(),state=e.state,esc=ui.escapeAttr;
+    const eligible=people().filter(playable);
+    const options=eligible.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${Number(p.age)||0} 岁</option>`).join('');
+    ui.openModal(`<h2 class="section-heading">个人设置 · 红娘代改</h2>
+      <p class="item-desc">先选角色，再勾选本次代改同意。不会切到角色身份，也不会替角色同意任何活动。</p>
+      <label class="n2-label" for="n2SettingsSearch">按姓名筛选</label><input type="search" id="n2SettingsSearch" placeholder="输入角色姓名" maxlength="40">
+      <label class="n2-label" for="n2SettingsSubject">选择角色</label><select id="n2SettingsSubject">
+        <option value="">请选择</option>${options}
+      </select>
+      <label class="county-opt"><input type="checkbox" id="n2SettingsProxyConsent" disabled> 本人同意由红娘代改本次个人设置</label>
+      <div class="county-choices"><button type="button" class="btn-primary" id="n2SettingsOpenProxy" disabled>打开该角色设置</button>
+      <button type="button" class="btn-subtle" id="n2SettingsCancelProxy">关闭</button></div>`);
+    const pick=document.getElementById('n2SettingsSubject'),agree=document.getElementById('n2SettingsProxyConsent'),open=document.getElementById('n2SettingsOpenProxy');
+    const allowed=()=>pick.isConnected&&E().state===state&&!selectedId()&&eligible.some(p=>p.id===pick.value)&&playable(lookup(pick.value));
+    pick.onchange=()=>{agree.checked=false;agree.disabled=!allowed();open.disabled=true;};
+    document.getElementById('n2SettingsSearch').oninput=event=>{
+      const query=event.target.value.trim(),current=pick.value;
+      for(const option of pick.options) option.hidden=!!option.value&&!option.textContent.includes(query);
+      if(current&&pick.selectedOptions[0]?.hidden){pick.value='';pick.onchange();}
+    };
+    agree.onchange=()=>{open.disabled=!agree.checked||!allowed();};
+    open.onclick=()=>{
+      if(!allowed()||!agree.checked)return;
+      const id=pick.value;
+      settings(ui,{proxy:{id,valid:()=>E().state===state&&!selectedId()&&playable(lookup(id))}});
+    };
+    document.getElementById('n2SettingsCancelProxy').onclick=()=>ui.closeModal();
   }
   function contact(ui,p){
     if(!actor()||!p)return;
@@ -1641,7 +1651,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

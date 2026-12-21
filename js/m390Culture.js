@@ -46,11 +46,11 @@
    }
    return true;
  }
- function mountProfile(a){
+ function mountProfile(a,run=fn=>fn()){
    const form=document.getElementById('m390FaithFold');
    form?.querySelector('#m390FaithSave')?.addEventListener('click',()=>{
      const faith=form.querySelector('#m390FaithChoice').value,status=form.querySelector('#m390FaithStatus');
-     if(!setOwn(a.id,faith)){status.textContent='未保存，请检查当前角色和存档。';return;}
+     if(!run(()=>setOwn(a.id,faith))){status.textContent='未保存，请检查当前角色和存档。';return;}
      form.querySelector('summary').textContent='信仰 · '+faith;status.textContent='已保存。';
      const bio=document.getElementById('m390CurrentFaith');if(bio)bio.textContent=' · '+faith;
    });
