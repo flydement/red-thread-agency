@@ -26,10 +26,18 @@
   const ticketTotal=(a,keys)=>keys.reduce((sum,key)=>sum+quote(a,key),0);
   const fail=msg=>({ok:false,msg});
   const toID=p=>'p:'+p;
+  const oldDebit=pass=>Number.isSafeInteger(pass?.cost)&&pass.cost>0?pass.cost:0;
+  const rewardOf=(a,pass)=>Number.isSafeInteger(pass?.reward)&&pass.reward>0?pass.reward:ticketTotal(a,ticketPrograms(pass));
   const clear=(e,next)=>{
     const book=e.state[stateKey];
-    if(e.state.currentScene===scene&&next!==scene&&book)
-      e.state[stateKey]={...book,tickets:{},performers:{}};
+    if(e.state.currentScene!==scene||next===scene||!book)return;
+    const refunds={...book.refunds};
+    for(const [owner,pass] of Object.entries(book.tickets||{})){
+      const amount=oldDebit(pass);
+      if(amount&&owner.startsWith('p:')&&!N().credit(amount,owner.slice(2),{source:'personal'}))
+        refunds[owner]=(refunds[owner]||0)+amount;
+    }
+    e.state[stateKey]={...book,tickets:{},performers:{},refunds};
   };
   const stars=c=>N().people().filter(p=>p.id!==c.a.id&&qualified(c.e,p)&&
     c.s.n2?.profiles?.[toID(p.id)]?.theatrePerformanceEnabled!==false);
@@ -73,34 +81,46 @@
   function buy({key,keys,starId,join=false,confirm=false}={}){
     const c=ctx(),types=selected(keys,key);
     if(!c||!validPrograms(types))return fail('请至少勾选一个有效节目。');
-    if(ticket(c))return fail('已有未完成的票，请先完成、取消或离开工业区。');
+    if(ticket(c))return fail('已有未完成的登记，请先完成、取消或离开工业区。');
     const star=stars(c).find(x=>x.id===starId);
     if(!star||!contactOK(star))return fail('请选择符合条件且开放本节目的表演者。');
     if(exactTrio(types)&&join!==true)return fail('三人成行必须勾选「我也参与互动」。');
-    if(confirm!==true)return fail('请先确认票价和离场不退款规则。');
-    const cost=ticketTotal(c.a,types),purse=N().profile(c.a.id),balance=purse.personalBalance;
+    if(confirm!==true)return fail('请先确认登记，完成后才能领取奖励。');
+    const reward=ticketTotal(c.a,types);
     const serial=(c.book.issued||0)+1;
-    if(!Number.isSafeInteger(serial)||serial<1)return fail('票号异常，未扣费。');
-    if(!N().pay(cost,c.a.id,{source:'personal'}))return fail('个人钱包余额不足，未出票。');
+    if(!Number.isSafeInteger(serial)||serial<1)return fail('登记编号异常，未登记。');
     const prior=c.s[stateKey];
-    const row={serial,keys:[...types],starId,join:join===true,cost};
+    const row={serial,keys:[...types],starId,join:join===true,reward};
     c.s[stateKey]={...c.book,issued:serial,tickets:{...c.book.tickets,[toID(c.a.id)]:row}};
-    if(!saved()){purse.personalBalance=balance;restore(c.s,stateKey,prior);return fail('存档失败，未扣费。');}
-    return {ok:true,msg:'已出票。现在找一位认识的农民工；刷新工地不会作废。'};
+    if(!saved()){restore(c.s,stateKey,prior);return fail('存档失败，尚未登记。');}
+    return {ok:true,msg:'已登记，不扣钱。现在去工地找一位工友；刷新不会取消登记。'};
   }
   function discard(){
-    const c=ctx();if(!c||!ticket(c))return fail('没有待完成的票。');
-    const old=c.s[stateKey],tickets={...c.book.tickets};delete tickets[toID(c.a.id)];
-    c.s[stateKey]={...c.book,tickets};
-    if(!saved()){restore(c.s,stateKey,old);return fail('存档失败，票未取消。');}
-    return {ok:true,msg:'已取消本场票，不退费。'};
+    const c=ctx(),pass=ticket(c);if(!pass)return fail('没有待完成的登记。');
+    const old=c.s[stateKey],tickets={...c.book.tickets},refunds={...c.book.refunds},owner=toID(c.a.id),
+      refund=oldDebit(pass),wallet=N().profile(c.a.id),balance=wallet.personalBalance;
+    const returned=!refund||N().credit(refund,c.a.id,{source:'personal'});
+    if(!returned)refunds[owner]=(refunds[owner]||0)+refund;
+    delete tickets[owner];c.s[stateKey]={...c.book,tickets,refunds};
+    if(!saved()){wallet.personalBalance=balance;restore(c.s,stateKey,old);return fail('存档失败，登记未取消。');}
+    return {ok:true,msg:'已取消本场登记，无完成奖励。'+(refund?(returned?'旧版扣款已退回。':'钱包空间不足，旧版扣款保留待退。'):'')};
+  }
+  function claimRefund(c){
+    const owner=toID(c.a.id),refund=c.book.refunds?.[owner];
+    if(!Number.isSafeInteger(refund)||refund<=0)return '';
+    const wallet=N().profile(c.a.id),before=wallet.personalBalance;
+    if(!N().credit(refund,c.a.id,{source:'personal'}))return '钱包空间不足，旧版扣款仍待退回。';
+    const old=c.s[stateKey],refunds={...c.book.refunds};delete refunds[owner];
+    c.s[stateKey]={...c.book,refunds};
+    if(!saved()){wallet.personalBalance=before;restore(c.s,stateKey,old);return '旧版扣款待退回。';}
+    c.book=c.s[stateKey];return '已退回旧版扣款 '+money(refund)+'。';
   }
   function finish({mode,key,keys,trio=[],audience=[],interact=[],confirmed=[],serial=null,performStamp=null}={}){
     const c=ctx();
     if(!c)return fail('请在工业区以符合条件的成年角色参加。');
     const pass=ticket(c),watch=mode==='watch',live=mode==='perform',fixed=watch?pass?.crew:heldCrew(c);
     if(!watch&&!live)return fail('请选择参与方式。');
-    if(watch&&(!pass||pass.serial!==serial))return fail('这张票已失效或已经结算。');
+    if(watch&&(!pass||pass.serial!==serial))return fail('这次登记已失效或已经结算。');
     if(watch&&!pass.crew)return fail('请先去工友对话，点击「一起玩吧」并确认。');
     if(live&&performStamp!==(c.book.shows||0))return fail('本场页面已过期，请重新打开。');
     const types=watch?ticketPrograms(pass):selected(keys,key);
@@ -123,11 +143,11 @@
       return fail('至少要有一位农民工，而且所有入场工友都须勾选互动。');
     let trioCast=joined;
     if(exactTrio(types)){
-      if(watch&&!pass.join)return fail('三人成行须由购票者勾选互动。');
+      if(watch&&!pass.join)return fail('三人成行须由当前角色勾选互动。');
       if(joined.length!==2)trioCast=trio;
       if(!validList(trioCast)||trioCast.length!==2||trioCast.some(id=>!joined.includes(id))||
         !trioCast.some(id=>worker(byId.get(id)))||fixed&&!trioCast.includes(fixed.id)||watch&&!trioCast.includes(c.a.id))
-        return fail('请给三人成行单独指定两位互动者，须包含工友；观众购票须包含本人。');
+        return fail('请给三人成行单独指定两位互动者，须包含工友；观众登记须包含本人。');
     }
     if(watch&&interact.some(id=>id===c.a.id||id===pass.crew.id||!nearby().some(q=>q.id===id)||!N().known(id)))
       return fail('其他互动者请从在场、自己认识的人里选。已确认的工友无需再次选择。');
@@ -147,9 +167,9 @@
         if(!next)return fail('无法登记观演统计。');
       }
     }
-    const payee=N().profile(star.id),balance=payee.personalBalance,
-      wage=watch?pass.cost:types.reduce((sum,type)=>sum+get(type).price,0);
-    if(!N().credit(wage,star.id,{source:'personal'}))return fail('演员钱包无法收款。');
+    const payee=N().profile(c.a.id),balance=payee.personalBalance,
+      wage=watch?rewardOf(c.a,pass):types.reduce((sum,type)=>sum+get(type).price,0),refund=watch?oldDebit(pass):0;
+    if(!N().credit(wage+refund,c.a.id,{source:'personal'}))return fail('个人钱包达上限，无法领取本场奖励。');
     const tickets={...c.book.tickets},performers={...c.book.performers};
     if(watch)delete tickets[toID(c.a.id)];
     if(live)delete performers[toID(c.a.id)];
@@ -158,7 +178,7 @@
       payee.personalBalance=balance;restore(c.s,'m393PerformanceStats',oldStats);restore(c.s,stateKey,bookBefore);
       return fail('存档失败，未计次或发放收入，可重试。');
     }
-    return {ok:true,msg:'已完成 '+types.length+' 项节目。本场只进入观演统计，收入 '+money(wage)+'。'};
+    return {ok:true,msg:'已完成 '+types.length+' 项节目。已到账 '+money(wage)+'，仅计观演次数。'+(refund?'另退回旧版扣款 '+money(refund)+'。':'')};
   }
   const money=n=>'¥'+Number(n).toLocaleString('zh-CN');
   function fillCast(rows,chosen,fixed,rng=Math.random){
@@ -178,9 +198,10 @@
   function open(ui,back,mode='',msg=''){
     const c=ctx();
     if(!c){
-      ui.openModal('<h2 class="section-heading">'+TITLE+'</h2><p class="item-desc">仅限成年「失足妇女」或持有「我爱汗臭味」的角色购票或登台。</p><button class="btn-subtle" id="m3169Back" type="button">返回工业区</button>');
+      ui.openModal('<h2 class="section-heading">'+TITLE+'</h2><p class="item-desc">仅限成年「失足妇女」或持有「我爱汗臭味」的角色登记或登台。</p><button class="btn-subtle" id="m3169Back" type="button">返回工业区</button>');
       document.getElementById('m3169Back').onclick=()=>back?back():ui.closeModal();return;
     }
+    const refunded=claimRefund(c);if(refunded)msg=(msg?msg+' ':'')+refunded;
     const esc=ui.escapeAttr,pass=ticket(c),locked=heldCrew(c),modeNow=pass?'paid':mode||(locked?'perform':''),en=c.a.id;
     const face=p=>'<span class="m3170-face" aria-hidden="true">'+(window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'')+'</span>';
     const identity=p=>face(p)+'<span class="m3170-person-text"><strong>'+esc(p.name)+'</strong><small>'+esc(p.job||'职业未登记')+
@@ -192,25 +213,25 @@
         esc(p.label)+'<small>'+money(modeNow==='perform'?p.price:quote(c.a,id))+'</small></span></label>').join('')+'</fieldset>';
     const button=(id,title,cls='btn-subtle')=>'<button type="button" id="'+id+'" class="'+cls+'">'+title+'</button>';
     const check=(id,copy)=>'<label class="county-opt"><input type="checkbox" id="'+id+'"> '+copy+'</label>';
-    const toolbar='<div class="county-choices">'+button('m3169Back',modeNow==='paid'?'返回工地（保留票）':'返回工业区')+
+    const toolbar='<div class="county-choices">'+button('m3169Back',modeNow==='paid'?'返回工地（保留登记）':'返回工业区')+
       (modeNow==='paid'?button('m3169Refresh','刷新工地人员'):'')+(modeNow==='perform'&&locked?button('m3169ReleaseCrew','取消这位工友'):'')+'</div>';
     let body='';
-    if(modeNow==='watch')body='<h3>第 1 步 · 选表演者并购票</h3>'+
+    if(modeNow==='watch')body='<h3>第 1 步 · 选表演者和节目</h3>'+
       '<h4>表演者</h4><div id="m3169Star"></div>'+programme+
       check('m3169Join','我也参与互动')+'<p class="item-desc" id="m3169Rules"></p>'+
-      check('m3169PayConsent','确认从个人钱包购票，离开工业区或取消不退款')+button('m3169Buy','付款出票','btn-primary');
-    else if(modeNow==='paid')body='<h3>第 2 步 · 在工地找人</h3><p class="item-desc">已付 '+money(pass.cost)+' · '+esc(ticketPrograms(pass).map(key=>get(key)?.label).filter(Boolean).join('、')||'节目')+'。在这里认识农民工后可回本页。离开工业区则票作废。</p>'+
+      check('m3169PayConsent','确认登记，不扣钱；离开工业区或取消不发奖励')+button('m3169Buy','确认登记','btn-primary');
+    else if(modeNow==='paid')body='<h3>第 2 步 · 在工地找人</h3><p class="item-desc">预计奖励 '+money(rewardOf(c.a,pass))+' · '+esc(ticketPrograms(pass).map(key=>get(key)?.label).filter(Boolean).join('、')||'节目')+'。在这里认识农民工后可回本页。离开工业区会取消登记，不扣钱也不发奖励。</p>'+
       (pass.crew?fixedCard(pass.crew)+
         '<p class="item-desc">可另选其他在场人员。'+(ticketPrograms(pass).includes('crew_queue')?
-          '排队打饭至少三位勾选互动（不含主表演者）；同票的三人成行沿用完整互动名单。':
+          '排队打饭至少三位勾选互动（不含主表演者）；同场的三人成行沿用完整互动名单。':
           exactTrio(ticketPrograms(pass))?'三人成行使用两位互动者，加上主表演者共三人。':'至少一位工友参与互动。')+'</p>'+
         '<div id="m3169List"></div><div id="m3170Trio"></div><div id="m3169Confirm"></div>'+button('m3169Finish','确认完成','btn-primary'):
         '<p class="item-desc">先返回工地，找农民工对话，点击「一起玩吧」，以这位角色的身份确认。确认后会自动回到这一步。</p>')+
-      '<div class="county-choices">'+button('m3169CancelTicket','取消票（不退款）')+'</div>';
+      '<div class="county-choices">'+button('m3169CancelTicket','取消登记')+'</div>';
     else if(modeNow==='perform')body=staging(c)?'<h3>登台 · 选节目与到场人员</h3>'+(locked?fixedCard(locked):'')+programme+
       '<p class="item-desc" id="m3169Rules"></p><div id="m3169List"></div><div id="m3170Trio"></div><div id="m3169Confirm"></div>'+button('m3169Finish','确认完成','btn-primary'):
       '<p class="item-desc">请先到个人设置，勾选并保存「允许本人在剧场登台」。</p>'+button('m3169Settings','打开个人设置');
-    else body='<p class="item-desc">失足妇女按原价购票，其余符合偏好的角色加价 50%。先购票，再到工业区找自己认识的农民工。正式完成才记观演次数。</p>'+
+    else body='<p class="item-desc">登记不扣钱。完成后奖励发到当前角色的个人钱包；观众路线中，失足妇女按基础奖励结算，其余符合偏好的角色奖励多 50%。完成才记观演次数。</p>'+
       '<div class="county-choices">'+button('m3169Watch','我是观众','btn-primary')+button('m3169Perform','我要登台')+'</div>';
     ui.openModal('<section id="m3169Industry" class="m394-theatre"><h2 class="section-heading">'+TITLE+'</h2><div class="m390-club-body">'+
       '<p class="item-desc">这是成年角色的虚构舞台演出，画面淡出。道具节目只用舞台仿制品，不进行真实操作。</p>'+
@@ -224,7 +245,7 @@
     on('m3169Watch','click',()=>open(ui,back,'watch'));
     on('m3169Perform','click',()=>open(ui,back,'perform'));
     on('m3169Settings','click',()=>N().settings(ui,{onBack:()=>open(ui,back,'perform')}));
-    on('m3169Refresh','click',()=>{window.N2Town.refresh(ui);open(ui,back,'paid','已刷新。原票仍有效。');});
+    on('m3169Refresh','click',()=>{window.N2Town.refresh(ui);open(ui,back,'paid','已刷新。原登记仍有效。');});
     on('m3169ReleaseCrew','click',()=>{
       if(!locked)return;
       const before=c.s[stateKey],performers={...before.performers};
@@ -239,7 +260,7 @@
     });
     on('m3169CancelTicket','click',()=>{
       const btn=f('m3169CancelTicket');
-      if(btn.dataset.armed!=='yes'){btn.dataset.armed='yes';btn.textContent='确认取消，不退款';return;}
+      if(btn.dataset.armed!=='yes'){btn.dataset.armed='yes';btn.textContent='确认取消，不领取奖励';return;}
       const out=discard();if(out.ok)open(ui,back,'',out.msg);else show(out);
     });
     const rosterList=f('m3169List'),confirm=f('m3169Confirm'),trioBox=f('m3170Trio'),star=pass?N().lookup(pass.starId):c.a;
@@ -256,7 +277,7 @@
       const keys=getKeys(),fRule=f('m3169Rules');
       if(!fRule)return;
       const total=modeNow==='watch'?ticketTotal(c.a,keys):keys.reduce((sum,key)=>sum+get(key).price,0);
-      fRule.textContent=keys.length?'已选 '+keys.length+' 项 · '+(modeNow==='watch'?'票价合计 ':'预计收入 ')+money(total)+
+      fRule.textContent=keys.length?'已选 '+keys.length+' 项 · '+'预计奖励 '+money(total)+
         (keys.includes('crew_queue')&&keys.includes('crew_trio')?'。两个节目共用完整互动名单，至少 3 位。':'。每项按该节目人数要求核对。'):'先勾选节目，再逐位确认。';
     };
     const presentLabel=(key,p,copy,checked,type='checkbox')=>'<label class="county-opt"><input type="'+type+'" data-m3169-'+key+

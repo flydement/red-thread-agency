@@ -29,10 +29,10 @@ const {chromium}=require('playwright');
    await $('#m3169PayConsent').check();await $('#m3169Buy').click();
    assert.match(await $('#m3169Feedback').textContent(),/必须勾选/);
    await $('#m3169Join').check();await $('#m3169Buy').click();
-   assert.match(await $('#m3169Feedback').textContent(),/已出票/);
-   assert.equal(await page.evaluate(()=>N2.balance('i-a','personal')),45500);
+   assert.match(await $('#m3169Feedback').textContent(),/已登记，不扣钱/);
+   assert.equal(await page.evaluate(()=>N2.balance('i-a','personal')),50000);
    assert.equal(await $('[data-m3169-interact]').count(),0);
-   await $('#m3169Refresh').click();assert.match(await $('#m3169Feedback').textContent(),/原票仍有效/);
+   await $('#m3169Refresh').click();assert.match(await $('#m3169Feedback').textContent(),/原登记仍有效/);
    await page.evaluate(()=>{const e=GameEngine;e.state.sceneCandidates.industrial=[window._stageWorker,...['i-x','i-y'].map(id=>N2.lookup(id))];N2Talk.guest(GameUI,'i-w');});
    await $('#m3169PlayTogether').click();await $('#m3169CrewYes').click();
    assert.match(await $('#m3169Industry').textContent(),/工友丙.*固定工友/s);
@@ -41,7 +41,9 @@ const {chromium}=require('playwright');
    assert.match(await $('#m3169Industry').textContent(),/工友丙.*固定工友/s);
    for(const item of await $('[data-m3169-confirm]').all())await item.check();
    await $('#m3169Finish').click();assert.match(await $('#m3169Feedback').textContent(),/已完成/);
-   assert.equal(await page.evaluate(()=>N2.balance('i-s','personal')),14500);
+   assert.equal(await page.evaluate(()=>N2.balance('i-s','personal')),10000);
+   assert.equal(await page.evaluate(()=>N2.balance('i-a','personal')),54500);
+   assert.match(await $('#m3169Feedback').textContent(),/已到账 ¥4,500/);
    assert.equal(await page.evaluate(()=>Boolean(N2.lookup('i-w')||N2.known('i-w'))),false);
    assert.deepEqual(await page.evaluate(()=>{const s=M393PerformanceStats.personalSummary(GameEngine,'i-a');return [String(s.totals.watch),String(s.totals.joined),M3Experience.count(GameEngine,'i-a').toString()];}),['2','2','0']);
    const more=await page.evaluate(()=>{
@@ -59,7 +61,7 @@ const {chromium}=require('playwright');
     const base=score({...worker,job:other.job}),boost=score(worker);
     return [r.ok,price,expired.ok,N2.balance('i-a','personal'),low.ok,miss.ok,f.ok,duplicate.ok,boost[0]-base[0],boost[1]-base[1],t.quote(N2.lookup('i-s'),'crew_queue')];
    });
-   assert.deepEqual(more,[true,44000,false,44000,false,false,true,false,18,8,8000]);
+   assert.deepEqual(more,[true,54500,false,54500,false,false,true,false,18,8,8000]);
    await page.evaluate(()=>{
       const e=GameEngine,stage=window._stageWorker,anon={...stage,id:'industrial-guest-z',name:'临时工友'};
       e.state.sceneCandidates.industrial=[anon];N2Talk.guest(GameUI,anon.id);
@@ -111,6 +113,19 @@ const {chromium}=require('playwright');
    const perProgramme=await page.evaluate(()=>M393PerformanceStats.personalSummary(GameEngine,'i-extra-0').types.map(t=>[t.id,Number(t.watch),Number(t.joined)]));
    assert.deepEqual(perProgramme,[['crew_trio',1,1],['crew_queue',1,1]]);
 
+   const walletFlows=await page.evaluate(()=>{
+     const g=GameEngine,t=M3169IndustryStage;
+     N2.select(GameUI,'i-a');N2Town.travel('industrial');
+     const profile=N2.profile('i-a');profile.personalBalance=0;
+     const newPass=t.buy({key:'crew_site',starId:'i-s',confirm:true});
+     const noDebit=N2.balance('i-a','personal');
+     const pass=g.state.m3169IndustryStage.tickets['p:i-a'];
+     // Import the shape of an unfinished ticket previously debited by the old build.
+     delete pass.reward;pass.cost=1500;
+     const cancelled=t.discard(),returned=N2.balance('i-a','personal'),twice=t.discard();
+     return [newPass.ok,noDebit,cancelled.ok,returned,twice.ok,N2.balance('i-a','personal')];
+   });
+   assert.deepEqual(walletFlows,[true,0,true,1500,false,1500]);
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS industry venue: two-step, known crew, price, stage statistics, three-person, queue, no refund, bonuses',width,height);
   }
