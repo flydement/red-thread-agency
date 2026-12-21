@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS vault_owner (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  verifier TEXT NOT NULL
+);
