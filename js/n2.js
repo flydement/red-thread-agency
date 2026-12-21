@@ -123,6 +123,7 @@
     if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||balance(id,source)<amount)return false;
     if(source==='shared'){s.money-=amount;s.stats.totalExpense=(s.stats.totalExpense||0)+amount;}
     else profile(id).personalBalance-=amount;
+    window.M3Settlement?.trace(E(),id,source,-amount);
     return true;
   };
   const baseEnergyMax=100, reserveMax=500;
@@ -297,6 +298,7 @@
     if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||balance(id,source)+amount>1e9)return false;
     if(source==='shared'){s.money+=amount;s.stats.totalIncome=(s.stats.totalIncome||0)+amount;}
     else profile(id).personalBalance+=amount;
+    window.M3Settlement?.trace(E(),id,source,amount);
     return true;
   };
   function setWalletMode(id,source){

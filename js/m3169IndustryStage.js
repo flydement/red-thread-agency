@@ -262,6 +262,7 @@
     if(watch)delete tickets[toID(c.a.id)];
     if(live)delete performers[toID(c.a.id)];
     c.s.m393PerformanceStats=next;c.s[stateKey]={...c.book,shows:show,tickets,performers};
+    window.M3Settlement?.note(c.e,[c.a],'工厂剧场结算',true);
     if(!saved()){
       undoHealth.forEach(undo=>undo());
       recorded.undo();

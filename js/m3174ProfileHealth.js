@@ -16,6 +16,14 @@
     // Let the stage settlement own the save and undo this change if that write fails.
     return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
   }
+  const pelvicInjury=(e,id)=>stored(e,id)?.conditions?.stage_pelvic_injury===true;
+  function repairPelvic(profile){
+    const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
+    const conditions={...raw.conditions};
+    delete conditions.stage_pelvic_injury;
+    profile.health174={...raw,parts:{...raw.parts,pelvis:defaults},conditions};
+    return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
+  }
   function read(e,id){
     const raw=stored(e,id);
     const slots=raw?.parts,clean=raw?.cleanliness,cleanParts=clean?.parts;
@@ -72,5 +80,5 @@
       (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,cleanUp,freeBathUsed,applyStagePelvicInjury});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPelvic,cleanUp,freeBathUsed,applyStagePelvicInjury});
 })();

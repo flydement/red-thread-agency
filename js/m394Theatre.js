@@ -248,6 +248,7 @@
       shows:lines.length,bonuses,...(marketProps?{propFee:marketProps,propPayers:interact.length}:{}),audience:watch.length*lines.length,interactions:interact.length*lines.length,
       lines:lines.map(r=>({label:types[r.type],count:r.count.toString(),single:r.single.toString(),total:Number(r.total)}))};
     s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
+    window.M3Settlement?.note(c.e,[c.a],'小剧场结算',true);
     let saved=false;
     try{saved=N().save()!==false;}catch{}
     if(!saved){

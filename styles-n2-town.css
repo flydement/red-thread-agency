@@ -769,3 +769,31 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 .m3185-backup-tools textarea { font-size:16px; resize:vertical; overflow-wrap:anywhere; }
 .m3185-backup-tools :is(button,a) { min-height:44px; white-space:normal; }
 #m349SaveWarning .m3185-backup-tools p:empty { display:none; }
+
+#m3186Settlement { position:fixed; z-index:90; inset-inline-end:max(.5rem,env(safe-area-inset-right));
+  bottom:max(.6rem,env(safe-area-inset-bottom)); width:min(30rem,calc(100% - 1rem)); max-height:42dvh;
+  overflow:auto; overscroll-behavior:contain; background:#fffaf0; color:#302421; border:1px solid #a38a71; border-radius:12px;
+  box-shadow:0 6px 22px #21171355; padding:.65rem .75rem; box-sizing:border-box; }
+#m3186Settlement header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#m3186Settlement h2,#m3186Settlement h3,#m3186Settlement p,#m3186Settlement dl { margin:0; }
+#m3186Settlement h2 { font-size:18px; } #m3186Settlement h3 { font-size:15px; }
+#m3186Settlement button { min-height:44px; }
+.m3186-settlement-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.m3186-settlement-columns section { min-width:0; border-radius:8px; background:#f3ebdf; padding:.45rem; }
+.m3186-settlement-columns section:last-child:nth-child(3) { grid-column:1/-1; }
+.m3186-settlement-columns dl>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 6px; }
+.m3186-settlement-columns :is(dt,dd,p) { font-size:14px; overflow-wrap:anywhere; }
+.m3186-settlement-columns dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+
+#m3186Settlement.m3186-settlement-inline { position:relative; inset:auto; width:100%; max-height:none; z-index:auto;
+  margin:0 0 .65rem; box-shadow:none; }
+
+.m3181-bath-guests article:has(.m3186-bath-chat-entry) { padding:0; border:0; }
+.m3186-bath-chat-entry { display:flex; align-items:center; gap:.4rem; width:100%; min-width:0; min-height:56px;
+  text-align:left; white-space:normal; padding:.35rem; }
+.m3186-bath-chat-entry > span:last-child { min-width:0; overflow-wrap:anywhere; }
+.m3186-bath-master-face { width:60px; height:60px; }
+.m3186-bath-master-face img { object-position:50% 38%; }
+
+#m3186Settlement:not(.m3186-settlement-inline) { pointer-events:none; }
+#m3186Settlement:not(.m3186-settlement-inline) button { pointer-events:auto; }

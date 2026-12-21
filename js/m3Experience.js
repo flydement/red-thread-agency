@@ -167,6 +167,7 @@
     // Factory shows are a saved batch. Do not emit unrelated relationship and
     // quest effects before the entire stage settlement is successfully saved.
     if(activity!=='industrial'){
+      window.M3Settlement?.note(e,participants);
       for(const {a,b,qty} of harmonies.values())window.M3123Harmony?.encounter(e,a,b,qty);
       if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,participants,activity);
       quality?.notify();

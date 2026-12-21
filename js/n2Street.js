@@ -15,6 +15,7 @@
     patience:{id:'patience',label:'购买舒缓茶点',price:50,info:'耐心 +5。不改变个人意愿。'},
     social:{id:'social',label:'购买谈话练习册',price:90,info:'社交力 +5。每提高 5 点，日常聊天可多加 1 点熟悉度。'},
     life:{id:'life',label:'购买生活进阶手册',price:95,info:'生活力 +5。每提高 5 点，可多获得 1 点工作经验。'},
+    pelvicRepair:{id:'pelvic-repair',label:'阴唇修复',price:200,walletSource:'personal'},
     recovery:{id:'recovery',label:'恢复大法',price:500},
     revive:{id:'revive',label:'起死回生',price:300000,info:'仅限濒死状态（精力 < 0）时办理，将精力恢复至 0 并解除濒死限制；之后仍需使用「恢复大法（¥500）」回满精力。'},
     hotel:{id:'hotel',label:'办理入住',price:120}
@@ -176,7 +177,7 @@
     const p=profile(actor);
     const curTrait=((window.GAME_CONFIG.MAIN_TRAITS||{})[actor.mainTrait]?.name)||'未登记';
     const stores=[
-      ['clinic','华佗诊所','生育保护 · 风骚调理',protection(p)+(adult(actor)?' · 风骚 '+(Number(p.flirt)||0):'')],
+      ['clinic','华佗诊所','部位修复 · 生育保护',protection(p)+(adult(actor)?' · 风骚 '+(Number(p.flirt)||0):'')],
       ['shop','华润商场','外观·属性·家境·生活','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0)],
       ['salon','名媛管理铺','付费修改性格','当前性格 · '+curTrait],
       ['hotel','宜家酒店','同行与休息','房费 '+cash(adultFee(actor,terms.hotel.price))+' · 双方确认'],
@@ -240,7 +241,8 @@
       },{focus:focus?btnSelector(focus):''});
   }
   function item(ui,actor,row,why=''){
-    const unavailable=why||(!canPay(actor,row.price)?'余额不足，尚差 '+cash(row.price-(Number(profile(actor).balance)||0))+'。':'');
+    const balance=row.walletSource?api().balance(actor.id,row.walletSource):(Number(profile(actor).balance)||0);
+    const unavailable=why||(balance<row.price?'余额不足，尚差 '+cash(row.price-balance)+'。':'');
     const priceText=row.hidePrice?'':(typeof row.priceLabel==='string'?row.priceLabel:cash(row.price));
     return '<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+safe(ui,row.label)+'</strong>'+
       (row.info?'<p class="item-desc">'+safe(ui,row.info)+'</p>':'')+(unavailable?'<p class="item-desc">'+safe(ui,unavailable)+'</p>':'')+'</div>'+
@@ -488,6 +490,13 @@
         });
       },{backTo:()=>open(ui,'beauty'),notice,focus});
   }
+  function pelvicRepairReason(actor,e,health){
+    if(!adult(actor)||actor.gender!=='F')return '仅限成年女性角色办理。';
+    if(!health)return '部位健康系统暂不可用。';
+    if(health.pelvicScore(e,actor.id)===100&&!health.pelvicInjury(e,actor.id))
+      return '对应部位健康度已满，且没有撕裂状态。';
+    return '';
+  }
   function clinic(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const p=profile(actor),ageReason=adult(actor)?'':'仅成年人物可办理。';
@@ -496,13 +505,17 @@
     const pregActive=isCurrentlyPregnant(window.GameEngine,actor);
     const termReason=ageReason||(actor.gender!=='F'?'仅限女性角色办理。':!pregActive?'当前未处于怀孕状态。':'');
     const curEnergy=api()?.getEnergy?api().getEnergy(actor.id):100;
-    const isND=curEnergy<0;
+    const isND=curEnergy<0,e=window.GameEngine,health=window.M3174ProfileHealth;
+    const repairReason=pelvicRepairReason(actor,e,health);
     const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/'+energyCap(actor.id)+'）。':'');
     const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
       '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
       catalogSection('clinic-energy','急救与精力恢复',
         item(ui,actor,terms.revive,reviveReason)+item(ui,actor,terms.recovery,recoveryReason))+
+      (actor.gender==='F'?catalogSection('clinic-parts','部位健康修复',
+        item(ui,actor,{...terms.pelvicRepair,info:'个人钱包支付。阴部健康度 '+(health?.pelvicScore(e,actor.id)??100)+
+          '/100 → 100/100，清除对应撕裂状态。不改变整洁度。'},repairReason)):'')+
       catalogSection('clinic-care','生育与防护',
       item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
       item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason)+
@@ -510,6 +523,25 @@
       catalogSection('clinic-adjust','形象调理',item(ui,actor,terms.flirtUpgrade,flirtReason)),root=>{
         if(!adult(actor))return;
         const again=(message,id)=>clinic(ui,message,id);
+        const state=e.state;
+        listen(root,'pelvic-repair',event=>{
+          if(!root.isConnected||!sameActor(actor)||e.state!==state||event.currentTarget.disabled)return;
+          const reason=pelvicRepairReason(actor,e,health),row=terms.pelvicRepair,model=api();
+          if(reason){again({ok:false,msg:reason},row.id);return;}
+          const before=p.personalBalance;
+          event.currentTarget.disabled=true;
+          if(!model.pay(row.price,actor.id,{source:'personal'})){
+            again({ok:false,msg:'个人钱包余额不足，未扣款。'},row.id);return;
+          }
+          const undo=health.repairPelvic(p);
+          let ok=false;try{ok=model.save()!==false;}catch{}
+          if(!ok){
+            undo();p.personalBalance=before;
+            again({ok:false,msg:'存档失败，未扣款，也未改变健康度。'},row.id);return;
+          }
+          ui.renderAll?.();
+          again({ok:true,msg:'已支付 '+cash(row.price)+'。阴部健康度恢复至 100，已清除对应撕裂状态。'},row.id);
+        });
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
           q.contraceptionUntil=Math.max(day(),Number(q.contraceptionUntil)||0)+7;
         },again));
@@ -1831,8 +1863,12 @@
       school.bind(ui,e,actor.id,root,result=>categorySchool(ui,{...result,inlineReceipt:true})),
       {notice,walletSource:'personal',backTo:()=>open(ui,'category-school')});
   }
-  const bathMaster=Object.freeze({id:'npc_bath_master181',name:'搓澡师傅',job:'澡堂领班',gender:'M',age:54,appTier:3,
-    look:{templateId:'m_station_site_worker'}});
+  const bathMasterPath='assets/portraits/unified/bath-attendant-m3186.webp';
+  const bathTopics=[
+    ['daily','打声招呼','你好。外头冷，进了这儿总算能歇歇脚。'],
+    ['leisure','周末怎么过','我打算早点来泡一会儿，出门再喝碗热汤。'],
+    ['hometown','聊聊临江','早市的豆腐摊来得最早，下次路过可以去看看。']
+  ];
   function bathGuests(e,actor,rng=Math.random){
     const unit=()=>Math.max(0,Math.min(.999999,Number(rng())||0));
     const amount=2+Math.floor(unit()*9),known=[],unknown=[],out=[];
@@ -1856,19 +1892,24 @@
     return out;
   }
   const bathScrubFee=30;
-  function bathhouse(ui,notice=null,tab='hall',visit=null){
+  function bathhouse(ui,notice=null,tab='hall',visit=null,guestIndex=-1){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const e=window.GameEngine,state=e.state,health=window.M3174ProfileHealth;
     if(!health)return;
-    if(tab==='pool'&&(!visit||visit.actor!==actor.id||visit.state!==state))
-      visit={actor:actor.id,state,guests:bathGuests(e,actor)};
+    if((tab==='pool'||tab==='guest')&&(!visit||visit.actor!==actor.id||visit.state!==state)){
+      tab='pool';visit={actor:actor.id,state,guests:bathGuests(e,actor),lines:new Map()};
+    }
+    const guest=visit?.guests?.[guestIndex];
+    if(tab==='guest'&&!guest)tab='pool';
+    const isKnown=g=>g.familiar||Boolean(api().lookup(g.person.id)&&api().known(g.person.id));
+    const guestLabel=(g,i)=>isKnown(g)?g.person.name:'生面孔 '+(i+1);
     const dirty=()=>{
       const values=health.read(e,actor.id);
       return values.overallCleanliness<100||values.parts.some(p=>p.cleanliness<100);
     };
     const value=health.read(e,actor.id);
     const low=value.parts.filter(p=>p.cleanliness<100).length;
-    const title='东北澡堂子'+(tab==='pool'?' · 大汤池子':tab==='master'?' · 搓澡师傅':tab==='cafe'?' · 二楼小馆':'');
+    const title='东北澡堂子'+(tab==='guest'?' · 池边闲聊':tab==='pool'?' · 大汤池子':tab==='master'?' · 搓澡师傅':tab==='cafe'?' · 二楼小馆':'');
     const portrait=p=>window.PortraitEngine?.renderPortraitSVG({...p,look:p.look?{...p.look}:undefined},{mode:'avatar',decorative:true})||'';
     const wash='<div class="county-plan"><strong>免费冲洗</strong><p class="item-desc">每天一次，个人和各部位整洁度 +50，上限 100。</p>'+
       (health.freeBathUsed(e,actor.id)?'<p class="item-desc">今天已冲洗，明天可再免费冲洗。</p>':
@@ -1876,12 +1917,20 @@
     let body='';
     if(tab==='pool'){
       const crowd=visit.guests;
-      body='<h3 class="section-heading">大汤池子</h3><p class="item-desc">池边有 '+crowd.length+' 位客人 · 熟人 '+crowd.filter(g=>g.familiar).length+' 位</p>'+
-        '<div class="m3181-bath-guests">'+crowd.map(({person,familiar},i)=>'<article data-m3181-guest="'+safe(ui,person.id)+'" data-familiar="'+(familiar?'yes':'no')+'">'+
-          '<span class="m3181-bath-portrait">'+portrait(person)+'</span><div><strong>'+safe(ui,familiar?person.name:'生面孔 '+(i+1))+'</strong>'+
-          '<small>'+ (familiar?'熟人':'不认识') +'</small></div></article>').join('')+'</div>'+wash;
+      body='<h3 class="section-heading">大汤池子</h3><p class="item-desc">池边有 '+crowd.length+' 位客人 · 熟人 '+crowd.filter(isKnown).length+' 位。点客人即可聊天。</p>'+
+        '<div class="m3181-bath-guests">'+crowd.map((g,i)=>'<article data-m3181-guest="'+safe(ui,g.person.id)+'" data-familiar="'+(isKnown(g)?'yes':'no')+'">'+
+          '<button type="button" class="btn-subtle m3186-bath-chat-entry" data-bath-guest="'+i+'"><span class="m3181-bath-portrait">'+portrait(g.person)+'</span>'+
+          '<span><strong>'+safe(ui,guestLabel(g,i))+'</strong><small>'+(isKnown(g)?'熟人':'不认识')+' · 聊天</small></span></button></article>').join('')+'</div>'+wash;
+    }else if(tab==='guest'){
+      const name=guestLabel(guest,guestIndex),line=visit.lines.get(guestIndex);
+      body='<section class="county-plan" id="m3186BathGuest"><div class="m3181-bath-npc"><span class="m3181-bath-portrait">'+portrait(guest.person)+'</span>'+
+        '<h3 class="section-heading">'+safe(ui,name)+'</h3></div><p class="item-desc" role="status">'+
+        safe(ui,line?.say||(isKnown(guest)?'这边还有空位，来坐坐。':'客人点点头，等你开口。'))+'</p>'+
+        (line?.note?'<p class="item-desc">'+safe(ui,line.note)+'</p>':'')+
+        actions(bathTopics.map(([key,label])=>button('bath-topic-'+key,label)).join(''))+'</section>';
     }else if(tab==='master'){
-      body='<div class="county-plan m3181-bath-npc" id="m3181BathMaster"><span class="m3181-bath-portrait">'+portrait(bathMaster)+'</span>'+
+      body='<div class="county-plan m3181-bath-npc" id="m3181BathMaster"><span class="m3181-bath-portrait m3186-bath-master-face">'+
+        '<img width="60" height="60" src="'+bathMasterPath+'" alt="搓澡师傅"></span>'+
         '<div><h3 class="section-heading">搓澡师傅</h3><p class="item-desc">「衣物先放柜里。大汤池子在一楼，热水已经备好了。」</p></div></div>'+
         '<form id="m3183BathScrub" class="county-plan"><h3 class="section-heading">指定部位清洁</h3>'+
         '<p class="item-desc">可多选，'+cash(bathScrubFee)+'/处。所选部位整洁度回满，不改变个人整洁度或健康度。</p>'+
@@ -1906,6 +1955,21 @@
         const model=api(),persist=()=>{
           try{return model.save()!==false;}catch{return false;}
         };
+        for(const entry of root.querySelectorAll('[data-bath-guest]'))entry.onclick=()=>{
+          if(active())bathhouse(ui,null,'guest',visit,Number(entry.dataset.bathGuest));
+        };
+        if(tab==='guest')for(const [key,,say] of bathTopics)listen(root,'bath-topic-'+key,()=>{
+          if(!active()||!guest)return;
+          const person=model.lookup(guest.person.id);
+          const result=person?window.N2Talk?.begin(person.id,key):null;
+          if(person){
+            visit.lines.set(guestIndex,{say:result?.entry?.say||result?.msg||'这会儿不方便聊天。',note:result?.entry?result.msg:''});
+          }else{
+            const canTalk=actor.n2TalkPreference!==false&&guest.person.n2TalkPreference!==false;
+            visit.lines.set(guestIndex,{say:canTalk?say:'这会儿想安静歇一会儿，下回再聊吧。'});
+          }
+          bathhouse(ui,null,'guest',visit,guestIndex);
+        });
         listen(root,'bath-wash',event=>{
           if(!active()||!dirty()||health.freeBathUsed(e,actor.id))return;
           event.currentTarget.disabled=true;
@@ -1937,7 +2001,8 @@
           if(!persist()){undo();p.personalBalance=oldBalance;refresh();quote.textContent='存档未写入，未扣款，整洁度未改变。';return;}
           ui.renderAll?.();bathhouse(ui,{ok:true,msg:'已清洁 '+ids.length+' 处，所选部位整洁度恢复到 100。个人钱包支付 '+cash(cost)+'。'},tab,visit);
         });
-      },{notice,walletSource:'personal',backTo:()=>tab==='hall'?open(ui,'bathhouse'):bathhouse(ui),backLabel:tab==='hall'?'返回商业街':'返回澡堂菜单'});
+      },{notice,walletSource:'personal',backTo:()=>tab==='guest'?bathhouse(ui,null,'pool',visit):tab==='hall'?open(ui,'bathhouse'):bathhouse(ui),
+        backLabel:tab==='guest'?'返回大汤池子':tab==='hall'?'返回商业街':'返回澡堂菜单'});
   }
   function openShop(ui,shopId,options){if(shopId==='bathhouse')return bathhouse(ui);if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};

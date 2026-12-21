@@ -11,7 +11,7 @@ const {chromium}=require('playwright');
    await p.evaluate(()=>{
     const e=GameEngine;e.enterSandbox('fresh');
     const a={...e.generateRandomCharacter('park',{forceRandom:true,gender:'F',youngAdult:true}),
-      id:'bath-demo',name:'澡堂测试',age:31,gender:'F',status:'single'};
+      id:'bath-demo',name:'澡堂测试',age:31,gender:'F',status:'single',n2TalkPreference:true};
     const familiar={...a,id:'bath-friend',name:'汤池熟人'},unknown={...a,id:'bath-new',name:'初见客'};
     e.state.members=[a,familiar,unknown];e.state.marriages=[];e.state.dating=[];e.state.friends=[];
     N2.select(GameUI,a.id);N2.recognize(familiar);
@@ -32,6 +32,7 @@ const {chromium}=require('playwright');
    await button('bath-cafe').click();assert.equal(await p.locator('#m3181BathCafe').textContent(),'装修中');
    await button('back').click();
    await button('bath-master').click();assert.match(await p.locator('#m3181BathMaster').innerText(),/搓澡师傅/);
+   await p.waitForFunction(()=>document.querySelector('#m3181BathMaster img')?.naturalWidth===280);
    await p.evaluate(()=>{window._bathOldRandom=Math.random;Math.random=()=>0;});
    await button('bath-pool').click();
    await p.evaluate(()=>{Math.random=window._bathOldRandom;});
@@ -39,13 +40,26 @@ const {chromium}=require('playwright');
    assert.equal(poolCount,2);
    assert.equal(await p.locator('[data-m3181-guest][data-familiar=yes]').count(),1);
    assert.equal(await p.locator('[data-m3181-guest][data-familiar=no]').count(),1);
+   const guestIds=()=>guests.evaluateAll(list=>list.map(el=>el.dataset.m3181Guest));
+   const visit=await guestIds();
+   await p.locator('[data-m3181-guest="bath-friend"] button').click();
+   await button('bath-topic-daily').click();
+   assert.match(await p.locator('#m3186BathGuest').innerText(),/熟悉度/);
+   await button('back').click();
+   assert.deepEqual(await guestIds(),visit);
+   await p.locator('[data-m3181-guest="bath-new"] button').click();
+   assert.match(await p.locator('#m3186BathGuest').innerText(),/生面孔/);
+   await button('bath-topic-hometown').click();
+   assert.match(await p.locator('#m3186BathGuest').innerText(),/初见客/);
+   await button('back').click();
+   assert.deepEqual(await guestIds(),visit);
 
    const wash=p.locator('[data-n2-street=bath-wash]');assert.equal(await wash.count(),1);
    assert.match(await p.locator('#n2StreetPanel').innerText(),/47\/100/);
    const get=()=>p.evaluate(()=>{
     const id=N2.actor().id,h=M3174ProfileHealth.read(GameEngine,id),raw=N2.profile(id).health174;
     return [h.overall,h.overallCleanliness,h.parts.find(x=>x.id==='pelvis').value,
-      h.parts.find(x=>x.id==='hands').cleanliness,N2.getEnergy(id),raw.conditions.stage_pelvic_injury,N2.balance(id,'personal')];
+      h.parts.find(x=>x.id==='hands').cleanliness,N2.getEnergy(id),Boolean(raw.conditions.stage_pelvic_injury),N2.balance(id,'personal')];
    });
    const before=await get();await wash.click();
    assert.deepEqual(await get(),[62,97,0,62,77,true,before.at(-1)]);
@@ -85,6 +99,30 @@ const {chromium}=require('playwright');
    assert(await wash.isVisible());
    await wash.click();
    assert.deepEqual(await get(),[62,100,0,100,77,true,before.at(-1)-60]);
+   await p.evaluate(()=>{N2Street.openShop(GameUI,'clinic');});
+   assert(await button('pelvic-repair').isDisabled());
+   const publicCash=await p.evaluate(()=>{
+     const a=N2.actor(),profile=N2.profile(a.id);
+     profile.personalBalance=250;profile.walletSource='shared';
+     profile.health174.parts.hands=37;
+     profile.health174.cleanliness.parts.pelvis=33;
+     profile.health174.conditions.keep=true;
+     N2Street.openShop(GameUI,'clinic');
+     return GameEngine.state.money;
+   });
+   await p.evaluate(()=>{window.bathRealSave=N2.save;N2.save=()=>false;});
+   await button('pelvic-repair').click();
+   assert.match(await p.locator('#n2StreetFeedback').innerText(),/未扣款/);
+   assert.equal(await p.evaluate(()=>M3174ProfileHealth.pelvicScore(GameEngine,N2.actor().id)),0);
+   assert.equal(await p.evaluate(()=>N2.balance(N2.actor().id,'personal')),250);
+   await p.evaluate(()=>{N2.save=window.bathRealSave;});
+   await button('pelvic-repair').click();
+   assert.match(await p.locator('#n2StreetFeedback').innerText(),/¥200/);
+   assert(await button('pelvic-repair').isDisabled());
+   assert.deepEqual(await get(),[62,100,100,100,77,false,50]);
+   assert.deepEqual(await p.evaluate(()=>{
+     const h=N2.profile(N2.actor().id).health174;return [h.parts.hands,h.cleanliness.parts.pelvis,h.conditions.keep,GameEngine.state.money];
+   }),[37,33,true,publicCash]);
    assert.deepEqual(errors,[]);
    await p.close();console.log('PASS bathhouse storefront, washing, persistence and no health changes',width,height);
   }
