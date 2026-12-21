@@ -110,9 +110,9 @@
       watch=audience.filter(id=>!interact.includes(id));
     }else if(mode==='watch'){
       star=byId.get(lead);
-      if(!star||star.id===c.a.id||programs.length!==1)return fail('请选择一位演员和一个节目。');
+      if(!star||star.id===c.a.id)return fail('请选择一位演员和至少一个节目。');
       const joins=view.join===true;
-      watch=joins?[]:[c.a.id];interact=joins?[c.a.id]:[];charge=price+(joins?surcharge:0);
+      watch=joins?[]:[c.a.id];interact=joins?[c.a.id]:[];charge=(price+(joins?surcharge:0))*programs.length;
     }else return fail('请先选择参与身份。');
     if(!mayAppear(star))return fail('演员须是成年女性，且当前从事失足妇女或脱衣舞女职业的角色。');
     const allowed=new Set(programsFor(c.e,star.id).map(([key])=>key));
@@ -168,7 +168,7 @@
     const programs=c?programsFor(c.e,c.a.id):[];
     const nav='<div class="m390-club-actions">'+btn('m394Perform','表演者',mode==='perform'?'btn-primary':'btn-subtle')+
       btn('m394Watch','观众',mode==='watch'?'btn-primary':'btn-subtle')+'</div>';
-    const ticketNote='观众票 ¥500，互动另加 ¥200。只有双方确认并结算才会扣费。';
+    const ticketNote='观看每项 ¥500，互动每项另加 ¥200。双方确认并结算后才扣费。';
     const select=(id,label,options)=>'<label class="n2-label">'+label+'<select id="'+id+'"><option value="">请选择</option>'+
       options.map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')+'</select></label>';
     const confirmations='<fieldset class="m390-club-confirm" id="m394Confirmations" hidden><legend>逐人确认 · 清醒且自愿</legend><div id="m394ConfirmList"></div></fieldset>';
@@ -209,7 +209,8 @@
       const stars=people.filter(p=>mayAppear(p)&&programsFor(c.e,p.id).length);
       body=nav+'<p>'+ticketNote+'</p>'+(stars.length?
         select('m394Lead','选择演员',stars.map(p=>[p.id,p.name+' · '+p.job]))+
-        select('m394Program','选择节目',[])+check('join','yes','加入互动 · 加 ¥200')+
+        group('勾选节目 · 可多选','<div class="m3100-program-grid" id="m394WatchPrograms"><p class="m386-caption">先选择演员，再勾选想看的节目。</p></div>')+
+        check('join','yes','所选节目均加入互动 · 每项加 ¥200')+
         confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit:
         '<p>今晚没有符合职业条件的演员，尚未扣费。</p>');
     }else body='<p>选择今晚的身份。舞台表演、仅观看和互动分开记账。</p>'+nav+'<p>'+ticketNote+'</p>';
@@ -224,7 +225,7 @@
     if(!at('m394Finish'))return;
     const selected=name=>[...root.querySelectorAll('input[name="'+name+'"]:checked')].map(x=>x.value);
     const value=id=>at(id)?.value??'';
-    const input=()=>({mode,stamp:stamp(c),programs:mode==='perform'?selected('program'):[value('m394Program')].filter(Boolean),
+    const input=()=>({mode,stamp:stamp(c),programs:selected('program'),
       audience:selected('audience'),interact:selected('interact'),lead:value('m394Lead'),join:selected('join').length===1,confirmed:selected('confirm')});
     let audiencePage=0, interactionPage=0;
     function filterAudience(reset=false){
@@ -291,7 +292,7 @@
           const role=id===lead.id?'表演者':(mode==='watch'?join.checked:i.interact.includes(id))?'互动者':'仅观看';
           return check('confirm',id,p.name+' · '+role+' · 本人确认');
         }).join(''):'';
-        at('m394Quote').textContent=mode==='watch'?'本场应付 '+yen(price+(join.checked?surcharge:0)):
+        at('m394Quote').textContent=mode==='watch'?'已选 '+i.programs.length+' 项 · 合计 '+yen(i.programs.length*(price+(join.checked?surcharge:0))):
           valid?'本场预计收入 '+yen(quote(c.e,c.a.id,i.programs,watch.length,i.interact.length).reduce((a,r)=>a+r.total,0n)):
             '已选 '+i.audience.length+' 位观众、'+i.interact.length+' 位互动者';
       }
@@ -300,9 +301,11 @@
     root.addEventListener('change',ev=>{
       const t=ev.target;
       if(t===at('m394Lead')){
-        const menu=at('m394Program'),lead=roster.get(t.value);
-        menu.replaceChildren(new Option('请选择',''));
-        if(lead)for(const [key,label] of programsFor(c.e,lead.id))menu.add(new Option(label,key));
+        const list=at('m394WatchPrograms'),lead=roster.get(t.value);
+        const programs=lead?programsFor(c.e,lead.id):[];
+        list.innerHTML=programs.length?programs.map(([key,label])=>check('program',key,label)).join(''):
+          '<p class="m386-caption">'+(lead?'这位演员暂未开放节目。':'先选择演员，再勾选想看的节目。')+'</p>';
+        root.querySelector('[name="join"]').checked=false;
       }
       if(t===at('m396GuestGender')||t===at('m396GuestAge')||t===at('m396GuestName')){
         filterAudience(true);return;
