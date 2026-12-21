@@ -1,0 +1,129 @@
+'use strict';
+(()=>{
+  const labels=['不甚满意','一般体验','基本满意','心满意足'];
+  const regular=['hand','oral','chest','foot','vaginal','anal','sm','exposure'];
+  const light=new Set(['hand','oral','chest','foot']);
+  const key=id=>'p:'+id;
+  const n=v=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
+  const max=(a,b)=>a>b?a:b;
+  const min=(a,b)=>a<b?a:b;
+  const row=(e,id)=>e.state.m36Experience?.[key(id)];
+  const fmt=v=>v.toLocaleString('zh-CN');
+  const portion=(v,cap)=>Math.max(0,Math.min(1,(Number(v)||0)/cap));
+  const bracket=score=>score<40?0:score<60?1:score<80?2:3;
+  const html=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const average=(sum,size)=>size?Number((sum*10n+size/2n)/size)/10:null;
+  function counts(details,k){
+    // Synthetic preset activities did not record category observations for individual encounters.
+    const estimated=(regular.includes(k)?50n*n(details?.fifties):0n)+(k==='vaginal'?n(details?.sources?.contest):0n);
+    return max(0n,n(details?.acts?.[k])-estimated);
+  }
+  const skill=(details,k)=>Number(min(100n,counts(details,k)/10n));
+  function totals(e,id){
+    const saved=row(e,id)?.quality115;
+    const bins=labels.map((_,i)=>n(saved?.bins?.[i]));
+    const size=bins.reduce((a,b)=>a+b,0n), sum=min(n(saved?.sum),100n*size);
+    return {bins,size,sum,mean:average(sum,size)};
+  }
+  function makeSession(e,people,activity,occurrences){
+    const byId=new Map(people.map(p=>[p.id,p])),scores=new Map(),cache=new Map(),receipts=[];
+    function facts(p){
+      if(cache.has(p.id))return cache.get(p.id);
+      const stat=k=>portion(window.N2?.effectiveStat?.(p.id,k)??p[k],150);
+      const value={
+        base:15+12*(stat('charm')+stat('appeal')+stat('flirt'))+
+          12*portion(window.M3Body?.score?.(p.id,e)??500,1000)+
+          12*portion((window.M3Experience?.forPerson(e,p).level??1)-1,23),
+        details:row(e,p.id)?.details386,
+        likes:new Set(window.M386ExperienceDetails?.preference(e,p.id)||[])
+      };
+      cache.set(p.id,value);
+      return value;
+    }
+    function rate(p,peer,types,qty){
+      const self=facts(p), other=facts(peer);
+      const extra=types.length?types.reduce((sum,k)=>{
+        const mastery=skill(self.details,k)/100;
+        return sum+13*mastery+(other.likes.has(k)?6+6*mastery:0);
+      },0)/types.length:0;
+      const value=Math.max(0,Math.min(100,Math.round(self.base+extra))),bin=bracket(value);
+      const q=scores.get(p.id)||{...totals(e,p.id)};
+      const times=BigInt(qty);
+      q.sum+=BigInt(value)*times;q.bins[bin]+=times;scores.set(p.id,q);
+      receipts.push({id:p.id,peer:peer.id,value,qty});
+    }
+    function pair(a,b,types,qty=1){
+      if(!byId.has(a.id)||!byId.has(b.id)||a.id===b.id||!Number.isSafeInteger(qty)||qty<=0)return;
+      rate(a,b,types,qty);rate(b,a,types,qty);
+    }
+    function fields(id,next){
+      const prior=row(e,id), then=prior?.details386, q=scores.get(id);
+      const special=['contest','fifty','feast'].includes(activity);
+      const use=Object.keys(window.M386ExperienceDetails?.actLabels||{}).reduce((sum,k)=>{
+        const qty=max(0n,counts(next,k)-counts(then,k));
+        return sum+qty*BigInt(light.has(k)?1:regular.includes(k)?2:3);
+      },0n);
+      const loss=special?1n:use||BigInt(occurrences);
+      return {bodyWear115:(n(prior?.bodyWear115)+loss).toString(),
+        ...(q?{quality115:{sum:q.sum.toString(),bins:q.bins.map(String)}}:{})};
+    }
+    function notify(){
+      const id=window.N2?.actor?.()?.id;
+      if(!byId.has(id)||typeof document==='undefined')return;
+      const state=e.state, after=row(e,id), tally=n(after?.actual335);
+      const lines=new Map();
+      for(const r of receipts.filter(r=>r.id===id)){
+        const item=lines.get(r.peer)||{name:byId.get(r.peer).name,sum:0,qty:0};
+        item.sum+=r.value*r.qty;item.qty+=r.qty;lines.set(r.peer,item);
+      }
+      queueMicrotask(()=>{
+        if(e.state!==state||window.N2?.actor?.()?.id!==id)return;
+        // Some paths replace the ledger on failed writes. Do not show receipts for rolled-back settlements.
+        if(row(e,id)!==after){
+          const count=n(row(e,id)?.actual335);
+          if(count<tally||(count===tally&&row(e,id)?.bodyWear115!==after?.bodyWear115))return;
+        }
+        const prior=pending.get(e);
+        const isSame=prior?.actor===id&&prior.state===state;
+        const rows=isSame?prior.rows:new Map();
+        for(const [peer,item] of lines){
+          const old=rows.get(peer);
+          rows.set(peer,old?{...item,sum:item.sum+old.sum,qty:item.qty+old.qty}:item);
+        }
+        pending.set(e,{actor:id,state,rows});
+        if(isSame)return;
+        queueMicrotask(()=>{
+          const batch=pending.get(e);pending.delete(e);
+          if(!batch||batch.state!==e.state||window.N2?.actor?.()?.id!==id)return;
+          const text=[...batch.rows.values()].map(({name,sum,qty})=>{
+            const s=Math.round(sum/qty);
+            return name+'：'+s+' 分 · '+labels[bracket(s)]+(qty>1?'（'+qty+' 次平均）':'');
+          });
+          if(text.length)window.GameUI?.toast?.('对方满意度｜'+text.join('；'),'jade');
+          else window.GameUI?.toast?.('已记入经历；无可单独评估的对象。','jade');
+        });
+      });
+    }
+    return {pair,fields,notify};
+  }
+  const pending=new WeakMap();
+  function markup(e,id){
+    const q=totals(e,id), d=row(e,id)?.details386, cats=Object.entries(window.M386ExperienceDetails?.actLabels||{});
+    const metric=(name,value)=>'<div class="m386-metric"><dt>'+name+'</dt><dd>'+value+'</dd></div>';
+    const prog=cats.map(([k,label])=>{
+      const level=skill(d,k),completed=counts(d,k);
+      return '<div class="m386-metric"><dt>'+html(label.replace(/（[^（）]*）$/,''))+'</dt>'+
+        '<dd>'+level+' <small>/ 100</small></dd><small>'+ (level===100?'已满级':'距下一级 '+(10n-completed%10n)+' 次')+'</small></div>';
+    }).join('');
+    return '<section class="m386-stat-sheet m3115-quality" aria-label="亲密活动成长">'+
+      '<details class="m386-subfold" id="m3115Satisfaction"><summary>性交满意度 <span>'+
+      (q.mean===null?'暂无评分':q.mean.toFixed(1)+' 分')+'</span></summary><div class="m386-fold-content">'+
+      '<p>总分：<strong>'+(q.mean===null?'暂无评分':q.mean.toFixed(1)+' / 100')+'</strong> · '+fmt(q.size)+' 次评分</p>'+
+      '<dl class="m386-metrics">'+labels.map((l,i)=>metric(l,fmt(q.bins[i])+' <small>次</small>')).join('')+'</dl>'+
+      '<p class="m386-caption">显示对方给你的平均分。同一场有多位对象时分别评分；旧记录不补评分。档位分界：40 / 60 / 80。</p>'+
+      '</div></details>'+
+      '<details class="m386-subfold"><summary>分类经验 <span>'+cats.length+' 项</span></summary><div class="m386-fold-content">'+
+      '<dl class="m386-metrics">'+prog+'</dl><p class="m386-caption">每实际完成同一分类 10 次升 1 点，上限 100。经验越高，满意度加成越多；符合对方偏好的分类有额外加成。</p></div></details></section>';
+  }
+  window.M3115IntimacyQuality=Object.freeze({makeSession,skill,totals,markup});
+})();

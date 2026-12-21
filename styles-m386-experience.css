@@ -143,3 +143,8 @@
 .m399-performance-list dd { margin: 0; color: #713e36; font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
 .m399-performance-list dd small { font-size: inherit; }
 .m399-performance .m386-caption { margin: .5rem 0 0; font-size: .82rem; line-height: 1.45; color: #604f42; }
+
+.m3115-quality{margin-block:12px}
+.m3115-quality .m386-subfold summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.m3115-quality .m386-subfold summary span{font-size:.85em;color:#68564a;white-space:nowrap}
+.m3115-quality .m386-metric dt{overflow-wrap:anywhere}

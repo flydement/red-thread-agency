@@ -2,6 +2,7 @@
 // The commercial street upgrades the active person and uses their selected wallet.
 (function(){
   const api=()=>window.N2;
+  const renameFee=500,districtFee=1000;
   const pawnFeastOccurrences=5,pawnFiftyOccurrences=50;
   const terms={
     temporary:{id:'temporary',label:'购买避孕药',price:45,info:'游戏内获得 7 天防护，可重复续期。'},
@@ -185,12 +186,13 @@
       ['pawn','金钱当铺','精力换钱 · 成年限定','当前精力 '+api().energyText(actor.id)],
       ['beauty','美容医院','外观护理 · 成年限定','外观护理 · 可预览实际效果'],
       ['clothing','服装店','服装 · 配饰 · 身体护理','可试穿并比较装备加成'],
-      ['gallery','艺术馆','展览与模特兼职','馆藏展览 · 时装走台 · 人体写生']
+      ['gallery','艺术馆','展览与模特兼职','馆藏展览 · 时装走台 · 人体写生'],
+      ['archive','档案管理局','改名 · 更改登记街区',cash(renameFee)+' 改名 · '+cash(districtFee)+' 改街区']
     ];
     const directory=[
       ['look','穿搭与形象',['shop','clothing','beauty','salon']],
       ['care','医疗与休息',['clinic','hongxing','hotel']],
-      ['career','工作与进修',['careers','school','pawn','gallery']]
+      ['career','工作、进修与办事',['careers','school','pawn','gallery','archive']]
     ];
     const storefronts=Object.fromEntries(stores.map(([id,name,category,info],index)=>[id,
       '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><canvas aria-hidden="true" data-store-art="'+index+'" width="128" height="182"></canvas>'+
@@ -229,6 +231,7 @@
         listen(root,'beauty',guardShop(()=>beauty(ui)));
         listen(root,'clothing',guardShop(()=>clothing(ui)));
         listen(root,'gallery',guardShop(()=>gallery(ui)));
+        listen(root,'archive',guardShop(()=>archive(ui)));
         listen(root,'close',()=>ui.closeModal());
       },{focus:focus?btnSelector(focus):''});
   }
@@ -1577,6 +1580,77 @@
       if(active())status.textContent=owned?'暂时无法重新生成，请返回后重试。':'暂时无法生成作品，请返回后重试。未扣款。';
     });
   }
-  function openShop(ui,shopId,options){if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
+  function archiveDistricts(){
+    return [...new Set(Object.values(window.GAME_CONFIG.SCENES||{}).flatMap(scene=>
+      typeof scene.district==='string'&&scene.district.trim()?[scene.district.trim()]:[]))];
+  }
+  function archive(ui,notice){
+    const model=api(),engine=window.GameEngine,actor=model?.actor();
+    if(!actor||!model.playable(actor)){ui.toast?.('请先进入个人模式。','warn');return;}
+    const blocked=nearDeathReason(actor);
+    if(blocked){ui.toast?.(blocked,'warn');open(ui,'clinic');return;}
+    const state=engine.state,balance=model.balance(actor.id,'personal'),districts=archiveDistricts().filter(name=>name!==actor.district);
+    const fees=(fee,help,candidate=true)=>'<p class="item-desc" id="'+help+'">从个人钱包扣除 '+cash(fee)+'。'+
+      (balance>=fee?'办理后余额 '+cash(balance-fee)+'。':'余额不足，尚差 '+cash(fee-balance)+'。')+
+      (!candidate?' 暂无其他可办理的街区。':'')+'</p>';
+    const submitButton=(fee,text,candidate=true)=>actions('<button type="submit" class="btn-primary"'+
+      (balance<fee||!candidate?' disabled':'')+'>支付 '+cash(fee)+' 并'+text+'</button>');
+    const statusLine=id=>'<p class="item-desc" id="'+id+'" role="status" hidden></p>';
+    openPanel(ui,'档案管理局',actor,
+      '<div class="m3114-school"><form class="m3114-school-card" id="m3115Rename">'+
+      '<h3>个人姓名变更</h3><p class="item-desc">当前姓名：<strong>'+safe(ui,actor.name)+'</strong></p>'+
+      '<p class="item-desc">只修改当前角色的姓名。人物身份、关系和已有记录保留。</p>'+
+      '<label class="n2-label" for="m3115NewName">新姓名'+
+      '<input id="m3115NewName" name="registrationValue" type="text" placeholder="输入 1–20 个字符" autocomplete="off" maxlength="80" required aria-describedby="m3115RenameHelp"></label>'+
+      fees(renameFee,'m3115RenameHelp')+statusLine('m3115RenameStatus')+submitButton(renameFee,'改名')+
+      '</form><form class="m3114-school-card" id="m3115District">'+
+      '<h3>更改登记街区</h3><p class="item-desc">当前登记：<strong>'+safe(ui,actor.district||'未登记')+'</strong></p>'+
+      '<p class="item-desc">只更新当前角色的街区档案，不改变当前位置、住房或家庭成员的街区。</p>'+
+      '<label class="n2-label" for="m3115NewDistrict">新街区<select id="m3115NewDistrict" name="registrationValue" required aria-describedby="m3115DistrictHelp">'+
+      '<option value="">请选择街区</option>'+districts.map(name=>'<option value="'+safe(ui,name)+'">'+safe(ui,name)+'</option>').join('')+
+      '</select></label>'+fees(districtFee,'m3115DistrictHelp',districts.length>0)+statusLine('m3115DistrictStatus')+
+      submitButton(districtFee,'更改街区',districts.length>0)+'</form></div>',root=>{
+        function bind(formId,statusId,field,fee){
+          const form=root.querySelector(formId),input=form.elements.registrationValue;
+          const status=root.querySelector(statusId),submit=form.querySelector('[type="submit"]');
+          const feedback=msg=>{status.hidden=false;status.textContent=msg;};
+          form.addEventListener('submit',event=>{
+            event.preventDefault();
+            const current=model.actor();
+            if(submit.disabled||!root.isConnected)return;
+            if(engine.state!==state||current?.id!==actor.id||!model.playable(current)){
+              feedback('当前人物或存档已切换，未扣款。');return;
+            }
+            const locked=nearDeathReason(current);
+            if(locked){feedback(locked);return;}
+            const value=input.value.trim().normalize('NFC'),oldValue=String(current[field]??'').trim().normalize('NFC');
+            if(field==='name'&&(Array.from(value).length>20||!/^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}’'· .-]*[\p{L}\p{M}\p{N}])?$/u.test(value))){
+              feedback('请输入 1–20 个字符。可用字母、文字、数字，以及姓名中间的空格、撇号、中点、句点或连字符。');
+              input.focus();return;
+            }
+            if(field==='district'&&!archiveDistricts().includes(value)){feedback('请选择有效的街区，未扣款。');input.focus();return;}
+            if(value===oldValue){feedback(field==='name'?'新姓名与原姓名相同，未扣款。':'新街区与当前登记相同，未扣款。');return;}
+            const copies=new Set([current,...(window.FamilyLife.roster(engine).get(current.id)||[])]);
+            const previous=[...copies].map(person=>[person,Object.hasOwn(person,field),person[field]]);
+            const p=model.profile(current.id),originalBalance=p.personalBalance;
+            submit.disabled=true;
+            if(!model.pay(fee,current.id,{source:'personal'})){
+              submit.disabled=false;feedback('个人钱包余额不足，未扣款。');return;
+            }
+            for(const person of copies)person[field]=value;
+            if(!model.save()){
+              for(const [person,exists,old] of previous){if(exists)person[field]=old;else delete person[field];}
+              p.personalBalance=originalBalance;
+              submit.disabled=false;feedback('存档未写入，档案和余额均未变动。');return;
+            }
+            ui.renderAll?.();
+            archive(ui,{ok:true,msg:(field==='name'?'已改名为「':'登记街区已更改为「')+value+'」，个人钱包支付 '+cash(fee)+'。',inlineReceipt:true});
+          });
+        }
+        bind('#m3115Rename','#m3115RenameStatus','name',renameFee);
+        bind('#m3115District','#m3115DistrictStatus','district',districtFee);
+      },{notice,walletSource:'personal',backTo:()=>open(ui,'archive')});
+  }
+  function openShop(ui,shopId,options){if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();

@@ -81,6 +81,32 @@
   // Shared by the pair, even when the player switches the active character.
   // The current day's counters are independent of the bounded conversation history.
   const pairKey=(a,id)=>JSON.stringify([a.id,id].sort());
+  function firstChatAttempt(a,b){
+    if(!talkable(a,b))return ()=>0;
+    const state=scope(),key=pairKey(a,b.id),saved=state.n2,ordinary=state.n2Conversation?.ordinary;
+    const oldDialogue=(owner,peer)=>{
+      const rows=saved?.profiles?.['p:'+owner]?.dialogue;
+      return Array.isArray(rows)&&rows.some(turn=>turn?.peer===peer);
+    };
+    const coupled=r=>Boolean(r&&[r.male?.id,r.female?.id].includes(a.id)&&[r.male?.id,r.female?.id].includes(b.id));
+    const attached=r=>r?.outsideRelations?.some(row=>{
+      const primary=r[row?.lead==='female'?'female':'male']?.id,other=row?.person?.id;
+      return primary===a.id&&other===b.id||primary===b.id&&other===a.id;
+    });
+    const seen=oldDialogue(a.id,b.id)||oldDialogue(b.id,a.id)||saved?.chatRounds?.pairs?.[key]?.length||
+      ordinary?.[JSON.stringify([a.id,b.id])]?.stage||ordinary?.[JSON.stringify([b.id,a.id])]?.stage||
+      state.friends?.some(coupled)||state.dating?.some(coupled)||state.marriages?.some(r=>coupled(r)||attached(r));
+    return ()=>{
+      if(state!==scope()||N().actor()?.id!==a.id)return 0;
+      const d=state.n2 ||= {};
+      if(!d.firstChatPairs115||typeof d.firstChatPairs115!=='object'||Array.isArray(d.firstChatPairs115))d.firstChatPairs115={};
+      if(d.firstChatPairs115[key]===true)return 0;
+      d.firstChatPairs115[key]=true;
+      return !seen&&typeof a.district==='string'&&a.district.trim()&&a.district===b.district?
+        N().gainRapport(b.id,3,{affection:false}):0;
+    };
+  }
+  const neighborNote=gain=>gain?'同街区初聊 · 额外熟悉度 +'+gain:'';
   const readRounds=(a,id)=>{
     const d=scope().n2?.chatRounds;
     const row=d?.day===scope().day&&d.pairs?.[pairKey(a,id)];
@@ -104,27 +130,30 @@
     const seed=[...String(p.id)].reduce((n,c)=>n+c.codePointAt(0),scope().day+scope().period);
     const index=Number.isSafeInteger(prior?.index)&&prior.index>=0?(prior.index+1)%t.scenes.length:seed%t.scenes.length;
     const rounds=readRounds(a,id),reward=!rounds.includes(key)&&rounds.length<rewardLimit(a)?Math.min(3,rounds.length+1):0;
-    const turn=t.scenes[index],repeatBoost=!reward&&before<100&&N().conversationKing(a);
+    const neighbor=firstChatAttempt(a,p),turn=t.scenes[index],repeatBoost=!reward&&before<100&&N().conversationKing(a);
     if(reward||repeatBoost){
       const out=N().talk(p,{limit:reward===1?12:reward===2?5:3,affection:reward===1});
       if(!out.ok)return out;
       if(reward)recordRound(a,id,[...rounds,key]);
     }else N().personalProgress('chat');
+    const neighborGain=neighbor();
     const prefix=key==='daily'&&index===0?(weatherReply[scope().weather]||''):'';
     const entry=remember(a,p,{key,index,ask:turn.ask,say:prefix+turn.say,reward});
     const gain=N().rapport(id)-before;
-    return {ok:true,entry,gain,rapport:N().rapport(id),msg:delta(gain,id)||(before>=100||reward?'熟悉度已满。':'可以接着聊，今天这轮不再增加熟悉度。')};
+    return {ok:true,entry,gain,neighborGain,rapport:N().rapport(id),msg:[
+      delta(gain,id)||(before>=100||reward?'熟悉度已满。':'可以接着聊，今天这轮不再增加熟悉度。'),
+      neighborNote(neighborGain)].filter(Boolean).join(' · ')};
   }
-  function ordinary(id,kind){
+  function ordinary(id,kind,neighbor){
     const a=N().actor(),p=N().lookup(id),v=window.N2Conversation.view(id);
     if(!talkable(a,p)||!v||p.n2FollowupPreference===false)return;
     if(kind==='deepen'&&v.stage>=1)return remember(a,p,{
-      ask:'你读书那会儿，有没有什么特别的记忆？',
+      neighborGain:neighbor?.()||0,ask:'你读书那会儿，有没有什么特别的记忆？',
       say:(v.education==='未登记'?'我的学历还没登记。':'我的学历是'+v.education+'。')+
         ({warm:'毕业那天，有人把全班的名字绣在了一张手帕上。',lively:'我最喜欢运动会，给同学加油能把嗓子喊哑。',steady:'有位老师还记得我，逢年过节总要去看看。',quiet:'最想念图书馆的窗边。坐在那里能把一本书读完。'})[voice(p)]
     });
     if(kind==='follow'&&v.stage>=2)return remember(a,p,{
-      ask:'平时常在哪一带走动？',
+      neighborGain:neighbor?.()||0,ask:'平时常在哪一带走动？',
       say:v.district==='未登记'?'我没什么固定的去处。临江的路慢慢走，总有些新鲜事。':
         '我常在'+v.district+'那边。'+({warm:'雨天闻得到桂花香。',lively:'晚上那边好热闹。',steady:'附近的小店都挺熟的。',quiet:'清早散步很舒服。'})[voice(p)]
     });
@@ -151,12 +180,14 @@
     const item=sc.approaches[index],fee=item?.cost||0,fit=item?.bonusStyle?.includes(p.styleTag);
     if(fee&&source!==N().walletMode(a.id))return fail('钱包已更换，请重新确认。');
     if(fee&&!N().pay(fee,a.id))return fail('当前钱包余额不足，可以换个方式聊。');
-    const out=N().talk(p);
+    const neighbor=firstChatAttempt(a,p),out=N().talk(p);
     if(!out.ok)return out;
     if(fit)N().gainRapport(id,6);
+    const neighborGain=neighbor();
     const entry=remember(a,p,{ask,say:(fit?'真巧，咱们想到一块儿去了！':'你好呀，')+'我叫'+p.name+'。'+
       ({warm:'谢谢你先跟我打招呼。',quiet:'我平时慢热，慢慢聊吧。',steady:'我常来这一带，有空一起坐坐。',lively:'来都来了，多聊两句嘛！'})[voice(p)],fit});
-    return {ok:true,entry,msg:[fit?'投缘 +6':'已认识',fee?N().walletLabel(a.id)+' −¥'+fee:''].filter(Boolean).join(' · ')};
+    return {ok:true,entry,neighborGain,msg:[fit?'投缘 +6':'已认识',neighborNote(neighborGain),
+      fee?N().walletLabel(a.id)+' −¥'+fee:''].filter(Boolean).join(' · ')};
   }
   function paintScene(canvas,id){
     if(!canvas)return;
@@ -325,5 +356,5 @@
       guest(ui,id,r);
     });
   }
-  window.N2Talk={stage,paintScene,postcard,mount,guest,topicButtons,bindTopics,history,viewName,topics,style,recent,last,begin,replies,reply,approach,ordinary};
+  window.N2Talk={stage,paintScene,postcard,mount,guest,topicButtons,bindTopics,history,viewName,topics,style,recent,last,begin,replies,reply,approach,ordinary,firstChatAttempt,neighborNote};
 })();

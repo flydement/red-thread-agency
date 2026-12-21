@@ -237,7 +237,7 @@
     }
     return shuffled.filter(row=>row.occurrences>0).map(({id,occurrences,acts})=>({id,occurrences,acts}));
   }
-  function settled(e,people,occurrences,perPeer,activity,groupSkipIds=[],clubActCounts){
+  function settled(e,people,occurrences,perPeer,activity,groupSkipIds=[],clubActCounts,onPair){
     const d=new Map(),total=BigInt(occurrences),peerCount=BigInt(perPeer);
     const preset=Object.hasOwn(presets,activity)?activity:'';
     const group=people.length>1||Boolean(preset)||activity==='feast';
@@ -267,7 +267,11 @@
         const x=d.get(self.id);
         addPeer(x,self,peer,total);tally(x,'groupPeers',total);
       }
-      if(measured)for(const [k,qty] of entries)for(const x of d.values())tally(x.acts,k,BigInt(qty));
+      if(measured)for(const [k,qty] of entries){
+        for(const x of d.values())tally(x.acts,k,BigInt(qty));
+        onPair?.(a,b,[k],qty);
+      }
+      else onPair?.(a,b,[],occurrences);
       return d;
     }
     const seeds=[e.state.day,activity||'standard',...people.flatMap(p=>[p.id,d.get(p.id).covered])];
@@ -296,8 +300,10 @@
         const allowed=supportedKeys.filter(k=>(chosen?chosen.includes(k):ranges[i].has(k)&&ranges[j].has(k))&&canApply(a,b,k));
         addPeer(x,a,b,peerCount);addPeer(y,b,a,peerCount);
         const preferred=favorites(e,a.id,b.id);
-        for(let r=0;r<perPeer;r++)for(const k of (chosen?allowed:drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng,preferred))){
-          tally(x.acts,k);tally(y.acts,k);
+        for(let r=0;r<perPeer;r++){
+          const completed=chosen?allowed:drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng,preferred);
+          for(const k of completed){tally(x.acts,k);tally(y.acts,k);}
+          onPair?.(a,b,completed);
         }
       }
       const known=peerCount*BigInt(people.length-1),unknown=minus(total,known);

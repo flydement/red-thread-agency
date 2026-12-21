@@ -71,11 +71,13 @@
     if(kind==='chat')return window.N2Talk.begin(id,'daily');
     const d=data(),key=pair(x.a.id,id),stage=d.ordinary[key]?.stage||0,desired=kind==='deepen'?1:2;
     if(stage>=desired)return fail('这个普通话题已聊过，可继续日常交流。');
+    const talk=window.N2Talk,neighbor=talk.firstChatAttempt(x.a,x.b);
     d.ordinary[key]={stage:desired};
     const gain=N().gainRapport(id,kind==='deepen'?5:3);
     N().personalProgress('chat');
-    window.N2Talk.ordinary(id,kind);
-    return ok('已记下'+(kind==='deepen'?'学历':'生活片区')+(gain?' · 熟悉度 +'+gain:''));
+    const turn=talk.ordinary(id,kind,neighbor);
+    return ok(['已记下'+(kind==='deepen'?'学历':'生活片区')+(gain?' · 熟悉度 +'+gain:''),
+      talk.neighborNote(turn?.neighborGain)].filter(Boolean).join(' · '));
   }
   function request(id,kind){
     const x=context(id);if(!x)return fail('请选择有效的成年收件人。');

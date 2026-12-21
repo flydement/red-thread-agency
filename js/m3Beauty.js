@@ -56,7 +56,7 @@
       if(p.m332SelfDescription?.unlocked===true)return fail('已解锁经历自述，可在本人的私密档案免费修改。');
       return {ok:true,body:0,stats:[],hasChange:true,row};
     }
-    const body=Math.max(0,Math.min(row.body,B().MAX-B().score(actor.id)));
+    const body=Math.max(0,Math.min(row.body,B().MAX-B().foundation(actor.id)));
     const stats=Object.entries(row.stats).map(([key,n])=>({key,label:labels[key],gain:Math.max(0,Math.min(n,100-p[key]))}));
     const hasChange=body>0||stats.some(s=>s.gain>0);
     return {ok:true,body,stats,hasChange,row};

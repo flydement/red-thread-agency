@@ -146,7 +146,9 @@
     const increment=BigInt(occurrences),peerIncrement=BigInt(perPeerOccurrences),unique=new Map();
     for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
     if(unique.size!==new Set(people.map(p=>p?.id)).size)return;
-    const details=window.M386ExperienceDetails?.settled(e,[...unique.values()],occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts);
+    const participants=[...unique.values()];
+    const quality=window.M3115IntimacyQuality?.makeSession(e,participants,activity,occurrences);
+    const details=window.M386ExperienceDetails?.settled(e,participants,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,quality?.pair);
     for(const id of unique.keys()){
       const row=entry(e,id)||{},shared={...row.shared335},unsafe={...row.sharedUnprotected343};
       for(const other of unique.keys())if(other!==id){
@@ -155,10 +157,12 @@
       }
       put(e,id,{actual335:(normalize(row.actual335)+increment).toString(),shared335:shared,
         ...(details?.has(id)?{details386:details.get(id)}:{}),
+        ...(quality?.fields(id,details?.get(id))||{}),
         ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+increment).toString(),sharedUnprotected343:unsafe}:{}),
         ...(countForRank?{count:(count(e,id)+increment).toString(),rankEvents335:(normalize(row.rankEvents335)+increment).toString()}:{})});
     }
-    if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,[...unique.values()],activity);
+    if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,participants,activity);
+    quality?.notify();
   }
   function contestStats(e,id){
     const row=entry(e,id);

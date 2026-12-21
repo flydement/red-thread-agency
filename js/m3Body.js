@@ -13,7 +13,13 @@
   const saved=(id,e=E())=>e?.state?.n2?.profiles?.['p:'+id]?.bodyCare;
   const bounded=v=>Number.isSafeInteger(v)?Math.min(MAX,Math.max(0,v)):BASE;
   const pointsFor=v=>Number.isSafeInteger(v)&&v>=0&&v<=MAX?v:null;
-  const foundation=(id,e=E())=>bounded(saved(id,e)?.baseScore??saved(id,e)?.score);
+  const wearCount=v=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):0n;
+  const wear=(id,e=E())=>wearCount(e?.state?.m36Experience?.['p:'+id]?.bodyWear115);
+  function foundation(id,e=E()){
+    const data=saved(id,e), base=bounded(data?.baseScore??data?.score);
+    const reduction=wear(id,e)-wearCount(data?.wearAtRestore115);
+    return reduction<=0n?base:reduction>=BigInt(base)?0:base-Number(reduction);
+  }
   const adultAvailable=(id,e=E())=>N()?.lookup(id)?.age>=18&&Boolean(window.HouseholdRelations?.adults(e));
   const storedSlots=(id,e=E())=>{
     const row=saved(id,e)?.equipped;
@@ -83,15 +89,15 @@
       equipped[partId]={id:it.id,name:it.name,icon:it.icon,image:it.image,wearArt:it.wearArt,adultOnly:it.adultOnly,statEffects:it.statEffects,desc:it.desc,points:it.bodyEffects[partId]};
       gain=effective(base,activeSlots(equipped,id))-before;
     }else{
-      gain=Math.min(MAX-before,it.bodyEffects[partId]);
-      if(!gain)return fail('身体值已满，不会消耗道具。');
+      gain=Math.min(MAX-base,it.bodyEffects[partId]);
+      if(!gain)return fail('基础身体值已满，不会消耗道具。');
       base+=gain;
     }
     const rows=history(id),stock=I().removeItem(itemId,1,id,{save:false});
     if(!stock.ok)return fail(stock.msg||'持有数量不足。');
     const record={part:partId,itemId:it.id,item:it.name,icon:it.icon,image:it.image,desc:it.desc,type:it.type,adultOnly:it.adultOnly,day:E().state.day,gain,statEffects:it.statEffects};
     if(isGear&&prior)record.replaced=prior.name;
-    N().profile(id).bodyCare={baseScore:base,equipped,history:[record,...rows].slice(0,100)};
+    N().profile(id).bodyCare={baseScore:base,wearAtRestore115:wear(id).toString(),equipped,history:[record,...rows].slice(0,100)};
     N().save();
     return {ok:true,msg:isGear?
       (prior?'已替换「'+prior.name+'」为':'已装备')+'「'+it.name+'」，身体值 '+signed(gain)+'。':
@@ -101,7 +107,7 @@
     const body=N().profile(id),rows=history(id),equipped=storedSlots(id);
     const record={type:'service',part:row.part,item:row.name,desc:row.desc,icon:row.icon,day:E().state.day,gain,
       provider:'美容医院',stats:stats.map(({label,gain})=>({label,gain}))};
-    body.bodyCare={baseScore:foundation(id)+gain,equipped,history:[record,...rows].slice(0,100)};
+    body.bodyCare={baseScore:bounded(foundation(id)+gain),wearAtRestore115:wear(id).toString(),equipped,history:[record,...rows].slice(0,100)};
   }
   // The portrait assets are aligned on the same 300×390 stage as the original gear.
   // Each attachment point is calibrated separately so replacing the model cannot move saved gear.
@@ -175,7 +181,7 @@
     const a=N()?.actor(),part=byId.get(row?.part);
     if(!a||a.id!==id||!part||(row.adultOnly&&!adultAvailable(id)))return null;
     const before=score(id),base=foundation(id),equipped=slots(id),prior=storedSlots(id)[part.id];
-    if(row.type!=='equipment')return {before,after:Math.min(MAX,before+row.points),part:part.label};
+    if(row.type!=='equipment')return {before,after:effective(Math.min(MAX,base+row.points),equipped),part:part.label};
     if(prior?.adultOnly&&!adultAvailable(id))return {before,after:before,part:part.label,paused:true};
     const next={...equipped,[part.id]:row};
     const statChanges=Object.entries(statNames).flatMap(([key,label])=>{
@@ -210,7 +216,8 @@
         <div><p>个人档案 · ${esc(a.name)}</p><h2 class="section-heading">我的外观</h2></div>
         <button type="button" class="btn-subtle" id="m310Close">关闭</button></header>
       <div class="m310-score"><div><strong>身体值</strong><b id="m310Score">${s} / ${MAX}</b></div>
-        <meter min="0" max="${MAX}" value="${s}" aria-label="当前身体值">${s} / ${MAX}</meter></div>
+        <meter min="0" max="${MAX}" value="${s}" aria-label="当前身体值">${s} / ${MAX}</meter>
+        <small>基础 ${foundation(a.id)} · 装备附加 +${Object.values(equipped).reduce((sum,it)=>sum+it.points,0)}</small></div>
       <div class="m310-layout"><div class="m310-map" aria-label="全身示意图与部位">
         ${shape(a,equipped,esc)}${Object.entries(equipped).filter(([,it])=>!it.wearArt).map(([id,it])=>`<button type="button" class="m311-equipped-point"
           data-m310-part="${id}" data-m311-equipped="${id}" style="--mx:${markers[id][0]}%;--my:${markers[id][1]}%"
@@ -231,12 +238,12 @@
           ${choices.length?`<ul class="m310-items">${choices.map((d,i)=>`<li><div class="m311-record"><i class="m311-icon">${icon(d,esc)}</i><span><strong>${esc(d.name)}</strong>
             <small>${d.type==='equipment'?'装备':'消耗'} · 身体值 +${d.points} · 持有 ${d.stock}${describeStats(d.statEffects)?' · '+describeStats(d.statEffects):''}</small>
             ${d.desc?`<small>${esc(d.desc)}</small>`:''}</span></div>
-            <button class="btn-subtle" type="button" data-m310-item="${i}" ${(d.type==='equipment'&&paused)||(d.type==='consumable'&&s===MAX)||current?.id===d.id?'disabled':''}>${d.type==='equipment'?(current?'替换':'装备'):'使用'}</button></li>`).join('')}</ul>`:
+            <button class="btn-subtle" type="button" data-m310-item="${i}" ${(d.type==='equipment'&&paused)||(d.type!=='equipment'&&foundation(a.id)===MAX)||current?.id===d.id?'disabled':''}>${d.type==='equipment'?(current?'替换':'装备'):'使用'}</button></li>`).join('')}</ul>`:
             (current?'':'<p>还没有持有这个部位的道具。</p>')}
           ${!choices.length?'<button type="button" class="btn-subtle" id="m321GoShop">去服装店看看</button>':''}
           <p class="item-desc" id="m310Feedback" role="status">${esc(notice)}</p></div>
           <div class="m310-effects"><h3>当前身体值效果</h3><p class="item-desc">当前装备另加：魅力 +${statBonus(a.id,'charm')} · 性感 +${statBonus(a.id,'appeal')} · 风骚 +${statBonus(a.id,'flirt')}。与基础值分开。</p><dl>${effects.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
-            <details><summary>查看成长规则</summary><p>默认 500。超过 500 后，每满 100 点，过夜多恢复 3 点精力，指定兼职和自愿亲密活动少消耗 1 点（至少消耗 1 点）；每满 200 点，用餐额外恢复 1 点。不改变亲密意愿、成功率或生育规则；已耗尽或濒死仍需去诊所。</p></details>
+            <details><summary>查看成长规则</summary><p>默认 500。道具增加基础值，装备仅附加。实际完成的分类扣基础值：轻量类 −1，其余普通类 −2，特殊类 −3；未登记分类按 −1 结算。装备不损耗。超过 500 后，每满 100 点，过夜多恢复 3 点精力，指定兼职和自愿亲密活动少消耗 1 点（至少消耗 1 点）；每满 200 点，用餐额外恢复 1 点。不改变亲密意愿、成功率或生育规则；已耗尽或濒死仍需去诊所。</p></details>
           </div></section></div>
       <section class="m310-history"><h3 id="m313History" tabindex="-1">道具历史</h3>${rows.length?`<ol>${rows.slice(0,5).map(log).join('')}</ol>
         ${rows.length>5?`<details><summary>更早记录（${rows.length-5} 条）</summary><ol start="6">${rows.slice(5).map(log).join('')}</ol></details>`:''}`:'<p>还没有使用记录。</p>'}</section>
@@ -278,5 +285,5 @@
     }else if(historyFocus)root.querySelector('#m313History')?.focus();
     else if(focus)(root.querySelector('#m311Confirm')||root.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
-  window.M3Body=Object.freeze({score,benefits,cost,history,use,open,parts,slots,recordService,statBonus,describeStats,preview,MAX});
+  window.M3Body=Object.freeze({score,foundation,benefits,cost,history,use,open,parts,slots,recordService,statBonus,describeStats,preview,MAX});
 })();

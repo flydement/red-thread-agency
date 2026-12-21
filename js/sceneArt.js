@@ -2135,9 +2135,9 @@
 
   // Each storefront is also a real button. The ten 128-pixel slices join into a panorama.
   function bakeShoppingStreet(){
-    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963,1408,182);
+    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963,1536,182);
     gradient(0,92,'#97c9cb','#ffe5b4');
-    for(let x=0;x<1408;x+=12){
+    for(let x=0;x<1536;x+=12){
       const y=12+int(24);
       rect(x,y,12,66,'#94aaa4');rect(x+3,y+4,3,41,'#c3c3ac');
     }
@@ -2153,7 +2153,8 @@
       ['金钱当铺','#6d7778','#3f4a4c',16],
       ['美容医院','#dfcfd8','#733f70',23],
       ['服装店','#dfcba7','#376666',27],
-      ['艺术馆','#e7d0ac','#505c79',26]
+      ['艺术馆','#e7d0ac','#505c79',26],
+      ['档案管理局','#ccc7ad','#41636b',25]
     ];
     shops.forEach(([name,wall,c,y],i)=>{
       const x=128*i;
@@ -2217,6 +2218,13 @@
         rect(x+50,42,28,18,'#a3c5c0');ellipse(x+68,47,4,4,'#fdda8f');
         path([[x+50,58],[x+58,49],[x+65,55],[x+70,52],[x+78,58],[x+78,60],[x+50,60]],'#586f63');
         for(const xx of [17,97]){rect(x+xx,115,14,33,'#ecd8b7');rect(x+xx-2,145,18,4,'#c08b5d');}
+      }else if(i===11){
+        // A paper file and civic pediment distinguish the records office.
+        path([[x+14,39],[x+64,11],[x+114,39]],'#44585a');
+        rect(x+43,34,42,30,'#f4e5bb');
+        path([[x+47,46],[x+60,46],[x+63,49],[x+80,49],[x+80,60],[x+47,60]],'#997e51');
+        rect(x+53,51,22,2,'#f4e4be');rect(x+53,56,18,2,'#f4e4be');
+        for(const xx of [14,100]){rect(x+xx,111,14,45,'#eee2c6');rect(x+xx-2,152,18,5,'#938874');}
       }else{
         rect(x+45,38,38,28,'#f6e5c5');
         path([[x+57,43],[x+62,47],[x+67,47],[x+71,43],[x+80,49],[x+76,54],[x+72,52],[x+72,62],[x+56,62],[x+56,52],[x+52,54],[x+48,49]],'#47736a');

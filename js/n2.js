@@ -615,6 +615,7 @@
         <div class="county-choices" style="margin-top:8px;"><button type="button" class="btn-subtle" id="n2ProfileOpenSecrets">+ 添加 / 管理秘密</button></div>
       </details>`;})()}
       ${window.M3StreetPlay?.profileMarkup(ui,a.id)||''}
+      ${adultOn&&window.M3115IntimacyQuality?window.M3115IntimacyQuality.markup(e,a.id):''}
       ${adultOn&&window.M3Experience?window.M3Experience.profileMarkup(a):''}
       ${ui.renderProfilePersonalDetails(a)}
       <details class="profile-fold"><summary>履历与当前关系</summary>
