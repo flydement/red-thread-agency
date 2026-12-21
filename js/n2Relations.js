@@ -1067,6 +1067,7 @@
       <div class="county-choices n2-related-links">
         <button type="button" class="btn-subtle" id="n2OpenPeerProfile">查看对方资料</button>
         <button type="button" class="btn-primary" id="n2OpenConversation">打探隐私 / 付费强制坦白</button>
+        ${window.M3169IndustryStage?.canInvite(p)?'<button type="button" class="btn-jade" id="m3169PlayTogether">一起玩吧</button>':''}
         ${known&&ready?'<button type="button" class="btn-jade" id="n2PeerInvite">约 TA 出门</button>':''}
         ${!alreadyFriend&&!currentPartner?`<button type="button" class="btn-primary" id="n2QuickAddFriend">新增为朋友</button>`:''}
         ${alreadyFriend?`<span class="county-tag">✓ 已是朋友</span>`:''}
@@ -1241,6 +1242,7 @@
     });
     root.querySelector('#n2OpenPeerProfile')?.addEventListener('click',()=>active()&&n2().openPeerProfile?.(ui,p));
     root.querySelector('#n2OpenConversation').onclick=()=>active()&&window.N2Conversation.open(ui,p);
+    root.querySelector('#m3169PlayTogether')?.addEventListener('click',()=>active()&&window.M3169IndustryStage.dialog(ui,p,()=>open(ui,p,result)));
     root.querySelector('#n2PeerInvite')?.addEventListener('click',()=>active()&&window.N2Life.open(ui,'invite','',p.id));
     root.querySelector('#n2QuickAddFriend')?.addEventListener('click',()=>{
       if(!active()||isCurrentPartner(p.id))return;

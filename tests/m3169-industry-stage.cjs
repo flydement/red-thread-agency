@@ -1,0 +1,75 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/tmp/chromium',args:['--no-sandbox']});
+ try{
+  for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
+   const page=await browser.newPage({viewport:{width,height}}),errors=[];
+   page.on('pageerror',e=>errors.push(e.message));await page.route('https://fonts.googleapis.com/**',r=>r.abort());
+   await page.goto(process.env.BASE_URL||'http://127.0.0.1:9469/',{waitUntil:'domcontentloaded'});
+   await page.evaluate(()=>{
+     const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
+     const mk=(id,name,job,gender='F')=>({...e.generateRandomCharacter('industrial',{forceRandom:true,gender,youngAdult:true}),id,name,job,age:29,gender,status:'single',privateDailyIntimacyPreference:true});
+     const a=mk('i-a','观众甲','工艺师'),s=mk('i-s','演员乙','失足妇女'),w=mk('i-w','工友丙','农民工','M'),x=mk('i-x','旁观丁','质检员','M'),y=mk('i-y','旁观戊','维修工','M');
+     e.state.members=[a,s,x,y];window._stageWorker=w;e.state.marriages=[];e.state.dating=[];e.state.friends=[];
+     N2.select(GameUI,a.id);N2.addUnspokenSecret(a.id,'我爱汗臭味');
+     N2Town.travel('industrial');e.state.sceneCandidates.industrial=[w,x,y];N2.profile(a.id).personalBalance=50000;
+     N2.profile(s.id).theatrePerformanceEnabled=true;N2.profile(s.id).personalBalance=10000;
+     N2.save();GameUI.world.rebuildEntities();N2Gossip.open(GameUI,'npc_guard');
+   });
+   const $=s=>page.locator(s);
+   await $('#m3169IndustryStage').click();await $('#m3169Watch').click();
+   await $('#m3169Star').selectOption('i-s');await $('#m3169Program').selectOption('crew_trio');
+   assert.match(await $('#m3169Program option:checked').textContent(),/3,000/);
+   await $('#m3169PayConsent').check();await $('#m3169Buy').click();
+   assert.match(await $('#m3169Feedback').textContent(),/必须勾选/);
+   await $('#m3169Join').check();await $('#m3169Buy').click();
+   assert.match(await $('#m3169Feedback').textContent(),/已出票/);
+   assert.equal(await page.evaluate(()=>N2.balance('i-a','personal')),47000);
+   assert.equal(await $('[data-m3169-interact]').count(),0);
+   await $('#m3169Refresh').click();assert.match(await $('#m3169Feedback').textContent(),/原票仍有效/);
+   await page.evaluate(()=>{const e=GameEngine;e.state.sceneCandidates.industrial=[window._stageWorker,...['i-x','i-y'].map(id=>N2.lookup(id))];N2Talk.guest(GameUI,'i-w');});
+   await $('#m3169PlayTogether').click();await $('#m3169CrewYes').click();
+   assert.match(await $('#m3169Industry').textContent(),/固定工友：工友丙/);
+   assert.equal(await $('[data-m3169-interact][value=i-w]').count(),0);
+   await $('#m3169Refresh').click();
+   assert.match(await $('#m3169Industry').textContent(),/固定工友：工友丙/);
+   for(const item of await $('[data-m3169-confirm]').all())await item.check();
+   await $('#m3169Finish').click();assert.match(await $('#m3169Feedback').textContent(),/已完成/);
+   assert.equal(await page.evaluate(()=>N2.balance('i-s','personal')),13000);
+   assert.equal(await page.evaluate(()=>Boolean(N2.lookup('i-w')||N2.known('i-w'))),false);
+   assert.deepEqual(await page.evaluate(()=>{const s=M393PerformanceStats.personalSummary(GameEngine,'i-a');return [String(s.totals.watch),String(s.totals.joined),M3Experience.count(GameEngine,'i-a').toString()];}),['1','1','0']);
+   const more=await page.evaluate(()=>{
+    const g=GameEngine,t=M3169IndustryStage;
+    const r=t.buy({key:'crew_site',starId:'i-s',confirm:true});
+    const price=N2.balance('i-a','personal'), serial=g.state.m3169IndustryStage.tickets['p:i-a'].serial;
+    N2Town.travel('park');N2Town.travel('industrial');const expired=t.finish({mode:'watch',serial});
+    g.state.members.push(window._stageWorker);N2.select(GameUI,'i-s');N2Town.travel('industrial');
+    const m={mode:'perform',key:'crew_queue',audience:['i-w','i-x','i-y'],confirmed:['i-s','i-w','i-x','i-y'],performStamp:1};
+    const low=t.finish({...m,interact:['i-w','i-x']}),miss=t.finish({...m,interact:['i-x','i-y']});
+    const f=t.finish({...m,interact:['i-w','i-x','i-y']}),duplicate=t.finish({...m,interact:['i-w','i-x','i-y']});
+    const a=N2.lookup('i-a'),worker=N2.lookup('i-w'),other=N2.lookup('i-x');
+    const score=(peer)=>{const q=M3115IntimacyQuality.makeSession(g,[a,peer],'date',1);q.pair(a,peer,['vaginal']);const stat=q.fields(a.id,{});return [Number(stat.pleasure154.vaginal.sum),Number(stat.quality115.sum)];};
+    // Peer traits are held equal apart from occupation and identity.
+    const base=score({...worker,job:other.job}),boost=score(worker);
+    return [r.ok,price,expired.ok,N2.balance('i-a','personal'),low.ok,miss.ok,f.ok,duplicate.ok,boost[0]-base[0],boost[1]-base[1],t.quote(N2.lookup('i-s'),'crew_queue')];
+   });
+   assert.deepEqual(more,[true,45500,false,45500,false,false,true,false,18,8,8000]);
+   await page.evaluate(()=>{
+      const e=GameEngine,stage=window._stageWorker,anon={...stage,id:'industrial-guest-z',name:'临时工友'};
+      e.state.sceneCandidates.industrial=[anon];N2Talk.guest(GameUI,anon.id);
+   });
+   await $('#m3169PlayTogether').click();await $('#m3169CrewYes').click();
+   assert.match(await $('#m3169Industry').textContent(),/登台 · 选节目/);
+   assert.match(await $('#m3169Industry').textContent(),/固定工友：临时工友/);
+   await $('#m3169Program').selectOption('crew_site');
+   for(const item of await $('[data-m3169-confirm]').all())await item.check();
+   await $('#m3169Finish').click();assert.match(await $('#m3169Feedback').textContent(),/已完成/);
+   assert.equal(await page.evaluate(()=>Boolean(N2.lookup('industrial-guest-z')||N2.known('industrial-guest-z'))),false);
+
+   assert.deepEqual(errors,[]);
+   await page.close();console.log('PASS industry venue: two-step, known crew, price, stage statistics, three-person, queue, no refund, bonuses',width,height);
+  }
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

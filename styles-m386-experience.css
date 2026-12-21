@@ -182,3 +182,12 @@
 
 #m3168ExperienceSettings { display:grid; gap:.65rem; min-width:0; }
 #m3168ExperienceSettings [hidden] { display:none !important; }
+
+/* Industrial theatre: compact cast cards with explicit, separate choices. */
+#m3169Industry { min-width:0; }
+#m3169Industry select,#m3169Industry input[type=search] { width:100%; min-width:0; min-height:44px; }
+#m3169Industry .m3169-cast { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; max-height:23rem; overflow:auto; }
+#m3169Industry .m3169-cast section { display:grid; gap:.2rem; min-width:0; padding:.5rem; border:1px solid #dfd1bc; border-radius:.55rem; overflow-wrap:anywhere; }
+#m3169Industry .m3169-cast section[hidden] { display:none; }
+#m3169Industry .county-opt { min-height:44px; }
+@media(max-width:359px){#m3169Industry .m3169-cast {grid-template-columns:minmax(0,1fr);}}

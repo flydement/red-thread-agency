@@ -295,6 +295,7 @@
     ui.openModal(`<section id="n2GuestPanel">
       ${stage(ui,p,{title:viewName(p),meta:caption,value,line:able&&turn?turn.say:intro,ask:turn?.ask,closeId:'n2CloseContact',mood:turn?.fit?'heart':'calm'})}
       <div class="n2-dialogue-controls"><p class="n2-feedback" role="status" id="n2TalkStatus">${esc(result.msg)}</p>
+      ${window.M3169IndustryStage?.canInvite(p)?'<div class="county-choices"><button class="btn-jade" type="button" id="m3169PlayTogether">一起玩吧</button></div>':''}
       ${window.N2Relations?.isCurrentPartner(id)?'':`<div class="county-choices"><button class="btn-primary" type="button" id="n2AddFriendGuest" ${E().isFriendPair(a.id,id)?'disabled':''}>${E().isFriendPair(a.id,id)?'已是朋友':'新增为朋友'}</button></div>`}
       ${!able?'':met?`${topicButtons(id,true)}
         ${(()=>{const eng=window.GameEngine,bothAdult=a.age>=18&&p.age>=18,adultOn=window.HouseholdRelations?.adults?.(eng)===true;return `<div class="county-choices">
@@ -309,6 +310,9 @@
         ${history(ui,id)}
       </div></section>`,'n2-dialogue-sheet');
     const panel=document.getElementById('n2GuestPanel');
+    panel.querySelector('#m3169PlayTogether')?.addEventListener('click',()=>{
+      if(same(a,panel)&&town().scene()===sc)window.M3169IndustryStage.dialog(ui,p,()=>guest(ui,id,result));
+    });
     mount(ui,panel,result.ok?'[data-n2-reply-line], [data-n2-say]':'');
     bindTopics(ui,panel,id,r=>guest(ui,id,r));
     panel.querySelectorAll('[data-n2-approach]').forEach(btn=>btn.onclick=()=>{

@@ -120,6 +120,7 @@
     const showStage=isHost&&window.M394Theatre&&actor.age>=18&&window.M3Experience?.enabled(window.GameEngine);
     const stageEntry=showStage?(sc.id==='shop'&&npc.id==='n2-matchmaker'?['m3153Backroom','后门表演']:
       sc.id==='market'&&npc.id==='npc_chen'?['m3162MarketStage','菜市口奇观']:
+      sc.id==='industrial'&&window.M3169IndustryStage?['m3169IndustryStage','农民工福利']:
       sc.id==='nightclub'&&state().period===2?['m394TheatreHost','夜店剧场小表演']:null):null;
     const king=N().conversationKing?.(actor)===true;
     const reception=!isHost&&npc.id==='npc_xiaomei'&&king;
@@ -223,6 +224,7 @@
       };
       if(stageEntry[0]==='m3153Backroom')window.M394Theatre.openBackroom(ui,reopen);
       else if(stageEntry[0]==='m3162MarketStage')window.M394Theatre.openMarket(ui,reopen);
+      else if(stageEntry[0]==='m3169IndustryStage')window.M3169IndustryStage.open(ui,reopen);
       else window.M394Theatre.open(ui,reopen);
     });
     pane.querySelector('#m389ClubOpen')?.addEventListener('click',()=>{if(active())window.M389Nightclub.open(ui,()=>open(ui,npcId));});

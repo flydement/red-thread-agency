@@ -1212,6 +1212,7 @@
         }
       }
 
+      window.M3169IndustryStage?.clear(this,sceneId);
       this.state.currentScene = sceneId;
       window.FamilyLife.syncScenes(this);
       if (sceneId && sceneId !== 'shop') {
@@ -5682,7 +5683,7 @@
         '天选小姐之人',
         '超强精力者',
         '交流王者',
-        ...(person?.age>=18?['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者']:[]),
+        ...(person?.age>=18?['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者','我爱汗臭味']:[]),
         '精打细算',
         '街坊能手',
         '偏爱现任伴侣的私密时光',
@@ -5722,6 +5723,8 @@
           desc: '完成肛交或相关已确认分类时，本人快感 +18 分、对方满意度 +10 分（混合分类按占比）。可申请剧场登台，仍须开启本人登台并逐人确认。' },
         { id: 'vegetable_enthusiast', label: '菜市口表演资格', adultOnly: true, presetOnly: true, re: /^蔬菜爱好者$/,
           desc: '成年角色可在东门菜市场的「菜市口奇观」申请登台，不限职业。仍须开启本人登台、逐人确认；不改变夜店、后门的资格或节目费用。' },
+        { id: 'sweat_preference', label: '农民工对象快感与满意度加成 · 工业区剧场资格', adultOnly: true, presetOnly: true, re: /^我爱汗臭味$/,
+          desc: '与成年农民工实际完成自愿亲密互动时，本人快感 +18，给对方的满意度评分 +8；不改变意愿。可进入工业区「农民工福利」剧场。' },
         { id: 'extreme_charm', label: '主动坦白 · 原谅概率 95%', adultOnly: true, presetOnly: true, re: /^极限魅魔$/,
           desc: '亲自向当前伴侣主动坦白时，原谅概率提高到 95%；本来就不介意的伴侣仍会原谅。只影响本次坦白，不适用于被动曝光。' },
         { id: 'stamina_reserve', label: '额外精力 +500', desc: '额外精力上限 +500，优先消耗，不叠加。休息、用餐与诊所可恢复；不会解除精力耗尽或濒死。', re: /^超强精力者$/ },
@@ -5829,6 +5832,7 @@
           case 'oral_master':
           case 'anal_preference':
           case 'vegetable_enthusiast':
+          case 'sweat_preference':
           case 'extreme_charm':
           case 'stamina_reserve':
           case 'chosen_worker':
@@ -5924,7 +5928,7 @@
       if (this.getUnspokenSecretEffectCatalog().some(e => (e.gender||e.presetOnly) && e.id===explicitEffect && !e.re.test(text)))
         return { ok: false, msg: '这项私有属性须使用对应的预设文字。' };
       const norm = this.normalizeUnspokenSecretEntry({ text, effect: explicitEffect }, target);
-      if (!norm) return { ok: false, msg: ['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者'].includes(text)?'这项私有属性仅适用于成年角色。':'这项私有属性仅适用于对应性别的成年角色。' };
+      if (!norm) return { ok: false, msg: ['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者','我爱汗臭味'].includes(text)?'这项私有属性仅适用于成年角色。':'这项私有属性仅适用于对应性别的成年角色。' };
       this.syncUnspokenSecrets(charId, [...cur, norm]);
       return { ok: true, msg: `已记下「${text}」· 生效效果：${norm.label}（${norm.desc}）` };
     }
