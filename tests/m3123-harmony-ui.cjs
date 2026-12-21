@@ -47,13 +47,23 @@ const code=(file)=>fs.readFileSync(local(file),'utf8');
         const state={day:7,marriages:[m]};
         window.GameEngine={state,isMarriageArchived:()=>false};
         window.N2={actor:()=>a,playable:p=>Boolean(p?.id),balance:()=>600};
-        const aOnly={outside:[{owner:a.id},{owner:a.id}],private:[{owner:a.id}]},mateOnly={outside:[{owner:mate.id}],private:[{owner:mate.id},{owner:mate.id}]};
-        const all=[aOnly,mateOnly];
-        window.scopes=[];
+        const aOnly=[{id:'o1',owner:a,row:{person:{id:'c',name:'赵姐'}}},{id:'o2',owner:a,row:{person:{id:'d',name:'王语'}}}];
+        const mateOnly=[{id:'ox',owner:mate,row:{person:{id:'x',name:'不能泄露的姓名'}}}];
+        const threads=[{id:'pa',participantIds:['a','e'],people:[a,{id:'e',name:'何苑'}]},
+          {id:'px',participantIds:['b','g'],people:[mate,{id:'g',name:'配偶的隐藏对象'}]},
+          {id:'pc',participantIds:['a','f'],people:[a,{id:'f',name:'已经结束的人'}],ended:true}];
+        const all=[...aOnly,...mateOnly];
+        window.scopes=[];window.endCalls=[];
         window.HouseholdRelations={adults:()=>true,profileOutsideCases:(eng,id)=>{window.scopes.push(['outside',id]);
-          return all.flatMap(x=>x.outside).filter(x=>x.owner===id);}};
+          return all.filter(x=>x.owner.id===id&&!x.ended);},endByParticipant:(eng,id,actor,opts)=>{
+          if(opts.confirmed!==true||actor!=='a'||id!=='o1')return {ok:false,msg:'拒绝'};
+          window.endCalls.push(['outside',id,actor]);all.find(x=>x.id===id).ended=true;return {ok:true,msg:'第三者往来已结束'};
+        }};
         window.PrivateCompanion={count:(eng,id)=>{window.scopes.push(['private-companion',id]);
-          return all.flatMap(x=>x.private).filter(x=>x.owner===id).length;}};
+          return threads.filter(x=>x.participantIds.includes(id)).length;},snapshot:()=>({threads}),end:(eng,id,actor,opts)=>{
+          if(opts.confirmed!==true||actor!=='a'||id!=='pa')return {ok:false,msg:'拒绝'};
+          window.endCalls.push(['private-companion',id,actor]);threads.find(x=>x.id===id).ended=true;return {ok:true,msg:'私密伴侣往来已结束'};
+        }};
         window.RelationshipDisclosure={list:()=>({options:[]})};
         window.MarriageReconciliation={pending:()=>false};
         window.M3123Harmony={value:(eng,x)=>x.harmony};
@@ -73,7 +83,7 @@ const code=(file)=>fs.readFileSync(local(file),'utf8');
       assert.doesNotMatch(await page.locator('#m3Marriage').innerText(),/石女一个|我是阳痿/);
       assert.equal(await page.locator('#modalSheet').evaluate(x=>x.scrollWidth<=x.clientWidth+1),true);
       const outside=page.getByRole('button',{name:/第三者 本人参与 · 2 段/});
-      const companion=page.getByRole('button',{name:/私密伴侣 本人参与 · 1 段/});
+      const companion=page.getByRole('button',{name:/私密伴侣 本人参与 · 2 段/});
       assert.deepEqual(await page.evaluate(()=>scopes),[['outside','a'],['private-companion','a']]);
       await outside.click();
       assert.deepEqual(await page.evaluate(()=>target),['manage','outside']);
@@ -85,6 +95,20 @@ const code=(file)=>fs.readFileSync(local(file),'utf8');
       await outside.click();
       assert.deepEqual(await page.evaluate(()=>target),['manage','private-companion']);
       assert.equal(await page.locator('#m3Marriage').count(),1);
+      await page.evaluate(()=>M3Marriage.open(ui));
+      assert.doesNotMatch(await page.locator('#m3Marriage').innerText(),/不能泄露的姓名|配偶的隐藏对象|已经结束的人/);
+      for(const [kind,who,relation] of [['outside','赵姐','第三者'],['private-companion','何苑','私密伴侣']]){
+        const own=page.locator('article').filter({has:page.locator('[data-m3123-marriage-ledger="'+kind+'"]')});
+        await own.locator('summary').click();
+        await own.getByRole('button',{name:'结束与 '+who+' 的'+relation+'往来'}).click();
+        const dialog=page.getByRole('dialog');
+        assert.match(await dialog.innerText(),/不收费.*记录与子女计划保留/);
+        await dialog.getByRole('button',{name:'取消'}).click();
+        await own.getByRole('button',{name:'结束与 '+who+' 的'+relation+'往来'}).click();
+        await dialog.getByRole('button',{name:'确认结束'}).click();
+        assert.match(await page.locator('#m3MarriageFeedback').innerText(),/已结束/);
+      }
+      assert.deepEqual(await page.evaluate(()=>endCalls),[['outside','o1','a'],['private-companion','pa','a']]);
       await page.close();console.log('PASS',width,height);
     }
   }finally{await browser.close();}

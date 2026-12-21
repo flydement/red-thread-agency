@@ -68,8 +68,15 @@
 }
 
 .m3123-related-ledgers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin:.5rem 0}
-.m3123-related-ledgers > button {display:grid;gap:.16rem;text-align:left;min-width:0;min-height:68px;white-space:normal;padding:.5rem .6rem}
+.m3123-related-ledgers article > button {display:grid;gap:.16rem;text-align:left;min-width:0;min-height:68px;white-space:normal;padding:.5rem .6rem}
 .m3123-related-ledgers small,.m3123-related-ledgers button>span {font-size:.8rem;line-height:1.35}
 .m3123-related-ledgers small {color:#655549}
 .m3123-related-ledgers button>span {color:#235744}
 .m3123-ledger-return button {min-height:44px}
+
+.m3123-related-ledgers > article {min-width:0;align-self:start}
+.m3123-related-ledgers article > button {width:100%}
+.m3124-end-options {margin:.25rem 0;font-size:.83rem}
+.m3124-end-options > summary {min-height:44px;align-content:center;cursor:pointer;color:#725543}
+.m3124-end-options > div {display:grid;gap:.2rem;padding:.3rem 0;border-top:1px solid #e2d5c1;overflow-wrap:anywhere}
+.m3124-end-options button {justify-self:start}

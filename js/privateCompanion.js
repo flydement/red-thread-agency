@@ -31,8 +31,10 @@
   const actualPair=(row,a,b)=>Boolean(row&&((row.male.id===a&&row.female.id===b)||(row.male.id===b&&row.female.id===a)));
   const validRow=t=>Boolean(!t?.monasticClosed&&typeof t?.id==='string'&&Array.isArray(t.participantIds)&&t.participantIds.length===2&&
     t.participantIds.every(id=>typeof id==='string'&&id)&&t.participantIds[0]!==t.participantIds[1]);
-  const sameParticipants=(t,a,b)=>validRow(t)&&t.participantIds.includes(a)&&t.participantIds.includes(b);
-  const find=(eng,id)=>rows(eng).find(t=>validRow(t)&&t.id===id);
+  const ended=t=>Number.isSafeInteger(t?.endedDay)&&t.endedDay>0;
+  const openThread=t=>validRow(t)&&!ended(t);
+  const sameParticipants=(t,a,b)=>openThread(t)&&t.participantIds.includes(a)&&t.participantIds.includes(b);
+  const find=(eng,id)=>rows(eng).find(t=>openThread(t)&&t.id===id);
   const confirmations=new WeakMap();
   const intimateCount=t=>Math.max(0,Math.floor(numeric(t?.intimateCount)));
   const originalLinks=t=>Array.isArray(t.originalLinks)?t.originalLinks:[];
@@ -195,6 +197,21 @@
   }
   function cancelIntimate(eng,id){pendingFor(eng).delete(id);}
 
+  function end(eng,id,actorId,{confirmed=false}={}){
+    const actor=window.N2?.actor?.();
+    if(!enabled(eng)||confirmed!==true||!adult(actor)||actor.id!==actorId)
+      return err('请以本段关系的成年当事人本人身份确认结束。');
+    const t=find(eng,id);
+    if(!t||!t.participantIds.includes(actorId))return err('这段关系已结束，或不属于你。');
+    const before=[t.endedDay,t.endedBy];
+    t.endedDay=today(eng);t.endedBy=actorId;
+    if(eng.saveGame()===false){
+      for(const [i,key] of ['endedDay','endedBy'].entries())if(before[i]===undefined)delete t[key];else t[key]=before[i];
+      return err('存档未写入，关系未结束。');
+    }
+    confirmations.get(eng.state)?.delete(id);
+    return {ok:true,ended:true,msg:'已结束这段私密伴侣往来，旧记录和已登记子女计划保留。'};
+  }
   function snapshot(eng,personId,{includeRoster=false}={}){
     if(!enabled(eng))return {enabled:false,people:[],threads:[]};
     const index=peopleIndex(eng),actor=personId?index.get(personId):null;
@@ -211,17 +228,18 @@
         const prior=Array.isArray(t.originalPeople)?t.originalPeople.find(p=>p?.id===id):null;
         return {...(prior||{name:'既往联络人',gender:'',age:null}),id,relationshipLabel:'当前不可联络',unavailable:true};
       });
-      const birthReason=connectionReason(eng,a,b)||(a&&b?willingness(a,b):'当前不可联络');
+      const closed=ended(t),birthReason=closed?'这段往来已经结束。':connectionReason(eng,a,b)||(a&&b?willingness(a,b):'当前不可联络');
       const birth=birthReason?{reason:birthReason,active:null}:window.SecretFamily?.companionBirthOptions(eng,t.id,[a.person,b.person]);
-      return {id:t.id,birthReason:birth?.reason||'',birthRemaining:birth?.active?.remaining??null,participantIds:[...t.participantIds],status:t.discovered?'discovered':'private',
+      return {id:t.id,birthReason:birth?.reason||'',birthRemaining:birth?.active?.remaining??null,participantIds:[...t.participantIds],
+        ended:closed,endedDay:closed?t.endedDay:null,status:closed?'ended':t.discovered?'discovered':'private',
         people,riskPercent:Math.round(pregnancyRisk([a?.person,b?.person])*100),count:Math.max(0,Math.floor(numeric(t.count))),chatCount:Math.max(0,Math.floor(numeric(t.chatCount))),
         giftCount:Math.max(0,Math.floor(numeric(t.giftCount))),affinity:clamp(numeric(t.affinity)),
-        intimateCount:intimateCount(t),intimateToday:t.intimateLastDay===today(eng),intimacyReason:intimacyReason(eng,a,b),
+        intimateCount:intimateCount(t),intimateToday:t.intimateLastDay===today(eng),intimacyReason:closed?'这段往来已经结束。':intimacyReason(eng,a,b),
         confirmations:confirmations.get(eng.state)?.get(t.id)?.day===today(eng)?[...confirmations.get(eng.state).get(t.id).ids]:[],
         discovered:!!t.discovered,incumbentRisk:!t.discovered&&stillAtRisk(eng,t).length>0,
         fractures:Array.isArray(t.fractures)?t.fractures.map(f=>({...f})):[],
         discoveryRisk:!t.discovered&&stillAtRisk(eng,t).length?Math.round(riskFromCount(intimateCount(t))*100):0,
-        together:Boolean(a&&b&&incumbent(a,b)),reason:connectionReason(eng,a,b),source:t.source};
+        together:Boolean(a&&b&&incumbent(a,b)),reason:closed?'这段往来已经结束。':connectionReason(eng,a,b),source:t.source};
     });
     return {enabled:true,people,threads};
   }
@@ -239,7 +257,7 @@
     if(blocked)return err(blocked);
     const exists=rows(eng).find(t=>sameParticipants(t,actorId,targetId));
     if(exists)return {ok:false,msg:'两人已有私密沟通，请打开原记录继续。',id:exists.id};
-    if(rows(eng).filter(validRow).length>=LIMIT)return err('私密沟通记录已达上限。');
+    if(rows(eng).filter(openThread).length>=LIMIT)return err('私密沟通记录已达上限。');
     const refusal=willingness(left,right);
     if(refusal)return err(refusal+' 没有开启新记录。');
     const people=[personData(left),personData(right)],id='private_companion_'+eng.uid++;
@@ -405,5 +423,5 @@
     return found;
   }
   const count=(eng,personId)=>enabled(eng)?rows(eng).filter(t=>validRow(t)&&(!personId||t.participantIds.includes(personId))).length:0;
-  window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,act,intimate,cancelIntimate,weekly};
+  window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,end,act,intimate,cancelIntimate,weekly};
 })();

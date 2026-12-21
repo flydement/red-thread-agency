@@ -55,9 +55,12 @@
     const safeInt=v=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>0?n:0;};
     const {byPerson,byPair}=ensureThirdPartyCounts(e);
     const logs=ensureThirdPartyLogs(e).filter(r=>r&&THIRD_PARTY_INTERACTION_ACTIONS.includes(r.action));
+    const archive=Array.isArray(e.state.relationshipDeskArchive)?e.state.relationshipDeskArchive:[];
+    const ownArc=r=>r?.ownerId===personId||r?.thirdId===personId;
     if(peerId){
       const key=thirdPartyPairKey(personId,peerId);
-      let rowCount=0;
+      let rowCount=archive.filter(r=>ownArc(r)&&(r.ownerId===peerId||r.thirdId===peerId))
+        .reduce((sum,r)=>sum+safeInt(r.interactionCount),0);
       for(const m of marriages(e)){
         for(const row of (m.outsideRelations||[])){
           const leadId=m[row.lead==='female'?'female':'male']?.id;
@@ -69,7 +72,7 @@
       const logCount=logs.filter(r=>(r.actorId===personId&&r.partnerId===peerId)||(r.actorId===peerId&&r.partnerId===personId)).length;
       return Math.max(rowCount,safeInt(byPair[key]),logCount);
     }
-    let rowTotal=0;
+    let rowTotal=archive.filter(ownArc).reduce((sum,r)=>sum+safeInt(r.interactionCount),0);
     for(const m of marriages(e)){
       for(const row of (m.outsideRelations||[])){
         const leadId=m[row.lead==='female'?'female':'male']?.id;
@@ -1046,7 +1049,7 @@
     const ownMarriage=marriages(e).find(m=>contains(m,actor.id))||null;
     const canNeighbor=Boolean(ownMarriage&&family&&ownMarriage.id!==family.id);
     const neighborEntry=canNeighbor?(e.state.neighborAffairs||[]).find(r=>Array.isArray(r?.participantIds)&&r.participantIds.includes(actor.id)&&r.participantIds.includes(p.id)&&!r.monasticClosed):null;
-    const pcThread=adultOn?(e.state.privateCompanionThreads||[]).find(t=>Array.isArray(t?.participantIds)&&t.participantIds.includes(actor.id)&&t.participantIds.includes(p.id)&&!t.monasticClosed):null;
+    const pcThread=adultOn?(e.state.privateCompanionThreads||[]).find(t=>Array.isArray(t?.participantIds)&&t.participantIds.includes(actor.id)&&t.participantIds.includes(p.id)&&!t.monasticClosed&&!t.endedDay):null;
     const pcSocial=adultOn&&!own&&!dating&&window.PrivateCompanion?.socialView?window.PrivateCompanion.socialView(e,actor.id,p.id):null;
     const pcDisplayAffinity=Math.max(Number(pcSocial?.affinity)||0,Number(n2().rapport(p.id))||0);
     const canJoinThemThird=Boolean(family&&!own);

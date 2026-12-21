@@ -1240,7 +1240,7 @@
   function keepDeskArchive(eng,c,reason) {
     eng.state.relationshipDeskArchive=[{
       id:c.id,ownerId:c.owner.id,thirdId:c.row.person.id,owner:c.owner.name,third:c.row.person.name,partner:c.partner?.name||'',reason,
-      date:eng.getDateString(),notes:deskNotes(c).slice(0,4)
+      date:eng.getDateString(),interactionCount:Math.max(0,Math.floor(Number(c.row.interactionCount)||0)),notes:deskNotes(c).slice(0,4)
     },...deskArchive(eng).filter(x=>x.id!==c.id)].slice(0,40);
     eng.saveGame();
   }
@@ -1330,6 +1330,24 @@
     if(!reason&&pause&&['new_partner','disclose','proposal'].includes(action))reason=`冷静期还有 ${pause} 天，暂不推进此事项。`;
     if(!reason&&eng.state.money<cost)reason=`现金不足 ¥${cost.toLocaleString()}。`;
     return {cost,reason};
+  }
+
+  function endByParticipant(eng,id,actorId,{confirmed=false}={}){
+    const actor=window.N2?.actor?.();
+    if(confirmed!==true||!isAdult(actor)||actor.id!==actorId)
+      return {ok:false,msg:'请以当事人本人身份确认结束。'};
+    const c=profileOutsideCases(eng,actorId).find(x=>x.id===id);
+    if(!c)return {ok:false,msg:'这段关系已结束，或不属于你。'};
+    const third=c.row.person;
+    if(!c.row.coerced&&c.row.consent?.lead===true&&c.row.consent?.third===true)
+      for(const plan of eng.state.secretFamilyRecords||[])if(plan?.rowId===c.id&&plan.status==='pending'&&
+        plan.mode!=='pressure'&&plan.parentIds?.length===2&&plan.parentIds.includes(c.owner.id)&&plan.parentIds.includes(third.id))
+        plan.detachedByPersonalExit=true;
+    detachDeskCase(eng,c,false);
+    if(!window.FamilyLife.roster(eng).get(third.id)?.length&&!deskCases(eng).some(x=>x.row.person.id===third.id))
+      release(eng,c.row,'当事人结束往来后重新登记');
+    keepDeskArchive(eng,c,'当事人主动结束往来');
+    return {ok:true,removed:true,msg:'已结束这段第三者往来。未公开私事；原有个人记录及已自主确认的子女计划保留。'};
   }
 
   function deskAction(eng,id,action,opts={},rng=Math.random) {
@@ -1559,5 +1577,5 @@
   }
   const characters=m=> list(m).map(r=>r?.person).filter(Boolean);
   const allowPressure=(m,row)=>!row.pendingNewPartner&&row.state==='discovered'&&row.consent?.third===true&&!canOpen(m,row);
-  window.HouseholdRelations={LIMIT,states,adults,harmonyChanceBonus,getVisible,getHidden,getAlerts,radioExpose,acknowledgeReview,openModes,openMode,openTrialTerms,setOpenMode,settleOpenTrials,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,publicForceCandidates,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
+  window.HouseholdRelations={LIMIT,states,adults,harmonyChanceBonus,getVisible,getHidden,getAlerts,radioExpose,acknowledgeReview,openModes,openMode,openTrialTerms,setOpenMode,settleOpenTrials,canOpen,openReason,reconfirmOpen,registerVoluntaryOpen,pressureOpenStatus,payPressureOpen,allowPressure,resolve,inviteOpen,publicForceCandidates,secretModes,secretCandidates,secretRecruitReason,recruitSecretCandidates,inviteSecret,secretHistory,historyConcern,deskCases,profileOutsideCases,deskArchive,deskPeers,deskStatus,deskChoices,deskNotes,deskAction,endByParticipant,paidDeskStatus,pressureCoordinationStatus,extraInteractions,interactionReason,remainingPause,voluntaryStatus,continuations,attachContinuations,carryOverCandidates,privateInvites,portraitTarget,closeContinuation,prepareSecretSplit,finishSecretSplit,normalizeMarriage,weekly,endMarriage,sandboxAdd,sandboxReveal,sandboxReview,fixtures,characters,careCases,familyActivities,familyActivityReason,runFamilyActivity,birthAvailable,hasChildPlan,pendingBirthCount,hasActiveBirthForMother,pregnanciesInHousehold,pregnancyHouseholdSnapshot,pregnanciesForPerson,migrateLegacyBirths,settleBirths,birthLinks,childPlanOptions,planChild,pressureBirthStatus,planPressureBirth,pressureSupportTiers,pressureSupportStatus,payPressureSupport,finishChildPlan,sandboxFinishChild,childPlanRemaining};
 })();

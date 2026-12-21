@@ -124,10 +124,10 @@
     for(const r of records(eng)){
       if(isDatedBirth(r)||r.status!=='pending'||r.due>month(eng))continue;
       const c=getCase(eng,r.rowId);
-      const refused=!r.monasticDetached&&r.mode!=='pressure'&&((!r.exposed&&(c?.row.coerced||c?.row.consent?.third!==true||c?.row.consent?.lead!==true))||
+      const refused=!r.monasticDetached&&r.mode!=='pressure'&&((!r.exposed&&!r.detachedByPersonalExit&&(c?.row.coerced||c?.row.consent?.third!==true||c?.row.consent?.lead!==true))||
         r.parentIds.some(id=>[c?.owner,c?.row.person,eng.findCharacterTarget(id)?.char]
           .some(person=>person?.id===id&&person.childPlanPreference===false)));
-      if((!r.exposed&&!c&&!r.monasticDetached)||refused){
+      if((!r.exposed&&!c&&!r.monasticDetached&&!r.detachedByPersonalExit)||refused){
         r.status='canceled';changed++;continue;
       }
       const family=r.exposed?(eng.state.marriages||[]).find(m=>m.id===r.familyId):null;
@@ -296,7 +296,7 @@
     if(!enabled(eng)||!Array.isArray(people)||people.length!==2||!people.every(adult)||
       people[0].id===people[1].id||typeof pairId!=='string'||!pairId)
       return {reason:'找不到两位有效的成年当事人。'};
-    if(!(eng.state.privateCompanionThreads||[]).some(t=>t?.id===pairId&&!t.monasticClosed&&
+    if(!(eng.state.privateCompanionThreads||[]).some(t=>t?.id===pairId&&!t.monasticClosed&&!t.endedDay&&
       t.participantIds?.length===2&&people.every(p=>t.participantIds.includes(p.id))))
       return {reason:'找不到这两位当事人的有效私密台账。'};
     const recordsForPair=records(eng).filter(r=>isCompanionBirth(r)&&r.companionId===pairId&&

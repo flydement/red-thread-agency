@@ -150,8 +150,24 @@
     const history=(c.e.state.relationshipDisclosures||[]).filter(row=>row?.actorId===c.a.id||row?.partnerId===c.a.id).slice(-5).reverse();
     const canAsk=crisis&&crisis.partnerId!==c.a.id;
     const block=repairBlock(c,!c.recovering);
-    const outsideCount=enabled?window.HouseholdRelations.profileOutsideCases?.(c.e,c.a.id)?.length||0:0;
+    const outside=enabled?(window.HouseholdRelations.profileOutsideCases?.(c.e,c.a.id)||[]).filter(x=>
+      x.owner?.id===c.a.id||x.row?.person?.id===c.a.id):[];
     const privateCount=enabled?window.PrivateCompanion?.count?.(c.e,c.a.id)||0:0;
+    const privateRows=enabled?(window.PrivateCompanion?.snapshot?.(c.e,c.a.id,{includeRoster:true})?.threads||[]).filter(row=>
+      !row.ended&&row.participantIds?.includes(c.a.id)):[];
+    const ledgers={
+      outside:{title:'第三者',count:outside.length,records:outside.map(x=>({id:x.id,name:x.owner.id===c.a.id?x.row.person.name:x.owner.name}))},
+      'private-companion':{title:'私密伴侣',count:privateCount,records:privateRows.map(row=>({id:row.id,
+        name:row.people?.find(p=>p.id!==c.a.id)?.name||'既往联络人'}))}
+    };
+    const ledgerCard=(key,item)=>`<article>
+      <button type="button" class="btn-subtle" data-m3123-marriage-ledger="${key}"><strong>${item.title}</strong>
+        <small>本人参与 · ${item.count} 段</small><span>查看关系 ›</span></button>
+      ${item.records.length?`<details class="m3124-end-options"><summary>结束往来</summary>
+        ${item.records.map((x,i)=>`<div><span>${esc(x.name)}</span>
+          <button type="button" class="btn-danger-subtle" data-m3124-end-type="${key}" data-m3124-end-index="${i}"
+             aria-label="${esc('结束与 '+x.name+' 的'+item.title+'往来')}">结束往来</button></div>`).join('')}</details>`:''}
+    </article>`;
     ui.openModal(`<section id="m3Marriage" class="n2-street-panel m341-action-panel">
       <header class="n2-street-top"><h2 class="section-heading">我的婚姻与隐情</h2><button type="button" class="btn-subtle" id="m3MarriageClose">关闭</button></header>
       <p class="item-desc">${esc(c.a.name)} · 个人钱包 ${cash(N().balance(c.a.id,'personal'))}</p>
@@ -168,10 +184,7 @@
         <p class="item-desc">连续 7 个游戏日低于 50，从第 8 天起提高寻找第三者、接受相关邀约，以及发现隐藏第三者关系后原谅的概率。明确拒绝和手动选择仍然有效。</p></details>
         <button type="button" class="btn-subtle" id="m3MarriageFamily">回家看看</button></article>`:q?.partner?`<article class="county-plan"><h3>与 ${esc(q.partner.name)} 交往中</h3><p>可以主动坦白；婚姻修复计划仅对夫妻开放。</p></article>`:'<p class="item-desc">目前没有现任伴侣。认识街坊、发展关系后，这里会显示伴侣近况。</p>'}
       <section class="m3123-related-ledgers" aria-label="本人的私密关系台账">
-        <button type="button" class="btn-subtle" data-m3123-marriage-ledger="outside"><strong>第三者</strong>
-          <small>本人参与 · ${outsideCount} 段</small><span>查看关系 ›</span></button>
-        <button type="button" class="btn-subtle" data-m3123-marriage-ledger="private-companion"><strong>私密伴侣</strong>
-          <small>本人参与 · ${privateCount} 段</small><span>查看关系 ›</span></button>
+        ${Object.entries(ledgers).map(([key,item])=>ledgerCard(key,item)).join('')}
       </section>
       ${crisis?`<article class="county-plan"><h3>婚姻危机 · ${esc(R().sources[crisis.kind]||'关系曝光')}</h3>
         <p>${canAsk?'只能提出一次挽留。对方可以拒绝；成功也会留下关系损伤。付费失败仍会扣费。':'你是收到消息的一方。可以决定离婚，也可以先不作决定。'}</p>
@@ -219,6 +232,34 @@
       const target=document.querySelector('#pane-manage [data-n2-section="'+sub+'"]');
       target?.scrollIntoView({block:'nearest'});
       target?.focus({preventScroll:true});
+    });
+    root.querySelectorAll('[data-m3124-end-type]').forEach(button=>button.onclick=()=>{
+      const type=button.dataset.m3124EndType,item=ledgers[type],row=item?.records[Number(button.dataset.m3124EndIndex)];
+      const valid=()=>root.isConnected&&E().state===state&&N().actor()?.id===c.a.id&&window.HouseholdRelations.adults(c.e);
+      if(!valid()||!row||root.querySelector('dialog'))return;
+      const dialog=document.createElement('dialog');
+      dialog.className='m344-purchase-dialog';
+      dialog.setAttribute('aria-labelledby','m3124EndTitle');
+      dialog.innerHTML=`<h3 id="m3124EndTitle">确认结束往来？</h3>
+        <p>结束与 <strong>${esc(row.name)}</strong> 的${item.title}往来。只关闭这段关系，不收费；既有记录与子女计划保留。</p>
+        <p class="item-desc" role="status"></p>
+        <div class="county-choices"><button type="button" class="btn-subtle" data-m3124-end-cancel>取消</button>
+          <button type="button" class="btn-danger-subtle" data-m3124-end-confirm>确认结束</button></div>`;
+      root.append(dialog);
+      const cancel=dialog.querySelector('[data-m3124-end-cancel]'),confirm=dialog.querySelector('[data-m3124-end-confirm]');
+      const dismiss=()=>{dialog.close();dialog.remove();if(button.isConnected)button.focus({preventScroll:true});};
+      cancel.onclick=dismiss;
+      dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
+      dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismiss();}});
+      confirm.onclick=()=>{
+        if(!valid()||!dialog.open||confirm.disabled)return;
+        confirm.disabled=true;
+        const out=type==='outside'?window.HouseholdRelations.endByParticipant(c.e,row.id,c.a.id,{confirmed:true}):
+          window.PrivateCompanion.end(c.e,row.id,c.a.id,{confirmed:true});
+        if(!out.ok){dialog.querySelector('[role=status]').textContent=out.msg;confirm.disabled=false;return;}
+        dismiss();ui.renderAll?.();open(ui,out.msg);
+      };
+      dialog.showModal();cancel.focus({preventScroll:true});
     });
     bind('#m3MarriageEnable',()=>run(()=>{window.CountyChronicle.setAdults(c.e,true);return {ok:true,msg:'已开启成人关系与家庭剧情。'};}));
     bind('#m3MarriageFamily',()=>{if(N().actor()?.id===c.a.id)window.N2Relations.family(ui,m);});

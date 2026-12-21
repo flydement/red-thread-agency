@@ -41,13 +41,13 @@
     const actor=people.find(p=>p.id===draft.actor);
     const isMine=t=>Boolean((lockedActor||actor?.id)&&t.people.some(p=>p.id===(lockedActor||actor?.id)));
     const myThreads=threads.filter(isMine);
-    const active=myThreads.find(t=>t.id===draft.thread);
+    const active=myThreads.find(t=>t.id===draft.thread&&!t.ended);
     const operable=new Set(people.map(p=>p.id));
-    const actingFor=t=>isMine(t)?actor:t.people.find(p=>!p.unavailable&&operable.has(p.id));
+    const actingFor=t=>t.ended?null:isMine(t)?actor:t.people.find(p=>!p.unavailable&&operable.has(p.id));
     const scope=lockedActor?'mine':draft.listScope||'all';
     const visibleScope=scope==='mine'?myThreads:[...myThreads,...threads.filter(t=>!isMine(t))];
     const listModes={all:'全部',ready:'今日可记录',done:'今日已记录'};
-    const matchesMode=(t,mode)=>mode==='all'||(mode==='done'&&t.intimateToday)||(mode==='ready'&&!t.intimacyReason);
+    const matchesMode=(t,mode)=>mode==='all'||(!t.ended&&((mode==='done'&&t.intimateToday)||(mode==='ready'&&!t.intimacyReason)));
     const shownThreads=visibleScope.filter(t=>matchesMode(t,draft.listMode||'all'));
     const state=eng.state;
     const incumbent=actor?[...(state.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m)),...(state.dating||[])]
@@ -60,7 +60,7 @@
     const how=p=>actor&&p?api.eligibility(eng,actor.id,p.id):null;
     const check=how(target);
     const issue=check&&!check.ok?check.reason||check.msg:'';
-    const existing=target&&myThreads.find(t=>t.people.some(p=>p.id===target.id));
+    const existing=target&&myThreads.find(t=>!t.ended&&t.people.some(p=>p.id===target.id));
     const peer=active&&active.people.find(p=>p.id!==actor?.id);
     const currentCheck=peer?how(peer):null;
     const currentPartner=peer&&incumbent?.includes(peer.id)?window.PrivatePartnerDaily.view(eng,actor.id):null;
@@ -72,8 +72,8 @@
       const people=t.people||[];
       const names=people.map(p=>p.name).join(' 与 ');
       const who=actingFor(t),switches=who&&who.id!==actor?.id;
-      const status=t.intimateToday?'今日已记录':t.intimacyReason?'暂不可记录':'今日可记录';
-      const state=t.intimateToday?'done':t.intimacyReason?'muted':'ready';
+      const status=t.ended?'已结束':t.intimateToday?'今日已记录':t.intimacyReason?'暂不可记录':'今日可记录';
+      const state=t.ended?'muted':t.intimateToday?'done':t.intimacyReason?'muted':'ready';
       return `<article class="pc-thread pc-thread-card${active?.id===t.id?' is-current':''}" data-pc-thread-row="${esc(t.id)}">
         <div class="pc-thread-people">${people.map(p=>{
           const content=`${portrait(p,full)}<span class="pc-thread-person-label"><strong>${esc(p.name)}</strong>
