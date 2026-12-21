@@ -1,5 +1,5 @@
 'use strict';
-const {readFileSync}=require('node:fs'),{resolve}=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const {readFileSync,existsSync}=require('node:fs'),{resolve}=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const base=resolve(__dirname,'..');
 function catalogAndRules(){
   const actor={id:'a',name:'试衣员',gender:'F',age:32},profile={bodyCare:{baseScore:1000,equipped:{}}};
@@ -32,7 +32,14 @@ function catalogAndRules(){
   assert.equal(b.capacity('a'),1937);
   e.state.m36Experience={'p:a':{bodyWear115:'17'}};
   assert.equal(b.foundation('a'),983);assert.equal(b.score('a'),1920);
-  for(const r of products.filter(r=>r.adultOnly)){
+  const newRows=products.filter(r=>r.id.startsWith('m3126_'));
+  assert.equal(newRows.length,22);
+  assert.equal(new Set(newRows.map(r=>r.image)).size,newRows.length);
+  for(const row of newRows){
+    assert.equal(row.image,'assets/m3-catalog/studio126/'+row.id.slice(6)+'.webp');
+    assert(existsSync(resolve(base,row.image)),row.id);
+  }
+  for(const r of products.filter(r=>r.adultOnly&&!r.id.startsWith('m3126_'))){
     assert.ok(r.artKey,r.id);assert.ok(r.image.startsWith('data:image/svg+xml'),r.id);
     assert.match(decodeURIComponent(r.image),new RegExp('data-product="'+r.artKey+'"'));
     assert.doesNotMatch(decodeURIComponent(r.image),/<image|https?:\/\/(?!www\.w3\.org)/);
@@ -63,12 +70,14 @@ async function actualShop(){
       assert.equal(await card.count(),1);
       await card.scrollIntoViewIfNeeded();
       const thumb=card.locator('.m323-shop-thumb');
+      assert.match(await thumb.getAttribute('src'),/studio126\/atelier-shorts\.webp$/);
       await thumb.evaluate(async el=>{await el.decode();if(!el.naturalWidth||!el.naturalHeight)throw new Error('Missing product drawing')});
       if(process.env.QA_DIR&&width===320)await page.screenshot({path:process.env.QA_DIR+'/shop-320.png'});
       const preview=page.locator('[data-n2-street=preview-m3126_atelier-shorts]');await preview.click();
       const dialog=page.locator('dialog[open]');
       assert.match(await dialog.innerText(),/500 \/ 1000 → 595 \/ 1095/);
       assert.equal(await dialog.locator('[data-m314-wear=bottom]').count(),1);
+      assert.match(await dialog.locator('[data-m314-wear=bottom]').getAttribute('href'),/^data:image\/svg\+xml/);
       assert.ok(await dialog.locator('[data-m368-model-art=female]').isVisible());
       if(process.env.QA_DIR&&width===320)await page.screenshot({path:process.env.QA_DIR+'/preview-320.png'});
       await dialog.getByText('返回商品',{exact:true}).click();

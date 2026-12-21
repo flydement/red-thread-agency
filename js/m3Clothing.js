@@ -280,8 +280,12 @@
     'm330_pelvis_travel':'travel-pouch','m330_pelvis_pleasure':'purple-dropper'
   });
   const directArt=new Set(['m330-loop','m330-mini','m330-soft','travel-massager','quiet-massager','support-cushion']);
-  const studio=(id,artKey)=>id.startsWith('m3126_')||directArt.has(artKey)?'':photography[id]?'assets/m3-catalog/studio65/'+photography[id]+'.webp':
+  const studio=(id,artKey)=>directArt.has(artKey)?'':photography[id]?'assets/m3-catalog/studio65/'+photography[id]+'.webp':
     artKey?'assets/m3-catalog/'+artKey+'.webp':'';
+
+  // M3.126 garments use the same neutral studio treatment as the older catalogue.
+  // These WebP assets are garment-only; keep the fitted SVG layer for the mannequin.
+  const wardrobeStudio=id=>id.startsWith('m3126_')?'assets/m3-catalog/studio126/'+id.slice(6)+'.webp':'';
 
   // Work in the named body slots' original coordinates. Tinted gradient fills
   // give highlights and thickness to shaped seams without moving any SVG path.
@@ -311,7 +315,7 @@
   const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables,...hipItems,...privateGear,...privateCare,...newWardrobe].map((
     [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',artKey='']
   )=>Object.freeze({
-    id,name,part,price,points,desc,image:(kind!=='adult'&&studio(id,artKey))||(artKey?productIcon(artKey):svg(box,art)),artKey,
+    id,name,part,price,points,desc,image:wardrobeStudio(id)||(kind!=='adult'&&studio(id,artKey))||(artKey?productIcon(artKey):svg(box,art)),artKey,
     wearArt:type==='equipment'&&art?worn(art,part):'',type,kind,adultOnly:kind==='adult',
     bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze(statEffects),buyLocation:'服装店',targetLabel:'我的外观'
   })));
