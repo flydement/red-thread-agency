@@ -51,7 +51,7 @@
         '><span>'+html(shortCategoryLabel(range[k]))+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
     return '<details data-m398-activity class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
-      '<div class="m386-fold-content"><p class="m386-caption">长期范围只用于默认选项。本次勾选不改长期设置。每个实际选用的项目按该场景规则单独扣精力；不适用的项目不计。</p>'+
+      '<div class="m386-fold-content"><p class="m386-caption">不勾选时，符合双方接受范围的默认分类只记 1 次阴交。本次勾选不改长期设置；手选项目按本场景规则结算，不适用的不计。</p>'+
       '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
       '>全选可用项</button><button type="button" class="btn-subtle" data-m398-none '+(list.length?'':'disabled')+
       '>清空</button><span data-m3104-type-count role="status">已选 0 项</span></div>'+
@@ -173,26 +173,6 @@
       '<button class="btn-subtle" type="button" data-m3111-save>保存偏好</button>'+
       '<p class="m386-caption" data-m3111-status role="status"></p></fieldset></details>';
   }
-  const weights={hand:30,oral:34,chest:16,foot:6,anal:5,sm:1,exposure:1,vaginal:0,
-    fist:2,urine:2,swallow:4,scope:2,wax:4,props:5,servitude:2,dog:2,horse:2,intoxication:1};
-  function drawTypes(allowed,extraVariety,chestBoost,rng,preferred){
-    const main=allowed.includes('vaginal'),out=main?['vaginal']:[];
-    const common=['hand','oral'].filter(k=>allowed.includes(k));
-    out.push(...common);
-    const pool=allowed.filter(k=>!['vaginal','hand','oral','intoxication'].includes(k)&&
-      (k!=='sm'||rng()<.025)&&(k!=='exposure'||rng()<.015));
-    let slots=(extraVariety?4+(rng()<.35?1:0):3)-common.length;
-    const weight=k=>weights[k]*(k==='chest'&&chestBoost?3:1)*(preferred.has(k)?3:1);
-    for(let pick=0;pick<slots&&pool.length;pick++){
-      const sum=pool.reduce((size,k)=>size+weight(k),0);
-      // A narrower preference does not turn a rare choice into a guaranteed one.
-      const skip=pool.includes('chest')?(pick===0&&common.length===2?0:5):pick===0&&common.length===2?18:23;
-      let ticket=rng()*(sum+skip);
-      const i=pool.findIndex(k=>(ticket-=weight(k))<0);
-      if(i>=0)out.push(...pool.splice(i,1));
-    }
-    return out;
-  }
   function background(p){
     if(!p)return 'unknown';
     if(p.nationality==='日本')return 'japan';
@@ -241,7 +221,6 @@
     const d=new Map(),total=BigInt(occurrences),peerCount=BigInt(perPeer);
     const preset=Object.hasOwn(presets,activity)?activity:'';
     const group=people.length>1||Boolean(preset)||activity==='feast';
-    const extraVariety=people.length>2;
     for(const p of people){
       const old=row(e,p.id)?.details386||{},x={...old,acts:{...old.acts},dem:{...old.dem},shared:{...old.shared},sources:{...old.sources}};
       tally(x.sources,Object.hasOwn(sources,activity)&&activity!=='archived'?activity:'other',total);
@@ -292,16 +271,15 @@
       return d;
     }
     const plan=livePlans.get(e), chosen=plan?.key===identity(people)?plan.types:null;
-    const ranges=people.map(p=>new Set(selected(e,p.id))),boosted=people.map(p=>boost(e,p.id));
+    const ranges=people.map(p=>new Set(selected(e,p.id)));
     for(let i=0;i<people.length;i++){
       const a=people[i],x=d.get(a.id);
       for(let j=i+1;j<people.length;j++){
         const b=people[j],y=d.get(b.id);
-        const allowed=supportedKeys.filter(k=>(chosen?chosen.includes(k):ranges[i].has(k)&&ranges[j].has(k))&&canApply(a,b,k));
+        const completed=chosen!==null?chosen.filter(k=>canApply(a,b,k)):
+          ranges[i].has('vaginal')&&ranges[j].has('vaginal')&&canApply(a,b,'vaginal')?['vaginal']:[];
         addPeer(x,a,b,peerCount);addPeer(y,b,a,peerCount);
-        const preferred=favorites(e,a.id,b.id);
         for(let r=0;r<perPeer;r++){
-          const completed=chosen?allowed:drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng,preferred);
           for(const k of completed){tally(x.acts,k);tally(y.acts,k);}
           onPair?.(a,b,completed);
         }
@@ -310,9 +288,8 @@
       if(group)tally(x,'groupPeers',known+unknown);
       if(unknown){
         addPeer(x,a,null,unknown);
-        // No known counterpart: use only the default guest range, never guess their demographics.
-        const allowed=standard.filter(k=>ranges[i].has(k));
-        for(let r=0;r<Number(unknown);r++)for(const k of drawTypes(allowed,extraVariety,boosted[i],rng,favorites(e,a.id)))tally(x.acts,k);
+        // Unknown counterpart: don't guess their gender or add anything for an explicit selection.
+        if(chosen===null&&ranges[i].has('vaginal')&&canApply(a,null,'vaginal'))tally(x.acts,'vaginal',unknown);
       }
     }
     return d;
@@ -399,7 +376,7 @@
       '<input type="checkbox" data-m386-accept="'+k+'" '+(current.includes(k)?'checked':'')+'> '+html(shortCategoryLabel(range[k]))+'</label>').join('')+'</div>';
     return '<details class="m386-subfold m386-settings"><summary>性交接受范围 <span>可多选</span></summary>'+
       '<fieldset class="m386-fold-content" id="m386ExperienceOptions" aria-label="性交接受范围">'+
-      '<p class="m386-caption">这里设置长期默认范围。本次未单独勾选时，按共同默认项记录；本次另选须重新确认，不会改这里。</p>'+
+      '<p class="m386-caption">这里设置长期接受范围。普通互动没有单独勾选类型时，只在双方均接受且适用时默认记 1 次阴交；另选类型不会改这里。</p>'+
       opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>特殊分类 <span>全局设置</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。已支持的分类不限地点，只在双方共同接受且确认完成后参与统计；未接入结算的分类不会自动计次。</p>'+
       opts(Object.keys(future))+'</div></details><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+

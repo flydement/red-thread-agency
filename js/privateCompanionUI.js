@@ -109,13 +109,14 @@
     const interaction=active?`<details class="county-card pc-active" id="pcActive" aria-label="当前互动" data-pc-fold="current" ${draft.folds.current!==false?'open':''}>
       <summary class="pc-disclosure-head"><strong>与 ${esc(peer?.name||'当事人')} 沟通</strong><small>${esc(threadLabel(active))}</small></summary>
       <div class="pc-disclosure-body">
-      <p class="item-desc">${active.incumbentRisk?'与现任之外的人私聊有被发现的可能；被发现时可能影响原有交往或婚姻。':'聊天与礼物只作用于这段沟通，不改变匿名或第三方记录。'}</p>
-      ${currentCheck&&!currentCheck.ok?`<p class="item-desc">${esc(currentCheck.reason||currentCheck.msg)}</p>`:''}
+      ${!currentPartner?`<p class="item-desc">${active.incumbentRisk?'与现任之外的人私聊有被发现的可能；被发现时可能影响原有交往或婚姻。':'聊天与礼物只作用于这段沟通，不改变匿名或第三方记录。'}</p>
+      ${currentCheck&&!currentCheck.ok?`<p class="item-desc">${esc(currentCheck.reason||currentCheck.msg)}</p>`:''}`:''}
       ${currentPartner?`<div class="county-plan">
-        <p class="item-desc">这位人物是现任伴侣。两人共同参与的记录不算隐瞒，也不会扣减感情度或满意度。</p>
-        ${lockedActor?`<button type="button" class="btn-subtle" id="pcOpenCurrentPartner">打开伴侣私密邀约</button>`:''}
+        <p class="item-desc">这位人物是现任伴侣。两人共同参与不算隐瞒；新的互动计入两人的现任伴侣档案，旧台账次数保留。</p>
+        ${lockedActor?`<div class="county-choices"><button type="button" class="btn-primary" id="m3147CurrentCompanionTalk">私密沟通 · 两人确认</button>
+          <button type="button" class="btn-subtle" id="pcOpenCurrentPartner">打开伴侣私密邀约</button></div>`:''}
       </div>`:''}
-      <div class="pc-disclosure-stack">
+      ${!currentPartner?`<div class="pc-disclosure-stack">
         ${socialFolds('action',currentCheck&&!currentCheck.ok)}
       <details class="pc-section-fold pc-intimate-box" aria-label="私密沟通" data-pc-fold="intimate" ${draft.folds.intimate?'open':''}>
         <summary class="pc-disclosure-head"><strong>私密沟通</strong><small id="pcHistory">累计 <b>${active.intimateCount||0}</b> 次</small></summary>
@@ -132,7 +133,7 @@
         ${draft.noticeArea==='intimate'?`<p class="pc-fold-feedback" role="status">${esc(draft.notice)}</p>`:''}
         </div>
       </details>
-      </div>
+      </div>`:''}
       ${canEnd?`<div class="pc-active-end"><button type="button" class="btn-danger-subtle" id="pcEndRelationship">结束关系</button></div>`:''}
       </div>
     </details>`:'';
@@ -381,9 +382,17 @@
         else panel.querySelectorAll('[data-pc-intimate-person]').forEach(el=>{el.disabled=true;});
       }));
     }));
+    const returnToLedger=()=>{
+      ui.closeModal();
+      host.querySelector('#m3147CurrentCompanionTalk')?.focus({preventScroll:true});
+    };
+    host.querySelector('#m3147CurrentCompanionTalk')?.addEventListener('click',()=>{
+      if(window.N2?.actor()?.id===actor?.id&&peer&&currentPartner)
+        window.M3PartnerInvites?.openCompanionConfirmation(ui,peer.id,returnToLedger);
+    });
     host.querySelector('#pcOpenCurrentPartner')?.addEventListener('click',()=>{
       if(window.N2?.actor()?.id===actor?.id&&window.M3PartnerInvites?.view()?.other.id===peer?.id)
-        window.M3PartnerInvites.open(ui);
+        window.M3PartnerInvites.open(ui,'',returnToLedger,{backLabel:'返回私密伴侣台账'});
     });
     host.querySelectorAll('[data-pc-social]').forEach(btn=>btn.addEventListener('click',()=>{
       if(!target||!actor)return;
