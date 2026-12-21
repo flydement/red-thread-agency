@@ -16,10 +16,14 @@
     water_show:'水景效果主题。',chest_show:'以身体表达为题的舞台节目。',viewing_show:'展示主题，仅在已确认的夜场内登记。',whip:'舞台角色扮演主题，不模拟伤害。',
     strip_dance:'成人夜场舞蹈主题。',hidden_egg:'仿蛋道具主题。',egg_show:'仿蛋道具与戏剧桥段。',smoke_show:'舞台烟雾效果主题，不模拟吸入或接触烟雾。'
   });
-  const atVenue=(key,venue)=>Object.hasOwn(types,key)&&(venue!=='backroom'||Object.hasOwn(catalogue.stageDetails,key));
+  const atVenue=(key,venue)=>{
+    if(!Object.hasOwn(types,key))return false;
+    const backroom=Object.hasOwn(catalogue.stageDetails,key);
+    return venue==='backroom'?backroom:venue==='nightclub'?!backroom:true;
+  };
   function rulesMarkup(venue=''){
     return '<details class="m386-subfold" data-m398-show-rules><summary>节目规则说明</summary><div class="m386-fold-content">'+
-      '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
+      '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段，三项后门节目不在夜店剧场演出。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
       '<dl class="m3119-rule-list">'+typeEntries.filter(([key])=>atVenue(key,venue)).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
   }
   const typeEntries=Object.entries(types), prefKey='theatrePrograms395';

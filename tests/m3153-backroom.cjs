@@ -66,7 +66,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.deepEqual(await page.evaluate(()=>GameEngine.state.m36Experience['p:guest'].details386.acts),{anal_dog_prop:'1'});
   await page.locator('#m394TheatreOpen').click();
   assert.match(await page.locator('[data-m398-show-rules]').textContent(),/夜店剧场限晚上开放/);
-  assert.equal(await page.locator('[data-m398-show-rules] dt').count(),15);
+  assert.equal(await page.locator('[data-m398-show-rules] dt').count(),12);
+  await page.locator('#m394Watch').click();await page.locator('#m394Lead').selectOption('performer');
+  assert.equal(await page.locator('#m394WatchPrograms input').count(),12);
+  for(const key of programs)assert.equal(await page.locator('#m394WatchPrograms [value="'+key+'"]').count(),0);
+  assert.equal(await page.evaluate(()=>M394Theatre.finish({stamp:{id:'guest',day:GameEngine.state.day,serial:GameEngine.state.m394Theatre.serial,venue:'nightclub'},
+    mode:'watch',programs:['anal_milk'],confirmed:['guest','performer'],lead:'performer'}).ok),false);
   assert.deepEqual(errors,[]);await page.close();console.log('PASS',width,height);
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
