@@ -98,3 +98,21 @@
 .m3114-school-fold[open]>summary::after{transform:rotate(90deg)}
 .m3114-school-fold>summary small{margin-inline-start:auto;color:#625146}
 .m3114-school-fold[open]>:not(summary){margin-block:.32rem}
+
+.m3125-category-school .m3125-course-choice {display:grid;grid-template-columns:1fr 1.2fr;gap:.35rem .55rem;min-width:0;margin:0;padding:.38rem .45rem .45rem;border:1px solid #e1d3bf;border-radius:.48rem}
+.m3125-course-choice legend {padding:0 .15rem;font-size:.79rem;color:#654c3d}
+.m3125-course-choice label {min-width:0;font-size:.84rem}
+.m3125-course-choice select {min-width:0;text-overflow:ellipsis}
+.m3125-active-course {display:grid;gap:.32rem;padding:.42rem 0;border-bottom:1px solid #e4d7c5}
+.m3125-active-course:last-child {border:0}
+.m3125-active-course header {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 .45rem}
+.m3125-active-course header small {color:#685849}
+.m3125-active-course button {justify-self:start;min-height:44px}
+.m3125-training-total {margin:.2rem 0 0}
+.m3125-training-total > div {display:flex;justify-content:space-between;align-items:center;gap:.3rem;padding:.35rem .45rem;border-radius:.4rem;background:#eee8db}
+.m3125-training-total dd {margin:0;color:#2a6653;font-weight:800}
+.m3125-category-school [role=status]:empty {display:none}
+.m3125-category-school button[type=submit] {min-height:44px}
+@media (max-width:420px) {
+ .m3125-category-school .m3125-course-choice {grid-template-columns:minmax(0,1fr)}
+}

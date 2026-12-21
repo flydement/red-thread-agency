@@ -187,12 +187,13 @@
       ['beauty','美容医院','外观护理 · 成年限定','外观护理 · 可预览实际效果'],
       ['clothing','服装店','服装 · 配饰 · 身体护理','可试穿并比较装备加成'],
       ['gallery','艺术馆','展览与模特兼职','馆藏展览 · 时装走台 · 人体写生'],
-      ['archive','档案管理局','改名 · 更改登记街区',cash(renameFee)+' 改名 · '+cash(districtFee)+' 改街区']
+      ['archive','档案管理局','改名 · 更改登记街区',cash(renameFee)+' 改名 · '+cash(districtFee)+' 改街区'],
+      ['category-school','怡红院','分类经验培训','每项独立计费 · '+(window.M3125CategorySchool?.courses(window.GameEngine,actor.id).length||0)+'/3 项']
     ];
     const directory=[
       ['look','穿搭与形象',['shop','clothing','beauty','salon']],
       ['care','医疗与休息',['clinic','hongxing','hotel']],
-      ['career','工作、进修与办事',['careers','school','pawn','gallery','archive']]
+      ['career','工作、进修与办事',['careers','school','pawn','gallery','archive','category-school']]
     ];
     const storefronts=Object.fromEntries(stores.map(([id,name,category,info],index)=>[id,
       '<button type="button" class="n2-storefront" data-n2-street="'+id+'"><canvas aria-hidden="true" data-store-art="'+index+'" width="128" height="182"></canvas>'+
@@ -232,6 +233,7 @@
         listen(root,'clothing',guardShop(()=>clothing(ui)));
         listen(root,'gallery',guardShop(()=>gallery(ui)));
         listen(root,'archive',guardShop(()=>archive(ui)));
+        listen(root,'category-school',guardShop(()=>categorySchool(ui)));
         listen(root,'close',()=>ui.closeModal());
       },{focus:focus?btnSelector(focus):''});
   }
@@ -1695,6 +1697,15 @@
     dialog.showModal();
     dialog.querySelector(btnSelector('archive-reset-cancel')).focus({preventScroll:true});
   }
-  function openShop(ui,shopId,options){if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
+  function categorySchool(ui,notice){
+    const actor=api()?.actor(),e=window.GameEngine,school=window.M3125CategorySchool;
+    if(!actor||!school)return ui.toast?.('请先进入个人模式。','warn');
+    const why=nearDeathReason(actor);
+    if(why){ui.toast?.(why,'warn');open(ui,'clinic');return;}
+    openPanel(ui,'怡红院',actor,school.markup(ui,e,actor.id),root=>
+      school.bind(ui,e,actor.id,root,result=>categorySchool(ui,{...result,inlineReceipt:true})),
+      {notice,walletSource:'personal',backTo:()=>open(ui,'category-school')});
+  }
+  function openShop(ui,shopId,options){if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();

@@ -23,7 +23,7 @@
     const estimated=(regular.includes(k)?50n*n(details?.fifties):0n)+(k==='vaginal'?n(details?.sources?.contest):0n);
     return max(0n,n(details?.acts?.[k])-estimated);
   }
-  const skill=(details,k)=>Number(min(100n,counts(details,k)/10n));
+  const skill=(details,k,training=0)=>Number(min(100n,counts(details,k)/10n+n(training)));
   function totals(e,id){
     const saved=row(e,id)?.quality115;
     const bins=labels.map((_,i)=>n(saved?.bins?.[i]));
@@ -40,6 +40,7 @@
           12*portion(window.M3Body?.score?.(p.id,e)??500,1000)+
           12*portion((window.M3Experience?.forPerson(e,p).level??1)-1,23)+breadthBonus(e,p.id),
         details:row(e,p.id)?.details386,
+        training:row(e,p.id)?.classTraining125,
         likes:new Set(window.M386ExperienceDetails?.preference(e,p.id)||[])
       };
       cache.set(p.id,value);
@@ -48,7 +49,7 @@
     function rate(p,peer,types,qty){
       const self=facts(p), other=facts(peer);
       const extra=types.length?types.reduce((sum,k)=>{
-        const mastery=skill(self.details,k)/100;
+        const mastery=skill(self.details,k,self.training?.[k])/100;
         return sum+13*mastery+(other.likes.has(k)?6+6*mastery:0);
       },0)/types.length:0;
       const value=Math.max(0,Math.min(100,Math.round(self.base+extra))),bin=bracket(value);
@@ -116,9 +117,9 @@
     const q=totals(e,id), d=row(e,id)?.details386, cats=Object.entries(window.M386ExperienceDetails?.actLabels||{});
     const metric=(name,value)=>'<div class="m386-metric"><dt>'+name+'</dt><dd>'+value+'</dd></div>';
     const prog=cats.map(([k,label])=>{
-      const level=skill(d,k),completed=counts(d,k);
+      const learned=window.M3125CategorySchool?.learned(e,id,k)||0, level=skill(d,k,learned),completed=counts(d,k);
       return '<div class="m386-metric"><dt>'+html(label.replace(/（[^（）]*）$/,''))+'</dt>'+
-        '<dd>'+level+' <small>/ 100</small></dd><dd class="m3120-skill-progress">'+ (level===100?'已满级':'距下一级 '+(10n-completed%10n)+' 次')+'</dd></div>';
+        '<dd>'+level+' <small>/ 100</small></dd><dd class="m3120-skill-progress">'+ (learned?'培训 +'+learned+' · ':'')+(level===100?'已满级':'距下一级 '+(10n-completed%10n)+' 次')+'</dd></div>';
     }).join('');
     return '<section class="m386-stat-sheet m3115-quality" aria-label="亲密活动成长">'+
       '<details class="m386-subfold" id="m3115Satisfaction"><summary>性交满意度 <span>'+
@@ -128,7 +129,7 @@
       '<p class="m386-caption">显示对方给你的平均分。同一场有多位对象时分别评分；累计对象人数越多，评分加成越高（加成递减，上限 7 分）。旧评分不重算。档位分界：40 / 60 / 80。</p>'+
       '</div></details>'+
       '<details class="m386-subfold"><summary>分类经验 <span>'+cats.length+' 项</span></summary><div class="m386-fold-content">'+
-      '<dl class="m386-metrics">'+prog+'</dl><p class="m386-caption">每实际完成同一分类 10 次升 1 点，上限 100。经验越高，满意度加成越多；符合对方偏好的分类有额外加成。</p></div></details></section>';
+      '<dl class="m386-metrics">'+prog+'</dl><p class="m386-caption">每实际完成同一分类 10 次升 1 点；也可到怡红院培训，两者合计上限 100。培训不计实际次数或性能力指数。经验越高，满意度加成越多；符合对方偏好的分类有额外加成。</p></div></details></section>';
   }
   window.M3115IntimacyQuality=Object.freeze({makeSession,skill,totals,markup});
 })();

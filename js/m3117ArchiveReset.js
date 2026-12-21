@@ -3,7 +3,7 @@
   const price=100_000_000;
   const scalar=['hotelCount','sellBodyCount','prostitutionCount','bodyFeastCount','fiftyShadesCount'];
   const eventFields=['count','actual335','shared335','rankEvents335','details386','unprotected343','sharedUnprotected343',
-    'disclosed335','disclosedUnprotected343','contestCount','playCount','countedContest346','quality115'];
+    'disclosed335','disclosedUnprotected343','contestCount','playCount','countedContest346','quality115','classTraining125'];
   const key=id=>'p:'+id;
   const mark=(e,id)=>e?.state?.n2?.profiles?.[key(id)]?.historyReset117;
   const revision=(e,id)=>Number.isSafeInteger(mark(e,id)?.revision)&&mark(e,id).revision>0?mark(e,id).revision:0;
