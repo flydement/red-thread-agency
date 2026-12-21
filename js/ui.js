@@ -4190,6 +4190,18 @@
       const overlay = document.getElementById('modalOverlay');
       const sheet = document.getElementById('modalSheet');
       const wasHidden = overlay.classList.contains('is-hidden');
+      const priorKey = wasHidden ? '' : this._modalViewKey;
+      const priorTop = sheet.scrollTop;
+      const foldKeys = () => {
+        const entries = new Map();
+        for (const details of sheet.querySelectorAll('details[id]')) {
+          if (entries.has(details.id)) entries.set(details.id, null);
+          else entries.set(details.id, details);
+        }
+        return entries;
+      };
+      const openFolds = priorKey && priorTop > 0
+        ? [...foldKeys()].filter(([,details])=>details?.open).map(([id])=>id) : [];
       this.setPrivateDailyModalScope(opts.privateDailyScope);
       if (wasHidden) {
         this._modalScrollSnap = this.captureScrollState();
@@ -4198,6 +4210,32 @@
       sheet.className = 'modal-sheet ' + themeCls;
       sheet.innerHTML = html;
       overlay.classList.remove('is-hidden');
+      const root = sheet.firstElementChild;
+      const heading = sheet.querySelector('h1,h2')?.textContent.trim();
+      const identity = opts.viewKey || [root?.id,heading].filter(Boolean).join('|');
+      const actorId = window.GameEngine?.state?.n2?.actorId || '';
+      const viewKey = identity ? JSON.stringify([actorId,themeCls,identity]) : '';
+      const generation = this._modalViewGeneration = (this._modalViewGeneration || 0) + 1;
+      this._modalViewKey = viewKey;
+      if (viewKey && priorKey === viewKey && !opts.resetScroll) {
+        if (openFolds.length) {
+          const nextFolds = foldKeys();
+          for (const id of openFolds) {
+            const details = nextFolds.get(id);
+            if (details) details.open = true;
+          }
+        }
+        sheet.scrollTop = priorTop;
+        // A few legacy same-view renderers set scrollTop to zero after binding.
+        // Preserve explicit positive anchors and never restore over a different view.
+        if (priorTop > 0) queueMicrotask(() => {
+          if (this._modalViewGeneration === generation && !overlay.classList.contains('is-hidden') && sheet.scrollTop === 0) {
+            sheet.scrollTop = priorTop;
+          }
+        });
+      } else {
+        sheet.scrollTop = 0;
+      }
       if (!wasHidden && this._modalScrollSnap) {
         this.restoreScrollState(this._modalScrollSnap);
       }
@@ -4209,6 +4247,7 @@
       this.modalLocked = false;
       document.getElementById('modalOverlay').classList.add('is-hidden');
       this._modalScrollSnap = null;
+      this._modalViewKey = '';
       if (snap) this.restoreScrollState(snap);
       if(this.pendingDateReport) requestAnimationFrame(()=>{
         const overlay=document.getElementById('modalOverlay');

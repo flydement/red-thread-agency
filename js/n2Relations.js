@@ -1084,34 +1084,34 @@
         <label><input type="checkbox" id="n2RelativeTarget"> ${esc(p.name)} 本人同意本次邀请</label>
         <div class="county-choices">${actions.map(([key,label])=>`<button type="button" class="btn-subtle" data-n2-relative="${key}" ${(['dating','friend_wedding'].includes(key)&&(progressionBlock||(friend?.familiarity||0)<(key==='dating'?50:72)))?'disabled':''}>${label}</button>`).join('')}</div>
       </details>`:''}
-      ${!own?`<details class="n2-words" id="n2AdultRequests" ${canNeighbor?'open':''}><summary>${ownMarriage?'主动邀约：加入友邻 / 私密伴侣 / 第三者':'主动邀约：私密伴侣 / 加入第三者'}</summary>
+      ${!own?`<details class="n2-words" id="n2AdultRequests" ${canNeighbor?'open':''}><summary>${ownMarriage?'关系邀约 · 友邻、私密伴侣、第三者':'关系邀约 · 私密伴侣、第三者'}</summary>
         ${!adultOn?'<p class="item-desc">尚未开启成人关系与家庭剧情。</p><button type="button" class="btn-primary" id="n2EnableAdultInline">一键开启成人关系与家庭剧情</button>':`
-        <p class="item-desc">${canNeighbor?'双方均已结婚且分属不同家庭，可优先要求加入友邻往来。':'可在聊天深入后主动要求添加私密伴侣或加入第三者关系。'}</p>
+        <p class="item-desc">${canNeighbor?'双方均已结婚且分属不同家庭，可优先加入友邻往来。':'可在聊天深入后主动添加私密伴侣或加入第三者关系。'}</p>
         <label><input type="checkbox" id="n2AdultConsent"> 确认双方自愿发起本次关系邀约</label>
         ${canNeighbor?`<div class="county-plan"><strong>婚后友邻往来${neighborEntry?' · 当前好感 '+neighborEntry.affection+'/100（'+({neighbor:'友邻阶段',secret:'秘密友邻',exposed:'已公开'}[neighborEntry.status]||'已建立')+'）':''}</strong>
           <div class="county-choices">
-            ${!neighborEntry||neighborEntry.status==='neighbor'?`<button type="button" class="btn-primary" data-n2-adult-act="neighbor_chat">${neighborEntry?'继续友邻聊天 (+好感)':'要求加入友邻'}</button>`:''}
-            ${neighborEntry?.status==='neighbor'?`<button type="button" class="btn-jade" data-n2-adult-act="neighbor_start">要求发展秘密友邻${neighborEntry.affection<70?'（需好感70）':''}</button>`:''}
-            <button type="button" class="btn-subtle" data-n2-adult-jump="neighbors">打开友邻台账</button>
+            ${!neighborEntry||neighborEntry.status==='neighbor'?`<button type="button" class="btn-primary" data-n2-adult-act="neighbor_chat">${neighborEntry?'友邻聊天 · 加好感':'加入友邻'}</button>`:''}
+            ${neighborEntry?.status==='neighbor'?`<button type="button" class="btn-jade" data-n2-adult-act="neighbor_start">发展秘密友邻${neighborEntry.affection<70?'（需好感70）':''}</button>`:''}
+            <button type="button" class="btn-subtle" data-n2-adult-jump="neighbors">友邻台账</button>
           </div></div>`:''}
         ${!dating?`<div class="county-plan"><strong>私密伴侣${pcThread?' · 已建立':' · 好感 '+pcDisplayAffinity+'/60'}</strong>
           <div class="county-choices">
-            ${pcThread?'<button type="button" class="btn-primary" data-n2-adult-jump="private-companion">打开私密伴侣台账</button>':`
-              <button type="button" class="btn-subtle" data-n2-adult-act="pc_social">普通聊天提升好感</button>
-              <button type="button" class="btn-primary" data-n2-adult-act="pc_start">要求添加私密伴侣</button>
-              <button type="button" class="btn-subtle" data-n2-adult-act="pc_letter">寄送私密伴侣邀请</button>`}
+            ${pcThread?'<button type="button" class="btn-primary" data-n2-adult-jump="private-companion">私密伴侣台账</button>':`
+              <button type="button" class="btn-subtle" data-n2-adult-act="pc_social">聊天加好感</button>
+              <button type="button" class="btn-primary" data-n2-adult-act="pc_start">添加私密伴侣</button>
+              <button type="button" class="btn-subtle" data-n2-adult-act="pc_letter">寄出邀请</button>`}
           </div></div>`:''}
         ${canJoinThemThird||canInviteMyThird?`<div class="county-plan"><strong>第三者关系邀约</strong>
           <div class="county-choices">
-            ${canJoinThemThird&&!(activeThird?.role==='third'&&activeThird.row.state==='open')?`<button type="button" class="btn-subtle" data-n2-adult-act="third_public_apply">要求成为公开第三者</button>
-              <button type="button" class="btn-primary" data-n2-adult-act="third_public_force">付费强行成为公开第三者（¥${FORCE_PUBLIC_THIRD_FEE}）</button>`:''}
+            ${canJoinThemThird&&!(activeThird?.role==='third'&&activeThird.row.state==='open')?`<button type="button" class="btn-subtle" data-n2-adult-act="third_public_apply">申请公开关系</button>
+              <button type="button" class="btn-primary" data-n2-adult-act="third_public_force">付费强制公开关系<span class="n2-relation-price">¥${FORCE_PUBLIC_THIRD_FEE.toLocaleString()}</span></button>`:''}
             ${canJoinThemThird&&activeThird?.role==='third'&&activeThird.row.state==='open'?'<span class="county-tag">✓ 已是公开第三者</span>':''}
-            ${canJoinThemThird&&!(activeThird?.role==='third'&&activeThird.row.state==='hidden')?`<button type="button" class="btn-subtle" data-n2-adult-act="third_secret_apply">要求成为秘密第三者</button>
-              <button type="button" class="btn-primary" data-n2-adult-act="third_secret_force">付费强制成为秘密第三者（¥${FORCE_SECRET_THIRD_FEE}）</button>`:''}
+            ${canJoinThemThird&&!(activeThird?.role==='third'&&activeThird.row.state==='hidden')?`<button type="button" class="btn-subtle" data-n2-adult-act="third_secret_apply">申请秘密关系</button>
+              <button type="button" class="btn-primary" data-n2-adult-act="third_secret_force">付费强制秘密关系<span class="n2-relation-price">¥${FORCE_SECRET_THIRD_FEE.toLocaleString()}</span></button>`:''}
             ${canJoinThemThird&&activeThird?.role==='third'&&activeThird.row.state==='hidden'?'<span class="county-tag">✓ 已是秘密第三者</span>':''}
-            ${canInviteMyThird&&activeThird?.role!=='lead'?'<button type="button" class="btn-subtle" data-n2-adult-act="third_invite_mine">要求对方加入我家（第三者）</button>':''}
+            ${canInviteMyThird&&activeThird?.role!=='lead'?'<button type="button" class="btn-subtle" data-n2-adult-act="third_invite_mine">邀对方加入我家</button>':''}
             ${canInviteMyThird&&activeThird?.role==='lead'?'<span class="county-tag">✓ 对方已是你家第三者</span>':''}
-            <button type="button" class="btn-subtle" data-n2-adult-jump="outside">打开第三者台账</button>
+            <button type="button" class="btn-subtle" data-n2-adult-jump="outside">第三者台账</button>
           </div></div>`:''}`}
       </details>`:''}
       ${known&&(shared||privateRecord.history?.length)?`<details class="county-plan" id="n2PersonalRelationTools"><summary>本人的礼物与谈心</summary>
@@ -1258,7 +1258,7 @@
       <p class="n2-speech">${esc(say)}</p>
       <p class="n2-feedback" id="n2FamilyFeedback" role="status">${esc(feedback)}</p>
       ${openThirdPeople.length?`<p class="item-desc">家庭公开成员：${esc(m.male.name)}、${esc(m.female.name)}、${openThirdPeople.map(p=>esc(p.name)+'（公开第三者）').join('、')}</p>`:''}
-      <div class="county-choices">
+      <div class="n2-family-actions">
         ${own?'<button type="button" id="m3FamilyMarriage" class="btn-subtle">婚姻与隐情</button><button type="button" id="m34FamilyInvite" class="btn-subtle">伴侣私密邀约</button>':''}
         ${!homeLike&&familiar&&!visited?'<button type="button" id="n2FamilyVisit" class="btn-primary">进门拜访</button>':''}
         ${couple.filter(p=>p.id!==actor.id).map(p=>`<button type="button" class="btn-jade" data-n2-family-talk="${esc(p.id)}">和${esc(p.name)}聊聊</button>`).join('')}
@@ -1281,7 +1281,7 @@
           <button type="button" id="n2FamilyPublicForce" class="btn-primary">付费强行公开第三者（¥${FORCE_PUBLIC_THIRD_FEE}）</button>
         </div>`}
       </details>`:''}
-      <button id="n2FamilyClose" type="button" class="btn-subtle">离开</button></div></section>`,'n2-dialogue-sheet');
+      <button id="n2FamilyClose" type="button" class="btn-subtle">离开</button></div></section>`,'n2-dialogue-sheet',{viewKey:'family:'+m.id});
     const pane=document.getElementById('n2FamilyPanel');
     const active=()=>pane.isConnected&&actor.id===n2().actor()?.id;
     pane.querySelector('#m3FamilyMarriage')?.addEventListener('click',()=>{if(active())window.M3Marriage.open(ui);});

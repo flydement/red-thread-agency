@@ -614,3 +614,24 @@ html, body { overflow-x:clip; -webkit-tap-highlight-color:rgba(184,37,42,.12); }
 .m381-art-preview img{display:block;width:auto;height:auto;max-width:100%;max-height:min(54dvh,520px);margin:.4rem auto;border:1px solid #b59a7b;border-radius:.3rem}
 #m381Commission [hidden]{display:none!important}
 section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;justify-content:end}
+
+/* Prioritize the visit, and keep equally important conversations aligned. */
+#n2FamilyPanel .n2-family-actions,
+#n2AdultRequests .county-choices {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;
+  gap:8px;
+}
+#n2FamilyPanel .n2-family-actions > button,
+#n2AdultRequests .county-choices > button {
+  width:100%;min-width:0;min-height:44px;white-space:normal;
+  overflow-wrap:anywhere;padding:8px;line-height:1.25;
+}
+#n2FamilyPanel .n2-family-actions > #n2FamilyVisit,
+#n2FamilyPanel .n2-family-actions > .btn-subtle[data-n2-family-talk],
+#n2FamilyPanel .n2-family-actions > button:last-child:nth-child(odd):not([data-n2-family-talk]),
+#n2AdultRequests .county-choices > :last-child:nth-child(odd) {grid-column:1/-1}
+#n2AdultRequests .county-plan {display:grid;gap:6px;margin-block:8px}
+#n2AdultRequests .county-choices > .county-tag {grid-column:1/-1;justify-self:start}
+#n2AdultRequests .n2-relation-price {display:block;font-size:.86em;margin-top:3px}
