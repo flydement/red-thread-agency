@@ -5679,7 +5679,7 @@
         '天选小姐之人',
         '超强精力者',
         '交流王者',
-        ...(person?.age>=18?['嘴强王者']:[]),
+        ...(person?.age>=18?['嘴强王者','极限魅魔']:[]),
         '精打细算',
         '街坊能手',
         '偏爱现任伴侣的私密时光',
@@ -5715,6 +5715,8 @@
         { id: 'conversation_king', label: '话题熟悉度 · 快速接约', desc: '普通对话不限次数，重复话题也能继续增加熟悉度，最高 100。仅主动开启快捷接约的熟人会即时接受普通活动；酒店、亲密与私密预约仍须各自确认。', re: /^交流王者$/ },
         { id: 'oral_master', label: '口交经验 ×2 · 满意度加成', adultOnly: true, presetOnly: true, re: /^嘴强王者$/,
           desc: '启用后，实际完成该分类获得双倍经验；对方满意度额外 +8 分，混合分类按占比计算。旧记录不补算，不改变实际次数或同意规则。' },
+        { id: 'extreme_charm', label: '主动坦白 · 原谅概率 95%', adultOnly: true, presetOnly: true, re: /^极限魅魔$/,
+          desc: '亲自向当前伴侣主动坦白时，原谅概率提高到 95%；本来就不介意的伴侣仍会原谅。只影响本次坦白，不适用于被动曝光。' },
         { id: 'stamina_reserve', label: '额外精力 +500', desc: '额外精力上限 +500，优先消耗，不叠加。休息、用餐与诊所可恢复；不会解除精力耗尽或濒死。', re: /^超强精力者$/ },
         { id: 'chosen_worker', label: '成人职业专长', desc: '现职为失足妇女时，成人活动费用与精力减半、专属收入翻倍、风骚额外 +100；自然风险降至 1%，不改特殊剧情。', re: /^天选小姐之人$/ },
         { id: 'black_intimacy', label: '私密亲密偏好', desc: '与符合偏好的黑人成年角色自愿亲密，精力消耗减半；作为其有效第三者期间，额外风骚 +5，不叠加。不会改变同意或交流概率。', re: /^偏爱大黑屌$/ },
@@ -5818,6 +5820,7 @@
           case 'neighborhood_pro':
           case 'conversation_king': // Not a general acceptance modifier.
           case 'oral_master':
+          case 'extreme_charm':
           case 'stamina_reserve':
           case 'chosen_worker':
           case 'partner_intimacy':
@@ -5912,7 +5915,7 @@
       if (this.getUnspokenSecretEffectCatalog().some(e => (e.gender||e.presetOnly) && e.id===explicitEffect && !e.re.test(text)))
         return { ok: false, msg: '这项私有属性须使用对应的预设文字。' };
       const norm = this.normalizeUnspokenSecretEntry({ text, effect: explicitEffect }, target);
-      if (!norm) return { ok: false, msg: text==='嘴强王者'?'这项私有属性仅适用于成年角色。':'这项私有属性仅适用于对应性别的成年角色。' };
+      if (!norm) return { ok: false, msg: ['嘴强王者','极限魅魔'].includes(text)?'这项私有属性仅适用于成年角色。':'这项私有属性仅适用于对应性别的成年角色。' };
       this.syncUnspokenSecrets(charId, [...cur, norm]);
       return { ok: true, msg: `已记下「${text}」· 生效效果：${norm.label}（${norm.desc}）` };
     }

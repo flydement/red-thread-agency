@@ -31,6 +31,8 @@
     eng.saveGame();
     return {ok:true,msg:'已保存本人介意程度：'+levels[value]+'。'};
   }
+  const extremeCharm=(eng,actor)=>adult(actor)&&eng.getUnspokenSecretEntries?.(actor)?.some(x=>x.effect==='extreme_charm')===true;
+  const highForgiveness=.95;
   const top=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
   const down=(x,delta)=>top((Number.isFinite(x)?x:60)-delta,0,100);
   function react(eng,pair,married,partner,{kind,impact=12,method=null,rng=Math.random,exposedRowId}={}){
@@ -40,12 +42,14 @@
     if(!method&&preference==='auto')return null;
     if(preference==='easy')return {separated:false,forgiven:true,noImpact:true};
     const [scale,odds]=profiles[preference];
+    const boosted=Boolean(method&&extremeCharm(eng,people(pair).find(p=>p?.id!==partner.id)));
     const stat=married?'satisfaction':'affection';
     const before=Number.isFinite(pair[stat])?pair[stat]:60;
     const fsPenalty=kind==='fifty_shades'?0.35:0;
-    const forgiven=Boolean(method&&rng()<top(.19+before*.004+method.bonus-(preference==='strict'?.37:preference==='very'?.17:0)-fsPenalty,.02,.93));
+    const ordinary=top(.19+before*.004+(method?.bonus||0)-(preference==='strict'?.37:preference==='very'?.17:0)-fsPenalty,.02,.93);
+    const forgiven=Boolean(method&&rng()<(boosted?highForgiveness:ordinary));
     const change=Math.max(1,Math.round(impact*scale*(method?(forgiven?.22:.72):1)));
-    pair[stat]=down(pair[stat],change);
+    pair[stat]=boosted&&forgiven&&before>0?Math.max(1,down(pair[stat],change)):down(pair[stat],change);
     pair.compatibility=down(pair.compatibility,Math.ceil(change*.55));
     for(const p of people(pair))p.trust=down(p.trust,Math.ceil(change*.5));
     if(married){
@@ -54,7 +58,7 @@
     }
     const risk=method?top(odds*(forgiven?.12:.68)-method.bonus*.32+(kind==='fifty_shades'?.35:0),0,1):top(odds+(kind==='fifty_shades'?.35:0),0,1);
     let separated=false,pending=false;
-    if((!method&&preference==='strict')||pair[stat]===0||risk>0&&rng()<risk){
+    if(!(boosted&&forgiven)&&((!method&&preference==='strict')||pair[stat]===0||risk>0&&rng()<risk)){
       if(married){
         pending=!method&&Boolean(window.MarriageReconciliation?.request(eng,pair,partner,{kind,exposedRowId}));
         if(!pending)separated=Boolean(eng.adviseDivorce?.(pair.id)?.ok);
@@ -192,10 +196,11 @@
     };
     if(kind==='sell_body'||kind==='body_feast'||kind==='fifty_shades'){
       if(typeof window.N2?.resolvePawnDisclosure!=='function')return {ok:false,msg:'暂无法处理该过往经历坦白。'};
-      const pawnOut=window.N2.resolvePawnDisclosure(id,{rng,kind});
+      const boostForgiven=extremeCharm(eng,ctx.actor)?(mode(ctx.partner)==='easy'||rng()<highForgiveness):undefined;
+      const pawnOut=window.N2.resolvePawnDisclosure(id,{rng,kind,boostForgiven});
       if(!pawnOut?.ok)return pawnOut||{ok:false,msg:'暂无法坦白该过往经历。'};
       charge();
-      const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day,month:(eng.state.year||1)*12+(eng.state.month||1),forgiven:!pawnOut.ended,separated:Boolean(pawnOut.ended)};
+      const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day,month:(eng.state.year||1)*12+(eng.state.month||1),forgiven:boostForgiven===undefined?!pawnOut.ended:boostForgiven,separated:Boolean(pawnOut.ended)};
       eng.state.relationshipDisclosures=[...rows(eng),r];
       eng.addEventLog?.('私下坦白',`当事人已向当时的伴侣坦白${labels[kind]}。内容只在双方资料中显示。`,'general');
       eng.saveGame();

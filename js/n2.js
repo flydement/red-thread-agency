@@ -230,7 +230,7 @@
     if(fs>0)return Math.min(0.90,Math.round((0.45+Math.min(fs,3)*0.12+(fc>0?Math.min(fc,4)*0.05:0))*100)/100);
     return fc>0?Math.min(0.60,Math.round((0.20+Math.min(fc,4)*0.10)*100)/100):0;
   };
-  const resolvePawnDisclosure=(personId,{rng=Math.random,kind=null}={})=>{
+  const resolvePawnDisclosure=(personId,{rng=Math.random,kind=null,boostForgiven}={})=>{
     const e=E(),p=profile(personId),me=lookup(personId);
     if(!me||!(Number(me.age)>=18))return {ok:false,msg:'此功能仅限成年角色。'};
     const sell=Math.max(0,Math.floor(Number(p.sellBodyCount)||0),Math.floor(Number(p.prostitutionCount)||0));
@@ -242,7 +242,8 @@
     if(!Array.isArray(p.pawnDisclosedPartnerIds))p.pawnDisclosedPartnerIds=[];
     const hasFifty=onlyFifty?fifty>0:(!onlySell&&!onlyFeast&&fifty>0);
     const severe=hasFifty||(onlySell?sell>1:onlyFeast?feast>1:(sell>1||feast>1));
-    const chance=hasFifty?0.92:(severe?0.78:0.35);
+    const chance=boostForgiven===true?0:hasFifty?0.92:(severe?0.78:0.35);
+    const scaled=delta=>boostForgiven===true?Math.round(delta*.22):delta;
     const topicLabel=onlySell?'卖身经历':onlyFeast?'人体盛宴经历':onlyFifty?'五十度灰经历':(hasFifty?'五十度灰/卖身经历':'卖身/人体盛宴经历');
     const summaryText=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:onlyFifty?`五十度灰 ${fifty} 次`:(`卖身 ${sell} 次 · 人体盛宴 ${feast} 次`+(fifty>0?` · 五十度灰 ${fifty} 次`:''));
     const logNote=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:onlyFifty?`五十度灰 ${fifty} 次`:(`卖身 ${sell} 次 / 人体盛宴 ${feast} 次`+(fifty>0?` / 五十度灰 ${fifty} 次`:''));
@@ -259,17 +260,17 @@
       if(sp?.id&&(p.pawnDisclosedPartnerIds.includes(sp.id)||(key&&p.pawnDisclosedPartnerIds.includes(key))))return {ok:false,already:true,msg:`你已经向配偶「${sp.name}」坦白过${topicLabel}，无需重复告知。`};
       const satD=hasFifty?-55:(severe?-35:-18),patD=hasFifty?-60:(severe?-40:-20);
       const prevSat=clamp(mar.satisfaction,0,100,60);
-      mar.satisfaction=clamp(prevSat+satD,0,100,prevSat);
+      mar.satisfaction=clamp(prevSat+scaled(satD),boostForgiven===true&&prevSat>0?1:0,100,prevSat);
       const patObj=e.ensureMarriagePatience?e.ensureMarriagePatience(mar):(mar.spousePatience||={male:70,female:70});
       const prevPat=clamp(patObj[spKey],0,100,70);
-      patObj[spKey]=clamp(prevPat+patD,0,100,prevPat);
+      patObj[spKey]=clamp(prevPat+scaled(patD),0,100,prevPat);
       if(key&&!p.pawnDisclosedPartnerIds.includes(key))p.pawnDisclosedPartnerIds.push(key);
       recordLog(sp?.name||'配偶');
-      const ended=rng()<chance;
+      const ended=chance>0&&rng()<chance;
       if(ended&&typeof e.adviseDivorce==='function')e.adviseDivorce(mar.id);
       save();
       return {ok:true,kind:'marriage',topic:kind||'both',severe,ended,divorceChance:chance,partnerId:sp?.id||'',partnerName:sp?.name||'配偶',
-        msg:`已向配偶「${sp?.name||'配偶'}」坦白（${summaryText}）。满意度 ${mar.satisfaction-prevSat} · 忍耐度 ${patObj[spKey]-prevPat}${ended?'，对方无法接受并已提出离婚。':'，对方神色凝重，关系岌岌可危。'}`};
+        msg:`已向配偶「${sp?.name||'配偶'}」坦白（${summaryText}）。满意度 ${mar.satisfaction-prevSat} · 忍耐度 ${patObj[spKey]-prevPat}${ended?'，对方无法接受并已提出离婚。':boostForgiven===true?'，对方愿意原谅。':'，对方神色凝重，关系岌岌可危。'}`};
     }
     const dat=(e.state.dating||[]).find(d=>d&&[d.male?.id,d.female?.id].includes(personId));
     if(dat){
@@ -278,14 +279,14 @@
       if(sp?.id&&(p.pawnDisclosedPartnerIds.includes(sp.id)||(key&&p.pawnDisclosedPartnerIds.includes(key))))return {ok:false,already:true,msg:`你已经向伴侣「${sp.name}」坦白过${topicLabel}，无需重复告知。`};
       const affD=hasFifty?-55:(severe?-35:-18);
       const prevAff=clamp(dat.affection,0,100,60);
-      dat.affection=clamp(prevAff+affD,0,100,prevAff);
+      dat.affection=clamp(prevAff+scaled(affD),boostForgiven===true&&prevAff>0?1:0,100,prevAff);
       if(key&&!p.pawnDisclosedPartnerIds.includes(key))p.pawnDisclosedPartnerIds.push(key);
       recordLog(sp?.name||'恋人');
-      const ended=rng()<chance;
+      const ended=chance>0&&rng()<chance;
       if(ended&&typeof e.breakupDating==='function')e.breakupDating(dat.id,'坦白金钱当铺往事后感情破裂',true);
       save();
       return {ok:true,kind:'dating',topic:kind||'both',severe,ended,divorceChance:chance,partnerId:sp?.id||'',partnerName:sp?.name||'恋人',
-        msg:`已向伴侣「${sp?.name||'恋人'}」坦白（${summaryText}）。感情度 ${dat.affection-prevAff}${ended?'，对方无法接受并已提出分手。':'，对方陷入沉默，关系出现裂痕。'}`};
+        msg:`已向伴侣「${sp?.name||'恋人'}」坦白（${summaryText}）。感情度 ${dat.affection-prevAff}${ended?'，对方无法接受并已提出分手。':boostForgiven===true?'，对方愿意原谅。':'，对方陷入沉默，关系出现裂痕。'}`};
     }
     return {ok:false,kind:'none',topic:kind||'both',severe,ended:false,divorceChance:chance,msg:`当前暂无在任伴侣可供坦白（${summaryText}）。`};
   };
