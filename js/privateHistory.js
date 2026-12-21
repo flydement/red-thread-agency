@@ -71,8 +71,15 @@
     return {ok:true,msg:'已保存私密档案。'};
   }
 
+  const datingCount=pair=>Number.isSafeInteger(pair?.datingIntimacy149)&&pair.datingIntimacy149>0?pair.datingIntimacy149:0;
+  const datingTotal=(eng,id)=>{
+    const saved=eng.state.m36Experience?.['p:'+id]?.details386?.sources?.dating;
+    const n=typeof saved==='string'&&/^\d+$/.test(saved)?Number(saved):saved;
+    return Number.isFinite(n)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(n))):0;
+  };
   function record(eng,pair,{unprotected=false,activity}={}) {
     if(!enabled(eng)||!adult(pair?.male)||!adult(pair?.female)||pair.male.id===pair.female.id||pair.forced)return false;
+    if(eng.state.dating?.includes(pair))pair.datingIntimacy149=Math.min(Number.MAX_SAFE_INTEGER,datingCount(pair)+1);
     lockPerson(eng,pair.male);
     lockPerson(eng,pair.female);
     window.M3Experience?.record(eng,[pair.male,pair.female],{unprotected,
@@ -116,5 +123,5 @@
     return status(target,eng)==='experienced'?14:0;
   }
 
-  window.PrivateHistory={adult,values,isLocked,hasLegacyExperience,status,label,preferenceLabel,update,record,recordOne,recordMany,energyQuote,chargeEnergy,concern};
+  window.PrivateHistory={adult,values,isLocked,hasLegacyExperience,status,label,preferenceLabel,update,record,recordOne,recordMany,datingCount,datingTotal,energyQuote,chargeEnergy,concern};
 })();

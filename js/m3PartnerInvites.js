@@ -263,7 +263,7 @@
     if(entry.kind==='space')return {ok:true,msg:'「过两天我们再约，晚上还是一起吃饭。」亲密安排将于第 '+pair.m317SpaceUntil+' 天恢复，不影响谈心或关系数值。'};
     return {ok:true,msg:entry.kind==='boundaries'?'两人把各自的底线说清了：亲近之前先问，想安静时也可以直说。信任最多各 +3，不记亲密次数。':
       entry.kind==='reconcile'?'「下次听到传言，我先问你，不替你下结论。」两人重新约好了求证的方式。信任最多各 +2，契合度最多 +3，不记亲密次数。':
-      '双方分别确认。亲密经历已记录'+(c.married?'，夫妻恩爱次数 +1':'')+'。未扣费、不判定怀孕、不计私密伴侣台账。'+(themeNote?' '+themeNote:'')+energyNote};
+      '双方分别确认。亲密经历已记录'+(c.married?'，夫妻恩爱次数 +1':'，交往恩爱次数 +1')+'。未扣费、不判定怀孕、不计私密伴侣台账。'+(themeNote?' '+themeNote:'')+energyNote};
   }
   const unread=id=>{const c=view();return c?.own.id===id&&c.waiting&&!c.notYet&&c.entry.to===id?1:0;};
   function inPerson(ui,c,kind,option,onBack,pending=false,draft={}){

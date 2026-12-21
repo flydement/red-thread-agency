@@ -415,6 +415,7 @@
       if(!target)return;
       if(!actor){chooseActor(id);actorButton(id)?.focus({preventScroll:true});return;}
       if(actor.id===id)return;
+      if(window.AnonymousLedger?.registered(eng,actor.id,id))return ui.toast?.('已有在册关系，请从普通对话或伴侣活动进入。','warn');
       stopWalking();
       state.target=id;
       state.notice='';render();
@@ -482,7 +483,7 @@
     });
     function eventActivity(id,a,b){
       const event=activities[id];
-      if(!event||!a||!b||state.walking||event.venueGroups&&!event.venueGroups.includes(venueGroup(state.venue)))return;
+      if(!event||!a||!b||window.AnonymousLedger?.registered(eng,a.id,b.id)||state.walking||event.venueGroups&&!event.venueGroups.includes(venueGroup(state.venue)))return;
       const pair=[a.id,b.id],key=friendKey(pair),eventKey=JSON.stringify([state.venue,key,id]);
       if(state.used.has(eventKey))return;
       const price=event.cost;
@@ -522,7 +523,7 @@
       render();return true;
     }
     function topicAction(id,a,b){
-      if(!a||!b||state.walking||!Object.hasOwn(topics,id))return false;
+      if(!a||!b||state.walking||window.AnonymousLedger?.registered(eng,a.id,b.id)||!Object.hasOwn(topics,id))return false;
       const key=friendKey([a.id,b.id]);
       const lines=id==='place'?get(state.venue).talk:topics[id].lines;
       const [say,reply]=lines[(state.turn++)%lines.length];

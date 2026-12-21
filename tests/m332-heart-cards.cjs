@@ -93,6 +93,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const rel=p.locator('#n2RelationshipPanel'),recent=rel.locator('.m3142-talk-history');
   assert(await rel.isVisible());assert.equal(await rel.locator('#n2AdultRequests').count(),0);
   assert.equal(await rel.locator('#n2QuickAddFriend').count(),0);
+  assert.equal(await rel.locator('#n2QuickAnonTogether').count(),0);
   await recent.locator('summary').click();
   assert.match(await recent.innerText(),/正适合去散步/);
   assert(await recent.locator('li p').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
@@ -107,7 +108,6 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
 
   assert(await rel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   assert.equal(await rel.locator('#n2QuickAddFriend').count(),1);
-  await p.evaluate(()=>{const pair=GameEngine.state.dating[0];N2Relations.open(GameUI,pair.male.id===N2.actor().id?pair.female:pair.male);});
   const before=await p.evaluate(()=>AnonymousLedger.countForPerson(GameEngine,N2.actor().id));
   await rel.locator('#n2QuickAnonTogether').click();
   const enroll=p.locator('#anonymousEnrollment');

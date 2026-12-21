@@ -1042,6 +1042,8 @@
     const progressionBlock=friend&&e.friendProgressionReason(friend);
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
     const currentPartner=Boolean(dating||own),showOutsideRequests=!currentPartner;
+    const anonAllowed=!currentPartner&&!window.AnonymousLedger?.registered(e,actor.id,p.id);
+    const direct=dating&&adultOn?window.PrivateCompanion.datingCheck(e,actor.id,p.id):null;
     const ownMarriage=marriages(e).find(m=>contains(m,actor.id))||null;
     const canNeighbor=Boolean(ownMarriage&&family&&ownMarriage.id!==family.id);
     const neighborEntry=canNeighbor?(e.state.neighborAffairs||[]).find(r=>Array.isArray(r?.participantIds)&&r.participantIds.includes(actor.id)&&r.participantIds.includes(p.id)&&!r.monasticClosed):null;
@@ -1072,10 +1074,20 @@
         ${dating?`<button type="button" class="btn-danger-subtle" id="n2ProactiveBreakup">主动要求分手</button>`:''}
         ${own&&adult(actor)&&adult(p)?`<button type="button" class="btn-subtle" id="n2SpouseArgue">吵架</button><button type="button" class="btn-danger-subtle" id="n2SpouseUnreasonable">无理取闹</button>`:''}
         ${own?`<button type="button" class="btn-danger-subtle" id="n2ProactiveDivorce">主动要求离婚</button>`:''}
-        ${!own?`<button type="button" class="btn-subtle" id="n2QuickAnonTogether">${!(actor.age>=18&&p.age>=18)?'匿名者活动（需满18岁）':'一起参与匿名者活动'}</button>`:''}
+        ${direct?`<button type="button" class="btn-jade" id="m3149DatingIntimacy" aria-controls="m3149DatingForm" aria-expanded="false" ${direct.reason?'aria-describedby="m3149DatingReason"':''}>交往恩爱</button>`:''}
+        ${anonAllowed?`<button type="button" class="btn-subtle" id="n2QuickAnonTogether">${!(actor.age>=18&&p.age>=18)?'匿名者活动（需满18岁）':'一起参与匿名者活动'}</button>`:''}
         ${family?`<button type="button" id="n2RelativeFamily" class="btn-subtle">${own?'回家看看':'拜访家庭'}</button>`:''}
       </div>
       ${window.RelationshipBackground?.bonus(actor,p)>0?'<p class="item-desc">符合你的背景偏好，聊天可多得熟悉度。</p>':''}
+      ${direct?`<section class="county-plan m3149-dating" aria-label="交往恩爱">
+        <p class="item-desc">本段交往恩爱 <strong id="m3149DatingCount">${window.PrivateHistory.datingCount(dating)}</strong> 次 · 与夫妻恩爱分开</p>
+        ${direct.reason?`<p id="m3149DatingReason" class="item-desc">${esc(direct.reason)}</p>`:''}
+        <form id="m3149DatingForm" hidden><fieldset><legend>两人分别确认这一次</legend>
+          ${[actor,p].map(who=>`<label class="m3149-dating-check"><input type="checkbox" name="datingConsent" value="${esc(who.id)}"> ${esc(who.name)} · 本人同意</label>`).join('')}
+          ${window.M386ExperienceDetails?.activityMarkup(e,[actor,p])||''}
+          <div class="county-choices"><button type="submit" class="btn-primary" disabled>完成并记 1 次</button><button type="button" id="m3149DatingCancel" class="btn-subtle">取消</button></div>
+        </fieldset></form><p class="item-desc n2-feedback" id="m3149DatingStatus" role="status" tabindex="-1"></p>
+      </section>`:''}
       ${actions.length?`<details class="n2-words" id="n2Steps" open><summary>${dating?'主动推进：约会与结婚':friend?'主动推进：交往或结婚':'主动推进：成为朋友'}</summary>
         <p class="item-desc">${dating?'感情度达到 72，或约会至少两次且感情度达到 65，可要求结婚领证。':friend?'通过聊天深入：熟悉度 ≥ 50 可要求交往，熟悉度 ≥ 72 可直接要求结婚。':'添加朋友不要求熟悉度。'}</p>
         ${dating?`<label class="n2-label">约会地点 · ${wallet} ¥${n2().balance().toLocaleString()}<select id="n2DateSpot">
@@ -1137,6 +1149,38 @@
     talk.mount(ui,root,result.entry?'[data-n2-reply-line], [data-n2-say]':'',onLeave);
     talk.bindTopics(ui,root,p.id,out=>reopen(out));
     const active=()=>n2().actor()?.id===actor.id&&root.isConnected;
+    const datingForm=root.querySelector('#m3149DatingForm'),datingTrigger=root.querySelector('#m3149DatingIntimacy');
+    if(datingForm&&datingTrigger){
+      const checks=[...datingForm.querySelectorAll('[name=datingConsent]')],submit=datingForm.querySelector('[type=submit]');
+      const status=root.querySelector('#m3149DatingStatus');
+      const show=msg=>{status.textContent=msg;status.focus({preventScroll:true});};
+      const sync=()=>{submit.disabled=!checks.every(input=>input.checked);};
+      let stamp;
+      const close=()=>{
+        datingForm.reset();datingForm.hidden=true;datingTrigger.setAttribute('aria-expanded','false');sync();
+      };
+      datingTrigger.onclick=()=>{
+        if(!active())return;
+        if(!datingForm.hidden){close();return;}
+        const access=window.PrivateCompanion.datingCheck(e,actor.id,p.id);
+        if(access.reason){show(access.reason);return;}
+        stamp={day:e.state.day,pairId:access.context.pair.id,count:window.PrivateHistory.datingCount(access.context.pair)};
+        datingForm.reset();datingForm.hidden=false;datingTrigger.setAttribute('aria-expanded','true');sync();checks[0].focus();
+      };
+      datingForm.addEventListener('change',sync);
+      window.M386ExperienceDetails?.bindActivity(datingForm,()=>{for(const choice of checks)choice.checked=false;sync();});
+      datingForm.querySelector('#m3149DatingCancel').onclick=()=>{close();datingTrigger.focus({preventScroll:true});};
+      datingForm.onsubmit=event=>{
+        event.preventDefault();
+        if(!active()||datingForm.hidden||submit.disabled||!checks.every(input=>input.checked))return;
+        submit.disabled=true;
+        const run=()=>window.PrivateCompanion.completeDating(e,actor.id,p.id,checks.map(input=>input.value),stamp);
+        const out=window.M386ExperienceDetails?window.M386ExperienceDetails.withActivity(e,[actor,p],datingForm,run):run();
+        close();
+        if(out.ok)root.querySelector('#m3149DatingCount').textContent=out.count;
+        show(out.msg);
+      };
+    }
     const place=root.querySelector('#n2DateSpot');
     if(place){
       const show=()=>{

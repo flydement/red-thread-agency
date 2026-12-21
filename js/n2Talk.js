@@ -299,7 +299,7 @@
       ${!able?'':met?`${topicButtons(id,true)}
         ${(()=>{const eng=window.GameEngine,bothAdult=a.age>=18&&p.age>=18,adultOn=window.HouseholdRelations?.adults?.(eng)===true;return `<div class="county-choices">
           <button class="btn-jade" type="button" id="n2InviteGuest" ${value<17?'disabled':''}>${value<17?'熟悉度 17 可邀请入会':'询问是否愿意入会'}</button>
-          <button class="btn-subtle" type="button" id="n2AnonTogetherGuest" ${!bothAdult?'disabled':''}>${!bothAdult?'匿名者活动（需双方满18岁）':!adultOn?'一起参与匿名者活动（需开启成人剧情）':'一起参与匿名者活动'}</button>
+          ${window.AnonymousLedger?.registered(eng,a.id,p.id)?'':`<button class="btn-subtle" type="button" id="n2AnonTogetherGuest" ${!bothAdult?'disabled':''}>${!bothAdult?'匿名者活动（需双方满18岁）':!adultOn?'一起参与匿名者活动（需开启成人剧情）':'一起参与匿名者活动'}</button>`}
           ${(()=>{const m=(eng.state.marriages||[]).find(r=>r&&!eng.isMarriageArchived(r)&&(r.male?.id===id||r.female?.id===id));if(!m||m.male?.id===a.id||m.female?.id===a.id)return '';const canThird=bothAdult&&m.male?.age>=18&&m.female?.age>=18;return `<button class="btn-subtle" type="button" id="n2SecretThirdApplyGuest" ${!canThird?'disabled':''}>${!canThird?'秘密第三者（需满18岁）':'要求成为秘密第三者'}</button><button class="btn-primary" type="button" id="n2SecretThirdForceGuest" ${!canThird?'disabled':''}>${!canThird?'强制秘密第三者（需满18岁）':'付费强制成为秘密第三者（¥2000）'}</button>`;})()}
         </div>`;})()}
         <p class="item-desc">入会后可以继续联系，由对方自己决定。匿名者活动仅限双方满 18 岁且已开启成人剧情。</p>`:

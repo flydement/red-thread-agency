@@ -112,3 +112,9 @@
 #m3144ConfessionHistory {scroll-margin-top:4.9rem}
 .m3146-inbox-body>nav.county-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin:0}
 .m3146-inbox-shortcuts>button:last-child:nth-child(odd) {grid-column:1/-1}
+
+.m3149-dating {min-width:0;overflow-wrap:anywhere}
+.m3149-dating fieldset {min-width:0;border:0;padding:0;margin:.4rem 0 0}
+.m3149-dating legend {font-weight:700;padding:0}
+.m3149-dating-check {display:flex;align-items:center;gap:.42rem;min-height:44px}
+.m3149-dating-check input {flex:none;accent-color:#245e51}

@@ -15,25 +15,32 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     e.state.members=[c];e.state.marriages=[];e.state.dating=[{id:'qa-dating-anon144',male:a,female:b,affection:90}];
     N2.select(GameUI,a.id);N2.setEnergy(a.id,100);e.state.day=35;
     const begin=(...persons)=>AnonymousLedger.begin(e,persons.map(x=>x.id),'safe',{confirmedWilling:true});
-    for(let i=0;i<3;i++){const r=begin(a,b);if(!r.ok)throw Error(r.msg);}
+    const refused=begin(a,b);if(refused.ok)throw Error('Current dating partners must not start anonymous activity');
+    // A genuine old save from before anonymous pairing was restricted.
+    e.state.anonymousCounts={[a.id]:3,[b.id]:3};
+    e.state.anonymousShared144={
+      ['p:'+a.id]:{baseline:0,total:3,peers:{['p:'+b.id]:3}},
+      ['p:'+b.id]:{baseline:0,total:3,peers:{['p:'+a.id]:3}}
+    };
     const soloOptions=RelationshipDisclosure.list(e,a.id).options.filter(x=>x.kind==='anonymous').length;
     const noExposure=AnonymousLedger.settleExposure(e,{rng:()=>0});
-    const group=begin(a,b,c);if(!group.ok)throw Error(group.msg);
-    const qty=person=>RelationshipDisclosure.list(e,person.id).options.find(x=>x.kind==='anonymous')?.quantity;
+    if(begin(a,b,c).ok)throw Error('A dating pair also blocks mixed groups');
+    const outside=begin(a,c);if(!outside.ok)throw Error(outside.msg);
+    const qty=person=>RelationshipDisclosure.list(e,person.id).options.find(x=>x.kind==='anonymous')?.quantity||0;
     const datingCounts=[qty(a),qty(b)];
     e.state.dating=[];e.state.marriages=[{id:'qa-wedding-anon144',male:a,female:b,satisfaction:90}];
-    const wed=begin(a,b);if(!wed.ok)throw Error(wed.msg);
+    if(begin(a,b).ok)throw Error('Married pair must not start anonymous activity');
     const marriedCounts=[qty(a),qty(b)];
     const raw=[a,b,c].map(x=>AnonymousLedger.countForPerson(e,x.id));
     N2.save();M3Marriage.open(GameUI);
     return {a:a.id,b:b.id,soloOptions,noExposure,datingCounts,marriedCounts,raw};
   });
-  assert.deepEqual(ids.raw,[6,6,2]);assert.equal(ids.soloOptions,0);assert.equal(ids.noExposure,0);
-  assert.deepEqual(ids.datingCounts,[1,1]);assert.deepEqual(ids.marriedCounts,[1,1]);
+  assert.deepEqual(ids.raw,[4,3,1]);assert.equal(ids.soloOptions,0);assert.equal(ids.noExposure,0);
+  assert.deepEqual(ids.datingCounts,[1,0]);assert.deepEqual(ids.marriedCounts,[1,0]);
   assert.match(await p.locator('#m341Confession').innerText(),/匿名经历（1 次）/);
   await p.reload({waitUntil:'domcontentloaded'});
   const actual=await p.evaluate(({a,b})=>[AnonymousLedger.outsideCount(GameEngine,a,b),AnonymousLedger.outsideCount(GameEngine,b,a)],ids);
-  assert.deepEqual(actual,[1,1]);
+  assert.deepEqual(actual,[1,0]);
   await p.close();console.log('PASS',width,height,'formal pair excluded, third person counted, wedding and reload');
  }
  }finally{await browser.close();}

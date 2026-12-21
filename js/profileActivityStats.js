@@ -124,7 +124,7 @@
       'neighbor-links':' 段','neighbor-activity-kinds':' 项','neighbor-discovered':' 段',
       'outside-involved':' 段','outside-unexposed':' 段','outside-history':' 条','unfaithful-history':' 条','secret-birth-pending':' 项'
     };
-    const showZero=new Set(['spouse-intimacy','confessions','forgiveness','hotel-count','body-feast','sell-body','fifty-shades','hotel-contest','hotel-play','nude-model']);
+    const showZero=new Set(['dating-intimacy','spouse-intimacy','confessions','forgiveness','hotel-count','body-feast','sell-body','fifty-shades','hotel-contest','hotel-play','nude-model']);
     const group=(id,label,items)=>{
       const kept=items.filter(row=>showZero.has(row[0])||n(row[2])>0).map(([id,label,count,qualifier])=>({id,label,count:n(count),...(units[id]?{unit:units[id]}:{}),...(qualifier?{qualifier}:{})}));
       if(kept.length)groups.push({id,label,items:kept});
@@ -142,7 +142,7 @@
       ['match-dates','牵线板记录约会',sum(match,([,r])=>r?.dates)],
       ['marriages','婚姻经历',Math.max(n(p.marriageCount),marriages.length)],
       ['current-marriages','当前婚姻',active.length],
-      ...(adult?[['spouse-intimacy','恩爱次数',occurrence(eng,id,'spouse-intimacy',window.SpouseIntimacy?.countFor(eng,id))]]:[]),
+      ...(adult?[['dating-intimacy','交往恩爱次数',window.PrivateHistory?.datingTotal(eng,id)],['spouse-intimacy','夫妻恩爱次数',occurrence(eng,id,'spouse-intimacy',window.SpouseIntimacy?.countFor(eng,id))]]:[]),
       ['spouse-warm','婚后关系升温',sum(marriages,r=>r.warmCount)],
       ['spouse-visits','婚后回访',sum(marriages,r=>rows(r.revisitHistory).filter(Boolean).length),'现存记录'],
       ['exes','前任记录',rows(p.exes).filter(Boolean).length,'现存记录']

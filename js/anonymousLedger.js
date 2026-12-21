@@ -84,13 +84,27 @@
     return seen.sort((a,b) => String(a.name).localeCompare(String(b.name),'zh-Hans-CN'));
   }
   // Only newly generated fixtures receive the preset; never edit an existing person's reply.
+  const relationshipKey=(a,b)=>JSON.stringify([a,b].sort());
+  function registeredPairs(eng){
+    const s=eng.state,set=new Set(),add=(a,b)=>{if(typeof a==='string'&&a&&typeof b==='string'&&b&&a!==b)set.add(relationshipKey(a,b));};
+    for(const r of [...(s.dating||[]),...(s.friends||[]),...(s.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m))])
+      if(r&&!r.archived&&!(r.endedDay>0))add(r.male?.id,r.female?.id);
+    for(const r of s.platonicFriends||[])if(r?.ids?.length===2)add(...r.ids);
+    for(const r of s.privateCompanionThreads||[])if(r?.participantIds?.length===2&&!r.monasticClosed&&!(r.endedDay>0))add(...r.participantIds);
+    for(const r of s.neighborAffairs||[])if(r?.participantIds?.length===2&&!r.monasticClosed&&r.status!=='ended')add(...r.participantIds);
+    for(const r of window.HouseholdRelations?.deskCases?.(eng)||[])add(r.owner?.id,r.row?.person?.id);
+    return set;
+  }
+  const registered=(eng,a,b)=>registeredPairs(eng).has(relationshipKey(a,b));
+  const compatibleGroup=(eng,ids,pairs=registeredPairs(eng))=>!ids.some((a,i)=>ids.slice(0,i).some(b=>pairs.has(relationshipKey(a,b))));
+  const registeredReason='匿名者活动仅限彼此没有在册关系的人，请更换参与者。';
   function recommend(eng,pool,retained,size,rng=Math.random){
     if(!Number.isInteger(size)||size<minimum||size>maximum||retained.length>size||
       retained.some(id=>!id)||new Set(retained).size!==retained.length)return null;
-    const cache=new Map();
+    const cache=new Map(),live=registeredPairs(eng);
     const compatible=(a,b)=>{
       const key=JSON.stringify(a<b?[a,b]:[b,a]);
-      if(!cache.has(key))cache.set(key,!window.FamilyLife.related(eng,a,b));
+      if(!cache.has(key))cache.set(key,!live.has(key)&&!window.FamilyLife.related(eng,a,b));
       return cache.get(key);
     };
     if(retained.some((a,i)=>retained.slice(0,i).some(b=>!compatible(a,b))))return null;
@@ -243,6 +257,7 @@
     const actor=identity();
     if(actor&&ids[0]!==actor.id)return fail('当前身份必须是第一位参与者。');
     if (group.some(p => !p)) return fail('有角色目前不适合参加或已拒绝，请重新选择。');
+    if(!compatibleGroup(eng,ids))return fail(registeredReason);
     for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++)
       if (window.FamilyLife.related(eng,group[i].id,group[j].id))
         return fail('有直系亲属或同父母的兄弟姐妹，无法登记。');
@@ -554,6 +569,7 @@
     if(!actor||actor.id===id)return fail('请先选择两位不同的成年角色。');
     const ids=[actor.id,id],eligible=new Set(candidates(eng).map(person=>person.id));
     if(!ids.every(key=>eligible.has(key)))return fail('有一方目前不适合参加或已拒绝。');
+    if(!compatibleGroup(eng,ids))return fail(registeredReason);
     if(window.FamilyLife.related(eng,...ids))return fail('亲属不能参加同一场匿名者活动。');
     ui.anonymousTogetherSelection={state:eng.state,actorId:actor.id,ids};
     ui.closeModal();
@@ -567,7 +583,8 @@
 
   function render(ui,pane,tabs) {
     const eng = window.GameEngine, escape = s => ui.escapeAttr(String(s));
-    const people = candidates(eng),actor=identity();
+    const actor=identity(),live=registeredPairs(eng);
+    const people=candidates(eng).filter(p=>!actor||p.id===actor.id||!live.has(relationshipKey(actor.id,p.id)));
     const cases=new Map();
     const currentFold=ownData(pickerFolds,eng.state);
     for(const row of visibleOutside(eng,actor))
@@ -578,7 +595,7 @@
         ${actor&&active(eng)?`<p class="item-desc" id="anonymousPersonalCount">本人已登记 ${count(eng,actor.id)} 次</p>`:''}</header>
       ${!active(eng)?'<p class="item-desc">请在县城来信开启成人关系与家庭剧情。</p>':!people.length?
       '<p class="item-desc">当前没有可选择的成年角色。</p>':actor&&!people.some(p=>p.id===actor.id)?
-      '<p class="item-desc">当前身份不能参加成人匿名交流。请切换到符合条件且愿意的成年角色。</p>':`<p class="item-desc">选择 2–5 位成年人。完成后每人按同场其他参与者人数计次，不计自己；例如 4 人场每人记 3 次。台账只显示本人累计次数。</p>
+      '<p class="item-desc">当前身份不能参加成人匿名交流。请切换到符合条件且愿意的成年角色。</p>':`<p class="item-desc">选择 2–5 位彼此没有在册关系的成年人。完成后每人按同场其他参与者人数计次，不计自己；例如 4 人场每人记 3 次。台账只显示本人累计次数。</p>
       <nav class="anonymous-local-nav" aria-label="匿名者台账分区">
         <button type="button" class="btn-subtle" data-anonymous-jump="anonymousParticipants">① 选人物 <span id="anonymousPickerCount">0/5</span></button>
         <button type="button" class="btn-subtle" data-anonymous-jump="anonymousVenueSection">② 场景互动</button>
@@ -650,7 +667,8 @@
       const ids=selected();
       pickerCount.textContent=ids.length+'/'+maximum;
       if(foldCount)foldCount.textContent=actor?'已选 '+Math.max(0,ids.length-1)+' / '+(maximum-1)+' 位同伴':'已选 '+ids.length+' / '+maximum+' 位';
-      const valid=ids.length>=minimum&&new Set(ids).size===ids.length;
+      const eligiblePair=compatibleGroup(eng,ids);
+      const valid=ids.length>=minimum&&new Set(ids).size===ids.length&&eligiblePair;
       const mothers=valid?possibleMothers(eng,ids.map(id=>byId.get(id))):[];
       const allowed=mothers.filter(p=>consented(eng,p));
       if(rebuild){
@@ -663,7 +681,7 @@
         const companionIds=actor?ids.filter(id=>id!==actor.id):ids;
         cards.innerHTML=(actor&&ids.includes(actor.id)?card(actor.id):'')+(companionIds.length?
           '<div class="m3141-companion-cards">'+companionIds.map(card).join('')+'</div>':!actor?'<p class="item-desc">还没选人。选中后会显示头像和状态。</p>':'');
-        venue?.refresh(ids.map(id=>byId.get(id)));
+        venue?.refresh(eligiblePair?ids.map(id=>byId.get(id)):actor&&byId.has(actor.id)?[byId.get(actor.id)]:[]);
         holder.innerHTML=allowed.length?allowed.map(p=>`<label style="display:flex;gap:.4em;align-items:flex-start"><input type="checkbox" value="${escape(p.id)}"> ${escape(p.name)}</label>`).join(''):'<p class="item-desc">暂无符合条件且明确同意的参与者。</p>';
         replies.innerHTML=mothers.map(p=>{
           const vote=allowed.includes(p)?'本人同意':preference(p)===null?'尚未答复':'本人不同意';
@@ -676,7 +694,7 @@
       total.textContent=n?`已选 ${n} 位，结算 ${actor&&actor.gender==='F'?'+':'-'}${money(selectedTotal(actor,n))}（${actor?window.N2.walletLabel(actor.id):'红娘公账'}）。`:'任选已同意的人，勾选后显示合计。';
       const team=ids.map(id=>byId.get(id)).filter(Boolean);
       const groupNote=pane.querySelector('#m3142AnonymousGroup');
-      groupNote.textContent=team.length?'本次参与：'+team.map(p=>p.name).join('、'):'请先选择参与者。';
+      groupNote.textContent=!eligiblePair?registeredReason:team.length?'本次参与：'+team.map(p=>p.name).join('、'):'请先选择参与者。';
 
       const categoryCount=window.M386ExperienceDetails?.billableActivity(eng,team,pane).length??0;
       const surcharge=categoryCount*categoryFee;
@@ -812,5 +830,5 @@
     sync(true);
   }
 
-  window.AnonymousLedger = {rateFee,preparePersonalPayment,activeForMother,begin,candidates,sandboxPair,sandboxPicker,bindSandboxPicker,chooseTogether,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,recordOwnPregnancyConsent,replyText,countForPerson:count,outsideCount,settle,settleExposure,render};
+  window.AnonymousLedger = {rateFee,preparePersonalPayment,activeForMother,begin,candidates,registered,compatibleGroup,sandboxPair,sandboxPicker,bindSandboxPicker,chooseTogether,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,recordOwnPregnancyConsent,replyText,countForPerson:count,outsideCount,settle,settleExposure,render};
 })();
