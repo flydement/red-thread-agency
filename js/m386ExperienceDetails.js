@@ -47,7 +47,7 @@
       const unlocked=allowed.has(k),supported=supportedKeys.includes(k);
       const cause=!supported?'暂不可用':'尚未选齐参加者';
       return '<label class="m3104-category-card"><input type="checkbox" data-m398-type value="'+k+'" '+(unlocked?'':'disabled')+
-        '><span>'+html(range[k])+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
+        '><span>'+html(range[k].replace(/（[^（）]*）$/, ''))+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
     return '<details data-m398-activity class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">长期范围只用于默认选项。本次勾选不改长期设置，须参加者确认；不适用的搭配不计对应分类。</p>'+
