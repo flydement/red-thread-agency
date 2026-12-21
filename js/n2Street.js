@@ -1968,14 +1968,14 @@
     return out;
   }
   const bathScrubFee=30;
-  const scrubChoices=Object.freeze({mouth:'oral',feet:'foot',hands:'hand',chest:'chest'});
+  const scrubChoices=Object.freeze({mouth:'oral',feet:'foot',hands:'hand',chest:'chest',pelvis:'vaginal',anus:'anal'});
   const bathAttendant=Object.freeze({id:'bath-attendant-m3186',name:'搓澡师傅',age:52,gender:'M',status:'single',orientation:'bisexual'});
   function bathScrubOffer(e,actor,ids,rng=Math.random){
-    const chance=ids.some(id=>id==='pelvis'||id==='anus')?.80:ids.some(id=>Object.hasOwn(scrubChoices,id))?.35:0;
+    const types=Object.entries(scrubChoices).filter(([id])=>ids.includes(id)).map(([,type])=>type);
+    const chance=types.includes('vaginal')||types.includes('anal') ? .80 : types.length ? .35 : 0;
     if(!chance||!window.M3Experience?.enabled(e)||!window.M3Experience.allowed(e,actor,bathAttendant)||
       !window.RelationshipOrientation?.mutual(actor,bathAttendant)||actor.privateDailyIntimacyPreference===false)return null;
     if(rng()>=chance)return null;
-    const types=Object.values(scrubChoices);
     return types[Math.floor(rng()*types.length)];
   }
   const bathScrubDelta=(before,after)=>after===before?'无变化':(after>before?'+':'−')+Math.abs(after-before)+'（'+before+' → '+after+'）';
@@ -2044,7 +2044,7 @@
         '<p id="m3183BathQuote" class="item-desc" role="status"></p><button type="submit" class="btn-primary" disabled>付费清洁</button>'+
         '<section id="m3202ScrubRequest" class="m3202-scrub-block" hidden aria-labelledby="m3202ScrubRequestTitle">'+
         '<h4 id="m3202ScrubRequestTitle" tabindex="-1">搓澡师傅的额外请求</h4>'+
-        '<p data-scrub-detail></p><p data-scrub-health></p><p class="item-desc">拒绝会取消本次搓澡，不扣款。</p>'+
+        '<p data-scrub-detail></p><p data-scrub-health></p><p class="item-desc">只从本次勾选的对应部位抽取一项。拒绝会取消本次搓澡，不扣款。</p>'+
         '<div class="m3202-scrub-actions"><button type="button" class="btn-primary" data-scrub-accept>同意并继续</button>'+
         '<button type="button" class="btn-subtle" data-scrub-decline>拒绝并取消</button></div></section></form>'+
         actions(button('bath-pool','去大汤池子'));
@@ -2143,7 +2143,8 @@
           wear.overall.clean=0;
           for(const loss of Object.values(wear.parts))loss.clean=0;
           plan.wear=wear;plan.energy=model.energyCost(actor.id,5,{bodyActivity:'intimacy',intimacyPartners:[actor,attendant],categoryItems:1}).cost;
-          const restriction=health.treatmentBlock(e,[actor],[key])||health.checkWear(e,[[actor,wear]]);
+          const restriction=window.M386ExperienceDetails?.healthBlock(e,[actor,attendant],{types:[key],activity:'bath_scrub'})||
+            health.treatmentBlock(e,[actor],[key])||health.checkWear(e,[[actor,wear]]);
           if(restriction||before.energy<=0||before.energy<plan.energy)
             return fail((restriction||'精力不足。')+' 本次搓澡已取消，未扣款。');
           const risk=[{label:'个人',value:before.health.overall,loss:wear.overall.health},
