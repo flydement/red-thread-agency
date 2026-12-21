@@ -3,7 +3,7 @@
 (function(){
   const levels=Object.freeze({auto:'自动',easy:'毫不介意',normal:'一般在意',strong:'十分在意',very:'非常在乎',strict:'精神洁癖'});
   const methods=Object.freeze({plain:{label:'普通坦白',fee:0,bonus:0},plead:{label:'恳求坦白',fee:0,bonus:.16},paid:{label:'金钱坦白',fee:10000,bonus:.32}});
-  const labels={children:'未公开子女人数',anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣',outside:'未公开的第三者关系',sell_body:'卖身经历',body_feast:'人体盛宴经历',fifty_shades:'五十度灰经历'};
+  const labels={children:'未公开子女人数',anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣',outside:'未公开的第三者关系',sell_body:'卖身经历',body_feast:'人体盛宴经历',fifty_shades:'五十度灰经历',performances:'本人登台场次'};
   const displayCount=n=>Math.max(0,Math.floor(Number.isFinite(Number(n))?Number(n):0)).toLocaleString('zh-CN');
   const profiles={normal:[.65,.12],strong:[1,.30],very:[1.35,.57],strict:[1.6,1],auto:[1,.30]};
   const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
@@ -90,9 +90,12 @@
     const options=[];
     const add=(kind,incident,label,quantity=1,subjectName='')=>{
       const previous=rows(eng).filter(r=>r.kind===kind&&r.incident===incident&&r.pairId===pair.id&&r.actorId===id&&r.partnerId===partner.id);
-      if((kind==='anonymous'||kind==='children')?previous.some(x=>x.quantity>=quantity):previous.length)return;
+      if((kind==='anonymous'||kind==='children'||kind==='performances')?previous.some(x=>x.quantity>=quantity):previous.length)return;
       options.push({kind,incident,label,quantity,subjectName});
     };
+    const rawShows=window.M393PerformanceStats?.summary(eng,id).totals.shows??0n;
+    const shows=Number(rawShows>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):rawShows);
+    if(shows>0)add('performances','count',`${labels.performances}（${displayCount(shows)} 场）`,shows);
     const count=window.AnonymousLedger.outsideCount(eng,id,partner.id);
     const prior=Object.hasOwn(s.anonymousExposure||{},pairKey(pair))?s.anonymousExposure[pairKey(pair)]:null;
     if(count>0&&!(prior?.person===id&&prior.exposed>=count))add('anonymous','count',`${labels.anonymous}（${displayCount(count)} 次）`,count);
@@ -166,7 +169,7 @@
     return {...ctx,options,received};
   }
   function linkedFacts(eng,r){
-    if(r.separateChildChoice||r.kind==='children')return [];
+    if(r.separateChildChoice||r.kind==='children'||r.kind==='performances')return [];
     if(r.kind==='sell_body'||r.kind==='body_feast'||r.kind==='fifty_shades')return [];
     if(r.kind==='anonymous'){
       const match=x=>x?.motherId===r.actorId&&Number.isFinite(x?.dueDay)&&x.dueDay<=r.day+270;
@@ -196,6 +199,21 @@
         (eng.state.stats ||= {}).totalExpense=(Number(eng.state.stats.totalExpense)||0)+method.fee;
       }
     };
+    if(kind==='performances'){
+      const s=eng.state,before=s.relationshipDisclosures,p=personalId!==null?window.N2.profile(personalId):null;
+      const oldBalance=p?.personalBalance,money=s.money,stats=s.stats?{...s.stats}:undefined;
+      const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:s.day,
+        forgiven:true,separated:false,informational164:true};
+      charge();
+      s.relationshipDisclosures=[...rows(eng),r];
+      if(eng.saveGame()===false){
+        if(before===undefined)delete s.relationshipDisclosures;else s.relationshipDisclosures=before;
+        if(p)p.personalBalance=oldBalance;
+        else{s.money=money;if(stats===undefined)delete s.stats;else s.stats=stats;}
+        return {ok:false,msg:'未写入存档，场次未告知，也未扣费。'};
+      }
+      return {ok:true,separated:false,msg:'已向当前伴侣告知本人登台 '+displayCount(selected.quantity)+' 场，不改变关系数值。'};
+    }
     if(kind==='sell_body'||kind==='body_feast'||kind==='fifty_shades'){
       if(typeof window.N2?.resolvePawnDisclosure!=='function')return {ok:false,msg:'暂无法处理该过往经历坦白。'};
       const boostForgiven=extremeCharm(eng,ctx.actor)?(mode(ctx.partner)==='easy'||rng()<highForgiveness):undefined;

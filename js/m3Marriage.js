@@ -212,7 +212,7 @@
         ${waiting?'<p class="item-desc">只有收到坦白的一方可以选择原谅。不会补回关系数值或恢复已结束的关系。</p>':''}
         <p role="status" id="m3144ForgivenessResult" tabindex="-1"></p>
         <ul>${history.map((x,i)=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')}${x.kind==='children'?'（'+Math.max(0,Number(x.quantity)||0)+' 位）':x.kind==='private'&&Number.isSafeInteger(x.privateCount139)?
-        '（私密沟通 '+x.privateCount139.toLocaleString('zh-CN')+' 次）'+(x.subjectName?' · '+esc(x.subjectName):''):''} · <strong data-m3144-status>${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</strong>
+        '（私密沟通 '+x.privateCount139.toLocaleString('zh-CN')+' 次）'+(x.subjectName?' · '+esc(x.subjectName):''):''} · <strong data-m3144-status>${x.kind==='performances'?'已告知 '+x.quantity.toLocaleString('zh-CN')+' 场':x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</strong>
         ${D().canForgive(c.e,c.a.id,x)?`<div class="m3144-forgive-row"><button type="button" class="btn-subtle" data-m3144-forgive="${i}" aria-label="${esc('原谅这条'+(D().labels[x.kind]||'坦白'))}">原谅这条</button></div>`:''}</li>`).join('')}</ul></details>`:''}`}
 
     </section>`,'n2-street-modal m341-action-sheet');

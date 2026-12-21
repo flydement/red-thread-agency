@@ -3,10 +3,10 @@
   const E=()=>window.GameEngine,N=()=>window.N2;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const replyLabel=r=>r?.experienceReaction?'伴侣反应：'+(r.experienceReaction.forgiven?'愿意原谅。':'暂未原谅。'):'';
-  const fields={private:'伴侣外互动次数',children:'未公开子女人数',preference:'性交偏好',experience:'性经历统计',currentBond:'当前关系',pastBond:'过去的关系',boundaries:'偏好与边界'};
-  const extraOffers=new Set(['currentBond','pastBond','boundaries']);
-  const offerGroups=[['关系与边界',['currentBond','pastBond','boundaries']],['互动统计',['private','experience']],['家庭',['children']]];
-  const offerHints={currentBond:'只分享当前伴侣或婚姻状态，不报姓名。',pastBond:'只分享前任和过往婚姻数量，不报姓名。',boundaries:'分享本人偏好，不代表同意任何活动。'};
+  const fields={private:'伴侣外互动次数',children:'未公开子女人数',preference:'性交偏好',experience:'性经历统计',currentBond:'当前关系',pastBond:'过去的关系',boundaries:'偏好与边界',performances:'本人登台场次'};
+  const extraOffers=new Set(['currentBond','pastBond','boundaries','performances']);
+  const offerGroups=[['关系与边界',['currentBond','pastBond','boundaries']],['互动统计',['private','experience','performances']],['家庭',['children']]];
+  const offerHints={currentBond:'只分享当前伴侣或婚姻状态，不报姓名。',pastBond:'只分享前任和过往婚姻数量，不报姓名。',boundaries:'分享本人偏好，不代表同意任何活动。',performances:'只分享实际完成的登台场次，不含观看和互动次数。'};
   const paidPreferenceFee=500;
   const topics={chat:{label:'聊聊近况',threshold:0},deepen:{label:'深入了解',threshold:20},follow:{label:'继续追问普通资料',threshold:40}};
   const fail=msg=>({ok:false,msg}), ok=msg=>({ok:true,msg});
@@ -55,10 +55,12 @@
       topics:Object.entries(topics).map(([kind,topic])=>({kind,...topic,reason:kind==='follow'&&stage<1?'先完成深入了解。':rapport<topic.threshold?`熟悉度需达到 ${topic.threshold}。`:''})),
       offers:Object.entries(fields).filter(([kind])=>kind!=='preference').map(([kind,label])=>{
         const own=offered.findLast(r=>r.kind===kind&&r.status!=='expired'), other=received.findLast(r=>r.kind===kind);
+        const current=kind==='experience'?null:ownOfferContent(kind,a);
         const ready=permitted&&(kind==='experience'?
           (window.M3Experience?.summary(E(),a.id,id).unshared??0n)>0n:
-          ownOfferContent(kind,a).length>0);
-        return {kind,label,ready,status:own?.status==='accepted'&&kind==='experience'&&ready?'':own?.status||'',receivedStatus:other?.status||'',
+          kind==='performances'&&own?.status==='accepted'?numberOfShows(current?.[0]?.value)>numberOfShows(own.snapshot?.[0]?.value):
+          current.length>0);
+        return {kind,label,ready,status:own?.status==='accepted'&&['experience','performances'].includes(kind)&&ready?'':own?.status||'',receivedStatus:other?.status||'',
           reason:privateReason(b,a,kind)||(!ready?'没有新的可坦白内容。':kind!=='experience'&&!N().known(id)?'请先认识对方。':''),
           snapshot:permitted&&other?.status==='accepted'?other.snapshot:null,reply:permitted?replyLabel(own):''};
       }).filter(item=>item.ready||item.status||item.receivedStatus),
@@ -147,8 +149,13 @@
     const labels={anonymous:'匿名交流次数','companion-chat':'私密台账聊天次数','companion-gifts':'私密台账礼物次数','companion-intimate':'私密沟通次数'};
     return Object.entries(labels).map(([id,label])=>({label,value:Number(items.find(r=>r.id===id)?.count)||0}));
   }
+  const numberOfShows=value=>typeof value==='string'&&/^\d+$/.test(value)?BigInt(value):0n;
   function ownOfferContent(kind,p){
     const e=E(),matches=r=>[r?.male?.id,r?.female?.id].includes(p.id);
+    if(kind==='performances'){
+      const count=window.M393PerformanceStats?.summary(e,p.id).totals.shows??0n;
+      return count>0n?[{label:'本人登台场次',value:String(count)}]:[];
+    }
     if(kind==='currentBond'&&!((e.state.marriages||[]).some(r=>matches(r)&&!e.isMarriageArchived(r))||
       (e.state.dating||[]).some(matches)))return [];
     if(kind==='boundaries'){
