@@ -12,7 +12,7 @@ const {chromium}=require('playwright');
     const e=GameEngine;e.enterSandbox('fresh');
     const a={...e.generateRandomCharacter('park',{forceRandom:true,gender:'F',youngAdult:true}),
       id:'bath-demo',name:'澡堂测试',age:31,gender:'F',status:'single',n2TalkPreference:true};
-    const familiar={...a,id:'bath-friend',name:'汤池熟人'},unknown={...a,id:'bath-new',name:'初见客'};
+    const familiar={...a,id:'bath-friend',name:'汤池熟人',gender:'M',age:45},unknown={...a,id:'bath-new',name:'初见客',gender:'M',age:50};
     e.state.members=[a,familiar,unknown];e.state.marriages=[];e.state.dating=[];e.state.friends=[];
     N2.select(GameUI,a.id);N2.recognize(familiar);
     const profile=N2.profile(a.id);

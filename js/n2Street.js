@@ -1968,6 +1968,16 @@
     return out;
   }
   const bathScrubFee=30;
+  const scrubChoices=Object.freeze({mouth:'oral',feet:'foot',hands:'hand',chest:'chest'});
+  const bathAttendant=Object.freeze({id:'bath-attendant-m3186',name:'搓澡师傅',age:52,gender:'M',status:'single',orientation:'bisexual'});
+  function bathScrubOffer(e,actor,ids,rng=Math.random){
+    const chance=ids.some(id=>id==='pelvis'||id==='anus')?.80:ids.some(id=>Object.hasOwn(scrubChoices,id))?.35:0;
+    if(!chance||!window.M3Experience?.enabled(e)||!window.M3Experience.allowed(e,actor,bathAttendant)||
+      !window.RelationshipOrientation?.mutual(actor,bathAttendant)||actor.privateDailyIntimacyPreference===false)return null;
+    if(rng()>=chance)return null;
+    const types=Object.values(scrubChoices);
+    return types[Math.floor(rng()*types.length)];
+  }
   function bathhouse(ui,notice=null,tab='hall',visit=null,guestIndex=-1){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const e=window.GameEngine,state=e.state,health=window.M3174ProfileHealth;
@@ -2083,12 +2093,47 @@
           const selected=new Set(chosen()),ids=health.read(e,actor.id).parts
             .filter(p=>selected.has(p.id)&&p.cleanliness<100).map(p=>p.id);
           if(!ids.length||ids.length!==selected.size){bathhouse(ui,{ok:false,msg:'整洁度已变化，请重新选择，未扣款。'},tab,visit);return;}
-          const cost=ids.length*bathScrubFee,p=profile(actor),oldBalance=p.personalBalance;
+          const cost=ids.length*bathScrubFee,p=profile(actor);
+          const key=bathScrubOffer(e,actor,ids),attendant={...bathAttendant},day=state.day;
+          const fail=msg=>{refresh();quote.textContent=msg;};
+          let wear=null,energy=0,activityLabel='';
           submit.disabled=true;
-          if(!model.pay(cost,actor.id,{source:'personal'})){refresh();quote.textContent='个人钱包余额不足，未扣款。';return;}
-          const undo=health.cleanUp(p,{parts:ids});
-          if(!persist()){undo();p.personalBalance=oldBalance;refresh();quote.textContent='存档未写入，未扣款，整洁度未改变。';return;}
-          ui.renderAll?.();bathhouse(ui,{ok:true,msg:'已清洁 '+ids.length+' 处，所选部位整洁度恢复到 100。个人钱包支付 '+cash(cost)+'。'},tab,visit);
+          if(key){
+            const activity='bath_scrub',counts={[key]:1};
+            activityLabel=window.M386ExperienceDetails?.actLabels?.[key]||'亲密互动';
+            wear=health.charges(counts,1);
+            wear.overall.clean=0;
+            for(const loss of Object.values(wear.parts))loss.clean=0;
+            const restriction=health.treatmentBlock(e,[actor],[key]);
+            energy=model.energyCost(actor.id,5,{bodyActivity:'intimacy',intimacyPartners:[actor,attendant],categoryItems:1}).cost;
+            if(restriction||model.getEnergy(actor.id)<=0||model.getEnergy(actor.id)<energy)
+              return fail((restriction||'精力不足。')+'本次搓澡已取消，未扣款。');
+            if(!window.confirm('搓澡师傅提出：完成一次「'+activityLabel+'」才继续搓澡。\n同意后记录 1 次，消耗精力和健康度，不扣整洁度。拒绝则取消本次搓澡，不扣款。'))
+              return fail('已拒绝额外请求，本次搓澡取消，未扣款。');
+            if(!active()||state.day!==day)return;
+            const warning=health.checkWear(e,[[actor,wear]],{confirmLow:true});
+            if(warning)return fail(warning+' 本次搓澡未扣款。');
+          }
+          if(!active()||state.day!==day)return;
+          const remember=(o,fields)=>fields.map(k=>[o,k,Object.hasOwn(o,k),o[k]]);
+          const people=key?[...new Set([actor,...(window.FamilyLife?.roster?.(e)?.get(actor.id)||[])])]:[];
+          const prior=[...remember(p,['personalBalance','energy','staminaReserve347','health174']),...remember(state,['m36Experience']),
+            ...people.flatMap(person=>remember(person,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))];
+          const rollback=()=>{for(const [o,k,had,v] of prior)if(had)o[k]=v;else delete o[k];};
+          if(!model.pay(cost,actor.id,{source:'personal'}))return fail('个人钱包余额不足，未扣款。');
+          if(key){
+            state.m36Experience={...state.m36Experience};
+            if(!window.PrivateHistory?.recordMany(e,[actor,attendant],{activity:'bath_scrub',clubActCounts:{[key]:1}})){
+              rollback();return fail('额外请求未完成，本次搓澡未扣款。');
+            }
+            delete state.m36Experience['p:'+attendant.id];
+            health.applyWear(p,wear);
+            if(energy)model.setEnergy(actor.id,model.getEnergy(actor.id)-energy);
+          }
+          health.cleanUp(p,{parts:ids});
+          if(!persist()){rollback();return fail('存档未写入，未扣款，整洁度和活动记录均未改变。');}
+          const extra=key?'额外互动已记录 1 次，不扣整洁度。':'';
+          ui.renderAll?.();bathhouse(ui,{ok:true,msg:extra+'已清洁 '+ids.length+' 处，所选部位整洁度恢复到 100。个人钱包支付 '+cash(cost)+'。'},tab,visit);
         });
       },{notice,walletSource:'personal',backTo:()=>tab==='guest'?bathhouse(ui,null,'pool',visit):tab==='hall'?open(ui,'bathhouse'):bathhouse(ui),
         backLabel:tab==='guest'?'返回大汤池子':tab==='hall'?'返回商业街':'返回澡堂菜单'});
