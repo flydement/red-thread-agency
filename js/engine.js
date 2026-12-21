@@ -808,7 +808,7 @@
         }
       }
 
-      const sb = (!opts.youngAdult && this.state && this.state.sandboxSpawn && this.state.sandboxSpawn.enabled) ? this.state.sandboxSpawn : null;
+      const sb = (!opts.youngAdult && !opts.bathGuest && this.state && this.state.sandboxSpawn && this.state.sandboxSpawn.enabled) ? this.state.sandboxSpawn : null;
       const localCareer = cfg.SCENES[sceneId]?.localStreetCareer;
       const isLocalCareer = Boolean(localCareer && opts.streetEncounter && !opts.skipLocalStreetCareer && !opts.forceInternational &&
         !opts.highQuality && !opts.youngAdult && !opts.senior && !sb &&
@@ -817,6 +817,8 @@
       let age;
       if (isLocalCareer) {
         age = randInt(localCareer.minAge, localCareer.maxAge);
+      } else if (opts.bathGuest) {
+        age = opts.bathGuest === 'older' ? randInt(45, 68) : randInt(18, 44);
       } else if (opts.youngAdult) {
         age = 18;
       } else if (sb) {

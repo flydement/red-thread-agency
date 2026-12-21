@@ -15,6 +15,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      privateCompanionIntimacyPreference:true,n2HotelPreference:true,n2TalkPreference:true,countyHouseholdPressure:false});
     const me=person('pool-me','池边主角','F'),other=person('pool-other','另一角色','F'),
      fallback=person('pool-fallback','普通首选','M'),contact=person('pool-contact','聊过的池友','M'),extra=person('pool-extra','普通后补','M');
+    contact.age=45;
     e.state.members=[me,fallback,contact,extra,other];e.state.friends=[];e.state.marriages=[];e.state.dating=[];
     N2.select(GameUI,me.id);N2.recognize(contact);N2.save();
     const draw=()=>M3188BathCafe.begin('show',()=>0).draft.guests[0].p.id;

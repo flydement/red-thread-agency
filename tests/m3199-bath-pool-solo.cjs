@@ -14,6 +14,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      id,name,age:30,gender,status:'single',orientation:'hetero',privateDailyIntimacyPreference:true,
      n2TalkPreference:true,countyHouseholdPressure:false});
     const a=make('solo-a','池边甲','F'),peer=make('solo-p','聊过的池客','M'),other=make('solo-o','其它客人','M');
+    peer.age=45;
     Object.assign(e.state,{members:[a,peer,other],friends:[],marriages:[],dating:[]});
     N2.select(GameUI,a.id);N2.recognize(peer);
     for(const r of e.state.members){N2.profile(r.id).personalBalance=10000;N2.setEnergy(r.id,90);}

@@ -1930,21 +1930,38 @@
   ];
   function bathGuests(e,actor,rng=Math.random){
     const unit=()=>Math.max(0,Math.min(.999999,Number(rng())||0));
-    const amount=2+Math.floor(unit()*9),known=[],unknown=[],out=[];
+    const amount=2+Math.floor(unit()*9),out=[];
+    const olderMan=p=>p.gender==='M'&&Number(p.age)>=45;
+    const buckets={older:{known:[],unknown:[]},other:{known:[],unknown:[]}};
     for(const person of api().people()){
       if(person.id===actor.id||!adult(person)||!api().playable(person))continue;
-      (api().known(person.id)?known:unknown).push(person);
+      buckets[olderMan(person)?'older':'other'][api().known(person.id)?'known':'unknown'].push(person);
     }
-    const take=list=>list.splice(Math.floor(unit()*list.length),1)[0];
-    const add=(person,familiar)=>out.push({person,familiar});
-    const guest=()=>({...e.generateRandomCharacter('park',{gender:unit()<.5?'F':'M',forceRandom:true,youngAdult:true}),
+    const olderCount=amount===2?2:Math.min(amount-1,Math.ceil(amount*2/3));
+    const guest=key=>({...e.generateRandomCharacter('park',{gender:key==='older'||unit()>=.5?'M':'F',
+        forceRandom:true,bathGuest:key}),
       id:'bath-visitor-'+e.state.day+'-'+actor.id+'-'+out.length});
-    if(known.length)add(take(known),true);
-    add(unknown.length?take(unknown):guest(),false);
-    while(out.length<amount){
-      if(!known.length&&!unknown.length)add(guest(),false);
-      else if(!unknown.length||known.length&&unit()<.5)add(take(known),true);
-      else add(take(unknown),false);
+    const remaining={older:olderCount,other:amount-olderCount};
+    const take=(key,familiar)=>{
+      const list=buckets[key][familiar?'known':'unknown'];
+      if(!list.length)return false;
+      out.push({person:list.splice(Math.floor(unit()*list.length),1)[0],familiar});
+      remaining[key]--;return true;
+    };
+    // Preserve opportunities to see a familiar face and a new face without changing the age mix.
+    const keys=['older','other'];
+    keys.some(key=>remaining[key]>0&&take(key,true));
+    if(!keys.some(key=>remaining[key]>0&&take(key,false))){
+      const key=keys.find(key=>remaining[key]>0);
+      if(key){out.push({person:guest(key),familiar:false});remaining[key]--;}
+    }
+    for(const key of keys){
+      while(remaining[key]>0){
+        const familiar=unit()<.5;
+        if(!take(key,familiar)&&!take(key,!familiar)){
+          out.push({person:guest(key),familiar:false});remaining[key]--;
+        }
+      }
     }
     // Randomize seat order without changing the number of familiar or new guests.
     for(let i=out.length-1;i>0;i--){const j=Math.floor(unit()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
@@ -2009,7 +2026,7 @@
     }else{
       const entry=(id,label,sub)=>'<button type="button" class="btn-subtle m3181-bath-entry" data-n2-street="'+id+'"><strong>'+label+'</strong><small>'+sub+'</small></button>';
       body='<div class="county-plan"><strong>澡堂菜单</strong><div class="m3181-bath-menu">'+
-        entry('bath-pool','大汤池子','随机遇到 2–10 位客人')+entry('bath-master','搓澡师傅','指定部位清洁 · 可多选')+
+        entry('bath-pool','大汤池子','随机遇到 2–10 位客人 · 以 45 岁以上男性为主')+entry('bath-master','搓澡师傅','指定部位清洁 · 可多选')+
         entry('bath-cafe','二楼小馆','活动与保养')+'</div></div>'+wash;
     }
     openPanel(ui,title,actor,
