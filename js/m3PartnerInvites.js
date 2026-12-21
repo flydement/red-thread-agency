@@ -267,12 +267,14 @@
       <h3>${esc(title+(label?' · '+label:''))}</h3><p>${esc(choices[topic].desc)} ${esc(detail)}</p>
       <p>分别选择两人的意愿。默认未选；任一方不同意，都不会发生本次活动。</p>
       <form><p role="status" tabindex="-1" id="m352Status"></p>
+      ${intimate(topic,key)?window.M386ExperienceDetails?.activityMarkup(c.e,[own,other])||'':''}
       ${[own,other].map((p,i)=>`<fieldset><legend>${esc(p.name)}${i===0?'（当前角色）':''}</legend>
        <label class="m348-check"><input required type="radio" name="party${i}" value="yes">愿意进行这一次</label>
        <label class="m348-check"><input type="radio" name="party${i}" value="no">这次不愿意</label></fieldset>`).join('')}
       <button type="submit" class="btn-primary">一次提交两人的选择</button></form></section>`,'n2-street-modal');
     const el=document.querySelector('#m352InPerson');
     el.querySelector('[data-m352-back]').onclick=()=>open(ui,'',onBack);
+    window.M386ExperienceDetails?.bindActivity(el,()=>el.querySelectorAll('input[type=radio]').forEach(box=>{box.checked=false;}));
     el.querySelector('form').onsubmit=event=>{
       event.preventDefault();
       const active=view();
@@ -291,13 +293,13 @@
         const refused=first==='no'?own.id:other.id;
         res=actAs(viewAs(refused),entry.from===refused?'withdraw':'decline','');
       }else if(pending){
-        res=actAs(viewAs(entry.to),'accept','');
+        res=window.M386ExperienceDetails.withActivity(c.e,[own,other],el,()=>actAs(viewAs(entry.to),'accept',''));
       }else{
         const old=pair.m34PartnerInvite,history=pair.m34InviteHistory,oldState=old?.status,oldBoundary=pair.m35BoundariesAgreement;
         res=actAs(active,'send',kind,option,'',false);
         if(res.ok){
           const recipient=viewAs(other.id);
-          res=recipient?.pair===pair&&recipient.entry===pair.m34PartnerInvite?actAs(recipient,'accept',''):fail('本次邀约没有写入。');
+          res=recipient?.pair===pair&&recipient.entry===pair.m34PartnerInvite?window.M386ExperienceDetails.withActivity(c.e,[own,other],el,()=>actAs(recipient,'accept','')):fail('本次邀约没有写入。');
           if(!res.ok){
             if(old){old.status=oldState;pair.m34PartnerInvite=old;}else delete pair.m34PartnerInvite;
             if(history===undefined)delete pair.m34InviteHistory;else pair.m34InviteHistory=history;

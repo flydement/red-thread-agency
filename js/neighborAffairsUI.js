@@ -103,6 +103,7 @@
         ${deep?`<p class="item-desc">${deep.pregnancyReason?'深入交流仍须双方确认。怀孕选项当前不可用，只进行交流，不触发新孕期。':'深入交流须双方自行确认；怀孕选项另须两人都勾选，才进入 '+number(deep.pregnancyChance*100)+'% 的游戏判定；两人都不勾选也可以继续。'}</p>
         ${deep.reason?`<p class="item-desc" id="neighborDeepReason">${safe(deep.reason)}</p>`:''}
         <p class="item-desc">点人物头像，分别以两位当事人的身份选择；仅打开意愿选项不会记录同意。</p>
+        ${window.M386ExperienceDetails?.activityMarkup(eng,people)||''}
         <div class="neighbor-consent-people" role="group" aria-label="选择当前操作身份">
           ${people.map((p,i)=>`<button type="button" class="btn-subtle neighbor-consent-person" data-neighbor-consent-person="${i}" aria-expanded="false"
             aria-controls="neighborConsentForm${i}" aria-label="以${safe(p.name)}的身份设置意愿">
@@ -233,10 +234,14 @@
     });
     safeConfirm?.addEventListener('click',()=>performExtra(()=>window.NeighborAffairs.safeInteract(eng,threadId)));
     sheet.querySelector('#neighborOrdinaryConfirm')?.addEventListener('click',()=>performExtra(()=>window.NeighborAffairs.ordinaryInteract(eng,threadId)));
+    window.M386ExperienceDetails?.bindActivity(sheet,()=>{
+      for(const box of [...consents,...pregnancy])box.checked=false;
+      consents[0]?.dispatchEvent(new Event('change',{bubbles:true}));
+    });
     deepConfirm?.addEventListener('click',()=>performExtra(()=>{
       const pregnancyConsentIds=picked(pregnancy);
-      return window.NeighborAffairs.deepInteract(eng,threadId,
-        {consentIds:picked(consents),selfReliefIds:picked(relief),...(pregnancyConsentIds.length?{pregnancyConsentIds}:{})});
+      return window.M386ExperienceDetails.withActivity(eng,people,sheet,()=>window.NeighborAffairs.deepInteract(eng,threadId,
+        {consentIds:picked(consents),selfReliefIds:picked(relief),...(pregnancyConsentIds.length?{pregnancyConsentIds}:{})}));
     }));
     const revealActor=sheet.querySelector('#neighborRevealActor'),revealAccept=sheet.querySelector('#neighborRevealAccept');
     const revealConfirm=sheet.querySelector('#neighborRevealConfirm');

@@ -172,7 +172,8 @@
        ${reason?`<p>${esc(reason)}</p>`:`<fieldset class="m336-neon-confirm" data-m336-confirm="${action}">
          <legend>${offered?'当晚约确认':'私密剧情确认'}</legend>
          <p>在这里分别代入两位人物作答，不用切换身份。选项默认不勾选，任何一位不愿意都可以结束。</p>
-         ${[a,b].map(p=>`<label><input type="checkbox" value="${esc(p.id)}"><span>${esc(p.name)} ${what}</span></label>`).join('')}
+         ${offered?'':window.M386ExperienceDetails?.activityMarkup(E(),[a,b])||''}
+         ${[a,b].map(p=>`<label><input type="checkbox" data-m398-neon-consent value="${esc(p.id)}"><span>${esc(p.name)} ${what}</span></label>`).join('')}
          ${legacyNote}
          <button type="button" class="btn-subtle" data-m332-night="${action}" disabled>${offered?'确认当晚约':'确认并结束剧情'}</button>
        </fieldset>`}
@@ -258,15 +259,19 @@
    });
    const group=pane.querySelector('[data-m336-confirm]');
    if(group)group.onchange=()=>{
-     group.querySelector('button').disabled=group.querySelectorAll('input:checked').length!==2;
+     group.querySelector('[data-m332-night]').disabled=group.querySelectorAll('[data-m398-neon-consent]:checked').length!==2;
    };
+   window.M386ExperienceDetails?.bindActivity(group,()=>{
+     group.querySelectorAll('[data-m398-neon-consent]').forEach(box=>{box.checked=false;});group.onchange();
+   });
    pane.querySelectorAll('[data-m332-night]').forEach(el=>el.onclick=()=>{
      if(!pane.isConnected||S()!==state||N().actor()?.id!==a.id||!venue())return;
      const action=el.dataset.m332Night;
      if(action==='back')return onBack?onBack():ui.closeModal();
      if(action==='today'||action==='yesterday')return go('',action==='today'?c.day:c.day-1);
-     const confirmations=action===group?.dataset.m336Confirm?Array.from(group.querySelectorAll('input:checked'),el=>el.value):null;
-     const result=act(action,confirmations||el.dataset.m332Line||target?.value||'',match?.day);
+     const confirmations=action===group?.dataset.m336Confirm?Array.from(group.querySelectorAll('[data-m398-neon-consent]:checked'),el=>el.value):null;
+     const run=()=>act(action,confirmations||el.dataset.m332Line||target?.value||'',match?.day);
+     const result=action==='tonightConfirmPrivate'?window.M386ExperienceDetails.withActivity(E(),[a,b],group,run):run();
      if(result.ok){
        if(['pick','pickPeer','withdraw'].includes(action))delete filters.target;
        ui.renderAll?.();

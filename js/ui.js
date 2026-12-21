@@ -4486,6 +4486,10 @@
           <p class="item-desc" id="profileSpouseIntimacyFeedback" role="status">${e(opts.spouseIntimacyFeedback||v.reason||(v.canAct?'双方目前都愿意，可选择一项。':'有一方目前不愿意，不会进行恩爱。'))}</p>
           ${v.canAct?`<fieldset class="spouse-intimacy-risk"><legend>只用于冒险恩爱的生育确认（选填）</legend>
             ${v.decisions.map(d=>`<label><input type="checkbox" data-intimacy-pregnancy="${e(d.person.id)}"> ${e(d.person.name)}同意生育风险</label>`).join('')}</fieldset>`:''}
+          ${v.canAct?window.M386ExperienceDetails?.activityMarkup(window.GameEngine,v.decisions.map(d=>d.person))||'':''}
+          <div data-m398-spouse-consent hidden>
+            ${v.decisions.map(d=>`<label class="county-opt"><input type="checkbox"> ${e(d.person.name)} 同意本次选择</label>`).join('')}
+          </div>
           <div class="spouse-intimacy-actions">${modes.map(([key,m])=>`<button type="button" class="btn-subtle" data-spouse-intimacy="${key}" ${v.canAct?'':'disabled'}><strong>${m.label}</strong><small>${labels[key]}</small></button>`).join('')}
 </div>
         </details>`;
@@ -5434,9 +5438,18 @@
           }else reopenProfile({spouseIntimacyFeedback:out.msg,keepSpouseIntimacy:true});
         };
         intimacyBox.querySelector('select')?.addEventListener('change',ev=>finish(game.prefer(engine,marriedRec.id,ch.id,ev.target.value)));
+        const pair=[marriedRec.male,marriedRec.female],confirm=intimacyBox.querySelector('[data-m398-spouse-consent]');
+        window.M386ExperienceDetails?.bindActivity(intimacyBox,()=>{
+          confirm.hidden=!window.M386ExperienceDetails.activitySelection(intimacyBox).length;
+          for(const box of confirm.querySelectorAll('input'))box.checked=false;
+        });
         intimacyBox.querySelectorAll('[data-spouse-intimacy]').forEach(btn=>btn.addEventListener('click',()=>{
           const ids=[...intimacyBox.querySelectorAll('[data-intimacy-pregnancy]:checked')].map(el=>el.dataset.intimacyPregnancy);
-          finish(game.act(engine,marriedRec.id,ch.id,btn.dataset.spouseIntimacy,{pregnancyIds:ids}));
+          if(confirm&&!confirm.hidden&&confirm.querySelector('input:not(:checked)')){
+            intimacyBox.querySelector('[role=status]').textContent='请双方分别确认本次分类。';return;
+          }
+          finish(window.M386ExperienceDetails.withActivity(engine,pair,intimacyBox,()=>
+            game.act(engine,marriedRec.id,ch.id,btn.dataset.spouseIntimacy,{pregnancyIds:ids})));
         }));
         intimacyBox.querySelector('#profileSpouseIntimacyConflict')?.addEventListener('click',()=>finish(game.conflict(engine,marriedRec.id,ch.id)));
       }

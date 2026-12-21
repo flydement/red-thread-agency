@@ -901,6 +901,11 @@
       newPartnerForDisclose,disclosedToCurrentNew,recentTransfers}=data;
     return `<details class="county-plan" id="n2ThirdPartyPlay" open><summary>第三者互动与账本（${activeThird.row.state==='open'?'公开':'秘密'} · 互动 ${tpPairCount} 次 · 亲密 ${clamp100(activeThird.row.affection,55)} · 暴露风险 ${clamp100(activeThird.row.exposureRisk,15)}${tpDivorceBonusPct?' · 离婚风险加成 +'+tpDivorceBonusPct+'%':''}）</summary>
         ${tpDivorceBonusPct?`<p class="item-desc" style="margin:2px 0 6px;">当前因第三者互动 ${tpPairCount} 次带来<strong>离婚风险加成：+${tpDivorceBonusPct}%</strong>${tpPairCount>=10?'（高危：婚变风险大幅上升）':tpPairCount>=4?'（提醒：婚变风险上升）':'（影响轻微）'}</p>`:''}
+        ${activeThird.row.state==='pressured'?'':window.M386ExperienceDetails?.activityMarkup(engine(),[actor,p])||''}
+        <div data-m398-third-consent hidden>
+          <label class="county-opt"><input type="checkbox" data-m398-third> ${esc(actor.name)} 同意本次选择</label>
+          <label class="county-opt"><input type="checkbox" data-m398-third> ${esc(p.name)} 同意本次选择</label>
+        </div>
         <div class="county-choices m342-couple-actions" aria-label="两人互动">
           <button type="button" class="btn-subtle" data-n2-tp-act="normal">私下温存</button>
           <button type="button" class="btn-subtle" data-n2-tp-act="quick">匆匆一聚</button>
@@ -946,12 +951,22 @@
       root.querySelector('#n2TpFeeRoute').textContent=`维持费：${feePayer.name} → ${feeRecipient.name} · ${fee}。使用双方个人钱包，不走事务所经费。`;
       root.querySelector('[data-n2-tp-act=maintain]').textContent=`${receivingFee?'收取':'支付'}维持费 · ${fee}`;
     });
+    const thirdConsent=root.querySelector('[data-m398-third-consent]');
+    window.M386ExperienceDetails?.bindActivity(root,()=>{
+      if(!thirdConsent)return;
+      thirdConsent.hidden=!window.M386ExperienceDetails.activitySelection(root).length;
+      for(const box of thirdConsent.querySelectorAll('input'))box.checked=false;
+    });
     root.querySelectorAll('[data-n2-tp-act]').forEach(btn=>btn.addEventListener('click',()=>{
       if(!active()||!activeThird)return;
       const act=btn.dataset.n2TpAct;
       const variant=act==='maintain'?(root.querySelector('#n2TpMaintainTier')?.value||'steady'):
         act==='request_fee'?(root.querySelector('#n2TpFeeTier')?.value||'mid'):'';
-      const out=thirdPartyAction(activeThird.m.id,p.id,act,{variant});
+      const privateAct=['normal','quick','special','extreme'].includes(act),run=()=>thirdPartyAction(activeThird.m.id,p.id,act,{variant});
+      if(privateAct&&thirdConsent&&!thirdConsent.hidden&&thirdConsent.querySelector('input:not(:checked)')){
+        ui.toast?.('请双方分别确认本次选择。','warn');return;
+      }
+      const out=privateAct?window.M386ExperienceDetails.withActivity(engine(),[actor,p],root,run):run();
       ui.toast?.(out.msg,out.ok?(out.paid===false?'warn':'jade'):'warn');
       if(out.ok)ui.renderAll();
       reopen(out);

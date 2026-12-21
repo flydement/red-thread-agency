@@ -206,6 +206,7 @@
    ${kind!=='social'&&!adultOn()?'<p>开启成人剧情后可安排；普通活动不受影响。</p>':
     confirming?`<form id="m348Confirm"><fieldset><legend>逐位确认 · 无需切换人物</legend><p>未勾选就不算同意。本次可以直接取消，不会扣费或记次数。</p>
      ${kind==='social'&&way==='twist'?'<p>本次玩法：'+esc(sidePaths[scene])+'</p>':''}
+     ${kind!=='social'?window.M386ExperienceDetails?.activityMarkup(E(),test.people)||'':''}
      ${test.people.map(p=>`<label class="m348-check"><input type="checkbox" name="person" value="${esc(p.id)}"><span>${esc(p.name)} · ${p.age} 岁${p.id===a.id?'（本人）':''} · 同意本次活动</span></label>`).join('')}</fieldset>
      <div class="county-choices"><button class="btn-subtle" type="button" data-m348-back>返回选人</button><button class="btn-subtle" type="button" data-m348-cancel>取消本次</button><button class="btn-primary" type="submit" disabled>确认并完成</button></div></form>`:
     `<form id="m348Choose"><label class="n2-label">按姓名或性别筛选<input type="search" id="m348Search" placeholder="例如：李、女"></label>
@@ -235,10 +236,14 @@
   };
   const form=root.querySelector('#m348Confirm');
   if(form){
-   form.onchange=()=>{form.querySelector('[type=submit]').disabled=!!form.querySelector('input:not(:checked)');};
+   form.onchange=()=>{form.querySelector('[type=submit]').disabled=!!form.querySelector('input[name=person]:not(:checked)');};
+   window.M386ExperienceDetails?.bindActivity(form,()=>{
+     form.querySelectorAll('input[name=person]').forEach(box=>{box.checked=false;});form.onchange();
+   });
    form.onsubmit=e=>{
     e.preventDefault();
-    const result=finish(draft,[...form.querySelectorAll('input:checked')].map(x=>x.value));
+    const run=()=>finish(draft,[...form.querySelectorAll('input[name=person]:checked')].map(x=>x.value));
+    const result=kind==='social'?run():window.M386ExperienceDetails.withActivity(E(),test.people,form,run);
     if(!stillHere()){ui.closeModal();return;}
     if(result.ok)ui.renderAll?.();
     again(kind,result.ok?[]:guestIds,result.ok?'pick':'confirm',result.msg,way);

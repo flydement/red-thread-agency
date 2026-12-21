@@ -107,7 +107,7 @@
     };
     const unprotected=view.usingProtection===false,completed=[],qualifying=[];
     const planned=D().planClub(c.e,c.a,guests,{
-      fixedCount:Array.isArray(r.candidateIds)?null:legacyCount(r),focus:view.focus,seed:r.ticket,rng:drawRng
+      fixedCount:Array.isArray(r.candidateIds)?null:legacyCount(r),focus:view.focus,types:view.types,seed:r.ticket,rng:drawRng
     });
     if(!planned.length)return fail('没有符合双方选择的类型，未计次。');
     c.e.state.m36Experience={...before};
@@ -184,6 +184,7 @@
           '<label class="n2-label">本场类型偏好 <select id="m392ClubFocus"><option value="">按普通权重抽</option>'+
           eligibleFocus.map(k=>'<option value="'+esc(k)+'" '+(k===focus?'selected':'')+'>'+esc(D().actLabels[k])+'</option>').join('')+
           '</select><small class="m390-club-note">只提高该类型权重，不会抽到对方未接受的类型。</small></label>':'')+
+        (selected.length?D().activityMarkup(c.e,confirmations,{soberByFlow:true}):'')+
         '<label class="m390-club-check m390-club-protection"><input type="checkbox" id="m390Protection" '+(protection?'checked':'')+
         '><span><strong>使用安全措施</strong><small id="m390ProtectionStatus">'+esc(protectionLabel(protection))+'</small></span></label>'+
         (selected.length?'<fieldset class="m390-club-confirm"><legend>你和每位选中对象分别确认</legend>'+
@@ -203,7 +204,7 @@
     const inputsFor=key=>[...root.querySelectorAll('['+key+']')];
     const chosen=key=>inputsFor(key).filter(i=>i.checked).map(i=>i.getAttribute(key));
     const snapshot=()=>({ids:chosen('data-m389-clear'),selected:chosen('data-m391-pick'),
-      usingProtection:at('m390Protection')?.checked,sober:at('m389ClubSober')?.checked,focus:at('m392ClubFocus')?.value});
+      usingProtection:at('m390Protection')?.checked,sober:at('m389ClubSober')?.checked,focus:at('m392ClubFocus')?.value,types:D().activitySelection(root)});
     const act=(id,fn)=>at(id)?.addEventListener('click',()=>{
       if(!root.isConnected||context()?.a?.id!==c.a.id)return;
       const old=snapshot(),res=fn(old);open(ui,back,res,res.ok?{}:old);
@@ -215,7 +216,7 @@
     root.addEventListener('change',e=>{
       if(e.target.hasAttribute('data-m391-pick')){
         const v=snapshot(), focus=e.target.getAttribute('data-m391-pick'), scroll=document.getElementById('modalSheet')?.scrollTop||0;
-        open(ui,back,null,{...v,ids:[]});
+        open(ui,back,null,{...v,ids:[],types:[]});
         for(const control of document.querySelectorAll('#m389Club [data-m391-pick]'))if(control.getAttribute('data-m391-pick')===focus)control.focus({preventScroll:true});
         if(document.getElementById('modalSheet'))document.getElementById('modalSheet').scrollTop=scroll;
         return;
@@ -227,12 +228,14 @@
       }
       sync();
     });
+    for(const box of root.querySelectorAll('[data-m398-type]'))box.checked=inputs.types?.includes(box.value)===true;
+    D().bindActivity(root,()=>{for(const box of inputsFor('data-m389-clear'))box.checked=false;sync();});
     sync();
     at('m389ClubBack').addEventListener('click',back);
     at('m394TheatreOpen')?.addEventListener('click',()=>{if(root.isConnected)window.M394Theatre.open(ui,()=>open(ui,back,result,snapshot()));});
     act('m389ClubPay',pay);act('m389ClubStop',stop);
     act('m389ClubInvite',v=>invite({sober:v.sober}));
-    act('m389ClubFinish',v=>finish(v.ids,{day:c.day,actor:c.a.id,selected:v.selected,ticket:r?.ticket,usingProtection:v.usingProtection,focus:v.focus}));
+    act('m389ClubFinish',v=>finish(v.ids,{day:c.day,actor:c.a.id,selected:v.selected,ticket:r?.ticket,usingProtection:v.usingProtection,focus:v.focus,types:v.types}));
   }
   window.M389Nightclub=Object.freeze({open,context,pay,invite,stop,finish});
 })();

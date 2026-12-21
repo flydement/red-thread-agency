@@ -27,7 +27,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const ids=all.ids,q=s=>page.locator(s),get=()=>page.evaluate(([a,b,c])=>[N2.balance(a,'personal'),GameEngine.state.money,
       M3StreetPlay.counts(a).market,M3StreetPlay.counts(b).market,M3StreetPlay.counts(c).market],ids);
    const select=async (...people)=>{for(const id of people)await q('#m348Choose input[value="'+id+'"]').check();await q('#m348Choose [type=submit]').click();};
-   const confirm=async()=>{for(const node of await q('#m348Confirm input').all())await node.check();await q('#m348Confirm [type=submit]').click();};
+   const confirm=async()=>{for(const node of await q('#m348Confirm input[name=person]').all())await node.check();await q('#m348Confirm [type=submit]').click();};
    await q('[data-m348-street]').click();
    assert.match(await q('#m348Street h3').innerText(),/一篮菜比价/);
    await q('#m348Search').fill('女');assert.equal(await q('#m348Choose label[data-m348-search]:visible').count()>=1,true);await q('#m348Search').clear();
@@ -42,7 +42,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await q('[data-m348-kind=duo]').click();await select(ids[1]);await confirm();
    assert.deepEqual((await get()).slice(0,2),[1904,all.office]);
    await q('[data-m348-kind=group]').click();await select(ids[1],ids[2],ids[3],ids[4]);
-   assert.equal(await q('#m348Confirm input').count(),5);
+   assert.equal(await q('#m348Confirm input[name=person]').count(),5);
    await confirm();
    const result=await get();
    assert.deepEqual(result.slice(0,2),[1746,all.office]);

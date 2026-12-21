@@ -137,6 +137,7 @@
    const rule=window.M3StreetPlay.quote(scene,'duo');
    return '<form data-m354-action="'+action+'"><fieldset><legend>'+(action==='arrive'?'签到确认（免费）':'可选：再多留一会儿')+'</legend>'+
     '<p>'+(action==='arrive'?'确认两人都愿意赴约。赴约不代表同意任何后续亲密。':'确认的是本次亲密安排。两人都愿意且条件满足才结算；淡出。基础精力每人 −'+rule.energy+'，当前操作者个人钱包 ¥'+rule.price+'。')+'</p>'+
+    (action==='private'?window.M386ExperienceDetails?.activityMarkup(E(),[a,peer])||'':'')+
     [a,peer].map(x=>'<label class="m348-check"><input name="consent" type="checkbox" value="'+esc(x.id)+'"><span>'+esc(x.name)+' · 本人同意这一次</span></label>').join('')+
     '</fieldset><button type="submit" class="btn-primary" disabled>'+(action==='arrive'?'完成本次赴约':'双方确认后完成')+'</button></form>';
   }
@@ -169,10 +170,13 @@
    const row=local.find(r=>key(r)===node.dataset.m354Row), form=node.querySelector('form');
    node.querySelector('[data-m354-cancel]')?.addEventListener('click',()=>same()?done(settled(row,'cancel')):ui.closeModal());
    if(!form)return;
-   form.addEventListener('change',()=>{form.querySelector('button').disabled=!!form.querySelector('input:not(:checked)');});
+   const sync=()=>{form.querySelector('[type=submit]').disabled=!!form.querySelector('input[name=consent]:not(:checked)');};
+   form.addEventListener('change',sync);
+   window.M386ExperienceDetails?.bindActivity(form,()=>{form.querySelectorAll('[name=consent]').forEach(x=>{x.checked=false;});sync();});
    form.addEventListener('submit',e=>{
     e.preventDefault();if(!same())return ui.closeModal();
-    done(settled(row,form.dataset.m354Action,new FormData(form).getAll('consent')));
+    const run=()=>settled(row,form.dataset.m354Action,new FormData(form).getAll('consent'));
+    done(form.dataset.m354Action==='private'?window.M386ExperienceDetails.withActivity(E(),[a,other(row,id)],form,run):run());
    });
   });
  }

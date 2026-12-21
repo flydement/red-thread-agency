@@ -4,12 +4,12 @@
     hand:'手交',oral:'口交',chest:'胸推',foot:'足交',vaginal:'阴交',anal:'肛交',sm:'SM',exposure:'露出'
   });
   const future=Object.freeze({
-    fist:'拳交',dog:'犬交',horse:'马交',servitude:'性奴',urine:'饮尿',swallow:'吞精',
-    scope:'内窥',wax:'滴蜡',props:'道具',intoxication:'灌醉'
+    fist:'拳交',dog:'犬交（模型道具）',horse:'马交（模型道具）',servitude:'性奴（自愿角色扮演）',urine:'饮尿',swallow:'吞精',
+    scope:'内窥',wax:'滴蜡',props:'道具',intoxication:'灌醉（清醒后确认）'
   });
   const keys=Object.keys(types),rangeKeys=[...keys,...Object.keys(future)];
   const range={...types,...future};
-  const supportedExtra=['fist','urine','swallow','scope','wax','props'];
+  const supportedExtra=['fist','urine','swallow','scope','wax','props','servitude','dog','horse','intoxication'];
   const supportedKeys=[...keys,...supportedExtra];
   const southeast=new Set(['马来西亚','新加坡','泰国','越南','印度尼西亚','印尼','菲律宾','缅甸','柬埔寨','老挝','文莱','东帝汶']);
   const standard=['hand','oral','chest','foot','vaginal'];
@@ -31,6 +31,58 @@
   const clubRange=(e,a,b)=>supportedKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k)&&
     (k!=='vaginal'||a.gender==='F'||b.gender==='F'));
   const selected=(e,id)=>Array.isArray(row(e,id)?.accepted386)?row(e,id).accepted386:standard;
+  const livePlans=new WeakMap();
+  const identity=people=>JSON.stringify(people.map(p=>p.id).sort());
+  function commonTypes(e,people){
+    if(!Array.isArray(people)||people.length<2||!people.every(adult)||new Set(people.map(p=>p.id)).size!==people.length)return [];
+    return supportedKeys.filter(k=>people.every(p=>selected(e,p.id).includes(k))&&
+      (k!=='vaginal'||people.some(p=>p.gender==='F')));
+  }
+  const html=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function activityMarkup(e,people,{soberByFlow=false}={}){
+    if(!window.M3Experience?.enabled(e))return '';
+    const list=commonTypes(e,people);
+    return '<details data-m398-activity class="m386-subfold"><summary>本次活动分类 <span>可多选</span></summary>'+
+      '<div class="m386-fold-content"><p class="m386-caption">'+(list.length?
+      '只显示所有参加者共同接受的分类。不勾选则沿用默认；分类设置不替代本次同意。':'暂无共同接受的分类。不会强制增加明细。')+'</p>'+
+      (list.length?'<button type="button" class="btn-subtle" data-m398-all>全选分类</button> <button type="button" class="btn-subtle" data-m398-none>清空</button><div class="m386-choice-grid">'+
+        list.map(k=>'<label><input type="checkbox" data-m398-type value="'+k+'"> '+range[k]+'</label>').join('')+'</div>':'')+
+      (!soberByFlow&&list.includes('intoxication')?'<fieldset data-m398-sobriety hidden><legend>此剧情标签仅限清醒后</legend>'+
+        people.map(p=>'<label class="county-opt"><input type="checkbox" data-m398-sober> '+html(p.name)+' 已清醒并同意记录本项</label>').join('')+
+        '<p class="m386-caption">未逐人确认时，本项不计入。</p></fieldset>':'')+'</div></details>'+descriptionsMarkup();
+  }
+  const activitySelection=root=>[...(root?.querySelectorAll('[data-m398-type]:checked')||[])].map(box=>box.value);
+  function bindActivity(root,onChange=()=>{}){
+    const panel=root?.querySelector('[data-m398-activity]');
+    if(!panel||panel.dataset.bound398)return;
+    panel.dataset.bound398='yes';
+    const sobriety=panel.querySelector('[data-m398-sobriety]');
+    const changed=()=>{
+      if(sobriety){
+        const hidden=!panel.querySelector('[data-m398-type][value=intoxication]:checked');
+        if(hidden||sobriety.hidden)for(const box of sobriety.querySelectorAll('input'))box.checked=false;
+        sobriety.hidden=hidden;
+      }
+      onChange();
+    };
+    panel.addEventListener('change',event=>{if(event.target.matches('[data-m398-type],[data-m398-sober]'))changed();});
+    panel.addEventListener('click',event=>{
+      const control=event.target.closest('[data-m398-all],[data-m398-none]');
+      if(!control)return;
+      for(const box of panel.querySelectorAll('[data-m398-type]'))box.checked=control.hasAttribute('data-m398-all');
+      changed();
+    });
+  }
+  function withActivity(e,people,root,fn){
+    const chosen=activitySelection(root);
+    if(!chosen.length||!people.every(adult))return fn();
+    const prev=livePlans.get(e);
+    const sober=[...(root?.querySelectorAll('[data-m398-sober]')||[])];
+    livePlans.set(e,{key:identity(people),types:commonTypes(e,people).filter(k=>chosen.includes(k)&&
+      (k!=='intoxication'||(sober.length===people.length&&sober.every(box=>box.checked))))});
+    try{return fn();}
+    finally{if(prev)livePlans.set(e,prev);else livePlans.delete(e);}
+  }
   // The preset is expressly described before joining. An explicit custom range still wins.
   function allowsPreset(e,person,preset){
     if(!adult(person)||!Object.hasOwn(presets,preset))return false;
@@ -58,12 +110,12 @@
     return ()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};
   }
   const weights={hand:30,oral:34,chest:16,foot:6,anal:5,sm:1,exposure:1,vaginal:0,
-    fist:2,urine:2,swallow:4,scope:2,wax:4,props:5};
+    fist:2,urine:2,swallow:4,scope:2,wax:4,props:5,servitude:2,dog:2,horse:2,intoxication:1};
   function drawTypes(allowed,extraVariety,chestBoost,rng){
     const main=allowed.includes('vaginal'),out=main?['vaginal']:[];
     const common=['hand','oral'].filter(k=>allowed.includes(k));
     out.push(...common);
-    const pool=allowed.filter(k=>!['vaginal','hand','oral'].includes(k)&&
+    const pool=allowed.filter(k=>!['vaginal','hand','oral','intoxication'].includes(k)&&
       (k!=='sm'||rng()<.025)&&(k!=='exposure'||rng()<.015));
     let slots=(extraVariety?4+(rng()<.35?1:0):3)-common.length;
     const weight=k=>weights[k]*(k==='chest'&&chestBoost?3:1);
@@ -96,7 +148,7 @@
     else if(sex(a)===sex(b))tally(row.dem,'same',i);
   }
   const clubWeights={hand:25,oral:27,chest:13,foot:6,vaginal:27,anal:10,sm:2,exposure:2,
-    fist:2,urine:2,swallow:4,scope:2,wax:4,props:5};
+    fist:2,urine:2,swallow:4,scope:2,wax:4,props:5,servitude:2,dog:2,horse:2,intoxication:1};
   const unit=rng=>Math.min(.99999999,Math.max(0,Number(rng())||0));
   function chooseClubType(available,focus,rng){
     const weight=k=>clubWeights[k]*(k===focus?8:1);
@@ -104,8 +156,8 @@
     return available.find(k=>(draw-=weight(k))<0);
   }
   const clubLimit=n=>Math.min(30,12+6*(Math.max(1,n)-1));
-  function planClub(e,a,guests,{fixedCount,focus='',seed='',rng=randomFor(JSON.stringify([e.state.day,a.id,seed]))}={}){
-    const options=guests.map(p=>({id:p.id,range:clubRange(e,a,p),acts:{},occurrences:0})).filter(x=>x.range.length);
+  function planClub(e,a,guests,{fixedCount,focus='',types:chosen,seed='',rng=randomFor(JSON.stringify([e.state.day,a.id,seed]))}={}){
+    const options=guests.map(p=>({id:p.id,range:clubRange(e,a,p).filter(k=>!chosen?.length||chosen.includes(k)),acts:{},occurrences:0})).filter(x=>x.range.length);
     if(!options.length)return [];
     const ceiling=clubLimit(options.length);
     const total=Number.isSafeInteger(fixedCount)&&fixedCount>=1&&fixedCount<=5?fixedCount:
@@ -171,6 +223,7 @@
       }
       return d;
     }
+    const plan=livePlans.get(e), chosen=plan?.key===identity(people)?plan.types:null;
     const ranges=people.map(p=>new Set(selected(e,p.id))),boosted=people.map(p=>boost(e,p.id));
     for(let i=0;i<people.length;i++){
       const a=people[i],x=d.get(a.id);
@@ -179,7 +232,7 @@
         const allowed=supportedKeys.filter(k=>ranges[i].has(k)&&ranges[j].has(k)&&
           (k!=='vaginal'||sex(a)==='F'||sex(b)==='F'));
         addPeer(x,a,b,peerCount);addPeer(y,b,a,peerCount);
-        for(let r=0;r<perPeer;r++)for(const k of drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng)){
+        for(let r=0;r<perPeer;r++)for(const k of (chosen?allowed.filter(k=>chosen.includes(k)):drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng))){
           tally(x.acts,k);tally(y.acts,k);
         }
       }
@@ -271,7 +324,21 @@
       opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>特殊分类 <span>全局设置</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。已支持的分类不限地点，只在双方共同接受且确认完成后参与统计；未接入结算的分类不会自动计次。</p>'+
       opts(Object.keys(future))+'</div></details><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
-      '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>';
+      '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>'+descriptionsMarkup();
+  }
+  const descriptions={
+    hand:'以手部亲密接触为主的分类。', oral:'以口部亲密接触为主的分类。', chest:'以胸部亲密接触为主的分类。',
+    foot:'以足部亲密接触为主的分类。', vaginal:'游戏内的阴道性交分类；生育判定另看当次设置。',
+    anal:'游戏内的肛门性交分类，不会单独触发生育判定。', sm:'成年人自愿、事前明确边界的角色互动分类。',
+    exposure:'自愿展示的分类，不默认公开，也不改变关系状态。', fist:'仅用于成人私密活动的类型记录，不模拟具体动作。',
+    dog:'仅指动物造型模型道具，不涉及真实动物。', horse:'仅指马造型模型道具，不涉及真实动物。',
+    servitude:'双方自愿的角色扮演标签，不代表现实身份或强制关系。', urine:'仅作游戏偏好与统计分类，不模拟具体行为。', swallow:'仅作游戏偏好与统计分类，不模拟具体行为。',
+    scope:'道具主题标签，不模拟检查、诊疗或操作过程。', wax:'道具主题标签，不模拟操作过程。', props:'使用虚构道具主题的分类。',
+    intoxication:'只记录酒后已清醒且逐人重新同意的剧情；醉酒或无法确认时不计入。'
+  };
+  function descriptionsMarkup(){
+    return '<details class="m386-subfold"><summary>性交内容描述</summary><dl class="m386-fold-content">'+
+      rangeKeys.map(key=>'<div><dt><strong>'+range[key]+'</strong></dt><dd>'+descriptions[key]+'</dd></div>').join('')+'</dl></details>';
   }
   function bind(root,id){
     const form=root?.querySelector('#m386ExperienceOptions');
@@ -300,5 +367,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,clubRange,planClub,clubLimit,background,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,commonTypes,clubRange,planClub,clubLimit,background,actLabels:range});
 })();

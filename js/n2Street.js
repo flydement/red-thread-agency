@@ -1221,6 +1221,7 @@
       '<p class="item-desc">参与者：'+safe(ui,participants.map(p=>hotelPersonLabel(p)).join('、'))+'</p>'+
       '<p class="item-desc">精力预计消耗：<strong id="n2HotelEnergyPreview">'+(5*participants.length)+'</strong> 点'+safe(ui,trioHint)+'。任何一方不同意，可以返回且不扣费。</p>'+
       (bonusPreview.length?'<p class="item-desc">完成后进个人钱包的经验酬金：'+safe(ui,bonusPreview.map(x=>x.person.name+' +'+xp.cash(x.amount)).join('、'))+'。</p>':'')+
+      (window.M386ExperienceDetails?.activityMarkup(window.GameEngine,participants)||'')+
       '<fieldset class="n2-consent"><legend>入住确认</legend>'+
       opt('n2HotelActorAgree',actor.name+' 同意本次入住及私密剧情')+
       guests.map((g,i)=>opt('n2HotelGuestAgree_'+i,g.name+' 同意本次入住及私密剧情')).join('')+
@@ -1261,6 +1262,10 @@
           submit.disabled=!mutual()||!canPay(actor,price);
         };
         root.addEventListener('change',sync);sync();
+        window.M386ExperienceDetails?.bindActivity(root,()=>{
+          for(const box of root.querySelectorAll('[id^=n2HotelActorAgree],[id^=n2HotelGuestAgree]'))box.checked=false;
+          sync();
+        });
         listen(root,'cancel',back);
         listen(root,'checkin',()=>{
           if(!root.isConnected||!mutual()||!sameActor(actor)||!available()){back();return;}
@@ -1280,7 +1285,8 @@
           }
           const askFee=checked('n2HotelAskServiceFee');
           model.recordHotelCheckin?.(participants,'宜家酒店');
-          window.PrivateHistory?.recordMany?.(window.GameEngine,participants,{unprotected:agreedRisk,activity:'hotel'});
+          window.M386ExperienceDetails.withActivity(window.GameEngine,participants,root,()=>
+            window.PrivateHistory?.recordMany?.(window.GameEngine,participants,{unprotected:agreedRisk,activity:'hotel'}));
           const xpNote=participants.map(p=>xp?.settle(p)||'').filter(Boolean).join(' ');
           const bargainAmt=Number(bSel?.value)||0;
           const bargain=resolveHotelBargain(actor,bargainAmt,model,Math.random);

@@ -311,6 +311,7 @@
       ui.openModal(`<section id="pcIntimateDialog" aria-labelledby="pcIntimateTitle">
         <h2 class="section-heading" id="pcIntimateTitle" tabindex="-1">${esc(title)} · 双方确认</h2>
         <p class="item-desc">${esc(explanation)} 任何一方都可以取消。</p>
+        ${mode==='plan'?'':window.M386ExperienceDetails?.activityMarkup(eng,active.people)||''}
         <div class="county-choices">${active.people.map(p=>`<button type="button" class="btn-subtle" data-pc-intimate-person="${esc(p.id)}">以 ${esc(p.name)} 的身份同意</button>`).join('')}</div>
         <p class="item-desc" id="pcIntimateFeedback" role="status"></p>
         <button type="button" class="btn-subtle" id="pcIntimateCancel">暂不继续</button>
@@ -327,8 +328,16 @@
       watch.observe(sheet,{childList:true});
       panel.querySelector('#pcIntimateTitle').focus({preventScroll:true});
       panel.querySelector('#pcIntimateCancel').addEventListener('click',close);
+      window.M386ExperienceDetails?.bindActivity(panel,()=>{
+        api.cancelIntimate(eng,active.id);
+        for(const btn of panel.querySelectorAll('[data-pc-intimate-person]')){
+          btn.disabled=false;btn.textContent=btn.textContent.replace(/ · 已确认$/,'');
+        }
+        panel.querySelector('#pcIntimateFeedback').textContent='分类已更新，请双方重新确认。';
+      });
       panel.querySelectorAll('[data-pc-intimate-person]').forEach(btn=>btn.addEventListener('click',()=>{
-        const out=api.intimate(eng,active.id,btn.dataset.pcIntimatePerson,'confirm',{mode});
+        const run=()=>api.intimate(eng,active.id,btn.dataset.pcIntimatePerson,'confirm',{mode});
+        const out=mode==='plan'?run():window.M386ExperienceDetails.withActivity(eng,active.people,panel,run);
         if(out.completed){
           close();commit(out,{area:'intimate',focus:`[data-pc-intimate-mode=${mode}]`});return;
         }

@@ -549,6 +549,7 @@
       <section id="anonymousEnrollment" class="anonymous-desk-part" tabindex="-1" aria-label="交流登记">
       <h3>交流登记</h3>
       ${actor?`<p class="item-desc" id="anonymousPersonalWallet">当前身份：${escape(actor.name)} · ${window.N2.walletLabel(actor.id)} <span id="anonymousPersonalBalance">${money(window.N2.profile(actor.id).balance)}</span>。${window.N2.sharedWallet?'付费从共用钱包结算，只扣一次。':actor.gender==='F'?'付费交流须有余额充足的成年男参与者支付。':'付费从本人钱包扣除，符合条件的女参与者在完成后到账。'}</p>`:''}
+      <div id="m398AnonymousTypes"></div>
       <label style="display:flex;align-items:flex-start;gap:.4em"><input type="checkbox" id="anonymousWilling">确认每位成年角色都明确自愿，没有任何人受到压力。</label>
       <div class="county-choices"><button type="button" class="btn-subtle" data-anonymous-mode="safe" disabled>安全交流 · 免费</button>
       <button type="button" class="btn-subtle" data-anonymous-mode="paid_safe" disabled>付费安全交流 · ${money(fee)}</button>
@@ -594,6 +595,11 @@
       const mothers=valid?possibleMothers(eng,ids.map(id=>byId.get(id))):[];
       const allowed=mothers.filter(p=>consented(eng,p));
       if(rebuild){
+        const chooser=pane.querySelector('#m398AnonymousTypes');const people=ids.map(id=>byId.get(id));
+        if(chooser){
+          chooser.innerHTML=valid?window.M386ExperienceDetails?.activityMarkup(eng,people)||'':'';
+          window.M386ExperienceDetails?.bindActivity(chooser,()=>{willing.checked=false;sync();});
+        }
         cards.innerHTML=ids.map(id=>participantCard(ui,eng,byId.get(id),cases.get(id),actor)).join('')||'<p class="item-desc">还没选人。选中后，头像和状态会显示在这里。</p>';
         venue?.refresh(ids.map(id=>byId.get(id)));
         holder.innerHTML=allowed.length?allowed.map(p=>`<label style="display:flex;gap:.4em;align-items:flex-start"><input type="checkbox" value="${escape(p.id)}"> ${escape(p.name)}</label>`).join(''):'<p class="item-desc">暂无符合条件且明确同意的参与者。</p>';
@@ -696,7 +702,8 @@
     drawReactions();
     buttons.forEach(btn=>btn.addEventListener('click',()=>{
       const ids=selected(), targetId=venue?.chosenTarget();
-      const out = begin(eng,ids,btn.dataset.anonymousMode,{confirmedWilling:willing.checked,motherIds:chosen(),venueId:venue?.selectedVenue()});
+      const run=()=>begin(eng,ids,btn.dataset.anonymousMode,{confirmedWilling:willing.checked,motherIds:chosen(),venueId:venue?.selectedVenue()});
+      const out=window.M386ExperienceDetails.withActivity(eng,ids.map(id=>byId.get(id)),pane,run);
       if(out.ok){
         const options=window.AnonymousVenues.completedFriendCandidates(eng,ids,targetId).filter(o=>!actor||o.ids.includes(actor.id));
         setOwnData(completedFriends,eng.state,{options,notice:'',reactions:out.reactions});
