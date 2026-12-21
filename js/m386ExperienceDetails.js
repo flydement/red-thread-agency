@@ -285,6 +285,15 @@
       backgrounds[pool.splice(index,1)[0][0]]+=1n;
     }
   }
+  function peopleCount(e,id){
+    const r=row(e,id)||{},x=r.details386||{},p=profile(e,id)||{},peers=new Set();
+    for(const ledger of [r.shared335,x.shared])for(const [peer,count] of Object.entries(ledger||{})){
+      if(peer.startsWith('p:')&&peer.length>2&&peer!==key(id)&&n(count)>0n)peers.add(peer);
+    }
+    // Both fixed-size events record one actor and have overlapping legacy and current completion counters.
+    const completions=(old,tracked)=>n(old)>n(tracked)?n(old):n(tracked);
+    return BigInt(peers.size)+50n*completions(p.fiftyShadesCount,x.fifties)+5n*completions(p.bodyFeastCount,x.feasts);
+  }
   function report(e,id,total){
     const r=row(e,id)||{},x=r.details386||{},p=profile(e,id)||{},past=minus(total,n(x.covered));
     // Prior presets are identified by the old completion counters, not by face or by enrollment.
@@ -378,6 +387,9 @@
     const activityTotals='<div class="m386-group-strip"><span>两人及以上</span><strong>'+format(q.groups)+
       ' 次</strong><small>'+format(q.groupPeers)+' 对象人次</small></div>';
     return '<div id="m386ExperienceBreakdown">'+
+      '<dl class="m386-metrics"><div class="m386-metric" data-experience-metric="people"><dt>性交人数</dt><dd>'+
+      format(peopleCount(e,id))+' <small>人</small></dd></div></dl>'+
+      '<p class="m386-caption">本人不计。同一位已记录的对象只算一次；五十度灰每场计 50 人，人体盛宴每场计 5 人。其他没有对象记录的旧档不补猜。</p>'+
       fold('类型明细',cells(types,q.categories)+
         fold('特殊分类',cells(shortSpecialLabels,q.categories))+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
