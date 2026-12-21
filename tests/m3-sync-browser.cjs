@@ -58,6 +58,22 @@ const fs=require('node:fs'),path=require('node:path');
    await pc.evaluate(()=>window.dispatchEvent(new Event('focus')));
    await pc.waitForFunction(()=>GameEngine.state.day===8,null,{timeout:10000});
    assert.equal(db.prepare('SELECT revision FROM saves WHERE slot=?').get('formal').revision,2);
+   await phone.evaluate(()=>{
+     const set=Storage.prototype.setItem;
+     Storage.prototype.setItem=function(k,v){if(this===localStorage&&k===GameEngine.currentSaveKey())throw new DOMException('full','QuotaExceededError');return set.call(this,k,v);};
+     GameEngine.state.day=9;
+     if(GameEngine.saveGame())throw Error('fixture unexpectedly saved');
+   });
+   await phone.locator('#m3SyncLock').click();
+   await phone.locator('#m3SyncCode').fill(code);
+   await phone.getByRole('button',{name:'解锁并检查'}).click();
+   await waitStatus(phone,'尚未写入本机');
+   await phone.evaluate(()=>{window.confirm=()=>true;});
+   await phone.locator('#m3SyncLocal').click();await waitStatus(phone,'当前页进度已上传');
+   assert.equal(await phone.evaluate(()=>JSON.parse(localStorage.getItem(GameEngine.currentSaveKey())).day),8);
+   const rescued=db.prepare('SELECT revision,ciphertext FROM saves WHERE slot=?').get('formal');
+   assert.equal(rescued.revision,3);
+   assert.equal(JSON.parse(await crypt.open((await crypt.derive(code)).key,rescued.ciphertext,'formal',3)).day,9);
    assert.deepEqual(errors,[]);
    console.log('PASS Android-width and desktop sessions: opt in, explicit import, local backup, automatic continuation');
  }finally{await b.close();db.close();}

@@ -7032,22 +7032,10 @@
 
     bindSaveControls(eng){
       const practice=eng.isSandbox();
-      document.getElementById('sbExportSave').addEventListener('click',()=>{
-        const time=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
-        try{
-          const blob=new Blob([eng.exportSaveJSON()],{type:'application/json'});
-          const url=URL.createObjectURL(blob);
-          const link=document.createElement('a');
-          link.href=url;
-          link.download=`红线事务所-M3-${practice?'测试':'正式'}存档-${time}.json`;
-          document.body.append(link);
-          try{link.click();}
-          finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-          this.toast('已发起下载，请查看浏览器的下载列表。','jade');
-        }catch{
-          this.toast('浏览器未能创建下载，当前存档没有改动。','warn');
-        }
-      });
+      const exportButton=document.getElementById('sbExportSave');
+      const backup=window.M3SaveRecovery.backupTools(()=>eng.exportSaveJSON(),practice?'M3-测试档':'M3-正式档');
+      exportButton.closest('.sb-grid').after(backup.box);
+      exportButton.addEventListener('click',()=>backup.prepare(true));
       const applyImportedSave=raw=>{
         if(!confirm(practice?'导入会替换测试档，继续？':'导入会替换正式档，继续？'))return;
         const res=eng.importSaveJSON(raw);

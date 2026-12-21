@@ -765,3 +765,7 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 .m3183-bath-parts span { display:grid; min-width:0; overflow-wrap:anywhere; }
 .m3183-bath-parts small { color:var(--text-muted); }
 #m3183BathScrub button { min-height:44px; width:100%; }
+
+.m3185-backup-tools textarea { font-size:16px; resize:vertical; overflow-wrap:anywhere; }
+.m3185-backup-tools :is(button,a) { min-height:44px; white-space:normal; }
+#m349SaveWarning .m3185-backup-tools p:empty { display:none; }

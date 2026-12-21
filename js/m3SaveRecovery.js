@@ -9,11 +9,6 @@
  ];
  const params=()=>new URLSearchParams(location.search);
  const home=(slot)=>{const path=new URL('./',location.href);if(typeof releaseId==='string'&&releaseId)path.searchParams.set('v',releaseId);if(slot)path.searchParams.set('slot',slot);return path.href;};
- function download(raw,label){
-  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
-  a.href=url;a.download='红线事务所-'+label+'-原始备份.json';document.body.append(a);
-  try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
- }
  function entries(){
   return keys.map(([key,label,slot])=>{
    try{
@@ -31,6 +26,48 @@
  const elem=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
  function link(text,href){const a=elem('a',text);a.href=href;a.className='btn-subtle';return a;}
  function btn(text,action){const b=elem('button',text);b.type='button';b.className='btn-subtle';b.onclick=action;return b;}
+ function backupTools(getRaw,label){
+  const box=elem('div');box.className='county-choices m3185-backup-tools';
+  const actions=elem('div');actions.className='county-choices';
+  const feedback=elem('p');feedback.className='item-desc';feedback.setAttribute('role','status');
+  const dl=elem('a','保存 JSON 文件');dl.className='btn-subtle';
+  const rawText=elem('textarea');rawText.readOnly=true;rawText.rows=4;rawText.setAttribute('aria-label','存档备份文字');
+  rawText.style.cssText='display:none;width:100%;box-sizing:border-box';
+  actions.style.display='none';
+  let raw='',file,url;
+  const say=msg=>{feedback.textContent=msg;};
+  const reveal=()=>{rawText.style.display='block';rawText.value=raw;rawText.focus();rawText.select();};
+  const share=btn('分享到文件或电脑',async()=>{
+   try{await navigator.share({files:[file]});say('已交给系统分享。请确认文件已收到。');}
+   catch(error){if(error?.name!=='AbortError')say('系统未完成分享，可以改用下载或复制。');}
+  });
+  const copy=btn('复制备份文字',async()=>{
+   try{await navigator.clipboard.writeText(raw);say('已复制。请保存到自己的文件，不要发到公开聊天。');}
+   catch{reveal();say('浏览器未允许自动复制，已选中备份文字，可长按复制。');}
+  });
+  actions.append(dl,share,copy,btn('显示备份文字',reveal));
+  const prepare=(startDownload=false)=>{
+   try{raw=getRaw();if(typeof raw!=='string'||!raw)throw new Error();}
+   catch{say('无法准备备份。请保留当前页面，不要刷新。');return;}
+   if(url)URL.revokeObjectURL(url);
+   url=null;file=null;
+   const name='红线事务所-'+label+'-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.json';
+   try{file=new File([raw],name,{type:'application/json'});}catch{}
+   try{if(file)url=URL.createObjectURL(file);}catch{}
+   dl.style.display=url?'':'none';
+   if(url){dl.href=url;dl.download=name;}else dl.removeAttribute('href');
+   let canShare=false;try{canShare=!!file&&typeof navigator.share==='function'&&!!navigator.canShare?.({files:[file]});}catch{}
+   share.hidden=!canShare;share.style.display=canShare?'':'none';
+   actions.style.removeProperty('display');
+   if(rawText.style.display!=='none')rawText.value=raw;
+   say(url?'备份已准备好。下载无响应时，可改用分享或复制。':'浏览器无法生成下载链接，可改用分享或复制。');
+   if(startDownload&&url)dl.click();
+  };
+  box.append(btn('准备备份',()=>prepare()),actions,rawText,feedback);
+  const cleanup=new MutationObserver(()=>{if(!box.isConnected){if(url)URL.revokeObjectURL(url);cleanup.disconnect();}});
+  queueMicrotask(()=>{if(box.isConnected)cleanup.observe(document.body,{childList:true,subtree:true});});
+  return {box,prepare};
+ }
  function show(reason='manual'){
   const shell=document.getElementById('appFrame');
   if(shell)shell.style.display='none';
@@ -48,7 +85,7 @@
    const desc={found:'第 '+r.day+' 天 · 在册 '+r.people+' 人',absent:'本浏览器未找到',unreadable:'找到数据，但格式无法确认',blocked:'浏览器阻止读取'};
    card.append(elem('h2',r.label),elem('p',desc[r.status]));
    const actions=elem('div');actions.className='county-choices';
-   if(typeof r.raw==='string')actions.append(btn('下载原始备份',()=>download(r.raw,r.label)));
+   if(typeof r.raw==='string')actions.append(backupTools(()=>r.raw,r.label).box);
    if(r.status==='found'&&r.slot)actions.append(link('尝试打开此档',home(r.slot)));
    if(actions.childElementCount)card.append(actions);panel.append(card);
   }
@@ -84,7 +121,10 @@
    if(!banner){
     banner=elem('aside');banner.id='m349SaveWarning';banner.role='alert';banner.className='county-plan';
     banner.style.cssText='position:sticky;top:0;z-index:50;margin:0 auto;max-width:56rem;background:#fff3da;border:2px solid #b5452e';
-    const content=elem('p');content.id='m349SaveWarningText';banner.append(content,btn('导出本页进度',()=>download(eng.exportSaveJSON(),eng.isSandbox()?'测试档':'正式档')),link('查找本机存档',recoveryLink()));
+    const content=elem('p');content.id='m349SaveWarningText';
+    const separate=link('在新标签查找本机存档',recoveryLink());separate.target='_blank';separate.rel='noopener';
+    const backup=backupTools(()=>eng.exportSaveJSON(),eng.isSandbox()?'测试档':'正式档');
+    banner.append(content,backup.box,separate);
     const frame=document.getElementById('appFrame');if(frame)frame.prepend(banner);else document.body.prepend(banner);
    }
    banner.querySelector('p').textContent=reason==='conflict'?
@@ -96,5 +136,5 @@
    if(e.storageArea===localStorage&&(e.key===null||e.key===eng.currentSaveKey())&&eng.state&&e.newValue!==eng.saveBaseline.get(eng.currentSaveKey()))update(false,'conflict');
   });
  }
- window.M3SaveRecovery={beforeBoot,attachWarnings,show,recoveryLink};
+ window.M3SaveRecovery={beforeBoot,attachWarnings,show,recoveryLink,backupTools};
 })();

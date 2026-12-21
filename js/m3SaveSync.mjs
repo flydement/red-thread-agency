@@ -15,18 +15,20 @@ function status(message){
     controls.hidden=!pending;
     controls.style.display=pending?'':'none';
     const cloud=document.getElementById('m3SyncCloud');
-    if(cloud){cloud.hidden=!pending?.revision;cloud.style.display=pending?.revision?'':'none';}
+    if(cloud){const visible=pending?.revision&&pending.mayPull;cloud.hidden=!visible;cloud.style.display=visible?'':'none';}
   }
 }
 function slot(){return game().isSandbox()?'practice':'formal';}
 function snapshot(){
-  const g=game(),key=g.currentSaveKey(),raw=localStorage.getItem(key);
-  // A stale tab must not promote outdated in-memory values or another tab's partial write.
-  if(raw===null||g.saveBaseline.get(key)!==raw)throw new Error('请先确认当前本地存档已保存，再打开同步。');
-  return {slot:slot(),raw,key,live:JSON.stringify(g.savePayload())};
+  const g=game(),key=g.currentSaveKey();
+  if(!g.state)throw new Error('游戏尚未打开，不能同步。');
+  let raw=null,readable=false;
+  try{raw=localStorage.getItem(key);readable=true;}catch{}
+  const baseline=g.saveBaseline.get(key)??null;
+  return {slot:slot(),raw,key,readable,stable:readable&&baseline===raw,live:JSON.stringify(g.savePayload())};
 }
 function unchanged(s){
-  try{const now=snapshot();return now.slot===s.slot&&now.raw===s.raw&&now.key===s.key&&now.live===s.live;}catch{return false;}
+  try{const now=snapshot();return now.slot===s.slot&&now.raw===s.raw&&now.key===s.key&&now.stable===s.stable&&now.live===s.live;}catch{return false;}
 }
 const checkMode=(raw,s)=>{
   const value=JSON.parse(raw)?.saveMode;
@@ -57,21 +59,24 @@ async function reconcile(direction,manual=false){
   try{
     const local=snapshot(),s=local.slot,prior=anchor(sess,s);
     const remote=await api(sess,s);
-    const localHash=await digest(local.raw);
-    const unsaved=JSON.stringify(JSON.parse(local.raw))!==local.live;
+    const localHash=local.raw===null?null:await digest(local.raw),liveHash=await digest(local.live);
+    let unsaved=true;
+    try{unsaved=JSON.stringify(JSON.parse(local.raw))!==local.live;}catch{}
     if(session!==sess||!unchanged(local))return;
     const remoteChanged=remote.revision!==(prior?.revision??0),localChanged=localHash!==prior?.hash;
-    const choose=direction&&pending?.slot===s&&pending?.revision===remote.revision&&pending?.localHash===localHash;
+    const reviewKey=local.stable&&!unsaved?localHash:liveHash;
+    const choose=direction&&pending?.slot===s&&pending?.revision===remote.revision&&pending?.reviewKey===reviewKey;
     if(direction&&!choose){pending=null;status('进度已变动，请重新检查后再选。');schedule(0);return;}
-    if((choose&&direction==='cloud')||(remoteChanged&&!localChanged&&!unsaved&&!choose)){
-      if(unsaved)throw new Error('本机仍有未保存内容，未覆盖本地进度。请先保存。');
+    if((choose&&direction==='cloud')||(remoteChanged&&!localChanged&&!unsaved&&local.stable&&!choose)){
+      if(!local.stable)throw new Error('此页和浏览器存档不一致，不能覆盖。请先备份当前页。');
       if(remote.revision===0)throw new Error('云端没有这类存档，未改动本地。');
       applying=true;
       try{
         const raw=await open(sess.key,remote.ciphertext,s,remote.revision);
         checkMode(raw,s);
         if(session!==sess||!unchanged(local))return;
-        localStorage.setItem(backupKey+s,local.raw);
+        // Always back up the open game's progress, including changes not yet written to disk.
+        localStorage.setItem(backupKey+s,local.live);
         const out=game().importSaveJSON(raw);
         if(!out.ok)throw new Error(out.msg);
         setAnchor(sess,s,{revision:remote.revision,hash:await digest(snapshot().raw)});
@@ -79,23 +84,34 @@ async function reconcile(direction,manual=false){
       }finally{applying=false;}
       return;
     }
-    if(!choose&&(remoteChanged&&(localChanged||unsaved||!prior)||remote.revision===0&&!prior)){
-      pending={slot:s,revision:remote.revision,localHash};
-      status(remote.revision===0?'云端没有这类存档。选择上传本机进度后，才会开始自动同步。':
+    if(!choose&&(remoteChanged&&(localChanged||unsaved||!local.stable||!prior)||!prior||!local.stable||manual&&unsaved)){
+      pending={slot:s,revision:remote.revision,reviewKey,mayPull:local.stable,liveNeedsConfirm:unsaved||!local.stable};
+      status(!local.stable?'本机存档没有成功保存或已在别处变更。可备份当前页，或手动上传这页的进度。':
+        unsaved&&!remoteChanged?'当前页有尚未写入本机的进度，可备份后手动上传，或选择云端进度。':
+        remote.revision===0?'云端没有这类存档。选择上传本机进度后，才会开始自动同步。':
         '云端和本机进度不同。请选择保留哪一份，未覆盖任何存档。');
       if(!document.getElementById(statusName))window.GameUI?.toast?.('云存档待处理：请打开「更多 → 云存档同步」。','warn');
       return;
     }
-    if((choose&&direction==='local')||(localChanged&&!remoteChanged&&prior)){
-      if(unsaved)throw new Error('本机仍有未保存内容，未上传。请先保存本机进度。');
-      checkMode(local.raw,s);
-      const ciphertext=await seal(sess.key,local.raw,s,remote.revision+1);
+    if((choose&&direction==='local')||(localChanged&&!remoteChanged&&prior&&local.stable&&local.raw!==null)){
+      // Scheduled sync only uses the last committed save. Manual upload may rescue the open page.
+      const rescue=choose&&(!local.stable||unsaved);
+      const payload=rescue?local.live:local.raw,hash=rescue?liveHash:localHash;
+      checkMode(payload,s);
+      const ciphertext=await seal(sess.key,payload,s,remote.revision+1);
       if(ciphertext.length>899000)throw new Error('存档超过云同步大小限制，请使用 JSON 备份。');
       if(session!==sess||!unchanged(local))return;
       const result=await api(sess,s,'PUT',{revision:remote.revision,ciphertext});
       if(result.conflict){pending=null;status('另一台设备刚更新了存档，正在重新检查。');schedule(0);return;}
-      setAnchor(sess,s,{revision:result.revision,hash:localHash});
-      pending=null;status('已同步本机进度。');
+      pending=null;
+      if(rescue){
+        // Never let background sync replace a rescued cloud copy with an older disk save.
+        session=null;
+        status('当前页进度已上传。自动同步已暂停，原本机存档没有被覆盖。');
+      }else{
+        setAnchor(sess,s,{revision:result.revision,hash});
+        status('已同步本机进度。');
+      }
       return;
     }
     pending=null;status('本机与云端进度一致。');
@@ -119,6 +135,7 @@ function show(){
       <div class="relationship-actions"><button class="btn-primary">解锁并检查</button>
       <button type="button" class="btn-subtle" id="m3SyncLock">暂停同步</button></div></form>
     <p id="${statusName}" class="item-desc" role="status"></p>
+    <details class="sb-section"><summary>备份当前页进度</summary><div id="m3SyncExportTools"></div></details>
     <div class="relationship-actions" id="m3SyncChoices" hidden>
       <button type="button" class="btn-jade" id="m3SyncCloud">用云端进度</button>
       <button type="button" class="btn-subtle" id="m3SyncLocal">上传本机进度</button></div>
@@ -126,7 +143,8 @@ function show(){
     <button type="button" class="btn-subtle" id="m3SyncClose">关闭</button></div></section>`);
   const get=id=>document.getElementById('m3Sync'+id);
   status(last);
-  if(pending)get('Cloud').hidden=!pending.revision;
+  if(window.M3SaveRecovery?.backupTools)get('ExportTools').append(window.M3SaveRecovery.backupTools(
+    ()=>game().exportSaveJSON(),slot()==='practice'?'M3-测试档':'M3-正式档').box);
   get('Form').onsubmit=async event=>{
     event.preventDefault();
     if(busy)return;
@@ -143,7 +161,12 @@ function show(){
   };
   get('Lock').onclick=()=>{session=null;pending=null;clearTimeout(timer);status('已暂停同步，本地仍会照常保存。');};
   get('Cloud').onclick=()=>void reconcile('cloud',true);
-  get('Local').onclick=()=>void reconcile('local',true);
+  get('Local').onclick=()=>{
+    if(!pending||busy)return;
+    if(pending.liveNeedsConfirm&&!window.confirm('上传当前页尚未保存的进度？这不会覆盖手机本地存档。'+
+      (pending.revision?'云端原进度将被替换。':'')))return;
+    void reconcile('local',true);
+  };
   get('Close').onclick=()=>ui.closeModal();
   get('Backup').disabled=!localStorage.getItem(backupKey+slot());
   get('Backup').onclick=()=>{
