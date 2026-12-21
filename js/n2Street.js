@@ -510,6 +510,15 @@
     const genericParts=(health?.read(e,actor.id).parts||[]).filter(part=>part.value===0&&(part.id!=='pelvis'||actor.gender!=='F'));
     const genericRows=genericParts.map(part=>({id:'repair-'+part.id,part:part.id,label:part.label+'健康修复',price:200,
       walletSource:'personal',info:'健康度 0 → 100。个人钱包支付，只恢复这一部位，不改变整洁度。'}));
+    const genericReason=row=>ageReason||(health?.specialRepairReason?.(e,actor.id,row.part)||'')||
+      (health.read(e,actor.id).parts.find(part=>part.id===row.part)?.value===0?'':'这一部位不需要修复。');
+    const clinicRows=(health?.clinicTreatments||[]).map(service=>({
+      id:'clinic-treatment-'+service.id,serviceId:service.id,label:service.label,price:service.price,walletSource:'personal',
+      priceLabel:service.price===0?'免费':cash(service.price)+(service.days>1?'/ 次':''),
+      info:health.clinicProgress(e,actor.id,service.id)||
+        (service.days>1?'游戏内疗程共 '+service.days+' 次。':'用于处理对应的游戏内特殊状态。')
+    }));
+    const clinicReason=row=>ageReason||health.clinicReason(e,actor.id,row.serviceId);
 
     const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/'+energyCap(actor.id)+'）。':'');
     const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
@@ -520,7 +529,9 @@
       (actor.gender==='F'||genericRows.length?catalogSection('clinic-parts','部位健康修复',
         (actor.gender==='F'?item(ui,actor,{...terms.pelvicRepair,info:'个人钱包支付。阴部健康度 '+(health?.pelvicScore(e,actor.id)??100)+
           '/100 → 100/100，清除对应撕裂状态。不改变整洁度。'},repairReason):'')+
-        genericRows.map(row=>item(ui,actor,row,ageReason)).join('')):'')+
+        genericRows.map(row=>item(ui,actor,row,genericReason(row))).join('')):'')+
+      (clinicRows.length?catalogSection('clinic-treatments','特殊状态与疗程',
+        clinicRows.map(row=>item(ui,actor,row,clinicReason(row))).join('')):'')+
       catalogSection('clinic-care','生育与防护',
       item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
       item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason)+
@@ -535,22 +546,24 @@
           if(blocked){again({ok:false,msg:blocked},row.id);return;}
           const before=p.personalBalance;
           event.currentTarget.disabled=true;
-          if(!model.pay(row.price,actor.id,{source:'personal'})){
+          if(row.price>0&&!model.pay(row.price,actor.id,{source:'personal'})){
             again({ok:false,msg:'个人钱包余额不足，未扣款。'},row.id);return;
           }
-          const undo=apply();
-          let ok=false;try{ok=model.save()!==false;}catch{}
+          let undo,ok=false;
+          try{undo=apply();ok=typeof undo==='function'&&model.save()!==false;}catch{}
           if(!ok){
-            undo();p.personalBalance=before;
-            again({ok:false,msg:'存档失败，未扣款，也未改变健康度。'},row.id);return;
+            undo?.();p.personalBalance=before;
+            again({ok:false,msg:'存档失败，未扣款，也未改变健康状态。'},row.id);return;
           }
           ui.renderAll?.();
-          again({ok:true,msg:'已支付 '+cash(row.price)+'。'+success},row.id);
+          again({ok:true,msg:(row.price?'已支付 '+cash(row.price)+'。':'已完成本次免费治疗。')+
+            (typeof success==='function'?success():success)},row.id);
         });
         handleRepair(terms.pelvicRepair,()=>pelvicRepairReason(actor,e,health),()=>health.repairPelvic(p),
           '阴部健康度恢复至 100，已清除对应撕裂状态。');
-        for(const row of genericRows)handleRepair(row,()=>health.read(e,actor.id).parts.find(part=>part.id===row.part)?.value===0?
-          '':'这一部位不需要修复。',()=>health.repairPart(p,row.part),row.label+'完成，健康度恢复至 100。');
+        for(const row of genericRows)handleRepair(row,()=>genericReason(row),()=>health.repairPart(p,row.part),row.label+'完成，健康度恢复至 100。');
+        for(const row of clinicRows)handleRepair(row,()=>clinicReason(row),()=>health.clinicTreat(e,p,row.serviceId),
+          ()=>health.clinicProgress(e,actor.id,row.serviceId)||row.label+'完成，已解除对应状态。');
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
           q.contraceptionUntil=Math.max(day(),Number(q.contraceptionUntil)||0)+7;
         },again));

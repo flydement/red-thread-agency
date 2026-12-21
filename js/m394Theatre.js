@@ -80,7 +80,7 @@
   });
   const backroomWear=Object.fromEntries([...Object.keys(catalogue.stageDetails),...Object.keys(backroomExtra)]
     .map(key=>[key,{anus:[1,12],...(['anal_tap','anal_extreme','anal_internal','anal_vibration','anal_faceoff'].includes(key)?{hips:[1,12]}:{})}]));
-  const stageCategories=Object.freeze({anal_dog_prop:['dog'],anal_internal:['anal'],strip_dance:['sm','vaginal']});
+  const stageCategories=Object.freeze({anal_dog_prop:['dog'],anal_internal:['anal'],whip:['sm'],strip_dance:['vaginal']});
   const marketWear=Object.freeze({
     market_radish:{pelvis:[1,20]},market_eggplant:{pelvis:[1,20]},market_cucumber:{pelvis:[1,20]},
     market_bitter:{anus:[1,20]},market_yam:{anus:[1,20]},market_fungus:{pelvis:[1,20]},

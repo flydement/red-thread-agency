@@ -22,6 +22,64 @@
   // Health is independent of equipment, presentation, energy and body-score.
   // Missing fields in existing saves mean full health; rendering never mutates the save.
   const stored=(e,id)=>e?.state?.n2?.profiles?.['p:'+id]?.health174;
+  const injuries=Object.freeze({
+    stage_anal_injury:{label:'肛部·肛门撕裂',part:'anus'},
+    stage_jaw_injury:{label:'口部·下巴脱臼',part:'mouth'},
+    stage_syphilis:{label:'性病·梅毒缠身'},
+    stage_abdominal_injury:{label:'腹部·内脏震裂',part:'belly'}
+  });
+  const clinicTreatments=Object.freeze([
+    {id:'anal-prolapse-repair',condition:'stage_anal_injury',label:'肛门膨出修复',price:500,days:1},
+    {id:'jaw-realignment',condition:'stage_jaw_injury',label:'颌骨正位',price:100,days:1},
+    {id:'syphilis-course',condition:'stage_syphilis',label:'梅毒治疗',price:100,days:7},
+    {id:'abdominal-course',condition:'stage_abdominal_injury',label:'腹部损伤治疗',price:0,days:12,consecutive:true}
+  ].map(Object.freeze));
+  const service=id=>clinicTreatments.find(t=>t.id===id);
+  const hasCondition=(e,id,key)=>Boolean(stored(e,id)?.conditions?.[key]);
+  function addConditions(profile,keys){
+    const old=profile.health174,raw=old||{},conditions={...raw.conditions};
+    for(const key of keys)conditions[key] = key==='stage_pelvic_injury'?true:(conditions[key]||{completed:0,lastDay:null});
+    profile.health174={...raw,conditions};
+    return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
+  }
+  const treatment=(e,id,t)=>stored(e,id)?.conditions?.[t.condition];
+  const currentSteps=(e,t,row)=>row&&(!t.consecutive||e.state.day-row.lastDay<=1)?Math.max(0,Math.min(t.days-1,Number(row.completed)||0)):0;
+  function clinicReason(e,id,serviceId){
+    const t=service(serviceId),row=t&&treatment(e,id,t);
+    if(!row)return '当前没有对应的特殊状态。';
+    return t.consecutive&&row.lastDay===e.state.day?'今天已治疗，下一游戏日再来。':'';
+  }
+  function clinicProgress(e,id,serviceId){
+    const t=service(serviceId),row=t&&treatment(e,id,t);
+    return row&&t.days>1?'疗程 '+currentSteps(e,t,row)+' / '+t.days+(t.consecutive?' 天，须连续治疗。':' 次。'):'';
+  }
+  function clinicTreat(e,profile,serviceId){
+    const t=service(serviceId),old=profile.health174,row=t&&old?.conditions?.[t.condition];
+    if(!row||t.consecutive&&row.lastDay===e.state.day)return ()=>{};
+    const conditions={...old.conditions},parts={...old.parts},completed=currentSteps(e,t,row)+1;
+    if(completed>=t.days){
+      delete conditions[t.condition];
+      const part=injuries[t.condition]?.part;
+      if(part)parts[part]=100;
+    }else conditions[t.condition]={completed,lastDay:e.state.day};
+    profile.health174={...old,conditions,parts};
+    return ()=>{profile.health174=old;};
+  }
+  function specialRepairReason(e,id,part){
+    const t=clinicTreatments.find(t=>injuries[t.condition]?.part===part&&hasCondition(e,id,t.condition));
+    return t?'请通过「'+t.label+'」治疗这一特殊状态。':'';
+  }
+  function treatmentBlock(e,people,types,partIds=[]){
+    for(const person of people||[]){
+      const id=person?.id,parts=new Set(partIds.length?partIds:types.flatMap(partsForType));
+      if(hasCondition(e,id,'stage_syphilis')&&(parts.has('pelvis')||parts.has('anus')))
+        return person.name+'正在接受梅毒治疗，阴部与肛门项目暂不可用。';
+      if(hasCondition(e,id,'stage_abdominal_injury')&&(types.some(k=>!['hand','foot','oral'].includes(k))||
+        [...parts].some(k=>!['hands','feet','mouth'].includes(k))))
+        return person.name+'仍有腹部特殊状态，只能选择手、足、口三类项目。';
+    }
+    return '';
+  }
   function applyStagePelvicInjury(profile){
     const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
     profile.health174={...raw,parts:{...raw.parts,pelvis:0},conditions:{...raw.conditions,stage_pelvic_injury:true}};
@@ -138,6 +196,8 @@
   function checkWear(e,plans,{confirmLow=false,automatic=false}={}){
     const seen=opted.get(e)||new Set(),prompt=[],tokens=[];
     for(const [person,loss] of plans){
+      const restricted=treatmentBlock(e,[person],[],Object.keys(loss.parts));
+      if(restricted)return restricted;
       const current=read(e,person.id);
       const rows=[{id:'overall',label:'个人',value:current.overall,loss:loss.overall.health},
         ...current.parts.map(p=>({...p,loss:loss.parts[p.id]?.health||0}))];
@@ -173,6 +233,10 @@
     const {overall,overallCleanliness,parts}=read(e,id),current=statuses(context);
     if(stored(e,id)?.conditions?.stage_pelvic_injury===true)
       current.push({id:'stage_pelvic_injury',label:'阴部·阴道撕裂',warn:true});
+    for(const t of clinicTreatments)if(hasCondition(e,id,t.condition)){
+      const progress=clinicProgress(e,id,t.id);
+      current.push({id:t.condition,label:injuries[t.condition].label+(progress?' · '+progress:''),warn:true});
+    }
     const row=({id,label,value,cleanliness})=>'<div class="m3174-health-card" data-m3174-health="'+id+'">'+
       '<dt>'+label+'健康度</dt><dd><strong>'+value+'</strong><small> / 100</small></dd>'+
       '<dt class="m3179-clean-label">整洁度</dt><dd class="m3179-clean-value"><b>'+cleanliness+'</b><small> / 100</small></dd></div>';
@@ -185,5 +249,5 @@
       (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,specialRepairReason,treatmentBlock});
 })();

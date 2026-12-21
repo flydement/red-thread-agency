@@ -63,6 +63,9 @@
     const defaultPelvic=!manual?.length&&!(manual&&['club','industrial','bath_cafe','park_stage'].includes(activity))&&people.some((a,i)=>
       people.slice(i+1).some(b=>defaultPair(e,a,b)&&pelvicReason(e,[a,b])));
     if(pelvic&&(force||mandatoryPelvic.has(activity)||manual?.some(usesPelvis)||defaultPelvic))return pelvic;
+    const treatment=window.M3174ProfileHealth?.treatmentBlock(e,people,manual?.length?manual:
+      force||mandatoryPelvic.has(activity)||!manual&&people.some((a,i)=>people.slice(i+1).some(b=>defaultPair(e,a,b)))?['vaginal']:[]);
+    if(treatment)return treatment;
     // Batch stages preflight their exact combined plan, never interrupt after earlier participants were charged.
     if(['industrial','club','bath_cafe','park_stage'].includes(activity))return '';
     if(!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return '';

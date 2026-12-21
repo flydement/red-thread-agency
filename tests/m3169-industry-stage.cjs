@@ -6,6 +6,7 @@ const {chromium}=require('playwright');
  try{
   for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
    const page=await browser.newPage({viewport:{width,height}}),errors=[];
+   await page.addInitScript(()=>{window.confirm=()=>true;});
    page.on('pageerror',e=>errors.push(e.message));await page.route('https://fonts.googleapis.com/**',r=>r.abort());
    await page.goto(process.env.BASE_URL||'http://127.0.0.1:9469/',{waitUntil:'domcontentloaded'});
    await page.evaluate(()=>{
@@ -51,7 +52,7 @@ const {chromium}=require('playwright');
     const r=t.buy({key:'crew_site',starId:'i-s',confirm:true});
     const price=N2.balance('i-a','personal'), serial=g.state.m3169IndustryStage.tickets['p:i-a'].serial;
     N2Town.travel('park');N2Town.travel('industrial');const expired=t.finish({mode:'watch',serial});
-    g.state.members.push(window._stageWorker);N2.select(GameUI,'i-s');N2Town.travel('industrial');
+    g.state.members.push(window._stageWorker);N2.select(GameUI,'i-s');N2Town.travel('industrial');M3174ProfileHealth.repairPelvic(N2.profile('i-s'));
     const m={mode:'perform',key:'crew_queue',audience:['i-w','i-x','i-y'],confirmed:['i-s','i-w','i-x','i-y'],performStamp:1};
     const low=t.finish({...m,interact:['i-w','i-x']}),miss=t.finish({...m,interact:['i-x','i-y']});
     const f=t.finish({...m,interact:['i-w','i-x','i-y']}),duplicate=t.finish({...m,interact:['i-w','i-x','i-y']});
@@ -63,6 +64,7 @@ const {chromium}=require('playwright');
    });
    assert.deepEqual(more,[true,54500,false,54500,false,false,true,false,18,8,8000]);
    await page.evaluate(()=>{
+      M3174ProfileHealth.repairPelvic(N2.profile('i-s'));
       const e=GameEngine,stage=window._stageWorker,anon={...stage,id:'industrial-guest-z',name:'临时工友'};
       e.state.sceneCandidates.industrial=[anon];N2Talk.guest(GameUI,anon.id);
    });
@@ -139,6 +141,7 @@ const {chromium}=require('playwright');
    const injury=await page.evaluate(()=>{
      const g=GameEngine,t=M3169IndustryStage,h=M3174ProfileHealth;
      N2.select(GameUI,'i-s');N2Town.travel('industrial');
+     M3174ProfileHealth.repairPelvic(N2.profile('i-s'));
      N2.lookup('i-extra-1').gender='F';
      const members=['i-s','i-extra-1','i-a','i-w'];
      const view={mode:'perform',keys:['crew_power'],audience:members.slice(1),interact:['i-w','i-extra-1'],
@@ -192,6 +195,8 @@ const {chromium}=require('playwright');
      const save=N2.save;N2.save=()=>false;
      const rejected=t.finish(toRun(keys));N2.save=save;
      const unchanged=count().every((n,i)=>n===after[i]);
+     const store=e.state.m36Experience;
+     for(const id of all)store['p:'+id]={...store['p:'+id],accepted386:['hand','foot','oral','chest','vaginal','anal']};
      const fixedRequest=toRun(keys),fixed=t.finish(fixedRequest),duplicate=t.finish(fixedRequest);
      const diff=D.report(e,star,BigInt(exp(star))).categories,reportKeys=['vaginal','oral','anal'];
      const ratios=reportKeys.map(k=>Number(diff[k]-beforeNew[k]));
@@ -202,12 +207,12 @@ const {chromium}=require('playwright');
        viewerMissing:!shared['p:'+viewer],unique:Number(D.peopleCount(e,star))};
    });
    assert.equal(factoryCounts.queueOK,true);
-   assert(factoryCounts.queue.slice(1,4).every(x=>x>=1&&x<=5));
+   assert(factoryCounts.queue.slice(1,4).every(x=>x===1));
    assert.equal(factoryCounts.queue[0],factoryCounts.queue.slice(1,4).reduce((a,b)=>a+b,0));
    assert.equal(factoryCounts.queue[0],factoryCounts.queueSource);
    assert.equal(factoryCounts.queue[4],0);
-   assert.deepEqual(factoryCounts.ratios,[6,1,1]);
-   assert.equal(factoryCounts.increase,8);
+   assert.deepEqual(factoryCounts.ratios,[8,1,1]);
+   assert.equal(factoryCounts.increase,10);
    assert(factoryCounts.rolledBack&&factoryCounts.fixed&&factoryCounts.knownPeers&&factoryCounts.viewerMissing);
    assert.equal(factoryCounts.duplicates,false);assert.equal(factoryCounts.viewer,0);
    assert(factoryCounts.unique>=3);

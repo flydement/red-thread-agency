@@ -122,41 +122,34 @@
     if(!saved()){wallet.personalBalance=before;restore(c.s,stateKey,old);return '旧版扣款待退回。';}
     c.book=c.s[stateKey];return '已退回旧版扣款 '+money(refund)+'。';
   }
-  const singleActs=Object.freeze({
-    crew_power:'vaginal',crew_dust:'vaginal',crew_site:'vaginal',
-    crew_finish:'oral',crew_back:'anal'
+  // Game-only script rules. A programme contributes one wear event to the lead;
+  // the count multiplier affects records, not the fixed condition cost.
+  const programmeRules=Object.freeze({
+    crew_power:{part:'pelvis',cost:100,act:'vaginal',conditions:['stage_pelvic_injury']},
+    crew_dust:{part:'pelvis',cost:60,act:'vaginal'},
+    crew_site:{part:'pelvis',cost:50,act:'vaginal'},
+    crew_tongue:{part:'pelvis',cost:30,act:'vaginal'},
+    crew_hold:{part:'chest',cost:30,act:'chest'},
+    crew_back:{part:'anus',cost:100,act:'anal',conditions:['stage_anal_injury']},
+    crew_finish:{part:'mouth',cost:100,act:'oral',conditions:['stage_jaw_injury']},
+    crew_close:{part:'pelvis',cost:100,act:'vaginal',qty:5,conditions:['stage_pelvic_injury','stage_syphilis']},
+    crew_drill:{part:'pelvis',cost:100,conditions:['stage_pelvic_injury','stage_abdominal_injury']},
+    crew_queue:{part:'pelvis',cost:90,act:'vaginal',all:true}
   });
-  const queueTypes=['oral','vaginal','chest','anal'];
-  function queueRandom(seed){
-    let x=2166136261;
-    for(const ch of JSON.stringify(seed))x=Math.imul(x^ch.codePointAt(0),16777619);
-    return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
-  }
-  const canRecordVaginal=(e,pair)=>pair.some(p=>p.gender==='F')&&!window.M3174ProfileHealth?.pelvicReason(e,pair);
-  function experiencePlan(e,show,star,joined,fixed,byId,types){
+  function experiencePlan(e,star,joined,byId,types){
     const result=[];
     for(const type of types){
-      let peers=joined.map(id=>byId.get(id));
-      if(Object.hasOwn(singleActs,type)){
-        const act=singleActs[type];
-        if(act==='vaginal')peers=peers.filter(p=>canRecordVaginal(e,[star,p]));
-        const other=peers.find(p=>p.id===fixed?.id)||peers.find(worker)||peers[0];
-        if(!other)return {error:'本节目没有符合条件的互动对象，未结算。'};
-        result.push({peer:other,occurrences:1,acts:{[act]:1}});
-      }
-      if(type==='crew_close'){
-        if(peers.some(p=>!canRecordVaginal(e,[star,p])))
-          return {error:'有互动组合不适用该节目，未结算。'};
-        for(const peer of peers)result.push({peer,occurrences:1,acts:{vaginal:1}});
-      }
-      if(type==='crew_queue')for(const peer of peers){
-        const roll=queueRandom(['factory-stage',show,star.id,peer.id]);
-        const pool=queueTypes.filter(act=>act!=='vaginal'||canRecordVaginal(e,[star,peer]));
-        const occurrences=1+Math.floor(roll()*5),acts={};
-        for(let i=0;i<occurrences;i++){
-          const act=pool[Math.floor(roll()*pool.length)];acts[act]=(acts[act]||0)+1;
-        }
-        result.push({peer,occurrences,acts});
+      const rule=programmeRules[type];if(!rule?.act)continue;
+      const peers=joined.map(id=>byId.get(id)).filter(p=>rule.all||worker(p));
+      const qty=rule.qty||1;
+      for(const peer of peers){
+        const block=window.M386ExperienceDetails?.healthBlock(e,[star,peer],{types:[rule.act],activity:'industrial'});
+        if(block)return {error:block};
+        if(!window.M386ExperienceDetails?.commonTypes(e,[star,peer]).includes(rule.act))
+          return {error:peer.name+'与表演者的接受范围未同时开放「'+window.M386ExperienceDetails.actLabels[rule.act]+'」，未结算。'};
+        if(rule.act==='vaginal'&&star.gender!=='F'&&peer.gender!=='F')
+          return {error:'所选节目有不适用的互动组合，未结算。'};
+        result.push({peer,type,occurrences:qty,acts:{[rule.act]:qty}});
       }
     }
     return {result};
@@ -223,7 +216,7 @@
       return fail('其他互动者请从在场、自己认识的人里选。已确认的工友无需再次选择。');
     const all=[star.id,...cast];
     if((fixed?new Set([...confirmed,fixed.id]):new Set(confirmed)).size!==all.length||!all.every(id=>confirmed.includes(id)||id===fixed?.id))return fail('请让每一位到场角色分别确认。');
-    const pelvicTypes=new Set(['crew_power','crew_dust','crew_site','crew_trio','crew_close','crew_drill']);
+    const pelvicTypes=new Set(['crew_trio',...Object.keys(programmeRules).filter(type=>programmeRules[type].part==='pelvis')]);
     for(const type of types)if(pelvicTypes.has(type)){
       const acting=type==='crew_trio'&&exactTrio(types)?trioCast:joined;
       const blocked=window.M3174ProfileHealth?.pelvicReason(c.e,[star,...acting.map(id=>byId.get(id))]);
@@ -231,15 +224,22 @@
     }
     const show=(c.book.shows||0)+1;
     if(!Number.isSafeInteger(show)||show<1)return fail('场次编号异常。');
-    const records=experiencePlan(c.e,show,star,joined,fixed,byId,types);
+    const records=experiencePlan(c.e,star,joined,byId,types);
     if(records.error)return fail(records.error);
     const health=window.M3174ProfileHealth;
-    const participating=types.flatMap(type=>[star,...(type==='crew_trio'&&exactTrio(types)?trioCast:joined).map(id=>byId.get(id))]
-      .map(person=>({person,counts:{stage_body:1},occurrences:1,stage:true})));
-    const physical=records.result.flatMap(({peer,occurrences,acts})=>[star,peer].map(person=>({person,counts:acts,occurrences})));
-    // The related performance and its recorded interaction share one physical cost.
-    const measured=new Set(physical.map(e=>e.person.id));
-    const wear=health?.batch([...participating.filter(e=>!measured.has(e.person.id)),...physical])||[];
+    const wear=health?.batch(types.flatMap(type=>{
+      const rule=programmeRules[type],acting=type==='crew_trio'&&exactTrio(types)?trioCast:joined;
+      const affected=rule?{overall:{health:1,clean:4},parts:{[rule.part]:{health:rule.cost,clean:rule.cost}}}:null;
+      const events=[affected?{person:star,loss:affected}:{person:star,counts:{stage_body:1},stage:true}];
+      for(const id of acting){
+        const person=byId.get(id),record=records.result.find(r=>r.type===type&&r.peer.id===id);
+        events.push(type==='crew_power'&&person.gender==='F'
+          ?{person,loss:affected}
+          :record?{person,counts:record.acts,occurrences:record.occurrences}
+          :{person,counts:{stage_body:1},stage:true});
+      }
+      return events;
+    }))||[];
     const warning=health?.checkWear(c.e,wear,{confirmLow:true});
     if(warning)return fail(warning);
     const oldStats=c.s.m393PerformanceStats,bookBefore=c.s[stateKey];
@@ -260,12 +260,10 @@
     const recorded=recordExperience(c.e,star,records.result);
     if(!recorded.ok){payee.personalBalance=balance;return fail('实际互动记录未写入，未结算本场。');}
     const undoHealth=[health?.applyBatch(wear)??(()=>{})];
-    if(types.includes('crew_power')&&window.M3174ProfileHealth?.applyStagePelvicInjury){
-      for(const id of new Set([star.id,...joined])){
-        const person=byId.get(id);
-        if(person?.gender==='F'&&person.age>=18)
-          undoHealth.push(window.M3174ProfileHealth.applyStagePelvicInjury(N().profile(id)));
-      }
+    const conditions=[...new Set(types.flatMap(type=>programmeRules[type]?.conditions||[]))];
+    if(conditions.length&&health)undoHealth.push(health.addConditions(N().profile(star.id),conditions));
+    if(types.includes('crew_power')&&health)for(const id of joined){
+      if(byId.get(id)?.gender==='F')undoHealth.push(health.addConditions(N().profile(id),['stage_pelvic_injury']));
     }
     const tickets={...c.book.tickets},performers={...c.book.performers};
     if(watch)delete tickets[toID(c.a.id)];
@@ -311,7 +309,8 @@
     const choicesFor=id=>Object.entries(programs).filter(([key])=>!id||programAllowed(c.e,id,key));
     const programme='<fieldset id="m3169Program" class="m3170-programmes"><legend>节目（可多选）</legend>'+
       choicesFor(modeNow==='perform'?en:null).map(([id,p])=>'<label class="county-opt"><input type="checkbox" data-m3170-program value="'+id+'"><span>'+
-        esc(p.label)+'<small>'+money(modeNow==='perform'?p.price:quote(c.a,id))+'</small>'+(id==='crew_power'?'<small>会使实际参演的女性角色阴部健康度降为 0。</small>':'')+'</span></label>').join('')+'<p class="item-desc" id="m3175NoProgram" hidden>没有开放的工厂节目。可在个人设置中启用，或更换表演者。</p></fieldset>';
+        esc(p.label)+'<small>'+money(modeNow==='perform'?p.price:quote(c.a,id))+'</small>'+(programmeRules[id]?'<small>主表演者 '+({pelvis:'阴部',chest:'胸部',anus:'肛门',mouth:'口部'}[programmeRules[id].part])+
+        '健康度、整洁度各 −'+programmeRules[id].cost+(programmeRules[id].conditions?'；会增加特殊状态':'')+'。</small>':'')+'</span></label>').join('')+'<p class="item-desc" id="m3175NoProgram" hidden>没有开放的工厂节目。可在个人设置中启用，或更换表演者。</p></fieldset>';
     const button=(id,title,cls='btn-subtle')=>'<button type="button" id="'+id+'" class="'+cls+'">'+title+'</button>';
     const check=(id,copy)=>'<label class="county-opt"><input type="checkbox" id="'+id+'"> '+copy+'</label>';
     const toolbar='<div class="county-choices">'+button('m3169Back',modeNow==='paid'?'返回工地（保留登记）':'返回工业区')+
