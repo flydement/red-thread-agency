@@ -142,3 +142,20 @@
 .m3154-mail-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.42rem;margin-top:.52rem}
 .m3154-mail-actions>button {min-width:0;min-height:44px;margin:0;padding-inline:.35rem;white-space:nowrap;font-size:.92rem}
 .m3154-mail-group>p,#n2DisclosureFeedback {margin:0}
+
+.m3161-street-head {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.m3161-street-head h2,.m3161-street-head p,.m3161-street-form>p {margin:0}
+.m3161-street-head button {white-space:nowrap;min-height:44px}
+.m3161-street-form,.m3161-street-list {display:grid;gap:.55rem}
+.m3161-street-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}
+.m3161-street-card {min-width:0;border:1px solid var(--border-ink);border-radius:.65rem;padding:.57rem .65rem;background:var(--surface-paper)}
+.m3161-street-card[hidden] {display:none}
+.m3161-street-card header {display:grid;gap:.15rem;margin-bottom:.4rem}
+.m3161-street-card header small {color:var(--text-muted)}
+.m3161-street-controls {display:flex;justify-content:space-between;align-items:center;gap:.35rem;flex-wrap:wrap}
+.m3161-street-controls label {display:flex;align-items:center;gap:.36rem;min-height:44px}
+.m3161-street-controls input[type=number] {box-sizing:border-box;width:4.25rem;min-height:44px;padding:.2rem .25rem}
+.m3161-street-controls input[type=checkbox] {accent-color:#245e55;width:1.05rem;height:1.05rem}
+.m3161-street-footer {position:sticky;bottom:0;background:var(--surface-paper);border-top:1px solid var(--border-ink);padding:.5rem 0;display:grid;gap:.28rem}
+.m3161-street-footer p {margin:0}
+.m3161-street-footer button {min-height:44px}

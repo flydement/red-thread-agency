@@ -347,6 +347,93 @@
     N().profile(a.id).neighborhoodRequest.claimed=true;
     N().save();return {ok:true,msg:`委托已结算，本人钱包 +¥${board.offer.pay}。`};
   }
+  function saveSandboxNeighborhoods(id,changes){
+    const e=E(),a=current();
+    if(!e.isSandbox()||!a||a.id!==id)return fail('只可在沙盒中修改当前角色的街区记录。');
+    if(!Array.isArray(changes)||!changes.length||changes.length>Object.keys(scenes()).length||
+      changes.some(d=>!d||!Object.hasOwn(scenes(),d.id)||!Number.isInteger(d.familiarity)||d.familiarity<0||
+        d.familiarity>100||typeof d.stamped!=='boolean')||new Set(changes.map(d=>d.id)).size!==changes.length)
+      return fail('熟悉度必须是 0–100 的整数，请检查后再保存。');
+    const p=N().profile(id),before=p.neighborhoods,next={...before};
+    let updated=0;
+    for(const d of changes){
+      const old=next[d.id]||{};
+      if(clamp(old.familiarity)===d.familiarity&&Boolean(old.stamp)===d.stamped)continue;
+      const row={...old,familiarity:d.familiarity};
+      if(d.stamped)row.stamp ||= {day:day(),source:'sandbox'};
+      else delete row.stamp;
+      next[d.id]=row;updated++;
+    }
+    if(!updated)return {ok:true,msg:'没有需要保存的更改。'};
+    p.neighborhoods=next;
+    let saved=false;try{saved=N().save()!==false;}catch{}
+    if(!saved){
+      if(before===undefined)delete p.neighborhoods;
+      else p.neighborhoods=before;
+      return fail('未能写入测试档，街区记录未变更。');
+    }
+    return {ok:true,msg:'已保存 '+updated+' 个街区，只影响当前角色的测试档。'};
+  }
+  function sandboxNeighborhoods(ui,back){
+    const e=E(),a=current(),state=e.state,esc=ui.escapeAttr;
+    if(!e.isSandbox()||!a)return;
+    const places=Object.values(scenes());
+    const baselines=()=>new Map(places.map(sc=>[sc.id,{familiarity:clamp(read(sc.id).familiarity),stamped:Boolean(read(sc.id).stamp)}]));
+    let baseline=baselines();
+    ui.openModal(`<section id="m3161Neighborhoods" class="n2-street-panel m3161-neighborhoods">
+      <header class="n2-street-head n2-street-top m3161-street-head"><div><h2 class="section-heading">街区熟悉度与盖章</h2>
+      <p class="item-desc">${esc(a.name)} · 独立测试档</p></div><button type="button" class="btn-subtle" id="m3161Back">返回沙盒</button></header>
+      <form class="n2-street-body m3161-street-form" novalidate>
+      <p class="item-desc">熟悉度和盖章独立调整。不计作到访、帮忙或完成委托，也不改当地街坊好感。</p>
+      <label class="n2-label">搜索街区<input type="search" id="m3161StreetSearch" placeholder="街区名称或印章"></label>
+      <p id="m3161StreetCount" class="item-desc" aria-live="polite"></p>
+      <div class="m3161-street-list">${places.map(sc=>{
+        const d=baseline.get(sc.id);
+        return `<section class="m3161-street-card" data-m3161-street="${esc(sc.id)}">
+          <header><strong>${esc(name(sc))}</strong><small>${esc(stories[sc.id]?.stamp||sc.name)}</small></header>
+          <div class="m3161-street-controls"><label>熟悉度 <input name="familiarity" type="number" min="0" max="100"
+             step="1" required value="${d.familiarity}" aria-label="${esc(name(sc))}熟悉度"></label>
+          <label><input name="stamped" type="checkbox" aria-label="${esc(name(sc))}已盖章" ${d.stamped?'checked':''}> 已盖章</label></div></section>`;
+      }).join('')}</div>
+      <footer class="m3161-street-footer"><p class="item-desc" role="status" id="m3161StreetFeedback"></p>
+      <button type="submit" class="btn-primary">保存更改</button></footer></form></section>`,'n2-street-modal');
+    const root=document.getElementById('m3161Neighborhoods'),form=root.querySelector('form'),search=root.querySelector('#m3161StreetSearch');
+    const rows=[...root.querySelectorAll('[data-m3161-street]')];
+    const feedback=root.querySelector('#m3161StreetFeedback');
+    const active=()=>root.isConnected&&e.state===state&&e.isSandbox()&&current()?.id===a.id;
+    function filter(){
+      const q=search.value.trim().toLowerCase();
+      for(const row of rows)row.hidden=!row.querySelector('header').textContent.toLowerCase().includes(q);
+      root.querySelector('#m3161StreetCount').textContent='显示 '+rows.filter(row=>!row.hidden).length+' / '+rows.length+
+        ' 个街区 · 已盖章 '+rows.filter(row=>row.querySelector('[name=stamped]').checked).length+' 枚';
+    }
+    const readDraft=()=>rows.map(row=>{
+      const input=row.querySelector('[name=familiarity]');
+      return {id:row.dataset.m3161Street,familiarity:input.valueAsNumber,stamped:row.querySelector('[name=stamped]').checked};
+    });
+    const changed=()=>readDraft().filter(d=>d.familiarity!==baseline.get(d.id).familiarity||d.stamped!==baseline.get(d.id).stamped);
+    search.addEventListener('input',filter);
+    form.addEventListener('input',event=>{if(event.target!==search){filter();feedback.textContent='有未保存的更改。';}});
+    form.addEventListener('submit',event=>{
+      event.preventDefault();if(!active())return;
+      const updates=changed();
+      const invalid=updates.find(d=>!Number.isInteger(d.familiarity)||d.familiarity<0||d.familiarity>100);
+      if(invalid){
+        const row=rows.find(row=>row.dataset.m3161Street===invalid.id);
+        if(row.hidden){search.value='';filter();}
+        feedback.textContent='请将熟悉度填为 0–100 的整数。';row.querySelector('[name=familiarity]').focus();return;
+      }
+      const out=updates.length?saveSandboxNeighborhoods(a.id,updates):{ok:true,msg:'没有需要保存的更改。'};
+      if(out.ok){baseline=baselines();ui.renderAll();}
+      feedback.textContent=out.msg;
+    });
+    root.querySelector('#m3161Back').onclick=()=>{
+      if(!active())return ui.closeModal();
+      if(changed().length&&!window.confirm('不保存当前更改，返回沙盒？'))return;
+      back();
+    };
+    filter();
+  }
   function requestTarget(o,esc,accepted){
     if(o.id!=='privateMeet')return '';
     const peer=N().lookup(o.peer);
@@ -398,7 +485,7 @@
         const row=read(sc.id),story=stories[sc.id],stamp=row.stamp;
         return `<button type="button" data-n2-visit="${sc.id}" class="n2-stamp ${stamp?'is-stamped':''}">
           <small>${esc(sc.name)}</small><strong>${stamp?story.stamp:row.visited?'到访过':'未到访'}</strong>
-          <span>${stamp?'第 '+Number(stamp.day)+' 天 · '+esc(story.help[stamp.choice]?.[0]):'找 '+esc(host(sc).name)}</span></button>`;
+          <span>${stamp?'第 '+Number(stamp.day)+' 天 · '+esc(stamp.source==='sandbox'?'沙盒补章':story.help[stamp.choice]?.[0]||'已盖章'):'找 '+esc(host(sc).name)}</span></button>`;
       }).join('')}</div>`}</section>`,requestsOnly?'n2-street-modal m341-action-sheet':'n2-book-sheet');
     const sheet=document.getElementById('modalSheet');
     sheet.scrollTop=0;
@@ -444,5 +531,5 @@
   function openRequests(ui){
     notebook(ui,true);
   }
-  window.N2Town={chatGain,scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,route,claimRoute,requests,acceptRequest,claimRequest,openRequests,noteRequestDialogue,noteRequestIntimacy};
+  window.N2Town={chatGain,scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,sandboxNeighborhoods,saveSandboxNeighborhoods,route,claimRoute,requests,acceptRequest,claimRequest,openRequests,noteRequestDialogue,noteRequestIntimacy};
 })();

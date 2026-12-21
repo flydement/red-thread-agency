@@ -6403,6 +6403,7 @@
             <button type="button" class="btn-subtle" id="n2SbAdd100k">个人钱包 +¥100,000</button>
             <button type="button" class="btn-subtle" id="n2SbMaxStats">本人五维拉满 (100)</button>
             <button type="button" class="btn-subtle" id="n2SbMaxRapport">全员熟悉度拉满 (100)</button>
+            <button type="button" class="btn-jade" id="n2SbNeighborhoods">街区熟悉度与盖章</button>
             <button type="button" class="btn-subtle" id="n2SbToggleProtect">${window.N2.protected(n2Actor.id)?'解除生育保护':'开启生育保护 (1年)'}</button>
             <button type="button" class="btn-subtle" id="n2SbSettlePreg">立即结算本人孕期</button>
             <button type="button" class="btn-subtle" id="n2SbSwitchActor">切换人物 / 回红娘</button>
@@ -6700,6 +6701,7 @@
       });
       if(n2Actor){
         const n2Refresh=(msg)=>{window.N2.save();this.renderAll();this.toast(msg,'jade');this.openSandboxModal();};
+        document.getElementById('n2SbNeighborhoods')?.addEventListener('click',()=>window.N2Town.sandboxNeighborhoods(this,()=>this.openSandboxModal()));
         document.getElementById('n2SbAdd10k')?.addEventListener('click',()=>{
           if(window.N2.credit(10000,n2Actor.id,{source:'personal'}))n2Refresh('个人钱包已注入 +¥10,000。');
           else this.toast('个人钱包已达上限。','warn');
