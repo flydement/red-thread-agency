@@ -49,13 +49,17 @@
   const dialog=document.createElement('dialog');
   dialog.id='m3103PortraitPicker';dialog.className='m3103-picker';dialog.setAttribute('aria-labelledby','m3103PickerTitle');
   dialog.innerHTML='<header><h2 id="m3103PickerTitle">选择人物</h2><button type="button" class="btn-subtle" data-m3103-close>关闭</button></header>'+
-    '<label class="n2-label">查找人物<input type="search" autocomplete="off" placeholder="姓名、性别或年龄" data-m3103-search></label>'+
+    '<label class="n2-label">查找人物<input type="search" autocomplete="off" placeholder="姓名、年龄或名单信息" data-m3103-search></label>'+
+    '<div class="m3103-gender-filter" role="group" aria-label="性别筛选">'+
+    '<button type="button" class="btn-subtle" data-m3103-gender="" aria-pressed="true">全部</button>'+
+    '<button type="button" class="btn-subtle" data-m3103-gender="F" aria-pressed="false">女</button>'+
+    '<button type="button" class="btn-subtle" data-m3103-gender="M" aria-pressed="false">男</button></div>'+
     '<p class="item-desc" role="status" data-m3103-status></p><div data-m3103-rows></div>'+
     '<div class="m3103-pages" data-m3103-pages><button type="button" class="btn-subtle" data-m3103-page="-1">上一页</button>'+
     '<button type="button" class="btn-subtle" data-m3103-page="1">下一页</button></div><div data-m3103-special></div>';
   const q=s=>dialog.querySelector(s);
   const search=q('[data-m3103-search]'),rows=q('[data-m3103-rows]'), specials=q('[data-m3103-special]');
-  let active=null,page=0;
+  let active=null,page=0,gender='',composing=false,lastSearch='';
   function focusAfter(sel){const trigger=watched.get(sel);if(trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});}
   function dismiss(restore=true){
     const previous=active?.select;active=null;
@@ -69,13 +73,18 @@
     const needle=norm(search.value);
     const all=[...select.options].filter(visible).map(o=>rowInfo(o,select,active.model));
     const cards=all.filter(x=>x.option.value&&!x.option.value.startsWith('__n2_')&&
-      (!needle||norm([x.title,x.label,x.group,x.mime,personLine(x.p)].join(' ')).includes(needle)));
+      (!gender||x.party.some(p=>p.gender===gender))&&
+      (!needle||norm([x.title,x.label,x.group,x.mime,...x.party.map(personLine)].join(' ')).includes(needle)));
     const lastPage=Math.max(0,Math.ceil(cards.length/pageSize)-1);
     if(startSelected){const chosen=cards.findIndex(x=>x.option.selected);page=chosen<0?0:Math.floor(chosen/pageSize);}
     page=Math.min(lastPage,Math.max(0,page));
     active.cards=cards.slice(page*pageSize,page*pageSize+pageSize);
     active.special=all.filter(x=>!x.option.value&&enabled(x.option));
-    q('[data-m3103-status]').textContent=cards.length?'符合 '+cards.length+' 位 · 第 '+(page+1)+' / '+(lastPage+1)+' 页':'没有符合筛选条件的人物。';
+    const retained=all.find(x=>x.option.selected&&x.option.value&&!x.option.value.startsWith('__n2_'));
+    const pickedOutside=retained&&!cards.includes(retained);
+    q('[data-m3103-status]').textContent=(cards.length?'符合 '+cards.length+' 项 · 第 '+(page+1)+' / '+(lastPage+1)+' 页':'没有符合筛选条件的人物。')+
+      (pickedOutside?' 已选「'+retained.title+'」不在筛选结果中，仍保留。':'');
+    dialog.querySelectorAll('[data-m3103-gender]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.m3103Gender===gender)));
     rows.innerHTML=active.cards.map((x,i)=>{
       const face=x.party.map(p=>window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true,ignoreDivorce:true})||'').join('');
       const sub=[personLine(x.p),x.group].filter(Boolean).join(' · ');
@@ -92,7 +101,7 @@
   }
   function show(select,trigger){
     if(select.disabled||!select.isConnected||typeof dialog.showModal!=='function')return;
-    active={select,model:model()};page=0;search.value='';
+    active={select,model:model()};page=0;gender='';composing=false;search.value=lastSearch='';
     q('#m3103PickerTitle').textContent=trigger.dataset.title;
     redraw(true);dialog.showModal();
     q('[data-m3103-close]').focus({preventScroll:true});
@@ -136,6 +145,7 @@
     const button=event.target.closest('button');
     if(!button)return;
     if(button.hasAttribute('data-m3103-close'))dismiss();
+    else if(button.hasAttribute('data-m3103-gender')&&active){gender=button.dataset.m3103Gender;page=0;redraw();}
     else if(button.hasAttribute('data-m3103-page')){page+=Number(button.dataset.m3103Page);redraw();}
     else if(button.hasAttribute('data-m3103-card'))choose(active?.cards[Number(button.dataset.m3103Card)]?.option);
     else if(button.hasAttribute('data-m3103-clear'))choose(active?.special[Number(button.dataset.m3103Clear)]?.option);
@@ -145,7 +155,13 @@
     if(!dialog.open||event.key!=='Escape')return;
     event.stopImmediatePropagation();event.preventDefault();dismiss();
   },true);
-  search.addEventListener('input',()=>{page=0;redraw();});
+  function searchChanged(){
+    if(search.value===lastSearch)return;
+    lastSearch=search.value;page=0;redraw();
+  }
+  search.addEventListener('compositionstart',()=>{composing=true;});
+  search.addEventListener('compositionend',()=>{composing=false;searchChanged();});
+  search.addEventListener('input',e=>{if(!composing&&!e.isComposing)searchChanged();});
   function install(){
     document.body.append(dialog);
     const containers=['modalSheet','deskBody','encounterCard'].map(id=>document.getElementById(id)).filter(Boolean);

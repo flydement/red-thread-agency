@@ -11,7 +11,7 @@
     {key:'massage',label:'全身按摩',price:200,parts:['head','hands','feet','upper','hips','belly'],hp:10}
   ]);
   const modeName={show:'卖弄自己',massage:'裸体推拿'};
-  const sessions=new WeakMap(),personal={source:'personal'};
+  const sessions=new WeakMap(),poolChats=new WeakMap(),personal={source:'personal'};
   const clamp=(n,low=0,high=100)=>Math.min(high,Math.max(low,Number(n)||0));
   const yen=n=>'¥'+Number(n).toLocaleString('zh-CN');
   const unique=list=>Array.isArray(list)&&new Set(list).size===list.length;
@@ -45,6 +45,19 @@
     return {...p,age:Math.max(21,p.age),gender,orientation:'hetero',status:'single',privateDailyIntimacyPreference:true,
       privateCompanionIntimacyPreference:true,n2HotelPreference:true,countyHouseholdPressure:false};
   }
+  // Only a completed pool conversation contributes a priority entry.
+  // This is a same-day UI preference, not a new contact record or consent.
+  function rememberPoolContact(id){
+    const e=E(),actor=N()?.actor();
+    if(!actor?.id||!e?.state||id===actor.id||!N().lookup(id))return;
+    let recent=poolChats.get(e.state);
+    if(recent?.day!==e.state.day){
+      recent={day:e.state.day,byActor:new Map()};
+      poolChats.set(e.state,recent);
+    }
+    const prior=recent.byActor.get(actor.id)||[];
+    recent.byActor.set(actor.id,[id,...prior.filter(key=>key!==id)].slice(0,10));
+  }
   function begin(mode,rng=Math.random){
     const a=N()?.actor(),e=E();
     if(!Object.hasOwn(modeName,mode)||!canPlay(a)||!allowed(e))return fail('此活动仅在开启成人剧情后向成年角色开放。');
@@ -53,7 +66,17 @@
     const stat=clamp(N().effectiveStat(a.id,mode==='show'?'flirt':'appeal'));
     const wanted=pickCount(mode==='show'?1:3,5,stat,rng),guests=[];
     if(mode==='show'){
-      const pool=[...new Map(N().people().filter(p=>p?.id&&choices(e,a,p).length).map(p=>[p.id,p])).values()];
+      const eligiblePool=new Map(N().people().filter(p=>p?.id&&choices(e,a,p).length).map(p=>[p.id,p]));
+      const recent=poolChats.get(e.state);
+      const prioritized=recent?.day===e.state.day?recent.byActor.get(a.id)||[]:[];
+      for(const id of prioritized){
+        if(guests.length>=wanted)break;
+        const p=eligiblePool.get(id);
+        if(!p)continue;
+        eligiblePool.delete(id);
+        guests.push({p,temp:false,categories:choices(e,a,p)});
+      }
+      const pool=[...eligiblePool.values()];
       while(guests.length<wanted&&pool.length){
         const p=pool.splice(Math.floor(rand(rng)*pool.length),1)[0];
         guests.push({p,temp:false,categories:choices(e,a,p)});
@@ -190,7 +213,7 @@
     const variants=allowed(e)?
       '<div class="m3188-cafe-activities">'+
       button('卖弄自己','data-cafe-mode="show"',true)+button('裸体推拿','data-cafe-mode="massage"')+'</div>'+
-      '<p class="item-desc">前者按风骚值影响抽到 1–5 人的概率，完成每人每项到账 ¥30；后者按性感值影响抽到 3–5 人的概率，系统为每位抽 1–3 项，不手选、不收钱包。候选不足时不强行配人。</p>':
+      '<p class="item-desc">前者按风骚值影响抽到 1–5 人的概率，完成每人每项到账 ¥30；后者按性感值影响抽到 3–5 人的概率，系统为每位抽 1–3 项，不手选、不收钱包。当天在大汤池实际聊过、仍符合条件的常驻人物优先出现；仍需逐位确认。候选不足时不强行配人。</p>':
       '<p class="item-desc">开启成人剧情后，才显示二楼活动。保养项目不受此影响。</p>';
     const cards=wellness.map(({key,label,price})=>{
       const q=wellnessQuote(e,a.id,key),short=q.row.parts==='all'?'个人及各部位':q.changes.concat(q.blocked).map(p=>p.label).join('、');
@@ -286,5 +309,5 @@
     };
     sync();
   }
-  window.M3188BathCafe=Object.freeze({open,buyCare,wellnessQuote,begin,settle,pickCount});
+  window.M3188BathCafe=Object.freeze({open,buyCare,wellnessQuote,begin,settle,pickCount,rememberPoolContact});
 })();

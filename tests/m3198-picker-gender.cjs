@@ -1,0 +1,63 @@
+'use strict';
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+  try{for(const [width,height] of [[320,760],[390,844],[1280,900]]){
+    const page=await browser.newPage({viewport:{width,height}});
+    await page.route('https://fonts.googleapis.com/**',r=>r.abort());
+    await page.goto(process.env.BASE_URL,{waitUntil:'domcontentloaded'});
+    await page.evaluate(()=>{
+      const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
+      e.state.day=10;e.state.friends=[];e.state.dating=[];e.state.marriages=[];
+      const mk=(id,name,gender)=>({...e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}),id,name,gender,
+        age:30,status:'single',job:'失足妇女',rareOccName:'',countyHouseholdPressure:false,n2HotelPreference:true,isUnmarriedPregnant:false});
+      const a=mk('picker-a','主角','F');
+      const people=Array.from({length:7},(_,i)=>[mk('pick-f'+i,'女同伴'+i,'F'),mk('pick-m'+i,'男同伴'+i,'M')]).flat();
+      e.state.members=[a,...people];
+      N2.select(GameUI,a.id);people.forEach(p=>N2.recognize(p));
+      N2.profile(a.id).theatrePerformanceEnabled=true;N2.profile(a.id).personalBalance=10000;
+      N2Town.travel('industrial');M3169IndustryStage.open(GameUI);
+    });
+    await page.locator('#m3169Watch').click();
+    const lead=page.locator('#m3169Star');
+    await lead.locator('select[data-picker-gender]').selectOption('M');
+    assert((await lead.locator('[data-cast]').evaluateAll(list=>list.map(x=>x.dataset.cast))).every(id=>id.startsWith('pick-m')));
+    await lead.locator('[data-page-delta="1"]').click();
+    assert.equal(await lead.locator('[data-m3169-star]:checked').count(),0);
+    const chosen=await lead.locator('[data-m3169-star]').first().getAttribute('value');
+    await lead.locator('[data-m3169-star]').first().check();
+    await lead.locator('select[data-picker-gender]').selectOption('F');
+    assert.equal(await lead.locator('[data-m3169-star]:checked').count(),0);
+    assert.match(await lead.locator('[data-picker-summary]').innerText(),/已选：男同伴/);
+    await lead.locator('select[data-picker-gender]').selectOption('M');
+    await lead.locator('input[type="search"]').fill('男同伴'+chosen.at(-1));
+    assert.equal(await lead.locator('[data-m3169-star]:checked').getAttribute('value'),chosen);
+    await page.evaluate(()=>M3169IndustryStage.open(GameUI));
+    await page.locator('#m3169Perform').click();
+    const cast=page.locator('#m3169List');
+    await cast.locator('select[data-picker-gender]').selectOption('F');
+    await cast.locator('input[type="search"]').fill('女同伴1');
+    await cast.locator('[data-m3169-present][value="pick-f1"]').check();
+    await page.locator('[data-m3169-confirm][value="pick-f1"]').check();
+    await cast.locator('select[data-picker-gender]').selectOption('M');
+    assert.equal(await cast.locator('[data-m3169-present]').count(),0);
+    assert(await page.locator('[data-m3169-confirm][value="pick-f1"]').isChecked());
+    await cast.locator('select[data-picker-gender]').selectOption('F');
+    assert(await cast.locator('[data-m3169-present][value="pick-f1"]').isChecked());
+    assert(await page.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.evaluate(()=>N2Street.hotel(GameUI));
+    const gender=page.locator('#n2HotelGender'),h1=page.locator('#n2HotelGuest'),h2=page.locator('#n2HotelGuest2');
+    await h1.selectOption('pick-m0');
+    await gender.selectOption('F');
+    assert.equal(await h1.inputValue(),'pick-m0');
+    assert.match(await h1.locator('option[value="pick-m0"]').innerText(),/已选（筛选外）/);
+    assert.equal(await h2.locator('option[value^="pick-m"]').count(),0);
+    await page.locator('#n2HotelQuery').fill('女同伴1');
+    assert.equal(await h2.locator('option[value^="pick-f"]').count(),1);
+    await h2.selectOption('__random__');
+    await page.locator('[data-n2-street="continue"]').click();
+    assert.match(await page.locator('#modalSheet').innerText(),/参与者：主角.*男同伴0.*女同伴/);
+    assert(await page.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.close();console.log('PASS gender filter, selection preservation and random scope',width,height);
+  }}finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

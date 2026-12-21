@@ -1043,12 +1043,14 @@
       <p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。已收藏的主角会优先排在最前面。</p>
       <div id="n2Cast" class="n2-cast"></div>
       <label class="n2-label">查找人物 <input type="search" id="n2ActorSearch" placeholder="按姓名、职业或关系状态搜索" autocomplete="off"></label>
+      <label class="n2-label">性别筛选 <select id="n2ActorGender"><option value="">全部</option><option value="F">女</option><option value="M">男</option></select></label>
       <label class="n2-label">当前身份 <select id="n2ActorSelect"><option value="">红娘 · 事务所</option></select></label>
       <p class="item-desc" id="n2ActorCount" role="status"></p>
       <div class="county-choices"><button id="n2ActorConfirm" class="btn-primary" type="button">确认切换</button>
       <button id="n2ActorFavToggle" class="btn-subtle" type="button">☆ 收藏主角</button>
       <button id="n2ActorCancel" class="btn-subtle" type="button">取消</button></div>`);
-    const search=document.getElementById('n2ActorSearch'),picker=document.getElementById('n2ActorSelect');
+    const search=document.getElementById('n2ActorSearch'),gender=document.getElementById('n2ActorGender'),
+      picker=document.getElementById('n2ActorSelect');
     const cast=document.getElementById('n2Cast'),confirm=document.getElementById('n2ActorConfirm');
     const selectedOption=()=>picker.selectedOptions[0];
     const hasSelection=()=>Boolean(selectedOption()&&!selectedOption().disabled&&picker.value===draftId);
@@ -1075,7 +1077,8 @@
     };
     const paint=()=>{
       const key=search.value.normalize('NFKC').trim().toLowerCase();
-      const found=matches=candidates.filter(({p,label,job})=>!key||[p.name,job,label].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(key)));
+      const found=matches=candidates.filter(({p,label,job})=>(!gender.value||p.gender===gender.value)&&
+        (!key||[p.name,job,label].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(key))));
       picker.innerHTML='<option value="">红娘 · 事务所</option>'+found.map(({p,fav,label})=>
         `<option value="${esc(p.id)}">${fav?'★ 已收藏 · ':''}${esc(p.name)} · ${label} · ${p.age} 岁</option>`).join('');
       const retained=!draftId||found.some(({p})=>p.id===draftId);
@@ -1098,7 +1101,9 @@
       confirm.disabled=!hasSelection();
       preview();
     });
-    search.addEventListener('input',paint);
+    search.addEventListener('input',event=>{if(!event.isComposing)paint();});
+    search.addEventListener('compositionend',paint);
+    gender.addEventListener('change',paint);
     paint();
     document.getElementById('n2ActorFavToggle')?.addEventListener('click',()=>{
       if(!hasSelection()||!draftId)return;

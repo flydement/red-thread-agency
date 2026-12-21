@@ -1214,10 +1214,14 @@
   function hotel(ui,notice,focus){
     const model=api(),actor=model?.actor();if(!actor){open(ui);return;}
     const D=draft(actor),people=(model.people()||[]).filter(p=>eligibleHotel(actor,p,model));
-    const mkOpts=(list,selected,allowEmpty)=>
-      (allowEmpty?'<option value="">无 / 不选</option>':'')+
-      '<option value="'+HOTEL_RANDOM+'"'+(selected===HOTEL_RANDOM?' selected':'')+'>随机人选</option>'+
-      list.map(p=>'<option value="'+safe(ui,p.id)+'"'+(selected===p.id?' selected':'')+'>'+safe(ui,hotelPersonLabel(p))+'</option>').join('');
+    const byId=new Map(people.map(p=>[p.id,p]));
+    const mkOpts=(list,selected,allowEmpty)=>{
+      const pinned=selected&&byId.has(selected)&&!list.some(p=>p.id===selected)?byId.get(selected):null;
+      return (allowEmpty?'<option value="">无 / 不选</option>':'')+
+        '<option value="'+HOTEL_RANDOM+'"'+(selected===HOTEL_RANDOM?' selected':'')+'>随机人选</option>'+
+        (pinned?'<option value="'+safe(ui,pinned.id)+'" selected>'+safe(ui,hotelPersonLabel(pinned))+' · 已选（筛选外）</option>':'')+
+        list.map(p=>'<option value="'+safe(ui,p.id)+'"'+(selected===p.id?' selected':'')+'>'+safe(ui,hotelPersonLabel(p))+'</option>').join('');
+    };
     openPanel(ui,'宜家酒店',actor,
       (adult(actor)&&window.M3Experience?.enabled()?actions(button('contest','百人大赛 · '+cash(adultFee(actor,contestPrice)),true)):'')+
       '<p class="item-desc">房费 '+cash(adultFee(actor,terms.hotel.price))+'。最多可邀请 3 位已认识成年人；各选框均支持「随机人选」，精力按 5 × 参与人数计算。</p>'+
@@ -1225,6 +1229,8 @@
         '<p class="county-plan">暂无符合条件的已认识成年人。</p>':
         '<div class="n2-street-picker">'+
         '<label for="n2HotelQuery">搜索同行人</label><input id="n2HotelQuery" type="search" placeholder="输入姓名或职业筛选" value="'+safe(ui,D.hotelQuery)+'">'+
+        '<label for="n2HotelGender">性别</label><select id="n2HotelGender"><option value="">全部</option><option value="F"'+
+          (D.hotelGender==='F'?' selected':'')+'>女</option><option value="M"'+(D.hotelGender==='M'?' selected':'')+'>男</option></select>'+
         '<label for="n2HotelGuest">入住对象（必选）</label><select id="n2HotelGuest">'+mkOpts(people,D.hotelGuest||'',true)+'</select>'+
         '<label for="n2HotelGuest2">第二同伴（可选）</label><select id="n2HotelGuest2">'+mkOpts(people,D.hotelGuest2||'',true)+'</select>'+
         '<label for="n2HotelGuest3">第三同伴（可选）</label><select id="n2HotelGuest3">'+mkOpts(people,D.hotelGuest3||'',true)+'</select>'+
@@ -1232,7 +1238,7 @@
         '<div class="n2-hotel-picked" id="n2HotelPicked" aria-label="已选同伴"></div>'+
         actions(button('continue','查看入住确认',true))),root=>{
         listen(root,'contest',()=>contest(ui));
-        const qEl=root.querySelector('#n2HotelQuery');
+        const qEl=root.querySelector('#n2HotelQuery'),gender=root.querySelector('#n2HotelGender');
         const s1=root.querySelector('#n2HotelGuest');
         const s2=root.querySelector('#n2HotelGuest2');
         const s3=root.querySelector('#n2HotelGuest3');
@@ -1241,7 +1247,8 @@
           if(!s1)return;
           const kw=(qEl?.value||'').trim().toLowerCase();
           D.hotelQuery=qEl?.value||'';
-          const filtered=kw?people.filter(p=>hotelPersonLabel(p).toLowerCase().includes(kw)):people;
+          D.hotelGender=gender?.value||'';
+          const filtered=people.filter(p=>(!D.hotelGender||p.gender===D.hotelGender)&&hotelPersonLabel(p).toLowerCase().includes(kw));
           const keep1=D.hotelGuest!==undefined?D.hotelGuest:(s1.value||'');
           const keep2=D.hotelGuest2!==undefined?D.hotelGuest2:(s2?.value||'');
           const keep3=D.hotelGuest3!==undefined?D.hotelGuest3:(s3?.value||'');
@@ -1250,7 +1257,6 @@
           if(s3)s3.innerHTML=mkOpts(filtered,keep3,true);
         };
         const pickedEl=root.querySelector('#n2HotelPicked');
-        const byId=new Map(people.map(p=>[p.id,p]));
         const renderPicked=()=>{
           if(!pickedEl)return;
           const vals=[s1?.value||'',s2?.value||'',s3?.value||''];
@@ -1287,14 +1293,18 @@
           }));
         };
         qEl?.addEventListener('input',()=>{refresh();renderPicked();});
+        gender?.addEventListener('change',()=>{refresh();renderPicked();});
         s1?.addEventListener('change',()=>{D.hotelGuest=s1.value;renderPicked();});
         s2?.addEventListener('change',()=>{D.hotelGuest2=s2.value;renderPicked();});
         s3?.addEventListener('change',()=>{D.hotelGuest3=s3.value;renderPicked();});
-        renderPicked();
+        refresh();renderPicked();
         if(go)go.addEventListener('click',()=>{
           if(!sameActor(actor)){hotel(ui);return;}
           const picks=[s1?.value||'',s2?.value||'',s3?.value||''];
-          const guests=resolveHotelGuests(actor,picks,people,Math.random);
+          const sex=gender?.value||'';
+          // Retain explicit choices outside the filter; only new random choices use its gender.
+          const pool=sex?people.filter(p=>p.gender===sex||picks.includes(p.id)):people;
+          const guests=resolveHotelGuests(actor,picks,pool,Math.random);
           if(!guests.length){hotel(ui,{ok:false,msg:'请至少选择 1 位符合条件的成年同伴。'});return;}
           hotelConsent(ui,actor,guests);
         });
@@ -1970,7 +1980,8 @@
       body='<h3 class="section-heading">大汤池子</h3><p class="item-desc">池边有 '+crowd.length+' 位客人 · 熟人 '+crowd.filter(isKnown).length+' 位。点客人即可聊天。</p>'+
         '<div class="m3181-bath-guests">'+crowd.map((g,i)=>'<article data-m3181-guest="'+safe(ui,g.person.id)+'" data-familiar="'+(isKnown(g)?'yes':'no')+'">'+
           '<button type="button" class="btn-subtle m3186-bath-chat-entry" data-bath-guest="'+i+'"><span class="m3181-bath-portrait">'+portrait(g.person)+'</span>'+
-          '<span><strong>'+safe(ui,guestLabel(g,i))+'</strong><small>'+(isKnown(g)?'熟人':'不认识')+' · 聊天</small></span></button></article>').join('')+'</div>'+wash;
+          '<span><strong>'+safe(ui,guestLabel(g,i))+'</strong><small>'+(isKnown(g)?'熟人':'不认识')+' · 聊天</small></span></button></article>').join('')+'</div>'+
+        actions(button('bath-cafe','去二楼小馆'))+wash;
     }else if(tab==='guest'){
       const name=guestLabel(guest,guestIndex),line=visit.lines.get(guestIndex);
       body='<section class="county-plan" id="m3186BathGuest"><div class="m3181-bath-npc"><span class="m3181-bath-portrait">'+portrait(guest.person)+'</span>'+
@@ -2012,6 +2023,7 @@
           if(!active()||!guest)return;
           const person=model.lookup(guest.person.id);
           const result=person?window.N2Talk?.begin(person.id,key):null;
+          if(result?.ok&&result.entry)window.M3188BathCafe?.rememberPoolContact?.(person.id);
           if(person){
             visit.lines.set(guestIndex,{say:result?.entry?.say||result?.msg||'这会儿不方便聊天。',note:result?.entry?result.msg:''});
           }else{

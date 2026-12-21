@@ -513,7 +513,7 @@
       const status=group==='married'?'已婚':dating.has(p.id)?'交往中':outside.has(p.id)?'第三者':p.marital==='离异'||p.marital==='丧偶'?'单身 · '+p.marital:'单身';
       const compact=p.name+' · '+(p.gender==='M'?'男':p.gender==='F'?'女':'')+' '+p.age+' 岁';
       const suffix=p.anonymousSandboxFixture?' · 测试':'';
-      groups[group].push(`<option value="${ui.escapeAttr(p.id)}" data-person-status="${group}" data-person-query="${ui.escapeAttr(optionLabel(p)+' · '+status)}">${ui.escapeAttr(compact+suffix)}</option>`);
+      groups[group].push(`<option value="${ui.escapeAttr(p.id)}" data-person-status="${group}" data-person-gender="${p.gender==='F'||p.gender==='M'?p.gender:''}" data-person-query="${ui.escapeAttr(optionLabel(p)+' · '+status)}">${ui.escapeAttr(compact+suffix)}</option>`);
     }
     const opts=Object.entries(groups).filter(([,rows])=>rows.length).map(([key,rows])=>`<optgroup label="${labels[key]}">${rows.join('')}</optgroup>`).join('');
     return `<div class="anonymous-picker-shell${actor?' anonymous-fixed-lead':''}">
@@ -522,6 +522,7 @@
           `<button type="button" class="btn-subtle anonymous-filter-chip" data-anonymous-filter="${val}" aria-pressed="${val==='all'}">${label}</button>`).join('')}
       </div>
       <label>搜索人物 <input type="search" data-anonymous-query placeholder="姓名、性别、年龄或关系状态" autocomplete="off"></label>
+      <label>性别 <select data-anonymous-gender><option value="all">全部</option><option value="F">女</option><option value="M">男</option></select></label>
       <span class="item-desc" data-anonymous-match-count role="status">找到 ${people.length} 位人物</span>
       <div class="anonymous-picker-grid">${Array.from({length:maximum},(_,i)=>{
         if(i===0&&actor)return `<input ${attr} class="m3139-fixed-participant" type="hidden" value="${ui.escapeAttr(actor.id)}" hidden disabled>`;
@@ -535,12 +536,12 @@
     const used=new Set(ids);
     const shell=picks[0]?.closest('.anonymous-picker-shell');
     if(!shell)return;
-    const filter=shell.dataset.filter||'all';
+    const filter=shell.dataset.filter||'all',gender=shell.querySelector('[data-anonymous-gender]')?.value||'all';
     const words=(shell.querySelector('[data-anonymous-query]')?.value||'').trim().split(/\s+/).map(searchValue).filter(Boolean);
     const source=picks.find(p=>p.options),fixed=picks.find(p=>!p.options)?.value;
     if(!source)return;
     const matches=new Set([...source.options].filter(opt=>opt.value&&opt.value!==fixed&&
-      (filter==='all'||opt.dataset.personStatus===filter)&&words.every(word=>searchValue(opt.dataset.personQuery||opt.textContent).includes(word)))
+      (filter==='all'||opt.dataset.personStatus===filter)&&(gender==='all'||opt.dataset.personGender===gender)&&words.every(word=>searchValue(opt.dataset.personQuery||opt.textContent).includes(word)))
       .map(opt=>opt.value));
     const count=shell.querySelector('[data-anonymous-match-count]');
     if(count)count.textContent=matches.size?'找到 '+matches.size+(fixed?' 位候选同伴':' 位人物'):'没有符合条件的人物。已选人物保留。';
@@ -557,7 +558,9 @@
     const shell=picks[0]?.closest('.anonymous-picker-shell');
     if(!shell)return;
     const refresh=()=>withoutDuplicates(picks,picked(picks));
-    shell.querySelector('[data-anonymous-query]')?.addEventListener('input',refresh);
+    shell.querySelector('[data-anonymous-query]')?.addEventListener('input',event=>{if(!event.isComposing)refresh();});
+    shell.querySelector('[data-anonymous-query]')?.addEventListener('compositionend',refresh);
+    shell.querySelector('[data-anonymous-gender]')?.addEventListener('change',refresh);
     shell.querySelectorAll('[data-anonymous-filter]').forEach(btn=>btn.addEventListener('click',()=>{
       shell.dataset.filter=btn.dataset.anonymousFilter;
       shell.querySelectorAll('[data-anonymous-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));

@@ -4,7 +4,7 @@
   const ui=window.GameUI, drafts=new WeakMap();
   const esc=value=>ui.escapeAttr(String(value??''));
   const cash=amount=>'¥'+Number(amount||0).toLocaleString('zh-CN');
-  const makeDraft=()=>({actor:'',target:'',thread:'',query:'',limit:12,confirm:false,notice:'',listMode:'all',listScope:'all',folds:{},noticeArea:''});
+  const makeDraft=()=>({actor:'',target:'',thread:'',query:'',gender:'all',limit:12,confirm:false,notice:'',listMode:'all',listScope:'all',folds:{},noticeArea:''});
   function shared(eng){
     if(!drafts.has(eng.state))drafts.set(eng.state,new Map());
     const byRole=drafts.get(eng.state),role=eng.state.n2?.actorId||'';
@@ -57,13 +57,19 @@
     const state=eng.state;
     const incumbent=actor?window.RelationshipDisclosure?.currentPair(eng,actor.id):null;
     const targetPool=onRoster?people.filter(p=>p.id!==actor?.id&&p.id!==incumbent?.partner.id):[];
-    function matchingTargets(){
-      const query=draft.query.trim().toLowerCase();
-      return targetPool.filter(p=>!query||[p.name,p.relationshipLabel,p.gender==='F'?'女':'男',p.age]
-        .some(x=>String(x??'').toLowerCase().includes(query)));
-    }
-    const options=targetPool.map(p=>`<option value="${esc(p.id)}"${p.id===draft.target?' selected':''}>${esc(personName(p)+' · '+(p.relationshipLabel||'成年人物'))}</option>`).join('');
+    const genders={all:'全部',F:'女',M:'男'};
     const target=targetPool.find(p=>p.id===draft.target);
+    function matchingTargets(){
+      const query=draft.query.trim().toLowerCase(),gender=draft.gender||'all';
+      return targetPool.filter(p=>(gender==='all'||p.gender===gender)&&(!query||
+        [p.name,p.relationshipLabel,genders[p.gender]||'',p.age].some(x=>String(x??'').toLowerCase().includes(query))));
+    }
+    function targetOptions(){
+      const visible=matchingTargets(),pinned=target&&!visible.includes(target);
+      return '<option value="">请选择</option>'+
+        (pinned?[target,...visible]:visible).map(p=>`<option value="${esc(p.id)}"${p===target?' selected':''}>
+          ${esc(personName(p)+' · '+(p.relationshipLabel||'成年人物')+(pinned&&p===target?'（已选，不在筛选结果）':''))}</option>`).join('');
+    }
     const how=p=>actor&&p?api.eligibility(eng,actor.id,p.id):null;
     function candidateMarkup(){
       const matches=matchingTargets();
@@ -187,7 +193,7 @@
       <div class="pc-selects${lockedActor?' pc-locked-selects':''}">${lockedActor?`<div class="pc-locked-actor"><span>当前身份</span> <strong>${esc(actor.name)}</strong><small id="pcActorMarital">${esc(marriageStatus(actor,full))}</small></div>`: `<label>当前操作身份
         <select id="pcActor" aria-describedby="pcActorMarital">${people.map(p=>`<option value="${esc(p.id)}" ${p.id===actor.id?'selected':''}>${esc(personName(p)+' · '+marriageStatus(p,full))}</option>`).join('')}</select>
         <small id="pcActorMarital" class="item-desc">婚姻状态：${esc(marriageStatus(actor,full))}</small></label>`}
-        ${onRoster?`<label class="pc-target-select">选择沟通对象<select id="pcTarget"><option value="">请选择</option>${options}</select></label>`:
+        ${onRoster?`<label class="pc-target-select">选择沟通对象<select id="pcTarget">${targetOptions()}</select></label>`:
           '<p class="item-desc">当前身份不能发起新邀请，仍可管理本人的既有关系。</p>'}</div>
       ${onRoster?`<div class="pc-target-tools${target?' has-target':''}"><button class="btn-subtle" type="button" id="pcAutoMatch">自动匹配</button>
       ${target?`<button type="button" class="btn-subtle btn-xs" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}</div>`:''}
@@ -203,6 +209,8 @@
       </div>`:''}
       ${onRoster?`<details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
         <label>按姓名或身份筛选 <input id="pcSearch" type="search" value="${esc(draft.query)}" placeholder="姓名、身份或年龄"></label>
+        <label>性别 <select id="pcGender">${Object.entries(genders).map(([id,label])=>
+          `<option value="${id}" ${(draft.gender||'all')===id?'selected':''}>${label}</option>`).join('')}</select></label>
         <div data-pc-candidate-results>${candidateMarkup()}</div>
       </details>`:''}
       ${rosterSection}
@@ -238,7 +246,7 @@
       ui.manageSubTab=btn.dataset.msub;ui.renderManage();
     }));
     host.querySelector('#pcActor')?.addEventListener('change',e=>{
-      draft.actor=e.target.value;draft.target='';draft.thread='';draft.query='';draft.limit=12;draft.listMode='all';draft.confirm=false;draft.notice='';draft.noticeArea='';
+      draft.actor=e.target.value;draft.target='';draft.thread='';draft.query='';draft.gender='all';draft.limit=12;draft.listMode='all';draft.confirm=false;draft.notice='';draft.noticeArea='';
       draft.folds={};render({focus:'#pcActor'});
     });
     const setTarget=id=>{if(draft.target!==id){draft.thread='';draft.folds={};}draft.target=id;draft.confirm=false;draft.notice='';draft.noticeArea='';render({focus:'#pcTarget'});};
@@ -260,16 +268,25 @@
       section.focus({preventScroll:true});
     });
     const candidates=host.querySelector('#pcCandidates'),search=candidates?.querySelector('#pcSearch');
+    const candidateGender=candidates?.querySelector('#pcGender'),targetSelect=host.querySelector('#pcTarget');
     const candidateResults=candidates?.querySelector('[data-pc-candidate-results]');
     candidates?.addEventListener('toggle',()=>{draft.openCandidates=candidates.open;});
     if(search&&candidateResults){
       const redraw=()=>{candidateResults.innerHTML=candidateMarkup();};
+      function changeFilter(){
+        draft.limit=12;redraw();
+        if(targetSelect)targetSelect.innerHTML=targetOptions();
+      }
+      candidateGender?.addEventListener('change',()=>{
+        if(!Object.hasOwn(genders,candidateGender.value))return;
+        draft.gender=candidateGender.value;changeFilter();
+      });
       let composing=false;
       function updateQuery(){
         if(draft.query===search.value)return;
-        draft.query=search.value;draft.limit=12;
-        // Only change the results. A live input keeps its IME, caret and keyboard.
-        redraw();
+        draft.query=search.value;
+        // Only change the results and alternate picker. Keep the live IME input.
+        changeFilter();
       }
       search.addEventListener('compositionstart',()=>{composing=true;});
       search.addEventListener('compositionend',()=>{composing=false;updateQuery();});
@@ -330,7 +347,7 @@
       const thread=visibleScope.find(t=>t.id===btn.dataset.pcThread),who=thread&&actingFor(thread);
       if(!who||lockedActor&&who.id!==lockedActor)return;
       if(who.id!==draft.actor){
-        draft.actor=who.id;draft.target='';draft.confirm=false;draft.query='';
+        draft.actor=who.id;draft.target='';draft.confirm=false;draft.query='';draft.gender='all';draft.limit=12;
       }
       if(draft.thread!==thread.id)draft.folds={};
       draft.folds.current=true;draft.thread=thread.id;draft.notice='';draft.noticeArea='';render({scroll:true});

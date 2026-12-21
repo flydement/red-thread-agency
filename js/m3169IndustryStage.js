@@ -393,6 +393,7 @@
       if(!target)return;
       let page=0,selectedOnly=false;
       target.innerHTML='<label class="n2-label">按姓名或职业搜索<input type="search" placeholder="姓名或职业" '+(kind==='cast'?'id="m3169Search"':'id="m3170StarSearch"')+'></label>'+
+        '<label class="n2-label">性别<select data-picker-gender><option value="">全部</option><option value="F">女</option><option value="M">男</option></select></label>'+
         (kind==='cast'&&!pass?'<div class="county-choices">'+button('m3171RandomFill','随机补满 12 人','btn-jade')+button('m3192AllInteract','全部互动')+'</div>':'')+
         (kind==='cast'?'<div class="m3172-roster-tabs" role="group" aria-label="名单筛选">'+
           '<button type="button" class="btn-subtle" data-m3172-view="all" aria-pressed="true">全部人员</button>'+
@@ -400,7 +401,7 @@
         '<p data-picker-summary class="item-desc" role="status"></p><div class="m3169-cast" data-picker-cards></div>'+
         '<nav class="m3170-pager" aria-label="人员分页"><button type="button" data-page-delta="-1">上一页</button>'+
         '<span data-picker-page aria-live="polite"></span><button type="button" data-page-delta="1">下一页</button></nav>';
-      const input=target.querySelector('input[type=search]'),cards=target.querySelector('[data-picker-cards]');
+      const input=target.querySelector('input[type=search]'),gender=target.querySelector('[data-picker-gender]'),cards=target.querySelector('[data-picker-cards]');
       const summaryText=()=>{
         target.querySelector('[data-picker-summary]').textContent=summary();
         const fill=target.querySelector('#m3171RandomFill');
@@ -413,7 +414,8 @@
       };
       function render(){
         const query=input.value.trim().toLocaleLowerCase(),members=pass?joined:chosen;
-        const filtered=rows.filter(p=>(!selectedOnly||members.has(p.id))&&(p.name+' '+p.job).toLocaleLowerCase().includes(query));
+        const filtered=rows.filter(p=>(!selectedOnly||members.has(p.id))&&
+          (!gender.value||p.gender===gender.value)&&(p.name+' '+(p.job||'')).toLocaleLowerCase().includes(query));
         const perPage=selectedOnly?MAX_CAST:5;
         const pages=Math.max(1,Math.ceil(filtered.length/perPage));page=Math.min(pages-1,Math.max(0,page));
         const pinned=selectedOnly&&selectedCrew?fixedCard(selectedCrew):'';
@@ -428,7 +430,7 @@
         target.querySelector('[data-page-delta="1"]').disabled=page+1===pages;
         summaryText();
       }
-      input.oninput=()=>{if(active()){page=0;render();}};
+      input.oninput=gender.onchange=()=>{if(active()){page=0;render();}};
       target.querySelectorAll('[data-page-delta]').forEach(btn=>btn.onclick=()=>{if(active()){page+=Number(btn.dataset.pageDelta);render();}});
       function switchView(selected){
         selectedOnly=selected;page=0;input.value='';render();
