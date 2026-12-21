@@ -22,6 +22,7 @@
   const selected=(keys,key)=>keys==null?(key?[key]:[]):keys;
   const validPrograms=keys=>Array.isArray(keys)&&keys.length>0&&new Set(keys).size===keys.length&&keys.every(key=>get(key));
   const ticketPrograms=pass=>selected(pass?.keys,pass?.key);
+  const exactTrio=keys=>keys.includes('crew_trio')&&!keys.includes('crew_queue');
   const ticketTotal=(a,keys)=>keys.reduce((sum,key)=>sum+quote(a,key),0);
   const fail=msg=>({ok:false,msg});
   const toID=p=>'p:'+p;
@@ -75,7 +76,7 @@
     if(ticket(c))return fail('已有未完成的票，请先完成、取消或离开工业区。');
     const star=stars(c).find(x=>x.id===starId);
     if(!star||!contactOK(star))return fail('请选择符合条件且开放本节目的表演者。');
-    if(types.includes('crew_trio')&&join!==true)return fail('三人成行必须勾选「我也参与互动」。');
+    if(exactTrio(types)&&join!==true)return fail('三人成行必须勾选「我也参与互动」。');
     if(confirm!==true)return fail('请先确认票价和离场不退款规则。');
     const cost=ticketTotal(c.a,types),purse=N().profile(c.a.id),balance=purse.personalBalance;
     const serial=(c.book.issued||0)+1;
@@ -121,7 +122,7 @@
     if(!joined.some(id=>worker(byId.get(id)))||cast.some(id=>worker(byId.get(id))&&!joined.includes(id)))
       return fail('至少要有一位农民工，而且所有入场工友都须勾选互动。');
     let trioCast=joined;
-    if(types.includes('crew_trio')){
+    if(exactTrio(types)){
       if(watch&&!pass.join)return fail('三人成行须由购票者勾选互动。');
       if(joined.length!==2)trioCast=trio;
       if(!validList(trioCast)||trioCast.length!==2||trioCast.some(id=>!joined.includes(id))||
@@ -137,7 +138,7 @@
     const oldStats=c.s.m393PerformanceStats,bookBefore=c.s[stateKey];
     let next=oldStats;
     for(const type of types){
-      const p=get(type),acting=type==='crew_trio'?trioCast:joined;
+      const p=get(type),acting=type==='crew_trio'&&exactTrio(types)?trioCast:joined;
       next=S().nextState(next,{id:star.id,receipt:'industrial-'+show+'-'+type,type,label:p.label,
         audience:cast.length-acting.length,interactions:acting.length,completed:true});
       if(!next)return fail('场次已登记。');
@@ -200,7 +201,9 @@
       check('m3169PayConsent','确认从个人钱包购票，离开工业区或取消不退款')+button('m3169Buy','付款出票','btn-primary');
     else if(modeNow==='paid')body='<h3>第 2 步 · 在工地找人</h3><p class="item-desc">已付 '+money(pass.cost)+' · '+esc(ticketPrograms(pass).map(key=>get(key)?.label).filter(Boolean).join('、')||'节目')+'。在这里认识农民工后可回本页。离开工业区则票作废。</p>'+
       (pass.crew?fixedCard(pass.crew)+
-        '<p class="item-desc">可另选其他在场人员。三人成行固定三人；排队打饭至少三位勾选互动（不含主表演者）。</p>'+
+        '<p class="item-desc">可另选其他在场人员。'+(ticketPrograms(pass).includes('crew_queue')?
+          '排队打饭至少三位勾选互动（不含主表演者）；同票的三人成行沿用完整互动名单。':
+          exactTrio(ticketPrograms(pass))?'三人成行使用两位互动者，加上主表演者共三人。':'至少一位工友参与互动。')+'</p>'+
         '<div id="m3169List"></div><div id="m3170Trio"></div><div id="m3169Confirm"></div>'+button('m3169Finish','确认完成','btn-primary'):
         '<p class="item-desc">先返回工地，找农民工对话，点击「一起玩吧」，以这位角色的身份确认。确认后会自动回到这一步。</p>')+
       '<div class="county-choices">'+button('m3169CancelTicket','取消票（不退款）')+'</div>';
@@ -254,15 +257,18 @@
       if(!fRule)return;
       const total=modeNow==='watch'?ticketTotal(c.a,keys):keys.reduce((sum,key)=>sum+get(key).price,0);
       fRule.textContent=keys.length?'已选 '+keys.length+' 项 · '+(modeNow==='watch'?'票价合计 ':'预计收入 ')+money(total)+
-        '。每项按该节目人数要求核对。':'先勾选节目，再逐位确认。';
+        (keys.includes('crew_queue')&&keys.includes('crew_trio')?'。两个节目共用完整互动名单，至少 3 位。':'。每项按该节目人数要求核对。'):'先勾选节目，再逐位确认。';
     };
     const presentLabel=(key,p,copy,checked,type='checkbox')=>'<label class="county-opt"><input type="'+type+'" data-m3169-'+key+
       ' value="'+esc(p.id)+'" '+(type==='radio'?'name="m3170StarChoice" ':'')+(checked?'checked':'')+'> '+copy+'</label>';
     function picker(target,rows,{kind,card,onChoice,summary}){
       if(!target)return;
-      let page=0;
+      let page=0,selectedOnly=false;
       target.innerHTML='<label class="n2-label">按姓名或职业搜索<input type="search" placeholder="姓名或职业" '+(kind==='cast'?'id="m3169Search"':'id="m3170StarSearch"')+'></label>'+
         (kind==='cast'&&!pass?'<div class="county-choices">'+button('m3171RandomFill','随机补满 12 人','btn-jade')+'</div>':'')+
+        (kind==='cast'?'<div class="m3172-roster-tabs" role="group" aria-label="名单筛选">'+
+          '<button type="button" class="btn-subtle" data-m3172-view="all" aria-pressed="true">全部人员</button>'+
+          '<button type="button" class="btn-subtle" data-m3172-view="selected" aria-pressed="false">已选名单（0）</button></div>':'')+
         '<p data-picker-summary class="item-desc" role="status"></p><div class="m3169-cast" data-picker-cards></div>'+
         '<nav class="m3170-pager" aria-label="人员分页"><button type="button" data-page-delta="-1">上一页</button>'+
         '<span data-picker-page aria-live="polite"></span><button type="button" data-page-delta="1">下一页</button></nav>';
@@ -271,12 +277,22 @@
         target.querySelector('[data-picker-summary]').textContent=summary();
         const fill=target.querySelector('#m3171RandomFill');
         if(fill)fill.disabled=chosen.size+(locked?1:0)>=MAX_CAST;
+        const selectedButton=target.querySelector('[data-m3172-view="selected"]');
+        if(selectedButton)selectedButton.textContent='已选名单（'+((pass?joined.size:chosen.size)+(selectedCrew?1:0))+'）';
+
       };
       function render(){
-        const query=input.value.trim().toLocaleLowerCase(),filtered=rows.filter(p=>(p.name+' '+p.job).toLocaleLowerCase().includes(query));
-        const pages=Math.max(1,Math.ceil(filtered.length/5));page=Math.min(pages-1,Math.max(0,page));
-        cards.innerHTML=filtered.slice(page*5,page*5+5).map(p=>'<section data-cast="'+esc(p.id)+'"><div class="m3170-identity">'+identity(p)+'</div>'+
-          card(p)+'</section>').join('')||'<p class="item-desc">没有符合条件的人员。</p>';
+        const query=input.value.trim().toLocaleLowerCase(),members=pass?joined:chosen;
+        const filtered=rows.filter(p=>(!selectedOnly||members.has(p.id))&&(p.name+' '+p.job).toLocaleLowerCase().includes(query));
+        const perPage=selectedOnly?MAX_CAST:5;
+        const pages=Math.max(1,Math.ceil(filtered.length/perPage));page=Math.min(pages-1,Math.max(0,page));
+        const pinned=selectedOnly&&selectedCrew?fixedCard(selectedCrew):'';
+        cards.innerHTML=pinned+(filtered.slice(page*perPage,page*perPage+perPage).map(p=>'<section data-cast="'+esc(p.id)+'"><div class="m3170-identity">'+identity(p)+'</div>'+
+          card(p)+'</section>').join('')||(pinned?'':'<p class="item-desc">'+
+          (selectedOnly?'这里还没有符合条件的已选人员。可返回「全部人员」继续选择。':'没有符合条件的人员。')+'</p>'));
+        target.querySelector('.m3170-pager').hidden=selectedOnly;
+        target.querySelectorAll('[data-m3172-view]').forEach(btn=>
+          btn.setAttribute('aria-pressed',String((btn.dataset.m3172View==='selected')===selectedOnly)));
         target.querySelector('[data-picker-page]').textContent=(page+1)+' / '+pages+' 页 · '+filtered.length+' 人';
         target.querySelector('[data-page-delta="-1"]').disabled=page===0;
         target.querySelector('[data-page-delta="1"]').disabled=page+1===pages;
@@ -284,8 +300,14 @@
       }
       input.oninput=()=>{if(active()){page=0;render();}};
       target.querySelectorAll('[data-page-delta]').forEach(btn=>btn.onclick=()=>{if(active()){page+=Number(btn.dataset.pageDelta);render();}});
-      cards.onchange=ev=>{if(active()){onChoice(ev);summaryText();}};
-      render();return render;
+      function switchView(selected){
+        selectedOnly=selected;page=0;input.value='';render();
+      }
+      target.querySelectorAll('[data-m3172-view]').forEach(btn=>btn.onclick=()=>{
+        if(active())switchView(btn.dataset.m3172View==='selected');
+      });
+      cards.onchange=ev=>{if(active()){onChoice(ev);if(selectedOnly)render();else summaryText();}};
+      render();return {render,showSelected:()=>switchView(true)};
     }
     function sync(reset=false){
       if(!confirm)return;
@@ -295,7 +317,7 @@
         '<label class="county-opt"><input type="checkbox" data-m3169-confirm value="'+esc(id)+'" '+(agree.has(id)?'checked':'')+'> '+esc(personName(id))+' · 本人确认</label>').join('')+'</fieldset>':'';
       const activeCast=[...(selectedCrew?[selectedCrew.id]:[]),...(pass?.join?[c.a.id]:[]),...joined];
       if(!trioBox)return;
-      const showTrio=getKeys().includes('crew_trio')&&activeCast.length>2;
+      const showTrio=exactTrio(getKeys())&&activeCast.length>2;
       const forced=showTrio?activeCast.filter(id=>id===selectedCrew?.id||pass?.join&&id===c.a.id):[];
       for(const id of forced)trio.add(id);
       trioBox.innerHTML=showTrio?'<fieldset><legend>三人成行 · 单独选择两位互动者</legend><p class="item-desc">其他节目仍用完整互动名单。</p>'+
@@ -327,7 +349,7 @@
     on('m3171RandomFill','click',()=>{
       const added=fillCast(available,chosen,locked);
       for(const id of added)chosen.add(id);
-      renderCast?.();sync();
+      renderCast?.showSelected();sync();
       show({msg:added.length?'已随机补入 '+added.length+' 人，未替任何人勾选互动或确认。':'没有更多可补入的人选。'});
     });
     on('m3169Program','change',()=>{rule();sync(true);});rule();sync();

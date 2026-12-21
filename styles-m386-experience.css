@@ -204,3 +204,10 @@
 #m3169Industry .m3169-cast { max-height:none; overflow:visible; }
 #m3169Industry .m3170-pager { display:flex; justify-content:space-between; align-items:center; gap:.35rem; margin-top:.5rem; }
 #m3169Industry .m3170-pager button { min-height:44px; }
+
+/* Selected cast is short enough to show together without paging. */
+#m3169Industry .m3172-roster-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; margin-block:.45rem; }
+#m3169Industry .m3172-roster-tabs button { min-height:44px; }
+#m3169Industry .m3172-roster-tabs [aria-pressed=true] { background:#295f52; color:#fffaf0; }
+#m3169Industry .m3170-pager[hidden] { display:none; }
+#m3169Industry [data-picker-cards] > .m3170-fixed { grid-column:1/-1; }

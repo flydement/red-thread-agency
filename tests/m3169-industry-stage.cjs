@@ -84,17 +84,32 @@ const {chromium}=require('playwright');
    await $('#m3171RandomFill').click();
    assert.match(await $('#m3169List [data-picker-summary]').textContent(),/已选 12 人 · 互动 3 位/);
    assert.equal(await $('#m3171RandomFill').isDisabled(),true);
+   assert.equal(await $('[data-m3172-view=selected]').getAttribute('aria-pressed'),'true');
+   assert.equal(await $('#m3169List .m3170-pager').isHidden(),true);
+   assert.equal(await $('#m3169List [data-cast]').count(),11);
+   assert.equal(await $('#m3169List [data-picker-cards] > .m3170-fixed').count(),1);
+   const remove=await page.evaluate(()=>[...document.querySelectorAll('#m3169List [data-m3169-present]:checked')].
+     find(el=>!['i-extra-0','i-extra-7'].includes(el.value)).value);
+   await $('[data-m3169-present][value="'+remove+'"]').click();
+   assert.equal(await $('#m3169List [data-cast]').count(),10);
+   assert.match(await $('[data-m3172-view=selected]').textContent(),/11/);
+   await $('#m3171RandomFill').click();
+   assert.equal(await $('#m3169List [data-cast]').count(),11);
+   await $('[data-m3172-view=all]').click();
+   assert.equal(await $('#m3169List [data-cast]').count(),5);
+   await $('[data-m3172-view=selected]').click();
+
    assert.equal(await $('[data-m3169-interact][value=i-extra-0]').isChecked(),true);
-   assert.equal(await $('[data-m3169-confirm]:checked').count(),1);
+   assert.equal(await $('[data-m3169-confirm]:checked').count(),0);
    assert.equal(await $('[data-m3169-confirm]').count(),12);
-   assert.equal(await $('[data-m3169-trio][value=industrial-guest-z]').isChecked(),true);
-   await $('[data-m3169-trio][value=i-extra-7]').check();
+   assert.equal(await $('[data-m3169-trio]').count(),0);
+   assert.match(await $('#m3169Rules').textContent(),/两个节目共用完整互动名单/);
    assert.equal(await $('#modalSheet').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    for(const item of await $('[data-m3169-confirm]').all())await item.check();
    await $('#m3169Finish').click();assert.match(await $('#m3169Feedback').textContent(),/已完成/);
    assert.equal(await page.evaluate(()=>Boolean(N2.lookup('industrial-guest-z')||N2.known('industrial-guest-z'))),false);
    const perProgramme=await page.evaluate(()=>M393PerformanceStats.personalSummary(GameEngine,'i-extra-0').types.map(t=>[t.id,Number(t.watch),Number(t.joined)]));
-   assert.deepEqual(perProgramme,[['crew_trio',1,0],['crew_queue',1,1]]);
+   assert.deepEqual(perProgramme,[['crew_trio',1,1],['crew_queue',1,1]]);
 
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS industry venue: two-step, known crew, price, stage statistics, three-person, queue, no refund, bonuses',width,height);
