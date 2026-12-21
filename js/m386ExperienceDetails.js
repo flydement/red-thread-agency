@@ -282,11 +282,15 @@
     const preset=Object.hasOwn(presets,activity)?activity:'';
     const group=people.length>1||Boolean(preset)||activity==='feast';
     for(const p of people){
-      const old=row(e,p.id)?.details386||{},x={...old,acts:{...old.acts},dem:{...old.dem},shared:{...old.shared},sources:{...old.sources}};
+      const old=row(e,p.id)?.details386||{},x={...old,acts:{...old.acts},dem:{...old.dem},shared:{...old.shared},sources:{...old.sources},peerAges:{...old.peerAges}};
       tally(x.sources,Object.hasOwn(sources,activity)&&activity!=='archived'?activity:'other',total);
       tally(x,'covered',total);
       if(group&&!groupSkipIds.includes(p.id))tally(x,'groups');
-      for(const other of people)if(other.id!==p.id)tally(x.shared,key(other.id),peerCount);
+      for(const other of people)if(other.id!==p.id){
+        const peer=key(other.id);
+        tally(x.shared,peer,peerCount);
+        if(!ageBand(x.peerAges[peer])&&ageBand(other.age))x.peerAges[peer]=other.age;
+      }
       if(preset){
         for(const k of presets[preset])tally(x.acts,k,total);
         if(preset==='fifty'){tally(x,'fifties');tally(x.dem,'white',total);}
@@ -374,14 +378,46 @@
       backgrounds[pool.splice(index,1)[0][0]]+=1n;
     }
   }
-  function peopleCount(e,id){
-    const r=row(e,id)||{},x=r.details386||{},p=profile(e,id)||{},peers=new Set();
+  const ageBands=Object.freeze([[18,19,'18–19 岁'],[20,30,'20–30 岁'],[31,44,'31–44 岁'],
+    [45,54,'45–54 岁'],[55,64,'55–64 岁'],[65,Infinity,'65 岁及以上']]);
+  const ageBand=age=>Number.isSafeInteger(age)?ageBands.find(([lo,hi])=>age>=lo&&age<=hi):null;
+  function distinctPeers(e,id){
+    const r=row(e,id)||{},x=r.details386||{},peers=new Set();
     for(const ledger of [r.shared335,x.shared])for(const [peer,count] of Object.entries(ledger||{})){
       if(peer.startsWith('p:')&&peer.length>2&&peer!==key(id)&&n(count)>0n)peers.add(peer);
     }
+    return peers;
+  }
+  function aggregatePeople(e,id){
+    const x=row(e,id)?.details386||{},p=profile(e,id)||{};
     // Both fixed-size events record one actor and have overlapping legacy and current completion counters.
     const completions=(old,tracked)=>n(old)>n(tracked)?n(old):n(tracked);
-    return BigInt(peers.size)+50n*completions(p.fiftyShadesCount,x.fifties)+5n*completions(p.bodyFeastCount,x.feasts);
+    return 50n*completions(p.fiftyShadesCount,x.fifties)+5n*completions(p.bodyFeastCount,x.feasts);
+  }
+  const peopleCount=(e,id)=>BigInt(distinctPeers(e,id).size)+aggregatePeople(e,id);
+  function ageDistribution(e,id){
+    const peers=distinctPeers(e,id),aggregates=aggregatePeople(e,id),ages=row(e,id)?.details386?.peerAges;
+    const counts=new Map(ageBands.map(([, ,label])=>[label,0n]));
+    let defaulted=aggregates;
+    for(const peer of peers){
+      const label=ageBand(ages?.[peer])?.[2];
+      if(label)counts.set(label,counts.get(label)+1n);
+      else defaulted++;
+    }
+    counts.set('20–30 岁',counts.get('20–30 岁')+defaulted);
+    const total=BigInt(peers.size)+aggregates;
+    return {total,defaulted,rows:[...counts].map(([label,count])=>{
+      const tenth=total?(count*1000n+total/2n)/total:0n;
+      return {label,count,percent:total?tenth/10n+'.'+tenth%10n+'%':'—'};
+    })};
+  }
+  function ageDistributionMarkup(e,id){
+    const dist=ageDistribution(e,id);
+    return '<section id="m3202AgeDistribution" aria-label="对象年龄分布"><h4>年龄分布 · '+format(dist.total)+' 人</h4>'+
+      (!dist.total?'<p class="m386-caption">暂无可按人数统计的记录。</p>':
+        '<dl class="m386-metrics">'+dist.rows.map(({label,count,percent})=>
+          '<div class="m386-metric"><dt>'+label+'</dt><dd>'+format(count)+'<small> 人 · '+percent+'</small></dd></div>').join('')+'</dl>')+
+      '<p class="m386-caption">同一对象只算一次，按首次记录到的年龄归档。比例以档案的对象总人数为分母。</p></section>';
   }
   function report(e,id,total){
     const r=row(e,id)||{},x=r.details386||{},p=profile(e,id)||{},past=minus(total,n(x.covered));
@@ -497,10 +533,10 @@
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
         '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
       fold('参与对象',activityTotals+cells({local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',same:'同性'},q.backgrounds)+
-        '<p class="m386-caption">两人及以上每场加 1 次。对象按人次计；缺背景按固定随机补分（国人为主），缺性别按男性。同性和背景可以重叠。</p>')+
+        '<p class="m386-caption">两人及以上每场加 1 次。对象按人次计；缺背景按固定随机补分（国人为主），缺性别按男性。同性和背景可以重叠。</p>'+ageDistributionMarkup(e,id))+
       fold('按来源',cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,acceptsType,recordStageExposure,recordStageCategory,healthBlock,deltaTypes,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,preferenceLabels,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,acceptsType,recordStageExposure,recordStageCategory,healthBlock,deltaTypes,settled,report,peopleCount,ageDistribution,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,preferenceLabels,actLabels:range});
 })();
