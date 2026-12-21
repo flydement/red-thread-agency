@@ -202,3 +202,19 @@
 .m3128-todo-alerts {display:grid;gap:.35rem}
 .m3128-todo-alerts button {display:grid;gap:.12rem;min-width:0;text-align:start;white-space:normal;overflow-wrap:anywhere}
 .m3128-todo-alerts button span {font-size:.8rem;color:var(--text-muted)}
+
+/* Mobile privacy cards, isolated from the regular chat action grid. */
+#n2Conversation #n2PrivacyPanel .m3127-privacy-grid {gap:.55rem}
+#n2Conversation #n2PrivacyPanel .m3127-privacy-card {gap:.45rem;padding:.68rem .7rem}
+#n2Conversation #n2PrivacyPanel .m3127-offer-head {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.25rem .55rem}
+#n2Conversation #n2PrivacyPanel .m3127-offer-status {border-radius:1rem;padding:.13rem .5rem;background:#e4ede5;color:#245247;font-size:.8rem;white-space:nowrap}
+#n2Conversation #n2PrivacyPanel .m3127-dialogue-actions {margin:0}
+#n2Conversation #n2PrivacyPanel .m3127-dialogue-actions>button {width:100%;min-height:50px;margin:0;justify-self:stretch;text-align:center}
+#n2Conversation #n2PrivacyPanel .m3127-dialogue-actions small {font-variant-numeric:tabular-nums}
+#n2Conversation #n2PrivacyPanel .m3127-dialogue-fields {gap:.36rem}
+#n2Conversation #n2PrivacyPanel .m3127-dialogue-fields>div {padding:.44rem .53rem;grid-template-columns:minmax(7rem,1fr) minmax(0,2fr);font-size:.9rem}
+#n2Conversation #n2VoluntaryDisclosure>summary {box-sizing:border-box;min-height:44px;padding:.68rem .6rem;background:var(--surface-tint);border-radius:.45rem;font-size:1rem;line-height:1.4}
+@media (max-width:500px) {
+  #n2Conversation #n2PrivacyPanel .m3127-dialogue-fields>div {grid-template-columns:minmax(0,1fr);gap:.12rem}
+  #n2Conversation #n2PrivacyPanel .m3127-dialogue-fields dd {line-height:1.45}
+}
