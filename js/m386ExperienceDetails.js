@@ -38,7 +38,7 @@
   const adult=p=>typeof p?.id==='string'&&p.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
     !['archived','dead','deceased','ordained','arrested'].includes(p.status);
   const clubRange=(e,a,b)=>supportedKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k)&&
-    (k!=='vaginal'||(a.gender==='F'||b.gender==='F')&&!pelvicReason(e,[a,b])));
+    canApply(a,b,k)&&!typeBlock(e,[a,b],k));
   const selected=(e,id)=>Array.isArray(row(e,id)?.accepted386)?row(e,id).accepted386:standard;
   const livePlans=new WeakMap();
   const identity=people=>JSON.stringify(people.map(p=>p.id).sort());
@@ -50,18 +50,34 @@
   const canApply=(a,b,k)=>k!=='vaginal'||a?.gender==='F'||b?.gender==='F';
   const defaultPair=(e,a,b)=>canApply(a,b,'vaginal')&&selected(e,a.id).includes('vaginal')&&selected(e,b.id).includes('vaginal');
   const pelvicReason=(e,people)=>window.M3174ProfileHealth?.pelvicReason(e,people)||'';
+  const partLabels=k=>window.M3174ProfileHealth?.partLabels(k)||[];
+  const partSuffix=k=>{const parts=partLabels(k);return parts.length?' · '+html(parts.join('、')):'';};
+  const usesPelvis=k=>k==='vaginal'||Boolean(window.M3174ProfileHealth?.partsForType(k).includes('pelvis'));
+  const typeBlock=(e,people,k)=>usesPelvis(k)?pelvicReason(e,people):'';
   const mandatoryPelvic=new Set(['fifty','contest','feast','pawn']);
-  function healthBlock(e,people,{types,activity,force=false,clubActCounts}={}){
-    if(!pelvicReason(e,people))return '';
-    if(force||mandatoryPelvic.has(activity))return pelvicReason(e,people);
-    const plan=livePlans.get(e);
+  function healthBlock(e,people,{types,activity,force=false,clubActCounts,confirmLow=false,automatic=false,occurrences=1,perPeerOccurrences=occurrences}={}){
+    if(!Array.isArray(people)||!people.length||!people.every(adult))return '';
+    const pelvic=pelvicReason(e,people),plan=livePlans.get(e);
     const manual=types??(clubActCounts?Object.keys(clubActCounts).filter(key=>clubActCounts[key]>0):
       plan?.key===identity(people)?plan.types:undefined);
-    if(manual?.length)return manual.includes('vaginal')?pelvicReason(e,people):'';
-    if(manual&&['club','industrial'].includes(activity))return '';
-    for(const [i,a] of people.entries())for(const b of people.slice(i+1))
-      if(defaultPair(e,a,b)&&pelvicReason(e,[a,b]))return pelvicReason(e,[a,b]);
-    return '';
+    const defaultPelvic=!manual?.length&&!(manual&&['club','industrial'].includes(activity))&&people.some((a,i)=>
+      people.slice(i+1).some(b=>defaultPair(e,a,b)&&pelvicReason(e,[a,b])));
+    if(pelvic&&(force||mandatoryPelvic.has(activity)||manual?.some(usesPelvis)||defaultPelvic))return pelvic;
+    // Batch stages preflight their exact combined plan, never interrupt after earlier participants were charged.
+    if(activity==='industrial'||activity==='club')return '';
+    if(!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return '';
+    const health=window.M3174ProfileHealth;
+    if(!health)return '';
+    const resolved=()=>settled(e,people,occurrences,perPeerOccurrences,activity,[],clubActCounts);
+    const details=Array.isArray(types)?withTypes(e,people,types,resolved):resolved();
+    return health.checkWear(e,people.map(p=>health.preview(e,p,deltaTypes(e,p.id,details.get(p.id)),occurrences)),{confirmLow,automatic});
+  }
+  function deltaTypes(e,id,details){
+    const old=row(e,id)?.details386?.acts||{};
+    return Object.fromEntries(Object.entries(details?.acts||{}).flatMap(([key,v])=>{
+      const diff=minus(n(v),n(old[key]));
+      return diff?[ [key,Number(min(diff,10000n))] ]:[];
+    }));
   }
   const html=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const shortCategoryLabel=label=>label.replace(/（[^（）]*）$/, '');
@@ -69,7 +85,7 @@
     if(!window.M3Experience?.enabled(e))return '';
     const base=commonTypes(e,people);
     const lowHealth=pelvicReason(e,people);
-    const list=lowHealth?base.filter(k=>k!=='vaginal'):base;
+    const list=lowHealth?base.filter(k=>!usesPelvis(k)):base;
     const allowed=new Set(list);
     const pairs=list.length?people.flatMap((a,i)=>people.slice(i+1).map(b=>[a,b])):[];
     const matching=pairs.filter(([a,b])=>defaultPair(e,a,b)).length;
@@ -79,11 +95,13 @@
       pairs.some(([a,b])=>canApply(a,b,'vaginal'))?'不勾选时不计阴交：双方的长期接受范围未同时包含该分类。':
       '不勾选时不计阴交：该分类不适用于本组参与者。';
     const tiles=(title,items)=>'<section class="m3104-category-group"><h4>'+title+'</h4><div class="m3104-category-grid">'+items.map(k=>{
-      const blocked=k==='vaginal'&&pelvicReason(e,people);
+      const blocked=typeBlock(e,people,k);
       const unlocked=allowed.has(k)&&!blocked,supported=supportedKeys.includes(k);
       const cause=blocked?'阴部健康度不足':!supported?'暂不可用':'尚未选齐参加者';
       return '<label class="m3104-category-card"><input type="checkbox" data-m398-type value="'+k+'" '+(unlocked?'':'disabled')+
-        '><span>'+html(shortCategoryLabel(range[k]))+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
+        '><span>'+html(shortCategoryLabel(range[k]))+
+        (partLabels(k).length?'<small data-m3187-type-parts>'+html(partLabels(k).join('、'))+'</small>':'')+
+        (unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
     return '<details data-m398-activity class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">'+defaultNote+' 本次勾选不改长期设置；手选项目按本场景规则结算，不适用的不计。</p>'+
@@ -146,9 +164,10 @@
     finally{if(prev)livePlans.set(e,prev);else livePlans.delete(e);}
   }
   function withActivity(e,people,root,fn){
-    const picks=activitySelection(root),blocked=healthBlock(e,people,{types:picks.length?picks:undefined});
+    const selected=activitySelection(root),picks=billableActivity(e,people,root);
+    const blocked=healthBlock(e,people,{types:selected.length?picks:undefined,confirmLow:true});
     if(blocked)return {ok:false,msg:blocked};
-    return picks.length?withTypes(e,people,billableActivity(e,people,root),fn):fn();
+    return selected.length?withTypes(e,people,picks,fn):fn();
   }
   // The preset is expressly described before joining. An explicit custom range still wins.
   function allowsPreset(e,person,preset){
@@ -238,7 +257,7 @@
   }
   const clubLimit=n=>Math.min(30,12+6*(Math.max(1,n)-1));
   function planClub(e,a,guests,{fixedCount,focus='',types:chosen,seed='',rng=randomFor(JSON.stringify([e.state.day,a.id,seed]))}={}){
-    const options=guests.map(p=>({id:p.id,range:chosen?.length?commonTypes(e,[a,p]).filter(k=>chosen.includes(k)&&canApply(a,p,k)&&(k!=='vaginal'||!pelvicReason(e,[a,p]))):clubRange(e,a,p).filter(k=>k!=='intoxication'),acts:{},occurrences:0,preferred:favorites(e,a.id,p.id)})).filter(x=>x.range.length);
+    const options=guests.map(p=>({id:p.id,range:chosen?.length?commonTypes(e,[a,p]).filter(k=>chosen.includes(k)&&canApply(a,p,k)&&!typeBlock(e,[a,p],k)):clubRange(e,a,p).filter(k=>k!=='intoxication'),acts:{},occurrences:0,preferred:favorites(e,a.id,p.id)})).filter(x=>x.range.length);
     if(!options.length)return [];
     const ceiling=clubLimit(options.length);
     const total=Number.isSafeInteger(fixedCount)&&fixedCount>=1&&fixedCount<=5?fixedCount:
@@ -433,7 +452,7 @@
   };
   function descriptionsMarkup(){
     return '<details class="m386-subfold m3104-rules"><summary>性交内容描述</summary><dl class="m386-fold-content">'+
-      rangeKeys.map(key=>'<div><dt><strong>'+range[key]+'</strong></dt><dd>'+descriptions[key]+'</dd></div>').join('')+'</dl></details>';
+      rangeKeys.map(key=>'<div data-m3187-type="'+key+'"><dt><strong>'+range[key]+'</strong>'+partSuffix(key)+'</dt><dd>'+descriptions[key]+'</dd></div>').join('')+'</dl></details>';
   }
   function bind(root,id,run=fn=>fn()){
     const preferences=root?.querySelector('#m3111Preferences');
@@ -471,5 +490,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,healthBlock,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,preferenceLabels,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,healthBlock,deltaTypes,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,preferenceLabels,actLabels:range});
 })();

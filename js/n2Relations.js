@@ -187,7 +187,7 @@
       const subKeys=Object.keys(subMap);
       const subKey=variant&&Object.hasOwn(subMap,variant)?variant:(subKeys.length?pick(subKeys):'');
       const s=subKey?subMap[subKey]:specs[action];
-      const blocked=window.M386ExperienceDetails?.healthBlock?.(e,[actor,partner]);if(blocked)return bad(blocked);
+      const blocked=window.M386ExperienceDetails?.healthBlock?.(e,[actor,partner],{confirmLow:true});if(blocked)return bad(blocked);
       const eCheck=n2().canSpendEnergy?n2().canSpendEnergy(actor.id,specs[action].label):{ok:true};
       if(!eCheck.ok)return bad(eCheck.msg);
       const partners=row.state!=='pressured'&&window.M3Experience?.allowed(e,actor,partner)?[partner]:[];

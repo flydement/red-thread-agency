@@ -326,7 +326,7 @@
     }
 
     const risky = mode === 'risk', paidSafe = mode === 'paid_safe', guaranteed = mode === 'guaranteed';
-    const blocked=window.M386ExperienceDetails?.healthBlock?.(eng,group,{force:risky||guaranteed});
+    const blocked=window.M386ExperienceDetails?.healthBlock?.(eng,group,{force:risky||guaranteed,activity:'anonymous',occurrences:group.length-1,perPeerOccurrences:1,confirmLow:true});
     if(blocked)return fail(blocked);
     const mothers = risky||guaranteed ? possibleMothers(eng,group) : [];
     const accepted=mothers.filter(p=>consented(eng,p));

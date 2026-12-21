@@ -1270,6 +1270,7 @@
       const s = this.state;
       s.day++;
       window.N2?.dailyEnergyRecover?.(s.day);
+      window.M3174ProfileHealth?.recoverDay(s);
       s.dayOfMonth++;
       window.FamilyLife.syncScenes(this);
 

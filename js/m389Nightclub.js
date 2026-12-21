@@ -100,10 +100,10 @@
     for(const m of c.e.state.marriages||[])if(!c.e.isMarriageArchived(m)&&[m.male?.id,m.female?.id].includes(c.a.id)&&
         selected.some(id=>[m.male?.id,m.female?.id].includes(id)))
       previous.push([m,[['spousePregnancyPlan',Object.hasOwn(m,'spousePregnancyPlan'),m.spousePregnancyPlan]]]);
-    const oldEnergy=new Map();
+    const oldEnergy=new Map();let undoHealth=()=>{};
     const rollback=()=>{
       for(const [id,energy] of oldEnergy)N().setEnergy(id,energy);
-      c.e.state.m36Experience=before;
+      c.e.state.m36Experience=before;undoHealth();
       for(const [p,fields] of previous)for(const [f,had,v] of fields){if(had)p[f]=v;else delete p[f];}
       return fail('这次没有写入存档，次数和孕期都未变动。');
     };
@@ -129,6 +129,11 @@
         oldEnergy.set(id,value);
       }
     }
+    const health=window.M3174ProfileHealth;
+    const wear=health?.batch(planned.flatMap(item=>[c.a,guests.find(p=>p.id===item.id)].map(person=>
+      ({person,counts:item.acts,occurrences:item.occurrences}))))||[];
+    const warn=health?.checkWear(c.e,wear,{confirmLow:true});
+    if(warn)return fail(warn);
     c.e.state.m36Experience={...before};
     for(const item of planned){
       const {id,occurrences,acts}=item,b=guests.find(p=>p.id===id);
@@ -137,6 +142,7 @@
       if(acts.vaginal)qualifying.push(b);
       completed.push({peer:b.id,name:b.name,occurrences,acts});
     }
+    undoHealth=health?.applyBatch(wear)??(()=>{});
     const pregnancy=unprotected?conception(c,qualifying,roster,rng):'';
     for(const [id,cost] of costs)if(cost)N().setEnergy(id,oldEnergy.get(id)-cost);
     if(!saveRow(c,{...r,stage:'done',unprotected,completed,selectedCount:selected.length,partitioned:true,...(pregnancy?{pregnancy}:{})}))return rollback();

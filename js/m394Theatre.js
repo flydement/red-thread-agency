@@ -229,6 +229,12 @@
         if(!next)return fail('本场观众记录无法登记，未扣费。');
       }
     }
+    const health=window.M3174ProfileHealth;
+    const stageRegion=key=>key==='chest_show'?'chest':key==='strip_dance'?'exposure':'stage_body';
+    const wear=health?.batch(programs.flatMap(key=>[star,...interact.map(id=>byId.get(id))].map(person=>
+      ({person,counts:{[stageRegion(key)]:1},occurrences:1,stage:true}))))||[];
+    const warning=health?.checkWear(c.e,wear,{confirmLow:true});
+    if(warning)return fail(warning);
     const personal={source:'personal'},marketProps=c.venue==='market'&&interact.length?propTotal(programs):0;
     const costs=new Map(interact.filter(()=>marketProps>0).map(id=>[id,marketProps]));
     if(charge)costs.set(c.a.id,charge+(costs.get(c.a.id)||0));
@@ -247,12 +253,13 @@
     const receipt={serial,owner:c.a.id,day:c.day,venue:c.venue,mode,star:star.name,charge,wage:Number(wage),
       shows:lines.length,bonuses,...(marketProps?{propFee:marketProps,propPayers:interact.length}:{}),audience:watch.length*lines.length,interactions:interact.length*lines.length,
       lines:lines.map(r=>({label:types[r.type],count:r.count.toString(),single:r.single.toString(),total:Number(r.total)}))};
+    const undoHealth=health?.applyBatch(wear)??(()=>{});
     s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
     window.M3Settlement?.note(c.e,[c.a],'小剧场结算',true);
     let saved=false;
     try{saved=N().save()!==false;}catch{}
     if(!saved){
-      undo();
+      undoHealth();undo();
       if(stats===undefined)delete s.m393PerformanceStats;else s.m393PerformanceStats=stats;
       if(prior===undefined)delete s.m394Theatre;else s.m394Theatre=prior;
       return fail('存档失败，钱包和统计都未变动。');

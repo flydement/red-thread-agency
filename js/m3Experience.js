@@ -152,7 +152,12 @@
       row.qty+=qty;harmonies.set(key,row);
     };
     const details=window.M386ExperienceDetails?.settled(e,participants,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,onPair);
+    const health=window.M3174ProfileHealth,wear=[];
     for(const id of unique.keys()){
+      if(health&&!['club','industrial'].includes(activity)){
+        const counts=window.M386ExperienceDetails?.deltaTypes(e,id,details?.get(id));
+        wear.push([id,health.charges(counts,occurrences)]);
+      }
       const row=entry(e,id)||{},shared={...row.shared335},unsafe={...row.sharedUnprotected343};
       for(const other of unique.keys())if(other!==id){
         const key='p:'+other;shared[key]=(savedValue(shared,other)+peerIncrement).toString();
@@ -163,6 +168,9 @@
         ...(quality?.fields(id,details?.get(id))||{}),
         ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+increment).toString(),sharedUnprotected343:unsafe}:{}),
         ...(countForRank?{count:(count(e,id)+increment).toString(),rankEvents335:(normalize(row.rankEvents335)+increment).toString()}:{})});
+    }
+    for(const [id,loss] of wear){
+      const p=N()?.profile?.(id);if(p)health.applyWear(p,loss);
     }
     // Factory shows are a saved batch. Do not emit unrelated relationship and
     // quest effects before the entire stage settlement is successfully saved.

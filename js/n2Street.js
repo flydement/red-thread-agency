@@ -507,15 +507,20 @@
     const curEnergy=api()?.getEnergy?api().getEnergy(actor.id):100;
     const isND=curEnergy<0,e=window.GameEngine,health=window.M3174ProfileHealth;
     const repairReason=pelvicRepairReason(actor,e,health);
+    const genericParts=(health?.read(e,actor.id).parts||[]).filter(part=>part.value===0&&(part.id!=='pelvis'||actor.gender!=='F'));
+    const genericRows=genericParts.map(part=>({id:'repair-'+part.id,part:part.id,label:part.label+'健康修复',price:200,
+      walletSource:'personal',info:'健康度 0 → 100。个人钱包支付，只恢复这一部位，不改变整洁度。'}));
+
     const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/'+energyCap(actor.id)+'）。':'');
     const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
       '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
       catalogSection('clinic-energy','急救与精力恢复',
         item(ui,actor,terms.revive,reviveReason)+item(ui,actor,terms.recovery,recoveryReason))+
-      (actor.gender==='F'?catalogSection('clinic-parts','部位健康修复',
-        item(ui,actor,{...terms.pelvicRepair,info:'个人钱包支付。阴部健康度 '+(health?.pelvicScore(e,actor.id)??100)+
-          '/100 → 100/100，清除对应撕裂状态。不改变整洁度。'},repairReason)):'')+
+      (actor.gender==='F'||genericRows.length?catalogSection('clinic-parts','部位健康修复',
+        (actor.gender==='F'?item(ui,actor,{...terms.pelvicRepair,info:'个人钱包支付。阴部健康度 '+(health?.pelvicScore(e,actor.id)??100)+
+          '/100 → 100/100，清除对应撕裂状态。不改变整洁度。'},repairReason):'')+
+        genericRows.map(row=>item(ui,actor,row,ageReason)).join('')):'')+
       catalogSection('clinic-care','生育与防护',
       item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
       item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason)+
@@ -524,24 +529,28 @@
         if(!adult(actor))return;
         const again=(message,id)=>clinic(ui,message,id);
         const state=e.state;
-        listen(root,'pelvic-repair',event=>{
+        const handleRepair=(row,reason,apply,success)=>listen(root,row.id,event=>{
           if(!root.isConnected||!sameActor(actor)||e.state!==state||event.currentTarget.disabled)return;
-          const reason=pelvicRepairReason(actor,e,health),row=terms.pelvicRepair,model=api();
-          if(reason){again({ok:false,msg:reason},row.id);return;}
+          const blocked=reason(),model=api();
+          if(blocked){again({ok:false,msg:blocked},row.id);return;}
           const before=p.personalBalance;
           event.currentTarget.disabled=true;
           if(!model.pay(row.price,actor.id,{source:'personal'})){
             again({ok:false,msg:'个人钱包余额不足，未扣款。'},row.id);return;
           }
-          const undo=health.repairPelvic(p);
+          const undo=apply();
           let ok=false;try{ok=model.save()!==false;}catch{}
           if(!ok){
             undo();p.personalBalance=before;
             again({ok:false,msg:'存档失败，未扣款，也未改变健康度。'},row.id);return;
           }
           ui.renderAll?.();
-          again({ok:true,msg:'已支付 '+cash(row.price)+'。阴部健康度恢复至 100，已清除对应撕裂状态。'},row.id);
+          again({ok:true,msg:'已支付 '+cash(row.price)+'。'+success},row.id);
         });
+        handleRepair(terms.pelvicRepair,()=>pelvicRepairReason(actor,e,health),()=>health.repairPelvic(p),
+          '阴部健康度恢复至 100，已清除对应撕裂状态。');
+        for(const row of genericRows)handleRepair(row,()=>health.read(e,actor.id).parts.find(part=>part.id===row.part)?.value===0?
+          '':'这一部位不需要修复。',()=>health.repairPart(p,row.part),row.label+'完成，健康度恢复至 100。');
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
           q.contraceptionUntil=Math.max(day(),Number(q.contraceptionUntil)||0)+7;
         },again));
@@ -977,7 +986,7 @@
         listen(root,'pawnBeauty',()=>{
           if(!sameActor(actor)){open(ui);return;}
           if(!adult(actor)){pawn(ui,{ok:false,msg:'仅限年满 18 岁的成年角色办理。'});return;}
-          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'pawn'});
+          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'pawn',confirmLow:true});
           if(healthBlock){pawn(ui,{ok:false,msg:healthBlock});return;}
           const ec=api().canSpendEnergy(actor.id,'美丽换钱');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
@@ -997,7 +1006,7 @@
         listen(root,'pawnFeast',()=>{
           if(!sameActor(actor)){open(ui);return;}
           if(!adult(actor)){pawn(ui,{ok:false,msg:'仅限年满 18 岁的成年角色办理。'});return;}
-          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'feast'});
+          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'feast',occurrences:pawnFeastOccurrences,confirmLow:true});
           if(healthBlock){pawn(ui,{ok:false,msg:healthBlock});return;}
           const ec=api().canSpendEnergy(actor.id,'人体盛宴');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
@@ -1049,7 +1058,7 @@
         listen(root,'pawnFiftyShades',()=>{
           if(!sameActor(actor)){open(ui);return;}
           const eng=window.GameEngine;
-          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'fifty'});
+          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'fifty',occurrences:pawnFiftyOccurrences,confirmLow:true});
           if(healthBlock){pawn(ui,{ok:false,msg:healthBlock});return;}
           const ec=api().canSpendEnergy(actor.id,'五十度灰');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
@@ -1315,7 +1324,7 @@
           if(!root.isConnected||submit.disabled||!checked())return;
           const check=contestParty(actor,ids);
           if(!check.party)return back({ok:false,msg:check.msg});
-          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(e,check.party,{activity:'contest'});
+          const healthBlock=window.M386ExperienceDetails?.healthBlock?.(e,check.party,{activity:'contest',occurrences:100,confirmLow:true});
           if(healthBlock)return back({ok:false,msg:healthBlock});
           if(price!==adultFee(actor,contestPrice))return back({ok:false,msg:'费用已变化，请重新确认。'});
           submit.disabled=true;
@@ -1414,7 +1423,7 @@
           const agreedRisk=showRisk&&checked('n2HotelActorRisk')&&checked('n2HotelGuestRisk');
           const picks=window.M386ExperienceDetails?.activitySelection(root)||[];
           const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,participants,
-            {types:picks.length?picks:undefined,force:agreedRisk});
+            {types:picks.length?picks:undefined,force:agreedRisk,confirmLow:true});
           if(healthBlock){ui.toast?.(healthBlock,'warn');return;}
           if(price!==adultFee(actor,terms.hotel.price))return hotelConsent(ui,actor,guests,invite);
           submit.disabled=true;

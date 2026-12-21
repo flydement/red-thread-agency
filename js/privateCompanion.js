@@ -173,7 +173,7 @@
     if(step.ids.has(actorId))return err('这一方已确认，仍需另一方独立确认。');
     step.ids.add(actorId);
     if(step.ids.size<2)return {ok:true,completed:false,msg:'已确认一方的意愿。另一方可自行确认或取消，本次尚未计数。'};
-    const healthBlocked=window.M386ExperienceDetails?.healthBlock?.(eng,people,{force:mode==='risk'||mode==='plan'});
+    const healthBlocked=window.M386ExperienceDetails?.healthBlock?.(eng,people,{force:mode==='risk'||mode==='plan',confirmLow:mode!=='plan'});
     if(healthBlocked){pending.delete(id);return err(healthBlocked);}
     pending.delete(id);
     if(mode==='plan'){

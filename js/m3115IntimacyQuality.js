@@ -70,7 +70,8 @@
         const mastery=level(e,p.id,k,row(e,p.id)?.classTraining125?.[k])/100;
         return sum+13*mastery+(other.likes.has(k)?6+6*mastery:0)+(k==='oral'&&self.oralMaster?8:0)+(anal(k)&&self.analPreference?10:0);
       },0)/types.length:0;
-      const value=Math.max(0,Math.min(100,Math.round(self.base+extra+(self.sweatPreference&&peer.job==='农民工'&&peer.age>=18&&(!types.length||types.some(k=>!stageOnly(k)))?8:0)))),bin=bracket(value);
+      const condition=window.M3174ProfileHealth?.multiplier(e,[p,peer],types)??1;
+      const value=Math.max(0,Math.min(100,Math.round(condition*(self.base+extra+(self.sweatPreference&&peer.job==='农民工'&&peer.age>=18&&(!types.length||types.some(k=>!stageOnly(k)))?8:0))))),bin=bracket(value);
       const q=scores.get(p.id)||{...totals(e,p.id)};
       const times=BigInt(qty);
       q.sum+=BigInt(value)*times;q.bins[bin]+=times;scores.set(p.id,q);
@@ -82,8 +83,9 @@
       for(const k of types.length?types:['unclassified']){
         if(!Object.hasOwn(data,k))continue;
         const mastery=peer&&k!=='unclassified'?level(e,peer.id,k,row(e,peer.id)?.classTraining125?.[k])/100:0;
-        const value=Math.round(Math.max(0,Math.min(100,35+(other?.base??self.base)*.42+10*mastery+
-          (self.likes.has(k)?12:0)+(anal(k)&&self.analPreference?18:0)+(self.sweatPreference&&peer?.job==='农民工'&&peer.age>=18?18:0))));
+        const condition=window.M3174ProfileHealth?.multiplier(e,[p,peer],types)??1;
+        const value=Math.round(Math.max(0,Math.min(100,condition*(35+(other?.base??self.base)*.42+10*mastery+
+          (self.likes.has(k)?12:0)+(anal(k)&&self.analPreference?18:0)+(self.sweatPreference&&peer?.job==='农民工'&&peer.age>=18?18:0)))));
         data[k].sum+=BigInt(value)*times;data[k].count+=times;
       }
       personal.set(p.id,data);

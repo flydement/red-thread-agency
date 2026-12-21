@@ -233,6 +233,15 @@
     if(!Number.isSafeInteger(show)||show<1)return fail('场次编号异常。');
     const records=experiencePlan(c.e,show,star,joined,fixed,byId,types);
     if(records.error)return fail(records.error);
+    const health=window.M3174ProfileHealth;
+    const participating=types.flatMap(type=>[star,...(type==='crew_trio'&&exactTrio(types)?trioCast:joined).map(id=>byId.get(id))]
+      .map(person=>({person,counts:{stage_body:1},occurrences:1,stage:true})));
+    const physical=records.result.flatMap(({peer,occurrences,acts})=>[star,peer].map(person=>({person,counts:acts,occurrences})));
+    // The related performance and its recorded interaction share one physical cost.
+    const measured=new Set(physical.map(e=>e.person.id));
+    const wear=health?.batch([...participating.filter(e=>!measured.has(e.person.id)),...physical])||[];
+    const warning=health?.checkWear(c.e,wear,{confirmLow:true});
+    if(warning)return fail(warning);
     const oldStats=c.s.m393PerformanceStats,bookBefore=c.s[stateKey];
     let next=oldStats;
     for(const type of types){
@@ -250,7 +259,7 @@
     if(!N().credit(wage+refund,c.a.id,{source:'personal'}))return fail('个人钱包达上限，无法领取本场奖励。');
     const recorded=recordExperience(c.e,star,records.result);
     if(!recorded.ok){payee.personalBalance=balance;return fail('实际互动记录未写入，未结算本场。');}
-    const undoHealth=[];
+    const undoHealth=[health?.applyBatch(wear)??(()=>{})];
     if(types.includes('crew_power')&&window.M3174ProfileHealth?.applyStagePelvicInjury){
       for(const id of new Set([star.id,...joined])){
         const person=byId.get(id);
@@ -264,12 +273,12 @@
     c.s.m393PerformanceStats=next;c.s[stateKey]={...c.book,shows:show,tickets,performers};
     window.M3Settlement?.note(c.e,[c.a],'工厂剧场结算',true);
     if(!saved()){
-      undoHealth.forEach(undo=>undo());
+      undoHealth.reverse().forEach(undo=>undo());
       recorded.undo();
       payee.personalBalance=balance;restore(c.s,'m393PerformanceStats',oldStats);restore(c.s,stateKey,bookBefore);
       return fail('存档失败，未计次或发放收入，可重试。');
     }
-    return {ok:true,msg:'已完成 '+types.length+' 项节目。已到账 '+money(wage)+'，计入观演次数。'+(records.result.length?'实际互动已按分类计次；对象按人去重。':'')+(undoHealth.length?'已记录本场产生的特殊状态，可在「我的档案」查看。':'')+(refund?'另退回旧版扣款 '+money(refund)+'。':'')};
+    return {ok:true,msg:'已完成 '+types.length+' 项节目。已到账 '+money(wage)+'，计入观演次数。'+(records.result.length?'实际互动已按分类计次；对象按人去重。':'')+(undoHealth.length>1?'已记录本场产生的特殊状态，可在「我的档案」查看。':'')+(refund?'另退回旧版扣款 '+money(refund)+'。':'')};
   }
   const money=n=>'¥'+Number(n).toLocaleString('zh-CN');
   function fillCast(rows,chosen,fixed,rng=Math.random){

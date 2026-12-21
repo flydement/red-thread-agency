@@ -60,7 +60,7 @@
     eng.state.spouseIntimacyCounts=table;
   }
   function record(eng,ctx,mode,automatic=false){
-    if(!ctx.canAct||!window.PrivateHistory.record(eng,ctx.m,{unprotected:mode==='risk',activity:'spouse'}))return null;
+    if(!ctx.canAct||!window.PrivateHistory.record(eng,ctx.m,{unprotected:mode==='risk',activity:'spouse',automatic}))return null;
     const {m,affection,satisfaction,compatibility}=ctx;
     const satDelta=compatibility<80?-4:2;
     m.intimacyAffection=clamp(affection+modes[mode].gain);
@@ -86,7 +86,7 @@
       if((window.M386ExperienceDetails?.energyItems(eng,eActorId)??1)>1&&Number.isFinite(cost)&&window.N2.getEnergy?.(eActorId)<cost)return {ok:false,msg:'精力不足，所选项目共需 '+cost+' 点。'};
     }
     const {m}=ctx;
-    const blocked=window.M386ExperienceDetails?.healthBlock?.(eng,[m.male,m.female],{force:mode==='risk'});
+    const blocked=window.M386ExperienceDetails?.healthBlock?.(eng,[m.male,m.female],{force:mode==='risk',confirmLow:true});
     if(blocked)return {ok:false,msg:blocked};
     const result=record(eng,ctx,mode);
     if(!result)return {ok:false,msg:'暂时无法登记，未记次。'};
