@@ -210,11 +210,12 @@
      ${test.people.map(p=>`<label class="m348-check"><input type="checkbox" name="person" value="${esc(p.id)}"><span>${esc(p.name)} · ${p.age} 岁${p.id===a.id?'（本人）':''} · 同意本次活动</span></label>`).join('')}</fieldset>
      <div class="county-choices"><button class="btn-subtle" type="button" data-m348-back>返回选人</button><button class="btn-subtle" type="button" data-m348-cancel>取消本次</button><button class="btn-primary" type="submit" disabled>确认并完成</button></div></form>`:
     `<form id="m348Choose"><label class="n2-label">按姓名或性别筛选<input type="search" id="m348Search" placeholder="例如：李、女"></label>
-    <fieldset class="m348-pick"><legend>${group?'选择 2–4 位同行者':'选择 1 位同行者'}</legend>${options.length?options.map(p=>{
+    <fieldset class="m348-pick"><legend>${group?'选择 2–4 位同行者':'选择 1 位同行者'}</legend>${!options.length?'<p>暂无候选。可以先聊聊这条街的街坊。</p>':!group?
+      `<label class="n2-label">同行者 <select id="m348SingleGuest" name="guest" required></select></label><p id="m3101GuestMatches" class="item-desc" role="status"></p>`:options.map(p=>{
       const gender=p.gender==='F'?'女':p.gender==='M'?'男':'未登记';
       const r=N().rapport(p.id),label=p.name+' · '+gender+' · '+p.age+' 岁';
-      return `<label class="m348-check" data-m348-search="${esc(label)}"><input type="${group?'checkbox':'radio'}" name="guest" value="${esc(p.id)}" ${selected.has(p.id)?'checked':''}><span>${esc(label)}<small>熟悉度 ${r} · ${kind==='social'&&completedToday(p.id,scene,kind)?'今日已完成':'可选'}</small></span></label>`;
-    }).join(''):'<p>暂无候选。可以先聊聊这条街的街坊。</p>'}</fieldset>
+      return `<label class="m348-check" data-m348-search="${esc(label)}"><input type="checkbox" name="guest" value="${esc(p.id)}" ${selected.has(p.id)?'checked':''}><span>${esc(label)}<small>熟悉度 ${r} · ${kind==='social'&&completedToday(p.id,scene,kind)?'今日已完成':'可选'}</small></span></label>`;
+    }).join('')}</fieldset>
     ${kind==='social'?'<label class="n2-label">怎么参加<select name="playStyle"><option value="classic">按常规完成</option><option value="twist" '+(way==='twist'?'selected':'')+'>'+esc(sidePaths[scene])+'</option></select></label>':''}
     <div class="county-choices"><button class="btn-primary" type="submit" ${options.length?'':'disabled'}>核对人员与费用</button></div></form>`}
     <details id="m348VenueStats" class="county-plan"><summary>本街景活动统计 · 本人</summary>${statsMarkup(ui,a.id,scene)}</details>
@@ -227,11 +228,27 @@
   root.querySelector('[data-m348-back]')?.addEventListener('click',()=>stillHere()?again(kind,guestIds,'pick','',way):ui.closeModal());
   root.querySelector('[data-m348-cancel]')?.addEventListener('click',()=>stillHere()?again(kind,[],'pick','已取消本次，不扣费、不计数。'):ui.closeModal());
   const search=root.querySelector('#m348Search');
-  if(search)search.oninput=()=>root.querySelectorAll('[data-m348-search]').forEach(row=>row.hidden=!row.dataset.m348Search.toLowerCase().includes(search.value.trim().toLowerCase()));
+  const single=root.querySelector('#m348SingleGuest');
+  const repaint=()=>{
+    const key=(search?.value||'').trim().toLowerCase();
+    if(single){
+      const chosen=single.value||(!single.options.length?guestIds[0]:'');
+      const menu=options.filter(p=>[p.name,p.gender==='F'?'女':p.gender==='M'?'男':'',p.age+' 岁'].join(' ').toLowerCase().includes(key));
+      single.replaceChildren(new Option(menu.length?'请选择人物':'没有匹配的人物',''),
+        ...menu.map(p=>new Option(p.name+'（'+(p.gender==='F'?'女':p.gender==='M'?'男':'性别未登记')+' · '+p.age+' 岁） · 熟悉度 '+N().rapport(p.id)+
+          (kind==='social'&&completedToday(p.id,scene,kind)?' · 今日已完成':''),p.id)));
+      single.value=menu.some(p=>p.id===chosen)?chosen:'';
+      single.disabled=!menu.length;
+      root.querySelector('#m3101GuestMatches').textContent='找到 '+menu.length+' 位人物';
+      root.querySelector('#m348Choose [type=submit]').disabled=!menu.length;
+    }else root.querySelectorAll('[data-m348-search]').forEach(row=>row.hidden=!row.dataset.m348Search.toLowerCase().includes(key));
+  };
+  if(search)search.oninput=repaint;
+  if(single)repaint();
   const choose=root.querySelector('#m348Choose');
   if(choose)choose.onsubmit=e=>{
     e.preventDefault();if(!stillHere()){ui.closeModal();return;}
-    const ids=[...choose.querySelectorAll('input[name=guest]:checked')].map(x=>x.value);
+    const ids=new FormData(choose).getAll('guest').filter(Boolean);
     again(kind,ids,'confirm','',choose.elements.playStyle?.value||'classic');
   };
   const form=root.querySelector('#m348Confirm');

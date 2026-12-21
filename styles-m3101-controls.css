@@ -1,0 +1,84 @@
+/* Form typography and touch targets shared by the desk and modal sheets. */
+:root {
+  --rta-control-text: 15px;
+  --rta-field-text: 16px;
+  --rta-support-text: 13px;
+  --rta-touch: 44px;
+}
+
+:is(#modalSheet,#deskBody,#encounterCard) :is(
+  .n2-label :is(select,input:not([type="checkbox"]):not([type="radio"]):not([type="range"])),
+  .relationship-filters :is(select,input),
+  .anonymous-picker-shell :is(select,input[type="search"]),
+  .anonymous-venue-picker select,.anonymous-target-picker select,
+  .n2-own-private-controls select,.pc-picker-grid select,
+  select.m3101-person-picker
+) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--rta-touch);
+  font-family: var(--font-sans);
+  font-size: var(--rta-field-text);
+  line-height: 1.35;
+}
+:is(#modalSheet,#deskBody,#encounterCard) :is(.n2-label,.anonymous-picker-grid label,.anonymous-target-picker,.anonymous-venue-picker) {
+  min-width: 0;
+  font-size: var(--rta-control-text);
+  line-height: 1.4;
+}
+:is(#modalSheet,#deskBody,#encounterCard) :is(.county-choices,.n2-street-actions,.relationship-actions,.m390-club-actions) > :is(.btn-subtle,.btn-primary,.btn-jade,.btn-danger-subtle) {
+  min-height: var(--rta-touch);
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: var(--rta-control-text);
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(#modalSheet,#deskBody,#encounterCard) :is(.item-desc,.m386-caption,.m390-club-note,.n2-photo-hint) {
+  font-family: var(--font-sans);
+  font-size: var(--rta-support-text);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+:is(#modalSheet,#deskBody,#encounterCard) :is(.county-plan,.profile-fold,.m386-subfold,.pc-fold,.neighbor-extra-panel,.m342-detail,.m342-fees) > summary {
+  min-height: var(--rta-touch);
+  font-family: var(--font-sans);
+  font-size: var(--rta-control-text);
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#modalSheet.n2-own-profile details.profile-fold > summary {
+  font-size: var(--rta-control-text);
+}
+
+/* Anonymous enrollment: the two sibling disclosures use the same padding and height. */
+:is(#modalSheet,#deskBody) #anonymousEnrollment > details {
+  padding: 0;
+  margin: .4rem 0 0;
+  border: 1px solid var(--border-ink);
+  border-radius: 9px;
+  background: var(--surface-tint);
+}
+:is(#modalSheet,#deskBody) #anonymousEnrollment > details > summary {
+  box-sizing: border-box;
+  min-height: var(--rta-touch);
+  margin: 0;
+  padding: .45rem .65rem;
+  align-content: center;
+  font: 650 var(--rta-control-text)/1.4 var(--font-sans);
+}
+:is(#modalSheet,#deskBody) #anonymousEnrollment > details > :not(summary) {
+  margin-inline: .65rem;
+}
+:is(#modalSheet,#deskBody) #anonymousEnrollment > details[open] {
+  padding-bottom: .55rem;
+}
+:is(#modalSheet,#deskBody) #anonymousEnrollment > label:has(> #anonymousWilling) {
+  min-height: var(--rta-touch);
+  align-items: center !important;
+  font-size: var(--rta-control-text);
+  line-height: 1.45;
+}

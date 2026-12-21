@@ -68,3 +68,9 @@
 .m384-market-options small{font-size:.85rem;line-height:1.42}
 .m384-market-options button{min-height:44px;white-space:normal}
 @media(max-width:360px){.m384-market-options{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep the platform picker; only size the in-page touch target. */
+.m3101-person-picker, #m348SingleGuest {
+  box-sizing:border-box; width:100%; max-width:100%; min-width:0; min-height:44px;
+  padding:.45rem .65rem; font-size:max(16px,1rem);
+}

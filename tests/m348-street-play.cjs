@@ -26,11 +26,11 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    });
    const ids=all.ids,q=s=>page.locator(s),get=()=>page.evaluate(([a,b,c])=>[N2.balance(a,'personal'),GameEngine.state.money,
       M3StreetPlay.counts(a).market,M3StreetPlay.counts(b).market,M3StreetPlay.counts(c).market],ids);
-   const select=async (...people)=>{for(const id of people)await q('#m348Choose input[value="'+id+'"]').check();await q('#m348Choose [type=submit]').click();};
+   const select=async (...people)=>{const native=q('#m348SingleGuest');if(await native.count())await native.selectOption(people[0]);else for(const id of people)await q('#m348Choose input[value="'+id+'"]').check();await q('#m348Choose [type=submit]').click();};
    const confirm=async()=>{for(const node of await q('#m348Confirm input[name=person]').all())await node.check();await q('#m348Confirm [type=submit]').click();};
    await q('[data-m348-street]').click();
    assert.match(await q('#m348Street h3').innerText(),/一篮菜比价/);
-   await q('#m348Search').fill('女');assert.equal(await q('#m348Choose label[data-m348-search]:visible').count()>=1,true);await q('#m348Search').clear();
+   await q('#m348Search').fill('女');assert.equal(await q('#m348SingleGuest option').count()>1,true);await q('#m348Search').clear();
    await select(ids[1]);
    assert.equal(await q('#m348Confirm input:checked').count(),0);
    assert(await q('#m348Confirm [type=submit]').isDisabled());

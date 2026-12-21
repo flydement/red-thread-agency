@@ -558,7 +558,8 @@
       <p class="item-desc" id="anonymousOdds" aria-live="polite">冒险交流：2 人 25%、3 人 35%、4 人 45%、5 人 55%。</p>
       <ul id="anonymousReplies" class="item-desc" aria-label="各人怀孕意愿"></ul>
       <details class="county-plan" id="anonymousGuaranteedPlan">
-        <summary>指定怀孕 · 100% · 每位 ${money(selectedTotal(actor,1))}</summary>
+        <summary>指定怀孕</summary>
+        <p class="item-desc">符合条件时为 100%。每位 ${money(selectedTotal(actor,1))}。</p>
         <p class="item-desc">仅可勾选本人已同意的参与者，可选多位。${actor?'每位勾选对象的结算按当前主角的职业与秘密计算。':'红娘模式：使用公账支付。'}</p>
         <div id="anonymousMothers"></div>
         <button type="button" class="btn-subtle" data-anonymous-mode="guaranteed" disabled>确认登记</button>
