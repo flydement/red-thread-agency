@@ -439,7 +439,7 @@
   function openUnspokenSecrets(ui,opts={}){
     const a=actor();if(!a)return;
     const esc=ui.escapeAttr,entries=getUnspokenSecretEntries(a.id),set=new Set(entries.map(x=>x.text));
-    const catalog=(E().getUnspokenSecretEffectCatalog?.()||[]).filter(ef=>!ef.gender),presets=E().getUnspokenSecretPresets(a);
+    const catalog=(E().getUnspokenSecretEffectCatalog?.()||[]).filter(ef=>!ef.gender&&!ef.presetOnly),presets=E().getUnspokenSecretPresets(a);
     const returnToProfile=Boolean(opts.returnToProfile);
     const renderAgain=(feedback='')=>openUnspokenSecrets(ui,{...opts,feedback});
     ui.openModal(`<div class="n2-sheet-head"><h2 class="section-heading">🔒 不能说的秘密 · ${esc(a.name)}</h2>

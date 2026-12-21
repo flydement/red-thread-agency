@@ -23,7 +23,7 @@
     return known(category)&&Number.isSafeInteger(points)&&points>=0?Math.min(100,points):0;
   }
   function level(e,id,category){
-    return window.M3115IntimacyQuality?.skill(entry(e,id)?.details386,category,learned(e,id,category))??learned(e,id,category);
+    return window.M3115IntimacyQuality?.level(e,id,category,learned(e,id,category))??learned(e,id,category);
   }
   function courses(e,id){
     const saved=profile(e,id)?.categoryTraining125,seen=new Set();

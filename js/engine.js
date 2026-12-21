@@ -5679,6 +5679,7 @@
         '天选小姐之人',
         '超强精力者',
         '交流王者',
+        ...(person?.age>=18?['嘴强王者']:[]),
         '精打细算',
         '街坊能手',
         '偏爱现任伴侣的私密时光',
@@ -5712,6 +5713,8 @@
         { id: 'thrifty_outings', label: '普通出行费八折', desc: '用个人钱包发起茶馆小聚或书店读书会时，场地费八折。发邀约时锁价，双方到场才扣费。不影响共用钱包、酒店和加急约会。', re: /^精打细算$/ },
         { id: 'neighborhood_pro', label: '街坊兼职完工薪酬 +20%', desc: '新接的街坊兼职完工薪酬增加 20%，接单时锁价。仍须完成规定工时，薪酬只发到自己的钱包。', re: /^街坊能手$/ },
         { id: 'conversation_king', label: '话题熟悉度 · 快速接约', desc: '普通对话不限次数，重复话题也能继续增加熟悉度，最高 100。仅主动开启快捷接约的熟人会即时接受普通活动；酒店、亲密与私密预约仍须各自确认。', re: /^交流王者$/ },
+        { id: 'oral_master', label: '口交经验 ×2 · 满意度加成', adultOnly: true, presetOnly: true, re: /^嘴强王者$/,
+          desc: '启用后，实际完成该分类获得双倍经验；对方满意度额外 +8 分，混合分类按占比计算。旧记录不补算，不改变实际次数或同意规则。' },
         { id: 'stamina_reserve', label: '额外精力 +500', desc: '额外精力上限 +500，优先消耗，不叠加。休息、用餐与诊所可恢复；不会解除精力耗尽或濒死。', re: /^超强精力者$/ },
         { id: 'chosen_worker', label: '成人职业专长', desc: '现职为失足妇女时，成人活动费用与精力减半、专属收入翻倍、风骚额外 +100；自然风险降至 1%，不改特殊剧情。', re: /^天选小姐之人$/ },
         { id: 'black_intimacy', label: '私密亲密偏好', desc: '与符合偏好的黑人成年角色自愿亲密，精力消耗减半；作为其有效第三者期间，额外风骚 +5，不叠加。不会改变同意或交流概率。', re: /^偏爱大黑屌$/ },
@@ -5740,9 +5743,9 @@
     inferUnspokenSecretEffect(text, explicitEffect = '') {
       const catalog = this.getUnspokenSecretEffectCatalog();
       const str = String(text || '');
-      const reserved = catalog.find(e => e.gender && e.re.test(str));
+      const reserved = catalog.find(e => (e.gender||e.presetOnly) && e.re.test(str));
       if (reserved) return reserved.id;
-      if (explicitEffect && explicitEffect !== 'auto' && catalog.some(e => e.id === explicitEffect && !e.gender)) {
+      if (explicitEffect && explicitEffect !== 'auto' && catalog.some(e => e.id === explicitEffect && !e.gender && !e.presetOnly)) {
         return explicitEffect;
       }
       const hit = catalog.find(e => e.re && e.re.test(str));
@@ -5754,7 +5757,7 @@
       if (!text) return null;
       const effect = this.inferUnspokenSecretEffect(text, typeof item === 'object' ? item?.effect : '');
       const meta = this.getUnspokenSecretEffectCatalog().find(e => e.id === effect) || this.getUnspokenSecretEffectCatalog().slice(-1)[0];
-      if (meta.gender && person!==undefined && !(person?.age>=18 && person?.gender===meta.gender &&
+      if ((meta.gender||meta.adultOnly) && person!==undefined && !(person?.age>=18 && (!meta.gender||person?.gender===meta.gender) &&
         !person.dead && !person.deceased && !person.arrested &&
         !['dead','deceased','arrested','archived','ordained'].includes(person.status))) return null;
       return { text, effect: meta.id, label: meta.label, desc: meta.desc };
@@ -5814,6 +5817,7 @@
           case 'thrifty_outings':
           case 'neighborhood_pro':
           case 'conversation_king': // Not a general acceptance modifier.
+          case 'oral_master':
           case 'stamina_reserve':
           case 'chosen_worker':
           case 'partner_intimacy':
@@ -5905,10 +5909,10 @@
       const cur = this.getUnspokenSecretEntries(charId);
       if (cur.some(x => x.text === text)) return { ok: false, msg: '该私有属性已在列表中。' };
       const target = window.FamilyLife?.roster?.(this)?.get?.(charId)?.[0] || this.findCharacterTarget(charId)?.char || null;
-      if (this.getUnspokenSecretEffectCatalog().some(e => e.gender && e.id===explicitEffect && !e.re.test(text)))
+      if (this.getUnspokenSecretEffectCatalog().some(e => (e.gender||e.presetOnly) && e.id===explicitEffect && !e.re.test(text)))
         return { ok: false, msg: '这项私有属性须使用对应的预设文字。' };
       const norm = this.normalizeUnspokenSecretEntry({ text, effect: explicitEffect }, target);
-      if (!norm) return { ok: false, msg: '这项私有属性仅适用于对应性别的成年角色。' };
+      if (!norm) return { ok: false, msg: text==='嘴强王者'?'这项私有属性仅适用于成年角色。':'这项私有属性仅适用于对应性别的成年角色。' };
       this.syncUnspokenSecrets(charId, [...cur, norm]);
       return { ok: true, msg: `已记下「${text}」· 生效效果：${norm.label}（${norm.desc}）` };
     }

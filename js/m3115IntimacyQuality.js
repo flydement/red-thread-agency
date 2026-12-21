@@ -23,7 +23,11 @@
     const estimated=(regular.includes(k)?50n*n(details?.fifties):0n)+(k==='vaginal'?n(details?.sources?.contest):0n);
     return max(0n,n(details?.acts?.[k])-estimated);
   }
-  const skill=(details,k,training=0)=>Number(min(100n,counts(details,k)/10n+n(training)));
+  const trait=(e,p)=>p?.age>=18&&e.getUnspokenSecretEntries?.(p)?.some(x=>x.effect==='oral_master')===true;
+  const eligiblePoints=(details,k,bonus=0)=>counts(details,k)+(k==='oral'?min(counts(details,k),n(bonus)):0n);
+  const skill=(details,k,training=0,bonus=0)=>Number(min(100n,eligiblePoints(details,k,bonus)/10n+n(training)));
+  const level=(e,id,k,training=0)=>skill(row(e,id)?.details386,k,training,row(e,id)?.oralPracticeBonus133);
+
   function totals(e,id){
     const saved=row(e,id)?.quality115;
     const bins=labels.map((_,i)=>n(saved?.bins?.[i]));
@@ -31,7 +35,7 @@
     return {bins,size,sum,mean:average(sum,size)};
   }
   function makeSession(e,people,activity,occurrences){
-    const byId=new Map(people.map(p=>[p.id,p])),scores=new Map(),cache=new Map(),receipts=[];
+    const byId=new Map(people.map(p=>[p.id,p])),scores=new Map(),cache=new Map(),oralObserved=new Map(),receipts=[];
     function facts(p){
       if(cache.has(p.id))return cache.get(p.id);
       const stat=k=>portion(window.N2?.effectiveStat?.(p.id,k)??p[k],150);
@@ -39,8 +43,7 @@
         base:15+12*(stat('charm')+stat('appeal')+stat('flirt'))+
           12*portion(window.M3Body?.score?.(p.id,e)??500,1000)+
           12*portion((window.M3Experience?.forPerson(e,p).level??1)-1,23)+breadthBonus(e,p.id),
-        details:row(e,p.id)?.details386,
-        training:row(e,p.id)?.classTraining125,
+        oralMaster:trait(e,p),
         likes:new Set(window.M386ExperienceDetails?.preference(e,p.id)||[])
       };
       cache.set(p.id,value);
@@ -49,8 +52,8 @@
     function rate(p,peer,types,qty){
       const self=facts(p), other=facts(peer);
       const extra=types.length?types.reduce((sum,k)=>{
-        const mastery=skill(self.details,k,self.training?.[k])/100;
-        return sum+13*mastery+(other.likes.has(k)?6+6*mastery:0);
+        const mastery=level(e,p.id,k,row(e,p.id)?.classTraining125?.[k])/100;
+        return sum+13*mastery+(other.likes.has(k)?6+6*mastery:0)+(k==='oral'&&self.oralMaster?8:0);
       },0)/types.length:0;
       const value=Math.max(0,Math.min(100,Math.round(self.base+extra))),bin=bracket(value);
       const q=scores.get(p.id)||{...totals(e,p.id)};
@@ -61,6 +64,9 @@
     function pair(a,b,types,qty=1){
       if(!byId.has(a.id)||!byId.has(b.id)||a.id===b.id||!Number.isSafeInteger(qty)||qty<=0)return;
       rate(a,b,types,qty);rate(b,a,types,qty);
+      if(types.includes('oral'))for(const p of [a,b])if(facts(p).oralMaster){
+        oralObserved.set(p.id,(oralObserved.get(p.id)||0n)+BigInt(qty));
+      }
     }
     function fields(id,next){
       const prior=row(e,id), then=prior?.details386, q=scores.get(id);
@@ -70,7 +76,9 @@
         return sum+qty*BigInt(light.has(k)?1:regular.includes(k)?2:3);
       },0n);
       const loss=special?1n:use||BigInt(occurrences);
+      const newOral=next&&!special?min(oralObserved.get(id)||0n,max(0n,counts(next,'oral')-counts(then,'oral'))):0n;
       return {bodyWear115:(n(prior?.bodyWear115)+loss).toString(),
+        ...(newOral?{oralPracticeBonus133:min(1000n,min(n(prior?.oralPracticeBonus133),counts(then,'oral'))+newOral).toString()}:{}),
         ...(q?{quality115:{sum:q.sum.toString(),bins:q.bins.map(String)}}:{})};
     }
     function notify(){
@@ -117,9 +125,11 @@
     const q=totals(e,id), d=row(e,id)?.details386, cats=Object.entries(window.M386ExperienceDetails?.actLabels||{});
     const metric=(name,value)=>'<div class="m386-metric"><dt>'+name+'</dt><dd>'+value+'</dd></div>';
     const prog=cats.map(([k,label])=>{
-      const learned=window.M3125CategorySchool?.learned(e,id,k)||0, level=skill(d,k,learned),completed=counts(d,k);
+      const learned=window.M3125CategorySchool?.learned(e,id,k)||0, current=level(e,id,k,learned);
+      const completed=eligiblePoints(d,k,row(e,id)?.oralPracticeBonus133), left=10n-completed%10n;
+      const speed=k==='oral'&&trait(e,window.N2?.lookup?.(id))?2n:1n;
       return '<div class="m386-metric"><dt>'+html(label.replace(/（[^（）]*）$/,''))+'</dt>'+
-        '<dd>'+level+' <small>/ 100</small></dd><dd class="m3120-skill-progress">'+ (learned?'培训 +'+learned+' · ':'')+(level===100?'已满级':'距下一级 '+(10n-completed%10n)+' 次')+'</dd></div>';
+        '<dd>'+current+' <small>/ 100</small></dd><dd class="m3120-skill-progress">'+ (learned?'培训 +'+learned+' · ':'')+(current===100?'已满级':'距下一级 '+((left+speed-1n)/speed)+' 次')+'</dd></div>';
     }).join('');
     return '<section class="m386-stat-sheet m3115-quality" aria-label="亲密活动成长">'+
       '<details class="profile-fold" id="m3115Satisfaction"><summary>性交满意度 <span class="profile-fold-meta">'+
@@ -129,7 +139,7 @@
       '<p class="m386-caption">显示对方给你的平均分。同一场有多位对象时分别评分；累计对象人数越多，评分加成越高（加成递减，上限 7 分）。旧评分不重算。档位分界：40 / 60 / 80。</p>'+
       '</div></details>'+
       '<details class="profile-fold"><summary>分类经验 <span class="profile-fold-meta">'+cats.length+' 项</span></summary><div class="m386-fold-content">'+
-      '<dl class="m386-metrics">'+prog+'</dl><p class="m386-caption">每实际完成同一分类 10 次升 1 点；也可到怡红院培训，两者合计上限 100。培训不计实际次数或性能力指数。经验越高，满意度加成越多；符合对方偏好的分类有额外加成。</p></div></details></section>';
+      '<dl class="m386-metrics">'+prog+'</dl><p class="m386-caption">每实际完成同一分类 10 次升 1 点；也可到怡红院培训，两者合计上限 100。培训不计实际次数或性能力指数。经验越高，满意度加成越多；符合对方偏好的分类有额外加成。「嘴强王者」启用期间，指定分类每实际完成 5 次升 1 点。</p></div></details></section>';
   }
-  window.M3115IntimacyQuality=Object.freeze({makeSession,skill,totals,markup});
+  window.M3115IntimacyQuality=Object.freeze({makeSession,skill,level,totals,markup});
 })();
