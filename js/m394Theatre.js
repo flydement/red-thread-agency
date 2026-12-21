@@ -2,20 +2,23 @@
 (()=>{
   const E=()=>window.GameEngine,N=()=>window.N2,S=()=>window.M393PerformanceStats;
   const price=500,surcharge=200,max=12,pageSize=5,maxMoney=1000000000n;
+  const catalogue=window.M386ExperienceDetails;
+  const venues={nightclub:{title:'夜店剧场小表演',when:'夜店剧场限晚上开放。',now:'今晚'},
+    backroom:{title:'后门表演',when:'事务所后门早上、下午和晚上都开放。',now:'本场'}};
   // Programme titles are labels only; no acts or injury mechanics are simulated.
   const types=Object.freeze({
     cactus:'屄入仙人掌', bottle_cap:'屄开瓶盖', prop_swallow:'口吞假屌', electric_prop:'电击玩具',
     water_show:'自慰喷水', chest_show:'胸部揉摸', viewing_show:'掰屄观赏', whip:'皮鞭抽打',
-    strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟'
+    strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟', ...catalogue.stageDetails
   });
-  const ruleNotes=Object.freeze({
+  const ruleNotes=Object.freeze({ ...catalogue.stageDescriptions,
     cactus:'仙人掌造型道具主题。',bottle_cap:'瓶盖道具主题。',prop_swallow:'仿制道具主题。',electric_prop:'舞台玩具主题，不模拟真实电击。',
     water_show:'水景效果主题。',chest_show:'以身体表达为题的舞台节目。',viewing_show:'展示主题，仅在已确认的夜场内登记。',whip:'舞台角色扮演主题，不模拟伤害。',
     strip_dance:'成人夜场舞蹈主题。',hidden_egg:'仿蛋道具主题。',egg_show:'仿蛋道具与戏剧桥段。',smoke_show:'舞台烟雾效果主题，不模拟吸入或接触烟雾。'
   });
-  function rulesMarkup(){
+  function rulesMarkup(venue=''){
     return '<details class="m386-subfold" data-m398-show-rules><summary>节目规则说明</summary><div class="m386-fold-content">'+
-      '<p class="m386-caption">全部节目仅在夜场开放。名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
+      '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
       '<dl class="m3119-rule-list">'+Object.entries(types).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
   }
   const typeEntries=Object.entries(types), prefKey='theatrePrograms395';
@@ -58,12 +61,14 @@
   const mayPerform=p=>N().profile(p.id).theatrePerformanceEnabled===true;
   const mayAppear=p=>performer(p)&&E().state.n2?.profiles?.['p:'+p.id]?.theatrePerformanceEnabled!==false;
   const canInteract=p=>p?.privateDailyIntimacyPreference!==false;
-  const context=()=>{
+  const context=(venue='nightclub')=>{
     const e=E(),a=N().actor();
-    if(e.state.currentScene!=='nightclub'||e.state.period!==2||!adult(a)||!window.M3Experience?.enabled(e))return null;
-    return {e,a,day:e.state.day,last:e.state.m394Theatre||null};
+    const place=venue==='nightclub'?e.state.currentScene==='nightclub'&&e.state.period===2:
+      venue==='backroom'&&e.state.currentScene==='shop';
+    if(!place||!adult(a)||!window.M3Experience?.enabled(e))return null;
+    return {e,a,venue,day:e.state.day,last:e.state.m394Theatre||null};
   };
-  const stamp=c=>({day:c.day,id:c.a.id,serial:c.last?.serial??0});
+  const stamp=c=>({day:c.day,id:c.a.id,serial:c.last?.serial??0,venue:c.venue});
   const uniq=rows=>Array.isArray(rows)&&new Set(rows).size===rows.length;
   const allTypes=rows=>uniq(rows)&&rows.length>=1&&rows.every(k=>Object.hasOwn(types,k));
   const fail=message=>({ok:false,message});
@@ -92,7 +97,7 @@
     });
   }
   function finish(view){
-    const c=context(),expected=view?.stamp;
+    const expected=view?.stamp,c=context(expected?.venue??'nightclub');
     if(!c||!expected||expected.day!==c.day||expected.id!==c.a.id||expected.serial!==(c.last?.serial??0))
       return fail('页面已过期或本场已经结算，请重新打开剧场。');
     const {mode,programs,confirmed,lead}=view;
@@ -100,7 +105,7 @@
     const byId=new Map(N().people().map(p=>[p.id,p]));
     let star,watch,interact,charge=0;
     if(mode==='perform'){
-      if(c.a.gender!=='F')return fail('今晚仅限成年女性角色登台。');
+      if(c.a.gender!=='F')return fail('本场仅限成年女性角色登台。');
       if(!mayPerform(c.a))return fail('请先在个人设置开启本人登台。');
       const audience=view.audience;
       star=c.a;interact=view.interact;
@@ -140,7 +145,7 @@
     if(charge&&!N().pay(charge,c.a.id,personal))return fail('个人钱包余额不足 '+yen(charge)+'。');
     if(!N().credit(Number(wage),star.id,personal)){pp.personalBalance=pb;return fail('演员的个人钱包无法收款，未扣费。');}
     const prior=s.m394Theatre, bonuses=Object.fromEntries(Object.keys(bonusLabels).map(key=>[key,Number(lines.reduce((sum,r)=>sum+r.bonuses[key],0n))]));
-    const receipt={serial,owner:c.a.id,day:c.day,mode,star:star.name,charge,wage:Number(wage),
+    const receipt={serial,owner:c.a.id,day:c.day,venue:c.venue,mode,star:star.name,charge,wage:Number(wage),
       shows:lines.length,bonuses,audience:watch.length*lines.length,interactions:interact.length*lines.length,
       lines:lines.map(r=>({label:types[r.type],count:r.count.toString(),single:r.single.toString(),total:Number(r.total)}))};
     s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
@@ -154,8 +159,8 @@
     }
     return {ok:true,receipt};
   }
-  function open(ui,back,mode='',receipt=null){
-    const c=context(),esc=ui.escapeAttr;
+  function open(ui,back,mode='',receipt=null,venue='nightclub'){
+    const c=context(venue),meta=venues[venue]||venues.nightclub,esc=ui.escapeAttr;
     const btn=(id,label,cls='btn-subtle')=>'<button type="button" id="'+id+'" class="'+cls+'">'+label+'</button>';
     const check=(name,value,label)=>'<label class="m390-club-check"><input type="checkbox" name="'+name+'" value="'+esc(value)+'"><span>'+esc(label)+'</span></label>';
     const group=(label,content,cls='')=>'<fieldset class="m390-club-confirm '+cls+'"><legend>'+label+'</legend>'+content+'</fieldset>';
@@ -174,7 +179,7 @@
     const confirmations='<fieldset class="m390-club-confirm" id="m394Confirmations" hidden><legend>逐人确认 · 清醒且自愿</legend><div id="m394ConfirmList"></div></fieldset>';
     const submit=btn('m394Finish','确认并结算','btn-primary');
     let body;
-    if(!c)body='<p>限成年角色开启成人剧情后，在晚上的幻彩夜店参加。</p>';
+    if(!c)body='<p>仅限成年角色开启成人剧情后参加。'+meta.when+'</p>';
     else if(receipt)body='<p class="m390-club-feedback" role="status">'+(receipt.mode==='perform'?'个人钱包到账 '+yen(receipt.wage):'已支付 '+yen(receipt.charge)+' · 演员：'+esc(receipt.star))+'</p>'+
       (receipt.mode==='perform'?'<p>性能力指数 +'+receipt.shows+' 点。</p>'+
         '<ul class="m391-club-types">'+Object.entries(receipt.bonuses||{}).map(([key,sum])=>
@@ -183,7 +188,7 @@
       '<ul class="m391-club-types">'+receipt.lines.map(x=>'<li><span>'+esc(x.label)+(receipt.mode==='perform'?' · 累计 '+BigInt(x.count).toLocaleString()+' 场':'')+'</span>'+
         (receipt.mode==='perform'?'<strong>'+yen(x.total)+'</strong>':'')+'</li>').join('')+'</ul>'+nav;
     else if(mode==='perform'){
-      body=nav+(c.a.gender!=='F'?'<p>仅限成年女性角色登台。你仍可购票当观众。</p>':!mayPerform(c.a)?'<p>本人登台尚未开启。请先在「个人设置」勾选「允许本人在夜店剧场登台」；你仍然可以当观众。</p>':performer(c.a)?'<p>每种节目单独累计。到第 110 场起每满 10 场，观看单价再加 ¥50；互动按同档单价的两倍结算。</p>'+
+      body=nav+(c.a.gender!=='F'?'<p>仅限成年女性角色登台。你仍可购票当观众。</p>':!mayPerform(c.a)?'<p>本人登台尚未开启。请先在「个人设置」勾选「允许本人在剧场登台」；你仍然可以当观众。</p>':performer(c.a)?'<p>每种节目单独累计。到第 110 场起每满 10 场，观看单价再加 ¥50；互动按同档单价的两倍结算。</p>'+
         '<p class="m386-caption">身体值 600 / 700 / 750 / 825 / 900 各升一档；风骚值、性感值各按 60 / 80 / 100 / 120 升档。每档 +5%，三项分别以原场收入计算。</p>'+
         group('勾选本场节目',programs.length?'<div class="m3100-program-grid">'+programs.map(([k,v])=>check('program',k,v)).join('')+'</div>':
           '<p>没有已勾选的节目。请到「我的档案 → 性能力指数 → 性表演类型」选择。</p>')+
@@ -212,15 +217,15 @@
         group('勾选节目 · 可多选','<div class="m3100-program-grid" id="m394WatchPrograms"><p class="m386-caption">先选择演员，再勾选想看的节目。</p></div>')+
         check('join','yes','所选节目均加入互动 · 每项加 ¥200')+
         confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit:
-        '<p>今晚没有符合职业条件的演员，尚未扣费。</p>');
-    }else body='<p>选择今晚的身份。舞台表演、仅观看和互动分开记账。</p>'+nav+'<p>'+ticketNote+'</p>';
+        '<p>'+meta.now+'没有符合职业条件的演员，尚未扣费。</p>');
+    }else body='<p>选择'+meta.now+'的身份。舞台表演、仅观看和互动分开记账。</p>'+nav+'<p>'+ticketNote+'</p>';
     ui.openModal('<section id="m394Theatre" class="n2-street-panel m390-club m394-theatre"><header class="m390-club-head">'+
-      '<h2 class="section-heading">夜店剧场小表演</h2>'+btn('m394Back','返回')+'</header><div class="m390-club-body">'+(c?rulesMarkup():'')+body+
+      '<h2 class="section-heading">'+meta.title+'</h2>'+btn('m394Back','返回')+'</header><div class="m390-club-body">'+(c?rulesMarkup(venue):'')+body+
       '<p id="m394Status" class="m390-club-feedback m390-club-warning" role="status" hidden></p></div></section>','n2-street-modal');
     const root=document.getElementById('m394Theatre'),at=id=>root.querySelector('#'+id);
     at('m394Back').onclick=back;
-    at('m394Perform')?.addEventListener('click',()=>open(ui,back,'perform'));
-    at('m394Watch')?.addEventListener('click',()=>open(ui,back,'watch'));
+    at('m394Perform')?.addEventListener('click',()=>open(ui,back,'perform',null,venue));
+    at('m394Watch')?.addEventListener('click',()=>open(ui,back,'watch',null,venue));
     at('m394Career')?.addEventListener('click',()=>window.N2Street?.openShop(ui,'careers'));
     if(!at('m394Finish'))return;
     const selected=name=>[...root.querySelectorAll('input[name="'+name+'"]:checked')].map(x=>x.value);
@@ -334,7 +339,7 @@
       paginateInteractions();sync(true);
     });
     at('m394RandomAudience')?.addEventListener('click',()=>{
-      const current=context();
+      const current=context(venue);
       if(!root.isConnected||current?.a.id!==c.a.id||current.day!==c.day)return;
       const live=new Set(N().people().filter(p=>p.id!==c.a.id&&adult(p)).map(p=>p.id));
       const rows=[...root.querySelectorAll('input[name="audience"]')];
@@ -355,10 +360,10 @@
     at('m394Finish').onclick=()=>{
       if(!root.isConnected)return;
       const result=finish(input());
-      if(result.ok)open(ui,back,mode,result.receipt);
+      if(result.ok)open(ui,back,mode,result.receipt,venue);
       else{at('m394Status').textContent=result.message;at('m394Status').hidden=false;}
     };
     filterAudience();syncInteractions();sync(true);
   }
-  window.M394Theatre=Object.freeze({open,finish,rate,quote,bonusRates,settingsMarkup,bindSettings});
+  window.M394Theatre=Object.freeze({open,openBackroom:(ui,back)=>open(ui,back,'',null,'backroom'),finish,rate,quote,bonusRates,settingsMarkup,bindSettings});
 })();

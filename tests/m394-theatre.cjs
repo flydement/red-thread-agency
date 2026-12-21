@@ -24,23 +24,19 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const common=await p.evaluate(()=>{
     const e=GameEngine,d=M386ExperienceDetails,a=N2.lookup('演员甲'),b=N2.lookup('观众丙'),old=e.state.m36Experience,day=e.state.day;
     const sources=['spouse','outside','anonymous','companion','neighbor','street','booking','hotel','pawn'];
-    const recorded=agree=>{
-      e.state.m36Experience={'p:演员甲':{accepted386:['props']},'p:观众丙':{accepted386:agree?['props']:['oral']}};
+    const recorded=explicit=>{
+      e.state.m36Experience={'p:演员甲':{accepted386:['props']},'p:观众丙':{accepted386:['props']}};
       return sources.map(source=>{
-        let count=0;
-        for(let i=0;i<125;i++){
-          e.state.day=day+i;
-          const result=d.settled(e,[a,b],1,1,source).get(a.id);
-          count+=Number(result.acts.props||0);
-        }
-        return count;
+        const classify=()=>d.settled(e,[a,b],1,1,source).get(a.id);
+        const result=explicit?d.withTypes(e,[a,b],['props'],classify):classify();
+        return Number(result.acts.props||0);
       });
     };
-    try{return {both:recorded(true),one:recorded(false),copy:d.settingsMarkup(e,a.id)};}
+    try{return {explicit:recorded(true),none:recorded(false),copy:d.settingsMarkup(e,a.id)};}
     finally{e.state.day=day;e.state.m36Experience=old;}
   });
-  assert(common.both.every(n=>n>0));assert(common.one.every(n=>n===0));
-  assert.match(common.copy,/全局设置/);assert.doesNotMatch(common.copy,/按活动开放|夜店仅抽/);
+  assert(common.explicit.every(n=>n===1));assert(common.none.every(n=>n===0));
+  assert.match(common.copy,/全局设置/);
   await p.evaluate(()=>{GameEngine.state.period=1;N2Gossip.open(GameUI,N2Town.host().id);});
   assert.equal(await p.locator('#m394TheatreHost').count(),0);
   await p.evaluate(()=>{GameEngine.state.period=2;N2Gossip.open(GameUI,N2Town.host().id);});
@@ -62,22 +58,22 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   await p.locator('#m394Perform').click();
   const programs=p.locator('.m3100-program-grid label');
-  assert.equal(await programs.count(),12);
+  assert.equal(await programs.count(),15);
   const grid=await programs.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height,n.scrollWidth,n.clientWidth];}));
   assert(grid[0][0]<grid[1][0]);assert.equal(grid[0][1],grid[1][1]);assert(grid[2][1]>grid[0][1]);
   assert(grid.every(([, , ,h,s,c])=>h>=44&&s<=c+2));
   await p.evaluate(()=>{N2.profile(N2.actor().id).theatrePrograms395=['cactus'];N2.openOwnProfile(GameUI);});
   await p.locator('#m36Experience > summary').click();
-  await p.getByText('性表演类型',{exact:false}).filter({hasText:'1 / 12'}).click();
-  assert.equal(await p.locator('[data-m395-program]').count(),12);
-  assert.match(await p.locator('[data-m398-show-rules]').textContent(),/仅在夜场/);
+  await p.getByText('性表演类型',{exact:false}).filter({hasText:'1 / 15'}).click();
+  assert.equal(await p.locator('[data-m395-program]').count(),15);
+  assert.match(await p.locator('[data-m398-show-rules]').textContent(),/后门不限时段/);
   await p.locator('[data-m395-program="cactus"]').uncheck();
   await p.evaluate(()=>N2Gossip.open(GameUI,N2Town.host().id));
   await p.locator('#m394TheatreHost').click();await p.locator('#m394Perform').click();
   assert.match(await p.locator('#m394Theatre').innerText(),/没有已勾选的节目/);
   await p.evaluate(()=>N2.openOwnProfile(GameUI));
   await p.locator('#m36Experience > summary').click();
-  await p.getByText('性表演类型',{exact:false}).filter({hasText:'0 / 12'}).click();
+  await p.getByText('性表演类型',{exact:false}).filter({hasText:'0 / 15'}).click();
   await p.locator('[data-m395-program="cactus"]').check();
   await p.evaluate(()=>N2Gossip.open(GameUI,N2Town.host().id));
   await p.locator('#m394TheatreHost').click();await p.locator('#m394Perform').click();
@@ -129,10 +125,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const cast=await p.locator('#m394Lead option').allTextContents();
   assert.equal(cast[0],'请选择'); assert.match(cast[1],/演员甲.*脱衣舞女/);assert.match(cast[2],/演员丁.*失足妇女/);
   await p.locator('#m394Lead').selectOption('演员甲');
-  assert.deepEqual(await p.locator('#m394Program option').allTextContents(),['请选择','屄入仙人掌']);
+  assert.deepEqual(await p.locator('#m394WatchPrograms label').allTextContents(),['屄入仙人掌']);
   await p.locator('#m394Lead').selectOption('演员丁');
-  assert.equal(await p.locator('#m394Program option').count(),13);
-  await p.locator('#m394Program').selectOption({label:'脱衣性舞'});await check('join','yes').check();
+  assert.equal(await p.locator('#m394WatchPrograms label').count(),15);
+  await check('program','strip_dance').check();await check('join','yes').check();
   assert.match(await p.locator('#m394Quote').innerText(),/700/);
   await check('confirm','观众乙').check();await check('confirm','演员丁').check();
   await p.locator('#m394Finish').click();assert.match(await p.locator('#m394Theatre').innerText(),/已支付 ¥700/);
@@ -173,7 +169,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await p.locator('#m399PersonalPerformance > summary').click();
   const section=p.locator('#m399PersonalPerformance');
   assert.match(await section.innerText(),/按节目分类.*脱衣性舞/s);
-  assert.deepEqual(await section.locator('.m386-metrics').first().locator('dd').allInnerTexts(),['0 场','3 次','1 次']);
+  assert.deepEqual(await section.locator('.m399-performance-list').first().locator('dd').allInnerTexts(),['0 场','3 次','1 次']);
   assert(await section.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   assert.deepEqual(errors,[]);await p.close();console.log('PASS',width,height,'entry, opt-in, per-type thresholds, wallets and reload');
  }

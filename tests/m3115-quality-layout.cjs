@@ -19,7 +19,7 @@ const root=path.resolve(__dirname,'..');
    await page.locator('#m3115Satisfaction summary').click();
    assert.equal(await page.locator('#m3115Satisfaction .m386-metric').count(),4);
    await page.getByText('分类经验',{exact:false}).first().click();
-   assert.equal(await page.locator('details[open] .m386-metric').count(),22);
+   assert.equal(await page.locator('details[open] .m386-metric').count(),25);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
    assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll('.m386-metric')).every(el=>el.scrollWidth<=el.clientWidth+1)),true);
    await page.close();

@@ -136,6 +136,8 @@
       <div class="n2-dialogue-controls">
       <p class="n2-feedback" id="n2GossipFeedback" role="status">${esc(feedback)}</p>
       ${isHost?`
+        ${sc.id==='shop'&&npc.id==='n2-matchmaker'&&window.M394Theatre&&actor.age>=18&&window.M3Experience?.enabled(window.GameEngine)?
+          '<div class="county-choices"><button type="button" class="btn-jade" id="m3153Backroom">后门表演</button></div>':''}
         ${streetGuide(ui,sc,npc)}
         ${row.helped===day?`<p class="n2-earned">今日已帮忙 · ${story.stamp}</p>`:
           `<div class="n2-replies"><h3>搭把手 · 收集「${story.stamp}」</h3>
@@ -210,6 +212,16 @@
         ui.world.rebuildEntities();ui.renderAll();
       }
       open(ui,npcId,out.msg,null,out);
+    });
+    pane.querySelector('#m3153Backroom')?.addEventListener('click',()=>{
+      if(!active())return;
+      const offset=document.getElementById('modalSheet')?.scrollTop||0;
+      window.M394Theatre.openBackroom(ui,()=>{
+        if(N().actor()?.id!==actor.id||scene()!==sc)return ui.closeModal();
+        open(ui,npcId,feedback,clue,result);
+        document.getElementById('modalSheet').scrollTop=offset;
+        document.getElementById('m3153Backroom')?.focus({preventScroll:true});
+      });
     });
     pane.querySelector('#m394TheatreHost')?.addEventListener('click',()=>{if(active())window.M394Theatre.open(ui,()=>open(ui,npcId));});
     pane.querySelector('#m389ClubOpen')?.addEventListener('click',()=>{if(active())window.M389Nightclub.open(ui,()=>open(ui,npcId));});

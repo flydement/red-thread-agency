@@ -47,7 +47,7 @@ try{
   await p.locator('#m390Protection').uncheck();assert.equal(await p.locator('[data-m389-clear]:checked').count(),0);
   await p.evaluate(()=>{window.oldSave391=N2.save;N2.save=()=>false;});
   for(const id of ['club-self','club-local','club-jp'])await p.locator('[data-m389-clear="'+id+'"]').check();
-  await click('m389ClubFinish');assert.match(await p.locator('#m389Club [role=status]').innerText(),/没有写入/);
+  await click('m389ClubFinish');assert.match(await p.locator('#m389Club .m390-club-feedback[role=status]').innerText(),/没有写入/);
   assert.deepEqual(await get(),invited);
   await p.evaluate(()=>{N2.save=window.oldSave391;});
   await click('m389ClubFinish');const after=await get();
