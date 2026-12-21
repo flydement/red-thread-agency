@@ -18,7 +18,8 @@
 #m350HostActivities{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0;padding:8px;background:#f1e9db;border-radius:8px}
 #m350HostActivities .item-desc{margin:0;font-size:.78rem;line-height:1.4}
 .m350-host-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-#n2GossipVisit :is(.m350-host-menu,.m355-host-local)>button{min-width:0;min-height:44px;text-align:left;padding:6px 8px;white-space:normal;overflow-wrap:anywhere;font-size:.84rem;line-height:1.28}
+.m3100-night-pair{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#n2GossipVisit :is(.m350-host-menu,.m355-host-local,.m3100-night-pair)>button{min-width:0;min-height:44px;text-align:left;padding:6px 8px;white-space:normal;overflow-wrap:anywhere;font-size:.84rem;line-height:1.28}
 .m350-host-menu strong,.m350-host-menu small{display:block}
 .m350-host-menu small{font-size:.86em;line-height:1.28;margin-top:.2em;font-weight:400}
 #n2GossipVisit .m350-host-menu .m355-host-feature{background:#e7eee5;border-color:#a8c0af;color:#245b50}

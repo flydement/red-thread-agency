@@ -96,17 +96,21 @@
       sc.id==='teahouse'&&state().period!==2&&window.M3TeaTable&&['m333TeaOpen','拼桌茶话'],
       sc.id==='teahouse'&&window.M3TeaEvenings&&['m334TeaEveningsOpen','晚间预约']
     ].filter(Boolean);
+    const nightButtons=extras.filter(([id])=>id==='m389ClubOpen'||id==='m394TheatreHost');
+    const paired=nightButtons.length===2;
+    const extraButton=([id,label])=>`<button type="button" class="btn-subtle" id="${id}"><strong>${label}</strong></button>`;
     return `<section id="m350HostActivities" class="county-plan" aria-labelledby="m350HostTitle">
       <h3 id="m350HostTitle">问${esc(npc.name)} · 本地活动</h3>
       <p class="item-desc">${esc(hostLines[sc.id])}</p>
       <div class="m350-host-menu">
+        ${paired?`<div class="m3100-night-pair">${nightButtons.map(extraButton).join('')}</div>`:''}
         ${market?`<button type="button" class="btn-subtle m355-host-feature" id="m384StreetMarketOpen"><strong>${esc(market[0])}</strong><small>${esc(market[1])}</small></button>`:''}
         ${craft?`<button type="button" class="btn-subtle m355-host-feature" id="m353CraftOpen"><strong>${esc(craft.title)}</strong><small>场景小游戏</small></button>`:''}
         ${venue?`<button type="button" class="btn-subtle m355-host-feature" id="m354VenueOpen"><strong>${esc(venue[0])} · 互选再见</strong><small>双方互选后预约</small></button>`:''}
         ${[['social','普通活动'],['duo','两人私密邀约'],['group','多人夜场']].map(([kind,label])=>`
           <button type="button" class="btn-subtle" data-m350-host="${kind}"><strong>${label}</strong><small>${esc(m.title(sc.id,kind))}</small></button>`).join('')}
         ${story?`<button type="button" class="btn-subtle" id="m351StoryOpen"><strong>${esc(story[0])}</strong><small>街坊故事 · ${esc(window.M3StreetStories.status(N().actor().id,sc.id))}</small></button>`:''}
-        ${extras.map(([id,label])=>`<button type="button" class="btn-subtle" id="${id}"><strong>${label}</strong></button>`).join('')}
+        ${extras.filter(row=>!paired||!nightButtons.includes(row)).map(extraButton).join('')}
       </div>
       <p class="item-desc">邀约和确认都在活动页，不用切换人物。</p>
     </section>`;
