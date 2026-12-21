@@ -468,12 +468,13 @@
       form.querySelector('#m386RangeStatus').textContent=result.msg;
     });
   }
-  function recordStageExposure(e,id,qty){
-    if(!Number.isSafeInteger(qty)||qty<1||typeof id!=='string')return;
+  function recordStageCategory(e,id,type,qty){
+    if(!Number.isSafeInteger(qty)||qty<1||typeof id!=='string'||!supportedKeys.includes(type))return;
     const k=key(id),old=row(e,id)||{},prior=old.details386||{},acts={...prior.acts};
-    tally(acts,'exposure',BigInt(qty));
+    tally(acts,type,BigInt(qty));
     e.state.m36Experience={...e.state.m36Experience,[k]:{...old,details386:{...prior,acts}}};
   }
+  const recordStageExposure=(e,id,qty)=>recordStageCategory(e,id,'exposure',qty);
   const acceptsType=(e,id,type)=>selected(e,id).includes(type);
   function statsMarkup(e,id,total){
     const q=report(e,id,total);
@@ -497,5 +498,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,acceptsType,recordStageExposure,healthBlock,deltaTypes,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,preferenceLabels,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,acceptsType,recordStageExposure,recordStageCategory,healthBlock,deltaTypes,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,preferenceLabels,actLabels:range});
 })();

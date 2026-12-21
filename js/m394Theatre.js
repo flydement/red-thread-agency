@@ -69,6 +69,26 @@
     water_show:'自慰喷水', chest_show:'胸部揉摸', viewing_show:'掰屄观赏', whip:'皮鞭抽打',
     strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟', ...catalogue.stageDetails, ...backroomExtra, ...marketLabels, ...industrialLabels,...parkLabels
   });
+  // Existing nightclub programmes use one overall charge per participant, even
+  // when the programme affects several parts. Tuples are [health, cleanliness].
+  const nightWear=Object.freeze({
+    cactus:{pelvis:[10,6]},bottle_cap:{pelvis:[5,6]},prop_swallow:{mouth:[5,6]},
+    electric_prop:{pelvis:[5,6]},water_show:{pelvis:[1,6]},chest_show:{chest:[1,6]},
+    viewing_show:{pelvis:[1,6]},whip:{hips:[5,0],belly:[3,0],upper:[1,6]},
+    strip_dance:{upper:[1,6],head:[1,6]},hidden_egg:{anus:[1,6]},
+    egg_show:{pelvis:[1,6]},smoke_show:{pelvis:[1,6]}
+  });
+  const backroomWear=Object.fromEntries([...Object.keys(catalogue.stageDetails),...Object.keys(backroomExtra)]
+    .map(key=>[key,{anus:[1,6],...(['anal_tap','anal_extreme','anal_internal','anal_vibration','anal_faceoff'].includes(key)?{hips:[1,6]}:{})}]));
+  const backroomCategories=Object.freeze({anal_dog_prop:'dog',anal_internal:'anal'});
+  const theatreParts=key=>nightWear[key]||backroomWear[key];
+  const stagePartNames={pelvis:'阴部',mouth:'口部',chest:'胸部',hips:'屁股',belly:'腹部',upper:'身体',head:'头部',anus:'肛门'};
+  const stageLoss=key=>({
+    overall:{health:1,clean:4},
+    parts:Object.fromEntries(Object.entries(theatreParts(key)).map(([id,[health,clean]])=>[id,{health,clean}]))
+  });
+  const stageWearNote=key=>!theatreParts(key)?'':'消耗：'+Object.entries(theatreParts(key))
+    .map(([id,[health,clean]])=>stagePartNames[id]+'健康度 −'+health+(clean?'、整洁度 −'+clean:'')).join('；')+'。'+(backroomCategories[key]?'演员分类：'+catalogue.actLabels[backroomCategories[key]]+' +1 次，不乘互动人数。':'');
   const ruleNotes=Object.freeze({ ...catalogue.stageDescriptions, ...backroomNotes, ...marketNotes, ...industrialNotes, ...parkNotes,
     cactus:'仙人掌造型道具主题。',bottle_cap:'瓶盖道具主题。',prop_swallow:'仿制道具主题。',electric_prop:'舞台玩具主题，不模拟真实电击。',
     water_show:'水景效果主题。',chest_show:'以身体表达为题的舞台节目。',viewing_show:'展示主题，仅在已确认的夜场内登记。',whip:'舞台角色扮演主题，不模拟伤害。',
@@ -86,7 +106,7 @@
   function rulesMarkup(venue=''){
     return '<details class="m386-subfold" data-m398-show-rules><summary>节目规则说明</summary><div class="m386-fold-content">'+
       '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段；菜市口奇观在东门菜市场开放。工厂节目在城西工业园开放。各场地节目单互不混用。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
-      '<dl class="m3119-rule-list">'+typeEntries.filter(([key])=>atVenue(key,venue)).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
+      '<dl class="m3119-rule-list">'+typeEntries.filter(([key])=>atVenue(key,venue)).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+stageWearNote(key)+'</dd></div>').join('')+'</dl></div></details>';
   }
   const typeEntries=Object.entries(types), prefKey='theatrePrograms395';
   function programsFor(e,id,venue){
@@ -326,7 +346,8 @@
     const health=window.M3174ProfileHealth;
     const stageRegion=key=>key==='chest_show'?'chest':key==='strip_dance'?'exposure':'stage_body';
     const wear=health?.batch(programs.flatMap(key=>[star,...interact.map(id=>byId.get(id))].map(person=>
-      ({person,counts:{[stageRegion(key)]:1},occurrences:1,stage:true}))))||[];
+      (theatreParts(key)?{person,loss:stageLoss(key)}:
+        {person,counts:{[stageRegion(key)]:1},occurrences:1,stage:true}))))||[];
     const warning=health?.checkWear(c.e,wear,{confirmLow:true});
     if(warning)return fail(warning);
     const personal={source:'personal'},marketProps=c.venue==='market'&&interact.length?propTotal(programs):0;
@@ -347,6 +368,11 @@
     const receipt={serial,owner:c.a.id,day:c.day,venue:c.venue,mode,star:star.name,charge,wage:Number(wage),
       shows:lines.length,bonuses,...(marketProps?{propFee:marketProps,propPayers:interact.length}:{}),audience:watch.length*lines.length,interactions:interact.length*lines.length,
       lines:lines.map(r=>({label:types[r.type],count:r.count.toString(),single:r.single.toString(),total:Number(r.total)}))};
+    const priorXP=s.m36Experience;
+    if(c.venue==='backroom')for(const key of programs){
+      const type=backroomCategories[key];
+      if(type)catalogue.recordStageCategory(c.e,star.id,type,1);
+    }
     const undoHealth=health?.applyBatch(wear)??(()=>{});
     s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
     window.M3Settlement?.note(c.e,[c.a],'小剧场结算',true);
@@ -354,6 +380,7 @@
     try{saved=N().save()!==false;}catch{}
     if(!saved){
       undoHealth();undo();
+      if(priorXP===undefined)delete s.m36Experience;else s.m36Experience=priorXP;
       if(stats===undefined)delete s.m393PerformanceStats;else s.m393PerformanceStats=stats;
       if(prior===undefined)delete s.m394Theatre;else s.m394Theatre=prior;
       return fail('存档失败，钱包和统计都未变动。');

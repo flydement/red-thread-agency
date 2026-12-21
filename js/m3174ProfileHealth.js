@@ -86,8 +86,8 @@
   }
   function batch(events){
     const map=new Map();
-    for(const {person,counts,occurrences,stage} of events){
-      const loss=charges(counts,occurrences,stage);
+    for(const {person,counts,occurrences,stage,loss:specified} of events){
+      const loss=specified||charges(counts,occurrences,stage);
       if(!person?.id||!loss.overall.health)continue;
       const row=map.get(person.id)||[person,{overall:{health:0,clean:0},parts:{}}];
       const add=(slot,next)=>{slot.health+=next.health;slot.clean+=next.clean;};
