@@ -12,7 +12,9 @@
     hand:['hands'],oral:['mouth'],swallow:['mouth'],chest:['chest'],foot:['feet'],
     vaginal:['pelvis'],fist:['pelvis'],scope:['pelvis'],dog:['pelvis'],horse:['pelvis'],
     anal:['anus'],sm:['upper'],exposure:['upper'],wax:['belly'],props:['hips'],servitude:['head'],
-    intoxication:['upper','head','mouth'],park_self:['upper','pelvis'],park_role:['upper','head','hands','feet'],park_prop_back:['anus','belly','hips'],park_dog_pose:['anus','hips','pelvis']
+    intoxication:['upper','head','mouth'],park_self:['upper','pelvis'],park_role:['upper','head','hands','feet'],park_prop_back:['anus','belly','hips'],park_dog_pose:['anus','hips','pelvis'],
+    park_foot_oral:['feet','mouth','hands','head'],park_peer_foot_oral:['feet','mouth'],
+    park_chest_props:['belly','chest','mouth','hands','head'],park_peer_chest_oral:['chest','mouth']
   }).map(([k,parts])=>[k,Object.freeze(parts)])));
   const partNames=Object.fromEntries(bodyParts);
   const partsForType=type=>Object.hasOwn(activityParts,type)?activityParts[type]:[];

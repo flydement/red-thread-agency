@@ -16,14 +16,21 @@
     park_oral:{label:'口爆颜射大屌',region:'oral',hint:'口部',contact:'oral'},
     park_role:{label:'美女犬表演',region:'park_role',hint:'身体、头部、手部、足部'},
     park_prop_back:{label:'用木棍插我屁眼',region:'park_prop_back',hint:'肛门、腹部、屁股',contact:'anal'},
-    park_dog_pose:{label:'下犬式欢迎',region:'park_dog_pose',hint:'肛门、屁股、阴部',contact:['dog','vaginal'],peerRegion:'vaginal'}
+    park_dog_pose:{label:'下犬式欢迎',region:'park_dog_pose',hint:'肛门、屁股、阴部',contact:['dog','vaginal'],peerRegion:'vaginal'},
+    park_fist:{label:'看谁的拳头大',region:'fist',hint:'阴部',contact:'fist'},
+    park_foot_oral:{label:'户外裸体足交口吞',region:'park_foot_oral',hint:'足部、口部、手部、头部',
+      contact:['foot','oral'],peerRegion:'park_peer_foot_oral'},
+    park_chest_props:{label:'裸身胸推口爆',region:'park_chest_props',hint:'腹部、胸部、口部、手部、头部',
+      contact:['chest','oral','props'],peerRegion:'park_peer_chest_oral'}
   });
   const isPark=key=>Object.hasOwn(parkPrograms,key);
   const parkContacts=key=>[].concat(parkPrograms[key]?.contact||[]).filter(Boolean);
+  const parkExposure=keys=>keys.filter(key=>parkPrograms[key]?.exposure!==false).length;
   const parkPref='theatrePark189';
   const parkLabels=Object.fromEntries(Object.entries(parkPrograms).map(([k,row])=>[k,row.label]));
   const parkNotes=Object.fromEntries(Object.entries(parkPrograms).map(([k,row])=>
-    [k,(k==='park_role'?'仅为成人角色扮演，不涉及动物。':k==='park_dog_pose'?'仅指动物造型舞台道具，不涉及真实动物。':k==='park_prop_back'?'仿制舞台道具主题，不展示操作。':'游戏内节目标签。')+'消耗：'+row.hint+'。按实际确认互动人数记露出'+(row.contact?'，并与每位实际互动者各记 1 次对应互动':'')+'；只观看不计入互动。']));
+    [k,(k==='park_role'?'仅为成人角色扮演，不涉及动物。':k==='park_dog_pose'?'仅指动物造型舞台道具，不涉及真实动物。':k==='park_prop_back'?'仿制舞台道具主题，不展示操作。':'游戏内节目标签。')+'消耗：'+row.hint+'。'+(row.exposure===false?'本项不计露出。':'按实际确认互动人数计露出。')+
+      (row.contact?'每位实际互动者各计 1 次：'+parkContacts(k).map(type=>catalogue.actLabels[type]).join('、')+'。':'')+'只观看不计入互动。']));
   const backroomExtra=Object.freeze({
     anal_tap:'肛饮龙头',anal_extreme:'极限扩肛',anal_internal:'肛内中出',
     anal_gold:'黄金出肛',anal_inspection:'肛内窥探',anal_chili:'辣椒进肛',
@@ -258,11 +265,12 @@
       if(!window.PrivateHistory.recordMany(e,[star,guest],{activity:'park_stage',clubActCounts,occurrences:contacts.length,
         groupSkipIds:i?[star.id]:[]}))return rollback();
     }
-    catalogue.recordStageExposure(e,star.id,programs.length*n);
+    const exposure=parkExposure(programs)*n;
+    catalogue.recordStageExposure(e,star.id,exposure);
     undoHealth=health?.applyBatch(worn)??(()=>{});
     const receipt={serial,owner:c.a.id,day:c.day,venue:'park',mode,star:star.name,charge:0,wage:0,
       shows:programs.length,audience:watch.length*programs.length,interactions:n*programs.length,
-      uniqueInteractors:n,parkExposure:programs.length*n,
+      uniqueInteractors:n,parkExposure:exposure,
       parkBreakdown:Object.fromEntries(Object.entries(categoryCounts).map(([k,qty])=>[k,qty*(mode==='perform'?n:1)])),
       lines:programs.map(key=>({label:types[key],total:0}))};
     s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
@@ -503,7 +511,7 @@
         }).join(''):'';
         const props=venue==='market'?propTotal(i.programs):0;
         at('m394Quote').textContent=venue==='park'?
-          (needsParkPeer?'所选互动节目需至少一位实际互动者。':'免费 · 已选 '+linked+' 位互动者 · 表演者露出预计 +'+linked*i.programs.length):
+          (needsParkPeer?'所选互动节目需至少一位实际互动者。':'免费 · 已选 '+linked+' 位互动者 · 表演者露出预计 +'+linked*parkExposure(i.programs)):
           mode==='watch'?'已选 '+i.programs.length+' 项 · 合计 '+yen(i.programs.length*(price+(join.checked?surcharge:0))+(join.checked?props:0))+
           (join.checked&&props?'（含道具费 '+yen(props)+'）':''):
           valid?'本场预计收入 '+yen(quote(c.e,c.a.id,i.programs,watch.length,i.interact.length).reduce((a,r)=>a+r.total,0n))+

@@ -68,7 +68,7 @@
       change('互动记录',acts,' 次');
       if(how.title==='公园小剧场结算'){
         change('露出记录',count(y.details386?.acts?.exposure)-count(x.details386?.acts?.exposure),' 次');
-        for(const [key,name] of [['vaginal','阴交'],['oral','口交'],['anal','肛交'],['dog','模型道具分类']])
+        for(const [key,name] of [['vaginal','阴交'],['oral','口交'],['anal','肛交'],['dog','模型道具分类'],['fist','拳交'],['foot','足交'],['chest','胸推'],['props','道具']])
           change(name+'记录',count(y.details386?.acts?.[key])-count(x.details386?.acts?.[key]),' 次');
       }
       change('经验指数',count(y.count)-count(x.count)+shows,' 点');
