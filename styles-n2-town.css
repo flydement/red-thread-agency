@@ -697,3 +697,36 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 #neighborRelationshipDetail #neighborRelationshipHistory li+li {margin-top:4px}
 #neighborRelationshipDetail .m3137-neighbor-history summary small {margin-inline-start:.4em;color:var(--text-muted)}
 #modalSheet.m3137-invite-modal,#modalSheet.m3137-neighbor-modal {scroll-padding-top:62px}
+
+/* Compact heart cards and the separate, explicitly chosen signal invitation. */
+#m332HeartCards {min-width:0;overflow-wrap:anywhere}
+#m332HeartCards .n2-street-head>p {margin:.28rem 0 0}
+.m3142-heart-nav button {flex:none;min-height:44px;padding-inline:.65rem}
+.m3142-heart-body {gap:.65rem}
+#m332HeartFeedback:empty {display:none}
+.m3142-heart-section {display:grid;gap:.55rem;min-width:0;border:1px solid #d9c8b3;border-radius:.65rem;padding:.67rem;background:#faf6eb}
+.m3142-heart-section :is(h3,p,ul) {margin:0}
+.m3142-heart-heading {display:flex;align-items:center;justify-content:space-between;gap:.35rem .55rem;flex-wrap:wrap}
+.m3142-heart-heading span {background:#e8ddcd;border-radius:999px;padding:.15rem .52rem;font-size:.82rem;color:#523e30}
+.m3142-heart-callout {padding:.5rem .58rem;border-radius:.45rem;background:#ede6d8;font-weight:700}
+.m3142-heart-rules {color:#615248}
+.m3142-heart-rules summary {cursor:pointer;min-height:36px;align-content:center}
+.m3142-heart-actions,.m3142-signal-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.m3142-heart-actions>button:only-child,.m3142-heart-section .m332-heart-matches>li:only-child {grid-column:1/-1}
+#m332HeartCards button,.m3142-partner-shortcuts button {min-height:44px;min-width:0;white-space:normal}
+.m3142-heart-section .m332-heart-matches li {grid-template-rows:auto 1fr auto}
+.m3142-heart-field {min-width:0;margin:0;padding:0;border:0}
+.m3142-heart-field legend {padding:0;margin:0 0 .36rem;font-weight:700}
+.m3142-signal-choices label {min-width:0;display:flex;align-items:center;gap:.4rem;min-height:44px;padding:.36rem .48rem;border:1px solid #d6c2aa;border-radius:.5rem;background:#f8eee1;cursor:pointer}
+.m3142-signal-choices label:has(input:checked) {border-color:#39715e;background:#e6efe7}
+.m3142-signal-choices label:has(input:disabled) {opacity:.73;cursor:default}
+.m3142-signal-choices :is(input),.m332-heart-choices input {margin:0;flex:none;accent-color:#245e51}
+.m3142-signal-choices label strong {font-size:.91rem}
+.m3142-signal-choices small {display:block;color:#615248;line-height:1.36}
+#m341Confession {scroll-margin-top:4.9rem}
+@media(max-width:360px){.m3142-signal-choices {grid-template-columns:minmax(0,1fr)}}
+.n2-dialogue-controls .m3142-talk-history {font-size:1rem;line-height:1.55;overflow-wrap:anywhere}
+.n2-dialogue-controls .m3142-talk-history summary {font-size:1.02rem;min-height:44px}
+.m3142-talk-history li p {font-size:1rem;margin:.28rem 0}
+.m3142-talk-history li small {font-size:.9rem}
+.m3142-invite-block {padding:.36rem .52rem;border-inline-start:3px solid #a77751;border-radius:.25rem;background:#f5eade;color:#68432d}

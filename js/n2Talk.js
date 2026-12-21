@@ -277,7 +277,7 @@
   function history(ui,id){
     const rows=recent(id),esc=ui.escapeAttr;
     if(!rows.length)return '';
-    return `<details class="n2-words"><summary>最近聊过的话 · ${rows.length}</summary>
+    return `<details class="n2-words m3142-talk-history"><summary>最近聊过的话 · ${rows.length}</summary>
       <ol>${rows.map(r=>`<li><small>第 ${Number(r.day)} 天 · ${esc(config().SCENES[r.scene]?.name||'临江')}</small>
         <p>我说「${esc(r.ask)}」</p><p>对方「${esc(r.say)}」</p></li>`).join('')}</ol></details>`;
   }
@@ -295,7 +295,7 @@
     ui.openModal(`<section id="n2GuestPanel">
       ${stage(ui,p,{title:viewName(p),meta:caption,value,line:able&&turn?turn.say:intro,ask:turn?.ask,closeId:'n2CloseContact',mood:turn?.fit?'heart':'calm'})}
       <div class="n2-dialogue-controls"><p class="n2-feedback" role="status" id="n2TalkStatus">${esc(result.msg)}</p>
-      <div class="county-choices"><button class="btn-primary" type="button" id="n2AddFriendGuest" ${E().isFriendPair(a.id,id)?'disabled':''}>${E().isFriendPair(a.id,id)?'已是朋友':'新增为朋友'}</button></div>
+      ${window.N2Relations?.isCurrentPartner(id)?'':`<div class="county-choices"><button class="btn-primary" type="button" id="n2AddFriendGuest" ${E().isFriendPair(a.id,id)?'disabled':''}>${E().isFriendPair(a.id,id)?'已是朋友':'新增为朋友'}</button></div>`}
       ${!able?'':met?`${topicButtons(id,true)}
         ${(()=>{const eng=window.GameEngine,bothAdult=a.age>=18&&p.age>=18,adultOn=window.HouseholdRelations?.adults?.(eng)===true;return `<div class="county-choices">
           <button class="btn-jade" type="button" id="n2InviteGuest" ${value<17?'disabled':''}>${value<17?'熟悉度 17 可邀请入会':'询问是否愿意入会'}</button>
@@ -348,9 +348,8 @@
       const eng=window.GameEngine;
       if(!(a.age>=18&&p.age>=18))return guest(ui,id,{ok:false,msg:'匿名者活动仅限双方均满 18 岁。'});
       if(window.HouseholdRelations?.adults?.(eng)!==true)return guest(ui,id,{ok:false,msg:'请先在「待办与活动 → 匿名者」中开启成人关系与家庭剧情。'});
-      const r=window.AnonymousLedger?.begin?.(eng,[a.id,id],'safe',{confirmedWilling:true})||{ok:false,msg:'匿名者活动模块未就绪。'};
-      if(r.ok){ui.renderAll();ui.toast?.(r.msg,'jade');}
-      guest(ui,id,r);
+      const r=window.AnonymousLedger?.chooseTogether?.(ui,eng,id)||{ok:false,msg:'匿名者活动模块未就绪。'};
+      if(!r.ok)guest(ui,id,r);
     });
   }
   window.N2Talk={stage,paintScene,postcard,mount,guest,topicButtons,bindTopics,history,viewName,topics,style,recent,last,begin,replies,reply,approach,ordinary,firstChatAttempt,neighborNote};

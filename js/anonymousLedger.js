@@ -527,6 +527,22 @@
     </article>`;
   }
 
+  function chooseTogether(ui,eng,id){
+    const actor=identity(),fail=msg=>({ok:false,msg});
+    if(!actor||actor.id===id)return fail('请先选择两位不同的成年角色。');
+    const ids=[actor.id,id],eligible=new Set(candidates(eng).map(person=>person.id));
+    if(!ids.every(key=>eligible.has(key)))return fail('有一方目前不适合参加或已拒绝。');
+    if(window.FamilyLife.related(eng,...ids))return fail('亲属不能参加同一场匿名者活动。');
+    ui.anonymousTogetherSelection={state:eng.state,actorId:actor.id,ids};
+    ui.closeModal();
+    ui.manageSubTab='anonymous';
+    ui.setTab('manage');
+    const target=document.querySelector('#pane-manage #anonymousEnrollment');
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'start'});
+    return {ok:true};
+  }
+
   function render(ui,pane,tabs) {
     const eng = window.GameEngine, escape = s => ui.escapeAttr(String(s));
     const people = candidates(eng),actor=identity();
@@ -561,6 +577,7 @@
       ${window.AnonymousVenues.markup(ui,eng)}
       <section id="anonymousEnrollment" class="anonymous-desk-part" tabindex="-1" aria-label="交流登记">
       <h3>交流登记</h3>
+      <p class="item-desc" id="m3142AnonymousGroup" aria-live="polite"></p>
       ${actor?`<p class="item-desc" id="anonymousPersonalWallet">当前身份：${escape(actor.name)} · ${window.N2.walletLabel(actor.id)} <span id="anonymousPersonalBalance">${money(window.N2.profile(actor.id).balance)}</span>。${window.N2.sharedWallet?'付费从共用钱包结算，只扣一次。':actor.gender==='F'?'付费交流须有余额充足的成年男参与者支付。':'付费从本人钱包扣除，符合条件的女参与者在完成后到账。'}</p>`:''}
       <div id="m398AnonymousTypes"></div>
       <label style="display:flex;align-items:flex-start;gap:.4em"><input type="checkbox" id="anonymousWilling">确认每位成年角色都明确自愿，没有任何人受到压力。</label>
@@ -636,6 +653,9 @@
       const n=chosen().length;
       total.textContent=n?`已选 ${n} 位，结算 ${actor&&actor.gender==='F'?'+':'-'}${money(selectedTotal(actor,n))}（${actor?window.N2.walletLabel(actor.id):'红娘公账'}）。`:'任选已同意的人，勾选后显示合计。';
       const team=ids.map(id=>byId.get(id)).filter(Boolean);
+      const groupNote=pane.querySelector('#m3142AnonymousGroup');
+      groupNote.textContent=team.length?'本次参与：'+team.map(p=>p.name).join('、'):'请先选择参与者。';
+
       const categoryCount=window.M386ExperienceDetails?.billableActivity(eng,team,pane).length??0;
       const surcharge=categoryCount*categoryFee;
       const preview=actor&&!window.N2.sharedWallet&&team.length>1?preparePersonalPayment(eng,actor,team,fee,team,{adultActivity:true,surcharge}):null;
@@ -750,9 +770,11 @@
         status?.scrollIntoView({block:'nearest'});
       }
     }));
-    const fromSandbox=ui.anonymousSandboxSelection;
-    const preset=fromSandbox||ownData(drafts,eng.state);
+    const fromSandbox=ui.anonymousSandboxSelection,quick=ui.anonymousTogetherSelection;
+    const fromTogether=quick?.state===eng.state&&quick.actorId===actor?.id?quick.ids:null;
+    const preset=fromTogether||fromSandbox||ownData(drafts,eng.state);
     ui.anonymousSandboxSelection=null;
+    ui.anonymousTogetherSelection=null;
     if(actor){
       picks[0].value=actor.id;
       if(Array.isArray(preset))preset.filter(id=>id!==actor.id&&byId.has(id)).slice(0,picks.length-1)
@@ -768,5 +790,5 @@
     sync(true);
   }
 
-  window.AnonymousLedger = {rateFee,preparePersonalPayment,activeForMother,begin,candidates,sandboxPair,sandboxPicker,bindSandboxPicker,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,recordOwnPregnancyConsent,replyText,countForPerson:count,settle,settleExposure,render};
+  window.AnonymousLedger = {rateFee,preparePersonalPayment,activeForMother,begin,candidates,sandboxPair,sandboxPicker,bindSandboxPicker,chooseTogether,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,recordOwnPregnancyConsent,replyText,countForPerson:count,settle,settleExposure,render};
 })();

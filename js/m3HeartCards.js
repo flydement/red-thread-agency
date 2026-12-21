@@ -47,6 +47,12 @@
       if(code?.status!=='pending')return fail('没有待答复的暗号。');
       delete c.pair.m332Signal;return save(code.by===me?'暗号提议已撤回。':'已谢绝暗号提议。');
     }
+    if(action==='signalSend'){
+      if(code?.status!=='active')return fail('先由双方共同约定暗号。');
+      const choice=invites().signalChoices(c).find(item=>item.key===value);
+      if(!choice)return fail('请先选择邀约方式。');
+      return invites().act('send',choice.kind,choice.option,code.code);
+    }
     if(c.reasons.body)return fail(c.reasons.body);
     if(action==='seal'){
       if(r&&(r.state!=='open'||own(r.sealed,me)))return fail('今天已提交，或已揭晓。');
@@ -75,46 +81,74 @@
       if(code?.status!=='pending'||code.by===me)return fail('只有收到提议的一方能确认。');
       code.status='active';return save('暗号已约定。它只代表想发一封邀请。');
     }
-    if(action==='signalSend'){
-      if(code?.status!=='active')return fail('先由双方共同约定暗号。');
-      return invites().act('send','closeness','',code.code);
-    }
     return fail('没有这项操作。');
   }
-  function open(ui,feedback='',onBack){
-    const v=view(),a=N().actor();
+  function open(ui,feedback='',onBack,returnDraft){
+    const c=invites().view(),v=view(c),a=N().actor();
     if(!v||!a)return ui.toast?.('双方均为成年现任伴侣、开启成人剧情后可使用。','warn');
     const esc=ui.escapeAttr;
     const button=(key,label,disabled=false)=>`<button type="button" class="btn-subtle" data-m332-action="${key}" ${disabled?'disabled':''}>${label}</button>`;
+    const signalMethods=v.code?.status==='active'?invites().signalChoices(c):[];
+    const signalMarkup=`<section class="county-plan m3142-heart-section" id="m3142SignalSection" aria-labelledby="m3142SignalTitle">
+      <div class="m3142-heart-heading"><h3 id="m3142SignalTitle">只有我们懂的暗号</h3>
+        <span>${v.code?.status==='active'?'已约定':v.code?.status==='pending'?(v.code.mine?'等待对方':'待本人回复'):'未约定'}</span></div>
+      ${v.code?.status==='active'?`<p class="m3142-heart-callout">「${v.code.label}」</p>
+        ${c.waiting?'<p>已有一封邀约待答复，处理后才能再寄出。</p>':
+        `<fieldset class="m3142-heart-field"><legend>选择邀约方式</legend>
+          <div class="m3142-signal-choices">${signalMethods.map(item=>`<label><input type="radio" name="m3142SignalMethod" value="${item.key}" ${item.block?'disabled':''}><span><strong>${item.label}</strong>${item.block?`<small>${esc(item.block)}</small>`:''}</span></label>`).join('')}</div>
+        </fieldset>`}
+        <div class="m3142-heart-actions">${button('signalSend','用暗号发来信',true)}${button('signalRemove','停用暗号')}</div>`:
+        v.code?.status==='pending'?`<p class="m3142-heart-callout">${v.code.mine?'你提议':'对方提议'}用「${v.code.label}」做暗号。</p>
+          <div class="m3142-heart-actions">${v.code.mine?'':button('signalAccept','本人同意约定',Boolean(v.blocked))}${button('signalPass',v.code.mine?'撤回提议':'谢绝')}</div>`:
+        `<label class="n2-label">挑一句暗号<select id="m332SignalChoice">${Object.entries(words).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label>
+          <div class="m3142-heart-actions">${button('signalOffer','提议设为暗号',Boolean(v.blocked))}</div>`}
+      <p class="item-desc">约定暗号不等于同意邀约。收件人仍须本人答复。</p>
+    </section>`;
     ui.openModal(`<section id="m332HeartCards" class="n2-street-panel">
-      <header class="n2-street-top"><h2 class="section-heading">双盲心动卡</h2>${button('back','返回私密邀约')}</header>
-      <p class="item-desc">${esc(v.me)} ↔ ${esc(v.them)} · 仅在双方游戏界面可见</p>
+      <header class="n2-street-head"><div class="n2-street-top m3142-heart-nav"><h2 class="section-heading">双盲心动卡</h2>${button('back','返回私密邀约')}</div>
+        <p class="item-desc">${esc(v.me)} ↔ ${esc(v.them)} · 仅双方可见</p></header>
+      <div class="n2-street-body m3142-heart-body">
       <p id="m332HeartFeedback" class="n2-feedback" role="status" tabindex="-1">${esc(feedback)}</p>
       ${v.blocked?`<p class="item-desc">${esc(v.blocked)}</p>`:''}
-      <section class="county-plan"><h3>先各自选，再一起揭晓</h3><p>每人可选 0–3 张。提交后只揭晓共同选择，未匹配的卡不进入历史。共同选择不是对邀约的同意。</p>
-      ${v.current==='revealed'?(v.matches.length?`<ul class="m332-heart-matches">${v.matches.map(key=>`<li><strong>${cards[key].label}</strong><p>${cards[key].note}</p>
-        <button type="button" class="btn-subtle" data-m332-action="propose" data-m332-card="${key}" ${v.proposed||v.blocked?'disabled':''}>寄出邀约</button></li>`).join('')}</ul>
-        ${v.proposed?'<p class="item-desc">已寄出一封；请在伴侣私密邀约里答复。</p>':''}`:'<p>这次没有共同的卡。不会显示各自选过什么，明天可以再选。</p>'):
-        v.submitted?`<p>本人已提交，等待对方。只显示你的卡：${v.myCards.map(k=>cards[k].label).join('、')||'未选卡片'}。</p>${button('unseal','撤回本人的选择')}`:
-        `<p>${v.otherSubmitted?'对方已提交，尚未揭晓。':'对方还未提交。'}</p>
-          <div class="m332-heart-choices">${Object.entries(cards).map(([key,card])=>`<label><input type="checkbox" value="${key}" ${v.blocked?'disabled':''}><span><strong>${card.label}</strong><small>${card.note}</small></span></label>`).join('')}</div>
-          ${button('seal','提交本人的选择',Boolean(v.blocked))}`}
+      ${v.code?signalMarkup:''}
+      <section class="county-plan m3142-heart-section" aria-labelledby="m3142CardsTitle">
+        <div class="m3142-heart-heading"><h3 id="m3142CardsTitle">先各自选，再一起揭晓</h3>
+          <span>${v.current==='revealed'?'已揭晓':v.submitted?'已提交':'最多选 3 张'}</span></div>
+        <details class="m3142-heart-rules"><summary>心动卡规则</summary><p>每人可选 0–3 张，只揭晓共同选择。选中同一张卡不代表同意邀约。</p></details>
+        ${v.current==='revealed'?(v.matches.length?`<ul class="m332-heart-matches">${v.matches.map(key=>`<li><strong>${cards[key].label}</strong><p>${cards[key].note}</p>
+          <button type="button" class="btn-subtle" data-m332-action="propose" data-m332-card="${key}" ${v.proposed||v.blocked||c.waiting?'disabled':''}>${v.proposed?'已寄出':'寄出邀约'}</button></li>`).join('')}</ul>
+          ${v.proposed?'<p class="item-desc">收件人可在伴侣私密邀约中答复。</p>':c.waiting?'<p class="item-desc">请先处理当前邀约。</p>':''}`:'<p>这次没有共同的卡。各自的选择不公开，明天可以再选。</p>'):
+          v.submitted?`<p>等待对方。只显示你的卡：${v.myCards.map(k=>cards[k].label).join('、')||'未选卡片'}。</p><div class="m3142-heart-actions">${button('unseal','撤回本人的选择')}</div>`:
+          `<p class="item-desc">${v.otherSubmitted?'对方已提交，尚未揭晓。':'对方还未提交。'}</p>
+            <div class="m332-heart-choices">${Object.entries(cards).map(([key,card])=>`<label><input type="checkbox" value="${key}" ${v.blocked?'disabled':''}><span><strong>${card.label}</strong><small>${card.note}</small></span></label>`).join('')}</div>
+            <div class="m3142-heart-actions">${button('seal','提交本人的选择',Boolean(v.blocked))}</div>`}
       </section>
-      <section class="county-plan"><h3>只有我们懂的暗号</h3><p>暗号只发出邀约，不代表同意；收件人仍需本人答复。</p>
-      ${v.code?.status==='active'?`<p>双方已约定：「${v.code.label}」</p><div class="county-choices">${button('signalSend','用暗号发来信',Boolean(v.blocked))}${button('signalRemove','停用暗号')}</div>`:
-        v.code?.status==='pending'?`<p>${v.code.mine?'你提议':'对方提议'}用「${v.code.label}」做暗号。</p><div class="county-choices">${v.code.mine?'':button('signalAccept','本人同意约定',Boolean(v.blocked))}${button('signalPass',v.code.mine?'撤回':'谢绝')}</div>`:
-        `<label class="n2-label">挑一句暗号<select id="m332SignalChoice">${Object.entries(words).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label>
-          ${button('signalOffer','提议设为暗号',Boolean(v.blocked))}`}
-      </section></section>`,'n2-street-modal');
+      ${!v.code?signalMarkup:''}
+      </div></section>`,'n2-street-modal m3142-heart-modal',{viewKey:'heart-cards:'+c.pairKey+':'+a.id});
     const root=document.getElementById('m332HeartCards');
+    const method=()=>root.querySelector('[name=m3142SignalMethod]:checked')?.value;
+    const send=root.querySelector('[data-m332-action=signalSend]');
+    const feedbackEl=root.querySelector('#m332HeartFeedback');
+    const cardInputs=[...root.querySelectorAll('.m332-heart-choices input')];
+    root.addEventListener('change',event=>{
+      if(event.target.name==='m3142SignalMethod'&&send)send.disabled=!method();
+      if(cardInputs.includes(event.target)){
+        const full=cardInputs.filter(input=>input.checked).length>=3;
+        cardInputs.forEach(input=>input.disabled=Boolean(v.blocked||full&&!input.checked));
+      }
+    });
     root.querySelectorAll('[data-m332-action]').forEach(b=>b.onclick=()=>{
       if(!root.isConnected||b.disabled||N().actor()?.id!==a.id)return;
       const action=b.dataset.m332Action;
-      if(action==='back')return invites().open(ui,'',onBack);
+      if(action==='back')return invites().open(ui,'',onBack,returnDraft);
       const keys=[...root.querySelectorAll('.m332-heart-choices input:checked')].map(i=>i.value);
-      const res=act(action,action==='seal'?keys:action==='signalOffer'?root.querySelector('#m332SignalChoice').value:b.dataset.m332Card);
-      if(res.ok){ui.renderAll();open(ui,res.msg,onBack);document.getElementById('m332HeartFeedback')?.focus({preventScroll:true});}
-      else root.querySelector('#m332HeartFeedback').textContent=res.msg;
+      const res=act(action,action==='seal'?keys:action==='signalOffer'?root.querySelector('#m332SignalChoice').value:action==='signalSend'?method():b.dataset.m332Card);
+      if(res.ok){
+        ui.renderAll();open(ui,res.msg,onBack,returnDraft);
+        if(action.startsWith('signal'))document.getElementById('modalSheet').scrollTop=0;
+        document.getElementById('m332HeartFeedback')?.focus({preventScroll:true});
+      }
+      else {feedbackEl.textContent=res.msg;feedbackEl.focus();}
     });
   }
   window.M3HeartCards={open,view,activeSignal,signalText,act};

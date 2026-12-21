@@ -143,7 +143,7 @@
     if(c?.enabled&&v.active)return '生活约定 '+v.count+'/2';
     return c?.m?'经营婚姻、处理隐情':c?.enabled?'伴侣近况与坦白':'成人关系与家庭剧情';
   };
-  function open(ui,feedback=''){
+  function open(ui,feedback='',navigation={}){
     const c=context();if(!c)return ui.toast('请先选择成年角色。','warn');
     const state=c.e.state;
     const {m,mate,q,crisis,enabled,progress}=c,esc=ui.escapeAttr,option=q?.options||[];
@@ -169,9 +169,9 @@
              aria-label="${esc('结束与 '+x.name+' 的'+item.title+'往来')}">结束往来</button></div>`).join('')}</details>`:''}
     </article>`;
     ui.openModal(`<section id="m3Marriage" class="n2-street-panel m341-action-panel">
-      <header class="n2-street-top"><h2 class="section-heading">我的婚姻与隐情</h2><button type="button" class="btn-subtle" id="m3MarriageClose">关闭</button></header>
+      <header class="n2-street-top"><h2 class="section-heading">我的婚姻与隐情</h2><button type="button" class="btn-subtle" id="m3MarriageClose">${navigation.onBack?'返回伴侣邀约':'关闭'}</button></header>
       <p class="item-desc">${esc(c.a.name)} · 个人钱包 ${cash(N().balance(c.a.id,'personal'))}</p>
-      <p id="m3MarriageFeedback" role="status">${esc(feedback)}</p>
+      <p id="m3MarriageFeedback" role="status">${navigation.confession?'':esc(feedback)}</p>
       ${!enabled?`<article class="county-plan"><p>开启后可处理成年角色的婚姻危机、外遇坦白与伴侣关系。默认关闭。</p><button type="button" class="btn-primary" id="m3MarriageEnable">开启成人关系剧情</button></article>`:`
       ${m?`<article class="county-plan"><h3>与 ${esc(mate.name)} 的婚姻</h3><dl class="m3123-marriage-metrics" aria-label="婚姻指标">
         <div><dt>满意度</dt><dd>${score(m.satisfaction)}<small> / 100</small></dd></div>
@@ -192,7 +192,7 @@
           const pct=k==='divorce'?null:Math.round(R().challenge(m,k)*100);
           return `<button type="button" class="btn-subtle" data-m3-crisis="${k}" ${pct===0?'disabled':''}>${x.label}${x.cost?' · '+cash(x.cost):''}${pct===null?'':pct===0?' · 对方不接受':' · '+pct+'%'}${k==='divorce'?'…':''}</button>`;}).join('')}</div>
         <div id="m3DivorceConfirm" class="county-choices" hidden><p>确定办理离婚？将结束当前婚姻。</p><button type="button" class="btn-danger-subtle" id="m3DivorceNow">确认离婚</button><button type="button" class="btn-subtle" id="m3DivorceCancel">取消</button></div></article>`:''}
-      ${q?.partner?`<details class="county-plan m341-detail" id="m341Confession" ${option.length?'open':''}><summary>主动坦白 ${option.length?'· '+option.length+' 条待告知':'· 暂无待告知'}</summary><p class="item-desc">只向当前伴侣披露本人的记录及关联家庭事实。按勾选事项逐项告知；金钱坦白按项扣个人钱包。若关系结束，未处理的事项不告知、不扣费。</p>
+      ${q?.partner?`<details class="county-plan m341-detail" id="m341Confession" ${option.length||navigation.confession?'open':''}><summary>主动坦白 ${option.length?'· '+option.length+' 条待告知':'· 暂无待告知'}</summary>${navigation.confession&&feedback?`<p class="n2-feedback" role="status">${esc(feedback)}</p>`:''}<p class="item-desc">只向当前伴侣披露本人的记录及关联家庭事实。按勾选事项逐项告知；金钱坦白按项扣个人钱包。若关系结束，未处理的事项不告知、不扣费。</p>
        ${option.length?`<fieldset class="m3122-disclosure-items"><legend>勾选要坦白的事项</legend><div class="m3122-disclosure-grid">
          ${option.map((x,i)=>`<label><input type="checkbox" data-m3122-incident="${i}"><span>${esc(x.label)}${x.subjectName?' · '+esc(x.subjectName):''}</span></label>`).join('')}
        </div></fieldset><p id="m3122Selection" class="item-desc" role="status">未选择事项。子女数需单独勾选。</p>
@@ -211,16 +211,21 @@
     </section>`,'n2-street-modal m341-action-sheet');
     const root=document.getElementById('m3Marriage'),sel=s=>root.querySelector(s);
     document.getElementById('modalSheet').scrollTop=0;
+    if(navigation.confession){
+      const entry=sel('#m341Confession');
+      entry?.scrollIntoView({block:'start'});
+      entry?.querySelector('summary')?.focus({preventScroll:true});
+    }
     const run=(fn,keepSection=false)=>{
       if(!root.isConnected||N().actor()?.id!==c.a.id)return;
       const out=fn();
       if(out.ok){
-        ui.renderAll();open(ui,out.msg);
-        if(keepSection)document.getElementById('m3MarriageFeedback')?.scrollIntoView({block:'nearest'});
+        ui.renderAll();open(ui,out.msg,navigation);
+        if(keepSection&&!navigation.confession)document.getElementById('m3MarriageFeedback')?.scrollIntoView({block:'nearest'});
       }else (keepSection&&sel('#m3122Selection')||sel('#m3MarriageFeedback')).textContent=out.msg;
     };
     const bind=(id,fn)=>sel(id)?.addEventListener('click',fn);
-    bind('#m3MarriageClose',()=>ui.closeModal());
+    bind('#m3MarriageClose',()=>navigation.onBack?navigation.onBack():ui.closeModal());
     root.querySelectorAll('[data-m3123-marriage-ledger]').forEach(button=>button.onclick=()=>{
       const sub=button.dataset.m3123MarriageLedger;
       if(!root.isConnected||E().state!==state||N().actor()?.id!==c.a.id||
@@ -258,7 +263,7 @@
         const out=type==='outside'?window.HouseholdRelations.endByParticipant(c.e,row.id,c.a.id,{confirmed:true}):
           window.PrivateCompanion.end(c.e,row.id,c.a.id,{confirmed:true});
         if(!out.ok){dialog.querySelector('[role=status]').textContent=out.msg;confirm.disabled=false;return;}
-        dismiss();ui.renderAll?.();open(ui,out.msg);
+        dismiss();ui.renderAll?.();open(ui,out.msg,navigation);
       };
       dialog.showModal();cancel.focus({preventScroll:true});
     });
