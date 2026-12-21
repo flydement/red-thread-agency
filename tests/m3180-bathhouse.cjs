@@ -12,8 +12,9 @@ const {chromium}=require('playwright');
     const e=GameEngine;e.enterSandbox('fresh');
     const a={...e.generateRandomCharacter('park',{forceRandom:true,gender:'F',youngAdult:true}),
       id:'bath-demo',name:'澡堂测试',age:31,gender:'F',status:'single'};
-    e.state.members=[a];e.state.marriages=[];e.state.dating=[];e.state.friends=[];
-    N2.select(GameUI,a.id);
+    const familiar={...a,id:'bath-friend',name:'汤池熟人'},unknown={...a,id:'bath-new',name:'初见客'};
+    e.state.members=[a,familiar,unknown];e.state.marriages=[];e.state.dating=[];e.state.friends=[];
+    N2.select(GameUI,a.id);N2.recognize(familiar);
     const profile=N2.profile(a.id);
     profile.health174={overall:62,parts:{pelvis:0},cleanliness:{overall:47,parts:{hands:12,pelvis:3}},
       conditions:{stage_pelvic_injury:true}};
@@ -26,6 +27,19 @@ const {chromium}=require('playwright');
      return data[3]>0&&SceneArt.getBakedScene('n2_shopping').width>=1792;
    }));
    await store.click();
+   const button=key=>p.locator('[data-n2-street='+key+']');
+   assert.match(await button('bath-cafe').innerText(),/装修中/);
+   await button('bath-cafe').click();assert.equal(await p.locator('#m3181BathCafe').textContent(),'装修中');
+   await button('back').click();
+   await button('bath-master').click();assert.match(await p.locator('#m3181BathMaster').innerText(),/搓澡师傅/);
+   await p.evaluate(()=>{window._bathOldRandom=Math.random;Math.random=()=>0;});
+   await button('bath-pool').click();
+   await p.evaluate(()=>{Math.random=window._bathOldRandom;});
+   const guests=p.locator('[data-m3181-guest]'),poolCount=await guests.count();
+   assert.equal(poolCount,2);
+   assert.equal(await p.locator('[data-m3181-guest][data-familiar=yes]').count(),1);
+   assert.equal(await p.locator('[data-m3181-guest][data-familiar=no]').count(),1);
+
    const wash=p.locator('[data-n2-street=bath-wash]');assert.equal(await wash.count(),1);
    assert.match(await p.locator('#n2StreetPanel').innerText(),/47\/100/);
    const get=()=>p.evaluate(()=>{
@@ -36,6 +50,14 @@ const {chromium}=require('playwright');
    const before=await get();await wash.click();
    assert.deepEqual(await get(),[62,100,0,100,77,true,before.at(-1)]);
    assert.equal(await wash.count(),0);
+   assert.equal(await guests.count(),poolCount);
+   await button('back').click();
+   await p.evaluate(()=>{window._bathOldRandom=Math.random;let first=true;Math.random=()=>{if(first){first=false;return .999999;}return window._bathOldRandom();};});
+   await button('bath-pool').click();
+   await p.evaluate(()=>{Math.random=window._bathOldRandom;});
+   assert.equal(await guests.count(),10);
+   assert.equal(await p.evaluate(()=>GameEngine.state.members.length),3);
+   assert.equal(await p.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await p.reload({waitUntil:'domcontentloaded'});
    assert.deepEqual(await get(),[62,100,0,100,77,true,before.at(-1)]);
    assert.deepEqual(errors,[]);

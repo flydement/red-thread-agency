@@ -1831,27 +1831,77 @@
       school.bind(ui,e,actor.id,root,result=>categorySchool(ui,{...result,inlineReceipt:true})),
       {notice,walletSource:'personal',backTo:()=>open(ui,'category-school')});
   }
-  function bathhouse(ui,notice=null){
+  const bathMaster=Object.freeze({id:'npc_bath_master181',name:'搓澡师傅',job:'澡堂领班',gender:'M',age:54,appTier:3,
+    look:{templateId:'m_station_site_worker'}});
+  function bathGuests(e,actor,rng=Math.random){
+    const unit=()=>Math.max(0,Math.min(.999999,Number(rng())||0));
+    const amount=2+Math.floor(unit()*9),known=[],unknown=[],out=[];
+    for(const person of api().people()){
+      if(person.id===actor.id||!adult(person)||!api().playable(person))continue;
+      (api().known(person.id)?known:unknown).push(person);
+    }
+    const take=list=>list.splice(Math.floor(unit()*list.length),1)[0];
+    const add=(person,familiar)=>out.push({person,familiar});
+    const guest=()=>({...e.generateRandomCharacter('park',{gender:unit()<.5?'F':'M',forceRandom:true,youngAdult:true}),
+      id:'bath-visitor-'+e.state.day+'-'+actor.id+'-'+out.length});
+    if(known.length)add(take(known),true);
+    add(unknown.length?take(unknown):guest(),false);
+    while(out.length<amount){
+      if(!known.length&&!unknown.length)add(guest(),false);
+      else if(!unknown.length||known.length&&unit()<.5)add(take(known),true);
+      else add(take(unknown),false);
+    }
+    // Randomize seat order without changing the number of familiar or new guests.
+    for(let i=out.length-1;i>0;i--){const j=Math.floor(unit()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
+    return out;
+  }
+  function bathhouse(ui,notice=null,tab='hall',visit=null){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const e=window.GameEngine,state=e.state,health=window.M3174ProfileHealth;
     if(!health)return;
+    if(tab==='pool'&&(!visit||visit.actor!==actor.id||visit.state!==state))
+      visit={actor:actor.id,state,guests:bathGuests(e,actor)};
     const dirty=()=>{
       const values=health.read(e,actor.id);
       return values.overallCleanliness<100||values.parts.some(p=>p.cleanliness<100);
     };
     const value=health.read(e,actor.id);
     const low=value.parts.filter(p=>p.cleanliness<100).length;
-    openPanel(ui,'东北澡堂子',actor,
-      '<p class="county-plan">个人整洁度 <strong>'+value.overallCleanliness+'/100</strong> · 需清洁部位 '+low+' 处</p>'+
-      '<p class="item-desc">冲个热水澡，个人和各部位整洁度恢复到 100。只清洁，不改变健康度、精力或特殊状态。</p>'+
-      (dirty()?actions(button('bath-wash','洗澡 · 免费',true)):'<p class="item-desc">现在已经很干净，不用再洗。</p>'),
-      root=>listen(root,'bath-wash',()=>{
-        if(!root.isConnected||e.state!==state||!sameActor(actor)||!dirty())return;
-        const undo=health.cleanUp(profile(actor));
-        let ok=false;try{ok=api().save()!==false;}catch{}
-        if(!ok){undo();bathhouse(ui,{ok:false,msg:'存档未写入，整洁度未改变。'});return;}
-        ui.renderAll?.();bathhouse(ui,{ok:true,msg:'洗澡完成，个人和各部位整洁度均恢复到 100。'});
-      }),{notice,backTo:()=>open(ui,'bathhouse')});
+    const title='东北澡堂子'+(tab==='pool'?' · 大汤池子':tab==='master'?' · 搓澡师傅':tab==='cafe'?' · 二楼小馆':'');
+    const portrait=p=>window.PortraitEngine?.renderPortraitSVG({...p,look:p.look?{...p.look}:undefined},{mode:'avatar',decorative:true})||'';
+    const wash=dirty()?actions(button('bath-wash','洗澡 · 免费',true)):'<p class="item-desc">现在已经很干净，不用再洗。</p>';
+    let body='';
+    if(tab==='pool'){
+      const crowd=visit.guests;
+      body='<h3 class="section-heading">大汤池子</h3><p class="item-desc">池边有 '+crowd.length+' 位客人 · 熟人 '+crowd.filter(g=>g.familiar).length+' 位</p>'+
+        '<div class="m3181-bath-guests">'+crowd.map(({person,familiar},i)=>'<article data-m3181-guest="'+safe(ui,person.id)+'" data-familiar="'+(familiar?'yes':'no')+'">'+
+          '<span class="m3181-bath-portrait">'+portrait(person)+'</span><div><strong>'+safe(ui,familiar?person.name:'生面孔 '+(i+1))+'</strong>'+
+          '<small>'+ (familiar?'熟人':'不认识') +'</small></div></article>').join('')+'</div>'+wash;
+    }else if(tab==='master'){
+      body='<div class="county-plan m3181-bath-npc" id="m3181BathMaster"><span class="m3181-bath-portrait">'+portrait(bathMaster)+'</span>'+
+        '<div><h3 class="section-heading">搓澡师傅</h3><p class="item-desc">「衣物先放柜里。大汤池子在一楼，热水已经备好了。」</p></div></div>'+
+        actions(button('bath-pool','去大汤池子',true));
+    }else if(tab==='cafe'){
+      body='<div class="county-plan"><h3 class="section-heading">二楼小馆</h3><p id="m3181BathCafe">装修中</p><p class="item-desc">暂未营业。</p></div>';
+    }else{
+      const entry=(id,label,sub)=>'<button type="button" class="btn-subtle m3181-bath-entry" data-n2-street="'+id+'"><strong>'+label+'</strong><small>'+sub+'</small></button>';
+      body='<div class="county-plan"><strong>澡堂菜单</strong><div class="m3181-bath-menu">'+
+        entry('bath-pool','大汤池子','随机遇到 2–10 位客人')+entry('bath-master','搓澡师傅','和师傅打声招呼')+
+        entry('bath-cafe','二楼小馆','装修中')+'</div></div>'+wash;
+    }
+    openPanel(ui,title,actor,
+      '<p class="county-plan">个人整洁度 <strong>'+value.overallCleanliness+'/100</strong> · 需清洁部位 '+low+' 处</p>'+body,
+      root=>{
+        const active=()=>root.isConnected&&e.state===state&&sameActor(actor);
+        for(const item of ['pool','master','cafe'])listen(root,'bath-'+item,()=>{if(active())bathhouse(ui,null,item);});
+        listen(root,'bath-wash',()=>{
+          if(!active()||!dirty())return;
+          const undo=health.cleanUp(profile(actor));
+          let ok=false;try{ok=api().save()!==false;}catch{}
+          if(!ok){undo();bathhouse(ui,{ok:false,msg:'存档未写入，整洁度未改变。'},tab,visit);return;}
+          ui.renderAll?.();bathhouse(ui,{ok:true,msg:'洗澡完成，个人和各部位整洁度均恢复到 100。'},tab,visit);
+        });
+      },{notice,backTo:()=>tab==='hall'?open(ui,'bathhouse'):bathhouse(ui),backLabel:tab==='hall'?'返回商业街':'返回澡堂菜单'});
   }
   function openShop(ui,shopId,options){if(shopId==='bathhouse')return bathhouse(ui);if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};

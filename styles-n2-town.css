@@ -737,3 +737,13 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 #n2RelationshipPanel #n2AdultRequests .county-choices>button {font-size:1rem}
 .m3150-anonymous-note {margin:0;border-inline-start:3px solid #a46a49;background:#f5e8db;border-radius:.3rem;padding:.55rem .65rem;color:#613d2d;line-height:1.5;overflow-wrap:anywhere}
 .m3150-anonymous-note:empty {display:none}
+
+.m3181-bath-menu,.m3181-bath-guests { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin:.55rem 0; }
+.m3181-bath-entry { display:grid; gap:.2rem; min-width:0; min-height:3rem; text-align:left; }
+.m3181-bath-entry small,.m3181-bath-guests small { color:#574535; font-size:.85rem; }
+.m3181-bath-guests article,.m3181-bath-npc { display:flex; align-items:center; gap:.5rem; min-width:0; }
+.m3181-bath-guests article { background:#fff9ed; border:1px solid #dfd2bc; border-radius:.5rem; padding:.4rem; }
+.m3181-bath-guests small { display:block; }
+.m3181-bath-guests strong { overflow-wrap:anywhere; }
+.m3181-bath-portrait { display:grid; place-items:center; width:43px; height:43px; flex:none; overflow:hidden; border-radius:.4rem; background:#eee4d1; }
+.m3181-bath-portrait img { width:100%; height:100%; object-fit:cover; }
