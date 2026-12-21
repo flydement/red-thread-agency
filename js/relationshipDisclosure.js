@@ -93,7 +93,7 @@
       if((kind==='anonymous'||kind==='children')?previous.some(x=>x.quantity>=quantity):previous.length)return;
       options.push({kind,incident,label,quantity,subjectName});
     };
-    const count=Math.max(0,(Number(window.AnonymousLedger.countForPerson(eng,id))||0)-Math.max(0,Number(s.monasticAnonymousBaselines?.[id])||0));
+    const count=window.AnonymousLedger.outsideCount(eng,id,partner.id);
     const prior=Object.hasOwn(s.anonymousExposure||{},pairKey(pair))?s.anonymousExposure[pairKey(pair)]:null;
     if(count>0&&!(prior?.person===id&&prior.exposed>=count))add('anonymous','count',`${labels.anonymous}（${displayCount(count)} 次）`,count);
     const childIds=new Set();
@@ -255,6 +255,25 @@
     return {ok:true,done,spent,separated:Boolean(last?.separated),msg:'已坦白 '+done+' / '+choices.length+' 项。'+
       (spent?'实际扣除 ¥'+spent.toLocaleString('zh-CN')+'。':'')+(remaining?(reason||'')+'剩余 '+remaining+' 项未告知、未扣费。':reason)};
   }
+  function canForgive(eng,id,r){
+    if(!enabled(eng)||!r||r.partnerId!==id||r.actorId===id||r.forgiven!==false||r.separated)return false;
+    const ctx=matching(eng,id);
+    return Boolean(ctx?.pair.id===r.pairId&&ctx.partner.id===r.actorId&&rows(eng).includes(r));
+  }
+  function forgive(eng,id,r){
+    const fail=msg=>({ok:false,msg});
+    if(window.N2?.actor()?.id!==id)return fail('只能由收到坦白的当事人本人选择原谅。');
+    if(!canForgive(eng,id,r))return fail('这条坦白不能再原谅：可能已处理，或原伴侣关系已结束。');
+    const previous=r.forgivenDay144;
+    r.forgiven=true;
+    r.forgivenDay144=eng.state.day;
+    if(eng.saveGame()===false){
+      r.forgiven=false;
+      if(previous===undefined)delete r.forgivenDay144;else r.forgivenDay144=previous;
+      return fail('存档未写入，原谅未记录。');
+    }
+    return {ok:true,msg:'已原谅这条坦白。不扣费，不改关系数值。'};
+  }
   function offerCare(eng,id,childId){
     const ctx=list(eng,id);
     if(!ctx.actor||mode(ctx.actor)!=='easy')return {ok:false,msg:'当前没有本人愿意共同照护的记录。'};
@@ -268,5 +287,5 @@
     eng.saveGame();
     return {ok:true,msg:'已自愿加入共同照护，不改变孩子的亲生父母或主要照护人。'};
   }
-  window.RelationshipDisclosure={levels,methods,labels,mode,setMode,seen,currentPair:matching,react,experienceReaction,list,linkedFacts,disclose,discloseBatch,offerCare,identified};
+  window.RelationshipDisclosure={levels,methods,labels,mode,setMode,seen,currentPair:matching,react,experienceReaction,list,linkedFacts,disclose,discloseBatch,canForgive,forgive,offerCare,identified};
 })();

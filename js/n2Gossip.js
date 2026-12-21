@@ -121,13 +121,17 @@
     const known=N().people().filter(p=>p.id!==actor.id&&N().known(p.id));
     const town=window.N2Town,sc=scene(),host=town.host(sc),story=town.stories[sc.id],row=town.read(sc.id);
     const isHost=npc.id===host.id,day=state().day;
+    const king=N().conversationKing?.(actor)===true;
+    const reception=!isHost&&npc.id==='npc_xiaomei'&&king;
+    const receptionFavor=()=>Math.min(100,Math.max(0,Math.floor(Number(N().profile(actor.id).receptionFavor144)||0)));
+    const gain=isHost?town.chatGain(row,actor):reception?Math.min(10,100-receptionFavor()):0;
     const person=ui.world.entities.find(r=>r.id===npcId)?.char||(npc.id==='n2-matchmaker'?N().matchmaker():sc.id==='shop'
       ?{...npc,portraitRole:'staff_rec',gender:'F',age:24}
       :{...npc,...sc.keyNpc?.appearance});
     const gift=host.giftCost,sourceWallet=N().walletMode();
     const greeting=isHost?(row.helped===day?'今天帮了我大忙！歇一会儿，想听点什么？':story.line):'你好呀，喝杯茶吧。红娘在里头，街上的新鲜事也可以问我。';
     ui.openModal(`<section id="n2GossipVisit"${isHost?' class="m355-host-dialogue"':''}>
-      ${window.N2Talk.stage(ui,person,{title:npc.name,meta:isHost?host.role:'事务所前台',value:isHost?row.favor||0:undefined,
+      ${window.N2Talk.stage(ui,person,{title:npc.name,meta:isHost?host.role:'事务所前台',value:isHost?row.favor||0:reception?receptionFavor():undefined,
         label:'好感',line:result.line||greeting,ask:result.ask,closeId:'n2GossipClose'})}
       <div class="n2-dialogue-controls">
       <p class="n2-feedback" id="n2GossipFeedback" role="status">${esc(feedback)}</p>
@@ -137,12 +141,14 @@
           `<div class="n2-replies"><h3>搭把手 · 收集「${story.stamp}」</h3>
           ${story.help.map(([label],i)=>`<button type="button" class="n2-choice" data-n2-local="help" data-n2-option="${i}">${esc(label)}</button>`).join('')}</div>`}
         <div class="county-choices m355-host-local">
-        <button class="btn-subtle" type="button" data-n2-local="chat">闲聊${row.chatted===day?'':' · 好感 +10'}</button>
+        <button class="btn-subtle" type="button" data-n2-local="chat">闲聊${gain?' · 好感 +'+gain:(row.favor||0)>=100?' · 好感已满':''}</button>
         <button class="btn-subtle" type="button" data-n2-local="gift" ${row.gifted===day||row.favor>=100?'disabled':''}>${row.gifted===day?'今天已送礼':'送'+esc(host.giftName)+' · ¥'+gift}</button>
         <button class="btn-jade" type="button" data-n2-local="introduce" ${(row.favor||0)<25?'disabled':''}>引见新朋友${(row.favor||0)<25?' · 好感 25':''}</button>
         </div><p class="item-desc">送礼使用${N().walletLabel()}，余额 ¥${N().balance().toLocaleString()}。帮忙和闲聊都免费。</p>
         ${result.peer?`<button type="button" id="n2MeetPeer" class="btn-primary">和${esc(result.peer.name)}打招呼</button>`:''}`:
-        '<button type="button" id="n2FrontDesk" class="btn-subtle">去找红娘</button>'}
+        `<div class="county-choices"><button type="button" id="n2FrontDesk" class="btn-subtle">去找红娘</button>
+        ${reception?`<button type="button" id="m3144ReceptionChat" class="btn-subtle">闲聊 · ${gain?'好感 +'+gain:'好感已满'}</button>`:''}</div>`}
+      ${king&&(isHost||reception)?'<p class="item-desc">交流王者：普通闲聊可以反复提升好感，上限 100。</p>':''}
       <h3>街坊闲聊</h3>
       <p class="item-desc">${esc(npc.street)}。NPC 只转述公开线索或未经证实的闲谈，不会确定秘密亲子身份或报出私密次数。</p>
       ${!enabled()?'<p class="item-desc">如要打听家庭传闻，请先切回红娘，在「县城来信」开启成人关系与家庭剧情。</p>':
@@ -211,6 +217,16 @@
     pane.querySelector('#m333TeaOpen')?.addEventListener('click',()=>{if(active())window.M3TeaTable.open(ui,'',()=>open(ui,npcId));});
     pane.querySelector('#m334TeaEveningsOpen')?.addEventListener('click',()=>{if(active())window.M3TeaEvenings.open(ui,'',()=>open(ui,npcId));});
     pane.querySelector('#n2MeetPeer')?.addEventListener('click',()=>{if(active())N().contact(ui,result.peer);});
+    pane.querySelector('#m3144ReceptionChat')?.addEventListener('click',()=>{
+      if(!active()||!source(npcId)||!N().conversationKing?.(actor))return;
+      const bump=Math.min(10,100-receptionFavor());
+      if(bump){
+        N().profile(actor.id).receptionFavor144=receptionFavor()+bump;
+        N().save();
+      }
+      open(ui,npcId,bump?'好感 +'+bump:'好感已满。',null,{line:'又见面啦。进来坐会儿，茶还是热的。',ask:'闲聊'});
+      document.getElementById('m3144ReceptionChat')?.focus({preventScroll:true});
+    });
     pane.querySelector('#n2FrontDesk')?.addEventListener('click',()=>{if(active())open(ui,host.id);});
     pane.querySelector('#n2GossipBook').onclick=()=>active()&&town.notebook(ui);
     pane.querySelector('#n2GossipAsk')?.addEventListener('click',()=>{

@@ -194,6 +194,8 @@
     if(row.stamp)out.stamps++;
     return out;
   },{visited:0,stamps:0,total:Object.keys(scenes()).length});
+  const chatGain=(row,a=current())=>row.chatted!==day()||N().conversationKing?.(a)?
+    Math.max(0,Math.min(10,100-clamp(row.favor))):0;
   function interact(npcId,kind,choice,{source=N().walletMode()}={}){
     const a=current(),sc=scene(),npc=host(sc),story=stories[sc.id];
     if(!a||!story||npc.id!==npcId)return fail('请先到这位街坊所在的地方。');
@@ -219,7 +221,7 @@
       line='你还记得我喜欢'+npc.giftName+'啊。快坐，给你留着好位置呢。';
     }else if(kind==='chat'){
       line=row.helped===day()?'刚才多亏了你。要认识这附近的朋友，就让我来引个见。':story.line;
-      if(row.chatted!==day())row.favor=clamp(before+10);
+      row.favor=clamp(before+chatGain(row,a));
       row.chatted=day();
       N().personalProgress('chat');
       trackRequest('chat',sc.id);
@@ -442,5 +444,5 @@
   function openRequests(ui){
     notebook(ui,true);
   }
-  window.N2Town={scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,route,claimRoute,requests,acceptRequest,claimRequest,openRequests,noteRequestDialogue,noteRequestIntimacy};
+  window.N2Town={chatGain,scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,route,claimRoute,requests,acceptRequest,claimRequest,openRequests,noteRequestDialogue,noteRequestIntimacy};
 })();

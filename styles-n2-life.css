@@ -90,3 +90,8 @@
 .m3127-career-row strong {min-width:0;overflow-wrap:anywhere}
 .m3127-career-row small {font-size:.78rem;color:#685849;text-align:end}
 .m3127-career-picker .m3127-career-row[aria-pressed=true] {background:#e7f0e8;border-color:#90b4a5;color:#214e42}
+
+#m3144ConfessionHistory ul {padding-inline-start:1.15rem}
+#m3144ConfessionHistory li+li {margin-top:.45rem}
+.m3144-forgive-row {margin-top:.32rem}
+.m3144-forgive-row button {min-height:44px;max-width:100%}

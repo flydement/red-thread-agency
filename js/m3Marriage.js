@@ -147,7 +147,9 @@
     const c=context();if(!c)return ui.toast('请先选择成年角色。','warn');
     const state=c.e.state;
     const {m,mate,q,crisis,enabled,progress}=c,esc=ui.escapeAttr,option=q?.options||[];
-    const history=(c.e.state.relationshipDisclosures||[]).filter(row=>row?.actorId===c.a.id||row?.partnerId===c.a.id).slice(-5).reverse();
+    const related=(c.e.state.relationshipDisclosures||[]).filter(row=>row?.actorId===c.a.id||row?.partnerId===c.a.id).reverse();
+    const history=related.filter((row,i)=>i<5||D().canForgive(c.e,c.a.id,row));
+    const waiting=history.filter(row=>D().canForgive(c.e,c.a.id,row)).length;
     const canAsk=crisis&&crisis.partnerId!==c.a.id;
     const block=repairBlock(c,!c.recovering);
     const outside=enabled?(window.HouseholdRelations.profileOutsideCases?.(c.e,c.a.id)||[]).filter(x=>
@@ -206,8 +208,13 @@
         ${c.recovering?`<h4>${steps[progress.step].name}</h4><p>${steps[progress.step].note}</p><div class="county-choices"><button type="button" class="btn-subtle" id="m3RepairStep" ${block?'disabled':''}>自己安排 · ${steps[progress.step].energy} 精力</button>
         ${progress.step===1?`<button type="button" class="btn-subtle" id="m3RepairHelp" ${block?'disabled':''}>请帮手 · ¥260 + 3 精力</button>`:''}</div>`:`<button type="button" class="btn-subtle" id="m3RepairStart" ${block?'disabled':''}>开始七日计划</button>`}</article>`:''}
       ${m?pactMarkup(c,esc):''}
-      ${history.length?`<details class="county-plan m341-detail"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary><ul>${history.map(x=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')}${x.kind==='children'?'（'+Math.max(0,Number(x.quantity)||0)+' 位）':x.kind==='private'&&Number.isSafeInteger(x.privateCount139)?
-        '（私密沟通 '+x.privateCount139.toLocaleString('zh-CN')+' 次）'+(x.subjectName?' · '+esc(x.subjectName):''):''} · ${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</li>`).join('')}</ul></details>`:''}`}
+      ${history.length?`<details class="county-plan m341-detail" id="m3144ConfessionHistory"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary>
+        ${waiting?'<p class="item-desc">只有收到坦白的一方可以选择原谅。不会补回关系数值或恢复已结束的关系。</p>':''}
+        <p role="status" id="m3144ForgivenessResult" tabindex="-1"></p>
+        <ul>${history.map((x,i)=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')}${x.kind==='children'?'（'+Math.max(0,Number(x.quantity)||0)+' 位）':x.kind==='private'&&Number.isSafeInteger(x.privateCount139)?
+        '（私密沟通 '+x.privateCount139.toLocaleString('zh-CN')+' 次）'+(x.subjectName?' · '+esc(x.subjectName):''):''} · <strong data-m3144-status>${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</strong>
+        ${D().canForgive(c.e,c.a.id,x)?`<div class="m3144-forgive-row"><button type="button" class="btn-subtle" data-m3144-forgive="${i}" aria-label="${esc('原谅这条'+(D().labels[x.kind]||'坦白'))}">原谅这条</button></div>`:''}</li>`).join('')}</ul></details>`:''}`}
+
     </section>`,'n2-street-modal m341-action-sheet');
     const root=document.getElementById('m3Marriage'),sel=s=>root.querySelector(s);
     document.getElementById('modalSheet').scrollTop=0;
@@ -225,6 +232,18 @@
       }else (keepSection&&sel('#m3122Selection')||sel('#m3MarriageFeedback')).textContent=out.msg;
     };
     const bind=(id,fn)=>sel(id)?.addEventListener('click',fn);
+    root.querySelectorAll('[data-m3144-forgive]').forEach(button=>button.onclick=()=>{
+      if(!root.isConnected||E().state!==state||N().actor()?.id!==c.a.id)return;
+      const row=history[Number(button.dataset.m3144Forgive)];
+      const out=D().forgive(c.e,c.a.id,row);
+      const status=sel('#m3144ForgivenessResult');
+      status.textContent=out.msg;
+      if(out.ok){
+        const label=button.closest('li').querySelector('[data-m3144-status]');
+        label.textContent='已经原谅';label.tabIndex=-1;
+        label.focus({preventScroll:true});button.parentElement.remove();
+      }
+    });
     bind('#m3MarriageClose',()=>navigation.onBack?navigation.onBack():ui.closeModal());
     root.querySelectorAll('[data-m3123-marriage-ledger]').forEach(button=>button.onclick=()=>{
       const sub=button.dataset.m3123MarriageLedger;

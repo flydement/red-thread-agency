@@ -50,6 +50,26 @@
     return Number.isSafeInteger(n) && n > 0 ? n : 0;
   };
 
+  const anonymousBaseline=(eng,id)=>Math.max(0,Math.floor(Number(eng.state.monasticAnonymousBaselines?.[id])||0));
+  // Record only the shared portion with the participant's formal partner, not the anonymous roster.
+  function recordKnownPartner(eng,id,people,after){
+    const partner=window.RelationshipDisclosure?.currentPair(eng,id)?.partner.id;
+    if(!partner||!people.some(person=>person.id===partner))return;
+    const baseline=anonymousBaseline(eng,id),k='p:'+id,key='p:'+partner;
+    if(!eng.state.anonymousShared144||typeof eng.state.anonymousShared144!=='object'||Array.isArray(eng.state.anonymousShared144))eng.state.anonymousShared144={};
+    const ledger=eng.state.anonymousShared144;
+    const old=ledger[k],prior=count(eng,id);
+    const peers=old?.baseline===baseline&&old.total<=prior?{...old.peers}:{};
+    const previous=Number.isSafeInteger(peers[key])?peers[key]:0;
+    peers[key]=Math.min(Number.MAX_SAFE_INTEGER,previous+1);
+    ledger[k]={baseline,total:after,peers};
+  }
+  function outsideCount(eng,id,partner){
+    const baseline=anonymousBaseline(eng,id),total=count(eng,id);
+    const row=eng.state.anonymousShared144?.['p:'+id],shared=row?.baseline===baseline&&row.total<=total?row.peers?.['p:'+partner]:0;
+    return Math.max(0,total-baseline-(Number.isSafeInteger(shared)&&shared>0?shared:0));
+  }
+
   function roster(eng) {
     return window.FamilyLife.roster(eng);
   }
@@ -278,7 +298,10 @@
     window.PrivateHistory?.recordMany?.(eng,group,{unprotected:risky||guaranteed,occurrences,perPeerOccurrences:1,activity:'anonymous'});
     const nextCounts = Object.create(null);
     Object.assign(nextCounts,counts(eng));
-    for (const p of group) nextCounts[p.id] = Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id) + occurrences);
+    for (const p of group){
+      nextCounts[p.id]=Math.min(Number.MAX_SAFE_INTEGER,count(eng,p.id)+occurrences);
+      if(nextCounts[p.id]>count(eng,p.id))recordKnownPartner(eng,p.id,group,nextCounts[p.id]);
+    }
     eng.state.anonymousCounts = nextCounts;
     if(!guaranteed&&price&&!payment.personal){eng.state.money-=sharedCost;if(identity()&&window.N2.sharedWallet)eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+sharedCost;}
     if (risky || guaranteed) {
@@ -343,8 +366,7 @@
     for(const {pair,married} of pairs){
       const a=pair?.male,b=pair?.female;
       if(!a?.id||!b?.id||a.id===b.id||a.age<18||b.age<18||a.deceased||b.deceased||a.dead||b.dead)continue;
-      const afterCleanse=id=>Math.max(0,count(eng,id)-Math.max(0,Number(s.monasticAnonymousBaselines?.[id])||0));
-      const nA=afterCleanse(a.id),nB=afterCleanse(b.id);
+      const nA=outsideCount(eng,a.id,b.id),nB=outsideCount(eng,b.id,a.id);
       const n=Math.max(nA,nB),source=nA>0?a:b;
       const policy=window.RelationshipDisclosure;
       const disclosed=(s.relationshipDisclosures||[]).some(r=>r.kind==='anonymous'&&r.pairId===pair.id&&r.actorId===source.id&&r.quantity>=n);
@@ -790,5 +812,5 @@
     sync(true);
   }
 
-  window.AnonymousLedger = {rateFee,preparePersonalPayment,activeForMother,begin,candidates,sandboxPair,sandboxPicker,bindSandboxPicker,chooseTogether,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,recordOwnPregnancyConsent,replyText,countForPerson:count,settle,settleExposure,render};
+  window.AnonymousLedger = {rateFee,preparePersonalPayment,activeForMother,begin,candidates,sandboxPair,sandboxPicker,bindSandboxPicker,chooseTogether,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,recordOwnPregnancyConsent,replyText,countForPerson:count,outsideCount,settle,settleExposure,render};
 })();
