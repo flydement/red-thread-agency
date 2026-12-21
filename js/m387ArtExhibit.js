@@ -1,5 +1,5 @@
 'use strict';
-// Curated open-licensed works, served locally with source and license attribution.
+// Curated open-licensed works with source and license attribution.
 (()=>{
   const price=500, size=10;
   const headings={oil:'人体油画',photo:'人体摄影',form:'人体雕塑'};
@@ -16,7 +16,7 @@
     return result;
   }
   const scope=profile=>Object.hasOwn(halls,profile?.m391ExhibitHall)?profile.m391ExhibitHall:'mix';
-  const pool=kind=>all.filter(w=>kind==='mix'||w.kind===kind);
+  const pool=kind=>all.filter(w=>w.femaleSubject===true&&(kind==='mix'||w.kind===kind));
   const countFor=kind=>kind==='mix'?size:Math.min(size,pool(kind).length);
   function choose(kind,qty,rng){
     const works=pool(kind);
@@ -47,7 +47,16 @@
     if(!Array.isArray(ids)||!ids.length||ids.length>size||new Set(ids).size!==ids.length||
       !ids.every(id=>catalog.has(id)&&(kind==='mix'||catalog.get(id).kind===kind)))return [];
     if(kind==='mix'&&(ids.length!==size||!galleryKinds.every(k=>ids.some(id=>catalog.get(id).kind===k))))return [];
-    return ids.map(id=>catalog.get(id));
+    const saved=ids.map(id=>catalog.get(id));
+    if(saved.every(w=>w.femaleSubject===true)&&saved.length===countFor(kind))return saved;
+    const next=[];
+    const keep=(k,n)=>{
+      const eligible=saved.filter(w=>w.kind===k&&w.femaleSubject===true);
+      next.push(...[...eligible,...pool(k).filter(w=>!eligible.includes(w))].slice(0,n));
+    };
+    if(kind==='mix')for(const k of galleryKinds)keep(k,quotas[k]);
+    else keep(kind,countFor(kind));
+    return next.length===countFor(kind)?next:[];
   }
   function ticket({model,actor,state,kind='mix',rng=Math.random}){
     if(model.actor()?.id!==actor?.id||!Number.isFinite(actor.age)||actor.age<18||

@@ -11,7 +11,8 @@ window.M387ArtCatalog=Object.freeze([
     "asset": "assets/gallery/cabanel-birth-of-venus-1875.jpg",
     "source": "https://www.metmuseum.org/art/collection/search/435831",
     "credit": "Gift of John Wolfe, 1893",
-    "medium": "Oil on canvas"
+    "medium": "Oil on canvas",
+    "femaleSubject": true
   },
   {
     "id": "met-436708",
@@ -23,7 +24,8 @@ window.M387ArtCatalog=Object.freeze([
     "asset": "assets/gallery/exhibit/met-436708.webp",
     "source": "https://www.metmuseum.org/art/collection/search/436708",
     "credit": "Catharine Lorillard Wolfe Collection, Wolfe Fund, 1938",
-    "medium": "Oil on canvas"
+    "medium": "Oil on canvas",
+    "femaleSubject": true
   },
   {
     "id": "met-436004",
@@ -35,7 +37,8 @@ window.M387ArtCatalog=Object.freeze([
     "asset": "assets/gallery/exhibit/met-436004.webp",
     "source": "https://www.metmuseum.org/art/collection/search/436004",
     "credit": "H. O. Havemeyer Collection, Bequest of Mrs. H. O. Havemeyer, 1929",
-    "medium": "Oil on canvas"
+    "medium": "Oil on canvas",
+    "femaleSubject": true
   },
   {
     "id": "met-435867",
@@ -47,7 +50,8 @@ window.M387ArtCatalog=Object.freeze([
     "asset": "assets/gallery/exhibit/met-435867.webp",
     "source": "https://www.metmuseum.org/art/collection/search/435867",
     "credit": "Bequest of Joan Whitney Payson, 1975",
-    "medium": "Oil on canvas"
+    "medium": "Oil on canvas",
+    "femaleSubject": true
   },
   {
     "id": "met-11174",
@@ -71,7 +75,8 @@ window.M387ArtCatalog=Object.freeze([
     "asset": "assets/gallery/exhibit/met-266459.webp",
     "source": "https://www.metmuseum.org/art/collection/search/266459",
     "credit": "Purchase, The Horace W. Goldsmith Foundation Gift, through Joyce and Robert Menschel, 1991",
-    "medium": "Salted paper print from glass negative"
+    "medium": "Salted paper print from glass negative",
+    "femaleSubject": true
   },
   {
     "id": "met-283115",
@@ -83,7 +88,8 @@ window.M387ArtCatalog=Object.freeze([
     "asset": "assets/gallery/exhibit/met-283115.webp",
     "source": "https://www.metmuseum.org/art/collection/search/283115",
     "credit": "Gilman Collection, Purchase, Mr. and Mrs. Henry R. Kravis Gift, 2005",
-    "medium": "Albumen silver print from glass negative"
+    "medium": "Albumen silver print from glass negative",
+    "femaleSubject": true
   },
   {
     "id": "met-268830",
@@ -95,7 +101,8 @@ window.M387ArtCatalog=Object.freeze([
     "asset": "assets/gallery/exhibit/met-268830.webp",
     "source": "https://www.metmuseum.org/art/collection/search/268830",
     "credit": "Gift of Mrs. Samuel Murray, 1944",
-    "medium": "Collotype"
+    "medium": "Collotype",
+    "femaleSubject": true
   },
   {
     "id": "met-286255",
@@ -155,7 +162,8 @@ window.M387ArtCatalog=Object.freeze([
     "asset": "assets/gallery/exhibit/met-192714.webp",
     "source": "https://www.metmuseum.org/art/collection/search/192714",
     "credit": "Bequest of Benjamin Altman, 1913",
-    "medium": "Marble"
+    "medium": "Marble",
+    "femaleSubject": true
   },
   {
     "id": "met-188954",
@@ -180,8 +188,7 @@ window.M387ArtCatalog=Object.freeze([
     "source": "https://www.metmuseum.org/art/collection/search/207485",
     "credit": "Gift of Iris and B. Gerald Cantor Foundation, 1984",
     "medium": "Bronze, black marble base"
-  }
-,
+  },
   {
     "id": "cc-shadow",
     "kind": "photo",
@@ -219,7 +226,8 @@ window.M387ArtCatalog=Object.freeze([
     "institution": "Wikimedia Commons · 创作者授权",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "modern": true
+    "modern": true,
+    "femaleSubject": true
   },
   {
     "id": "cc-duet",
@@ -298,5 +306,44 @@ window.M387ArtCatalog=Object.freeze([
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "modern": true
+  },
+  {
+    "id": "met-12127",
+    "kind": "oil",
+    "title": "X 夫人",
+    "en": "Madame X (Virginie Amélie Avegno Gautreau)",
+    "artist": "约翰·辛格·萨金特",
+    "date": "1883–1884",
+    "asset": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/12127/2199429/main-image",
+    "source": "https://www.metmuseum.org/art/collection/search/12127",
+    "credit": "Arthur Hoppock Hearn Fund, 1916",
+    "medium": "Oil on canvas",
+    "femaleSubject": true
+  },
+  {
+    "id": "met-200560",
+    "kind": "form",
+    "title": "维纳斯",
+    "en": "Venus",
+    "artist": "克洛德·德巴蒂斯（归属）",
+    "date": "18 世纪",
+    "asset": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/200560/404892/main-image",
+    "source": "https://www.metmuseum.org/art/collection/search/200560",
+    "credit": "The Jules Bache Collection, 1949",
+    "medium": "Marble",
+    "femaleSubject": true
+  },
+  {
+    "id": "met-186838",
+    "kind": "form",
+    "title": "蒙纱女子",
+    "en": "The Veiled Woman",
+    "artist": "拉法埃洛·蒙蒂",
+    "date": "19 世纪",
+    "asset": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/186838/2480158/main-image",
+    "source": "https://www.metmuseum.org/art/collection/search/186838",
+    "credit": "The Metropolitan Museum of Art",
+    "medium": "Marble",
+    "femaleSubject": true
   }
 ].map(Object.freeze));

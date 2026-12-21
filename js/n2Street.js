@@ -57,7 +57,7 @@
     return '<dl class="n2-cost-summary"><div><dt>本次应付</dt><dd>'+cash(price)+'</dd></div>'+
       '<div><dt>'+(balance>=price?'支付后余额':'尚差')+'</dt><dd>'+cash(balance>=price?balance-price:price-balance)+'</dd></div></dl>';
   }
-  // Keep the source panel mounted during checkout; only the confirmed purchase refreshes it.
+  // An item may refresh its panel after purchase; preserve its screen offset.
   function purchasePosition(trigger){
     const sheet=document.getElementById('modalSheet');
     return {scroll:sheet?.scrollTop??0,offset:trigger&&sheet?trigger.getBoundingClientRect().top-sheet.getBoundingClientRect().top:null};
@@ -78,6 +78,17 @@
     if(!root?.isConnected||!sameActor(actor)||root.querySelector('#m344PurchaseDialog')||
        !Number.isSafeInteger(cost)||cost<0)return;
     const state=window.GameEngine.state,source=model.walletMode(actor.id),position=purchasePosition(trigger);
+    if(!setup){
+      if(trigger.disabled)return;
+      const failure=!canPay(actor,cost)?'钱包余额不足，未扣款。':validate?.();
+      if(failure){ui.toast?.(failure,'warn');return;}
+      trigger.disabled=true;
+      const result=onConfirm(source);
+      if(trigger.isConnected)trigger.disabled=false;
+      if(onResult)onResult(result,position);
+      if(result?.msg)ui.toast?.(result.msg,result.ok?'jade':'warn');
+      return;
+    }
     const dialog=document.createElement('dialog');
     dialog.id='m344PurchaseDialog';dialog.className='m344-purchase-dialog';
     dialog.setAttribute('aria-labelledby','m344PurchaseTitle');
@@ -117,6 +128,9 @@
   function openPanel(ui,title,actor,body,bind,{backTo,backLabel='返回商业街',notice,focus,walletSource}={}){
     releaseLabel?.();
     const personalWallet=walletSource==='personal';
+    const oldPanel=document.getElementById('n2StreetPanel'),oldTitle=oldPanel?.querySelector('#n2StreetTitle')?.textContent;
+    const currentSheet=document.getElementById('modalSheet'),currentOverlay=document.getElementById('modalOverlay');
+    const keepScroll=oldTitle===title&&!currentOverlay?.classList.contains('is-hidden')?currentSheet?.scrollTop:null;
     ui.openModal('<section class="relationship-desk" id="n2StreetPanel" aria-labelledby="n2StreetTitle">'+
       '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="n2StreetTitle" tabindex="-1">'+safe(ui,title)+'</h2>'+
       (backTo?button('back',backLabel):'')+'</div>'+
@@ -126,7 +140,7 @@
     const sheet=document.getElementById('modalSheet'),overlay=document.getElementById('modalOverlay');
     if(!root)return;
     if(sheet&&overlay){
-      sheet.scrollTop=0;
+      sheet.scrollTop=keepScroll??0;
       const old=overlay.getAttribute('aria-labelledby');
       overlay.setAttribute('aria-labelledby','n2StreetTitle');
       const stop=()=>{
@@ -147,6 +161,14 @@
   }
   const adultFee=(actor,price)=>api()?.adultFee?.(actor?.id,price)??price;
   const adultRevenue=(actor,price)=>api()?.adultRevenue?.(actor?.id,price)??price;
+  const streetPosition=new WeakMap();
+  function directoryPosition(actor,position){
+    const state=window.GameEngine.state;
+    if(!streetPosition.has(state))streetPosition.set(state,new Map());
+    const perActor=streetPosition.get(state);
+    if(position)perActor.set(actor.id,position);
+    return perActor.get(actor.id);
+  }
   function open(ui,focus=''){
     const actor=api()?.actor();
     if(!actor){ui.toast?.('请先进入个人模式。','warn');return;}
@@ -179,6 +201,12 @@
       directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
         '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>')).join('')+
       actions(button('close','返回个人模式')),root=>{
+        const saved=directoryPosition(actor);
+        if(saved)restorePurchase(root,btnSelector(saved.item),saved);
+        root.addEventListener('click',event=>{
+          const card=event.target.closest('.n2-storefront[data-n2-street]');
+          if(card&&sameActor(actor))directoryPosition(actor,{...purchasePosition(card),item:card.dataset.n2Street});
+        },true);
         const street=window.SceneArt.getBakedScene('n2_shopping');
         root.querySelectorAll('.n2-storefront canvas').forEach(el=>{
           const ctx=el.getContext('2d');
@@ -295,6 +323,7 @@
         '<p class="item-desc">'+safe(ui,row.desc)+'</p></div>'+
         '<button type="button" data-n2-street="buy-'+row.id+'" class="btn-subtle" '+(unavailable?'disabled':'')+'>'+
         (unavailable?'余额不足 · ':'购买 · ')+cash(cost)+'</button>'+
+        button('preview-'+row.id,row.type==='equipment'?'预览试穿':'查看使用预估')+
         (bought?.id===row.id?button('clothing-new','前往'+window.M3Body.parts.find(p=>p.id===bought.part).label+(bought.type==='equipment'?'装备':'使用'),true):'')+'</article>';
     }).join('');
     const groupLinks='<div class="m376-tabs" role="group" aria-label="按商品用途筛选">'+[['all','全部商品'],...groups].map(([key,title])=>
@@ -335,20 +364,26 @@
           const position=sheet?.scrollTop??0;
           inv.openListModal(ui,{onBack:()=>{if(sameActor(actor))clothing(ui,notice,btnSelector('clothing-bag'),{...state,lastBought,scroll:position});},backLabel:'返回服装店'});
         });
+        for(const row of visible)listen(root,'preview-'+row.id,event=>{
+          const origin=event.currentTarget,position=purchasePosition(origin);
+          const preview=window.M3Body.preview?.(actor.id,row,value=>safe(ui,value));
+          if(!preview)return;
+          const dialog=document.createElement('dialog');dialog.className='m344-purchase-dialog';
+          dialog.innerHTML='<h2 class="section-heading">'+safe(ui,row.name)+' · 预览</h2>'+
+            '<p class="item-desc">身体值 '+preview.before+' → '+preview.after+' / 1000</p>'+
+            (preview.current?'<p class="item-desc">当前：'+safe(ui,preview.current)+'</p>':'')+
+            (preview.statChanges?.length?'<p class="item-desc">'+preview.statChanges.join(' · ')+'</p>':'')+
+            (preview.art||'')+actions(button('close-item-preview','返回商品'));
+          root.append(dialog);
+          const close=()=>{dialog.close();dialog.remove();restorePurchase(root,btnSelector('preview-'+row.id),position);};
+          listen(dialog,'close-item-preview',close);
+          dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+          dialog.showModal();
+        });
         for(const row of visible)listen(root,'buy-'+row.id,event=>{
           if(!sameActor(actor)){open(ui);return;}
           const cost=price(row);
-          const preview=window.M3Body.preview(actor.id,row,value=>safe(ui,value));
-          const comparison=preview?'<div class="m327-shop-compare"><strong>'+preview.part+' · '+(row.type==='equipment'?'装备预估':'使用预估')+'</strong>'+
-            '<p>身体值 '+preview.before+' → '+preview.after+' / 1000</p>'+
-            (preview.paused?'<p>该部位有暂停生效的装备，暂不能替换。</p>':preview.same?'<p>已经装备同款；重复装备不会累加。</p>':
-              (preview.current?'<p>替换「'+safe(ui,preview.current)+'」后原装备不退回。</p>':'')+
-              (preview.statChanges?.length?'<p>净变化：'+preview.statChanges.join(' · ')+'</p>':''))+
-            (row.type==='consumable'&&preview.before===preview.after?'<p>身体值已满，现在使用不会消耗道具。</p>':'')+
-            (preview.art?'<details><summary>查看试穿效果</summary>'+preview.art+'</details>':'')+'</div>':'';
-          const extra='<div class="m322-shop-preview"><img class="m323-shop-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'"><div><strong>'+safe(ui,row.name)+'</strong><p>'+safe(ui,row.desc)+'</p></div></div>'+comparison;
-          confirmPurchase(ui,actor,event.currentTarget,{title:'确认购买 · '+row.name,cost,
-            description:'购买后放入背包，不会自动装备或加分。',extraHtml:extra,cancelId:'clothing-cancel',confirmId:'clothing-confirm',
+          confirmPurchase(ui,actor,event.currentTarget,{cost,
             validate:()=>price(row)!==cost?'价格已变动，请重新确认。':'',
             onConfirm:source=>store.buy(actor.id,row.id,source),
             onResult:(result,pos)=>{
@@ -576,11 +611,13 @@
       info:(t.desc||'改变核心性格特质')+(t.quote?' · 「'+t.quote+'」':'')
     }));
     openPanel(ui,'名媛管理铺 · 性格重塑',actor,
-      '<p class="county-plan">当前性格：<strong>'+safe(ui,cur?.name||'未登记')+'</strong>'+(cur?.desc?' · '+safe(ui,cur.desc):'')+'</p>'+
-      '<p class="item-desc">付费即可将本人核心性格修改为下列任意类型，全城档案实时同步。</p>'+
       (()=>{const rem=api()?.succubusTrainingRemainingDays?api().succubusTrainingRemainingDays(actor.id):0;const why=!adult(actor)?'仅限年满 18 岁的成年角色购买。':'';return item(ui,actor,{id:'succubus-training',label:'性奴魅魔培训',price:trainingFee,info:'限时 3 天：亲密类活动精力减半、收益翻倍；人体盛宴仅需 20 精力且免孕检拿奖。'+(rem>0?'（当前生效中 · 剩 '+rem+' 天，重复购买刷新为 3 天）':'')},why);})()+
       (()=>{const rem=api()?.succubusTrainingRemainingDays?api().succubusTrainingRemainingDays(actor.id):0;const bought=Boolean(profile(actor).sexKeyPurchasedForTraining);const keyWhy=!adult(actor)?'仅限年满 18 岁的成年角色购买。':rem<=0?'需先完成「性奴魅魔培训」（生效期内）后方可购买。':bought?'本轮培训已限购 1 次，重新进行「性奴魅魔培训」后可再次购买。':'';return item(ui,actor,{id:'buy-sex-key',label:'道具·性钥匙',price:keyFee,info:'用于解锁并参加金钱当铺「五十度灰」活动（每次培训周期限购 1 次）。购买后可在「我的生活 → 我的物品」查看并使用。'},keyWhy);})()+
-      rows.map(row=>item(ui,actor,row)).join('')+
+      '<details class="county-plan profile-fold" id="m3114SalonTraits"'+(focus?.startsWith('trait-')?' open':'')+'>'+
+      '<summary>性格 · '+safe(ui,cur?.name||'未登记')+'</summary>'+
+      (cur?.desc?'<p class="item-desc">当前性格：'+safe(ui,cur.desc)+'</p>':'')+
+      '<p class="item-desc">可付费修改本人的核心性格，确认后同步到人物档案。</p>'+
+      rows.map(row=>item(ui,actor,row)).join('')+'</details>'+
       actions(button('salon-growth','外观 / 家境 / 生活 / 心事升级')),root=>{
         listen(root,'succubus-training',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -617,27 +654,33 @@
   function school(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const growth=window.N2Growth,course=profile(actor).educationProgram;
-    const current='<p class="county-plan">当前学历：<strong>'+safe(ui,actor.edu||'未登记')+'</strong></p>';
+    const schoolProgress=(time,remaining,total)=>{
+      const left=Math.max(0,Math.min(total,Number(remaining)||0));
+      return '<div class="m3114-school-progress"><span>第 '+time+' 天起领取</span><strong>'+
+        (left?'剩 '+left+' 天':'可以领取')+'</strong><progress max="'+total+'" value="'+(total-left)+'" aria-label="课程学习进度"></progress></div>';
+    };
+    const current='<p class="m3114-school-level">当前学历 <strong>'+safe(ui,actor.edu||'未登记')+'</strong></p>';
     const rows=growth.options('education').map((row,index)=>({...row,id:'school-course-'+index,key:row.id,
       info:'下一档学历 · 第 '+(day()+7)+' 天起可办理结业。'}));
     const ready=course&&Number.isSafeInteger(course.due)&&day()>=course.due;
     const content=course?
-      '<p class="item-desc">已报名：'+safe(ui,course.from)+' → '+safe(ui,course.to)+'。第 '+safe(ui,course.due)+' 天起可办理结业。</p>'+
-      (ready?actions(button('school-finish','办理结业（无需再付费）',true)):
-        '<p class="county-plan">学习中 · 剩余 '+Math.max(0,Number(course.due)-day()||0)+' 天；不能提前结业。</p>'):
+      '<p class="m3114-school-course">在读 · <strong>'+safe(ui,course.from)+' → '+safe(ui,course.to)+'</strong></p>'+
+      schoolProgress(safe(ui,course.due),Number(course.due)-day(),7)+
+      (ready?actions(button('school-finish','免费办理结业',true)):''):
       rows.length?'<p class="item-desc">选择下一档学历。报名当天付款，学习满 7 天后回学校结业；报名不立即改变学历。</p>'+
         rows.map(row=>item(ui,actor,row)).join(''):
         '<p class="item-desc">当前已达到进修学校可授予的最高学历。</p>';
     const xp=window.M3Experience,showTraining=adult(actor)&&xp?.enabled();
     const training=showTraining?xp.trainingCourse(window.GameEngine,actor.id):null;
-    const knowledge=showTraining?'<details class="county-plan profile-fold" id="m39SchoolTraining" '+(notice?.training||training?'open':'')+'>'+
-      '<summary>性知识培训 · 5 个档位</summary><p class="item-desc">只加性能力指数。回学校领取成果后记 1 次培训，不改变学历或实际性经历。</p>'+
-      (training?'<p class="county-plan">已报名 '+training.points+' 点档 · 第 '+training.due+' 天起可领取。'+
-        (training.remaining?' 还需 '+training.remaining+' 天。':' 已到期。')+'</p>'+
+    const knowledge=showTraining?'<section class="m3114-school-card"><details class="m3114-school-fold" id="m39SchoolTraining" '+(notice?.training||training?'open':'')+'>'+
+      '<summary><strong>性知识培训</strong><small>'+(training?'已报名':'5 个档位')+'</small></summary>'+
+      (training?'<p class="m3114-school-course">在读 · <strong>'+training.points+' 点档</strong></p>'+
+        schoolProgress(training.due,training.remaining,xp.trainingTiers.find(t=>t.points===training.points)?.days||7)+
         (!training.remaining?actions(button('trainingFinish','领取培训成果',true)):''):
+        '<p class="item-desc">结业后增加性能力指数，不改变学历或实际性经历。</p>'+
         xp.trainingTiers.map(row=>item(ui,actor,{...row,price:adultFee(actor,row.price),id:'knowledge-'+row.points,label:row.points+' 点',
-          info:'学习 '+row.days+' 天 · 结业领取后指数 +'+row.points})).join(''))+'</details>':'';
-    openPanel(ui,'临江进修学校',actor,catalogSection('school-education','学历进修',current+content)+knowledge,root=>{
+          info:'学习 '+row.days+' 天后可结业。'})).join(''))+'</details></section>':'';
+    openPanel(ui,'临江进修学校',actor,'<div class="m3114-school"><section class="m3114-school-card"><h3>学历进修</h3>'+current+content+'</section>'+knowledge+'</div>',root=>{
       listen(root,'trainingFinish',event=>{
         if(!root.isConnected||!sameActor(actor))return;
         event.currentTarget.disabled=true;
@@ -648,20 +691,9 @@
       if(showTraining&&!training)for(const tier of xp.trainingTiers)listen(root,'knowledge-'+tier.points,()=>{
         if(!sameActor(actor))return open(ui);
         const source=api().walletMode(actor.id), price=adultFee(actor,tier.price);
-        openPanel(ui,'确认性知识培训 · '+tier.points+' 点',actor,
-          '<p class="item-desc">从'+safe(ui,api().walletLabel(actor.id))+'支付报名费。学习 '+tier.days+' 天后回学校领取 '+tier.points+' 点指数；不需要再付费。</p>'+
-          checkout(ui,actor,price)+actions(button('trainingBack','返回学校')+button('trainingPay','确认支付',true)),dialog=>{
-            listen(dialog,'trainingBack',()=>school(ui,{training:true},'knowledge-'+tier.points));
-            const submit=dialog.querySelector(btnSelector('trainingPay'));
-            submit.disabled=!canPay(actor,price);
-            listen(dialog,'trainingPay',()=>{
-              if(!dialog.isConnected||submit.disabled)return;
-              submit.disabled=true;
-              const r=xp.buyTraining(actor.id,tier.points,{source,quotedPrice:price});
-              if(r.ok)ui.renderAll?.();
-              school(ui,{...r,training:true},'knowledge-'+tier.points);
-            });
-          });
+        const r=xp.buyTraining(actor.id,tier.points,{source,quotedPrice:price});
+        if(r.ok)ui.renderAll?.();
+        school(ui,{...r,training:true},'knowledge-'+tier.points);
       });
       listen(root,'school-finish',event=>{
         if(!sameActor(actor)){open(ui);return;}
@@ -1358,7 +1390,7 @@
     const currentTour=exhibit?.current(profile(actor))||[];
     const commissionCards=art.services.map(service=>'<article class="n2-street-item"><div class="n2-street-item-copy"><strong>'+
       safe(ui,service.label)+' · '+cash(service.price)+'</strong><p class="item-desc">'+safe(ui,service.description)+'</p></div>'+
-      actions(button('buy-'+service.id,'生成预览')+(art.latest(profile(actor),service)?button('view-'+service.id,'查看已购'):''))+'</article>').join('');
+      actions(button('buy-'+service.id,'购买并生成')+(art.latest(profile(actor),service)?button('view-'+service.id,'查看已购'):''))+'</article>').join('');
     const why=job=>!adult(model.actor())||!sameActor(actor)||window.GameEngine.state!==state?'当前人物或存档已切换，未结算。':
       nearDeathReason(actor)||
       (model.getEnergy(actor.id)<=0||model.getEnergy(actor.id)<cost(job)?'精力不足，本场需要 '+cost(job)+' 点。':
@@ -1376,14 +1408,14 @@
     openPanel(ui,'临江艺术馆',actor,
       (exhibit?catalogSection('gallery-exhibit','展馆',
         '<article class="n2-street-item m387-exhibit-offer"><div class="n2-street-item-copy"><strong>逛展馆 · '+cash(exhibit.price)+'</strong>'+
-        '<p class="item-desc">可选油画、人体摄影或雕塑厅；随机混合展览可看 10 件。只在展厅观赏，不提供下载。</p></div>'+
+        '<p class="item-desc">油画、摄影与雕塑均为成年女性题材。混合展含 10 件作品，只供展厅观赏。</p></div>'+
         actions(button('exhibit-buy',currentTour.length?'换一期展览':'购票逛展',true)+
           (currentTour.length?button('exhibit-resume','继续看已购展览'):''))+'</article>'):'')+
       '<p class="item-desc">兼职报酬结入本人钱包，只在本人确认并完成后结算。</p>'+
       catalogSection('gallery-work','模特兼职',
         '<p class="item-desc">裸模职业：兼职报酬 ×2、基础精力减半（向上取整）。'+(isModel()?' 当前已生效。':' 可到劳务市场换职。')+'</p>'+artJobs.map(jobCard).join(''))+
       catalogSection('gallery-commissions','付费委托',
-        '<p class="item-desc">先预览，满意再付费。每种作品保留最近一份，可随时回看或下载 JPG。</p>'+commissionCards)+
+        '<p class="item-desc">作品生成成功后才扣费。每种保留最近一份，可随时回看或下载。</p>'+commissionCards)+
       '<p class="county-plan">艺术献身 · 裸体模特 <strong id="m380FigureCount">'+figureCount(profile(actor)).toLocaleString('zh-CN')+'</strong> 次</p>',
       root=>{
         listen(root,'exhibit-buy',()=>galleryAdmission(ui,actor));
@@ -1495,17 +1527,16 @@
     dialog.id='m381Commission';dialog.className='m344-purchase-dialog';
     dialog.setAttribute('aria-labelledby','m381CommissionTitle');
     dialog.innerHTML='<h2 class="section-heading" id="m381CommissionTitle">'+safe(ui,service.label)+'</h2>'+
-      '<p class="item-desc">'+(owned?'已购作品 · 重新查看不扣款':'预览免费 · 确认后从个人钱包支付 '+cash(service.price))+'</p>'+
+      '<p class="item-desc">'+(owned?'已购作品 · 重新查看不扣款':'作品生成成功后从个人钱包支付 '+cash(service.price))+'</p>'+
       (service.artwork?'<p class="item-desc"><a href="'+service.artwork.source+'" target="_blank" rel="noopener noreferrer">大都会艺术博物馆藏品 · 公有领域</a></p>':'')+
       '<div class="m381-art-preview"></div><p class="item-desc" id="m381CommissionStatus" role="status">正在加载图片…</p>'+
-      actions(button('art-view-close','返回艺术馆')+(owned?'':button('art-buy-confirm','确认付款',true))+
+      actions(button('art-view-close','返回艺术馆')+
         '<button type="button" class="btn-jade" data-n2-street="art-download" hidden>下载 JPG</button>');
     root.append(dialog);
-    const confirm=dialog.querySelector(btnSelector('art-buy-confirm')),download=dialog.querySelector(btnSelector('art-download'));
+    const download=dialog.querySelector(btnSelector('art-download'));
     const status=dialog.querySelector('#m381CommissionStatus');
     let work=null,paid=owned,changed=false;
     const active=()=>root.isConnected&&dialog.open&&window.GameEngine.state===state&&sameActor(actor)&&adult(model.actor());
-    if(confirm)confirm.disabled=true;
     const close=()=>{
       dialog.close();dialog.remove();art.revoke(work);
       if(changed&&sameActor(actor)&&window.GameEngine.state===state)gallery(ui,{ok:true,msg:'已完成 '+service.label+' 委托，个人钱包支付 '+cash(service.price)+'。',inlineReceipt:true});
@@ -1514,7 +1545,7 @@
     listen(dialog,'art-view-close',close);
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}});
-    listen(dialog,'art-buy-confirm',()=>{
+    const purchaseWork=()=>{
       if(!active()||!work||paid)return;
       const restore=galleryRollback(p,'personalBalance','artCommissions');
       if(!model.pay(service.price,actor.id,{source:'personal'})){status.textContent='个人钱包余额不足，未扣款。';return;}
@@ -1524,11 +1555,11 @@
         status.textContent='存档未写入，未扣款。可继续预览，作品尚未购买。';
         return;
       }
-      paid=true;changed=true;confirm.hidden=true;
+      paid=true;changed=true;
       root.querySelector('#n2StreetBalance').textContent=cash(model.balance(actor.id,'personal'));
       status.textContent='已付款。作品已留在艺术馆，可下载，也可直接返回。';
       download.hidden=false;
-    });
+    };
     listen(dialog,'art-download',()=>{if(active()&&paid&&work)art.download(work);});
     dialog.showModal();
     dialog.querySelector(btnSelector('art-view-close'))?.focus({preventScroll:true});
@@ -1540,8 +1571,7 @@
       observer.observe(dialog,{attributes:true,attributeFilter:['open']});
       const sheet=root.parentElement;if(sheet)observer.observe(sheet,{childList:true});
       dialog.querySelector('.m381-art-preview').replaceChildren(asset.preview);
-      status.textContent=owned?'已购作品，可再次下载。':'预览已完成，未扣款。';
-      if(confirm)confirm.disabled=false;
+      if(owned)status.textContent='已购作品，可再次下载。';else purchaseWork();
       download.hidden=!paid;
     }).catch(()=>{
       if(active())status.textContent=owned?'暂时无法重新生成，请返回后重试。':'暂时无法生成作品，请返回后重试。未扣款。';
