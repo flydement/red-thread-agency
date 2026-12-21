@@ -366,17 +366,19 @@
     return i<0?'<div><dt>'+esc(line)+'</dt></div>':
       '<div><dt>'+esc(line.slice(0,i))+'</dt><dd>'+esc(line.slice(i+1))+'</dd></div>';
   }).join('')+'</dl>';
-  function open(ui,p,feedback='',folds=null){
+  function open(ui,p,feedback='',folds=null,navigation=null){
     const v=view(p?.id),who=N()?.actor()?.id,pv=privacyView(p?.id);
     if(!v||!pv)return ui.toast?.('请选择另一位当前可联系的成年人物。','warn');
     p=person(p.id);
+    const returnToOrigin=typeof navigation?.back==='function'?()=>N()?.actor()?.id===who?navigation.back():ui.closeModal():null;
+    const backLabel=returnToOrigin?(navigation.backLabel||'返回'):'';
     const talk=window.N2Talk,turn=talk.last(p.id),ready=[N().actor(),p].every(q=>q.n2TalkPreference!==false);
     const walletLabel=N().walletLabel(who),bal=N().balance(who),walletSource=N().walletMode(who);
     const pref=v.requests.find(item=>item.kind==='preference');
     const canForcePref=mode()&&!window.FamilyLife?.related(E(),who,p.id)&&Boolean(window.M386ExperienceDetails?.preferenceText);
     const feedbackHtml=`<p class="n2-feedback" id="n2ConversationFeedback" role="status">${esc(feedback)}</p>`;
     ui.openModal(`<section id="n2Conversation">
-      ${talk.stage(ui,p,{title:'与 '+v.name+' 聊天与隐私打探',meta:v.age+' 岁 · '+(v.job||'职业未登记'),value:v.rapport,
+      ${talk.stage(ui,p,{title:'与 '+v.name+' 聊天与隐私打探',meta:v.age+' 岁 · '+(v.job||'职业未登记'),value:v.rapport,...(returnToOrigin?{close:backLabel}:{}),
         ask:ready?turn?.ask:'',line:ready?turn?.say||'可以先从轻松的话题聊起。你想了解什么？':'今天先不聊了，改天见吧。'})}
       <div class="n2-dialogue-controls">
       ${folds?.showFeedbackInDisclosure?'':feedbackHtml}
@@ -397,7 +399,7 @@
           </div>`:''}</div>`:''}
       <p class="item-desc">熟悉度 20 可深入了解，40 可追问普通资料。当前钱包：${esc(walletLabel)} ¥${bal.toLocaleString()}。</p>
       <div class="m3127-dialogue-actions">
-        <button type="button" id="n2ConversationBack" class="btn-jade">回到交谈</button>
+        <button type="button" id="n2ConversationBack" class="btn-jade">${returnToOrigin?esc(backLabel):'回到交谈'}</button>
         ${!pv.allUnlocked?`<button type="button" id="n2ForceConfessAll" class="btn-primary"><span>强制坦白全部</span><small>¥${forceAllCost.toLocaleString()}</small></button>`:''}
       </div>
       <details class="n2-words" id="n2PrivacyPanel" ${!folds||folds.privacyOpen?'open':''}><summary>深入打探隐私与强制坦白（${pv.items.filter(i=>i.unlocked).length}/${pv.items.length} 已解锁）</summary>
@@ -433,7 +435,7 @@
       <div class="county-choices"><button class="btn-subtle" type="button" id="n2ConversationMail">我的资料来信</button>
       <button class="btn-primary" type="button" id="n2ConversationClose">关闭</button></div></div></section>`,'n2-dialogue-sheet');
     const pane=document.getElementById('n2Conversation');
-    talk.mount(ui,pane);
+    talk.mount(ui,pane,null,returnToOrigin);
     const sheet=document.getElementById('modalSheet');
     if(folds){
       sheet.scrollTop=folds.scrollTop;
@@ -450,9 +452,9 @@
       };
       const out=fn();
       if(out.ok)ui.renderAll();
-      open(ui,p,out.msg,nextFolds);
+      open(ui,p,out.msg,nextFolds,navigation);
     };
-    pane.querySelector('#n2ConversationBack').onclick=()=>{if(N()?.actor()?.id===who)N().contact(ui,p);};
+    pane.querySelector('#n2ConversationBack').onclick=returnToOrigin||(()=>{if(N()?.actor()?.id===who)N().contact(ui,p);});
     pane.querySelector('#n2ForceConfessAll')?.addEventListener('click',()=>run(()=>forceConfess(p.id,'all')));
     pane.querySelectorAll('[data-n2-probe]').forEach(btn=>btn.onclick=()=>run(()=>probePrivacy(p.id,btn.dataset.n2Probe)));
     pane.querySelectorAll('[data-n2-force]').forEach(btn=>btn.onclick=()=>run(()=>forceConfess(p.id,btn.dataset.n2Force)));

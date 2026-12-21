@@ -184,3 +184,21 @@
 #n2Conversation .m3127-dialogue-fields > div {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.45rem;padding:.3rem .35rem;background:var(--surface-tint);border-radius:.3rem;font-size:.82rem;line-height:1.4;overflow-wrap:anywhere}
 #n2Conversation .m3127-dialogue-fields dt {font-weight:650}
 #n2Conversation .m3127-dialogue-fields dd {margin:0}
+
+.m3128-todo-panel {display:grid;gap:.58rem;min-width:0}
+.m3128-todo-panel > h2 {margin:0}
+.m3128-todo-card {display:grid;gap:.38rem;min-width:0;padding:.6rem;border:1px solid var(--border-ink);border-radius:.55rem;background:var(--surface-paper)}
+.m3128-todo-card h3,.m3128-todo-card p {margin:0}
+.m3128-todo-card h3 {font-size:1rem}
+.m3128-todo-card header {display:flex;justify-content:space-between;align-items:center;gap:.35rem}
+.m3128-todo-card header strong {font-size:.8rem;color:var(--accent-jade)}
+.m3128-todo-goals {display:grid;gap:.2rem;padding:0;margin:0;list-style:none}
+.m3128-todo-goals li {display:flex;justify-content:space-between;align-items:center;gap:.5rem;min-width:0;padding:.28rem .35rem;border-radius:.35rem;background:var(--surface-tint)}
+.m3128-todo-goals li small {white-space:nowrap;font-size:.78rem;color:var(--text-muted)}
+.m3128-todo-goals li.is-done {background:#e7f2e9;color:#215c4b}
+.m3128-todo-actions {margin:0;align-items:center;gap:.35rem}
+.m3128-todo-actions button {min-height:44px}
+.m3128-todo-actions small {color:var(--text-muted)}
+.m3128-todo-alerts {display:grid;gap:.35rem}
+.m3128-todo-alerts button {display:grid;gap:.12rem;min-width:0;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.m3128-todo-alerts button span {font-size:.8rem;color:var(--text-muted)}

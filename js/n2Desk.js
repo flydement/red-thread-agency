@@ -59,7 +59,7 @@
     const selfEnergy=Number(a.age)>=18?(N().getEnergy?N().getEnergy(a.id):100):null;
     const selfSuccubusDays=Number(a.age)>=18?(N().succubusTrainingRemainingDays?N().succubusTrainingRemainingDays(a.id):0):0;
     return `<div class="n2-heading"><h2>${esc(sc.name)}</h2>
-      <button type="button" class="n2-link" data-n2-tab="manage">${task.claimed?'今日已领取 ¥45':count===2?'领取今日补贴 ¥45':'今日待办 '+count+' / 2'} ›</button></div>
+      <button type="button" class="n2-link" data-n2-tab="manage" data-n2-todo>${task.claimed?'今日已领取 ¥45':count===2?'领取今日补贴 ¥45':'今日已完成 '+count+' / 2'} ›</button></div>
       <div class="n2-board">
         <div class="n2-board-pair">
           <button type="button" class="n2-person-card n2-photo is-self" data-n2-person="${esc(a.id)}" title="点击查看我的档案">

@@ -1318,9 +1318,9 @@
         const ownIds=new Set(s.marriages.filter(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(q=>q.id===a.id)).map(m=>m.id));
         const personalAlerts=(e.getDailyTodoData({}).items||[]).filter(r=>
           r.category==='pregnant'&&r.targetId===a.id||r.category==='low_compat'&&ownIds.has(r.targetId));
-        const relatedView=personalAlerts.length?`<h3>与我有关的提醒</h3>
-          <div class="n2-todo-grid">${personalAlerts.map(r=>`<button type="button" class="btn-subtle n2-todo" ${r.targetId===a.id?
-            `data-n2-person="${esc(a.id)}"`:`data-n2-family="${esc(r.targetId)}"`}>${esc(r.categoryLabel)} · ${esc(r.reason)}</button>`).join('')}</div>`:'';
+        const relatedView=personalAlerts.length?`<section class="m3128-todo-card" aria-label="与我有关的提醒"><h3>与我有关的提醒</h3>
+          <div class="m3128-todo-alerts">${personalAlerts.map(r=>`<button type="button" class="btn-subtle n2-todo" ${r.targetId===a.id?
+            `data-n2-person="${esc(a.id)}"`:`data-n2-family="${esc(r.targetId)}"`}><strong>${esc(r.categoryLabel)}</strong><span>${esc(r.reason)}</span></button>`).join('')}</div></section>`:'';
         const button=(event,key,label)=>`<button class="btn-subtle" type="button" data-n2-event="${esc(event.id)}" data-n2-event-act="${key}">${label}</button>`;
         const eventCards=events.map(event=>{
           const stage=event.stage, today=event.day===s.day;
@@ -1330,20 +1330,24 @@
             !event.settled&&event.day>=s.day?button(event,'signup','个人报名'):'已结束';
           return `<article class="county-plan n2-todo-card"><strong>第 ${event.day} 天 · ${esc(event.name)}</strong><div class="county-choices">${controls}</div></article>`;
         }).join('');
-        const eventView=eventCards?`<div class="n2-todo-grid">${eventCards}</div>`:'<p class="item-desc">还没有开放的社区活动。事务所预约后会在此出现。</p>';
-        const sideJob=window.M3Income?.todo?.();
-        content=nav+adultPrompt+`<h2 class="section-heading">我的待办</h2>
+        const eventView=eventCards?`<p class="item-desc">报名后当天签到，结算后两天内领取补贴。</p><div class="n2-todo-grid">${eventCards}</div>`:
+          '<p class="item-desc">暂无开放活动，事务所预约后会显示在这里。</p>';
+        const sideJob=window.M3Income?.todo?.(),progress=Number(Boolean(tasks.done.chat))+Number(Boolean(tasks.done.visit||tasks.done.help));
+        const visitDone=tasks.done.visit||tasks.done.help;
+        content=nav+adultPrompt+`<div id="m3128PersonalTodo" class="m3128-todo-panel"><h2 class="section-heading">我的待办</h2>
           ${sideJob?`<div class="county-choices"><button type="button" class="btn-subtle" data-m3-income>${esc(sideJob)}</button></div>`:''}
-          <p class="item-desc">每天聊一次天，再拜访家庭或帮一次忙，可领取 ¥45。</p>
-          <ul class="n2-todo-grid n2-todo-goals"><li class="n2-todo-goal${tasks.done.chat?' is-done':''}">${personalGoals.chat} · ${tasks.done.chat?'已完成':'待完成'}</li>
-          <li class="n2-todo-goal${tasks.done.visit||tasks.done.help?' is-done':''}">拜访家庭或帮街坊的忙 · ${tasks.done.visit||tasks.done.help?'已完成':'待完成'}</li></ul>
-          <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tab="dossiers">去聊天</button>
-          <button type="button" class="btn-subtle" data-n2-host>去帮忙</button>
-          <button type="button" class="btn-subtle" data-n2-tab="marriages">去拜访</button>
-          ${tasks.claimed?'已领取 ¥45':done?'<button type="button" class="btn-primary" id="n2ClaimPersonalTodo">领取今日补贴 ¥45</button>':''}</div>
+          <section class="m3128-todo-card" aria-label="今日进度">
+          <header><h3>今日进度</h3><strong>${progress} / 2 已完成</strong></header>
+          <ul class="m3128-todo-goals"><li class="${tasks.done.chat?'is-done':''}"><span>与一位街坊聊聊</span><small>${tasks.done.chat?'已完成':'待完成'}</small></li>
+          <li class="${visitDone?'is-done':''}"><span>拜访家庭或帮忙</span><small>${visitDone?'已完成':'待完成'}</small></li></ul>
+          <div class="county-choices m3128-todo-actions">
+          ${!tasks.done.chat?'<button type="button" class="btn-subtle" data-n2-tab="dossiers">去聊天</button>':''}
+          ${!visitDone?'<button type="button" class="btn-subtle" data-n2-host>去帮忙</button><button type="button" class="btn-subtle" data-n2-tab="marriages">去拜访</button>':''}
+          ${tasks.claimed?'<strong>已领取 ¥45</strong>':done?'<button type="button" class="btn-primary" id="n2ClaimPersonalTodo">领取今日补贴 ¥45</button>':'<small>两项都完成可领取 ¥45</small>'}
+          </div></section>
           ${relatedView}
-          <h3>参加社区活动</h3><p class="item-desc">先报名，当天签到，活动实际结算后两天内领取个人补贴。</p>${eventView}
-          <div class="county-choices"><button class="btn-subtle" data-n2-street type="button">临江县商业街</button></div>`;
+          <section class="m3128-todo-card" aria-label="参加社区活动"><h3>参加社区活动</h3>${eventView}</section>
+          <div class="county-choices"><button class="btn-subtle" data-n2-street type="button">临江县商业街</button></div></div>`;
       }else{
         const goals=a.age>=18?`<div class="m3-goal-bar" aria-label="本人的成长与委托">
           <button type="button" class="btn-subtle" data-m3-life-plan><strong>生活计划</strong><small>${esc(window.M3LifePlan.status())}</small></button>
@@ -1389,6 +1393,7 @@
     el.querySelectorAll('[data-m3-requests]').forEach(b=>b.onclick=()=>window.N2Town.openRequests(ui));
     el.querySelectorAll('[data-n2-work]').forEach(b=>b.onclick=()=>window.N2Work?.open(ui));
     el.querySelectorAll('[data-n2-tab]').forEach(b=>b.onclick=()=>{
+      if(b.hasAttribute('data-n2-todo'))ui.manageSubTab='todo';
       ui.setTab(b.dataset.n2Tab);
       if(b.dataset.n2Tab==='marriages'){
         const body=document.getElementById('deskBody');
