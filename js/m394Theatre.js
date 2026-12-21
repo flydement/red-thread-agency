@@ -16,15 +16,16 @@
     water_show:'水景效果主题。',chest_show:'以身体表达为题的舞台节目。',viewing_show:'展示主题，仅在已确认的夜场内登记。',whip:'舞台角色扮演主题，不模拟伤害。',
     strip_dance:'成人夜场舞蹈主题。',hidden_egg:'仿蛋道具主题。',egg_show:'仿蛋道具与戏剧桥段。',smoke_show:'舞台烟雾效果主题，不模拟吸入或接触烟雾。'
   });
+  const atVenue=(key,venue)=>Object.hasOwn(types,key)&&(venue!=='backroom'||Object.hasOwn(catalogue.stageDetails,key));
   function rulesMarkup(venue=''){
     return '<details class="m386-subfold" data-m398-show-rules><summary>节目规则说明</summary><div class="m386-fold-content">'+
       '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
-      '<dl class="m3119-rule-list">'+Object.entries(types).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
+      '<dl class="m3119-rule-list">'+typeEntries.filter(([key])=>atVenue(key,venue)).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
   }
   const typeEntries=Object.entries(types), prefKey='theatrePrograms395';
-  function programsFor(e,id){
+  function programsFor(e,id,venue){
     const saved=e.state.n2?.profiles?.['p:'+id]?.[prefKey];
-    return Array.isArray(saved)?typeEntries.filter(([key])=>saved.includes(key)):typeEntries;
+    return typeEntries.filter(([key])=>atVenue(key,venue)&&(!Array.isArray(saved)||saved.includes(key)));
   }
   function settingsMarkup(e,id){
     const a=N().actor();
@@ -70,7 +71,7 @@
   };
   const stamp=c=>({day:c.day,id:c.a.id,serial:c.last?.serial??0,venue:c.venue});
   const uniq=rows=>Array.isArray(rows)&&new Set(rows).size===rows.length;
-  const allTypes=rows=>uniq(rows)&&rows.length>=1&&rows.every(k=>Object.hasOwn(types,k));
+  const allTypes=(rows,venue)=>uniq(rows)&&rows.length>=1&&rows.every(k=>atVenue(k,venue));
   const fail=message=>({ok:false,message});
   const yen=n=>'¥'+n.toLocaleString('zh-CN');
   function rate(completedShows){
@@ -101,7 +102,7 @@
     if(!c||!expected||expected.day!==c.day||expected.id!==c.a.id||expected.serial!==(c.last?.serial??0))
       return fail('页面已过期或本场已经结算，请重新打开剧场。');
     const {mode,programs,confirmed,lead}=view;
-    if(!allTypes(programs)||!uniq(confirmed))return fail('请选择节目，并逐人确认。');
+    if(!allTypes(programs,c.venue)||!uniq(confirmed))return fail('请选择本场地开放的节目，并逐人确认。');
     const byId=new Map(N().people().map(p=>[p.id,p]));
     let star,watch,interact,charge=0;
     if(mode==='perform'){
@@ -120,7 +121,7 @@
       watch=joins?[]:[c.a.id];interact=joins?[c.a.id]:[];charge=(price+(joins?surcharge:0))*programs.length;
     }else return fail('请先选择参与身份。');
     if(!mayAppear(star))return fail('所选演员已不符合登台条件，请重新选择。');
-    const allowed=new Set(programsFor(c.e,star.id).map(([key])=>key));
+    const allowed=new Set(programsFor(c.e,star.id,c.venue).map(([key])=>key));
     if(!programs.every(key=>allowed.has(key)))return fail('演员未勾选该节目，未扣费或计次。');
     if(interact.length&&(!canInteract(star)||interact.some(id=>!canInteract(byId.get(id)))))return fail('有角色未开放互动，只能选择观看。');
     const participants=[star.id,...watch,...interact];
@@ -170,7 +171,7 @@
       '<span><strong>'+esc(p.name)+'</strong><small>'+esc(String(p.age))+' 岁 · '+(p.gender==='F'?'女':p.gender==='M'?'男':'未登记')+'</small></span></label>';
     const people=c?N().people().filter(p=>p.id!==c.a.id&&adult(p)):[];
     const roster=new Map(people.map(p=>[p.id,p]));
-    const programs=c?programsFor(c.e,c.a.id):[];
+    const programs=c?programsFor(c.e,c.a.id,c.venue):[];
     const nav='<div class="m390-club-actions">'+btn('m394Perform','表演者',mode==='perform'?'btn-primary':'btn-subtle')+
       btn('m394Watch','观众',mode==='watch'?'btn-primary':'btn-subtle')+'</div>';
     const ticketNote='观看每项 ¥500，互动每项另加 ¥200。双方确认并结算后才扣费。';
@@ -210,7 +211,7 @@
             btn('m394InteractionPrev','上一页')+btn('m394InteractionNext','下一页')+'</div>')+
         confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit);
     }else if(mode==='watch'){
-      const stars=people.filter(p=>mayAppear(p)&&programsFor(c.e,p.id).length);
+      const stars=people.filter(p=>mayAppear(p)&&programsFor(c.e,p.id,c.venue).length);
       body=nav+'<p>'+ticketNote+'</p>'+(stars.length?
         select('m394Lead','选择演员',stars.map(p=>[p.id,p.name+' · '+p.job]))+
         group('勾选节目 · 可多选','<div class="m3100-program-grid" id="m394WatchPrograms"><p class="m386-caption">先选择演员，再勾选想看的节目。</p></div>')+
@@ -287,7 +288,7 @@
       if(join){join.disabled=!lead||!canInteract(lead)||!canInteract(c.a);if(join.disabled)join.checked=false;}
       const watch=i.audience.filter(id=>!i.interact.includes(id));
       const ids=mode==='perform'?[c.a.id,...i.audience]:lead?[c.a.id,lead.id]:[];
-      const valid=Boolean(lead&&allTypes(i.programs)&&
+      const valid=Boolean(lead&&allTypes(i.programs,c.venue)&&
         (mode==='watch'||(i.audience.length>=1&&i.audience.length<=max&&i.interact.every(id=>i.audience.includes(id)))));
       if(rebuild){
         at('m394Confirmations').hidden=!valid;
@@ -306,7 +307,7 @@
       const t=ev.target;
       if(t===at('m394Lead')){
         const list=at('m394WatchPrograms'),lead=roster.get(t.value);
-        const programs=lead?programsFor(c.e,lead.id):[];
+        const programs=lead?programsFor(c.e,lead.id,c.venue):[];
         list.innerHTML=programs.length?programs.map(([key,label])=>check('program',key,label)).join(''):
           '<p class="m386-caption">'+(lead?'这位演员暂未开放节目。':'先选择演员，再勾选想看的节目。')+'</p>';
         root.querySelector('[name="join"]').checked=false;

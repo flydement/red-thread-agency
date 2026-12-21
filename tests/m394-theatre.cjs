@@ -40,10 +40,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await p.evaluate(()=>{GameEngine.state.period=1;N2Gossip.open(GameUI,N2Town.host().id);});
   assert.equal(await p.locator('#m394TheatreHost').count(),0);
   await p.evaluate(()=>{GameEngine.state.period=2;N2Gossip.open(GameUI,N2Town.host().id);});
-  const pair=await p.locator('.m3100-night-pair > button').evaluateAll(nodes=>nodes.map(n=>{
-    const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height];}));
-  assert.equal(pair.length,2);assert(pair[0][0]<pair[1][0]);assert.equal(pair[0][1],pair[1][1]);
-  assert(Math.abs(pair[0][2]-pair[1][2])<=1);assert.equal(pair[0][3],pair[1][3]);
+  const entry=await p.locator('#m394TheatreHost').evaluate(el=>{
+    const box=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect(),list=document.querySelector('#m350HostActivities').getBoundingClientRect();
+    return {wide:box.width>=parent.width-1,above:box.bottom<=list.top,matches:el.matches('.m3156-stage-entry .btn-jade')};
+  });
+  assert.deepEqual(entry,{wide:true,above:true,matches:true});
+  assert.equal(await p.locator('#m350HostActivities #m389ClubOpen').count(),1);
   await p.locator('#m389ClubOpen').click();
   await p.locator('#m394TheatreOpen').click();
   await p.locator('#m394Perform').click();

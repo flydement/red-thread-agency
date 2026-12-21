@@ -91,26 +91,22 @@
     const story=window.M3StreetStories?.cards[sc.id],market=window.M3StreetMarket?.cards[sc.id];
     const extras=[
       sc.id==='nightclub'&&window.M389Nightclub&&['m389ClubOpen','夜店小酌 · 散场再约'],
-      sc.id==='nightclub'&&state().period===2&&window.M394Theatre&&['m394TheatreHost','夜店剧场小表演'],
       sc.id==='nightmarket'&&window.M3NeonMeet&&['m332NightOpen','霓虹舞邀 · 互选再见'],
       sc.id==='teahouse'&&state().period!==2&&window.M3TeaTable&&['m333TeaOpen','拼桌茶话'],
       sc.id==='teahouse'&&window.M3TeaEvenings&&['m334TeaEveningsOpen','晚间预约']
     ].filter(Boolean);
-    const nightButtons=extras.filter(([id])=>id==='m389ClubOpen'||id==='m394TheatreHost');
-    const paired=nightButtons.length===2;
     const extraButton=([id,label])=>`<button type="button" class="btn-subtle" id="${id}"><strong>${label}</strong></button>`;
     return `<section id="m350HostActivities" class="county-plan" aria-labelledby="m350HostTitle">
       <h3 id="m350HostTitle">问${esc(npc.name)} · 本地活动</h3>
       <p class="item-desc">${esc(hostLines[sc.id])}</p>
       <div class="m350-host-menu">
-        ${paired?`<div class="m3100-night-pair">${nightButtons.map(extraButton).join('')}</div>`:''}
         ${market?`<button type="button" class="btn-subtle m355-host-feature" id="m384StreetMarketOpen"><strong>${esc(market[0])}</strong><small>${esc(market[1])}</small></button>`:''}
         ${craft?`<button type="button" class="btn-subtle m355-host-feature" id="m353CraftOpen"><strong>${esc(craft.title)}</strong><small>场景小游戏</small></button>`:''}
         ${venue?`<button type="button" class="btn-subtle m355-host-feature" id="m354VenueOpen"><strong>${esc(venue[0])} · 互选再见</strong><small>双方互选后预约</small></button>`:''}
         ${[['social','普通活动'],['duo','两人私密邀约'],['group','多人夜场']].map(([kind,label])=>`
           <button type="button" class="btn-subtle" data-m350-host="${kind}"><strong>${label}</strong><small>${esc(m.title(sc.id,kind))}</small></button>`).join('')}
         ${story?`<button type="button" class="btn-subtle" id="m351StoryOpen"><strong>${esc(story[0])}</strong><small>街坊故事 · ${esc(window.M3StreetStories.status(N().actor().id,sc.id))}</small></button>`:''}
-        ${extras.filter(row=>!paired||!nightButtons.includes(row)).map(extraButton).join('')}
+        ${extras.map(extraButton).join('')}
       </div>
       <p class="item-desc">邀约和确认都在活动页，不用切换人物。</p>
     </section>`;
@@ -121,6 +117,9 @@
     const known=N().people().filter(p=>p.id!==actor.id&&N().known(p.id));
     const town=window.N2Town,sc=scene(),host=town.host(sc),story=town.stories[sc.id],row=town.read(sc.id);
     const isHost=npc.id===host.id,day=state().day;
+    const showStage=isHost&&window.M394Theatre&&actor.age>=18&&window.M3Experience?.enabled(window.GameEngine);
+    const stageEntry=showStage?(sc.id==='shop'&&npc.id==='n2-matchmaker'?['m3153Backroom','后门表演']:
+      sc.id==='nightclub'&&state().period===2?['m394TheatreHost','夜店剧场小表演']:null):null;
     const king=N().conversationKing?.(actor)===true;
     const reception=!isHost&&npc.id==='npc_xiaomei'&&king;
     const receptionFavor=()=>Math.min(100,Math.max(0,Math.floor(Number(N().profile(actor.id).receptionFavor144)||0)));
@@ -136,8 +135,7 @@
       <div class="n2-dialogue-controls">
       <p class="n2-feedback" id="n2GossipFeedback" role="status">${esc(feedback)}</p>
       ${isHost?`
-        ${sc.id==='shop'&&npc.id==='n2-matchmaker'&&window.M394Theatre&&actor.age>=18&&window.M3Experience?.enabled(window.GameEngine)?
-          '<div class="county-choices"><button type="button" class="btn-jade" id="m3153Backroom">后门表演</button></div>':''}
+        ${stageEntry?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}">${stageEntry[1]}</button></div>`:''}
         ${streetGuide(ui,sc,npc)}
         ${row.helped===day?`<p class="n2-earned">今日已帮忙 · ${story.stamp}</p>`:
           `<div class="n2-replies"><h3>搭把手 · 收集「${story.stamp}」</h3>
@@ -213,17 +211,18 @@
       }
       open(ui,npcId,out.msg,null,out);
     });
-    pane.querySelector('#m3153Backroom')?.addEventListener('click',()=>{
+    if(stageEntry)pane.querySelector('#'+stageEntry[0])?.addEventListener('click',()=>{
       if(!active())return;
       const offset=document.getElementById('modalSheet')?.scrollTop||0;
-      window.M394Theatre.openBackroom(ui,()=>{
+      const reopen=()=>{
         if(N().actor()?.id!==actor.id||scene()!==sc)return ui.closeModal();
         open(ui,npcId,feedback,clue,result);
         document.getElementById('modalSheet').scrollTop=offset;
-        document.getElementById('m3153Backroom')?.focus({preventScroll:true});
-      });
+        document.getElementById(stageEntry[0])?.focus({preventScroll:true});
+      };
+      if(stageEntry[0]==='m3153Backroom')window.M394Theatre.openBackroom(ui,reopen);
+      else window.M394Theatre.open(ui,reopen);
     });
-    pane.querySelector('#m394TheatreHost')?.addEventListener('click',()=>{if(active())window.M394Theatre.open(ui,()=>open(ui,npcId));});
     pane.querySelector('#m389ClubOpen')?.addEventListener('click',()=>{if(active())window.M389Nightclub.open(ui,()=>open(ui,npcId));});
     pane.querySelector('#m332NightOpen')?.addEventListener('click',()=>{if(active())window.M3NeonMeet.open(ui,'',()=>open(ui,npcId));});
     pane.querySelector('#m333TeaOpen')?.addEventListener('click',()=>{if(active())window.M3TeaTable.open(ui,'',()=>open(ui,npcId));});
