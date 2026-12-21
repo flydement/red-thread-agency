@@ -57,11 +57,24 @@
     const state=eng.state;
     const incumbent=actor?window.RelationshipDisclosure?.currentPair(eng,actor.id):null;
     const targetPool=onRoster?people.filter(p=>p.id!==actor?.id&&p.id!==incumbent?.partner.id):[];
-    const query=draft.query.trim().toLowerCase();
-    const matches=targetPool.filter(p=>!query||[p.name,p.relationshipLabel,p.gender==='F'?'女':'男',p.age].some(x=>String(x??'').toLowerCase().includes(query)));
+    function matchingTargets(){
+      const query=draft.query.trim().toLowerCase();
+      return targetPool.filter(p=>!query||[p.name,p.relationshipLabel,p.gender==='F'?'女':'男',p.age]
+        .some(x=>String(x??'').toLowerCase().includes(query)));
+    }
     const options=targetPool.map(p=>`<option value="${esc(p.id)}"${p.id===draft.target?' selected':''}>${esc(personName(p)+' · '+(p.relationshipLabel||'成年人物'))}</option>`).join('');
     const target=targetPool.find(p=>p.id===draft.target);
     const how=p=>actor&&p?api.eligibility(eng,actor.id,p.id):null;
+    function candidateMarkup(){
+      const matches=matchingTargets();
+      return `<div class="pc-people">${matches.slice(0,draft.limit).map(p=>{
+        const gate=how(p),role=p.relationshipLabel||'成年人物';
+        return personCard(p,full,'data-pc-target',p.id,gate?.ok?(p.relationshipLabel||'可发起私密沟通'):
+          role+' · 台账好感 '+api.socialView(eng,actor.id,p.id).affinity+'/60');
+      }).join('')}</div>
+      ${matches.length>draft.limit?`<button type="button" class="btn-subtle" id="pcMore">再看 ${Math.min(12,matches.length-draft.limit)} 位</button>`:''}
+      ${matches.length?'':'<p class="item-desc">没有匹配的人物。</p>'}`;
+    }
     const check=how(target);
     const issue=check&&!check.ok?check.reason||check.msg:'';
     const existing=target&&myThreads.find(t=>!t.ended&&t.people.some(p=>p.id===target.id));
@@ -190,12 +203,7 @@
       </div>`:''}
       ${onRoster?`<details class="profile-info-fold" id="pcCandidates" ${draft.openCandidates?'open':''}><summary>可沟通列表（${targetPool.length} 人）</summary>
         <label>按姓名或身份筛选 <input id="pcSearch" type="search" value="${esc(draft.query)}" placeholder="姓名、身份或年龄"></label>
-        <div class="pc-people">${matches.slice(0,draft.limit).map(p=>{
-          const gate=how(p);
-          return personCard(p,full,'data-pc-target',p.id,gate?.ok?(p.relationshipLabel||'可发起私密沟通'):(p.relationshipLabel||'成年人物')+' · 台账好感 '+api.socialView(eng,actor.id,p.id).affinity+'/60');
-        }).join('')}</div>
-        ${matches.length>draft.limit?`<button type="button" class="btn-subtle" id="pcMore">再看 ${Math.min(12,matches.length-draft.limit)} 位</button>`:''}
-        ${matches.length?'':'<p class="item-desc">没有匹配的人物。</p>'}
+        <div data-pc-candidate-results>${candidateMarkup()}</div>
       </details>`:''}
       ${rosterSection}
       <p class="item-desc pc-notice" id="pcNotice" role="status" tabindex="-1">${draft.noticeArea?'':esc(draft.notice)}</p>
@@ -236,7 +244,7 @@
     const setTarget=id=>{if(draft.target!==id){draft.thread='';draft.folds={};}draft.target=id;draft.confirm=false;draft.notice='';draft.noticeArea='';render({focus:'#pcTarget'});};
     host.querySelector('#pcTarget')?.addEventListener('change',e=>setTarget(e.target.value));
     host.querySelector('#pcAutoMatch')?.addEventListener('click',()=>{
-      const match=api.recommend(eng,actor?.id,matches.map(p=>p.id));
+      const match=api.recommend(eng,actor?.id,matchingTargets().map(p=>p.id));
       draft.notice=match?(match.ready?'已选符合好感门槛的候选，请另行确认邀请。':
         '已推荐一位可先聊天的候选。好感尚不足，不能直接发起私密沟通。'):
         '没有适合的新对象。可调整筛选或更换操作身份。';
@@ -251,14 +259,31 @@
       section.setAttribute('tabindex','-1');
       section.focus({preventScroll:true});
     });
-    host.querySelectorAll('[data-pc-target]').forEach(btn=>btn.addEventListener('click',()=>setTarget(btn.dataset.pcTarget)));
-    host.querySelector('#pcCandidates')?.addEventListener('toggle',e=>{draft.openCandidates=e.target.open;});
-    host.querySelector('#pcSearch')?.addEventListener('input',e=>{
-      draft.query=e.target.value;draft.limit=12;draft.openCandidates=true;
-      const cursor=e.target.selectionStart;render({focus:'#pcSearch'});
-      host.querySelector('#pcSearch')?.setSelectionRange(cursor,cursor);
-    });
-    host.querySelector('#pcMore')?.addEventListener('click',()=>{draft.limit+=12;draft.openCandidates=true;render({focus:'#pcMore'});});
+    const candidates=host.querySelector('#pcCandidates'),search=candidates?.querySelector('#pcSearch');
+    const candidateResults=candidates?.querySelector('[data-pc-candidate-results]');
+    candidates?.addEventListener('toggle',()=>{draft.openCandidates=candidates.open;});
+    if(search&&candidateResults){
+      const redraw=()=>{candidateResults.innerHTML=candidateMarkup();};
+      let composing=false;
+      function updateQuery(){
+        if(draft.query===search.value)return;
+        draft.query=search.value;draft.limit=12;
+        // Only change the results. A live input keeps its IME, caret and keyboard.
+        redraw();
+      }
+      search.addEventListener('compositionstart',()=>{composing=true;});
+      search.addEventListener('compositionend',()=>{composing=false;updateQuery();});
+      search.addEventListener('input',event=>{if(!composing&&!event.isComposing)updateQuery();});
+      candidateResults.addEventListener('click',event=>{
+        const button=event.target.closest('button');
+        if(button?.matches('[data-pc-target]'))return setTarget(button.dataset.pcTarget);
+        if(button?.id!=='pcMore')return;
+        const oldLimit=draft.limit;
+        draft.limit+=12;redraw();
+        (candidateResults.querySelector('#pcMore')||candidateResults.querySelectorAll('[data-pc-target]')[oldLimit])
+          ?.focus({preventScroll:true});
+      });
+    }
     host.querySelector('#pcConfirm')?.addEventListener('change',e=>{
       draft.confirm=e.target.checked;
       for(const id of ['#pcStart','#pcMail']){const btn=host.querySelector(id);if(btn)btn.disabled=Boolean(issue)||!draft.confirm;}

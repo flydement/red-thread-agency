@@ -615,6 +615,9 @@
     saveGame() {
       try {
         if(!this.state)return false;
+        // During a day batch gameplay helpers may ask to save too. Defer the
+        // actual write (and its sync signal) until the whole batch ends.
+        if(this.fastForwarding||this.deferBatchSave)return true;
         this.writeLiveSave(JSON.stringify(this.savePayload()));
         return true;
       } catch(e) {
@@ -1271,6 +1274,28 @@
       this.emit('time_advanced', { reason: reasonText || '时段推进' });
     }
 
+    // These timers store remaining days rather than absolute deadlines.
+    // A year jump ages them without replaying 360 days of gameplay.
+    advanceRelativeTimers(days = 1) {
+      if (!Number.isSafeInteger(days) || days < 1) return;
+      const s = this.state;
+      for (const [id, current] of Object.entries(s.activityCooldowns || {})) {
+        const remaining = Number(current);
+        if (Number.isFinite(remaining) && remaining > 0) {
+          s.activityCooldowns[id] = Math.max(0, remaining - days);
+        }
+      }
+      if (!Array.isArray(s.commissions)) return;
+      for (let i = s.commissions.length - 1; i >= 0; i--) {
+        const row = s.commissions[i], remaining = Number(row?.daysLeft);
+        if (!row || !Number.isFinite(remaining)) continue;
+        row.daysLeft = Math.max(0, remaining - days);
+        if (row.daysLeft > 0) continue;
+        s.commissions.splice(i, 1);
+        this.emit('toast', { type: 'warn', text: `急单已过期：「${row.title}」` });
+      }
+    }
+
     settleNewDay() {
       const s = this.state;
       window.M3LifePlan?.bankCompleted(this);
@@ -1282,19 +1307,7 @@
 
       Object.values(s.scenes).forEach(sc => { sc.favoredToday = false; });
 
-      // 活动冷却与急单期限递减
-      Object.keys(s.activityCooldowns).forEach((aid) => {
-        if (s.activityCooldowns[aid] > 0) s.activityCooldowns[aid]--;
-      });
-      if (s.commissions && s.commissions.length) {
-        for (let i = s.commissions.length - 1; i >= 0; i--) {
-          s.commissions[i].daysLeft -= 1;
-          if (s.commissions[i].daysLeft <= 0) {
-            const expired = s.commissions.splice(i, 1)[0];
-            this.emit('toast', { type: 'warn', text: `急单已过期：「${expired.title}」` });
-          }
-        }
-      }
+      this.advanceRelativeTimers();
 
       // 每周结算（每7天）
       if (s.day % 7 === 0) {
@@ -1401,8 +1414,8 @@
     // 供沙盒快进使用：批量推进天数，仅在结束时触发一次重绘与存档
     fastForwardDays(days = 30) {
       if(!this.canUseSandboxTools()) return {ok:false,msg:'请先打开沙盒工具再快进。'};
-      const listeners=this.listeners;
-      const start=this.state.day;
+      if(this.fastForwarding)return {ok:false,msg:'时间快进正在进行，请稍后。'};
+      const listeners=this.listeners,start=this.state.day;
       this.listeners=[];
       this.fastForwarding=true;
       let advanced=0;
@@ -1416,9 +1429,13 @@
         this.listeners=listeners;
         this.fastForwarding=false;
       }
-      this.saveGame();
-      this.emit('time_advanced',{reason:'沙盒快进'});
-      return {ok:true,msg:`已推进 ${this.state.day-start} 天（${advanced} 个时段），快进期间不弹出剧情选择。`};
+      const saved=this.saveGame();
+      this.emit('time_advanced',{reason:'沙盒快进',saved});
+      const daysAdvanced=this.state.day-start;
+      if(!saved)return {ok:false,saved:false,advancedDays:daysAdvanced,
+        msg:`本页已推进 ${daysAdvanced} 天，但未能保存。请先导出本页进度，不要刷新或关闭。`};
+      return {ok:true,saved:true,advancedDays:daysAdvanced,
+        msg:`已推进 ${daysAdvanced} 天（${advanced} 个时段），快进期间不弹出剧情选择。`};
     }
 
     settleWeekly() {
@@ -3040,30 +3057,41 @@
     sandboxAdvanceOneYear() {
       if(!this.canUseSandboxTools())return {ok:false,msg:'请先打开沙盒工具再跳跃时间。'};
       const s = this.state;
-      s.year = (s.year || 1) + 1;
-      s.day = (s.day || 1) + 360;
-      const aged = this.ageAllCharactersForNewYear(s.year).totalAged;
-      (s.marriages || []).forEach((m) => {
-        if (!m || this.isMarriageArchived(m)) return;
-        m.monthsMarried = (m.monthsMarried || 0) + 12;
-        const yNow = Math.floor(m.monthsMarried / 12);
-        if (yNow >= 1 && yNow > (m.lastCelebratedAnniversary || 0)) {
-          m.pendingAnniversary = yNow;
-        }
-      });
-      window.HouseholdRelations.settleOpenTrials?.(this);
-      window.FamilyLife.settlePregnancies(this);
-      window.SpousePregnancy.settle(this);
-      window.HouseholdRelations.settleBirths(this);
-      window.SecretFamily.settleNeighbors(this);
-      window.SecretFamily.settle(this);
-      window.AnonymousLedger.settle(this);
-      for(const m of s.marriages||[])if(!this.isMarriageArchived(m))window.HouseholdRelations.finishChildPlan(this,m);
-      window.FamilyLife.syncScenes(this);
-      this.addEventLog('沙盒跨年', `全城时间快进 1 年至第 ${s.year} 年，全员自然增长 1 岁`, 'general');
-      this.saveGame();
+      const old = this.deferBatchSave;
+      let aged;
+      this.deferBatchSave = true;
+      try {
+        s.year = (s.year || 1) + 1;
+        const daysSkipped = 360;
+        s.day = (s.day || 1) + daysSkipped;
+        this.advanceRelativeTimers(daysSkipped);
+        aged = this.ageAllCharactersForNewYear(s.year).totalAged;
+        (s.marriages || []).forEach((m) => {
+          if (!m || this.isMarriageArchived(m)) return;
+          m.monthsMarried = (m.monthsMarried || 0) + 12;
+          const yNow = Math.floor(m.monthsMarried / 12);
+          if (yNow >= 1 && yNow > (m.lastCelebratedAnniversary || 0)) {
+            m.pendingAnniversary = yNow;
+          }
+        });
+        window.HouseholdRelations.settleOpenTrials?.(this);
+        window.FamilyLife.settlePregnancies(this);
+        window.SpousePregnancy.settle(this);
+        window.HouseholdRelations.settleBirths(this);
+        window.SecretFamily.settleNeighbors(this);
+        window.SecretFamily.settle(this);
+        window.AnonymousLedger.settle(this);
+        for(const m of s.marriages||[])if(!this.isMarriageArchived(m))window.HouseholdRelations.finishChildPlan(this,m);
+        window.FamilyLife.syncScenes(this);
+        this.addEventLog('沙盒跨年', `全城时间快进 1 年至第 ${s.year} 年，全员自然增长 1 岁`, 'general');
+      } finally {
+        this.deferBatchSave = old;
+      }
+      const saved = this.saveGame();
       this.emit('update', this.state);
-      return { ok: true, year: s.year, aged, msg: `⏩ 已跨年至第 ${s.year} 年！全城人物均已 +1 岁并同步立绘状态` };
+      return { ok: saved, saved, year: s.year, aged, msg: saved
+        ? `⏩ 已跨年至第 ${s.year} 年！全城人物均已 +1 岁并同步立绘状态`
+        : `本页已跨年至第 ${s.year} 年，但存档未写入。请先导出本页进度，不要刷新或关闭。` };
     }
 
     sandboxReduceCityAge(years) {
