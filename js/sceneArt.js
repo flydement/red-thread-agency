@@ -2135,9 +2135,10 @@
 
   // Each storefront is also a real button. The ten 128-pixel slices join into a panorama.
   function bakeShoppingStreet(){
-    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963,1664,182);
-    gradient(0,92,'#97c9cb','#ffe5b4');
-    for(let x=0;x<1664;x+=12){
+    const {canvas,ctx,int,rect,ellipse,path,gradient,sign,panes,pavement,flowers}=streetscape(963,1792,182);
+    const sky=ctx.createLinearGradient(0,0,0,92);sky.addColorStop(0,'#97c9cb');sky.addColorStop(1,'#ffe5b4');
+    rect(0,0,canvas.width,92,sky);
+    for(let x=0;x<1792;x+=12){
       const y=12+int(24);
       rect(x,y,12,66,'#94aaa4');rect(x+3,y+4,3,41,'#c3c3ac');
     }
@@ -2155,7 +2156,8 @@
       ['服装店','#dfcba7','#376666',27],
       ['艺术馆','#e7d0ac','#505c79',26],
       ['档案管理局','#ccc7ad','#41636b',25],
-      ['怡红院','#d8a18d','#8d383f',16]
+      ['怡红院','#d8a18d','#8d383f',16],
+      ['东北澡堂子','#c6d6cf','#256f6a',28]
     ];
     shops.forEach(([name,wall,c,y],i)=>{
       const x=128*i;
@@ -2168,7 +2170,14 @@
       rect(x+59,134,3,3,'#f7c684');rect(x+66,134,3,3,'#f7c684');
       drawStripedAwning(ctx,x,97,128,14,c,'#fff2cb');
       sign(x+11,70,106,25,name,c,'#fff0cc');
-      if(i===0){
+      if(i===13){
+        // Tiled bathhouse facade, enamel basin and pale steam above the sign.
+        rect(x+8,112,27,36,'#e7f0e1');rect(x+92,112,27,36,'#e7f0e1');
+        for(const u of [8,92])for(let j=0;j<4;j++)rect(x+u,119+j*8,27,1,'#88b4ad');
+        rect(x+51,111,26,34,'#35645e');rect(x+62,117,4,23,'#78a49b');
+        ellipse(x+64,56,23,9,'#5fa9a3');ellipse(x+64,54,18,5,'#cae7dd');
+        for(const u of [49,62,75]) path([[x+u,49],[x+u-3,44],[x+u+2,38],[x+u,33]],'#fff5d4',2);
+      }else if(i===0){
         rect(x+48,40,32,28,'#fff7e7');rect(x+60,44,8,20,'#cc3430');rect(x+54,50,20,8,'#cc3430');
       }else if(i===1){
         for(const u of [18,108])drawSilkLantern(ctx,x+u,39,.4);

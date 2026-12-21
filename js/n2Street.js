@@ -188,11 +188,12 @@
       ['clothing','服装店','服装 · 配饰 · 身体护理','可试穿并比较装备加成'],
       ['gallery','艺术馆','展览与模特兼职','馆藏展览 · 时装走台 · 人体写生'],
       ['archive','档案管理局','改名 · 更改登记街区',cash(renameFee)+' 改名 · '+cash(districtFee)+' 改街区'],
-      ['category-school','怡红院','分类经验培训','每项独立计费 · '+(window.M3125CategorySchool?.courses(window.GameEngine,actor.id).length||0)+'/3 项']
+      ['category-school','怡红院','分类经验培训','每项独立计费 · '+(window.M3125CategorySchool?.courses(window.GameEngine,actor.id).length||0)+'/3 项'],
+      ['bathhouse','东北澡堂子','洗浴 · 恢复整洁度','个人整洁度 '+(window.M3174ProfileHealth?.read(window.GameEngine,actor.id).overallCleanliness??100)+'/100']
     ];
     const directory=[
       ['look','穿搭与形象',['shop','clothing','beauty','salon']],
-      ['care','医疗与休息',['clinic','hongxing','hotel']],
+      ['care','医疗与休息',['clinic','bathhouse','hongxing','hotel']],
       ['career','工作、进修与办事',['careers','school','pawn','gallery','archive','category-school']]
     ];
     const storefronts=Object.fromEntries(stores.map(([id,name,category,info],index)=>[id,
@@ -233,6 +234,7 @@
         listen(root,'clothing',guardShop(()=>clothing(ui)));
         listen(root,'gallery',guardShop(()=>gallery(ui)));
         listen(root,'archive',guardShop(()=>archive(ui)));
+        listen(root,'bathhouse',guardShop(()=>bathhouse(ui)));
         listen(root,'category-school',guardShop(()=>categorySchool(ui)));
         listen(root,'close',()=>ui.closeModal());
       },{focus:focus?btnSelector(focus):''});
@@ -1829,6 +1831,28 @@
       school.bind(ui,e,actor.id,root,result=>categorySchool(ui,{...result,inlineReceipt:true})),
       {notice,walletSource:'personal',backTo:()=>open(ui,'category-school')});
   }
-  function openShop(ui,shopId,options){if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
+  function bathhouse(ui,notice=null){
+    const actor=api()?.actor();if(!actor){open(ui);return;}
+    const e=window.GameEngine,state=e.state,health=window.M3174ProfileHealth;
+    if(!health)return;
+    const dirty=()=>{
+      const values=health.read(e,actor.id);
+      return values.overallCleanliness<100||values.parts.some(p=>p.cleanliness<100);
+    };
+    const value=health.read(e,actor.id);
+    const low=value.parts.filter(p=>p.cleanliness<100).length;
+    openPanel(ui,'东北澡堂子',actor,
+      '<p class="county-plan">个人整洁度 <strong>'+value.overallCleanliness+'/100</strong> · 需清洁部位 '+low+' 处</p>'+
+      '<p class="item-desc">冲个热水澡，个人和各部位整洁度恢复到 100。只清洁，不改变健康度、精力或特殊状态。</p>'+
+      (dirty()?actions(button('bath-wash','洗澡 · 免费',true)):'<p class="item-desc">现在已经很干净，不用再洗。</p>'),
+      root=>listen(root,'bath-wash',()=>{
+        if(!root.isConnected||e.state!==state||!sameActor(actor)||!dirty())return;
+        const undo=health.cleanUp(profile(actor));
+        let ok=false;try{ok=api().save()!==false;}catch{}
+        if(!ok){undo();bathhouse(ui,{ok:false,msg:'存档未写入，整洁度未改变。'});return;}
+        ui.renderAll?.();bathhouse(ui,{ok:true,msg:'洗澡完成，个人和各部位整洁度均恢复到 100。'});
+      }),{notice,backTo:()=>open(ui,'bathhouse')});
+  }
+  function openShop(ui,shopId,options){if(shopId==='bathhouse')return bathhouse(ui);if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();

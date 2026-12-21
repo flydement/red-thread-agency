@@ -25,6 +25,13 @@
       cleanliness:bound(Object.hasOwn(cleanParts||{},key)?cleanParts[key]:undefined)
     }))};
   }
+  function cleanUp(profile){
+    const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
+    const clean=raw.cleanliness&&typeof raw.cleanliness==='object'&&!Array.isArray(raw.cleanliness)?raw.cleanliness:{};
+    profile.health174={...raw,cleanliness:{...clean,overall:defaults,
+      parts:{...clean.parts,...Object.fromEntries(bodyParts.map(([key])=>[key,defaults]))}}};
+    return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
+  }
   const pelvicScore=(e,id)=>bound(stored(e,id)?.parts?.pelvis);
   function pelvicReason(e,people){
     const affected=(people||[]).find(p=>p?.gender==='F'&&p.age>=18&&pelvicScore(e,p.id)<60);
@@ -56,5 +63,5 @@
       (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,applyStagePelvicInjury});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,cleanUp,applyStagePelvicInjury});
 })();
