@@ -126,6 +126,27 @@ const {chromium}=require('playwright');
      return [newPass.ok,noDebit,cancelled.ok,returned,twice.ok,N2.balance('i-a','personal')];
    });
    assert.deepEqual(walletFlows,[true,0,true,1500,false,1500]);
+   const injury=await page.evaluate(()=>{
+     const g=GameEngine,t=M3169IndustryStage,h=M3174ProfileHealth;
+     N2.select(GameUI,'i-s');N2Town.travel('industrial');
+     N2.lookup('i-extra-1').gender='F';
+     const members=['i-s','i-extra-1','i-a','i-w'];
+     const view={mode:'perform',keys:['crew_power'],audience:members.slice(1),interact:['i-w','i-extra-1'],
+       confirmed:members,performStamp:g.state.m3169IndustryStage.shows};
+     const health=()=>members.map(id=>h.read(g,id).parts.find(part=>part.id==='pelvis').value);
+     const save=N2.save;N2.save=()=>false;
+     const failed=t.finish(view),rolledBack=health();N2.save=save;
+     const done=t.finish(view),recorded=health(),duplicate=t.finish(view);
+     N2.openOwnProfile(GameUI);
+     return [failed.ok,rolledBack,done.ok,recorded,duplicate.ok];
+   });
+   assert.deepEqual(injury,[false,[100,100,100,100],true,[0,0,100,100],false]);
+   assert.equal(await $('[data-m3174-status=stage_pelvic_injury]').textContent(),'阴部·阴道撕裂');
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.evaluate(()=>N2.openOwnProfile(GameUI));
+   assert.equal(await $('[data-m3174-health=pelvis] dd strong').textContent(),'0');
+   assert.equal(await $('[data-m3174-status=stage_pelvic_injury]').count(),1);
+
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS industry venue: two-step, known crew, price, stage statistics, three-person, queue, no refund, bonuses',width,height);
   }

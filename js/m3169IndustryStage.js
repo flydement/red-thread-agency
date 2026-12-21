@@ -178,15 +178,24 @@
     const payee=N().profile(c.a.id),balance=payee.personalBalance,
       wage=watch?rewardOf(c.a,pass):types.reduce((sum,type)=>sum+get(type).price,0),refund=watch?oldDebit(pass):0;
     if(!N().credit(wage+refund,c.a.id,{source:'personal'}))return fail('个人钱包达上限，无法领取本场奖励。');
+    const undoHealth=[];
+    if(types.includes('crew_power')&&window.M3174ProfileHealth?.applyStagePelvicInjury){
+      for(const id of new Set([star.id,...joined])){
+        const person=byId.get(id);
+        if(person?.gender==='F'&&person.age>=18)
+          undoHealth.push(window.M3174ProfileHealth.applyStagePelvicInjury(N().profile(id)));
+      }
+    }
     const tickets={...c.book.tickets},performers={...c.book.performers};
     if(watch)delete tickets[toID(c.a.id)];
     if(live)delete performers[toID(c.a.id)];
     c.s.m393PerformanceStats=next;c.s[stateKey]={...c.book,shows:show,tickets,performers};
     if(!saved()){
+      undoHealth.forEach(undo=>undo());
       payee.personalBalance=balance;restore(c.s,'m393PerformanceStats',oldStats);restore(c.s,stateKey,bookBefore);
       return fail('存档失败，未计次或发放收入，可重试。');
     }
-    return {ok:true,msg:'已完成 '+types.length+' 项节目。已到账 '+money(wage)+'，仅计观演次数。'+(refund?'另退回旧版扣款 '+money(refund)+'。':'')};
+    return {ok:true,msg:'已完成 '+types.length+' 项节目。已到账 '+money(wage)+'，计入观演次数。'+(undoHealth.length?'已记录本场产生的特殊状态，可在「我的档案」查看。':'')+(refund?'另退回旧版扣款 '+money(refund)+'。':'')};
   }
   const money=n=>'¥'+Number(n).toLocaleString('zh-CN');
   function fillCast(rows,chosen,fixed,rng=Math.random){
@@ -219,7 +228,7 @@
     const choicesFor=id=>Object.entries(programs).filter(([key])=>!id||programAllowed(c.e,id,key));
     const programme='<fieldset id="m3169Program" class="m3170-programmes"><legend>节目（可多选）</legend>'+
       choicesFor(modeNow==='perform'?en:null).map(([id,p])=>'<label class="county-opt"><input type="checkbox" data-m3170-program value="'+id+'"><span>'+
-        esc(p.label)+'<small>'+money(modeNow==='perform'?p.price:quote(c.a,id))+'</small></span></label>').join('')+'<p class="item-desc" id="m3175NoProgram" hidden>没有开放的工厂节目。可在个人设置中启用，或更换表演者。</p></fieldset>';
+        esc(p.label)+'<small>'+money(modeNow==='perform'?p.price:quote(c.a,id))+'</small>'+(id==='crew_power'?'<small>会使实际参演的女性角色阴部健康度降为 0。</small>':'')+'</span></label>').join('')+'<p class="item-desc" id="m3175NoProgram" hidden>没有开放的工厂节目。可在个人设置中启用，或更换表演者。</p></fieldset>';
     const button=(id,title,cls='btn-subtle')=>'<button type="button" id="'+id+'" class="'+cls+'">'+title+'</button>';
     const check=(id,copy)=>'<label class="county-opt"><input type="checkbox" id="'+id+'"> '+copy+'</label>';
     const toolbar='<div class="county-choices">'+button('m3169Back',modeNow==='paid'?'返回工地（保留登记）':'返回工业区')+

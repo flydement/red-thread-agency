@@ -9,8 +9,15 @@
   ].map(Object.freeze));
   // Health is independent of equipment, presentation, energy and body-score.
   // Missing fields in existing saves mean full health; rendering never mutates the save.
+  const stored=(e,id)=>e?.state?.n2?.profiles?.['p:'+id]?.health174;
+  function applyStagePelvicInjury(profile){
+    const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
+    profile.health174={...raw,parts:{...raw.parts,pelvis:0},conditions:{...raw.conditions,stage_pelvic_injury:true}};
+    // Let the stage settlement own the save and undo this change if that write fails.
+    return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
+  }
   function read(e,id){
-    const raw=e?.state?.n2?.profiles?.['p:'+id]?.health174;
+    const raw=stored(e,id);
     const slots=raw?.parts;
     return {overall:bound(raw?.overall),parts:bodyParts.map(([key,label])=>({
       id:key,label,
@@ -29,6 +36,8 @@
   function markup(e,id,context={}){
     if(!id)return '';
     const {overall,parts}=read(e,id),current=statuses(context);
+    if(stored(e,id)?.conditions?.stage_pelvic_injury===true)
+      current.push({id:'stage_pelvic_injury',label:'阴部·阴道撕裂',warn:true});
     const row=({id,label,value})=>'<div class="m3174-health-card" data-m3174-health="'+id+'">'+
       '<dt>'+label+'健康度</dt><dd><strong>'+value+'</strong><small> / 100</small></dd></div>';
     return '<details id="m3174ProfileHealth" class="profile-fold county-plan" open>'+
@@ -40,5 +49,5 @@
       (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,applyStagePelvicInjury});
 })();
