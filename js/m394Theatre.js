@@ -191,12 +191,18 @@
           '<label class="n2-label">姓名 <input id="m396GuestName" type="search" placeholder="输入姓名"></label>'+
           '<label class="n2-label">性别 <select id="m396GuestGender"><option value="">全部</option><option value="F">女</option><option value="M">男</option></select></label>'+
           '<label class="n2-label">年龄 <select id="m396GuestAge"><option value="">全部</option><option value="18-25">18–25 岁</option><option value="26-35">26–35 岁</option><option value="36-45">36–45 岁</option><option value="46-130">46 岁以上</option></select></label></div>'+
+          '<div class="m390-club-actions">'+btn('m394RandomAudience','随机补满 12 人','btn-jade')+'</div>'+
           '<p class="m386-caption" id="m396GuestCount" aria-live="polite"></p>'+
+          '<p class="m386-caption" id="m394RandomStatus" role="status" hidden></p>'+
           '<div class="m394-roster">'+people.map(p=>card(p,'audience')).join('')+'</div>'+
           '<div class="m390-club-actions" id="m398AudiencePagination" hidden>'+
             btn('m398AudiencePrev','上一页')+btn('m398AudienceNext','下一页')+'</div>')+
         group('互动名单 · 从已选观众中勾选','<p class="m386-caption">勾选互动的人只记互动，不再重复记为仅观看。</p>'+
-          '<div class="m394-roster" id="m396InteractionList"></div>')+
+          '<div class="m390-club-actions">'+btn('m394SelectInteractions','全选互动名单')+'</div>'+
+          '<p class="m386-caption" id="m394InteractionCount" aria-live="polite"></p>'+
+          '<div class="m394-roster" id="m396InteractionList"></div>'+
+          '<div class="m390-club-actions" id="m394InteractionPages" hidden>'+
+            btn('m394InteractionPrev','上一页')+btn('m394InteractionNext','下一页')+'</div>')+
         confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit:
         '<p>表演者须是成年且当前职业为「失足妇女」或「脱衣舞女」。当前职业不符，可选择当观众或去劳务市场换职。</p>'+btn('m394Career','去劳务市场'));
     }else if(mode==='watch'){
@@ -220,7 +226,7 @@
     const value=id=>at(id)?.value??'';
     const input=()=>({mode,stamp:stamp(c),programs:mode==='perform'?selected('program'):[value('m394Program')].filter(Boolean),
       audience:selected('audience'),interact:selected('interact'),lead:value('m394Lead'),join:selected('join').length===1,confirmed:selected('confirm')});
-    let audiencePage=0;
+    let audiencePage=0, interactionPage=0;
     function filterAudience(reset=false){
       if(reset)audiencePage=0;
       const name=value('m396GuestName').trim().toLocaleLowerCase(),gender=value('m396GuestGender'),age=value('m396GuestAge');
@@ -240,8 +246,26 @@
         at('m398AudiencePrev').disabled=audiencePage===0;
         at('m398AudienceNext').disabled=audiencePage>=pages-1;
       }
-      if(at('m396GuestCount'))at('m396GuestCount').textContent='符合 '+matches.length+' 位 · 已选 '+selected('audience').length+' / '+max+' 位'+
+      const count=selected('audience').length;
+      if(at('m394RandomAudience'))at('m394RandomAudience').disabled=count>=max;
+      if(at('m396GuestCount'))at('m396GuestCount').textContent='符合 '+matches.length+' 位 · 已选 '+count+' / '+max+' 位'+
         (pages>1?' · 第 '+(audiencePage+1)+' / '+pages+' 页':'');
+    }
+    function paginateInteractions(){
+      const list=at('m396InteractionList');
+      if(!list)return;
+      const cards=[...list.querySelectorAll('.m396-guest-card')];
+      const pages=Math.max(1,Math.ceil(cards.length/pageSize));
+      interactionPage=Math.max(0,Math.min(interactionPage,pages-1));
+      cards.forEach((card,i)=>card.hidden=Math.floor(i/pageSize)!==interactionPage);
+      const count=selected('interact').length, all=at('m394SelectInteractions');
+      all.disabled=cards.length===0;
+      all.textContent=cards.length&&count===cards.length?'取消全选':'全选互动名单';
+      at('m394InteractionCount').textContent='可选 '+cards.length+' 位 · 已勾选 '+count+' 位'+
+        (pages>1?' · 第 '+(interactionPage+1)+' / '+pages+' 页':'');
+      at('m394InteractionPages').hidden=pages<=1;
+      at('m394InteractionPrev').disabled=interactionPage===0;
+      at('m394InteractionNext').disabled=interactionPage>=pages-1;
     }
     function syncInteractions(){
       const list=at('m396InteractionList');
@@ -250,6 +274,7 @@
       const peers=selected('audience').map(id=>roster.get(id)).filter(p=>p&&canInteract(p)&&canInteract(c.a));
       list.innerHTML=peers.length?peers.map(p=>card(p,'interact',saved.has(p.id))).join(''):
         '<p class="m386-caption">尚无可选互动者。先在观看名单勾选角色。</p>';
+      paginateInteractions();
     }
     function sync(rebuild){
       const i=input(),lead=mode==='perform'?c.a:roster.get(i.lead);
@@ -286,12 +311,44 @@
         if(t.checked&&selected('audience').length>max)t.checked=false;
         filterAudience();syncInteractions();
       }
+      if(t.name==='interact')paginateInteractions();
+      if(t.name==='audience'&&at('m394RandomStatus'))at('m394RandomStatus').hidden=true;
       at('m394Status').hidden=true;
       sync(t.name!=='confirm');
     });
     at('m396GuestName')?.addEventListener('input',()=>filterAudience(true));
     at('m398AudiencePrev')?.addEventListener('click',()=>{audiencePage--;filterAudience();});
     at('m398AudienceNext')?.addEventListener('click',()=>{audiencePage++;filterAudience();});
+    at('m394InteractionPrev')?.addEventListener('click',()=>{interactionPage--;paginateInteractions();});
+    at('m394InteractionNext')?.addEventListener('click',()=>{interactionPage++;paginateInteractions();});
+    at('m394SelectInteractions')?.addEventListener('click',()=>{
+      if(!root.isConnected)return;
+      const rows=[...root.querySelectorAll('input[name="interact"]')];
+      if(!rows.length)return;
+      const checked=rows.some(row=>!row.checked);
+      for(const row of rows)row.checked=checked;
+      at('m394Status').hidden=true;
+      paginateInteractions();sync(true);
+    });
+    at('m394RandomAudience')?.addEventListener('click',()=>{
+      const current=context();
+      if(!root.isConnected||current?.a.id!==c.a.id||current.day!==c.day)return;
+      const live=new Set(N().people().filter(p=>p.id!==c.a.id&&adult(p)).map(p=>p.id));
+      const rows=[...root.querySelectorAll('input[name="audience"]')];
+      const status=at('m394RandomStatus');
+      const available=rows.filter(choice=>!choice.checked&&live.has(choice.value));
+      const added=Math.min(available.length,max-selected('audience').length);
+      for(let i=0;i<added;i++){
+        const j=i+Math.floor(Math.random()*(available.length-i));
+        [available[i],available[j]]=[available[j],available[i]];
+        available[i].checked=true;
+      }
+      const count=selected('audience').length;
+      status.textContent=count===max?'已随机补入 '+added+' 位，名单已满。':'已补入 '+added+' 位。可用观众不足，目前 '+count+' / '+max+' 位。';
+      status.hidden=false;
+      filterAudience();
+      if(added){syncInteractions();sync(true);}
+    });
     at('m394Finish').onclick=()=>{
       if(!root.isConnected)return;
       const result=finish(input());
