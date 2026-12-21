@@ -1397,6 +1397,7 @@
     openPanel(ui,'旅馆 · 确认入住（'+participants.length+' 人）',actor,checkout(ui,actor,price)+
       '<p class="item-desc">参与者：'+safe(ui,participants.map(p=>hotelPersonLabel(p)).join('、'))+'</p>'+
       '<p class="item-desc">精力预计消耗：<strong id="n2HotelEnergyPreview">'+(5*participants.length)+'</strong> 点'+safe(ui,trioHint)+'。任何一方不同意，可以返回且不扣费。</p>'+
+      '<p class="item-desc" id="n2HotelEnergyWarning" role="status" hidden></p>'+
       (bonusPreview.length?'<p class="item-desc">完成后进个人钱包的经验酬金：'+safe(ui,bonusPreview.map(x=>x.person.name+' +'+xp.cash(x.amount)).join('、'))+'。</p>':'')+
       (window.M386ExperienceDetails?.activityMarkup(window.GameEngine,participants)||'')+
       '<fieldset class="n2-consent"><legend>入住确认</legend>'+
@@ -1415,23 +1416,29 @@
         const mutual=()=>checked('n2HotelActorAgree')&&guests.every((_,i)=>checked('n2HotelGuestAgree_'+i));
         const submit=root.querySelector(btnSelector('checkin'));
         const ePreview=root.querySelector('#n2HotelEnergyPreview');
+        const eWarning=root.querySelector('#n2HotelEnergyWarning');
         const bSel=root.querySelector('#n2HotelBargain');
         const bPreview=root.querySelector('#n2HotelBargainPreview');
         const categoryItems=()=>{
           const details=window.M386ExperienceDetails;
           return details?.itemCount(details.billableActivity(window.GameEngine,participants,root))??1;
         };
-        const costOpts=()=>({bodyActivity:'intimacy',intimacyPartners:guests,categoryItems:categoryItems()});
+        function energyQuote(){
+          const askFee=checked('n2HotelAskServiceFee'),bargainAmt=Number(bSel?.value)||0;
+          const outcome=calcHotelOutcome(actor,guests,askFee,model);
+          const tier=HOTEL_BARGAIN_TIERS.find(t=>t.amount===bargainAmt)||HOTEL_BARGAIN_TIERS[0];
+          const options={bodyActivity:'intimacy',intimacyPartners:guests,categoryItems:categoryItems()};
+          const base=model.energyCost(actor.id,outcome.energyCost,options).cost;
+          const success=model.energyCost(actor.id,outcome.energyCost+tier.extraEnergy,options).cost;
+          const current=model.getEnergy(actor.id);
+          const reason=current<success?'精力不足：当前 '+current+' 点，本次需 '+success+' 点'+
+            (tier.extraEnergy&&success>base?'（含讲价成功可能增加的消耗，可取消讲价）。':'。'):'';
+          return {askFee,bargainAmt,outcome,tier,options,base,success,reason};
+        }
         const sync=()=>{
-          const askFee=checked('n2HotelAskServiceFee');
-          const preview=calcHotelOutcome(actor,guests,askFee,model);
-          const bAmt=Number(bSel?.value)||0;
-          const bTier=HOTEL_BARGAIN_TIERS.find(t=>t.amount===bAmt)||HOTEL_BARGAIN_TIERS[0];
-          if(ePreview){
-            const base=model.energyCost(actor.id,preview.energyCost,costOpts());
-            const higher=model.energyCost(actor.id,preview.energyCost+bTier.extraEnergy,costOpts());
-            ePreview.textContent=String(base.cost)+(bTier.extraEnergy?'（若讲价成功共 '+higher.cost+'）':'');
-          }
+          const quote=energyQuote(),bAmt=quote.bargainAmt,bTier=quote.tier;
+          if(ePreview)ePreview.textContent=String(quote.base)+(bTier.extraEnergy?'（若讲价成功共 '+quote.success+'）':'');
+          if(eWarning){eWarning.hidden=!quote.reason;eWarning.textContent=quote.reason;}
           if(bPreview){
             if(bAmt>0){
               const ch=calcHotelBargainChance(actor,bAmt,model);
@@ -1441,7 +1448,7 @@
               bPreview.textContent='当前不讲价，无额外收益与额外精力消耗。';
             }
           }
-          submit.disabled=!mutual()||!canPay(actor,price);
+          submit.disabled=!mutual()||!canPay(actor,price)||Boolean(quote.reason);
         };
         root.addEventListener('change',sync);sync();
         window.M386ExperienceDetails?.bindActivity(root,()=>{
@@ -1453,17 +1460,13 @@
           if(!root.isConnected||!mutual()||!sameActor(actor)||!available()){back();return;}
           const eCheck=model.canSpendEnergy?model.canSpendEnergy(actor.id,'宜家酒店开房'):{ok:true};
           if(!eCheck.ok){if(invite)ui.toast?.(eCheck.msg,'warn');else hotel(ui,{ok:false,msg:eCheck.msg});return;}
-          if(categoryItems()>1){
-            const quote=calcHotelOutcome(actor,guests,checked('n2HotelAskServiceFee'),model);
-            const tier=HOTEL_BARGAIN_TIERS.find(t=>t.amount===Number(bSel?.value))||HOTEL_BARGAIN_TIERS[0];
-            const cost=model.energyCost(actor.id,quote.energyCost+tier.extraEnergy,costOpts()).cost;
-            if(model.getEnergy(actor.id)<cost){ui.toast?.('精力不足，所选项目最多需 '+cost+' 点，未扣款。','warn');return;}
-          }
           const agreedRisk=showRisk&&checked('n2HotelActorRisk')&&checked('n2HotelGuestRisk');
           const picks=window.M386ExperienceDetails?.activitySelection(root)||[];
           const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,participants,
             {types:picks.length?picks:undefined,force:agreedRisk,confirmLow:true});
           if(healthBlock){ui.toast?.(healthBlock,'warn');return;}
+          const energy=energyQuote();
+          if(energy.reason){sync();ui.toast?.(energy.reason,'warn');return;}
           if(price!==adultFee(actor,terms.hotel.price))return hotelConsent(ui,actor,guests,invite);
           submit.disabled=true;
           if(!model.pay(price)){
@@ -1475,18 +1478,16 @@
           if(!liveProtection&&agreedRisk){
             note=model.hotelPregnancy?.(actor,guests[0],[actor.id,guests[0].id])?.msg||'本次未触发生育剧情。';
           }
-          const askFee=checked('n2HotelAskServiceFee');
           model.recordHotelCheckin?.(participants,'宜家酒店');
           window.M386ExperienceDetails.withActivity(window.GameEngine,participants,root,()=>
             window.PrivateHistory?.recordMany?.(window.GameEngine,participants,{unprotected:agreedRisk,activity:'hotel'}));
           const xpNote=participants.map(p=>xp?.settle(p)||'').filter(Boolean).join(' ');
-          const bargainAmt=Number(bSel?.value)||0;
-          const bargain=resolveHotelBargain(actor,bargainAmt,model,Math.random);
-          const outcome=calcHotelOutcome(actor,guests,askFee,model,bargain.bonus);
+          const bargain=resolveHotelBargain(actor,energy.bargainAmt,model,Math.random);
+          const outcome=calcHotelOutcome(actor,guests,energy.askFee,model,bargain.bonus);
           const succubusOn=Boolean(model.hasSuccubusTraining?.(actor.id));
-          const totalEnergyCost=outcome.energyCost+bargain.extraEnergy;
+          const totalEnergyCost=energy.outcome.energyCost+bargain.extraEnergy;
           const totalReward=adultRevenue(actor,succubusOn?outcome.totalReward*2:outcome.totalReward);
-          const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房',costOpts()):null;
+          const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房',energy.options):null;
           let feeNote='';
           if(totalReward>0){
             const credited=model.credit(totalReward,actor.id);

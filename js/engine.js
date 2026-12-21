@@ -158,7 +158,7 @@
     enterSandbox(kind) {
       if(this.isSandbox() || !['copy','fresh','resume'].includes(kind))return {ok:false,msg:'当前不能进入此沙盒模式'};
       const prev=this.state, uid=this.uid;
-      const snapshot=this.exportSaveJSON();
+      const snapshot=JSON.stringify(this.savePayload());
       try {
         const stored=localStorage.getItem(PRACTICE_SAVE_KEY);
         this.saveBaseline.set(PRACTICE_SAVE_KEY,stored);
@@ -173,7 +173,7 @@
         }else if(!this.loadOrNew({raw:kind==='copy'?snapshot:stored,allowNew:false}).loaded) {
           throw Error('practice restore');
         }
-        this.writeLiveSave(this.exportSaveJSON());
+        this.writeLiveSave(JSON.stringify(this.savePayload()));
         return {ok:true,msg:'已进入独立沙盒。'};
       } catch {
         this.state=prev;this.uid=uid;this.selectSaveSlot('normal');
@@ -203,7 +203,7 @@
           const raw=localStorage.getItem(this.sandboxCheckpointKey());
           return raw ? this.importSaveJSON(raw) : {ok:false,msg:'你还没有保存测试快照。'};
         }
-        localStorage.setItem(this.sandboxCheckpointKey(),this.exportSaveJSON());
+        localStorage.setItem(this.sandboxCheckpointKey(),JSON.stringify(this.savePayload()));
         return {ok:true,msg:'已保存一份独立测试快照。'};
       }catch{return {ok:false,msg:'浏览器无法读写快照。'};}
     }
@@ -3203,7 +3203,9 @@
         return { ok: false, msg: '存档格式不正确或内容不完整，当前进度未改动。' };
       }
       try {
-        this.writeLiveSave(this.exportSaveJSON());
+        // Match the regular save path: indentation belongs in downloaded
+        // backups, not the browser's quota-limited live slot.
+        this.writeLiveSave(JSON.stringify(this.savePayload()));
       } catch (err) {
         this.state = previousState;
         this.uid = previousUid;

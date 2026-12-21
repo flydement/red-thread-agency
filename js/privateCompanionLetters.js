@@ -24,7 +24,8 @@
     if (typeof core?.snapshot !== 'function') return fail('私密伴侣功能暂不可用。');
     const snapshot = core.snapshot(eng,senderId);
     if (!snapshot?.people?.some(person => person.id === recipientId)) return fail('该人物当前不能接收私密伴侣邀请。');
-    if (snapshot.threads?.some(thread => Array.isArray(thread.participantIds) &&
+    // Closed conversations remain in the ledger but do not block a new invitation.
+    if (snapshot.threads?.some(thread => !thread?.ended && thread?.status !== 'ended' && Array.isArray(thread?.participantIds) &&
       thread.participantIds.includes(senderId) && thread.participantIds.includes(recipientId)))
       return fail('这两位已建立私密伴侣关系，请前往专属台账。');
     const eligibility = core.eligibility?.(eng,senderId,recipientId);
