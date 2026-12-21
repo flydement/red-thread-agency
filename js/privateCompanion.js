@@ -47,6 +47,8 @@
       if(adult(p)&&!window.MonasticLife?.isUnavailable(eng,p.id)&&!out.has(p.id))out.set(p.id,{person:p,kind,row,other});
     };
     for(const kind of ['marriages','dating','friends'])for(const row of active(eng,kind)){
+      if(kind!=='friends'&&(![row.male,row.female].every(p=>adult(p)&&!window.MonasticLife?.isUnavailable?.(eng,p.id))||
+        row.archived||row.endedDay>0||row.male.id===row.female.id))continue;
       add(row.male,kind,row,row.female);
       add(row.female,kind,row,row.male);
     }
@@ -212,6 +214,26 @@
     confirmations.get(eng.state)?.delete(id);
     return {ok:true,ended:true,msg:'已结束这段私密伴侣往来，旧记录和已登记子女计划保留。'};
   }
+  function closeOnMarriage(eng,marriage){
+    if(!marriage?.id||eng.isMarriageArchived(marriage)||![marriage.male,marriage.female].every(adult))return 0;
+    const a=marriage.male.id,b=marriage.female.id;
+    if(a===b)return 0;
+    let n=0;
+    for(const t of rows(eng)){
+      if(!sameParticipants(t,a,b))continue;
+      t.endedDay=today(eng);
+      t.endedReason='marriage';
+      t.endedMarriageId=marriage.id;
+      t.nextCheckDay=null;
+      confirmations.get(eng.state)?.delete(t.id);
+      n++;
+    }
+    return n;
+  }
+  function reconcileMarriages(eng){
+    if(!rows(eng).some(openThread))return 0;
+    return (eng.state.marriages||[]).reduce((n,m)=>n+closeOnMarriage(eng,m),0);
+  }
   function snapshot(eng,personId,{includeRoster=false}={}){
     if(!enabled(eng))return {enabled:false,people:[],threads:[]};
     const index=peopleIndex(eng),actor=personId?index.get(personId):null;
@@ -231,7 +253,7 @@
       const closed=ended(t),birthReason=closed?'这段往来已经结束。':connectionReason(eng,a,b)||(a&&b?willingness(a,b):'当前不可联络');
       const birth=birthReason?{reason:birthReason,active:null}:window.SecretFamily?.companionBirthOptions(eng,t.id,[a.person,b.person]);
       return {id:t.id,birthReason:birth?.reason||'',birthRemaining:birth?.active?.remaining??null,participantIds:[...t.participantIds],
-        ended:closed,endedDay:closed?t.endedDay:null,status:closed?'ended':t.discovered?'discovered':'private',
+        ended:closed,endedDay:closed?t.endedDay:null,endedByMarriage:closed&&t.endedReason==='marriage',status:closed?'ended':t.discovered?'discovered':'private',
         people,riskPercent:Math.round(pregnancyRisk([a?.person,b?.person])*100),count:Math.max(0,Math.floor(numeric(t.count))),chatCount:Math.max(0,Math.floor(numeric(t.chatCount))),
         giftCount:Math.max(0,Math.floor(numeric(t.giftCount))),affinity:clamp(numeric(t.affinity)),
         intimateCount:intimateCount(t),intimateToday:t.intimateLastDay===today(eng),intimacyReason:closed?'这段往来已经结束。':intimacyReason(eng,a,b),
@@ -423,5 +445,5 @@
     return found;
   }
   const count=(eng,personId,{includeEnded=true}={})=>enabled(eng)?rows(eng).filter(t=>validRow(t)&&(includeEnded||!ended(t))&&(!personId||t.participantIds.includes(personId))).length:0;
-  window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,end,act,intimate,cancelIntimate,weekly};
+  window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,end,act,intimate,cancelIntimate,weekly,closeOnMarriage,reconcileMarriages};
 })();

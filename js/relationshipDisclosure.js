@@ -16,9 +16,11 @@
   const seen=(eng,kind,id,pairId,actorId)=>rows(eng).some(r=>r.kind===kind&&r.incident===id&&r.pairId===pairId&&r.actorId===actorId);
   const matching=(eng,id)=>{
     for(const [slot,married] of [['marriages',true],['dating',false]])for(const pair of eng.state[slot]||[]){
-      if(married&&eng.isMarriageArchived(pair)||!people(pair).every(adult))continue;
-      const actor=people(pair).find(p=>p.id===id);
-      if(actor)return {pair,married,actor,partner:people(pair).find(p=>p.id!==id)};
+      const [a,b]=people(pair);
+      if(!pair||pair.archived||pair.endedDay>0||married&&eng.isMarriageArchived(pair)||
+        ![a,b].every(p=>adult(p)&&!window.MonasticLife?.isUnavailable?.(eng,p.id))||a.id===b.id)continue;
+      if(a.id===id)return {pair,married,actor:a,partner:b};
+      if(b.id===id)return {pair,married,actor:b,partner:a};
     }
     return null;
   };
@@ -266,5 +268,5 @@
     eng.saveGame();
     return {ok:true,msg:'已自愿加入共同照护，不改变孩子的亲生父母或主要照护人。'};
   }
-  window.RelationshipDisclosure={levels,methods,labels,mode,setMode,seen,react,experienceReaction,list,linkedFacts,disclose,discloseBatch,offerCare,identified};
+  window.RelationshipDisclosure={levels,methods,labels,mode,setMode,seen,currentPair:matching,react,experienceReaction,list,linkedFacts,disclose,discloseBatch,offerCare,identified};
 })();

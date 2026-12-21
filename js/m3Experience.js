@@ -74,13 +74,7 @@
   const min=(a,b)=>a>b?b:a;
   const fmt=n=>n.toLocaleString('zh-CN');
   const savedValue=(d,id)=>d&&Object.hasOwn(d,'p:'+id)?normalize(d['p:'+id]):0n;
-  function currentPartner(e,id){
-    const s=e.state,valid=r=>r?.male?.id&&r?.female?.id&&r.male.id!==r.female.id&&[r.male.id,r.female.id].includes(id);
-    const m=(s.marriages||[]).find(r=>valid(r)&&!e.isMarriageArchived(r));
-    const r=m||(s.dating||[]).find(valid);
-    const other=r?.male.id===id?r.female:r?.male;
-    return r&&adult(other)?other.id:'';
-  }
+  const currentPartner=(e,id)=>window.RelationshipDisclosure?.currentPair(e,id)?.partner.id||'';
   function summary(e,id,partner=currentPartner(e,id)){
     const d=entry(e,id)||{};
     const actual=normalize(d.actual335),bulk=min(count(e,id),normalize(d.playCount));
@@ -230,7 +224,8 @@
   function profileMarkup(p){
     const r=forPerson(E(),p);
     const stats=summary(E(),p.id),trained=trainingStats(E(),p.id).points;
-    const own=stats.partner&&N().lookup(stats.partner);
+    const current=window.RelationshipDisclosure?.currentPair(E(),p.id);
+    const currentName=String(current?.partner.name||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const details=window.M386ExperienceDetails;
     const metric=(name,value,key)=>'<div class="m386-metric" data-experience-metric="'+key+'"><dt>'+name+
       '</dt><dd>'+fmt(value)+'<small> 次</small></dd></div>';
@@ -243,10 +238,11 @@
       fmt(details?.peopleCount(E(),p.id)??0n)+' <small>人</small></dd></div></dl>'+
       '<dl class="m386-metrics">'+metric('使用安全措施',stats.protectedCount,'protected')+
       metric('未使用安全措施',stats.unprotected,'unprotected')+'</dl>'+
-      (stats.partner?'<h4 class="m386-subhead">对现任伴侣</h4><dl class="m386-metrics m386-three">'+
+      (stats.partner?'<h4 class="m386-subhead">对现任伴侣'+(currentName?' · '+currentName:'')+
+        '（'+(current?.married?'已婚':'交往中')+'）</h4><dl class="m386-metrics m386-three">'+
         metric('已坦白',stats.disclosed,'disclosed')+metric('未坦白',stats.unshared,'unshared')+
         metric('共同参与',stats.together,'shared')+'</dl>':'<p class="m386-caption">没有现任伴侣，暂不区分已坦白与未坦白。</p>')+
-      (own&&stats.unshared?'<button type="button" class="btn-subtle" id="m335DiscloseExperience">向现任伴侣分享次数</button>':'')+
+      (stats.partner&&stats.unshared?'<button type="button" class="btn-subtle" id="m335DiscloseExperience">向现任伴侣分享次数</button>':'')+
       (details?.statsMarkup(E(),p.id,stats.total)||'')+
       (window.M393PerformanceStats?.markup(E(),p.id)||'')+
       '<details class="m386-subfold"><summary>统计说明</summary><div class="m386-fold-content">'+

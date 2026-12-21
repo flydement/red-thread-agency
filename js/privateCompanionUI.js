@@ -55,9 +55,8 @@
     const ownActive=myThreads.filter(t=>!t.ended).length,listMode=draft.listMode||'all';
     const shownThreads=visibleScope.filter(t=>matchesMode(t,listMode));
     const state=eng.state;
-    const incumbent=actor?[...(state.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m)),...(state.dating||[])]
-      .map(r=>[r.male?.id,r.female?.id]).find(ids=>ids.includes(actor.id)):null;
-    const targetPool=onRoster?people.filter(p=>p.id!==actor?.id&&!(incumbent||[]).includes(p.id)):[];
+    const incumbent=actor?window.RelationshipDisclosure?.currentPair(eng,actor.id):null;
+    const targetPool=onRoster?people.filter(p=>p.id!==actor?.id&&p.id!==incumbent?.partner.id):[];
     const query=draft.query.trim().toLowerCase();
     const matches=targetPool.filter(p=>!query||[p.name,p.relationshipLabel,p.gender==='F'?'女':'男',p.age].some(x=>String(x??'').toLowerCase().includes(query)));
     const options=targetPool.map(p=>`<option value="${esc(p.id)}"${p.id===draft.target?' selected':''}>${esc(personName(p)+' · '+(p.relationshipLabel||'成年人物'))}</option>`).join('');
@@ -69,7 +68,7 @@
     const peer=active&&active.people.find(p=>p.id!==actor?.id);
     const canEnd=Boolean(active&&lockedActor&&actor?.id===lockedActor&&window.N2?.actor()?.id===lockedActor);
     const currentCheck=peer?how(peer):null;
-    const currentPartner=peer&&incumbent?.includes(peer.id)?window.PrivatePartnerDaily.view(eng,actor.id):null;
+    const currentPartner=peer&&incumbent?.partner.id===peer.id?incumbent:null;
     const threadLabel=t=>`私密沟通 ${t.intimateCount||0} 次 · 好感 ${t.affinity||0}/100${t.discovered?' · 已发现':t.discoveryRisk?' · 发现风险 '+t.discoveryRisk+'%':''}`;
     const social=actor&&target?api.socialView(eng,actor.id,target.id):null;
     const depth=Object.entries(api.topics||{});
@@ -78,7 +77,7 @@
       const people=t.people||[];
       const names=people.map(p=>p.name).join(' 与 ');
       const who=actingFor(t),switches=who&&who.id!==actor?.id;
-      const status=t.ended?'已结束':t.intimateToday?'今日已记录':t.intimacyReason?'暂不可记录':'今日可记录';
+      const status=t.ended?(t.endedByMarriage?'结婚后已结束':'已结束'):t.together?'现任伴侣':t.intimateToday?'今日已记录':t.intimacyReason?'暂不可记录':'今日可记录';
       const state=t.ended?'muted':t.intimateToday?'done':t.intimacyReason?'muted':'ready';
       return `<article class="pc-thread pc-thread-card${active?.id===t.id?' is-current':''}" data-pc-thread-row="${esc(t.id)}">
         <div class="pc-thread-people">${people.map(p=>{
@@ -113,8 +112,8 @@
       <p class="item-desc">${active.incumbentRisk?'与现任之外的人私聊有被发现的可能；被发现时可能影响原有交往或婚姻。':'聊天与礼物只作用于这段沟通，不改变匿名或第三方记录。'}</p>
       ${currentCheck&&!currentCheck.ok?`<p class="item-desc">${esc(currentCheck.reason||currentCheck.msg)}</p>`:''}
       ${currentPartner?`<div class="county-plan">
-        <p class="item-desc">这位人物已成为现任。若继续从旧台账联系，会触发一次尴尬事件，使当前关系的${currentPartner.married?'满意度':'感情度'}减半。</p>
-        <button type="button" class="btn-subtle" id="pcAwkward" ${currentPartner.pair.privateCompanionAwkward?'disabled':''}>从旧台账联系现任（${currentPartner.pair.privateCompanionAwkward?'已处理':'关系减半'}）</button>
+        <p class="item-desc">这位人物是现任伴侣。两人共同参与的记录不算隐瞒，也不会扣减感情度或满意度。</p>
+        ${lockedActor?`<button type="button" class="btn-subtle" id="pcOpenCurrentPartner">打开伴侣私密邀约</button>`:''}
       </div>`:''}
       <div class="pc-disclosure-stack">
         ${socialFolds('action',currentCheck&&!currentCheck.ok)}
@@ -382,9 +381,9 @@
         else panel.querySelectorAll('[data-pc-intimate-person]').forEach(el=>{el.disabled=true;});
       }));
     }));
-    host.querySelector('#pcAwkward')?.addEventListener('click',()=>{
-      if(!actor||!peer||!active)return;
-      commit(window.PrivatePartnerDaily.awkward(eng,actor.id,peer.id,active.id));
+    host.querySelector('#pcOpenCurrentPartner')?.addEventListener('click',()=>{
+      if(window.N2?.actor()?.id===actor?.id&&window.M3PartnerInvites?.view()?.other.id===peer?.id)
+        window.M3PartnerInvites.open(ui);
     });
     host.querySelectorAll('[data-pc-social]').forEach(btn=>btn.addEventListener('click',()=>{
       if(!target||!actor)return;

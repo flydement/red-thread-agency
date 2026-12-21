@@ -578,6 +578,7 @@
             if(this.isSandbox()&&parsed.saveMode==='practice')window.TodayPressure?.hydrate(this);
             else delete parsed.sandboxPressureMode;
             if(live)this.saveBaseline.set(key,raw);
+            window.PrivateCompanion?.reconcileMarriages(this);
             return { loaded: true, state: this.state };
           }
         }
@@ -2739,6 +2740,7 @@
       };
       window.HouseholdRelations.attachContinuations(marriage);
       this.state.marriages.unshift(marriage);
+      window.PrivateCompanion?.closeOnMarriage(this,marriage);
       window.FamilyLife.attachPremaritalChildren(this,marriage);
       window.ChildCustody.attach(this,marriage);
       this.state.members = this.state.members.filter(m => m.id !== male.id && m.id !== female.id);
@@ -4016,6 +4018,7 @@
       this.ensureMarriagePatience(marriageRecord);
       window.HouseholdRelations.attachContinuations(marriageRecord);
       this.state.marriages.unshift(marriageRecord);
+      window.PrivateCompanion?.closeOnMarriage(this,marriageRecord);
       window.FamilyLife.attachPremaritalChildren(this,marriageRecord);
       window.ChildCustody.attach(this,marriageRecord);
       if (male.gender === female.gender) {
@@ -6441,6 +6444,7 @@
       this.ensureMarriagePatience(marriageRecord);
       window.HouseholdRelations.attachContinuations(marriageRecord);
       this.state.marriages.unshift(marriageRecord);
+      window.PrivateCompanion?.closeOnMarriage(this,marriageRecord);
       window.FamilyLife.attachPremaritalChildren(this,marriageRecord);
       window.ChildCustody.attach(this,marriageRecord);
       if(personal){

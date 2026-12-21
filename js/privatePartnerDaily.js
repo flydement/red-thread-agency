@@ -12,14 +12,11 @@
   const has=(pair,id)=>pair?.male?.id===id||pair?.female?.id===id;
   function view(eng,id){
     if(window.CountyChronicle.data(eng.state).adults!==true)return null;
-    const s=eng.state, married=(s.marriages||[]).find(m=>m&&!eng.isMarriageArchived(m)&&has(m,id));
-    const pair=married||(s.dating||[]).find(p=>has(p,id));
-    if(!pair||pair.male.id===pair.female.id||![pair.male,pair.female].every(p=>window.PrivateHistory.adult(p)&&!p.dead&&!p.deceased&&!p.arrested&&
-      !['dead','deceased','arrested','archived','ordained'].includes(p.status)&&!window.MonasticLife?.isUnavailable?.(eng,p.id)))return null;
+    const s=eng.state,current=window.RelationshipDisclosure?.currentPair(eng,id);
+    if(!current)return null;
+    const {pair,married,actor:member,partner}=current;
     const key=keyOf(pair);
     const topic=pair.privateDaily?.day===s.day&&(!pair.privateDaily.pairKey||pair.privateDaily.pairKey===key)?pair.privateDaily:null;
-    const member=[pair.male,pair.female].find(p=>p.id===id);
-    const partner=member===pair.male?pair.female:pair.male;
     const people=[member,partner];
     const pending=reliefIntent.get(pair);
     const reliefIds=pending?.day===s.day&&pending.key===key?pending.ids:[];
@@ -98,22 +95,7 @@
     if(legacyCompleted||before.length!==free.size||before.some(id=>!free.has(id)))eng.saveGame();
     return {ok:true,msg:willing?(needsRelief?'仅记录这位人物的临时意愿。对方仍可拒绝，双方确认前不会扣款。':'已记录这一方的同意，另一方仍可拒绝。'):'已撤回这一方的同意，未登记亲密经历。'};
   }
-  function awkward(eng,id,otherId,threadId){
-    const ctx=view(eng,id);
-    if(!ctx||ctx.partner.id!==otherId)return {ok:false,msg:'这不是当前伴侣，不触发尴尬沟通。'};
-    const exists=window.PrivateCompanion.snapshot(eng,id).threads?.some(t=>t.id===threadId&&t.people.some(p=>p.id===otherId));
-    if(!exists)return {ok:false,msg:'仅能处理已存在、且双方后来成为伴侣的台账记录。'};
-    if(ctx.pair.privateCompanionAwkward===true)return {ok:false,msg:'这段关系已经处理过一次尴尬沟通，不会重复扣减。'};
-    const stat=ctx.married?'satisfaction':'affection';
-    const before=Number.isFinite(ctx.pair[stat])?ctx.pair[stat]:60;
-    ctx.pair[stat]=Math.floor(clamp(before)/2);
-    ctx.pair.privateCompanionAwkward=true;
-    const text=`${ctx.member.name}与${ctx.partner.name}认出对方就是现任，聊到旧台账时气氛忽然冷了下来。`;
-    ctx.pair.lastEventNote=text;
-    eng.addEventLog('尴尬沟通',text,'crisis');
-    eng.saveGame();
-    return {ok:true,msg:`触发「尴尬沟通」。${ctx.married?'满意度':'感情度'}由 ${before} 降至 ${ctx.pair[stat]}；不计私密沟通次数。`};
-  }
+  const awkward=()=>({ok:false,msg:'与现任伴侣的往来不算隐瞒，不扣减关系数值。'});
   const clearRelief=pair=>Boolean(pair&&reliefIntent.delete(pair));
   window.PrivatePartnerDaily={topics,view,talk,decide,awkward,clearRelief};
 })();
