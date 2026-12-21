@@ -692,3 +692,29 @@
 #anonymousParticipants .m3139-anonymous-match {display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:8px;align-items:end;margin-top:8px}
 #anonymousParticipants .m3139-anonymous-match label {min-width:0;display:grid;gap:4px}
 #anonymousParticipants .m3139-anonymous-match :is(select,button) {width:100%;min-width:0;min-height:44px}
+
+#anonymousParticipants #anonymousSelected {display:grid;grid-template-columns:minmax(0,1fr)}
+#anonymousParticipants .m3141-companion-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}
+#anonymousParticipants .m3141-companion-cards .anonymous-person-card {display:grid;grid-template-rows:1fr auto;min-width:0}
+#anonymousParticipants .anonymous-person-card .anonymous-card-info {font-size:.9rem;height:100%;min-height:44px;align-items:center}
+#anonymousParticipants .anonymous-card-info .item-desc {font-size:.78rem;line-height:1.35}
+#anonymousParticipants .anonymous-picker-grid {grid-auto-rows:1fr;align-items:stretch}
+#anonymousParticipants .anonymous-picker-grid label {display:grid;grid-template-rows:auto 1fr;gap:4px}
+#anonymousParticipants .anonymous-picker-grid :is(select,.m3103-picker-button) {width:100%;min-height:44px;align-self:stretch;min-width:0;line-height:1.25}
+#anonymousParticipants .anonymous-picker-grid .m3103-picker-button > span:first-child {white-space:normal;overflow-wrap:anywhere}
+#anonymousParticipants .anonymous-picker-grid .m3141-companion-cards .avatar-thumb {flex:none}
+.m3141-picker-fold,.m3141-scene-fold {min-width:0;margin:7px 0;border:1px solid #dacbb8;border-radius:8px;padding:5px 8px;background:#fbf6ed}
+.m3141-picker-fold > summary,.m3141-scene-fold > summary {min-height:44px;align-content:center;cursor:pointer;padding:4px 2px}
+.m3141-picker-fold > summary small,.m3141-scene-fold > summary small {margin-inline-start:.4rem;color:var(--text-muted);font-size:.76rem}
+.m3141-picker-fold .anonymous-picker-shell {margin:0;padding:0;border:0;background:transparent}
+#anonymousVenueControls .m3141-scene-fold .anonymous-venue-actions,
+#anonymousVenueControls .m3141-scene-fold .anonymous-event-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:6px}
+#anonymousVenueControls .m3141-scene-fold :is(.anonymous-venue-actions button,.anonymous-event) {min-width:0;min-height:44px;padding:6px;font-size:.9rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+#anonymousVenueControls .m3141-scene-fold .anonymous-event {display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:start;gap:3px}
+#anonymousVenueControls .m3141-scene-fold .anonymous-event small {font-size:.76rem}
+@media(max-width:440px) {
+  #privateCompanionDesk .pc-list-filter {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:441px) and (max-width:850px) {
+  #privateCompanionDesk .pc-list-filter {grid-template-columns:repeat(4,minmax(0,1fr))}
+}

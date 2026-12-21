@@ -232,8 +232,8 @@
     return byRole.get(role);
   };
   function markup(ui,eng) {
-    const chosen=current(eng).venue;
-    return `<details class="county-plan anonymous-venue-section" id="anonymousVenueSection" open>
+    const state=current(eng),chosen=state.venue;
+    return `<details class="county-plan anonymous-venue-section" id="anonymousVenueSection" ${state.venueOpen===false?'':'open'}>
       <summary>场景与人物对话</summary>
       <label class="anonymous-venue-picker"><span>选择场地</span>
         <select id="anonymousVenueSelect">${Object.entries(venues).map(([id,v])=>
@@ -258,7 +258,8 @@
     const log=pane.querySelector('#anonymousVenueDialogue');
     const notice=pane.querySelector('#anonymousVenueNotice');
     if(!picker)return null;
-    const esc=x=>ui.escapeAttr(String(x));
+    const esc=x=>ui.escapeAttr(String(x)),venueFold=picker.closest('details');
+    venueFold?.addEventListener('toggle',()=>{if(venueFold.isConnected)state.venueOpen=venueFold.open;});
     let people=[];
     function clearRoute(all=true){
       stage.querySelectorAll(all?'.is-route,.is-destination':'.is-route').forEach(el=>{
@@ -374,26 +375,33 @@
         btn.setAttribute('aria-pressed',String(selected));
       });
       notice.textContent=state.notice;
+      for(const fold of controls.querySelectorAll('[data-anonymous-scene-fold]'))state[fold.dataset.anonymousSceneFold]=fold.open;
       controls.innerHTML=actor?`<p class="item-desc anonymous-scene-identity" id="anonymousVenueIdentity">当前扮演：${esc(actor.name)}${target?' · 对话对象：'+esc(target.name):' · 还未选对话对象'}</p>
         <label class="anonymous-target-picker"><span>对话对象</span><select id="anonymousSceneTarget">
           <option value="">请选择人物</option>
           ${people.filter(p=>p.id!==actor.id).map(p=>`<option value="${esc(p.id)}" ${p.id===state.target?'selected':''}>${esc(p.name)}</option>`).join('')}
         </select></label>
         ${pair?`<div id="anonymousVenueRapport"><label>本次匿名好感：<strong>${score}/100</strong><progress value="${score}" max="100"></progress></label></div>`:''}
+        <details class="m3141-scene-fold" data-anonymous-scene-fold="topicsOpen" ${state.topicsOpen===false?'':'open'}>
+          <summary><strong>对话选项</strong><small>聊天、资料与好友</small></summary>
         <div class="anonymous-venue-actions">
           <button type="button" class="btn-subtle" data-anonymous-scene-action="profile">查看当前人物资料</button>
           ${target&&!lockedActorId?'<button type="button" class="btn-subtle" data-anonymous-scene-action="swap">改为扮演对方</button>':''}
           ${target?Object.entries(topics).map(([id,t])=>`<button type="button" class="btn-subtle" data-anonymous-scene-action="${id}">${esc(t.label)}</button>`).join(''):''}
           ${pair?isFriend?'<span class="item-desc">已是朋友</span>':`<button type="button" class="btn-subtle" data-anonymous-scene-action="friend">邀请成为朋友</button>`:''}
-        </div>
-        ${pair&&available.length?`<section class="anonymous-extras" aria-label="场景活动"><strong>场景活动</strong>
+        </div></details>
+        ${pair&&available.length?`<details class="anonymous-extras m3141-scene-fold" data-anonymous-scene-fold="eventsOpen" ${state.eventsOpen?'open':''}>
+          <summary><strong>场景活动</strong><small>${available.length} 项</small></summary>
           <p class="item-desc">每组人物在每个场地的同一活动，本次只能参加一次。${lockedActorId?'付费按人物私人钱包在完成后结算。':'付费仅扣游戏币。'}</p>
           <div class="anonymous-event-grid">${available.map(([id,event])=>{
             const used=state.used.has(eventKey(id));
             return `<button type="button" class="btn-subtle anonymous-event" data-anonymous-venue-event="${esc(id)}" ${used?'disabled':''}>
               <strong>${esc(event.label)}</strong><small>${used?'本次已完成':event.cost?'¥'+Number(event.cost).toLocaleString('zh-CN'):'免费'}${used?'':' · 好感 +'+event.gain}</small>
             </button>`;
-          }).join('')}</div></section>`:''}`:'<p class="item-desc">尚未选择扮演的人物。</p>';
+          }).join('')}</div></details>`:''}`:'<p class="item-desc">尚未选择扮演的人物。</p>';
+      controls.querySelectorAll('[data-anonymous-scene-fold]').forEach(fold=>fold.addEventListener('toggle',()=>{
+        if(fold.isConnected)state[fold.dataset.anonymousSceneFold]=fold.open;
+      }));
       log.innerHTML=state.lines.map(r=>`<li><p><strong>${esc(r.actor)}：</strong>${esc(r.say)}</p><p><strong>${esc(r.target)}：</strong>${esc(r.reply)}</p></li>`).join('');
     }
     picker.addEventListener('change',()=>{

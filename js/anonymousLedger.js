@@ -398,7 +398,7 @@
     return exposures;
   }
 
-  const drafts=new WeakMap(), completedFriends=new WeakMap();
+  const drafts=new WeakMap(), completedFriends=new WeakMap(), pickerFolds=new WeakMap();
   const scope=()=>identity()?.id??null;
   const ownData=(map,state)=>{const entry=map.get(state);return entry?.scope===scope()?entry.data:undefined;};
   const setOwnData=(map,state,data)=>map.set(state,{scope:scope(),data});
@@ -429,7 +429,7 @@
       <label>搜索人物 <input type="search" data-anonymous-query placeholder="姓名、性别、年龄或关系状态" autocomplete="off"></label>
       <span class="item-desc" data-anonymous-match-count role="status">找到 ${people.length} 位人物</span>
       <div class="anonymous-picker-grid">${Array.from({length:maximum},(_,i)=>{
-        if(i===0&&actor)return `<select ${attr} class="m3139-fixed-participant" aria-label="参与者 1（当前主角）" hidden disabled><option value="${ui.escapeAttr(actor.id)}" selected>${ui.escapeAttr(actor.name)}</option></select>`;
+        if(i===0&&actor)return `<input ${attr} class="m3139-fixed-participant" type="hidden" value="${ui.escapeAttr(actor.id)}" hidden disabled>`;
         return `<label><span>${actor?'同伴 '+i:'参与者 '+(i+1)}${i>=minimum?'<small>可选</small>':''}</span><select ${attr} aria-label="参与者 ${i+1}"><option value="">${i<minimum?'请选择人物':'可留空'}</option>${opts}</select></label>`;
       }).join('')}</div>
       </div>`;
@@ -442,14 +442,15 @@
     if(!shell)return;
     const filter=shell.dataset.filter||'all';
     const words=(shell.querySelector('[data-anonymous-query]')?.value||'').trim().split(/\s+/).map(searchValue).filter(Boolean);
-    const source=picks.find(p=>!p.hidden)||picks[0],fixed=picks.find(p=>p.hidden)?.value;
+    const source=picks.find(p=>p.options),fixed=picks.find(p=>!p.options)?.value;
+    if(!source)return;
     const matches=new Set([...source.options].filter(opt=>opt.value&&opt.value!==fixed&&
       (filter==='all'||opt.dataset.personStatus===filter)&&words.every(word=>searchValue(opt.dataset.personQuery||opt.textContent).includes(word)))
       .map(opt=>opt.value));
     const count=shell.querySelector('[data-anonymous-match-count]');
     if(count)count.textContent=matches.size?'找到 '+matches.size+(fixed?' 位候选同伴':' 位人物'):'没有符合条件的人物。已选人物保留。';
     picks.forEach(p=>{
-      for(const opt of p.options){
+      for(const opt of (p.options||[])){
         const filtered=Boolean(opt.value&&opt.value!==p.value&&!matches.has(opt.value));
         opt.hidden=filtered;
         opt.disabled=filtered||opt.value!==p.value&&used.has(opt.value);
@@ -530,6 +531,7 @@
     const eng = window.GameEngine, escape = s => ui.escapeAttr(String(s));
     const people = candidates(eng),actor=identity();
     const cases=new Map();
+    const currentFold=ownData(pickerFolds,eng.state);
     for(const row of visibleOutside(eng,actor))
       if(!cases.has(row.row.person.id))cases.set(row.row.person.id,row);
     pane.innerHTML = `${tabs}<section class="county-card anonymous-desk m342-anonymous-desk" aria-label="匿名者台账">
@@ -547,13 +549,15 @@
       <section id="anonymousParticipants" class="anonymous-desk-part" tabindex="-1" aria-label="选择参与者">
       <h3>参与者</h3>
       <div id="anonymousSelected" class="anonymous-selected-grid" aria-label="已选人物"></div>
+      <details class="m3141-picker-fold" id="anonymousPickerFold" ${currentFold===false?'':'open'}>
+        <summary><strong>${actor?'选择同伴':'选择参与者'}</strong><small id="anonymousPickerFoldCount"></small></summary>
       ${picker(ui,eng,people,'data-anonymous-person',actor)}
       <div class="m3139-anonymous-match">
         <label>匹配人数 <select id="anonymousAutoSize">${Array.from({length:maximum-minimum+1},(_,i)=>`<option value="${i+minimum}">${i+minimum} 人</option>`).join('')}</select></label>
         <button class="btn-subtle" type="button" id="anonymousAutoMatch">自动匹配</button>
       </div>
       <p class="item-desc" id="anonymousAutoFeedback" role="status"></p>
-      </section>
+      </details></section>
       ${window.AnonymousVenues.markup(ui,eng)}
       <section id="anonymousEnrollment" class="anonymous-desk-part" tabindex="-1" aria-label="交流登记">
       <h3>交流登记</h3>
@@ -584,6 +588,10 @@
     const picks = [...pane.querySelectorAll('[data-anonymous-person]')];
     const buttons = [...pane.querySelectorAll('[data-anonymous-mode]')];
     bindPickerFilter(picks);
+    const pickerFold=pane.querySelector('#anonymousPickerFold'),foldCount=pane.querySelector('#anonymousPickerFoldCount');
+    pickerFold?.addEventListener('toggle',()=>{
+      if(pickerFold.isConnected&&(actor?.id??null)===scope())setOwnData(pickerFolds,eng.state,pickerFold.open);
+    });
     const pickerCount=pane.querySelector('#anonymousPickerCount');
     pane.querySelectorAll('[data-anonymous-jump]').forEach(btn=>btn.addEventListener('click',()=>{
       const target=pane.querySelector('#'+btn.dataset.anonymousJump);
@@ -602,6 +610,7 @@
     function sync(rebuild=false){
       const ids=selected();
       pickerCount.textContent=ids.length+'/'+maximum;
+      if(foldCount)foldCount.textContent=actor?'已选 '+Math.max(0,ids.length-1)+' / '+(maximum-1)+' 位同伴':'已选 '+ids.length+' / '+maximum+' 位';
       const valid=ids.length>=minimum&&new Set(ids).size===ids.length;
       const mothers=valid?possibleMothers(eng,ids.map(id=>byId.get(id))):[];
       const allowed=mothers.filter(p=>consented(eng,p));
@@ -611,7 +620,10 @@
           chooser.innerHTML=valid?window.M386ExperienceDetails?.activityMarkup(eng,people)||'':'';
           window.M386ExperienceDetails?.bindActivity(chooser,()=>{willing.checked=false;sync();});
         }
-        cards.innerHTML=ids.map(id=>participantCard(ui,eng,byId.get(id),cases.get(id),actor)).join('')||'<p class="item-desc">还没选人。选中后，头像和状态会显示在这里。</p>';
+        const card=id=>participantCard(ui,eng,byId.get(id),cases.get(id),actor);
+        const companionIds=actor?ids.filter(id=>id!==actor.id):ids;
+        cards.innerHTML=(actor&&ids.includes(actor.id)?card(actor.id):'')+(companionIds.length?
+          '<div class="m3141-companion-cards">'+companionIds.map(card).join('')+'</div>':!actor?'<p class="item-desc">还没选人。选中后会显示头像和状态。</p>':'');
         venue?.refresh(ids.map(id=>byId.get(id)));
         holder.innerHTML=allowed.length?allowed.map(p=>`<label style="display:flex;gap:.4em;align-items:flex-start"><input type="checkbox" value="${escape(p.id)}"> ${escape(p.name)}</label>`).join(''):'<p class="item-desc">暂无符合条件且明确同意的参与者。</p>';
         replies.innerHTML=mothers.map(p=>{
@@ -670,7 +682,7 @@
     pane.querySelector('#anonymousAutoMatch')?.addEventListener('click',()=>{
       const size=Number(pane.querySelector('#anonymousAutoSize').value);
       const ids=selected();
-      const pool=[...new Set(picks.flatMap(el=>[...el.options].filter(o=>o.value&&!o.hidden&&!o.disabled).map(o=>o.value)))].filter(id=>byId.has(id));
+      const pool=[...new Set(picks.flatMap(el=>[...(el.options||[])].filter(o=>o.value&&!o.hidden&&!o.disabled).map(o=>o.value)))].filter(id=>byId.has(id));
       const status=pane.querySelector('#anonymousAutoFeedback');
       const out=recommend(eng,pool,ids,size);
       if(!out){

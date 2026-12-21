@@ -48,9 +48,12 @@
     const actingFor=t=>t.ended?null:isMine(t)?actor:t.people.find(p=>!p.unavailable&&operable.has(p.id));
     const scope=lockedActor?'mine':draft.listScope||'all';
     const visibleScope=scope==='mine'?myThreads:[...myThreads,...threads.filter(t=>!isMine(t))];
-    const listModes={all:'全部',ready:'今日可记录',done:'今日已记录'};
-    const matchesMode=(t,mode)=>mode==='all'||(!t.ended&&((mode==='done'&&t.intimateToday)||(mode==='ready'&&!t.intimacyReason)));
-    const shownThreads=visibleScope.filter(t=>matchesMode(t,draft.listMode||'all'));
+    const listModes={all:'全部',ready:'今日可记录',done:'今日已记录',ended:'已结束'};
+    const matchesMode=(t,mode)=>mode==='ended'?t.ended:!t.ended&&
+      (mode==='all'||mode==='done'&&t.intimateToday||mode==='ready'&&!t.intimacyReason);
+    const activeCount=visibleScope.filter(t=>!t.ended).length,endedCount=visibleScope.length-activeCount;
+    const ownActive=myThreads.filter(t=>!t.ended).length,listMode=draft.listMode||'all';
+    const shownThreads=visibleScope.filter(t=>matchesMode(t,listMode));
     const state=eng.state;
     const incumbent=actor?[...(state.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m)),...(state.dating||[])]
       .map(r=>[r.male?.id,r.female?.id]).find(ids=>ids.includes(actor.id)):null;
@@ -88,7 +91,7 @@
         <div class="pc-thread-count"><span>累计私密沟通</span><strong>${t.intimateCount||0}</strong><span>次</span></div>
         <div class="pc-thread-meta">
           <div class="pc-thread-metrics"><span class="pc-thread-status is-${state}">${status}</span><span>好感 ${t.affinity||0}/100</span>
-          ${t.discovered?'<span class="pc-thread-alert">已被发现</span>':t.discoveryRisk?`<span class="pc-thread-alert">发现风险 ${t.discoveryRisk}%</span>`:''}</div>
+          ${t.discovered?'<span class="pc-thread-alert">已被发现</span>':!t.ended&&t.discoveryRisk?`<span class="pc-thread-alert">发现风险 ${t.discoveryRisk}%</span>`:''}</div>
           ${who?`<button type="button" class="pc-thread-cta btn-subtle" data-pc-thread="${esc(t.id)}" aria-label="${esc((switches?'以 '+who.name+' 的身份打开 ':'打开 ')+names+' 的互动')}"${active?.id===t.id?' aria-current="true"':''}>${switches?esc('以 '+who.name+' 互动'):'互动 ›'}</button>`:'<span class="pc-thread-cta pc-thread-readonly">仅查看记录</span>'}
         </div>
       </article>`;
@@ -136,15 +139,15 @@
     </details>`:'';
     const rosterSection=`
       <section class="pc-list" aria-label="私密伴侣列表">
-        <div class="pc-list-head"><h3>私密伴侣列表</h3><span class="county-tag">${shownThreads.length} / ${visibleScope.length}</span></div>
+        <div class="pc-list-head"><h3>私密伴侣列表</h3><span class="county-tag">${shownThreads.length} / ${listMode==='ended'?endedCount:activeCount}</span></div>
         ${!lockedActor&&threads.length?`<div class="pc-list-scope" role="group" aria-label="私密伴侣列表范围">
           <button type="button" class="btn-subtle" data-pc-list-scope="all" aria-pressed="${scope==='all'}">全部关系 ${threads.length}</button>
           <button type="button" class="btn-subtle" data-pc-list-scope="mine" aria-pressed="${scope==='mine'}">当前身份 ${myThreads.length}</button>
         </div>`:''}
         ${visibleScope.length?`<div class="pc-list-filter" role="group" aria-label="筛选私密伴侣状态">${Object.entries(listModes).map(([key,label])=>
-          `<button type="button" class="btn-subtle" data-pc-list-mode="${key}" aria-pressed="${(draft.listMode||'all')===key}">${label} ${visibleScope.filter(t=>matchesMode(t,key)).length}</button>`).join('')}</div>`:''}
+          `<button type="button" class="btn-subtle" data-pc-list-mode="${key}" aria-pressed="${listMode===key}">${label} ${visibleScope.filter(t=>matchesMode(t,key)).length}</button>`).join('')}</div>`:''}
         <div class="pc-thread-list">${shownThreads.length?shownThreads.map(threadCard).join(''):visibleScope.length?
-          '<p class="item-desc">没有符合这个筛选条件的关系。</p>':!lockedActor&&scope==='mine'&&threads.length?
+          `<p class="item-desc">${listMode==='all'?'没有进行中的关系；可在「已结束」查看旧记录。':'没有符合这个筛选条件的关系。'}</p>`:!lockedActor&&scope==='mine'&&threads.length?
           '<p class="item-desc">当前身份没有关系记录，可切换到全部关系。</p>':'<p class="item-desc">还没有沟通记录。从上方选人主动发起，或先接受县城来信中的专属邀请。</p>'}</div>
       </section>`;
     const selectedPortrait=target?(()=>{
@@ -156,7 +159,7 @@
         `<div class="pc-thread-person pc-selected-person">${content}</div>`;
     })():'';
     host.innerHTML=tabs+`<section class="county-panel pc-desk" aria-label="私密伴侣沟通" id="privateCompanionDesk">
-      <div class="county-title"><h2 class="section-heading">私密伴侣台账 <span class="relationship-tab-count" aria-label="${(lockedActor?myThreads:threads).length} 段关系记录">${(lockedActor?myThreads:threads).length}</span></h2></div>
+      <div class="county-title"><h2 class="section-heading">私密伴侣台账 <span class="relationship-tab-count" aria-label="${lockedActor?ownActive:threads.filter(t=>!t.ended).length} 段仍在往来的关系">${lockedActor?ownActive:threads.filter(t=>!t.ended).length}</span></h2></div>
       <p class="item-desc">这里只记录与现任之外的往来。聊天或送礼可增加好感，满 60 后可发起或接受专属邀请。</p>
       ${!model.enabled?'<p class="county-plan">请先开启成人关系与家庭剧情。</p>':!actor?`<p class="county-plan">暂无可操作的成年人物，可查看既有记录。</p>${rosterSection}`:`
       <div class="pc-selects${lockedActor?' pc-locked-selects':''}">${lockedActor?`<div class="pc-locked-actor"><span>当前身份</span> <strong>${esc(actor.name)}</strong><small id="pcActorMarital">${esc(marriageStatus(actor,full))}</small></div>`: `<label>当前操作身份
@@ -191,7 +194,7 @@
       </section>`;
 
     const personalBadge=lockedActor&&host.querySelector('[data-msub="private-companion"]');
-    if(personalBadge&&model.enabled)personalBadge.textContent='私密伴侣 ('+myThreads.length+')';
+    if(personalBadge&&model.enabled)personalBadge.textContent='私密伴侣 ('+ownActive+')';
     function render({focus='',scroll=false}={}){
       if(!host.isConnected)return;
       const prior=scroll?null:ui.captureScrollState?.();

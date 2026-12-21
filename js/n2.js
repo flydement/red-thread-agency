@@ -1280,7 +1280,7 @@
     const ownFriends=ui.activeTab==='manage'?personalFriendRows(e,a.id):[];
     const frCount=ownFriends.length;
     const nCount=adultOn&&window.NeighborAffairs?.count?window.NeighborAffairs.count(e):null;
-    const pcCount=window.PrivateCompanion?.count?window.PrivateCompanion.count(e,a.id):0;
+    const pcCount=window.PrivateCompanion?.count?window.PrivateCompanion.count(e,a.id,{includeEnded:false}):0;
     const outCount=adultOn&&window.HouseholdRelations?.deskCases?window.HouseholdRelations.profileOutsideCases(e,a.id).length:null;
     const anonCount=adultOn?window.AnonymousLedger?.countForPerson?.(e,a.id):null;
     const monCount=window.MonasticLife?.count?window.MonasticLife.count(e,a.id):0;

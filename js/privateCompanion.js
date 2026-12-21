@@ -422,6 +422,6 @@
     if(changed)eng.saveGame();
     return found;
   }
-  const count=(eng,personId)=>enabled(eng)?rows(eng).filter(t=>validRow(t)&&(!personId||t.participantIds.includes(personId))).length:0;
+  const count=(eng,personId,{includeEnded=true}={})=>enabled(eng)?rows(eng).filter(t=>validRow(t)&&(includeEnded||!ended(t))&&(!personId||t.participantIds.includes(personId))).length:0;
   window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,end,act,intimate,cancelIntimate,weekly};
 })();

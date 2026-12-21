@@ -34,6 +34,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(await p.evaluate(()=>Boolean(GameEngine.state.privateCompanionThreads[0].endedDay)),false);
   await ledger.locator('#pcEndRelationship').click();await p.locator('#pcEndConfirm').click();
   assert.match(await ledger.locator('#pcNotice').innerText(),/已结束/);
+  assert.equal(await ledger.locator('[data-pc-thread-row=qa-thread]').count(),0);
+  assert.equal(await ledger.locator('[data-pc-list-mode=all]').innerText(),'全部 0');
+  assert.equal(await ledger.locator('[data-pc-list-mode=ended]').innerText(),'已结束 1');
+  await ledger.locator('[data-pc-list-mode=ended]').click();
   assert.match(await ledger.locator('[data-pc-thread-row=qa-thread]').innerText(),/已结束/);
   assert.equal(await ledger.locator('#pcEndRelationship').count(),0);
   assert.deepEqual(await p.evaluate(()=>[GameEngine.state.privateCompanionThreads[0].intimateCount,
