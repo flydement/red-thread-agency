@@ -98,18 +98,22 @@
         '<progress aria-label="'+esc(label(c.category)+' 培训进度')+'" max="'+grade.days+'" value="'+(grade.days-left)+'"></progress></div>'+
         (!left?'<button type="button" class="btn-subtle" data-m3125-collect="'+esc(c.category)+'" data-m3125-due="'+c.due+'"'+(blocked?' disabled':'')+'>领取成果</button>':'')+'</article>';
     };
-    const choices=Array.from({length:open},(_,i)=>'<fieldset class="m3125-course-choice" data-m3125-choice><legend>培训 '+(i+1)+'</legend>'+
-      '<label class="n2-label">分类<select data-m3125-category><option value="">不选</option>'+
-      options.map(k=>'<option value="'+esc(k)+'">'+levelLine(k)+'</option>').join('')+'</select></label>'+
-      '<label class="n2-label">档位<select data-m3125-tier disabled><option value="">请选择</option>'+
-      tiers.map(g=>'<option value="'+g.price+'">'+cash(g.price)+' · '+g.days+' 天 · +'+g.points+'</option>').join('')+'</select></label></fieldset>').join('');
+    const choices='<div class="m3126-training-picks" role="group" aria-label="勾选培训分类">'+
+      Object.keys(labels()).map(k=>{
+        const unavailable=busy.has(k)||level(e,id,k)>=100;
+        return '<label><input type="checkbox" data-m3125-category value="'+esc(k)+'"'+(unavailable?' disabled':'')+'>'+
+          '<span><strong>'+esc(label(k))+'</strong><small>'+level(e,id,k)+'/100'+(busy.has(k)?' · 在学':level(e,id,k)>=100?' · 已满级':'')+'</small></span></label>';
+      }).join('')+'</div><div class="m3126-selected-training">'+options.map(k=>
+      '<fieldset class="m3125-course-choice" data-m3125-choice="'+esc(k)+'" hidden><legend>'+levelLine(k)+' · 选择档位</legend><div class="m3126-training-tiers">'+
+      tiers.map(g=>'<label><input type="radio" data-m3125-tier name="category-'+esc(k)+'" value="'+g.price+'" disabled>'+
+        '<span><strong>'+cash(g.price)+'</strong><small>'+g.days+' 天 · +'+g.points+'</small></span></label>').join('')+'</div></fieldset>').join('')+'</div>';
     return '<div class="m3114-school m3125-category-school"><section class="m3114-school-card"><h3>分类培训 · '+list.length+' / '+maximum+' 项</h3>'+
       '<p class="item-desc">课程按分类单独计费，最多同时学习 3 项。到期回这里领取分类经验，合计上限 100；培训不记实际经历或性能力指数。</p>'+
       (list.length?list.map(track).join(''):'<p class="item-desc">还没有在学课程。</p>')+'</section>'+
       (blocked?'<p class="item-desc">仅限当前可行动的成年主角办理，须开启成人剧情。</p>':
       !open?'<p class="item-desc">当前课程已满，请先领取到期成果。</p>':
       !options.length?'<p class="item-desc">可选分类均已满级或正在学习。</p>':
-      '<form class="m3114-school-card" id="m3125Enroll"><h3>选择分类与档位</h3>'+choices+
+      '<form class="m3114-school-card" id="m3125Enroll"><h3>勾选培训分类与档位</h3><p class="item-desc">还能选 '+open+' 项。勾选分类后分别点选档位。</p>'+choices+
         '<p class="item-desc">已接近满级时，实际增加值按剩余空间计算，报名费不变。</p>'+
         '<dl class="m3125-training-total"><div><dt>本次合计</dt><dd data-m3125-total>¥0</dd></div></dl>'+
         '<p role="status" class="item-desc" data-m3125-quote></p><button type="submit" class="btn-primary" disabled>报名并支付</button></form>')+
@@ -128,16 +132,22 @@
     });
     const form=root.querySelector('#m3125Enroll');
     if(!form)return;
-    const options=[...form.querySelectorAll('[data-m3125-choice]')].map(row=>[row.querySelector('[data-m3125-category]'),row.querySelector('[data-m3125-tier]')]);
+    const options=[...form.querySelectorAll('[data-m3125-category]')];
+    const choices=new Map([...form.querySelectorAll('[data-m3125-choice]')].map(row=>[row.dataset.m3125Choice,row]));
     const total=form.querySelector('[data-m3125-total]'),note=form.querySelector('[data-m3125-quote]'),submit=form.querySelector('[type=submit]');
+    const rooms=maximum-courses(e,id).length;
     function refresh(){
-      const selected=options.map(([category])=>category.value);
-      for(const [category,grade] of options){
-        for(const option of [...category.options])option.disabled=Boolean(option.value&&category.value!==option.value&&selected.includes(option.value));
-        grade.disabled=!category.value;
-        if(!category.value)grade.value='';
+      const selected=options.filter(x=>x.checked&&choices.has(x.value)).map(x=>x.value);
+      for(const box of options)box.disabled=!choices.has(box.value)||!box.checked&&selected.length>=rooms;
+      for(const [category,card] of choices){
+        const active=selected.includes(category);
+        card.hidden=!active;
+        for(const grade of card.querySelectorAll('[data-m3125-tier]')){
+          grade.disabled=!active;
+          if(!active)grade.checked=false;
+        }
       }
-      const items=options.filter(([category])=>category.value).map(([category,grade])=>({category:category.value,price:grade.value}));
+      const items=selected.map(category=>({category,price:choices.get(category).querySelector('[data-m3125-tier]:checked')?.value||''}));
       const partial=items.reduce((sum,item)=>sum+(tier(item.price)?.price||0),0);
       total.textContent=cash(partial);
       const preview=items.length?quote(e,id,items):null,affordable=preview?.ok&&window.N2.balance(id,'personal')>=preview.total;

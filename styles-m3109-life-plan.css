@@ -116,3 +116,13 @@
 @media (max-width:420px) {
  .m3125-category-school .m3125-course-choice {grid-template-columns:minmax(0,1fr)}
 }
+
+.m3126-training-picks,.m3126-training-tiers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.38rem;min-width:0}
+.m3126-training-picks label,.m3126-training-tiers label {display:flex;align-items:center;gap:.4rem;min-width:0;min-height:44px;padding:.38rem .42rem;border:1px solid #dfd1bc;border-radius:.45rem;background:#fcf8ef;overflow-wrap:anywhere}
+.m3126-training-picks label:has(input:checked),.m3126-training-tiers label:has(input:checked) {background:#edf2e9;border-color:#a3bfb4}
+.m3126-training-picks input,.m3126-training-tiers input {flex:none;margin:0;accent-color:#286655}
+.m3126-training-picks label:has(input:disabled),.m3126-training-tiers label:has(input:disabled) {opacity:.63}
+.m3126-training-picks small,.m3126-training-tiers small {display:block;font-size:.76rem;color:#685849}
+.m3126-selected-training {display:grid;gap:.5rem;margin-top:.4rem}
+.m3125-category-school .m3126-selected-training .m3125-course-choice {display:block}
+.m3125-category-school .m3126-selected-training .m3125-course-choice[hidden] {display:none}

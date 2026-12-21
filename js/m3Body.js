@@ -1,12 +1,12 @@
 'use strict';
 (function(){
-  const BASE=500, MAX=1000;
+  const BASE=500, MAX=1000, EQUIPMENT_MAX=1000;
   const parts=Object.freeze([
     {id:'head',label:'头',x:15,y:12}, {id:'neck',label:'颈部',x:15,y:28},
     {id:'upper',label:'上身',x:85,y:15}, {id:'hands',label:'手',x:15,y:46},
     {id:'chest',label:'胸部',x:85,y:31}, {id:'belly',label:'肚子',x:85,y:47},
     {id:'waist',label:'腰部',x:15,y:64}, {id:'pelvis',label:'私密部位',x:85,y:61},
-    {id:'hips',label:'臀部',x:85,y:76}, {id:'legs',label:'腿',x:15,y:82}, {id:'feet',label:'脚',x:85,y:91}
+    {id:'hips',label:'臀部',x:85,y:76}, {id:'bottom',label:'下装',x:15,y:84}, {id:'legs',label:'腿',x:15,y:82}, {id:'feet',label:'脚',x:85,y:91}
   ].map(Object.freeze));
   const byId=new Map(parts.map(p=>[p.id,p]));
   const N=()=>window.N2,E=()=>window.GameEngine, I=()=>window.N2Items;
@@ -40,7 +40,7 @@
     const row=window.M3Clothing?.productArt(it.id,it.name);
     return [part,row?{...it,image:row.image||it.image,wearArt:row.wearArt,desc:row.desc}:it];
   }));
-  const gearPoints=equipped=>Object.values(equipped).reduce((total,it)=>total+it.points,0);
+  const gearPoints=equipped=>Math.min(EQUIPMENT_MAX,Object.values(equipped).reduce((total,it)=>total+it.points,0));
   const effective=(base,equipped)=>base+gearPoints(equipped);
   const capacity=(id,e=E())=>MAX+gearPoints(slots(id,e));
   const score=(id,e=E())=>effective(foundation(id,e),slots(id,e));
@@ -74,7 +74,7 @@
     `<img src="${esc(it.image)}" alt="" loading="${eager?'eager':'lazy'}">`:
     `<span aria-hidden="true">${esc(it?.icon||'🎒')}</span>`;
   const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'±0';
-  const markers={head:[47,12],neck:[46,20],upper:[60,26],hands:[33,49],chest:[50,31],belly:[50,43],waist:[45,49],pelvis:[50,62],hips:[58,53],legs:[46,70],feet:[56,89]};
+  const markers={head:[47,12],neck:[46,20],upper:[60,26],hands:[33,49],chest:[50,31],belly:[50,43],waist:[45,49],pelvis:[50,62],hips:[58,53],bottom:[55,60],legs:[46,70],feet:[56,89]};
   function use(id,partId,itemId,{replace=null}={}){
     const a=N().actor(),part=byId.get(partId),it=I().getItem(itemId);
     const fail=msg=>({ok:false,msg});
@@ -114,17 +114,17 @@
   // The portrait assets are aligned on the same 300×390 stage as the original gear.
   // Each attachment point is calibrated separately so replacing the model cannot move saved gear.
   const studio = Object.freeze({
-    female:{head:[151,23,.70,.81],neck:[152,91,.88,.92],upper:[152,86,.89,1.08],hands:[107,188,.78,.88],chest:[152,112,.97,1],belly:[151,153,.95,.91],waist:[151,160,.95,.90],hips:[151,193,.98,.92],pelvis:[151,208,1,.97],legs:[150,208,1.10,1.07],feet:[149,345,1.12,.85]},
-    male:{head:[151,24,.72,.84],neck:[151,94,.90,.95],upper:[150,90,.94,1.09],hands:[103,190,.84,.90],chest:[151,116,1.02,1],belly:[151,157,1,.93],waist:[150,163,.98,.91],hips:[150,197,.99,.94],pelvis:[150,211,1,1],legs:[150,210,1.12,1.07],feet:[150,345,1.15,.86]},
+    female:{head:[151,23,.70,.81],neck:[152,91,.88,.92],upper:[152,86,.89,1.08],hands:[107,188,.78,.88],chest:[152,112,.97,1],belly:[151,153,.95,.91],waist:[151,160,.95,.90],hips:[151,193,.98,.92],bottom:[151,200,1.02,.94],pelvis:[151,208,1,.97],legs:[150,208,1.10,1.07],feet:[149,345,1.12,.85]},
+    male:{head:[151,24,.72,.84],neck:[151,94,.90,.95],upper:[150,90,.94,1.09],hands:[103,190,.84,.90],chest:[151,116,1.02,1],belly:[151,157,1,.93],waist:[150,163,.98,.91],hips:[150,197,.99,.94],bottom:[150,201,1.03,1],pelvis:[150,211,1,1],legs:[150,210,1.12,1.07],feet:[150,345,1.15,.86]},
   });
   const wearOrigin = Object.freeze({
     head:[150,34],neck:[150,92],upper:[150,90],hands:[99,185],chest:[150,108],belly:[150,166],waist:[150,167],
-    hips:[150,200],pelvis:[150,221],legs:[150,218],feet:[150,341]
+    hips:[150,200],bottom:[150,200],pelvis:[150,221],legs:[150,218],feet:[150,341]
   });
   const bodyLeader = Object.freeze({
     head:[78,47,118,47,132,58], neck:[78,109,105,109,138,79], upper:[222,59,199,59,179,97],
     hands:[78,179,85,179,98,191], chest:[222,121,203,121,150,122], belly:[222,183,192,183,150,167],
-    waist:[78,250,108,250,135,180], pelvis:[222,238,197,238,150,221], hips:[222,296,197,296,177,211],
+    waist:[78,250,108,250,135,180], pelvis:[222,238,197,238,150,221], hips:[222,296,197,296,177,211], bottom:[78,327,108,319,125,232],
     legs:[78,320,108,320,138,274], feet:[222,347,195,347,168,347]
   });
   const place=(fit,part,x,y)=>{
@@ -166,7 +166,7 @@
       </g>
       ${fit?`<image data-m368-model-art="${model}" data-m368-base="opaque" x="0" y="0" width="300" height="390"
         href="assets/portraits/studio-models/m368-${model}.webp?v=368" onerror="this.style.display='none';this.previousElementSibling.style.display='';this.parentNode.querySelectorAll('[data-m314-wear]').forEach(img=>img.removeAttribute('transform'))"/>`:''}
-      ${['legs','hips','pelvis','chest','feet','upper','waist','belly','hands','neck','head'].map(part=>{
+      ${['legs','hips','pelvis','chest','feet','bottom','upper','waist','belly','hands','neck','head'].map(part=>{
         const it=equipped[part];
         if(!it?.wearArt)return '';
         const [ox,oy]=wearOrigin[part], f=fit?.[part];
@@ -182,16 +182,16 @@
   function preview(id,row,esc){
     const a=N()?.actor(),part=byId.get(row?.part);
     if(!a||a.id!==id||!part||(row.adultOnly&&!adultAvailable(id)))return null;
-    const before=score(id),base=foundation(id),equipped=slots(id),prior=storedSlots(id)[part.id];
-    if(row.type!=='equipment')return {before,after:effective(Math.min(MAX,base+row.points),equipped),part:part.label};
-    if(prior?.adultOnly&&!adultAvailable(id))return {before,after:before,part:part.label,paused:true};
+    const before=score(id),base=foundation(id),equipped=slots(id),beforeCapacity=MAX+gearPoints(equipped),prior=storedSlots(id)[part.id];
+    if(row.type!=='equipment')return {before,after:effective(Math.min(MAX,base+row.points),equipped),beforeCapacity,afterCapacity:beforeCapacity,part:part.label};
+    if(prior?.adultOnly&&!adultAvailable(id))return {before,after:before,beforeCapacity,afterCapacity:beforeCapacity,part:part.label,paused:true};
     const next={...equipped,[part.id]:row};
     const statChanges=Object.entries(statNames).flatMap(([key,label])=>{
       const base=(v)=>cleanStats(v?.statEffects).find(x=>x.key===key)?.points||0;
       const delta=base(row)-base(prior);
       return delta?[label+' '+signed(delta)]:[];
     });
-    return {before,after:effective(base,next),part:part.label,current:prior?.name,same:prior?.id===row.id,statChanges,
+    return {before,after:effective(base,next),beforeCapacity,afterCapacity:MAX+gearPoints(next),part:part.label,current:prior?.name,same:prior?.id===row.id,statChanges,
       art:row.wearArt?shape(a,next,esc):''};
   }
   function open(ui,{selected='head',onBack,backLabel='返回我的档案',notice='',focus=false,pending=null,historyFocus=false,partFocus=false,onShop=null}={}){
@@ -219,7 +219,7 @@
         <button type="button" class="btn-subtle" id="m310Close">关闭</button></header>
       <div class="m310-score"><div><strong>身体值</strong><b id="m310Score">${s} / ${cap}</b></div>
         <meter min="0" max="${cap}" value="${s}" aria-label="当前身体值">${s} / ${cap}</meter>
-        <small>基础 ${foundation(a.id)} / ${MAX} · 装备附加 +${gearPoints(equipped)}</small></div>
+        <small>基础 ${foundation(a.id)} / ${MAX} · 装备附加 +${gearPoints(equipped)} / ${EQUIPMENT_MAX}</small></div>
       <div class="m310-layout"><div class="m310-map" aria-label="全身示意图与部位">
         ${shape(a,equipped,esc)}${Object.entries(equipped).filter(([,it])=>!it.wearArt).map(([id,it])=>`<button type="button" class="m311-equipped-point"
           data-m310-part="${id}" data-m311-equipped="${id}" style="--mx:${markers[id][0]}%;--my:${markers[id][1]}%"
@@ -245,7 +245,7 @@
           ${!choices.length?'<button type="button" class="btn-subtle" id="m321GoShop">去服装店看看</button>':''}
           <p class="item-desc" id="m310Feedback" role="status">${esc(notice)}</p></div>
           <div class="m310-effects"><h3>当前身体值效果</h3><p class="item-desc">当前装备另加：魅力 +${statBonus(a.id,'charm')} · 性感 +${statBonus(a.id,'appeal')} · 风骚 +${statBonus(a.id,'flirt')}。与基础值分开。</p><dl>${effects.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
-            <details><summary>查看成长规则</summary><p>默认 500。基础上限 1,000。道具补基础值；装备同时提高当前总值和总上限。实际完成的分类扣基础值：轻量类 −1，其余普通类 −2，特殊类 −3；未登记分类按 −1 结算。装备不损耗。超过 500 后，每满 100 点，过夜多恢复 3 点精力，指定兼职和自愿亲密活动少消耗 1 点（至少消耗 1 点）；每满 200 点，用餐额外恢复 1 点。不改变亲密意愿、成功率或生育规则；已耗尽或濒死仍需去诊所。</p></details>
+            <details><summary>查看成长规则</summary><p>默认 500。基础上限 1,000。道具补基础值；装备同时提高当前总值和总上限，合计最多附加 1,000。实际完成的分类扣基础值：轻量类 −1，其余普通类 −2，特殊类 −3；未登记分类按 −1 结算。装备不损耗。超过 500 后，每满 100 点，过夜多恢复 3 点精力，指定兼职和自愿亲密活动少消耗 1 点（至少消耗 1 点）；每满 200 点，用餐额外恢复 1 点。不改变亲密意愿、成功率或生育规则；已耗尽或濒死仍需去诊所。</p></details>
           </div></section></div>
       <section class="m310-history"><h3 id="m313History" tabindex="-1">道具历史</h3>${rows.length?`<ol>${rows.slice(0,5).map(log).join('')}</ol>
         ${rows.length>5?`<details><summary>更早记录（${rows.length-5} 条）</summary><ol start="6">${rows.slice(5).map(log).join('')}</ol></details>`:''}`:'<p>还没有使用记录。</p>'}</section>
@@ -287,5 +287,5 @@
     }else if(historyFocus)root.querySelector('#m313History')?.focus();
     else if(focus)(root.querySelector('#m311Confirm')||root.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
-  window.M3Body=Object.freeze({score,capacity,foundation,benefits,cost,history,use,open,parts,slots,recordService,statBonus,describeStats,preview,MAX});
+  window.M3Body=Object.freeze({score,capacity,foundation,benefits,cost,history,use,open,parts,slots,recordService,statBonus,describeStats,preview,MAX,EQUIPMENT_MAX});
 })();

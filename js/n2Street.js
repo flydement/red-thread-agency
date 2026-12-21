@@ -375,7 +375,7 @@
           if(!preview)return;
           const dialog=document.createElement('dialog');dialog.className='m344-purchase-dialog';
           dialog.innerHTML='<h2 class="section-heading">'+safe(ui,row.name)+' · 预览</h2>'+
-            '<p class="item-desc">身体值 '+preview.before+' → '+preview.after+' / 1000</p>'+
+            '<p class="item-desc">身体值 '+preview.before+' / '+preview.beforeCapacity+' → '+preview.after+' / '+preview.afterCapacity+'</p>'+
             (preview.current?'<p class="item-desc">当前：'+safe(ui,preview.current)+'</p>':'')+
             (preview.statChanges?.length?'<p class="item-desc">'+preview.statChanges.join(' · ')+'</p>':'')+
             (preview.art||'')+actions(button('close-item-preview','返回商品'));

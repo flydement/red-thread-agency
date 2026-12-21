@@ -46,14 +46,16 @@ const file=name=>path.join(__dirname,'..',name);
       await store.click();
       assert.equal(await p.locator('#n2StreetTitle').innerText(),'怡红院');
       assert.equal(await p.locator('#n2StreetBalance').innerText(),'¥150,000,000');
-      const opts=p.locator('[data-m3125-category]'),tiers=p.locator('[data-m3125-tier]');
-      assert.equal(await opts.count(),3);assert.equal(await opts.first().locator('option').count(),19);
+      const opts=p.locator('[data-m3125-category]');
+      const category=k=>p.locator('[data-m3125-category][value="'+k+'"]');
+      const price=(k,v)=>p.locator('[data-m3125-choice="'+k+'"] [data-m3125-tier][value="'+v+'"]');
+      assert.equal(await opts.count(),18);assert.equal(await p.locator('#m3125Enroll select').count(),0);
       const submit=p.getByRole('button',{name:'报名并支付'});
       assert.equal(await submit.isDisabled(),true);
-      for(const [i,category,price] of [[0,'oral','10000'],[1,'hand','500'],[2,'chest','5000']]){
-        await opts.nth(i).selectOption(category);await tiers.nth(i).selectOption(price);
+      for(const [k,v] of [['oral','10000'],['hand','500'],['chest','5000']]){
+        await category(k).check();await price(k,v).check();
       }
-      assert.equal(await opts.nth(1).locator('option[value=oral]').evaluate(el=>el.disabled),true);
+      assert.equal(await category('foot').isDisabled(),true);
       assert.equal(await p.locator('[data-m3125-total]').innerText(),'¥15,500');
       assert.match(await p.locator('[data-m3125-quote]').innerText(),/\+2（第 4 天起）/);
       await p.evaluate(()=>window.failSave=true);await submit.click();
@@ -71,8 +73,8 @@ const file=name=>path.join(__dirname,'..',name);
       assert.equal(await p.evaluate(()=>M3125CategorySchool.learned(GameEngine,'a','hand')),0);
       await p.evaluate(()=>window.failSave=false);await hand.click();
       assert.equal(await p.evaluate(()=>M3125CategorySchool.learned(GameEngine,'a','hand')),1);
-      assert.equal(await opts.count(),1);
-      await opts.first().selectOption('foot');await tiers.first().selectOption('2000');await submit.click();
+      assert.equal(await category('oral').isDisabled(),true);
+      await category('foot').check();await price('foot','2000').check();await submit.click();
       assert.equal(await p.evaluate(()=>wallet.personalBalance),149982500);
       await p.evaluate(()=>{GameEngine.state.day=4;N2Street.openShop(ui,'category-school');});
       await p.locator('[data-m3125-collect=chest]').click();
@@ -86,8 +88,8 @@ const file=name=>path.join(__dirname,'..',name);
         level:M3125CategorySchool.level(GameEngine,'a','oral'),rating:testRating(),baseRating,stats:baseStats(),base,
         body:GameEngine.state.m36Experience['p:a'].bodyWear115,markup:M3115IntimacyQuality.markup(GameEngine,'a')}));
       assert.equal(updated.learned,50);assert.equal(updated.level,51);assert(updated.rating>updated.baseRating);assert.deepEqual(updated.stats,updated.base);
-      assert.equal(updated.body,'40');assert.match(updated.markup,/培训 \+50/);assert.equal(await opts.first().locator('option[value=chest]').count(),0);
-      await opts.first().selectOption('anal');await tiers.first().selectOption('500');await submit.click();
+      assert.equal(updated.body,'40');assert.match(updated.markup,/培训 \+50/);assert.equal(await category('chest').isDisabled(),true);
+      await category('anal').check();await price('anal','500').check();await submit.click();
       const reset=await p.evaluate(()=>{
         const e=GameEngine,r=M3117ArchiveReset.administer(e,'a',{phrase:'销声匿迹',expectedState:e.state,expectedRevision:0});
         return {ok:r.ok,level:M3125CategorySchool.level(e,'a','oral'),courses:M3125CategorySchool.courses(e,'a').map(c=>c.category),

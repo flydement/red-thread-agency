@@ -3,7 +3,7 @@
   // Studio product photography and geometrically fitted transparent worn layers.
   const svg=(box,art)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'">'+art+'</svg>');
-  const categories=Object.freeze([['head','头戴'],['neck','颈饰'],['upper','身穿'],['hands','手饰'],['chest','贴身上装'],['belly','腹部'],['waist','腰饰'],['hips','臀部 · 内搭'],['pelvis','私密部位'],['legs','腿部'],['feet','脚穿']].map(Object.freeze));
+  const categories=Object.freeze([['head','头戴'],['neck','颈饰'],['upper','身穿'],['hands','手饰'],['chest','贴身上装'],['belly','腹部'],['waist','腰饰'],['hips','臀部 · 内搭'],['bottom','下装'],['pelvis','私密部位'],['legs','腿部'],['feet','脚穿']].map(Object.freeze));
   const kinds=Object.freeze({daily:'日常',style:'性感穿搭',adult:'成人情趣'});
   const artBox={head:'95 2 112 54',neck:'122 78 59 42',upper:'82 75 136 110',hands:'78 169 43 38',chest:'116 78 68 65',belly:'126 147 48 42',waist:'113 155 74 43',hips:'113 184 74 51',legs:'116 212 68 129',feet:'103 323 94 42'};
   const accents={
@@ -197,6 +197,64 @@
       key==='pleasure'?'虚构游戏道具：使用后增加基础身体值，不改变人物意愿或关系。':'一次性外观护理：使用后增加基础身体值，不占装备槽。',
       {},kind,'consumable','m330-'+key];
   });
+  // New product thumbnails and layered mannequin art are separate. All garment
+  // thumbnails depict the garment only; the mannequin always keeps its opaque base.
+  const fabricGroup=(main,trim,outline,detail)=>`<g stroke="#4c4944" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${outline}" fill="${main}"/><g fill="none" stroke="${trim}">${detail}</g></g>`;
+  const casualT=(main,trim)=>fabricGroup(main,trim,
+    'M138 89Q150 98 162 89L179 92 201 105 209 130 193 137 179 122 176 172Q150 179 124 172L121 122 107 137 91 130 99 105 121 92Z',
+    '<path d="M134 90Q150 108 166 90M94 128l15 6m97-6-15 6m-64 35q24 6 46 0m-43-23 2 13m36-26-2 16"/>');
+  const tank=(main,trim)=>fabricGroup(main,trim,
+    'M126 89l11-1q0 14 13 15 13-1 13-15l11 1q-1 25 9 28l-6 21-1 35q-26 8-52 0l-1-35-6-21q10-3 9-28z',
+    '<path d="M132 91q-1 23-13 29m49-29q1 23 13 29m-48-31q0 18 17 20 17-2 17-20m-38 81q21 6 42 0m-33-42v34m12-38v42m11-38v33" opacity=".8"/>');
+  const camisole=(main,trim)=>fabricGroup(main,trim,
+    'M129 111l4-22 5 1-4 20q8-1 16 5 8-6 16-5l-4-20 5-1 4 22 7 10-3 29 2 22q-28 5-54 0l2-22-3-29z',
+    '<path d="M125 122q9-9 25 0 16-9 25 0m-48 46q22 6 46 0m-42-32 1 18m36-12-1 13"/>');
+  const shorts=(main,trim,cut)=>fabricGroup(main,trim,
+    cut==='brief'?'M126 175q24 7 48 0l6 28q-16 1-23 22h-14q-7-21-23-22z':
+      cut==='hot'?'M126 175q24 7 48 0l7 47-25 3-6-10-6 10-25-3z':
+      'M125 177q25 7 50 0l7 66-26 2-6-21-6 21-26-2z',
+    '<path d="M125 186q25 8 50 0m-25 7v20m-23-19q4 5 11 7m36-7q-4 5-11 7"/><circle cx="150" cy="193" r="1.8" fill="#f4dfb4"/>');
+  const thongProduct=(main,trim,pearls)=>`<path d="M16 32q11-5 26 7h12q15-12 26-7l-1 7q-12 2-17 11L50 72h-4L34 50q-5-9-17-11z" fill="${main}"/>
+    <path d="M18 35q10-2 21 7m39-7q-10-2-21 7m-15 3q6 3 12 0" fill="none" stroke="${trim}"/>
+    ${pearls?'<path d="M45 49q3 10 3 21m-25-35 15 7m35-7-15 7" fill="none" stroke="#fbefd1" stroke-width="4" stroke-dasharray="0 5"/>':''}`;
+  const laceProduct=(main,trim)=>`<path d="M15 30q33 8 66 0l-3 15Q62 49 54 72H42Q34 49 18 45z" fill="${main}"/>
+    <path d="M17 34q31 7 62 0m-52 13q5-5 10 0 5-5 11 0 6-5 11 0 6-5 10 0m-26 16q5-5 10 0" stroke="${trim}" fill="none"/>
+    <path d="M25 39l12 13m1-10 10 13m10-13-10 13m23-16-12 13" stroke="${trim}" opacity=".6"/>`;
+  const n126=(id,name,part,price,points,box,art,desc,{kind='daily',stats={},icon=''}={})=>{
+    const code='wardrobe126-'+id;
+    if(icon)illustrations[code]=icon;
+    return ['m3126_'+id,name,part,price,points,box,art,desc,stats,kind,'equipment',icon?code:''];
+  };
+  const newWardrobe=[
+    n126('linen-shirt','浅茶亚麻短袖', 'upper',980,38,artBox.upper,top('#aa8d6a','#796952','#eee0bd',false),'亚麻翻领、短袖和直身下摆。'),
+    n126('cream-tee','米白圆领 T恤','upper',1480,55,artBox.upper,casualT('#d9c8a5','#8d806a'),'经典圆领，双线袖口。'),
+    n126('jade-tank','青黛罗纹背心','upper',2180,72,artBox.upper,tank('#658c82','#b4bc9c'),'无袖罗纹面料，肩带较宽。'),
+    n126('rose-cami','豆沙缎面吊带','upper',3280,86,artBox.upper,camisole('#a36d77','#e3b8a6'),'细肩带和缎面滚边。',{kind:'style',stats:{charm:4,appeal:7}}),
+    n126('navy-tee','临江工坊 · 墨蓝 T恤','upper',9600,110,artBox.upper,casualT('#415c73','#9eb3b2'),'企织圆领，配有耐穿的双线袖口。',{stats:{charm:8}}),
+    n126('cotton-shorts','雾蓝棉布短裤','bottom',980,32,'110 169 80 82',shorts('#7593a9','#c0cdd4','short'),'宽松膝上裤，有侧袋与裤脚压线。'),
+    n126('black-hot-shorts','黑莓高腰热裤','bottom',2150,63,'110 169 80 63',shorts('#564657','#c69fa8','hot'),'高腰短版外穿裤，保留不透明内衬。',{kind:'style',stats:{appeal:7}}),
+    n126('sport-triangle','海盐运动三角裤','bottom',1690,49,'110 169 80 63',shorts('#57777b','#dfc39a','brief'),'运动外穿版型，腰带和腿口为撞色设计。'),
+    n126('atelier-shorts','临江工坊 · 靛蓝短裤','bottom',8700,95,'110 169 80 82',shorts('#3d586e','#d2b591','short'),'独立下装，与臀部内搭分槽。',{stats:{charm:7}}),
+    n126('satin-thong','覆盆子缎面丁字裤','hips',1180,29,null,innerLayer('#984e67','#e7b7ac','brief'),'商品图按版型绘制；模特只显示不透明内搭。',{kind:'adult',stats:{appeal:5},icon:thongProduct('#984e67','#e7b7ac',false)}),
+    n126('pearl-thong','香槟珍珠丁字裤','hips',2940,54,null,innerLayer('#a59178','#fae6ba','high'),'细滚边与珠线装饰。模特以不透明内搭示意。',{kind:'adult',stats:{appeal:9,flirt:4},icon:thongProduct('#a59178','#fae6ba',true)}),
+    n126('lace-brief','烟紫蕾丝内裤','hips',1780,42,null,innerLayer('#887394','#dec8dd','high'),'花边与完整内衬。',{kind:'style',stats:{appeal:6},icon:laceProduct('#887394','#dec8dd')}),
+    n126('atelier-brief','临江工坊 · 白茶棉质内裤','hips',7400,85,'112 172 76 66',innerLayer('#d8c8a6','#a98863','high'),'宽腰边、高腰内搭，足量不透明衬里。',{stats:{charm:6}}),
+    n126('wool-cap','临江工坊 · 栗色羊毛帽','head',6900,75,artBox.head,hat('#806148','#5c4436','#d5b07b'),'浅金帽带和软檐。',{stats:{charm:6}}),
+    n126('green-scarf','临江工坊 · 雾松方巾','neck',7200,80,artBox.neck,themed('neck','#6d8a80','#d2b887'),'缎面细线刺绣颈巾。',{stats:{charm:6}}),
+    n126('amber-bracelet','临江工坊 · 琥珀手链','hands',5100,55,artBox.hands,themed('hands','#b08b51','#674f43'),'琥珀暖色与铜扣。',{stats:{charm:5}}),
+    n126('linen-inner','临江工坊 · 棉麻贴身背心','chest',8150,90,artBox.chest,bralette.replace('#aa738b','#bdad94').replace('#66526b','#776a60'),'独立贴身上装，可与外衣搭配。',{stats:{charm:6}}),
+    n126('thermal-patch','临江工坊 · 双层暖腹带','belly',5700,60,null,'','柔软棉布夹层，商品图标显示在腹部。',{icon:'<rect x="17" y="34" width="62" height="33" rx="10" fill="#ab8065"/><rect x="29" y="39" width="38" height="23" rx="6" fill="#d6ad87" stroke-dasharray="2 3"/><path d="M36 46q12 10 24 0m-24 8h24" fill="none" stroke="#f8eacb"/>'}),
+    n126('brown-belt','临江工坊 · 栗棕皮带','waist',7700,80,artBox.waist,themed('waist','#9a6a50','#654637'),'对比车线与哑光扣。',{stats:{charm:6}}),
+    n126('lined-pocket','临江工坊 · 贴身收纳袋','pelvis',6600,70,null,'','轻便织物收纳袋，人物图只显示商品图标。',{icon:'<path d="M25 42h46l4 21q-1 8-12 8H32q-11 0-11-8z" fill="#748478"/><path d="M25 47h46m-30 0v6m-8 13h30" fill="none" stroke="#e8d1a0"/><path d="M39 42v-7q9-7 18 0v7" fill="none"/>'}),
+    n126('warm-socks','临江工坊 · 石墨长袜','legs',8400,90,artBox.legs,hosiery.replace('#645a73','#566b6b').replace('#a28aaf','#a5b9af'),'不透明长袜，可在独立下装下叠穿。',{stats:{charm:7}}),
+    n126('trail-shoes','临江工坊 · 米咖步行鞋','feet',11200,110,artBox.feet,shoes('#ab7f64','#6f5148','#eddbb5'),'厚质鞋底、双线鞋面和棉质鞋带。',{stats:{charm:8}})
+  ];
+  Object.assign(illustrations,{
+    'm330-loop':'<ellipse cx="47" cy="51" rx="31" ry="22" transform="rotate(-17 47 51)" fill="#ad8094"/><ellipse cx="47" cy="51" rx="21" ry="13" transform="rotate(-17 47 51)" fill="#efe6d7"/><path d="M21 50q3-13 18-18" fill="none" stroke="#e2b6be"/>',
+    'm330-mini':'<rect x="17" y="41" width="62" height="17" rx="9" transform="rotate(-20 48 50)" fill="#7c8e9a"/><path d="m60 37 5 14m-39-2 23-8" fill="none" stroke="#d9cdad"/><circle cx="55" cy="48" r="2" fill="#e1d7bf"/>',
+    'm330-soft':'<path d="M22 65C20 49 34 35 52 39q8 2 15-8 11-8 14 3c3 18-13 38-32 42q-22 5-27-11z" fill="#ae8ca1"/><path d="M29 61q2-12 18-16m-13 27 17-2" fill="none" stroke="#dfb4bf"/><circle cx="62" cy="55" r="3" fill="#e5c7c5"/>'
+  });
+
   // Catalog art is deliberately separate from the transparent worn layer. Historic inventory
   // references the same SKU and resolves the current photographs without migration.
   const photography=Object.freeze({
@@ -221,7 +279,8 @@
     'm330_pelvis_cream':'green-cream','m330_pelvis_soothe':'soothing-gel',
     'm330_pelvis_travel':'travel-pouch','m330_pelvis_pleasure':'purple-dropper'
   });
-  const studio=(id,artKey)=>photography[id]?'assets/m3-catalog/studio65/'+photography[id]+'.webp':
+  const directArt=new Set(['m330-loop','m330-mini','m330-soft','travel-massager','quiet-massager','support-cushion']);
+  const studio=(id,artKey)=>id.startsWith('m3126_')||directArt.has(artKey)?'':photography[id]?'assets/m3-catalog/studio65/'+photography[id]+'.webp':
     artKey?'assets/m3-catalog/'+artKey+'.webp':'';
 
   // Work in the named body slots' original coordinates. Tinted gradient fills
@@ -232,7 +291,7 @@
   };
   function worn(art,part){
     const defs=new Map();
-    const fabric=['head','upper','chest','hips','legs','feet'].includes(part);
+    const fabric=['head','upper','chest','hips','bottom','legs','feet'].includes(part);
     const painted=art.replace(/\b(fill|stroke)="(#[0-9a-f]{6})"/gi,(_,prop,hex)=>{
       const id='cloth'+hex.slice(1).toLowerCase();
       if(!defs.has(id))defs.set(id,'<linearGradient id="'+id+'" x1="0" x2="1" y1="0" y2=".75"><stop stop-color="'+
@@ -249,10 +308,10 @@
     return svg('0 0 300 390','<defs>'+[...defs.values()].join('')+texture+'</defs><g'+(texture?' filter="url(#surface)"':'')+'>'+painted+'</g>');
   }
 
-  const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables,...hipItems,...privateGear,...privateCare].map((
+  const catalog=Object.freeze([...definitions,...additions,...premiumCare,...adultEquipment,...adultConsumables,...hipItems,...privateGear,...privateCare,...newWardrobe].map((
     [id,name,part,price,points,box,art,desc,statEffects={},kind=(statEffects.appeal?'style':'daily'),type='equipment',artKey='']
   )=>Object.freeze({
-    id,name,part,price,points,desc,image:studio(id,artKey)||(artKey?productIcon(artKey):svg(box,art)),artKey,
+    id,name,part,price,points,desc,image:(kind!=='adult'&&studio(id,artKey))||(artKey?productIcon(artKey):svg(box,art)),artKey,
     wearArt:type==='equipment'&&art?worn(art,part):'',type,kind,adultOnly:kind==='adult',
     bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze(statEffects),buyLocation:'服装店',targetLabel:'我的外观'
   })));
