@@ -1905,6 +1905,7 @@
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const e=window.GameEngine,state=e.state,health=window.M3174ProfileHealth;
     if(!health)return;
+    if(tab==='cafe'&&window.M3188BathCafe)return window.M3188BathCafe.open(ui,()=>bathhouse(ui));
     if((tab==='pool'||tab==='guest')&&(!visit||visit.actor!==actor.id||visit.state!==state)){
       tab='pool';visit={actor:actor.id,state,guests:bathGuests(e,actor),lines:new Map()};
     }
@@ -1954,7 +1955,7 @@
       const entry=(id,label,sub)=>'<button type="button" class="btn-subtle m3181-bath-entry" data-n2-street="'+id+'"><strong>'+label+'</strong><small>'+sub+'</small></button>';
       body='<div class="county-plan"><strong>澡堂菜单</strong><div class="m3181-bath-menu">'+
         entry('bath-pool','大汤池子','随机遇到 2–10 位客人')+entry('bath-master','搓澡师傅','指定部位清洁 · 可多选')+
-        entry('bath-cafe','二楼小馆','装修中')+'</div></div>'+wash;
+        entry('bath-cafe','二楼小馆','活动与保养')+'</div></div>'+wash;
     }
     openPanel(ui,title,actor,
       '<p class="county-plan">个人整洁度 <strong>'+value.overallCleanliness+'/100</strong> · 需清洁部位 '+low+' 处</p>'+body,

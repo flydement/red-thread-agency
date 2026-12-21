@@ -26,7 +26,7 @@
   const presets={fifty:keys,contest:['vaginal']};
   const sources={spouse:'夫妻',dating:'情侣',outside:'第三者',anonymous:'匿名者',companion:'私密伴侣',neighbor:'友邻',
     booking:'街景私密预约',street:'其他街景邀约',club:'夜店·散场再约',hotel:'酒店入住',canary:'美丽金丝雀',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
-    feast:'人体盛宴',industrial:'工厂表演互动',other:'其他'};
+    feast:'人体盛宴',industrial:'工厂表演互动',bath_cafe:'二楼小馆',other:'其他'};
   const n=v=>typeof v==='bigint'&&v>=0n?v:typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):
     Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
   const min=(a,b)=>a<b?a:b;
@@ -60,11 +60,11 @@
     const pelvic=pelvicReason(e,people),plan=livePlans.get(e);
     const manual=types??(clubActCounts?Object.keys(clubActCounts).filter(key=>clubActCounts[key]>0):
       plan?.key===identity(people)?plan.types:undefined);
-    const defaultPelvic=!manual?.length&&!(manual&&['club','industrial'].includes(activity))&&people.some((a,i)=>
+    const defaultPelvic=!manual?.length&&!(manual&&['club','industrial','bath_cafe'].includes(activity))&&people.some((a,i)=>
       people.slice(i+1).some(b=>defaultPair(e,a,b)&&pelvicReason(e,[a,b])));
     if(pelvic&&(force||mandatoryPelvic.has(activity)||manual?.some(usesPelvis)||defaultPelvic))return pelvic;
     // Batch stages preflight their exact combined plan, never interrupt after earlier participants were charged.
-    if(activity==='industrial'||activity==='club')return '';
+    if(['industrial','club','bath_cafe'].includes(activity))return '';
     if(!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return '';
     const health=window.M3174ProfileHealth;
     if(!health)return '';
@@ -293,7 +293,7 @@
       d.set(p.id,x);
     }
     if(preset)return d;
-    if(['club','industrial'].includes(activity)&&people.length===2){
+    if(['club','industrial','bath_cafe'].includes(activity)&&people.length===2){
       const [a,b]=people,allowed=[...commonTypes(e,[a,b]),...stageKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k))].filter(k=>canApply(a,b,k));
       const entries=Object.entries(clubActCounts||{});
       const measured=entries.length&&entries.every(([k,n])=>allowed.includes(k)&&Number.isSafeInteger(n)&&n>0&&n<=occurrences)&&

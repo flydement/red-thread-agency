@@ -797,3 +797,18 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 
 #m3186Settlement:not(.m3186-settlement-inline) { pointer-events:none; }
 #m3186Settlement:not(.m3186-settlement-inline) button { pointer-events:auto; }
+
+.m3188-cafe-activities, .m3188-cafe-care, .m3188-cafe-guests { display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin:.5rem 0; }
+.m3188-care,.m3188-cafe-guest { display:grid; gap:.35rem; min-width:0; padding:.55rem .6rem;
+  border:1px solid #ded1bc; border-radius:8px; background:#fff9ee; overflow-wrap:anywhere; }
+.m3188-care :is(h4,p),.m3188-cafe-guest p { margin:0; }
+.m3188-care small,.m3188-cafe-portrait small { display:block; color:#564735; }
+#m3188Cafe button { min-height:44px; white-space:normal; }
+.m3188-cafe-portrait { display:flex; align-items:center; gap:.45rem; text-align:left; min-width:0; }
+.m3188-cafe-portrait>span:last-child { min-width:0; }
+.m3188-cafe-picks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem; }
+.m3188-cafe-guest label,.m3188-cafe-self { display:flex; gap:.3rem; align-items:center; min-height:40px; }
+.m3188-cafe-guest label input,.m3188-cafe-self input { flex:none; margin:0; }
+#m3188CafeError:empty { display:none; }
+@media(max-width:390px){.m3188-cafe-guests{grid-template-columns:minmax(0,1fr);} }
