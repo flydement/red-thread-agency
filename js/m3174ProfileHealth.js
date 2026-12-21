@@ -25,13 +25,22 @@
       cleanliness:bound(Object.hasOwn(cleanParts||{},key)?cleanParts[key]:undefined)
     }))};
   }
-  function cleanUp(profile){
+  function cleanUp(profile,{freeDay,parts}={}){
     const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
     const clean=raw.cleanliness&&typeof raw.cleanliness==='object'&&!Array.isArray(raw.cleanliness)?raw.cleanliness:{};
-    profile.health174={...raw,cleanliness:{...clean,overall:defaults,
-      parts:{...clean.parts,...Object.fromEntries(bodyParts.map(([key])=>[key,defaults]))}}};
+    const values={...clean.parts},next={...clean,parts:values};
+    if(Number.isSafeInteger(freeDay)){
+      next.overall=bound(bound(clean.overall)+50);
+      next.lastFreeBathDay=freeDay;
+      for(const [key] of bodyParts)values[key]=bound(bound(values[key])+50);
+    }else{
+      const selected=new Set(parts||[]);
+      for(const [key] of bodyParts)if(selected.has(key))values[key]=defaults;
+    }
+    profile.health174={...raw,cleanliness:next};
     return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
   }
+  const freeBathUsed=(e,id)=>stored(e,id)?.cleanliness?.lastFreeBathDay===e.state.day;
   const pelvicScore=(e,id)=>bound(stored(e,id)?.parts?.pelvis);
   function pelvicReason(e,people){
     const affected=(people||[]).find(p=>p?.gender==='F'&&p.age>=18&&pelvicScore(e,p.id)<60);
@@ -63,5 +72,5 @@
       (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,cleanUp,applyStagePelvicInjury});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,cleanUp,freeBathUsed,applyStagePelvicInjury});
 })();
