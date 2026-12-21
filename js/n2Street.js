@@ -1969,7 +1969,7 @@
   }
   const bathScrubFee=30;
   const scrubChoices=Object.freeze({mouth:'oral',feet:'foot',hands:'hand',chest:'chest',pelvis:'vaginal',anus:'anal'});
-  const bathAttendant=Object.freeze({id:'bath-attendant-m3186',name:'搓澡师傅',age:52,gender:'M',status:'single',orientation:'bisexual'});
+  const bathAttendant=Object.freeze({id:'bath-attendant-m3186',name:'搓澡师傅',age:55,gender:'M',status:'single',orientation:'bisexual'});
   function bathScrubOffer(e,actor,ids,rng=Math.random){
     const types=Object.entries(scrubChoices).filter(([id])=>ids.includes(id)).map(([,type])=>type);
     const chance=types.includes('vaginal')||types.includes('anal') ? .80 : types.length ? .35 : 0;
@@ -2034,7 +2034,7 @@
     }else if(tab==='master'){
       body='<div class="county-plan m3181-bath-npc" id="m3181BathMaster"><span class="m3181-bath-portrait m3186-bath-master-face">'+
         '<img width="60" height="60" src="'+bathMasterPath+'" alt="搓澡师傅"></span>'+
-        '<div><h3 class="section-heading">搓澡师傅</h3><p class="item-desc">「衣物先放柜里。大汤池子在一楼，热水已经备好了。」</p></div></div>'+
+        '<div><h3 class="section-heading">搓澡师傅 · 55 岁</h3><p class="item-desc">「衣物先放柜里。大汤池子在一楼，热水已经备好了。」</p></div></div>'+
         (notice?.scrubReceipt?bathScrubReceipt(ui,notice.scrubReceipt):'')+
         '<form id="m3183BathScrub" class="county-plan"><h3 class="section-heading">指定部位清洁</h3>'+
         '<p class="item-desc">可多选，'+cash(bathScrubFee)+'/处。所选部位整洁度回满，不改变个人整洁度或健康度。</p>'+

@@ -556,7 +556,7 @@ window.GAME_CONFIG = {
         giftCost: 80,
         favorTip: '帮沈老晾晒整理旧书画册（熟悉度+10，好感+12）',
         clueAction: '打听常来古城品茶读书的温雅单身',
-        appearance: { gender: 'M', age: 58, face: 3, hair: 'short_part', hairColor: '#5a5652', outfit: 'tang_vest', acc: 'glasses_gold', appTier: 3 }
+        appearance: { gender: 'M', age: 65, face: 3, hair: 'short_part', hairColor: '#5a5652', outfit: 'tang_vest', acc: 'glasses_gold', appTier: 3 }
       },
       approaches: [
         { id: 'book_chat', label: '借一本旧县志聊起慢节奏生活', bonusStyle: ['bookish', 'artsy', 'refined'], rateBonus: 20 },

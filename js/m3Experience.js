@@ -154,7 +154,7 @@
     const details=window.M386ExperienceDetails?.settled(e,participants,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,onPair);
     const health=window.M3174ProfileHealth,wear=[];
     for(const id of unique.keys()){
-      if(health&&!['club','industrial','bath_cafe','bath_scrub','park_stage'].includes(activity)){
+      if(health&&!['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity)){
         const counts=window.M386ExperienceDetails?.deltaTypes(e,id,details?.get(id));
         wear.push([id,health.charges(counts,occurrences)]);
       }
@@ -174,7 +174,7 @@
     }
     // Factory shows are a saved batch. Do not emit unrelated relationship and
     // quest effects before the entire stage settlement is successfully saved.
-    if(!['industrial','bath_cafe','bath_scrub','park_stage'].includes(activity)){
+    if(!['industrial','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity)){
       window.M3Settlement?.note(e,participants);
       for(const {a,b,qty} of harmonies.values())window.M3123Harmony?.encounter(e,a,b,qty);
       if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,participants,activity);

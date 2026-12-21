@@ -93,7 +93,7 @@ window.PORTRAIT_NPC = Object.freeze({
   "npc_zhao_zaoshi": {"template": "m_m364_npc_zhao_zaoshi", "name": "油条赵叔", "age": 52, "top": "#526472", "hairColor": "#2c2624", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-a", 3, 2]},
   "npc_xu_curator": {"template": "f_m364_npc_xu_curator", "name": "策展人许晴", "age": 31, "top": "#a18c75", "hairColor": "#2e2422", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 0, 0]},
   "npc_lu_runner": {"template": "m_m364_npc_lu_runner", "name": "跑团团长陆哥", "age": 34, "top": "#4e624f", "hairColor": "#201d1c", "skin": "#d0a382", "hair": "", "glasses": false, "tile": ["redraw64-hosts-b", 1, 0]},
-  "npc_shen_antique": {"template": "m_m364_npc_shen_antique", "name": "旧书铺沈老", "age": 58, "top": "#765b4c", "hairColor": "#5a5652", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 2, 0]},
+  "npc_shen_antique": {"template": "m_m364_npc_shen_antique", "name": "旧书铺沈老", "age": 65, "top": "#765b4c", "hairColor": "#5a5652", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 2, 0]},
   "npc_he_barista": {"template": "m_m364_npc_he_barista", "name": "咖啡师何安", "age": 29, "top": "#746960", "hairColor": "#25211f", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 3, 0]},
   "npc_lin_bistro": {"template": "m_m364_npc_lin_bistro", "name": "清吧老板林舟", "age": 36, "top": "#7a7d68", "hairColor": "#262120", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 0, 1]},
   "npc_zhao_police": {"template": "m_m364_npc_zhao_police", "name": "退休老赵政委", "age": 61, "top": "#434e62", "hairColor": "#6d6b69", "skin": "#d0a382", "hair": "", "glasses": true, "tile": ["redraw64-hosts-b", 1, 1]},

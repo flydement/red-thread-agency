@@ -26,7 +26,7 @@
   const presets={fifty:keys,contest:['vaginal']};
   const sources={spouse:'夫妻',dating:'情侣',outside:'第三者',anonymous:'匿名者',companion:'私密伴侣',neighbor:'友邻',
     booking:'街景私密预约',street:'其他街景邀约',club:'夜店·散场再约',hotel:'酒店入住',canary:'美丽金丝雀',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
-    feast:'人体盛宴',industrial:'工厂表演互动',bath_cafe:'二楼小馆',bath_scrub:'澡堂 · 搓澡师傅',park_stage:'公园小剧场',other:'其他'};
+    feast:'人体盛宴',industrial:'工厂表演互动',bath_cafe:'二楼小馆',bath_scrub:'澡堂 · 搓澡师傅',old_town_shen:'古城老街 · 沈老',park_stage:'公园小剧场',other:'其他'};
   const n=v=>typeof v==='bigint'&&v>=0n?v:typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):
     Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
   const min=(a,b)=>a<b?a:b;
@@ -60,14 +60,14 @@
     const pelvic=pelvicReason(e,people),plan=livePlans.get(e);
     const manual=types??(clubActCounts?Object.keys(clubActCounts).filter(key=>clubActCounts[key]>0):
       plan?.key===identity(people)?plan.types:undefined);
-    const defaultPelvic=!manual?.length&&!(manual&&['club','industrial','bath_cafe','bath_scrub','park_stage'].includes(activity))&&people.some((a,i)=>
+    const defaultPelvic=!manual?.length&&!(manual&&['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity))&&people.some((a,i)=>
       people.slice(i+1).some(b=>defaultPair(e,a,b)&&pelvicReason(e,[a,b])));
     if(pelvic&&(force||mandatoryPelvic.has(activity)||manual?.some(usesPelvis)||defaultPelvic))return pelvic;
     const treatment=window.M3174ProfileHealth?.treatmentBlock(e,people,manual?.length?manual:
       force||mandatoryPelvic.has(activity)||!manual&&people.some((a,i)=>people.slice(i+1).some(b=>defaultPair(e,a,b)))?['vaginal']:[]);
     if(treatment)return treatment;
     // Batch stages preflight their exact combined plan, never interrupt after earlier participants were charged.
-    if(['industrial','club','bath_cafe','bath_scrub','park_stage'].includes(activity))return '';
+    if(['industrial','club','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity))return '';
     if(!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return '';
     const health=window.M3174ProfileHealth;
     if(!health)return '';
@@ -289,7 +289,7 @@
       for(const other of people)if(other.id!==p.id){
         const peer=key(other.id);
         tally(x.shared,peer,peerCount);
-        const age=other.ageStatsNpc===true||serviceNpcId(other.id)?defaultAge:other.age;
+        const age=(Object.hasOwn(serviceNpcAge,other.id)?serviceNpcAge[other.id]:null)??(other.ageStatsNpc===true||serviceNpcId(other.id)?defaultAge:other.age);
         if(other.ageStatsNpc===true||serviceNpcId(other.id)||!ageBand(x.peerAges[peer])&&ageBand(age))
           x.peerAges[peer]=age;
       }
@@ -303,7 +303,7 @@
       d.set(p.id,x);
     }
     if(preset)return d;
-    if(['club','industrial','bath_cafe','bath_scrub','park_stage'].includes(activity)&&people.length===2){
+    if(['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity)&&people.length===2){
       const [a,b]=people,allowed=[...commonTypes(e,[a,b]),...stageKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k))].filter(k=>canApply(a,b,k));
       const entries=Object.entries(clubActCounts||{});
       const measured=entries.length&&entries.every(([k,n])=>allowed.includes(k)&&Number.isSafeInteger(n)&&n>0&&n<=occurrences)&&
@@ -380,7 +380,8 @@
       backgrounds[pool.splice(index,1)[0][0]]+=1n;
     }
   }
-  const defaultAge=35,serviceNpcId=id=>/^(bath-attendant-|bath-visitor-)/.test(id);
+  const serviceNpcAge=Object.freeze({npc_shen_antique:65,'bath-attendant-m3186':55});
+  const defaultAge=35,serviceNpcId=id=>id==='npc_shen_antique'||/^(bath-attendant-|bath-visitor-)/.test(id);
   const ageBands=Object.freeze([[18,19,'18–19 岁'],[20,30,'20–30 岁'],[31,44,'31–44 岁'],
     [45,54,'45–54 岁'],[55,64,'55–64 岁'],[65,Infinity,'65 岁及以上']]);
   const ageBand=age=>Number.isSafeInteger(age)?ageBands.find(([lo,hi])=>age>=lo&&age<=hi):null;
@@ -403,7 +404,8 @@
     const counts=new Map(ageBands.map(([, ,label])=>[label,0n]));
     let defaulted=aggregates;
     for(const peer of peers){
-      const label=serviceNpcId(peer.slice(2))?null:ageBand(ages?.[peer])?.[2];
+      const id=peer.slice(2),knownServiceAge=Object.hasOwn(serviceNpcAge,id)?serviceNpcAge[id]:null;
+      const label=ageBand(knownServiceAge??(serviceNpcId(id)?null:ages?.[peer]))?.[2];
       if(label)counts.set(label,counts.get(label)+1n);
       else defaulted++;
     }
