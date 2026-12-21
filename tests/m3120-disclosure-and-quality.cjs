@@ -49,7 +49,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await p.evaluate(()=>{N2.select(GameUI,'sender');N2.openOwnProfile(GameUI);});
   const card=p.locator('.m3115-quality');
   await card.getByText('分类经验',{exact:false}).first().click();
-  assert.equal(await card.locator('details[open] .m386-metric:visible').count(),21);
+  assert.equal(await card.locator('details[open] .m386-metric:visible').count(),18);
   assert.equal(await card.locator('details[open] .m386-metrics').evaluate(el=>{
    const [a,b,c]=Array.from(el.children).map(item=>item.getBoundingClientRect());
    return getComputedStyle(el).display==='grid'&&Math.abs(a.top-b.top)<2&&c.top>a.bottom&&b.left>a.right;

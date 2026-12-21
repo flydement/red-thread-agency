@@ -5,7 +5,7 @@
   ].map(Object.freeze));
   const maximum=3;
   const tier=id=>tiers.find(x=>x.price===Number(id));
-  const labels=()=>window.M386ExperienceDetails?.actLabels||{};
+  const labels=()=>window.M386ExperienceDetails?.preferenceLabels||window.M386ExperienceDetails?.actLabels||{};
   const known=id=>typeof id==='string'&&Object.hasOwn(labels(),id);
   const label=id=>String(labels()[id]||'').replace(/（[^（）]*）$/,'');
   const profile=(e,id)=>e.state.n2?.profiles?.['p:'+id];

@@ -202,7 +202,7 @@
           '<label class="n2-label">本场类型偏好 <select id="m392ClubFocus"><option value="">按普通权重抽</option>'+
           eligibleFocus.map(k=>'<option value="'+esc(k)+'" '+(k===focus?'selected':'')+'>'+esc(D().actLabels[k])+'</option>').join('')+
           '</select><small class="m390-club-note">只提高该类型权重，不会抽到对方未接受的类型。</small></label>':'')+
-        (selected.length?D().activityMarkup(c.e,confirmations,{soberByFlow:true,club:true}):'')+
+        (selected.length?D().activityMarkup(c.e,confirmations,{soberByFlow:true}):'')+
         '<label class="m390-club-check m390-club-protection"><input type="checkbox" id="m390Protection" '+(protection?'checked':'')+
         '><span><strong>使用安全措施</strong><small id="m390ProtectionStatus">'+esc(protectionLabel(protection))+'</small></span></label>'+
         (selected.length?'<fieldset class="m390-club-confirm"><legend>你和每位选中对象分别确认</legend>'+

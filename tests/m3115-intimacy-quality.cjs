@@ -73,7 +73,7 @@ async function flush(){await Promise.resolve();await Promise.resolve();}
   const updated=q.totals(e,'a').size;
   const serialized=JSON.parse(JSON.stringify(e.state));e.state=serialized;
   assert.equal(q.totals(e,'a').size,updated);
-  assert.match(q.markup(e,'a'),/性交满意度.*不甚满意.*一般体验.*基本满意.*心满意足.*21 项/);
+  assert.match(q.markup(e,'a'),/性交满意度.*不甚满意.*一般体验.*基本满意.*心满意足.*18 项/);
   function breadthRating(known){
     e.state={day:1,n2:{profiles:{'p:a':{},'p:b':{preferred3111:[]}}},m36Experience:{'p:a':{
       shared335:Object.fromEntries(Array.from({length:known},(_,i)=>['p:past-'+i,'30']))

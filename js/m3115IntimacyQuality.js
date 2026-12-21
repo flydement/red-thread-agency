@@ -181,7 +181,7 @@
       '<p class="m386-caption">这是你自己的评分，不是对方满意度。总分按各分类记录次数加权；一场选多项，每项各记一次；舞台表演不计入。未记录具体分类时列入「未分类」。从本版本起记录，不回填旧评分。</p></div></details>';
   }
   function markup(e,id){
-    const q=totals(e,id), d=row(e,id)?.details386, cats=Object.entries(window.M386ExperienceDetails?.actLabels||{});
+    const q=totals(e,id), d=row(e,id)?.details386, cats=Object.entries(window.M386ExperienceDetails?.actLabels||{}).filter(([k])=>!stageOnly(k));
     const metric=(name,value)=>'<div class="m386-metric"><dt>'+name+'</dt><dd>'+value+'</dd></div>';
     const prog=cats.map(([k,label])=>{
       const learned=window.M3125CategorySchool?.learned(e,id,k)||0, current=level(e,id,k,learned);

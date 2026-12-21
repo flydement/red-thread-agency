@@ -13,12 +13,13 @@
   });
   const future=Object.freeze({
     fist:'拳交',dog:'犬交（模型道具）',horse:'马交（模型道具）',servitude:'性奴（自愿角色扮演）',urine:'饮尿',swallow:'吞精',
-    scope:'内窥',wax:'滴蜡',props:'道具',intoxication:'灌醉（清醒后确认）',...stageDetails
+    scope:'内窥',wax:'滴蜡',props:'道具',intoxication:'灌醉（清醒后确认）'
   });
   const keys=Object.keys(types),rangeKeys=[...keys,...Object.keys(future)];
-  const range={...types,...future};
+  const preferenceLabels={...types,...future};
+  const range={...preferenceLabels,...stageDetails};
   const supportedExtra=['fist','urine','swallow','scope','wax','props','servitude','dog','horse','intoxication'];
-  const supportedKeys=[...keys,...supportedExtra],stageKeys=Object.keys(stageDetails),clubKeys=[...supportedKeys,...stageKeys];
+  const supportedKeys=[...keys,...supportedExtra],stageKeys=Object.keys(stageDetails);
   const southeast=new Set(['马来西亚','新加坡','泰国','越南','印度尼西亚','印尼','菲律宾','缅甸','柬埔寨','老挝','文莱','东帝汶']);
   const standard=['hand','oral','chest','foot','vaginal'];
   const demographics={local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',unknown:'背景未记录',same:'同性',genderUnknown:'性别未记录'};
@@ -36,7 +37,7 @@
   const profile=(e,id)=>e.state.n2?.profiles?.[key(id)];
   const adult=p=>typeof p?.id==='string'&&p.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
     !['archived','dead','deceased','ordained','arrested'].includes(p.status);
-  const clubRange=(e,a,b)=>clubKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k)&&
+  const clubRange=(e,a,b)=>supportedKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k)&&
     (k!=='vaginal'||a.gender==='F'||b.gender==='F'));
   const selected=(e,id)=>Array.isArray(row(e,id)?.accepted386)?row(e,id).accepted386:standard;
   const livePlans=new WeakMap();
@@ -50,10 +51,10 @@
   const defaultPair=(e,a,b)=>canApply(a,b,'vaginal')&&selected(e,a.id).includes('vaginal')&&selected(e,b.id).includes('vaginal');
   const html=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const shortCategoryLabel=label=>label.replace(/（[^（）]*）$/, '');
-  function activityMarkup(e,people,{soberByFlow=false,club=false}={}){
+  function activityMarkup(e,people,{soberByFlow=false}={}){
     if(!window.M3Experience?.enabled(e))return '';
     const base=commonTypes(e,people);
-    const list=club&&base.length?[...base,...stageKeys.filter(k=>people.some((a,i)=>people.slice(i+1).some(b=>clubRange(e,a,b).includes(k))))]:base;
+    const list=base;
     const allowed=new Set(list);
     const pairs=list.length?people.flatMap((a,i)=>people.slice(i+1).map(b=>[a,b])):[];
     const matching=pairs.filter(([a,b])=>defaultPair(e,a,b)).length;
@@ -63,8 +64,8 @@
       pairs.some(([a,b])=>canApply(a,b,'vaginal'))?'不勾选时不计阴交：双方的长期接受范围未同时包含该分类。':
       '不勾选时不计阴交：该分类不适用于本组参与者。';
     const tiles=(title,items)=>'<section class="m3104-category-group"><h4>'+title+'</h4><div class="m3104-category-grid">'+items.map(k=>{
-      const unlocked=allowed.has(k),supported=(club?clubKeys:supportedKeys).includes(k);
-      const cause=!supported?'暂不可用':stageKeys.includes(k)&&base.length?'双方未共同开放':'尚未选齐参加者';
+      const unlocked=allowed.has(k),supported=supportedKeys.includes(k);
+      const cause=!supported?'暂不可用':'尚未选齐参加者';
       return '<label class="m3104-category-card"><input type="checkbox" data-m398-type value="'+k+'" '+(unlocked?'':'disabled')+
         '><span>'+html(shortCategoryLabel(range[k]))+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
@@ -73,7 +74,7 @@
       '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
       '>全选可用项</button><button type="button" class="btn-subtle" data-m398-none '+(list.length?'':'disabled')+
       '>清空</button><span data-m3104-type-count role="status">已选 0 项</span></div>'+
-      tiles('普通分类',keys)+tiles('特殊分类',supportedExtra)+(club?tiles('肛类明细',stageKeys):'')+
+      tiles('普通分类',keys)+tiles('特殊分类',supportedExtra) +
       (!soberByFlow&&list.includes('intoxication')?'<fieldset data-m398-sobriety hidden><legend>此剧情标签仅限清醒后</legend>'+
         people.map(p=>'<label class="county-opt"><input type="checkbox" data-m398-sober> '+html(p.name)+' 已清醒并同意记录本项</label>').join('')+
         '<p class="m386-caption">未逐人确认时，本项不计入。</p></fieldset>':'')+'</div></details>'+descriptionsMarkup();
@@ -140,7 +141,7 @@
   function setRange(id,values){
     const e=window.GameEngine,model=window.N2,p=model?.actor();
     if(!window.M3Experience.enabled(e)||p?.id!==id||!adult(p)||!model.playable(p)||
-        !Array.isArray(values)||values.some(v=>!Object.hasOwn(range,v)))return {ok:false,msg:'只能保存当前成年角色的有效选项。'};
+        !Array.isArray(values)||values.some(v=>!rangeKeys.includes(v)))return {ok:false,msg:'只能保存当前成年角色的有效选项。'};
     const before=e.state.m36Experience,k=key(id);
     const next={...before,[k]:{...row(e,id),accepted386:rangeKeys.filter(v=>values.includes(v))}};
     e.state.m36Experience=next;
@@ -210,7 +211,7 @@
     else if(sex(a)===sex(b))tally(row.dem,'same',i);
   }
   const clubWeights={hand:25,oral:27,chest:13,foot:6,vaginal:27,anal:10,sm:2,exposure:2,
-    fist:2,urine:2,swallow:4,scope:2,wax:4,props:5,servitude:2,dog:2,horse:2,intoxication:1,anal_milk:2,anal_ham:2,anal_dog_prop:2};
+    fist:2,urine:2,swallow:4,scope:2,wax:4,props:5,servitude:2,dog:2,horse:2,intoxication:1};
   const unit=rng=>Math.min(.99999999,Math.max(0,Number(rng())||0));
   function chooseClubType(available,focus,rng,preferred){
     const weight=k=>clubWeights[k]*(k===focus?8:1)*(preferred.has(k)?3:1);
@@ -219,7 +220,7 @@
   }
   const clubLimit=n=>Math.min(30,12+6*(Math.max(1,n)-1));
   function planClub(e,a,guests,{fixedCount,focus='',types:chosen,seed='',rng=randomFor(JSON.stringify([e.state.day,a.id,seed]))}={}){
-    const options=guests.map(p=>({id:p.id,range:chosen?.length?[...commonTypes(e,[a,p]),...clubRange(e,a,p).filter(k=>stageKeys.includes(k))].filter(k=>chosen.includes(k)&&canApply(a,p,k)):clubRange(e,a,p).filter(k=>k!=='intoxication'),acts:{},occurrences:0,preferred:favorites(e,a.id,p.id)})).filter(x=>x.range.length);
+    const options=guests.map(p=>({id:p.id,range:chosen?.length?commonTypes(e,[a,p]).filter(k=>chosen.includes(k)&&canApply(a,p,k)):clubRange(e,a,p).filter(k=>k!=='intoxication'),acts:{},occurrences:0,preferred:favorites(e,a.id,p.id)})).filter(x=>x.range.length);
     if(!options.length)return [];
     const ceiling=clubLimit(options.length);
     const total=Number.isSafeInteger(fixedCount)&&fixedCount>=1&&fixedCount<=5?fixedCount:
@@ -256,7 +257,7 @@
     }
     if(preset)return d;
     if(activity==='club'&&people.length===2){
-      const [a,b]=people,allowed=[...commonTypes(e,[a,b]),...clubRange(e,a,b).filter(k=>stageKeys.includes(k))].filter(k=>canApply(a,b,k));
+      const [a,b]=people,allowed=[...commonTypes(e,[a,b]),...stageKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k))].filter(k=>canApply(a,b,k));
       const entries=Object.entries(clubActCounts||{});
       const measured=entries.length&&entries.every(([k,n])=>allowed.includes(k)&&Number.isSafeInteger(n)&&n>0&&n<=occurrences)&&
         entries.reduce((n,[,qty])=>n+qty,0)===occurrences;
@@ -350,7 +351,7 @@
       hand:0n,oral:oldGeneric/2n,chest:oldGeneric/2n,foot:oldGeneric/3n,
       vaginal:oldGeneric,anal:oldGeneric/5n,sm:0n,exposure:0n
     };
-    const categories=Object.fromEntries(rangeKeys.map(k=>[k,n(x.acts?.[k])+(Object.hasOwn(types,k)?fixed+estimated[k]:0n)]));
+    const categories=Object.fromEntries([...rangeKeys,...stageKeys].map(k=>[k,n(x.acts?.[k])+(Object.hasOwn(types,k)?fixed+estimated[k]:0n)]));
     const backgrounds=Object.fromEntries(Object.keys(demographics).map(k=>[k,n(x.dem?.[k])]));
     backgrounds.white+=fixed;
     backgrounds.genderUnknown+=fixed+feastLegacy;
@@ -398,7 +399,7 @@
       '<fieldset class="m386-fold-content" id="m386ExperienceOptions" aria-label="性交接受范围">'+
       '<p class="m386-caption">这里设置长期接受范围。普通互动没有单独勾选类型时，只在双方均接受且适用时默认记 1 次阴交；另选类型不会改这里。</p>'+
       opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>特殊分类 <span>全局设置</span></summary>'+
-      '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。新增的三项肛类明细仅用于夜店「散场再约」：双方都在此开启后，才会进入本场可选类型。节目表演另按节目统计。</p>'+
+      '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。表演项目请到「性表演类型」设置，不属于这里的接受范围。</p>'+
       opts(Object.keys(future))+'</div></details><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
       '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>'+preferenceMarkup(e,id)+descriptionsMarkup();
   }
@@ -441,6 +442,7 @@
     return '<div id="m386ExperienceBreakdown">'+
       fold('类型明细',cells(types,q.categories)+
         fold('特殊分类',cells(shortSpecialLabels,q.categories))+
+        (stageKeys.some(k=>q.categories[k]>0n)?fold('旧版节目分类记录',cells(Object.fromEntries(stageKeys.filter(k=>q.categories[k]>0n).map(k=>[k,stageDetails[k]])),q.categories)):'')+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
         '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
       fold('参与对象',activityTotals+cells({local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',same:'同性'},q.backgrounds)+
@@ -449,5 +451,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,preferenceLabels,actLabels:range});
 })();

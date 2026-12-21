@@ -160,7 +160,7 @@
       (e.state.dating||[]).some(matches)))return [];
     if(kind==='boundaries'){
       const set=e.state.n2?.profiles?.['p:'+p.id]?.preferred3111;
-      const labels=window.M386ExperienceDetails?.actLabels||{};
+      const labels=window.M386ExperienceDetails?.preferenceLabels||window.M386ExperienceDetails?.actLabels||{};
       if(!Array.isArray(set)||!set.some(k=>Object.hasOwn(labels,k)))return [];
     }
     if((kind==='private'&&!window.ProfileActivityStats?.forPerson)||(kind==='children'&&!window.SecretFamily?.forPerson))return [];
