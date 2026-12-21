@@ -4,7 +4,8 @@
   const price=500,surcharge=200,max=12,pageSize=5,maxMoney=1000000000n;
   const catalogue=window.M386ExperienceDetails;
   const venues={nightclub:{title:'夜店剧场小表演',when:'夜店剧场限晚上开放。',now:'今晚'},
-    backroom:{title:'后门表演',when:'事务所后门早上、下午和晚上都开放。',now:'本场'}};
+    backroom:{title:'后门表演',when:'事务所后门早上、下午和晚上都开放。',now:'本场'},
+    market:{title:'菜市口奇观',when:'菜市口奇观是东门菜市场的专属节目。',now:'本场'}};
   const backroomExtra=Object.freeze({
     anal_tap:'肛饮龙头',anal_extreme:'极限扩肛',anal_internal:'肛内中出',
     anal_gold:'黄金出肛',anal_inspection:'肛内窥探',anal_chili:'辣椒进肛',
@@ -21,13 +22,24 @@
     anal_tongue:'成人舞台标签，只登记节目，画面淡出。',
     anal_faceoff:'双人舞台编排标签，只登记节目，画面淡出。'
   });
+  const marketPrograms=Object.freeze({
+    market_radish:['萝卜插屄',30],market_eggplant:['茄子插屄',42],market_cucumber:['黄瓜插屄',36],
+    market_bitter:['苦瓜爆菊',55],market_yam:['山药爆菊',68],market_fungus:['木耳塞穴',48],
+    market_garlic:['屄内捣蒜',26],market_bamboo:['竹笋入坐',76],market_eel:['鳝鱼游穴',135],
+    market_crab:['蟹夹阴唇',158],market_coconut:['椰香母乳',92],market_abalone:['鲍鱼双拼',218]
+  });
+  const marketLabels=Object.fromEntries(Object.entries(marketPrograms).map(([k,[label]])=>[k,label]));
+  const marketNotes=Object.fromEntries(Object.keys(marketPrograms).map(k=>[k,
+    ['market_eel','market_crab','market_abalone'].includes(k)?'仅作舞台造型模型，不涉及真实动物。':'仅作成人舞台主题，画面淡出。']));
+  const propPrice=key=>Object.hasOwn(marketPrograms,key)?marketPrograms[key][1]:0;
+  const propTotal=keys=>keys.reduce((sum,key)=>sum+propPrice(key),0);
   // Programme titles are labels only; no acts or injury mechanics are simulated.
   const types=Object.freeze({
     cactus:'屄入仙人掌', bottle_cap:'屄开瓶盖', prop_swallow:'口吞假屌', electric_prop:'电击玩具',
     water_show:'自慰喷水', chest_show:'胸部揉摸', viewing_show:'掰屄观赏', whip:'皮鞭抽打',
-    strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟', ...catalogue.stageDetails, ...backroomExtra
+    strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟', ...catalogue.stageDetails, ...backroomExtra, ...marketLabels
   });
-  const ruleNotes=Object.freeze({ ...catalogue.stageDescriptions, ...backroomNotes,
+  const ruleNotes=Object.freeze({ ...catalogue.stageDescriptions, ...backroomNotes, ...marketNotes,
     cactus:'仙人掌造型道具主题。',bottle_cap:'瓶盖道具主题。',prop_swallow:'仿制道具主题。',electric_prop:'舞台玩具主题，不模拟真实电击。',
     water_show:'水景效果主题。',chest_show:'以身体表达为题的舞台节目。',viewing_show:'展示主题，仅在已确认的夜场内登记。',whip:'舞台角色扮演主题，不模拟伤害。',
     strip_dance:'成人夜场舞蹈主题。',hidden_egg:'仿蛋道具主题。',egg_show:'仿蛋道具与戏剧桥段。',smoke_show:'舞台烟雾效果主题，不模拟吸入或接触烟雾。'
@@ -35,11 +47,12 @@
   const atVenue=(key,venue)=>{
     if(!Object.hasOwn(types,key))return false;
     const backroom=Object.hasOwn(catalogue.stageDetails,key)||Object.hasOwn(backroomExtra,key);
-    return venue==='backroom'?backroom:venue==='nightclub'?!backroom:true;
+    const market=Object.hasOwn(marketPrograms,key);
+    return venue==='backroom'?backroom:venue==='market'?market:venue==='nightclub'?!backroom&&!market:true;
   };
   function rulesMarkup(venue=''){
     return '<details class="m386-subfold" data-m398-show-rules><summary>节目规则说明</summary><div class="m386-fold-content">'+
-      '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段，后门专属节目不在夜店剧场演出。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
+      '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段；菜市口奇观在东门菜市场开放。三处节目单互不混用。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
       '<dl class="m3119-rule-list">'+typeEntries.filter(([key])=>atVenue(key,venue)).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
   }
   const typeEntries=Object.entries(types), prefKey='theatrePrograms395';
@@ -47,7 +60,7 @@
     const saved=e.state.n2?.profiles?.['p:'+id]?.[prefKey];
     return typeEntries.filter(([key])=>atVenue(key,venue)&&(!Array.isArray(saved)||saved.includes(key)));
   }
-  const scopes={all:'全部',nightclub:'夜店剧场',backroom:'后门剧场'};
+  const scopes={all:'全部',nightclub:'夜店剧场',backroom:'后门剧场',market:'菜市口奇观'};
   function settingsMarkup(e,id){
     const a=N().actor();
     if(a?.id!==id||!performer(a))return '';
@@ -114,14 +127,22 @@
   }
   const jobs=new Set(['失足妇女','脱衣舞女']);
   const adult=p=>Number.isFinite(p?.age)&&p.age>=18&&N().playable(p)&&!N().isNearDeath(p.id);
-  const performer=p=>adult(p)&&(jobs.has(p.job)||E().getUnspokenSecretEntries?.(p)?.some(x=>x.effect==='anal_preference')===true);
+  const secret=(p,key)=>E().getUnspokenSecretEntries?.(p)?.some(x=>x.effect===key)===true;
+  const performer=(p,venue='all')=>{
+    if(!adult(p))return false;
+    const market=p.job==='失足妇女'||secret(p,'vegetable_enthusiast');
+    const theatre=jobs.has(p.job)||secret(p,'anal_preference');
+    return venue==='market'?market:venue==='nightclub'||venue==='backroom'?theatre:market||theatre;
+  };
+  const eligibilityNote=venue=>venue==='market'?'仅限成年失足妇女或持有「蔬菜爱好者」的角色登台。':
+    '登台仅限成年脱衣舞女、失足妇女或持有「肛门爱好」的角色。';
   const mayPerform=p=>N().profile(p.id).theatrePerformanceEnabled===true;
-  const mayAppear=p=>performer(p)&&E().state.n2?.profiles?.['p:'+p.id]?.theatrePerformanceEnabled!==false;
+  const mayAppear=(p,venue)=>performer(p,venue)&&E().state.n2?.profiles?.['p:'+p.id]?.theatrePerformanceEnabled!==false;
   const canInteract=p=>p?.privateDailyIntimacyPreference!==false;
   const context=(venue='nightclub')=>{
     const e=E(),a=N().actor();
     const place=venue==='nightclub'?e.state.currentScene==='nightclub'&&e.state.period===2:
-      venue==='backroom'&&e.state.currentScene==='shop';
+      venue==='market'?e.state.currentScene==='market':venue==='backroom'&&e.state.currentScene==='shop';
     if(!place||!adult(a)||!window.M3Experience?.enabled(e))return null;
     return {e,a,venue,day:e.state.day,last:e.state.m394Theatre||null};
   };
@@ -162,7 +183,7 @@
     const byId=new Map(N().people().map(p=>[p.id,p]));
     let star,watch,interact,charge=0;
     if(mode==='perform'){
-      if(!performer(c.a))return fail('登台仅限成年脱衣舞女、失足妇女或持有「肛门爱好」的角色。');
+      if(!performer(c.a,c.venue))return fail(eligibilityNote(c.venue));
       if(!mayPerform(c.a))return fail('请先在个人设置开启本人登台。');
       const audience=view.audience;
       star=c.a;interact=view.interact;
@@ -176,7 +197,7 @@
       const joins=view.join===true;
       watch=joins?[]:[c.a.id];interact=joins?[c.a.id]:[];charge=(price+(joins?surcharge:0))*programs.length;
     }else return fail('请先选择参与身份。');
-    if(!mayAppear(star))return fail('所选演员已不符合登台条件，请重新选择。');
+    if(!mayAppear(star,c.venue))return fail('所选演员已不符合登台条件，请重新选择。');
     const allowed=new Set(programsFor(c.e,star.id,c.venue).map(([key])=>key));
     if(!programs.every(key=>allowed.has(key)))return fail('演员未勾选该节目，未扣费或计次。');
     if(interact.length&&(!canInteract(star)||interact.some(id=>!canInteract(byId.get(id)))))return fail('有角色未开放互动，只能选择观看。');
@@ -197,19 +218,29 @@
         if(!next)return fail('本场观众记录无法登记，未扣费。');
       }
     }
-    const personal={source:'personal'},pp=N().profile(c.a.id),sp=N().profile(star.id);
-    const pb=pp.personalBalance,sb=sp.personalBalance;
-    if(charge&&!N().pay(charge,c.a.id,personal))return fail('个人钱包余额不足 '+yen(charge)+'。');
-    if(!N().credit(Number(wage),star.id,personal)){pp.personalBalance=pb;return fail('演员的个人钱包无法收款，未扣费。');}
+    const personal={source:'personal'},marketProps=c.venue==='market'&&interact.length?propTotal(programs):0;
+    const costs=new Map(interact.filter(()=>marketProps>0).map(id=>[id,marketProps]));
+    if(charge)costs.set(c.a.id,charge+(costs.get(c.a.id)||0));
+    if([...costs].some(([id,cost])=>N().balance(id,'personal')<cost))
+      return fail(mode==='watch'?'个人钱包余额不足 '+yen(costs.get(c.a.id))+'。':'有互动者的个人钱包余额不足以支付道具费；可改为仅观看。');
+    const snapshots=new Map([...new Set([...costs.keys(),star.id])].map(id=>{
+      const p=N().profile(id);return [p,p.personalBalance];
+    }));
+    const undo=()=>{for(const [p,before] of snapshots)p.personalBalance=before;};
+    for(const [id,cost] of costs)if(!N().pay(cost,id,personal)){
+      undo();return fail('付款未完成，未扣费或计次。');
+    }
+    if(!N().credit(Number(wage),star.id,personal)){undo();return fail('演员的个人钱包无法收款，未扣费。');}
+    charge=costs.get(c.a.id)||0;
     const prior=s.m394Theatre, bonuses=Object.fromEntries(Object.keys(bonusLabels).map(key=>[key,Number(lines.reduce((sum,r)=>sum+r.bonuses[key],0n))]));
     const receipt={serial,owner:c.a.id,day:c.day,venue:c.venue,mode,star:star.name,charge,wage:Number(wage),
-      shows:lines.length,bonuses,audience:watch.length*lines.length,interactions:interact.length*lines.length,
+      shows:lines.length,bonuses,...(marketProps?{propFee:marketProps,propPayers:interact.length}:{}),audience:watch.length*lines.length,interactions:interact.length*lines.length,
       lines:lines.map(r=>({label:types[r.type],count:r.count.toString(),single:r.single.toString(),total:Number(r.total)}))};
     s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
     let saved=false;
     try{saved=N().save()!==false;}catch{}
     if(!saved){
-      pp.personalBalance=pb;sp.personalBalance=sb;
+      undo();
       if(stats===undefined)delete s.m393PerformanceStats;else s.m393PerformanceStats=stats;
       if(prior===undefined)delete s.m394Theatre;else s.m394Theatre=prior;
       return fail('存档失败，钱包和统计都未变动。');
@@ -220,6 +251,9 @@
     const c=context(venue),meta=venues[venue]||venues.nightclub,esc=ui.escapeAttr;
     const btn=(id,label,cls='btn-subtle')=>'<button type="button" id="'+id+'" class="'+cls+'">'+label+'</button>';
     const check=(name,value,label)=>'<label class="m390-club-check"><input type="checkbox" name="'+name+'" value="'+esc(value)+'"><span>'+esc(label)+'</span></label>';
+    const program=(key,label)=>venue==='market'?
+      '<label class="m390-club-check"><input type="checkbox" name="program" value="'+esc(key)+'"><span>'+esc(label)+
+        '<small data-m3162-prop>互动另付 '+yen(propPrice(key))+'</small></span></label>':check('program',key,label);
     const group=(label,content,cls='')=>'<fieldset class="m390-club-confirm '+cls+'"><legend>'+label+'</legend>'+content+'</fieldset>';
     const card=(p,name,checked=false)=>'<label class="m390-club-check m396-guest-card" '+(name==='audience'?'data-m396-roster':'')+'>'+
       '<input type="checkbox" name="'+name+'" value="'+esc(p.id)+'" '+(checked?'checked':'')+'>'+
@@ -230,7 +264,8 @@
     const programs=c?programsFor(c.e,c.a.id,c.venue):[];
     const nav='<div class="m390-club-actions">'+btn('m394Perform','表演者',mode==='perform'?'btn-primary':'btn-subtle')+
       btn('m394Watch','观众',mode==='watch'?'btn-primary':'btn-subtle')+'</div>';
-    const ticketNote='观看每项 ¥500，互动每项另加 ¥200。双方确认并结算后才扣费。';
+    const ticketNote=venue==='market'?'观看每项 ¥500；互动另加每项 ¥200 和节目旁标示的道具费。仅观看不收道具费，双方确认后才扣费。':
+      '观看每项 ¥500，互动每项另加 ¥200。双方确认并结算后才扣费。';
     const select=(id,label,options)=>'<label class="n2-label">'+label+'<select id="'+id+'"><option value="">请选择</option>'+
       options.map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')+'</select></label>';
     const confirmations='<fieldset class="m390-club-confirm" id="m394Confirmations" hidden><legend>逐人确认 · 清醒且自愿</legend><div id="m394ConfirmList"></div></fieldset>';
@@ -241,13 +276,14 @@
       (receipt.mode==='perform'?'<p>性能力指数 +'+receipt.shows+' 点。</p>'+
         '<ul class="m391-club-types">'+Object.entries(receipt.bonuses||{}).map(([key,sum])=>
         '<li><span>'+bonusLabels[key]+'加成</span><strong>+'+yen(sum)+'</strong></li>').join('')+'</ul>':'')+
+      (receipt.propFee?'<p>道具费 '+(receipt.mode==='perform'?'每位互动者 '+yen(receipt.propFee)+' · '+receipt.propPayers+' 位':yen(receipt.propFee)+'，已包含在实付金额中')+'。</p>':'')+
       '<p>完成 '+receipt.shows+' 场 · 观看 '+(receipt.audience+receipt.interactions)+' 人次 · 互动 '+receipt.interactions+' 次。</p>'+
       '<ul class="m391-club-types">'+receipt.lines.map(x=>'<li><span>'+esc(x.label)+(receipt.mode==='perform'?' · 累计 '+BigInt(x.count).toLocaleString()+' 场':'')+'</span>'+
         (receipt.mode==='perform'?'<strong>'+yen(x.total)+'</strong>':'')+'</li>').join('')+'</ul>'+nav;
     else if(mode==='perform'){
-      body=nav+(!performer(c.a)?'<p>登台仅限成年脱衣舞女、失足妇女，或持有「肛门爱好」的角色。你仍可购票当观众。</p>'+btn('m394Career','去劳务市场'):!mayPerform(c.a)?'<p>本人登台尚未开启。请先在「个人设置」勾选「允许本人在剧场登台」；你仍然可以当观众。</p>':'<p>每种节目单独累计。到第 110 场起每满 10 场，观看单价再加 ¥50；互动按同档单价的两倍结算。</p>'+
+      body=nav+(!performer(c.a,c.venue)?'<p>'+eligibilityNote(c.venue)+' 你仍可购票当观众。</p>'+btn('m394Career','去劳务市场'):!mayPerform(c.a)?'<p>本人登台尚未开启。请先在「个人设置」勾选「允许本人在剧场登台」；你仍然可以当观众。</p>':'<p>每种节目单独累计。到第 110 场起每满 10 场，观看单价再加 ¥50；互动按同档单价的两倍结算。</p>'+
         '<p class="m386-caption">身体值 600 / 700 / 750 / 825 / 900 各升一档；风骚值、性感值各按 60 / 80 / 100 / 120 升档。每档 +5%，三项分别以原场收入计算。</p>'+
-        group('勾选本场节目',programs.length?'<div class="m3100-program-grid">'+programs.map(([k,v])=>check('program',k,v)).join('')+'</div>':
+        group('勾选本场节目',programs.length?'<div class="m3100-program-grid">'+programs.map(([k,v])=>program(k,v)).join('')+'</div>':
           '<p>没有已勾选的节目。请到「我的档案 → 性能力指数 → 性表演类型」选择。</p>')+
         group('观看名单 · 1–12 位','<div class="m396-filters">'+
           '<label class="n2-label">姓名 <input id="m396GuestName" type="search" placeholder="输入姓名"></label>'+
@@ -267,11 +303,11 @@
             btn('m394InteractionPrev','上一页')+btn('m394InteractionNext','下一页')+'</div>')+
         confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit);
     }else if(mode==='watch'){
-      const stars=people.filter(p=>mayAppear(p)&&programsFor(c.e,p.id,c.venue).length);
+      const stars=people.filter(p=>mayAppear(p,c.venue)&&programsFor(c.e,p.id,c.venue).length);
       body=nav+'<p>'+ticketNote+'</p>'+(stars.length?
         select('m394Lead','选择演员',stars.map(p=>[p.id,p.name+' · '+p.job]))+
         group('勾选节目 · 可多选','<div class="m3100-program-grid" id="m394WatchPrograms"><p class="m386-caption">先选择演员，再勾选想看的节目。</p></div>')+
-        check('join','yes','所选节目均加入互动 · 每项加 ¥200')+
+        check('join','yes',venue==='market'?'所选节目均加入互动 · 每项加 ¥200 及道具费':'所选节目均加入互动 · 每项加 ¥200')+
         confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit:
         '<p>'+meta.now+'没有符合职业条件的演员，尚未扣费。</p>');
     }else body='<p>选择'+meta.now+'的身份。舞台表演、仅观看和互动分开记账。</p>'+nav+'<p>'+ticketNote+'</p>';
@@ -353,8 +389,11 @@
           const role=id===lead.id?'表演者':(mode==='watch'?join.checked:i.interact.includes(id))?'互动者':'仅观看';
           return check('confirm',id,p.name+' · '+role+' · 本人确认');
         }).join(''):'';
-        at('m394Quote').textContent=mode==='watch'?'已选 '+i.programs.length+' 项 · 合计 '+yen(i.programs.length*(price+(join.checked?surcharge:0))):
-          valid?'本场预计收入 '+yen(quote(c.e,c.a.id,i.programs,watch.length,i.interact.length).reduce((a,r)=>a+r.total,0n)):
+        const props=venue==='market'?propTotal(i.programs):0;
+        at('m394Quote').textContent=mode==='watch'?'已选 '+i.programs.length+' 项 · 合计 '+yen(i.programs.length*(price+(join.checked?surcharge:0))+(join.checked?props:0))+
+          (join.checked&&props?'（含道具费 '+yen(props)+'）':''):
+          valid?'本场预计收入 '+yen(quote(c.e,c.a.id,i.programs,watch.length,i.interact.length).reduce((a,r)=>a+r.total,0n))+
+            (props&&i.interact.length?' · 每位互动者另付道具费 '+yen(props):''):
             '已选 '+i.audience.length+' 位观众、'+i.interact.length+' 位互动者';
       }
       at('m394Finish').disabled=!valid||selected('confirm').length!==ids.length;
@@ -364,7 +403,7 @@
       if(t===at('m394Lead')){
         const list=at('m394WatchPrograms'),lead=roster.get(t.value);
         const programs=lead?programsFor(c.e,lead.id,c.venue):[];
-        list.innerHTML=programs.length?programs.map(([key,label])=>check('program',key,label)).join(''):
+        list.innerHTML=programs.length?programs.map(([key,label])=>program(key,label)).join(''):
           '<p class="m386-caption">'+(lead?'这位演员暂未开放节目。':'先选择演员，再勾选想看的节目。')+'</p>';
         root.querySelector('[name="join"]').checked=false;
       }
@@ -421,5 +460,5 @@
     };
     filterAudience();syncInteractions();sync(true);
   }
-  window.M394Theatre=Object.freeze({open,openBackroom:(ui,back)=>open(ui,back,'',null,'backroom'),finish,rate,quote,bonusRates,canPerform:performer,settingsMarkup,bindSettings});
+  window.M394Theatre=Object.freeze({open,openBackroom:(ui,back)=>open(ui,back,'',null,'backroom'),openMarket:(ui,back)=>open(ui,back,'',null,'market'),finish,rate,quote,bonusRates,canPerform:performer,settingsMarkup,bindSettings});
 })();
