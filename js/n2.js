@@ -353,7 +353,11 @@
   const careerFee=120;
   const careers=()=>{
     const cfg=window.GAME_CONFIG,a=actor();
-    return uniq([...Object.values(cfg.JOBS_BY_SCENE||{}).flat(),...(cfg.JOBS_YOUTH||[]),...(cfg.JOBS_SENIOR||[]),
+    const localCareers=Object.values(cfg.SCENES||{}).flatMap(scene=>{
+      const career=scene.localStreetCareer;
+      return career&&a?.gender===career.gender&&a.age>=career.minAge&&a.age<=career.maxAge?[career.job]:[];
+    });
+    return uniq([...Object.values(cfg.JOBS_BY_SCENE||{}).flat(),...localCareers,...(cfg.JOBS_YOUTH||[]),...(cfg.JOBS_SENIOR||[]),
       ...(cfg.POLICE_JOBS||[]),...(cfg.UNDERWORLD_JOBS||[]),...(cfg.CELEBRITY_COMPAT_JOBS||[]),
       '自由职业','无业游民',...(Number.isFinite(a?.age)&&a.age>=18?['裸模']:[]),...(cfg.RARE_OCCUPATIONS||[]).filter(r=>a?.age>=r.minAge&&r.genders.includes(a.gender)).map(r=>r.name)])
       .filter(job=>typeof job==='string').filter(job=>!(cfg.RARE_OCCUPATIONS||[]).some(r=>r.name===job&&!(a?.age>=r.minAge&&r.genders.includes(a.gender)))).sort((a,b)=>a.localeCompare(b,'zh'));

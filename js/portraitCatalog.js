@@ -1,6 +1,7 @@
 'use strict';
 // Legacy IDs never change. Each cell is a 360×480 studio portrait.
 window.PORTRAIT_ATLAS = Object.freeze({
+  "m_station_site_worker": ["studio127-station-worker", 0, 0],
   "f_intl_white_chris": ["studio66-west", 0, 0],
   "f_intl_white_sec": ["studio66-west", 1, 0],
   "f_intl_wf_blonde_chic": ["studio66-west", 2, 0],

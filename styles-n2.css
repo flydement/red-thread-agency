@@ -163,3 +163,24 @@
 #m3Marriage .m3122-outside-row { align-items:center; gap:.45rem .65rem; }
 #m3Marriage .m3122-outside-row p { margin:0; }
 #m3Marriage .m3122-outside-row button { justify-self:start; }
+
+#n2VoluntaryDisclosure .m3120-disclosure-group {gap:.38rem}
+#n2VoluntaryDisclosure [data-m3120-offer] {padding:.48rem .55rem;gap:.18rem;border:1px solid var(--border-ink);background:var(--surface-paper)}
+#n2VoluntaryDisclosure .m3127-offer-head {display:flex;align-items:center;justify-content:space-between;min-width:0;gap:.4rem}
+#n2VoluntaryDisclosure .m3127-offer-check {display:flex;align-items:center;min-height:44px;min-width:0;gap:.38rem;overflow-wrap:anywhere;cursor:pointer}
+#n2VoluntaryDisclosure .m3127-offer-check input {flex:none;margin:0;accent-color:#286655}
+#n2VoluntaryDisclosure .m3127-offer-head button {flex:none;min-height:44px;padding:.3rem .5rem;font-size:.83rem}
+#n2VoluntaryDisclosure .m3127-offer-status {color:var(--text-muted);text-align:end;font-size:.78rem}
+#n2VoluntaryDisclosure .m3127-offer-note {font-size:.83rem;line-height:1.4;color:var(--text-muted)}
+
+#n2Conversation .m3127-privacy-grid {display:grid;gap:.4rem}
+#n2Conversation .m3127-privacy-intro {margin:.45rem 0 .5rem;line-height:1.45}
+#n2Conversation .m3127-privacy-card,#n2Conversation .m3127-pref-card {display:grid;gap:.35rem;margin:0;padding:.55rem .6rem;border:1px solid var(--border-ink);background:var(--surface-paper);min-width:0}
+#n2Conversation :is(.m3127-privacy-card,.m3127-pref-card) > :is(p,label) {margin:0}
+#n2Conversation .m3127-dialogue-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:.45rem;min-width:0}
+#n2Conversation .m3127-dialogue-actions button {display:grid;align-content:center;gap:.07rem;min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:.3rem .4rem;font-size:.88rem;line-height:1.25}
+#n2Conversation .m3127-dialogue-actions small {font-size:.76rem;font-weight:550}
+#n2Conversation .m3127-dialogue-fields {display:grid;gap:.18rem;margin:0}
+#n2Conversation .m3127-dialogue-fields > div {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.45rem;padding:.3rem .35rem;background:var(--surface-tint);border-radius:.3rem;font-size:.82rem;line-height:1.4;overflow-wrap:anywhere}
+#n2Conversation .m3127-dialogue-fields dt {font-weight:650}
+#n2Conversation .m3127-dialogue-fields dd {margin:0}

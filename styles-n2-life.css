@@ -80,3 +80,13 @@
 .m3124-end-options > summary {min-height:44px;align-content:center;cursor:pointer;color:#725543}
 .m3124-end-options > div {display:grid;gap:.2rem;padding:.3rem 0;border-top:1px solid #e2d5c1;overflow-wrap:anywhere}
 .m3124-end-options button {justify-self:start}
+
+.m3127-career-picker {display:grid;gap:.5rem;min-width:0}
+.m3127-career-picker > :is(p,label) {margin:0}
+.m3127-career-tabs,.m3127-career-pages {display:flex;flex-wrap:wrap;gap:.35rem}
+.m3127-career-tabs button,.m3127-career-pages button {min-height:42px;min-width:0}
+.m3127-career-rows {display:grid;gap:.35rem;min-width:0}
+.m3127-career-picker .m3127-career-row {display:flex;align-items:center;justify-content:space-between;text-align:start;gap:.5rem;min-height:44px;width:100%;min-width:0}
+.m3127-career-row strong {min-width:0;overflow-wrap:anywhere}
+.m3127-career-row small {font-size:.78rem;color:#685849;text-align:end}
+.m3127-career-picker .m3127-career-row[aria-pressed=true] {background:#e7f0e8;border-color:#90b4a5;color:#214e42}

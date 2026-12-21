@@ -799,9 +799,15 @@
       }
 
       const sb = (!opts.youngAdult && this.state && this.state.sandboxSpawn && this.state.sandboxSpawn.enabled) ? this.state.sandboxSpawn : null;
+      const localCareer = cfg.SCENES[sceneId]?.localStreetCareer;
+      const isLocalCareer = Boolean(localCareer && opts.streetEncounter && !opts.skipLocalStreetCareer && !opts.forceInternational &&
+        !opts.highQuality && !opts.youngAdult && !opts.senior && !sb &&
+        (!opts.gender || opts.gender === localCareer.gender) && Math.random() < localCareer.chance);
       // 按 20~35 岁为主体加权生成（沙盒开启时优先遵循自定义范围）
       let age;
-      if (opts.youngAdult) {
+      if (isLocalCareer) {
+        age = randInt(localCareer.minAge, localCareer.maxAge);
+      } else if (opts.youngAdult) {
         age = 18;
       } else if (sb) {
         let lo = clamp(parseInt(sb.minAge, 10) || 16, 16, 70);
@@ -829,7 +835,7 @@
         age = randInt(chosen.min, chosen.max);
       }
 
-      let gender = opts.gender;
+      let gender = isLocalCareer ? localCareer.gender : opts.gender;
       if (!gender) {
         if (sb) {
           const fp = clamp(Number(sb.femalePct), 0, 100);
@@ -926,7 +932,9 @@
         : (age >= 60 ? cfg.JOBS_SENIOR : (cfg.JOBS_BY_SCENE[sceneId || 'park'] || cfg.JOBS_BY_SCENE.park)));
       let rareOcc = null;
       const rareList = cfg.RARE_OCCUPATIONS || [];
-      if (sb && sb.preferredJob) {
+      if (isLocalCareer) {
+        job = localCareer.job;
+      } else if (sb && sb.preferredJob) {
         const matchRare = rareList.find(ro => ro.name === sb.preferredJob);
         if (matchRare) {
           if (matchRare.genders.includes(gender) && age >= matchRare.minAge && age <= matchRare.maxAge) {
@@ -1012,6 +1020,7 @@
         gender,
         age,
         job,
+        ...(isLocalCareer ? {look:{templateId:localCareer.template, wardrobeIdx:0, acc:'none', flipX:false, _v2Resolved:true}} : {}),
         edu,
         district,
         marital,
@@ -1042,13 +1051,13 @@
         isRareOccupation: Boolean(rareOcc),
         rareOccName: rareOcc ? rareOcc.name : null,
         source: age <= 17 ? '家人代存青春交友卡（仅同龄结交）' : (sceneId ? `${cfg.SCENES[sceneId]?.shortName || '街景'}偶遇` : '自己上门'),
-        bio: rareOcc
+        bio: isLocalCareer ? '在外地工地做建筑活，常从南门交通口搭车往返。' : rareOcc
           ? rareOcc.desc
           : `${district}的${job}，平时说话${(cfg.MAIN_TRAITS[mainTrait] || cfg.MAIN_TRAITS.honest).desc.slice(0, 6)}。`
       };
 
       // v20 国际文化街与跨国友人生成（严格 >=18 且女性 <=58）
-      const shouldSpawnIntl = Boolean(
+      const shouldSpawnIntl = !isLocalCareer && Boolean(
         opts.forceInternational ||
         (sceneId === 'intl_district' && Math.random() < 0.72) ||
         (sceneId !== 'police_compound' && sceneId !== 'campus' && sceneId !== 'intl_district' && age >= 18 && Math.random() < 0.015)
@@ -1164,7 +1173,8 @@
       const shown=new Set();
       const list = [];
       for (let i = 0; i < count; i++) {
-        const char=this.generateRandomCharacter(sceneId, { streetEncounter:true });
+        const char=this.generateRandomCharacter(sceneId, { streetEncounter:true,
+          skipLocalStreetCareer:shown.has(sc.localStreetCareer?.template) });
         window.PortraitEngine?.rotateStreetPortrait?.(char,recentLooks,shown);
         list.push(char);
       }

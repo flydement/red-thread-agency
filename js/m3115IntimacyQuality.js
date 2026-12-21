@@ -122,13 +122,13 @@
         '<dd>'+level+' <small>/ 100</small></dd><dd class="m3120-skill-progress">'+ (learned?'培训 +'+learned+' · ':'')+(level===100?'已满级':'距下一级 '+(10n-completed%10n)+' 次')+'</dd></div>';
     }).join('');
     return '<section class="m386-stat-sheet m3115-quality" aria-label="亲密活动成长">'+
-      '<details class="m386-subfold" id="m3115Satisfaction"><summary>性交满意度 <span>'+
+      '<details class="profile-fold" id="m3115Satisfaction"><summary>性交满意度 <span class="profile-fold-meta">'+
       (q.mean===null?'暂无评分':q.mean.toFixed(1)+' 分')+'</span></summary><div class="m386-fold-content">'+
       '<p>总分：<strong>'+(q.mean===null?'暂无评分':q.mean.toFixed(1)+' / 100')+'</strong> · '+fmt(q.size)+' 次评分</p>'+
       '<dl class="m386-metrics">'+labels.map((l,i)=>metric(l,fmt(q.bins[i])+' <small>次</small>')).join('')+'</dl>'+
       '<p class="m386-caption">显示对方给你的平均分。同一场有多位对象时分别评分；累计对象人数越多，评分加成越高（加成递减，上限 7 分）。旧评分不重算。档位分界：40 / 60 / 80。</p>'+
       '</div></details>'+
-      '<details class="m386-subfold"><summary>分类经验 <span>'+cats.length+' 项</span></summary><div class="m386-fold-content">'+
+      '<details class="profile-fold"><summary>分类经验 <span class="profile-fold-meta">'+cats.length+' 项</span></summary><div class="m386-fold-content">'+
       '<dl class="m386-metrics">'+prog+'</dl><p class="m386-caption">每实际完成同一分类 10 次升 1 点；也可到怡红院培训，两者合计上限 100。培训不计实际次数或性能力指数。经验越高，满意度加成越多；符合对方偏好的分类有额外加成。</p></div></details></section>';
   }
   window.M3115IntimacyQuality=Object.freeze({makeSession,skill,totals,markup});

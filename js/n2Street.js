@@ -750,30 +750,79 @@
       if(chosen)onPick(chosen);
     });
   }
+  const careerGroups=[
+    ['office','教育文职',/教师|老师|学生|学校|园长|讲师|教授|编辑|编剧|审计|会计|行政|文员|助理|律师|法务|工程师|设计师|财务|主任|秘书|程序|档案|公务|村委|博士|研究|咨询/],
+    ['care','医疗照护',/医师|医生|护士|药|理疗|护理|护工|月嫂|诊所|康复|兽医|心理/],
+    ['food','餐饮零售',/餐|厨|茶|酒|咖啡|奶茶|糕|点心|店主|店员|摊|零售|超市|售货|导购|花店|收银|小卖|便利店/],
+    ['transport','交通物流',/司机|骑手|快递|运输|出租|邮递|车站|物流|航运|航海|售票|乘务|送货|导游/],
+    ['trade','农业工艺与制造',/农|建筑|工地|农民工|钳|焊|维修|装修|瓦工|木工|铁匠|电工|装配|工人|机械|厂|裁缝|制陶|纺|手艺|渔/],
+    ['creative','文体与服务',/影|演员|明星|舞|模特|裸模|摄影|画|艺术|主播|音乐|歌|剪辑|体育|教练|保安|社区|保洁|美容|按摩|助教|讲解|主持|演出/],
+    ['other','自由职业与其他',/.*/]
+  ];
+  const jobGroup=job=>careerGroups.find(x=>x[2].test(job));
+  const normalizeJob=str=>String(str??'').normalize('NFKC').trim().toLocaleLowerCase('zh-CN');
   function careers(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
-    const D=draft(actor),jobs=[...new Set(api().careers?.()||[])].filter(job=>typeof job==='string'&&job&&job!==actor.job);
+    const model=api(),D=draft(actor),jobs=[...new Set(model.careers?.()||[])].filter(job=>typeof job==='string'&&job&&job!==actor.job);
+    const catalog=jobs.map(name=>({name,group:jobGroup(name)})),pageSize=5;
+    const activeTabs=[['all','全部'],...careerGroups.filter(([k])=>catalog.some(x=>x.group[0]===k))];
+    const quotedSource=model.walletMode(actor.id),quotedFee=model.careerFee;
     openPanel(ui,'劳务市场',actor,'<p class="county-plan">当前职业：<strong>'+safe(ui,actor.job||'未登记')+'</strong></p>'+
-      '<p class="item-desc">只显示符合当前人物条件的职业。每次成功换职的办理费为 ¥'+api().careerFee+'，按所选钱包结算。</p>'+
+      '<p class="item-desc">只显示符合当前人物条件的职业。换职手续费 '+cash(quotedFee)+'，从'+safe(ui,model.walletLabel(actor.id))+'扣除。</p>'+
       (window.N2Work?actions(button('work','工作与工资')):'')+
-      (jobs.length?picker(ui,'n2CareerJob','n2CareerQuery','搜索职业','想更换的职业',D.jobQuery)+
-        actions(button('apply','确认换工作',true)):'<p class="county-plan">当前暂无其他可选职业。</p>'),root=>{
+      (jobs.length?'<section class="m3127-career-picker"><label class="n2-label" for="n2CareerQuery">搜索职业'+
+        '<input type="search" id="n2CareerQuery" value="'+safe(ui,D.jobQuery||'')+'" placeholder="按职业或分类搜索" autocomplete="off"></label>'+
+        '<div class="county-choices m3127-career-tabs" aria-label="职业分类">'+activeTabs.map(([key,label])=>
+          '<button type="button" class="btn-subtle" data-m3127-career-group="'+key+'" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
+        '<p class="item-desc" id="m3127CareerCount" role="status"></p><div id="m3127CareerRows" class="m3127-career-rows"></div>'+
+        '<div class="county-choices m3127-career-pages">'+button('career-prev','上一页',true)+button('career-next','下一页',true)+'</div>'+
+        '<p class="item-desc" id="m3127CareerSelected" role="status"></p>'+actions(button('apply','确认换工作',true))+'</section>':
+        '<p class="county-plan">当前暂无其他可选职业。</p>'),root=>{
         listen(root,'work',()=>window.N2Work?.open(ui,{onBack:()=>careers(ui,null,btnSelector('work'))}));
-        bindPicker(ui,root,{items:jobs,queryId:'n2CareerQuery',selectId:'n2CareerJob',action:'apply',
-          value:job=>job,text:job=>job,draftState:D,queryKey:'jobQuery',selectionKey:'job',onPick:job=>{
-            if(!sameActor(actor)){open(ui);return;}
-            openPanel(ui,'确认更换职业',actor,'<p class="item-desc">将'+safe(ui,actor.name)+'的职业从「'+
-              safe(ui,actor.job||'未登记')+'」改为「'+safe(ui,job)+'」。</p>'+checkout(ui,actor,api().careerFee)+
-              actions(button('cancel','取消')+button('confirm','确认更换',true)),dialog=>{
-                listen(dialog,'cancel',()=>careers(ui,null,'#n2CareerJob'));
-                listen(dialog,'confirm',event=>{
-                  event.currentTarget.disabled=true;
-                  const out=sameActor(actor)?api().setCareer?.(job):null;
-                  if(out?.ok){D.job='';D.jobQuery='';}
-                  careers(ui,{ok:Boolean(out?.ok),msg:out?.msg||'无法更换，请检查当前人物及职业条件。'});
-                });
-              });
-          }});
+        const query=root.querySelector('#n2CareerQuery'),list=root.querySelector('#m3127CareerRows');
+        if(!query||!list)return;
+        const prev=root.querySelector(btnSelector('career-prev')),next=root.querySelector(btnSelector('career-next'));
+        const pageInfo=root.querySelector('#m3127CareerCount'),selected=root.querySelector('#m3127CareerSelected'),apply=root.querySelector(btnSelector('apply'));
+        const tabs=[...root.querySelectorAll('[data-m3127-career-group]')];
+        let group=activeTabs.some(([key])=>key===D.jobGroup)?D.jobGroup:'all',page=Number.isSafeInteger(D.jobPage)?D.jobPage:0;
+        const filtered=()=>catalog.filter(row=>{
+          const needle=normalizeJob(query.value);
+          return (group==='all'||row.group[0]===group)&&(!needle||[row.name,row.group[1]].some(x=>normalizeJob(x).includes(needle)));
+        });
+        function refresh(preserveFocus=false){
+          const oldFocus=preserveFocus?document.activeElement?.dataset?.m3127Job:'',matches=filtered();
+          const pages=Math.max(1,Math.ceil(matches.length/pageSize));
+          page=Math.max(0,Math.min(page,pages-1));D.jobPage=page;D.jobGroup=group;D.jobQuery=query.value;
+          if(!matches.some(row=>row.name===D.job))D.job='';
+          tabs.forEach(tab=>{const on=tab.dataset.m3127CareerGroup===group;tab.setAttribute('aria-pressed',String(on));tab.classList.toggle('btn-primary',on);tab.classList.toggle('btn-subtle',!on);});
+          pageInfo.textContent=matches.length?'找到 '+matches.length+' 项 · 第 '+(page+1)+' / '+pages+' 页':'没有符合条件的职业。';
+          list.innerHTML=matches.slice(page*pageSize,page*pageSize+pageSize).map(row=>
+            '<button type="button" class="btn-subtle m3127-career-row" data-m3127-job="'+safe(ui,row.name)+'" aria-pressed="'+String(row.name===D.job)+'">'+
+            '<strong>'+safe(ui,row.name)+'</strong><small>'+row.group[1]+'</small></button>').join('');
+          prev.disabled=!page;next.disabled=page>=pages-1;
+          selected.textContent=D.job?'已选：'+D.job+' · 办理费 '+cash(quotedFee):'还未选择职业。';
+          apply.disabled=!D.job;
+          if(oldFocus)[...list.querySelectorAll('[data-m3127-job]')].find(b=>b.dataset.m3127Job===oldFocus)?.focus({preventScroll:true});
+        }
+        query.addEventListener('input',()=>{page=0;refresh();});
+        tabs.forEach(tab=>tab.addEventListener('click',()=>{group=tab.dataset.m3127CareerGroup;page=0;refresh();}));
+        list.addEventListener('click',event=>{
+          const b=event.target.closest('[data-m3127-job]');
+          if(!b||!list.contains(b))return;
+          D.job=b.dataset.m3127Job;refresh(true);
+        });
+        listen(root,'career-prev',()=>{page--;refresh();});
+        listen(root,'career-next',()=>{page++;refresh();});
+        listen(root,'apply',event=>{
+          if(!root.isConnected||!sameActor(actor)||event.currentTarget.disabled)return;
+          if(model.walletMode(actor.id)!==quotedSource||model.careerFee!==quotedFee){careers(ui,{ok:false,msg:'费用或钱包已变化，请重新确认。'});return;}
+          if(!D.job||!filtered().some(row=>row.name===D.job))return;
+          event.currentTarget.disabled=true;
+          const out=model.setCareer?.(D.job);
+          if(out?.ok){D.job='';D.jobQuery='';D.jobPage=0;}
+          careers(ui,{ok:Boolean(out?.ok),msg:out?.msg||'无法更换，请检查当前人物及职业条件。'});
+        });
+        refresh();
       },{backTo:()=>open(ui,'careers'),notice,focus});
   }
   function eligibleHotel(a,b,model){
@@ -1582,16 +1631,77 @@
       if(active())status.textContent=owned?'暂时无法重新生成，请返回后重试。':'暂时无法生成作品，请返回后重试。未扣款。';
     });
   }
-  function archiveDistricts(){
-    return [...new Set(Object.values(window.GAME_CONFIG.SCENES||{}).flatMap(scene=>
-      typeof scene.district==='string'&&scene.district.trim()?[scene.district.trim()]:[]))];
+  const districtGroups=[
+    ['travel','交通与产业',/汽车站|车站|码头|开发区|工业|物流|交通|工厂/],
+    ['shops','商业与夜生活',/商业|夜市|夜店|夜巷|商圈|商务|步行街|市场|金碧/],
+    ['culture','文化与休闲',/古城|公园|绿道|湖|艺术|创意|运动|滨江|河边|茶馆|影城/],
+    ['home','老街与社区',/.*/]
+  ];
+  function archiveDistrictCatalog(){
+    const places=new Map();
+    for(const scene of Object.values(window.GAME_CONFIG.SCENES||{})){
+      const name=typeof scene.district==='string'?scene.district.trim():'';
+      if(!name)continue;
+      const row=places.get(name)||{name,places:new Set()};
+      for(const place of [scene.name,scene.shortName])if(typeof place==='string'&&place.trim()&&place!==name)row.places.add(place.trim());
+      places.set(name,row);
+    }
+    return [...places.values()].map(row=>({...row,places:[...row.places],
+      group:districtGroups.find(g=>g[2].test([row.name,...row.places].join(' ')))}));
+  }
+  const archiveDistricts=()=>archiveDistrictCatalog().map(row=>row.name);
+  function districtPicker(ui,rows){
+    if(!rows.length)return '';
+    const tabs=[['all','全部'],...districtGroups.filter(([id])=>rows.some(row=>row.group[0]===id))];
+    return '<section class="m3127-career-picker" id="m3127DistrictPicker"><label class="n2-label" for="m3127DistrictQuery">搜索街区'+
+      '<input id="m3127DistrictQuery" type="search" placeholder="街区名或地名，如汽车站" autocomplete="off"></label>'+
+      '<div class="county-choices m3127-career-tabs" aria-label="街区分类">'+tabs.map(([id,label])=>
+        '<button type="button" class="btn-subtle" data-m3127-district-group="'+id+'" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
+      '<p class="item-desc" id="m3127DistrictCount" role="status"></p><div id="m3127DistrictRows" class="m3127-career-rows"></div>'+
+      '<div class="county-choices m3127-career-pages">'+button('district-prev','上一页',true)+button('district-next','下一页',true)+'</div>'+
+      '<p class="item-desc" id="m3127DistrictSelected" role="status"></p></section>';
+  }
+  function bindDistrictPicker(ui,root,catalog,affordable){
+    const section=root.querySelector('#m3127DistrictPicker');
+    if(!section)return;
+    const form=section.closest('form'),input=form.elements.registrationValue,submit=form.querySelector('[type=submit]');
+    const query=section.querySelector('#m3127DistrictQuery'),list=section.querySelector('#m3127DistrictRows'),status=section.querySelector('#m3127DistrictCount');
+    const selected=section.querySelector('#m3127DistrictSelected'),prev=section.querySelector(btnSelector('district-prev')),next=section.querySelector(btnSelector('district-next'));
+    const tabs=[...section.querySelectorAll('[data-m3127-district-group]')];
+    let group='all',page=0;
+    function refresh(focus=false){
+      const word=normalizeJob(query.value),matches=catalog.filter(row=>(group==='all'||row.group[0]===group)&&
+        (!word||[row.name,row.group[1],...row.places].some(s=>normalizeJob(s).includes(word))));
+      const pages=Math.max(1,Math.ceil(matches.length/5));
+      page=Math.max(0,Math.min(page,pages-1));
+      if(!matches.some(row=>row.name===input.value))input.value='';
+      for(const tab of tabs){
+        const on=tab.dataset.m3127DistrictGroup===group;
+        tab.setAttribute('aria-pressed',String(on));tab.classList.toggle('btn-primary',on);tab.classList.toggle('btn-subtle',!on);
+      }
+      status.textContent=matches.length?'找到 '+matches.length+' 个街区 · 第 '+(page+1)+' / '+pages+' 页':'没有符合条件的街区。';
+      list.innerHTML=matches.slice(page*5,page*5+5).map(row=>
+        '<button type="button" class="btn-subtle m3127-career-row" data-m3127-district="'+safe(ui,row.name)+'" aria-pressed="'+String(row.name===input.value)+'">'+
+        '<strong>'+safe(ui,row.name)+'</strong><small>'+safe(ui,row.places[0]||row.group[1])+'</small></button>').join('');
+      selected.textContent=input.value?'已选新街区：'+input.value:'还未选择新街区。';
+      submit.disabled=!input.value||!affordable;prev.disabled=!page;next.disabled=page>=pages-1;
+      if(focus)[...list.querySelectorAll('[data-m3127-district]')].find(b=>b.dataset.m3127District===input.value)?.focus({preventScroll:true});
+    }
+    query.addEventListener('input',()=>{page=0;refresh();});
+    tabs.forEach(tab=>tab.addEventListener('click',()=>{group=tab.dataset.m3127DistrictGroup;page=0;refresh();}));
+    list.addEventListener('click',event=>{
+      const b=event.target.closest('[data-m3127-district]');if(!b||!list.contains(b))return;
+      input.value=b.dataset.m3127District;refresh(true);
+    });
+    listen(section,'district-prev',()=>{page--;refresh();});listen(section,'district-next',()=>{page++;refresh();});
+    refresh();
   }
   function archive(ui,notice){
     const model=api(),engine=window.GameEngine,actor=model?.actor();
     if(!actor||!model.playable(actor)){ui.toast?.('请先进入个人模式。','warn');return;}
     const blocked=nearDeathReason(actor);
     if(blocked){ui.toast?.(blocked,'warn');open(ui,'clinic');return;}
-    const state=engine.state,balance=model.balance(actor.id,'personal'),districts=archiveDistricts().filter(name=>name!==actor.district);
+    const state=engine.state,balance=model.balance(actor.id,'personal'),districts=archiveDistrictCatalog().filter(row=>row.name!==actor.district);
     const reset=window.M3117ArchiveReset,resetReason=reset?.reason(engine,actor.id);
     const resetCard=reset?'<section class="m3114-school-card"><h3>销声匿迹</h3>'+
       '<p class="item-desc">清零本人的性行为统计，把性经历设为「无」。伴侣、家庭和人际关系均保留。</p>'+
@@ -1614,9 +1724,8 @@
       '</form><form class="m3114-school-card" id="m3115District">'+
       '<h3>更改登记街区</h3><p class="item-desc">当前登记：<strong>'+safe(ui,actor.district||'未登记')+'</strong></p>'+
       '<p class="item-desc">只更新当前角色的街区档案，不改变当前位置、住房或家庭成员的街区。</p>'+
-      '<label class="n2-label" for="m3115NewDistrict">新街区<select id="m3115NewDistrict" name="registrationValue" required aria-describedby="m3115DistrictHelp">'+
-      '<option value="">请选择街区</option>'+districts.map(name=>'<option value="'+safe(ui,name)+'">'+safe(ui,name)+'</option>').join('')+
-      '</select></label>'+fees(districtFee,'m3115DistrictHelp',districts.length>0)+statusLine('m3115DistrictStatus')+
+      '<input type="hidden" id="m3115NewDistrict" name="registrationValue">'+districtPicker(ui,districts)+
+      fees(districtFee,'m3115DistrictHelp',districts.length>0)+statusLine('m3115DistrictStatus')+
       submitButton(districtFee,'更改街区',districts.length>0)+'</form>'+resetCard+'</div>',root=>{
         function bind(formId,statusId,field,fee){
           const form=root.querySelector(formId),input=form.elements.registrationValue;
@@ -1636,7 +1745,7 @@
               feedback('请输入 1–20 个字符。可用字母、文字、数字，以及姓名中间的空格、撇号、中点、句点或连字符。');
               input.focus();return;
             }
-            if(field==='district'&&!archiveDistricts().includes(value)){feedback('请选择有效的街区，未扣款。');input.focus();return;}
+            if(field==='district'&&!archiveDistricts().includes(value)){feedback('请选择有效的街区，未扣款。');form.querySelector('[type=search]')?.focus();return;}
             if(value===oldValue){feedback(field==='name'?'新姓名与原姓名相同，未扣款。':'新街区与当前登记相同，未扣款。');return;}
             const copies=new Set([current,...(window.FamilyLife.roster(engine).get(current.id)||[])]);
             const previous=[...copies].map(person=>[person,Object.hasOwn(person,field),person[field]]);
@@ -1657,6 +1766,7 @@
         }
         bind('#m3115Rename','#m3115RenameStatus','name',renameFee);
         bind('#m3115District','#m3115DistrictStatus','district',districtFee);
+        bindDistrictPicker(ui,root,districts,balance>=districtFee);
         listen(root,'archive-reset',event=>archiveResetConfirmation(ui,actor,event.currentTarget));
       },{notice,walletSource:'personal',backTo:()=>open(ui,'archive')});
   }

@@ -24,7 +24,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await boundary.getByRole('checkbox').check();
   assert.ok(await fold.locator('[data-m3120-offer="currentBond"] button').isDisabled());
   await boundary.getByRole('button').click();
-  assert.match(await boundary.innerText(),/已邀请/);
+  assert.match(await boundary.innerText(),/待对方答复/);
   await p.evaluate(()=>{
    const data=GameEngine.state.n2Conversation;
    if(data.requests.length!==1||data.requests[0].kind!=='boundaries'||data.requests[0].snapshot)throw Error('premature disclosure');

@@ -6,7 +6,7 @@
   const fields={private:'伴侣外互动次数',children:'未公开子女人数',preference:'性交偏好',experience:'性经历统计',currentBond:'当前关系',pastBond:'过去的关系',boundaries:'偏好与边界'};
   const extraOffers=new Set(['currentBond','pastBond','boundaries']);
   const offerGroups=[['关系与边界',['currentBond','pastBond','boundaries']],['互动统计',['private','experience']],['家庭',['children']]];
-  const offerHints={currentBond:'只分享当前有没有伴侣或婚姻，不报姓名。',pastBond:'只分享已有的前任及过往婚姻记录数量，不报姓名。',boundaries:'只分享自己的偏好及「偏好不代表当次同意」这一边界。'};
+  const offerHints={currentBond:'只分享当前伴侣或婚姻状态，不报姓名。',pastBond:'只分享前任和过往婚姻数量，不报姓名。',boundaries:'分享本人偏好，不代表同意任何活动。'};
   const paidPreferenceFee=500;
   const topics={chat:{label:'聊聊近况',threshold:0},deepen:{label:'深入了解',threshold:20},follow:{label:'继续追问普通资料',threshold:40}};
   const fail=msg=>({ok:false,msg}), ok=msg=>({ok:true,msg});
@@ -248,6 +248,12 @@
     {id:'prefs',label:'取向·伴侣介意度·三方开放·性经历与前任',threshold:45,cost:500},
     {id:'secrets',label:'隐藏心事·真实职业·私密互动与未公开关系',threshold:60,cost:800}
   ];
+  const compactPrivacy={
+    trait:['真实性格与家境','性格、家境档位'],
+    life:['生活情况','住房、代步、家庭、习惯、存款'],
+    prefs:['关系与偏好','取向、介意程度、三方开放、性经历、前任'],
+    secrets:['隐情与未公开关系','隐藏心事、真实职业、私密互动']
+  };
   const forceAllCost=1500;
   function privacyStore(create=false){
     const d=data();
@@ -355,6 +361,11 @@
   }
   const unread=id=>N()?.actor()?.id===id?rows().filter(r=>r.recipientId===id&&r.status==='pending').length:0;
   const snapshots=rows=>Array.isArray(rows)?`<ul>${rows.map(row=>`<li>${esc(row.label)}：${esc(row.value)}</li>`).join('')}</ul>`:'';
+  const compactFields=lines=>'<dl class="m3127-dialogue-fields">'+lines.map(line=>{
+    const i=line.indexOf('：');
+    return i<0?'<div><dt>'+esc(line)+'</dt></div>':
+      '<div><dt>'+esc(line.slice(0,i))+'</dt><dd>'+esc(line.slice(i+1))+'</dd></div>';
+  }).join('')+'</dl>';
   function open(ui,p,feedback='',folds=null){
     const v=view(p?.id),who=N()?.actor()?.id,pv=privacyView(p?.id);
     if(!v||!pv)return ui.toast?.('请选择另一位当前可联系的成年人物。','warn');
@@ -371,8 +382,8 @@
       ${folds?.showFeedbackInDisclosure?'':feedbackHtml}
       ${v.stage>=1?`<p>学历 · ${esc(v.education)}${v.stage>=2?'　生活片区 · '+esc(v.district):''}</p>`:''}
       <div class="county-choices">${v.topics.map((t,i)=>`<button class="btn-subtle" type="button" data-n2-topic="${t.kind}" ${!ready||t.reason||(i>0&&v.stage>=i)?'disabled':''}>${t.label}${i>0&&v.stage>=i?' ✓':''}</button>`).join('')}</div>
-      ${mode()&&pref?`<div class="county-plan"><strong>聊聊偏好</strong>
-        ${pref.status==='accepted'?snapshots(pref.snapshot):pref.status==='pending'?'<p class="item-desc">已询问，等待对方决定是否分享。</p>':
+      ${mode()&&pref?`<div class="county-plan m3127-pref-card"><strong>聊聊偏好</strong>
+        ${pref.status==='accepted'?(Array.isArray(pref.snapshot)?compactFields(pref.snapshot.map(row=>row.label+'：'+row.value)):''):pref.status==='pending'?'<p class="item-desc">已询问，等待对方决定是否分享。</p>':
           pref.status==='declined'?'<p class="item-desc">对方不愿分享。</p>':
           `<button class="btn-subtle" type="button" data-n2-disclosure="preference" ${pref.reason?'disabled':''}>询问性交偏好</button>
            ${pref.reason?`<p class="item-desc">${esc(pref.reason)}</p>`:''}`}
@@ -385,18 +396,21 @@
             <button type="button" class="btn-subtle" data-m3118-reply="no">不分享</button></div>
           </div>`:''}</div>`:''}
       <p class="item-desc">熟悉度 20 可深入了解，40 可追问普通资料。当前钱包：${esc(walletLabel)} ¥${bal.toLocaleString()}。</p>
-      <div class="county-choices">
-        <button type="button" id="n2ConversationBack" class="btn-jade">回到交谈 · 接着聊</button>
-        ${!pv.allUnlocked?`<button type="button" id="n2ForceConfessAll" class="btn-primary">付费强制坦白全部隐私 · ¥${forceAllCost.toLocaleString()}</button>`:''}
+      <div class="m3127-dialogue-actions">
+        <button type="button" id="n2ConversationBack" class="btn-jade">回到交谈</button>
+        ${!pv.allUnlocked?`<button type="button" id="n2ForceConfessAll" class="btn-primary"><span>强制坦白全部</span><small>¥${forceAllCost.toLocaleString()}</small></button>`:''}
       </div>
       <details class="n2-words" id="n2PrivacyPanel" ${!folds||folds.privacyOpen?'open':''}><summary>深入打探隐私与强制坦白（${pv.items.filter(i=>i.unlocked).length}/${pv.items.length} 已解锁）</summary>
-        <p class="item-desc">可通过聊天提升熟悉度免费打探，或直接付费强制要求对方当场坦白（无视熟悉度与拒绝偏好，结果同步至红娘与个人档案）。</p>
-        ${pv.items.map(item=>`<article class="county-plan"><strong>${esc(item.label)}${item.unlocked?' ✓ 已坦白':''}</strong>
-          ${item.unlocked?`<ul>${item.lines.map(line=>`<li>${esc(line)}</li>`).join('')}</ul>`:`
-          <div class="county-choices">
-            <button class="btn-subtle" type="button" data-n2-probe="${item.id}" ${item.canFree?'':'disabled'}>免费聊天打探（需熟悉度 ${item.threshold}）</button>
-            <button class="btn-primary" type="button" data-n2-force="${item.id}">付费强制坦白 · ¥${item.cost}</button>
-          </div>`}</article>`).join('')}
+        <p class="item-desc m3127-privacy-intro">熟悉度达标可免费打探。付费不受熟悉度限制，结果仍同步至档案。</p>
+        <div class="m3127-privacy-grid">${pv.items.map(item=>{
+          const [title,detail]=compactPrivacy[item.id]||[item.label,''];
+          return `<article class="county-plan m3127-privacy-card"><div class="m3127-offer-head"><strong>${esc(title)}</strong>
+            ${item.unlocked?'<small class="m3127-offer-status">已坦白</small>':''}</div>
+            ${item.unlocked?compactFields(item.lines):`<p class="item-desc m3127-offer-note">${esc(detail)}</p><div class="m3127-dialogue-actions">
+              <button class="btn-subtle" type="button" data-n2-probe="${item.id}" ${item.canFree?'':'disabled'}><span>免费打探</span><small>熟悉度 ${item.threshold}</small></button>
+              <button class="btn-primary" type="button" data-n2-force="${item.id}"><span>付费强制坦白</span><small>¥${item.cost}</small></button>
+            </div>`}</article>`;
+        }).join('')}</div>
       </details>
       <details class="n2-words" id="n2VoluntaryDisclosure" ${folds?.voluntaryOpen?'open':''}><summary>自愿分享与坦白来信</summary>
       ${folds?.showFeedbackInDisclosure?feedbackHtml:''}
@@ -408,11 +422,11 @@
       <h3>主动坦白自己的资料</h3>
       <p class="item-desc">只选想分享的一项。仅当前对话对象同意听取后可见。</p>
       ${offerGroups.map(([group,kinds])=>`<section class="m3120-disclosure-group" aria-label="${group}"><h4>${group}</h4>
-        ${v.offers.filter(item=>kinds.includes(item.kind)).map(item=>`<article class="county-plan" data-m3120-offer="${item.kind}"><strong>${item.label}</strong>
-        ${offerHints[item.kind]?`<p class="item-desc">${offerHints[item.kind]}</p>`:''}
-        ${item.status?`<p>${{pending:'已邀请，等待对方决定。',accepted:'对方已同意听取。',declined:'对方不愿听取。'}[item.status]||''}</p>`:
-          `<label class="county-opt"><input type="checkbox" data-m3120-confirm aria-label="自愿分享${item.label}" ${item.reason?'disabled':''}> 自愿分享此项</label>
-          <button class="btn-subtle" type="button" data-n2-confess="${item.kind}" disabled>提出主动坦白</button>${item.reason?`<p class="item-desc">${esc(item.reason)}</p>`:''}`}
+        ${v.offers.filter(item=>kinds.includes(item.kind)).map(item=>`<article class="county-plan" data-m3120-offer="${item.kind}">
+        <div class="m3127-offer-head">${item.status?`<strong>${item.label}</strong><small class="m3127-offer-status">${{pending:'待对方答复',accepted:'已同意听取',declined:'未同意听取'}[item.status]||''}</small>`:
+          `<label class="m3127-offer-check"><input type="checkbox" data-m3120-confirm aria-label="自愿分享${item.label}" ${item.reason?'disabled':''}><strong>${item.label}</strong></label>
+          <button class="btn-subtle" type="button" data-n2-confess="${item.kind}" disabled>提出坦白</button>`}</div>
+        ${offerHints[item.kind]||(!item.status&&item.reason)?`<p class="item-desc m3127-offer-note">${esc(!item.status&&item.reason?item.reason:offerHints[item.kind])}</p>`:''}
         ${item.reply?`<p>${esc(item.reply)}</p>`:''}
         ${item.snapshot?`<p>对方主动分享给你的资料：</p>${snapshots(item.snapshot)}`:item.receivedStatus==='pending'?'<p>对方提出主动坦白，请到资料来信决定是否听取。</p>':''}</article>`).join('')}</section>`).join('')}
       </details>

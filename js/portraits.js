@@ -18,7 +18,8 @@
   const fallback = { f:'assets/portraits/unified/studio66-fallback-f.webp',m:'assets/portraits/unified/studio66-fallback-m.webp' };
   const portraitExtra = {...summer,...residentFaces};
   const ATLAS = {...legacy,...Object.fromEntries(Object.entries(portraitExtra).map(([id,entry])=>[id,entry.tile]))};
-  const TEMPLATE_FILES = Object.fromEntries(Object.keys(ATLAS).map(id=>[id,fallback[id[0]]]));
+  const TEMPLATE_FILES = Object.fromEntries(Object.keys(ATLAS).map(id=>[id,id==='m_station_site_worker'
+    ? 'assets/portraits/unified/studio127-station-worker.webp?v=3127' : fallback[id[0]]]));
   const ATLAS_ROOT = 'assets/portraits/unified/';
   const STYLE_CHOICES = [
     ['auto','按人物气质'], ['sweet','甜美可爱'], ['playful','俏皮灵动'], ['elegant','温婉优雅'],
@@ -210,6 +211,7 @@
     m_elder_sixty:     { cx: 173, eyeY: 117, eyeSpan: 48 },
     m_honest_tech:     { cx: 179, eyeY: 141, eyeSpan: 44 },
     m_mature_forty:    { cx: 180, eyeY: 160, eyeSpan: 44 },
+    m_station_site_worker: { cx: 180, eyeY: 156, eyeSpan: 62 },
     m_rugged_worker:   { cx: 180, eyeY: 141, eyeSpan: 44 },
     m_senior_scholar:  { cx: 186, eyeY: 117, eyeSpan: 48 },
     m_sport_coach:     { cx: 179, eyeY: 132, eyeSpan: 44 },
@@ -1530,7 +1532,7 @@
       const scale=frame?.scale||1;
       const cropSize=344/scale;
       const sx=(frame?.x||0)+8/scale;
-      const sy=(frame?.y||0)+34/scale;
+      const sy=(frame?.y||0)+(look.templateId==='m_station_site_worker'?0:34)/scale;
       mctx.drawImage(stageCan, sx, sy, cropSize, cropSize, 0, 0, 200, 200);
     } else {
       drawStudioBackdrop(mctx, char, mood);
@@ -1570,6 +1572,7 @@
   const LOADING_IMG = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20360%20480%22%3E%3Crect%20width=%22360%22%20height=%22480%22%20fill=%22%23eee4d8%22/%3E%3C/svg%3E';
 
   function rawPortraitSource(key) {
+    if (key === "m_station_site_worker") return TEMPLATE_FILES[key];
     if (ATLAS[key] && !missingPhotos.has(key)) return LOADING_IMG;
     return TEMPLATE_FILES[key] || fallback[key?.[0]] || fallback.f;
   }
@@ -1625,7 +1628,7 @@
       const timer = setTimeout(() => finish(false), 20000);
       img.onload = () => finish(true);
       img.onerror = () => finish(false);
-      img.src = ATLAS_ROOT + group + (['summer63-local-men','summer63-west-men'].includes(group) ? '.webp?v=374' : group.startsWith('summer63-') ? '.webp?v=363' : group === 'redraw65-cast' ? '.webp?v=365' : group === 'studio90-india' ? '.webp?v=390' : group.startsWith('studio66-') ? '.webp?v=366' : group === 'studio73-black-men' ? '.webp?v=373' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
+      img.src = ATLAS_ROOT + group + (['summer63-local-men','summer63-west-men'].includes(group) ? '.webp?v=374' : group.startsWith('summer63-') ? '.webp?v=363' : group === 'studio127-station-worker' ? '.webp?v=3127' : group === 'redraw65-cast' ? '.webp?v=365' : group === 'studio90-india' ? '.webp?v=390' : group.startsWith('studio66-') ? '.webp?v=366' : group === 'studio73-black-men' ? '.webp?v=373' : group.startsWith('retro67-') ? '.webp?v=367' : group.startsWith('summer69-') ? '.webp?v=371' : '.webp?v=364') + (retry ? '&retry=' + Date.now() : '');
     }
     if (request.failed) {
       missingPhotos.add(key);

@@ -301,6 +301,7 @@ window.GAME_CONFIG = {
       unlockLevel: 2,
       goldenPeriods: [0, 1],
       bgTheme: 'station',
+      localStreetCareer: { job: '农民工', chance: 0.14, minAge: 45, maxAge: 50, gender: 'M', template: 'm_station_site_worker' },
       desc: '南来北往的县城门户。返乡创业青年、跑车司机和省城回来的白领都在这儿落脚，节假日客流爆棚。',
       mapPos: { x: 30, y: 61 },
       keyNpc: {
