@@ -130,10 +130,21 @@
       if(!(r?.status==='secret'||(r?.status==='ended'&&r.wasExposed===false))||r.monasticClosed||!r.participantIds?.includes(id))continue;
       if(r.originals?.some(x=>x.id===id&&x.spouseId===partner.id&&x.marriageId===pair.id))add('neighbor',r.id,`${labels.neighbor}（深入交流 ${displayCount(r.deepCount)} 次）`);
     }
+    const privateSeen=new Set();
     for(const t of s.privateCompanionThreads||[]){
-      if(t?.discovered||t?.monasticClosed||!(t?.intimateCount>0)||!t.participantIds?.includes(id))continue;
-      if(t.originalLinks?.some(x=>x.who===id&&x.partner===partner.id&&x.id===pair.id&&x.kind===(married?'marriages':'dating')))
-        add('private',t.id,`${labels.private}（私密沟通 ${displayCount(t.intimateCount)} 次）`);
+      if(typeof t?.id!=='string'||!t.id||t.monasticClosed||!Array.isArray(t.participantIds)||t.participantIds.length!==2||
+        !t.participantIds.includes(id)||t.participantIds.includes(partner.id)||privateSeen.has(t.id))continue;
+      const peerId=t.participantIds.find(personId=>personId!==id);
+      if(typeof peerId!=='string'||!peerId)continue;
+      privateSeen.add(t.id);
+      // Original links govern automatic discovery, not what someone can voluntarily disclose to a new partner.
+      const links=Array.isArray(t.originalLinks)?t.originalLinks:[];
+      if(t.discovered===true&&links.some(x=>x?.who===id&&x.partner===partner.id&&x.id===pair.id&&x.kind===(married?'marriages':'dating')))continue;
+      const peerName=(Array.isArray(t.originalPeople)?t.originalPeople:[]).find(p=>p?.id===peerId)?.name;
+      const ended=Number.isSafeInteger(t.endedDay)&&t.endedDay>0?'已结束 · ':'';
+      const count=Number.isSafeInteger(t.intimateCount)&&t.intimateCount>0?t.intimateCount:0;
+      add('private',t.id,`${labels.private}（${ended}私密沟通 ${displayCount(count)} 次）`,count,
+        typeof peerName==='string'?peerName:'');
     }
     const np=window.N2?.profile?.(id)||s.n2?.profiles?.['p:'+id]||s.n2Profiles?.[id]||{};
     const disclosedIds=Array.isArray(np.pawnDisclosedPartnerIds)?np.pawnDisclosedPartnerIds:[];
@@ -191,6 +202,7 @@
       return {ok:true,separated:Boolean(pawnOut.ended),msg:pawnOut.msg};
     }
     const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day,month:(eng.state.year||1)*12+(eng.state.month||1),
+      ...(kind==='private'?{privateCount139:selected.quantity}:{}),
       ...(separateChildChoice?{separateChildChoice:true}:{}),...(selected.subjectName?{subjectName:selected.subjectName}:{})};
     eng.state.relationshipDisclosures=[...rows(eng),r];
     charge();

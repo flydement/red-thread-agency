@@ -421,15 +421,17 @@
       groups[group].push(`<option value="${ui.escapeAttr(p.id)}" data-person-status="${group}" data-person-query="${ui.escapeAttr(optionLabel(p)+' · '+status)}">${ui.escapeAttr(compact+suffix)}</option>`);
     }
     const opts=Object.entries(groups).filter(([,rows])=>rows.length).map(([key,rows])=>`<optgroup label="${labels[key]}">${rows.join('')}</optgroup>`).join('');
-    return `<div class="anonymous-picker-shell">
+    return `<div class="anonymous-picker-shell${actor?' anonymous-fixed-lead':''}">
       <div class="anonymous-filter" role="group" aria-label="筛选参与者状态">
         ${[['all','全部'],['single','单身'],['married','已婚'],['other','其他关系']].map(([val,label])=>
           `<button type="button" class="btn-subtle anonymous-filter-chip" data-anonymous-filter="${val}" aria-pressed="${val==='all'}">${label}</button>`).join('')}
       </div>
       <label>搜索人物 <input type="search" data-anonymous-query placeholder="姓名、性别、年龄或关系状态" autocomplete="off"></label>
       <span class="item-desc" data-anonymous-match-count role="status">找到 ${people.length} 位人物</span>
-      <div class="anonymous-picker-grid">${Array.from({length:maximum},(_,i)=>
-        `<label><span>参与者 ${i+1}${i===0&&actor?'<small>当前身份</small>':i>=minimum?'<small>可选</small>':''}</span><select ${attr} aria-label="参与者 ${i+1}" ${i===0&&actor?'disabled':''}><option value="">${i<minimum?'请选择人物':'可留空'}</option>${opts}</select></label>`).join('')}</div>
+      <div class="anonymous-picker-grid">${Array.from({length:maximum},(_,i)=>{
+        if(i===0&&actor)return `<select ${attr} class="m3139-fixed-participant" aria-label="参与者 1（当前主角）" hidden disabled><option value="${ui.escapeAttr(actor.id)}" selected>${ui.escapeAttr(actor.name)}</option></select>`;
+        return `<label><span>${actor?'同伴 '+i:'参与者 '+(i+1)}${i>=minimum?'<small>可选</small>':''}</span><select ${attr} aria-label="参与者 ${i+1}"><option value="">${i<minimum?'请选择人物':'可留空'}</option>${opts}</select></label>`;
+      }).join('')}</div>
       </div>`;
   }
   const picked=picks=>picks.map(p=>p.value).filter(Boolean);
@@ -440,11 +442,12 @@
     if(!shell)return;
     const filter=shell.dataset.filter||'all';
     const words=(shell.querySelector('[data-anonymous-query]')?.value||'').trim().split(/\s+/).map(searchValue).filter(Boolean);
-    const matches=new Set([...picks[0].options].filter(opt=>opt.value&&
+    const source=picks.find(p=>!p.hidden)||picks[0],fixed=picks.find(p=>p.hidden)?.value;
+    const matches=new Set([...source.options].filter(opt=>opt.value&&opt.value!==fixed&&
       (filter==='all'||opt.dataset.personStatus===filter)&&words.every(word=>searchValue(opt.dataset.personQuery||opt.textContent).includes(word)))
       .map(opt=>opt.value));
     const count=shell.querySelector('[data-anonymous-match-count]');
-    if(count)count.textContent=matches.size?'找到 '+matches.size+' 位人物':'没有符合条件的人物。已选人物保留。';
+    if(count)count.textContent=matches.size?'找到 '+matches.size+(fixed?' 位候选同伴':' 位人物'):'没有符合条件的人物。已选人物保留。';
     picks.forEach(p=>{
       for(const opt of p.options){
         const filtered=Boolean(opt.value&&opt.value!==p.value&&!matches.has(opt.value));
@@ -512,13 +515,13 @@
   }
   function participantCard(ui,eng,p,external,actor=null) {
     const description=participantSummary(ui,eng,p,external,actor);
-    const name=ui.escapeAttr(p.name);
-    return `<article class="anonymous-person-card">
+    const name=ui.escapeAttr(p.name),isLead=actor?.id===p.id;
+    return `<article class="anonymous-person-card${isLead?' m3139-current-participant':''}">
       <button type="button" class="anonymous-card-info" data-anonymous-profile="${ui.escapeAttr(p.id)}" aria-label="${ui.escapeAttr('查看 '+p.name+' 的资料')}">
         <span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})}</span>
-        <span class="relationship-identity"><strong>${name}</strong><span class="item-desc">${p.age} 岁 · ${ui.escapeAttr(description)}</span></span>
+        <span class="relationship-identity"><strong>${name}</strong>${isLead?'<span class="county-tag m3139-current-label">当前主角</span>':''}<span class="item-desc">${p.age} 岁 · ${ui.escapeAttr(description)}</span></span>
       </button>
-      ${actor?(actor.id===p.id?'<span class="item-desc">当前主角</span>':''):`<button type="button" class="btn-subtle anonymous-choose-person" data-anonymous-lead="${ui.escapeAttr(p.id)}"
+      ${actor?'':`<button type="button" class="btn-subtle anonymous-choose-person" data-anonymous-lead="${ui.escapeAttr(p.id)}"
         aria-label="${ui.escapeAttr('以 '+p.name+' 为主角')}" aria-pressed="false">${p.gender==='F'?'选她':p.gender==='M'?'选他':'选此人'}</button>`}
     </article>`;
   }
@@ -545,7 +548,7 @@
       <h3>参与者</h3>
       <div id="anonymousSelected" class="anonymous-selected-grid" aria-label="已选人物"></div>
       ${picker(ui,eng,people,'data-anonymous-person',actor)}
-      <div class="county-choices m342-ledger-actions">
+      <div class="m3139-anonymous-match">
         <label>匹配人数 <select id="anonymousAutoSize">${Array.from({length:maximum-minimum+1},(_,i)=>`<option value="${i+minimum}">${i+minimum} 人</option>`).join('')}</select></label>
         <button class="btn-subtle" type="button" id="anonymousAutoMatch">自动匹配</button>
       </div>

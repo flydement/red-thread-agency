@@ -206,7 +206,8 @@
         ${c.recovering?`<h4>${steps[progress.step].name}</h4><p>${steps[progress.step].note}</p><div class="county-choices"><button type="button" class="btn-subtle" id="m3RepairStep" ${block?'disabled':''}>自己安排 · ${steps[progress.step].energy} 精力</button>
         ${progress.step===1?`<button type="button" class="btn-subtle" id="m3RepairHelp" ${block?'disabled':''}>请帮手 · ¥260 + 3 精力</button>`:''}</div>`:`<button type="button" class="btn-subtle" id="m3RepairStart" ${block?'disabled':''}>开始七日计划</button>`}</article>`:''}
       ${m?pactMarkup(c,esc):''}
-      ${history.length?`<details class="county-plan m341-detail"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary><ul>${history.map(x=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')}${x.kind==='children'?'（'+Math.max(0,Number(x.quantity)||0)+' 位）':''} · ${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</li>`).join('')}</ul></details>`:''}`}
+      ${history.length?`<details class="county-plan m341-detail"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary><ul>${history.map(x=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')}${x.kind==='children'?'（'+Math.max(0,Number(x.quantity)||0)+' 位）':x.kind==='private'&&Number.isSafeInteger(x.privateCount139)?
+        '（私密沟通 '+x.privateCount139.toLocaleString('zh-CN')+' 次）'+(x.subjectName?' · '+esc(x.subjectName):''):''} · ${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</li>`).join('')}</ul></details>`:''}`}
     </section>`,'n2-street-modal m341-action-sheet');
     const root=document.getElementById('m3Marriage'),sel=s=>root.querySelector(s);
     document.getElementById('modalSheet').scrollTop=0;

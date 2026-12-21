@@ -4705,6 +4705,7 @@
           <p id="profileDisclosureFeedback" class="item-desc" role="status">${this.escapeAttr(opts.disclosureFeedback||'')}</p>
           ${disclosureOptions.received.length?`<h3>伴侣的私下告知</h3>${disclosureOptions.received.slice(-8).reverse().map(report=>`<section class="county-plan">
             <strong>${disclosureTool.labels[report.kind]}${report.subjectName?' · '+this.escapeAttr(report.subjectName):''} · 第 ${this.escapeAttr(report.day)} 天</strong>
+            ${report.kind==='private'&&Number.isSafeInteger(report.privateCount139)?`<p class="item-desc">私密沟通：${report.privateCount139.toLocaleString('zh-CN')} 次</p>`:''}
             ${disclosureTool.linkedFacts(window.GameEngine,report).map(f=>f.child?
               `<p class="item-desc">关联子女：${this.escapeAttr(f.child.nickname||'子女')}${report.kind==='anonymous'?' · 生父未知':''}
               ${disclosureTool.mode(ch)==='easy'&&window.GameEngine.getChildAgeMonths(f.child)<216&&disclosureOptions.actor?
