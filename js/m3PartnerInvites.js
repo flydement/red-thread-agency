@@ -257,7 +257,7 @@
       '双方分别确认。亲密经历已记录'+(c.married?'，夫妻恩爱次数 +1':'')+'。未扣费、不判定怀孕、不计私密伴侣台账。'+(themeNote?' '+themeNote:'')+energyNote};
   }
   const unread=id=>{const c=view();return c?.own.id===id&&c.waiting&&!c.notYet&&c.entry.to===id?1:0;};
-  function inPerson(ui,c,kind,option,onBack,pending=false){
+  function inPerson(ui,c,kind,option,onBack,pending=false,draft={}){
     const {own,other,pair,day,entry}=c,esc=ui.escapeAttr,topic=pending?entry.kind:kind,key=pending?entry.option:option;
     const title=choices[topic]?.label;if(!title)return;
     const label=topic==='outing'?outings[key]?.label:topic==='body'?bodyOption(key)?.label:topic==='closeness'?themes[key]?.label:topic==='values'?values[key]?.label:'';
@@ -273,7 +273,7 @@
        <label class="m348-check"><input type="radio" name="party${i}" value="no">这次不愿意</label></fieldset>`).join('')}
       <button type="submit" class="btn-primary">一次提交两人的选择</button></form></section>`,'n2-street-modal');
     const el=document.querySelector('#m352InPerson');
-    el.querySelector('[data-m352-back]').onclick=()=>open(ui,'',onBack);
+    el.querySelector('[data-m352-back]').onclick=()=>open(ui,'',onBack,draft);
     window.M386ExperienceDetails?.bindActivity(el,()=>el.querySelectorAll('input[type=radio]').forEach(box=>{box.checked=false;}));
     el.querySelector('form').onsubmit=event=>{
       event.preventDefault();
@@ -289,7 +289,7 @@
       if(pending&&active.notYet&&first==='yes'&&second==='yes')return show('尚未到答复日，可以谢绝但不能提前完成。');
       let res;
       if(first==='no'||second==='no'){
-        if(!pending){open(ui,'有人不愿意，本次未发起、未扣分，也不记次。',onBack);return;}
+        if(!pending){open(ui,'有人不愿意，本次未发起、未扣分，也不记次。',onBack,draft);return;}
         const refused=first==='no'?own.id:other.id;
         res=actAs(viewAs(refused),entry.from===refused?'withdraw':'decline','');
       }else if(pending){
@@ -308,10 +308,10 @@
         }
       }
       if(!res.ok)return show(res.msg);
-      ui.renderAll();open(ui,res.msg,onBack);document.querySelector('#m34InviteFeedback')?.focus();
+      ui.renderAll();open(ui,res.msg,onBack,draft);document.querySelector('#m34InviteFeedback')?.focus({preventScroll:true});
     };
   }
-  function open(ui,feedback='',onBack){
+  function open(ui,feedback='',onBack,draft={}){
     const c=view();
     if(!c)return ui.toast('开启成人剧情后，可由现任成年伴侣本人发起和答复。','warn');
     const {entry,waiting,reasons,own,other,history}=c,esc=ui.escapeAttr,sent=entry?.from===own.id;
@@ -326,36 +326,42 @@
     const choice=(id,options,label)=>`<label class="n2-label">${label}<select id="m318Option-${id}" ${reasons[id]||(id!=='closeness'&&entry?.day===c.day)?'disabled':''}>
       ${id==='closeness'?'<option value="">日常相伴 · 不加数值</option>':''}
       ${Object.entries(options).map(([key,o])=>`<option value="${key}">${o.label}</option>`).join('')}</select></label>`;
+    const outingKey=Object.hasOwn(outings,draft.outing)?draft.outing:'walk';
+    const counterKey=Object.hasOwn(outings,draft.counter)?draft.counter:'walk';
+    const outingOptions=(name,label,current,disabled)=>`<fieldset class="m3137-outing-options" ${disabled?'disabled':''}><legend>${label}</legend>
+      ${Object.entries(outings).map(([key,o])=>`<label><input type="radio" name="${name}" value="${key}" ${key===current?'checked':''}><span>${o.label}</span></label>`).join('')}
+      </fieldset>`;
     const scoreNow=window.M3Body.score(own.id);
     const bodyChoices=()=>`<p class="item-desc">发起者身体值：${scoreNow}/${window.M3Body.capacity(own.id)}</p>
       <label class="n2-label">相处安排<select id="m318Option-body" ${reasons.body?'disabled':''}>
         <option value="">请选择</option>
         ${Object.entries(bodyPlans).map(([key,plan])=>`<option value="${key}" ${scoreNow<plan.min?'disabled':''}>${plan.min} · ${plan.label}</option>`).join('')}
       </select></label><p id="m331BodyQuote" class="item-desc" aria-live="polite">不会用身体值替代对方的同意。</p>`;
-    const offer=([id,x])=>`<article class="county-plan"><h3>${x.label}</h3><p>${x.desc}</p>${reasons[id]?'<p>'+reasons[id]+'</p>':''}
+    const offer=([id,x])=>`<article class="county-plan m3137-invite-card"><h3>${x.label}</h3><p>${x.desc}</p>${reasons[id]?'<p>'+reasons[id]+'</p>':''}
       ${id==='closeness'?choice(id,themes,'安排今晚')+'<p id="m318ThemeQuote" class="item-desc" aria-live="polite">只记录亲密经历，不增加关系值。</p>':
-        id==='outing'?choice(id,outings,'选一个普通约会')+'<p id="m352OutingQuote" class="item-desc" aria-live="polite">'+outingQuote(c,'walk').text+'</p>':
+        id==='outing'?outingOptions('m318Option-outing','选一个普通约会',outingKey,reasons.outing||entry?.day===c.day)+'<p id="m352OutingQuote" class="item-desc" aria-live="polite">'+outingQuote(c,outingKey).text+'</p>':
         id==='body'?bodyChoices():
         id==='values'?choice(id,values,'关系议题')+'<p id="m318ValueQuote" class="item-desc" aria-live="polite">'+values.honesty.line+'</p>':''}
-      <button type="button" class="btn-subtle" data-m34-act="send" data-m34-kind="${id}" ${id==='body'||reasons[id]||(id!=='closeness'&&entry?.day===c.day)?'disabled':''}>寄出邀约</button>
-      <button type="button" class="btn-subtle" data-m352-inperson="${id}" ${id==='body'||reasons[id]||(id!=='closeness'&&entry?.day===c.day)?'disabled':''}>当面确认两人</button></article>`;
+      <div class="m3137-invite-actions"><button type="button" class="btn-subtle" data-m34-act="send" data-m34-kind="${id}" ${id==='body'||reasons[id]||(id!=='closeness'&&entry?.day===c.day)?'disabled':''}>寄出邀约</button>
+      <button type="button" class="btn-subtle" data-m352-inperson="${id}" ${id==='body'||reasons[id]||(id!=='closeness'&&entry?.day===c.day)?'disabled':''}>当面确认两人</button></div></article>`;
     ui.openModal(`<section id="m34PartnerInvite" class="n2-street-panel">
-      <header class="n2-street-top"><h2 class="section-heading">伴侣私密邀约</h2><div class="county-choices">${onBack?'<button type="button" class="btn-subtle" id="m317InviteBack">返回来信</button>':''}<button type="button" class="btn-subtle" id="m34InviteClose">关闭</button></div></header>
+      <header class="n2-street-head m3137-invite-head"><div class="n2-street-top"><h2 class="section-heading">伴侣私密邀约</h2><div class="m3137-invite-nav">${onBack?'<button type="button" class="btn-subtle" id="m317InviteBack">返回来信</button>':''}<button type="button" class="btn-subtle" id="m34InviteClose">关闭</button></div></div></header>
+      <div class="n2-street-body m3137-invite-body">
       <p class="item-desc">${esc(own.name)} ↔ ${esc(other.name)} · 仅当前伴侣双方可见</p>
       <p id="m34InviteFeedback" role="status" tabindex="-1">${esc(feedback)}</p>
       <button type="button" id="m332HeartOpen" class="btn-subtle">双盲心动卡与暗号</button>
-      ${waiting?`<article class="county-plan"><h3>${choices[entry.kind].label} · ${sent?'已寄出':'待本人答复'}</h3><p>${entry.counter?'这是替代提议，原亲密邀约已结束。':''}${c.notYet?'明天再答复。':'第 '+c.deadline+' 天结束前答复。'}拒绝或撤回不扣关系数值。</p>
+      ${waiting?`<article class="county-plan m3137-invite-card"><h3>${choices[entry.kind].label} · ${sent?'已寄出':'待本人答复'}</h3><p>${entry.counter?'这是替代提议，原亲密邀约已结束。':''}${c.notYet?'明天再答复。':'第 '+c.deadline+' 天结束前答复。'}拒绝或撤回不扣关系数值。</p>
         ${signalLabel?`<p><strong>暗号来信：</strong>「${esc(signalLabel)}」。请独立决定是否愿意。</p>`: ''}<p>${choices[entry.kind].desc}</p>${body?.plan?`<p><strong>${body.plan.label}</strong>：${esc(body.text)}</p>`:theme?`<p><strong>${theme.label}</strong>：${quote(c,entry.option).text}</p>`:outing?`<p><strong>${outing.label}</strong>：${outingQuote(c,entry.option).text}</p>`:value?`<p><strong>${value.label}</strong>：${value.line}</p>`:''}${blocked?'<p>'+esc(blocked)+'</p>':''}
         ${!sent?`<label class="n2-label">谢绝时的附言（可不填）<select id="m352DeclineNote"><option value="">不附言</option>${Object.entries(declineNotes).map(([key,text])=>`<option value="${key}">${text}</option>`).join('')}</select></label>`:''}
-        <div class="county-choices"><button type="button" class="btn-subtle" data-m352-inperson="pending">当面确认两人</button>${sent?'<button type="button" class="btn-subtle" data-m34-act="withdraw">撤回邀约</button>':
+        <div class="m3137-invite-actions"><button type="button" class="btn-subtle" data-m352-inperson="pending">当面确认两人</button>${sent?'<button type="button" class="btn-subtle" data-m34-act="withdraw">撤回邀约</button>':
           `<button type="button" class="btn-primary" data-m34-act="accept" ${blocked||c.notYet?'disabled':''}>本人同意并完成</button><button type="button" class="btn-subtle" data-m34-act="decline">本人谢绝</button>
           ${c.canDefer?'<button type="button" class="btn-subtle" data-m34-act="defer">明天再答复</button>':''}
           ${intimate(entry.kind,entry.option)&&!c.notYet?`<button type="button" class="btn-subtle" data-m34-act="counter" data-m34-kind="boundaries" ${reasons.boundaries?'disabled':''}>改为聊边界</button>
           <button type="button" class="btn-subtle" data-m34-act="counter" data-m34-kind="reconcile" ${reasons.reconcile?'disabled':''}>改为信任复谈</button>
-          <label class="n2-label">改成普通约会<select id="m352CounterOuting">${Object.entries(outings).map(([key,o])=>`<option value="${key}">${o.label}</option>`).join('')}</select></label>
+          ${outingOptions('m352CounterOuting','改成普通约会',counterKey,reasons.outing)}
           <button type="button" class="btn-subtle" data-m34-act="counter" data-m34-kind="outing" ${reasons.outing?'disabled':''}>发出替代约会</button>`:''}`}</div></article>`:
         `${entry?.status==='waiting'?'<p>上一封邀约已到期，未发生互动。</p>':''}
-        ${c.followupWindow?`<section aria-label="亲密后回访"><h3>亲密后回访 · 第 ${c.sourceDay+3} 天截止</h3><p class="item-desc">这次亲密经历可以落实一项回访。拒绝不扣分，回访不另记亲密次数。</p>
+        ${c.followupWindow?`<section class="m3137-invite-followup" aria-label="亲密后回访"><h3>亲密后回访 · 第 ${c.sourceDay+3} 天截止</h3><p class="item-desc">这次亲密经历可以落实一项回访。拒绝不扣分，回访不另记亲密次数。</p>
         ${Object.entries(choices).filter(([id])=>followupKind(id)).map(offer).join('')}</section>`:''}
         ${Object.entries(choices).filter(([id])=>!followupKind(id)).map(offer).join('')}
         ${entry?.day===c.day?'<p class="item-desc">体力允许时可再发起亲密邀约。每次须重新确认；普通邀约仍按日结算。</p>':''}`}
@@ -365,11 +371,12 @@
         <p>近 7 个游戏日内，${c.recentDays.length} 天完成了本页亲密邀约。只记录本版本起的新邀约，不补算旧档或其他台账，也不把频率当作诊断。</p>
         <p>每对伴侣在滚动 7 天内最多享受两项主题加成，同一主题每 7 天只加一次。无加成仍可自愿安排。</p>
       </details>
-      <article class="county-plan"><h3>本人意愿</h3><p>只影响这对伴侣的亲密邀约；不影响普通谈心。恢复接收也不代表同意下一次。</p>
+      <article class="county-plan m3137-invite-card"><h3>本人意愿</h3><p>只影响这对伴侣的亲密邀约；不影响普通谈心。恢复接收也不代表同意下一次。</p>
         <button class="btn-subtle" type="button" data-m34-act="${c.paused?'resume':'pause'}">${c.paused?'恢复接收':'暂停亲密邀约'}</button></article>
       ${history.length?`<details class="county-plan"><summary>双方的最近邀约 · ${history.length} 条</summary><ul>${history.map(r=>`<li>第 ${r.day} 天 · ${choices[r.kind].label}${r.kind==='body'&&bodyOption(r.option)?'／'+bodyOption(r.option).label:r.kind==='closeness'&&Object.hasOwn(themes,r.option)?'／'+themes[r.option].label:r.kind==='values'&&Object.hasOwn(values,r.option)?'／'+values[r.option].label:''}${r.kind==='outing'&&Object.hasOwn(outings,r.option)?'／'+outings[r.option].label:''} · ${outcomes[r.status]}${r.status==='declined'&&Object.hasOwn(declineNotes,r.declineNote)?'：「'+declineNotes[r.declineNote]+'」':''}</li>`).join('')}</ul></details>`:''}
-    </section>`,'n2-street-modal');
+    </div></section>`,'n2-street-modal m3137-invite-modal',{viewKey:'partner-invite:'+c.pairKey});
     const el=document.getElementById('m34PartnerInvite');
+    if(Number.isFinite(draft.top))document.getElementById('modalSheet').scrollTop=draft.top;
     el.querySelector('#m332HeartOpen')?.addEventListener('click',()=>window.M3HeartCards?.open(ui,'',onBack));
     el.querySelector('#m317InviteBack')?.addEventListener('click',onBack);
     el.querySelector('#m34InviteClose').onclick=()=>ui.closeModal();
@@ -383,19 +390,24 @@
     });
     chosenTheme?.addEventListener('change',()=>{el.querySelector('#m318ThemeQuote').textContent=quote(c,chosenTheme.value).text;});
     chosenValue?.addEventListener('change',()=>{el.querySelector('#m318ValueQuote').textContent=values[chosenValue.value].line;});
-    el.querySelector('#m318Option-outing')?.addEventListener('change',event=>{el.querySelector('#m352OutingQuote').textContent=outingQuote(c,event.target.value).text;});
+    const picked=name=>el.querySelector(`input[name="${name}"]:checked`)?.value;
+    const selectedOption=kind=>kind==='outing'?picked('m318Option-outing'):el.querySelector('#m318Option-'+kind)?.value;
+    const currentDraft=()=>({outing:picked('m318Option-outing')||outingKey,counter:picked('m352CounterOuting')||counterKey,top:document.getElementById('modalSheet').scrollTop});
+    el.addEventListener('change',event=>{
+      if(event.target.name==='m318Option-outing')el.querySelector('#m352OutingQuote').textContent=outingQuote(c,event.target.value).text;
+    });
     el.querySelectorAll('[data-m352-inperson]').forEach(b=>b.onclick=()=>{
       if(!el.isConnected||N().actor()?.id!==own.id)return;
       const kind=b.dataset.m352Inperson;
-      inPerson(ui,c,kind,el.querySelector('#m318Option-'+kind)?.value||'',onBack,kind==='pending');
+      inPerson(ui,c,kind,selectedOption(kind)||'',onBack,kind==='pending',currentDraft());
     });
     el.querySelectorAll('[data-m34-act]').forEach(b=>b.onclick=()=>{
       if(!el.isConnected||N().actor()?.id!==own.id)return;
       const kind=b.dataset.m34Kind;
       const action=b.dataset.m34Act, option=action==='decline'?el.querySelector('#m352DeclineNote')?.value:
-        action==='counter'&&kind==='outing'?el.querySelector('#m352CounterOuting')?.value:el.querySelector('#m318Option-'+kind)?.value;
+        action==='counter'&&kind==='outing'?picked('m352CounterOuting'):selectedOption(kind);
       const res=act(action,kind,option||'');
-      if(res.ok){ui.renderAll();open(ui,res.msg,onBack);document.querySelector('#m34InviteFeedback')?.focus({preventScroll:true});}
+      if(res.ok){const nextDraft=currentDraft();ui.renderAll();open(ui,res.msg,onBack,nextDraft);document.querySelector('#m34InviteFeedback')?.focus({preventScroll:true});}
       else el.querySelector('#m34InviteFeedback').textContent=res.msg;
     });
   }

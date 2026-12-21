@@ -3523,9 +3523,7 @@
       const outsideCount = window.HouseholdRelations.adults(window.GameEngine)?window.HouseholdRelations.deskCases(window.GameEngine).length:null;
       const neighborService=window.NeighborAffairs;
       const neighborData=subTab==='neighbors'?neighborService?.snapshot(window.GameEngine):null;
-      const neighborCount=neighborData?neighborData.enabled?neighborData.threads.length:null:
-        typeof neighborService?.count==='function'?neighborService.count(window.GameEngine):
-        window.HouseholdRelations.adults(window.GameEngine)?neighborService?.snapshot(window.GameEngine)?.threads?.length:null;
+      const neighborCount=neighborService?.count?.(window.GameEngine)??null;
       const manageTab=(id,label)=>`<button type="button" class="seg-btn ${subTab===id?'is-active':''}" data-msub="${id}"${subTab===id?' aria-current="page"':''}>${label}</button>`;
       const tabCount=(count,label)=>count==null?'':` <span class="relationship-tab-count" aria-label="${count} ${label}">${count}</span>`;
       const subTabBarHtml = `

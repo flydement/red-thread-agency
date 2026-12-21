@@ -436,6 +436,6 @@
         }))
       }))};
   }
-  const count=eng=>enabled(eng)?rows(eng).filter(entry=>canViewThread(eng,entry)).length:null;
+  const count=eng=>enabled(eng)?rows(eng).filter(entry=>entry.status!=='ended'&&canViewThread(eng,entry)).length:null;
   window.NeighborAffairs={count,snapshot,canViewLedgerThread,recommend,radioCases,radioExpose,interact,start,keepSecret,askDivorce,birthOptions,planBirth,deepOptions,deepInteract,voluntaryExposureOptions,voluntaryExpose,safeOptions,safeInteract,ordinaryInteract,end,endCost,pregnancyChance,weekly,sandboxReveal};
 })();

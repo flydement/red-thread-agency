@@ -149,30 +149,43 @@
     clearDetail?.();
     ui.openModal(`
       <section id="neighborRelationshipDetail">
-        <h2 class="section-heading" id="neighborRelationshipTitle" tabindex="-1">友邻关系详情</h2>
+        <header class="n2-street-head m3137-neighbor-head"><div class="n2-street-top">
+          <h2 class="section-heading" id="neighborRelationshipTitle" tabindex="-1">友邻关系详情</h2>
+          <button type="button" class="btn-subtle" id="neighborRelationshipBack">返回友邻台账</button>
+        </div></header><div class="n2-street-body m3137-neighbor-body">
         <p class="item-desc"><strong>${safe(states[thread.status]||'友邻记录')}</strong> · ${safe(help)}</p>
         ${pairTiles(people,roster,{full:true})}
         <div class="score-bars-grid">${ui.renderBarRow('好感度',affection,100,colors[thread.status]||'jade')}</div>
-        ${thread.status!=='ended'||thread.safeCount?`<p class="item-desc" id="neighborSafeCount">安全交流：${number(thread.safeCount)} 次</p>`:''}
-        ${thread.status!=='ended'||thread.ordinaryCount?`<p class="item-desc" id="neighborOrdinaryCount">普通交流：${number(thread.ordinaryCount)} 次</p>`:''}
-        <div class="county-plan"><strong>最近记录</strong>${history.length?
-          `<ol class="relationship-notes item-desc" id="neighborRelationshipHistory">${history.map(row=>`<li>${Number.isInteger(row.day)&&row.day>=0?'第 '+row.day+' 天 · ':''}${safe(row.text)}</li>`).join('')}</ol>`:
-          `<p class="item-desc">${safe(thread.note||'暂时没有新的来往记录。')}</p>`}</div>
-        ${thread.status==='ended'?birthPanel(eng,thread,idx,openBirth):`<div class="relationship-controls" aria-label="友邻操作">
-          ${actionsContent(thread,threshold,idx)}
-          ${birthPanel(eng,thread,idx,openBirth)}
-        </div>${activityPanels(eng,thread,people,opened)}`}
+        <div class="m3137-neighbor-stats">
+          ${thread.status!=='ended'||thread.safeCount?`<p class="item-desc" id="neighborSafeCount">安全交流：<b>${number(thread.safeCount)}</b> 次</p>`:''}
+          ${thread.status!=='ended'||thread.ordinaryCount?`<p class="item-desc" id="neighborOrdinaryCount">普通交流：<b>${number(thread.ordinaryCount)}</b> 次</p>`:''}
+        </div>
+        <details class="neighbor-extra-panel m3137-neighbor-history" id="neighborHistoryFold"${opened.includes('history')?' open':''}>
+          <summary>最近记录${history.length?` <small>${history.length} 条</small>`:''}</summary>
+          <div class="neighbor-extra-body">${history.length?
+            `<ol class="relationship-notes item-desc" id="neighborRelationshipHistory">${history.map(row=>`<li>${Number.isInteger(row.day)&&row.day>=0?'第 '+row.day+' 天 · ':''}${safe(row.text)}</li>`).join('')}</ol>`:
+            `<p class="item-desc">${safe(thread.note||'暂时没有新的来往记录。')}</p>`}</div></details>
+        <div class="m3137-neighbor-controls" aria-label="友邻操作">
+          ${thread.status==='ended'?birthPanel(eng,thread,idx,openBirth):`
+            <div class="m3137-neighbor-actions">${actionsContent(thread,threshold,idx)}</div>
+            ${birthPanel(eng,thread,idx,openBirth)}${activityPanels(eng,thread,people,opened)}`}
+        </div>
         <p class="item-desc" role="status" id="neighborActivityFeedback" tabindex="-1" ${feedback?'':'hidden'}>${safe(feedback)}</p>
-        <button type="button" class="btn-primary" id="neighborRelationshipBack">返回友邻台账</button>
-      </section>`);
+      </div></section>`,'n2-street-modal m3137-neighbor-modal',{viewKey:'neighbor-detail:'+threadId});
     const sheet=document.getElementById('modalSheet');
     const heading=sheet.querySelector('#neighborRelationshipTitle');
     labelDetail(sheet,heading,restore);
     sheet.querySelector('#neighborRelationshipBack').addEventListener('click',()=>ui.closeModal());
+    const activePanels=()=>[
+      ...[...sheet.querySelectorAll('details[data-neighbor-extra][open]')].map(d=>d.dataset.neighborExtra),
+      ...(sheet.querySelector('#neighborHistoryFold')?.open?['history']:[])
+    ];
+    const birthOpen=()=>Boolean(sheet.querySelector('details[data-neighbor-affair-birth]')?.open);
     sheet.querySelectorAll('[data-neighbor-profile]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const id=btn.dataset.neighborProfile;
-        showProfile(id,()=>showRelationship(eng,threadId,restore,id,refreshList,openBirth,opened,feedback),'返回友邻关系');
+        const openNow=activePanels(),birthNow=birthOpen();
+        showProfile(id,()=>showRelationship(eng,threadId,restore,id,refreshList,birthNow,openNow,feedback),'返回友邻关系');
       });
     });
     sheet.querySelectorAll('[data-neighbor-affair-act]').forEach(btn=>{
@@ -185,18 +198,18 @@
         S.feedback=result?.msg||'操作未完成，请检查双方目前的关系状态。';
         ui.toast(S.feedback,result?.ok?'jade':'warn');
         refreshList();
-        showRelationship(eng,threadId,restore,'',refreshList,showBirth||openBirth);
+        showRelationship(eng,threadId,restore,'',refreshList,showBirth||birthOpen(),activePanels());
       });
     });
     const performExtra=(action)=>{
       if(!allowed()){ui.closeModal();return;}
-      const activePanels=[...sheet.querySelectorAll('details[data-neighbor-extra][open]')].map(d=>d.dataset.neighborExtra);
+      const openNow=activePanels(),birthNow=birthOpen();
       const result=action();
       const msg=result?.msg||'操作未完成，请检查当前关系。';
       selection(eng).feedback=msg;
       refreshList();
-      showRelationship(eng,threadId,restore,'',refreshList,openBirth,activePanels,msg);
-      sheet.querySelector('#neighborActivityFeedback')?.focus();
+      showRelationship(eng,threadId,restore,'',refreshList,birthNow,openNow,msg);
+      sheet.querySelector('#neighborActivityFeedback')?.focus({preventScroll:true});
     };
     sheet.querySelectorAll('[data-neighbor-card]').forEach(btn=>btn.addEventListener('click',()=>performExtra(()=>
       window.NeighborActivityCards.act(eng,people[0].id,people[1].id,btn.dataset.neighborCard))));
@@ -335,11 +348,12 @@
     const active=people.find(p=>p.id===S.actor);
     if(!active){S.actor=lockedActor;S.target='';}
     const currentFilter=Object.hasOwn(filters,S.filter)?S.filter:'all';
-    const counts=threads.reduce((result,t)=>{if(Object.hasOwn(filters,t.status)&&t.status!=='all')result[t.status]=(result[t.status]||0)+1;return result;},{all:threads.length});
+    const currentThreads=threads.filter(t=>t.status!=='ended');
+    const counts=threads.reduce((result,t)=>{if(Object.hasOwn(filters,t.status)&&t.status!=='all')result[t.status]=(result[t.status]||0)+1;return result;},{all:currentThreads.length});
     const canArrange=people.some(p=>(!lockedActor||p.id===lockedActor)&&people.some(other=>inOtherFamily(other,p)));
-    const visible=currentFilter==='all'?threads:threads.filter(t=>t.status===currentFilter);
+    const visible=currentFilter==='all'?currentThreads:threads.filter(t=>t.status===currentFilter);
     pane.innerHTML=tabs+`<section id="neighborAffairDesk">
-      <div class="ledger-neighbor-head"><h2 class="section-heading">友邻 <span class="relationship-tab-count" id="neighborAffairThreadCount">${threads.length}</span></h2>
+      <div class="ledger-neighbor-head"><h2 class="section-heading">友邻 <span class="relationship-tab-count" id="neighborAffairThreadCount">${visible.length}</span></h2>
         ${data?.enabled&&canArrange?`<button type="button" class="btn-subtle btn-xs ledger-mobile-shortcut" id="neighborAffairArrangeJump" aria-controls="neighborAffairCompose">安排往来 ↓</button>`:''}</div>
       ${data?.enabled?`<p class="item-desc">${lockedActor?'这里仅显示本人参与的友邻来往。':'在不同家庭的已婚成年人之间安排来往。'}好感度达到 ${threshold} 可单独询问双方意愿；秘密关系可能被发现。</p>
       <div class="relationship-actions neighbor-affair-filters" role="group" aria-label="按友邻状态筛选" style="display:grid;grid-template-columns:repeat(${Object.keys(filters).length},minmax(0,1fr));gap:4px">
@@ -348,7 +362,7 @@
       </div>
       <p class="county-plan" id="neighborAffairFeedback" role="status" tabindex="-1" ${S.feedback?'':'hidden'}>${safe(S.feedback)}</p>
       <div id="neighborAffairResults">${visible.length?visible.map((thread,index)=>card(eng,thread,threshold,index,roster)).join(''):
-        `<p class="item-desc">${currentFilter==='all'?'暂无友邻往来。':'此状态暂无友邻记录。'}</p>`}</div>
+        `<p class="item-desc">${currentFilter==='all'?'暂无未结案的友邻往来。':'此状态暂无友邻记录。'}</p>`}</div>
       ${canArrange?`<section class="relationship-controls" id="neighborAffairCompose">
         <h3>安排友邻来往</h3>
         <div class="relationship-filters">

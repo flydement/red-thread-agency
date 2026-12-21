@@ -660,3 +660,40 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 .n2-peer-actions {margin-top:10px;align-items:stretch}
 .n2-peer-actions button {min-width:0;min-height:44px;padding:8px;white-space:normal;overflow-wrap:anywhere}
 .n2-peer-actions #n2ClosePeerProfile:nth-child(odd) {grid-column:1/-1}
+
+#modalSheet.m3137-invite-modal,#modalSheet.m3137-neighbor-modal {padding:0}
+#m34PartnerInvite .m3137-invite-head,#neighborRelationshipDetail .m3137-neighbor-head {z-index:5}
+#m34PartnerInvite .m3137-invite-nav {display:flex;gap:5px;flex:0 0 auto}
+#m34PartnerInvite .m3137-invite-nav button,#neighborRelationshipBack {min-height:44px;padding:6px 9px}
+#m34PartnerInvite .m3137-invite-body {gap:9px}
+#m34PartnerInvite #m332HeartOpen {justify-self:start}
+#m34InviteFeedback:empty,#neighborActivityFeedback[hidden] {display:none}
+#m34InviteFeedback:not(:empty) {border-radius:7px;padding:7px 9px;background:#e9f0e8}
+#m34PartnerInvite .m3137-invite-card {display:grid;gap:7px;padding:10px;border:1px solid #e0d2bd;border-radius:9px;background:#fcf8ee}
+#m34PartnerInvite .m3137-invite-card h3,#m34PartnerInvite .m3137-invite-card p {margin:0}
+#m34PartnerInvite .m3137-invite-card .n2-label {margin:0}
+#m34PartnerInvite .m3137-invite-card .n2-label select {width:100%}
+#m34PartnerInvite .m3137-invite-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:stretch}
+#m34PartnerInvite .m3137-invite-actions > button {min-width:0;padding:6px;overflow-wrap:anywhere;line-height:1.25}
+#m34PartnerInvite .m3137-invite-actions > fieldset,
+#m34PartnerInvite .m3137-invite-actions > :last-child:nth-child(odd) {grid-column:1/-1}
+#m34PartnerInvite .m3137-outing-options {display:grid;gap:4px;min-width:0;margin:0;padding:3px 0 0;border:none}
+#m34PartnerInvite .m3137-outing-options legend {font-weight:650;padding:0}
+#m34PartnerInvite .m3137-outing-options label {display:flex;align-items:center;gap:6px;min-height:44px;min-width:0;padding:4px 8px;border:1px solid #dacbb7;border-radius:7px;background:#fffdf7;cursor:pointer}
+#m34PartnerInvite .m3137-outing-options label:has(:checked) {background:#e9f0e8;border-color:#8ba99f}
+#m34PartnerInvite .m3137-outing-options label:has(:focus-visible) {outline:2px solid #2c645a;outline-offset:1px}
+#m34PartnerInvite .m3137-outing-options:disabled label {opacity:.65;cursor:default}
+#m34PartnerInvite .m3137-invite-followup {display:grid;gap:6px}
+#m34PartnerInvite .m3137-invite-followup > :is(h3,p) {margin:0}
+
+#neighborRelationshipDetail .m3137-neighbor-body {gap:8px}
+#neighborRelationshipDetail .m3137-neighbor-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#neighborRelationshipDetail .m3137-neighbor-stats p {margin:0;min-width:0;padding:6px 8px;background:#efe7d9;border-radius:7px}
+#neighborRelationshipDetail .m3137-neighbor-stats b {font-variant-numeric:tabular-nums}
+#neighborRelationshipDetail .m3137-neighbor-body .neighbor-extra-panel {margin:0}
+#neighborRelationshipDetail .m3137-neighbor-controls {display:grid;gap:8px}
+#neighborRelationshipDetail .m3137-neighbor-actions:empty,#neighborRelationshipDetail .m3137-neighbor-stats:empty {display:none}
+#neighborRelationshipDetail #neighborRelationshipHistory {margin:0;padding-inline-start:1.2em}
+#neighborRelationshipDetail #neighborRelationshipHistory li+li {margin-top:4px}
+#neighborRelationshipDetail .m3137-neighbor-history summary small {margin-inline-start:.4em;color:var(--text-muted)}
+#modalSheet.m3137-invite-modal,#modalSheet.m3137-neighbor-modal {scroll-padding-top:62px}
