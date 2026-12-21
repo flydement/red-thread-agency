@@ -61,3 +61,10 @@
 .m394-theatre .m394-roster { max-height:20rem; overflow:auto; padding:.25rem; }
 .m394-theatre .m394-roster .m390-club-check { margin:.35rem 0; overflow-wrap:anywhere; }
 .m394-theatre .m390-club-actions > button { min-width:0; }
+
+.m396-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem .65rem; }
+.m396-filters > :first-child { grid-column:1 / -1; }
+.m396-filters input, .m396-filters select { width:100%; min-width:0; }
+.m394-theatre .m396-guest-card { display:grid; grid-template-columns:auto 2.5rem minmax(0,1fr); align-items:center; }
+.m394-theatre .m396-guest-face { display:block; width:2.5rem; height:2.5rem; overflow:hidden; border-radius:.45rem; }
+.m394-theatre .m396-guest-face svg, .m394-theatre .m396-guest-face img { display:block; width:100%; height:100%; object-fit:cover; }
