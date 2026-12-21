@@ -6,9 +6,16 @@
   const getEng=eng=>eng||window.GameEngine||null;
   const hasLegacyExperience=(person,eng)=>{
     if(!person)return false;
+    const e=getEng(eng),id=person.id,stamp=window.M3117ArchiveReset?.revision(e,id);
+    if(stamp){
+      // Shared records, children, and pregnancies belong to the game history,
+      // but cannot restore a private status wiped through the archive.
+      const current=person.experienceRevision117===stamp;
+      return Boolean(current&&(person.intimacyConfirmed||person.sexualHistoryLocked||person.intimacyStatus==='experienced')||
+        Number(e?.state?.m36Experience?.['p:'+id]?.actual335)>0);
+    }
     if(person.intimacyConfirmed===true||person.sexualHistoryLocked===true||person.intimacyStatus==='experienced')return true;
     if(person.isUnmarriedPregnant===true||person.isPregnant===true)return true;
-    const e=getEng(eng),id=person.id;
     const np=id?(window.N2?.profile?.(id)||e?.state?.n2?.profiles?.['p:'+id]||{}):{};
     if((Number(np.hotelCount)||0)>0||(Number(person.hotelCount)||0)>0)return true;
     if((Number(np.sellBodyCount)||0)>0||(Number(np.prostitutionCount)||0)>0||(Number(person.sellBodyCount)||0)>0||(Number(person.prostitutionCount)||0)>0)return true;
@@ -21,11 +28,14 @@
   const status=(person,eng)=>{
     if(!adult(person))return 'unknown';
     if(isLocked(person,eng))return 'experienced';
+    const stamp=window.M3117ArchiveReset?.revision(getEng(eng),person.id);
+    if(stamp&&person.experienceRevision117!==stamp)return 'none';
     return values.includes(person.intimacyStatus)?person.intimacyStatus:'unknown';
   };
   const label=(person,eng)=>{
     if(isLocked(person,eng))return '有性经历（已固定）';
     const st=status(person,eng);
+    if(st==='none'&&window.M3117ArchiveReset?.revision(getEng(eng),person.id))return '无性经历';
     return st==='none'?(person.gender==='M'?'处男（无性经历）':person.gender==='F'?'处女（无性经历）':'无性经历'):
       st==='experienced'?'有性经历':'未登记';
   };

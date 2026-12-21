@@ -10,6 +10,11 @@
   const row=(e,id)=>e.state.m36Experience?.[key(id)];
   const fmt=v=>v.toLocaleString('zh-CN');
   const portion=(v,cap)=>Math.max(0,Math.min(1,(Number(v)||0)/cap));
+  const breadthBonus=(e,id)=>{
+    // Reuse the same participant-count rules as the profile; calculate before recording this encounter.
+    const total=min(1000000n,window.M386ExperienceDetails?.peopleCount(e,id)??0n), people=Number(total);
+    return 7*people/(people+20);
+  };
   const bracket=score=>score<40?0:score<60?1:score<80?2:3;
   const html=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const average=(sum,size)=>size?Number((sum*10n+size/2n)/size)/10:null;
@@ -33,7 +38,7 @@
       const value={
         base:15+12*(stat('charm')+stat('appeal')+stat('flirt'))+
           12*portion(window.M3Body?.score?.(p.id,e)??500,1000)+
-          12*portion((window.M3Experience?.forPerson(e,p).level??1)-1,23),
+          12*portion((window.M3Experience?.forPerson(e,p).level??1)-1,23)+breadthBonus(e,p.id),
         details:row(e,p.id)?.details386,
         likes:new Set(window.M386ExperienceDetails?.preference(e,p.id)||[])
       };
@@ -120,7 +125,7 @@
       (q.mean===null?'暂无评分':q.mean.toFixed(1)+' 分')+'</span></summary><div class="m386-fold-content">'+
       '<p>总分：<strong>'+(q.mean===null?'暂无评分':q.mean.toFixed(1)+' / 100')+'</strong> · '+fmt(q.size)+' 次评分</p>'+
       '<dl class="m386-metrics">'+labels.map((l,i)=>metric(l,fmt(q.bins[i])+' <small>次</small>')).join('')+'</dl>'+
-      '<p class="m386-caption">显示对方给你的平均分。同一场有多位对象时分别评分；旧记录不补评分。档位分界：40 / 60 / 80。</p>'+
+      '<p class="m386-caption">显示对方给你的平均分。同一场有多位对象时分别评分；累计对象人数越多，评分加成越高（加成递减，上限 7 分）。旧评分不重算。档位分界：40 / 60 / 80。</p>'+
       '</div></details>'+
       '<details class="m386-subfold"><summary>分类经验 <span>'+cats.length+' 项</span></summary><div class="m386-fold-content">'+
       '<dl class="m386-metrics">'+prog+'</dl><p class="m386-caption">每实际完成同一分类 10 次升 1 点，上限 100。经验越高，满意度加成越多；符合对方偏好的分类有额外加成。</p></div></details></section>';

@@ -60,23 +60,25 @@
   const p=s.n2.profiles[key];if(!valid(p.streetPlay348))p.streetPlay348={};
   return p.streetPlay348;
  };
- function record(scene,kind,ids,label,source='street',day=S().day){
+ function record(scene,kind,ids,label,source='street',day=S().day,retro=false){
   if(!Object.hasOwn(venues,scene)||!Object.hasOwn(kinds,kind))return;
   for(const id of new Set(ids)){
    if(typeof id!=='string'||!id)continue;
    const p=makeBox(id);if(!valid(p.counts))p.counts={};if(!valid(p.counts[scene]))p.counts[scene]={};
    p.counts[scene][kind]=Math.min(Number.MAX_SAFE_INTEGER,integer(p.counts[scene][kind])+1);
-   p.recent=[{day,scene,kind,label,people:ids.length},...(Array.isArray(p.recent)?p.recent:[])].slice(0,5);
+   const revision=window.M3117ArchiveReset?.revision(E(),id)||0;
+   if(!retro||!revision||kind==='social')
+    p.recent=[{day,scene,kind,label,people:ids.length,revision117:revision},...(Array.isArray(p.recent)?p.recent:[])].slice(0,5);
    if(source==='street'){
     if(p.day!==day||!valid(p.today)){p.day=day;p.today={};}
     p.today[scene+':'+kind]=true;
    }
   }
  }
- function recordLegacy(key,row,ids,day=row?.day){
+ function recordLegacy(key,row,ids,day=row?.day,retro=false){
   if(!row||row.streetRecorded348||!Object.hasOwn(sources,key))return;
   if(!Array.isArray(ids)||ids.length<2||ids.length>5||!ids.every(id=>typeof id==='string'&&id)||new Set(ids).size!==ids.length||!Number.isSafeInteger(day)||day<1||day>S().day)return;
-  record(sources[key][0],sources[key][1],ids,sources[key][2],key,day);
+  record(sources[key][0],sources[key][1],ids,sources[key][2],key,day,retro);
   row.streetRecorded348=true;
  }
  function legacyRows(){
@@ -90,20 +92,30 @@
   for(const r of Array.isArray(S().m332NightMeet?.encounters)?S().m332NightMeet.encounters:[])if(r?.tonight?.phase==='done')add('neon',r.tonight,r.ids,r.day);
   return rows;
  }
+ const legacyToken=(key,row,ids,day)=>JSON.stringify([key,day,[...ids].sort(),key==='teaEvening'?row.id:'']);
  function migrateLegacy(){
   const seen=new Set();
   for(const [key,row,ids,day] of legacyRows()){
-   const token=JSON.stringify([key,day,[...ids].sort(),key==='teaEvening'?row.id:'']);
+   const token=legacyToken(key,row,ids,day);
    if(seen.has(token)){row.streetRecorded348=true;continue;}
-   seen.add(token);recordLegacy(key,row,ids,day);
+   seen.add(token);recordLegacy(key,row,ids,day,true);
   }
  }
- function counts(id){
+ function rawCounts(id){
   const saved=box(id)?.counts;
   const table=Object.fromEntries(Object.keys(venues).map(scene=>[scene,Object.fromEntries(Object.keys(kinds).map(kind=>[kind,integer(saved?.[scene]?.[kind])]))]));
-  for(const [key,row,ids] of legacyRows()){
-   if(ids.includes(id))table[sources[key][0]][sources[key][1]]++;
+  const seen=new Set();
+  for(const [key,row,ids,day] of legacyRows()){
+   const token=legacyToken(key,row,ids,day);
+   if(ids.includes(id)&&!seen.has(token))table[sources[key][0]][sources[key][1]]++;
+   seen.add(token);
   }
+  return table;
+ }
+ function counts(id){
+  const table=rawCounts(id),old=window.M3117ArchiveReset?.mark(E(),id)?.street;
+  if(old)for(const [scene,fields] of Object.entries(table))for(const kind of ['duo','group'])
+    fields[kind]=Math.max(0,fields[kind]-integer(old[scene]?.[kind]));
   return table;
  }
  const settledDrafts=new WeakSet();
@@ -173,14 +185,16 @@
   settledDrafts.add(d);
   if(persist)N().save();
   return {...ok(d.kind==='social'?venues[d.scene][3]+(d.way==='twist'?' 你们试了即兴玩法。':''):'活动已完成，没有改变关系或触发生育。'),
-    receipt:{sessions:1,participants:people.length,perPerson:d.kind==='social'?0:1,total:integer(box(a.id)?.counts?.[d.scene]?.[d.kind])}};
+    receipt:{sessions:1,participants:people.length,perPerson:d.kind==='social'?0:1,total:integer(counts(a.id)?.[d.scene]?.[d.kind])}};
  }
  function statsMarkup(ui,id,onlyScene=''){
   if(id!==N().actor()?.id)return '';
   const esc=ui.escapeAttr,t=counts(id);
   const dirs=onlyScene&&t[onlyScene]?[onlyScene]:Object.keys(t).filter(scene=>Object.values(t[scene]).some(Boolean));
   const sum=kind=>dirs.reduce((n,sc)=>n+t[sc][kind],0);
-  const history=(Array.isArray(box(id)?.recent)?box(id).recent:[]).filter(r=>r&&Object.hasOwn(venues,r.scene)&&typeof r.label==='string'&&(!onlyScene||onlyScene===r.scene));
+  const revision=window.M3117ArchiveReset?.revision(E(),id)||0;
+  const history=(Array.isArray(box(id)?.recent)?box(id).recent:[]).filter(r=>r&&Object.hasOwn(venues,r.scene)&&typeof r.label==='string'&&
+    (!revision||r.kind==='social'||r.revision117===revision)&&(!onlyScene||onlyScene===r.scene));
   return `<dl class="m348-totals m3112-scene-totals">${[['social','普通'],['duo','两人私密'],['group','多人夜场']].map(([key,label])=>
       `<div><dt>${label}</dt><dd>${sum(key)} <small>场</small></dd></div>`).join('')}</dl>
     ${!onlyScene&&dirs.length?`<ul class="m348-stats">${dirs.map(sc=>`<li><strong>${esc(sceneName(sc))}</strong><span>${t[sc].social} · ${t[sc].duo} · ${t[sc].group}</span></li>`).join('')}</ul>`:''}
@@ -296,5 +310,5 @@
   }
  }
  const openFromHost=(ui,kind,onBack)=>open(ui,kind,[],'pick','','classic',onBack);
- window.M3StreetPlay={venues,openFromHost,open,profileMarkup,counts,finish,recordLegacy,migrateLegacy,title,quote:get};
+ window.M3StreetPlay={venues,openFromHost,open,profileMarkup,counts,rawCounts,finish,recordLegacy,migrateLegacy,title,quote:get};
 })();

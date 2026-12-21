@@ -96,6 +96,21 @@
     }
     return {sent:sent.size,forgiven:forgiven.size};
   }
+  const occurrence=(e,id,metric,value,record)=>window.M3117ArchiveReset?.sharedCount(e,id,metric,n(Number(value)),record)??n(Number(value));
+  const recordKey=r=>r?.id||JSON.stringify([rows(r?.participantIds),r?.day??null]);
+  const perRecord=(list,field)=>Object.fromEntries(list.map(r=>['r:'+recordKey(r),n(Number(r[field]))]));
+  function intimacySnapshot(eng,id){
+    const s=eng.state,{neighbors,companion}=privateRows(eng,id);
+    return {
+      'spouse-intimacy':window.SpouseIntimacy?.countFor(eng,id)||0,
+      anonymous:Object.hasOwn(s.anonymousCounts||{},id)?n(s.anonymousCounts[id]):0,
+      'anonymous-discovery':n(Object.values(s.anonymousExposure||{}).filter(r=>r?.person===id&&n(r.exposed)>0).length),
+      'companion-intimate':perRecord(companion,'intimateCount'),
+      'companion-discovered':perRecord(companion.map(r=>({...r,seen:Number(r.discovered===true)})),'seen'),
+      'neighbor-safe':perRecord(neighbors,'safeCount'),
+      'neighbor-deep':perRecord(neighbors,'deepCount')
+    };
+  }
   function forPerson(eng,id){
     if(!eng?.state||typeof id!=='string'||!id)return [];
     const s=eng.state,p=person(eng,id);
@@ -127,7 +142,7 @@
       ['match-dates','牵线板记录约会',sum(match,([,r])=>r?.dates)],
       ['marriages','婚姻经历',Math.max(n(p.marriageCount),marriages.length)],
       ['current-marriages','当前婚姻',active.length],
-      ...(adult?[['spouse-intimacy','恩爱次数',window.SpouseIntimacy?.countFor(eng,id)||0]]:[]),
+      ...(adult?[['spouse-intimacy','恩爱次数',occurrence(eng,id,'spouse-intimacy',window.SpouseIntimacy?.countFor(eng,id))]]:[]),
       ['spouse-warm','婚后关系升温',sum(marriages,r=>r.warmCount)],
       ['spouse-visits','婚后回访',sum(marriages,r=>rows(r.revisitHistory).filter(Boolean).length),'现存记录'],
       ['exes','前任记录',rows(p.exes).filter(Boolean).length,'现存记录']
@@ -165,27 +180,30 @@
     const recordedBirthPlans=rows(s.secretFamilyRecords).filter(r=>participants(r,'parentIds',id)&&r.status==='pending');
     const anon=Object.hasOwn(s.anonymousCounts||{},id)?n(s.anonymousCounts[id]):0;
     group('private','私密台账',[
-      ['anonymous','匿名交流',anon],
-      ['anonymous-discovery','匿名经历已发现记录',Object.values(s.anonymousExposure||{}).filter(r=>r?.person===id&&n(r.exposed)>0).length,'现存记录'],
+      ['anonymous','匿名交流',occurrence(eng,id,'anonymous',anon)],
+      ['anonymous-discovery','匿名经历已发现记录',occurrence(eng,id,'anonymous-discovery',Object.values(s.anonymousExposure||{}).filter(r=>r?.person===id&&n(r.exposed)>0).length),'现存记录'],
       ['companion-links','私密伴侣台账记录',companion.length],
       ['companion-social','私密伴侣社交互动',sum(companionSocial,r=>r.count)+sum(companion,r=>r.count)],
       ['companion-chat','私密伴侣聊天',sum(companionSocial,r=>r.chatCount)+sum(companion,r=>r.chatCount)],
       ['companion-gifts','私密伴侣礼物',sum(companionSocial,r=>r.giftCount)+sum(companion,r=>r.giftCount)],
-      ['companion-intimate','私密沟通',sum(companion,r=>r.intimateCount)],
-      ['companion-discovered','已被发现的私密沟通记录',companion.filter(r=>r.discovered===true).length]
+      ['companion-intimate','私密沟通',sum(companion,r=>occurrence(eng,id,'companion-intimate',r.intimateCount,recordKey(r)))],
+      ['companion-discovered','已被发现的私密沟通记录',sum(companion,r=>occurrence(eng,id,'companion-discovered',Number(r.discovered===true),recordKey(r)))]
     ]);
     group('neighbors','友邻',[
       ['neighbor-links','友邻往来记录',neighbors.length],
       ['neighbor-activity-kinds','参加过的友邻活动项目',sum(neighbors,r=>Object.values(r.activityDays||{}).filter(Number.isFinite).length),'按往来记录统计'],
       ['neighbor-ordinary','友邻普通交流',sum(neighbors,r=>r.ordinaryCount)],
-      ['neighbor-safe','友邻安全交流',sum(neighbors,r=>r.safeCount)],
-      ['neighbor-deep','友邻深入交流',sum(neighbors,r=>r.deepCount)],
+      ['neighbor-safe','友邻安全交流',sum(neighbors,r=>occurrence(eng,id,'neighbor-safe',r.safeCount,recordKey(r)))],
+      ['neighbor-deep','友邻深入交流',sum(neighbors,r=>occurrence(eng,id,'neighbor-deep',r.deepCount,recordKey(r)))],
       ['neighbor-discovered','已公开的友邻越界关系',neighbors.filter(r=>r.status==='exposed'||r.wasExposed===true).length]
     ]);
     const tpInteractions=window.N2Relations?.thirdPartyInteractionCountFor?window.N2Relations.thirdPartyInteractionCountFor(eng,id):sum(outside,r=>r.interactionCount);
+    const personalOutside=window.M3117ArchiveReset?.revision(eng,id)?
+      n(Number(s.m36Experience?.['p:'+id]?.details386?.sources?.outside)):
+      occurrence(eng,id,'outside-interactions',tpInteractions);
     group('outside','家庭边界与第三者',[
       ['outside-involved','在册第三者关系',outside.length],
-      ['outside-interactions','第三者互动',tpInteractions],
+      ['outside-interactions','第三者互动',personalOutside],
       ['outside-unexposed','尚未曝光的第三者关系',outside.filter(r=>r.state==='hidden').length],
       ['outside-decisions','第三者关系处理记录',sum(outside,r=>rows(r.decisions).filter(Boolean).length),'现存记录'],
       ['outside-history','第三者经历记录',outsideHistory.filter(r=>r?.kind==='third').length,'现存记录'],
@@ -196,13 +214,13 @@
     const contest=!viewer||viewer===id?window.M3Experience?.contestStats(eng,id):null;
     group('yihongyuan','怡红院内',[
       ...(contest?[['hotel-contest','百人大赛次数',contest.contests],['hotel-play','爱玩次数',contest.play]]:[]),
-      ['hotel-count','开房次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.hotelCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.hotelCount)||0),Math.floor(Number(p?.hotelCount)||0))],
+      ['hotel-count','开房次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.hotelCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.hotelCount)||0),Math.floor(Number(window.M3117ArchiveReset?.legacyCounter(eng,p,'hotelCount')??p?.hotelCount)||0))],
       ['body-feast','人体盛宴次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.bodyFeastCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.bodyFeastCount)||0))],
       ['sell-body','卖身次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.sellBodyCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.sellBodyCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.prostitutionCount)||0))],
-      ['fifty-shades','五十度灰次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.fiftyShadesCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.fiftyShadesCount)||0),Math.floor(Number(p?.fiftyShadesCount)||0))]
+      ['fifty-shades','五十度灰次数',Math.max(0,Math.floor(Number(window.N2?.profile?.(id)?.fiftyShadesCount)||0),Math.floor(Number(eng?.state?.n2?.profiles?.['p:'+id]?.fiftyShadesCount)||0),Math.floor(Number(window.M3117ArchiveReset?.legacyCounter(eng,p,'fiftyShadesCount')??p?.fiftyShadesCount)||0))]
     ]);
     return groups;
   }
 
-  window.ProfileActivityStats=Object.freeze({forPerson});
+  window.ProfileActivityStats=Object.freeze({forPerson,intimacySnapshot});
 })();

@@ -107,7 +107,7 @@
     const q=summary(e,id,recipient);
     if(q.unshared<=0n)return null;
     const covered=q.disclosed+q.unshared,unprotectedCovered=q.disclosedUnprotected+q.unsharedUnprotected;
-    return {covered:covered.toString(),unprotectedCovered:unprotectedCovered.toString(),snapshot:[
+    return {covered:covered.toString(),resetRevision117:window.M3117ArchiveReset?.revision(e,id)||0,unprotectedCovered:unprotectedCovered.toString(),snapshot:[
       {label:'所有性行为次数（游戏记录）',value:fmt(q.total)},
       {label:'使用安全措施',value:fmt(q.protectedCount)},
       {label:'未使用安全措施',value:fmt(q.unprotected)},
@@ -119,7 +119,8 @@
   }
   function finishDisclosure(e,id,recipient,data){
     if(!enabled(e)||N()?.actor()?.id!==recipient||currentPartner(e,id)!==recipient||currentPartner(e,recipient)!==id||
-       typeof data?.covered!=='string'||!Array.isArray(data.snapshot))return null;
+       typeof data?.covered!=='string'||!Array.isArray(data.snapshot)||
+       (data.resetRevision117||0)!==(window.M3117ArchiveReset?.revision(e,id)||0))return null;
     const row=entry(e,id)||{},q=summary(e,id,recipient),prior=q.disclosed;
     const amount=min(normalize(data.covered),q.disclosed+q.unshared);
     if(amount>prior){
@@ -133,7 +134,7 @@
   }
   function disclosureMeasureRatio(e,id,recipient,data){
     // Called before applying the receipt. This uses only the frozen newly shared portion, not later activity.
-    if(typeof data?.unprotectedCovered!=='string')return null;
+    if(typeof data?.unprotectedCovered!=='string'||(data.resetRevision117||0)!==(window.M3117ArchiveReset?.revision(e,id)||0))return null;
     const q=summary(e,id,recipient),covered=min(normalize(data.covered),q.disclosed+q.unshared);
     if(covered<=q.disclosed)return null;
     const total=covered-q.disclosed,risk=min(min(normalize(data.unprotectedCovered),q.outsideUnprotected),covered);

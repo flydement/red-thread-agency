@@ -50,7 +50,7 @@
       district:stage>=2?(b.district||'未登记'):null,
       topics:Object.entries(topics).map(([kind,topic])=>({kind,...topic,reason:kind==='follow'&&stage<1?'先完成深入了解。':rapport<topic.threshold?`熟悉度需达到 ${topic.threshold}。`:''})),
       offers:Object.entries(fields).filter(([kind])=>kind!=='preference').map(([kind,label])=>{
-        const own=offered.findLast(r=>r.kind===kind), other=received.findLast(r=>r.kind===kind);
+        const own=offered.findLast(r=>r.kind===kind&&r.status!=='expired'), other=received.findLast(r=>r.kind===kind);
         const ready=kind==='experience'&&window.M3Experience?.summary(E(),a.id,id).unshared>0n;
         return {kind,label,status:own?.status==='accepted'&&ready?'':own?.status||'',receivedStatus:other?.status||'',
           reason:privateReason(b,a,kind)||(kind==='experience'?(ready?'':'暂无新的可坦白次数。'):!N().known(id)?'请先认识对方。':''),
@@ -354,7 +354,7 @@
     const a=N()?.actor();if(!adult(a))return;
     const incoming=rows().filter(r=>r.recipientId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
     const sent=rows().filter(r=>r.senderId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
-    const label={pending:'待答复',accepted:'已同意',declined:'已拒绝'};
+    const label={pending:'待答复',accepted:'已同意',declined:'已拒绝',expired:'统计变更，原分享已失效'};
     ui.openModal(`<section id="n2DisclosureMail"><h2>${esc(a.name)}的资料来信</h2>
       <p class="item-desc">同意后只向请求人显示当前这次的对应统计。不公开姓名、身份或持续更新。</p>
       <h3>我收到的资料来信</h3>${incoming.map(r=>{

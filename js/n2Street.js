@@ -1590,6 +1590,12 @@
     const blocked=nearDeathReason(actor);
     if(blocked){ui.toast?.(blocked,'warn');open(ui,'clinic');return;}
     const state=engine.state,balance=model.balance(actor.id,'personal'),districts=archiveDistricts().filter(name=>name!==actor.district);
+    const reset=window.M3117ArchiveReset,resetReason=reset?.reason(engine,actor.id);
+    const resetCard=reset?'<section class="m3114-school-card"><h3>销声匿迹</h3>'+
+      '<p class="item-desc">清零本人的性行为统计，把性经历设为「无」。伴侣、家庭和人际关系均保留。</p>'+
+      (resetReason?'<p class="item-desc">'+safe(ui,resetReason)+'</p>':'')+
+      actions('<button type="button" class="btn-subtle" data-n2-street="archive-reset"'+(resetReason?' disabled':'')+
+        '>查看办理详情 · '+cash(reset.price)+'</button>')+'</section>':'';
     const fees=(fee,help,candidate=true)=>'<p class="item-desc" id="'+help+'">从个人钱包扣除 '+cash(fee)+'。'+
       (balance>=fee?'办理后余额 '+cash(balance-fee)+'。':'余额不足，尚差 '+cash(fee-balance)+'。')+
       (!candidate?' 暂无其他可办理的街区。':'')+'</p>';
@@ -1609,7 +1615,7 @@
       '<label class="n2-label" for="m3115NewDistrict">新街区<select id="m3115NewDistrict" name="registrationValue" required aria-describedby="m3115DistrictHelp">'+
       '<option value="">请选择街区</option>'+districts.map(name=>'<option value="'+safe(ui,name)+'">'+safe(ui,name)+'</option>').join('')+
       '</select></label>'+fees(districtFee,'m3115DistrictHelp',districts.length>0)+statusLine('m3115DistrictStatus')+
-      submitButton(districtFee,'更改街区',districts.length>0)+'</form></div>',root=>{
+      submitButton(districtFee,'更改街区',districts.length>0)+'</form>'+resetCard+'</div>',root=>{
         function bind(formId,statusId,field,fee){
           const form=root.querySelector(formId),input=form.elements.registrationValue;
           const status=root.querySelector(statusId),submit=form.querySelector('[type="submit"]');
@@ -1649,7 +1655,45 @@
         }
         bind('#m3115Rename','#m3115RenameStatus','name',renameFee);
         bind('#m3115District','#m3115DistrictStatus','district',districtFee);
+        listen(root,'archive-reset',event=>archiveResetConfirmation(ui,actor,event.currentTarget));
       },{notice,walletSource:'personal',backTo:()=>open(ui,'archive')});
+  }
+  function archiveResetConfirmation(ui,actor,trigger){
+    const root=trigger?.closest('#n2StreetPanel'),reset=window.M3117ArchiveReset,e=window.GameEngine;
+    if(!root?.isConnected||root.querySelector('dialog')||!sameActor(actor)||!reset||reset.reason(e,actor.id))return;
+    const expectedState=e.state,expectedRevision=reset.revision(e,actor.id),position=purchasePosition(trigger);
+    const dialog=document.createElement('dialog');
+    dialog.className='m344-purchase-dialog';dialog.setAttribute('aria-labelledby','m3117ResetTitle');
+    dialog.innerHTML='<form id="m3117ResetForm"><h2 class="section-heading" id="m3117ResetTitle">销声匿迹 · 确认办理</h2>'+
+      '<p class="item-desc">当前人物：<strong>'+safe(ui,actor.name)+'</strong>。个人钱包一次支付 '+cash(reset.price)+'（游戏币），办妥后不可撤销。</p>'+
+      '<p>本人性经历设为「无」，已记录的次数、对象人数、分类经验和满意度清零。以后实际发生的新经历照常计入。</p>'+
+      '<p>伴侣、家庭和人际关系均保留。其他人物的记录、历史事件、子女、培训、偏好、身体值及已领取报酬不变。</p>'+
+      '<label class="n2-label" for="m3117ResetWords">输入「销声匿迹」确认'+
+      '<input id="m3117ResetWords" type="text" maxlength="12" autocomplete="off" required></label>'+
+      '<p id="m3117ResetStatus" role="status"></p>'+
+      actions(button('archive-reset-cancel','取消')+
+        '<button type="submit" class="btn-primary" disabled>确认支付并清零</button>')+'</form>';
+    root.append(dialog);
+    const form=dialog.querySelector('form'),input=dialog.querySelector('input'),submit=dialog.querySelector('[type="submit"]');
+    const status=dialog.querySelector('#m3117ResetStatus');
+    const dismiss=()=>{
+      dialog.close();dialog.remove();
+      restorePurchase(root,btnSelector('archive-reset'),position);
+    };
+    input.addEventListener('input',()=>{submit.disabled=input.value.trim()!=='销声匿迹';});
+    listen(dialog,'archive-reset-cancel',dismiss);
+    dialog.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
+    dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dismiss();}});
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      if(!root.isConnected||!dialog.open||submit.disabled)return;
+      submit.disabled=true;
+      const result=reset.administer(e,actor.id,{phrase:input.value.trim(),expectedState,expectedRevision});
+      if(!result.ok){status.textContent=result.msg;submit.disabled=false;return;}
+      dismiss();ui.renderAll?.();archive(ui,{...result,inlineReceipt:true});
+    });
+    dialog.showModal();
+    dialog.querySelector(btnSelector('archive-reset-cancel')).focus({preventScroll:true});
   }
   function openShop(ui,shopId,options){if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
