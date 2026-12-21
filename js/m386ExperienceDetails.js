@@ -289,7 +289,9 @@
       for(const other of people)if(other.id!==p.id){
         const peer=key(other.id);
         tally(x.shared,peer,peerCount);
-        if(!ageBand(x.peerAges[peer])&&ageBand(other.age))x.peerAges[peer]=other.age;
+        const age=other.ageStatsNpc===true||serviceNpcId(other.id)?defaultAge:other.age;
+        if(other.ageStatsNpc===true||serviceNpcId(other.id)||!ageBand(x.peerAges[peer])&&ageBand(age))
+          x.peerAges[peer]=age;
       }
       if(preset){
         for(const k of presets[preset])tally(x.acts,k,total);
@@ -378,6 +380,7 @@
       backgrounds[pool.splice(index,1)[0][0]]+=1n;
     }
   }
+  const defaultAge=35,serviceNpcId=id=>/^(bath-attendant-|bath-visitor-)/.test(id);
   const ageBands=Object.freeze([[18,19,'18–19 岁'],[20,30,'20–30 岁'],[31,44,'31–44 岁'],
     [45,54,'45–54 岁'],[55,64,'55–64 岁'],[65,Infinity,'65 岁及以上']]);
   const ageBand=age=>Number.isSafeInteger(age)?ageBands.find(([lo,hi])=>age>=lo&&age<=hi):null;
@@ -400,11 +403,12 @@
     const counts=new Map(ageBands.map(([, ,label])=>[label,0n]));
     let defaulted=aggregates;
     for(const peer of peers){
-      const label=ageBand(ages?.[peer])?.[2];
+      const label=serviceNpcId(peer.slice(2))?null:ageBand(ages?.[peer])?.[2];
       if(label)counts.set(label,counts.get(label)+1n);
       else defaulted++;
     }
-    counts.set('20–30 岁',counts.get('20–30 岁')+defaulted);
+    const fallback=ageBand(defaultAge)[2];
+    counts.set(fallback,counts.get(fallback)+defaulted);
     const total=BigInt(peers.size)+aggregates;
     return {total,defaulted,rows:[...counts].map(([label,count])=>{
       const tenth=total?(count*1000n+total/2n)/total:0n;

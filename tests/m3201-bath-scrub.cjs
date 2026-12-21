@@ -72,7 +72,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const result={text:block.textContent,fits:block.scrollWidth<=block.clientWidth+1};
     block.remove();return result;
   });
-  assert.match(distribution.text,/45–54 岁1 人 · 100\.0%/);
+  assert.match(distribution.text,/31–44 岁1 人 · 100\.0%/);
   assert(distribution.fits);
   await scrub.locator('[value=feet]').check();
   const calls=await page.evaluate(()=>scrubCalls.length);

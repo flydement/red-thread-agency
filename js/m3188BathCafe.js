@@ -42,7 +42,7 @@
   function temporary(e,a){
     const gender=a.gender==='F'?'M':'F';
     const p=e.generateRandomCharacter('nightclub',{forceRandom:true,streetEncounter:true,gender});
-    return {...p,age:Math.max(21,p.age),gender,orientation:'hetero',status:'single',privateDailyIntimacyPreference:true,
+    return {...p,ageStatsNpc:true,age:Math.max(21,p.age),gender,orientation:'hetero',status:'single',privateDailyIntimacyPreference:true,
       privateCompanionIntimacyPreference:true,n2HotelPreference:true,countyHouseholdPressure:false};
   }
   // Only a completed pool conversation contributes a priority entry.
