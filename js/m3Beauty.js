@@ -73,30 +73,30 @@
       return fail('所选立绘尚未加载，未扣款。');
     const profile=model.profile(actorId);
 
-    if(!model.pay(q.row.price,actorId,{source}))return fail('当前钱包余额不足，未扣款。');
-    if(q.row.makeover){
-      const copies=new Set([actor,...(window.FamilyLife.roster(e).get(actorId)||[])]);
-      for(const person of copies)person.look=portraitClone(person,selection.templateId).look;
-      portraits().clearCacheForCharacter(actorId);
-      B().recordService(actorId,{...q.row,desc:'已更换立绘，未改变属性或关系。'},0,[]);
-      model.save();
-      return {ok:true,msg:'已支付 ¥20,000，韩式整容的新立绘已生效。'};
-    }
-    if(q.row.selfDescription){
-      profile.m332SelfDescription={unlocked:true,choice:'record'};
-      model.save();
-      return {ok:true,msg:'已支付 ¥5,000 并解锁「经历自述」。只改变个人档案的自述显示，原有记录、次数及规则均未改变。'};
-    }
-    const copies=window.FamilyLife.roster(e).get(actorId)||[actor];
-    const stats=q.stats.filter(s=>s.gain>0);
-    for(const s of stats){
-      profile[s.key]+=s.gain;
-      for(const p of copies)p[s.key]=profile[s.key];
-    }
-    B().recordService(actorId,q.row,q.body,stats);
-    model.save();
-    return {ok:true,msg:'已完成「'+q.row.name+'」，支付 '+q.row.price.toLocaleString('zh-CN',{style:'currency',currency:'CNY',maximumFractionDigits:0})+'。'+
-      ['身体值 +'+q.body,...stats.map(s=>s.label+' +'+s.gain)].join('、')+'。'};
+    const result=window.M3VenueInvites.saveAction(e,()=>{
+      if(!model.pay(q.row.price,actorId,{source}))return fail('当前钱包余额不足，未扣款。');
+      if(q.row.makeover){
+        const copies=new Set([actor,...(window.FamilyLife.roster(e).get(actorId)||[])]);
+        for(const person of copies)person.look=portraitClone(person,selection.templateId).look;
+        B().recordService(actorId,{...q.row,desc:'已更换立绘，未改变属性或关系。'},0,[]);
+        return {ok:true,msg:'已支付 ¥20,000，韩式整容的新立绘已生效。'};
+      }
+      if(q.row.selfDescription){
+        profile.m332SelfDescription={unlocked:true,choice:'record'};
+        return {ok:true,msg:'已支付 ¥5,000 并解锁「经历自述」。只改变个人档案的自述显示，原有记录、次数及规则均未改变。'};
+      }
+      const copies=window.FamilyLife.roster(e).get(actorId)||[actor];
+      const stats=q.stats.filter(s=>s.gain>0);
+      for(const s of stats){
+        profile[s.key]+=s.gain;
+        for(const p of copies)p[s.key]=profile[s.key];
+      }
+      B().recordService(actorId,q.row,q.body,stats);
+      return {ok:true,msg:'已完成「'+q.row.name+'」，支付 '+q.row.price.toLocaleString('zh-CN',{style:'currency',currency:'CNY',maximumFractionDigits:0})+'。'+
+        ['身体值 +'+q.body,...stats.map(s=>s.label+' +'+s.gain)].join('、')+'。'};
+    },'存档失败，未扣款；美容项目与个人资料均未变动。');
+    if(result.ok&&q.row.makeover)portraits().clearCacheForCharacter(actorId);
+    return result;
   }
   function selfDescription(id){
     const actor=N().actor();
@@ -106,9 +106,10 @@
   }
   function updateSelfDescription(id,choice){
     if(!selfDescription(id)||!Object.hasOwn(selfLabels,choice))return fail('请用本人身份选择有效的经历自述。');
-    N().profile(id).m332SelfDescription={unlocked:true,choice};
-    N().save();
-    return {ok:true,msg:'已保存经历自述。原有统计和规则未改动。'};
+    return window.M3VenueInvites.saveAction(E(),()=>{
+      N().profile(id).m332SelfDescription={unlocked:true,choice};
+      return {ok:true,msg:'已保存经历自述。原有统计和规则未改动。'};
+    },'存档失败，经历自述未变动。');
   }
   window.M3Beauty=Object.freeze({catalog,preview,buy,makeoverArt,loadMakeoverArt,selfLabels,selfDescription,updateSelfDescription});
 })();

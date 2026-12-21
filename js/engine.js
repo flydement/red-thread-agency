@@ -6532,13 +6532,14 @@
       };
     }
 
-    adviseDivorce(marriageId, {exposedRowId,custody} = {}) {
+    adviseDivorce(marriageId, {exposedRowId,custody,promotion,persist=true} = {}) {
       const idx = this.state.marriages.findIndex(m => m.id === marriageId);
       if (idx === -1) return { ok: false, msg: '未找到该已婚家庭记录' };
       const m = this.state.marriages[idx];
       const valid=window.ChildCustody.validate(this,m,custody);
       if(!valid.ok)return valid;
-      const secret=window.HouseholdRelations.prepareSecretSplit(this,m,exposedRowId);
+      const secret=window.HouseholdRelations.prepareSecretSplit(this,m,exposedRowId,promotion);
+      if(promotion&&!secret?.promotion)return {ok:false,msg:'转正对象已变化，未办理离婚。'};
       window.SpousePregnancy.detachOnDivorce(this,m);
       window.HouseholdRelations.endMarriage(this,m);
       window.ChildCustody.recordSplit(this,m,custody);
@@ -6590,20 +6591,25 @@
 
       if(secret){
         const dating=window.HouseholdRelations.finishSecretSplit(this,secret,returned);
-        const msg=dating?`${m.male.name}与${m.female.name}离异；最早的一位仍同意交往的第三方与发起者成为正式交往对象。`:
+        const msg=dating?(secret.promotion?`${m.male.name}与${m.female.name}离异；${dating.male.name}和${dating.female.name}正式交往。`:
+          `${m.male.name}与${m.female.name}离异；最早的一位仍同意交往的第三方与发起者成为正式交往对象。`):
           `${m.male.name}与${m.female.name}离异，没有符合转为交往条件的第三方。`;
         this.state.headline='【街坊消息】'+msg;
-        this.addEventLog('私下关系曝光',msg,'crisis');
-        this.addHandbook('关系曝光后离婚',msg);
-        this.saveGame();
-        this.emit('marriage_divorced',{spouses:returned,marriage:m});
+        this.addEventLog(secret.promotion?'离婚后确立交往':'私下关系曝光',msg,'crisis');
+        this.addHandbook(secret.promotion?'转入正式交往':'关系曝光后离婚',msg);
+        if(persist){
+          this.saveGame();
+          this.emit('marriage_divorced',{spouses:returned,marriage:m});
+        }
         return {ok:true,msg,spouses:returned,dating,privateSplit:true};
       }
 
       this.state.headline = `【街坊消息】${m.male.name}与${m.female.name}和平协议离婚，双方已重新在红线事务所登记寻觅新缘分。`;
       this.addHandbook('体面劝离', `${m.male.name}（${this.formatMarriageCount(returned[0])}）与${m.female.name}（${this.formatMarriageCount(returned[1])}）协议离婚，双双回到会员库重新出发。${repMsg}`);
-      this.saveGame();
-      this.emit('marriage_divorced', { spouses: returned, marriage: m });
+      if(persist){
+        this.saveGame();
+        this.emit('marriage_divorced', { spouses: returned, marriage: m });
+      }
       return {
         ok: true,
         msg: `${m.male.name} 与 ${m.female.name} 已协议离婚并重新回到会员库！${repMsg}`,

@@ -11,6 +11,23 @@
   });
   const fail=msg=>({ok:false,msg});
   const success=msg=>({ok:true,msg});
+  const saved=()=>{try{return N().save()!==false;}catch{return false;}};
+  const remember=(obj,keys)=>{
+    if(!obj)return ()=>{};
+    const entries=keys.map(k=>[k,Object.getOwnPropertyDescriptor(obj,k)]);
+    return ()=>{for(const [k,d] of entries){if(d)Object.defineProperty(obj,k,d);else delete obj[k];}};
+  };
+  function rememberOutingEconomy(state,profile,from,to){
+    const pair=[from,to],key=JSON.stringify([...pair].sort());
+    const matches=r=>pair.every(id=>[r.male?.id,r.female?.id].includes(id));
+    const originals=[
+      remember(profile,['personalBalance']),remember(state,['money']),remember(state.stats,['totalExpense']),
+      remember(state.n2?.rapport,[key]),remember(state.friends?.find(matches),['familiarity']),
+      remember(state.dating?.find(matches),['affection'])
+    ];
+    return ()=>originals.forEach(undo=>undo());
+  }
+
   const today=()=>E().state.day;
   const person=id=>N().lookup(id);
   const rows=()=>Array.isArray(E().state.n2Outings)?E().state.n2Outings.filter(r=>r?.id&&r.from!==r.to&&Object.hasOwn(places,r.place)):[];
@@ -42,7 +59,7 @@
     state.n2Outings=[...rows().filter(r=>r.day>=today()-30),{
       id,from:a.id,to:b.id,place,day,status:quick?'accepted':'invited',created:today(),source,attendance:[],...(discount?{thriftyFare:true}:{})
     }];
-    if(N().save()===false){
+    if(!saved()){
       if(before===undefined)delete state.n2Outings;else state.n2Outings=before;
       e.uid=priorUid;
       return fail('未能保存，邀约没有寄出。');
@@ -70,10 +87,7 @@
     const totalCost=(Number(offer.price)||0)+forceDateExtraFee;
     const source=N().walletMode(a.id)==='shared'?'shared':'personal';
     const e=E(),state=e.state,p=N().profile(a.id), pending=rushInvite(a,b,place);
-    const key=JSON.stringify([a.id,b.id].sort()),matches=r=>[r.male?.id,r.female?.id].includes(a.id)&&[r.male?.id,r.female?.id].includes(b.id);
-    const friend=state.friends?.find(matches),dating=state.dating?.find(matches);
-    const before={uid:e.uid,money:state.money,expense:state.stats.totalExpense,balance:p.personalBalance,outings:state.n2Outings,
-      rapport:state.n2.rapport[key],familiarity:friend?.familiarity,affection:dating?.affection};
+    const undoEconomy=rememberOutingEconomy(state,p,a.id,b.id),undoOutings=remember(state,['n2Outings']),priorUid=e.uid;
     if(!N().pay(totalCost,a.id,{source}))return fail(`当前钱包余额不足 ¥${totalCost.toLocaleString()}，未扣款。`);
     if(!N().known(b.id))N().recognize(b);
     const id=pending?.id||'n2out_'+(e.uid++);
@@ -82,13 +96,8 @@
     const entry={id,from:a.id,to:b.id,place,day:today(),status:'done',created:pending?.created??today(),completed:today(),source,
       attendance:[a.id,b.id],gain,forcedImmediate:true,...(proxy===true||pending?.replyOnBehalf?{replyOnBehalf:true}:{})};
     state.n2Outings=[...rows().filter(r=>r.id!==id&&r.day>=today()-30),entry];
-    if(N().save()===false){
-      const restore=(obj,k,v)=>{if(v===undefined)delete obj[k];else obj[k]=v;};
-      e.uid=before.uid;state.money=before.money;p.personalBalance=before.balance;
-      restore(state.stats,'totalExpense',before.expense);restore(state,'n2Outings',before.outings);
-      restore(state.n2.rapport,key,before.rapport);
-      if(friend)restore(friend,'familiarity',before.familiarity);
-      if(dating)restore(dating,'affection',before.affection);
+    if(!saved()){
+      e.uid=priorUid;undoOutings();undoEconomy();
       return fail('存档未写入，本次加急未完成、未扣费。');
     }
     return {ok:true,id,gain,msg:`已支付 ¥${totalCost.toLocaleString()}（场地费 + ¥${forceDateExtraFee} 加急费），立刻与 ${b.name} 完成「${offer.label}」！熟悉度 +${gain}。`};
@@ -107,7 +116,7 @@
     const state=E().state,before=state.n2Outings;
     const next={...r,status:kind==='accept'?'accepted':'declined',...(proxy?{replyOnBehalf:true}:{})};
     state.n2Outings=before.map(row=>row===r?next:row);
-    if(N().save()===false){state.n2Outings=before;return fail('未能保存答复，邀约未变更。');}
+    if(!saved()){state.n2Outings=before;return fail('未能保存答复，邀约未变更。');}
     return success(kind==='accept'?(proxy?'已代对方接受。行程已加入双方周历，仍需当天分别签到，现在不扣费。':'邀约已接受，记入双方个人周历。'):
       (proxy?'已代对方谢绝，没有扣费。':'已谢绝邀约，没有扣费。'));
   }
@@ -131,13 +140,15 @@
   function recordAttendance(a,r,attendee,initiator,guest,proxy=false){
     const offer=places[r.place];
     if(!availability(initiator,guest))return fail('有一方目前不愿参加。');
+    const scene=venueScene(r);
+    if(!scene||E().state.currentScene!==scene)return fail('请先到约定场地再签到。');
     const sign=new Set(Array.isArray(r.attendance)?r.attendance.filter(id=>involves(r,id)):[]);
     if(sign.has(attendee))return fail(proxy?'对方已签到。':'本人已签到。');
     sign.add(attendee);
     if(sign.size<2){
       const before=r.attendance,historicalProxy=r.attendanceOnBehalf;
       r.attendance=[...sign];if(proxy)r.attendanceOnBehalf=true;
-      if(N().save()===false){
+      if(!saved()){
         if(before===undefined)delete r.attendance;else r.attendance=before;
         if(historicalProxy===undefined)delete r.attendanceOnBehalf;else r.attendanceOnBehalf=historicalProxy;
         return fail('未能保存签到，行程未变更。');
@@ -145,12 +156,15 @@
       return success(proxy?'已代对方签到，还需本人签到。':'已签到，等待另一位本人确认到场。');
     }
     const source=r.source==='shared'?'shared':'personal',cost=rowFare(r);
+    const undoOuting=remember(r,['attendance','status','completed','attendanceOnBehalf','gain']);
+    const undoEconomy=rememberOutingEconomy(E().state,N().profile(r.from),r.from,r.to);
     if(!N().pay(cost,r.from,{source}))return fail((source==='shared'?'共用':'发起人个人')+'钱包余额不足，未结算。');
     r.attendance=[...sign];r.status='done';r.completed=today();
     if(proxy)r.attendanceOnBehalf=true;
     const boost=window.RelationshipBackground?.pair(initiator,guest)||0;
     r.gain=N().gainRapport(other(r,a.id),offer.gain+boost);
-    N().save();return success(`${proxy?'已代对方签到。':''}活动完成，熟悉度 +${r.gain}。 ${cost?`${source==='shared'?'共用钱包':'发起人的个人钱包'}支出 ¥${cost}。`:'没有扣费。'}`);
+    if(!saved()){undoOuting();undoEconomy();return fail('未能保存，本次未扣费，签到和熟悉度仍为结算前状态。');}
+    return success(`${proxy?'已代对方签到。':''}活动完成，熟悉度 +${r.gain}。 ${cost?`${source==='shared'?'共用钱包':'发起人的个人钱包'}支出 ¥${cost}。`:'没有扣费。'}`);
   }
   function decide(id,kind){
     const a=N().actor(),r=rows().find(r=>r.id===id);
@@ -165,7 +179,9 @@
       if(kind==='decline'&&(r.to!==a.id||r.status!=='invited')||kind==='cancel'&&r.status==='invited'&&r.from!==a.id)
         return fail('当前身份不能处理这一状态。');
       if(kind==='decline')return recordOutingReply(r,kind);
-      r.status='canceled';N().save();return success('已取消活动，没有扣费。');
+      const undo=remember(r,['status']);r.status='canceled';
+      if(!saved()){undo();return fail('未能保存，活动没有取消。');}
+      return success('已取消活动，没有扣费。');
     }
     if(kind!=='attend'||r.status!=='accepted'||r.day!==today())return fail('必须在约定当天签到。');
     return recordAttendance(a,r,a.id,initiator,guest);
@@ -190,19 +206,19 @@
     if(!a)return;
     const esc=ui.escapeAttr,day=today(),own=rows().filter(r=>involves(r,a.id));
     const name=id=>person(id)?.name||'不在册人物';
-    const action=(id,key,label)=>`<button type="button" class="btn-subtle" data-n2-life-id="${esc(id)}" data-n2-life-act="${key}">${label}</button>`;
+    const action=(id,key,label,disabled=false)=>`<button type="button" class="btn-subtle" data-n2-life-id="${esc(id)}" data-n2-life-act="${key}" ${disabled?'disabled':''}>${label}</button>`;
     const proxyButtons=r=>r.from===a.id&&r.status==='invited'&&active(r)&&ordinary(r)?
       `<button type="button" class="btn-jade" data-n2-life-proxy="accept" data-n2-life-proxy-id="${esc(r.id)}">代对方接受</button>
       <button type="button" class="btn-subtle" data-n2-life-proxy="decline" data-n2-life-proxy-id="${esc(r.id)}">代对方谢绝</button>`:'';
     const attendButtons=r=>{
       if(r.status!=='accepted'||r.day!==day)return '';
       const ownSigned=r.attendance?.includes(a.id),peerSigned=r.attendance?.includes(other(r,a.id)),fare=rowFare(r);
-      const signIn=ownSigned?'':action(r.id,'attend',peerSigned?'本人签到并完成活动'+(fare?' · 结算 ¥'+fare:''):'本人签到');
-      if(r.from!==a.id||!ordinary(r)||r.attendance?.includes(r.to))return signIn;
-      const scene=venueScene(r),actual=scene&&E().state.currentScene===scene;
+      const scene=venueScene(r),actual=Boolean(scene&&E().state.currentScene===scene);
+      const canProxy=r.from===a.id&&ordinary(r)&&!r.attendance?.includes(r.to);
+      const signIn=ownSigned?'':action(r.id,'attend',peerSigned?'本人签到并完成活动'+(fare?' · 结算 ¥'+fare:''):'本人签到',!actual);
       const proxyLabel=ownSigned?'代对方签到并完成活动'+(fare?' · 结算 ¥'+fare:''):'代对方签到';
-      const go=scene&&!actual?`<button type="button" class="btn-subtle" data-n2-life-venue="${esc(scene)}">前往签到地点 · ${esc(window.GAME_CONFIG.SCENES[scene]?.name||places[r.place].label)}</button>`:'';
-      return signIn+go+`<button type="button" class="btn-subtle" data-n2-life-proxy="attend" data-n2-life-proxy-id="${esc(r.id)}" ${actual?'':'disabled'}>${proxyLabel}</button>`;
+      const go=scene&&!actual&&(!ownSigned||canProxy)?`<button type="button" class="btn-subtle" data-n2-life-venue="${esc(scene)}">前往签到地点 · ${esc(window.GAME_CONFIG.SCENES[scene]?.name||places[r.place].label)}</button>`:'';
+      return go+signIn+(canProxy?`<button type="button" class="btn-subtle" data-n2-life-proxy="attend" data-n2-life-proxy-id="${esc(r.id)}" ${actual?'':'disabled'}>${proxyLabel}</button>`:'');
     };
     const card=(r,buttons='')=>`<article class="county-plan n2-life-entry"><div><strong>${places[r.place].label} · ${esc(name(other(r,a.id)))}</strong>
       <p class="item-desc">第 ${Number(r.day)} 天 · ${status[active(r)||!['invited','accepted'].includes(r.status)?r.status:'expired']||'未登记'}

@@ -351,19 +351,23 @@
       .sort((a,b)=>(a.startDay||0)-(b.startDay||0))[0]||null;
   }
 
-  function prepareSecretSplit(eng,m,exposedRowId) {
+  function prepareSecretSplit(eng,m,exposedRowId,promotion=null) {
     migrateLegacyBirths(eng);
     if(!adults(eng))return null;
     const rows=list(m);
     const exposed=rows.find(r=>r.id===exposedRowId&&isExposure(r))||
       rows.find(r=>r.id===m.deskAgreementId&&isExposure(r))||
       [...rows].reverse().filter(isExposure).sort((a,b)=>b.revealedOn-a.revealedOn)[0];
-    if(!exposed)return null;
-    const first=firstDatingCandidate(eng,m,exposed.lead);
-    recordExposure(eng,m,exposed);
+    const requested=promotion&&rows.find(r=>r===promotion.row&&r.person?.id===promotion.person?.id&&roles.has(r.lead));
+    if(!exposed&&!requested)return null;
+    const first=requested||firstDatingCandidate(eng,m,exposed.lead);
+    // The selected person's current roster record is authoritative; never copy the
+    // older third-party profile over it when recording this incident.
+    const record=row=>recordExposure(eng,m,row===requested?{...row,person:promotion.person}:row);
+    if(exposed)record(exposed);
     // An earlier secret becomes public only when it takes the dating slot.
     if(first?.state==='hidden'){
-      recordExposure(eng,m,first);
+      record(first);
       window.SecretFamily.expose(eng,first.id,m);
     }
     window.FamilyLife.rememberHousehold(eng,m);
@@ -374,31 +378,35 @@
     }
     m.outsideRelations=[];
     clearPressure(m);
-    return {rows,lead:exposed.lead,first};
+    return {rows,lead:requested?.lead||exposed.lead,first,promotion:requested?promotion:null};
   }
 
   function finishSecretSplit(eng,split,returned) {
-    const {rows,lead,first}=split;
+    const {rows,lead,first,promotion}=split;
     for(const row of rows){
       if(row===first)continue;
       const owner=returned[row.lead==='male'?0:1];
       owner.privateContinuations=[...continuations(owner),row];
     }
     if(!first)return null;
-    const from=returned[lead==='male'?0:1],to=first.person;
+    const from=returned[lead==='male'?0:1],to=promotion?.person||first.person;
+    if(promotion){
+      first.promoted=true;
+      return startOutsideDating(eng,from,to,first,promotion.note,promotion);
+    }
     return startOutsideDating(eng,from,to,first,'原婚姻结束后，经双方已有的交往意愿，开始公开交往。');
   }
 
-  function startOutsideDating(eng,from,to,relationship,note) {
+  function startOutsideDating(eng,from,to,relationship,note,{affection=62,source}={}) {
     from.status='dating';to.status='dating';
     const st=eng.state;
     st.members=st.members.filter(ch=>ch.id!==from.id&&ch.id!==to.id);
     if([from.id,to.id].includes(st.selectedMaleId))st.selectedMaleId=st.members.find(ch=>ch.gender==='M')?.id||null;
     if([from.id,to.id].includes(st.selectedFemaleId))st.selectedFemaleId=st.members.find(ch=>ch.gender==='F')?.id||null;
     const dating={id:'date_'+(eng.uid++),male:from.gender==='F'&&to.gender==='M'?to:from,
-      female:from.gender==='F'&&to.gender==='M'?from:to,affection:62,compatibility:relationship.matchScore||60,dates:0,
+      female:from.gender==='F'&&to.gender==='M'?from:to,affection,compatibility:relationship.matchScore||60,dates:0,
       daysDating:0,weeksDating:0,lastChatDay:-1,lastDateDay:-1,startedDate:eng.getDateString(),
-      lastEventNote:note,unrevealedSecrets:[]};
+      lastEventNote:note,unrevealedSecrets:[],...(source?{source}:{})};
     st.dating.unshift(dating);
     st.stats.datingStarted=(st.stats.datingStarted||0)+1;
     return dating;

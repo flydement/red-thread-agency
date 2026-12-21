@@ -6,8 +6,15 @@ const enc=new TextEncoder();
 const digest=async text=>b64(await crypto.subtle.digest('SHA-256',enc.encode(text)));
 const game=()=>window.GameEngine;
 let session=null,busy=false,pending=null,timer,last='尚未解锁同步。',applying=false;
+function refreshBackupButton(){
+  const button=document.getElementById('m3SyncBackup');
+  if(!button)return;
+  try{button.disabled=!localStorage.getItem(backupKey+slot());}
+  catch{button.disabled=true;}
+}
 function status(message){
   last=message;
+  refreshBackupButton();
   const el=document.getElementById(statusName);
   if(el)el.textContent=message;
   const controls=document.getElementById('m3SyncChoices');
@@ -168,7 +175,6 @@ function show(){
     void reconcile('local',true);
   };
   get('Close').onclick=()=>ui.closeModal();
-  get('Backup').disabled=!localStorage.getItem(backupKey+slot());
   get('Backup').onclick=()=>{
     const s=slot(),raw=localStorage.getItem(backupKey+s);if(!raw)return;
     const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');
@@ -176,7 +182,58 @@ function show(){
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   };
 }
+function mountRecoveryDownload(){
+  const panel=document.getElementById('m349Recovery'),tools=window.M3SaveRecovery?.backupTools;
+  if(!panel||!tools||panel.querySelector('#m3SyncRecovery'))return;
+  const section=document.createElement('details');
+  section.id='m3SyncRecovery';
+  section.className='county-plan';
+  section.innerHTML=`<summary>从云端下载备份</summary>
+    <p class="item-desc">只读取并下载所选档位，不会导入、覆盖本机存档或开启同步。下载的 JSON 含游戏进度，请妥善保管。</p>
+    <form id="m3SyncRecoveryForm">
+      <label for="m3SyncRecoverySlot">档位</label>
+      <select id="m3SyncRecoverySlot"><option value="formal">正式档</option><option value="practice">测试档</option></select>
+      <label for="m3SyncRecoveryCode">同步密码</label>
+      <input id="m3SyncRecoveryCode" type="password" maxlength="32" required autocomplete="off" autocapitalize="none" spellcheck="false" style="width:100%;min-height:44px;font-size:16px">
+      <button type="submit" class="btn-jade">读取云端备份</button>
+    </form>
+    <p id="m3SyncRecoveryStatus" class="item-desc" role="status"></p>
+    <div id="m3SyncRecoveryTools"></div>`;
+  panel.append(section);
+  const form=section.querySelector('form'),select=section.querySelector('select'),password=section.querySelector('input'),
+    submit=section.querySelector('button'),feedback=section.querySelector('#m3SyncRecoveryStatus'),
+    downloads=section.querySelector('#m3SyncRecoveryTools');
+  select.value=slot();
+  select.onchange=()=>{downloads.replaceChildren();feedback.textContent='';};
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(submit.disabled)return;
+    const s=select.value,code=password.value.trim();
+    password.value='';
+    downloads.replaceChildren();
+    select.disabled=submit.disabled=true;
+    feedback.textContent='正在读取云端备份…';
+    try{
+      // Credentials are scoped only to this read; the normal sync session and
+      // its local/remote bookkeeping are never created or changed here.
+      const keys=await derive(code),remote=await api(keys,s);
+      if(!remote.revision){feedback.textContent='云端没有这个档位的备份。';return;}
+      const raw=await open(keys.key,remote.ciphertext,s,remote.revision);
+      checkMode(raw,s);
+      if(!game().validSaveCore(JSON.parse(raw)))throw new Error('云端备份格式不完整，未改动本机存档。');
+      if(!section.isConnected)return;
+      const backup=tools(()=>raw,s==='practice'?'M3-云端测试档':'M3-云端正式档');
+      downloads.append(backup.box);backup.prepare();
+      feedback.textContent='云端备份已准备好。请选择单独下载、分享或复制；本机存档未改动。';
+    }catch(error){
+      feedback.textContent=error?.name==='TimeoutError'||error instanceof TypeError?'暂时无法连接同步服务，请稍后重试。':
+        error?.message||'无法读取云端备份，本机存档未改动。';
+    }finally{select.disabled=submit.disabled=false;}
+  };
+}
 if(root){
+  mountRecoveryDownload();
+  if(document.readyState!=='complete')window.addEventListener('DOMContentLoaded',mountRecoveryDownload,{once:true});
   const btn=document.getElementById('m3SyncOpen');
   if(btn){btn.hidden=false;btn.style.removeProperty('display');btn.addEventListener('click',()=>{window.GameUI.setUtilityMore(false);show();});}
   window.addEventListener('m349-save-state',event=>{if(event.detail?.ok)schedule();});

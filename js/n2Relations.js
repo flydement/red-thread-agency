@@ -375,23 +375,62 @@
     n2().save();
     return {ok:true,exposed:wasHidden,spouseId:spouse.id,spouseName:spouse.name,log,msg:`【主动摊牌】「${line}」${note}`};
   }
-  function demandDivorceAndDate(marriageId,peerId,{rng=Math.random}={}){
+  function promotionContext(marriageId,peerId){
     const e=engine(),actor=n2().actor();
     if(!actor)return bad('请先选择个人主角。');
     if(!window.HouseholdRelations?.adults?.(e))return bad('请先开启成人关系与家庭剧情。');
     const rel=getThirdPartyRelation(actor.id,peerId);
-    if(!rel||rel.m.id!==marriageId||rel.role!=='third')return bad('对方目前没有可要求解除的有效婚姻。');
-    const {m,row,partner}=rel;
-    const spouseKey=row.lead==='female'?'male':'female';
-    const spouse=m[spouseKey];
+    if(!rel||rel.m.id!==marriageId||rel.role!=='third')return bad('对方目前没有可解除的有效婚姻。');
+    const {m,row,partner}=rel,spouse=m[row.lead==='female'?'male':'female'];
     if(!spouse?.id)return bad('对方暂无有效配偶。');
     if(![actor,partner,spouse].every(adult))return bad('此操作仅限涉事三方均满 18 岁。');
-    const aff=clamp100(row.affection,55);
-    const sat=clamp100(m.satisfaction,60);
+    const hits=(r,id)=>r?.male?.id===id||r?.female?.id===id;
+    if(e.friendFormalConflict(actor.id)||(e.state.dating||[]).some(d=>hits(d,partner.id))||
+      marriages(e).some(other=>other!==m&&hits(other,partner.id)))
+      return bad('有人已有另一段正式交往或婚姻，不能直接转正。');
+    if(window.FamilyLife.related(e,actor.id,partner.id))return bad('此组合有亲缘限制，不能进入正式交往。');
+    const orientation=e.romanticPreferenceReason(partner,actor);
+    if(orientation)return bad(orientation);
+    if(row.coerced||row.consent?.lead===false||row.consent?.third===false)return bad('有一方尚未自愿继续，不能直接转为正式交往。');
+    return {ok:true,e,actor,m,row,partner,spouse};
+  }
+  const savePromotion=(e,run)=>window.M3VenueInvites.saveAction(e,run,'存档未写入，婚姻、交往、余额和记录都未改变。');
+  function promote(c,{source,note,payment=0,chance}){
+    const {e,actor,m,row,partner,spouse}=c,model=n2();
+    const walletSource=payment?model.walletMode(actor.id):null;
+    const outcome=savePromotion(e,()=>{
+      if(payment&&!model.pay(payment,actor.id,{source:walletSource}))return bad('余额不足，未扣款。');
+      const div=e.adviseDivorce(m.id,{persist:false,promotion:{row,person:actor,source,note,
+        affection:Math.max(60,clamp100(row.affection,55))}});
+      if(!div?.ok)return bad(div?.msg||'离婚结算未完成，未变动关系。');
+      const dating=div.dating;
+      if(!dating||![dating.male.id,dating.female.id].includes(actor.id)||![dating.male.id,dating.female.id].includes(partner.id))
+        return bad('正式交往未建立，未变动关系。');
+      if(payment&&!model.credit(payment,spouse.id,{source:'personal'}))return bad('无法将补偿转入原配个人钱包，未扣款。');
+      const entry=appendThirdPartyLog(e,{
+        actorId:actor.id,actorName:actor.name,partnerId:partner.id,partnerName:partner.name,
+        marriageId:m.id,visibility:'open',action:payment?'pay_spouse_leave':'demand_divorce',
+        label:payment?'付费要求对方伴侣离开':'要求离婚成功并顺位成为恋人',amount:-payment,ok:true,
+        note:payment?`支付 -¥${payment} 补偿原配「${spouse.name}」并解除原婚，已顺位成为恋人`:
+          `已解除原婚并自动顺位成为恋人（成功率 ${Math.round(chance*100)}%）`,
+        ...(payment?{payerId:actor.id,payeeId:spouse.id}:{})
+      });
+      return {ok:true,divorced:true,chance,amount:-payment,spouseId:spouse.id,spouseName:spouse.name,
+        log:entry,dating,spouses:div.spouses,msg:payment?`【付费请离成功】${entry.note}。`:
+          `【转正成功】「${partner.name}」已与原配解除婚姻，你们已自动顺位成为恋人！`};
+    });
+    if(outcome.ok)e.emit('marriage_divorced',{spouses:outcome.spouses,marriage:m});
+    return outcome;
+  }
+  function demandDivorceAndDate(marriageId,peerId,{rng=Math.random}={}){
+    const c=promotionContext(marriageId,peerId);
+    if(!c.ok)return c;
+    const {e,actor,m,row,partner,spouse}=c;
+    const aff=clamp100(row.affection,55),sat=clamp100(m.satisfaction,60);
     const exposed=row.state==='open'||row.exposed===true?0.15:0;
     const confronted=Array.isArray(row.confrontedSpouseIds)&&row.confrontedSpouseIds.includes(spouse.id)?0.15:0;
     const chance=Math.max(0.15,Math.min(0.92,0.20+aff*0.0045+(100-sat)*0.003+exposed+confronted));
-    if(rng()>=chance){
+    if(rng()>=chance)return savePromotion(e,()=>{
       const prevAff=row.affection;
       row.affection=clamp100(prevAff-6,prevAff);
       const note=`未获同意（成功率 ${Math.round(chance*100)}%） · 亲密 ${row.affection-prevAff}`;
@@ -399,92 +438,15 @@
         actorId:actor.id,actorName:actor.name,partnerId:partner.id,partnerName:partner.name,
         marriageId:m.id,visibility:row.state,action:'demand_divorce',label:'要求离婚（被拒）',amount:0,ok:false,note
       });
-      n2().save();
       return {ok:true,divorced:false,chance,log,msg:`【要求离婚被拒】「${partner.name}」暂时没有下定决心离婚，原婚姻保留。${note}`};
-    }
-    const divRes=e.adviseDivorce?e.adviseDivorce(m.id):{ok:false,msg:'离婚结算模块未就绪。'};
-    if(!divRes?.ok)return bad(divRes?.msg||'离婚结算未完成，未变动关系。');
-    row.promoted=true;
-    if(Array.isArray(m.outsideRelations))m.outsideRelations=m.outsideRelations.filter(r=>r!==row);
-    e.state.dating=Array.isArray(e.state.dating)?e.state.dating:[];
-    const alreadyDating=e.state.dating.some(d=>d&&[d.male?.id,d.female?.id].includes(actor.id)&&[d.male?.id,d.female?.id].includes(partner.id));
-    if(!alreadyDating){
-      if(typeof e.addDatingPair==='function'){
-        e.addDatingPair(actor.id,partner.id,{affection:Math.max(60,aff),lastNote:'原配离婚后自动顺位成为恋人。'});
-      }else{
-        e.state.dating.push({
-          id:'dat_'+(e.uid++),
-          male:partner.gender==='M'?partner:actor,
-          female:partner.gender==='M'?actor:partner,
-          affection:Math.max(60,aff),
-          sinceDay:e.state.day,
-          dates:0,
-          source:'third_party_promoted'
-        });
-      }
-    }
-    const note=`已解除原婚并自动顺位成为恋人（成功率 ${Math.round(chance*100)}%）`;
-    const log=appendThirdPartyLog(e,{
-      actorId:actor.id,actorName:actor.name,partnerId:partner.id,partnerName:partner.name,
-      marriageId:m.id,visibility:'open',action:'demand_divorce',label:'要求离婚成功并顺位成为恋人',amount:0,ok:true,note
     });
-    n2().save();
-    return {ok:true,divorced:true,chance,log,msg:`【转正成功】「${partner.name}」已与原配解除婚姻，你们已自动顺位成为恋人！`};
+    return promote(c,{chance,source:'third_party_promoted',note:'原配离婚后自动顺位成为恋人。'});
   }
   const THIRD_PARTY_FORCE_LEAVE_FEE=5000;
   function paySpouseLeave(marriageId,peerId){
-    const e=engine(),actor=n2().actor();
-    if(!actor)return bad('请先选择个人主角。');
-    if(!window.HouseholdRelations?.adults?.(e))return bad('请先开启成人关系与家庭剧情。');
-    const rel=getThirdPartyRelation(actor.id,peerId);
-    if(!rel||rel.m.id!==marriageId||rel.role!=='third')return bad('对方目前没有可解除的有效婚姻。');
-    const {m,row,partner}=rel;
-    const spouseKey=row.lead==='female'?'male':'female';
-    const spouse=m[spouseKey];
-    if(!spouse?.id)return bad('对方暂无在任伴侣。');
-    if(![actor,partner,spouse].every(adult))return bad('此操作仅限涉事三方均满 18 岁。');
-    const fee=THIRD_PARTY_FORCE_LEAVE_FEE;
-    const bal=Number(n2().profile?.(actor.id)?.balance);
-    if(!Number.isFinite(bal)||bal<fee){
-      return bad(`余额不足，付费要求对方伴侣离开需要 ¥${fee.toLocaleString('zh-CN')}（当前 ¥${Number.isFinite(bal)?bal.toLocaleString('zh-CN'):0}），未扣款。`);
-    }
-    if(!n2().pay(fee,actor.id))return bad('余额不足，未扣款。');
-    const divRes=e.adviseDivorce?e.adviseDivorce(m.id):{ok:false,msg:'离婚结算模块未就绪。'};
-    if(!divRes?.ok){
-      const ap=n2().profile?.(actor.id);
-      if(ap)ap.personalBalance=(Number.isFinite(Number(ap.personalBalance))?Number(ap.personalBalance):0)+fee;
-      return bad(divRes?.msg||'离婚结算未完成，已退回费用。');
-    }
-    const spProf=n2().profile?.(spouse.id);
-    if(spProf&&typeof spProf==='object'&&spProf!==n2().profile?.(actor.id)){
-      spProf.personalBalance=(Number.isFinite(Number(spProf.personalBalance))?Number(spProf.personalBalance):0)+fee;
-    }
-    row.promoted=true;
-    if(Array.isArray(m.outsideRelations))m.outsideRelations=m.outsideRelations.filter(r=>r!==row);
-    e.state.dating=Array.isArray(e.state.dating)?e.state.dating:[];
-    const alreadyDating=e.state.dating.some(d=>d&&[d.male?.id,d.female?.id].includes(actor.id)&&[d.male?.id,d.female?.id].includes(partner.id));
-    if(!alreadyDating){
-      if(typeof e.addDatingPair==='function'){
-        e.addDatingPair(actor.id,partner.id,{affection:Math.max(60,clamp100(row.affection,55)),lastNote:'付费补偿原配后顺位成为恋人。'});
-      }else{
-        e.state.dating.push({
-          id:'dat_'+(e.uid++),
-          male:partner.gender==='M'?partner:actor,
-          female:partner.gender==='M'?actor:partner,
-          affection:Math.max(60,clamp100(row.affection,55)),
-          sinceDay:e.state.day,
-          dates:0,
-          source:'third_party_paid_leave'
-        });
-      }
-    }
-    const note=`支付 -¥${fee} 补偿原配「${spouse.name}」并解除原婚，已顺位成为恋人`;
-    const log=appendThirdPartyLog(e,{
-      actorId:actor.id,actorName:actor.name,partnerId:partner.id,partnerName:partner.name,
-      marriageId:m.id,visibility:'open',action:'pay_spouse_leave',label:'付费要求对方伴侣离开',amount:-fee,ok:true,note
-    });
-    n2().save();
-    return {ok:true,amount:-fee,spouseId:spouse.id,spouseName:spouse.name,log,msg:`【付费请离成功】${note}。`};
+    const c=promotionContext(marriageId,peerId);
+    if(!c.ok)return c;
+    return promote(c,{payment:THIRD_PARTY_FORCE_LEAVE_FEE,source:'third_party_paid_leave',note:'付费补偿原配后顺位成为恋人。'});
   }
   function publicThirdParties(m){
     if(!m||!Array.isArray(m.outsideRelations))return [];

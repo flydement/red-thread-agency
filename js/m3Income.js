@@ -112,6 +112,11 @@
     }
     return {actorId:a.id,day,scene,rotationEnd:rotationEnd(day),active,onShift,reason,history,venues,specialVenues,offers,personal:N().balance(a.id,'personal'),energy:N().getEnergy(a.id)};
   }
+  const saved=()=>{try{return N().save()!==false;}catch{return false;}};
+  const snapshotFields=(object,keys)=>{
+    const originals=keys.map(k=>[k,Object.getOwnPropertyDescriptor(object,k)]);
+    return ()=>{for(const [k,d] of originals){if(d)Object.defineProperty(object,k,d);else delete object[k];}};
+  };
   function act(kind,id,draft){
     const v=view();if(!v)return bad('只能由当前成年人物亲自处理兼职。');
     const {actorId,active,day}=v,p=N().profile(actorId);
@@ -123,13 +128,18 @@
       if(active&&!active.expired)return bad('先完成或退出手上的兼职。');
       const proBonus=pro(actorId),peer=job===canary?canaryPeer(readyActor(),day):null;
       if(job===canary&&!peer)return bad('需要失足妇女职业及合适的成年委托人。');
-      p.sideJob={id:job.id,deadline:day+job.days-1,done:0,...(proBonus?{proBonus:true}:{}),...(peer?{peer:peer.id}:{})};N().save();
+      const undo=snapshotFields(p,['sideJob']);
+      p.sideJob={id:job.id,deadline:day+job.days-1,done:0,...(proBonus?{proBonus:true}:{}),...(peer?{peer:peer.id}:{})};
+      if(!saved()){undo();return bad('未能保存，没有接下兼职。');}
       return good(`已接下「${job.title}」。记得在第 ${p.sideJob.deadline} 天前到岗。`);
     }
     if(!active)return bad('目前没有兼职。');
     if(kind==='drop'){
       if(active.complete)return bad('已完工的兼职请直接结算。');
-      delete p.sideJob;N().save();return good('已结束本次兼职，未结算的工时不发薪。');
+      const undo=snapshotFields(p,['sideJob']);
+      delete p.sideJob;
+      if(!saved()){undo();return bad('未能保存，兼职没有结束。');}
+      return good('已结束本次兼职，未结算的工时不发薪。');
     }
     if(kind==='shift'){
       if(active.expired||active.complete)return bad('本兼职已到期或已经完工。');
@@ -149,16 +159,20 @@
         p.sideJob.done=1;p.sideJob.bonus=q.bonus;p.sideJobLastShift=day;N().save();
         return good('已完工，精力 −'+q.cost+'。可领取 ¥'+q.total+'（偏好奖励 ¥'+q.bonus+'）。');
       }
+      const undo=snapshotFields(p,['sideJob','sideJobLastShift','energy','staminaReserve347']);
       const paid=N().spendEnergy(actorId,active.energy,'兼职到岗',{skipSuccubusHalve:true,bodyActivity:'work'});
-      p.sideJob.done=active.progress+1;p.sideJobLastShift=day;N().save();
+      p.sideJob={...p.sideJob,done:active.progress+1};p.sideJobLastShift=day;
+      if(!saved()){undo();return bad('未能保存，本班不会记工时或消耗精力。');}
       return good(`已到岗，工时 ${p.sideJob.done}/${active.shifts}，精力 −${paid.spent}。`);
     }
     if(kind==='claim'&&active.complete){
+      const undo=snapshotFields(p,['personalBalance','sideJob','sideJobReputation','sideJobHistory']);
       if(!N().credit(active.pay,actorId,{source:'personal'}))return bad('个人钱包暂不能收款，可以稍后再领。');
       const rep=reputation(p,day),before=pointsFor(rep,active.scene),after=Math.min(50,before+(active.unlock?2:1));
       p.sideJobReputation={...rep,[active.scene]:after};
       p.sideJobHistory=[{id:active.id,day,...(active.proBonus?{proBonus:true}:{}),...(active.bonus?{bonus:active.bonus}:{})},...v.history].slice(0,5);
-      delete p.sideJob;N().save();
+      delete p.sideJob;
+      if(!saved()){undo();return bad('未能保存，薪酬、口碑未变动，可重新领取。');}
       return good(`薪酬 ¥${active.pay} 已发到本人钱包，事务所账面不变。该地点个人口碑 +${after-before}（${level(after)}）${!specialIds.has(active.id)&&before<2&&after>=2?'，已解锁该地点进阶兼职':''}。`);
     }
     return bad('需要完成全部工时后才能结算。');

@@ -38,24 +38,28 @@
  const ordered=(scene,step,day)=>{const i=(Object.keys(cards).indexOf(scene)+step+day)%3;return [i,(i+1)%3,(i+2)%3];};
  function choose(actor,scene,day,step,choice){
   const a=check(),s=S();
-  if(!a||a.id!==actor||s.currentScene!==scene||s.day!==day||!Object.hasOwn(cards,scene)||![0,1,2].includes(choice))return false;
-  const r=read(actor,scene);
-  if(step===0&&!r){
-   const p=N().profile(actor);if(!object(p.streetStories351))p.streetStories351={};p.streetStories351[scene]={started:day,first:Number(choice===0)};
-  }else if(step===1&&r&&day>r.started&&!complete(r)){
-   const second=Number(choice===0);
-   const reward=Math.max(0,Math.min(cash[r.first+second],1e9-N().balance(actor,'personal')));
-   if(reward&&!N().credit(reward,actor,{source:'personal'}))return false;
-   r.ended=day;r.second=second;r.reward=reward;
-  }else return false;
-  N().save();
-  return true;
+  const unavailable={ok:false,msg:'人物、街景或当前回合已变动，请重新查看。'};
+  if(!a||a.id!==actor||s.currentScene!==scene||s.day!==day||!Object.hasOwn(cards,scene)||![0,1,2].includes(choice))return unavailable;
+  return window.M3VenueInvites.saveAction(E(),()=>{
+   const r=read(actor,scene);
+   if(step===0&&!r){
+    const p=N().profile(actor);
+    if(!object(p.streetStories351))p.streetStories351={};
+    p.streetStories351[scene]={started:day,first:Number(choice===0)};
+   }else if(step===1&&r&&day>r.started&&!complete(r)){
+    const second=Number(choice===0);
+    const reward=Math.max(0,Math.min(cash[r.first+second],1e9-N().balance(actor,'personal')));
+    if(reward&&!N().credit(reward,actor,{source:'personal'}))return {ok:false,msg:'钱包无法收款，本回合未结算。'};
+    r.ended=day;r.second=second;r.reward=reward;
+   }else return unavailable;
+   return {ok:true};
+  },'存档未写入：故事进度和个人钱包均未变动，可重试。');
  }
  function status(id,scene){
   const r=read(id,scene);
   return complete(r)?labels[r.first+r.second]:!r?'两回合 · 免费':S().day>r.started?'第二回合可做':'明天回来续篇';
  }
- function open(ui,onBack){
+ function open(ui,onBack,message=''){
   const a=check(), scene=S().currentScene, day=S().day, entry=Object.hasOwn(cards,scene)&&cards[scene];
   if(!a||!entry)return;
   const esc=ui.escapeAttr,r=read(a.id,scene),done=complete(r),step=r?1:0,waiting=!!r&&!done&&day===r.started;
@@ -63,6 +67,7 @@
   const feedback=(idx,correct)=>correct?entry[idx+1][2]:'负责人把这次没解决的地方记了下来，下次按新的办法试。';
   ui.openModal(`<section id="m351StreetStory" class="n2-street-panel m348-panel">
     <header class="n2-street-top"><h2 class="section-heading">${esc(entry[0])}</h2><button type="button" class="btn-subtle" data-m351-back>返回负责人</button></header>
+    ${message?'<p class="item-desc" role="status">'+esc(message)+'</p>':''}
     <p>街坊故事 · ${done?'已完成 2/2':waiting?'已完成 1/2':'第 '+(step+1)+' 回合 / 2'} · 免费</p>
     ${r?`<div class="county-plan"><h3>第一回合</h3><p>${esc(feedback(0,r.first))}</p></div>`:''}
     ${done?`<div class="county-plan"><h3>${labels[score]} · 第二回合已结案</h3><p>${esc(feedback(1,r.second))}</p><p>个人钱包已入账 ¥${r.reward??cash[score]}，不重复发放。</p></div>`:
@@ -76,7 +81,9 @@
   root.querySelector('[data-m351-back]').onclick=()=>here()?onBack():ui.closeModal();
   root.querySelectorAll('[data-m351-choice]').forEach(b=>b.onclick=()=>{
    if(!here()||day!==S().day)return ui.closeModal();
-   if(choose(a.id,scene,day,step,Number(b.dataset.m351Choice))){ui.renderAll?.();open(ui,onBack);}
+   const out=choose(a.id,scene,day,step,Number(b.dataset.m351Choice));
+   if(out.ok)ui.renderAll?.();
+   open(ui,onBack,out.msg||'');
   });
  }
  window.M3StreetStories={cards,open,status};

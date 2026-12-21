@@ -22,13 +22,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.evaluate(({a})=>{N2.removeUnspokenSecret(a,'精打细算');N2.save();},info);
   await page.reload({waitUntil:'domcontentloaded'});
   const result=await page.evaluate(({a,b,id})=>{
-   N2.select(GameUI,b);const accepted=N2Life.decide(id,'accept'),first=N2Life.decide(id,'attend'),notPaid=N2.balance(a,'personal');
-   N2.select(GameUI,a);const second=N2Life.decide(id,'attend'),duplicate=N2Life.decide(id,'attend');return {accepted,first,notPaid,second,duplicate,after:N2.balance(a,'personal')};
+   N2.select(GameUI,b);const accepted=N2Life.decide(id,'accept');N2Town.travel('teahouse');
+   const first=N2Life.decide(id,'attend'),notPaid=N2.balance(a,'personal');
+   N2.select(GameUI,a);N2Town.travel('teahouse');const second=N2Life.decide(id,'attend'),duplicate=N2Life.decide(id,'attend');return {accepted,first,notPaid,second,duplicate,after:N2.balance(a,'personal')};
   },{...info,id:sent.r.id});
   assert.ok(result.accepted.ok&&result.first.ok&&result.second.ok);assert.equal(result.notPaid,info.money);
   assert.equal(result.after,info.money-36);assert.equal(result.duplicate.ok,false);
   await page.evaluate(()=>M3Income.open(GameUI));
-  assert.match(await l('[data-m3-income-id="sort"]').locator('..').innerText(),/¥132/);
+  assert.match(await l('[data-m3-income-id="sort"]').locator('xpath=ancestor::article').innerText(),/¥132/);
   await l('[data-m3-income-id="sort"]').click();
   assert.match(await l('#m3Income').innerText(),/完工 ¥132/);
   await page.evaluate(({a})=>{N2.removeUnspokenSecret(a,'街坊能手');N2.save();},info);
