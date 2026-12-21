@@ -145,3 +145,21 @@
 #n2VoluntaryDisclosure [data-m3120-offer] :is(p,label) { margin:0; }
 #n2VoluntaryDisclosure [data-m3120-offer] label { min-height:44px; }
 #n2VoluntaryDisclosure [data-m3120-offer] button { justify-self:start; }
+
+#m3Marriage { display:grid; gap:.65rem; min-width:0; }
+#m3Marriage > :is(article,details) { display:block; min-width:0; margin:0; border:1px solid #dfd1bc; }
+#m3Marriage > article { padding:.7rem; }
+#m3Marriage > article > h3 { margin:0 0 .5rem; }
+#m3Marriage > article > :is(p,div) { margin-block:.5rem 0; }
+#m3Marriage > article > button { margin-top:.5rem; }
+#m3Marriage #m3MarriageFeedback:empty { display:none; }
+#m3Marriage .m3122-disclosure-items { padding:0; border:0; margin:.65rem 0 .45rem; min-inline-size:0; }
+#m3Marriage .m3122-disclosure-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.38rem; }
+#m3Marriage .m3122-disclosure-items legend { padding:0; margin-bottom:.35rem; font-weight:700; }
+#m3Marriage .m3122-disclosure-items label { display:flex; align-items:center; gap:.4rem; padding:.45rem; border:1px solid #dfd1bc; border-radius:.45rem; background:#fcf8ef; min-height:44px; min-width:0; overflow-wrap:anywhere; }
+#m3Marriage .m3122-disclosure-items input { flex:none; margin:0; accent-color:#286655; }
+#m3Marriage .m3122-disclosure-items label:has(input:checked) { background:#edf2e9; border-color:#a3bfb4; }
+#m3Marriage .m3122-disclosure-actions { margin-top:.5rem; }
+#m3Marriage .m3122-outside-row { align-items:center; gap:.45rem .65rem; }
+#m3Marriage .m3122-outside-row p { margin:0; }
+#m3Marriage .m3122-outside-row button { justify-self:start; }

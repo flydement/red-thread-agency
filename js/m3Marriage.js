@@ -162,23 +162,32 @@
           const pct=k==='divorce'?null:Math.round(R().challenge(m,k)*100);
           return `<button type="button" class="btn-subtle" data-m3-crisis="${k}" ${pct===0?'disabled':''}>${x.label}${x.cost?' · '+cash(x.cost):''}${pct===null?'':pct===0?' · 对方不接受':' · '+pct+'%'}${k==='divorce'?'…':''}</button>`;}).join('')}</div>
         <div id="m3DivorceConfirm" class="county-choices" hidden><p>确定办理离婚？将结束当前婚姻。</p><button type="button" class="btn-danger-subtle" id="m3DivorceNow">确认离婚</button><button type="button" class="btn-subtle" id="m3DivorceCancel">取消</button></div></article>`:''}
-      ${q?.partner?`<details class="county-plan m341-detail" id="m341Confession" ${option.length?'open':''}><summary>主动坦白 ${option.length?'· '+option.length+' 条待告知':'· 暂无待告知'}</summary><p class="item-desc">只向当前伴侣披露本人的记录及关联家庭事实。付费选项用个人钱包，不能替对方决定是否原谅。</p>
-       ${option.length?`<label class="n2-label">选择本人要说的事<select id="m3MarriageIncident">${option.map((x,i)=>`<option value="${i}">${esc(x.label)}${x.subjectName?' · '+esc(x.subjectName):''}</option>`).join('')}</select></label>
-       <div class="county-choices">${Object.entries(D().methods).map(([k,x])=>`<button type="button" class="btn-subtle" data-m3-confess="${k}">${x.label}${x.fee?' · '+cash(x.fee):''}</button>`).join('')}</div>`:'<p>没有待告知的新记录。</p>'}</details>`:''}
+      ${q?.partner?`<details class="county-plan m341-detail" id="m341Confession" ${option.length?'open':''}><summary>主动坦白 ${option.length?'· '+option.length+' 条待告知':'· 暂无待告知'}</summary><p class="item-desc">只向当前伴侣披露本人的记录及关联家庭事实。按勾选事项逐项告知；金钱坦白按项扣个人钱包。若关系结束，未处理的事项不告知、不扣费。</p>
+       ${option.length?`<fieldset class="m3122-disclosure-items"><legend>勾选要坦白的事项</legend><div class="m3122-disclosure-grid">
+         ${option.map((x,i)=>`<label><input type="checkbox" data-m3122-incident="${i}"><span>${esc(x.label)}${x.subjectName?' · '+esc(x.subjectName):''}</span></label>`).join('')}
+       </div></fieldset><p id="m3122Selection" class="item-desc" role="status">未选择事项。子女数需单独勾选。</p>
+       <div class="county-choices m3122-disclosure-actions">${Object.entries(D().methods).map(([k,x])=>`<button type="button" class="btn-subtle" data-m3-confess="${k}" disabled>${x.label}${x.fee?' · '+cash(x.fee)+'/项':''}</button>`).join('')}</div>`:'<p>没有待告知的新记录。</p>'}</details>`:''}
       ${c.outside.length?`<article class="county-plan"><h3>我的友邻婚外关系</h3><p class="item-desc">可以结束本人的往来。历史和已登记的子女计划不会删除；尚未坦白的记录仍可选择告知。</p>
-        ${c.outside.map((x,i)=>`<div class="county-choices"><p>${esc(x.name)} · ${x.secret?'未公开':'已公开'}</p><button class="btn-subtle" type="button" data-m3-end-affair="${i}">结束往来…</button></div>`).join('')}
+        ${c.outside.map((x,i)=>`<div class="county-choices m3122-outside-row"><p>${esc(x.name)} · ${x.secret?'未公开':'已公开'}</p><button class="btn-subtle" type="button" data-m3-end-affair="${i}">结束往来…</button></div>`).join('')}
         <div id="m3EndConfirm" class="county-choices" hidden><p>确定结束这段友邻往来？</p><button type="button" class="btn-danger-subtle" id="m3EndNow">确认结束</button><button type="button" class="btn-subtle" id="m3EndCancel">取消</button></div>
       </article>`:''}
-      ${m?`<article class="county-plan"><h3>七日修复计划</h3>${c.recovering?`<progress class="m341-progress" value="${progress.step}" max="3" aria-label="婚姻修复进度"></progress>`: ''}<p class="item-desc">${c.recovering?'第 '+progress.started+'–'+(progress.started+6)+' 天 · '+progress.step+'/3 步':progress?.step===3?'上次完成于第 '+progress.finished+' 天':'每个游戏日最多一步，由双方一起修复。'}</p>
+      ${m?`<article class="county-plan"><h3>七日修复计划</h3>${c.recovering?`<progress class="m341-progress" value="${progress.step}" max="3" aria-label="婚姻修复进度"></progress>`: ''}<p class="item-desc">${c.recovering?'第 '+progress.started+'–'+(progress.started+6)+' 天 · '+progress.step+'/3 步':progress?.step===3?'上次完成于第 '+progress.finished+' 天':'每个游戏日最多一步。三步完成，满意度最多 +11、双方信任各 +10、契合度 +3。'}</p>
         ${block?`<p>${block}</p>`:''}
         ${c.recovering?`<h4>${steps[progress.step].name}</h4><p>${steps[progress.step].note}</p><div class="county-choices"><button type="button" class="btn-subtle" id="m3RepairStep" ${block?'disabled':''}>自己安排 · ${steps[progress.step].energy} 精力</button>
         ${progress.step===1?`<button type="button" class="btn-subtle" id="m3RepairHelp" ${block?'disabled':''}>请帮手 · ¥260 + 3 精力</button>`:''}</div>`:`<button type="button" class="btn-subtle" id="m3RepairStart" ${block?'disabled':''}>开始七日计划</button>`}</article>`:''}
       ${m?pactMarkup(c,esc):''}
-      ${history.length?`<details class="county-plan m341-detail"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary><ul>${history.map(x=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')} · ${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</li>`).join('')}</ul></details>`:''}`}
+      ${history.length?`<details class="county-plan m341-detail"><summary>最近坦白 · ${history.length} 条（仅当事人可见）</summary><ul>${history.map(x=>`<li>第 ${Number(x.day)} 天 · ${x.actorId===c.a.id?'本人坦白':'收到坦白'} · ${esc(D().labels[x.kind]||'关系记录')}${x.kind==='children'?'（'+Math.max(0,Number(x.quantity)||0)+' 位）':''} · ${x.separated?'关系结束':x.forgiven?'已经原谅':'尚未原谅'}</li>`).join('')}</ul></details>`:''}`}
     </section>`,'n2-street-modal m341-action-sheet');
     const root=document.getElementById('m3Marriage'),sel=s=>root.querySelector(s);
     document.getElementById('modalSheet').scrollTop=0;
-    const run=fn=>{if(!root.isConnected||N().actor()?.id!==c.a.id)return;const out=fn(); if(out.ok){ui.renderAll();open(ui,out.msg);}else sel('#m3MarriageFeedback').textContent=out.msg;};
+    const run=(fn,keepSection=false)=>{
+      if(!root.isConnected||N().actor()?.id!==c.a.id)return;
+      const out=fn();
+      if(out.ok){
+        ui.renderAll();open(ui,out.msg);
+        if(keepSection)document.getElementById('m3MarriageFeedback')?.scrollIntoView({block:'nearest'});
+      }else (keepSection&&sel('#m3122Selection')||sel('#m3MarriageFeedback')).textContent=out.msg;
+    };
     const bind=(id,fn)=>sel(id)?.addEventListener('click',fn);
     bind('#m3MarriageClose',()=>ui.closeModal());
     bind('#m3MarriageEnable',()=>run(()=>{window.CountyChronicle.setAdults(c.e,true);return {ok:true,msg:'已开启成人关系与家庭剧情。'};}));
@@ -204,10 +213,21 @@
     });
     bind('#m3EndCancel',()=>{sel('#m3EndConfirm').hidden=true;ending=null;});
     bind('#m3EndNow',()=>run(()=>ending?window.NeighborAffairs.end(c.e,ending.id,c.a.id):fail('先选一段关系。')));
-    root.querySelectorAll('[data-m3-confess]').forEach(b=>b.onclick=()=>run(()=>{
-      const x=option[sel('#m3MarriageIncident').value];
-      return x?D().disclose(c.e,c.a.id,x.kind,x.incident,b.dataset.m3Confess,Math.random,{personalId:c.a.id}):fail('请选择要坦白的记录。');
-    }));
+    const boxes=[...root.querySelectorAll('[data-m3122-incident]')],actions=[...root.querySelectorAll('[data-m3-confess]')];
+    const chosen=()=>boxes.filter(box=>box.checked).map(box=>option[Number(box.dataset.m3122Incident)]).filter(Boolean);
+    function refreshChoices(){
+      const length=chosen().length;
+      const status=sel('#m3122Selection');
+      if(status)status.textContent=length?'已选 '+length+' 项；金钱坦白合计 '+cash(D().methods.paid.fee*length)+'。':'未选择事项。子女数需单独勾选。';
+      for(const button of actions){
+        const method=D().methods[button.dataset.m3Confess];
+        button.disabled=!length;
+        button.textContent=method.label+(method.fee?' · '+cash(method.fee*(length||1))+(length?'':'/项'):'');
+      }
+    }
+    for(const box of boxes)box.addEventListener('change',refreshChoices);
+    for(const button of actions)button.onclick=()=>run(()=>D().discloseBatch(c.e,c.a.id,chosen(),button.dataset.m3Confess,Math.random,
+      {personalId:c.a.id,expectedPair:q.pair.id,expectedPartner:q.partner.id}),true);
   }
   window.M3Marriage={open,status,start,doStep,pactAct};
 })();

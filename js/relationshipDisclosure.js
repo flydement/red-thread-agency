@@ -3,7 +3,7 @@
 (function(){
   const levels=Object.freeze({auto:'自动',easy:'毫不介意',normal:'一般在意',strong:'十分在意',very:'非常在乎',strict:'精神洁癖'});
   const methods=Object.freeze({plain:{label:'普通坦白',fee:0,bonus:0},plead:{label:'恳求坦白',fee:0,bonus:.16},paid:{label:'金钱坦白',fee:10000,bonus:.32}});
-  const labels={anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣',outside:'未公开的第三者关系',sell_body:'卖身经历',body_feast:'人体盛宴经历',fifty_shades:'五十度灰经历'};
+  const labels={children:'未公开子女人数',anonymous:'匿名经历',neighbor:'友邻关系',private:'私密伴侣',outside:'未公开的第三者关系',sell_body:'卖身经历',body_feast:'人体盛宴经历',fifty_shades:'五十度灰经历'};
   const displayCount=n=>Math.max(0,Math.floor(Number.isFinite(Number(n))?Number(n):0)).toLocaleString('zh-CN');
   const profiles={normal:[.65,.12],strong:[1,.30],very:[1.35,.57],strict:[1.6,1],auto:[1,.30]};
   const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
@@ -84,12 +84,21 @@
     const options=[];
     const add=(kind,incident,label,quantity=1,subjectName='')=>{
       const previous=rows(eng).filter(r=>r.kind===kind&&r.incident===incident&&r.pairId===pair.id&&r.actorId===id&&r.partnerId===partner.id);
-      if(kind==='anonymous'?previous.some(x=>x.quantity>=quantity):previous.length)return;
+      if((kind==='anonymous'||kind==='children')?previous.some(x=>x.quantity>=quantity):previous.length)return;
       options.push({kind,incident,label,quantity,subjectName});
     };
     const count=Math.max(0,(Number(window.AnonymousLedger.countForPerson(eng,id))||0)-Math.max(0,Number(s.monasticAnonymousBaselines?.[id])||0));
     const prior=Object.hasOwn(s.anonymousExposure||{},pairKey(pair))?s.anonymousExposure[pairKey(pair)]:null;
     if(count>0&&!(prior?.person===id&&prior.exposed>=count))add('anonymous','count',`${labels.anonymous}（${displayCount(count)} 次）`,count);
+    const childIds=new Set();
+    const addChild=(child,childId)=>{if(child?.id||childId)childIds.add(child?.id||childId);};
+    for(const r of window.SecretFamily?.forPerson?.(eng,id)||[])
+      if(r.status==='born'&&!r.exposed&&r.parentIds?.includes(id)&&!r.parentIds.includes(partner.id))addChild(r.child,r.childId||r.id);
+    for(const r of s.childLifeArchive||[]){
+      if(r.child?.anonymousOrigin===true&&!r.child.paternityExposed&&r.parents?.[0]?.id===id&&
+        !r.parents.some(p=>p?.id===partner.id))addChild(r.child);
+    }
+    if(childIds.size)add('children','count',`未公开子女（${displayCount(childIds.size)} 位）`,childIds.size);
     const household=window.HouseholdRelations,thirdSeen=new Set();
     const addThird=(incident,peerId,peerName,interactionCount)=>{
       if(!incident||!peerId||peerId===id||peerId===partner.id||thirdSeen.has(incident))return;
@@ -140,6 +149,7 @@
     return {...ctx,options,received};
   }
   function linkedFacts(eng,r){
+    if(r.separateChildChoice||r.kind==='children')return [];
     if(r.kind==='sell_body'||r.kind==='body_feast'||r.kind==='fifty_shades')return [];
     if(r.kind==='anonymous'){
       const match=x=>x?.motherId===r.actorId&&Number.isFinite(x?.dueDay)&&x.dueDay<=r.day+270;
@@ -155,7 +165,7 @@
       .map(x=>({child:x.child,dueDay:x.status==='pending'?x.dueDay:null,record:x,
         remainingMonths:x.status==='pending'&&Number.isFinite(x.due)?Math.max(0,x.due-((eng.state.year||1)*12+(eng.state.month||1))):null}));
   }
-  function disclose(eng,id,kind,incident,key,rng=Math.random,{personalId=null}={}){
+  function disclose(eng,id,kind,incident,key,rng=Math.random,{personalId=null,separateChildChoice=false}={}){
     const ctx=list(eng,id),selected=ctx.options.find(o=>o.kind===kind&&o.incident===incident),method=methods[key];
     if(personalId!==null&&(personalId!==id||window.N2?.actor()?.id!==id))return {ok:false,msg:'只能坦白本人的记录。'};
     if(!selected||!Object.hasOwn(methods,key)||!ctx.partner)return {ok:false,msg:'没有可向当前伴侣坦白的新记录。'};
@@ -180,7 +190,8 @@
       eng.saveGame();
       return {ok:true,separated:Boolean(pawnOut.ended),msg:pawnOut.msg};
     }
-    const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day,month:(eng.state.year||1)*12+(eng.state.month||1),...(selected.subjectName?{subjectName:selected.subjectName}:{})};
+    const r={kind,incident,pairId:ctx.pair.id,actorId:id,partnerId:ctx.partner.id,quantity:selected.quantity,day:eng.state.day,month:(eng.state.year||1)*12+(eng.state.month||1),
+      ...(separateChildChoice?{separateChildChoice:true}:{}),...(selected.subjectName?{subjectName:selected.subjectName}:{})};
     eng.state.relationshipDisclosures=[...rows(eng),r];
     charge();
     const out=react(eng,ctx.pair,ctx.married,ctx.partner,{kind,method,rng});
@@ -190,6 +201,40 @@
     eng.saveGame();
     return {ok:true,separated:out.separated,msg:`已私下告知${ctx.partner.name}。 ${out.separated?(ctx.married?'双方离婚。':'双方分手。'):
       out.noImpact?'对方毫不介意，关系数值不变。':out.forgiven?'对方愿意原谅。':'对方暂未原谅。'}${facts.length?'已同时告知关联的孕期或子女。':''}`};
+  }
+  function discloseBatch(eng,id,choices,key,rng=Math.random,{personalId=null,expectedPair,expectedPartner}={}){
+    const fail=msg=>({ok:false,msg});
+    if(personalId!==null&&(personalId!==id||window.N2?.actor()?.id!==id))return fail('只能坦白本人的记录。');
+    if(!Array.isArray(choices)||!choices.length||!Object.hasOwn(methods,key))return fail('请先勾选要坦白的事项。');
+    const ctx=list(eng,id);
+    if(!ctx.partner||expectedPair&&ctx.pair.id!==expectedPair||expectedPartner&&ctx.partner.id!==expectedPartner)
+      return fail('当前伴侣已变化，未告知，也未扣费。');
+    const requested=new Set();
+    for(const choice of choices){
+      const k=JSON.stringify([choice?.kind,choice?.incident]);
+      if(requested.has(k)||!ctx.options.some(x=>x.kind===choice?.kind&&x.incident===choice?.incident&&x.quantity===choice.quantity))
+        return fail('待告知的记录已变化，请重新选择，未告知，也未扣费。');
+      requested.add(k);
+    }
+    const fee=methods[key].fee,total=fee*choices.length;
+    const balance=personalId===null?eng.state.money:window.N2.balance(personalId,'personal');
+    if(total&&balance<total)return fail('个人钱包不足 ¥'+total.toLocaleString('zh-CN')+'，未告知，也未扣费。');
+    let done=0,spent=0,reason='',last;
+    // Put the explicitly selected count first. Avoid revealing any linked child records from another option.
+    const ordered=choices.slice().sort((a,b)=>Number(b.kind==='children')-Number(a.kind==='children'));
+    for(const choice of ordered){
+      const active=matching(eng,id);
+      if(active?.pair.id!==ctx.pair.id||active?.partner.id!==ctx.partner.id){reason='伴侣关系已结束。';break;}
+      last=disclose(eng,id,choice.kind,choice.incident,key,rng,{personalId,separateChildChoice:true});
+      if(!last.ok){reason=last.msg;break;}
+      done++;spent+=fee;
+      if(last.separated){reason='伴侣关系已结束。';break;}
+    }
+    if(!done)return fail(reason||'没有完成坦白。');
+    if(choices.length===1)return {...last,done,spent};
+    const remaining=choices.length-done;
+    return {ok:true,done,spent,separated:Boolean(last?.separated),msg:'已坦白 '+done+' / '+choices.length+' 项。'+
+      (spent?'实际扣除 ¥'+spent.toLocaleString('zh-CN')+'。':'')+(remaining?(reason||'')+'剩余 '+remaining+' 项未告知、未扣费。':reason)};
   }
   function offerCare(eng,id,childId){
     const ctx=list(eng,id);
@@ -204,5 +249,5 @@
     eng.saveGame();
     return {ok:true,msg:'已自愿加入共同照护，不改变孩子的亲生父母或主要照护人。'};
   }
-  window.RelationshipDisclosure={levels,methods,labels,mode,setMode,seen,react,experienceReaction,list,linkedFacts,disclose,offerCare,identified};
+  window.RelationshipDisclosure={levels,methods,labels,mode,setMode,seen,react,experienceReaction,list,linkedFacts,disclose,discloseBatch,offerCare,identified};
 })();
