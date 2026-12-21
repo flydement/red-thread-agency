@@ -247,14 +247,21 @@
       '<p>旧档按默认分类，原总次数保留。默认分类不改实际关系和坦白记录。</p></div></details></section>';
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+
       audit+(details?.settingsMarkup(E(),p.id)||'')+(window.M394Theatre?.settingsMarkup(E(),p.id)||'')+
-      '<p class="item-desc">性表演加分 '+fmt(performancePoints(E(),p.id))+' 点（每完成一场 +1）。</p>'+'<p class="item-desc">性知识培训加分 '+fmt(trained)+' 点。</p>'+
-      '<p class="item-desc">'+(r.next?'下一级「'+r.next.title+'」需 '+r.next.at.toLocaleString('zh-CN')+' 点。':
-        '已是最高显示等级，指数继续累计；每满 100 点，基础酬金增加 ¥50。')+'</p>'+
-      '<p class="item-desc">达到 12 级后，完成宜家酒店或金钱当铺的私密项目可另获经验酬金。'+
-        (quote(p)?'按当前次数计算：'+cash(quote(p))+'。':'')+'</p>'+
-      '<label class="county-opt"><input type="checkbox" id="m36ReceiveHotel" '+(opted(p.id)?'checked':'')+'> 接收宜家酒店邀约来信</label>'+
-      '<p class="item-desc" id="m36MailStatus" role="status">'+(r.level<12?'开关可提前保存，达到 12 级后生效。':'上午、下午、晚上各最多收 2 封；不代表同意入住。')+'</p>'+
-      '<details><summary>查看全部 24 级</summary><ol>'+levels.map(([at,name])=>'<li>'+name+' · '+at.toLocaleString('zh-CN')+' 点</li>').join('')+'</ol></details></details>';
+      '<div class="m3119-profile-extras">'+
+      '<section class="m3119-profile-card" aria-labelledby="m3119Progress"><h3 id="m3119Progress">加分与升级</h3>'+
+      '<dl class="m386-metrics"><div class="m386-metric"><dt>性表演加分</dt><dd>'+fmt(performancePoints(E(),p.id))+' <small>点</small></dd></div>'+
+      '<div class="m386-metric"><dt>性知识培训加分</dt><dd>'+fmt(trained)+' <small>点</small></dd></div></dl>'+
+      '<p class="item-desc">每完成一场性表演加 1 点。'+(r.next?'下一级「'+r.next.title+'」需 '+r.next.at.toLocaleString('zh-CN')+' 点。':
+        '已达最高显示等级，指数继续累计。')+'</p>'+
+      '<details class="m386-subfold"><summary>查看全部 24 级</summary><div class="m386-fold-content">'+
+      '<ol class="m3119-level-list">'+levels.map(([at,name])=>'<li>'+name+' · '+at.toLocaleString('zh-CN')+' 点</li>').join('')+'</ol></div></details></section>'+
+      '<details class="m386-subfold"><summary>经验酬金说明</summary><div class="m386-fold-content">'+
+      '<p>达到 12 级后，完成宜家酒店或金钱当铺的私密项目可另获经验酬金；每满 100 点，基础酬金增加 ¥50。</p>'+
+      (quote(p)?'<p>按当前次数计算：<strong>'+cash(quote(p))+'</strong>。</p>':'')+'</div></details>'+
+      '<section class="m3119-profile-card" aria-label="来信设置"><label class="county-opt"><input type="checkbox" id="m36ReceiveHotel" '+
+      (opted(p.id)?'checked':'')+'> 接收宜家酒店邀约来信</label>'+
+      '<p class="item-desc" id="m36MailStatus" role="status">'+(r.level<12?'开关可提前保存，达到 12 级后生效。':'上午、下午、晚上各最多收 2 封；不代表同意入住。')+
+      '</p></section></div></details>';
   }
   function allowed(e,a,b){
     return adult(a)&&adult(b)&&a.id!==b.id&&N().playable(a)&&N().playable(b)&&

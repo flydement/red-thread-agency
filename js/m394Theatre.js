@@ -16,7 +16,7 @@
   function rulesMarkup(){
     return '<details class="m386-subfold" data-m398-show-rules><summary>节目规则说明</summary><div class="m386-fold-content">'+
       '<p class="m386-caption">全部节目仅在夜场开放。名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
-      '<dl>'+Object.entries(types).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
+      '<dl class="m3119-rule-list">'+Object.entries(types).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
   }
   const typeEntries=Object.entries(types), prefKey='theatrePrograms395';
   function programsFor(e,id){
@@ -27,10 +27,10 @@
     const a=N().actor();
     if(a?.id!==id||a.gender!=='F'||!adult(a))return '';
     const enabled=new Set(programsFor(e,id).map(([key])=>key));
-    return '<details class="m386-subfold"><summary>性表演类型 <span>'+enabled.size+' / '+typeEntries.length+'</span></summary>'+
+    return '<div class="m3119-theatre-settings"><details class="m386-subfold"><summary>性表演类型 <span>'+enabled.size+' / '+typeEntries.length+'</span></summary>'+
       '<div class="m386-fold-content" id="m395TheatrePreferences"><div class="m386-choice-grid">'+
       typeEntries.map(([key,label])=>'<label class="county-opt"><input type="checkbox" data-m395-program="'+key+'" '+(enabled.has(key)?'checked':'')+'>'+label+'</label>').join('')+
-      '</div><p role="status" class="m386-caption" id="m395TheatrePrefStatus"></p></div></details>'+rulesMarkup();
+      '</div><p role="status" class="m386-caption" id="m395TheatrePrefStatus"></p></div></details>'+rulesMarkup()+'</div>';
   }
   function bindSettings(doc,id){
     const root=doc.getElementById('m395TheatrePreferences');
