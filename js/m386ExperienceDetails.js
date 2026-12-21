@@ -35,29 +35,39 @@
   const identity=people=>JSON.stringify(people.map(p=>p.id).sort());
   function commonTypes(e,people){
     if(!Array.isArray(people)||people.length<2||!people.every(adult)||new Set(people.map(p=>p.id)).size!==people.length)return [];
-    return supportedKeys.filter(k=>people.every(p=>selected(e,p.id).includes(k))&&
-      (k!=='vaginal'||people.some(p=>p.gender==='F')));
+    // The saved range governs automatic choices only. Explicit, confirmed scene picks are independent.
+    return supportedKeys.slice();
   }
+  const canApply=(a,b,k)=>k!=='vaginal'||a?.gender==='F'||b?.gender==='F';
   const html=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function activityMarkup(e,people,{soberByFlow=false}={}){
     if(!window.M3Experience?.enabled(e))return '';
-    const list=commonTypes(e,people);
-    return '<details data-m398-activity class="m386-subfold"><summary>本次活动分类 <span>可多选</span></summary>'+
-      '<div class="m386-fold-content"><p class="m386-caption">'+(list.length?
-      '只显示所有参加者共同接受的分类。不勾选则沿用默认；分类设置不替代本次同意。':'暂无共同接受的分类。不会强制增加明细。')+'</p>'+
-      (list.length?'<button type="button" class="btn-subtle" data-m398-all>全选分类</button> <button type="button" class="btn-subtle" data-m398-none>清空</button><div class="m386-choice-grid">'+
-        list.map(k=>'<label><input type="checkbox" data-m398-type value="'+k+'"> '+range[k]+'</label>').join('')+'</div>':'')+
+    const list=commonTypes(e,people),allowed=new Set(list);
+    const tiles=(title,items)=>'<section class="m3104-category-group"><h4>'+title+'</h4><div class="m3104-category-grid">'+items.map(k=>{
+      const unlocked=allowed.has(k),supported=supportedKeys.includes(k);
+      const cause=!supported?'暂不可用':'尚未选齐参加者';
+      return '<label class="m3104-category-card"><input type="checkbox" data-m398-type value="'+k+'" '+(unlocked?'':'disabled')+
+        '><span>'+html(range[k])+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
+    }).join('')+'</div></section>';
+    return '<details data-m398-activity class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
+      '<div class="m386-fold-content"><p class="m386-caption">长期范围只用于默认选项。本次勾选不改长期设置，须参加者确认；不适用的搭配不计对应分类。</p>'+
+      '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
+      '>全选可用项</button><button type="button" class="btn-subtle" data-m398-none '+(list.length?'':'disabled')+
+      '>清空</button><span data-m3104-type-count role="status">已选 0 项</span></div>'+
+      tiles('普通分类',keys)+tiles('特殊分类',Object.keys(future))+
       (!soberByFlow&&list.includes('intoxication')?'<fieldset data-m398-sobriety hidden><legend>此剧情标签仅限清醒后</legend>'+
         people.map(p=>'<label class="county-opt"><input type="checkbox" data-m398-sober> '+html(p.name)+' 已清醒并同意记录本项</label>').join('')+
         '<p class="m386-caption">未逐人确认时，本项不计入。</p></fieldset>':'')+'</div></details>'+descriptionsMarkup();
   }
-  const activitySelection=root=>[...(root?.querySelectorAll('[data-m398-type]:checked')||[])].map(box=>box.value);
+  const activitySelection=root=>[...(root?.querySelectorAll('[data-m398-type]:checked:not(:disabled)')||[])].map(box=>box.value);
   function bindActivity(root,onChange=()=>{}){
     const panel=root?.querySelector('[data-m398-activity]');
     if(!panel||panel.dataset.bound398)return;
     panel.dataset.bound398='yes';
     const sobriety=panel.querySelector('[data-m398-sobriety]');
     const changed=()=>{
+      const count=panel.querySelector('[data-m3104-type-count]');
+      if(count)count.textContent='已选 '+activitySelection(panel).length+' 项';
       if(sobriety){
         const hidden=!panel.querySelector('[data-m398-type][value=intoxication]:checked');
         if(hidden||sobriety.hidden)for(const box of sobriety.querySelectorAll('input'))box.checked=false;
@@ -65,21 +75,31 @@
       }
       onChange();
     };
+    const count=panel.querySelector('[data-m3104-type-count]');
+    if(count)count.textContent='已选 '+activitySelection(panel).length+' 项';
     panel.addEventListener('change',event=>{if(event.target.matches('[data-m398-type],[data-m398-sober]'))changed();});
     panel.addEventListener('click',event=>{
       const control=event.target.closest('[data-m398-all],[data-m398-none]');
       if(!control)return;
-      for(const box of panel.querySelectorAll('[data-m398-type]'))box.checked=control.hasAttribute('data-m398-all');
+      for(const box of panel.querySelectorAll('[data-m398-type]'))box.checked=!box.disabled&&control.hasAttribute('data-m398-all');
       changed();
     });
   }
+  function billableActivity(e,people,root){
+    const picked=new Set(activitySelection(root));
+    const sober=[...(root?.querySelectorAll('[data-m398-sober]')||[])];
+    return commonTypes(e,people).filter(k=>picked.has(k)&&
+      (k!=='intoxication'||(sober.length===people.length&&sober.every(box=>box.checked))));
+  }
+  const sceneTypes=(e,people)=>{
+    const plan=livePlans.get(e);
+    return plan?.key===identity(people)?plan.types:[];
+  };
   function withActivity(e,people,root,fn){
     const chosen=activitySelection(root);
     if(!chosen.length||!people.every(adult))return fn();
     const prev=livePlans.get(e);
-    const sober=[...(root?.querySelectorAll('[data-m398-sober]')||[])];
-    livePlans.set(e,{key:identity(people),types:commonTypes(e,people).filter(k=>chosen.includes(k)&&
-      (k!=='intoxication'||(sober.length===people.length&&sober.every(box=>box.checked))))});
+    livePlans.set(e,{key:identity(people),types:billableActivity(e,people,root)});
     try{return fn();}
     finally{if(prev)livePlans.set(e,prev);else livePlans.delete(e);}
   }
@@ -157,7 +177,7 @@
   }
   const clubLimit=n=>Math.min(30,12+6*(Math.max(1,n)-1));
   function planClub(e,a,guests,{fixedCount,focus='',types:chosen,seed='',rng=randomFor(JSON.stringify([e.state.day,a.id,seed]))}={}){
-    const options=guests.map(p=>({id:p.id,range:clubRange(e,a,p).filter(k=>!chosen?.length||chosen.includes(k)),acts:{},occurrences:0})).filter(x=>x.range.length);
+    const options=guests.map(p=>({id:p.id,range:chosen?.length?commonTypes(e,[a,p]).filter(k=>chosen.includes(k)&&canApply(a,p,k)):clubRange(e,a,p).filter(k=>k!=='intoxication'),acts:{},occurrences:0})).filter(x=>x.range.length);
     if(!options.length)return [];
     const ceiling=clubLimit(options.length);
     const total=Number.isSafeInteger(fixedCount)&&fixedCount>=1&&fixedCount<=5?fixedCount:
@@ -195,7 +215,7 @@
     }
     if(preset)return d;
     if(activity==='club'&&people.length===2){
-      const [a,b]=people,allowed=clubRange(e,a,b);
+      const [a,b]=people,allowed=commonTypes(e,[a,b]).filter(k=>canApply(a,b,k));
       const entries=Object.entries(clubActCounts||{});
       const measured=entries.length&&entries.every(([k,n])=>allowed.includes(k)&&Number.isSafeInteger(n)&&n>0&&n<=occurrences)&&
         entries.reduce((n,[,qty])=>n+qty,0)===occurrences;
@@ -229,10 +249,9 @@
       const a=people[i],x=d.get(a.id);
       for(let j=i+1;j<people.length;j++){
         const b=people[j],y=d.get(b.id);
-        const allowed=supportedKeys.filter(k=>ranges[i].has(k)&&ranges[j].has(k)&&
-          (k!=='vaginal'||sex(a)==='F'||sex(b)==='F'));
+        const allowed=supportedKeys.filter(k=>(chosen?chosen.includes(k):ranges[i].has(k)&&ranges[j].has(k))&&canApply(a,b,k));
         addPeer(x,a,b,peerCount);addPeer(y,b,a,peerCount);
-        for(let r=0;r<perPeer;r++)for(const k of (chosen?allowed.filter(k=>chosen.includes(k)):drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng))){
+        for(let r=0;r<perPeer;r++)for(const k of (chosen?allowed:drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng))){
           tally(x.acts,k);tally(y.acts,k);
         }
       }
@@ -320,7 +339,7 @@
       '<input type="checkbox" data-m386-accept="'+k+'" '+(current.includes(k)?'checked':'')+'> '+range[k]+'</label>').join('')+'</div>';
     return '<details class="m386-subfold m386-settings"><summary>性交接受范围 <span>可多选</span></summary>'+
       '<fieldset class="m386-fold-content" id="m386ExperienceOptions" aria-label="性交接受范围">'+
-      '<p class="m386-caption">只影响以后的类型。双方只取共同接受项，不替代当次确认；全不选不记类型明细。</p>'+
+      '<p class="m386-caption">这里设置长期默认范围。本次未单独勾选时，按共同默认项记录；本次另选须重新确认，不会改这里。</p>'+
       opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>特殊分类 <span>全局设置</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。已支持的分类不限地点，只在双方共同接受且确认完成后参与统计；未接入结算的分类不会自动计次。</p>'+
       opts(Object.keys(future))+'</div></details><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
@@ -337,7 +356,7 @@
     intoxication:'只记录酒后已清醒且逐人重新同意的剧情；醉酒或无法确认时不计入。'
   };
   function descriptionsMarkup(){
-    return '<details class="m386-subfold"><summary>性交内容描述</summary><dl class="m386-fold-content">'+
+    return '<details class="m386-subfold m3104-rules"><summary>性交内容描述</summary><dl class="m386-fold-content">'+
       rangeKeys.map(key=>'<div><dt><strong>'+range[key]+'</strong></dt><dd>'+descriptions[key]+'</dd></div>').join('')+'</dl></details>';
   }
   function bind(root,id){
@@ -367,5 +386,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,commonTypes,clubRange,planClub,clubLimit,background,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,actLabels:range});
 })();

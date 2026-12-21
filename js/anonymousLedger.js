@@ -1,7 +1,7 @@
 'use strict';
 
 (function () {
-  const minimum = 2, maximum = 5, fee = 300, askFee = 10000, guaranteedFee = 50000, duration = 270;
+  const minimum = 2, maximum = 5, fee = 300, categoryFee = 300, askFee = 10000, guaranteedFee = 50000, duration = 270;
   const riskPercent = size => Number.isInteger(size)&&size>=minimum&&size<=maximum?25+(size-minimum)*10:0;
   const formats = new Intl.NumberFormat('zh-CN');
   const money = value => '¥'+formats.format(value);
@@ -17,7 +17,7 @@
     if(actor.gender!=='F')return rateFee(actor.id,base);
     return rateRevenue(actor.id,window.N2?.hasSuccubusTraining?.(actor.id)?base*2:base);
   }
-  function preparePersonalPayment(eng,acting,participants,amount,recipients=participants,{adultActivity=false}={}){
+  function preparePersonalPayment(eng,acting,participants,amount,recipients=participants,{adultActivity=false,surcharge=0}={}){
     const fail=msg=>({ok:false,msg});
     const actor=identity();
     if(!actor)return {ok:true,personal:false};
@@ -26,15 +26,15 @@
     if(n2.sharedWallet)return {ok:true,personal:false};
     const peers=participants.filter(p=>p.id!==actor.id);
     const female=acting.gender==='F';
-    const costFor=p=>adultActivity?rateFee(p?.id,amount):amount;
+    const costFor=p=>(adultActivity?rateFee(p?.id,amount):amount)+surcharge;
     const payer=female?peers.find(p=>p.gender==='M'&&n2.profile?.(p.id)?.balance>=costFor(p)):acting;
     const cost=costFor(payer);
     if(female&&!payer)return fail('没有余额充足的成年男参与者，未扣款。');
     if(!payer||n2.profile?.(payer.id)?.balance<cost||!Number.isFinite(n2.profile?.(payer.id)?.balance))
       return fail('个人余额不足，需要 '+money(cost)+'，未扣款。');
     const receivers=female?[acting]:acting.gender==='M'?recipients.filter(p=>p.id!==actor.id&&p.gender==='F'):[];
-    const portion=receivers.length?Math.floor(amount/receivers.length):0;
-    const receipts=receivers.map((p,i)=>{const base=portion+(i<amount%receivers.length?1:0);return [p,adultActivity?rateRevenue(p.id,base):base];});
+    const gross=amount+surcharge,portion=receivers.length?Math.floor(gross/receivers.length):0;
+    const receipts=receivers.map((p,i)=>{const base=portion+(i<gross%receivers.length?1:0);return [p,adultActivity?rateRevenue(p.id,base):base];});
     return {ok:true,personal:true,cost,debit:()=>n2.pay(cost,payer.id),credit:()=>{
       for(const [p,value] of receipts)n2.credit(value,p.id);
     },summary:female?'个人钱包到账 '+money(receipts[0][1]):'个人钱包扣除 '+money(cost)};
@@ -242,6 +242,8 @@
     if(guaranteed&&group.some(p=>!Number.isFinite(p?.age)||p.age<18))
       return fail('指定怀孕仅限双方均满 18 岁，未结算。');
     const price = guaranteed ? guaranteedFee*selected.length : (risky||paidSafe) ? fee : 0;
+    const categoryCount=risky||paidSafe?(window.M386ExperienceDetails?.sceneTypes(eng,group).length??0):0;
+    const surcharge=categoryCount*categoryFee;
     let guaranteedPay=null;
     if(guaranteed){
       if(actor&&actor.gender==='F'){
@@ -257,9 +259,9 @@
         guaranteedPay={ok:true,delta:-price,summary:`红娘公账扣除 -${money(price)}`,apply:()=>{eng.state.money-=price;if(eng.state.stats)eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+price;return true;}};
       }
     }
-    const payment=(!guaranteed&&price)?preparePersonalPayment(eng,group[0],group,price,group,{adultActivity:true}):null;
+    const payment=(!guaranteed&&price)?preparePersonalPayment(eng,group[0],group,price,group,{adultActivity:true,surcharge}):null;
     if(payment&&!payment.ok)return payment;
-    const sharedCost=rateFee(actor?.id,price);
+    const sharedCost=rateFee(actor?.id,price)+surcharge;
     if (!guaranteed && price && !payment.personal && (!Number.isFinite(eng.state.money) || eng.state.money < sharedCost))
       return fail('资金不足，需要 '+money(sharedCost)+' 游戏经费，没有扣款。');
     if(payment?.personal&&!payment.debit())return fail('个人余额不足，未扣款。');
@@ -289,7 +291,7 @@
     return {ok:true,venue:venueId,occurrences,reactions:feedback(group.length),flirtBonus:flirtReward.total,guaranteedDelta:guaranteed?guaranteedPay.delta:0,msg:(guaranteed?paid+'，已为 '+selected.length+' 位本人同意的参与者登记预产期。':
       paidSafe?'已安全付费登记 · '+paid+'，不会新增怀孕。':
       risky?'已登记 · '+paid+'。'+(accepted.length?'若有后续，仅在当事人个人页显示。':'当前组合不会产生孕期。'):
-        '已安全登记，不会新增怀孕。')+`本场 ${group.length} 人，每位参与者计 +${occurrences} 次。`+flirtReward.msg};
+        '已安全登记，不会新增怀孕。')+(categoryCount?' 本次 '+categoryCount+' 项分类加收 '+money(surcharge)+'。':'')+`本场 ${group.length} 人，每位参与者计 +${occurrences} 次。`+flirtReward.msg};
   }
 
   function settle(eng) {
@@ -556,6 +558,7 @@
       <div class="county-choices"><button type="button" class="btn-subtle" data-anonymous-mode="safe" disabled>安全交流 · 免费</button>
       <button type="button" class="btn-subtle" data-anonymous-mode="paid_safe" disabled>付费安全交流 · ${money(fee)}</button>
       <button type="button" class="btn-subtle" data-anonymous-mode="risk" disabled>付费冒险交流 · ${money(fee)}</button></div>
+      <p class="item-desc" id="m3104AnonymousFee" aria-live="polite"></p>
       <p class="item-desc m342-anonymous-feedback" id="anonymousFeedback" role="status"></p>
       <p class="item-desc" id="anonymousOdds" aria-live="polite">冒险交流：2 人 25%、3 人 35%、4 人 45%、5 人 55%。</p>
       <ul id="anonymousReplies" class="item-desc" aria-label="各人怀孕意愿"></ul>
@@ -616,8 +619,13 @@
       const n=chosen().length;
       total.textContent=n?`已选 ${n} 位，结算 ${actor&&actor.gender==='F'?'+':'-'}${money(selectedTotal(actor,n))}（${actor?window.N2.walletLabel(actor.id):'红娘公账'}）。`:'任选已同意的人，勾选后显示合计。';
       const team=ids.map(id=>byId.get(id)).filter(Boolean);
-      const preview=actor&&!window.N2.sharedWallet&&team.length>1?preparePersonalPayment(eng,actor,team,fee,team,{adultActivity:true}):null;
-      const feePreview=preview?.cost??rateFee(actor?.id,fee);
+      const categoryCount=window.M386ExperienceDetails?.billableActivity(eng,team,pane).length??0;
+      const surcharge=categoryCount*categoryFee;
+      const preview=actor&&!window.N2.sharedWallet&&team.length>1?preparePersonalPayment(eng,actor,team,fee,team,{adultActivity:true,surcharge}):null;
+      const feePreview=preview?.cost??rateFee(actor?.id,fee)+surcharge;
+      const costHint=pane.querySelector('#m3104AnonymousFee');
+      if(costHint)costHint.textContent=categoryCount?'付费分类 '+categoryCount+' 项 × '+money(categoryFee)+' = '+money(surcharge)+'，已含在按钮金额里。免费交流不收。':
+        '付费交流每选一项分类加 '+money(categoryFee)+'；免费交流不加价。';
       buttons.forEach(btn=>{if(['risk','paid_safe'].includes(btn.dataset.anonymousMode))btn.textContent=(btn.dataset.anonymousMode==='risk'?'付费冒险交流 · ':'付费安全交流 · ')+money(feePreview);btn.disabled=!willing.checked||!valid||(btn.dataset.anonymousMode==='guaranteed'&&!n);});
       withoutDuplicates(picks,ids);
     }
