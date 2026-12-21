@@ -21,7 +21,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const theatre=p.locator('#m394Theatre');
   const rules=p.locator('[data-m398-show-rules]');
   await rules.locator('summary').click();
-  assert.match(await rules.innerText(),/阴部健康度 −10、整洁度 −6/);
+  assert.match(await rules.innerText(),/阴部健康度 −10、整洁度 −12/);
   await p.locator('#m394Perform').click();
   const programs=p.locator('input[name=program]');
   assert.equal(await programs.count(),12);
@@ -42,12 +42,13 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const [actor,guest,viewer]=await read();
   assert.deepEqual(actor,guest);
   assert.deepEqual(actor.overall,[88,52]);assert.deepEqual(viewer.overall,[100,100]);
-  assert.deepEqual(actor.parts,{head:[99,94],mouth:[95,94],hands:[100,100],feet:[100,100],chest:[99,94],
-   upper:[98,88],hips:[95,100],belly:[97,100],pelvis:[76,58],anus:[99,94]});
+  assert.deepEqual(actor.parts,{head:[99,88],mouth:[95,88],hands:[100,100],feet:[100,100],chest:[99,88],
+   upper:[98,76],hips:[95,100],belly:[97,100],pelvis:[76,16],anus:[99,88]});
   assert(Object.values(viewer.parts).every(x=>x[0]===100&&x[1]===100));
   assert.match(await theatre.innerText(),/12 场.*互动 12 次/s);
   const settlement=await p.locator('#m3186Settlement').innerText();
   assert.match(settlement,/健康度/);assert.match(settlement,/整洁度/);
+  assert.match(settlement,/SM记录/);
   const backroom=await p.evaluate(()=>{
    const e=GameEngine;
    const run=(venue,scene,programs)=>{
@@ -65,12 +66,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     if(run('backroom','shop',keys).ok||read('actor','dog')||read('actor','anal'))throw new Error('rollback');
    }finally{N2.save=save;}
    const result=run('backroom','shop',keys);if(!result.ok)throw new Error(result.message);
-   return ['actor','guest','viewer'].map(id=>['dog','anal'].map(k=>read(id,k)));
+   return ['actor','guest','viewer'].map(id=>['dog','anal','sm','vaginal'].map(k=>read(id,k)));
   });
-  assert.deepEqual(backroom,[[1,1],[0,0],[0,0]]);
+  assert.deepEqual(backroom,[[1,1,1,1],[0,0,0,0],[0,0,0,0]]);
   const updated=(await read())[0];
-  assert.deepEqual(updated.parts.upper,[97,82]);assert.deepEqual(updated.parts.pelvis,[76,58]);
-  assert.deepEqual(updated.parts.anus,[87,22]);assert.deepEqual(updated.parts.hips,[90,70]);
+  assert.deepEqual(updated.parts.upper,[98,76]);assert.deepEqual(updated.parts.pelvis,[75,0]);
+  assert.deepEqual(updated.parts.anus,[87,0]);assert.deepEqual(updated.parts.hips,[90,40]);
   assert.deepEqual(errors,[]);await p.close();console.log('PASS',width,height);
  }
  }finally{await b.close();}

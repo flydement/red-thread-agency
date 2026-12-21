@@ -373,6 +373,7 @@
       roster(c).filter(p=>p.id!==c.a.id&&p.id!==locked?.id);
     const people=new Map([c.a,star,selectedCrew,...available].filter(Boolean).map(p=>[p.id,p]));
     const personName=id=>people.get(id)?.name||'已不在场';
+    const eligibleToJoin=()=>available.filter(p=>chosen.has(p.id)&&contactOK(p)&&!joined.has(p.id));
     const toggle=(set,id,checked)=>checked?set.add(id):set.delete(id);
     const rule=()=>{
       const keys=getKeys(),fRule=f('m3169Rules');
@@ -389,7 +390,7 @@
       if(!target)return;
       let page=0,selectedOnly=false;
       target.innerHTML='<label class="n2-label">按姓名或职业搜索<input type="search" placeholder="姓名或职业" '+(kind==='cast'?'id="m3169Search"':'id="m3170StarSearch"')+'></label>'+
-        (kind==='cast'&&!pass?'<div class="county-choices">'+button('m3171RandomFill','随机补满 12 人','btn-jade')+'</div>':'')+
+        (kind==='cast'&&!pass?'<div class="county-choices">'+button('m3171RandomFill','随机补满 12 人','btn-jade')+button('m3192AllInteract','全部互动')+'</div>':'')+
         (kind==='cast'?'<div class="m3172-roster-tabs" role="group" aria-label="名单筛选">'+
           '<button type="button" class="btn-subtle" data-m3172-view="all" aria-pressed="true">全部人员</button>'+
           '<button type="button" class="btn-subtle" data-m3172-view="selected" aria-pressed="false">已选名单（0）</button></div>':'')+
@@ -401,6 +402,8 @@
         target.querySelector('[data-picker-summary]').textContent=summary();
         const fill=target.querySelector('#m3171RandomFill');
         if(fill)fill.disabled=chosen.size+(locked?1:0)>=MAX_CAST;
+        const allInteract=target.querySelector('#m3192AllInteract');
+        if(allInteract)allInteract.disabled=!eligibleToJoin().length;
         const selectedButton=target.querySelector('[data-m3172-view="selected"]');
         if(selectedButton)selectedButton.textContent='已选名单（'+((pass?joined.size:chosen.size)+(selectedCrew?1:0))+'）';
 
@@ -484,6 +487,13 @@
       for(const id of added)chosen.add(id);
       renderCast?.showSelected();sync();
       show({msg:added.length?'已随机补入 '+added.length+' 人，未替任何人勾选互动或确认。':'没有更多可补入的人选。'});
+    });
+    on('m3192AllInteract','click',()=>{
+      const added=eligibleToJoin();
+      if(!added.length)return;
+      for(const person of added)joined.add(person.id);
+      renderCast?.showSelected();sync(true);
+      show({msg:'已勾选 '+added.length+' 位互动者。仅观看者不变，请逐位确认。'});
     });
     on('m3169Program','change',()=>{rule();sync(true);});rule();sync();
     on('m3169Finish','click',()=>{

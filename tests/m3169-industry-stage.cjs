@@ -87,6 +87,16 @@ const {chromium}=require('playwright');
    assert.match(await $('#m3169List [data-picker-summary]').textContent(),/已选 12 人 · 互动 3 位/);
    assert.equal(await $('#m3171RandomFill').isDisabled(),true);
    assert.equal(await $('[data-m3172-view=selected]').getAttribute('aria-pressed'),'true');
+   const interactions=$('[data-m3169-interact]');
+   const beforeBulk=await interactions.evaluateAll(list=>list.filter(x=>x.checked).map(x=>x.value));
+   assert(await $('#m3192AllInteract').isEnabled());
+   await $('#m3192AllInteract').click();
+   assert.equal(await $('[data-m3169-confirm]:checked').count(),0);
+   assert.equal(await $('[data-m3169-interact]:checked').count(),await interactions.count());
+   assert(await $('#m3192AllInteract').isDisabled());
+   for(const id of await interactions.evaluateAll(list=>list.map(x=>x.value)))if(!beforeBulk.includes(id))
+     await $('[data-m3169-interact][value="'+id+'"]').uncheck();
+
    assert.equal(await $('#m3169List .m3170-pager').isHidden(),true);
    assert.equal(await $('#m3169List [data-cast]').count(),11);
    assert.equal(await $('#m3169List [data-picker-cards] > .m3170-fixed').count(),1);

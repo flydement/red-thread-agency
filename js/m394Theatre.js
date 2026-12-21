@@ -72,23 +72,29 @@
   // Existing nightclub programmes use one overall charge per participant, even
   // when the programme affects several parts. Tuples are [health, cleanliness].
   const nightWear=Object.freeze({
-    cactus:{pelvis:[10,6]},bottle_cap:{pelvis:[5,6]},prop_swallow:{mouth:[5,6]},
-    electric_prop:{pelvis:[5,6]},water_show:{pelvis:[1,6]},chest_show:{chest:[1,6]},
-    viewing_show:{pelvis:[1,6]},whip:{hips:[5,0],belly:[3,0],upper:[1,6]},
-    strip_dance:{upper:[1,6],head:[1,6]},hidden_egg:{anus:[1,6]},
-    egg_show:{pelvis:[1,6]},smoke_show:{pelvis:[1,6]}
+    cactus:{pelvis:[10,12]},bottle_cap:{pelvis:[5,12]},prop_swallow:{mouth:[5,12]},
+    electric_prop:{pelvis:[5,12]},water_show:{pelvis:[1,12]},chest_show:{chest:[1,12]},
+    viewing_show:{pelvis:[1,12]},whip:{hips:[5,0],belly:[3,0],upper:[1,12]},
+    strip_dance:{upper:[1,12],head:[1,12]},hidden_egg:{anus:[1,12]},
+    egg_show:{pelvis:[1,12]},smoke_show:{pelvis:[1,12]}
   });
   const backroomWear=Object.fromEntries([...Object.keys(catalogue.stageDetails),...Object.keys(backroomExtra)]
-    .map(key=>[key,{anus:[1,6],...(['anal_tap','anal_extreme','anal_internal','anal_vibration','anal_faceoff'].includes(key)?{hips:[1,6]}:{})}]));
-  const backroomCategories=Object.freeze({anal_dog_prop:'dog',anal_internal:'anal'});
-  const theatreParts=key=>nightWear[key]||backroomWear[key];
+    .map(key=>[key,{anus:[1,12],...(['anal_tap','anal_extreme','anal_internal','anal_vibration','anal_faceoff'].includes(key)?{hips:[1,12]}:{})}]));
+  const stageCategories=Object.freeze({anal_dog_prop:['dog'],anal_internal:['anal'],strip_dance:['sm','vaginal']});
+  const marketWear=Object.freeze({
+    market_radish:{pelvis:[1,20]},market_eggplant:{pelvis:[1,20]},market_cucumber:{pelvis:[1,20]},
+    market_bitter:{anus:[1,20]},market_yam:{anus:[1,20]},market_fungus:{pelvis:[1,20]},
+    market_garlic:{pelvis:[1,20]},market_bamboo:{pelvis:[5,20],anus:[5,20]},market_eel:{pelvis:[10,20]},
+    market_crab:{pelvis:[10,20]},market_coconut:{chest:[1,20]},market_abalone:{pelvis:[1,20]}
+  });
+  const theatreParts=key=>nightWear[key]||backroomWear[key]||marketWear[key];
   const stagePartNames={pelvis:'阴部',mouth:'口部',chest:'胸部',hips:'屁股',belly:'腹部',upper:'身体',head:'头部',anus:'肛门'};
   const stageLoss=key=>({
     overall:{health:1,clean:4},
     parts:Object.fromEntries(Object.entries(theatreParts(key)).map(([id,[health,clean]])=>[id,{health,clean}]))
   });
   const stageWearNote=key=>!theatreParts(key)?'':'消耗：'+Object.entries(theatreParts(key))
-    .map(([id,[health,clean]])=>stagePartNames[id]+'健康度 −'+health+(clean?'、整洁度 −'+clean:'')).join('；')+'。'+(backroomCategories[key]?'演员分类：'+catalogue.actLabels[backroomCategories[key]]+' +1 次，不乘互动人数。':'');
+    .map(([id,[health,clean]])=>stagePartNames[id]+'健康度 −'+health+(clean?'、整洁度 −'+clean:'')).join('；')+'。'+(stageCategories[key]?'演员分类：'+stageCategories[key].map(type=>catalogue.actLabels[type]+' +1 次').join('、')+'，不乘互动人数。':'');
   const ruleNotes=Object.freeze({ ...catalogue.stageDescriptions, ...backroomNotes, ...marketNotes, ...industrialNotes, ...parkNotes,
     cactus:'仙人掌造型道具主题。',bottle_cap:'瓶盖道具主题。',prop_swallow:'仿制道具主题。',electric_prop:'舞台玩具主题，不模拟真实电击。',
     water_show:'水景效果主题。',chest_show:'以身体表达为题的舞台节目。',viewing_show:'展示主题，仅在已确认的夜场内登记。',whip:'舞台角色扮演主题，不模拟伤害。',
@@ -369,9 +375,8 @@
       shows:lines.length,bonuses,...(marketProps?{propFee:marketProps,propPayers:interact.length}:{}),audience:watch.length*lines.length,interactions:interact.length*lines.length,
       lines:lines.map(r=>({label:types[r.type],count:r.count.toString(),single:r.single.toString(),total:Number(r.total)}))};
     const priorXP=s.m36Experience;
-    if(c.venue==='backroom')for(const key of programs){
-      const type=backroomCategories[key];
-      if(type)catalogue.recordStageCategory(c.e,star.id,type,1);
+    for(const key of programs)for(const type of stageCategories[key]||[]){
+      catalogue.recordStageCategory(c.e,star.id,type,1);
     }
     const undoHealth=health?.applyBatch(wear)??(()=>{});
     s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
