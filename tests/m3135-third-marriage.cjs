@@ -24,7 +24,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   const marry=p.locator('[data-n2-relative=friend_wedding]');
   assert.equal(await marry.isEnabled(),true);
-  assert.equal(await p.locator('[data-n2-relative=dating]').isEnabled(),false);
+  assert.equal(await p.locator('[data-n2-relative=dating]').isEnabled(),true);
   await marry.click();
   assert.equal(await p.evaluate(()=>GameEngine.state.marriages.length),1);
   await p.locator('#n2RelativeActor').check();

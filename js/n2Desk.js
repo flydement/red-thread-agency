@@ -4,6 +4,7 @@
   const portrait=(p,avatar=false)=>window.PortraitEngine.renderPortraitSVG(p,{mode:avatar?'avatar':'card',decorative:true,ignoreDivorce:true});
   const thumb=p=>`<span class="avatar-thumb">${portrait(p,true)}</span>`;
   const deskState=new WeakMap();
+  const familyFilters=[['all','全部'],['married','家庭'],['dating','交往']];
   function draft(a){
     const s=E().state;
     if(!deskState.has(s))deskState.set(s,new Map());
@@ -136,9 +137,11 @@
     const sortedMar=[...rows].sort((x,y)=>rank(x)-rank(y));
     const sortedDat=[...datingRows].sort((x,y)=>rank(x)-rank(y));
     return `<section id="n2FamilyDirectory"><div class="n2-heading"><h2>访问家庭</h2><small id="n2FamilySearchCount" role="status"></small></div>
-      <div class="n2-search"><input type="search" id="n2FamilySearch" aria-label="搜索家庭成员" placeholder="按成员姓名搜索"></div>
-      <div class="n2-heading" data-family-heading="married"><h2>已婚家庭</h2><small>${sortedMar.length} 户人家</small></div>
-      <p class="item-desc">先和一位家庭或情侣成员认识，就可以上门拜访、聊天或一起小聚。</p>
+      <div class="n2-search"><input type="search" id="n2FamilySearch" aria-label="搜索家庭或交往成员" placeholder="按成员姓名搜索"></div>
+      <div id="n2FamilyFilters" role="group" aria-label="关系类型">${familyFilters.map(([id,label])=>
+        `<button type="button" class="btn-subtle" data-family-filter="${id}" aria-pressed="${(draft(a).familyFilter||'all')===id}">${label}</button>`).join('')}</div>
+      <p class="item-desc">先和其中一位成员认识，就可以拜访、聊天或一起小聚。</p>
+      <div class="n2-heading" data-family-heading="married"><h2>已婚家庭</h2><small></small></div>
       <div class="n2-families">${sortedMar.map(m=>{
         const tp=openThirds(m).map(r=>r.person).filter(Boolean);
         const names=[m.male.name,m.female.name,...tp.map(p=>p.name+'（公开第三者）')].join(' · ');
@@ -149,15 +152,15 @@
           <small>${note}</small></span>
           <b>›</b>
         </button>`;
-      }).join('')||'<p class="item-desc"></p>'}</div>
-      <div class="n2-heading" data-family-heading="dating" style="margin-top:14px;"><h2>交往中的情侣</h2><small>${sortedDat.length} 对</small></div>
+      }).join('')}</div>
+      <div class="n2-heading" data-family-heading="dating" style="margin-top:14px;"><h2>交往中的情侣</h2><small></small></div>
       <div class="n2-families">${sortedDat.map(d=>`
         <button class="n2-neighbor" type="button" data-family-page-item="dating" data-family-name="${esc(d.male.name+' · '+d.female.name)}" data-n2-dating-visit="${esc(d.id)}">
           <span class="n2-neighbor-pair">${thumb(d.male)}${thumb(d.female)}</span>
           <span><strong>${esc(d.male.name)} · ${esc(d.female.name)}</strong>
           <small>${own(d)?'我的交往 · 感情 '+Number(d.affection||0)+'/100':canVisit(d)?'认识的交往情侣 · 可以拜访':'先打个招呼'}</small></span>
           <b>›</b>
-        </button>`).join('')||'<p class="item-desc">和朋友聊熟后可以试着交往。</p>'}</div>
+        </button>`).join('')}</div>
       <p class="item-desc" id="n2FamilyEmpty" hidden>没有符合条件的家庭或情侣。</p>
       <nav class="m3112-contact-pager" id="n2FamilyPager" aria-label="访问家庭分页" hidden>
         <button type="button" class="btn-subtle" data-family-step="-1">上一页</button>
@@ -206,24 +209,37 @@
       const input=family.querySelector('#n2FamilySearch'),pager=family.querySelector('#n2FamilyPager');
       const prev=pager.querySelector('[data-family-step="-1"]'),next=pager.querySelector('[data-family-step="1"]');
       const items=[...family.querySelectorAll('[data-family-page-item]')];
+      const filters=[...family.querySelectorAll('[data-family-filter]')],allowedFilters=new Set(familyFilters.map(([id])=>id));
+      if(!allowedFilters.has(d.familyFilter))d.familyFilter='all';
       const normal=v=>String(v||'').normalize('NFKC').trim().toLowerCase();
       input.value=d.familyQuery||'';
       function updateFamilies(reset=false){
         if(reset)d.familyPage=0;
         d.familyQuery=input.value;
-        const key=normal(d.familyQuery),matched=items.filter(el=>normal(el.dataset.familyName).includes(key));
+        const key=normal(d.familyQuery),filter=d.familyFilter;
+        const matched=items.filter(el=>(filter==='all'||el.dataset.familyPageItem===filter)&&normal(el.dataset.familyName).includes(key));
+        for(const btn of filters)btn.setAttribute('aria-pressed',String(btn.dataset.familyFilter===filter));
         const pages=Math.ceil(matched.length/5);
         d.familyPage=Math.max(0,Math.min(d.familyPage||0,pages-1));
         const shown=new Set(matched.slice(d.familyPage*5,d.familyPage*5+5));
         for(const row of items)row.hidden=!shown.has(row);
-        for(const head of family.querySelectorAll('[data-family-heading]'))
-          head.hidden=![...shown].some(row=>row.dataset.familyPageItem===head.dataset.familyHeading);
+        for(const head of family.querySelectorAll('[data-family-heading]')){
+          const kind=head.dataset.familyHeading;
+          head.hidden=![...shown].some(row=>row.dataset.familyPageItem===kind);
+          head.querySelector('small').textContent=matched.filter(row=>row.dataset.familyPageItem===kind).length+(kind==='married'?' 户':' 对');
+        }
         family.querySelector('#n2FamilySearchCount').textContent='符合 '+matched.length+' 组';
-        family.querySelector('#n2FamilyEmpty').hidden=matched.length>0;
+        const empty=family.querySelector('#n2FamilyEmpty');
+        empty.hidden=matched.length>0;
+        empty.textContent=filter==='married'?'没有符合条件的家庭。':filter==='dating'?'没有符合条件的交往情侣。':'没有符合条件的家庭或情侣。';
         pager.hidden=pages<=1;prev.disabled=!d.familyPage;next.disabled=d.familyPage+1>=pages;
         family.querySelector('#n2FamilyPage').textContent=pages?'第 '+(d.familyPage+1)+' / '+pages+' 页':'';
       }
       input.addEventListener('input',()=>updateFamilies(true));
+      for(const btn of filters)btn.onclick=()=>{
+        if(!active()||d.familyFilter===btn.dataset.familyFilter)return;
+        d.familyFilter=btn.dataset.familyFilter;updateFamilies(true);
+      };
       pager.onclick=event=>{
         const btn=event.target.closest('[data-family-step]');
         if(btn&&!btn.disabled&&active()){d.familyPage+=Number(btn.dataset.familyStep);updateFamilies();}

@@ -1213,11 +1213,10 @@
         <button type="button" class="btn-subtle" data-n2-tab="dossiers">去现场与来往</button></div>`:rows.map(fr=>{
         const isMine=[fr.male?.id,fr.female?.id].includes(a.id);
         const familiarity=fr.familiarity??0;
-        const datingReason=fr.pendingFriend?'这段旧友谊须先转为普通朋友':e.friendProgressionReason(fr);
-        const marriageReason=fr.pendingFriend?datingReason:e.friendProgressionReason(fr,'marriage');
-        const reasons=[...new Set([datingReason,marriageReason].filter(Boolean))];
-        const canToDating=!datingReason&&familiarity>=50;
-        const canToMarry=!marriageReason&&familiarity>=72;
+        const reason=fr.pendingFriend?'这段旧友谊须先转为普通朋友':e.friendProgressionReason(fr);
+        const reasons=reason?[reason]:[];
+        const canToDating=!reason&&familiarity>=50;
+        const canToMarry=!reason&&familiarity>=72;
         return `<div class="dating-card friend-ledger-card" data-friend-card="${esc(fr.id)}">
           <div class="dating-card-head">
             <div class="dating-avatars">

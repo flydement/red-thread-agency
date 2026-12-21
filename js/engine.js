@@ -6095,7 +6095,7 @@
       return {ok:true,members:returned,msg};
     }
 
-    friendProgressionReason(fr,kind='dating') {
+    friendProgressionReason(fr) {
       if(!fr?.male?.id||!fr.female?.id)return '未找到当前朋友关系。';
       const roster=window.FamilyLife.roster(this);
       const [a,b]=[fr.male,fr.female].map(p=>roster.get(p.id)?.[0]);
@@ -6104,9 +6104,6 @@
       if([a,b].some(p=>p.n2RelationshipPreference===false))return '有一方暂不愿推进关系。';
       const ids=[a.id,b.id];
       if(this.friendFormalConflict(...ids))return '有一方已有正式交往或婚姻。';
-      if(kind!=='marriage'&&(this.state.marriages||[]).some(m=>m&&!this.isMarriageArchived(m)&&
-        (m.outsideRelations||[]).some(r=>ids.includes(r?.person?.id))))
-        return '有一方是在册第三者，不能推进正式交往；符合条件时仍可直接结婚。';
       if(window.FamilyLife.related(this,...ids))return '双方存在亲缘限制，不能推进关系。';
       return this.romanticPreferenceReason(a,b);
     }
@@ -6174,7 +6171,7 @@
       const [male,female]=[fr.male,fr.female].map(p=>roster.get(p.id)?.[0]||p);
       const personal=Boolean(personalActorId&&window.N2?.actor()?.id===personalActorId&&[male.id,female.id].includes(personalActorId));
       if((personalActorId||this.state.n2?.actorId)&&!personal)return {ok:false,msg:'当前角色不能办理这段关系的登记。'};
-      const reason=this.friendProgressionReason(fr,'marriage');if(reason)return {ok:false,msg:reason};
+      const reason=this.friendProgressionReason(fr);if(reason)return {ok:false,msg:reason};
       if(this.isWeddingConflict(male,female))return {ok:false,msg:'双方当前存在婚礼冲突。'};
       if ((fr.familiarity || 0) < 72) {
         return { ok: false, msg: `熟悉度需达到 72 分以上才可直接领证结婚（当前 ${fr.familiarity || 0}）` };

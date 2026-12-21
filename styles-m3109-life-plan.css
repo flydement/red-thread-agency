@@ -178,3 +178,6 @@
 #m3Income .m3128-work-actions details p {padding:.35rem 0 0}
 #m3Income .m3128-work-pages {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin:.5rem 0 0}
 #m3Income .m3128-work-pages button {min-height:44px}
+#n2FamilyFilters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:.35rem 0 .55rem}
+#n2FamilyFilters button {min-height:44px;min-width:0;padding:6px}
+#n2FamilyFilters button[aria-pressed=true] {background:#2c645a;color:#fff;border-color:#2c645a}

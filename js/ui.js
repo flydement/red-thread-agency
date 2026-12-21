@@ -3590,11 +3590,10 @@
           ` : rows.map((fr) => {
             const isMinor = (fr.male.age || 0) < 18 || (fr.female.age || 0) < 18;
             const familiarity=fr.familiarity ?? 0;
-            const datingReason=fr.pendingFriend?'这段旧友谊须先转为普通朋友':engine.friendProgressionReason(fr);
-            const marriageReason=fr.pendingFriend?datingReason:engine.friendProgressionReason(fr,'marriage');
-            const reasons=fr.pendingFriend?fr.reasons:[...new Set([datingReason,marriageReason].filter(Boolean))];
-            const canToDating=!datingReason&&familiarity>=50;
-            const canToMarry=!marriageReason&&familiarity>=72;
+            const reason=fr.pendingFriend?'这段旧友谊须先转为普通朋友':engine.friendProgressionReason(fr);
+            const reasons=fr.pendingFriend?fr.reasons:[reason].filter(Boolean);
+            const canToDating=!reason&&familiarity>=50;
+            const canToMarry=!reason&&familiarity>=72;
             return `
               <div class="dating-card friend-ledger-card" data-friend-card="${this.escapeAttr(fr.id)}" ${fr.pendingFriend?'data-platonic-friend':''}>
                 <div class="dating-card-head">
