@@ -299,9 +299,10 @@
       ${!able?'':met?`${topicButtons(id,true)}
         ${(()=>{const eng=window.GameEngine,bothAdult=a.age>=18&&p.age>=18,adultOn=window.HouseholdRelations?.adults?.(eng)===true;return `<div class="county-choices">
           <button class="btn-jade" type="button" id="n2InviteGuest" ${value<17?'disabled':''}>${value<17?'熟悉度 17 可邀请入会':'询问是否愿意入会'}</button>
-          ${window.AnonymousLedger?.registered(eng,a.id,p.id)?'':`<button class="btn-subtle" type="button" id="n2AnonTogetherGuest" ${!bothAdult?'disabled':''}>${!bothAdult?'匿名者活动（需双方满18岁）':!adultOn?'一起参与匿名者活动（需开启成人剧情）':'一起参与匿名者活动'}</button>`}
+          ${window.AnonymousLedger?.registered(eng,a.id,p.id)?'':`<button class="btn-subtle" type="button" id="n2AnonTogetherGuest" aria-describedby="m3150GuestAnonymousHint" ${!bothAdult?'disabled':''}>${!bothAdult?'匿名者活动（需双方满18岁）':!adultOn?'一起参与匿名者活动（需开启成人剧情）':'一起参与匿名者活动'}</button>`}
           ${(()=>{const m=(eng.state.marriages||[]).find(r=>r&&!eng.isMarriageArchived(r)&&(r.male?.id===id||r.female?.id===id));if(!m||m.male?.id===a.id||m.female?.id===a.id)return '';const canThird=bothAdult&&m.male?.age>=18&&m.female?.age>=18;return `<button class="btn-subtle" type="button" id="n2SecretThirdApplyGuest" ${!canThird?'disabled':''}>${!canThird?'秘密第三者（需满18岁）':'要求成为秘密第三者'}</button><button class="btn-primary" type="button" id="n2SecretThirdForceGuest" ${!canThird?'disabled':''}>${!canThird?'强制秘密第三者（需满18岁）':'付费强制成为秘密第三者（¥2000）'}</button>`;})()}
         </div>`;})()}
+        <p class="m3150-anonymous-note" id="m3150GuestAnonymousHint" role="status" tabindex="-1"></p>
         <p class="item-desc">入会后可以继续联系，由对方自己决定。匿名者活动仅限双方满 18 岁且已开启成人剧情。</p>`:
         `<div class="n2-replies"><h3>怎么打招呼？</h3>${openers}</div>
         <p class="item-desc">聊得投缘可多得 6 点熟悉度。当前使用${N().walletLabel(a.id)}，余额 ¥${N().balance().toLocaleString()}。</p>`}
@@ -346,10 +347,14 @@
     panel.querySelector('#n2AnonTogetherGuest')?.addEventListener('click',()=>{
       if(!same(a,panel)||town().scene()!==sc)return;
       const eng=window.GameEngine;
-      if(!(a.age>=18&&p.age>=18))return guest(ui,id,{ok:false,msg:'匿名者活动仅限双方均满 18 岁。'});
-      if(window.HouseholdRelations?.adults?.(eng)!==true)return guest(ui,id,{ok:false,msg:'请先在「待办与活动 → 匿名者」中开启成人关系与家庭剧情。'});
+      const show=msg=>{
+        const note=panel.querySelector('#m3150GuestAnonymousHint');
+        if(note){note.textContent=msg;note.scrollIntoView({block:'nearest'});note.focus({preventScroll:true});}
+      };
+      if(!(a.age>=18&&p.age>=18))return show('匿名者活动仅限双方均满 18 岁。');
+      if(window.HouseholdRelations?.adults?.(eng)!==true)return show('请先在「待办与活动 → 匿名者」中开启成人关系与家庭剧情。');
       const r=window.AnonymousLedger?.chooseTogether?.(ui,eng,id)||{ok:false,msg:'匿名者活动模块未就绪。'};
-      if(!r.ok)guest(ui,id,r);
+      if(!r.ok)show(r.msg);
     });
   }
   window.N2Talk={stage,paintScene,postcard,mount,guest,topicButtons,bindTopics,history,viewName,topics,style,recent,last,begin,replies,reply,approach,ordinary,firstChatAttempt,neighborNote};

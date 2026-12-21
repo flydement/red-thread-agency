@@ -256,7 +256,12 @@
     const group = ids.map(id => options.get(id));
     const actor=identity();
     if(actor&&ids[0]!==actor.id)return fail('当前身份必须是第一位参与者。');
-    if (group.some(p => !p)) return fail('有角色目前不适合参加或已拒绝，请重新选择。');
+    if(group.some(p=>!p)){
+      const current=roster(eng);
+      if(ids.some(id=>current.get(id)?.some(person=>person.anonymousPreference===false)))
+        return fail('有参与者谢绝了匿名者活动，未扣费、未记次。');
+      return fail('有角色目前不符合参加条件，未扣费、未记次。');
+    }
     if(!compatibleGroup(eng,ids))return fail(registeredReason);
     for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++)
       if (window.FamilyLife.related(eng,group[i].id,group[j].id))
@@ -567,9 +572,13 @@
   function chooseTogether(ui,eng,id){
     const actor=identity(),fail=msg=>({ok:false,msg});
     if(!actor||actor.id===id)return fail('请先选择两位不同的成年角色。');
-    const ids=[actor.id,id],eligible=new Set(candidates(eng).map(person=>person.id));
-    if(!ids.every(key=>eligible.has(key)))return fail('有一方目前不适合参加或已拒绝。');
+    const ids=[actor.id,id];
     if(!compatibleGroup(eng,ids))return fail(registeredReason);
+    const live=roster(eng),peer=live.get(id)||[],self=live.get(actor.id)||[];
+    if(peer.some(person=>person.anonymousPreference===false))return fail('对方谢绝了匿名者邀请。本次未预约、未扣费。');
+    if(self.some(person=>person.anonymousPreference===false))return fail('你当前关闭了匿名者活动意愿，本次未预约。');
+    const eligible=new Set(candidates(eng).map(person=>person.id));
+    if(!ids.every(key=>eligible.has(key)))return fail('当前对象无法参加匿名者活动，本次未预约。');
     if(window.FamilyLife.related(eng,...ids))return fail('亲属不能参加同一场匿名者活动。');
     ui.anonymousTogetherSelection={state:eng.state,actorId:actor.id,ids};
     ui.closeModal();

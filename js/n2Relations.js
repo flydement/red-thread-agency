@@ -1075,9 +1075,10 @@
         ${own&&adult(actor)&&adult(p)?`<button type="button" class="btn-subtle" id="n2SpouseArgue">吵架</button><button type="button" class="btn-danger-subtle" id="n2SpouseUnreasonable">无理取闹</button>`:''}
         ${own?`<button type="button" class="btn-danger-subtle" id="n2ProactiveDivorce">主动要求离婚</button>`:''}
         ${direct?`<button type="button" class="btn-jade" id="m3149DatingIntimacy" aria-controls="m3149DatingForm" aria-expanded="false" ${direct.reason?'aria-describedby="m3149DatingReason"':''}>交往恩爱</button>`:''}
-        ${anonAllowed?`<button type="button" class="btn-subtle" id="n2QuickAnonTogether">${!(actor.age>=18&&p.age>=18)?'匿名者活动（需满18岁）':'一起参与匿名者活动'}</button>`:''}
+        ${anonAllowed?`<button type="button" class="btn-subtle" id="n2QuickAnonTogether" aria-describedby="m3150AnonymousHint">${!(actor.age>=18&&p.age>=18)?'匿名者活动（需满18岁）':'一起参与匿名者活动'}</button>`:''}
         ${family?`<button type="button" id="n2RelativeFamily" class="btn-subtle">${own?'回家看看':'拜访家庭'}</button>`:''}
       </div>
+      ${anonAllowed?'<p class="m3150-anonymous-note" id="m3150AnonymousHint" role="status" tabindex="-1"></p>':''}
       ${window.RelationshipBackground?.bonus(actor,p)>0?'<p class="item-desc">符合你的背景偏好，聊天可多得熟悉度。</p>':''}
       ${direct?`<section class="county-plan m3149-dating" aria-label="交往恩爱">
         <p class="item-desc">本段交往恩爱 <strong id="m3149DatingCount">${window.PrivateHistory.datingCount(dating)}</strong> 次 · 与夫妻恩爱分开</p>
@@ -1249,10 +1250,14 @@
     });
     root.querySelector('#n2QuickAnonTogether')?.addEventListener('click',()=>{
       if(!active())return;
-      if(!(actor.age>=18&&p.age>=18))return open(ui,p,{ok:false,msg:'匿名者活动仅限双方均满 18 岁。'});
-      if(!adultOn)return open(ui,p,{ok:false,msg:'请先开启成人关系与家庭剧情。'});
+      const show=msg=>{
+        const note=root.querySelector('#m3150AnonymousHint');
+        if(note){note.textContent=msg;note.scrollIntoView({block:'nearest'});note.focus({preventScroll:true});}
+      };
+      if(!(actor.age>=18&&p.age>=18))return show('匿名者活动仅限双方均满 18 岁。');
+      if(window.HouseholdRelations?.adults?.(e)!==true)return show('请先开启成人关系与家庭剧情。');
       const r=window.AnonymousLedger?.chooseTogether?.(ui,e,p.id)||{ok:false,msg:'匿名者活动模块未就绪。'};
-      if(!r.ok)reopen(r);
+      if(!r.ok)show(r.msg);
     });
     root.querySelector('#n2ProactiveBreakup')?.addEventListener('click',ev=>{
       if(!active()||!dating)return;

@@ -730,3 +730,10 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 .m3142-talk-history li p {font-size:1rem;margin:.28rem 0}
 .m3142-talk-history li small {font-size:.9rem}
 .m3142-invite-block {padding:.36rem .52rem;border-inline-start:3px solid #a77751;border-radius:.25rem;background:#f5eade;color:#68432d}
+
+#n2RelationshipPanel #n2AdultRequests {font-size:1rem;line-height:1.55;overflow-wrap:anywhere}
+#n2RelationshipPanel #n2AdultRequests>summary {font-size:1.08rem;min-height:44px}
+#n2RelationshipPanel #n2AdultRequests :is(.item-desc,.county-plan>strong,label) {font-size:1rem}
+#n2RelationshipPanel #n2AdultRequests .county-choices>button {font-size:1rem}
+.m3150-anonymous-note {margin:0;border-inline-start:3px solid #a46a49;background:#f5e8db;border-radius:.3rem;padding:.55rem .65rem;color:#613d2d;line-height:1.5;overflow-wrap:anywhere}
+.m3150-anonymous-note:empty {display:none}
