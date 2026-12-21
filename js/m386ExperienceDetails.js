@@ -10,7 +10,7 @@
   const keys=Object.keys(types),rangeKeys=[...keys,...Object.keys(future)];
   const range={...types,...future};
   const supportedExtra=['fist','urine','swallow','scope','wax','props'];
-  const clubKeys=[...keys,...supportedExtra];
+  const supportedKeys=[...keys,...supportedExtra];
   const southeast=new Set(['马来西亚','新加坡','泰国','越南','印度尼西亚','印尼','菲律宾','缅甸','柬埔寨','老挝','文莱','东帝汶']);
   const standard=['hand','oral','chest','foot','vaginal'];
   const demographics={local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',unknown:'背景未记录',same:'同性',genderUnknown:'性别未记录'};
@@ -28,7 +28,7 @@
   const profile=(e,id)=>e.state.n2?.profiles?.[key(id)];
   const adult=p=>typeof p?.id==='string'&&p.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
     !['archived','dead','deceased','ordained','arrested'].includes(p.status);
-  const clubRange=(e,a,b)=>clubKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k)&&
+  const clubRange=(e,a,b)=>supportedKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k)&&
     (k!=='vaginal'||a.gender==='F'||b.gender==='F'));
   const selected=(e,id)=>Array.isArray(row(e,id)?.accepted386)?row(e,id).accepted386:standard;
   // The preset is expressly described before joining. An explicit custom range still wins.
@@ -57,7 +57,8 @@
     for(const c of seed)a=Math.imul(a^c.charCodeAt(0),16777619);
     return ()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};
   }
-  const weights={hand:30,oral:34,chest:16,foot:6,anal:5,sm:1,exposure:1,vaginal:0};
+  const weights={hand:30,oral:34,chest:16,foot:6,anal:5,sm:1,exposure:1,vaginal:0,
+    fist:2,urine:2,swallow:4,scope:2,wax:4,props:5};
   function drawTypes(allowed,extraVariety,chestBoost,rng){
     const main=allowed.includes('vaginal'),out=main?['vaginal']:[];
     const common=['hand','oral'].filter(k=>allowed.includes(k));
@@ -175,7 +176,7 @@
       const a=people[i],x=d.get(a.id);
       for(let j=i+1;j<people.length;j++){
         const b=people[j],y=d.get(b.id);
-        const allowed=keys.filter(k=>ranges[i].has(k)&&ranges[j].has(k)&&
+        const allowed=supportedKeys.filter(k=>ranges[i].has(k)&&ranges[j].has(k)&&
           (k!=='vaginal'||sex(a)==='F'||sex(b)==='F'));
         addPeer(x,a,b,peerCount);addPeer(y,b,a,peerCount);
         for(let r=0;r<perPeer;r++)for(const k of drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng)){
@@ -267,8 +268,8 @@
     return '<details class="m386-subfold m386-settings"><summary>性交接受范围 <span>可多选</span></summary>'+
       '<fieldset class="m386-fold-content" id="m386ExperienceOptions" aria-label="性交接受范围">'+
       '<p class="m386-caption">只影响以后的类型。双方只取共同接受项，不替代当次确认；全不选不记类型明细。</p>'+
-      opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>特殊分类 <span>按活动开放</span></summary>'+
-      '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。夜店仅抽适用项目，未开放项目不会计次。</p>'+
+      opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>特殊分类 <span>全局设置</span></summary>'+
+      '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。已支持的分类不限地点，只在双方共同接受且确认完成后参与统计；未接入结算的分类不会自动计次。</p>'+
       opts(Object.keys(future))+'</div></details><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
       '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>';
   }

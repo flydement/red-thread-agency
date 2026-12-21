@@ -3,7 +3,11 @@
   const E=()=>window.GameEngine,N=()=>window.N2,S=()=>window.M393PerformanceStats;
   const price=500,surcharge=200,max=12,maxMoney=1000000000n;
   // Programme titles are labels only; no acts or injury mechanics are simulated.
-  const types=Object.freeze({cactus:'屄入仙人掌'});
+  const types=Object.freeze({
+    cactus:'屄入仙人掌', bottle_cap:'屄开瓶盖', prop_swallow:'口吞假屌', electric_prop:'电击玩具',
+    water_show:'自慰喷水', chest_show:'胸部揉摸', viewing_show:'掰屄观赏', whip:'皮鞭抽打',
+    strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟'
+  });
   const typeEntries=Object.entries(types), prefKey='theatrePrograms395';
   function programsFor(e,id){
     const saved=e.state.n2?.profiles?.['p:'+id]?.[prefKey];
@@ -14,9 +18,9 @@
     if(a?.id!==id||a.gender!=='F'||!adult(a))return '';
     const enabled=new Set(programsFor(e,id).map(([key])=>key));
     return '<details class="m386-subfold"><summary>性表演类型 <span>'+enabled.size+' / '+typeEntries.length+'</span></summary>'+
-      '<div class="m386-fold-content" id="m395TheatrePreferences"><p class="m386-caption">只勾选你愿意上演的节目。设置会用于本人登台和剧场观众选节目，不会自动开启登台。</p>'+
+      '<div class="m386-fold-content" id="m395TheatrePreferences"><p class="m386-caption">只勾选你愿意上演的节目。设置会用于本人登台和剧场观众选节目，不会自动开启登台。节目仅在夜场可演。</p><div class="m386-choice-grid">'+
       typeEntries.map(([key,label])=>'<label class="county-opt"><input type="checkbox" data-m395-program="'+key+'" '+(enabled.has(key)?'checked':'')+'>'+label+'</label>').join('')+
-      '<p role="status" class="m386-caption" id="m395TheatrePrefStatus"></p></div></details>';
+      '</div><p role="status" class="m386-caption" id="m395TheatrePrefStatus"></p></div></details>';
   }
   function bindSettings(doc,id){
     const root=doc.getElementById('m395TheatrePreferences');
@@ -167,7 +171,7 @@
     else if(mode==='perform'){
       body=nav+(c.a.gender!=='F'?'<p>仅限成年女性角色登台。你仍可购票当观众。</p>':!mayPerform(c.a)?'<p>本人登台尚未开启。请先在「个人设置」勾选「允许本人在夜店剧场登台」；你仍然可以当观众。</p>':performer(c.a)?'<p>每种节目单独累计。到第 110 场起每满 10 场，观看单价再加 ¥50；互动按同档单价的两倍结算。</p>'+
         '<p class="m386-caption">身体值 600 / 700 / 750 / 825 / 900 各升一档；风骚值、性感值各按 60 / 80 / 100 / 120 升档。每档 +5%，三项分别以原场收入计算。</p>'+
-        group('勾选本场节目',programs.length?programs.map(([k,v])=>check('program',k,v)).join(''):
+        group('勾选本场节目',programs.length?'<div class="m386-choice-grid">'+programs.map(([k,v])=>check('program',k,v)).join('')+'</div>':
           '<p>没有已勾选的节目。请到「我的档案 → 性能力指数 → 性表演类型」选择。</p>')+
         group('观看名单 · 1–12 位','<div class="m396-filters">'+
           '<label class="n2-label">姓名 <input id="m396GuestName" type="search" placeholder="输入姓名"></label>'+
