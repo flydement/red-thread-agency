@@ -3,7 +3,7 @@
   const E=()=>window.GameEngine,N=()=>window.N2;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const replyLabel=r=>r?.experienceReaction?'伴侣反应：'+(r.experienceReaction.forgiven?'愿意原谅。':'暂未原谅。'):'';
-  const fields={private:'私密互动次数',children:'未公开子女人数',preference:'性交偏好',experience:'性经历统计',currentBond:'当前关系',pastBond:'过去的关系',boundaries:'偏好与边界'};
+  const fields={private:'伴侣外私密互动次数',children:'未公开子女人数',preference:'性交偏好',experience:'性经历统计',currentBond:'当前关系',pastBond:'过去的关系',boundaries:'偏好与边界'};
   const extraOffers=new Set(['currentBond','pastBond','boundaries']);
   const offerGroups=[['关系与边界',['currentBond','pastBond','boundaries']],['互动统计',['private','experience']],['家庭',['children']]];
   const offerHints={currentBond:'只分享当前有没有伴侣或婚姻，不报姓名。',pastBond:'只分享已有的前任及过往婚姻记录数量，不报姓名。',boundaries:'只分享自己的偏好及「偏好不代表当次同意」这一边界。'};
