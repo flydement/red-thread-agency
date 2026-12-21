@@ -71,7 +71,7 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8769';
    await p.locator('#secretSameSex').check();
    assert.equal(await p.locator('#secretSend').isDisabled(),true);
    await p.locator('#secretCandidate').selectOption(f.secret);
-   assert.match(await p.locator('#secretCandidate option:checked').textContent(),/秘密指定乙.*同性/);
+   assert.match(await p.locator('#m3102SecretDetails').textContent(),/同性/);
    await p.locator('#secretSend').click();
    assert.match(await p.locator('#modalSheet').innerText(),/秘密指定乙.*未曝光/s);
    await p.locator('#privateRosterClose').click();

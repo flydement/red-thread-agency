@@ -412,7 +412,9 @@
     for(const p of people){
       const group=married.has(p.id)?'married':dating.has(p.id)||outside.has(p.id)?'other':'single';
       const status=group==='married'?'已婚':dating.has(p.id)?'交往中':outside.has(p.id)?'第三者':p.marital==='离异'||p.marital==='丧偶'?'单身 · '+p.marital:'单身';
-      groups[group].push(`<option value="${ui.escapeAttr(p.id)}" data-person-status="${group}">${ui.escapeAttr(optionLabel(p)+' · '+status)}</option>`);
+      const compact=p.name+' · '+(p.gender==='M'?'男':p.gender==='F'?'女':'')+' '+p.age+' 岁';
+      const suffix=p.anonymousSandboxFixture?' · 测试':'';
+      groups[group].push(`<option value="${ui.escapeAttr(p.id)}" data-person-status="${group}" data-person-query="${ui.escapeAttr(optionLabel(p)+' · '+status)}">${ui.escapeAttr(compact+suffix)}</option>`);
     }
     const opts=Object.entries(groups).filter(([,rows])=>rows.length).map(([key,rows])=>`<optgroup label="${labels[key]}">${rows.join('')}</optgroup>`).join('');
     return `<div class="anonymous-picker-shell">
@@ -435,7 +437,7 @@
     const filter=shell.dataset.filter||'all';
     const words=(shell.querySelector('[data-anonymous-query]')?.value||'').trim().split(/\s+/).map(searchValue).filter(Boolean);
     const matches=new Set([...picks[0].options].filter(opt=>opt.value&&
-      (filter==='all'||opt.dataset.personStatus===filter)&&words.every(word=>searchValue(opt.textContent).includes(word)))
+      (filter==='all'||opt.dataset.personStatus===filter)&&words.every(word=>searchValue(opt.dataset.personQuery||opt.textContent).includes(word)))
       .map(opt=>opt.value));
     const count=shell.querySelector('[data-anonymous-match-count]');
     if(count)count.textContent=matches.size?'找到 '+matches.size+' 位人物':'没有符合条件的人物。已选人物保留。';

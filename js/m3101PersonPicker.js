@@ -5,6 +5,7 @@
     'neighborAffairActor','neighborAffairTarget','neighborRevealActor','neighborEndActor',
     'm332NightTarget','m333TeaPerson','m334TeaOther','m354Guest',
     'n2HotelGuest','n2HotelGuest2','n2HotelGuest3','m394Lead','officePeer','m348SingleGuest'];
+  const compact=new Set(['neighborAffairActor','neighborAffairTarget','neighborRevealActor','neighborEndActor']);
   const selector=ids.map(id=>'select#'+id).join(',');
   const grouped=new WeakMap();
   const labels=['单身','已婚','其他关系'];
@@ -36,7 +37,10 @@
       grouped.set(o,original);
       const gender=p.gender==='F'?'女':p.gender==='M'?'男':'性别未登记';
       const metadata=gender+(Number.isFinite(p.age)?' · '+p.age+' 岁':'');
-      o.textContent=original===p.name?p.name+'（'+metadata+'） · '+status:
+      if(compact.has(select.id)){
+        o.textContent=p.name+' · '+gender+(Number.isFinite(p.age)?' '+p.age+' 岁':'');
+        o.title=original;
+      }else o.textContent=original===p.name?p.name+'（'+metadata+'） · '+status:
         original+(original.includes('岁')?'':' · '+metadata)+(!original.includes(status.split(' · ')[0])?' · '+status:'');
       groups[i].push(o);
     }

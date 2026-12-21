@@ -2385,7 +2385,7 @@
       this.openModal(`
         <h2 class="section-heading">偷偷邀请第三方</h2>
         <p class="encounter-speech">由一位配偶向名册中的成年单身会员发出邀请。普通邀请需本人同意，强扭则记为受压关系。配偶事前不知情，曝光后可能离婚并留下经历。</p>
-        <div class="outside-options">
+        <div class="outside-options m3102-secret-options">
           <label>邀请方<select id="secretLead" ${fixedLead?'disabled':''}>${['male','female'].map(role=>`<option value="${role}" ${role===fixedLead?'selected':''}>${this.escapeAttr(this.personOptionLabel(m[role]))}</option>`).join('')}</select></label>
           <label>邀请模式<select id="secretMode"><option value="match">匹配引荐 · 较易成功</option><option value="direct">直接邀请 · 高服务费</option><option value="force">强扭 · 受压关系</option></select></label>
           <div class="secret-same-sex-row" id="secretSameSexRow" hidden>
@@ -2397,6 +2397,7 @@
           <label style="grid-column:1/-1;">从在册会员中选择<select id="secretCandidate"></select></label>
         </div>
         <p class="item-desc" id="secretCandidateCount" role="status"></p>
+        <p class="item-desc" id="m3102SecretDetails" hidden></p>
         <p class="item-desc" id="secretPreview" aria-live="polite"></p>
         <div class="secret-recruit-line">
           <button class="btn-subtle btn-xs" id="secretAutoMatch" type="button">自动匹配</button>
@@ -2411,6 +2412,10 @@
       let candidates=[],total=0;
       const preview=()=>{
         const c=candidates.find(x=>x.person.id===candidate.value), terms=h.secretModes[mode.value];
+        const details=field('m3102SecretDetails');
+        details.hidden=!c;
+        details.textContent=c?'职业：'+(c.person.job||'未登记')+
+          (mode.value==='match'?' · 匹配 '+c.score:mode.value==='force'&&c.person.gender===m[lead.value].gender?' · 同性':''):'';
         send.disabled=!c;
         send.textContent=mode.value==='force'?`强扭 · 支出 ¥${terms.cost}`:'发出私下邀请';
         field('secretPreview').textContent=c?(mode.value==='force'?`支出 ¥${terms.cost} · ${forceOptions().includeSameSex?'含同性候选':'仅异性候选'} · 不改变原取向 · 不视为同意 · 更容易曝光`:
@@ -2434,7 +2439,7 @@
         const placeholder=mode.value==='force'?[new Option('请选择要指定的会员','')]:[];
         candidate.replaceChildren(...placeholder,...ordered.map(x=>{
           const p=x.person;
-          return new Option(`${this.personOptionLabel(p)} · ${p.age}岁 · ${p.job||'未登记'}${mode.value==='match'?' · 匹配 '+x.score:mode.value==='force'&&p.gender===m[lead.value].gender?' · 同性':''}`,p.id);
+          return new Option(p.name+' · '+(p.gender==='F'?'女':p.gender==='M'?'男':'')+' '+p.age+' 岁',p.id);
         }));
         if(ordered.some(x=>x.person.id===prev))candidate.value=prev;
         field('secretRoster').hidden=!h.privateInvites(eng,mid,lead.value).length;

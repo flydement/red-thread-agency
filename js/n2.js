@@ -1257,7 +1257,10 @@
     const outCount=adultOn&&window.HouseholdRelations?.deskCases?window.HouseholdRelations.profileOutsideCases(e,a.id).length:null;
     const anonCount=adultOn?window.AnonymousLedger?.countForPerson?.(e,a.id):null;
     const monCount=window.MonasticLife?.count?window.MonasticLife.count(e,a.id):0;
-    const navBtn=(id,label)=>`<button type="button" class="${sub===id?'btn-primary':'btn-subtle'}" data-n2-section="${id}" data-msub="${id}"${sub===id?' aria-current="page"':''}>${label}</button>`;
+    const navBtn=(id,label)=>{
+      const match=/^(.*?) \((\d+)\)$/.exec(label),title=match?.[1]||label;
+      return `<button type="button" class="${sub===id?'btn-primary':'btn-subtle'}" data-n2-section="${id}" data-msub="${id}"${sub===id?' aria-current="page"':''} aria-label="${label}"><span>${title}</span>${match?`<small class="m3102-ledger-count">${match[2]}</small>`:''}</button>`;
+    };
     const nav=`<div class="county-choices n2-manage-nav">
       ${navBtn('todo','我的待办')}
       ${navBtn('friends','朋友 ('+frCount+')')}

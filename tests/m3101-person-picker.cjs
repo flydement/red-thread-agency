@@ -33,17 +33,36 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert(await invite.locator('optgroup[label=已婚]').count());
   await invite.selectOption('d3101');assert.equal(await invite.inputValue(),'d3101');
   assert.equal(await p.locator('#n2LifePlace optgroup').count(),0);
+  await p.evaluate(()=>GameUI.openSecretInvite('m3101','female',false));
+  const secret=p.locator('#secretCandidate');
+  await secret.selectOption('b3101');
+  assert.equal(await secret.locator('option:checked').textContent(),'分组乙 · 男 31 岁');
+  assert.match(await p.locator('#m3102SecretDetails').innerText(),/职业：.*匹配/);
+  const inputSizes=await p.locator('.m3102-secret-options :is(select,input[type=search])').evaluateAll(nodes=>nodes.map(x=>[getComputedStyle(x).fontSize,x.getBoundingClientRect().height]));
+  assert(inputSizes.every(([size,height])=>size==='15px'&&height>=44));
+  await p.evaluate(()=>{
+    GameUI.closeModal();const e=GameEngine,c=N2.lookup('c3101'),g=N2.lookup('f3101');
+    e.state.dating=[];e.state.marriages.push({id:'m3102',male:g,female:c,status:'married',outsideRelations:[]});
+    N2.select(GameUI,'d3101');GameUI.manageSubTab='neighbors';GameUI.setTab('manage');
+  });
+  const n=p.locator('#neighborAffairTarget');
+  await n.selectOption('c3101');
+  assert.equal(await n.locator('option:checked').textContent(),'分组丙 · 女 32 岁');
+  assert.match(await p.locator('#neighborAffairPairPreview').innerText(),/配偶：分组己/);
+  const sizes=await p.locator('.n2-manage-nav [data-msub]').evaluateAll(nodes=>nodes.map(x=>[getComputedStyle(x).fontSize,x.getBoundingClientRect().height,x.scrollWidth,x.clientWidth]));
+  assert(sizes.every(([size,height,w,c])=>parseFloat(size)<=12&&height>=44&&w<=c+2));
   const details=await p.evaluate(()=>{
     GameUI.closeModal();GameUI.manageSubTab='anonymous';GameUI.setTab('manage');
     const root=document.getElementById('anonymousEnrollment'),button=root.querySelector('[data-anonymous-mode=safe]');
     const a=root.querySelector('#anonymousGuaranteedPlan > summary'),b=root.querySelector('.m342-detail > summary');
     const text=node=>[getComputedStyle(node).fontSize,node.getBoundingClientRect().height];
     return {a:text(a),b:text(b),button:text(button),picker:text(document.querySelector('[data-anonymous-person]')),
-      overflow:root.scrollWidth>root.clientWidth+2,groups:document.querySelector('[data-anonymous-person]').querySelectorAll('optgroup').length};
+      overflow:root.scrollWidth>root.clientWidth+2,groups:document.querySelector('[data-anonymous-person]').querySelectorAll('optgroup').length,
+      short:[...document.querySelector('[data-anonymous-person]').options].find(x=>x.value==='b3101')?.textContent};
   });
   assert.equal(details.a[0],details.b[0]);assert.equal(details.a[1],details.b[1]);assert(details.a[1]>=44);
   assert.equal(details.button[0],'15px');assert(details.button[1]>=44);assert(details.picker[1]>=44);assert(details.groups>=2);
-  assert(!details.overflow);assert.deepEqual(errors,[]);console.log('PASS',width,height,'native grouping, filter retention, anonymous controls and matching fold sizes');await p.close();
+  assert.equal(details.short,'分组乙 · 男 31 岁');assert(!details.overflow);assert.deepEqual(errors,[]);console.log('PASS',width,height,'native grouping, filter retention, anonymous controls and matching fold sizes');await p.close();
  }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

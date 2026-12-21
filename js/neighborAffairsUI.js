@@ -418,7 +418,7 @@
       const pair=desk.querySelector('#neighborAffairPairPreview');
       if(pair){
         pair.hidden=!(picked&&targetPerson);
-        pair.innerHTML=picked&&targetPerson?pairTiles([picked,targetPerson],roster):'';
+        pair.innerHTML=picked&&targetPerson?pairTiles([picked,targetPerson],roster,{full:true}):'';
       }
       for(const button of interactButtons)button.disabled=!canInteract||button.dataset.neighborAffairInteract==='tea'&&!canPay;
       const thread=selectedThread();
