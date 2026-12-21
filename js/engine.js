@@ -342,6 +342,16 @@
       return this.state;
     }
 
+    // Read-only validation shared by boot and the recovery listing.
+    validSaveCore(parsed) {
+      const cfg = window.GAME_CONFIG;
+      return Boolean(parsed && Array.isArray(parsed.members) && parsed.reputation &&
+            typeof parsed.reputation === 'object' && !Array.isArray(parsed.reputation) &&
+            ['year', 'month', 'dayOfMonth', 'day', 'money'].every(key => Number.isFinite(parsed[key])) &&
+            Number.isInteger(parsed.shopTier) && Boolean(cfg.SHOP_TIERS[parsed.shopTier - 1]) &&
+            Number.isInteger(parsed.period) && Boolean(cfg.PERIODS[parsed.period]));
+    }
+
     loadOrNew({ raw: incoming, allowNew = true } = {}) {
       const previousState=this.state, previousUid=this.uid;
       const live=incoming===undefined, key=this.currentSaveKey();
@@ -352,12 +362,7 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           const cfg = window.GAME_CONFIG;
-          const validCore = parsed && Array.isArray(parsed.members) && parsed.reputation &&
-            typeof parsed.reputation === 'object' && !Array.isArray(parsed.reputation) &&
-            ['year', 'month', 'dayOfMonth', 'day', 'money'].every(key => Number.isFinite(parsed[key])) &&
-            Number.isInteger(parsed.shopTier) && Boolean(cfg.SHOP_TIERS[parsed.shopTier - 1]) &&
-            Number.isInteger(parsed.period) && Boolean(cfg.PERIODS[parsed.period]);
-          if (validCore) {
+          if (this.validSaveCore(parsed)) {
             parsed.currentScene = Object.hasOwn(cfg.SCENES, parsed.currentScene) ? parsed.currentScene : 'shop';
             parsed.sceneCandidates = parsed.sceneCandidates || {};
             parsed.staff = parsed.staff || [];
@@ -1268,6 +1273,7 @@
 
     settleNewDay() {
       const s = this.state;
+      window.M3LifePlan?.bankCompleted(this);
       s.day++;
       window.N2?.dailyEnergyRecover?.(s.day);
       window.M3174ProfileHealth?.recoverDay(s);

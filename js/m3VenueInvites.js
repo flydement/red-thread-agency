@@ -34,6 +34,38 @@
  const okPerson=p=>!!p&&N().playable(p)&&!p.needsParentConfirm&&!p.countyHouseholdPressure&&p.n2TalkPreference!==false&&p.n2OutingPreference!==false&&!N().isNearDeath(p.id);
  const integer=x=>Number.isSafeInteger(x)&&x>=0?x:0;
  const good=(msg)=>({ok:true,msg}),bad=(msg)=>({ok:false,msg});
+  // These actions can affect other gameplay subsystems. Retain the original
+  // save graph and restore its object identities if the single write fails.
+  function saveAction(e,run,failure='存档未写入，本次邀约和相关数值均未变动。'){
+    const seen=new WeakSet(),before=[],queue=[e.state],uid=e.uid;
+    while(queue.length){
+      const object=queue.pop();
+      if(!object||typeof object!=='object'||seen.has(object))continue;
+      seen.add(object);
+      const properties=Object.getOwnPropertyDescriptors(object);
+      if(!Object.isFrozen(object))before.push([object,properties]);
+      for(const key of Reflect.ownKeys(properties)){
+        const {value}=properties[key];if(value&&typeof value==='object')queue.push(value);
+      }
+    }
+    const restore=()=>{
+      for(const [object,properties] of before){
+        for(const key of Reflect.ownKeys(object))if(!Object.hasOwn(properties,key))delete object[key];
+        Object.defineProperties(object,properties);
+      }
+      e.uid=uid;
+    };
+    try{
+      const out=run();
+      if(out?.ok&&N().save()!==false)return out;
+      restore();
+      return out?.ok?bad(failure):out;
+    }catch{
+      restore();
+      return bad(failure);
+    }
+  }
+ const save=run=>saveAction(E(),run,'存档未写入，本次街景预约和相关数值均未变动。');
  const sceneName=sc=>window.GAME_CONFIG.SCENES[sc]?.shortName||sc;
  const now=()=>S().day*3+S().period;
  const at=r=>r.day*3+plan(r.scene,r.choice)[1];
@@ -83,7 +115,6 @@
   const completed=old.filter(r=>!future(r)).slice(-120);
   S().m354VenueInvites=[...old.filter(future),...completed,
     {from:a.id,to:b.id,scene:sc,choice:match.choice,day:match.day,status:'booked',m375Serial:serial}];
-  N().save();
   return good('已预约：第 '+match.day+' 天'+periodNames[match.hour]+'见。现在不扣费，也不计经历。');
  }
  function settled(r,action,confirmations){
@@ -91,7 +122,7 @@
   const a=own(),b=a&&other(r,a.id);
   if(!a||!has(r,a.id)||!rows().includes(r))return bad('这条预约无法查看。');
   if(action==='cancel'&&['booked','met'].includes(r.status)){
-   r.status=r.status==='met'?'closed':'cancelled';N().save();return good('已结束本次安排，没有新增性行为记录。');
+   r.status=r.status==='met'?'closed':'cancelled';return good('已结束本次安排，没有新增性行为记录。');
   }
   if(!validDay()||S().currentScene!==r.scene||at(r)!==now())return bad('请在预约的游戏日和时段到对应街景。');
   const block=pairBlock(a,b,r.scene,r.choice);if(block)return bad(block);
@@ -100,7 +131,6 @@
    const todayBonus=rows().some(x=>x!==r&&x.day===r.day&&(has(x,a.id)||has(x,b.id))&&['met','closed','done'].includes(x.status));
    r.status='met';record(a.id,'dates');record(b.id,'dates');
    const p=plan(r.scene,r.choice),pts=todayBonus?0:N().gainRapport(b.id,p[3],{affection:false});
-   N().save();
    return good(p[4]+' 熟悉度 +'+pts+'。签到不计亲密经历。');
   }
   if(action==='private'&&r.status==='met'){
@@ -108,7 +138,7 @@
    const out=window.M3StreetPlay.finish({actor:a.id,scene:r.scene,day:r.day,kind:'duo',guests:[b.id],fromBooking:true},confirmations,{persist:false});
    if(!out.ok)return out;
    r.status='done';record(a.id,'private');record(b.id,'private');
-   N().save();return good('本次已完成。双方各记 1 次亲密经历、1 点经验；不改变关系，也不触发生育剧情。');
+   return good('本次已完成。双方各记 1 次亲密经历、1 点经验；不改变关系，也不触发生育剧情。');
   }
   return bad('这一步已处理，不能重复登记。');
  }
@@ -170,21 +200,21 @@
   root.querySelector('#m354Guest')?.addEventListener('change',e=>same()?open(ui,onBack,'',e.target.value):ui.closeModal());
   root.querySelector('#m354Pick')?.addEventListener('submit',e=>{
    e.preventDefault();if(!same())return ui.closeModal();
-   const d=new FormData(e.target), res=meet(own(),N().lookup(selected.id),scene,d.getAll('side0').map(Number),d.getAll('side1').map(Number));done(res);
+   const d=new FormData(e.target), res=save(()=>meet(own(),N().lookup(selected.id),scene,d.getAll('side0').map(Number),d.getAll('side1').map(Number)));done(res);
   });
   root.querySelectorAll('[data-m354-row]').forEach(node=>{
    const row=local.find(r=>key(r)===node.dataset.m354Row), form=node.querySelector('form');
-   node.querySelector('[data-m354-cancel]')?.addEventListener('click',()=>same()?done(settled(row,'cancel')):ui.closeModal());
+   node.querySelector('[data-m354-cancel]')?.addEventListener('click',()=>same()?done(save(()=>settled(row,'cancel'))):ui.closeModal());
    if(!form)return;
    const sync=()=>{form.querySelector('[type=submit]').disabled=!!form.querySelector('input[name=consent]:not(:checked)');};
    form.addEventListener('change',sync);
    window.M386ExperienceDetails?.bindActivity(form,()=>{form.querySelectorAll('[name=consent]').forEach(x=>{x.checked=false;});sync();});
    form.addEventListener('submit',e=>{
     e.preventDefault();if(!same())return ui.closeModal();
-    const run=()=>settled(row,form.dataset.m354Action,new FormData(form).getAll('consent'));
+    const run=()=>save(()=>settled(row,form.dataset.m354Action,new FormData(form).getAll('consent')));
     done(form.dataset.m354Action==='private'?window.M386ExperienceDetails.withActivity(E(),[a,other(row,id)],form,run):run());
    });
   });
  }
- window.M3VenueInvites={venues,open,listMarkup};
+ window.M3VenueInvites={venues,open,listMarkup,saveAction};
 })();

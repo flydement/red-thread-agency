@@ -9,14 +9,14 @@
  ];
  const params=()=>new URLSearchParams(location.search);
  const home=(slot)=>{const path=new URL('./',location.href);if(typeof releaseId==='string'&&releaseId)path.searchParams.set('v',releaseId);if(slot)path.searchParams.set('slot',slot);return path.href;};
- function entries(){
+ function entries(rejectedKey){
   return keys.map(([key,label,slot])=>{
    try{
     const raw=localStorage.getItem(key);
     if(raw===null)return {key,label,slot,status:'absent'};
     try{
      const parsed=JSON.parse(raw),day=parsed?.day;
-     const valid=Array.isArray(parsed?.members)&&Number.isSafeInteger(day)&&day>0;
+     const valid=key!==rejectedKey&&window.GameEngine.validSaveCore(parsed);
      return {key,label,slot,status:valid?'found':'unreadable',raw,day:valid?day:undefined,people:valid?parsed.members.length:undefined};
     }catch{return {key,label,slot,status:'unreadable',raw};}
    }catch{return {key,label,slot,status:'blocked'};}
@@ -79,7 +79,10 @@
     reason==='other'?'当前选择的档位为空，但同一浏览器还有另一份 M3 存档。未自动新开局。':
     '这里仅检查本浏览器。可以先下载一份备份，不会删除、导入或覆盖存档。';
   panel.append(elem('p',intro),elem('p','请用原来玩游戏的浏览器和同一设备打开。若旧标签页仍保留旧进度，先在旧页导出，不要刷新或关闭。'));
-  const rows=entries();
+  // A valid core can still fail during hydration. Do not offer the same
+  // boot-rejected save again; its original JSON remains available to back up.
+  const rejectedKey=reason==='unreadable'?window.GameEngine.currentSaveKey():null;
+  const rows=entries(rejectedKey);
   for(const r of rows){
    const card=elem('section');card.className='county-plan';card.id='m349-'+r.key;
    const desc={found:'第 '+r.day+' 天 · 在册 '+r.people+' 人',absent:'本浏览器未找到',unreadable:'找到数据，但格式无法确认',blocked:'浏览器阻止读取'};

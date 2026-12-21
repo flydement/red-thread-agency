@@ -87,27 +87,28 @@
   function activityMarkup(e,people,{soberByFlow=false}={}){
     if(!window.M3Experience?.enabled(e))return '';
     const base=commonTypes(e,people);
-    const lowHealth=pelvicReason(e,people);
-    const list=lowHealth?base.filter(k=>!usesPelvis(k)):base;
+    const blockedByCategory=new Map(base.map(k=>[k,window.M3174ProfileHealth?.treatmentBlock(e,people,[k])||typeBlock(e,people,k)]));
+    const list=base.filter(k=>!blockedByCategory.get(k));
     const allowed=new Set(list);
-    const pairs=list.length?people.flatMap((a,i)=>people.slice(i+1).map(b=>[a,b])):[];
+    const pairs=base.length?people.flatMap((a,i)=>people.slice(i+1).map(b=>[a,b])):[];
+    const blockedDefault=blockedByCategory.get('vaginal');
     const matching=pairs.filter(([a,b])=>defaultPair(e,a,b)).length;
-    const defaultNote=lowHealth&&pairs.length?lowHealth+'请另选不涉及阴部的项目。':!pairs.length?'选齐参与者后显示默认分类。':
+    const defaultNote=blockedDefault&&pairs.length?blockedDefault+(list.length?'请选择仍可进行的项目。':'当前没有可选项目。'):!pairs.length?'选齐参与者后显示默认分类。':
       matching===pairs.length?(pairs.length===1?'不勾选时，确认完成后默认记 1 次阴交。':'不勾选时，每对符合条件的参与者默认记 1 次阴交。'):
       matching?'不勾选时，仅符合适用条件且双方接受的组合计入阴交。':
       pairs.some(([a,b])=>canApply(a,b,'vaginal'))?'不勾选时不计阴交：双方的长期接受范围未同时包含该分类。':
       '不勾选时不计阴交：该分类不适用于本组参与者。';
     const tiles=(title,items)=>'<section class="m3104-category-group"><h4>'+title+'</h4><div class="m3104-category-grid">'+items.map(k=>{
-      const blocked=typeBlock(e,people,k);
+      const blocked=blockedByCategory.get(k);
       const unlocked=allowed.has(k)&&!blocked,supported=supportedKeys.includes(k);
-      const cause=blocked?'阴部健康度不足':!supported?'暂不可用':'尚未选齐参加者';
+      const cause=blocked||(!supported?'暂不可用':'尚未选齐参加者');
       return '<label class="m3104-category-card"><input type="checkbox" data-m398-type value="'+k+'" '+(unlocked?'':'disabled')+
         '><span>'+html(shortCategoryLabel(range[k]))+
         (partLabels(k).length?'<small data-m3187-type-parts>'+html(partLabels(k).join('、'))+'</small>':'')+
-        (unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
+        (unlocked?'':'<small>'+html(cause)+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
     return '<details data-m398-activity class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
-      '<div class="m386-fold-content"><p class="m386-caption">'+defaultNote+' 本次勾选不改长期设置；手选项目按本场景规则结算，不适用的不计。</p>'+
+      '<div class="m386-fold-content"><p class="m386-caption">'+html(defaultNote)+' 本次勾选不改长期设置；手选项目按本场景规则结算，不适用的不计。</p>'+
       '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
       '>全选可用项</button><button type="button" class="btn-subtle" data-m398-none '+(list.length?'':'disabled')+
       '>清空</button><span data-m3104-type-count role="status">已选 0 项</span></div>'+

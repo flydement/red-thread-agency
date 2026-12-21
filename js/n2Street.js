@@ -249,11 +249,33 @@
       '<div class="n2-street-item-price">'+(priceText?'<strong>'+safe(ui,priceText)+'</strong>':'')+
       '<button type="button" class="btn-subtle" data-n2-street="'+row.id+'"'+(unavailable?' disabled':'')+'>选择</button></div></article>';
   }
-  function buy(ui,actor,row,apply,returnTo){
+  const remember=(object,keys)=>{
+    if(!object)return ()=>{};
+    const before=keys.map(key=>[key,Object.getOwnPropertyDescriptor(object,key)]);
+    return ()=>{for(const [key,descriptor] of before){
+      if(descriptor)Object.defineProperty(object,key,descriptor);else delete object[key];
+    }};
+  };
+  const restoreAll=undos=>{for(const undo of [...undos].reverse())undo();};
+  function paidChange(actor,row,apply,{source,fields=[],snapshots=[]}={}){
+    const model=api(),state=window.GameEngine.state,p=profile(actor);
+    const wallet=source||row.walletSource||model.walletMode?.(actor.id)||'personal';
+    const undo=[remember(p,[...new Set(['personalBalance',...fields])]),...snapshots];
+    if(wallet==='shared')undo.push(remember(state,['money']),remember(state.stats,['totalExpense']));
+    const cost=row.price;
+    if(!model.pay(cost,actor.id,{source:wallet}))return {ok:false,msg:'当前钱包余额不足，本次没有扣款。'};
+    try{
+      apply(p);
+      if(model.save()!==false)return {ok:true,msg:row.label+'已完成，已支付 '+cash(cost)+'。'};
+    }catch{}
+    restoreAll(undo);
+    return {ok:false,msg:'存档失败，本次未扣款，改动已撤回。'};
+  }
+  function buy(ui,actor,row,apply,returnTo,options){
     if(!sameActor(actor)){open(ui);return;}
-    if(!api().pay(row.price)){returnTo({ok:false,msg:'当前钱包余额不足，本次没有扣款。'},row.id);return;}
-    apply(profile(actor));api().save();
-    returnTo({ok:true,msg:row.label+'已完成，已支付 '+cash(row.price)+'。'},row.id);
+    const out=paidChange(actor,row,apply,options);
+    if(out.ok)ui.renderAll?.();
+    returnTo(out,row.id);
   }
   function isCurrentlyPregnant(eng,actor){
     if(!actor||actor.gender!=='F'||!adult(actor))return false;
@@ -276,29 +298,35 @@
     const fee=terms.terminatePregnancy.price;
     const bal=Number(profile(actor)?.balance);
     if(!Number.isFinite(bal)||bal<fee)return {ok:false,msg:'余额不足，中止怀孕需要 '+cash(fee)+'（当前 '+cash(Number.isFinite(bal)?bal:0)+'），未扣款。'};
-    if(!api().pay(fee))return {ok:false,msg:'当前钱包余额不足，本次没有扣款。'};
     const roster=window.FamilyLife?.roster?.(eng,{includeOrdained:true});
-    for(const c of roster?.get?.(actor.id)||[actor]){
-      c.isUnmarriedPregnant=false;
-      delete c.pregnancyDueDay;
-      delete c.premaritalFather;
-    }
-    if(Array.isArray(eng.state.anonymousPregnancies)){
-      eng.state.anonymousPregnancies=eng.state.anonymousPregnancies.filter(r=>r?.motherId!==actor.id);
-    }
-    for(const m of eng.state.marriages||[]){
-      if(m?.spousePregnancyPlan?.motherId===actor.id)delete m.spousePregnancyPlan;
-      if(m?.familyChildPlan&&['birth','pressure_birth'].includes(m.familyChildPlan.kind)&&m.familyChildPlan.parentIds?.[0]===actor.id){
-        delete m.familyChildPlan;
+    const people=roster?.get?.(actor.id)||[actor];
+    const marriages=eng.state.marriages||[];
+    const undo=[remember(eng.state,['anonymousPregnancies','detachedSpousePregnancies','secretFamilyRecords']),
+      ...[...people].map(c=>remember(c,['isUnmarriedPregnant','pregnancyDueDay','premaritalFather'])),
+      ...marriages.map(m=>remember(m,['spousePregnancyPlan','familyChildPlan']))];
+    const result=paidChange(actor,terms.terminatePregnancy,()=>{
+      for(const c of people){
+        c.isUnmarriedPregnant=false;
+        delete c.pregnancyDueDay;
+        delete c.premaritalFather;
       }
-    }
-    if(Array.isArray(eng.state.detachedSpousePregnancies)){
-      eng.state.detachedSpousePregnancies=eng.state.detachedSpousePregnancies.filter(r=>r?.motherId!==actor.id);
-    }
-    if(Array.isArray(eng.state.secretFamilyRecords)){
-      eng.state.secretFamilyRecords=eng.state.secretFamilyRecords.filter(r=>!(r?.status==='pending'&&r.parentIds?.[0]===actor.id));
-    }
-    api().save();
+      if(Array.isArray(eng.state.anonymousPregnancies)){
+        eng.state.anonymousPregnancies=eng.state.anonymousPregnancies.filter(r=>r?.motherId!==actor.id);
+      }
+      for(const m of marriages){
+        if(m?.spousePregnancyPlan?.motherId===actor.id)delete m.spousePregnancyPlan;
+        if(m?.familyChildPlan&&['birth','pressure_birth'].includes(m.familyChildPlan.kind)&&m.familyChildPlan.parentIds?.[0]===actor.id){
+          delete m.familyChildPlan;
+        }
+      }
+      if(Array.isArray(eng.state.detachedSpousePregnancies)){
+        eng.state.detachedSpousePregnancies=eng.state.detachedSpousePregnancies.filter(r=>r?.motherId!==actor.id);
+      }
+      if(Array.isArray(eng.state.secretFamilyRecords)){
+        eng.state.secretFamilyRecords=eng.state.secretFamilyRecords.filter(r=>!(r?.status==='pending'&&r.parentIds?.[0]===actor.id));
+      }
+    },{snapshots:undo});
+    if(!result.ok)return result;
     return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
   }
   function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',productGroup='all',query='',lastBought=null,scroll=null,purchaseView=null,onBodyBack=null,onProfileBack=null}={}){
@@ -566,18 +594,16 @@
           ()=>health.clinicProgress(e,actor.id,row.serviceId)||row.label+'完成，已解除对应状态。');
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
           q.contraceptionUntil=Math.max(day(),Number(q.contraceptionUntil)||0)+7;
-        },again));
-        listen(root,'permanent',()=>buy(ui,actor,terms.permanent,q=>{q.sterile=true;},again));
-        listen(root,'restore',()=>buy(ui,actor,terms.restore,q=>{q.sterile=false;},again));
+        },again,{fields:['contraceptionUntil']}));
+        listen(root,'permanent',()=>buy(ui,actor,terms.permanent,q=>{q.sterile=true;},again,{fields:['sterile']}));
+        listen(root,'restore',()=>buy(ui,actor,terms.restore,q=>{q.sterile=false;},again,{fields:['sterile']}));
         listen(root,'revive',()=>{
           if(!sameActor(actor)){open(ui);return;}
           const curE=api()?.getEnergy?api().getEnergy(actor.id):100;
           if(curE>=0){again({ok:false,msg:'当前未处于濒死状态，无需办理起死回生。'},'revive');return;}
-          if(!api().pay(terms.revive.price,actor.id)){again({ok:false,msg:'余额不足，需要 ¥300,000，未扣款。'},'revive');return;}
-          api()?.setEnergy?.(actor.id,0);
-          api()?.save?.();
-          ui.renderAll?.();
-          again({ok:true,msg:'【起死回生】已扣除 ¥300,000，精力恢复至 0 并解除濒死限制。如需继续活动，请再使用「恢复大法（¥500）」。'},'revive');
+          buy(ui,actor,terms.revive,()=>api().setEnergy(actor.id,0),(result,id)=>again(
+            result.ok?{ok:true,msg:'【起死回生】已扣除 ¥300,000，精力恢复至 0 并解除濒死限制。如需继续活动，请再使用「恢复大法（¥500）」。'}:result,id
+          ),{fields:['energy','staminaReserve347']});
         });
         listen(root,'recovery',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -586,8 +612,7 @@
           if(curE>=energyCap(actor.id)){again({ok:false,msg:'当前精力已满，无需使用恢复大法。'},'recovery');return;}
           buy(ui,actor,terms.recovery,()=>{
             api()?.setEnergy?.(actor.id,energyCap(actor.id));
-            ui.renderAll?.();
-          },again);
+          },again,{fields:['energy','staminaReserve347']});
         });
         listen(root,'terminatePregnancy',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -596,13 +621,13 @@
           ui.toast?.(res.msg,res.ok?'jade':'warn');
           again(res,'terminatePregnancy');
         });
-        listen(root,'flirtUpgrade',()=>buy(ui,actor,terms.flirtUpgrade,q=>{
-          const next=Math.min(100,(Number(q.flirt)||0)+5);
-          q.flirt=next;
-          const roster=window.FamilyLife?.roster?.(window.GameEngine);
-          for(const c of roster?.get?.(actor.id)||[actor])c.flirt=next;
-          ui.renderAll?.();
-        },again));
+        listen(root,'flirtUpgrade',()=>{
+          const people=window.FamilyLife?.roster?.(window.GameEngine)?.get(actor.id)||[actor];
+          buy(ui,actor,terms.flirtUpgrade,q=>{
+            const next=Math.min(100,(Number(q.flirt)||0)+5);
+            q.flirt=next;for(const c of people)c.flirt=next;
+          },again,{fields:['flirt'],snapshots:[...people].map(c=>remember(c,['flirt']))});
+        });
       },{backTo:()=>open(ui,'clinic'),notice,focus:focus?btnSelector(focus):''});
   }
   function shop(ui,notice,focus,position){
@@ -634,12 +659,13 @@
           confirmPurchase(ui,actor,event.currentTarget,{title:'确认购买 · '+row.label,cost:row.price,description:row.info,
             validate:()=>atMax(get())?'该属性已达上限，没有扣款。':'',
             onConfirm:source=>{
-              if(!api().pay(row.price,actor.id,{source}))return {ok:false,msg:'钱包余额不足，未扣款。'};
               const next=Math.min(100,(Number(get())||0)+5);
-              if(id==='patience'){
-                for(const q of window.FamilyLife.roster(window.GameEngine).get(actor.id)||[actor])q.patience=next;
-              }else profile(actor)[{grooming:'appeal',fashion:'charm',social:'socialSkill',life:'lifeSkill'}[id]]=next;
-              api().save();return {ok:true,msg:row.label+'已完成，已支付 '+cash(row.price)+'。'};
+              const people=id==='patience'?window.FamilyLife.roster(window.GameEngine).get(actor.id)||[actor]:[];
+              const field={grooming:'appeal',fashion:'charm',social:'socialSkill',life:'lifeSkill'}[id];
+              return paidChange(actor,row,p=>{
+                if(id==='patience'){for(const q of people)q.patience=next;}
+                else p[field]=next;
+              },{source,fields:field?[field]:[],snapshots:[...people].map(q=>remember(q,['patience']))});
             },
             onResult:(result,pos)=>{if(result.ok)ui.renderAll?.();shop(ui,{...result,inlineReceipt:true},id,pos);}});
         });
@@ -706,11 +732,11 @@
         });
         listen(root,'salon-growth',()=>window.N2Growth.open(ui));
         const again=(message,id)=>salon(ui,message,id);
-        for(const row of rows)listen(root,row.id,()=>buy(ui,actor,row,()=>{
-          const roster=window.FamilyLife.roster(window.GameEngine);
-          for(const q of roster.get(actor.id)||[actor]){q.mainTrait=row.traitId;q.knownMainTrait=true;}
-          ui.renderAll?.();
-        },again));
+        for(const row of rows)listen(root,row.id,()=>{
+          const people=window.FamilyLife.roster(window.GameEngine).get(actor.id)||[actor];
+          buy(ui,actor,row,()=>{for(const q of people){q.mainTrait=row.traitId;q.knownMainTrait=true;}},again,
+            {snapshots:[...people].map(q=>remember(q,['mainTrait','knownMainTrait']))});
+        });
       },{backTo:()=>open(ui,'salon'),notice,focus:focus?btnSelector(focus):''});
   }
   function school(ui,notice,focus){

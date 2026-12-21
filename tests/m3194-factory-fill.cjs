@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx={window:{}};
+vm.runInNewContext(fs.readFileSync(require.resolve('../js/m3169IndustryStage.js'),'utf8'),ctx);
+const {fillCast}=ctx.window.M3169IndustryStage;
+const worker=(id,eligible=true)=>({id,age:30,job:'农民工',privateDailyIntimacyPreference:eligible});
+const watcher=id=>({id,age:30,job:'店员',privateDailyIntimacyPreference:false});
+const rand=()=>0;
+const people=[worker('w1'),worker('w2'),worker('w3'),watcher('a'),watcher('b'),worker('blocked',false)];
+const run=(pool=people,chosen=[],fixed=null)=>Array.from(fillCast(pool,new Set(chosen),fixed,rand));
+assert.deepEqual(run(),['w1','a','b','w2','w3']);
+assert.deepEqual(run(people,['w1']),['a','b','w2','w3']);
+assert.deepEqual(run([...people,people[1]],[],people[0]),['a','b','w2','w3']);
+const many=Array.from({length:20},(_,i)=>worker('worker-'+i));
+assert.equal(run(many).length,12);
+assert.equal(run(many,many.slice(0,11).map(p=>p.id),many[11]).length,0);
+assert.deepEqual(run([worker('available'),worker('blocked',false)]),['available']);
+console.log('PASS factory fill reserves an eligible worker, fills remaining eligible seats, preserves selections');

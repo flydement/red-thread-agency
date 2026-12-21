@@ -14,6 +14,8 @@
   const person=id=>N()?.lookup(id);
   const pair=(a,b)=>JSON.stringify([a,b]);
   const rows=()=>Array.isArray(E().state.n2Conversation?.requests)?E().state.n2Conversation.requests:[];
+  const pendingLimit=1000,recentMailLimit=24,mailPageSize=8;
+  const atPendingLimit=records=>records.filter(r=>r?.status==='pending').length>=pendingLimit;
   const ordered=()=>E().state.n2Conversation?.ordinary||{};
   const mode=()=>window.HouseholdRelations?.adults(E())===true;
   function data(){
@@ -110,7 +112,7 @@
   }
   function send(x,kind,direction,draft,ownDraft){
     const state=E().state,before=state.n2Conversation,requests=rows();
-    if(requests.length>=1000)return fail('资料来信已达上限。');
+    if(atPendingLimit(requests))return fail('待答复资料来信已达上限，请先处理待答复来信。');
     let rid,next=Number.isSafeInteger(before?.next)&&before.next>0?before.next:1;
     do{rid='n2_disclosure_'+next++;}while(requests.some(r=>r.id===rid));
     const row={id:rid,senderId:x.a.id,recipientId:x.b.id,kind,direction,status:'pending',day:state.day,
@@ -170,31 +172,46 @@
   function respond(requestId,accept){
     const a=N()?.actor(),r=rows().find(row=>row.id===requestId);
     if(!adult(a)||!r||r.recipientId!==a.id||r.status!=='pending'||typeof accept!=='boolean')return fail('只有当前收件人可答复自己的待处理来信。');
-    if(accept){
-      const sender=person(r.senderId);
-      if(!adult(sender))return fail('原请求人已不可用。');
-      const isOffer=r.direction==='offer', reader=isOffer?a:sender, subject=isOffer?sender:a;
-      const reason=privateReason(reader,subject,r.kind);
-      if(reason)return fail(reason);
-      if(isOffer&&a.n2HearDisclosurePreference===false)return fail('当前收件人已表示不愿听取。');
-      if(r.kind==='experience'){
-        if(!isOffer)return fail('此项必须由本人主动分享。');
-        const ratio=window.M3Experience.disclosureMeasureRatio(E(),subject.id,reader.id,r.experienceDraft);
-        const snapshot=window.M3Experience.finishDisclosure(E(),subject.id,reader.id,r.experienceDraft);
-        if(!snapshot)return fail('这项统计分享已无法完成。');
-        r.snapshot=snapshot;
-        const reaction=window.RelationshipDisclosure?.experienceReaction(E(),subject.id,reader.id,ratio);
-        if(reaction)r.experienceReaction=reaction;
-      }else if(isOffer){
-        if(extraOffers.has(r.kind)&&!Array.isArray(r.ownDraft120))return fail('这项分享没有可用的快照。');
-        r.snapshot=Array.isArray(r.ownDraft120)?r.ownDraft120:capture(r.kind,subject);
-      }else r.snapshot=capture(r.kind,subject);
-    }
-    delete r.experienceDraft;
-    delete r.ownDraft120;
-    r.status=accept?'accepted':'declined';r.repliedDay=E().state.day;N().save();
-    return ok(accept?(r.direction==='offer'?'已同意听取。仅自己会看到对方这次主动分享的资料。':
-      '已只向这位请求人公开此次资料。'):'已拒绝。不会披露任何相关资料。');
+    const saveFailure='存档未写入，没有保存来信答复。';
+    const before=E().state.n2Conversation;
+    const run=()=>{
+      const answer={...r};
+      if(accept){
+        const sender=person(r.senderId);
+        if(!adult(sender))return fail('原请求人已不可用。');
+        const isOffer=r.direction==='offer', reader=isOffer?a:sender, subject=isOffer?sender:a;
+        const reason=privateReason(reader,subject,r.kind);
+        if(reason)return fail(reason);
+        if(isOffer&&a.n2HearDisclosurePreference===false)return fail('当前收件人已表示不愿听取。');
+        if(r.kind==='experience'){
+          if(!isOffer)return fail('此项必须由本人主动分享。');
+          const ratio=window.M3Experience.disclosureMeasureRatio(E(),subject.id,reader.id,r.experienceDraft);
+          const snapshot=window.M3Experience.finishDisclosure(E(),subject.id,reader.id,r.experienceDraft);
+          if(!snapshot)return fail('这项统计分享已无法完成。');
+          answer.snapshot=snapshot;
+          const reaction=window.RelationshipDisclosure?.experienceReaction(E(),subject.id,reader.id,ratio);
+          if(reaction)answer.experienceReaction=reaction;
+        }else if(isOffer){
+          if(extraOffers.has(r.kind)&&!Array.isArray(r.ownDraft120))return fail('这项分享没有可用的快照。');
+          answer.snapshot=Array.isArray(r.ownDraft120)?r.ownDraft120:capture(r.kind,subject);
+        }else answer.snapshot=capture(r.kind,subject);
+      }
+      delete answer.experienceDraft;
+      delete answer.ownDraft120;
+      if(!accept)delete answer.snapshot;
+      answer.status=accept?'accepted':'declined';answer.repliedDay=E().state.day;
+      E().state.n2Conversation={...before,requests:rows().map(row=>row===r?answer:row)};
+      return ok(accept?(r.direction==='offer'?'已同意听取。仅自己会看到对方这次主动分享的资料。':
+        '已只向这位请求人公开此次资料。'):'已拒绝。不会披露任何相关资料。');
+    };
+    if(accept&&r.kind==='experience'&&window.M3VenueInvites?.saveAction)
+      return window.M3VenueInvites.saveAction(E(),run,saveFailure);
+    // Ordinary replies affect only this new immutable mail row.
+    try{
+      const out=run();if(!out.ok||N().save()!==false)return out;
+    }catch{}
+    E().state.n2Conversation=before;
+    return fail(saveFailure);
   }
   function replyPreferenceHere(id,accept){
     const x=context(id);
@@ -206,7 +223,6 @@
     const requests=rows(),current=requests.findLast(r=>r.kind==='preference'&&r.direction==='request'&&
       r.senderId===x.a.id&&r.recipientId===x.b.id);
     if(current&&current.status!=='pending')return fail('这项请求已经答复。');
-    if(!current&&requests.length>=1000)return fail('资料来信已达上限。');
     let next=Number.isSafeInteger(before?.next)&&before.next>0?before.next:1,rid=current?.id;
     if(!rid)do{rid='n2_disclosure_'+next++;}while(requests.some(r=>r.id===rid));
     const answer={...(current||{id:rid,senderId:x.a.id,recipientId:x.b.id,kind:'preference',direction:'request',day:state.day}),
@@ -498,38 +514,72 @@
     pane.querySelector('#n2ConversationMail').onclick=()=>{if(N()?.actor()?.id===who)mail(ui);};
     pane.querySelector('#n2ConversationClose').onclick=()=>ui.closeModal();
   }
-  function mail(ui,feedback='',onBack){
+  function mail(ui,feedback='',onBack,draft={}){
     const a=N()?.actor();if(!adult(a))return;
-    const incoming=rows().filter(r=>r.recipientId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
-    const sent=rows().filter(r=>r.senderId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
+    const archived=draft.archived===true;
+    const scoped=(list,isInbox)=>{
+      const pending=list.filter(r=>r.status==='pending'),complete=list.filter(r=>r.status!=='pending');
+      const inScope=archived?complete.slice(recentMailLimit):[...pending,...complete.slice(0,recentMailLimit)];
+      const total=inScope.length,pages=Math.max(1,Math.ceil(total/mailPageSize)),dir=isInbox?'in':'out';
+      const page=Math.min(Math.max(1,Number(draft[dir])||1),pages);
+      return {dir,page,pages,total,archiveCount:Math.max(0,complete.length-recentMailLimit),shown:inScope.slice((page-1)*mailPageSize,page*mailPageSize)};
+    };
+    const records=rows().filter(r=>r&&Object.hasOwn(fields,r.kind)).slice().reverse();
+    const incoming=scoped(records.filter(r=>r.recipientId===a.id),true);
+    const sent=scoped(records.filter(r=>r.senderId===a.id),false);
+    const archiveCount=incoming.archiveCount+sent.archiveCount;
     const label={pending:'待答复',accepted:'已同意',declined:'已拒绝',expired:'统计变更，原分享已失效'};
     const head=(r,id,isOffer)=>`<div class="m3154-mail-meta"><strong>${esc(person(id)?.name||'已离开人物')}</strong>
       <span class="m3154-mail-badge ${r.status==='pending'?'is-pending':''}">${r.resolvedByPaid118?'已通过其他途径处理':
         r.answeredInConversation118?'同屏代答 · '+(label[r.status]||''):label[r.status]||''}</span></div>
       <p class="m3154-mail-subject"><span>${isOffer?'主动坦白':'询问'}</span> · ${fields[r.kind]}</p>`;
+    const recordSnapshot=(r,otherId)=>{
+      if(r.status!=='accepted')return null;
+      if(r.kind==='experience')return r.direction==='offer'?r.snapshot:null;
+      const other=person(otherId);
+      return adult(other)&&mode()&&!window.FamilyLife?.related(E(),a.id,otherId)?r.snapshot:null;
+    };
+    const pager=box=>box.pages>1?`<nav class="m3170-pager" aria-label="${box.dir==='in'?'收到的来信':'发出的来信'}分页">
+      <button class="btn-subtle" type="button" data-n2-mail-dir="${box.dir}" data-n2-mail-page="${box.page-1}" ${box.page===1?'disabled':''}>上一页</button>
+      <span>第 ${box.page} / ${box.pages} 页</span>
+      <button class="btn-subtle" type="button" data-n2-mail-dir="${box.dir}" data-n2-mail-page="${box.page+1}" ${box.page===box.pages?'disabled':''}>下一页</button></nav>`:'';
     ui.openModal(`<section id="n2DisclosureMail" class="n2-street-panel m3154-mail"><header class="n2-street-head n2-street-top m3154-mail-head">
       <div><h2 class="section-heading">资料来信</h2><p class="item-desc">${esc(a.name)} · 仅本人可见</p></div>
       <button class="btn-subtle" type="button" id="n2DisclosureClose">${onBack?'返回个人来信':'关闭'}</button></header>
       <div class="n2-street-body m3154-mail-body">
       <p class="item-desc">只有收件人同意后，才向指定接收者显示所选资料。不公开第三方姓名，也不持续更新。</p>
-      <section class="m3154-mail-group"><h3>收到的来信 <small>${incoming.length}</small></h3>${incoming.map(r=>{
-        const isOffer=r.direction==='offer', v=isOffer?view(r.senderId)?.offers.find(item=>item.kind===r.kind):null;
-        const acceptedSnapshot=r.kind==='experience'&&r.status==='accepted'?r.snapshot:v?.snapshot;
+      ${archiveCount||archived?`<div class="m3154-mail-actions">
+        <button class="btn-subtle" type="button" data-n2-mail-archive="no" aria-pressed="${!archived}">近期与待答复</button>
+        <button class="btn-subtle" type="button" data-n2-mail-archive="yes" aria-pressed="${archived}">历史归档（${archiveCount}）</button></div>
+        <p class="item-desc">每一方向保留最近 ${recentMailLimit} 封已处理来信在近期，较早的自动归档；待答复的不会被归档。</p>`:''}
+      <p id="n2DisclosureFeedback" tabindex="-1" role="status" ${feedback?'':'hidden'}>${esc(feedback)}</p>
+      <section class="m3154-mail-group"><h3>收到的来信 <small>${incoming.total}</small></h3>${incoming.shown.map(r=>{
+        const isOffer=r.direction==='offer';
         return `<article class="m3154-mail-card">${head(r,r.senderId,isOffer)}
         ${r.status==='accepted'&&replyLabel(r)?`<p>本次回应：${r.experienceReaction.forgiven?'愿意原谅。':'暂未原谅。'}</p>`:''}
         ${r.status==='pending'?`<div class="m3154-mail-actions"><button type="button" class="btn-jade" data-n2-reply="${esc(r.id)}" data-n2-answer="yes">${isOffer?'我愿意听取':'我自愿披露'}</button>
-        <button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="no">${isOffer?'不听取':'不披露'}</button></div>`:isOffer&&r.status==='accepted'?snapshots(acceptedSnapshot):''}</article>`;
-      }).join('')||'<p class="item-desc">没有收到资料来信。</p>'}</section>
-      <section class="m3154-mail-group"><h3>发出的来信 <small>${sent.length}</small></h3>${sent.map(r=>{
+        <button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="no">${isOffer?'不听取':'不披露'}</button></div>`:isOffer?snapshots(recordSnapshot(r,r.senderId)):''}</article>`;
+      }).join('')||'<p class="item-desc">这里没有收到的来信。</p>'}${pager(incoming)}</section>
+      <section class="m3154-mail-group"><h3>发出的来信 <small>${sent.total}</small></h3>${sent.shown.map(r=>{
         const isOffer=r.direction==='offer';
-        const v=isOffer?null:view(r.recipientId)?.requests.find(item=>item.kind===r.kind);
         return `<article class="m3154-mail-card">${head(r,r.recipientId,isOffer)}
-          ${r.status==='accepted'&&!isOffer?snapshots(v?.snapshot):''}${replyLabel(r)?`<p>${esc(replyLabel(r))}</p>`:''}</article>`;
-      }).join('')||'<p class="item-desc">还没发送资料来信。</p>'}</section>
-      <p id="n2DisclosureFeedback" role="status" ${feedback?'':'hidden'}>${esc(feedback)}</p></div></section>`,'n2-street-modal');
+          ${!isOffer?snapshots(recordSnapshot(r,r.recipientId)):''}${replyLabel(r)?`<p>${esc(replyLabel(r))}</p>`:''}</article>`;
+      }).join('')||'<p class="item-desc">这里没有发出的来信。</p>'}${pager(sent)}</section>
+      </div></section>`,'n2-street-modal');
     const pane=document.getElementById('n2DisclosureMail');
+    const current=()=>pane.isConnected&&N()?.actor()?.id===a.id;
     pane.querySelectorAll('[data-n2-reply]').forEach(btn=>btn.onclick=()=>{
-      if(N()?.actor()?.id===a.id){const result=respond(btn.dataset.n2Reply,btn.dataset.n2Answer==='yes');if(result.ok)ui.renderAll();mail(ui,result.msg,onBack);}
+      if(!current())return;
+      const result=respond(btn.dataset.n2Reply,btn.dataset.n2Answer==='yes');
+      if(result.ok)ui.renderAll();
+      mail(ui,result.msg,onBack,draft);
+      document.getElementById('n2DisclosureFeedback')?.focus();
+    });
+    pane.querySelectorAll('[data-n2-mail-page]').forEach(btn=>btn.onclick=()=>{
+      if(current())mail(ui,'',onBack,{...draft,[btn.dataset.n2MailDir]:Number(btn.dataset.n2MailPage)});
+    });
+    pane.querySelectorAll('[data-n2-mail-archive]').forEach(btn=>btn.onclick=()=>{
+      if(current())mail(ui,'',onBack,{archived:btn.dataset.n2MailArchive==='yes'});
     });
     pane.querySelector('#n2DisclosureClose').onclick=()=>onBack?onBack():ui.closeModal();
   }

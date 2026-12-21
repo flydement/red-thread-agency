@@ -146,11 +146,15 @@
   }
   function actAs(c,action,kind,option='',signalKey='',persist=true){
     if(!c)return fail('须开启成人剧情，并使用现任成年伴侣之一的本人身份。');
+    const run=()=>runAct(c,action,kind,option,signalKey);
+    return persist?window.M3VenueInvites.saveAction(c.e,run):run();
+  }
+  function runAct(c,action,kind,option,signalKey){
     const {pair,entry,day,own,other}=c;
     if(action==='pause'||action==='resume'){
       pair.m34InvitePrefs={...pair.m34InvitePrefs,[own.id]:action==='resume'};
       if(action==='pause'&&c.waiting&&intimate(entry.kind,entry.option))closeEntry(c,entry.from===own.id?'withdrawn':'declined');
-      N().save();return {ok:true,msg:action==='pause'?'已暂停本人的自愿亲密邀约。未改变其他关系或数值。':'已恢复接收亲密邀约，仍须逐次以本人身份确认。'};
+      return {ok:true,msg:action==='pause'?'已暂停本人的自愿亲密邀约。未改变其他关系或数值。':'已恢复接收亲密邀约，仍须逐次以本人身份确认。'};
     }
     if(action==='send'){
       if(signalKey&&(window.M3HeartCards?.activeSignal(c)!==signalKey||
@@ -168,23 +172,23 @@
         ...(followupKind(kind)?{sourceDay:c.sourceDay}:{}),
         ...(option&&(kind==='closeness'||kind==='values'||kind==='body'||kind==='outing')?{option}:{})};
       const until=followupKind(kind)?Math.min(day+1,c.sourceDay+3):day+1;
-      if(persist)N().save();return {ok:true,msg:'已寄给现任伴侣，可在第 '+until+' 天结束前从个人来信答复。未扣费、未记次。'};
+      return {ok:true,msg:'已寄给现任伴侣，可在第 '+until+' 天结束前从个人来信答复。未扣费、未记次。'};
     }
     if(!c.waiting)return fail('这封邀约已处理或已过期。');
     if(action==='withdraw'){
       if(entry.from!==own.id)return fail('只有发起人能撤回。');
-      closeEntry(c,'withdrawn');N().save();return {ok:true,msg:'已撤回，不扣费、不扣关系数值。'};
+      closeEntry(c,'withdrawn');return {ok:true,msg:'已撤回，不扣费、不扣关系数值。'};
     }
     if(entry.to!==own.id)return fail('请切换到收件人。不能替对方答复。');
     if(action==='decline'){
       if(Object.hasOwn(declineNotes,option))entry.declineNote=option;
-      closeEntry(c,'declined');N().save();return {ok:true,msg:'已谢绝，不扣费、不扣关系数值。'};
+      closeEntry(c,'declined');return {ok:true,msg:'已谢绝，不扣费、不扣关系数值。'};
     }
     if(c.notYet)return fail('已约定明天再答复；现在可以谢绝，不能提前确认。');
     if(action==='defer'){
       if(!c.canDefer)return fail('这封邀约已经延后过，或今天是最后答复日。');
       entry.deferredOn=day;
-      N().save();return {ok:true,msg:'已改为明天再答复。暂缓不代表同意，不扣费、不记次。'};
+      return {ok:true,msg:'已改为明天再答复。暂缓不代表同意，不扣费、不记次。'};
     }
     if(action==='counter'){
       if(!intimate(entry.kind,entry.option))return fail('只能把亲密邀约改为另一项非亲密提议。');
@@ -192,7 +196,7 @@
       if(c.reasons[kind])return fail(c.reasons[kind]);
       closeEntry(c,'countered');
       pair.m34PartnerInvite={kind,from:own.id,to:other.id,day,status:'waiting',counter:true,...(kind==='outing'?{option}:{})};
-      N().save();return {ok:true,msg:'原邀约已结束，已改提「'+choices[kind].label+'」。等待原发起人用本人身份答复；未扣费、未记次。'};
+      return {ok:true,msg:'原邀约已结束，已改提「'+choices[kind].label+'」。等待原发起人用本人身份答复；未扣费、未记次。'};
     }
     if(action!=='accept')return fail('无法识别此操作。');
     const block=c.reasons[entry.kind]||(c.staleFollowup?'这场回访已失效，未改变任何数值。':'');
@@ -255,7 +259,7 @@
       for(const x of body.cost)if(x.cost>0)N().setEnergy(x.id,N().getEnergy(x.id)-x.cost);
       if(body.plan.memory)pair.m331Memories=[{pairKey:c.pairKey,day},...memories(c)].slice(0,3);
     }
-    closeEntry(c,'done');N().save();
+    closeEntry(c,'done');
     if(body)return {ok:true,msg:body.plan.line+' '+body.text+' 未扣款，不判定怀孕。'};
     if(entry.kind==='outing')return {ok:true,msg:themeNote+' 不计亲密次数。'};
     if(entry.kind==='values')return {ok:true,msg:'两人记下了这条约定：'+values[entry.option].line+' 未公开任何私事。'};
@@ -304,17 +308,14 @@
       }else if(pending){
         res=window.M386ExperienceDetails.withActivity(c.e,[own,other],el,()=>actAs(viewAs(entry.to),'accept',''));
       }else{
-        const old=pair.m34PartnerInvite,history=pair.m34InviteHistory,oldState=old?.status,oldBoundary=pair.m35BoundariesAgreement;
-        res=actAs(active,'send',kind,option,'',false);
-        if(res.ok){
+        res=window.M3VenueInvites.saveAction(c.e,()=>{
+          const sent=actAs(active,'send',kind,option,'',false);
+          if(!sent.ok)return sent;
           const recipient=viewAs(other.id);
-          res=recipient?.pair===pair&&recipient.entry===pair.m34PartnerInvite?window.M386ExperienceDetails.withActivity(c.e,[own,other],el,()=>actAs(recipient,'accept','')):fail('本次邀约没有写入。');
-          if(!res.ok){
-            if(old){old.status=oldState;pair.m34PartnerInvite=old;}else delete pair.m34PartnerInvite;
-            if(history===undefined)delete pair.m34InviteHistory;else pair.m34InviteHistory=history;
-            if(oldBoundary===undefined)delete pair.m35BoundariesAgreement;else pair.m35BoundariesAgreement=oldBoundary;
-          }
-        }
+          return recipient?.pair===pair&&recipient.entry===pair.m34PartnerInvite
+            ?window.M386ExperienceDetails.withActivity(c.e,[own,other],el,()=>actAs(recipient,'accept','','',false))
+            :fail('本次邀约没有写入。');
+        });
       }
       if(!res.ok)return show(res.msg);
       ui.renderAll();open(ui,res.msg,onBack,draft);document.querySelector('#m34InviteFeedback')?.focus({preventScroll:true});

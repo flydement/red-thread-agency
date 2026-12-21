@@ -282,15 +282,19 @@
   function fillCast(rows,chosen,fixed,rng=Math.random){
     const existing=new Set(chosen);
     if(fixed)existing.add(fixed.id);
-    const remaining=Math.max(0,MAX_CAST-existing.size),pool=rows.filter(p=>!existing.has(p.id));
+    const remaining=Math.max(0,MAX_CAST-existing.size),unique=new Map();
+    for(const p of rows)if(p?.id&&!existing.has(p.id)&&(!worker(p)||contactOK(p)))unique.set(p.id,p);
+    const pool=[...unique.values()];
     const draw=list=>list.length?list.splice(Math.floor(rng()*list.length),1)[0]:null;
     const workers=pool.filter(p=>worker(p)&&contactOK(p)),watchers=pool.filter(p=>!worker(p)),result=[];
-    // Reserve at most one eligible worker when there isn't an existing one.
-    // They are still only added to the cast, never automatically checked for interaction.
-    if(remaining&&!worker(fixed)&&!rows.some(p=>chosen.has(p.id)&&worker(p))){
+    // Reserve a worker if needed. Prefer observers for the other seats, then
+    // use remaining eligible workers instead of leaving available seats empty.
+    // Adding someone never marks interaction or confirmation.
+    if(remaining&&!worker(fixed)&&!rows.some(p=>chosen.has(p.id)&&worker(p)&&contactOK(p))){
       const workerChoice=draw(workers);if(workerChoice)result.push(workerChoice.id);
     }
-    while(result.length<remaining&&watchers.length)result.push(draw(watchers).id);
+    while(result.length<remaining&&(watchers.length||workers.length))
+      result.push(draw(watchers.length?watchers:workers).id);
     return result;
   }
   function open(ui,back,mode='',msg=''){
@@ -468,7 +472,8 @@
       },
       summary:()=>starId?'已选：'+(N().lookup(starId)?.name||'表演者'):'请选择一位表演者'});
     const renderCast=picker(rosterList,available.sort((a,b)=>Number(worker(b))-Number(worker(a))||a.name.localeCompare(b.name,'zh-CN')),{kind:'cast',
-      card:p=>(pass?'':presentLabel('present',p,'加入名单',chosen.has(p.id)))+
+      card:p=>worker(p)&&!contactOK(p)?'<small>工友须参与互动；此角色未开放互动，不能加入。</small>':
+        (pass?'':presentLabel('present',p,'加入名单',chosen.has(p.id)))+
         (contactOK(p)?presentLabel('interact',p,'参与互动',joined.has(p.id)):'<small>未开放互动，只可观看</small>'),
       onChoice:ev=>{
         if(!ev.target.matches('[data-m3169-present],[data-m3169-interact]'))return;
@@ -485,7 +490,9 @@
       const added=fillCast(available,chosen,locked);
       for(const id of added)chosen.add(id);
       renderCast?.showSelected();sync();
-      show({msg:added.length?'已随机补入 '+added.length+' 人，未替任何人勾选互动或确认。':'没有更多可补入的人选。'});
+      const poolShort=chosen.size+(locked?1:0)<MAX_CAST;
+      show({msg:added.length?'已随机补入 '+added.length+' 人，未替任何人勾选互动或确认。'+
+        (poolShort?'当前没有更多符合条件的人选。':''):'没有更多可补入的人选。'});
     });
     on('m3192AllInteract','click',()=>{
       const added=eligibleToJoin();
