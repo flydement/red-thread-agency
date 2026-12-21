@@ -25,8 +25,9 @@
   }
   const secret=(e,p,effect)=>p?.age>=18&&e.getUnspokenSecretEntries?.(p)?.some(x=>x.effect===effect)===true;
   const trait=(e,p)=>secret(e,p,'oral_master');
-  const anal=k=>k==='anal'||Object.hasOwn(window.M386ExperienceDetails?.stageDetails||{},k);
-  const categoryKeys=()=>[...Object.keys(window.M386ExperienceDetails?.actLabels||{}),'unclassified'];
+  const stageOnly=k=>Object.hasOwn(window.M386ExperienceDetails?.stageDetails||{},k);
+  const anal=k=>k==='anal'||stageOnly(k);
+  const categoryKeys=()=>[...Object.keys(window.M386ExperienceDetails?.actLabels||{}).filter(k=>!stageOnly(k)),'unclassified'];
   function pleasureTotals(e,id){
     const raw=row(e,id)?.pleasure154||{};
     const categories=Object.fromEntries(categoryKeys().map(k=>{
@@ -90,8 +91,10 @@
       if(!byId.has(a.id)||!byId.has(b.id)||a.id===b.id||!Number.isSafeInteger(qty)||qty<=0)return;
       rate(a,b,types,qty);rate(b,a,types,qty);
       const categories=[...new Set(types)].filter(k=>Object.hasOwn(window.M386ExperienceDetails?.actLabels||{},k)),times=BigInt(qty);
+      const scored=categories.filter(k=>!stageOnly(k));
       for(const [p,peer] of [[a,b],[b,a]]){
-        feel(p,peer,categories,times);
+        // An explicitly recorded show is not an unclassified intimate interaction.
+        if(scored.length||!categories.length)feel(p,peer,scored,times);
         paired.set(p.id,(paired.get(p.id)||0n)+times);
         const track=observed.get(p.id)||new Map();
         for(const k of categories)track.set(k,(track.get(k)||0n)+times);
@@ -114,7 +117,7 @@
         let covered=0n;
         if(!special)for(const k of Object.keys(window.M386ExperienceDetails?.actLabels||{})){
           const measured=min(remaining,max(0n,counts(next,k)-counts(then,k)-(observed.get(id)?.get(k)||0n)));
-          if(measured){feel(p,null,[k],measured);covered=max(covered,measured);}
+          if(measured){if(!stageOnly(k))feel(p,null,[k],measured);covered=max(covered,measured);}
         }
         if(remaining>covered)feel(p,null,[],remaining-covered);
       }
@@ -175,7 +178,7 @@
     return '<details class="profile-fold" id="m3154Pleasure"><summary>性快感 <span class="profile-fold-meta">'+
       format(score.mean)+'</span></summary><div class="m386-fold-content"><p>总分：<strong>'+format(score.mean)+
       '</strong> · '+fmt(score.count)+' 条分类评分</p><dl class="m399-performance-list">'+cells+'</dl>'+
-      '<p class="m386-caption">这是你自己的评分，不是对方满意度。总分按各分类记录次数加权；一场选多项，每项各记一次。未记录具体分类时列入「未分类」。从本版本起记录，不回填旧评分。</p></div></details>';
+      '<p class="m386-caption">这是你自己的评分，不是对方满意度。总分按各分类记录次数加权；一场选多项，每项各记一次；舞台表演不计入。未记录具体分类时列入「未分类」。从本版本起记录，不回填旧评分。</p></div></details>';
   }
   function markup(e,id){
     const q=totals(e,id), d=row(e,id)?.details386, cats=Object.entries(window.M386ExperienceDetails?.actLabels||{});
