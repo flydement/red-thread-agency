@@ -106,3 +106,9 @@
 .m3174-health-status li { padding:.35rem .55rem; border-radius:.45rem; background:#ede9db; color:#504034; }
 .m3174-health-status .m3174-health-warn { background:#faece6; color:#914339; }
 @media(max-width:480px){ .m3174-health-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.m3174-health-overall .m3174-health-card { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .55rem; }
+.m3174-health-grid .m3174-health-card { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.18rem .2rem; }
+.m3174-health-grid .m3174-health-card > dt:first-child,.m3174-health-grid .m3174-health-card > dd:nth-child(2) { grid-column:1/-1; }
+.m3179-clean-label,.m3179-clean-value { border-top:1px solid #e4dacc; padding-top:.25rem; align-self:stretch; }
+.m3179-clean-value { font-size:.88rem; font-variant-numeric:tabular-nums; }

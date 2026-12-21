@@ -26,7 +26,7 @@
   const presets={fifty:keys,contest:['vaginal']};
   const sources={spouse:'夫妻',dating:'情侣',outside:'第三者',anonymous:'匿名者',companion:'私密伴侣',neighbor:'友邻',
     booking:'街景私密预约',street:'其他街景邀约',club:'夜店·散场再约',hotel:'酒店入住',canary:'美丽金丝雀',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
-    feast:'人体盛宴',other:'其他'};
+    feast:'人体盛宴',industrial:'工厂表演互动',other:'其他'};
   const n=v=>typeof v==='bigint'&&v>=0n?v:typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):
     Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
   const min=(a,b)=>a<b?a:b;
@@ -58,7 +58,7 @@
     const manual=types??(clubActCounts?Object.keys(clubActCounts).filter(key=>clubActCounts[key]>0):
       plan?.key===identity(people)?plan.types:undefined);
     if(manual?.length)return manual.includes('vaginal')?pelvicReason(e,people):'';
-    if(manual&&activity==='club')return '';
+    if(manual&&['club','industrial'].includes(activity))return '';
     for(const [i,a] of people.entries())for(const b of people.slice(i+1))
       if(defaultPair(e,a,b)&&pelvicReason(e,[a,b]))return pelvicReason(e,[a,b]);
     return '';
@@ -274,7 +274,7 @@
       d.set(p.id,x);
     }
     if(preset)return d;
-    if(activity==='club'&&people.length===2){
+    if(['club','industrial'].includes(activity)&&people.length===2){
       const [a,b]=people,allowed=[...commonTypes(e,[a,b]),...stageKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k))].filter(k=>canApply(a,b,k));
       const entries=Object.entries(clubActCounts||{});
       const measured=entries.length&&entries.every(([k,n])=>allowed.includes(k)&&Number.isSafeInteger(n)&&n>0&&n<=occurrences)&&

@@ -122,6 +122,68 @@
     if(!saved()){wallet.personalBalance=before;restore(c.s,stateKey,old);return '旧版扣款待退回。';}
     c.book=c.s[stateKey];return '已退回旧版扣款 '+money(refund)+'。';
   }
+  const singleActs=Object.freeze({
+    crew_power:'vaginal',crew_dust:'vaginal',crew_site:'vaginal',
+    crew_finish:'oral',crew_back:'anal'
+  });
+  const queueTypes=['oral','vaginal','chest','anal'];
+  function queueRandom(seed){
+    let x=2166136261;
+    for(const ch of JSON.stringify(seed))x=Math.imul(x^ch.codePointAt(0),16777619);
+    return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
+  }
+  const canRecordVaginal=(e,pair)=>pair.some(p=>p.gender==='F')&&!window.M3174ProfileHealth?.pelvicReason(e,pair);
+  function experiencePlan(e,show,star,joined,fixed,byId,types){
+    const result=[];
+    for(const type of types){
+      let peers=joined.map(id=>byId.get(id));
+      if(Object.hasOwn(singleActs,type)){
+        const act=singleActs[type];
+        if(act==='vaginal')peers=peers.filter(p=>canRecordVaginal(e,[star,p]));
+        const other=peers.find(p=>p.id===fixed?.id)||peers.find(worker)||peers[0];
+        if(!other)return {error:'本节目没有符合条件的互动对象，未结算。'};
+        result.push({peer:other,occurrences:1,acts:{[act]:1}});
+      }
+      if(type==='crew_close'){
+        if(peers.some(p=>!canRecordVaginal(e,[star,p])))
+          return {error:'有互动组合不适用该节目，未结算。'};
+        for(const peer of peers)result.push({peer,occurrences:1,acts:{vaginal:1}});
+      }
+      if(type==='crew_queue')for(const peer of peers){
+        const roll=queueRandom(['factory-stage',show,star.id,peer.id]);
+        const pool=queueTypes.filter(act=>act!=='vaginal'||canRecordVaginal(e,[star,peer]));
+        const occurrences=1+Math.floor(roll()*5),acts={};
+        for(let i=0;i<occurrences;i++){
+          const act=pool[Math.floor(roll()*pool.length)];acts[act]=(acts[act]||0)+1;
+        }
+        result.push({peer,occurrences,acts});
+      }
+    }
+    return {result};
+  }
+  function recordExperience(e,star,plan){
+    const state=e.state,old=state.m36Experience;
+    const people=new Set([star,...plan.map(row=>row.peer)]),roster=window.FamilyLife?.roster?.(e);
+    for(const p of [...people])for(const copy of roster?.get(p.id)||[])people.add(copy);
+    const fields=['intimacyStatus','intimacyConfirmed','sexualHistoryLocked'];
+    const before=[...people].map(p=>[p,fields.map(key=>[key,Object.hasOwn(p,key),p[key]])]);
+    const undo=()=>{
+      restore(state,'m36Experience',old);
+      for(const [p,prior] of before)for(const [key,had,value] of prior){if(had)p[key]=value;else delete p[key];}
+    };
+    if(!plan.length)return {ok:true,undo:()=>{}};
+    state.m36Experience={...old};
+    const already=new Set();
+    for(const {peer,occurrences,acts} of plan){
+      const pair=[star,peer];
+      if(!window.PrivateHistory?.recordMany(e,pair,{activity:'industrial',occurrences,clubActCounts:acts,
+        groupSkipIds:pair.filter(p=>already.has(p.id)).map(p=>p.id)})){
+        undo();return {ok:false};
+      }
+      for(const p of pair)already.add(p.id);
+    }
+    return {ok:true,undo};
+  }
   function finish({mode,key,keys,trio=[],audience=[],interact=[],confirmed=[],serial=null,performStamp=null}={}){
     const c=ctx();
     if(!c)return fail('请在工业区以符合条件的成年角色参加。');
@@ -161,7 +223,7 @@
       return fail('其他互动者请从在场、自己认识的人里选。已确认的工友无需再次选择。');
     const all=[star.id,...cast];
     if((fixed?new Set([...confirmed,fixed.id]):new Set(confirmed)).size!==all.length||!all.every(id=>confirmed.includes(id)||id===fixed?.id))return fail('请让每一位到场角色分别确认。');
-    const pelvicTypes=new Set(['crew_power','crew_dust','crew_site','crew_trio','crew_close','crew_drill','crew_queue']);
+    const pelvicTypes=new Set(['crew_power','crew_dust','crew_site','crew_trio','crew_close','crew_drill']);
     for(const type of types)if(pelvicTypes.has(type)){
       const acting=type==='crew_trio'&&exactTrio(types)?trioCast:joined;
       const blocked=window.M3174ProfileHealth?.pelvicReason(c.e,[star,...acting.map(id=>byId.get(id))]);
@@ -169,6 +231,8 @@
     }
     const show=(c.book.shows||0)+1;
     if(!Number.isSafeInteger(show)||show<1)return fail('场次编号异常。');
+    const records=experiencePlan(c.e,show,star,joined,fixed,byId,types);
+    if(records.error)return fail(records.error);
     const oldStats=c.s.m393PerformanceStats,bookBefore=c.s[stateKey];
     let next=oldStats;
     for(const type of types){
@@ -184,6 +248,8 @@
     const payee=N().profile(c.a.id),balance=payee.personalBalance,
       wage=watch?rewardOf(c.a,pass):types.reduce((sum,type)=>sum+get(type).price,0),refund=watch?oldDebit(pass):0;
     if(!N().credit(wage+refund,c.a.id,{source:'personal'}))return fail('个人钱包达上限，无法领取本场奖励。');
+    const recorded=recordExperience(c.e,star,records.result);
+    if(!recorded.ok){payee.personalBalance=balance;return fail('实际互动记录未写入，未结算本场。');}
     const undoHealth=[];
     if(types.includes('crew_power')&&window.M3174ProfileHealth?.applyStagePelvicInjury){
       for(const id of new Set([star.id,...joined])){
@@ -198,10 +264,11 @@
     c.s.m393PerformanceStats=next;c.s[stateKey]={...c.book,shows:show,tickets,performers};
     if(!saved()){
       undoHealth.forEach(undo=>undo());
+      recorded.undo();
       payee.personalBalance=balance;restore(c.s,'m393PerformanceStats',oldStats);restore(c.s,stateKey,bookBefore);
       return fail('存档失败，未计次或发放收入，可重试。');
     }
-    return {ok:true,msg:'已完成 '+types.length+' 项节目。已到账 '+money(wage)+'，计入观演次数。'+(undoHealth.length?'已记录本场产生的特殊状态，可在「我的档案」查看。':'')+(refund?'另退回旧版扣款 '+money(refund)+'。':'')};
+    return {ok:true,msg:'已完成 '+types.length+' 项节目。已到账 '+money(wage)+'，计入观演次数。'+(records.result.length?'实际互动已按分类计次；对象按人去重。':'')+(undoHealth.length?'已记录本场产生的特殊状态，可在「我的档案」查看。':'')+(refund?'另退回旧版扣款 '+money(refund)+'。':'')};
   }
   const money=n=>'¥'+Number(n).toLocaleString('zh-CN');
   function fillCast(rows,chosen,fixed,rng=Math.random){

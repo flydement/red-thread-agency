@@ -18,10 +18,11 @@
   }
   function read(e,id){
     const raw=stored(e,id);
-    const slots=raw?.parts;
-    return {overall:bound(raw?.overall),parts:bodyParts.map(([key,label])=>({
+    const slots=raw?.parts,clean=raw?.cleanliness,cleanParts=clean?.parts;
+    return {overall:bound(raw?.overall),overallCleanliness:bound(clean?.overall),parts:bodyParts.map(([key,label])=>({
       id:key,label,
-      value:bound(Object.hasOwn(slots||{},key)?slots[key]:undefined)
+      value:bound(Object.hasOwn(slots||{},key)?slots[key]:undefined),
+      cleanliness:bound(Object.hasOwn(cleanParts||{},key)?cleanParts[key]:undefined)
     }))};
   }
   const pelvicScore=(e,id)=>bound(stored(e,id)?.parts?.pelvis);
@@ -40,14 +41,15 @@
   }
   function markup(e,id,context={}){
     if(!id)return '';
-    const {overall,parts}=read(e,id),current=statuses(context);
+    const {overall,overallCleanliness,parts}=read(e,id),current=statuses(context);
     if(stored(e,id)?.conditions?.stage_pelvic_injury===true)
       current.push({id:'stage_pelvic_injury',label:'阴部·阴道撕裂',warn:true});
-    const row=({id,label,value})=>'<div class="m3174-health-card" data-m3174-health="'+id+'">'+
-      '<dt>'+label+'健康度</dt><dd><strong>'+value+'</strong><small> / 100</small></dd></div>';
+    const row=({id,label,value,cleanliness})=>'<div class="m3174-health-card" data-m3174-health="'+id+'">'+
+      '<dt>'+label+'健康度</dt><dd><strong>'+value+'</strong><small> / 100</small></dd>'+
+      '<dt class="m3179-clean-label">整洁度</dt><dd class="m3179-clean-value"><b>'+cleanliness+'</b><small> / 100</small></dd></div>';
     return '<details id="m3174ProfileHealth" class="profile-fold county-plan" open>'+
       '<summary>状态值</summary><div class="m3174-health-sections">'+
-      '<dl class="m3174-health-overall">'+row({id:'overall',label:'个人',value:overall})+'</dl>'+
+      '<dl class="m3174-health-overall">'+row({id:'overall',label:'个人',value:overall,cleanliness:overallCleanliness})+'</dl>'+
       '<section aria-labelledby="m3174HealthParts"><h3 id="m3174HealthParts">部位健康度</h3>'+
       '<dl class="m3174-health-grid">'+parts.map(row).join('')+'</dl></section>'+
       '<section aria-labelledby="m3174HealthSpecial"><h3 id="m3174HealthSpecial">特殊状态</h3>'+

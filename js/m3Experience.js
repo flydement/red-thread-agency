@@ -164,9 +164,13 @@
         ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+increment).toString(),sharedUnprotected343:unsafe}:{}),
         ...(countForRank?{count:(count(e,id)+increment).toString(),rankEvents335:(normalize(row.rankEvents335)+increment).toString()}:{})});
     }
-    for(const {a,b,qty} of harmonies.values())window.M3123Harmony?.encounter(e,a,b,qty);
-    if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,participants,activity);
-    quality?.notify();
+    // Factory shows are a saved batch. Do not emit unrelated relationship and
+    // quest effects before the entire stage settlement is successfully saved.
+    if(activity!=='industrial'){
+      for(const {a,b,qty} of harmonies.values())window.M3123Harmony?.encounter(e,a,b,qty);
+      if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,participants,activity);
+      quality?.notify();
+    }
   }
   function contestStats(e,id){
     const row=entry(e,id);

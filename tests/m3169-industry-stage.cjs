@@ -162,6 +162,40 @@ const {chromium}=require('playwright');
      return [blocked.ok,blocked.msg.includes('60'),noPay,blockedVaginal,okayOther,below,boundary];
    });
    assert.deepEqual(recoveryGate,[false,true,true,false,true,true,false]);
+   const factoryCounts=await page.evaluate(()=>{
+     const e=GameEngine,t=M3169IndustryStage,D=M386ExperienceDetails,star='i-s';
+     const peers=['i-w','i-a','i-extra-2'],viewer='i-extra-3',audience=[...peers,viewer],all=[star,...audience];
+     const exp=id=>Number(M3Experience.summary(e,id).total);
+     const source=id=>Number(D.report(e,id,BigInt(exp(id))).bySource.industrial||0n);
+     const count=()=>all.map(exp),base=count(),origSource=source(star);
+     const toRun=keys=>({mode:'perform',keys,audience,interact:peers,confirmed:all,performStamp:e.state.m3169IndustryStage.shows});
+     const r=t.finish(toRun(['crew_queue'])),after=count(),queue=after.map((n,i)=>n-base[i]);
+     const queueSource=source(star)-origSource;
+     const beforeNew=D.report(e,star,BigInt(exp(star))).categories;
+     const keys=['crew_power','crew_dust','crew_site','crew_finish','crew_back','crew_close'];
+     const save=N2.save;N2.save=()=>false;
+     const rejected=t.finish(toRun(keys));N2.save=save;
+     const unchanged=count().every((n,i)=>n===after[i]);
+     const fixedRequest=toRun(keys),fixed=t.finish(fixedRequest),duplicate=t.finish(fixedRequest);
+     const diff=D.report(e,star,BigInt(exp(star))).categories,reportKeys=['vaginal','oral','anal'];
+     const ratios=reportKeys.map(k=>Number(diff[k]-beforeNew[k]));
+     const shared=(e.state.m36Experience['p:'+star].shared335||{});
+     return {queueOK:r.ok,queue,queueSource,rolledBack:!rejected.ok&&unchanged,fixed:fixed.ok,
+       increase:exp(star)-after[0],ratios,duplicates:duplicate.ok,viewer:exp(viewer)-base.at(-1),
+       knownPeers:peers.every(id=>BigInt(shared['p:'+id]||0)>0n),
+       viewerMissing:!shared['p:'+viewer],unique:Number(D.peopleCount(e,star))};
+   });
+   assert.equal(factoryCounts.queueOK,true);
+   assert(factoryCounts.queue.slice(1,4).every(x=>x>=1&&x<=5));
+   assert.equal(factoryCounts.queue[0],factoryCounts.queue.slice(1,4).reduce((a,b)=>a+b,0));
+   assert.equal(factoryCounts.queue[0],factoryCounts.queueSource);
+   assert.equal(factoryCounts.queue[4],0);
+   assert.deepEqual(factoryCounts.ratios,[6,1,1]);
+   assert.equal(factoryCounts.increase,8);
+   assert(factoryCounts.rolledBack&&factoryCounts.fixed&&factoryCounts.knownPeers&&factoryCounts.viewerMissing);
+   assert.equal(factoryCounts.duplicates,false);assert.equal(factoryCounts.viewer,0);
+   assert(factoryCounts.unique>=3);
+
 
 
    assert.deepEqual(errors,[]);
