@@ -2,16 +2,18 @@
 (() => {
   const defaults=100;
   const bound=value=>Number.isFinite(value)?Math.max(0,Math.min(100,Math.round(value))):defaults;
-  // Use the body-score screen's set of regions, regardless of worn equipment.
-  const bodyParts=()=>window.M3Body?.parts||[];
-  const healthNames={head:'头部',hands:'手部',belly:'腹部',bottom:'下身',legs:'腿部',feet:'足部'};
+  // Health has its own anatomy list. Retain matching keys from existing saves.
+  const bodyParts=Object.freeze([
+    ['head','头部'],['mouth','口部'],['hands','手部'],['feet','足部'],['chest','胸部'],
+    ['upper','身体'],['hips','屁股'],['belly','腹部'],['pelvis','阴部'],['anus','肛门']
+  ].map(Object.freeze));
   // Health is independent of equipment, presentation, energy and body-score.
   // Missing fields in existing saves mean full health; rendering never mutates the save.
   function read(e,id){
     const raw=e?.state?.n2?.profiles?.['p:'+id]?.health174;
     const slots=raw?.parts;
-    return {overall:bound(raw?.overall),parts:bodyParts().map(({id:key,label})=>({
-      id:key,label:healthNames[key]||label,
+    return {overall:bound(raw?.overall),parts:bodyParts.map(([key,label])=>({
+      id:key,label,
       value:bound(Object.hasOwn(slots||{},key)?slots[key]:undefined)
     }))};
   }
