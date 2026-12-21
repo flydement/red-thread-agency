@@ -138,3 +138,10 @@
 #m3IncomeFeedback:not(:empty) {background:#edf2e9;border-radius:.6rem;padding:.6rem .8rem;}
 #m3Income .county-plan {margin-block:.65rem;}
 #m3Income .county-choices > button {min-height:44px;}
+
+#n2VoluntaryDisclosure .m3120-disclosure-group { display:grid; gap:.45rem; margin-block:.7rem; min-width:0; }
+#n2VoluntaryDisclosure .m3120-disclosure-group h4 { font-size:.95rem; margin:0; color:#684b3c; }
+#n2VoluntaryDisclosure [data-m3120-offer] { display:grid; gap:.35rem; min-width:0; }
+#n2VoluntaryDisclosure [data-m3120-offer] :is(p,label) { margin:0; }
+#n2VoluntaryDisclosure [data-m3120-offer] label { min-height:44px; }
+#n2VoluntaryDisclosure [data-m3120-offer] button { justify-self:start; }

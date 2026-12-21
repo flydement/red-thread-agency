@@ -118,7 +118,7 @@
     const prog=cats.map(([k,label])=>{
       const level=skill(d,k),completed=counts(d,k);
       return '<div class="m386-metric"><dt>'+html(label.replace(/（[^（）]*）$/,''))+'</dt>'+
-        '<dd>'+level+' <small>/ 100</small></dd><small>'+ (level===100?'已满级':'距下一级 '+(10n-completed%10n)+' 次')+'</small></div>';
+        '<dd>'+level+' <small>/ 100</small></dd><dd class="m3120-skill-progress">'+ (level===100?'已满级':'距下一级 '+(10n-completed%10n)+' 次')+'</dd></div>';
     }).join('');
     return '<section class="m386-stat-sheet m3115-quality" aria-label="亲密活动成长">'+
       '<details class="m386-subfold" id="m3115Satisfaction"><summary>性交满意度 <span>'+

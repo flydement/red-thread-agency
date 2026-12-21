@@ -144,10 +144,22 @@
 .m399-performance-list dd small { font-size: inherit; }
 .m399-performance .m386-caption { margin: .5rem 0 0; font-size: .82rem; line-height: 1.45; color: #604f42; }
 
-.m3115-quality{margin-block:12px}
-.m3115-quality .m386-subfold summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.m3115-quality .m386-subfold summary span{font-size:.85em;color:#68564a;white-space:nowrap}
-.m3115-quality .m386-metric dt{overflow-wrap:anywhere}
+
+.m3115-quality { display:grid; gap:.6rem; min-width:0; margin-block:.65rem; }
+.m3115-quality .m386-subfold { min-width:0; border:1px solid #dfd1bc; border-radius:.55rem; background:#faf5eb; }
+.m3115-quality .m386-subfold > summary { display:flex; align-items:center; gap:.45rem; min-height:44px; padding:.38rem .65rem; line-height:1.35; cursor:pointer; list-style:none; font-weight:700; }
+.m3115-quality .m386-subfold > summary::-webkit-details-marker { display:none; }
+.m3115-quality .m386-subfold > summary::before { content:'›'; color:#67503c; }
+.m3115-quality .m386-subfold[open] > summary::before { transform:rotate(90deg); }
+.m3115-quality .m386-subfold summary span { margin-inline-start:auto; font-size:.85em; color:#68564a; white-space:nowrap; }
+.m3115-quality .m386-fold-content { display:grid; gap:.55rem; min-width:0; padding:0 .6rem .65rem; }
+.m3115-quality .m386-fold-content > p { margin:0; font-size:.85rem; color:#604f42; line-height:1.5; }
+.m3115-quality .m386-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin:0; }
+.m3115-quality .m386-metric { display:grid; align-content:start; gap:.18rem; min-width:0; border:1px solid #dfd1bc; border-radius:.48rem; background:#fcf8f0; padding:.45rem .5rem; }
+.m3115-quality .m386-metric dt { color:#604f42; font-size:.85rem; overflow-wrap:anywhere; }
+.m3115-quality .m386-metric dd { margin:0; font-size:1.03rem; line-height:1.25; font-weight:750; font-variant-numeric:tabular-nums; }
+.m3115-quality .m386-metric small,.m3115-quality .m386-metric dd.m3120-skill-progress { font-size:.78rem; font-weight:500; color:#604f42; }
+
 
 #m36Experience .m3119-theatre-settings,
 #m36Experience .m3119-profile-extras { display:grid; gap:.65rem; min-width:0; }
