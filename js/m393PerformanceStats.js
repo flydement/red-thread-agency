@@ -88,13 +88,18 @@
         '<p class="m386-caption">还没有完成的表演记录。普通活动和旧档不会补算。</p>')+'</div></details>';
   }
   const personalLabels={shows:['登台场次','场'],watch:['观看次数','次'],joined:['互动次数','次']};
+  function personalRows(values){
+    return '<dl class="m399-performance-list">'+Object.keys(personalLabels).map(k=>
+      '<div data-performance="'+k+'"><dt>'+personalLabels[k][0]+'</dt><dd>'+fmt(values[k])+
+      ' <small>'+personalLabels[k][1]+'</small></dd></div>').join('')+'</dl>';
+  }
   function personalMarkup(e,id){
     if(!allowed(id))return '';
     const data=personalSummary(e,id);
-    return '<details id="m399PersonalPerformance" class="m386-subfold"><summary>性表演统计</summary>'+
-      '<div class="m386-fold-content"><h4 class="m386-subhead">总计</h4>'+metrics(data.totals,personalLabels)+
+    return '<details id="m399PersonalPerformance" class="m386-subfold m399-performance"><summary>性表演统计</summary>'+
+      '<div class="m386-fold-content"><h4 class="m386-subhead">总计</h4>'+personalRows(data.totals)+
       '<h4 class="m393-performance-heading">按节目分类</h4>'+
-      (data.types.length?data.types.map(row=>'<section class="m393-performance-type"><h5>'+escape(row.label)+'</h5>'+metrics(row,personalLabels)+'</section>').join(''):
+      (data.types.length?data.types.map(row=>'<section class="m393-performance-type"><h5>'+escape(row.label)+'</h5>'+personalRows(row)+'</section>').join(''):
       '<p class="m386-caption">当前没有记录。</p>')+
       '<p class="m386-caption">这里记录的是本人登台、观看或互动。发生互动也计入同场观看次数。旧档未记录个人观演明细的场次不补算。</p></div></details>';
   }

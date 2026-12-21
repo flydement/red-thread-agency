@@ -387,9 +387,6 @@
     const activityTotals='<div class="m386-group-strip"><span>两人及以上</span><strong>'+format(q.groups)+
       ' 次</strong><small>'+format(q.groupPeers)+' 对象人次</small></div>';
     return '<div id="m386ExperienceBreakdown">'+
-      '<dl class="m386-metrics"><div class="m386-metric" data-experience-metric="people"><dt>性交人数</dt><dd>'+
-      format(peopleCount(e,id))+' <small>人</small></dd></div></dl>'+
-      '<p class="m386-caption">本人不计。同一位已记录的对象只算一次；五十度灰每场计 50 人，人体盛宴每场计 5 人。其他没有对象记录的旧档不补猜。</p>'+
       fold('类型明细',cells(types,q.categories)+
         fold('特殊分类',cells(shortSpecialLabels,q.categories))+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
@@ -400,5 +397,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,peopleCount,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,actLabels:range});
 })();

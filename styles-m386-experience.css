@@ -109,3 +109,37 @@
 .m3104-activity [data-m398-sobriety] { margin:.55rem 0 0; border:1px solid var(--border-ink); border-radius:8px; }
 .m3104-rules .m386-fold-content > div { padding:.36rem 0; border-bottom:1px solid var(--border-ink); }
 .m3104-rules .m386-fold-content dd { margin:0; font-size:13px; color:var(--text-muted); }
+
+#m36Experience .m3108-stats-title { margin: 0; font: inherit; font-weight: 750; }
+#m36Experience .m3108-stats-overview > .m386-metric {
+  border-color: #b9d0c5; background: #edf2e9; color: #214e41;
+}
+#m36Experience .m3108-stats-overview dt { color: inherit; }
+#m36Experience .m3108-stats-overview dd { font-size: clamp(1.1rem, 4vw, 1.5rem); font-variant-numeric: tabular-nums; }
+
+/* Personal activity sheet also renders outside the experience panel. */
+.m399-performance {
+  min-width: 0; border: 1px solid #dfd1bc; border-radius: .55rem; background: #faf5eb;
+}
+.m399-performance > summary {
+  display: flex; align-items: center; gap: .45rem; min-height: 44px; padding: .38rem .65rem;
+  cursor: pointer; list-style: none; line-height: 1.35; font-weight: 700;
+}
+.m399-performance > summary::-webkit-details-marker { display: none; }
+.m399-performance > summary::before { content: '›'; font-weight: 750; color: #67503c; }
+.m399-performance[open] > summary::before { transform: rotate(90deg); }
+.m399-performance > .m386-fold-content { min-width: 0; padding: .1rem .6rem .65rem; }
+.m399-performance h4 { margin: .55rem 0 .32rem; font-size: .92rem; }
+.m399-performance .m393-performance-type { margin: .4rem 0; }
+.m399-performance h5 { margin: 0 0 .24rem; font-size: .88rem; overflow-wrap: anywhere; }
+.m399-performance-list {
+  margin: 0; padding: .15rem .6rem; border: 1px solid #dfd1bc; border-radius: .55rem; background: #fffaf2;
+}
+.m399-performance-list > div {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: .5rem;
+  padding: .36rem 0; line-height: 1.35; font-size: .88rem;
+}
+.m399-performance-list > div + div { border-top: 1px solid #ede0d1; }
+.m399-performance-list dd { margin: 0; color: #713e36; font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
+.m399-performance-list dd small { font-size: inherit; }
+.m399-performance .m386-caption { margin: .5rem 0 0; font-size: .82rem; line-height: 1.45; color: #604f42; }
