@@ -1,0 +1,22 @@
+#m3LifePlan .m3109-plan-fold { border:1px solid #dfd1bc; border-radius:.65rem; background:#faf5eb; min-width:0; }
+#m3LifePlan .m3109-plan-fold > summary { min-height:44px; padding:.55rem .7rem; cursor:pointer; font-weight:700; }
+#m3LifePlan .m3109-plan-fold > p { margin:0 .7rem .65rem; }
+#m3LifePlan .m3109-plan-cards { display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; padding:0 .55rem .55rem; }
+#m3LifePlan .m3109-plan-card { display:grid; align-content:start; min-width:0; gap:.35rem; padding:.62rem; border:1px solid #dfd1bc; border-radius:.55rem; background:#fffaf2; }
+#m3LifePlan .m3109-plan-card.is-current { border-color:#93b6a6; }
+#m3LifePlan .m3109-plan-card-head, #m3LifePlan .m3109-plan-card-foot { display:flex; align-items:center; justify-content:space-between; gap:.35rem .55rem; min-width:0; }
+#m3LifePlan .m3109-plan-card-head h3 { margin:0; font-size:1rem; line-height:1.25; }
+#m3LifePlan .m3109-plan-card-head span { border-radius:2rem; padding:.13rem .45rem; background:#eee3d3; color:#684833; font-size:.8rem; font-weight:700; }
+#m3LifePlan .m3109-plan-card > p { margin:0; color:#625146; font-size:.85rem; line-height:1.45; }
+#m3LifePlan .m3109-plan-card-foot { align-self:end; flex-wrap:wrap; margin-top:.15rem; border-top:1px solid #eee2d1; padding-top:.38rem; font-size:.82rem; }
+#m3LifePlan .m3109-plan-card-foot > div { min-width:0; }
+#m3LifePlan .m3109-plan-card-foot small { display:block; font-size:.78rem; color:#625146; }
+#m3LifePlan .m3109-plan-card-foot button { min-height:44px; flex:none; margin-inline-start:auto; font-size:.83rem; padding:.35rem .6rem; }
+#m3LifePlan .m3109-stage-list { margin:.2rem 0 0; padding-inline-start:1.25rem; font-size:.83rem; line-height:1.45; }
+#m3LifePlan .m3109-stage-list [aria-current="step"] { color:#205645; font-weight:700; }
+#m3LifePlan .m3109-current-objective { margin:.25rem 0; }
+@media(min-width:680px) {
+  #m3LifePlan .m3109-plan-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #m3LifePlan .m3109-plan-card { grid-template-rows:auto auto auto 1fr; }
+  #m3LifePlan .m3109-plan-card-foot { grid-row:4; }
+}
