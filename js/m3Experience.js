@@ -26,7 +26,8 @@
     const row=entry(e,id);
     return {points:normalize(row?.trainingPoints),courses:normalize(row?.trainingCourses)};
   };
-  const indexFor=(e,id)=>count(e,id)+trainingStats(e,id).points;
+  const performancePoints=(e,id)=>window.M393PerformanceStats?.summary(e,id).totals.shows??0n;
+  const indexFor=(e,id)=>count(e,id)+trainingStats(e,id).points+performancePoints(e,id);
   const trainingTiers=Object.freeze([10,50,100,250,500].map((points,i)=>Object.freeze({
     points,price:points*200,days:[1,2,3,5,7][i]
   })));
@@ -234,7 +235,8 @@
       '<p>培训不计人次。共同参与不等于坦白；旧档未注明安全措施时记作使用。</p>'+
       '<p>旧档按默认分类，原总次数保留。默认分类不改实际关系和坦白记录。</p></div></details></section>';
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+
-      audit+(details?.settingsMarkup(E(),p.id)||'')+'<p class="item-desc">性知识培训加分 '+fmt(trained)+' 点。</p>'+
+      audit+(details?.settingsMarkup(E(),p.id)||'')+(window.M394Theatre?.settingsMarkup(E(),p.id)||'')+
+      '<p class="item-desc">性表演加分 '+fmt(performancePoints(E(),p.id))+' 点（每完成一场 +1）。</p>'+'<p class="item-desc">性知识培训加分 '+fmt(trained)+' 点。</p>'+
       '<p class="item-desc">'+(r.next?'下一级「'+r.next.title+'」需 '+r.next.at.toLocaleString('zh-CN')+' 点。':
         '已是最高显示等级，指数继续累计；每满 100 点，基础酬金增加 ¥50。')+'</p>'+
       '<p class="item-desc">达到 12 级后，完成宜家酒店或金钱当铺的私密项目可另获经验酬金。'+

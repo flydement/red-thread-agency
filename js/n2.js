@@ -708,6 +708,7 @@
     });
     window.M390Culture?.mountProfile(a);
     window.M386ExperienceDetails?.bind(document,a.id);
+    window.M394Theatre?.bindSettings(document,a.id);
     document.getElementById('m36ReceiveHotel')?.addEventListener('change',ev=>{
       if(actor()?.id!==a.id||!window.M3Experience.setMail(ev.target.checked))return;
       document.getElementById('m36MailStatus').textContent=ev.target.checked?

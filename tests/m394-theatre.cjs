@@ -14,8 +14,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const a=person('演员甲','脱衣舞女'),b=person('观众乙','教师'),c=person('观众丙','医生'),d=person('演员丁','失足妇女');
     e.state.members=[a,b,c,d];e.state.marriages=[];e.state.friends=[];e.state.dating=[];
     e.state.currentScene='nightclub';e.state.period=2;N2.select(GameUI,a.id);e.state.currentScene='nightclub';
-    for(const z of [a,b,c,d])N2.profile(z.id).personalBalance=10000;
-    e.state.m393PerformanceStats={'p:演员甲':{types:{dance:{label:'舞台舞蹈',shows:'109'}}}};
+    for(const z of [a,b,c,d])Object.assign(N2.profile(z.id),{personalBalance:10000,flirt:0,appeal:0});
+    Object.assign(N2.profile(a.id),{bodyCare:{baseScore:700},flirt:80,appeal:100});
+    e.state.m393PerformanceStats={'p:演员甲':{types:{cactus:{label:'屄入仙人掌',shows:'109'},dance:{label:'舞台舞蹈',shows:'7'}}}};
     N2.save();N2Gossip.open(GameUI,N2Town.host().id);
   });
   await p.evaluate(()=>{GameEngine.state.period=1;N2Gossip.open(GameUI,N2Town.host().id);});
@@ -29,19 +30,31 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await p.locator('#n2PersonalSettings').evaluate(b=>b.click());
   assert.equal(await p.locator('#n2TheatrePerformanceOptIn').isChecked(),false);
   await p.locator('#n2TheatrePerformanceOptIn').check();await p.locator('#n2SaveSettings').click();
+  await p.evaluate(()=>N2.openOwnProfile(GameUI));
+  await p.locator('#m36Experience > summary').click();
+  await p.getByText('性表演类型',{exact:false}).filter({hasText:'1 / 1'}).click();
+  await p.locator('[data-m395-program="cactus"]').uncheck();
+  await p.evaluate(()=>N2Gossip.open(GameUI,N2Town.host().id));
+  await p.locator('#m394TheatreHost').click();await p.locator('#m394Perform').click();
+  assert.match(await p.locator('#m394Theatre').innerText(),/没有已勾选的节目/);
+  await p.evaluate(()=>N2.openOwnProfile(GameUI));
+  await p.locator('#m36Experience > summary').click();
+  await p.getByText('性表演类型',{exact:false}).filter({hasText:'0 / 1'}).click();
+  await p.locator('[data-m395-program="cactus"]').check();
   await p.evaluate(()=>N2Gossip.open(GameUI,N2Town.host().id));
   await p.locator('#m394TheatreHost').click();await p.locator('#m394Perform').click();
   const check=(k,v)=>p.locator('#m394Theatre input[name="'+k+'"][value="'+v+'"]');
-  await check('program','dance').check();await check('program','cabaret').check();
+  assert.equal(await p.locator('#m394Theatre [name=program]').count(),1);
+  await check('program','cactus').check();
   await check('watch','观众乙').check();await check('interact','观众丙').check();
-  assert.match(await p.locator('#m394Quote').innerText(),/3,150/);
+  assert.match(await p.locator('#m394Quote').innerText(),/2,227/);
   assert(await p.locator('#m394Finish').isDisabled());
   await check('confirm','演员甲').check();await check('confirm','观众乙').check();await check('confirm','观众丙').check();
-  await check('program','cabaret').uncheck();assert(await p.locator('#m394Finish').isDisabled());
-  await check('program','cabaret').check();
+  await check('program','cactus').uncheck();assert(await p.locator('#m394Finish').isDisabled());
+  await check('program','cactus').check();
   await check('confirm','演员甲').check();await check('confirm','观众乙').check();await check('confirm','观众丙').check();
   await p.locator('#m394Finish').click();
-  assert.match(await p.locator('#m394Theatre').innerText(),/到账 ¥3,150.*2 场.*观看 2 人次.*互动 2 次/s);
+  assert.match(await p.locator('#m394Theatre').innerText(),/到账 ¥2,227.*指数 \+1 点.*身体值加成.*165.*风骚值加成.*165.*性感值加成.*247.*1 场.*观看 1 人次.*互动 1 次/s);
   assert(await p.locator('#m394Theatre').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   await p.evaluate(()=>{
     N2.select(GameUI,'观众乙');GameEngine.state.currentScene='nightclub';GameEngine.state.period=2;
@@ -51,6 +64,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await p.locator('#m394TheatreHost').click();
   await p.locator('#m394Watch').click();
   assert.deepEqual(await p.locator('#m394Lead option').allTextContents(),['请选择','演员甲 · 脱衣舞女','演员丁 · 失足妇女']);
+  await p.locator('#m394Lead').selectOption('演员甲');
+  assert.deepEqual(await p.locator('#m394Program option').allTextContents(),['请选择','屄入仙人掌']);
   await p.locator('#m394Lead').selectOption('演员丁');
   await p.locator('#m394Program').selectOption({label:'屄入仙人掌'});await check('join','yes').check();
   assert.match(await p.locator('#m394Quote').innerText(),/700/);
@@ -69,14 +84,15 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const blocked=t.finish({...view,mode:'perform',stamp:{...stamp,serial:s.m394Theatre.serial},watch:['演员甲'],interact:[],confirmed:[a.id,'演员甲']});
     a.gender=oldGender;a.job=oldJob;delete n.profile(a.id).theatrePerformanceEnabled;
     const row=M393PerformanceStats.summary(e,'演员丁').totals;
-    return {reject:reject.ok,blocked:blocked.ok,balances,accepted:accepted.ok,duplicate:duplicate.ok,
+    return {indices:['演员甲','演员丁','观众乙'].map(id=>Number(M3Experience.indexFor(e,id))),reject:reject.ok,blocked:blocked.ok,balances,accepted:accepted.ok,duplicate:duplicate.ok,
       rate:[100,101,109,110,119,120].map(x=>Number(t.rate(x))),
       row:[Number(row.shows),Number(row.audience),Number(row.interactions)],general:Number(M3Experience.summary(e,'演员甲').total)};
   });
-  assert.deepEqual(result,{reject:false,blocked:false,balances:[13150,11000,9300],accepted:true,duplicate:false,rate:[500,500,500,550,550,600],row:[2,1,1],general:0});
+  assert.deepEqual(result,{indices:[117,2,0],reject:false,blocked:false,balances:[12227,11000,9300],accepted:true,duplicate:false,rate:[500,500,500,550,550,600],row:[2,1,1],general:0});
   await p.reload({waitUntil:'domcontentloaded'});
   assert.deepEqual(await p.evaluate(()=>[N2.balance('观众乙','personal'),N2.balance('演员丁','personal'),
-    Number(M393PerformanceStats.summary(GameEngine,'演员丁').totals.shows)]),[8800,11500,2]);
+    Number(M393PerformanceStats.summary(GameEngine,'演员丁').totals.shows),
+    N2.profile('演员甲').theatrePrograms395]),[8800,11500,2,['cactus']]);
   assert.deepEqual(errors,[]);await p.close();console.log('PASS',width,height,'entry, opt-in, per-type thresholds, wallets and reload');
  }
  }finally{await browser.close();}

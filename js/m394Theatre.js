@@ -3,7 +3,41 @@
   const E=()=>window.GameEngine,N=()=>window.N2,S=()=>window.M393PerformanceStats;
   const price=500,surcharge=200,max=12,maxMoney=1000000000n;
   // Programme titles are labels only; no acts or injury mechanics are simulated.
-  const types=Object.freeze({dance:'舞台舞蹈',cabaret:'主题走秀',improv:'即兴小剧场', cactus:'屄入仙人掌'});
+  const types=Object.freeze({cactus:'屄入仙人掌'});
+  const typeEntries=Object.entries(types), prefKey='theatrePrograms395';
+  function programsFor(e,id){
+    const saved=e.state.n2?.profiles?.['p:'+id]?.[prefKey];
+    return Array.isArray(saved)?typeEntries.filter(([key])=>saved.includes(key)):typeEntries;
+  }
+  function settingsMarkup(e,id){
+    const a=N().actor();
+    if(a?.id!==id||a.gender!=='F'||!adult(a))return '';
+    const enabled=new Set(programsFor(e,id).map(([key])=>key));
+    return '<details class="m386-subfold"><summary>性表演类型 <span>'+enabled.size+' / '+typeEntries.length+'</span></summary>'+
+      '<div class="m386-fold-content" id="m395TheatrePreferences"><p class="m386-caption">只勾选你愿意上演的节目。设置会用于本人登台和剧场观众选节目，不会自动开启登台。</p>'+
+      typeEntries.map(([key,label])=>'<label class="county-opt"><input type="checkbox" data-m395-program="'+key+'" '+(enabled.has(key)?'checked':'')+'>'+label+'</label>').join('')+
+      '<p role="status" class="m386-caption" id="m395TheatrePrefStatus"></p></div></details>';
+  }
+  function bindSettings(doc,id){
+    const root=doc.getElementById('m395TheatrePreferences');
+    if(!root)return;
+    const all=()=>[...root.querySelectorAll('[data-m395-program]')];
+    root.addEventListener('change',event=>{
+      if(!event.target.matches('[data-m395-program]')||!root.isConnected||N().actor()?.id!==id)return;
+      const p=N().profile(id),old=p[prefKey];
+      p[prefKey]=all().filter(input=>input.checked).map(input=>input.dataset.m395Program);
+      let saved=false;try{saved=N().save()!==false;}catch{}
+      if(!saved){
+        if(old===undefined)delete p[prefKey];else p[prefKey]=old;
+        const previous=new Set(programsFor(E(),id).map(([key])=>key));
+        for(const input of all())input.checked=previous.has(input.dataset.m395Program);
+      }
+      const count=all().filter(input=>input.checked).length;
+      root.previousElementSibling.querySelector('span').textContent=count+' / '+typeEntries.length;
+      root.querySelector('#m395TheatrePrefStatus').textContent=!saved?'未保存，已恢复原设置。':
+        count?'已保存。':'已保存。未勾选节目时不能登台。';
+    });
+  }
   const jobs=new Set(['失足妇女','脱衣舞女']);
   const adult=p=>Number.isFinite(p?.age)&&p.age>=18&&N().playable(p)&&!N().isNearDeath(p.id);
   const performer=p=>adult(p)&&p.gender==='F'&&jobs.has(p.job);
@@ -24,12 +58,23 @@
     const shows=BigInt(completedShows);
     return BigInt(price)+50n*(shows>100n?(shows-100n)/10n:0n);
   }
+  const bodyBands=[600,700,750,825,900],styleBands=[60,80,100,120];
+  const band=(value,thresholds)=>5*thresholds.filter(x=>value>=x).length;
+  function bonusRates(e,id){
+    return {body:band(window.M3Body?.score(id,e),bodyBands),
+      flirt:band(N().effectiveStat(id,'flirt'),styleBands),
+      appeal:band(N().effectiveStat(id,'appeal'),styleBands)};
+  }
+  const bonusLabels={body:'身体值',flirt:'风骚值',appeal:'性感值'};
   function quote(e,id,programs,audience,interactions){
     const tally=S().summary(e,id).types;
+    const rates=bonusRates(e,id);
     return programs.map(type=>{
       const count=(tally.find(x=>x.id===type)?.shows??0n)+1n;
       const single=rate(count);
-      return {type,count,total:single*BigInt(audience+2*interactions),single};
+      const base=single*BigInt(audience+2*interactions);
+      const bonuses=Object.fromEntries(Object.entries(rates).map(([key,pct])=>[key,base*BigInt(pct)/100n]));
+      return {type,count,total:base+Object.values(bonuses).reduce((a,b)=>a+b,0n),single,bonuses};
     });
   }
   function finish(view){
@@ -54,6 +99,8 @@
       watch=joins?[]:[c.a.id];interact=joins?[c.a.id]:[];charge=price+(joins?surcharge:0);
     }else return fail('请先选择参与身份。');
     if(!mayAppear(star))return fail('演员须是成年女性，且当前从事失足妇女或脱衣舞女职业的角色。');
+    const allowed=new Set(programsFor(c.e,star.id).map(([key])=>key));
+    if(!programs.every(key=>allowed.has(key)))return fail('演员未勾选该节目，未扣费或计次。');
     if(interact.length&&(!canInteract(star)||interact.some(id=>!canInteract(byId.get(id)))))return fail('有角色未开放互动，只能选择观看。');
     const participants=[star.id,...watch,...interact];
     if(confirmed.length!==participants.length||!participants.every(id=>confirmed.includes(id)))return fail('请让每位参与者分别确认，未确认不会扣费或计次。');
@@ -72,9 +119,9 @@
     const pb=pp.personalBalance,sb=sp.personalBalance;
     if(charge&&!N().pay(charge,c.a.id,personal))return fail('个人钱包余额不足 '+yen(charge)+'。');
     if(!N().credit(Number(wage),star.id,personal)){pp.personalBalance=pb;return fail('演员的个人钱包无法收款，未扣费。');}
-    const prior=s.m394Theatre;
+    const prior=s.m394Theatre, bonuses=Object.fromEntries(Object.keys(bonusLabels).map(key=>[key,Number(lines.reduce((sum,r)=>sum+r.bonuses[key],0n))]));
     const receipt={serial,owner:c.a.id,day:c.day,mode,star:star.name,charge,wage:Number(wage),
-      shows:lines.length,audience:watch.length*lines.length,interactions:interact.length*lines.length,
+      shows:lines.length,bonuses,audience:watch.length*lines.length,interactions:interact.length*lines.length,
       lines:lines.map(r=>({label:types[r.type],count:r.count.toString(),single:r.single.toString(),total:Number(r.total)}))};
     s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
     let saved=false;
@@ -94,7 +141,7 @@
     const group=(label,content,cls='')=>'<fieldset class="m390-club-confirm '+cls+'"><legend>'+label+'</legend>'+content+'</fieldset>';
     const people=c?N().people().filter(p=>p.id!==c.a.id&&adult(p)):[];
     const roster=new Map(people.map(p=>[p.id,p]));
-    const programs=Object.entries(types);
+    const programs=c?programsFor(c.e,c.a.id):[];
     const nav='<div class="m390-club-actions">'+btn('m394Perform','表演者',mode==='perform'?'btn-primary':'btn-subtle')+
       btn('m394Watch','观众',mode==='watch'?'btn-primary':'btn-subtle')+'</div>';
     const ticketNote='观众票 ¥500，互动另加 ¥200。只有双方确认并结算才会扣费。';
@@ -105,21 +152,26 @@
     let body;
     if(!c)body='<p>限成年角色开启成人剧情后，在晚上的幻彩夜店参加。</p>';
     else if(receipt)body='<p class="m390-club-feedback" role="status">'+(receipt.mode==='perform'?'个人钱包到账 '+yen(receipt.wage):'已支付 '+yen(receipt.charge)+' · 演员：'+esc(receipt.star))+'</p>'+
+      (receipt.mode==='perform'?'<p>性能力指数 +'+receipt.shows+' 点。</p>'+
+        '<ul class="m391-club-types">'+Object.entries(receipt.bonuses||{}).map(([key,sum])=>
+        '<li><span>'+bonusLabels[key]+'加成</span><strong>+'+yen(sum)+'</strong></li>').join('')+'</ul>':'')+
       '<p>完成 '+receipt.shows+' 场 · 仅观看 '+receipt.audience+' 人次 · 互动 '+receipt.interactions+' 次。</p>'+
       '<ul class="m391-club-types">'+receipt.lines.map(x=>'<li><span>'+esc(x.label)+(receipt.mode==='perform'?' · 累计 '+BigInt(x.count).toLocaleString()+' 场':'')+'</span>'+
         (receipt.mode==='perform'?'<strong>'+yen(x.total)+'</strong>':'')+'</li>').join('')+'</ul>'+nav;
     else if(mode==='perform'){
       body=nav+(c.a.gender!=='F'?'<p>仅限成年女性角色登台。你仍可购票当观众。</p>':!mayPerform(c.a)?'<p>本人登台尚未开启。请先在「个人设置」勾选「允许本人在夜店剧场登台」；你仍然可以当观众。</p>':performer(c.a)?'<p>每种节目单独累计。到第 110 场起每满 10 场，观看单价再加 ¥50；互动按同档单价的两倍结算。</p>'+
-        group('勾选本场节目',programs.map(([k,v])=>check('program',k,v)).join(''))+
+        '<p class="m386-caption">身体值 600 / 700 / 750 / 825 / 900 各升一档；风骚值、性感值各按 60 / 80 / 100 / 120 升档。每档 +5%，三项分别以原场收入计算。</p>'+
+        group('勾选本场节目',programs.length?programs.map(([k,v])=>check('program',k,v)).join(''):
+          '<p>没有已勾选的节目。请到「我的档案 → 性能力指数 → 性表演类型」选择。</p>')+
         group('仅观看名单 · 1–12 位','<div class="m394-roster">'+people.map(p=>check('watch',p.id,p.name)).join('')+'</div>')+
         group('自愿互动名单 · 最多 12 位','<div class="m394-roster">'+people.filter(p=>canInteract(c.a)&&canInteract(p)).map(p=>check('interact',p.id,p.name)).join('')+'</div>')+
         confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit:
         '<p>表演者须是成年且当前职业为「失足妇女」或「脱衣舞女」。当前职业不符，可选择当观众或去劳务市场换职。</p>'+btn('m394Career','去劳务市场'));
     }else if(mode==='watch'){
-      const stars=people.filter(mayAppear);
+      const stars=people.filter(p=>mayAppear(p)&&programsFor(c.e,p.id).length);
       body=nav+'<p>'+ticketNote+'</p>'+(stars.length?
         select('m394Lead','选择演员',stars.map(p=>[p.id,p.name+' · '+p.job]))+
-        select('m394Program','选择节目',programs)+check('join','yes','加入互动 · 加 ¥200')+
+        select('m394Program','选择节目',[])+check('join','yes','加入互动 · 加 ¥200')+
         confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit:
         '<p>今晚没有符合职业条件的演员，尚未扣费。</p>');
     }else body='<p>选择今晚的身份。舞台表演、仅观看和互动分开记账。</p>'+nav+'<p>'+ticketNote+'</p>';
@@ -158,6 +210,11 @@
     }
     root.addEventListener('change',ev=>{
       const t=ev.target;
+      if(t===at('m394Lead')){
+        const menu=at('m394Program'),lead=roster.get(t.value);
+        menu.replaceChildren(new Option('请选择',''));
+        if(lead)for(const [key,label] of programsFor(c.e,lead.id))menu.add(new Option(label,key));
+      }
       if(t.checked&&['watch','interact'].includes(t.name)){
         const other=t.name==='watch'?'interact':'watch';
         for(const x of root.querySelectorAll('[name="'+other+'"]'))if(x.value===t.value)x.checked=false;
@@ -174,5 +231,5 @@
     };
     sync(true);
   }
-  window.M394Theatre=Object.freeze({open,finish,rate,quote});
+  window.M394Theatre=Object.freeze({open,finish,rate,quote,bonusRates,settingsMarkup,bindSettings});
 })();
