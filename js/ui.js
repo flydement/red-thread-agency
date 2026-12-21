@@ -1411,8 +1411,8 @@
           ` : ''}
 
           <div class="match-relation-actions">
-            <button type="button" class="btn-subtle" id="btnAddFriendPair" title="将双方移入「经营与活动 → 朋友」列表（纯友谊，支持 16~17 岁），不再占用牵线板">
-              🤝 移入朋友列表（不占牵线板）
+            <button type="button" class="btn-subtle" id="btnAddFriendPair" title="在双方的朋友台账保留纯友谊；双方成年后仅不再互相配对">
+              🤝 新增双边朋友
             </button>
             ${pair.canStartDating ? `
               <button type="button" class="btn-primary" id="btnStartDating" title="确立男女朋友关系，移入「经营与活动 → 交往」跟踪">
@@ -3586,14 +3586,13 @@
           ${rows.length ? window.LedgerBatch.markup() : ''}
           ${!rows.length ? `
             <div class="empty-state-box">
-              <p class="item-desc" style="margin:0 0 8px;">暂无朋友列表记录。在「红线牵线板」点击「🤝 移入朋友列表」即可把双方移到此处慢慢联络，腾出牵线板位置。</p>
+              <p class="item-desc" style="margin:0 0 8px;">暂无朋友列表记录。可在「红线牵线板」登记双边朋友，自此不再将这一对安排相亲。</p>
               <button type="button" class="btn-subtle" id="btnSubGoMatch">去红线牵线板</button>
             </div>
           ` : rows.map((fr) => {
             const isMinor = (fr.male.age || 0) < 18 || (fr.female.age || 0) < 18;
             const familiarity=fr.familiarity ?? 0;
-            const reasons=fr.pendingFriend?fr.reasons:
-              [isMinor?'双方须年满 18 岁':'',window.FamilyLife.related(engine,fr.male.id,fr.female.id)?'双方不得是近亲':'',engine.romanticPreferenceReason(fr.male,fr.female)].filter(Boolean);
+            const reasons=fr.pendingFriend?fr.reasons:[engine.friendProgressionReason(fr)].filter(Boolean);
             const blocked=fr.pendingFriend||reasons.length>0;
             const canToDating=!blocked&&familiarity>=50;
             const canToMarry=!blocked&&familiarity>=72;
@@ -3619,7 +3618,7 @@
                   <button type="button" class="btn-subtle" data-friend-chat="${fr.id}">💬 闲聊联络</button>
                   ${this.renderLedgerCareButton('friends', fr.id)}
                   <button type="button" class="btn-danger-subtle" data-friend-cold="${fr.id}">😑 敷衍冷落 / 话不投机</button>
-                  <button type="button" class="btn-subtle" data-friend-return="${fr.id}">↩️ ${fr.pendingFriend?'结束联络':'退回名册'}</button>
+                  <button type="button" class="btn-subtle" data-friend-return="${fr.id}">↩️ ${fr.pendingFriend||fr.independentFriend129?'结束联络':'退回名册'}</button>
                   <button type="button" class="btn-primary" data-friend-to-dating="${fr.id}" ${canToDating?'':'disabled'}>💕 推进交往</button>
                   <button type="button" class="btn-jade" data-friend-to-marry="${fr.id}" ${canToMarry?'':'disabled'}>💍 直接结婚</button>
                 </div>
@@ -3644,7 +3643,7 @@
             const fr = byId.get(el.dataset.friendProfile);
             const role = el.dataset.role;
             if(!fr?.[role])return;
-            if(fr.pendingFriend){
+            if(fr.pendingFriend||fr.independentFriend129){
               const id=fr[role].id,t=this.resolveLinkedProfile(id,id);
               if(t)this.openCharacterProfileModal(t.person,{...t.openOpts,privateFamilyViewer:id});
             }else this.openCharacterProfileModal(fr[role], { isFriend: true, friendId: fr.id, role });

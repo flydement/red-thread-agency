@@ -1203,13 +1203,12 @@
     el.innerHTML=`<section class="n2-panel n2-town">${nav}
       <h2 class="section-heading">🤝 朋友台账 (${rows.length} 对)</h2>
       <p class="item-desc">点击头像可查看人物资料。熟悉度达 50 可推进交往，达 72 可直接结婚。</p>
-      ${!rows.length?`<div class="empty-state-box"><p class="item-desc">暂无朋友台账记录。到「现场与来往」认识街坊并聊到熟悉度 25，即可结为朋友。</p>
+      ${!rows.length?`<div class="empty-state-box"><p class="item-desc">暂无朋友台账记录。到「现场与来往」，可直接把对方添加为朋友。</p>
         <button type="button" class="btn-subtle" data-n2-tab="dossiers">去现场与来往</button></div>`:rows.map(fr=>{
         const isMine=[fr.male?.id,fr.female?.id].includes(a.id);
-        const isMinor=(fr.male.age||0)<18||(fr.female.age||0)<18;
         const familiarity=fr.familiarity??0;
-        const reasons=fr.pendingFriend?fr.reasons:
-          [isMinor?'双方须年满 18 岁':'',window.FamilyLife.related(e,fr.male.id,fr.female.id)?'双方不得是近亲':'',e.romanticPreferenceReason(fr.male,fr.female),e.friendFormalConflict(fr.male.id,fr.female.id)?'有一方已有正式交往或婚姻':''].filter(Boolean);
+        const reason=fr.pendingFriend?'这段旧友谊须先转为普通朋友':e.friendProgressionReason(fr);
+        const reasons=reason?[reason]:[];
         const blocked=fr.pendingFriend||reasons.length>0;
         const canToDating=!blocked&&familiarity>=50;
         const canToMarry=!blocked&&familiarity>=72;
@@ -1233,7 +1232,7 @@
           <div class="dating-actions">
             <button type="button" class="btn-subtle" data-n2-fchat="${esc(fr.id)}">💬 闲聊联络</button>
             <button type="button" class="btn-danger-subtle" data-n2-fcold="${esc(fr.id)}">😑 敷衍冷落</button>
-            <button type="button" class="btn-subtle" data-n2-freturn="${esc(fr.id)}">↩️ ${fr.pendingFriend?'结束联络':'退回名册'}</button>
+            <button type="button" class="btn-subtle" data-n2-freturn="${esc(fr.id)}">↩️ ${fr.pendingFriend||fr.independentFriend129?'结束联络':'退回名册'}</button>
             <button type="button" class="btn-primary" data-n2-fdating="${esc(fr.id)}" ${canToDating?'':'disabled'}>💕 推进交往</button>
             <button type="button" class="btn-jade" data-n2-fmarry="${esc(fr.id)}" ${canToMarry?'':'disabled'}>💍 直接结婚</button>
           </div>
@@ -1247,8 +1246,14 @@
     el.querySelectorAll('[data-n2-fchat]').forEach(b=>b.onclick=()=>{const res=act(b.dataset.n2Fchat,'warm');ui.toast(res.msg,res.ok?'jade':'warn');ui.renderAll();});
     el.querySelectorAll('[data-n2-fcold]').forEach(b=>b.onclick=()=>{const res=act(b.dataset.n2Fcold,'cold');ui.toast(res.msg,'warn');ui.renderAll();});
     el.querySelectorAll('[data-n2-freturn]').forEach(b=>b.onclick=()=>{const res=act(b.dataset.n2Freturn,'remove');ui.toast(res.msg,res.ok?'jade':'warn');ui.renderAll();});
-    el.querySelectorAll('[data-n2-fdating]').forEach(b=>b.onclick=()=>{const res=e.promoteFriendToDating(b.dataset.n2Fdating,{personalActorId:a.id});ui.toast(res.msg,res.ok?'gold':'warn');ui.renderAll();});
-    el.querySelectorAll('[data-n2-fmarry]').forEach(b=>b.onclick=()=>{const res=e.promoteFriendToMarriage(b.dataset.n2Fmarry);ui.toast(res.msg,res.ok?'gold':'warn');ui.renderAll();});
+    const advance=id=>{
+      if(actor()?.id!==a.id)return;
+      const fr=byId.get(id);
+      const peer=fr&&lookup(fr.male.id===a.id?fr.female.id:fr.male.id);
+      if(peer)window.N2Relations.open(ui,peer);
+    };
+    el.querySelectorAll('[data-n2-fdating]').forEach(b=>b.onclick=()=>advance(b.dataset.n2Fdating));
+    el.querySelectorAll('[data-n2-fmarry]').forEach(b=>b.onclick=()=>advance(b.dataset.n2Fmarry));
   }
   const marriageBackPanes=new WeakSet();
   function personal(ui){

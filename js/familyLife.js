@@ -182,8 +182,9 @@
       add(m.male);add(m.female);
       for(const row of m.outsideRelations||[])add(row?.person);
     }
-    for(const r of [...(s.dating||[]),...(s.friends||[])]){add(r.male);add(r.female);}
+    for(const r of s.dating||[]){add(r.male);add(r.female);}
     for(const p of s.members||[])add(p);
+    for(const r of s.friends||[]){add(r.male);add(r.female);}
     if(includeOrdained)for(const p of window.MonasticLife?.birthPeople(eng)||[])add(p);
     for(const people of groups.values())for(const person of people)
       for(const row of window.HouseholdRelations?.continuations?.(person)||[])add(row?.person);

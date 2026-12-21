@@ -295,10 +295,10 @@
     ui.openModal(`<section id="n2GuestPanel">
       ${stage(ui,p,{title:viewName(p),meta:caption,value,line:able&&turn?turn.say:intro,ask:turn?.ask,closeId:'n2CloseContact',mood:turn?.fit?'heart':'calm'})}
       <div class="n2-dialogue-controls"><p class="n2-feedback" role="status" id="n2TalkStatus">${esc(result.msg)}</p>
+      <div class="county-choices"><button class="btn-primary" type="button" id="n2AddFriendGuest" ${E().isFriendPair(a.id,id)?'disabled':''}>${E().isFriendPair(a.id,id)?'已是朋友':'新增为朋友'}</button></div>
       ${!able?'':met?`${topicButtons(id,true)}
-        ${(()=>{const eng=window.GameEngine,isFr=(eng.state.friends||[]).some(f=>[f.male?.id,f.female?.id].includes(a.id)&&[f.male?.id,f.female?.id].includes(id)),bothAdult=a.age>=18&&p.age>=18,adultOn=window.HouseholdRelations?.adults?.(eng)===true;return `<div class="county-choices">
+        ${(()=>{const eng=window.GameEngine,bothAdult=a.age>=18&&p.age>=18,adultOn=window.HouseholdRelations?.adults?.(eng)===true;return `<div class="county-choices">
           <button class="btn-jade" type="button" id="n2InviteGuest" ${value<17?'disabled':''}>${value<17?'熟悉度 17 可邀请入会':'询问是否愿意入会'}</button>
-          <button class="${isFr?'btn-subtle':'btn-primary'}" type="button" id="n2AddFriendGuest" ${isFr?'disabled':''}>${isFr?'已是朋友':'新增为朋友'}</button>
           <button class="btn-subtle" type="button" id="n2AnonTogetherGuest" ${!bothAdult?'disabled':''}>${!bothAdult?'匿名者活动（需双方满18岁）':!adultOn?'一起参与匿名者活动（需开启成人剧情）':'一起参与匿名者活动'}</button>
           ${(()=>{const m=(eng.state.marriages||[]).find(r=>r&&!eng.isMarriageArchived(r)&&(r.male?.id===id||r.female?.id===id));if(!m||m.male?.id===a.id||m.female?.id===a.id)return '';const canThird=bothAdult&&m.male?.age>=18&&m.female?.age>=18;return `<button class="btn-subtle" type="button" id="n2SecretThirdApplyGuest" ${!canThird?'disabled':''}>${!canThird?'秘密第三者（需满18岁）':'要求成为秘密第三者'}</button><button class="btn-primary" type="button" id="n2SecretThirdForceGuest" ${!canThird?'disabled':''}>${!canThird?'强制秘密第三者（需满18岁）':'付费强制成为秘密第三者（¥2000）'}</button>`;})()}
         </div>`;})()}
@@ -325,12 +325,9 @@
     });
     panel.querySelector('#n2AddFriendGuest')?.addEventListener('click',()=>{
       if(!same(a,panel)||town().scene()!==sc)return;
-      const eng=window.GameEngine;
-      const already=(eng.state.friends||[]).some(f=>[f.male?.id,f.female?.id].includes(a.id)&&[f.male?.id,f.female?.id].includes(id));
-      if(already)return guest(ui,id,{ok:false,msg:'你们已经是朋友了。'});
-      const r=eng.addFriendPair(a.id,id,{familiarity:Math.max(35,value),lastNote:'在个人模式中结为朋友。'});
-      if(r?.ok){eng.saveGame?.();ui.world.rebuildEntities();ui.renderAll();ui.toast?.(r.msg||'已结为朋友。','jade');}
-      guest(ui,id,r||{ok:false,msg:'暂时无法添加为朋友。'});
+      const r=E().addPersonalFriend(id);
+      if(r.ok){ui.world.rebuildEntities();ui.renderAll();ui.toast?.(r.msg,'jade');}
+      guest(ui,id,r);
     });
     const handleSecretThird=force=>{
       if(!same(a,panel)||town().scene()!==sc)return;

@@ -520,7 +520,7 @@
   const marriages=e=>(e.state.marriages||[]).filter(m=>m&&!e.isMarriageArchived(m));
   function resolve(id){
     const e=engine(), actor=n2().actor();
-    const person=e.findCharacterTarget(id)?.char||n2().people().find(p=>p.id===id);
+    const person=n2().lookup(id)||e.findCharacterTarget(id)?.char;
     if(!adult(actor)||!adult(person)||actor.id===id)return null;
     const friend=(e.state.friends||[]).find(p=>both(p,actor.id,id));
     const dating=(e.state.dating||[]).find(p=>both(p,actor.id,id));
@@ -542,15 +542,9 @@
       if(person.n2TalkPreference===false)return bad('对方暂时不想聊天。');
       return window.N2Talk.begin(id,'daily');
     }
+    if(kind==='friend')return e.addPersonalFriend(id);
     if(!meets(x)||!confirmed)return bad('先认识对方，并分别确认这次邀请。');
     if(person.n2RelationshipPreference===false||actor.n2RelationshipPreference===false)return bad('有人拒绝推进这段关系。');
-    if(kind==='friend'){
-      if(friend)return bad('你们已经是朋友了。');
-      if(busy(e,actor.id,{allowFriends:true})||busy(e,id,{allowFriends:true}))return bad('有一方已在其他关系名单中，不能建立这段友谊。');
-      const rapport=n2().rapport(id);
-      if(rapport<25)return bad('个人好感达到 25 后才能建立友谊。');
-      return e.addFriendPair(actor.id,id,{familiarity:Math.max(35,rapport),lastNote:'在个人模式中保持来往。'});
-    }
     if(window.FamilyLife.related(e,actor.id,id))return bad('存在亲缘限制，不能推进恋爱或结婚。');
     const preference=e.romanticPreferenceReason(actor,person);
     if(preference)return bad(preference);
@@ -559,7 +553,7 @@
       if(!friend)return bad('请先建立友谊。');
       if((friend.familiarity||0)<72)return bad('朋友熟悉度需达到 72 才能直接结婚。');
       if(e.isWeddingConflict?.(actor,person))return bad('两位当前存在婚礼冲突，没有办理婚姻登记。');
-      const result=e.promoteFriendToMarriage(friend.id);
+      const result=e.promoteFriendToMarriage(friend.id,{personalActorId:actor.id});
       if(!result.ok)return result;
       const received=n2().credit(reward);
       n2().save();
@@ -1042,9 +1036,10 @@
     const privateRecord=journal(actor.id,p.id),shared=Boolean(friend||dating||own),known=Boolean(meets(x));
     if(known){
       if(dating)actions.push(['date','一起去约会'],['wedding','要求结婚领证']);
-      else if(friend)actions.push(['dating','要求正式交往'],['friend_wedding','直接要求结婚']);
-      else if(!busy(e,p.id,{allowFriends:true})&&!busy(e,actor.id,{allowFriends:true}))actions.push(['friend','要求成为朋友']);
+      else if(friend&&!own)actions.push(['dating','要求正式交往'],['friend_wedding','直接要求结婚']);
     }
+    const alreadyFriend=e.isFriendPair(actor.id,p.id);
+    const progressionBlock=friend&&e.friendProgressionReason(friend);
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
     const ownMarriage=marriages(e).find(m=>contains(m,actor.id))||null;
     const canNeighbor=Boolean(ownMarriage&&family&&ownMarriage.id!==family.id);
@@ -1058,7 +1053,7 @@
     const {activeThird,tpPairCount,hasThirdHistory,newPartnerForDisclose,disclosedToCurrentNew}=tpData;
     const talk=window.N2Talk,turn=talk.last(p.id);
     const ready=[actor,p].every(q=>q.n2TalkPreference!==false);
-    const status=dating?'交往中 · 感情 '+dating.affection:friend?'朋友 · 熟悉 '+friend.familiarity:own?'伴侣 · 满意度 '+family.satisfaction:known?'已认识':'初次见面';
+    const status=(dating?'交往中 · 感情 '+dating.affection:own?'伴侣 · 满意度 '+family.satisfaction:friend?'朋友 · 熟悉 '+friend.familiarity:known?'已认识':'初次见面')+(alreadyFriend&&(dating||own||!friend)?' · 已是朋友':'');
     const greeting=own?'回来啦。今天有什么想跟我说的吗？':dating?'今天想怎么过？我听你的。':known?'又见面了，上次聊得挺开心。':'你好，我叫'+p.name+'。你也是来这边逛逛的？';
     ui.openModal(`<section id="n2RelationshipPanel">
       ${talk.stage(ui,p,{meta:p.age+' 岁 · '+window.N2Town.job(p,actor)+' · '+status,value:n2().rapport(p.id),
@@ -1070,8 +1065,8 @@
         <button type="button" class="btn-subtle" id="n2OpenPeerProfile">查看对方资料</button>
         <button type="button" class="btn-primary" id="n2OpenConversation">打探隐私 / 付费强制坦白</button>
         ${known&&ready?'<button type="button" class="btn-jade" id="n2PeerInvite">约 TA 出门</button>':''}
-        ${!own&&!dating&&!friend?`<button type="button" class="btn-primary" id="n2QuickAddFriend">新增为朋友</button>`:''}
-        ${!own&&!dating&&friend?`<span class="county-tag">✓ 已是朋友</span>`:''}
+        ${!alreadyFriend?`<button type="button" class="btn-primary" id="n2QuickAddFriend">新增为朋友</button>`:''}
+        ${alreadyFriend?`<span class="county-tag">✓ 已是朋友</span>`:''}
         ${dating?`<button type="button" class="btn-danger-subtle" id="n2ProactiveBreakup">主动要求分手</button>`:''}
         ${own&&adult(actor)&&adult(p)?`<button type="button" class="btn-subtle" id="n2SpouseArgue">吵架</button><button type="button" class="btn-danger-subtle" id="n2SpouseUnreasonable">无理取闹</button>`:''}
         ${own?`<button type="button" class="btn-danger-subtle" id="n2ProactiveDivorce">主动要求离婚</button>`:''}
@@ -1080,13 +1075,14 @@
       </div>
       ${window.RelationshipBackground?.bonus(actor,p)>0?'<p class="item-desc">符合你的背景偏好，聊天可多得熟悉度。</p>':''}
       ${actions.length?`<details class="n2-words" id="n2Steps" open><summary>${dating?'主动推进：约会与结婚':friend?'主动推进：交往或结婚':'主动推进：成为朋友'}</summary>
-        <p class="item-desc">${dating?'感情度达到 72，或约会至少两次且感情度达到 65，可要求结婚领证。':friend?'通过聊天深入：熟悉度 ≥ 50 可要求交往，熟悉度 ≥ 72 可直接要求结婚。':'通过聊天深入：熟悉度达到 25 后，即可主动要求成为朋友。'}</p>
+        <p class="item-desc">${dating?'感情度达到 72，或约会至少两次且感情度达到 65，可要求结婚领证。':friend?'通过聊天深入：熟悉度 ≥ 50 可要求交往，熟悉度 ≥ 72 可直接要求结婚。':'添加朋友不要求熟悉度。'}</p>
         ${dating?`<label class="n2-label">约会地点 · ${wallet} ¥${n2().balance().toLocaleString()}<select id="n2DateSpot">
           ${window.GAME_CONFIG.DATE_SPOTS.map(spot=>`<option value="${spot.id}">${esc(spot.name)} · ${spot.cost?'¥'+spot.cost:'免费'}</option>`).join('')}
         </select></label><div id="n2DatePreview" aria-live="polite"></div>`:''}
+        ${progressionBlock?'<p class="item-desc">暂不可进阶：'+esc(progressionBlock)+'</p>':''}
         <label><input type="checkbox" id="n2RelativeActor"> ${esc(actor.name)} 本人同意本次邀请</label>
         <label><input type="checkbox" id="n2RelativeTarget"> ${esc(p.name)} 本人同意本次邀请</label>
-        <div class="county-choices">${actions.map(([key,label])=>`<button type="button" class="btn-subtle" data-n2-relative="${key}">${label}</button>`).join('')}</div>
+        <div class="county-choices">${actions.map(([key,label])=>`<button type="button" class="btn-subtle" data-n2-relative="${key}" ${(['dating','friend_wedding'].includes(key)&&(progressionBlock||(friend?.familiarity||0)<(key==='dating'?50:72)))?'disabled':''}>${label}</button>`).join('')}</div>
       </details>`:''}
       ${!own?`<details class="n2-words" id="n2AdultRequests" ${canNeighbor?'open':''}><summary>${ownMarriage?'主动邀约：加入友邻 / 私密伴侣 / 第三者':'主动邀约：私密伴侣 / 加入第三者'}</summary>
         ${!adultOn?'<p class="item-desc">尚未开启成人关系与家庭剧情。</p><button type="button" class="btn-primary" id="n2EnableAdultInline">一键开启成人关系与家庭剧情</button>':`
@@ -1197,10 +1193,9 @@
     root.querySelector('#n2PeerInvite')?.addEventListener('click',()=>active()&&window.N2Life.open(ui,'invite','',p.id));
     root.querySelector('#n2QuickAddFriend')?.addEventListener('click',()=>{
       if(!active())return;
-      if(friend)return open(ui,p,{ok:false,msg:'你们已经是朋友了。'});
-      const r=e.addFriendPair(actor.id,p.id,{familiarity:Math.max(35,n2().rapport(p.id)),lastNote:'在个人模式中结为朋友。'});
-      if(r?.ok){e.saveGame?.();ui.renderAll();ui.toast?.(r.msg||'已结为朋友。','jade');}
-      open(ui,p,r||{ok:false,msg:'暂时无法添加为朋友。'});
+      const r=e.addPersonalFriend(p.id);
+      if(r.ok){ui.renderAll();ui.toast?.(r.msg,'jade');}
+      reopen(r);
     });
     root.querySelector('#n2QuickAnonTogether')?.addEventListener('click',()=>{
       if(!active())return;

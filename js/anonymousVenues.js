@@ -117,6 +117,7 @@
     });
   }
   function standardFriend(eng,ids,initialFriendship){
+    initialFriendship={...initialFriendship,source:'anonymous'};
     const roster=window.FamilyLife.roster(eng);
     const [a,b]=ids.map(id=>roster.get(id)?.[0]);
     if(!a||!b)return {ok:false,msg:'双方须仍在册。'};
@@ -158,7 +159,7 @@
     return friendRows(eng).some(r=>r?.ids&&friendKey(r.ids)===key)||
       (eng.state.friends||[]).some(r=>r.male?.id&&r.female?.id&&friendKey([r.male.id,r.female.id])===key);
   }
-  const friendThreshold=80;
+  const friendThreshold=0;
   function completedFriendCandidates(eng,ids,targetId){
     const roster=window.FamilyLife.roster(eng), result=[];
     const people=[...new Set(ids)].map(id=>roster.get(id)?.[0])
@@ -169,9 +170,9 @@
     if(targetId&&!selected)return result;
     const add=(a,b)=>{
       const ids=[a.id,b.id];
-      if(isExistingFriend(eng,ids)||window.FamilyLife.related(eng,...ids))return;
+      if(isExistingFriend(eng,ids))return;
       const fit=eng.computeInitialCompatibility(a,b,null,false);
-      if(fit>=friendThreshold)result.push({ids,names:[a.name,b.name],fit});
+      result.push({ids,names:[a.name,b.name],fit});
     };
     if(selected)for(const other of people){
       if(other.id!==targetId)add(other,selected);
@@ -188,14 +189,8 @@
     if(isExistingFriend(eng,ids))return fail('两人已经是朋友。');
     const target=people[1], unwilling=people.find(person=>roster.get(person.id).some(p=>p.anonymousFriendPreference===false));
     if(unwilling)return fail(`${unwilling.name}暂不愿意登记朋友关系。`);
-    if(!pairConditions(eng,ids,roster).length){
-      const r=standardFriend(eng,ids);
-      if(r.ok)return {ok:true,msg:`${target.name}接受了朋友邀请。已加入「经营与活动 → 朋友」。`};
-      return r;
-    }
-    eng.state.platonicFriends=[...friendRows(eng),{ids:[...ids].sort()}];
-    eng.saveGame();
-    return {ok:true,msg:`${target.name}接受了朋友邀请。已加入「经营与活动 → 朋友」，不会改变现有关系。`};
+    const r=standardFriend(eng,ids);
+    return r.ok?{...r,msg:`${target.name}已加入双方的朋友台账；原有关系不变。`}:r;
   }
   function reconcileFriends(eng){
     const old=friendRows(eng);
@@ -389,7 +384,7 @@
           <button type="button" class="btn-subtle" data-anonymous-scene-action="profile">查看当前人物资料</button>
           ${target&&!lockedActorId?'<button type="button" class="btn-subtle" data-anonymous-scene-action="swap">改为扮演对方</button>':''}
           ${target?Object.entries(topics).map(([id,t])=>`<button type="button" class="btn-subtle" data-anonymous-scene-action="${id}">${esc(t.label)}</button>`).join(''):''}
-          ${pair?isFriend?'<span class="item-desc">已是朋友</span>':`<button type="button" class="btn-subtle" data-anonymous-scene-action="friend" ${score<100?'disabled':''}>邀请成为朋友${score<100?'（好感需 100）':''}</button>`:''}
+          ${pair?isFriend?'<span class="item-desc">已是朋友</span>':`<button type="button" class="btn-subtle" data-anonymous-scene-action="friend">邀请成为朋友</button>`:''}
         </div>
         ${pair&&available.length?`<section class="anonymous-extras" aria-label="场景活动"><strong>场景活动</strong>
           <p class="item-desc">每组人物在每个场地的同一活动，本次只能参加一次。${lockedActorId?'付费按人物私人钱包在完成后结算。':'付费仅扣游戏币。'}</p>
@@ -546,7 +541,6 @@
       if(id==='swap'){chooseActor(b.id);return;}
       const pair=[a.id,b.id],key=friendKey(pair);
       if(id==='friend'){
-        if((state.rapport.get(key)||0)<100)return;
         const result=inviteFriend(eng,pair);
         state.notice=result.msg;
         if(result.ok){ui.renderManage();return;}

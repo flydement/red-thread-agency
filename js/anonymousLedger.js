@@ -688,8 +688,8 @@
       if(!box||!data||!active(eng)||(!data.options.length&&!data.notice))return;
       const venues=window.AnonymousVenues;
       box.hidden=false;
-      box.innerHTML=`<h3 id="anonymousCompletedFriendsTitle">契合度高 · 可以成为朋友</h3>
-        <p class="item-desc">本场结束后，契合度 ≥ ${venues.friendThreshold} 可选择添加，不要求匿名好感。</p>
+      box.innerHTML=`<h3 id="anonymousCompletedFriendsTitle">添加本场认识的朋友</h3>
+        <p class="item-desc">可直接添加好友，不要求契合度或匿名好感。</p>
         <div class="county-choices">${data.options.map((o,i)=>`<button type="button" class="btn-subtle" data-anonymous-completed-friend="${i}">
           添加朋友：${escape(o.names.join('、'))}（契合 ${o.fit}）</button>`).join('')}</div>
         <p role="status" class="item-desc" id="anonymousFriendResult">${escape(data.notice)}</p>`;
@@ -697,7 +697,7 @@
         const i=Number(btn.dataset.anonymousCompletedFriend),pick=data.options[i];
         if(ownData(completedFriends,eng.state)!==data||!pick||!active(eng))return;
         const still=venues.completedFriendCandidates(eng,pick.ids).length>0;
-        const out=still?venues.inviteFriend(eng,pick.ids):{ok:false,msg:'双方意愿、关系或契合条件已变化，未添加朋友。'};
+        const out=still?venues.inviteFriend(eng,pick.ids):{ok:false,msg:'有一方当前无法添加，或两人已经是朋友。'};
         data.options.splice(i,1);data.notice=out.msg;
         ui.renderAll();
         pane.querySelector('#anonymousFriendResult')?.setAttribute('tabindex','-1');

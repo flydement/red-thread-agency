@@ -6,8 +6,8 @@
   const usable=p=>Boolean(p?.id&&p.status==='single'&&Number.isFinite(p.age)&&p.age>=18&&
     !p.needsParentConfirm&&!p.dead&&!p.deceased&&!p.arrested&&p.willingness!==0);
   function roster(eng){
-    const s=eng.state,members=records(s.members),blocked=new Set(),owners=[...members];
-    for(const pair of [...records(s.marriages).filter(m=>m&&!eng.isMarriageArchived(m)),...records(s.dating),...records(s.friends)]){
+    const s=eng.state,members=records(s.members),blocked=eng.matchboardUnderageFriendIds(),owners=[...members];
+    for(const pair of [...records(s.marriages).filter(m=>m&&!eng.isMarriageArchived(m)),...records(s.dating)]){
       if(!pair)continue;
       for(const p of [pair.male,pair.female,...records(pair.outsideRelations).map(r=>r?.person)]){
         if(p?.id){blocked.add(p.id);owners.push(p);}
@@ -26,7 +26,7 @@
   }
   const keyOf=(a,b)=>JSON.stringify([a,b].sort());
   function evaluate(eng,mode,a,b){
-    if(!usable(a)||!usable(b)||a.id===b.id)return null;
+    if(!usable(a)||!usable(b)||a.id===b.id||eng.isFriendPair(a.id,b.id))return null;
     if(!window.RelationshipOrientation.mutual(a,b))return null;
     // Conflict is skipped even in dating mode to avoid automatically placing this known dead-end pair.
     if(eng.isWeddingConflict(a,b))return null;

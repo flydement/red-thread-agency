@@ -569,6 +569,7 @@
             const nextUid = getNextSaveUid(parsed);
             this.state = parsed;
             this.uid = nextUid;
+            this.restoreLegacyFriendApplications129();
             window.HouseholdRelations.migrateLegacyBirths(this);
             window.FamilyLife.hydratePregnancies(this);
             for(const m of parsed.marriages)window.ChildCustody.attach(this,m);
@@ -1440,7 +1441,7 @@
           if (!fr || !fr.male || !fr.female) return;
           fr.weeksKnown = (fr.weeksKnown || 0) + 1;
           if ((fr.compatibility || 60) >= 65) {
-            fr.familiarity = clamp((fr.familiarity || 50) + 1, 10, 100);
+            fr.familiarity = clamp((fr.familiarity ?? 50) + 1, 10, 100);
           }
         });
       }
@@ -2204,20 +2205,21 @@
     }
 
     suggestBestMatch() {
-      const males = this.state.members.filter(m => m.gender === 'M' && m.status === 'single');
-      const females = this.state.members.filter(m => m.gender === 'F' && m.status === 'single');
+      const blocked=this.matchboardUnderageFriendIds();
+      const males = this.state.members.filter(m => m.gender === 'M' && m.status === 'single'&&Number.isFinite(m.age)&&m.age>=16&&!blocked.has(m.id));
+      const females = this.state.members.filter(m => m.gender === 'F' && m.status === 'single'&&Number.isFinite(m.age)&&m.age>=16&&!blocked.has(m.id));
       const candidates = [];
       for (const m of males) {
         if (!window.RelationshipOrientation.acceptsGender(m,'F')) continue;
         for (const f of females) {
-          if (!window.RelationshipOrientation.mutual(m,f)) continue;
+          if (!window.RelationshipOrientation.mutual(m,f)||this.isFriendPair(m.id,f.id)) continue;
           candidates.push([m, f]);
         }
       }
-      const sameSexList = this.state.members.filter(x => x.status === 'single' && window.RelationshipOrientation.sameAllowed(x));
+      const sameSexList = this.state.members.filter(x => x.status === 'single' && Number.isFinite(x.age)&&x.age>=16&&!blocked.has(x.id) && window.RelationshipOrientation.sameAllowed(x));
       for (let i = 0; i < sameSexList.length; i++) {
         for (let j = i + 1; j < sameSexList.length; j++) {
-          if (sameSexList[i].gender === sameSexList[j].gender) {
+          if (sameSexList[i].gender === sameSexList[j].gender&&!this.isFriendPair(sameSexList[i].id,sameSexList[j].id)) {
             candidates.push([sameSexList[i], sameSexList[j]]);
           }
         }
@@ -2248,10 +2250,47 @@
       };
     }
 
+    restoreLegacyFriendApplications129() {
+      if(this.state.legacyFriendApplications129)return;
+      // Older releases physically moved registered singles into the friend ledger.
+      const s=this.state,roster=window.FamilyLife.roster(this);
+      const members=new Set((s.members||[]).map(p=>p?.id)),held=new Set();
+      const starters=new Set((window.GAME_CONFIG.HANDCRAFTED_CHARACTERS||[]).filter(p=>p.starter).map(p=>p.id));
+      for(const pair of [...(s.dating||[]),...(s.marriages||[])])
+        for(const p of [pair?.male,pair?.female,...(pair?.outsideRelations||[]).map(r=>r?.person)])if(p?.id)held.add(p.id);
+      for(const fr of s.friends||[])if(!fr?.independentFriend129){
+        for(const p of [fr?.male,fr?.female]){
+          const registered=p?.greeted===true&&(Number.isFinite(p.paidRegFee)||starters.has(p.id));
+          if(!registered||!p?.id||members.has(p.id)||held.has(p.id)||!roster.has(p.id)||p.status!=='friend'||
+             p.dead||p.deceased||p.arrested||!Number.isFinite(p.age)||p.age<16)continue;
+          s.members.push({...JSON.parse(JSON.stringify(p)),status:'single'});members.add(p.id);
+        }
+      }
+      s.legacyFriendApplications129=true;
+    }
+
+    matchboardUnderageFriendIds() {
+      const roster=window.FamilyLife.roster(this),result=new Set();
+      const pairs=[...(this.state.friends||[]).map(r=>[r?.male?.id,r?.female?.id]),
+        ...(this.state.platonicFriends||[]).map(r=>r?.ids)];
+      for(const ids of pairs){
+        if(!Array.isArray(ids)||ids.length!==2||!ids[0]||!ids[1]||ids[0]===ids[1])continue;
+        const people=ids.map(id=>roster.get(id)?.[0]);
+        if(people.every(Boolean)&&people.some(p=>Number.isFinite(p.age)&&p.age<18))for(const id of ids)result.add(id);
+      }
+      return result;
+    }
+
+    matchboardFriendRestriction(a,b,blocked=this.matchboardUnderageFriendIds()) {
+      if(blocked.has(a)||blocked.has(b))return '与未成年人登记为朋友后，双方暂不进入红娘相亲名单。';
+      if(this.isFriendPair(a,b))return '双方已是朋友，请从朋友台账推进，不再安排相亲。';
+      return '';
+    }
+
     getMatchboardPools(allowFreePair = false, pinnedId = null) {
-      const s = this.state, orientation=window.RelationshipOrientation;
+      const s = this.state, orientation=window.RelationshipOrientation, blocked=this.matchboardUnderageFriendIds();
       const singles = (s.members || [])
-        .filter(m => m.status === 'single')
+        .filter(m => m.status === 'single'&&Number.isFinite(m.age)&&m.age>=16&&!blocked.has(m.id))
         .slice()
         .sort((a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0));
 
@@ -2264,8 +2303,8 @@
       }
       const sideA = singles.find(m => m.id === s.selectedMaleId) || null;
       const autoSameSex = Boolean(!allowFreePair&&sideA&&orientation.of(sideA)==='same_sex');
-      const rightCandidatesFor=left=>left?singles.filter(other=>other.id!==left.id&&
-        (allowFreePair||orientation.mutual(left,other))):[];
+      const rightCandidatesFor=left=>left&&!blocked.has(left.id)?singles.filter(other=>other.id!==left.id&&
+        !this.isFriendPair(left.id,other.id)&&(allowFreePair||orientation.mutual(left,other))):[];
       const rightPool=rightCandidatesFor(sideA);
 
       if (!rightPool.some(p => p.id === s.selectedFemaleId)) {
@@ -3721,6 +3760,7 @@
 
     // ====================== 约会小剧场系统（第6.3节） ======================
     getDateEligibility(maleId, femaleId, spotId) {
+      const officeBlock=this.matchboardFriendRestriction(maleId,femaleId);if(officeBlock)return {ok:false,msg:officeBlock};
       if (maleId === femaleId) return {ok:false,msg:'请选两位不同的会员。'};
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair || pair.male.status !== 'single' || pair.female.status !== 'single') return {ok:false,msg:'请先选两位仍在名册中的待牵线会员。'};
@@ -3841,6 +3881,7 @@
 
     // ====================== 说合道具与成婚结算（第6.4 & 第7节） ======================
     applyForceItem(maleId, femaleId, itemId) {
+      const officeBlock=this.matchboardFriendRestriction(maleId,femaleId);if(officeBlock)return {ok:false,msg:officeBlock};
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '请先选定双方会员' };
       if(pair.restrictedPair||pair.preferenceReason)return {ok:false,msg:pair.preferenceReason||'这组不能安排交往或婚配。'};
@@ -3898,6 +3939,7 @@
 
     // 拍板领证成单（支持两情相悦正常成婚 & 强扭勉强成婚）
     finalizeMarriage(maleId, femaleId, isForced = false, {batch=false} = {}) {
+      const officeBlock=this.matchboardFriendRestriction(maleId,femaleId);if(officeBlock)return {ok:false,msg:officeBlock};
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '配对不存在' };
       if(pair.restrictedPair||pair.preferenceReason)return {ok:false,msg:pair.preferenceReason||'这组不能安排交往或婚配。'};
@@ -4800,10 +4842,6 @@
         const mem = (s.members || []).find(m => m.id === charId);
         if (mem) return { char: mem, isMarried: false, marriage: null, isFriend: false, friend: null, isDating: false, dating: null, role: null };
       }
-      for (const fr of (s.friends || [])) {
-        if (fr.male && fr.male.id === charId) return { char: fr.male, isMarried: false, marriage: null, isFriend: true, friend: fr, isDating: false, dating: null, role: 'male' };
-        if (fr.female && fr.female.id === charId) return { char: fr.female, isMarried: false, marriage: null, isFriend: true, friend: fr, isDating: false, dating: null, role: 'female' };
-      }
       for (const d of (s.dating || [])) {
         if (d.male && d.male.id === charId) return { char: d.male, isMarried: false, marriage: null, isFriend: false, friend: null, isDating: true, dating: d, role: 'male' };
         if (d.female && d.female.id === charId) return { char: d.female, isMarried: false, marriage: null, isFriend: false, friend: null, isDating: true, dating: d, role: 'female' };
@@ -4811,6 +4849,10 @@
       for (const m of (s.marriages || [])) {
         if (m.male && m.male.id === charId) return { char: m.male, isMarried: true, marriage: m, isFriend: false, friend: null, isDating: false, dating: null, role: 'male' };
         if (m.female && m.female.id === charId) return { char: m.female, isMarried: true, marriage: m, isFriend: false, friend: null, isDating: false, dating: null, role: 'female' };
+      }
+      if(!opts?.isMarried&&!opts?.isDating){
+        const fr=(s.friends||[]).find(fr=>[fr?.male?.id,fr?.female?.id].includes(charId));
+        if(fr){const role=fr.male?.id===charId?'male':'female';return {char:fr[role],isMarried:false,marriage:null,isFriend:true,friend:fr,isDating:false,dating:null,role};}
       }
       return null;
     }
@@ -5886,60 +5928,57 @@
         (this.state.marriages||[]).some(m=>m&&!this.isMarriageArchived(m)&&involved(m));
     }
 
-    // 每条友谊独立；已在朋友列表的人也能认识另一位朋友。
-    addFriendPair(maleId, femaleId, initialFriendship = null) {
-      if(!maleId||!femaleId||maleId===femaleId)return {ok:false,msg:'请选择两位不同的会员。'};
-      const rows=this.state.friends||[];
-      if(rows.some(r=>[r.male?.id,r.female?.id].includes(maleId)&&[r.male?.id,r.female?.id].includes(femaleId)))
-        return {ok:false,msg:'两人已经是朋友。'};
-      if(this.friendFormalConflict(maleId,femaleId))return {ok:false,msg:'有一方已有正式交往或婚姻。'};
-      const find=id=>this.state.members.find(p=>p?.id===id)||rows.flatMap(r=>[r.male,r.female]).find(p=>p?.id===id);
-      const pair = this.evaluatePairPeople(find(maleId),find(femaleId));
-      if (!pair || !pair.male || !pair.female) return { ok: false, msg: '配对不存在' };
-      const { male, female, maleView, femaleView, bond } = pair;
-      if (male.id === female.id) return { ok: false, msg: '请选择两位不同的会员' };
+    findOrdinaryFriend(a,b) {
+      if(!a||!b||a===b)return null;
+      return (this.state.friends||[]).find(r=>[r?.male?.id,r?.female?.id].includes(a)&&[r?.male?.id,r?.female?.id].includes(b))||null;
+    }
 
-      if (!Array.isArray(this.state.friends)) this.state.friends = [];
-      const initFam = clamp(Math.round((maleView.total + femaleView.total) / 2), 35, 92);
-      const initCompat = this.computeInitialCompatibility(male, female, pair, false);
-      const maleCopy = JSON.parse(JSON.stringify(male));
-      const femaleCopy = JSON.parse(JSON.stringify(female));
-      maleCopy.status = 'friend';
-      femaleCopy.status = 'friend';
+    isFriendPair(a,b) {
+      if(!a||!b||a===b)return false;
+      return Boolean(this.findOrdinaryFriend(a,b)||(this.state.platonicFriends||[])
+        .some(r=>Array.isArray(r?.ids)&&r.ids.length===2&&a!==b&&r.ids.includes(a)&&r.ids.includes(b)));
+    }
 
-      const friendRecord = {
-        id: 'fr_' + (this.uid++),
-        male: maleCopy,
-        female: femaleCopy,
-        familiarity: Number.isFinite(initialFriendship?.familiarity) ? clamp(initialFriendship.familiarity, 0, 100) : initFam,
-        compatibility: Number.isFinite(initialFriendship?.compatibility) ? clamp(initialFriendship.compatibility, 0, 100) : initCompat,
-        dates: bond ? (bond.dates || 0) : 0,
-        weeksKnown: 0,
-        addedDate: typeof initialFriendship?.addedDate === 'string' ? initialFriendship.addedDate : this.getDateString(),
-        lastChatDay: -1,
-        lastNote: typeof initialFriendship?.lastNote === 'string' ? initialFriendship.lastNote : '已移入朋友列表保持日常联络，暂不占用牵线板。'
+    addPersonalFriend(peerId) {
+      const actor=window.N2?.actor();
+      if(!actor||actor.id!==this.state.n2?.actorId)return {ok:false,msg:'请先选择当前个人身份。'};
+      return this.addFriendPair(actor.id,peerId,{source:'personal',familiarity:window.N2.rapport(peerId)});
+    }
+
+    // Independent bilateral friendship, never relocates a registered person or changes family status.
+    addFriendPair(leftId,rightId,initialFriendship=null) {
+      const fail=msg=>({ok:false,msg});
+      if(!leftId||!rightId||leftId===rightId)return fail('请选择两位不同的人物。');
+      if(this.isFriendPair(leftId,rightId))return fail('两人已经是朋友。');
+      const source=initialFriendship?.source||'matchmaker',actor=window.N2?.actor();
+      if(source==='personal'&&(actor?.id!==leftId||actor?.id!==this.state.n2?.actorId))
+        return fail('当前身份不能替其他人物添加朋友。');
+      const roster=window.FamilyLife.roster(this);
+      const nearby=source==='personal'?(window.N2Town?.nearby()||[]):[];
+      const copies=[leftId,rightId].map(id=>roster.get(id) || nearby.filter(x=>x.id===id));
+      const blocked=['dead','deceased','arrested','archived','ordained'];
+      const live=x=>x?.id&&x.age>=16&&!x.dead&&!x.deceased&&!x.arrested&&!blocked.includes(x.status);
+      const [male,female]=copies.map(rows=>rows[0]);
+      if(!live(male)||!live(female)||copies.some(rows=>rows.some(x=>!live(x))))return fail('有一方当前无法添加朋友。');
+      if((male.age<18||female.age<18)&&source!=='matchmaker')
+        return fail('未成年人只可通过红娘登记纯友谊。');
+      if(source==='anonymous'&&copies.some(rows=>rows.some(x=>x.anonymousFriendPreference===false)))return fail('有一方暂不愿登记朋友关系。');
+      const bond=this.state.pairBonds?.[this.getPairKey(leftId,rightId)];
+      const left=JSON.parse(JSON.stringify(male)),right=JSON.parse(JSON.stringify(female));
+      if(!roster.has(leftId))left.status='friend';
+      if(!roster.has(rightId))right.status='friend';
+      const friend={
+        id:'fr_'+(this.uid++),male:left,female:right,independentFriend129:true,
+        familiarity:Number.isFinite(initialFriendship?.familiarity)?clamp(initialFriendship.familiarity,0,100):0,
+        compatibility:Number.isFinite(initialFriendship?.compatibility)?clamp(initialFriendship.compatibility,0,100):this.computeInitialCompatibility(male,female,null,false),
+        dates:bond?.dates||0,weeksKnown:0,addedDate:typeof initialFriendship?.addedDate==='string'?initialFriendship.addedDate:this.getDateString(),
+        lastChatDay:-1,lastNote:typeof initialFriendship?.lastNote==='string'?initialFriendship.lastNote:'双方已加入彼此的朋友台账。'
       };
-
-      this.state.friends.unshift(friendRecord);
-      this.state.members = this.state.members.filter(m => m.id !== male.id && m.id !== female.id);
-      Object.keys(this.state.pairBonds).forEach((k) => {
-        if (k.startsWith(male.id + '|') || k.endsWith('|' + male.id) || k.startsWith(female.id + '|') || k.endsWith('|' + female.id)) {
-          delete this.state.pairBonds[k];
-        }
-      });
-      const nextM = this.state.members.find(m => m.gender === 'M');
-      const nextF = this.state.members.find(m => m.gender === 'F');
-      this.state.selectedMaleId = nextM ? nextM.id : null;
-      this.state.selectedFemaleId = nextF ? nextF.id : null;
-
-      this.addEventLog('朋友', `${male.name}与${female.name}移入朋友列表保持联络，已腾出牵线板位置。`, 'general');
-      this.saveGame();
-      this.emit('friend_added', { friend: friendRecord });
-      return {
-        ok: true,
-        friend: friendRecord,
-        msg: `已将 ${male.name} 与 ${female.name} 移入「经营与活动 → 朋友」列表！不再占用牵线板。`
-      };
+      (this.state.friends ||= []).unshift(friend);
+      const msg=`${male.name} 与 ${female.name} 已成为朋友，双方的朋友台账均已更新。`;
+      this.addEventLog('朋友',msg,'general');
+      this.saveGame();this.emit('friend_added',{friend});
+      return {ok:true,friend,msg};
     }
 
     ledgerCareOffer(kind, id) {
@@ -5987,8 +6026,8 @@
       if (tone === 'cold') {
         const famDrop = randInt(15, 22);
         const compDrop = randInt(2, 4);
-        fr.familiarity = clamp((fr.familiarity || 50) - famDrop, 0, 100);
-        fr.compatibility = clamp((fr.compatibility || 55) - compDrop, 0, 100);
+        fr.familiarity = clamp((fr.familiarity ?? 50) - famDrop, 0, 100);
+        fr.compatibility = clamp((fr.compatibility ?? 55) - compDrop, 0, 100);
         fr.lastNote = `聊得敷衍冷淡、话不投机，友情熟悉度 -${famDrop}、契合度 -${compDrop}。`;
         this.addEventLog('朋友疏远', `${fr.male.name} 与 ${fr.female.name} 因敷衍冷落话不投机，熟悉度 -${famDrop}（当前 ${fr.familiarity}）`, 'general');
         if (fr.familiarity <= 0) {
@@ -6014,8 +6053,8 @@
       fr.lastChatDay = this.state.day;
       const famGain = randInt(8, 12)+(window.RelationshipBackground?.pair(fr.male,fr.female)||0);
       const compGain = randInt(1, 3)+(window.RelationshipBackground?.pair(fr.male,fr.female)?1:0);
-      fr.familiarity = clamp((fr.familiarity || 50) + famGain, 0, 100);
-      fr.compatibility = clamp((fr.compatibility || 55) + compGain, 0, 100);
+      fr.familiarity = clamp((fr.familiarity ?? 50) + famGain, 0, 100);
+      fr.compatibility = clamp((fr.compatibility ?? 55) + compGain, 0, 100);
       fr.lastNote = `日常闲聊联络，友情熟悉度 +${famGain}、契合度 +${compGain}。`;
       this.saveGame();
       return { ok: true, friend: fr, msg: `联络成功！${fr.male.name} 与 ${fr.female.name} 熟悉度 +${famGain}（当前 ${fr.familiarity}）。` };
@@ -6027,6 +6066,11 @@
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
       this.state.friends.splice(idx, 1);
+      if(fr.independentFriend129){
+        const msg='已结束这段朋友联络，双方其他关系不变。';
+        this.addEventLog('朋友',msg,'general');this.saveGame();
+        return {ok:true,members:[],msg};
+      }
 
       const chA = JSON.parse(JSON.stringify(fr.male));
       const chB = JSON.parse(JSON.stringify(fr.female));
@@ -6047,21 +6091,30 @@
       return {ok:true,members:returned,msg};
     }
 
+    friendProgressionReason(fr) {
+      if(!fr?.male?.id||!fr.female?.id)return '未找到当前朋友关系。';
+      const roster=window.FamilyLife.roster(this);
+      const [a,b]=[fr.male,fr.female].map(p=>roster.get(p.id)?.[0]);
+      if(!a||!b||[a,b].some(p=>p.dead||p.deceased||p.arrested||['dead','deceased','arrested','archived','ordained'].includes(p.status)))return '有一方当前无法推进关系。';
+      if(![a,b].every(p=>p.age>=18&&!p.needsParentConfirm))return '双方须年满 18 岁并确认本人登记意愿。';
+      if([a,b].some(p=>p.n2RelationshipPreference===false))return '有一方暂不愿推进关系。';
+      const ids=[a.id,b.id];
+      if(this.friendFormalConflict(...ids)||(this.state.marriages||[]).some(m=>m&&!this.isMarriageArchived(m)&&(m.outsideRelations||[]).some(r=>ids.includes(r?.person?.id))))
+        return '有一方已有正式交往、婚姻或在册第三者关系。';
+      if(window.FamilyLife.related(this,...ids))return '双方存在亲缘限制，不能推进关系。';
+      return this.romanticPreferenceReason(a,b);
+    }
+
     // 从朋友推进至交往（严格限制双方 >= 18 岁）
     promoteFriendToDating(friendId, {personalActorId=null}={}) {
       const idx = (this.state.friends || []).findIndex(x => x.id === friendId);
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
-      const { male, female } = fr;
+      const roster=window.FamilyLife.roster(this);
+      const [male,female]=[fr.male,fr.female].map(p=>roster.get(p.id)?.[0]||p);
       const personal=Boolean(personalActorId&&window.N2?.actor()?.id===personalActorId&&[male.id,female.id].includes(personalActorId));
       if((personalActorId||this.state.n2?.actorId)&&!personal)return {ok:false,msg:'当前角色不能推进这段关系。'};
-      if(this.friendFormalConflict(male.id,female.id))return {ok:false,msg:'有一方已有正式交往或婚姻，暂不能推进。'};
-      const crossPreference=this.romanticPreferenceReason(male,female);
-      if(crossPreference)return {ok:false,msg:crossPreference};
-      if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
-      if ((male.age || 0) < 18 || (female.age || 0) < 18) {
-        return { ok: false, msg: '双方满 18 岁后方可推进交往，16~17 岁仅限朋友列表纯友谊联络' };
-      }
+      const reason=this.friendProgressionReason(fr);if(reason)return {ok:false,msg:reason};
       if ((fr.familiarity || 0) < 50) {
         return { ok: false, msg: `双方熟悉度需达到 50 分以上才可确立交往（当前 ${fr.familiarity || 0}）` };
       }
@@ -6107,19 +6160,16 @@
     }
 
     // 从朋友直接结婚（严格限制双方 >= 18 岁）
-    promoteFriendToMarriage(friendId) {
-      if(this.state.n2?.actorId)return {ok:false,msg:"由红娘代办，或以本人身份先确立交往。"};
+    promoteFriendToMarriage(friendId,{personalActorId=null}={}) {
       const idx = (this.state.friends || []).findIndex(x => x.id === friendId);
       if (idx === -1) return { ok: false, msg: '未找到该朋友记录' };
       const fr = this.state.friends[idx];
-      const { male, female } = fr;
-      if(this.friendFormalConflict(male.id,female.id))return {ok:false,msg:'有一方已有正式交往或婚姻，暂不能推进。'};
-      const crossPreference=this.romanticPreferenceReason(male,female);
-      if(crossPreference)return {ok:false,msg:crossPreference};
-      if(window.FamilyLife.related(this,male.id,female.id))return {ok:false,msg:'这组不能安排交往或婚配。'};
-      if ((male.age || 0) < 18 || (female.age || 0) < 18) {
-        return { ok: false, msg: '双方满 18 岁后方可办理领证成婚，16~17 岁仅限朋友列表纯友谊联络' };
-      }
+      const roster=window.FamilyLife.roster(this);
+      const [male,female]=[fr.male,fr.female].map(p=>roster.get(p.id)?.[0]||p);
+      const personal=Boolean(personalActorId&&window.N2?.actor()?.id===personalActorId&&[male.id,female.id].includes(personalActorId));
+      if((personalActorId||this.state.n2?.actorId)&&!personal)return {ok:false,msg:'当前角色不能办理这段关系的登记。'};
+      const reason=this.friendProgressionReason(fr);if(reason)return {ok:false,msg:reason};
+      if(this.isWeddingConflict(male,female))return {ok:false,msg:'双方当前存在婚礼冲突。'};
       if ((fr.familiarity || 0) < 72) {
         return { ok: false, msg: `熟悉度需达到 72 分以上才可直接领证结婚（当前 ${fr.familiarity || 0}）` };
       }
@@ -6136,10 +6186,13 @@
       };
       if (!Array.isArray(this.state.dating)) this.state.dating = [];
       this.state.dating.unshift(tempDating);
-      const result=this.promoteDatingToMarriage(tempDating.id);
+      const result=this.promoteDatingToMarriage(tempDating.id,{personalActorId});
       if(result.ok){
         const retained=this.state.members.filter(p=>p.id!==male.id&&p.id!==female.id);
         if(retained.length!==this.state.members.length){this.state.members=retained;this.saveGame();}
+      }else{
+        this.state.dating=this.state.dating.filter(d=>d.id!==tempDating.id);
+        this.state.friends.splice(idx,0,fr);
       }
       return result;
     }
@@ -6171,6 +6224,7 @@
     }
 
     startDating(maleId, femaleId) {
+      const officeBlock=this.matchboardFriendRestriction(maleId,femaleId);if(officeBlock)return {ok:false,msg:officeBlock};
       const pair = this.evaluatePair(maleId, femaleId);
       if (!pair) return { ok: false, msg: '配对不存在' };
       if(pair.restrictedPair||pair.preferenceReason)return {ok:false,msg:pair.preferenceReason||'这组不能安排交往或婚配。'};
