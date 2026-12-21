@@ -197,6 +197,45 @@
     const msg=`双方已分别同意，私密沟通记 1 次（累计 ${t.intimateCount} 次）。`;
     return {ok:true,completed:true,count:t.intimateCount,flirtBonus:flirtReward.total,msg:msg+(birth||'')+flirtReward.msg+energyNote};
   }
+  function currentCompanionCheck(eng,t,actorId){
+    const c=window.M3PartnerInvites?.view();
+    if(!t||!c||c.e!==eng||c.married||c.own.id!==actorId||!sameParticipants(t,actorId,c.other.id))
+      return {reason:'这不再是本人的现任交往关系，旧台账不能继续记录。'};
+    const energy=window.PrivateHistory.energyQuote([c.own,c.other]);
+    return {context:c,energy,reason:c.reasons.closeness||energy.reason||''};
+  }
+  function completeCurrent(eng,id,actorId,consents,expected){
+    const t=find(eng,id),check=currentCompanionCheck(eng,t,actorId),c=check.context;
+    if(check.reason)return err(check.reason);
+    if(!expected||expected.day!==c.day||expected.pairId!==c.pair.id||expected.count!==intimateCount(t))
+      return err('这次确认已结算，或记录已变化。请重新确认。');
+    const people=[c.own,c.other];
+    if(!Array.isArray(consents)||consents.length!==2||!people.every(p=>consents.includes(p.id)))
+      return err('须由双方分别确认，未扣精力、未记次。');
+    const state=eng.state,history=window.PrivateHistory;
+    const old=state.m36Experience&&{...state.m36Experience};
+    const values=(obj,keys)=>keys.map(key=>[obj,key,Object.hasOwn(obj,key),obj[key]]);
+    const roster=window.FamilyLife.roster(eng);
+    const copies=new Set(people.flatMap(p=>[p,...(roster.get(p.id)||[])]));
+    const previous=[...values(t,['intimateCount','intimateLastDay']),...values(c.pair,['m34LastIntimacyDay','m318SessionDays']),
+      ...[...copies].flatMap(p=>values(p,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked'])),
+      ...people.flatMap(p=>values(window.N2.profile(p.id),['energy','staminaReserve347']))];
+    const request=window.N2.profile(actorId).neighborhoodRequest;
+    if(request)previous.push(...values(request,['done']));
+    if(!history.record(eng,c.pair,{activity:'dating'}))return err('当前不能登记，未扣精力、未记次。');
+    const energyNote=history.chargeEnergy(check.energy);
+    t.intimateCount=Math.min(Number.MAX_SAFE_INTEGER,intimateCount(t)+1);
+    t.intimateLastDay=today(eng);
+    c.pair.m34LastIntimacyDay=c.day;
+    c.pair.m318SessionDays=[c.day,...c.recentDays.filter(day=>day!==c.day)].slice(0,7);
+    if(eng.saveGame()===false){
+      if(old)state.m36Experience=old;else delete state.m36Experience;
+      for(const [obj,key,had,value] of previous){if(had)obj[key]=value;else delete obj[key];}
+      return err('存档未写入，精力与累计次数未变动。');
+    }
+    confirmations.get(state)?.delete(id);
+    return {ok:true,completed:true,count:t.intimateCount,msg:'双方已确认，已记 1 次（累计 '+t.intimateCount+' 次）。'+energyNote};
+  }
   function cancelIntimate(eng,id){pendingFor(eng).delete(id);}
 
   function end(eng,id,actorId,{confirmed=false}={}){
@@ -256,7 +295,7 @@
         ended:closed,endedDay:closed?t.endedDay:null,endedByMarriage:closed&&t.endedReason==='marriage',status:closed?'ended':t.discovered?'discovered':'private',
         people,riskPercent:Math.round(pregnancyRisk([a?.person,b?.person])*100),count:Math.max(0,Math.floor(numeric(t.count))),chatCount:Math.max(0,Math.floor(numeric(t.chatCount))),
         giftCount:Math.max(0,Math.floor(numeric(t.giftCount))),affinity:clamp(numeric(t.affinity)),
-        intimateCount:intimateCount(t),intimateToday:t.intimateLastDay===today(eng),intimacyReason:closed?'这段往来已经结束。':intimacyReason(eng,a,b),
+        intimateCount:intimateCount(t),intimateToday:t.intimateLastDay===today(eng),intimacyReason:closed?'这段往来已经结束。':a&&b&&incumbent(a,b)&&personId?currentCompanionCheck(eng,t,personId).reason:intimacyReason(eng,a,b),
         confirmations:confirmations.get(eng.state)?.get(t.id)?.day===today(eng)?[...confirmations.get(eng.state).get(t.id).ids]:[],
         discovered:!!t.discovered,incumbentRisk:!t.discovered&&stillAtRisk(eng,t).length>0,
         fractures:Array.isArray(t.fractures)?t.fractures.map(f=>({...f})):[],
@@ -445,5 +484,5 @@
     return found;
   }
   const count=(eng,personId,{includeEnded=true}={})=>enabled(eng)?rows(eng).filter(t=>validRow(t)&&(includeEnded||!ended(t))&&(!personId||t.participantIds.includes(personId))).length:0;
-  window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,end,act,intimate,cancelIntimate,weekly,closeOnMarriage,reconcileMarriages};
+  window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,end,act,intimate,completeCurrent,cancelIntimate,weekly,closeOnMarriage,reconcileMarriages};
 })();

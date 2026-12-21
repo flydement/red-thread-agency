@@ -112,9 +112,18 @@
       ${!currentPartner?`<p class="item-desc">${active.incumbentRisk?'与现任之外的人私聊有被发现的可能；被发现时可能影响原有交往或婚姻。':'聊天与礼物只作用于这段沟通，不改变匿名或第三方记录。'}</p>
       ${currentCheck&&!currentCheck.ok?`<p class="item-desc">${esc(currentCheck.reason||currentCheck.msg)}</p>`:''}`:''}
       ${currentPartner?`<div class="county-plan">
-        <p class="item-desc">这位人物是现任伴侣。两人共同参与不算隐瞒；新的互动计入两人的现任伴侣档案，旧台账次数保留。</p>
-        ${lockedActor?`<div class="county-choices"><button type="button" class="btn-primary" id="m3147CurrentCompanionTalk">私密沟通 · 两人确认</button>
-          <button type="button" class="btn-subtle" id="pcOpenCurrentPartner">打开伴侣私密邀约</button></div>`:''}
+        <p class="item-desc">这位人物是现任伴侣。两人共同参与不算隐瞒。完成后本栏累计 +1，同时记入两人的共同经历。</p>
+        ${lockedActor?`<div class="county-choices"><button type="button" class="btn-primary" id="m3147CurrentCompanionTalk" aria-controls="m3148CurrentForm" aria-expanded="false" ${active.intimacyReason?'disabled aria-describedby="m3148CurrentReason"':''}>私密沟通 · 两人确认</button>
+          <button type="button" class="btn-subtle" id="pcOpenCurrentPartner">打开伴侣私密邀约</button></div>
+          ${active.intimacyReason?`<p class="item-desc" id="m3148CurrentReason">${esc(active.intimacyReason)}</p>`:''}
+          <form id="m3148CurrentForm" hidden><fieldset class="m3148-pc-confirm"><legend>请两人分别确认</legend>
+            ${[actor,peer].map(who=>`<label><input type="checkbox" name="m3148Consent" value="${esc(who.id)}"> <span>${esc(who.name)} · 本人同意本次沟通</span></label>`).join('')}
+            <p class="item-desc">未勾选不记次。完成后不发来信、不扣费、不安排生育，只结算本次精力。</p>
+            ${window.M386ExperienceDetails?.activityMarkup(eng,window.M3PartnerInvites?.view()?.own.id===actor.id?[window.M3PartnerInvites.view().own,window.M3PartnerInvites.view().other]:[])||''}
+            <div class="county-choices"><button type="submit" class="btn-primary" disabled>完成并记 1 次</button>
+              <button type="button" class="btn-subtle" id="m3148CurrentCancel">取消</button></div>
+          </fieldset></form>
+          <p class="item-desc" role="status" id="m3148CurrentResult" tabindex="-1">${draft.noticeArea==='current'?esc(draft.notice):''}</p>`:''}
       </div>`:''}
       ${!currentPartner?`<div class="pc-disclosure-stack">
         ${socialFolds('action',currentCheck&&!currentCheck.ok)}
@@ -386,10 +395,34 @@
       ui.closeModal();
       host.querySelector('#m3147CurrentCompanionTalk')?.focus({preventScroll:true});
     };
-    host.querySelector('#m3147CurrentCompanionTalk')?.addEventListener('click',()=>{
-      if(window.N2?.actor()?.id===actor?.id&&peer&&currentPartner)
-        window.M3PartnerInvites?.openCompanionConfirmation(ui,peer.id,returnToLedger);
-    });
+    const currentTrigger=host.querySelector('#m3147CurrentCompanionTalk'),currentForm=host.querySelector('#m3148CurrentForm');
+    if(currentTrigger&&currentForm){
+      const submit=currentForm.querySelector('button[type=submit]'),choices=[...currentForm.querySelectorAll('[name=m3148Consent]')];
+      const isCurrent=()=>currentForm.isConnected&&eng.state===state&&window.N2?.actor()?.id===lockedActor&&actor?.id===lockedActor&&draft.thread===active.id;
+      const stamp={day:state.day,pairId:currentPartner.pair.id,count:active.intimateCount};
+      const sync=()=>{submit.disabled=!choices.every(input=>input.checked);};
+      currentTrigger.onclick=()=>{
+        if(!isCurrent()||currentTrigger.disabled)return;
+        currentForm.reset();currentForm.hidden=!currentForm.hidden;
+        currentTrigger.setAttribute('aria-expanded',String(!currentForm.hidden));sync();
+        if(!currentForm.hidden)choices[0].focus();
+      };
+      currentForm.addEventListener('change',sync);
+      window.M386ExperienceDetails?.bindActivity(currentForm,()=>{for(const choice of choices)choice.checked=false;sync();});
+      currentForm.querySelector('#m3148CurrentCancel').onclick=()=>{
+        currentForm.reset();currentForm.hidden=true;currentTrigger.setAttribute('aria-expanded','false');sync();currentTrigger.focus({preventScroll:true});
+      };
+      currentForm.onsubmit=event=>{
+        event.preventDefault();
+        if(!isCurrent()||currentForm.hidden||submit.disabled||!choices.every(input=>input.checked))return;
+        submit.disabled=true;
+        const people=window.M3PartnerInvites.view(),ids=choices.filter(input=>input.checked).map(input=>input.value);
+        const run=()=>api.completeCurrent(eng,active.id,actor.id,ids,stamp);
+        const out=people?.other.id===peer.id&&window.M386ExperienceDetails?
+          window.M386ExperienceDetails.withActivity(eng,[people.own,people.other],currentForm,run):run();
+        commit(out,{area:'current',focus:'#m3148CurrentResult'});
+      };
+    }
     host.querySelector('#pcOpenCurrentPartner')?.addEventListener('click',()=>{
       if(window.N2?.actor()?.id===actor?.id&&window.M3PartnerInvites?.view()?.other.id===peer?.id)
         window.M3PartnerInvites.open(ui,'',returnToLedger,{backLabel:'返回私密伴侣台账'});

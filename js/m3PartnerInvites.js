@@ -320,14 +320,6 @@
       ui.renderAll();open(ui,res.msg,onBack,draft);document.querySelector('#m34InviteFeedback')?.focus({preventScroll:true});
     };
   }
-  function openCompanionConfirmation(ui,peerId,onBack){
-    const c=view();
-    if(!c||c.other.id!==peerId)return ui.toast?.('请以这段现任伴侣关系的本人身份操作。','warn');
-    const draft={backLabel:'返回私密伴侣台账'};
-    const block=sendBlock(c,'closeness');
-    if(block)return open(ui,block,onBack,draft);
-    return inPerson(ui,c,'closeness','',onBack,false,draft);
-  }
   function open(ui,feedback='',onBack,draft={}){
     const c=view();
     if(!c)return ui.toast('开启成人剧情后，可由现任成年伴侣本人发起和答复。','warn');
@@ -449,5 +441,5 @@
       else el.querySelector('#m34InviteFeedback').textContent=res.msg;
     });
   }
-  window.M3PartnerInvites={open,view,act,unread,spaceUntil,signalChoices,openCompanionConfirmation};
+  window.M3PartnerInvites={open,view,act,unread,spaceUntil,signalChoices};
 })();
