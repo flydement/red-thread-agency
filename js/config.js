@@ -275,7 +275,8 @@ window.GAME_CONFIG = {
       unlockLevel: 2,
       goldenPeriods: [2],
       bgTheme: 'industrial',
-      desc: '傍晚下班铃一响，大批技术员、工程师和年轻厂工涌出大门。踏实肯干的适龄男青年尤其多。',
+      localStreetCareer: { job: '农民工', chance: 0.30, minAge: 45, maxAge: 50, gender: 'M', template: 'm_station_site_worker' },
+      desc: '傍晚下班铃一响，技术员、工程师、年轻厂工和附近工地的工友从园区出来歇脚。',
       mapPos: { x: 10, y: 61 },
       keyNpc: {
         id: 'npc_guard',
