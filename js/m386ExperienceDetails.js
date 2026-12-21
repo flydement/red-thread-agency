@@ -130,16 +130,50 @@
     for(const c of seed)a=Math.imul(a^c.charCodeAt(0),16777619);
     return ()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};
   }
+  function preference(e,id){
+    const saved=profile(e,id)?.preferred3111;
+    if(Array.isArray(saved))return rangeKeys.filter(k=>saved.includes(k));
+    const rng=randomFor('m3111-pref:'+id),pool=['vaginal','oral','anal','hand'];
+    const count=1+Math.floor(rng()*pool.length),out=[];
+    while(out.length<count)out.push(pool.splice(Math.floor(rng()*pool.length),1)[0]);
+    return rangeKeys.filter(k=>out.includes(k));
+  }
+  const preferenceText=(e,id)=>preference(e,id).map(k=>shortCategoryLabel(range[k])).join('、')||'无特别偏好';
+  const favorites=(e,...ids)=>new Set(ids.flatMap(id=>preference(e,id)));
+  function savePreference(id,values){
+    const e=window.GameEngine,model=window.N2,a=model?.actor?.();
+    if(!window.M3Experience?.enabled(e)||!adult(a)||a.id!==id||!Array.isArray(values)||
+       values.some(k=>!rangeKeys.includes(k)))return {ok:false,msg:'只能保存本人有效的偏好。'};
+    const p=model.profile(id),old=p.preferred3111;
+    p.preferred3111=rangeKeys.filter(k=>values.includes(k));
+    if(model.save()===false){
+      if(old===undefined)delete p.preferred3111;
+      else p.preferred3111=old;
+      return {ok:false,msg:'未能保存；原设置保留。'};
+    }
+    return {ok:true,msg:'偏好已保存。不改变接受范围或当次同意。'};
+  }
+  function preferenceMarkup(e,id){
+    if(!window.M3Experience?.enabled(e)||window.N2?.actor?.()?.id!==id)return '';
+    const selected=new Set(preference(e,id));
+    return '<details class="m386-subfold m386-settings"><summary>性交偏好 <span>可多选</span></summary>'+
+      '<fieldset class="m386-fold-content" id="m3111Preferences" aria-label="性交偏好">'+
+      '<p class="m386-caption">18 项可任选，也可以不选。偏好只增加已符合条件的随机项目权重，不改变接受范围，也不代表同意。</p>'+
+      '<div class="m386-choice-grid">'+rangeKeys.map(k=>'<label><input type="checkbox" value="'+k+'" '+
+      (selected.has(k)?'checked':'')+'> '+html(shortCategoryLabel(range[k]))+'</label>').join('')+'</div>'+
+      '<button class="btn-subtle" type="button" data-m3111-save>保存偏好</button>'+
+      '<p class="m386-caption" data-m3111-status role="status"></p></fieldset></details>';
+  }
   const weights={hand:30,oral:34,chest:16,foot:6,anal:5,sm:1,exposure:1,vaginal:0,
     fist:2,urine:2,swallow:4,scope:2,wax:4,props:5,servitude:2,dog:2,horse:2,intoxication:1};
-  function drawTypes(allowed,extraVariety,chestBoost,rng){
+  function drawTypes(allowed,extraVariety,chestBoost,rng,preferred){
     const main=allowed.includes('vaginal'),out=main?['vaginal']:[];
     const common=['hand','oral'].filter(k=>allowed.includes(k));
     out.push(...common);
     const pool=allowed.filter(k=>!['vaginal','hand','oral','intoxication'].includes(k)&&
       (k!=='sm'||rng()<.025)&&(k!=='exposure'||rng()<.015));
     let slots=(extraVariety?4+(rng()<.35?1:0):3)-common.length;
-    const weight=k=>weights[k]*(k==='chest'&&chestBoost?3:1);
+    const weight=k=>weights[k]*(k==='chest'&&chestBoost?3:1)*(preferred.has(k)?3:1);
     for(let pick=0;pick<slots&&pool.length;pick++){
       const sum=pool.reduce((size,k)=>size+weight(k),0);
       // A narrower preference does not turn a rare choice into a guaranteed one.
@@ -171,14 +205,14 @@
   const clubWeights={hand:25,oral:27,chest:13,foot:6,vaginal:27,anal:10,sm:2,exposure:2,
     fist:2,urine:2,swallow:4,scope:2,wax:4,props:5,servitude:2,dog:2,horse:2,intoxication:1};
   const unit=rng=>Math.min(.99999999,Math.max(0,Number(rng())||0));
-  function chooseClubType(available,focus,rng){
-    const weight=k=>clubWeights[k]*(k===focus?8:1);
+  function chooseClubType(available,focus,rng,preferred){
+    const weight=k=>clubWeights[k]*(k===focus?8:1)*(preferred.has(k)?3:1);
     let draw=unit(rng)*available.reduce((n,k)=>n+weight(k),0);
     return available.find(k=>(draw-=weight(k))<0);
   }
   const clubLimit=n=>Math.min(30,12+6*(Math.max(1,n)-1));
   function planClub(e,a,guests,{fixedCount,focus='',types:chosen,seed='',rng=randomFor(JSON.stringify([e.state.day,a.id,seed]))}={}){
-    const options=guests.map(p=>({id:p.id,range:chosen?.length?commonTypes(e,[a,p]).filter(k=>chosen.includes(k)&&canApply(a,p,k)):clubRange(e,a,p).filter(k=>k!=='intoxication'),acts:{},occurrences:0})).filter(x=>x.range.length);
+    const options=guests.map(p=>({id:p.id,range:chosen?.length?commonTypes(e,[a,p]).filter(k=>chosen.includes(k)&&canApply(a,p,k)):clubRange(e,a,p).filter(k=>k!=='intoxication'),acts:{},occurrences:0,preferred:favorites(e,a.id,p.id)})).filter(x=>x.range.length);
     if(!options.length)return [];
     const ceiling=clubLimit(options.length);
     const total=Number.isSafeInteger(fixedCount)&&fixedCount>=1&&fixedCount<=5?fixedCount:
@@ -189,7 +223,7 @@
     }
     for(let i=0;i<total;i++){
       const row=shuffled[i]||shuffled[Math.floor(unit(rng)*shuffled.length)];
-      const type=chooseClubType(row.range,focus,rng);
+      const type=chooseClubType(row.range,focus,rng,row.preferred);
       row.occurrences++;row.acts[type]=(row.acts[type]||0)+1;
     }
     return shuffled.filter(row=>row.occurrences>0).map(({id,occurrences,acts})=>({id,occurrences,acts}));
@@ -252,7 +286,8 @@
         const b=people[j],y=d.get(b.id);
         const allowed=supportedKeys.filter(k=>(chosen?chosen.includes(k):ranges[i].has(k)&&ranges[j].has(k))&&canApply(a,b,k));
         addPeer(x,a,b,peerCount);addPeer(y,b,a,peerCount);
-        for(let r=0;r<perPeer;r++)for(const k of (chosen?allowed:drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng))){
+        const preferred=favorites(e,a.id,b.id);
+        for(let r=0;r<perPeer;r++)for(const k of (chosen?allowed:drawTypes(allowed,extraVariety,boosted[i]||boosted[j],rng,preferred))){
           tally(x.acts,k);tally(y.acts,k);
         }
       }
@@ -262,7 +297,7 @@
         addPeer(x,a,null,unknown);
         // No known counterpart: use only the default guest range, never guess their demographics.
         const allowed=standard.filter(k=>ranges[i].has(k));
-        for(let r=0;r<Number(unknown);r++)for(const k of drawTypes(allowed,extraVariety,boosted[i],rng))tally(x.acts,k);
+        for(let r=0;r<Number(unknown);r++)for(const k of drawTypes(allowed,extraVariety,boosted[i],rng,favorites(e,a.id)))tally(x.acts,k);
       }
     }
     return d;
@@ -353,7 +388,7 @@
       opts(keys)+'<details class="m386-subfold" id="m387ReservedRange"><summary>特殊分类 <span>全局设置</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">默认不勾选。已支持的分类不限地点，只在双方共同接受且确认完成后参与统计；未接入结算的分类不会自动计次。</p>'+
       opts(Object.keys(future))+'</div></details><button type="button" class="btn-subtle" id="m386SaveRange">保存接受范围</button>'+
-      '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>'+descriptionsMarkup();
+      '<p id="m386RangeStatus" class="m386-caption" role="status"></p></fieldset></details>'+preferenceMarkup(e,id)+descriptionsMarkup();
   }
   const descriptions={
     hand:'以手部亲密接触为主的分类。', oral:'以口部亲密接触为主的分类。', chest:'以胸部亲密接触为主的分类。',
@@ -370,6 +405,11 @@
       rangeKeys.map(key=>'<div><dt><strong>'+range[key]+'</strong></dt><dd>'+descriptions[key]+'</dd></div>').join('')+'</dl></details>';
   }
   function bind(root,id){
+    const preferences=root?.querySelector('#m3111Preferences');
+    preferences?.querySelector('[data-m3111-save]')?.addEventListener('click',()=>{
+      const result=savePreference(id,[...preferences.querySelectorAll('input:checked')].map(input=>input.value));
+      preferences.querySelector('[data-m3111-status]').textContent=result.msg;
+    });
     const form=root?.querySelector('#m386ExperienceOptions');
     form?.querySelector('#m386SaveRange')?.addEventListener('click',()=>{
       const result=setRange(id,[...form.querySelectorAll('[data-m386-accept]:checked')].map(input=>input.dataset.m386Accept));
@@ -397,5 +437,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,peopleCount,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,settled,report,peopleCount,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,actLabels:range});
 })();

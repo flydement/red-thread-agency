@@ -812,6 +812,7 @@
       <p class="item-desc">子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${spouse?' · 现任配偶：'+esc(spouse.name):''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
       ${renderChildListFold(e,q,esc,adultOn)}
       ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100</p>`:(()=>{const hf=window.N2Relations?.homeFamilyFor?.(e,q.id);return hf?.role==='public_third'?`<p class="item-desc">家庭归属：${esc(hf.marriage.male.name)}与${esc(hf.marriage.female.name)}的家（公开第三者）</p>`:'';})()}
+      ${window.N2Conversation?.preferenceCard(q.id)||''}
       ${ui.renderProfilePersonalDetails(q)}
       <details class="profile-fold"><summary>履历、当前关系与统计</summary>
         <h3>职业轨迹</h3><ul>${history(q.occupationHistory,'job')}</ul>

@@ -3,7 +3,7 @@
   const E=()=>window.GameEngine,N=()=>window.N2;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const replyLabel=r=>r?.experienceReaction?'伴侣反应：'+(r.experienceReaction.forgiven?'愿意原谅。':'暂未原谅。'):'';
-  const fields={private:'私密互动次数',children:'未公开子女人数',experience:'性经历统计'};
+  const fields={private:'私密互动次数',children:'未公开子女人数',preference:'性交偏好',experience:'性经历统计'};
   const topics={chat:{label:'聊聊近况',threshold:0},deepen:{label:'深入了解',threshold:20},follow:{label:'继续追问普通资料',threshold:40}};
   const fail=msg=>({ok:false,msg}), ok=msg=>({ok:true,msg});
   const adult=p=>Boolean(p?.id&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
@@ -30,6 +30,7 @@
     if(!mode())return '需先用红娘身份去「县城来信」开启成人关系与家庭剧情。';
     if(window.FamilyLife?.related(E(),a.id,b.id))return '此请求不适用于这两位人物。';
     if(b.n2DisclosurePreference===false)return '对方不接受此类资料请求。';
+    if(kind==='preference'&&(!window.M386ExperienceDetails?.preferenceText||a.n2TalkPreference===false||b.n2TalkPreference===false))return '对方暂时不便聊这个话题。';
     if(kind==='private'&&!window.ProfileActivityStats?.forPerson)return '私密统计暂不可用。';
     if(kind==='experience'&&(!window.M3Experience?.currentPartner||
        window.M3Experience.currentPartner(E(),a.id)!==b.id||window.M3Experience.currentPartner(E(),b.id)!==a.id))return '仅能向现任伴侣主动分享这项统计。';
@@ -48,7 +49,7 @@
     return {name:b.name,age:b.age,job:career?.state==='hidden'?'暂未公开':b.job,rapport,stage,education:stage>=1?(b.edu||b.education||'未登记'):null,
       district:stage>=2?(b.district||'未登记'):null,
       topics:Object.entries(topics).map(([kind,topic])=>({kind,...topic,reason:kind==='follow'&&stage<1?'先完成深入了解。':rapport<topic.threshold?`熟悉度需达到 ${topic.threshold}。`:''})),
-      offers:Object.entries(fields).map(([kind,label])=>{
+      offers:Object.entries(fields).filter(([kind])=>kind!=='preference').map(([kind,label])=>{
         const own=offered.findLast(r=>r.kind===kind), other=received.findLast(r=>r.kind===kind);
         const ready=kind==='experience'&&window.M3Experience?.summary(E(),a.id,id).unshared>0n;
         return {kind,label,status:own?.status==='accepted'&&ready?'':own?.status||'',receivedStatus:other?.status||'',
@@ -57,7 +58,7 @@
       }),
       requests:Object.entries(fields).filter(([kind])=>kind!=='experience').map(([kind,label])=>{
         const record=found.findLast(r=>r.kind===kind);
-        return {kind,label,status:record?.status||'',reason:privateReason(a,b,kind)||(!N().known(id)||rapport<60||stage<2?'需完成普通资料追问，且熟悉度达到 60。':''),
+        return {kind,label,status:record?.status||'',reason:privateReason(a,b,kind)||(kind==='preference'?(!N().known(id)||rapport<20?'需先认识对方，且熟悉度达到 20。':''):(!N().known(id)||rapport<60||stage<2?'需完成普通资料追问，且熟悉度达到 60。':'')),
           snapshot:permitted&&record?.status==='accepted'?record.snapshot:null};
       })};
   }
@@ -105,6 +106,7 @@
       '已发出资料请求；对方自愿授权前不会显示任何相关数据。');
   }
   function capture(kind,p){
+    if(kind==='preference')return [{label:fields.preference,value:window.M386ExperienceDetails.preferenceText(E(),p.id)}];
     if(kind==='children'){
       const count=new Set(window.SecretFamily.forPerson(E(),p.id).filter(r=>r.status==='born'&&!r.exposed&&r.parentIds?.includes(p.id)).map(r=>r.child?.id||r.childId||r.id).filter(Boolean)).size;
       return [{label:'未公开子女人数',value:count}];
@@ -138,6 +140,19 @@
     r.status=accept?'accepted':'declined';r.repliedDay=E().state.day;N().save();
     return ok(accept?(r.direction==='offer'?'已同意听取。仅自己会看到对方主动分享的统计快照。':
       '已只向这位请求人公开这一次的统计快照。'):'已拒绝。不会披露任何相关资料。');
+  }
+  function learnedPreference(id){
+    const x=context(id);
+    if(!x||!mode()||window.FamilyLife?.related(E(),x.a.id,x.b.id))return null;
+    const r=rows().findLast(r=>r.kind==='preference'&&r.direction==='request'&&r.status==='accepted'&&
+      r.senderId===x.a.id&&r.recipientId===x.b.id);
+    const value=r?.snapshot?.find?.(part=>part.label===fields.preference)?.value;
+    return typeof value==='string'?value:null;
+  }
+  function preferenceCard(id){
+    if(!context(id)||!mode())return '';
+    const value=learnedPreference(id);
+    return '<p class="item-desc"><strong>性交偏好：</strong>'+ (value===null?'尚未了解，可在对话中询问。':esc(value)+'（对方自愿分享）')+'</p>';
   }
   const privacyTiers=[
     {id:'trait',label:'真实性格与家境细项',threshold:15,cost:300},
@@ -258,6 +273,7 @@
     p=person(p.id);
     const talk=window.N2Talk,turn=talk.last(p.id),ready=[N().actor(),p].every(q=>q.n2TalkPreference!==false);
     const walletLabel=N().walletLabel(who),bal=N().balance(who);
+    const pref=v.requests.find(item=>item.kind==='preference');
     const feedbackHtml=`<p class="n2-feedback" id="n2ConversationFeedback" role="status">${esc(feedback)}</p>`;
     ui.openModal(`<section id="n2Conversation">
       ${talk.stage(ui,p,{title:'与 '+v.name+' 聊天与隐私打探',meta:v.age+' 岁 · '+(v.job||'职业未登记'),value:v.rapport,
@@ -266,6 +282,11 @@
       ${folds?.showFeedbackInDisclosure?'':feedbackHtml}
       ${v.stage>=1?`<p>学历 · ${esc(v.education)}${v.stage>=2?'　生活片区 · '+esc(v.district):''}</p>`:''}
       <div class="county-choices">${v.topics.map((t,i)=>`<button class="btn-subtle" type="button" data-n2-topic="${t.kind}" ${!ready||t.reason||(i>0&&v.stage>=i)?'disabled':''}>${t.label}${i>0&&v.stage>=i?' ✓':''}</button>`).join('')}</div>
+      ${mode()&&pref?`<div class="county-plan"><strong>聊聊偏好</strong>
+        ${pref.status==='accepted'?snapshots(pref.snapshot):pref.status==='pending'?'<p class="item-desc">已询问，等待对方决定是否分享。</p>':
+          pref.status==='declined'?'<p class="item-desc">对方不愿分享。</p>':
+          `<button class="btn-subtle" type="button" data-n2-disclosure="preference" ${pref.reason?'disabled':''}>询问性交偏好</button>
+           ${pref.reason?`<p class="item-desc">${esc(pref.reason)}</p>`:''}`}</div>`:''}
       <p class="item-desc">熟悉度 20 可深入了解，40 可追问普通资料。当前钱包：${esc(walletLabel)} ¥${bal.toLocaleString()}。</p>
       <div class="county-choices">
         <button type="button" id="n2ConversationBack" class="btn-jade">回到交谈 · 接着聊</button>
@@ -283,7 +304,7 @@
       <details class="n2-words" id="n2VoluntaryDisclosure" ${folds?.voluntaryOpen?'open':''}><summary>自愿分享与坦白来信</summary>
       ${folds?.showFeedbackInDisclosure?feedbackHtml:''}
       <h3>向对方询问私密资料</h3>
-      ${v.requests.map(item=>`<article class="county-plan"><strong>${item.label}</strong>
+      ${v.requests.filter(item=>item.kind!=='preference').map(item=>`<article class="county-plan"><strong>${item.label}</strong>
        ${item.status==='accepted'?(item.snapshot?`<p>对方此前同意分享：</p>${snapshots(item.snapshot)}`:'<p>目前不显示该快照。</p>'):item.status==='declined'?'<p>对方已拒绝。</p>':
         item.status==='pending'?'<p>等待对方决定。</p>':
         `<button class="btn-subtle" type="button" data-n2-disclosure="${item.kind}" ${item.reason?'disabled':''}>发送自愿披露请求</button>${item.reason?`<p class="item-desc">${esc(item.reason)}</p>`:''}`}</article>`).join('')}
@@ -322,7 +343,7 @@
     pane.querySelectorAll('[data-n2-probe]').forEach(btn=>btn.onclick=()=>run(()=>probePrivacy(p.id,btn.dataset.n2Probe)));
     pane.querySelectorAll('[data-n2-force]').forEach(btn=>btn.onclick=()=>run(()=>forceConfess(p.id,btn.dataset.n2Force)));
     pane.querySelectorAll('[data-n2-topic]').forEach(btn=>btn.onclick=()=>run(()=>interact(p.id,btn.dataset.n2Topic)));
-    pane.querySelectorAll('[data-n2-disclosure]').forEach(btn=>btn.onclick=()=>run(()=>request(p.id,btn.dataset.n2Disclosure),true));
+    pane.querySelectorAll('[data-n2-disclosure]').forEach(btn=>btn.onclick=()=>run(()=>request(p.id,btn.dataset.n2Disclosure),btn.dataset.n2Disclosure!=='preference'));
     pane.querySelectorAll('[data-n2-confess]').forEach(btn=>btn.onclick=()=>run(()=>offer(p.id,btn.dataset.n2Confess,{confirmed:pane.querySelector('#n2ConfessionConfirm').checked}),true));
     pane.querySelector('#n2ConversationMail').onclick=()=>{if(N()?.actor()?.id===who)mail(ui);};
     pane.querySelector('#n2ConversationClose').onclick=()=>ui.closeModal();
@@ -355,5 +376,5 @@
     });
     pane.querySelector('#n2DisclosureClose').onclick=()=>ui.closeModal();
   }
-  window.N2Conversation={open,mail,unread,view,interact,request,offer,respond,privacyView,probePrivacy,forceConfess};
+  window.N2Conversation={open,mail,unread,view,interact,request,offer,respond,privacyView,probePrivacy,forceConfess,preferenceCard,learnedPreference};
 })();
