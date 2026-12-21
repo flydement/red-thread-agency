@@ -861,6 +861,8 @@
         自动接受「交流王者」熟人的普通活动邀约</label>
       <p class="item-desc">默认关闭。只适用于公园散步、茶馆小聚和书店读书会；记入周历后仍可取消，也需要当天签到。拒绝出行或聊天时不会自动接约。</p>
       <label class="county-opt"><input type="checkbox" id="n2AdultModeToggle" ${window.HouseholdRelations?.adults?.(E())?'checked':''}>开启成人关系与家庭剧情（解锁友邻、私密伴侣、第三者、匿名者、八卦电台与传闻）</label>
+      ${window.M394Theatre&&a.gender==='F'?`<label class="county-opt"><input type="checkbox" id="n2TheatrePerformanceOptIn" ${p.theatrePerformanceEnabled===true?'checked':''}>允许本人在夜店剧场登台</label>
+      <p class="item-desc">默认关闭。观看不受影响；打开后仍需符合演员职业并逐人确认。</p>`:''}
       ${window.RelationshipBackground?.markup(ui,a)||''}
       <div class="county-choices"><button id="n2SaveSettings" type="button" class="btn-primary">保存设置</button><button id="n2CloseSettings" type="button" class="btn-subtle">关闭</button></div>`);
     const sheet=document.getElementById('modalSheet');
@@ -875,6 +877,8 @@
       }
       const quick=sheet.querySelector('#n2QuickOutingOptIn')?.checked;
       for(const q of copies){if(quick)q.n2OutingQuickOptIn=true;else delete q.n2OutingQuickOptIn;}
+      const theatre=sheet.querySelector('#n2TheatrePerformanceOptIn');
+      if(theatre)profile(a.id).theatrePerformanceEnabled=theatre.checked;
       profile(a.id).walletSource=document.getElementById('n2WalletSource').value==='shared'?'shared':'personal';
       const adultToggle=sheet.querySelector('#n2AdultModeToggle');
       if(adultToggle&&window.CountyChronicle?.setAdults)window.CountyChronicle.setAdults(E(),adultToggle.checked);

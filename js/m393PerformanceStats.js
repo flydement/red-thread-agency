@@ -24,19 +24,25 @@
     }
     return {totals,types};
   }
-  function recordCompleted({id,receipt,type,label,audience=0,interactions=0,completed=false}={}){
-    const e=window.GameEngine,n=window.N2;
-    if(!allowed(id)||completed!==true||!validKey(receipt)||!validKey(type)||!validLabel(label)||
-      ![audience,interactions].every(v=>Number.isSafeInteger(v)&&v>=0))return false;
-    const old=e.state.m393PerformanceStats, actor=own(e,id)||{},code='receipt:'+receipt;
-    if(Object.hasOwn(actor.receipts||{},code))return false;
+  function nextState(old,{id,receipt,type,label,audience=0,interactions=0,completed=false}={}){
+    if(typeof id!=='string'||!id||completed!==true||!validKey(receipt)||!validKey(type)||!validLabel(label)||
+      ![audience,interactions].every(v=>Number.isSafeInteger(v)&&v>=0))return null;
+    const actor=old?.[profileId(id)]||{},code='receipt:'+receipt;
+    if(Object.hasOwn(actor.receipts||{},code))return null;
     const prev=Object.hasOwn(actor.types||{},type)?actor.types[type]:{};
     const next={label:label.trim(),shows:(amount(prev.shows)+1n).toString(),
       audience:(amount(prev.audience)+BigInt(audience)).toString(),
       interactions:(amount(prev.interactions)+BigInt(interactions)).toString()};
-    e.state.m393PerformanceStats={...old,[profileId(id)]:{
+    return {...old,[profileId(id)]:{
       types:{...actor.types,[type]:next},receipts:{...actor.receipts,[code]:true}
     }};
+  }
+  function recordCompleted(entry={}){
+    const e=window.GameEngine,n=window.N2;
+    if(!allowed(entry.id))return false;
+    const old=e.state.m393PerformanceStats,next=nextState(old,entry);
+    if(!next)return false;
+    e.state.m393PerformanceStats=next;
     if(n.save()===false){
       if(old===undefined)delete e.state.m393PerformanceStats;
       else e.state.m393PerformanceStats=old;
@@ -61,5 +67,5 @@
       (data.types.length?data.types.map(row=>'<section class="m393-performance-type"><h5>'+escape(row.label)+'</h5>'+metrics(row)+'</section>').join(''):
         '<p class="m386-caption">还没有完成的表演记录。普通活动和旧档不会补算。</p>')+'</div></details>';
   }
-  window.M393PerformanceStats=Object.freeze({summary,recordCompleted,markup});
+  window.M393PerformanceStats=Object.freeze({summary,recordCompleted,markup,nextState});
 })();

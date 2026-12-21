@@ -198,7 +198,7 @@
     ui.openModal('<section id="m389Club" class="n2-street-panel m390-club" aria-labelledby="m389ClubTitle">'+
       '<header class="m390-club-head"><div><span class="m390-club-tag">'+tag+'</span>'+
       '<h2 class="section-heading" id="m389ClubTitle">夜店小酌 · 散场再约</h2></div>'+button('m389ClubBack','返回负责人')+
-      '</header><div class="m390-club-body">'+body+feedback+'</div></section>','n2-street-modal');
+      '</header><div class="m390-club-body">'+(window.M394Theatre?button('m394TheatreOpen','夜店剧场小表演','btn-jade'):'')+body+feedback+'</div></section>','n2-street-modal');
     const root=document.getElementById('m389Club'),at=id=>root.querySelector('#'+id);
     const inputsFor=key=>[...root.querySelectorAll('['+key+']')];
     const chosen=key=>inputsFor(key).filter(i=>i.checked).map(i=>i.getAttribute(key));
@@ -229,6 +229,7 @@
     });
     sync();
     at('m389ClubBack').addEventListener('click',back);
+    at('m394TheatreOpen')?.addEventListener('click',()=>{if(root.isConnected)window.M394Theatre.open(ui,()=>open(ui,back,result,snapshot()));});
     act('m389ClubPay',pay);act('m389ClubStop',stop);
     act('m389ClubInvite',v=>invite({sober:v.sober}));
     act('m389ClubFinish',v=>finish(v.ids,{day:c.day,actor:c.a.id,selected:v.selected,ticket:r?.ticket,usingProtection:v.usingProtection,focus:v.focus}));

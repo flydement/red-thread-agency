@@ -1,0 +1,83 @@
+'use strict';
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+ try{
+ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
+  const p=await browser.newPage({viewport:{width,height},hasTouch:width<900}),errors=[];
+  p.on('pageerror',e=>errors.push(e.message));await p.route('https://fonts.googleapis.com/**',r=>r.abort());
+  await p.goto(process.env.BASE_URL||'http://127.0.0.1:9498/M3/',{waitUntil:'domcontentloaded'});
+  await p.evaluate(()=>{
+    const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
+    const person=(id,job)=>({...e.generateRandomCharacter('park',{gender:'F',forceRandom:true,youngAdult:true}),
+      id,name:id,age:29,job,status:'single',privateDailyIntimacyPreference:true});
+    const a=person('演员甲','脱衣舞女'),b=person('观众乙','教师'),c=person('观众丙','医生'),d=person('演员丁','失足妇女');
+    e.state.members=[a,b,c,d];e.state.marriages=[];e.state.friends=[];e.state.dating=[];
+    e.state.currentScene='nightclub';e.state.period=2;N2.select(GameUI,a.id);e.state.currentScene='nightclub';
+    for(const z of [a,b,c,d])N2.profile(z.id).personalBalance=10000;
+    e.state.m393PerformanceStats={'p:演员甲':{types:{dance:{label:'舞台舞蹈',shows:'109'}}}};
+    N2.save();N2Gossip.open(GameUI,N2Town.host().id);
+  });
+  await p.evaluate(()=>{GameEngine.state.period=1;N2Gossip.open(GameUI,N2Town.host().id);});
+  assert.equal(await p.locator('#m394TheatreHost').count(),0);
+  await p.evaluate(()=>{GameEngine.state.period=2;N2Gossip.open(GameUI,N2Town.host().id);});
+  await p.locator('#m389ClubOpen').click();
+  await p.locator('#m394TheatreOpen').click();
+  await p.locator('#m394Perform').click();
+  assert.match(await p.locator('#m394Theatre').innerText(),/本人登台尚未开启/);
+  await p.evaluate(()=>GameUI.closeModal());
+  await p.locator('#n2PersonalSettings').evaluate(b=>b.click());
+  assert.equal(await p.locator('#n2TheatrePerformanceOptIn').isChecked(),false);
+  await p.locator('#n2TheatrePerformanceOptIn').check();await p.locator('#n2SaveSettings').click();
+  await p.evaluate(()=>N2Gossip.open(GameUI,N2Town.host().id));
+  await p.locator('#m394TheatreHost').click();await p.locator('#m394Perform').click();
+  const check=(k,v)=>p.locator('#m394Theatre input[name="'+k+'"][value="'+v+'"]');
+  await check('program','dance').check();await check('program','cabaret').check();
+  await check('watch','观众乙').check();await check('interact','观众丙').check();
+  assert.match(await p.locator('#m394Quote').innerText(),/3,150/);
+  assert(await p.locator('#m394Finish').isDisabled());
+  await check('confirm','演员甲').check();await check('confirm','观众乙').check();await check('confirm','观众丙').check();
+  await check('program','cabaret').uncheck();assert(await p.locator('#m394Finish').isDisabled());
+  await check('program','cabaret').check();
+  await check('confirm','演员甲').check();await check('confirm','观众乙').check();await check('confirm','观众丙').check();
+  await p.locator('#m394Finish').click();
+  assert.match(await p.locator('#m394Theatre').innerText(),/到账 ¥3,150.*2 场.*观看 2 人次.*互动 2 次/s);
+  assert(await p.locator('#m394Theatre').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+  await p.evaluate(()=>{
+    N2.select(GameUI,'观众乙');GameEngine.state.currentScene='nightclub';GameEngine.state.period=2;
+    if(!N2.careers().includes('脱衣舞女'))throw new Error('劳务市场缺少脱衣舞女');
+    N2Gossip.open(GameUI,N2Town.host().id);
+  });
+  await p.locator('#m394TheatreHost').click();
+  await p.locator('#m394Watch').click();
+  assert.deepEqual(await p.locator('#m394Lead option').allTextContents(),['请选择','演员甲 · 脱衣舞女','演员丁 · 失足妇女']);
+  await p.locator('#m394Lead').selectOption('演员丁');
+  await p.locator('#m394Program').selectOption({label:'屄入仙人掌'});await check('join','yes').check();
+  assert.match(await p.locator('#m394Quote').innerText(),/700/);
+  await check('confirm','观众乙').check();await check('confirm','演员丁').check();
+  await p.locator('#m394Finish').click();assert.match(await p.locator('#m394Theatre').innerText(),/已支付 ¥700/);
+  const result=await p.evaluate(()=>{
+    const e=GameEngine,n=N2,t=M394Theatre,s=e.state;
+    const stamp={id:n.actor().id,day:s.day,serial:s.m394Theatre.serial};
+    const view={mode:'watch',programs:['cactus'],confirmed:['观众乙','演员丁'],lead:'演员丁',join:false,stamp};
+    const before=n.save;n.save=()=>false;
+    const reject=t.finish(view);n.save=before;
+    const balances=['演员甲','演员丁','观众乙'].map(id=>n.balance(id,'personal'));
+    const accepted=t.finish(view),duplicate=t.finish(view);
+    const a=n.actor(),oldGender=a.gender,oldJob=a.job;a.gender='M';a.job='脱衣舞女';
+    n.profile(a.id).theatrePerformanceEnabled=true;
+    const blocked=t.finish({...view,mode:'perform',stamp:{...stamp,serial:s.m394Theatre.serial},watch:['演员甲'],interact:[],confirmed:[a.id,'演员甲']});
+    a.gender=oldGender;a.job=oldJob;delete n.profile(a.id).theatrePerformanceEnabled;
+    const row=M393PerformanceStats.summary(e,'演员丁').totals;
+    return {reject:reject.ok,blocked:blocked.ok,balances,accepted:accepted.ok,duplicate:duplicate.ok,
+      rate:[100,101,109,110,119,120].map(x=>Number(t.rate(x))),
+      row:[Number(row.shows),Number(row.audience),Number(row.interactions)],general:Number(M3Experience.summary(e,'演员甲').total)};
+  });
+  assert.deepEqual(result,{reject:false,blocked:false,balances:[13150,11000,9300],accepted:true,duplicate:false,rate:[500,500,500,550,550,600],row:[2,1,1],general:0});
+  await p.reload({waitUntil:'domcontentloaded'});
+  assert.deepEqual(await p.evaluate(()=>[N2.balance('观众乙','personal'),N2.balance('演员丁','personal'),
+    Number(M393PerformanceStats.summary(GameEngine,'演员丁').totals.shows)]),[8800,11500,2]);
+  assert.deepEqual(errors,[]);await p.close();console.log('PASS',width,height,'entry, opt-in, per-type thresholds, wallets and reload');
+ }
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -91,6 +91,7 @@
     const story=window.M3StreetStories?.cards[sc.id],market=window.M3StreetMarket?.cards[sc.id];
     const extras=[
       sc.id==='nightclub'&&window.M389Nightclub&&['m389ClubOpen','夜店小酌 · 散场再约'],
+      sc.id==='nightclub'&&state().period===2&&window.M394Theatre&&['m394TheatreHost','夜店剧场小表演'],
       sc.id==='nightmarket'&&window.M3NeonMeet&&['m332NightOpen','霓虹舞邀 · 互选再见'],
       sc.id==='teahouse'&&state().period!==2&&window.M3TeaTable&&['m333TeaOpen','拼桌茶话'],
       sc.id==='teahouse'&&window.M3TeaEvenings&&['m334TeaEveningsOpen','晚间预约']
@@ -200,6 +201,7 @@
       }
       open(ui,npcId,out.msg,null,out);
     });
+    pane.querySelector('#m394TheatreHost')?.addEventListener('click',()=>{if(active())window.M394Theatre.open(ui,()=>open(ui,npcId));});
     pane.querySelector('#m389ClubOpen')?.addEventListener('click',()=>{if(active())window.M389Nightclub.open(ui,()=>open(ui,npcId));});
     pane.querySelector('#m332NightOpen')?.addEventListener('click',()=>{if(active())window.M3NeonMeet.open(ui,'',()=>open(ui,npcId));});
     pane.querySelector('#m333TeaOpen')?.addEventListener('click',()=>{if(active())window.M3TeaTable.open(ui,'',()=>open(ui,npcId));});

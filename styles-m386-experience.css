@@ -54,3 +54,10 @@
 #m393PerformanceStats .m393-performance-heading {margin:.72rem 0 .32rem;font-size:.96rem}
 #m393PerformanceStats .m393-performance-type {margin:.48rem 0}
 #m393PerformanceStats .m393-performance-type h5 {margin:0 0 .2rem;font-size:.91rem}
+
+.m394-theatre .m390-club-body { display:grid; gap:.85rem; min-width:0; }
+.m394-theatre [hidden] { display:none !important; }
+.m394-theatre fieldset { min-width:0; margin:0; }
+.m394-theatre .m394-roster { max-height:20rem; overflow:auto; padding:.25rem; }
+.m394-theatre .m394-roster .m390-club-check { margin:.35rem 0; overflow-wrap:anywhere; }
+.m394-theatre .m390-club-actions > button { min-width:0; }
