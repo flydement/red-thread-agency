@@ -158,6 +158,7 @@
         ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+increment).toString(),sharedUnprotected343:unsafe}:{}),
         ...(countForRank?{count:(count(e,id)+increment).toString(),rankEvents335:(normalize(row.rankEvents335)+increment).toString()}:{})});
     }
+    if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,[...unique.values()],activity);
   }
   function contestStats(e,id){
     const row=entry(e,id);

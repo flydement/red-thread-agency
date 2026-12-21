@@ -74,6 +74,7 @@
     const turn={peer:p.id,day:scope().day,scene:scope().currentScene,seq:owner.dialogueNo,...entry};
     owner.dialogue=[turn,...(Array.isArray(owner.dialogue)?owner.dialogue:[])].slice(0,80);
     if(N().lookup(p.id))owner.lastPeer=p.id;
+    town()?.noteRequestDialogue?.(E(),a,p);
     N().save();
     return turn;
   }

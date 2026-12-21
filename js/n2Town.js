@@ -262,6 +262,24 @@
     return {ok:true,msg:gained?`两处街区共增加 ${gained} 点本人的熟悉度。`:'已记下本期足迹，两处熟悉度皆已满。'};
   }
   const boardStops=[['market','station','park','teahouse'],['teachers','park','teahouse','market'],['nightmarket','teahouse','station','teachers']];
+  const privateBoardEnabled=()=>window.M3Experience?.enabled(E())===true;
+  const canTalk=p=>p?.n2TalkPreference!==false;
+  function requestPeerAllowed(a,b){
+    return privateBoardEnabled()&&N().playable(a)&&N().playable(b)&&a.id!==b.id&&
+      canTalk(a)&&canTalk(b)&&!a.countyHouseholdPressure&&!b.countyHouseholdPressure&&
+      ![a,b].some(p=>p.privateDailyIntimacyPreference===false)&&
+      !window.FamilyLife?.related(E(),a.id,b.id)&&
+      !(E().state.marriages||[]).some(m=>m.forced&&!E().isMarriageArchived?.(m)&&
+        [m.male?.id,m.female?.id].some(id=>id===a.id||id===b.id));
+  }
+  function drawRequestPeer(a,cycle){
+    const pool=N().people().filter(b=>requestPeerAllowed(a,b)).sort((x,y)=>x.id.localeCompare(y.id));
+    if(!pool.length)return null;
+    // Stable per actor and board cycle; reopening does not reroll the same roster.
+    let hash=2166136261;
+    for(const c of JSON.stringify([a.id,cycle,'neighborhood-private']))hash=Math.imul(hash^c.codePointAt(0),16777619);
+    return pool[(hash>>>0)%pool.length];
+  }
   function requests(){
     const a=current(), today=day();
     if(!a||!Number.isSafeInteger(today)||today<1)return null;
@@ -274,10 +292,21 @@
     ];
     const row=N().profile(a.id).neighborhoodRequest;
     const stored=(!row||row.cycle!==cycle)?null:row;
+    if(privateBoardEnabled()){
+      const peer=stored?.id==='privateMeet'
+        ?(typeof stored.peer==='string'?N().lookup(stored.peer):null)
+        :stored?null:drawRequestPeer(a,cycle);
+      if(peer||stored?.id==='privateMeet'){
+        const target=peer?.id||stored.peer;
+        offers.push({id:'privateMeet',label:'欲火难耐',detail:'先完成一次对话，再通过现有玩法与同一位成年角色完成双方自愿的亲密互动。对方可以拒绝，委托本身不会发出邀约。',
+          pay:180,peer:target,peerName:peer?.name||'对象暂不可联系',
+          talkable:requestPeerAllowed(a,peer),steps:[['person-chat',target],['person-close',target]]});
+      }
+    }
     const offer=stored&&offers.find(x=>x.id===stored.id);
     const done=Array.isArray(stored?.done)?stored.done:[];
     const completed=offer?offer.steps.filter(([action,id])=>done.includes(action+':'+id)).length:0;
-    return {cycle,end,offers,offer,completed,done,claimed:stored?.claimed===true,ready:Boolean(offer&&completed===offer.steps.length&&!stored?.claimed)};
+    return {cycle,end,offers,offer,hasAccepted:Boolean(stored),completed,done,claimed:stored?.claimed===true,ready:Boolean(offer&&completed===offer.steps.length&&!stored?.claimed)};
   }
   function trackRequest(action,id){
     const a=current(), board=requests();
@@ -285,12 +314,28 @@
     const token=action+':'+id, row=N().profile(a.id).neighborhoodRequest;
     if(!board.done.includes(token))row.done=[...board.done,token];
   }
-  function acceptRequest(id){
+  function noteRequestDialogue(e,a,b){
+    if(e!==E()||current()?.id!==a?.id||!requestPeerAllowed(a,b))return;
+    const row=N().profile(a.id).neighborhoodRequest;
+    if(row?.id==='privateMeet'&&row.peer===b.id)trackRequest('person-chat',b.id);
+  }
+  function noteRequestIntimacy(e,people,activity){
+    if(e!==E()||!privateBoardEnabled()||['contest','fifty','feast'].includes(activity))return;
+    const a=current(),row=a&&N().profile(a.id).neighborhoodRequest;
+    if(row?.id!=='privateMeet'||!Array.isArray(row.done)||!row.done.includes('person-chat:'+row.peer))return;
+    if(!people.some(p=>p.id===a.id))return;
+    const b=people.find(p=>p.id===row.peer);
+    if(b&&requestPeerAllowed(a,b))trackRequest('person-close',b.id);
+  }
+  function acceptRequest(id,expectedPeer){
     const a=current(),board=requests();
     if(!a||!board||N().isNearDeath?.(a.id))return fail('当前人物暂不可接委托。');
-    if(board.offer)return fail('本期已选择一项委托，每期只可接一项。');
-    if(!board.offers.some(o=>o.id===id))return fail('这项委托已不在本期告示上。');
-    N().profile(a.id).neighborhoodRequest={cycle:board.cycle,id,done:[],claimed:false};
+    if(board.hasAccepted)return fail('本期已选择一项委托，每期只可接一项。');
+    const offer=board.offers.find(o=>o.id===id);
+    if(!offer)return fail('这项委托已不在本期告示上。');
+    if(id==='privateMeet'&&(!offer.talkable||expectedPeer!==undefined&&expectedPeer!==offer.peer))
+      return fail('对象已变化或暂不可对话，请重新打开委托。');
+    N().profile(a.id).neighborhoodRequest={cycle:board.cycle,id,done:[],claimed:false,...(offer.peer?{peer:offer.peer}:{})};
     N().save();return {ok:true,msg:'已接委托，只记录从现在起完成的指定任务。'};
   }
   function claimRequest(){
@@ -299,6 +344,30 @@
     if(!N().credit(board.offer.pay,a.id,{source:'personal'}))return fail('暂时无法存入本人的钱包，委托仍可领取。');
     N().profile(a.id).neighborhoodRequest.claimed=true;
     N().save();return {ok:true,msg:`委托已结算，本人钱包 +¥${board.offer.pay}。`};
+  }
+  function requestMarkup(board,esc){
+    const cards=board.offer?[board.offer]:board.offers;
+    return `<section id="n2NeighborhoodRequests"><header class="m3110-board-head"><h3>${board.hasAccepted?'本期委托':'可接委托'}</h3>
+      <p>第 ${board.end} 天截止 · 每期可接一项</p></header>
+      ${board.hasAccepted&&!board.offer?'<p>本期已接委托，当前不可用。</p>':''}
+      <div class="m3110-request-cards">${(board.hasAccepted&&!board.offer?[]:cards).map(o=>`<article class="m3110-request-card">
+        <header><h4>${esc(o.label)}</h4><strong>¥${o.pay}</strong></header>
+        ${o.peer?`<p class="m3110-request-target">目标：<strong>${esc(o.peerName)}</strong></p>`:''}
+        ${board.offer?`<p class="m3110-request-status">${board.claimed?'本期已领取':board.ready?'可领取':'进行中'} · ${board.completed}/${o.steps.length}</p>`:''}
+        <details class="m3110-request-steps" ${board.offer?'open':''}><summary>任务步骤</summary><p>${esc(o.detail)}</p>
+        <ol class="m3-request-steps">${o.steps.map(([action,id])=>{
+          const done=board.done.includes(action+':'+id);
+          const person=o.id==='privateMeet';
+          const text=person?(action==='person-chat'?'与目标完成一次对话':'与同一对象完成一次自愿亲密互动'):
+            `${{visit:'到访',chat:'聊天',help:'帮忙'}[action]} · ${esc(scenes()[id].name)}`;
+          const go=person?(action==='person-chat'&&o.talkable?
+            '<button type="button" class="btn-subtle" data-m3110-request-talk>去对话</button>':''):
+            `<button type="button" class="btn-subtle" data-m3-request-go="${id}" data-action="${action}">${scene().id===id&&action!=='visit'?'找当地街坊':'前往'}</button>`;
+          return `<li><span>${text}${done?' · 已完成':''}</span>${board.offer&&!done?go:''}</li>`;
+        }).join('')}</ol></details>
+        ${board.offer?'':`<button type="button" class="btn-subtle m3110-request-action" data-n2-neighborhood-request="${o.id}"${o.peer?` data-request-peer="${esc(o.peer)}"`:''}>接下委托</button>`}
+      </article>`).join('')}</div>
+      ${board.offer&&!board.claimed?`<button type="button" class="btn-subtle" id="n2ClaimNeighborhoodRequest" ${board.ready?'':'disabled'}>领取本人报酬</button>`:''}</section>`;
   }
   function notebook(ui,requestsOnly=false){
     const a=current();if(!a)return;
@@ -314,20 +383,7 @@
       <ul>${r.stops.map(id=>`<li>${esc(scenes()[id].name)} · ${r.visited.includes(id)?'已到访':'未到访'}</li>`).join('')}</ul>
       <p class="item-desc">办完后，每站为本人增加至多 12 点街区熟悉度。</p>
       ${r.claimed?'<p>本期已领取。</p>':`<button class="btn-subtle" id="n2ClaimWalkingRoute" type="button" ${r.ready?'':'disabled'}>记录本期足迹</button>`}</section>`:''}`}
-      ${board?`<section class="county-plan" id="n2NeighborhoodRequests"><h3>${board.offer?'本期委托':'可接委托'}</h3>
-      <p>第 ${board.end} 天截止 · 每期可接一项</p>
-      ${(board.offer?[board.offer]:board.offers).map(o=>`<article class="county-plan"><strong>${esc(o.label)} · ¥${o.pay}</strong>
-        ${board.offer?`<div class="m341-metrics"><span>进度 <strong>${board.completed}/${o.steps.length}</strong></span><span>${board.claimed?'本期已领取':board.ready?'可领取':'进行中'}</span></div>`:''}
-        <details class="m341-detail" ${board.offer?'open':''}><summary>任务步骤</summary><p>${esc(o.detail)}</p>
-        <ul class="m3-request-steps">${o.steps.map(([action,id])=>{
-          const done=board.done.includes(action+':'+id);
-          const here=scene().id===id&&action!=='visit';
-          return `<li><span>${{visit:'到访',chat:'聊天',help:'帮忙'}[action]} · ${esc(scenes()[id].name)}${done?'（已完成）':''}</span>
-            ${board.offer&&!done?`<button type="button" class="btn-subtle" data-m3-request-go="${id}" data-action="${action}">${here?'找当地街坊':'前往'}</button>`:''}</li>`;
-        }).join('')}</ul></details>
-        ${board.offer?'':
-         `<button type="button" class="btn-subtle" data-n2-neighborhood-request="${o.id}">接下委托</button>`}</article>`).join('')}
-      ${board.offer&&!board.claimed?`<button type="button" class="btn-subtle" id="n2ClaimNeighborhoodRequest" ${board.ready?'':'disabled'}>领取本人报酬</button>`:''}</section>`:''}
+      ${board?requestMarkup(board,esc):''}
       ${requestsOnly?'<p class="item-desc">委托每四天刷新，报酬发到本人钱包。</p>':`<div class="n2-stamps">${list.map(sc=>{
         const row=read(sc.id),story=stories[sc.id],stamp=row.stamp;
         return `<button type="button" data-n2-visit="${sc.id}" class="n2-stamp ${stamp?'is-stamped':''}">
@@ -353,7 +409,12 @@
       if(scene().id===id&&btn.dataset.action!=='visit')return window.N2Gossip.open(ui,host().id);
       ui.closeModal();ui.travelAndEnterScene(id);ui.focusWorld?.();
     });
-    sheet.querySelectorAll('[data-n2-neighborhood-request]').forEach(btn=>btn.onclick=()=>act(()=>acceptRequest(btn.dataset.n2NeighborhoodRequest)));
+    sheet.querySelectorAll('[data-n2-neighborhood-request]').forEach(btn=>btn.onclick=()=>act(()=>acceptRequest(btn.dataset.n2NeighborhoodRequest,btn.dataset.requestPeer)));
+    sheet.querySelector('[data-m3110-request-talk]')?.addEventListener('click',()=>{
+      const now=requests(),peer=now?.offer?.id==='privateMeet'&&N().lookup(now.offer.peer);
+      if(current()?.id!==a.id||!requestPeerAllowed(a,peer))return ui.toast('目标暂时无法对话。','warn');
+      window.N2Conversation.open(ui,peer);
+    });
     sheet.querySelector('#n2ClaimNeighborhoodRequest')?.addEventListener('click',()=>act(claimRequest));
     sheet.querySelector('#n2BookClose').onclick=()=>ui.closeModal();
     sheet.querySelector('#n2BookDiary')?.addEventListener('click',()=>window.N2Life.open(ui,'journal'));
@@ -362,5 +423,5 @@
   function openRequests(ui){
     notebook(ui,true);
   }
-  window.N2Town={scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,route,claimRoute,requests,acceptRequest,claimRequest,openRequests};
+  window.N2Town={scene,stories,read,visit,travel,locationFor,locked,name,job,nearby,guests,refresh,host,interact,progress,notebook,route,claimRoute,requests,acceptRequest,claimRequest,openRequests,noteRequestDialogue,noteRequestIntimacy};
 })();

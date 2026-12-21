@@ -20,3 +20,28 @@
   #m3LifePlan .m3109-plan-card { grid-template-rows:auto auto auto 1fr; }
   #m3LifePlan .m3109-plan-card-foot { grid-row:4; }
 }
+
+#n2NeighborhoodRequests { display:grid; gap:.55rem; min-width:0; }
+#n2NeighborhoodRequests .m3110-board-head h3 { margin:0; font-size:1rem; }
+#n2NeighborhoodRequests .m3110-board-head p { margin:.14rem 0 0; font-size:.83rem; color:#625146; }
+#n2NeighborhoodRequests .m3110-request-cards { display:grid; gap:.5rem; grid-template-columns:minmax(0,1fr); min-width:0; }
+#n2NeighborhoodRequests .m3110-request-card {
+ display:grid; align-content:start; gap:.35rem; min-width:0; background:#fffaf2;
+ border:1px solid #dfd1bc; border-radius:.55rem; padding:.55rem .65rem;
+}
+#n2NeighborhoodRequests .m3110-request-card header {
+ display:flex; align-items:baseline; justify-content:space-between; gap:.45rem; min-width:0;
+}
+#n2NeighborhoodRequests .m3110-request-card h4 { margin:0; font-size:.98rem; }
+#n2NeighborhoodRequests .m3110-request-card header strong { color:#734639; white-space:nowrap; }
+#n2NeighborhoodRequests .m3110-request-target, #n2NeighborhoodRequests .m3110-request-status { margin:0; font-size:.84rem; overflow-wrap:anywhere; }
+#n2NeighborhoodRequests .m3110-request-steps { min-width:0; font-size:.84rem; }
+#n2NeighborhoodRequests .m3110-request-steps summary { cursor:pointer; padding-block:.4rem; min-height:40px; }
+#n2NeighborhoodRequests .m3110-request-steps p { margin:.1rem 0 .3rem; color:#625146; }
+#n2NeighborhoodRequests .m3-request-steps { margin:.2rem 0; padding-inline-start:1.15rem; }
+#n2NeighborhoodRequests .m3-request-steps li { margin:.25rem 0; }
+#n2NeighborhoodRequests button { min-height:44px; }
+#n2NeighborhoodRequests #n2ClaimNeighborhoodRequest, #n2NeighborhoodRequests .m3110-request-action { justify-self:start; }
+@media(min-width:720px) {
+ #n2NeighborhoodRequests .m3110-request-cards:has(.m3110-request-card:nth-child(2)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
