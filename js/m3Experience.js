@@ -244,6 +244,7 @@
         metric('共同参与',stats.together,'shared')+'</dl>':'<p class="m386-caption">没有现任伴侣，暂不区分已坦白与未坦白。</p>')+
       (stats.partner&&stats.unshared?'<button type="button" class="btn-subtle" id="m335DiscloseExperience">向现任伴侣分享次数</button>':'')+
       (details?.statsMarkup(E(),p.id,stats.total)||'')+
+      (window.M393PerformanceStats?.personalMarkup(E(),p.id,'experience')||'')+
       (window.M393PerformanceStats?.markup(E(),p.id)||'')+
       '<details class="m386-subfold"><summary>统计说明</summary><div class="m386-fold-content">'+
       '<p>累计互动人次可重复计同一对象；人数不计本人，已记录对象只计一次。五十度灰每场计 50 人，人体盛宴每场计 5 人；旧档缺少对象记录的不补猜。</p>'+

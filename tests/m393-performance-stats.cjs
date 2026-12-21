@@ -15,8 +15,8 @@ try{
   });
   const panel=()=>p.locator('#m393PerformanceStats');
   async function open(){
-    await p.locator('#m36Experience > summary').click();
-    await p.locator('#m393PerformanceStats > summary').click();
+    if(!await p.locator('#m36Experience').evaluate(el=>el.open))await p.locator('#m36Experience > summary').click();
+    if(!await panel().evaluate(el=>el.open))await panel().locator('summary').click();
   }
   async function totals(){
     const root=panel().locator('.m386-metrics').first();

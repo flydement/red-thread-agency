@@ -38,6 +38,20 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const outcome=await p.evaluate(()=>{const r=GameEngine.state.m394Theatre.receipt;return [r.shows,r.audience,r.interactions,r.charge,r.lines.length,N2.balance('audience','personal')]});
   assert.deepEqual(outcome,[2,2,0,1000,2,2000]);
   assert.equal(await p.locator('#modalSheet').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+  const checkOwnProfile=async()=>{
+    await p.evaluate(()=>{GameUI.closeModal();N2.openOwnProfile(GameUI);});
+    await p.locator('#m36Experience > summary').click();
+    const personal=p.locator('#m3145OwnViewing');
+    assert.match(await personal.locator('summary').innerText(),/观看 2 次/);
+    await personal.locator('summary').click();
+    assert.equal(await personal.locator('[data-performance=watch] dd').first().innerText(),'2 次');
+    assert.deepEqual(await personal.locator('.m393-performance-type [data-performance=watch] dd').allTextContents(),['1 次','1 次']);
+    assert.match(await p.locator('#m393PerformanceStats > summary').innerText(),/登台与到场观众.*0 场/s);
+    assert(await personal.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+  };
+  await checkOwnProfile();
+  await p.reload({waitUntil:'domcontentloaded'});
+  await checkOwnProfile();
   await p.close();console.log('PASS',width,height);
  }
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

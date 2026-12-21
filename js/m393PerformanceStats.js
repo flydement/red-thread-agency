@@ -80,8 +80,8 @@
     if(!allowed(id))return '';
     const data=summary(e,id);
     return '<details id="m393PerformanceStats" class="m386-subfold">'+
-      '<summary>性表演统计 <span>'+fmt(data.totals.shows)+' 场</span></summary>'+
-      '<div class="m386-fold-content"><h4 class="m386-subhead">总次数统计</h4>'+metrics(attendance(data.totals))+
+      '<summary>登台与到场观众 <span>'+fmt(data.totals.shows)+' 场</span></summary>'+
+      '<div class="m386-fold-content"><h4 class="m386-subhead">本人的演出场次与观众人次</h4>'+metrics(attendance(data.totals))+
       '<p class="m386-caption">每完成一场计一次。互动者也计入观看；只记已完成场次，不并入性经历总数。</p>'+
       '<h4 class="m393-performance-heading">按表演类型</h4>'+
       (data.types.length?data.types.map(row=>'<section class="m393-performance-type"><h5>'+escape(row.label)+'</h5>'+metrics(attendance(row))+'</section>').join(''):
@@ -93,15 +93,15 @@
       '<div data-performance="'+k+'"><dt>'+personalLabels[k][0]+'</dt><dd>'+fmt(values[k])+
       ' <small>'+personalLabels[k][1]+'</small></dd></div>').join('')+'</dl>';
   }
-  function personalMarkup(e,id){
+  function personalMarkup(e,id,location='details'){
     if(!allowed(id))return '';
     const data=personalSummary(e,id);
-    return '<details id="m399PersonalPerformance" class="m386-subfold m399-performance"><summary>性表演统计</summary>'+
+    return '<details id="'+(location==='experience'?'m3145OwnViewing':'m399PersonalPerformance')+'" class="m386-subfold m399-performance"><summary>本人观演统计 · 观看 '+fmt(data.totals.watch)+' 次</summary>'+
       '<div class="m386-fold-content"><h4 class="m386-subhead">总计</h4>'+personalRows(data.totals)+
       '<h4 class="m393-performance-heading">按节目分类</h4>'+
       (data.types.length?data.types.map(row=>'<section class="m393-performance-type"><h5>'+escape(row.label)+'</h5>'+personalRows(row)+'</section>').join(''):
       '<p class="m386-caption">当前没有记录。</p>')+
-      '<p class="m386-caption">这里记录的是本人登台、观看或互动。发生互动也计入同场观看次数。旧档未记录个人观演明细的场次不补算。</p></div></details>';
+      '<p class="m386-caption">每完成一个节目记一次观看。这里记录的是本人登台、观看或互动。发生互动也计入同场观看次数。旧档未记录个人观演明细的场次不补算。</p></div></details>';
   }
   window.M393PerformanceStats=Object.freeze({summary,recordCompleted,markup,nextState,nextVisitorState,personalSummary,personalMarkup});
 })();

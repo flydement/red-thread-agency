@@ -256,14 +256,14 @@
       (spent?'实际扣除 ¥'+spent.toLocaleString('zh-CN')+'。':'')+(remaining?(reason||'')+'剩余 '+remaining+' 项未告知、未扣费。':reason)};
   }
   function canForgive(eng,id,r){
-    if(!enabled(eng)||!r||r.partnerId!==id||r.actorId===id||r.forgiven!==false||r.separated)return false;
-    const ctx=matching(eng,id);
-    return Boolean(ctx?.pair.id===r.pairId&&ctx.partner.id===r.actorId&&rows(eng).includes(r));
+    const actor=window.N2?.actor?.();
+    return Boolean(enabled(eng)&&adult(actor)&&actor.id===id&&r?.partnerId===id&&
+      typeof r.actorId==='string'&&r.actorId&&r.actorId!==id&&r.forgiven!==true&&!r.separated&&rows(eng).includes(r));
   }
   function forgive(eng,id,r){
     const fail=msg=>({ok:false,msg});
     if(window.N2?.actor()?.id!==id)return fail('只能由收到坦白的当事人本人选择原谅。');
-    if(!canForgive(eng,id,r))return fail('这条坦白不能再原谅：可能已处理，或原伴侣关系已结束。');
+    if(!canForgive(eng,id,r))return fail('这条坦白不能再原谅：可能已处理，或该条本来就结算为关系结束。');
     const previous=r.forgivenDay144;
     r.forgiven=true;
     r.forgivenDay144=eng.state.day;
