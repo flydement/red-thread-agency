@@ -31,8 +31,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert(await p.locator('#anonymousEnrollment').isVisible());
   await p.evaluate(()=>{N2.lookup('拒绝方').anonymousPreference=false;});
   await p.locator('#anonymousWilling').check();
-  await p.locator('[data-anonymous-mode=safe]').click();
-  assert.match(await p.locator('#anonymousFeedback').innerText(),/有参与者谢绝了匿名者活动.*未记次/);
+  assert(await p.locator('[data-anonymous-mode=safe]').isDisabled());
+  assert.match(await p.locator('#m3151AnonModes').innerText(),/有参与者谢绝了匿名者活动.*未记次/);
+  assert.match(await p.evaluate(()=>AnonymousLedger.begin(GameEngine,[N2.actor().id,'拒绝方'],'safe',{confirmedWilling:true}).msg),/有参与者谢绝了匿名者活动.*未记次/);
   assert.equal(await p.evaluate(()=>AnonymousLedger.countForPerson(GameEngine,N2.actor().id)),0);
   assert.deepEqual(errors,[]);await p.close();console.log('PASS',width,height,'readable relationship invitation and visible refusals');
  }

@@ -73,13 +73,57 @@
   function roster(eng) {
     return window.FamilyLife.roster(eng);
   }
+  const modeLabels=Object.freeze({safe:'免费安全交流',paid_safe:'付费安全交流',risk:'付费冒险交流',guaranteed:'指定怀孕'});
+  const modeKeys=Object.keys(modeLabels);
+  const savedAnonRules=(eng,id)=>eng.state.n2?.profiles?.['p:'+id]?.anonymousPrefs151;
+  function anonRules(eng,id,copies){
+    const saved=savedAnonRules(eng,id);
+    const prior=Number.isInteger(saved?.willing)&&saved.willing>=0&&saved.willing<=100?saved.willing:null;
+    return {
+      willing:prior??((copies||roster(eng).get(id)||[]).some(person=>person.anonymousPreference===false)?0:65),
+      cap:Number.isInteger(saved?.cap)&&saved.cap>=minimum&&saved.cap<=maximum?saved.cap:maximum,
+      modes:Array.isArray(saved?.modes)?modeKeys.filter(mode=>saved.modes.includes(mode)):modeKeys.slice()
+    };
+  }
+  function groupConditions(eng,ids,known=roster(eng)){
+    const rules=ids.map(id=>anonRules(eng,id,known.get(id)||[]));
+    if(rules.some(item=>!item.willing))return {modes:[],reason:'有参与者谢绝了匿名者活动，未扣费、未记次。'};
+    if(rules.some(item=>ids.length>item.cap))return {modes:[],reason:'人数超过一位参与者设置的上限，请减少人数。'};
+    const modes=modeKeys.filter(mode=>rules.every(item=>item.modes.includes(mode)));
+    return {modes,reason:modes.length?'':'当前参与者没有共同接受的活动类型。'};
+  }
+  function preferenceMarkup(eng,id){
+    if(identity()?.id!==id||!(identity().age>=18))return '';
+    const live=anonRules(eng,id);
+    return `<details class="county-plan m3151-anon-preferences" id="m3151AnonPrefs"><summary>匿名活动偏好</summary>
+      <p class="item-desc">意愿度为 0 时谢绝邀请。意愿度越高，越容易被自动匹配选中；不会自动同意。</p>
+      <label for="m3151AnonWilling">参加意愿度 <output id="m3151AnonLevel" for="m3151AnonWilling">${live.willing}/100</output></label>
+      <input type="range" id="m3151AnonWilling" min="0" max="100" step="1" value="${live.willing}">
+      <label class="n2-label">总人数上限（含自己）
+        <select id="m3151AnonCap">${[2,3,4,5].map(n=>`<option value="${n}" ${n===live.cap?'selected':''}>${n} 人</option>`).join('')}</select></label>
+      <fieldset><legend>可接受的活动类型</legend>
+        ${modeKeys.map(key=>`<label class="county-opt"><input type="checkbox" data-m3151-anon-mode="${key}" ${live.modes.includes(key)?'checked':''}> ${modeLabels[key]}</label>`).join('')}
+      </fieldset>
+      <p class="item-desc">只按勾选的类型参与。生育意愿仍须单独设置，本次活动仍要逐人确认。</p>
+    </details>`;
+  }
+  function applyPreferences(eng,id,root){
+    const a=identity(),scope=root.querySelector('#m3151AnonPrefs');
+    if(!scope||a?.id!==id||!(a.age>=18))return false;
+    const willing=Number(scope.querySelector('#m3151AnonWilling').value),cap=Number(scope.querySelector('#m3151AnonCap').value);
+    if(!Number.isInteger(willing)||willing<0||willing>100||!Number.isInteger(cap)||cap<minimum||cap>maximum)return false;
+    const modes=[...scope.querySelectorAll('[data-m3151-anon-mode]:checked')].map(el=>el.dataset.m3151AnonMode);
+    window.N2.profile(id).anonymousPrefs151={willing,cap,modes:modeKeys.filter(mode=>modes.includes(mode))};
+    return true;
+  }
   function candidates(eng) {
     const seen = [];
     if (!active(eng)) return seen;
     for (const copies of roster(eng).values()) {
       const person = copies[0];
-      if (Number.isFinite(person.age) && person.age >= 18 &&
-          copies.every(p => p.anonymousPreference !== false && !p.deceased && !p.dead)) seen.push(person);
+      const rules=anonRules(eng,person.id,copies);
+      if(Number.isFinite(person.age)&&person.age>=18&&rules.willing&&rules.modes.length&&
+        copies.every(p=>!p.deceased&&!p.dead))seen.push(person);
     }
     return seen.sort((a,b) => String(a.name).localeCompare(String(b.name),'zh-Hans-CN'));
   }
@@ -101,13 +145,16 @@
   function recommend(eng,pool,retained,size,rng=Math.random){
     if(!Number.isInteger(size)||size<minimum||size>maximum||retained.length>size||
       retained.some(id=>!id)||new Set(retained).size!==retained.length)return null;
-    const cache=new Map(),live=registeredPairs(eng);
+    const cache=new Map(),live=registeredPairs(eng),known=roster(eng);
+    const rules=new Map([...new Set([...pool,...retained])].map(id=>[id,anonRules(eng,id,known.get(id)||[])]));
+    const fits=ids=>ids.every(id=>rules.get(id)?.willing&&rules.get(id).cap>=size)&&
+      modeKeys.some(mode=>ids.every(id=>rules.get(id).modes.includes(mode)));
     const compatible=(a,b)=>{
       const key=JSON.stringify(a<b?[a,b]:[b,a]);
       if(!cache.has(key))cache.set(key,!live.has(key)&&!window.FamilyLife.related(eng,a,b));
       return cache.get(key);
     };
-    if(retained.some((a,i)=>retained.slice(0,i).some(b=>!compatible(a,b))))return null;
+    if(!fits(retained)||retained.some((a,i)=>retained.slice(0,i).some(b=>!compatible(a,b))))return null;
     const remaining=[...new Set(pool)].filter(id=>!retained.includes(id)&&retained.every(existing=>compatible(existing,id)));
     if(remaining.length<size-retained.length)return null;
     for(let attempt=0;attempt<12;attempt++){
@@ -116,9 +163,10 @@
         const j=Math.floor(rng()*(i+1));
         [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
       }
+      shuffled.sort((a,b)=>rules.get(b).willing-rules.get(a).willing);
       for(const id of shuffled){
         if(out.length===size)break;
-        if(out.every(existing=>compatible(existing,id)))out.push(id);
+        if(fits([...out,id])&&out.every(existing=>compatible(existing,id)))out.push(id);
       }
       if(out.length===size)return out;
     }
@@ -178,7 +226,7 @@
     if(!active(eng))return fail('请先开启成人关系与家庭剧情。');
     const copies=roster(eng).get(id);
     const p=copies?.[0];
-    if(!p||copies.some(ch=>ch.anonymousPreference===false||ch.deceased||ch.dead||ch.age<18))
+    if(!p||!anonRules(eng,id,copies).willing||copies.some(ch=>ch.deceased||ch.dead||ch.age<18))
       return fail('该人物目前不参加匿名交流，未记录答复。');
     if(!window.FamilyLife.canStartPregnancy(p))return fail('该人物不符合匿名怀孕登记的年龄或性别条件。');
     const current=copies.some(ch=>preference(ch)===false)?false:preference(p);
@@ -258,11 +306,14 @@
     if(actor&&ids[0]!==actor.id)return fail('当前身份必须是第一位参与者。');
     if(group.some(p=>!p)){
       const current=roster(eng);
-      if(ids.some(id=>current.get(id)?.some(person=>person.anonymousPreference===false)))
+      if(ids.some(id=>anonRules(eng,id,current.get(id)||[]).willing===0))
         return fail('有参与者谢绝了匿名者活动，未扣费、未记次。');
       return fail('有角色目前不符合参加条件，未扣费、未记次。');
     }
     if(!compatibleGroup(eng,ids))return fail(registeredReason);
+    const conditions=groupConditions(eng,ids);
+    if(conditions.reason)return fail(conditions.reason+' 未扣费、未记次。');
+    if(!conditions.modes.includes(mode))return fail('有参与者不接受「'+modeLabels[mode]+'」，未扣费、未记次。');
     for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++)
       if (window.FamilyLife.related(eng,group[i].id,group[j].id))
         return fail('有直系亲属或同父母的兄弟姐妹，无法登记。');
@@ -575,8 +626,10 @@
     const ids=[actor.id,id];
     if(!compatibleGroup(eng,ids))return fail(registeredReason);
     const live=roster(eng),peer=live.get(id)||[],self=live.get(actor.id)||[];
-    if(peer.some(person=>person.anonymousPreference===false))return fail('对方谢绝了匿名者邀请。本次未预约、未扣费。');
-    if(self.some(person=>person.anonymousPreference===false))return fail('你当前关闭了匿名者活动意愿，本次未预约。');
+    const theirRules=anonRules(eng,id,peer),ownRules=anonRules(eng,actor.id,self);
+    if(!theirRules.willing||!theirRules.modes.length)return fail('对方谢绝了匿名者邀请。本次未预约、未扣费。');
+    if(!ownRules.willing||!ownRules.modes.length)return fail('你当前关闭了匿名者活动意愿，本次未预约。');
+    if(!ownRules.modes.some(mode=>theirRules.modes.includes(mode)))return fail('双方没有共同接受的匿名活动类型，本次未预约。');
     const eligible=new Set(candidates(eng).map(person=>person.id));
     if(!ids.every(key=>eligible.has(key)))return fail('当前对象无法参加匿名者活动，本次未预约。');
     if(window.FamilyLife.related(eng,...ids))return fail('亲属不能参加同一场匿名者活动。');
@@ -626,6 +679,7 @@
       <section id="anonymousEnrollment" class="anonymous-desk-part" tabindex="-1" aria-label="交流登记">
       <h3>交流登记</h3>
       <p class="item-desc" id="m3142AnonymousGroup" aria-live="polite"></p>
+      <p class="item-desc" id="m3151AnonModes" role="status"></p>
       ${actor?`<p class="item-desc" id="anonymousPersonalWallet">当前身份：${escape(actor.name)} · ${window.N2.walletLabel(actor.id)} <span id="anonymousPersonalBalance">${money(window.N2.profile(actor.id).balance)}</span>。${window.N2.sharedWallet?'付费从共用钱包结算，只扣一次。':actor.gender==='F'?'付费交流须有余额充足的成年男参与者支付。':'付费从本人钱包扣除，符合条件的女参与者在完成后到账。'}</p>`:''}
       <div id="m398AnonymousTypes"></div>
       <label style="display:flex;align-items:flex-start;gap:.4em"><input type="checkbox" id="anonymousWilling">确认每位成年角色都明确自愿，没有任何人受到压力。</label>
@@ -677,7 +731,8 @@
       pickerCount.textContent=ids.length+'/'+maximum;
       if(foldCount)foldCount.textContent=actor?'已选 '+Math.max(0,ids.length-1)+' / '+(maximum-1)+' 位同伴':'已选 '+ids.length+' / '+maximum+' 位';
       const eligiblePair=compatibleGroup(eng,ids);
-      const valid=ids.length>=minimum&&new Set(ids).size===ids.length&&eligiblePair;
+      const rules=ids.length>=minimum?groupConditions(eng,ids):{modes:[],reason:''};
+      const valid=ids.length>=minimum&&new Set(ids).size===ids.length&&eligiblePair&&!rules.reason;
       const mothers=valid?possibleMothers(eng,ids.map(id=>byId.get(id))):[];
       const allowed=mothers.filter(p=>consented(eng,p));
       if(rebuild){
@@ -705,6 +760,8 @@
       const groupNote=pane.querySelector('#m3142AnonymousGroup');
       groupNote.textContent=!eligiblePair?registeredReason:team.length?'本次参与：'+team.map(p=>p.name).join('、'):'请先选择参与者。';
 
+      const modeInfo=pane.querySelector('#m3151AnonModes');
+      if(modeInfo)modeInfo.textContent=rules.reason||(valid?'本组可选：'+rules.modes.map(key=>modeLabels[key]).join('、')+'。仍需当次确认。':'');
       const categoryCount=window.M386ExperienceDetails?.billableActivity(eng,team,pane).length??0;
       const surcharge=categoryCount*categoryFee;
       const preview=actor&&!window.N2.sharedWallet&&team.length>1?preparePersonalPayment(eng,actor,team,fee,team,{adultActivity:true,surcharge}):null;
@@ -712,7 +769,7 @@
       const costHint=pane.querySelector('#m3104AnonymousFee');
       if(costHint)costHint.textContent=categoryCount?'付费分类 '+categoryCount+' 项 × '+money(categoryFee)+' = '+money(surcharge)+'，已含在按钮金额里。免费交流不收。':
         '付费交流每选一项分类加 '+money(categoryFee)+'；免费交流不加价。';
-      buttons.forEach(btn=>{if(['risk','paid_safe'].includes(btn.dataset.anonymousMode))btn.textContent=(btn.dataset.anonymousMode==='risk'?'付费冒险交流 · ':'付费安全交流 · ')+money(feePreview);btn.disabled=!willing.checked||!valid||(btn.dataset.anonymousMode==='guaranteed'&&!n);});
+      buttons.forEach(btn=>{if(['risk','paid_safe'].includes(btn.dataset.anonymousMode))btn.textContent=(btn.dataset.anonymousMode==='risk'?'付费冒险交流 · ':'付费安全交流 · ')+money(feePreview);btn.disabled=!willing.checked||!valid||!rules.modes.includes(btn.dataset.anonymousMode)||(btn.dataset.anonymousMode==='guaranteed'&&!n);});
       withoutDuplicates(picks,ids);
     }
     function openProfile(id){
@@ -756,7 +813,7 @@
       const out=recommend(eng,pool,ids,size);
       if(!out){
         status.textContent=ids.length>size?'当前已选人数超过目标。请减少已选人数，或提高匹配人数。':
-          '找不到符合当前筛选和亲缘条件的一组人。原有选择未改动。';
+          '找不到符合筛选、人数与类型偏好的一组人。原有选择未改动。';
         return;
       }
       let index=ids.length;
@@ -839,5 +896,5 @@
     sync(true);
   }
 
-  window.AnonymousLedger = {rateFee,preparePersonalPayment,activeForMother,begin,candidates,registered,compatibleGroup,sandboxPair,sandboxPicker,bindSandboxPicker,chooseTogether,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,recordOwnPregnancyConsent,replyText,countForPerson:count,outsideCount,settle,settleExposure,render};
+  window.AnonymousLedger = {rateFee,preparePersonalPayment,activeForMother,begin,candidates,anonRules,preferenceMarkup,applyPreferences,registered,compatibleGroup,sandboxPair,sandboxPicker,bindSandboxPicker,chooseTogether,riskPercent,preference,setPreference,askFee,paidConsentEnabled,setPaidConsent,askPregnancy,recordOwnPregnancyConsent,replyText,countForPerson:count,outsideCount,settle,settleExposure,render};
 })();

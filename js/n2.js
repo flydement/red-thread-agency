@@ -881,9 +881,14 @@
       ${window.M394Theatre&&a.gender==='F'?`<label class="county-opt"><input type="checkbox" id="n2TheatrePerformanceOptIn" ${p.theatrePerformanceEnabled===true?'checked':''}>允许本人在夜店剧场登台</label>
       <p class="item-desc">默认关闭。观看不受影响；打开后仍需符合演员职业并逐人确认。</p>`:''}
       ${window.RelationshipBackground?.markup(ui,a)||''}
+      ${window.AnonymousLedger?.preferenceMarkup(E(),a.id)||''}
       <div class="county-choices"><button id="n2SaveSettings" type="button" class="btn-primary">保存设置</button><button id="n2CloseSettings" type="button" class="btn-subtle">关闭</button></div>`);
     const sheet=document.getElementById('modalSheet');
     const prefKeys=new Set([...sheet.querySelectorAll('[data-n2-mypref]')].map(el=>el.dataset.n2Mypref));
+    const anonymousWilling=sheet.querySelector('#m3151AnonWilling');
+    anonymousWilling?.addEventListener('input',()=>{
+      sheet.querySelector('#m3151AnonLevel').value=anonymousWilling.value+'/100';
+    });
     document.getElementById('n2SaveSettings').onclick=()=>{
       if(actor()?.id!==a.id)return ui.closeModal();
       const copies=window.FamilyLife.roster(E()).get(a.id)||[a];
@@ -897,11 +902,13 @@
       const theatre=sheet.querySelector('#n2TheatrePerformanceOptIn');
       if(theatre)profile(a.id).theatrePerformanceEnabled=theatre.checked;
       profile(a.id).walletSource=document.getElementById('n2WalletSource').value==='shared'?'shared':'personal';
+      window.AnonymousLedger?.applyPreferences(E(),a.id,sheet);
       const adultToggle=sheet.querySelector('#n2AdultModeToggle');
       if(adultToggle&&window.CountyChronicle?.setAdults)window.CountyChronicle.setAdults(E(),adultToggle.checked);
       const background=sheet.querySelector('[data-background-pref]');
       if(background)window.RelationshipBackground?.set(E(),a,background.value);
-      save();ui.closeModal();ui.renderAll();ui.toast('个人设置已保存，属性未改动。','jade');
+      if(save()===false)return ui.toast('个人设置未写入存档。','warn');
+      ui.closeModal();ui.renderAll();ui.toast('个人设置已保存，属性未改动。','jade');
     };
     document.getElementById('n2CloseSettings').onclick=()=>ui.closeModal();
   }
