@@ -8,6 +8,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.route('https://fonts.googleapis.com/**',r=>r.abort());
   await page.goto(process.env.BASE_URL||'http://127.0.0.1:9473/',{waitUntil:'domcontentloaded'});
   const programs=['anal_milk','anal_ham','anal_dog_prop'];
+  const extra=['anal_tap','anal_extreme','anal_internal','anal_gold','anal_inspection','anal_chili','anal_vibration','anal_tongue','anal_faceoff'];
   await page.evaluate(()=>{
    const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
    const mk=(id,gender)=>({...e.generateRandomCharacter('park',{forceRandom:true,gender,youngAdult:true}),id,name:id,age:30,gender,status:'single',
@@ -24,11 +25,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const rules=page.locator('[data-m398-show-rules]');
    assert.match(await rules.textContent(),/早上、下午和晚上都开放/);
    assert.match(await rules.textContent(),/不涉及真实动物/);
-   assert.equal(await rules.locator('dt').count(),3);
+   assert.equal(await rules.locator('dt').count(),12);
+   assert.match(await rules.textContent(),/不使用真实辣椒/);
    await page.locator('#m394Watch').click();
    await page.locator('#m394Lead').selectOption('performer');
-   assert.deepEqual(await page.locator('#m394WatchPrograms input').evaluateAll(inputs=>inputs.map(i=>i.value)),programs);
-   for(const key of programs)await page.locator('input[name=program][value="'+key+'"]').check();
+   assert.deepEqual(await page.locator('#m394WatchPrograms input').evaluateAll(inputs=>inputs.map(i=>i.value)),[...programs,...extra]);
+   for(const key of period===1?[extra[5]]:programs)await page.locator('input[name=program][value="'+key+'"]').check();
    assert(await page.locator('#m394Finish').isDisabled());
    if(period===0){
     const before=await read();
@@ -39,6 +41,13 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     await page.locator('#m394Finish').click();
     assert.deepEqual(await read(),{balance:3500,watch:'3'});
     assert.equal(await page.evaluate(()=>GameEngine.state.m394Theatre.receipt.venue),'backroom');
+   }
+   if(period===1){
+    for(const box of await page.locator('input[name=confirm]').all())await box.check();
+    await page.locator('#m394Finish').click();
+    assert.deepEqual(await read(),{balance:3000,watch:'4'});
+    assert.match(await page.locator('#m394Theatre').innerText(),/辣椒进肛/);
+    assert.equal(await page.evaluate(()=>M393PerformanceStats.personalSummary(GameEngine,'guest').types.some(row=>row.id==='anal_chili'&&row.watch===1n)),true);
    }
    assert(await page.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    await page.locator('#m394Back').click();assert(await page.locator('#m3153Backroom').isVisible());
@@ -69,9 +78,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(await page.locator('[data-m398-show-rules] dt').count(),12);
   await page.locator('#m394Watch').click();await page.locator('#m394Lead').selectOption('performer');
   assert.equal(await page.locator('#m394WatchPrograms input').count(),12);
-  for(const key of programs)assert.equal(await page.locator('#m394WatchPrograms [value="'+key+'"]').count(),0);
+  for(const key of [...programs,...extra])assert.equal(await page.locator('#m394WatchPrograms [value="'+key+'"]').count(),0);
   assert.equal(await page.evaluate(()=>M394Theatre.finish({stamp:{id:'guest',day:GameEngine.state.day,serial:GameEngine.state.m394Theatre.serial,venue:'nightclub'},
     mode:'watch',programs:['anal_milk'],confirmed:['guest','performer'],lead:'performer'}).ok),false);
+  assert.equal(await page.evaluate(()=>Object.hasOwn(M386ExperienceDetails.actLabels,'anal_chili')),false);
   assert.deepEqual(errors,[]);await page.close();console.log('PASS',width,height);
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

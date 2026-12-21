@@ -5,25 +5,41 @@
   const catalogue=window.M386ExperienceDetails;
   const venues={nightclub:{title:'夜店剧场小表演',when:'夜店剧场限晚上开放。',now:'今晚'},
     backroom:{title:'后门表演',when:'事务所后门早上、下午和晚上都开放。',now:'本场'}};
+  const backroomExtra=Object.freeze({
+    anal_tap:'肛饮龙头',anal_extreme:'极限扩肛',anal_internal:'肛内中出',
+    anal_gold:'黄金出肛',anal_inspection:'肛内窥探',anal_chili:'辣椒进肛',
+    anal_vibration:'肛震玩具',anal_tongue:'舌尖舔肛',anal_faceoff:'肛肛相怼'
+  });
+  const backroomNotes=Object.freeze({
+    anal_tap:'舞台水景效果，不模拟饮用或接触。',
+    anal_extreme:'夸张舞台主题，不模拟实际操作或伤害。',
+    anal_internal:'仅作成人节目标签，画面淡出，不触发生育判定。',
+    anal_gold:'金色舞台特效与仿制道具，不模拟接触。',
+    anal_inspection:'镜头与灯光主题，不模拟检查或侵入。',
+    anal_chili:'只用辣椒造型的舞台道具，不使用真实辣椒。',
+    anal_vibration:'舞台玩具主题，不模拟使用过程。',
+    anal_tongue:'成人舞台标签，只登记节目，画面淡出。',
+    anal_faceoff:'双人舞台编排标签，只登记节目，画面淡出。'
+  });
   // Programme titles are labels only; no acts or injury mechanics are simulated.
   const types=Object.freeze({
     cactus:'屄入仙人掌', bottle_cap:'屄开瓶盖', prop_swallow:'口吞假屌', electric_prop:'电击玩具',
     water_show:'自慰喷水', chest_show:'胸部揉摸', viewing_show:'掰屄观赏', whip:'皮鞭抽打',
-    strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟', ...catalogue.stageDetails
+    strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟', ...catalogue.stageDetails, ...backroomExtra
   });
-  const ruleNotes=Object.freeze({ ...catalogue.stageDescriptions,
+  const ruleNotes=Object.freeze({ ...catalogue.stageDescriptions, ...backroomNotes,
     cactus:'仙人掌造型道具主题。',bottle_cap:'瓶盖道具主题。',prop_swallow:'仿制道具主题。',electric_prop:'舞台玩具主题，不模拟真实电击。',
     water_show:'水景效果主题。',chest_show:'以身体表达为题的舞台节目。',viewing_show:'展示主题，仅在已确认的夜场内登记。',whip:'舞台角色扮演主题，不模拟伤害。',
     strip_dance:'成人夜场舞蹈主题。',hidden_egg:'仿蛋道具主题。',egg_show:'仿蛋道具与戏剧桥段。',smoke_show:'舞台烟雾效果主题，不模拟吸入或接触烟雾。'
   });
   const atVenue=(key,venue)=>{
     if(!Object.hasOwn(types,key))return false;
-    const backroom=Object.hasOwn(catalogue.stageDetails,key);
+    const backroom=Object.hasOwn(catalogue.stageDetails,key)||Object.hasOwn(backroomExtra,key);
     return venue==='backroom'?backroom:venue==='nightclub'?!backroom:true;
   };
   function rulesMarkup(venue=''){
     return '<details class="m386-subfold" data-m398-show-rules><summary>节目规则说明</summary><div class="m386-fold-content">'+
-      '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段，三项后门节目不在夜店剧场演出。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
+      '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段，后门专属节目不在夜店剧场演出。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
       '<dl class="m3119-rule-list">'+typeEntries.filter(([key])=>atVenue(key,venue)).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
   }
   const typeEntries=Object.entries(types), prefKey='theatrePrograms395';
