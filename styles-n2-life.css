@@ -95,3 +95,20 @@
 #m3144ConfessionHistory li+li {margin-top:.45rem}
 .m3144-forgive-row {margin-top:.32rem}
 .m3144-forgive-row button {min-height:44px;max-width:100%}
+
+/* Personal inbox: fixed header and two distinct disclosure destinations. */
+.m3146-inbox .n2-street-head > p {margin:.22rem 0 0}
+.m3146-inbox #n2LifeClose {margin:0;min-height:44px;flex:none}
+.m3146-inbox-body {gap:.65rem;overflow-wrap:anywhere}
+.m3146-inbox :is(nav,.county-choices)>button {min-width:0;min-height:44px;white-space:normal}
+.m3146-inbox-shortcuts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.m3146-inbox-shortcuts button {display:grid;align-content:center;gap:.15rem;text-align:left;padding:.52rem .55rem}
+.m3146-inbox-shortcuts small {font-size:.82rem;color:#5b5046;line-height:1.35}
+.m3146-inbox-shortcuts .m3146-inbox-priority {border-color:#769388;background:#eaf0e7}
+.m3146-inbox-group {padding:.7rem;border:1px solid #d9c9b8;border-radius:.65rem;background:#faf6ec;min-width:0}
+.m3146-inbox-group>div:first-child {display:flex;align-items:center;justify-content:space-between;gap:.35rem}
+.m3146-inbox-group h3 {margin:0}
+.m3146-inbox-group>p {margin:.35rem 0 0}
+#m3144ConfessionHistory {scroll-margin-top:4.9rem}
+.m3146-inbox-body>nav.county-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin:0}
+.m3146-inbox-shortcuts>button:last-child:nth-child(odd) {grid-column:1/-1}

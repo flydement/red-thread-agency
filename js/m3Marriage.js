@@ -171,7 +171,7 @@
              aria-label="${esc('结束与 '+x.name+' 的'+item.title+'往来')}">结束往来</button></div>`).join('')}</details>`:''}
     </article>`;
     ui.openModal(`<section id="m3Marriage" class="n2-street-panel m341-action-panel">
-      <header class="n2-street-top"><h2 class="section-heading">我的婚姻与隐情</h2><button type="button" class="btn-subtle" id="m3MarriageClose">${navigation.onBack?'返回伴侣邀约':'关闭'}</button></header>
+      <header class="n2-street-top"><h2 class="section-heading">我的婚姻与隐情</h2><button type="button" class="btn-subtle" id="m3MarriageClose">${navigation.onBack?esc(navigation.backLabel||'返回伴侣邀约'):'关闭'}</button></header>
       <p class="item-desc">${esc(c.a.name)} · 个人钱包 ${cash(N().balance(c.a.id,'personal'))}</p>
       <p id="m3MarriageFeedback" role="status">${navigation.confession?'':esc(feedback)}</p>
       ${!enabled?`<article class="county-plan"><p>开启后可处理成年角色的婚姻危机、外遇坦白与伴侣关系。默认关闭。</p><button type="button" class="btn-primary" id="m3MarriageEnable">开启成人关系剧情</button></article>`:`
@@ -218,8 +218,9 @@
     </section>`,'n2-street-modal m341-action-sheet');
     const root=document.getElementById('m3Marriage'),sel=s=>root.querySelector(s);
     document.getElementById('modalSheet').scrollTop=0;
-    if(navigation.confession){
-      const entry=sel('#m341Confession');
+    if(navigation.confession||navigation.history){
+      const entry=sel(navigation.history?'#m3144ConfessionHistory':'#m341Confession');
+      if(entry)entry.open=true;
       entry?.scrollIntoView({block:'start'});
       entry?.querySelector('summary')?.focus({preventScroll:true});
     }

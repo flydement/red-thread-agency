@@ -475,7 +475,7 @@
     pane.querySelector('#n2ConversationMail').onclick=()=>{if(N()?.actor()?.id===who)mail(ui);};
     pane.querySelector('#n2ConversationClose').onclick=()=>ui.closeModal();
   }
-  function mail(ui,feedback=''){
+  function mail(ui,feedback='',onBack){
     const a=N()?.actor();if(!adult(a))return;
     const incoming=rows().filter(r=>r.recipientId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
     const sent=rows().filter(r=>r.senderId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
@@ -496,12 +496,12 @@
         return `<article class="county-plan"><strong>${esc(person(r.recipientId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${r.resolvedByPaid118?'已通过其他途径处理':r.answeredInConversation118?'同屏代答 · '+(label[r.status]||''):label[r.status]||''}</p>
           ${r.status==='accepted'&&!isOffer?snapshots(v?.snapshot):''}${replyLabel(r)?`<p>${esc(replyLabel(r))}</p>`:''}</article>`;
       }).join('')||'<p>还没发送资料来信。</p>'}
-      <p id="n2DisclosureFeedback" role="status">${esc(feedback)}</p><button class="btn-primary" type="button" id="n2DisclosureClose">关闭</button></section>`);
+      <p id="n2DisclosureFeedback" role="status">${esc(feedback)}</p><button class="btn-primary" type="button" id="n2DisclosureClose">${onBack?'返回个人来信':'关闭'}</button></section>`);
     const pane=document.getElementById('n2DisclosureMail');
     pane.querySelectorAll('[data-n2-reply]').forEach(btn=>btn.onclick=()=>{
-      if(N()?.actor()?.id===a.id){const result=respond(btn.dataset.n2Reply,btn.dataset.n2Answer==='yes');if(result.ok)ui.renderAll();mail(ui,result.msg);}
+      if(N()?.actor()?.id===a.id){const result=respond(btn.dataset.n2Reply,btn.dataset.n2Answer==='yes');if(result.ok)ui.renderAll();mail(ui,result.msg,onBack);}
     });
-    pane.querySelector('#n2DisclosureClose').onclick=()=>ui.closeModal();
+    pane.querySelector('#n2DisclosureClose').onclick=()=>onBack?onBack():ui.closeModal();
   }
   window.N2Conversation={open,mail,unread,view,interact,request,offer,respond,privacyView,probePrivacy,forceConfess,preferenceCard,learnedPreference,replyPreferenceHere,forcePreference};
 })();

@@ -231,11 +231,22 @@
           <p><strong>${esc(hotel.name)}</strong>（${hotel.known?'熟人':'陌生人'}）邀请你到宜家酒店见面。<small> · ${esc(window.GAME_CONFIG.PERIODS[hotel.period]?.name)}</small></p>
           <div class="county-choices"><button type="button" class="btn-primary" data-m36-hotel-go="${i}">确认 · 前往宜家酒店</button>
           <button type="button" class="btn-subtle" data-m36-hotel-decline="${i}">谢绝</button></div></article>`).join('')}</section>`:'';
-      view=`${hotelCard}${window.N2Conversation?`<button type="button" id="n2LifeDisclosures" class="btn-subtle">坦白请求${pending?' · '+pending:''}</button>`:''}
-        ${partner?`<button type="button" id="m34LifeInvites" class="btn-subtle">伴侣私密邀约${partnerUnread?' · '+partnerUnread+' 封待答复':partner.followupWindow&&!partner.waiting?' · 可回访':''}</button>`:''}
-        ${window.M3TeaEvenings?.visible(a.id)?`<button type="button" id="m334TeaEveningsMail" class="btn-subtle">茶馆晚间预约${teaUnread?' · '+teaUnread+' 封待答复':''}</button>`:''}
-        <h3>收到的邀约</h3>${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p>没有待回信的邀约。</p>'}
-        <h3>已寄出</h3>${outgoing.map(r=>card(r,proxyButtons(r)+action(r.id,'cancel','撤回'))).join('')||'<p>没有等待回复的邀约。</p>'}`;
+      const policy=window.RelationshipDisclosure;
+      const canOpenCase=a.age>=18&&window.CountyChronicle.data(E().state).adults===true&&window.M3Marriage;
+      const unresolved=canOpenCase?(E().state.relationshipDisclosures||[]).filter(row=>policy?.canForgive(E(),a.id,row)).length:0;
+      const shortcut=(id,label,note,highlight=false)=>`<button type="button" id="${id}" class="btn-subtle ${highlight?'m3146-inbox-priority':''}">
+        <strong>${label}</strong><small>${note}</small></button>`;
+      const shortcuts=[
+        canOpenCase?shortcut('n2LifeDisclosures','坦白与原谅',unresolved?'有 '+unresolved+' 条可原谅':'主动坦白 · 查看历史',Boolean(unresolved)):'',
+        window.N2Conversation&&a.age>=18?shortcut('m3146DisclosureMail','资料来信',pending?'有 '+pending+' 封待答复':'读取或答复资料请求',Boolean(pending)):'',
+        partner?shortcut('m34LifeInvites','伴侣私密邀约',partnerUnread?partnerUnread+' 封待答复':partner.followupWindow&&!partner.waiting?'可回访':'查看伴侣邀约',Boolean(partnerUnread)):'',
+        window.M3TeaEvenings?.visible(a.id)?shortcut('m334TeaEveningsMail','茶馆晚间预约',teaUnread?teaUnread+' 封待答复':'查看预约',Boolean(teaUnread)):''
+      ].filter(Boolean);
+      view=`${shortcuts.length?`<nav class="m3146-inbox-shortcuts" aria-label="来信分类">${shortcuts.join('')}</nav>`:''}${hotelCard}
+        <section class="m3146-inbox-group"><div><h3>收到的邀约</h3><span class="county-tag">${incoming.length} 封</span></div>
+        ${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p class="item-desc">没有待答复的普通邀约。</p>'}</section>
+        <section class="m3146-inbox-group"><div><h3>已寄出的邀约</h3><span class="county-tag">${outgoing.length} 封</span></div>
+        ${outgoing.map(r=>card(r,proxyButtons(r)+action(r.id,'cancel','撤回'))).join('')||'<p class="item-desc">没有待对方回复的邀约。</p>'}</section>`;
     }else if(section==='journal'){
       view='<h3>最近 30 天的出行记录</h3>'+
         (own.filter(r=>!active(r)&&r.day>=day-30).reverse().sort((a,b)=>b.day-a.day).map(r=>card(r)).join('')||'<p>尚无已办结活动。</p>');
@@ -254,10 +265,14 @@
         }).join('')}</ol>`;
     }
     const headings={calendar:'个人周历',inbox:'个人来信',invite:'安排邀约',journal:'出行手账'};
-    ui.openModal(`<section class="n2-life" id="n2Life"><h2 class="section-heading">${headings[section]||headings.calendar}</h2>
-      <p class="item-desc">当前身份：${esc(a.name)} · ${N().walletLabel(a.id)} ¥${N().profile(a.id).balance.toLocaleString()}</p>
-      ${nav}<p class="item-desc" id="n2LifeFeedback" role="status">${esc(feedback)}</p>${view}
-      <button type="button" class="btn-subtle" id="n2LifeClose">关闭</button></section>`);
+    const heading=`<h2 class="section-heading">${headings[section]||headings.calendar}</h2>`;
+    const who=`<p class="item-desc">当前身份：${esc(a.name)} · ${N().walletLabel(a.id)} ¥${N().profile(a.id).balance.toLocaleString()}</p>`;
+    const close='<button type="button" class="btn-subtle" id="n2LifeClose">关闭</button>';
+    const content=`${nav}<p class="item-desc" id="n2LifeFeedback" role="status">${esc(feedback)}</p>${view}`;
+    if(section==='inbox'){
+      ui.openModal(`<section class="n2-life m3146-inbox" id="n2Life"><header class="n2-street-head"><div class="n2-street-top">${heading}${close}</div>${who}</header>
+        <div class="n2-street-body m3146-inbox-body">${content}</div></section>`,'n2-street-modal m3146-inbox-modal',{viewKey:'personal-inbox:'+a.id});
+    }else ui.openModal(`<section class="n2-life" id="n2Life">${heading}${who}${content}${close}</section>`);
     const el=document.getElementById('n2Life'),sheet=document.getElementById('modalSheet');
     if(sheet&&Number.isFinite(draft.scrollTop))sheet.scrollTop=draft.scrollTop;
     const currentDraft=()=>({
@@ -285,7 +300,18 @@
     }));
     el.querySelector('#m334TeaEveningsMail')?.addEventListener('click',()=>window.M3TeaEvenings.open(ui,'',()=>open(ui,'inbox')));
     el.querySelector('#m34LifeInvites')?.addEventListener('click',()=>window.M3PartnerInvites.open(ui,'',()=>open(ui,'inbox')));
-    el.querySelector('#n2LifeDisclosures')?.addEventListener('click',()=>window.N2Conversation.mail(ui));
+    const returnInbox=()=>{
+      const kept=currentDraft();
+      return ()=>open(ui,'inbox','',kept.peer,kept);
+    };
+    el.querySelector('#n2LifeDisclosures')?.addEventListener('click',()=>{
+      if(!el.isConnected||N().actor()?.id!==a.id)return;
+      const hasPending=(E().state.relationshipDisclosures||[]).some(row=>window.RelationshipDisclosure?.canForgive(E(),a.id,row));
+      window.M3Marriage.open(ui,'',{confession:!hasPending,history:hasPending,onBack:returnInbox(),backLabel:'返回个人来信'});
+    });
+    el.querySelector('#m3146DisclosureMail')?.addEventListener('click',()=>{
+      if(el.isConnected&&N().actor()?.id===a.id)window.N2Conversation.mail(ui,'',returnInbox());
+    });
     el.querySelectorAll('[data-n2-life-tab]').forEach(b=>b.onclick=()=>open(ui,b.dataset.n2LifeTab));
     el.querySelectorAll('[data-n2-life-proxy]').forEach(b=>b.onclick=()=>{
       if(!el.isConnected||N().actor()?.id!==a.id)return;
