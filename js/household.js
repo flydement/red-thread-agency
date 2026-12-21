@@ -344,6 +344,7 @@
     const owner=m[lead],spouse=m[partnerKey(lead)];
     const afterSplit=owner?.gender==='F'&&spouse?.isForeign===true?{...owner,favorsCrossBorderMarriage:true}:owner;
     return list(m).filter(r=>r?.lead===lead&&r.id&&Object.hasOwn(states,r.state)&&
+      !eng.friendFormalConflict?.(r.person?.id)&&
       !eng.romanticPreferenceReason?.(afterSplit,r.person)&&
       !r.coerced&&r.consent?.lead!==false&&r.consent?.third===true&&isAdult(r.person)&&
       !window.FamilyLife.related(eng,m[lead]?.id,r.person.id))
@@ -455,7 +456,7 @@
 
   function release(eng,row,reason) {
     const person=row?.person;
-    if(!isAdult(person)||!person.id)return;
+    if(!isAdult(person)||!person.id||eng.friendFormalConflict?.(person.id))return;
     const members=eng.state.members||[];
     if(members.some(c=>c?.id===person.id))return;
     const ch={...person,status:'single',source:reason};

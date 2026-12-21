@@ -1213,11 +1213,11 @@
         <button type="button" class="btn-subtle" data-n2-tab="dossiers">去现场与来往</button></div>`:rows.map(fr=>{
         const isMine=[fr.male?.id,fr.female?.id].includes(a.id);
         const familiarity=fr.familiarity??0;
-        const reason=fr.pendingFriend?'这段旧友谊须先转为普通朋友':e.friendProgressionReason(fr);
-        const reasons=reason?[reason]:[];
-        const blocked=fr.pendingFriend||reasons.length>0;
-        const canToDating=!blocked&&familiarity>=50;
-        const canToMarry=!blocked&&familiarity>=72;
+        const datingReason=fr.pendingFriend?'这段旧友谊须先转为普通朋友':e.friendProgressionReason(fr);
+        const marriageReason=fr.pendingFriend?datingReason:e.friendProgressionReason(fr,'marriage');
+        const reasons=[...new Set([datingReason,marriageReason].filter(Boolean))];
+        const canToDating=!datingReason&&familiarity>=50;
+        const canToMarry=!marriageReason&&familiarity>=72;
         return `<div class="dating-card friend-ledger-card" data-friend-card="${esc(fr.id)}">
           <div class="dating-card-head">
             <div class="dating-avatars">
@@ -1243,7 +1243,7 @@
             <button type="button" class="btn-jade" data-n2-fmarry="${esc(fr.id)}" ${canToMarry?'':'disabled'}>💍 直接结婚</button>
           </div>
           ${canToDating&&canToMarry?'':`<div class="friend-progression-reasons item-desc">
-            ${reasons.length?`<p>暂不可推进：${esc(reasons.join('；'))}。</p>`:''}
+            ${reasons.length?`<p>限制：${esc(reasons.join('；'))}</p>`:''}
             <p>熟悉度：交往需 ≥ 50，直接结婚需 ≥ 72（当前 ${familiarity}）。</p>
           </div>`}
         </div>`;

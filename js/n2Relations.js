@@ -1039,7 +1039,8 @@
       else if(friend&&!own)actions.push(['dating','要求正式交往'],['friend_wedding','直接要求结婚']);
     }
     const alreadyFriend=e.isFriendPair(actor.id,p.id);
-    const progressionBlock=friend&&e.friendProgressionReason(friend);
+    const datingBlock=friend&&e.friendProgressionReason(friend);
+    const marriageBlock=friend&&e.friendProgressionReason(friend,'marriage');
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
     const ownMarriage=marriages(e).find(m=>contains(m,actor.id))||null;
     const canNeighbor=Boolean(ownMarriage&&family&&ownMarriage.id!==family.id);
@@ -1079,10 +1080,11 @@
         ${dating?`<label class="n2-label">约会地点 · ${wallet} ¥${n2().balance().toLocaleString()}<select id="n2DateSpot">
           ${window.GAME_CONFIG.DATE_SPOTS.map(spot=>`<option value="${spot.id}">${esc(spot.name)} · ${spot.cost?'¥'+spot.cost:'免费'}</option>`).join('')}
         </select></label><div id="n2DatePreview" aria-live="polite"></div>`:''}
-        ${progressionBlock?'<p class="item-desc">暂不可进阶：'+esc(progressionBlock)+'</p>':''}
+        ${datingBlock?'<p class="item-desc">'+(datingBlock===marriageBlock?'暂不可进阶：':'交往条件：')+esc(datingBlock)+'</p>':''}
+        ${marriageBlock&&marriageBlock!==datingBlock?'<p class="item-desc">结婚条件：'+esc(marriageBlock)+'</p>':''}
         <label><input type="checkbox" id="n2RelativeActor"> ${esc(actor.name)} 本人同意本次邀请</label>
         <label><input type="checkbox" id="n2RelativeTarget"> ${esc(p.name)} 本人同意本次邀请</label>
-        <div class="county-choices">${actions.map(([key,label])=>`<button type="button" class="btn-subtle" data-n2-relative="${key}" ${(['dating','friend_wedding'].includes(key)&&(progressionBlock||(friend?.familiarity||0)<(key==='dating'?50:72)))?'disabled':''}>${label}</button>`).join('')}</div>
+        <div class="county-choices">${actions.map(([key,label])=>`<button type="button" class="btn-subtle" data-n2-relative="${key}" ${(['dating','friend_wedding'].includes(key)&&((key==='dating'?datingBlock:marriageBlock)||(friend?.familiarity||0)<(key==='dating'?50:72)))?'disabled':''}>${label}</button>`).join('')}</div>
       </details>`:''}
       ${!own?`<details class="n2-words" id="n2AdultRequests" ${canNeighbor?'open':''}><summary>${ownMarriage?'关系邀约 · 友邻、私密伴侣、第三者':'关系邀约 · 私密伴侣、第三者'}</summary>
         ${!adultOn?'<p class="item-desc">尚未开启成人关系与家庭剧情。</p><button type="button" class="btn-primary" id="n2EnableAdultInline">一键开启成人关系与家庭剧情</button>':`

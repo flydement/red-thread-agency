@@ -178,12 +178,12 @@
       const list=groups.get(person.id);
       if(!list.includes(person))list.push(person);
     };
-    for(const m of s.marriages||[])if(!eng.isMarriageArchived(m)){
-      add(m.male);add(m.female);
-      for(const row of m.outsideRelations||[])add(row?.person);
-    }
+    const activeMarriages=(s.marriages||[]).filter(m=>m&&!eng.isMarriageArchived(m));
+    // An outside role can coexist with a later marriage; its snapshot must not become the primary profile.
+    for(const m of activeMarriages){add(m.male);add(m.female);}
     for(const r of s.dating||[]){add(r.male);add(r.female);}
     for(const p of s.members||[])add(p);
+    for(const m of activeMarriages)for(const row of m.outsideRelations||[])add(row?.person);
     for(const r of s.friends||[]){add(r.male);add(r.female);}
     if(includeOrdained)for(const p of window.MonasticLife?.birthPeople(eng)||[])add(p);
     for(const people of groups.values())for(const person of people)

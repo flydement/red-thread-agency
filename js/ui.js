@@ -3590,10 +3590,11 @@
           ` : rows.map((fr) => {
             const isMinor = (fr.male.age || 0) < 18 || (fr.female.age || 0) < 18;
             const familiarity=fr.familiarity ?? 0;
-            const reasons=fr.pendingFriend?fr.reasons:[engine.friendProgressionReason(fr)].filter(Boolean);
-            const blocked=fr.pendingFriend||reasons.length>0;
-            const canToDating=!blocked&&familiarity>=50;
-            const canToMarry=!blocked&&familiarity>=72;
+            const datingReason=fr.pendingFriend?'这段旧友谊须先转为普通朋友':engine.friendProgressionReason(fr);
+            const marriageReason=fr.pendingFriend?datingReason:engine.friendProgressionReason(fr,'marriage');
+            const reasons=fr.pendingFriend?fr.reasons:[...new Set([datingReason,marriageReason].filter(Boolean))];
+            const canToDating=!datingReason&&familiarity>=50;
+            const canToMarry=!marriageReason&&familiarity>=72;
             return `
               <div class="dating-card friend-ledger-card" data-friend-card="${this.escapeAttr(fr.id)}" ${fr.pendingFriend?'data-platonic-friend':''}>
                 <div class="dating-card-head">
@@ -3621,7 +3622,7 @@
                   <button type="button" class="btn-jade" data-friend-to-marry="${fr.id}" ${canToMarry?'':'disabled'}>💍 直接结婚</button>
                 </div>
                 ${canToDating&&canToMarry?'':`<div class="friend-progression-reasons item-desc">
-                  ${reasons.length?`<p>暂不可推进：${this.escapeAttr(reasons.join('；'))}。</p>`:''}
+                  ${reasons.length?`<p>限制：${this.escapeAttr(reasons.join('；'))}</p>`:''}
                   <p>熟悉度：交往需 ≥ 50，直接结婚需 ≥ 72（当前 ${familiarity}）。</p>
                 </div>`}
               </div>
