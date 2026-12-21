@@ -12,7 +12,7 @@
     hand:['hands'],oral:['mouth'],swallow:['mouth'],chest:['chest'],foot:['feet'],
     vaginal:['pelvis'],fist:['pelvis'],scope:['pelvis'],dog:['pelvis'],horse:['pelvis'],
     anal:['anus'],sm:['upper'],exposure:['upper'],wax:['belly'],props:['hips'],servitude:['head'],
-    intoxication:['upper','head','mouth']
+    intoxication:['upper','head','mouth'],park_self:['upper','pelvis'],park_role:['upper','head','hands','feet'],park_prop_back:['anus','belly','hips'],park_dog_pose:['anus','hips','pelvis']
   }).map(([k,parts])=>[k,Object.freeze(parts)])));
   const partNames=Object.fromEntries(bodyParts);
   const partsForType=type=>Object.hasOwn(activityParts,type)?activityParts[type]:[];

@@ -66,6 +66,11 @@
     if(id){
       if(how.stage?!(shows>0n||watch>0n):acts<=0n)return null;
       change('互动记录',acts,' 次');
+      if(how.title==='公园小剧场结算'){
+        change('露出记录',count(y.details386?.acts?.exposure)-count(x.details386?.acts?.exposure),' 次');
+        for(const [key,name] of [['vaginal','阴交'],['oral','口交'],['anal','肛交'],['dog','模型道具分类']])
+          change(name+'记录',count(y.details386?.acts?.[key])-count(x.details386?.acts?.[key]),' 次');
+      }
       change('经验指数',count(y.count)-count(x.count)+shows,' 点');
       change('登台记录',shows,' 场');change('观演记录',watch,' 场');change('演出互动',joined,' 场');
       if(shows>0n){
