@@ -84,9 +84,10 @@
   S().m354VenueInvites=[...old.filter(future),...completed,
     {from:a.id,to:b.id,scene:sc,choice:match.choice,day:match.day,status:'booked',m375Serial:serial}];
   N().save();
-  return good('双方互选成功：第 '+match.day+' 天'+periodNames[match.hour]+'见。只是预约，未扣款、不计性行为。');
+  return good('已预约：第 '+match.day+' 天'+periodNames[match.hour]+'见。现在不扣费，也不计经历。');
  }
  function settled(r,action,confirmations){
+  if(!r)return bad("这条预约已变化，请重新打开。");
   const a=own(),b=a&&other(r,a.id);
   if(!a||!has(r,a.id)||!rows().includes(r))return bad('这条预约无法查看。');
   if(action==='cancel'&&['booked','met'].includes(r.status)){
@@ -100,14 +101,14 @@
    r.status='met';record(a.id,'dates');record(b.id,'dates');
    const p=plan(r.scene,r.choice),pts=todayBonus?0:N().gainRapport(b.id,p[3],{affection:false});
    N().save();
-   return good(p[4]+' 熟悉度 +'+pts+'；没有增加性行为次数和性经验。');
+   return good(p[4]+' 熟悉度 +'+pts+'。签到不计亲密经历。');
   }
   if(action==='private'&&r.status==='met'){
    if(!window.M3Experience?.enabled(E()))return bad('当前不能记录个人经历，未结算。');
    const out=window.M3StreetPlay.finish({actor:a.id,scene:r.scene,day:r.day,kind:'duo',guests:[b.id],fromBooking:true},confirmations,{persist:false});
    if(!out.ok)return out;
    r.status='done';record(a.id,'private');record(b.id,'private');
-   N().save();return good('画面淡出。两位参加者各记 1 次性行为、1 点性经验；不改变关系、不判定怀孕。');
+   N().save();return good('本次已完成。双方各记 1 次亲密经历、1 点经验；不改变关系，也不触发生育剧情。');
   }
   return bad('这一步已处理，不能重复登记。');
  }
@@ -129,28 +130,33 @@
   const selected=peers.find(p=>p.id===peerId)||null;
   const offerLabels=selected=>n.slice(1).map((p,i)=>{
    const day=S().day+(S().period>p[1]?1:0),blocked=pairBlock(a,selected,scene,i);
-   return {i,p,tip:'第 '+day+' 天'+periodNames[p[1]]+' · 熟悉度 '+p[2]+' · 赴约熟悉度 +'+p[3],blocked};
+   return {i,p,tip:'第 '+day+' 天'+periodNames[p[1]]+' · 需熟悉度 '+p[2]+' · 赴约后 +'+p[3],blocked};
   });
   const roster=selected?offerLabels(selected):[];
+  const cancelButton=step=>'<button type="button" class="btn-subtle" data-m354-cancel>'+(step==='met'?'到这里就好':'取消预约')+'</button>';
   function confirmForm(r,step){
    const peer=other(r,id), action=step==='met'?'private':'arrive';
    const rule=window.M3StreetPlay.quote(scene,'duo');
    return '<form data-m354-action="'+action+'"><fieldset><legend>'+(action==='arrive'?'签到确认（免费）':'可选：再多留一会儿')+'</legend>'+
-    '<p>'+(action==='arrive'?'确认两人都愿意赴约。赴约不代表同意任何后续亲密。':'确认的是本次亲密安排。两人都愿意且条件满足才结算；淡出。基础精力每人 −'+rule.energy+'，当前操作者个人钱包 ¥'+rule.price+'。')+'</p>'+
+    '<p>'+(action==='arrive'?'两人分别确认到场。签到免费，不代表同意后续互动。':'这是独立确认，可直接结束赴约。基础精力每人 −'+rule.energy+'，当前操作者个人钱包 ¥'+rule.price+'。')+'</p>'+
     (action==='private'?window.M386ExperienceDetails?.activityMarkup(E(),[a,peer])||'':'')+
     [a,peer].map(x=>'<label class="m348-check"><input name="consent" type="checkbox" value="'+esc(x.id)+'"><span>'+esc(x.name)+' · 本人同意这一次</span></label>').join('')+
-    '</fieldset><button type="submit" class="btn-primary" disabled>'+(action==='arrive'?'完成本次赴约':'双方确认后完成')+'</button></form>';
+    '</fieldset><div class="m3113-venue-actions"><button type="submit" class="btn-primary" disabled>'+
+    (action==='arrive'?'完成本次赴约':'双方确认后完成')+'</button>'+cancelButton(step)+'</div></form>';
   }
   const labels={booked:'已预约',met:'已赴约',closed:'已结束',done:'已完成亲密'};
   const content=local.map(r=>{
    const p=plan(r.scene,r.choice),peer=other(r,id), status=at(r)<now()&&r.status==='booked'?'已错过':labels[r.status];
    const actions=future(r), time=at(r)===now(),block=peer?pairBlock(a,peer,r.scene,r.choice):'对方目前不可用。';
-   return '<article class="county-plan" data-m354-row="'+esc(key(r))+'"><h3>'+esc(p[0])+' · '+status+'</h3><p>与 '+esc(peer?.name||'该角色')+' · 第 '+r.day+' 天'+periodNames[p[1]]+'</p>'+
-    (actions&&time?(block?'<p>'+esc(block)+'</p>':confirmForm(r,r.status)):'')+
-    (actions?'<button type="button" class="btn-subtle" data-m354-cancel>'+(r.status==='met'?'到这里就好':'取消预约')+'</button>':'')+'</article>';
+   const confirm=actions&&time&&!block;
+   return '<article class="m3113-venue-card" data-m354-row="'+esc(key(r))+'"><header><h3>'+esc(p[0])+
+    '</h3><span class="m3113-venue-status">'+esc(status||'')+'</span></header><p class="m3113-venue-meta">与 '+esc(peer?.name||'该角色')+
+    ' · 第 '+r.day+' 天'+periodNames[p[1]]+'</p>'+
+    (confirm?confirmForm(r,r.status):actions&&time&&block?'<p class="m3113-venue-meta">'+esc(block)+'</p>':'')+
+    (actions&&!confirm?'<div class="m3113-venue-actions">'+cancelButton(r.status)+'</div>':'')+'</article>';
   }).join('');
   ui.openModal('<section id="m354Venue" class="n2-street-panel m348-panel m354-venue"><header class="n2-street-top"><h2 class="section-heading">'+esc(n[0])+' · 互选再见</h2><button type="button" class="btn-subtle" data-m354-back>返回负责人</button></header>'+
-   '<p>两人各自勾选能赴的安排，只取共同选项。今天时段已过就约到明天；预约、签到、亲密分别确认。</p>'+
+   '<p class="m3113-venue-intro">只预约双方都勾选的安排。时段已过则约到明天；预约、签到和后续互动分别确认。</p>'+
    '<p class="m348-feedback" role="status">'+esc(feedback)+'</p>'+content+
    (elsewhere?'<p>已有预约在 '+esc(sceneName(elsewhere.scene))+' · 第 '+elsewhere.day+' 天'+periodNames[plan(elsewhere.scene,elsewhere.choice)[1]]+'。</p>':'')+
    (!available?'<p>需开启成人关系剧情，且角色当前愿意交流。可取消已有预约。</p>':occupied?'':!peers.length?'<p>暂无符合条件的熟人。可以在街上先聊聊。</p>':

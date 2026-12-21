@@ -146,9 +146,9 @@
       <h3>街坊闲聊</h3>
       <p class="item-desc">${esc(npc.street)}。NPC 只转述公开线索或未经证实的闲谈，不会确定秘密亲子身份或报出私密次数。</p>
       ${!enabled()?'<p class="item-desc">如要打听家庭传闻，请先切回红娘，在「县城来信」开启成人关系与家庭剧情。</p>':
-        known.length?`<label class="n2-label">打听已认识的人 <select id="n2GossipTarget">${known.map(p=>`<option value="${esc(p.id)}" ${p.id===clue?.subjectId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+        known.length?`<div class="m3113-gossip-fields"><label class="n2-label">打听已认识的人 <select id="n2GossipTarget">${known.map(p=>`<option value="${esc(p.id)}" ${p.id===clue?.subjectId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
         <label class="n2-label">话题 <select id="n2GossipTopic">${Object.entries(topics).map(([id,label])=>`<option value="${id}" ${id===clue?.topic?'selected':''}>${label}</option>`).join('')}</select></label>
-        <button type="button" class="btn-primary" id="n2GossipAsk">聊聊八卦（免费）</button>`:'<p>先认识一位会员，再来问相关消息。</p>'}
+        <button type="button" class="btn-primary" id="n2GossipAsk">聊聊八卦（免费）</button></div>`:'<p>先认识一位会员，再来问相关消息。</p>'}
       ${clue?renderClue(ui,clue,true):''}
       <div class="county-choices"><button type="button" class="btn-subtle" id="n2GossipNotes">我的传闻手账</button>
       <button type="button" class="btn-subtle" id="n2GossipBook">街区印章</button></div></div></section>`,'n2-dialogue-sheet');
