@@ -4,6 +4,7 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const replyLabel=r=>r?.experienceReaction?'伴侣反应：'+(r.experienceReaction.forgiven?'愿意原谅。':'暂未原谅。'):'';
   const fields={private:'私密互动次数',children:'未公开子女人数',preference:'性交偏好',experience:'性经历统计'};
+  const paidPreferenceFee=500;
   const topics={chat:{label:'聊聊近况',threshold:0},deepen:{label:'深入了解',threshold:20},follow:{label:'继续追问普通资料',threshold:40}};
   const fail=msg=>({ok:false,msg}), ok=msg=>({ok:true,msg});
   const adult=p=>Boolean(p?.id&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&!['archived','dead','deceased','arrested','ordained'].includes(p.status));
@@ -57,8 +58,9 @@
           snapshot:permitted&&other?.status==='accepted'?other.snapshot:null,reply:permitted?replyLabel(own):''};
       }),
       requests:Object.entries(fields).filter(([kind])=>kind!=='experience').map(([kind,label])=>{
-        const record=found.findLast(r=>r.kind===kind);
-        return {kind,label,status:record?.status||'',reason:privateReason(a,b,kind)||(kind==='preference'?(!N().known(id)||rapport<20?'需先认识对方，且熟悉度达到 20。':''):(!N().known(id)||rapport<60||stage<2?'需完成普通资料追问，且熟悉度达到 60。':'')),
+        const paid=kind==='preference'?paidPreference(a.id,id):null;
+        const record=paid||found.findLast(r=>r.kind===kind);
+        return {kind,label,status:record?.status||'',paid:Boolean(paid),reason:privateReason(a,b,kind)||(kind==='preference'?(!N().known(id)||rapport<20?'需先认识对方，且熟悉度达到 20。':''):(!N().known(id)||rapport<60||stage<2?'需完成普通资料追问，且熟悉度达到 60。':'')),
           snapshot:permitted&&record?.status==='accepted'?record.snapshot:null};
       })};
   }
@@ -143,18 +145,73 @@
     return ok(accept?(r.direction==='offer'?'已同意听取。仅自己会看到对方主动分享的统计快照。':
       '已只向这位请求人公开这一次的统计快照。'):'已拒绝。不会披露任何相关资料。');
   }
-  function learnedPreference(id){
+  function replyPreferenceHere(id,accept){
+    const x=context(id);
+    if(!x||typeof accept!=='boolean')return fail('请选择有效的成年对话对象和答复。');
+    const item=view(id).requests.find(r=>r.kind==='preference');
+    if(!item||item.reason)return fail(item?.reason||'目前不能询问偏好。');
+    if(item.status&&item.status!=='pending')return fail('这项请求已经答复。');
+    const state=E().state,before=state.n2Conversation;
+    const requests=rows(),current=requests.findLast(r=>r.kind==='preference'&&r.direction==='request'&&
+      r.senderId===x.a.id&&r.recipientId===x.b.id);
+    if(current&&current.status!=='pending')return fail('这项请求已经答复。');
+    if(!current&&requests.length>=1000)return fail('资料来信已达上限。');
+    let next=Number.isSafeInteger(before?.next)&&before.next>0?before.next:1,rid=current?.id;
+    if(!rid)do{rid='n2_disclosure_'+next++;}while(requests.some(r=>r.id===rid));
+    const answer={...(current||{id:rid,senderId:x.a.id,recipientId:x.b.id,kind:'preference',direction:'request',day:state.day}),
+      status:accept?'accepted':'declined',repliedDay:state.day,answeredInConversation118:true};
+    if(accept)answer.snapshot=capture('preference',x.b);
+    else delete answer.snapshot;
+    state.n2Conversation={...before,next,requests:current?requests.map(r=>r===current?answer:r):[...requests,answer]};
+    if(N().save()===false){
+      if(before===undefined)delete state.n2Conversation;
+      else state.n2Conversation=before;
+      return fail('存档未写入，没有保存答复。');
+    }
+    return ok(accept?'已在当前对话中答复，仅本角色可查看这次分享。':'已代为拒绝，不会显示对方的偏好。');
+  }
+  const paidPreference=(viewer,id)=>E().state.n2Conversation?.paidPreference118?.[pair(viewer,id)];
+  function forcePreference(id,{source}={}){
+    const x=context(id);
+    if(!x||!mode()||window.FamilyLife?.related(E(),x.a.id,x.b.id)||!window.M386ExperienceDetails?.preferenceText)
+      return fail('仅可对符合条件的成年人物使用。');
+    if(preferenceReply(id))return fail('已经了解对方偏好，无需重复扣款。');
+    const model=N(),state=E().state,who=x.a.id,actualSource=model.walletMode(who);
+    if(source!==actualSource)return fail('付款钱包已变更，请重新选择。');
+    const before=state.n2Conversation,profile=model.profile(who),originalBalance=profile.personalBalance;
+    const originalMoney=state.money,expense=Object.getOwnPropertyDescriptor(state.stats,'totalExpense');
+    const snapshot=capture('preference',x.b);
+    if(!model.pay(paidPreferenceFee,who,{source}))return fail('当前钱包余额不足 ¥500，未扣款。');
+    const requests=rows().map(r=>r.kind==='preference'&&r.direction==='request'&&r.status==='pending'&&r.senderId===who&&r.recipientId===id?
+      {...r,status:'expired',resolvedByPaid118:true}:r);
+    state.n2Conversation={...before,requests,paidPreference118:{...before?.paidPreference118,
+      [pair(who,id)]:{status:'accepted',paidPreference118:true,day:state.day,snapshot}}};
+    if(model.save()===false){
+      if(before===undefined)delete state.n2Conversation;
+      else state.n2Conversation=before;
+      if(source==='shared'){
+        state.money=originalMoney;
+        if(expense)Object.defineProperty(state.stats,'totalExpense',expense);
+        else delete state.stats.totalExpense;
+      }else profile.personalBalance=originalBalance;
+      return fail('存档未写入，未扣款，也未解锁资料。');
+    }
+    return ok('已支付 ¥500，仅当前角色可查看这次偏好资料。');
+  }
+  function preferenceReply(id){
     const x=context(id);
     if(!x||!mode()||window.FamilyLife?.related(E(),x.a.id,x.b.id))return null;
-    const r=rows().findLast(r=>r.kind==='preference'&&r.direction==='request'&&r.status==='accepted'&&
-      r.senderId===x.a.id&&r.recipientId===x.b.id);
-    const value=r?.snapshot?.find?.(part=>part.label===fields.preference)?.value;
+    return paidPreference(x.a.id,x.b.id)||rows().findLast(r=>r.kind==='preference'&&r.direction==='request'&&r.status==='accepted'&&
+      r.senderId===x.a.id&&r.recipientId===x.b.id)||null;
+  }
+  function learnedPreference(id){
+    const value=preferenceReply(id)?.snapshot?.find?.(part=>part.label===fields.preference)?.value;
     return typeof value==='string'?value:null;
   }
   function preferenceCard(id){
     if(!context(id)||!mode())return '';
     const value=learnedPreference(id);
-    return '<p class="item-desc"><strong>性交偏好：</strong>'+ (value===null?'尚未了解，可在对话中询问。':esc(value)+'（对方自愿分享）')+'</p>';
+    return '<p class="item-desc"><strong>性交偏好：</strong>'+ (value===null?'尚未了解，可在对话中询问。':esc(value)+(preferenceReply(id)?.paidPreference118?'（付费打探）':preferenceReply(id)?.answeredInConversation118?'（同屏代答）':'（对方自愿分享）'))+'</p>';
   }
   const privacyTiers=[
     {id:'trait',label:'真实性格与家境细项',threshold:15,cost:300},
@@ -274,8 +331,9 @@
     if(!v||!pv)return ui.toast?.('请选择另一位当前可联系的成年人物。','warn');
     p=person(p.id);
     const talk=window.N2Talk,turn=talk.last(p.id),ready=[N().actor(),p].every(q=>q.n2TalkPreference!==false);
-    const walletLabel=N().walletLabel(who),bal=N().balance(who);
+    const walletLabel=N().walletLabel(who),bal=N().balance(who),walletSource=N().walletMode(who);
     const pref=v.requests.find(item=>item.kind==='preference');
+    const canForcePref=mode()&&!window.FamilyLife?.related(E(),who,p.id)&&Boolean(window.M386ExperienceDetails?.preferenceText);
     const feedbackHtml=`<p class="n2-feedback" id="n2ConversationFeedback" role="status">${esc(feedback)}</p>`;
     ui.openModal(`<section id="n2Conversation">
       ${talk.stage(ui,p,{title:'与 '+v.name+' 聊天与隐私打探',meta:v.age+' 岁 · '+(v.job||'职业未登记'),value:v.rapport,
@@ -288,7 +346,15 @@
         ${pref.status==='accepted'?snapshots(pref.snapshot):pref.status==='pending'?'<p class="item-desc">已询问，等待对方决定是否分享。</p>':
           pref.status==='declined'?'<p class="item-desc">对方不愿分享。</p>':
           `<button class="btn-subtle" type="button" data-n2-disclosure="preference" ${pref.reason?'disabled':''}>询问性交偏好</button>
-           ${pref.reason?`<p class="item-desc">${esc(pref.reason)}</p>`:''}`}</div>`:''}
+           ${pref.reason?`<p class="item-desc">${esc(pref.reason)}</p>`:''}`}
+        ${canForcePref&&pref.status!=='accepted'?`<button type="button" class="btn-primary" id="m3118ForcePreference">付费强制坦白偏好 · ¥500</button>
+          <p class="item-desc">仅当前角色查看，不改变对方原本的活动意愿。</p>`:pref.paid?'<p class="item-desc">付费获得 · 仅当前角色可见</p>':''}
+        ${!pref.reason&&(!pref.status||pref.status==='pending')?`
+          <label class="county-opt"><input id="m3118ReplyHere" type="checkbox" aria-controls="m3118ReplyChoices"> 在当前对话替对方作答</label>
+          <div id="m3118ReplyChoices" hidden><p class="item-desc">只答复这次偏好分享，不代表同意任何活动。</p>
+            <div class="county-choices"><button type="button" class="btn-jade" data-m3118-reply="yes">同意分享偏好</button>
+            <button type="button" class="btn-subtle" data-m3118-reply="no">不分享</button></div>
+          </div>`:''}</div>`:''}
       <p class="item-desc">熟悉度 20 可深入了解，40 可追问普通资料。当前钱包：${esc(walletLabel)} ¥${bal.toLocaleString()}。</p>
       <div class="county-choices">
         <button type="button" id="n2ConversationBack" class="btn-jade">回到交谈 · 接着聊</button>
@@ -346,6 +412,12 @@
     pane.querySelectorAll('[data-n2-force]').forEach(btn=>btn.onclick=()=>run(()=>forceConfess(p.id,btn.dataset.n2Force)));
     pane.querySelectorAll('[data-n2-topic]').forEach(btn=>btn.onclick=()=>run(()=>interact(p.id,btn.dataset.n2Topic)));
     pane.querySelectorAll('[data-n2-disclosure]').forEach(btn=>btn.onclick=()=>run(()=>request(p.id,btn.dataset.n2Disclosure),btn.dataset.n2Disclosure!=='preference'));
+    pane.querySelector('#m3118ForcePreference')?.addEventListener('click',()=>run(()=>forcePreference(p.id,{source:walletSource})));
+    const replyCheck=pane.querySelector('#m3118ReplyHere'),replyChoices=pane.querySelector('#m3118ReplyChoices');
+    replyCheck?.addEventListener('change',()=>{replyChoices.hidden=!replyCheck.checked;});
+    replyChoices?.querySelectorAll('[data-m3118-reply]').forEach(btn=>btn.onclick=()=>{
+      if(replyCheck.checked)run(()=>replyPreferenceHere(p.id,btn.dataset.m3118Reply==='yes'));
+    });
     pane.querySelectorAll('[data-n2-confess]').forEach(btn=>btn.onclick=()=>run(()=>offer(p.id,btn.dataset.n2Confess,{confirmed:pane.querySelector('#n2ConfessionConfirm').checked}),true));
     pane.querySelector('#n2ConversationMail').onclick=()=>{if(N()?.actor()?.id===who)mail(ui);};
     pane.querySelector('#n2ConversationClose').onclick=()=>ui.closeModal();
@@ -360,7 +432,7 @@
       <h3>我收到的资料来信</h3>${incoming.map(r=>{
         const isOffer=r.direction==='offer', v=isOffer?view(r.senderId)?.offers.find(item=>item.kind===r.kind):null;
         const acceptedSnapshot=r.kind==='experience'&&r.status==='accepted'?r.snapshot:v?.snapshot;
-        return `<article class="county-plan"><strong>${esc(person(r.senderId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${label[r.status]||''}</p>
+        return `<article class="county-plan"><strong>${esc(person(r.senderId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${r.resolvedByPaid118?'已通过其他途径处理':r.answeredInConversation118?'同屏代答 · '+(label[r.status]||''):label[r.status]||''}</p>
         ${r.status==='accepted'&&replyLabel(r)?`<p>本次回应：${r.experienceReaction.forgiven?'愿意原谅。':'暂未原谅。'}</p>`:''}
         ${r.status==='pending'?`<div class="county-choices"><button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="yes">${isOffer?'我愿意听取':'我自愿披露'}</button>
         <button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="no">${isOffer?'不听取':'不披露'}</button></div>`:isOffer&&r.status==='accepted'?snapshots(acceptedSnapshot):''}</article>`;
@@ -368,7 +440,7 @@
       <h3>我发出的资料来信</h3>${sent.map(r=>{
         const isOffer=r.direction==='offer';
         const v=isOffer?null:view(r.recipientId)?.requests.find(item=>item.kind===r.kind);
-        return `<article class="county-plan"><strong>${esc(person(r.recipientId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${label[r.status]||''}</p>
+        return `<article class="county-plan"><strong>${esc(person(r.recipientId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${r.resolvedByPaid118?'已通过其他途径处理':r.answeredInConversation118?'同屏代答 · '+(label[r.status]||''):label[r.status]||''}</p>
           ${r.status==='accepted'&&!isOffer?snapshots(v?.snapshot):''}${replyLabel(r)?`<p>${esc(replyLabel(r))}</p>`:''}</article>`;
       }).join('')||'<p>还没发送资料来信。</p>'}
       <p id="n2DisclosureFeedback" role="status">${esc(feedback)}</p><button class="btn-primary" type="button" id="n2DisclosureClose">关闭</button></section>`);
@@ -378,5 +450,5 @@
     });
     pane.querySelector('#n2DisclosureClose').onclick=()=>ui.closeModal();
   }
-  window.N2Conversation={open,mail,unread,view,interact,request,offer,respond,privacyView,probePrivacy,forceConfess,preferenceCard,learnedPreference};
+  window.N2Conversation={open,mail,unread,view,interact,request,offer,respond,privacyView,probePrivacy,forceConfess,preferenceCard,learnedPreference,replyPreferenceHere,forcePreference};
 })();
