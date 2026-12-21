@@ -1956,8 +1956,8 @@
     const e=window.GameEngine,state=e.state,health=window.M3174ProfileHealth;
     if(!health)return;
     if(tab==='cafe'&&window.M3188BathCafe)return window.M3188BathCafe.open(ui,()=>bathhouse(ui));
-    if((tab==='pool'||tab==='guest')&&(!visit||visit.actor!==actor.id||visit.state!==state)){
-      tab='pool';visit={actor:actor.id,state,guests:bathGuests(e,actor),lines:new Map()};
+    if((tab==='pool'||tab==='guest')&&(!visit||visit.actor!==actor.id||visit.state!==state||visit.day!==state.day)){
+      tab='pool';visit={actor:actor.id,state,day:state.day,guests:bathGuests(e,actor),lines:new Map()};
     }
     const guest=visit?.guests?.[guestIndex];
     if(tab==='guest'&&!guest)tab='pool';
@@ -1984,11 +1984,15 @@
         actions(button('bath-cafe','去二楼小馆'))+wash;
     }else if(tab==='guest'){
       const name=guestLabel(guest,guestIndex),line=visit.lines.get(guestIndex);
+      const solo=line?.chatted?window.M3188BathCafe?.poolSoloInfo(guest.person.id):null;
       body='<section class="county-plan" id="m3186BathGuest"><div class="m3181-bath-npc"><span class="m3181-bath-portrait">'+portrait(guest.person)+'</span>'+
         '<h3 class="section-heading">'+safe(ui,name)+'</h3></div><p class="item-desc" role="status">'+
         safe(ui,line?.say||(isKnown(guest)?'这边还有空位，来坐坐。':'客人点点头，等你开口。'))+'</p>'+
         (line?.note?'<p class="item-desc">'+safe(ui,line.note)+'</p>':'')+
-        actions(bathTopics.map(([key,label])=>button('bath-topic-'+key,label)).join(''))+'</section>';
+        actions(bathTopics.map(([key,label])=>button('bath-topic-'+key,label)).join(''))+
+        (solo?.ok?actions(button('bath-solo','就在池边一对一',true))+
+          '<p class="item-desc">只邀请这位客人，不去二楼抽人；完成每项到账 ¥30。</p>':
+          (solo?.msg?'<p class="item-desc">'+safe(ui,solo.msg)+'</p>':''))+'</section>';
     }else if(tab==='master'){
       body='<div class="county-plan m3181-bath-npc" id="m3181BathMaster"><span class="m3181-bath-portrait m3186-bath-master-face">'+
         '<img width="60" height="60" src="'+bathMasterPath+'" alt="搓澡师傅"></span>'+
@@ -2025,12 +2029,18 @@
           const result=person?window.N2Talk?.begin(person.id,key):null;
           if(result?.ok&&result.entry)window.M3188BathCafe?.rememberPoolContact?.(person.id);
           if(person){
-            visit.lines.set(guestIndex,{say:result?.entry?.say||result?.msg||'这会儿不方便聊天。',note:result?.entry?result.msg:''});
+            visit.lines.set(guestIndex,{say:result?.entry?.say||result?.msg||'这会儿不方便聊天。',note:result?.entry?result.msg:'',
+              chatted:Boolean(visit.lines.get(guestIndex)?.chatted||result?.ok&&result.entry)});
           }else{
             const canTalk=actor.n2TalkPreference!==false&&guest.person.n2TalkPreference!==false;
-            visit.lines.set(guestIndex,{say:canTalk?say:'这会儿想安静歇一会儿，下回再聊吧。'});
+            visit.lines.set(guestIndex,{say:canTalk?say:'这会儿想安静歇一会儿，下回再聊吧。',
+              chatted:canTalk||Boolean(visit.lines.get(guestIndex)?.chatted)});
           }
           bathhouse(ui,null,'guest',visit,guestIndex);
+        });
+        listen(root,'bath-solo',()=>{
+          if(!active()||tab!=='guest'||visit?.day!==state.day||!visit.lines.get(guestIndex)?.chatted)return;
+          window.M3188BathCafe?.openPoolSolo(ui,guest.person.id,notice=>bathhouse(ui,notice,'guest',visit,guestIndex));
         });
         listen(root,'bath-wash',event=>{
           if(!active()||!dirty()||health.freeBathUsed(e,actor.id))return;

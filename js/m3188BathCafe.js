@@ -98,6 +98,23 @@
     sessions.set(e,draft);
     return {ok:true,draft};
   }
+  function poolSoloInfo(guestId){
+    const a=N()?.actor(),e=E(),p=N()?.lookup(guestId);
+    if(!canPlay(a)||!allowed(e))return fail('开启成人剧情后，成年角色可以发起池边一对一。');
+    if(!p||p.id===a.id)return fail('这位是临时池客，暂只支持聊天。');
+    const categories=choices(e,a,p);
+    if(!categories.length)return fail('当前意愿、取向或状态不符合一对一条件。');
+    return {ok:true,a,p,categories};
+  }
+  function openPoolSolo(ui,guestId,back){
+    const info=poolSoloInfo(guestId),e=E();
+    if(!info.ok){back?.(info);return;}
+    const {a,p,categories}=info;
+    const draft={state:e.state,day:e.state.day,id:a.id,mode:'show',pool:true,scene:e.state.currentScene,
+      wanted:1,guests:[{p,temp:false,categories}],used:false};
+    sessions.set(e,draft);
+    open(ui,back,null,draft);
+  }
   function wellnessQuote(e,id,key){
     const row=item(key);if(!row)return null;
     const state=H().read(e,id);
@@ -139,7 +156,7 @@
   function settle(draft,selected,confirmed){
     const e=E(),a=N()?.actor();
     if(!draft||draft.used||sessions.get(e)!==draft||draft.state!==e.state||draft.day!==e.state.day||
-      draft.id!==a?.id||!canPlay(a)||!allowed(e))return fail('名单已失效，请重新抽取。');
+      draft.id!==a?.id||(draft.pool&&draft.scene!==e.state.currentScene)||!canPlay(a)||!allowed(e))return fail('名单已失效，请重新抽取。');
     if(!selected||typeof selected!=='object'||Array.isArray(selected)||!unique(confirmed))return fail('请逐位确认。');
     const play=draft.mode==='show',plans=[];
     for(const row of draft.guests){
@@ -197,7 +214,7 @@
       delete state.m36Experience['p:'+p.id];delete state.n2?.profiles?.['p:'+p.id];
     }
     if(reward&&!N().credit(reward,a.id,personal))return rollback();
-    window.M3Settlement?.note(e,[a],'二楼小馆结算');
+    window.M3Settlement?.note(e,[a],draft.pool?'池边一对一结算':'二楼小馆结算');
     if(!save())return rollback();
     draft.used=true;sessions.delete(e);
     return {ok:true,reward,total,people:plans.length,msg:'已完成 '+plans.length+' 位对象、'+total+' 项。'+(reward?'个人钱包到账 '+yen(reward)+'。':'不扣钱包。')};
@@ -206,7 +223,11 @@
     const a=N()?.actor(),e=E(),esc=value=>ui.escapeAttr(text(value));
     if(!canPlay(a)){ui.toast?.('请先选择成年角色。','warn');return;}
     const state=e.state;
-    if(draft&&(draft.state!==state||draft.id!==a.id||draft.day!==state.day))draft=null;
+    if(draft&&(draft.state!==state||draft.id!==a.id||draft.day!==state.day)){
+      if(draft.pool){back?.(fail('当前池边名单已失效，请重新找这位客人。'));return;}
+      draft=null;
+    }
+    const pool=Boolean(draft?.pool);
     const label=key=>({hand:'手部',oral:'口部',chest:'胸部',foot:'足部',vaginal:'阴部',anal:'肛门'})[key]||key;
     const button=(content,attr='',primary=false)=>'<button type="button" class="'+(primary?'btn-primary':'btn-subtle')+'" '+attr+'>'+esc(content)+'</button>';
     const portrait=p=>window.PortraitEngine?.renderPortraitSVG({...p,look:p.look?{...p.look}:undefined},{mode:'avatar',decorative:true})||'';
@@ -215,7 +236,7 @@
       button('卖弄自己','data-cafe-mode="show"',true)+button('裸体推拿','data-cafe-mode="massage"')+'</div>'+
       '<p class="item-desc">前者按风骚值影响抽到 1–5 人的概率，完成每人每项到账 ¥30；后者按性感值影响抽到 3–5 人的概率，系统为每位抽 1–3 项，不手选、不收钱包。当天在大汤池实际聊过、仍符合条件的常驻人物优先出现；仍需逐位确认。候选不足时不强行配人。</p>':
       '<p class="item-desc">开启成人剧情后，才显示二楼活动。保养项目不受此影响。</p>';
-    const cards=wellness.map(({key,label,price})=>{
+    const cards=pool?'':wellness.map(({key,label,price})=>{
       const q=wellnessQuote(e,a.id,key),short=q.row.parts==='all'?'个人及各部位':q.changes.concat(q.blocked).map(p=>p.label).join('、');
       const details=q.changes.filter(p=>p.hp||p.loss).map(p=>esc(p.label+
         (p.hp?'健康度 '+p.value+'→'+(p.value+p.hp):'')+(p.loss?'　整洁度 '+p.cleanliness+'→'+(p.cleanliness-p.loss):'')));
@@ -240,8 +261,9 @@
         (isShow?'<div class="m3188-cafe-picks">'+categories.map(k=>'<label><input type="checkbox" data-cafe-choice value="'+esc(k)+'"> '+esc(label(k))+'</label>').join('')+'</div>':
         '<p class="item-desc" data-cafe-random>系统分配：'+Object.entries(acts).map(([k,n])=>esc(label(k))+' × '+n).join('　')+'</p>')+
         '<label><input type="checkbox" data-cafe-consent value="'+i+'"'+(isShow?' disabled':'')+'> 本人同意参加</label></article>').join('');
-      panel='<section class="county-plan" id="m3188CafeDraft"><h3>'+esc(modeName[draft.mode])+' · '+draft.guests.length+' 位</h3>'+
-        '<p class="item-desc">'+(isShow?'为想邀请的人勾选项目，未选的人不参与。':'项目和次数已抽定，不可勾选；不愿意可取消整场。')+'</p>'+
+      panel='<section class="county-plan" id="m3188CafeDraft"><h3>'+esc(pool?'一对一':modeName[draft.mode])+' · '+draft.guests.length+' 位</h3>'+
+        '<p class="item-desc">'+(pool?'对象就是当前这位池客。勾选项目后双方分别确认，可随时取消。':
+        isShow?'为想邀请的人勾选项目，未选的人不参与。':'项目和次数已抽定，不可勾选；不愿意可取消整场。')+'</p>'+
         '<div class="m3188-cafe-guests">'+rows+'</div>'+
         '<label class="m3188-cafe-self"><input type="checkbox" id="m3188CafeSelf"> 当前角色本人同意</label>'+
         '<p id="m3188CafeQuote" class="item-desc" role="status"></p>'+
@@ -249,8 +271,8 @@
         '<div class="n2-street-actions">'+button('确认并结算','id="m3188CafeFinish" disabled',true)+button('取消本场','id="m3188CafeCancel"')+'</div></section>';
     }
     ui.openModal('<section id="m3188Cafe" class="relationship-desk" aria-labelledby="m3188CafeTitle">'+
-      '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="m3188CafeTitle">东北澡堂子 · 二楼小馆</h2>'+
-      button('返回澡堂菜单','id="m3188CafeBack"')+'</div><p class="n2-street-wallet"><span>个人钱包</span><strong>'+
+      '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="m3188CafeTitle">东北澡堂子 · '+(pool?'大汤池子一对一':'二楼小馆')+'</h2>'+
+      button(pool?'返回池边聊天':'返回澡堂菜单','id="m3188CafeBack"')+'</div><p class="n2-street-wallet"><span>个人钱包</span><strong>'+
       yen(N().balance(a.id,'personal'))+'</strong></p></header>'+
       (notice?'<p class="n2-street-note" role="status">'+esc(notice.msg)+'</p>':'')+
       (panel||'<section class="county-plan"><h3>小馆活动</h3>'+variants+'</section>'+
@@ -299,15 +321,19 @@
       const section=find('m3188Guest'+btn.dataset.cafeProfile);section.hidden=!section.hidden;
       btn.setAttribute('aria-expanded',String(!section.hidden));
     };
-    find('m3188CafeCancel').onclick=()=>{if(active()){sessions.delete(e);open(ui,back,{msg:'已取消，未扣费、未计次。'});}};
+    find('m3188CafeCancel').onclick=()=>{
+      if(!active())return;
+      sessions.delete(e);const notice={msg:'已取消，未扣费、未计次。'};
+      if(pool)back?.(notice);else open(ui,back,notice);
+    };
     finish.onclick=()=>{
       if(!active()||finish.disabled)return;
       finish.disabled=true;
       const out=settle(draft,selected(),consent());
-      if(out.ok){ui.renderAll?.();open(ui,back,out);}
+      if(out.ok){ui.renderAll?.();if(pool)back?.(out);else open(ui,back,out);}
       else{report.textContent=out.msg;sync();}
     };
     sync();
   }
-  window.M3188BathCafe=Object.freeze({open,buyCare,wellnessQuote,begin,settle,pickCount,rememberPoolContact});
+  window.M3188BathCafe=Object.freeze({open,buyCare,wellnessQuote,begin,settle,pickCount,rememberPoolContact,poolSoloInfo,openPoolSolo});
 })();
