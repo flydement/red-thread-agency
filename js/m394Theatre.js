@@ -28,7 +28,7 @@
   }
   function settingsMarkup(e,id){
     const a=N().actor();
-    if(a?.id!==id||a.gender!=='F'||!adult(a))return '';
+    if(a?.id!==id||!performer(a))return '';
     const enabled=new Set(programsFor(e,id).map(([key])=>key));
     return '<div class="m3119-theatre-settings"><details class="m386-subfold"><summary>性表演类型 <span>'+enabled.size+' / '+typeEntries.length+'</span></summary>'+
       '<div class="m386-fold-content" id="m395TheatrePreferences"><div class="m386-choice-grid">'+
@@ -57,7 +57,7 @@
   }
   const jobs=new Set(['失足妇女','脱衣舞女']);
   const adult=p=>Number.isFinite(p?.age)&&p.age>=18&&N().playable(p)&&!N().isNearDeath(p.id);
-  const performer=p=>adult(p)&&p.gender==='F'&&jobs.has(p.job);
+  const performer=p=>adult(p)&&(jobs.has(p.job)||E().getUnspokenSecretEntries?.(p)?.some(x=>x.effect==='anal_preference')===true);
   const mayPerform=p=>N().profile(p.id).theatrePerformanceEnabled===true;
   const mayAppear=p=>performer(p)&&E().state.n2?.profiles?.['p:'+p.id]?.theatrePerformanceEnabled!==false;
   const canInteract=p=>p?.privateDailyIntimacyPreference!==false;
@@ -105,7 +105,7 @@
     const byId=new Map(N().people().map(p=>[p.id,p]));
     let star,watch,interact,charge=0;
     if(mode==='perform'){
-      if(c.a.gender!=='F')return fail('本场仅限成年女性角色登台。');
+      if(!performer(c.a))return fail('登台仅限成年脱衣舞女、失足妇女或持有「肛门爱好」的角色。');
       if(!mayPerform(c.a))return fail('请先在个人设置开启本人登台。');
       const audience=view.audience;
       star=c.a;interact=view.interact;
@@ -119,7 +119,7 @@
       const joins=view.join===true;
       watch=joins?[]:[c.a.id];interact=joins?[c.a.id]:[];charge=(price+(joins?surcharge:0))*programs.length;
     }else return fail('请先选择参与身份。');
-    if(!mayAppear(star))return fail('演员须是成年女性，且当前从事失足妇女或脱衣舞女职业的角色。');
+    if(!mayAppear(star))return fail('所选演员已不符合登台条件，请重新选择。');
     const allowed=new Set(programsFor(c.e,star.id).map(([key])=>key));
     if(!programs.every(key=>allowed.has(key)))return fail('演员未勾选该节目，未扣费或计次。');
     if(interact.length&&(!canInteract(star)||interact.some(id=>!canInteract(byId.get(id)))))return fail('有角色未开放互动，只能选择观看。');
@@ -188,7 +188,7 @@
       '<ul class="m391-club-types">'+receipt.lines.map(x=>'<li><span>'+esc(x.label)+(receipt.mode==='perform'?' · 累计 '+BigInt(x.count).toLocaleString()+' 场':'')+'</span>'+
         (receipt.mode==='perform'?'<strong>'+yen(x.total)+'</strong>':'')+'</li>').join('')+'</ul>'+nav;
     else if(mode==='perform'){
-      body=nav+(c.a.gender!=='F'?'<p>仅限成年女性角色登台。你仍可购票当观众。</p>':!mayPerform(c.a)?'<p>本人登台尚未开启。请先在「个人设置」勾选「允许本人在剧场登台」；你仍然可以当观众。</p>':performer(c.a)?'<p>每种节目单独累计。到第 110 场起每满 10 场，观看单价再加 ¥50；互动按同档单价的两倍结算。</p>'+
+      body=nav+(!performer(c.a)?'<p>登台仅限成年脱衣舞女、失足妇女，或持有「肛门爱好」的角色。你仍可购票当观众。</p>'+btn('m394Career','去劳务市场'):!mayPerform(c.a)?'<p>本人登台尚未开启。请先在「个人设置」勾选「允许本人在剧场登台」；你仍然可以当观众。</p>':'<p>每种节目单独累计。到第 110 场起每满 10 场，观看单价再加 ¥50；互动按同档单价的两倍结算。</p>'+
         '<p class="m386-caption">身体值 600 / 700 / 750 / 825 / 900 各升一档；风骚值、性感值各按 60 / 80 / 100 / 120 升档。每档 +5%，三项分别以原场收入计算。</p>'+
         group('勾选本场节目',programs.length?'<div class="m3100-program-grid">'+programs.map(([k,v])=>check('program',k,v)).join('')+'</div>':
           '<p>没有已勾选的节目。请到「我的档案 → 性能力指数 → 性表演类型」选择。</p>')+
@@ -208,8 +208,7 @@
           '<div class="m394-roster" id="m396InteractionList"></div>'+
           '<div class="m390-club-actions" id="m394InteractionPages" hidden>'+
             btn('m394InteractionPrev','上一页')+btn('m394InteractionNext','下一页')+'</div>')+
-        confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit:
-        '<p>表演者须是成年且当前职业为「失足妇女」或「脱衣舞女」。当前职业不符，可选择当观众或去劳务市场换职。</p>'+btn('m394Career','去劳务市场'));
+        confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit);
     }else if(mode==='watch'){
       const stars=people.filter(p=>mayAppear(p)&&programsFor(c.e,p.id).length);
       body=nav+'<p>'+ticketNote+'</p>'+(stars.length?
@@ -365,5 +364,5 @@
     };
     filterAudience();syncInteractions();sync(true);
   }
-  window.M394Theatre=Object.freeze({open,openBackroom:(ui,back)=>open(ui,back,'',null,'backroom'),finish,rate,quote,bonusRates,settingsMarkup,bindSettings});
+  window.M394Theatre=Object.freeze({open,openBackroom:(ui,back)=>open(ui,back,'',null,'backroom'),finish,rate,quote,bonusRates,canPerform:performer,settingsMarkup,bindSettings});
 })();

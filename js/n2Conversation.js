@@ -55,11 +55,13 @@
       topics:Object.entries(topics).map(([kind,topic])=>({kind,...topic,reason:kind==='follow'&&stage<1?'先完成深入了解。':rapport<topic.threshold?`熟悉度需达到 ${topic.threshold}。`:''})),
       offers:Object.entries(fields).filter(([kind])=>kind!=='preference').map(([kind,label])=>{
         const own=offered.findLast(r=>r.kind===kind&&r.status!=='expired'), other=received.findLast(r=>r.kind===kind);
-        const ready=kind==='experience'&&window.M3Experience?.summary(E(),a.id,id).unshared>0n;
-        return {kind,label,status:own?.status==='accepted'&&ready?'':own?.status||'',receivedStatus:other?.status||'',
-          reason:privateReason(b,a,kind)||(kind==='experience'?(ready?'':'暂无新的可坦白次数。'):!N().known(id)?'请先认识对方。':''),
+        const ready=permitted&&(kind==='experience'?
+          (window.M3Experience?.summary(E(),a.id,id).unshared??0n)>0n:
+          ownOfferContent(kind,a).length>0);
+        return {kind,label,ready,status:own?.status==='accepted'&&kind==='experience'&&ready?'':own?.status||'',receivedStatus:other?.status||'',
+          reason:privateReason(b,a,kind)||(!ready?'没有新的可坦白内容。':kind!=='experience'&&!N().known(id)?'请先认识对方。':''),
           snapshot:permitted&&other?.status==='accepted'?other.snapshot:null,reply:permitted?replyLabel(own):''};
-      }),
+      }).filter(item=>item.ready||item.status||item.receivedStatus),
       requests:Object.entries(fields).filter(([kind])=>kind!=='experience'&&!extraOffers.has(kind)).map(([kind,label])=>{
         const paid=kind==='preference'?paidPreference(a.id,id):null;
         const record=paid||found.findLast(r=>r.kind===kind);
@@ -99,8 +101,8 @@
     if(item.status)return fail('这项坦白已发送，不会重复打扰对方。');
     if(x.b.n2HearDisclosurePreference===false)return fail('对方不愿接收此类坦白。');
     const draft=kind==='experience'?window.M3Experience.prepareDisclosure(E(),x.a.id,x.b.id):null;
-    const ownDraft=extraOffers.has(kind)?capture(kind,x.a):null;
-    if(extraOffers.has(kind)&&!ownDraft?.length)return fail('这项资料暂不可用。');
+    const ownDraft=kind==='experience'?null:ownOfferContent(kind,x.a);
+    if(kind!=='experience'&&!ownDraft?.length)return fail('没有可坦白的内容。');
     if(kind==='experience'&&!draft)return fail('当前暂无新的可坦白次数。');
     return send(x,kind,'offer',draft,ownDraft);
   }
@@ -145,6 +147,19 @@
     const labels={anonymous:'匿名交流次数','companion-chat':'私密台账聊天次数','companion-gifts':'私密台账礼物次数','companion-intimate':'私密沟通次数'};
     return Object.entries(labels).map(([id,label])=>({label,value:Number(items.find(r=>r.id===id)?.count)||0}));
   }
+  function ownOfferContent(kind,p){
+    const e=E(),matches=r=>[r?.male?.id,r?.female?.id].includes(p.id);
+    if(kind==='currentBond'&&!((e.state.marriages||[]).some(r=>matches(r)&&!e.isMarriageArchived(r))||
+      (e.state.dating||[]).some(matches)))return [];
+    if(kind==='boundaries'){
+      const set=e.state.n2?.profiles?.['p:'+p.id]?.preferred3111;
+      const labels=window.M386ExperienceDetails?.actLabels||{};
+      if(!Array.isArray(set)||!set.some(k=>Object.hasOwn(labels,k)))return [];
+    }
+    if((kind==='private'&&!window.ProfileActivityStats?.forPerson)||(kind==='children'&&!window.SecretFamily?.forPerson))return [];
+    const snapshot=capture(kind,p)||[];
+    return ['pastBond','private','children'].includes(kind)?snapshot.filter(x=>Number.parseInt(x.value,10)>0):snapshot;
+  }
   function respond(requestId,accept){
     const a=N()?.actor(),r=rows().find(row=>row.id===requestId);
     if(!adult(a)||!r||r.recipientId!==a.id||r.status!=='pending'||typeof accept!=='boolean')return fail('只有当前收件人可答复自己的待处理来信。');
@@ -163,9 +178,9 @@
         r.snapshot=snapshot;
         const reaction=window.RelationshipDisclosure?.experienceReaction(E(),subject.id,reader.id,ratio);
         if(reaction)r.experienceReaction=reaction;
-      }else if(extraOffers.has(r.kind)){
-        if(!isOffer||!Array.isArray(r.ownDraft120))return fail('这项分享没有可用的快照。');
-        r.snapshot=r.ownDraft120;
+      }else if(isOffer){
+        if(extraOffers.has(r.kind)&&!Array.isArray(r.ownDraft120))return fail('这项分享没有可用的快照。');
+        r.snapshot=Array.isArray(r.ownDraft120)?r.ownDraft120:capture(r.kind,subject);
       }else r.snapshot=capture(r.kind,subject);
     }
     delete r.experienceDraft;
@@ -423,12 +438,13 @@
         `<button class="btn-subtle" type="button" data-n2-disclosure="${item.kind}" ${item.reason?'disabled':''}>发送自愿披露请求</button>${item.reason?`<p class="item-desc">${esc(item.reason)}</p>`:''}`}</article>`).join('')}
       <h3>主动坦白自己的资料</h3>
       <p class="item-desc">只选想分享的一项。仅当前对话对象同意听取后可见。</p>
-      ${offerGroups.map(([group,kinds])=>`<section class="m3120-disclosure-group" aria-label="${group}"><h4>${group}</h4>
+      ${!v.offers.length?'<p class="item-desc">目前没有可坦白的记录。</p>':''}
+      ${offerGroups.filter(([,kinds])=>v.offers.some(item=>kinds.includes(item.kind))).map(([group,kinds])=>`<section class="m3120-disclosure-group" aria-label="${group}"><h4>${group}</h4>
         ${v.offers.filter(item=>kinds.includes(item.kind)).map(item=>`<article class="county-plan" data-m3120-offer="${item.kind}">
-        <div class="m3127-offer-head">${item.status?`<strong>${item.label}</strong><small class="m3127-offer-status">${{pending:'待对方答复',accepted:'已同意听取',declined:'未同意听取'}[item.status]||''}</small>`:
+        <div class="m3127-offer-head">${item.status?`<strong>${item.label}</strong><small class="m3127-offer-status">${{pending:'待对方答复',accepted:'已同意听取',declined:'未同意听取'}[item.status]||''}</small>`:item.ready?
           `<label class="m3127-offer-check"><input type="checkbox" data-m3120-confirm aria-label="自愿分享${item.label}" ${item.reason?'disabled':''}><strong>${item.label}</strong></label>
-          <button class="btn-subtle" type="button" data-n2-confess="${item.kind}" disabled>提出坦白</button>`}</div>
-        ${offerHints[item.kind]||(!item.status&&item.reason)?`<p class="item-desc m3127-offer-note">${esc(!item.status&&item.reason?item.reason:offerHints[item.kind])}</p>`:''}
+          <button class="btn-subtle" type="button" data-n2-confess="${item.kind}" disabled>提出坦白</button>`:`<strong>${item.label}</strong>`}</div>
+        ${item.ready&&(offerHints[item.kind]||(!item.status&&item.reason))?`<p class="item-desc m3127-offer-note">${esc(!item.status&&item.reason?item.reason:offerHints[item.kind])}</p>`:''}
         ${item.reply?`<p>${esc(item.reply)}</p>`:''}
         ${item.snapshot?`<p>对方主动分享给你的资料：</p>${snapshots(item.snapshot)}`:item.receivedStatus==='pending'?'<p>对方提出主动坦白，请到资料来信决定是否听取。</p>':''}</article>`).join('')}</section>`).join('')}
       </details>
@@ -480,23 +496,30 @@
     const incoming=rows().filter(r=>r.recipientId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
     const sent=rows().filter(r=>r.senderId===a.id&&Object.hasOwn(fields,r.kind)).slice().reverse();
     const label={pending:'待答复',accepted:'已同意',declined:'已拒绝',expired:'统计变更，原分享已失效'};
-    ui.openModal(`<section id="n2DisclosureMail"><h2>${esc(a.name)}的资料来信</h2>
-      <p class="item-desc">只有收件人同意后，才向这次对话的指定接收者显示所选资料。不公开第三方姓名，也不持续更新。</p>
-      <h3>我收到的资料来信</h3>${incoming.map(r=>{
+    const head=(r,id,isOffer)=>`<div class="m3154-mail-meta"><strong>${esc(person(id)?.name||'已离开人物')}</strong>
+      <span class="m3154-mail-badge ${r.status==='pending'?'is-pending':''}">${r.resolvedByPaid118?'已通过其他途径处理':
+        r.answeredInConversation118?'同屏代答 · '+(label[r.status]||''):label[r.status]||''}</span></div>
+      <p class="m3154-mail-subject"><span>${isOffer?'主动坦白':'询问'}</span> · ${fields[r.kind]}</p>`;
+    ui.openModal(`<section id="n2DisclosureMail" class="n2-street-panel m3154-mail"><header class="n2-street-head n2-street-top m3154-mail-head">
+      <div><h2 class="section-heading">资料来信</h2><p class="item-desc">${esc(a.name)} · 仅本人可见</p></div>
+      <button class="btn-subtle" type="button" id="n2DisclosureClose">${onBack?'返回个人来信':'关闭'}</button></header>
+      <div class="n2-street-body m3154-mail-body">
+      <p class="item-desc">只有收件人同意后，才向指定接收者显示所选资料。不公开第三方姓名，也不持续更新。</p>
+      <section class="m3154-mail-group"><h3>收到的来信 <small>${incoming.length}</small></h3>${incoming.map(r=>{
         const isOffer=r.direction==='offer', v=isOffer?view(r.senderId)?.offers.find(item=>item.kind===r.kind):null;
         const acceptedSnapshot=r.kind==='experience'&&r.status==='accepted'?r.snapshot:v?.snapshot;
-        return `<article class="county-plan"><strong>${esc(person(r.senderId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${r.resolvedByPaid118?'已通过其他途径处理':r.answeredInConversation118?'同屏代答 · '+(label[r.status]||''):label[r.status]||''}</p>
+        return `<article class="m3154-mail-card">${head(r,r.senderId,isOffer)}
         ${r.status==='accepted'&&replyLabel(r)?`<p>本次回应：${r.experienceReaction.forgiven?'愿意原谅。':'暂未原谅。'}</p>`:''}
-        ${r.status==='pending'?`<div class="county-choices"><button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="yes">${isOffer?'我愿意听取':'我自愿披露'}</button>
+        ${r.status==='pending'?`<div class="m3154-mail-actions"><button type="button" class="btn-jade" data-n2-reply="${esc(r.id)}" data-n2-answer="yes">${isOffer?'我愿意听取':'我自愿披露'}</button>
         <button type="button" class="btn-subtle" data-n2-reply="${esc(r.id)}" data-n2-answer="no">${isOffer?'不听取':'不披露'}</button></div>`:isOffer&&r.status==='accepted'?snapshots(acceptedSnapshot):''}</article>`;
-      }).join('')||'<p>没有资料来信。</p>'}
-      <h3>我发出的资料来信</h3>${sent.map(r=>{
+      }).join('')||'<p class="item-desc">没有收到资料来信。</p>'}</section>
+      <section class="m3154-mail-group"><h3>发出的来信 <small>${sent.length}</small></h3>${sent.map(r=>{
         const isOffer=r.direction==='offer';
         const v=isOffer?null:view(r.recipientId)?.requests.find(item=>item.kind===r.kind);
-        return `<article class="county-plan"><strong>${esc(person(r.recipientId)?.name||'已离开人物')} · ${isOffer?'主动坦白':'询问'} · ${fields[r.kind]}</strong><p>${r.resolvedByPaid118?'已通过其他途径处理':r.answeredInConversation118?'同屏代答 · '+(label[r.status]||''):label[r.status]||''}</p>
+        return `<article class="m3154-mail-card">${head(r,r.recipientId,isOffer)}
           ${r.status==='accepted'&&!isOffer?snapshots(v?.snapshot):''}${replyLabel(r)?`<p>${esc(replyLabel(r))}</p>`:''}</article>`;
-      }).join('')||'<p>还没发送资料来信。</p>'}
-      <p id="n2DisclosureFeedback" role="status">${esc(feedback)}</p><button class="btn-primary" type="button" id="n2DisclosureClose">${onBack?'返回个人来信':'关闭'}</button></section>`);
+      }).join('')||'<p class="item-desc">还没发送资料来信。</p>'}</section>
+      <p id="n2DisclosureFeedback" role="status" ${feedback?'':'hidden'}>${esc(feedback)}</p></div></section>`,'n2-street-modal');
     const pane=document.getElementById('n2DisclosureMail');
     pane.querySelectorAll('[data-n2-reply]').forEach(btn=>btn.onclick=()=>{
       if(N()?.actor()?.id===a.id){const result=respond(btn.dataset.n2Reply,btn.dataset.n2Answer==='yes');if(result.ok)ui.renderAll();mail(ui,result.msg,onBack);}

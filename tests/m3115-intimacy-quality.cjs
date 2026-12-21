@@ -15,7 +15,7 @@ const settle=(p,k,opts={})=>d.withTypes(e,p,k,()=>x.record(e,p,opts));
 const ledger=id=>e.state.m36Experience['p:'+id];
 async function flush(){await Promise.resolve();await Promise.resolve();}
 (async()=>{
-  assert.equal(Object.keys(d.actLabels).length,18);
+  assert.equal(Object.keys(d.actLabels).length,21);
   assert.equal(q.totals(e,'a').mean,null);
   assert.equal(body.score('a'),530);
   settle([a,b],['hand'],{occurrences:9,perPeerOccurrences:9});
@@ -62,8 +62,10 @@ async function flush(){await Promise.resolve();await Promise.resolve();}
   assert.equal(q.totals(e,'a').size,ageCheck);
   assert.equal(body.foundation('a'),savedBody-1);
   assert.equal(q.skill(ledger('a').details386,'oral'),0);
-  settle([a,b],Object.keys(d.actLabels),{occurrences:20,perPeerOccurrences:20});
-  for(const k of Object.keys(d.actLabels))assert.ok(q.skill(ledger('a').details386,k)>=1,k);
+  const everyday=Object.keys(d.actLabels).filter(k=>!Object.hasOwn(d.stageDetails,k));
+  settle([a,b],everyday,{occurrences:20,perPeerOccurrences:20});
+  for(const k of everyday)assert.ok(q.skill(ledger('a').details386,k)>=1,k);
+  for(const k of Object.keys(d.stageDetails))assert.equal(q.skill(ledger('a').details386,k),0,k);
   assert.equal(body.foundation('a'),0);
   assert.equal(body.score('a'),30);
   assert.equal(body.use('a','head','care').ok,true);
@@ -71,7 +73,7 @@ async function flush(){await Promise.resolve();await Promise.resolve();}
   const updated=q.totals(e,'a').size;
   const serialized=JSON.parse(JSON.stringify(e.state));e.state=serialized;
   assert.equal(q.totals(e,'a').size,updated);
-  assert.match(q.markup(e,'a'),/性交满意度.*不甚满意.*一般体验.*基本满意.*心满意足.*18 项/);
+  assert.match(q.markup(e,'a'),/性交满意度.*不甚满意.*一般体验.*基本满意.*心满意足.*21 项/);
   function breadthRating(known){
     e.state={day:1,n2:{profiles:{'p:a':{},'p:b':{preferred3111:[]}}},m36Experience:{'p:a':{
       shared335:Object.fromEntries(Array.from({length:known},(_,i)=>['p:past-'+i,'30']))

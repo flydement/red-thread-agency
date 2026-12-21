@@ -140,7 +140,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const reject=t.finish(view);n.save=before;
     const balances=['演员甲','演员丁','观众乙'].map(id=>n.balance(id,'personal'));
     const accepted=t.finish(view),duplicate=t.finish(view);
-    const a=n.actor(),oldGender=a.gender,oldJob=a.job;a.gender='M';a.job='脱衣舞女';
+    const a=n.actor(),oldGender=a.gender,oldJob=a.job;a.gender='M';a.job='教师';
     n.profile(a.id).theatrePerformanceEnabled=true;
     const blocked=t.finish({...view,mode:'perform',stamp:{...stamp,serial:s.m394Theatre.serial},audience:['演员甲'],interact:[],confirmed:[a.id,'演员甲']});
     a.gender=oldGender;a.job=oldJob;delete n.profile(a.id).theatrePerformanceEnabled;
