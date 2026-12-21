@@ -39,11 +39,19 @@
     return supportedKeys.slice();
   }
   const canApply=(a,b,k)=>k!=='vaginal'||a?.gender==='F'||b?.gender==='F';
+  const defaultPair=(e,a,b)=>canApply(a,b,'vaginal')&&selected(e,a.id).includes('vaginal')&&selected(e,b.id).includes('vaginal');
   const html=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const shortCategoryLabel=label=>label.replace(/（[^（）]*）$/, '');
   function activityMarkup(e,people,{soberByFlow=false}={}){
     if(!window.M3Experience?.enabled(e))return '';
     const list=commonTypes(e,people),allowed=new Set(list);
+    const pairs=list.length?people.flatMap((a,i)=>people.slice(i+1).map(b=>[a,b])):[];
+    const matching=pairs.filter(([a,b])=>defaultPair(e,a,b)).length;
+    const defaultNote=!pairs.length?'选齐参与者后显示默认分类。':
+      matching===pairs.length?(pairs.length===1?'不勾选时，确认完成后默认记 1 次阴交。':'不勾选时，每对符合条件的参与者默认记 1 次阴交。'):
+      matching?'不勾选时，仅符合适用条件且双方接受的组合计入阴交。':
+      pairs.some(([a,b])=>canApply(a,b,'vaginal'))?'不勾选时不计阴交：双方的长期接受范围未同时包含该分类。':
+      '不勾选时不计阴交：该分类不适用于本组参与者。';
     const tiles=(title,items)=>'<section class="m3104-category-group"><h4>'+title+'</h4><div class="m3104-category-grid">'+items.map(k=>{
       const unlocked=allowed.has(k),supported=supportedKeys.includes(k);
       const cause=!supported?'暂不可用':'尚未选齐参加者';
@@ -51,7 +59,7 @@
         '><span>'+html(shortCategoryLabel(range[k]))+(unlocked?'':'<small>'+cause+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
     return '<details data-m398-activity class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
-      '<div class="m386-fold-content"><p class="m386-caption">不勾选时，符合双方接受范围的默认分类只记 1 次阴交。本次勾选不改长期设置；手选项目按本场景规则结算，不适用的不计。</p>'+
+      '<div class="m386-fold-content"><p class="m386-caption">'+defaultNote+' 本次勾选不改长期设置；手选项目按本场景规则结算，不适用的不计。</p>'+
       '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
       '>全选可用项</button><button type="button" class="btn-subtle" data-m398-none '+(list.length?'':'disabled')+
       '>清空</button><span data-m3104-type-count role="status">已选 0 项</span></div>'+
@@ -271,13 +279,12 @@
       return d;
     }
     const plan=livePlans.get(e), chosen=plan?.key===identity(people)?plan.types:null;
-    const ranges=people.map(p=>new Set(selected(e,p.id)));
     for(let i=0;i<people.length;i++){
       const a=people[i],x=d.get(a.id);
       for(let j=i+1;j<people.length;j++){
         const b=people[j],y=d.get(b.id);
         const completed=chosen!==null?chosen.filter(k=>canApply(a,b,k)):
-          ranges[i].has('vaginal')&&ranges[j].has('vaginal')&&canApply(a,b,'vaginal')?['vaginal']:[];
+          defaultPair(e,a,b)?['vaginal']:[];
         addPeer(x,a,b,peerCount);addPeer(y,b,a,peerCount);
         for(let r=0;r<perPeer;r++){
           for(const k of completed){tally(x.acts,k);tally(y.acts,k);}
@@ -288,8 +295,11 @@
       if(group)tally(x,'groupPeers',known+unknown);
       if(unknown){
         addPeer(x,a,null,unknown);
-        // Unknown counterpart: don't guess their gender or add anything for an explicit selection.
-        if(chosen===null&&ranges[i].has('vaginal')&&canApply(a,null,'vaginal'))tally(x.acts,'vaginal',unknown);
+        // The pawn counter records a completed generic activity, not the identity of its counterpart.
+        // Apply its default classification without inventing a gender, participant, or new encounter.
+        const anonymousPawn=activity==='pawn'&&people.length===1;
+        if(chosen===null&&selected(e,a.id).includes('vaginal')&&(anonymousPawn||canApply(a,null,'vaginal')))
+          tally(x.acts,'vaginal',unknown);
       }
     }
     return d;

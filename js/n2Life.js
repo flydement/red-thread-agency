@@ -51,31 +51,46 @@
       {ok:true,id,msg:'邀约已寄出。可等待回信，也可在这里代对方答复；现在不扣费。'};
   }
   const forceDateExtraFee=300;
-  const rushBlock=(a,b)=>{
+  const rushInvite=(a,b,place)=>rows().find(r=>ordinary(r)&&active(r)&&r.from===a.id&&r.to===b.id&&r.day===today()&&r.place===place);
+  const rushBlock=(a,b,place,proxy=false)=>{
     if(!N().playable(a)||!N().playable(b)||a.id===b.id)return '请选择有效的成年对象。';
-    if(!availability(a,b)||[a,b].some(p=>p.needsParentConfirm||p.willingness===0||
-      p.countyHouseholdPressure||N().isNearDeath(p.id)))return '有一方不愿或暂时不能参加，未扣费。';
-    if(b.n2OutingPreference!==true)return '对方尚未明确愿意出行，可先发送普通邀约。';
-    if([a.id,b.id].some(id=>assigned(today(),id)))return '今天已有确认的个人活动，未扣费。';
+    if(!availability(a,b)||!proxyReady([a,b]))return '有一方不愿或暂时不能参加，未扣费。';
+    const agreed=rushInvite(a,b,place);
+    if([a.id,b.id].some(id=>assigned(today(),id,agreed?.id)))return '今天已有确认的个人活动，未扣费。';
+    if(proxy&&!N().known(b.id))return '只能代已认识的对象确认普通活动。';
+    if(b.n2OutingPreference!==true&&agreed?.status!=='accepted'&&!proxy)
+      return '对方尚未明确同意。可勾选代对方同意本次普通活动，或等对方答复。';
     return '';
   };
-  function forceDate(targetId,place){
+  function forceDate(targetId,place,{proxy=false}={}){
     const a=N().actor(),b=person(targetId),offer=Object.hasOwn(places,place)?places[place]:null;
     if(!offer)return fail('请选择有效的普通活动场地。');
-    const blocked=rushBlock(a,b);
+    const blocked=rushBlock(a,b,place,proxy===true);
     if(blocked)return fail(blocked);
     const totalCost=(Number(offer.price)||0)+forceDateExtraFee;
     const source=N().walletMode(a.id)==='shared'?'shared':'personal';
+    const e=E(),state=e.state,p=N().profile(a.id), pending=rushInvite(a,b,place);
+    const key=JSON.stringify([a.id,b.id].sort()),matches=r=>[r.male?.id,r.female?.id].includes(a.id)&&[r.male?.id,r.female?.id].includes(b.id);
+    const friend=state.friends?.find(matches),dating=state.dating?.find(matches);
+    const before={uid:e.uid,money:state.money,expense:state.stats.totalExpense,balance:p.personalBalance,outings:state.n2Outings,
+      rapport:state.n2.rapport[key],familiarity:friend?.familiarity,affection:dating?.affection};
     if(!N().pay(totalCost,a.id,{source}))return fail(`当前钱包余额不足 ¥${totalCost.toLocaleString()}，未扣款。`);
     if(!N().known(b.id))N().recognize(b);
-    const id='n2out_'+(E().uid++);
+    const id=pending?.id||'n2out_'+(e.uid++);
     const boost=window.RelationshipBackground?.pair(a,b)||0;
     const gain=N().gainRapport(b.id,offer.gain+boost);
-    const state=E().state;
-    const entry={id,from:a.id,to:b.id,place,day:today(),status:'done',created:today(),completed:today(),source,attendance:[a.id,b.id],gain,forcedImmediate:true};
-    state.n2Outings=[...rows().filter(r=>r.day>=today()-30),entry];
-    N().personalProgress?.('outing');
-    N().save();
+    const entry={id,from:a.id,to:b.id,place,day:today(),status:'done',created:pending?.created??today(),completed:today(),source,
+      attendance:[a.id,b.id],gain,forcedImmediate:true,...(proxy===true||pending?.replyOnBehalf?{replyOnBehalf:true}:{})};
+    state.n2Outings=[...rows().filter(r=>r.id!==id&&r.day>=today()-30),entry];
+    if(N().save()===false){
+      const restore=(obj,k,v)=>{if(v===undefined)delete obj[k];else obj[k]=v;};
+      e.uid=before.uid;state.money=before.money;p.personalBalance=before.balance;
+      restore(state.stats,'totalExpense',before.expense);restore(state,'n2Outings',before.outings);
+      restore(state.n2.rapport,key,before.rapport);
+      if(friend)restore(friend,'familiarity',before.familiarity);
+      if(dating)restore(dating,'affection',before.affection);
+      return fail('存档未写入，本次加急未完成、未扣费。');
+    }
     return {ok:true,id,gain,msg:`已支付 ¥${totalCost.toLocaleString()}（场地费 + ¥${forceDateExtraFee} 加急费），立刻与 ${b.name} 完成「${offer.label}」！熟悉度 +${gain}。`};
   }
   const ordinary=row=>Boolean(row&&!row.kind&&!row.forcedImmediate);
@@ -213,6 +228,8 @@
         <label class="n2-label">场地<select id="n2LifePlace">${Object.entries(places).map(([id,p])=>`<option value="${id}" ${draft.place===id?'selected':''}>${p.label} · ${p.price?'¥'+fare(id,thrifty(a.id,id,N().walletMode(a.id))):'免费'}</option>`).join('')}</select></label>
         <label class="n2-label">安排日期（普通邀约）<select id="n2LifeDay">${Array.from({length:7},(_,i)=>`<option value="${day+i}" ${draft.day===day+i?'selected':''}>第 ${day+i} 天${i===0?'（今天）':''}</option>`).join('')}</select></label>
         <p class="item-desc" id="n2LifeQuickHint" role="status" hidden></p>
+        <label class="county-opt" id="n2LifeRushProxyLabel"><input type="checkbox" id="n2LifeRushProxy" aria-describedby="n2LifeRushProxyNote"> 代对方同意本次普通活动</label>
+        <p class="item-desc" id="n2LifeRushProxyNote">仅用于这次加急，不修改对方设置。对方明确拒绝或当天不能参加时不可代选。</p>
         <p class="item-desc" id="n2LifeRushHint" role="status" hidden></p>
         <div class="county-choices"><button type="button" class="btn-subtle" id="n2LifeSend">寄出普通邀约</button>
         <button type="button" class="btn-primary" id="n2LifeForceDate">加急安排普通活动</button></div>${receipt}`:
@@ -336,6 +353,7 @@
     el.querySelectorAll('[data-n2-life-community]').forEach(b=>b.onclick=()=>{ui.closeModal();ui.manageSubTab='todo';ui.setTab('manage');});
     const sendBtn=el.querySelector('#n2LifeSend');
     const forceBtn=el.querySelector('#n2LifeForceDate');
+    const rushProxy=el.querySelector('#n2LifeRushProxy');
     if(sendBtn){
       const peer=el.querySelector('#n2LifePeer'),place=el.querySelector('#n2LifePlace');
       const draw=()=>{
@@ -347,14 +365,18 @@
         sendBtn.textContent=quick?'发送并加入周历':'寄出普通邀约';
         if(forceBtn){
           const fee=(Number(places[place.value]?.price)||0)+forceDateExtraFee;
-          const reason=rushBlock(a,person(peer.value)),hint=el.querySelector('#n2LifeRushHint');
+          const b=person(peer.value),canProxy=N().known(b?.id)&&!rushBlock(a,b,place.value,true);
+          rushProxy.disabled=!canProxy;
+          if(!canProxy)rushProxy.checked=false;
+          const reason=rushBlock(a,b,place.value,rushProxy.checked),hint=el.querySelector('#n2LifeRushHint');
           forceBtn.disabled=Boolean(reason);
           forceBtn.textContent=`加急安排普通活动 · ¥${fee}`;
           hint.hidden=!reason;
           hint.textContent=reason;
         }
       };
-      peer.onchange=place.onchange=draw;draw();
+      peer.onchange=place.onchange=()=>{rushProxy.checked=false;draw();};
+      rushProxy.onchange=draw;draw();
     }
     if(sendBtn)sendBtn.onclick=()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
@@ -366,7 +388,7 @@
     };
     if(forceBtn)forceBtn.onclick=()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
-      const out=forceDate(el.querySelector('#n2LifePeer').value,el.querySelector('#n2LifePlace').value);
+      const out=forceDate(el.querySelector('#n2LifePeer').value,el.querySelector('#n2LifePlace').value,{proxy:rushProxy.checked});
       if(!out.ok){el.querySelector('#n2LifeFeedback').textContent=out.msg;return;}
       ui.renderAll();
       ui.toast?.(out.msg,'jade');

@@ -129,7 +129,7 @@
       const completed=eligiblePoints(d,k,row(e,id)?.oralPracticeBonus133), left=10n-completed%10n;
       const speed=k==='oral'&&trait(e,window.N2?.lookup?.(id))?2n:1n;
       return '<div class="m386-metric"><dt>'+html(label.replace(/（[^（）]*）$/,''))+'</dt>'+
-        '<dd>'+current+' <small>/ 100</small></dd><dd class="m3120-skill-progress">'+ (learned?'培训 +'+learned+' · ':'')+(current===100?'已满级':'距下一级 '+((left+speed-1n)/speed)+' 次')+'</dd></div>';
+        '<dd>'+current+' <small>/ 100</small></dd><dd class="m3120-skill-progress">已完成 '+fmt(counts(d,k))+' 次 · '+ (learned?'培训 +'+learned+' · ':'')+(current===100?'已满级':'距下一级 '+((left+speed-1n)/speed)+' 次')+'</dd></div>';
     }).join('');
     return '<section class="m386-stat-sheet m3115-quality" aria-label="亲密活动成长">'+
       '<details class="profile-fold" id="m3115Satisfaction"><summary>性交满意度 <span class="profile-fold-meta">'+
