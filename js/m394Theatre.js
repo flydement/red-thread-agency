@@ -31,15 +31,20 @@
   const marketLabels=Object.fromEntries(Object.entries(marketPrograms).map(([k,[label]])=>[k,label]));
   const marketNotes=Object.fromEntries(Object.keys(marketPrograms).map(k=>[k,
     ['market_eel','market_crab','market_abalone'].includes(k)?'仅作舞台造型模型，不涉及真实动物。':'仅作成人舞台主题，画面淡出。']));
+  const industrial=window.M3169IndustryStage?.programs||{};
+  const industrialLabels=Object.fromEntries(Object.entries(industrial).map(([k,p])=>[k,p.label]));
+  const industrialNotes=Object.fromEntries(Object.entries(industrial).map(([k,p])=>[k,
+    '工厂专属，完成后发放奖励。至少 '+p.min+' 位互动者，不含主表演者。']));
+  const isIndustrial=key=>Object.hasOwn(industrial,key);
   const propPrice=key=>Object.hasOwn(marketPrograms,key)?marketPrograms[key][1]:0;
   const propTotal=keys=>keys.reduce((sum,key)=>sum+propPrice(key),0);
   // Programme titles are labels only; no acts or injury mechanics are simulated.
   const types=Object.freeze({
     cactus:'屄入仙人掌', bottle_cap:'屄开瓶盖', prop_swallow:'口吞假屌', electric_prop:'电击玩具',
     water_show:'自慰喷水', chest_show:'胸部揉摸', viewing_show:'掰屄观赏', whip:'皮鞭抽打',
-    strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟', ...catalogue.stageDetails, ...backroomExtra, ...marketLabels
+    strip_dance:'脱衣性舞', hidden_egg:'肛门藏蛋', egg_show:'屄生鸡蛋', smoke_show:'屄里抽烟', ...catalogue.stageDetails, ...backroomExtra, ...marketLabels, ...industrialLabels
   });
-  const ruleNotes=Object.freeze({ ...catalogue.stageDescriptions, ...backroomNotes, ...marketNotes,
+  const ruleNotes=Object.freeze({ ...catalogue.stageDescriptions, ...backroomNotes, ...marketNotes, ...industrialNotes,
     cactus:'仙人掌造型道具主题。',bottle_cap:'瓶盖道具主题。',prop_swallow:'仿制道具主题。',electric_prop:'舞台玩具主题，不模拟真实电击。',
     water_show:'水景效果主题。',chest_show:'以身体表达为题的舞台节目。',viewing_show:'展示主题，仅在已确认的夜场内登记。',whip:'舞台角色扮演主题，不模拟伤害。',
     strip_dance:'成人夜场舞蹈主题。',hidden_egg:'仿蛋道具主题。',egg_show:'仿蛋道具与戏剧桥段。',smoke_show:'舞台烟雾效果主题，不模拟吸入或接触烟雾。'
@@ -48,19 +53,21 @@
     if(!Object.hasOwn(types,key))return false;
     const backroom=Object.hasOwn(catalogue.stageDetails,key)||Object.hasOwn(backroomExtra,key);
     const market=Object.hasOwn(marketPrograms,key);
-    return venue==='backroom'?backroom:venue==='market'?market:venue==='nightclub'?!backroom&&!market:true;
+    if(isIndustrial(key))return !venue||venue==='all'||venue==='industrial';
+    return venue==='industrial'?false:venue==='backroom'?backroom:venue==='market'?market:venue==='nightclub'?!backroom&&!market:true;
   };
   function rulesMarkup(venue=''){
     return '<details class="m386-subfold" data-m398-show-rules><summary>节目规则说明</summary><div class="m386-fold-content">'+
-      '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段；菜市口奇观在东门菜市场开放。三处节目单互不混用。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
+      '<p class="m386-caption">'+(venues[venue]?.when||'夜店剧场限晚上开放；事务所后门不限时段；菜市口奇观在东门菜市场开放。工厂节目在城西工业园开放。各场地节目单互不混用。')+' 名称只作游戏内节目标签，画面淡出；观看和互动分别确认、分别计次。</p>'+
       '<dl class="m3119-rule-list">'+typeEntries.filter(([key])=>atVenue(key,venue)).map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+ruleNotes[key]+'</dd></div>').join('')+'</dl></div></details>';
   }
   const typeEntries=Object.entries(types), prefKey='theatrePrograms395';
   function programsFor(e,id,venue){
     const saved=e.state.n2?.profiles?.['p:'+id]?.[prefKey];
-    return typeEntries.filter(([key])=>atVenue(key,venue)&&(!Array.isArray(saved)||saved.includes(key)));
+    return typeEntries.filter(([key])=>atVenue(key,venue)&&(isIndustrial(key)?
+      window.M3169IndustryStage?.programAllowed(e,id,key):(!Array.isArray(saved)||saved.includes(key))));
   }
-  const scopes={all:'全部',nightclub:'夜店剧场',backroom:'后门剧场',market:'菜市口奇观'};
+  const scopes={all:'全部',nightclub:'夜店剧场',backroom:'后门剧场',market:'菜市口奇观',industrial:'工厂'};
   function settingsMarkup(e,id){
     const a=N().actor();
     if(a?.id!==id||!performer(a))return '';
@@ -100,10 +107,13 @@
     }
     function save(){
       const p=N().profile(id),old=p[prefKey],next=all.filter(input=>input.checked).map(input=>input.dataset.m395Program);
-      p[prefKey]=next;
+      const industrialPref=window.M3169IndustryStage?.prefKey,oldIndustrial=p[industrialPref];
+      p[prefKey]=next.filter(key=>!isIndustrial(key));
+      if(industrialPref)p[industrialPref]=next.filter(isIndustrial);
       let written=false;try{written=N().save()!==false;}catch{}
       if(!written){
         if(old===undefined)delete p[prefKey];else p[prefKey]=old;
+        if(industrialPref){if(oldIndustrial===undefined)delete p[industrialPref];else p[industrialPref]=oldIndustrial;}
         const previous=new Set(programsFor(E(),id).map(([key])=>key));
         for(const input of all)input.checked=previous.has(input.dataset.m395Program);
       }
@@ -132,7 +142,8 @@
     if(!adult(p))return false;
     const market=p.job==='失足妇女'||secret(p,'vegetable_enthusiast');
     const theatre=jobs.has(p.job)||secret(p,'anal_preference');
-    return venue==='market'?market:venue==='nightclub'||venue==='backroom'?theatre:market||theatre;
+    const factory=window.M3169IndustryStage?.qualified(E(),p)===true;
+    return venue==='industrial'?factory:venue==='market'?market:venue==='nightclub'||venue==='backroom'?theatre:market||theatre||factory;
   };
   const eligibilityNote=venue=>venue==='market'?'仅限成年失足妇女或持有「蔬菜爱好者」的角色登台。':
     '登台仅限成年脱衣舞女、失足妇女或持有「肛门爱好」的角色。';

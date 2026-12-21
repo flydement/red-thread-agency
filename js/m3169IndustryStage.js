@@ -18,6 +18,12 @@
   const ticket=c=>c?.book?.tickets?.['p:'+c.a.id];
   const heldCrew=c=>c?.book?.performers?.['p:'+c.a.id];
   const get=key=>Object.hasOwn(programs,key)?programs[key]:null;
+  const prefKey='theatreProgramsIndustrial175';
+  function programAllowed(e,id,key){
+    if(!get(key))return false;
+    const saved=e.state.n2?.profiles?.['p:'+id]?.[prefKey];
+    return !Array.isArray(saved)||saved.includes(key);
+  }
   const quote=(actor,key)=>get(key)?get(key).price*(actor?.job==='失足妇女'?1:1.5):0;
   const selected=(keys,key)=>keys==null?(key?[key]:[]):keys;
   const validPrograms=keys=>Array.isArray(keys)&&keys.length>0&&new Set(keys).size===keys.length&&keys.every(key=>get(key));
@@ -83,7 +89,8 @@
     if(!c||!validPrograms(types))return fail('请至少勾选一个有效节目。');
     if(ticket(c))return fail('已有未完成的登记，请先完成、取消或离开工业区。');
     const star=stars(c).find(x=>x.id===starId);
-    if(!star||!contactOK(star))return fail('请选择符合条件且开放本节目的表演者。');
+    if(!star||!contactOK(star))return fail('请选择符合条件的表演者。');
+    if(types.some(key=>!programAllowed(c.e,star.id,key)))return fail('所选表演者未开启其中的工厂节目，请更换节目。');
     if(exactTrio(types)&&join!==true)return fail('三人成行必须勾选「我也参与互动」。');
     if(confirm!==true)return fail('请先确认登记，完成后才能领取奖励。');
     const reward=ticketTotal(c.a,types);
@@ -127,6 +134,7 @@
     const star=watch?stars(c).find(x=>x.id===pass.starId):c.a;
     if(!validPrograms(types)||!star||!contactOK(star)||live&&!staging(c))
       return fail('演员或节目不符合条件，登台须在个人设置里开启。');
+    if(types.some(key=>!programAllowed(c.e,star.id,key)))return fail('所选表演者未开启其中的工厂节目。');
     const validList=xs=>Array.isArray(xs)&&xs.length<=MAX_CAST&&new Set(xs).size===xs.length;
     if(!validList(audience)||!validList(interact)||!Array.isArray(confirmed)||new Set(confirmed).size!==confirmed.length)
       return fail('名单中不能有重复角色。');
@@ -208,9 +216,10 @@
       (p.age>=18?' · '+p.age+' 岁':'')+'</small></span>';
     const fixedCard=p=>'<div class="m3170-fixed">'+identity(N().lookup(p.id)||nearby().find(q=>q.id===p.id)||p)+
       '<small>固定工友 · 已确认互动</small></div>';
+    const choicesFor=id=>Object.entries(programs).filter(([key])=>!id||programAllowed(c.e,id,key));
     const programme='<fieldset id="m3169Program" class="m3170-programmes"><legend>节目（可多选）</legend>'+
-      Object.entries(programs).map(([id,p])=>'<label class="county-opt"><input type="checkbox" data-m3170-program value="'+id+'"><span>'+
-        esc(p.label)+'<small>'+money(modeNow==='perform'?p.price:quote(c.a,id))+'</small></span></label>').join('')+'</fieldset>';
+      choicesFor(modeNow==='perform'?en:null).map(([id,p])=>'<label class="county-opt"><input type="checkbox" data-m3170-program value="'+id+'"><span>'+
+        esc(p.label)+'<small>'+money(modeNow==='perform'?p.price:quote(c.a,id))+'</small></span></label>').join('')+'<p class="item-desc" id="m3175NoProgram" hidden>没有开放的工厂节目。可在个人设置中启用，或更换表演者。</p></fieldset>';
     const button=(id,title,cls='btn-subtle')=>'<button type="button" id="'+id+'" class="'+cls+'">'+title+'</button>';
     const check=(id,copy)=>'<label class="county-opt"><input type="checkbox" id="'+id+'"> '+copy+'</label>';
     const toolbar='<div class="county-choices">'+button('m3169Back',modeNow==='paid'?'返回工地（保留登记）':'返回工业区')+
@@ -275,6 +284,8 @@
     const toggle=(set,id,checked)=>checked?set.add(id):set.delete(id);
     const rule=()=>{
       const keys=getKeys(),fRule=f('m3169Rules');
+      const none=f('m3175NoProgram');
+      if(none)none.hidden=(modeNow==='perform'?choicesFor(en).length:choicesFor(starId).length)>0;
       if(!fRule)return;
       const total=modeNow==='watch'?ticketTotal(c.a,keys):keys.reduce((sum,key)=>sum+get(key).price,0);
       fRule.textContent=keys.length?'已选 '+keys.length+' 项 · '+'预计奖励 '+money(total)+
@@ -351,7 +362,16 @@
       toggle(trio,ev.target.value,ev.target.checked);}};
     picker(f('m3169Star'),stars(c),{kind:'star',
       card:p=>presentLabel('star',p,'选择表演者',starId===p.id,'radio'),
-      onChoice:ev=>{if(ev.target.matches('[data-m3169-star]'))starId=ev.target.value;},
+      onChoice:ev=>{
+        if(!ev.target.matches('[data-m3169-star]'))return;
+        starId=ev.target.value;
+        for(const input of root.querySelectorAll('[data-m3170-program]')){
+          const allowed=programAllowed(c.e,starId,input.value);
+          input.closest('label').hidden=!allowed;
+          if(!allowed)input.checked=false;
+        }
+        rule();
+      },
       summary:()=>starId?'已选：'+(N().lookup(starId)?.name||'表演者'):'请选择一位表演者'});
     const renderCast=picker(rosterList,available.sort((a,b)=>Number(worker(b))-Number(worker(a))||a.name.localeCompare(b.name,'zh-CN')),{kind:'cast',
       card:p=>(pass?'':presentLabel('present',p,'加入名单',chosen.has(p.id)))+
@@ -380,5 +400,5 @@
       if(out.ok){ui.renderAll();open(ui,back,'',out.msg);}else show(out);
     });
   }
-  window.M3169IndustryStage=Object.freeze({programs,worker,qualified,clear,quote,buy,discard,finish,open,fillCast,canInvite,acceptCrew,dialog});
+  window.M3169IndustryStage=Object.freeze({programs,worker,qualified,clear,quote,buy,discard,finish,open,fillCast,prefKey,programAllowed,canInvite,acceptCrew,dialog});
 })();

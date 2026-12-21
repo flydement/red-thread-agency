@@ -211,3 +211,22 @@
 #m3169Industry .m3172-roster-tabs [aria-pressed=true] { background:#295f52; color:#fffaf0; }
 #m3169Industry .m3170-pager[hidden] { display:none; }
 #m3169Industry [data-picker-cards] > .m3170-fixed { grid-column:1/-1; }
+
+/* On the settings page each section is its own card, with one consistent chevron. */
+#modalSheet #m3168ExperienceSettings { padding:0; background:none; border:0; gap:8px; }
+#modalSheet #m3168ExperienceSettings :is(.m386-settings,.m386-subfold,.m3104-rules,.m3119-profile-card) { margin:0; }
+#modalSheet #m3168ExperienceSettings .m3119-theatre-settings { gap:8px; }
+#modalSheet #m3168ExperienceSettings .m386-subfold > summary {
+  display:flex; gap:.4rem; align-items:center; justify-content:flex-start; min-height:44px;
+  padding:.4rem .6rem; font-size:1rem; border-radius:inherit; list-style:none;
+}
+#modalSheet #m3168ExperienceSettings .m386-subfold > summary::before { content:none; }
+#modalSheet #m3168ExperienceSettings .m386-subfold > summary::after {
+  content:''; display:block; width:.42rem; height:.42rem; flex:none;
+  border-right:2px solid #67503c; border-bottom:2px solid #67503c;
+  transform:rotate(-45deg); margin-inline-start:auto;
+}
+#modalSheet #m3168ExperienceSettings .m386-subfold[open] > summary::after { transform:rotate(45deg); }
+#modalSheet #m3168ExperienceSettings .m386-subfold > summary span + span { margin-inline-start:0; }
+#modalSheet #m3168ExperienceSettings .m3160-theatre-filters { grid-template-columns:repeat(auto-fit,minmax(min(100%,5.8rem),1fr)); gap:.3rem; }
+#modalSheet #m3168ExperienceSettings .m3160-theatre-filters button { min-height:44px; padding:.35rem .4rem; }
