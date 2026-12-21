@@ -553,6 +553,8 @@
         ${window.M3Body?`<button type="button" class="btn-jade" id="m310Appearance">我的外观 · 身体值 ${window.M3Body.score(a.id)}/${window.M3Body.capacity(a.id)}</button>`:''}
         <button type="button" class="btn-subtle" id="n2OwnGoSettings">编辑个人设置</button>
       </div>
+      ${window.M3174ProfileHealth?.markup(e,a.id,{adultOn,pregnancy:preg,energy:getEnergy(a.id),
+        protectedNow:protectedAt(a.id),pressureRelief:pressureActive})||''}
       ${renderPregnancyCard(preg,esc)}
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} · 子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
       ${renderChildListFold(e,a,esc,adultOn)}
