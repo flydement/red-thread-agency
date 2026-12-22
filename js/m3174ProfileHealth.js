@@ -307,12 +307,7 @@
       }
     }
     if(!prompt.length)return '';
-    if(automatic||e.fastForwarding||typeof window.confirm!=='function')return '有人健康度过低，本次未自动结算。';
-    if(!window.confirm('本次可能耗损低健康部位：\n'+prompt.join('\n')+'\n\n仍要继续？此确认不代替参与者本人同意。'))
-      return '已取消，未完成本次活动。';
-    for(const key of tokens)seen.add(key);
-    opted.set(e,seen);queueMicrotask(()=>{if(opted.get(e)===seen)opted.delete(e);});
-    return '';
+    return automatic||e.fastForwarding?'有人健康度过低，本次未自动结算。':'有人健康度过低，本次未结算。请先休息或通过现有页内确认重新操作。';
   }
   function lowWearList(e,plans){
     const items=[];
@@ -338,19 +333,15 @@
     const items=lowWearList(e,plans);
     if(!items.length){onProceed?.();return false;}
     const host=root||document.body;
+    const state=e.state,slot=e.saveSlot,day=e.state.day,actor=window.N2?.selectedId?.(),snapshot=JSON.stringify(items);
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    if(typeof document.createElement!=='function'){onProceed?.();return false;}
+    if(typeof document.createElement!=='function')return true;
     document.getElementById('m3174LowWearDialog')?.remove();
     const d=document.createElement('dialog');
     d.id='m3174LowWearDialog';
     d.className='m344-purchase-dialog';
     d.setAttribute('aria-labelledby','m3174LowWearTitle');
-    if(typeof d.showModal!=='function'){
-      if(typeof window.confirm==='function'&&window.confirm('本次可能耗损低健康部位：\n'+items.map(i=>i.text).join('\n')+'\n\n仍要继续？此确认不代替参与者本人同意。')){
-        preConfirm(e,items);onProceed?.();
-      }
-      return true;
-    }
+    if(typeof d.showModal!=='function')return true;
     d.innerHTML='<h3 id="m3174LowWearTitle" style="color:#a01c1c;margin-top:0">⚠ 低健康度提示</h3>'+
       '<p class="item-desc">本次可能耗损低健康部位：</p>'+
       '<ul class="m391-club-types" style="background:#fbe2df;border-radius:8px;padding:8px 12px;margin:8px 0;">'+
@@ -362,7 +353,7 @@
     const close=()=>{d.close();d.remove();};
     d.querySelector('[data-lw-cancel]').onclick=close;
     d.addEventListener('cancel',ev=>{ev.preventDefault();close();});
-    d.querySelector('[data-lw-ok]').onclick=()=>{close();preConfirm(e,items);onProceed?.();};
+    d.querySelector('[data-lw-ok]').onclick=()=>{const valid=d.isConnected&&d.open&&host.isConnected&&state===e.state&&slot===e.saveSlot&&day===e.state.day&&actor===window.N2?.selectedId?.()&&snapshot===JSON.stringify(lowWearList(e,plans));close();if(valid){preConfirm(e,items);onProceed?.();}};
     d.showModal();
     return true;
   }

@@ -9,6 +9,7 @@ node tests/r4-58-cache-history.cjs
 node tests/r4-59-street-rollback.cjs
 node tests/r4-60-social-rollback.cjs
 node tests/r4-61-m3-copy.cjs
+node tests/r4-62-confirm-context.cjs
 node tests/r4-48-batch.cjs
 node tests/r4-49-confirm.cjs
 node tests/r4-50-conflict.cjs

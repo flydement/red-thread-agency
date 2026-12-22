@@ -2262,8 +2262,8 @@
         const target=h.portraitTarget(eng,outsideStyle);
         if(target)this.openCharacterProfileModal(target,{outsideStyle});
       }));
-      document.querySelectorAll('[data-close-continuation]').forEach(btn=>btn.addEventListener('click',()=>{
-        if(!confirm('结束这段关系？曾公开的经历会继续保留。'))return;
+      document.querySelectorAll('[data-close-continuation]').forEach(btn=>btn.addEventListener('click',async()=>{
+        if(!await this.confirmDialog({title:'结束联系',message:'曾公开的历史记录会继续保留。',tone:'warn'})||!btn.isConnected)return;
         const r=h.closeContinuation(eng,person,btn.dataset.closeContinuation);
         this.toast(r.msg,r.ok?'jade':'warn');this.renderAll();this.openPrivateContinuations(person);
       }));
@@ -3233,7 +3233,7 @@
       pane.querySelectorAll('[data-county-filter]').forEach(btn=>btn.addEventListener('click',()=>{this.countyFilter=btn.dataset.countyFilter;this.renderManage();pane.querySelector(`[data-county-filter="${this.countyFilter}"]`)?.focus();}));
       pane.querySelectorAll('[data-county-collab]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.collabStart(eng,btn.dataset.countyCollab))));
       pane.querySelector('#countyCollabClaim')?.addEventListener('click',()=>run(()=>c.finishCollab(eng,'claim')));
-      pane.querySelector('#countyCollabDrop')?.addEventListener('click',()=>{if(confirm('退出后本次联办筹备金不退，确定退出？'))run(()=>c.finishCollab(eng,'abandon'));});
+      pane.querySelector('#countyCollabDrop')?.addEventListener('click',async()=>{if(await this.confirmDialog({title:'退出联办',message:'退出后本次筹备金不退，确定退出？',tone:'warn'})&&pane.isConnected)run(()=>c.finishCollab(eng,'abandon'));});
       pane.querySelector('#countyCancel')?.addEventListener('click',()=>run(()=>c.cancel(eng)));
       pane.querySelector('#countyPractice')?.addEventListener('click',()=>this.openSandboxModal({storyFocus:true}));
       pane.querySelector('#countyAdult')?.addEventListener('change',e=>{c.setAdults(eng,e.currentTarget.checked);this.countyFilter='all';this.renderAll();pane.querySelector('#countyAdult').focus();});
@@ -3930,6 +3930,7 @@
     },
 
     openModal(html, themeCls = '', opts = {}) {
+      cancelActiveConfirmation?.();
       const overlay = document.getElementById('modalOverlay');
       const sheet = document.getElementById('modalSheet');
       const wasHidden = overlay.classList.contains('is-hidden');
@@ -4008,6 +4009,7 @@
     },
 
     closeModal() {
+      cancelActiveConfirmation?.();
       this.setPrivateDailyModalScope();
       const snap = this._modalScrollSnap;
       this.modalLocked = false;
@@ -4038,17 +4040,19 @@
     confirmDialog({ title = '确认操作', message = '', confirmLabel = '确认', cancelLabel = '取消', tone = '', host = null } = {}) {
       return new Promise(resolve => {
         if (typeof document?.createElement !== 'function') {
-          resolve(typeof window.confirm === 'function' ? window.confirm(message) : false);
+          resolve(false);
           return;
         }
         cancelActiveConfirmation?.();
         if (host && !host.isConnected) { resolve(false); return; }
+        const e=window.GameEngine,scope={state:e?.state,slot:e?.saveSlot,day:e?.state?.day,period:e?.state?.period,actor:window.N2?.selectedId?.(),generation:this._modalViewGeneration};
+        const fresh=()=>scope.state===e?.state&&scope.slot===e?.saveSlot&&scope.day===e?.state?.day&&scope.period===e?.state?.period&&scope.actor===window.N2?.selectedId?.()&&scope.generation===this._modalViewGeneration&&(!host||host.isConnected);
         const d = document.createElement('dialog');
         d.id = 'r4ConfirmDialog';
         d.className = 'm344-purchase-dialog';
         d.setAttribute('aria-labelledby', 'r4ConfirmTitle');
         if (typeof d.showModal !== 'function') {
-          resolve(typeof window.confirm === 'function' ? window.confirm(message) : false);
+          resolve(false);
           return;
         }
         const safeTitle = this.escapeAttr(title);
@@ -4063,7 +4067,7 @@
         (host || document.body).append(d);
         let settled = false;
         const observer = new MutationObserver(() => {
-          if (!d.isConnected) done(false);
+          if (!d.isConnected||!fresh()) done(false);
         });
         const done = ok => {
           if (settled) return;
@@ -4076,7 +4080,7 @@
         };
         cancelActiveConfirmation = () => done(false);
         d.querySelector('[data-r4-cancel]').onclick = () => done(false);
-        d.querySelector('[data-r4-ok]').onclick = () => done(d.isConnected && d.open);
+        d.querySelector('[data-r4-ok]').onclick = () => done(d.isConnected && d.open && fresh());
         d.addEventListener('cancel', ev => { ev.preventDefault(); done(false); });
         d.addEventListener('close', () => done(false));
         observer.observe(document.body, {childList:true, subtree:true});
@@ -6557,7 +6561,7 @@
         runAndRefresh(eng.sandboxCheckpoint());this.openSandboxModal();
       });
       document.getElementById('rtaPracticeRestore').addEventListener('click',async ()=>{
-        if(confirm('用测试快照替换当前测试进度？正式档不受影响。') && await window.M3Backups.protect(eng,'恢复前')) this.handleSlotSwitch(eng.sandboxCheckpoint(true));
+        if(await this.confirmDialog({title:'恢复测试快照',message:'用测试快照替换当前测试进度？正式档不受影响。',tone:'warn'}) && await window.M3Backups.protect(eng,'恢复前')) this.handleSlotSwitch(eng.sandboxCheckpoint(true));
       });
       document.getElementById('rtaPracticeAll').addEventListener('click',()=>{
         const s=eng.state,cfg=window.GAME_CONFIG;
@@ -6932,11 +6936,11 @@
         } finally { button.disabled = false; }
       };
       document.getElementById('m3CopyN2')?.addEventListener('click',async ()=>{
-        if(confirm('用 N2 正式存档替换当前 R4 正式进度？N2 原档和 R4 测试档不会改动。') && await window.M3Backups.protect(eng,'复制前'))
+        if(await this.confirmDialog({title:'复制 N2 正式档',message:'替换当前 R4 正式进度？N2 原档和 R4 测试档不会改动。',tone:'warn'}) && await window.M3Backups.protect(eng,'复制前'))
           this.handleSlotSwitch(eng.copyN2FormalSave({confirmed:true}));
       });
       document.getElementById('restorePreviousFormalCheckpoint')?.addEventListener('click',async ()=>{
-        if(confirm('用旧快照替换正式档？测试档不受影响。') && await window.M3Backups.protect(eng,'恢复前')) this.handleSlotSwitch(eng.previousFormalCheckpoint(true));
+        if(await this.confirmDialog({title:'恢复正式档',message:'用旧快照替换正式档？测试档不受影响。',tone:'warn'}) && await window.M3Backups.protect(eng,'恢复前')) this.handleSlotSwitch(eng.previousFormalCheckpoint(true));
       });
     },
 
@@ -6969,7 +6973,7 @@
       exportButton.addEventListener('click',()=>download(false));
       pack.addEventListener('click',()=>download(true));
       const applyImportedSave=async raw=>{
-        if(!confirm(practice?'导入会替换测试档，继续？':'导入会替换正式档，继续？'))return;
+        if(!await this.confirmDialog({title:'导入存档',message:practice?'导入会替换测试档，继续？':'导入会替换正式档，继续？',tone:'warn'}))return;
         if (!await window.M3Backups.protect(eng,'导入前')) return;
         const res=eng.importSaveJSON(raw,'file');
         this.toast(res.msg,res.ok?'jade':'warn');
@@ -6990,7 +6994,7 @@
         applyImportedSave(document.getElementById('sbJsonBox')?.value||'');
       });
       document.getElementById('sbResetNew').addEventListener('click', async () => {
-        if(!confirm(practice?'只清空测试档，正式档不变。继续？':'确定清空当前正式进度并重开？建议先导出存档。'))return;
+        if(!await this.confirmDialog({title:'重开存档',message:practice?'只清空测试档，正式档不变。继续？':'确定清空当前正式进度并重开？建议先导出存档。',tone:'warn'}))return;
         if (!await window.M3Backups.protect(eng,'重开前')) return;
         eng.newGame();
         this.closeEncounter();

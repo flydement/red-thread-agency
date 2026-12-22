@@ -89,9 +89,11 @@
     const state = e.state, slot = e.saveSlot, baseline = e.saveBaseline.get(e.currentSaveKey());
     const panel = document.querySelector('#modalSheet > :first-child');
     const ok = await checkpoint(e, reason);
-    return (!panel || panel.isConnected) && state === e.state && slot === e.saveSlot &&
-      unchanged(e, slot, baseline) &&
-      (ok || confirm('本机恢复点写入失败。建议取消并先导出存档。仍继续吗？'));
+    const fresh=()=> (!panel||panel.isConnected)&&state===e.state&&slot===e.saveSlot&&unchanged(e,slot,baseline);
+    if(!fresh())return false;
+    if(ok)return true;
+    const accepted=await window.GameUI?.confirmDialog?.({title:'恢复点未写入',message:'本机恢复点写入失败。建议取消并先导出存档。仍继续吗？',tone:'warn'});
+    return Boolean(accepted&&fresh());
   }
 
   async function showPoints(root, slot, recovery = false) {
@@ -114,7 +116,7 @@
           button.className = 'btn-subtle';
           button.textContent = '恢复此进度';
           button.onclick = async () => {
-            if (e.saveSlot !== slot || !confirm('将替换当前' + label + '。继续恢复吗？')) return;
+            if(e.saveSlot!==slot||!await window.GameUI?.confirmDialog?.({title:'恢复进度',message:'将替换当前'+label+'。继续恢复吗？',tone:'warn'})||!button.isConnected||e.saveSlot!==slot)return;
             button.disabled = true;
             try {
               const parsed = JSON.parse(point.data);

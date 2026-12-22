@@ -18,7 +18,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     await R4PracticeStore.prepare();
     try { R4PracticeStore.read(M3Storage.read('red_thread_agency_r4_practice_v1')); }
     catch (err) {
-      if (confirm(err.message+'\n停用分区，明确改用本机沙盒副本？取消可前往恢复页导出。')) {
+      if (await window.GameUI?.confirmDialog?.({title:'沙盒恢复确认',message:err.message+'\n停用分区，明确改用本机沙盒副本？取消可前往恢复页导出。',tone:'warn'})) {
         localStorage.removeItem('r4.practice.partitions');
       } else { recovery?.show('storage'); return; }
     }

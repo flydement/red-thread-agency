@@ -465,7 +465,7 @@
       });
     }));
     document.getElementById('officeClose').addEventListener('click',()=>this.closeModal());
-    document.querySelectorAll('[data-office-act]').forEach(btn=>btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-office-act]').forEach(btn=>btn.addEventListener('click',async()=>{
       if(!freshScope())return;
       const action=btn.dataset.officeAct;
       const selection={person:document.getElementById('officePerson')?.value,tone:document.getElementById('officeTone')?.value,peer:document.getElementById('officePeer')?.value,interaction:interaction.value};
@@ -474,7 +474,7 @@
           onConfirm:custody=>h.deskAction(eng,id,action,{...selection,custody})});
         return;
       }
-      if(action==='apply'&&!confirm('确认执行已经协商好的关系变更？'))return;
+      if(action==='apply'&&(!await this.confirmDialog({title:'关系变更确认',message:'确认执行已经协商好的关系变更？',tone:'warn'})||!btn.isConnected||!freshScope()))return;
       const result=h.deskAction(eng,id,action,selection);
       this.toast(result.msg,result.ok&&result.success!==false?'jade':'warn');
       if(result.removed){
