@@ -676,15 +676,26 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 #m34PartnerInvite .m3137-invite-nav {display:flex;gap:5px;flex:0 0 auto}
 #m34PartnerInvite .m3137-invite-nav button,#neighborRelationshipBack {min-height:44px;padding:6px 9px}
 #m34PartnerInvite .m3137-invite-body {gap:9px}
-#m34PartnerInvite #m332HeartOpen {justify-self:start}
+#m34PartnerInvite #m332HeartOpen {justify-self:stretch;width:100%}
+#m34PartnerInvite .m3142-partner-shortcuts > button {width:100%;justify-self:stretch}
+#m34PartnerInvite .m3137-invite-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#m34PartnerInvite .m3137-invite-tabs button {min-height:38px;padding:4px 2px;font-size:.86rem;border-radius:999px}
+#m34PartnerInvite .m3137-invite-tabs button[aria-pressed="true"] {background:#245b50;border-color:#245b50;color:#fff;font-weight:700}
 #m34InviteFeedback:empty,#neighborActivityFeedback[hidden] {display:none}
 #m34InviteFeedback:not(:empty) {border-radius:7px;padding:7px 9px;background:#e9f0e8}
-#m34PartnerInvite .m3137-invite-card {display:grid;gap:7px;padding:10px;border:1px solid #e0d2bd;border-radius:9px;background:#fcf8ee}
+#m34PartnerInvite .m3137-invite-card {display:grid;gap:6px;padding:10px 11px;border:1px solid #e0d2bd;border-radius:10px;background:#fcf8ee}
+#m34PartnerInvite .m3137-invite-card[hidden] {display:none}
+#m34PartnerInvite .m3137-invite-card-head {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#m34PartnerInvite .m3137-invite-card-head h3 {font-size:1rem;margin:0}
+#m34PartnerInvite .m3137-invite-pill {font-size:.75rem;line-height:1.2;padding:3px 8px;border-radius:999px;background:#e9f0e8;color:#1f5e47;font-weight:600;white-space:nowrap}
+#m34PartnerInvite .m3137-invite-desc {font-size:.84rem;line-height:1.45;color:#5c4e41}
+#m34PartnerInvite .m3137-invite-consent {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#m34PartnerInvite .m3137-invite-consent > button {flex:0 0 auto;min-height:40px;white-space:nowrap}
 #m34PartnerInvite .m3137-invite-card h3,#m34PartnerInvite .m3137-invite-card p {margin:0}
 #m34PartnerInvite .m3137-invite-card .n2-label {margin:0}
 #m34PartnerInvite .m3137-invite-card .n2-label select {width:100%}
 #m34PartnerInvite .m3137-invite-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:stretch}
-#m34PartnerInvite .m3137-invite-actions > button {min-width:0;padding:6px;overflow-wrap:anywhere;line-height:1.25}
+#m34PartnerInvite .m3137-invite-actions > button {min-width:0;min-height:42px;padding:6px;overflow-wrap:anywhere;line-height:1.25}
 #m34PartnerInvite .m3137-invite-actions > fieldset,
 #m34PartnerInvite .m3137-invite-actions > :last-child:nth-child(odd) {grid-column:1/-1}
 #m34PartnerInvite .m3137-outing-options {display:grid;gap:4px;min-width:0;margin:0;padding:3px 0 0;border:none}
@@ -784,6 +795,18 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 .m3186-settlement-columns dl>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 6px; }
 .m3186-settlement-columns :is(dt,dd,p) { font-size:14px; overflow-wrap:anywhere; }
 .m3186-settlement-columns dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+.m3186-settlement-columns section:nth-child(1) { background:#eef7f2; }
+.m3186-settlement-columns section:nth-child(1) dd { color:#1f6e52; }
+.m3186-settlement-columns section:nth-child(2) { background:#fbf0ee; }
+.m3186-settlement-columns section:nth-child(2) dd { color:#9e2b25; }
+.m3186-settlement-columns section:nth-child(3) { background:#fcf5e6; }
+.m3186-settlement-columns section:nth-child(3) dd { color:#8c5a08; }
+.m3186-settlement-columns dl>div[data-row-kind="personal"] dt::before { content:'● '; color:#b87a0c; }
+.m3186-settlement-columns dl>div[data-row-kind="shared"] dt::before { content:'◆ '; color:#2d5d8a; }
+.m3186-settlement-columns dl>div[data-row-kind="shared"] dd { color:#2d5d8a; }
+.m3186-settlement-columns dl>div[data-row-kind="warn"] { background:#fbe2df; border-radius:4px; padding:1px 4px; }
+.m3186-settlement-columns dl>div[data-row-kind="warn"] dt::before { content:'⚠ '; }
+.m3186-settlement-columns dl>div[data-row-kind="warn"] :is(dt,dd) { color:#a01c1c; font-weight:700; }
 
 #m3186Settlement.m3186-settlement-inline { position:relative; inset:auto; width:100%; max-height:none; z-index:auto;
   margin:0 0 .65rem; box-shadow:none; }

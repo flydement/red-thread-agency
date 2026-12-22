@@ -470,9 +470,12 @@
       if(out.ok){baseline=baselines();ui.renderAll();}
       feedback.textContent=out.msg;
     });
-    root.querySelector('#m3161Back').onclick=()=>{
+    root.querySelector('#m3161Back').onclick=async()=>{
       if(!active())return ui.closeModal();
-      if(changed().length&&!window.confirm('不保存当前更改，返回沙盒？'))return;
+      if(changed().length){
+        const ok=ui.confirmDialog?await ui.confirmDialog({title:'离开前确认',message:'不保存当前更改，返回沙盒？',confirmLabel:'不保存返回',cancelLabel:'继续编辑'}):window.confirm('不保存当前更改，返回沙盒？');
+        if(!ok)return;
+      }
       back();
     };
     filter();

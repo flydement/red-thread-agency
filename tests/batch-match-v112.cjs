@@ -57,6 +57,7 @@ const {chromium}=require('playwright');
    await rows.locator('input').uncheck();
    assert.equal(await p.locator('#batchMatchConfirm').isDisabled(),true);
    await p.locator('#batchMatchAll').click();
+   await p.locator('#r4ConfirmDialog [data-r4-ok]').click();
    assert.match(await p.locator('#batchMatchStatus').innerText(),/成功 1 对，未办理 0 对。名册剩余 2 人/);
    assert.equal(await p.getByRole('heading',{name:'批量自动匹配'}).isVisible(),true,'wedding modal must not interrupt result');
    assert.deepEqual(await p.evaluate(({c,d,x,y})=>{

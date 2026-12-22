@@ -59,7 +59,12 @@
     for(const keys of map.values())for(const k of keys)if(k)counts[k]=(counts[k]||0)+1;
     return counts;
   };
-  const helpFold=(id,lines)=>'<details class="m3218-help-fold" id="'+id+'"><summary>说明与规则</summary><ul>'+
+  const HELP_OPEN_KEY='rta_r4_heritage_help_open',LAST_PICKS_KEY='rta_r4_heritage_last_picks';
+  const readHelpOpen=()=>{try{return localStorage.getItem(HELP_OPEN_KEY)==='1';}catch{return false;}};
+  const writeHelpOpen=open=>{try{localStorage.setItem(HELP_OPEN_KEY,open?'1':'0');}catch{}};
+  const readLastPicks=()=>{try{const arr=JSON.parse(localStorage.getItem(LAST_PICKS_KEY)||'[]');return Array.isArray(arr)?arr.filter(x=>typeof x==='string'):[];}catch{return [];}};
+  const writeLastPicks=keys=>{try{localStorage.setItem(LAST_PICKS_KEY,JSON.stringify([...new Set(keys)]));}catch{}};
+  const helpFold=(id,lines)=>'<details class="m3218-help-fold" id="'+id+'"'+(readHelpOpen()?' open':'')+'><summary>说明与规则</summary><ul>'+
     lines.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></details>';
   const actStatsMarkup=(counts,title='自选项目统计',foldId='',isOpen=false)=>{
     const entries=Object.entries(counts||{}).filter(([,n])=>safeInt(n)>0);
@@ -193,11 +198,8 @@
     if(d.settled)return {ok:false,msg:'本场已经结算。'};
     if(!d.touched.size){d.settled=true;return {ok:true,acts:0,privateTransitions:0,clubActCounts:{},energy:0,health:0,clean:0,income:0,mood:0,rep:0};}
     const e=E(),p=N().profile(d.actor.id),before=N().getEnergy(d.actor.id),scores=H().read(e,d.actor.id);
-    const state=e.state,remember=(o,fields)=>fields.map(k=>[o,k,Object.hasOwn(o,k),o[k]]);
-    const copies=new Set([d.actor,...(window.FamilyLife?.roster?.(e)?.get(d.actor.id)||[])]);
-    const snap=[...remember(state,['m36Experience']),...remember(p,['energy','staminaReserve347','health174','heritage3213','personalBalance']),
-      ...[...copies].flatMap(row=>remember(row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))];
-    const rollback=()=>{for(const [o,k,had,v] of snap)if(had)o[k]=v;else delete o[k];};
+    const state=e.state,remember=(o,fields)=>o?fields.map(k=>[o,k,Object.hasOwn(o,k),o[k]]):[];
+    const restore=list=>{for(const [o,k,had,v] of list)if(had)o[k]=v;else delete o[k];};
     const [energy,health,clean]=loss(d,full),plan=wearPlan(d),rows=wearRows(scores,plan);
     // Out-of-range deductions clamp safely to 0 without blocking theatre settlement.
     const ending=full?(endings[d.future]||endings.reunion):null,prior=p.heritage3213||{};
@@ -210,28 +212,46 @@
     const peerActBuckets=new Map();
     for(const [key,types] of d.privateActLog){
       if(!types.length)continue;
-      const sep=key.indexOf(':'),pid=sep>=0?key.slice(sep+1):key;
-      const bucket=peerActBuckets.get(pid)||{counts:{},occurrences:0};
-      for(const t of types){bucket.counts[t]=(bucket.counts[t]||0)+1;bucket.occurrences++;}
-      peerActBuckets.set(pid,bucket);
+      const sep=key.indexOf(':'),rawPid=sep>=0?key.slice(sep+1):key;
+      const peer=d.cast.find(x=>String(x.id)===rawPid)||N().lookup?.(rawPid);
+      if(!peer||!peer.id||peer.id===d.actor.id)continue;
+      const existing=peerActBuckets.get(peer.id)||{peer,counts:{},occurrences:0};
+      for(const t of types){existing.counts[t]=(existing.counts[t]||0)+1;existing.occurrences++;}
+      peerActBuckets.set(peer.id,existing);
     }
-    try{
+    const roster=window.FamilyLife?.roster?.(e);
+    const allPeople=new Set([d.actor]);
+    for(const copy of roster?.get?.(d.actor.id)||[])allPeople.add(copy);
+    for(const {peer} of peerActBuckets.values()){
+      allPeople.add(peer);
+      for(const copy of roster?.get?.(peer.id)||[])allPeople.add(copy);
+    }
+    const peerProfiles=[...peerActBuckets.keys()].map(id=>state.n2?.profiles?.['p:'+id]).filter(Boolean);
+    const snapshotTargets=[
+      [state,['m36Experience']],
+      [p,['energy','staminaReserve347','health174','heritage3213','personalBalance']],
+      ...peerProfiles.map(prof=>[prof,['energy','staminaReserve347','health174','personalBalance']]),
+      ...[...allPeople].map(row=>[row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']])
+    ];
+    const applyBatch=()=>{
       const syncedActCounts={...(prior.m386SyncedCounts||{})};
       const historyEnabled=window.HouseholdRelations?.adults?window.HouseholdRelations.adults(e)===true:Boolean(window.CountyChronicle?.data?.(state)?.adults);
       if(historyEnabled&&peerActBuckets.size&&window.PrivateHistory?.recordMany){
-        state.m36Experience={...state.m36Experience};
-        const sessionPeers={id:d.actor.id,count:peerActBuckets.size};
-        let first=true;
-        for(const [pid,bucket] of peerActBuckets){
-          const peer=d.cast.find(x=>String(x.id)===pid)||N().lookup?.(pid);
-          if(!peer)continue;
-          const hReason=D()?.healthBlock?.(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:bucket.counts,occurrences:bucket.occurrences,perPeerOccurrences:bucket.occurrences,confirmLow:false});
-          if(!hReason){
-            const ok=window.PrivateHistory.recordMany(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:bucket.counts,occurrences:bucket.occurrences,sessionPeers,groupSkipIds:first?[]:[d.actor.id]});
-            if(ok){
-              first=false;
-              for(const [t,qty] of Object.entries(bucket.counts))syncedActCounts[t]=safeInt(syncedActCounts[t])+qty;
-            }
+        const eligible=[...peerActBuckets.values()].filter(({peer,counts,occurrences})=>{
+          if(window.PrivateHistory.adult&&!window.PrivateHistory.adult(peer))return false;
+          return !D()?.healthBlock?.(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:counts,occurrences,perPeerOccurrences:occurrences,confirmLow:false});
+        });
+        if(eligible.length){
+          let {batchSnap,succeeded}=recordEntries(eligible);
+          if(succeeded.length>0&&succeeded.length<eligible.length){
+            // Replay once with only the peers that succeeded so sessionPeers.count stays exact.
+            restore(batchSnap);
+            ({batchSnap,succeeded}=recordEntries(succeeded));
+          }else if(!succeeded.length){
+            restore(batchSnap);
+          }
+          for(const {counts} of succeeded){
+            for(const [t,qty] of Object.entries(counts))syncedActCounts[t]=safeInt(syncedActCounts[t])+qty;
           }
         }
       }
@@ -243,14 +263,51 @@
         totalReward:safeInt(prior.totalReward)+income,storyMood:safeInt(prior.storyMood)+mood,storyReputation:safeInt(prior.storyReputation)+rep,
         ...(ending?{lastEnding:d.future,endingCounts:{...prior.endingCounts,[d.future]:safeInt(prior.endingCounts?.[d.future])+1}}:{})};
       window.M3Settlement?.note(e,[d.actor],'古城故事汇 · 演出结算',false,true);
+      return {ok:true,acts:d.touched.size,privateTransitions:d.privateCompleted.size,clubActCounts:runActCounts,full,wear:rows,transitions,ending:ending?d.future:null,income,mood,rep,energy:before-nextEnergy,health:scores.overall-hp,clean:scores.overallCleanliness-tidy};
+    };
+    const recordEntries=entries=>{
+      const batchSnap=[
+        ...remember(state,['m36Experience']),
+        ...[...allPeople].flatMap(row=>remember(row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))
+      ];
+      state.m36Experience={...state.m36Experience};
+      const sessionPeers={id:d.actor.id,count:entries.length};
+      const succeeded=[];
+      let first=true;
+      for(const entry of entries){
+        const ok=window.PrivateHistory.recordMany(e,[d.actor,entry.peer],{
+          activity:'old_town_heritage',
+          clubActCounts:entry.counts,
+          occurrences:entry.occurrences,
+          sessionPeers,
+          groupSkipIds:first?[]:[d.actor.id]
+        });
+        if(ok){first=false;succeeded.push(entry);}
+      }
+      return {batchSnap,succeeded};
+    };
+    if(window.R4Tx?.runBatch){
+      return window.R4Tx.runBatch('old_town_heritage',{
+        lockKey:'batch:old_town_heritage:'+d.actor.id,
+        snapshotTargets,
+        apply:applyBatch,
+        save:()=>N().save(),
+        failMsg:'存档未成功，本场数值未扣除，可重试结算。',
+        errorMsg:err=>'存档未成功'+(err&&err.message&&err.message!=='save'?'：'+err.message:'')+'，本场数值未扣除，可重试结算。',
+        onCommit:()=>{d.settled=true;}
+      });
+    }
+    const snap=snapshotTargets.flatMap(([o,fields])=>remember(o,fields));
+    try{
+      const result=applyBatch();
       if(N().save()===false)throw Error('save');
+      d.settled=true;
+      return result;
     }catch(err){
-      rollback();
+      restore(snap);
       const why=err&&err.message&&err.message!=='save'?'：'+err.message:'';
       return {ok:false,msg:'存档未成功'+why+'，本场数值未扣除，可重试结算。'};
     }
-    d.settled=true;
-    return {ok:true,acts:d.touched.size,privateTransitions:d.privateCompleted.size,clubActCounts:runActCounts,full,wear:rows,transitions,ending:ending?d.future:null,income,mood,rep,energy:before-nextEnergy,health:scores.overall-hp,clean:scores.overallCleanliness-tidy};
   }
   const portrait=p=>window.PortraitEngine?.renderPortraitSVG({...p,look:p.look?{...p.look}:undefined},{mode:'avatar',decorative:true})||'';
   const shuffle=arr=>{const copy=arr.slice();for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;};
@@ -368,7 +425,13 @@
       if(d.privateOffered){
         const unionTypes=[];
         for(const p of openPeers)for(const k of sharedTypes(e,a,p))if(!unionTypes.includes(k))unionTypes.push(k);
-        const draft=d.privateActDraft.get('batch:'+d.index)||new Set();
+        const bkey='batch:'+d.index;
+        let draft=d.privateActDraft.get(bkey);
+        if(!draft){
+          const remembered=readLastPicks().filter(k=>unionTypes.includes(k));
+          draft=new Set(remembered);
+          if(remembered.length)d.privateActDraft.set(bkey,draft);
+        }
         const picksHtml=unionTypes.length
           ?'<div class="m3188-cafe-picks m3217-item-grid">'+unionTypes.map(k=>'<label class="county-opt m3217-item-opt"><input type="checkbox" data-private-type="'+esc(k)+'" '+(draft.has(k)?'checked':'')+'> '+esc(actLabel(k))+'</label>').join('')+'</div>'
           :'<p class="item-desc m3217-empty-note">暂无共同可选项</p>';
@@ -392,7 +455,9 @@
               '<label class="county-opt m3217-cafe-safe"><input type="checkbox" data-private-safe> 双方成年清醒，安全措施已备</label>'+
             '</div>'+
             '<div class="m3217-cafe-summary" data-private-live-summary role="status">预计本幕暂存 '+draft.size+' 项 · 本人确认 0/2</div>'+
+            '<div class="m3217-cafe-preview item-desc" data-private-preview-box hidden></div>'+
             '<div class="m3217-cafe-actions">'+
+              '<button type="button" class="btn-subtle" data-private-preview="batch">预览分配 / 重掷</button>'+
               '<button type="button" class="m3217-btn-confirm" data-private-finish="batch" disabled>确认并暂存</button>'+
               '<button type="button" class="btn-subtle m3217-btn-cancel" data-private-decline="batch">取消本次互动</button>'+
             '</div>'+
@@ -444,6 +509,7 @@
         (d.clues.size?'<ul>'+[...d.clues].map(label=>'<li>'+esc(label)+'</li>').join('')+'</ul>':'<p class="item-desc">尚未获得新线索。</p>')+'</details>'+
         '<section class="county-plan m3215-settlement m3217-settlement"><h4>累计结算预览</h4>'+
         kpiStrip(d.touched.size,d.privateCompleted.size,energy,health,clean)+
+        (()=>{const rx=window.M3Clothing?.workshopReaction?.(a.id,'theatre');return rx?'<p class="item-desc">套装联动（'+rx.count+'/'+rx.total+'）：'+esc(rx.text)+'</p>':'';})()+
         (d.index===6?'<p class="item-desc m3217-ending-note">预计终章收入 ¥'+endings[d.future].reward+' · 额外精力 −'+endings[d.future].energy+'</p>':'')+
         displayChoices()+
         actStatsMarkup(actCountsFrom(d.privateActLog),'自选项目统计','m3218ItemStats',false)+
@@ -502,26 +568,11 @@
             ' · 本人确认 '+(yes+selfYes)+'/'+(total+1);
           confirm.disabled=!ready();
         };
-        form.querySelectorAll('[data-private-type]').forEach(box=>box.addEventListener('change',()=>{
-          const bkey='batch:'+d.index;
-          let set=d.privateActDraft.get(bkey);if(!set){set=new Set();d.privateActDraft.set(bkey,set);}
-          if(box.checked)set.add(box.dataset.privateType);else set.delete(box.dataset.privateType);
-          syncLive();
-        }));
-        form.querySelectorAll('[data-private-profile]').forEach(btnEl=>btnEl.addEventListener('click',()=>{
-          const p=findPeer(btnEl.dataset.privateProfile);if(!p)return;
-          if(typeof N().openProfile==='function')N().openProfile(p.id);
-          else if(typeof ui.openProfile==='function')ui.openProfile(p.id);
-          else ui.toast?.(p.name+' · '+p.age+' 岁','info');
-        }));
-        form.onchange=syncLive;
-        syncLive();
-        confirm.onclick=()=>{
-          if(!live()||!ready())return;
-          const chosenPeers=consentedIds().map(findPeer).filter(p=>eligiblePrivate(d,p)&&!d.privateCompleted.has(d.index+':'+p.id));
-          if(!chosenPeers.length)return;
+        let lastPreview=null;
+        const previewBtn=form.querySelector('[data-private-preview]');
+        const previewBox=form.querySelector('[data-private-preview-box]');
+        const buildAssignment=chosenPeers=>{
           const picked=[...(d.privateActDraft.get('batch:'+d.index)||[])];
-          // Randomly distribute checked items across all consenting adult peers
           const buckets=new Map(chosenPeers.map(p=>[p.id,[]]));
           const allowedByPeer=new Map(chosenPeers.map(p=>[p.id,new Set(sharedTypes(e,a,p))]));
           for(const k of picked){
@@ -530,15 +581,59 @@
             const target=eligible[Math.floor(Math.random()*eligible.length)];
             buckets.get(target.id).push(k);
           }
+          const sig=chosenPeers.map(p=>p.id).sort().join(',')+'|'+picked.slice().sort().join(',');
+          return {sig,buckets};
+        };
+        const clearPreview=()=>{lastPreview=null;if(previewBox){previewBox.hidden=true;previewBox.textContent='';}};
+        if(previewBtn)previewBtn.onclick=()=>{
+          if(!live())return;
+          const chosenPeers=consentedIds().map(findPeer).filter(p=>eligiblePrivate(d,p)&&!d.privateCompleted.has(d.index+':'+p.id));
+          if(!chosenPeers.length||!(d.privateActDraft.get('batch:'+d.index)?.size)){
+            if(previewBox){previewBox.hidden=false;previewBox.textContent='请先勾选至少 1 位同意对象和 1 个项目。';}
+            return;
+          }
+          lastPreview=buildAssignment(chosenPeers);
+          if(previewBox){
+            previewBox.hidden=false;
+            previewBox.textContent='分配预览：'+chosenPeers.map(p=>{
+              const items=(lastPreview.buckets.get(p.id)||[]).map(actLabel);
+              return p.name+'（'+(items.length?items.join('、'):'仅留白淡出')+'）';
+            }).join(' · ');
+          }
+        };
+        form.querySelectorAll('[data-private-type]').forEach(box=>box.addEventListener('change',()=>{
+          const bkey='batch:'+d.index;
+          let set=d.privateActDraft.get(bkey);if(!set){set=new Set();d.privateActDraft.set(bkey,set);}
+          if(box.checked)set.add(box.dataset.privateType);else set.delete(box.dataset.privateType);
+          clearPreview();
+          syncLive();
+        }));
+        form.querySelectorAll('[data-private-profile]').forEach(btnEl=>btnEl.addEventListener('click',()=>{
+          const p=findPeer(btnEl.dataset.privateProfile);if(!p)return;
+          if(typeof N().openProfile==='function')N().openProfile(p.id);
+          else if(typeof ui.openProfile==='function')ui.openProfile(p.id);
+          else ui.toast?.(p.name+' · '+p.age+' 岁','info');
+        }));
+        form.onchange=()=>{clearPreview();syncLive();};
+        syncLive();
+        confirm.onclick=()=>{
+          if(!live()||!ready())return;
+          const chosenPeers=consentedIds().map(findPeer).filter(p=>eligiblePrivate(d,p)&&!d.privateCompleted.has(d.index+':'+p.id));
+          if(!chosenPeers.length)return;
+          const picked=[...(d.privateActDraft.get('batch:'+d.index)||[])];
+          const curSig=chosenPeers.map(p=>p.id).sort().join(',')+'|'+picked.slice().sort().join(',');
+          const {buckets}=lastPreview?.sig===curSig?lastPreview:buildAssignment(chosenPeers);
           for(const p of chosenPeers){
             const key=d.index+':'+p.id,list=buckets.get(p.id)||[];
             if(list.length)d.privateActLog.set(key,list);
             d.privateCompleted.add(key);d.privateChoices.set(p.id,'completed');
           }
+          writeLastPicks(picked);
           d.privateActDraft.delete('batch:'+d.index);
           d.privateOffered=false;d.speaker=a.id;d.fadePending=true;play();
         };
       });
+      root.querySelectorAll('.m3218-help-fold').forEach(el=>el.addEventListener('toggle',()=>writeHelpOpen(el.open)));
       root.querySelectorAll('[data-private-care]').forEach(el=>el.onclick=()=>{
         const p=findPeer(el.dataset.privateCare),key=d.index+':'+p?.id;
         if(!live()||!d.privateCompleted.has(key))return;

@@ -69,7 +69,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   assert.deepEqual(work,{failed:false,mixed:false,valid:true});
   const pair=await read(index);
-  assert.deepEqual([pair.bySource.other,pair.bySource.street+pair.bySource.hotel+pair.bySource.dating],[1,40]);
+  assert.deepEqual([pair.bySource.other,pair.bySource.street+pair.bySource.hotel+pair.bySource.dating,pair.bySource.unrecorded],[1,0,40]);
   assert.deepEqual(pair.categories,{...old.categories,hand:1});
   assert.deepEqual([pair.total,pair.groups,pair.groupPeers,pair.backgrounds.black-old.backgrounds.black],[41,1,1,1]);
   assert.deepEqual([pair.pairSessions,pair.multiSessions],[1,0]);

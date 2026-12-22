@@ -127,12 +127,41 @@
         code: 'invalid_core', msg: '存档核心字段不完整或格式异常，已停止导入。'
       };
     }
+    const negErr = validateExperienceCounters(parsed);
+    if (negErr) {
+      return {
+        ok: false, readonly: false, format,
+        version, targetVersion: SCHEMA_VERSION,
+        slot, needsMigration: version < SCHEMA_VERSION, coreValid: false, health,
+        code: 'invalid_counter', msg: negErr
+      };
+    }
     return {
       ok: true, readonly: false, format,
       version, targetVersion: SCHEMA_VERSION,
       slot, needsMigration: version < SCHEMA_VERSION, coreValid: true, health,
       code: 'ok', msg: version < SCHEMA_VERSION ? `可从 v${version} 迁移至 v${SCHEMA_VERSION}` : '存档校验通过'
     };
+  }
+
+  function validateExperienceCounters(parsed) {
+    const exp = parsed?.m36Experience;
+    if (!isPlainObj(exp)) return null;
+    const isValidCount = v => v === undefined || v === null ||
+      (typeof v === 'string' && /^\d+$/.test(v)) ||
+      (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0);
+    for (const [pk, entry] of Object.entries(exp)) {
+      if (!isPlainObj(entry)) continue;
+      for (const k of ['actual335', 'count', 'rankEvents335', 'unprotected343']) {
+        if (!isValidCount(entry[k])) return `经历计数异常（${pk}.${k}），已停止导入以保护原档。`;
+      }
+      const det = entry.details386;
+      if (!isPlainObj(det)) continue;
+      for (const k of ['groups', 'pairSessions', 'multiSessions', 'trioSessions', 'largeSessions', 'fourSessions', 'mediumSessions', 'tenPlusSessions']) {
+        if (!isValidCount(det[k])) return `场次计数异常（${pk}.details386.${k}），已停止导入以保护原档。`;
+      }
+    }
+    return null;
   }
 
   function migrate(input, opts = {}) {
@@ -233,7 +262,12 @@
     try { prevRaw = localStorage.getItem(prevKey); } catch { /* ignore */ }
     let backup = { ok: false, skipped: true };
     if (createBackup && migrated.steps.length > 0 && prevRaw) {
-      backup = writePreMigrationBackup(target.saveSlot, window.M3Storage.decode(prevRaw));
+      try {
+        const decodedPrev = window.M3Storage?.decode ? window.M3Storage.decode(prevRaw) : prevRaw;
+        backup = writePreMigrationBackup(target.saveSlot, decodedPrev);
+      } catch {
+        backup = { ok: false };
+      }
       if (!backup.ok) return {ok:false,code:'backup_failed',msg:'迁移前备份未能写入，原进度未改动。'};
     }
 

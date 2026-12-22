@@ -314,6 +314,58 @@
     opted.set(e,seen);queueMicrotask(()=>{if(opted.get(e)===seen)opted.delete(e);});
     return '';
   }
+  function lowWearList(e,plans){
+    const items=[];
+    for(const [person,loss] of plans||[]){
+      if(!person||!loss)continue;
+      const current=read(e,person.id);
+      const rows=[{id:'overall',label:'个人',value:current.overall,loss:loss.overall.health},
+        ...current.parts.map(p=>({...p,loss:loss.parts[p.id]?.health||0}))];
+      for(const row of rows)if(row.loss&&row.value>0){
+        const next=Math.max(0,row.value-row.loss);
+        if(next<=20)items.push({key:person.id+'::'+row.id,text:person.name+' · '+row.label+'：'+row.value+' → '+next});
+      }
+    }
+    return items;
+  }
+  function preConfirm(e,items){
+    const seen=opted.get(e)||new Set();
+    for(const item of items||[])if(item?.key)seen.add(item.key);
+    opted.set(e,seen);
+    queueMicrotask(()=>{if(opted.get(e)===seen)opted.delete(e);});
+  }
+  function confirmLowWearDialog(root,e,plans,onProceed){
+    const items=lowWearList(e,plans);
+    if(!items.length){onProceed?.();return false;}
+    const host=root||document.body;
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    if(typeof document.createElement!=='function'){onProceed?.();return false;}
+    document.getElementById('m3174LowWearDialog')?.remove();
+    const d=document.createElement('dialog');
+    d.id='m3174LowWearDialog';
+    d.className='m344-purchase-dialog';
+    d.setAttribute('aria-labelledby','m3174LowWearTitle');
+    if(typeof d.showModal!=='function'){
+      if(typeof window.confirm==='function'&&window.confirm('本次可能耗损低健康部位：\n'+items.map(i=>i.text).join('\n')+'\n\n仍要继续？此确认不代替参与者本人同意。')){
+        preConfirm(e,items);onProceed?.();
+      }
+      return true;
+    }
+    d.innerHTML='<h3 id="m3174LowWearTitle" style="color:#a01c1c;margin-top:0">⚠ 低健康度提示</h3>'+
+      '<p class="item-desc">本次可能耗损低健康部位：</p>'+
+      '<ul class="m391-club-types" style="background:#fbe2df;border-radius:8px;padding:8px 12px;margin:8px 0;">'+
+      items.map(it=>'<li style="color:#a01c1c;font-weight:600">'+esc(it.text)+'</li>').join('')+'</ul>'+
+      '<p class="item-desc">仍要继续？此确认不代替参与者本人同意。</p>'+
+      '<div class="county-choices"><button type="button" class="btn-subtle" data-lw-cancel>取消</button>'+
+      '<button type="button" class="btn-primary" data-lw-ok>确认继续</button></div>';
+    host.append(d);
+    const close=()=>{d.close();d.remove();};
+    d.querySelector('[data-lw-cancel]').onclick=close;
+    d.addEventListener('cancel',ev=>{ev.preventDefault();close();});
+    d.querySelector('[data-lw-ok]').onclick=()=>{close();preConfirm(e,items);onProceed?.();};
+    d.showModal();
+    return true;
+  }
   function preview(e,person,counts,n,stage=false){return [person,charges(counts,n,stage)];}
   // Editable labels for parts whose cleanliness reaches 0 (adult profiles only).
   // Labels for parts whose health reaches 0 (adult profiles only).
@@ -456,5 +508,5 @@
     profile.health174={...profile.health174,activeClinicQueue:nextQueue};
     return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},advanced,completed,totalCost};
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
 })();

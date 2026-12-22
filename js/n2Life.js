@@ -361,9 +361,12 @@
       ui.travelAndEnterScene(b.dataset.n2LifeVenue);
       if(E().state.currentScene===b.dataset.n2LifeVenue)open(ui,section,'已到签到地点，可以分开签到。',kept.peer,kept);
     });
-    el.querySelectorAll('[data-n2-life-act]').forEach(b=>b.onclick=()=>{
+    el.querySelectorAll('[data-n2-life-act]').forEach(b=>b.onclick=async()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
-      if(b.dataset.n2LifeAct==='cancel'&&!window.confirm('确认取消这场个人活动？'))return;
+      if(b.dataset.n2LifeAct==='cancel'){
+        const ok=ui.confirmDialog?await ui.confirmDialog({title:'取消活动确认',message:'确认取消这场个人活动？',confirmLabel:'确认取消',cancelLabel:'保留'}):window.confirm('确认取消这场个人活动？');
+        if(!ok)return;
+      }
       respond(decide(b.dataset.n2LifeId,b.dataset.n2LifeAct));
     });
     el.querySelectorAll('[data-n2-life-community]').forEach(b=>b.onclick=()=>{ui.closeModal();ui.manageSubTab='todo';ui.setTab('manage');});

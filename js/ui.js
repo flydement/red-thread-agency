@@ -929,15 +929,17 @@
         this.toast('未找到该会员档案（可能已成婚或退会）', 'warn');
         return false;
       }
-      if (this.dossierFilter && this.dossierFilter !== 'all') {
-        this.dossierFilter = 'all';
-      }
-      this.dossierSearch = '';
-      this.dossierTarget = memberId;
-      this.setTab('dossiers');
-      const card = document.querySelector(`[data-dossier-card="${memberId}"]`);
-      if (card) {
-        setTimeout(() => this.pulseElementHighlight(card), 40);
+      if (!opts.keepTab) {
+        if (this.dossierFilter && this.dossierFilter !== 'all') {
+          this.dossierFilter = 'all';
+        }
+        this.dossierSearch = '';
+        this.dossierTarget = memberId;
+        this.setTab('dossiers');
+        const card = document.querySelector(`[data-dossier-card="${memberId}"]`);
+        if (card) {
+          setTimeout(() => this.pulseElementHighlight(card), 40);
+        }
       }
       if (opts.openProfile) {
         this.openCharacterProfileModal(ch.id);
@@ -952,11 +954,13 @@
         this.toast('未找到该已婚家庭档案（可能已归档或离异）', 'warn');
         return false;
       }
-      this.setTab('marriages');
-      this.renderMarriagesAndRep();
-      const row = document.querySelector(`[data-marriage-row="${marriageId}"]`);
-      if (row) {
-        setTimeout(() => this.pulseElementHighlight(row), 40);
+      if (!opts.keepTab) {
+        this.setTab('marriages');
+        this.renderMarriagesAndRep();
+        const row = document.querySelector(`[data-marriage-row="${marriageId}"]`);
+        if (row) {
+          setTimeout(() => this.pulseElementHighlight(row), 40);
+        }
       }
       if (opts.openSpouseChat) {
         const pending = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(mar) : [];
@@ -986,24 +990,26 @@
     },
 
     jumpToTodoTarget(targetKind, targetId, targetRole = '', category = '') {
+      const keepTab = this.activeTab === 'manage' && this.manageSubTab === 'todo';
       if (targetKind === 'marriage') {
         const openChat = category === 'unrevealed_secret';
-        return this.jumpToMarriage(targetId, { openSpouseChat: openChat, role: targetRole });
+        return this.jumpToMarriage(targetId, { openSpouseChat: openChat, role: targetRole, keepTab });
       }
       if (targetKind === 'commission') {
         return this.jumpToCommission(targetId);
       }
-      return this.jumpToMember(targetId, { openProfile: true });
+      return this.jumpToMember(targetId, { openProfile: true, keepTab });
     },
 
     executeTodoAction(act, targetId, targetRole = '') {
       const s = window.GameEngine.state;
+      const keepTab = this.activeTab === 'manage' && this.manageSubTab === 'todo';
       if (act === 'cheer') {
         const res = window.GameEngine.cheerMember(targetId);
         if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'tea' : 'warn');
         this.toast(res.msg, res.ok ? 'jade' : 'warn');
         this.renderAll();
-        this.jumpToMember(targetId, { openProfile: false });
+        this.jumpToMember(targetId, { openProfile: false, keepTab });
         return;
       }
       if (act === 'tea_verify') {
@@ -1012,21 +1018,21 @@
           this.toast('未找到该会员档案', 'warn');
           return;
         }
-        this.jumpToMember(targetId, { openProfile: false });
+        this.jumpToMember(targetId, { openProfile: false, keepTab });
         if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('tea');
         this.openEncounter({ type: 'member_visit', char: ch, x: 156, y: 120 });
         return;
       }
       if (act === 'profile') {
-        this.jumpToMember(targetId, { openProfile: true });
+        this.jumpToMember(targetId, { openProfile: true, keepTab });
         return;
       }
       if (act === 'chat_secret') {
-        this.jumpToMarriage(targetId, { openSpouseChat: true, role: targetRole });
+        this.jumpToMarriage(targetId, { openSpouseChat: true, role: targetRole, keepTab });
         return;
       }
       if (act === 'revisit') {
-        this.jumpToMarriage(targetId, { openSpouseChat: false });
+        this.jumpToMarriage(targetId, { openSpouseChat: false, keepTab });
         const res = window.GameEngine.revisitCouple(targetId, 'phone');
         if (!res.ok) {
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
@@ -1044,11 +1050,11 @@
         if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'match' : 'warn');
         this.toast(res.msg, res.ok ? 'gold' : 'warn');
         this.renderAll();
-        this.jumpToMarriage(targetId, { openSpouseChat: false });
+        this.jumpToMarriage(targetId, { openSpouseChat: false, keepTab });
         return;
       }
       if (act === 'marriage_tab') {
-        this.jumpToMarriage(targetId, { openSpouseChat: false });
+        this.jumpToMarriage(targetId, { openSpouseChat: false, keepTab });
         return;
       }
       if (act === 'commission_tab') {
@@ -1385,6 +1391,10 @@
             if (eng.isPoliceJob && eng.isUnderworldJob && ((eng.isPoliceJob(male.job) && eng.isUnderworldJob(female.job)) || (eng.isPoliceJob(female.job) && eng.isUnderworldJob(male.job)))) {
               banners.push(`<p class="advice-line" style="margin:4px 0 8px;border-left-color:#b81d24;background:rgba(184,29,36,0.10);"><strong>🚨 警匪禁忌预警</strong>：一方是警务人员，另一方涉足江湖黑社会！贸然领证结婚将当场触发协查抓捕导致婚礼失败！</p>`);
             }
+            const outfitRx = window.M3Clothing?.workshopReaction?.(male.id, 'date') || window.M3Clothing?.workshopReaction?.(female.id, 'date');
+            if (outfitRx) {
+              banners.push(`<p class="advice-line" style="margin:4px 0 8px;border-left-color:#963b4a;background:rgba(150,59,74,0.08);"><strong>套装联动（${outfitRx.count}/${outfitRx.total}）</strong>：${this.escapeAttr(outfitRx.text)}</p>`);
+            }
             return banners.join('');
           })()}
           <p class="advice-line">${pair.gapAdvice}</p>
@@ -1511,6 +1521,15 @@
           }
         });
       });
+
+      if (window.R4Worker?.scorePairs && males.length && rightPool.length) {
+        const snapshot = s;
+        window.R4Worker.scorePairs(males, rightPool, { limit: 10, channel: 'matchboardPairs' }).promise.then(answer => {
+          if (answer?.ok && !answer.cancelled && window.GameEngine?.state === snapshot) {
+            this.workerTopPairs = answer.result;
+          }
+        });
+      }
 
       const cycleTopBtn = document.getElementById('btnCycleTopMatch');
       if (cycleTopBtn) {
@@ -3199,11 +3218,14 @@
       if(!inboxOnly){[picks,promo,backup].forEach(el=>el.addEventListener('change',paint));paint();}
       pane.querySelectorAll('[data-county-program]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.plan(eng,btn.dataset.countyProgram,draft))));
       pane.querySelectorAll('[data-county-followup]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.followup(eng,btn.dataset.countyFollowup,btn.dataset.task))));
-      pane.querySelectorAll('[data-marriage-exposure]').forEach(btn=>btn.addEventListener('click',()=>{
+      pane.querySelectorAll('[data-marriage-exposure]').forEach(btn=>btn.addEventListener('click',async()=>{
         const m=window.MarriageReconciliation.list(eng).find(x=>x.id===btn.dataset.marriageExposure);
         if(!m)return;
         const method=btn.dataset.marriageExposureChoice, c=window.MarriageReconciliation.choices[method];
-        if(method==='divorce'&&!window.confirm('确定结束这段婚姻？'))return;
+        if(method==='divorce'){
+          const ok=await this.confirmDialog({title:'离婚确认',message:'确定结束这段婚姻？',confirmLabel:'确定离婚',cancelLabel:'取消',tone:'warn'});
+          if(!ok)return;
+        }
         run(()=>window.MarriageReconciliation.resolve(eng,m.id,method));
       }));
       pane.querySelectorAll('[data-county-choice]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.resolve(eng,btn.dataset.countyChoice,Number(btn.dataset.idx)))));
@@ -4000,6 +4022,56 @@
         report();
       });
       this.scheduleRelationshipResult();
+    },
+
+    openStandardModal({ title = '', closeLabel = '关闭', body = '', onClose = null, themeCls = '', locked = false, viewKey = '' } = {}) {
+      const safeTitle = this.escapeAttr(title);
+      const safeClose = this.escapeAttr(closeLabel);
+      const headerBtn = locked ? '' : `<button type="button" class="btn-subtle" data-standard-modal-close data-modal-close aria-label="${safeClose}">${safeClose}</button>`;
+      this.openModal(`<section class="r4-standard-modal"><header class="m390-club-head"><h2 class="section-heading">${safeTitle}</h2>${headerBtn}</header><div class="r4-standard-modal-body">${body}</div></section>`, themeCls, { locked, hideClose: true, viewKey });
+      const btn = document.querySelector('#modalSheet [data-standard-modal-close]');
+      if (btn) btn.addEventListener('click', () => { if (typeof onClose === 'function') onClose(); else this.closeModal(); });
+      return document.getElementById('modalSheet');
+    },
+
+    confirmDialog({ title = '确认操作', message = '', confirmLabel = '确认', cancelLabel = '取消', tone = '', host = null } = {}) {
+      return new Promise(resolve => {
+        if (typeof document?.createElement !== 'function') {
+          resolve(typeof window.confirm === 'function' ? window.confirm(message) : false);
+          return;
+        }
+        document.getElementById('r4ConfirmDialog')?.remove();
+        const d = document.createElement('dialog');
+        d.id = 'r4ConfirmDialog';
+        d.className = 'm344-purchase-dialog';
+        d.setAttribute('aria-labelledby', 'r4ConfirmTitle');
+        if (typeof d.showModal !== 'function') {
+          resolve(typeof window.confirm === 'function' ? window.confirm(message) : false);
+          return;
+        }
+        const safeTitle = this.escapeAttr(title);
+        const safeMsg = this.escapeAttr(message).replace(/\n/g, '<br>');
+        const safeCancel = this.escapeAttr(cancelLabel);
+        const safeOk = this.escapeAttr(confirmLabel);
+        const titleColor = tone === 'warn' ? ' style="color:#a01c1c;margin-top:0"' : ' style="margin-top:0"';
+        d.innerHTML = `<h3 id="r4ConfirmTitle"${titleColor}>${safeTitle}</h3>` +
+          `<p class="item-desc" style="line-height:1.5">${safeMsg}</p>` +
+          `<div class="county-choices"><button type="button" class="btn-subtle" data-r4-cancel>${safeCancel}</button>` +
+          `<button type="button" class="btn-primary" data-r4-ok>${safeOk}</button></div>`;
+        (host || document.body).append(d);
+        let settled = false;
+        const done = ok => {
+          if (settled) return;
+          settled = true;
+          try { d.close(); } catch {}
+          d.remove();
+          resolve(ok);
+        };
+        d.querySelector('[data-r4-cancel]').onclick = () => done(false);
+        d.querySelector('[data-r4-ok]').onclick = () => done(true);
+        d.addEventListener('cancel', ev => { ev.preventDefault(); done(false); });
+        d.showModal();
+      });
     },
 
     wardrobeFields(ch) {

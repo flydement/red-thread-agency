@@ -421,6 +421,35 @@
     }
     return {ok:true,msg:'已购买「'+row.name+'」，个人钱包支出 ¥'+row.price.toLocaleString('zh-CN')+'。请在我的外观中使用。'};
   }
+  function workshopSetCount(actorId){
+    const slots=window.M3Body?.slots?.(actorId)||{};
+    return workshop.filter(row=>slots[row.part]?.id===row.id).length;
+  }
+  function workshopReaction(actorId,scene='street'){
+    const a=N().lookup?.(actorId)||N().actor?.();
+    if(!a||a.id!==actorId||!canView(workshop[0],a))return null;
+    const count=workshopSetCount(actorId);
+    if(count<3)return null;
+    const tier=count>=workshop.length?12:count>=6?6:3;
+    const lines={
+      theatre:{
+        3:'后台议论纷纷：这套绯红缀饰一上灯就抢了风头。',
+        6:'半套「红杏出墙」在舞台追光下格外醒目，台下掌声久久未歇。',
+        12:'十二件全套齐鸣，全场都记住了今晚这抹绯红暖金。'
+      },
+      date:{
+        3:'对方多看了你两眼，笑着说今晚的搭配很用心。',
+        6:'暧昧的目光总落在你身上，连对话都慢了半拍。',
+        12:'全套「红杏出墙」气场全开，今晚的约会注定让人难忘。'
+      },
+      street:{
+        3:'路人频频回头，街角的暖灯也像在为你打光。',
+        6:'街头橱窗映出绯红与暖金的层次，回头率一路飙升。',
+        12:'十二件齐穿走过街市，连老店掌柜都忍不住赞一声绝配。'
+      }
+    };
+    return {count,total:workshop.length,tier,text:(lines[scene]||lines.street)[tier]};
+  }
   I().registerAll([...catalog,...workshop,workshopSupply]);
-  window.M3Clothing=Object.freeze({categories,kinds,catalog,workshop,workshopSupply,workshopLimits,buy,canView,quote,productArt,oldSlotItem,workshopOwned,orderWorkshop,orderWorkshopSupply});
+  window.M3Clothing=Object.freeze({categories,kinds,catalog,workshop,workshopSupply,workshopLimits,buy,canView,quote,productArt,oldSlotItem,workshopOwned,workshopSetCount,workshopReaction,orderWorkshop,orderWorkshopSupply});
 })();

@@ -13,15 +13,12 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-  queue: max
-
-
 jobs:
   regression:
     if: github.ref == 'refs/heads/R4'
+    concurrency:
+      group: r4-regression-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -50,4 +47,8 @@ jobs:
   deploy:
     needs: regression
     if: github.ref == 'refs/heads/R4'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+      queue: max
     uses: flydement/red-thread-agency/.github/workflows/pages-shared.yml@main

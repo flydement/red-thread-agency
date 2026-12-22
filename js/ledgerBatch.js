@@ -106,13 +106,17 @@
       ui.closeModal();
       (trigger?.isConnected?trigger:document.getElementById(trigger?.id))?.focus({preventScroll:true});
     });
-    submit.addEventListener('click',()=>{
+    submit.addEventListener('click',async()=>{
       if(done||busy||eng.state!==state)return;
       const action=picker.value,chosen=picked();
       if(!chosen.length)return;
       const quoted=chosen.reduce((n,p)=>n+p.cost,0);
       const effect=action==='end'?(kind==='dating'?'分手双方会回到名册，并互记前任。':'结束联络不记前任；已存在的其他关系不变。'):'不符合条件的仍留在原列表。';
-      if(action==='end'&&!window.confirm(`确认对勾选的 ${chosen.length} 对执行「${label(kind,action)}」？${effect}`))return;
+      if(action==='end'){
+        const msg=`确认对勾选的 ${chosen.length} 对执行「${label(kind,action)}」？${effect}`;
+        const ok=ui.confirmDialog?await ui.confirmDialog({title:'结束关系确认',message:msg,confirmLabel:'确认执行',cancelLabel:'取消',tone:'warn'}):window.confirm(msg);
+        if(!ok)return;
+      }
       if(eng.state!==state)return;
       if(quoted>state.money){update();return;}
       busy=true;

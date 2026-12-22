@@ -160,9 +160,11 @@
     };
     submit.addEventListener('click',()=>execute([...box.querySelectorAll('input:checked')]
       .map(input=>plan?.pairs[Number(input.value)]?.key).filter(Boolean)));
-    all.addEventListener('click',()=>{
+    all.addEventListener('click',async()=>{
       if(!plan?.pairs.length)return;
-      if(!window.confirm(`为当前全部 ${plan.pairs.length} 对合格候选${labels[plan.mode]}？未配到或未办成的人仍留在名册。`))return;
+      const msg=`为当前全部 ${plan.pairs.length} 对合格候选${labels[plan.mode]}？未配到或未办成的人仍留在名册。`;
+      const ok=window.GameUI?.confirmDialog?await window.GameUI.confirmDialog({title:'批量操作确认',message:msg,confirmLabel:'确认执行',cancelLabel:'取消'}):window.confirm(msg);
+      if(!ok)return;
       execute(plan.pairs.map(row=>row.key));
     });
     refresh();

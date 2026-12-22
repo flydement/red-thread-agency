@@ -168,10 +168,13 @@ function show(){
   };
   get('Lock').onclick=()=>{session=null;pending=null;clearTimeout(timer);status('已暂停同步，本地仍会照常保存。');};
   get('Cloud').onclick=()=>void reconcile('cloud',true);
-  get('Local').onclick=()=>{
+  get('Local').onclick=async()=>{
     if(!pending||busy)return;
-    if(pending.liveNeedsConfirm&&!window.confirm('上传当前页尚未保存的进度？这不会覆盖手机本地存档。'+
-      (pending.revision?'云端原进度将被替换。':'')))return;
+    if(pending.liveNeedsConfirm){
+      const msg='上传当前页尚未保存的进度？这不会覆盖手机本地存档。'+(pending.revision?'云端原进度将被替换。':'');
+      const ok=window.GameUI?.confirmDialog?await window.GameUI.confirmDialog({title:'上传进度确认',message:msg,confirmLabel:'确认上传',cancelLabel:'取消'}):window.confirm(msg);
+      if(!ok)return;
+    }
     void reconcile('local',true);
   };
   get('Close').onclick=()=>ui.closeModal();

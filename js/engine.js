@@ -2409,13 +2409,15 @@
       for(const ids of pairs){
         if(!Array.isArray(ids)||ids.length!==2||!ids[0]||!ids[1]||ids[0]===ids[1])continue;
         const people=ids.map(id=>roster.get(id)?.[0]);
-        if(people.every(Boolean)&&people.some(p=>Number.isFinite(p.age)&&p.age<18))for(const id of ids)result.add(id);
+        if(people.every(Boolean)&&people.some(p=>Number.isFinite(p.age)&&p.age<18)){
+          for(const p of people)if(Number.isFinite(p.age)&&p.age<18)result.add(p.id);
+        }
       }
       return result;
     }
 
     matchboardFriendRestriction(a,b,blocked=this.matchboardUnderageFriendIds()) {
-      if(blocked.has(a)||blocked.has(b))return '与未成年人登记为朋友后，双方暂不进入红娘相亲名单。';
+      if(blocked.has(a)||blocked.has(b))return '未成年人暂不进入红娘相亲名单。';
       if(this.isFriendPair(a,b))return '双方已是朋友，请从朋友台账推进，不再安排相亲。';
       return '';
     }
