@@ -465,3 +465,22 @@
   background:rgba(250,245,235,0.95); border:1px solid #d6c9b8;
   color:var(--text-main,#2f2419); box-shadow:0 2px 6px rgba(47,36,25,0.08);
 }
+
+/* M3.218.11: per-person wear sub-folds */
+.m321811-wear-person {
+  border:1px solid #e0d3c2; border-radius:8px; background:#fffdf9; overflow:hidden;
+}
+.m321811-wear-person-summary {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  min-height:38px; padding:6px 10px; font-size:13px; font-weight:600;
+  color:var(--text-main,#2f2419); cursor:pointer; list-style:none; text-align:left;
+}
+.m321811-wear-person-summary::-webkit-details-marker { display:none; }
+.m321811-wear-person-summary > span:first-child::before {
+  content:'▸'; display:inline-block; width:13px; color:var(--text-muted,#6b5c4d); font-size:11px;
+}
+.m321811-wear-person[open] > summary > span:first-child::before { content:'▾'; }
+.m321811-wear-person > .m32189-wear-grid,
+.m321811-wear-person > .m32188-wear-grid {
+  padding:6px 8px 8px; border-top:1px solid #ede2d4;
+}

@@ -133,7 +133,8 @@
       if(!keys.length||!health||!e||!people.length){
         summary.hidden=true;summary.innerHTML='';return;
       }
-      const wasOpen=Boolean(summary.querySelector('details[open]'));
+      const wasOpen=Boolean(summary.querySelector('details.m32189-wear-fold[open]'));
+      const openPeople=new Set([...summary.querySelectorAll('details.m321811-wear-person[open]')].map(d=>d.dataset.personId));
       const counts=Object.fromEntries(keys.map(k=>[k,1]));
       const plans=people.map(p=>health.preview(e,p,counts,keys.length));
       const groups=[];
@@ -143,26 +144,31 @@
         const state=health.read?.(e,person.id);
         if(!state)continue;
         const rows=[];
+        let low=false;
         for(const [id,label,value,clean,cost] of [['overall','个人',state.overall,state.overallCleanliness,loss.overall],
           ...state.parts.map(pt=>[pt.id,pt.label,pt.value,pt.cleanliness,loss.parts?.[pt.id]])]){
           if(!cost||(!cost.health&&!cost.clean))continue;
           const after=Math.max(0,value-cost.health),tidy=Math.max(0,clean-cost.clean);
-          if(cost.health&&after<=20)hasLow=true;
+          if(cost.health&&after<=20){hasLow=true;low=true;}
           rows.push({label,value,clean,healthLoss:cost.health,cleanLoss:cost.clean,after,tidy});
         }
-        if(rows.length)groups.push({name:person.name,rows});
+        if(rows.length)groups.push({id:String(person.id),name:person.name,rows,low});
       }
       if(!groups.length){
         summary.hidden=true;summary.innerHTML='';return;
       }
       const meta=keys.length+' 项 · '+groups.length+' 人'+(hasLow?'<span class="m32189-wear-low"> · 健康偏低</span>':'');
-      const body=groups.map(g=>'<div class="m32189-wear-person"><div class="m32189-wear-name">'+html(g.name)+'</div>'+
-        '<div class="m32189-wear-grid">'+g.rows.map(r=>{
-          const segs=[];
-          if(r.healthLoss)segs.push('<span class="'+(r.after<=20?'m32189-wear-low':'')+'">健康 '+r.value+'→'+r.after+'</span>');
-          if(r.cleanLoss)segs.push('<span>整洁 '+r.clean+'→'+r.tidy+'</span>');
-          return '<div class="m32189-wear-row"><strong>'+html(r.label)+'</strong><span>'+segs.join(' · ')+'</span></div>';
-        }).join('')+'</div></div>').join('');
+      const renderRows=rows=>'<div class="m32189-wear-grid">'+rows.map(r=>{
+        const segs=[];
+        if(r.healthLoss)segs.push('<span class="'+(r.after<=20?'m32189-wear-low':'')+'">健康 '+r.value+'→'+r.after+'</span>');
+        if(r.cleanLoss)segs.push('<span>整洁 '+r.clean+'→'+r.tidy+'</span>');
+        return '<div class="m32189-wear-row"><strong>'+html(r.label)+'</strong><span>'+segs.join(' · ')+'</span></div>';
+      }).join('')+'</div>';
+      const body=groups.length===1
+        ?'<div class="m32189-wear-person"><div class="m32189-wear-name">'+html(groups[0].name)+' · '+groups[0].rows.length+' 项'+(groups[0].low?'<span class="m32189-wear-low"> · 健康偏低</span>':'')+'</div>'+renderRows(groups[0].rows)+'</div>'
+        :groups.map(g=>'<details class="m321811-wear-person" data-person-id="'+html(g.id)+'"'+(openPeople.has(g.id)?' open':'')+'>'+
+          '<summary class="m321811-wear-person-summary"><span>'+html(g.name)+'</span><span class="m32189-wear-meta">'+g.rows.length+' 项'+(g.low?'<span class="m32189-wear-low"> · 健康偏低</span>':'')+'</span></summary>'+
+          renderRows(g.rows)+'</details>').join('');
       summary.hidden=false;
       summary.innerHTML='<details class="m32189-wear-fold"'+(wasOpen?' open':'')+'>'+
         '<summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+meta+'</span></summary>'+
