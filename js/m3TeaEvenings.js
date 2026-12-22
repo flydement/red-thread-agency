@@ -48,7 +48,8 @@
  }
  const status=r=>['pending','accepted'].includes(r.status)?r.day!==S().day?'expired':situation(r)?'changed':r.status:r.status;
  const conflicts=(r,people= r.ids)=>rows().find(x=>x.id!==r.id&&x.day===r.day&&['accepted','done'].includes(status(x))&&people.some(id=>member(x,id)));
- function make(kind,other){
+ function make(kind,other){const tx=window.M3VenueInvites?.saveAction;return tx?tx(E(),()=>makeDraft(kind,other),'存档未写入，本次茶叙预约未变动。'):fail('存档事务暂不可用。');}
+ function makeDraft(kind,other){
    const a=N().actor(),day=S().day;
    if(!venue()||!ready(a))return fail('请用成年人物本人到老街茶馆发起。');
    if(!Object.hasOwn(labels,kind))return fail('请选择预约种类。');
@@ -72,9 +73,10 @@
      return fail('这组人今天已收到过这类预约，不再重复发送。');
    window.M3StreetPlay?.migrateLegacy();
    S().m334TeaEvenings=[r,...rows().filter(x=>day-x.day<=14&&x.day<=day)].slice(0,180);
-   N().save();return ok('已发出预约。可以在下方分别代入受邀者答复，也可从本人来信处理。');
+   return ok('已发出预约。可以在下方分别代入受邀者答复，也可从本人来信处理。');
  }
- function act(id,action,asId=''){
+ function act(id,action,asId=''){const tx=window.M3VenueInvites?.saveAction;return tx?tx(E(),()=>mutate(id,action,asId),'存档未写入，本次茶叙预约未变动。'):fail('存档事务暂不可用。');}
+ function mutate(id,action,asId=''){
    const a=N().actor(),r=rows().find(x=>x.id===id);
    if(!a||!r||!member(r,a.id))return fail('该预约不属于当前本人。');
    if(asId&&(!venue()||!ready(a)||a.id!==r.host||asId===a.id||!member(r,asId)||!['confirm','refuse','check'].includes(action)))
@@ -85,14 +87,14 @@
    if(action==='revoke'||action==='refuse'){
      if((action==='revoke')!==(answering===r.host))return fail('请使用有权作此操作的本人身份。');
      r.status=action==='revoke'?'cancelled':'refused';
-     N().save();return ok(action==='revoke'?'发起人撤回了预约。':'已谢绝，整桌取消。不扣数值。');
+     return ok(action==='revoke'?'发起人撤回了预约。':'已谢绝，整桌取消。不扣数值。');
    }
    if(action==='confirm'){
      if(phase!=='pending'||confirmed.includes(answering))return fail('本人已答复或预约已确认。');
      if(conflicts(r))return fail('参加者与今晚另一场预约冲突，未确认。');
      r.accepted=[...confirmed,answering];
      if(r.accepted.length===r.ids.length)r.status='accepted';
-     N().save();return ok(r.status==='accepted'?'所有人已各自同意。今晚到老街茶馆签到，发起人也可逐位勾选。':'已记录本人同意，仍须等待其他人。');
+     return ok(r.status==='accepted'?'所有人已各自同意。今晚到老街茶馆签到，发起人也可逐位勾选。':'已记录本人同意，仍须等待其他人。');
    }
    if(action==='check'){
      if(phase!=='accepted'||confirmed.length!==r.ids.length||!venue()||S().period!==2)
@@ -100,7 +102,7 @@
      if(here.includes(answering))return fail(asId?'这位受邀者已经签到。':'本人已经签到。');
      r.checked=[...here,answering];
      if(r.checked.length===r.ids.length){r.status='done';window.M3StreetPlay?.recordLegacy('teaEvening',r,r.ids);}
-     N().save();return ok(r.status==='done'?'全员已签到，今晚的茶馆小聚已完成。':asId?name(asId)+' 已签到，等其他人到场。':'本人已签到，等其他人到场。');
+     return ok(r.status==='done'?'全员已签到，今晚的茶馆小聚已完成。':asId?name(asId)+' 已签到，等其他人到场。':'本人已签到，等其他人到场。');
    }
    return fail('无法识别此操作。');
  }

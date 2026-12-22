@@ -46,7 +46,7 @@
   const mayQuickAccept=(a,b,place)=>quickPlaces.has(place)&&availability(a,b)&&b.n2OutingQuickOptIn===true&&
     [a,b].every(p=>p.age>=18&&N().playable(p)&&p.willingness!==0&&!p.needsParentConfirm&&!p.countyHouseholdPressure&&!N().isNearDeath(p.id))&&
     N().conversationKing(a);
-  function send(targetId,place,day){
+  function send(targetId,place,day,{persist=true}={}){
     const a=N().actor(),b=person(targetId),offer=Object.hasOwn(places,place)?places[place]:null;
     if(!a||!availability(a,b)||!N().known(b.id))return fail('只能邀请已认识、愿意往来的成年人物。');
     if(!offer||!Number.isSafeInteger(day)||day<today()||day>today()+6)return fail('请从未来七天中选一天。');
@@ -59,7 +59,7 @@
     state.n2Outings=[...rows().filter(r=>r.day>=today()-30),{
       id,from:a.id,to:b.id,place,day,status:quick?'accepted':'invited',created:today(),source,attendance:[],...(discount?{thriftyFare:true}:{})
     }];
-    if(!saved()){
+    if(persist&&!saved()){
       if(before===undefined)delete state.n2Outings;else state.n2Outings=before;
       e.uid=priorUid;
       return fail('未能保存，邀约没有寄出。');

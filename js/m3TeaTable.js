@@ -36,13 +36,16 @@
    typeof r.from==='string'&&typeof r.to==='string'&&Object.hasOwn(topics,r.topic)&&Number.isInteger(r.choice)&&r.choice>=0&&r.choice<3);
   return {a,day,pairs,drafts,recent};
  }
- function store(c){window.M3StreetPlay?.migrateLegacy();S().m333TeaTable={day:c.day,pairs:c.pairs,drafts:c.drafts,recent:c.recent.slice(0,120)};N().save();}
+ function store(c){window.M3StreetPlay?.migrateLegacy();S().m333TeaTable={day:c.day,pairs:c.pairs,drafts:c.drafts,recent:c.recent.slice(0,120)};}
  const ownDraft=c=>Object.hasOwn(c.drafts,c.a.id)?c.drafts[c.a.id]:null;
  const mayTalk=(a,b)=>eligible(a)&&eligible(b)&&a.id!==b.id&&N().known(b.id)&&!N().isNearDeath(a.id);
  const pairDone=(c,b)=>Object.hasOwn(c.pairs,pair(c.a.id,b.id));
  const counted=(c,id=c.a.id)=>Object.values(c.pairs).filter(row=>Array.isArray(row)&&row.includes(id)).length;
  const closed=(c,b)=>pairDone(c,b)||counted(c)>=3||counted(c,b.id)>=3;
  function act(action,value='',chosenTopic=''){
+  const tx=window.M3VenueInvites?.saveAction;return tx?tx(E(),()=>mutate(action,value,chosenTopic),'存档未写入，本次茶话未变动。'):fail('存档事务暂不可用。');
+ }
+ function mutate(action,value='',chosenTopic=''){
   const c=current();if(!c)return fail('只有白天在老街茶馆的成年人物本人才能拼桌。');
   if(action==='cancel'){
    delete c.drafts[c.a.id];store(c);return ok('已结束这桌茶话，不增加数值。');

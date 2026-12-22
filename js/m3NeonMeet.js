@@ -92,7 +92,7 @@
  const matchedToday=(c,id)=>c.encounters.some(r=>r.day===c.day&&r.ids.includes(id));
  const interests=r=>[...new Set((Array.isArray(r?.interest)?r.interest:[]).filter(id=>r.ids.includes(id)))];
  const followReady=r=>interests(r).length===2;
- const save=c=>{window.M3StreetPlay?.migrateLegacy();S().m332NightMeet={today:c.day,picks:c.picks,encounters:c.encounters};N().save();};
+ const save=c=>{window.M3StreetPlay?.migrateLegacy();S().m332NightMeet={today:c.day,picks:c.picks,encounters:c.encounters};};
  function matchPair(c,who){
    const ids=[c.a.id,who.id].sort();
    delete c.picks[c.a.id];delete c.picks[who.id];
@@ -100,7 +100,8 @@
    N().recognize(who);
    save(c);return ok('你们选中了彼此，可以一起聊两句。');
  }
- function act(action,value='',sessionDay){
+ function act(action,value='',sessionDay){const tx=window.M3VenueInvites?.saveAction;return tx?tx(E(),()=>mutate(action,value,sessionDay),'存档未写入，本次邀约未变动。'):fail('存档事务暂不可用。');}
+ function mutate(action,value='',sessionDay){
    const c=context(sessionDay);
    if(!c)return fail('请用符合条件的成年人物本人，在滨江夜市操作。');
    const {a,b,match}=c;
@@ -135,7 +136,7 @@
    }
    if(action==='invite'){
      if(match.sent||!followReady(match))return fail('须双方都愿再见，而且还没发过邀约。');
-     const result=window.N2Life.send(b.id,'night_market',c.day);
+     const result=window.N2Life.send(b.id,'night_market',c.day,{persist:false});
      if(!result.ok)return result;
      match.sent=true;save(c);return result;
    }
