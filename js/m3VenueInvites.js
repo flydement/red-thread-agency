@@ -37,7 +37,7 @@
   // These actions can affect other gameplay subsystems. Retain the original
   // save graph and restore its object identities if the single write fails.
   function saveAction(e,run,failure='存档未写入，本次邀约和相关数值均未变动。'){
-    const seen=new WeakSet(),before=[],queue=[e.state],uid=e.uid;
+    const state=e.state,seen=new WeakSet(),before=[],queue=[state],uid=e.uid;
     while(queue.length){
       const object=queue.pop();
       if(!object||typeof object!=='object'||seen.has(object))continue;
@@ -53,7 +53,7 @@
         for(const key of Reflect.ownKeys(object))if(!Object.hasOwn(properties,key))delete object[key];
         Object.defineProperties(object,properties);
       }
-      e.uid=uid;
+      e.state=state;e.uid=uid;window.R4Index?.invalidate?.(e);
     };
     try{
       const out=run();

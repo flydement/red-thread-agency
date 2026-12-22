@@ -163,6 +163,13 @@
  function finish(d,confirmations,{persist=true}={}){
   if(!Array.isArray(confirmations))return bad('请逐位确认。');
   if(d&&settledDrafts.has(d))return bad('本次确认已结算，请发起新活动。');
+  if(persist){
+   const transaction=window.M3VenueInvites?.saveAction;
+   if(!transaction)return bad('存档事务暂不可用，未结算。');
+   const result=transaction(E(),()=>finish(d,confirmations,{persist:false}),'存档未写入，本次街景活动未结算，可重新确认。');
+   if(!result?.ok&&d)settledDrafts.delete(d);
+   return result;
+  }
   const check=checked(d,confirmations);
   if(typeof check==='string')return bad(check);
   const {people,rule,energy}=check,a=people[0];
@@ -183,7 +190,6 @@
   migrateLegacy();
   record(d.scene,d.kind,people.map(p=>p.id),rule.title);
   settledDrafts.add(d);
-  if(persist)N().save();
   return {...ok(d.kind==='social'?venues[d.scene][3]+(d.way==='twist'?' 你们试了即兴玩法。':''):'活动已完成，没有改变关系或触发生育。'),
     receipt:{sessions:1,participants:people.length,perPerson:d.kind==='social'?0:1,total:integer(counts(a.id)?.[d.scene]?.[d.kind])}};
  }

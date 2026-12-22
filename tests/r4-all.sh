@@ -6,6 +6,7 @@ for script in js/*.js js/*.mjs js/vendor/*.js; do node --check "$script"; done
 node tests/check-version-sync.cjs
 node tests/r4-47-cache-check.cjs
 node tests/r4-58-cache-history.cjs
+node tests/r4-59-street-rollback.cjs
 node tests/r4-48-batch.cjs
 node tests/r4-49-confirm.cjs
 node tests/r4-50-conflict.cjs
