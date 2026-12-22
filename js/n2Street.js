@@ -2198,8 +2198,11 @@
           plan.wear=wear;plan.energy=model.energyCost(actor.id,5,{bodyActivity:'intimacy',intimacyPartners:[actor,attendant],categoryItems:count}).cost;
           const restriction=window.M386ExperienceDetails?.healthBlock(e,[actor,attendant],{types:[key],activity:'bath_scrub'})||
             health.treatmentBlock(e,[actor],[key])||health.checkWear(e,[[actor,wear]]);
-          if(restriction||before.energy<=0||before.energy<plan.energy)
-            return fail((restriction||'精力不足。')+' 本次搓澡已取消，未扣款。');
+          if(restriction||before.energy<=0||before.energy<plan.energy){
+            // Cleaning is never blocked by low health or low energy; skip only the optional extra offer.
+            plan.key=null;plan.wear=null;plan.energy=0;
+            return settle(plan);
+          }
           const risk=[{label:'个人',value:before.health.overall,loss:wear.overall.health},
             ...before.health.parts.map(p=>({...p,loss:wear.parts[p.id]?.health||0}))]
             .filter(p=>p.loss>0&&p.value-p.loss<=20);
