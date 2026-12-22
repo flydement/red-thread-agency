@@ -18,12 +18,24 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    return {fist:h.partsForType('fist'),intox:h.partsForType('intoxication'),oral:h.partsForType('oral'),map:h.partLabels('fist'),
      rates:h.charges({intoxication:1},1)};
   });
+  const model=await p.evaluate(()=>{
+    const h=M3174ProfileHealth,id='status-proof';
+    const sample={day:4,n2:{profiles:{['p:'+id]:{health174:{overall:0,
+      parts:{hands:30,feet:0,anus:15},cleanliness:{overall:20,parts:{hands:70}},
+      conditions:{stage_anal_injury:{completed:0,lastDay:null}}}}}}};
+    const before=h.multiplier({state:sample},[{id}],['hand']);
+    h.recoverDay(sample);const q=h.read({state:sample},id);
+    const get=k=>q.parts.find(p=>p.id===k).value;
+    return {before,overall:q.overall,clean:q.overallCleanliness,hp:['hands','feet','anus'].map(get)};
+  });
+  assert(Math.abs(model.before-(.7+.0015*(24+60)))<1e-10);
+  assert.deepEqual([model.overall,model.clean,model.hp],[0,70,[40,0,15]]);
   assert.deepEqual(setup.fist,['pelvis']);
   assert.deepEqual(setup.map,['阴部']);
   assert.deepEqual(setup.intox,['upper','head','mouth']);
   assert.deepEqual(setup.oral,['mouth']);
   assert.deepEqual(setup.rates.overall,{health:1,clean:4});
-  assert.match(await p.locator('[data-m3187-type="fist"]').textContent(),/阴部/);
+  assert.match(await p.locator('[data-m398-type][value="fist"] + span').textContent(),/阴部/);
   assert((await p.evaluate(()=>pwTest.act(['fist']))).ok);
   const r=p.locator('#m3186Settlement');
   assert.match(await r.innerText(),/阴部健康度[\s\S]*−6 点[\s\S]*阴部整洁度[\s\S]*−18 点/);
@@ -55,7 +67,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const id=N2.actor().id,foot=M3174ProfileHealth.read(GameEngine,id).parts.find(x=>x.id==='feet');
     return [foot.value,foot.cleanliness,N2.balance(id,'personal')];
   });
-  assert.deepEqual(fixed,[100,60,100]);
+  assert.deepEqual(fixed,[60,60,100]);
   assert.deepEqual(errors,[]);
   await p.close();console.log('PASS mapped wear, committed receipt, low-health confirmation and overnight caps',width,height);
  }

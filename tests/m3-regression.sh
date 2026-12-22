@@ -6,7 +6,7 @@ for script in js/*.js js/*.mjs js/vendor/*.js; do node --check "$script"; done
 for test in m3-render-save m3-scene-loading m3-roster-load m3-storage-quota m3-match-index m3-desk \
   dossier-search-v112 same-sex-pool-v112 m3195-cloud-recovery m3196-large-save-import m3197-fast-forward-save \
   m3197-year-skip-timers m3126-wardrobe m3129-friends m3202-age-distribution \
-  divorce-custody-v57 m3205-old-town; do
+  divorce-custody-v57 m3205-old-town m3201-bath-scrub m3188-bath-cafe m3199-bath-pool-solo m3211-bath-duo; do
   echo "Running $test"
   node "tests/$test.cjs"
 done

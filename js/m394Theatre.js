@@ -231,6 +231,19 @@
       appeal:band(N().effectiveStat(id,'appeal'),styleBands)};
   }
   const bonusLabels={body:'身体值',flirt:'风骚值',appeal:'性感值'};
+  function theatreWear(star,people,programs){
+    const health=window.M3174ProfileHealth;
+    const stageRegion=key=>key==='chest_show'?'chest':key==='strip_dance'?'exposure':'stage_body';
+    return health?.batch(programs.flatMap(key=>[star,...people].map(person=>
+      (theatreParts(key)?{person,loss:stageLoss(key)}:
+        {person,counts:{[stageRegion(key)]:1},occurrences:1,stage:true}))))||[];
+  }
+  function parkWear(star,people,programs){
+    return window.M3174ProfileHealth?.batch(programs.flatMap(key=>[
+      {person:star,counts:{[parkPrograms[key].region]:Math.max(1,people.length)},stage:true},
+      ...(parkPrograms[key].contact?people.map(person=>({person,counts:{[parkPrograms[key].peerRegion||parkContacts(key)[0]]:1},stage:true})):[])
+    ]))||[];
+  }
   function quote(e,id,programs,audience,interactions){
     const tally=S().summary(e,id).types;
     const rates=bonusRates(e,id);
@@ -255,10 +268,7 @@
     }
     // The performer pays body wear once per real participant; a solo show still has one base wear.
     // Pure watchers never consume health or cleanliness and never count as interaction.
-    const n=people.length,worn=health?.batch(programs.flatMap(key=>[
-      {person:star,counts:{[parkPrograms[key].region]:Math.max(1,n)},stage:true},
-      ...(parkPrograms[key].contact?people.map(person=>({person,counts:{[parkPrograms[key].peerRegion||parkContacts(key)[0]]:1},stage:true})):[])
-    ]))||[];
+    const n=people.length,worn=parkWear(star,people,programs);
     const warning=health?.checkWear(e,worn,{confirmLow:true});
     if(warning)return fail(warning);
     const priorStats=s.m393PerformanceStats,priorReceipt=s.m394Theatre,priorXP=s.m36Experience;
@@ -350,10 +360,7 @@
       }
     }
     const health=window.M3174ProfileHealth;
-    const stageRegion=key=>key==='chest_show'?'chest':key==='strip_dance'?'exposure':'stage_body';
-    const wear=health?.batch(programs.flatMap(key=>[star,...interact.map(id=>byId.get(id))].map(person=>
-      (theatreParts(key)?{person,loss:stageLoss(key)}:
-        {person,counts:{[stageRegion(key)]:1},occurrences:1,stage:true}))))||[];
+    const wear=theatreWear(star,interact.map(id=>byId.get(id)),programs);
     const warning=health?.checkWear(c.e,wear,{confirmLow:true});
     if(warning)return fail(warning);
     const personal={source:'personal'},marketProps=c.venue==='market'&&interact.length?propTotal(programs):0;
@@ -549,6 +556,12 @@
           valid?'本场预计收入 '+yen(quote(c.e,c.a.id,i.programs,watch.length,i.interact.length).reduce((a,r)=>a+r.total,0n))+
             (props&&i.interact.length?' · 每位互动者另付道具费 '+yen(props):''):
             '已选 '+i.audience.length+' 位观众、'+i.interact.length+' 位互动者';
+        if(valid){
+          const peers=(mode==='watch'?(join.checked?[c.a]:[]):i.interact.map(id=>roster.get(id))).filter(Boolean);
+          const wear=venue==='park'?parkWear(lead,peers,i.programs):theatreWear(lead,peers,i.programs);
+          const preview=window.M3174ProfileHealth?.describeWear(c.e,wear);
+          if(preview)at('m394Quote').textContent+=' · 扣减预览：'+preview;
+        }
       }
       at('m394Finish').disabled=!valid||selected('confirm').length!==ids.length;
     }

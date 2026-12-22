@@ -24,12 +24,12 @@
     if(!Number.isSafeInteger(delta)||!delta)return;
     frame(e)?.wallet.push({id,source,delta});
   }
-  function note(e,people,title='互动结算',stage=false){
+  function note(e,people,title='互动结算',stage=false,modal=false){
     const current=window.N2?.actor?.()?.id||'';
     if(current&&!people.some(p=>(p?.id??p)===current))return;
     const next=frame(e);
     if(!next)return;
-    next.claim={current,title,stage};
+    next.claim={current,title,stage,modal};
   }
   function report(before,after,id,how,wallet=[]){
     const a=person(before,id),b=person(after,id),x=ledger(before,id),y=ledger(after,id);
@@ -125,15 +125,21 @@
     if(!old||!now)return;
     const result=report(old,now,c.current,c,f.wallet);
     if(!result)return;
-    show(c.title,result,c.current);
+    show(c.title,result,c.current,c.modal);
   }
-  function show(title,{gain,spent,score},id){
+  function show(title,{gain,spent,score},id,modal=false){
     document.getElementById('m3186Settlement')?.remove();
     const el=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
-    const receipt=el('aside');receipt.id='m3186Settlement';receipt.setAttribute('aria-label',title);
+    const receipt=el(modal?'dialog':'aside');receipt.id='m3186Settlement';receipt.setAttribute('aria-label',title);
     const head=el('header'),status=el('h2',title),close=el('button','关闭');close.type='button';close.className='btn-subtle';
     status.setAttribute('role','status');
-    close.onclick=()=>receipt.remove();head.append(status,close);receipt.append(head);
+    const dismiss=()=>{if(modal&&receipt.open)receipt.close();receipt.remove();};
+    close.onclick=dismiss;head.append(status,close);receipt.append(head);
+    if(modal){
+      receipt.classList.add('m3211-settlement-modal');
+      receipt.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
+      receipt.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();dismiss();}});
+    }
     const grid=el('div');grid.className='m3186-settlement-columns';
     for(const [title,rows] of [['获得',gain],['消耗',spent],['本次评分',score]]){
       if(title==='本次评分'&&!rows.length)continue;
@@ -147,14 +153,19 @@
     }
     receipt.append(grid);
     const overlay=document.getElementById('modalOverlay'),sheet=document.getElementById('modalSheet');
-    if(sheet&&overlay&&!overlay.classList.contains('is-hidden')){
+    if(modal){
+      if(sheet&&overlay&&!overlay.classList.contains('is-hidden'))sheet.append(receipt);
+      else document.body.append(receipt);
+      receipt.showModal();close.focus({preventScroll:true});
+    }else if(sheet&&overlay&&!overlay.classList.contains('is-hidden')){
       receipt.classList.add('m3186-settlement-inline');sheet.prepend(receipt);sheet.scrollTop=0;
     }else document.body.append(receipt);
 
     // Hide one character's settlement as soon as the player changes identity.
     const observer=new MutationObserver(()=>{
       if((window.N2?.actor?.()?.id||'')!==id||
-        (!receipt.classList.contains('m3186-settlement-inline')&&overlay&&!overlay.classList.contains('is-hidden')))receipt.remove();
+        (modal?sheet?.contains(receipt)&&overlay?.classList.contains('is-hidden'):
+          !receipt.classList.contains('m3186-settlement-inline')&&overlay&&!overlay.classList.contains('is-hidden')))receipt.remove();
       if(!receipt.isConnected)observer.disconnect();
     });
     observer.observe(document.body,{childList:true,subtree:true});

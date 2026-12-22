@@ -521,8 +521,8 @@
   function pelvicRepairReason(actor,e,health){
     if(!adult(actor)||actor.gender!=='F')return '仅限成年女性角色办理。';
     if(!health)return '部位健康系统暂不可用。';
-    if(health.pelvicScore(e,actor.id)===100&&!health.pelvicInjury(e,actor.id))
-      return '对应部位健康度已满，且没有撕裂状态。';
+    if(health.pelvicScore(e,actor.id)>=60&&!health.pelvicInjury(e,actor.id))
+      return '对应部位健康度已达 60，且没有撕裂状态。';
     return '';
   }
   function clinic(ui,notice,focus){
@@ -535,11 +535,12 @@
     const curEnergy=api()?.getEnergy?api().getEnergy(actor.id):100;
     const isND=curEnergy<0,e=window.GameEngine,health=window.M3174ProfileHealth;
     const repairReason=pelvicRepairReason(actor,e,health);
-    const genericParts=(health?.read(e,actor.id).parts||[]).filter(part=>part.value===0&&(part.id!=='pelvis'||actor.gender!=='F'));
+    const currentHealth=health?.read(e,actor.id);
+    const genericParts=[...(currentHealth?.overall===0?[{id:'overall',label:'个人',value:0}]:[]),...(currentHealth?.parts||[])].filter(part=>part.value===0&&(part.id!=='pelvis'||actor.gender!=='F'));
     const genericRows=genericParts.map(part=>({id:'repair-'+part.id,part:part.id,label:part.label+'健康修复',price:200,
-      walletSource:'personal',info:'健康度 0 → 100。个人钱包支付，只恢复这一部位，不改变整洁度。'}));
+      walletSource:'personal',info:'健康度 0 → 60。个人钱包支付，只恢复这一部位，不改变整洁度。'}));
     const genericReason=row=>ageReason||(health?.specialRepairReason?.(e,actor.id,row.part)||'')||
-      (health.read(e,actor.id).parts.find(part=>part.id===row.part)?.value===0?'':'这一部位不需要修复。');
+      ((row.part==='overall'?health.read(e,actor.id).overall:health.read(e,actor.id).parts.find(part=>part.id===row.part)?.value)===0?'':'这一部位不需要修复。');
     const clinicRows=(health?.clinicTreatments||[]).map(service=>({
       id:'clinic-treatment-'+service.id,serviceId:service.id,label:service.label,price:service.price,walletSource:'personal',
       priceLabel:service.price===0?'免费':cash(service.price)+(service.days>1?'/ 次':''),
@@ -556,7 +557,7 @@
         item(ui,actor,terms.revive,reviveReason)+item(ui,actor,terms.recovery,recoveryReason))+
       (actor.gender==='F'||genericRows.length?catalogSection('clinic-parts','部位健康修复',
         (actor.gender==='F'?item(ui,actor,{...terms.pelvicRepair,info:'个人钱包支付。阴部健康度 '+(health?.pelvicScore(e,actor.id)??100)+
-          '/100 → 100/100，清除对应撕裂状态。不改变整洁度。'},repairReason):'')+
+          '/100 → '+Math.max(60,health?.pelvicScore(e,actor.id)??100)+'/100，清除对应撕裂状态。不改变整洁度。'},repairReason):'')+
         genericRows.map(row=>item(ui,actor,row,genericReason(row))).join('')):'')+
       (clinicRows.length?catalogSection('clinic-treatments','特殊状态与疗程',
         clinicRows.map(row=>item(ui,actor,row,clinicReason(row))).join('')):'')+
@@ -588,8 +589,8 @@
             (typeof success==='function'?success():success)},row.id);
         });
         handleRepair(terms.pelvicRepair,()=>pelvicRepairReason(actor,e,health),()=>health.repairPelvic(p),
-          '阴部健康度恢复至 100，已清除对应撕裂状态。');
-        for(const row of genericRows)handleRepair(row,()=>genericReason(row),()=>health.repairPart(p,row.part),row.label+'完成，健康度恢复至 100。');
+          '阴部健康度已修复至至少 60，已清除对应撕裂状态。');
+        for(const row of genericRows)handleRepair(row,()=>genericReason(row),()=>health.repairPart(p,row.part),row.label+'完成，健康度恢复至 60。');
         for(const row of clinicRows)handleRepair(row,()=>clinicReason(row),()=>health.clinicTreat(e,p,row.serviceId),
           ()=>health.clinicProgress(e,actor.id,row.serviceId)||row.label+'完成，已解除对应状态。');
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
@@ -1967,12 +1968,15 @@
     for(let i=out.length-1;i>0;i--){const j=Math.floor(unit()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
-  const bathScrubFee=30;
+  const bathScrubFee=30,fullScrubFee=120;
   const scrubChoices=Object.freeze({mouth:'oral',feet:'foot',hands:'hand',chest:'chest',pelvis:'vaginal',anus:'anal'});
   const bathAttendant=Object.freeze({id:'bath-attendant-m3186',name:'搓澡师傅',age:55,gender:'M',status:'single',orientation:'bisexual'});
-  function bathScrubOffer(e,actor,ids,rng=Math.random){
-    const types=Object.entries(scrubChoices).filter(([id])=>ids.includes(id)).map(([,type])=>type);
-    const chance=types.includes('vaginal')||types.includes('anal') ? .80 : types.length ? .35 : 0;
+  function bathScrubOffer(e,actor,ids,full=false,rng=Math.random){
+    const types=Object.entries(scrubChoices).filter(([id,type])=>full?
+      ['oral','foot','hand','chest'].includes(type)&&!window.M386ExperienceDetails?.healthBlock(e,[actor,bathAttendant],{types:[type],activity:'bath_scrub'})&&
+      !window.M3174ProfileHealth?.checkWear(e,[[actor,window.M3174ProfileHealth.charges({[type]:2},2)]])
+      :ids.includes(id)).map(([,type])=>type);
+    const chance=full?(types.length ? .50 : 0):types.includes('vaginal')||types.includes('anal') ? .80 : types.length ? .35 : 0;
     if(!chance||!window.M3Experience?.enabled(e)||!window.M3Experience.allowed(e,actor,bathAttendant)||
       !window.RelationshipOrientation?.mutual(actor,bathAttendant)||actor.privateDailyIntimacyPreference===false)return null;
     if(rng()>=chance)return null;
@@ -1996,10 +2000,12 @@
     if(!health)return;
     if(tab==='cafe'&&window.M3188BathCafe)return window.M3188BathCafe.open(ui,()=>bathhouse(ui));
     if((tab==='pool'||tab==='guest')&&(!visit||visit.actor!==actor.id||visit.state!==state||visit.day!==state.day)){
-      tab='pool';visit={actor:actor.id,state,day:state.day,guests:bathGuests(e,actor),lines:new Map()};
+      tab='pool';visit={actor:actor.id,state,day:state.day,guests:bathGuests(e,actor),lines:new Map(),recent:[]};
     }
     const guest=visit?.guests?.[guestIndex];
     if(tab==='guest'&&!guest)tab='pool';
+    const duoIds=tab==='guest'&&visit.recent[0]===guestIndex&&visit.recent.length===2?
+      visit.recent.map(i=>visit.guests[i].person.id):null;
     const isKnown=g=>g.familiar||Boolean(api().lookup(g.person.id)&&api().known(g.person.id));
     const guestLabel=(g,i)=>isKnown(g)?g.person.name:'生面孔 '+(i+1);
     const dirty=()=>{
@@ -2024,6 +2030,7 @@
         actions(button('bath-cafe','去二楼小馆'))+wash;
     }else if(tab==='guest'){
       const name=guestLabel(guest,guestIndex),line=visit.lines.get(guestIndex);
+      const duo=duoIds?window.M3188BathCafe?.poolDuoInfo(duoIds):null;
       const solo=line?.chatted?window.M3188BathCafe?.poolSoloInfo(guest.person.id):null;
       body='<section class="county-plan" id="m3186BathGuest"><div class="m3181-bath-npc"><span class="m3181-bath-portrait">'+portrait(guest.person)+'</span>'+
         '<h3 class="section-heading">'+safe(ui,name)+'</h3></div><p class="item-desc" role="status">'+
@@ -2032,7 +2039,10 @@
         actions(bathTopics.map(([key,label])=>button('bath-topic-'+key,label)).join(''))+
         (solo?.ok?actions(button('bath-solo','就在池边一对一',true))+
           '<p class="item-desc">只邀请这位客人，不去二楼抽人；完成每项到账 ¥30。</p>':
-          (solo?.msg?'<p class="item-desc">'+safe(ui,solo.msg)+'</p>':''))+'</section>';
+          (solo?.msg?'<p class="item-desc">'+safe(ui,solo.msg)+'</p>':''))+
+        (duo?.ok?actions(button('bath-duo','就在池边二对一',true))+
+          '<p class="item-desc">最近聊过：'+safe(ui,duo.guests.map(row=>row.p.name).join('、'))+'。三人分别确认。</p>':
+          (duo?.msg?'<p class="item-desc">'+safe(ui,duo.msg)+'</p>':''))+'</section>';
     }else if(tab==='master'){
       body='<div class="county-plan m3181-bath-npc" id="m3181BathMaster"><span class="m3181-bath-portrait m3186-bath-master-face">'+
         '<img width="60" height="60" src="'+bathMasterPath+'" alt="搓澡师傅"></span>'+
@@ -2044,9 +2054,12 @@
           (p.cleanliness===100?' disabled':'')+'><span><strong>'+p.label+'</strong><small>整洁度 '+p.cleanliness+'/100'+
           (p.cleanliness===100?' · 已干净':'')+'</small></span></label>').join('')+'</div>'+
         '<p id="m3183BathQuote" class="item-desc" role="status"></p><button type="submit" class="btn-primary" disabled>付费清洁</button>'+
-        '</form><dialog id="m3202ScrubRequest" class="m344-purchase-dialog m3202-scrub-block" aria-labelledby="m3202ScrubRequestTitle">'+
+        '</form><div class="county-plan"><h3 class="section-heading">全身清洁</h3>'+
+        '<p class="item-desc">'+(dirty()?safe(ui,[{label:'个人',cleanliness:value.overallCleanliness},...value.parts].filter(p=>p.cleanliness<100).map(p=>p.label+' '+p.cleanliness+'→100').join('；')):'个人和各部位整洁度已满。')+'</p>'+
+        '<p class="item-desc">一次恢复个人和所有部位整洁度。符合条件时有 50% 概率收到两次同类额外请求。</p>'+
+        '<button type="button" class="btn-primary" data-scrub-full'+(!dirty()||api().balance(actor.id,'personal')<fullScrubFee?' disabled':'')+'>全身清洁 · '+cash(fullScrubFee)+'</button></div><dialog id="m3202ScrubRequest" class="m344-purchase-dialog m3202-scrub-block" aria-labelledby="m3202ScrubRequestTitle">'+
         '<h4 id="m3202ScrubRequestTitle" tabindex="-1">搓澡师傅的额外请求</h4>'+
-        '<p data-scrub-detail></p><p data-scrub-health></p><p class="item-desc">只从本次勾选的对应部位抽取一项。拒绝会取消本次搓澡，不扣款。</p>'+
+        '<p data-scrub-detail></p><p data-scrub-health></p><p class="item-desc">拒绝会取消本次搓澡，不扣款。</p>'+
         '<div class="m3202-scrub-actions"><button type="button" class="btn-primary" data-scrub-accept>同意并继续</button>'+
         '<button type="button" class="btn-subtle" data-scrub-decline>拒绝并取消</button></div></dialog>'+
         actions(button('bath-pool','去大汤池子'));
@@ -2072,7 +2085,7 @@
             guests=bathGuests(e,actor);
             if(signature(guests)!==old)break;
           }
-          bathhouse(ui,{ok:true,msg:'已刷新池边人物。'},'pool',{...visit,guests,lines:new Map()});
+          bathhouse(ui,{ok:true,msg:'已刷新池边人物。'},'pool',{...visit,guests,lines:new Map(),recent:[]});
         });
         const model=api(),persist=()=>{
           try{return model.save()!==false;}catch{return false;}
@@ -2093,11 +2106,17 @@
             visit.lines.set(guestIndex,{say:canTalk?say:'这会儿想安静歇一会儿，下回再聊吧。',
               chatted:canTalk||Boolean(visit.lines.get(guestIndex)?.chatted)});
           }
+          if(person?Boolean(result?.ok&&result.entry):actor.n2TalkPreference!==false&&guest.person.n2TalkPreference!==false)
+            visit.recent=[guestIndex,...visit.recent.filter(i=>i!==guestIndex)].slice(0,2);
           bathhouse(ui,null,'guest',visit,guestIndex);
         });
         listen(root,'bath-solo',()=>{
           if(!active()||tab!=='guest'||visit?.day!==state.day||!visit.lines.get(guestIndex)?.chatted)return;
           window.M3188BathCafe?.openPoolSolo(ui,guest.person.id,notice=>bathhouse(ui,notice,'guest',visit,guestIndex));
+        });
+        listen(root,'bath-duo',()=>{
+          if(!active()||!duoIds||visit.day!==state.day)return;
+          window.M3188BathCafe?.openPoolDuo(ui,duoIds,notice=>bathhouse(ui,notice,'guest',visit,guestIndex));
         });
         listen(root,'bath-wash',event=>{
           if(!active()||!dirty()||health.freeBathUsed(e,actor.id))return;
@@ -2110,7 +2129,7 @@
         if(!form)return;
         const submit=form.querySelector('[type=submit]'),quote=form.querySelector('#m3183BathQuote'),
           request=root.querySelector('#m3202ScrubRequest'),requestTitle=request.querySelector('h4'),
-          receipt=root.querySelector('#m3202ScrubReceipt');
+          receipt=root.querySelector('#m3202ScrubReceipt'),fullButton=root.querySelector('[data-scrub-full]');
         function cancelDialog(dialog,onCancel){
           dialog.addEventListener('cancel',event=>{event.preventDefault();onCancel();});
           dialog.addEventListener('keydown',event=>{
@@ -2139,6 +2158,7 @@
           const count=chosen().length,total=count*bathScrubFee,balance=model.balance(actor.id,'personal');
           submit.hidden=Boolean(pending);
           submit.disabled=Boolean(pending)||!count||balance<total;
+          fullButton.disabled=Boolean(pending)||!dirty()||balance<fullScrubFee;
           if(!pending&&request.open)request.close();
           quote.textContent=count?'已选 '+count+' 处 · 合计 '+cash(total)+(balance<total?' · 个人钱包余额不足':''):
             low?'请至少勾选一处。':'各部位都已干净，无需付费。';
@@ -2150,32 +2170,32 @@
         });
         const decline=()=>{
           if(!pending||!active())return;
-          fail('已拒绝额外请求，本次搓澡取消，未扣款。');submit.focus({preventScroll:true});
+          const trigger=pending.full?fullButton:submit;
+          fail('已拒绝额外请求，本次搓澡取消，未扣款。');(trigger||submit).focus({preventScroll:true});
         };
         request.querySelector('[data-scrub-decline]').onclick=decline;
         cancelDialog(request,decline);
         request.querySelector('[data-scrub-accept]').onclick=()=>{
           const plan=pending;if(!plan||!active())return;
-          if(dayChanged(plan)||signature(validIds())!==signature(plan.ids)||
+          if(dayChanged(plan)||(!plan.full&&signature(validIds())!==signature(plan.ids))||
             JSON.stringify(current())!==JSON.stringify(plan.before)||eligibility()!==plan.eligibility)
             return fail('当前状态已变化，请重新提交，未扣款。');
           settle(plan);
         };
         const dayChanged=plan=>state.day!==plan.day;
-        form.addEventListener('submit',event=>{
-          event.preventDefault();
-          if(!active()||submit.disabled||pending)return;
-          const ids=validIds();
-          if(!ids.length||ids.length!==chosen().length)return fail('整洁度已变化，请重新选择，未扣款。');
-          const cost=ids.length*bathScrubFee,before=current();
-          const key=bathScrubOffer(e,actor,ids),attendant={...bathAttendant};
-          const plan={ids,key,attendant,day:state.day,cost,before,eligibility:eligibility(),wear:null,energy:0};
+        function order(full){
+          if(!active()||pending||(full?fullButton:submit).disabled)return;
+          const ids=validIds(),count=full?2:1;
+          if(!full&&(!ids.length||ids.length!==chosen().length))return fail('整洁度已变化，请重新选择，未扣款。');
+          const cost=full?fullScrubFee:ids.length*bathScrubFee,before=current();
+          const key=bathScrubOffer(e,actor,ids,full),attendant={...bathAttendant};
+          const plan={ids,key,count,full,attendant,day:state.day,cost,before,eligibility:eligibility(),wear:null,energy:0};
           if(!key)return settle(plan);
           const activityLabel=window.M386ExperienceDetails?.actLabels?.[key]||'亲密互动';
-          const wear=health.charges({[key]:1},1);
+          const wear=health.charges({[key]:count},count);
           wear.overall.clean=0;
           for(const loss of Object.values(wear.parts))loss.clean=0;
-          plan.wear=wear;plan.energy=model.energyCost(actor.id,5,{bodyActivity:'intimacy',intimacyPartners:[actor,attendant],categoryItems:1}).cost;
+          plan.wear=wear;plan.energy=model.energyCost(actor.id,5,{bodyActivity:'intimacy',intimacyPartners:[actor,attendant],categoryItems:count}).cost;
           const restriction=window.M386ExperienceDetails?.healthBlock(e,[actor,attendant],{types:[key],activity:'bath_scrub'})||
             health.treatmentBlock(e,[actor],[key])||health.checkWear(e,[[actor,wear]]);
           if(restriction||before.energy<=0||before.energy<plan.energy)
@@ -2183,12 +2203,14 @@
           const risk=[{label:'个人',value:before.health.overall,loss:wear.overall.health},
             ...before.health.parts.map(p=>({...p,loss:wear.parts[p.id]?.health||0}))]
             .filter(p=>p.loss>0&&p.value-p.loss<=20);
-          request.querySelector('[data-scrub-detail]').textContent='完成一次「'+activityLabel+'」才继续搓澡。额外互动不扣整洁度。确认后支付 '+cash(cost)+'。';
-          request.querySelector('[data-scrub-health]').textContent=risk.length?
-            '健康度提醒：'+risk.map(p=>p.label+' '+p.value+' → '+Math.max(0,p.value-p.loss)).join('；')+'。同意即确认继续。':'';
+          request.querySelector('[data-scrub-detail]').textContent='完成 '+count+' 次「'+activityLabel+'」才继续搓澡。额外互动不扣整洁度。确认后支付 '+cash(cost)+'。';
+          request.querySelector('[data-scrub-health]').textContent='扣减预览：精力 −'+plan.energy+'；'+
+            health.describeWear(e,[[actor,wear]])+(risk.length?'。健康度提醒：有部位将降至 20 或以下，同意即确认继续。':'。');
           pending=plan;refresh();request.showModal();requestTitle.focus({preventScroll:true});
-        });
-        function settle({ids,key,attendant,day,cost,before,wear,energy}){
+        }
+        form.addEventListener('submit',event=>{event.preventDefault();order(false);});
+        fullButton.onclick=()=>order(true);
+        function settle({ids,key,count,full,attendant,day,cost,before,wear,energy}){
           if(!active()||state.day!==day)return;
           pending=null;submit.disabled=true;
           if(request.open)request.close();
@@ -2201,18 +2223,18 @@
           if(!model.pay(cost,actor.id,{source:'personal'}))return fail('个人钱包余额不足，未扣款。');
           if(key){
             state.m36Experience={...state.m36Experience};
-            if(!window.PrivateHistory?.recordMany(e,[actor,attendant],{activity:'bath_scrub',clubActCounts:{[key]:1}})){
+            if(!window.PrivateHistory?.recordMany(e,[actor,attendant],{activity:'bath_scrub',clubActCounts:{[key]:count},occurrences:count})){
               rollback();return fail('额外请求未完成，本次搓澡未扣款。');
             }
             delete state.m36Experience['p:'+attendant.id];
             health.applyWear(p,wear);
             if(energy)model.setEnergy(actor.id,model.getEnergy(actor.id)-energy);
           }
-          health.cleanUp(p,{parts:ids});
+          health.cleanUp(p,{parts:ids,full});
           if(!persist()){rollback();return fail('存档未写入，未扣款，整洁度和活动记录均未改变。');}
-          const extra=key?'额外互动已记录 1 次，不扣整洁度。':'';
+          const extra=key?'额外互动已记录 '+count+' 次，不扣整洁度。':'';
           const after=current();
-          ui.renderAll?.();bathhouse(ui,{ok:true,msg:extra+'已清洁 '+ids.length+' 处，所选部位整洁度恢复到 100。',scrubReceipt:{before,after,cost}},tab,visit);
+          ui.renderAll?.();bathhouse(ui,{ok:true,msg:extra+(full?'全身清洁完成，个人和所有部位整洁度恢复到 100。':'已清洁 '+ids.length+' 处，所选部位整洁度恢复到 100。'),scrubReceipt:{before,after,cost}},tab,visit);
         }
       },{notice,focus:tab==='pool'&&notice?.msg==='已刷新池边人物。'?btnSelector('bath-refresh'):undefined,walletSource:'personal',backTo:()=>tab==='guest'?bathhouse(ui,null,'pool',visit):tab==='hall'?open(ui,'bathhouse'):bathhouse(ui),
         backLabel:tab==='guest'?'返回大汤池子':tab==='hall'?'返回商业街':'返回澡堂菜单'});

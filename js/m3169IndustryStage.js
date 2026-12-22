@@ -154,6 +154,22 @@
     }
     return {result};
   }
+  function industryWear(star,joined,byId,types,trioCast,records){
+    const health=window.M3174ProfileHealth;
+    return health?.batch(types.flatMap(type=>{
+      const rule=programmeRules[type],acting=type==='crew_trio'&&exactTrio(types)?trioCast:joined;
+      const affected=rule?{overall:{health:1,clean:4},parts:{[rule.part]:{health:rule.cost,clean:rule.cost}}}:null;
+      const events=[affected?{person:star,loss:affected}:{person:star,counts:{stage_body:1},stage:true}];
+      for(const id of acting){
+        const person=byId.get(id),record=records.result.find(r=>r.type===type&&r.peer.id===id);
+        events.push(type==='crew_power'&&person.gender==='F'
+          ?{person,loss:affected}
+          :record?{person,counts:record.acts,occurrences:record.occurrences}
+          :{person,counts:{stage_body:1},stage:true});
+      }
+      return events;
+    }))||[];
+  }
   function recordExperience(e,star,plan){
     const state=e.state,old=state.m36Experience;
     const people=new Set([star,...plan.map(row=>row.peer)]),roster=window.FamilyLife?.roster?.(e);
@@ -227,19 +243,7 @@
     const records=experiencePlan(c.e,star,joined,byId,types);
     if(records.error)return fail(records.error);
     const health=window.M3174ProfileHealth;
-    const wear=health?.batch(types.flatMap(type=>{
-      const rule=programmeRules[type],acting=type==='crew_trio'&&exactTrio(types)?trioCast:joined;
-      const affected=rule?{overall:{health:1,clean:4},parts:{[rule.part]:{health:rule.cost,clean:rule.cost}}}:null;
-      const events=[affected?{person:star,loss:affected}:{person:star,counts:{stage_body:1},stage:true}];
-      for(const id of acting){
-        const person=byId.get(id),record=records.result.find(r=>r.type===type&&r.peer.id===id);
-        events.push(type==='crew_power'&&person.gender==='F'
-          ?{person,loss:affected}
-          :record?{person,counts:record.acts,occurrences:record.occurrences}
-          :{person,counts:{stage_body:1},stage:true});
-      }
-      return events;
-    }))||[];
+    const wear=industryWear(star,joined,byId,types,trioCast,records);
     const warning=health?.checkWear(c.e,wear,{confirmLow:true});
     if(warning)return fail(warning);
     const oldStats=c.s.m393PerformanceStats,bookBefore=c.s[stateKey];
@@ -448,6 +452,17 @@
       confirm.innerHTML=ids.length?'<fieldset><legend>逐位确认本场参与</legend>'+ids.map(id=>
         '<label class="county-opt"><input type="checkbox" data-m3169-confirm value="'+esc(id)+'" '+(agree.has(id)?'checked':'')+'> '+esc(personName(id))+' · 本人确认</label>').join('')+'</fieldset>':'';
       const activeCast=[...(selectedCrew?[selectedCrew.id]:[]),...(pass?.join?[c.a.id]:[]),...joined];
+      const preview=document.createElement('p');
+      preview.className='item-desc';preview.dataset.wearPreview='yes';
+      const types=getKeys(),byId=new Map([...available,...nearby(),c.a,...(selectedCrew?[selectedCrew]:[])].map(p=>[p.id,p]));
+      const peers=activeCast.filter(id=>byId.has(id));
+      const trioPlan=exactTrio(types)&&peers.length>2?[...trio].filter(id=>byId.has(id)):peers;
+      if(star&&types.length){
+        const records=experiencePlan(c.e,star,peers,byId,types);
+        const info=!records.error&&window.M3174ProfileHealth?.describeWear(c.e,industryWear(star,peers,byId,types,trioPlan,records));
+        preview.textContent=info?'扣减预览：'+info:(records.error||'');
+        if(preview.textContent)confirm.append(preview);
+      }
       if(!trioBox)return;
       const showTrio=exactTrio(getKeys())&&activeCast.length>2;
       const forced=showTrio?activeCast.filter(id=>id===selectedCrew?.id||pass?.join&&id===c.a.id):[];
@@ -459,7 +474,7 @@
     if(confirm)confirm.onchange=ev=>{if(active()&&ev.target.matches('[data-m3169-confirm]'))toggle(agree,ev.target.value,ev.target.checked);};
     if(trioBox)trioBox.onchange=ev=>{if(active()&&ev.target.matches('[data-m3169-trio]')){
       if(ev.target.checked&&trio.size>=2){ev.target.checked=false;return;}
-      toggle(trio,ev.target.value,ev.target.checked);}};
+      toggle(trio,ev.target.value,ev.target.checked);sync();}};
     picker(f('m3169Star'),stars(c),{kind:'star',
       card:p=>presentLabel('star',p,'选择表演者',starId===p.id,'radio'),
       onChoice:ev=>{

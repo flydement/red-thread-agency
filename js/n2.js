@@ -351,9 +351,11 @@
       return {ok:false,msg:'对方现在不方便交谈，改天再聊吧。',rapport:0};
     const extra=backgroundBonus(a,p), key=bondKey(a.id,p.id), before=data().rapport[key];
     const skill=Math.max(0,Math.floor((profile(a.id).socialSkill-50)/5));
-    const r=Math.min(100,before+Math.min(limit,8+skill+extra)), applied=Math.max(0,r-before-8-skill);
+    const tidy=(window.M3174ProfileHealth?.read(E(),a.id).overallCleanliness??100)<40;
+    const gain=Math.min(limit,8+skill+extra),penalty=tidy&&gain>1?1:0;
+    const r=Math.min(100,before+gain-penalty), applied=Math.max(0,r-before-8-skill+penalty);
     data().rapport[key]=r;syncFriend(a.id,p.id,r,affection);personalProgress('chat');save();
-    return {ok:true,msg:`${a.name}和${p.name}聊了聊，熟悉度 ${r}/100。`+(applied?` 符合本人背景偏好，额外 +${applied}。`:''),rapport:r};
+    return {ok:true,msg:`${a.name}和${p.name}聊了聊，熟悉度 ${r}/100。`+(applied?` 符合本人背景偏好，额外 +${applied}。`:''),rapport:r,tidyPenalty:r>before?penalty:0};
   };
   const careerFee=120;
   const careers=()=>{

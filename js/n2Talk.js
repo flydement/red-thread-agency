@@ -131,9 +131,11 @@
     const index=Number.isSafeInteger(prior?.index)&&prior.index>=0?(prior.index+1)%t.scenes.length:seed%t.scenes.length;
     const rounds=readRounds(a,id),reward=!rounds.includes(key)&&rounds.length<rewardLimit(a)?Math.min(3,rounds.length+1):0;
     const neighbor=firstChatAttempt(a,p),turn=t.scenes[index],repeatBoost=!reward&&before<100&&N().conversationKing(a);
+    let tidyPenalty=0;
     if(reward||repeatBoost){
       const out=N().talk(p,{limit:reward===1?12:reward===2?5:3,affection:reward===1});
       if(!out.ok)return out;
+      tidyPenalty=out.tidyPenalty||0;
       if(reward)recordRound(a,id,[...rounds,key]);
     }else N().personalProgress('chat');
     const neighborGain=neighbor();
@@ -142,7 +144,7 @@
     const gain=N().rapport(id)-before;
     return {ok:true,entry,gain,neighborGain,rapport:N().rapport(id),msg:[
       delta(gain,id)||(before>=100||reward?'熟悉度已满。':'可以接着聊，今天这轮不再增加熟悉度。'),
-      neighborNote(neighborGain)].filter(Boolean).join(' · ')};
+      tidyPenalty?'个人整洁度较低，基础熟悉度少 1 点。':'',neighborNote(neighborGain)].filter(Boolean).join(' · ')};
   }
   function ordinary(id,kind,neighbor){
     const a=N().actor(),p=N().lookup(id),v=window.N2Conversation.view(id);

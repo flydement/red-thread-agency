@@ -196,7 +196,7 @@
     return out;
   },{visited:0,stamps:0,total:Object.keys(scenes()).length});
   const chatGain=(row,a=current())=>row.chatted!==day()||N().conversationKing?.(a)?
-    Math.max(0,Math.min(10,100-clamp(row.favor))):0;
+    Math.max(0,Math.min((window.M3174ProfileHealth?.read(E(),a?.id).overallCleanliness??100)<40?9:10,100-clamp(row.favor))):0;
   function interact(npcId,kind,choice,{source=N().walletMode()}={}){
     const a=current(),sc=scene(),npc=host(sc),story=stories[sc.id];
     if(!a||!story||npc.id!==npcId)return fail('请先到这位街坊所在的地方。');

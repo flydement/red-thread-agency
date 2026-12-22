@@ -3,12 +3,12 @@
   const E=()=>window.GameEngine,N=()=>window.N2,H=()=>window.M3174ProfileHealth,D=()=>window.M386ExperienceDetails;
   const ordinary=['hand','foot','oral','anal','chest','vaginal'];
   const wellness=Object.freeze([
-    {key:'private',label:'私处保养',price:50,parts:['pelvis'],hp:5},
-    {key:'chest',label:'艾草胸贴',price:50,parts:['chest'],hp:5},
+    {key:'private',label:'私处保养',price:50,parts:['pelvis'],hp:10},
+    {key:'chest',label:'艾草胸贴',price:50,parts:['chest'],hp:10},
     {key:'milk',label:'全身牛奶浴',price:200,parts:'all',hp:5},
-    {key:'ice',label:'口含阴含大冰棒',price:50,parts:['mouth','pelvis'],hp:10,clean:10},
-    {key:'rinsing',label:'深入灌肠',price:50,parts:['anus','hips'],hp:10,clean:10},
-    {key:'massage',label:'全身按摩',price:200,parts:['head','hands','feet','upper','hips','belly'],hp:10}
+    {key:'ice',label:'口含阴含大冰棒',price:50,parts:['mouth','pelvis'],hp:10},
+    {key:'rinsing',label:'深入灌肠',price:50,parts:['anus','hips'],hp:10},
+    {key:'massage',label:'全身按摩',price:200,parts:['head','hands','feet','upper','hips','belly'],hp:5}
   ]);
   const modeName={show:'卖弄自己',massage:'裸体推拿'};
   const sessions=new WeakMap(),poolChats=new WeakMap(),personal={source:'personal'};
@@ -115,12 +115,28 @@
     sessions.set(e,draft);
     open(ui,back,null,draft);
   }
+  function poolDuoInfo(ids){
+    if(!unique(ids)||ids.length!==2)return fail('请先和两位不同的池客聊天。');
+    const rows=ids.map(poolSoloInfo);
+    if(rows.some(row=>!row.ok))return fail('最近聊过的两位里有客人暂不符合二对一条件。不会换成其他人。');
+    return {ok:true,a:rows[0].a,guests:rows.map(({p,categories})=>({p,categories,temp:false}))};
+  }
+  function openPoolDuo(ui,ids,back){
+    const info=poolDuoInfo(ids),e=E();
+    if(!info.ok){back?.(info);return;}
+    const draft={state:e.state,day:e.state.day,id:info.a.id,mode:'show',pool:true,duo:true,scene:e.state.currentScene,
+      wanted:2,guests:info.guests,used:false};
+    sessions.set(e,draft);
+    open(ui,back,null,draft);
+  }
   function wellnessQuote(e,id,key){
-    const row=item(key);if(!row)return null;
+    const part=key?.startsWith('part-')?key.slice(5):'';
+    const row=part&&H().read(e,id).parts.some(p=>p.id===part)?{key,parts:[part],hp:10,price:50}:item(key);if(!row)return null;
     const state=H().read(e,id);
     const cols=[...(row.parts==='all'?[{id:'overall',label:'个人',value:state.overall,cleanliness:state.overallCleanliness}]:[]),
       ...state.parts.filter(p=>row.parts==='all'||row.parts.includes(p.id))];
-    const blocked=cols.filter(p=>p.id!=='overall'&&p.value===0);
+    const raw=e.state.n2?.profiles?.['p:'+id]?.health174;
+    const blocked=cols.filter(p=>p.value===0||H().untreated(raw?.conditions,p.id));
     const changes=cols.filter(p=>!blocked.includes(p)).map(p=>({...p,
       hp:Math.min(row.hp,100-p.value),loss:Math.min(row.clean||0,p.cleanliness)}));
     return {row,changes,blocked,available:changes.some(p=>p.hp>0)};
@@ -129,7 +145,7 @@
     const a=N()?.actor(),e=E();
     if(!canPlay(a)||!own(a.id))return fail('仅当前成年角色可购买。');
     const q=wellnessQuote(e,a.id,key);
-    if(!q?.available)return fail(q?.blocked.length?'需要修复的部位健康度为 0，请先去华佗诊所。':'健康度已满，不必付费。');
+    if(!q?.available)return fail(q?.blocked.length?'需要修复的部位健康度为 0 或有未治疗的特殊状态，请先去华佗诊所。':'健康度已满，不必付费。');
     const p=N().profile(a.id),balance=p.personalBalance,prior=p.health174,raw=prior||{};
     if(!N().pay(q.row.price,a.id,personal))return fail('个人钱包余额不足，未扣款。');
     const next={...raw,parts:{...raw.parts},cleanliness:{...raw.cleanliness,parts:{...raw.cleanliness?.parts}}};
@@ -170,6 +186,7 @@
       const occurrences=Object.values(acts).reduce((sum,n)=>sum+n,0);
       plans.push({p,temp:row.temp,acts,occurrences});
     }
+    if(draft.duo&&plans.length!==2)return fail('请给两位池客各选至少一个项目。');
     if(!plans.length)return fail('请先选至少一个项目。');
     const people=[a,...plans.map(row=>row.p)];
     if(confirmed.length!==people.length||people.some(p=>!confirmed.includes(p.id)))return fail('请让本人和每一位参与者分别确认。');
@@ -214,7 +231,7 @@
       delete state.m36Experience['p:'+p.id];delete state.n2?.profiles?.['p:'+p.id];
     }
     if(reward&&!N().credit(reward,a.id,personal))return rollback();
-    window.M3Settlement?.note(e,[a],draft.pool?'池边一对一结算':'二楼小馆结算');
+    window.M3Settlement?.note(e,[a],draft.pool?(draft.duo?'池边二对一结算':'池边一对一结算'):'二楼小馆结算',false,!draft.pool);
     if(!save())return rollback();
     draft.used=true;sessions.delete(e);
     return {ok:true,reward,total,people:plans.length,msg:'已完成 '+plans.length+' 位对象、'+total+' 项。'+(reward?'个人钱包到账 '+yen(reward)+'。':'不扣钱包。')};
@@ -241,15 +258,20 @@
       const details=q.changes.filter(p=>p.hp||p.loss).map(p=>esc(p.label+
         (p.hp?'健康度 '+p.value+'→'+(p.value+p.hp):'')+(p.loss?'　整洁度 '+p.cleanliness+'→'+(p.cleanliness-p.loss):'')));
       const balance=N().balance(a.id,'personal');
-      const info=q.available?'':q.blocked.length?'有部位健康度为 0，需去诊所。':'相关健康度已满。';
+      const info=q.available?'':q.blocked.length?'有部位健康度为 0 或有未治疗的特殊状态，需去诊所。':'相关健康度已满。';
       const disabled=!q.available||balance<price;
       return '<article class="m3188-care"><h4>'+esc(label)+'</h4><p>'+esc(short)+'健康度 +'+q.row.hp+
         (q.row.clean?' · 相应整洁度 −'+q.row.clean:'')+'</p>'+
         (details.length?'<small>'+details.join('；')+'</small>':'')+
-        (q.blocked.length&&q.available?'<small>健康度为 0 的部位不参加。</small>':'')+
+        (q.blocked.length&&q.available?'<small>健康度为 0 或有未治疗状态的部位不参加。</small>':'')+
         (info||balance<price?'<small>'+esc(info||(balance<price?'个人钱包余额不足。':''))+'</small>':'')+
         button('办理 · '+yen(price),'data-cafe-care="'+key+'"'+(disabled?' disabled':''))+'</article>';
     }).join('');
+    const partCare=pool?'':'<section class="county-plan" id="m3211PartCare"><label for="m3211PartCareSelect">指定部位保养 · ¥50 / 次</label>'+
+      '<select id="m3211PartCareSelect"><option value="">请选择部位</option>'+H().read(e,a.id).parts.map(p=>{
+        const q=wellnessQuote(e,a.id,'part-'+p.id);
+        return '<option value="'+esc(p.id)+'"'+(!q.available?' disabled':'')+'>'+esc(p.label+' · '+p.value+'/100'+(q.blocked.length?' · 先去诊所':''))+'</option>';
+      }).join('')+'</select>'+button('办理指定保养','id="m3211PartCareBuy" disabled')+'</section>';
     let panel='';
     if(draft){
       const isShow=draft.mode==='show';
@@ -261,37 +283,49 @@
         (isShow?'<div class="m3188-cafe-picks">'+categories.map(k=>'<label><input type="checkbox" data-cafe-choice value="'+esc(k)+'"> '+esc(label(k))+'</label>').join('')+'</div>':
         '<p class="item-desc" data-cafe-random>系统分配：'+Object.entries(acts).map(([k,n])=>esc(label(k))+' × '+n).join('　')+'</p>')+
         '<label><input type="checkbox" data-cafe-consent value="'+i+'"'+(isShow?' disabled':'')+'> 本人同意参加</label></article>').join('');
-      panel='<section class="county-plan" id="m3188CafeDraft"><h3>'+esc(pool?'一对一':modeName[draft.mode])+' · '+draft.guests.length+' 位</h3>'+
-        '<p class="item-desc">'+(pool?'对象就是当前这位池客。勾选项目后双方分别确认，可随时取消。':
+      panel=(pool?'<section class="county-plan" id="m3188CafeDraft">':
+        '<dialog class="m344-purchase-dialog m3211-cafe-dialog" id="m3188CafeDraft" aria-labelledby="m3211CafeDraftTitle">')+
+        '<h3 id="m3211CafeDraftTitle" tabindex="-1">'+esc(pool?(draft.duo?'二对一':'一对一'):modeName[draft.mode])+' · '+draft.guests.length+' 位</h3>'+
+        '<p class="item-desc">'+(pool?(draft.duo?'只邀请最近聊过的两位；每位至少选一项，三人分别确认。':'对象就是当前这位池客。勾选项目后双方分别确认，可随时取消。'):
         isShow?'为想邀请的人勾选项目，未选的人不参与。':'项目和次数已抽定，不可勾选；不愿意可取消整场。')+'</p>'+
         '<div class="m3188-cafe-guests">'+rows+'</div>'+
         '<label class="m3188-cafe-self"><input type="checkbox" id="m3188CafeSelf"> 当前角色本人同意</label>'+
         '<p id="m3188CafeQuote" class="item-desc" role="status"></p>'+
-        '<p id="m3188CafeError" class="item-desc" role="status"></p>'+
-        '<div class="n2-street-actions">'+button('确认并结算','id="m3188CafeFinish" disabled',true)+button('取消本场','id="m3188CafeCancel"')+'</div></section>';
+        '<p id="m3211CafeWear" class="item-desc"></p><p id="m3188CafeError" class="item-desc" role="status"></p>'+
+        '<div class="n2-street-actions">'+button('确认并结算','id="m3188CafeFinish" disabled',true)+button('取消本场','id="m3188CafeCancel"')+'</div>'+(pool?'</section>':'</dialog>');
     }
     ui.openModal('<section id="m3188Cafe" class="relationship-desk" aria-labelledby="m3188CafeTitle">'+
-      '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="m3188CafeTitle">东北澡堂子 · '+(pool?'大汤池子一对一':'二楼小馆')+'</h2>'+
+      '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="m3188CafeTitle">东北澡堂子 · '+(pool?(draft.duo?'大汤池子二对一':'大汤池子一对一'):'二楼小馆')+'</h2>'+
       button(pool?'返回池边聊天':'返回澡堂菜单','id="m3188CafeBack"')+'</div><p class="n2-street-wallet"><span>个人钱包</span><strong>'+
       yen(N().balance(a.id,'personal'))+'</strong></p></header>'+
       (notice?'<p class="n2-street-note" role="status">'+esc(notice.msg)+'</p>':'')+
-      (panel||'<section class="county-plan"><h3>小馆活动</h3>'+variants+'</section>'+
+      (pool?panel:'<section class="county-plan"><h3>小馆活动</h3>'+variants+'</section>'+
         '<section class="county-plan"><h3>保养项目</h3><p class="item-desc">以下是游戏数值设定。健康度上限 100；部位降到 0 时，须先在华佗诊所修复。</p>'+
-        '<div class="m3188-cafe-care">'+cards+'</div></section>')+'</section>','n2-street-modal');
+        '<div class="m3188-cafe-care">'+cards+'</div></section>'+partCare+panel)+'</section>','n2-street-modal');
     const root=document.getElementById('m3188Cafe'),active=()=>root?.isConnected&&state===e.state&&own(a.id);
     const find=id=>root.querySelector('#'+id);
     find('m3188CafeBack').onclick=()=>{if(active()){sessions.delete(e);back?.();}};
     for(const btn of root.querySelectorAll('[data-cafe-mode]'))btn.onclick=()=>{
-      if(!active())return;
+      if(!active()||draft)return;
       const out=begin(btn.dataset.cafeMode);
       open(ui,back,out.ok?null:out,out.draft||null);
     };
     for(const btn of root.querySelectorAll('[data-cafe-care]'))btn.onclick=()=>{
-      if(!active()||btn.disabled)return;
+      if(!active()||draft||btn.disabled)return;
       btn.disabled=true;
       const out=buyCare(btn.dataset.cafeCare);if(out.ok)ui.renderAll?.();
       open(ui,back,out);
     };
+    const partSelect=find('m3211PartCareSelect'),partBuy=find('m3211PartCareBuy');
+    if(partSelect){
+      partSelect.onchange=()=>{partBuy.disabled=!partSelect.value||N().balance(a.id,'personal')<50;};
+      partBuy.onclick=()=>{
+        if(!active()||draft||partBuy.disabled)return;
+        partBuy.disabled=true;
+        const out=buyCare('part-'+partSelect.value);if(out.ok)ui.renderAll?.();
+        open(ui,back,out);
+      };
+    }
     if(!draft)return;
     const selected=()=>Object.fromEntries(draft.guests.map(({p},i)=>[p.id,
       [...root.querySelectorAll('[data-cafe-person="'+i+'"] [data-cafe-choice]:checked')].map(x=>x.value)]));
@@ -308,7 +342,12 @@
       }
       find('m3188CafeQuote').textContent='预计完成 '+total+' 项 · '+(isShow?'收入 '+yen(total*30):'钱包不扣费')+
         ' · 本人确认 '+consent().length+'/'+needed;
-      finish.disabled=total<1||consent().length!==needed;
+      const events=draft.guests.flatMap(row=>{
+        const acts=isShow?Object.fromEntries(picks[row.p.id].map(k=>[k,1])):row.acts;
+        return Object.keys(acts).length?[a,...(row.temp?[]:[row.p])].map(person=>({person,counts:acts})):[];
+      });
+      find('m3211CafeWear').textContent=events.length?'扣减预览：'+H().describeWear(e,H().batch(events)):'';
+      finish.disabled=total<1||consent().length!==needed||(draft.duo&&needed!==3);
     };
     root.onchange=event=>{
       if(event.target.matches('[data-cafe-choice]')){
@@ -321,11 +360,18 @@
       const section=find('m3188Guest'+btn.dataset.cafeProfile);section.hidden=!section.hidden;
       btn.setAttribute('aria-expanded',String(!section.hidden));
     };
-    find('m3188CafeCancel').onclick=()=>{
+    const cancel=()=>{
       if(!active())return;
       sessions.delete(e);const notice={msg:'已取消，未扣费、未计次。'};
       if(pool)back?.(notice);else open(ui,back,notice);
     };
+    find('m3188CafeCancel').onclick=cancel;
+    if(!pool){
+      const dialog=find('m3188CafeDraft');
+      dialog.addEventListener('cancel',ev=>{ev.preventDefault();cancel();});
+      dialog.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();cancel();}});
+      dialog.showModal();find('m3211CafeDraftTitle').focus({preventScroll:true});
+    }
     finish.onclick=()=>{
       if(!active()||finish.disabled)return;
       finish.disabled=true;
@@ -335,5 +381,5 @@
     };
     sync();
   }
-  window.M3188BathCafe=Object.freeze({open,buyCare,wellnessQuote,begin,settle,pickCount,rememberPoolContact,poolSoloInfo,openPoolSolo});
+  window.M3188BathCafe=Object.freeze({open,buyCare,wellnessQuote,begin,settle,pickCount,rememberPoolContact,poolSoloInfo,openPoolSolo,poolDuoInfo,openPoolDuo});
 })();

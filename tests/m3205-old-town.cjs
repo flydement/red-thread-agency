@@ -52,6 +52,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await finish.click();assert.equal(await host.innerText(),'古城故事汇');
   const receipt=page.locator('#m3186Settlement');
   await receipt.waitFor({state:'visible'});
+  assert(await receipt.evaluate(el=>el.matches(':modal')));
   assert.match(await receipt.innerText(),/古城故事汇 · 互动结算[\s\S]*消耗[\s\S]*精力[\s\S]*个人健康度[\s\S]*个人整洁度/);
   await receipt.getByRole('button',{name:'关闭'}).click();
   const unlocked=await get();assert(unlocked.open);assert.equal(unlocked.oral,1);assert(unlocked.energy<before.energy);

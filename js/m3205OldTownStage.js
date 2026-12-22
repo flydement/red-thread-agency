@@ -37,7 +37,7 @@
     if(N().getEnergy(a.id)<=0||N().getEnergy(a.id)<energy)return fail('精力不足，今天尚未解锁。');
     const risk=[{label:'个人',value:current.overall,loss:wear.overall.health},
       ...current.parts.map(p=>({...p,loss:wear.parts[p.id]?.health||0}))].filter(p=>p.loss>0&&p.value-p.loss<=20);
-    return {ok:true,risk,energy,wear};
+    return {ok:true,risk,energy,wear,preview:h.describeWear(e,[[a,wear]])};
   }
   function settle(e,a,b,q,type){
     const state=e.state,p=N().profile(a.id),remember=(o,fields)=>fields.map(k=>[o,k,Object.hasOwn(o,k),o[k]]);
@@ -54,7 +54,7 @@
       H().applyWear(p,q.wear);
       if(q.energy)N().setEnergy(a.id,N().getEnergy(a.id)-q.energy);
       p[key]=state.day;
-      window.M3Settlement?.note(e,[a],'古城故事汇 · 互动结算');
+      window.M3Settlement?.note(e,[a],'古城故事汇 · 互动结算',false,true);
       if(N().save()===false){rollback();return fail('存档未写入，入口和记录未改变。');}
       return {ok:true,msg:'古城故事汇已解锁，今天可以重复进场。'};
     }catch{rollback();return fail('未能保存，入口和记录未改变。');}
@@ -68,6 +68,7 @@
       '<p class="item-desc" data-shen-type>沈老今日指定：「'+esc(label)+'」。</p>'+
       '<p class="item-desc">每天从普通和特殊类型中指定一项。主角接受范围须开启此项，双方确认并完成后，当天可重复进入。不收费用。</p>'+
       (q.ok?'<p class="item-desc">预计消耗精力 '+q.energy+' 点。</p>'+
+        '<p class="item-desc">扣减预览：'+esc(q.preview)+'</p>'+
         (q.risk.length?'<p class="item-desc">健康度提醒：'+esc(q.risk.map(r=>r.label+' '+r.value+' → '+Math.max(0,r.value-r.loss)).join('；'))+'。</p>':'')+
         '<fieldset><legend>双方分别确认</legend><label class="county-opt"><input type="checkbox" data-shen-agree> 沈老同意</label>'+
         '<label class="county-opt"><input type="checkbox" data-actor-agree> 我同意</label>'+
