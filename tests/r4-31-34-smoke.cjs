@@ -28,8 +28,8 @@ const CHROME_BIN = process.env.CHROME_BIN || undefined;
       const m = await import('./js/r4.mjs');
       return m.R4?.version;
     });
-    assert(/R4\.\d+/.test(verText), `Unexpected #gameVersion: ${verText}`);
-    assert(/^r4\.\d+$/.test(r4Ver || ''), `Unexpected R4.version: ${r4Ver}`);
+    assert(/^(R4|A5)\.\d+/.test(verText), `Unexpected #gameVersion: ${verText}`);
+    assert(/^(r4|a5)\.\d+$/.test(r4Ver || ''), `Unexpected R4.version: ${r4Ver}`);
 
     // Annual report newAdults / newlyMatchable
     const annual = await page.evaluate(() => {

@@ -10,7 +10,7 @@ const {chromium}=require('playwright'), assert=require('node:assert/strict');
       await page.route('https://fonts.googleapis.com/**',r=>r.abort());
       await page.goto(process.env.BASE_URL||'http://127.0.0.1:9317',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>GameUI?.world);
-      assert.match(await page.locator('#gameVersion').innerText(),/R4\.\d+ 预览/);
+      assert.match(await page.locator('#gameVersion').innerText(),/(R4|A5)\.\d+ 预览/);
       const fixture=await page.evaluate(()=>{
         const e=GameEngine, a=N2.people()[0];
         const normalKey=e.currentSaveKey();

@@ -24,7 +24,7 @@ const generate = require('./fixtures/r4-saves.cjs');
       const bundle = mod.getR4();
       // Version must agree with both the delivered page badge and the entry script cache key.
       const expectedVersion = new URL(document.querySelector('script[src^="js/main.js?"]').src).searchParams.get('v');
-      const badgeVersion = document.getElementById('gameVersion').textContent.trim().match(/^R4\.\d+/)?.[0]?.toLowerCase();
+      const badgeVersion = document.getElementById('gameVersion').textContent.trim().match(/^(R4|A5)\.\d+/)?.[0]?.toLowerCase();
 
       // 2. End-to-end workflow through ES Module API
       const e = bundle.legacy.engine;
