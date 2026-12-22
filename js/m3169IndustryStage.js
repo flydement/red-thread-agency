@@ -292,7 +292,7 @@
     if(window.R4Tx?.runBatch){
       const out=window.R4Tx.runBatch('industry_stage',{
         lockKey:'industry:'+c.a.id+':'+show,
-        snapshotTargets:[{obj:c.s,fields:['m393PerformanceStats',stateKey]},{obj:payee,fields:['personalBalance']}],
+        snapshotTargets:[[c.s,['m393PerformanceStats',stateKey]],[payee,['personalBalance']]],
         apply:commitStage,
         save:()=>N().save(),
         onRollback:undoAll,

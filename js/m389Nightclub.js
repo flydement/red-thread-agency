@@ -153,7 +153,7 @@
     if(window.R4Tx?.runBatch){
       const out=window.R4Tx.runBatch('nightclub',{
         lockKey:'nightclub:'+c.a.id+':'+(r.ticket??c.day),
-        snapshotTargets:[{obj:c.e.state,fields:['m36Experience']},{obj:c.p,fields:[key]}],
+        snapshotTargets:[[c.e.state,['m36Experience']],[c.p,[key]]],
         apply:commitNightclub,
         save:()=>N().save(),
         onRollback:rollback,
