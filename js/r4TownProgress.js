@@ -136,6 +136,36 @@
   const n=dressed(),r=tourRecord();
   return '<p>现有服装店的日常装备 '+n+' 件。按路线进行普通服装展示，不计入其他活动统计。</p><div class="r4-town-list">'+tour.map((t,i)=>`<div class="r4-town-row"><span>${t.name} · ${t.goal}件 · ¥${t.reward}<br>${r[t.id]?'已完成':'到场并满足前置条件'}</span>${btn(r[t.id]?'已完成':'登台展示','fashion-show|'+t.id,!!r[t.id]||S().currentScene!==t.id||n<t.goal||i>0&&(!r[tour[i-1].id]||r[tour[i-1].id]>=S().day))}</div>`).join('')+'</div>';
  });
+ const recentPairs=()=>{
+  const rows=[];
+  for(const [k,label] of [['dating','交往'],['marriages','婚姻']]){
+   for(const r of (Array.isArray(S()[k])?S()[k]:[]).slice().reverse()){
+    if(!r||r.archived||r.ended||['ended','archived','divorced'].includes(r.status))continue;
+    if(r.male?.id&&r.female?.id&&r.male.id!==r.female.id)rows.push({label,r});
+    if(rows.length>=6)break;
+   }
+  }
+  return rows.slice(0,6);
+ };
+ register('role-select',encoded=>{
+  if(actorId())return bad('请先返回事务所。');
+  const candidates=recentPairs().flatMap(({r})=>[r.male,r.female]);
+  const p=candidates.find(p=>encodeURIComponent(String(p.id))===encoded);
+  const found=p&&N().lookup(p.id);if(!found||!N().playable(found))return bad('此居民当前不可切换。');
+  N().select(window.GameUI,found.id);
+  if(actorId()!==found.id)return bad('切换失败。');
+  window.M3Desk.open('town');return good('已切换居民身份。');
+ });
+ register('role-office',()=>{
+  if(!current())return bad('当前已经是事务所身份。');
+  N().select(window.GameUI,null);if(actorId())return bad('切换失败。');
+  window.M3Desk.open('town');return good('已返回事务所。');
+ });
+ add('红娘与居民身份联动',()=>{
+  if(actorId())return '<p>在居民手账记录本人的普通生活进展，可随时返回事务所，不改变关系状态。</p>'+btn('返回红娘','role-office');
+  const rows=recentPairs();
+  return '<p>仅展示公开交往与婚姻台账近期条目。点击人物明确切换身份。</p>'+(!rows.length?'<p>尚无公开关系。</p>':rows.map(({r,label})=>`<div class="r4-town-row"><span>${esc(label)} · ${esc(r.male.name)} / ${esc(r.female.name)}</span><div class="r4-town-role">${[r.male,r.female].map(p=>btn('查看 '+p.name,'role-select|'+encodeURIComponent(String(p.id)),!N().playable(p))).join('')}</div></div>`).join(''));
+ });
  function render(root,status=''){
   const state=S(),id=actorId(),slot=E().saveSlot,day=state.day;
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
