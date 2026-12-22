@@ -52,6 +52,39 @@
   return `<p>足迹 ${p.visited}/${p.total} · 印章 ${p.stamps}/${p.total}</p><div class="r4-town-list">`+milestones.map(m=>`<div class="r4-town-row"><span>${title(m)} · ¥${m.reward}</span>${btn(claims[m.id]?'已领取':p[m.field]>=m.goal?'领取':'未达成','claim-explore|'+m.id,!!claims[m.id]||p[m.field]<m.goal)}</div>`).join('')+
     '</div><div class="r4-town-list">'+Object.entries(scenes()).map(([id,sc])=>{const r=T().read(id);return `<div class="r4-town-row"><span>${esc(sc.shortName||sc.name)} · ${r.visited?'已探访':'未探访'} · ${r.stamp?'已盖章':'未盖章'}</span>${btn('前往','visit-scene|'+id)}</div>`;}).join('')+'</div>';
  });
+ const festivals=[
+  {name:'春灯牵线周',goal:2,reward:600,metric:'totalDeals',unit:'成单'},
+  {name:'邻里团圆周',goal:3,reward:900,metric:'totalDeals',unit:'成单'},
+  {name:'临江丰收周',goal:1500,reward:450,metric:'totalIncome',unit:'事务所收入'},
+  {name:'岁末红绳周',goal:4,reward:1200,metric:'totalDeals',unit:'成单'}
+ ];
+ const festival=()=>{
+  const d=count(S().day),month=Math.floor(Math.max(0,d-1)/30),offset=(Math.max(0,d-1)%30)+1;
+  return {...festivals[month%4],month,offset,open:d>0&&offset<=7};
+ };
+ const metricValue=f=>count(S().stats?.[f.metric]);
+ const festRecord=f=>validRecord(read(''),'festival')[String(f.month)];
+ register('festival-enroll',()=>{
+  const f=festival();
+  if(actorId()||!f.open||festRecord(f))return bad('本期限时任务不能重复报名。');
+  return transact(()=>{const r=edit(''),old=validRecord(r,'festival');
+   r.festival={...old,[String(f.month)]:{baseline:metricValue(f),day:S().day,claimed:false}};return good('已报名，之后的实际经营成果将计入。');});
+ });
+ register('festival-claim',()=>{
+  const f=festival(),r=festRecord(f);
+  if(actorId()||!f.open||!obj(r)||r.claimed||metricValue(f)-count(r.baseline)<f.goal)return bad('未完成、已领取或活动已结束。');
+  return transact(()=>{
+   const s=S();if(!Number.isFinite(s.money)||s.money+f.reward>1e9)return bad('事务所余额无法收款。');
+   s.money+=f.reward;s.stats.totalIncome=count(s.stats.totalIncome)+f.reward;r.claimed=true;r.claimDay=s.day;
+   return good('已领取事务所奖励 ¥'+f.reward+'。');
+  });
+ });
+ add('红娘节日周',()=>{
+  if(actorId())return '<p>节日周是事务所限时委托，请切换红娘查看。</p>';
+  const f=festival(),r=festRecord(f),n=r?Math.max(0,metricValue(f)-count(r.baseline)):0;
+  return `<p>${esc(f.name)} · 本月第 ${f.offset} 天 · ${f.open?'开放中，至第7天':'已结束，下月开放新任务'}</p><p>报名后完成 ${f.unit} ${f.goal}，奖励 ¥${f.reward}。实际进度 ${Math.min(n,f.goal)}/${f.goal}</p>`+
+   (r?btn(r.claimed?'已领取':'领取节日奖励','festival-claim',!f.open||r.claimed||n<f.goal):btn('报名本期委托','festival-enroll',!f.open));
+ });
  function render(root,status=''){
   const state=S(),id=actorId(),slot=E().saveSlot,day=state.day;
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
