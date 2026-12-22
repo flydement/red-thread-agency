@@ -231,6 +231,19 @@
       appeal:band(N().effectiveStat(id,'appeal'),styleBands)};
   }
   const bonusLabels={body:'身体值',flirt:'风骚值',appeal:'性感值'};
+  function theatreWear(star,people,programs){
+    const health=window.M3174ProfileHealth;
+    const stageRegion=key=>key==='chest_show'?'chest':key==='strip_dance'?'exposure':'stage_body';
+    // Only the performer pays health/cleanliness wear; interactors never lose health or cleanliness.
+    return health?.batch(programs.map(key=>
+      (theatreParts(key)?{person:star,loss:stageLoss(key)}:
+        {person:star,counts:{[stageRegion(key)]:1},occurrences:1,stage:true})))||[];
+  }
+  function parkWear(star,people,programs){
+    // Only the performer pays health/cleanliness wear; interactors never lose health or cleanliness.
+    return window.M3174ProfileHealth?.batch(programs.map(key=>
+      ({person:star,counts:{[parkPrograms[key].region]:Math.max(1,people.length)},stage:true})))||[];
+  }
   function quote(e,id,programs,audience,interactions){
     const tally=S().summary(e,id).types;
     const rates=bonusRates(e,id);
@@ -255,10 +268,7 @@
     }
     // The performer pays body wear once per real participant; a solo show still has one base wear.
     // Pure watchers never consume health or cleanliness and never count as interaction.
-    const n=people.length,worn=health?.batch(programs.flatMap(key=>[
-      {person:star,counts:{[parkPrograms[key].region]:Math.max(1,n)},stage:true},
-      ...(parkPrograms[key].contact?people.map(person=>({person,counts:{[parkPrograms[key].peerRegion||parkContacts(key)[0]]:1},stage:true})):[])
-    ]))||[];
+    const n=people.length,worn=parkWear(star,people,programs);
     const warning=health?.checkWear(e,worn,{confirmLow:true});
     if(warning)return fail(warning);
     const priorStats=s.m393PerformanceStats,priorReceipt=s.m394Theatre,priorXP=s.m36Experience;
@@ -351,10 +361,7 @@
       }
     }
     const health=window.M3174ProfileHealth;
-    const stageRegion=key=>key==='chest_show'?'chest':key==='strip_dance'?'exposure':'stage_body';
-    const wear=health?.batch(programs.flatMap(key=>[star,...interact.map(id=>byId.get(id))].map(person=>
-      (theatreParts(key)?{person,loss:stageLoss(key)}:
-        {person,counts:{[stageRegion(key)]:1},occurrences:1,stage:true}))))||[];
+    const wear=theatreWear(star,interact.map(id=>byId.get(id)),programs);
     const warning=health?.checkWear(c.e,wear,{confirmLow:true});
     if(warning)return fail(warning);
     const personal={source:'personal'},marketProps=c.venue==='market'&&interact.length?propTotal(programs):0;
@@ -414,7 +421,14 @@
       '观看每项 ¥500，互动每项另加 ¥200。双方确认并结算后才扣费。';
     const select=(id,label,options)=>'<label class="n2-label">'+label+'<select id="'+id+'"><option value="">请选择</option>'+
       options.map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')+'</select></label>';
-    const confirmations='<fieldset class="m390-club-confirm" id="m394Confirmations" hidden><legend>逐人确认 · 清醒且自愿</legend><div id="m394ConfirmList"></div></fieldset>';
+    const confirmations='<div class="m32188-confirm-wrap" id="m394Confirmations" hidden>'+
+      '<details class="m32188-confirm-fold" id="m394ConfirmFold">'+
+        '<summary class="m32188-confirm-summary">'+
+          '<span class="m32188-confirm-title" id="m394ConfirmSummaryText">逐人确认 · 清醒且自愿</span>'+
+          '<button type="button" id="m394ConfirmAll" class="btn-subtle m32188-confirm-all">一键全选</button>'+
+        '</summary>'+
+        '<div class="m32188-confirm-list" id="m394ConfirmList"></div>'+
+      '</details></div>';
     const submit=btn('m394Finish','确认并结算','btn-primary');
     let body;
     if(!c)body='<p>仅限成年角色开启成人剧情后参加。'+meta.when+'</p>';
@@ -452,14 +466,14 @@
           '<div class="m394-roster" id="m396InteractionList"></div>'+
           '<div class="m390-club-actions" id="m394InteractionPages" hidden>'+
             btn('m394InteractionPrev','上一页')+btn('m394InteractionNext','下一页')+'</div>')+
-        confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit);
+        confirmations+'<p id="m394Quote" class="m390-club-matched m32188-quote-line" aria-live="polite"></p>'+'<div id="m394WearPreview" class="m32188-wear-wrap" hidden></div>'+submit);
     }else if(mode==='watch'){
       const stars=people.filter(p=>mayAppear(p,c.venue)&&programsFor(c.e,p.id,c.venue).length);
       body=nav+'<p>'+ticketNote+'</p>'+(stars.length?
         select('m394Lead','选择演员',stars.map(p=>[p.id,p.name+' · '+p.job]))+
         group('勾选节目 · 可多选','<div class="m3100-program-grid" id="m394WatchPrograms"><p class="m386-caption">先选择演员，再勾选想看的节目。</p></div>')+
         check('join','yes',venue==='park'?'所选节目加入互动 · 免费':venue==='market'?'所选节目均加入互动 · 每项加 ¥200 及道具费':'所选节目均加入互动 · 每项加 ¥200')+
-        confirmations+'<p id="m394Quote" class="m390-club-matched" aria-live="polite"></p>'+submit:
+        confirmations+'<p id="m394Quote" class="m390-club-matched m32188-quote-line" aria-live="polite"></p>'+'<div id="m394WearPreview" class="m32188-wear-wrap" hidden></div>'+submit:
         '<p>'+meta.now+(venue==='park'?'没有在接受范围里勾选「露出」的成年演员。':'没有符合职业条件的演员，尚未扣费。')+'</p>');
     }else body='<p>选择'+meta.now+'的身份。舞台表演、仅观看和互动分开记账。</p>'+nav+'<p>'+ticketNote+'</p>';
     ui.openModal('<section id="m394Theatre" class="n2-street-panel m390-club m394-theatre"><header class="m390-club-head">'+
@@ -550,8 +564,65 @@
           valid?'本场预计收入 '+yen(quote(c.e,c.a.id,i.programs,watch.length,i.interact.length).reduce((a,r)=>a+r.total,0n))+
             (props&&i.interact.length?' · 每位互动者另付道具费 '+yen(props):''):
             '已选 '+i.audience.length+' 位观众、'+i.interact.length+' 位互动者';
+        const wearBox=at('m394WearPreview');
+        if(wearBox){
+          const wasOpen=Boolean(wearBox.querySelector('details[open]'));
+          const health=window.M3174ProfileHealth;
+          const peers=valid?(mode==='watch'?(join.checked?[c.a]:[]):i.interact.map(id=>roster.get(id))).filter(Boolean):[];
+          const wear=valid?(venue==='park'?parkWear(lead,peers,i.programs):theatreWear(lead,peers,i.programs)):[];
+          const openPeople=new Set([...wearBox.querySelectorAll('details.m321811-wear-person[open]')].map(d=>d.dataset.personId));
+          const groups=[];
+          let hasLow=false;
+          if(health&&wear.length){
+            for(const [person,loss] of wear){
+              if(!person||!loss)continue;
+              const state=health.read(c.e,person.id);
+              if(!state)continue;
+              const rows=[];let low=false;
+              for(const [id,label,value,clean,cost] of [['overall','个人',state.overall,state.overallCleanliness,loss.overall],
+                ...state.parts.map(pt=>[pt.id,pt.label,pt.value,pt.cleanliness,loss.parts?.[pt.id]])]){
+                if(!cost||(!cost.health&&!cost.clean))continue;
+                const after=Math.max(0,value-cost.health),tidy=Math.max(0,clean-cost.clean);
+                if(cost.health&&after<=20){hasLow=true;low=true;}
+                rows.push({label,value,clean,healthLoss:cost.health,cleanLoss:cost.clean,after,tidy});
+              }
+              if(rows.length)groups.push({id:String(person.id),name:person.name,rows,low});
+            }
+          }
+          if(groups.length){
+            wearBox.hidden=false;
+            const totalRows=groups.reduce((s,g)=>s+g.rows.length,0);
+            const meta=(groups.length===1?esc(groups[0].name)+' · '+totalRows+' 项':groups.length+' 人 · '+totalRows+' 项')+(hasLow?'<span class="m32188-wear-low"> · 健康偏低</span>':'');
+            const renderItems=rows=>'<div class="m32188-wear-grid">'+rows.map(r=>{
+              const parts=[];
+              if(r.healthLoss)parts.push('<span class="'+(r.after<=20?'m32188-wear-low':'')+'">健康 '+r.value+'→'+r.after+'</span>');
+              if(r.cleanLoss)parts.push('<span>整洁 '+r.clean+'→'+r.tidy+'</span>');
+              return '<div class="m32188-wear-row"><strong>'+esc(r.label)+'</strong><span>'+parts.join(' · ')+'</span></div>';
+            }).join('')+'</div>';
+            const inner=groups.length===1
+              ?'<div class="m32189-wear-person" style="padding:8px 10px 10px;border-top:1px solid #e5d9ca;"><div class="m32189-wear-name">'+esc(groups[0].name)+' · '+groups[0].rows.length+' 项'+(groups[0].low?'<span class="m32188-wear-low"> · 健康偏低</span>':'')+'</div>'+renderItems(groups[0].rows)+'</div>'
+              :'<div class="m32189-wear-body">'+groups.map(g=>'<details class="m321811-wear-person" data-person-id="'+esc(g.id)+'"'+(openPeople.has(g.id)?' open':'')+'>'+
+                '<summary class="m321811-wear-person-summary"><span>'+esc(g.name)+'</span><span class="m32189-wear-meta">'+g.rows.length+' 项'+(g.low?'<span class="m32188-wear-low"> · 健康偏低</span>':'')+'</span></summary>'+
+                renderItems(g.rows)+'</details>').join('')+'</div>';
+            wearBox.innerHTML='<details class="m32188-wear-fold"'+(wasOpen?' open':'')+'>'+
+              '<summary class="m32188-wear-summary"><span class="m32188-wear-title">扣减预览 · 表演者</span><span class="m32188-wear-meta">'+meta+'</span></summary>'+
+              inner+'</details>';
+          }else{
+            wearBox.hidden=true;wearBox.innerHTML='';
+          }
+        }
       }
-      at('m394Finish').disabled=!valid||selected('confirm').length!==ids.length;
+      const confirmBoxes=[...root.querySelectorAll('input[name="confirm"]')];
+      const confirmDone=confirmBoxes.filter(x=>x.checked).length;
+      const confirmTotal=confirmBoxes.length;
+      const summaryText=at('m394ConfirmSummaryText');
+      if(summaryText)summaryText.textContent='逐人确认 · 清醒且自愿（已确认 '+confirmDone+'/'+confirmTotal+'）';
+      const confirmAll=at('m394ConfirmAll');
+      if(confirmAll){
+        confirmAll.disabled=confirmTotal===0;
+        confirmAll.textContent=confirmTotal>0&&confirmDone===confirmTotal?'取消全选':'一键全选';
+      }
+      at('m394Finish').disabled=!valid||confirmDone!==ids.length;
     }
     root.addEventListener('change',ev=>{
       const t=ev.target;
@@ -579,6 +650,16 @@
     at('m398AudienceNext')?.addEventListener('click',()=>{audiencePage++;filterAudience();});
     at('m394InteractionPrev')?.addEventListener('click',()=>{interactionPage--;paginateInteractions();});
     at('m394InteractionNext')?.addEventListener('click',()=>{interactionPage++;paginateInteractions();});
+    at('m394ConfirmAll')?.addEventListener('click',ev=>{
+      ev.preventDefault();ev.stopPropagation();
+      if(!root.isConnected)return;
+      const rows=[...root.querySelectorAll('input[name="confirm"]')];
+      if(!rows.length)return;
+      const checked=rows.some(row=>!row.checked);
+      for(const row of rows)row.checked=checked;
+      at('m394Status').hidden=true;
+      sync(false);
+    });
     at('m394SelectInteractions')?.addEventListener('click',()=>{
       if(!root.isConnected)return;
       const rows=[...root.querySelectorAll('input[name="interact"]')];

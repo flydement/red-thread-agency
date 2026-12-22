@@ -204,7 +204,7 @@
     openPanel(ui,'临江县商业街',actor,
       (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+
       directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
-        '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>')).join('')+
+        '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>'+(id==='look'?actions(button('red-workshop','红杏工坊 · 12 件主题套装',true)):''))).join('')+
       actions(button('close','返回个人模式')),root=>{
         const saved=directoryPosition(actor);
         if(saved)restorePurchase(root,btnSelector(saved.item),saved);
@@ -233,6 +233,7 @@
         listen(root,'pawn',guardShop(()=>pawn(ui)));
         listen(root,'beauty',guardShop(()=>beauty(ui)));
         listen(root,'clothing',guardShop(()=>clothing(ui)));
+        listen(root,'red-workshop',guardShop(()=>redWorkshop(ui)));
         listen(root,'gallery',guardShop(()=>gallery(ui)));
         listen(root,'archive',guardShop(()=>archive(ui)));
         listen(root,'bathhouse',guardShop(()=>bathhouse(ui)));
@@ -329,6 +330,80 @@
     if(!result.ok)return result;
     return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
   }
+  function redWorkshop(ui,notice,focus){
+    const n=api(),actor=n?.actor(),store=window.M3Clothing;
+    if(!actor){open(ui);return;}
+    const data=store.workshop,enabled=store.canView(data[0],actor),state=window.GameEngine.state,body=window.M3Body;
+    const missing=data.filter(row=>!store.workshopOwned(actor.id,row));
+    const total=missing.reduce((sum,row)=>sum+row.price,0),wallet=n.balance(actor.id,'personal');
+    const stats=['charm','appeal','flirt'].map(k=>Math.min(store.workshopLimits[k],data.reduce((sum,row)=>sum+row.statEffects[k],0)));
+    const equipped=body.slots(actor.id),worn=data.filter(row=>equipped[row.part]?.id===row.id).length;
+    const supply=store.workshopSupply,stock=window.N2Items.getCount(supply.id,actor.id);
+    const supplyMarkup='<section class="county-plan m3219-workshop-summary"><h3>一次性道具</h3>'+
+      '<article class="m314-product" id="m3219BodyToken"><img class="m323-shop-thumb" src="'+safe(ui,supply.image)+'" alt="'+safe(ui,supply.name)+'">'+
+      '<div><strong>'+safe(ui,supply.name)+'</strong><p>基础身体值 +500 · 消耗品</p><p class="item-desc">'+safe(ui,supply.desc)+'</p><small>持有 '+stock+' 个</small></div>'+
+      '<button class="btn-subtle" type="button" data-n2-street="workshop-supply-buy" '+(!enabled||wallet<supply.price||stock>=999999?'disabled':'')+'>购买 · '+cash(supply.price)+'</button>'+
+      '<button class="btn-subtle" type="button" data-n2-street="workshop-supply-use" '+(!enabled||!stock?'disabled':'')+'>前往使用</button></article></section>';
+    const cards=data.map(row=>{
+      const part=body.parts.find(p=>p.id===row.part),owned=store.workshopOwned(actor.id,row),wearing=equipped[row.part]?.id===row.id;
+      const blocked=!enabled||owned||wallet<row.price;
+      return '<article class="m314-product m3219-workshop-card" data-workshop-item="'+safe(ui,row.id)+'">'+
+        '<img class="m323-shop-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'" loading="lazy">'+
+        '<div><strong>'+safe(ui,row.name)+'</strong><p class="m321-kind">'+safe(ui,part.label)+' · 装备</p>'+
+        '<p>身体值 +'+row.points+'</p><p class="item-desc">'+safe(ui,body.describeStats(row.statEffects))+'</p>'+
+        '<small>'+safe(ui,wearing?'已装备':owned?'背包已拥有':'尚未定制')+'</small></div>'+
+        '<button data-n2-street="workshop-buy-'+row.id+'" class="btn-subtle" type="button" '+(blocked?'disabled':'')+'>'+
+        (wearing?'已装备':owned?'已拥有':'定制 · '+cash(row.price))+'</button>'+
+        button('workshop-preview-'+row.id,'装备预览')+'</article>';
+    }).join('');
+    openPanel(ui,'红杏工坊',actor,
+      '<section class="county-plan m3219-workshop-summary"><h3>红杏出墙 · 主题套装</h3>'+
+      '<p class="item-desc">共 '+data.length+' 件；每件对应独立装备槽。套装有效上限：身体值 '+Math.min(store.workshopLimits.body,data.reduce((s,r)=>s+r.points,0))+'、魅力 '+stats[0]+'、性感 '+stats[1]+'、风骚 '+stats[2]+'。</p>'+
+      '<p>已拥有 '+(data.length-missing.length)+' / '+data.length+' · 已穿戴 '+worn+' / '+data.length+'</p>'+
+      '<p class="item-desc">定制仅入背包，不会替换原装备。整套定制只收取尚未拥有的装备费用。原 11 件属性保持不变，额外下装仍可补足未达上限的属性。</p>'+
+      (!enabled?'<p class="item-desc">仅开启成人剧情的成年角色可定制。</p>':'')+
+      '<button type="button" class="btn-primary" data-n2-street="workshop-all" '+(!enabled||!missing.length||wallet<total?'disabled':'')+'>'+
+      (missing.length?'定制缺少的 '+missing.length+' 件 · '+cash(total):'整套已拥有')+'</button>'+
+      actions(button('workshop-body','前往我的外观'))+'</section>'+
+      supplyMarkup+'<div class="m314-products m3219-workshop-grid">'+cards+'</div>',root=>{
+        root.classList.add('m3219-workshop');
+        const goBody=()=>body.open(ui,{selected:'head',onBack:()=>redWorkshop(ui),backLabel:'返回红杏工坊'});
+        const order=(keys,buttonId)=>{
+          if(!root.isConnected||!sameActor(actor)||state!==window.GameEngine.state)return;
+          const result=store.orderWorkshop(actor.id,keys);
+          if(result.ok)ui.renderAll?.();
+          redWorkshop(ui,result,btnSelector(buttonId));
+        };
+        listen(root,'workshop-body',goBody);
+        listen(root,'workshop-supply-buy',()=>{
+          if(!root.isConnected||!sameActor(actor)||state!==window.GameEngine.state)return;
+          const result=store.orderWorkshopSupply(actor.id);
+          if(result.ok)ui.renderAll?.();
+          redWorkshop(ui,result,btnSelector('workshop-supply-buy'));
+        });
+        listen(root,'workshop-supply-use',()=>{
+          if(!sameActor(actor)||state!==window.GameEngine.state)return;
+          body.open(ui,{selected:supply.part,partFocus:true,onBack:()=>redWorkshop(ui),backLabel:'返回红杏工坊'});
+        });
+        listen(root,'workshop-all',()=>order(missing.map(row=>row.id),'workshop-all'));
+        data.forEach(row=>{
+          listen(root,'workshop-buy-'+row.id,()=>order([row.id],'workshop-buy-'+row.id));
+          listen(root,'workshop-preview-'+row.id,event=>{
+            const origin=event.currentTarget,pos=purchasePosition(origin),preview=body.preview(actor.id,row,value=>safe(ui,value));
+            if(!preview){ui.toast?.('当前角色暂不可预览。','warn');return;}
+            const d=document.createElement('dialog');d.className='m344-purchase-dialog';
+            d.innerHTML='<h2 class="section-heading">'+safe(ui,row.name)+' · 装备预览</h2>'+
+              '<p class="item-desc">身体值 '+preview.before+' → '+preview.after+'</p>'+
+              '<p class="item-desc">'+safe(ui,preview.statChanges.join(' · '))+'</p>'+
+              (preview.art||'<img class="m323-shop-thumb m3-catalog-preview-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'">')+
+              actions(button('workshop-preview-close','返回工坊'));
+            root.append(d);
+            const close=()=>{d.close();d.remove();restorePurchase(root,btnSelector('workshop-preview-'+row.id),pos);};
+            listen(d,'workshop-preview-close',close);d.addEventListener('cancel',e=>{e.preventDefault();close();});d.showModal();
+          });
+        });
+      },{backTo:()=>open(ui,'red-workshop'),notice,focus,walletSource:'personal'});
+  }
   function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',productGroup='all',query='',lastBought=null,scroll=null,purchaseView=null,onBodyBack=null,onProfileBack=null}={}){
     const model=api(),actor=model?.actor(),store=window.M3Clothing, inv=window.N2Items;
     if(!actor){open(ui);return;}
@@ -372,7 +447,7 @@
       '<button class="btn-subtle" type="submit">搜索</button></form>'+
       '<div class="m321-shop-filters">'+select('m321ShopPart','按部位',[['all','所有部位'],...store.categories],clothingPart)+
       select('m321ShopKind','按风格',kinds,kind)+select('m322ShopType','按类型',types,itemType)+'</div>'+
-      actions(button('clothing-body',onBodyBack?'返回我的外观':'去我的外观')+button('clothing-bag','看我的物品'))+
+      actions(button('clothing-body',onBodyBack?'返回我的外观':'去我的外观')+button('clothing-bag','看我的物品')+button('red-workshop','红杏工坊'))+
       '<p class="item-desc" aria-live="polite">'+(visible.length?'共 '+visible.length+' 件商品':'没有符合条件的商品。')+'</p>'+
       (query||productGroup!=='all'||clothingPart!=='all'||kind!=='all'||itemType!=='all'?actions(button('clothing-reset','清除筛选')):'')+
       groups.filter(([group])=>visible.some(row=>productKind(row)===group)).map(([group,label])=>{
@@ -396,6 +471,7 @@
         };
         listen(root,'clothing-reset',()=>clothing(ui,null,'#m327ShopQuery',{onBodyBack,onProfileBack}));
         listen(root,'clothing-body',()=>goBody());
+        listen(root,'red-workshop',()=>redWorkshop(ui));
         listen(root,'clothing-new',()=>goBody(bought.part));
         listen(root,'clothing-bag',()=>{
           const position=sheet?.scrollTop??0;
@@ -521,8 +597,10 @@
   function pelvicRepairReason(actor,e,health){
     if(!adult(actor)||actor.gender!=='F')return '仅限成年女性角色办理。';
     if(!health)return '部位健康系统暂不可用。';
-    if(health.pelvicScore(e,actor.id)===100&&!health.pelvicInjury(e,actor.id))
-      return '对应部位健康度已满，且没有撕裂状态。';
+    const zReason=health.specialRepairReason?.(e,actor.id,'pelvis');
+    if(zReason)return zReason;
+    if(health.pelvicScore(e,actor.id)>=60&&!health.pelvicInjury(e,actor.id))
+      return '对应部位健康度已达 60，且没有撕裂状态。';
     return '';
   }
   function clinic(ui,notice,focus){
@@ -535,11 +613,12 @@
     const curEnergy=api()?.getEnergy?api().getEnergy(actor.id):100;
     const isND=curEnergy<0,e=window.GameEngine,health=window.M3174ProfileHealth;
     const repairReason=pelvicRepairReason(actor,e,health);
-    const genericParts=(health?.read(e,actor.id).parts||[]).filter(part=>part.value===0&&(part.id!=='pelvis'||actor.gender!=='F'));
+    const currentHealth=health?.read(e,actor.id);
+    const genericParts=[...(currentHealth?.overall===0?[{id:'overall',label:'个人',value:0}]:[]),...(currentHealth?.parts||[])].filter(part=>part.value===0&&(part.id!=='pelvis'||actor.gender!=='F'));
     const genericRows=genericParts.map(part=>({id:'repair-'+part.id,part:part.id,label:part.label+'健康修复',price:200,
-      walletSource:'personal',info:'健康度 0 → 100。个人钱包支付，只恢复这一部位，不改变整洁度。'}));
+      walletSource:'personal',info:'健康度 0 → 60。个人钱包支付，只恢复这一部位，不改变整洁度。'}));
     const genericReason=row=>ageReason||(health?.specialRepairReason?.(e,actor.id,row.part)||'')||
-      (health.read(e,actor.id).parts.find(part=>part.id===row.part)?.value===0?'':'这一部位不需要修复。');
+      ((row.part==='overall'?health.read(e,actor.id).overall:health.read(e,actor.id).parts.find(part=>part.id===row.part)?.value)===0?'':'这一部位不需要修复。');
     const clinicRows=(health?.clinicTreatments||[]).map(service=>({
       id:'clinic-treatment-'+service.id,serviceId:service.id,label:service.label,price:service.price,walletSource:'personal',
       priceLabel:service.price===0?'免费':cash(service.price)+(service.days>1?'/ 次':''),
@@ -548,15 +627,29 @@
     }));
     const clinicReason=row=>ageReason||health.clinicReason(e,actor.id,row.serviceId);
 
+    const consult=adult(actor)&&health?.clinicConsult?health.clinicConsult(e,actor.id):{items:[],toAdd:[],dailyCost:0,estTotalCost:0,maxDays:0};
+    const activePlan=adult(actor)&&health?.activeClinicState?health.activeClinicState(e,actor.id):{items:[],count:0,maxRemaining:0,pendingToday:[],todayCost:0,doneToday:false};
+    const consultSummaryHtml=consult.items.length
+      ?'<ul class="item-desc" style="margin:6px 0;padding-left:18px;">'+consult.items.map(it=>'<li>'+safe(ui,it.label)+' · 剩 '+it.remaining+' / '+it.days+' 天 · '+(it.price===0?'免费':cash(it.price)+'/次')+(it.inQueue?'（已在疗程）':'')+'</li>').join('')+'</ul>'+
+        '<p class="item-desc">最长疗程 '+consult.maxDays+' 天 · 单日预估 '+cash(consult.dailyCost)+' · 剩余总计约 '+cash(consult.estTotalCost)+'</p>'+
+        (consult.toAdd.length?'<button type="button" class="btn-primary" data-clinic-submit-plan>一键提交治疗方案（'+consult.toAdd.length+' 项）</button>':'<p class="item-desc">匹配项目已全部在治疗队列中。</p>')
+      :'<p class="item-desc">当前未检出需要华佗诊所疗程处理的特殊状态或归零部位。</p>';
+    const autoConsultBox=adult(actor)?'<section class="county-plan" id="m32187ClinicFlow" style="display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;box-sizing:border-box;">'+
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">'+
+      '<button type="button" class="btn-subtle" data-clinic-consult>自动问诊'+(consult.items.length?' · '+consult.items.length+' 项待治':'')+'</button>'+
+      (activePlan.count?'<button type="button" class="btn-primary" data-clinic-advance '+(activePlan.doneToday?'disabled':'')+'>治疗中 · '+activePlan.count+' 项 · 剩 '+activePlan.maxRemaining+' 天'+(activePlan.doneToday?'（今日已打卡）':' · 今日 '+cash(activePlan.todayCost))+'</button>':'')+
+      '</div>'+
+      '<div id="m32187ConsultResult" hidden>'+consultSummaryHtml+'</div></section>':'';
     const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/'+energyCap(actor.id)+'）。':'');
     const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
       '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      autoConsultBox+
       catalogSection('clinic-energy','急救与精力恢复',
         item(ui,actor,terms.revive,reviveReason)+item(ui,actor,terms.recovery,recoveryReason))+
       (actor.gender==='F'||genericRows.length?catalogSection('clinic-parts','部位健康修复',
         (actor.gender==='F'?item(ui,actor,{...terms.pelvicRepair,info:'个人钱包支付。阴部健康度 '+(health?.pelvicScore(e,actor.id)??100)+
-          '/100 → 100/100，清除对应撕裂状态。不改变整洁度。'},repairReason):'')+
+          '/100 → '+Math.max(60,health?.pelvicScore(e,actor.id)??100)+'/100，清除对应撕裂状态。不改变整洁度。'},repairReason):'')+
         genericRows.map(row=>item(ui,actor,row,genericReason(row))).join('')):'')+
       (clinicRows.length?catalogSection('clinic-treatments','特殊状态与疗程',
         clinicRows.map(row=>item(ui,actor,row,clinicReason(row))).join('')):'')+
@@ -588,8 +681,38 @@
             (typeof success==='function'?success():success)},row.id);
         });
         handleRepair(terms.pelvicRepair,()=>pelvicRepairReason(actor,e,health),()=>health.repairPelvic(p),
-          '阴部健康度恢复至 100，已清除对应撕裂状态。');
-        for(const row of genericRows)handleRepair(row,()=>genericReason(row),()=>health.repairPart(p,row.part),row.label+'完成，健康度恢复至 100。');
+          '阴部健康度已修复至至少 60，已清除对应撕裂状态。');
+        for(const row of genericRows)handleRepair(row,()=>genericReason(row),()=>health.repairPart(p,row.part),row.label+'完成，健康度恢复至 60。');
+        root.querySelector('[data-clinic-consult]')?.addEventListener('click',()=>{
+          const box=root.querySelector('#m32187ConsultResult');
+          if(box)box.hidden=!box.hidden;
+        });
+        root.querySelector('[data-clinic-submit-plan]')?.addEventListener('click',event=>{
+          if(!root.isConnected||!sameActor(actor)||e.state!==state||event.currentTarget.disabled)return;
+          const model=api(),res=health.submitClinicPlan(e,p,consult.toAdd.map(x=>x.id));
+          if(!res.added.length){again({ok:false,msg:'当前没有需要新增的治疗项目。'});return;}
+          event.currentTarget.disabled=true;
+          if(model.save()===false){res.undo();again({ok:false,msg:'存档失败，治疗方案未提交。'});return;}
+          ui.renderAll?.();
+          again({ok:true,msg:'已将 '+res.added.length+' 项疗程加入治疗队列。请按治疗天数每天点击「治疗中」推进。'});
+        });
+        root.querySelector('[data-clinic-advance]')?.addEventListener('click',event=>{
+          if(!root.isConnected||!sameActor(actor)||e.state!==state||event.currentTarget.disabled)return;
+          const model=api(),liveState=health.activeClinicState(e,actor.id);
+          if(!liveState.pendingToday.length){again({ok:false,msg:'今日疗程已全部打卡，请下一游戏日再来。'});return;}
+          const before=p.personalBalance;
+          event.currentTarget.disabled=true;
+          if(liveState.todayCost>0&&!model.pay(liveState.todayCost,actor.id,{source:'personal'})){
+            again({ok:false,msg:'个人钱包余额不足（今日需 '+cash(liveState.todayCost)+'），未扣款、未推进疗程。'});return;
+          }
+          const res=health.advanceClinicDay(e,p,actor.id);
+          if(model.save()===false){res.undo();p.personalBalance=before;again({ok:false,msg:'存档失败，今日疗程未推进、未扣款。'});return;}
+          ui.renderAll?.();
+          const msg='今日治疗完成'+(res.totalCost?'（支付 '+cash(res.totalCost)+'）':'')+'：'+
+            (res.completed.length?'已痊愈解除 '+res.completed.join('、')+'。':'')+
+            (res.advanced.length?'继续推进 '+res.advanced.join('、')+'（次日可再点击）。':'');
+          again({ok:true,msg});
+        });
         for(const row of clinicRows)handleRepair(row,()=>clinicReason(row),()=>health.clinicTreat(e,p,row.serviceId),
           ()=>health.clinicProgress(e,actor.id,row.serviceId)||row.label+'完成，已解除对应状态。');
         listen(root,'temporary',()=>buy(ui,actor,terms.temporary,q=>{
@@ -1967,12 +2090,15 @@
     for(let i=out.length-1;i>0;i--){const j=Math.floor(unit()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
-  const bathScrubFee=30;
+  const bathScrubFee=30,fullScrubFee=120;
   const scrubChoices=Object.freeze({mouth:'oral',feet:'foot',hands:'hand',chest:'chest',pelvis:'vaginal',anus:'anal'});
   const bathAttendant=Object.freeze({id:'bath-attendant-m3186',name:'搓澡师傅',age:55,gender:'M',status:'single',orientation:'bisexual'});
-  function bathScrubOffer(e,actor,ids,rng=Math.random){
-    const types=Object.entries(scrubChoices).filter(([id])=>ids.includes(id)).map(([,type])=>type);
-    const chance=types.includes('vaginal')||types.includes('anal') ? .80 : types.length ? .35 : 0;
+  function bathScrubOffer(e,actor,ids,full=false,rng=Math.random){
+    const types=Object.entries(scrubChoices).filter(([id,type])=>full?
+      ['oral','foot','hand','chest'].includes(type)&&!window.M386ExperienceDetails?.healthBlock(e,[actor,bathAttendant],{types:[type],activity:'bath_scrub'})&&
+      !window.M3174ProfileHealth?.checkWear(e,[[actor,window.M3174ProfileHealth.charges({[type]:2},2)]])
+      :ids.includes(id)).map(([,type])=>type);
+    const chance=full?(types.length ? .50 : 0):types.includes('vaginal')||types.includes('anal') ? .80 : types.length ? .35 : 0;
     if(!chance||!window.M3Experience?.enabled(e)||!window.M3Experience.allowed(e,actor,bathAttendant)||
       !window.RelationshipOrientation?.mutual(actor,bathAttendant)||actor.privateDailyIntimacyPreference===false)return null;
     if(rng()>=chance)return null;
@@ -1996,10 +2122,12 @@
     if(!health)return;
     if(tab==='cafe'&&window.M3188BathCafe)return window.M3188BathCafe.open(ui,()=>bathhouse(ui));
     if((tab==='pool'||tab==='guest')&&(!visit||visit.actor!==actor.id||visit.state!==state||visit.day!==state.day)){
-      tab='pool';visit={actor:actor.id,state,day:state.day,guests:bathGuests(e,actor),lines:new Map()};
+      tab='pool';visit={actor:actor.id,state,day:state.day,guests:bathGuests(e,actor),lines:new Map(),recent:[]};
     }
     const guest=visit?.guests?.[guestIndex];
     if(tab==='guest'&&!guest)tab='pool';
+    const duoIds=tab==='guest'&&visit.recent[0]===guestIndex&&visit.recent.length===2?
+      visit.recent.map(i=>visit.guests[i].person.id):null;
     const isKnown=g=>g.familiar||Boolean(api().lookup(g.person.id)&&api().known(g.person.id));
     const guestLabel=(g,i)=>isKnown(g)?g.person.name:'生面孔 '+(i+1);
     const dirty=()=>{
@@ -2024,6 +2152,7 @@
         actions(button('bath-cafe','去二楼小馆'))+wash;
     }else if(tab==='guest'){
       const name=guestLabel(guest,guestIndex),line=visit.lines.get(guestIndex);
+      const duo=duoIds?window.M3188BathCafe?.poolDuoInfo(duoIds):null;
       const solo=line?.chatted?window.M3188BathCafe?.poolSoloInfo(guest.person.id):null;
       body='<section class="county-plan" id="m3186BathGuest"><div class="m3181-bath-npc"><span class="m3181-bath-portrait">'+portrait(guest.person)+'</span>'+
         '<h3 class="section-heading">'+safe(ui,name)+'</h3></div><p class="item-desc" role="status">'+
@@ -2032,7 +2161,10 @@
         actions(bathTopics.map(([key,label])=>button('bath-topic-'+key,label)).join(''))+
         (solo?.ok?actions(button('bath-solo','就在池边一对一',true))+
           '<p class="item-desc">只邀请这位客人，不去二楼抽人；完成每项到账 ¥30。</p>':
-          (solo?.msg?'<p class="item-desc">'+safe(ui,solo.msg)+'</p>':''))+'</section>';
+          (solo?.msg?'<p class="item-desc">'+safe(ui,solo.msg)+'</p>':''))+
+        (duo?.ok?actions(button('bath-duo','就在池边二对一',true))+
+          '<p class="item-desc">最近聊过：'+safe(ui,duo.guests.map(row=>row.p.name).join('、'))+'。三人分别确认。</p>':
+          (duo?.msg?'<p class="item-desc">'+safe(ui,duo.msg)+'</p>':''))+'</section>';
     }else if(tab==='master'){
       body='<div class="county-plan m3181-bath-npc" id="m3181BathMaster"><span class="m3181-bath-portrait m3186-bath-master-face">'+
         '<img width="60" height="60" src="'+bathMasterPath+'" alt="搓澡师傅"></span>'+
@@ -2044,9 +2176,12 @@
           (p.cleanliness===100?' disabled':'')+'><span><strong>'+p.label+'</strong><small>整洁度 '+p.cleanliness+'/100'+
           (p.cleanliness===100?' · 已干净':'')+'</small></span></label>').join('')+'</div>'+
         '<p id="m3183BathQuote" class="item-desc" role="status"></p><button type="submit" class="btn-primary" disabled>付费清洁</button>'+
-        '</form><dialog id="m3202ScrubRequest" class="m344-purchase-dialog m3202-scrub-block" aria-labelledby="m3202ScrubRequestTitle">'+
+        '</form><div class="county-plan"><h3 class="section-heading">全身清洁</h3>'+
+        '<p class="item-desc">'+(dirty()?safe(ui,[{label:'个人',cleanliness:value.overallCleanliness},...value.parts].filter(p=>p.cleanliness<100).map(p=>p.label+' '+p.cleanliness+'→100').join('；')):'个人和各部位整洁度已满。')+'</p>'+
+        '<p class="item-desc">一次恢复个人和所有部位整洁度。符合条件时有 50% 概率收到两次同类额外请求。</p>'+
+        '<button type="button" class="btn-primary" data-scrub-full'+(!dirty()||api().balance(actor.id,'personal')<fullScrubFee?' disabled':'')+'>全身清洁 · '+cash(fullScrubFee)+'</button></div><dialog id="m3202ScrubRequest" class="m344-purchase-dialog m3202-scrub-block" aria-labelledby="m3202ScrubRequestTitle">'+
         '<h4 id="m3202ScrubRequestTitle" tabindex="-1">搓澡师傅的额外请求</h4>'+
-        '<p data-scrub-detail></p><p data-scrub-health></p><p class="item-desc">只从本次勾选的对应部位抽取一项。拒绝会取消本次搓澡，不扣款。</p>'+
+        '<p data-scrub-detail></p><p data-scrub-health></p><p class="item-desc">拒绝会取消本次搓澡，不扣款。</p>'+
         '<div class="m3202-scrub-actions"><button type="button" class="btn-primary" data-scrub-accept>同意并继续</button>'+
         '<button type="button" class="btn-subtle" data-scrub-decline>拒绝并取消</button></div></dialog>'+
         actions(button('bath-pool','去大汤池子'));
@@ -2072,7 +2207,7 @@
             guests=bathGuests(e,actor);
             if(signature(guests)!==old)break;
           }
-          bathhouse(ui,{ok:true,msg:'已刷新池边人物。'},'pool',{...visit,guests,lines:new Map()});
+          bathhouse(ui,{ok:true,msg:'已刷新池边人物。'},'pool',{...visit,guests,lines:new Map(),recent:[]});
         });
         const model=api(),persist=()=>{
           try{return model.save()!==false;}catch{return false;}
@@ -2093,11 +2228,17 @@
             visit.lines.set(guestIndex,{say:canTalk?say:'这会儿想安静歇一会儿，下回再聊吧。',
               chatted:canTalk||Boolean(visit.lines.get(guestIndex)?.chatted)});
           }
+          if(person?Boolean(result?.ok&&result.entry):actor.n2TalkPreference!==false&&guest.person.n2TalkPreference!==false)
+            visit.recent=[guestIndex,...visit.recent.filter(i=>i!==guestIndex)].slice(0,2);
           bathhouse(ui,null,'guest',visit,guestIndex);
         });
         listen(root,'bath-solo',()=>{
           if(!active()||tab!=='guest'||visit?.day!==state.day||!visit.lines.get(guestIndex)?.chatted)return;
           window.M3188BathCafe?.openPoolSolo(ui,guest.person.id,notice=>bathhouse(ui,notice,'guest',visit,guestIndex));
+        });
+        listen(root,'bath-duo',()=>{
+          if(!active()||!duoIds||visit.day!==state.day)return;
+          window.M3188BathCafe?.openPoolDuo(ui,duoIds,notice=>bathhouse(ui,notice,'guest',visit,guestIndex));
         });
         listen(root,'bath-wash',event=>{
           if(!active()||!dirty()||health.freeBathUsed(e,actor.id))return;
@@ -2110,7 +2251,7 @@
         if(!form)return;
         const submit=form.querySelector('[type=submit]'),quote=form.querySelector('#m3183BathQuote'),
           request=root.querySelector('#m3202ScrubRequest'),requestTitle=request.querySelector('h4'),
-          receipt=root.querySelector('#m3202ScrubReceipt');
+          receipt=root.querySelector('#m3202ScrubReceipt'),fullButton=root.querySelector('[data-scrub-full]');
         function cancelDialog(dialog,onCancel){
           dialog.addEventListener('cancel',event=>{event.preventDefault();onCancel();});
           dialog.addEventListener('keydown',event=>{
@@ -2139,6 +2280,7 @@
           const count=chosen().length,total=count*bathScrubFee,balance=model.balance(actor.id,'personal');
           submit.hidden=Boolean(pending);
           submit.disabled=Boolean(pending)||!count||balance<total;
+          fullButton.disabled=Boolean(pending)||!dirty()||balance<fullScrubFee;
           if(!pending&&request.open)request.close();
           quote.textContent=count?'已选 '+count+' 处 · 合计 '+cash(total)+(balance<total?' · 个人钱包余额不足':''):
             low?'请至少勾选一处。':'各部位都已干净，无需付费。';
@@ -2150,45 +2292,54 @@
         });
         const decline=()=>{
           if(!pending||!active())return;
-          fail('已拒绝额外请求，本次搓澡取消，未扣款。');submit.focus({preventScroll:true});
+          const trigger=pending.full?fullButton:submit;
+          fail('已拒绝额外请求，本次搓澡取消，未扣款。');(trigger||submit).focus({preventScroll:true});
         };
         request.querySelector('[data-scrub-decline]').onclick=decline;
         cancelDialog(request,decline);
         request.querySelector('[data-scrub-accept]').onclick=()=>{
           const plan=pending;if(!plan||!active())return;
-          if(dayChanged(plan)||signature(validIds())!==signature(plan.ids)||
+          if(dayChanged(plan)||(!plan.full&&signature(validIds())!==signature(plan.ids))||
             JSON.stringify(current())!==JSON.stringify(plan.before)||eligibility()!==plan.eligibility)
             return fail('当前状态已变化，请重新提交，未扣款。');
           settle(plan);
         };
         const dayChanged=plan=>state.day!==plan.day;
-        form.addEventListener('submit',event=>{
-          event.preventDefault();
-          if(!active()||submit.disabled||pending)return;
-          const ids=validIds();
-          if(!ids.length||ids.length!==chosen().length)return fail('整洁度已变化，请重新选择，未扣款。');
-          const cost=ids.length*bathScrubFee,before=current();
-          const key=bathScrubOffer(e,actor,ids),attendant={...bathAttendant};
-          const plan={ids,key,attendant,day:state.day,cost,before,eligibility:eligibility(),wear:null,energy:0};
+        function order(full){
+          if(!active()||pending||(full?fullButton:submit).disabled)return;
+          const ids=validIds(),count=full?2:1;
+          if(!full&&(!ids.length||ids.length!==chosen().length))return fail('整洁度已变化，请重新选择，未扣款。');
+          const cost=full?fullScrubFee:ids.length*bathScrubFee,before=current();
+          const key=bathScrubOffer(e,actor,ids,full),attendant={...bathAttendant};
+          const plan={ids,key,count,full,attendant,day:state.day,cost,before,eligibility:eligibility(),wear:null,energy:0};
           if(!key)return settle(plan);
           const activityLabel=window.M386ExperienceDetails?.actLabels?.[key]||'亲密互动';
-          const wear=health.charges({[key]:1},1);
+          const wear=health.charges({[key]:count},count);
           wear.overall.clean=0;
           for(const loss of Object.values(wear.parts))loss.clean=0;
-          plan.wear=wear;plan.energy=model.energyCost(actor.id,5,{bodyActivity:'intimacy',intimacyPartners:[actor,attendant],categoryItems:1}).cost;
+          plan.wear=wear;plan.energy=model.energyCost(actor.id,5,{bodyActivity:'intimacy',intimacyPartners:[actor,attendant],categoryItems:count}).cost;
           const restriction=window.M386ExperienceDetails?.healthBlock(e,[actor,attendant],{types:[key],activity:'bath_scrub'})||
             health.treatmentBlock(e,[actor],[key])||health.checkWear(e,[[actor,wear]]);
-          if(restriction||before.energy<=0||before.energy<plan.energy)
-            return fail((restriction||'精力不足。')+' 本次搓澡已取消，未扣款。');
+          if(restriction||before.energy<=0||before.energy<plan.energy){
+            // Cleaning is never blocked by low health or low energy; skip only the optional extra offer.
+            plan.key=null;plan.wear=null;plan.energy=0;
+            return settle(plan);
+          }
           const risk=[{label:'个人',value:before.health.overall,loss:wear.overall.health},
             ...before.health.parts.map(p=>({...p,loss:wear.parts[p.id]?.health||0}))]
             .filter(p=>p.loss>0&&p.value-p.loss<=20);
-          request.querySelector('[data-scrub-detail]').textContent='完成一次「'+activityLabel+'」才继续搓澡。额外互动不扣整洁度。确认后支付 '+cash(cost)+'。';
-          request.querySelector('[data-scrub-health]').textContent=risk.length?
-            '健康度提醒：'+risk.map(p=>p.label+' '+p.value+' → '+Math.max(0,p.value-p.loss)).join('；')+'。同意即确认继续。':'';
+          request.querySelector('[data-scrub-detail]').textContent='完成 '+count+' 次「'+activityLabel+'」才继续搓澡。额外互动不扣整洁度。确认后支付 '+cash(cost)+'。';
+          const scrubBox=request.querySelector('[data-scrub-health]');
+          const scrubText=health.describeWear(e,[[actor,wear]]);
+          const escScrub=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+          const lowNote=risk.length?'。健康度提醒：有部位将降至 20 或以下，同意即确认继续。':'';
+          scrubBox.innerHTML='<div>预计消耗精力 −'+plan.energy+' 点'+(risk.length?' · <span class="m32189-wear-low">健康度提醒</span>':'')+'</div>'+
+            (scrubText?'<details class="m32189-wear-fold"'+(risk.length?' open':'')+' style="margin-top:6px;"><summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+(risk.length?'<span class="m32189-wear-low">健康度提醒</span>':'展开查看明细')+'</span></summary><div class="m32189-wear-body"><p class="item-desc" style="margin:0;">'+escScrub(scrubText+lowNote)+'</p></div></details>':'');
           pending=plan;refresh();request.showModal();requestTitle.focus({preventScroll:true});
-        });
-        function settle({ids,key,attendant,day,cost,before,wear,energy}){
+        }
+        form.addEventListener('submit',event=>{event.preventDefault();order(false);});
+        fullButton.onclick=()=>order(true);
+        function settle({ids,key,count,full,attendant,day,cost,before,wear,energy}){
           if(!active()||state.day!==day)return;
           pending=null;submit.disabled=true;
           if(request.open)request.close();
@@ -2201,22 +2352,22 @@
           if(!model.pay(cost,actor.id,{source:'personal'}))return fail('个人钱包余额不足，未扣款。');
           if(key){
             state.m36Experience={...state.m36Experience};
-            if(!window.PrivateHistory?.recordMany(e,[actor,attendant],{activity:'bath_scrub',clubActCounts:{[key]:1}})){
+            if(!window.PrivateHistory?.recordMany(e,[actor,attendant],{activity:'bath_scrub',clubActCounts:{[key]:count},occurrences:count})){
               rollback();return fail('额外请求未完成，本次搓澡未扣款。');
             }
             delete state.m36Experience['p:'+attendant.id];
             health.applyWear(p,wear);
             if(energy)model.setEnergy(actor.id,model.getEnergy(actor.id)-energy);
           }
-          health.cleanUp(p,{parts:ids});
+          health.cleanUp(p,{parts:ids,full});
           if(!persist()){rollback();return fail('存档未写入，未扣款，整洁度和活动记录均未改变。');}
-          const extra=key?'额外互动已记录 1 次，不扣整洁度。':'';
+          const extra=key?'额外互动已记录 '+count+' 次，不扣整洁度。':'';
           const after=current();
-          ui.renderAll?.();bathhouse(ui,{ok:true,msg:extra+'已清洁 '+ids.length+' 处，所选部位整洁度恢复到 100。',scrubReceipt:{before,after,cost}},tab,visit);
+          ui.renderAll?.();bathhouse(ui,{ok:true,msg:extra+(full?'全身清洁完成，个人和所有部位整洁度恢复到 100。':'已清洁 '+ids.length+' 处，所选部位整洁度恢复到 100。'),scrubReceipt:{before,after,cost}},tab,visit);
         }
       },{notice,focus:tab==='pool'&&notice?.msg==='已刷新池边人物。'?btnSelector('bath-refresh'):undefined,walletSource:'personal',backTo:()=>tab==='guest'?bathhouse(ui,null,'pool',visit):tab==='hall'?open(ui,'bathhouse'):bathhouse(ui),
         backLabel:tab==='guest'?'返回大汤池子':tab==='hall'?'返回商业街':'返回澡堂菜单'});
   }
-  function openShop(ui,shopId,options){if(shopId==='bathhouse')return bathhouse(ui);if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
+  function openShop(ui,shopId,options){if(shopId==='red-workshop')return redWorkshop(ui);if(shopId==='bathhouse')return bathhouse(ui);if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();

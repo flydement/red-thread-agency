@@ -26,13 +26,36 @@
     stage_anal_injury:{label:'肛部·肛门撕裂',part:'anus'},
     stage_jaw_injury:{label:'口部·下巴脱臼',part:'mouth'},
     stage_syphilis:{label:'性病·梅毒缠身'},
-    stage_abdominal_injury:{label:'腹部·内脏震裂',part:'belly'}
+    stage_abdominal_injury:{label:'腹部·内脏震裂',part:'belly'},
+    zero_health_mouth:{label:'口部·唇裂出血',part:'mouth',zeroHealthPart:'mouth'},
+    zero_health_hands:{label:'手部·筋膜拉伤',part:'hands',zeroHealthPart:'hands'},
+    zero_health_feet:{label:'足部·足踝扭伤',part:'feet',zeroHealthPart:'feet'},
+    zero_health_chest:{label:'胸部·胸部胀痛',part:'chest',zeroHealthPart:'chest'},
+    zero_health_upper:{label:'身体·虚脱乏力',part:'upper',zeroHealthPart:'upper'},
+    zero_health_hips:{label:'屁股·淤青肿胀',part:'hips',zeroHealthPart:'hips'},
+    zero_health_belly:{label:'腹部·腹壁拉伤',part:'belly',zeroHealthPart:'belly'},
+    zero_health_pelvis:{label:'阴部·黄体破裂',part:'pelvis',zeroHealthPart:'pelvis'},
+    zero_health_anus:{label:'肛部·菊部肛裂',part:'anus',zeroHealthPart:'anus'}
   });
+  function untreated(conditions={},part){
+    return (part==='pelvis'&&conditions.stage_pelvic_injury)||
+      (['pelvis','anus'].includes(part)&&conditions.stage_syphilis)||
+      Object.entries(injuries).some(([key,row])=>row.part===part&&conditions[key]);
+  }
   const clinicTreatments=Object.freeze([
     {id:'anal-prolapse-repair',condition:'stage_anal_injury',label:'肛门膨出修复',price:500,days:1},
     {id:'jaw-realignment',condition:'stage_jaw_injury',label:'颌骨正位',price:100,days:1},
     {id:'syphilis-course',condition:'stage_syphilis',label:'梅毒治疗',price:100,days:7},
-    {id:'abdominal-course',condition:'stage_abdominal_injury',label:'腹部损伤治疗',price:0,days:12,consecutive:true}
+    {id:'abdominal-course',condition:'stage_abdominal_injury',label:'腹部损伤治疗',price:0,days:12,consecutive:true},
+    {id:'zero-health-mouth',condition:'zero_health_mouth',label:'唇裂出血修复',price:120,days:3,consecutive:true,zeroHealthPart:'mouth'},
+    {id:'zero-health-hands',condition:'zero_health_hands',label:'筋膜拉伤理疗',price:150,days:4,consecutive:true,zeroHealthPart:'hands'},
+    {id:'zero-health-feet',condition:'zero_health_feet',label:'足踝扭伤康复',price:180,days:5,consecutive:true,zeroHealthPart:'feet'},
+    {id:'zero-health-chest',condition:'zero_health_chest',label:'胸部胀痛调理',price:150,days:4,consecutive:true,zeroHealthPart:'chest'},
+    {id:'zero-health-upper',condition:'zero_health_upper',label:'虚脱乏力调养',price:200,days:5,consecutive:true,zeroHealthPart:'upper'},
+    {id:'zero-health-hips',condition:'zero_health_hips',label:'淤青肿胀理疗',price:120,days:3,consecutive:true,zeroHealthPart:'hips'},
+    {id:'zero-health-belly',condition:'zero_health_belly',label:'腹壁拉伤修复',price:220,days:6,consecutive:true,zeroHealthPart:'belly'},
+    {id:'zero-health-pelvis',condition:'zero_health_pelvis',label:'黄体破裂救治',price:300,days:7,consecutive:true,zeroHealthPart:'pelvis'},
+    {id:'zero-health-anus',condition:'zero_health_anus',label:'肛裂修复疗程',price:240,days:6,consecutive:true,zeroHealthPart:'anus'}
   ].map(Object.freeze));
   const service=id=>clinicTreatments.find(t=>t.id===id);
   const hasCondition=(e,id,key)=>Boolean(stored(e,id)?.conditions?.[key]);
@@ -42,7 +65,13 @@
     profile.health174={...raw,conditions};
     return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
   }
-  const treatment=(e,id,t)=>stored(e,id)?.conditions?.[t.condition];
+  const partIsZero=(e,id,part)=>Boolean(part&&bound(stored(e,id)?.parts?.[part])===0);
+  const treatment=(e,id,t)=>{
+    const existing=stored(e,id)?.conditions?.[t.condition];
+    if(existing)return existing;
+    if(t.zeroHealthPart&&partIsZero(e,id,t.zeroHealthPart))return {completed:0,lastDay:null};
+    return undefined;
+  };
   const currentSteps=(e,t,row)=>row&&(!t.consecutive||e.state.day-row.lastDay<=1)?Math.max(0,Math.min(t.days-1,Number(row.completed)||0)):0;
   function clinicReason(e,id,serviceId){
     const t=service(serviceId),row=t&&treatment(e,id,t);
@@ -51,23 +80,27 @@
   }
   function clinicProgress(e,id,serviceId){
     const t=service(serviceId),row=t&&treatment(e,id,t);
-    return row&&t.days>1?'疗程 '+currentSteps(e,t,row)+' / '+t.days+(t.consecutive?' 天，须连续治疗。':' 次。'):'';
+    return row&&t.days>1?'疗程 '+currentSteps(e,t,row)+' / '+t.days+' · 剩余 '+(t.days-currentSteps(e,t,row))+(t.consecutive?' 天，须连续治疗。':' 次。'):'';
   }
   function clinicTreat(e,profile,serviceId){
-    const t=service(serviceId),old=profile.health174,row=t&&old?.conditions?.[t.condition];
+    const t=service(serviceId),old=profile.health174;
+    const rawPart=t?.zeroHealthPart?bound(old?.parts?.[t.zeroHealthPart]):null;
+    const row=t&&(old?.conditions?.[t.condition]||(t.zeroHealthPart&&rawPart===0?{completed:0,lastDay:null}:null));
     if(!row||t.consecutive&&row.lastDay===e.state.day)return ()=>{};
-    const conditions={...old.conditions},parts={...old.parts},completed=currentSteps(e,t,row)+1;
+    const conditions={...old?.conditions},parts={...old?.parts},completed=currentSteps(e,t,row)+1;
     if(completed>=t.days){
       delete conditions[t.condition];
       const part=injuries[t.condition]?.part;
-      if(part)parts[part]=100;
+      if(part)parts[part]=Math.max(60,bound(parts[part]));
     }else conditions[t.condition]={completed,lastDay:e.state.day};
-    profile.health174={...old,conditions,parts};
-    return ()=>{profile.health174=old;};
+    profile.health174={...(old||{}),conditions,parts};
+    return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
   }
   function specialRepairReason(e,id,part){
     const t=clinicTreatments.find(t=>injuries[t.condition]?.part===part&&hasCondition(e,id,t.condition));
-    return t?'请通过「'+t.label+'」治疗这一特殊状态。':'';
+    if(t)return '请通过「'+t.label+'」治疗这一特殊状态。';
+    const zt=clinicTreatments.find(t=>t.zeroHealthPart===part&&partIsZero(e,id,part));
+    return zt?'请通过「'+zt.label+'」接受多天疗程治疗。':'';
   }
   function treatmentBlock(e,people,types,partIds=[]){
     for(const person of people||[]){
@@ -88,11 +121,12 @@
   }
   const pelvicInjury=(e,id)=>stored(e,id)?.conditions?.stage_pelvic_injury===true;
   function repairPart(profile,part){
-    if(!Object.hasOwn(partNames,part))return ()=>{};
+    if(part!=='overall'&&!Object.hasOwn(partNames,part))return ()=>{};
     const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
     const conditions={...raw.conditions};
     if(part==='pelvis')delete conditions.stage_pelvic_injury;
-    profile.health174={...raw,parts:{...raw.parts,[part]:defaults},conditions};
+    profile.health174=part==='overall'?{...raw,overall:Math.max(60,bound(raw.overall))}:
+      {...raw,parts:{...raw.parts,[part]:Math.max(60,bound(raw.parts?.[part]))},conditions};
     return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
   }
   const repairPelvic=profile=>repairPart(profile,'pelvis');
@@ -105,11 +139,12 @@
       cleanliness:bound(Object.hasOwn(cleanParts||{},key)?cleanParts[key]:undefined)
     }))};
   }
-  function cleanUp(profile,{freeDay,parts}={}){
+  function cleanUp(profile,{freeDay,parts,full=false}={}){
     const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
     const clean=raw.cleanliness&&typeof raw.cleanliness==='object'&&!Array.isArray(raw.cleanliness)?raw.cleanliness:{};
     const values={...clean.parts},next={...clean,parts:values};
-    if(Number.isSafeInteger(freeDay)){
+    if(full){next.overall=defaults;for(const [key] of bodyParts)values[key]=defaults;}
+    else if(Number.isSafeInteger(freeDay)){
       next.overall=bound(bound(clean.overall)+50);
       next.lastFreeBathDay=freeDay;
       for(const [key] of bodyParts)values[key]=bound(bound(values[key])+50);
@@ -175,11 +210,11 @@
   function recoverDay(state){
     for(const p of Object.values(state?.n2?.profiles||{})){
       const h=p?.health174;if(!h||typeof h!=='object'||h.lastOvernight187===state.day)continue;
-      const health=old=>bound(old)===0?0:bound(bound(old)+10);
+      const health=(old,k)=>bound(old)===0||untreated(h.conditions,k)?bound(old):bound(bound(old)+10);
       const tidy=old=>bound(bound(old)+50);
       const transform=(parts,adjust)=>Object.fromEntries(Object.entries(parts||{}).map(([k,v])=>[k,
-        Object.hasOwn(partNames,k)?adjust(v):v]));
-      p.health174={...h,lastOvernight187:state.day,overall:bound(bound(h.overall)+10),parts:transform(h.parts,health),
+        Object.hasOwn(partNames,k)?adjust(v,k):v]));
+      p.health174={...h,lastOvernight187:state.day,overall:health(h.overall,'overall'),parts:transform(h.parts,health),
         cleanliness:{...h.cleanliness,overall:tidy(h.cleanliness?.overall),parts:transform(h.cleanliness?.parts,tidy)}};
     }
   }
@@ -187,10 +222,71 @@
     const ids=[...new Set(types.flatMap(partsForType))];
     const values=people.filter(Boolean).map(p=>{
       const values=read(e,p.id),selected=values.parts.filter(p=>ids.includes(p.id));
-      const average=(key,base)=>.25*base+.75*(selected.length?selected.reduce((sum,p)=>sum+p[key],0)/selected.length:base);
+      const average=(key,base)=>.20*base+.80*(selected.length?selected.reduce((sum,p)=>sum+p[key],0)/selected.length:base);
       return average('value',values.overall)+average('cleanliness',values.overallCleanliness);
     });
     return values.length ? .70+.0015*values.reduce((a,b)=>a+b,0)/values.length : 1;
+  }
+  function wearGroups(e,plans){
+    const groups=[];
+    for(const [person,loss] of plans||[]){
+      const state=read(e,person.id),rows=[];
+      for(const [id,label,value,clean,cost] of [['overall','个人',state.overall,state.overallCleanliness,loss.overall],
+        ...state.parts.map(p=>[p.id,p.label,p.value,p.cleanliness,loss.parts[p.id]])]){
+        if(!cost||(!cost.health&&!cost.clean))continue;
+        rows.push({id,label,value,clean,healthLoss:cost.health,cleanLoss:cost.clean,
+          after:Math.max(0,value-cost.health),tidy:Math.max(0,clean-cost.clean)});
+      }
+      if(rows.length)groups.push({id:String(person.id),name:person.name,rows});
+    }
+    return groups;
+  }
+  function describeWear(e,plans){
+    return wearGroups(e,plans).flatMap(({name,rows})=>rows.map(row=>name+' · '+row.label+' '+[
+      row.healthLoss?'健康度 '+row.value+'→'+row.after+(row.after<=20?'（偏低）':''):'',
+      row.cleanLoss?'整洁度 '+row.clean+'→'+row.tidy:''].filter(Boolean).join('、'))).join('；');
+  }
+  // Presentation only: retain open sections across recalculations without changing the plan.
+  function renderWearDetails(container,e,plans){
+    const groups=wearGroups(e,plans);
+    const opened=new Set([...container.querySelectorAll('details[open]')].map(d=>d.dataset.wearPerson));
+    const make=(tag,cls,label)=>{
+      const node=document.createElement(tag);
+      if(cls)node.className=cls;
+      if(label!=null)node.textContent=label;
+      return node;
+    };
+    const fragment=document.createDocumentFragment();
+    if(groups.length)fragment.append(make('h4','m3212-wear-title','扣减预览 · '+groups.length+' 人'));
+    for(const group of groups){
+      const details=make('details','m3212-wear-person');
+      details.dataset.wearPerson=group.id;
+      details.open=opened.has(group.id);
+      const summary=make('summary','m3212-wear-summary');
+      const meta=make('span','m3212-wear-meta',group.rows.length+' 项变化');
+      if(group.rows.some(r=>r.healthLoss&&r.after<=20)){
+        meta.append(make('span','m3212-wear-low',' · 健康度偏低'));
+      }
+      summary.append(make('strong','',group.name),meta);
+      details.append(summary);
+      const table=make('table','m3212-wear-table'),thead=make('thead'),head=make('tr');
+      for(const label of ['部位','健康度','整洁度']){
+        const th=make('th','',label);th.scope='col';head.append(th);
+      }
+      thead.append(head);table.append(thead);
+      const body=make('tbody');
+      for(const row of group.rows){
+        const tr=make('tr'),label=make('th','',row.id==='overall'?'整体':row.label);
+        label.scope='row';
+        const health=make('td',row.healthLoss&&row.after<=20?'m3212-wear-low':'',row.healthLoss?row.value+'→'+row.after:'—');
+        if(row.healthLoss&&row.after<=20)health.append(make('small','','偏低'));
+        tr.append(label,health,make('td','',row.cleanLoss?row.clean+'→'+row.tidy:'—'));
+        body.append(tr);
+      }
+      table.append(body);details.append(table);fragment.append(details);
+    }
+    container.replaceChildren(fragment);
+    container.hidden=!groups.length;
   }
   const opted=new WeakMap();
   function checkWear(e,plans,{confirmLow=false,automatic=false}={}){
@@ -219,6 +315,30 @@
     return '';
   }
   function preview(e,person,counts,n,stage=false){return [person,charges(counts,n,stage)];}
+  // Editable labels for parts whose cleanliness reaches 0 (adult profiles only).
+  // Labels for parts whose health reaches 0 (adult profiles only).
+  const zeroHealthLabels=Object.freeze({
+    mouth:'口部·唇裂出血',
+    hands:'手部·筋膜拉伤',
+    feet:'足部·足踝扭伤',
+    chest:'胸部·胸部胀痛',
+    upper:'身体·虚脱乏力',
+    hips:'屁股·淤青肿胀',
+    belly:'腹部·腹壁拉伤',
+    pelvis:'阴部·黄体破裂',
+    anus:'肛部·菊部肛裂'
+  });
+  const zeroCleanLabels=Object.freeze({
+    mouth:'口部·需清洁',
+    hands:'手部·需清洁',
+    feet:'足部·需清洁',
+    chest:'胸部·需清洁',
+    upper:'身体·需清洁',
+    hips:'屁股·需清洁',
+    belly:'腹部·需清洁',
+    pelvis:'阴部·需清洁',
+    anus:'肛门·需清洁'
+  });
   function statuses({energy,protectedNow,adultOn,pregnancy,pressureRelief}={}){
     const list=[];
     if(Number.isFinite(energy)&&energy<0)list.push({id:'critical',label:'濒死',warn:true});
@@ -233,6 +353,16 @@
     const {overall,overallCleanliness,parts}=read(e,id),current=statuses(context);
     if(stored(e,id)?.conditions?.stage_pelvic_injury===true)
       current.push({id:'stage_pelvic_injury',label:'阴部·阴道撕裂',warn:true});
+    const subject=e?.state?.members?.find(m=>m?.id===id)||window.N2?.lookup?.(id);
+    const isAdult=Boolean(context.adultOn)&&(!Number.isFinite(subject?.age)||subject.age>=18);
+    if(isAdult){
+      for(const part of parts){
+        const hLbl=zeroHealthLabels[part.id];
+        if(hLbl&&part.value===0)current.push({id:'health_zero_'+part.id,label:hLbl,warn:true});
+        const lbl=zeroCleanLabels[part.id];
+        if(lbl&&part.cleanliness===0)current.push({id:'clean_zero_'+part.id,label:lbl,warn:true});
+      }
+    }
     for(const t of clinicTreatments)if(hasCondition(e,id,t.condition)){
       const progress=clinicProgress(e,id,t.id);
       current.push({id:t.condition,label:injuries[t.condition].label+(progress?' · '+progress:''),warn:true});
@@ -249,5 +379,82 @@
       (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,specialRepairReason,treatmentBlock});
+  function clinicConsult(e,id){
+    const rawQueue=Array.isArray(stored(e,id)?.activeClinicQueue)?stored(e,id).activeClinicQueue:[];
+    const queueSet=new Set(rawQueue);
+    const items=[];
+    for(const t of clinicTreatments){
+      const row=treatment(e,id,t);
+      if(!row)continue;
+      const done=currentSteps(e,t,row);
+      const remaining=Math.max(1,t.days-done);
+      items.push({id:t.id,condition:t.condition,label:t.label,price:t.price,days:t.days,
+        completed:done,remaining,consecutive:Boolean(t.consecutive),
+        inQueue:queueSet.has(t.id),doneToday:Boolean(t.consecutive&&row.lastDay===e.state.day)});
+    }
+    const toAdd=items.filter(x=>!x.inQueue);
+    const dailyCost=items.reduce((s,x)=>s+x.price,0);
+    const estTotalCost=items.reduce((s,x)=>s+x.price*x.remaining,0);
+    const maxDays=items.reduce((m,x)=>Math.max(m,x.remaining),0);
+    return {items,toAdd,dailyCost,estTotalCost,maxDays};
+  }
+  function submitClinicPlan(e,profile,serviceIds){
+    const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
+    const conditions={...raw.conditions};
+    const queue=Array.isArray(raw.activeClinicQueue)?raw.activeClinicQueue.slice():[];
+    const qSet=new Set(queue);
+    const added=[];
+    for(const sid of serviceIds||[]){
+      const t=service(sid);if(!t)continue;
+      const partZero=Boolean(t.zeroHealthPart&&bound(raw.parts?.[t.zeroHealthPart])===0);
+      const exists=Boolean(conditions[t.condition]||partZero);
+      if(!exists||qSet.has(sid))continue;
+      if(!conditions[t.condition])conditions[t.condition]={completed:0,lastDay:null};
+      queue.push(sid);qSet.add(sid);added.push(sid);
+    }
+    if(!added.length)return {undo:()=>{},added:[]};
+    profile.health174={...raw,conditions,activeClinicQueue:queue};
+    return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},added};
+  }
+  function activeClinicState(e,id){
+    const rawQueue=Array.isArray(stored(e,id)?.activeClinicQueue)?stored(e,id).activeClinicQueue:[];
+    const items=[];
+    for(const sid of rawQueue){
+      const t=service(sid);if(!t)continue;
+      const row=treatment(e,id,t);if(!row)continue;
+      const done=currentSteps(e,t,row);
+      const remaining=Math.max(1,t.days-done);
+      items.push({id:t.id,label:t.label,price:t.price,days:t.days,completed:done,remaining,
+        doneToday:Boolean(t.consecutive&&row.lastDay===e.state.day)});
+    }
+    const pendingToday=items.filter(x=>!x.doneToday);
+    return {
+      items,
+      count:items.length,
+      maxRemaining:items.reduce((m,x)=>Math.max(m,x.remaining),0),
+      pendingToday,
+      todayCost:pendingToday.reduce((s,x)=>s+x.price,0),
+      doneToday:items.length>0&&pendingToday.length===0
+    };
+  }
+  function advanceClinicDay(e,profile,id){
+    const old=profile.health174;
+    const stateNow=activeClinicState(e,id);
+    if(!stateNow.pendingToday.length)return {undo:()=>{},advanced:[],completed:[],totalCost:0};
+    const advanced=[],completed=[];
+    let totalCost=0;
+    for(const item of stateNow.pendingToday){
+      const t=service(item.id);if(!t)continue;
+      clinicTreat(e,profile,item.id);
+      totalCost+=item.price;
+      const stillActive=Boolean(treatment(e,id,t));
+      if(stillActive)advanced.push(item.label);
+      else completed.push(item.label);
+    }
+    const nextQueue=(Array.isArray(profile.health174?.activeClinicQueue)?profile.health174.activeClinicQueue:[])
+      .filter(sid=>{const t=service(sid);return t&&Boolean(treatment(e,id,t));});
+    profile.health174={...profile.health174,activeClinicQueue:nextQueue};
+    return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},advanced,completed,totalCost};
+  }
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
 })();

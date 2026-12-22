@@ -2,11 +2,11 @@
 (function(){
   const BASE=500, MAX=1000, EQUIPMENT_MAX=1000;
   const parts=Object.freeze([
-    {id:'head',label:'头',x:15,y:12}, {id:'neck',label:'颈部',x:15,y:28},
-    {id:'upper',label:'上身',x:85,y:15}, {id:'hands',label:'手',x:15,y:46},
+    {id:'head',label:'头',x:15,y:10}, {id:'neck',label:'颈部',x:15,y:26},
+    {id:'upper',label:'上身',x:85,y:15}, {id:'hands',label:'手',x:15,y:42},
     {id:'chest',label:'胸部',x:85,y:31}, {id:'belly',label:'肚子',x:85,y:47},
-    {id:'waist',label:'腰部',x:15,y:64}, {id:'pelvis',label:'私密部位',x:85,y:61},
-    {id:'hips',label:'臀部',x:85,y:76}, {id:'bottom',label:'下装',x:15,y:84}, {id:'legs',label:'腿',x:15,y:82}, {id:'feet',label:'脚',x:85,y:91}
+    {id:'waist',label:'腰部',x:15,y:58}, {id:'pelvis',label:'私密部位',x:85,y:61},
+    {id:'hips',label:'臀部',x:85,y:76}, {id:'bottom',label:'下装',x:15,y:74}, {id:'legs',label:'腿',x:15,y:90}, {id:'feet',label:'脚',x:85,y:91}
   ].map(Object.freeze));
   const byId=new Map(parts.map(p=>[p.id,p]));
   const N=()=>window.N2,E=()=>window.GameEngine, I=()=>window.N2Items;
@@ -49,10 +49,20 @@
     const points=stats?.[key];
     return Number.isSafeInteger(points)&&points>0?[{key,label,points}]:[];
   });
-  const statBonus=(id,key,e=E())=>Object.hasOwn(statNames,key)?Object.values(slots(id,e)).reduce((total,item)=>{
-    const points=item.statEffects?.[key];
-    return total+(Number.isSafeInteger(points)&&points>0?points:0);
-  },0):0;
+  // Preserve existing purchased equipment values; the expanded collection has
+  // its own effective attribute ceiling, independent of unrelated equipment.
+  const equipmentStat=(equipped,key)=>{
+    if(!Object.hasOwn(statNames,key))return 0;
+    const store=window.M3Clothing,ids=new Set((store?.workshop||[]).map(row=>row.id));
+    let ordinary=0,collection=0;
+    for(const item of Object.values(equipped)){
+      const points=item.statEffects?.[key];
+      if(!Number.isSafeInteger(points)||points<=0)continue;
+      if(ids.has(item.id))collection+=points;else ordinary+=points;
+    }
+    return ordinary+Math.min(store?.workshopLimits?.[key]??100,collection);
+  };
+  const statBonus=(id,key,e=E())=>equipmentStat(slots(id,e),key);
   const describeStats=stats=>cleanStats(stats).map(v=>v.label+' +'+v.points).join(' · ');
 
   function benefits(id,e=E()){
@@ -95,12 +105,17 @@
       if(!gain)return fail('基础身体值已满，不会消耗道具。');
       base+=gain;
     }
+    const profile=N().profile(id),priorBody=profile.bodyCare,priorBag=profile.items?{...profile.items}:undefined;
     const rows=history(id),stock=I().removeItem(itemId,1,id,{save:false});
     if(!stock.ok)return fail(stock.msg||'持有数量不足。');
     const record={part:partId,itemId:it.id,item:it.name,icon:it.icon,image:it.image,desc:it.desc,type:it.type,adultOnly:it.adultOnly,day:E().state.day,gain,statEffects:it.statEffects};
     if(isGear&&prior)record.replaced=prior.name;
-    N().profile(id).bodyCare={baseScore:base,wearAtRestore115:wear(id).toString(),equipped,history:[record,...rows].slice(0,100)};
-    N().save();
+    profile.bodyCare={baseScore:base,wearAtRestore115:wear(id).toString(),equipped,history:[record,...rows].slice(0,100)};
+    try{if(N().save()===false)throw Error('save');}catch{
+      if(priorBody===undefined)delete profile.bodyCare;else profile.bodyCare=priorBody;
+      if(priorBag===undefined)delete profile.items;else profile.items=priorBag;
+      return fail('存档未成功，装备和背包均未变动。');
+    }
     return {ok:true,msg:isGear?
       (prior?'已替换「'+prior.name+'」为':'已装备')+'「'+it.name+'」，身体值 '+signed(gain)+'。':
       '已用于'+part.label+'：'+it.name+'，身体值 +'+gain+'。'};
@@ -122,10 +137,10 @@
     hips:[150,200],bottom:[150,200],pelvis:[150,221],legs:[150,218],feet:[150,341]
   });
   const bodyLeader = Object.freeze({
-    head:[78,47,118,47,132,58], neck:[78,109,105,109,138,79], upper:[222,59,199,59,179,97],
-    hands:[78,179,85,179,98,191], chest:[222,121,203,121,150,122], belly:[222,183,192,183,150,167],
-    waist:[78,250,108,250,135,180], pelvis:[222,238,197,238,150,221], hips:[222,296,197,296,177,211], bottom:[78,327,108,319,125,232],
-    legs:[78,320,108,320,138,274], feet:[222,347,195,347,168,347]
+    head:[78,39,118,39,132,58], neck:[78,101,105,101,138,79], upper:[222,59,199,59,179,97],
+    hands:[78,164,85,164,98,191], chest:[222,121,203,121,150,122], belly:[222,183,192,183,150,167],
+    waist:[78,226,108,226,135,180], pelvis:[222,238,197,238,150,221], hips:[222,296,197,296,177,211], bottom:[78,289,108,289,125,232],
+    legs:[78,351,108,351,138,274], feet:[222,347,195,347,168,347]
   });
   const place=(fit,part,x,y)=>{
     const [ox,oy]=wearOrigin[part],[ax,ay,sx,sy]=fit[part];
@@ -187,8 +202,7 @@
     if(prior?.adultOnly&&!adultAvailable(id))return {before,after:before,beforeCapacity,afterCapacity:beforeCapacity,part:part.label,paused:true};
     const next={...equipped,[part.id]:row};
     const statChanges=Object.entries(statNames).flatMap(([key,label])=>{
-      const base=(v)=>cleanStats(v?.statEffects).find(x=>x.key===key)?.points||0;
-      const delta=base(row)-base(prior);
+      const delta=equipmentStat(next,key)-equipmentStat(equipped,key);
       return delta?[label+' '+signed(delta)]:[];
     });
     return {before,after:effective(base,next),beforeCapacity,afterCapacity:MAX+gearPoints(next),part:part.label,current:prior?.name,same:prior?.id===row.id,statChanges,

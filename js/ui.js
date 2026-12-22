@@ -3929,6 +3929,26 @@
       this.modalLocked = Boolean(opts.locked);
       sheet.className = 'modal-sheet ' + themeCls;
       sheet.innerHTML = html;
+      if (!this.modalLocked && !opts.hideClose) {
+        const hasClose = [...sheet.querySelectorAll('header button, .m390-club-head button, [data-modal-close], [aria-label*="关闭"]')].some(btn => {
+          const txt = (btn.textContent || '').trim();
+          const aria = btn.getAttribute('aria-label') || '';
+          return txt === '关闭' || txt === '×' || txt === '✕' || btn.hasAttribute('data-modal-close') || aria.includes('关闭');
+        });
+        if (!hasClose) {
+          const bar = document.createElement('div');
+          bar.className = 'm321810-modal-close-bar';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-subtle m321810-modal-close';
+          btn.setAttribute('data-m321810-close', '');
+          btn.setAttribute('aria-label', '关闭');
+          btn.textContent = '关闭';
+          btn.addEventListener('click', () => this.closeModal());
+          bar.append(btn);
+          sheet.prepend(bar);
+        }
+      }
       overlay.classList.remove('is-hidden');
       const root = sheet.firstElementChild;
       const heading = sheet.querySelector('h1,h2')?.textContent.trim();

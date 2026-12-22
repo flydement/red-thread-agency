@@ -8,7 +8,10 @@
 const releaseId=document.currentScript?.src?new URL(document.currentScript.src).searchParams.get('v'):'';
 window.addEventListener('DOMContentLoaded', async () => {
   const versionBadge=document.getElementById('gameVersion');
-  if(versionBadge&&/^\d+(?:\.\d+)*$/.test(releaseId||''))versionBadge.textContent='v'+releaseId;
+  if(versionBadge){
+    if(/^\d+(?:\.\d+)*$/.test(releaseId||''))versionBadge.textContent='v'+releaseId;
+    else if(/^r\d+(?:\.\d+)*$/i.test(releaseId||''))versionBadge.textContent=releaseId.toUpperCase()+' 预览';
+  }
   const recovery=window.M3SaveRecovery, engine=window.GameEngine;
   if(recovery&&!recovery.beforeBoot(engine))return;
   if (window.R4PracticeStore?.enabled()) {

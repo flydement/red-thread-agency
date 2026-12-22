@@ -13,7 +13,7 @@ function catalogAndRules(){
   const shop=w.M3Clothing,b=w.M3Body,maxByPart=[];
   assert.equal(new Set(products.map(r=>r.id)).size,products.length);
   for(const [part] of shop.categories){
-    const row=products.filter(r=>r.type==='equipment'&&r.part===part).sort((a,z)=>z.points-a.points)[0];
+    const row=shop.catalog.filter(r=>r.type==='equipment'&&r.part===part).sort((a,z)=>z.points-a.points)[0];
     assert.ok(row,part);maxByPart.push(row);
   }
   assert.equal(maxByPart.reduce((s,r)=>s+r.points,0),1000);

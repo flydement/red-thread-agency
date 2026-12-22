@@ -130,8 +130,8 @@
       }
     }
     const health=window.M3174ProfileHealth;
-    const wear=health?.batch(planned.flatMap(item=>[c.a,guests.find(p=>p.id===item.id)].map(person=>
-      ({person,counts:item.acts,occurrences:item.occurrences}))))||[];
+    // Only the protagonist pays health/cleanliness wear; interactors lose 0.
+    const wear=health?.batch(planned.map(item=>({person:c.a,counts:item.acts,occurrences:item.occurrences})))||[];
     const warn=health?.checkWear(c.e,wear,{confirmLow:true});
     if(warn)return fail(warn);
     c.e.state.m36Experience={...before};
@@ -204,7 +204,9 @@
       tag='待选人与确认';
       const confirmations=[c.a,...people.filter(p=>selected.includes(p.id))];
       body=people.length?'<fieldset class="m390-club-confirm"><legend>可选对象 · '+people.length+' 位</legend>'+
-        people.map(p=>check(p,'data-m391-pick',selected.includes(p.id),'')).join('')+'</fieldset>'+
+        '<div class="m321810-club-grid">'+people.map(p=>'<label class="m390-club-check m396-guest-card"><input type="checkbox" data-m391-pick="'+esc(p.id)+'" '+(selected.includes(p.id)?'checked':'')+'>'+
+        '<span class="m396-guest-face" aria-hidden="true">'+(window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'')+'</span>'+
+        '<span><strong>'+esc(p.name)+'</strong><small>'+esc(String(p.age||''))+(p.age?' 岁':'')+(p.gender==='F'?' · 女':p.gender==='M'?' · 男':'')+'</small></span></label>').join('')+'</div></fieldset>'+
         numbers(selected.length,Array.isArray(r.candidateIds)?'随机':selected.length*perPeer,'预计互动')+
         (selected.length&&Array.isArray(r.candidateIds)?
           '<p class="m390-club-note">本场可抽 1–'+D().clubLimit(selected.length)+' 次，有人确认后也可能不被抽中。每次只记一种共同接受的类型。</p>'+
@@ -214,9 +216,11 @@
         (selected.length?D().activityMarkup(c.e,confirmations,{soberByFlow:true}):'')+
         '<label class="m390-club-check m390-club-protection"><input type="checkbox" id="m390Protection" '+(protection?'checked':'')+
         '><span><strong>使用安全措施</strong><small id="m390ProtectionStatus">'+esc(protectionLabel(protection))+'</small></span></label>'+
-        (selected.length?'<fieldset class="m390-club-confirm"><legend>你和每位选中对象分别确认</legend>'+
-          confirmations.map(p=>check(p,'data-m389-clear',inputs.ids?.includes(p.id),'我已清醒，自愿同意本次邀约和上述安全措施选项。')).join('')+
-          '</fieldset>':'<p class="m390-club-note">选中对象后，会出现各人的确认选项。</p>')+
+        (selected.length?'<div class="m32188-confirm-wrap"><details class="m32188-confirm-fold" id="m389ConfirmFold">'+
+          '<summary class="m32188-confirm-summary"><span class="m32188-confirm-title" id="m389ConfirmSummaryText">你和每位选中对象分别确认</span>'+
+          '<button type="button" id="m389ConfirmAll" class="btn-subtle m32188-confirm-all">一键全选</button></summary>'+
+          '<div class="m32188-confirm-list">'+confirmations.map(p=>check(p,'data-m389-clear',inputs.ids?.includes(p.id),'我已清醒，自愿同意本次邀约和上述安全措施选项。')).join('')+
+          '</div></details></div>':'<p class="m390-club-note">选中对象后，会出现各人的确认选项。</p>')+
         actions(button('m389ClubFinish','确认并结算','btn-primary')+button('m389ClubStop','不继续')):
         '<p>对象暂不可选，无法结算这张票。</p>'+actions(button('m389ClubStop','结束本次邀约'),true);
     }else if(done){tag='已结算';body=recordView();}
@@ -237,9 +241,24 @@
       const old=snapshot(),res=fn(old);open(ui,back,res,res.ok?{}:old);
     });
     const sync=()=>{
+      const boxes=inputsFor('data-m389-clear'),done=boxes.filter(i=>i.checked).length,total=boxes.length;
+      if(at('m389ConfirmSummaryText'))at('m389ConfirmSummaryText').textContent='逐人确认 · 清醒且自愿（已确认 '+done+'/'+total+'）';
+      if(at('m389ConfirmAll')){
+        at('m389ConfirmAll').disabled=total===0;
+        at('m389ConfirmAll').textContent=total>0&&done===total?'取消全选':'一键全选';
+      }
       if(at('m389ClubInvite'))at('m389ClubInvite').disabled=!at('m389ClubSober').checked;
-      if(at('m389ClubFinish'))at('m389ClubFinish').disabled=selected.length===0||chosen('data-m389-clear').length!==selected.length+1;
+      if(at('m389ClubFinish'))at('m389ClubFinish').disabled=selected.length===0||done!==selected.length+1;
     };
+    at('m389ConfirmAll')?.addEventListener('click',ev=>{
+      ev.preventDefault();ev.stopPropagation();
+      if(!root.isConnected)return;
+      const rows=inputsFor('data-m389-clear');
+      if(!rows.length)return;
+      const checked=rows.some(row=>!row.checked);
+      for(const row of rows)row.checked=checked;
+      sync();
+    });
     root.addEventListener('change',e=>{
       if(e.target.hasAttribute('data-m391-pick')){
         const v=snapshot(), focus=e.target.getAttribute('data-m391-pick'), scroll=document.getElementById('modalSheet')?.scrollTop||0;

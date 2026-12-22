@@ -10,6 +10,12 @@
   const read=raw=>{try{return JSON.parse(raw)||null;}catch{return null;}};
   const label=id=>window.N2Items?.getItem?.(id)?.name||'道具';
   const fmt=n=>n.toLocaleString('zh-CN');
+  const stripParens=s=>String(s??'').replace(/[（(][^）)]*[）)]/g,'').trim();
+  const actLabel=k=>{
+    const d=window.M386ExperienceDetails;
+    const raw=String(d?.actLabels?.[k]??d?.stageDetails?.[k]??k);
+    return stripParens(raw)||raw;
+  };
   function frame(e){
     if(!e?.state||!e.saveBaseline)return null;
     const old=frames.get(e);
@@ -24,12 +30,12 @@
     if(!Number.isSafeInteger(delta)||!delta)return;
     frame(e)?.wallet.push({id,source,delta});
   }
-  function note(e,people,title='互动结算',stage=false){
+  function note(e,people,title='互动结算',stage=false,modal=false){
     const current=window.N2?.actor?.()?.id||'';
     if(current&&!people.some(p=>(p?.id??p)===current))return;
     const next=frame(e);
     if(!next)return;
-    next.claim={current,title,stage};
+    next.claim={current,title,stage,modal};
   }
   function report(before,after,id,how,wallet=[]){
     const a=person(before,id),b=person(after,id),x=ledger(before,id),y=ledger(after,id);
@@ -66,11 +72,23 @@
     if(id){
       if(how.stage?!(shows>0n||watch>0n):acts<=0n)return null;
       change('互动记录',acts,' 次');
-      if(how.stage){
-        change('露出记录',count(y.details386?.acts?.exposure)-count(x.details386?.acts?.exposure),' 次');
-        for(const [key,name] of [['vaginal','阴交'],['oral','口交'],['anal','肛交'],['sm','SM'],['dog','模型道具分类'],['fist','拳交'],['foot','足交'],['chest','胸推'],['props','道具']])
-          change(name+'记录',count(y.details386?.acts?.[key])-count(x.details386?.acts?.[key]),' 次');
+      // Unified per-category delta across all M3Settlement entries (bath cafe, old town, stages, club, etc.).
+      const actsBefore=x.details386?.acts||{},actsAfter=y.details386?.acts||{};
+      const catRows=[];
+      for(const k of new Set([...Object.keys(actsBefore),...Object.keys(actsAfter)])){
+        const diff=count(actsAfter[k])-count(actsBefore[k]);
+        if(diff>0n)catRows.push([actLabel(k),diff]);
       }
+      // Fallback for heritage-only saves where details386.acts had no delta (never double-count).
+      if(!catRows.length){
+        const ca=a.heritage3213?.clubActCounts||{},cb=b.heritage3213?.clubActCounts||{};
+        for(const k of new Set([...Object.keys(ca),...Object.keys(cb)])){
+          const diff=count(cb[k])-count(ca[k]);
+          if(diff>0n)catRows.push([actLabel(k),diff]);
+        }
+      }
+      catRows.sort((u,v)=>(v[1]>u[1]?1:v[1]<u[1]?-1:0));
+      for(const [name,diff] of catRows)change(name,diff,' 次');
       change('经验指数',count(y.count)-count(x.count)+shows,' 点');
       change('登台记录',shows,' 场');change('观演记录',watch,' 场');change('演出互动',joined,' 场');
       if(shows>0n){
@@ -125,15 +143,21 @@
     if(!old||!now)return;
     const result=report(old,now,c.current,c,f.wallet);
     if(!result)return;
-    show(c.title,result,c.current);
+    show(c.title,result,c.current,c.modal);
   }
-  function show(title,{gain,spent,score},id){
+  function show(title,{gain,spent,score},id,modal=false){
     document.getElementById('m3186Settlement')?.remove();
     const el=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
-    const receipt=el('aside');receipt.id='m3186Settlement';receipt.setAttribute('aria-label',title);
+    const receipt=el(modal?'dialog':'aside');receipt.id='m3186Settlement';receipt.setAttribute('aria-label',title);
     const head=el('header'),status=el('h2',title),close=el('button','关闭');close.type='button';close.className='btn-subtle';
     status.setAttribute('role','status');
-    close.onclick=()=>receipt.remove();head.append(status,close);receipt.append(head);
+    const dismiss=()=>{if(modal&&receipt.open)receipt.close();receipt.remove();};
+    close.onclick=dismiss;head.append(status,close);receipt.append(head);
+    if(modal){
+      receipt.classList.add('m3211-settlement-modal');
+      receipt.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
+      receipt.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();dismiss();}});
+    }
     const grid=el('div');grid.className='m3186-settlement-columns';
     for(const [title,rows] of [['获得',gain],['消耗',spent],['本次评分',score]]){
       if(title==='本次评分'&&!rows.length)continue;
@@ -147,14 +171,19 @@
     }
     receipt.append(grid);
     const overlay=document.getElementById('modalOverlay'),sheet=document.getElementById('modalSheet');
-    if(sheet&&overlay&&!overlay.classList.contains('is-hidden')){
+    if(modal){
+      if(sheet&&overlay&&!overlay.classList.contains('is-hidden'))sheet.append(receipt);
+      else document.body.append(receipt);
+      receipt.showModal();close.focus({preventScroll:true});
+    }else if(sheet&&overlay&&!overlay.classList.contains('is-hidden')){
       receipt.classList.add('m3186-settlement-inline');sheet.prepend(receipt);sheet.scrollTop=0;
     }else document.body.append(receipt);
 
     // Hide one character's settlement as soon as the player changes identity.
     const observer=new MutationObserver(()=>{
       if((window.N2?.actor?.()?.id||'')!==id||
-        (!receipt.classList.contains('m3186-settlement-inline')&&overlay&&!overlay.classList.contains('is-hidden')))receipt.remove();
+        (modal?sheet?.contains(receipt)&&overlay?.classList.contains('is-hidden'):
+          !receipt.classList.contains('m3186-settlement-inline')&&overlay&&!overlay.classList.contains('is-hidden')))receipt.remove();
       if(!receipt.isConnected)observer.disconnect();
     });
     observer.observe(document.body,{childList:true,subtree:true});

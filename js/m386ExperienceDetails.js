@@ -26,7 +26,7 @@
   const presets={fifty:keys,contest:['vaginal']};
   const sources={spouse:'夫妻',dating:'情侣',outside:'第三者',anonymous:'匿名者',companion:'私密伴侣',neighbor:'友邻',
     booking:'街景私密预约',street:'其他街景邀约',club:'夜店·散场再约',hotel:'酒店入住',canary:'美丽金丝雀',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
-    feast:'人体盛宴',industrial:'工厂表演互动',bath_cafe:'二楼小馆',bath_scrub:'澡堂 · 搓澡师傅',old_town_shen:'古城老街 · 沈老',park_stage:'公园小剧场',other:'其他'};
+    feast:'人体盛宴',industrial:'工厂表演互动',bath_cafe:'二楼小馆',bath_scrub:'澡堂 · 搓澡师傅',old_town_shen:'古城老街 · 沈老',park_stage:'公园小剧场',old_town_heritage:'古城故事汇',other:'其他'};
   const n=v=>typeof v==='bigint'&&v>=0n?v:typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):
     Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
   const min=(a,b)=>a<b?a:b;
@@ -60,14 +60,14 @@
     const pelvic=pelvicReason(e,people),plan=livePlans.get(e);
     const manual=types??(clubActCounts?Object.keys(clubActCounts).filter(key=>clubActCounts[key]>0):
       plan?.key===identity(people)?plan.types:undefined);
-    const defaultPelvic=!manual?.length&&!(manual&&['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity))&&people.some((a,i)=>
+    const defaultPelvic=!manual?.length&&!(manual&&['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage','old_town_heritage'].includes(activity))&&people.some((a,i)=>
       people.slice(i+1).some(b=>defaultPair(e,a,b)&&pelvicReason(e,[a,b])));
     if(pelvic&&(force||mandatoryPelvic.has(activity)||manual?.some(usesPelvis)||defaultPelvic))return pelvic;
     const treatment=window.M3174ProfileHealth?.treatmentBlock(e,people,manual?.length?manual:
       force||mandatoryPelvic.has(activity)||!manual&&people.some((a,i)=>people.slice(i+1).some(b=>defaultPair(e,a,b)))?['vaginal']:[]);
     if(treatment)return treatment;
     // Batch stages preflight their exact combined plan, never interrupt after earlier participants were charged.
-    if(['industrial','club','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity))return '';
+    if(['industrial','club','bath_cafe','bath_scrub','old_town_shen','park_stage','old_town_heritage'].includes(activity))return '';
     if(!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return '';
     const health=window.M3174ProfileHealth;
     if(!health)return '';
@@ -98,6 +98,7 @@
       matching?'不勾选时，仅符合适用条件且双方接受的组合计入阴交。':
       pairs.some(([a,b])=>canApply(a,b,'vaginal'))?'不勾选时不计阴交：双方的长期接受范围未同时包含该分类。':
       '不勾选时不计阴交：该分类不适用于本组参与者。';
+    const snapshot=html(JSON.stringify(people.filter(p=>p?.id).map(p=>[p.id,p.name])));
     const tiles=(title,items)=>'<section class="m3104-category-group"><h4>'+title+'</h4><div class="m3104-category-grid">'+items.map(k=>{
       const blocked=blockedByCategory.get(k);
       const unlocked=allowed.has(k)&&!blocked,supported=supportedKeys.includes(k);
@@ -107,12 +108,13 @@
         (partLabels(k).length?'<small data-m3187-type-parts>'+html(partLabels(k).join('、'))+'</small>':'')+
         (unlocked?'':'<small>'+html(cause)+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
-    return '<details data-m398-activity class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
+    return '<details data-m398-activity data-wear-people="'+snapshot+'" class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">'+html(defaultNote)+' 本次勾选不改长期设置；手选项目按本场景规则结算，不适用的不计。</p>'+
       '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
       '>全选可用项</button><button type="button" class="btn-subtle" data-m398-none '+(list.length?'':'disabled')+
       '>清空</button><span data-m3104-type-count role="status">已选 0 项</span></div>'+
-      tiles('普通分类',keys)+tiles('特殊分类',supportedExtra) +
+      tiles('普通分类',keys)+tiles('特殊分类',supportedExtra)+
+      '<div class="m32189-wear-wrap" data-m3211-selection-wear hidden></div>' +
       (!soberByFlow&&list.includes('intoxication')?'<fieldset data-m398-sobriety hidden><legend>此剧情标签仅限清醒后</legend>'+
         people.map(p=>'<label class="county-opt"><input type="checkbox" data-m398-sober> '+html(p.name)+' 已清醒并同意记录本项</label>').join('')+
         '<p class="m386-caption">未逐人确认时，本项不计入。</p></fieldset>':'')+'</div></details>'+descriptionsMarkup();
@@ -122,7 +124,56 @@
     const panel=root?.querySelector('[data-m398-activity]');
     if(!panel||panel.dataset.bound398)return;
     panel.dataset.bound398='yes';
-    const sobriety=panel.querySelector('[data-m398-sobriety]');
+    const sobriety=panel.querySelector('[data-m398-sobriety]'),summary=panel.querySelector('[data-m3211-selection-wear]');
+    let people=[];
+    try{people=JSON.parse(panel.dataset.wearPeople||'[]').map(([id,name])=>({id,name}));}catch{}
+    const showWear=()=>{
+      if(!summary)return;
+      const health=window.M3174ProfileHealth,e=window.GameEngine,keys=activitySelection(panel);
+      if(!keys.length||!health||!e||!people.length){
+        summary.hidden=true;summary.innerHTML='';return;
+      }
+      const wasOpen=Boolean(summary.querySelector('details.m32189-wear-fold[open]'));
+      const openPeople=new Set([...summary.querySelectorAll('details.m321811-wear-person[open]')].map(d=>d.dataset.personId));
+      const counts=Object.fromEntries(keys.map(k=>[k,1]));
+      const plans=people.map(p=>health.preview(e,p,counts,keys.length));
+      const groups=[];
+      let hasLow=false;
+      for(const [person,loss] of plans){
+        if(!person||!loss)continue;
+        const state=health.read?.(e,person.id);
+        if(!state)continue;
+        const rows=[];
+        let low=false;
+        for(const [id,label,value,clean,cost] of [['overall','个人',state.overall,state.overallCleanliness,loss.overall],
+          ...state.parts.map(pt=>[pt.id,pt.label,pt.value,pt.cleanliness,loss.parts?.[pt.id]])]){
+          if(!cost||(!cost.health&&!cost.clean))continue;
+          const after=Math.max(0,value-cost.health),tidy=Math.max(0,clean-cost.clean);
+          if(cost.health&&after<=20){hasLow=true;low=true;}
+          rows.push({label,value,clean,healthLoss:cost.health,cleanLoss:cost.clean,after,tidy});
+        }
+        if(rows.length)groups.push({id:String(person.id),name:person.name,rows,low});
+      }
+      if(!groups.length){
+        summary.hidden=true;summary.innerHTML='';return;
+      }
+      const meta=keys.length+' 项 · '+groups.length+' 人'+(hasLow?'<span class="m32189-wear-low"> · 健康偏低</span>':'');
+      const renderRows=rows=>'<div class="m32189-wear-grid">'+rows.map(r=>{
+        const segs=[];
+        if(r.healthLoss)segs.push('<span class="'+(r.after<=20?'m32189-wear-low':'')+'">健康 '+r.value+'→'+r.after+'</span>');
+        if(r.cleanLoss)segs.push('<span>整洁 '+r.clean+'→'+r.tidy+'</span>');
+        return '<div class="m32189-wear-row"><strong>'+html(r.label)+'</strong><span>'+segs.join(' · ')+'</span></div>';
+      }).join('')+'</div>';
+      const body=groups.length===1
+        ?'<div class="m32189-wear-person"><div class="m32189-wear-name">'+html(groups[0].name)+' · '+groups[0].rows.length+' 项'+(groups[0].low?'<span class="m32189-wear-low"> · 健康偏低</span>':'')+'</div>'+renderRows(groups[0].rows)+'</div>'
+        :groups.map(g=>'<details class="m321811-wear-person" data-person-id="'+html(g.id)+'"'+(openPeople.has(g.id)?' open':'')+'>'+
+          '<summary class="m321811-wear-person-summary"><span>'+html(g.name)+'</span><span class="m32189-wear-meta">'+g.rows.length+' 项'+(g.low?'<span class="m32189-wear-low"> · 健康偏低</span>':'')+'</span></summary>'+
+          renderRows(g.rows)+'</details>').join('');
+      summary.hidden=false;
+      summary.innerHTML='<details class="m32189-wear-fold"'+(wasOpen?' open':'')+'>'+
+        '<summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+meta+'</span></summary>'+
+        '<div class="m32189-wear-body">'+body+'</div></details>';
+    };
     const changed=()=>{
       const count=panel.querySelector('[data-m3104-type-count]');
       if(count)count.textContent='已选 '+activitySelection(panel).length+' 项';
@@ -131,10 +182,11 @@
         if(hidden||sobriety.hidden)for(const box of sobriety.querySelectorAll('input'))box.checked=false;
         sobriety.hidden=hidden;
       }
-      onChange();
+      showWear();onChange();
     };
     const count=panel.querySelector('[data-m3104-type-count]');
     if(count)count.textContent='已选 '+activitySelection(panel).length+' 项';
+    showWear();
     panel.addEventListener('change',event=>{if(event.target.matches('[data-m398-type],[data-m398-sober]'))changed();});
     panel.addEventListener('click',event=>{
       const control=event.target.closest('[data-m398-all],[data-m398-none]');
@@ -329,7 +381,7 @@
       d.set(p.id,x);
     }
     if(preset)return d;
-    if(['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity)&&people.length===2){
+    if(['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage','old_town_heritage'].includes(activity)&&people.length===2){
       const [a,b]=people,allowed=[...commonTypes(e,[a,b]),...stageKeys.filter(k=>selected(e,a.id).includes(k)&&selected(e,b.id).includes(k))].filter(k=>canApply(a,b,k));
       const entries=Object.entries(clubActCounts||{});
       const measured=entries.length&&entries.every(([k,n])=>allowed.includes(k)&&Number.isSafeInteger(n)&&n>0&&n<=occurrences)&&
@@ -488,6 +540,17 @@
     const cutA=26+Math.floor(legacyRandom()*19),cutB=55+Math.floor(legacyRandom()*19);
     const fromStreet=oldGeneric*BigInt(cutA)/100n,fromHotel=oldGeneric*BigInt(cutB)/100n-fromStreet;
     bySource.street+=fromStreet;bySource.hotel+=fromHotel;bySource.dating+=oldGeneric-fromStreet-fromHotel;
+    // Idempotently fold legacy heritage3213.clubActCounts not yet recorded in details386.acts/sources.
+    const hAll=p.heritage3213?.clubActCounts||{},hSynced=p.heritage3213?.m386SyncedCounts||{};
+    let hUnsyncedTotal=0n;
+    for(const k of Object.keys(hAll)){
+      const diff=minus(n(hAll[k]),n(hSynced[k]));
+      if(diff>0n){
+        if(Object.hasOwn(categories,k))categories[k]+=diff;
+        hUnsyncedTotal+=diff;
+      }
+    }
+    if(hUnsyncedTotal>0n)bySource.old_town_heritage+=hUnsyncedTotal;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     feastDem.local+=feastLegacy;
     return {categories,estimated,backgrounds,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,unsizedMulti,unclassifiedSessions,
@@ -551,6 +614,14 @@
       '</div>').join('')+'</dl>';
     const fold=(name,body,extra='')=>'<details class="m386-subfold"><summary>'+name+extra+
       '</summary><div class="m386-fold-content">'+body+'</div></details>';
+    const hRaw=profile(e,id)?.heritage3213?.clubActCounts||{};
+    const hEntries=Object.entries(hRaw).map(([k,v])=>[k,n(v)]).filter(([,v])=>v>0n).sort((a,b)=>(b[1]>a[1]?1:b[1]<a[1]?-1:0));
+    const hTotal=hEntries.reduce((s,[,v])=>s+v,0n);
+    const hClean=k=>{const lbl=String(range[k]??k);return lbl.replace(/[（(][^）)]*[）)]/g,'').trim()||lbl;};
+    const hFold=hEntries.length?fold('古城故事汇',
+      cells(Object.fromEntries(hEntries.map(([k])=>[k,html(hClean(k))])),Object.fromEntries(hEntries))+
+      '<p class="m386-caption">来自古城故事汇演出的累计自选项目分类统计。</p>',
+      '<span>'+format(hTotal)+' 次</span>'):'';
     const activityTotals='<div class="m386-group-strip"><span>总场次（含本人）</span><strong>'+format(q.groups)+' 场</strong></div>'+
       cells({pairSessions:'双人场（1 位对象）',multiSessions:'多人场（含本人 3 人及以上）'},q,'场')+
       '<p class="m386-caption">多人场明细（已计入上方多人场）</p>'+
@@ -563,6 +634,7 @@
     return '<div id="m386ExperienceBreakdown">'+
       fold('类型明细',cells(types,q.categories)+
         fold('特殊分类',cells(shortSpecialLabels,q.categories))+
+        hFold+
         (stageKeys.some(k=>q.categories[k]>0n)?fold('旧版节目分类记录',cells(Object.fromEntries(stageKeys.filter(k=>q.categories[k]>0n).map(k=>[k,stageDetails[k]])),q.categories)):'')+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
         '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
