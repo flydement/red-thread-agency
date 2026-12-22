@@ -3267,6 +3267,7 @@
         saveSchemaVersion:window.R4Save?.SCHEMA_VERSION??2};
       if(this.state)payload.money=window.TodayPressure?.savedMoney(this)??this.state.money;
       if(!this.isSandbox())delete payload.sandboxPressureMode;
+      window.R4Scheduler?.stripForFormalSave?.(payload);
       return payload;
     }
 
