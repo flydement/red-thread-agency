@@ -76,16 +76,24 @@
       fmt(values[k])+'<small> '+labels[k][1]+'</small></dd></div>').join('')+'</dl>';
   }
   const attendance=values=>({...values,audience:values.audience+values.interactions});
+  function heritageMarkup(e,id){
+    const markup=window.M3213HeritageTheatre?.profileMarkup(e,id)||'';
+    return markup?'<div id="m3220HeritageStats">'+markup+'</div>':'';
+  }
+  function storyOnlyMarkup(e,id){
+    const content=heritageMarkup(e,id);
+    return content?'<details id="m393PerformanceStats" class="profile-fold"><summary>登台表演</summary>'+content+'</details>':'';
+  }
   function markup(e,id){
     if(!allowed(id))return '';
-    const data=summary(e,id);
+    const data=summary(e,id),storyCount=window.M3213HeritageTheatre?.summary(e,id)?.shows||0;
     return '<details id="m393PerformanceStats" class="m386-subfold">'+
-      '<summary>登台与到场观众 <span>'+fmt(data.totals.shows)+' 场</span></summary>'+
+      '<summary>登台表演 · 到场观众 <span>其他节目 '+fmt(data.totals.shows)+' 场 · 故事汇 '+storyCount+' 场</span></summary>'+
       '<div class="m386-fold-content"><h4 class="m386-subhead">本人的演出场次与观众人次</h4>'+metrics(attendance(data.totals))+
       '<p class="m386-caption">每完成一场计一次。互动者也计入观看；只记已完成场次，不并入性经历总数。</p>'+
       '<h4 class="m393-performance-heading">按表演类型</h4>'+
       (data.types.length?data.types.map(row=>'<section class="m393-performance-type"><h5>'+escape(row.label)+'</h5>'+metrics(attendance(row))+'</section>').join(''):
-        '<p class="m386-caption">还没有完成的表演记录。普通活动和旧档不会补算。</p>')+'</div></details>';
+        '<p class="m386-caption">还没有完成的表演记录。普通活动和旧档不会补算。</p>')+heritageMarkup(e,id)+'</div></details>';
   }
   const personalLabels={shows:['登台场次','场'],watch:['观看次数','次'],joined:['互动次数','次']};
   function personalRows(values){
@@ -103,5 +111,5 @@
       '<p class="m386-caption">当前没有记录。</p>')+
       '<p class="m386-caption">每完成一个节目记一次观看。这里记录的是本人登台、观看或互动。发生互动也计入同场观看次数。旧档未记录个人观演明细的场次不补算。</p></div></details>';
   }
-  window.M393PerformanceStats=Object.freeze({summary,recordCompleted,markup,nextState,nextVisitorState,personalSummary,personalMarkup});
+  window.M393PerformanceStats=Object.freeze({summary,recordCompleted,markup,nextState,nextVisitorState,personalSummary,personalMarkup,storyOnlyMarkup});
 })();

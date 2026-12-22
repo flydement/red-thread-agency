@@ -342,17 +342,19 @@
     ['hips','蕾丝丁字裤',innerLayer(red,gold,'brief'),'0 0 96 96',thongProduct(red,gold,true)],
     ['legs','酒红丝质丝袜',themed('legs',red,dark),artBox.legs],
     ['feet','漆红舞鞋',shoes(red,dark,gold),artBox.feet],
-    ['pelvis','91.色域丹','','0 0 96 96']
+    ['pelvis','91.色域丹','','0 0 96 96'],
+    ['bottom','酒红热裤',shorts(red,gold,'hot'),'110 169 80 63']
   ];
   const tokenArt='<g stroke="#69313c" stroke-width="2" stroke-linejoin="round"><ellipse cx="48" cy="81" rx="28" ry="4" fill="#8e7462" opacity=".22" stroke="none"/><rect x="18" y="29" width="60" height="45" rx="10" fill="#963b4a"/><path d="M19 42q29-10 58 0" stroke="#d5b578" fill="none"/><circle cx="48" cy="54" r="13" fill="#c9a76b"/><path d="m48 45 3 6 7 3-7 3-3 6-3-6-7-3 7-3z" fill="#963b4a"/></g>';
   const workshop=Object.freeze(workshopDefs.map(([part,label,art,box,thumbArt])=>{
-    const rare=part==='pelvis',points=rare?500:50,bonus=rare?10:9;
+    const rare=part==='pelvis',points=rare?500:50,bonus=rare||part==='bottom'?10:9;
     return Object.freeze({id:'m3219_red_'+part,name:'红杏出墙·'+label,part,price:rare?50000:5000,points,
       desc:rare?'虚构收藏徽记；在外观页以商品缩略图显示，不含实际用法。':'同系列绯红与暖金设计，独立装备加成。',
       image:'assets/m3-catalog/studio219/'+part+'.webp',productSVG:svg(box,thumbArt||art||tokenArt),wearArt:art?worn(art,part):'',type:'equipment',kind:'style',adultOnly:true,
       bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze({charm:bonus,appeal:bonus,flirt:bonus}),
       buyLocation:'红杏工坊',targetLabel:'我的外观'});
   }));
+  const workshopLimits=Object.freeze({body:1000,charm:100,appeal:100,flirt:100});
   const workshopSupply=Object.freeze({
     id:'m3219_body_token',name:'欲仙丸',part:'upper',price:20000,points:500,
     desc:'虚构游戏消耗品。使用一次，基础身体值增加 500（不超过 1000），不占装备槽。',
@@ -420,5 +422,5 @@
     return {ok:true,msg:'已购买「'+row.name+'」，个人钱包支出 ¥'+row.price.toLocaleString('zh-CN')+'。请在我的外观中使用。'};
   }
   I().registerAll([...catalog,...workshop,workshopSupply]);
-  window.M3Clothing=Object.freeze({categories,kinds,catalog,workshop,workshopSupply,buy,canView,quote,productArt,oldSlotItem,workshopOwned,orderWorkshop,orderWorkshopSupply});
+  window.M3Clothing=Object.freeze({categories,kinds,catalog,workshop,workshopSupply,workshopLimits,buy,canView,quote,productArt,oldSlotItem,workshopOwned,orderWorkshop,orderWorkshopSupply});
 })();

@@ -204,7 +204,7 @@
     openPanel(ui,'临江县商业街',actor,
       (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+
       directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
-        '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>'+(id==='look'?actions(button('red-workshop','红杏工坊 · 11 件主题套装',true)):''))).join('')+
+        '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>'+(id==='look'?actions(button('red-workshop','红杏工坊 · 12 件主题套装',true)):''))).join('')+
       actions(button('close','返回个人模式')),root=>{
         const saved=directoryPosition(actor);
         if(saved)restorePurchase(root,btnSelector(saved.item),saved);
@@ -336,7 +336,7 @@
     const data=store.workshop,enabled=store.canView(data[0],actor),state=window.GameEngine.state,body=window.M3Body;
     const missing=data.filter(row=>!store.workshopOwned(actor.id,row));
     const total=missing.reduce((sum,row)=>sum+row.price,0),wallet=n.balance(actor.id,'personal');
-    const stats=['charm','appeal','flirt'].map(k=>data.reduce((sum,row)=>sum+row.statEffects[k],0));
+    const stats=['charm','appeal','flirt'].map(k=>Math.min(store.workshopLimits[k],data.reduce((sum,row)=>sum+row.statEffects[k],0)));
     const equipped=body.slots(actor.id),worn=data.filter(row=>equipped[row.part]?.id===row.id).length;
     const supply=store.workshopSupply,stock=window.N2Items.getCount(supply.id,actor.id);
     const supplyMarkup='<section class="county-plan m3219-workshop-summary"><h3>一次性道具</h3>'+
@@ -358,9 +358,9 @@
     }).join('');
     openPanel(ui,'红杏工坊',actor,
       '<section class="county-plan m3219-workshop-summary"><h3>红杏出墙 · 主题套装</h3>'+
-      '<p class="item-desc">共 '+data.length+' 件；每件对应独立装备槽。配齐提升身体值 '+data.reduce((s,r)=>s+r.points,0)+'、魅力 '+stats[0]+'、性感 '+stats[1]+'、风骚 '+stats[2]+'。</p>'+
+      '<p class="item-desc">共 '+data.length+' 件；每件对应独立装备槽。套装有效上限：身体值 '+Math.min(store.workshopLimits.body,data.reduce((s,r)=>s+r.points,0))+'、魅力 '+stats[0]+'、性感 '+stats[1]+'、风骚 '+stats[2]+'。</p>'+
       '<p>已拥有 '+(data.length-missing.length)+' / '+data.length+' · 已穿戴 '+worn+' / '+data.length+'</p>'+
-      '<p class="item-desc">定制仅入背包，不会替换原装备。整套定制只收取尚未拥有的装备费用。</p>'+
+      '<p class="item-desc">定制仅入背包，不会替换原装备。整套定制只收取尚未拥有的装备费用。原 11 件属性保持不变，额外下装仍可补足未达上限的属性。</p>'+
       (!enabled?'<p class="item-desc">仅开启成人剧情的成年角色可定制。</p>':'')+
       '<button type="button" class="btn-primary" data-n2-street="workshop-all" '+(!enabled||!missing.length||wallet<total?'disabled':'')+'>'+
       (missing.length?'定制缺少的 '+missing.length+' 件 · '+cash(total):'整套已拥有')+'</button>'+

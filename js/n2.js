@@ -559,7 +559,6 @@
       </div>
       ${window.M3174ProfileHealth?.markup(e,a.id,{adultOn,pregnancy:preg,energy:getEnergy(a.id),
         protectedNow:protectedAt(a.id),pressureRelief:pressureActive})||''}
-      ${window.M3213HeritageTheatre?.profileMarkup(e,a.id)||''}
       ${renderPregnancyCard(preg,esc)}
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} · 子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
       ${renderChildListFold(e,a,esc,adultOn)}
@@ -581,7 +580,7 @@
       </details>`:''}
       ${window.M3StreetPlay?.profileMarkup(ui,a.id)||''}
       ${adultOn&&window.M3115IntimacyQuality?window.M3115IntimacyQuality.markup(e,a.id):''}
-      ${adultOn&&window.M3Experience?window.M3Experience.profileMarkup(a):''}
+      ${adultOn&&window.M3Experience?window.M3Experience.profileMarkup(a):(window.M393PerformanceStats?.storyOnlyMarkup(e,a.id)||'')}
       ${ui.renderProfilePersonalDetails(a)}
       <details class="profile-fold"><summary>履历与当前关系</summary>
        <h3>职业轨迹</h3><ul>${history(a.occupationHistory,'job')}</ul>

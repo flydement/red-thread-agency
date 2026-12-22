@@ -49,10 +49,20 @@
     const points=stats?.[key];
     return Number.isSafeInteger(points)&&points>0?[{key,label,points}]:[];
   });
-  const statBonus=(id,key,e=E())=>Object.hasOwn(statNames,key)?Object.values(slots(id,e)).reduce((total,item)=>{
-    const points=item.statEffects?.[key];
-    return total+(Number.isSafeInteger(points)&&points>0?points:0);
-  },0):0;
+  // Preserve existing purchased equipment values; the expanded collection has
+  // its own effective attribute ceiling, independent of unrelated equipment.
+  const equipmentStat=(equipped,key)=>{
+    if(!Object.hasOwn(statNames,key))return 0;
+    const store=window.M3Clothing,ids=new Set((store?.workshop||[]).map(row=>row.id));
+    let ordinary=0,collection=0;
+    for(const item of Object.values(equipped)){
+      const points=item.statEffects?.[key];
+      if(!Number.isSafeInteger(points)||points<=0)continue;
+      if(ids.has(item.id))collection+=points;else ordinary+=points;
+    }
+    return ordinary+Math.min(store?.workshopLimits?.[key]??100,collection);
+  };
+  const statBonus=(id,key,e=E())=>equipmentStat(slots(id,e),key);
   const describeStats=stats=>cleanStats(stats).map(v=>v.label+' +'+v.points).join(' · ');
 
   function benefits(id,e=E()){
@@ -192,8 +202,7 @@
     if(prior?.adultOnly&&!adultAvailable(id))return {before,after:before,beforeCapacity,afterCapacity:beforeCapacity,part:part.label,paused:true};
     const next={...equipped,[part.id]:row};
     const statChanges=Object.entries(statNames).flatMap(([key,label])=>{
-      const base=(v)=>cleanStats(v?.statEffects).find(x=>x.key===key)?.points||0;
-      const delta=base(row)-base(prior);
+      const delta=equipmentStat(next,key)-equipmentStat(equipped,key);
       return delta?[label+' '+signed(delta)]:[];
     });
     return {before,after:effective(base,next),beforeCapacity,afterCapacity:MAX+gearPoints(next),part:part.label,current:prior?.name,same:prior?.id===row.id,statChanges,
