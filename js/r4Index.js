@@ -561,6 +561,40 @@
     return Number.isFinite(val) ? val : 0;
   }
 
+  // Return labels and recorded days only. Never resolve a historical identity by name.
+  function relationshipTimeline(eng, id, opts = {}) {
+    if (!validId(id)) return [];
+    const viewer = resolveViewer(eng, opts);
+    if (!viewer.isMatchmaker && viewer.viewerId !== id) return [];
+    const labels = {friend:'朋友', dating:'交往', marriage:'婚姻', third_party:'第三者关系'};
+    const events = [], seen = new Set();
+    function add(key, day, type, ended) {
+      if (!Number.isSafeInteger(day) || day < 1 || !Object.hasOwn(labels,type)) return;
+      const tag = JSON.stringify([type,key,day,ended]);
+      if (seen.has(tag)) return;
+      seen.add(tag);
+      events.push({day,label:labels[type] + (ended ? '结束' : '建立')});
+    }
+    const s = eng.state;
+    for (const edge of Object.values(s.r4Entities?.relations || {})) {
+      if (!edge?.id || ![edge.fromId,edge.toId].includes(id)) continue;
+      if ((edge.hidden || edge.type==='third_party') && !adultsEnabled(eng)) continue;
+      add(edge.id,edge.startedDay,edge.type,false);
+      add(edge.id,edge.endedDay,edge.type,true);
+    }
+    for (const [type,rows] of [['friend',s.friends],['dating',s.dating],['marriage',s.marriages]]) {
+      for (const row of rows || []) {
+        if (!row?.id || row.hidden || ![row.male?.id,row.female?.id].includes(id)) continue;
+        add(row.id,row.startedDay,type,false);
+        add(row.id,row.endedDay,type,true);
+      }
+    }
+    for (const row of getRelationshipArchive(eng, viewer)) {
+      if (row?.id && [row.ownerId,row.thirdId].includes(id)) add(row.id,row.endedDay,'third_party',true);
+    }
+    return events.sort((a,b)=>b.day-a.day);
+  }
+
   function getRelationshipArchive(eng, opts = {}) {
     const rows = adultsEnabled(eng) && Array.isArray(eng?.state?.relationshipDeskArchive)
       ? eng.state.relationshipDeskArchive : [];
@@ -599,7 +633,7 @@
     getRelationsByType,
     getProfileRelationships,
     getAnonymousCount,
-    getRelationshipArchive,
+    getRelationshipArchive, relationshipTimeline,
     compareWithLegacy
   };
 })();

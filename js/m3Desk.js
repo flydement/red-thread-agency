@@ -163,6 +163,7 @@
       const p = people.get(id);
       if (!p) return;
       const edges = [...(links.get(id)||[])];
+      const timeline = window.R4Index?.relationshipTimeline(e,id) || [];
       const events = [];
       for (const row of edges) if (row.date) events.push([row.date,row.kind+' · '+row.name]);
       for (const ex of p.exes || []) {
@@ -190,6 +191,8 @@
           const label = edge.kind+' · '+edge.name;
           return people.has(edge.id)?button(label,`data-person-id="${esc(edge.id)}"`):`<span>${esc(label)}</span>`;
         }).join('') || '暂无已知关系'}</div>
+        ${timeline.length ? `<details data-relation-timeline><summary>关系时间线 · ${timeline.length} 条</summary>
+          <ol>${timeline.map(r=>`<li>第 ${r.day} 天 · ${esc(r.label)}</li>`).join('')}</ol></details>` : ''}
         <h4>人生时间线</h4><ol>${events.map(([date,event])=>`<li>${esc(date||'时间未记录')} · ${esc(event)}</li>`).join('') || '暂无履历'}</ol>`;
       const save = detail.querySelector('[data-group]');
       if (save) save.onclick = () => {
