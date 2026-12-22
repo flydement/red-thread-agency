@@ -85,6 +85,38 @@
   return `<p>${esc(f.name)} · 本月第 ${f.offset} 天 · ${f.open?'开放中，至第7天':'已结束，下月开放新任务'}</p><p>报名后完成 ${f.unit} ${f.goal}，奖励 ¥${f.reward}。实际进度 ${Math.min(n,f.goal)}/${f.goal}</p>`+
    (r?btn(r.claimed?'已领取':'领取节日奖励','festival-claim',!f.open||r.claimed||n<f.goal):btn('报名本期委托','festival-enroll',!f.open));
  });
+ const hostRecord=id=>validRecord(read(),'hostRoutes')[id];
+ const hostEligible=id=>current()&&Object.hasOwn(scenes(),id);
+ const hostStep=(id,r)=>{
+  const row=T().read(id);
+  if(!r)return {step:0,ready:false};
+  if(r.finished)return {step:4,ready:false};
+  const step=count(r.step);
+  if(step===1)return {step,ready:count(row.chatted)>=r.started};
+  if(step===2)return {step,ready:count(row.helped)>=r.lastDay};
+  if(step===3)return {step,ready:count(row.visited)>r.lastDay&&count(row.chatted)>r.lastDay};
+  return {step,ready:false};
+ };
+ register('host-start',id=>{
+  if(!hostEligible(id)||hostRecord(id))return bad('该街区邀请已经开启或不可用。');
+  return transact(()=>{const r=edit();r.hostRoutes={...validRecord(r,'hostRoutes'),[id]:{step:1,started:S().day,lastDay:S().day}};return good('接下街坊邀请：先前往当地与东道主聊天。');});
+ });
+ register('host-next',id=>{
+  const r=hostRecord(id);
+  if(!hostEligible(id)||!r||!hostStep(id,r).ready)return bad('需要先完成约定的街坊行动。');
+  return transact(()=>{
+   if(r.step===3){if(!N().credit(180,actorId(),{source:'personal'}))return bad('个人钱包无法收款。');r.finished=true;r.finishedDay=S().day;return good('三次约定已经完成，获得 ¥180 纪念奖励。');}
+   r.step++;r.lastDay=S().day;return good(r.step===2?'下次帮东道主完成一次街区小事。':'另一天再回访，与东道主聊聊变化。');
+  });
+ });
+ add('东道主连续邀约',()=>{
+  if(!current())return '<p>切换居民后可接受街坊邀请。</p>';
+  const steps=['未接下','聊天认识','帮忙完成小事','另一天回访并聊天','已完成'];
+  return '<p>每个街区独立记忆三次约定。已完成不重复奖励，不消费他人的私密资料。</p><div class="r4-town-list">'+Object.entries(scenes()).map(([id,sc])=>{
+   const r=hostRecord(id),{step,ready}=hostStep(id,r),name=sc.keyNpc?.name||'红娘';
+   return `<div class="r4-town-row"><span>${esc(sc.shortName)} · ${esc(name)}<br>${steps[step]||'待复核'}${r?.lastDay?' · 上次第'+count(r.lastDay)+'天':''}</span>${btn(!r?'接受':r.finished?'已完成':'提交进度',(!r?'host-start|':'host-next|')+id,!!r&&!ready)}</div>`;
+  }).join('')+'</div>';
+ });
  function render(root,status=''){
   const state=S(),id=actorId(),slot=E().saveSlot,day=state.day;
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
