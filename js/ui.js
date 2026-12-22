@@ -4037,7 +4037,7 @@
       return document.getElementById('modalSheet');
     },
 
-    confirmDialog({ title = '确认操作', message = '', confirmLabel = '确认', cancelLabel = '取消', tone = '', host = null } = {}) {
+    confirmDialog({ title = '确认操作', message = '', confirmLabel = '确认', cancelLabel = '取消', tone = '', host = null, groups = [], dismissOnly = false } = {}) {
       return new Promise(resolve => {
         if (typeof document?.createElement !== 'function') {
           resolve(false);
@@ -4049,21 +4049,25 @@
         const fresh=()=>scope.state===e?.state&&scope.slot===e?.saveSlot&&scope.day===e?.state?.day&&scope.period===e?.state?.period&&scope.actor===window.N2?.selectedId?.()&&scope.generation===this._modalViewGeneration&&(!host||host.isConnected);
         const d = document.createElement('dialog');
         d.id = 'r4ConfirmDialog';
-        d.className = 'm344-purchase-dialog';
+        d.className = 'r4-confirm-dialog'+(tone==='warn'?' r4-confirm-warning':'');
         d.setAttribute('aria-labelledby', 'r4ConfirmTitle');
+        d.setAttribute('aria-describedby', 'r4ConfirmMessage');
         if (typeof d.showModal !== 'function') {
           resolve(false);
           return;
         }
-        const safeTitle = this.escapeAttr(title);
-        const safeMsg = this.escapeAttr(message).replace(/\n/g, '<br>');
-        const safeCancel = this.escapeAttr(cancelLabel);
-        const safeOk = this.escapeAttr(confirmLabel);
-        const titleColor = tone === 'warn' ? ' style="color:#a01c1c;margin-top:0"' : ' style="margin-top:0"';
-        d.innerHTML = `<h3 id="r4ConfirmTitle"${titleColor}>${safeTitle}</h3>` +
-          `<p class="item-desc" style="line-height:1.5">${safeMsg}</p>` +
-          `<div class="county-choices"><button type="button" class="btn-subtle" data-r4-cancel>${safeCancel}</button>` +
-          `<button type="button" class="btn-primary" data-r4-ok>${safeOk}</button></div>`;
+        const escape = value => this.escapeAttr(String(value??''));
+        const safeTitle = escape(title),safeMsg = escape(message).replace(/\n/g, '<br>');
+        const safeCancel = escape(cancelLabel),safeOk = escape(confirmLabel);
+        const sections = (Array.isArray(groups)?groups:[]).map((group,i)=>{
+          const rows=Array.isArray(group?.rows)?group.rows:[];
+          // Risk totals remain visible even while the details are collapsed.
+          const zeros=rows.filter(r=>r?.after===0).length;
+          return `<details class="r4-confirm-group" ${i===0?'open':''}><summary><strong>${escape(group?.title)}</strong><span class="r4-confirm-group-meta">${rows.length} 项${zeros?' · '+zeros+' 项将归零':''}</span></summary><div class="r4-confirm-rows">${rows.map(r=>`<div class="r4-confirm-row"><span>${escape(r?.label)}</span><span class="r4-confirm-values"><span>${escape(r?.before)}</span><span aria-hidden="true">→</span><strong class="${r?.after===0?'r4-confirm-critical':''}">${escape(r?.after)}</strong></span></div>`).join('')}</div></details>`;
+        }).join('');
+        d.innerHTML = `<header class="r4-confirm-head"><span class="r4-confirm-mark" aria-hidden="true">${tone==='warn'?'!':'◇'}</span><div><div class="r4-confirm-kicker">${tone==='warn'?'风险提示':'操作确认'}</div><h3 id="r4ConfirmTitle">${safeTitle}</h3></div></header>`+
+          `<div class="r4-confirm-body"><p id="r4ConfirmMessage">${safeMsg}</p>${sections}</div>`+
+          `<footer class="r4-confirm-actions${dismissOnly?' r4-confirm-single':''}"><button type="button" class="btn-subtle" data-r4-cancel autofocus>${safeCancel}</button>${dismissOnly?'':`<button type="button" class="btn-primary" data-r4-ok>${safeOk}</button>`}</footer>`;
         (host || document.body).append(d);
         let settled = false;
         const observer = new MutationObserver(() => {
@@ -4080,7 +4084,8 @@
         };
         cancelActiveConfirmation = () => done(false);
         d.querySelector('[data-r4-cancel]').onclick = () => done(false);
-        d.querySelector('[data-r4-ok]').onclick = () => done(d.isConnected && d.open && fresh());
+        const okButton=d.querySelector('[data-r4-ok]');
+        if(okButton)okButton.onclick = () => done(d.isConnected && d.open && fresh());
         d.addEventListener('cancel', ev => { ev.preventDefault(); done(false); });
         d.addEventListener('close', () => done(false));
         observer.observe(document.body, {childList:true, subtree:true});

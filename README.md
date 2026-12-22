@@ -1,10 +1,10 @@
 # 红线事务所 · 临江县婚介所 (Red Thread Agency)
-[R4.58–65 稳定性变更与验收](docs/r4/58-65/README.md) · [R4.66–74 县城手账玩法](docs/r4/66-74/README.md) · [早期 R4.12–19](docs/r4/README.md)
+[R4.58–65 稳定性变更与验收](docs/r4/58-65/README.md) · [R4.66–74 县城手账玩法](docs/r4/66-74/README.md) · [R4.75 统一确认弹层](docs/r4/75/README.md) · [早期 R4.12–19](docs/r4/README.md)
 
 
 一款基于 HTML5 2D 像素实景探索 + 统一画风、统一半身比例的手绘感人物立绘的南方县城婚介模拟经营游戏。
 
-## R4.74 预览
+## R4.75 预览
 
 R4 独立发布路径为 `/red-thread-agency/R4/`；共用 Pages 部署保留主版、N2、M3 与 R4 四个入口。发布前运行 `tests/r4-phase1.sh` 与 `tests/r4-all.sh`，并校验资源缓存版本。
 

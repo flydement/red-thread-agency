@@ -301,13 +301,18 @@
         const next=Math.max(0,row.value-row.loss);
         if(row.value===0)return person.name+'的'+row.label+'健康度为 0，须先修复。';
         const key=person.id+'::'+row.id;
-        if(confirmLow&&next<=20&&!seen.has(key)){
+        if(confirmLow&&next<=20&&(!seen.has(key)||next===0)){
           prompt.push(person.name+' · '+row.label+'：'+row.value+' → '+next);tokens.push(key);
         }
       }
     }
     if(!prompt.length)return '';
-    return automatic||e.fastForwarding?'有人健康度过低，本次未自动结算。':'有人健康度过低，本次未结算。请先休息或通过现有页内确认重新操作。';
+    if(!automatic&&!e.fastForwarding){
+      const groups=lowWearGroups(e,plans),critical=groups.some(g=>g.rows.some(r=>r.after===0));
+      // This path used to block synchronously; a themed notice does not resume it.
+      showWearNotice(groups,critical);
+    }
+    return automatic||e.fastForwarding?'有人健康度过低，本次未自动结算。':'有人健康度过低，本次未结算。请先休息或调整后重新操作。';
   }
   function lowWearList(e,plans){
     const items=[];
@@ -329,32 +334,37 @@
     opted.set(e,seen);
     queueMicrotask(()=>{if(opted.get(e)===seen)opted.delete(e);});
   }
+  function lowWearGroups(e,plans){
+    return wearGroups(e,plans).map(group=>({
+      title:group.name,
+      rows:group.rows.filter(r=>r.healthLoss&&r.after<=20).map(r=>({label:r.label,before:r.value,after:r.after}))
+    })).filter(g=>g.rows.length);
+  }
+  function showWearNotice(groups,critical,host=null){
+    if(!window.GameUI?.confirmDialog||!groups.length)return;
+    window.GameUI.confirmDialog({
+      title:critical?'健康风险 · 无法继续':'健康度偏低',
+      message:critical?'以下数值预计将归零。本次操作已停止，请先恢复健康或调整安排。':'以下部位的健康度预计偏低。本次未结算，请先休息或调整安排。',
+      groups,tone:'warn',cancelLabel:'返回调整',dismissOnly:true,host
+    });
+  }
   function confirmLowWearDialog(root,e,plans,onProceed){
     const items=lowWearList(e,plans);
     if(!items.length){onProceed?.();return false;}
     const host=root||document.body;
-    const state=e.state,slot=e.saveSlot,day=e.state.day,actor=window.N2?.selectedId?.(),snapshot=JSON.stringify(items);
-    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    if(typeof document.createElement!=='function')return true;
-    document.getElementById('m3174LowWearDialog')?.remove();
-    const d=document.createElement('dialog');
-    d.id='m3174LowWearDialog';
-    d.className='m344-purchase-dialog';
-    d.setAttribute('aria-labelledby','m3174LowWearTitle');
-    if(typeof d.showModal!=='function')return true;
-    d.innerHTML='<h3 id="m3174LowWearTitle" style="color:#a01c1c;margin-top:0">⚠ 低健康度提示</h3>'+
-      '<p class="item-desc">本次可能耗损低健康部位：</p>'+
-      '<ul class="m391-club-types" style="background:#fbe2df;border-radius:8px;padding:8px 12px;margin:8px 0;">'+
-      items.map(it=>'<li style="color:#a01c1c;font-weight:600">'+esc(it.text)+'</li>').join('')+'</ul>'+
-      '<p class="item-desc">仍要继续？此确认不代替参与者本人同意。</p>'+
-      '<div class="county-choices"><button type="button" class="btn-subtle" data-lw-cancel>取消</button>'+
-      '<button type="button" class="btn-primary" data-lw-ok>确认继续</button></div>';
-    host.append(d);
-    const close=()=>{d.close();d.remove();};
-    d.querySelector('[data-lw-cancel]').onclick=close;
-    d.addEventListener('cancel',ev=>{ev.preventDefault();close();});
-    d.querySelector('[data-lw-ok]').onclick=()=>{const valid=d.isConnected&&d.open&&host.isConnected&&state===e.state&&slot===e.saveSlot&&day===e.state.day&&actor===window.N2?.selectedId?.()&&snapshot===JSON.stringify(lowWearList(e,plans));close();if(valid){preConfirm(e,items);onProceed?.();}};
-    d.showModal();
+    const state=e.state,slot=e.saveSlot,day=e.state.day,period=e.state.period,actor=window.N2?.selectedId?.(),snapshot=JSON.stringify(items);
+    const groups=lowWearGroups(e,plans);
+    if(groups.some(g=>g.rows.some(r=>r.after===0))){
+      showWearNotice(groups,true,host);
+      return true;
+    }
+    if(!window.GameUI?.confirmDialog)return true;
+    window.GameUI.confirmDialog({title:'健康度偏低',message:'预计将出现以下健康度扣减。请核对数值；本次确认不代替参与者本人同意。',groups,host,
+      tone:'warn',confirmLabel:'确认',cancelLabel:'取消'}).then(valid=>{
+      if(valid&&host.isConnected&&state===e.state&&slot===e.saveSlot&&day===e.state.day&&period===e.state.period&&actor===window.N2?.selectedId?.()&&snapshot===JSON.stringify(lowWearList(e,plans))){
+        preConfirm(e,items);onProceed?.();
+      }
+    });
     return true;
   }
   function preview(e,person,counts,n,stage=false){return [person,charges(counts,n,stage)];}
