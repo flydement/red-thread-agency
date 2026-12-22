@@ -521,6 +521,8 @@
   function pelvicRepairReason(actor,e,health){
     if(!adult(actor)||actor.gender!=='F')return '仅限成年女性角色办理。';
     if(!health)return '部位健康系统暂不可用。';
+    const zReason=health.specialRepairReason?.(e,actor.id,'pelvis');
+    if(zReason)return zReason;
     if(health.pelvicScore(e,actor.id)>=60&&!health.pelvicInjury(e,actor.id))
       return '对应部位健康度已达 60，且没有撕裂状态。';
     return '';

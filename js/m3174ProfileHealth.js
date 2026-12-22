@@ -26,7 +26,16 @@
     stage_anal_injury:{label:'肛部·肛门撕裂',part:'anus'},
     stage_jaw_injury:{label:'口部·下巴脱臼',part:'mouth'},
     stage_syphilis:{label:'性病·梅毒缠身'},
-    stage_abdominal_injury:{label:'腹部·内脏震裂',part:'belly'}
+    stage_abdominal_injury:{label:'腹部·内脏震裂',part:'belly'},
+    zero_health_mouth:{label:'口部·唇裂出血',part:'mouth',zeroHealthPart:'mouth'},
+    zero_health_hands:{label:'手部·筋膜拉伤',part:'hands',zeroHealthPart:'hands'},
+    zero_health_feet:{label:'足部·足踝扭伤',part:'feet',zeroHealthPart:'feet'},
+    zero_health_chest:{label:'胸部·胸部胀痛',part:'chest',zeroHealthPart:'chest'},
+    zero_health_upper:{label:'身体·虚脱乏力',part:'upper',zeroHealthPart:'upper'},
+    zero_health_hips:{label:'屁股·淤青肿胀',part:'hips',zeroHealthPart:'hips'},
+    zero_health_belly:{label:'腹部·腹壁拉伤',part:'belly',zeroHealthPart:'belly'},
+    zero_health_pelvis:{label:'阴部·黄体破裂',part:'pelvis',zeroHealthPart:'pelvis'},
+    zero_health_anus:{label:'肛部·菊部肛裂',part:'anus',zeroHealthPart:'anus'}
   });
   function untreated(conditions={},part){
     return (part==='pelvis'&&conditions.stage_pelvic_injury)||
@@ -37,7 +46,16 @@
     {id:'anal-prolapse-repair',condition:'stage_anal_injury',label:'肛门膨出修复',price:500,days:1},
     {id:'jaw-realignment',condition:'stage_jaw_injury',label:'颌骨正位',price:100,days:1},
     {id:'syphilis-course',condition:'stage_syphilis',label:'梅毒治疗',price:100,days:7},
-    {id:'abdominal-course',condition:'stage_abdominal_injury',label:'腹部损伤治疗',price:0,days:12,consecutive:true}
+    {id:'abdominal-course',condition:'stage_abdominal_injury',label:'腹部损伤治疗',price:0,days:12,consecutive:true},
+    {id:'zero-health-mouth',condition:'zero_health_mouth',label:'唇裂出血修复',price:120,days:3,consecutive:true,zeroHealthPart:'mouth'},
+    {id:'zero-health-hands',condition:'zero_health_hands',label:'筋膜拉伤理疗',price:150,days:4,consecutive:true,zeroHealthPart:'hands'},
+    {id:'zero-health-feet',condition:'zero_health_feet',label:'足踝扭伤康复',price:180,days:5,consecutive:true,zeroHealthPart:'feet'},
+    {id:'zero-health-chest',condition:'zero_health_chest',label:'胸部胀痛调理',price:150,days:4,consecutive:true,zeroHealthPart:'chest'},
+    {id:'zero-health-upper',condition:'zero_health_upper',label:'虚脱乏力调养',price:200,days:5,consecutive:true,zeroHealthPart:'upper'},
+    {id:'zero-health-hips',condition:'zero_health_hips',label:'淤青肿胀理疗',price:120,days:3,consecutive:true,zeroHealthPart:'hips'},
+    {id:'zero-health-belly',condition:'zero_health_belly',label:'腹壁拉伤修复',price:220,days:6,consecutive:true,zeroHealthPart:'belly'},
+    {id:'zero-health-pelvis',condition:'zero_health_pelvis',label:'黄体破裂救治',price:300,days:7,consecutive:true,zeroHealthPart:'pelvis'},
+    {id:'zero-health-anus',condition:'zero_health_anus',label:'肛裂修复疗程',price:240,days:6,consecutive:true,zeroHealthPart:'anus'}
   ].map(Object.freeze));
   const service=id=>clinicTreatments.find(t=>t.id===id);
   const hasCondition=(e,id,key)=>Boolean(stored(e,id)?.conditions?.[key]);
@@ -47,7 +65,13 @@
     profile.health174={...raw,conditions};
     return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
   }
-  const treatment=(e,id,t)=>stored(e,id)?.conditions?.[t.condition];
+  const partIsZero=(e,id,part)=>Boolean(part&&bound(stored(e,id)?.parts?.[part])===0);
+  const treatment=(e,id,t)=>{
+    const existing=stored(e,id)?.conditions?.[t.condition];
+    if(existing)return existing;
+    if(t.zeroHealthPart&&partIsZero(e,id,t.zeroHealthPart))return {completed:0,lastDay:null};
+    return undefined;
+  };
   const currentSteps=(e,t,row)=>row&&(!t.consecutive||e.state.day-row.lastDay<=1)?Math.max(0,Math.min(t.days-1,Number(row.completed)||0)):0;
   function clinicReason(e,id,serviceId){
     const t=service(serviceId),row=t&&treatment(e,id,t);
@@ -59,20 +83,24 @@
     return row&&t.days>1?'疗程 '+currentSteps(e,t,row)+' / '+t.days+' · 剩余 '+(t.days-currentSteps(e,t,row))+(t.consecutive?' 天，须连续治疗。':' 次。'):'';
   }
   function clinicTreat(e,profile,serviceId){
-    const t=service(serviceId),old=profile.health174,row=t&&old?.conditions?.[t.condition];
+    const t=service(serviceId),old=profile.health174;
+    const rawPart=t?.zeroHealthPart?bound(old?.parts?.[t.zeroHealthPart]):null;
+    const row=t&&(old?.conditions?.[t.condition]||(t.zeroHealthPart&&rawPart===0?{completed:0,lastDay:null}:null));
     if(!row||t.consecutive&&row.lastDay===e.state.day)return ()=>{};
-    const conditions={...old.conditions},parts={...old.parts},completed=currentSteps(e,t,row)+1;
+    const conditions={...old?.conditions},parts={...old?.parts},completed=currentSteps(e,t,row)+1;
     if(completed>=t.days){
       delete conditions[t.condition];
       const part=injuries[t.condition]?.part;
       if(part)parts[part]=Math.max(60,bound(parts[part]));
     }else conditions[t.condition]={completed,lastDay:e.state.day};
-    profile.health174={...old,conditions,parts};
-    return ()=>{profile.health174=old;};
+    profile.health174={...(old||{}),conditions,parts};
+    return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
   }
   function specialRepairReason(e,id,part){
     const t=clinicTreatments.find(t=>injuries[t.condition]?.part===part&&hasCondition(e,id,t.condition));
-    return t?'请通过「'+t.label+'」治疗这一特殊状态。':'';
+    if(t)return '请通过「'+t.label+'」治疗这一特殊状态。';
+    const zt=clinicTreatments.find(t=>t.zeroHealthPart===part&&partIsZero(e,id,part));
+    return zt?'请通过「'+zt.label+'」接受多天疗程治疗。':'';
   }
   function treatmentBlock(e,people,types,partIds=[]){
     for(const person of people||[]){
@@ -288,6 +316,18 @@
   }
   function preview(e,person,counts,n,stage=false){return [person,charges(counts,n,stage)];}
   // Editable labels for parts whose cleanliness reaches 0 (adult profiles only).
+  // Labels for parts whose health reaches 0 (adult profiles only).
+  const zeroHealthLabels=Object.freeze({
+    mouth:'口部·唇裂出血',
+    hands:'手部·筋膜拉伤',
+    feet:'足部·足踝扭伤',
+    chest:'胸部·胸部胀痛',
+    upper:'身体·虚脱乏力',
+    hips:'屁股·淤青肿胀',
+    belly:'腹部·腹壁拉伤',
+    pelvis:'阴部·黄体破裂',
+    anus:'肛部·菊部肛裂'
+  });
   const zeroCleanLabels=Object.freeze({
     mouth:'口部·需清洁',
     hands:'手部·需清洁',
@@ -317,6 +357,8 @@
     const isAdult=Boolean(context.adultOn)&&(!Number.isFinite(subject?.age)||subject.age>=18);
     if(isAdult){
       for(const part of parts){
+        const hLbl=zeroHealthLabels[part.id];
+        if(hLbl&&part.value===0)current.push({id:'health_zero_'+part.id,label:hLbl,warn:true});
         const lbl=zeroCleanLabels[part.id];
         if(lbl&&part.cleanliness===0)current.push({id:'clean_zero_'+part.id,label:lbl,warn:true});
       }
