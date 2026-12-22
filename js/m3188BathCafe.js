@@ -256,25 +256,47 @@
       for(const {p,temp} of plans)if(temp)delete state.n2?.profiles?.['p:'+p.id];
       return fail('未写入本场结算，经验、余额和状态均未变动。');
     };
-    state.m36Experience={...prior};
-    const sessionPeers={id:a.id,count:new Set(plans.map(r=>r.p.id)).size};
-    let first=true;
-    for(const {p,acts,occurrences} of plans){
-      if(!window.PrivateHistory.recordMany(e,[a,p],{activity:'bath_cafe',clubActCounts:acts,occurrences,sessionPeers,groupSkipIds:first?[]:[a.id]}))
-        return rollback();
-      first=false;
+    const applyCafe=()=>{
+      state.m36Experience={...prior};
+      const sessionPeers={id:a.id,count:new Set(plans.map(r=>r.p.id)).size};
+      let first=true;
+      for(const {p,acts,occurrences} of plans){
+        if(!window.PrivateHistory.recordMany(e,[a,p],{activity:'bath_cafe',clubActCounts:acts,occurrences,sessionPeers,groupSkipIds:first?[]:[a.id]}))
+          return {ok:false};
+        first=false;
+      }
+      H().applyBatch(wear.filter(([p])=>!plans.some(row=>row.temp&&row.p.id===p.id)));
+      for(const [id,cost] of costs)if(cost)N().setEnergy(id,N().getEnergy(id)-cost);
+      // Do not persist temporary guests' ledgers or profiles, only the active character's transaction.
+      for(const {p,temp} of plans)if(temp){
+        delete state.m36Experience['p:'+p.id];delete state.n2?.profiles?.['p:'+p.id];
+      }
+      if(reward&&!N().credit(reward,a.id,personal))return {ok:false};
+      window.M3Settlement?.note(e,[a],draft.pool?(draft.duo?'池边二对一结算':'池边一对一结算'):'二楼小馆结算',false,!draft.pool);
+      return {ok:true,reward,total,people:plans.length,msg:'已完成 '+plans.length+' 位对象、'+total+' 项。'+(reward?'个人钱包到账 '+yen(reward)+'。':'不扣钱包。')};
+    };
+    const cleanupTemps=()=>{for(const {p,temp} of plans)if(temp)delete state.n2?.profiles?.['p:'+p.id];};
+    if(window.R4Tx?.runBatch){
+      const snapshotTargets=[
+        [state,['m36Experience']],
+        ...[...targets].map(p=>[p,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']]),
+        ...priorProfiles.map(([row])=>[row,['energy','staminaReserve347','personalBalance','health174']])
+      ];
+      return window.R4Tx.runBatch('bath_cafe',{
+        lockKey:'batch:bath_cafe:'+a.id,
+        snapshotTargets,
+        apply:applyCafe,
+        save,
+        failMsg:'未写入本场结算，经验、余额和状态均未变动。',
+        errorMsg:()=>'未写入本场结算，经验、余额和状态均未变动。',
+        onRollback:cleanupTemps,
+        onCommit:()=>{draft.used=true;sessions.delete(e);}
+      });
     }
-    H().applyBatch(wear.filter(([p])=>!plans.some(row=>row.temp&&row.p.id===p.id)));
-    for(const [id,cost] of costs)if(cost)N().setEnergy(id,N().getEnergy(id)-cost);
-    // Do not persist temporary guests' ledgers or profiles, only the active character's transaction.
-    for(const {p,temp} of plans)if(temp){
-      delete state.m36Experience['p:'+p.id];delete state.n2?.profiles?.['p:'+p.id];
-    }
-    if(reward&&!N().credit(reward,a.id,personal))return rollback();
-    window.M3Settlement?.note(e,[a],draft.pool?(draft.duo?'池边二对一结算':'池边一对一结算'):'二楼小馆结算',false,!draft.pool);
-    if(!save())return rollback();
+    const res=applyCafe();
+    if(!res.ok||!save())return rollback();
     draft.used=true;sessions.delete(e);
-    return {ok:true,reward,total,people:plans.length,msg:'已完成 '+plans.length+' 位对象、'+total+' 项。'+(reward?'个人钱包到账 '+yen(reward)+'。':'不扣钱包。')};
+    return res;
   }
   function open(ui,back,notice=null,draft=null){
     const a=N()?.actor(),e=E(),esc=value=>ui.escapeAttr(text(value));

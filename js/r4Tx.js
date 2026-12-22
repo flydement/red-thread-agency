@@ -257,6 +257,76 @@
   const runRelation = (opts, fn) => run('relation', opts, fn);
   const runBirth = (opts, fn) => run('birth', opts, fn);
 
+  function captureFields(targets) {
+    const entries = [];
+    for (const [obj, fields] of targets || []) {
+      if (!obj) continue;
+      for (const field of fields || []) {
+        entries.push([obj, field, Object.hasOwn(obj, field), obj[field]]);
+      }
+    }
+    return entries;
+  }
+
+  function restoreFields(entries) {
+    for (const [obj, field, had, value] of entries || []) {
+      if (!obj) continue;
+      if (had) obj[field] = value;
+      else delete obj[field];
+    }
+  }
+
+  // Unified batch settlement coordinator for venues with independent rules:
+  // lockKey guard -> capture snapshot -> apply -> save() -> rollback on failure/throw -> onCommit.
+  function runBatch(venue, opts = {}) {
+    const lockKey = String(opts.lockKey || `batch:${venue || 'venue'}`);
+    if (inFlight.has(lockKey)) {
+      return { ok: false, state: 'pending', code: 'duplicate_in_flight', msg: '正在结算中，请勿重复提交。' };
+    }
+    const snap = captureFields(opts.snapshotTargets);
+    const rollback = () => {
+      restoreFields(snap);
+      if (typeof opts.onRollback === 'function') opts.onRollback();
+    };
+    inFlight.add(lockKey);
+    setStatus('pending', lockKey, null);
+    try {
+      const result = typeof opts.apply === 'function' ? opts.apply({ captureFields, restoreFields }) : { ok: true };
+      if (!result || result.ok === false) {
+        rollback();
+        const msg = result?.msg || '结算未完成，已恢复原状态。';
+        setStatus('failed', lockKey, msg);
+        return { ...(result || {}), ok: false, rolledBack: true, msg };
+      }
+      const saveFn = opts.save || (() => window.N2?.save?.());
+      let saved = false;
+      try {
+        saved = saveFn() !== false;
+      } catch (err) {
+        rollback();
+        const msg = opts.errorMsg ? opts.errorMsg(err) : ('存档未成功' + (err?.message ? '：' + err.message : '') + '，已恢复原状态。');
+        setStatus('failed', lockKey, msg);
+        return { ok: false, rolledBack: true, code: 'save_throw', msg };
+      }
+      if (!saved) {
+        rollback();
+        const msg = opts.failMsg || '存档未成功，已恢复原状态。';
+        setStatus('failed', lockKey, msg);
+        return { ok: false, rolledBack: true, code: 'save_false', msg };
+      }
+      setStatus('committed', lockKey, null);
+      if (typeof opts.onCommit === 'function') opts.onCommit(result);
+      return { ...result, ok: true };
+    } catch (err) {
+      rollback();
+      const msg = opts.errorMsg ? opts.errorMsg(err) : ('结算异常' + (err?.message ? '：' + err.message : '') + '，已恢复原状态。');
+      setStatus('failed', lockKey, msg);
+      return { ok: false, rolledBack: true, code: 'apply_throw', msg };
+    } finally {
+      inFlight.delete(lockKey);
+    }
+  }
+
   // Test/diagnostic helper to inspect active locks
   const isLocked = key => inFlight.has(String(key));
 
@@ -267,6 +337,9 @@
     clearCommittedKeys,
     validateFinance,
     validateTwoSidedPairs,
+    captureFields,
+    restoreFields,
+    runBatch,
     run,
     runOrder,
     runCharge,

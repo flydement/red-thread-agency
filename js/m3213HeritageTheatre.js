@@ -222,35 +222,13 @@
       for(const copy of roster?.get?.(peer.id)||[])allPeople.add(copy);
     }
     const peerProfiles=[...peerActBuckets.keys()].map(id=>state.n2?.profiles?.['p:'+id]).filter(Boolean);
-    const snap=[
-      ...remember(state,['m36Experience']),
-      ...remember(p,['energy','staminaReserve347','health174','heritage3213','personalBalance']),
-      ...peerProfiles.flatMap(prof=>remember(prof,['energy','staminaReserve347','health174','personalBalance'])),
-      ...[...allPeople].flatMap(row=>remember(row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))
+    const snapshotTargets=[
+      [state,['m36Experience']],
+      [p,['energy','staminaReserve347','health174','heritage3213','personalBalance']],
+      ...peerProfiles.map(prof=>[prof,['energy','staminaReserve347','health174','personalBalance']]),
+      ...[...allPeople].map(row=>[row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']])
     ];
-    const rollback=()=>restore(snap);
-    const recordEntries=entries=>{
-      const batchSnap=[
-        ...remember(state,['m36Experience']),
-        ...[...allPeople].flatMap(row=>remember(row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))
-      ];
-      state.m36Experience={...state.m36Experience};
-      const sessionPeers={id:d.actor.id,count:entries.length};
-      const succeeded=[];
-      let first=true;
-      for(const entry of entries){
-        const ok=window.PrivateHistory.recordMany(e,[d.actor,entry.peer],{
-          activity:'old_town_heritage',
-          clubActCounts:entry.counts,
-          occurrences:entry.occurrences,
-          sessionPeers,
-          groupSkipIds:first?[]:[d.actor.id]
-        });
-        if(ok){first=false;succeeded.push(entry);}
-      }
-      return {batchSnap,succeeded};
-    };
-    try{
+    const applyBatch=()=>{
       const syncedActCounts={...(prior.m386SyncedCounts||{})};
       const historyEnabled=window.HouseholdRelations?.adults?window.HouseholdRelations.adults(e)===true:Boolean(window.CountyChronicle?.data?.(state)?.adults);
       if(historyEnabled&&peerActBuckets.size&&window.PrivateHistory?.recordMany){
@@ -280,14 +258,51 @@
         totalReward:safeInt(prior.totalReward)+income,storyMood:safeInt(prior.storyMood)+mood,storyReputation:safeInt(prior.storyReputation)+rep,
         ...(ending?{lastEnding:d.future,endingCounts:{...prior.endingCounts,[d.future]:safeInt(prior.endingCounts?.[d.future])+1}}:{})};
       window.M3Settlement?.note(e,[d.actor],'古城故事汇 · 演出结算',false,true);
+      return {ok:true,acts:d.touched.size,privateTransitions:d.privateCompleted.size,clubActCounts:runActCounts,full,wear:rows,transitions,ending:ending?d.future:null,income,mood,rep,energy:before-nextEnergy,health:scores.overall-hp,clean:scores.overallCleanliness-tidy};
+    };
+    const recordEntries=entries=>{
+      const batchSnap=[
+        ...remember(state,['m36Experience']),
+        ...[...allPeople].flatMap(row=>remember(row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))
+      ];
+      state.m36Experience={...state.m36Experience};
+      const sessionPeers={id:d.actor.id,count:entries.length};
+      const succeeded=[];
+      let first=true;
+      for(const entry of entries){
+        const ok=window.PrivateHistory.recordMany(e,[d.actor,entry.peer],{
+          activity:'old_town_heritage',
+          clubActCounts:entry.counts,
+          occurrences:entry.occurrences,
+          sessionPeers,
+          groupSkipIds:first?[]:[d.actor.id]
+        });
+        if(ok){first=false;succeeded.push(entry);}
+      }
+      return {batchSnap,succeeded};
+    };
+    if(window.R4Tx?.runBatch){
+      return window.R4Tx.runBatch('old_town_heritage',{
+        lockKey:'batch:old_town_heritage:'+d.actor.id,
+        snapshotTargets,
+        apply:applyBatch,
+        save:()=>N().save(),
+        failMsg:'存档未成功，本场数值未扣除，可重试结算。',
+        errorMsg:err=>'存档未成功'+(err&&err.message&&err.message!=='save'?'：'+err.message:'')+'，本场数值未扣除，可重试结算。',
+        onCommit:()=>{d.settled=true;}
+      });
+    }
+    const snap=snapshotTargets.flatMap(([o,fields])=>remember(o,fields));
+    try{
+      const result=applyBatch();
       if(N().save()===false)throw Error('save');
+      d.settled=true;
+      return result;
     }catch(err){
-      rollback();
+      restore(snap);
       const why=err&&err.message&&err.message!=='save'?'：'+err.message:'';
       return {ok:false,msg:'存档未成功'+why+'，本场数值未扣除，可重试结算。'};
     }
-    d.settled=true;
-    return {ok:true,acts:d.touched.size,privateTransitions:d.privateCompleted.size,clubActCounts:runActCounts,full,wear:rows,transitions,ending:ending?d.future:null,income,mood,rep,energy:before-nextEnergy,health:scores.overall-hp,clean:scores.overallCleanliness-tidy};
   }
   const portrait=p=>window.PortraitEngine?.renderPortraitSVG({...p,look:p.look?{...p.look}:undefined},{mode:'avatar',decorative:true})||'';
   const shuffle=arr=>{const copy=arr.slice();for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;};
