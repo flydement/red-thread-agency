@@ -33,30 +33,45 @@ const stats = arr => {
         }
         return times;
       };
-      const exportRaw = window.R4Save.exportSave(e).raw;
-      const statsMarkupTimes = run(() => window.M386ExperienceDetails.statsMarkup(e, actor.id, 10n));
-      const exportTimes = run(() => window.R4Save.exportSave(e));
-      const preflightTimes = run(() => window.R4Save.preflight(exportRaw));
-      const migrateTimes = run(() => window.R4Save.migrate(exportRaw));
-      return {
-        members: e.state.members.length,
-        saveBytes: exportRaw.length,
-        statsMarkupTimes,
-        exportTimes,
-        preflightTimes,
-        migrateTimes
-      };
+      const original = e.state;
+      const idx = window.R4Index;
+      try {
+        return [original.members.length, 120, 1000].map(size => {
+          e.state = structuredClone(original);
+          const members = e.state.members;
+          for (let i = members.length; i < size; i++) {
+            members.push({...structuredClone(actor), id: 'bench-' + i, name: '测试' + i});
+          }
+          const ids = [actor.id, members.at(-1).id];
+          const check = [...ids, null, 'unknown-person', actor.id];
+          const expected = check.map(id => idx.getPerson(e, id));
+          const hits = idx.stats(e).hits;
+          const got = idx.getPeople(e, check);
+          if (got.length !== expected.length || got.some((p,i) => p !== expected[i]) ||
+              !got[1] || idx.stats(e).hits !== hits + 1) throw Error('batch lookup mismatch');
+          const raw = R4Save.exportSave(e).raw;
+          if (!R4Save.preflight(raw).ok || !R4Save.migrate(raw).ok) throw Error('invalid benchmark save');
+          return {
+            members: members.length,
+            saveBytes: new TextEncoder().encode(raw).byteLength,
+            separate: run(() => ids.map(id => idx.getPerson(e,id))),
+            batch: run(() => idx.getPeople(e,ids)),
+            statsMarkup: run(() => M386ExperienceDetails.statsMarkup(e, actor.id, 10n)),
+            exportSave: run(() => R4Save.exportSave(e)),
+            preflight: run(() => R4Save.preflight(raw)),
+            migrate: run(() => R4Save.migrate(raw))
+          };
+        });
+      } finally {
+        e.state = original;
+      }
     });
 
-    console.log(JSON.stringify({
-      bootMs,
-      members: metrics.members,
-      saveBytes: metrics.saveBytes,
-      statsMarkup: stats(metrics.statsMarkupTimes),
-      exportSave: stats(metrics.exportTimes),
-      preflight: stats(metrics.preflightTimes),
-      migrate: stats(metrics.migrateTimes)
-    }, null, 2));
+    const samples = metrics.map(({members,saveBytes,...series}) => ({
+      members, saveBytes,
+      ...Object.fromEntries(Object.entries(series).map(([name, times]) => [name,stats(times)]))
+    }));
+    console.log(JSON.stringify({bootMs,samples}, null, 2));
   } finally {
     await browser.close();
   }

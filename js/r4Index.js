@@ -409,6 +409,13 @@
     return map.get(id)?.[0] || null;
   }
 
+  // One signature check per request, even if several IDs repeat or are missing.
+  function getPeople(eng, ids, opts = {}) {
+    const { data } = ensure(eng);
+    const map = opts.includeOrdained ? data.byIdAll : data.byId;
+    return ids.map(id => validId(id) ? map.get(id)?.[0] || null : null);
+  }
+
   function getPersonCopies(eng, id, opts = {}) {
     if (!validId(id)) return [];
     const { data } = ensure(eng);
@@ -583,6 +590,7 @@
     rebuild,
     stats,
     getPerson,
+    getPeople,
     getPersonCopies,
     listDistricts,
     getByDistrict,

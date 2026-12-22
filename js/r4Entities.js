@@ -8,6 +8,13 @@
   const validId = id => typeof id === 'string' ? id.trim().length > 0 : Number.isSafeInteger(id);
   const clone = v => JSON.parse(JSON.stringify(v));
 
+  function resolvePair(eng, state, idA, idB) {
+    const ids = [idA, idB];
+    const pair = window.R4Index?.getPeople?.(eng, ids) ||
+      ids.map(id => window.R4Index?.getPerson(eng, id));
+    return ids.map((id, i) => pair[i] || state.members?.find(m => m?.id === id));
+  }
+
   function ensureEntityStore(state) {
     if (!state.r4Entities || typeof state.r4Entities !== 'object') {
       state.r4Entities = {
@@ -109,8 +116,7 @@
     }
     return window.R4Tx.runRelation({ engine: eng, action: 'r4_add_friend', ...opts }, ctx => {
       const s = ctx.state;
-      const a = window.R4Index?.getPerson(eng, idA) || (s.members || []).find(m => m?.id === idA);
-      const b = window.R4Index?.getPerson(eng, idB) || (s.members || []).find(m => m?.id === idB);
+      const [a,b] = resolvePair(eng, s, idA, idB);
       if (!a || !b) return { ok: false, msg: '未找到朋友双方档案。' };
       if (!Array.isArray(s.friends)) s.friends = [];
       const id = opts.relId || nextRelId(eng, 'fr');
@@ -139,8 +145,7 @@
     }
     return window.R4Tx.runMatch({ engine: eng, action: 'r4_add_dating', ...opts }, ctx => {
       const s = ctx.state;
-      const a = window.R4Index?.getPerson(eng, idA) || (s.members || []).find(m => m?.id === idA);
-      const b = window.R4Index?.getPerson(eng, idB) || (s.members || []).find(m => m?.id === idB);
+      const [a,b] = resolvePair(eng, s, idA, idB);
       if (!a || !b) return { ok: false, msg: '未找到交往双方档案。' };
       if (!Array.isArray(s.dating)) s.dating = [];
       const id = opts.relId || nextRelId(eng, 'dt');
@@ -169,8 +174,7 @@
     }
     return window.R4Tx.runMarriage({ engine: eng, action: 'r4_create_marriage', ...opts }, ctx => {
       const s = ctx.state;
-      const a = window.R4Index?.getPerson(eng, idA) || (s.members || []).find(m => m?.id === idA);
-      const b = window.R4Index?.getPerson(eng, idB) || (s.members || []).find(m => m?.id === idB);
+      const [a,b] = resolvePair(eng, s, idA, idB);
       if (!a || !b) return { ok: false, msg: '未找到婚姻双方档案。' };
       if (!Array.isArray(s.marriages)) s.marriages = [];
       const id = opts.relId || nextRelId(eng, 'mr');
