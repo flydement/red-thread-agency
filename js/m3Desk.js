@@ -176,7 +176,8 @@
     body.innerHTML = '<input type="search" placeholder="姓名、职业、地区、分组" aria-label="查找人物"><label><input type="checkbox"> 仅星标</label><div data-list></div><section data-person></section>';
     const search = body.querySelector('input'), star = body.querySelector('[type=checkbox]');
     const list = body.querySelector('[data-list]'), detail = body.querySelector('[data-person]');
-    let page = 0;
+    let page = 0, origin = null, current = null;
+    const history = [];
     const normalize = text => text.normalize('NFKC').toLowerCase();
     const allPeople = [...people.values()];
     function drawMatches(matches) {
@@ -214,6 +215,7 @@
     function show(id) {
       const p = people.get(id);
       if (!p) return;
+      current = id;
       const edges = [...(links.get(id)||[])];
       const timeline = window.R4Index?.relationshipTimeline(e,id) || [];
       const events = [];
@@ -247,6 +249,20 @@
         ${timeline.length ? `<details data-relation-timeline><summary>关系时间线 · ${timeline.length} 条</summary>
           <ol>${timeline.map(r=>`<li>第 ${r.day} 天 · ${esc(r.label)}</li>`).join('')}</ol></details>` : ''}
         <h4>人生时间线</h4><ol>${events.map(([date,event])=>`<li>${esc(date||'时间未记录')} · ${esc(event)}</li>`).join('') || '暂无履历'}</ol>`;
+      const back = document.createElement('button');
+      back.type='button';
+      back.className='btn-subtle';
+      back.dataset.directoryBack='';
+      back.textContent=history.length?'返回上一位':'返回搜索结果';
+      back.onclick=()=>{
+        if (history.length) { show(history.pop()); return; }
+        detail.replaceChildren();
+        current=null;
+        const target=[...list.querySelectorAll('[data-person-id]')].find(b=>b.dataset.personId===origin) || search;
+        target.focus();
+        target.scrollIntoView({block:'nearest'});
+      };
+      detail.prepend(back);
       const save = detail.querySelector('[data-group]');
       if (save) save.onclick = () => {
         p.dossierGroup = detail.querySelector('input').value.trim().slice(0,20);
@@ -259,10 +275,22 @@
     }
     body.onclick = event => {
       const data = event.target.dataset;
-      if (data.step) { page += Number(data.step); render(); }
-      if (data.personId) show(data.personId);
+      if (data.step) { page += Number(data.step); clearDetails(); render(); }
+      if (data.personId) {
+        if (list.contains(event.target)) { history.length=0; origin=data.personId; }
+        else if (current && current!==data.personId) {
+          history.push(current);
+          if (history.length>30) history.shift();
+        }
+        show(data.personId);
+      }
     };
-    search.oninput = star.onchange = () => { page=0; render(); };
+    function clearDetails() {
+      detail.replaceChildren();
+      history.length=0;
+      origin=current=null;
+    }
+    search.oninput = star.onchange = () => { page=0; clearDetails(); render(); };
     render();
   }
 

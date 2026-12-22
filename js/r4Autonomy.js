@@ -78,7 +78,7 @@
   }
   function getLog(engine, limit = 20) {
     if (!engine?.isSandbox?.()) return [];
-    const entries = window.R4Scheduler?.getLog?.(engine) || engine?.state?.r4Scheduler?.log || [];
+    const entries = window.R4Scheduler?.getDailySummary?.(engine,{day:engine.state.day}) || [];
     if (!Array.isArray(entries)) return [];
     const max = Math.max(1, Math.min(100, Number(limit) || 20));
     return entries.slice(-max).reverse().map(item => ({

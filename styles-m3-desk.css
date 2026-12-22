@@ -19,3 +19,10 @@
 #m3Progress { background:#fff8e8; border:1px solid #c5aa7c; border-radius:16px; width:min(90vw,400px); margin:auto; padding:20px; }
 #m3Progress::backdrop { background:#28191099; }
 #m3Progress progress { width:100%; accent-color:#a53330; }
+
+@media (max-width: 480px) {
+  #m3Board [data-content], #m3Board details { padding: 8px; }
+  #m3Board button, #m3Board input[type=search] { min-height: 44px; box-sizing: border-box; }
+  #m3Board .m3-links { grid-template-columns: minmax(0, 1fr); padding-left: 8px; }
+  #m3Board [data-directory-back] { width: 100%; }
+}
