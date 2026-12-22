@@ -444,7 +444,9 @@
               '<label class="county-opt m3217-cafe-safe"><input type="checkbox" data-private-safe> 双方成年清醒，安全措施已备</label>'+
             '</div>'+
             '<div class="m3217-cafe-summary" data-private-live-summary role="status">预计本幕暂存 '+draft.size+' 项 · 本人确认 0/2</div>'+
+            '<div class="m3217-cafe-preview item-desc" data-private-preview-box hidden></div>'+
             '<div class="m3217-cafe-actions">'+
+              '<button type="button" class="btn-subtle" data-private-preview="batch">预览分配 / 重掷</button>'+
               '<button type="button" class="m3217-btn-confirm" data-private-finish="batch" disabled>确认并暂存</button>'+
               '<button type="button" class="btn-subtle m3217-btn-cancel" data-private-decline="batch">取消本次互动</button>'+
             '</div>'+
@@ -554,26 +556,11 @@
             ' · 本人确认 '+(yes+selfYes)+'/'+(total+1);
           confirm.disabled=!ready();
         };
-        form.querySelectorAll('[data-private-type]').forEach(box=>box.addEventListener('change',()=>{
-          const bkey='batch:'+d.index;
-          let set=d.privateActDraft.get(bkey);if(!set){set=new Set();d.privateActDraft.set(bkey,set);}
-          if(box.checked)set.add(box.dataset.privateType);else set.delete(box.dataset.privateType);
-          syncLive();
-        }));
-        form.querySelectorAll('[data-private-profile]').forEach(btnEl=>btnEl.addEventListener('click',()=>{
-          const p=findPeer(btnEl.dataset.privateProfile);if(!p)return;
-          if(typeof N().openProfile==='function')N().openProfile(p.id);
-          else if(typeof ui.openProfile==='function')ui.openProfile(p.id);
-          else ui.toast?.(p.name+' · '+p.age+' 岁','info');
-        }));
-        form.onchange=syncLive;
-        syncLive();
-        confirm.onclick=()=>{
-          if(!live()||!ready())return;
-          const chosenPeers=consentedIds().map(findPeer).filter(p=>eligiblePrivate(d,p)&&!d.privateCompleted.has(d.index+':'+p.id));
-          if(!chosenPeers.length)return;
+        let lastPreview=null;
+        const previewBtn=form.querySelector('[data-private-preview]');
+        const previewBox=form.querySelector('[data-private-preview-box]');
+        const buildAssignment=chosenPeers=>{
           const picked=[...(d.privateActDraft.get('batch:'+d.index)||[])];
-          // Randomly distribute checked items across all consenting adult peers
           const buckets=new Map(chosenPeers.map(p=>[p.id,[]]));
           const allowedByPeer=new Map(chosenPeers.map(p=>[p.id,new Set(sharedTypes(e,a,p))]));
           for(const k of picked){
@@ -582,6 +569,48 @@
             const target=eligible[Math.floor(Math.random()*eligible.length)];
             buckets.get(target.id).push(k);
           }
+          const sig=chosenPeers.map(p=>p.id).sort().join(',')+'|'+picked.slice().sort().join(',');
+          return {sig,buckets};
+        };
+        const clearPreview=()=>{lastPreview=null;if(previewBox){previewBox.hidden=true;previewBox.textContent='';}};
+        if(previewBtn)previewBtn.onclick=()=>{
+          if(!live())return;
+          const chosenPeers=consentedIds().map(findPeer).filter(p=>eligiblePrivate(d,p)&&!d.privateCompleted.has(d.index+':'+p.id));
+          if(!chosenPeers.length||!(d.privateActDraft.get('batch:'+d.index)?.size)){
+            if(previewBox){previewBox.hidden=false;previewBox.textContent='请先勾选至少 1 位同意对象和 1 个项目。';}
+            return;
+          }
+          lastPreview=buildAssignment(chosenPeers);
+          if(previewBox){
+            previewBox.hidden=false;
+            previewBox.textContent='分配预览：'+chosenPeers.map(p=>{
+              const items=(lastPreview.buckets.get(p.id)||[]).map(actLabel);
+              return p.name+'（'+(items.length?items.join('、'):'仅留白淡出')+'）';
+            }).join(' · ');
+          }
+        };
+        form.querySelectorAll('[data-private-type]').forEach(box=>box.addEventListener('change',()=>{
+          const bkey='batch:'+d.index;
+          let set=d.privateActDraft.get(bkey);if(!set){set=new Set();d.privateActDraft.set(bkey,set);}
+          if(box.checked)set.add(box.dataset.privateType);else set.delete(box.dataset.privateType);
+          clearPreview();
+          syncLive();
+        }));
+        form.querySelectorAll('[data-private-profile]').forEach(btnEl=>btnEl.addEventListener('click',()=>{
+          const p=findPeer(btnEl.dataset.privateProfile);if(!p)return;
+          if(typeof N().openProfile==='function')N().openProfile(p.id);
+          else if(typeof ui.openProfile==='function')ui.openProfile(p.id);
+          else ui.toast?.(p.name+' · '+p.age+' 岁','info');
+        }));
+        form.onchange=()=>{clearPreview();syncLive();};
+        syncLive();
+        confirm.onclick=()=>{
+          if(!live()||!ready())return;
+          const chosenPeers=consentedIds().map(findPeer).filter(p=>eligiblePrivate(d,p)&&!d.privateCompleted.has(d.index+':'+p.id));
+          if(!chosenPeers.length)return;
+          const picked=[...(d.privateActDraft.get('batch:'+d.index)||[])];
+          const curSig=chosenPeers.map(p=>p.id).sort().join(',')+'|'+picked.slice().sort().join(',');
+          const {buckets}=lastPreview?.sig===curSig?lastPreview:buildAssignment(chosenPeers);
           for(const p of chosenPeers){
             const key=d.index+':'+p.id,list=buckets.get(p.id)||[];
             if(list.length)d.privateActLog.set(key,list);

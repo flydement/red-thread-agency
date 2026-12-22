@@ -75,5 +75,16 @@
       else dates()||couples();
     }
   }
-  window.R4Autonomy={plan};
+  function getLog(engine, limit = 20) {
+    if (!engine?.isSandbox?.()) return [];
+    const entries = window.R4Scheduler?.getLog?.(engine) || engine?.state?.r4Scheduler?.log || [];
+    if (!Array.isArray(entries)) return [];
+    const max = Math.max(1, Math.min(100, Number(limit) || 20));
+    return entries.slice(-max).reverse().map(item => ({
+      day: item?.day ?? null,
+      category: item?.category || 'daily',
+      summary: String(item?.summary || '')
+    }));
+  }
+  window.R4Autonomy={plan,getLog};
 })();

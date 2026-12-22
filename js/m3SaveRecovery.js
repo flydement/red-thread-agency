@@ -141,5 +141,25 @@
    if(e.storageArea===localStorage&&(e.key===null||e.key===eng.currentSaveKey())&&eng.state&&!window.M3Storage.matches(e.newValue,eng.saveBaseline.get(eng.currentSaveKey())))update(false,'conflict');
   });
  }
- window.M3SaveRecovery={beforeBoot,attachWarnings,show,recoveryLink,backupTools};
+ function buildDiagnosticReport(input){
+  const eng=window.GameEngine,raw=typeof input==='string'?input:null;
+  const check=window.R4Save?.preflight?window.R4Save.preflight(input??eng?.savePayload?.(),{engine:eng}):{ok:false,code:'unavailable',msg:'预检模块不可用'};
+  const decoded=raw&&window.R4Save?.decode?window.R4Save.decode(raw):null;
+  const parsed=decoded?.ok?decoded.parsed:(input&&typeof input==='object'?input:eng?.state||{});
+  return {
+   version:document.getElementById('gameVersion')?.textContent?.trim()||'unknown',
+   slot:check.slot||eng?.saveSlot||'unknown',
+   schemaVersion:check.version??parsed?.saveSchemaVersion??null,
+   targetSchema:check.targetVersion??window.R4Save?.SCHEMA_VERSION??null,
+   preflightCode:check.code||'unknown',
+   preflightOk:Boolean(check.ok),
+   bytes:raw?raw.length:null,
+   memberCount:Array.isArray(parsed?.members)?parsed.members.length:0,
+   friendCount:Array.isArray(parsed?.friends)?parsed.friends.length:0,
+   datingCount:Array.isArray(parsed?.dating)?parsed.dating.length:0,
+   marriageCount:Array.isArray(parsed?.marriages)?parsed.marriages.length:0,
+   adultsEnabled:Boolean(parsed?.county?.adults)
+  };
+ }
+ window.M3SaveRecovery={beforeBoot,attachWarnings,show,recoveryLink,backupTools,buildDiagnosticReport};
 })();

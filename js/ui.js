@@ -954,11 +954,13 @@
         this.toast('未找到该已婚家庭档案（可能已归档或离异）', 'warn');
         return false;
       }
-      this.setTab('marriages');
-      this.renderMarriagesAndRep();
-      const row = document.querySelector(`[data-marriage-row="${marriageId}"]`);
-      if (row) {
-        setTimeout(() => this.pulseElementHighlight(row), 40);
+      if (!opts.keepTab) {
+        this.setTab('marriages');
+        this.renderMarriagesAndRep();
+        const row = document.querySelector(`[data-marriage-row="${marriageId}"]`);
+        if (row) {
+          setTimeout(() => this.pulseElementHighlight(row), 40);
+        }
       }
       if (opts.openSpouseChat) {
         const pending = window.GameEngine.getPendingMarriageSecrets ? window.GameEngine.getPendingMarriageSecrets(mar) : [];
@@ -991,7 +993,7 @@
       const keepTab = this.activeTab === 'manage' && this.manageSubTab === 'todo';
       if (targetKind === 'marriage') {
         const openChat = category === 'unrevealed_secret';
-        return this.jumpToMarriage(targetId, { openSpouseChat: openChat, role: targetRole });
+        return this.jumpToMarriage(targetId, { openSpouseChat: openChat, role: targetRole, keepTab });
       }
       if (targetKind === 'commission') {
         return this.jumpToCommission(targetId);
@@ -1026,11 +1028,11 @@
         return;
       }
       if (act === 'chat_secret') {
-        this.jumpToMarriage(targetId, { openSpouseChat: true, role: targetRole });
+        this.jumpToMarriage(targetId, { openSpouseChat: true, role: targetRole, keepTab });
         return;
       }
       if (act === 'revisit') {
-        this.jumpToMarriage(targetId, { openSpouseChat: false });
+        this.jumpToMarriage(targetId, { openSpouseChat: false, keepTab });
         const res = window.GameEngine.revisitCouple(targetId, 'phone');
         if (!res.ok) {
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
@@ -1048,11 +1050,11 @@
         if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'match' : 'warn');
         this.toast(res.msg, res.ok ? 'gold' : 'warn');
         this.renderAll();
-        this.jumpToMarriage(targetId, { openSpouseChat: false });
+        this.jumpToMarriage(targetId, { openSpouseChat: false, keepTab });
         return;
       }
       if (act === 'marriage_tab') {
-        this.jumpToMarriage(targetId, { openSpouseChat: false });
+        this.jumpToMarriage(targetId, { openSpouseChat: false, keepTab });
         return;
       }
       if (act === 'commission_tab') {
@@ -4004,6 +4006,16 @@
         report();
       });
       this.scheduleRelationshipResult();
+    },
+
+    openStandardModal({ title = '', closeLabel = '关闭', body = '', onClose = null, themeCls = '', locked = false, viewKey = '' } = {}) {
+      const safeTitle = this.escapeAttr(title);
+      const safeClose = this.escapeAttr(closeLabel);
+      const headerBtn = locked ? '' : `<button type="button" class="btn-subtle" data-standard-modal-close data-modal-close aria-label="${safeClose}">${safeClose}</button>`;
+      this.openModal(`<section class="r4-standard-modal"><header class="m390-club-head"><h2 class="section-heading">${safeTitle}</h2>${headerBtn}</header><div class="r4-standard-modal-body">${body}</div></section>`, themeCls, { locked, hideClose: true, viewKey });
+      const btn = document.querySelector('#modalSheet [data-standard-modal-close]');
+      if (btn) btn.addEventListener('click', () => { if (typeof onClose === 'function') onClose(); else this.closeModal(); });
+      return document.getElementById('modalSheet');
     },
 
     wardrobeFields(ch) {

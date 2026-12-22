@@ -784,6 +784,12 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 .m3186-settlement-columns dl>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 6px; }
 .m3186-settlement-columns :is(dt,dd,p) { font-size:14px; overflow-wrap:anywhere; }
 .m3186-settlement-columns dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+.m3186-settlement-columns section:nth-child(1) { background:#eef7f2; }
+.m3186-settlement-columns section:nth-child(1) dd { color:#1f6e52; }
+.m3186-settlement-columns section:nth-child(2) { background:#fbf0ee; }
+.m3186-settlement-columns section:nth-child(2) dd { color:#9e2b25; }
+.m3186-settlement-columns section:nth-child(3) { background:#fcf5e6; }
+.m3186-settlement-columns section:nth-child(3) dd { color:#8c5a08; }
 
 #m3186Settlement.m3186-settlement-inline { position:relative; inset:auto; width:100%; max-height:none; z-index:auto;
   margin:0 0 .65rem; box-shadow:none; }
