@@ -5,7 +5,7 @@
 // read-only protection, and rollback on failure.
 (() => {
   const SCHEMA_VERSION = 2;
-  const PRE_MIGRATE_PREFIX = 'red_thread_agency_r4_premigrate_v1:';
+  const PRE_MIGRATE_PREFIX = 'red_thread_agency_a5_premigrate_v1:';
   const SOURCES = Object.freeze(['json', 'compressed', 'snapshot', 'file', 'cloud']);
 
   const clone = value => JSON.parse(JSON.stringify(value));

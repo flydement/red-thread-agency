@@ -28,7 +28,7 @@ const executablePath = process.env.CHROME_BIN || undefined;
       const m2 = S.migrate(m1.data);
 
       // Exercise migration with an isolated slot and simulated storage faults.
-      const key = 'test-r445-slot', backupKey = 'red_thread_agency_r4_premigrate_v1:practice';
+      const key = 'test-r445-slot', backupKey = 'red_thread_agency_a5_premigrate_v1:practice';
       const raw = JSON.stringify(base);
       let applied = 0;
       const target = {

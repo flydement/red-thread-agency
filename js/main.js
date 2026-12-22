@@ -10,16 +10,16 @@ window.addEventListener('DOMContentLoaded', async () => {
   const versionBadge=document.getElementById('gameVersion');
   if(versionBadge){
     if(/^\d+(?:\.\d+)*$/.test(releaseId||''))versionBadge.textContent='v'+releaseId;
-    else if(/^r\d+(?:\.\d+)*$/i.test(releaseId||''))versionBadge.textContent=releaseId.toUpperCase()+' 预览';
+    else if(/^[ra]\d+(?:\.\d+)*$/i.test(releaseId||''))versionBadge.textContent=releaseId.toUpperCase()+' 预览';
   }
   const recovery=window.M3SaveRecovery, engine=window.GameEngine;
   if(recovery&&!recovery.beforeBoot(engine))return;
   if (window.R4PracticeStore?.enabled()) {
     await R4PracticeStore.prepare();
-    try { R4PracticeStore.read(M3Storage.read('red_thread_agency_r4_practice_v1')); }
+    try { R4PracticeStore.read(M3Storage.read('red_thread_agency_a5_practice_v1')); }
     catch (err) {
       if (await window.GameUI?.confirmDialog?.({title:'沙盒恢复确认',message:err.message+'\n停用分区，明确改用本机沙盒副本？取消可前往恢复页导出。',tone:'warn'})) {
-        localStorage.removeItem('r4.practice.partitions');
+        localStorage.removeItem('a5.practice.partitions');
       } else { recovery?.show('storage'); return; }
     }
   }

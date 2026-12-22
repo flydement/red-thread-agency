@@ -70,7 +70,7 @@ const generate = require('./fixtures/r4-saves.cjs');
       const moneyAfterRestore = e.state.money;
 
       // 3. Compressed M3Z1 save round-trip
-      const packKey = 'red_thread_agency_r4_test_pack';
+      const packKey = 'red_thread_agency_a5_test_pack';
       const bigRaw = JSON.stringify({ ...base, money: 54321, saveSchemaVersion: save.SCHEMA_VERSION, padding: 'P'.repeat(6100000) });
       M3Storage.write(packKey, bigRaw);
       const packed = localStorage.getItem(packKey);

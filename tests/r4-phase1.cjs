@@ -18,7 +18,7 @@ const generate=require('./fixtures/r4-saves.cjs');
     const key='red_thread_agency_m3_save_v1';
     const original=await p.evaluate(key=>{
       const e=GameEngine;
-      if(e.currentSaveKey()!=='red_thread_agency_r4_save_v1'||e.copyM3FormalSave().ok) throw Error('slot');
+      if(e.currentSaveKey()!=='red_thread_agency_a5_save_v1'||e.copyM3FormalSave().ok) throw Error('slot');
       M3Storage.write(key,JSON.stringify({...e.savePayload(),money:65432,padding:'X'.repeat(6100000)}));
       if(!M3Storage.packedSize(key)) throw Error('compression');
       return localStorage.getItem(key);

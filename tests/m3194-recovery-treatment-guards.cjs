@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  const base=process.env.BASE_URL||'http://127.0.0.1:9531/';
- const key='red_thread_agency_r4_save_v1';
+ const key='red_thread_agency_a5_save_v1';
  try{
   for(const [width,height] of [[320,760],[1280,900]]){
    const ctx=await browser.newContext({viewport:{width,height}});

@@ -114,7 +114,7 @@ const steps={
       e.enterSandbox('fresh');
       GameUI.openSandboxModal();
       document.querySelector('#r4StorageToggle').click();
-      return localStorage.getItem('red_thread_agency_r4_save_v1');
+      return localStorage.getItem('red_thread_agency_a5_save_v1');
     });
     await p.waitForFunction(()=>R4PracticeStore.enabled(),null,{timeout:5000});
     const saved=await p.evaluate(async()=>{
@@ -132,7 +132,7 @@ const steps={
     await p.waitForFunction(()=>GameUI.world);
     const result=await p.evaluate(async()=>{
       const e=GameEngine,money=e.state.money;
-      const formal=localStorage.getItem('red_thread_agency_r4_save_v1');
+      const formal=localStorage.getItem('red_thread_agency_a5_save_v1');
       await R4PracticeStore.toggle(e);
       const meta=await R4Idb.getMeta('practice');
       return [money,formal,R4PracticeStore.enabled(),meta.meta.status,JSON.parse(M3Storage.read(e.currentSaveKey())).money];

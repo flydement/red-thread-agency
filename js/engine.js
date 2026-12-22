@@ -7,11 +7,11 @@
    ========================================================================== */
 
 (function () {
-  const SAVE_KEY = 'red_thread_agency_r4_save_v1';
-  const PRACTICE_SAVE_KEY = 'red_thread_agency_r4_practice_v1';
-  const PRACTICE_CHECKPOINT_KEY = 'red_thread_agency_r4_practice_checkpoint_v1';
-  const DIRECT_CHECKPOINT_KEY = 'red_thread_agency_r4_direct_checkpoint_v1';
-  const PRACTICE_SESSION_KEY = 'red_thread_agency_r4_active_slot';
+  const SAVE_KEY = 'red_thread_agency_a5_save_v1';
+  const PRACTICE_SAVE_KEY = 'red_thread_agency_a5_practice_v1';
+  const PRACTICE_CHECKPOINT_KEY = 'red_thread_agency_a5_practice_checkpoint_v1';
+  const DIRECT_CHECKPOINT_KEY = 'red_thread_agency_a5_direct_checkpoint_v1';
+  const PRACTICE_SESSION_KEY = 'red_thread_agency_a5_active_slot';
 
   // New random street visitors: 16–17, 18–35, 36–45, 46–70 (sum 100).
   const streetAgeWeights = {
@@ -147,25 +147,25 @@
     }
 
     copyM3FormalSave({expectedSource}={}) {
-      if (this.isSandbox()) return {ok:false,msg:'请先返回 R4 正式档。'};
+      if (this.isSandbox()) return {ok:false,msg:'请先返回 A5 正式档。'};
       const info=this.inspectM3FormalSave();
       if(!info.ok)return info;
       if(expectedSource!==undefined&&info.source!==expectedSource)return {ok:false,msg:'M3 原档在确认期间已变化，请重新核对，未复制。'};
       try{
         const result=this.importSaveJSON(info.source);
-        return result.ok?{ok:true,msg:'已复制 M3 正式档到 R4，原档未改动。'}:result;
+        return result.ok?{ok:true,msg:'已复制 M3 正式档到 A5，原档未改动。'}:result;
       }catch{return {ok:false,msg:'无法复制 M3 正式档，未修改原档。'};}
     }
 
     copyN2FormalSave({confirmed=false}={}) {
-      if(this.isSandbox()) return confirmed?{ok:false,msg:'请先返回 R4 正式进度。'}:false;
+      if(this.isSandbox()) return confirmed?{ok:false,msg:'请先返回 A5 正式进度。'}:false;
       let raw;
       try { raw=localStorage.getItem('red_thread_agency_n2_save_v1'); }
       catch { return confirmed?{ok:false,msg:'浏览器无法读取 N2 存档，R4 进度未改动。'}:false; }
       if(!confirmed) return Boolean(raw);
       if(!raw) return {ok:false,msg:'此浏览器没有 N2 正式存档。'};
       const out=this.importSaveJSON(raw);
-      return out.ok?{ok:true,msg:'已复制到 R4。N2 和 R4 测试沙盒均未改动。'}:out;
+      return out.ok?{ok:true,msg:'已复制到 A5。N2 和 A5 测试沙盒均未改动。'}:out;
     }
 
     selectSaveSlot(slot) {

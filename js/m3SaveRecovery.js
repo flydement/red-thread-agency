@@ -1,10 +1,11 @@
 'use strict';
 (()=>{
  const keys=[
-  ['red_thread_agency_r4_save_v1','R4 正式档','normal'],
-  ['red_thread_agency_r4_practice_v1','R4 测试沙盒','practice'],
-  ['red_thread_agency_r4_practice_checkpoint_v1','R4 测试快照'],
-  ['red_thread_agency_r4_direct_checkpoint_v1','R4 旧正式快照'],
+  ['red_thread_agency_a5_save_v1','A5 正式档','normal'],
+  ['red_thread_agency_a5_practice_v1','A5 测试沙盒','practice'],
+  ['red_thread_agency_a5_practice_checkpoint_v1','A5 测试快照'],
+  ['red_thread_agency_a5_direct_checkpoint_v1','A5 旧正式快照'],
+  ['red_thread_agency_r4_save_v1','R4 正式档（只读备份）'],
   ['red_thread_agency_n2_save_v1','N2 正式档'],
   ['red_thread_agency_m3_save_v1','M3 正式档（只读备份）']
  ];
