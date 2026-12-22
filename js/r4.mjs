@@ -1,6 +1,6 @@
 // Phase 10 ES Module entry point for the R4 architecture layers.
 // Works cleanly under any static subpath (relative URLs only, no build step required).
-// Legacy window.GameEngine / window.GameUI globals remain intact for backward compatibility.
+// Uses live property getters on `R4` so early imports never cache null references.
 
 /**
  * @typedef {import('./r4-types').R4Bundle} R4Bundle
@@ -58,5 +58,25 @@ export function checkR4Ready() {
   };
 }
 
-export const R4 = getR4();
+/** @type {R4Bundle} */
+export const R4 = Object.freeze({
+  get version() { return 'r4.10'; },
+  get schemaVersion() { return globalThis.R4Save?.SCHEMA_VERSION ?? 2; },
+  get health() { return globalThis.R4Health || null; },
+  get index() { return globalThis.R4Index || null; },
+  get save() { return globalThis.R4Save || null; },
+  get tx() { return globalThis.R4Tx || null; },
+  get idb() { return globalThis.R4Idb || null; },
+  get entities() { return globalThis.R4Entities || null; },
+  get scheduler() { return globalThis.R4Scheduler || null; },
+  get worker() { return globalThis.R4Worker || null; },
+  get domains() { return globalThis.R4Domains || null; },
+  get legacy() {
+    return {
+      engine: globalThis.GameEngine || null,
+      ui: globalThis.GameUI || null
+    };
+  }
+});
+
 export default R4;

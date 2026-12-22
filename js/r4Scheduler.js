@@ -23,7 +23,8 @@
         relocation: false,
         daily: false
       },
-      lastEnabledDay: null
+      lastEnabledDay: null,
+      lastEnabledPeriod: null
     };
   }
 
@@ -41,7 +42,8 @@
     return {
       enabled: raw.enabled === true,
       categories: cats,
-      lastEnabledDay: Number.isSafeInteger(raw.lastEnabledDay) ? raw.lastEnabledDay : null
+      lastEnabledDay: Number.isSafeInteger(raw.lastEnabledDay) ? raw.lastEnabledDay : null,
+      lastEnabledPeriod: Number.isSafeInteger(raw.lastEnabledPeriod) ? raw.lastEnabledPeriod : null
     };
   }
 
@@ -78,11 +80,15 @@
     if (!next) {
       cancelled = cancelPendingTasks(reason);
     } else {
-      // Starting from current day/period; never backfill skipped days.
+      // Starting from current day/period; never backfill skipped periods.
       cfg.lastEnabledDay = Number.isSafeInteger(target.state.day) ? target.state.day : 1;
+      cfg.lastEnabledPeriod = Number.isSafeInteger(target.state.period) ? target.state.period : 0;
       epoch++;
     }
-    return { ok: true, enabled: next, cancelled, epoch, lastEnabledDay: cfg.lastEnabledDay };
+    return {
+      ok: true, enabled: next, cancelled, epoch,
+      lastEnabledDay: cfg.lastEnabledDay, lastEnabledPeriod: cfg.lastEnabledPeriod
+    };
   }
 
   function setCategory(eng, category, enabled) {
@@ -167,8 +173,22 @@
     });
   }
 
-  function getDailySummary(eng, { day, viewerId = null, isMatchmaker = true } = {}) {
+  function resolveViewer(opts = {}) {
+    if (typeof opts.isMatchmaker === 'boolean') {
+      return { viewerId: opts.viewerId ?? null, isMatchmaker: opts.isMatchmaker };
+    }
+    if (opts.viewerId !== undefined) {
+      return { viewerId: opts.viewerId, isMatchmaker: !opts.viewerId };
+    }
+    const actorId = window.N2?.actor?.()?.id || null;
+    const isMatchmaker = !window.N2?.selectedId?.();
+    return { viewerId: actorId, isMatchmaker };
+  }
+
+  function getDailySummary(eng, opts = {}) {
     const target = eng || window.GameEngine;
+    const { day } = opts;
+    const { viewerId, isMatchmaker } = resolveViewer(opts);
     const rows = Array.isArray(target?.state?.r4AutonomySummary) ? target.state.r4AutonomySummary : [];
     return rows.filter(r => {
       if (day !== undefined && r.day !== day) return false;

@@ -1,5 +1,6 @@
 'use strict';
 // Phase 8 background compute layer (Web Worker + cooperative chunked fallback).
+// Offloads M3Z1 compression, JSON export, read-only pair scoring, and statistics.
 // Uses monotonic per-channel version numbers to discard stale results and supports
 // cancellation without ever mutating game state or progress.
 (() => {
@@ -9,9 +10,36 @@
   const cancelledJobs = new Set();
   const statsCounters = { runs: 0, cancelled: 0, staleDropped: 0, lastMs: 0, lastUsedWorker: false };
 
+  function resolvePakoUrl() {
+    try {
+      return new URL('js/vendor/pako-2.1.0.min.js', window.location.href).href;
+    } catch {
+      return '';
+    }
+  }
+
   const WORKER_SOURCE = `
+    let pakoLoaded = false;
+    function ensurePako(url) {
+      if (pakoLoaded || typeof pako !== 'undefined') { pakoLoaded = true; return true; }
+      if (!url || typeof importScripts !== 'function') return false;
+      importScripts(url);
+      pakoLoaded = typeof pako !== 'undefined';
+      return pakoLoaded;
+    }
+    function packM3Z1(raw) {
+      const limit = 32 * 1024 * 1024;
+      const bytes = new TextEncoder().encode(raw);
+      if (bytes.length > limit) throw new RangeError('存档超过本机压缩上限');
+      const compressed = pako.deflate(bytes, { level: 1 });
+      const chunks = [];
+      for (let i = 0; i < compressed.length; i += 16384) {
+        chunks.push(String.fromCharCode(...compressed.subarray(i, i + 16384)));
+      }
+      return 'M3Z1:' + btoa(chunks.join(''));
+    }
     self.onmessage = function(ev) {
-      const { id, task, payload } = ev.data || {};
+      const { id, task, payload, pakoUrl } = ev.data || {};
       const t0 = performance.now();
       try {
         let result;
@@ -57,6 +85,11 @@
         } else if (task === 'exportJson') {
           const raw = JSON.stringify(payload.data, null, payload.pretty ? 2 : undefined);
           result = { raw, chars: raw.length };
+        } else if (task === 'compressSave') {
+          if (!ensurePako(pakoUrl)) throw new Error('pako unavailable in worker');
+          const raw = typeof payload.raw === 'string' ? payload.raw : JSON.stringify(payload.data);
+          const packed = packM3Z1(raw);
+          result = { packed, rawChars: raw.length, packedChars: packed.length };
         } else {
           throw new Error('Unknown task: ' + task);
         }
@@ -160,7 +193,7 @@
       pending.resolve({ ok: false, cancelled: true, code: 'cancelled' });
       return true;
     }
-    return false;
+    return true;
   }
 
   async function runChunked(items, batchSize, stepFn, { isCancelled = () => false } = {}) {
@@ -174,6 +207,29 @@
       }
     }
     return { ok: true };
+  }
+
+  function finishFallbackAbort(jobId) {
+    const wasExplicit = cancelledJobs.has(jobId);
+    if (wasExplicit) {
+      cancelledJobs.delete(jobId);
+      statsCounters.cancelled++;
+      return { ok: false, cancelled: true, code: 'cancelled' };
+    }
+    statsCounters.staleDropped++;
+    return { ok: false, cancelled: true, code: 'stale' };
+  }
+
+  function mainThreadPackM3Z1(raw) {
+    const limit = 32 * 1024 * 1024;
+    const bytes = new TextEncoder().encode(raw);
+    if (bytes.length > limit) throw new RangeError('存档超过本机压缩上限');
+    const compressed = window.pako.deflate(bytes, { level: 1 });
+    const chunks = [];
+    for (let i = 0; i < compressed.length; i += 16384) {
+      chunks.push(String.fromCharCode(...compressed.subarray(i, i + 16384)));
+    }
+    return 'M3Z1:' + btoa(chunks.join(''));
   }
 
   async function fallbackExecute(task, payload, channel, version, jobId) {
@@ -193,11 +249,7 @@
         else other++;
         if (Number.isFinite(m.age)) { ageSum += m.age; ageCount++; }
       }, { isCancelled: isStale });
-      if (!done.ok) {
-        if (cancelledJobs.has(jobId)) { cancelledJobs.delete(jobId); statsCounters.cancelled++; }
-        else statsCounters.staleDropped++;
-        return { ok: false, cancelled: true, code: cancelledJobs.has(jobId) ? 'cancelled' : 'stale' };
-      }
+      if (!done.ok) return finishFallbackAbort(jobId);
       const ms = Math.round(performance.now() - t0);
       statsCounters.lastMs = ms;
       statsCounters.lastUsedWorker = false;
@@ -227,10 +279,7 @@
           scored.push({ maleId: a.id, femaleId: b.id, score });
         }
       }, { isCancelled: isStale });
-      if (!done.ok) {
-        statsCounters.staleDropped++;
-        return { ok: false, cancelled: true, code: 'stale' };
-      }
+      if (!done.ok) return finishFallbackAbort(jobId);
       scored.sort((x, y) => (y.score - x.score) || (x.maleId < y.maleId ? -1 : x.maleId > y.maleId ? 1 : (x.femaleId < y.femaleId ? -1 : x.femaleId > y.femaleId ? 1 : 0)));
       const ms = Math.round(performance.now() - t0);
       statsCounters.lastMs = ms;
@@ -239,12 +288,24 @@
     }
 
     if (task === 'exportJson') {
-      if (isStale()) { statsCounters.staleDropped++; return { ok: false, cancelled: true, code: 'stale' }; }
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (isStale()) return finishFallbackAbort(jobId);
       const raw = JSON.stringify(payload.data, null, payload.pretty ? 2 : undefined);
       const ms = Math.round(performance.now() - t0);
       statsCounters.lastMs = ms;
       statsCounters.lastUsedWorker = false;
       return { ok: true, workerUsed: false, ms, version, result: { raw, chars: raw.length } };
+    }
+
+    if (task === 'compressSave') {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (isStale()) return finishFallbackAbort(jobId);
+      const raw = typeof payload.raw === 'string' ? payload.raw : JSON.stringify(payload.data);
+      const packed = mainThreadPackM3Z1(raw);
+      const ms = Math.round(performance.now() - t0);
+      statsCounters.lastMs = ms;
+      statsCounters.lastUsedWorker = false;
+      return { ok: true, workerUsed: false, ms, version, result: { packed, rawChars: raw.length, packedChars: packed.length } };
     }
 
     return { ok: false, code: 'unknown_task' };
@@ -258,10 +319,11 @@
     if (!w) {
       return { jobId: id, version, promise: fallbackExecute(task, payload, channel, version, id) };
     }
+    const pakoUrl = task === 'compressSave' ? resolvePakoUrl() : '';
     const promise = new Promise(resolve => {
       inflight.set(id, { resolve, channel, version });
       try {
-        w.postMessage({ id, task, payload });
+        w.postMessage({ id, task, payload, pakoUrl });
       } catch {
         inflight.delete(id);
         resolve(fallbackExecute(task, payload, channel, version, id));
@@ -283,6 +345,9 @@
   const exportJson = (data, { pretty = false, ...opts } = {}) =>
     dispatch('exportJson', { data, pretty }, opts);
 
+  const compressSave = (rawOrData, opts) =>
+    dispatch('compressSave', typeof rawOrData === 'string' ? { raw: rawOrData } : { data: rawOrData }, opts);
+
   function setForceFallback(flag) {
     forceFallback = Boolean(flag);
     if (forceFallback) disposeWorker();
@@ -300,6 +365,7 @@
     computeStats,
     scorePairs,
     exportJson,
+    compressSave,
     runChunked,
     cancelChannel,
     cancelJob,

@@ -130,6 +130,10 @@
     }
 
     const queuedEvents = [];
+    const bufferedEngineEmits = [];
+    const prevDefer = Boolean(eng.deferBatchSave);
+    const hasOwnEmit = Object.prototype.hasOwnProperty.call(eng, 'emit');
+    const origEmit = eng.emit;
     const ctx = {
       engine: eng,
       state: eng.state,
@@ -138,9 +142,21 @@
       }
     };
 
+    const restoreHooks = () => {
+      eng.deferBatchSave = prevDefer;
+      if (hasOwnEmit) eng.emit = origEmit;
+      else delete eng.emit;
+    };
+
     try {
+      eng.deferBatchSave = true;
+      eng.emit = function(eventType, payload) {
+        bufferedEngineEmits.push([eventType, payload]);
+      };
+
       const value = mutate(ctx);
       if (value && typeof value === 'object' && value.ok === false) {
+        restoreHooks();
         restoreSnapshot(eng, prevStateJson, prevUid);
         setStatus('failed', actionName, value.msg || 'rejected');
         return { ...value, ok: false, state: 'failed', rolledBack: true, eventsEmitted: 0 };
@@ -149,12 +165,14 @@
       // Built-in domain safety checks (finance + no one-sided active pairs)
       const fin = validateFinance(eng.state);
       if (!fin.ok) {
+        restoreHooks();
         restoreSnapshot(eng, prevStateJson, prevUid);
         setStatus('failed', actionName, fin.msg);
         return { ok: false, state: 'failed', code: 'validation_failed', rolledBack: true, msg: fin.msg, eventsEmitted: 0 };
       }
       const pairs = validateTwoSidedPairs(eng.state);
       if (!pairs.ok) {
+        restoreHooks();
         restoreSnapshot(eng, prevStateJson, prevUid);
         setStatus('failed', actionName, pairs.msg);
         return { ok: false, state: 'failed', code: 'validation_failed', rolledBack: true, msg: pairs.msg, eventsEmitted: 0 };
@@ -163,11 +181,14 @@
         const custom = opts.validate(eng.state, value);
         if (custom === false || (custom && custom.ok === false)) {
           const msg = (custom && custom.msg) || '业务校验未通过，已回滚本次操作。';
+          restoreHooks();
           restoreSnapshot(eng, prevStateJson, prevUid);
           setStatus('failed', actionName, msg);
           return { ok: false, state: 'failed', code: 'validation_failed', rolledBack: true, msg, eventsEmitted: 0 };
         }
       }
+
+      restoreHooks();
 
       // Durable commit BEFORE any notification or UI refresh
       if (!eng.fastForwarding && !eng.deferBatchSave) {
@@ -180,6 +201,10 @@
 
       // Post-commit events & callbacks only after durable commit succeeded
       let eventsEmitted = 0;
+      for (const [ev, payload] of bufferedEngineEmits) {
+        eng.emit?.(ev, payload);
+        eventsEmitted++;
+      }
       if (Array.isArray(opts.events)) {
         for (const [ev, payload] of opts.events) {
           eng.emit?.(ev, payload === undefined ? eng.state : payload);
@@ -197,6 +222,7 @@
       setStatus('committed', actionName, null);
       return { ok: true, state: 'committed', domain, value, eventsEmitted };
     } catch (error) {
+      restoreHooks();
       restoreSnapshot(eng, prevStateJson, prevUid);
       const isConflict = Boolean(error?.saveConflict);
       const code = isConflict ? 'conflict' : 'storage';
@@ -210,6 +236,7 @@
       setStatus(nextState, actionName, msg);
       return { ok: false, state: nextState, code, rolledBack: true, msg, eventsEmitted: 0 };
     } finally {
+      restoreHooks();
       inFlight.delete(lockKey);
     }
   }

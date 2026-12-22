@@ -176,7 +176,7 @@
         msg: '数据库分区校验不一致，已拒绝加载并建议从快照恢复。'
       };
     }
-    lastPartitions.set(slot, cache);
+    lastPartitions.set(slot, { rev: meta.rev, map: cache });
     return { ok: true, meta, payload, raw: fullRaw, checksum };
   }
 
@@ -255,7 +255,7 @@
       tx.objectStore('meta').put(meta);
       await txDone(tx);
     }
-    lastPartitions.set(slot, cache);
+    lastPartitions.set(slot, { rev: 1, map: cache });
     return { ok: true, slot, rev: 1, checksum, meta, msg: '已复制旧档到 IndexedDB 并通过校验，已切换至新库写入。' };
   }
 
@@ -280,15 +280,10 @@
     catch (err) { return unavailableError(err?.message); }
 
     const parts = splitPayload(payload);
-    const prevCache = lastPartitions.get(slot) || new Map();
-    const writtenPartitions = [];
-    const skippedPartitions = [];
+    const prevEntry = lastPartitions.get(slot) || null;
     const serialized = {};
     for (const key of PARTITION_KEYS) {
-      const json = JSON.stringify(parts[key]);
-      serialized[key] = json;
-      if (prevCache.get(key) === json) skippedPartitions.push(key);
-      else writtenPartitions.push(key);
+      serialized[key] = JSON.stringify(parts[key]);
     }
 
     const canonicalRaw = JSON.stringify(joinPartitions(parts));
@@ -297,13 +292,11 @@
 
     let conflict = false;
     let currentRev = null;
-    let notActive = false;
 
     const tx = db.transaction(['meta', 'partitions', 'snapshots'], 'readwrite');
     const metaStore = tx.objectStore('meta');
     const existingMeta = await reqPromise(metaStore.get(slot));
     if (!existingMeta || existingMeta.status !== 'active') {
-      notActive = true;
       tx.abort();
       await txDone(tx).catch(() => {});
       return { ok: false, code: 'not_active', msg: '该档位尚未启用 IndexedDB 主存储。' };
@@ -317,6 +310,15 @@
         ok: false, code: 'conflict', currentRev, expectedRev,
         msg: '数据库存档已在其他页面更新，本页未覆盖。请先导出本页进度。'
       };
+    }
+
+    // Only skip unchanged partitions if local cache matches the exact DB revision.
+    const canDiff = Boolean(prevEntry && prevEntry.rev === currentRev);
+    const writtenPartitions = [];
+    const skippedPartitions = [];
+    for (const key of PARTITION_KEYS) {
+      if (canDiff && prevEntry.map.get(key) === serialized[key]) skippedPartitions.push(key);
+      else writtenPartitions.push(key);
     }
 
     const pStore = tx.objectStore('partitions');
@@ -337,7 +339,7 @@
 
     const nextCache = new Map();
     for (const key of PARTITION_KEYS) nextCache.set(key, serialized[key]);
-    lastPartitions.set(slot, nextCache);
+    lastPartitions.set(slot, { rev: nextRev, map: nextCache });
 
     return { ok: true, slot, rev: nextRev, writtenPartitions, skippedPartitions, checksum, conflict };
   }

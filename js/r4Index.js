@@ -44,9 +44,16 @@
 
   function personTag(p) {
     if (!p || !validId(p.id)) return '';
+    let contTag = '';
+    try {
+      const cont = window.HouseholdRelations?.continuations?.(p);
+      if (Array.isArray(cont) && cont.length) {
+        contTag = cont.map(r => `${r?.id || ''}:${r?.state || ''}:${r?.exposed === true ? '1' : '0'}:${r?.person?.id || ''}`).join(';');
+      }
+    } catch { /* ignore */ }
     return [
       p.id, p.name || '', trimStr(p.district), p.age ?? '', p.status || '',
-      p.gender || '', p.deceased || p.dead ? '1' : '0', stylingTag(p)
+      p.gender || '', p.deceased || p.dead ? '1' : '0', stylingTag(p), contTag
     ].join(':');
   }
 
@@ -195,6 +202,11 @@
       if (validId(w.id)) walkInIds.add(w.id);
       addPerson(w, false);
     }
+    try {
+      for (const p of (window.MonasticLife?.birthPeople?.(eng) || [])) {
+        if (p && validId(p.id)) addCopy(byIdAll, p);
+      }
+    } catch { /* ignore */ }
     if (window.HouseholdRelations?.continuations) {
       for (const copies of byIdAll.values()) {
         for (const p of copies) {

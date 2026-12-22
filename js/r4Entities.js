@@ -38,12 +38,15 @@
 
   function recordEdge(state, edge) {
     const store = ensureEntityStore(state);
+    const origin = edge.origin || 'agency'; // 'agency' | 'personal' | 'autonomy'
     store.relations[edge.id] = {
       id: edge.id,
       type: edge.type,
       fromId: edge.fromId,
       toId: edge.toId,
       direction: edge.direction || 'bidirectional', // 'directed' | 'bidirectional'
+      origin,
+      eligibleForMatchFee: edge.eligibleForMatchFee !== undefined ? Boolean(edge.eligibleForMatchFee) : (origin === 'agency'),
       startedDay: edge.startedDay ?? state.day ?? 1,
       endedDay: edge.endedDay ?? null,
       active: edge.active !== false,
@@ -54,6 +57,27 @@
       snapshot: edge.snapshot ? clone(edge.snapshot) : {}
     };
     return store.relations[edge.id];
+  }
+
+  function orderPairCopies(a, b) {
+    return (a?.gender === 'F' && b?.gender === 'M')
+      ? [clone(b), clone(a)]
+      : [clone(a), clone(b)];
+  }
+
+  function syncActiveLiveCopies(state, id, patch) {
+    const apply = target => {
+      if (target && target.id === id) Object.assign(target, patch, { id });
+    };
+    for (const w of (state.walkIns || [])) apply(w);
+    for (const d of (state.dating || [])) { apply(d?.male); apply(d?.female); }
+    for (const f of (state.friends || [])) { apply(f?.male); apply(f?.female); }
+    for (const m of (state.marriages || [])) {
+      if (!m || m.archived) continue; // Never mutate archived marriage historical snapshots
+      apply(m.male);
+      apply(m.female);
+      for (const r of (m.outsideRelations || [])) apply(r?.person);
+    }
   }
 
   function upsertMember(eng, person, opts = {}) {
@@ -68,6 +92,9 @@
         s.members[existingIdx] = { ...s.members[existingIdx], ...person, id: person.id };
       } else {
         s.members.push({ ...person });
+      }
+      if (opts.syncActiveCopies !== false) {
+        syncActiveLiveCopies(s, person.id, person);
       }
       const store = ensureEntityStore(s);
       store.persons[person.id] = snapshotPerson(s.members.find(m => m.id === person.id));
@@ -87,19 +114,22 @@
       if (!a || !b) return { ok: false, msg: '未找到朋友双方档案。' };
       if (!Array.isArray(s.friends)) s.friends = [];
       const id = opts.relId || nextRelId(eng, 'fr');
+      const [maleCopy, femaleCopy] = orderPairCopies(a, b);
+      const origin = opts.origin || 'agency';
       const rec = {
-        id, male: clone(a), female: clone(b),
+        id, male: maleCopy, female: femaleCopy,
+        origin,
         startedDay: s.day ?? 1,
         ...clone(metrics)
       };
       s.friends.push(rec);
       recordEdge(s, {
-        id, type: 'friend', fromId: idA, toId: idB, direction: 'bidirectional',
+        id, type: 'friend', fromId: idA, toId: idB, direction: 'bidirectional', origin,
         startedDay: rec.startedDay, active: true, hidden: false, exposed: true,
         metrics, snapshot: { a: snapshotPerson(a), b: snapshotPerson(b) }
       });
       ctx.emit('update', s);
-      return { id, fromId: idA, toId: idB };
+      return { id, fromId: idA, toId: idB, origin };
     });
   }
 
@@ -114,19 +144,22 @@
       if (!a || !b) return { ok: false, msg: '未找到交往双方档案。' };
       if (!Array.isArray(s.dating)) s.dating = [];
       const id = opts.relId || nextRelId(eng, 'dt');
+      const [maleCopy, femaleCopy] = orderPairCopies(a, b);
+      const origin = opts.origin || 'agency';
       const rec = {
-        id, male: clone(a), female: clone(b),
+        id, male: maleCopy, female: femaleCopy,
+        origin,
         startedDay: s.day ?? 1,
         ...clone(metrics)
       };
       s.dating.push(rec);
       recordEdge(s, {
-        id, type: 'dating', fromId: idA, toId: idB, direction: 'bidirectional',
+        id, type: 'dating', fromId: idA, toId: idB, direction: 'bidirectional', origin,
         startedDay: rec.startedDay, active: true, hidden: false, exposed: true,
         metrics, snapshot: { a: snapshotPerson(a), b: snapshotPerson(b) }
       });
       ctx.emit('update', s);
-      return { id, fromId: idA, toId: idB };
+      return { id, fromId: idA, toId: idB, origin };
     });
   }
 
@@ -141,8 +174,12 @@
       if (!a || !b) return { ok: false, msg: '未找到婚姻双方档案。' };
       if (!Array.isArray(s.marriages)) s.marriages = [];
       const id = opts.relId || nextRelId(eng, 'mr');
+      const [maleCopy, femaleCopy] = orderPairCopies(a, b);
+      const origin = opts.origin || 'agency';
       const rec = {
-        id, male: clone(a), female: clone(b),
+        id, male: maleCopy, female: femaleCopy,
+        origin,
+        eligibleForMatchFee: origin === 'agency',
         children: clone(children),
         outsideRelations: [],
         startedDay: s.day ?? 1,
@@ -151,12 +188,12 @@
       };
       s.marriages.push(rec);
       recordEdge(s, {
-        id, type: 'marriage', fromId: idA, toId: idB, direction: 'bidirectional',
+        id, type: 'marriage', fromId: idA, toId: idB, direction: 'bidirectional', origin,
         startedDay: rec.startedDay, active: true, hidden: false, exposed: true,
         metrics, snapshot: { a: snapshotPerson(a), b: snapshotPerson(b) }
       });
       ctx.emit('update', s);
-      return { id, fromId: idA, toId: idB };
+      return { id, fromId: idA, toId: idB, origin, eligibleForMatchFee: rec.eligibleForMatchFee };
     });
   }
 

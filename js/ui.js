@@ -6178,6 +6178,24 @@
           <p class="item-desc">无限经费模式跨日有效。开关可随测试档导出，临时测试经费不会覆盖原余额。</p>
           <p class="item-desc">免费、全城生效；同一天刷新仍有效，进入下一个游戏日即失效。不会改变明确拒绝、年龄、亲缘关系或现有关系性质。</p>
         </details>
+        ${(() => {
+          const sch = window.R4Scheduler;
+          if (!sch) return '';
+          const cfg = sch.getConfig(engine);
+          const labels = [['social','社交'],['romanceFamily','感情与家庭'],['career','职业'],['relocation','迁居'],['daily','日常活动']];
+          const todayRows = sch.getDailySummary(engine, { day: engine.state.day });
+          return `<details class="sb-section" id="r4AutonomySection" open>
+            <summary>人物自主行为</summary>
+            <label class="county-opt"><input type="checkbox" id="r4AutonomyEnabled" ${cfg.enabled ? 'checked' : ''}>开启人物自主行为（仅当前测试档生效，默认关闭）</label>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;margin:6px 0;" class="item-desc">
+              ${labels.map(([k, label]) => `<label style="cursor:pointer;"><input type="checkbox" data-r4-autonomy-cat="${k}" ${cfg.categories[k] ? 'checked' : ''} ${cfg.enabled ? '' : 'disabled'}> ${label}</label>`).join('')}
+            </div>
+            <p class="item-desc" id="r4AutonomyStatus" role="status">${cfg.enabled ? '已开启：仅作用于沙盒 NPC，不接管玩家角色或红娘业务，与成人开关独立。' : '已关闭：不产生新自主决策，原有被动剧情与定时结算照常运行。'}</p>
+            <div class="item-desc" id="r4AutonomyDailySummary">${todayRows.length
+              ? `<strong>今日自主摘要（按当前身份可见范围）：</strong><ul>${todayRows.map(r => `<li>${this.escapeAttr(r.summary)}</li>`).join('')}</ul>`
+              : '今日暂无可见自主记录。'}</div>
+          </details>`;
+        })()}
         <details class="sb-section" id="practiceOutsideSection" open>
           <summary>第三方关系实验台</summary>
           <p class="item-desc">先开启上面的成人剧情。公开邀请会直接显示；隐藏关系须曝光后才出现在家庭面板。每户最多 3 位第三方。</p>
@@ -6687,6 +6705,27 @@
         eng.resetSandboxSpawn();
         this.openSandboxModal();
         this.toast('已恢复默认客源规则', 'jade');
+      });
+
+      document.getElementById('r4AutonomyEnabled')?.addEventListener('change', ev => {
+        const out = window.R4Scheduler?.setEnabled(eng, ev.currentTarget.checked);
+        if (out?.ok) {
+          eng.saveGame();
+          this.openSandboxModal();
+          this.toast(out.enabled ? '已开启沙盒人物自主行为' : '已关闭沙盒人物自主行为并取消未提交任务', 'jade');
+        } else if (out?.msg) {
+          this.toast(out.msg, 'warn');
+        }
+      });
+      document.querySelectorAll('[data-r4-autonomy-cat]').forEach(el => {
+        el.addEventListener('change', ev => {
+          const cat = ev.currentTarget.dataset.r4AutonomyCat;
+          const out = window.R4Scheduler?.setCategory(eng, cat, ev.currentTarget.checked);
+          if (out?.ok) {
+            eng.saveGame();
+            this.openSandboxModal();
+          }
+        });
       });
 
       this.bindSaveControls(eng);

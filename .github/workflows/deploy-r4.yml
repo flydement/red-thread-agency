@@ -41,6 +41,7 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8768/ -o /dev/null
           bash tests/r4-phase1.sh
+          bash tests/r4-all.sh
 
   deploy:
     needs: regression
@@ -97,8 +98,9 @@ jobs:
           cmp n2/index.html site/N2/index.html
           cmp m3/index.html site/M3/index.html
           cmp r4/index.html site/R4/index.html
+          shopt -s nullglob
           for folder in site/js site/N2/js site/M3/js site/R4/js; do
-            for script in "$folder"/*.js; do node --check "$script"; done
+            for script in "$folder"/*.js "$folder"/*.mjs; do node --check "$script"; done
           done
       - uses: actions/upload-pages-artifact@v3
         with:

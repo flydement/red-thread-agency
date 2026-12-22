@@ -175,6 +175,7 @@
         const stored=window.M3Storage.read(PRACTICE_SAVE_KEY);
         this.saveBaseline.set(PRACTICE_SAVE_KEY,stored);
         if(kind==='resume'&&!stored)return {ok:false,msg:'还没有沙盒存档。'};
+        window.R4Scheduler?.cancelPendingTasks?.('enter_sandbox');
         this.formalBackup=snapshot;
         this.selectSaveSlot('practice');
         if(kind==='fresh') {
@@ -185,10 +186,16 @@
         }else if(!this.loadOrNew({raw:kind==='copy'?snapshot:stored,allowNew:false}).loaded) {
           throw Error('practice restore');
         }
+        if(kind!=='resume' && this.state){
+          delete this.state.r4Autonomy;
+          delete this.state.r4AutonomySummary;
+        }
         this.writeLiveSave(JSON.stringify(this.savePayload()));
+        window.R4Index?.invalidate?.(this);
         return {ok:true,msg:'已进入独立沙盒。'};
       } catch {
         this.state=prev;this.uid=uid;this.selectSaveSlot('normal');
+        window.R4Index?.invalidate?.(this);
         return {ok:false,msg:'打开沙盒失败，正式存档未改动。'};
       }
     }
@@ -197,6 +204,7 @@
       if(!this.isSandbox()) return {ok:false,msg:'当前已在正式档。'};
       try {
         if(!this.saveGame())return {ok:false,msg:'测试档未能写入。请先导出本页进度，再返回正式档。'};
+        window.R4Scheduler?.onExitSandbox?.();
         const normal=window.M3Storage.read(SAVE_KEY);
         const source=normal!==null?normal:this.formalBackup;
         this.selectSaveSlot('normal');
@@ -204,6 +212,7 @@
         if(!loaded){this.selectSaveSlot('practice');return {ok:false,msg:'暂时无法读取正式档，仍保留在沙盒。'};}
         this.saveBaseline.set(SAVE_KEY,normal);
         this.formalBackup=null;
+        window.R4Index?.invalidate?.(this);
         return {ok:true,msg:'已返回正式进度。'};
       } catch {this.selectSaveSlot('practice');return {ok:false,msg:'读取正式档失败，沙盒未关闭。'};}
     }
@@ -349,6 +358,8 @@
       this.checkCareerAchievements();
       this.refreshHeadline();
 
+      window.R4Scheduler?.cancelPendingTasks?.('new_game');
+      window.R4Index?.invalidate?.(this);
       this.addHandbook('开业大吉', '3月1日清晨，老街巷口的「红线事务所」正式揭牌！三张亲戚托付的档案摆上了案头，门口已有街坊探头张望。');
       this.saveGame();
       this.emit('init', this.state);
@@ -358,6 +369,10 @@
     // Read-only validation shared by boot and the recovery listing.
     validSaveCore(parsed) {
       const cfg = window.GAME_CONFIG;
+      if (window.R4Save) {
+        const ver = window.R4Save.detectVersion(parsed);
+        if (Number.isNaN(ver) || window.R4Save.isFutureVersion(ver)) return false;
+      }
       return Boolean(parsed && Array.isArray(parsed.members) && parsed.reputation &&
             typeof parsed.reputation === 'object' && !Array.isArray(parsed.reputation) &&
             ['year', 'month', 'dayOfMonth', 'day', 'money'].every(key => Number.isFinite(parsed[key])) &&
@@ -598,9 +613,15 @@
             window.FamilyLife.syncScenes(this);
             this.backfillWeeklyDates();
             if(this.isSandbox()&&parsed.saveMode==='practice')window.TodayPressure?.hydrate(this);
-            else delete parsed.sandboxPressureMode;
+            else {
+              delete parsed.sandboxPressureMode;
+              delete parsed.r4Autonomy;
+              delete parsed.r4AutonomySummary;
+            }
             if(live)this.saveBaseline.set(key,raw);
             window.PrivateCompanion?.reconcileMarriages(this);
+            window.R4Scheduler?.cancelPendingTasks?.('load_save');
+            window.R4Index?.invalidate?.(this);
             return { loaded: true, state: this.state };
           }
         }
@@ -1279,6 +1300,10 @@
         }
       }
 
+      if (this.isSandbox() && window.R4Scheduler?.getConfig?.(this)?.enabled) {
+        window.R4Scheduler.flushPendingTasks(this);
+      }
+
       s.period++;
 
       if (s.period > 2) {
@@ -1294,6 +1319,7 @@
       }
 
       window.CountyChronicle.evening(this);
+      window.R4Index?.invalidate?.(this);
       if (!this.fastForwarding) this.saveGame();
       this.emit('time_advanced', { reason: reasonText || '时段推进' });
     }
@@ -3278,16 +3304,24 @@
     importSaveJSON(rawJson) {
       const previousState = this.state;
       const previousUid = this.uid;
+      let unpacked = rawJson;
+      if (typeof unpacked === 'string' && unpacked.startsWith('M3Z1:') && window.M3Storage?.decode) {
+        try { unpacked = window.M3Storage.decode(unpacked); }
+        catch { return { ok: false, msg: '存档格式不正确或内容不完整，当前进度未改动。' }; }
+      }
       try {
-        const probe = JSON.parse(rawJson);
-        if (window.R4Save?.isFutureVersion?.(window.R4Save.detectVersion(probe))) {
-          return { ok: false, readonly: true, msg: '检测到未知新版本存档，已启用只读保护，未改动或覆盖原档。' };
+        const probe = JSON.parse(unpacked);
+        if (window.R4Save) {
+          const ver = window.R4Save.detectVersion(probe);
+          if (Number.isNaN(ver) || window.R4Save.isFutureVersion(ver)) {
+            return { ok: false, readonly: true, msg: '检测到未知新版本存档，已启用只读保护，未改动或覆盖原档。' };
+          }
         }
         if(!this.isSandbox() && probe?.saveMode==='practice') {
           return {ok:false,msg:'这是沙盒备份，请进入独立沙盒再导入。'};
         }
       } catch { /* 由通用读取逻辑返回错误 */ }
-      const restored = this.loadOrNew({ raw: String(rawJson ?? ''), allowNew: false });
+      const restored = this.loadOrNew({ raw: String(unpacked ?? ''), allowNew: false });
       if (!restored.loaded) {
         return { ok: false, msg: '存档格式不正确或内容不完整，当前进度未改动。' };
       }
@@ -3298,8 +3332,11 @@
       } catch (err) {
         this.state = previousState;
         this.uid = previousUid;
+        window.R4Index?.invalidate?.(this);
         return { ok: false, msg:err?.saveConflict?err.message:'浏览器无法写入存档，当前进度未改动。' };
       }
+      window.R4Scheduler?.cancelPendingTasks?.('import_save');
+      window.R4Index?.invalidate?.(this);
       if (window.PortraitEngine && window.PortraitEngine.clearCache) window.PortraitEngine.clearCache();
       this.emit('init', this.state);
       return { ok: true, msg: '存档导入成功，已恢复进度！' };

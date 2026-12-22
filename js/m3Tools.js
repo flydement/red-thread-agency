@@ -28,10 +28,15 @@
     function toggle() {
       paused = !paused;
       pause.textContent = paused ? '继续' : '暂停';
-      if (!paused) resume?.();
+      if (paused) window.R4Scheduler?.cancelPendingTasks?.('fast_forward_pause');
+      else resume?.();
     }
     pause.onclick = toggle;
-    stop.onclick = () => { stopped = true; resume?.(); };
+    stop.onclick = () => {
+      stopped = true;
+      window.R4Scheduler?.cancelPendingTasks?.('fast_forward_stop');
+      resume?.();
+    };
     dialog.oncancel = event => { event.preventDefault(); stop.click(); };
     ui.closeModal();
     document.body.append(dialog);
