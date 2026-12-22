@@ -379,5 +379,82 @@
       (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,specialRepairReason,treatmentBlock});
+  function clinicConsult(e,id){
+    const rawQueue=Array.isArray(stored(e,id)?.activeClinicQueue)?stored(e,id).activeClinicQueue:[];
+    const queueSet=new Set(rawQueue);
+    const items=[];
+    for(const t of clinicTreatments){
+      const row=treatment(e,id,t);
+      if(!row)continue;
+      const done=currentSteps(e,t,row);
+      const remaining=Math.max(1,t.days-done);
+      items.push({id:t.id,condition:t.condition,label:t.label,price:t.price,days:t.days,
+        completed:done,remaining,consecutive:Boolean(t.consecutive),
+        inQueue:queueSet.has(t.id),doneToday:Boolean(t.consecutive&&row.lastDay===e.state.day)});
+    }
+    const toAdd=items.filter(x=>!x.inQueue);
+    const dailyCost=items.reduce((s,x)=>s+x.price,0);
+    const estTotalCost=items.reduce((s,x)=>s+x.price*x.remaining,0);
+    const maxDays=items.reduce((m,x)=>Math.max(m,x.remaining),0);
+    return {items,toAdd,dailyCost,estTotalCost,maxDays};
+  }
+  function submitClinicPlan(e,profile,serviceIds){
+    const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
+    const conditions={...raw.conditions};
+    const queue=Array.isArray(raw.activeClinicQueue)?raw.activeClinicQueue.slice():[];
+    const qSet=new Set(queue);
+    const added=[];
+    for(const sid of serviceIds||[]){
+      const t=service(sid);if(!t)continue;
+      const partZero=Boolean(t.zeroHealthPart&&bound(raw.parts?.[t.zeroHealthPart])===0);
+      const exists=Boolean(conditions[t.condition]||partZero);
+      if(!exists||qSet.has(sid))continue;
+      if(!conditions[t.condition])conditions[t.condition]={completed:0,lastDay:null};
+      queue.push(sid);qSet.add(sid);added.push(sid);
+    }
+    if(!added.length)return {undo:()=>{},added:[]};
+    profile.health174={...raw,conditions,activeClinicQueue:queue};
+    return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},added};
+  }
+  function activeClinicState(e,id){
+    const rawQueue=Array.isArray(stored(e,id)?.activeClinicQueue)?stored(e,id).activeClinicQueue:[];
+    const items=[];
+    for(const sid of rawQueue){
+      const t=service(sid);if(!t)continue;
+      const row=treatment(e,id,t);if(!row)continue;
+      const done=currentSteps(e,t,row);
+      const remaining=Math.max(1,t.days-done);
+      items.push({id:t.id,label:t.label,price:t.price,days:t.days,completed:done,remaining,
+        doneToday:Boolean(t.consecutive&&row.lastDay===e.state.day)});
+    }
+    const pendingToday=items.filter(x=>!x.doneToday);
+    return {
+      items,
+      count:items.length,
+      maxRemaining:items.reduce((m,x)=>Math.max(m,x.remaining),0),
+      pendingToday,
+      todayCost:pendingToday.reduce((s,x)=>s+x.price,0),
+      doneToday:items.length>0&&pendingToday.length===0
+    };
+  }
+  function advanceClinicDay(e,profile,id){
+    const old=profile.health174;
+    const stateNow=activeClinicState(e,id);
+    if(!stateNow.pendingToday.length)return {undo:()=>{},advanced:[],completed:[],totalCost:0};
+    const advanced=[],completed=[];
+    let totalCost=0;
+    for(const item of stateNow.pendingToday){
+      const t=service(item.id);if(!t)continue;
+      clinicTreat(e,profile,item.id);
+      totalCost+=item.price;
+      const stillActive=Boolean(treatment(e,id,t));
+      if(stillActive)advanced.push(item.label);
+      else completed.push(item.label);
+    }
+    const nextQueue=(Array.isArray(profile.health174?.activeClinicQueue)?profile.health174.activeClinicQueue:[])
+      .filter(sid=>{const t=service(sid);return t&&Boolean(treatment(e,id,t));});
+    profile.health174={...profile.health174,activeClinicQueue:nextQueue};
+    return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},advanced,completed,totalCost};
+  }
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
 })();
