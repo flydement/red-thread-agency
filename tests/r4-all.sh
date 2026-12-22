@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 export BASE_URL="${BASE_URL:-http://127.0.0.1:8768/}"
 for script in js/*.js js/*.mjs js/vendor/*.js; do node --check "$script"; done
 node tests/check-version-sync.cjs
+node tests/r4-47-cache-check.cjs
 for n in 10 9 8 7 6 5 4 3 2 1; do
   echo "Running r4-phase${n}"
   node "tests/r4-phase${n}.cjs"
@@ -20,4 +21,6 @@ echo "Running r4-24-session-breakdown"
 node tests/r4-24-session-breakdown.cjs
 echo "Running r4-27-save-migration"
 node tests/r4-27-save-migration.cjs
+echo "Running performance and batch lookup checks"
+node tests/r4-28-perf-baseline.cjs
 echo "ALL R4 PHASE 1-10, CROSS, PRIVACY, R4.22, R4.24 & R4.27 CHECKS PASSED"

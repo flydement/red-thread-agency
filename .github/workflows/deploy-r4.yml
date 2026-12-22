@@ -27,12 +27,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Test R4 in Chromium
+        env:
+          R4_CACHE_BASELINE: ${{ github.event.before || 'HEAD^' }}
         run: |
           set -euo pipefail
+          if [[ "$R4_CACHE_BASELINE" =~ ^0+$ ]]; then export R4_CACHE_BASELINE='HEAD^'; fi
           npm install --prefix "$RUNNER_TEMP/r4-tests" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           export NODE_PATH="$RUNNER_TEMP/r4-tests/node_modules"
           export CHROME_BIN="$(command -v google-chrome)"

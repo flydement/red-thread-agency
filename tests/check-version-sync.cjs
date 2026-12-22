@@ -41,7 +41,8 @@ function scan(p) {
 }
 for (const target of dirs) scan(target);
 
-// Optional baseline diff check: any local JS/CSS modified since baseline must change its ?v= parameter.
+// For CI and explicit comparisons, never silently skip a missing baseline.
+// Asset diff check: any local JS/CSS modified since baseline must change its ?v= parameter.
 function parseAssets(source) {
   const map = new Map();
   for (const m of source.matchAll(/(?:src|href)="((?:js|styles)[^"?#]+)(?:\?v=([^"#]+))?"/g)) {
@@ -57,6 +58,9 @@ try {
   execFileSync('git', ['cat-file', '-e', `${baseline}^{commit}`], { cwd: root, stdio: 'ignore' });
   baselineAvailable = true;
 } catch {
+  if (cliBaseline || process.env.R4_CACHE_BASELINE || process.env.GITHUB_ACTIONS === 'true') {
+    throw new Error(`Missing required cache baseline ${baseline}. Fetch the comparison commit before testing.`);
+  }
   console.log(`NOTE cache baseline (${baseline}) not present in this clone; skipping asset diff check`);
 }
 
@@ -66,10 +70,10 @@ if (baselineAvailable) {
   const newAssets = parseAssets(html);
   const stale = [];
   for (const [asset, newVer] of newAssets.entries()) {
-    if (!oldAssets.has(asset)) continue;
     const oldVer = oldAssets.get(asset);
     const full = path.join(root, asset);
-    if (!fs.existsSync(full)) continue;
+    assert(fs.existsSync(full), `Missing local asset: ${asset}`);
+    if (!oldAssets.has(asset)) continue;
     const oldBlob = execFileSync('git', ['rev-parse', `${baseline}:${asset}`], { cwd: root, encoding: 'utf8' }).trim();
     const curBlob = execFileSync('git', ['hash-object', asset], { cwd: root, encoding: 'utf8' }).trim();
     if (oldBlob !== curBlob && oldVer === newVer) {
