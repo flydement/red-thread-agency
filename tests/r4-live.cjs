@@ -2,6 +2,41 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const steps={
+  async 15(p){
+    await p.evaluate(()=>{
+      const e=GameEngine;
+      e.enterSandbox('fresh');
+      const person=(id,gender)=>({...e.generateRandomCharacter('park',{gender,forceRandom:true,youngAdult:true}),
+        name:id,id,age:30,status:'single',patience:55,needsParentConfirm:false,hasKids:false,isUnmarriedPregnant:false,district:'原居地'});
+      Object.assign(e.state,{members:[person('actor','M'),person('rest','F')],
+        friends:[{id:'friend',male:person('left','M'),female:person('right','F'),familiarity:50}],
+        selectedMaleId:null,selectedFemaleId:null,day:7,period:0,dayOfMonth:1});
+      CountyChronicle.sandboxStory(e,'family');
+      e.state.marriages[0].satisfaction=51;
+      N2.select(GameUI,'actor');
+      GameUI.openSandboxModal();
+    });
+    await p.check('#r4AutonomyEnabled');
+    for(const cat of ['daily','career','social','relocation','romanceFamily'])
+      await p.check('[data-r4-autonomy-cat="'+cat+'"]');
+    const result=await p.evaluate(()=>{
+      GameUI.closeModal();
+      const e=GameEngine,s=e.state;
+      const before=s.money;
+      e.advancePeriod();
+      e.advancePeriod();
+      const actor=s.members.find(x=>x.id==='actor'), npc=s.members.find(x=>x.id==='rest');
+      const checks=[actor.patience===55,!actor.r4TrainingDays,actor.district==='原居地',
+        npc.patience===56,npc.r4TrainingDays===1,npc.district!=='原居地',
+        s.friends[0].familiarity===51,s.money===before];
+      e.advancePeriod();
+      const categories=s.r4AutonomySummary.map(x=>x.category);
+      R4Scheduler.setEnabled(e,false);
+      for(let i=0;i<6;i++)e.advancePeriod();
+      return {checks,categories,count:s.r4AutonomySummary.length};
+    });
+    assert.deepEqual(result,{checks:Array(8).fill(true),categories:['daily','career','relocation','social','romanceFamily'],count:5});
+  },
   async 14(p){
     const before=await p.evaluate(async()=>{
       const e=GameEngine;

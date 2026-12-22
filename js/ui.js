@@ -4339,7 +4339,7 @@
             </h2>
             <p class="item-desc" id="profileActingIdentity">当前操作身份：${this.escapeAttr(ch.name)}</p>
             <p class="item-desc" style="margin:0 0 6px;">
-              职业：<strong>${ch.job}</strong>${ch.edu ? ' · ' + ch.edu : ''}${ch.district ? ' · 片区：' + ch.district : ''}
+              职业：<strong>${ch.job}</strong>${window.GameEngine.isSandbox()&&Number.isSafeInteger(ch.r4TrainingDays)?' · 进修 '+ch.r4TrainingDays+' 次':''}${ch.edu ? ' · ' + ch.edu : ''}${ch.district ? ' · 片区：' + ch.district : ''}
             </p>
             ${ch.unlockedHidden&&hObj?.name?`<p class="portrait-known-note item-desc" data-profile-known-note>已解心事：${this.escapeAttr(hObj.name)}</p>`:''}
             ${opts.lastJobReaction ? `
@@ -6192,6 +6192,7 @@
           const cfg = sch.getConfig(engine);
           const labels = [['social','社交'],['romanceFamily','感情与家庭'],['career','职业'],['relocation','迁居'],['daily','日常活动']];
           const todayRows = sch.getDailySummary(engine, { day: engine.state.day });
+          const yesterday = sch.getDailySummary(engine, { day: engine.state.day-1 });
           return `<details class="sb-section"><summary>沙盒分区存储（试用）</summary>
             <p role="status">${this.escapeAttr(R4PracticeStore.status())}</p>
             <button type="button" class="btn-subtle" id="r4StorageToggle">${R4PracticeStore.enabled()?'校验并退回本机存档':'启用 IndexedDB 增量存储'}</button>
@@ -6205,6 +6206,8 @@
             <div class="item-desc" id="r4AutonomyDailySummary">${todayRows.length
               ? `<strong>今日自主摘要（按当前身份可见范围）：</strong><ul>${todayRows.map(r => `<li>${this.escapeAttr(r.summary)}</li>`).join('')}</ul>`
               : '今日暂无可见自主记录。'}</div>
+            <p class="item-desc">勾选分项后生效。早间休息、每七日进修，午间朋友联络、每月初迁居，晚间伴侣沟通。每项每次最多一组。</p>
+            ${yesterday.length?'<details><summary>昨日摘要</summary><ul>'+yesterday.map(r=>'<li>'+this.escapeAttr(r.summary)+'</li>').join('')+'</ul></details>':''}
           </details>`;
         })()}
         <details class="sb-section" id="practiceOutsideSection" open>
@@ -6725,7 +6728,9 @@
         if (button.isConnected && eng.isSandbox()) this.openSandboxModal();
       });
       document.getElementById('r4AutonomyEnabled')?.addEventListener('change', ev => {
+        const first = !eng.state.r4Autonomy;
         const out = window.R4Scheduler?.setEnabled(eng, ev.currentTarget.checked);
+        if (first && out?.enabled) R4Scheduler.setCategory(eng,'daily',true);
         if (out?.ok) {
           eng.saveGame();
           this.openSandboxModal();

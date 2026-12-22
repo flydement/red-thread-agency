@@ -48,6 +48,7 @@
   }
 
   function cancelPendingTasks(reason = 'cancelled') {
+    if (['load_save','new_game','exit_sandbox','enter_sandbox','import_save'].includes(reason)) resetTickHistory();
     epoch++;
     let cancelledCount = 0;
     while (pendingTasks.length) {
@@ -102,7 +103,11 @@
     if (!target.state.r4Autonomy || typeof target.state.r4Autonomy !== 'object') {
       target.state.r4Autonomy = defaultConfig();
     }
+    target.state.r4Autonomy.categories = getConfig(target).categories;
     target.state.r4Autonomy.categories[category] = Boolean(enabled);
+    if (!enabled) {
+      for (const task of pendingTasks) if (task.category === category) task.cancelled = true;
+    }
     return { ok: true, category, enabled: Boolean(enabled) };
   }
 
@@ -161,6 +166,8 @@
     if (!Array.isArray(target.state.r4AutonomySummary)) {
       target.state.r4AutonomySummary = [];
     }
+    const rows=target.state.r4AutonomySummary;
+    if (rows.length>=150) rows.splice(0,rows.length-149);
     target.state.r4AutonomySummary.push({
       id: entry.id,
       day: target.state.day,
@@ -263,6 +270,7 @@
     for (const phase of activePhases) {
       const tickKey = `${target.saveSlot}:${day}:${period}:${phase}`;
       if (executedKeys.has(tickKey)) continue;
+      if (executedKeys.size>=2048) executedKeys.delete(executedKeys.values().next().value);
       executedKeys.add(tickKey);
       if (typeof handlers[phase] === 'function') {
         handlers[phase](target.state, { phase, day, period });

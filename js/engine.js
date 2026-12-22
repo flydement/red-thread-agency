@@ -1302,7 +1302,9 @@
       }
 
       if (this.isSandbox() && window.R4Scheduler?.getConfig?.(this)?.enabled) {
-        window.R4Scheduler.flushPendingTasks(this);
+        window.R4Scheduler.runTick(this, {
+          handlers: {period: () => window.R4Autonomy.plan(this)}
+        });
       }
 
       s.period++;
