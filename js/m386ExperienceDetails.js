@@ -98,8 +98,6 @@
       matching?'不勾选时，仅符合适用条件且双方接受的组合计入阴交。':
       pairs.some(([a,b])=>canApply(a,b,'vaginal'))?'不勾选时不计阴交：双方的长期接受范围未同时包含该分类。':
       '不勾选时不计阴交：该分类不适用于本组参与者。';
-    const health=window.M3174ProfileHealth;
-    const wear=k=>health?.describeWear(e,people.filter(Boolean).map(p=>health.preview(e,p,{[k]:1},1)))||'';
     const snapshot=html(JSON.stringify(people.filter(p=>p?.id).map(p=>[p.id,p.name])));
     const tiles=(title,items)=>'<section class="m3104-category-group"><h4>'+title+'</h4><div class="m3104-category-grid">'+items.map(k=>{
       const blocked=blockedByCategory.get(k);
@@ -108,14 +106,15 @@
       return '<label class="m3104-category-card"><input type="checkbox" data-m398-type value="'+k+'" '+(unlocked?'':'disabled')+
         '><span>'+html(shortCategoryLabel(range[k]))+
         (partLabels(k).length?'<small data-m3187-type-parts>'+html(partLabels(k).join('、'))+'</small>':'')+
-        (unlocked?(wear(k)?'<small>单次扣减预览：'+html(wear(k))+'</small>':''):'<small>'+html(cause)+'</small>')+'</span></label>';
+        (unlocked?'':'<small>'+html(cause)+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
     return '<details data-m398-activity data-wear-people="'+snapshot+'" class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">'+html(defaultNote)+' 本次勾选不改长期设置；手选项目按本场景规则结算，不适用的不计。</p>'+
       '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
       '>全选可用项</button><button type="button" class="btn-subtle" data-m398-none '+(list.length?'':'disabled')+
       '>清空</button><span data-m3104-type-count role="status">已选 0 项</span></div>'+
-      '<p class="m386-caption" data-m3211-selection-wear></p>'+tiles('普通分类',keys)+tiles('特殊分类',supportedExtra) +
+      tiles('普通分类',keys)+tiles('特殊分类',supportedExtra)+
+      '<div class="m32189-wear-wrap" data-m3211-selection-wear hidden></div>' +
       (!soberByFlow&&list.includes('intoxication')?'<fieldset data-m398-sobriety hidden><legend>此剧情标签仅限清醒后</legend>'+
         people.map(p=>'<label class="county-opt"><input type="checkbox" data-m398-sober> '+html(p.name)+' 已清醒并同意记录本项</label>').join('')+
         '<p class="m386-caption">未逐人确认时，本项不计入。</p></fieldset>':'')+'</div></details>'+descriptionsMarkup();
@@ -131,9 +130,43 @@
     const showWear=()=>{
       if(!summary)return;
       const health=window.M3174ProfileHealth,e=window.GameEngine,keys=activitySelection(panel);
+      if(!keys.length||!health||!e||!people.length){
+        summary.hidden=true;summary.innerHTML='';return;
+      }
+      const wasOpen=Boolean(summary.querySelector('details[open]'));
       const counts=Object.fromEntries(keys.map(k=>[k,1]));
-      summary.textContent=keys.length&&health&&e?'已选项目扣减预览（每项 1 次）：'+
-        health.describeWear(e,people.map(p=>health.preview(e,p,counts,keys.length))):'';
+      const plans=people.map(p=>health.preview(e,p,counts,keys.length));
+      const groups=[];
+      let hasLow=false;
+      for(const [person,loss] of plans){
+        if(!person||!loss)continue;
+        const state=health.read?.(e,person.id);
+        if(!state)continue;
+        const rows=[];
+        for(const [id,label,value,clean,cost] of [['overall','个人',state.overall,state.overallCleanliness,loss.overall],
+          ...state.parts.map(pt=>[pt.id,pt.label,pt.value,pt.cleanliness,loss.parts?.[pt.id]])]){
+          if(!cost||(!cost.health&&!cost.clean))continue;
+          const after=Math.max(0,value-cost.health),tidy=Math.max(0,clean-cost.clean);
+          if(cost.health&&after<=20)hasLow=true;
+          rows.push({label,value,clean,healthLoss:cost.health,cleanLoss:cost.clean,after,tidy});
+        }
+        if(rows.length)groups.push({name:person.name,rows});
+      }
+      if(!groups.length){
+        summary.hidden=true;summary.innerHTML='';return;
+      }
+      const meta=keys.length+' 项 · '+groups.length+' 人'+(hasLow?'<span class="m32189-wear-low"> · 健康偏低</span>':'');
+      const body=groups.map(g=>'<div class="m32189-wear-person"><div class="m32189-wear-name">'+html(g.name)+'</div>'+
+        '<div class="m32189-wear-grid">'+g.rows.map(r=>{
+          const segs=[];
+          if(r.healthLoss)segs.push('<span class="'+(r.after<=20?'m32189-wear-low':'')+'">健康 '+r.value+'→'+r.after+'</span>');
+          if(r.cleanLoss)segs.push('<span>整洁 '+r.clean+'→'+r.tidy+'</span>');
+          return '<div class="m32189-wear-row"><strong>'+html(r.label)+'</strong><span>'+segs.join(' · ')+'</span></div>';
+        }).join('')+'</div></div>').join('');
+      summary.hidden=false;
+      summary.innerHTML='<details class="m32189-wear-fold"'+(wasOpen?' open':'')+'>'+
+        '<summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+meta+'</span></summary>'+
+        '<div class="m32189-wear-body">'+body+'</div></details>';
     };
     const changed=()=>{
       const count=panel.querySelector('[data-m3104-type-count]');
