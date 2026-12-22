@@ -455,14 +455,15 @@
 
 /* M3.218.10: shared top-right modal close button */
 .m321810-modal-close-bar {
-  position:sticky; top:0; z-index:8;
-  display:flex; justify-content:flex-end; align-items:center;
-  padding:8px 10px 0; pointer-events:none;
+  position:sticky; top:0; right:0; z-index:12;
+  display:flex; justify-content:flex-end; align-items:flex-start;
+  width:100%; margin:0 0 4px auto; padding:0; pointer-events:none;
 }
 .m321810-modal-close {
   pointer-events:auto; min-height:34px; padding:4px 12px;
   font-size:13px; font-weight:600; border-radius:99px;
-  background:rgba(250,245,235,0.95); border:1px solid #d6c9b8;
+  margin-left:auto;
+  background:rgba(250,245,235,0.96); border:1px solid #d6c9b8;
   color:var(--text-main,#2f2419); box-shadow:0 2px 6px rgba(47,36,25,0.08);
 }
 

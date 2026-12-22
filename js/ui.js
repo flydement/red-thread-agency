@@ -929,15 +929,17 @@
         this.toast('未找到该会员档案（可能已成婚或退会）', 'warn');
         return false;
       }
-      if (this.dossierFilter && this.dossierFilter !== 'all') {
-        this.dossierFilter = 'all';
-      }
-      this.dossierSearch = '';
-      this.dossierTarget = memberId;
-      this.setTab('dossiers');
-      const card = document.querySelector(`[data-dossier-card="${memberId}"]`);
-      if (card) {
-        setTimeout(() => this.pulseElementHighlight(card), 40);
+      if (!opts.keepTab) {
+        if (this.dossierFilter && this.dossierFilter !== 'all') {
+          this.dossierFilter = 'all';
+        }
+        this.dossierSearch = '';
+        this.dossierTarget = memberId;
+        this.setTab('dossiers');
+        const card = document.querySelector(`[data-dossier-card="${memberId}"]`);
+        if (card) {
+          setTimeout(() => this.pulseElementHighlight(card), 40);
+        }
       }
       if (opts.openProfile) {
         this.openCharacterProfileModal(ch.id);
@@ -986,6 +988,7 @@
     },
 
     jumpToTodoTarget(targetKind, targetId, targetRole = '', category = '') {
+      const keepTab = this.activeTab === 'manage' && this.manageSubTab === 'todo';
       if (targetKind === 'marriage') {
         const openChat = category === 'unrevealed_secret';
         return this.jumpToMarriage(targetId, { openSpouseChat: openChat, role: targetRole });
@@ -993,17 +996,18 @@
       if (targetKind === 'commission') {
         return this.jumpToCommission(targetId);
       }
-      return this.jumpToMember(targetId, { openProfile: true });
+      return this.jumpToMember(targetId, { openProfile: true, keepTab });
     },
 
     executeTodoAction(act, targetId, targetRole = '') {
       const s = window.GameEngine.state;
+      const keepTab = this.activeTab === 'manage' && this.manageSubTab === 'todo';
       if (act === 'cheer') {
         const res = window.GameEngine.cheerMember(targetId);
         if (window.AudioSys && window.AudioSys.play) window.AudioSys.play(res.ok ? 'tea' : 'warn');
         this.toast(res.msg, res.ok ? 'jade' : 'warn');
         this.renderAll();
-        this.jumpToMember(targetId, { openProfile: false });
+        this.jumpToMember(targetId, { openProfile: false, keepTab });
         return;
       }
       if (act === 'tea_verify') {
@@ -1012,13 +1016,13 @@
           this.toast('未找到该会员档案', 'warn');
           return;
         }
-        this.jumpToMember(targetId, { openProfile: false });
+        this.jumpToMember(targetId, { openProfile: false, keepTab });
         if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('tea');
         this.openEncounter({ type: 'member_visit', char: ch, x: 156, y: 120 });
         return;
       }
       if (act === 'profile') {
-        this.jumpToMember(targetId, { openProfile: true });
+        this.jumpToMember(targetId, { openProfile: true, keepTab });
         return;
       }
       if (act === 'chat_secret') {
