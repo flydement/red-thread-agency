@@ -41,10 +41,42 @@
       matchableCount: cur.matchableCount
     };
   }
+  function ledgerRow(state, date) {
+    const ledger = state.r453Ledger;
+    if (!ledger) return null;
+    const income = state.stats.totalIncome - ledger.income;
+    const expense = state.stats.totalExpense - ledger.expense;
+    if (![income,expense].every(Number.isFinite)) return null;
+    return {day:date.day,year:date.year,month:date.month,income,expense,partial:!!ledger.partial};
+  }
+  function closeLedgerDay(state, date) {
+    const row = ledgerRow(state,date);
+    if (!row || state.r453Ledger.rows[0]?.day === date.day) return;
+    state.r453Ledger = {income:state.stats.totalIncome,expense:state.stats.totalExpense,
+      rows:[row,...state.r453Ledger.rows.slice(0,359)]};
+  }
+  function ledgerMarkup(state) {
+    const ledger = state.r453Ledger;
+    if (!Array.isArray(ledger?.rows)) return '';
+    const months = new Map();
+    for (const row of [ledgerRow(state,state),...ledger.rows.slice(0,360)]) {
+      if (!row || ![row.day,row.year,row.month,row.income,row.expense].every(Number.isFinite)) continue;
+      const key = '第 '+row.year+' 年 '+row.month+' 月';
+      if (!months.has(key)) months.set(key,{income:0,expense:0,items:[]});
+      const month = months.get(key);
+      month.income += row.income;
+      month.expense += row.expense;
+      month.items.push('<li>第 '+row.day+' 天'+(row.partial?'（部分）':'')+' · 收入 '+row.income.toLocaleString()+' · 支出 '+row.expense.toLocaleString()+'</li>');
+    }
+    return '<details id="r453Ledger"><summary>经营流水 · 最近 360 个结算日及今日</summary>'+
+      '<p>按经营统计增量汇总，包含结算时发放的奖金。旧档从升级时开始，首尾月份可能不完整。</p>'+
+      [...months].map(([key,m])=>'<details><summary>'+key+' · 净额 '+(m.income-m.expense).toLocaleString()+'</summary>'+
+        '<p>收入 '+m.income.toLocaleString()+' · 支出 '+m.expense.toLocaleString()+'</p><ol>'+m.items.join('')+'</ol></details>').join('')+'</details>';
+  }
   function showYears(body) {
     const reports = [annual(e.state), ...(Array.isArray(e.state.annualReports) ? e.state.annualReports.filter(Boolean) : [])];
     const extraMetrics = {...metrics, newAdults:'新增成年', newlyMatchable:'新可相亲'};
-    body.innerHTML = '<p>按经营统计与在册人口的年度增量计算，收入含年终奖金。旧档从首次升级时开始统计。</p>' +
+    body.innerHTML = ledgerMarkup(e.state) + '<p>按经营统计与在册人口的年度增量计算，收入含年终奖金。旧档从首次升级时开始统计。</p>' +
       reports.map((row,i) => `<details ${i ? '' : 'open'}><summary>第 ${esc(row.year)} 年 · ${esc(row.rank || '本年迄今')}${row.partial ? '（部分）' : ''}</summary>
       <div class="m3-metrics">${Object.entries(extraMetrics).map(([key,label]) =>
         `<div>${label}<strong>${Number(row[key] || 0).toLocaleString()}</strong></div>`).join('')}</div></details>`).join('');
@@ -342,5 +374,5 @@
     ({population,people:directory,tasks,annual:showYears,health:window.R4Health.render,saves,graphics})[tab](board.querySelector('[data-content]'));
   }
   document.getElementById('m3Desk').onclick = () => open();
-  window.M3Desk = {open,recordYear};
+  window.M3Desk = {open,recordYear,closeLedgerDay,ledgerMarkup};
 })();

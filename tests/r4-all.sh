@@ -10,6 +10,7 @@ node tests/r4-49-confirm.cjs
 node tests/r4-50-conflict.cjs
 node tests/r4-51-draft.cjs
 node tests/r4-52-timeline.cjs
+node tests/r4-53-ledger.cjs
 node tests/m3189-park-stage.cjs
 for n in 10 9 8 7 6 5 4 3 2 1; do
   echo "Running r4-phase${n}"

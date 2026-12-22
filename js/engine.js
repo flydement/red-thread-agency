@@ -285,6 +285,7 @@
         activityCooldowns: {},
         sweetTongueUsedDay: -1,
         trainedThisMonth: false,
+        r453Ledger: {income:0,expense:0,rows:[]},
         annualBase: {totalIncome:0, totalExpense:0, totalDeals:0, divorces:0, births:0},
         stats: {
           totalDeals: 0,
@@ -603,6 +604,9 @@
             const nextUid = getNextSaveUid(parsed);
             if (!parsed.annualBase) {
               parsed.annualBase = {...parsed.stats, partial: true};
+            }
+            if (!Array.isArray(parsed.r453Ledger?.rows)) {
+              parsed.r453Ledger = {income:parsed.stats.totalIncome,expense:parsed.stats.totalExpense,rows:[],partial:true};
             }
             this.state = parsed;
             this.uid = nextUid;
@@ -1352,6 +1356,7 @@
     settleNewDay() {
       const s = this.state;
       window.M3LifePlan?.bankCompleted(this);
+      const closing = {day:s.day,year:s.year,month:s.month};
       s.day++;
       window.N2?.dailyEnergyRecover?.(s.day);
       window.M3174ProfileHealth?.recoverDay(s);
@@ -1379,6 +1384,7 @@
           this.ageAllCharactersForNewYear(s.year);
         }
       }
+      window.M3Desk?.closeLedgerDay?.(s,closing);
       window.HouseholdRelations.settleOpenTrials?.(this);
       window.FamilyLife.settlePregnancies(this);
       window.SpousePregnancy.settle(this);
