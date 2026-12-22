@@ -3174,6 +3174,7 @@
       let aged;
       this.deferBatchSave = true;
       try {
+        window.M3Desk?.closeLedgerDay?.(s,s);
         s.year = (s.year || 1) + 1;
         const daysSkipped = 360;
         s.day = (s.day || 1) + daysSkipped;
