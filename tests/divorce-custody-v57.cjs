@@ -50,7 +50,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8777';
    const moved=await p.evaluate(f=>{
     const e=GameEngine,h=FamilyLife,cc=ChildCustody,s=e.state;
     const father=s.members.find(x=>x.id===f.father),mother=s.members.find(x=>x.id===f.mother);
-    const make=(gender)=>Object.assign(e.generateRandomCharacter('park',{forceRandom:true,gender}),{status:'single',age:28,isUnmarriedPregnant:false,hasKids:false,childrenCount:0});
+    const make=(gender)=>Object.assign(e.generateRandomCharacter('park',{forceRandom:true,gender}),{status:'single',age:28,orientation:'heterosexual',job:'教师',dead:false,deceased:false,arrested:false,monastic:null,isMonk:false,isNun:false,isUnmarriedPregnant:false,hasKids:false,childrenCount:0});
     const stepMother=make('F'),stepFather=make('M');
     s.members=[father,stepMother];
     const first=e.sandboxInstantMarry();

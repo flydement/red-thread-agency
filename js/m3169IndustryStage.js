@@ -599,33 +599,14 @@
         if(out.ok){ui.renderAll();open(ui,back,'',out.msg);}else show(out);
       };
       const health=window.M3174ProfileHealth;
-      if(star&&payload.keys.length&&health?.lowWearList&&health?.preConfirm){
+      if(star&&payload.keys.length&&health?.confirmLowWearDialog){
         const byId=new Map([...available,...nearby(),c.a,...(selectedCrew?[selectedCrew]:[])].map(p=>[p.id,p]));
         const peers=[...(selectedCrew?[selectedCrew.id]:[]),...(pass?.join?[c.a.id]:[]),...joined].filter(id=>byId.has(id));
         const trioPlan=exactTrio(payload.keys)&&peers.length>2?[...trio].filter(id=>byId.has(id)):peers;
         const records=experiencePlan(c.e,star,peers,byId,payload.keys);
         if(!records.error){
-          const lowItems=health.lowWearList(c.e,industryWear(star,peers,byId,payload.keys,trioPlan,records));
-          if(lowItems.length){
-            document.getElementById('m3169LowWearDialog')?.remove();
-            const d=document.createElement('dialog');
-            d.id='m3169LowWearDialog';
-            d.className='m344-purchase-dialog';
-            d.setAttribute('aria-labelledby','m3169LowWearTitle');
-            d.innerHTML='<h3 id="m3169LowWearTitle" style="color:#a01c1c;margin-top:0">⚠ 低健康度提示</h3>'+
-              '<p class="item-desc">本次可能耗损低健康部位：</p>'+
-              '<ul class="m391-club-types" style="background:#fbe2df;border-radius:8px;padding:8px 12px;margin:8px 0;">'+
-              lowItems.map(it=>'<li style="color:#a01c1c;font-weight:600">'+esc(it.text)+'</li>').join('')+'</ul>'+
-              '<p class="item-desc">仍要继续？此确认不代替参与者本人同意。</p>'+
-              '<div class="county-choices">'+button('m3169LowWearCancel','取消')+button('m3169LowWearOk','确认继续','btn-primary')+'</div>';
-            root.append(d);
-            const close=()=>{d.close();d.remove();};
-            d.querySelector('#m3169LowWearCancel').onclick=close;
-            d.addEventListener('cancel',ev=>{ev.preventDefault();close();});
-            d.querySelector('#m3169LowWearOk').onclick=()=>{close();health.preConfirm(c.e,lowItems);runFinish();};
-            d.showModal();
-            return;
-          }
+          health.confirmLowWearDialog(root,c.e,industryWear(star,peers,byId,payload.keys,trioPlan,records),runFinish);
+          return;
         }
       }
       runFinish();

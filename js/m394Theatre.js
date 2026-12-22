@@ -748,12 +748,23 @@
     at('m394Finish').onclick=()=>{
       if(!root.isConnected)return;
       const payload=input();
-      const result=finish(payload);
-      if(result.ok){
-        writeLS(LAST_PROGS_KEY+venue,JSON.stringify(payload.programs));
-        open(ui,back,mode,result.receipt,venue);
+      const runFinish=()=>{
+        const result=finish(payload);
+        if(result.ok){
+          writeLS(LAST_PROGS_KEY+venue,JSON.stringify(payload.programs));
+          open(ui,back,mode,result.receipt,venue);
+        }
+        else{at('m394Status').textContent=result.message;at('m394Status').hidden=false;}
+      };
+      const health=window.M3174ProfileHealth;
+      const lead=mode==='perform'?c.a:roster.get(payload.lead);
+      if(lead&&payload.programs?.length&&health?.confirmLowWearDialog){
+        const peers=(mode==='watch'?(payload.join?[c.a]:[]):payload.interact.map(id=>roster.get(id))).filter(Boolean);
+        const wear=venue==='park'?parkWear(lead,peers,payload.programs):theatreWear(lead,peers,payload.programs);
+        health.confirmLowWearDialog(root,c.e,wear,runFinish);
+        return;
       }
-      else{at('m394Status').textContent=result.message;at('m394Status').hidden=false;}
+      runFinish();
     };
     filterAudience();syncInteractions();sync(true);
   }

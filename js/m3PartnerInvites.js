@@ -446,7 +446,14 @@
     });
     el.querySelector('#m317InviteBack')?.addEventListener('click',onBack);
     el.querySelector('#m34InviteClose').onclick=()=>ui.closeModal();
+    const THEME_KEY='rta_r4_partner_theme',VALUE_KEY='rta_r4_partner_value';
     const chosenTheme=el.querySelector('#m318Option-closeness'),chosenValue=el.querySelector('#m318Option-values');
+    try{
+      const st=localStorage.getItem(THEME_KEY);
+      if(chosenTheme&&st&&Object.hasOwn(themes,st)){chosenTheme.value=st;el.querySelector('#m318ThemeQuote').textContent=quote(c,st).text;}
+      const sv=localStorage.getItem(VALUE_KEY);
+      if(chosenValue&&sv&&Object.hasOwn(values,sv)){chosenValue.value=sv;el.querySelector('#m318ValueQuote').textContent=values[sv].line;}
+    }catch{}
     const bodySelect=el.querySelector('#m318Option-body');
     bodySelect?.addEventListener('change',()=>{
       const q=bodyQuote(c,bodySelect.value),block=sendBlock(c,'body',bodySelect.value);
@@ -456,8 +463,8 @@
         if(block)button.setAttribute('aria-describedby','m331BodyQuote');else button.removeAttribute('aria-describedby');
       }
     });
-    chosenTheme?.addEventListener('change',()=>{el.querySelector('#m318ThemeQuote').textContent=quote(c,chosenTheme.value).text;});
-    chosenValue?.addEventListener('change',()=>{el.querySelector('#m318ValueQuote').textContent=values[chosenValue.value].line;});
+    chosenTheme?.addEventListener('change',()=>{try{localStorage.setItem(THEME_KEY,chosenTheme.value||'');}catch{}el.querySelector('#m318ThemeQuote').textContent=quote(c,chosenTheme.value).text;});
+    chosenValue?.addEventListener('change',()=>{try{localStorage.setItem(VALUE_KEY,chosenValue.value||'');}catch{}el.querySelector('#m318ValueQuote').textContent=values[chosenValue.value].line;});
     const picked=name=>el.querySelector(`input[name="${name}"]:checked`)?.value;
     const selectedOption=kind=>kind==='outing'?picked('m318Option-outing'):el.querySelector('#m318Option-'+kind)?.value;
     const currentDraft=()=>({backLabel:draft.backLabel,outing:picked('m318Option-outing')||outingKey,counter:picked('m352CounterOuting')||counterKey,top:document.getElementById('modalSheet').scrollTop});

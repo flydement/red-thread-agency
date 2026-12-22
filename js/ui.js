@@ -3218,11 +3218,14 @@
       if(!inboxOnly){[picks,promo,backup].forEach(el=>el.addEventListener('change',paint));paint();}
       pane.querySelectorAll('[data-county-program]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.plan(eng,btn.dataset.countyProgram,draft))));
       pane.querySelectorAll('[data-county-followup]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.followup(eng,btn.dataset.countyFollowup,btn.dataset.task))));
-      pane.querySelectorAll('[data-marriage-exposure]').forEach(btn=>btn.addEventListener('click',()=>{
+      pane.querySelectorAll('[data-marriage-exposure]').forEach(btn=>btn.addEventListener('click',async()=>{
         const m=window.MarriageReconciliation.list(eng).find(x=>x.id===btn.dataset.marriageExposure);
         if(!m)return;
         const method=btn.dataset.marriageExposureChoice, c=window.MarriageReconciliation.choices[method];
-        if(method==='divorce'&&!window.confirm('确定结束这段婚姻？'))return;
+        if(method==='divorce'){
+          const ok=await this.confirmDialog({title:'离婚确认',message:'确定结束这段婚姻？',confirmLabel:'确定离婚',cancelLabel:'取消',tone:'warn'});
+          if(!ok)return;
+        }
         run(()=>window.MarriageReconciliation.resolve(eng,m.id,method));
       }));
       pane.querySelectorAll('[data-county-choice]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.resolve(eng,btn.dataset.countyChoice,Number(btn.dataset.idx)))));
@@ -4029,6 +4032,46 @@
       const btn = document.querySelector('#modalSheet [data-standard-modal-close]');
       if (btn) btn.addEventListener('click', () => { if (typeof onClose === 'function') onClose(); else this.closeModal(); });
       return document.getElementById('modalSheet');
+    },
+
+    confirmDialog({ title = '确认操作', message = '', confirmLabel = '确认', cancelLabel = '取消', tone = '', host = null } = {}) {
+      return new Promise(resolve => {
+        if (typeof document?.createElement !== 'function') {
+          resolve(typeof window.confirm === 'function' ? window.confirm(message) : false);
+          return;
+        }
+        document.getElementById('r4ConfirmDialog')?.remove();
+        const d = document.createElement('dialog');
+        d.id = 'r4ConfirmDialog';
+        d.className = 'm344-purchase-dialog';
+        d.setAttribute('aria-labelledby', 'r4ConfirmTitle');
+        if (typeof d.showModal !== 'function') {
+          resolve(typeof window.confirm === 'function' ? window.confirm(message) : false);
+          return;
+        }
+        const safeTitle = this.escapeAttr(title);
+        const safeMsg = this.escapeAttr(message).replace(/\n/g, '<br>');
+        const safeCancel = this.escapeAttr(cancelLabel);
+        const safeOk = this.escapeAttr(confirmLabel);
+        const titleColor = tone === 'warn' ? ' style="color:#a01c1c;margin-top:0"' : ' style="margin-top:0"';
+        d.innerHTML = `<h3 id="r4ConfirmTitle"${titleColor}>${safeTitle}</h3>` +
+          `<p class="item-desc" style="line-height:1.5">${safeMsg}</p>` +
+          `<div class="county-choices"><button type="button" class="btn-subtle" data-r4-cancel>${safeCancel}</button>` +
+          `<button type="button" class="btn-primary" data-r4-ok>${safeOk}</button></div>`;
+        (host || document.body).append(d);
+        let settled = false;
+        const done = ok => {
+          if (settled) return;
+          settled = true;
+          try { d.close(); } catch {}
+          d.remove();
+          resolve(ok);
+        };
+        d.querySelector('[data-r4-cancel]').onclick = () => done(false);
+        d.querySelector('[data-r4-ok]').onclick = () => done(true);
+        d.addEventListener('cancel', ev => { ev.preventDefault(); done(false); });
+        d.showModal();
+      });
     },
 
     wardrobeFields(ch) {
