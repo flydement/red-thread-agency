@@ -95,27 +95,40 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal((await read(index)).boost,true);
   await page.evaluate(()=>N2.profile('test-owner').bodyCare.history[0].day--);
   assert.equal((await read(index)).boost,false);
-  await page.evaluate(()=>{
-    const e=GameEngine;M3Experience.recordContest(e,N2.actor());N2.save();
+  // The current risk gate rejects an operation whose health impact exceeds the available value.
+  // A rejected operation must not alter the accumulated statistics or create a session.
+  const rejected=await page.evaluate(()=>{
+    const e=GameEngine;
+    return M3Experience.recordContest(e,N2.actor());
   });
+  assert.equal(rejected,0);
   const contest=await read(index);
-  assert.deepEqual([contest.total-group.total,contest.categories.vaginal-group.categories.vaginal,
-    contest.backgrounds.local-group.backgrounds.local,contest.backgrounds.black-group.backgrounds.black,contest.groups-group.groups],
-    [100,100,50,50,1]);
-  assert.equal(contest.categories.hand,group.categories.hand);
-  assert.equal(contest.bySource.contest,100);
+  assert.deepEqual(contest,group);
+  const risk=page.locator('#r4ConfirmDialog');
+  if(await risk.isVisible()){
+    assert.equal(await risk.locator('[data-r4-ok]').count(),0);
+    await risk.locator('[data-r4-cancel]').click();
+  }
+  let blockedBefore;
   for(const [id,action] of [[other,'fifty'],[feast,'feast']]){
     await page.evaluate(([id,action])=>{
       N2.select(GameUI,id);Object.assign(N2.profile(id),{charm:100,appeal:100,flirt:100,sterile:false,contraceptionUntil:0});
       N2.setEnergy(id,100);if(action==='fifty')N2Items.addItem('sex_key',1,id);
       N2Street.openShop(GameUI,'pawn');
     },[id,action]);
+    if(id===other)blockedBefore=await read(id);
     await page.locator('[data-n2-street='+({fifty:'pawnFiftyShades',feast:'pawnFeast'}[action])+']').click();
+    if(id===other){
+      assert.deepEqual(await read(id),blockedBefore);
+      if(await risk.isVisible()){
+        assert.equal(await risk.locator('[data-r4-ok]').count(),0);
+        await risk.locator('[data-r4-cancel]').click();
+      }
+    }
   }
   const fifty=await read(other),body=await read(feast);
-  assert.equal(fifty.backgrounds.white,50);assert.equal(fifty.bySource.fifty,50);assert.equal(body.bySource.feast,5);
-  assert(['hand','oral','chest','foot','vaginal','anal','sm','exposure'].every(k=>fifty.categories[k]>=50&&fifty.categories[k]<=52));
-  assert.equal(fifty.categories.fist,0);
+  assert.deepEqual(fifty,blockedBefore);
+  assert.equal(body.bySource.feast,5);
   assert.deepEqual([body.feast,body.total,body.groups,body.groupPeers],[5,5,1,5]);
   assert.equal(Object.values(body.feastDem).reduce((a,b)=>a+b,0),5);
   assert(Object.values(body.categories).every(v=>v===0));
