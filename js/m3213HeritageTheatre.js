@@ -123,7 +123,7 @@
   function profileMarkup(e,id){
     const r=summary(e,id),history=e?.state?.n2?.profiles?.['p:'+id]?.heritage3213||{},byAct=history.privateByAct||{};
     const old=Math.max(0,r.privateTransitions-Object.values(byAct).reduce((sum,n)=>sum+safeInt(n),0));
-    return '<details class="profile-fold"><summary>古城故事汇 · '+r.shows+' 场</summary><div class="item-desc">实际参与 '+r.acts+' 幕 · 完整演出 '+r.complete+' 场 · 自愿亲密转场 '+r.privateTransitions+' 次</div>'+(history.lastEnding&&endings[history.lastEnding]?'<p class="item-desc">最近结局：'+endings[history.lastEnding].label+'</p>':'')+'<p class="item-desc">累计剧场收入 ¥'+safeInt(history.totalReward).toLocaleString('zh-CN')+' · 剧场口碑 '+safeInt(history.storyReputation)+' · 心情收益 '+safeInt(history.storyMood)+'</p><div class="m3214-ending-stats">'+Object.entries(endings).map(([id,ending])=>'<span>'+ending.label+' · '+safeInt(history.endingCounts?.[id])+' 场</span>').join('')+'</div><details><summary>分幕亲密转场统计</summary><div class="m3214-ending-stats">'+scenes.map((_,i)=>'<span>第 '+(i+1)+' 幕 · '+safeInt(byAct[i])+' 次</span>').join('')+'</div>'+(old?'<p class="item-desc">早期未按幕记录 '+old+' 次，不补造分类。</p>':'')+'</details>'+actStatsMarkup(history.clubActCounts,'累计自选项目统计')+'</details>';
+    return '<details class="profile-fold"><summary>古城故事汇 · '+r.shows+' 场</summary><div class="item-desc">实际参与 '+r.acts+' 幕 · 完整演出 '+r.complete+' 场 · 自愿亲密转场 '+r.privateTransitions+' 次</div>'+(history.lastEnding&&endings[history.lastEnding]?'<p class="item-desc">最近结局：'+endings[history.lastEnding].label+'</p>':'')+'<p class="item-desc">累计剧场收入 ¥'+safeInt(history.totalReward).toLocaleString('zh-CN')+' · 剧场口碑 '+safeInt(history.storyReputation)+' · 心情收益 '+safeInt(history.storyMood)+'</p><div class="m3214-ending-stats">'+Object.entries(endings).map(([id,ending])=>'<span>'+ending.label+' · '+safeInt(history.endingCounts?.[id])+' 场</span>').join('')+'</div><details><summary>分幕亲密转场统计</summary><div class="m3214-ending-stats">'+scenes.map((_,i)=>'<span>第 '+(i+1)+' 幕 · '+safeInt(byAct[i])+' 次</span>').join('')+'</div>'+(old?'<p class="item-desc">早期未按幕记录 '+old+' 次，不补造分类。</p>':'')+'</details>'+'</details>';
   }
   function transitionRows(d){
     return scenes.map((scene,index)=>{
@@ -213,6 +213,7 @@
       peerActBuckets.set(pid,bucket);
     }
     try{
+      const syncedActCounts={...(prior.m386SyncedCounts||{})};
       const historyEnabled=Boolean(window.CountyChronicle?.data?.(state)?.adults);
       if(historyEnabled&&peerActBuckets.size&&window.PrivateHistory?.recordMany){
         state.m36Experience={...state.m36Experience};
@@ -223,7 +224,10 @@
           const hReason=D()?.healthBlock?.(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:bucket.counts,occurrences:bucket.occurrences,perPeerOccurrences:bucket.occurrences,confirmLow:false});
           if(!hReason){
             const ok=window.PrivateHistory.recordMany(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:bucket.counts,occurrences:bucket.occurrences,groupSkipIds:first?[]:[d.actor.id]});
-            if(ok)first=false;
+            if(ok){
+              first=false;
+              for(const [t,qty] of Object.entries(bucket.counts))syncedActCounts[t]=safeInt(syncedActCounts[t])+qty;
+            }
           }
         }
       }
@@ -231,7 +235,7 @@
       H().applyWear(p,plan);
       p.personalBalance=balance+income;
       p.heritage3213={...prior,shows:stats.shows+1,acts:stats.acts+d.touched.size,complete:stats.complete+(full?1:0),privateTransitions:stats.privateTransitions+d.privateCompleted.size,privateByAct:Object.fromEntries(transitions.map(r=>[r.index,safeInt(prior.privateByAct?.[r.index])+r.count])),
-        clubActCounts:mergedActCounts,
+        clubActCounts:mergedActCounts,m386SyncedCounts:syncedActCounts,
         totalReward:safeInt(prior.totalReward)+income,storyMood:safeInt(prior.storyMood)+mood,storyReputation:safeInt(prior.storyReputation)+rep,
         ...(ending?{lastEnding:d.future,endingCounts:{...prior.endingCounts,[d.future]:safeInt(prior.endingCounts?.[d.future])+1}}:{})};
       window.M3Settlement?.note(e,[d.actor],'古城故事汇 · 演出结算',false,true);

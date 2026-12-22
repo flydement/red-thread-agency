@@ -10,6 +10,11 @@
   const read=raw=>{try{return JSON.parse(raw)||null;}catch{return null;}};
   const label=id=>window.N2Items?.getItem?.(id)?.name||'道具';
   const fmt=n=>n.toLocaleString('zh-CN');
+  const stripParens=s=>String(s??'').replace(/[（(][^）)]*[）)]/g,'').trim();
+  const actLabel=k=>{
+    const raw=String(window.M386ExperienceDetails?.actLabels?.[k]??k);
+    return stripParens(raw)||raw;
+  };
   function frame(e){
     if(!e?.state||!e.saveBaseline)return null;
     const old=frames.get(e);
@@ -70,6 +75,16 @@
         change('露出记录',count(y.details386?.acts?.exposure)-count(x.details386?.acts?.exposure),' 次');
         for(const [key,name] of [['vaginal','阴交'],['oral','口交'],['anal','肛交'],['sm','SM'],['dog','模型道具分类'],['fist','拳交'],['foot','足交'],['chest','胸推'],['props','道具']])
           change(name+'记录',count(y.details386?.acts?.[key])-count(x.details386?.acts?.[key]),' 次');
+      }
+      else {
+        const ca=a.heritage3213?.clubActCounts||{},cb=b.heritage3213?.clubActCounts||{};
+        const catRows=[];
+        for(const k of new Set([...Object.keys(ca),...Object.keys(cb)])){
+          const diff=count(cb[k])-count(ca[k]);
+          if(diff>0n)catRows.push([actLabel(k),diff]);
+        }
+        catRows.sort((u,v)=>(v[1]>u[1]?1:v[1]<u[1]?-1:0));
+        for(const [name,diff] of catRows)change(name,diff,' 次');
       }
       change('经验指数',count(y.count)-count(x.count)+shows,' 点');
       change('登台记录',shows,' 场');change('观演记录',watch,' 场');change('演出互动',joined,' 场');
