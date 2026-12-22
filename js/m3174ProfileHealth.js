@@ -287,6 +287,18 @@
     return '';
   }
   function preview(e,person,counts,n,stage=false){return [person,charges(counts,n,stage)];}
+  // Editable labels for parts whose cleanliness reaches 0 (adult profiles only).
+  const zeroCleanLabels=Object.freeze({
+    mouth:'口部·需清洁',
+    hands:'手部·需清洁',
+    feet:'足部·需清洁',
+    chest:'胸部·需清洁',
+    upper:'身体·需清洁',
+    hips:'屁股·需清洁',
+    belly:'腹部·需清洁',
+    pelvis:'阴部·需清洁',
+    anus:'肛门·需清洁'
+  });
   function statuses({energy,protectedNow,adultOn,pregnancy,pressureRelief}={}){
     const list=[];
     if(Number.isFinite(energy)&&energy<0)list.push({id:'critical',label:'濒死',warn:true});
@@ -301,6 +313,14 @@
     const {overall,overallCleanliness,parts}=read(e,id),current=statuses(context);
     if(stored(e,id)?.conditions?.stage_pelvic_injury===true)
       current.push({id:'stage_pelvic_injury',label:'阴部·阴道撕裂',warn:true});
+    const subject=e?.state?.members?.find(m=>m?.id===id)||window.N2?.lookup?.(id);
+    const isAdult=Boolean(context.adultOn)&&(!Number.isFinite(subject?.age)||subject.age>=18);
+    if(isAdult){
+      for(const part of parts){
+        const lbl=zeroCleanLabels[part.id];
+        if(lbl&&part.cleanliness===0)current.push({id:'clean_zero_'+part.id,label:lbl,warn:true});
+      }
+    }
     for(const t of clinicTreatments)if(hasCondition(e,id,t.condition)){
       const progress=clinicProgress(e,id,t.id);
       current.push({id:t.condition,label:injuries[t.condition].label+(progress?' · '+progress:''),warn:true});
