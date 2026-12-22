@@ -64,7 +64,7 @@
     const e=E(),a=N().actor(),state=e.state,day=state.day,b=peer(),esc=ui.escapeAttr;
     const isOpen=unlocked(),type=isOpen?'':requestType(e,a,b),q=isOpen?null:quote(e,a,b,type);
     const label=window.M386ExperienceDetails.actLabels[type]||'未指定';
-    const text=isOpen?'<p class="item-desc">今日已开放，次日重新解锁。</p><div class="county-plan">暂无节目。</div>':
+    const text=isOpen?'<p class="item-desc">今日已开放，次日重新解锁。</p><div class="county-plan"><h3>寻根七幕</h3><p class="item-desc">七段剧情，自愿邀约与协作。亦可从沈老对话直接进入本故事。</p><button type="button" class="btn-jade" data-heritage-start>进入寻根七幕</button></div>':
       '<p class="item-desc" data-shen-type>沈老今日指定：「'+esc(label)+'」。</p>'+
       '<p class="item-desc">每天从普通和特殊类型中指定一项。主角接受范围须开启此项，双方确认并完成后，当天可重复进入。不收费用。</p>'+
       (q.ok?'<p class="item-desc">预计消耗精力 '+q.energy+' 点。</p>'+
@@ -80,6 +80,9 @@
       '<p data-shen-result role="status"></p><button type="button" class="btn-subtle" data-shen-back>返回沈老对话</button></div></section>','n2-street-modal');
     const root=document.getElementById('m3205OldTownStage'),finish=root.querySelector('[data-shen-finish]');
     root.querySelector('[data-shen-back]').onclick=()=>{if(root.isConnected)back?.();};
+    root.querySelector('[data-heritage-start]')?.addEventListener('click',()=>{
+      if(root.isConnected)window.M3213HeritageTheatre?.open(ui,()=>open(ui,back));
+    });
     if(!finish)return;
     const ready=()=>root.querySelector('[data-shen-agree]').checked&&root.querySelector('[data-actor-agree]').checked&&
       (type!=='intoxication'||root.querySelector('[data-shen-sober]').checked);

@@ -559,6 +559,7 @@
       </div>
       ${window.M3174ProfileHealth?.markup(e,a.id,{adultOn,pregnancy:preg,energy:getEnergy(a.id),
         protectedNow:protectedAt(a.id),pressureRelief:pressureActive})||''}
+      ${window.M3213HeritageTheatre?.profileMarkup(e,a.id)||''}
       ${renderPregnancyCard(preg,esc)}
       <p class="item-desc">${protectedAt(a.id)?'当前生育保护已生效。':'当前没有生育保护。'} · 子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
       ${renderChildListFold(e,a,esc,adultOn)}
