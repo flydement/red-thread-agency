@@ -40,7 +40,7 @@
   function report(before,after,id,how,wallet=[]){
     const a=person(before,id),b=person(after,id),x=ledger(before,id),y=ledger(after,id);
     const pa=before.m393PerformanceStats?.['p:'+id],pb=after.m393PerformanceStats?.['p:'+id];
-    const gain=[],spent=[],score=[];
+    const gain=[],spent=[],score=[],warnings=[];
     function change(name,n,unit='',money=false){
       if(!n)return;
       const negative=n<0,value=negative?-n:n;
@@ -105,12 +105,16 @@
       if(reader){
         const from=reader.read({state:before},id),to=reader.read({state:after},id);
         change('个人健康度',to.overall-from.overall,' 点');change('个人整洁度',to.overallCleanliness-from.overallCleanliness,' 点');
+        if(to.overall<20&&to.overall<from.overall)warnings.push('个人健康度');
         for(const [i,v] of to.parts.entries()){
           change(v.label+'健康度',v.value-from.parts[i].value,' 点');
           change(v.label+'整洁度',v.cleanliness-from.parts[i].cleanliness,' 点');
+          if(v.value<20&&v.value<from.parts[i].value)warnings.push(v.label+'健康度');
         }
-        if(!a.health174?.conditions?.stage_pelvic_injury&&b.health174?.conditions?.stage_pelvic_injury)
+        if(!a.health174?.conditions?.stage_pelvic_injury&&b.health174?.conditions?.stage_pelvic_injury){
           spent.push(['特殊状态','新增伤情']);
+          warnings.push('特殊状态');
+        }
       }
       for(const mode of ['marriages','dating']){
         for(const row of after[mode]||[]){
@@ -134,7 +138,7 @@
           if(qty>0n&&sum>=0n)score.push([name,(Number(sum*10n/qty)/10).toFixed(1)+' 分']);
       }
     }else if(!gain.length&&!spent.length)return null;
-    return {gain,spent,score};
+    return {gain,spent,score,warnings};
   }
   function deliver(e,f){
     const c=f.claim;
@@ -145,7 +149,8 @@
     if(!result)return;
     show(c.title,result,c.current,c.modal);
   }
-  function show(title,{gain,spent,score},id,modal=false){
+  function show(title,{gain,spent,score,warnings=[]},id,modal=false){
+    const warnSet=new Set(warnings);
     document.getElementById('m3186Settlement')?.remove();
     const el=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
     const receipt=el(modal?'dialog':'aside');receipt.id='m3186Settlement';receipt.setAttribute('aria-label',title);
@@ -164,7 +169,13 @@
       const col=el('section');col.append(el('h3',title));
       if(rows.length){
         const list=el('dl');
-        for(const [k,v] of rows){const row=el('div');row.append(el('dt',k),el('dd',v));list.append(row);}
+        for(const [k,v] of rows){
+          const row=el('div');
+          if(k==='个人钱包')row.dataset.rowKind='personal';
+          else if(k==='共用经费')row.dataset.rowKind='shared';
+          else if(warnSet.has(k)||k==='特殊状态')row.dataset.rowKind='warn';
+          row.append(el('dt',k),el('dd',v));list.append(row);
+        }
         col.append(list);
       }else col.append(el('p','无'));
       grid.append(col);

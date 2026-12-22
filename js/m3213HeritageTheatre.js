@@ -59,7 +59,12 @@
     for(const keys of map.values())for(const k of keys)if(k)counts[k]=(counts[k]||0)+1;
     return counts;
   };
-  const helpFold=(id,lines)=>'<details class="m3218-help-fold" id="'+id+'"><summary>说明与规则</summary><ul>'+
+  const HELP_OPEN_KEY='rta_r4_heritage_help_open',LAST_PICKS_KEY='rta_r4_heritage_last_picks';
+  const readHelpOpen=()=>{try{return localStorage.getItem(HELP_OPEN_KEY)==='1';}catch{return false;}};
+  const writeHelpOpen=open=>{try{localStorage.setItem(HELP_OPEN_KEY,open?'1':'0');}catch{}};
+  const readLastPicks=()=>{try{const arr=JSON.parse(localStorage.getItem(LAST_PICKS_KEY)||'[]');return Array.isArray(arr)?arr.filter(x=>typeof x==='string'):[];}catch{return [];}};
+  const writeLastPicks=keys=>{try{localStorage.setItem(LAST_PICKS_KEY,JSON.stringify([...new Set(keys)]));}catch{}};
+  const helpFold=(id,lines)=>'<details class="m3218-help-fold" id="'+id+'"'+(readHelpOpen()?' open':'')+'><summary>说明与规则</summary><ul>'+
     lines.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></details>';
   const actStatsMarkup=(counts,title='自选项目统计',foldId='',isOpen=false)=>{
     const entries=Object.entries(counts||{}).filter(([,n])=>safeInt(n)>0);
@@ -420,7 +425,13 @@
       if(d.privateOffered){
         const unionTypes=[];
         for(const p of openPeers)for(const k of sharedTypes(e,a,p))if(!unionTypes.includes(k))unionTypes.push(k);
-        const draft=d.privateActDraft.get('batch:'+d.index)||new Set();
+        const bkey='batch:'+d.index;
+        let draft=d.privateActDraft.get(bkey);
+        if(!draft){
+          const remembered=readLastPicks().filter(k=>unionTypes.includes(k));
+          draft=new Set(remembered);
+          if(remembered.length)d.privateActDraft.set(bkey,draft);
+        }
         const picksHtml=unionTypes.length
           ?'<div class="m3188-cafe-picks m3217-item-grid">'+unionTypes.map(k=>'<label class="county-opt m3217-item-opt"><input type="checkbox" data-private-type="'+esc(k)+'" '+(draft.has(k)?'checked':'')+'> '+esc(actLabel(k))+'</label>').join('')+'</div>'
           :'<p class="item-desc m3217-empty-note">暂无共同可选项</p>';
@@ -616,10 +627,12 @@
             if(list.length)d.privateActLog.set(key,list);
             d.privateCompleted.add(key);d.privateChoices.set(p.id,'completed');
           }
+          writeLastPicks(picked);
           d.privateActDraft.delete('batch:'+d.index);
           d.privateOffered=false;d.speaker=a.id;d.fadePending=true;play();
         };
       });
+      root.querySelectorAll('.m3218-help-fold').forEach(el=>el.addEventListener('toggle',()=>writeHelpOpen(el.open)));
       root.querySelectorAll('[data-private-care]').forEach(el=>el.onclick=()=>{
         const p=findPeer(el.dataset.privateCare),key=d.index+':'+p?.id;
         if(!live()||!d.privateCompleted.has(key))return;

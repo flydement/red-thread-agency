@@ -790,6 +790,12 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 .m3186-settlement-columns section:nth-child(2) dd { color:#9e2b25; }
 .m3186-settlement-columns section:nth-child(3) { background:#fcf5e6; }
 .m3186-settlement-columns section:nth-child(3) dd { color:#8c5a08; }
+.m3186-settlement-columns dl>div[data-row-kind="personal"] dt::before { content:'● '; color:#b87a0c; }
+.m3186-settlement-columns dl>div[data-row-kind="shared"] dt::before { content:'◆ '; color:#2d5d8a; }
+.m3186-settlement-columns dl>div[data-row-kind="shared"] dd { color:#2d5d8a; }
+.m3186-settlement-columns dl>div[data-row-kind="warn"] { background:#fbe2df; border-radius:4px; padding:1px 4px; }
+.m3186-settlement-columns dl>div[data-row-kind="warn"] dt::before { content:'⚠ '; }
+.m3186-settlement-columns dl>div[data-row-kind="warn"] :is(dt,dd) { color:#a01c1c; font-weight:700; }
 
 #m3186Settlement.m3186-settlement-inline { position:relative; inset:auto; width:100%; max-height:none; z-index:auto;
   margin:0 0 .65rem; box-shadow:none; }
