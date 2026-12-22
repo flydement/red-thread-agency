@@ -201,10 +201,10 @@
       return fail('未写入本场结算，经验、余额和状态均未变动。');
     };
     state.m36Experience={...prior};
-    const multiPeerId=new Set(plans.map(r=>r.p.id)).size>1?a.id:undefined;
+    const sessionPeers={id:a.id,count:new Set(plans.map(r=>r.p.id)).size};
     let first=true;
     for(const {p,acts,occurrences} of plans){
-      if(!window.PrivateHistory.recordMany(e,[a,p],{activity:'bath_cafe',clubActCounts:acts,occurrences,multiPeerId,groupSkipIds:first?[]:[a.id]}))
+      if(!window.PrivateHistory.recordMany(e,[a,p],{activity:'bath_cafe',clubActCounts:acts,occurrences,sessionPeers,groupSkipIds:first?[]:[a.id]}))
         return rollback();
       first=false;
     }

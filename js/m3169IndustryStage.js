@@ -166,12 +166,12 @@
     };
     if(!plan.length)return {ok:true,undo:()=>{}};
     state.m36Experience={...old};
-    const multiPeerId=new Set(plan.map(r=>r.peer.id)).size>1?star.id:undefined;
+    const sessionPeers={id:star.id,count:new Set(plan.map(r=>r.peer.id)).size};
     const already=new Set();
     for(const {peer,occurrences,acts} of plan){
       const pair=[star,peer];
       if(!window.PrivateHistory?.recordMany(e,pair,{activity:'industrial',occurrences,clubActCounts:acts,
-        multiPeerId,groupSkipIds:pair.filter(p=>already.has(p.id)).map(p=>p.id)})){
+        sessionPeers,groupSkipIds:pair.filter(p=>already.has(p.id)).map(p=>p.id)})){
         undo();return {ok:false};
       }
       for(const p of pair)already.add(p.id);

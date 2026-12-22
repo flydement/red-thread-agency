@@ -287,7 +287,7 @@
     }
     return {pairs:n(x.pairSessions),multi:n(x.multiSessions)};
   }
-  function settled(e,people,occurrences,perPeer,activity,groupSkipIds=[],clubActCounts,onPair,multiPeerId){
+  function settled(e,people,occurrences,perPeer,activity,groupSkipIds=[],clubActCounts,onPair,sessionPeers){
     const d=new Map(),total=BigInt(occurrences),peerCount=BigInt(perPeer);
     const preset=Object.hasOwn(presets,activity)?activity:'';
     const group=people.length>1||Boolean(preset)||activity==='feast';
@@ -304,8 +304,13 @@
         tally(x,'groups');
         // A batch can record separate pairs. Only its central participant
         // interacts with all guests. Repetitions with one peer are still a pair.
-        const multi=Boolean(preset)||activity==='feast'||people.length>2||p.id===multiPeerId;
-        tally(x,multi?'multiSessions':'pairSessions');
+        const peers=preset||activity==='feast'?occurrences:
+          sessionPeers?.id===p.id?sessionPeers.count:people.length-1;
+        if(peers===1)tally(x,'pairSessions');
+        else if(peers>=2){
+          tally(x,'multiSessions');
+          tally(x,peers===2?'trioSessions':'largeSessions');
+        }
       }
       for(const other of people)if(other.id!==p.id){
         const peer=key(other.id);
@@ -473,6 +478,8 @@
     const groups=n(x.groups)+fifties+feasts;
     const tracked=sessionCounts(x);
     const pairSessions=tracked.pairs,multiSessions=tracked.multi+fifties+feasts;
+    const trioSessions=n(x.trioSessions),largeSessions=n(x.largeSessions)+fifties+feasts;
+    const unsizedMulti=minus(multiSessions,trioSessions+largeSessions);
     const unclassifiedSessions=minus(groups,pairSessions+multiSessions);
     const bySource=Object.fromEntries(Object.keys(sources).map(k=>[k,n(x.sources?.[k])]));
     bySource.fifty+=fixed;bySource.feast+=feastLegacy;
@@ -483,7 +490,7 @@
     bySource.street+=fromStreet;bySource.hotel+=fromHotel;bySource.dating+=oldGeneric-fromStreet-fromHotel;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     feastDem.local+=feastLegacy;
-    return {categories,estimated,backgrounds,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,unclassifiedSessions,
+    return {categories,estimated,backgrounds,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,unsizedMulti,unclassifiedSessions,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
       feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};
   }
@@ -544,8 +551,11 @@
       '</div>').join('')+'</dl>';
     const fold=(name,body,extra='')=>'<details class="m386-subfold"><summary>'+name+extra+
       '</summary><div class="m386-fold-content">'+body+'</div></details>';
-    const activityTotals='<div class="m386-group-strip"><span>参与场次（含本人至少 2 人）</span><strong>'+format(q.groups)+' 场</strong></div>'+
-      cells({pairSessions:'双人场（1 位对象）',multiSessions:'多人场（2 位及以上对象）'},q,'场')+
+    const activityTotals='<div class="m386-group-strip"><span>总场次（含本人）</span><strong>'+format(q.groups)+' 场</strong></div>'+
+      cells({pairSessions:'双人场（1 位对象）',multiSessions:'多人场（含本人 3 人及以上）'},q,'场')+
+      '<p class="m386-caption">多人场明细（已计入上方多人场）</p>'+
+      cells({trioSessions:'三人场（2 位对象）',largeSessions:'四人及以上（至少 3 位对象）'},q,'场')+
+      (q.unsizedMulti?'<p class="m386-caption">其中 '+format(q.unsizedMulti)+' 场旧记录仅标明多人，具体人数不详。</p>':'')+
       (q.unclassifiedSessions?'<p class="m386-caption">另有 '+format(q.unclassifiedSessions)+' 场旧记录未区分双人场和多人场，已计入总场次。</p>':'')+
       '<p class="m386-caption">每场只计一次。只与一位对象重复互动，仍算双人场。</p>'+
       '<h4>参与对象 · '+format(peopleCount(e,id))+' 人 · '+format(total)+' 人次</h4>';

@@ -135,11 +135,11 @@
     const warn=health?.checkWear(c.e,wear,{confirmLow:true});
     if(warn)return fail(warn);
     c.e.state.m36Experience={...before};
-    const multiPeerId=new Set(planned.map(r=>r.id)).size>1?c.a.id:undefined;
+    const sessionPeers={id:c.a.id,count:new Set(planned.map(r=>r.id)).size};
     for(const item of planned){
       const {id,occurrences,acts}=item,b=guests.find(p=>p.id===id);
       if(!b||!window.PrivateHistory.recordMany(c.e,[c.a,b],{occurrences,activity:'club',unprotected,
-        clubActCounts:acts,multiPeerId,groupSkipIds:completed.length?[c.a.id]:[]}))return rollback();
+        clubActCounts:acts,sessionPeers,groupSkipIds:completed.length?[c.a.id]:[]}))return rollback();
       if(acts.vaginal)qualifying.push(b);
       completed.push({peer:b.id,name:b.name,occurrences,acts});
     }
