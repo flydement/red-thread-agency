@@ -1193,3 +1193,177 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 @media(max-width:460px){
   #m3213Heritage .m3218-peer-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* M3.218.1: full-width left-aligned folds, horizontal display toggles, vertical rest card & unified typography */
+#m3213Heritage { font-size:13.5px; line-height:1.45; }
+#m3213Heritage .m3215-story,
+#m3213Heritage .m3217-settlement,
+#m3213Heritage .m3213-private,
+#m3213Heritage .m3218-rest {
+  display:flex; flex-direction:column; align-items:stretch;
+  gap:8px; width:100%; box-sizing:border-box; text-align:left;
+}
+#m3213Heritage .m3215-story > h3,
+#m3213Heritage .m3215-story > h4,
+#m3213Heritage .m3215-story > p,
+#m3213Heritage .m3215-story > progress,
+#m3213Heritage .m3215-story > fieldset,
+#m3213Heritage .m3217-settlement > h3,
+#m3213Heritage .m3217-settlement > h4,
+#m3213Heritage .m3213-private > h3,
+#m3213Heritage .m3218-rest > h3 {
+  width:100%; box-sizing:border-box; text-align:left; margin:0;
+}
+#m3213Heritage :is(.m3215-story > h4,.m3217-settlement > h3,.m3217-settlement > h4,.m3213-private > h3,.m3218-rest > h3) {
+  font-size:14px; font-weight:600; line-height:1.4; color:#2b2118;
+}
+#m3213Heritage .m3215-story > h4 { margin-top:2px; }
+#m3213Heritage .m3215-story > p,
+#m3213Heritage .m3215-story-reply,
+#m3213Heritage .m3218-rest-done {
+  font-size:13.5px; line-height:1.5; margin:0;
+}
+#m3213Heritage .m3215-story-actions {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px; width:100%; box-sizing:border-box; margin:0;
+}
+#m3213Heritage .m3215-story-actions button,
+#m3213Heritage .m3218-rest-options button {
+  display:flex; align-items:center; justify-content:flex-start;
+  width:100%; min-width:0; min-height:42px; box-sizing:border-box;
+  text-align:left; white-space:normal; overflow-wrap:anywhere;
+  font-size:13.5px; font-weight:500; line-height:1.4; padding:8px 12px;
+}
+#m3213Heritage .m3218-rest-options {
+  display:flex; flex-direction:column; align-items:stretch;
+  gap:8px; width:100%; box-sizing:border-box; margin:0;
+}
+#m3213Heritage .m3217-cafe-actions button {
+  font-size:13.5px; font-weight:600; line-height:1.4;
+}
+#m3213Heritage .m3215-display-options {
+  display:flex; flex-direction:row; flex-wrap:wrap;
+  align-items:center; justify-content:flex-start;
+  gap:8px 16px; width:100%; box-sizing:border-box;
+  margin:0; padding:2px 2px;
+}
+#m3213Heritage .m3215-display-options .county-opt,
+#m3213Heritage .m3217-item-opt,
+#m3213Heritage .m3217-cafe-self,
+#m3213Heritage .m3217-cafe-safe,
+#m3213Heritage .m3218-chip-consent {
+  justify-content:flex-start; text-align:left;
+  font-size:13.5px; line-height:1.4;
+}
+#m3213Heritage .m3215-display-options .county-opt {
+  flex:0 1 auto; display:flex; align-items:center;
+  gap:6px; margin:0; min-height:34px; white-space:nowrap;
+}
+#m3213Heritage .m3217-cafe-summary,
+#m3213Heritage .m3217-summary-sub,
+#m3213Heritage .m3218-help-fold > ul,
+#m3213Heritage .m3217-kpi > span,
+#m3213Heritage .item-desc,
+#m3213Heritage .m3217-empty-note,
+#m3213Heritage .m3217-ending-note,
+#m3213Heritage .m3217-foot-note {
+  font-size:12.5px; line-height:1.5;
+}
+#m3213Heritage details,
+#m3213Heritage details.county-plan {
+  display:block; width:100%; max-width:100%; box-sizing:border-box;
+  padding:0; margin:0; text-align:left;
+}
+#m3213Heritage details > summary,
+#m3213Heritage details.county-plan > summary,
+#m3213Heritage .m3218-help-fold > summary,
+#m3213Heritage .m3218-fold > summary,
+#m3213Heritage .m3215-history > summary,
+#m3213Heritage .m3215-wear > summary,
+#m3213Heritage .m3215-coop > summary,
+#m3213Heritage .m3217-person-card > summary {
+  display:flex; align-items:center; justify-content:flex-start; gap:6px;
+  width:100%; min-height:40px; box-sizing:border-box;
+  padding:8px 12px; margin:0; text-align:left; cursor:pointer; list-style:none;
+  font-size:13.5px; font-weight:600; line-height:1.4; color:#2b2118;
+}
+#m3213Heritage details > summary::-webkit-details-marker { display:none; }
+#m3213Heritage details > summary::marker { content:''; }
+#m3213Heritage details > summary::before {
+  content:'▸'; font-size:12px; color:#5a4635; flex:0 0 auto; line-height:1;
+}
+#m3213Heritage details[open] > summary::before { content:'▾'; }
+#m3213Heritage .m3217-person-card > summary .m3217-peer-meta {
+  margin-inline-start:auto; font-size:12.5px; font-weight:500;
+}
+#m3213Heritage details.county-plan > ul,
+#m3213Heritage .m3215-history > ol,
+#m3213Heritage .m3218-help-fold > ul {
+  margin:0; padding:6px 12px 10px 24px; box-sizing:border-box;
+  border-top:1px solid #eadfd0;
+}
+#m3213Heritage #m3213Clues > p,
+#m3213Heritage .m3215-coop > p {
+  margin:0; padding:6px 12px 10px; box-sizing:border-box;
+  border-top:1px solid #eadfd0;
+}
+#m3213Heritage .m3215-wear > .m3212-wear-table { margin:0; }
+@media(max-width:420px){
+  #m3213Heritage .m3215-story,
+  #m3213Heritage .m3217-settlement,
+  #m3213Heritage .m3218-rest { gap:8px; }
+  #m3213Heritage .m3215-story-actions { gap:6px; }
+  #m3213Heritage .m3215-story-actions button,
+  #m3213Heritage .m3218-rest-options button { padding:8px 10px; }
+  #m3213Heritage details > summary { padding:8px 10px; }
+}
+
+/* M3.218.1: compact 2-column actor collaboration grid & tight peer cards */
+#m3213Heritage .m3218-coop-grid {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px; width:100%; box-sizing:border-box;
+  padding:8px 10px 6px; border-top:1px solid #eadfd0;
+}
+#modalSheet.m3216-heritage-sheet #m3213Heritage .m3215-coop-card {
+  display:grid; grid-template-columns:40px minmax(0,1fr);
+  grid-template-rows:auto auto auto;
+  grid-template-areas:"face name" "face state" "actions actions";
+  align-items:center; column-gap:8px; row-gap:2px;
+  width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+  padding:6px 8px; margin:0;
+}
+#m3213Heritage .m3215-coop-card > .m3181-bath-portrait {
+  grid-area:face; width:40px; height:44px; border-radius:8px; overflow:hidden; flex:0 0 40px;
+}
+#m3213Heritage .m3215-coop-card > .m3181-bath-portrait img {
+  width:100%; height:100%; object-fit:cover; display:block;
+}
+#m3213Heritage .m3215-coop-card > b {
+  grid-area:name; align-self:end; min-width:0; text-align:left;
+  font-size:13.5px; font-weight:600; line-height:1.25; color:#2b2118;
+  overflow-wrap:anywhere;
+}
+#m3213Heritage .m3215-coop-card > span:not(.m3181-bath-portrait) {
+  grid-area:state; align-self:start; min-width:0; text-align:left;
+  font-size:12.5px; font-weight:500; line-height:1.25; color:#6b5c4d;
+  overflow-wrap:anywhere;
+}
+#m3213Heritage .m3218-coop-actions {
+  grid-area:actions; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px; width:100%; margin-top:4px;
+}
+#m3213Heritage .m3218-coop-actions button {
+  width:100%; min-width:0; min-height:34px; box-sizing:border-box;
+  padding:4px 4px; font-size:12.5px; line-height:1.2;
+  white-space:normal; text-align:center;
+}
+#m3213Heritage .m3217-person-list { gap:6px; width:100%; box-sizing:border-box; }
+#m3213Heritage .m3217-person-card { margin:0; }
+#m3213Heritage .m3217-peer-body { padding:4px 10px 8px; }
+@media(max-width:340px){
+  #m3213Heritage .m3218-coop-grid { gap:6px; padding:6px 8px; }
+  #modalSheet.m3216-heritage-sheet #m3213Heritage .m3215-coop-card {
+    grid-template-columns:36px minmax(0,1fr); column-gap:6px; padding:5px 6px;
+  }
+  #m3213Heritage .m3215-coop-card > .m3181-bath-portrait { width:36px; height:40px; }
+}

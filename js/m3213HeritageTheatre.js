@@ -39,7 +39,17 @@
     goodnight:{label:'互道晚安、各自休息',mood:3,line:'你们互道祝福，各自休息。'}
   });
   // Reuse M386ExperienceDetails.commonTypes and actLabels (same shared contract as bath cafe & m3205).
-  const actLabel=k=>D()?.actLabels?.[k]||k;
+  const rawActLabel=k=>String(D()?.actLabels?.[k]??k);
+  const stripParens=s=>String(s??'').replace(/[（(][^）)]*[）)]/g,'').trim();
+  const actLabel=k=>stripParens(rawActLabel(k))||rawActLabel(k);
+  const actParenNotes=keys=>{
+    const out=[];
+    for(const k of keys||[]){
+      const raw=rawActLabel(k),m=raw.match(/[（(]([^）)]+)[）)]/);
+      if(m&&m[1])out.push(actLabel(k)+'：'+m[1].trim());
+    }
+    return out;
+  };
   const sharedTypes=(e,a,p)=>{
     const list=D()?.commonTypes?.(e,[a,p]);
     return Array.isArray(list)?list:[];
@@ -77,11 +87,12 @@
     ).join('');
     return '<details class="m3215-wear m3218-fold" id="m3218PeerFold"'+(open?' open':'')+'><summary>按人物明细 · '+grouped.size+' 位</summary><div class="m3217-person-list m3218-fold-body">'+inner+'</div></details>';
   };
+  const fmtLoss=v=>{const n=Math.max(0,Math.round(Number(v)||0));return n>0?'−'+n:'0';};
   const kpiStrip=(acts,trans,energy,health,clean)=>'<div class="m3217-kpi-grid" role="group" aria-label="结算总览">'+
     '<div class="m3217-kpi"><b>'+acts+' / 7</b><span>实际参与幕数</span></div>'+
     '<div class="m3217-kpi"><b>'+trans+' 次</b><span>自愿转场</span></div>'+
-    '<div class="m3217-kpi"><b>−'+energy+'</b><span>精力消耗</span></div>'+
-    '<div class="m3217-kpi"><b>−'+health+' / −'+clean+'</b><span>健康 / 整洁</span></div></div>';
+    '<div class="m3217-kpi"><b>'+fmtLoss(energy)+'</b><span>精力消耗</span></div>'+
+    '<div class="m3217-kpi"><b>'+fmtLoss(health)+' / '+fmtLoss(clean)+'</b><span>健康 / 整洁</span></div></div>';
     // Body-part wear from ordinary sightseeing, carrying luggage, meals and the weather.
   // No wear is attributed to optional private narrative transitions.
   const partWear=[
@@ -378,7 +389,7 @@
               '<button type="button" class="btn-subtle m3217-btn-cancel" data-private-decline="batch">取消本次互动</button>'+
             '</div>'+
           '</div>'+
-          helpFold('m3218PrivHelp',['多人共用一套选项模板，确认后在已同意对象间随机分配','不涉及怀孕，跳过或全不选无惩罚','演出结束或中途退出时统一结算'])+'</section>';
+          helpFold('m3218PrivHelp',['多人共用一套选项模板，确认后在已同意对象间随机分配','不涉及怀孕，跳过或全不选无惩罚','演出结束或中途退出时统一结算',...actParenNotes(unionTypes)])+'</section>';
       }
       return '<section class="county-plan m3213-private"><h3>自愿亲密分支</h3>'+doneCards+declinedNotes+
         '<div class="m3213-private-row"><b>'+openPeers.length+' 位可邀约</b>'+btn('提出亲密邀约','data-private-offer="batch"')+'</div>'+
@@ -387,8 +398,8 @@
     function everydayRest(done){
       if(!done)return '';
       const key=d.restChoices.get(d.index);
-      return '<section class="county-plan"><h3>片刻休息</h3>'+helpFold('m3218RestHelp',['普通剧情中自选，每幕仅记一次'])+
-        (key?'<p>'+restChoices[key].line+' · 剧场心情 +'+restChoices[key].mood+'</p>':Object.entries(restChoices).map(([id,r])=>btn(r.label+' · 心情 +'+r.mood,'data-everyday-rest="'+id+'"')).join(''))+'</section>';
+      return '<section class="county-plan m3218-rest"><h3>片刻休息</h3>'+helpFold('m3218RestHelp',['普通剧情中自选，每幕仅记一次'])+
+        (key?'<p class="m3218-rest-done">'+restChoices[key].line+' · 剧场心情 +'+restChoices[key].mood+'</p>':'<div class="m3218-rest-options">'+Object.entries(restChoices).map(([id,r])=>btn(r.label+' · 心情 +'+r.mood,'data-everyday-rest="'+id+'"')).join('')+'</div>')+'</section>';
     }
     function displayChoices(){
       return '<div class="m3215-display-options"><label class="county-opt"><input type="checkbox" data-show-records '+(d.showRecords?'checked':'')+'> 分幕记录</label><label class="county-opt"><input type="checkbox" data-show-wear '+(d.showWear?'checked':'')+'> 部位明细</label></div>';
@@ -418,8 +429,8 @@
         (s.chats?'<div class="m3213-action">'+btn('与旅客聊天 · '+d.chat+'/'+s.chats.length,'id="m3213Chat" '+(d.chat>=s.chats.length?'disabled':''))+'<p>'+esc(d.chat?s.chats[d.chat-1]:'可选聊天，不影响下一幕。')+'</p></div>':'')+'</div>'+
         (d.index===2?'<details class="county-plan" id="m3213Companion"><summary>选择一位陪坐者（可独处）</summary>'+
           d.cast.map(p=>btn(esc(p.name)+(p.id===d.companion?' · 已选择':''),'data-choose-companion="'+esc(p.id)+'" '+(d.privateCompleted.has(d.index+':'+d.companion)||d.companion===p.id?'disabled':''))).join('')+'</details>':'')+
-        (peers.length?'<details class="county-plan m3215-coop" id="m3215Coop" open><summary>本幕演员 · 可选协作邀约（'+peers.length+' 位）</summary>'+peers.map(p=>'<div class="m3213-person m3215-coop-card"><span class="m3181-bath-portrait">'+portrait(p)+'</span><b>'+esc(p.name)+'</b><span>'+esc(d.invites.get(p.id)||'尚未回应')+'</span>'+
-          (!d.invites.has(p.id)?btn('接受邀约','data-invite="'+esc(p.id)+'" data-choice="接受协作"')+btn('拒绝邀约','data-invite="'+esc(p.id)+'" data-choice="婉拒，继续旁观"'):'')+'</div>').join('')+'<p class="item-desc">是否协作由演员自愿决定；拒绝也可继续故事。</p></details>':'')+
+        (peers.length?'<details class="county-plan m3215-coop" id="m3215Coop" open><summary>本幕演员 · 可选协作邀约（'+peers.length+' 位）</summary><div class="m3218-coop-grid">'+peers.map(p=>'<div class="m3213-person m3215-coop-card"><span class="m3181-bath-portrait">'+portrait(p)+'</span><b>'+esc(p.name)+'</b><span>'+esc(d.invites.get(p.id)||'尚未回应')+'</span>'+
+          (!d.invites.has(p.id)?'<div class="m3218-coop-actions">'+btn('接受邀约','data-invite="'+esc(p.id)+'" data-choice="接受协作"')+btn('拒绝邀约','data-invite="'+esc(p.id)+'" data-choice="婉拒，继续旁观"')+'</div>':'')+'</div>').join('')+'</div><p class="item-desc">是否协作由演员自愿决定；拒绝也可继续故事。</p></details>':'')+
         privateMarkup(s,peers,done)+everydayRest(done)+
         '<details class="county-plan" id="m3213Clues"><summary>本场线索簿 · '+d.clues.size+' 条</summary>'+
         (d.clues.size?'<ul>'+[...d.clues].map(label=>'<li>'+esc(label)+'</li>').join('')+'</ul>':'<p class="item-desc">尚未获得新线索。</p>')+'</details>'+
