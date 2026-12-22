@@ -176,6 +176,7 @@
       else document.body.append(receipt);
       receipt.showModal();close.focus({preventScroll:true});
     }else if(sheet&&overlay&&!overlay.classList.contains('is-hidden')){
+      close.textContent='收起';close.setAttribute('aria-label','收起结算');
       receipt.classList.add('m3186-settlement-inline');sheet.prepend(receipt);sheet.scrollTop=0;
     }else document.body.append(receipt);
 

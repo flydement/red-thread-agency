@@ -154,7 +154,7 @@
     const details=window.M386ExperienceDetails?.settled(e,participants,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,onPair,sessionPeers);
     const health=window.M3174ProfileHealth,wear=[];
     for(const id of unique.keys()){
-      if(health&&!['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity)){
+      if(health&&!['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage','old_town_heritage'].includes(activity)){
         const counts=window.M386ExperienceDetails?.deltaTypes(e,id,details?.get(id));
         wear.push([id,health.charges(counts,occurrences)]);
       }

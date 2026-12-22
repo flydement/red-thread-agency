@@ -487,10 +487,19 @@
         const consentedIds=()=>peerBoxes.filter(b=>b.checked).map(b=>b.dataset.privatePeer);
         const ready=()=>consentedIds().length>0&&Boolean(form.querySelector('[data-private-self]')?.checked)&&Boolean(form.querySelector('[data-private-safe]')?.checked);
         const syncLive=()=>{
-          const pickedCount=d.privateActDraft.get('batch:'+d.index)?.size||0;
-          const yes=consentedIds().length,total=peerBoxes.length;
+          const pickedList=[...(d.privateActDraft.get('batch:'+d.index)||[])];
+          const pickedCount=pickedList.length;
+          const ids=consentedIds();
+          const yes=ids.length,total=peerBoxes.length;
           const selfYes=form.querySelector('[data-private-self]')?.checked?1:0;
-          if(summaryEl)summaryEl.textContent='预计本幕暂存 '+pickedCount+' 项 · 本人确认 '+(yes+selfYes)+'/'+(total+1);
+          let unmatched=0;
+          if(pickedCount&&yes){
+            const allowedSets=ids.map(findPeer).filter(Boolean).map(p=>new Set(sharedTypes(e,a,p)));
+            unmatched=pickedList.filter(k=>!allowedSets.some(s=>s.has(k))).length;
+          }
+          if(summaryEl)summaryEl.textContent='预计本幕暂存 '+(pickedCount-unmatched)+' 项'+
+            (unmatched?'（'+unmatched+' 项当前对象不支持）':'')+
+            ' · 本人确认 '+(yes+selfYes)+'/'+(total+1);
           confirm.disabled=!ready();
         };
         form.querySelectorAll('[data-private-type]').forEach(box=>box.addEventListener('change',()=>{

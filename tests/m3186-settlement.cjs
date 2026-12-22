@@ -21,7 +21,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    assert.match(await receipt.innerText(),/消耗[\s\S]*精力[\s\S]*−5 点/);
    assert.match(await receipt.innerText(),/婚姻满意度[\s\S]*\+2 点/);
    assert(await receipt.evaluate(el=>el.scrollWidth<=el.clientWidth));
-   await receipt.getByRole('button',{name:'关闭'}).click();
+   await receipt.getByRole('button',{name:'收起'}).click();
    const shows=await p.evaluate(()=>{
      const e=GameEngine,star={...e.generateRandomCharacter('park',{gender:'F',forceRandom:true,youngAdult:true}),id:'settle-star',name:'演员',age:29,job:'脱衣舞女',status:'single'};
      const guest={...e.generateRandomCharacter('park',{gender:'M',forceRandom:true,youngAdult:true}),id:'settle-guest',name:'观众',age:30,job:'医生',status:'single'};

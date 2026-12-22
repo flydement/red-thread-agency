@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export BASE_URL="${BASE_URL:-http://127.0.0.1:8768/}"
 for script in js/*.js js/*.mjs js/vendor/*.js; do node --check "$script"; done
+node tests/check-version-sync.cjs
 for n in 10 9 8 7 6 5 4 3 2 1; do
   echo "Running r4-phase${n}"
   node "tests/r4-phase${n}.cjs"
@@ -11,4 +12,6 @@ echo "Running r4-cross"
 node "tests/r4-cross.cjs"
 echo "Running r4-live"
 node tests/r4-live.cjs
-echo "ALL R4 PHASE 1-10 & CROSS CHECKS PASSED"
+echo "Running r4-privacy-audit"
+node tests/r4-privacy-audit.cjs
+echo "ALL R4 PHASE 1-10, CROSS & PRIVACY CHECKS PASSED"
