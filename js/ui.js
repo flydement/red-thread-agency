@@ -6,6 +6,7 @@
    ========================================================================== */
 
 (function () {
+  let cancelActiveConfirmation;
   const openMarriageActions = new WeakMap();
   const UI = {
     activeTab: 'matchboard',
@@ -4040,7 +4041,8 @@
           resolve(typeof window.confirm === 'function' ? window.confirm(message) : false);
           return;
         }
-        document.getElementById('r4ConfirmDialog')?.remove();
+        cancelActiveConfirmation?.();
+        if (host && !host.isConnected) { resolve(false); return; }
         const d = document.createElement('dialog');
         d.id = 'r4ConfirmDialog';
         d.className = 'm344-purchase-dialog';
@@ -4060,17 +4062,25 @@
           `<button type="button" class="btn-primary" data-r4-ok>${safeOk}</button></div>`;
         (host || document.body).append(d);
         let settled = false;
+        const observer = new MutationObserver(() => {
+          if (!d.isConnected) done(false);
+        });
         const done = ok => {
           if (settled) return;
           settled = true;
+          observer.disconnect();
+          cancelActiveConfirmation = null;
           try { d.close(); } catch {}
           d.remove();
           resolve(ok);
         };
+        cancelActiveConfirmation = () => done(false);
         d.querySelector('[data-r4-cancel]').onclick = () => done(false);
-        d.querySelector('[data-r4-ok]').onclick = () => done(true);
+        d.querySelector('[data-r4-ok]').onclick = () => done(d.isConnected && d.open);
         d.addEventListener('cancel', ev => { ev.preventDefault(); done(false); });
-        d.showModal();
+        d.addEventListener('close', () => done(false));
+        observer.observe(document.body, {childList:true, subtree:true});
+        try { d.showModal(); } catch { done(false); }
       });
     },
 

@@ -6,6 +6,7 @@ for script in js/*.js js/*.mjs js/vendor/*.js; do node --check "$script"; done
 node tests/check-version-sync.cjs
 node tests/r4-47-cache-check.cjs
 node tests/r4-48-batch.cjs
+node tests/r4-49-confirm.cjs
 for n in 10 9 8 7 6 5 4 3 2 1; do
   echo "Running r4-phase${n}"
   node "tests/r4-phase${n}.cjs"
