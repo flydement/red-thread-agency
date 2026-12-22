@@ -43,6 +43,7 @@ const {chromium}=require('playwright');
    },before);
    assert.deepEqual(h,{increasing:true,rejected:true,money:22000});
    await choice(before.strict,'divorce').click();
+   await p.locator('#r4ConfirmDialog [data-r4-ok]').click();
    await p.evaluate(()=>{Math.random=()=>0;});
    await choice(before.paid,'paid').click();
    const out=await p.evaluate(({paid,strict,easy})=>{
