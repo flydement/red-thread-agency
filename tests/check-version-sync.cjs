@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -40,4 +41,42 @@ function scan(p) {
 }
 for (const target of dirs) scan(target);
 
-console.log(`PASS version sync (${badgeText} / ${mainVer}) and conflict marker check`);
+// Optional baseline diff check: any local JS/CSS modified since baseline must change its ?v= parameter.
+function parseAssets(source) {
+  const map = new Map();
+  for (const m of source.matchAll(/(?:src|href)="((?:js|styles)[^"?#]+)(?:\?v=([^"#]+))?"/g)) {
+    map.set(m[1], m[2] || '');
+  }
+  return map;
+}
+
+const cliBaseline = process.argv.find(a => a.startsWith('--baseline='))?.slice('--baseline='.length);
+const baseline = cliBaseline || process.env.R4_CACHE_BASELINE || 'cb4c6a2';
+let baselineAvailable = false;
+try {
+  execFileSync('git', ['cat-file', '-e', `${baseline}^{commit}`], { cwd: root, stdio: 'ignore' });
+  baselineAvailable = true;
+} catch {
+  console.log(`NOTE cache baseline (${baseline}) not present in this clone; skipping asset diff check`);
+}
+
+if (baselineAvailable) {
+  const oldHtml = execFileSync('git', ['show', `${baseline}:index.html`], { cwd: root, encoding: 'utf8' });
+  const oldAssets = parseAssets(oldHtml);
+  const newAssets = parseAssets(html);
+  const stale = [];
+  for (const [asset, newVer] of newAssets.entries()) {
+    if (!oldAssets.has(asset)) continue;
+    const oldVer = oldAssets.get(asset);
+    const full = path.join(root, asset);
+    if (!fs.existsSync(full)) continue;
+    const oldBlob = execFileSync('git', ['rev-parse', `${baseline}:${asset}`], { cwd: root, encoding: 'utf8' }).trim();
+    const curBlob = execFileSync('git', ['hash-object', asset], { cwd: root, encoding: 'utf8' }).trim();
+    if (oldBlob !== curBlob && oldVer === newVer) {
+      stale.push(`${asset} (stuck at ?v=${newVer})`);
+    }
+  }
+  assert.equal(stale.length, 0, `Stale cache keys for modified assets vs ${baseline}:\n  ${stale.join('\n  ')}`);
+}
+
+console.log(`PASS version sync (${badgeText} / ${mainVer}), conflict markers${baselineAvailable ? `, and cache keys vs ${baseline}` : ''}`);
