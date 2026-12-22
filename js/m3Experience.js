@@ -135,7 +135,7 @@
     const unprotected=risk>q.disclosedUnprotected?min(total,risk-q.disclosedUnprotected):0n;
     return Number(unprotected*1000n/total)/1000;
   }
-  function record(e,people,{countForRank=true,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts}={}){
+  function record(e,people,{countForRank=true,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts,multiPeerId}={}){
     if(!enabled(e)||!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return;
     if(!Number.isSafeInteger(perPeerOccurrences)||perPeerOccurrences<1||perPeerOccurrences>occurrences)return;
     const increment=BigInt(occurrences),peerIncrement=BigInt(perPeerOccurrences),unique=new Map();
@@ -151,7 +151,7 @@
       const row=harmonies.get(key)||{a,b,qty:0};
       row.qty+=qty;harmonies.set(key,row);
     };
-    const details=window.M386ExperienceDetails?.settled(e,participants,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,onPair);
+    const details=window.M386ExperienceDetails?.settled(e,participants,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,onPair,multiPeerId);
     const health=window.M3174ProfileHealth,wear=[];
     for(const id of unique.keys()){
       if(health&&!['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage'].includes(activity)){

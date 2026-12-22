@@ -26,7 +26,7 @@ try{
        {drawRng:()=>draws.shift()??.1}).ok;
      const r=profile.m389Club, sum=M3Experience.summary(e,a.id).total;
      const q=M386ExperienceDetails.report(e,a.id,sum);
-     return {ok,names:r.completed.length,chosen:r.selectedCount,rows:r.completed.map(x=>[x.peer,x.occurrences,x.acts]),
+     return {ok,multi:Number(q.multiSessions),pair:Number(q.pairSessions),names:r.completed.length,chosen:r.selectedCount,rows:r.completed.map(x=>[x.peer,x.occurrences,x.acts]),
        totals:[Number(sum),Number(q.bySource.club),Number(q.backgrounds.local),Number(q.groups),Number(q.groupPeers)],
        guestTotal:others.map(p=>Number(M3Experience.summary(e,p.id).total)),
        acts:Object.fromEntries(Object.entries(q.categories).filter(([,n])=>n).map(([k,v])=>[k,Number(v)]))};
@@ -45,6 +45,7 @@ try{
  });
  const {first,second,third,variety}=actual;
  assert(first.ok&&second.ok&&third.ok);
+ for(const scene of [first,second,third])assert.deepEqual([scene.multi,scene.pair],scene.names>1?[1,0]:[0,1]);
  assert.deepEqual(first.acts,{vaginal:10});
  assert.deepEqual(second.acts,{hand:8,oral:9,anal:6});
  assert.deepEqual(first.totals,[10,10,10,1,10]);

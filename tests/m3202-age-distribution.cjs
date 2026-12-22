@@ -45,3 +45,41 @@ assert.equal(row('45–54 岁').count,1n,'ordinary registered character keeps re
 assert.equal(row('65 岁及以上').count,1n);
 assert.equal(D.ageDistribution(e,'b').total,1n);
 console.log('PASS age boundaries, historical snapshot, dedup, default, percentages and personal markup');
+
+// Two distinct peers, three pair sessions. Only missing backgrounds default to local.
+const snapshot={day:1,n2:{profiles:{}},m36Experience:{
+  'p:a':{details386:{covered:'3',groups:'3',groupPeers:'3',shared:{'p:b':'2','p:c':'1'},
+    dem:{local:'2',unknown:'1',genderUnknown:'1'},peerAges:{'p:b':45,'p:c':35}}}
+}};
+const engine={state:snapshot},before=JSON.stringify(snapshot);
+const q=D.report(engine,'a',3n);
+assert.deepEqual([q.groups,q.pairSessions,q.multiSessions,q.unclassifiedSessions],[3n,3n,0n,0n]);
+assert.deepEqual([q.backgrounds.local,q.backgrounds.unknown,q.backgrounds.black,q.backgrounds.same],[3n,0n,0n,0n]);
+const markup=D.statsMarkup(engine,'a',3n);
+assert.match(markup,/参与对象 · 2 人 · 3 人次/);
+assert.equal(q.defaultLocal,1n);
+assert.deepEqual([q.defaultOpposite,q.backgrounds.opposite,q.backgrounds.same],[1n,3n,0n]);
+assert.match(markup,/异性中有 1 人次/);
+for(const gender of ['M','F']){
+  const self={id:'self',age:30,gender};
+  const other={id:'other',age:26};
+  const same={id:'same',age:35,gender,ethnicityTag:'黑人'};
+  const test={state:{day:1,m36Experience:{}}};
+  const details386=D.settled(test,[self,other,same],2,1,'anonymous').get(self.id);
+  test.state.m36Experience['p:self']={details386};
+  const r=D.report(test,self.id,2n);
+  assert.deepEqual([r.backgrounds.local,r.backgrounds.black,r.backgrounds.opposite,r.backgrounds.same,r.defaultOpposite],[1n,1n,1n,1n,1n]);
+  assert.equal(other.gender,undefined);
+}
+assert.match(markup,/国人中有 1 人次因背景缺失/);
+assert.doesNotMatch(markup,/黑人|固定随机补分|缺性别按男性/);
+assert.equal(JSON.stringify(snapshot),before);
+snapshot.m36Experience['p:a'].details386.groups='2';
+assert.equal(D.report(engine,'a',3n).unclassifiedSessions,2n);
+const details386=D.settled(engine,[a,b,c],2,1,'anonymous').get('a');
+snapshot.m36Experience['p:a']={details386};
+const report=D.report(engine,'a',5n);
+assert.equal(report.multiSessions,1n);
+assert.equal(report.pairSessions,0n);
+assert.equal(report.unclassifiedSessions,2n);
+console.log('PASS pair vs multi sessions, default local background and unchanged old save');

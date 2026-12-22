@@ -286,10 +286,11 @@
     s.m36Experience={...priorXP};
     const categoryCounts={};
     for(const type of contacts)categoryCounts[type]=(categoryCounts[type]||0)+1;
+    const multiPeerId=new Set(people.map(p=>p.id)).size>1?star.id:undefined;
     if(contacts.length)for(const [i,guest] of people.entries()){
       const clubActCounts=categoryCounts;
       if(!window.PrivateHistory.recordMany(e,[star,guest],{activity:'park_stage',clubActCounts,occurrences:contacts.length,
-        groupSkipIds:i?[star.id]:[]}))return rollback();
+        multiPeerId,groupSkipIds:i?[star.id]:[]}))return rollback();
     }
     const exposure=parkExposure(programs)*n;
     catalogue.recordStageExposure(e,star.id,exposure);

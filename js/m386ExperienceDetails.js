@@ -22,7 +22,7 @@
   const supportedKeys=[...keys,...supportedExtra],stageKeys=Object.keys(stageDetails);
   const southeast=new Set(['马来西亚','新加坡','泰国','越南','印度尼西亚','印尼','菲律宾','缅甸','柬埔寨','老挝','文莱','东帝汶']);
   const standard=['hand','oral','chest','foot','vaginal'];
-  const demographics={local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',unknown:'背景未记录',same:'同性',genderUnknown:'性别未记录'};
+  const demographics={local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景'};
   const presets={fifty:keys,contest:['vaginal']};
   const sources={spouse:'夫妻',dating:'情侣',outside:'第三者',anonymous:'匿名者',companion:'私密伴侣',neighbor:'友邻',
     booking:'街景私密预约',street:'其他街景邀约',club:'夜店·散场再约',hotel:'酒店入住',canary:'美丽金丝雀',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
@@ -277,15 +277,36 @@
     }
     return shuffled.filter(row=>row.occurrences>0).map(({id,occurrences,acts})=>({id,occurrences,acts}));
   }
-  function settled(e,people,occurrences,perPeer,activity,groupSkipIds=[],clubActCounts,onPair){
+  // Each recorded session has at least one peer occurrence. Equal totals prove
+  // all old sessions were pairs. Otherwise the missing breakdown stays unknown.
+  function sessionCounts(x){
+    const groups=n(x.groups);
+    if(x.pairSessions==null&&x.multiSessions==null){
+      const multi=min(groups,n(x.fifties)+n(x.feasts)+n(x.sources?.contest)/100n);
+      return {pairs:n(x.groupPeers)===groups&&multi===0n?groups:0n,multi};
+    }
+    return {pairs:n(x.pairSessions),multi:n(x.multiSessions)};
+  }
+  function settled(e,people,occurrences,perPeer,activity,groupSkipIds=[],clubActCounts,onPair,multiPeerId){
     const d=new Map(),total=BigInt(occurrences),peerCount=BigInt(perPeer);
     const preset=Object.hasOwn(presets,activity)?activity:'';
     const group=people.length>1||Boolean(preset)||activity==='feast';
     for(const p of people){
       const old=row(e,p.id)?.details386||{},x={...old,acts:{...old.acts},dem:{...old.dem},shared:{...old.shared},sources:{...old.sources},peerAges:{...old.peerAges}};
+      if(group&&x.pairSessions==null&&x.multiSessions==null){
+        const counts=sessionCounts(old);
+        x.pairSessions=String(counts.pairs);
+        x.multiSessions=String(counts.multi);
+      }
       tally(x.sources,Object.hasOwn(sources,activity)&&activity!=='archived'?activity:'other',total);
       tally(x,'covered',total);
-      if(group&&!groupSkipIds.includes(p.id))tally(x,'groups');
+      if(group&&!groupSkipIds.includes(p.id)){
+        tally(x,'groups');
+        // A batch can record separate pairs. Only its central participant
+        // interacts with all guests. Repetitions with one peer are still a pair.
+        const multi=Boolean(preset)||activity==='feast'||people.length>2||p.id===multiPeerId;
+        tally(x,multi?'multiSessions':'pairSessions');
+      }
       for(const other of people)if(other.id!==p.id){
         const peer=key(other.id);
         tally(x.shared,peer,peerCount);
@@ -362,24 +383,6 @@
     }
     return d;
   }
-  const fallbackBackgrounds={local:68,black:6,white:8,sea:7,japan:4,korea:4,india:3};
-  function fillUnknownBackgrounds(backgrounds,id){
-    const unknown=backgrounds.unknown;
-    if(!unknown)return;
-    const rng=randomFor('m389-unknown-background:'+id);
-    const list=Object.entries(fallbackBackgrounds).map(([k,w])=>[k,unknown*BigInt(w)]);
-    let remainder=unknown;
-    for(const [k,amount] of list){
-      const base=amount/100n;remainder-=base;backgrounds[k]+=base;
-    }
-    // Distribute only the rounding remainders by weight; no per-person loop on large old saves.
-    const pool=list.map(([k,amount])=>[k,Number(amount%100n)]).filter(([,weight])=>weight);
-    for(let i=0;i<Number(remainder)&&pool.length;i++){
-      let ticket=rng()*pool.reduce((a,[,w])=>a+w,0),index=pool.findIndex(([,w])=>(ticket-=w)<0);
-      if(index<0)index=pool.length-1;
-      backgrounds[pool.splice(index,1)[0][0]]+=1n;
-    }
-  }
   const serviceNpcAge=Object.freeze({npc_shen_antique:65,'bath-attendant-m3186':55});
   const defaultAge=35,serviceNpcId=id=>id==='npc_shen_antique'||/^(bath-attendant-|bath-visitor-)/.test(id);
   const ageBands=Object.freeze([[18,19,'18–19 岁'],[20,30,'20–30 岁'],[31,44,'31–44 岁'],
@@ -435,7 +438,7 @@
       vaginal:oldGeneric,anal:oldGeneric/5n,sm:0n,exposure:0n
     };
     const categories=Object.fromEntries([...rangeKeys,...stageKeys].map(k=>[k,n(x.acts?.[k])+(Object.hasOwn(types,k)?fixed+estimated[k]:0n)]));
-    const backgrounds=Object.fromEntries(Object.keys(demographics).map(k=>[k,n(x.dem?.[k])]));
+    const backgrounds=Object.fromEntries([...Object.keys(demographics),'unknown','same','genderUnknown'].map(k=>[k,n(x.dem?.[k])]));
     backgrounds.white+=fixed;
     backgrounds.genderUnknown+=fixed+feastLegacy;
     backgrounds.local+=feastLegacy;
@@ -456,10 +459,21 @@
       observed+=qty;
     }
     const unknown=minus(oldGeneric,observed);
-    backgrounds.unknown+=unknown;
-    backgrounds.genderUnknown+=unknown;
-    fillUnknownBackgrounds(backgrounds,id);
-    if((sex(self)||'M')==='M')backgrounds.same+=backgrounds.genderUnknown;
+    // Apply the display default once, without rewriting recorded or legacy data.
+    const defaultLocal=backgrounds.unknown+unknown;
+    backgrounds.local+=defaultLocal;
+    backgrounds.unknown=0n;
+    // Count relative to the profile owner. A missing gender is opposite for
+    // both male and female owners. Keep the raw ledger intact for old saves.
+    const defaultOpposite=backgrounds.genderUnknown+unknown;
+    backgrounds.genderUnknown=0n;
+    const peerOccurrences=Object.keys(demographics).reduce((sum,k)=>sum+backgrounds[k],0n);
+    backgrounds.opposite=minus(peerOccurrences,backgrounds.same);
+    // A legacy total cannot establish how many distinct peers attended each session.
+    const groups=n(x.groups)+fifties+feasts;
+    const tracked=sessionCounts(x);
+    const pairSessions=tracked.pairs,multiSessions=tracked.multi+fifties+feasts;
+    const unclassifiedSessions=minus(groups,pairSessions+multiSessions);
     const bySource=Object.fromEntries(Object.keys(sources).map(k=>[k,n(x.sources?.[k])]));
     bySource.fifty+=fixed;bySource.feast+=feastLegacy;
     // Stable game defaults for aggregate pre-tracking saves. Never use these to infer a partner or a disclosure.
@@ -469,7 +483,7 @@
     bySource.street+=fromStreet;bySource.hotel+=fromHotel;bySource.dating+=oldGeneric-fromStreet-fromHotel;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     feastDem.local+=feastLegacy;
-    return {categories,estimated,backgrounds,legacy:oldGeneric,groups:n(x.groups)+fifties+feasts,
+    return {categories,estimated,backgrounds,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,unclassifiedSessions,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
       feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};
   }
@@ -525,21 +539,31 @@
   function statsMarkup(e,id,total){
     const q=report(e,id,total);
     const shortSpecialLabels=Object.fromEntries(Object.entries(future).map(([key,label])=>[key,shortCategoryLabel(label)]));
-    const cells=(labels,values)=>'<dl class="m386-metrics">'+Object.keys(labels).map(k=>
-      '<div class="m386-metric"><dt>'+labels[k]+'</dt><dd>'+format(values[k])+'<small> 次</small></dd>'+
+    const cells=(labels,values,unit='次')=>'<dl class="m386-metrics">'+Object.keys(labels).map(k=>
+      '<div class="m386-metric"><dt>'+labels[k]+'</dt><dd>'+format(values[k])+'<small> '+unit+'</small></dd>'+
       '</div>').join('')+'</dl>';
     const fold=(name,body,extra='')=>'<details class="m386-subfold"><summary>'+name+extra+
       '</summary><div class="m386-fold-content">'+body+'</div></details>';
-    const activityTotals='<div class="m386-group-strip"><span>两人及以上</span><strong>'+format(q.groups)+
-      ' 次</strong><small>'+format(q.groupPeers)+' 对象人次</small></div>';
+    const activityTotals='<div class="m386-group-strip"><span>参与场次（含本人至少 2 人）</span><strong>'+format(q.groups)+' 场</strong></div>'+
+      cells({pairSessions:'双人场（1 位对象）',multiSessions:'多人场（2 位及以上对象）'},q,'场')+
+      (q.unclassifiedSessions?'<p class="m386-caption">另有 '+format(q.unclassifiedSessions)+' 场旧记录未区分双人场和多人场，已计入总场次。</p>':'')+
+      '<p class="m386-caption">每场只计一次。只与一位对象重复互动，仍算双人场。</p>'+
+      '<h4>参与对象 · '+format(peopleCount(e,id))+' 人 · '+format(total)+' 人次</h4>';
+    const visibleLabels=Object.fromEntries(Object.entries(demographics).filter(([k])=>q.backgrounds[k]>0n));
     return '<div id="m386ExperienceBreakdown">'+
       fold('类型明细',cells(types,q.categories)+
         fold('特殊分类',cells(shortSpecialLabels,q.categories))+
         (stageKeys.some(k=>q.categories[k]>0n)?fold('旧版节目分类记录',cells(Object.fromEntries(stageKeys.filter(k=>q.categories[k]>0n).map(k=>[k,stageDetails[k]])),q.categories)):'')+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
         '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
-      fold('参与对象',activityTotals+cells({local:'国人',black:'黑人',white:'白人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他已登记背景',same:'同性'},q.backgrounds)+
-        '<p class="m386-caption">两人及以上每场加 1 次。对象按人次计；缺背景按固定随机补分（国人为主），缺性别按男性。同性和背景可以重叠。</p>'+ageDistributionMarkup(e,id))+
+      fold('参与对象',activityTotals+
+        (Object.keys(visibleLabels).length?cells(visibleLabels,q.backgrounds,'人次'):'<p class="m386-caption">暂无对象记录。</p>')+
+        (q.defaultLocal?'<p class="m386-caption">国人中有 '+format(q.defaultLocal)+' 人次因背景缺失按默认值计入。</p>':'')+
+        cells({opposite:'异性',same:'同性'},q.backgrounds,'人次')+
+        (q.defaultOpposite?'<p class="m386-caption">异性中有 '+format(q.defaultOpposite)+' 人次因性别缺失按与本人相反的性别计入。</p>':'')+
+        '<p class="m386-caption">背景和性别分别统计，不能相加。同一对象可计多个人次，年龄分布按人数统计。</p>'+
+        (q.feast||q.bySource.contest||q.bySource.fifty?'<p class="m386-caption">包含特殊活动按活动规则生成的分类，不能据此识别具体人物。</p>':'')+
+        ageDistributionMarkup(e,id))+
       fold('按来源',cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';

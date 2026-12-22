@@ -4,6 +4,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
  for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
   const page=await b.newPage({viewport:{width,height},hasTouch:width<900}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
+  page.on("dialog",d=>d.accept());
   await page.route('https://fonts.googleapis.com/**',r=>r.abort());
   await page.goto(process.env.BASE_URL||'http://127.0.0.1:9438/M3/',{waitUntil:'domcontentloaded'});
   await page.evaluate(()=>{
@@ -26,14 +27,19 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const save=()=>page.locator('#m386SaveRange').click();
   const choose=k=>page.locator('[data-m386-accept='+k+']');
   await folder().click();
-  await page.locator('.m386-settings > summary').click();
+  const settings=async()=>{
+    await page.evaluate(()=>N2.settings(GameUI));
+    await page.locator('.m386-settings:has(#m386ExperienceOptions) > summary').click();
+  };
+  await settings();
   assert.equal(await panel().locator('input').count(),18);
   const future=page.locator('#m387ReservedRange');
   assert.equal(await future.locator('input:checked').count(),0);
   assert.equal(await future.locator('[data-m386-accept=intoxication]').count(),1);
   await future.locator('summary').click();await choose('fist').check();
-  await future.locator('summary').click();
+  await future.locator('summary').click();await save();
   assert(await panel().evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+  await page.evaluate(()=>N2.openOwnProfile(GameUI));await folder().click();
   assert(await page.locator('#m386ExperienceBreakdown').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
   const old=await read(index);
   await page.getByText('类型明细',{exact:true}).click();
@@ -43,9 +49,11 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.match(await page.locator('#m386ExperienceBreakdown').innerText(),/阴交\s*40 次/);
   assert.deepEqual(old.estimated,{hand:0,oral:20,chest:20,foot:13,vaginal:40,anal:8,sm:0,exposure:0});
   const totalBackgrounds=q=>['local','black','white','sea','japan','korea','india','other'].reduce((s,k)=>s+q.backgrounds[k],0);
-  assert(old.backgrounds.black>=2);
+  assert.equal(old.backgrounds.black,2);
   assert.equal(totalBackgrounds(old),40);
-  assert(old.backgrounds.local>old.backgrounds.white);
+  assert.equal(old.backgrounds.local,38);
+  assert.equal(old.defaultLocal,38);
+  await settings();
   assert.equal(old.feast,0);
   for(const k of ['oral','chest','foot','vaginal'])await choose(k).uncheck();
   await save();
@@ -57,16 +65,17 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const prev=N2.save;
     N2.save=()=>false;let failed;
     try{failed=M386ExperienceDetails.setRange(a.id,[]).ok;}finally{N2.save=prev;}
-    return {failed,mixed:PrivateHistory.recordMany(e,[a,young]),valid:PrivateHistory.recordMany(e,[a,b])&&N2.save()};
+    return {failed,mixed:PrivateHistory.recordMany(e,[a,young]),valid:M386ExperienceDetails.withTypes(e,[a,b],['hand'],()=>PrivateHistory.recordMany(e,[a,b]))&&N2.save()};
   });
   assert.deepEqual(work,{failed:false,mixed:false,valid:true});
   const pair=await read(index);
   assert.deepEqual([pair.bySource.other,pair.bySource.street+pair.bySource.hotel+pair.bySource.dating],[1,40]);
   assert.deepEqual(pair.categories,{...old.categories,hand:1});
   assert.deepEqual([pair.total,pair.groups,pair.groupPeers,pair.backgrounds.black-old.backgrounds.black],[41,1,1,1]);
+  assert.deepEqual([pair.pairSessions,pair.multiSessions],[1,0]);
   assert.deepEqual(pair.estimated,old.estimated);
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.evaluate(()=>N2.openOwnProfile(GameUI));await folder().click();await page.locator('.m386-settings > summary').click();
+  await page.evaluate(()=>N2.openOwnProfile(GameUI));await folder().click();await settings();
   assert.equal(await choose('hand').isChecked(),true);
   assert.equal(await choose('vaginal').isChecked(),false);
   assert.equal(await choose('fist').isChecked(),true);
@@ -77,6 +86,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     PrivateHistory.recordMany(GameEngine,people,{occurrences:2,perPeerOccurrences:1});N2.save();
   });
   const group=await read(index);
+  assert.deepEqual([group.pairSessions,group.multiSessions],[1,1]);
   assert.deepEqual([group.total,group.groups,group.groupPeers,group.backgrounds.black-pair.backgrounds.black,group.backgrounds.white-pair.backgrounds.white,group.backgrounds.same],
     [43,2,3,1,1,1]);
   await page.evaluate(()=>{
@@ -125,9 +135,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     PrivateHistory.recordOne(e,male);
     const after=M386ExperienceDetails.report(e,male.id,M3Experience.summary(e,male.id).total);
     const fold=x=>['local','black','white','sea','japan','korea','india','other'].reduce((a,k)=>a+x.backgrounds[k],0n);
-    return [Number(fold(after)-fold(before)),Number(after.backgrounds.same-before.backgrounds.same)];
+    return [Number(fold(after)-fold(before)),Number(after.backgrounds.same-before.backgrounds.same),Number(after.backgrounds.opposite-before.backgrounds.opposite)];
   });
-  assert.deepEqual(defaults,[1,1]);
+  assert.deepEqual(defaults,[1,0,1]);
   const random=await page.evaluate(()=>{
     const e=GameEngine,p=N2.actor(),samples=new Set();
     for(let i=0;i<1500;i++){
