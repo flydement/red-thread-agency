@@ -26,7 +26,7 @@
   const presets={fifty:keys,contest:['vaginal']};
   const sources={spouse:'夫妻',dating:'情侣',outside:'第三者',anonymous:'匿名者',companion:'私密伴侣',neighbor:'友邻',
     booking:'街景私密预约',street:'其他街景邀约',club:'夜店·散场再约',hotel:'酒店入住',canary:'美丽金丝雀',contest:'百人大赛',pawn:'当铺互动',fifty:'五十度灰',
-    feast:'人体盛宴',industrial:'工厂表演互动',bath_cafe:'二楼小馆',bath_scrub:'澡堂 · 搓澡师傅',old_town_shen:'古城老街 · 沈老',park_stage:'公园小剧场',old_town_heritage:'古城故事汇',other:'其他'};
+    feast:'人体盛宴',industrial:'工厂表演互动',bath_cafe:'二楼小馆',bath_scrub:'澡堂 · 搓澡师傅',old_town_shen:'古城老街 · 沈老',park_stage:'公园小剧场',old_town_heritage:'古城故事汇',unrecorded:'历史来源未记录',other:'其他'};
   const n=v=>typeof v==='bigint'&&v>=0n?v:typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):
     Number.isSafeInteger(v)&&v>=0?BigInt(v):0n;
   const min=(a,b)=>a<b?a:b;
@@ -544,11 +544,8 @@
     const repeatPeerCount=Object.values(x.shared||{}).filter(v=>n(v)>1n).length;
     const bySource=Object.fromEntries(Object.keys(sources).map(k=>[k,n(x.sources?.[k])]));
     bySource.fifty+=fixed;bySource.feast+=feastLegacy;
-    // Stable game defaults for aggregate pre-tracking saves. Never use these to infer a partner or a disclosure.
-    const legacyRandom=randomFor('m389-legacy-source:'+id);
-    const cutA=26+Math.floor(legacyRandom()*19),cutB=55+Math.floor(legacyRandom()*19);
-    const fromStreet=oldGeneric*BigInt(cutA)/100n,fromHotel=oldGeneric*BigInt(cutB)/100n-fromStreet;
-    bySource.street+=fromStreet;bySource.hotel+=fromHotel;bySource.dating+=oldGeneric-fromStreet-fromHotel;
+    // Keep legacy aggregate counts honest: never fabricate street/hotel/dating sources.
+    bySource.unrecorded+=oldGeneric;
     // Idempotently fold legacy heritage3213.clubActCounts not yet recorded in details386.acts/sources.
     const hAll=p.heritage3213?.clubActCounts||{},hSynced=p.heritage3213?.m386SyncedCounts||{};
     let hUnsyncedTotal=0n;
