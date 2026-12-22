@@ -3263,7 +3263,8 @@
     }
 
     savePayload() {
-      const payload={...(this.state||{}),nextUid:this.uid,saveMode:this.saveSlot};
+      const payload={...(this.state||{}),nextUid:this.uid,saveMode:this.saveSlot,
+        saveSchemaVersion:window.R4Save?.SCHEMA_VERSION??2};
       if(this.state)payload.money=window.TodayPressure?.savedMoney(this)??this.state.money;
       if(!this.isSandbox())delete payload.sandboxPressureMode;
       return payload;
@@ -3276,11 +3277,15 @@
     importSaveJSON(rawJson) {
       const previousState = this.state;
       const previousUid = this.uid;
-      if(!this.isSandbox()) {
-        try {
-          if(JSON.parse(rawJson)?.saveMode==='practice') return {ok:false,msg:'这是沙盒备份，请进入独立沙盒再导入。'};
-        } catch { /* 由通用读取逻辑返回错误 */ }
-      }
+      try {
+        const probe = JSON.parse(rawJson);
+        if (window.R4Save?.isFutureVersion?.(window.R4Save.detectVersion(probe))) {
+          return { ok: false, readonly: true, msg: '检测到未知新版本存档，已启用只读保护，未改动或覆盖原档。' };
+        }
+        if(!this.isSandbox() && probe?.saveMode==='practice') {
+          return {ok:false,msg:'这是沙盒备份，请进入独立沙盒再导入。'};
+        }
+      } catch { /* 由通用读取逻辑返回错误 */ }
       const restored = this.loadOrNew({ raw: String(rawJson ?? ''), allowNew: false });
       if (!restored.loaded) {
         return { ok: false, msg: '存档格式不正确或内容不完整，当前进度未改动。' };
