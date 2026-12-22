@@ -20,7 +20,7 @@ const {chromium}=require('playwright');
      N2.save();GameUI.world.rebuildEntities();N2Gossip.open(GameUI,'npc_guard');
    });
    const $=s=>page.locator(s);
-   await $('#m3169IndustryStage').click();await $('#m3169Watch').click();
+   await $('#m3169IndustryStageWatch').click();await $('#m3169Watch').click();
    assert.equal(await $('#m3169Program select').count(),0);
    assert.equal(await $('#m3169Star .m3170-face img').count(),1);
    await $('[data-m3169-star][value=i-s]').check();

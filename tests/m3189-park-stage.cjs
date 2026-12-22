@@ -19,7 +19,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    for(const q of [actor,...peers])N2.profile(q.id).personalBalance=0;
    e.state.m36Experience={'p:park-actor':{accepted386:[]}};N2.save();N2Gossip.open(GameUI,N2Town.host().id);
   });
-  await p.locator('#m3189ParkTheatreHost').click();
+  await p.locator('#m3189ParkTheatreHostPerform').click();
   const theatre=p.locator('#m394Theatre'),perform=p.locator('#m394Perform');
   await perform.click();assert.match(await theatre.innerText(),/接受范围.*露出/);
   await p.evaluate(()=>{

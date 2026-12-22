@@ -20,7 +20,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const read=()=>page.evaluate(()=>({balance:N2.balance('guest','personal'),watch:String(M393PerformanceStats.personalSummary(GameEngine,'guest').totals.watch)}));
   for(const period of [0,1,2]){
    await page.evaluate(period=>{GameEngine.state.currentScene='shop';GameEngine.state.period=period;N2Gossip.open(GameUI,'n2-matchmaker');},period);
-   await page.getByRole('button',{name:'后门表演',exact:true}).click();
+   await page.getByRole('button',{name:'只观看 · 后门表演',exact:true}).click();
    assert.match(await page.locator('#m394Theatre h2').innerText(),/后门表演/);
    const rules=page.locator('[data-m398-show-rules]');
    assert.match(await rules.textContent(),/早上、下午和晚上都开放/);
@@ -37,12 +37,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     assert.equal(await page.evaluate(()=>M394Theatre.finish({stamp:{id:'guest',day:GameEngine.state.day,serial:0},mode:'watch',programs:['anal_milk'],confirmed:['guest','performer'],lead:'performer'}).ok),false);
     assert.equal(await page.evaluate(()=>M394Theatre.finish({stamp:{id:'guest',day:GameEngine.state.day,serial:0,venue:'backroom'},mode:'watch',programs:['strip_dance'],confirmed:['guest','performer'],lead:'performer'}).ok),false);
     assert.deepEqual(await read(),before);
+    if(!await page.locator('input[name=confirm]').first().isVisible())await page.locator('#m394ConfirmSummaryText').click();
     for(const box of await page.locator('input[name=confirm]').all())await box.check();
     await page.locator('#m394Finish').click();
     assert.deepEqual(await read(),{balance:3500,watch:'3'});
     assert.equal(await page.evaluate(()=>GameEngine.state.m394Theatre.receipt.venue),'backroom');
    }
    if(period===1){
+    if(!await page.locator('input[name=confirm]').first().isVisible())await page.locator('#m394ConfirmSummaryText').click();
     for(const box of await page.locator('input[name=confirm]').all())await box.check();
     await page.locator('#m394Finish').click();
     assert.deepEqual(await read(),{balance:3000,watch:'4'});
@@ -50,7 +52,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     assert.equal(await page.evaluate(()=>M393PerformanceStats.personalSummary(GameEngine,'guest').types.some(row=>row.id==='anal_chili'&&row.watch===1n)),true);
    }
    assert(await page.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-   await page.locator('#m394Back').click();assert(await page.locator('#m3153Backroom').isVisible());
+   await page.locator('#m394Back').click();assert(await page.locator('#m3153BackroomWatch').isVisible());
   }
   const night=await page.evaluate(programs=>{
    const e=GameEngine,D=M386ExperienceDetails,a=N2.actor(),b=N2.lookup('performer');

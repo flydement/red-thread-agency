@@ -17,7 +17,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     for(const id of ['actor','guest','viewer'])Object.assign(N2.profile(id),{personalBalance:50000,theatrePerformanceEnabled:true});
     e.state.currentScene='market';e.state.period=1;N2.save();N2Gossip.open(GameUI,N2Town.host().id);
    });
-   await p.locator('#m3162MarketStage').click();
+   await p.locator('#m3162MarketStagePerform').click();
    const theatre=p.locator('#m394Theatre'),rules=p.locator('[data-m398-show-rules]');
    await rules.locator('summary').click();
    assert.match(await rules.innerText(),/阴部健康度 −5、整洁度 −20；肛门健康度 −5、整洁度 −20/);
@@ -28,6 +28,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    for(const box of programs)await box.check();
    const check=(k,id)=>p.locator('input[name="'+k+'"][value="'+id+'"]').check();
    await check('audience','guest');await check('audience','viewer');await check('interact','guest');
+   if(!await p.locator('input[name=confirm]').first().isVisible())await p.locator('#m394ConfirmSummaryText').click();
    for(const id of ['actor','guest','viewer'])await check('confirm',id);
    const read=()=>p.evaluate(()=>['actor','guest','viewer'].map(id=>{
     const h=M3174ProfileHealth.read(GameEngine,id);
