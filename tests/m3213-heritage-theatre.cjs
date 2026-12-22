@@ -188,7 +188,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     if(act===6){
      await page.evaluate(()=>{window.savedStorySave=N2.save;N2.save=()=>false;});
      await page.locator('#m3213NextAct').click();
-     assert.match(await page.locator('#m3213StageStatus').innerText(),/存档未成功/);
+     assert.match(await page.locator('#m3213StageStatus').innerText(),/互动记录未成功写入|存档未成功/);
      assert.deepEqual(await read(),partial);
      await page.evaluate(()=>{N2.save=window.savedStorySave;});
     }

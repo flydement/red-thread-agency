@@ -199,7 +199,8 @@
       peerActBuckets.set(pid,bucket);
     }
     try{
-      if(peerActBuckets.size&&window.PrivateHistory?.recordMany){
+      const historyEnabled=Boolean(window.CountyChronicle?.data?.(state)?.adults);
+      if(historyEnabled&&peerActBuckets.size&&window.PrivateHistory?.recordMany){
         state.m36Experience={...state.m36Experience};
         let first=true;
         for(const [pid,bucket] of peerActBuckets){
