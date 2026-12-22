@@ -460,10 +460,26 @@
     }
     finish.onclick=()=>{
       if(!active()||finish.disabled)return;
-      finish.disabled=true;
-      const out=settle(draft,selected(),consent());
-      if(out.ok){ui.renderAll?.();if(pool)back?.(out);else open(ui,back,out);}
-      else{report.textContent=out.msg;sync();}
+      const picks=selected(),agreed=consent();
+      const runSettle=()=>{
+        if(!active())return;
+        finish.disabled=true;
+        const out=settle(draft,picks,agreed);
+        if(out.ok){ui.renderAll?.();if(pool)back?.(out);else open(ui,back,out);}
+        else{report.textContent=out.msg;sync();}
+      };
+      const health=H();
+      if(health?.confirmLowWearDialog){
+        const events=draft.guests.flatMap(row=>{
+          const acts=isShow?Object.fromEntries((picks[row.p.id]||[]).map(k=>[k,1])):row.acts;
+          return Object.keys(acts).length?[a,...(row.temp?[]:[row.p])].map(person=>({person,counts:acts})):[];
+        });
+        if(events.length){
+          health.confirmLowWearDialog(root,e,health.batch(events),runSettle);
+          return;
+        }
+      }
+      runSettle();
     };
     sync();
   }

@@ -303,7 +303,23 @@
     at('m394TheatreOpen')?.addEventListener('click',()=>{if(root.isConnected)window.M394Theatre.open(ui,()=>open(ui,back,result,snapshot()));});
     act('m389ClubPay',pay);act('m389ClubStop',stop);
     act('m389ClubInvite',v=>invite({sober:v.sober}));
-    act('m389ClubFinish',v=>finish(v.ids,{day:c.day,actor:c.a.id,selected:v.selected,ticket:r?.ticket,usingProtection:v.usingProtection,focus:v.focus,types:v.types}));
+    at('m389ClubFinish')?.addEventListener('click',()=>{
+      if(!root.isConnected||context()?.a?.id!==c.a.id)return;
+      const v=snapshot();
+      const view={day:c.day,actor:c.a.id,selected:v.selected,ticket:r?.ticket,usingProtection:v.usingProtection,focus:v.focus,types:v.types};
+      const runFinish=()=>{const res=finish(v.ids,view);open(ui,back,res,res.ok?{}:v);};
+      const health=window.M3174ProfileHealth;
+      if(health?.confirmLowWearDialog&&v.selected.length&&r?.ticket!=null){
+        const guests=v.selected.map(N().lookup).filter(Boolean);
+        const planned=D().planClub(c.e,c.a,guests,{fixedCount:Array.isArray(r.candidateIds)?null:legacyCount(r),focus:v.focus,types:v.types,seed:r.ticket});
+        if(planned?.length){
+          const wear=health.batch(planned.map(item=>({person:c.a,counts:item.acts,occurrences:item.occurrences})))||[];
+          health.confirmLowWearDialog(root,c.e,wear,runFinish);
+          return;
+        }
+      }
+      runFinish();
+    });
   }
   window.M389Nightclub=Object.freeze({open,context,pay,invite,stop,finish});
 })();
