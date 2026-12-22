@@ -166,6 +166,24 @@
   const rows=recentPairs();
   return '<p>仅展示公开交往与婚姻台账近期条目。点击人物明确切换身份。</p>'+(!rows.length?'<p>尚无公开关系。</p>':rows.map(({r,label})=>`<div class="r4-town-row"><span>${esc(label)} · ${esc(r.male.name)} / ${esc(r.female.name)}</span><div class="r4-town-role">${[r.male,r.female].map(p=>btn('查看 '+p.name,'role-select|'+encodeURIComponent(String(p.id)),!N().playable(p))).join('')}</div></div>`).join(''));
  });
+ const achievementCounts=(r=read())=>({
+  exploration:Object.keys(validRecord(r,'exploration')).length,
+  hosts:Object.values(validRecord(r,'hostRoutes')).filter(v=>v?.finished===true).length,
+  fashion:Object.keys(validRecord(r,'fashionTour')).length,
+  portraits:Object.keys(validRecord(r,'portraits')).length
+ });
+ add('县城年鉴与个人成就',()=>{
+  if(actorId()){
+   if(!current())return '<p>当前居民不可用。</p>';
+   const a=achievementCounts(),p=T().progress();
+   return `<p>个人累计成就：街区里程碑 ${a.exploration}/6，东道主约定 ${a.hosts}/${p.total}，时装巡演 ${a.fashion}/3，肖像收藏 ${a.portraits}。</p><p>足迹 ${p.visited}/${p.total}，印章 ${p.stamps}/${p.total}。仅来自已经记录的成果。</p>`;
+  }
+  const reports=(Array.isArray(S().annualReports)?S().annualReports:[]).filter(r=>obj(r)&&Number.isSafeInteger(r.year)).slice(0,100);
+  const base=obj(S().annualBase)?S().annualBase:{},st=S().stats||{};
+  const metric=k=>count(st[k])-count(base[k]);
+  return `<p>第 ${count(S().year)} 年迄今 · 成单 ${metric('totalDeals')} · 收入 ¥${metric('totalIncome')} · 支出 ¥${metric('totalExpense')}${base.partial||!Object.keys(base).length?' · 部分统计':''}</p>`+
+  (reports.length?reports.map(r=>`<details><summary>第 ${r.year} 年${r.partial?'（部分）':''}</summary><p>实际成单 ${count(r.totalDeals)} · 收入 ¥${count(r.totalIncome)} · 支出 ¥${count(r.totalExpense)} · 出生 ${count(r.births)} · 离婚 ${count(r.divorces)}</p></details>`).join(''):'<p>还没有完成年度结算。</p>');
+ });
  function render(root,status=''){
   const state=S(),id=actorId(),slot=E().saveSlot,day=state.day;
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
