@@ -22,6 +22,9 @@ const generate = require('./fixtures/r4-saves.cjs');
       const mod = await import('./js/r4.mjs');
       const ready = mod.checkR4Ready();
       const bundle = mod.getR4();
+      // Version must agree with both the delivered page badge and the entry script cache key.
+      const expectedVersion = new URL(document.querySelector('script[src^="js/main.js?"]').src).searchParams.get('v');
+      const badgeVersion = document.getElementById('gameVersion').textContent.trim().match(/^R4\.\d+/)?.[0]?.toLowerCase();
 
       // 2. End-to-end workflow through ES Module API
       const e = bundle.legacy.engine;
@@ -43,7 +46,7 @@ const generate = require('./fixtures/r4-saves.cjs');
       const legacyCompat = Boolean(bundle.legacy.engine && bundle.legacy.ui && bundle.domains.ui.hasLegacyCompat());
 
       return {
-        readyOk: ready.ok && ready.missing.length === 0 && ready.version === 'r4.57' && ready.schemaVersion === 2,
+        readyOk: ready.ok && ready.missing.length === 0 && ready.version === expectedVersion && expectedVersion === badgeVersion && /^r4\.\d+$/.test(expectedVersion) && ready.schemaVersion === 2,
         moduleCount: mod.R4_MODULES.length,
         importedOk: imported.ok,
         initialHealthClean: initialHealth.length === 0,
