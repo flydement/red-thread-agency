@@ -2,6 +2,7 @@
 // Independent of the live slot and cloud sync. Never replace a live save automatically.
 (() => {
   const recent = new Map();
+  const conflictCopies = new Map();
   let connection, lastTime = 0;
   function database() {
     if (!connection) {
@@ -39,8 +40,11 @@
       if (!e.validSaveCore(e.state)) return false;
       const data = raw ?? JSON.stringify(e.savePayload());
       const manual = reason === '手动';
-      const prefix = slot + (manual ? '/manual' : '/auto');
-      const point = {id:prefix + '/' + time, slot, time, reason, day:e.state.day, data};
+      const conflict = reason === '冲突前';
+      const prefix = slot + (manual ? '/manual' : conflict ? '/conflict' : '/auto');
+      const day = conflict ? JSON.parse(data).day : e.state.day;
+      const nonce = crypto.getRandomValues(new Uint32Array(2)).join('-');
+      const point = {id:prefix + '/' + time + '-' + nonce, slot, time, reason, day, data};
       await transaction('readwrite', store => {
         store.put(point);
         const keys = store.getAllKeys(range(prefix));
@@ -48,7 +52,7 @@
           for (const id of keys.result.slice(0, -3)) store.delete(id);
         };
       });
-      if (!manual) recent.set(slot, time);
+      if (!manual && !conflict) recent.set(slot, time);
       return true;
     } catch { return false; }
   }
@@ -64,12 +68,29 @@
     checkpoint(e, '自动', data).finally(() => pending.delete(slot));
   });
 
+  // Never capture tentative changes from a failed transaction.
+  async function protectConflict(e) {
+    const slot = e.saveSlot, data = e.saveBaseline.get(e.currentSaveKey());
+    if (!data || conflictCopies.get(slot) === data) return;
+    conflictCopies.set(slot, data);
+    if (!await checkpoint(e, '冲突前', data) && conflictCopies.get(slot) === data) {
+      conflictCopies.delete(slot);
+    }
+  }
+
+  function unchanged(e, slot, baseline) {
+    try {
+      return e.saveSlot === slot && baseline === e.saveBaseline.get(e.currentSaveKey()) &&
+        window.M3Storage.matches(localStorage.getItem(e.currentSaveKey()), baseline ?? null);
+    } catch { return false; }
+  }
+
   async function protect(e, reason) {
     const state = e.state, slot = e.saveSlot, baseline = e.saveBaseline.get(e.currentSaveKey());
     const panel = document.querySelector('#modalSheet > :first-child');
     const ok = await checkpoint(e, reason);
     return (!panel || panel.isConnected) && state === e.state && slot === e.saveSlot &&
-      baseline === e.saveBaseline.get(e.currentSaveKey()) &&
+      unchanged(e, slot, baseline) &&
       (ok || confirm('本机恢复点写入失败。建议取消并先导出存档。仍继续吗？'));
   }
 
@@ -98,7 +119,9 @@
             try {
               const parsed = JSON.parse(point.data);
               if (parsed.saveMode !== slot || !e.validSaveCore(parsed)) throw Error('invalid');
-              if (!await checkpoint(e,'恢复前') || e.saveSlot !== slot || !button.isConnected) {
+              const baseline = e.saveBaseline.get(e.currentSaveKey()), state = e.state;
+              if (!await checkpoint(e,'恢复前') || state !== e.state ||
+                  !unchanged(e, slot, baseline) || !button.isConnected) {
                 window.GameUI.toast('未能保护当前进度，已取消恢复。','warn');
                 return;
               }
@@ -114,5 +137,5 @@
       }
     } catch { box.textContent = '此浏览器无法读取本机恢复点，请使用文件备份。'; }
   }
-  window.M3Backups = {checkpoint, list, protect, showPoints};
+  window.M3Backups = {protectConflict, checkpoint, list, protect, showPoints};
 })();

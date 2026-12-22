@@ -44,6 +44,14 @@
     return decode(localStorage.getItem(key));
   }
 
+  function checkCurrent(key, before) {
+    if (localStorage.getItem(key) !== before) {
+      const error = new Error('存档已在其他页面更新，请先导出本页进度。');
+      error.saveConflict = true;
+      throw error;
+    }
+  }
+
   function write(key, raw, before = localStorage.getItem(key)) {
     // Preserve plain JSON for older builds whenever it fits. Avoid repeated
     // failed writes while a large compressed slot is still growing.
@@ -51,6 +59,7 @@
     const packed = wasPacked && raw.length >= threshold;
     if (!packed) {
       try {
+        checkCurrent(key, before);
         localStorage.setItem(key, raw);
         if (last?.encoded === before) last = null;
         return;
@@ -60,11 +69,7 @@
       }
     }
     const encoded = last?.raw === raw ? last.encoded : encode(raw);
-    if (localStorage.getItem(key) !== before) {
-      const error = new Error('存档已在其他页面更新，请先导出本页进度。');
-      error.saveConflict = true;
-      throw error;
-    }
+    checkCurrent(key, before);
     if (encoded.length >= raw.length) {
       localStorage.setItem(key, raw);
       return;

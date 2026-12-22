@@ -139,6 +139,7 @@
   let banner;
   const update=(ok,reason)=>{
    if(ok){banner?.remove();banner=null;return;}
+   if(reason==='conflict') void window.M3Backups?.protectConflict?.(eng);
    if(!banner){
     banner=elem('aside');banner.id='m349SaveWarning';banner.role='alert';banner.className='county-plan';
     banner.style.cssText='position:sticky;top:0;z-index:50;margin:0 auto;max-width:56rem;background:#fff3da;border:2px solid #b5452e';
