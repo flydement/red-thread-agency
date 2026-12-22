@@ -452,9 +452,12 @@
     [45,54,'45–54 岁'],[55,64,'55–64 岁'],[65,Infinity,'65 岁及以上']]);
   const ageBand=age=>Number.isSafeInteger(age)?ageBands.find(([lo,hi])=>age>=lo&&age<=hi):null;
   function distinctPeers(e,id){
-    const r=row(e,id)||{},x=r.details386||{},peers=new Set();
+    const r=row(e,id)||{},x=r.details386||{},peers=new Map();
+    // Both ledgers can describe the same encounters. Use the larger known count.
     for(const ledger of [r.shared335,x.shared])for(const [peer,count] of Object.entries(ledger||{})){
-      if(peer.startsWith('p:')&&peer.length>2&&peer!==key(id)&&n(count)>0n)peers.add(peer);
+      if(!peer.startsWith('p:')||peer.length<=2||peer===key(id))continue;
+      const qty=n(count);
+      if(qty>(peers.get(peer)??0n))peers.set(peer,qty);
     }
     return peers;
   }
@@ -465,11 +468,12 @@
     return 50n*completions(p.fiftyShadesCount,x.fifties)+5n*completions(p.bodyFeastCount,x.feasts);
   }
   const peopleCount=(e,id)=>BigInt(distinctPeers(e,id).size)+aggregatePeople(e,id);
-  function ageDistribution(e,id){
+  function peerSummary(e,id){
     const peers=distinctPeers(e,id),aggregates=aggregatePeople(e,id),ages=row(e,id)?.details386?.peerAges;
     const counts=new Map(ageBands.map(([, ,label])=>[label,0n]));
-    let defaulted=aggregates;
-    for(const peer of peers){
+    let defaulted=aggregates,repeatPeerCount=0;
+    for(const [peer,qty] of peers){
+      if(qty>1n)repeatPeerCount++;
       const id=peer.slice(2),knownServiceAge=Object.hasOwn(serviceNpcAge,id)?serviceNpcAge[id]:null;
       const label=ageBand(knownServiceAge??(serviceNpcId(id)?null:ages?.[peer]))?.[2];
       if(label)counts.set(label,counts.get(label)+1n);
@@ -478,13 +482,14 @@
     const fallback=ageBand(defaultAge)[2];
     counts.set(fallback,counts.get(fallback)+defaulted);
     const total=BigInt(peers.size)+aggregates;
-    return {total,defaulted,rows:[...counts].map(([label,count])=>{
+    const agesByBand={total,defaulted,rows:[...counts].map(([label,count])=>{
       const tenth=total?(count*1000n+total/2n)/total:0n;
       return {label,count,percent:total?tenth/10n+'.'+tenth%10n+'%':'—'};
     })};
+    return {agesByBand,repeatPeerCount};
   }
-  function ageDistributionMarkup(e,id){
-    const dist=ageDistribution(e,id);
+  const ageDistribution=(e,id)=>peerSummary(e,id).agesByBand;
+  function ageDistributionMarkup(dist){
     return '<section id="m3202AgeDistribution" aria-label="对象年龄分布"><h4>年龄分布 · '+format(dist.total)+' 人</h4>'+
       (!dist.total?'<p class="m386-caption">暂无可按人数统计的记录。</p>':
         '<dl class="m386-metrics">'+dist.rows.map(({label,count,percent})=>
@@ -541,7 +546,7 @@
     const unsizedLarge=minus(largeSessions,fourSessions+mediumSessions+tenPlusSessions);
     const unsizedMulti=minus(multiSessions,trioSessions+largeSessions);
     const unclassifiedSessions=minus(groups,pairSessions+multiSessions);
-    const repeatPeerCount=Object.values(x.shared||{}).filter(v=>n(v)>1n).length;
+    const {repeatPeerCount,agesByBand}=peerSummary(e,id);
     const bySource=Object.fromEntries(Object.keys(sources).map(k=>[k,n(x.sources?.[k])]));
     bySource.fifty+=fixed;bySource.feast+=feastLegacy;
     // Keep legacy aggregate counts honest: never fabricate street/hotel/dating sources.
@@ -559,7 +564,7 @@
     if(hUnsyncedTotal>0n)bySource.old_town_heritage+=hUnsyncedTotal;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     feastDem.local+=feastLegacy;
-    return {categories,estimated,backgrounds,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,fourSessions,mediumSessions,tenPlusSessions,unsizedLarge,unsizedMulti,unclassifiedSessions,repeatPeerCount,
+    return {agesByBand,categories,estimated,backgrounds,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,fourSessions,mediumSessions,tenPlusSessions,unsizedLarge,unsizedMulti,unclassifiedSessions,repeatPeerCount,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
       feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};
   }
@@ -612,8 +617,7 @@
   }
   const recordStageExposure=(e,id,qty)=>recordStageCategory(e,id,'exposure',qty);
   const acceptsType=(e,id,type)=>selected(e,id).includes(type);
-  function statsMarkup(e,id,total){
-    const q=report(e,id,total);
+  function statsMarkup(e,id,total,q=report(e,id,total)){
     const shortSpecialLabels=Object.fromEntries(Object.entries(future).map(([key,label])=>[key,shortCategoryLabel(label)]));
     const cells=(labels,values,unit='次')=>'<dl class="m386-metrics">'+Object.keys(labels).map(k=>
       '<div class="m386-metric"><dt>'+labels[k]+'</dt><dd>'+format(values[k])+'<small> '+unit+'</small></dd>'+
@@ -639,7 +643,7 @@
       (q.unsizedMulti?'<p class="m386-caption">其中 '+format(q.unsizedMulti)+' 场旧记录仅标明多人，具体人数不详。</p>':'')+
       (q.unclassifiedSessions?'<p class="m386-caption">另有 '+format(q.unclassifiedSessions)+' 场旧记录未区分双人场和多人场，已计入总场次。</p>':'')+
       '<p class="m386-caption">每场只计一次。只与一位对象重复互动，仍算双人场。</p>'+
-      '<h4>参与对象 · '+format(peopleCount(e,id))+' 人 · '+format(total)+' 人次'+
+      '<h4>参与对象 · '+format(q.agesByBand.total)+' 人 · '+format(total)+' 人次'+
       (q.repeatPeerCount?' · 重复对象 '+format(q.repeatPeerCount)+' 人':'')+'</h4>';
     const visibleLabels=Object.fromEntries(Object.entries(demographics).filter(([k])=>q.backgrounds[k]>0n));
     return '<div id="m386ExperienceBreakdown">'+
@@ -656,7 +660,7 @@
         (q.defaultOpposite?'<p class="m386-caption">异性中有 '+format(q.defaultOpposite)+' 人次因性别缺失按与本人相反的性别计入。</p>':'')+
         '<p class="m386-caption">背景和性别分别统计，不能相加。同一对象可计多个人次，年龄分布按人数统计。</p>'+
         (q.feast||q.bySource.contest||q.bySource.fifty?'<p class="m386-caption">包含特殊活动按活动规则生成的分类，不能据此识别具体人物。</p>':'')+
-        ageDistributionMarkup(e,id))+
+        ageDistributionMarkup(q.agesByBand))+
       fold('按来源',cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';

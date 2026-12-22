@@ -94,3 +94,16 @@ delete four.largeSessions;
 const legacy=D.report(engine,'a',8n);
 assert.deepEqual([legacy.unsizedMulti,legacy.multiSessions,legacy.unclassifiedSessions],[2n,2n,2n]);
 console.log('PASS two peers, three or more peers, and unclassified legacy multi sessions');
+
+const mixed={state:{n2:{profiles:{}},m36Experience:{'p:a':{
+  shared335:{'p:old':'3','p:both':'1','p:a':'7'},
+  details386:{shared:{'p:new':'2','p:both':'1','p:':'3','bad':'4','p:a':'7'}}
+}}}};
+const beforeMixed=JSON.stringify(mixed);
+const combined=D.report(mixed,'a',6n);
+assert.equal(combined.repeatPeerCount,2);
+assert.equal(combined.agesByBand.total,3n);
+assert.equal(combined.agesByBand.total,D.peopleCount(mixed,'a'));
+assert.equal(JSON.stringify(mixed),beforeMixed);
+assert.doesNotMatch(D.statsMarkup(mixed,'a',6n),/p:old|p:new|p:both/);
+console.log('PASS shared legacy/current counters and anonymous summary');

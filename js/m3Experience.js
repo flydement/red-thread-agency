@@ -241,6 +241,7 @@
     const current=window.RelationshipDisclosure?.currentPair(E(),p.id);
     const currentName=String(current?.partner.name||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const details=window.M386ExperienceDetails;
+    const report=details?.report(E(),p.id,stats.total);
     const metric=(name,value,key)=>'<div class="m386-metric" data-experience-metric="'+key+'"><dt>'+name+
       '</dt><dd>'+fmt(value)+'<small> 次</small></dd></div>';
     const audit='<section id="m335ExperienceStats" class="m386-stat-sheet" aria-labelledby="m386StatsTitle">'+
@@ -249,7 +250,7 @@
       '<div class="m386-metric" data-experience-metric="total"><dt>累计互动人次</dt><dd aria-label="所有性行为次数 '+
       fmt(stats.total)+' 次">'+fmt(stats.total)+' <small>人次</small></dd></div>'+
       '<div class="m386-metric" data-experience-metric="people"><dt>性交人数</dt><dd>'+
-      fmt(details?.peopleCount(E(),p.id)??0n)+' <small>人</small></dd></div></dl>'+
+      fmt(report?.agesByBand.total??0n)+' <small>人</small></dd></div></dl>'+
       '<dl class="m386-metrics">'+metric('使用安全措施',stats.protectedCount,'protected')+
       metric('未使用安全措施',stats.unprotected,'unprotected')+'</dl>'+
       (stats.partner?'<h4 class="m386-subhead">对现任伴侣'+(currentName?' · '+currentName:'')+
@@ -257,7 +258,7 @@
         metric('已坦白',stats.disclosed,'disclosed')+metric('未坦白',stats.unshared,'unshared')+
         metric('共同参与',stats.together,'shared')+'</dl>':'<p class="m386-caption">没有现任伴侣，暂不区分已坦白与未坦白。</p>')+
       (stats.partner&&stats.unshared?'<button type="button" class="btn-subtle" id="m335DiscloseExperience">向现任伴侣分享次数</button>':'')+
-      (details?.statsMarkup(E(),p.id,stats.total)||'')+
+      (details?.statsMarkup(E(),p.id,stats.total,report)||'')+
       (window.M393PerformanceStats?.personalMarkup(E(),p.id,'experience')||'')+
       (window.M393PerformanceStats?.markup(E(),p.id)||'')+
       '<details class="m386-subfold"><summary>统计说明</summary><div class="m386-fold-content">'+
