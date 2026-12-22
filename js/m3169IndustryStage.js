@@ -536,12 +536,15 @@
       },
       summary:()=>pass?'已选其他互动者 '+joined.size+' 位':'已选 '+(chosen.size+(locked?1:0))+' 人 · 互动 '+(joined.size+(locked?1:0))+' 位'});
     on('m3171RandomFill','click',()=>{
-      const added=fillCast(available,chosen,locked);
+      const gender=rosterList?.querySelector('[data-picker-gender]')?.value||'';
+      const pool=gender?available.filter(p=>p.gender===gender):available;
+      const gLabel=gender==='M'?'男':gender==='F'?'女':'';
+      const added=fillCast(pool,chosen,locked);
       for(const id of added)chosen.add(id);
       renderCast?.showSelected();sync();
       const poolShort=chosen.size+(locked?1:0)<MAX_CAST;
-      show({msg:added.length?'已随机补入 '+added.length+' 人，未替任何人勾选互动或确认。'+
-        (poolShort?'当前没有更多符合条件的人选。':''):'没有更多可补入的人选。'});
+      show({msg:added.length?'已'+(gLabel?'按「'+gLabel+'」':'')+'随机补入 '+added.length+' 人，未替任何人勾选互动或确认。'+
+        (poolShort?'当前'+(gLabel?'「'+gLabel+'」':'')+'没有更多符合条件的人选。':''):'没有更多'+(gLabel?'「'+gLabel+'」':'')+'可补入的人选。'});
     });
     on('m3192AllInteract','click',()=>{
       const added=eligibleToJoin();

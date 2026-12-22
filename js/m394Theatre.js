@@ -726,7 +726,9 @@
     at('m394RandomAudience')?.addEventListener('click',()=>{
       const current=context(venue);
       if(!root.isConnected||current?.a.id!==c.a.id||current.day!==c.day)return;
-      const live=new Set(N().people().filter(p=>p.id!==c.a.id&&adult(p)).map(p=>p.id));
+      const gender=value('m396GuestGender'),age=value('m396GuestAge');
+      const [minAge,maxAge]=age?age.split('-').map(Number):[0,0];
+      const live=new Set(N().people().filter(p=>p.id!==c.a.id&&adult(p)&&(!gender||p.gender===gender)&&(!age||(p.age>=minAge&&p.age<=maxAge))).map(p=>p.id));
       const rows=[...root.querySelectorAll('input[name="audience"]')];
       const status=at('m394RandomStatus');
       const available=rows.filter(choice=>!choice.checked&&live.has(choice.value));
@@ -736,8 +738,9 @@
         [available[i],available[j]]=[available[j],available[i]];
         available[i].checked=true;
       }
+      const gLabel=gender==='M'?'男':gender==='F'?'女':'';
       const count=selected('audience').length;
-      status.textContent=count===max?'已随机补入 '+added+' 位，名单已满。':'已补入 '+added+' 位。可用观众不足，目前 '+count+' / '+max+' 位。';
+      status.textContent=count===max?'已'+(gLabel?'按「'+gLabel+'」':'')+'随机补入 '+added+' 位，名单已满。':'已'+(gLabel?'按「'+gLabel+'」':'')+'补入 '+added+' 位。可用'+(gLabel?'「'+gLabel+'」':'')+'观众不足，目前 '+count+' / '+max+' 位。';
       status.hidden=false;
       filterAudience();
       if(added){syncInteractions();sync(true);}

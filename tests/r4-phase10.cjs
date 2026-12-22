@@ -43,7 +43,7 @@ const generate = require('./fixtures/r4-saves.cjs');
       const legacyCompat = Boolean(bundle.legacy.engine && bundle.legacy.ui && bundle.domains.ui.hasLegacyCompat());
 
       return {
-        readyOk: ready.ok && ready.missing.length === 0 && ready.version === 'r4.36' && ready.schemaVersion === 2,
+        readyOk: ready.ok && ready.missing.length === 0 && ready.version === 'r4.37' && ready.schemaVersion === 2,
         moduleCount: mod.R4_MODULES.length,
         importedOk: imported.ok,
         initialHealthClean: initialHealth.length === 0,
