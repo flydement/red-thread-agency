@@ -10,6 +10,9 @@ node tests/r4-59-street-rollback.cjs
 node tests/r4-60-social-rollback.cjs
 node tests/r4-61-m3-copy.cjs
 node tests/r4-62-confirm-context.cjs
+node tests/m333-tea-table.cjs
+node tests/m334-tea-evenings.cjs
+node tests/m332-neon-meet.cjs
 node tests/r4-48-batch.cjs
 node tests/r4-49-confirm.cjs
 node tests/r4-50-conflict.cjs
