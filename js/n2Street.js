@@ -2256,8 +2256,9 @@
           const scrubBox=request.querySelector('[data-scrub-health]');
           const scrubText=health.describeWear(e,[[actor,wear]]);
           const escScrub=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-          scrubBox.innerHTML='<div>预计消耗精力 −'+plan.energy+' 点'+(risk.length?' · <span class="m32189-wear-low">健康偏低</span>':'')+'</div>'+
-            (scrubText?'<details class="m32189-wear-fold" style="margin-top:6px;"><summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+(risk.length?'含低健康提醒':'展开查看明细')+'</span></summary><div class="m32189-wear-body"><p class="item-desc" style="margin:0;">'+escScrub(scrubText)+'</p></div></details>':'');
+          const lowNote=risk.length?'。健康度提醒：有部位将降至 20 或以下，同意即确认继续。':'';
+          scrubBox.innerHTML='<div>预计消耗精力 −'+plan.energy+' 点'+(risk.length?' · <span class="m32189-wear-low">健康度提醒</span>':'')+'</div>'+
+            (scrubText?'<details class="m32189-wear-fold"'+(risk.length?' open':'')+' style="margin-top:6px;"><summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+(risk.length?'<span class="m32189-wear-low">健康度提醒</span>':'展开查看明细')+'</span></summary><div class="m32189-wear-body"><p class="item-desc" style="margin:0;">'+escScrub(scrubText+lowNote)+'</p></div></details>':'');
           pending=plan;refresh();request.showModal();requestTitle.focus({preventScroll:true});
         }
         form.addEventListener('submit',event=>{event.preventDefault();order(false);});
