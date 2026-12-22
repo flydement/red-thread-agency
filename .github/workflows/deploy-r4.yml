@@ -1,0 +1,53 @@
+name: Deploy R4 Preview to GitHub Pages
+
+on:
+  push:
+    branches: ["R4"]
+    paths-ignore:
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+  queue: max
+
+
+jobs:
+  regression:
+    if: github.ref == 'refs/heads/R4'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test R4 in Chromium
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/r4-tests" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/r4-tests/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -x "$CHROME_BIN"
+          python3 -m http.server 8768 --bind 127.0.0.1 > "$RUNNER_TEMP/r4-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8768/ -o /dev/null
+          bash tests/r4-phase1.sh
+          bash tests/r4-all.sh
+
+  deploy:
+    needs: regression
+    if: github.ref == 'refs/heads/R4'
+    uses: flydement/red-thread-agency/.github/workflows/pages-shared.yml@main
