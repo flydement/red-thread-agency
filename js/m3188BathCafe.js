@@ -291,7 +291,7 @@
         '<div class="m3188-cafe-guests">'+rows+'</div>'+
         '<label class="m3188-cafe-self"><input type="checkbox" id="m3188CafeSelf"> 当前角色本人同意</label>'+
         '<p id="m3188CafeQuote" class="item-desc" role="status"></p>'+
-        '<p id="m3211CafeWear" class="item-desc"></p><p id="m3188CafeError" class="item-desc" role="status"></p>'+
+        '<div id="m3211CafeWear" class="m3212-wear" hidden></div><p id="m3188CafeError" class="item-desc" role="status"></p>'+
         '<div class="n2-street-actions">'+button('确认并结算','id="m3188CafeFinish" disabled',true)+button('取消本场','id="m3188CafeCancel"')+'</div>'+(pool?'</section>':'</dialog>');
     }
     ui.openModal('<section id="m3188Cafe" class="relationship-desk" aria-labelledby="m3188CafeTitle">'+
@@ -346,7 +346,7 @@
         const acts=isShow?Object.fromEntries(picks[row.p.id].map(k=>[k,1])):row.acts;
         return Object.keys(acts).length?[a,...(row.temp?[]:[row.p])].map(person=>({person,counts:acts})):[];
       });
-      find('m3211CafeWear').textContent=events.length?'扣减预览：'+H().describeWear(e,H().batch(events)):'';
+      H().renderWearDetails(find('m3211CafeWear'),e,events.length?H().batch(events):[]);
       finish.disabled=total<1||consent().length!==needed||(draft.duo&&needed!==3);
     };
     root.onchange=event=>{

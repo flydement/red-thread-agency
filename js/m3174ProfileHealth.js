@@ -199,19 +199,66 @@
     });
     return values.length ? .70+.0015*values.reduce((a,b)=>a+b,0)/values.length : 1;
   }
-  function describeWear(e,plans){
-    const rows=[];
+  function wearGroups(e,plans){
+    const groups=[];
     for(const [person,loss] of plans||[]){
-      const state=read(e,person.id);
+      const state=read(e,person.id),rows=[];
       for(const [id,label,value,clean,cost] of [['overall','个人',state.overall,state.overallCleanliness,loss.overall],
         ...state.parts.map(p=>[p.id,p.label,p.value,p.cleanliness,loss.parts[p.id]])]){
         if(!cost||(!cost.health&&!cost.clean))continue;
-        const after=Math.max(0,value-cost.health),tidy=Math.max(0,clean-cost.clean);
-        rows.push(person.name+' · '+label+' '+[cost.health?'健康度 '+value+'→'+after+(after<=20?'（偏低）':''):'',
-          cost.clean?'整洁度 '+clean+'→'+tidy:''].filter(Boolean).join('、'));
+        rows.push({id,label,value,clean,healthLoss:cost.health,cleanLoss:cost.clean,
+          after:Math.max(0,value-cost.health),tidy:Math.max(0,clean-cost.clean)});
       }
+      if(rows.length)groups.push({id:String(person.id),name:person.name,rows});
     }
-    return rows.join('；');
+    return groups;
+  }
+  function describeWear(e,plans){
+    return wearGroups(e,plans).flatMap(({name,rows})=>rows.map(row=>name+' · '+row.label+' '+[
+      row.healthLoss?'健康度 '+row.value+'→'+row.after+(row.after<=20?'（偏低）':''):'',
+      row.cleanLoss?'整洁度 '+row.clean+'→'+row.tidy:''].filter(Boolean).join('、'))).join('；');
+  }
+  // Presentation only: retain open sections across recalculations without changing the plan.
+  function renderWearDetails(container,e,plans){
+    const groups=wearGroups(e,plans);
+    const opened=new Set([...container.querySelectorAll('details[open]')].map(d=>d.dataset.wearPerson));
+    const make=(tag,cls,label)=>{
+      const node=document.createElement(tag);
+      if(cls)node.className=cls;
+      if(label!=null)node.textContent=label;
+      return node;
+    };
+    const fragment=document.createDocumentFragment();
+    if(groups.length)fragment.append(make('h4','m3212-wear-title','扣减预览 · '+groups.length+' 人'));
+    for(const group of groups){
+      const details=make('details','m3212-wear-person');
+      details.dataset.wearPerson=group.id;
+      details.open=opened.has(group.id);
+      const summary=make('summary','m3212-wear-summary');
+      const meta=make('span','m3212-wear-meta',group.rows.length+' 项变化');
+      if(group.rows.some(r=>r.healthLoss&&r.after<=20)){
+        meta.append(make('span','m3212-wear-low',' · 健康度偏低'));
+      }
+      summary.append(make('strong','',group.name),meta);
+      details.append(summary);
+      const table=make('table','m3212-wear-table'),thead=make('thead'),head=make('tr');
+      for(const label of ['部位','健康度','整洁度']){
+        const th=make('th','',label);th.scope='col';head.append(th);
+      }
+      thead.append(head);table.append(thead);
+      const body=make('tbody');
+      for(const row of group.rows){
+        const tr=make('tr'),label=make('th','',row.id==='overall'?'整体':row.label);
+        label.scope='row';
+        const health=make('td',row.healthLoss&&row.after<=20?'m3212-wear-low':'',row.healthLoss?row.value+'→'+row.after:'—');
+        if(row.healthLoss&&row.after<=20)health.append(make('small','','偏低'));
+        tr.append(label,health,make('td','',row.cleanLoss?row.clean+'→'+row.tidy:'—'));
+        body.append(tr);
+      }
+      table.append(body);details.append(table);fragment.append(details);
+    }
+    container.replaceChildren(fragment);
+    container.hidden=!groups.length;
   }
   const opted=new WeakMap();
   function checkWear(e,plans,{confirmLow=false,automatic=false}={}){
@@ -270,5 +317,5 @@
       (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,untreated,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,specialRepairReason,treatmentBlock});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,specialRepairReason,treatmentBlock});
 })();

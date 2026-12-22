@@ -825,3 +825,17 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 .m3211-cafe-dialog h3 { margin-top:0; }
 #m3186Settlement.m3211-settlement-modal { inset:0; margin:auto; max-height:calc(100dvh - 2rem); pointer-events:auto; }
 #m3186Settlement.m3211-settlement-modal::backdrop { background:#20160fcc; }
+
+/* Compact per-person numeric preview. */
+.m3212-wear { display:grid; gap:.4rem; min-width:0; margin:.65rem 0; }
+.m3212-wear[hidden] { display:none; }
+.m3212-wear-title { margin:0; font-size:1rem; }
+.m3212-wear-person { min-width:0; border:1px solid #d6c9b8; border-radius:.55rem; background:#faf5eb; padding:0 .55rem; }
+.m3212-wear-summary { cursor:pointer; padding:.65rem 0; min-height:44px; box-sizing:border-box; overflow-wrap:anywhere; }
+.m3212-wear-summary strong { margin-inline-end:.55rem; }
+.m3212-wear-meta { font-size:.86rem; color:#685648; }
+.m3212-wear-low { color:#a52c25; font-weight:600; }
+.m3212-wear-table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:.9rem; margin:0 0 .5rem; }
+.m3212-wear-table :is(th,td) { padding:.42rem .15rem; text-align:center; border-top:1px solid #e5d9ca; overflow-wrap:anywhere; }
+.m3212-wear-table :is(th,td):first-child { text-align:left; width:28%; }
+.m3212-wear-table small { display:block; font-size:.74rem; }
