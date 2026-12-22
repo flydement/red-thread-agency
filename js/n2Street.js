@@ -1984,10 +1984,11 @@
     const row=(label,value)=>'<dt>'+safe(ui,label)+'</dt><dd>'+safe(ui,value)+'</dd>';
     const append=(key,overall,partField)=>row('个人'+key,bathScrubDelta(before.health[overall],after.health[overall]))+
       before.health.parts.map((p,i)=>p[partField]===after.health.parts[i][partField]?'':row(p.label+key,bathScrubDelta(p[partField],after.health.parts[i][partField]))).join('');
-    return '<section id="m3202ScrubReceipt" class="county-plan m3202-scrub-block" role="status" tabindex="-1" aria-label="搓澡结算明细">'+
-      '<h3 class="section-heading">搓澡结算明细</h3><dl>'+
+    return '<dialog id="m3202ScrubReceipt" class="m344-purchase-dialog m3202-scrub-block" aria-labelledby="m3202ScrubReceiptTitle">'+
+      '<h3 id="m3202ScrubReceiptTitle" class="section-heading">搓澡结算明细</h3><dl>'+
       row('收入',cash(0))+row('支出',cash(cost))+row('精力',bathScrubDelta(before.energy,after.energy))+
-      append('健康度','overall','value')+append('整洁度','overallCleanliness','cleanliness')+'</dl></section>';
+      append('健康度','overall','value')+append('整洁度','overallCleanliness','cleanliness')+'</dl>'+
+      '<div class="m3202-scrub-actions"><button type="button" class="btn-primary" data-scrub-close>完成</button></div></dialog>';
   }
   function bathhouse(ui,notice=null,tab='hall',visit=null,guestIndex=-1){
     const actor=api()?.actor();if(!actor){open(ui);return;}
@@ -2016,6 +2017,7 @@
     if(tab==='pool'){
       const crowd=visit.guests;
       body='<h3 class="section-heading">大汤池子</h3><p class="item-desc">池边有 '+crowd.length+' 位客人 · 熟人 '+crowd.filter(isKnown).length+' 位。点客人即可聊天。</p>'+
+        actions(button('bath-refresh','刷新人物'))+
         '<div class="m3181-bath-guests">'+crowd.map((g,i)=>'<article data-m3181-guest="'+safe(ui,g.person.id)+'" data-familiar="'+(isKnown(g)?'yes':'no')+'">'+
           '<button type="button" class="btn-subtle m3186-bath-chat-entry" data-bath-guest="'+i+'"><span class="m3181-bath-portrait">'+portrait(g.person)+'</span>'+
           '<span><strong>'+safe(ui,guestLabel(g,i))+'</strong><small>'+(isKnown(g)?'熟人':'不认识')+' · 聊天</small></span></button></article>').join('')+'</div>'+
@@ -2042,11 +2044,11 @@
           (p.cleanliness===100?' disabled':'')+'><span><strong>'+p.label+'</strong><small>整洁度 '+p.cleanliness+'/100'+
           (p.cleanliness===100?' · 已干净':'')+'</small></span></label>').join('')+'</div>'+
         '<p id="m3183BathQuote" class="item-desc" role="status"></p><button type="submit" class="btn-primary" disabled>付费清洁</button>'+
-        '<section id="m3202ScrubRequest" class="m3202-scrub-block" hidden aria-labelledby="m3202ScrubRequestTitle">'+
+        '</form><dialog id="m3202ScrubRequest" class="m344-purchase-dialog m3202-scrub-block" aria-labelledby="m3202ScrubRequestTitle">'+
         '<h4 id="m3202ScrubRequestTitle" tabindex="-1">搓澡师傅的额外请求</h4>'+
         '<p data-scrub-detail></p><p data-scrub-health></p><p class="item-desc">只从本次勾选的对应部位抽取一项。拒绝会取消本次搓澡，不扣款。</p>'+
         '<div class="m3202-scrub-actions"><button type="button" class="btn-primary" data-scrub-accept>同意并继续</button>'+
-        '<button type="button" class="btn-subtle" data-scrub-decline>拒绝并取消</button></div></section></form>'+
+        '<button type="button" class="btn-subtle" data-scrub-decline>拒绝并取消</button></div></dialog>'+
         actions(button('bath-pool','去大汤池子'));
     }else if(tab==='cafe'){
       body='<div class="county-plan"><h3 class="section-heading">二楼小馆</h3><p id="m3181BathCafe">装修中</p><p class="item-desc">暂未营业。</p></div>';
@@ -2061,6 +2063,17 @@
       root=>{
         const active=()=>root.isConnected&&e.state===state&&sameActor(actor);
         for(const item of ['pool','master','cafe'])listen(root,'bath-'+item,()=>{if(active())bathhouse(ui,null,item);});
+        listen(root,'bath-refresh',()=>{
+          if(!active()||tab!=='pool'||state.day!==visit.day)return;
+          const signature=guests=>guests.map(g=>g.person.id).sort().join('|');
+          const old=signature(visit.guests);
+          let guests;
+          for(let i=0;i<4;i++){
+            guests=bathGuests(e,actor);
+            if(signature(guests)!==old)break;
+          }
+          bathhouse(ui,{ok:true,msg:'已刷新池边人物。'},'pool',{...visit,guests,lines:new Map()});
+        });
         const model=api(),persist=()=>{
           try{return model.save()!==false;}catch{return false;}
         };
@@ -2096,7 +2109,25 @@
         const form=root.querySelector('#m3183BathScrub');
         if(!form)return;
         const submit=form.querySelector('[type=submit]'),quote=form.querySelector('#m3183BathQuote'),
-          request=form.querySelector('#m3202ScrubRequest'),requestTitle=request.querySelector('h4');
+          request=root.querySelector('#m3202ScrubRequest'),requestTitle=request.querySelector('h4'),
+          receipt=root.querySelector('#m3202ScrubReceipt');
+        function cancelDialog(dialog,onCancel){
+          dialog.addEventListener('cancel',event=>{event.preventDefault();onCancel();});
+          dialog.addEventListener('keydown',event=>{
+            if(event.key!=='Escape')return;
+            event.preventDefault();event.stopPropagation();onCancel();
+          });
+        }
+        if(receipt){
+          const close=()=>{
+            if(!receipt.open)return;
+            receipt.close();root.querySelector('#n2StreetTitle')?.focus({preventScroll:true});
+          };
+          receipt.querySelector('[data-scrub-close]').onclick=close;
+          cancelDialog(receipt,close);
+          receipt.showModal();
+          receipt.querySelector('[data-scrub-close]').focus({preventScroll:true});
+        }
         const chosen=()=>Array.from(form.querySelectorAll('input[name=part]:checked:not(:disabled)'),el=>el.value);
         const current=()=>({health:health.read(e,actor.id),energy:model.getEnergy(actor.id),wallet:model.balance(actor.id,'personal')});
         const signature=ids=>ids.join('|');
@@ -2108,7 +2139,7 @@
           const count=chosen().length,total=count*bathScrubFee,balance=model.balance(actor.id,'personal');
           submit.hidden=Boolean(pending);
           submit.disabled=Boolean(pending)||!count||balance<total;
-          request.hidden=!pending;
+          if(!pending&&request.open)request.close();
           quote.textContent=count?'已选 '+count+' 处 · 合计 '+cash(total)+(balance<total?' · 个人钱包余额不足':''):
             low?'请至少勾选一处。':'各部位都已干净，无需付费。';
         };
@@ -2117,10 +2148,12 @@
           if(pending)return fail('勾选已变化，先前的请求已取消，未扣款。');
           refresh();
         });
-        request.querySelector('[data-scrub-decline]').onclick=()=>{
+        const decline=()=>{
           if(!pending||!active())return;
           fail('已拒绝额外请求，本次搓澡取消，未扣款。');submit.focus({preventScroll:true});
         };
+        request.querySelector('[data-scrub-decline]').onclick=decline;
+        cancelDialog(request,decline);
         request.querySelector('[data-scrub-accept]').onclick=()=>{
           const plan=pending;if(!plan||!active())return;
           if(dayChanged(plan)||signature(validIds())!==signature(plan.ids)||
@@ -2153,11 +2186,12 @@
           request.querySelector('[data-scrub-detail]').textContent='完成一次「'+activityLabel+'」才继续搓澡。额外互动不扣整洁度。确认后支付 '+cash(cost)+'。';
           request.querySelector('[data-scrub-health]').textContent=risk.length?
             '健康度提醒：'+risk.map(p=>p.label+' '+p.value+' → '+Math.max(0,p.value-p.loss)).join('；')+'。同意即确认继续。':'';
-          pending=plan;refresh();requestTitle.focus();
+          pending=plan;refresh();request.showModal();requestTitle.focus({preventScroll:true});
         });
         function settle({ids,key,attendant,day,cost,before,wear,energy}){
           if(!active()||state.day!==day)return;
           pending=null;submit.disabled=true;
+          if(request.open)request.close();
           const p=profile(actor);
           const remember=(o,fields)=>fields.map(k=>[o,k,Object.hasOwn(o,k),o[k]]);
           const people=key?[...new Set([actor,...(window.FamilyLife?.roster?.(e)?.get(actor.id)||[])])]:[];
@@ -2179,9 +2213,8 @@
           const extra=key?'额外互动已记录 1 次，不扣整洁度。':'';
           const after=current();
           ui.renderAll?.();bathhouse(ui,{ok:true,msg:extra+'已清洁 '+ids.length+' 处，所选部位整洁度恢复到 100。',scrubReceipt:{before,after,cost}},tab,visit);
-          document.getElementById('m3202ScrubReceipt')?.scrollIntoView({block:'nearest'});
         }
-      },{notice,focus:notice?.scrubReceipt?'#m3202ScrubReceipt':undefined,walletSource:'personal',backTo:()=>tab==='guest'?bathhouse(ui,null,'pool',visit):tab==='hall'?open(ui,'bathhouse'):bathhouse(ui),
+      },{notice,focus:tab==='pool'&&notice?.msg==='已刷新池边人物。'?btnSelector('bath-refresh'):undefined,walletSource:'personal',backTo:()=>tab==='guest'?bathhouse(ui,null,'pool',visit):tab==='hall'?open(ui,'bathhouse'):bathhouse(ui),
         backLabel:tab==='guest'?'返回大汤池子':tab==='hall'?'返回商业街':'返回澡堂菜单'});
   }
   function openShop(ui,shopId,options){if(shopId==='bathhouse')return bathhouse(ui);if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
