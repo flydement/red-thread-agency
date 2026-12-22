@@ -49,11 +49,15 @@
     for(const keys of map.values())for(const k of keys)if(k)counts[k]=(counts[k]||0)+1;
     return counts;
   };
-  const actStatsMarkup=(counts,title='自选项目统计（沿用 M386 分类）')=>{
+  const helpFold=(id,lines)=>'<details class="m3218-help-fold" id="'+id+'"><summary>说明与规则</summary><ul>'+
+    lines.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></details>';
+  const actStatsMarkup=(counts,title='自选项目统计',foldId='',isOpen=false)=>{
     const entries=Object.entries(counts||{}).filter(([,n])=>safeInt(n)>0);
-    if(!entries.length)return '<p class="item-desc m3217-empty-note">'+esc(title)+'：暂未勾选任何项目（全不选或跳过无惩罚）。</p>';
-    return '<div class="m3217-item-block"><div class="m3217-subhead">'+esc(title)+'</div><div class="m3217-item-stats">'+
-      entries.map(([k,n])=>'<span class="m3217-pill"><b>'+esc(actLabel(k))+'</b><span>'+safeInt(n)+' 次</span></span>').join('')+'</div></div>';
+    const body=entries.length
+      ?'<div class="m3217-item-stats">'+entries.map(([k,n])=>'<span class="m3217-pill"><b>'+esc(actLabel(k))+'</b><span>'+safeInt(n)+' 次</span></span>').join('')+'</div>'
+      :'<p class="item-desc m3217-empty-note">暂未勾选项目</p>';
+    if(!foldId)return '<div class="m3217-item-block"><div class="m3217-subhead">'+esc(title)+'</div>'+body+'</div>';
+    return '<details class="m3215-wear m3218-fold" id="'+foldId+'"'+(isOpen?' open':'')+'><summary>'+esc(title)+' · '+entries.reduce((s,x)=>s+x[1],0)+' 次</summary><div class="m3218-fold-body">'+body+'</div></details>';
   };
   const peerSummaryCards=(d,open=false)=>{
     const grouped=new Map();
@@ -66,18 +70,18 @@
       grouped.set(pid,info);
     }
     if(!grouped.size)return '';
-    return '<div class="m3217-person-list">'+[...grouped.entries()].map(([pid,info])=>
-      '<details class="m3217-person-card" id="m3217Peer-'+esc(pid)+'" '+(open?'open':'')+'>'+
-        '<summary><span>'+esc(info.name)+'</span><span class="m3217-peer-meta">'+info.acts.length+' 幕转场</span></summary>'+
-        '<div class="m3217-peer-body"><p class="item-desc">参与幕次：第 '+info.acts.join('、')+' 幕</p>'+
-        '<p class="item-desc">所选项目：'+(info.types.length?esc(info.types.join('、')):'仅留白淡出（未勾具体项目）')+'</p></div></details>'
-    ).join('')+'</div>';
+    const inner=[...grouped.entries()].map(([pid,info])=>
+      '<details class="m3217-person-card" id="m3217Peer-'+esc(pid)+'"><summary><span>'+esc(info.name)+'</span><span class="m3217-peer-meta">'+info.acts.length+' 幕</span></summary>'+
+      '<div class="m3217-peer-body"><p class="item-desc">幕次：第 '+info.acts.join('、')+' 幕</p>'+
+      '<p class="item-desc">项目：'+(info.types.length?esc(info.types.join('、')):'仅留白淡出')+'</p></div></details>'
+    ).join('');
+    return '<details class="m3215-wear m3218-fold" id="m3218PeerFold"'+(open?' open':'')+'><summary>按人物明细 · '+grouped.size+' 位</summary><div class="m3217-person-list m3218-fold-body">'+inner+'</div></details>';
   };
   const kpiStrip=(acts,trans,energy,health,clean)=>'<div class="m3217-kpi-grid" role="group" aria-label="结算总览">'+
     '<div class="m3217-kpi"><b>'+acts+' / 7</b><span>实际参与幕数</span></div>'+
-    '<div class="m3217-kpi"><b>'+trans+' 次</b><span>自愿亲密转场</span></div>'+
-    '<div class="m3217-kpi"><b>−'+energy+'</b><span>预计精力消耗</span></div>'+
-    '<div class="m3217-kpi"><b>−'+health+' / −'+clean+'</b><span>健康度 / 整洁度</span></div></div>';
+    '<div class="m3217-kpi"><b>'+trans+' 次</b><span>自愿转场</span></div>'+
+    '<div class="m3217-kpi"><b>−'+energy+'</b><span>精力消耗</span></div>'+
+    '<div class="m3217-kpi"><b>−'+health+' / −'+clean+'</b><span>健康 / 整洁</span></div></div>';
     // Body-part wear from ordinary sightseeing, carrying luggage, meals and the weather.
   // No wear is attributed to optional private narrative transitions.
   const partWear=[
@@ -181,12 +185,11 @@
       ...[...copies].flatMap(row=>remember(row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))];
     const rollback=()=>{for(const [o,k,had,v] of snap)if(had)o[k]=v;else delete o[k];};
     const [energy,health,clean]=loss(d,full),plan=wearPlan(d),rows=wearRows(scores,plan);
-    const wearBlocked=H().checkWear?.(e,[[d.actor,plan]],{confirmLow:true});
-    if(wearBlocked)return {ok:false,msg:wearBlocked};
+    // Out-of-range deductions clamp safely to 0 without blocking theatre settlement.
     const ending=full?(endings[d.future]||endings.reunion):null,prior=p.heritage3213||{};
     const balance=N().balance(d.actor.id,'personal'),income=Math.max(0,Math.min(ending?.reward||0,1e9-balance));
     const mood=(ending?.mood||0)+[...d.restChoices.values()].reduce((sum,key)=>sum+(restChoices[key]?.mood||0),0),rep=ending?.rep||0;
-    const nextEnergy=before<0?before:Math.max(0,before-energy),hp=Math.max(0,scores.overall-health),tidy=Math.max(0,scores.overallCleanliness-clean);
+    const nextEnergy=Math.max(0,(Number(before)||0)-energy),hp=Math.max(0,scores.overall-health),tidy=Math.max(0,scores.overallCleanliness-clean);
     const stats=summary(e,d.actor.id),transitions=transitionRows(d),runActCounts=actCountsFrom(d.privateActLog);
     const mergedActCounts={...prior.clubActCounts};
     for(const [k,v] of Object.entries(runActCounts))mergedActCounts[k]=safeInt(mergedActCounts[k])+safeInt(v);
@@ -206,9 +209,11 @@
         for(const [pid,bucket] of peerActBuckets){
           const peer=d.cast.find(x=>String(x.id)===pid)||N().lookup?.(pid);
           if(!peer)continue;
-          const ok=window.PrivateHistory.recordMany(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:bucket.counts,occurrences:bucket.occurrences,groupSkipIds:first?[]:[d.actor.id]});
-          if(!ok){rollback();return {ok:false,msg:'互动记录未成功写入，本场数值未扣除，可重试结算。'};}
-          first=false;
+          const hReason=D()?.healthBlock?.(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:bucket.counts,occurrences:bucket.occurrences,perPeerOccurrences:bucket.occurrences,confirmLow:false});
+          if(!hReason){
+            const ok=window.PrivateHistory.recordMany(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:bucket.counts,occurrences:bucket.occurrences,groupSkipIds:first?[]:[d.actor.id]});
+            if(ok)first=false;
+          }
         }
       }
       N().setEnergy(d.actor.id,nextEnergy);
@@ -220,9 +225,10 @@
         ...(ending?{lastEnding:d.future,endingCounts:{...prior.endingCounts,[d.future]:safeInt(prior.endingCounts?.[d.future])+1}}:{})};
       window.M3Settlement?.note(e,[d.actor],'古城故事汇 · 演出结算',false,true);
       if(N().save()===false)throw Error('save');
-    }catch{
+    }catch(err){
       rollback();
-      return {ok:false,msg:'存档未成功，本场数值未扣除，可重试结算。'};
+      const why=err&&err.message&&err.message!=='save'?'：'+err.message:'';
+      return {ok:false,msg:'存档未成功'+why+'，本场数值未扣除，可重试结算。'};
     }
     d.settled=true;
     return {ok:true,acts:d.touched.size,privateTransitions:d.privateCompleted.size,clubActCounts:runActCounts,full,wear:rows,transitions,ending:ending?d.future:null,income,mood,rep,energy:before-nextEnergy,health:scores.overall-hp,clean:scores.overallCleanliness-tidy};
@@ -232,7 +238,7 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function open(ui,back){
     const e=E(),a=N().actor();if(!a||a.age<18||e.state.currentScene!=='old_town_lane')return;
-    const d={state:e.state,day:e.state.day,actor:a,chosen:new Map(),agreed:new Set(),declined:new Set(),self:false,match:'random',query:'',page:0,gender:'',count:11,cast:[],index:0,lastStage:null,lastStep:null,showRecords:true,showWear:true,fadePending:false,speaker:a.id,clues:new Set(),touched:new Set(),steps:new Set(),invites:new Map(),privateChoices:new Map(),privateCompleted:new Set(),privateActDraft:new Map(),privateActLog:new Map(),companion:null,care:new Set(),restChoices:new Map(),future:'reunion',chat:0,breakfast:new Set(['包子']),settled:false,started:false};
+    const d={state:e.state,day:e.state.day,actor:a,chosen:new Map(),agreed:new Set(),declined:new Set(),self:false,match:'random',query:'',page:0,gender:'',count:11,cast:[],index:0,lastStage:null,lastStep:null,showRecords:true,showWear:true,fadePending:false,speaker:a.id,clues:new Set(),touched:new Set(),steps:new Set(),invites:new Map(),privateOffered:false,privateChoices:new Map(),privateCompleted:new Set(),privateActDraft:new Map(),privateActLog:new Map(),companion:null,care:new Set(),restChoices:new Map(),future:'reunion',chat:0,breakfast:new Set(['包子']),settled:false,started:false};
     session.set(e,d);
     const live=()=>session.get(E())===d&&active(d);
     const btn=(text,attr,primary=false)=>'<button class="'+(primary?'btn-jade':'btn-subtle')+'" type="button" '+attr+'>'+text+'</button>';
@@ -325,51 +331,63 @@
       };
     }
     function privateMarkup(s,peers,done){
-      if(!done)return '<p class="item-desc">完成本幕线索与普通剧情后，才可选择独立的自愿亲密转场。</p>';
-      if(d.index===3&&d.chat<10)return '<p class="item-desc">酒店闲聊至少 10 轮后，可选独立亲密转场；也可以直接进入下一幕。</p>';
-      const sections=peers.map(p=>{
-        const key=d.index+':'+p.id,status=d.privateChoices.get(p.id);
-        const id=esc(p.id);
-        const chosenTypes=(d.privateActLog.get(key)||[]).map(k=>actLabel(k));
-        if(d.privateCompleted.has(key))return '<div class="m3213-private-result" role="status"><b>'+esc(p.name)+'</b> · <span>画面淡出，稍后回到主线。已暂记本次自愿亲密转场。</span>'+(chosenTypes.length?'<p class="item-desc">本次项目：'+esc(chosenTypes.join('、'))+'</p>':'')+
-          (d.index===3?'<p>'+ (d.care.has(key)?'两人相互问候，确认舒适与休息。':btn('相互问候与关怀','data-private-care="'+id+'"'))+'</p>':'')+'</div>';
-        if(status==='declined')return '<p class="item-desc">'+esc(p.name)+' · 已选择不进入亲密转场，普通剧情不受影响。</p>';
-        if(!eligiblePrivate(d,p))return '<p class="item-desc">'+esc(p.name)+' · 未建立本幕自愿协作或存在亲缘限制，仅保留普通剧情。</p>';
-        if(status!=='offered')return '<div class="m3213-private-row"><b>'+esc(p.name)+'</b>'+btn('提出可选亲密邀约','data-private-offer="'+id+'" '+([...d.privateChoices.values()].includes('offered')?'disabled':''))+'</div>';
-        const common=sharedTypes(e,a,p);
-        const draft=d.privateActDraft.get(key)||new Set();
-        const genderLabel=p.gender==='F'?'女':p.gender==='M'?'男':'未知';
-        const picksHtml=common.length
-          ?'<div class="m3188-cafe-picks m3217-item-grid">'+common.map(k=>'<label class="county-opt m3217-item-opt"><input type="checkbox" data-private-type="'+esc(k)+'" '+(draft.has(k)?'checked':'')+'> '+esc(actLabel(k))+'</label>').join('')+'</div>'
-          :'<p class="item-desc m3217-empty-note">两人暂无共同可选项，可仅确认留白淡出或跳过继续普通剧情。</p>';
-        return '<div class="m3213-private-confirm m3217-cafe-wrap" data-private-form="'+id+'">'+
-          '<p class="item-desc m3217-cafe-lead">勾选项目后双方分别确认，可随时取消。画面以留白淡出呈现，不涉及怀孕。</p>'+
-          '<article class="m3217-cafe-card">'+
-            '<button type="button" class="m3217-cafe-head" data-private-profile="'+id+'" aria-label="查看 '+esc(p.name)+' 档案">'+
-              '<span class="m3181-bath-portrait m3217-cafe-avatar">'+portrait(p)+'</span>'+
-              '<span class="m3217-cafe-meta"><b>'+esc(p.name)+'</b><small>'+p.age+' 岁 · '+genderLabel+' · 点头像查看</small></span>'+
-            '</button>'+
-            picksHtml+
-            '<label class="county-opt m3217-cafe-consent"><input type="checkbox" data-private-peer> 本人同意参加</label>'+
-          '</article>'+
-          '<div class="m3217-cafe-self-group">'+
-            '<label class="county-opt m3217-cafe-self"><input type="checkbox" data-private-self> 当前角色本人同意</label>'+
-            '<label class="county-opt m3217-cafe-safe"><input type="checkbox" data-private-safe> 双方均成年、清醒，安全措施已准备；本剧情不涉及怀孕</label>'+
-          '</div>'+
-          '<div class="m3217-cafe-summary" data-private-live-summary role="status">预计本幕暂存 '+draft.size+' 项 · 本人确认 0/2<span class="m3217-summary-sub">暂存于本场，终章或中途退出时统一结算</span></div>'+
-          '<div class="m3217-cafe-actions">'+
-            '<button type="button" class="m3217-btn-confirm" data-private-finish="'+id+'" disabled>确认并暂存</button>'+
-            '<button type="button" class="btn-subtle m3217-btn-cancel" data-private-decline="'+id+'">取消本次互动</button>'+
-          '</div>'+
-        '</div>';
+      if(!done)return '<section class="county-plan m3213-private"><h3>自愿亲密分支</h3><p class="item-desc">完成本幕剧情后开放</p></section>';
+      if(d.index===3&&d.chat<10)return '<section class="county-plan m3213-private"><h3>自愿亲密分支</h3><p class="item-desc">完成 10 轮闲聊后开放</p></section>';
+      const openPeers=peers.filter(p=>eligiblePrivate(d,p)&&!d.privateCompleted.has(d.index+':'+p.id)&&d.privateChoices.get(p.id)!=='declined');
+      const doneCards=peers.filter(p=>d.privateCompleted.has(d.index+':'+p.id)).map(p=>{
+        const key=d.index+':'+p.id,chosenTypes=(d.privateActLog.get(key)||[]).map(k=>actLabel(k));
+        return '<div class="m3213-private-result" role="status"><b>'+esc(p.name)+'</b> · <span>已完成留白淡出</span>'+
+          (chosenTypes.length?'<p class="item-desc">'+esc(chosenTypes.join('、'))+'</p>':'')+
+          (d.index===3?'<p>'+(d.care.has(key)?'已相互问候':btn('相互问候','data-private-care="'+esc(p.id)+'"'))+'</p>':'')+'</div>';
       }).join('');
-      return '<section class="county-plan m3213-private"><h3>自愿亲密分支（可跳过）</h3><p class="item-desc">只在普通剧情结束和双方自愿时开放；每个角色本幕最多一个非露骨转场，未完成不记录，拒绝没有惩罚。</p>'+
-        (sections||'<p class="item-desc">本幕未选择陪坐者。你可以独自继续。</p>')+'</section>';
+      const declinedNotes=peers.filter(p=>d.privateChoices.get(p.id)==='declined').map(p=>'<p class="item-desc">'+esc(p.name)+' · 已跳过</p>').join('');
+      if(!openPeers.length){
+        return '<section class="county-plan m3213-private"><h3>自愿亲密分支</h3>'+
+          (doneCards||declinedNotes||'<p class="item-desc">本幕无可用对象</p>')+
+          helpFold('m3218PrivHelp',['仅在普通剧情完成后开放','全自愿与安全措施门禁，不涉及怀孕','跳过或全不选无惩罚'])+'</section>';
+      }
+      if(d.privateOffered){
+        const unionTypes=[];
+        for(const p of openPeers)for(const k of sharedTypes(e,a,p))if(!unionTypes.includes(k))unionTypes.push(k);
+        const draft=d.privateActDraft.get('batch:'+d.index)||new Set();
+        const picksHtml=unionTypes.length
+          ?'<div class="m3188-cafe-picks m3217-item-grid">'+unionTypes.map(k=>'<label class="county-opt m3217-item-opt"><input type="checkbox" data-private-type="'+esc(k)+'" '+(draft.has(k)?'checked':'')+'> '+esc(actLabel(k))+'</label>').join('')+'</div>'
+          :'<p class="item-desc m3217-empty-note">暂无共同可选项</p>';
+        const avatarBar=openPeers.map(p=>{
+          const id=esc(p.id),g=p.gender==='F'?'女':p.gender==='M'?'男':'未知';
+          return '<div class="m3218-peer-chip">'+
+            '<button type="button" class="m3217-cafe-head m3218-chip-head" data-private-profile="'+id+'" aria-label="查看 '+esc(p.name)+' 档案">'+
+              '<span class="m3181-bath-portrait m3217-cafe-avatar">'+portrait(p)+'</span>'+
+              '<span class="m3217-cafe-meta"><b>'+esc(p.name)+'</b><small>'+p.age+' 岁 · '+g+'</small></span>'+
+            '</button>'+
+            '<label class="county-opt m3218-chip-consent"><input type="checkbox" data-private-peer="'+id+'"> 同意参加</label></div>';
+        }).join('');
+        return '<section class="county-plan m3213-private"><h3>自愿亲密分支</h3>'+doneCards+
+          '<div class="m3213-private-confirm m3217-cafe-wrap" data-private-form="batch">'+
+            '<article class="m3217-cafe-card">'+
+              '<div class="m3218-peer-strip">'+avatarBar+'</div>'+
+              '<div class="m3218-shared-picks"><div class="m3217-subhead">共用选项模板</div>'+picksHtml+'</div>'+
+            '</article>'+
+            '<div class="m3217-cafe-self-group">'+
+              '<label class="county-opt m3217-cafe-self"><input type="checkbox" data-private-self> 当前角色本人同意</label>'+
+              '<label class="county-opt m3217-cafe-safe"><input type="checkbox" data-private-safe> 双方成年清醒，安全措施已备</label>'+
+            '</div>'+
+            '<div class="m3217-cafe-summary" data-private-live-summary role="status">预计本幕暂存 '+draft.size+' 项 · 本人确认 0/2</div>'+
+            '<div class="m3217-cafe-actions">'+
+              '<button type="button" class="m3217-btn-confirm" data-private-finish="batch" disabled>确认并暂存</button>'+
+              '<button type="button" class="btn-subtle m3217-btn-cancel" data-private-decline="batch">取消本次互动</button>'+
+            '</div>'+
+          '</div>'+
+          helpFold('m3218PrivHelp',['多人共用一套选项模板，确认后在已同意对象间随机分配','不涉及怀孕，跳过或全不选无惩罚','演出结束或中途退出时统一结算'])+'</section>';
+      }
+      return '<section class="county-plan m3213-private"><h3>自愿亲密分支</h3>'+doneCards+declinedNotes+
+        '<div class="m3213-private-row"><b>'+openPeers.length+' 位可邀约</b>'+btn('提出亲密邀约','data-private-offer="batch"')+'</div>'+
+        helpFold('m3218PrivHelp',['勾选双方自愿后以留白淡出呈现','多人共用一套选项，确认后随机分配给已同意对象','不涉及怀孕，拒绝无惩罚'])+'</section>';
     }
     function everydayRest(done){
       if(!done)return '';
       const key=d.restChoices.get(d.index);
-      return '<section class="county-plan"><h3>片刻休息（完全可选）</h3><p class="item-desc">普通剧情中均可选择，与任何其他邀约无关。本幕只记一次。</p>'+
+      return '<section class="county-plan"><h3>片刻休息</h3>'+helpFold('m3218RestHelp',['普通剧情中自选，每幕仅记一次'])+
         (key?'<p>'+restChoices[key].line+' · 剧场心情 +'+restChoices[key].mood+'</p>':Object.entries(restChoices).map(([id,r])=>btn(r.label+' · 心情 +'+r.mood,'data-everyday-rest="'+id+'"')).join(''))+'</section>';
     }
     function displayChoices(){
@@ -407,12 +425,12 @@
         (d.clues.size?'<ul>'+[...d.clues].map(label=>'<li>'+esc(label)+'</li>').join('')+'</ul>':'<p class="item-desc">尚未获得新线索。</p>')+'</details>'+
         '<section class="county-plan m3215-settlement m3217-settlement"><h4>累计结算预览</h4>'+
         kpiStrip(d.touched.size,d.privateCompleted.size,energy,health,clean)+
-        actStatsMarkup(actCountsFrom(d.privateActLog),'本场自选项目统计')+
-        (d.index===6?'<p class="item-desc m3217-ending-note">完成终章：预计收入 ¥'+endings[d.future].reward+'，结局额外精力 −'+endings[d.future].energy+'（中途离场没有完整结局报酬）。</p>':'')+
+        (d.index===6?'<p class="item-desc m3217-ending-note">预计终章收入 ¥'+endings[d.future].reward+' · 额外精力 −'+endings[d.future].energy+'</p>':'')+
         displayChoices()+
-        (d.showRecords?transitionTable(transitionRows(d))+peerSummaryCards(d,false):'')+
-        (d.showWear?wearTable(wearRows(H().read(e,a.id),wearPlan(d))):'')+
-        '<p class="item-desc m3217-foot-note">仅在结束或中途退出时统一结算。</p></section>'+
+        actStatsMarkup(actCountsFrom(d.privateActLog),'自选项目统计','m3218ItemStats',false)+
+        (d.showRecords?transitionTable(transitionRows(d),false)+peerSummaryCards(d,false):'')+
+        (d.showWear?wearTable(wearRows(H().read(e,a.id),wearPlan(d)),false):'')+
+        helpFold('m3218SettleHelp',['仅在终章结束或中途退出时统一结算','扣除超出范围时自动扣至 0，不阻拦结算','中途离场无完整结局报酬','分类统计与部位明细默认折叠，可按需展开'])+'</section>'+
         '<div class="n2-street-actions m3214-stage-bottom">'+btn(d.index===6?'演出结束 · 结算':'进入下一幕','id="m3213NextAct" '+(!done?'disabled':''),true)+btn('中途退出 · 结算','id="m3213Exit"')+'</div><p id="m3213StageStatus" role="status"></p>');
       bindDisplayChoices(root,play);
       const touch=()=>d.touched.add(d.index);
@@ -429,53 +447,66 @@
         if(!live()||d.index!==2||d.privateCompleted.has(d.index+':'+d.companion))return;
         const p=d.cast.find(p=>String(p.id)===el.dataset.chooseCompanion);
         if(!p)return;
-        d.companion=p.id;d.speaker=p.id;d.invites.clear();d.privateChoices.clear();play();
+        d.companion=p.id;d.speaker=p.id;d.invites.clear();d.privateChoices.clear();d.privateOffered=false;d.privateActDraft.clear();play();
       });
       function findPeer(id){return peers.find(p=>String(p.id)===id);}
       root.querySelectorAll('[data-private-offer]').forEach(el=>el.onclick=()=>{
-        const p=findPeer(el.dataset.privateOffer);if(!live()||!eligiblePrivate(d,p)||d.privateChoices.has(p.id)||[...d.privateChoices.values()].includes('offered'))return;
-        d.privateChoices.set(p.id,'offered');d.speaker=a.id;play();
+        if(!live())return;
+        d.privateOffered=true;d.speaker=a.id;play();
       });
       root.querySelectorAll('[data-private-decline]').forEach(el=>el.onclick=()=>{
-        const p=findPeer(el.dataset.privateDecline);if(!live()||!p||d.privateChoices.get(p.id)!=='offered')return;
-        d.privateActDraft.delete(d.index+':'+p.id);d.privateChoices.set(p.id,'declined');d.speaker=p.id;play();
+        if(!live())return;
+        for(const p of peers){
+          if(!d.privateCompleted.has(d.index+':'+p.id))d.privateChoices.set(p.id,'declined');
+        }
+        d.privateOffered=false;d.privateActDraft.delete('batch:'+d.index);play();
       });
       root.querySelectorAll('[data-private-form]').forEach(form=>{
-        const p=findPeer(form.dataset.privateForm);
         const confirm=form.querySelector('[data-private-finish]');
         const summaryEl=form.querySelector('[data-private-live-summary]');
-        const ready=()=>['[data-private-self]','[data-private-peer]','[data-private-safe]'].every(sel=>Boolean(form.querySelector(sel)?.checked));
+        const peerBoxes=[...form.querySelectorAll('[data-private-peer]')];
+        const consentedIds=()=>peerBoxes.filter(b=>b.checked).map(b=>b.dataset.privatePeer);
+        const ready=()=>consentedIds().length>0&&Boolean(form.querySelector('[data-private-self]')?.checked)&&Boolean(form.querySelector('[data-private-safe]')?.checked);
         const syncLive=()=>{
-          const key=d.index+':'+p.id;
-          const count=d.privateActDraft.get(key)?.size||0;
-          const agreedCount=(form.querySelector('[data-private-peer]')?.checked?1:0)+(form.querySelector('[data-private-self]')?.checked?1:0);
-          if(summaryEl)summaryEl.innerHTML='预计本幕暂存 '+count+' 项 · 本人确认 '+agreedCount+'/2<span class="m3217-summary-sub">暂存于本场，终章或中途退出时统一结算</span>';
-          confirm.disabled=!ready()||!eligiblePrivate(d,p);
+          const pickedCount=d.privateActDraft.get('batch:'+d.index)?.size||0;
+          const yes=consentedIds().length,total=peerBoxes.length;
+          const selfYes=form.querySelector('[data-private-self]')?.checked?1:0;
+          if(summaryEl)summaryEl.textContent='预计本幕暂存 '+pickedCount+' 项 · 本人确认 '+(yes+selfYes)+'/'+(total+1);
+          confirm.disabled=!ready();
         };
         form.querySelectorAll('[data-private-type]').forEach(box=>box.addEventListener('change',()=>{
-          const key=d.index+':'+p.id;
-          let set=d.privateActDraft.get(key);if(!set){set=new Set();d.privateActDraft.set(key,set);}
+          const bkey='batch:'+d.index;
+          let set=d.privateActDraft.get(bkey);if(!set){set=new Set();d.privateActDraft.set(bkey,set);}
           if(box.checked)set.add(box.dataset.privateType);else set.delete(box.dataset.privateType);
           syncLive();
         }));
-        form.querySelector('[data-private-profile]')?.addEventListener('click',()=>{
-          if(!p?.id)return;
+        form.querySelectorAll('[data-private-profile]').forEach(btnEl=>btnEl.addEventListener('click',()=>{
+          const p=findPeer(btnEl.dataset.privateProfile);if(!p)return;
           if(typeof N().openProfile==='function')N().openProfile(p.id);
           else if(typeof ui.openProfile==='function')ui.openProfile(p.id);
           else ui.toast?.(p.name+' · '+p.age+' 岁','info');
-        });
+        }));
         form.onchange=syncLive;
         syncLive();
         confirm.onclick=()=>{
-          if(!live()||!p||!ready()||!eligiblePrivate(d,p)||d.privateChoices.get(p.id)!=='offered')return;
-          const key=d.index+':'+p.id;
-          if(d.privateCompleted.has(key))return;
-          // A single narrative fade. No detailed acts, pregnancy logic, or additional reward.
-          const allowed=new Set(sharedTypes(e,a,p));
-          const picked=[...(d.privateActDraft.get(key)||[])].filter(k=>allowed.has(k));
-          if(picked.length)d.privateActLog.set(key,picked);
-          d.privateActDraft.delete(key);
-          d.privateCompleted.add(key);d.privateChoices.set(p.id,'completed');d.speaker=a.id;d.fadePending=true;play();
+          if(!live()||!ready())return;
+          const chosenPeers=consentedIds().map(findPeer).filter(p=>eligiblePrivate(d,p)&&!d.privateCompleted.has(d.index+':'+p.id));
+          if(!chosenPeers.length)return;
+          const picked=[...(d.privateActDraft.get('batch:'+d.index)||[])];
+          // Randomly distribute checked items across all consenting adult peers
+          const buckets=new Map(chosenPeers.map(p=>[p.id,[]]));
+          for(const k of picked){
+            const target=chosenPeers[Math.floor(Math.random()*chosenPeers.length)];
+            const allowed=new Set(sharedTypes(e,a,target));
+            if(allowed.has(k))buckets.get(target.id).push(k);
+          }
+          for(const p of chosenPeers){
+            const key=d.index+':'+p.id,list=buckets.get(p.id)||[];
+            if(list.length)d.privateActLog.set(key,list);
+            d.privateCompleted.add(key);d.privateChoices.set(p.id,'completed');
+          }
+          d.privateActDraft.delete('batch:'+d.index);
+          d.privateOffered=false;d.speaker=a.id;d.fadePending=true;play();
         };
       });
       root.querySelectorAll('[data-private-care]').forEach(el=>el.onclick=()=>{
@@ -483,7 +514,7 @@
         if(!live()||!d.privateCompleted.has(key))return;
         d.care.add(key);d.speaker=p.id;play();
       });
-      root.querySelector('#m3213NextAct').onclick=()=>{if(!live()||!done)return;if(d.index===6)finish(true);else{d.index++;d.speaker=a.id;d.lastStep=null;d.steps.clear();d.invites.clear();d.privateChoices.clear();d.privateActDraft.clear();d.chat=0;play();}};
+      root.querySelector('#m3213NextAct').onclick=()=>{if(!live()||!done)return;if(d.index===6)finish(true);else{d.index++;d.speaker=a.id;d.lastStep=null;d.steps.clear();d.invites.clear();d.privateChoices.clear();d.privateActDraft.clear();d.privateOffered=false;d.chat=0;play();}};
       root.querySelector('#m3213Exit').onclick=()=>finish(false);
     }
     function finish(full){
@@ -497,10 +528,10 @@
       const root=modal('<section class="county-plan m3217-settlement"><h3>'+(full?'终章 · '+endings[result.ending]?.label:'本场已结束')+'</h3>'+
         kpiStrip(result.acts,result.privateTransitions,result.energy,result.health,result.clean)+
         '<p class="item-desc m3217-foot-note">仅计入主角档案；不涉及怀孕。</p>'+
-        actStatsMarkup(result.clubActCounts,'本场自选项目统计')+
+        actStatsMarkup(result.clubActCounts,'自选项目统计','m3218ItemStats',false)+
         displayChoices()+
-        (d.showRecords?transitionTable(result.transitions||transitionRows(d),true)+peerSummaryCards(d,true):'')+
-        (d.showWear?wearTable(result.wear,true):'')+
+        (d.showRecords?transitionTable(result.transitions||transitionRows(d),false)+peerSummaryCards(d,false):'')+
+        (d.showWear?wearTable(result.wear,false):'')+
         '<div class="m3217-reward-bar"><span>收入 <b>¥'+result.income+'</b></span><span>支出 <b>¥0</b></span><span>剧场心情 <b>+'+result.mood+'</b></span><span>剧场口碑 <b>+'+result.rep+'</b></span></div>'+
         (result.ending?'<p class="item-desc">'+endings[result.ending].line+'</p>':'')+
         '<h4>已收集线索 · '+d.clues.size+' 条</h4>'+
