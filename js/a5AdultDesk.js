@@ -44,7 +44,12 @@
     {id:'three-places',label:'三处成人场所',hint:'去过三处成人相关场所',pay:60},
     {id:'relation-board',label:'关系总览',hint:'打开过友邻、伴侣、匿名和家庭关系状态',pay:40},
     {id:'schedule-board',label:'成人日程',hint:'查看过今日与明日的场所时段',pay:40},
-    {id:'life-note',label:'生活目标',hint:'查看过当前生活目标状态',pay:40}
+    {id:'life-note',label:'生活目标',hint:'查看过当前生活目标状态',pay:40},
+    {id:'practice-three',label:'三项分类练习',hint:'完成三项不同分类的练习回合',pay:60},
+    {id:'venue-round',label:'场所回合',hint:'完成一次可选择的场所回合',pay:40},
+    {id:'follow-next',label:'次日后续',hint:'处理一次到期的回访或再约',pay:40},
+    {id:'letter-reply',label:'来信回合',hint:'完成一次来信处理选择',pay:40},
+    {id:'schedule-done',label:'日程落地',hint:'完成一项自己排进当晚的计划',pay:40}
   ];
   const mainKinds={
     street:'街景安排',nightclub:'夜店邀约',hotel:'酒店安排',contest:'酒店大赛',
@@ -61,7 +66,7 @@
     ['home','总览'],['will','意愿'],['tonight','今晚'],['week','本周'],
     ['partner','伴侣'],['ledger','台账'],['relation','关系'],['venue','场所'],
     ['places','场所一览'],['play','玩法'],['schedule','日程'],['category','分类'],
-    ['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
+    ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
   let safeTable=false,activeTab='home';
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
@@ -837,6 +842,7 @@
     const rec=read(a.id),used=mainToday(a.id),board=partnerBoard();
     const body={home:()=>renderHome(a,rec,used,board),will:()=>renderWill(a),tonight:renderTonight,week:renderWeek,
       partner:()=>renderPartner(board),ledger:renderLedger,relation:renderRelation,venue:()=>renderVenue(a),places:renderPlaces,play:renderPlay,schedule:renderSchedule,category:renderCategory,after:()=>renderAfter(rec),
+      round:()=>window.A5PlayRounds?.markup?.()||'<p class="item-desc">回合模块未加载。</p>',
       letter:renderLetters,career:renderCareer,goal:renderGoal,collect:()=>renderCollect(rec)}[activeTab]||(()=>renderHome(a,rec,used,board));
     root.innerHTML=`<section class="a5-desk" aria-label="成人安排台">
       <h2 class="section-heading">安排台 · 满 21 岁</h2>
@@ -849,6 +855,7 @@
     const feedback=msg=>{const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=msg||'';};
     const rerender=()=>render(root);
     root.querySelectorAll('[data-a5-tab]').forEach(btn=>btn.onclick=()=>{setTab(btn.dataset.a5Tab);rerender();});
+    window.A5PlayRounds?.bind?.(root,rerender);
     root.querySelectorAll('[data-a5-pref]').forEach(sel=>sel.onchange=()=>{
       const out=savePref(sel.dataset.a5Pref,sel.value);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
     });
@@ -946,5 +953,5 @@
     noteOrdinary,noteBookingMeet,noteBathCare,noteCompanionSocial,noteNeighborSocial,
     ticketSocial:()=>{const a=actor();if(applies(a))stamp(a.id,'ticket-social');},
     safeTableOn,guardAnonymous,noteAnonymous,clearSafeTable,noteLetter,noteRadioBroadcast,radioMarkup,bindRadio,
-    render,renderOffice,venueState,mainToday,read,chooseAftermath,startPause,claimStamp};
+    render,renderOffice,venueState,mainToday,read,chooseAftermath,startPause,claimStamp,setTab};
 })();
