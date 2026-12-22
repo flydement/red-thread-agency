@@ -144,6 +144,9 @@
   const people=[a,...guests];
   if(d.kind==='social'&&people.some(p=>completedToday(p.id,d.scene,d.kind)))return '有人今天已完成本街景的普通活动。';
   if(d.kind!=='social'){
+   const a5=window.A5AdultDesk,block=a5?.guardMain?.(a,d.kind==='group'?'street':'street');
+   if(block)return block;
+   if(guests.some(p=>a5?.refusedToday?.(a,d.scene,p.id,d.kind)))return '对方今天已谢绝同类邀约，明天可以再约。';
    const threshold=group?45:30;
    const unfamiliar=guests.find(p=>N().rapport(p.id)<threshold);
    if(unfamiliar)return unfamiliar.name+' 的熟悉度为 '+N().rapport(unfamiliar.id)+'/'+threshold+'，可以先参加普通活动或聊天。';
@@ -189,6 +192,8 @@
   }
   migrateLegacy();
   record(d.scene,d.kind,people.map(p=>p.id),rule.title);
+  if(d.kind==='social')window.A5AdultDesk?.noteOrdinary?.(d.scene);
+  if(d.kind!=='social')window.A5AdultDesk?.noteMain?.(a,'street');
   settledDrafts.add(d);
   return {...ok(d.kind==='social'?venues[d.scene][3]+(d.way==='twist'?' 你们试了即兴玩法。':''):'活动已完成，没有改变关系或触发生育。'),
     receipt:{sessions:1,participants:people.length,perPerson:d.kind==='social'?0:1,total:integer(counts(a.id)?.[d.scene]?.[d.kind])}};
@@ -258,7 +263,11 @@
   root.querySelector('[data-m348-close]').onclick=()=>onBack&&stillHere()?onBack(kind):ui.closeModal();
   root.querySelectorAll('[data-m348-kind]').forEach(b=>b.onclick=()=>stillHere()?again(b.dataset.m348Kind):ui.closeModal());
   root.querySelector('[data-m348-back]')?.addEventListener('click',()=>stillHere()?again(kind,guestIds,'pick','',way):ui.closeModal());
-  root.querySelector('[data-m348-cancel]')?.addEventListener('click',()=>stillHere()?again(kind,[],'pick','已取消本次，不扣费、不计数。'):ui.closeModal());
+  root.querySelector('[data-m348-cancel]')?.addEventListener('click',()=>{
+    if(!stillHere())return ui.closeModal();
+    if(kind!=='social')for(const id of guestIds)window.A5AdultDesk?.noteRefusal?.(a,scene,id,kind);
+    again(kind,[],'pick','已取消本次，不扣费、不计数。');
+  });
   const search=root.querySelector('#m348Search');
   const single=root.querySelector('#m348SingleGuest');
   let page=0;

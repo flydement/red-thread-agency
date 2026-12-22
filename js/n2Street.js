@@ -1500,9 +1500,12 @@
           const healthBlock=window.M386ExperienceDetails?.healthBlock?.(e,check.party,{activity:'contest',occurrences:100,confirmLow:true});
           if(healthBlock)return back({ok:false,msg:healthBlock});
           if(price!==adultFee(actor,contestPrice))return back({ok:false,msg:'费用已变化，请重新确认。'});
+          const a5contest=window.A5AdultDesk?.guardMain?.(actor,'contest');
+          if(a5contest)return back({ok:false,msg:a5contest});
           submit.disabled=true;
           if(!model.pay(price,actor.id,{source})){sync();return;}
           const trips=window.M3Experience.recordContest(e,check.party[0],check.party);
+          window.A5AdultDesk?.noteMain?.(actor,'contest');
           model.save();ui.renderAll?.();
           openPanel(ui,'百人大赛 · 已完成',actor,'<p class="n2-street-note" role="status">已支付 '+cash(price)+'。'+
             safe(ui,check.party.map(p=>p.name).join('、'))+'：每位总次数 +'+trips+'、百人大赛场次 +1。</p>'+
@@ -1602,6 +1605,8 @@
           const energy=energyQuote();
           if(energy.reason){sync();ui.toast?.(energy.reason,'warn');return;}
           if(price!==adultFee(actor,terms.hotel.price))return hotelConsent(ui,actor,guests,invite);
+          const a5hotel=window.A5AdultDesk?.guardMain?.(actor,'hotel');
+          if(a5hotel){ui.toast?.(a5hotel,'warn');return;}
           submit.disabled=true;
           if(!model.pay(price)){
             ui.toast?.('当前钱包余额不足，本次没有扣款。','warn');sync();return;
@@ -1613,6 +1618,7 @@
             note=model.hotelPregnancy?.(actor,guests[0],[actor.id,guests[0].id])?.msg||'本次未触发生育剧情。';
           }
           model.recordHotelCheckin?.(participants,'宜家酒店');
+          window.A5AdultDesk?.noteMain?.(actor,'hotel');
           window.M386ExperienceDetails.withActivity(window.GameEngine,participants,root,()=>
             window.PrivateHistory?.recordMany?.(window.GameEngine,participants,{unprotected:agreedRisk,activity:'hotel'}));
           const xpNote=participants.map(p=>xp?.settle(p)||'').filter(Boolean).join(' ');

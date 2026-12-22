@@ -3190,7 +3190,7 @@
           ${familyAlerts.length&&(group==='all'||group==='family')?`<div class="county-grid outside-alerts">${familyAlerts.map(({marriage,row})=>`<article class="county-card county-private task-list-row"><strong>家庭协商 · ${row.state==='discovered'?'关系已曝光':'需要回顾压力下的安排'}</strong><p>${this.escapeAttr(marriage.male.name+' 与 '+marriage.female.name)}有一件待协商的家庭事项。</p><button type="button" class="btn-subtle btn-xs" data-outside-mid="${this.escapeAttr(marriage.id)}" data-outside-id="${this.escapeAttr(row.id)}">查看三方意愿</button></article>`).join('')}</div>`:''}
           ${b.adults&&(group==='all'||group==='private-companion')?this.renderPrivateCompanionMail(eng):''}
           <div class="county-grid">${events.length?events.map(({row,ev,pair,mature})=>`<article class="county-card task-list-row ${mature?'county-private':''}">
-            <div><strong>${ev.title}</strong><span class="task-list-status ${s.day-row.day>=5?'tone-danger':''}">${mature?'18+ '+c.adultTopics[c.topicOf(ev)]:'街坊来信'} · ${s.day-row.day>=5?'今日到期':'剩 '+(5-(s.day-row.day))+' 天'}</span></div>
+            <div><strong>${ev.title}</strong><span class="task-list-status ${s.day-row.day>=5?'tone-danger':''}">${mature?'18+ '+c.adultTopics[c.topicOf(ev)]:'街坊来信'} · ${s.day-row.day>=5?'今日到期':(mature&&5-(s.day-row.day)<=2?'即将过期 · ':'')+'剩 '+(5-(s.day-row.day))+' 天'}</span></div>
             ${pair?`<p><b>${this.escapeAttr(pair.male.name)} 与 ${this.escapeAttr(pair.female.name)}</b> · ${row.married?'已婚':'交往中'}</p>`:''}<p>${ev.desc}</p>
             <div class="county-choices task-list-actions">${ev.choices.map((option,i)=>`<button type="button" class="btn-subtle btn-xs task-list-action" data-county-choice="${row.id}" data-idx="${i}" ${option.cost>s.money?'disabled':''}>${option.label}${option.cost?' · ¥'+option.cost:''}</button>`).join('')}
             <button type="button" class="btn-subtle btn-xs task-list-action" data-county-choice="${row.id}" data-idx="-1">跳过</button></div></article>`).join(''):group==='private-companion'?(privateLetters.length?'':'<p class="item-desc task-list-empty">暂无待处理的私密沟通邀请。</p>'):'<p class="item-desc task-list-empty">这个分类暂无待处理来信。</p>'}</div>
@@ -3229,7 +3229,11 @@
         }
         run(()=>window.MarriageReconciliation.resolve(eng,m.id,method));
       }));
-      pane.querySelectorAll('[data-county-choice]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.resolve(eng,btn.dataset.countyChoice,Number(btn.dataset.idx)))));
+      pane.querySelectorAll('[data-county-choice]').forEach(btn=>btn.addEventListener('click',()=>run(()=>{
+        const out=c.resolve(eng,btn.dataset.countyChoice,Number(btn.dataset.idx));
+        if(out?.ok)window.A5AdultDesk?.noteLetter?.();
+        return out;
+      })));
       pane.querySelectorAll('[data-county-filter]').forEach(btn=>btn.addEventListener('click',()=>{this.countyFilter=btn.dataset.countyFilter;this.renderManage();pane.querySelector(`[data-county-filter="${this.countyFilter}"]`)?.focus();}));
       pane.querySelectorAll('[data-county-collab]').forEach(btn=>btn.addEventListener('click',()=>run(()=>c.collabStart(eng,btn.dataset.countyCollab))));
       pane.querySelector('#countyCollabClaim')?.addEventListener('click',()=>run(()=>c.finishCollab(eng,'claim')));

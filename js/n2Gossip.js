@@ -143,7 +143,7 @@
       ${isHost?`
         ${heritage?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3213HeritageHost">古城故事汇</button></div>`:''}
         ${oldTown?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3205OldTownHost">${oldTownOpen?'古城故事汇':'和沈老私下聊聊 · 解锁古城故事汇'}</button></div>`:''}
-        ${stageEntry?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}">${stageEntry[1]}</button></div>`:''}
+        ${stageEntry?(actor.age>=21?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}Watch">只观看 · ${stageEntry[1]}</button><button type="button" class="btn-subtle" id="${stageEntry[0]}Perform">申请登台 · ${stageEntry[1]}</button></div>`:`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}">${stageEntry[1]}</button></div>`):''}
         ${streetGuide(ui,sc,npc)}
         ${row.helped===day?`<p class="n2-earned">今日已帮忙 · ${story.stamp}</p>`:
           `<div class="n2-replies"><h3>搭把手 · 收集「${story.stamp}」</h3>
@@ -233,7 +233,7 @@
         open(ui,npcId,msg||feedback,clue,result);
       });
     });
-    if(stageEntry)pane.querySelector('#'+stageEntry[0])?.addEventListener('click',()=>{
+    const openStage=(mode='')=>{
       if(!active())return;
       const offset=document.getElementById('modalSheet')?.scrollTop||0;
       const reopen=()=>{
@@ -242,12 +242,17 @@
         document.getElementById('modalSheet').scrollTop=offset;
         document.getElementById(stageEntry[0])?.focus({preventScroll:true});
       };
-      if(stageEntry[0]==='m3153Backroom')window.M394Theatre.openBackroom(ui,reopen);
-      else if(stageEntry[0]==='m3162MarketStage')window.M394Theatre.openMarket(ui,reopen);
-      else if(stageEntry[0]==='m3189ParkTheatreHost')window.M394Theatre.openPark(ui,reopen);
+      if(stageEntry[0]==='m3153Backroom')window.M394Theatre.open(ui,reopen,mode,null,'backroom');
+      else if(stageEntry[0]==='m3162MarketStage')window.M394Theatre.open(ui,reopen,mode,null,'market');
+      else if(stageEntry[0]==='m3189ParkTheatreHost')window.M394Theatre.open(ui,reopen,mode,null,'park');
       else if(stageEntry[0]==='m3169IndustryStage')window.M3169IndustryStage.open(ui,reopen);
-      else window.M394Theatre.open(ui,reopen);
-    });
+      else window.M394Theatre.open(ui,reopen,mode);
+    };
+    if(stageEntry){
+      pane.querySelector('#'+stageEntry[0])?.addEventListener('click',()=>openStage());
+      pane.querySelector('#'+stageEntry[0]+'Watch')?.addEventListener('click',()=>openStage('watch'));
+      pane.querySelector('#'+stageEntry[0]+'Perform')?.addEventListener('click',()=>openStage('perform'));
+    }
     pane.querySelector('#m389ClubOpen')?.addEventListener('click',()=>{if(active())window.M389Nightclub.open(ui,()=>open(ui,npcId));});
     pane.querySelector('#m332NightOpen')?.addEventListener('click',()=>{if(active())window.M3NeonMeet.open(ui,'',()=>open(ui,npcId));});
     pane.querySelector('#m333TeaOpen')?.addEventListener('click',()=>{if(active())window.M3TeaTable.open(ui,'',()=>open(ui,npcId));});

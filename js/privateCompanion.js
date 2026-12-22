@@ -399,6 +399,7 @@
     const summary=`${choice.label}：社交好感 +${next-previous}。${choice.cost?'已支出 ¥'+choice.cost+'。':''}`;
     r.affinity=next;
     countAction(r,kind);
+    if((left.person.age>=21||right.person.age>=21)&&next<60)window.A5AdultDesk?.noteCompanionSocial?.();
     eng.saveGame();
     return {ok:true,affinity:next,count:r.count,chatCount:r.chatCount||0,giftCount:r.giftCount||0,msg:summary+'不计入私密沟通次数。'};
   }

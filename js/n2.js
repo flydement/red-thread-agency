@@ -1192,6 +1192,7 @@
         <button class="btn-subtle n2-items-shortcut" id="n2MyItemsBtn" type="button"><strong>我的物品</strong><small>${(()=>{const cnt=window.N2Items?.totalCount?.(a.id)||0;return cnt?`共 ${cnt} 件 · 点击查看与使用`:`查看道具与使用去向`;})()}</small></button>
         <button class="btn-subtle n2-secret-shortcut" id="n2UnspokenSecretsBtn" type="button"><strong>🔒 不能说的秘密</strong><small>${(()=>{const n=getUnspokenSecrets(a.id).length;return n?`已藏 ${n} 条 · 全局同步`:'点开添加私有属性 · 全局同步';})()}</small></button>
         <button class="btn-subtle" data-n2-section="neighbors" type="button"><strong>友邻与台账</strong><small>${adultOn?'友邻·伴侣·匿名·第三者':'点击开启成人关系玩法'}</small></button>
+        ${a.age>=21&&adultOn?`<button class="btn-subtle" data-n2-section="a5-desk" type="button"><strong>安排台</strong><small>满 21 岁 · 意愿、今晚、事后与收集</small></button>`:''}
         <button class="btn-subtle" id="n2OpenSandboxBtn" type="button"><strong>沙盒与存档</strong><small>${inSandbox?'测试沙盒中 · 工具箱':'进入独立沙盒测试'}</small></button>
       </div></section>`;
   }
@@ -1207,7 +1208,8 @@
         <button type="button" class="btn-primary" id="n2RadioBroadcast">支付 ¥3,000 随机播报</button>
       </div>
       ${window.GossipRadio?.pickerMarkup()||''}
-      <p class="item-desc" id="n2RadioFeedback" role="status"></p>`}
+      <p class="item-desc" id="n2RadioFeedback" role="status"></p>
+      ${window.A5AdultDesk?.radioMarkup?.()||''}`}
       <h3>最近公开播报 (${reports.length})</h3>
       ${reports.length?`<ul class="item-desc">${reports.map(r=>`<li>第 ${Number(r.day)||0} 天 · 【${esc(r.district||'临江')}】${esc(r.story||'')}${esc(r.outcome||'')}</li>`).join('')}</ul>`:'<p class="item-desc">暂无电台播报记录。</p>'}
     </section>`;
@@ -1220,6 +1222,7 @@
       }
       const payer=usePersonal?{debit:n=>pay(n,a.id,{source:'personal'}),refund:n=>credit(n,a.id,{source:'personal'})}:null;
       const out=window.GossipRadio.broadcast(e,e.state.currentScene,Math.random,key,payer);
+      if(out.ok)window.A5AdultDesk?.noteRadioBroadcast?.();
       ui.toast(out.msg,out.ok?'jade':'warn');
       renderPersonalRadio(ui,el,nav,a);
       const fb=el.querySelector('#n2RadioFeedback');if(fb)fb.textContent=out.msg;
@@ -1227,6 +1230,7 @@
     };
     el.querySelector('#n2RadioBroadcast')?.addEventListener('click',()=>submitRadio(null));
     if(adultOn)window.GossipRadio?.bindPicker(el,e,e.state.currentScene,submitRadio);
+    window.A5AdultDesk?.bindRadio?.(el);
   }
   function personalFriendRows(eng,id){
     const regular=Array.isArray(eng.state.friends)?eng.state.friends:[];
@@ -1328,6 +1332,7 @@
       ${navBtn('outside','第三者'+(outCount!=null?' ('+outCount+')':''))}
       ${navBtn('monastic','出家 ('+monCount+')')}
       ${navBtn('radio','八卦电台')}
+      ${a.age>=21&&adultOn?navBtn('a5-desk','安排台'):''}
     </div>`;
     const marriageReturn=adultOn&&['outside','private-companion'].includes(sub)?
       '<div class="county-choices m3123-ledger-return"><button type="button" class="btn-subtle" data-m3123-marriage-back>返回婚姻与隐情</button></div>':'';
@@ -1347,6 +1352,9 @@
       ui.renderMonasticLedger(el,nav,{actorId:a.id});
     }else if(ui.activeTab==='manage'&&sub==='radio'){
       renderPersonalRadio(ui,el,nav,a);
+    }else if(ui.activeTab==='manage'&&sub==='a5-desk'){
+      el.innerHTML=`<section class="n2-panel n2-town">${nav}<div id="a5DeskRoot"></div></section>`;
+      window.A5AdultDesk?.render(el.querySelector('#a5DeskRoot'));
     }else {
       const desk=window.N2Desk;
       let content='';

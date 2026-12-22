@@ -1,0 +1,8 @@
+.a5-desk{min-width:0;overflow-wrap:anywhere}
+.a5-tabs{margin:8px 0 12px}
+.a5-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0}
+.a5-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;border-bottom:1px solid #e1d4c1;padding:6px 0}
+.a5-row>span{flex:1;min-width:0}
+.a5-row>button,.a5-row>select,.a5-row>strong{flex:none;max-width:100%}
+.a5-radio-follow{margin:10px 0}
+@media(min-width:760px){.a5-list{grid-template-columns:repeat(2,minmax(0,1fr))}}

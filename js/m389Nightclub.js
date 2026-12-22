@@ -46,6 +46,8 @@
   function invite({sober=false,rng=Math.random}={}){
     const c=context();
     if(!c||c.row?.stage!=='social')return fail('没有可用的入场记录。');
+    const a5=window.A5AdultDesk?.guardMain?.(c.a,'nightclub');
+    if(a5)return fail(a5);
     if(sober!==true)return fail('请本人先确认清醒并愿意主动发起。');
     const candidateIds=candidates(c,rng);
     if(!candidateIds.length)return fail('今晚没有共同接受类型、且可以接受邀约的成年对象。未计次。');
@@ -55,7 +57,9 @@
   function stop(){
     const c=context();
     if(!c||!['social','offered'].includes(c.row?.stage))return fail('本张票已结束。');
-    return saveRow(c,{...c.row,stage:'closed'})?ok('本张票已结束，没有新增经历。'):fail('存档失败，请重试。');
+    const saved=saveRow(c,{...c.row,stage:'closed'});
+    if(saved&&c.row?.stage==='social')window.A5AdultDesk?.ticketSocial?.();
+    return saved?ok('本张票已结束，没有新增经历。'):fail('存档失败，请重试。');
   }
   const choices=r=>Array.isArray(r?.candidateIds)?[...new Set(r.candidateIds.filter(id=>typeof id==='string'))].slice(0,5):r?.peer?[r.peer]:[];
   const legacyCount=r=>!Array.isArray(r?.candidateIds)&&Number.isSafeInteger(r?.occurrences)&&r.occurrences>=1&&r.occurrences<=5?r.occurrences:1;
@@ -148,6 +152,7 @@
       const pregnancy=unprotected?conception(c,qualifying,roster,rng):'';
       for(const [id,cost] of costs)if(cost)N().setEnergy(id,oldEnergy.get(id)-cost);
       c.p[key]={...r,stage:'done',unprotected,completed,selectedCount:selected.length,partitioned:true,...(pregnancy?{pregnancy}:{})};
+      window.A5AdultDesk?.noteMain?.(c.a,'nightclub');
       return ok('已完成 '+completed.length+' 位对象的邀约。');
     };
     if(window.R4Tx?.runBatch){

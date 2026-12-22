@@ -130,6 +130,7 @@
   if(action==='arrive'&&r.status==='booked'){
    const todayBonus=rows().some(x=>x!==r&&x.day===r.day&&(has(x,a.id)||has(x,b.id))&&['met','closed','done'].includes(x.status));
    r.status='met';record(a.id,'dates');record(b.id,'dates');
+   window.A5AdultDesk?.noteBookingMeet?.();
    const p=plan(r.scene,r.choice),pts=todayBonus?0:N().gainRapport(b.id,p[3],{affection:false});
    return good(p[4]+' 熟悉度 +'+pts+'。签到不计亲密经历。');
   }

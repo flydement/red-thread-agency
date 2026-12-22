@@ -56,6 +56,7 @@
       p[key]=state.day;
       window.M3Settlement?.note(e,[a],'古城故事汇 · 互动结算',false,true);
       if(N().save()===false){rollback();return fail('存档未写入，入口和记录未改变。');}
+      window.A5AdultDesk?.noteMain?.(a,'oldtown');
       return {ok:true,msg:'古城故事汇已解锁，今天可以重复进场。'};
     }catch{rollback();return fail('未能保存，入口和记录未改变。');}
   }
@@ -97,6 +98,8 @@
       if(!fresh.ok||JSON.stringify(q)!==JSON.stringify(fresh)){
         finish.disabled=true;status.textContent=fresh.msg||'精力或健康状态已变化，请重新确认。';return;
       }
+      const a5=window.A5AdultDesk?.guardMain?.(a,'oldtown');
+      if(a5){finish.disabled=true;status.textContent=a5;return;}
       finish.disabled=true;
       const result=settle(e,a,b,fresh,type);
       if(!result.ok){status.textContent=result.msg;finish.disabled=!ready();return;}

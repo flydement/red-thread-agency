@@ -107,6 +107,7 @@
     const cross=[a.person,b.person].some((p,i)=>p.neighborAffairPreference!==false&&eng.crossMarriageAffinity?.(p,[b.person,a.person][i]));
     const gain=Math.min(100-(entry.affection||30),option.gain+(cross?3:0)+(window.RelationshipBackground?.pair(a.person,b.person)||0));
     entry.affection=(entry.affection||30)+gain;
+    if((a.person.age>=21||b.person.age>=21)&&entry.affection<70)window.A5AdultDesk?.noteNeighborSocial?.();
     option.commit?.(entry);
     return saveNote(eng,entry,`${option.label}：${a.person.name}与${b.person.name}的好感 +${gain}（${entry.affection}/100）。`,{id:entry.id});
   }

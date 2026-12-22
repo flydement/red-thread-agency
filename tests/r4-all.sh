@@ -12,6 +12,7 @@ node tests/r4-61-m3-copy.cjs
 node tests/r4-62-confirm-context.cjs
 node tests/r4-65-ledger-audit.cjs
 node tests/r4-74-town.cjs
+node tests/a5-adult-desk.cjs
 node tests/r4-74-town-browser.cjs
 node tests/r4-75-confirm-layout.cjs
 node tests/m333-tea-table.cjs

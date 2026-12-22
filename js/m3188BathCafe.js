@@ -61,6 +61,8 @@
   function begin(mode,rng=Math.random){
     const a=N()?.actor(),e=E();
     if(!Object.hasOwn(modeName,mode)||!canPlay(a)||!allowed(e))return fail('此活动仅在开启成人剧情后向成年角色开放。');
+    const a5=window.A5AdultDesk?.guardMain?.(a,'bath');
+    if(a5)return fail(a5);
     if(!window.RelationshipOrientation?.acceptsGender(a,a.gender==='F'?'M':'F')||a.privateDailyIntimacyPreference===false)
       return fail('当前角色的意愿或取向不符合异性邀约条件。');
     const stat=clamp(N().effectiveStat(a.id,mode==='show'?'flirt':'appeal'));
@@ -204,6 +206,7 @@
       p.personalBalance=balance;
       return fail('存档未写入，费用和状态均未变动。');
     }
+    window.A5AdultDesk?.noteBathCare?.();
     return {ok:true,msg:'已一次办理 '+quotes.length+' 项，共支付 '+yen(totalPrice)+'。'+notes.join('；')+'。'};
   }
   const restored=(o,k,had,value)=>had?o[k]=value:delete o[k];
@@ -273,6 +276,7 @@
       }
       if(reward&&!N().credit(reward,a.id,personal))return {ok:false};
       window.M3Settlement?.note(e,[a],draft.pool?(draft.duo?'池边二对一结算':'池边一对一结算'):'二楼小馆结算',false,!draft.pool);
+      window.A5AdultDesk?.noteMain?.(a,'bath');
       return {ok:true,reward,total,people:plans.length,msg:'已完成 '+plans.length+' 位对象、'+total+' 项。'+(reward?'个人钱包到账 '+yen(reward)+'。':'不扣钱包。')};
     };
     const cleanupTemps=()=>{for(const {p,temp} of plans)if(temp)delete state.n2?.profiles?.['p:'+p.id];};

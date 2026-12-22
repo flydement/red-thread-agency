@@ -319,6 +319,8 @@
         lines:programs.map(key=>({label:types[key],total:0}))};
       s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
       window.M3Settlement?.note(e,[c.a],'公园小剧场结算',true);
+      if(mode==='watch'&&!interact.length)window.A5AdultDesk?.watchVenue?.(c.a.id,'park');
+      if(mode==='perform')window.A5AdultDesk?.noteMain?.(c.a,'theatre');
       return {ok:true,receipt};
     };
     if(window.R4Tx?.runBatch){
@@ -338,6 +340,10 @@
     if(!c||!expected||expected.day!==c.day||expected.id!==c.a.id||expected.serial!==(c.last?.serial??0))
       return fail('页面已过期或本场已经结算，请重新打开剧场。');
     const {mode,programs,confirmed,lead}=view;
+    if(mode==='perform'){
+      const a5=window.A5AdultDesk?.guardMain?.(c.a,'theatre');
+      if(a5)return fail(a5);
+    }
     if(!allTypes(programs,c.venue)||!uniq(confirmed))return fail('请选择本场地开放的节目，并逐人确认。');
     const byId=new Map(N().people().map(p=>[p.id,p]));
     let star,watch,interact,charge=0;
@@ -415,6 +421,8 @@
       undoHealth=health?.applyBatch(wear)??(()=>{});
       s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
       window.M3Settlement?.note(c.e,[c.a],'小剧场结算',true);
+      if(mode==='watch'&&!interact.length)window.A5AdultDesk?.watchVenue?.(c.a.id,c.venue);
+      if(mode==='perform')window.A5AdultDesk?.noteMain?.(c.a,'theatre');
       return {ok:true,receipt};
     };
     if(window.R4Tx?.runBatch){

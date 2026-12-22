@@ -298,6 +298,10 @@
     const venue=window.AnonymousVenues.get(venueId);
     if(!venue)return fail('请选择可用的场地。');
     if (!['safe','paid_safe','risk','guaranteed'].includes(mode)) return fail('请选择有效的安排。');
+    const a5safe=window.A5AdultDesk?.guardAnonymous?.(mode);
+    if(a5safe)return fail(a5safe);
+    const a5main=window.A5AdultDesk?.guardMain?.(identity(),'anonymous');
+    if(a5main)return fail(a5main);
     if (!Array.isArray(ids) || ids.length < minimum || ids.length > maximum || new Set(ids).size !== ids.length)
       return fail('请选择 2–5 位不同的成年角色。');
     const options = new Map(candidates(eng).map(p => [p.id,p]));
@@ -306,8 +310,10 @@
     if(actor&&ids[0]!==actor.id)return fail('当前身份必须是第一位参与者。');
     if(group.some(p=>!p)){
       const current=roster(eng);
-      if(ids.some(id=>anonRules(eng,id,current.get(id)||[]).willing===0))
+      if(ids.some(id=>anonRules(eng,id,current.get(id)||[]).willing===0)){
+        window.A5AdultDesk?.noteAnonymous?.(false,true);
         return fail('有参与者谢绝了匿名者活动，未扣费、未记次。');
+      }
       return fail('有角色目前不符合参加条件，未扣费、未记次。');
     }
     if(!compatibleGroup(eng,ids))return fail(registeredReason);
@@ -383,6 +389,7 @@
       if (starts.length) eng.state.anonymousPregnancies = [...pregnancies(eng),...starts.map(p=>({motherId:p.id,dueDay}))];
     }
     if(payment?.personal)payment.credit();
+    window.A5AdultDesk?.noteAnonymous?.(true,false);
     const flirtReward=window.N2?.awardFlirtBonus?.(group,'匿名活动')||{total:0,msg:''};
     eng.saveGame();
     const paid=guaranteed?guaranteedPay.summary:payment?.personal?payment.summary:'已支付 '+money(sharedCost)+' 游戏经费';
@@ -660,6 +667,7 @@
       <header class="m342-ledger-head"><div class="county-title"><h2 class="section-heading">匿名者台账</h2>
         ${actor?`<span class="county-tag">${escape(actor.name)} · 当前身份</span>`:''}</div>
         ${actor&&active(eng)?`<p class="item-desc" id="anonymousPersonalCount">本人已登记 ${count(eng,actor.id)} 次</p>`:''}</header>
+      ${window.A5AdultDesk?.safeTableOn?.()?'<p class="item-desc">当前是只交流桌：只接受安全交流档，有人拒绝则全桌停止。</p>':''}
       ${!active(eng)?'<p class="item-desc">请在县城来信开启成人关系与家庭剧情。</p>':!people.length?
       '<p class="item-desc">当前没有可选择的成年角色。</p>':actor&&!people.some(p=>p.id===actor.id)?
       '<p class="item-desc">当前身份不能参加成人匿名交流。请切换到符合条件且愿意的成年角色。</p>':`<p class="item-desc">选择 2–5 位彼此没有在册关系的成年人。完成后每人按同场其他参与者人数计次，不计自己；例如 4 人场每人记 3 次。台账只显示本人累计次数。</p>
