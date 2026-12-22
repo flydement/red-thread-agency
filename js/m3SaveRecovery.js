@@ -93,6 +93,22 @@
    if(r.status==='found'&&r.slot)actions.append(link('尝试打开此档',home(r.slot)));
    if(actions.childElementCount)card.append(actions);panel.append(card);
   }
+  const diagBox=elem('section');diagBox.className='county-plan';diagBox.id='m349Diagnostic';
+  const diagStatus=elem('p');diagStatus.className='item-desc';diagStatus.setAttribute('role','status');
+  const diagArea=elem('textarea');diagArea.readOnly=true;diagArea.rows=6;diagArea.setAttribute('aria-label','脱敏诊断信息');
+  diagArea.style.cssText='display:none;width:100%;box-sizing:border-box';
+  const copyDiag=btn('复制脱敏诊断信息',async()=>{
+   const text=JSON.stringify(buildDiagnosticReport(),null,2);
+   try{
+    if(!navigator.clipboard?.writeText)throw new Error();
+    await navigator.clipboard.writeText(text);
+    diagStatus.textContent='已复制脱敏诊断信息（不含姓名、关系明细或正文）。';
+   }catch{
+    diagArea.style.display='block';diagArea.value=text;diagArea.focus();diagArea.select();
+    diagStatus.textContent='浏览器未允许自动复制，已选中脱敏诊断信息，可长按复制。';
+   }
+  });
+  diagBox.append(copyDiag,diagArea,diagStatus);panel.append(diagBox);
   if(reason==='manual')panel.append(link('回到 R4',home()));
   if(reason==='other'&&rows[0].status==='absent'&&rows[1].status==='found'){
    const url=new URL(home('normal'));url.searchParams.set('empty','1');

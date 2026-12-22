@@ -104,6 +104,23 @@
           const raw = typeof payload.raw === 'string' ? payload.raw : JSON.stringify(payload.data);
           const packed = packM3Z1(raw);
           result = { packed, rawChars: raw.length, packedChars: packed.length };
+        } else if (task === 'searchPeople') {
+          const rows = Array.isArray(payload.people) ? payload.people : [];
+          const q = String(payload.query || '').normalize('NFKC').toLowerCase().trim();
+          const terms = q ? q.split(/\\s+/) : [];
+          const starOnly = Boolean(payload.starOnly);
+          const ids = [];
+          for (let i = 0; i < rows.length; i++) {
+            const p = rows[i];
+            if (!p || !p.id) continue;
+            if (starOnly && !p.starred) continue;
+            if (!terms.length) { ids.push(p.id); continue; }
+            const text = String([p.name, p.job, p.district, p.dossierGroup].join(' ')).normalize('NFKC').toLowerCase();
+            let ok = true;
+            for (let t = 0; t < terms.length; t++) { if (!text.includes(terms[t])) { ok = false; break; } }
+            if (ok) ids.push(p.id);
+          }
+          result = { ids, total: ids.length };
         } else {
           throw new Error('Unknown task: ' + task);
         }
@@ -326,6 +343,26 @@
       return { ok: true, workerUsed: false, ms, version, result: { packed, rawChars: raw.length, packedChars: packed.length } };
     }
 
+    if (task === 'searchPeople') {
+      const rows = Array.isArray(payload.people) ? payload.people : [];
+      const q = String(payload.query || '').normalize('NFKC').toLowerCase().trim();
+      const terms = q ? q.split(/\s+/) : [];
+      const starOnly = Boolean(payload.starOnly);
+      const ids = [];
+      const done = await runChunked(rows, 200, p => {
+        if (!p || !p.id) return;
+        if (starOnly && !p.starred) return;
+        if (!terms.length) { ids.push(p.id); return; }
+        const text = String([p.name, p.job, p.district, p.dossierGroup].join(' ')).normalize('NFKC').toLowerCase();
+        if (terms.every(word => text.includes(word))) ids.push(p.id);
+      }, { isCancelled: isStale });
+      if (!done.ok) return finishFallbackAbort(jobId);
+      const ms = Math.round(performance.now() - t0);
+      statsCounters.lastMs = ms;
+      statsCounters.lastUsedWorker = false;
+      return { ok: true, workerUsed: false, ms, version, result: { ids, total: ids.length } };
+    }
+
     return { ok: false, code: 'unknown_task' };
   }
 
@@ -352,6 +389,13 @@
 
   const computeStats = (members, opts) =>
     dispatch('stats', { members: (members || []).map(m => ({ district: m?.district, gender: m?.gender, age: m?.age })) }, opts);
+
+  const searchPeople = (people, { query = '', starOnly = false, ...opts } = {}) =>
+    dispatch('searchPeople', {
+      people: (people || []).map(p => ({ id: p?.id, name: p?.name, job: p?.job, district: p?.district, dossierGroup: p?.dossierGroup, starred: Boolean(p?.starred) })),
+      query,
+      starOnly
+    }, opts);
 
   const scorePairs = (males, females, { limit = 10, ...opts } = {}) =>
     dispatch('scorePairs', {
@@ -383,6 +427,7 @@
     bestPreference,
     rankPreferences: scores=>dispatch('preference',{scores},{channel:'recommendation'}),
     computeStats,
+    searchPeople,
     scorePairs,
     exportJson,
     compressSave,

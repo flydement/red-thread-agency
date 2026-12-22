@@ -134,20 +134,37 @@
     const wear=health?.batch(planned.map(item=>({person:c.a,counts:item.acts,occurrences:item.occurrences})))||[];
     const warn=health?.checkWear(c.e,wear,{confirmLow:true});
     if(warn)return fail(warn);
-    c.e.state.m36Experience={...before};
-    const sessionPeers={id:c.a.id,count:new Set(planned.map(r=>r.id)).size};
-    for(const item of planned){
-      const {id,occurrences,acts}=item,b=guests.find(p=>p.id===id);
-      if(!b||!window.PrivateHistory.recordMany(c.e,[c.a,b],{occurrences,activity:'club',unprotected,
-        clubActCounts:acts,sessionPeers,groupSkipIds:completed.length?[c.a.id]:[]}))return rollback();
-      if(acts.vaginal)qualifying.push(b);
-      completed.push({peer:b.id,name:b.name,occurrences,acts});
+    const commitNightclub=()=>{
+      c.e.state.m36Experience={...before};
+      const sessionPeers={id:c.a.id,count:new Set(planned.map(r=>r.id)).size};
+      for(const item of planned){
+        const {id,occurrences,acts}=item,b=guests.find(p=>p.id===id);
+        if(!b||!window.PrivateHistory.recordMany(c.e,[c.a,b],{occurrences,activity:'club',unprotected,
+          clubActCounts:acts,sessionPeers,groupSkipIds:completed.length?[c.a.id]:[]}))return rollback();
+        if(acts.vaginal)qualifying.push(b);
+        completed.push({peer:b.id,name:b.name,occurrences,acts});
+      }
+      undoHealth=health?.applyBatch(wear)??(()=>{});
+      const pregnancy=unprotected?conception(c,qualifying,roster,rng):'';
+      for(const [id,cost] of costs)if(cost)N().setEnergy(id,oldEnergy.get(id)-cost);
+      c.p[key]={...r,stage:'done',unprotected,completed,selectedCount:selected.length,partitioned:true,...(pregnancy?{pregnancy}:{})};
+      return ok('已完成 '+completed.length+' 位对象的邀约。');
+    };
+    if(window.R4Tx?.runBatch){
+      const out=window.R4Tx.runBatch('nightclub',{
+        lockKey:'nightclub:'+c.a.id+':'+(r.ticket??c.day),
+        snapshotTargets:[{obj:c.e.state,fields:['m36Experience']},{obj:c.p,fields:[key]}],
+        apply:commitNightclub,
+        save:()=>N().save(),
+        onRollback:rollback,
+        failMsg:'这次没有写入存档，次数和孕期都未变动。'
+      });
+      return out.ok?ok(out.msg):fail(out.msg);
     }
-    undoHealth=health?.applyBatch(wear)??(()=>{});
-    const pregnancy=unprotected?conception(c,qualifying,roster,rng):'';
-    for(const [id,cost] of costs)if(cost)N().setEnergy(id,oldEnergy.get(id)-cost);
-    if(!saveRow(c,{...r,stage:'done',unprotected,completed,selectedCount:selected.length,partitioned:true,...(pregnancy?{pregnancy}:{})}))return rollback();
-    return ok('已完成 '+completed.length+' 位对象的邀约。');
+    const res=commitNightclub();
+    if(!res.ok)return res;
+    if(!saveRow(c,c.p[key]))return rollback();
+    return res;
   }
   function open(ui,back,result=null,inputs={}){
     const c=context();

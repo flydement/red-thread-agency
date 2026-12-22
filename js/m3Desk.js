@@ -6,23 +6,48 @@
   const metrics = {totalIncome:'收入',totalExpense:'支出',totalDeals:'成单',divorces:'离婚',births:'出生'};
   const button = (label, attr) => `<button type="button" class="btn-subtle" ${attr}>${esc(label)}</button>`;
 
+  const demoCounts = state => {
+    const seen = new Map();
+    const add = p => { if (p?.id && !seen.has(p.id)) seen.set(p.id, p); };
+    for (const p of state?.members || []) add(p);
+    for (const rows of [state?.marriages, state?.dating, state?.friends]) {
+      for (const row of rows || []) { if (row?.male) add(row.male); if (row?.female) add(row.female); }
+    }
+    let adultCount = 0, matchableCount = 0;
+    for (const p of seen.values()) {
+      if (Number.isFinite(p.age) && p.age >= 18) {
+        adultCount++;
+        if (p.status === 'single' && !p.dead && !p.deceased) matchableCount++;
+      }
+    }
+    return {adultCount, matchableCount};
+  };
   function annual(state) {
     const base = state.annualBase || {};
     const report = {year:state.year, partial:base.partial};
     for (const key of Object.keys(metrics)) report[key] = (state.stats[key] || 0) - (base[key] || 0);
+    const cur = demoCounts(state);
+    report.newAdults = Number.isFinite(base.adultCount) ? Math.max(0, cur.adultCount - base.adultCount) : 0;
+    report.newlyMatchable = Number.isFinite(base.matchableCount) ? Math.max(0, cur.matchableCount - base.matchableCount) : 0;
     return report;
   }
   function recordYear(state, summary) {
     if (!Array.isArray(state.annualReports)) state.annualReports = [];
+    const cur = demoCounts(state);
     state.annualReports.unshift({...annual(state), rank:summary.rankTitle, prize:summary.prize});
-    state.annualBase = Object.fromEntries(Object.keys(metrics).map(key => [key,state.stats[key] || 0]));
+    state.annualBase = {
+      ...Object.fromEntries(Object.keys(metrics).map(key => [key,state.stats[key] || 0])),
+      adultCount: cur.adultCount,
+      matchableCount: cur.matchableCount
+    };
   }
   function showYears(body) {
     const reports = [annual(e.state), ...(Array.isArray(e.state.annualReports) ? e.state.annualReports.filter(Boolean) : [])];
-    body.innerHTML = '<p>按经营统计的年度增量计算，收入含年终奖金。旧档从首次升级时开始统计。</p>' +
+    const extraMetrics = {...metrics, newAdults:'新增成年', newlyMatchable:'新可相亲'};
+    body.innerHTML = '<p>按经营统计与在册人口的年度增量计算，收入含年终奖金。旧档从首次升级时开始统计。</p>' +
       reports.map((row,i) => `<details ${i ? '' : 'open'}><summary>第 ${esc(row.year)} 年 · ${esc(row.rank || '本年迄今')}${row.partial ? '（部分）' : ''}</summary>
-      <div class="m3-metrics">${Object.entries(metrics).map(([key,label]) =>
-        `<div>${label}<strong>${Number(row[key]).toLocaleString()}</strong></div>`).join('')}</div></details>`).join('');
+      <div class="m3-metrics">${Object.entries(extraMetrics).map(([key,label]) =>
+        `<div>${label}<strong>${Number(row[key] || 0).toLocaleString()}</strong></div>`).join('')}</div></details>`).join('');
   }
 
   // Scope all indexes to the open panel. Gameplay may replace arrays or entire
@@ -101,18 +126,38 @@
     const list = body.querySelector('[data-list]'), detail = body.querySelector('[data-person]');
     let page = 0;
     const normalize = text => text.normalize('NFKC').toLowerCase();
-    function render() {
-      const terms = normalize(search.value).trim().split(/\s+/);
-      const matches = [...people.values()].filter(p=>{
-        if (star.checked && !p.starred) return false;
-        const text = normalize([p.name,p.job,p.district,p.dossierGroup].join(' '));
-        return terms.every(word=>text.includes(word));
-      });
+    const allPeople = [...people.values()];
+    function drawMatches(matches) {
       page = Math.min(page,Math.max(0,Math.ceil(matches.length/10)-1));
       list.innerHTML = `<p>${matches.length} 人</p><div class="m3-chips">` +
         matches.slice(page*10,page*10+10).map(p=>button((p.starred?'★ ':'')+p.name+' · '+p.age+'岁', `data-person-id="${esc(p.id)}"`)).join('')+
         '</div><div class="m3-pager">'+(page?button('上一页','data-step="-1"'):'')+
         (matches.length>(page+1)*10?button('下一页','data-step="1"'):'')+'</div>';
+    }
+    function syncMatches() {
+      const terms = normalize(search.value).trim().split(/\s+/).filter(Boolean);
+      return allPeople.filter(p=>{
+        if (star.checked && !p.starred) return false;
+        if (!terms.length) return true;
+        const text = normalize([p.name,p.job,p.district,p.dossierGroup].join(' '));
+        return terms.every(word=>text.includes(word));
+      });
+    }
+    function render() {
+      if (window.R4Worker?.searchPeople) {
+        const snapshot = e.state;
+        const job = window.R4Worker.searchPeople(allPeople, {query:search.value, starOnly:star.checked, channel:'deskDirectory'});
+        job.promise.then(answer=>{
+          if (!list.isConnected || snapshot !== e.state || answer.cancelled) return;
+          if (answer.ok && Array.isArray(answer.result?.ids)) {
+            drawMatches(answer.result.ids.map(id=>people.get(id)).filter(Boolean));
+          } else {
+            drawMatches(syncMatches());
+          }
+        });
+        return;
+      }
+      drawMatches(syncMatches());
     }
     function show(id) {
       const p = people.get(id);
@@ -190,6 +235,16 @@
       more.onclick = append;
       append();
     });
+    if (e.isSandbox() && window.R4Autonomy?.getLog) {
+      const logs = window.R4Autonomy.getLog(e, 20);
+      const fold = document.createElement('details');
+      fold.id = 'r4AutonomyLog';
+      fold.innerHTML = `<summary>今日自主动态（仅沙盒） · ${logs.length}</summary>` +
+        (logs.length
+          ? `<ul>${logs.map(row=>`<li>第 ${esc(row.day ?? '?')} 天 · ${esc(row.category)} · ${esc(row.summary)}</li>`).join('')}</ul>`
+          : '<p class="item-desc">暂无自主动态记录。</p>');
+      body.append(fold);
+    }
   }
 
   function saves(body) {
@@ -199,8 +254,8 @@
     const storage = committed ? (new Blob([committed]).size/1048576).toFixed(2)+' MB' : '尚未写入';
     body.innerHTML = `<h3>${e.isSandbox()?'测试档':'正式档'} · 第 ${e.state.day} 天</h3>
       <p>当前进度约 ${(size/1048576).toFixed(2)} MB（JSON），最近写入 ${storage}。${packed ? `本机已压缩至 ${(packed/1048576).toFixed(2)} MB。旧版本无法直接读取，请先导出 JSON。` : ''}${size>3500000?'存档较大，建议立即导出文件。':''}</p>
-      <div class="m3-chips">${button('保存当前进度','data-save')}${button('创建恢复点','data-copy')}</div>
-      <p role="status"></p><div data-export></div><h3>本机恢复点</h3>
+      <div class="m3-chips">${button('保存当前进度','data-save')}${button('创建恢复点','data-copy')}${button('复制脱敏诊断信息','data-diag')}</div>
+      <p role="status"></p><textarea data-diag-text readonly rows="6" aria-label="脱敏诊断信息" style="display:none;width:100%;box-sizing:border-box"></textarea><div data-export></div><h3>本机恢复点</h3>
       <p>每档各保留最近 3 份手动和 3 份自动备份。自动备份在写入时触发，间隔 10 分钟，另在快进、导入、重开和恢复前备份。清除浏览器数据也会删除这些副本。</p>
       <div data-points></div>`;
     body.querySelector('[data-export]').append(M3SaveRecovery.backupTools(()=>e.exportSaveJSON(),'R4').box);
@@ -210,6 +265,20 @@
       M3Backups.showPoints(panel,e.saveSlot);
     };
     const status = body.querySelector('[role=status]');
+    const diagBtn = body.querySelector('[data-diag]');
+    if (diagBtn) diagBtn.onclick = async () => {
+      const report = window.M3SaveRecovery?.buildDiagnosticReport?.();
+      const text = JSON.stringify(report || {}, null, 2);
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error();
+        await navigator.clipboard.writeText(text);
+        status.textContent = '已复制脱敏诊断信息（不含姓名、关系明细或正文）。';
+      } catch {
+        const area = body.querySelector('[data-diag-text]');
+        if (area) { area.style.display = 'block'; area.value = text; area.focus(); area.select(); }
+        status.textContent = '浏览器未允许自动复制，已选中脱敏诊断信息，可长按复制。';
+      }
+    };
     body.querySelector('[data-save]').onclick = () => {
       if (!e.saveGame()) {
         status.textContent = '写入失败，请导出当前进度。';

@@ -261,27 +261,49 @@
     }
     const payee=N().profile(c.a.id),balance=payee.personalBalance,
       wage=watch?rewardOf(c.a,pass):types.reduce((sum,type)=>sum+get(type).price,0),refund=watch?oldDebit(pass):0;
-    if(!N().credit(wage+refund,c.a.id,{source:'personal'}))return fail('个人钱包达上限，无法领取本场奖励。');
-    const recorded=recordExperience(c.e,star,records.result);
-    if(!recorded.ok){payee.personalBalance=balance;return fail('实际互动记录未写入，未结算本场。');}
-    const undoHealth=[health?.applyBatch(wear)??(()=>{})];
-    const conditions=[...new Set(types.flatMap(type=>programmeRules[type]?.conditions||[]))];
-    if(conditions.length&&health)undoHealth.push(health.addConditions(N().profile(star.id),conditions));
-    if(types.includes('crew_power')&&health)for(const id of joined){
-      if(byId.get(id)?.gender==='F')undoHealth.push(health.addConditions(N().profile(id),['stage_pelvic_injury']));
-    }
-    const tickets={...c.book.tickets},performers={...c.book.performers};
-    if(watch)delete tickets[toID(c.a.id)];
-    if(live)delete performers[toID(c.a.id)];
-    c.s.m393PerformanceStats=next;c.s[stateKey]={...c.book,shows:show,tickets,performers};
-    window.M3Settlement?.note(c.e,[c.a],'工厂剧场结算',true);
-    if(!saved()){
+    const undoHealth=[];
+    let recorded=null;
+    const undoAll=()=>{
       undoHealth.reverse().forEach(undo=>undo());
-      recorded.undo();
-      payee.personalBalance=balance;restore(c.s,'m393PerformanceStats',oldStats);restore(c.s,stateKey,bookBefore);
-      return fail('存档失败，未计次或发放收入，可重试。');
+      undoHealth.length=0;
+      recorded?.undo?.();
+      recorded=null;
+      payee.personalBalance=balance;
+      restore(c.s,'m393PerformanceStats',oldStats);
+      restore(c.s,stateKey,bookBefore);
+    };
+    const commitStage=()=>{
+      if(!N().credit(wage+refund,c.a.id,{source:'personal'}))return fail('个人钱包达上限，无法领取本场奖励。');
+      recorded=recordExperience(c.e,star,records.result);
+      if(!recorded.ok){payee.personalBalance=balance;return fail('实际互动记录未写入，未结算本场。');}
+      undoHealth.push(health?.applyBatch(wear)??(()=>{}));
+      const conditions=[...new Set(types.flatMap(type=>programmeRules[type]?.conditions||[]))];
+      if(conditions.length&&health)undoHealth.push(health.addConditions(N().profile(star.id),conditions));
+      if(types.includes('crew_power')&&health)for(const id of joined){
+        if(byId.get(id)?.gender==='F')undoHealth.push(health.addConditions(N().profile(id),['stage_pelvic_injury']));
+      }
+      const tickets={...c.book.tickets},performers={...c.book.performers};
+      if(watch)delete tickets[toID(c.a.id)];
+      if(live)delete performers[toID(c.a.id)];
+      c.s.m393PerformanceStats=next;c.s[stateKey]={...c.book,shows:show,tickets,performers};
+      window.M3Settlement?.note(c.e,[c.a],'工厂剧场结算',true);
+      return {ok:true,msg:'已完成 '+types.length+' 项节目。已到账 '+money(wage)+'，计入观演次数。'+(records.result.length?'实际互动已按分类计次；对象按人去重。':'')+(undoHealth.length>1?'已记录本场产生的特殊状态，可在「我的档案」查看。':'')+(refund?'另退回旧版扣款 '+money(refund)+'。':'')};
+    };
+    if(window.R4Tx?.runBatch){
+      const out=window.R4Tx.runBatch('industry_stage',{
+        lockKey:'industry:'+c.a.id+':'+show,
+        snapshotTargets:[{obj:c.s,fields:['m393PerformanceStats',stateKey]},{obj:payee,fields:['personalBalance']}],
+        apply:commitStage,
+        save:()=>N().save(),
+        onRollback:undoAll,
+        failMsg:'存档失败，未计次或发放收入，可重试。'
+      });
+      return out.ok?{ok:true,msg:out.msg}:fail(out.msg);
     }
-    return {ok:true,msg:'已完成 '+types.length+' 项节目。已到账 '+money(wage)+'，计入观演次数。'+(records.result.length?'实际互动已按分类计次；对象按人去重。':'')+(undoHealth.length>1?'已记录本场产生的特殊状态，可在「我的档案」查看。':'')+(refund?'另退回旧版扣款 '+money(refund)+'。':'')};
+    const res=commitStage();
+    if(!res.ok){undoAll();return res;}
+    if(!saved()){undoAll();return fail('存档失败，未计次或发放收入，可重试。');}
+    return res;
   }
   const money=n=>'¥'+Number(n).toLocaleString('zh-CN');
   function fillCast(rows,chosen,fixed,rng=Math.random){

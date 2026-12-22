@@ -360,6 +360,7 @@
       '<section class="county-plan m3219-workshop-summary"><h3>红杏出墙 · 主题套装</h3>'+
       '<p class="item-desc">共 '+data.length+' 件；每件对应独立装备槽。套装有效上限：身体值 '+Math.min(store.workshopLimits.body,data.reduce((s,r)=>s+r.points,0))+'、魅力 '+stats[0]+'、性感 '+stats[1]+'、风骚 '+stats[2]+'。</p>'+
       '<p>已拥有 '+(data.length-missing.length)+' / '+data.length+' · 已穿戴 '+worn+' / '+data.length+'</p>'+
+      (()=>{const rx=store.workshopReaction?.(actor.id,'street');return rx?'<p class="item-desc">套装联动（'+rx.count+'/'+rx.total+'）：'+safe(ui,rx.text)+'</p>':'';})()+
       '<p class="item-desc">定制仅入背包，不会替换原装备。整套定制只收取尚未拥有的装备费用。原 11 件属性保持不变，额外下装仍可补足未达上限的属性。</p>'+
       (!enabled?'<p class="item-desc">仅开启成人剧情的成年角色可定制。</p>':'')+
       '<button type="button" class="btn-primary" data-n2-street="workshop-all" '+(!enabled||!missing.length||wallet<total?'disabled':'')+'>'+
