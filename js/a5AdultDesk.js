@@ -41,7 +41,10 @@
     {id:'play-hub',label:'玩法总览',hint:'打开过成人玩法一览',pay:40},
     {id:'place-hub',label:'场所总览',hint:'打开过成人场所一览',pay:40},
     {id:'night-route',label:'夜间路线',hint:'晚上查看过夜店、夜市或剧场状态',pay:40},
-    {id:'three-places',label:'三处成人场所',hint:'去过三处成人相关场所',pay:60}
+    {id:'three-places',label:'三处成人场所',hint:'去过三处成人相关场所',pay:60},
+    {id:'relation-board',label:'关系总览',hint:'打开过友邻、伴侣、匿名和家庭关系状态',pay:40},
+    {id:'schedule-board',label:'成人日程',hint:'查看过今日与明日的场所时段',pay:40},
+    {id:'life-note',label:'生活目标',hint:'查看过当前生活目标状态',pay:40}
   ];
   const mainKinds={
     street:'街景安排',nightclub:'夜店邀约',hotel:'酒店安排',contest:'酒店大赛',
@@ -56,9 +59,9 @@
   };
   const tabs=[
     ['home','总览'],['will','意愿'],['tonight','今晚'],['week','本周'],
-    ['partner','伴侣'],['ledger','台账'],['venue','场所'],['places','场所一览'],
-    ['play','玩法'],['category','分类'],['after','事后'],['letter','来信'],
-    ['career','披露'],['collect','收集']
+    ['partner','伴侣'],['ledger','台账'],['relation','关系'],['venue','场所'],
+    ['places','场所一览'],['play','玩法'],['schedule','日程'],['category','分类'],
+    ['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
   let safeTable=false,activeTab='home';
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
@@ -439,6 +442,61 @@
     window.N2Street?.openShop?.(window.GameUI,id);
     return good('已打开现有店面。确认仍在原流程。');
   }
+  function relationBoard(){
+    const a=actor();if(!a)return [];
+    const neighbors=window.NeighborAffairs?.snapshot?.(E())?.threads||[];
+    const mineN=(Array.isArray(neighbors)?neighbors:[]).filter(t=>t?.people?.some(p=>p.id===a.id));
+    const companions=window.PrivateCompanion?.count?.(E(),a.id,{includeEnded:false})||0;
+    const anon=window.AnonymousLedger?.countForPerson?.(E(),a.id);
+    const outside=window.HouseholdRelations?.profileOutsideCases?.(E(),a.id)||[];
+    const marriage=(S().marriages||[]).find(m=>m&&!E().isMarriageArchived?.(m)&&[m.male?.id,m.female?.id].includes(a.id));
+    const visibleThird=marriage?(window.HouseholdRelations.getVisible?.(E(),marriage)||[]).filter(r=>r&&r.state!=='hidden').length:0;
+    return [
+      {id:'neighbors',label:'友邻',state:mineN.length?mineN.length+' 段 · '+(pausedFor(a.id)?'处理期':'可社交'):'暂无',go:'neighbors'},
+      {id:'companion',label:'私密伴侣',state:companions?companions+' 段':'暂无',go:'private-companion'},
+      {id:'anonymous',label:'匿名台账',state:Number.isSafeInteger(anon)?anon+' 次':'未登记',go:'anonymous'},
+      {id:'outside',label:'公开第三方',state:marriage?visibleThird+' / 3':'当前无婚姻',go:'outside'},
+      {id:'open',label:'开放意愿',state:window.HouseholdRelations?.openModes?.[window.HouseholdRelations.openMode?.(a)]||'按规则',go:'settings'},
+      {id:'family',label:'家庭协商',state:marriage&&window.MarriageReconciliation?.pending?.(E(),marriage)?'待协商':'无待协商',go:'marriage'}
+    ];
+  }
+  function scheduleRows(){
+    const periods=[0,1,2];
+    const current=S().period;
+    return periods.map(period=>{
+      const night=period===2;
+      return {
+        period,label:periodNames[period],current:period===current,
+        club:night?'夜店可入场':'夜店关闭',
+        neon:night?'夜市可互选':'夜市仅普通往来',
+        theatre:night?'夜店剧场开放':'夜店剧场关闭',
+        tea:period===2?'茶馆可晚间预约':'茶馆普通往来',
+        main:period===current?(mainToday()?.kind?mainKinds[mainToday().kind]:'主事件未用'):'按时段再看'
+      };
+    });
+  }
+  function lifeGoal(){
+    const a=actor();if(!a)return null;
+    const plan=N().profile(a.id).m3LifePlan;
+    const active=plan?.active;
+    if(!active)return {label:'当前没有进行中的生活目标',adult:false};
+    const adult=active.lane==='beauty';
+    return {label:(adult?'成人向路线':'普通路线')+' · 第 '+active.start+'–'+active.end+' 天',
+      adult,claimed:Boolean(active.claimed),expired:S().day>active.end&&!active.claimed};
+  }
+  function jumpRelation(go){
+    if(!visible())return bad('当前不能打开关系页。');
+    if(go==='settings'){window.N2?.settings?.(window.GameUI);return good('已打开个人设置。红娘不能代改意愿。');}
+    if(go==='marriage'){window.M3Marriage?.open?.(window.GameUI);return good('已打开婚姻与隐情。');}
+    window.GameUI.manageSubTab=go;window.GameUI.setTab('manage');
+    return good('已打开现有关系页。');
+  }
+  function openLifePlan(){
+    if(!visible())return bad('当前不能打开生活目标。');
+    stamp(actor().id,'life-note');
+    window.M3LifePlan?.open?.(window.GameUI);
+    return good('已打开现有生活目标。成人向路线仍须开关打开。');
+  }
   function ledgerWeek(){
     const a=actor();if(!a)return [];
     const neighbors=window.NeighborAffairs?.snapshot?.(E())?.threads||[];
@@ -682,6 +740,26 @@
         <button type="button" class="btn-subtle" data-a5-shop="${esc(s.id)}">打开</button></div>`).join('')}</div>
       <button type="button" class="btn-subtle" data-a5-play="shop">打开商业街总览</button>`;
   }
+  function renderRelation(){
+    stamp(actor().id,'relation-board');
+    const rows=relationBoard();
+    return `<p class="item-desc">只显示你自己的关系状态。隐藏关系仍等曝光后才出现。红娘不能代为同意。</p>
+      <div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
+        <button type="button" class="btn-subtle" data-a5-rel="${esc(r.go)}">打开</button></div>`).join('')}</div>`;
+  }
+  function renderSchedule(){
+    stamp(actor().id,'schedule-board');
+    return `<p class="item-desc">按上午、下午、晚上列出成人相关时段。点场所一览可跳转。</p>
+      <div class="a5-list">${scheduleRows().map(r=>`<div class="a5-row"><span>${esc(r.label)}${r.current?' · 当前':''} · ${esc(r.club)} · ${esc(r.neon)} · ${esc(r.theatre)} · ${esc(r.tea)} · ${esc(r.main)}</span></div>`).join('')}</div>
+      <p class="item-desc">精力 ${N().getEnergy?.(actor().id)??'-'} · 健康 ${N().isNearDeath?.(actor().id)?'需先调整':'可行动'} · ${pausedFor()?'本周处理期':'可安排主事件'}</p>`;
+  }
+  function renderGoal(){
+    const goal=lifeGoal();
+    stamp(actor().id,'life-note');
+    return `<p class="item-desc">生活目标沿用现有七日窗口。这里不展示过程细目。</p>
+      <p class="item-desc">${esc(goal?.label||'当前无法读取生活目标')}${goal?.claimed?' · 已领取':''}${goal?.expired?' · 已过期':''}</p>
+      <button type="button" class="btn-subtle" data-a5-goal>打开现有生活目标</button>`;
+  }
   function renderLedger(){
     const rows=ledgerWeek();
     return `${rows.length?`<div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.kind)} · ${esc(r.label)} · ${esc(r.state)} · ${r.score}</span></div>`).join('')}</div>`:'<p class="item-desc">当前没有可显示的台账周状态。</p>'}
@@ -758,8 +836,8 @@
     refreshDerived();
     const rec=read(a.id),used=mainToday(a.id),board=partnerBoard();
     const body={home:()=>renderHome(a,rec,used,board),will:()=>renderWill(a),tonight:renderTonight,week:renderWeek,
-      partner:()=>renderPartner(board),ledger:renderLedger,venue:()=>renderVenue(a),places:renderPlaces,play:renderPlay,category:renderCategory,after:()=>renderAfter(rec),
-      letter:renderLetters,career:renderCareer,collect:()=>renderCollect(rec)}[activeTab]||(()=>renderHome(a,rec,used,board));
+      partner:()=>renderPartner(board),ledger:renderLedger,relation:renderRelation,venue:()=>renderVenue(a),places:renderPlaces,play:renderPlay,schedule:renderSchedule,category:renderCategory,after:()=>renderAfter(rec),
+      letter:renderLetters,career:renderCareer,goal:renderGoal,collect:()=>renderCollect(rec)}[activeTab]||(()=>renderHome(a,rec,used,board));
     root.innerHTML=`<section class="a5-desk" aria-label="成人安排台">
       <h2 class="section-heading">安排台 · 满 21 岁</h2>
       <p class="item-desc">只整理意愿、时段、确认、后果和收集。新入口不对未满 21 岁开放。红娘不能代为同意。</p>
@@ -781,6 +859,12 @@
     });
     root.querySelectorAll('[data-a5-shop]').forEach(btn=>btn.onclick=()=>{
       const out=jumpShop(btn.dataset.a5Shop);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
+    });
+    root.querySelectorAll('[data-a5-rel]').forEach(btn=>btn.onclick=()=>{
+      const out=jumpRelation(btn.dataset.a5Rel);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
+    });
+    root.querySelector('[data-a5-goal]')?.addEventListener('click',()=>{
+      const out=openLifePlan();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
     });
     root.querySelector('[data-a5-partner]')?.addEventListener('click',()=>{if(!board?.none)openPartner();});
     root.querySelector('[data-a5-safe]')?.addEventListener('click',()=>{
