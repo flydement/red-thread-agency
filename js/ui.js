@@ -6727,27 +6727,31 @@
         await R4PracticeStore.toggle(eng);
         if (button.isConnected && eng.isSandbox()) this.openSandboxModal();
       });
-      document.getElementById('r4AutonomyEnabled')?.addEventListener('change', ev => {
-        const first = !eng.state.r4Autonomy;
-        const out = window.R4Scheduler?.setEnabled(eng, ev.currentTarget.checked);
-        if (first && out?.enabled) R4Scheduler.setCategory(eng,'daily',true);
-        if (out?.ok) {
-          eng.saveGame();
-          this.openSandboxModal();
-          this.toast(out.enabled ? '已开启沙盒人物自主行为' : '已关闭沙盒人物自主行为并取消未提交任务', 'jade');
-        } else if (out?.msg) {
-          this.toast(out.msg, 'warn');
+      const updateAutonomy=change=>{
+        const previous=eng.state.r4Autonomy;
+        eng.state.r4Autonomy=window.R4Scheduler.getConfig(eng);
+        const out=change(!previous);
+        const saved=out?.ok&&eng.saveGame();
+        if(!saved){
+          if(previous)eng.state.r4Autonomy=previous;
+          else delete eng.state.r4Autonomy;
+          this.toast(out?.msg||'开关未保存，已恢复原设置。','warn');
         }
+        this.openSandboxModal();
+        return saved;
+      };
+      document.getElementById('r4AutonomyEnabled')?.addEventListener('change', ev => {
+        const enabled=ev.currentTarget.checked;
+        const saved=updateAutonomy(first=>{
+          const out=R4Scheduler.setEnabled(eng,enabled);
+          if(first&&out.ok&&enabled)R4Scheduler.setCategory(eng,'daily',true);
+          return out;
+        });
+        if(saved)this.toast(enabled?'已开启沙盒人物自主行为':'已关闭沙盒人物自主行为并取消未提交任务','jade');
       });
       document.querySelectorAll('[data-r4-autonomy-cat]').forEach(el => {
-        el.addEventListener('change', ev => {
-          const cat = ev.currentTarget.dataset.r4AutonomyCat;
-          const out = window.R4Scheduler?.setCategory(eng, cat, ev.currentTarget.checked);
-          if (out?.ok) {
-            eng.saveGame();
-            this.openSandboxModal();
-          }
-        });
+        el.addEventListener('change',()=>updateAutonomy(()=>
+          R4Scheduler.setCategory(eng,el.dataset.r4AutonomyCat,el.checked)));
       });
 
       this.bindSaveControls(eng);

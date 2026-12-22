@@ -6292,44 +6292,46 @@
         return { ok: false, msg: `双方熟悉度需达到 50 分以上才可确立交往（当前 ${fr.familiarity || 0}）` };
       }
 
-      this.state.friends.splice(idx, 1);
-      if (!Array.isArray(this.state.dating)) this.state.dating = [];
-      const maleCopy = JSON.parse(JSON.stringify(male));
-      const femaleCopy = JSON.parse(JSON.stringify(female));
-      maleCopy.status = 'dating';
-      femaleCopy.status = 'dating';
+      return this.commitGameplay('relation', 'promoteFriendToDating', () => {
+        this.state.friends.splice(idx, 1);
+        if (!Array.isArray(this.state.dating)) this.state.dating = [];
+        const maleCopy = JSON.parse(JSON.stringify(male));
+        const femaleCopy = JSON.parse(JSON.stringify(female));
+        maleCopy.status = 'dating';
+        femaleCopy.status = 'dating';
 
-      const datingRecord = {
-        id: 'date_' + (this.uid++),
-        male: maleCopy,
-        female: femaleCopy,
-        affection: clamp(Math.round((fr.familiarity || 55) + 4), 50, 95),
-        compatibility: clamp(fr.compatibility || this.computeInitialCompatibility(maleCopy, femaleCopy, null, false), 5, 100),
-        dates: fr.dates || 0,
-        daysDating: 0,
-        weeksDating: 0,
-        startedDate: this.getDateString(),
-        lastChatDay: -1,
-        lastDateDay: -1,
-        lastEventNote: '由朋友自然升温确立男女朋友关系！',
-        unrevealedSecrets: [maleCopy, femaleCopy]
-          .filter(p => p && p.hiddenTrait && p.hiddenTrait !== 'none' && !p.unlockedHidden)
-          .map(p => ({ memberId: p.id, name: p.name, traitId: p.hiddenTrait, resolved: false }))
-      };
+        const datingRecord = {
+          id: 'date_' + (this.uid++),
+          male: maleCopy,
+          female: femaleCopy,
+          affection: clamp(Math.round((fr.familiarity || 55) + 4), 50, 95),
+          compatibility: clamp(fr.compatibility || this.computeInitialCompatibility(maleCopy, femaleCopy, null, false), 5, 100),
+          dates: fr.dates || 0,
+          daysDating: 0,
+          weeksDating: 0,
+          startedDate: this.getDateString(),
+          lastChatDay: -1,
+          lastDateDay: -1,
+          lastEventNote: '由朋友自然升温确立男女朋友关系！',
+          unrevealedSecrets: [maleCopy, femaleCopy]
+            .filter(p => p && p.hiddenTrait && p.hiddenTrait !== 'none' && !p.unlockedHidden)
+            .map(p => ({ memberId: p.id, name: p.name, traitId: p.hiddenTrait, resolved: false }))
+        };
 
-      this.state.members=this.state.members.filter(p=>p.id!==male.id&&p.id!==female.id);
-      this.state.dating.unshift(datingRecord);
-      this.state.stats.datingStarted = (this.state.stats.datingStarted || 0) + 1;
-      this.addEventLog('交往', `${male.name}与${female.name}从朋友推进为男女朋友，移入交往列表。`, 'general');
-      this.addHandbook('友达以上', `${male.name}与${female.name}由朋友正式确立交往关系！`);
-      if(!personal)this.recordWeeklyProgress('goal_match');
-      this.saveGame();
-      this.emit('dating_started', { dating: datingRecord });
-      return {
-        ok: true,
-        dating: datingRecord,
-        msg: `${male.name} 与 ${female.name} 已从「朋友」推进至「交往」列表！`
-      };
+        this.state.members=this.state.members.filter(p=>p.id!==male.id&&p.id!==female.id);
+        this.state.dating.unshift(datingRecord);
+        this.state.stats.datingStarted = (this.state.stats.datingStarted || 0) + 1;
+        this.addEventLog('交往', `${male.name}与${female.name}从朋友推进为男女朋友，移入交往列表。`, 'general');
+        this.addHandbook('友达以上', `${male.name}与${female.name}由朋友正式确立交往关系！`);
+        if(!personal)this.recordWeeklyProgress('goal_match');
+        this.saveGame();
+        this.emit('dating_started', { dating: datingRecord });
+        return {
+          ok: true,
+          dating: datingRecord,
+          msg: `${male.name} 与 ${female.name} 已从「朋友」推进至「交往」列表！`
+        };
+      });
     }
 
     // 从朋友直接结婚（严格限制双方 >= 18 岁）
@@ -6348,26 +6350,28 @@
       }
 
       // 复用交往转结婚逻辑：先移除朋友记录，再生成婚姻记录
-      this.state.friends.splice(idx, 1);
-      const tempDating = {
-        id: 'tmp_' + (this.uid++),
-        male:JSON.parse(JSON.stringify(male)),
-        female:JSON.parse(JSON.stringify(female)),
-        affection: fr.familiarity,
-        compatibility: fr.compatibility,
-        dates: Math.max(2, fr.dates || 0)
-      };
-      if (!Array.isArray(this.state.dating)) this.state.dating = [];
-      this.state.dating.unshift(tempDating);
-      const result=this.promoteDatingToMarriage(tempDating.id,{personalActorId});
-      if(result.ok){
-        const retained=this.state.members.filter(p=>p.id!==male.id&&p.id!==female.id);
-        if(retained.length!==this.state.members.length){this.state.members=retained;this.saveGame();}
-      }else{
-        this.state.dating=this.state.dating.filter(d=>d.id!==tempDating.id);
-        this.state.friends.splice(idx,0,fr);
-      }
-      return result;
+      return this.commitGameplay('marriage', 'promoteFriendToMarriage', () => {
+        this.state.friends.splice(idx, 1);
+        const tempDating = {
+          id: 'tmp_' + (this.uid++),
+          male:JSON.parse(JSON.stringify(male)),
+          female:JSON.parse(JSON.stringify(female)),
+          affection: fr.familiarity,
+          compatibility: fr.compatibility,
+          dates: Math.max(2, fr.dates || 0)
+        };
+        if (!Array.isArray(this.state.dating)) this.state.dating = [];
+        this.state.dating.unshift(tempDating);
+        const result=this.promoteDatingToMarriage(tempDating.id,{personalActorId});
+        if(result.ok){
+          const retained=this.state.members.filter(p=>p.id!==male.id&&p.id!==female.id);
+          if(retained.length!==this.state.members.length){this.state.members=retained;this.saveGame();}
+        }else{
+          this.state.dating=this.state.dating.filter(d=>d.id!==tempDating.id);
+          this.state.friends.splice(idx,0,fr);
+        }
+        return result;
+      });
     }
 
     getDatingBreakupRisk(d) {

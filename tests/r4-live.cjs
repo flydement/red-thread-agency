@@ -2,6 +2,44 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const steps={
+  async 17(p){
+    const summary=await p.evaluate(async()=>{
+      const e=GameEngine, formal=e.currentSaveKey(), original=localStorage.getItem(formal);
+      if(!e.enterSandbox('copy').ok)throw Error('sandbox');
+      const write=e.writeLiveSave;
+      e.writeLiveSave=()=>{throw Error('simulated write failure')};
+      GameUI.openSandboxModal();
+      document.getElementById('r4AutonomyEnabled').click();
+      if(R4Scheduler.getConfig(e).enabled)throw Error('unsaved toggle retained');
+      GameUI.closeModal();
+      e.writeLiveSave=write;
+      const s=e.state, start=s.day, year=s.year;
+      s.members=Array.from({length:20},(_,i)=>({
+        ...e.generateRandomCharacter('park',{youngAdult:true,forceRandom:true}),
+        id:'r417-'+i,status:'single',age:28,patience:75,needsParentConfirm:false
+      }));
+      R4Scheduler.setEnabled(e,true);
+      for(const cat of R4Scheduler.CATEGORIES)R4Scheduler.setCategory(e,cat,true);
+      const t=performance.now();
+      for(let q=0;q<4;q++){
+        const out=e.fastForwardDays(90);
+        if(!out.ok||out.advancedDays!==90)throw Error('quarter '+q+': '+out.msg);
+        if(R4Health.inspect(s).length)throw Error('health '+JSON.stringify(R4Health.inspect(s)));
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      const events=s.r4AutonomySummary.length;
+      const roundtrip=e.importSaveJSON(e.exportSaveJSON());
+      const end=e.state.day;
+      const restored=roundtrip.ok && R4Scheduler.getConfig(e).enabled && e.state.r4AutonomySummary.length===events;
+      const exited=e.exitSandbox().ok;
+      return {days:end-start,years:s.year-year,events,restored,formal:exited&&original===localStorage.getItem(formal)
+        && !Object.hasOwn(e.savePayload(),'r4Autonomy'),ms:Math.round(performance.now()-t)};
+    });
+    console.log(summary);
+    assert.equal(summary.days,360);
+    assert.equal(summary.years,1);
+    assert(summary.events>0&&summary.events<=150&&summary.restored&&summary.formal);
+  },
   async 16(p){
     for(const fallback of [false,true]){
       const sample=await p.evaluate(fallback=>{

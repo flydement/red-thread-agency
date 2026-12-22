@@ -9,4 +9,6 @@ for n in 10 9 8 7 6 5 4 3 2 1; do
 done
 echo "Running r4-cross"
 node "tests/r4-cross.cjs"
+echo "Running r4-live"
+node tests/r4-live.cjs
 echo "ALL R4 PHASE 1-10 & CROSS CHECKS PASSED"
