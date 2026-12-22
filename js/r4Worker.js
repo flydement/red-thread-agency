@@ -18,7 +18,19 @@
     }
   }
 
+  // The engine supplies the two fully evaluated preferences. Keep the first tie.
+  function bestPreference(scores) {
+    let index=-1, score=-Infinity;
+    for(let i=0;i<scores.length;i++){
+      const [a,b]=scores[i];
+      const value=((a+b)/2)*0.55+Math.min(a,b)*0.45;
+      if(value>score){ index=i; score=value; }
+    }
+    return {index,score};
+  }
+
   const WORKER_SOURCE = `
+    ${bestPreference.toString()}
     let pakoLoaded = false;
     function ensurePako(url) {
       if (pakoLoaded || typeof pako !== 'undefined') { pakoLoaded = true; return true; }
@@ -43,9 +55,11 @@
       const t0 = performance.now();
       try {
         let result;
-        if (task === 'stats') {
+        if (task === 'preference') {
+          result=bestPreference(payload.scores);
+        } else if (task === 'stats') {
           const members = Array.isArray(payload.members) ? payload.members : [];
-          const byDistrict = {};
+          const byDistrict = Object.create(null);
           let male = 0, female = 0, other = 0, ageSum = 0, ageCount = 0;
           for (let i = 0; i < members.length; i++) {
             const m = members[i];
@@ -236,9 +250,13 @@
     const t0 = performance.now();
     const isStale = () => cancelledJobs.has(jobId) || channelVersion.get(channel) !== version;
 
+    if (task === 'preference') {
+      if (isStale()) return finishFallbackAbort(jobId);
+      return {ok:true,result:bestPreference(payload.scores),workerUsed:false,version};
+    }
     if (task === 'stats') {
       const members = Array.isArray(payload.members) ? payload.members : [];
-      const byDistrict = {};
+      const byDistrict = Object.create(null);
       let male = 0, female = 0, other = 0, ageSum = 0, ageCount = 0;
       const done = await runChunked(members, 200, m => {
         if (!m) return;
@@ -362,6 +380,8 @@
   }
 
   window.R4Worker = {
+    bestPreference,
+    rankPreferences: scores=>dispatch('preference',{scores},{channel:'recommendation'}),
     computeStats,
     scorePairs,
     exportJson,

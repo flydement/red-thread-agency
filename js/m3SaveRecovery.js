@@ -47,8 +47,8 @@
    catch{reveal();say('浏览器未允许自动复制，已选中备份文字，可长按复制。');}
   });
   actions.append(dl,share,copy,btn('显示备份文字',reveal));
-  const prepare=(startDownload=false)=>{
-   try{raw=getRaw();if(typeof raw!=='string'||!raw)throw new Error();}
+  const prepare=(startDownload=false,prepared)=>{
+   try{raw=prepared??getRaw();if(typeof raw!=='string'||!raw)throw new Error();}
    catch{say('无法准备备份。请保留当前页面，不要刷新。');return;}
    if(url)URL.revokeObjectURL(url);
    url=null;file=null;

@@ -72,11 +72,25 @@
     const groups = {
       性别:p=>({M:'男',F:'女'})[p.gender],
       年龄:p=>p.age<18?'未满 18 岁':p.age<30?'18–29 岁':p.age<45?'30–44 岁':p.age<60?'45–59 岁':'60 岁以上',
-      地区:p=>p.district, 职业:p=>p.job
+      职业:p=>p.job
     };
     body.innerHTML = `<h3>已登记 ${all.length} 人</h3>
       <p>统计在册会员、朋友、交往对象和在婚家庭中的人物档案，按人物编号去重。出生、成单、离婚见年报。</p>` +
       Object.entries(groups).map(([name,fn],i)=>`<details ${i<2?'open':''}><summary>${name}</summary>${count(fn)}</details>`).join('');
+    const area=document.createElement('details'), snapshot=e.state;
+    area.innerHTML='<summary>地区</summary>统计中…';
+    body.insertBefore(area,body.lastElementChild);
+    const job=R4Worker.computeStats(all,{channel:'deskPopulation'});
+    job.promise.then(answer=>{
+      if(!area.isConnected||snapshot!==e.state||answer.cancelled)return;
+      const bars=answer.ok?Object.entries(answer.result.byDistrict)
+        .sort((a,b)=>b[1]-a[1]).map(([name,n])=>
+          `<div class="m3-bar"><span>${esc(name)}</span><meter max="${all.length}" value="${n}"></meter><b>${n}</b></div>`).join('')
+        :count(p=>p.district);
+      area.innerHTML='<summary>地区</summary>'+bars;
+      area.dataset.ready='true';
+    });
+
   }
 
   function directory(body) {

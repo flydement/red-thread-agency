@@ -2,6 +2,39 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const steps={
+  async 16(p){
+    for(const fallback of [false,true]){
+      const sample=await p.evaluate(fallback=>{
+        R4Worker.setForceFallback(fallback);
+        const e=GameEngine;
+        e.state.members=Array.from({length:1000},(_,i)=>({...e.state.members[0],id:'p'+i,
+          name:'样本'+i,district:'片区'+(i%5),age:30,gender:i%2?'M':'F'}));
+        M3Desk.open('population');
+        return R4Worker.metrics().runs;
+      },fallback);
+      await p.waitForSelector('#m3Board [data-ready=true]',{state:'attached'});
+      assert.equal(await p.locator('[data-ready=true] meter').count(),5);
+      assert.deepEqual(await p.evaluate(async()=>{
+        const out=await R4Worker.rankPreferences([[30,60],[80,80],[90,70],[80,80]]).promise;
+        return [out.result.index,out.workerUsed];
+      }),[1,!fallback]);
+      const expected=await p.evaluate(()=>{
+        GameUI.closeModal();
+        GameUI.openFormalSaveModal();
+        document.querySelector('#sbExportSave').closest('details').open=true;
+        return GameEngine.exportSaveJSON();
+      });
+      for(const selector of ['#sbExportSave','#r4Pack']){
+        const [file]=await Promise.all([p.waitForEvent('download'),p.click(selector)]);
+        const data=await require('node:fs/promises').readFile(await file.path(),'utf8');
+        const raw=selector==='#r4Pack'?await p.evaluate(v=>M3Storage.decode(v),data):data;
+        assert.equal(raw===expected||JSON.stringify(JSON.parse(raw),null,2)===expected,true);
+      }
+      const metrics=await p.evaluate(()=>{GameUI.closeModal();return R4Worker.metrics();});
+      assert(metrics.runs>=sample+3);
+      console.log({fallback,chars:expected.length,compressionMs:metrics.lastMs});
+    }
+  },
   async 15(p){
     await p.evaluate(()=>{
       const e=GameEngine;

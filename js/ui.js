@@ -6765,10 +6765,11 @@
           <summary>💾 存档导出、导入与重开</summary>
           <div class="sb-grid" style="margin-bottom:8px;">
             <button type="button" class="btn-subtle" id="sbExportSave">下载存档 JSON</button>
+            <button type="button" class="btn-subtle" id="r4Pack">下载压缩档</button>
             <button type="button" class="btn-subtle" id="sbPickSaveFile">从文件导入</button>
             <button type="button" class="btn-danger-subtle" id="sbResetNew">清空存档重开</button>
           </div>
-          <input type="file" id="sbSaveFile" accept=".json,application/json" hidden>
+          <input type="file" id="sbSaveFile" accept=".json,.m3z,application/json" hidden>
           <details class="sb-section">
             <summary>粘贴旧存档文字</summary>
             <textarea id="sbJsonBox" aria-label="要导入的旧存档文字" rows="4" placeholder="只用于粘贴要恢复的旧存档内容" style="width:100%;padding:8px;border:1px solid var(--border-ink);border-radius:8px;font-family:monospace;font-size:12px;"></textarea>
@@ -6825,7 +6826,29 @@
       const exportButton=document.getElementById('sbExportSave');
       const backup=window.M3SaveRecovery.backupTools(()=>eng.exportSaveJSON(),practice?'R4-测试档':'R4-正式档');
       exportButton.closest('.sb-grid').after(backup.box);
-      exportButton.addEventListener('click',()=>backup.prepare(true));
+      const pack=document.getElementById('r4Pack');
+      const download=async compressed=>{
+        const state=eng.state, slot=eng.saveSlot;
+        pack.disabled=exportButton.disabled=true;
+        try{
+          const payload=eng.savePayload(),channel='saveDownload';
+          const job=compressed?R4Worker.compressSave(payload,{channel})
+            :R4Worker.exportJson(payload,{pretty:true,channel});
+          const out=await job.promise;
+          if(out.cancelled || !exportButton.isConnected || slot!==eng.saveSlot || eng.state!==state)return;
+          if(!out.ok)throw Error('export');
+          if(!compressed)return backup.prepare(true,out.result.raw);
+          const link=document.createElement('a');
+          link.href=URL.createObjectURL(new Blob([out.result.packed],{type:'application/octet-stream'}));
+          link.download='红线事务所-R4-'+(practice?'测试档':'正式档')+'.m3z';
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+        }catch{
+          if(exportButton.isConnected)this.toast('后台导出失败，可点击「准备备份」另存 JSON。','warn');
+        }finally{pack.disabled=exportButton.disabled=false;}
+      };
+      exportButton.addEventListener('click',()=>download(false));
+      pack.addEventListener('click',()=>download(true));
       const applyImportedSave=async raw=>{
         if(!confirm(practice?'导入会替换测试档，继续？':'导入会替换正式档，继续？'))return;
         if (!await window.M3Backups.protect(eng,'导入前')) return;

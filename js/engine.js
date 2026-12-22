@@ -2323,7 +2323,8 @@
       return step.value;
     }
 
-    *scanBestMatch() {
+    *scanBestMatch(background=false) {
+      const batch=[];
       const blocked = this.matchboardUnderageFriendIds(), friends = this.friendIndex();
       const eligible = this.state.members.filter(m => m.status === 'single' &&
         Number.isFinite(m.age) && m.age >= 16 && !blocked.has(m.id));
@@ -2338,6 +2339,7 @@
         candidates++;
         const ev = this.evaluatePairPeople(a,b,{preview:true});
         if (!ev || ev.preferenceReason) return;
+        if(background){ batch.push(ev); return; }
         const low = Math.min(ev.maleView.total, ev.femaleView.total);
         const avg = (ev.maleView.total + ev.femaleView.total) / 2;
         const combined = avg * 0.55 + low * 0.45;
@@ -2346,16 +2348,26 @@
           best = ev;
         }
       };
+      function* progress(){
+        const scores=batch.map(ev=>[ev.maleView.total,ev.femaleView.total]);
+        const ranked=yield {checked,total,scores};
+        if(scores.length){
+          const {score,index}=ranked||window.R4Worker.bestPreference(scores);
+          if(index>=0 && score>bestScore){ bestScore=score; best=batch[index]; }
+        }
+        batch.length=0;
+      }
       for (const m of males) for (const f of females) {
         if (orientation.mutual(m,f)) score(m,f);
-        if (++checked % 128 === 0) yield {checked,total};
+        if (++checked % 128 === 0) yield* progress();
       }
       for (let i = 0; i < same.length; i++) {
         for (let j = i+1; j < same.length; j++) {
           if (same[i].gender === same[j].gender) score(same[i],same[j]);
-          if (++checked % 128 === 0) yield {checked,total};
+          if (++checked % 128 === 0) yield* progress();
         }
       }
+      if(batch.length)yield* progress();
       if (!candidates) return {ok:false,msg:'需至少两位可配对的单身会员才能智能推荐'};
       if (!best) return { ok: false, msg: '暂未找到可匹配搭档' };
       best.bond = this.getOrInitBond(best.male.id,best.female.id);
