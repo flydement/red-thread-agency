@@ -38,6 +38,17 @@
     rest:{label:'整理行装、安静休息',mood:4,line:'你收拾好行李和线索，留一点安静时间。'},
     goodnight:{label:'互道晚安、各自休息',mood:3,line:'你们互道祝福，各自休息。'}
   });
+  // Body-part wear from ordinary sightseeing, carrying luggage, meals and the weather.
+  // No wear is attributed to optional private narrative transitions.
+  const partWear=[
+    {hands:{health:0,clean:1},feet:{health:0,clean:3}},
+    {feet:{health:1,clean:4},upper:{health:0,clean:1}},
+    {hands:{health:0,clean:1},feet:{health:0,clean:1}},
+    {},
+    {hands:{health:0,clean:2},mouth:{health:0,clean:1}},
+    {hands:{health:1,clean:4},feet:{health:0,clean:4},upper:{health:0,clean:3}},
+    {feet:{health:0,clean:3},upper:{health:0,clean:4}}
+  ];
   const actionSpeakers=[[0,0,0],[0,1,1,-1],[-1,-1,-1],[-1,-1,0],[-1,0,0,-1],[0,1,2,-1],[1,1,-1,-1]];
   const clueAt=[
     {1:'槐安巷旧街名',2:'邮戳与三处地址'},
@@ -55,8 +66,20 @@
   const active=d=>E().state===d.state&&E().state.day===d.day&&N().actor()?.id===d.actor.id&&E().state.currentScene==='old_town_lane';
   const summary=(e,id)=>{const p=e?.state?.n2?.profiles?.['p:'+id]?.heritage3213||{};return {shows:safeInt(p.shows),acts:safeInt(p.acts),complete:safeInt(p.complete),privateTransitions:safeInt(p.privateTransitions)};};
   function profileMarkup(e,id){
-    const r=summary(e,id),history=e?.state?.n2?.profiles?.['p:'+id]?.heritage3213||{};
-    return '<details class="profile-fold"><summary>古城故事汇 · '+r.shows+' 场</summary><div class="item-desc">实际参与 '+r.acts+' 幕 · 完整演出 '+r.complete+' 场 · 自愿亲密转场 '+r.privateTransitions+' 次</div>'+(history.lastEnding&&endings[history.lastEnding]?'<p class="item-desc">最近结局：'+endings[history.lastEnding].label+'</p>':'')+'<p class="item-desc">累计剧场收入 ¥'+safeInt(history.totalReward).toLocaleString('zh-CN')+' · 剧场口碑 '+safeInt(history.storyReputation)+' · 心情收益 '+safeInt(history.storyMood)+'</p><div class="m3214-ending-stats">'+Object.entries(endings).map(([id,ending])=>'<span>'+ending.label+' · '+safeInt(history.endingCounts?.[id])+' 场</span>').join('')+'</div></details>';
+    const r=summary(e,id),history=e?.state?.n2?.profiles?.['p:'+id]?.heritage3213||{},byAct=history.privateByAct||{};
+    const old=Math.max(0,r.privateTransitions-Object.values(byAct).reduce((sum,n)=>sum+safeInt(n),0));
+    return '<details class="profile-fold"><summary>古城故事汇 · '+r.shows+' 场</summary><div class="item-desc">实际参与 '+r.acts+' 幕 · 完整演出 '+r.complete+' 场 · 自愿亲密转场 '+r.privateTransitions+' 次</div>'+(history.lastEnding&&endings[history.lastEnding]?'<p class="item-desc">最近结局：'+endings[history.lastEnding].label+'</p>':'')+'<p class="item-desc">累计剧场收入 ¥'+safeInt(history.totalReward).toLocaleString('zh-CN')+' · 剧场口碑 '+safeInt(history.storyReputation)+' · 心情收益 '+safeInt(history.storyMood)+'</p><div class="m3214-ending-stats">'+Object.entries(endings).map(([id,ending])=>'<span>'+ending.label+' · '+safeInt(history.endingCounts?.[id])+' 场</span>').join('')+'</div><details><summary>分幕亲密转场统计</summary><div class="m3214-ending-stats">'+scenes.map((_,i)=>'<span>第 '+(i+1)+' 幕 · '+safeInt(byAct[i])+' 次</span>').join('')+'</div>'+(old?'<p class="item-desc">早期未按幕记录 '+old+' 次，不补造分类。</p>':'')+'</details></details>';
+  }
+  function transitionRows(d){
+    return scenes.map((scene,index)=>{
+      const people=d.cast.filter(p=>d.privateCompleted.has(index+':'+p.id)).map(p=>p.name);
+      return {index,label:scene.title,count:people.length,people};
+    });
+  }
+  function transitionTable(rows,open=false){
+    if(!rows)return '';
+    return '<details class="m3215-wear" id="m3215Records" '+(open?'open':'')+'><summary>自愿亲密转场 · 分幕记录</summary><table class="m3212-wear-table"><thead><tr><th>幕次</th><th>角色</th><th>实际完成</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr><th scope="row">'+(r.index+1)+' 幕</th><td>'+esc(r.people.join('、')||'无')+'</td><td>'+r.count+'</td></tr>').join('')+'</tbody></table></details>';
   }
   function participants(d){
     if(d.index===2)return d.companion===null?[]:d.cast.filter(p=>p.id===d.companion);
@@ -86,23 +109,44 @@
     if(full)total[0]+=endings[d.future]?.energy||0;
     return total;
   }
+  function wearPlan(d){
+    const [,health,clean]=loss(d),parts={};
+    for(const index of d.touched)for(const [id,cost] of Object.entries(partWear[index]||{})){
+      const row=parts[id]||={health:0,clean:0};row.health+=cost.health;row.clean+=cost.clean;
+    }
+    return {overall:{health,clean},parts};
+  }
+  function wearRows(before,plan){
+    const rows=[{id:'overall',label:'整体',value:before.overall,cleanliness:before.overallCleanliness},...before.parts];
+    return rows.flatMap(row=>{
+      const cost=row.id==='overall'?plan.overall:plan.parts[row.id];
+      if(!cost||(!cost.health&&!cost.clean))return [];
+      return [{label:row.label,hFrom:row.value,hTo:Math.max(0,row.value-cost.health),cFrom:row.cleanliness,cTo:Math.max(0,row.cleanliness-cost.clean)}];
+    });
+  }
+  function wearTable(rows,open=false){
+    if(!rows?.length)return '';
+    return '<details class="m3215-wear" id="m3215Wear" '+(open?'open':'')+'><summary>健康度与整洁度明细 · '+rows.length+' 项</summary>'+
+      '<table class="m3212-wear-table"><thead><tr><th scope="col">部位</th><th scope="col">健康度</th><th scope="col">整洁度</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr><th scope="row">'+esc(r.label)+'</th><td class="'+(r.hTo<r.hFrom&&r.hTo<=20?'m3212-wear-low':'')+'">'+r.hFrom+'→'+r.hTo+'</td><td>'+r.cFrom+'→'+r.cTo+'</td></tr>').join('')+'</tbody></table></details>';
+  }
   function receipt(d,full){
     if(!active(d))return {ok:false,msg:'本场角色或日期已变化，未扣除数值。'};
     if(d.settled)return {ok:false,msg:'本场已经结算。'};
     if(!d.touched.size){d.settled=true;return {ok:true,acts:0,privateTransitions:0,energy:0,health:0,clean:0,income:0,mood:0,rep:0};}
     const e=E(),p=N().profile(d.actor.id),before=N().getEnergy(d.actor.id),scores=H().read(e,d.actor.id);
     const old={};for(const k of ['energy','staminaReserve347','health174','heritage3213','personalBalance'])old[k]={has:Object.hasOwn(p,k),value:p[k]};
-    const [energy,health,clean]=loss(d,full);
+    const [energy,health,clean]=loss(d,full),plan=wearPlan(d),rows=wearRows(scores,plan);
     const ending=full?(endings[d.future]||endings.reunion):null,prior=p.heritage3213||{};
     const balance=N().balance(d.actor.id,'personal'),income=Math.max(0,Math.min(ending?.reward||0,1e9-balance));
     const mood=(ending?.mood||0)+[...d.restChoices.values()].reduce((sum,key)=>sum+(restChoices[key]?.mood||0),0),rep=ending?.rep||0;
     const nextEnergy=before<0?before:Math.max(0,before-energy),hp=Math.max(0,scores.overall-health),tidy=Math.max(0,scores.overallCleanliness-clean);
-    const stats=summary(e,d.actor.id);
+    const stats=summary(e,d.actor.id),transitions=transitionRows(d);
     try{
       N().setEnergy(d.actor.id,nextEnergy);
-      H().applyWear(p,{overall:{health,clean},parts:{}});
+      H().applyWear(p,plan);
       p.personalBalance=balance+income;
-      p.heritage3213={...prior,shows:stats.shows+1,acts:stats.acts+d.touched.size,complete:stats.complete+(full?1:0),privateTransitions:stats.privateTransitions+d.privateCompleted.size,
+      p.heritage3213={...prior,shows:stats.shows+1,acts:stats.acts+d.touched.size,complete:stats.complete+(full?1:0),privateTransitions:stats.privateTransitions+d.privateCompleted.size,privateByAct:Object.fromEntries(transitions.map(r=>[r.index,safeInt(prior.privateByAct?.[r.index])+r.count])),
         totalReward:safeInt(prior.totalReward)+income,storyMood:safeInt(prior.storyMood)+mood,storyReputation:safeInt(prior.storyReputation)+rep,
         ...(ending?{lastEnding:d.future,endingCounts:{...prior.endingCounts,[d.future]:safeInt(prior.endingCounts?.[d.future])+1}}:{})};
       if(N().save()===false)throw Error('save');
@@ -111,14 +155,14 @@
       return {ok:false,msg:'存档未成功，本场数值未扣除，可重试结算。'};
     }
     d.settled=true;
-    return {ok:true,acts:d.touched.size,privateTransitions:d.privateCompleted.size,full,ending:ending?d.future:null,income,mood,rep,energy:before-nextEnergy,health:scores.overall-hp,clean:scores.overallCleanliness-tidy};
+    return {ok:true,acts:d.touched.size,privateTransitions:d.privateCompleted.size,full,wear:rows,transitions,ending:ending?d.future:null,income,mood,rep,energy:before-nextEnergy,health:scores.overall-hp,clean:scores.overallCleanliness-tidy};
   }
   const portrait=p=>window.PortraitEngine?.renderPortraitSVG({...p,look:p.look?{...p.look}:undefined},{mode:'avatar',decorative:true})||'';
   const shuffle=arr=>{const copy=arr.slice();for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;};
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function open(ui,back){
     const e=E(),a=N().actor();if(!a||a.age<18||e.state.currentScene!=='old_town_lane')return;
-    const d={state:e.state,day:e.state.day,actor:a,chosen:new Map(),agreed:new Set(),declined:new Set(),self:false,match:'random',query:'',page:0,gender:'',count:11,cast:[],index:0,lastStage:null,fadePending:false,speaker:a.id,clues:new Set(),touched:new Set(),steps:new Set(),invites:new Map(),privateChoices:new Map(),privateCompleted:new Set(),companion:null,care:new Set(),restChoices:new Map(),future:'reunion',chat:0,breakfast:new Set(['包子']),settled:false,started:false};
+    const d={state:e.state,day:e.state.day,actor:a,chosen:new Map(),agreed:new Set(),declined:new Set(),self:false,match:'random',query:'',page:0,gender:'',count:11,cast:[],index:0,lastStage:null,lastStep:null,showRecords:true,showWear:true,fadePending:false,speaker:a.id,clues:new Set(),touched:new Set(),steps:new Set(),invites:new Map(),privateChoices:new Map(),privateCompleted:new Set(),companion:null,care:new Set(),restChoices:new Map(),future:'reunion',chat:0,breakfast:new Set(['包子']),settled:false,started:false};
     session.set(e,d);
     const live=()=>session.get(E())===d&&active(d);
     const btn=(text,attr,primary=false)=>'<button class="'+(primary?'btn-jade':'btn-subtle')+'" type="button" '+attr+'>'+text+'</button>';
@@ -133,26 +177,33 @@
       const all=eligible(),filtered=all.filter(p=>(!d.gender||p.gender===d.gender)&&(!d.query||String(p.name+' '+(p.job||'')+' '+p.age).includes(d.query)));
       const pages=Math.max(1,Math.ceil(filtered.length/5));d.page=Math.max(0,Math.min(pages-1,d.page));
       const visible=filtered.slice(d.page*5,d.page*5+5);
-      const root=modal('<p class="item-desc">主角 '+esc(a.name)+' · 邀约 2–11 位成年演员。人数不足时可一人分饰不同角色，不影响剧情。每人独立确认演出，途中可以退出，仅主角结算。亲密转场不属于演出必选项，无具体描写，不涉及怀孕。</p>'+
-        '<section class="county-plan"><h3>选角 · '+d.chosen.size+'/11</h3><label>姓名或职业 <input id="m3213Search" value="'+esc(d.query)+'" placeholder="搜索姓名、职业、年龄"></label>'+
+      const root=modal('<p class="item-desc m3215-cast-intro">主角 '+esc(a.name)+' · 邀约 2–11 位成年演员。人数不足时可一人分饰不同角色，不影响剧情。每人独立确认演出，途中可以退出，仅主角结算。亲密转场不属于演出必选项，无具体描写，不涉及怀孕。</p>'+
+        '<section class="county-plan m3215-candidate-section"><div class="m3215-cast-heading"><h3>选角 · '+d.chosen.size+'/11</h3>'+btn('查看已选 '+d.chosen.size+' 人','id="m3215ViewSelected"')+'</div><div class="m3215-filters"><label class="m3215-search">姓名或职业 <input id="m3213Search" value="'+esc(d.query)+'" placeholder="搜索姓名、职业、年龄"></label>'+
         '<label>性别 <select id="m3213Gender"><option value="">全部</option><option value="M" '+(d.gender==='M'?'selected':'')+'>男</option><option value="F" '+(d.gender==='F'?'selected':'')+'>女</option></select></label>'+
         '<label>匹配方式 <select id="m3214Match"><option value="random" '+(d.match==='random'?'selected':'')+'>随机</option><option value="known" '+(d.match==='known'?'selected':'')+'>熟人优先</option></select></label><label>匹配人数 <select id="m3213Count">'+Array.from({length:10},(_,i)=>'<option '+(d.count===i+2?'selected':'')+'>'+(i+2)+'</option>').join('')+'</select></label>'+
-        btn(d.match==='known'?'熟人优先匹配':'随机匹配','id="m3213Random"',true)+
-        '<div class="m3213-actors">'+visible.map(p=>'<label class="m3213-person"><span class="m3181-bath-portrait">'+portrait(p)+'</span><span><b>'+esc(p.name)+'</b><small>'+p.age+' 岁 · '+esc(p.job||'街坊')+'</small></span><input type="checkbox" data-pick="'+esc(p.id)+'" '+(d.chosen.has(p.id)?'checked':'')+'></label>').join('')+'</div>'+
+        '</div>'+btn(d.match==='known'?'熟人优先匹配':'随机匹配','id="m3213Random"',true)+
+        '<div class="m3213-actors">'+visible.map(p=>'<label class="m3213-person m3215-picker-card"><span class="m3181-bath-portrait">'+portrait(p)+'</span><span class="m3215-cast-main"><b>'+esc(p.name)+'</b><small>'+p.age+' 岁 · '+esc(p.job||'街坊')+'</small></span><input type="checkbox" data-pick="'+esc(p.id)+'" '+(d.chosen.has(p.id)?'checked':'')+'></label>').join('')+'</div>'+
         '<div class="n2-street-actions">'+btn('上一页','id="m3213Prev" '+(!d.page?'disabled':''))+'<span>'+ (d.page+1)+' / '+pages+' 页</span>'+btn('下一页','id="m3213Next" '+(d.page>=pages-1?'disabled':''))+'</div></section>'+
-        '<section class="county-plan"><h3>已选演员及确认</h3><p class="item-desc">在本页逐位确认演员是否愿意演出，无需切换身份。未响应或婉拒不能开演；换人只清除该席位的确认。'+(d.chosen.size<11?' 选角不足11位时，部分演员兼演不同幕次。':'')+'</p>'+[...d.chosen.values()].map((p,i)=>'<div class="m3213-person"><span class="m3181-bath-portrait">'+portrait(p)+'</span><span><b>'+esc(p.name)+'</b><small>演员 '+(i+1)+'</small></span><input type="checkbox" data-agree="'+esc(p.id)+'" '+(d.agreed.has(p.id)?'checked':'')+' '+(d.declined.has(p.id)?'disabled':'')+' aria-label="'+esc(p.name)+' 同意演出"><span>同意演出</span><span class="m3214-cast-status" data-cast-state="'+esc(p.id)+'">'+(d.agreed.has(p.id)?'已同意':d.declined.has(p.id)?'婉拒 · 个人意愿':'待回应')+'</span><div class="m3214-cast-actions">'+btn('婉拒','data-decline="'+esc(p.id)+'"')+btn('换人','data-replace="'+esc(p.id)+'"')+btn('移除','data-remove="'+esc(p.id)+'"')+'</div></div>').join('')+
+        '<section class="county-plan" id="m3215Selected"><div class="m3215-cast-heading"><h3>已选演员及确认</h3>'+btn('一键同意普通演出','id="m3215AgreeAll" '+(!d.chosen.size?'disabled':''),true)+'</div><p class="item-desc">在本页逐位确认演员是否愿意演出，无需切换身份。未响应或婉拒不能开演；换人只清除该席位的确认。'+(d.chosen.size<11?' 选角不足11位时，部分演员兼演不同幕次。':'')+'</p>'+[...d.chosen.values()].map((p,i)=>'<div class="m3213-person m3215-cast-card"><span class="m3181-bath-portrait">'+portrait(p)+'</span><span class="m3215-cast-main"><b>'+esc(p.name)+'</b><small>演员 '+(i+1)+'</small></span><input type="checkbox" data-agree="'+esc(p.id)+'" '+(d.agreed.has(p.id)?'checked':'')+' '+(d.declined.has(p.id)?'disabled':'')+' aria-label="'+esc(p.name)+' 同意演出"><span class="m3215-agree-label">同意演出</span><span class="m3214-cast-status" data-cast-state="'+esc(p.id)+'">'+(d.agreed.has(p.id)?'已同意':d.declined.has(p.id)?'婉拒 · 个人意愿':'待回应')+'</span><div class="m3214-cast-actions">'+btn('婉拒','data-decline="'+esc(p.id)+'"')+btn('换人','data-replace="'+esc(p.id)+'"')+btn('移除','data-remove="'+esc(p.id)+'"')+'</div></div>').join('')+
         '<label class="county-opt"><input type="checkbox" id="m3213Self" '+(d.self?'checked':'')+'> 主角同意演出</label></section>'+
-        '<p id="m3213Status" role="status" class="item-desc"></p><div class="n2-street-actions">'+btn('进入表演','id="m3213Start"',true)+btn('返回沈老','id="m3213Back"')+'</div>');
+        '<div class="m3215-cast-bottom"><p id="m3213Status" role="status" class="item-desc"></p><div class="n2-street-actions">'+btn('进入表演','id="m3213Start"',true)+btn('返回沈老','id="m3213Back"')+'</div></div>');
       const find=id=>root.querySelector('#'+id);
       const ready=()=>d.chosen.size>=2&&d.chosen.size<=11&&d.self&&d.agreed.size===d.chosen.size;
       const sync=()=>{find('m3213Start').disabled=!ready();root.querySelectorAll('[data-cast-state]').forEach(el=>{
         const p=[...d.chosen.values()].find(x=>String(x.id)===el.dataset.castState);el.textContent=p&&d.agreed.has(p.id)?'已同意':p&&d.declined.has(p.id)?'婉拒 · 个人意愿':'待回应';
       });find('m3213Status').textContent='已确认 '+(d.agreed.size+(d.self?1:0))+' / '+(d.chosen.size+1)+' 人';};
+      const jumpSelected=()=>find('m3215Selected').scrollIntoView({block:'start',behavior:'instant'});
+      find('m3215ViewSelected').onclick=jumpSelected;
+      find('m3215AgreeAll').onclick=()=>{
+        if(!live())return;
+        for(const id of d.chosen.keys())if(!d.declined.has(id))d.agreed.add(id);
+        d.self=true;pick();requestAnimationFrame(()=>document.getElementById('m3215Selected')?.scrollIntoView({block:'start',behavior:'instant'}));
+      };
       find('m3213Search').onchange=ev=>{d.query=ev.target.value.trim();d.page=0;pick();};
       find('m3213Gender').onchange=ev=>{d.gender=ev.target.value;d.page=0;pick();};
       find('m3214Match').onchange=ev=>{d.match=ev.target.value;pick();};
       find('m3213Count').onchange=ev=>{d.count=Number(ev.target.value);};
-      find('m3213Random').onclick=()=>{d.chosen.clear();d.agreed.clear();d.declined.clear();d.self=false;for(const p of ordered(filtered).slice(0,d.count))d.chosen.set(p.id,p);pick();};
+      find('m3213Random').onclick=()=>{d.chosen.clear();d.agreed.clear();d.declined.clear();d.self=false;for(const p of ordered(filtered).slice(0,d.count))d.chosen.set(p.id,p);pick();requestAnimationFrame(()=>document.getElementById('m3215Selected')?.scrollIntoView({block:'start',behavior:'instant'}));};
       find('m3213Prev').onclick=()=>{d.page--;pick();};find('m3213Next').onclick=()=>{d.page++;pick();};
       root.querySelectorAll('[data-pick]').forEach(el=>el.onchange=()=>{
         const p=all.find(p=>String(p.id)===el.dataset.pick);if(!p)return;
@@ -209,27 +260,42 @@
       return '<section class="county-plan"><h3>片刻休息（完全可选）</h3><p class="item-desc">普通剧情中均可选择，与任何其他邀约无关。本幕只记一次。</p>'+
         (key?'<p>'+restChoices[key].line+' · 剧场心情 +'+restChoices[key].mood+'</p>':Object.entries(restChoices).map(([id,r])=>btn(r.label+' · 心情 +'+r.mood,'data-everyday-rest="'+id+'"')).join(''))+'</section>';
     }
+    function displayChoices(){
+      return '<div class="m3215-display-options"><label class="county-opt"><input type="checkbox" data-show-records '+(d.showRecords?'checked':'')+'> 分幕记录</label><label class="county-opt"><input type="checkbox" data-show-wear '+(d.showWear?'checked':'')+'> 部位明细</label></div>';
+    }
+    function bindDisplayChoices(root,rerender){
+      root.querySelector('[data-show-records]')?.addEventListener('change',ev=>{d.showRecords=ev.target.checked;rerender();});
+      root.querySelector('[data-show-wear]')?.addEventListener('change',ev=>{d.showWear=ev.target.checked;rerender();});
+    }
+    function stepResult(d,s,i){
+      if(d.index===4&&i===0)return d.breakfast.size?'早餐：'+[...d.breakfast].join('、')+'。':'你选择不吃早餐，继续赶路。';
+      if(d.index===6&&i===2)return '你选择'+endings[d.future].label+'。';
+      return s.steps[i]?.[1]||'';
+    }
     function play(){
       const s=scenes[d.index],peers=participants(d),done=d.steps.size===s.steps.length,[energy,health,clean]=loss(d);
       const entering=d.lastStage!==d.index;d.lastStage=d.index;
       const fade=d.fadePending;d.fadePending=false;
       const stage=window.M3213HeritageStage?.markup({index:d.index,actor:a,peers,speaker:d.speaker,portrait,entering,fade})||'';
       const progress='<div class="m3214-progress" aria-label="七幕进度">'+scenes.map((_,i)=>'<span class="'+(i===d.index?'current':i<d.index?'done':'')+'" '+(i===d.index?'aria-current="step"':'')+'>'+(i+1)+'</span>').join('')+'</div>';
-      const root=modal(progress+stage+'<div class="county-plan"><p class="item-desc">第 '+(d.index+1)+' / 7 幕 · 主角 '+esc(a.name)+'</p><progress max="7" value="'+(d.index+1)+'" style="width:100%"></progress><h3>'+s.title+'</h3><p>'+s.intro+'</p>'+
+      const root=modal(progress+stage+'<div class="county-plan m3215-story"><p class="item-desc">第 '+(d.index+1)+' / 7 幕 · 主角 '+esc(a.name)+'</p><progress max="7" value="'+(d.index+1)+'" style="width:100%"></progress><h3>'+s.title+'</h3><p>'+s.intro+'</p>'+
         '<h4>剧情行动</h4>'+
         (d.index===4?'<fieldset><legend>早餐自选</legend>'+['包子','馒头','热茶'].map(item=>'<label class="county-opt"><input type="checkbox" data-breakfast="'+item+'" '+(d.breakfast.has(item)?'checked':'')+' '+(d.steps.has(0)?'disabled':'')+'> '+item+'</label>').join('')+'</fieldset>':'')+
         (d.index===6?'<fieldset><legend>寻根后的选择</legend>'+Object.entries(endings).map(([id,item])=>'<label class="m3214-ending county-opt"><input type="radio" name="m3213Future" value="'+id+'" '+(d.future===id?'checked':'')+' '+(d.steps.has(2)?'disabled':'')+'><span><b>'+item.label+'</b><small>'+item.line+' · 收入 ¥'+item.reward+' · 心情 +'+item.mood+' · 口碑 +'+item.rep+'</small></span></label>').join('')+'</fieldset>':'')+
-        s.steps.map(([label,result],i)=>'<div class="m3213-action">'+btn(label,'data-step="'+i+'" '+(d.steps.has(i)?'disabled':''))+(d.steps.has(i)?'<p>'+esc(d.index===4&&i===0?(d.breakfast.size?'早餐：'+[...d.breakfast].join('、')+'。':'你选择不吃早餐，继续赶路。'):d.index===6&&i===2?'你选择'+endings[d.future].label+'。':result)+'</p>':'')+'</div>').join('')+
+        '<div class="m3215-story-actions">'+s.steps.map(([label],i)=>btn((d.steps.has(i)?'✓ ':'')+esc(label),'data-step="'+i+'" '+(d.steps.has(i)?'disabled':''))).join('')+'</div>'+
+        (d.lastStep!==null&&d.steps.has(d.lastStep)?'<div class="m3215-story-reply" role="status">'+esc(stepResult(d,s,d.lastStep))+'</div>':'')+
+        (d.steps.size>1?'<details class="m3215-history" id="m3215History"><summary>本幕剧情回顾 · '+d.steps.size+' 条</summary><ol>'+[...d.steps].map(i=>'<li><b>'+esc(s.steps[i][0])+'</b><p>'+esc(stepResult(d,s,i))+'</p></li>').join('')+'</ol></details>':'')+
         (s.chats?'<div class="m3213-action">'+btn('与旅客聊天 · '+d.chat+'/'+s.chats.length,'id="m3213Chat" '+(d.chat>=s.chats.length?'disabled':''))+'<p>'+esc(d.chat?s.chats[d.chat-1]:'可选聊天，不影响下一幕。')+'</p></div>':'')+'</div>'+
         (d.index===2?'<details class="county-plan" id="m3213Companion"><summary>选择一位陪坐者（可独处）</summary>'+
           d.cast.map(p=>btn(esc(p.name)+(p.id===d.companion?' · 已选择':''),'data-choose-companion="'+esc(p.id)+'" '+(d.privateCompleted.has(d.index+':'+d.companion)||d.companion===p.id?'disabled':''))).join('')+'</details>':'')+
-        (peers.length?'<section class="county-plan"><h3>本幕演员 · 可选协作邀约</h3>'+peers.map(p=>'<div class="m3213-person"><span class="m3181-bath-portrait">'+portrait(p)+'</span><b>'+esc(p.name)+'</b><span>'+esc(d.invites.get(p.id)||'尚未回应')+'</span>'+
-          (!d.invites.has(p.id)?btn('接受邀约','data-invite="'+esc(p.id)+'" data-choice="接受协作"')+btn('拒绝邀约','data-invite="'+esc(p.id)+'" data-choice="婉拒，继续旁观"'):'')+'</div>').join('')+'<p class="item-desc">是否协作由演员自愿决定；拒绝也可继续故事。</p></section>':'')+
+        (peers.length?'<details class="county-plan m3215-coop" id="m3215Coop" open><summary>本幕演员 · 可选协作邀约（'+peers.length+' 位）</summary>'+peers.map(p=>'<div class="m3213-person m3215-coop-card"><span class="m3181-bath-portrait">'+portrait(p)+'</span><b>'+esc(p.name)+'</b><span>'+esc(d.invites.get(p.id)||'尚未回应')+'</span>'+
+          (!d.invites.has(p.id)?btn('接受邀约','data-invite="'+esc(p.id)+'" data-choice="接受协作"')+btn('拒绝邀约','data-invite="'+esc(p.id)+'" data-choice="婉拒，继续旁观"'):'')+'</div>').join('')+'<p class="item-desc">是否协作由演员自愿决定；拒绝也可继续故事。</p></details>':'')+
         privateMarkup(s,peers,done)+everydayRest(done)+
         '<details class="county-plan" id="m3213Clues"><summary>本场线索簿 · '+d.clues.size+' 条</summary>'+
         (d.clues.size?'<ul>'+[...d.clues].map(label=>'<li>'+esc(label)+'</li>').join('')+'</ul>':'<p class="item-desc">尚未获得新线索。</p>')+'</details>'+
-        '<section class="county-plan"><h4>累计结算预览</h4><p>实际参与 '+d.touched.size+' 幕 · 自愿亲密转场 '+d.privateCompleted.size+' 次 · 精力 −'+energy+' · 整体健康度 −'+health+' · 整洁度 −'+clean+'</p>'+(d.index===6?'<p class="item-desc">完成终章：预计收入 ¥'+endings[d.future].reward+'，结局额外精力 −'+endings[d.future].energy+'（中途离场没有完整结局报酬）。</p>':'')+'<p class="item-desc">仅在结束或中途退出时统一结算。</p></section>'+
+        '<section class="county-plan m3215-settlement"><h4>累计结算预览</h4><p>实际参与 '+d.touched.size+' 幕 · 自愿亲密转场 '+d.privateCompleted.size+' 次 · 精力 −'+energy+' · 整体健康度 −'+health+' · 整洁度 −'+clean+'</p>'+(d.index===6?'<p class="item-desc">完成终章：预计收入 ¥'+endings[d.future].reward+'，结局额外精力 −'+endings[d.future].energy+'（中途离场没有完整结局报酬）。</p>':'')+displayChoices()+(d.showRecords?transitionTable(transitionRows(d)):'' )+(d.showWear?wearTable(wearRows(H().read(e,a.id),wearPlan(d))):'')+'<p class="item-desc">仅在结束或中途退出时统一结算。</p></section>'+
         '<div class="n2-street-actions m3214-stage-bottom">'+btn(d.index===6?'演出结束 · 结算':'进入下一幕','id="m3213NextAct" '+(!done?'disabled':''),true)+btn('中途退出 · 结算','id="m3213Exit"')+'</div><p id="m3213StageStatus" role="status"></p>');
+      bindDisplayChoices(root,play);
       const touch=()=>d.touched.add(d.index);
       root.querySelectorAll('[name=m3213Future]').forEach(el=>el.onchange=()=>{if(el.checked){d.future=el.value;play();}});
       root.querySelectorAll('[data-everyday-rest]').forEach(el=>el.onclick=()=>{
@@ -237,7 +303,7 @@
         d.restChoices.set(d.index,el.dataset.everydayRest);d.speaker=a.id;play();
       });
       root.querySelectorAll('[data-breakfast]').forEach(el=>el.onchange=()=>el.checked?d.breakfast.add(el.dataset.breakfast):d.breakfast.delete(el.dataset.breakfast));
-      root.querySelectorAll('[data-step]').forEach(el=>el.onclick=()=>{if(!live()||el.disabled)return;touch();const index=Number(el.dataset.step);d.speaker=peers[actionSpeakers[d.index]?.[index]]?.id??a.id;d.steps.add(index);const clue=clueAt[d.index]?.[index];if(clue)d.clues.add(clue);play();});
+      root.querySelectorAll('[data-step]').forEach(el=>el.onclick=()=>{if(!live()||el.disabled)return;touch();const index=Number(el.dataset.step);d.speaker=peers[actionSpeakers[d.index]?.[index]]?.id??a.id;d.steps.add(index);d.lastStep=index;const clue=clueAt[d.index]?.[index];if(clue)d.clues.add(clue);play();});
       root.querySelector('#m3213Chat')?.addEventListener('click',()=>{if(!live()||d.chat>=s.chats.length)return;touch();d.chat++;d.speaker=d.chat%2?peers[0]?.id??a.id:a.id;play();});
       root.querySelectorAll('[data-invite]').forEach(el=>el.onclick=()=>{if(!live())return;const p=peers.find(p=>String(p.id)===el.dataset.invite);if(!p||d.invites.has(p.id))return;d.invites.set(p.id,el.dataset.choice);d.speaker=p.id;if(el.dataset.choice==='接受协作')touch();play();});
       root.querySelectorAll('[data-choose-companion]').forEach(el=>el.onclick=()=>{
@@ -273,7 +339,7 @@
         if(!live()||!d.privateCompleted.has(key))return;
         d.care.add(key);d.speaker=p.id;play();
       });
-      root.querySelector('#m3213NextAct').onclick=()=>{if(!live()||!done)return;if(d.index===6)finish(true);else{d.index++;d.speaker=a.id;d.steps.clear();d.invites.clear();d.privateChoices.clear();d.chat=0;play();}};
+      root.querySelector('#m3213NextAct').onclick=()=>{if(!live()||!done)return;if(d.index===6)finish(true);else{d.index++;d.speaker=a.id;d.lastStep=null;d.steps.clear();d.invites.clear();d.privateChoices.clear();d.chat=0;play();}};
       root.querySelector('#m3213Exit').onclick=()=>finish(false);
     }
     function finish(full){
@@ -281,7 +347,11 @@
       const result=receipt(d,full);
       if(!result.ok){document.getElementById('m3213StageStatus').textContent=result.msg;return;}
       ui.renderAll?.();
-      const root=modal('<section class="county-plan"><h3>'+(full?'终章 · '+endings[result.ending]?.label:'本场已结束')+'</h3><p>实际参与 '+result.acts+' / 7 幕，只计入主角档案。</p><p>自愿亲密转场 '+result.privateTransitions+' 次；不涉及怀孕。</p><p>精力 −'+result.energy+' · 健康度 −'+result.health+' · 整洁度 −'+result.clean+'</p><p>收入 ¥'+result.income+' · 支出 ¥0 · 剧场心情 +'+result.mood+' · 剧场口碑 +'+result.rep+'</p>'+(result.ending?'<p>'+endings[result.ending].line+'</p>':'')+'<h4>已收集线索 · '+d.clues.size+' 条</h4>'+(d.clues.size?'<ul>'+[...d.clues].map(label=>'<li>'+esc(label)+'</li>').join('')+'</ul>':'<p class="item-desc">尚未获得新线索。</p>')+'</section>'+btn('返回沈老','id="m3213Done"',true),false);
+      showReceipt(result,full);
+    }
+    function showReceipt(result,full){
+      const root=modal('<section class="county-plan"><h3>'+(full?'终章 · '+endings[result.ending]?.label:'本场已结束')+'</h3><p>实际参与 '+result.acts+' / 7 幕，只计入主角档案。</p><p>自愿亲密转场 '+result.privateTransitions+' 次；不涉及怀孕。</p><p>精力 −'+result.energy+' · 健康度 −'+result.health+' · 整洁度 −'+result.clean+'</p>'+displayChoices()+(d.showRecords?transitionTable(result.transitions||transitionRows(d),true):'')+(d.showWear?wearTable(result.wear,true):'')+'<p>收入 ¥'+result.income+' · 支出 ¥0 · 剧场心情 +'+result.mood+' · 剧场口碑 +'+result.rep+'</p>'+(result.ending?'<p>'+endings[result.ending].line+'</p>':'')+'<h4>已收集线索 · '+d.clues.size+' 条</h4>'+(d.clues.size?'<ul>'+[...d.clues].map(label=>'<li>'+esc(label)+'</li>').join('')+'</ul>':'<p class="item-desc">尚未获得新线索。</p>')+'</section>'+btn('返回沈老','id="m3213Done"',true),false);
+      bindDisplayChoices(root,()=>showReceipt(result,full));
       root.querySelector('#m3213Done').onclick=()=>{session.delete(e);back?.();};
     }
     pick();
