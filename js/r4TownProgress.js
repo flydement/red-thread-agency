@@ -184,6 +184,36 @@
   return `<p>第 ${count(S().year)} 年迄今 · 成单 ${metric('totalDeals')} · 收入 ¥${metric('totalIncome')} · 支出 ¥${metric('totalExpense')}${base.partial||!Object.keys(base).length?' · 部分统计':''}</p>`+
   (reports.length?reports.map(r=>`<details><summary>第 ${r.year} 年${r.partial?'（部分）':''}</summary><p>实际成单 ${count(r.totalDeals)} · 收入 ¥${count(r.totalIncome)} · 支出 ¥${count(r.totalExpense)} · 出生 ${count(r.births)} · 离婚 ${count(r.divorces)}</p></details>`).join(''):'<p>还没有完成年度结算。</p>');
  });
+ // All population figures use the public register, not the private relationship roster.
+ const quarter=()=>Math.floor(Math.max(0,count(S().day)-1)/90)+1;
+ const publicPeople=()=>{
+  const map=new Map(),add=p=>{if(p?.id&&!map.has(p.id))map.set(p.id,p);};
+  for(const p of Array.isArray(S().members)?S().members:[])add(p);
+  for(const k of ['friends','dating','marriages'])for(const r of Array.isArray(S()[k])?S()[k]:[]){
+   if(r?.archived||r?.ended||['ended','archived','divorced'].includes(r?.status))continue;
+   add(r?.male);add(r?.female);
+  }
+  return [...map.values()];
+ };
+ const observation=()=>{const ledger=window.R4Health.ledgerAudit(S());return {
+  quarter:quarter(),day:count(S().day),people:publicPeople().length,
+  friends:ledger[0].active,dating:ledger[1].active,marriages:ledger[2].active,
+  deals:count(S().stats?.totalDeals),income:count(S().stats?.totalIncome),expense:count(S().stats?.totalExpense)
+ };};
+ register('observe-quarter',()=>{
+  if(actorId()||!E().isSandbox())return bad('仅沙盒红娘可以记录观察快照。');
+  if(validRecord(read(''),'observations')[quarter()])return bad('本季度已记录。');
+  return transact(()=>{const r=edit('');r.observations={...validRecord(r,'observations'),[quarter()]:observation()};return good('已记录当前沙盒季度，未改变模拟规则。');});
+ });
+ add('沙盒季度观察',()=>{
+  if(!E().isSandbox())return '<p>仅在测试存档开放季度观察，不写入正式档。</p>';
+  if(actorId())return '<p>切回红娘后记录全县公开数据。</p>';
+  const now=observation(),rows=Object.values(validRecord(read(''),'observations')).filter(r=>obj(r)&&Number.isSafeInteger(r.quarter)).sort((a,b)=>b.quarter-a.quarter);
+  const fields={people:'公开在册人物',friends:'朋友',dating:'交往',marriages:'婚姻',deals:'累计成单',income:'累计收入',expense:'累计支出'};
+  return `<p>当前第 ${now.quarter} 季度（第 ${now.day} 天），只读观察，快进和自主开关不改变。</p>`+btn('记录本季度','observe-quarter',rows.some(r=>r.quarter===now.quarter))+
+   '<div class="r4-town-list">'+Object.entries(fields).map(([k,label])=>`<div class="r4-town-row"><span>${label}</span><strong>${now[k]}${rows[0]?'（比最近快照 '+(now[k]-count(rows[0][k]))+'）':''}</strong></div>`).join('')+'</div>'+
+   rows.slice(0,12).map(r=>`<details><summary>第 ${r.quarter} 季度 · 第 ${count(r.day)} 天</summary>${Object.entries(fields).map(([k,label])=>`<p>${label}：${count(r[k])}</p>`).join('')}</details>`).join('');
+ });
  function render(root,status=''){
   const state=S(),id=actorId(),slot=E().saveSlot,day=state.day;
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
