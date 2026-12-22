@@ -18,4 +18,6 @@ echo "Running r4-22-heritage-rollback"
 node tests/r4-22-heritage-rollback.cjs
 echo "Running r4-24-session-breakdown"
 node tests/r4-24-session-breakdown.cjs
-echo "ALL R4 PHASE 1-10, CROSS, PRIVACY, R4.22 & R4.24 CHECKS PASSED"
+echo "Running r4-27-save-migration"
+node tests/r4-27-save-migration.cjs
+echo "ALL R4 PHASE 1-10, CROSS, PRIVACY, R4.22, R4.24 & R4.27 CHECKS PASSED"

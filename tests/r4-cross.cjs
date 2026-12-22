@@ -369,7 +369,7 @@ const generate = require('./fixtures/r4-saves.cjs');
 
         // 4G. ES Module live getters
         const esm = await import('./js/r4.mjs');
-        const liveGetterOk = esm.R4.legacy.engine === window.GameEngine && esm.R4.version === 'r4.26';
+        const liveGetterOk = esm.R4.legacy.engine === window.GameEngine && esm.R4.version === 'r4.27';
 
         return {
           seedParity: JSON.stringify(dailySummary) === JSON.stringify(fastSummary) && dailySummary.health.length === 0,
