@@ -117,6 +117,25 @@
    return `<div class="r4-town-row"><span>${esc(sc.shortName)} · ${esc(name)}<br>${steps[step]||'待复核'}${r?.lastDay?' · 上次第'+count(r.lastDay)+'天':''}</span>${btn(!r?'接受':r.finished?'已完成':'提交进度',(!r?'host-start|':'host-next|')+id,!!r&&!ready)}</div>`;
   }).join('')+'</div>';
  });
+ const tour=[{id:'park',goal:2,name:'广场日常穿搭',reward:100},{id:'creative_park',goal:4,name:'创意园设计秀',reward:240},{id:'film_studio',goal:6,name:'片场时装巡演',reward:480}];
+ const ordinarySlots=new Set(['head','neck','upper','hands','waist','bottom','legs','feet']);
+ const dressed=()=>{
+  const a=current();if(!a)return 0;
+  const ordinary=new Set(window.M3Clothing.catalog.filter(p=>p.kind==='daily'&&p.type==='equipment').map(p=>p.id));
+  return Object.entries(window.M3Body.slots(a.id)).filter(([k,v])=>ordinarySlots.has(k)&&ordinary.has(v.id)&&!v.adultOnly).length;
+ };
+ const tourRecord=()=>validRecord(read(),'fashionTour');
+ register('fashion-show',id=>{
+  const a=current(),i=tour.findIndex(x=>x.id===id),row=tour[i],r=tourRecord();
+  if(!a||!row||S().currentScene!==id||r[id]||dressed()<row.goal||i>0&&(!r[tour[i-1].id]||r[tour[i-1].id]>=S().day))return bad('需按巡演顺序、到达场地、满足普通穿搭件数，并在不同日期完成。');
+  return transact(()=>{if(!N().credit(row.reward,a.id,{source:'personal'}))return bad('个人钱包无法收款。');
+   const record=edit();record.fashionTour={...validRecord(record,'fashionTour'),[id]:S().day};return good('完成普通时装巡演，收入 ¥'+row.reward+'。');});
+ });
+ add('日常服装与舞台巡演',()=>{
+  if(!current())return '<p>居民可以参加普通时装巡演。</p>';
+  const n=dressed(),r=tourRecord();
+  return '<p>现有服装店的日常装备 '+n+' 件。按路线进行普通服装展示，不计入其他活动统计。</p><div class="r4-town-list">'+tour.map((t,i)=>`<div class="r4-town-row"><span>${t.name} · ${t.goal}件 · ¥${t.reward}<br>${r[t.id]?'已完成':'到场并满足前置条件'}</span>${btn(r[t.id]?'已完成':'登台展示','fashion-show|'+t.id,!!r[t.id]||S().currentScene!==t.id||n<t.goal||i>0&&(!r[tour[i-1].id]||r[tour[i-1].id]>=S().day))}</div>`).join('')+'</div>';
+ });
  function render(root,status=''){
   const state=S(),id=actorId(),slot=E().saveSlot,day=state.day;
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
