@@ -37,7 +37,11 @@
     {id:'hotel-split',label:'酒店分日',hint:'入住与大赛不在同一天完成',pay:40},
     {id:'bath-floor',label:'澡堂分层',hint:'只做一楼保养，当天不进二楼',pay:40},
     {id:'category-board',label:'分类总览',hint:'打开过现有分类接受、偏好和培训',pay:40},
-    {id:'category-train',label:'分类培训',hint:'有一项分类培训在学或已领取',pay:40}
+    {id:'category-train',label:'分类培训',hint:'有一项分类培训在学或已领取',pay:40},
+    {id:'play-hub',label:'玩法总览',hint:'打开过成人玩法一览',pay:40},
+    {id:'place-hub',label:'场所总览',hint:'打开过成人场所一览',pay:40},
+    {id:'night-route',label:'夜间路线',hint:'晚上查看过夜店、夜市或剧场状态',pay:40},
+    {id:'three-places',label:'三处成人场所',hint:'去过三处成人相关场所',pay:60}
   ];
   const mainKinds={
     street:'街景安排',nightclub:'夜店邀约',hotel:'酒店安排',contest:'酒店大赛',
@@ -52,8 +56,9 @@
   };
   const tabs=[
     ['home','总览'],['will','意愿'],['tonight','今晚'],['week','本周'],
-    ['partner','伴侣'],['ledger','台账'],['venue','场所'],['category','分类'],
-    ['after','事后'],['letter','来信'],['career','披露'],['collect','收集']
+    ['partner','伴侣'],['ledger','台账'],['venue','场所'],['places','场所一览'],
+    ['play','玩法'],['category','分类'],['after','事后'],['letter','来信'],
+    ['career','披露'],['collect','收集']
   ];
   let safeTable=false,activeTab='home';
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
@@ -340,6 +345,100 @@
     stamp(actor().id,'category-board');
     return good('已打开本人档案。分类统计仍在原页。');
   }
+  function notePlace(id){
+    const a=actor();if(!applies(a)||!id)return;
+    const r=edit(a.id);if(!obj(r.places))r.places={};
+    r.places[id]=S().day;
+    if(Object.keys(r.places).length>=3)stamp(a.id,'three-places');
+  }
+  function neonState(){
+    const a=actor();if(!a)return '未开放';
+    if(S().period!==2)return '本时段仅普通往来';
+    const d=S().m332NightMeet||{};
+    const encounters=(Array.isArray(d.encounters)?d.encounters:[]).filter(r=>r?.ids?.includes(a.id)&&r.day===S().day);
+    const latest=encounters[0];
+    if(!latest)return '今晚尚未互选';
+    const phase=latest.tonight?.phase;
+    if(phase==='done')return '当晚约已完成';
+    if(phase==='stopped')return '当晚约已停止';
+    if(phase==='accepted'||phase==='offered')return '当晚约待确认';
+    return '已互选，尚未安排当晚约';
+  }
+  function teaState(){
+    const a=actor();if(!a)return '未开放';
+    const rows=(Array.isArray(S().m334TeaEvenings)?S().m334TeaEvenings:[]).filter(r=>r?.ids?.includes(a.id)&&r.day===S().day);
+    if(!rows.length)return '今晚没有茶馆预约';
+    if(rows.some(r=>r.status==='done'))return '今晚茶叙已完成';
+    if(rows.some(r=>r.status==='accepted'))return '今晚茶叙待签到';
+    if(rows.some(r=>r.status==='pending'))return '今晚茶叙待确认';
+    return '今晚茶叙已结束或取消';
+  }
+  function spouseBoard(){
+    const a=actor();if(!visible(a))return null;
+    const m=(S().marriages||[]).find(row=>row&&!E().isMarriageArchived?.(row)&&[row.male?.id,row.female?.id].includes(a.id));
+    if(!m)return null;
+    return window.SpouseIntimacy?.view?.(E(),m.id,a.id,m)||null;
+  }
+  function playLoops(){
+    const a=actor();if(!a)return [];
+    const board=partnerBoard(),spouse=spouseBoard();
+    return [
+      {id:'street',label:'街景三档',state:mainToday(a.id)?.kind==='street'?'今日已完成':'可先普通活动，再另确认',go:'scene'},
+      {id:'booking',label:'街景预约',state:bookingRows(a.id).some(r=>r.day===S().day&&r.status==='booked')?'已预约未签到':bookingRows(a.id).some(r=>r.day===S().day&&r.status==='met')?'已签到未做下一步':'今日无进行中预约',go:'scene'},
+      {id:'neon',label:'夜市当晚约',state:neonState(),go:'nightmarket'},
+      {id:'club',label:'夜店门票',state:ticketState(),go:'nightclub'},
+      {id:'tea',label:'茶馆晚间预约',state:teaState(),go:'teahouse'},
+      {id:'bath',label:'澡堂分层',state:bathState(),go:'bath'},
+      {id:'hotel',label:'酒店入住与大赛',state:hotelState(),go:'hotel'},
+      {id:'theatre',label:'剧场观看与登台',state:theatreState(),go:'scene'},
+      {id:'oldtown',label:'古城当日解锁',state:venueState('old_town_lane').state,go:'old_town_lane'},
+      {id:'anon',label:'匿名桌',state:safeTableOn()?'只交流桌进行中':'可从台账进入',go:'anon'},
+      {id:'partner',label:'伴侣安排',state:!board||board.none?'当前无现任':board.space?'留白中':'可打开现有安排',go:'partner'},
+      {id:'spouse',label:'夫妻安排',state:!spouse?'当前无婚姻':spouse.reason|| (spouse.canAct?'双方当前可确认':'有一方尚未就绪'),go:'marriage'},
+      {id:'category',label:'分类接受与培训',state:categoryRows().filter(r=>r.accepted).length+' 项已接受',go:'category'},
+      {id:'radio',label:'八卦电台',state:read(a.id).radio?.day===S().day?'今日已处理':read(a.id).radioPending===S().day?'今日待处理':'可到当前街区播报',go:'radio'}
+    ];
+  }
+  function placeCards(){
+    const adultScenes=Object.entries(window.GAME_CONFIG.SCENES||{}).filter(([,sc])=>sc?.adultOnly).map(([id])=>id);
+    const extra=['nightmarket','teahouse','old_town_lane','shop','park','market','industrial'];
+    const ids=[...new Set([...adultScenes,...extra])];
+    return ids.map(id=>{
+      const v=venueState(id);
+      return {...v,adultOnly:Boolean(window.GAME_CONFIG.SCENES?.[id]?.adultOnly)};
+    });
+  }
+  function shopCards(){
+    return [
+      {id:'hotel',label:'宜家酒店',state:hotelState()},
+      {id:'bathhouse',label:'东北澡堂子',state:bathState()},
+      {id:'category-school',label:'怡红院分类培训',state:trainingStatus().length?trainingStatus().length+' 项在学':'当前无在学'},
+      {id:'clothing',label:'服装店成人分类',state:clothingStatus().length?clothingStatus().length+' 件装备中':'当前未装备'},
+      {id:'pawn',label:'金钱当铺',state:'成年项目仍走原确认'},
+      {id:'gallery',label:'艺术馆',state:'兼职与逛展走原入口'}
+    ];
+  }
+  function jumpPlay(go){
+    if(!visible())return bad('当前不能从安排台前往。');
+    notePlace(go);
+    if(go==='scene')return good('请先到对应街区，再从负责人处进入。');
+    if(window.GAME_CONFIG.SCENES?.[go])return goScene(go);
+    if(go==='bath'){window.N2Street?.openShop?.(window.GameUI,'bathhouse');return good('已打开澡堂。二楼仍需另一次确认。');}
+    if(go==='hotel'){window.N2Street?.openShop?.(window.GameUI,'hotel');return good('已打开酒店。入住和大赛仍分开确认。');}
+    if(go==='anon'){window.GameUI.manageSubTab='anonymous';window.GameUI.setTab('manage');return good('已打开匿名台账。');}
+    if(go==='partner')return openPartner();
+    if(go==='marriage'){window.M3Marriage?.open?.(window.GameUI);return good('已打开婚姻与隐情。');}
+    if(go==='category'){setTab('category');return good('已切到分类页。');}
+    if(go==='radio'){window.GameUI.manageSubTab='radio';window.GameUI.setTab('manage');return good('已打开八卦电台。');}
+    if(go==='shop'){window.N2Street?.open?.(window.GameUI);return good('已打开商业街。');}
+    return bad('没有这个去向。');
+  }
+  function jumpShop(id){
+    if(!visible())return bad('当前不能打开店面。');
+    notePlace(id);
+    window.N2Street?.openShop?.(window.GameUI,id);
+    return good('已打开现有店面。确认仍在原流程。');
+  }
   function ledgerWeek(){
     const a=actor();if(!a)return [];
     const neighbors=window.NeighborAffairs?.snapshot?.(E())?.threads||[];
@@ -556,7 +655,32 @@
     if(!board||board.none)return '<p class="item-desc">当前没有现任交往或婚姻。</p>';
     return `<p class="item-desc">对象：${esc(board.other?.name||'未登记')} · 今日谈心：${board.talked?'已完成':'未完成'} · 本周约会加成：${board.outingUsed?'已用':'未用'} · 留白：${board.space?('还剩 '+board.space+' 天'):'无'}</p>
       <p class="item-desc">${board.space?'留白期内只保留谈心，亲密类安排保持不可用。':'可从现有伴侣安排里选择，仍需双方确认。'}</p>
-      <button type="button" class="btn-subtle" data-a5-partner>打开现有伴侣安排</button>`;
+      <button type="button" class="btn-subtle" data-a5-partner>打开现有伴侣安排</button>
+      ${(()=>{const s=spouseBoard();if(!s)return '';
+        const modes=window.SpouseIntimacy?.modes||{};
+        return `<p class="item-desc">夫妻安排：${esc(s.reason|| (s.canAct?'双方当前可确认':'有一方尚未就绪'))} · 满意度 ${s.satisfaction} · 契合 ${s.compatibility}</p>
+        <p class="item-desc">现有档位：${Object.values(modes).map(m=>esc(m.label)).join('、')||'沿用原婚姻页'}</p>`;})()}`;
+  }
+  function renderPlay(){
+    stamp(actor().id,'play-hub');
+    if(S().period===2)stamp(actor().id,'night-route');
+    const rows=playLoops();
+    return `<p class="item-desc">这里只汇总现有成人玩法的状态和入口。确认、扣费和记次仍走原流程。今日主事件：${esc(mainToday()?.kind?mainKinds[mainToday().kind]:'尚未使用')}</p>
+      <div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
+        <button type="button" class="btn-subtle" data-a5-play="${esc(r.go)}">前往</button></div>`).join('')}</div>`;
+  }
+  function renderPlaces(){
+    stamp(actor().id,'place-hub');
+    if(S().period===2)stamp(actor().id,'night-route');
+    const places=placeCards(),shops=shopCards();
+    return `<p class="item-desc">成人场所与商业街店面。点前往只跳转，不在本页完成确认。当前${esc(periodNames[S().period]||'')}</p>
+      <h3>街区场所</h3>
+      <div class="a5-list">${places.map(v=>`<div class="a5-row"><span>${esc(v.name)} · ${v.adultOnly?'成人限定 · ':''}${esc(v.state)} · ${esc(v.reason)} · ${esc(v.book)}</span>
+        <button type="button" class="btn-subtle" data-a5-go="${esc(v.id)}">前往</button></div>`).join('')}</div>
+      <h3>商业街</h3>
+      <div class="a5-list">${shops.map(s=>`<div class="a5-row"><span>${esc(s.label)} · ${esc(s.state)}</span>
+        <button type="button" class="btn-subtle" data-a5-shop="${esc(s.id)}">打开</button></div>`).join('')}</div>
+      <button type="button" class="btn-subtle" data-a5-play="shop">打开商业街总览</button>`;
   }
   function renderLedger(){
     const rows=ledgerWeek();
@@ -634,7 +758,7 @@
     refreshDerived();
     const rec=read(a.id),used=mainToday(a.id),board=partnerBoard();
     const body={home:()=>renderHome(a,rec,used,board),will:()=>renderWill(a),tonight:renderTonight,week:renderWeek,
-      partner:()=>renderPartner(board),ledger:renderLedger,venue:()=>renderVenue(a),category:renderCategory,after:()=>renderAfter(rec),
+      partner:()=>renderPartner(board),ledger:renderLedger,venue:()=>renderVenue(a),places:renderPlaces,play:renderPlay,category:renderCategory,after:()=>renderAfter(rec),
       letter:renderLetters,career:renderCareer,collect:()=>renderCollect(rec)}[activeTab]||(()=>renderHome(a,rec,used,board));
     root.innerHTML=`<section class="a5-desk" aria-label="成人安排台">
       <h2 class="section-heading">安排台 · 满 21 岁</h2>
@@ -650,7 +774,14 @@
     root.querySelectorAll('[data-a5-pref]').forEach(sel=>sel.onchange=()=>{
       const out=savePref(sel.dataset.a5Pref,sel.value);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
     });
-    root.querySelectorAll('[data-a5-go]').forEach(btn=>btn.onclick=()=>{const out=goScene(btn.dataset.a5Go);feedback(out.msg);});
+    root.querySelectorAll('[data-a5-go]').forEach(btn=>btn.onclick=()=>{notePlace(btn.dataset.a5Go);const out=goScene(btn.dataset.a5Go);feedback(out.msg);});
+    root.querySelectorAll('[data-a5-play]').forEach(btn=>btn.onclick=()=>{
+      const out=jumpPlay(btn.dataset.a5Play);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
+      if(out.ok&&btn.dataset.a5Play==='category')rerender();
+    });
+    root.querySelectorAll('[data-a5-shop]').forEach(btn=>btn.onclick=()=>{
+      const out=jumpShop(btn.dataset.a5Shop);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
+    });
     root.querySelector('[data-a5-partner]')?.addEventListener('click',()=>{if(!board?.none)openPartner();});
     root.querySelector('[data-a5-safe]')?.addEventListener('click',()=>{
       const out=openSafeTable();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
