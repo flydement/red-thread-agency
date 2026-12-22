@@ -43,7 +43,7 @@
   if(!current()||!Object.hasOwn(scenes(),id))return bad('街区无法访问。');
   // Navigation itself uses the existing game route and restrictions.
   const result=T().travel(id);
-  if(result?.ok)window.GameUI.closeModal();
+  if(result?.ok){window.GameUI.closeModal();window.GameUI.switchWorldView('scene',id);window.GameUI.renderAll();}
   return result;
  });
  add('街区探索与盖章',()=>{
@@ -92,21 +92,21 @@
   if(!r)return {step:0,ready:false};
   if(r.finished)return {step:4,ready:false};
   const step=count(r.step);
-  if(step===1)return {step,ready:count(row.chatted)>=r.started};
-  if(step===2)return {step,ready:count(row.helped)>=r.lastDay};
+  if(step===1)return {step,ready:count(row.chatted)>count(r.chatBefore)&&count(row.chatted)>=r.started};
+  if(step===2)return {step,ready:count(row.helped)>count(r.helpBefore)&&count(row.helped)>=r.lastDay};
   if(step===3)return {step,ready:count(row.visited)>r.lastDay&&count(row.chatted)>r.lastDay};
   return {step,ready:false};
  };
  register('host-start',id=>{
   if(!hostEligible(id)||hostRecord(id))return bad('该街区邀请已经开启或不可用。');
-  return transact(()=>{const r=edit();r.hostRoutes={...validRecord(r,'hostRoutes'),[id]:{step:1,started:S().day,lastDay:S().day}};return good('接下街坊邀请：先前往当地与东道主聊天。');});
+  return transact(()=>{const r=edit();r.hostRoutes={...validRecord(r,'hostRoutes'),[id]:{step:1,started:S().day,lastDay:S().day,chatBefore:count(T().read(id).chatted)}};return good('接下街坊邀请：先前往当地与东道主聊天。');});
  });
  register('host-next',id=>{
   const r=hostRecord(id);
   if(!hostEligible(id)||!r||!hostStep(id,r).ready)return bad('需要先完成约定的街坊行动。');
   return transact(()=>{
    if(r.step===3){if(!N().credit(180,actorId(),{source:'personal'}))return bad('个人钱包无法收款。');r.finished=true;r.finishedDay=S().day;return good('三次约定已经完成，获得 ¥180 纪念奖励。');}
-   r.step++;r.lastDay=S().day;return good(r.step===2?'下次帮东道主完成一次街区小事。':'另一天再回访，与东道主聊聊变化。');
+   r.step++;r.lastDay=S().day;if(r.step===2)r.helpBefore=count(T().read(id).helped);return good(r.step===2?'下次帮东道主完成一次街区小事。':'另一天再回访，与东道主聊聊变化。');
   });
  });
  add('东道主连续邀约',()=>{
@@ -216,19 +216,25 @@
  });
  const portraitRecords=()=>validRecord(read(),'portraits');
  const portraitKey=id=>'t:'+id;
- const knownPublic=p=>{
-  const id=actorId();if(!id)return true;
-  if(p.id===id)return true;
-  const b=JSON.stringify([id,p.id].sort());
-  if(count(S().n2?.rapport?.[b])>0)return true;
-  return ['friends','dating','marriages'].some(k=>(S()[k]||[]).some(r=>!r?.archived&&!r?.ended&&
-   ((r.male?.id===id&&r.female?.id===p.id)||(r.female?.id===id&&r.male?.id===p.id))));
+ const knownPublicIds=()=>{
+  const id=actorId();if(!id)return null;
+  const known=new Set([id]);
+  for(const [bond,score] of Object.entries(S().n2?.rapport||{})){
+   if(!count(score))continue;
+   try{const pair=JSON.parse(bond);if(Array.isArray(pair)&&pair.length===2&&pair.includes(id))known.add(pair.find(x=>x!==id));}catch{}
+  }
+  for(const k of ['friends','dating','marriages'])for(const r of Array.isArray(S()[k])?S()[k]:[]){
+   if(!r||r.archived||r.ended||['ended','archived','divorced'].includes(r.status))continue;
+   if(r.male?.id===id)known.add(r.female?.id);
+   if(r.female?.id===id)known.add(r.male?.id);
+  }
+  return known;
  };
  const visiblePortraits=()=>{
-  const map=new Map();
+  const map=new Map(),known=knownPublicIds();
   for(const p of publicPeople()){
    const id=p?.look?.templateId;
-   if(typeof id==='string'&&id.length>0&&id.length<180&&knownPublic(p)&&p.age>=18&&!map.has(id))map.set(id,p);
+   if(typeof id==='string'&&id.length>0&&id.length<180&&(!known||known.has(p.id))&&p.age>=18&&!map.has(id))map.set(id,p);
   }
   return map;
  };
@@ -270,7 +276,8 @@
   };
   root.onclick=event=>{
    const b=event.target.closest('[data-town-action]');if(!b||!root.contains(b)||b.disabled)return;
-   if(!root.isConnected||state!==S()||slot!==E().saveSlot||day!==S().day||id!==actorId())return;
+   if(!root.isConnected)return;
+   if(state!==S()||slot!==E().saveSlot||day!==S().day||id!==actorId()){render(root,'页面状态已经更新，请重新选择。');return;}
    const out=run(b.dataset.townAction);if(root.isConnected)render(root,out?.msg||'');
   };
  }

@@ -36,15 +36,18 @@
     const e=E(),s=e.state,a=current();
     if(!a||!Object.hasOwn(scenes(),id))return fail('当前人物暂时无法出行。');
     if(N()?.isNearDeath?.(a.id))return fail('当前处于濒死状态，请先前往医院（华佗诊所）进行起死回生。');
-    if(id!=='shop'&&!s.sceneCandidates[id]?.length)e.refreshSceneCandidates(id);
-    window.M3169IndustryStage?.clear(e,id);
-    s.currentScene=id;
-    N().profile(a.id).lastScene=id;
-    visit(id);
-    window.FamilyLife.syncScenes(e);
-    N().save();
-    e.emit('scene_changed',id);
-    return {ok:true,scene:scenes()[id]};
+    const action=()=>{
+      if(id!=='shop'&&!s.sceneCandidates[id]?.length)e.refreshSceneCandidates(id);
+      window.M3169IndustryStage?.clear(e,id);
+      s.currentScene=id;
+      N().profile(a.id).lastScene=id;
+      visit(id);
+      window.FamilyLife.syncScenes(e);
+      return {ok:true,scene:scenes()[id]};
+    };
+    const result=window.M3VenueInvites.saveAction(e,action,'出行存档失败，地点及街区进度未改变。');
+    if(result.ok)e.emit('scene_changed',id);
+    return result;
   }
   const nearby=(sc=scene())=>{
     const s=E().state;
