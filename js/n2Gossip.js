@@ -119,6 +119,7 @@
     const isHost=npc.id===host.id,day=state().day;
     const oldTown=isHost&&sc.id==='old_town_lane'&&npc.id==='npc_shen_antique'&&window.M3205OldTownStage?.available();
     const oldTownOpen=oldTown&&window.M3205OldTownStage.unlocked();
+    const heritage=!oldTown&&isHost&&sc.id==='old_town_lane'&&npc.id==='npc_shen_antique'&&actor.age>=18&&window.M3213HeritageTheatre;
     const showStage=isHost&&window.M394Theatre&&actor.age>=18&&window.M3Experience?.enabled(window.GameEngine);
     const stageEntry=showStage?(sc.id==='shop'&&npc.id==='n2-matchmaker'?['m3153Backroom','后门表演']:
       sc.id==='market'&&npc.id==='npc_chen'?['m3162MarketStage','菜市口奇观']:
@@ -140,6 +141,7 @@
       <div class="n2-dialogue-controls">
       <p class="n2-feedback" id="n2GossipFeedback" role="status">${esc(feedback)}</p>
       ${isHost?`
+        ${heritage?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3213HeritageHost">古城故事汇</button></div>`:''}
         ${oldTown?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3205OldTownHost">${oldTownOpen?'古城故事汇':'和沈老私下聊聊 · 解锁古城故事汇'}</button></div>`:''}
         ${stageEntry?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}">${stageEntry[1]}</button></div>`:''}
         ${streetGuide(ui,sc,npc)}
@@ -216,6 +218,13 @@
         ui.world.rebuildEntities();ui.renderAll();
       }
       open(ui,npcId,out.msg,null,out);
+    });
+    pane.querySelector('#m3213HeritageHost')?.addEventListener('click',()=>{
+      if(!active())return;
+      window.M3213HeritageTheatre.open(ui,()=>{
+        if(N().actor()?.id!==actor.id||scene()!==sc)return ui.closeModal();
+        open(ui,npcId,feedback,clue,result);
+      });
     });
     pane.querySelector('#m3205OldTownHost')?.addEventListener('click',()=>{
       if(!active()||state().day!==day)return;

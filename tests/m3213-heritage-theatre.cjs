@@ -15,7 +15,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const make=(id,age,name)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true}),id,age,name,status:'single'});
     const a=make('heritage-a',30,'寻根主角'),b=make('heritage-b',31,'路人甲'),c=make('heritage-c',35,'路人乙');
     Object.assign(e.state,{members:[a,b,c,...Array.from({length:9},(_,i)=>({...b,id:'heritage-extra-'+i,age:25+i,name:'演员'+(i+3)})),{...b,id:'heritage-minor',age:17,name:'未成年'},{...b,id:'heritage-exhausted',age:35,name:'精力耗尽'}],marriages:[],dating:[],friends:[]});
-    N2.select(GameUI,a.id);N2.setEnergy(a.id,90);N2.setEnergy('heritage-exhausted',0);N2.gainRapport(b.id,30);N2.profile(a.id).oldTownStageDay3205=e.state.day;
+    N2.select(GameUI,a.id);N2.setEnergy(a.id,90);N2.setEnergy('heritage-exhausted',0);N2.gainRapport(b.id,30);
     window.storyTestStatus=()=>({energy:N2.getEnergy(a.id),wallet:N2.balance(a.id,'personal'),ending:N2.profile(a.id).heritage3213?.lastEnding||null,mood:N2.profile(a.id).heritage3213?.storyMood||0,rep:N2.profile(a.id).heritage3213?.storyReputation||0,health:M3174ProfileHealth.read(e,a.id),actor:M3213HeritageTheatre.summary(e,a.id),other:M3213HeritageTheatre.summary(e,b.id)});
     window.openHeritage=()=>{e.state.currentScene='old_town_lane';GameUI.world.rebuildEntities();N2Gossip.open(GameUI,'npc_shen_antique');};
     openHeritage();N2.save();
@@ -39,8 +39,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      return sizes;
    };
    const start=async(count=2)=>{
-    await page.locator('#m3205OldTownHost').click();
-    await page.locator('[data-heritage-start]').click();
+    await page.locator('#m3213HeritageHost').click();
     if(count===2)await page.locator('#m3214Match').selectOption('known');
     await page.locator('#m3213Count').selectOption(String(count));
     await page.locator('#m3213Random').click();
