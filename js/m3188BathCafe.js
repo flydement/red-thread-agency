@@ -471,7 +471,7 @@
       const health=H();
       if(health?.confirmLowWearDialog){
         const events=draft.guests.flatMap(row=>{
-          const acts=isShow?Object.fromEntries((picks[row.p.id]||[]).map(k=>[k,1])):row.acts;
+          const acts=draft.mode==='show'?Object.fromEntries((picks[row.p.id]||[]).map(k=>[k,1])):row.acts;
           return Object.keys(acts).length?[a,...(row.temp?[]:[row.p])].map(person=>({person,counts:acts})):[];
         });
         if(events.length){
