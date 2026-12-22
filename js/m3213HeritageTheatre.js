@@ -193,11 +193,8 @@
     if(d.settled)return {ok:false,msg:'本场已经结算。'};
     if(!d.touched.size){d.settled=true;return {ok:true,acts:0,privateTransitions:0,clubActCounts:{},energy:0,health:0,clean:0,income:0,mood:0,rep:0};}
     const e=E(),p=N().profile(d.actor.id),before=N().getEnergy(d.actor.id),scores=H().read(e,d.actor.id);
-    const state=e.state,remember=(o,fields)=>fields.map(k=>[o,k,Object.hasOwn(o,k),o[k]]);
-    const copies=new Set([d.actor,...(window.FamilyLife?.roster?.(e)?.get(d.actor.id)||[])]);
-    const snap=[...remember(state,['m36Experience']),...remember(p,['energy','staminaReserve347','health174','heritage3213','personalBalance']),
-      ...[...copies].flatMap(row=>remember(row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))];
-    const rollback=()=>{for(const [o,k,had,v] of snap)if(had)o[k]=v;else delete o[k];};
+    const state=e.state,remember=(o,fields)=>o?fields.map(k=>[o,k,Object.hasOwn(o,k),o[k]]):[];
+    const restore=list=>{for(const [o,k,had,v] of list)if(had)o[k]=v;else delete o[k];};
     const [energy,health,clean]=loss(d,full),plan=wearPlan(d),rows=wearRows(scores,plan);
     // Out-of-range deductions clamp safely to 0 without blocking theatre settlement.
     const ending=full?(endings[d.future]||endings.reunion):null,prior=p.heritage3213||{};
@@ -210,28 +207,68 @@
     const peerActBuckets=new Map();
     for(const [key,types] of d.privateActLog){
       if(!types.length)continue;
-      const sep=key.indexOf(':'),pid=sep>=0?key.slice(sep+1):key;
-      const bucket=peerActBuckets.get(pid)||{counts:{},occurrences:0};
-      for(const t of types){bucket.counts[t]=(bucket.counts[t]||0)+1;bucket.occurrences++;}
-      peerActBuckets.set(pid,bucket);
+      const sep=key.indexOf(':'),rawPid=sep>=0?key.slice(sep+1):key;
+      const peer=d.cast.find(x=>String(x.id)===rawPid)||N().lookup?.(rawPid);
+      if(!peer||!peer.id||peer.id===d.actor.id)continue;
+      const existing=peerActBuckets.get(peer.id)||{peer,counts:{},occurrences:0};
+      for(const t of types){existing.counts[t]=(existing.counts[t]||0)+1;existing.occurrences++;}
+      peerActBuckets.set(peer.id,existing);
     }
+    const roster=window.FamilyLife?.roster?.(e);
+    const allPeople=new Set([d.actor]);
+    for(const copy of roster?.get?.(d.actor.id)||[])allPeople.add(copy);
+    for(const {peer} of peerActBuckets.values()){
+      allPeople.add(peer);
+      for(const copy of roster?.get?.(peer.id)||[])allPeople.add(copy);
+    }
+    const peerProfiles=[...peerActBuckets.keys()].map(id=>state.n2?.profiles?.['p:'+id]).filter(Boolean);
+    const snap=[
+      ...remember(state,['m36Experience']),
+      ...remember(p,['energy','staminaReserve347','health174','heritage3213','personalBalance']),
+      ...peerProfiles.flatMap(prof=>remember(prof,['energy','staminaReserve347','health174','personalBalance'])),
+      ...[...allPeople].flatMap(row=>remember(row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))
+    ];
+    const rollback=()=>restore(snap);
+    const recordEntries=entries=>{
+      const batchSnap=[
+        ...remember(state,['m36Experience']),
+        ...[...allPeople].flatMap(row=>remember(row,['intimacyStatus','intimacyConfirmed','sexualHistoryLocked']))
+      ];
+      state.m36Experience={...state.m36Experience};
+      const sessionPeers={id:d.actor.id,count:entries.length};
+      const succeeded=[];
+      let first=true;
+      for(const entry of entries){
+        const ok=window.PrivateHistory.recordMany(e,[d.actor,entry.peer],{
+          activity:'old_town_heritage',
+          clubActCounts:entry.counts,
+          occurrences:entry.occurrences,
+          sessionPeers,
+          groupSkipIds:first?[]:[d.actor.id]
+        });
+        if(ok){first=false;succeeded.push(entry);}
+      }
+      return {batchSnap,succeeded};
+    };
     try{
       const syncedActCounts={...(prior.m386SyncedCounts||{})};
       const historyEnabled=window.HouseholdRelations?.adults?window.HouseholdRelations.adults(e)===true:Boolean(window.CountyChronicle?.data?.(state)?.adults);
       if(historyEnabled&&peerActBuckets.size&&window.PrivateHistory?.recordMany){
-        state.m36Experience={...state.m36Experience};
-        const sessionPeers={id:d.actor.id,count:peerActBuckets.size};
-        let first=true;
-        for(const [pid,bucket] of peerActBuckets){
-          const peer=d.cast.find(x=>String(x.id)===pid)||N().lookup?.(pid);
-          if(!peer)continue;
-          const hReason=D()?.healthBlock?.(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:bucket.counts,occurrences:bucket.occurrences,perPeerOccurrences:bucket.occurrences,confirmLow:false});
-          if(!hReason){
-            const ok=window.PrivateHistory.recordMany(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:bucket.counts,occurrences:bucket.occurrences,sessionPeers,groupSkipIds:first?[]:[d.actor.id]});
-            if(ok){
-              first=false;
-              for(const [t,qty] of Object.entries(bucket.counts))syncedActCounts[t]=safeInt(syncedActCounts[t])+qty;
-            }
+        const eligible=[...peerActBuckets.values()].filter(({peer,counts,occurrences})=>{
+          if(window.PrivateHistory.adult&&!window.PrivateHistory.adult(peer))return false;
+          return !D()?.healthBlock?.(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:counts,occurrences,perPeerOccurrences:occurrences,confirmLow:false});
+        });
+        if(eligible.length){
+          let {batchSnap,succeeded}=recordEntries(eligible);
+          if(succeeded.length>0&&succeeded.length<eligible.length){
+            // Replay once with only the peers that succeeded so sessionPeers.count stays exact.
+            restore(batchSnap);
+            ({batchSnap,succeeded}=recordEntries(succeeded));
+          }else if(!succeeded.length){
+            restore(batchSnap);
+          }
+          for(const {counts} of succeeded){
+            for(const [t,qty] of Object.entries(counts))syncedActCounts[t]=safeInt(syncedActCounts[t])+qty;
           }
         }
       }

@@ -14,4 +14,6 @@ echo "Running r4-live"
 node tests/r4-live.cjs
 echo "Running r4-privacy-audit"
 node tests/r4-privacy-audit.cjs
-echo "ALL R4 PHASE 1-10, CROSS & PRIVACY CHECKS PASSED"
+echo "Running r4-22-heritage-rollback"
+node tests/r4-22-heritage-rollback.cjs
+echo "ALL R4 PHASE 1-10, CROSS, PRIVACY & R4.22 CHECKS PASSED"
