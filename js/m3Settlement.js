@@ -12,7 +12,8 @@
   const fmt=n=>n.toLocaleString('zh-CN');
   const stripParens=s=>String(s??'').replace(/[（(][^）)]*[）)]/g,'').trim();
   const actLabel=k=>{
-    const raw=String(window.M386ExperienceDetails?.actLabels?.[k]??k);
+    const d=window.M386ExperienceDetails;
+    const raw=String(d?.actLabels?.[k]??d?.stageDetails?.[k]??k);
     return stripParens(raw)||raw;
   };
   function frame(e){
@@ -71,21 +72,23 @@
     if(id){
       if(how.stage?!(shows>0n||watch>0n):acts<=0n)return null;
       change('互动记录',acts,' 次');
-      if(how.stage){
-        change('露出记录',count(y.details386?.acts?.exposure)-count(x.details386?.acts?.exposure),' 次');
-        for(const [key,name] of [['vaginal','阴交'],['oral','口交'],['anal','肛交'],['sm','SM'],['dog','模型道具分类'],['fist','拳交'],['foot','足交'],['chest','胸推'],['props','道具']])
-          change(name+'记录',count(y.details386?.acts?.[key])-count(x.details386?.acts?.[key]),' 次');
+      // Unified per-category delta across all M3Settlement entries (bath cafe, old town, stages, club, etc.).
+      const actsBefore=x.details386?.acts||{},actsAfter=y.details386?.acts||{};
+      const catRows=[];
+      for(const k of new Set([...Object.keys(actsBefore),...Object.keys(actsAfter)])){
+        const diff=count(actsAfter[k])-count(actsBefore[k]);
+        if(diff>0n)catRows.push([actLabel(k),diff]);
       }
-      else {
+      // Fallback for heritage-only saves where details386.acts had no delta (never double-count).
+      if(!catRows.length){
         const ca=a.heritage3213?.clubActCounts||{},cb=b.heritage3213?.clubActCounts||{};
-        const catRows=[];
         for(const k of new Set([...Object.keys(ca),...Object.keys(cb)])){
           const diff=count(cb[k])-count(ca[k]);
           if(diff>0n)catRows.push([actLabel(k),diff]);
         }
-        catRows.sort((u,v)=>(v[1]>u[1]?1:v[1]<u[1]?-1:0));
-        for(const [name,diff] of catRows)change(name,diff,' 次');
       }
+      catRows.sort((u,v)=>(v[1]>u[1]?1:v[1]<u[1]?-1:0));
+      for(const [name,diff] of catRows)change(name,diff,' 次');
       change('经验指数',count(y.count)-count(x.count)+shows,' 点');
       change('登台记录',shows,' 场');change('观演记录',watch,' 场');change('演出互动',joined,' 场');
       if(shows>0n){
