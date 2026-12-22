@@ -167,6 +167,45 @@
     ].filter(Boolean)).join('；');
     return {ok:true,msg:'支付 '+yen(q.row.price)+'。'+note+'。'};
   }
+  function buyCareMany(keys){
+    const a=N()?.actor(),e=E();
+    if(!canPlay(a)||!own(a.id))return fail('仅当前成年角色可购买。');
+    const unique=[...new Set((Array.isArray(keys)?keys:[]).filter(Boolean))];
+    if(!unique.length)return fail('请先勾选至少一个保养部位。');
+    const quotes=[];
+    for(const key of unique){
+      const q=wellnessQuote(e,a.id,key);
+      if(!q?.available)return fail(q?.blocked.length?'有勾选部位健康度为 0 或有未治疗的特殊状态，请先去华佗诊所。':'有勾选部位健康度已满，不必重复付费。');
+      quotes.push(q);
+    }
+    const totalPrice=quotes.reduce((sum,q)=>sum+q.row.price,0);
+    const p=N().profile(a.id),balance=p.personalBalance,prior=p.health174,raw=prior||{};
+    if(!N().pay(totalPrice,a.id,personal))return fail('个人钱包余额不足（需 '+yen(totalPrice)+'），未扣款。');
+    const next={...raw,parts:{...raw.parts},cleanliness:{...raw.cleanliness,parts:{...raw.cleanliness?.parts}}};
+    const notes=[];
+    for(const q of quotes){
+      for(const col of q.changes){
+        const curVal=col.id==='overall'?(next.overall??col.value):(next.parts[col.id]??col.value);
+        const gain=Math.min(q.row.hp,100-curVal);
+        if(gain<=0)continue;
+        if(col.id==='overall')next.overall=curVal+gain;
+        else next.parts[col.id]=curVal+gain;
+        notes.push(col.label+'健康度 +'+gain);
+        if(col.loss){
+          const curClean=next.cleanliness.parts[col.id]??col.cleanliness;
+          const loss=Math.min(col.loss,curClean);
+          if(loss>0){next.cleanliness.parts[col.id]=curClean-loss;notes.push(col.label+'整洁度 −'+loss);}
+        }
+      }
+    }
+    p.health174=next;
+    if(!save()){
+      if(prior===undefined)delete p.health174;else p.health174=prior;
+      p.personalBalance=balance;
+      return fail('存档未写入，费用和状态均未变动。');
+    }
+    return {ok:true,msg:'已一次办理 '+quotes.length+' 项，共支付 '+yen(totalPrice)+'。'+notes.join('；')+'。'};
+  }
   const restored=(o,k,had,value)=>had?o[k]=value:delete o[k];
   const snapshot=(o,keys)=>keys.map(k=>[k,Object.hasOwn(o,k),o[k]]);
   function settle(draft,selected,confirmed){
@@ -267,11 +306,17 @@
         (info||balance<price?'<small>'+esc(info||(balance<price?'个人钱包余额不足。':''))+'</small>':'')+
         button('办理 · '+yen(price),'data-cafe-care="'+key+'"'+(disabled?' disabled':''))+'</article>';
     }).join('');
-    const partCare=pool?'':'<section class="county-plan" id="m3211PartCare"><label for="m3211PartCareSelect">指定部位保养 · ¥50 / 次</label>'+
-      '<select id="m3211PartCareSelect"><option value="">请选择部位</option>'+H().read(e,a.id).parts.map(p=>{
+    const partCare=pool?'':'<section class="county-plan m3217-part-care" id="m3211PartCare">'+
+      '<div class="m3217-part-care-head"><h4>指定部位保养 · ¥50 / 项（可多选）</h4><small class="item-desc">勾选后统一校验、扣费与结算，不弹下拉框。</small></div>'+
+      '<div class="m3217-part-care-grid">'+H().read(e,a.id).parts.map(p=>{
         const q=wellnessQuote(e,a.id,'part-'+p.id);
-        return '<option value="'+esc(p.id)+'"'+(!q.available?' disabled':'')+'>'+esc(p.label+' · '+p.value+'/100'+(q.blocked.length?' · 先去诊所':''))+'</option>';
-      }).join('')+'</select>'+button('办理指定保养','id="m3211PartCareBuy" disabled')+'</section>';
+        const stateText=q.available?'+'+Math.min(10,100-p.value):q.blocked.length?'先去诊所':'已满';
+        return '<label class="county-opt m3217-part-care-opt'+(q.available?'':' is-disabled')+'">'+
+          '<input type="checkbox" data-part-care="'+esc(p.id)+'"'+(!q.available?' disabled':'')+'>'+
+          '<span class="m3217-part-care-copy"><b>'+esc(p.label)+'</b><small>'+p.value+'/100 · '+esc(stateText)+'</small></span></label>';
+      }).join('')+'</div>'+
+      '<div class="m3217-part-care-foot"><p id="m3217PartCareSummary" class="item-desc" role="status">已选 0 项 · 预计 ¥0</p>'+
+      '<div class="n2-street-actions">'+button('办理所选保养 · ¥0','id="m3211PartCareBuy" disabled',true)+button('清空勾选','id="m3217PartCareClear" disabled')+'</div></div></section>';
     let panel='';
     if(draft){
       const isShow=draft.mode==='show';
@@ -316,15 +361,33 @@
       const out=buyCare(btn.dataset.cafeCare);if(out.ok)ui.renderAll?.();
       open(ui,back,out);
     };
-    const partSelect=find('m3211PartCareSelect'),partBuy=find('m3211PartCareBuy');
-    if(partSelect){
-      partSelect.onchange=()=>{partBuy.disabled=!partSelect.value||N().balance(a.id,'personal')<50;};
+    const partBoxList=[...root.querySelectorAll('[data-part-care]')];
+    const partBuy=find('m3211PartCareBuy'),partClear=find('m3217PartCareClear'),partSum=find('m3217PartCareSummary');
+    if(partBoxList.length&&partBuy){
+      const syncParts=()=>{
+        const picked=partBoxList.filter(x=>x.checked&&!x.disabled).map(x=>x.dataset.partCare);
+        const total=picked.length*50;
+        const bal=N().balance(a.id,'personal');
+        const gainLines=picked.map(pid=>{
+          const row=H().read(e,a.id).parts.find(x=>x.id===pid);
+          return row?row.label+' +'+Math.min(10,100-row.value):'';
+        }).filter(Boolean);
+        const lack=total>bal;
+        if(partSum)partSum.textContent='已选 '+picked.length+' 项 · 预计 '+yen(total)+(gainLines.length?'（'+gainLines.join('、')+'）':'')+(lack?' · 余额不足':'');
+        partBuy.textContent='办理所选保养 · '+yen(total);
+        partBuy.disabled=!picked.length||lack;
+        if(partClear)partClear.disabled=!picked.length;
+      };
+      for(const box of partBoxList)box.onchange=syncParts;
+      if(partClear)partClear.onclick=()=>{for(const box of partBoxList)box.checked=false;syncParts();};
       partBuy.onclick=()=>{
         if(!active()||draft||partBuy.disabled)return;
+        const keys=partBoxList.filter(x=>x.checked&&!x.disabled).map(x=>'part-'+x.dataset.partCare);
         partBuy.disabled=true;
-        const out=buyCare('part-'+partSelect.value);if(out.ok)ui.renderAll?.();
+        const out=buyCareMany(keys);if(out.ok)ui.renderAll?.();
         open(ui,back,out);
       };
+      syncParts();
     }
     if(!draft)return;
     const selected=()=>Object.fromEntries(draft.guests.map(({p},i)=>[p.id,

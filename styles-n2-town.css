@@ -1030,3 +1030,132 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 #m3213Heritage .m3215-cast-heading { display:grid;grid-template-columns:minmax(0,1fr) fit-content(58%);align-items:center;gap:.4rem; }
 #m3213Heritage .m3215-cast-heading button { width:auto;min-width:0;max-width:100%;white-space:normal; }
 @media(max-width:420px){#m3213Heritage .m3215-filters{gap:.32rem} #m3213Heritage .m3215-filters label{font-size:.8rem} #m3213Heritage .m3215-filters select{padding-inline:.2rem;font-size:.82rem}}
+
+/* M3.217: shared M386 option picker & structured cumulative settlement preview. */
+#m3213Heritage .m3217-settlement { display:flex; flex-direction:column; gap:.55rem; min-width:0; }
+#m3213Heritage .m3217-kpi-grid {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.42rem; width:100%; box-sizing:border-box;
+}
+#m3213Heritage .m3217-kpi {
+  background:#f7f1e6; border:1px solid #dfd2c0; border-radius:10px;
+  padding:.48rem .52rem; min-width:0; display:flex; flex-direction:column; gap:.12rem;
+}
+#m3213Heritage .m3217-kpi>b { font-size:.96rem; line-height:1.2; color:#2b2118; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#m3213Heritage .m3217-kpi>span { font-size:.76rem; line-height:1.25; color:#6b5c4d; }
+#m3213Heritage .m3217-subhead { font-size:.82rem; font-weight:600; color:#4f4033; margin-bottom:.28rem; }
+#m3213Heritage .m3217-item-picker {
+  margin:.35rem 0; padding:.45rem .5rem; border:1px dashed #d3c3ad; border-radius:10px; background:#faf6ef;
+}
+#m3213Heritage .m3217-item-grid {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.3rem .4rem;
+}
+#m3213Heritage .m3217-item-opt { margin:0; font-size:.82rem; min-height:36px; align-items:center; }
+#m3213Heritage .m3217-item-block { display:flex; flex-direction:column; gap:.2rem; }
+#m3213Heritage .m3217-item-stats { display:flex; flex-wrap:wrap; gap:.35rem; }
+#m3213Heritage .m3217-pill {
+  display:inline-flex; align-items:center; gap:.32rem; padding:.22rem .58rem;
+  border-radius:999px; background:#f2e7d6; border:1px solid #d9c7ad;
+  font-size:.8rem; line-height:1.2; color:#3d2f22; font-variant-numeric:tabular-nums;
+}
+#m3213Heritage .m3217-pill>b { font-weight:600; }
+#m3213Heritage .m3217-person-list { display:flex; flex-direction:column; gap:.35rem; }
+#m3213Heritage .m3217-person-card {
+  border:1px solid #dccdb8; border-radius:10px; background:#fcf9f4; overflow:hidden;
+}
+#m3213Heritage .m3217-person-card>summary {
+  display:flex; justify-content:space-between; align-items:center; gap:.5rem;
+  padding:.42rem .6rem; cursor:pointer; font-size:.84rem; font-weight:600; color:#34271b;
+}
+#m3213Heritage .m3217-peer-meta { font-size:.76rem; font-weight:500; color:#73614f; white-space:nowrap; }
+#m3213Heritage .m3217-peer-body { padding:.1rem .6rem .48rem; border-top:1px solid #eadfd0; }
+#m3213Heritage .m3217-peer-body .item-desc { margin:.25rem 0 0; font-size:.8rem; overflow-wrap:anywhere; }
+#m3213Heritage .m3217-reward-bar {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.35rem;
+  padding:.48rem .58rem; border-radius:10px; background:#f4ebdd; border:1px solid #dccbb3;
+  font-size:.82rem; font-variant-numeric:tabular-nums;
+}
+#m3213Heritage .m3217-empty-note,
+#m3213Heritage .m3217-ending-note,
+#m3213Heritage .m3217-foot-note { margin:0; font-size:.8rem; line-height:1.4; }
+@media(max-width:560px){
+  #m3213Heritage .m3217-kpi-grid,
+  #m3213Heritage .m3217-reward-bar { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #m3213Heritage .m3217-item-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* M3.217: reference bathhouse 1v1 card layout for voluntary private branch */
+#m3213Heritage .m3217-cafe-wrap {
+  display:flex; flex-direction:column; gap:.58rem; width:100%; max-width:100%; box-sizing:border-box;
+  border:0; padding:0; margin:.25rem 0 0; background:transparent;
+}
+#m3213Heritage .m3217-cafe-lead { margin:0; font-size:.84rem; line-height:1.45; color:#4f4033; }
+#m3213Heritage .m3217-cafe-card {
+  width:100%; max-width:100%; box-sizing:border-box;
+  background:#fbf7f0; border:1px solid #e1d4c2; border-radius:14px;
+  padding:.68rem .72rem; display:flex; flex-direction:column; gap:.58rem;
+}
+#m3213Heritage .m3217-cafe-head {
+  display:flex; align-items:center; gap:.65rem; width:100%; box-sizing:border-box;
+  background:#f4ece0; border:1px solid #dfd1bc; border-radius:12px;
+  padding:.48rem .58rem; text-align:left; cursor:pointer; color:#2b2118;
+}
+#m3213Heritage .m3217-cafe-head:focus-visible { outline:2px solid #9d332b; outline-offset:2px; }
+#m3213Heritage .m3217-cafe-avatar { width:48px; height:48px; border-radius:10px; overflow:hidden; flex:0 0 48px; }
+#m3213Heritage .m3217-cafe-meta { display:flex; flex-direction:column; gap:.14rem; min-width:0; }
+#m3213Heritage .m3217-cafe-meta>b { font-size:.94rem; line-height:1.25; }
+#m3213Heritage .m3217-cafe-meta>small { font-size:.78rem; line-height:1.3; color:#6b5c4d; }
+#m3213Heritage .m3217-cafe-card .m3217-item-grid {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.38rem .5rem; padding:.1rem .05rem;
+}
+#m3213Heritage .m3217-cafe-card .m3217-item-opt {
+  margin:0; font-size:.88rem; min-height:38px; display:flex; align-items:center; gap:.42rem; color:#2d231a;
+}
+#m3213Heritage .m3217-cafe-consent {
+  margin:0; padding-top:.45rem; border-top:1px solid #eadfd0;
+  font-size:.86rem; min-height:38px; display:flex; align-items:center; gap:.42rem;
+}
+#m3213Heritage .m3217-cafe-self-group { display:flex; flex-direction:column; gap:.3rem; padding:0 .05rem; }
+#m3213Heritage .m3217-cafe-self,
+#m3213Heritage .m3217-cafe-safe { margin:0; font-size:.86rem; min-height:36px; display:flex; align-items:center; gap:.42rem; }
+#m3213Heritage .m3217-cafe-safe { font-size:.8rem; color:#5e4e3f; }
+#m3213Heritage .m3217-cafe-summary {
+  display:flex; flex-direction:column; gap:.16rem; font-size:.84rem; color:#4f4033;
+  font-variant-numeric:tabular-nums; padding:.15rem .05rem 0;
+}
+#m3213Heritage .m3217-summary-sub { font-size:.76rem; color:#776554; }
+#m3213Heritage .m3217-cafe-actions {
+  display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:.48rem; width:100%;
+}
+#m3213Heritage .m3217-btn-confirm {
+  min-height:44px; border-radius:10px; border:1px solid #c98682;
+  background:#c9736f; color:#fff; font-size:.9rem; font-weight:600; cursor:pointer;
+}
+#m3213Heritage .m3217-btn-confirm:disabled {
+  background:#dba4a1; border-color:#d49e9b; color:#fdf7f6; cursor:not-allowed; opacity:.85;
+}
+#m3213Heritage .m3217-btn-cancel {
+  min-height:44px; border-radius:10px; border:1px solid #dccdb8;
+  background:#f4ece0; color:#3b2d21; font-size:.88rem;
+}
+
+/* M3.217: bathhouse 2F inline multi-select part care checkboxes (no dropdown popup). */
+#m3188Cafe .m3217-part-care { display:flex; flex-direction:column; gap:.5rem; }
+#m3188Cafe .m3217-part-care-head { display:flex; flex-direction:column; gap:.15rem; }
+#m3188Cafe .m3217-part-care-head>h4 { margin:0; font-size:.94rem; }
+#m3188Cafe .m3217-part-care-head>small { margin:0; font-size:.78rem; color:#6b5c4d; }
+#m3188Cafe .m3217-part-care-grid {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.38rem .42rem; width:100%; box-sizing:border-box;
+}
+#m3188Cafe .m3217-part-care-opt {
+  margin:0; padding:.42rem .48rem; border:1px solid #dfd2c0; border-radius:10px;
+  background:#fcf8f1; display:flex; align-items:center; gap:.42rem; min-height:46px; box-sizing:border-box;
+}
+#m3188Cafe .m3217-part-care-opt.is-disabled { opacity:.62; background:#f3eee6; }
+#m3188Cafe .m3217-part-care-copy { display:flex; flex-direction:column; gap:.08rem; min-width:0; }
+#m3188Cafe .m3217-part-care-copy>b { font-size:.84rem; line-height:1.2; color:#2b2118; }
+#m3188Cafe .m3217-part-care-copy>small { font-size:.74rem; line-height:1.2; color:#6b5c4d; font-variant-numeric:tabular-nums; }
+#m3188Cafe .m3217-part-care-foot { display:flex; flex-direction:column; gap:.35rem; }
+#m3188Cafe #m3217PartCareSummary { margin:0; font-size:.82rem; font-variant-numeric:tabular-nums; color:#4f4033; }
+@media(max-width:560px){
+  #m3188Cafe .m3217-part-care-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

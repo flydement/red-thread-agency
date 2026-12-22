@@ -168,6 +168,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      await form.locator('[data-private-self]').check();
      await form.locator('[data-private-peer]').check();
      assert(await confirm.isDisabled());
+     if(act===0){
+      const boxes=form.locator('[data-private-type]');
+      const n=await boxes.count();
+      if(n>0)await boxes.first().check();
+     }
+     assert.equal(await form.locator('.m3217-cafe-card').count(),1);
+     assert.equal(await form.locator('[data-private-profile]').count(),1);
+     assert.match(await form.locator('[data-private-live-summary]').innerText(),/预计本幕暂存/);
      await form.locator('[data-private-safe]').check();
      assert(await confirm.isEnabled());
      await confirm.click();
@@ -200,6 +208,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const recorded=await page.evaluate(()=>N2.profile(N2.actor().id).heritage3213.privateByAct);
    assert.equal(Object.values(recorded).reduce((a,b)=>a+b,0),6);
    assert.equal(recorded[1],0);
+   assert.equal(await page.locator('.m3217-kpi-grid .m3217-kpi').count(),4);
+   assert(await page.locator('.m3217-person-card').count()>=1);
+   assert.equal(await page.locator('.m3217-reward-bar span').count(),4);
    assert.equal(complete.ending,ending);
    assert.equal(complete.mood,6+({reunion:14,restore:12,keep_touch:8,solo:6})[ending]);
    assert.equal(complete.rep,({reunion:10,restore:14,keep_touch:6,solo:4})[ending]);
