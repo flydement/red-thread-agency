@@ -361,7 +361,13 @@
         if(peers===1)tally(x,'pairSessions');
         else if(peers>=2){
           tally(x,'multiSessions');
-          tally(x,peers===2?'trioSessions':'largeSessions');
+          if(peers===2)tally(x,'trioSessions');
+          else{
+            tally(x,'largeSessions');
+            if(peers===3)tally(x,'fourSessions');
+            else if(peers<=8)tally(x,'mediumSessions');
+            else tally(x,'tenPlusSessions');
+          }
         }
       }
       for(const other of people)if(other.id!==p.id){
@@ -531,8 +537,11 @@
     const tracked=sessionCounts(x);
     const pairSessions=tracked.pairs,multiSessions=tracked.multi+fifties+feasts;
     const trioSessions=n(x.trioSessions),largeSessions=n(x.largeSessions)+fifties+feasts;
+    const fourSessions=n(x.fourSessions),mediumSessions=n(x.mediumSessions),tenPlusSessions=n(x.tenPlusSessions);
+    const unsizedLarge=minus(largeSessions,fourSessions+mediumSessions+tenPlusSessions);
     const unsizedMulti=minus(multiSessions,trioSessions+largeSessions);
     const unclassifiedSessions=minus(groups,pairSessions+multiSessions);
+    const repeatPeerCount=Object.values(x.shared||{}).filter(v=>n(v)>1n).length;
     const bySource=Object.fromEntries(Object.keys(sources).map(k=>[k,n(x.sources?.[k])]));
     bySource.fifty+=fixed;bySource.feast+=feastLegacy;
     // Stable game defaults for aggregate pre-tracking saves. Never use these to infer a partner or a disclosure.
@@ -553,7 +562,7 @@
     if(hUnsyncedTotal>0n)bySource.old_town_heritage+=hUnsyncedTotal;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     feastDem.local+=feastLegacy;
-    return {categories,estimated,backgrounds,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,unsizedMulti,unclassifiedSessions,
+    return {categories,estimated,backgrounds,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,fourSessions,mediumSessions,tenPlusSessions,unsizedLarge,unsizedMulti,unclassifiedSessions,repeatPeerCount,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
       feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};
   }
@@ -626,10 +635,15 @@
       cells({pairSessions:'双人场（1 位对象）',multiSessions:'多人场（含本人 3 人及以上）'},q,'场')+
       '<p class="m386-caption">多人场明细（已计入上方多人场）</p>'+
       cells({trioSessions:'三人场（2 位对象）',largeSessions:'四人及以上（至少 3 位对象）'},q,'场')+
+      ((q.fourSessions||q.mediumSessions||q.tenPlusSessions||q.unsizedLarge)?
+        '<p class="m386-caption">四人及以上细分（仅计可核实人数）</p>'+
+        cells({fourSessions:'四人场（3 位对象）',mediumSessions:'五至九人场（4–8 位对象）',tenPlusSessions:'十人及以上（9+ 位对象）'},q,'场')+
+        (q.unsizedLarge?'<p class="m386-caption">其中 '+format(q.unsizedLarge)+' 场旧记录为四人及以上，人数未细分。</p>':''):'')+
       (q.unsizedMulti?'<p class="m386-caption">其中 '+format(q.unsizedMulti)+' 场旧记录仅标明多人，具体人数不详。</p>':'')+
       (q.unclassifiedSessions?'<p class="m386-caption">另有 '+format(q.unclassifiedSessions)+' 场旧记录未区分双人场和多人场，已计入总场次。</p>':'')+
       '<p class="m386-caption">每场只计一次。只与一位对象重复互动，仍算双人场。</p>'+
-      '<h4>参与对象 · '+format(peopleCount(e,id))+' 人 · '+format(total)+' 人次</h4>';
+      '<h4>参与对象 · '+format(peopleCount(e,id))+' 人 · '+format(total)+' 人次'+
+      (q.repeatPeerCount?' · 重复对象 '+format(q.repeatPeerCount)+' 人':'')+'</h4>';
     const visibleLabels=Object.fromEntries(Object.entries(demographics).filter(([k])=>q.backgrounds[k]>0n));
     return '<div id="m386ExperienceBreakdown">'+
       fold('类型明细',cells(types,q.categories)+
