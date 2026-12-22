@@ -210,7 +210,7 @@
     const peerActBuckets=new Map();
     for(const [key,types] of d.privateActLog){
       if(!types.length)continue;
-      const pid=key.split(':')[1];
+      const sep=key.indexOf(':'),pid=sep>=0?key.slice(sep+1):key;
       const bucket=peerActBuckets.get(pid)||{counts:{},occurrences:0};
       for(const t of types){bucket.counts[t]=(bucket.counts[t]||0)+1;bucket.occurrences++;}
       peerActBuckets.set(pid,bucket);
@@ -514,10 +514,12 @@
           const picked=[...(d.privateActDraft.get('batch:'+d.index)||[])];
           // Randomly distribute checked items across all consenting adult peers
           const buckets=new Map(chosenPeers.map(p=>[p.id,[]]));
+          const allowedByPeer=new Map(chosenPeers.map(p=>[p.id,new Set(sharedTypes(e,a,p))]));
           for(const k of picked){
-            const target=chosenPeers[Math.floor(Math.random()*chosenPeers.length)];
-            const allowed=new Set(sharedTypes(e,a,target));
-            if(allowed.has(k))buckets.get(target.id).push(k);
+            const eligible=chosenPeers.filter(p=>allowedByPeer.get(p.id).has(k));
+            if(!eligible.length)continue;
+            const target=eligible[Math.floor(Math.random()*eligible.length)];
+            buckets.get(target.id).push(k);
           }
           for(const p of chosenPeers){
             const key=d.index+':'+p.id,list=buckets.get(p.id)||[];

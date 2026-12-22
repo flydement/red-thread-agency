@@ -3930,11 +3930,14 @@
       sheet.className = 'modal-sheet ' + themeCls;
       sheet.innerHTML = html;
       if (!this.modalLocked && !opts.hideClose) {
-        const hasClose = [...sheet.querySelectorAll('header button, .m390-club-head button, [data-modal-close], [aria-label*="关闭"]')].some(btn => {
+        const isCloseLike = (btn, allowBack = false) => {
           const txt = (btn.textContent || '').trim();
           const aria = btn.getAttribute('aria-label') || '';
-          return txt === '关闭' || txt === '×' || txt === '✕' || btn.hasAttribute('data-modal-close') || aria.includes('关闭');
-        });
+          if (txt === '关闭' || txt === '×' || txt === '✕' || btn.hasAttribute('data-modal-close') || aria.includes('关闭')) return true;
+          return allowBack && (txt === '返回' || /^返回/.test(txt) || aria.includes('返回'));
+        };
+        const hasClose = [...sheet.querySelectorAll('button')].some(btn => isCloseLike(btn, false)) ||
+          [...sheet.querySelectorAll('header button, .m390-club-head button, .modal-head button, .county-head button')].some(btn => isCloseLike(btn, true));
         if (!hasClose) {
           const bar = document.createElement('div');
           bar.className = 'm321810-modal-close-bar';
