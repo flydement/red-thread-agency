@@ -27,6 +27,39 @@ const executablePath = process.env.CHROME_BIN || undefined;
       const m1 = S.migrate(legacy);
       const m2 = S.migrate(m1.data);
 
+      // Exercise migration with an isolated slot and simulated storage faults.
+      const key = 'test-r445-slot', backupKey = 'red_thread_agency_r4_premigrate_v1:practice';
+      const raw = JSON.stringify(base);
+      let applied = 0;
+      const target = {
+        saveSlot:'practice', currentSaveKey:()=>key, isSandbox:()=>true,
+        applyCheckedSave(){ applied++; return {ok:true}; }
+      };
+      const {getItem,setItem} = Storage.prototype;
+      function fault(mode) {
+        localStorage.setItem(key,raw);
+        localStorage.removeItem(backupKey);
+        let reads = 0;
+        try {
+          Storage.prototype.getItem = function(k) {
+            if(k===key && mode==='read') throw new Error('read blocked');
+            if(k===key && mode==='race' && ++reads===2) setItem.call(this,key,'newer');
+            return getItem.call(this,k);
+          };
+          Storage.prototype.setItem = function(k,v) {
+            if(k===backupKey && mode==='quota') throw new DOMException('full','QuotaExceededError');
+            if(k===backupKey && mode==='drop') return;
+            setItem.call(this,k,v);
+          };
+          const result = S.importSave(target,legacy);
+          return result.code===(mode==='race'?'slot_changed':'backup_failed') &&
+            getItem.call(localStorage,key)===(mode==='race'?'newer':raw) && applied===0;
+        } finally {
+          Object.assign(Storage.prototype,{getItem,setItem});
+        }
+      }
+      const protectedSlot = ['read','quota','drop','race'].every(fault);
+
       // 2. Corrupted JSON rejected
       const corrupt = S.preflight('{not-json');
 
@@ -46,6 +79,7 @@ const executablePath = process.env.CHROME_BIN || undefined;
       const det = m1.data.m36Experience['p:test_big'].details386;
 
       return {
+        protectedSlot,
         idempotent: m1.ok && m2.ok && m1.raw === m2.raw,
         preservedUnknown: m1.data.customUnknownField?.keep === true,
         preservedBig: m1.data.m36Experience['p:test_big'].actual335 === big,

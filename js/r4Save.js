@@ -215,7 +215,7 @@
       if (typeof raw !== 'string' || !raw.length) return { ok: false, key };
       if (window.M3Storage?.write) window.M3Storage.write(key, raw);
       else localStorage.setItem(key, raw);
-      return { ok: true, key };
+      return { ok: readPreMigrationBackup(slot) === raw, key };
     } catch {
       return { ok: false, key };
     }
@@ -257,18 +257,24 @@
       return { ok: false, readonly: migrated.readonly, code: migrated.code, msg: migrated.msg, preflight: check };
     }
 
-    const prevKey = target.currentSaveKey();
-    let prevRaw = null;
-    try { prevRaw = localStorage.getItem(prevKey); } catch { /* ignore */ }
     let backup = { ok: false, skipped: true };
-    if (createBackup && migrated.steps.length > 0 && prevRaw) {
+    if (createBackup && migrated.steps.length > 0) {
+      const failure = {ok:false,code:'backup_failed',msg:'迁移前无法核实原档或备份，已停止导入。'};
       try {
-        const decodedPrev = window.M3Storage?.decode ? window.M3Storage.decode(prevRaw) : prevRaw;
-        backup = writePreMigrationBackup(target.saveSlot, decodedPrev);
+        const prevKey = target.currentSaveKey();
+        const prevRaw = localStorage.getItem(prevKey);
+        if (prevRaw !== null) {
+          const decoded = window.M3Storage?.decode ? window.M3Storage.decode(prevRaw) : prevRaw;
+          backup = writePreMigrationBackup(target.saveSlot, decoded);
+          if (!backup.ok) return failure;
+        }
+        // Another tab may have advanced the slot while the backup was being written.
+        if (localStorage.getItem(prevKey) !== prevRaw) {
+          return {ok:false,code:'slot_changed',msg:'存档已在其他窗口更新，请重新读取后再导入。'};
+        }
       } catch {
-        backup = { ok: false };
+        return failure;
       }
-      if (!backup.ok) return {ok:false,code:'backup_failed',msg:'迁移前备份未能写入，原进度未改动。'};
     }
 
     const result = target.applyCheckedSave(migrated.raw);
