@@ -166,7 +166,29 @@
     session.set(e,d);
     const live=()=>session.get(E())===d&&active(d);
     const btn=(text,attr,primary=false)=>'<button class="'+(primary?'btn-jade':'btn-subtle')+'" type="button" '+attr+'>'+text+'</button>';
-    const modal=(inner,locked=true)=>{ui.openModal('<section id="m3213Heritage" class="relationship-desk"><header class="n2-street-head"><h2 class="section-heading">古城故事汇 · 归乡的第六代</h2></header>'+inner+'</section>','n2-street-modal',{locked,viewKey:'m3213:'+ (d.settled?'receipt':d.started?'act-'+d.index:'casting')});return document.getElementById('m3213Heritage');};
+    const modal=(inner,locked=true)=>{
+      const key='m3213:'+(d.settled?'receipt':d.started?'act-'+d.index:'casting');
+      const previous=document.getElementById('m3213Heritage'),same=previous?.dataset.viewKey===key;
+      const previousBody=previous?.querySelector('.m3216-scroll');
+      const previousTop=same?(previousBody?.scrollTop||0):0;
+      const openIds=same?[...previousBody?.querySelectorAll('details[id][open]')||[]].map(el=>el.id):[];
+      ui.openModal('<section id="m3213Heritage" class="relationship-desk" data-view-key="'+key+'"><header class="n2-street-head"><h2 class="section-heading">古城故事汇 · 归乡的第六代</h2></header>'+inner+'</section>','n2-street-modal m3216-heritage-sheet',{locked,viewKey:key});
+      const root=document.getElementById('m3213Heritage'),heading=root.querySelector('header');
+      const nav=root.querySelector('.m3215-cast-bottom,.m3214-stage-bottom,#m3213Done');
+      const body=document.createElement('div');body.className='m3216-scroll';body.setAttribute('role','region');body.setAttribute('aria-label',d.settled?'演出结算':d.started?'本幕剧情':'演员选择');
+      const footer=document.createElement('footer');footer.className='m3216-footer';
+      const stageStatus=root.querySelector('#m3213StageStatus');
+      // Place the header/footer outside the only scrollable region; never overlap or mask cards.
+      for(const node of [...root.childNodes])if(node!==heading&&node!==nav&&node!==stageStatus)body.append(node);
+      root.append(body);if(stageStatus)footer.append(stageStatus);if(nav)footer.append(nav);root.append(footer);
+      for(const el of body.querySelectorAll('details[id]'))if(openIds.includes(el.id))el.open=true;
+      body.scrollTop=previousTop;
+      return root;
+    };
+    function jumpSelected(){
+      const root=document.getElementById('m3213Heritage'),body=root?.querySelector('.m3216-scroll'),target=root?.querySelector('#m3215Selected');
+      if(body&&target)body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top,behavior:'auto'});
+    }
     const eligible=()=>personList(a);
     function ordered(pool){
       const list=shuffle(pool);
@@ -177,14 +199,14 @@
       const all=eligible(),filtered=all.filter(p=>(!d.gender||p.gender===d.gender)&&(!d.query||String(p.name+' '+(p.job||'')+' '+p.age).includes(d.query)));
       const pages=Math.max(1,Math.ceil(filtered.length/5));d.page=Math.max(0,Math.min(pages-1,d.page));
       const visible=filtered.slice(d.page*5,d.page*5+5);
-      const root=modal('<p class="item-desc m3215-cast-intro">主角 '+esc(a.name)+' · 邀约 2–11 位成年演员。人数不足时可一人分饰不同角色，不影响剧情。每人独立确认演出，途中可以退出，仅主角结算。亲密转场不属于演出必选项，无具体描写，不涉及怀孕。</p>'+
+      const root=modal('<p class="item-desc m3215-cast-intro">主角 '+esc(a.name)+' · 选择 2–11 位成年演员，可兼演、可中途退出。普通演出单独确认，亲密转场需另行确认，不涉及怀孕。</p>'+
         '<section class="county-plan m3215-candidate-section"><div class="m3215-cast-heading"><h3>选角 · '+d.chosen.size+'/11</h3>'+btn('查看已选 '+d.chosen.size+' 人','id="m3215ViewSelected"')+'</div><div class="m3215-filters"><label class="m3215-search">姓名或职业 <input id="m3213Search" value="'+esc(d.query)+'" placeholder="搜索姓名、职业、年龄"></label>'+
         '<label>性别 <select id="m3213Gender"><option value="">全部</option><option value="M" '+(d.gender==='M'?'selected':'')+'>男</option><option value="F" '+(d.gender==='F'?'selected':'')+'>女</option></select></label>'+
         '<label>匹配方式 <select id="m3214Match"><option value="random" '+(d.match==='random'?'selected':'')+'>随机</option><option value="known" '+(d.match==='known'?'selected':'')+'>熟人优先</option></select></label><label>匹配人数 <select id="m3213Count">'+Array.from({length:10},(_,i)=>'<option '+(d.count===i+2?'selected':'')+'>'+(i+2)+'</option>').join('')+'</select></label>'+
         '</div>'+btn(d.match==='known'?'熟人优先匹配':'随机匹配','id="m3213Random"',true)+
         '<div class="m3213-actors">'+visible.map(p=>'<label class="m3213-person m3215-picker-card"><span class="m3181-bath-portrait">'+portrait(p)+'</span><span class="m3215-cast-main"><b>'+esc(p.name)+'</b><small>'+p.age+' 岁 · '+esc(p.job||'街坊')+'</small></span><input type="checkbox" data-pick="'+esc(p.id)+'" '+(d.chosen.has(p.id)?'checked':'')+'></label>').join('')+'</div>'+
         '<div class="n2-street-actions">'+btn('上一页','id="m3213Prev" '+(!d.page?'disabled':''))+'<span>'+ (d.page+1)+' / '+pages+' 页</span>'+btn('下一页','id="m3213Next" '+(d.page>=pages-1?'disabled':''))+'</div></section>'+
-        '<section class="county-plan" id="m3215Selected"><div class="m3215-cast-heading"><h3>已选演员及确认</h3>'+btn('一键同意普通演出','id="m3215AgreeAll" '+(!d.chosen.size?'disabled':''),true)+'</div><p class="item-desc">在本页逐位确认演员是否愿意演出，无需切换身份。未响应或婉拒不能开演；换人只清除该席位的确认。'+(d.chosen.size<11?' 选角不足11位时，部分演员兼演不同幕次。':'')+'</p>'+[...d.chosen.values()].map((p,i)=>'<div class="m3213-person m3215-cast-card"><span class="m3181-bath-portrait">'+portrait(p)+'</span><span class="m3215-cast-main"><b>'+esc(p.name)+'</b><small>演员 '+(i+1)+'</small></span><input type="checkbox" data-agree="'+esc(p.id)+'" '+(d.agreed.has(p.id)?'checked':'')+' '+(d.declined.has(p.id)?'disabled':'')+' aria-label="'+esc(p.name)+' 同意演出"><span class="m3215-agree-label">同意演出</span><span class="m3214-cast-status" data-cast-state="'+esc(p.id)+'">'+(d.agreed.has(p.id)?'已同意':d.declined.has(p.id)?'婉拒 · 个人意愿':'待回应')+'</span><div class="m3214-cast-actions">'+btn('婉拒','data-decline="'+esc(p.id)+'"')+btn('换人','data-replace="'+esc(p.id)+'"')+btn('移除','data-remove="'+esc(p.id)+'"')+'</div></div>').join('')+
+        '<section class="county-plan" id="m3215Selected"><div class="m3215-cast-heading"><h3>已选演员及确认</h3>'+btn('一键同意普通演出','id="m3215AgreeAll" '+(!d.chosen.size?'disabled':''),true)+'</div><p class="item-desc">在本页确认普通演出，无需切换身份。未回应或婉拒不能开演；换人仅重置该席位。'+(d.chosen.size<11?' 选角不足11位时，部分演员兼演不同幕次。':'')+'</p>'+[...d.chosen.values()].map((p,i)=>'<div class="m3213-person m3215-cast-card"><span class="m3181-bath-portrait">'+portrait(p)+'</span><span class="m3215-cast-main"><b>'+esc(p.name)+'</b><small>演员 '+(i+1)+'</small></span><input type="checkbox" data-agree="'+esc(p.id)+'" '+(d.agreed.has(p.id)?'checked':'')+' '+(d.declined.has(p.id)?'disabled':'')+' aria-label="'+esc(p.name)+' 同意演出"><span class="m3215-agree-label">同意演出</span><span class="m3214-cast-status" data-cast-state="'+esc(p.id)+'">'+(d.agreed.has(p.id)?'已同意':d.declined.has(p.id)?'婉拒 · 个人意愿':'待回应')+'</span><div class="m3214-cast-actions">'+btn('婉拒','data-decline="'+esc(p.id)+'"')+btn('换人','data-replace="'+esc(p.id)+'"')+btn('移除','data-remove="'+esc(p.id)+'"')+'</div></div>').join('')+
         '<label class="county-opt"><input type="checkbox" id="m3213Self" '+(d.self?'checked':'')+'> 主角同意演出</label></section>'+
         '<div class="m3215-cast-bottom"><p id="m3213Status" role="status" class="item-desc"></p><div class="n2-street-actions">'+btn('进入表演','id="m3213Start"',true)+btn('返回沈老','id="m3213Back"')+'</div></div>');
       const find=id=>root.querySelector('#'+id);
@@ -192,18 +214,17 @@
       const sync=()=>{find('m3213Start').disabled=!ready();root.querySelectorAll('[data-cast-state]').forEach(el=>{
         const p=[...d.chosen.values()].find(x=>String(x.id)===el.dataset.castState);el.textContent=p&&d.agreed.has(p.id)?'已同意':p&&d.declined.has(p.id)?'婉拒 · 个人意愿':'待回应';
       });find('m3213Status').textContent='已确认 '+(d.agreed.size+(d.self?1:0))+' / '+(d.chosen.size+1)+' 人';};
-      const jumpSelected=()=>find('m3215Selected').scrollIntoView({block:'start',behavior:'instant'});
       find('m3215ViewSelected').onclick=jumpSelected;
       find('m3215AgreeAll').onclick=()=>{
         if(!live())return;
         for(const id of d.chosen.keys())if(!d.declined.has(id))d.agreed.add(id);
-        d.self=true;pick();requestAnimationFrame(()=>document.getElementById('m3215Selected')?.scrollIntoView({block:'start',behavior:'instant'}));
+        d.self=true;pick();requestAnimationFrame(jumpSelected);
       };
       find('m3213Search').onchange=ev=>{d.query=ev.target.value.trim();d.page=0;pick();};
       find('m3213Gender').onchange=ev=>{d.gender=ev.target.value;d.page=0;pick();};
       find('m3214Match').onchange=ev=>{d.match=ev.target.value;pick();};
       find('m3213Count').onchange=ev=>{d.count=Number(ev.target.value);};
-      find('m3213Random').onclick=()=>{d.chosen.clear();d.agreed.clear();d.declined.clear();d.self=false;for(const p of ordered(filtered).slice(0,d.count))d.chosen.set(p.id,p);pick();requestAnimationFrame(()=>document.getElementById('m3215Selected')?.scrollIntoView({block:'start',behavior:'instant'}));};
+      find('m3213Random').onclick=()=>{d.chosen.clear();d.agreed.clear();d.declined.clear();d.self=false;for(const p of ordered(filtered).slice(0,d.count))d.chosen.set(p.id,p);pick();requestAnimationFrame(jumpSelected);};
       find('m3213Prev').onclick=()=>{d.page--;pick();};find('m3213Next').onclick=()=>{d.page++;pick();};
       root.querySelectorAll('[data-pick]').forEach(el=>el.onchange=()=>{
         const p=all.find(p=>String(p.id)===el.dataset.pick);if(!p)return;

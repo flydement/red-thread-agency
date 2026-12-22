@@ -3,12 +3,13 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  try{
-  for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
+  for(const [width,height] of [[320,760],[390,844],[390,680],[844,390],[1280,900]].filter(([w,h])=>!process.env.M3216_VIEWPORT||process.env.M3216_VIEWPORT===w+"x"+h)){
    const page=await browser.newPage({viewport:{width,height}}),errors=[];
    page.setDefaultTimeout(15000);
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('https://fonts.googleapis.com/**',r=>r.abort());
    await page.goto(process.env.BASE_URL,{waitUntil:'domcontentloaded'});
+   if(height===680)await page.evaluate(()=>{document.documentElement.style.fontSize='18px';});
    await page.evaluate(()=>{
     const e=GameEngine;e.enterSandbox('fresh');
     const make=(id,age,name)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true}),id,age,name,status:'single'});
@@ -19,12 +20,41 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     window.openHeritage=()=>{e.state.currentScene='old_town_lane';GameUI.world.rebuildEntities();N2Gossip.open(GameUI,'npc_shen_antique');};
     openHeritage();N2.save();
    });
+   const checkLayout=async()=>{
+     const sizes=await page.locator('#m3213Heritage').evaluate(root=>{
+       const body=root.querySelector('.m3216-scroll'),head=root.querySelector(':scope>header'),foot=root.querySelector('.m3216-footer'),sheet=root.parentElement;
+       const h=head.getBoundingClientRect(),b=body.getBoundingClientRect(),f=foot.getBoundingClientRect();
+       const cardWidths=[...root.querySelectorAll('.m3215-picker-card,.m3215-cast-card')].map(el=>{
+          const parent=el.parentElement,css=getComputedStyle(parent),expected=parent.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+          return {actual:el.getBoundingClientRect().width,expected};
+       });
+       const filters=root.querySelector('.m3215-filters'),search=root.querySelector('#m3213Search');
+       const fields=filters&&search?{actual:search.getBoundingClientRect().width,expected:filters.getBoundingClientRect().width}:null;
+       return {top:h.bottom,bodyTop:b.top,bodyBottom:b.bottom,footTop:f.top,outerScroll:sheet.scrollTop,scrollHeight:body.scrollHeight,bodyHeight:body.clientHeight,cardWidths,fields};
+     });
+     assert(sizes.top<=sizes.bodyTop+1&&sizes.bodyBottom<=sizes.footTop+1,'header/footer overlap scroll body');
+     assert.equal(sizes.outerScroll,0);
+     for(const card of sizes.cardWidths)assert(Math.abs(card.actual-card.expected)<=3,'card is not full width: '+JSON.stringify(card));
+     if(sizes.fields)assert(Math.abs(sizes.fields.actual-sizes.fields.expected)<=3,'search is not full width: '+JSON.stringify(sizes.fields));
+     return sizes;
+   };
    const start=async(count=2)=>{
     await page.locator('#m3213HeritageHost').click();
     if(count===2)await page.locator('#m3214Match').selectOption('known');
     await page.locator('#m3213Count').selectOption(String(count));
     await page.locator('#m3213Random').click();
     assert.equal(await page.locator('[data-agree]').count(),count);
+    const geometry=await checkLayout();
+    assert(geometry.scrollHeight>geometry.bodyHeight);
+    if(count===11&&height===680&&process.env.M3213_SCREENSHOT_DIR){
+      await page.locator('.m3216-scroll').evaluate(el=>el.scrollTop=0);
+      await page.locator('#modalSheet').screenshot({path:process.env.M3213_SCREENSHOT_DIR+'/casting-390x680.png',animations:'disabled'});
+      await page.locator('.m3216-scroll').evaluate(el=>{const target=el.querySelector('.m3213-actors');el.scrollTop+=target.getBoundingClientRect().top-el.getBoundingClientRect().top;});
+      await page.locator('#modalSheet').screenshot({path:process.env.M3213_SCREENSHOT_DIR+'/candidates-390x680.png',animations:'disabled'});
+      await page.locator('#m3215ViewSelected').click();
+      await page.locator('#modalSheet').screenshot({path:process.env.M3213_SCREENSHOT_DIR+'/selected-390x680.png',animations:'disabled'});
+      await checkLayout();
+    }
     assert(await page.locator('#m3215Selected .m3215-cast-card').first().evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     assert.equal(await page.locator('[data-agree="heritage-minor"],[data-agree="heritage-exhausted"]').count(),0);
     if(count===2){
@@ -78,7 +108,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     assert.equal(await stage.count(),1);
     assert.equal(await page.locator('.m3214-progress span').count(),7);
     assert.equal(await page.locator('.m3214-progress .current').innerText(),String(act+1));
-    assert.equal(await page.locator('.m3214-stage-bottom').evaluate(el=>getComputedStyle(el).position),'sticky');
+    assert.equal(await page.locator('.m3214-stage-bottom').evaluate(el=>getComputedStyle(el).position),'static');
+    await checkLayout();
     assert(await stage.evaluate((node,cls)=>node.classList.contains(cls),expectedStages[act]));
     assert.equal(await stage.locator('[aria-current=true]').count(),1);
     assert.equal(await stage.locator('[aria-current=true]').getAttribute('data-stage-actor'),'heritage-a');
@@ -175,7 +206,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    assert.deepEqual(complete.other,{shows:0,acts:0,complete:0,privateTransitions:0});
    assert.equal(await page.locator('#m3213Heritage').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    assert.deepEqual(errors,[]);
-   console.log(width+'x'+height+': adult cast invitation, seven scenes, deferred settlement, partial exit, actor-only stats, optional bilateral fade, stage casts and speaking highlight, same-page replacement, four endings, part wear and per-act records');
+   console.log(width+'x'+height+': adult cast invitation, seven scenes, deferred settlement, partial exit, actor-only stats, optional bilateral fade, stage casts and speaking highlight, same-page replacement, four endings, part wear and per-act records, full-width scroll-safe mobile layout');
    await page.close();
   }
  }finally{await browser.close();}
