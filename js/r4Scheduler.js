@@ -16,6 +16,7 @@
   function defaultConfig() {
     return {
       enabled: false,
+      intervalDays: 1,
       categories: {
         social: false,
         romanceFamily: false,
@@ -41,6 +42,7 @@
     for (const c of CATEGORIES) cats[c] = Boolean(raw.categories?.[c]);
     return {
       enabled: raw.enabled === true,
+      intervalDays: [1,3,7].includes(raw.intervalDays) ? raw.intervalDays : 1,
       categories: cats,
       lastEnabledDay: Number.isSafeInteger(raw.lastEnabledDay) ? raw.lastEnabledDay : null,
       lastEnabledPeriod: Number.isSafeInteger(raw.lastEnabledPeriod) ? raw.lastEnabledPeriod : null
@@ -90,6 +92,14 @@
       ok: true, enabled: next, cancelled, epoch,
       lastEnabledDay: cfg.lastEnabledDay, lastEnabledPeriod: cfg.lastEnabledPeriod
     };
+  }
+
+  function setIntervalDays(eng, days) {
+    if (!eng?.state || !isSandbox(eng)) return {ok:false,code:'sandbox_only'};
+    if (![1,3,7].includes(days)) return {ok:false,code:'invalid_interval'};
+    eng.state.r4Autonomy = {...getConfig(eng), intervalDays:days, lastEnabledDay:eng.state.day};
+    cancelPendingTasks('frequency_change');
+    return {ok:true};
   }
 
   function setCategory(eng, category, enabled) {
@@ -314,7 +324,7 @@
     defaultConfig,
     getConfig,
     setEnabled,
-    setCategory,
+    setCategory, setIntervalDays,
     onExitSandbox,
     cancelPendingTasks,
     canActFor,

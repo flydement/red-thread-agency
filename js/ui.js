@@ -6307,6 +6307,12 @@
             <div style="display:flex;gap:12px;flex-wrap:wrap;margin:6px 0;" class="item-desc">
               ${labels.map(([k, label]) => `<label style="cursor:pointer;"><input type="checkbox" data-r4-autonomy-cat="${k}" ${cfg.categories[k] ? 'checked' : ''} ${cfg.enabled ? '' : 'disabled'}> ${label}</label>`).join('')}
             </div>
+            <label>自主活动日
+              <select id="r455Frequency" ${cfg.enabled?'':'disabled'}>
+                ${[1,3,7].map(n=>`<option value="${n}" ${cfg.intervalDays===n?'selected':''}>${n===1?'每天':'每 '+n+' 天'}</option>`).join('')}
+              </select>
+            </label>
+            <p class="item-desc">从开启或修改当天起计算。活动日内仍按各分项的时段安排，不补做跳过的日期。</p>
             <p class="item-desc" id="r4AutonomyStatus" role="status">${cfg.enabled ? '已开启：仅作用于沙盒 NPC，不接管玩家角色或红娘业务，与成人开关独立。' : '已关闭：不产生新自主决策，原有被动剧情与定时结算照常运行。'}</p>
             <div class="item-desc" id="r4AutonomyDailySummary">${todayRows.length
               ? `<strong>今日自主摘要（按当前身份可见范围）：</strong><ul>${todayRows.map(r => `<li>${this.escapeAttr(r.summary)}</li>`).join('')}</ul>`
@@ -6854,6 +6860,8 @@
         });
         if(saved)this.toast(enabled?'已开启沙盒人物自主行为':'已关闭沙盒人物自主行为并取消未提交任务','jade');
       });
+      document.getElementById('r455Frequency')?.addEventListener('change', ev =>
+        updateAutonomy(()=>R4Scheduler.setIntervalDays(eng,Number(ev.currentTarget.value))));
       document.querySelectorAll('[data-r4-autonomy-cat]').forEach(el => {
         el.addEventListener('change',()=>updateAutonomy(()=>
           R4Scheduler.setCategory(eng,el.dataset.r4AutonomyCat,el.checked)));

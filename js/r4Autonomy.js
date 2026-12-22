@@ -5,6 +5,7 @@
     const scheduler=window.R4Scheduler, cfg=scheduler.getConfig(engine);
     if (!engine.isSandbox() || !cfg.enabled) return;
     const s=engine.state, day=s.day, period=s.period;
+    if ((day-(cfg.lastEnabledDay??1)) % cfg.intervalDays !== 0) return;
     const available=p=>p?.id && p.age>=18 && !p.dead && !p.deceased && !p.arrested &&
       !p.needsParentConfirm && !p.awaitsPlayerConfirm && !p.pendingConfirmation &&
       ![s.selectedMaleId,s.selectedFemaleId,s.n2?.actorId].includes(p.id) &&
