@@ -283,45 +283,49 @@
     if (inFlight.has(lockKey)) {
       return { ok: false, state: 'pending', code: 'duplicate_in_flight', msg: '正在结算中，请勿重复提交。' };
     }
+    const save = opts.save ?? window.N2?.save?.bind(window.N2);
+    if (typeof save !== 'function' || typeof opts.apply !== 'function') {
+      return { ok:false, code:'missing_handler', msg:'结算或存档功能暂不可用，未执行本场操作。' };
+    }
     const snap = captureFields(opts.snapshotTargets);
-    const rollback = () => {
+    const fail = (code, msg, result) => {
       restoreFields(snap);
-      if (typeof opts.onRollback === 'function') opts.onRollback();
+      try { opts.onRollback?.(); }
+      catch {
+        setStatus('failed', lockKey, '恢复未完成，请重新读档。');
+        return { ok:false, code:'rollback_failed', rolledBack:false, msg:'恢复未完成，请重新读档。' };
+      }
+      setStatus('failed', lockKey, msg);
+      return { ...result, ok:false, rolledBack:true, code, msg };
     };
     inFlight.add(lockKey);
     setStatus('pending', lockKey, null);
     try {
-      const result = typeof opts.apply === 'function' ? opts.apply({ captureFields, restoreFields }) : { ok: true };
-      if (!result || result.ok === false) {
-        rollback();
-        const msg = result?.msg || '结算未完成，已恢复原状态。';
-        setStatus('failed', lockKey, msg);
-        return { ...(result || {}), ok: false, rolledBack: true, msg };
-      }
-      const saveFn = opts.save || (() => window.N2?.save?.());
-      let saved = false;
+      let result, saved;
       try {
-        saved = saveFn() !== false;
+        result = opts.apply({ captureFields, restoreFields });
       } catch (err) {
-        rollback();
-        const msg = opts.errorMsg ? opts.errorMsg(err) : ('存档未成功' + (err?.message ? '：' + err.message : '') + '，已恢复原状态。');
-        setStatus('failed', lockKey, msg);
-        return { ok: false, rolledBack: true, code: 'save_throw', msg };
+        return fail('apply_throw', opts.errorMsg?.(err) || '结算异常，已恢复原状态。');
       }
-      if (!saved) {
-        rollback();
-        const msg = opts.failMsg || '存档未成功，已恢复原状态。';
-        setStatus('failed', lockKey, msg);
-        return { ok: false, rolledBack: true, code: 'save_false', msg };
+      if (!result || result.ok === false) {
+        return fail(result?.code || 'apply_failed', result?.msg || '结算未完成，已恢复原状态。', result);
       }
+      try {
+        saved = save();
+      } catch (err) {
+        return fail('save_throw', opts.errorMsg?.(err) || '存档未成功，已恢复原状态。');
+      }
+      if (saved !== true && saved?.ok !== true) {
+        return fail('save_false', opts.failMsg || '存档未成功，已恢复原状态。');
+      }
+      // A committed write cannot be undone by restoring in-memory fields.
       setStatus('committed', lockKey, null);
-      if (typeof opts.onCommit === 'function') opts.onCommit(result);
-      return { ...result, ok: true };
-    } catch (err) {
-      rollback();
-      const msg = opts.errorMsg ? opts.errorMsg(err) : ('结算异常' + (err?.message ? '：' + err.message : '') + '，已恢复原状态。');
-      setStatus('failed', lockKey, msg);
-      return { ok: false, rolledBack: true, code: 'apply_throw', msg };
+      try {
+        opts.onCommit?.(result);
+      } catch {
+        return { ...result, ok:true, code:'post_commit_error', msg:'结算已保存，界面刷新失败，请重新读档，勿重复提交。' };
+      }
+      return { ...result, ok:true };
     } finally {
       inFlight.delete(lockKey);
     }

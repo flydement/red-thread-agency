@@ -19,7 +19,7 @@
   const canPlay=p=>p?.age>=18&&N()?.playable?.(p);
   const allowed=e=>window.M3Experience?.enabled?.(e);
   const own=id=>N()?.actor?.()?.id===id;
-  const save=()=>{try{return N().save()!==false;}catch{return false;}};
+  const save=()=>{try{return N().save()===true;}catch{return false;}};
   const item=key=>wellness.find(row=>row.key===key);
   const text=(x)=>String(x??'');
   const rand=rng=>Math.max(0,Math.min(.999999,Number(rng())||0));

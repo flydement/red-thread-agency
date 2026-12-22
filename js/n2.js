@@ -113,8 +113,10 @@
     (state.n2.profiles['p:'+id].sterile===true||state.n2.profiles['p:'+id].contraceptionUntil>state.day));
   const save=()=>{
     if(!E().saveGame())return false;
-    const current=actor(),money=document.getElementById('topMoneyText');
-    if(current&&money)money.textContent='¥'+profile(current.id).balance.toLocaleString();
+    try {
+      const current=actor(),money=document.getElementById('topMoneyText');
+      if(current&&money)money.textContent='¥'+profile(current.id).balance.toLocaleString();
+    } catch { console.warn('存档已写入，余额显示未刷新。'); }
     return true;
   };
   const balance=(id=actor()?.id,source=walletMode(id))=>source==='shared'?money():profile(id).personalBalance;
