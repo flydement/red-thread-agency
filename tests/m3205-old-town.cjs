@@ -95,7 +95,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.evaluate(()=>{window.oldRandom=Math.random;Math.random=()=>0;});
   await scrub.getByRole('button',{name:'付费清洁'}).click();
   await page.evaluate(()=>{Math.random=window.oldRandom;});
-  await scrub.getByRole('button',{name:'同意并继续'}).click();
+  const request=page.locator('#m3202ScrubRequest:modal');
+  await request.getByRole('button',{name:'同意并继续'}).click();
+  await page.locator('#m3202ScrubReceipt:modal').getByRole('button',{name:'完成'}).click();
   assert.deepEqual(await totals(),{people:2,times:2,shen:1,scrub:1});
   await page.evaluate(()=>{
     const e=GameEngine,a=N2.actor();while(M3205OldTownStage.requestType(e,a)!=='oral')e.state.day++;
