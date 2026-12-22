@@ -288,6 +288,7 @@
     };
     if(window.R4Tx?.runBatch){
       return window.R4Tx.runBatch('old_town_heritage',{
+        draft:d,
         lockKey:'batch:old_town_heritage:'+d.actor.id,
         snapshotTargets,
         apply:applyBatch,

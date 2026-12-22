@@ -283,6 +283,7 @@
         ...priorProfiles.map(([row])=>[row,['energy','staminaReserve347','personalBalance','health174']])
       ];
       return window.R4Tx.runBatch('bath_cafe',{
+        draft:draft,
         lockKey:'batch:bath_cafe:'+a.id,
         snapshotTargets,
         apply:applyCafe,
@@ -448,6 +449,7 @@
     };
     const cancel=()=>{
       if(!active())return;
+      window.R4Tx?.cancelDraft?.(draft);
       sessions.delete(e);const notice={msg:'已取消，未扣费、未计次。'};
       if(pool)back?.(notice);else open(ui,back,notice);
     };

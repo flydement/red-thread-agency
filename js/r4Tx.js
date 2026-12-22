@@ -13,6 +13,14 @@
   let lastAction = '';
   let lastError = null;
   const inFlight = new Set();
+  // Draft objects are transient. Keep completed/cancelled drafts out of saves.
+  const phases = new WeakMap();
+  const phaseOf = draft => phases.get(draft) || 'draft';
+  function cancelDraft(draft) {
+    if (!draft || !['draft','failed'].includes(phaseOf(draft))) return false;
+    phases.set(draft,'cancelled');
+    return true;
+  }
   const committedKeys = new Set();
   const committedOrder = [];
 
@@ -283,12 +291,17 @@
     if (inFlight.has(lockKey)) {
       return { ok: false, state: 'pending', code: 'duplicate_in_flight', msg: '正在结算中，请勿重复提交。' };
     }
+    const draft = opts.draft;
+    if (draft && !['draft','failed'].includes(phaseOf(draft))) {
+      return {ok:false, code:'inactive_draft', msg:'本场正在处理、已取消或已完成。'};
+    }
     const save = opts.save ?? window.N2?.save?.bind(window.N2);
     if (typeof save !== 'function' || typeof opts.apply !== 'function') {
       return { ok:false, code:'missing_handler', msg:'结算或存档功能暂不可用，未执行本场操作。' };
     }
     const snap = captureFields(opts.snapshotTargets);
     const fail = (code, msg, result) => {
+      if (draft) phases.set(draft, 'failed');
       restoreFields(snap);
       try { opts.onRollback?.(); }
       catch {
@@ -298,6 +311,7 @@
       setStatus('failed', lockKey, msg);
       return { ...result, ok:false, rolledBack:true, code, msg };
     };
+    if (draft) phases.set(draft,'pending');
     inFlight.add(lockKey);
     setStatus('pending', lockKey, null);
     try {
@@ -318,6 +332,7 @@
       if (saved !== true && saved?.ok !== true) {
         return fail('save_false', opts.failMsg || '存档未成功，已恢复原状态。');
       }
+      if (draft) phases.set(draft,'committed');
       // A committed write cannot be undone by restoring in-memory fields.
       setStatus('committed', lockKey, null);
       try {
@@ -343,7 +358,7 @@
     validateTwoSidedPairs,
     captureFields,
     restoreFields,
-    runBatch,
+    phaseOf, cancelDraft, runBatch,
     run,
     runOrder,
     runCharge,

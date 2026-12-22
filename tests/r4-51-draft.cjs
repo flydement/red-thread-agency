@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.window={};
+require('../js/r4Tx.js');
+const tx=window.R4Tx;
+let attempts=0, saved=false;
+const draft={}, opts={draft, apply(){
+  attempts++;
+  assert.equal(tx.phaseOf(draft),'pending');
+  assert.equal(tx.cancelDraft(draft),false);
+  return {ok:true};
+}, save:()=>saved};
+assert.equal(tx.runBatch('venue',opts).ok,false);
+assert.equal(tx.phaseOf(draft),'failed');
+saved=true;
+assert.equal(tx.runBatch('venue',opts).ok,true);
+assert.equal(tx.phaseOf(draft),'committed');
+assert.equal(tx.runBatch('venue',opts).ok,false);
+const other={};
+assert.equal(tx.cancelDraft(other),true);
+assert.equal(tx.runBatch('venue',{...opts,draft:other}).ok,false);
+assert.equal(attempts,2);
+console.log('PASS cancellation, retry and completed draft deduplication');

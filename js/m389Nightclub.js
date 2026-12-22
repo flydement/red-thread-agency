@@ -152,6 +152,7 @@
     };
     if(window.R4Tx?.runBatch){
       const out=window.R4Tx.runBatch('nightclub',{
+        draft:r,
         lockKey:'nightclub:'+c.a.id+':'+(r.ticket??c.day),
         snapshotTargets:[[c.e.state,['m36Experience']],[c.p,[key]]],
         apply:commitNightclub,

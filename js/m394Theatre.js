@@ -299,27 +299,39 @@
       for(const [person,prior] of oldPeople)for(const [k,had,v] of prior){if(had)person[k]=v;else delete person[k];}
       return fail('未完成存档，状态和次数均未变动。');
     };
-    s.m36Experience={...priorXP};
-    const categoryCounts={};
-    for(const type of contacts)categoryCounts[type]=(categoryCounts[type]||0)+1;
-    const sessionPeers={id:star.id,count:new Set(people.map(p=>p.id)).size};
-    if(contacts.length)for(const [i,guest] of people.entries()){
-      const clubActCounts=categoryCounts;
-      if(!window.PrivateHistory.recordMany(e,[star,guest],{activity:'park_stage',clubActCounts,occurrences:contacts.length,
-        sessionPeers,groupSkipIds:i?[star.id]:[]}))return rollback();
+    const applyPark=()=>{
+      s.m36Experience={...priorXP};
+      const categoryCounts={};
+      for(const type of contacts)categoryCounts[type]=(categoryCounts[type]||0)+1;
+      const sessionPeers={id:star.id,count:new Set(people.map(p=>p.id)).size};
+      if(contacts.length)for(const [i,guest] of people.entries()){
+        const clubActCounts=categoryCounts;
+        if(!window.PrivateHistory.recordMany(e,[star,guest],{activity:'park_stage',clubActCounts,occurrences:contacts.length,
+          sessionPeers,groupSkipIds:i?[star.id]:[]}))return fail('本场记录失败。');
+      }
+      const exposure=parkExposure(programs)*n;
+      catalogue.recordStageExposure(e,star.id,exposure);
+      undoHealth=health?.applyBatch(worn)??(()=>{});
+      const receipt={serial,owner:c.a.id,day:c.day,venue:'park',mode,star:star.name,charge:0,wage:0,
+        shows:programs.length,audience:watch.length*programs.length,interactions:n*programs.length,
+        uniqueInteractors:n,parkExposure:exposure,
+        parkBreakdown:Object.fromEntries(Object.entries(categoryCounts).map(([k,qty])=>[k,qty*(mode==='perform'?n:1)])),
+        lines:programs.map(key=>({label:types[key],total:0}))};
+      s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
+      window.M3Settlement?.note(e,[c.a],'公园小剧场结算',true);
+      return {ok:true,receipt};
+    };
+    if(window.R4Tx?.runBatch){
+      const out=window.R4Tx.runBatch('park_stage',{
+        lockKey:'park:'+c.a.id+':'+serial,
+        apply:applyPark,save:()=>N().save(),onRollback:rollback,failMsg:'未完成存档，状态和次数均未变动。'
+      });
+      return out.ok?out:fail(out.message||out.msg);
     }
-    const exposure=parkExposure(programs)*n;
-    catalogue.recordStageExposure(e,star.id,exposure);
-    undoHealth=health?.applyBatch(worn)??(()=>{});
-    const receipt={serial,owner:c.a.id,day:c.day,venue:'park',mode,star:star.name,charge:0,wage:0,
-      shows:programs.length,audience:watch.length*programs.length,interactions:n*programs.length,
-      uniqueInteractors:n,parkExposure:exposure,
-      parkBreakdown:Object.fromEntries(Object.entries(categoryCounts).map(([k,qty])=>[k,qty*(mode==='perform'?n:1)])),
-      lines:programs.map(key=>({label:types[key],total:0}))};
-    s.m393PerformanceStats=next;s.m394Theatre={serial,receipt};
-    window.M3Settlement?.note(e,[c.a],'公园小剧场结算',true);
-    let saved=false;try{saved=N().save()!==false;}catch{}
-    return saved?{ok:true,receipt}:rollback();
+    try {
+      const result=applyPark();
+      return result.ok&&N().save()===true?result:rollback();
+    } catch {return rollback();}
   }
   function finish(view){
     const expected=view?.stamp,c=context(expected?.venue??'nightclub');
