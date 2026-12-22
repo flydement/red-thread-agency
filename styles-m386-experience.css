@@ -230,3 +230,115 @@
 #modalSheet #m3168ExperienceSettings .m386-subfold > summary span + span { margin-inline-start:0; }
 #modalSheet #m3168ExperienceSettings .m3160-theatre-filters { grid-template-columns:repeat(auto-fit,minmax(min(100%,5.8rem),1fr)); gap:.3rem; }
 #modalSheet #m3168ExperienceSettings .m3160-theatre-filters button { min-height:44px; padding:.35rem .4rem; }
+
+/* M3.218.8: compact 2-column audience & interaction roster grid in theatre modal */
+.m394-theatre .m394-roster {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px; width:100%; padding:0; box-sizing:border-box;
+}
+.m394-theatre .m394-roster .m390-club-check {
+  margin:0; min-width:0; max-width:100%; box-sizing:border-box;
+  overflow-wrap:anywhere;
+}
+.m394-theatre .m396-guest-card {
+  display:grid; grid-template-columns:auto 36px minmax(0,1fr);
+  align-items:center; gap:6px; padding:6px 7px; margin:0;
+  min-width:0; box-sizing:border-box;
+}
+.m394-theatre .m396-guest-card input[type=checkbox] {
+  width:16px; height:16px; margin:0; flex:0 0 auto;
+}
+.m394-theatre .m396-guest-face {
+  width:36px; height:40px; border-radius:6px; overflow:hidden; flex:0 0 36px;
+}
+.m394-theatre .m396-guest-card > span:last-child {
+  display:flex; flex-direction:column; justify-content:center; gap:1px;
+  min-width:0; text-align:left; font-size:13px; line-height:1.25;
+}
+.m394-theatre .m396-guest-card > span:last-child small {
+  font-size:11.5px; line-height:1.2; color:var(--text-muted,#6b5c4d);
+}
+@media(max-width:340px){
+  .m394-theatre .m394-roster { gap:6px; }
+  .m394-theatre .m396-guest-card { grid-template-columns:auto 32px minmax(0,1fr); gap:5px; padding:5px 6px; }
+  .m394-theatre .m396-guest-face { width:32px; height:36px; }
+  .m394-theatre .m396-guest-card > span:last-child { font-size:12.5px; }
+}
+
+/* M3.218.8: collapsible confirm list & compact performer wear preview */
+.m394-theatre .m32188-confirm-wrap,
+.m394-theatre .m32188-wear-wrap {
+  width:100%; margin:8px 0; box-sizing:border-box;
+}
+.m394-theatre .m32188-confirm-wrap[hidden],
+.m394-theatre .m32188-wear-wrap[hidden] { display:none; }
+.m394-theatre .m32188-confirm-fold,
+.m394-theatre .m32188-wear-fold {
+  width:100%; border:1px solid #d6c9b8; border-radius:10px;
+  background:#faf5eb; box-sizing:border-box; overflow:hidden;
+}
+.m394-theatre .m32188-confirm-summary,
+.m394-theatre .m32188-wear-summary {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  width:100%; min-height:44px; padding:8px 12px; box-sizing:border-box;
+  font-size:13.5px; font-weight:600; line-height:1.35; text-align:left;
+  color:var(--text-main,#2f2419); cursor:pointer; list-style:none;
+}
+.m394-theatre .m32188-confirm-summary::-webkit-details-marker,
+.m394-theatre .m32188-wear-summary::-webkit-details-marker { display:none; }
+.m394-theatre .m32188-confirm-title::before,
+.m394-theatre .m32188-wear-title::before {
+  content:'▸'; display:inline-block; width:14px; color:var(--text-muted,#6b5c4d);
+  font-size:12px; vertical-align:baseline;
+}
+.m394-theatre .m32188-confirm-fold[open] > summary .m32188-confirm-title::before,
+.m394-theatre .m32188-wear-fold[open] > summary .m32188-wear-title::before {
+  content:'▾';
+}
+.m394-theatre .m32188-confirm-title,
+.m394-theatre .m32188-wear-title {
+  min-width:0; flex:1 1 auto; text-align:left; overflow-wrap:anywhere;
+}
+.m394-theatre .m32188-confirm-all {
+  flex:0 0 auto; min-height:32px; padding:4px 10px; font-size:12.5px;
+  font-weight:600; border-radius:8px; white-space:nowrap;
+}
+.m394-theatre .m32188-confirm-list {
+  display:grid; grid-template-columns:1fr; gap:6px;
+  padding:8px 10px 10px; border-top:1px solid #e5d9ca;
+}
+.m394-theatre .m32188-confirm-list .m390-club-check {
+  margin:0; padding:7px 9px; font-size:13.5px; line-height:1.35;
+}
+.m394-theatre .m32188-quote-line {
+  display:block; width:100%; margin:8px 0 4px; padding:8px 10px;
+  text-align:left; font-size:14px; font-weight:700; line-height:1.4;
+  box-sizing:border-box;
+}
+.m394-theatre .m32188-wear-meta {
+  flex:0 0 auto; font-size:12.5px; font-weight:500; color:var(--text-muted,#6b5c4d);
+  text-align:right; overflow-wrap:anywhere;
+}
+.m394-theatre .m32188-wear-low { color:#a52c25; font-weight:600; }
+.m394-theatre .m32188-wear-grid {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+  padding:8px 10px 10px; border-top:1px solid #e5d9ca;
+}
+.m394-theatre .m32188-wear-row {
+  display:flex; flex-direction:column; gap:2px; padding:6px 8px;
+  border:1px solid #e5d9ca; border-radius:8px; background:#fffdf9;
+  min-width:0; box-sizing:border-box; text-align:left;
+  font-size:12.5px; line-height:1.35; overflow-wrap:anywhere;
+}
+.m394-theatre .m32188-wear-row strong {
+  font-size:13px; color:var(--text-main,#2f2419);
+}
+.m394-theatre .m32188-wear-row > span {
+  color:var(--text-muted,#5d4e40);
+}
+@media(max-width:340px){
+  .m394-theatre .m32188-confirm-summary,
+  .m394-theatre .m32188-wear-summary { padding:7px 9px; font-size:13px; gap:6px; }
+  .m394-theatre .m32188-wear-grid { grid-template-columns:1fr; gap:5px; padding:7px 8px 8px; }
+  .m394-theatre .m32188-wear-row { flex-direction:row; align-items:center; justify-content:space-between; gap:6px; }
+}
