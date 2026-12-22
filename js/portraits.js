@@ -246,6 +246,7 @@
 
   const processedTemplates = {}; // key -> { width, height, rgba, bgMask, anchors }
   const compositeCache = new Map();
+  let cacheBytes = 0;
   const avatarImages = new Map();
   let isPreloaded = false;
 
@@ -1257,7 +1258,10 @@
     ].join('|');
 
     if (compositeCache.has(cacheKey)) {
-      return compositeCache.get(cacheKey);
+      const cached = compositeCache.get(cacheKey);
+      compositeCache.delete(cacheKey);
+      compositeCache.set(cacheKey, cached);
+      return cached;
     }
 
     // 1. 准备人物图层（必要时执行服装像素级 HSL 换色）
@@ -1555,8 +1559,13 @@
       rendered.getContext('2d').drawImage(mainCan,frame.x,frame.y,frame.w,frame.h,0,0,CW,CH);
     }
     const url = rendered.toDataURL('image/jpeg', 0.9);
-    if (compositeCache.size > 260) {
+    // Bound encoded JPEG data as well as entry count. Discard least recently used first.
+    cacheBytes += url.length;
+    while (compositeCache.size && (compositeCache.size >= 260 || cacheBytes > 8 * 1024 * 1024)) {
       const firstKey = compositeCache.keys().next().value;
+      const old = compositeCache.get(firstKey);
+      cacheBytes -= old.length;
+      avatarImages.delete(old);
       compositeCache.delete(firstKey);
     }
     compositeCache.set(cacheKey, url);
@@ -1795,6 +1804,7 @@
 
   function clearCacheForCharacter(charId) {
     if (!charId) {
+      cacheBytes = 0;
       compositeCache.clear();
       avatarImages.clear();
       pendingPortraits.clear();
@@ -1804,7 +1814,8 @@
     Array.from(compositeCache.keys()).forEach((k) => {
       if (k.startsWith(prefix)) {
         const oldUrl = compositeCache.get(k);
-        if (oldUrl) avatarImages.delete(oldUrl);
+        cacheBytes -= oldUrl.length;
+        avatarImages.delete(oldUrl);
         compositeCache.delete(k);
       }
     });

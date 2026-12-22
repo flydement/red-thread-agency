@@ -30,7 +30,7 @@ function snapshot(){
   const g=game(),key=g.currentSaveKey();
   if(!g.state)throw new Error('游戏尚未打开，不能同步。');
   let raw=null,readable=false;
-  try{raw=localStorage.getItem(key);readable=true;}catch{}
+  try{raw=window.M3Storage.read(key);readable=true;}catch{}
   const baseline=g.saveBaseline.get(key)??null;
   return {slot:slot(),raw,key,readable,stable:readable&&baseline===raw,live:JSON.stringify(g.savePayload())};
 }
@@ -83,7 +83,7 @@ async function reconcile(direction,manual=false){
         checkMode(raw,s);
         if(session!==sess||!unchanged(local))return;
         // Always back up the open game's progress, including changes not yet written to disk.
-        localStorage.setItem(backupKey+s,local.live);
+        window.M3Storage.write(backupKey+s,local.live);
         const out=game().importSaveJSON(raw);
         if(!out.ok)throw new Error(out.msg);
         setAnchor(sess,s,{revision:remote.revision,hash:await digest(snapshot().raw)});
@@ -176,7 +176,11 @@ function show(){
   };
   get('Close').onclick=()=>ui.closeModal();
   get('Backup').onclick=()=>{
-    const s=slot(),raw=localStorage.getItem(backupKey+s);if(!raw)return;
+    const s=slot();
+    let raw;
+    try {raw=window.M3Storage.read(backupKey+s);}
+    catch {status('无法读取同步前备份，请检查本机恢复点。');return;}
+    if(!raw)return;
     const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');
     a.href=url;a.download='红线事务所-M3-同步前-'+(s==='practice'?'测试':'正式')+'备份.json';
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
@@ -236,7 +240,7 @@ if(root){
   if(document.readyState!=='complete')window.addEventListener('DOMContentLoaded',mountRecoveryDownload,{once:true});
   const btn=document.getElementById('m3SyncOpen');
   if(btn){btn.hidden=false;btn.style.removeProperty('display');btn.addEventListener('click',()=>{window.GameUI.setUtilityMore(false);show();});}
-  window.addEventListener('m349-save-state',event=>{if(event.detail?.ok)schedule();});
+  window.addEventListener('m349-save-state',event=>{if(event.detail?.ok&&!event.detail.unchanged)schedule();});
   window.addEventListener('online',()=>schedule(0));
   window.addEventListener('focus',()=>schedule(0));
   setInterval(()=>{if(!document.hidden)schedule(0);},45000);

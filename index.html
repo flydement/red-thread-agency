@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="styles-m390-nightclub.css?v=m3.205">
   <link rel="stylesheet" href="styles-m3101-controls.css?v=m3.205">
   <link rel="stylesheet" href="styles-m3109-life-plan.css?v=m3.205">
+  <link rel="stylesheet" href="styles-m3-desk.css?v=1" />
 </head>
 <body>
   <div class="app-frame" id="appFrame">
@@ -87,6 +88,7 @@
           <button type="button" class="nav-link" id="openPersonalSettingsBtn">个人设置</button>
           <button type="button" class="nav-link" id="openFormalSaveBtn">正式存档</button>
           <button type="button" class="nav-link" id="m3SyncOpen" hidden style="display:none">云存档同步</button>
+          <button type="button" class="nav-link" id="m3Desk">县城总览</button>
           <button type="button" class="nav-link" id="openHandbookBtn">红娘手账</button>
           <button type="button" class="nav-link" id="toggleAudioBtn" aria-pressed="false">音效：关</button>
         </div>
@@ -190,10 +192,10 @@
   <script src="js/portraitFit.js?v=m3.205"></script>
   <script src="js/m390Culture.js?v=m3.205"></script>
   <script src="js/portraitFraming.js?v=m3.205"></script>
-  <script src="js/portraits.js?v=m3.205"></script>
+  <script src="js/portraits.js?v=m3.205.3"></script>
   <script src="js/audio.js?v=m3.205"></script>
-  <script src="js/sceneArt.js?v=m3.205"></script>
-  <script src="js/pixelWorld.js?v=m3.205"></script>
+  <script src="js/sceneArt.js?v=m3.205.2"></script>
+  <script src="js/pixelWorld.js?v=m3.205.3"></script>
   <script src="js/relationshipOrientation.js?v=m3.205"></script>
   <script src="js/relationshipBackground.js?v=m3.205"></script>
   <script src="js/privateHistory.js?v=m3.205"></script>
@@ -221,11 +223,13 @@
   <script src="js/monasticKin.js?v=m3.205"></script>
   <script src="js/monasticReset.js?v=m3.205"></script>
   <script src="js/monasticLife.js?v=m3.205"></script>
-  <script src="js/engine.js?v=m3.205"></script>
+  <script src="js/vendor/pako-2.1.0.min.js"></script>
+  <script src="js/m3Storage.js?v=1"></script>
+  <script src="js/engine.js?v=m3.205.4"></script>
   <script src="js/eventArt.js?v=m3.205"></script>
   <script src="js/neighborContracts.js?v=m3.205"></script>
   <script src="js/profileActivityStats.js?v=m3.205"></script>
-  <script src="js/ui.js?v=m3.205"></script>
+  <script src="js/ui.js?v=m3.205.3"></script>
   <script src="js/relationshipDesk.js?v=m3.205"></script>
   <script src="js/neighborAffairsUI.js?v=m3.205"></script>
   <script src="js/privateCompanionUI.js?v=m3.205"></script>
@@ -238,7 +242,7 @@
   <script src="js/n2.js?v=m3.205"></script>
   <script src="js/n2Items.js?v=m3.205"></script>
   <script src="js/n2Town.js?v=m3.205"></script>
-  <script src="js/n2Talk.js?v=m3.205"></script>
+  <script src="js/n2Talk.js?v=m3.205.2"></script>
   <script src="js/n2Desk.js?v=m3.205"></script>
   <script src="js/n2Life.js?v=m3.205"></script>
   <script src="js/n2Moments.js?v=m3.205"></script>
@@ -281,11 +285,15 @@
   <script src="js/m3VenuePortrait.js?v=m3.205"></script>
   <script src="js/m3TeaTable.js?v=m3.205"></script>
   <script src="js/m3TeaEvenings.js?v=m3.205"></script>
-  <script src="js/m3SaveRecovery.js?v=m3.205"></script>
+  <script src="js/m3SaveRecovery.js?v=m3.205.4"></script>
+  <script src="js/m3Dossiers.js?v=1"></script>
+  <script src="js/m3Backups.js?v=1"></script>
+  <script src="js/m3Tools.js?v=1"></script>
+  <script src="js/m3Desk.js?v=m3.205.4"></script>
   <script src="js/main.js?v=m3.205"></script>
   <script src="js/m3101PersonPicker.js?v=m3.205"></script>
   <script src="js/m3103PortraitPicker.js?v=m3.205"></script>
   <script src="js/m3112LedgerPages.js?v=m3.205"></script>
-  <script type="module" src="js/m3SaveSync.mjs?v=3"></script>
+  <script type="module" src="js/m3SaveSync.mjs?v=m3.205.4"></script>
 </body>
 </html>

@@ -160,7 +160,7 @@
       const prev=this.state, uid=this.uid;
       const snapshot=JSON.stringify(this.savePayload());
       try {
-        const stored=localStorage.getItem(PRACTICE_SAVE_KEY);
+        const stored=window.M3Storage.read(PRACTICE_SAVE_KEY);
         this.saveBaseline.set(PRACTICE_SAVE_KEY,stored);
         if(kind==='resume'&&!stored)return {ok:false,msg:'还没有沙盒存档。'};
         this.formalBackup=snapshot;
@@ -185,7 +185,7 @@
       if(!this.isSandbox()) return {ok:false,msg:'当前已在正式档。'};
       try {
         if(!this.saveGame())return {ok:false,msg:'测试档未能写入。请先导出本页进度，再返回正式档。'};
-        const normal=localStorage.getItem(SAVE_KEY);
+        const normal=window.M3Storage.read(SAVE_KEY);
         const source=normal!==null?normal:this.formalBackup;
         this.selectSaveSlot('normal');
         const loaded=Boolean(source)&&this.loadOrNew({raw:source,allowNew:false}).loaded;
@@ -200,10 +200,10 @@
       if(!this.canUseSandboxTools())return {ok:false,msg:'请先打开沙盒工具。'};
       try {
         if(restore){
-          const raw=localStorage.getItem(this.sandboxCheckpointKey());
+          const raw=window.M3Storage.read(this.sandboxCheckpointKey());
           return raw ? this.importSaveJSON(raw) : {ok:false,msg:'你还没有保存测试快照。'};
         }
-        localStorage.setItem(this.sandboxCheckpointKey(),JSON.stringify(this.savePayload()));
+        window.M3Storage.write(this.sandboxCheckpointKey(),JSON.stringify(this.savePayload()));
         return {ok:true,msg:'已保存一份独立测试快照。'};
       }catch{return {ok:false,msg:'浏览器无法读写快照。'};}
     }
@@ -264,6 +264,7 @@
         activityCooldowns: {},
         sweetTongueUsedDay: -1,
         trainedThisMonth: false,
+        annualBase: {totalIncome:0, totalExpense:0, totalDeals:0, divorces:0, births:0},
         stats: {
           totalDeals: 0,
           forcedDeals: 0,
@@ -359,6 +360,7 @@
       try {
         raw=live?localStorage.getItem(key):incoming;
         readOK=true;
+        if (live) raw=window.M3Storage.decode(raw);
         if (raw) {
           const parsed = JSON.parse(raw);
           const cfg = window.GAME_CONFIG;
@@ -572,6 +574,9 @@
               });
             });
             const nextUid = getNextSaveUid(parsed);
+            if (!parsed.annualBase) {
+              parsed.annualBase = {...parsed.stats, partial: true};
+            }
             this.state = parsed;
             this.uid = nextUid;
             this.restoreLegacyFriendApplications129();
@@ -601,13 +606,18 @@
     }
 
     writeLiveSave(value) {
-      const key=this.currentSaveKey(), stored=localStorage.getItem(key);
+      const key=this.currentSaveKey(), before=localStorage.getItem(key);
+      const stored=window.M3Storage.decode(before);
       const expected=this.saveBaseline.has(key)?this.saveBaseline.get(key):null;
       if(stored!==expected){
         const error=new Error('存档已在其他页面更新，本页未覆盖。请先导出本页进度，再打开最新存档。');
         error.saveConflict=true;throw error;
       }
-      localStorage.setItem(key,value);
+      if (stored === value) {
+        window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:true,unchanged:true}}));
+        return;
+      }
+      window.M3Storage.write(key,value,before);
       this.saveBaseline.set(key,value);
       window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:true}}));
     }
@@ -1417,20 +1427,26 @@
     fastForwardDays(days = 30) {
       if(!this.canUseSandboxTools()) return {ok:false,msg:'请先打开沙盒工具再快进。'};
       if(this.fastForwarding)return {ok:false,msg:'时间快进正在进行，请稍后。'};
-      const listeners=this.listeners,start=this.state.day;
-      this.listeners=[];
-      this.fastForwarding=true;
-      let advanced=0;
+      const start = this.state.day;
+      const steps = clamp(Math.round(Number(days)||1),1,90)*3;
+      this.runFastPeriods(steps);
+      return this.finishFastForward(start, steps);
+    }
+
+    runFastPeriods(steps) {
+      if (!this.canUseSandboxTools() || this.fastForwarding) throw Error('无法快进');
+      const listeners = this.listeners;
+      this.listeners = [];
+      this.fastForwarding = true;
       try {
-        const steps=clamp(Math.round(Number(days)||1),1,90)*3;
-        for(let i=0;i<steps;i++){
-          this.advancePeriod('沙盒快进');
-          advanced++;
-        }
+        for (let i = 0; i < steps; i++) this.advancePeriod('沙盒快进');
       } finally {
-        this.listeners=listeners;
-        this.fastForwarding=false;
+        this.listeners = listeners;
+        this.fastForwarding = false;
       }
+    }
+
+    finishFastForward(start, advanced) {
       const saved=this.saveGame();
       this.emit('time_advanced',{reason:'沙盒快进',saved});
       const daysAdvanced=this.state.day-start;
@@ -1756,6 +1772,7 @@
       s.money += summary.prize;
       s.stats.totalIncome += summary.prize;
       this.addHandbook('年度红线榜', `第${s.year}年临江红线榜揭晓：获评「${summary.rankTitle}」，奖金 ¥${summary.prize}。`);
+      window.M3Desk?.recordYear(s, summary);
       this.emit('year_end', summary);
     }
 
@@ -2232,46 +2249,72 @@
       }
     }
 
+    // Build once per scan. Never persist indexes across mutations or slot changes.
+    friendIndex() {
+      const links = new Map();
+      function link(a,b) {
+        if (!a || !b || a === b) return;
+        if (!links.has(a)) links.set(a,new Set());
+        if (!links.has(b)) links.set(b,new Set());
+        links.get(a).add(b);
+        links.get(b).add(a);
+      }
+      for (const row of this.state.friends || []) link(row?.male?.id,row?.female?.id);
+      for (const row of this.state.platonicFriends || []) {
+        if (Array.isArray(row?.ids) && row.ids.length === 2) link(...row.ids);
+      }
+      return links;
+    }
+
     suggestBestMatch() {
-      const blocked=this.matchboardUnderageFriendIds();
-      const males = this.state.members.filter(m => m.gender === 'M' && m.status === 'single'&&Number.isFinite(m.age)&&m.age>=16&&!blocked.has(m.id));
-      const females = this.state.members.filter(m => m.gender === 'F' && m.status === 'single'&&Number.isFinite(m.age)&&m.age>=16&&!blocked.has(m.id));
-      const candidates = [];
-      for (const m of males) {
-        if (!window.RelationshipOrientation.acceptsGender(m,'F')) continue;
-        for (const f of females) {
-          if (!window.RelationshipOrientation.mutual(m,f)||this.isFriendPair(m.id,f.id)) continue;
-          candidates.push([m, f]);
-        }
-      }
-      const sameSexList = this.state.members.filter(x => x.status === 'single' && Number.isFinite(x.age)&&x.age>=16&&!blocked.has(x.id) && window.RelationshipOrientation.sameAllowed(x));
-      for (let i = 0; i < sameSexList.length; i++) {
-        for (let j = i + 1; j < sameSexList.length; j++) {
-          if (sameSexList[i].gender === sameSexList[j].gender&&!this.isFriendPair(sameSexList[i].id,sameSexList[j].id)) {
-            candidates.push([sameSexList[i], sameSexList[j]]);
-          }
-        }
-      }
-      if (!candidates.length) return { ok: false, msg: '需至少两位可配对的单身会员才能智能推荐' };
-      let best = null;
-      let bestScore = -999;
-      for (const [m, f] of candidates) {
-        const ev = this.evaluatePair(m.id, f.id);
-        if (!ev||ev.preferenceReason)continue;
-        const minSide = Math.min(ev.maleView.total, ev.femaleView.total);
+      const scan = this.scanBestMatch();
+      let step;
+      do { step = scan.next(); } while (!step.done);
+      return step.value;
+    }
+
+    *scanBestMatch() {
+      const blocked = this.matchboardUnderageFriendIds(), friends = this.friendIndex();
+      const eligible = this.state.members.filter(m => m.status === 'single' &&
+        Number.isFinite(m.age) && m.age >= 16 && !blocked.has(m.id));
+      const orientation = window.RelationshipOrientation;
+      const males = eligible.filter(p => p.gender === 'M' && orientation.acceptsGender(p,'F'));
+      const females = eligible.filter(p => p.gender === 'F');
+      const same = eligible.filter(p => orientation.sameAllowed(p));
+      const total = males.length * females.length + same.length * (same.length - 1) / 2;
+      let checked = 0, candidates = 0, best = null, bestScore = -Infinity;
+      const score = (a,b) => {
+        if (friends.get(a.id)?.has(b.id)) return;
+        candidates++;
+        const ev = this.evaluatePairPeople(a,b,{preview:true});
+        if (!ev || ev.preferenceReason) return;
+        const low = Math.min(ev.maleView.total, ev.femaleView.total);
         const avg = (ev.maleView.total + ev.femaleView.total) / 2;
-        const combined = avg * 0.55 + minSide * 0.45;
+        const combined = avg * 0.55 + low * 0.45;
         if (combined > bestScore) {
           bestScore = combined;
           best = ev;
         }
+      };
+      for (const m of males) for (const f of females) {
+        if (orientation.mutual(m,f)) score(m,f);
+        if (++checked % 128 === 0) yield {checked,total};
       }
+      for (let i = 0; i < same.length; i++) {
+        for (let j = i+1; j < same.length; j++) {
+          if (same[i].gender === same[j].gender) score(same[i],same[j]);
+          if (++checked % 128 === 0) yield {checked,total};
+        }
+      }
+      if (!candidates) return {ok:false,msg:'需至少两位可配对的单身会员才能智能推荐'};
       if (!best) return { ok: false, msg: '暂未找到可匹配搭档' };
+      best.bond = this.getOrInitBond(best.male.id,best.female.id);
       this.state.selectedMaleId = best.male.id;
       this.state.selectedFemaleId = best.female.id;
-      this.saveGame();
+      const saved = this.saveGame();
       return {
         ok: true,
+        saved,
         pair: best,
         combined: Math.round(bestScore),
         msg: `已推荐当前最登对搭档：${best.male.name}（${best.maleView.total}分）× ${best.female.name}（${best.femaleView.total}分）`
@@ -2331,8 +2374,9 @@
       }
       const sideA = singles.find(m => m.id === s.selectedMaleId) || null;
       const autoSameSex = Boolean(!allowFreePair&&sideA&&orientation.of(sideA)==='same_sex');
+      const friends = this.friendIndex();
       const rightCandidatesFor=left=>left&&!blocked.has(left.id)?singles.filter(other=>other.id!==left.id&&
-        !this.isFriendPair(left.id,other.id)&&(allowFreePair||orientation.mutual(left,other))):[];
+        !friends.get(left.id)?.has(other.id)&&(allowFreePair||orientation.mutual(left,other))):[];
       const rightPool=rightCandidatesFor(sideA);
 
       if (!rightPool.some(p => p.id === s.selectedFemaleId)) {
@@ -2653,24 +2697,26 @@
       return this.state.sandboxSpawn;
     }
 
+    saveSandboxChanges(result) {
+      if (this.saveGame()) return result;
+      return { ok: false, msg: '改动仅在当前页面生效，未写入测试档。请先导出进度，避免重复操作。' };
+    }
+
     sandboxAddCash(amount = 2000) {
       this.state.money += amount;
-      this.saveGame();
-      return { ok: true, money: this.state.money, msg: `已注入沙盒资金 +¥${amount.toLocaleString()}` };
+      return this.saveSandboxChanges({ ok: true, money: this.state.money, msg: `已注入沙盒资金 +¥${amount.toLocaleString()}` });
     }
 
     sandboxFillReputation() {
       const r = this.state.reputation;
       r.reliable = 100; r.conscience = 100; r.success = 100; r.discreet = 100; r.prestige = 100;
-      this.saveGame();
-      return { ok: true, msg: '已将五维口碑全部补满至 100！' };
+      return this.saveSandboxChanges({ ok: true, msg: '已将五维口碑全部补满至 100！' });
     }
 
     sandboxUnlockAllDecor() {
       const all = (window.GAME_CONFIG.SHOP_DECOR_UPGRADES || []).map(d => d.id);
       this.state.decorUpgrades = all;
-      this.saveGame();
-      return { ok: true, count: all.length, msg: `已解锁全部 ${all.length} 项门面装饰！` };
+      return this.saveSandboxChanges({ ok: true, count: all.length, msg: `已解锁全部 ${all.length} 项门面装饰！` });
     }
 
     sandboxHireAllStaff() {
@@ -2679,8 +2725,7 @@
       if (all.length >= 4) {
         this.unlockAchievement('dream_team', '红线梦之队', '同时聘用 4 位及以上专业助手协同经营红线事务所');
       }
-      this.saveGame();
-      return { ok: true, count: all.length, msg: `已雇齐全部 ${all.length} 位助手！` };
+      return this.saveSandboxChanges({ ok: true, count: all.length, msg: `已雇齐全部 ${all.length} 位助手！` });
     }
 
     sandboxStockAllProps(qty = 3) {
@@ -2689,8 +2734,7 @@
       props.forEach((p) => {
         this.state.propInventory[p.id] = Math.max(qty, this.state.propInventory[p.id] || 0);
       });
-      this.saveGame();
-      return { ok: true, count: props.length, msg: `已补齐全部 ${props.length} 款道具（每款至少 ${qty} 个）！` };
+      return this.saveSandboxChanges({ ok: true, count: props.length, msg: `已补齐全部 ${props.length} 款道具（每款至少 ${qty} 个）！` });
     }
 
     sandboxSpawnBatch(count = 5) {
@@ -2698,8 +2742,7 @@
       for (let i = 0; i < count; i++) {
         list.push(this.spawnOneSandboxMember());
       }
-      this.saveGame();
-      return { ok: true, count: list.length, members: list, msg: `已按沙盒规则批量生成 ${list.length} 位会员！` };
+      return this.saveSandboxChanges({ ok: true, count: list.length, members: list, msg: `已按沙盒规则批量生成 ${list.length} 位会员！` });
     }
 
     sandboxMaxAllMembers() {
@@ -2709,8 +2752,7 @@
         m.trust = 100;
         m.willingness = 100;
       });
-      this.saveGame();
-      return { ok: true, count: members.length, msg: `已将 ${members.length} 位在册会员的耐心/信任/意愿全部补满至 100！` };
+      return this.saveSandboxChanges({ ok: true, count: members.length, msg: `已将 ${members.length} 位在册会员的耐心/信任/意愿全部补满至 100！` });
     }
 
     sandboxFreeRevealAll() {
@@ -2723,8 +2765,7 @@
         m.unlockedHidden = true;
         m.needsVerify = false;
       });
-      this.saveGame();
-      return { ok: true, count, msg: `沙盒免费全员摸底完成（共解锁 ${count} 位未摸底会员）！` };
+      return this.saveSandboxChanges({ ok: true, count, msg: `沙盒免费全员摸底完成（共解锁 ${count} 位未摸底会员）！` });
     }
 
     sandboxInstantMarry() {
@@ -8146,6 +8187,13 @@
     }
 
     recommendBestPair(opts = {}) {
+      const scan = this.scanTopPairs(opts);
+      let step;
+      do { step = scan.next(); } while (!step.done);
+      return step.value;
+    }
+
+    *scanTopPairs(opts = {}) {
       const pools = this.getMatchboardPools ? this.getMatchboardPools(Boolean(opts.allowFreePair)) : { leftPool: [], rightPool: [] };
       const noEx = Boolean(opts.noExOnly);
       const filterEx = (arr) => noEx ? arr.filter(m => !(Array.isArray(m.exes) && m.exes.length > 0)) : arr;
@@ -8154,23 +8202,27 @@
       if (!left.length || !left.some(a=>poolFor(a).length)) {
         return { ok: false, msg: '当前在库可配对会员不足，先去接待新客或逛街建档吧！' };
       }
-      const scored = [];
-      const seen = new Set();
+      const topList = [];
+      // The friend and orientation predicates are symmetric. Skip the reverse
+      // of an already visited row without allocating a key for every pair.
+      const visited = new Set();
+      const total = left.length * pools.singles.length;
+      let checked = 0;
       for (const a of left) {
         for (const b of poolFor(a)) {
           if (!a || !b || a.id === b.id) continue;
-          const pairId = [a.id, b.id].sort().join('|');
-          if (seen.has(pairId)) continue;
-          seen.add(pairId);
+          if (++checked % 128 === 0) yield {checked,total,upperBound:true};
+          if (visited.has(b.id)) continue;
           // 严格遵守成年人恋爱婚配规则
           if ((a.age || 18) < 18 || (b.age || 18) < 18) continue;
-          const ev = this.evaluatePair(a.id, b.id);
+          const ev = this.evaluatePairPeople(a, b, {preview:true});
           if (!ev || ev.restrictedPair || ev.preferenceReason || !ev.maleView || !ev.femaleView) continue;
           const minAcc = Math.min(ev.maleView.total, ev.femaleView.total);
           const avgAcc = (ev.maleView.total + ev.femaleView.total) / 2;
           const compat = this.computeInitialCompatibility ? this.computeInitialCompatibility(a, b, null, false) : 60;
           const score = minAcc * 0.55 + avgAcc * 0.25 + compat * 0.35 + (ev.canNormalMarry ? 18 : 0) + (ev.canStartDating ? 8 : 0);
-          scored.push({
+          if (topList.length === 5 && score <= topList[4].score) continue;
+          topList.push({
             maleId: a.id,
             femaleId: b.id,
             male: a,
@@ -8181,13 +8233,14 @@
             canNormalMarry: Boolean(ev.canNormalMarry),
             score
           });
+          topList.sort((x,y) => y.score - x.score);
+          if (topList.length > 5) topList.pop();
         }
+        visited.add(a.id);
       }
-      if (!scored.length) {
+      if (!topList.length) {
         return { ok: false, msg: '当前暂无符合成年条件的待配对组合' };
       }
-      scored.sort((x, y) => y.score - x.score);
-      const topList = scored.slice(0, 5);
       let chosen = topList[0];
       if (opts.cycle && opts.currentPairKey && topList.length > 1) {
         const idx = topList.findIndex(p => `${p.maleId}|${p.femaleId}` === opts.currentPairKey);
@@ -8195,6 +8248,7 @@
       }
       this.state.selectedMaleId = chosen.maleId;
       this.state.selectedFemaleId = chosen.femaleId;
+      this.getOrInitBond(chosen.maleId,chosen.femaleId);
       const tag = chosen.canNormalMarry ? '可直接领证！' : (chosen.compat >= 72 ? '契合极佳' : '潜力组合');
       return {
         ok: true,
@@ -8869,7 +8923,10 @@
       const ch = this.state.members.find(m => m.id === charId);
       if (!ch) return { ok: false, msg: '未找到该会员' };
       ch.starred = !ch.starred;
-      this.saveGame();
+      if (!this.saveGame()) {
+        ch.starred = !ch.starred;
+        return {ok:false,msg:'星标未能保存，已撤销改动。'};
+      }
       this.emit('member_starred', { id: charId, starred: ch.starred });
       return { ok: true, starred: ch.starred, name: ch.name };
     }

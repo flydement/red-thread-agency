@@ -1,0 +1,247 @@
+'use strict';
+(() => {
+  const e = window.GameEngine, ui = window.GameUI;
+  const esc = value => ui.escapeAttr(value);
+  const labels = {population:'人口', people:'人物', tasks:'待办', annual:'年报', saves:'存档', graphics:'画面'};
+  const metrics = {totalIncome:'收入',totalExpense:'支出',totalDeals:'成单',divorces:'离婚',births:'出生'};
+  const button = (label, attr) => `<button type="button" class="btn-subtle" ${attr}>${esc(label)}</button>`;
+
+  function annual(state) {
+    const base = state.annualBase || {};
+    const report = {year:state.year, partial:base.partial};
+    for (const key of Object.keys(metrics)) report[key] = (state.stats[key] || 0) - (base[key] || 0);
+    return report;
+  }
+  function recordYear(state, summary) {
+    if (!Array.isArray(state.annualReports)) state.annualReports = [];
+    state.annualReports.unshift({...annual(state), rank:summary.rankTitle, prize:summary.prize});
+    state.annualBase = Object.fromEntries(Object.keys(metrics).map(key => [key,state.stats[key] || 0]));
+  }
+  function showYears(body) {
+    const reports = [annual(e.state), ...(Array.isArray(e.state.annualReports) ? e.state.annualReports.filter(Boolean) : [])];
+    body.innerHTML = '<p>按经营统计的年度增量计算，收入含年终奖金。旧档从首次升级时开始统计。</p>' +
+      reports.map((row,i) => `<details ${i ? '' : 'open'}><summary>第 ${esc(row.year)} 年 · ${esc(row.rank || '本年迄今')}${row.partial ? '（部分）' : ''}</summary>
+      <div class="m3-metrics">${Object.entries(metrics).map(([key,label]) =>
+        `<div>${label}<strong>${Number(row[key]).toLocaleString()}</strong></div>`).join('')}</div></details>`).join('');
+  }
+
+  // Scope all indexes to the open panel. Gameplay may replace arrays or entire
+  // characters on every action. Do not expose undisclosed or anonymous contacts.
+  function indexPeople() {
+    const s = e.state;
+    const people = new Map(), links = new Map();
+    const add = p => { if (p?.id && !people.has(p.id)) people.set(p.id,p); };
+    for (const p of s.members) add(p);
+    const pairs = [['配偶',s.marriages],['交往',s.dating],['朋友',s.friends]];
+    for (const [kind,rows] of pairs) for (const row of rows || []) {
+      if (kind === '配偶' && e.isMarriageArchived(row)) continue;
+      const {male, female} = row;
+      if (!male?.id || !female?.id) continue;
+      add(male); add(female);
+      for (const [a,b] of [[male,female],[female,male]]) {
+        if (!links.has(a.id)) links.set(a.id,[]);
+        links.get(a.id).push({kind,id:b.id,name:b.name,date:row.marriedDate || row.startedDate || row.addedDate});
+      }
+    }
+    for (const row of s.platonicFriends || []) {
+      if (!Array.isArray(row?.ids) || row.ids.length !== 2) continue;
+      const [a,b] = row.ids.map(id => people.get(id));
+      if (!a || !b) continue;
+      for (const [person,peer] of [[a,b],[b,a]]) {
+        if (!links.has(person.id)) links.set(person.id, []);
+        const edges = links.get(person.id);
+        if (!edges.some(item=>item.id === peer.id && item.kind === '朋友')) {
+          edges.push({kind:'朋友',id:peer.id,name:peer.name,date:row.addedDate});
+        }
+      }
+    }
+    return {people,links};
+  }
+
+  function population(body) {
+    const all = [...indexPeople().people.values()];
+    const count = group => {
+      const map = new Map();
+      for (const p of all) {
+        const k = group(p) || '未登记';
+        map.set(k,(map.get(k)||0)+1);
+      }
+      return [...map].sort((a,b) => b[1]-a[1]).map(([name,n]) =>
+        `<div class="m3-bar"><span>${esc(name)}</span><meter max="${all.length}" value="${n}"></meter><b>${n}</b></div>`).join('');
+    };
+    const groups = {
+      性别:p=>({M:'男',F:'女'})[p.gender],
+      年龄:p=>p.age<18?'未满 18 岁':p.age<30?'18–29 岁':p.age<45?'30–44 岁':p.age<60?'45–59 岁':'60 岁以上',
+      地区:p=>p.district, 职业:p=>p.job
+    };
+    body.innerHTML = `<h3>已登记 ${all.length} 人</h3>
+      <p>统计在册会员、朋友、交往对象和在婚家庭中的人物档案，按人物编号去重。出生、成单、离婚见年报。</p>` +
+      Object.entries(groups).map(([name,fn],i)=>`<details ${i<2?'open':''}><summary>${name}</summary>${count(fn)}</details>`).join('');
+  }
+
+  function directory(body) {
+    const {people,links} = indexPeople();
+    const members = new Map(e.state.members.map(p=>[p.id,p]));
+    body.innerHTML = '<input type="search" placeholder="姓名、职业、地区、分组" aria-label="查找人物"><label><input type="checkbox"> 仅星标</label><div data-list></div><section data-person></section>';
+    const search = body.querySelector('input'), star = body.querySelector('[type=checkbox]');
+    const list = body.querySelector('[data-list]'), detail = body.querySelector('[data-person]');
+    let page = 0;
+    const normalize = text => text.normalize('NFKC').toLowerCase();
+    function render() {
+      const terms = normalize(search.value).trim().split(/\s+/);
+      const matches = [...people.values()].filter(p=>{
+        if (star.checked && !p.starred) return false;
+        const text = normalize([p.name,p.job,p.district,p.dossierGroup].join(' '));
+        return terms.every(word=>text.includes(word));
+      });
+      page = Math.min(page,Math.max(0,Math.ceil(matches.length/10)-1));
+      list.innerHTML = `<p>${matches.length} 人</p><div class="m3-chips">` +
+        matches.slice(page*10,page*10+10).map(p=>button((p.starred?'★ ':'')+p.name+' · '+p.age+'岁', `data-person-id="${esc(p.id)}"`)).join('')+
+        '</div><div class="m3-pager">'+(page?button('上一页','data-step="-1"'):'')+
+        (matches.length>(page+1)*10?button('下一页','data-step="1"'):'')+'</div>';
+    }
+    function show(id) {
+      const p = people.get(id);
+      if (!p) return;
+      const edges = [...(links.get(id)||[])];
+      const events = [];
+      for (const row of edges) if (row.date) events.push([row.date,row.kind+' · '+row.name]);
+      for (const ex of p.exes || []) {
+        edges.push({kind:ex.label || '前任',id:ex.id,name:ex.name});
+        events.push([ex.endedAt || ex.brokeUpAt,'关系结束 · '+ex.name]);
+      }
+      for (const parent of FamilyLife.parents(e,id)) edges.push({kind:'父母',...parent});
+      for (const row of FamilyLife.forParent(e,id)) {
+        const c = row.child;
+        edges.push({kind:'子女',name:c.name || '未取名',id:c.id});
+        if (c.birthYear) events.push([`第${c.birthYear}年 ${c.birthMonth || 1}月${c.birthDay || 1}日`,'子女出生 · '+(c.name||'未取名')]);
+      }
+      for (const job of p.occupationHistory || []) {
+        events.push([job.date,typeof job==='string' ? job : job.job+(job.to?' → '+job.to:'')]);
+      }
+      const dateKey = text => {
+        const m = String(text).match(/(\d+)年\s*(\d+)月(\d+)日/);
+        return m ? (+m[1]*12 + +m[2])*31 + +m[3] : Infinity;
+      };
+      events.sort((a,b)=>dateKey(a[0])-dateKey(b[0]));
+      detail.innerHTML = `<h3>${esc(p.name)} · ${esc(p.job)}</h3>
+        ${members.has(id)?`<div class="m3-chips"><input maxlength="20" aria-label="会员分组" placeholder="会员分组" value="${esc(p.dossierGroup)}">
+        <label><input type="checkbox" ${p.starred?'checked':''}> 星标</label>${button('保存分组和星标','data-group')}</div><p role="status"></p>`:''}
+        <h4>人物关系</h4><div class="m3-links">${edges.map(edge=>{
+          const label = edge.kind+' · '+edge.name;
+          return people.has(edge.id)?button(label,`data-person-id="${esc(edge.id)}"`):`<span>${esc(label)}</span>`;
+        }).join('') || '暂无已知关系'}</div>
+        <h4>人生时间线</h4><ol>${events.map(([date,event])=>`<li>${esc(date||'时间未记录')} · ${esc(event)}</li>`).join('') || '暂无履历'}</ol>`;
+      const save = detail.querySelector('[data-group]');
+      if (save) save.onclick = () => {
+        p.dossierGroup = detail.querySelector('input').value.trim().slice(0,20);
+        p.starred = detail.querySelector('[type=checkbox]').checked;
+        detail.querySelector('[role=status]').textContent = e.saveGame()?'已保存，可在会员册搜索分组。':'未写入存档，请导出当前进度。';
+        render();
+        ui.renderAll();
+      };
+      detail.scrollIntoView({block:'nearest'});
+    }
+    body.onclick = event => {
+      const data = event.target.dataset;
+      if (data.step) { page += Number(data.step); render(); }
+      if (data.personId) show(data.personId);
+    };
+    search.oninput = star.onchange = () => { page=0; render(); };
+    render();
+  }
+
+  function tasks(body) {
+    const {items} = e.getDailyTodoData();
+    const buckets = [[],[],[]];
+    for (const item of items) buckets[item.tone==='danger'?0:item.priority<=20?1:2].push(item);
+    body.innerHTML = ['紧急','优先','日常'].map((title,i)=>`<details ${i===buckets.findIndex(b=>b.length)?'open':''}><summary>${title} · ${buckets[i].length}</summary><div></div></details>`).join('');
+    body.querySelectorAll('details div').forEach((panel,i)=>{
+      let count = 0;
+      const more = document.createElement('button');
+      more.className = 'btn-subtle';
+      more.textContent = '再显示 20 项';
+      function append() {
+        more.remove();
+        for (const item of buckets[i].slice(count,count+20)) {
+          const row = document.createElement('button');
+          row.className = 'btn-subtle';
+          row.textContent = item.categoryLabel + ' · ' + item.title + ' · ' + item.reason;
+          row.onclick = () => { ui.closeModal(); ui.jumpToTodoTarget(item.targetKind,item.targetId,item.targetRole,item.category); };
+          panel.append(row);
+        }
+        count += 20;
+        if (count < buckets[i].length) panel.append(more);
+      }
+      more.onclick = append;
+      append();
+    });
+  }
+
+  function saves(body) {
+    const size = new Blob([JSON.stringify(e.savePayload())]).size;
+    const committed = e.saveBaseline.get(e.currentSaveKey());
+    const packed = M3Storage.packedSize(e.currentSaveKey());
+    const storage = committed ? (new Blob([committed]).size/1048576).toFixed(2)+' MB' : '尚未写入';
+    body.innerHTML = `<h3>${e.isSandbox()?'测试档':'正式档'} · 第 ${e.state.day} 天</h3>
+      <p>当前进度约 ${(size/1048576).toFixed(2)} MB（JSON），最近写入 ${storage}。${packed ? `本机已压缩至 ${(packed/1048576).toFixed(2)} MB。旧版本无法直接读取，请先导出 JSON。` : ''}${size>3500000?'存档较大，建议立即导出文件。':''}</p>
+      <div class="m3-chips">${button('保存当前进度','data-save')}${button('创建恢复点','data-copy')}</div>
+      <p role="status"></p><div data-export></div><h3>本机恢复点</h3>
+      <p>每档各保留最近 3 份手动和 3 份自动备份。自动备份在写入时触发，间隔 10 分钟，另在快进、导入、重开和恢复前备份。清除浏览器数据也会删除这些副本。</p>
+      <div data-points></div>`;
+    body.querySelector('[data-export]').append(M3SaveRecovery.backupTools(()=>e.exportSaveJSON(),'M3').box);
+    const refresh = () => {
+      const panel = body.querySelector('[data-points]');
+      panel.replaceChildren();
+      M3Backups.showPoints(panel,e.saveSlot);
+    };
+    const status = body.querySelector('[role=status]');
+    body.querySelector('[data-save]').onclick = () => {
+      if (!e.saveGame()) {
+        status.textContent = '写入失败，请导出当前进度。';
+        return;
+      }
+      saves(body);
+      body.querySelector('[role=status]').textContent = '已保存。';
+    };
+    body.querySelector('[data-copy]').onclick = async () => {
+      const ok = await M3Backups.checkpoint(e,'手动');
+      if (!status.isConnected) return;
+      status.textContent = ok?'已创建恢复点。':'恢复点写入失败，请导出文件。';
+      refresh();
+    };
+    refresh();
+  }
+
+  function graphics(body) {
+    const {graphics:g,configure} = M3Tools;
+    body.innerHTML = `<label>画质 <select aria-label="画质">
+      <option value="high">高清 · 60 帧</option><option value="balanced">均衡 · 静止降帧</option>
+      <option value="eco">省电 · 最高 30 帧</option></select></label>
+      <p>弹窗背景最高 10 帧，切换到后台时暂停场景更新。</p>` +
+      Object.entries({lighting:'时段光影',particles:'互动粒子',motion:'地图公交动画'}).map(([id,label])=>
+        `<label><input type="checkbox" name="${id}" ${g[id]?'checked':''}> ${label}</label>`).join('')+'<p role="status"></p>';
+    const select = body.querySelector('select');
+    select.value = g.mode;
+    body.onchange = ({target}) => {
+      const ok = configure(target===select?{mode:select.value}:{[target.name]:target.checked});
+      body.querySelector('[role=status]').textContent = ok?'偏好已保存在本机。':'设置仅在本页生效。';
+    };
+  }
+
+  function open(tab='population') {
+    ui.setUtilityMore(false);
+    const personal = window.N2?.selectedId();
+    const tabs = Object.keys(labels).filter(id=>!personal || ['graphics','saves'].includes(id));
+    if (!tabs.includes(tab)) tab=tabs[0];
+    ui.openModal(`<section id="m3Board"><header><h2>县城总览</h2>${button('关闭','data-close')}</header>
+      <div class="m3-chips">${tabs.map(id=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`)).join('')}</div>
+      <section data-content></section></section>`, '', {viewKey:'m3Board-'+tab});
+    const board = document.getElementById('m3Board');
+    board.querySelector('[data-close]').onclick = () => ui.closeModal();
+    board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>open(btn.dataset.viewId));
+    ({population,people:directory,tasks,annual:showYears,saves,graphics})[tab](board.querySelector('[data-content]'));
+  }
+  document.getElementById('m3Desk').onclick = () => open();
+  window.M3Desk = {open,recordYear};
+})();

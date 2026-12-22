@@ -2358,6 +2358,51 @@
     return canvas;
   }
 
+  const PHOTO_SCENES = {
+    teachers:   'assets/scenes/teachers.jpg',
+    industrial: 'assets/scenes/industrial.jpg',
+    station:    'assets/scenes/station.jpg'
+  };
+
+  const photos = new Map();
+  const pendingPhotos = new Map();
+
+  // Request only on scene entry or dialogue creation, never from the frame loop.
+  function loadPhoto(id) {
+    if (!Object.hasOwn(PHOTO_SCENES, id) || photos.has(id)) return null;
+    if (pendingPhotos.has(id)) return pendingPhotos.get(id);
+    const request = new Promise(resolve => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        photos.set(id, img);
+        bakedCache.delete(id);
+        resolve(img);
+      };
+      img.onerror = () => resolve(null);
+      img.src = PHOTO_SCENES[id];
+    }).finally(() => pendingPhotos.delete(id));
+    pendingPhotos.set(id, request);
+    return request;
+  }
+
+  // Keep a recognizable street visible on slow connections and on load failure.
+  function bakePhotoFallback(id) {
+    const canvas = document.createElement('canvas');
+    canvas.width = SW;
+    canvas.height = SH;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#b9dce4';
+    ctx.fillRect(0, 0, SW, SH);
+    ctx.fillStyle = '#91ad73';
+    ctx.fillRect(0, 185, SW, 42);
+    ctx.fillStyle = '#d5be99';
+    ctx.fillRect(0, 227, SW, SH - 227);
+    ctx.drawImage(landmark(id, false), 130, 10, 380, 240);
+    return canvas;
+  }
+
   function getBakedScene(sceneId, shopTier) {
     const key = sceneId === 'shop' ? `shop_${shopTier || 1}` : sceneId;
     if (bakedCache.has(key)) return bakedCache.get(key);
@@ -2383,6 +2428,7 @@
     else if (sceneId === 'dock_billiards') canvas = bakeDockBilliardsScene();
     else if (sceneId === 'film_studio') canvas = bakeFilmStudioScene();
     else if (sceneId === 'intl_district') canvas = bakeIntlDistrictScene();
+    else if (Object.hasOwn(PHOTO_SCENES, sceneId)) canvas = bakePhotoFallback(sceneId);
     else if (sceneId === 'county_map') canvas = bakeCountyMap();
 
     if (canvas) bakedCache.set(key, canvas);
@@ -2393,6 +2439,8 @@
     SW,
     SH,
     landmark,
+    loadPhoto,
+    getPhoto: id => photos.get(id),
     getBakedScene,
     drawTiledRoof
   };

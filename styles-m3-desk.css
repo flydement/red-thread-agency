@@ -1,0 +1,21 @@
+#m3Board, #m3Progress { color:#543726; line-height:1.6; overflow-wrap:anywhere; }
+#m3Board header, .m3-pager, .m3-chips { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0; }
+#m3Board header { justify-content:space-between; }
+#m3Board h2, #m3Board h3 { margin:10px 0; color:#8b3029; }
+.m3-pager { justify-content:center; }
+#m3Board [aria-pressed=true] { background:#922f2c; color:#fff7da; }
+#m3Board details, #m3Board [data-content] { margin-top:12px; padding:12px; border:1px solid #dec9aa; border-radius:12px; background:#fffaf0; }
+#m3Board summary { font-weight:bold; cursor:pointer; }
+#m3Board label { display:block; margin:10px 0; }
+#m3Board input:not([type=checkbox]), #m3Board select { padding:8px; max-width:100%; border:1px solid #bd9976; border-radius:8px; background:white; font-size:16px; }
+#m3Board input[type=search] { width:100%; }
+#m3Board button { min-height:38px; max-width:100%; white-space:normal; }
+#m3Board details button { display:block; margin-top:6px; text-align:left; }
+.m3-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(95px,1fr)); gap:8px; }
+.m3-metrics strong { display:block; color:#206350; font-size:18px; }
+.m3-bar { display:grid; grid-template-columns: minmax(65px,1fr) 2fr auto; align-items:center; gap:8px; margin:8px 0; }
+.m3-bar meter { width:100%; min-width:0; }
+.m3-links, #m3Board ol { border-left:2px solid #ae4c3a; padding-left:18px; display:grid; gap:6px; }
+#m3Progress { background:#fff8e8; border:1px solid #c5aa7c; border-radius:16px; width:min(90vw,400px); margin:auto; padding:20px; }
+#m3Progress::backdrop { background:#28191099; }
+#m3Progress progress { width:100%; accent-color:#a53330; }

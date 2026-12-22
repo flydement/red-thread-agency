@@ -191,15 +191,22 @@
   }
   function paintScene(canvas,id){
     if(!canvas)return;
-    const world=window.GameUI.world,source=world.photoImages?.[id]||window.SceneArt.getBakedScene(id,scope().shopTier);
-    if(!source)return;
-    const ctx=canvas.getContext('2d');
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(source,0,0,640,360);
-    if(scope().period!==0){
-      ctx.fillStyle=scope().period===2?'#1b244b63':'#e39b3921';
-      ctx.fillRect(0,0,640,360);
-    }
+    const art=window.SceneArt, {shopTier,period}=scope();
+    const draw=source=>{
+      if(!source)return;
+      const ctx=canvas.getContext('2d');
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(source,0,0,640,360);
+      if(period!==0){
+        ctx.fillStyle=period===2?'#1b244b63':'#e39b3921';
+        ctx.fillRect(0,0,640,360);
+      }
+    };
+    canvas.dataset.paintScene=id;
+    draw(art.getPhoto(id)||art.getBakedScene(id,shopTier));
+    art.loadPhoto(id)?.then(photo=>{
+      if(canvas.isConnected && canvas.dataset.paintScene===id)draw(photo);
+    });
   }
   const viewName=p=>N().known(p.id)?p.name:style(p)+'街坊';
   function postcard(ui,el,{scene,people,title,note='',mood='calm'}){

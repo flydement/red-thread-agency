@@ -12,9 +12,10 @@
  function entries(rejectedKey){
   return keys.map(([key,label,slot])=>{
    try{
-    const raw=localStorage.getItem(key);
+    let raw=localStorage.getItem(key);
     if(raw===null)return {key,label,slot,status:'absent'};
     try{
+     raw=window.M3Storage.decode(raw);
      const parsed=JSON.parse(raw),day=parsed?.day;
      const valid=key!==rejectedKey&&window.GameEngine.validSaveCore(parsed);
      return {key,label,slot,status:valid?'found':'unreadable',raw,day:valid?day:undefined,people:valid?parsed.members.length:undefined};
@@ -97,6 +98,7 @@
    const url=new URL(home('normal'));url.searchParams.set('empty','1');
    panel.append(link('另开空白正式档（保留沙盒）',url.href));
   }
+  for (const slot of ['normal','practice']) window.M3Backups?.showPoints(panel, slot, true);
   document.body.append(panel);heading.focus();
  }
  function beforeBoot(eng){
@@ -136,7 +138,7 @@
   };
   window.addEventListener('m349-save-state',e=>update(e.detail?.ok,e.detail?.reason));
   window.addEventListener('storage',e=>{
-   if(e.storageArea===localStorage&&(e.key===null||e.key===eng.currentSaveKey())&&eng.state&&e.newValue!==eng.saveBaseline.get(eng.currentSaveKey()))update(false,'conflict');
+   if(e.storageArea===localStorage&&(e.key===null||e.key===eng.currentSaveKey())&&eng.state&&!window.M3Storage.matches(e.newValue,eng.saveBaseline.get(eng.currentSaveKey())))update(false,'conflict');
   });
  }
  window.M3SaveRecovery={beforeBoot,attachWarnings,show,recoveryLink,backupTools};

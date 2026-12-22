@@ -12,12 +12,6 @@
   const LW = 640;
   const LH = 360;
 
-  const PHOTO_SCENES = {
-    teachers:   'assets/scenes/teachers.jpg',
-    industrial: 'assets/scenes/industrial.jpg',
-    station:    'assets/scenes/station.jpg'
-  };
-
   class PixelWorld {
     constructor(canvas, callbacks) {
       this.canvas = canvas;
@@ -30,9 +24,6 @@
       this.buf.height = LH;
       this.bctx = this.buf.getContext('2d');
       this.bctx.imageSmoothingEnabled = false;
-
-      this.photoImages = {};
-      this.preloadPhotoScenes();
 
       this.mode = 'scene'; // 'scene' | 'county_map'
       this.sceneId = 'shop';
@@ -67,17 +58,6 @@
       }
       window.addEventListener('resize', () => this.resize());
       requestAnimationFrame((ts) => this.loop(ts));
-    }
-
-    preloadPhotoScenes() {
-      Object.entries(PHOTO_SCENES).forEach(([key, url]) => {
-        const img = new Image();
-        img.decoding = 'async';
-        img.onload = () => {
-          this.photoImages[key] = img;
-        };
-        img.src = url;
-      });
     }
 
     resize() {
@@ -120,6 +100,7 @@
 
       window.addEventListener('keydown', (e) => {
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        if (document.querySelector('dialog[open]')) return;
         if (document.querySelector('.modal-overlay:not(.is-hidden), .encounter-drawer:not(.is-hidden)')) return;
         const k = e.key.toLowerCase();
         if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -141,6 +122,7 @@
     setMode(mode, sceneId) {
       this.mode = mode;
       if (sceneId) this.sceneId = sceneId;
+      if (mode === 'scene') window.SceneArt.loadPhoto(this.sceneId);
       this.hoverEntity = null;
       this.player.x = 316;
       this.player.y = 274;
@@ -708,7 +690,7 @@
       }
 
       // 穿梭的临江县绿皮公交车
-      const busX = Math.floor((this.tick * 38) % (LW + 60)) - 30;
+      const busX = Math.floor(((window.M3Tools.graphics.motion ? this.tick : 4) * 38) % (LW + 60)) - 30;
       this.bctx.fillStyle = 'rgba(0,0,0,0.28)';
       this.bctx.fillRect(busX + 2, 260, 32, 4);
       this.bctx.fillStyle = '#28664b';
@@ -744,7 +726,7 @@
     // ====================== 8大可走动实景小地图绘制 ======================
     drawSceneInterior(state) {
       const sid = this.sceneId;
-      const photo = this.photoImages[sid];
+      const photo = window.SceneArt.getPhoto(sid);
 
       if (photo) {
         this.bctx.imageSmoothingEnabled = true;
@@ -809,7 +791,7 @@
 
       drawList.sort((a, b) => a.y - b.y).forEach(item => item.fn());
 
-      for (const p of this.particles) {
+      if (window.M3Tools.graphics.particles) for (const p of this.particles) {
         this.bctx.fillStyle = p.color;
         this.bctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
       }
@@ -819,6 +801,7 @@
 
     // 晨光 / 午后 / 夜晚灯火动态光影滤镜
     applyTimeOfDayLighting(state, isMap) {
+      if (!window.M3Tools.graphics.lighting) return;
       const ctx = this.bctx;
       if (state.period === 0) {
         // 清晨柔和金粉晨曦
@@ -982,7 +965,7 @@
         ctx.fillStyle = '#fff8de';
         ctx.fillText(this.playerLabel, labelX, py,labelWidth-8);
 
-        for (const p of this.particles) {
+        if (window.M3Tools.graphics.particles) for (const p of this.particles) {
           if (p.text) {
             ctx.font = `700 ${fontPx}px "Noto Sans SC", sans-serif`;
             ctx.fillStyle = '#ffe380';
@@ -999,22 +982,38 @@
       this.lastTime = ts;
 
       const state = window.GameEngine ? window.GameEngine.state : null;
-      if (state) {
+      if (state && !document.hidden && !document.getElementById('m3Progress')) {
         this.update(dt);
-        this.bctx.clearRect(0, 0, LW, LH);
-        if (this.mode === 'county_map') {
-          this.drawCountyMap(state);
-        } else {
-          this.drawSceneInterior(state);
+        // Keep simulation and input at full speed behind the translucent dialog.
+        const overlay = document.getElementById('modalOverlay');
+        const covered = overlay && !overlay.classList.contains('is-hidden');
+        const {mode} = window.M3Tools.graphics;
+        if (this.player.walking || this.hoverEntity || covered || !this.activeAt) this.activeAt = ts;
+        const idle = ts - this.activeAt > 3000;
+        const fps = covered ? 10 : mode === 'eco' ? (idle ? 12 : 30)
+          : mode === 'balanced' && idle ? 24 : 60;
+        if (this.lastFPS !== fps || ts - this.lastDraw >= 1000 / fps - 0.1) {
+          this.lastFPS = fps;
+          this.lastDraw = ts;
+          this.drawFrame(state);
         }
-
-        this.ctx.imageSmoothingEnabled = false;
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        this.ctx.drawImage(this.buf, 0, 0, this.canvas.width, this.canvas.height);
-        this.drawCrispOverlays(state);
       }
 
       requestAnimationFrame((nextTs) => this.loop(nextTs));
+    }
+
+    drawFrame(state) {
+      this.bctx.clearRect(0, 0, LW, LH);
+      if (this.mode === 'county_map') {
+        this.drawCountyMap(state);
+      } else {
+        this.drawSceneInterior(state);
+      }
+
+      this.ctx.imageSmoothingEnabled = false;
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      this.ctx.drawImage(this.buf, 0, 0, this.canvas.width, this.canvas.height);
+      this.drawCrispOverlays(state);
     }
   }
 

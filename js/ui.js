@@ -930,8 +930,9 @@
       if (this.dossierFilter && this.dossierFilter !== 'all') {
         this.dossierFilter = 'all';
       }
+      this.dossierSearch = '';
+      this.dossierTarget = memberId;
       this.setTab('dossiers');
-      this.renderDossiers();
       const card = document.querySelector(`[data-dossier-card="${memberId}"]`);
       if (card) {
         setTimeout(() => this.pulseElementHighlight(card), 40);
@@ -1511,16 +1512,17 @@
 
       const cycleTopBtn = document.getElementById('btnCycleTopMatch');
       if (cycleTopBtn) {
-        cycleTopBtn.addEventListener('click', () => {
-          const res = window.GameEngine.recommendBestPair({
+        cycleTopBtn.addEventListener('click', async () => {
+          const res = await window.M3Tools.suggest({
             noExOnly: this.matchboardNoExOnly,
             allowFreePair: this.allowFreePair,
             cycle: true,
             currentPairKey: `${s.selectedMaleId}|${s.selectedFemaleId}`
           });
-          if (!res || !res.ok) {
+          if (!res) return;
+          if (!res.ok) {
             if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('warn');
-            this.toast((res && res.msg) || '暂无可推荐的配对组合', 'warn');
+            this.toast(res.msg || '暂无可推荐的配对组合', 'warn');
             return;
           }
           if (window.AudioSys && window.AudioSys.play) window.AudioSys.play('thread');
@@ -1574,15 +1576,16 @@
       }
       const sugBtn = document.getElementById('btnSuggestMatch');
       if (sugBtn) {
-        sugBtn.addEventListener('click', () => {
-          const res = window.GameEngine.suggestBestMatch();
+        sugBtn.addEventListener('click', async () => {
+          const res = await window.M3Tools.suggest();
+          if (!res) return;
           if (!res.ok) {
             window.AudioSys.play('warn');
             this.toast(res.msg, 'warn');
             return;
           }
           window.AudioSys.play('thread');
-          this.toast(res.msg, 'gold');
+          this.toast(res.saved === false ? '推荐仅在本页生效，未写入存档。' : res.msg, res.saved === false ? 'warn' : 'gold');
           this.renderMatchboard();
         });
       }
@@ -1644,288 +1647,6 @@
     },
 
     // ====================== Tab 2: 现场人物与在库档案册 ======================
-    renderDossiers() {
-      const pane = document.getElementById('pane-dossiers');
-      const s = window.GameEngine.state;
-      const cfg = window.GAME_CONFIG;
-
-      // 当前像素场景里可直接呼叫交谈的人物快捷栏（兼顾无障碍与快速操作）
-      const sceneEnts = (this.world?.entities || []).filter(e => ['walkin', 'candidate', 'key_npc'].includes(e.type));
-
-      const filtered = s.members.filter((m) => {
-        if (this.dossierFilter === 'starred') return Boolean(m.starred);
-        if (this.dossierFilter === 'M') return m.gender === 'M';
-        if (this.dossierFilter === 'F') return m.gender === 'F';
-        if (this.dossierFilter === 'rare') return Boolean(m.isRareOccupation);
-        if (this.dossierFilter === 'senior') return m.age >= 50;
-        if (this.dossierFilter === 'pregnant') return Boolean(m.isUnmarriedPregnant);
-        if (this.dossierFilter === 'same_sex') return window.RelationshipOrientation.sameAllowed(m);
-        if (this.dossierFilter === 'no_ex') return !(Array.isArray(m.exes) && m.exes.length > 0);
-        if (this.dossierFilter === 'prefer_no_ex') return Boolean(m.preferNoEx);
-        if (this.dossierFilter === 'prefer_intl') return Boolean(m.preferIntl);
-        if (this.dossierFilter === 'has_ex') return Array.isArray(m.exes) && m.exes.length > 0;
-        return true;
-      });
-
-      const starFirst = (cmp) => (a, b) => {
-        const sDiff = (b.starred ? 1 : 0) - (a.starred ? 1 : 0);
-        return sDiff !== 0 ? sDiff : cmp(a, b);
-      };
-      if (this.dossierSort === 'age_asc') filtered.sort(starFirst((a, b) => a.age - b.age));
-      else if (this.dossierSort === 'age_desc') filtered.sort(starFirst((a, b) => b.age - a.age));
-      else if (this.dossierSort === 'patience_asc') filtered.sort(starFirst((a, b) => (a.patience || 0) - (b.patience || 0)));
-      else if (this.dossierSort === 'charm_desc') filtered.sort(starFirst((a, b) => ((b.charmTags || []).length * 10 + (b.appTier || 0)) - ((a.charmTags || []).length * 10 + (a.appTier || 0))));
-      else if (this.dossierSort === 'trust_desc') filtered.sort(starFirst((a, b) => (b.trust || 0) - (a.trust || 0)));
-      else filtered.sort(starFirst(() => 0));
-
-      pane.innerHTML = `
-        ${s.pausedOrders ? `
-          <div class="paused-banner">
-            <span>⏸ <strong>当前暂停接单中</strong> · 自动上门新客已暂停，专心服务现有会员</span>
-            <button type="button" class="btn-subtle" id="btnResumeFromDossier" style="font-size:12px;">恢复接单</button>
-          </div>
-        ` : ''}
-        <h2 class="section-heading">当前街景在场人物（点击可直接走过去交谈）</h2>
-        ${sceneEnts.length === 0 ? `<p class="item-desc" style="margin-bottom:14px;">当前场景暂无未接待路人，可推进时段或去其他街区逛逛。</p>` : `
-          <div class="scene-entities-grid">
-            ${sceneEnts.map((e) => `
-              <div class="scene-entity-card" data-scene-entity="${e.id}">
-                <div class="scene-entity-top">
-                  <div class="avatar-thumb clickable-avatar" data-profile-entity="${e.id}" title="点击头像查看资料">${window.PortraitEngine.renderPortraitSVG(e.char, { mode: 'avatar' })}</div>
-                  <div class="item-main">
-                    <p class="item-title">${e.name}</p>
-                    <p class="item-desc">${e.badge || '点击走近搭话'}</p>
-                  </div>
-                </div>
-                <button type="button" class="btn-subtle scene-entity-btn" data-walk-talk="${e.id}">走近交谈</button>
-              </div>
-            `).join('')}
-          </div>
-        `}
-
-        <div class="filter-bar filter-bar-sticky">
-          <h2 class="section-heading" style="margin:0;">已建档会员册 (${s.members.length})</h2>
-          <div class="segmented-control filter-chips-wrap">
-            <button type="button" class="seg-btn ${this.dossierFilter === 'all' ? 'is-active' : ''}" data-df="all">全部</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'starred' ? 'is-active' : ''}" data-df="starred">★星标</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'M' ? 'is-active' : ''}" data-df="M">男客</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'F' ? 'is-active' : ''}" data-df="F">女客</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'rare' ? 'is-active' : ''}" data-df="rare">罕见</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'senior' ? 'is-active' : ''}" data-df="senior">银发</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'pregnant' ? 'is-active' : ''}" data-df="pregnant">准妈妈</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'same_sex' ? 'is-active' : ''}" data-df="same_sex">可同性匹配</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'no_ex' ? 'is-active' : ''}" data-df="no_ex">无前任</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'prefer_no_ex' ? 'is-active' : ''}" data-df="prefer_no_ex">介意前任</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'prefer_intl' ? 'is-active' : ''}" data-df="prefer_intl">偏好跨国恋</button>
-            <button type="button" class="seg-btn ${this.dossierFilter === 'has_ex' ? 'is-active' : ''}" data-df="has_ex">有前任</button>
-          </div>
-          <select id="dossierSortSelect" class="polaroid-select" style="width:auto;margin:0;font-size:12px;padding:3px 6px;" aria-label="会员排序">
-            <option value="default" ${this.dossierSort === 'default' ? 'selected' : ''}>默认排序</option>
-            <option value="age_asc" ${this.dossierSort === 'age_asc' ? 'selected' : ''}>年龄升序</option>
-            <option value="age_desc" ${this.dossierSort === 'age_desc' ? 'selected' : ''}>年龄降序</option>
-            <option value="patience_asc" ${this.dossierSort === 'patience_asc' ? 'selected' : ''}>耐心最低</option>
-            <option value="charm_desc" ${this.dossierSort === 'charm_desc' ? 'selected' : ''}>魅力优先</option>
-            <option value="trust_desc" ${this.dossierSort === 'trust_desc' ? 'selected' : ''}>信任最高</option>
-          </select>
-          ${(() => {
-            const unrev = window.GameEngine.countUnrevealedMembers ? window.GameEngine.countUnrevealedMembers() : 0;
-            return `<button type="button" class="btn-subtle" id="btnRevealAllMembers" style="font-size:12px;padding:4px 10px;" ${unrev === 0 ? 'disabled' : ''} title="花费 ¥100 一次性解锁全部在册会员的性格、家底细分与隐藏心事">${unrev > 0 ? '🔍 一键摸底全员 (-¥100 · 待摸底 ' + unrev + '人)' : '✓ 全员信息已摸底'}</button>`;
-          })()}
-        </div>
-
-        <div class="dossier-search-bar" role="search" aria-label="搜索建档会员">
-          <label for="dossierMemberSearch">搜索建档会员</label>
-          <div class="dossier-search-controls">
-            <input type="search" id="dossierMemberSearch" value="${this.escapeAttr(this.dossierSearch||'')}" placeholder="姓名、职业或地区" maxlength="80" autocomplete="off" />
-            <button type="button" class="btn-subtle" id="dossierClearSearch">清除</button>
-          </div>
-          <p id="dossierSearchStatus" class="item-desc" role="status"></p>
-        </div>
-        <p class="empty-state-box is-hidden" id="dossierSearchEmpty">没有符合搜索的会员。可修改关键词或切换筛选。</p>
-        <div>
-          ${filtered.length === 0 ? `
-            <div class="empty-state-box">
-              <p class="item-desc" style="margin:0 0 8px;">当前筛选条件下暂无会员。</p>
-              <button type="button" class="btn-subtle" id="btnResetDossierFilter">查看全部会员</button>
-            </div>
-          ` : filtered.map((m) => {
-            const appObj = cfg.APPEARANCE_TIERS[m.appTier] || cfg.APPEARANCE_TIERS[2];
-            const wObj = cfg.WEALTH_TIERS[m.wealthTier] || cfg.WEALTH_TIERS[2];
-            const tName = m.knownMainTrait ? (cfg.MAIN_TRAITS[m.mainTrait] || cfg.MAIN_TRAITS.honest).name : '性格待摸底';
-            const hObj = cfg.HIDDEN_TRAITS.find(h => h.id === m.hiddenTrait);
-            return `
-              <div class="dossier-row" data-dossier-card="${m.id}">
-                <div class="avatar-thumb clickable-avatar" data-profile-id="${m.id}" title="点击头像查看资料与使用道具">${window.PortraitEngine.renderPortraitSVG(m, { mode: 'avatar' })}</div>
-                <div class="item-main">
-                  <p class="item-title">
-                    ${m.name} · ${m.gender === 'F' ? '女' : '男'} · ${m.age}岁
-                    <span class="marriage-badge ${(m.marriageCount || 0) === 0 ? 'is-unmarried' : ''}">${window.GameEngine.formatMarriageCount(m, false)}</span>
-                    ${m.hiddenIdentity ? ` <span class="identity-badge" title="${m.hiddenIdentity.summary || ''}">🔍 ${m.hiddenIdentity.badge}</span>` : ''}${m.divorcedReturn ? ' · 离婚归来' : ''}${m.needsVerify ? ' · 待核验' : ''}${m.needsParentConfirm ? ' · 父母代报' : ''}
-                  </p>
-                  <p class="item-desc">
-                    ${m.job}${(Array.isArray(m.occupationHistory) && m.occupationHistory.length > 0) ? ' <span style="opacity:0.78;font-size:11px;" title="历史职业：' + this.escapeAttr(m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).join(' → ')) + '">（曾任：' + m.occupationHistory.map(h => typeof h === 'string' ? h : h.job).slice(-2).join('→') + '）</span>' : ''} · 外观${m.gender === 'F' ? appObj.labelF : appObj.labelM} · 家境${wObj.name}${m.knownWealthSub ? '(' + m.wealthSub + ')' : ''} · ${tName}
-                  </p>
-                  <p class="item-desc">
-                    意愿 ${m.willingness} / 耐心 ${m.patience} · ${m.preferFirstMarriage ? '只找头婚 · ' : ''}${m.preferNoEx ? '介意有前任 · ' : ''}${m.preferIntl ? '偏好跨国恋 · ' : ''}${(Array.isArray(m.exes) && m.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(m.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = m.exes.filter(x => x.relationType === 'spouse').length; const dc = m.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + m.exes.length); })()}</span> · ` : ''}${m.orientation === 'bisexual' ? '双性取向 · ' : m.orientation === 'same_sex' ? '同性取向 · ' : ''}${m.isUnmarriedPregnant ? '未婚先孕准妈妈 · ' : ''}${(m.charmTags && m.charmTags.length) ? m.charmTags.join('/') + ' · ' : ''}${m.isRareOccupation ? (m.careerResetDone ? '已帮扶转行 · ' : '罕见经历 · ') : ''}${m.lifeAttrs ? m.lifeAttrs.housing + ' · ' + m.lifeAttrs.habit + ' · ' : ''}${m.unlockedHidden && hObj ? '心事：' + hObj.name : (m.needsParentConfirm ? '待确认本人意愿' : '隐藏心事未解锁')}
-                  </p>
-                </div>
-                <div class="dossier-actions">
-                  <button type="button" class="btn-star ${m.starred ? 'is-starred' : ''}" data-star-id="${m.id}" title="${m.starred ? '取消星标重点跟进' : '标记星标重点跟进'}" aria-label="星标重点跟进">${m.starred ? '★' : '☆'}</button>
-                  <button type="button" class="btn-subtle" data-dossier-tea="${m.id}">看茶深聊</button>
-                  <button type="button" class="btn-primary" data-dossier-pin="${m.id}">上牵线板</button>
-                  <button type="button" class="btn-danger-subtle" data-refund-id="${m.id}">退费退会</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
-
-      pane.querySelectorAll('[data-profile-id]').forEach((el) => {
-        el.addEventListener('click', () => {
-          this.openCharacterProfileModal(el.dataset.profileId);
-        });
-      });
-
-      const search=pane.querySelector('#dossierMemberSearch'),clear=pane.querySelector('#dossierClearSearch');
-      const searchStatus=pane.querySelector('#dossierSearchStatus'),noSearchResult=pane.querySelector('#dossierSearchEmpty');
-      const searchable=(value)=>String(value??'').normalize('NFKC').toLocaleLowerCase();
-      const names=new Map(filtered.map(m=>[m.id,[m.name,m.job,m.district].map(searchable).join(' ')]));
-      const cards=[...pane.querySelectorAll('[data-dossier-card]')];
-      const applyMemberSearch=query=>{
-        this.dossierSearch=query;
-        const terms=searchable(query).trim().split(/\s+/).filter(Boolean);
-        let count=0;
-        for(const card of cards){
-          const text=names.get(card.dataset.dossierCard)||'';
-          const visible=terms.every(word=>text.includes(word));
-          card.classList.toggle('is-hidden',!visible);
-          if(visible)count++;
-        }
-        searchStatus.textContent=`显示 ${count} 位／当前筛选 ${cards.length} 位`;
-        clear.disabled=!query.length;
-        noSearchResult.classList.toggle('is-hidden',!terms.length||count>0||!cards.length);
-      };
-      search.addEventListener('input',e=>applyMemberSearch(e.target.value));
-      clear.addEventListener('click',()=>{
-        search.value='';applyMemberSearch('');search.focus();
-      });
-      applyMemberSearch(search.value);
-
-      pane.querySelectorAll('[data-profile-entity]').forEach((el) => {
-        el.addEventListener('click', () => {
-          const ent = (this.world?.entities || []).find(e => e.id === el.dataset.profileEntity);
-          if (ent && ent.char) this.openCharacterProfileModal(ent.char);
-        });
-      });
-
-      const resumeD = document.getElementById('btnResumeFromDossier');
-      if (resumeD) {
-        resumeD.addEventListener('click', () => {
-          const res = window.GameEngine.togglePausedOrders(false);
-          this.toast(res.msg, 'jade');
-          this.renderAll();
-        });
-      }
-
-      const revealAllBtn = document.getElementById('btnRevealAllMembers');
-      if (revealAllBtn) {
-        revealAllBtn.addEventListener('click', () => {
-          const res = window.GameEngine.revealAllMembersInfo(100);
-          if (!res.ok) {
-            window.AudioSys.play('warn');
-            this.toast(res.msg, 'warn');
-            return;
-          }
-          window.AudioSys.play('match');
-          this.toast(res.msg, 'gold');
-          this.renderAll();
-        });
-      }
-
-      const sortSel = document.getElementById('dossierSortSelect');
-      if (sortSel) {
-        sortSel.addEventListener('change', (e) => {
-          this.dossierSort = e.target.value;
-          this.renderDossiers();
-        });
-      }
-
-      pane.querySelectorAll('[data-star-id]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const res = window.GameEngine.toggleStarMember(b.dataset.starId);
-          if (res.ok) {
-            this.toast(res.starred ? `★ 已将「${res.name}」设为星标重点跟进` : `已取消「${res.name}」星标`, 'gold');
-            this.renderAll();
-          }
-        });
-      });
-
-      const resetDf = document.getElementById('btnResetDossierFilter');
-      if (resetDf) {
-        resetDf.addEventListener('click', () => {
-          this.dossierFilter = 'all';
-          this.dossierSearch = '';
-          this.renderDossiers();
-        });
-      }
-
-      pane.querySelectorAll('[data-refund-id]').forEach((b) => {
-        b.addEventListener('click', () => {
-          this.openRefundModal(b.dataset.refundId);
-        });
-      });
-
-      pane.querySelectorAll('[data-df]').forEach((b) => {
-        b.addEventListener('click', () => {
-          this.dossierFilter = b.dataset.df;
-          this.renderDossiers();
-        });
-      });
-
-      pane.querySelectorAll('[data-walk-talk]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const ent = (this.world?.entities || []).find(e => e.id === b.dataset.walkTalk);
-          if (ent && this.world) {
-            this.switchWorldView('scene');
-            this.world.player.tx = ent.standX || ent.x;
-            this.world.player.ty = ent.standY || ent.y + 8;
-            this.world.player.pendingTarget = ent;
-          }
-        });
-      });
-
-      pane.querySelectorAll('[data-dossier-tea]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const ch = s.members.find(m => m.id === b.dataset.dossierTea);
-          if (ch) {
-            window.AudioSys.play('tea');
-            this.openEncounter({ type: 'member_visit', char: ch, x: 156, y: 120 });
-          }
-        });
-      });
-
-      pane.querySelectorAll('[data-dossier-pin]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const ch = s.members.find(m => m.id === b.dataset.dossierPin);
-          if (ch) {
-            window.AudioSys.play('thread');
-            if (window.RelationshipOrientation.sameAllowed(ch) || ch.gender === 'M') {
-              s.selectedMaleId = ch.id;
-              if (ch.orientation === 'same_sex') {
-                const sameCands = s.members.filter(x => x.status === 'single' && x.id !== ch.id && x.gender === ch.gender);
-                sameCands.sort((a, b) => Number(window.RelationshipOrientation.accepts(b,ch)) - Number(window.RelationshipOrientation.accepts(a,ch)));
-                if (sameCands.length > 0) s.selectedFemaleId = sameCands[0].id;
-              }
-            } else {
-              s.selectedFemaleId = ch.id;
-            }
-            this.setTab('matchboard');
-          }
-        });
-      });
-    },
-
     // ====================== Tab 3: 婚后冷暖跟踪与口碑五维 ======================
     renderRelationshipPerson(person, label, action) {
       const inner=`<span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(person,{mode:'avatar',decorative:true})}</span>
@@ -6197,7 +5918,11 @@
         const valid=c.validate(e,marriage,selection);
         if(!valid.ok){this.toast(valid.msg,'warn');return;}
         c.recordSplit(e,marriage,selection);
-        e.saveGame();this.closeModal();this.renderAll();this.toast('已保存子女照护安排。','jade');
+        if (!e.saveGame()) {
+          this.toast('照护安排未写入存档，请重试或导出当前进度。','warn');
+          return;
+        }
+        this.closeModal();this.renderAll();this.toast('已保存子女照护安排。','jade');
       });
       document.getElementById('btnDivorceAck').addEventListener('click', () => this.closeModal());
     },
@@ -6688,8 +6413,8 @@
       document.getElementById('rtaPracticeCheckpoint').addEventListener('click',()=>{
         runAndRefresh(eng.sandboxCheckpoint());this.openSandboxModal();
       });
-      document.getElementById('rtaPracticeRestore').addEventListener('click',()=>{
-        if(confirm('用测试快照替换当前测试进度？正式档不受影响。')) this.handleSlotSwitch(eng.sandboxCheckpoint(true));
+      document.getElementById('rtaPracticeRestore').addEventListener('click',async ()=>{
+        if(confirm('用测试快照替换当前测试进度？正式档不受影响。') && await window.M3Backups.protect(eng,'恢复前')) this.handleSlotSwitch(eng.sandboxCheckpoint(true));
       });
       document.getElementById('rtaPracticeAll').addEventListener('click',()=>{
         const s=eng.state,cfg=window.GAME_CONFIG;
@@ -6698,7 +6423,7 @@
         s.shopTier=cfg.SHOP_TIERS.length;
         Object.keys(s.skills).forEach(k=>{s.skills[k]=100;});
         Object.keys(s.reputation).forEach(k=>{s.reputation[k]=100;});
-        eng.saveGame();runAndRefresh({ok:true,msg:'资金、店面、等级、技能和口碑已拉满。'});
+        runAndRefresh(eng.saveSandboxChanges({ok:true,msg:'资金、店面、等级、技能和口碑已拉满。'}));
       });
       if(n2Actor){
         const n2Refresh=(msg)=>{window.N2.save();this.renderAll();this.toast(msg,'jade');this.openSandboxModal();};
@@ -6867,9 +6592,7 @@
         sk.eloquence = Math.min(100, sk.eloquence + 25);
         sk.planning = Math.min(100, sk.planning + 25);
         eng.changeReputation({ reliable: 15, prestige: 15 }, '沙盒提升声望与眼力');
-        eng.saveGame();
-        this.toast('四维本领与眼力均已 +25！', 'gold');
-        this.renderAll();
+        runAndRefresh(eng.saveSandboxChanges({ok:true,msg:'四维本领与眼力均已 +25！'}));
       });
       document.getElementById('sbUnlockDecor').addEventListener('click', () => runAndRefresh(eng.sandboxUnlockAllDecor()));
       document.getElementById('sbHireAllStaff').addEventListener('click', () => runAndRefresh(eng.sandboxHireAllStaff()));
@@ -6945,15 +6668,9 @@
       bindTrigger('sbTrigLowCompat', 'low_compat_theater');
       bindTrigger('sbTrigIntlCulture', 'intl_culture');
 
-      document.getElementById('sbFast7').addEventListener('click', () => {
-        this.closeModal(); const r=eng.fastForwardDays(7);this.toast(r.msg,r.ok?'jade':'warn');
-      });
-      document.getElementById('sbFastMonth').addEventListener('click', () => {
-        this.closeModal(); const r=eng.fastForwardDays(30);this.toast(r.msg,r.ok?'jade':'warn');
-      });
-      document.getElementById('sbFast90').addEventListener('click', () => {
-        this.closeModal(); const r=eng.fastForwardDays(90);this.toast(r.msg,r.ok?'jade':'warn');
-      });
+      for (const [id, days] of [['sbFast7',7], ['sbFastMonth',30], ['sbFast90',90]]) {
+        document.getElementById(id).onclick = () => window.M3Tools.advance(days);
+      }
 
       document.getElementById('sbSaveSpawn').addEventListener('click', () => {
         const saved = eng.updateSandboxSpawn(readSbForm());
@@ -7021,12 +6738,12 @@
         <button type="button" class="btn-subtle" id="formalSaveClose">关闭</button>`);
       this.bindSaveControls(eng);
       document.getElementById('formalSaveClose').addEventListener('click',()=>this.closeModal());
-      document.getElementById('m3CopyN2')?.addEventListener('click',()=>{
-        if(confirm('用 N2 正式存档替换当前 M3 正式进度？N2 原档和 M3 测试档不会改动。'))
+      document.getElementById('m3CopyN2')?.addEventListener('click',async ()=>{
+        if(confirm('用 N2 正式存档替换当前 M3 正式进度？N2 原档和 M3 测试档不会改动。') && await window.M3Backups.protect(eng,'复制前'))
           this.handleSlotSwitch(eng.copyN2FormalSave({confirmed:true}));
       });
-      document.getElementById('restorePreviousFormalCheckpoint')?.addEventListener('click',()=>{
-        if(confirm('用旧快照替换正式档？测试档不受影响。'))this.handleSlotSwitch(eng.previousFormalCheckpoint(true));
+      document.getElementById('restorePreviousFormalCheckpoint')?.addEventListener('click',async ()=>{
+        if(confirm('用旧快照替换正式档？测试档不受影响。') && await window.M3Backups.protect(eng,'恢复前')) this.handleSlotSwitch(eng.previousFormalCheckpoint(true));
       });
     },
 
@@ -7036,8 +6753,9 @@
       const backup=window.M3SaveRecovery.backupTools(()=>eng.exportSaveJSON(),practice?'M3-测试档':'M3-正式档');
       exportButton.closest('.sb-grid').after(backup.box);
       exportButton.addEventListener('click',()=>backup.prepare(true));
-      const applyImportedSave=raw=>{
+      const applyImportedSave=async raw=>{
         if(!confirm(practice?'导入会替换测试档，继续？':'导入会替换正式档，继续？'))return;
+        if (!await window.M3Backups.protect(eng,'导入前')) return;
         const res=eng.importSaveJSON(raw);
         this.toast(res.msg,res.ok?'jade':'warn');
         if(res.ok){this.closeEncounter();this.closeModal();this.renderAll();}
@@ -7056,8 +6774,9 @@
       document.getElementById('sbImportSave').addEventListener('click',()=>{
         applyImportedSave(document.getElementById('sbJsonBox')?.value||'');
       });
-      document.getElementById('sbResetNew').addEventListener('click', () => {
+      document.getElementById('sbResetNew').addEventListener('click', async () => {
         if(!confirm(practice?'只清空测试档，正式档不变。继续？':'确定清空当前正式进度并重开？建议先导出存档。'))return;
+        if (!await window.M3Backups.protect(eng,'重开前')) return;
         eng.newGame();
         this.closeEncounter();
         this.switchWorldView('scene', 'shop');
