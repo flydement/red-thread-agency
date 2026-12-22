@@ -121,7 +121,7 @@
     parts.push('SF' + sec.length);
     for (let i = 0; i < sec.length; i++) {
       const r = sec[i];
-      parts.push([r?.id || '', r?.status || '', r?.exposed === true ? '1' : '0', r?.child?.id || ''].join('|'));
+      parts.push([r?.id || '', r?.status || '', r?.exposed === true ? '1' : '0', r?.child?.id || '', JSON.stringify([r?.parentIds,r?.careIds])].join('|'));
     }
 
     const pc = Array.isArray(s.privateCompanionThreads) ? s.privateCompanionThreads : [];
@@ -429,6 +429,26 @@
     return ids.map(id => data.byId.get(id)?.[0]).filter(Boolean);
   }
 
+  // A public marriage may contain several independently hidden relationships.
+  // Project the nested record as well as the top-level identifiers.
+  function marriageView(record, viewer) {
+    if (!Array.isArray(record?.outsideRelations)) return record;
+    const outsideRelations = record.outsideRelations.filter(row => {
+      if (!row) return false;
+      if (row.state !== 'hidden' || row.exposed === true) return true;
+      const owner = record[row.lead === 'female' ? 'female' : 'male'];
+      return canSeeHidden(viewer, [owner?.id, row.person?.id]);
+    });
+    return { ...record, outsideRelations };
+  }
+
+  function familyView(fam, viewer) {
+    if (fam.type !== 'marriage') return fam;
+    const record = marriageView(fam.record, viewer);
+    const ids = new Set((record.outsideRelations || []).map(row => row.id));
+    return { ...fam, record, outsideRelationIds: fam.outsideRelationIds.filter(id => ids.has(id)) };
+  }
+
   function getFamilies(eng, opts = {}) {
     const { data } = ensure(eng);
     const viewer = resolveViewer(eng, opts);
@@ -438,7 +458,7 @@
       if (opts.archived === true && !fam.archived) continue;
       if (fam.isSecret && !canSeeHidden(viewer, [...fam.memberIds, ...(fam.careIds || [])])) continue;
       if (opts.personId && !fam.memberIds.includes(opts.personId) && !(fam.careIds || []).includes(opts.personId)) continue;
-      out.push(fam);
+      out.push(familyView(fam, viewer));
     }
     return out;
   }
@@ -450,7 +470,7 @@
     const fam = data.byFamily.get(familyId) || data.byFamily.get('secret:' + familyId) || null;
     if (!fam) return null;
     if (fam.isSecret && !canSeeHidden(viewer, [...fam.memberIds, ...(fam.careIds || [])])) return null;
-    return fam;
+    return familyView(fam, viewer);
   }
 
   function getRelationsByType(eng, type, opts = {}) {
@@ -462,6 +482,11 @@
       if (row.hidden && !canSeeHidden(viewer, row.ids)) return false;
       if (opts.personId && !row.ids.includes(opts.personId)) return false;
       return true;
+    }).map(row => {
+      if (type === 'marriage' || type === 'marriage_archived')
+        return { ...row, record: marriageView(row.record, viewer) };
+      if (type === 'third_party') return { ...row, marriage: marriageView(row.marriage, viewer) };
+      return row;
     });
   }
 
@@ -543,7 +568,7 @@
     const { data } = ensure(eng);
     const mismatches = [];
     for (const id of data.byId.keys()) {
-      const legacy = (ui.currentProfileRelationships(id, opts) || []).map(r => `${r.kind}:${r.person?.id}:${r.label}`);
+      const legacy = (ui.legacyProfileRelationships(id, opts) || []).map(r => `${r.kind}:${r.person?.id}:${r.label}`);
       const next = getProfileRelationships(eng, id, opts).map(r => `${r.kind}:${r.person?.id}:${r.label}`);
       if (JSON.stringify(legacy) !== JSON.stringify(next)) {
         mismatches.push({ id, legacy, next });

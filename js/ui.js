@@ -4096,7 +4096,13 @@
         </details>`;
     },
 
-    currentProfileRelationships(id,{viewerId=null,isMatchmaker=false}={}) {
+    currentProfileRelationships(id, viewer = {}) {
+      return window.R4Index
+        ? window.R4Index.getProfileRelationships(window.GameEngine, id, viewer)
+        : this.legacyProfileRelationships(id, viewer);
+    },
+
+    legacyProfileRelationships(id,{viewerId=null,isMatchmaker=false}={}) {
       const eng=window.GameEngine,s=eng.state,found=[],seen=new Set();
       const canSeeHidden=(ownerId,thirdId)=>isMatchmaker||viewerId===ownerId||viewerId===thirdId;
       const add=(records,kind,extra)=>{
