@@ -3,6 +3,8 @@ name: Deploy R4 Preview to GitHub Pages
 on:
   push:
     branches: ["R4"]
+    paths-ignore:
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
@@ -14,6 +16,8 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max
+
 
 jobs:
   regression:
@@ -46,69 +50,4 @@ jobs:
   deploy:
     needs: regression
     if: github.ref == 'refs/heads/R4'
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}R4/
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out main
-        uses: actions/checkout@v4
-        with:
-          ref: refs/heads/main
-          path: stable
-          persist-credentials: false
-      - name: Check out N2
-        uses: actions/checkout@v4
-        with:
-          ref: refs/heads/N2
-          path: n2
-          persist-credentials: false
-      - name: Resolve last successful M3 release
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-m3.yml/runs?branch=M3&status=success&per_page=1" --jq '.workflow_runs[0].head_sha')
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - name: Check out released M3
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.release.outputs.sha }}
-          path: m3
-          persist-credentials: false
-      - name: Check out R4
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          path: r4
-          persist-credentials: false
-      - uses: actions/configure-pages@v5
-      - name: Assemble and verify all four entries
-        run: |
-          set -euo pipefail
-          mkdir -p site/N2 site/M3 site/R4
-          git -C stable archive HEAD | tar -x -C site
-          rm -rf site/.github site/patches
-          cp -R n2/assets n2/js n2/*.html n2/*.css site/N2/
-          cp -R m3/assets m3/js m3/*.html m3/*.css site/M3/
-          cp -R r4/assets r4/js r4/*.html r4/*.css site/R4/
-          cmp stable/index.html site/index.html
-          cmp n2/index.html site/N2/index.html
-          cmp m3/index.html site/M3/index.html
-          cmp r4/index.html site/R4/index.html
-          shopt -s nullglob
-          for folder in site/js site/N2/js site/M3/js site/R4/js; do
-            for script in "$folder"/*.js "$folder"/*.mjs; do node --check "$script"; done
-          done
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-          name: github-pages-${{ github.run_attempt }}
-      - run: sleep 20
-      - name: Deploy to GitHub Pages
-        id: deploy
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
+    uses: flydement/red-thread-agency/.github/workflows/pages-shared.yml@main
