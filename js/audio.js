@@ -6,7 +6,7 @@
    ========================================================================== */
 
 (function () {
-  const AUDIO_PREF_KEY = 'red_thread_m3_audio_enabled';
+  const AUDIO_PREF_KEY = 'red_thread_r4_audio_enabled';
 
   class SoundEngine {
     constructor() {

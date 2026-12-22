@@ -38,7 +38,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   assert.match(checks[0],/人数.*上限/);assert.match(checks[1],/不接受.*付费安全/);
   assert.match(checks[2],/谢绝/);assert.match(checks[3],/明确自愿/);assert.deepEqual(checks.slice(4),[0,true,true]);
-  await p.evaluate(()=>{GameUI.manageSubTab='anonymous';GameUI.setTab('manage');});
+  await p.evaluate(()=>{GameUI.closeModal();GameUI.manageSubTab='anonymous';GameUI.setTab('manage');});
   await p.locator('#anonymousAutoMatch').click();
   const picks=p.locator('[data-anonymous-person]');
   assert.equal(await picks.nth(1).inputValue(),'high151');

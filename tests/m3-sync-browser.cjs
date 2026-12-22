@@ -26,7 +26,7 @@ const fs=require('node:fs'),path=require('node:path');
      p.on('pageerror',error=>errors.push(error.message));
      await p.route('https://fonts.googleapis.com/**',r=>r.abort());
      await p.route(base,async r=>{
-       const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(/name="m3-sync-api" content="[^"]*"/,'name="m3-sync-api" content="'+endpoint+'"');
+       const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(/name="r4-sync-api" content="[^"]*"/,'name="r4-sync-api" content="'+endpoint+'"');
        await r.fulfill({contentType:'text/html',body:html});
      });
      await p.route(endpoint+'**',async r=>{
@@ -51,7 +51,7 @@ const fs=require('node:fs'),path=require('node:path');
    assert.equal(await pc.evaluate(()=>GameEngine.state.day),2);
    await pc.locator('#m3SyncCloud').click();await waitStatus(pc,'已取回');
    assert.equal(await pc.evaluate(()=>GameEngine.state.day),7);
-   assert.equal(await pc.evaluate(()=>JSON.parse(localStorage.getItem('rta-m3-sync-before-pull:formal')).day),2);
+   assert.equal(await pc.evaluate(()=>JSON.parse(localStorage.getItem('rta-r4-sync-before-pull:formal')).day),2);
    await phone.evaluate(()=>{GameEngine.state.day=8;if(!GameEngine.saveGame())throw Error('fixture');});
    await phone.waitForFunction(()=>document.getElementById('m3SyncStatus')?.textContent.includes('已同步本机'));
    await new Promise(r=>setTimeout(r,1700));

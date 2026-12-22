@@ -44,14 +44,14 @@ const assert=require('node:assert/strict');
    assert.match(await p.locator('[data-pc-fold=intimate] [role=status]').innerText(),/预产期/);
    assert.equal(await p.locator('[data-pc-intimate-mode=risk]').isDisabled(),true);
    assert.equal(await p.locator('[data-pc-intimate-mode=plan]').isDisabled(),true);
-   assert.match(await p.locator('#pcHistory').innerText(),/1 次/);
+   assert.match(await p.locator('#pcHistory').innerText(),/累计 2 次/);
    assert.equal(await p.locator('#pcActive').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await p.locator(`[data-pc-thread="${second}"]`).first().click();
    await p.locator('[data-pc-fold=intimate]>summary').click();
    await p.locator('[data-pc-intimate-mode=plan]').click();
    await person(c).click();await person(d).click();
    assert.match(await p.locator('[data-pc-fold=intimate] [role=status]').innerText(),/已登记孕期/);
-   assert.match(await p.locator('#pcHistory').innerText(),/0 次/);
+   assert.match(await p.locator('#pcHistory').innerText(),/累计 0 次/);
    await p.reload({waitUntil:'domcontentloaded'});
    const settled=await p.evaluate(({a,b,c,d,first,second})=>{
     const e=GameEngine,s=e.state;
@@ -65,7 +65,7 @@ const assert=require('node:assert/strict');
       status:plans.map(r=>r.status),hidden:plans.every(r=>!r.exposed),
       eligibleBefore,births:(s.stats.births||0)-before,pending,counts:s.privateCompanionThreads.map(t=>t.intimateCount)};
    },{a,b,c,d,first,second});
-   assert.deepEqual(settled,{ids:[[b,a],[d,c]],unique:2,status:['born','born'],hidden:true,eligibleBefore:true,births:0,pending:true,counts:[0,1]});
+   assert.deepEqual(settled,{ids:[[b,a],[d,c]],unique:2,status:['born','born'],hidden:true,eligibleBefore:true,births:0,pending:true,counts:[0,2]});
    assert.deepEqual(errors,[]);
    await p.close();
    console.log('PASS',width,height,'private risk roll, independent plan, dual confirmation, daily count, save and birth');

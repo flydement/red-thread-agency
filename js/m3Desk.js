@@ -2,7 +2,7 @@
 (() => {
   const e = window.GameEngine, ui = window.GameUI;
   const esc = value => ui.escapeAttr(value);
-  const labels = {population:'人口', people:'人物', tasks:'待办', annual:'年报', saves:'存档', graphics:'画面'};
+  const labels = {population:'人口', people:'人物', tasks:'待办', annual:'年报', health:'检查', saves:'存档', graphics:'画面'};
   const metrics = {totalIncome:'收入',totalExpense:'支出',totalDeals:'成单',divorces:'离婚',births:'出生'};
   const button = (label, attr) => `<button type="button" class="btn-subtle" ${attr}>${esc(label)}</button>`;
 
@@ -189,7 +189,7 @@
       <p role="status"></p><div data-export></div><h3>本机恢复点</h3>
       <p>每档各保留最近 3 份手动和 3 份自动备份。自动备份在写入时触发，间隔 10 分钟，另在快进、导入、重开和恢复前备份。清除浏览器数据也会删除这些副本。</p>
       <div data-points></div>`;
-    body.querySelector('[data-export]').append(M3SaveRecovery.backupTools(()=>e.exportSaveJSON(),'M3').box);
+    body.querySelector('[data-export]').append(M3SaveRecovery.backupTools(()=>e.exportSaveJSON(),'R4').box);
     const refresh = () => {
       const panel = body.querySelector('[data-points]');
       panel.replaceChildren();
@@ -240,7 +240,7 @@
     const board = document.getElementById('m3Board');
     board.querySelector('[data-close]').onclick = () => ui.closeModal();
     board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>open(btn.dataset.viewId));
-    ({population,people:directory,tasks,annual:showYears,saves,graphics})[tab](board.querySelector('[data-content]'));
+    ({population,people:directory,tasks,annual:showYears,health:window.R4Health.render,saves,graphics})[tab](board.querySelector('[data-content]'));
   }
   document.getElementById('m3Desk').onclick = () => open();
   window.M3Desk = {open,recordYear};

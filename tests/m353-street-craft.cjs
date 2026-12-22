@@ -10,7 +10,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const e=GameEngine;e.enterSandbox('fresh');e.state.period=0;e.state.day=88;
    const a={...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true}),name:'试玩法的街坊',age:30,status:'single'};
    e.state.members=[a];N2.select(GameUI,a.id);N2.save();
-   return {id:a.id,money:N2.balance(a.id,'personal'),formal:localStorage.getItem('red_thread_agency_m3_save_v1')};
+   return {id:a.id,money:N2.balance(a.id,'personal'),formal:localStorage.getItem('red_thread_agency_r4_save_v1')};
   });
   const greet=async scene=>{
    await page.evaluate(scene=>{N2Town.travel(scene);GameUI.renderAll();const h=N2Town.host();GameUI.handleWorldEntityClick({id:h.id,char:h});},scene);
@@ -56,7 +56,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.reload({waitUntil:'domcontentloaded'});
   const saved=await page.evaluate(id=>{
    const p=N2.profile(id), m=p.streetCraft353;
-   return {money:N2.balance(id,'personal'),formal:localStorage.getItem('red_thread_agency_m3_save_v1'), untouched:m===undefined, current:N2.actor()?.id,stats:M3StreetPlay.counts(id).teahouse.social,profile:M3StreetPlay.profileMarkup(GameUI,id)};
+   return {money:N2.balance(id,'personal'),formal:localStorage.getItem('red_thread_agency_r4_save_v1'), untouched:m===undefined, current:N2.actor()?.id,stats:M3StreetPlay.counts(id).teahouse.social,profile:M3StreetPlay.profileMarkup(GameUI,id)};
   },seed.id);
   assert.equal(saved.money,seed.money);assert.equal(saved.formal,seed.formal);assert.equal(saved.current,seed.id);assert.equal(saved.stats,0);
   assert(saved.untouched);assert.doesNotMatch(saved.profile,/场景专属玩法成绩/);

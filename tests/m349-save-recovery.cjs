@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),fs=require('node:fs');
-const SAVE='red_thread_agency_m3_save_v1',PRACTICE='red_thread_agency_m3_practice_v1',SESSION='red_thread_agency_m3_active_slot';
-const base=process.env.BASE_URL||'http://127.0.0.1:9357/M3/';
+const SAVE='red_thread_agency_r4_save_v1',PRACTICE='red_thread_agency_r4_practice_v1',SESSION='red_thread_agency_r4_active_slot';
+const base=process.env.BASE_URL||'http://127.0.0.1:9357/R4/';
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  try{
@@ -12,7 +12,8 @@ const base=process.env.BASE_URL||'http://127.0.0.1:9357/M3/';
    await p.goto(new URL('../v348/',base).href,{waitUntil:'domcontentloaded'});
    const snapshot=await p.evaluate(key=>{
     const e=GameEngine;e.state.day=67;e.state.money=42381;e.saveGame();return localStorage.getItem(key);
-   },SAVE);
+   },"red_thread_agency_m3_save_v1");
+   await p.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key:SAVE,raw:snapshot});
    await p.goto(base,{waitUntil:'domcontentloaded'});assert.equal(await p.evaluate(()=>GameEngine.state.day),67);
    assert.equal(await p.evaluate(k=>localStorage.getItem(k),SAVE),snapshot);
    const stale=await ctx.newPage();await stale.goto(base,{waitUntil:'domcontentloaded'});

@@ -1,7 +1,7 @@
 import {derive,b64,seal,open} from './m3SyncCrypto.mjs';
 
-const root=document.querySelector('meta[name=m3-sync-api]')?.content||'';
-const statusName='m3SyncStatus', anchorKey='rta-m3-sync-anchor:', backupKey='rta-m3-sync-before-pull:';
+const root=document.querySelector('meta[name=r4-sync-api]')?.content||'';
+const statusName='m3SyncStatus', anchorKey='rta-r4-sync-anchor:', backupKey='rta-r4-sync-before-pull:';
 const enc=new TextEncoder();
 const digest=async text=>b64(await crypto.subtle.digest('SHA-256',enc.encode(text)));
 const game=()=>window.GameEngine;
@@ -151,7 +151,7 @@ function show(){
   const get=id=>document.getElementById('m3Sync'+id);
   status(last);
   if(window.M3SaveRecovery?.backupTools)get('ExportTools').append(window.M3SaveRecovery.backupTools(
-    ()=>game().exportSaveJSON(),slot()==='practice'?'M3-测试档':'M3-正式档').box);
+    ()=>game().exportSaveJSON(),slot()==='practice'?'R4-测试档':'R4-正式档').box);
   get('Form').onsubmit=async event=>{
     event.preventDefault();
     if(busy)return;
@@ -182,7 +182,7 @@ function show(){
     catch {status('无法读取同步前备份，请检查本机恢复点。');return;}
     if(!raw)return;
     const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');
-    a.href=url;a.download='红线事务所-M3-同步前-'+(s==='practice'?'测试':'正式')+'备份.json';
+    a.href=url;a.download='红线事务所-R4-同步前-'+(s==='practice'?'测试':'正式')+'备份.json';
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   };
 }
@@ -226,7 +226,7 @@ function mountRecoveryDownload(){
       checkMode(raw,s);
       if(!game().validSaveCore(JSON.parse(raw)))throw new Error('云端备份格式不完整，未改动本机存档。');
       if(!section.isConnected)return;
-      const backup=tools(()=>raw,s==='practice'?'M3-云端测试档':'M3-云端正式档');
+      const backup=tools(()=>raw,s==='practice'?'R4-云端测试档':'R4-云端正式档');
       downloads.append(backup.box);backup.prepare();
       feedback.textContent='云端备份已准备好。请选择单独下载、分享或复制；本机存档未改动。';
     }catch(error){

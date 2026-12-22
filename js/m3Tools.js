@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const key = 'm3.graphics.v1';
+  const key = 'r4.graphics.v1';
   const defaults = {mode:'balanced', lighting:true, particles:true, motion:true};
   let graphics = {...defaults};
   try { Object.assign(graphics, JSON.parse(localStorage.getItem(key))); } catch {}
