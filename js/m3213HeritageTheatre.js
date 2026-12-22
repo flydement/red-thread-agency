@@ -104,7 +104,7 @@
     !(Number.isFinite(E().state.n2?.profiles?.['p:'+p.id]?.energy)&&E().state.n2.profiles['p:'+p.id].energy<=0));
   const personList=a=>N().people().filter(p=>p.id!==a.id&&actorAvailable(p));
   const active=d=>E().state===d.state&&E().state.day===d.day&&N().actor()?.id===d.actor.id&&E().state.currentScene==='old_town_lane';
-  const summary=(e,id)=>{const p=e?.state?.n2?.profiles?.['p:'+id]?.heritage3213||{};return {shows:safeInt(p.shows),acts:safeInt(p.acts),complete:safeInt(p.complete),privateTransitions:safeInt(p.privateTransitions),clubActCounts:p.clubActCounts?{...p.clubActCounts}:{}};};
+  const summary=(e,id)=>{const p=e?.state?.n2?.profiles?.['p:'+id]?.heritage3213||{};return {shows:safeInt(p.shows),acts:safeInt(p.acts),complete:safeInt(p.complete),privateTransitions:safeInt(p.privateTransitions)};};
   function profileMarkup(e,id){
     const r=summary(e,id),history=e?.state?.n2?.profiles?.['p:'+id]?.heritage3213||{},byAct=history.privateByAct||{};
     const old=Math.max(0,r.privateTransitions-Object.values(byAct).reduce((sum,n)=>sum+safeInt(n),0));
