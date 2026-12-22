@@ -6919,13 +6919,15 @@
       this.bindSaveControls(eng);
       document.getElementById('formalSaveClose').addEventListener('click',()=>this.closeModal());
       document.getElementById('r4CopyM3').onclick = async event => {
-        const button = event.currentTarget;
-        if (!confirm('用本机 M3 正式档替换 R4 正式进度？M3 和沙盒档保持不变。')) return;
+        const button = event.currentTarget,info=eng.inspectM3FormalSave(),state=eng.state,slot=eng.saveSlot;
+        if(!info.ok){this.toast(info.msg,'warn');return;}
+        if (!await this.confirmDialog({title:'复制 M3 正式档',message:'原档第 '+info.day+' 天，在册 '+info.people+' 人。替换当前 R4 正式进度？M3 和沙盒档保持不变。',confirmLabel:'确认复制',tone:'warn'})) return;
+        if(!button.isConnected||state!==eng.state||slot!==eng.saveSlot)return;
         button.disabled = true;
         try {
-          if (await window.M3Backups.protect(eng,'复制前') && button.isConnected &&
+          if (await window.M3Backups.protect(eng,'复制前') && button.isConnected && state===eng.state && slot===eng.saveSlot &&
               !document.getElementById('modalOverlay').classList.contains('is-hidden')) {
-            this.handleSlotSwitch(eng.copyM3FormalSave());
+            this.handleSlotSwitch(eng.copyM3FormalSave({expectedSource:info.source}));
           }
         } finally { button.disabled = false; }
       };

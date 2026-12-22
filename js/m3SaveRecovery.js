@@ -5,7 +5,8 @@
   ['red_thread_agency_r4_practice_v1','R4 测试沙盒','practice'],
   ['red_thread_agency_r4_practice_checkpoint_v1','R4 测试快照'],
   ['red_thread_agency_r4_direct_checkpoint_v1','R4 旧正式快照'],
-  ['red_thread_agency_n2_save_v1','N2 正式档']
+  ['red_thread_agency_n2_save_v1','N2 正式档'],
+  ['red_thread_agency_m3_save_v1','M3 正式档（只读备份）']
  ];
  const params=()=>new URLSearchParams(location.search);
  const home=(slot)=>{const path=new URL('./',location.href);if(typeof releaseId==='string'&&releaseId)path.searchParams.set('v',releaseId);if(slot)path.searchParams.set('slot',slot);return path.href;};
