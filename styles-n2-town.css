@@ -901,3 +901,27 @@ section[aria-labelledby=m376-gallery-commissions] .n2-street-actions{margin:0;ju
 @media(prefers-reduced-motion:reduce){.stage-rain .m3213-stage-lightning{animation:none}}
 
 .m3213-stage-slot small { max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+
+/* M3.214: compact progress, accessible casting and unobtrusive stage transitions. */
+.m3214-progress { display:flex; justify-content:center; align-items:center; gap:.34rem; margin:.5rem 0; }
+.m3214-progress span { width:1.7rem; height:1.7rem; display:grid; place-items:center; border-radius:50%; border:1px solid #bba991; color:#6b5849; background:#eee6d8; font-size:.85rem; font-weight:650; }
+.m3214-progress span.done { background:#dce7dc; color:#2a6953; border-color:#98b6a0; }
+.m3214-progress span.current { background:#216a5d; color:#fffaf0; border-color:#195346; box-shadow:0 0 0 2px #aac8b991; }
+.m3214-stage-bottom { position:sticky; bottom:0; z-index:4; background:#f9f4ea; margin-top:.5rem; padding:.45rem .15rem max(.45rem,env(safe-area-inset-bottom)); border-top:1px solid #d9caba; box-shadow:0 -3px 8px #372c2414; }
+.m3214-cast-status { font-size:.82rem; color:#705e4d; padding:.15rem .35rem; border-radius:.35rem; background:#eee4d4; }
+.m3214-cast-actions { display:flex; flex-wrap:wrap; gap:.3rem; width:100%; }
+.m3214-cast-actions button { flex:1; min-height:40px; }
+.m3214-ending { align-items:flex-start!important; background:#f9f3e8; border:1px solid #d4c6b3; padding:.5rem; border-radius:.45rem; }
+.m3214-ending>span { flex:1; min-width:0; }
+.m3214-ending small { display:block; color:#675341; margin-top:.25rem; line-height:1.5; overflow-wrap:anywhere; }
+.m3214-entering .m3213-stage-art { animation:m3214-scene-enter .36s ease-out both; }
+.m3214-entering .m3213-stage-slot { animation:m3214-cast-enter .32s ease-out both; animation-delay:calc(var(--stage-slot,0)*.06s); }
+@keyframes m3214-scene-enter {from{opacity:.15}to{opacity:1}}
+@keyframes m3214-cast-enter {from{opacity:0;transform:translate3d(9px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.m3214-fade-overlay { position:absolute; inset:0; display:grid; place-items:center; z-index:5; background:#171714; color:#f7eed9; font-size:.9rem; pointer-events:none; animation:m3214-fade-black 1.2s ease-in-out both; }
+@keyframes m3214-fade-black {0%{opacity:0}30%,62%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media(min-width:768px){.m3213-stage-cast{padding-bottom:.9rem}.m3213-stage-slot:nth-child(2n){margin-bottom:.5rem;}}
+@media(prefers-reduced-motion:reduce){.m3214-entering *,.m3214-entering .m3213-stage-art,.m3214-entering .m3213-stage-slot{animation:none!important}.m3214-fade-overlay{display:none}}
+
+.m3214-ending-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; margin:.35rem 0; }
+.m3214-ending-stats span { background:#eee7da; border-radius:.35rem; padding:.35rem; font-size:.82rem; overflow-wrap:anywhere; }

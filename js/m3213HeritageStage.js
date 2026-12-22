@@ -62,17 +62,17 @@
   const effects=['lamps','shade','sunset','window','steam','shadow','rain'];
   const roles=[['演员1 · 街坊'],['演员2 · 街坊','演员3 · 讲解员'],['陪坐者'],['演员4 · 旅客'],['演员5 · 店主'],
     ['演员6 · 借宿者','演员7 · 借宿者','演员8 · 志愿者','演员9 · 街坊','演员10 · 街坊'],['演员4 · 旅客','演员11 · 族谱保管人']];
-  function markup({index,actor,peers,speaker,portrait}){
+  function markup({index,actor,peers,speaker,portrait,entering=false,fade=false}){
     const people=[actor,...peers],current=people.find(p=>p.id===speaker)||actor;
     const art=drawings[index]?.()||'';
-    return '<section class="m3213-stage stage-'+effects[index]+'" data-story-stage="'+(index+1)+'" aria-label="'+labels[index]+'">'+
+    return '<section class="m3213-stage stage-'+effects[index]+(entering?' m3214-entering':'')+(fade?' m3214-fading':'')+'" data-story-stage="'+(index+1)+'" aria-label="'+labels[index]+'">'+
       '<div class="m3213-stage-art" aria-hidden="true"><svg viewBox="0 0 480 178" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">'+art+'</svg><div class="m3213-stage-atmosphere"></div></div>'+
       '<div class="m3213-stage-heading"><span class="m3213-stage-label">'+labels[index]+'</span><span class="m3213-stage-speaking" role="status">当前：'+esc(current.name)+'</span></div>'+
       '<div class="m3213-stage-cast" role="list" style="--stage-count:'+people.length+'">'+people.map((p,position)=>{
         const speaking=p.id===current.id;
-        return '<div role="listitem" class="m3213-stage-slot'+(speaking?' is-speaking':'')+'" data-stage-actor="'+esc(p.id)+'"'+(speaking?' aria-current="true"':'')+'>'+
+        return '<div role="listitem" class="m3213-stage-slot'+(speaking?' is-speaking':'')+'" style="--stage-slot:'+position+'" data-stage-actor="'+esc(p.id)+'"'+(speaking?' aria-current="true"':'')+'>'+
           '<span class="m3213-stage-avatar">'+portrait(p)+'</span><span class="m3213-stage-name">'+esc(p.name)+'</span><small>'+(position===0?'主角':roles[index]?.[position-1]||'本幕演员')+'</small></div>';
-      }).join('')+'</div></section>';
+      }).join('')+'</div>'+(fade?'<div class="m3214-fade-overlay" aria-hidden="true">场景淡出</div>':'')+'</section>';
   }
   window.M3213HeritageStage=Object.freeze({markup});
 })();

@@ -13,17 +13,30 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const e=GameEngine;e.enterSandbox('fresh');
     const make=(id,age,name)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true}),id,age,name,status:'single'});
     const a=make('heritage-a',30,'寻根主角'),b=make('heritage-b',31,'路人甲'),c=make('heritage-c',35,'路人乙');
-    Object.assign(e.state,{members:[a,b,c,...Array.from({length:9},(_,i)=>({...b,id:'heritage-extra-'+i,age:25+i,name:'演员'+(i+3)}))],marriages:[],dating:[],friends:[]});
-    N2.select(GameUI,a.id);N2.setEnergy(a.id,90);
-    window.storyTestStatus=()=>({energy:N2.getEnergy(a.id),health:M3174ProfileHealth.read(e,a.id),actor:M3213HeritageTheatre.summary(e,a.id),other:M3213HeritageTheatre.summary(e,b.id)});
+    Object.assign(e.state,{members:[a,b,c,...Array.from({length:9},(_,i)=>({...b,id:'heritage-extra-'+i,age:25+i,name:'演员'+(i+3)})),{...b,id:'heritage-minor',age:17,name:'未成年'},{...b,id:'heritage-exhausted',age:35,name:'精力耗尽'}],marriages:[],dating:[],friends:[]});
+    N2.select(GameUI,a.id);N2.setEnergy(a.id,90);N2.setEnergy('heritage-exhausted',0);N2.gainRapport(b.id,30);
+    window.storyTestStatus=()=>({energy:N2.getEnergy(a.id),wallet:N2.balance(a.id,'personal'),ending:N2.profile(a.id).heritage3213?.lastEnding||null,mood:N2.profile(a.id).heritage3213?.storyMood||0,rep:N2.profile(a.id).heritage3213?.storyReputation||0,health:M3174ProfileHealth.read(e,a.id),actor:M3213HeritageTheatre.summary(e,a.id),other:M3213HeritageTheatre.summary(e,b.id)});
     window.openHeritage=()=>{e.state.currentScene='old_town_lane';GameUI.world.rebuildEntities();N2Gossip.open(GameUI,'npc_shen_antique');};
     openHeritage();N2.save();
    });
    const start=async(count=2)=>{
     await page.locator('#m3213HeritageHost').click();
+    if(count===2)await page.locator('#m3214Match').selectOption('known');
     await page.locator('#m3213Count').selectOption(String(count));
     await page.locator('#m3213Random').click();
     assert.equal(await page.locator('[data-agree]').count(),count);
+    assert.equal(await page.locator('[data-agree="heritage-minor"],[data-agree="heritage-exhausted"]').count(),0);
+    if(count===2){
+     assert.equal(await page.locator('[data-agree]').first().getAttribute('data-agree'),'heritage-b');
+     const old=await page.locator('[data-agree]').first().getAttribute('data-agree'),other=await page.locator('[data-agree]').nth(1).getAttribute('data-agree');
+     await page.locator('[data-agree="'+other+'"]').check();
+     await page.locator('[data-decline="'+old+'"]').click();
+     assert(await page.locator('[data-agree="'+old+'"]').isDisabled());
+     await page.locator('[data-replace="'+old+'"]').click();
+     assert.equal(await page.locator('[data-agree="'+old+'"]').count(),0);
+     assert(await page.locator('[data-agree="'+other+'"]').isChecked());
+     assert.equal(await page.locator('[data-agree]:checked').count(),1);
+    }
     assert(await page.locator('#m3213Start').isDisabled());
     for(const el of await page.locator('[data-agree]').all())await el.check();
     await page.locator('#m3213Self').check();
@@ -49,10 +62,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    assert.deepEqual(partial.other,{shows:0,acts:0,complete:0,privateTransitions:0});
    await page.locator('#m3213Done').click();
    await start(11);
+   const ending=({320:'reunion',390:'restore',844:'keep_touch',1280:'solo'})[width],reward=({reunion:600,restore:1000,keep_touch:400,solo:250})[ending];
    const expectedStages=['stage-lamps','stage-shade','stage-sunset','stage-window','stage-steam','stage-shadow','stage-rain'];
    for(let act=0;act<7;act++){
     const stage=page.locator('[data-story-stage="'+(act+1)+'"]');
     assert.equal(await stage.count(),1);
+    assert.equal(await page.locator('.m3214-progress span').count(),7);
+    assert.equal(await page.locator('.m3214-progress .current').innerText(),String(act+1));
+    assert.equal(await page.locator('.m3214-stage-bottom').evaluate(el=>getComputedStyle(el).position),'sticky');
     assert(await stage.evaluate((node,cls)=>node.classList.contains(cls),expectedStages[act]));
     assert.equal(await stage.locator('[aria-current=true]').count(),1);
     assert.equal(await stage.locator('[aria-current=true]').getAttribute('data-stage-actor'),'heritage-a');
@@ -65,8 +82,13 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      await page.locator('[data-breakfast="馒头"]').check();
      await page.locator('[data-breakfast="包子"]').uncheck();
     }
+    if(act===6)await page.locator('[name=m3213Future][value="'+ending+'"]').check();
     const actions=page.locator('[data-step]:not(:disabled)');
     while(await actions.count())await actions.first().click();
+    if(act===0){
+     await page.locator('[data-everyday-rest="water"]').click();
+     assert.equal(await page.locator('[data-everyday-rest]').count(),0);
+    }
     assert.equal(await page.locator('[data-private-offer]').count(),0);
     const speaker=await page.locator('[data-choice="接受协作"]').first().getAttribute('data-invite');
     await page.locator('[data-choice="接受协作"]').first().click();
@@ -105,17 +127,28 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      if(act===3)await page.locator('[data-private-care]').click();
     }
     assert.deepEqual(await read(),partial);
+    if(act===6){
+     await page.evaluate(()=>{window.savedStorySave=N2.save;N2.save=()=>false;});
+     await page.locator('#m3213NextAct').click();
+     assert.match(await page.locator('#m3213StageStatus').innerText(),/存档未成功/);
+     assert.deepEqual(await read(),partial);
+     await page.evaluate(()=>{N2.save=window.savedStorySave;});
+    }
     await page.locator('#m3213NextAct').click();
    }
    assert.match(await page.locator('#m3213Heritage').innerText(),/终章/);
    assert.match(await page.locator('#m3213Heritage').innerText(),/已收集线索 · 10 条/);
    const complete=await read();
    assert.deepEqual(complete.actor,{shows:2,acts:8,complete:1,privateTransitions:6});
-   assert.equal(complete.energy,partial.energy-19);
+   assert.equal(complete.energy,partial.energy-19-(ending==='restore'?4:0));
+   assert.equal(complete.wallet,partial.wallet+reward);
+   assert.equal(complete.ending,ending);
+   assert.equal(complete.mood,6+({reunion:14,restore:12,keep_touch:8,solo:6})[ending]);
+   assert.equal(complete.rep,({reunion:10,restore:14,keep_touch:6,solo:4})[ending]);
    assert.deepEqual(complete.other,{shows:0,acts:0,complete:0,privateTransitions:0});
    assert.equal(await page.locator('#m3213Heritage').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    assert.deepEqual(errors,[]);
-   console.log(width+'x'+height+': adult cast invitation, seven scenes, deferred settlement, partial exit, actor-only stats, optional bilateral fade, stage casts and speaking highlight');
+   console.log(width+'x'+height+': adult cast invitation, seven scenes, deferred settlement, partial exit, actor-only stats, optional bilateral fade, stage casts and speaking highlight, same-page replacement, four endings');
    await page.close();
   }
  }finally{await browser.close();}
