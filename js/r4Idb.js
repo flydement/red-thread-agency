@@ -404,6 +404,9 @@
   }
 
   window.R4Idb = {
+    matches(raw, canonical) {
+      return JSON.stringify(joinPartitions(splitPayload(JSON.parse(raw)))) === canonical;
+    },
     DB_NAME,
     PARTITION_KEYS,
     getMeta,

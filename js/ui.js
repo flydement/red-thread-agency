@@ -6192,7 +6192,10 @@
           const cfg = sch.getConfig(engine);
           const labels = [['social','社交'],['romanceFamily','感情与家庭'],['career','职业'],['relocation','迁居'],['daily','日常活动']];
           const todayRows = sch.getDailySummary(engine, { day: engine.state.day });
-          return `<details class="sb-section" id="r4AutonomySection" open>
+          return `<details class="sb-section"><summary>沙盒分区存储（试用）</summary>
+            <p role="status">${this.escapeAttr(R4PracticeStore.status())}</p>
+            <button type="button" class="btn-subtle" id="r4StorageToggle">${R4PracticeStore.enabled()?'校验并退回本机存档':'启用 IndexedDB 增量存储'}</button>
+          </details><details class="sb-section" id="r4AutonomySection" open>
             <summary>人物自主行为</summary>
             <label class="county-opt"><input type="checkbox" id="r4AutonomyEnabled" ${cfg.enabled ? 'checked' : ''}>开启人物自主行为（仅当前测试档生效，默认关闭）</label>
             <div style="display:flex;gap:12px;flex-wrap:wrap;margin:6px 0;" class="item-desc">
@@ -6715,6 +6718,12 @@
         this.toast('已恢复默认客源规则', 'jade');
       });
 
+      document.getElementById('r4StorageToggle')?.addEventListener('click',async ev=>{
+        const button=ev.currentTarget;
+        button.disabled=true;
+        await R4PracticeStore.toggle(eng);
+        if (button.isConnected && eng.isSandbox()) this.openSandboxModal();
+      });
       document.getElementById('r4AutonomyEnabled')?.addEventListener('change', ev => {
         const out = window.R4Scheduler?.setEnabled(eng, ev.currentTarget.checked);
         if (out?.ok) {
@@ -6815,7 +6824,7 @@
       const applyImportedSave=async raw=>{
         if(!confirm(practice?'导入会替换测试档，继续？':'导入会替换正式档，继续？'))return;
         if (!await window.M3Backups.protect(eng,'导入前')) return;
-        const res=eng.importSaveJSON(raw);
+        const res=eng.importSaveJSON(raw,'file');
         this.toast(res.msg,res.ok?'jade':'warn');
         if(res.ok){this.closeEncounter();this.closeModal();this.renderAll();}
       };

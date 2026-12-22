@@ -6,11 +6,20 @@
 
 // The visible release badge follows the boot script's cache version, not a separate hard-coded counter.
 const releaseId=document.currentScript?.src?new URL(document.currentScript.src).searchParams.get('v'):'';
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
   const versionBadge=document.getElementById('gameVersion');
   if(versionBadge&&/^\d+(?:\.\d+)*$/.test(releaseId||''))versionBadge.textContent='v'+releaseId;
   const recovery=window.M3SaveRecovery, engine=window.GameEngine;
   if(recovery&&!recovery.beforeBoot(engine))return;
+  if (window.R4PracticeStore?.enabled()) {
+    await R4PracticeStore.prepare();
+    try { R4PracticeStore.read(M3Storage.read('red_thread_agency_r4_practice_v1')); }
+    catch (err) {
+      if (confirm(err.message+'\n停用分区，明确改用本机沙盒副本？取消可前往恢复页导出。')) {
+        localStorage.removeItem('r4.practice.partitions');
+      } else { recovery?.show('storage'); return; }
+    }
+  }
   recovery?.attachWarnings(engine);
   const boot = engine.loadOrNew();
   if(boot.error){recovery?.show(boot.error);return;}

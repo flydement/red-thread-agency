@@ -233,10 +233,11 @@
     try { prevRaw = localStorage.getItem(prevKey); } catch { /* ignore */ }
     let backup = { ok: false, skipped: true };
     if (createBackup && migrated.steps.length > 0 && prevRaw) {
-      backup = writePreMigrationBackup(target.saveSlot, prevRaw);
+      backup = writePreMigrationBackup(target.saveSlot, window.M3Storage.decode(prevRaw));
+      if (!backup.ok) return {ok:false,code:'backup_failed',msg:'迁移前备份未能写入，原进度未改动。'};
     }
 
-    const result = target.importSaveJSON(migrated.raw);
+    const result = target.applyCheckedSave(migrated.raw);
     if (!result.ok) {
       return {
         ok: false, code: 'import_failed', msg: result.msg,

@@ -183,7 +183,7 @@
           const listeners=this.listeners;
           this.listeners=[];
           try { this.newGame(); } finally { this.listeners=listeners; }
-        }else if(!this.loadOrNew({raw:kind==='copy'?snapshot:stored,allowNew:false}).loaded) {
+        }else if(!this.loadOrNew({raw:kind==='copy'?snapshot:window.R4PracticeStore.read(stored),allowNew:false}).loaded) {
           throw Error('practice restore');
         }
         if(kind!=='resume' && this.state){
@@ -389,7 +389,7 @@
         readOK=true;
         if (live) raw=window.M3Storage.decode(raw);
         if (raw) {
-          const parsed = JSON.parse(raw);
+          const parsed = JSON.parse(live && this.isSandbox() ? window.R4PracticeStore.read(raw) : raw);
           const cfg = window.GAME_CONFIG;
           if (this.validSaveCore(parsed)) {
             parsed.currentScene = Object.hasOwn(cfg.SCENES, parsed.currentScene) ? parsed.currentScene : 'shop';
@@ -652,6 +652,7 @@
       }
       window.M3Storage.write(key,value,before);
       this.saveBaseline.set(key,value);
+      if (this.isSandbox()) window.R4PracticeStore?.enqueue(value);
       window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:true}}));
     }
 
@@ -3310,27 +3311,14 @@
       return JSON.stringify(this.savePayload(), null, 2);
     }
 
-    importSaveJSON(rawJson) {
+    importSaveJSON(rawJson, source='json') {
+      return window.R4Save.importSave(this,rawJson,{source});
+    }
+
+    applyCheckedSave(rawJson) {
       const previousState = this.state;
       const previousUid = this.uid;
-      let unpacked = rawJson;
-      if (typeof unpacked === 'string' && unpacked.startsWith('M3Z1:') && window.M3Storage?.decode) {
-        try { unpacked = window.M3Storage.decode(unpacked); }
-        catch { return { ok: false, msg: '存档格式不正确或内容不完整，当前进度未改动。' }; }
-      }
-      try {
-        const probe = JSON.parse(unpacked);
-        if (window.R4Save) {
-          const ver = window.R4Save.detectVersion(probe);
-          if (Number.isNaN(ver) || window.R4Save.isFutureVersion(ver)) {
-            return { ok: false, readonly: true, msg: '检测到未知新版本存档，已启用只读保护，未改动或覆盖原档。' };
-          }
-        }
-        if(!this.isSandbox() && probe?.saveMode==='practice') {
-          return {ok:false,msg:'这是沙盒备份，请进入独立沙盒再导入。'};
-        }
-      } catch { /* 由通用读取逻辑返回错误 */ }
-      const restored = this.loadOrNew({ raw: String(unpacked ?? ''), allowNew: false });
+      const restored = this.loadOrNew({raw:rawJson,allowNew:false});
       if (!restored.loaded) {
         return { ok: false, msg: '存档格式不正确或内容不完整，当前进度未改动。' };
       }

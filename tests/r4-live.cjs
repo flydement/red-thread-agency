@@ -2,6 +2,37 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const steps={
+  async 14(p){
+    const before=await p.evaluate(async()=>{
+      const e=GameEngine;
+      e.enterSandbox('fresh');
+      GameUI.openSandboxModal();
+      document.querySelector('#r4StorageToggle').click();
+      return localStorage.getItem('red_thread_agency_r4_save_v1');
+    });
+    await p.waitForFunction(()=>R4PracticeStore.enabled(),null,{timeout:5000});
+    const saved=await p.evaluate(async()=>{
+      const e=GameEngine;
+      e.state.money=12345;
+      e.saveGame();
+      e.state.money=23456;
+      e.saveGame();
+      await R4PracticeStore.flush();
+      const slot=await R4Idb.readSlot('practice');
+      return [slot.meta.rev>1,slot.payload.money];
+    });
+    assert.deepEqual(saved,[true,23456]);
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>GameUI.world);
+    const result=await p.evaluate(async()=>{
+      const e=GameEngine,money=e.state.money;
+      const formal=localStorage.getItem('red_thread_agency_r4_save_v1');
+      await R4PracticeStore.toggle(e);
+      const meta=await R4Idb.getMeta('practice');
+      return [money,formal,R4PracticeStore.enabled(),meta.meta.status,JSON.parse(M3Storage.read(e.currentSaveKey())).money];
+    });
+    assert.deepEqual(result,[23456,before,false,'rolled_back',23456]);
+  },
   async 13(page){
     const checks=await page.evaluate(()=>{
       const e=GameEngine;

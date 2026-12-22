@@ -84,7 +84,7 @@ async function reconcile(direction,manual=false){
         if(session!==sess||!unchanged(local))return;
         // Always back up the open game's progress, including changes not yet written to disk.
         window.M3Storage.write(backupKey+s,local.live);
-        const out=game().importSaveJSON(raw);
+        const out=game().importSaveJSON(raw,'cloud');
         if(!out.ok)throw new Error(out.msg);
         setAnchor(sess,s,{revision:remote.revision,hash:await digest(snapshot().raw)});
         pending=null;status('已取回云端进度，原本地进度已备份。');
