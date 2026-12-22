@@ -457,8 +457,9 @@
           <button type="button" class="btn-subtle" id="encDeclineWalkIn">客气婉拒送客 (良心+1)</button>
         `;
         document.getElementById('encAcceptWalkIn').addEventListener('click', () => {
-          window.AudioSys.play('bell');
           const res = window.GameEngine.registerMember(char);
+          if (!res.ok) return this.toast(res.msg, "red");
+          window.AudioSys.play('bell');
           this.world.spawnHeartBurst(ent.x, ent.y - 10, `+¥${res.fee}`);
           // 直接无缝转为已建档会员看茶深聊界面！
           this.openEncounter({ type: 'member_visit', char, x: ent.x, y: ent.y });
@@ -521,8 +522,9 @@
             <button type="button" class="btn-subtle" id="encLeaveLater">留张名片改日再聊</button>
           `;
           document.getElementById('encInviteReg').addEventListener('click', () => {
-            window.AudioSys.play('bell');
             const res = window.GameEngine.registerMember(char);
+            if (!res.ok) return this.toast(res.msg, "red");
+            window.AudioSys.play('bell');
             this.world.spawnHeartBurst(ent.x, ent.y - 10, `入册 +¥${res.fee}`);
             this.toast(`${char.name}已正式建档入册！可随时喝茶深聊或送上牵线板`, 'jade');
             this.closeEncounter();

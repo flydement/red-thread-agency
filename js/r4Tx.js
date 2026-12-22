@@ -129,6 +129,7 @@
       return { ok: false, state: 'failed', code: 'snapshot_error', msg: '无法创建事务回滚快照。' };
     }
 
+    let committed = false, value;
     const queuedEvents = [];
     const bufferedEngineEmits = [];
     const prevDefer = Boolean(eng.deferBatchSave);
@@ -154,7 +155,7 @@
         bufferedEngineEmits.push([eventType, payload]);
       };
 
-      const value = mutate(ctx);
+      value = mutate(ctx);
       if (value && typeof value === 'object' && value.ok === false) {
         restoreHooks();
         restoreSnapshot(eng, prevStateJson, prevUid);
@@ -196,6 +197,7 @@
         eng.writeLiveSave(serialized);
       }
 
+      committed = true;
       if (dedupeKey) rememberCommittedKey(dedupeKey);
       window.R4Index?.invalidate?.(eng);
 
@@ -222,6 +224,11 @@
       setStatus('committed', actionName, null);
       return { ok: true, state: 'committed', domain, value, eventsEmitted };
     } catch (error) {
+      // A failing observer cannot undo an already durable save.
+      if (committed) {
+        setStatus('committed', actionName, error.message);
+        return {ok:true, state:'committed', domain, value, notificationError:error.message};
+      }
       restoreHooks();
       restoreSnapshot(eng, prevStateJson, prevUid);
       const isConflict = Boolean(error?.saveConflict);

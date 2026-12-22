@@ -2,6 +2,41 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const steps={
+  async 13(page){
+    const checks=await page.evaluate(()=>{
+      const e=GameEngine;
+      e.enterSandbox('fresh');
+      const char=e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true});
+      e.state.walkIns=[char];
+      e.state.money=100000;
+      e.saveGame();
+      const write=e.writeLiveSave, emit=e.emit, before=JSON.stringify(e.state);
+      let published=0, durable=false;
+      e.emit=(name)=>{
+        if(name==='member_added'){
+          published++;
+          durable=JSON.parse(M3Storage.read(e.currentSaveKey())).members.some(m=>m.id===char.id);
+        }
+      };
+      e.writeLiveSave=()=>{throw Error('quota')};
+      const fail=e.registerMember(char);
+      const rollback=!fail.ok&&fail.rolledBack&&published===0&&JSON.stringify(e.state)===before;
+      e.writeLiveSave=write;
+      const done=e.registerMember(e.state.walkIns[0]);
+      const again=e.registerMember(char);
+      const fee=e.state.money===100000+done.fee&&again.fee===0;
+      const money=e.state.money;
+      e.writeLiveSave=()=>{throw Object.assign(Error('conflict'),{saveConflict:true})};
+      const shop=e.buyShopProp(GAME_CONFIG.SHOP_PROPS[0].id);
+      const conflict=shop.code==='conflict'&&money===e.state.money;
+      e.emit=emit;
+      CountyChronicle.sandboxStory(e,'family');
+      const id=e.state.marriages[0].id;
+      const split=e.adviseDivorce(id);
+      return [rollback,done.ok,published===1,durable,fee,conflict,split.rolledBack,e.state.marriages.some(x=>x.id===id)];
+    });
+    assert.deepEqual(checks,Array(8).fill(true));
+  },
   async 12(page){
     const results=await page.evaluate(()=>{
       const e=GameEngine;
