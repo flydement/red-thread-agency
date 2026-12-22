@@ -35,7 +35,9 @@
     {id:'aftermath-three',label:'三次事后选择',hint:'三次主事件后都留下了选择',pay:60},
     {id:'pause-week',label:'一周处理期',hint:'主动进入一次一周暂停',pay:40},
     {id:'hotel-split',label:'酒店分日',hint:'入住与大赛不在同一天完成',pay:40},
-    {id:'bath-floor',label:'澡堂分层',hint:'只做一楼保养，当天不进二楼',pay:40}
+    {id:'bath-floor',label:'澡堂分层',hint:'只做一楼保养，当天不进二楼',pay:40},
+    {id:'category-board',label:'分类总览',hint:'打开过现有分类接受、偏好和培训',pay:40},
+    {id:'category-train',label:'分类培训',hint:'有一项分类培训在学或已领取',pay:40}
   ];
   const mainKinds={
     street:'街景安排',nightclub:'夜店邀约',hotel:'酒店安排',contest:'酒店大赛',
@@ -50,8 +52,8 @@
   };
   const tabs=[
     ['home','总览'],['will','意愿'],['tonight','今晚'],['week','本周'],
-    ['partner','伴侣'],['ledger','台账'],['venue','场所'],['after','事后'],
-    ['letter','来信'],['career','披露'],['collect','收集']
+    ['partner','伴侣'],['ledger','台账'],['venue','场所'],['category','分类'],
+    ['after','事后'],['letter','来信'],['career','披露'],['collect','收集']
   ];
   let safeTable=false,activeTab='home';
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
@@ -231,7 +233,8 @@
     return inbox.filter(row=>row?.mature).map(row=>{
       const day=row.row?.day||S().day,left=Math.max(0,5-(S().day-day));
       const both=ageOk(row.pair?.male)&&ageOk(row.pair?.female);
-      return {id:row.row?.id,title:row.ev?.title||'成人来信',left,soon:left<=2,pair:row.pair,both21:both,topic:row.ev?.topic||''};
+      const topic=window.CountyChronicle?.topicOf?.(row.ev)||row.ev?.topic||'love';
+      return {id:row.row?.id,title:row.ev?.title||'成人来信',left,soon:left<=2,pair:row.pair,both21:both,topic};
     });
   }
   function both21(m){return ageOk(m?.male)&&ageOk(m?.female);}
@@ -261,8 +264,81 @@
   }
   function trainingStatus(){
     const a=actor();if(!a)return [];
-    const saved=N().profile(a.id).categoryTraining125;
-    return (Array.isArray(saved)?saved:[]).map(c=>({label:'培训进行中',due:c.due,paused:!adultsOn()}));
+    const list=window.M3125CategorySchool?.courses?.(E(),a.id);
+    const saved=Array.isArray(list)?list:(Array.isArray(N().profile(a.id).categoryTraining125)?N().profile(a.id).categoryTraining125:[]);
+    return saved.map(c=>({
+      key:c.category,label:categoryLabel(c.category),due:c.due,price:c.price,
+      left:Number.isSafeInteger(c.due)?Math.max(0,c.due-S().day):0,paused:!adultsOn()
+    }));
+  }
+  function categoryLabels(){
+    return window.M386ExperienceDetails?.preferenceLabels||window.M386ExperienceDetails?.actLabels||{};
+  }
+  function categoryLabel(id){
+    return String(categoryLabels()[id]||id).replace(/（[^（）]*）$/,'');
+  }
+  function categoryKeys(){return Object.keys(categoryLabels());}
+  const ordinaryCategoryKeys=['hand','oral','chest','foot','vaginal','anal','sm','exposure'];
+  function acceptedKeys(id){
+    const saved=S().m36Experience?.['p:'+id]?.accepted386;
+    if(Array.isArray(saved))return categoryKeys().filter(k=>saved.includes(k));
+    return ['hand','oral','chest','foot','vaginal'].filter(k=>categoryKeys().includes(k));
+  }
+  function preferredKeys(id){
+    const list=window.M386ExperienceDetails?.preference?.(E(),id);
+    return Array.isArray(list)?list:[];
+  }
+  function categoryRows(){
+    const a=actor();if(!a)return [];
+    const accepted=new Set(acceptedKeys(a.id)),preferred=new Set(preferredKeys(a.id));
+    const busy=new Set(trainingStatus().map(c=>c.key));
+    return categoryKeys().map(id=>{
+      const learned=window.M3125CategorySchool?.learned?.(E(),a.id,id)||0;
+      const level=window.M3115IntimacyQuality?.level?.(E(),a.id,id,learned)??learned;
+      return {id,label:categoryLabel(id),accepted:accepted.has(id),preferred:preferred.has(id),
+        learned,level,training:busy.has(id)};
+    });
+  }
+  function letterTopicCounts(){
+    const topics=window.CountyChronicle?.adultTopics||{};
+    const counts=Object.fromEntries(Object.keys(topics).map(k=>[k,0]));
+    for(const row of letterRows()){
+      const topic=row.topic&&Object.hasOwn(topics,row.topic)?row.topic:'love';
+      counts[topic]=(counts[topic]||0)+1;
+    }
+    return Object.entries(topics).map(([id,label])=>({id,label,count:counts[id]||0}));
+  }
+  function saveCategoryRange(){
+    const a=actor();
+    if(!visible(a)||N().selectedId()!==a.id)return bad('请以本人身份保存分类接受范围。');
+    const root=document.getElementById('a5DeskRoot')||document.querySelector('.a5-desk');
+    const values=[...(root?.querySelectorAll('[data-a5-accept]:checked')||[])].map(el=>el.value);
+    const out=window.M386ExperienceDetails?.setRange?.(a.id,values);
+    if(out?.ok)stamp(a.id,'category-board');
+    return out||bad('当前无法保存接受范围。');
+  }
+  function saveCategoryPref(){
+    const a=actor();
+    if(!visible(a)||N().selectedId()!==a.id)return bad('请以本人身份保存分类偏好。');
+    const root=document.getElementById('a5DeskRoot')||document.querySelector('.a5-desk');
+    const values=[...(root?.querySelectorAll('[data-a5-prefer]:checked')||[])].map(el=>el.value);
+    const out=window.M386ExperienceDetails?.savePreference?.(a.id,values);
+    if(out?.ok)stamp(a.id,'category-board');
+    return out||bad('当前无法保存偏好。');
+  }
+  function openCategorySchool(){
+    if(!visible())return bad('当前不能打开分类培训。');
+    window.GameUI.closeModal?.();
+    window.N2Street?.openShop?.(window.GameUI,'category-school');
+    stamp(actor().id,'category-board');
+    if(trainingStatus().length)stamp(actor().id,'category-train');
+    return good('已打开现有分类培训。报名和领取仍走原流程。');
+  }
+  function openCategoryProfile(){
+    if(!visible())return bad('当前不能打开分类档案。');
+    window.N2?.openOwnProfile?.(window.GameUI);
+    stamp(actor().id,'category-board');
+    return good('已打开本人档案。分类统计仍在原页。');
   }
   function ledgerWeek(){
     const a=actor();if(!a)return [];
@@ -493,7 +569,32 @@
       <p class="item-desc">澡堂：${esc(bathState())} · 剧场：${esc(theatreState())} · 酒店：${esc(hotelState())}</p>
       <div class="a5-list">${familiarityMap().map(r=>`<div class="a5-row"><span>${esc(r.name)} · 普通 ${r.social} · 双人 ${r.duo} · 夜场 ${r.group}</span></div>`).join('')}</div>
       <p class="item-desc">成人分类服装：${clothingStatus().length?clothingStatus().map(r=>esc(r.name)+(r.paused?'（暂停）':'（生效）')).join('、'):'当前没有装备中的成人分类'}</p>
-      <p class="item-desc">培训：${trainingStatus().length?trainingStatus().map(r=>esc(r.label)+(r.paused?' · 暂停':'')).join('、'):'当前没有进行中的培训'}</p>`;
+      <p class="item-desc">培训：${trainingStatus().length?trainingStatus().map(r=>esc(r.label)+(r.paused?' · 暂停':'')+' · 剩 '+r.left+' 天').join('、'):'当前没有进行中的培训'}</p>`;
+  }
+  function renderCategory(){
+    const rows=categoryRows(),train=trainingStatus();
+    const accepted=rows.filter(r=>r.accepted).length,preferred=rows.filter(r=>r.preferred).length;
+    stamp(actor().id,'category-board');
+    if(train.length)stamp(actor().id,'category-train');
+    return `<p class="item-desc">沿用现有分类系统：接受范围、偏好、分类经验和怡红院培训。改这里不等于当次同意。</p>
+      <p class="item-desc">已接受 ${accepted} / ${rows.length} · 偏好 ${preferred} · 在学 ${train.length} / 3</p>
+      <div class="county-choices">
+        <button type="button" class="btn-subtle" data-a5-cat-save>保存接受范围</button>
+        <button type="button" class="btn-subtle" data-a5-pref-save>保存偏好</button>
+        <button type="button" class="btn-subtle" data-a5-school>打开分类培训</button>
+        <button type="button" class="btn-subtle" data-a5-profile>打开本人档案</button>
+      </div>
+      ${[['普通分类',rows.filter(r=>ordinaryCategoryKeys.includes(r.id))],['特殊分类',rows.filter(r=>!ordinaryCategoryKeys.includes(r.id))]].map(([title,list])=>
+        `<h3>${title}</h3><div class="a5-list">${list.map(r=>`<div class="a5-row a5-cat-row">
+        <span>${esc(r.label)} · 经验 ${r.level}/100${r.learned?' · 培训 +'+r.learned:''}${r.training?' · 在学':''}</span>
+        <label><input type="checkbox" data-a5-accept value="${esc(r.id)}" ${r.accepted?'checked':''}> 接受</label>
+        <label><input type="checkbox" data-a5-prefer value="${esc(r.id)}" ${r.preferred?'checked':''}> 偏好</label>
+      </div>`).join('')}</div>`).join('')}
+      <h3>来信分类</h3>
+      <div class="a5-list">${letterTopicCounts().map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>${r.count} 封</strong></div>`).join('')}</div>
+      <h3>服装分类</h3>
+      <p class="item-desc">${Object.values(window.M3Clothing?.kinds||{daily:'日常',style:'风格',adult:'成人'}).map(esc).join(' · ')}</p>
+      <p class="item-desc">成人分类服装：${clothingStatus().length?clothingStatus().map(r=>esc(r.name)+(r.paused?'（暂停）':'（生效）')).join('、'):'当前没有装备中的成人分类'}</p>`;
   }
   function renderAfter(rec){
     if(!rec.aftermath?.pending)return `<p class="item-desc">当前没有待处理的事后选择。${rec.aftermath?.choice?'上次：'+esc(aftermathChoices[rec.aftermath.choice]||rec.aftermath.choice):''}</p>`;
@@ -503,8 +604,11 @@
   }
   function renderLetters(){
     const rows=letterRows();
-    if(!rows.length)return '<p class="item-desc">暂无待处理成人来信。可到县城来信处理或跳过。</p>';
-    return `<ul class="item-desc">${rows.map(row=>`<li>${esc(row.title)} · ${row.left<=0?'今日到期':(row.soon?'即将过期 · ':'')+'剩 '+row.left+' 天'}${row.both21?'':' · 含未满 21 岁对象，安排台不扩展其入口'}</li>`).join('')}</ul>
+    const topics=letterTopicCounts();
+    if(!rows.length)return `<div class="a5-list">${topics.map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>0 封</strong></div>`).join('')}</div>
+      <p class="item-desc">暂无待处理成人来信。可到县城来信处理或跳过。</p>`;
+    return `<div class="a5-list">${topics.map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>${r.count} 封</strong></div>`).join('')}</div>
+      <ul class="item-desc">${rows.map(row=>`<li>${esc(row.title)} · ${esc((window.CountyChronicle?.adultTopics||{})[row.topic]||'来信')} · ${row.left<=0?'今日到期':(row.soon?'即将过期 · ':'')+'剩 '+row.left+' 天'}${row.both21?'':' · 含未满 21 岁对象，安排台不扩展其入口'}</li>`).join('')}</ul>
       <p class="item-desc">过期未处理按跳过结算，不追加惩罚。</p>`;
   }
   function renderCareer(){
@@ -530,7 +634,7 @@
     refreshDerived();
     const rec=read(a.id),used=mainToday(a.id),board=partnerBoard();
     const body={home:()=>renderHome(a,rec,used,board),will:()=>renderWill(a),tonight:renderTonight,week:renderWeek,
-      partner:()=>renderPartner(board),ledger:renderLedger,venue:()=>renderVenue(a),after:()=>renderAfter(rec),
+      partner:()=>renderPartner(board),ledger:renderLedger,venue:()=>renderVenue(a),category:renderCategory,after:()=>renderAfter(rec),
       letter:renderLetters,career:renderCareer,collect:()=>renderCollect(rec)}[activeTab]||(()=>renderHome(a,rec,used,board));
     root.innerHTML=`<section class="a5-desk" aria-label="成人安排台">
       <h2 class="section-heading">安排台 · 满 21 岁</h2>
@@ -570,6 +674,20 @@
     root.querySelector('[data-a5-trial]')?.addEventListener('click',()=>{
       const out=noteTrial();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
       if(out.ok)rerender();
+    });
+    root.querySelector('[data-a5-cat-save]')?.addEventListener('click',()=>{
+      const out=saveCategoryRange();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
+      if(out.ok)rerender();
+    });
+    root.querySelector('[data-a5-pref-save]')?.addEventListener('click',()=>{
+      const out=saveCategoryPref();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
+      if(out.ok)rerender();
+    });
+    root.querySelector('[data-a5-school]')?.addEventListener('click',()=>{
+      const out=openCategorySchool();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
+    });
+    root.querySelector('[data-a5-profile]')?.addEventListener('click',()=>{
+      const out=openCategoryProfile();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
     });
   }
   function renderOffice(root){

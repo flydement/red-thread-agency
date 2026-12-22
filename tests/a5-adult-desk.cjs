@@ -23,6 +23,14 @@ const window={
   },
   N2Town:{travel:id=>{state.currentScene=id;return {ok:true};}},
   GameUI:{escapeAttr:s=>String(s),closeModal(){},switchWorldView(){},renderAll(){},toast(){},setTab(){}},
+  M386ExperienceDetails:{
+    preferenceLabels:{hand:'手',oral:'口',chest:'胸',foot:'足',vaginal:'阴',fist:'特殊'},
+    preference:()=>['hand'],
+    setRange:(id,values)=>{state.m36Experience={['p:'+id]:{accepted386:values}};return {ok:true,msg:'已保存'};},
+    savePreference:()=>({ok:true,msg:'偏好已保存'})
+  },
+  M3125CategorySchool:{courses:()=>[],learned:()=>0},
+  M3115IntimacyQuality:{level:()=>3},
   M3VenueInvites:{saveAction:(e,fn)=>{
     const before=JSON.stringify(state);
     const out=fn();
@@ -58,6 +66,7 @@ assert.equal(A.refusedToday(young,'park','c','duo'),false);
 const root={innerHTML:''};
 A.render(root);
 assert.match(root.innerHTML,/安排台 · 满 21 岁/);
+assert.match(root.innerHTML,/分类/);
 assert.match(root.innerHTML,/本人意愿|总览/);
 state.n2.actorId='b';
 A.render(root);
