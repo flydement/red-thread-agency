@@ -91,6 +91,7 @@
     for (const p of s.members) add(p);
     const pairs = [['配偶',s.marriages],['交往',s.dating],['朋友',s.friends]];
     for (const [kind,rows] of pairs) for (const row of rows || []) {
+      if (!row || row.hidden || row.anonymous || row.source === 'anonymous_pending') continue;
       if (kind === '配偶' && e.isMarriageArchived(row)) continue;
       const {male, female} = row;
       if (!male?.id || !female?.id) continue;
@@ -101,7 +102,7 @@
       }
     }
     for (const row of s.platonicFriends || []) {
-      if (!Array.isArray(row?.ids) || row.ids.length !== 2) continue;
+      if (row?.hidden || row?.anonymous || !Array.isArray(row?.ids) || row.ids.length !== 2) continue;
       const [a,b] = row.ids.map(id => people.get(id));
       if (!a || !b) continue;
       for (const [person,peer] of [[a,b],[b,a]]) {
@@ -150,6 +151,25 @@
 
   }
 
+  function networkMarkup(id, people, links) {
+    // Second-degree paths are limited to public desk records in agency mode.
+    if (!window.N2?.selectedId || window.N2.selectedId()) return '';
+    const direct = links.get(id) || [];
+    const seen = new Set([id,...direct.map(x=>x.id)]);
+    const paths = [];
+    for (const via of direct) {
+      for (const next of links.get(via.id) || []) {
+        if (seen.has(next.id) || !people.has(next.id)) continue;
+        seen.add(next.id);
+        const text = via.kind+' · '+via.name+' → '+next.kind+' · '+next.name;
+        paths.push(button(text,'data-person-id="'+esc(next.id)+'"'));
+        if (paths.length === 20) break;
+      }
+      if (paths.length === 20) break;
+    }
+    return paths.length ? '<details data-r454-network><summary>关系网络 · 间接联系（最多 20 人）</summary>'+
+      '<p>沿公开登记的配偶、交往与朋友关系查看，每人显示一条路径。</p><div class="m3-links">'+paths.join('')+'</div></details>' : '';
+  }
   function directory(body) {
     const {people,links} = indexPeople();
     const members = new Map(e.state.members.map(p=>[p.id,p]));
@@ -223,6 +243,7 @@
           const label = edge.kind+' · '+edge.name;
           return people.has(edge.id)?button(label,`data-person-id="${esc(edge.id)}"`):`<span>${esc(label)}</span>`;
         }).join('') || '暂无已知关系'}</div>
+        ${networkMarkup(id,people,links)}
         ${timeline.length ? `<details data-relation-timeline><summary>关系时间线 · ${timeline.length} 条</summary>
           <ol>${timeline.map(r=>`<li>第 ${r.day} 天 · ${esc(r.label)}</li>`).join('')}</ol></details>` : ''}
         <h4>人生时间线</h4><ol>${events.map(([date,event])=>`<li>${esc(date||'时间未记录')} · ${esc(event)}</li>`).join('') || '暂无履历'}</ol>`;
