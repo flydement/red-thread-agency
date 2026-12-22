@@ -204,7 +204,7 @@
     openPanel(ui,'临江县商业街',actor,
       (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+
       directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
-        '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>')).join('')+
+        '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>'+(id==='look'?actions(button('red-workshop','红杏工坊 · 11 件主题套装',true)):''))).join('')+
       actions(button('close','返回个人模式')),root=>{
         const saved=directoryPosition(actor);
         if(saved)restorePurchase(root,btnSelector(saved.item),saved);
@@ -233,6 +233,7 @@
         listen(root,'pawn',guardShop(()=>pawn(ui)));
         listen(root,'beauty',guardShop(()=>beauty(ui)));
         listen(root,'clothing',guardShop(()=>clothing(ui)));
+        listen(root,'red-workshop',guardShop(()=>redWorkshop(ui)));
         listen(root,'gallery',guardShop(()=>gallery(ui)));
         listen(root,'archive',guardShop(()=>archive(ui)));
         listen(root,'bathhouse',guardShop(()=>bathhouse(ui)));
@@ -329,6 +330,80 @@
     if(!result.ok)return result;
     return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
   }
+  function redWorkshop(ui,notice,focus){
+    const n=api(),actor=n?.actor(),store=window.M3Clothing;
+    if(!actor){open(ui);return;}
+    const data=store.workshop,enabled=store.canView(data[0],actor),state=window.GameEngine.state,body=window.M3Body;
+    const missing=data.filter(row=>!store.workshopOwned(actor.id,row));
+    const total=missing.reduce((sum,row)=>sum+row.price,0),wallet=n.balance(actor.id,'personal');
+    const stats=['charm','appeal','flirt'].map(k=>data.reduce((sum,row)=>sum+row.statEffects[k],0));
+    const equipped=body.slots(actor.id),worn=data.filter(row=>equipped[row.part]?.id===row.id).length;
+    const supply=store.workshopSupply,stock=window.N2Items.getCount(supply.id,actor.id);
+    const supplyMarkup='<section class="county-plan m3219-workshop-summary"><h3>一次性道具</h3>'+
+      '<article class="m314-product" id="m3219BodyToken"><img class="m323-shop-thumb" src="'+safe(ui,supply.image)+'" alt="'+safe(ui,supply.name)+'">'+
+      '<div><strong>'+safe(ui,supply.name)+'</strong><p>基础身体值 +500 · 消耗品</p><p class="item-desc">'+safe(ui,supply.desc)+'</p><small>持有 '+stock+' 个</small></div>'+
+      '<button class="btn-subtle" type="button" data-n2-street="workshop-supply-buy" '+(!enabled||wallet<supply.price||stock>=999999?'disabled':'')+'>购买 · '+cash(supply.price)+'</button>'+
+      '<button class="btn-subtle" type="button" data-n2-street="workshop-supply-use" '+(!enabled||!stock?'disabled':'')+'>前往使用</button></article></section>';
+    const cards=data.map(row=>{
+      const part=body.parts.find(p=>p.id===row.part),owned=store.workshopOwned(actor.id,row),wearing=equipped[row.part]?.id===row.id;
+      const blocked=!enabled||owned||wallet<row.price;
+      return '<article class="m314-product m3219-workshop-card" data-workshop-item="'+safe(ui,row.id)+'">'+
+        '<img class="m323-shop-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'" loading="lazy">'+
+        '<div><strong>'+safe(ui,row.name)+'</strong><p class="m321-kind">'+safe(ui,part.label)+' · 装备</p>'+
+        '<p>身体值 +'+row.points+'</p><p class="item-desc">'+safe(ui,body.describeStats(row.statEffects))+'</p>'+
+        '<small>'+safe(ui,wearing?'已装备':owned?'背包已拥有':'尚未定制')+'</small></div>'+
+        '<button data-n2-street="workshop-buy-'+row.id+'" class="btn-subtle" type="button" '+(blocked?'disabled':'')+'>'+
+        (wearing?'已装备':owned?'已拥有':'定制 · '+cash(row.price))+'</button>'+
+        button('workshop-preview-'+row.id,'装备预览')+'</article>';
+    }).join('');
+    openPanel(ui,'红杏工坊',actor,
+      '<section class="county-plan m3219-workshop-summary"><h3>红杏出墙 · 主题套装</h3>'+
+      '<p class="item-desc">共 '+data.length+' 件；每件对应独立装备槽。配齐提升身体值 '+data.reduce((s,r)=>s+r.points,0)+'、魅力 '+stats[0]+'、性感 '+stats[1]+'、风骚 '+stats[2]+'。</p>'+
+      '<p>已拥有 '+(data.length-missing.length)+' / '+data.length+' · 已穿戴 '+worn+' / '+data.length+'</p>'+
+      '<p class="item-desc">定制仅入背包，不会替换原装备。整套定制只收取尚未拥有的装备费用。</p>'+
+      (!enabled?'<p class="item-desc">仅开启成人剧情的成年角色可定制。</p>':'')+
+      '<button type="button" class="btn-primary" data-n2-street="workshop-all" '+(!enabled||!missing.length||wallet<total?'disabled':'')+'>'+
+      (missing.length?'定制缺少的 '+missing.length+' 件 · '+cash(total):'整套已拥有')+'</button>'+
+      actions(button('workshop-body','前往我的外观'))+'</section>'+
+      supplyMarkup+'<div class="m314-products m3219-workshop-grid">'+cards+'</div>',root=>{
+        root.classList.add('m3219-workshop');
+        const goBody=()=>body.open(ui,{selected:'head',onBack:()=>redWorkshop(ui),backLabel:'返回红杏工坊'});
+        const order=(keys,buttonId)=>{
+          if(!root.isConnected||!sameActor(actor)||state!==window.GameEngine.state)return;
+          const result=store.orderWorkshop(actor.id,keys);
+          if(result.ok)ui.renderAll?.();
+          redWorkshop(ui,result,btnSelector(buttonId));
+        };
+        listen(root,'workshop-body',goBody);
+        listen(root,'workshop-supply-buy',()=>{
+          if(!root.isConnected||!sameActor(actor)||state!==window.GameEngine.state)return;
+          const result=store.orderWorkshopSupply(actor.id);
+          if(result.ok)ui.renderAll?.();
+          redWorkshop(ui,result,btnSelector('workshop-supply-buy'));
+        });
+        listen(root,'workshop-supply-use',()=>{
+          if(!sameActor(actor)||state!==window.GameEngine.state)return;
+          body.open(ui,{selected:supply.part,partFocus:true,onBack:()=>redWorkshop(ui),backLabel:'返回红杏工坊'});
+        });
+        listen(root,'workshop-all',()=>order(missing.map(row=>row.id),'workshop-all'));
+        data.forEach(row=>{
+          listen(root,'workshop-buy-'+row.id,()=>order([row.id],'workshop-buy-'+row.id));
+          listen(root,'workshop-preview-'+row.id,event=>{
+            const origin=event.currentTarget,pos=purchasePosition(origin),preview=body.preview(actor.id,row,value=>safe(ui,value));
+            if(!preview){ui.toast?.('当前角色暂不可预览。','warn');return;}
+            const d=document.createElement('dialog');d.className='m344-purchase-dialog';
+            d.innerHTML='<h2 class="section-heading">'+safe(ui,row.name)+' · 装备预览</h2>'+
+              '<p class="item-desc">身体值 '+preview.before+' → '+preview.after+'</p>'+
+              '<p class="item-desc">'+safe(ui,preview.statChanges.join(' · '))+'</p>'+
+              (preview.art||'<img class="m323-shop-thumb m3-catalog-preview-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'">')+
+              actions(button('workshop-preview-close','返回工坊'));
+            root.append(d);
+            const close=()=>{d.close();d.remove();restorePurchase(root,btnSelector('workshop-preview-'+row.id),pos);};
+            listen(d,'workshop-preview-close',close);d.addEventListener('cancel',e=>{e.preventDefault();close();});d.showModal();
+          });
+        });
+      },{backTo:()=>open(ui,'red-workshop'),notice,focus,walletSource:'personal'});
+  }
   function clothing(ui,notice,focus,{clothingPart='all',kind='all',itemType='all',productGroup='all',query='',lastBought=null,scroll=null,purchaseView=null,onBodyBack=null,onProfileBack=null}={}){
     const model=api(),actor=model?.actor(),store=window.M3Clothing, inv=window.N2Items;
     if(!actor){open(ui);return;}
@@ -372,7 +447,7 @@
       '<button class="btn-subtle" type="submit">搜索</button></form>'+
       '<div class="m321-shop-filters">'+select('m321ShopPart','按部位',[['all','所有部位'],...store.categories],clothingPart)+
       select('m321ShopKind','按风格',kinds,kind)+select('m322ShopType','按类型',types,itemType)+'</div>'+
-      actions(button('clothing-body',onBodyBack?'返回我的外观':'去我的外观')+button('clothing-bag','看我的物品'))+
+      actions(button('clothing-body',onBodyBack?'返回我的外观':'去我的外观')+button('clothing-bag','看我的物品')+button('red-workshop','红杏工坊'))+
       '<p class="item-desc" aria-live="polite">'+(visible.length?'共 '+visible.length+' 件商品':'没有符合条件的商品。')+'</p>'+
       (query||productGroup!=='all'||clothingPart!=='all'||kind!=='all'||itemType!=='all'?actions(button('clothing-reset','清除筛选')):'')+
       groups.filter(([group])=>visible.some(row=>productKind(row)===group)).map(([group,label])=>{
@@ -396,6 +471,7 @@
         };
         listen(root,'clothing-reset',()=>clothing(ui,null,'#m327ShopQuery',{onBodyBack,onProfileBack}));
         listen(root,'clothing-body',()=>goBody());
+        listen(root,'red-workshop',()=>redWorkshop(ui));
         listen(root,'clothing-new',()=>goBody(bought.part));
         listen(root,'clothing-bag',()=>{
           const position=sheet?.scrollTop??0;
@@ -2292,6 +2368,6 @@
       },{notice,focus:tab==='pool'&&notice?.msg==='已刷新池边人物。'?btnSelector('bath-refresh'):undefined,walletSource:'personal',backTo:()=>tab==='guest'?bathhouse(ui,null,'pool',visit):tab==='hall'?open(ui,'bathhouse'):bathhouse(ui),
         backLabel:tab==='guest'?'返回大汤池子':tab==='hall'?'返回商业街':'返回澡堂菜单'});
   }
-  function openShop(ui,shopId,options){if(shopId==='bathhouse')return bathhouse(ui);if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
+  function openShop(ui,shopId,options){if(shopId==='red-workshop')return redWorkshop(ui);if(shopId==='bathhouse')return bathhouse(ui);if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
   window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();

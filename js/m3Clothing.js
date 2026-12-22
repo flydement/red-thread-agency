@@ -328,7 +328,38 @@
     wearArt:type==='equipment'&&art?worn(art,part):'',type,kind,adultOnly:kind==='adult',
     bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze(statEffects),buyLocation:'服装店',targetLabel:'我的外观'
   })));
-  const byId=new Map(catalog.map(row=>[row.id,row]));
+  // A separate fictional fashion collection. Fixed bonuses are stored in the existing
+  // equipment slots, never in base attributes; the private-slot token is an abstract collectible.
+  const red='#963b4a',gold='#c9a76b',dark='#5e2938';
+  const workshopDefs=[
+    ['head','朱砂礼帽',hat(red,dark,gold),'95 2 112 54'],
+    ['neck','绯红缎带项圈','<g stroke="#5e2938" stroke-width="1.6"><path d="M137 81q13 4 26 0l2 8q-15 6-30 0z" fill="#963b4a"/><rect x="147" y="83" width="7" height="7" rx="2" fill="#c9a76b"/></g>','126 75 48 26'],
+    ['upper','蕾丝吊带衫',camisole(red,gold),artBox.upper],
+    ['hands','玫瑰蕾丝手套','<g stroke="#5e2938" stroke-width="1.4" fill="#963b4a"><path d="M94 175l14 6-4 11-2 12-4 1-1-10-3 9-3-1 2-12-4 7-3-2 2-11z"/><path d="M94 177l11 5m-13 4 11 5m-9-11 4 13" fill="none" stroke="#c9a76b"/></g>','83 171 29 36'],
+    ['chest','半杯胸罩',tank(red,gold),'0 0 96 96','<g stroke="#5e2938" stroke-width="1.7" stroke-linejoin="round"><path d="M18 46l4-23 5 1-3 22m48 0 3-22 5-1-3 23" fill="none" stroke="#963b4a"/><path d="M16 48q15-4 32 3 17-7 32-3l-4 13q-11 12-28 1-17 11-28-1z" fill="#963b4a"/><path d="M16 48q13 24 32 3 19 21 32-3M21 62q13 9 27 0 14 9 27 0" fill="none" stroke="#c9a76b"/></g>'],
+    ['belly','金桂腹饰',themed('belly',gold,dark),artBox.belly],
+    ['waist','鎏金腰链',themed('waist',gold,dark),artBox.waist],
+    ['hips','蕾丝丁字裤',innerLayer(red,gold,'brief'),'0 0 96 96',thongProduct(red,gold,true)],
+    ['legs','酒红丝质丝袜',themed('legs',red,dark),artBox.legs],
+    ['feet','漆红舞鞋',shoes(red,dark,gold),artBox.feet],
+    ['pelvis','91.色域丹','','0 0 96 96']
+  ];
+  const tokenArt='<g stroke="#69313c" stroke-width="2" stroke-linejoin="round"><ellipse cx="48" cy="81" rx="28" ry="4" fill="#8e7462" opacity=".22" stroke="none"/><rect x="18" y="29" width="60" height="45" rx="10" fill="#963b4a"/><path d="M19 42q29-10 58 0" stroke="#d5b578" fill="none"/><circle cx="48" cy="54" r="13" fill="#c9a76b"/><path d="m48 45 3 6 7 3-7 3-3 6-3-6-7-3 7-3z" fill="#963b4a"/></g>';
+  const workshop=Object.freeze(workshopDefs.map(([part,label,art,box,thumbArt])=>{
+    const rare=part==='pelvis',points=rare?500:50,bonus=rare?10:9;
+    return Object.freeze({id:'m3219_red_'+part,name:'红杏出墙·'+label,part,price:rare?50000:5000,points,
+      desc:rare?'虚构收藏徽记；在外观页以商品缩略图显示，不含实际用法。':'同系列绯红与暖金设计，独立装备加成。',
+      image:'assets/m3-catalog/studio219/'+part+'.webp',productSVG:svg(box,thumbArt||art||tokenArt),wearArt:art?worn(art,part):'',type:'equipment',kind:'style',adultOnly:true,
+      bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze({charm:bonus,appeal:bonus,flirt:bonus}),
+      buyLocation:'红杏工坊',targetLabel:'我的外观'});
+  }));
+  const workshopSupply=Object.freeze({
+    id:'m3219_body_token',name:'欲仙丸',part:'upper',price:20000,points:500,
+    desc:'虚构游戏消耗品。使用一次，基础身体值增加 500（不超过 1000），不占装备槽。',
+    image:'assets/m3-catalog/studio219/body-token.webp',wearArt:'',type:'consumable',kind:'daily',adultOnly:true,
+    bodyEffects:Object.freeze({upper:500}),statEffects:Object.freeze({}),buyLocation:'红杏工坊',targetLabel:'我的外观'
+  });
+  const byId=new Map([...catalog,...workshop,workshopSupply].map(row=>[row.id,row]));
   const legacyAdultArt=new Map(adultEquipment.filter(([id])=>id.startsWith('m321_')).map(([id,name])=>[name,byId.get(id)]));
   const movedUnderwear=['rta_lace_underwear','m321_pelvis_daily','m321_pelvis_style'].map(id=>byId.get(id));
   const oldSlotItem=(id,name)=>movedUnderwear.find(row=>id===row.id||(!id&&name===row.name));
@@ -336,17 +367,58 @@
   const productArt=(id,name,part)=>byId.get(id)||(part?((part==='pelvis'||part==='hips')&&oldSlotItem(id,name)||catalog.find(row=>row.part===part&&row.name===name)):legacyAdultArt.get(name));
   const N=()=>window.N2,I=()=>window.N2Items;
   const canView=(row,a)=>!row.adultOnly||Boolean(a?.age>=18&&window.HouseholdRelations?.adults(window.GameEngine));
-  const quote=(row,id)=>row.adultOnly?(N().adultFee(id,row.price)):row.price;
+  const quote=(row,id)=>(workshop.includes(row)||row===workshopSupply)?row.price:row.adultOnly?(N().adultFee(id,row.price)):row.price;
   function buy(actorId,key,source){
     const n=N(),a=n.actor(),row=byId.get(key);
     if(!row||!a||a.id!==actorId||!n.playable(a)||n.isNearDeath(actorId)||source!==n.walletMode(actorId))
       return {ok:false,msg:'主角或钱包已切换，或当前无法购买，请返回重试。'};
+    if(workshop.includes(row)||row===workshopSupply)return {ok:false,msg:'请前往红杏工坊定制。'};
     if(!canView(row,a))return {ok:false,msg:'仅限开启成人剧情的成年主角购买。'};
     if(I().getCount(key,actorId)>=999999)return {ok:false,msg:'持有数量已满，未扣款。'};
     if(!n.pay(quote(row,actorId),actorId,{source}))return {ok:false,msg:'余额不足，未扣款。'};
     I().addItem(key,1,actorId);
     return {ok:true,msg:'已购买「'+row.name+'」，已放入背包。请到「我的外观」使用。'};
   }
-  I().registerAll(catalog);
-  window.M3Clothing=Object.freeze({categories,kinds,catalog,buy,canView,quote,productArt,oldSlotItem});
+  const workshopOwned=(id,row)=>I().getCount(row.id,id)>0||window.M3Body?.slots(id)?.[row.part]?.id===row.id;
+  function orderWorkshop(actorId,keys){
+    const n=N(),a=n.actor(),e=window.GameEngine;
+    const fail=msg=>({ok:false,msg});
+    if(!a||a.id!==actorId||!n.playable(a)||n.isNearDeath(actorId)||!canView(workshop[0],a))return fail('仅开启成人剧情的成年当前角色可定制。');
+    const unique=[...new Set(Array.isArray(keys)?keys:[])];
+    if(!unique.length||unique.some(key=>!workshop.some(row=>row.id===key)))return fail('没有有效的定制项目。');
+    const rows=workshop.filter(row=>unique.includes(row.id)&&!workshopOwned(actorId,row));
+    if(!rows.length)return fail('所选装备已拥有或已穿戴，不重复扣费。');
+    const cost=rows.reduce((sum,row)=>sum+row.price,0);
+    if(n.balance(actorId,'personal')<cost)return fail('个人钱包余额不足，未扣款。');
+    const p=n.profile(actorId),priorItems=p.items,balance=p.personalBalance;
+    const bag={...priorItems};rows.forEach(row=>{bag[row.id]=1;});
+    try{
+      p.items=bag;p.personalBalance=balance-cost;
+      if(n.save()===false)throw Error('save failed');
+    }catch{
+      if(priorItems===undefined)delete p.items;else p.items=priorItems;
+      p.personalBalance=balance;
+      return fail('存档未写入，费用和道具均未变动。');
+    }
+    return {ok:true,msg:'已定制 '+rows.length+' 件，个人钱包支出 ¥'+cost.toLocaleString('zh-CN')+'。装备已放入背包。'};
+  }
+  function orderWorkshopSupply(actorId){
+    const n=N(),a=n.actor(),row=workshopSupply,fail=msg=>({ok:false,msg});
+    if(!a||a.id!==actorId||!n.playable(a)||n.isNearDeath(actorId)||!canView(row,a))return fail('仅开启成人剧情的成年当前角色可购买。');
+    const count=I().getCount(row.id,actorId);
+    if(count>=999999)return fail('持有数量已满，未扣款。');
+    if(n.balance(actorId,'personal')<row.price)return fail('个人钱包余额不足，未扣款。');
+    const p=n.profile(actorId),prior=p.items,balance=p.personalBalance;
+    try{
+      p.items={...prior,[row.id]:count+1};p.personalBalance=balance-row.price;
+      if(n.save()===false)throw Error('save failed');
+    }catch{
+      if(prior===undefined)delete p.items;else p.items=prior;
+      p.personalBalance=balance;
+      return fail('存档未写入，费用和道具均未变动。');
+    }
+    return {ok:true,msg:'已购买「'+row.name+'」，个人钱包支出 ¥'+row.price.toLocaleString('zh-CN')+'。请在我的外观中使用。'};
+  }
+  I().registerAll([...catalog,...workshop,workshopSupply]);
+  window.M3Clothing=Object.freeze({categories,kinds,catalog,workshop,workshopSupply,buy,canView,quote,productArt,oldSlotItem,workshopOwned,orderWorkshop,orderWorkshopSupply});
 })();
