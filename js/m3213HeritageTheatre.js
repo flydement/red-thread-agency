@@ -509,6 +509,7 @@
         (d.clues.size?'<ul>'+[...d.clues].map(label=>'<li>'+esc(label)+'</li>').join('')+'</ul>':'<p class="item-desc">尚未获得新线索。</p>')+'</details>'+
         '<section class="county-plan m3215-settlement m3217-settlement"><h4>累计结算预览</h4>'+
         kpiStrip(d.touched.size,d.privateCompleted.size,energy,health,clean)+
+        (()=>{const rx=window.M3Clothing?.workshopReaction?.(a.id,'theatre');return rx?'<p class="item-desc">套装联动（'+rx.count+'/'+rx.total+'）：'+esc(rx.text)+'</p>':'';})()+
         (d.index===6?'<p class="item-desc m3217-ending-note">预计终章收入 ¥'+endings[d.future].reward+' · 额外精力 −'+endings[d.future].energy+'</p>':'')+
         displayChoices()+
         actStatsMarkup(actCountsFrom(d.privateActLog),'自选项目统计','m3218ItemStats',false)+

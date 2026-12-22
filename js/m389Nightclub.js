@@ -220,6 +220,9 @@
     }else if(offered){
       tag='待选人与确认';
       const confirmations=[c.a,...people.filter(p=>selected.includes(p.id))];
+      const savedFocus=(()=>{try{return localStorage.getItem('rta_r4_club_last_focus')||'';}catch{return '';}})();
+      const savedFold=(()=>{try{return localStorage.getItem('rta_r4_club_confirm_open')==='1';}catch{return false;}})();
+      const effectiveFocus=focus||savedFocus;
       body=people.length?'<fieldset class="m390-club-confirm"><legend>可选对象 · '+people.length+' 位</legend>'+
         '<div class="m321810-club-grid">'+people.map(p=>'<label class="m390-club-check m396-guest-card"><input type="checkbox" data-m391-pick="'+esc(p.id)+'" '+(selected.includes(p.id)?'checked':'')+'>'+
         '<span class="m396-guest-face" aria-hidden="true">'+(window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'')+'</span>'+
@@ -228,12 +231,12 @@
         (selected.length&&Array.isArray(r.candidateIds)?
           '<p class="m390-club-note">本场可抽 1–'+D().clubLimit(selected.length)+' 次，有人确认后也可能不被抽中。每次只记一种共同接受的类型。</p>'+
           '<label class="n2-label">本场类型偏好 <select id="m392ClubFocus"><option value="">按普通权重抽</option>'+
-          eligibleFocus.map(k=>'<option value="'+esc(k)+'" '+(k===focus?'selected':'')+'>'+esc(D().actLabels[k])+'</option>').join('')+
+          eligibleFocus.map(k=>'<option value="'+esc(k)+'" '+(k===effectiveFocus?'selected':'')+'>'+esc(D().actLabels[k])+'</option>').join('')+
           '</select><small class="m390-club-note">只提高该类型权重，不会抽到对方未接受的类型。</small></label>':'')+
         (selected.length?D().activityMarkup(c.e,confirmations,{soberByFlow:true}):'')+
         '<label class="m390-club-check m390-club-protection"><input type="checkbox" id="m390Protection" '+(protection?'checked':'')+
         '><span><strong>使用安全措施</strong><small id="m390ProtectionStatus">'+esc(protectionLabel(protection))+'</small></span></label>'+
-        (selected.length?'<div class="m32188-confirm-wrap"><details class="m32188-confirm-fold" id="m389ConfirmFold">'+
+        (selected.length?'<div class="m32188-confirm-wrap"><details class="m32188-confirm-fold" id="m389ConfirmFold"'+(savedFold?' open':'')+'>'+
           '<summary class="m32188-confirm-summary"><span class="m32188-confirm-title" id="m389ConfirmSummaryText">你和每位选中对象分别确认</span>'+
           '<button type="button" id="m389ConfirmAll" class="btn-subtle m32188-confirm-all">一键全选</button></summary>'+
           '<div class="m32188-confirm-list">'+confirmations.map(p=>check(p,'data-m389-clear',inputs.ids?.includes(p.id),'我已清醒，自愿同意本次邀约和上述安全措施选项。')).join('')+
@@ -249,6 +252,8 @@
       '<h2 class="section-heading" id="m389ClubTitle">夜店小酌 · 散场再约</h2></div>'+button('m389ClubBack','返回负责人')+
       '</header><div class="m390-club-body">'+(window.M394Theatre?button('m394TheatreOpen','夜店剧场小表演','btn-jade'):'')+body+feedback+'</div></section>','n2-street-modal');
     const root=document.getElementById('m389Club'),at=id=>root.querySelector('#'+id);
+    at('m389ConfirmFold')?.addEventListener('toggle',()=>{try{localStorage.setItem('rta_r4_club_confirm_open',at('m389ConfirmFold').open?'1':'0');}catch{}});
+    at('m392ClubFocus')?.addEventListener('change',()=>{try{localStorage.setItem('rta_r4_club_last_focus',at('m392ClubFocus').value||'');}catch{}});
     const inputsFor=key=>[...root.querySelectorAll('['+key+']')];
     const chosen=key=>inputsFor(key).filter(i=>i.checked).map(i=>i.getAttribute(key));
     const snapshot=()=>({ids:chosen('data-m389-clear'),selected:chosen('data-m391-pick'),

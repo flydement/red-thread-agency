@@ -366,6 +366,7 @@
       '<div class="county-choices">'+button('m3169Watch','我是观众','btn-primary')+button('m3169Perform','我要登台')+'</div>';
     ui.openModal('<section id="m3169Industry" class="m394-theatre"><h2 class="section-heading">'+TITLE+'</h2><div class="m390-club-body">'+
       '<p class="item-desc">这是成年角色的虚构舞台演出，画面淡出。道具节目只用舞台仿制品，不进行真实操作。</p>'+
+      (()=>{const rx=window.M3Clothing?.workshopReaction?.(c.a.id,'theatre');return rx?'<p class="item-desc">套装联动（'+rx.count+'/'+rx.total+'）：'+esc(rx.text)+'</p>':'';})()+
       body+'<p id="m3169Feedback" class="item-desc" role="status">'+esc(msg)+'</p>'+toolbar+'</div></section>','n2-street-modal');
     const root=document.getElementById('m3169Industry');
     const f=id=>root.querySelector('#'+id), active=()=>root.isConnected&&N().actor()?.id===en&&now()&&E().state===c.s;

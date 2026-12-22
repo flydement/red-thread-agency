@@ -1391,6 +1391,10 @@
             if (eng.isPoliceJob && eng.isUnderworldJob && ((eng.isPoliceJob(male.job) && eng.isUnderworldJob(female.job)) || (eng.isPoliceJob(female.job) && eng.isUnderworldJob(male.job)))) {
               banners.push(`<p class="advice-line" style="margin:4px 0 8px;border-left-color:#b81d24;background:rgba(184,29,36,0.10);"><strong>🚨 警匪禁忌预警</strong>：一方是警务人员，另一方涉足江湖黑社会！贸然领证结婚将当场触发协查抓捕导致婚礼失败！</p>`);
             }
+            const outfitRx = window.M3Clothing?.workshopReaction?.(male.id, 'date') || window.M3Clothing?.workshopReaction?.(female.id, 'date');
+            if (outfitRx) {
+              banners.push(`<p class="advice-line" style="margin:4px 0 8px;border-left-color:#963b4a;background:rgba(150,59,74,0.08);"><strong>套装联动（${outfitRx.count}/${outfitRx.total}）</strong>：${this.escapeAttr(outfitRx.text)}</p>`);
+            }
             return banners.join('');
           })()}
           <p class="advice-line">${pair.gapAdvice}</p>
@@ -1517,6 +1521,15 @@
           }
         });
       });
+
+      if (window.R4Worker?.scorePairs && males.length && rightPool.length) {
+        const snapshot = s;
+        window.R4Worker.scorePairs(males, rightPool, { limit: 10, channel: 'matchboardPairs' }).promise.then(answer => {
+          if (answer?.ok && !answer.cancelled && window.GameEngine?.state === snapshot) {
+            this.workerTopPairs = answer.result;
+          }
+        });
+      }
 
       const cycleTopBtn = document.getElementById('btnCycleTopMatch');
       if (cycleTopBtn) {

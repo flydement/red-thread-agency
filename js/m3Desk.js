@@ -214,7 +214,20 @@
     const {items} = e.getDailyTodoData();
     const buckets = [[],[],[]];
     for (const item of items) buckets[item.tone==='danger'?0:item.priority<=20?1:2].push(item);
-    body.innerHTML = ['紧急','优先','日常'].map((title,i)=>`<details ${i===buckets.findIndex(b=>b.length)?'open':''}><summary>${title} · ${buckets[i].length}</summary><div></div></details>`).join('');
+    const savedOpen = (() => { try { return JSON.parse(localStorage.getItem('rta_r4_desk_todo_open') || 'null'); } catch { return null; } })();
+    const firstNonEmpty = buckets.findIndex(b=>b.length);
+    body.innerHTML = ['紧急','优先','日常'].map((title,i)=>{
+      const isOpen = Array.isArray(savedOpen) ? Boolean(savedOpen[i]) : (i===firstNonEmpty);
+      return `<details data-todo-bucket="${i}" ${isOpen?'open':''}><summary>${title} · ${buckets[i].length}</summary><div></div></details>`;
+    }).join('');
+    body.querySelectorAll('details[data-todo-bucket]').forEach(el=>{
+      el.addEventListener('toggle',()=>{
+        try {
+          const states = [...body.querySelectorAll('details[data-todo-bucket]')].map(d=>d.open);
+          localStorage.setItem('rta_r4_desk_todo_open', JSON.stringify(states));
+        } catch {}
+      });
+    });
     body.querySelectorAll('details div').forEach((panel,i)=>{
       let count = 0;
       const more = document.createElement('button');
