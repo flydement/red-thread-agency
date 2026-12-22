@@ -314,6 +314,26 @@
     opted.set(e,seen);queueMicrotask(()=>{if(opted.get(e)===seen)opted.delete(e);});
     return '';
   }
+  function lowWearList(e,plans){
+    const items=[];
+    for(const [person,loss] of plans||[]){
+      if(!person||!loss)continue;
+      const current=read(e,person.id);
+      const rows=[{id:'overall',label:'个人',value:current.overall,loss:loss.overall.health},
+        ...current.parts.map(p=>({...p,loss:loss.parts[p.id]?.health||0}))];
+      for(const row of rows)if(row.loss&&row.value>0){
+        const next=Math.max(0,row.value-row.loss);
+        if(next<=20)items.push({key:person.id+'::'+row.id,text:person.name+' · '+row.label+'：'+row.value+' → '+next});
+      }
+    }
+    return items;
+  }
+  function preConfirm(e,items){
+    const seen=opted.get(e)||new Set();
+    for(const item of items||[])if(item?.key)seen.add(item.key);
+    opted.set(e,seen);
+    queueMicrotask(()=>{if(opted.get(e)===seen)opted.delete(e);});
+  }
   function preview(e,person,counts,n,stage=false){return [person,charges(counts,n,stage)];}
   // Editable labels for parts whose cleanliness reaches 0 (adult profiles only).
   // Labels for parts whose health reaches 0 (adult profiles only).
@@ -456,5 +476,5 @@
     profile.health174={...profile.health174,activeClinicQueue:nextQueue};
     return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},advanced,completed,totalCost};
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
 })();

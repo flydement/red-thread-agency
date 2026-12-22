@@ -473,8 +473,35 @@
       if(!confirm)return;
       if(reset){agree.clear();trio.clear();}
       const ids=[star?.id,...(pass?[c.a.id,...joined]:chosen)].filter(Boolean);
-      confirm.innerHTML=ids.length?'<fieldset><legend>逐位确认本场参与</legend>'+ids.map(id=>
-        '<label class="county-opt"><input type="checkbox" data-m3169-confirm value="'+esc(id)+'" '+(agree.has(id)?'checked':'')+'> '+esc(personName(id))+' · 本人确认</label>').join('')+'</fieldset>':'';
+      const confirmDone=ids.filter(id=>agree.has(id)).length;
+      const confirmOpen=(()=>{try{return localStorage.getItem('rta_r4_industry_confirm_open')!=='0';}catch{return true;}})();
+      confirm.innerHTML=ids.length?'<div class="m32188-confirm-wrap"><details class="m32188-confirm-fold" id="m3169ConfirmFold"'+(confirmOpen?' open':'')+'>'+
+        '<summary class="m32188-confirm-summary">'+
+          '<span class="m32188-confirm-title" id="m3169ConfirmSummaryText">逐位确认本场参与（已确认 '+confirmDone+'/'+ids.length+'）</span>'+
+          '<button type="button" id="m3169ConfirmAll" class="btn-subtle m32188-confirm-all">'+(confirmDone===ids.length?'取消全选':'一键全选')+'</button>'+
+        '</summary>'+
+        '<div class="m32188-confirm-list">'+ids.map(id=>
+          '<label class="county-opt"><input type="checkbox" data-m3169-confirm value="'+esc(id)+'" '+(agree.has(id)?'checked':'')+'> '+esc(personName(id))+' · 本人确认</label>').join('')+
+        '</div></details></div>':'';
+      const syncConfirmHeader=()=>{
+        const boxes=[...confirm.querySelectorAll('[data-m3169-confirm]')];
+        const done=boxes.filter(x=>x.checked).length;
+        const txt=confirm.querySelector('#m3169ConfirmSummaryText');
+        const allBtn=confirm.querySelector('#m3169ConfirmAll');
+        if(txt)txt.textContent='逐位确认本场参与（已确认 '+done+'/'+boxes.length+'）';
+        if(allBtn){allBtn.disabled=!boxes.length;allBtn.textContent=boxes.length&&done===boxes.length?'取消全选':'一键全选';}
+      };
+      confirm.querySelector('#m3169ConfirmFold')?.addEventListener('toggle',ev=>{
+        try{localStorage.setItem('rta_r4_industry_confirm_open',ev.target.open?'1':'0');}catch{}
+      });
+      confirm.querySelector('#m3169ConfirmAll')?.addEventListener('click',ev=>{
+        ev.preventDefault();ev.stopPropagation();
+        if(!active())return;
+        const boxes=[...confirm.querySelectorAll('[data-m3169-confirm]')];
+        const check=boxes.some(x=>!x.checked);
+        for(const box of boxes){box.checked=check;toggle(agree,box.value,check);}
+        syncConfirmHeader();
+      });
       const activeCast=[...(selectedCrew?[selectedCrew.id]:[]),...(pass?.join?[c.a.id]:[]),...joined];
       const preview=document.createElement('p');
       preview.className='item-desc';preview.dataset.wearPreview='yes';
@@ -503,7 +530,17 @@
         activeCast.map(id=>'<label class="county-opt"><input type="checkbox" data-m3169-trio value="'+esc(id)+'" '+(trio.has(id)?'checked ':'')+
         (forced.includes(id)?'disabled':'')+'> '+esc(personName(id))+'</label>').join('')+'</fieldset>':'';
     }
-    if(confirm)confirm.onchange=ev=>{if(active()&&ev.target.matches('[data-m3169-confirm]'))toggle(agree,ev.target.value,ev.target.checked);};
+    if(confirm)confirm.onchange=ev=>{
+      if(active()&&ev.target.matches('[data-m3169-confirm]')){
+        toggle(agree,ev.target.value,ev.target.checked);
+        const boxes=[...confirm.querySelectorAll('[data-m3169-confirm]')];
+        const done=boxes.filter(x=>x.checked).length;
+        const txt=confirm.querySelector('#m3169ConfirmSummaryText');
+        const allBtn=confirm.querySelector('#m3169ConfirmAll');
+        if(txt)txt.textContent='逐位确认本场参与（已确认 '+done+'/'+boxes.length+'）';
+        if(allBtn){allBtn.disabled=!boxes.length;allBtn.textContent=boxes.length&&done===boxes.length?'取消全选':'一键全选';}
+      }
+    };
     if(trioBox)trioBox.onchange=ev=>{if(active()&&ev.target.matches('[data-m3169-trio]')){
       if(ev.target.checked&&trio.size>=2){ev.target.checked=false;return;}
       toggle(trio,ev.target.value,ev.target.checked);sync();}};
@@ -555,9 +592,43 @@
     });
     on('m3169Program','change',()=>{rule();sync(true);});rule();sync();
     on('m3169Finish','click',()=>{
-      const out=finish({mode:pass?'watch':'perform',keys:getKeys(),trio:[...trio],audience:[...chosen],interact:[...joined],
-        confirmed:[...agree],serial:pass?.serial,performStamp:c.book.shows||0});
-      if(out.ok){ui.renderAll();open(ui,back,'',out.msg);}else show(out);
+      const payload={mode:pass?'watch':'perform',keys:getKeys(),trio:[...trio],audience:[...chosen],interact:[...joined],
+        confirmed:[...agree],serial:pass?.serial,performStamp:c.book.shows||0};
+      const runFinish=()=>{
+        const out=finish(payload);
+        if(out.ok){ui.renderAll();open(ui,back,'',out.msg);}else show(out);
+      };
+      const health=window.M3174ProfileHealth;
+      if(star&&payload.keys.length&&health?.lowWearList&&health?.preConfirm){
+        const byId=new Map([...available,...nearby(),c.a,...(selectedCrew?[selectedCrew]:[])].map(p=>[p.id,p]));
+        const peers=[...(selectedCrew?[selectedCrew.id]:[]),...(pass?.join?[c.a.id]:[]),...joined].filter(id=>byId.has(id));
+        const trioPlan=exactTrio(payload.keys)&&peers.length>2?[...trio].filter(id=>byId.has(id)):peers;
+        const records=experiencePlan(c.e,star,peers,byId,payload.keys);
+        if(!records.error){
+          const lowItems=health.lowWearList(c.e,industryWear(star,peers,byId,payload.keys,trioPlan,records));
+          if(lowItems.length){
+            document.getElementById('m3169LowWearDialog')?.remove();
+            const d=document.createElement('dialog');
+            d.id='m3169LowWearDialog';
+            d.className='m344-purchase-dialog';
+            d.setAttribute('aria-labelledby','m3169LowWearTitle');
+            d.innerHTML='<h3 id="m3169LowWearTitle" style="color:#a01c1c;margin-top:0">⚠ 低健康度提示</h3>'+
+              '<p class="item-desc">本次可能耗损低健康部位：</p>'+
+              '<ul class="m391-club-types" style="background:#fbe2df;border-radius:8px;padding:8px 12px;margin:8px 0;">'+
+              lowItems.map(it=>'<li style="color:#a01c1c;font-weight:600">'+esc(it.text)+'</li>').join('')+'</ul>'+
+              '<p class="item-desc">仍要继续？此确认不代替参与者本人同意。</p>'+
+              '<div class="county-choices">'+button('m3169LowWearCancel','取消')+button('m3169LowWearOk','确认继续','btn-primary')+'</div>';
+            root.append(d);
+            const close=()=>{d.close();d.remove();};
+            d.querySelector('#m3169LowWearCancel').onclick=close;
+            d.addEventListener('cancel',ev=>{ev.preventDefault();close();});
+            d.querySelector('#m3169LowWearOk').onclick=()=>{close();health.preConfirm(c.e,lowItems);runFinish();};
+            d.showModal();
+            return;
+          }
+        }
+      }
+      runFinish();
     });
   }
   window.M3169IndustryStage=Object.freeze({programs,worker,qualified,clear,quote,buy,discard,finish,open,fillCast,prefKey,programAllowed,canInvite,acceptCrew,dialog});
