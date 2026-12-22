@@ -68,7 +68,7 @@
       '<p class="item-desc" data-shen-type>沈老今日指定：「'+esc(label)+'」。</p>'+
       '<p class="item-desc">每天从普通和特殊类型中指定一项。主角接受范围须开启此项，双方确认并完成后，当天可重复进入。不收费用。</p>'+
       (q.ok?'<p class="item-desc">预计消耗精力 '+q.energy+' 点。</p>'+
-        '<p class="item-desc">扣减预览：'+esc(q.preview)+'</p>'+
+        (q.preview?'<details class="m32189-wear-fold"><summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+(q.risk.length?'<span class="m32189-wear-low">健康偏低</span>':'展开查看明细')+'</span></summary><div class="m32189-wear-body"><p class="item-desc" style="margin:0;">'+esc(q.preview)+'</p></div></details>':'')+
         (q.risk.length?'<p class="item-desc">健康度提醒：'+esc(q.risk.map(r=>r.label+' '+r.value+' → '+Math.max(0,r.value-r.loss)).join('；'))+'。</p>':'')+
         '<fieldset><legend>双方分别确认</legend><label class="county-opt"><input type="checkbox" data-shen-agree> 沈老同意</label>'+
         '<label class="county-opt"><input type="checkbox" data-actor-agree> 我同意</label>'+

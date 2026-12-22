@@ -459,9 +459,17 @@
       const trioPlan=exactTrio(types)&&peers.length>2?[...trio].filter(id=>byId.has(id)):peers;
       if(star&&types.length){
         const records=experiencePlan(c.e,star,peers,byId,types);
-        const info=!records.error&&window.M3174ProfileHealth?.describeWear(c.e,industryWear(star,peers,byId,types,trioPlan,records));
-        preview.textContent=info?'扣减预览：'+info:(records.error||'');
-        if(preview.textContent)confirm.append(preview);
+        if(records.error){
+          preview.textContent=records.error;
+          confirm.append(preview);
+        }else if(window.M3174ProfileHealth?.renderWearDetails){
+          const fold=document.createElement('details');fold.className='m32189-wear-fold';fold.dataset.wearPreview='yes';
+          const sum=document.createElement('summary');sum.className='m32189-wear-summary';
+          sum.innerHTML='<span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">展开查看明细</span>';
+          const box=document.createElement('div');box.className='m32189-wear-body';
+          window.M3174ProfileHealth.renderWearDetails(box,c.e,industryWear(star,peers,byId,types,trioPlan,records));
+          if(box.childNodes.length){fold.append(sum,box);confirm.append(fold);}
+        }
       }
       if(!trioBox)return;
       const showTrio=exactTrio(getKeys())&&activeCast.length>2;

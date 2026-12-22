@@ -2253,8 +2253,11 @@
             ...before.health.parts.map(p=>({...p,loss:wear.parts[p.id]?.health||0}))]
             .filter(p=>p.loss>0&&p.value-p.loss<=20);
           request.querySelector('[data-scrub-detail]').textContent='完成 '+count+' 次「'+activityLabel+'」才继续搓澡。额外互动不扣整洁度。确认后支付 '+cash(cost)+'。';
-          request.querySelector('[data-scrub-health]').textContent='扣减预览：精力 −'+plan.energy+'；'+
-            health.describeWear(e,[[actor,wear]])+(risk.length?'。健康度提醒：有部位将降至 20 或以下，同意即确认继续。':'。');
+          const scrubBox=request.querySelector('[data-scrub-health]');
+          const scrubText=health.describeWear(e,[[actor,wear]]);
+          const escScrub=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+          scrubBox.innerHTML='<div>预计消耗精力 −'+plan.energy+' 点'+(risk.length?' · <span class="m32189-wear-low">健康偏低</span>':'')+'</div>'+
+            (scrubText?'<details class="m32189-wear-fold" style="margin-top:6px;"><summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+(risk.length?'含低健康提醒':'展开查看明细')+'</span></summary><div class="m32189-wear-body"><p class="item-desc" style="margin:0;">'+escScrub(scrubText)+'</p></div></details>':'');
           pending=plan;refresh();request.showModal();requestTitle.focus({preventScroll:true});
         }
         form.addEventListener('submit',event=>{event.preventDefault();order(false);});
