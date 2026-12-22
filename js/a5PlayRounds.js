@@ -1,5 +1,5 @@
 'use strict';
-// A5.3 playable rounds: enter, choose, resolve, follow up. Structure only.
+// A5.4 playable rounds: meets, interacts, gatherings, contests, family limits.
 (()=>{
   const MIN_AGE=21;
   const E=()=>window.GameEngine,N=()=>window.N2,S=()=>E().state;
@@ -7,20 +7,72 @@
   const count=x=>Number.isSafeInteger(x)&&x>=0?x:0;
   const esc=x=>window.GameUI?.escapeAttr?window.GameUI.escapeAttr(String(x??'')):String(x??'');
   const good=msg=>({ok:true,msg}),bad=msg=>({ok:false,msg});
-  const ordinary={hand:'手',oral:'口',chest:'胸',foot:'足',vaginal:'阴部',anal:'肛',sm:'调教',exposure:'露出'};
-  const special={fist:'特殊·拳',dog:'特殊·犬道具',horse:'特殊·马道具',servitude:'特殊·自愿扮演',urine:'特殊·饮用',swallow:'特殊·吞咽',scope:'特殊·检查',wax:'特殊·滴蜡',props:'特殊·道具',intoxication:'特殊·清醒确认'};
-  const categoryNames={...ordinary,...special};
+  const ordinary={hand:'手',chest:'胸',foot:'足'};
+  const categoryNames={...ordinary};
+  const blockedCats=['exposure','oral','vaginal','anal','sm','urine','props','wax','fist','dog','horse','servitude','swallow','scope','intoxication'];
   const venues={
-    teahouse:{name:'茶馆夜谈',period:2,scene:'teahouse',cats:['hand','oral','chest']},
-    nightmarket:{name:'夜市停留',period:2,scene:'nightmarket',cats:['hand','exposure','foot']},
-    park:{name:'公园停留',period:null,scene:'park',cats:['exposure','foot','chest']},
+    teahouse:{name:'茶馆夜谈',period:2,scene:'teahouse',cats:['hand','chest']},
+    nightmarket:{name:'夜市停留',period:2,scene:'nightmarket',cats:['hand','foot']},
+    park:{name:'公园停留',period:null,scene:'park',cats:['foot','chest','hand']},
     bath:{name:'澡堂一楼',period:null,scene:'bath',cats:['chest','foot','hand']},
-    club:{name:'夜店门口',period:2,scene:'nightclub',cats:['exposure','sm','props']},
-    hotel:{name:'酒店大堂',period:null,scene:'hotel',cats:['hand','oral','vaginal']},
-    school:{name:'怡红院练习',period:null,scene:'school',cats:Object.keys(categoryNames)}
+    club:{name:'夜店门口',period:2,scene:'nightclub',cats:['hand','chest']},
+    hotel:{name:'酒店大堂',period:null,scene:'hotel',cats:['hand','chest']},
+    school:{name:'怡红院练习',period:null,scene:'school',cats:['hand','chest','foot']},
+    gallery:{name:'艺术馆停留',period:null,scene:'gallery',cats:['hand','chest']},
+    market:{name:'市场同行',period:null,scene:'market',cats:['hand','foot']},
+    shop:{name:'商业街停留',period:null,scene:'shop',cats:['hand','chest']},
+    industrial:{name:'工业区停留',period:null,scene:'industrial',cats:['foot','hand']},
+    clothing:{name:'服装店试衣约定',period:null,scene:'clothing',cats:['chest','hand']},
+    oldtown:{name:'古城夜谈',period:2,scene:'old_town_lane',cats:['hand','chest']},
+    station:{name:'车站停留',period:null,scene:'station',cats:['hand','foot']},
+    milktea:{name:'奶茶店停留',period:null,scene:'milktea',cats:['hand','chest']},
+    teachers:{name:'教师区停留',period:null,scene:'teachers',cats:['hand','chest']},
+    mahjong:{name:'棋牌室停留',period:null,scene:'mahjong',cats:['hand','foot']},
+    dock:{name:'码头停留',period:null,scene:'dock_billiards',cats:['hand','foot']}
   };
-  const followChoices={visit:'回访',again:'改日再约',stop:'到此为止'};
+  const meetKinds={
+    private:{name:'私约',need:1,max:1,partner:'none',public:false,venues:['hotel','teahouse','bath','gallery']},
+    publicMeet:{name:'公约',need:1,max:1,partner:'none',public:true,venues:['park','nightmarket','club','teahouse','market']},
+    anonymous:{name:'匿名约',need:1,max:1,partner:'none',public:false,anon:true,venues:['club','hotel','nightmarket']},
+    duo:{name:'双人活动',need:1,max:1,partner:'none',public:false,venues:['hotel','park','teahouse','bath','club','gallery']},
+    multi:{name:'多人活动',need:2,max:4,partner:'none',public:false,venues:['club','hotel','park','shop']},
+    group:{name:'群体活动',need:4,max:7,partner:'none',public:true,venues:['club','nightmarket','park','market']},
+    withPartner:{name:'带着伴侣',need:0,max:1,partner:'join',public:false,venues:['hotel','park','teahouse','club','gallery']},
+    swap:{name:'交换伴侣',need:2,max:2,partner:'swap',public:false,venues:['hotel','club']},
+    secret:{name:'瞒着伴侣',need:1,max:1,partner:'hide',public:false,venues:['hotel','teahouse','bath']}
+  };
+  const pactKinds={outing:'共同出行约定',pause:'互相暂停约定',talk:'定期谈心约定'};
+  const interactModes={
+    chat:{name:'只聊天',venues:['teahouse','park','shop','gallery'],needPartner:false,anon:false,public:false},
+    task:{name:'一起做事',venues:['market','industrial','shop','gallery'],needPartner:false,anon:false,public:false},
+    alone:{name:'单独相处',venues:['hotel','teahouse','bath','gallery'],needPartner:false,anon:false,public:false},
+    publicWalk:{name:'公开同行',venues:['park','nightmarket','market','shop'],needPartner:false,anon:false,public:true},
+    anonContact:{name:'匿名联络',venues:['club','nightmarket','hotel'],needPartner:false,anon:true,public:false},
+    withPartnerWalk:{name:'带伴侣同行',venues:['park','teahouse','gallery','hotel'],needPartner:true,anon:false,public:true},
+    pair:{name:'双方',venues:['teahouse','park','hotel','gallery','shop'],need:1,max:1,needPartner:false,anon:false,public:false,size:'pair'},
+    multiParty:{name:'多方',venues:['club','park','market','shop','hotel'],need:2,max:4,needPartner:false,anon:false,public:false,size:'multi'},
+    swapParty:{name:'交换',venues:['hotel','club','teahouse'],need:2,max:2,needPartner:true,anon:false,public:false,size:'swap'},
+    gather:{name:'聚会',venues:['teahouse','park','hotel','club','gallery','shop','market'],need:1,max:6,needPartner:false,anon:false,public:false,size:'gather'},
+    contest:{name:'比赛',venues:['park','club','hotel','gallery','nightmarket','teahouse'],need:1,max:5,needPartner:false,anon:false,public:false,size:'contest'},
+    familyGather:{name:'家庭聚会',venues:['teahouse','park','shop','gallery','hotel'],need:1,max:6,needPartner:false,anon:false,public:false,size:'family'},
+    shareThird:{name:'分享小三',venues:['teahouse','hotel','park','gallery'],need:1,max:1,needPartner:true,anon:false,public:false,size:'share'},
+    carMeet:{name:'车上',venues:['park','market','shop','hotel','nightmarket'],need:1,max:1,needPartner:false,anon:false,public:false,size:'car'},
+    parkMeet:{name:'公园',venues:['park'],need:1,max:1,needPartner:false,anon:false,public:false,size:'place'},
+    stationMeet:{name:'车站',venues:['station'],need:1,max:1,needPartner:false,anon:false,public:false,size:'place'},
+    foreignMeet:{name:'与外国人',venues:['park','station','hotel','teahouse','gallery'],need:1,max:1,needPartner:false,anon:false,public:false,size:'foreign'},
+    elderMeet:{name:'与老年人',venues:['park','teahouse','shop','gallery','station'],need:1,max:1,needPartner:false,anon:false,public:false,size:'elder'},
+    sameMeet:{name:'与同性',venues:['park','teahouse','hotel','gallery','station'],need:1,max:1,needPartner:false,anon:false,public:false,size:'same'},
+    jobMeet:{name:'与不体面工作的人',venues:['park','teahouse','nightmarket','station','shop'],need:1,max:1,needPartner:false,anon:false,public:false,size:'job'},
+    milkteaMeet:{name:'奶茶店',venues:['milktea'],need:1,max:1,needPartner:false,anon:false,public:false,size:'place'},
+    mahjongMeet:{name:'棋牌室',venues:['mahjong'],need:1,max:1,needPartner:false,anon:false,public:false,size:'place'},
+    dockMeet:{name:'码头',venues:['dock'],need:1,max:1,needPartner:false,anon:false,public:false,size:'place'}
+  };
+  const roughJobs=['脱衣舞女','黑市掮客','地下赌场跑腿','假货推销员','失足妇女','黑社会','夜场表演','陪侍'];
+  const cosplayRoles={stage:'舞台角色',daily:'日常角色',style:'风格角色',owned:'已装备服装'};
+  const onlineModes={private:'私约',anonymous:'匿名',publicMeet:'公开'};
+  const followChoices={visit:'回访',again:'改日再约',stop:'到此为止',confess:'坦白',hide:'继续不说明',talk:'事后谈心',pause:'暂停一周'};
   const letterChoices={today:'今日处理',later:'改日再回',skip:'跳过并记下'};
+  const urgeChoices={refuse:'拒绝这次冲动',ordinary:'改做普通往来',help:'寻求帮助',pause:'暂停一周',accept:'按冲动去开回合'};
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
   const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE;
   function actor(){return N()?.actor?.()||null;}
@@ -40,6 +92,13 @@
     if(!obj(r.rounds))r.rounds={};
     if(!Array.isArray(r.followups))r.followups=[];
     if(!obj(r.practice))r.practice={};
+    if(!obj(r.meets))r.meets={};
+    if(!obj(r.urge))r.urge={};
+    if(!obj(r.interacts))r.interacts={};
+    if(!Array.isArray(r.onlineInbox))r.onlineInbox=[];
+    if(!Array.isArray(r.gatherInbox))r.gatherInbox=[];
+    if(!Array.isArray(r.contestInbox))r.contestInbox=[];
+    if(!Array.isArray(r.familyInbox))r.familyInbox=[];
     return r;
   }
   function transact(fn){
@@ -52,8 +111,8 @@
   }
   function accepted(id){
     const saved=S().m36Experience?.[key(id)]?.accepted386;
-    if(Array.isArray(saved))return saved.filter(k=>Object.hasOwn(categoryNames,k));
-    return ['hand','oral','chest','foot','vaginal'];
+    if(Array.isArray(saved))return saved.filter(k=>Object.hasOwn(categoryNames,k)&&!blockedCats.includes(k));
+    return ['hand','chest','foot'];
   }
   function preferred(id){
     const list=window.M386ExperienceDetails?.preference?.(E(),id);
@@ -76,9 +135,43 @@
     const a=actor();if(!a)return [];
     return (N().people?.()||[]).filter(p=>p&&p.id!==a.id&&ageOk(p)&&N().playable?.(p)&&N().known?.(p.id));
   }
+  function person(id){return N()?.lookup?.(id)||null;}
+  function currentPartner(id=actor()?.id){
+    const s=S();
+    const m=(s.marriages||[]).find(row=>row&&!E().isMarriageArchived?.(row)&&[row.male?.id,row.female?.id].includes(id));
+    const d=m?null:(s.dating||[]).find(row=>row&&[row.male?.id,row.female?.id].includes(id));
+    const pair=m||d;if(!pair)return null;
+    const other=pair.male?.id===id?pair.female:pair.male;
+    const full=person(other?.id)||other;
+    if(!full?.id)return null;
+    return {id:full.id,name:full.name||other.name,age:full.age,kind:m?'marriage':'dating',pair};
+  }
+  function partnerSpace(){
+    const board=desk()?.read?.(actor()?.id);
+    const invite=window.M3PartnerInvites?.view?.()||window.M3PartnerInvites?.viewAs?.(actor()?.id);
+    return Number(invite?.spaceDays)||0;
+  }
   function openRound(){
     const r=read().rounds?.current;
     return obj(r)&&r.status==='open'?r:null;
+  }
+  function urgeOn(){return read().urge?.on===true;}
+  function urgeCount(){
+    const u=read().urge||{};
+    return u.countDay===S().day?count(u.count):0;
+  }
+  function urgeBlocked(){
+    if(!urgeOn())return '';
+    if(Number.isSafeInteger(read().urge?.cooldownUntil)&&S().day<=read().urge.cooldownUntil)return '性瘾冷却中，今天只保留拒绝、求助和普通往来。';
+    if(urgeCount()>=2)return '今日冲动次数已满，进入冷却。可拒绝、求助或改做普通往来。';
+    return '';
+  }
+  function noteUrgeUse(){
+    if(!urgeOn())return;
+    const r=edit();
+    const n=r.urge.countDay===S().day?count(r.urge.count)+1:1;
+    r.urge.countDay=S().day;r.urge.count=n;
+    if(n>=2)r.urge.cooldownUntil=S().day;
   }
   function gate(kind){
     const a=actor();
@@ -86,7 +179,9 @@
     if(N().isNearDeath?.(a.id))return '当前健康状态不能开始回合。';
     if((N().getEnergy?.(a.id)??1)<=0)return '精力不足，今天不能开始回合。';
     if(paused())return '本周处于处理期，只保留谈心和普通往来。';
-    if(openRound()&&openRound().kind!==kind)return '还有未结束的回合，请先完成或取消。';
+    if(openRound()&&openRound().kind!==kind&&openRound().meet!==kind)return '还有未结束的回合，请先完成或取消。';
+    const urge=urgeBlocked();
+    if(urge&&kind!=='urge'&&kind!=='follow'&&kind!=='letter')return urge;
     return '';
   }
   function start(kind,extra={}){
@@ -98,7 +193,7 @@
     if(kind==='practice'){
       const cat=extra.category;
       if(!Object.hasOwn(categoryNames,cat))return bad('请选择一项分类。');
-      if(!accepted(actor().id).includes(cat))return bad('这项分类不在你的接受范围里，不能开始练习。');
+      if(blockedCats.includes(cat)||!accepted(actor().id).includes(cat))return bad('这项分类不在你的接受范围里，不能开始练习。');
       if(rec.practice?.[cat]===S().day)return bad('这项分类今天已经练过，明天可以再来。');
     }
     if(venue&&rec.rounds?.[kind]===S().day)return bad(venue.name+'今天已经完成，明天可以再开一回。');
@@ -106,6 +201,86 @@
       const r=edit();
       r.rounds.current={id:kind+'-'+S().day,kind,day:S().day,step:'choose',category:extra.category||'',peerId:'',venue:venue?.scene||kind,status:'open'};
       return good('已进入回合。请选择动作。');
+    });
+  }
+  function startMeet(meet,extra={}){
+    const spec=meetKinds[meet];
+    if(!spec)return bad('没有这种约法。');
+    const block=gate(meet);if(block)return bad(block);
+    if(read().meets?.[meet]===S().day)return bad(spec.name+'今天已经处理过，明天可以再约。');
+    const partner=currentPartner();
+    if((spec.partner==='join'||spec.partner==='swap'||spec.partner==='hide')&&!partner)return bad(spec.name+'需要当前有满 21 岁的现任伴侣。');
+    if(partner&&(spec.partner==='join'||spec.partner==='swap'||spec.partner==='hide')){
+      const p=person(partner.id);
+      if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+    }
+    if(spec.partner==='join'&&partnerSpace()>0)return bad('留白期内不能带着伴侣进入这项安排。');
+    return transact(()=>{
+      noteIgnoredUrge();
+      const r=edit();
+      r.rounds.current={id:meet+'-'+S().day,kind:'meet',meet,day:S().day,step:'setup',category:extra.category||'',peerIds:[],venue:'',status:'open',partnerId:partner?.id||''};
+      return good('已进入'+spec.name+'。请选择场所、分类和对象。对方可以拒绝，你也可以取消。');
+    });
+  }
+  function startCosplay(){
+    const block=gate('cosplay');if(block)return bad(block);
+    if(read().rounds?.cosplay===S().day)return bad('今天已经完成一次 cosplay 回合，明天可以再来。');
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={id:'cosplay-'+S().day,kind:'cosplay',day:S().day,step:'setup',role:'',venue:'',peerId:'',category:'chest',status:'open'};
+      return good('已进入 cosplay 回合。请选服装或角色、场所或线上，以及对象。');
+    });
+  }
+  function startOnline(extra={}){
+    const block=gate('online');if(block)return bad(block);
+    return transact(()=>{
+      seedInbox();
+      const r=edit();
+      r.rounds.current={id:'online-'+S().day,kind:'online',day:S().day,step:'setup',mode:extra.mode||'private',peerId:extra.peerId||'',inviteId:extra.inviteId||'',status:'open'};
+      return good('已打开线上约。可发起、接受、改日或取消。邀约随时可以退出。');
+    });
+  }
+  function startInteract(mode){
+    const spec=interactModes[mode];
+    if(!spec)return bad('没有这种互动模式。');
+    const block=gate(mode);if(block)return bad(block);
+    if(read().interacts?.[mode]===S().day)return bad(spec.name+'今天已经处理过，明天可以再来。');
+    const partner=currentPartner();
+    if(spec.needPartner){
+      if(!partner)return bad(spec.name+'需要当前有满 21 岁的现任伴侣。');
+      const p=person(partner.id);
+      if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁，不能进入这项互动。');
+    }
+    return transact(()=>{
+      if(spec.size==='gather')seedGatherInbox();
+      if(spec.size==='contest')seedContestInbox();
+      if(spec.size==='family')seedFamilyInbox();
+      const r=edit();
+      r.rounds.current={id:mode+'-'+S().day,kind:'interact',mode,day:S().day,step:'setup',peerId:spec.needPartner&&spec.size!=='swap'?(partner?.id||''):'',peerIds:[],venue:'',status:'open',partnerId:partner?.id||'',visibility:'private',withPartner:false,lateIds:[],leftIds:[],refusedIds:[],role:''};
+      return good(spec.size==='gather'?'已打开聚会。可发起或参加。参加者可拒绝、迟到或中途离开。':spec.size==='contest'?'已打开比赛。可报名或旁观。参加者可拒绝、弃权或中途退出。':spec.size==='family'?'已打开家庭聚会。可发起或参加。有人未满 21 岁就只做普通家庭往来。':spec.size==='share'?'已打开分享小三。先选知情协商或隐瞒。任一方可拒绝或中途停下。':spec.size==='car'?'已打开车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。':spec.size==='place'?'已打开'+spec.name+'见面或同行。可选私约、公开同行或带伴侣。对方可拒绝或中途离开。':spec.size==='foreign'?'已打开与外国人的见面、同行或线上联络。可选私约、公开或带伴侣。对方可拒绝或中途离开。':spec.size==='elder'?'已打开与老年人的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':spec.size==='same'?'已打开与同性的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':spec.size==='job'?'已打开与不体面工作的人的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':'已进入'+spec.name+'。请选择场所和对象。对方可以拒绝，进行中也可以停下。');
+    });
+  }
+  function startUrge(){
+    if(!visible())return bad('性瘾状态只对满 21 岁、已开启成人剧情的本人开放。');
+    if(!urgeOn())return bad('当前没有记下性瘾状态。');
+    if(openRound())return bad('还有未结束的回合，请先完成或取消。');
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={id:'urge-'+S().day,kind:'urge',day:S().day,step:'choose',status:'open'};
+      r.urge.urgeDay=S().day;
+      return good('今日冲动提示已打开。你可以拒绝、改做普通往来、求助或暂停。');
+    });
+  }
+  function setUrge(on){
+    if(!visible())return bad('性瘾状态只对满 21 岁、已开启成人剧情的本人开放。');
+    return transact(()=>{
+      const r=edit();
+      if(on){
+        r.urge={on:true,since:S().day,countDay:S().day,count:0,cooldownUntil:0,helpDay:r.urge?.helpDay||0,ignored:0};
+        return good('已记下性瘾状态。每天会有冲动提示，可拒绝、冷却、求助或暂停。');
+      }
+      r.urge={...(r.urge||{}),on:false,ended:S().day};
+      return good('已结束性瘾状态。之后不再弹出冲动提示。');
     });
   }
   function choose(action,extra={}){
@@ -116,23 +291,44 @@
       return transact(()=>{
         const r=edit();
         r.rounds.current={...cur,status:'cancelled',step:'done',result:'本人取消'};
+        if(cur.kind==='online'&&cur.inviteId){
+          const row=r.onlineInbox.find(x=>x&&x.id===cur.inviteId);
+          if(row)row.status='cancelled';
+        }
         return good('已取消本回合，不记完成。今天可以改开别的回合。');
       });
     }
     if(cur.kind==='practice')return choosePractice(cur,action,extra);
     if(cur.kind==='follow')return chooseFollow(cur,action);
     if(cur.kind==='letter')return chooseLetter(cur,action);
+    if(cur.kind==='meet')return chooseMeet(cur,action,extra);
+    if(cur.kind==='cosplay')return chooseCosplay(cur,action,extra);
+    if(cur.kind==='online')return chooseOnline(cur,action,extra);
+    if(cur.kind==='urge')return chooseUrge(cur,action);
+    if(cur.kind==='pact')return choosePact(cur,action,extra);
+    if(cur.kind==='interact')return chooseInteract(cur,action,extra);
     return chooseVenue(cur,action,extra);
   }
   function finishRound(cur,result,follow){
     const r=edit();
     r.rounds.current={...cur,status:'done',step:'done',result};
-    r.rounds[cur.kind==='practice'?'practice-'+cur.category:cur.kind]=S().day;
+    r.rounds[cur.kind==='practice'?'practice-'+cur.category:cur.meet||cur.kind]=S().day;
     if(cur.kind==='practice')r.practice[cur.category]=S().day;
-    if(follow)r.followups.push({day:S().day,due:S().day+1,kind:cur.kind,category:cur.category||'',peerId:cur.peerId||'',result,done:false});
+    if(cur.kind==='meet')r.meets[cur.meet]=S().day;
+    if(follow)r.followups.push({day:S().day,due:S().day+1,kind:cur.meet||cur.kind,category:cur.category||'',peerId:cur.peerId||(cur.peerIds||[])[0]||'',result,done:false,secret:cur.meet==='secret',discovered:cur.discovered===true});
     const doneCount=Object.keys(r.practice||{}).length;
     if(doneCount>=3)desk()?.stamp?.(actor().id,'practice-three');
-    if(venues[cur.kind])desk()?.stamp?.(actor().id,'venue-round');
+    if(venues[cur.kind]){
+      desk()?.stamp?.(actor().id,'venue-round');
+      const r2=edit();if(!obj(r2.venueDone))r2.venueDone={};
+      r2.venueDone[cur.kind]=S().day;
+      if(Object.keys(r2.venueDone).length>=3)desk()?.stamp?.(actor().id,'venue-three');
+    }
+    if(cur.kind==='meet')desk()?.stamp?.(actor().id,'meet-any');
+    if(cur.meet==='swap')desk()?.stamp?.(actor().id,'meet-swap');
+    if(cur.kind==='cosplay')desk()?.stamp?.(actor().id,'cosplay-round');
+    if(cur.kind==='online')desk()?.stamp?.(actor().id,'online-meet');
+    noteUrgeUse();
     return result;
   }
   function choosePractice(cur,action,extra){
@@ -201,8 +397,24 @@
         return good('已记下只停留。明天可回访，也可改做别的安排。');
       });
     }
+    if(action==='talk'){
+      return transact(()=>{
+        finishRound(cur,venue.name+' · 只交谈，未进入下一步',true);
+        desk()?.stamp?.(actor().id,'venue-talk');
+        return good('已记下只交谈。对方没有被要求进入下一步。明天可回访。');
+      });
+    }
+    if(action==='later'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'cancelled',step:'done',result:'改日再来'};
+        r.followups.push({day:S().day,due:S().day+1,kind:cur.kind,result:'改日再来',done:false});
+        return good('已改到明天再来'+venue.name+'。');
+      });
+    }
     if(action==='category'){
       const cat=extra.category;
+      if(blockedCats.includes(cat)||!Object.hasOwn(categoryNames,cat))return bad('这项安排不在本版可玩范围里。');
       if(!venue.cats.includes(cat))return bad('这个场所本回合不开放这项分类。');
       if(!accepted(a.id).includes(cat))return bad('这项分类不在你的接受范围里。');
       const peer=extra.peerId?N().lookup?.(extra.peerId):null;
@@ -228,6 +440,305 @@
     }
     return bad('请选择停留、按分类进行，或离开。');
   }
+  function venueCats(venueId){
+    if(venueId==='online')return Object.keys(categoryNames);
+    return venues[venueId]?.cats||[];
+  }
+  function specialReady(id,cat){
+    return !blockedCats.includes(cat);
+  }
+  function refuseReason(peer,cat,spec,venueId){
+    if(!peer||!ageOk(peer)||!N().playable?.(peer))return '未满 21 岁或不可参加';
+    if(desk()?.refusedToday?.(actor(),venueId,peer.id,spec? 'meet':'round'))return '今天已谢绝';
+    if(!accepted(peer.id).includes(cat))return '分类不在接受范围';
+    if(!specialReady(peer.id,cat))return '特殊分类经验或培训不足';
+    if(spec?.anon&&peer.anonymousPreference===false)return '不接受匿名';
+    if(venueId==='hotel'&&peer.n2HotelPreference===false)return '不接受酒店邀约';
+    return '';
+  }
+  function partnerRefuse(partner,cat,spec){
+    const p=person(partner.id);
+    if(!p||!ageOk(p))return '伴侣未满 21 岁';
+    if(partnerSpace()>0)return '留白期内伴侣安排不可用';
+    if(!accepted(p.id).includes(cat))return '伴侣未接受这项分类';
+    if(spec.partner==='swap'){
+      const mode=window.HouseholdRelations?.openMode?.(p);
+      if(mode==='no'||p.openRelationshipPreference===false)return '伴侣不同意开放或交换';
+    }
+    return '';
+  }
+  function discoveryHit(venueId,peerId){
+    const pub=meetKinds.secret.venues.includes(venueId)&&venues[venueId]&&['park','nightmarket','club','teahouse'].includes(venues[venueId].scene);
+    const salt=(S().day*13+(peerId||'').length+(venueId||'').length)%5;
+    if(read().radioPending===S().day)return true;
+    if(pub)return salt<=1;
+    return salt===0;
+  }
+  function bumpRelation(kind){
+    const r=edit();
+    r.relationNote={day:S().day,kind,pending:true};
+    if(kind==='break')r.pauseUntil=S().day+7;
+    if(kind==='friction')r.frictionUntil=S().day+3;
+  }
+  function chooseMeet(cur,action,extra){
+    const spec=meetKinds[cur.meet];
+    if(!spec)return bad('没有这种约法。');
+    if(action==='later'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'cancelled',step:'done',result:'改日再约'};
+        r.followups.push({day:S().day,due:S().day+1,kind:cur.meet,category:cur.category||'',peerId:(cur.peerIds||[])[0]||'',result:'改日再约',done:false});
+        return good('已改到明天。今天可以取消，也可以改做别的安排。');
+      });
+    }
+    if(action!=='invite')return bad('请选择场所、分类和对象后发出邀请，或改日、取消。');
+    const venueId=extra.venue||cur.venue;
+    const cat=extra.category||cur.category;
+    const venue=venues[venueId];
+    if(!venue||!spec.venues.includes(venueId))return bad('请选择这项约法可用的场所。');
+    if(venue.period!=null&&S().period!==venue.period)return bad(venue.name+'只在晚上开放。');
+    if(blockedCats.includes(cat)||!Object.hasOwn(categoryNames,cat))return bad('这项安排不在本版可玩范围里。');
+    if(!venue.cats.includes(cat))return bad('这个场所本回合不开放这项分类。');
+    if(!accepted(actor().id).includes(cat))return bad('这项分类不在你的接受范围里。');
+    if(!specialReady(actor().id,cat))return bad('特殊分类需要经验或培训后才能提出。');
+    let ids=[...new Set((extra.peerIds||[]).filter(Boolean))];
+    const partner=currentPartner();
+    if(spec.partner==='join'||spec.partner==='swap'){
+      if(!partner)return bad('当前没有现任伴侣。');
+      if(!ids.includes(partner.id))ids=[partner.id,...ids];
+    }
+    if(spec.partner==='hide'){
+      if(!partner)return bad('当前没有现任伴侣。');
+      ids=ids.filter(id=>id!==partner.id);
+    }
+    const others=ids.filter(id=>id!==partner?.id||spec.partner==='none'||spec.partner==='hide');
+    const needOthers=spec.partner==='join'?0:spec.need;
+    if(spec.partner==='join'){
+      if(ids.filter(id=>id!==partner.id).length>spec.max)return bad('带着伴侣时最多再约一人。');
+    }else if(others.length<needOthers||ids.length>spec.max+(spec.partner==='swap'?1:0)){
+      return bad(spec.name+'需要 '+spec.need+' 到 '+spec.max+' 位满 21 岁对象。');
+    }
+    const people=ids.map(person);
+    if(people.some(p=>!p||!ageOk(p)))return bad('所有参与者都必须满 21 岁。');
+    if(spec.partner==='swap'&&ids.length!==3)return bad('交换伴侣需要现任和另外两位满 21 岁对象，且各方都要确认。');
+    const refusals=[];
+    if(spec.partner==='join'||spec.partner==='swap'){
+      const why=partnerRefuse(partner,cat,spec);
+      if(why)refusals.push({id:partner.id,name:partner.name,why});
+    }
+    for(const p of people){
+      if((spec.partner==='join'||spec.partner==='swap')&&p.id===partner.id)continue;
+      const why=refuseReason(p,cat,spec,venueId);
+      if(why)refusals.push({id:p.id,name:p.name,why});
+    }
+    if(refusals.length){
+      return transact(()=>{
+        for(const row of refusals)desk()?.noteRefusal?.(actor(),venue.scene,row.id,cur.meet);
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,category:cat,peerIds:ids,result:refusals.map(x=>x.name+'谢绝（'+x.why+'）').join('；')};
+        r.meets[cur.meet]=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:cur.meet,category:cat,peerId:refusals[0].id,result:'对方谢绝',done:false});
+        if(spec.partner==='swap'||spec.partner==='join')bumpRelation('friction');
+        return good(spec.name+'未成立：'+refusals.map(x=>x.name+' · '+x.why).join('；')+'。今天不能再向同一人提出。明天可回访或改约。');
+      });
+    }
+    return transact(()=>{
+      const pref=preferred(actor().id).includes(cat);
+      const trained=training(actor().id,cat)||level(actor().id,cat)>=10;
+      let discovered=false,result=spec.name+'完成 · '+venue.name+' · '+categoryNames[cat]+(pref?' · 偏好吻合':'')+(trained?' · 经验或培训已计入':'');
+      if(spec.anon)result+=' · 双方可保持匿名，也可在事后选择公开称呼';
+      if(spec.public)result+=' · 公开场合，事后可能被问起';
+      if(spec.partner==='join')result+=' · 伴侣知情并同行';
+      if(spec.partner==='swap'){
+        result+=' · 各方均已确认';
+        const mode=window.HouseholdRelations?.openMode?.(person(partner.id));
+        if(mode!=='yes'&&mode!=='trial'){
+          bumpRelation('friction');
+          result+=' · 事后出现关系摩擦，需要谈心或暂停';
+        }
+      }
+      if(spec.partner==='hide'){
+        discovered=discoveryHit(venueId,ids[0]);
+        if(discovered){
+          bumpRelation(S().day%2===0?'break':'friction');
+          result+=' · 伴侣已经发现，关系进入处理';
+          desk()?.stamp?.(actor().id,'meet-secret-handle');
+        }else result+=' · 伴侣尚未知情，次日可能被问起';
+      }
+      finishRound({...cur,venue:venueId,category:cat,peerIds:ids,peerId:ids[0]||'',discovered},result,true);
+      return good(result+'。事后可选择谈心、暂停或到此为止。明天还能回访或改日再约。');
+    });
+  }
+  function ownedClothes(){
+    const slots=window.M3Body?.slots?.(actor()?.id)||{};
+    return Object.values(slots).filter(Boolean).map(it=>it.name||it.id);
+  }
+  function chooseCosplay(cur,action,extra){
+    if(action==='shop'){
+      window.N2Street?.openShop?.(window.GameUI,'clothing');
+      return good('已打开服装店。选好服装后可回到本回合继续。');
+    }
+    if(action!=='invite')return bad('请选角色或服装、场所和对象后发出邀请，或取消。');
+    const role=extra.role||cur.role;
+    if(!Object.hasOwn(cosplayRoles,role))return bad('请选择服装或角色。');
+    if(role==='owned'&&!ownedClothes().length)return bad('当前没有装备服装。可先打开服装店，或改选角色。');
+    const venueId=extra.venue||'park';
+    if(venueId!=='online'&&!venues[venueId])return bad('请选择场所或线上。');
+    if(venues[venueId]?.period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    const cat=extra.category||accepted(actor().id)[0]||'';
+    if(!cat||!accepted(actor().id).includes(cat))return bad('这项分类不在你的接受范围里。');
+    const peer=person(extra.peerId);
+    if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
+    const why=refuseReason(peer,cat,{anon:venueId==='online'&&extra.mode==='anonymous'},venueId==='online'?'online':venueId);
+    if(why){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),venueId,peer.id,'cosplay');
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',role,venue:venueId,peerId:peer.id,result:peer.name+'谢绝'};
+        r.rounds.cosplay=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'cosplay',category:cat,peerId:peer.id,result:'对方谢绝',done:false});
+        return good(peer.name+' 谢绝了这次 cosplay 邀约（'+why+'）。今天不能再约同一人。明天可回访或改约。');
+      });
+    }
+    return transact(()=>{
+      const clothes=role==='owned'?ownedClothes().join('、'):cosplayRoles[role];
+      const result='cosplay 完成 · '+clothes+' · '+(venueId==='online'?'线上':venues[venueId].name)+' · '+peer.name;
+      finishRound({...cur,role,venue:venueId,peerId:peer.id,category:cat},result,true);
+      const r=edit();r.rounds.cosplay=S().day;
+      return good(result+'。事后可回访，明天还能再约或改角色。');
+    });
+  }
+  function seedInbox(){
+    if(!visible())return;
+    const rec=read();
+    if((rec.onlineInbox||[]).some(x=>x&&x.day===S().day))return;
+    const pool=peers();
+    if(!pool.length)return;
+    const from=pool[S().day%pool.length];
+    const r=edit();
+    if(r.onlineInbox.some(x=>x&&x.day===S().day))return;
+    r.onlineInbox.push({id:'in-'+S().day+'-'+from.id,from:from.id,mode:S().day%2?'anonymous':'private',day:S().day,status:'pending'});
+  }
+  function chooseOnline(cur,action,extra){
+    if(action==='later'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'cancelled',step:'done',result:'改日再约'};
+        r.followups.push({day:S().day,due:S().day+1,kind:'online',peerId:cur.peerId||'',result:'改日再约',done:false});
+        return good('已改到明天。今天可以取消，也可以处理别的安排。');
+      });
+    }
+    if(action==='decline'){
+      const invite=(read().onlineInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
+      if(!invite)return bad('当前没有待处理的线上邀约。');
+      return transact(()=>{
+        const r=edit();
+        const row=r.onlineInbox.find(x=>x&&x.id===invite.id);
+        if(row)row.status='declined';
+        r.rounds.current={...cur,status:'refused',step:'done',result:'已拒绝线上邀约'};
+        return good('已拒绝这次线上邀约。对方不能把邀约做成无法退出。');
+      });
+    }
+    if(action==='accept'){
+      const invite=(read().onlineInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
+      if(!invite)return bad('当前没有待处理的线上邀约。');
+      const peer=person(invite.from);
+      if(!peer||!ageOk(peer))return bad('邀约对象未满 21 岁，不能接受。');
+      const cat=extra.category||accepted(actor().id)[0];
+      if(!cat||!accepted(actor().id).includes(cat))return bad('请选择你已接受的分类。');
+      const spec={anon:invite.mode==='anonymous'};
+      const why=refuseReason(peer,cat,spec,'online')||(!accepted(peer.id).includes(cat)?'分类不在接受范围':'');
+      if(!accepted(peer.id).includes(cat)||why){
+        return transact(()=>{
+          const r=edit();
+          const row=r.onlineInbox.find(x=>x&&x.id===invite.id);
+          if(row)row.status='refused';
+          finishRound({...cur,peerId:peer.id,inviteId:invite.id,category:cat},'线上约未成立 · 分类或意愿不合',true);
+          return good('对方条件不合，这次线上约停止。你可以改日再发起。');
+        });
+      }
+      return transact(()=>{
+        const r=edit();
+        const row=r.onlineInbox.find(x=>x&&x.id===invite.id);
+        if(row)row.status='accepted';
+        const result='已接受线上'+ (onlineModes[invite.mode]||'')+' · '+peer.name+' · '+categoryNames[cat];
+        finishRound({...cur,peerId:peer.id,inviteId:invite.id,category:cat,mode:invite.mode},result,true);
+        return good(result+'。事后可回访、改日或到此为止。');
+      });
+    }
+    if(action==='invite'){
+      const mode=extra.mode||cur.mode||'private';
+      if(!Object.hasOwn(onlineModes,mode))return bad('请选择私约、匿名或公开。');
+      const peer=person(extra.peerId);
+      if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
+      const cat=extra.category||'';
+      if(!Object.hasOwn(categoryNames,cat)||!accepted(actor().id).includes(cat))return bad('请选择你已接受的分类。');
+      if(mode==='anonymous'&&actor().anonymousPreference===false)return bad('你当前不接受匿名安排。');
+      const why=refuseReason(peer,cat,{anon:mode==='anonymous'},'online');
+      if(why){
+        return transact(()=>{
+          desk()?.noteRefusal?.(actor(),'online',peer.id,'online');
+          const r=edit();
+          r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,mode,category:cat,result:peer.name+'谢绝线上约'};
+          r.followups.push({day:S().day,due:S().day+1,kind:'online',category:cat,peerId:peer.id,result:'对方谢绝',done:false});
+          return good(peer.name+' 谢绝了线上'+onlineModes[mode]+'（'+why+'）。今天不能再向同一人发起。可改日或取消。');
+        });
+      }
+      return transact(()=>{
+        const result='线上'+onlineModes[mode]+'完成 · '+peer.name+' · '+categoryNames[cat];
+        finishRound({...cur,peerId:peer.id,mode,category:cat},result,true);
+        return good(result+'。事后可选择回访、改日再约或到此为止。');
+      });
+    }
+    return bad('请发起、接受、拒绝、改日或取消线上约。');
+  }
+  function chooseUrge(cur,action){
+    if(!Object.hasOwn(urgeChoices,action))return bad('请选择一项冲动处理。');
+    if(action==='accept'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'done',step:'done',result:'按冲动继续，仍须另开可拒绝的回合'};
+        noteUrgeUse();
+        return good('已记下这次冲动。接下来仍要另开回合，对方可以拒绝，你也可以取消。');
+      });
+    }
+    return transact(()=>{
+      const r=edit();
+      if(action==='help'){
+        r.urge.helpDay=S().day;
+        r.urge.cooldownUntil=S().day;
+        r.urge.ignored=0;
+        desk()?.stamp?.(actor().id,'urge-help');
+        window.N2Street?.openShop?.(window.GameUI,'clinic');
+      }
+      if(action==='pause'){
+        r.pauseUntil=S().day+7;
+        desk()?.stamp?.(actor().id,'pause-week');
+      }
+      if(action==='refuse'||action==='ordinary'){
+        r.urge.ignored=0;
+        desk()?.stamp?.(actor().id,'urge-help');
+      }
+      if(action==='ordinary')r.urge.cooldownUntil=S().day;
+      r.rounds.current={...cur,status:'done',step:'done',result:urgeChoices[action]};
+      const partner=currentPartner();
+      if(partner&&(action==='help'||action==='pause'))bumpRelation('talk');
+      return good('已记下：'+urgeChoices[action]+'。'+(action==='help'?'可到诊所继续寻求帮助。':'今天不再强制进入成人回合。'));
+    });
+  }
+  function noteIgnoredUrge(){
+    if(!urgeOn()||!visible())return;
+    const r=read();
+    if(r.urge.urgeDay===S().day)return;
+    if(r.rounds?.current?.day===S().day)return;
+    const w=edit();
+    w.urge.ignored=count(w.urge.ignored)+ (w.urge.notedDay===S().day?0:1);
+    w.urge.notedDay=S().day;
+    if(w.urge.ignored>=3){
+      w.relationNote={day:S().day,kind:'schedule',pending:true};
+      if(w.plan&&w.plan.day===S().day)w.plan={...w.plan,cancelled:true};
+    }
+  }
   function pendingFollow(){
     return (read().followups||[]).filter(f=>f&&f.done!==true&&f.due<=S().day);
   }
@@ -248,7 +759,18 @@
       const r=edit();
       const row=r.followups.find(f=>f&&f.done!==true&&f.due<=S().day);
       if(row)row.done=true;
-      if(action==='again')row.due=S().day+1,row.done=false;
+      if(action==='again'){row.due=S().day+1;row.done=false;}
+      if(action==='confess'&&row?.secret){
+        bumpRelation('talk');
+        desk()?.stamp?.(actor().id,'meet-secret-handle');
+      }
+      if(action==='hide'&&row?.secret){
+        const hit=discoveryHit('hotel',row.peerId);
+        if(hit){bumpRelation('friction');row.result='继续不说明后仍被发现';desk()?.stamp?.(actor().id,'meet-secret-handle');}
+        else row.result='继续不说明，伴侣仍未知情';
+      }
+      if(action==='pause'){r.pauseUntil=S().day+7;desk()?.stamp?.(actor().id,'pause-week');}
+      if(action==='talk')bumpRelation('talk');
       r.rounds.current={...cur,status:'done',step:'done',result:followChoices[action]};
       desk()?.stamp?.(actor().id,'follow-next');
       return good(action==='again'?'已改到明天再约。':'已记下后续：'+followChoices[action]+'。');
@@ -278,10 +800,1045 @@
       return good('已记下：'+letterChoices[action]+'。'+(action==='today'?'请到县城来信完成处理。':'明天还可以再处理。'));
     });
   }
+  function inviteSized(cur,spec,venueId,extra){
+    const partner=currentPartner();
+    let ids=[...new Set((extra.peerIds||[]).concat(extra.peerId||[]).filter(Boolean))];
+    if(spec.size==='swap'){
+      if(!partner)return bad('交换需要当前有满 21 岁的现任伴侣。');
+      if(!ids.includes(partner.id))ids=[partner.id,...ids];
+      if(ids.length!==3)return bad('交换需要现任和另外两位满 21 岁对象，各方都同意才开始。');
+    }else if(spec.size==='pair'){
+      if(ids.length!==1)return bad('双方互动需要正好一位满 21 岁对象。');
+    }else if(ids.length<2||ids.length>4){
+      return bad('多方互动需要两位到四位满 21 岁对象，加上本人至少三人。');
+    }
+    const people=ids.map(person);
+    if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参与者都必须是满 21 岁的已知对象。');
+    const refusals=[];
+    if(spec.size==='swap'){
+      const p=person(partner.id);
+      const mode=window.HouseholdRelations?.openMode?.(p);
+      if(!p||!ageOk(p))refusals.push({id:partner.id,name:partner.name,why:'未满 21 岁'});
+      else if(mode==='no'||p.openRelationshipPreference===false)refusals.push({id:partner.id,name:partner.name,why:'不同意交换'});
+      else if(partnerSpace()>0)refusals.push({id:partner.id,name:partner.name,why:'留白期内不接受'});
+    }
+    for(const p of people){
+      if(spec.size==='swap'&&partner&&p.id===partner.id)continue;
+      if(desk()?.refusedToday?.(actor(),venueId,p.id,cur.mode))refusals.push({id:p.id,name:p.name,why:'今天已谢绝'});
+      else if(p.n2OutingPreference===false)refusals.push({id:p.id,name:p.name,why:'暂不出行'});
+    }
+    if(refusals.length){
+      return transact(()=>{
+        for(const row of refusals)desk()?.noteRefusal?.(actor(),venueId,row.id,cur.mode);
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,peerIds:ids,peerId:ids[0]||'',result:refusals.map(x=>x.name+'谢绝（'+x.why+'）').join('；')};
+        r.interacts[cur.mode]=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:cur.mode,peerId:refusals[0].id,result:'对方谢绝',done:false});
+        if(spec.size==='swap'||spec.size==='multi')bumpRelation('friction');
+        return good(spec.name+'未开始：'+refusals.map(x=>x.name+' · '+x.why).join('；')+'。任一人拒绝则该次停止。');
+      });
+    }
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',peerIds:ids,peerId:ids[0]||'',venue:venueId,status:'open'};
+      return good(spec.name+'已获各方同意，可以开始。任一方仍可中途停下。');
+    });
+  }
+  function seedGatherInbox(){
+    if(!visible())return;
+    const rec=read();
+    if((rec.gatherInbox||[]).some(x=>x&&x.day===S().day))return;
+    const pool=peers();
+    if(!pool.length)return;
+    const from=pool[(S().day+1)%pool.length];
+    const r=edit();
+    if(r.gatherInbox.some(x=>x&&x.day===S().day))return;
+    r.gatherInbox.push({id:'g-'+S().day+'-'+from.id,from:from.id,day:S().day,visibility:S().day%2?'public':'private',withPartner:false,status:'pending'});
+  }
+  function guestGatherReply(peer){
+    if(!peer||!ageOk(peer))return 'refuse';
+    if(peer.n2OutingPreference===false)return 'refuse';
+    if((S().day+String(peer.id).length)%4===0)return 'late';
+    return 'accept';
+  }
+  function chooseGather(cur,action,extra){
+    const spec=interactModes.gather;
+    seedGatherInbox();
+    if(action==='decline'){
+      const invite=(read().gatherInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
+      if(!invite)return bad('当前没有待处理的聚会邀请。');
+      return transact(()=>{
+        const r=edit();
+        const row=r.gatherInbox.find(x=>x&&x.id===invite.id);
+        if(row)row.status='declined';
+        r.rounds.current={...cur,status:'refused',step:'done',result:'已拒绝聚会邀请'};
+        r.interacts.gather=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'gather',peerId:invite.from,result:'拒绝参加',done:false});
+        return good('已拒绝这次聚会。普通往来不受影响，该次成人聚会不再继续。');
+      });
+    }
+    if(action==='join'){
+      const invite=(read().gatherInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
+      if(!invite)return bad('当前没有待处理的聚会邀请。');
+      const host=person(invite.from);
+      if(!host||!ageOk(host))return bad('发起人未满 21 岁，不能参加。');
+      return transact(()=>{
+        const r=edit();
+        const row=r.gatherInbox.find(x=>x&&x.id===invite.id);
+        if(row)row.status='accepted';
+        r.rounds.current={...cur,step:'ongoing',inviteId:invite.id,peerId:host.id,peerIds:[host.id],venue:extra.venue||'teahouse',visibility:invite.visibility,withPartner:invite.withPartner===true,status:'open',role:'guest'};
+        return good('已参加'+ (invite.visibility==='public'?'公开':'私下') +'聚会。可以留下，也可以中途离开。');
+      });
+    }
+    if(action==='late'){
+      if(cur.step!=='ongoing'&&cur.step!=='setup')return bad('当前不能记迟到。');
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,step:'ongoing',lateSelf:true,status:'open'};
+        return good('已记下迟到。聚会仍可继续，也可以中途离开。');
+      });
+    }
+    if(action==='leave'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'stopped',step:'done',result:'聚会中途离开'};
+        r.interacts.gather=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'gather',peerId:cur.peerId||'',result:'中途离开',done:false});
+        bumpRelation('talk');
+        return good('已中途离开聚会。其他人仍可普通往来。事后可谈心，日程会留下记录。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing')return bad('聚会还没有开始，不能结算。');
+      return transact(()=>{
+        const names=(cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、');
+        const result='聚会完成 · '+(cur.visibility==='public'?'公开':'私下')+(cur.withPartner?' · 带伴侣':' · 不带伴侣')+' · '+(venues[cur.venue]?.name||cur.venue)+(names?' · '+names:'')+(cur.lateIds?.length?' · 有人迟到':'')+(cur.lateSelf?' · 本人迟到':'');
+        finishRound({...cur},result,true);
+        const r=edit();
+        r.interacts.gather=S().day;
+        r.gatherAftermath={day:S().day,pending:true,visibility:cur.visibility,withPartner:cur.withPartner===true};
+        bumpRelation(cur.visibility==='public'?'talk':'note');
+        desk()?.stamp?.(actor().id,'gather-round');
+        return good(result+'。事后有关系、来信或日程后果，明天可回访。');
+      });
+    }
+    if(action!=='invite')return bad('请发起聚会、参加、拒绝、记迟到、离开或取消。');
+    const venueId=extra.venue||cur.venue;
+    if(!spec.venues.includes(venueId)||!venues[venueId])return bad('请选择聚会场所。');
+    if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    const visibility=extra.visibility==='public'?'public':'private';
+    const withPartner=extra.withPartner===true||extra.withPartner==='yes';
+    const partner=currentPartner();
+    if(withPartner){
+      if(!partner)return bad('带伴侣参加聚会需要当前有满 21 岁的现任伴侣。');
+      const p=person(partner.id);
+      if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁，不能带去聚会。');
+    }
+    let ids=[...new Set((extra.peerIds||[]).filter(Boolean))];
+    if(withPartner&&partner&&!ids.includes(partner.id))ids=[partner.id,...ids];
+    if(!ids.length)return bad('请至少邀请一位满 21 岁的已知对象。');
+    const people=ids.map(person);
+    if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参加者都必须是满 21 岁的已知对象。');
+    const acceptedIds=[],lateIds=[],refusedIds=[];
+    if(withPartner&&partner){
+      const reply=partnerSpace()>0?'refuse':guestGatherReply(person(partner.id));
+      if(reply==='refuse')refusedIds.push(partner.id);
+      else if(reply==='late')lateIds.push(partner.id);
+      else acceptedIds.push(partner.id);
+    }
+    for(const p of people){
+      if(withPartner&&partner&&p.id===partner.id)continue;
+      const reply=guestGatherReply(p);
+      if(reply==='refuse')refusedIds.push(p.id);
+      else if(reply==='late')lateIds.push(p.id);
+      else acceptedIds.push(p.id);
+    }
+    const staying=[...acceptedIds,...lateIds];
+    if(!staying.length){
+      return transact(()=>{
+        for(const id of refusedIds)desk()?.noteRefusal?.(actor(),venueId,id,'gather');
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,visibility,withPartner,peerIds:ids,refusedIds,result:'无人接受，聚会停止'};
+        r.interacts.gather=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'gather',peerId:refusedIds[0]||'',result:'对方谢绝',done:false});
+        return good('邀请对象都拒绝了。普通往来仍可继续，该次成人聚会停止。');
+      });
+    }
+    return transact(()=>{
+      for(const id of refusedIds)desk()?.noteRefusal?.(actor(),venueId,id,'gather');
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',venue:venueId,visibility,withPartner,peerIds:staying,lateIds,refusedIds,status:'open',role:'host'};
+      const refuseText=refusedIds.length?refusedIds.map(id=>person(id)?.name).filter(Boolean).join('、')+'拒绝了，该次成人聚会对他们停止，其他人仍可普通往来。':'';
+      const lateText=lateIds.length?lateIds.map(id=>person(id)?.name).filter(Boolean).join('、')+'会迟到。':'';
+      return good('聚会已开始。'+refuseText+lateText+'可以完成，也可以中途离开。');
+    });
+  }
+  function seedContestInbox(){
+    if(!visible())return;
+    const rec=read();
+    if((rec.contestInbox||[]).some(x=>x&&x.day===S().day))return;
+    const pool=peers();
+    if(!pool.length)return;
+    const from=pool[(S().day+2)%pool.length];
+    const r=edit();
+    if(r.contestInbox.some(x=>x&&x.day===S().day))return;
+    r.contestInbox.push({id:'c-'+S().day+'-'+from.id,from:from.id,day:S().day,visibility:S().day%2?'public':'private',status:'pending'});
+  }
+  function contestScore(id){
+    return ['hand','chest','foot'].reduce((n,cat)=>n+level(id,cat)+(preferred(id).includes(cat)?2:0)+(training(id,cat)?1:0),0);
+  }
+  function rankContest(ids){
+    return [...ids].map(id=>({id,name:person(id)?.name||id,score:contestScore(id)})).sort((a,b)=>b.score-a.score||String(a.id).localeCompare(String(b.id)))
+      .map((row,i)=>({...row,rank:i+1}));
+  }
+  function chooseContest(cur,action,extra){
+    const spec=interactModes.contest;
+    seedContestInbox();
+    if(action==='decline'){
+      const invite=(read().contestInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
+      if(!invite)return bad('当前没有待处理的比赛邀请。');
+      return transact(()=>{
+        const r=edit();
+        const row=r.contestInbox.find(x=>x&&x.id===invite.id);
+        if(row)row.status='declined';
+        r.rounds.current={...cur,status:'refused',step:'done',result:'已拒绝比赛邀请'};
+        r.interacts.contest=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'contest',peerId:invite.from,result:'拒绝报名',done:false});
+        return good('已拒绝这次比赛。普通往来不受影响。');
+      });
+    }
+    if(action==='join'){
+      const invite=(read().contestInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
+      if(!invite)return bad('当前没有待处理的比赛邀请。');
+      const host=person(invite.from);
+      if(!host||!ageOk(host))return bad('发起人未满 21 岁，不能参加。');
+      return transact(()=>{
+        const r=edit();
+        const row=r.contestInbox.find(x=>x&&x.id===invite.id);
+        if(row)row.status='accepted';
+        r.rounds.current={...cur,step:'ongoing',inviteId:invite.id,peerId:host.id,peerIds:[host.id,actor().id],venue:extra.venue||'park',visibility:invite.visibility,role:'contestant',status:'open'};
+        return good('已报名参加比赛。可以完赛，也可以弃权或中途退出。');
+      });
+    }
+    if(action==='watch'){
+      const venueId=extra.venue||'park';
+      if(!spec.venues.includes(venueId)||!venues[venueId])return bad('请选择旁观场所。');
+      if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+      const visibility=extra.visibility==='public'?'public':'private';
+      if(visibility==='private')return bad('私下比赛不能旁观，请改选公开，或自己报名。');
+      return transact(()=>{
+        const result='比赛旁观完成 · 公开 · '+(venues[venueId].name);
+        finishRound({...cur,venue:venueId,visibility,role:'watch'},result,true);
+        const r=edit();
+        r.interacts.contest=S().day;
+        r.contestAftermath={day:S().day,pending:true,role:'watch',visibility};
+        bumpRelation('note');
+        desk()?.stamp?.(actor().id,'contest-round');
+        return good(result+'。旁观不记名次。事后有日程后续。');
+      });
+    }
+    if(action==='forfeit'){
+      if(cur.step!=='ongoing'||cur.role==='watch')return bad('当前不能弃权。');
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'forfeit',step:'done',result:'比赛弃权'};
+        r.interacts.contest=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'contest',peerId:cur.peerId||'',result:'弃权',done:false});
+        r.contestAftermath={day:S().day,pending:true,role:'forfeit'};
+        bumpRelation('talk');
+        return good('已弃权。本次不记名次。事后可谈心，日程会留下记录。');
+      });
+    }
+    if(action==='leave'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'stopped',step:'done',result:'比赛中途退出'};
+        r.interacts.contest=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'contest',peerId:cur.peerId||'',result:'中途退出',done:false});
+        r.contestAftermath={day:S().day,pending:true,role:'quit'};
+        bumpRelation('talk');
+        return good('已中途退出比赛。本次不记名次。事后有关系和日程后果。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing'||cur.role==='watch')return bad('比赛还没有开始，不能结算名次。');
+      return transact(()=>{
+        const ids=[actor().id,...(cur.peerIds||[]).filter(id=>id!==actor().id)];
+        const ranks=rankContest(ids);
+        const mine=ranks.find(x=>x.id===actor().id);
+        const board=ranks.map(x=>x.rank+'.'+x.name).join(' ');
+        const result='比赛完成 · '+(cur.visibility==='public'?'公开':'私下')+' · '+(venues[cur.venue]?.name||cur.venue)+' · 本人第'+(mine?.rank||'-')+'名 · '+board;
+        finishRound({...cur,ranks},result,true);
+        const r=edit();
+        r.interacts.contest=S().day;
+        r.contestAftermath={day:S().day,pending:true,role:'contestant',rank:mine?.rank||0,visibility:cur.visibility};
+        r.contestRank=mine?.rank||0;
+        bumpRelation(cur.visibility==='public'?'talk':'note');
+        desk()?.stamp?.(actor().id,'contest-round');
+        return good(result+'。事后有关系和日程后果，明天可回访。');
+      });
+    }
+    if(action!=='invite'&&action!=='register')return bad('请报名、旁观、参加、拒绝、弃权、退出或取消。');
+    const venueId=extra.venue||cur.venue;
+    if(!spec.venues.includes(venueId)||!venues[venueId])return bad('请选择比赛场所。');
+    if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    const visibility=extra.visibility==='public'?'public':'private';
+    const ids=[...new Set((extra.peerIds||[]).filter(Boolean))];
+    if(!ids.length)return bad('请至少邀请一位满 21 岁的已知对象。');
+    const people=ids.map(person);
+    if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参加者都必须是满 21 岁的已知对象。');
+    const acceptedIds=[],refusedIds=[];
+    for(const p of people){
+      if(p.n2OutingPreference===false||desk()?.refusedToday?.(actor(),venueId,p.id,'contest'))refusedIds.push(p.id);
+      else acceptedIds.push(p.id);
+    }
+    if(!acceptedIds.length){
+      return transact(()=>{
+        for(const id of refusedIds)desk()?.noteRefusal?.(actor(),venueId,id,'contest');
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,visibility,peerIds:ids,refusedIds,result:'无人报名，比赛停止'};
+        r.interacts.contest=S().day;
+        return good('邀请对象都拒绝了。比赛停止，普通往来仍可继续。');
+      });
+    }
+    return transact(()=>{
+      for(const id of refusedIds)desk()?.noteRefusal?.(actor(),venueId,id,'contest');
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',venue:venueId,visibility,peerIds:acceptedIds,refusedIds,role:'contestant',status:'open'};
+      const refuseText=refusedIds.length?refusedIds.map(id=>person(id)?.name).filter(Boolean).join('、')+'拒绝报名。':'';
+      return good('比赛已开始。'+refuseText+'可以完赛，也可以弃权或中途退出。');
+    });
+  }
+  function familyPool(){
+    const a=actor();if(!a)return [];
+    return (N().people?.()||[]).filter(p=>p&&p.id!==a.id&&N().known?.(p.id));
+  }
+  function familyAdultReady(ids){
+    if(!adultsOn()||!ageOk(actor()))return false;
+    return (ids||[]).every(id=>ageOk(person(id)));
+  }
+  function seedFamilyInbox(){
+    if(!visible())return;
+    const rec=read();
+    if((rec.familyInbox||[]).some(x=>x&&x.day===S().day))return;
+    const pool=familyPool().filter(p=>ageOk(p));
+    if(!pool.length)return;
+    const from=pool[S().day%pool.length];
+    const r=edit();
+    if(r.familyInbox.some(x=>x&&x.day===S().day))return;
+    r.familyInbox.push({id:'f-'+S().day+'-'+from.id,from:from.id,day:S().day,status:'pending'});
+  }
+  function chooseFamilyGather(cur,action,extra){
+    seedFamilyInbox();
+    if(action==='decline'){
+      const invite=(read().familyInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
+      if(!invite)return bad('当前没有待处理的家庭聚会邀请。');
+      return transact(()=>{
+        const r=edit();
+        const row=r.familyInbox.find(x=>x&&x.id===invite.id);
+        if(row)row.status='declined';
+        r.rounds.current={...cur,status:'refused',step:'done',result:'已拒绝家庭聚会邀请'};
+        r.interacts.familyGather=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'familyGather',peerId:invite.from,result:'拒绝参加',done:false});
+        return good('已拒绝这次家庭聚会。普通家庭往来不受影响。');
+      });
+    }
+    if(action==='join'){
+      const invite=(read().familyInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
+      if(!invite)return bad('当前没有待处理的家庭聚会邀请。');
+      const host=person(invite.from);
+      if(!host)return bad('找不到发起人。');
+      const ids=[host.id];
+      const adult=familyAdultReady(ids);
+      return transact(()=>{
+        const r=edit();
+        const row=r.familyInbox.find(x=>x&&x.id===invite.id);
+        if(row)row.status='accepted';
+        r.rounds.current={...cur,step:'ongoing',inviteId:invite.id,peerId:host.id,peerIds:ids,venue:extra.venue||'teahouse',adultMode:adult,status:'open',role:'guest'};
+        return good(adult?'已参加家庭聚会。可以留下，也可以中途离开。':'已参加普通家庭往来。在场有人未满 21 岁，不出现成人选项。');
+      });
+    }
+    if(action==='leave'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        const adult=cur.adultMode===true;
+        r.rounds.current={...cur,status:'stopped',step:'done',result:adult?'家庭聚会中途离开':'普通家庭往来中途离开'};
+        r.interacts.familyGather=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'familyGather',peerId:cur.peerId||'',result:'中途离开',done:false});
+        if(adult){
+          r.familyAftermath={day:S().day,pending:true,kind:'leave'};
+          bumpRelation('talk');
+        }else r.familyOrdinary={day:S().day,kind:'leave'};
+        return good(adult?'已中途离开家庭聚会。事后有家庭关系和日程后果。':'已离开普通家庭往来。不记成人后果。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing')return bad('家庭聚会还没有开始，不能结算。');
+      const ids=cur.peerIds||[];
+      const adult=cur.adultMode===true&&familyAdultReady(ids);
+      return transact(()=>{
+        const names=ids.map(id=>person(id)?.name).filter(Boolean).join('、');
+        const result=(adult?'家庭聚会完成':'普通家庭往来完成')+' · '+(venues[cur.venue]?.name||cur.venue)+(names?' · '+names:'')+(adult?'':' · 在场有未满 21 岁，不记成人后果');
+        finishRound({...cur,adultMode:adult},result,true);
+        const r=edit();
+        r.interacts.familyGather=S().day;
+        if(adult){
+          r.familyAftermath={day:S().day,pending:true,kind:'done'};
+          bumpRelation('talk');
+          desk()?.stamp?.(actor().id,'family-gather');
+        }else r.familyOrdinary={day:S().day,kind:'done'};
+        return good(result+(adult?'。事后有家庭关系和日程后果。':'。'));
+      });
+    }
+    if(action!=='invite')return bad('请发起、参加、拒绝、离开或取消家庭聚会。');
+    const venueId=extra.venue||'teahouse';
+    if(!interactModes.familyGather.venues.includes(venueId)||!venues[venueId])return bad('请选择家庭聚会场所。');
+    if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    const ids=[...new Set((extra.peerIds||[]).filter(Boolean))];
+    if(!ids.length)return bad('请至少邀请一位已知家人或亲友。');
+    const people=ids.map(person);
+    if(people.some(p=>!p||!N().known?.(p.id)))return bad('请选择已知对象。');
+    const adult=familyAdultReady(ids);
+    const refusedIds=[],acceptedIds=[];
+    for(const p of people){
+      if(p.n2OutingPreference===false)refusedIds.push(p.id);
+      else acceptedIds.push(p.id);
+    }
+    if(!acceptedIds.length){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,peerIds:ids,refusedIds,adultMode:false,result:'无人接受，家庭聚会停止'};
+        r.interacts.familyGather=S().day;
+        return good('邀请对象都拒绝了。普通家庭往来仍可继续。');
+      });
+    }
+    const adultNow=adult&&familyAdultReady(acceptedIds);
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',venue:venueId,peerIds:acceptedIds,refusedIds,adultMode:adultNow,status:'open',role:'host'};
+      const refuseText=refusedIds.length?refusedIds.map(id=>person(id)?.name).filter(Boolean).join('、')+'拒绝了。':'';
+      return good((adultNow?'家庭聚会已开始。':'普通家庭往来已开始。在场有人未满 21 岁，不出现成人选项、成人对话或成人后果。')+refuseText+'可以完成或中途离开。');
+    });
+  }
+  function chooseShareThird(cur,action,extra){
+    const partner=currentPartner();
+    if(!partner)return bad('分享小三需要当前有满 21 岁的现任伴侣。');
+    const mate=person(partner.id);
+    if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+    if(action==='leave'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'stopped',step:'done',result:'分享小三中途停下'};
+        r.interacts.shareThird=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'shareThird',peerId:cur.peerId||'',result:'中途停下',done:false,secret:cur.stance==='hide'});
+        bumpRelation('talk');
+        return good('已中途停下。事后可谈心、暂停或到此为止。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing')return bad('还没有进入协商或隐瞒，不能结算。');
+      return transact(()=>{
+        const third=person(cur.peerId);
+        let discovered=false;
+        let result='分享小三完成 · '+(cur.stance==='hide'?'隐瞒':'知情协商')+' · 伴侣 '+partner.name+(third?' · 第三方 '+third.name:'');
+        if(cur.stance==='hide'){
+          discovered=discoveryHit(cur.venue||'hotel',cur.peerId);
+          if(discovered){
+            bumpRelation(S().day%2===0?'break':'friction');
+            result+=' · 伴侣已经发现，关系进入处理';
+          }else result+=' · 伴侣尚未知情，次日可能被问起';
+        }else{
+          bumpRelation('talk');
+          result+=' · 各方均已知情，仍可再协商';
+        }
+        finishRound({...cur,discovered},result,true);
+        const r=edit();
+        r.interacts.shareThird=S().day;
+        r.shareAftermath={day:S().day,pending:true,stance:cur.stance,discovered};
+        desk()?.stamp?.(actor().id,'share-third');
+        return good(result+'。不会默认成功。事后有关系后果。');
+      });
+    }
+    if(action!=='invite')return bad('请选择知情协商或隐瞒后提出，或取消。');
+    const stance=extra.stance==='hide'?'hide':'open';
+    const venueId=extra.venue||'teahouse';
+    if(!interactModes.shareThird.venues.includes(venueId)||!venues[venueId])return bad('请选择场所。');
+    if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    const third=person(extra.peerId);
+    if(!third||!ageOk(third)||!N().known?.(third.id))return bad('请选择一位满 21 岁的已知第三方。');
+    if(third.id===partner.id)return bad('第三方不能是现任伴侣。');
+    if(third.n2OutingPreference===false){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),venueId,third.id,'shareThird');
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',peerId:third.id,stance,result:third.name+'拒绝'};
+        r.interacts.shareThird=S().day;
+        return good(third.name+' 拒绝了。本次不成立。');
+      });
+    }
+    if(stance==='open'){
+      const mode=window.HouseholdRelations?.openMode?.(mate);
+      if(mode==='no'||mate.openRelationshipPreference===false||partnerSpace()>0||mate.n2OutingPreference===false){
+        return transact(()=>{
+          desk()?.noteRefusal?.(actor(),venueId,partner.id,'shareThird');
+          const r=edit();
+          r.rounds.current={...cur,status:'refused',step:'done',peerId:third.id,stance,result:partner.name+'不同意知情协商'};
+          r.interacts.shareThird=S().day;
+          bumpRelation('friction');
+          return good(partner.name+' 不同意知情协商。本次不成立，不会默认成功。');
+        });
+      }
+    }
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',venue:venueId,peerId:third.id,partnerId:partner.id,stance,status:'open'};
+      return good(stance==='hide'?'已进入隐瞒安排。伴侣尚未知情，可能被发现。任一方可中途停下。':'知情协商已开始。伴侣与第三方都已进入确认。任一方可中途停下。');
+    });
+  }
+  function chooseCarMeet(cur,action,extra){
+    if(action==='leave'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'stopped',step:'done',result:'车上中途下车'};
+        r.interacts.carMeet=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'carMeet',peerId:cur.peerId||'',result:'中途下车',done:false});
+        r.carAftermath={day:S().day,pending:true,kind:'leave'};
+        bumpRelation('talk');
+        return good('已中途下车。事后有关系和日程后果。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing')return bad('车上安排还没有开始，不能结算。');
+      return transact(()=>{
+        const names=(cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、');
+        const result='车上完成 · '+(cur.withPartner?'带伴侣':'私约')+' · '+(venues[cur.venue]?.name||cur.venue)+(names?' · '+names:'');
+        finishRound({...cur},result,true);
+        const r=edit();
+        r.interacts.carMeet=S().day;
+        r.carAftermath={day:S().day,pending:true,kind:'done',withPartner:cur.withPartner===true};
+        bumpRelation(cur.withPartner?'talk':'note');
+        desk()?.stamp?.(actor().id,'car-meet');
+        return good(result+'。事后有关系和日程后果，明天可回访。');
+      });
+    }
+    if(action!=='invite')return bad('请发起车上见面或同行，或取消。');
+    const venueId=extra.venue||'park';
+    if(!interactModes.carMeet.venues.includes(venueId)||!venues[venueId])return bad('请选择上车地点。');
+    if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    const withPartner=extra.withPartner===true||extra.withPartner==='yes';
+    const partner=currentPartner();
+    let ids=[];
+    if(withPartner){
+      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      const mate=person(partner.id);
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能上车。');
+      ids=[partner.id];
+      if(partnerSpace()>0||mate.n2OutingPreference===false){
+        return transact(()=>{
+          desk()?.noteRefusal?.(actor(),venueId,partner.id,'carMeet');
+          const r=edit();
+          r.rounds.current={...cur,status:'refused',step:'done',withPartner:true,peerIds:ids,result:partner.name+'拒绝上车'};
+          r.interacts.carMeet=S().day;
+          bumpRelation('friction');
+          return good(partner.name+' 拒绝了车上同行。本次不成立。');
+        });
+      }
+    }else{
+      const peer=person(extra.peerId);
+      if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
+      ids=[peer.id];
+      if(peer.n2OutingPreference===false){
+        return transact(()=>{
+          desk()?.noteRefusal?.(actor(),venueId,peer.id,'carMeet');
+          const r=edit();
+          r.rounds.current={...cur,status:'refused',step:'done',withPartner:false,peerId:peer.id,peerIds:ids,result:peer.name+'拒绝上车'};
+          r.interacts.carMeet=S().day;
+          r.followups.push({day:S().day,due:S().day+1,kind:'carMeet',peerId:peer.id,result:'对方拒绝',done:false});
+          return good(peer.name+' 拒绝了车上见面。今天不能再约同一人。');
+        });
+      }
+    }
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',venue:venueId,withPartner,peerId:ids[0],peerIds:ids,status:'open'};
+      return good((withPartner?'已带伴侣上车。':'私约已上车。')+'对方可以中途下车，你也可以结束。');
+    });
+  }
+  function choosePlaceMeet(cur,action,extra){
+    const spec=interactModes[cur.mode];
+    const place=spec?.name||'场所';
+    if(action==='leave'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'stopped',step:'done',result:place+'中途离开'};
+        r.interacts[cur.mode]=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:cur.mode,peerId:cur.peerId||'',result:'中途离开',done:false});
+        r.placeAftermath={day:S().day,pending:true,place:cur.mode,kind:'leave'};
+        bumpRelation('talk');
+        return good('已中途离开'+place+'。事后有关系和日程后果。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing')return bad(place+'安排还没有开始，不能结算。');
+      return transact(()=>{
+        const style=cur.meetStyle==='public'?'公开同行':cur.meetStyle==='partner'?'带伴侣':'私约';
+        const names=(cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、');
+        const result=place+'完成 · '+style+(names?' · '+names:'');
+        finishRound({...cur},result,true);
+        const r=edit();
+        r.interacts[cur.mode]=S().day;
+        r.placeAftermath={day:S().day,pending:true,place:cur.mode,kind:'done',style:cur.meetStyle};
+        bumpRelation(cur.meetStyle==='public'||cur.meetStyle==='partner'?'talk':'note');
+        desk()?.stamp?.(actor().id,({stationMeet:'station-meet',milkteaMeet:'milktea-meet',mahjongMeet:'mahjong-meet',dockMeet:'dock-meet'})[cur.mode]||'park-meet');
+        return good(result+'。事后有关系和日程后果，明天可回访。');
+      });
+    }
+    if(action!=='invite')return bad('请发起'+place+'见面或同行，或取消。');
+    const venueId=spec.venues[0];
+    const style=extra.meetStyle==='public'||extra.meetStyle==='partner'?extra.meetStyle:'private';
+    const partner=currentPartner();
+    let ids=[];
+    if(style==='partner'){
+      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      const mate=person(partner.id);
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+      ids=[partner.id];
+      if(partnerSpace()>0||mate.n2OutingPreference===false){
+        return transact(()=>{
+          desk()?.noteRefusal?.(actor(),venueId,partner.id,cur.mode);
+          const r=edit();
+          r.rounds.current={...cur,status:'refused',step:'done',meetStyle:style,peerIds:ids,result:partner.name+'拒绝'+place+'同行'};
+          r.interacts[cur.mode]=S().day;
+          bumpRelation('friction');
+          return good(partner.name+' 拒绝了'+place+'同行。本次不成立。');
+        });
+      }
+    }else{
+      const peer=person(extra.peerId);
+      if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
+      ids=[peer.id];
+      if(peer.n2OutingPreference===false){
+        return transact(()=>{
+          desk()?.noteRefusal?.(actor(),venueId,peer.id,cur.mode);
+          const r=edit();
+          r.rounds.current={...cur,status:'refused',step:'done',meetStyle:style,peerId:peer.id,peerIds:ids,result:peer.name+'拒绝'+place+'见面'};
+          r.interacts[cur.mode]=S().day;
+          r.followups.push({day:S().day,due:S().day+1,kind:cur.mode,peerId:peer.id,result:'对方拒绝',done:false});
+          return good(peer.name+' 拒绝了'+place+(style==='public'?'公开同行':'私约')+'。今天不能再约同一人。');
+        });
+      }
+    }
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',venue:venueId,meetStyle:style,peerId:ids[0],peerIds:ids,status:'open'};
+      return good(place+(style==='partner'?'已带伴侣同行。':style==='public'?'公开同行已开始。':'私约已开始。')+'对方可以中途离开。');
+    });
+  }
+  function foreignPool(){
+    return peers().filter(p=>p.isForeign===true);
+  }
+  function languageGap(peer){
+    if(!peer)return true;
+    if(peer.speaksLocal===false)return true;
+    if(actor()?.speaksForeign===false&&peer.isForeign)return true;
+    return false;
+  }
+  function chooseForeignMeet(cur,action,extra){
+    if(action==='later'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'cancelled',step:'done',result:'与外国人改日再约'};
+        r.followups.push({day:S().day,due:S().day+1,kind:'foreignMeet',peerId:cur.peerId||extra.peerId||'',result:'改日再约',done:false});
+        return good('已改到明天再约。今天可以取消，也可以改做别的安排。');
+      });
+    }
+    if(action==='leave'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'stopped',step:'done',result:'与外国人中途离开'};
+        r.interacts.foreignMeet=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'foreignMeet',peerId:cur.peerId||'',result:'中途离开',done:false});
+        r.foreignAftermath={day:S().day,pending:true,kind:'leave'};
+        bumpRelation('talk');
+        return good('已中途离开。事后有关系和日程后果。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing')return bad('安排还没有开始，不能结算。');
+      return transact(()=>{
+        const peer=person(cur.peerId);
+        const channel=cur.channel==='online'?'线上联络':cur.channel==='walk'?'同行':'见面';
+        const style=cur.meetStyle==='public'?'公开':cur.meetStyle==='partner'?'带伴侣':'私约';
+        const gap=cur.languageGap===true;
+        const result='与外国人完成 · '+channel+' · '+style+(peer?' · '+peer.name:'')+(gap?' · 语言不通，只完成简单确认':'');
+        finishRound({...cur},result,true);
+        const r=edit();
+        r.interacts.foreignMeet=S().day;
+        r.foreignAftermath={day:S().day,pending:true,kind:'done',languageGap:gap};
+        bumpRelation(cur.meetStyle==='public'||cur.meetStyle==='partner'?'talk':'note');
+        desk()?.stamp?.(actor().id,'foreign-meet');
+        return good(result+'。事后有关系和日程后果，明天可回访或改日。');
+      });
+    }
+    if(action!=='invite')return bad('请发起见面、同行或线上联络，或改日、取消。');
+    const channel=extra.channel==='online'||extra.channel==='walk'?extra.channel:'meet';
+    const style=extra.meetStyle==='public'||extra.meetStyle==='partner'?extra.meetStyle:'private';
+    const venueId=channel==='online'?'online':(extra.venue||'park');
+    if(channel!=='online'){
+      if(!interactModes.foreignMeet.venues.includes(venueId)||!venues[venueId])return bad('请选择见面或同行场所。');
+      if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    }
+    const partner=currentPartner();
+    if(style==='partner'){
+      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      const mate=person(partner.id);
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+      if(partnerSpace()>0||mate.n2OutingPreference===false){
+        return transact(()=>{
+          const r=edit();
+          r.rounds.current={...cur,status:'refused',step:'done',result:partner.name+'拒绝同行'};
+          r.interacts.foreignMeet=S().day;
+          bumpRelation('friction');
+          return good(partner.name+' 拒绝了带伴侣安排。本次不成立。');
+        });
+      }
+    }
+    const peer=person(extra.peerId);
+    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
+    if(peer.isForeign!==true)return bad('这项安排只对接满 21 岁的外籍对象。');
+    if(peer.n2OutingPreference===false&&channel!=='online'){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),venueId,peer.id,'foreignMeet');
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,result:peer.name+'拒绝'};
+        r.interacts.foreignMeet=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'foreignMeet',peerId:peer.id,result:'对方拒绝',done:false});
+        return good(peer.name+' 拒绝了。今天不能再约同一人，明天可改日再约。');
+      });
+    }
+    const gap=languageGap(peer);
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',channel,meetStyle:style,venue:venueId,peerId:peer.id,peerIds:[peer.id],languageGap:gap,status:'open'};
+      return good((gap?'对方已接受，但语言不通。可以只做简单确认、改日再约，或中途离开。':'对方已接受。可以完成，也可以中途离开。'));
+    });
+  }
+  function elderPool(){return peers().filter(p=>Number(p.age)>=60);}
+  function samePool(){const a=actor();return peers().filter(p=>a&&p.gender&&a.gender&&p.gender===a.gender);}
+  function chooseKinMeet(cur,action,extra){
+    const spec=interactModes[cur.mode];
+    const label=spec?.name||'往来';
+    const elder=spec?.size==='elder';
+    if(action==='leave'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'stopped',step:'done',result:label+'中途离开'};
+        r.interacts[cur.mode]=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:cur.mode,peerId:cur.peerId||'',result:'中途离开',done:false});
+        r.kinAftermath={day:S().day,pending:true,kind:cur.mode,result:'leave'};
+        bumpRelation('talk');
+        return good('已中途离开。事后有关系和日程后果。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing')return bad('安排还没有开始，不能结算。');
+      return transact(()=>{
+        const peer=person(cur.peerId);
+        const channel=cur.channel==='talk'?'谈心':cur.channel==='walk'?'同行':'见面';
+        const style=cur.meetStyle==='public'?'公开':cur.meetStyle==='partner'?'带伴侣':'私约';
+        const result=label+'完成 · '+channel+' · '+style+(peer?' · '+peer.name:'');
+        finishRound({...cur},result,true);
+        const r=edit();
+        r.interacts[cur.mode]=S().day;
+        r.kinAftermath={day:S().day,pending:true,kind:cur.mode,result:'done'};
+        bumpRelation(cur.meetStyle==='public'||cur.meetStyle==='partner'||cur.channel==='talk'?'talk':'note');
+        desk()?.stamp?.(actor().id,elder?'elder-meet':'same-meet');
+        return good(result+'。事后有关系和日程后果，明天可回访。');
+      });
+    }
+    if(action!=='invite')return bad('请发起见面、同行或谈心，或取消。');
+    if(!ageOk(actor()))return bad('双方都必须满 21 岁。');
+    const channel=extra.channel==='talk'||extra.channel==='walk'?extra.channel:'meet';
+    const style=extra.meetStyle==='public'||extra.meetStyle==='partner'?extra.meetStyle:'private';
+    const venueId=extra.venue||spec.venues[0];
+    if(!spec.venues.includes(venueId)||!venues[venueId])return bad('请选择场所。');
+    if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    const partner=currentPartner();
+    if(style==='partner'){
+      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      const mate=person(partner.id);
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+      if(partnerSpace()>0||mate.n2OutingPreference===false){
+        return transact(()=>{
+          const r=edit();
+          r.rounds.current={...cur,status:'refused',step:'done',result:partner.name+'拒绝同行'};
+          r.interacts[cur.mode]=S().day;
+          bumpRelation('friction');
+          return good(partner.name+' 拒绝了带伴侣安排。本次不成立。');
+        });
+      }
+    }
+    const peer=person(extra.peerId);
+    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
+    if(elder&&Number(peer.age)<60)return bad('这项安排只对接满 21 岁且年满 60 岁的对象。');
+    if(!elder&&(!actor()?.gender||!peer.gender||actor().gender!==peer.gender))return bad('这项安排只对接满 21 岁的同性对象。');
+    if(peer.n2OutingPreference===false&&channel!=='talk'){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),venueId,peer.id,cur.mode);
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,result:peer.name+'拒绝'};
+        r.interacts[cur.mode]=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:cur.mode,peerId:peer.id,result:'对方拒绝',done:false});
+        return good(peer.name+' 拒绝了。今天不能再约同一人。');
+      });
+    }
+    if(channel==='talk'&&peer.n2TalkPreference===false){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),venueId,peer.id,cur.mode);
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,result:peer.name+'拒绝谈心'};
+        r.interacts[cur.mode]=S().day;
+        return good(peer.name+' 拒绝了谈心。今天不能再约同一人。');
+      });
+    }
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',channel,meetStyle:style,venue:venueId,peerId:peer.id,peerIds:[peer.id],status:'open'};
+      return good('对方已接受。可以完成，也可以中途离开。');
+    });
+  }
+  function roughJob(person){
+    const job=String(person?.job||'');
+    if(!job)return false;
+    if(roughJobs.some(name=>job.includes(name)))return true;
+    const rare=(window.GAME_CONFIG?.RARE_OCCUPATIONS||[]).find(r=>r&&r.name===job);
+    return rare?.controversial===true||rare?.careerDisclosure===true;
+  }
+  function jobPool(){return peers().filter(roughJob);}
+  function chooseJobMeet(cur,action,extra){
+    if(action==='leave'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'stopped',step:'done',result:'与不体面工作的人中途离开'};
+        r.interacts.jobMeet=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:'jobMeet',peerId:cur.peerId||'',result:'中途离开',done:false});
+        r.jobAftermath={day:S().day,pending:true,kind:'leave',gossip:cur.meetStyle==='public'};
+        bumpRelation('talk');
+        return good('已中途离开。事后有关系和日程后果。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing')return bad('安排还没有开始，不能结算。');
+      return transact(()=>{
+        const peer=person(cur.peerId);
+        const channel=cur.channel==='talk'?'谈心':cur.channel==='walk'?'同行':'见面';
+        const style=cur.meetStyle==='public'?'公开':cur.meetStyle==='partner'?'带伴侣':'私约';
+        const gossip=cur.meetStyle==='public'||read().radioPending===S().day;
+        const result='与不体面工作的人完成 · '+channel+' · '+style+(peer?' · '+peer.name:'')+(gossip?' · 可能引起闲话':' · 名声暂未外传');
+        finishRound({...cur,gossip},result,true);
+        const r=edit();
+        r.interacts.jobMeet=S().day;
+        r.jobAftermath={day:S().day,pending:true,kind:'done',gossip};
+        if(gossip)r.radioPending=S().day;
+        bumpRelation(gossip||cur.meetStyle==='partner'?'talk':'note');
+        desk()?.stamp?.(actor().id,'job-meet');
+        return good(result+'。事后有名声、闲话、关系和日程后果。');
+      });
+    }
+    if(action!=='invite')return bad('请发起见面、同行或谈心，或取消。');
+    if(!ageOk(actor()))return bad('双方都必须满 21 岁。');
+    const channel=extra.channel==='talk'||extra.channel==='walk'?extra.channel:'meet';
+    const style=extra.meetStyle==='public'||extra.meetStyle==='partner'?extra.meetStyle:'private';
+    const venueId=extra.venue||'park';
+    if(!interactModes.jobMeet.venues.includes(venueId)||!venues[venueId])return bad('请选择场所。');
+    if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    const partner=currentPartner();
+    if(style==='partner'){
+      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      const mate=person(partner.id);
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+      if(partnerSpace()>0||mate.n2OutingPreference===false){
+        return transact(()=>{
+          const r=edit();
+          r.rounds.current={...cur,status:'refused',step:'done',result:partner.name+'拒绝同行'};
+          r.interacts.jobMeet=S().day;
+          bumpRelation('friction');
+          return good(partner.name+' 拒绝了带伴侣安排。本次不成立。');
+        });
+      }
+    }
+    const peer=person(extra.peerId);
+    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
+    if(!roughJob(peer))return bad('这项安排只对接满 21 岁、当前从事不体面工作的对象。');
+    if(peer.n2OutingPreference===false&&channel!=='talk'){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),venueId,peer.id,'jobMeet');
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,result:peer.name+'拒绝'};
+        r.interacts.jobMeet=S().day;
+        return good(peer.name+' 拒绝了。今天不能再约同一人。');
+      });
+    }
+    if(channel==='talk'&&peer.n2TalkPreference===false){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,result:peer.name+'拒绝谈心'};
+        r.interacts.jobMeet=S().day;
+        return good(peer.name+' 拒绝了谈心。');
+      });
+    }
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',channel,meetStyle:style,venue:venueId,peerId:peer.id,peerIds:[peer.id],status:'open'};
+      return good('对方已接受。可以完成，也可以中途离开。公开同行更容易引起闲话。');
+    });
+  }
+  function chooseInteract(cur,action,extra){
+    const spec=interactModes[cur.mode];
+    if(!spec)return bad('没有这种互动模式。');
+    if(spec.size==='gather')return chooseGather(cur,action,extra);
+    if(spec.size==='contest')return chooseContest(cur,action,extra);
+    if(spec.size==='family')return chooseFamilyGather(cur,action,extra);
+    if(spec.size==='share')return chooseShareThird(cur,action,extra);
+    if(spec.size==='car')return chooseCarMeet(cur,action,extra);
+    if(spec.size==='place')return choosePlaceMeet(cur,action,extra);
+    if(spec.size==='foreign')return chooseForeignMeet(cur,action,extra);
+    if(spec.size==='elder'||spec.size==='same')return chooseKinMeet(cur,action,extra);
+    if(spec.size==='job')return chooseJobMeet(cur,action,extra);
+    if(action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'stopped',step:'done',result:spec.name+'中途停下'};
+        r.interacts[cur.mode]=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:cur.mode,peerId:cur.peerId||'',result:'中途停下',done:false});
+        bumpRelation('talk');
+        return good('已中途停下'+spec.name+'。事后可谈心或改日，今天不再继续这项互动。');
+      });
+    }
+    if(action==='finish'){
+      if(cur.step!=='ongoing')return bad('对方还没有接受，不能结算。');
+      return transact(()=>{
+        const peer=person(cur.peerId);
+        const names=(cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、')||peer?.name||'';
+        const result=spec.name+'完成 · '+(venues[cur.venue]?.name||cur.venue)+(names?' · '+names:'')+(spec.anon?' · 仍可保持匿名':'')+(spec.public?' · 公开同行已记下':'')+(spec.size==='swap'?' · 各方均已确认，事后需处理关系':'');
+        finishRound({...cur,peerId:cur.peerId},result,true);
+        const r=edit();r.interacts[cur.mode]=S().day;
+        bumpRelation(spec.size==='swap'||spec.public?'talk':'note');
+        if(spec.size==='swap'){
+          const mode=window.HouseholdRelations?.openMode?.(person(currentPartner()?.id));
+          if(mode!=='yes'&&mode!=='trial')bumpRelation('friction');
+        }
+        desk()?.stamp?.(actor().id,'interact-any');
+        return good(result+'。事后有关系和日程后续，明天可回访或改日。');
+      });
+    }
+    if(action!=='invite')return bad('请发出邀请，或取消。');
+    const venueId=extra.venue||cur.venue;
+    if(!spec.venues.includes(venueId)||!venues[venueId])return bad('请选择这项互动可用的场所。');
+    if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
+    if(spec.size==='multi'||spec.size==='swap'||spec.size==='pair')return inviteSized(cur,spec,venueId,extra);
+    let peerId=extra.peerId||cur.peerId;
+    if(spec.needPartner){
+      const partner=currentPartner();
+      if(!partner)return bad('当前没有现任伴侣。');
+      peerId=partner.id;
+    }
+    const peer=person(peerId);
+    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
+    if(spec.anon&&peer.anonymousPreference===false){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),venueId,peer.id,cur.mode);
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,venue:venueId,result:peer.name+'谢绝匿名联络'};
+        r.interacts[cur.mode]=S().day;
+        r.followups.push({day:S().day,due:S().day+1,kind:cur.mode,peerId:peer.id,result:'对方谢绝',done:false});
+        return good(peer.name+' 谢绝了匿名联络。今天不能再向同一人提出。');
+      });
+    }
+    if(peer.n2TalkPreference===false&&cur.mode==='chat'){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),venueId,peer.id,cur.mode);
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,venue:venueId,result:peer.name+'谢绝只聊天'};
+        r.interacts[cur.mode]=S().day;
+        return good(peer.name+' 谢绝了只聊天。今天不能再约同一人。');
+      });
+    }
+    if(spec.needPartner&&partnerSpace()>0){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,venue:venueId,result:'留白期内伴侣谢绝同行'};
+        r.interacts[cur.mode]=S().day;
+        bumpRelation('friction');
+        return good('留白期内伴侣可以拒绝同行。可改做谈心。');
+      });
+    }
+    if(desk()?.refusedToday?.(actor(),venueId,peer.id,cur.mode))return bad('对方今天已谢绝，明天可以再约。');
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,step:'ongoing',peerId:peer.id,venue:venueId,status:'open'};
+      return good(peer.name+' 接受了'+spec.name+'。现在可以完成，也可以中途停下。');
+    });
+  }
+  function startPact(){
+    const block=gate('pact');if(block)return bad(block);
+    const partner=currentPartner();
+    if(!partner)return bad('伴侣约定需要当前有满 21 岁的现任伴侣。');
+    const p=person(partner.id);
+    if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁，不能进入约定。');
+    if(read().pact?.status==='active')return bad('已有进行中的约定。可先停下，再另订。');
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={id:'pact-'+S().day,kind:'pact',day:S().day,step:'setup',status:'open',partnerId:partner.id};
+      return good('已打开伴侣约定。双方自愿，随时可以拒绝或停下。');
+    });
+  }
+  function stopPact(){
+    if(!visible())return bad('当前不能停下约定。');
+    if(read().pact?.status!=='active')return bad('当前没有进行中的约定。');
+    return transact(()=>{
+      const r=edit();
+      r.pact={...r.pact,status:'stopped',endDay:S().day};
+      return good('已停下当前约定。之后可以再订，也可以不再订。');
+    });
+  }
+  function choosePact(cur,action,extra){
+    const partner=currentPartner();
+    if(!partner)return bad('当前没有现任伴侣。');
+    if(action==='stop')return stopPact();
+    if(action!=='propose')return bad('请提出一项约定，或取消。');
+    const kind=extra.pact||'';
+    if(!Object.hasOwn(pactKinds,kind))return bad('请选择共同出行、互相暂停或定期谈心。');
+    const p=person(partner.id);
+    if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁。');
+    if(partnerSpace()>0&&kind==='outing'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',result:'留白期内伴侣谢绝出行约定'};
+        return good('留白期内对方可以拒绝出行约定。可改订谈心或暂停。');
+      });
+    }
+    if(p.n2OutingPreference===false&&kind==='outing'){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),'pact',partner.id,'outing');
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',result:partner.name+'谢绝出行约定'};
+        r.followups.push({day:S().day,due:S().day+1,kind:'pact',peerId:partner.id,result:'对方谢绝',done:false});
+        return good(partner.name+' 谢绝了这项约定。今天不能再提同一项，明天可以再谈。');
+      });
+    }
+    return transact(()=>{
+      const r=edit();
+      r.pact={kind,status:'active',day:S().day,partnerId:partner.id};
+      finishRound({...cur,pact:kind,peerId:partner.id},'约定成立 · '+pactKinds[kind]+' · 双方可随时停下',true);
+      desk()?.stamp?.(actor().id,'pact-keep');
+      return good('已记下'+pactKinds[kind]+'。任何一方都可以随时停下。');
+    });
+  }
   function setPlan(kind){
     const a=actor();
     if(!visible(a))return bad('当前不能排今晚计划。');
-    if(!venues[kind]&&kind!=='practice')return bad('没有这项计划。');
+    if(!venues[kind]&&kind!=='practice'&&!meetKinds[kind]&&kind!=='cosplay'&&kind!=='online'&&kind!=='pact')return bad('没有这项计划。');
     return transact(()=>{
       const r=edit();
       r.plan={day:S().day,kind,done:false};
@@ -299,10 +1856,16 @@
   }
   function notePlanDone(kind){
     const r=read();
-    if(r.plan&&r.plan.day===S().day&&r.plan.kind===kind&&!r.plan.cancelled){
+    if(r.plan&&r.plan.day===S().day&&(r.plan.kind===kind||r.plan.kind===read().rounds?.current?.meet)&&!r.plan.cancelled){
       const w=edit();w.plan={...w.plan,done:true};
       desk()?.stamp?.(actor().id,'schedule-done');
     }
+  }
+  function meetHint(id){
+    const spec=meetKinds[id],partner=currentPartner();
+    if((spec.partner==='join'||spec.partner==='swap'||spec.partner==='hide')&&!partner)return '需要现任伴侣';
+    if(read().meets?.[id]===S().day)return '今日已处理';
+    return '可进入';
   }
   function markup(){
     const a=actor();
@@ -310,10 +1873,20 @@
     if(!visible(a))return '<p class="item-desc">玩法回合只对满 21 岁且已开启成人剧情的本人开放。</p>';
     const cur=openRound(),follows=pendingFollow(),plan=read().plan;
     const cats=accepted(a.id);
-    const peerOpts=peers().map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${p.age} 岁</option>`).join('');
+    const peerList=peers();
+    const peerOpts=peerList.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${p.age} 岁</option>`).join('');
+    const partner=currentPartner();
     let body='';
+    if(urgeOn()&&!cur){
+      body+=`<div class="a5-urge"><p class="item-desc">性瘾状态进行中 · 今日已用 ${urgeCount()} / 2 次${urgeBlocked()?' · '+esc(urgeBlocked()):' · 有冲动提示'}。可随时拒绝。</p>
+        <div class="county-choices"><button type="button" class="btn-subtle" data-a5-urge-open>处理今日冲动</button>
+        <button type="button" class="btn-subtle" data-a5-urge-off>结束性瘾状态</button></div></div>`;
+    }else if(!cur){
+      body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-urge-on>记下性瘾状态 · 满 21 岁</button></div>`;
+    }
     if(cur){
-      body+=`<p class="item-desc">进行中：${esc(cur.kind==='practice'?'分类练习 · '+(categoryNames[cur.category]||''):cur.kind==='follow'?'到期待续':cur.kind==='letter'?'来信回合':(venues[cur.kind]?.name||cur.kind))}</p>`;
+      const title=cur.kind==='practice'?'分类练习 · '+(categoryNames[cur.category]||''):cur.kind==='follow'?'到期待续':cur.kind==='letter'?'来信回合':cur.kind==='meet'?(meetKinds[cur.meet]?.name||'约法'):cur.kind==='cosplay'?'cosplay 回合':cur.kind==='online'?'线上约':cur.kind==='urge'?'冲动处理':cur.kind==='pact'?'伴侣约定':cur.kind==='interact'?(interactModes[cur.mode]?.name||'互动'):(venues[cur.kind]?.name||cur.kind);
+      body+=`<p class="item-desc">进行中：${esc(title)}</p>`;
       if(cur.kind==='practice'){
         body+=`<div class="county-choices">
           <button type="button" class="btn-subtle" data-a5-round="solo">独自练习</button>
@@ -324,13 +1897,284 @@
           <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
         </div>`;
       }else if(cur.kind==='follow'){
-        body+=`<div class="county-choices">${Object.entries(followChoices).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}</div>`;
+        const item=follows[0];
+        const extra=item?.secret?[['confess','坦白'],['hide','继续不说明'],['talk','事后谈心'],['pause','暂停一周']]:[];
+        body+=`<div class="county-choices">${Object.entries(followChoices).filter(([id])=>['visit','again','stop'].includes(id)||extra.some(([k])=>k===id)).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}</div>`;
       }else if(cur.kind==='letter'){
         body+=`<div class="county-choices">${Object.entries(letterChoices).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}</div>`;
+      }else if(cur.kind==='meet'){
+        const spec=meetKinds[cur.meet];
+        const venueOpts=spec.venues.map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+        const catOpts=cats.map(c=>`<option value="${esc(c)}">${esc(categoryNames[c])}</option>`).join('');
+        const checks=peerList.filter(p=>spec.partner!=='hide'||p.id!==partner?.id).map(p=>`<label><input type="checkbox" data-a5-meet-peer value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('');
+        body+=`<p class="item-desc">${esc(spec.name)} · 需要 ${spec.need}–${spec.max} 人${partner?' · 现任 '+esc(partner.name):''}。发出后对方仍可拒绝。</p>
+          <label>场所 <select data-a5-meet-venue>${venueOpts}</select></label>
+          <label>分类 <select data-a5-meet-cat>${catOpts||'<option value="">无已接受分类</option>'}</select></label>
+          <div class="a5-checks">${checks||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>
+          <div class="county-choices">
+            <button type="button" class="btn-subtle" data-a5-meet-invite>发出邀请</button>
+            <button type="button" class="btn-subtle" data-a5-round="later">改日</button>
+            <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+          </div>`;
+      }else if(cur.kind==='cosplay'){
+        body+=`<p class="item-desc">选服装或角色。可先去服装店装备，再回来邀请。对方可以拒绝。</p>
+          <label>角色 <select data-a5-cos-role>${Object.entries(cosplayRoles).map(([id,label])=>`<option value="${id}">${esc(label)}</option>`).join('')}</select></label>
+          <label>场所 <select data-a5-cos-venue><option value="online">线上</option>${Object.entries(venues).map(([id,v])=>`<option value="${id}">${esc(v.name)}</option>`).join('')}</select></label>
+          <label>分类 <select data-a5-cos-cat>${cats.map(c=>`<option value="${esc(c)}">${esc(categoryNames[c])}</option>`).join('')}</select></label>
+          <label>对象 <select data-a5-peer>${peerOpts||'<option value="">暂无</option>'}</select></label>
+          <p class="item-desc">已装备：${ownedClothes().length?esc(ownedClothes().join('、')):'无'}</p>
+          <div class="county-choices">
+            <button type="button" class="btn-subtle" data-a5-cos-shop>打开服装店</button>
+            <button type="button" class="btn-subtle" data-a5-cos-invite>发出邀请</button>
+            <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+          </div>`;
+      }else if(cur.kind==='online'){
+        const inbox=(read().onlineInbox||[]).filter(x=>x&&x.status==='pending');
+        body+=`<p class="item-desc">线上约可发起或接受。私约、匿名、公开均可。随时能拒绝、改日或取消。</p>
+          ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)} · ${esc(onlineModes[row.mode]||row.mode)}</span>
+            <button type="button" class="btn-subtle" data-a5-online-accept="${esc(row.id)}">接受</button>
+            <button type="button" class="btn-subtle" data-a5-online-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待接受邀约。</p>'}
+          <label>方式 <select data-a5-online-mode>${Object.entries(onlineModes).map(([id,label])=>`<option value="${id}">${esc(label)}</option>`).join('')}</select></label>
+          <label>分类 <select data-a5-online-cat>${cats.map(c=>`<option value="${esc(c)}">${esc(categoryNames[c])}</option>`).join('')}</select></label>
+          <label>对象 <select data-a5-peer>${peerOpts||'<option value="">暂无</option>'}</select></label>
+          <div class="county-choices">
+            <button type="button" class="btn-subtle" data-a5-online-invite>发起线上约</button>
+            <button type="button" class="btn-subtle" data-a5-round="later">改日</button>
+            <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+          </div>`;
+      }else if(cur.kind==='urge'){
+        body+=`<p class="item-desc">这是冲动提示，不是必须完成的安排。你可以拒绝。</p>
+          <div class="county-choices">${Object.entries(urgeChoices).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}
+          <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button></div>`;
+      }else if(cur.kind==='pact'){
+        body+=`<p class="item-desc">与现任 ${esc(partner?.name||'')} 订立自愿约定。对方可以拒绝，成立后随时能停下。</p>
+          <label>约定 <select data-a5-pact-kind>${Object.entries(pactKinds).map(([id,label])=>`<option value="${id}">${esc(label)}</option>`).join('')}</select></label>
+          <div class="county-choices">
+            <button type="button" class="btn-subtle" data-a5-pact-propose>提出约定</button>
+            <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+          </div>`;
+      }else if(cur.kind==='interact'){
+        const spec=interactModes[cur.mode];
+        if(spec?.size==='job'){
+          const pool=jobPool();
+          if(cur.step==='ongoing'){
+            body+=`<p class="item-desc">与不体面工作的人进行中 · ${cur.channel==='talk'?'谈心':cur.channel==='walk'?'同行':'见面'} · ${cur.meetStyle==='public'?'公开':cur.meetStyle==='partner'?'带伴侣':'私约'} · ${esc(person(cur.peerId)?.name||'')}。可以完成或中途离开。公开更容易引起闲话。</p>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-round="finish">完成安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+            body+=`<p class="item-desc">双方都必须满 21 岁。可发起见面、同行或谈心。可选私约、公开或带伴侣。对方可拒绝或中途离开。公开可能影响名声并引起闲话。</p>
+              <label>方式 <select data-a5-job-channel><option value="meet">见面</option><option value="walk">同行</option><option value="talk">谈心</option></select></label>
+              <label>形式 <select data-a5-job-style><option value="private">私约</option><option value="public">公开</option><option value="partner">带伴侣</option></select></label>
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              <label>对象 <select data-a5-peer>${pool.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${p.age} 岁 · ${esc(p.job||'')}</option>`).join('')||'<option value="">暂无符合条件的对象</option>'}</select></label>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-job-invite>发起安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }
+        }else if(spec?.size==='elder'||spec?.size==='same'){
+          const pool=spec.size==='elder'?elderPool():samePool();
+          if(cur.step==='ongoing'){
+            body+=`<p class="item-desc">${esc(spec.name)}进行中 · ${cur.channel==='talk'?'谈心':cur.channel==='walk'?'同行':'见面'} · ${cur.meetStyle==='public'?'公开':cur.meetStyle==='partner'?'带伴侣':'私约'} · ${esc(person(cur.peerId)?.name||'')}。可以完成或中途离开。</p>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-round="finish">完成安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+            body+=`<p class="item-desc">双方都必须满 21 岁。可发起见面、同行或谈心。可选私约、公开或带伴侣。对方可拒绝或中途离开。${spec.size==='elder'?'对象需年满 60 岁。':'对象需为同性。'}</p>
+              <label>方式 <select data-a5-kin-channel><option value="meet">见面</option><option value="walk">同行</option><option value="talk">谈心</option></select></label>
+              <label>形式 <select data-a5-kin-style><option value="private">私约</option><option value="public">公开</option><option value="partner">带伴侣</option></select></label>
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              <label>对象 <select data-a5-peer>${pool.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${p.age} 岁</option>`).join('')||'<option value="">暂无符合条件的对象</option>'}</select></label>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-kin-invite>发起安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }
+        }else if(spec?.size==='foreign'){
+          const foreigners=foreignPool();
+          if(cur.step==='ongoing'){
+            body+=`<p class="item-desc">与外国人进行中 · ${cur.channel==='online'?'线上联络':cur.channel==='walk'?'同行':'见面'} · ${cur.meetStyle==='public'?'公开':cur.meetStyle==='partner'?'带伴侣':'私约'} · ${esc(person(cur.peerId)?.name||'')}${cur.languageGap?' · 语言不通':''}。可以完成、改日或中途离开。</p>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-round="finish">完成安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="later">改日再约</button>
+                <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+            body+=`<p class="item-desc">满 21 岁可与外籍对象发起见面、同行或线上联络。可选私约、公开或带伴侣。对方可拒绝或中途离开。语言不通时可改日再约。</p>
+              <label>方式 <select data-a5-foreign-channel><option value="meet">见面</option><option value="walk">同行</option><option value="online">线上联络</option></select></label>
+              <label>形式 <select data-a5-foreign-style><option value="private">私约</option><option value="public">公开</option><option value="partner">带伴侣</option></select></label>
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              <label>外籍对象 <select data-a5-peer>${foreigners.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${p.age} 岁</option>`).join('')||'<option value="">暂无满 21 岁外籍对象</option>'}</select></label>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-foreign-invite>发起安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="later">改日再约</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }
+        }else if(spec?.size==='place'){
+          if(cur.step==='ongoing'){
+            const style=cur.meetStyle==='public'?'公开同行':cur.meetStyle==='partner'?'带伴侣':'私约';
+            body+=`<p class="item-desc">${esc(spec.name)}进行中 · ${style} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。可以完成，对方或本人都可以中途离开。</p>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-round="finish">完成${esc(spec.name)}安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            body+=`<p class="item-desc">满 21 岁可在${esc(spec.name)}发起见面或同行。可选私约、公开同行或带伴侣。对方可拒绝或中途离开。</p>
+              <label>方式 <select data-a5-place-style><option value="private">私约</option><option value="public">公开同行</option><option value="partner">带伴侣</option></select></label>
+              <label>对象 <select data-a5-peer>${peerOpts||'<option value="">暂无</option>'}</select></label>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-place-invite>发起${esc(spec.name)}安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }
+        }else if(spec?.size==='car'){
+          if(cur.step==='ongoing'){
+            body+=`<p class="item-desc">车上进行中 · ${cur.withPartner?'带伴侣':'私约'} · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。可以完成，对方或本人都可以中途下车。</p>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-round="finish">完成车上安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="leave">中途下车</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+            body+=`<p class="item-desc">满 21 岁可发起车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。</p>
+              <label>上车地点 <select data-a5-interact-venue>${venueOpts}</select></label>
+              <label>方式 <select data-a5-car-mode><option value="private">私约</option><option value="partner">带伴侣</option></select></label>
+              <label>对象 <select data-a5-peer>${peerOpts||'<option value="">暂无</option>'}</select></label>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-car-invite>发起车上安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }
+        }else if(spec?.size==='share'){
+          if(cur.step==='ongoing'){
+            body+=`<p class="item-desc">分享小三进行中 · ${cur.stance==='hide'?'隐瞒':'知情协商'} · 伴侣 ${esc(partner?.name||'')} · 第三方 ${esc(person(cur.peerId)?.name||'')}。任一方可中途停下。隐瞒可能被发现。</p>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-round="finish">完成并记下后果</button>
+                <button type="button" class="btn-subtle" data-a5-round="leave">中途停下</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+            const thirds=peerList.filter(p=>p.id!==partner?.id);
+            body+=`<p class="item-desc">伴侣与第三方之间的知情、隐瞒、协商。所有相关人都必须满 21 岁。任一方可拒绝或中途停下。隐瞒可能被发现。不会默认成功。</p>
+              <p class="item-desc">现任：${esc(partner?.name||'无')}</p>
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              <label>做法 <select data-a5-share-stance><option value="open">知情协商</option><option value="hide">隐瞒</option></select></label>
+              <label>第三方 <select data-a5-peer>${thirds.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${p.age} 岁</option>`).join('')||'<option value="">暂无</option>'}</select></label>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-share-invite>提出安排</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }
+        }else if(spec?.size==='family'){
+          const inbox=(read().familyInbox||[]).filter(x=>x&&x.status==='pending');
+          const family=familyPool();
+          if(cur.step==='ongoing'){
+            body+=`<p class="item-desc">${cur.adultMode?'家庭聚会':'普通家庭往来'}进行中 · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。${cur.adultMode?'可以完成或中途离开。':'在场有人未满 21 岁，只保留普通家庭往来。'}</p>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-round="finish">完成</button>
+                <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+            body+=`<p class="item-desc">可发起或参加家庭聚会。可拒绝或中途离开。只要在场有任何人未满 21 岁，就只做普通家庭往来，不出现成人选项、成人对话或成人后果。</p>
+              ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)}</span>
+                <button type="button" class="btn-subtle" data-a5-family-join="${esc(row.id)}">参加</button>
+                <button type="button" class="btn-subtle" data-a5-family-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待参加的家庭聚会邀请。</p>'}
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              <div class="a5-checks">${family.map(p=>`<label><input type="checkbox" data-a5-interact-peer value="${esc(p.id)}"> ${esc(p.name)} · ${p.age} 岁${ageOk(p)?'':' · 未满 21 岁'}</label>`).join('')||'<p class="item-desc">暂无已知家人或亲友</p>'}</div>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-family-invite>发起家庭聚会</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }
+        }else if(spec?.size==='contest'){
+          const inbox=(read().contestInbox||[]).filter(x=>x&&x.status==='pending');
+          if(cur.step==='ongoing'){
+            body+=`<p class="item-desc">比赛进行中 · ${cur.visibility==='public'?'公开':'私下'} · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}${cur.refusedIds?.length?' · 有人拒绝报名':''}。可以完赛、弃权或中途退出。</p>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-round="finish">完赛并记名次</button>
+                <button type="button" class="btn-subtle" data-a5-round="forfeit">弃权</button>
+                <button type="button" class="btn-subtle" data-a5-round="leave">中途退出</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+            body+=`<p class="item-desc">满 21 岁可报名或旁观。可选公开或私下。私下比赛不能旁观。参加者可拒绝、弃权或中途退出。</p>
+              ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)} · ${row.visibility==='public'?'公开':'私下'}</span>
+                <button type="button" class="btn-subtle" data-a5-contest-join="${esc(row.id)}">报名参加</button>
+                <button type="button" class="btn-subtle" data-a5-contest-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待处理的比赛邀请。</p>'}
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              <label>形式 <select data-a5-contest-vis><option value="private">私下</option><option value="public">公开</option></select></label>
+              <div class="a5-checks">${peerList.map(p=>`<label><input type="checkbox" data-a5-interact-peer value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-contest-register>报名并邀请</button>
+                <button type="button" class="btn-subtle" data-a5-contest-watch>旁观公开比赛</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }
+        }else if(spec?.size==='gather'){
+          const inbox=(read().gatherInbox||[]).filter(x=>x&&x.status==='pending');
+          if(cur.step==='ongoing'){
+            body+=`<p class="item-desc">聚会进行中 · ${cur.visibility==='public'?'公开':'私下'} · ${cur.withPartner?'带伴侣':'不带伴侣'} · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}${cur.lateIds?.length?' · 有人迟到':''}${cur.refusedIds?.length?' · 有人已拒绝':''}。可以完成或中途离开。</p>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-round="finish">完成聚会</button>
+                <button type="button" class="btn-subtle" data-a5-round="late">记下迟到</button>
+                <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+            body+=`<p class="item-desc">满 21 岁可发起或参加聚会。可选公开或私下、带伴侣或不带。参加者可拒绝、迟到或中途离开。</p>
+              ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)} · ${row.visibility==='public'?'公开':'私下'}</span>
+                <button type="button" class="btn-subtle" data-a5-gather-join="${esc(row.id)}">参加</button>
+                <button type="button" class="btn-subtle" data-a5-gather-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待参加的聚会邀请。</p>'}
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              <label>形式 <select data-a5-gather-vis><option value="private">私下</option><option value="public">公开</option></select></label>
+              <label>伴侣 <select data-a5-gather-partner><option value="no">不带伴侣</option><option value="yes">带伴侣</option></select></label>
+              <div class="a5-checks">${peerList.map(p=>`<label><input type="checkbox" data-a5-interact-peer value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-gather-invite>发起聚会</button>
+                <button type="button" class="btn-subtle" data-a5-round="late">我可能迟到</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }
+        }else if(cur.step==='ongoing'){
+          body+=`<p class="item-desc">${esc(spec.name)}进行中 · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、')||person(cur.peerId)?.name||'')}。可以完成，也可以中途停下。</p>
+            <div class="county-choices">
+              <button type="button" class="btn-subtle" data-a5-round="finish">完成互动</button>
+              <button type="button" class="btn-subtle" data-a5-round="stop">中途停下</button>
+              <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+            </div>`;
+        }else{
+          const venueOpts=(spec?.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+          body+=`<p class="item-desc">${esc(spec?.name||'互动')} · 对方可以拒绝。${spec?.size==='swap'?'各方都满 21 岁且都同意才开始。':spec?.size==='multi'?'任一人拒绝则该次停止。':spec?.needPartner?'对象为现任伴侣。':''}</p>
+            <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+            ${spec?.size==='multi'||spec?.size==='swap'||spec?.size==='pair'?`<div class="a5-checks">${peerList.map(p=>`<label><input type="checkbox" data-a5-interact-peer value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>`:spec?.needPartner?'':`<label>对象 <select data-a5-peer>${peerOpts||'<option value="">暂无</option>'}</select></label>`}
+            <div class="county-choices">
+              <button type="button" class="btn-subtle" data-a5-interact-invite>发出邀请</button>
+              <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+            </div>`;
+        }
       }else{
         const venue=venues[cur.kind];
         body+=`<div class="county-choices">
+          <button type="button" class="btn-subtle" data-a5-round="talk">只交谈</button>
           <button type="button" class="btn-subtle" data-a5-round="stay">只停留</button>
+          <button type="button" class="btn-subtle" data-a5-round="later">改日再来</button>
           <button type="button" class="btn-subtle" data-a5-round="leave">离开</button>
           <button type="button" class="btn-subtle" data-a5-round="cancel">取消回合</button>
         </div>
@@ -341,33 +2185,83 @@
           <button type="button" class="btn-subtle" data-a5-cat-peer="${esc(c)}">约人确认</button></div>`).join('')||'<p class="item-desc">当前接受范围里没有本场所可用分类，可先改分类，或只停留。</p>'}</div>`;
       }
     }else{
-      body+=`<p class="item-desc">选一个回合进入。每天每类一次。拒绝后当天不能再约同一人。</p>
+      body+=`<p class="item-desc">选一个回合进入。每天每类一次。拒绝后当天不能再约同一人。所有新约法都可取消。</p>
         <h3>分类练习</h3>
         <div class="a5-list">${cats.map(c=>`<div class="a5-row"><span>${esc(categoryNames[c]||c)} · 经验 ${level(a.id,c)}${preferred(a.id).includes(c)?' · 偏好':''}${training(a.id,c)?' · 在学':''}</span>
           <button type="button" class="btn-subtle" data-a5-practice="${esc(c)}">开始练习</button></div>`).join('')||'<p class="item-desc">还没有接受任何分类，请先到分类页保存接受范围。</p>'}</div>
         <h3>场所回合</h3>
         <div class="a5-list">${Object.entries(venues).map(([id,v])=>`<div class="a5-row"><span>${esc(v.name)} · ${v.period===2?(S().period===2?'今晚可进':'仅晚上'):'今日可进'}</span>
           <button type="button" class="btn-subtle" data-a5-venue="${id}">进入</button></div>`).join('')}</div>
+        <h3>九种约法 · 满 21 岁</h3>
+        <div class="a5-list">${Object.entries(meetKinds).map(([id,spec])=>`<div class="a5-row"><span>${esc(spec.name)} · ${esc(meetHint(id))} · ${spec.need}–${spec.max} 人</span>
+          <button type="button" class="btn-subtle" data-a5-meet="${id}">进入</button></div>`).join('')}</div>
+        <h3>互动模式 · 满 21 岁</h3>
+        <div class="a5-list">${Object.entries(interactModes).map(([id,spec])=>`<div class="a5-row"><span>${esc(spec.name)} · ${read().interacts?.[id]===S().day?'今日已处理':'可发起'} · 可拒绝、可中途停下</span>
+          <button type="button" class="btn-subtle" data-a5-interact="${id}">进入</button></div>`).join('')}</div>
+        <h3>伴侣约定</h3>
+        <p class="item-desc">${read().pact?.status==='active'?'进行中：'+esc(pactKinds[read().pact.kind]||read().pact.kind)+' · 随时可停下':'当前没有进行中的约定。双方自愿。'}</p>
+        <div class="county-choices">
+          <button type="button" class="btn-subtle" data-a5-pact>提出伴侣约定</button>
+          <button type="button" class="btn-subtle" data-a5-pact-stop>停下当前约定</button>
+        </div>
+        <h3>cosplay 与线上约</h3>
+        <div class="county-choices">
+          <button type="button" class="btn-subtle" data-a5-cosplay>进入 cosplay 回合</button>
+          <button type="button" class="btn-subtle" data-a5-online>打开线上约</button>
+        </div>
         <h3>后续与来信</h3>
-        <p class="item-desc">${follows.length?'有 '+follows.length+' 条到期待续':'暂无到期待续'} · ${plan&&plan.day===S().day?(plan.done?'今晚计划已完成':plan.cancelled?'今晚计划已取消':'今晚计划：'+(venues[plan.kind]?.name||plan.kind)):'今晚尚未排计划'}</p>
+        <p class="item-desc">${follows.length?'有 '+follows.length+' 条到期待续':'暂无到期待续'} · ${plan&&plan.day===S().day?(plan.done?'今晚计划已完成':plan.cancelled?'今晚计划已取消':'今晚计划：'+(venues[plan.kind]?.name||meetKinds[plan.kind]?.name||plan.kind)):'今晚尚未排计划'}</p>
         <div class="county-choices">
           <button type="button" class="btn-subtle" data-a5-follow>处理到期待续</button>
           <button type="button" class="btn-subtle" data-a5-letter>打开来信回合</button>
           <button type="button" class="btn-subtle" data-a5-plan-cancel>取消今晚计划</button>
         </div>
         <div class="county-choices">${Object.entries(venues).map(([id,v])=>`<button type="button" class="btn-subtle" data-a5-plan="${id}">排进今晚 · ${esc(v.name)}</button>`).join('')}
-          <button type="button" class="btn-subtle" data-a5-plan="practice">排进今晚 · 分类练习</button></div>`;
+          <button type="button" class="btn-subtle" data-a5-plan="practice">排进今晚 · 分类练习</button>
+          <button type="button" class="btn-subtle" data-a5-plan="private">排进今晚 · 私约</button>
+          <button type="button" class="btn-subtle" data-a5-plan="cosplay">排进今晚 · cosplay</button>
+          <button type="button" class="btn-subtle" data-a5-plan="online">排进今晚 · 线上约</button></div>`;
     }
     const last=read().rounds?.current;
     if(last&&last.status&&last.status!=='open')body+=`<p class="item-desc">上一回结果：${esc(last.result||last.status)}。明天可做后续，或再开新回合。</p>`;
+    if(read().relationNote?.pending)body+=`<p class="item-desc">有一项关系后果待处理：${esc(read().relationNote.kind)}。可谈心、暂停或到此为止。</p>`;
+    const pendingNotes=['placeAftermath','carAftermath','foreignAftermath','kinAftermath','jobAftermath','familyAftermath','shareAftermath','gatherAftermath','contestAftermath'].filter(k=>read()[k]?.pending);
+    if(pendingNotes.length)body+=`<p class="item-desc">有 ${pendingNotes.length} 项事后记录待回访。可处理到期待续，或改日再约。</p>`;
     return `<section class="a5-rounds"><h3>玩法回合 · 满 21 岁</h3>${body}<p class="item-desc" id="a5RoundFeedback" role="status"></p></section>`;
   }
   function bind(root,rerender){
     if(!root||typeof root.querySelectorAll!=='function')return;
     const feedback=msg=>{const el=root.querySelector('#a5RoundFeedback');if(el)el.textContent=msg||'';};
-    const run=(out)=>{feedback(out.msg);window.GameUI?.toast?.(out.msg,out.ok?'jade':'warn');if(out.ok){const cur=read().rounds?.current;if(cur?.status==='done')notePlanDone(cur.kind);rerender?.();}};
+    const run=(out)=>{feedback(out.msg);window.GameUI?.toast?.(out.msg,out.ok?'jade':'warn');if(out.ok){const cur=read().rounds?.current;if(cur?.status==='done')notePlanDone(cur.meet||cur.kind);rerender?.();}};
     root.querySelectorAll('[data-a5-practice]').forEach(btn=>btn.onclick=()=>run(start('practice',{category:btn.dataset.a5Practice})));
     root.querySelectorAll('[data-a5-venue]').forEach(btn=>btn.onclick=()=>run(start(btn.dataset.a5Venue)));
+    root.querySelectorAll('[data-a5-meet]').forEach(btn=>btn.onclick=()=>run(startMeet(btn.dataset.a5Meet)));
+    root.querySelectorAll('[data-a5-interact]').forEach(btn=>btn.onclick=()=>run(startInteract(btn.dataset.a5Interact)));
+    root.querySelector('[data-a5-pact]')?.addEventListener('click',()=>run(startPact()));
+    root.querySelector('[data-a5-pact-stop]')?.addEventListener('click',()=>run(stopPact()));
+    root.querySelector('[data-a5-pact-propose]')?.addEventListener('click',()=>run(choose('propose',{pact:root.querySelector('[data-a5-pact-kind]')?.value})));
+    root.querySelector('[data-a5-interact-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value,peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
+    root.querySelector('[data-a5-gather-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,visibility:root.querySelector('[data-a5-gather-vis]')?.value,withPartner:root.querySelector('[data-a5-gather-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
+    root.querySelectorAll('[data-a5-gather-join]').forEach(btn=>btn.onclick=()=>run(choose('join',{inviteId:btn.dataset.a5GatherJoin})));
+    root.querySelectorAll('[data-a5-gather-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5GatherDecline})));
+    root.querySelector('[data-a5-contest-register]')?.addEventListener('click',()=>run(choose('register',{venue:root.querySelector('[data-a5-interact-venue]')?.value,visibility:root.querySelector('[data-a5-contest-vis]')?.value,peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
+    root.querySelector('[data-a5-contest-watch]')?.addEventListener('click',()=>run(choose('watch',{venue:root.querySelector('[data-a5-interact-venue]')?.value,visibility:root.querySelector('[data-a5-contest-vis]')?.value})));
+    root.querySelectorAll('[data-a5-contest-join]').forEach(btn=>btn.onclick=()=>run(choose('join',{inviteId:btn.dataset.a5ContestJoin})));
+    root.querySelectorAll('[data-a5-contest-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5ContestDecline})));
+    root.querySelector('[data-a5-family-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
+    root.querySelector('[data-a5-share-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,stance:root.querySelector('[data-a5-share-stance]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-car-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,withPartner:root.querySelector('[data-a5-car-mode]')?.value==='partner',peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-place-invite]')?.addEventListener('click',()=>run(choose('invite',{meetStyle:root.querySelector('[data-a5-place-style]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-foreign-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-foreign-channel]')?.value,meetStyle:root.querySelector('[data-a5-foreign-style]')?.value,venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-kin-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-kin-channel]')?.value,meetStyle:root.querySelector('[data-a5-kin-style]')?.value,venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-job-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-job-channel]')?.value,meetStyle:root.querySelector('[data-a5-job-style]')?.value,venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelectorAll('[data-a5-family-join]').forEach(btn=>btn.onclick=()=>run(choose('join',{inviteId:btn.dataset.a5FamilyJoin})));
+    root.querySelectorAll('[data-a5-family-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5FamilyDecline})));
+    root.querySelector('[data-a5-cosplay]')?.addEventListener('click',()=>run(startCosplay()));
+    root.querySelector('[data-a5-online]')?.addEventListener('click',()=>run(startOnline()));
+    root.querySelector('[data-a5-urge-open]')?.addEventListener('click',()=>run(startUrge()));
+    root.querySelector('[data-a5-urge-on]')?.addEventListener('click',()=>run(setUrge(true)));
+    root.querySelector('[data-a5-urge-off]')?.addEventListener('click',()=>run(setUrge(false)));
     root.querySelector('[data-a5-follow]')?.addEventListener('click',()=>run(startFollow()));
     root.querySelector('[data-a5-letter]')?.addEventListener('click',()=>run(startLetter()));
     root.querySelector('[data-a5-plan-cancel]')?.addEventListener('click',()=>run(cancelPlan()));
@@ -382,6 +2276,24 @@
       const peer=root.querySelector('[data-a5-peer-for="'+cat+'"]')?.value||'';
       run(choose('category',{category:cat,peerId:peer}));
     });
+    root.querySelector('[data-a5-meet-invite]')?.addEventListener('click',()=>{
+      const peerIds=[...root.querySelectorAll('[data-a5-meet-peer]:checked')].map(el=>el.value);
+      run(choose('invite',{venue:root.querySelector('[data-a5-meet-venue]')?.value,category:root.querySelector('[data-a5-meet-cat]')?.value,peerIds}));
+    });
+    root.querySelector('[data-a5-cos-shop]')?.addEventListener('click',()=>run(choose('shop')));
+    root.querySelector('[data-a5-cos-invite]')?.addEventListener('click',()=>run(choose('invite',{
+      role:root.querySelector('[data-a5-cos-role]')?.value,
+      venue:root.querySelector('[data-a5-cos-venue]')?.value,
+      category:root.querySelector('[data-a5-cos-cat]')?.value,
+      peerId:root.querySelector('[data-a5-peer]')?.value
+    })));
+    root.querySelector('[data-a5-online-invite]')?.addEventListener('click',()=>run(choose('invite',{
+      mode:root.querySelector('[data-a5-online-mode]')?.value,
+      category:root.querySelector('[data-a5-online-cat]')?.value,
+      peerId:root.querySelector('[data-a5-peer]')?.value
+    })));
+    root.querySelectorAll('[data-a5-online-accept]').forEach(btn=>btn.onclick=()=>run(choose('accept',{inviteId:btn.dataset.a5OnlineAccept,category:root.querySelector('[data-a5-online-cat]')?.value})));
+    root.querySelectorAll('[data-a5-online-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5OnlineDecline})));
   }
   function openVenue(kind){
     const out=start(kind);
@@ -394,5 +2306,16 @@
     }
     return out;
   }
-  window.A5PlayRounds={MIN_AGE,visible,start,choose,startFollow,startLetter,setPlan,cancelPlan,markup,bind,openVenue,pendingFollow,openRound,categoryNames,venues};
+  function openCosplayFromShop(){
+    const out=startCosplay();
+    window.GameUI?.toast?.(out.msg,out.ok?'jade':'warn');
+    if(out.ok){
+      window.GameUI.closeModal?.();
+      window.GameUI.manageSubTab='a5-desk';
+      window.A5AdultDesk?.setTab?.('round');
+      window.GameUI.setTab?.('manage');
+    }
+    return out;
+  }
+  window.A5PlayRounds={MIN_AGE,visible,start,choose,startFollow,startLetter,setPlan,cancelPlan,markup,bind,openVenue,pendingFollow,openRound,categoryNames,venues,meetKinds,interactModes,startMeet,startInteract,startPact,stopPact,startCosplay,startOnline,startUrge,setUrge,openCosplayFromShop,currentPartner};
 })();

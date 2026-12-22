@@ -1,5 +1,5 @@
 'use strict';
-// A5 adult desk: structure, pacing, choices, collection and venue state.
+// A5.4 adult desk: structure, pacing, choices, collection and venue state.
 // New entrances require age 21. Existing 18+ paths are not expanded.
 (()=>{
   const MIN_AGE=21;
@@ -49,7 +49,31 @@
     {id:'venue-round',label:'场所回合',hint:'完成一次可选择的场所回合',pay:40},
     {id:'follow-next',label:'次日后续',hint:'处理一次到期的回访或再约',pay:40},
     {id:'letter-reply',label:'来信回合',hint:'完成一次来信处理选择',pay:40},
-    {id:'schedule-done',label:'日程落地',hint:'完成一项自己排进当晚的计划',pay:40}
+    {id:'schedule-done',label:'日程落地',hint:'完成一项自己排进当晚的计划',pay:40},
+    {id:'meet-any',label:'约法回合',hint:'完成一次私约、公约或其他约法',pay:40},
+    {id:'meet-swap',label:'交换确认',hint:'交换伴侣各方都确认后完成一次',pay:40},
+    {id:'meet-secret-handle',label:'隐瞒处理',hint:'瞒着伴侣后完成发现、坦白或对质处理',pay:40},
+    {id:'cosplay-round',label:'角色服装回合',hint:'完成一次 cosplay 邀约',pay:40},
+    {id:'online-meet',label:'线上约',hint:'完成一次可拒绝的线上邀约',pay:40},
+    {id:'urge-help',label:'冲动处理',hint:'在性瘾状态下拒绝冲动或寻求帮助',pay:40},
+    {id:'venue-talk',label:'场所只谈',hint:'在场所回合里选择只交谈',pay:40},
+    {id:'venue-three',label:'三处场所回合',hint:'完成三处不同场所回合',pay:60},
+    {id:'pact-keep',label:'伴侣约定',hint:'订立一次可随时停下的伴侣约定',pay:40},
+    {id:'interact-any',label:'互动模式',hint:'完成一次可拒绝、可停下的互动',pay:40},
+    {id:'gather-round',label:'聚会回合',hint:'完成一次可拒绝、可迟到、可离开的聚会',pay:40},
+    {id:'contest-round',label:'比赛回合',hint:'完成一次报名比赛或公开旁观',pay:40},
+    {id:'family-gather',label:'家庭聚会',hint:'完成一次全员满 21 岁的家庭聚会',pay:40},
+    {id:'share-third',label:'第三方协商',hint:'完成一次知情协商或隐瞒后的关系处理',pay:40},
+    {id:'car-meet',label:'车上安排',hint:'完成一次可拒绝、可中途下车的车上见面或同行',pay:40},
+    {id:'park-meet',label:'公园安排',hint:'完成一次公园私约、公开同行或带伴侣',pay:40},
+    {id:'station-meet',label:'车站安排',hint:'完成一次车站私约、公开同行或带伴侣',pay:40},
+    {id:'foreign-meet',label:'外籍往来',hint:'完成一次与满 21 岁外籍对象的见面、同行或线上联络',pay:40},
+    {id:'elder-meet',label:'年长往来',hint:'完成一次与满 21 岁年长对象的见面、同行或谈心',pay:40},
+    {id:'same-meet',label:'同性往来',hint:'完成一次与满 21 岁同性对象的见面、同行或谈心',pay:40},
+    {id:'job-meet',label:'职业闲话往来',hint:'完成一次与满 21 岁不体面工作者的见面、同行或谈心',pay:40},
+    {id:'milktea-meet',label:'奶茶店安排',hint:'完成一次奶茶店私约、公开同行或带伴侣',pay:40},
+    {id:'mahjong-meet',label:'棋牌室安排',hint:'完成一次棋牌室私约、公开同行或带伴侣',pay:40},
+    {id:'dock-meet',label:'码头安排',hint:'完成一次码头私约、公开同行或带伴侣',pay:40}
   ];
   const mainKinds={
     street:'街景安排',nightclub:'夜店邀约',hotel:'酒店安排',contest:'酒店大赛',
@@ -404,7 +428,13 @@
       {id:'partner',label:'伴侣安排',state:!board||board.none?'当前无现任':board.space?'留白中':'可打开现有安排',go:'partner'},
       {id:'spouse',label:'夫妻安排',state:!spouse?'当前无婚姻':spouse.reason|| (spouse.canAct?'双方当前可确认':'有一方尚未就绪'),go:'marriage'},
       {id:'category',label:'分类接受与培训',state:categoryRows().filter(r=>r.accepted).length+' 项已接受',go:'category'},
-      {id:'radio',label:'八卦电台',state:read(a.id).radio?.day===S().day?'今日已处理':read(a.id).radioPending===S().day?'今日待处理':'可到当前街区播报',go:'radio'}
+      {id:'radio',label:'八卦电台',state:read(a.id).radio?.day===S().day?'今日已处理':read(a.id).radioPending===S().day?'今日待处理':'可到当前街区播报',go:'radio'},
+      {id:'meets',label:'九种约法',state:'私约、公约、匿名、双人、多人、群体、带伴、交换、隐瞒',go:'round'},
+      {id:'cosplay',label:'cosplay 回合',state:'可选服装或角色，可接服装店',go:'round'},
+      {id:'online',label:'线上约',state:'可发起或接受，可拒绝改日取消',go:'round'},
+      {id:'urge',label:'性瘾状态',state:read(a.id).urge?.on?'进行中，可拒绝求助暂停':'未记下',go:'round'},
+      {id:'interact',label:'互动模式',state:'只聊天、一起做事、单独相处、公开同行、匿名联络、带伴侣同行、双方、多方、交换、聚会、比赛、家庭聚会、分享小三、车上、公园、车站、与外国人、与老年人、与同性、与不体面工作的人、奶茶店、棋牌室、码头',go:'round'},
+      {id:'pact',label:'伴侣约定',state:read(a.id).pact?.status==='active'?'进行中，可随时停下':'可提出自愿约定',go:'round'}
     ];
   }
   function placeCards(){
@@ -438,6 +468,7 @@
     if(go==='marriage'){window.M3Marriage?.open?.(window.GameUI);return good('已打开婚姻与隐情。');}
     if(go==='category'){setTab('category');return good('已切到分类页。');}
     if(go==='radio'){window.GameUI.manageSubTab='radio';window.GameUI.setTab('manage');return good('已打开八卦电台。');}
+    if(go==='round'){setTab('round');return good('已切到回合页。');}
     if(go==='shop'){window.N2Street?.open?.(window.GameUI);return good('已打开商业街。');}
     return bad('没有这个去向。');
   }

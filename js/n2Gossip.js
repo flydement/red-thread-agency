@@ -256,7 +256,7 @@
     }
     pane.querySelector('#a5VenueRound')?.addEventListener('click',()=>{
       if(!active())return;
-      const kind=sc.id==='teahouse'?'teahouse':sc.id==='nightmarket'?'nightmarket':sc.id==='park'?'park':sc.id==='nightclub'?'club':sc.id==='bath'?'bath':sc.id==='hotel'?'hotel':'park';
+      const kind=sc.id==='teahouse'?'teahouse':sc.id==='nightmarket'?'nightmarket':sc.id==='park'?'park':sc.id==='nightclub'?'club':sc.id==='bath'?'bath':sc.id==='hotel'?'hotel':sc.id==='gallery'?'gallery':sc.id==='market'?'market':sc.id==='shop'?'shop':sc.id==='industrial'?'industrial':sc.id==='station'?'station':sc.id==='milktea'?'milktea':sc.id==='teachers'?'teachers':sc.id==='mahjong'?'mahjong':sc.id==='dock_billiards'?'dock':sc.id==='old_town_lane'?'oldtown':'park';
       window.A5PlayRounds?.openVenue?.(kind);
     });
     pane.querySelector('#m389ClubOpen')?.addEventListener('click',()=>{if(active())window.M389Nightclub.open(ui,()=>open(ui,npcId));});

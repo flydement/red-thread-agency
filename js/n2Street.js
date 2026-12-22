@@ -448,7 +448,7 @@
       '<button class="btn-subtle" type="submit">搜索</button></form>'+
       '<div class="m321-shop-filters">'+select('m321ShopPart','按部位',[['all','所有部位'],...store.categories],clothingPart)+
       select('m321ShopKind','按风格',kinds,kind)+select('m322ShopType','按类型',types,itemType)+'</div>'+
-      actions(button('clothing-body',onBodyBack?'返回我的外观':'去我的外观')+button('clothing-bag','看我的物品')+button('red-workshop','红杏工坊'))+
+      actions(button('clothing-body',onBodyBack?'返回我的外观':'去我的外观')+button('clothing-bag','看我的物品')+button('red-workshop','红杏工坊')+(actor.age>=21&&window.A5PlayRounds?.visible?.()?button('a5-cosplay','cosplay 回合 · 满 21 岁'):''))+
       '<p class="item-desc" aria-live="polite">'+(visible.length?'共 '+visible.length+' 件商品':'没有符合条件的商品。')+'</p>'+
       (query||productGroup!=='all'||clothingPart!=='all'||kind!=='all'||itemType!=='all'?actions(button('clothing-reset','清除筛选')):'')+
       groups.filter(([group])=>visible.some(row=>productKind(row)===group)).map(([group,label])=>{
@@ -473,6 +473,7 @@
         listen(root,'clothing-reset',()=>clothing(ui,null,'#m327ShopQuery',{onBodyBack,onProfileBack}));
         listen(root,'clothing-body',()=>goBody());
         listen(root,'red-workshop',()=>redWorkshop(ui));
+        listen(root,'a5-cosplay',()=>window.A5PlayRounds?.openCosplayFromShop?.());
         listen(root,'clothing-new',()=>goBody(bought.part));
         listen(root,'clothing-bag',()=>{
           const position=sheet?.scrollTop??0;
