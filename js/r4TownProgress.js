@@ -214,11 +214,60 @@
    '<div class="r4-town-list">'+Object.entries(fields).map(([k,label])=>`<div class="r4-town-row"><span>${label}</span><strong>${now[k]}${rows[0]?'（比最近快照 '+(now[k]-count(rows[0][k]))+'）':''}</strong></div>`).join('')+'</div>'+
    rows.slice(0,12).map(r=>`<details><summary>第 ${r.quarter} 季度 · 第 ${count(r.day)} 天</summary>${Object.entries(fields).map(([k,label])=>`<p>${label}：${count(r[k])}</p>`).join('')}</details>`).join('');
  });
+ const portraitRecords=()=>validRecord(read(),'portraits');
+ const portraitKey=id=>'t:'+id;
+ const knownPublic=p=>{
+  const id=actorId();if(!id)return true;
+  if(p.id===id)return true;
+  const b=JSON.stringify([id,p.id].sort());
+  if(count(S().n2?.rapport?.[b])>0)return true;
+  return ['friends','dating','marriages'].some(k=>(S()[k]||[]).some(r=>!r?.archived&&!r?.ended&&
+   ((r.male?.id===id&&r.female?.id===p.id)||(r.female?.id===id&&r.male?.id===p.id))));
+ };
+ const visiblePortraits=()=>{
+  const map=new Map();
+  for(const p of publicPeople()){
+   const id=p?.look?.templateId;
+   if(typeof id==='string'&&id.length>0&&id.length<180&&knownPublic(p)&&p.age>=18&&!map.has(id))map.set(id,p);
+  }
+  return map;
+ };
+ let galleryPage=0,gallerySearch='',galleryScope=null;
+ function galleryReset(){
+  const scope=[S(),actorId(),E().saveSlot];
+  if(!galleryScope||scope.some((v,i)=>v!==galleryScope[i])){galleryScope=scope;galleryPage=0;gallerySearch='';}
+ }
+ register('portrait-collect',encoded=>{
+  galleryReset();const found=[...visiblePortraits().keys()].find(id=>encodeURIComponent(id)===encoded);
+  if(!found||portraitRecords()[portraitKey(found)])return bad('肖像不可收藏或已收藏。');
+  return transact(()=>{const r=edit();r.portraits={...validRecord(r,'portraits'),[portraitKey(found)]:{templateId:found,day:S().day}};return good('已收藏一张肖像。');});
+ });
+ register('portrait-page',direction=>{galleryReset();galleryPage=Math.max(0,galleryPage+(direction==='next'?1:-1));return good('');});
+ register('portrait-filter',value=>{galleryReset();gallerySearch=String(value||'').slice(0,80);galleryPage=0;return good('');});
+ add('县城肖像图鉴',()=>{
+  galleryReset();
+  const current=visiblePortraits(),saved=portraitRecords(),items=new Map(current);
+  for(const r of Object.values(saved))if(obj(r)&&typeof r.templateId==='string'&&!items.has(r.templateId))items.set(r.templateId,null);
+  const filtered=[...items].filter(([id,p])=>!gallerySearch||String(p?.name||'已收藏').includes(gallerySearch));
+  const pages=Math.max(1,Math.ceil(filtered.length/5));galleryPage=Math.min(galleryPage,pages-1);
+  return `<p>已收藏 ${Object.keys(saved).length} 张 · 可见模板 ${current.size} 张。按实际肖像去重；居民仅看自己认识的公开人物。</p><label>搜索姓名 <input type="search" data-town-portrait-filter value="${esc(gallerySearch)}" placeholder="输入后回车或离开输入框"></label><div class="r4-town-list">`+
+   filtered.slice(galleryPage*5,galleryPage*5+5).map(([id,p])=>{
+    const collected=!!saved[portraitKey(id)];
+    let avatar='';if(p)try{avatar=window.PortraitEngine.renderPortraitSVG(structuredClone(p),{mode:'avatar'});}catch{}
+    return `<div class="r4-town-row"><span class="r4-town-portrait">${avatar}<span>${esc(p?.name||'已收藏 · 人物暂不在册')}</span></span>${btn(collected?'已收藏':'收藏','portrait-collect|'+encodeURIComponent(id),collected||!p)}</div>`;
+   }).join('')+`</div><div class="m3-pager">${btn('上一页','portrait-page|prev',galleryPage===0)}<span>${galleryPage+1}/${pages} 页 · ${filtered.length} 张</span>${btn('下一页','portrait-page|next',galleryPage+1>=pages)}</div>`;
+ });
  function render(root,status=''){
   const state=S(),id=actorId(),slot=E().saveSlot,day=state.day;
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
   root.innerHTML='<h3>县城手账 · '+esc(id?current()?.name||'居民':'红娘')+'</h3><p>真实生活记录、里程碑、街区任务。各身份独立记录。</p><div role="status" class="r4-town-status">'+esc(status)+'</div>'+sections.map(({name,render:draw})=>panel(name,draw())).join('');
   root.querySelectorAll('details.r4-town-panel').forEach((el,i)=>{el.dataset.townPanel=sections[i].name;el.open=opened.has(sections[i].name)||(!opened.size&&i===0);});
+  root.onchange=event=>{
+   const input=event.target.closest('[data-town-portrait-filter]');
+   if(input&&root.isConnected&&state===S()&&slot===E().saveSlot&&day===S().day&&id===actorId()){
+    run('portrait-filter|'+input.value.replaceAll('|',''));render(root);
+   }
+  };
   root.onclick=event=>{
    const b=event.target.closest('[data-town-action]');if(!b||!root.contains(b)||b.disabled)return;
    if(!root.isConnected||state!==S()||slot!==E().saveSlot||day!==S().day||id!==actorId())return;
