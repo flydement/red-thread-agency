@@ -3,7 +3,7 @@
 (()=>{
  const E=()=>window.GameEngine,N=()=>window.N2;
  const cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
- const labels={work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
+ const labels={living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
  const validMoney=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e9;
  const stateId=s=>s?.n2?.actorId;
  const observations=new WeakMap(),notes=new WeakMap();
@@ -15,36 +15,43 @@
  function note(p,before,after,kind){
    if(!Object.hasOwn(labels,kind)||kind==='other'||!validMoney(before)||!validMoney(after)||before===after)return;
    const r=notes.get(p);
-   notes.set(p,r&&r.after===before&&r.kind===kind?{before:r.before,after,kind}:{before,after,kind});
+   const stamp=r&&r.after===before&&r.kind===kind?{before:r.before,after,kind}:{before,after,kind};
+   if(kind==='salary'){const s=E()?.state;stamp.salaryPeriod=s?.year*12+s?.month-1;}
+   notes.set(p,stamp);
  }
  const goodRow=r=>r&&Number.isSafeInteger(r.day)&&r.day>=1&&Number.isSafeInteger(r.year)&&r.year>=1&&Number.isInteger(r.month)&&r.month>=1&&r.month<=12&&Number.isInteger(r.period)&&r.period>=0&&r.period<=2&&Number.isSafeInteger(r.delta)&&r.delta!==0&&Math.abs(r.delta)<=1e9&&validMoney(r.balance)&&Object.hasOwn(labels,r.kind);
  const goodMonth=r=>r&&Number.isSafeInteger(r.year)&&r.year>=1&&Number.isInteger(r.month)&&r.month>=1&&r.month<=12&&Number.isSafeInteger(r.income)&&r.income>=0&&Number.isSafeInteger(r.expense)&&r.expense>=0;
  // Stage with saveGame; on a storage/conflict failure undo only the journal.
- function stage(e){
+ function stage(e,livingCharges){
    const s=e.state,changes=[],handled=[];
    for(const [key,p] of Object.entries(s?.n2?.profiles||{})){
      if(!p||typeof p!=='object'||!validMoney(p.personalBalance))continue;
      const old=p.r4Wallet81,tracked=old&&validMoney(old.balance);
-     if(!tracked&&key!=='p:'+stateId(s))continue;
-     const balance=p.personalBalance,before=tracked?old.balance:observations.get(p)??balance;
-     const delta=balance-before;
+     const balance=p.personalBalance,rawCharge=livingCharges?.get(p),charge=Number.isSafeInteger(rawCharge)&&rawCharge>0&&validMoney(balance+rawCharge)?rawCharge:0;
+     const preCharge=balance+charge,stamp=notes.get(p);
+     // Monthly payroll can credit a character who has never been selected.
+     // Only the exact observed salary mutation can seed that wallet's history.
+     const newSalary=stamp?.kind==='salary'&&Number.isSafeInteger(stamp.salaryPeriod)&&p.salary?.period===stamp.salaryPeriod&&stamp.after===preCharge&&validMoney(stamp.before)&&stamp.before<stamp.after;
+     if(!tracked&&key!=='p:'+stateId(s)&&!charge&&!newSalary)continue;
+     const before=tracked?old.balance:observations.get(p)??(newSalary?stamp.before:preCharge);
+     const delta=preCharge-before;
      handled.push(p);
-     if(tracked&&!delta)continue;
+     if(tracked&&!delta&&!charge)continue;
      const rows=tracked&&Array.isArray(old.rows)?old.rows.filter(goodRow).slice(0,119):[];
      const months=tracked&&Array.isArray(old.months)?old.months.filter(goodMonth).slice(0,24):[];
-     const stamp=notes.get(p);
-     if(delta&&Number.isSafeInteger(s.day)&&s.day>=1&&Number.isSafeInteger(s.year)&&s.year>=1&&Number.isInteger(s.month)&&s.month>=1&&s.month<=12){
-       const kind=stamp?.before===before&&stamp.after===balance?stamp.kind:'other';
-       rows.unshift({day:s.day,year:s.year,month:s.month,period:[0,1,2].includes(s.period)?s.period:0,kind,delta,balance,
-          scene:Object.hasOwn(window.GAME_CONFIG.SCENES,s.currentScene)?s.currentScene:''});
+     if((delta||charge)&&Number.isSafeInteger(s.day)&&s.day>=1&&Number.isSafeInteger(s.year)&&s.year>=1&&Number.isInteger(s.month)&&s.month>=1&&s.month<=12){
+       const kind=stamp?.before===before&&stamp.after===preCharge?stamp.kind:'other';
+       const item=(kind,delta,balance,scene)=>({day:s.day,year:s.year,month:s.month,period:[0,1,2].includes(s.period)?s.period:0,kind,delta,balance,scene});
+       if(delta)rows.unshift(item(kind,delta,preCharge,Object.hasOwn(window.GAME_CONFIG.SCENES,s.currentScene)?s.currentScene:''));
+       if(charge)rows.unshift(item('living',-charge,balance,''));
        const index=months.findIndex(m=>m.year===s.year&&m.month===s.month),m=index>=0?months.splice(index,1)[0]:{year:s.year,month:s.month,income:0,expense:0};
-       months.unshift({...m,income:m.income+Math.max(0,delta),expense:m.expense+Math.max(0,-delta)});
+       months.unshift({...m,income:m.income+Math.max(0,delta),expense:m.expense+Math.max(0,-delta)+charge});
      }
      changes.push([p,Object.getOwnPropertyDescriptor(p,'r4Wallet81')]);
-     p.r4Wallet81={balance,startDay:tracked&&Number.isSafeInteger(old.startDay)?old.startDay:s.day,rows,months:months.slice(0,24)};
+     p.r4Wallet81={balance,startDay:tracked&&Number.isSafeInteger(old.startDay)?old.startDay:s.day,rows:rows.slice(0,120),months:months.slice(0,24)};
    }
    return {commit(){for(const p of handled){observations.set(p,p.personalBalance);notes.delete(p);}},
-     rollback(){for(const [p,d] of changes){if(d)Object.defineProperty(p,'r4Wallet81',d);else delete p.r4Wallet81;}for(const p of handled)notes.delete(p);}};
+     rollback(){for(const [p,d] of changes){if(d)Object.defineProperty(p,'r4Wallet81',d);else delete p.r4Wallet81;}for(const p of handled){const stamp=notes.get(p);if(stamp?.kind!=='salary'||p.salary?.period!==stamp.salaryPeriod||!Number.isSafeInteger(stamp.salaryPeriod))notes.delete(p);}}};
  }
  function wallet(body,ui){
    const a=N().actor();if(!a)return;
@@ -55,7 +62,7 @@
    const now=months.find(m=>m.year===s.year&&m.month===s.month)||{income:0,expense:0};
    body.innerHTML=`<section class="r481-daily"><h3>个人钱包 · ${ui.escapeAttr(a.name)}</h3>
      <p class="r481-balance">${cash(p.personalBalance)}</p>
-     <p class="item-desc">与事务所共用资金分开。仅记录升级后已成功保存的余额变化；同一保存内合并净变动，地点为保存时所在街区，未知来源不猜测。旧档历史不补造。</p>
+     <p class="item-desc">与事务所共用资金分开。仅记录升级后已成功保存的余额变化；生活支出单独记账；其他同一保存内合并净变动，地点为保存时所在街区，未知来源不猜测。旧档历史不补造。</p>
      <div class="r481-metrics"><div>本月收入<b>${cash(now.income)}</b></div><div>本月支出<b>${cash(now.expense)}</b></div><div>本月净额<b>${cash(now.income-now.expense)}</b></div></div>
      <details><summary>最近 24 个月汇总</summary><div>${months.length?months.map(m=>`<div class="r481-row">第 ${m.year} 年 ${m.month} 月 · 收 ${cash(m.income)} · 支 ${cash(m.expense)} · 净 ${cash(m.income-m.expense)}</div>`).join(''):'暂无记录'}</div></details>
      <h4>近期流水（最多 120 笔）</h4><div class="r481-filters"><label>方向<select data-r481-dir><option value="">全部</option><option value="in">收入</option><option value="out">支出</option></select></label>
@@ -91,10 +98,13 @@
      card('events','社区活动',events.length?`今日 ${events.length} 项，可查看报名与签到`:'今日暂无开放社区活动','查看活动',()=>navigate('manage')),
      card('route','街区走读',route?`${route.label} · ${route.visited.length}/${route.stops.length} 站`:'暂无路线','查看手账',()=>window.M3Desk.open('town')),
      card('health','休息与恢复',`精力 ${N().energyText(id)} · 健康 ${health?.overall??100} · 整洁 ${health?.overallCleanliness??100}`,'商业街',()=>window.N2Street.open(ui)),
-     card('wallet','个人钱包',cash(p.personalBalance),'查看流水',()=>window.M3Desk.open('wallet'))
+     card('wallet','个人钱包',cash(p.personalBalance),'查看流水',()=>window.M3Desk.open('wallet')),
+     card('growth','成长档案','查看日常履历与属性趋势','查看档案',()=>window.M3Desk.open('growth')),
+     card('budget','生活预算','住房、交通、饮食与储蓄计划','管理预算',()=>window.M3Desk.open('budget'))
    ];
    if(route&&!route.claimed)for(const [i,place] of route.stops.entries())if(!route.visited.includes(place)&&window.GAME_CONFIG.SCENES[place])cards.push(card('stop'+i,'走读未到访',window.GAME_CONFIG.SCENES[place].shortName,'前往街区',()=>travel(place)));
-   body.innerHTML=`<section class="r481-daily"><h3>${ui.escapeAttr(a.name)} · 今日行动</h3><p class="item-desc">${ui.escapeAttr(E().getDateString())} · ${ui.escapeAttr(window.GAME_CONFIG.SCENES[s.currentScene]?.shortName||'县城')}</p><div class="r481-task-grid">${cards.join('')}</div></section>`;
+   const schedule=window.R4TownSchedule?.summary(E(),s.currentScene)||'';
+   body.innerHTML=`<section class="r481-daily"><h3>${ui.escapeAttr(a.name)} · 今日行动</h3><p class="item-desc">${ui.escapeAttr(E().getDateString())} · ${ui.escapeAttr(window.GAME_CONFIG.SCENES[s.currentScene]?.shortName||'县城')}</p>${schedule?`<p class="item-desc">${ui.escapeAttr(schedule)}</p>`:''}<div class="r481-task-grid">${cards.join('')}</div></section>`;
    body.querySelectorAll('[data-r481-action]').forEach(b=>b.onclick=()=>{if(body.isConnected&&E().state===s&&N().selectedId()===id)actions.get(b.dataset.r481Action)?.();});
  }
  window.R4DailyPanel={observe,note,stage,wallet,daily};

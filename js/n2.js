@@ -948,6 +948,7 @@
     else{delete d.actorId;delete d.actorName;delete d.officeScene;}
     window.M3169IndustryStage?.clear(E(),next);
     s.currentScene=next;
+    if(id&&window.R4TownSchedule?.stale(E(),next))E().refreshSceneCandidates(next);
     if(id)window.N2Town.visit(next);
     ui.pendingDateReport=null;
     ui.closeEncounter();ui.closeModal();
@@ -1414,10 +1415,11 @@
           <button type="button" class="btn-subtle" data-m3-marriage><strong>婚姻与隐情</strong><small>${esc(window.M3Marriage.status())}</small></button>
           <button type="button" class="btn-subtle" data-m3-income><strong>街坊兼职</strong><small>${esc(window.M3Income?.status?.()||'工钱进个人钱包')}</small></button>
         </div>`:'';
-        content='<div class="m3-goal-bar"><button type="button" class="btn-primary" data-r481-open="daily"><strong>今日行动</strong><small>待办、工作、周历与恢复</small></button><button type="button" class="btn-subtle" data-r481-open="wallet"><strong>个人钱包流水</strong><small>本月收支与历史</small></button></div>'+goals+desk.home(ui,a,personalToday(p))+lifeTools(a);
+        content='<div class="m3-goal-bar"><button type="button" class="btn-primary" data-r481-open="daily"><strong>今日行动</strong><small>待办、工作、周历与恢复</small></button><button type="button" class="btn-subtle" data-r481-open="wallet"><strong>个人钱包流水</strong><small>本月收支与历史</small></button></div><div data-r483-panel></div>'+goals+desk.home(ui,a,personalToday(p))+lifeTools(a);
       }
       el.innerHTML=`<section class="n2-panel n2-town">${content}</section>`;
       desk.bind(ui,el,a);
+      window.R4QuickActions?.mount(el.querySelector('[data-r483-panel]'),ui);
     }
     el.querySelectorAll('[data-n2-profile]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const q=lookup(b.dataset.n2Profile);if(q)openPeerProfile(ui,q);});
     el.querySelectorAll('[data-n2-person]').forEach(b=>b.onclick=()=>contact(ui,lookup(b.dataset.n2Person)));

@@ -1,0 +1,14 @@
+.r483-shortcuts{min-width:0;background:#fdf8ed;border:1px solid #d5c6af;border-radius:12px;padding:10px;margin:8px 0;color:#372d26}
+.r483-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.r483-heading h2,.r483-editor h3{font-size:16px;margin:0;line-height:1.3}
+.r483-heading button{min-height:44px;white-space:normal;padding:8px 12px}
+.r483-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}
+.r483-grid button{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:13px;padding:5px 6px}
+.r483-grid small{grid-column:1/-1;color:#706353;font-size:12px}
+.r483-section-label{font-size:12px;color:#796553;font-weight:700;margin:8px 0 5px}
+.r483-editor{min-width:0}
+.r483-editor h3{margin:12px 0 7px}
+.r483-editor button small{display:block;margin-top:3px}
+.r483-editor button[aria-pressed=true]{border-color:#348075;background:#e6f0e8;color:#23594e}
+.r483-editor [role=status]{color:#276257;min-height:18px;margin:3px 0}
+@media(max-width:359px){.r483-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
