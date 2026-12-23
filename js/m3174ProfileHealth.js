@@ -301,7 +301,7 @@
         const next=Math.max(0,row.value-row.loss);
         if(row.value===0)return person.name+'的'+row.label+'健康度为 0，须先修复。';
         const key=person.id+'::'+row.id;
-        if(confirmLow&&next<=20&&(!seen.has(key)||next===0)){
+        if(confirmLow&&next<=20&&!seen.has(key)){
           prompt.push(person.name+' · '+row.label+'：'+row.value+' → '+next);tokens.push(key);
         }
       }
@@ -354,13 +354,14 @@
     const host=root||document.body;
     const state=e.state,slot=e.saveSlot,day=e.state.day,period=e.state.period,actor=window.N2?.selectedId?.(),snapshot=JSON.stringify(items);
     const groups=lowWearGroups(e,plans);
-    if(groups.some(g=>g.rows.some(r=>r.after===0))){
-      showWearNotice(groups,true,host);
-      return true;
-    }
+    const hasZero=groups.some(g=>g.rows.some(r=>r.after===0));
     if(!window.GameUI?.confirmDialog)return true;
-    window.GameUI.confirmDialog({title:'健康度偏低',message:'预计将出现以下健康度扣减。请核对数值；本次确认不代替参与者本人同意。',groups,host,
-      tone:'warn',confirmLabel:'确认',cancelLabel:'取消'}).then(valid=>{
+    window.GameUI.confirmDialog({
+      title:hasZero?'健康风险 · 将归零':'健康度偏低',
+      message:hasZero?'以下数值预计将归零（完成后为 0 的部位需先修复才能再用）。确认继续？本次确认不代替参与者本人同意。':'预计将出现以下健康度扣减。请核对数值；本次确认不代替参与者本人同意。',
+      groups,host,
+      tone:'warn',confirmLabel:hasZero?'确认继续':'确认',cancelLabel:hasZero?'返回调整':'取消'
+    }).then(valid=>{
       if(valid&&host.isConnected&&state===e.state&&slot===e.saveSlot&&day===e.state.day&&period===e.state.period&&actor===window.N2?.selectedId?.()&&snapshot===JSON.stringify(lowWearList(e,plans))){
         preConfirm(e,items);onProceed?.();
       }
