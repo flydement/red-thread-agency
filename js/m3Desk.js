@@ -173,16 +173,22 @@
   function directory(body) {
     const {people,links} = indexPeople();
     const members = new Map(e.state.members.map(p=>[p.id,p]));
-    body.innerHTML = '<input type="search" placeholder="姓名、职业、地区、分组" aria-label="查找人物"><label><input type="checkbox"> 仅星标</label><div data-list></div><section data-person></section>';
+    body.innerHTML = '<input type="search" placeholder="姓名、职业、地区、分组" aria-label="查找人物"><label><input type="checkbox"> 仅星标</label><div data-r4-directory-filters></div><div data-list></div><section data-person></section>';
     const search = body.querySelector('input'), star = body.querySelector('[type=checkbox]');
     const list = body.querySelector('[data-list]'), detail = body.querySelector('[data-person]');
     let page = 0, origin = null, current = null;
     const history = [];
     const normalize = text => text.normalize('NFKC').toLowerCase();
     const allPeople = [...people.values()];
+    const filterRow=p=>({name:p.name,gender:p.gender,age:p.age,job:p.job,district:p.district,group:p.dossierGroup,
+      relation:(links.get(p.id)||[]).some(x=>x.kind==='配偶')?'已婚':(links.get(p.id)||[]).some(x=>x.kind==='交往')?'交往':(links.get(p.id)||[]).some(x=>x.kind==='朋友')?'朋友':'在册'});
+    const filters=window.R4PeopleFilters.mount(body.querySelector('[data-r4-directory-filters]'),allPeople.map(filterRow),()=>{page=0;clearDetails();render();});
+    let queryEpoch=0;
     function drawMatches(matches) {
+      const selected=filters.read();
+      matches=matches.filter(p=>window.R4PeopleFilters.matches(filterRow(p),selected));
       page = Math.min(page,Math.max(0,Math.ceil(matches.length/10)-1));
-      list.innerHTML = `<p>${matches.length} 人</p><div class="m3-chips">` +
+      list.innerHTML = `<p role="status">${matches.length} 人 · 第 ${page+1} / ${Math.max(1,Math.ceil(matches.length/10))} 页</p><div class="m3-chips">` +
         matches.slice(page*10,page*10+10).map(p=>button((p.starred?'★ ':'')+p.name+' · '+p.age+'岁', `data-person-id="${esc(p.id)}"`)).join('')+
         '</div><div class="m3-pager">'+(page?button('上一页','data-step="-1"'):'')+
         (matches.length>(page+1)*10?button('下一页','data-step="1"'):'')+'</div>';
@@ -197,11 +203,12 @@
       });
     }
     function render() {
+      const request=++queryEpoch;
       if (window.R4Worker?.searchPeople) {
         const snapshot = e.state;
         const job = window.R4Worker.searchPeople(allPeople, {query:search.value, starOnly:star.checked, channel:'deskDirectory'});
         job.promise.then(answer=>{
-          if (!list.isConnected || snapshot !== e.state || answer.cancelled) return;
+          if (!list.isConnected || snapshot !== e.state || request!==queryEpoch || answer.cancelled) return;
           if (answer.ok && Array.isArray(answer.result?.ids)) {
             drawMatches(answer.result.ids.map(id=>people.get(id)).filter(Boolean));
           } else {
@@ -414,11 +421,10 @@
     const personal = window.N2?.selectedId();
     const tabs = Object.keys(labels).filter(id=>!personal || ['town','graphics','saves'].includes(id));
     if (!tabs.includes(tab)) tab=tabs[0];
-    ui.openModal(`<section id="m3Board"><header><h2>县城总览</h2>${button('关闭','data-close')}</header>
+    ui.openStandardModal({title:'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board">
       <div class="m3-chips">${tabs.map(id=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`)).join('')}</div>
-      <section data-content></section></section>`, '', {viewKey:'m3Board-'+tab});
+      <section data-content></section></section>`});
     const board = document.getElementById('m3Board');
-    board.querySelector('[data-close]').onclick = () => ui.closeModal();
     board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>open(btn.dataset.viewId));
     ({population,people:directory,tasks,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,saves,graphics})[tab](board.querySelector('[data-content]'));
   }

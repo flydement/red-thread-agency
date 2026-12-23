@@ -1043,26 +1043,38 @@
     const buildCandidates=()=>people().map(p=>({p,fav:isFavorite(p.id),label:status(p.id)==='第三者'?'街坊':status(p.id),job:window.N2Town.job(p,a)}))
       .sort((x,y)=>(y.fav?1:0)-(x.fav?1:0)||x.p.name.localeCompare(y.p.name,'zh'));
     let candidates=buildCandidates();
-    ui.openModal(`<h2 class="section-heading">选择当前人物</h2>
-      <p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。已收藏的主角会优先排在最前面。</p>
-      <div id="n2Cast" class="n2-cast"></div>
+    ui.openStandardModal({title:'选择当前人物',viewKey:'r4-role-chooser',body:`<p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。已收藏的主角会优先排在最前面。</p>
       <label class="n2-label">查找人物 <input type="search" id="n2ActorSearch" placeholder="按姓名、职业或关系状态搜索" autocomplete="off"></label>
       <label class="n2-label">性别筛选 <select id="n2ActorGender"><option value="">全部</option><option value="F">女</option><option value="M">男</option></select></label>
+      <div id="r4ActorFilters"></div>
+      <div id="n2Cast" class="n2-cast r4-cast-list"></div>
+      <div id="r4ActorPages" class="m3-pager"></div>
       <label class="n2-label">当前身份 <select id="n2ActorSelect"><option value="">红娘 · 事务所</option></select></label>
-      <p class="item-desc" id="n2ActorCount" role="status"></p>
-      <div class="county-choices"><button id="n2ActorConfirm" class="btn-primary" type="button">确认切换</button>
+      <p class="item-desc" id="n2ActorCount" role="status"></p>`,
+      footer:`<p class="item-desc" id="r4ActorSelected" role="status"></p>
+      <div class="r4-role-actions"><button id="n2ActorConfirm" aria-describedby="r4ActorSelected" class="btn-primary" type="button">确认切换</button>
       <button id="n2ActorFavToggle" class="btn-subtle" type="button">☆ 收藏主角</button>
-      <button id="n2ActorCancel" class="btn-subtle" type="button">取消</button></div>`);
+      <button id="n2ActorCancel" class="btn-subtle" type="button">取消</button></div>`});
     const search=document.getElementById('n2ActorSearch'),gender=document.getElementById('n2ActorGender'),
       picker=document.getElementById('n2ActorSelect');
     const cast=document.getElementById('n2Cast'),confirm=document.getElementById('n2ActorConfirm');
     const selectedOption=()=>picker.selectedOptions[0];
     const hasSelection=()=>Boolean(selectedOption()&&!selectedOption().disabled&&picker.value===draftId);
-    let matches=[];
+    let matches=[],page=0;
+    const toFilterRow=({p,label,job})=>({name:p.name,gender:p.gender,age:p.age,job,district:p.district,relation:label,familiarity:a?rapport(p.id):undefined});
+    const filters=window.R4PeopleFilters.mount(document.getElementById('r4ActorFilters'),candidates.map(toFilterRow),()=>{page=0;paint();},{gender:false,familiarity:!!a});
     const preview=()=>{
       const id=hasSelection()?draftId:null;
-      const cards=matches.slice(0,3),choice=matches.find(row=>row.p.id===id);
-      if(choice&&!cards.includes(choice))cards[2]=choice;
+      const choice=matches.find(row=>row.p.id===id);
+      const ordered=choice?[choice,...matches.filter(row=>row!==choice)]:matches;
+      const totalPages=Math.max(1,Math.ceil(ordered.length/5));
+      page=Math.min(page,totalPages-1);
+      const cards=ordered.slice(page*5,page*5+5);
+      const selected=candidates.find(row=>row.p.id===draftId);
+      document.getElementById('r4ActorSelected').textContent=draftId?'已选：'+(selected?.p.name||'人物已不可用')+(hasSelection()?'':'（不在当前筛选中，清除筛选或重新选择）'):'已选：红娘 · 事务所';
+      const pager=document.getElementById('r4ActorPages');
+      pager.innerHTML='<button type="button" class="btn-subtle" data-dir="-1" '+(page===0?'disabled':'')+'>上一页</button><span>'+ (page+1)+' / '+totalPages+' 页</span><button type="button" class="btn-subtle" data-dir="1" '+(page+1>=totalPages?'disabled':'')+'>下一页</button>';
+      pager.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{page+=Number(b.dataset.dir);preview();});
       cards.push({p:matchmaker(),label:'红娘',job:'经营事务所',office:true});
       const favBtn=document.getElementById('n2ActorFavToggle');
       if(favBtn){favBtn.disabled=!id;favBtn.textContent=id&&isFavorite(id)?'★ 取消收藏':'☆ 收藏主角';}
@@ -1072,17 +1084,16 @@
           <strong>${!office&&fav?'★ ':''}${esc(p.name)}</strong><small>${office?'事务所':p.age+' 岁 · '+(fav?'已收藏':'')+esc(fav?' · '+label:label)}</small><small>${esc(job)}</small></button>`).join('');
       cast.querySelectorAll('[data-n2-pick]').forEach(btn=>btn.onclick=()=>{
         draftId=btn.dataset.n2Pick;
+        page=0;
         picker.value=draftId;
         confirm.disabled=!hasSelection();
         const fb=document.getElementById('n2ActorFavToggle');
         if(fb){fb.disabled=!picker.value;fb.textContent=picker.value&&isFavorite(picker.value)?'★ 取消收藏':'☆ 收藏主角';}
-        cast.querySelectorAll('[data-n2-pick]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+        preview();
       });
     };
     const paint=()=>{
-      const key=search.value.normalize('NFKC').trim().toLowerCase();
-      const found=matches=candidates.filter(({p,label,job})=>(!gender.value||p.gender===gender.value)&&
-        (!key||[p.name,job,label].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(key))));
+      const found=matches=candidates.filter(row=>window.R4PeopleFilters.matches(toFilterRow(row),{...filters.read(),gender:gender.value,query:search.value}));
       picker.innerHTML='<option value="">红娘 · 事务所</option>'+found.map(({p,fav,label})=>
         `<option value="${esc(p.id)}">${fav?'★ 已收藏 · ':''}${esc(p.name)} · ${label} · ${p.age} 岁</option>`).join('');
       const retained=!draftId||found.some(({p})=>p.id===draftId);
@@ -1102,12 +1113,13 @@
     picker.addEventListener('change',()=>{
       if(selectedOption()?.disabled)return;
       draftId=picker.value;
+      page=0;
       confirm.disabled=!hasSelection();
       preview();
     });
-    search.addEventListener('input',event=>{if(!event.isComposing)paint();});
-    search.addEventListener('compositionend',paint);
-    gender.addEventListener('change',paint);
+    search.addEventListener('input',event=>{if(!event.isComposing){page=0;paint();}});
+    search.addEventListener('compositionend',()=>{page=0;paint();});
+    gender.addEventListener('change',()=>{page=0;paint();});
     paint();
     document.getElementById('n2ActorFavToggle')?.addEventListener('click',()=>{
       if(!hasSelection()||!draftId)return;

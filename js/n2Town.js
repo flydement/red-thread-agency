@@ -63,17 +63,18 @@
     if(!current())return;
     if(ui.world.mode==='county_map')return ui.switchWorldView('scene');
     const sc=scene();
-    if(sc.id==='shop'){
-      const row=edit('shop');
-      row.teaOffset=(row.teaOffset||0)+1;
-      ui.toast('换了个茶座，看看谁也在这里。','jade');
-    }else{
+    const result=window.M3VenueInvites.saveAction(E(),()=>{
+      if(sc.id==='shop'){
+        const row=edit('shop');
+        row.teaOffset=(row.teaOffset||0)+1;
+        return {ok:true,msg:'换了个茶座，看看谁也在这里。'};
+      }
       E().refreshSceneCandidates(sc.id);
-      ui.toast('沿街逛了一圈，又遇到了新面孔。','jade');
-    }
-    N().save();
-    ui.world.rebuildEntities();
-    ui.renderAll();
+      return {ok:true,msg:'沿街逛了一圈，又遇到了新面孔。'};
+    },'存档未写入，休息片刻后重试；本次街景与茶座未改变。');
+    ui.toast(result.msg,result.ok?'jade':'warn');
+    if(result.ok){ui.world.rebuildEntities();ui.renderAll();}
+    return result;
   }
   // Each location supplies a question, two ways of helping, and a keepsake.
   // Resident opening lines follow the same style matches and prices as the scene approaches.
