@@ -9,7 +9,7 @@ try{
    const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
    const person=(id,g)=>({...e.generateRandomCharacter('park',{gender:g,forceRandom:true,youngAdult:true}),
      id,name:id,age:29,gender:g,status:'single',orientation:'hetero',childPlanPreference:true,countyHouseholdPressure:false,
-     isUnmarriedPregnant:false,pregnancyDueDay:null});
+     isUnmarriedPregnant:false,pregnancyDueDay:null,isForeign:false,nationality:'本地',ethnicityTag:'本地'});
    const a=person('a','F'),others=Array.from({length:5},(_,i)=>person('g'+i,'M'));
    e.state.members=[a,...others];e.state.marriages=[];e.state.friends=[];e.state.dating=[];
    e.state.currentScene='nightclub';e.state.period=2;N2.select(GameUI,a.id);e.state.currentScene='nightclub';
