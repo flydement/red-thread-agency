@@ -97,7 +97,7 @@
     if(!x||x.claimed||x.expired||x.progress<x.goal||x.level!==v.tiers[x.lane])
       return fail('任务未完成、已领取或已过期限。');
     const p=N().profile(v.a.id),plan=p.m3LifePlan,balance=p.personalBalance;
-    if(!N().credit(x.award,v.a.id,{source:'personal'}))return fail('个人钱包已满，尚未领取。');
+    if(!N().credit(x.award,v.a.id,{source:'personal',ledger:['career','town','social'].includes(x.lane)?'plan':undefined}))return fail('个人钱包已满，尚未领取。');
     p.m3LifePlan={...plan,tiers:{...v.tiers,[x.lane]:x.level+1},active:{...plan.active,claimed:true,completed:v.now}};
     if(!saved()){p.personalBalance=balance;p.m3LifePlan=plan;return fail('存档失败，奖金与称号尚未领取。');}
     return {ok:true,msg:'解锁「'+lanes[x.lane].titles[x.level]+'」 · 个人钱包 +'+cash(x.award)};

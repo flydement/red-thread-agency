@@ -1,0 +1,101 @@
+'use strict';
+// Ordinary personal actions and a saved-balance journal. No gameplay is executed by opening either panel.
+(()=>{
+ const E=()=>window.GameEngine,N=()=>window.N2;
+ const cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
+ const labels={work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
+ const validMoney=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e9;
+ const stateId=s=>s?.n2?.actorId;
+ const observations=new WeakMap(),notes=new WeakMap();
+ function observe(p,id){
+   if(!p||id!==stateId(E()?.state)||!validMoney(p.personalBalance)||observations.has(p))return;
+   observations.set(p,p.personalBalance);
+ }
+ // Optional ordinary attribution. The journal uses the actual saved delta as the authority.
+ function note(p,before,after,kind){
+   if(!Object.hasOwn(labels,kind)||kind==='other'||!validMoney(before)||!validMoney(after)||before===after)return;
+   const r=notes.get(p);
+   notes.set(p,r&&r.after===before&&r.kind===kind?{before:r.before,after,kind}:{before,after,kind});
+ }
+ const goodRow=r=>r&&Number.isSafeInteger(r.day)&&r.day>=1&&Number.isSafeInteger(r.year)&&r.year>=1&&Number.isInteger(r.month)&&r.month>=1&&r.month<=12&&Number.isInteger(r.period)&&r.period>=0&&r.period<=2&&Number.isSafeInteger(r.delta)&&r.delta!==0&&Math.abs(r.delta)<=1e9&&validMoney(r.balance)&&Object.hasOwn(labels,r.kind);
+ const goodMonth=r=>r&&Number.isSafeInteger(r.year)&&r.year>=1&&Number.isInteger(r.month)&&r.month>=1&&r.month<=12&&Number.isSafeInteger(r.income)&&r.income>=0&&Number.isSafeInteger(r.expense)&&r.expense>=0;
+ // Stage with saveGame; on a storage/conflict failure undo only the journal.
+ function stage(e){
+   const s=e.state,changes=[],handled=[];
+   for(const [key,p] of Object.entries(s?.n2?.profiles||{})){
+     if(!p||typeof p!=='object'||!validMoney(p.personalBalance))continue;
+     const old=p.r4Wallet81,tracked=old&&validMoney(old.balance);
+     if(!tracked&&key!=='p:'+stateId(s))continue;
+     const balance=p.personalBalance,before=tracked?old.balance:observations.get(p)??balance;
+     const delta=balance-before;
+     handled.push(p);
+     if(tracked&&!delta)continue;
+     const rows=tracked&&Array.isArray(old.rows)?old.rows.filter(goodRow).slice(0,119):[];
+     const months=tracked&&Array.isArray(old.months)?old.months.filter(goodMonth).slice(0,24):[];
+     const stamp=notes.get(p);
+     if(delta&&Number.isSafeInteger(s.day)&&s.day>=1&&Number.isSafeInteger(s.year)&&s.year>=1&&Number.isInteger(s.month)&&s.month>=1&&s.month<=12){
+       const kind=stamp?.before===before&&stamp.after===balance?stamp.kind:'other';
+       rows.unshift({day:s.day,year:s.year,month:s.month,period:[0,1,2].includes(s.period)?s.period:0,kind,delta,balance,
+          scene:Object.hasOwn(window.GAME_CONFIG.SCENES,s.currentScene)?s.currentScene:''});
+       const index=months.findIndex(m=>m.year===s.year&&m.month===s.month),m=index>=0?months.splice(index,1)[0]:{year:s.year,month:s.month,income:0,expense:0};
+       months.unshift({...m,income:m.income+Math.max(0,delta),expense:m.expense+Math.max(0,-delta)});
+     }
+     changes.push([p,Object.getOwnPropertyDescriptor(p,'r4Wallet81')]);
+     p.r4Wallet81={balance,startDay:tracked&&Number.isSafeInteger(old.startDay)?old.startDay:s.day,rows,months:months.slice(0,24)};
+   }
+   return {commit(){for(const p of handled){observations.set(p,p.personalBalance);notes.delete(p);}},
+     rollback(){for(const [p,d] of changes){if(d)Object.defineProperty(p,'r4Wallet81',d);else delete p.r4Wallet81;}for(const p of handled)notes.delete(p);}};
+ }
+ function wallet(body,ui){
+   const a=N().actor();if(!a)return;
+   const s=E().state,p=N().profile(a.id),ledger=p.r4Wallet81;
+   const valid=()=>body.isConnected&&s===E().state&&N().selectedId()===a.id;
+   const rows=(Array.isArray(ledger?.rows)?ledger.rows:[]).filter(goodRow).slice(0,120);
+   const months=(Array.isArray(ledger?.months)?ledger.months:[]).filter(goodMonth).slice(0,24);
+   const now=months.find(m=>m.year===s.year&&m.month===s.month)||{income:0,expense:0};
+   body.innerHTML=`<section class="r481-daily"><h3>个人钱包 · ${ui.escapeAttr(a.name)}</h3>
+     <p class="r481-balance">${cash(p.personalBalance)}</p>
+     <p class="item-desc">与事务所共用资金分开。仅记录升级后已成功保存的余额变化；同一保存内合并净变动，地点为保存时所在街区，未知来源不猜测。旧档历史不补造。</p>
+     <div class="r481-metrics"><div>本月收入<b>${cash(now.income)}</b></div><div>本月支出<b>${cash(now.expense)}</b></div><div>本月净额<b>${cash(now.income-now.expense)}</b></div></div>
+     <details><summary>最近 24 个月汇总</summary><div>${months.length?months.map(m=>`<div class="r481-row">第 ${m.year} 年 ${m.month} 月 · 收 ${cash(m.income)} · 支 ${cash(m.expense)} · 净 ${cash(m.income-m.expense)}</div>`).join(''):'暂无记录'}</div></details>
+     <h4>近期流水（最多 120 笔）</h4><div class="r481-filters"><label>方向<select data-r481-dir><option value="">全部</option><option value="in">收入</option><option value="out">支出</option></select></label>
+     <label>来源<select data-r481-kind><option value="">全部</option>${Object.entries(labels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div><div data-r481-rows></div><div class="r481-pager"><button data-r481-prev class="btn-subtle">上一页</button><span data-r481-pages></span><button data-r481-next class="btn-subtle">下一页</button></div></section>`;
+   let page=0;const dir=body.querySelector('[data-r481-dir]'),kind=body.querySelector('[data-r481-kind]'),prev=body.querySelector('[data-r481-prev]'),next=body.querySelector('[data-r481-next]');
+   function paint(){
+     if(!valid())return;
+     const found=rows.filter(r=>(!dir.value||(dir.value==='in'?r.delta>0:r.delta<0))&&(!kind.value||r.kind===kind.value)),pages=Math.max(1,Math.ceil(found.length/10));
+     page=Math.max(0,Math.min(page,pages-1));
+     body.querySelector('[data-r481-rows]').innerHTML=found.slice(page*10,page*10+10).map(r=>`<div class="r481-row"><strong>${labels[r.kind]} <span class="${r.delta<0?'r481-debit':'r481-credit'}">${r.delta>0?'+':'−'}${cash(Math.abs(r.delta))}</span></strong><small>第 ${r.year} 年 ${r.month} 月 · 第 ${r.day} 天 · ${['上午','下午','晚上'][r.period]}${window.GAME_CONFIG.SCENES[r.scene]?.shortName?' · '+ui.escapeAttr(window.GAME_CONFIG.SCENES[r.scene].shortName):''} · 余额 ${cash(r.balance)}</small></div>`).join('')||'<p class="item-desc">暂无符合条件的记录。</p>';
+     prev.disabled=page===0;next.disabled=page===pages-1;body.querySelector('[data-r481-pages]').textContent=`${page+1}/${pages} 页 · ${found.length} 笔`;
+   }
+   dir.onchange=kind.onchange=()=>{page=0;paint();};prev.onclick=()=>{page--;paint();};next.onclick=()=>{page++;paint();};paint();
+ }
+ function daily(body,ui){
+   const a=N().actor();if(!a)return;
+   const s=E().state,id=a.id,p=N().profile(id),task=p.personalTodo?.day===s.day?p.personalTodo:{done:{}},done=task.done||{};
+   const work=window.N2Work.snapshot(),plan=window.N2Life.upcoming(id),events=N().personalEvents(id).filter(r=>r.day===s.day&&!r.settled),route=window.N2Town.route(),health=window.M3174ProfileHealth?.read(E(),id),energy=N().getEnergy(id);
+   const actions=new Map();
+   const card=(key,title,desc,button,action)=>{actions.set(key,action);return `<article class="r481-task"><strong>${ui.escapeAttr(title)}</strong><small>${ui.escapeAttr(desc)}</small><button class="btn-subtle" data-r481-action="${key}">${button}</button></article>`;};
+   const navigate=tab=>{ui.closeModal();if(tab==='manage')ui.manageSubTab='todo';ui.setTab(tab);};
+   const travel=place=>{const res=window.N2Town.travel(place);if(!res.ok){ui.toast(res.msg,'warn');return;}ui.closeModal();ui.switchWorldView('scene',place);ui.setTab('matchboard');ui.renderAll();};
+   const publicPlan=p.m3LifePlan?.active;
+   const side=p.sideJob?.id==='canary'?{id:'canary'}:p.sideJob?.id?window.M3Income.view()?.active:null;
+   const request=p.neighborhoodRequest,cycle=Math.floor((s.day-1)/4),isPublicRequest=request?.cycle===cycle&&['delivery','help','interview'].includes(request.id);
+   const cards=[
+     card('todo','每日待办',task.claimed?'已领取 ¥45':`${Number(!!done.chat)+Number(!!(done.help||done.visit))}/2 项 · 完成可领取 ¥45`,'查看待办',()=>navigate('manage')),
+     card('work','工作与成长',work?.done?'今天已下班':`今日工钱 ${cash(work?.wage)}`,'查看工作',()=>window.N2Work.open(ui)),
+     card('request','街坊委托',isPublicRequest?(request.claimed?'本期已领奖':`本期已完成 ${Array.isArray(request.done)?request.done.length:0} 步 · 第 ${cycle*4+4} 天截止`):'查看普通街区委托','查看委托',()=>window.N2Town.openRequests(ui)),
+     card('life','生活计划',publicPlan&&['career','town','social'].includes(publicPlan.lane)?(publicPlan.claimed?'已完成并领取':`第 ${publicPlan.end} 天截止`):'查看日常成长计划','查看计划',()=>window.M3LifePlan.open(ui)),
+     ...(side?.id==='canary'?[]:[card('income','街坊兼职',side?(side.complete?'工钱可领取':side.expired?'兼职已过期':`${side.progress}/${side.shifts} 班 · 第 ${side.deadline} 天截止`):'查看普通零工机会','查看兼职',()=>window.M3Income.open(ui))]),
+     card('calendar','个人周历',plan?.title||'暂无近期已确认行程','查看周历',()=>window.N2Life.open(ui,'calendar')),
+     card('events','社区活动',events.length?`今日 ${events.length} 项，可查看报名与签到`:'今日暂无开放社区活动','查看活动',()=>navigate('manage')),
+     card('route','街区走读',route?`${route.label} · ${route.visited.length}/${route.stops.length} 站`:'暂无路线','查看手账',()=>window.M3Desk.open('town')),
+     card('health','休息与恢复',`精力 ${N().energyText(id)} · 健康 ${health?.overall??100} · 整洁 ${health?.overallCleanliness??100}`,'商业街',()=>window.N2Street.open(ui)),
+     card('wallet','个人钱包',cash(p.personalBalance),'查看流水',()=>window.M3Desk.open('wallet'))
+   ];
+   if(route&&!route.claimed)for(const [i,place] of route.stops.entries())if(!route.visited.includes(place)&&window.GAME_CONFIG.SCENES[place])cards.push(card('stop'+i,'走读未到访',window.GAME_CONFIG.SCENES[place].shortName,'前往街区',()=>travel(place)));
+   body.innerHTML=`<section class="r481-daily"><h3>${ui.escapeAttr(a.name)} · 今日行动</h3><p class="item-desc">${ui.escapeAttr(E().getDateString())} · ${ui.escapeAttr(window.GAME_CONFIG.SCENES[s.currentScene]?.shortName||'县城')}</p><div class="r481-task-grid">${cards.join('')}</div></section>`;
+   body.querySelectorAll('[data-r481-action]').forEach(b=>b.onclick=()=>{if(body.isConnected&&E().state===s&&N().selectedId()===id)actions.get(b.dataset.r481Action)?.();});
+ }
+ window.R4DailyPanel={observe,note,stage,wallet,daily};
+})();

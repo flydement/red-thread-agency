@@ -673,14 +673,18 @@
     }
 
     saveGame() {
+      let journal;
       try {
         if(!this.state)return false;
         // During a day batch gameplay helpers may ask to save too. Defer the
         // actual write (and its sync signal) until the whole batch ends.
         if(this.fastForwarding||this.deferBatchSave)return true;
+        journal=window.R4DailyPanel?.stage(this);
         this.writeLiveSave(JSON.stringify(this.savePayload()));
+        journal?.commit();
         return true;
       } catch(e) {
+        journal?.rollback();
         window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:false,reason:e?.saveConflict?'conflict':'storage'}}));
         return false;
       }

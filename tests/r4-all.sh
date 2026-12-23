@@ -17,6 +17,7 @@ node tests/r4-75-confirm-layout.cjs
 node tests/r4-78-people.cjs
 node tests/r4-79-standard-layout.cjs
 node tests/r4-80-action-notices.cjs
+node tests/r4-81-daily-wallet.cjs
 node tests/m333-tea-table.cjs
 node tests/m334-tea-evenings.cjs
 node tests/m332-neon-meet.cjs

@@ -220,7 +220,7 @@
       if(row.gifted===day()||before>=100)return fail('心意已经收到，不用再破费啦。');
       if(source!==N().walletMode(a.id))return fail('钱包已更换，请重新确认。');
       amount=npc.giftCost;
-      if(!N().pay(amount,a.id))return fail('当前钱包余额不足，没送出礼物。');
+      if(!N().pay(amount,a.id,{ledger:'gift'}))return fail('当前钱包余额不足，没送出礼物。');
       row.gifted=day();
       row.favor=clamp(before+12);
       line='你还记得我喜欢'+npc.giftName+'啊。快坐，给你留着好位置呢。';
@@ -387,7 +387,7 @@
     const reward=cycle===undefined?candidates[0]:candidates.find(task=>task.cycle===cycle);
     if(!reward)return fail('该委托尚未完成或已经领取。');
     const undo=snapshotRequest(p);
-    if(!N().credit(reward.pay,a.id,{source:'personal'}))return fail('暂时无法存入本人的钱包，委托仍可领取。');
+    if(!N().credit(reward.pay,a.id,{source:'personal',ledger:reward.id!=='privateMeet'?'request':undefined}))return fail('暂时无法存入本人的钱包，委托仍可领取。');
     if(p.neighborhoodRequest?.cycle===reward.cycle)p.neighborhoodRequest={...p.neighborhoodRequest,claimed:true};
     const banked=bankedRows(p);
     if(banked.some(r=>r?.cycle===reward.cycle))p.neighborhoodPendingRequests=banked.filter(r=>r?.cycle!==reward.cycle);

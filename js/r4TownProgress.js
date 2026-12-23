@@ -39,7 +39,7 @@
   if(!a||!m)return bad('请选择居民及有效里程碑。');
   if(validRecord(read(),'exploration')[id]||T().progress()[m.field]<m.goal)return bad('未达成或已经领取。');
   return transact(()=>{
-   if(!N().credit(m.reward,a.id,{source:'personal'}))return bad('个人钱包无法收款。');
+   if(!N().credit(m.reward,a.id,{source:'personal',ledger:'town'}))return bad('个人钱包无法收款。');
    const r=edit();r.exploration={...validRecord(r,'exploration'),[id]:S().day};return good('已领取 '+m.reward+' 元探索奖励。');
   });
  });
@@ -109,7 +109,7 @@
   const r=hostRecord(id);
   if(!hostEligible(id)||!r||!hostStep(id,r).ready)return bad('需要先完成约定的街坊行动。');
   return transact(()=>{
-   if(r.step===3){if(!N().credit(180,actorId(),{source:'personal'}))return bad('个人钱包无法收款。');r.finished=true;r.finishedDay=S().day;return good('三次约定已经完成，获得 ¥180 纪念奖励。');}
+   if(r.step===3){if(!N().credit(180,actorId(),{source:'personal',ledger:'town'}))return bad('个人钱包无法收款。');r.finished=true;r.finishedDay=S().day;return good('三次约定已经完成，获得 ¥180 纪念奖励。');}
    r.step++;r.lastDay=S().day;if(r.step===2)r.helpBefore=count(T().read(id).helped);return good(r.step===2?'下次帮东道主完成一次街区小事。':'另一天再回访，与东道主聊聊变化。');
   });
  });
@@ -132,7 +132,7 @@
  register('fashion-show',id=>{
   const a=current(),i=tour.findIndex(x=>x.id===id),row=tour[i],r=tourRecord();
   if(!a||!row||S().currentScene!==id||r[id]||dressed()<row.goal||i>0&&(!r[tour[i-1].id]||r[tour[i-1].id]>=S().day))return bad('需按巡演顺序、到达场地、满足普通穿搭件数，并在不同日期完成。');
-  return transact(()=>{if(!N().credit(row.reward,a.id,{source:'personal'}))return bad('个人钱包无法收款。');
+  return transact(()=>{if(!N().credit(row.reward,a.id,{source:'personal',ledger:'town'}))return bad('个人钱包无法收款。');
    const record=edit();record.fashionTour={...validRecord(record,'fashionTour'),[id]:S().day};return good('完成普通时装巡演，收入 ¥'+row.reward+'。');});
  });
  add('日常服装与舞台巡演',()=>{

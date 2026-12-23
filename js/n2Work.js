@@ -72,7 +72,7 @@
       seen.add(person.id);
       const p=api.profile(person.id),rate=monthlyRate(person,read(person));
       if(!rate||Number.isSafeInteger(p.salary?.period)&&p.salary.period>=period)continue;
-      if(!api.credit(rate.amount,person.id,{source:'personal'}))continue;
+      if(!api.credit(rate.amount,person.id,{source:'personal',ledger:'salary'}))continue;
       p.salary={period,total:Math.min(rankLimits.total,capped(p.salary?.total,rankLimits.total)+rate.amount),
         history:[{year,month,job:rate.job,amount:rate.amount,tier:rate.tier},...payrollHistory(p)].slice(0,rankLimits.history)};
       paid++;total+=rate.amount;
@@ -103,13 +103,16 @@
     const api=model(),view=snapshot();
     if(!view)return {ok:false,msg:'请先用成年人物进入个人模式。'};
     if(view.done)return {ok:false,msg:'今天已经结算过工作，换职业不会重置次数。'};
-    if(!api.credit(view.wage,view.actor.id))return {ok:false,msg:'当前钱包余额已达上限，今天尚未结算。'};
+    const result=window.M3VenueInvites.saveAction(window.GameEngine,()=>{
+    if(!api.credit(view.wage,view.actor.id,{ledger:'work'}))return {ok:false,msg:'当前钱包余额已达上限，今天尚未结算。'};
     const p=api.profile(view.actor.id),old=read(view.actor);
     const skills=Object.fromEntries(Object.keys(tracks).map(name=>[name,capped(old.skills?.[name],rankLimits.xp)]));
     skills[view.key]=view.xp+view.skillGain;
     p.work={lastDay:view.day,total:Math.min(rankLimits.total,view.earned+view.wage),skills,
       history:[{day:view.day,job:view.job,wage:view.wage,xp:view.skillGain},...view.recent].slice(0,rankLimits.history)};
-    api.save();
+    return {ok:true};
+    },'存档未写入，工作、工资与经验均未结算，可重试。');
+    if(!result.ok)return result;
     const after=snapshot();
     const raise=after&&after.wage>view.wage?` · 经验涨薪！下次日薪升至 ${cash(after.wage)}`:'';
     return {ok:true,msg:'完成当日工作：'+view.walletLabel+' +'+cash(view.wage)+(view.skillGain?' · '+view.track.skill+' +'+view.skillGain:'')+

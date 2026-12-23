@@ -64,6 +64,7 @@
     p.succubusTrainingUntilDay=clamp(p.succubusTrainingUntilDay,0,1e7,0);
     if(!Array.isArray(p.unspokenSecrets))p.unspokenSecrets=[];
     if(!p.items||typeof p.items!=='object'||Array.isArray(p.items))p.items={};
+    window.R4DailyPanel?.observe(p,id);
     return p;
   };
   const adultSecretOwner=p=>Boolean(p&&Number.isFinite(p.age)&&p.age>=18&&playable(p));
@@ -120,11 +121,11 @@
     return true;
   };
   const balance=(id=actor()?.id,source=walletMode(id))=>source==='shared'?money():profile(id).personalBalance;
-  const pay=(amount,id=actor()?.id,{source=walletMode(id)}={})=>{
+  const pay=(amount,id=actor()?.id,{source=walletMode(id),ledger}={})=>{
     const s=E().state;
     if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||balance(id,source)<amount)return false;
     if(source==='shared'){s.money-=amount;s.stats.totalExpense=(s.stats.totalExpense||0)+amount;}
-    else profile(id).personalBalance-=amount;
+    else {const p=profile(id),before=p.personalBalance;p.personalBalance-=amount;window.R4DailyPanel?.note(p,before,p.personalBalance,ledger);}
     window.M3Settlement?.trace(E(),id,source,-amount);
     return true;
   };
@@ -295,11 +296,11 @@
     }
     return {ok:false,kind:'none',topic:kind||'both',severe,ended:false,divorceChance:chance,msg:`当前暂无在任伴侣可供坦白（${summaryText}）。`};
   };
-  const credit=(amount,id=actor()?.id,{source=walletMode(id)}={})=>{
+  const credit=(amount,id=actor()?.id,{source=walletMode(id),ledger}={})=>{
     const s=E().state;
     if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||balance(id,source)+amount>1e9)return false;
     if(source==='shared'){s.money+=amount;s.stats.totalIncome=(s.stats.totalIncome||0)+amount;}
-    else profile(id).personalBalance+=amount;
+    else {const p=profile(id),before=p.personalBalance;p.personalBalance+=amount;window.R4DailyPanel?.note(p,before,p.personalBalance,ledger);}
     window.M3Settlement?.trace(E(),id,source,amount);
     return true;
   };
@@ -1150,9 +1151,11 @@
     const a=actor();if(!a)return fail('请先选择本人。');
     const p=profile(a.id),row=personalToday(p);
     if(row.claimed||!completed(row))return fail('待办尚未完成或已经领取。');
-    if(!credit(45,a.id))return fail('暂时无法记入当前钱包。');
-    row.claimed=true;p.personalTodo=row;save();
-    return {ok:true,msg:'今日个人待办完成，'+walletLabel(a.id)+' +¥45。'};
+    return window.M3VenueInvites.saveAction(E(),()=>{
+      if(!credit(45,a.id,{ledger:'daily'}))return fail('暂时无法记入当前钱包。');
+      row.claimed=true;p.personalTodo=row;
+      return {ok:true,msg:'今日个人待办完成，'+walletLabel(a.id)+' +¥45。'};
+    },'存档未写入，今日补贴尚未领取。');
   }
   function personalEvents(id){
     const e=E(), day=e.state.day,b=window.CountyChronicle.data(e.state),p=profile(id);
@@ -1175,18 +1178,20 @@
     const event=personalEvents(a.id).find(r=>r.id===runId);
     if(!event)return fail('活动已取消或超过办理期限。');
     const p=profile(a.id), row={day:event.day,name:event.name}, stage=event.stage;
+    return window.M3VenueInvites.saveAction(E(),()=>{
     let msg;
     if(action==='signup'&&!stage&&day<=event.day&&!event.settled){row.stage='signed';msg='已报名。活动当天需本人签到。';}
     else if(action==='cancel'&&stage==='signed'&&day<=event.day){row.stage='canceled';msg='已取消本人报名。';}
     else if(action==='signup'&&stage==='canceled'&&day<=event.day&&!event.settled){row.stage='signed';msg='已重新报名。';}
     else if(action==='attend'&&stage==='signed'&&day===event.day){row.stage='attended';msg='已签到参加。该场活动结算后可领取个人补贴。';}
     else if(action==='claim'&&stage==='attended'&&event.settled&&day>=event.day&&day<=event.day+2){
-      if(!credit(80,a.id))return fail('暂时无法记入当前钱包。');
+      if(!credit(80,a.id,{ledger:'community'}))return fail('暂时无法记入当前钱包。');
       row.stage='claimed';msg='活动已结算，'+walletLabel(a.id)+' +¥80。';
     }else return fail('当前阶段不能执行此操作；没有扣费或发放奖励。');
     const kept=Object.fromEntries(Object.entries(p.communityParticipation||{}).filter(([,r])=>r&&r.day+2>=day));
-    kept[event.id]=row;p.communityParticipation=kept;save();
+    kept[event.id]=row;p.communityParticipation=kept;
     return {ok:true,msg};
+    },'存档未写入，社区活动进度与补贴未变更。');
   }
   function lifeTools(a){
     const count=unread(),work=window.N2Work.snapshot(),adultOn=window.HouseholdRelations?.adults?.(E())===true;
@@ -1409,7 +1414,7 @@
           <button type="button" class="btn-subtle" data-m3-marriage><strong>婚姻与隐情</strong><small>${esc(window.M3Marriage.status())}</small></button>
           <button type="button" class="btn-subtle" data-m3-income><strong>街坊兼职</strong><small>${esc(window.M3Income?.status?.()||'工钱进个人钱包')}</small></button>
         </div>`:'';
-        content=goals+desk.home(ui,a,personalToday(p))+lifeTools(a);
+        content='<div class="m3-goal-bar"><button type="button" class="btn-primary" data-r481-open="daily"><strong>今日行动</strong><small>待办、工作、周历与恢复</small></button><button type="button" class="btn-subtle" data-r481-open="wallet"><strong>个人钱包流水</strong><small>本月收支与历史</small></button></div>'+goals+desk.home(ui,a,personalToday(p))+lifeTools(a);
       }
       el.innerHTML=`<section class="n2-panel n2-town">${content}</section>`;
       desk.bind(ui,el,a);
@@ -1432,6 +1437,7 @@
       const d=(E().state.dating||[]).find(r=>r.id===b.dataset.n2DatingVisit);
       if(d)window.N2Relations?.datingVisit(ui,d);
     });
+    el.querySelectorAll('[data-r481-open]').forEach(b=>b.onclick=()=>{if(a.id===actor()?.id)window.M3Desk.open(b.dataset.r481Open);});
     const respond=out=>{if(out.ok){top(ui);ui.renderActiveTab();}ui.toast(out.msg,out.ok?'jade':'warn');};
     el.querySelectorAll('[data-n2-event]').forEach(b=>b.onclick=()=>{
       if(a.id===actor()?.id)respond(personalEvent(b.dataset.n2Event,b.dataset.n2EventAct));
