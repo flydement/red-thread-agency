@@ -64,6 +64,7 @@
 .a5-compare dd{margin:0;text-align:right;min-width:0}
 .a5-desk:has(.a5-sticky-actions){padding-bottom:76px}
 .a5-sticky-actions{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:8px 0 4px;background:linear-gradient(#fffaf300,#fffaf3 28%)}
+.a5-cat-save{top:0;bottom:auto;margin:8px 0;background:#fffaf3}
 .a5-feedback{min-height:1.2em;margin:8px 0 0;color:#6b3a2a}
 .a5-feedback:empty{display:none}
 .a5-sticky-actions button{flex:1 1 30%}

@@ -74,6 +74,8 @@ assert.match(root.innerHTML,/事后/);
 assert.match(root.innerHTML,/data-a5-enter="private"/);
 assert.match(root.innerHTML,/今天能玩什么/);
 assert.match(root.innerHTML,/data-a5-tab="will"/);
+assert.match(root.innerHTML,/data-a5-tab="schedule"/);
+assert.doesNotMatch(root.innerHTML,/data-a5-tab="week"/);
 A.setTab('play');
 A.render(root);
 assert.match(root.innerHTML,/data-a5-tab="tonight"/);

@@ -97,7 +97,7 @@
   ];
   let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',collectFilter='claimable';
   const groups=[
-    ['daily','日常',['home','will','week','schedule','goal','ledger']],
+    ['daily','日常',['home','will']],
     ['meet','约法',['round']],
     ['interact','互动',['round']],
     ['place','场所',['tonight','shops','round']],
@@ -718,8 +718,11 @@
     if(id==='places'||id==='play'||id==='venue')id='tonight';
     if(!tabs.some(([k])=>k===id))return;
     activeTab=id;
-    const current=groups.find(([key])=>key===activeGroup);
-    if(!current||!current[2].includes(id))activeGroup=tabGroup[id]||activeGroup||'daily';
+    if(['home','will','week','schedule','goal','ledger'].includes(id))activeGroup='daily';
+    else{
+      const current=groups.find(([key])=>key===activeGroup);
+      if(!current||!current[2].includes(id))activeGroup=tabGroup[id]||activeGroup||'daily';
+    }
     if(id==='round')window.A5PlayRounds?.setRoundGroup?.(activeGroup==='interact'?'interact':activeGroup==='place'?'venue':activeGroup==='people'?'people':activeGroup==='after'?'after':'meet');
   }
   function setGroup(id){
@@ -773,7 +776,12 @@
         </div>
       </details>
       <p class="item-desc">安排台次数 ${Number(rec.stats?.times)||0} · 经验度 ${Number(rec.stats?.exp)||0} · 人数 ${Number(rec.stats?.people)||0} · 分类次数 ${Number(rec.stats?.categoryTimes)||0}</p>
-      <div class="county-choices"><button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button></div>`;
+      <div class="county-choices">
+        <button type="button" class="btn-subtle" data-a5-tab="schedule">日程</button>
+        <button type="button" class="btn-subtle" data-a5-tab="goal">目标</button>
+        <button type="button" class="btn-subtle" data-a5-tab="ledger">台账</button>
+        <button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button>
+      </div>`;
   }
   function renderWill(a){
     return `<p class="item-desc">只显示你自己的开关。改一项立刻生效，这不是对某一次活动的同意。红娘不能代改。</p>
@@ -789,7 +797,7 @@
     for(const id of ids){
       const sc=window.GAME_CONFIG.SCENES[id]||{};
       const state=venueState(id).state;
-      const hot=sc.adultOnly||['nightclub','nightmarket','teahouse','old_town_lane','park'].includes(id)||state!=='今日可普通往来';
+      const hot=sc.adultOnly||state!=='今日可普通往来';
       (hot?featured:rest).push(id);
     }
     return {featured,rest};
@@ -844,22 +852,25 @@
       <div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
         <button type="button" class="btn-subtle" data-a5-rel="${esc(r.go)}">打开</button></div>`).join('')}</div>`;
   }
+  function dailyBack(){
+    return `<div class="county-choices"><button type="button" class="btn-subtle" data-a5-tab="home">返回总览</button></div>`;
+  }
   function renderSchedule(){
     stamp(actor().id,'schedule-board');
-    return `<p class="item-desc">按上午、下午、晚上列出成人相关时段。点今晚可跳转场所。</p>
+    return `${dailyBack()}<p class="item-desc">按上午、下午、晚上列出成人相关时段。点今晚可跳转场所。</p>
       <div class="a5-list">${scheduleRows().map(r=>`<div class="a5-row"><span>${esc(r.label)}${r.current?' · 当前':''} · ${esc(r.club)} · ${esc(r.neon)} · ${esc(r.theatre)} · ${esc(r.tea)} · ${esc(r.main)}</span></div>`).join('')}</div>
       <p class="item-desc">精力 ${N().getEnergy?.(actor().id)??'-'} · ${N().isNearDeath?.(actor().id)?'精力濒死':'可行动'} · ${pausedFor()?'本周处理期':'可安排主事件'}</p>`;
   }
   function renderGoal(){
     const goal=lifeGoal();
     stamp(actor().id,'life-note');
-    return `<p class="item-desc">生活目标沿用现有七日窗口。这里不展示过程细目。</p>
+    return `${dailyBack()}<p class="item-desc">生活目标沿用现有七日窗口。这里不展示过程细目。</p>
       <p class="item-desc">${esc(goal?.label||'当前无法读取生活目标')}${goal?.claimed?' · 已领取':''}${goal?.expired?' · 已过期':''}</p>
       <button type="button" class="btn-subtle" data-a5-goal>打开现有生活目标</button>`;
   }
   function renderLedger(){
     const rows=ledgerWeek();
-    return `${rows.length?`<div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.kind)} · ${esc(r.label)} · ${esc(r.state)} · ${r.score}</span></div>`).join('')}</div>`:'<p class="item-desc">当前没有可显示的台账周状态。</p>'}
+    return `${dailyBack()}${rows.length?`<div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.kind)} · ${esc(r.label)} · ${esc(r.state)} · ${r.score}</span></div>`).join('')}</div>`:'<p class="item-desc">当前没有可显示的台账周状态。</p>'}
       <div class="county-choices"><button type="button" class="btn-subtle" data-a5-safe>进入只交流桌</button></div>
       <p class="item-desc">友邻好感未满 70、私密伴侣社交好感未满 60 时，先走日常社交。</p>`;
   }
@@ -871,10 +882,12 @@
     return `<p class="item-desc">沿用现有分类系统：接受范围、偏好、分类经验和怡红院培训。改这里不等于当次同意。</p>
       <p class="item-desc">已接受 ${accepted} / ${rows.length} · 偏好 ${preferred} · 在学 ${train.length} / 3</p>
       <div class="county-choices">
-        <button type="button" class="btn-subtle" data-a5-cat-save>保存接受范围</button>
-        <button type="button" class="btn-subtle" data-a5-pref-save>保存偏好</button>
         <button type="button" class="btn-subtle" data-a5-school>打开分类培训</button>
         <button type="button" class="btn-subtle" data-a5-profile>打开本人档案</button>
+      </div>
+      <div class="a5-sticky-actions a5-cat-save">
+        <button type="button" class="btn-primary" data-a5-cat-save>保存接受范围</button>
+        <button type="button" class="btn-subtle" data-a5-pref-save>保存偏好</button>
       </div>
       ${(()=>{
         const cards=list=>`<div class="a5-cat-grid">${list.map(r=>`<article class="a5-cat-card">
@@ -884,7 +897,11 @@
       </article>`).join('')}</div>`;
         const ordinary=rows.filter(r=>ordinaryCategoryKeys.includes(r.id));
         const special=rows.filter(r=>!ordinaryCategoryKeys.includes(r.id));
-        return `<h3>普通分类</h3>${cards(ordinary)}<details class="a5-week-fold"><summary>特殊分类</summary>${cards(special)}</details>`;
+        return `<h3>普通分类</h3>${cards(ordinary)}<details class="a5-week-fold"><summary>特殊分类</summary>${cards(special)}</details>
+      <div class="county-choices">
+        <button type="button" class="btn-primary" data-a5-cat-save>保存接受范围</button>
+        <button type="button" class="btn-subtle" data-a5-pref-save>保存偏好</button>
+      </div>`;
       })()}
       <h3>来信分类</h3>
       <div class="a5-list">${letterTopicCounts().map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>${r.count} 封</strong></div>`).join('')}</div>
