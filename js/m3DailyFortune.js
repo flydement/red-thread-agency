@@ -204,20 +204,20 @@
     return { ok: true, count, total, msg: `一键领取 ${count} 项小目标奖励，共 +¥${total}。` };
   }
 
-  // Strictly read-only, adult-only, single-only, public-attribute-only spotlight pair.
-  function findSpotlightPair(eng = E()) {
+  // Strictly read-only, adult-only, single-only, public-attribute-only spotlight pairs.
+  function findSpotlightPairs(eng = E(), maxCount = 3) {
     const s = eng?.state;
-    if (!s || actorScope(eng) !== 'agency') return null;
+    if (!s || actorScope(eng) !== 'agency') return [];
     const blockedUnderage = eng.matchboardUnderageFriendIds ? eng.matchboardUnderageFriendIds() : new Set();
     const ok = p => p && p.id && Number.isFinite(p.age) && p.age >= 18 && p.status === 'single' &&
       !p.dead && !p.deceased && !p.arrested && !blockedUnderage.has(p.id) &&
       !window.MonasticLife?.isUnavailable?.(eng, p.id);
     const males = (s.members || []).filter(p => ok(p) && p.gender === 'M');
     const females = (s.members || []).filter(p => ok(p) && p.gender === 'F');
-    if (!males.length || !females.length) return null;
+    if (!males.length || !females.length) return [];
     const startM = hashSeed(['spotlightM', s.day, s.year]) % males.length;
     const startF = hashSeed(['spotlightF', s.day, s.year]) % females.length;
-    let best = null;
+    const candidates = [];
     for (let i = 0; i < Math.min(8, males.length); i++) {
       const m = males[(startM + i) % males.length];
       for (let j = 0; j < Math.min(8, females.length); j++) {
@@ -226,18 +226,44 @@
         const ageGap = Math.abs(m.age - f.age);
         const sameDistrict = m.district && f.district && m.district === f.district ? 10 : 0;
         const score = Math.max(0, Math.min(100, Math.round(92 - ageGap * 2.5 + sameDistrict)));
-        if (!best || score > best.score) best = { male: m, female: f, score, sameDistrict: Boolean(sameDistrict) };
+        candidates.push({ male: m, female: f, score, sameDistrict: Boolean(sameDistrict) });
       }
     }
-    return best;
+    candidates.sort((a, b) => b.score - a.score);
+    const picked = [];
+    const usedM = new Set(), usedF = new Set();
+    for (const pair of candidates) {
+      if (usedM.has(pair.male.id) || usedF.has(pair.female.id)) continue;
+      usedM.add(pair.male.id); usedF.add(pair.female.id);
+      picked.push(pair);
+      if (picked.length >= maxCount) break;
+    }
+    if (picked.length < maxCount) {
+      const seen = new Set(picked.map(p => p.male.id + '|' + p.female.id));
+      for (const pair of candidates) {
+        const k = pair.male.id + '|' + pair.female.id;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        picked.push(pair);
+        if (picked.length >= maxCount) break;
+      }
+    }
+    return picked;
   }
+  function findSpotlightPair(eng = E()) {
+    return findSpotlightPairs(eng, 1)[0] || null;
+  }
+
+  let spotlightIdx = 0;
 
   function render(body, statusMsg = '') {
     const eng = E(), ui = window.GameUI;
     if (!body || !eng?.state) return;
     const today = getToday(eng);
     const goals = evaluateGoals(eng);
-    const spotlight = today.isPersonal ? null : findSpotlightPair(eng);
+    const spotlights = today.isPersonal ? [] : findSpotlightPairs(eng, 3);
+    const safeIdx = spotlights.length ? (spotlightIdx % spotlights.length) : 0;
+    const spotlight = spotlights[safeIdx] || null;
     const f = today.fortune;
 
     const trend = window.M3229MarketTrend?.today?.(eng);
@@ -299,13 +325,19 @@
 
     const spotlightHtml = spotlight ? `
       <section class="m3df-card" aria-label="今日速配灵感">
-        <div class="m3df-head"><h3>今日速配灵感</h3><span class="m3df-chip m3df-chip--gain">公开参考 · ${spotlight.score} 分</span></div>
+        <div class="m3df-head">
+          <h3>今日速配灵感${spotlights.length >= 2 ? ` · ${safeIdx + 1}/${spotlights.length}` : ''}</h3>
+          <span class="m3df-chip m3df-chip--gain">公开参考 · ${spotlight.score} 分</span>
+        </div>
         <div class="m3df-spotlight-pair">
           <div>
             <div class="m3df-spotlight-names">${esc(spotlight.male.name)} × ${esc(spotlight.female.name)}</div>
             <small class="item-desc">${esc(spotlight.male.age)}岁·${esc(spotlight.male.job || '居民')} / ${esc(spotlight.female.age)}岁·${esc(spotlight.female.job || '居民')}${spotlight.sameDistrict ? ' · 同街区' : ''}</small>
           </div>
-          <button type="button" class="btn-subtle" id="m3dfSendMatchboard">放到牵线板</button>
+          <div class="m3df-meta">
+            ${spotlights.length >= 2 ? '<button type="button" class="btn-subtle" id="m3dfNextSpotlight">换一对</button>' : ''}
+            <button type="button" class="btn-subtle" id="m3dfSendMatchboard">放到牵线板</button>
+          </div>
         </div>
       </section>` : '';
 
@@ -356,6 +388,11 @@
       if (res.ok) ui?.renderAll?.();
       render(body, res.msg);
     }));
+    body.querySelector('#m3dfNextSpotlight')?.addEventListener('click', () => {
+      if (spotlights.length < 2) return;
+      spotlightIdx = (safeIdx + 1) % spotlights.length;
+      render(body);
+    });
     body.querySelector('#m3dfSendMatchboard')?.addEventListener('click', () => {
       if (!spotlight) return;
       eng.state.selectedMaleId = spotlight.male.id;
@@ -369,5 +406,5 @@
     window.M3Desk?.open?.('fortune');
   }
 
-  window.M3DailyFortune = Object.freeze({ render, drawToday, claimGoal, claimAllGoals, getToday, fortuneForDay, evaluateGoals, findSpotlightPair, open });
+  window.M3DailyFortune = Object.freeze({ render, drawToday, claimGoal, claimAllGoals, getToday, fortuneForDay, evaluateGoals, findSpotlightPair, findSpotlightPairs, open });
 })();
