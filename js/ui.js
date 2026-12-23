@@ -33,23 +33,23 @@
 
     loadTodoUiPrefs() {
       try {
-        const savedFilter = localStorage.getItem('rta_r4_ui_todo_filter');
+        const savedFilter = localStorage.getItem('rta_m3_ui_todo_filter');
         if (savedFilter) this.todoFilter = savedFilter;
-        const savedCollapsed = localStorage.getItem('rta_r4_ui_todo_collapsed');
+        const savedCollapsed = localStorage.getItem('rta_m3_ui_todo_collapsed');
         if (savedCollapsed !== null) this.todoCollapsed = savedCollapsed === '1';
-        const savedFilters = localStorage.getItem('rta_r4_ui_todo_filters_expanded');
+        const savedFilters = localStorage.getItem('rta_m3_ui_todo_filters_expanded');
         if (savedFilters !== null) {
           this.todoFiltersExpanded = savedFilters === '1';
         } else if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) {
           this.todoFiltersExpanded = false;
         }
-        const savedCareer = localStorage.getItem('rta_r4_ui_career_collapsed');
+        const savedCareer = localStorage.getItem('rta_m3_ui_career_collapsed');
         if (savedCareer !== null) {
           this.careerStatsCollapsed = savedCareer === '1';
         } else if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) {
           this.careerStatsCollapsed = true;
         }
-        const savedRep5 = localStorage.getItem('rta_r4_ui_rep5_collapsed');
+        const savedRep5 = localStorage.getItem('rta_m3_ui_rep5_collapsed');
         if (savedRep5 !== null) {
           this.repFiveCollapsed = savedRep5 === '1';
         } else if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 640) {
@@ -60,11 +60,11 @@
 
     saveTodoUiPrefs() {
       try {
-        localStorage.setItem('rta_r4_ui_todo_filter', this.todoFilter || 'all');
-        localStorage.setItem('rta_r4_ui_todo_collapsed', this.todoCollapsed ? '1' : '0');
-        localStorage.setItem('rta_r4_ui_todo_filters_expanded', this.todoFiltersExpanded ? '1' : '0');
-        localStorage.setItem('rta_r4_ui_career_collapsed', this.careerStatsCollapsed ? '1' : '0');
-        localStorage.setItem('rta_r4_ui_rep5_collapsed', this.repFiveCollapsed ? '1' : '0');
+        localStorage.setItem('rta_m3_ui_todo_filter', this.todoFilter || 'all');
+        localStorage.setItem('rta_m3_ui_todo_collapsed', this.todoCollapsed ? '1' : '0');
+        localStorage.setItem('rta_m3_ui_todo_filters_expanded', this.todoFiltersExpanded ? '1' : '0');
+        localStorage.setItem('rta_m3_ui_career_collapsed', this.careerStatsCollapsed ? '1' : '0');
+        localStorage.setItem('rta_m3_ui_rep5_collapsed', this.repFiveCollapsed ? '1' : '0');
       } catch (e) {}
     },
 
@@ -6919,30 +6919,30 @@
         return;
       }
       this.openModal(`<h2 class="section-heading">正式存档</h2>
-        <p class="item-desc">R4 与 M3、N2 和测试沙盒分别存档。复制后各自保存，不会同步更新。</p>
+        <p class="item-desc">M3 与 R4、N2 和测试沙盒分别存档。复制后各自保存，不会同步更新。</p>
         <a class="btn-subtle" href="${window.M3SaveRecovery.recoveryLink()}" target="_blank" rel="noopener">查找本机存档</a>
-        <button type="button" class="btn-subtle" id="r4CopyM3">复制本机 M3 正式档</button>
+        <button type="button" class="btn-subtle" id="m3CopyR4">复制本机 R4 正式档（此前共用档）</button>
         ${eng.copyN2FormalSave()?'<button type="button" class="btn-subtle" id="m3CopyN2">复制此浏览器的 N2 正式存档</button>':''}
         ${this.renderSaveControls()}
         ${eng.previousFormalCheckpoint()?'<button type="button" class="btn-subtle" id="restorePreviousFormalCheckpoint">恢复之前保存的正式档快照</button>':''}
         <button type="button" class="btn-subtle" id="formalSaveClose">关闭</button>`);
       this.bindSaveControls(eng);
       document.getElementById('formalSaveClose').addEventListener('click',()=>this.closeModal());
-      document.getElementById('r4CopyM3').onclick = async event => {
-        const button = event.currentTarget,info=eng.inspectM3FormalSave(),state=eng.state,slot=eng.saveSlot;
+      document.getElementById('m3CopyR4').onclick = async event => {
+        const button = event.currentTarget,info=eng.inspectR4FormalSave(),state=eng.state,slot=eng.saveSlot;
         if(!info.ok){this.toast(info.msg,'warn');return;}
-        if (!await this.confirmDialog({title:'复制 M3 正式档',message:'原档第 '+info.day+' 天，在册 '+info.people+' 人。替换当前 R4 正式进度？M3 和沙盒档保持不变。',confirmLabel:'确认复制',tone:'warn'})) return;
+        if (!await this.confirmDialog({title:'复制 R4 正式档',message:'原档第 '+info.day+' 天，在册 '+info.people+' 人。替换当前 M3 正式进度？R4 原档及两个版本的沙盒档保持不变。',confirmLabel:'确认复制',tone:'warn'})) return;
         if(!button.isConnected||state!==eng.state||slot!==eng.saveSlot)return;
         button.disabled = true;
         try {
           if (await window.M3Backups.protect(eng,'复制前') && button.isConnected && state===eng.state && slot===eng.saveSlot &&
               !document.getElementById('modalOverlay').classList.contains('is-hidden')) {
-            this.handleSlotSwitch(eng.copyM3FormalSave({expectedSource:info.source}));
+            this.handleSlotSwitch(eng.copyR4FormalSave({expectedSource:info.source}));
           }
         } finally { button.disabled = false; }
       };
       document.getElementById('m3CopyN2')?.addEventListener('click',async ()=>{
-        if(await this.confirmDialog({title:'复制 N2 正式档',message:'替换当前 R4 正式进度？N2 原档和 R4 测试档不会改动。',tone:'warn'}) && await window.M3Backups.protect(eng,'复制前'))
+        if(await this.confirmDialog({title:'复制 N2 正式档',message:'替换当前 M3 正式进度？N2、R4 和 M3 测试档不会改动。',tone:'warn'}) && await window.M3Backups.protect(eng,'复制前'))
           this.handleSlotSwitch(eng.copyN2FormalSave({confirmed:true}));
       });
       document.getElementById('restorePreviousFormalCheckpoint')?.addEventListener('click',async ()=>{
@@ -6953,7 +6953,7 @@
     bindSaveControls(eng){
       const practice=eng.isSandbox();
       const exportButton=document.getElementById('sbExportSave');
-      const backup=window.M3SaveRecovery.backupTools(()=>eng.exportSaveJSON(),practice?'R4-测试档':'R4-正式档');
+      const backup=window.M3SaveRecovery.backupTools(()=>eng.exportSaveJSON(),practice?'M3-测试档':'M3-正式档');
       exportButton.closest('.sb-grid').after(backup.box);
       const pack=document.getElementById('r4Pack');
       const download=async compressed=>{
@@ -6969,7 +6969,7 @@
           if(!compressed)return backup.prepare(true,out.result.raw);
           const link=document.createElement('a');
           link.href=URL.createObjectURL(new Blob([out.result.packed],{type:'application/octet-stream'}));
-          link.download='红线事务所-R4-'+(practice?'测试档':'正式档')+'.m3z';
+          link.download='红线事务所-M3-'+(practice?'测试档':'正式档')+'.m3z';
           link.click();
           setTimeout(()=>URL.revokeObjectURL(link.href),30000);
         }catch{

@@ -305,7 +305,7 @@
     const {items} = e.getDailyTodoData();
     const buckets = [[],[],[]];
     for (const item of items) buckets[item.tone==='danger'?0:item.priority<=20?1:2].push(item);
-    const savedOpen = (() => { try { return JSON.parse(localStorage.getItem('rta_r4_desk_todo_open') || 'null'); } catch { return null; } })();
+    const savedOpen = (() => { try { return JSON.parse(localStorage.getItem('rta_m3_desk_todo_open') || 'null'); } catch { return null; } })();
     const firstNonEmpty = buckets.findIndex(b=>b.length);
     body.innerHTML = ['紧急','优先','日常'].map((title,i)=>{
       const isOpen = Array.isArray(savedOpen) ? Boolean(savedOpen[i]) : (i===firstNonEmpty);
@@ -315,7 +315,7 @@
       el.addEventListener('toggle',()=>{
         try {
           const states = [...body.querySelectorAll('details[data-todo-bucket]')].map(d=>d.open);
-          localStorage.setItem('rta_r4_desk_todo_open', JSON.stringify(states));
+          localStorage.setItem('rta_m3_desk_todo_open', JSON.stringify(states));
         } catch {}
       });
     });
@@ -362,7 +362,7 @@
       <p role="status"></p><textarea data-diag-text readonly rows="6" aria-label="脱敏诊断信息" style="display:none;width:100%;box-sizing:border-box"></textarea><div data-export></div><h3>本机恢复点</h3>
       <p>每档各保留最近 3 份手动和 3 份自动备份。自动备份在写入时触发，间隔 10 分钟，另在快进、导入、重开和恢复前备份。清除浏览器数据也会删除这些副本。</p>
       <div data-points></div>`;
-    body.querySelector('[data-export]').append(M3SaveRecovery.backupTools(()=>e.exportSaveJSON(),'R4').box);
+    body.querySelector('[data-export]').append(M3SaveRecovery.backupTools(()=>e.exportSaveJSON(),'M3').box);
     const refresh = () => {
       const panel = body.querySelector('[data-points]');
       panel.replaceChildren();

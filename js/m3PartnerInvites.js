@@ -348,7 +348,7 @@
         <option value="">请选择</option>
         ${Object.entries(bodyPlans).map(([key,plan])=>`<option value="${key}" ${scoreNow<plan.min?'disabled':''}>${plan.min} · ${plan.label}</option>`).join('')}
       </select></label><p id="m331BodyQuote" class="item-desc" aria-live="polite">先选一项满足身体值要求的安排。</p>`;
-    const TAB_KEY='rta_r4_partner_invite_tab';
+    const TAB_KEY='rta_m3_partner_invite_tab';
     const tabGroups={
       boundaries:'talk',reconcile:'talk',values:'talk',checkin:'talk',space:'talk',
       outing:'date',
@@ -446,7 +446,7 @@
     });
     el.querySelector('#m317InviteBack')?.addEventListener('click',onBack);
     el.querySelector('#m34InviteClose').onclick=()=>ui.closeModal();
-    const THEME_KEY='rta_r4_partner_theme',VALUE_KEY='rta_r4_partner_value';
+    const THEME_KEY='rta_m3_partner_theme',VALUE_KEY='rta_m3_partner_value';
     const chosenTheme=el.querySelector('#m318Option-closeness'),chosenValue=el.querySelector('#m318Option-values');
     try{
       const st=localStorage.getItem(THEME_KEY);

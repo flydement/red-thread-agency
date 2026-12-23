@@ -4,7 +4,7 @@
 // Provides scoped event binding (zero listener accumulation across repeated switches)
 // and per-slot UI filter persistence across page reloads.
 (() => {
-  const FILTER_KEY_PREFIX = 'r4_ui_filters_v1:';
+  const FILTER_KEY_PREFIX = 'm3_ui_filters_v1:';
   const scopes = new Map(); // scopeName -> Array<{ target, type, handler, options }>
 
   const eng = e => e || window.GameEngine;

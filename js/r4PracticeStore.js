@@ -2,7 +2,7 @@
 // The current practice key is the synchronous write-ahead copy. Keep it readable
 // by recovery, export and older clients, even if the browser kills a pending job.
 (() => {
-  const key='red_thread_agency_r4_practice_v1', flag='r4.practice.partitions';
+  const key='red_thread_agency_m3_practice_v1', flag='m3.practice.partitions';
   function enabled(){ try{return localStorage.getItem(flag)==='on';}catch{return false;} }
   const lock=fn=>navigator.locks.request(flag,fn);
   let tail=Promise.resolve(), error='', rev=0, verified=null, switching=false;

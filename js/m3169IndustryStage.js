@@ -474,7 +474,7 @@
       if(reset){agree.clear();trio.clear();}
       const ids=[star?.id,...(pass?[c.a.id,...joined]:chosen)].filter(Boolean);
       const confirmDone=ids.filter(id=>agree.has(id)).length;
-      const confirmOpen=(()=>{try{return localStorage.getItem('rta_r4_industry_confirm_open')!=='0';}catch{return true;}})();
+      const confirmOpen=(()=>{try{return localStorage.getItem('rta_m3_industry_confirm_open')!=='0';}catch{return true;}})();
       confirm.innerHTML=ids.length?'<div class="m32188-confirm-wrap"><details class="m32188-confirm-fold" id="m3169ConfirmFold"'+(confirmOpen?' open':'')+'>'+
         '<summary class="m32188-confirm-summary">'+
           '<span class="m32188-confirm-title" id="m3169ConfirmSummaryText">逐位确认本场参与（已确认 '+confirmDone+'/'+ids.length+'）</span>'+
@@ -492,7 +492,7 @@
         if(allBtn){allBtn.disabled=!boxes.length;allBtn.textContent=boxes.length&&done===boxes.length?'取消全选':'一键全选';}
       };
       confirm.querySelector('#m3169ConfirmFold')?.addEventListener('toggle',ev=>{
-        try{localStorage.setItem('rta_r4_industry_confirm_open',ev.target.open?'1':'0');}catch{}
+        try{localStorage.setItem('rta_m3_industry_confirm_open',ev.target.open?'1':'0');}catch{}
       });
       confirm.querySelector('#m3169ConfirmAll')?.addEventListener('click',ev=>{
         ev.preventDefault();ev.stopPropagation();

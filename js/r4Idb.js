@@ -5,7 +5,7 @@
 // conflict detection, explicit unavailable-DB errors (no silent stale fallback),
 // and safe rollback exporting the latest snapshot before reverting.
 (() => {
-  const DB_NAME = 'red-thread-r4-store';
+  const DB_NAME = 'red-thread-m3-store';
   const DB_VERSION = 1;
   const PARTITION_KEYS = Object.freeze(['core', 'members', 'relations', 'private', 'logs']);
   const RELATION_FIELDS = ['friends', 'dating', 'marriages', 'platonicFriends', 'independentChildren', 'childLifeArchive'];

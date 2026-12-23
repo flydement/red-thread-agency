@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),fs=require('node:fs');
-const SAVE='red_thread_agency_r4_save_v1',PRACTICE='red_thread_agency_r4_practice_v1',SESSION='red_thread_agency_r4_active_slot';
+const SAVE='red_thread_agency_m3_save_v1',PRACTICE='red_thread_agency_m3_practice_v1',SESSION='red_thread_agency_m3_active_slot';
 const base=process.env.BASE_URL||'http://127.0.0.1:9357/R4/';
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});

@@ -59,7 +59,7 @@
     for(const keys of map.values())for(const k of keys)if(k)counts[k]=(counts[k]||0)+1;
     return counts;
   };
-  const HELP_OPEN_KEY='rta_r4_heritage_help_open',LAST_PICKS_KEY='rta_r4_heritage_last_picks';
+  const HELP_OPEN_KEY='rta_m3_heritage_help_open',LAST_PICKS_KEY='rta_m3_heritage_last_picks';
   const readHelpOpen=()=>{try{return localStorage.getItem(HELP_OPEN_KEY)==='1';}catch{return false;}};
   const writeHelpOpen=open=>{try{localStorage.setItem(HELP_OPEN_KEY,open?'1':'0');}catch{}};
   const readLastPicks=()=>{try{const arr=JSON.parse(localStorage.getItem(LAST_PICKS_KEY)||'[]');return Array.isArray(arr)?arr.filter(x=>typeof x==='string'):[];}catch{return [];}};

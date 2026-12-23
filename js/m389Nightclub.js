@@ -221,8 +221,8 @@
     }else if(offered){
       tag='待选人与确认';
       const confirmations=[c.a,...people.filter(p=>selected.includes(p.id))];
-      const savedFocus=(()=>{try{return localStorage.getItem('rta_r4_club_last_focus')||'';}catch{return '';}})();
-      const savedFold=(()=>{try{return localStorage.getItem('rta_r4_club_confirm_open')==='1';}catch{return false;}})();
+      const savedFocus=(()=>{try{return localStorage.getItem('rta_m3_club_last_focus')||'';}catch{return '';}})();
+      const savedFold=(()=>{try{return localStorage.getItem('rta_m3_club_confirm_open')==='1';}catch{return false;}})();
       const effectiveFocus=focus||savedFocus;
       body=people.length?'<fieldset class="m390-club-confirm"><legend>可选对象 · '+people.length+' 位</legend>'+
         '<div class="m321810-club-grid">'+people.map(p=>'<label class="m390-club-check m396-guest-card"><input type="checkbox" data-m391-pick="'+esc(p.id)+'" '+(selected.includes(p.id)?'checked':'')+'>'+
@@ -253,8 +253,8 @@
       '<h2 class="section-heading" id="m389ClubTitle">夜店小酌 · 散场再约</h2></div>'+button('m389ClubBack','返回负责人')+
       '</header><div class="m390-club-body">'+(window.M394Theatre?button('m394TheatreOpen','夜店剧场小表演','btn-jade'):'')+body+feedback+'</div></section>','n2-street-modal');
     const root=document.getElementById('m389Club'),at=id=>root.querySelector('#'+id);
-    at('m389ConfirmFold')?.addEventListener('toggle',()=>{try{localStorage.setItem('rta_r4_club_confirm_open',at('m389ConfirmFold').open?'1':'0');}catch{}});
-    at('m392ClubFocus')?.addEventListener('change',()=>{try{localStorage.setItem('rta_r4_club_last_focus',at('m392ClubFocus').value||'');}catch{}});
+    at('m389ConfirmFold')?.addEventListener('toggle',()=>{try{localStorage.setItem('rta_m3_club_confirm_open',at('m389ConfirmFold').open?'1':'0');}catch{}});
+    at('m392ClubFocus')?.addEventListener('change',()=>{try{localStorage.setItem('rta_m3_club_last_focus',at('m392ClubFocus').value||'');}catch{}});
     const inputsFor=key=>[...root.querySelectorAll('['+key+']')];
     const chosen=key=>inputsFor(key).filter(i=>i.checked).map(i=>i.getAttribute(key));
     const snapshot=()=>({ids:chosen('data-m389-clear'),selected:chosen('data-m391-pick'),

@@ -7,7 +7,7 @@
   function database() {
     if (!connection) {
       connection = new Promise((resolve, reject) => {
-        const request = indexedDB.open('red-thread-r4-recovery', 1);
+        const request = indexedDB.open('red-thread-m3-recovery', 1);
         request.onupgradeneeded = () => request.result.createObjectStore('points', {keyPath:'id'});
         request.onerror = () => reject(request.error);
         request.onblocked = () => reject(Error('blocked'));

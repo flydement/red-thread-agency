@@ -109,8 +109,8 @@
     if(venue==='park')return false;
     return venue==='industrial'?false:venue==='backroom'?backroom:venue==='market'?market:venue==='nightclub'?!backroom&&!market:true;
   };
-  const RULES_OPEN_KEY='rta_r4_theatre_rules_open',CONFIRM_OPEN_KEY='rta_r4_theatre_confirm_open';
-  const FILTER_KEY='rta_r4_theatre_filters',LAST_PROGS_KEY='rta_r4_theatre_last_progs_';
+  const RULES_OPEN_KEY='rta_m3_theatre_rules_open',CONFIRM_OPEN_KEY='rta_m3_theatre_confirm_open';
+  const FILTER_KEY='rta_m3_theatre_filters',LAST_PROGS_KEY='rta_m3_theatre_last_progs_';
   const readLS=(k,fb)=>{try{const v=localStorage.getItem(k);return v===null?fb:v;}catch{return fb;}};
   const writeLS=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
   const readFilters=()=>{try{const o=JSON.parse(readLS(FILTER_KEY,'{}'));return o&&typeof o==='object'?o:{};}catch{return {};}};

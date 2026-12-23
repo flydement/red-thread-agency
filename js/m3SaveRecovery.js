@@ -1,12 +1,13 @@
 'use strict';
 (()=>{
  const keys=[
-  ['red_thread_agency_r4_save_v1','R4 正式档','normal'],
-  ['red_thread_agency_r4_practice_v1','R4 测试沙盒','practice'],
-  ['red_thread_agency_r4_practice_checkpoint_v1','R4 测试快照'],
-  ['red_thread_agency_r4_direct_checkpoint_v1','R4 旧正式快照'],
+  ['red_thread_agency_m3_save_v1','M3 正式档','normal'],
+  ['red_thread_agency_m3_practice_v1','M3 测试沙盒','practice'],
+  ['red_thread_agency_m3_practice_checkpoint_v1','M3 测试快照'],
+  ['red_thread_agency_m3_direct_checkpoint_v1','M3 旧正式快照'],
   ['red_thread_agency_n2_save_v1','N2 正式档'],
-  ['red_thread_agency_m3_save_v1','M3 正式档（只读备份）']
+  ['red_thread_agency_r4_save_v1','R4 / 此前共用正式档（只读）'],
+  ['red_thread_agency_r4_practice_v1','R4 / 此前共用测试档（只读）']
  ];
  const params=()=>new URLSearchParams(location.search);
  const home=(slot)=>{const path=new URL('./',location.href);if(typeof releaseId==='string'&&releaseId)path.searchParams.set('v',releaseId);if(slot)path.searchParams.set('slot',slot);return path.href;};
@@ -78,7 +79,8 @@
   const heading=elem('h1','查找本机存档');panel.append(heading);heading.tabIndex=-1;
   const intro=reason==='unreadable'?'当前存档无法完整读取，已停止启动，没有覆盖原档。先下载原始副本。':
     reason==='storage'?'浏览器暂时不允许读取本机存档，已停止启动，没有尝试写入。请检查是否为无痕或换了浏览器。':
-    reason==='other'?'当前选择的档位为空，但同一浏览器还有另一份 R4 存档。未自动新开局。':
+    reason==='other'?'当前选择的档位为空，但同一浏览器还有另一份 M3 存档。未自动新开局。':
+    reason==='shared'?'检测到此前共用的 R4 档，但本机没有独立 M3 正式档。为避免串写，没有自动复制或创建存档；可先下载旧档，再另开 M3 正式档。':
     '这里仅检查本浏览器。可以先下载一份备份，不会删除、导入或覆盖存档。';
   panel.append(elem('p',intro),elem('p','请用原来玩游戏的浏览器和同一设备打开。若旧标签页仍保留旧进度，先在旧页导出，不要刷新或关闭。'));
   // A valid core can still fail during hydration. Do not offer the same
@@ -110,10 +112,10 @@
    }
   });
   diagBox.append(copyDiag,diagArea,diagStatus);panel.append(diagBox);
-  if(reason==='manual')panel.append(link('回到 R4',home()));
-  if(reason==='other'&&rows[0].status==='absent'&&rows[1].status==='found'){
+  if(reason==='manual')panel.append(link('回到 M3',home()));
+  if(reason==='shared'||reason==='other'&&rows[0].status==='absent'&&rows[1].status==='found'){
    const url=new URL(home('normal'));url.searchParams.set('empty','1');
-   panel.append(link('另开空白正式档（保留沙盒）',url.href));
+   panel.append(link('另开空白 M3 正式档（保留原档）',url.href));
   }
   for (const slot of ['normal','practice']) window.M3Backups?.showPoints(panel, slot, true);
   document.body.append(panel);heading.focus();
@@ -127,6 +129,8 @@
    const current=localStorage.getItem(keys[at][0]);
    if(current===null){
     const exists=localStorage.getItem(keys[1-at][0])!==null;
+    const shared=localStorage.getItem('red_thread_agency_r4_save_v1')!==null||localStorage.getItem('red_thread_agency_r4_practice_v1')!==null;
+    if(at===0&&!exists&&shared&&!(explicit==='normal'&&p.get('empty')==='1')){show('shared');return false;}
     if((exists&&!(explicit==='normal'&&p.get('empty')==='1'))||explicit==='practice'){show('other');return false;}
    }
   }catch{show('storage');return false;}

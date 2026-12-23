@@ -4,8 +4,8 @@ const {chromium}=require('playwright');
 (async()=>{
  const crypt=await import('../js/m3SyncCrypto.mjs'),code=crypt.generate(),{key}=await crypt.derive(code);
  const b=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
- const base=process.env.BASE_URL||'http://127.0.0.1:9538/',endpoint='https://recovery-sync.invalid/',localKey='red_thread_agency_r4_save_v1';
- const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(/name="r4-sync-api" content="[^"]*"/,'name="r4-sync-api" content="'+endpoint+'"');
+ const base=process.env.BASE_URL||'http://127.0.0.1:9538/',endpoint='https://recovery-sync.invalid/',localKey='red_thread_agency_m3_save_v1';
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(/name="m3-sync-api" content="[^"]*"/,'name="m3-sync-api" content="'+endpoint+'"');
  try{
   for(const [width,height] of [[320,760],[1280,900]]){
    const p=await b.newPage({viewport:{width,height},acceptDownloads:true}),calls=[];
