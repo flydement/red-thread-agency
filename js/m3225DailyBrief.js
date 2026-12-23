@@ -103,6 +103,7 @@
     if(!e||!actorId)return '';
     const info=scan(e,actorId);
     const pulse=window.M3226AgencyPulse;
+    const goalsMod=window.M3228WeeklyGoals;
     const actor=pulse?.resolveActor?.(e,actorId)||null;
     const rep=pulse?.reputation?.(e,actor||actorId)||null;
     const badge=pulse?.boundaryBadge?.(e,actor||actorId)||null;
@@ -115,6 +116,10 @@
     const summaryBadge=badge?'<span class="m3226-pill m3226-tone-'+esc(badge.tone)+'" data-m3226-badge="'+esc(badge.key)+'">'+esc(badge.label)+'</span>':'';
 
     const sections=[];
+    if(goalsMod?.profileChip){
+      const chip=goalsMod.profileChip(e,actor||actorId);
+      if(chip?.html)sections.push(chip.html);
+    }
     if(rep){
       const nextText=rep.nextTier?'距「'+rep.nextTier+'」 '+rep.progress+'%':'已达最高档位';
       sections.push(
@@ -143,6 +148,9 @@
     });
     if(actionRows.length){
       sections.push('<div class="m3226-actions">'+actionRows.join('')+'</div>');
+    }
+    if(goalsMod?.goalsMarkup){
+      sections.push(goalsMod.goalsMarkup(e,actor||actorId));
     }
     if(info.curedCount>0){
       sections.push('<div class="m3225-brief-row m3226-cured-row"><span>累计康复 '+info.curedCount+' 次</span></div>');
