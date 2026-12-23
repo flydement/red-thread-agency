@@ -517,12 +517,50 @@
       description:'仅更换立绘。确认前可预览，不扣款。',
       extraHtml:'<label class="n2-label m370-look-select">选择'+label+'立绘<select id="m370LookChoice">'+
         '<option value="">请选择新立绘</option>'+q.candidates.map(p=>'<option value="'+safe(ui,p.id)+'">'+safe(ui,p.label)+'</option>').join('')+'</select></label>'+
+        '<div class="m370-look-pager" id="m370LookPager">'+
+          '<div class="m370-look-thumbs" id="m370LookThumbs" role="listbox" aria-label="'+label+'立绘小图"></div>'+
+          '<div class="m370-look-pagebar">'+
+            '<button type="button" class="btn-subtle" id="m370LookPrev">上一页</button>'+
+            '<span id="m370LookPageLabel">第 1 页</span>'+
+            '<button type="button" class="btn-subtle" id="m370LookNext">下一页</button>'+
+          '</div>'+
+        '</div>'+
         '<div class="m370-look-preview"><figure>'+art(q.before)+'<figcaption>当前立绘</figcaption></figure>'+
         '<figure><div id="m370LookPreview" aria-live="polite"><span>选择后预览</span></div><figcaption>新立绘</figcaption></figure></div>',
       cancelId:'beauty-cancel',confirmId:'beauty-confirm',
       setup:(dialog,submit)=>{
         const select=dialog.querySelector('#m370LookChoice'),preview=dialog.querySelector('#m370LookPreview');
-        let revision=0;
+        const thumbs=dialog.querySelector('#m370LookThumbs'),pageLabel=dialog.querySelector('#m370LookPageLabel');
+        const prevBtn=dialog.querySelector('#m370LookPrev'),nextBtn=dialog.querySelector('#m370LookNext');
+        const pageSize=8;
+        let page=0,revision=0;
+        const pageCount=()=>Math.max(1,Math.ceil(q.candidates.length/pageSize));
+        const renderThumbs=()=>{
+          const pages=pageCount();
+          page=Math.max(0,Math.min(page,pages-1));
+          const slice=q.candidates.slice(page*pageSize,page*pageSize+pageSize);
+          thumbs.replaceChildren(...slice.map(choice=>{
+            const btn=document.createElement('button');
+            btn.type='button';btn.className='m370-look-thumb';btn.dataset.makeoverThumb=choice.id;
+            btn.setAttribute('role','option');
+            btn.setAttribute('aria-selected',select.value===choice.id?'true':'false');
+            const box=document.createElement('input');
+            box.type='checkbox';box.tabIndex=-1;box.checked=select.value===choice.id;box.setAttribute('aria-hidden','true');
+            const artBox=document.createElement('span');artBox.className='m370-look-thumb-art';artBox.innerHTML=art(choice.id);
+            const name=document.createElement('span');name.className='m370-look-thumb-name';name.textContent=choice.label;
+            btn.append(box,artBox,name);
+            btn.addEventListener('click',()=>{
+              select.value=choice.id;
+              select.dispatchEvent(new Event('change'));
+              renderThumbs();
+            });
+            return btn;
+          }));
+          pageLabel.textContent='第 '+(page+1)+' / '+pages+' 页 · 每页 '+pageSize+' 张 · 共 '+q.candidates.length+' 张';
+          prevBtn.disabled=page<=0;nextBtn.disabled=page>=pages-1;
+        };
+        prevBtn.addEventListener('click',()=>{page-=1;renderThumbs();});
+        nextBtn.addEventListener('click',()=>{page+=1;renderThumbs();});
         const showMessage=msg=>{
           const note=document.createElement('span');note.textContent=msg;preview.replaceChildren(note);
         };
@@ -552,7 +590,8 @@
           retryButton.type='button';retryButton.className='btn-subtle';retryButton.textContent='重试加载';
           retryButton.addEventListener('click',()=>update(true));preview.append(retryButton);
         };
-        select.addEventListener('change',()=>update());update();
+        select.addEventListener('change',()=>{update();renderThumbs();});
+        renderThumbs();update();
       },
       validate:()=>{const live=service.preview(actor,q.row.key);return !live.ok?live.msg:
         live.before!==q.before||!live.candidates.some(p=>p.id===confirmedTemplate)||
