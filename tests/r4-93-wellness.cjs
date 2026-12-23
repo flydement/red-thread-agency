@@ -54,6 +54,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await page.evaluate(()=>{const p=N2.profile('well-a');p.health174={...p.health174,overall:20,conditions:{test_treatment:true}};GameUI.openSandboxModal();});
    const blocked=await read();await reset.click();assert.deepEqual(await read(),blocked);
    assert(await page.evaluate(()=>GameEngine.exitSandbox().ok));assert.deepEqual(await read(),formal);
+   // A rejected save before journal staging must not label the next unrelated expense as wellness.
+   await page.evaluate(()=>{const p=N2.profile('well-a');p.personalBalance=500;p.health174.overall=50;N2.save();N2Street.openShop(GameUI,'clinic');window._realSave=N2.save;N2.save=()=>false;});
+   const beforeFailed=await read();await buy.click();assert.deepEqual(await read(),beforeFailed);
+   await page.evaluate(()=>{N2.save=window._realSave;delete window._realSave;});
+   const later=await page.evaluate(()=>{N2.pay(100,'well-a',{source:'personal'});N2.save();return N2.profile('well-a').r4Wallet81.rows[0];});
+   assert.equal(later.delta,-100);assert.equal(later.kind,'other');
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS R4.93',width,height,'contrast, wellness, cap, zero, quota rollback, wallet, role and sandbox isolation');
   }

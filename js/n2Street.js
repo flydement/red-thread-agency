@@ -726,6 +726,7 @@
           try{undo=apply();if(row.id==='whole-wellness')window.R4DailyPanel?.note(p,before,p.personalBalance,'wellness');ok=typeof undo==='function'&&model.save()!==false;}catch{}
           if(!ok){
             undo?.();p.personalBalance=before;
+            if(row.id==='whole-wellness')window.R4DailyPanel?.discardNote(p,before,before-row.price,'wellness');
             again({ok:false,msg:'存档失败，未扣款，也未改变健康状态。'},row.id);return;
           }
           ui.renderAll?.();
