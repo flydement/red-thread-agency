@@ -144,7 +144,7 @@
       <p class="item-desc" data-r491-count aria-live="polite"></p>
       <div class="r481-task-grid">${cards.slice().sort((a,b)=>rank[a.status]-rank[b.status]).map(markup).join('')}</div>
       <p data-r491-empty hidden>当前分类暂无行动，可切回全部。</p></section>`;
-   const renderedDay=s.day,valid=()=>body.isConnected&&E().state===s&&N().selectedId()===id&&s.day===renderedDay;
+   const renderedDay=s.day,slot=E().saveSlot,valid=()=>body.isConnected&&E().state===s&&E().saveSlot===slot&&N().selectedId()===id;
    const paint=filter=>{
      if(!valid())return;
      let n=0;
@@ -154,7 +154,14 @@
      body.querySelector('[data-r491-empty]').hidden=n>0;
    };
    body.querySelectorAll('[data-r491-filter]').forEach(b=>b.onclick=()=>paint(b.dataset.r491Filter));
-   body.querySelectorAll('[data-r481-action]').forEach(b=>b.onclick=()=>{if(valid())actions.get(b.dataset.r481Action)?.();});paint('all');
+   body.querySelectorAll('[data-r481-action]').forEach(b=>b.onclick=()=>{
+     if(!valid())return;
+     const key=b.dataset.r481Action;
+     // Navigation opens a fresh panel and is safe after day rollover. A walking
+     // route shortcut is tied to its old route snapshot; refresh it first.
+     if(key.startsWith('stop')&&s.day!==renderedDay){daily(body,ui);ui.toast('走读路线已更新，请重新选择。','warn');return;}
+     actions.get(key)?.();
+   });paint('all');
  }
  window.R4DailyPanel={observe,note,stage,wallet,daily};
 })();
