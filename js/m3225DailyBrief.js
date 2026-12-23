@@ -44,19 +44,19 @@
     return {clinicPending,dirtyParts,zeroClean,zeroHealth,treatable,curedCount,total:clinicPending+treatable+zeroClean};
   }
   function evaluate(e,actor){
-    if(!e||!actor||Number(actor.age)<18)return {status:'none',satisfactionBonus:0,badge:'',note:''};
+    if(!e||!actor||Number(actor.age)<18)return {status:'none',badge:'',note:''};
     const health=window.M3174ProfileHealth;
     const st=health?.read?.(e,actor.id);
     const parts=Array.isArray(st?.parts)?st.parts:[];
     const info=scan(e,actor.id);
     if(info.zeroHealth>0||info.zeroClean>0||info.treatable>0){
-      return {status:'warn',satisfactionBonus:0,badge:'带伤/未清洁',note:'带伤/未清洁，建议保养后提升评价。'};
+      return {status:'warn',badge:'带伤/未清洁 · 约会好感 -1',note:'带伤/未清洁会拉低评价，约会好感 -1，建议先保养。'};
     }
     const allCleanHigh=parts.length>0&&parts.every(p=>p.cleanliness>=80);
     if(allCleanHigh){
-      return {status:'peak',satisfactionBonus:5,badge:'状态满格 · 满意度 +5%',note:'状态满格，本次互动/演出满意度 +5%。'};
+      return {status:'peak',badge:'状态良好 · 约会不受拖累',note:'健康与整洁都不错，约会好感不会因状态扣减。'};
     }
-    return {status:'normal',satisfactionBonus:0,badge:'',note:''};
+    return {status:'normal',badge:'',note:''};
   }
   function readEnergy(e,actor){
     const raw=actor?.energy??actor?.stamina??(actor?.id&&window.N2?.getEnergy?window.N2.getEnergy(actor.id):null)??e?.energy??null;

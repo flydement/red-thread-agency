@@ -39,7 +39,7 @@ const { chromium } = require('playwright');
       });
       assert.deepEqual(rb, { ok: false, moneyAfter: rb.before, before: rb.before, answered: 0 });
 
-      // Answer all 3 correctly via UI -> +120*3 + 240 bonus = +600
+      // Answer all 3 correctly via UI -> +60*3 + 120 bonus = +300
       const startMoney = await page.evaluate(() => GameEngine.state.money);
       const set = await page.evaluate(() => M3TeaRiddles.getToday(GameEngine).set.map(r => ({ id: r.id, ans: r.ans })));
       for (const r of set) {
@@ -49,7 +49,7 @@ const { chromium } = require('playwright');
         money: GameEngine.state.money,
         today: M3TeaRiddles.getToday(GameEngine)
       }));
-      assert.equal(after.money, startMoney + 600);
+      assert.equal(after.money, startMoney + 300);
       assert.equal(after.today.correctCount, 3);
       assert.equal(after.today.bonusClaimed, true);
       assert.equal(after.today.streak, 3);
