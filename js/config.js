@@ -4754,7 +4754,8 @@ window.GAME_CONFIG = {
     { nationality: '马来西亚', ethnicityTag: '东南亚', defaultFaiths: ['穆斯林', '基督教', '无宗教信仰'], namesF: ['诺拉·拉赫曼', '艾莎·阿兹曼', '林佩珊', '哈娜·依斯迈'], namesM: ['阿兹兰·哈山', '丹尼尔·陈', '法里斯·纳吉', '凯鲁·阿敏'] },
     { nationality: '新加坡', ethnicityTag: '东南亚', defaultFaiths: ['无宗教信仰', '基督教', '穆斯林'], namesF: ['瑞秋·林', '雪莉·陈', '娜塔莉·吴', '雅斯敏·阿里'], namesM: ['杰森·林', '马库斯·黄', '伊桑·陈', '阿米尔·哈山'] },
     { nationality: '泰国', ethnicityTag: '东南亚', defaultFaiths: ['无宗教信仰', '基督教'], namesF: ['妮达·颂蓬', '小梅·瓦塔纳', '普洛伊·披查', '安娜·猜亚'], namesM: ['阿伦·颂猜', '阿南·瓦塔纳', '提姆·披查', '苏拉·猜亚'] },
-    { nationality: '越南', ethnicityTag: '东南亚', defaultFaiths: ['无宗教信仰', '基督教'], namesF: ['阮秋荷', '陈美玲', '黎芳草', '范海燕'], namesM: ['阮明军', '陈俊英', '黎光辉', '范德盛'] }
+    { nationality: '越南', ethnicityTag: '东南亚', defaultFaiths: ['无宗教信仰', '基督教'], namesF: ['阮秋荷', '陈美玲', '黎芳草', '范海燕'], namesM: ['阮明军', '陈俊英', '黎光辉', '范德盛'] },
+    { nationality: '印尼', ethnicityTag: '东南亚', defaultFaiths: ['穆斯林', '基督教', '无宗教信仰'], namesF: ['丝蒂·拉赫玛', '普特丽·萨普特拉', '德维·库苏玛', '阿尤·兰妮'], namesM: ['阿迪·库苏玛', '巴格斯·维博沃', '里兹基·普拉塔玛', '法贾尔·希达亚特'] }
   ],
 
 
