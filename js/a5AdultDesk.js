@@ -92,7 +92,7 @@
   const tabs=[
     ['home','总览'],['will','意愿'],['tonight','今晚'],['week','本周'],
     ['partner','伴侣'],['ledger','台账'],['relation','关系'],['venue','场所'],
-    ['places','场所一览'],['play','玩法'],['schedule','日程'],['category','分类'],
+    ['places','场所一览'],['play','玩法'],['shops','店面'],['schedule','日程'],['category','分类'],
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
   let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',collectFilter='claimable';
@@ -100,7 +100,7 @@
     ['daily','日常',['home','will','week','schedule','goal','ledger']],
     ['meet','约法',['round']],
     ['interact','互动',['round']],
-    ['place','场所',['tonight','venue','places','play','round']],
+    ['place','场所',['tonight','shops','round']],
     ['people','对象',['partner','relation','category','round']],
     ['after','事后',['after','letter','career','collect']]
   ];
@@ -449,15 +449,6 @@
       {id:'pact',label:'伴侣约定',state:read(a.id).pact?.status==='active'?'进行中，可随时停下':'可提出自愿约定',go:'round'}
     ];
   }
-  function placeCards(){
-    const adultScenes=Object.entries(window.GAME_CONFIG.SCENES||{}).filter(([,sc])=>sc?.adultOnly).map(([id])=>id);
-    const extra=['nightmarket','teahouse','old_town_lane','shop','park','market','industrial'];
-    const ids=[...new Set([...adultScenes,...extra])];
-    return ids.map(id=>{
-      const v=venueState(id);
-      return {...v,adultOnly:Boolean(window.GAME_CONFIG.SCENES?.[id]?.adultOnly)};
-    });
-  }
   function shopCards(){
     return [
       {id:'hotel',label:'宜家酒店',state:hotelState()},
@@ -724,6 +715,7 @@
     stamp(a.id,'neighbor-week');
   }
   function setTab(id){
+    if(id==='places'||id==='play'||id==='venue')id='tonight';
     if(!tabs.some(([k])=>k===id))return;
     activeTab=id;
     const current=groups.find(([key])=>key===activeGroup);
@@ -791,11 +783,45 @@
         <option value="no" ${a[k]===false?'selected':''}>不接受</option></select>
         <small>${esc(prefLabel(a,k))}</small></label>`).join('')}</div>`;
   }
-  function renderTonight(){
-    const scenes=Object.keys(window.GAME_CONFIG.SCENES||{});
-    return `<p class="item-desc">当前${esc(periodNames[S().period]||'')}。点场所只跳转，不在本页确认。</p>
-      <div class="a5-entry-grid">${scenes.map(id=>{const v=venueState(id);return `<article class="a5-play-card"><strong>${esc(v.name)}</strong><small>${esc(v.state)}</small><p>${esc(v.reason)}</p>
+  function tonightSceneIds(){
+    const ids=Object.keys(window.GAME_CONFIG.SCENES||{});
+    const featured=[],rest=[];
+    for(const id of ids){
+      const sc=window.GAME_CONFIG.SCENES[id]||{};
+      const state=venueState(id).state;
+      const hot=sc.adultOnly||['nightclub','nightmarket','teahouse','old_town_lane','park'].includes(id)||state!=='今日可普通往来';
+      (hot?featured:rest).push(id);
+    }
+    return {featured,rest};
+  }
+  function sceneCards(ids){
+    return `<div class="a5-entry-grid">${ids.map(id=>{const v=venueState(id);return `<article class="a5-play-card"><strong>${esc(v.name)}</strong><small>${esc(v.state)}</small><p>${esc(v.reason)}</p>
         <button type="button" class="btn-subtle" data-a5-go="${esc(id)}">前往</button></article>`;}).join('')}</div>`;
+  }
+  function renderTonight(){
+    stamp(actor().id,'place-hub');
+    stamp(actor().id,'play-hub');
+    if(S().period===2)stamp(actor().id,'night-route');
+    const {featured,rest}=tonightSceneIds();
+    const loops=playLoops().filter(row=>!['meets','cosplay','online','urge','interact','pact','category'].includes(row.id));
+    return `<p class="item-desc">当前${esc(periodNames[S().period]||'')}。先看本时段相关场所。点场所只跳转，不在本页确认。</p>
+      <div class="a5-status"><span>夜店 ${esc(ticketState())}</span><span>澡堂 ${esc(bathState())}</span><span>酒店 ${esc(hotelState())}</span><span>茶馆 ${esc(teaState())}</span></div>
+      ${featured.length?sceneCards(featured):'<p class="item-desc">当前没有需要单独标出的场所。</p>'}
+      ${rest.length?`<details class="a5-week-fold"><summary>其他街区</summary>${sceneCards(rest)}</details>`:''}
+      <details class="a5-week-fold"><summary>玩法状态</summary>
+        <div class="a5-list">${loops.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
+          <button type="button" class="btn-subtle" data-a5-play="${esc(r.go)}">前往</button></div>`).join('')}</div>
+      </details>
+      <details class="a5-week-fold"><summary>街区熟悉度</summary>
+        <div class="a5-list">${familiarityMap().map(r=>`<div class="a5-row"><span>${esc(r.name)} · 普通 ${r.social} · 双人 ${r.duo} · 夜场 ${r.group}</span></div>`).join('')}</div>
+      </details>`;
+  }
+  function renderShops(){
+    const shops=shopCards();
+    return `<p class="item-desc">商业街店面。点打开只跳转，确认仍在原流程。</p>
+      <div class="a5-list">${shops.map(s=>`<div class="a5-row"><span>${esc(s.label)} · ${esc(s.state)}</span>
+        <button type="button" class="btn-subtle" data-a5-shop="${esc(s.id)}">打开</button></div>`).join('')}</div>
+      <div class="county-choices"><button type="button" class="btn-subtle" data-a5-play="shop">打开商业街总览</button></div>`;
   }
   function renderWeek(){
     return `<div class="a5-list">${weekPlan().map(row=>`<div class="a5-row"><span>${esc(row.label)}</span><strong>${row.done?'已完成':'待完成'}</strong></div>`).join('')}</div>
@@ -811,27 +837,6 @@
         return `<p class="item-desc">夫妻安排：${esc(s.reason|| (s.canAct?'双方当前可确认':'有一方尚未就绪'))} · 满意度 ${s.satisfaction} · 契合 ${s.compatibility}</p>
         <p class="item-desc">现有档位：${Object.values(modes).map(m=>esc(m.label)).join('、')||'沿用原婚姻页'}</p>`;})()}`;
   }
-  function renderPlay(){
-    stamp(actor().id,'play-hub');
-    if(S().period===2)stamp(actor().id,'night-route');
-    const rows=playLoops();
-    return `<p class="item-desc">这里只汇总现有成人玩法的状态和入口。确认、扣费和记次仍走原流程。今日主事件：${esc(mainToday()?.kind?mainKinds[mainToday().kind]:'尚未使用')}</p>
-      <div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
-        <button type="button" class="btn-subtle" data-a5-play="${esc(r.go)}">前往</button></div>`).join('')}</div>`;
-  }
-  function renderPlaces(){
-    stamp(actor().id,'place-hub');
-    if(S().period===2)stamp(actor().id,'night-route');
-    const places=placeCards(),shops=shopCards();
-    return `<p class="item-desc">成人场所与商业街店面。点前往只跳转，不在本页完成确认。当前${esc(periodNames[S().period]||'')}</p>
-      <h3>街区场所</h3>
-      <div class="a5-list">${places.map(v=>`<div class="a5-row"><span>${esc(v.name)} · ${v.adultOnly?'成人限定 · ':''}${esc(v.state)} · ${esc(v.reason)} · ${esc(v.book)}</span>
-        <button type="button" class="btn-subtle" data-a5-go="${esc(v.id)}">前往</button></div>`).join('')}</div>
-      <h3>商业街</h3>
-      <div class="a5-list">${shops.map(s=>`<div class="a5-row"><span>${esc(s.label)} · ${esc(s.state)}</span>
-        <button type="button" class="btn-subtle" data-a5-shop="${esc(s.id)}">打开</button></div>`).join('')}</div>
-      <button type="button" class="btn-subtle" data-a5-play="shop">打开商业街总览</button>`;
-  }
   function renderRelation(){
     stamp(actor().id,'relation-board');
     const rows=relationBoard();
@@ -841,9 +846,9 @@
   }
   function renderSchedule(){
     stamp(actor().id,'schedule-board');
-    return `<p class="item-desc">按上午、下午、晚上列出成人相关时段。点场所一览可跳转。</p>
+    return `<p class="item-desc">按上午、下午、晚上列出成人相关时段。点今晚可跳转场所。</p>
       <div class="a5-list">${scheduleRows().map(r=>`<div class="a5-row"><span>${esc(r.label)}${r.current?' · 当前':''} · ${esc(r.club)} · ${esc(r.neon)} · ${esc(r.theatre)} · ${esc(r.tea)} · ${esc(r.main)}</span></div>`).join('')}</div>
-      <p class="item-desc">精力 ${N().getEnergy?.(actor().id)??'-'} · 健康 ${N().isNearDeath?.(actor().id)?'需先调整':'可行动'} · ${pausedFor()?'本周处理期':'可安排主事件'}</p>`;
+      <p class="item-desc">精力 ${N().getEnergy?.(actor().id)??'-'} · ${N().isNearDeath?.(actor().id)?'精力濒死':'可行动'} · ${pausedFor()?'本周处理期':'可安排主事件'}</p>`;
   }
   function renderGoal(){
     const goal=lifeGoal();
@@ -857,13 +862,6 @@
     return `${rows.length?`<div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.kind)} · ${esc(r.label)} · ${esc(r.state)} · ${r.score}</span></div>`).join('')}</div>`:'<p class="item-desc">当前没有可显示的台账周状态。</p>'}
       <div class="county-choices"><button type="button" class="btn-subtle" data-a5-safe>进入只交流桌</button></div>
       <p class="item-desc">友邻好感未满 70、私密伴侣社交好感未满 60 时，先走日常社交。</p>`;
-  }
-  function renderVenue(a){
-    return `<p class="item-desc">夜店门票：${esc(ticketState())}</p>
-      <p class="item-desc">澡堂：${esc(bathState())} · 剧场：${esc(theatreState())} · 酒店：${esc(hotelState())}</p>
-      <div class="a5-list">${familiarityMap().map(r=>`<div class="a5-row"><span>${esc(r.name)} · 普通 ${r.social} · 双人 ${r.duo} · 夜场 ${r.group}</span></div>`).join('')}</div>
-      <p class="item-desc">成人分类服装：${clothingStatus().length?clothingStatus().map(r=>esc(r.name)+(r.paused?'（暂停）':'（生效）')).join('、'):'当前没有装备中的成人分类'}</p>
-      <p class="item-desc">培训：${trainingStatus().length?trainingStatus().map(r=>esc(r.label)+(r.paused?' · 暂停':'')+' · 剩 '+r.left+' 天').join('、'):'当前没有进行中的培训'}</p>`;
   }
   function renderCategory(){
     const rows=categoryRows(),train=trainingStatus();
@@ -936,8 +934,8 @@
     if(!ageOk(a)){root.innerHTML='<p class="item-desc">安排台只对满 21 岁角色开放。</p>';return;}
     refreshDerived();
     const rec=read(a.id),used=mainToday(a.id),board=partnerBoard();
-    const body={home:()=>renderHome(a,rec,used,board),will:()=>renderWill(a),tonight:renderTonight,week:renderWeek,
-      partner:()=>renderPartner(board),ledger:renderLedger,relation:renderRelation,venue:()=>renderVenue(a),places:renderPlaces,play:renderPlay,schedule:renderSchedule,category:renderCategory,after:()=>renderAfter(rec),
+    const body={home:()=>renderHome(a,rec,used,board),will:()=>renderWill(a),tonight:renderTonight,shops:renderShops,week:renderWeek,
+      partner:()=>renderPartner(board),ledger:renderLedger,relation:renderRelation,venue:renderTonight,places:renderTonight,play:renderTonight,schedule:renderSchedule,category:renderCategory,after:()=>renderAfter(rec),
       round:()=>window.A5PlayRounds?.markup?.()||'<p class="item-desc">回合模块未加载。</p>',
       letter:renderLetters,career:renderCareer,goal:renderGoal,collect:()=>renderCollect(rec)}[activeTab]||(()=>renderHome(a,rec,used,board));
     if(!activeGroup){activeGroup='daily';activeTab='home';}
