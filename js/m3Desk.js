@@ -75,11 +75,29 @@
   }
   function showYears(body) {
     const reports = [annual(e.state), ...(Array.isArray(e.state.annualReports) ? e.state.annualReports.filter(Boolean) : [])];
-    const extraMetrics = {...metrics, newAdults:'新增成年', newlyMatchable:'新可相亲'};
+    const extraMetrics = {...metrics, net:'净额', newAdults:'新增成年', newlyMatchable:'新可相亲'};
+    const metricCls = (key, val) => {
+      if (key === 'totalIncome') return 'm3-metric-card m3-metric--gain';
+      if (key === 'totalExpense') return 'm3-metric-card m3-metric--cost';
+      if (key === 'net') return 'm3-metric-card ' + (val < 0 ? 'm3-metric--cost' : 'm3-metric--gain');
+      if (key === 'divorces' && val > 0) return 'm3-metric-card m3-metric--warn';
+      return 'm3-metric-card';
+    };
+    const fmtMetric = (key, val) => {
+      const n = Number(val || 0);
+      if (key === 'totalIncome') return (n > 0 ? '+¥' : '¥') + n.toLocaleString();
+      if (key === 'totalExpense') return (n > 0 ? '−¥' : '¥') + n.toLocaleString();
+      if (key === 'net') return (n > 0 ? '+¥' : n < 0 ? '−¥' : '¥') + Math.abs(n).toLocaleString();
+      return n.toLocaleString();
+    };
     body.innerHTML = ledgerMarkup(e.state) + '<p>按经营统计与在册人口的年度增量计算，收入含年终奖金。旧档从首次升级时开始统计。</p>' +
-      reports.map((row,i) => `<details ${i ? '' : 'open'}><summary>第 ${esc(row.year)} 年 · ${esc(row.rank || '本年迄今')}${row.partial ? '（部分）' : ''}</summary>
-      <div class="m3-metrics">${Object.entries(extraMetrics).map(([key,label]) =>
-        `<div>${label}<strong>${Number(row[key] || 0).toLocaleString()}</strong></div>`).join('')}</div></details>`).join('');
+      reports.map((row,i) => {
+        const net = Number(row.totalIncome || 0) - Number(row.totalExpense || 0);
+        const enriched = {...row, net};
+        return `<details ${i ? '' : 'open'}><summary>第 ${esc(row.year)} 年 · ${esc(row.rank || '本年迄今')}${row.partial ? '（部分）' : ''}</summary>
+        <div class="m3-metrics">${Object.entries(extraMetrics).map(([key,label]) =>
+          `<div class="${metricCls(key, enriched[key])}">${label}<strong>${fmtMetric(key, enriched[key])}</strong></div>`).join('')}</div></details>`;
+      }).join('');
   }
 
   // Scope all indexes to the open panel. Gameplay may replace arrays or entire
@@ -117,7 +135,8 @@
   }
 
   function population(body) {
-    const all = [...indexPeople().people.values()];
+    const {people, links} = indexPeople();
+    const all = [...people.values()];
     const count = group => {
       const map = new Map();
       for (const p of all) {
@@ -127,12 +146,20 @@
       return [...map].sort((a,b) => b[1]-a[1]).map(([name,n]) =>
         `<div class="m3-bar"><span>${esc(name)}</span><meter max="${all.length}" value="${n}"></meter><b>${n}</b></div>`).join('');
     };
+    const adultN = all.filter(p => Number.isFinite(p.age) && p.age >= 18).length;
+    const singleN = all.filter(p => p.status === 'single' && !p.dead && !p.deceased).length;
+    const marriedN = all.filter(p => (links.get(p.id) || []).some(x => x.kind === '配偶')).length;
     const groups = {
       性别:p=>({M:'男',F:'女'})[p.gender],
       年龄:p=>p.age<18?'未满 18 岁':p.age<30?'18–29 岁':p.age<45?'30–44 岁':p.age<60?'45–59 岁':'60 岁以上',
       职业:p=>p.job
     };
-    body.innerHTML = `<h3>已登记 ${all.length} 人</h3>
+    body.innerHTML = `<div class="m3-metrics m3-pop-kpi">
+        <div class="m3-metric-card">已登记<strong>${all.length}</strong></div>
+        <div class="m3-metric-card">成年<strong>${adultN}</strong></div>
+        <div class="m3-metric-card m3-metric--gain">单身<strong>${singleN}</strong></div>
+        <div class="m3-metric-card">已婚<strong>${marriedN}</strong></div>
+      </div>
       <p>统计在册会员、朋友、交往对象和在婚家庭中的人物档案，按人物编号去重。出生、成单、离婚见年报。</p>` +
       Object.entries(groups).map(([name,fn],i)=>`<details ${i<2?'open':''}><summary>${name}</summary>${count(fn)}</details>`).join('');
     const area=document.createElement('details'), snapshot=e.state;
@@ -421,8 +448,23 @@
     const personal = window.N2?.selectedId();
     const tabs = Object.keys(labels).filter(id=>!personal || ['fortune','riddles','town','graphics','saves'].includes(id));
     if (!tabs.includes(tab)) tab=tabs[0];
+    const tabBadge = id => {
+      if (id === 'fortune' && window.M3DailyFortune?.getToday) {
+        const ft = window.M3DailyFortune.getToday(e);
+        const ready = (window.M3DailyFortune.evaluateGoals?.(e) || []).filter(g => g.done && !g.claimed).length;
+        const count = (ft && !ft.drawn ? 1 : 0) + ready;
+        return count > 0 ? `<span class="m3236-tab-badge" aria-label="待办 ${count}">${count}</span>` : '';
+      }
+      if (id === 'riddles' && window.M3TeaRiddles?.getToday) {
+        const rt = window.M3TeaRiddles.getToday(e);
+        const left = rt ? Math.max(0, 3 - rt.answeredCount) : 0;
+        return left > 0 ? `<span class="m3236-tab-badge" aria-label="待猜 ${left}">${left}</span>` : '';
+      }
+      return '';
+    };
+    const tabBtn = id => `<button type="button" class="btn-subtle" data-view-id="${id}" aria-pressed="${id===tab}">${esc(labels[id])}${tabBadge(id)}</button>`;
     ui.openStandardModal({title:'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board">
-      <div class="m3-chips">${tabs.map(id=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`)).join('')}</div>
+      <div class="m3-chips m3236-desk-tabs">${tabs.map(tabBtn).join('')}</div>
       <section data-content></section></section>`});
     const board = document.getElementById('m3Board');
     board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>open(btn.dataset.viewId));

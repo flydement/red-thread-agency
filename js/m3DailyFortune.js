@@ -186,6 +186,24 @@
     return out;
   }
 
+  function claimAllGoals(eng = E()) {
+    if (!eng?.state) return { ok: false, count: 0, total: 0, msg: '存档尚未就绪。' };
+    const ready = evaluateGoals(eng).filter(g => g.done && !g.claimed);
+    if (!ready.length) return { ok: false, count: 0, total: 0, msg: '暂无可领取的小目标奖励。' };
+    let count = 0, total = 0;
+    for (const g of ready) {
+      const res = claimGoal(g.id, eng);
+      if (!res.ok) {
+        return count > 0
+          ? { ok: true, count, total, msg: `已领取 ${count} 项共 +¥${total}（其余未完成：${res.msg}）` }
+          : { ok: false, count: 0, total: 0, msg: res.msg };
+      }
+      count++;
+      total += g.reward;
+    }
+    return { ok: true, count, total, msg: `一键领取 ${count} 项小目标奖励，共 +¥${total}。` };
+  }
+
   // Strictly read-only, adult-only, single-only, public-attribute-only spotlight pair.
   function findSpotlightPair(eng = E()) {
     const s = eng?.state;
@@ -249,9 +267,16 @@
         <button type="button" class="btn-primary m3df-draw-btn" id="m3dfDrawBtn">摇签求吉</button>
       </article>`;
 
+    const readyGoals = goals.filter(g => g.done && !g.claimed);
     const goalsHtml = `
       <section class="m3df-card" aria-label="今日小目标">
-        <div class="m3df-head"><h3>今日小目标</h3><span class="m3df-chip">${goals.filter(g => g.claimed).length} / ${goals.length} 已领</span></div>
+        <div class="m3df-head">
+          <h3>今日小目标</h3>
+          <div class="m3df-meta" style="align-items:center">
+            <span class="m3df-chip">${goals.filter(g => g.claimed).length} / ${goals.length} 已领</span>
+            ${readyGoals.length >= 2 ? `<button type="button" class="btn-jade" id="m3dfClaimAll" style="min-height:30px;padding:2px 10px;font-size:0.78rem">一键领取 (${readyGoals.length})</button>` : ''}
+          </div>
+        </div>
         <ul class="m3df-goals">
           ${goals.map(g => {
             const pct = g.target > 0 ? Math.max(0, Math.min(100, Math.round((g.progress / g.target) * 100))) : 0;
@@ -321,6 +346,11 @@
       if (res.ok) ui?.renderAll?.();
       render(body, res.msg);
     });
+    body.querySelector('#m3dfClaimAll')?.addEventListener('click', () => {
+      const res = claimAllGoals(eng);
+      if (res.ok) ui?.renderAll?.();
+      render(body, res.msg);
+    });
     body.querySelectorAll('[data-m3df-claim]').forEach(btn => btn.addEventListener('click', () => {
       const res = claimGoal(btn.dataset.m3dfClaim, eng);
       if (res.ok) ui?.renderAll?.();
@@ -339,5 +369,5 @@
     window.M3Desk?.open?.('fortune');
   }
 
-  window.M3DailyFortune = Object.freeze({ render, drawToday, claimGoal, getToday, fortuneForDay, evaluateGoals, findSpotlightPair, open });
+  window.M3DailyFortune = Object.freeze({ render, drawToday, claimGoal, claimAllGoals, getToday, fortuneForDay, evaluateGoals, findSpotlightPair, open });
 })();

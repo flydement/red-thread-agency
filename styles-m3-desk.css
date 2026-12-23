@@ -20,9 +20,23 @@
 #m3Progress::backdrop { background:#28191099; }
 #m3Progress progress { width:100%; accent-color:#a53330; }
 
+.m3-metric-card { padding:8px 10px; border:1px solid #e4d4be; border-radius:10px; background:#fffdf7; font-size:0.82rem; color:#6b523e; }
+.m3-metric-card strong { margin-top:2px; color:#4a2d1d; font-size:17px; }
+.m3-metric--gain { border-color:#b8dacb; background:#f4fbf7; }
+.m3-metric--gain strong { color:#1f6e52; }
+.m3-metric--cost { border-color:#e5c3be; background:#fdf5f4; }
+.m3-metric--cost strong { color:#a01c1c; }
+.m3-metric--warn { border-color:#e3cf9d; background:#fdf9ec; }
+.m3-metric--warn strong { color:#8c5a08; }
+.m3-pop-kpi { margin:0 0 8px; }
+.m3236-desk-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:5px; }
+.m3236-tab-badge { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:#b8252a; color:#fff8e8; font-size:11px; font-weight:700; line-height:1; }
+#m3Board [aria-pressed=true] .m3236-tab-badge { background:#fff7da; color:#922f2c; }
+
 @media (max-width: 480px) {
   #m3Board [data-content], #m3Board details { padding: 8px; }
   #m3Board button, #m3Board input[type=search] { min-height: 44px; box-sizing: border-box; }
   #m3Board .m3-links { grid-template-columns: minmax(0, 1fr); padding-left: 8px; }
   #m3Board [data-directory-back] { width: 100%; }
+  .m3-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
