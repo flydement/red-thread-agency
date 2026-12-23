@@ -4182,8 +4182,8 @@
     renderProfilePersonalDetails(ch,{open=false}={}) {
       const life=ch.lifeAttrs||{},hObj=(window.GAME_CONFIG.HIDDEN_TRAITS||[]).find(h=>h.id===ch.hiddenTrait);
       const activityGroups=window.ProfileActivityStats?.forPerson(window.GameEngine,ch.id)||[];
-      const activityStats=`<section id="profileActivityStats" aria-labelledby="profileActivityTitle">
-            <h3 id="profileActivityTitle">次数统计</h3>
+      const activityStats=`<details id="profileActivityStats" class="profile-info-fold profile-fold">
+            <summary id="profileActivityTitle">次数统计</summary>
             <p class="item-desc">按人物及可归属的关系统计。私密往来可能在游戏事件中被伴侣发现；打开本页不会触发发现。</p>
             ${activityGroups.length?`<div class="profile-activity-groups">${activityGroups.map(group=>`
               <section class="profile-activity-group" data-profile-activity-group="${this.escapeAttr(group.id)}">
@@ -4193,7 +4193,7 @@
                   <dd>${item.qualifier==='至少'?'至少 ':''}${Number(item.count).toLocaleString('zh-CN')}${this.escapeAttr(item.unit||' 次')}</dd>
                 </div>`).join('')}</dl>
               </section>`).join('')}</div>`:'<p class="item-desc">暂无可统计的个人记录。</p>'}
-          </section>`;
+          </details>`;
       return `${activityStats}<details id="profilePersonalDetails" class="profile-info-fold profile-fold" ${open?'open':''}>
           <summary>个人情况</summary>
           <div class="profile-attr-grid">

@@ -25,10 +25,9 @@ const assert=require('node:assert/strict');
      const m=GameEngine.state.marriages.find(x=>x.id===mid);
      GameUI.openCharacterProfileModal(m.male,{isMarried:true,marriageId:mid,role:'male'});
     },seed);
-    const personal=p.locator('#profilePersonalDetails');
-    const stats=personal.locator('#profileActivityStats');
-    assert.equal(await stats.isVisible(),false);
-    await personal.locator('summary').click();
+    const stats=p.locator('#profileActivityStats');
+    assert.equal(await stats.evaluate(el=>el.open),false);
+    await stats.locator('summary').click();
     const result=await stats.locator('[data-profile-activity-stat]').evaluateAll(els=>els.map(e=>({
       id:e.dataset.profileActivityStat,label:e.querySelector('dt').textContent,number:Number(e.querySelector('dd').textContent.trim().split(/[^\d]/)[0])
     })));
