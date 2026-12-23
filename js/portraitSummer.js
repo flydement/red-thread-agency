@@ -133,7 +133,7 @@ window.PORTRAIT_SUMMER = Object.freeze({
   "m_m363_west_men_10": {"region":"west","age":32,"top":"#e3d1c1","hairColor":"#482f20","skin":"#be805a","hair":"","glasses":false,"tile":["summer63-west-men",1,2]},
   "m_m363_west_men_11": {"region":"west","age":27,"top":"#5b5d69","hairColor":"#543c2f","skin":"#b67a58","hair":"","glasses":false,"tile":["summer63-west-men",2,2]},
   "m_m363_west_men_12": {"region":"west","age":32,"top":"#d4c2a9","hairColor":"#35251e","skin":"#b17b58","hair":"","glasses":false,"tile":["summer63-west-men",3,2]},
-  "f_m363_reference_01": {"region":null,"age":29,"top":"#cfa09d","hairColor":"#281b14","skin":"#be8b78","hair":"bun","glasses":true,"tile":["summer63-reference",0,0]},
+  "f_m363_reference_01": {"name":"粉色上衣 · 金边眼镜（原女士方案 44）","region":null,"age":29,"top":"#cfa09d","hairColor":"#281b14","skin":"#be8b78","hair":"bun","glasses":true,"tile":["summer63-reference",0,0]},
   "f_m369_seven_copper": {"name":"橘红直发 · 珍珠夹","region":null,"age":25,"top":"#e6ddd0","hairColor":"#a9522e","skin":"#cb9c82","hair":"long","glasses":false,"tile":["summer69-seven",0,0]},
   "f_m369_seven_studio": {"name":"黑卷发 · 经典黑款","region":null,"age":26,"top":"#26282c","hairColor":"#241f1e","skin":"#c4967c","hair":"long","glasses":false,"tile":["summer69-seven",1,0]},
   "f_m369_seven_lacebow": {"name":"黑蝴蝶结 · 蕾丝袖盘发","region":null,"age":28,"top":"#f0ebe4","hairColor":"#282220","skin":"#c99b82","hair":"bun","glasses":false,"tile":["summer69-seven",2,0]},

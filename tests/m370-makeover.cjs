@@ -17,6 +17,13 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     for(const a of actors){N2.select(GameUI,a.id);N2.profile(a.id).personalBalance=41000;N2.setWalletMode(a.id,'personal');}
     GameEngine.state.money=35000;N2.select(GameUI,actors[0].id);N2.save();
    });
+   const named=await p.evaluate(()=>{
+    const actor=N2.actor(),original=actor.look,age=actor.age,found=[];
+    actor.look={templateId:'f_refined_snob',_v2Resolved:true,_manualLocked:true};
+    for(const n of [20,29,45]){actor.age=n;found.push(M3Beauty.preview(actor,'koreanMakeover').candidates.find(row=>row.id==='f_m363_reference_01')?.label);}
+    actor.look=original;actor.age=age;return found;
+   });
+   assert.deepEqual(named,Array(3).fill('粉色上衣 · 金边眼镜（原女士方案 44）'));
    const btn=k=>p.locator('[data-n2-street="'+k+'"]'), open=()=>p.evaluate(()=>N2Street.openShop(GameUI,'beauty'));
    await p.locator('#n2CommerceStreet').click();await btn('beauty').click();
    const state=id=>p.evaluate(id=>{
