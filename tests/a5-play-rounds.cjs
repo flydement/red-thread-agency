@@ -822,4 +822,8 @@ assert.equal(state.a5AdultDesk.records['p:a'].stats.categoryCounts.hand>=1,true)
 assert.equal(state.a5AdultDesk.records['p:a'].stats.categoryCounts.oral,1);
 assert.ok(state.a5AdultDesk.records['p:a'].lastSettle.receipt.gain.length);
 assert.ok(state.a5AdultDesk.records['p:a'].lastSettle.receipt.spent.length);
+assert.ok(state.a5AdultDesk.records['p:a'].lastSettle.expected.length);
+assert.equal(R.startReview().ok,true);
+assert.equal(R.choose('stop').ok,true);
+assert.equal(state.a5AdultDesk.records['p:a'].lastSettle.reviewPending,false);
 console.log('PASS a5 play rounds gates, meets, interacts, urge, cosplay, online and rollback');

@@ -735,9 +735,9 @@
     if(!row){activeGroup='';return;}
     activeGroup=id;
     activeTab=row[2][0];
-    if(id==='meet')window.A5PlayRounds?.setRoundGroup?.('meet');
+    if(id==='meet'){activeTab='round';window.A5PlayRounds?.setRoundGroup?.('meet');}
     if(id==='interact'){activeTab='round';window.A5PlayRounds?.setRoundGroup?.('interact');}
-    if(id==='people')window.A5PlayRounds?.setRoundGroup?.('');
+    if(id==='people'){activeTab='round';window.A5PlayRounds?.setRoundGroup?.('people');}
     if(id==='place')window.A5PlayRounds?.setRoundGroup?.('');
   }
   function tabNav(){
@@ -747,6 +747,7 @@
     }
     const row=groups.find(([id])=>id===activeGroup);
     const inner=(row?.[2]||[]).map(id=>tabs.find(([key])=>key===id)).filter(Boolean);
+    if(inner.length<=1)return `<div class="county-choices a5-tabs"><button type="button" class="btn-subtle" data-a5-group="">返回分组</button></div>`;
     return `<div class="county-choices a5-tabs"><button type="button" class="btn-subtle" data-a5-group="">返回分组</button>${inner.map(([id,label])=>
       `<button type="button" class="${activeTab===id?'btn-primary':'btn-subtle'}" data-a5-tab="${id}">${label}</button>`).join('')}</div>`;
   }
@@ -759,7 +760,9 @@
         <button type="button" class="btn-subtle" data-a5-trial>记下开放试行观察</button>
       </div>
       ${board&&!board.none?`<p class="item-desc">现任：${esc(board.other?.name||'未登记')} · 留白 ${board.space||0} 天</p>`:''}
-      ${rec.aftermath?.pending?`<p class="item-desc">有一次主事件尚未做事后选择。</p>`:''}`;
+      ${rec.aftermath?.pending?`<p class="item-desc">有一次主事件尚未做事后选择。</p>`:''}
+      <p class="item-desc">安排台次数 ${Number(rec.stats?.times)||0} · 经验度 ${Number(rec.stats?.exp)||0} · 人数 ${Number(rec.stats?.people)||0} · 分类次数 ${Number(rec.stats?.categoryTimes)||0}</p>
+      <div class="county-choices"><button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button></div>`;
   }
   function renderWill(a){
     return `<p class="item-desc">只显示你自己的开关。改一项立刻生效，这不是对某一次活动的同意。红娘不能代改。</p>

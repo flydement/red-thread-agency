@@ -317,6 +317,64 @@
       return good('已进入'+spec.name+'。请选择场所、分类和对象。对方可以拒绝，你也可以取消。');
     });
   }
+  function startReview(){
+    const block=gate('review');if(block)return bad(block);
+    const settle=read().lastSettle;
+    if(!settle?.reviewPending)return bad('当前没有待复盘的安排。');
+    const peer=person(settle.peerId);
+    if(settle.peerId&&(!peer||!ageOk(peer)))return bad('复盘对象未满 21 岁，不能继续。');
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={id:'review-'+S().day,kind:'review',day:S().day,step:'setup',peerId:settle.peerId||'',status:'open'};
+      return good('已进入复盘。可以再约、改日，或到此为止。对方可以拒绝，你也可以中途停下。');
+    });
+  }
+  function chooseReview(cur,action){
+    const peer=person(cur.peerId);
+    if(action==='cancel'||action==='stop'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'cancelled',step:'done',result:action==='stop'?'复盘中途停下':'复盘已取消'};
+        if(r.lastSettle)r.lastSettle.reviewPending=false;
+        return good(action==='stop'?'已停下这次复盘。':'已取消这次复盘。');
+      });
+    }
+    if(action==='later'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'done',step:'done',result:'复盘改到明天'};
+        r.followups.push({day:S().day,due:S().day+1,kind:'review',peerId:cur.peerId||'',result:'改日再复盘',done:false});
+        if(r.lastSettle)r.lastSettle.reviewPending=false;
+        return good('已记下明天再复盘。');
+      });
+    }
+    if(action==='stop-here'){
+      return transact(()=>{
+        const r=edit();
+        r.rounds.current={...cur,status:'done',step:'done',result:'复盘后到此为止'};
+        if(r.lastSettle)r.lastSettle.reviewPending=false;
+        return good('这次安排到此为止。之后仍可另开新回合。');
+      });
+    }
+    if(action!=='again')return bad('请选择再约、改日、到此为止，或中途停下。');
+    if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁对象再约。');
+    const why=refuseReason(peer,accepted(actor().id)[0]||'hand',null,'review')||(read().lastSettle?.again===false?'上次体验不好，这两天不想再约':'');
+    if(why){
+      return transact(()=>{
+        desk()?.noteRefusal?.(actor(),'review',peer.id,'review');
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',result:peer.name+'谢绝再约'};
+        if(r.lastSettle)r.lastSettle.reviewPending=false;
+        return good(peer.name+' 谢绝了再约（'+why+'）。可以改日或到此为止。');
+      });
+    }
+    return transact(()=>{
+      const r=edit();
+      r.rounds.current={...cur,status:'done',step:'done',result:peer.name+'同意再约'};
+      if(r.lastSettle)r.lastSettle.reviewPending=false;
+      return good(peer.name+' 同意再约。明天可以再开私约，对方仍可拒绝。');
+    });
+  }
   function startCosplay(){
     const block=gate('cosplay');if(block)return bad(block);
     if(read().rounds?.cosplay===S().day)return bad('今天已经完成一次 cosplay 回合，明天可以再来。');
@@ -386,6 +444,7 @@
       return transact(()=>{
         const r=edit();
         r.rounds.current={...cur,status:'cancelled',step:'done',result:'本人取消'};
+        if(cur.kind==='review'&&r.lastSettle)r.lastSettle.reviewPending=false;
         if(cur.kind==='online'&&cur.inviteId){
           const row=r.onlineInbox.find(x=>x&&x.id===cur.inviteId);
           if(row)row.status='cancelled';
@@ -402,6 +461,7 @@
     if(cur.kind==='urge')return chooseUrge(cur,action);
     if(cur.kind==='pact')return choosePact(cur,action,extra);
     if(cur.kind==='interact')return chooseInteract(cur,action,extra);
+    if(cur.kind==='review')return chooseReview(cur,action);
     return chooseVenue(cur,action,extra);
   }
   function finishRound(cur,result,follow){
@@ -542,7 +602,16 @@
     r.stats.exp=expAfter.index||expAfter.level;
     for(const cat of cats)r.stats.categoryCounts[cat]=count(r.stats.categoryCounts[cat])+1;
     r.stats.categoryTimes=Object.values(r.stats.categoryCounts).reduce((n,v)=>n+count(v),0)||expAfter.times;
-    r.lastSettle={day:S().day,summary,score,satisfy,experience,again,people:peopleCount,times,expBefore:expBefore.level,expAfter:expAfter.level,expIndex:expAfter.index,categoryTimes:r.stats.categoryTimes,expLabel:expAfter.label,closed:false,receipt:{gain,spent,score:scoreRows}};
+    const healthLine=notes.find(line=>line.startsWith('健康 '))||'健康不变';
+    const energyLine=notes.find(line=>line.startsWith('精力 '))||'精力未记录';
+    r.lastSettle={day:S().day,summary,score,satisfy,experience,again,people:peopleCount,times,peerId:peerIds[0]||'',expBefore:expBefore.level,expAfter:expAfter.level,expIndex:expAfter.index,categoryTimes:r.stats.categoryTimes,expLabel:expAfter.label,closed:false,reviewPending:true,receipt:{gain,spent,score:scoreRows},expected:[
+      ['精力','预计 −'+energyCost+' 点 · 实际 '+energyLine.replace(/^精力 /,'')],
+      ['金钱','预计 '+(fee?'−¥'+fee:'不扣费')+' · 实际 '+(notes.find(line=>line.startsWith('金钱'))||'金钱不变')],
+      ['健康','预计按分类扣减 · 实际 '+healthLine],
+      ['次数','预计 +1 · 实际 '+times],
+      ['经验指数','预计增加 · 实际 '+expBefore.index+' → '+expAfter.index],
+      ['满意度','完成后评定 · 实际 '+score+'/5 · '+satisfy]
+    ]};
     return summary;
   }
   function showDeskSettle(){
@@ -566,6 +635,19 @@
       grid.append(col);
     }
     receipt.append(grid);
+    if(settle.expected){
+      const compare=el('section');compare.className='a5-compare';
+      compare.append(el('h3','预计与实际'));
+      const list=el('dl');
+      for(const [k,v] of settle.expected){const line=el('div');line.append(el('dt',k),el('dd',v));list.append(line);}
+      compare.append(list);receipt.append(compare);
+    }
+    const actions=el('div');actions.className='county-choices';
+    const review=el('button','复盘这次安排');review.type='button';review.className='btn-subtle';
+    review.onclick=()=>{dismiss();};
+    const stats=el('button','查看次数统计');stats.type='button';stats.className='btn-subtle';
+    stats.onclick=()=>{dismiss();window.N2?.openOwnProfile?.(window.GameUI);};
+    actions.append(review,stats);receipt.append(actions);
     const overlay=document.getElementById('modalOverlay'),sheet=document.getElementById('modalSheet');
     if(sheet&&overlay&&!overlay.classList.contains('is-hidden')){close.textContent='收起';receipt.classList.add('m3186-settlement-inline');sheet.prepend(receipt);}
     else document.body.append(receipt);
@@ -604,7 +686,7 @@
     const quote=root.querySelector('#a5DeskQuote');
     const confirmed=[...root.querySelectorAll('[data-a5-self-confirm]:checked')].length;
     const needed=1+plan.peersNow.length;
-    if(quote)quote.textContent='预计完成 '+plan.items+' 项 · 预计收入 ¥'+plan.income+' · 预计消耗 ¥'+plan.fee+' · 本人确认 '+confirmed+'/'+needed+(cats.length?' · '+catLabel(cats):'');
+    if(quote)quote.textContent=(cur.kind==='meet'&&!peerIds.length?'请先选择对象 · ':'')+'预计完成 '+plan.items+' 项 · 预计收入 ¥'+plan.income+' · 预计消耗 ¥'+plan.fee+' · 本人确认 '+confirmed+'/'+needed+(cats.length?' · '+catLabel(cats):'');
     const cols=root.querySelector('#a5DeskPreviewCols');
     if(cols){
       const gain=[['预计完成',plan.items+' 项'],...cats.map(cat=>[categoryNames[cat]||cat,'+1 次']),['预计收入','¥'+plan.income]];
@@ -2228,6 +2310,16 @@
         const item=follows[0];
         const extra=item?.secret?[['confess','坦白'],['hide','继续不说明'],['talk','事后谈心'],['pause','暂停一周']]:[];
         body+=`<div class="county-choices">${Object.entries(followChoices).filter(([id])=>['visit','again','stop'].includes(id)||extra.some(([k])=>k===id)).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}</div>`;
+      }else if(cur.kind==='review'){
+        const peer=person(cur.peerId);
+        body+=`<p class="item-desc">复盘 ${esc(peer?.name||'这次安排')}。可以再约、改日，或到此为止。对方可以拒绝，你也可以中途停下。</p>
+          <div class="county-choices">
+            <button type="button" class="btn-subtle" data-a5-review="again">提出再约</button>
+            <button type="button" class="btn-subtle" data-a5-review="later">改日再谈</button>
+            <button type="button" class="btn-subtle" data-a5-review="stop-here">到此为止</button>
+            <button type="button" class="btn-subtle" data-a5-review="stop">中途停下</button>
+            <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+          </div>`;
       }else if(cur.kind==='letter'){
         body+=`<div class="county-choices">${Object.entries(letterChoices).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}</div>`;
       }else if(cur.kind==='meet'){
@@ -2237,6 +2329,7 @@
         body+=`<p class="item-desc">${esc(spec.name)} · 需要 ${spec.need}–${spec.max} 人${partner?' · 现任 '+esc(partner.name):''}。发出后对方仍可拒绝。</p>
           ${chipPick('场所','data-a5-meet-venue',venueChoices)}
           ${catPick('data-a5-meet-cat',cats)}
+          <div class="county-choices"><button type="button" class="btn-subtle" data-a5-cat-all="data-a5-meet-cat">全选已接受分类</button><button type="button" class="btn-subtle" data-a5-cat-none="data-a5-meet-cat">清空分类</button></div>
           <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(meetPeers,'meet','暂无满 21 岁对象')}</div>
           ${previewMarkup()}
           <div class="county-choices">
@@ -2595,6 +2688,7 @@
     }
     const last=read().rounds?.current;
     if(last&&last.status&&last.status!=='open')body+=`<p class="item-desc">上一回结果：${esc(last.result||last.status)}。明天可做后续，或再开新回合。</p>`;
+    if(!cur&&read().lastSettle?.reviewPending)body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button><button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button></div>`;
     if(read().relationNote?.pending)body+=`<p class="item-desc">有一项关系后果待处理：${esc(read().relationNote.kind)}。可谈心、暂停或到此为止。</p>`;
     const pendingNotes=['placeAftermath','carAftermath','foreignAftermath','kinAftermath','jobAftermath','familyAftermath','shareAftermath','gatherAftermath','contestAftermath'].filter(k=>read()[k]?.pending);
     if(pendingNotes.length)body+=`<p class="item-desc">有 ${pendingNotes.length} 项事后记录待回访。可处理到期待续，或改日再约。</p>`;
@@ -2619,7 +2713,7 @@
     };
     root.querySelectorAll('[data-a5-pick-page]').forEach(btn=>btn.onclick=()=>{rememberChecks();pickPage+=Number(btn.dataset.a5PickPage)||0;rerender?.();});
     root.querySelectorAll('[data-a5-pick-one]').forEach(btn=>btn.onchange=()=>{pickSel.peer=btn.dataset.a5PickOne;rerender?.();});
-    root.querySelectorAll('[data-a5-meet-peer],[data-a5-interact-peer],[data-a5-share-peer],[data-a5-own-peer],[data-a5-other-peer]').forEach(el=>el.onchange=rememberChecks);
+    root.querySelectorAll('[data-a5-meet-peer],[data-a5-interact-peer],[data-a5-share-peer],[data-a5-own-peer],[data-a5-other-peer]').forEach(el=>el.onchange=()=>{rememberChecks();fillPreview(root,openRound());});
     root.querySelectorAll('[data-a5-round-group]').forEach(btn=>btn.onclick=()=>{setRoundGroup(btn.dataset.a5RoundGroup);rerender?.();});
     root.querySelector('[data-a5-round-back]')?.addEventListener('click',()=>{setRoundGroup('');rerender?.();});
     root.querySelectorAll('[data-a5-practice]').forEach(btn=>btn.onclick=()=>run(start('practice',{category:btn.dataset.a5Practice})));
@@ -2660,6 +2754,11 @@
       const peer=root.querySelector('[data-a5-peer]')?.value||'';
       run(choose(btn.dataset.a5Round,{peerId:peer}));
     });
+    root.querySelectorAll('[data-a5-cat-all]').forEach(btn=>btn.onclick=()=>{root.querySelectorAll('['+btn.dataset.a5CatAll+']').forEach(el=>{el.checked=true;});fillPreview(root,openRound());});
+    root.querySelectorAll('[data-a5-cat-none]').forEach(btn=>btn.onclick=()=>{root.querySelectorAll('['+btn.dataset.a5CatNone+']').forEach(el=>{el.checked=false;});fillPreview(root,openRound());});
+    root.querySelectorAll('[data-a5-review]').forEach(btn=>btn.onclick=()=>run(choose(btn.dataset.a5Review)));
+    root.querySelector('[data-a5-review-start]')?.addEventListener('click',()=>run(startReview()));
+    root.querySelector('[data-a5-open-stats]')?.addEventListener('click',()=>window.N2?.openOwnProfile?.(window.GameUI));
     const picked=(attr)=>[...root.querySelectorAll('['+attr+']:checked')].map(el=>el.value);
     const refreshPreview=()=>{rememberChecks();fillPreview(root,openRound());};
     root.querySelectorAll('[data-a5-meet-venue],[data-a5-meet-cat],[data-a5-venue-cat],[data-a5-cos-venue],[data-a5-cos-cat],[data-a5-online-cat],[data-a5-meet-peer],[data-a5-pick-one]').forEach(el=>el.addEventListener('change',refreshPreview));
@@ -2710,5 +2809,5 @@
     }
     return out;
   }
-  window.A5PlayRounds={MIN_AGE,visible,start,choose,startFollow,startLetter,setPlan,cancelPlan,markup,bind,openVenue,pendingFollow,openRound,categoryNames,venues,meetKinds,interactModes,startMeet,startInteract,startPact,stopPact,startCosplay,startOnline,startUrge,setUrge,openCosplayFromShop,currentPartner,setRoundGroup};
+  window.A5PlayRounds={MIN_AGE,visible,start,choose,startFollow,startLetter,setPlan,cancelPlan,markup,bind,openVenue,pendingFollow,openRound,categoryNames,venues,meetKinds,interactModes,startMeet,startInteract,startPact,stopPact,startCosplay,startOnline,startUrge,setUrge,startReview,openCosplayFromShop,currentPartner,setRoundGroup};
 })();
