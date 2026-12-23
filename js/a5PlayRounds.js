@@ -2381,6 +2381,14 @@
     return '可发起';
   }
   function interactBlocked(id){return interactHint(id)!=='可发起';}
+  function venueHint(id){
+    const venue=venues[id];
+    if(!venue)return '不可用';
+    if(venue.period!=null&&S().period!==venue.period)return '仅晚上';
+    if(read().rounds?.[id]===S().day)return '今日已完成';
+    return '今日可进';
+  }
+  function venueBlocked(id){return venueHint(id)!=='今日可进';}
   function peopleActions(){
     const peer=person(pickSel.peer);
     if(!peer)return '<p class="item-desc">先点选一位对象，再决定约法或互动。</p>';
@@ -2780,8 +2788,14 @@
       if(roundGroup==='practice'||roundGroup==='venue')body+=`<div class="a5-tabs"><button type="button" class="${roundGroup==='venue'?'btn-primary':'btn-subtle'}" data-a5-round-group="venue">场所回合</button><button type="button" class="${roundGroup==='practice'?'btn-primary':'btn-subtle'}" data-a5-round-group="practice">分类练习</button></div>`;
       if(roundGroup==='practice')body+=`<h3>分类练习</h3>
         ${cats.length?entryCards(cats.map(c=>({attr:'data-a5-practice',id:c,title:categoryNames[c]||c,hint:'经验 '+level(a.id,c)+(preferred(a.id).includes(c)?' · 偏好':'')+(training(a.id,c)?' · 在学':''),action:'开始练习'}))):'<p class="item-desc">还没有接受任何分类，请先到分类页保存接受范围。</p>'}`;
-      else if(roundGroup==='venue')body+=`<h3>场所回合</h3>
-        ${entryCards(Object.entries(venues).map(([id,v])=>({attr:'data-a5-venue',id,title:v.name,hint:v.period===2?(S().period===2?'今晚可进':'仅晚上'):'今日可进'})))}`;
+      else if(roundGroup==='venue'){
+        const open=Object.entries(venues).filter(([id])=>!venueBlocked(id));
+        const later=Object.entries(venues).filter(([id])=>venueBlocked(id));
+        const cards=rows=>entryCards(rows.map(([id,v])=>({attr:'data-a5-venue',id,title:v.name,hint:venueHint(id),disabled:venueBlocked(id),action:venueBlocked(id)?venueHint(id):'进入'})));
+        body+=`<h3>场所回合</h3>
+        ${open.length?cards(open):'<p class="item-desc">当前没有可进入的场所回合。</p>'}
+        ${later.length?`<details class="a5-week-fold"><summary>暂不可进 · ${later.length} 处</summary>${cards(later)}</details>`:''}`;
+      }
       else if(roundGroup==='meet')body+=`<h3>九种约法 · 满 21 岁</h3><p class="item-desc">对方可以拒绝。每天每类一次。</p>
         ${entryCards(Object.entries(meetKinds).map(([id,spec])=>({attr:'data-a5-meet',id,title:spec.name,hint:meetHint(id)+' · '+spec.need+'–'+spec.max+' 人',disabled:meetBlocked(id),action:meetBlocked(id)?meetHint(id):'进入'})))}`;
       else if(roundGroup==='interact'&&!interactSection)body+=`<h3>互动模式 · 满 21 岁</h3><p class="item-desc">先选一组，再看这一组里的项目。对方可以拒绝，也可以中途停下。</p>
@@ -2811,11 +2825,13 @@
           <button type="button" class="btn-subtle" data-a5-letter>打开来信回合</button>
           <button type="button" class="btn-subtle" data-a5-plan-cancel>取消今晚计划</button>
         </div>
-        <div class="county-choices">${Object.entries(venues).map(([id,v])=>`<button type="button" class="btn-subtle" data-a5-plan="${id}">排进今晚 · ${esc(v.name)}</button>`).join('')}
-          <button type="button" class="btn-subtle" data-a5-plan="practice">排进今晚 · 分类练习</button>
-          <button type="button" class="btn-subtle" data-a5-plan="private">排进今晚 · 私约</button>
-          <button type="button" class="btn-subtle" data-a5-plan="cosplay">排进今晚 · cosplay</button>
-          <button type="button" class="btn-subtle" data-a5-plan="online">排进今晚 · 线上约</button></div>`;
+        <details class="a5-week-fold"><summary>排进今晚</summary>
+          <div class="county-choices">${Object.entries(venues).map(([id,v])=>`<button type="button" class="btn-subtle" data-a5-plan="${id}">排进今晚 · ${esc(v.name)}</button>`).join('')}
+            <button type="button" class="btn-subtle" data-a5-plan="practice">排进今晚 · 分类练习</button>
+            <button type="button" class="btn-subtle" data-a5-plan="private">排进今晚 · 私约</button>
+            <button type="button" class="btn-subtle" data-a5-plan="cosplay">排进今晚 · cosplay</button>
+            <button type="button" class="btn-subtle" data-a5-plan="online">排进今晚 · 线上约</button></div>
+        </details>`;
     }
     const last=read().rounds?.current;
     if(last&&last.status&&last.status!=='open'){
@@ -2833,7 +2849,7 @@
     const feedback=msg=>{lastNote=msg||'';const el=root.querySelector('#a5RoundFeedback');if(el)el.textContent=lastNote;};
     const run=(out)=>{
       const msg=String(out.msg||'');
-      feedback(msg.length>42?msg.split('。')[0]+'。详情见结算或上一回结果。':msg);
+      feedback(msg);
       if(out.ok){const cur=read().rounds?.current;if(cur?.status==='done')notePlanDone(cur.meet||cur.kind);rerender?.();}
     };
     const rememberChecks=()=>{

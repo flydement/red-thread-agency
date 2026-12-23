@@ -95,7 +95,8 @@
     ['places','场所一览'],['play','玩法'],['shops','店面'],['schedule','日程'],['category','分类'],
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
-  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',collectFilter='claimable';
+  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',collectFilter='claimable',collectPage=0;
+  const COLLECT_PAGE=8;
   const groups=[
     ['daily','日常',['home','will']],
     ['meet','约法',['round']],
@@ -762,9 +763,6 @@
         <strong>${title}</strong><small>${where} · ${state}</small><p>${how}</p>
         <button type="button" class="btn-subtle" data-a5-enter="${id}" ${(paused&&id!=='interact')||(id==='private'&&meetDone('private'))?'disabled':''}>${id==='private'&&meetDone('private')?'今日已处理':'进入'+title}</button>
       </article>`).join('')}</div>
-      <section class="a5-after-note"><strong>完成后会怎样</strong>
-        <p>先看预计消耗，确认后给出实际获得、消耗、满意度和是否再约。次数写入个人统计。结算里可直接复盘、改日或到此为止。</p>
-      </section>
       ${rec.lastSettle?.reviewPending?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button></div>':''}
       ${board&&!board.none?`<p class="item-desc">现任：${esc(board.other?.name||'未登记')} · 留白 ${board.space||0} 天</p>`:''}
       ${rec.aftermath?.pending?`<p class="item-desc">有一次主事件尚未做事后选择。</p>`:''}
@@ -937,11 +935,16 @@
       return {s,got,claimed};
     });
     const visibleRows=rows.filter(row=>collectFilter==='all'?true:collectFilter==='claimed'?row.claimed:collectFilter==='claimable'?row.got&&!row.claimed:!row.got);
+    const pages=Math.max(1,Math.ceil(visibleRows.length/COLLECT_PAGE));
+    if(collectPage>=pages)collectPage=pages-1;
+    if(collectPage<0)collectPage=0;
+    const pageRows=visibleRows.slice(collectPage*COLLECT_PAGE,collectPage*COLLECT_PAGE+COLLECT_PAGE);
     const filters=[['open','未达成'],['claimable','可领取'],['claimed','已领取'],['all','全部']];
+    const pager=pages>1?`<div class="a5-pick-pager"><button type="button" class="btn-subtle" data-a5-collect-page="-1" ${collectPage<=0?'disabled':''}>上一页</button><span>${collectPage+1}/${pages} 页 · 每页 ${COLLECT_PAGE} 项</span><button type="button" class="btn-subtle" data-a5-collect-page="1" ${collectPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
     return `<div class="a5-tabs">${filters.map(([id,label])=>`<button type="button" class="${collectFilter===id?'btn-primary':'btn-subtle'}" data-a5-collect-filter="${id}">${label}</button>`).join('')}</div>
       <p class="item-desc">${visibleRows.length} / ${rows.length} 项</p>
-      ${visibleRows.length?`<div class="a5-entry-grid">${visibleRows.map(({s,got,claimed})=>`<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
-        <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></article>`).join('')}</div>`:`<p class="item-desc">${collectFilter==='claimable'?'当前没有可领取的收集。可改看未达成。':'这一栏暂时没有收集项。'}</p>`}`;
+      ${pageRows.length?`<div class="a5-entry-grid">${pageRows.map(({s,got,claimed})=>`<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
+        <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></article>`).join('')}</div>${pager}`:`<p class="item-desc">${collectFilter==='claimable'?'当前没有可领取的收集。可改看未达成。':'这一栏暂时没有收集项。'}</p>`}`;
   }
   function render(root){
     if(!root)return;
@@ -969,7 +972,8 @@
     const feedback=msg=>{lastNote=msg||'';const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=lastNote;};
     const rerender=()=>render(root);
     root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{setGroup(btn.dataset.a5Group);rerender();});
-    root.querySelectorAll('[data-a5-collect-filter]').forEach(btn=>btn.onclick=()=>{collectFilter=btn.dataset.a5CollectFilter||'open';rerender();});
+    root.querySelectorAll('[data-a5-collect-filter]').forEach(btn=>btn.onclick=()=>{collectFilter=btn.dataset.a5CollectFilter||'open';collectPage=0;rerender();});
+    root.querySelectorAll('[data-a5-collect-page]').forEach(btn=>btn.onclick=()=>{collectPage+=Number(btn.dataset.a5CollectPage)||0;rerender();});
     root.querySelectorAll('[data-a5-enter]').forEach(btn=>btn.onclick=()=>{
       const id=btn.dataset.a5Enter;
       if(id==='private'){setGroup('meet');const out=window.A5PlayRounds?.startMeet?.('private');if(out&&!out.ok)feedback(out.msg);}

@@ -60,6 +60,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     assert.match(await page.locator('.a5-desk').innerText(),/可领取/);
     await page.click('[data-a5-collect-filter="open"]');
     assert.match(await page.locator('.a5-desk').innerText(),/只交流桌/);
+    assert.match(await page.locator('.a5-desk').innerText(),/每页 8 项/);
+    assert.ok(await page.locator('.a5-play-card').count()<=8);
     await page.click('[data-a5-group="meet"]');
     assert.equal(await page.locator('[data-a5-meet="withPartner"]').isDisabled(),true);
     await page.click('[data-a5-meet="private"]');
