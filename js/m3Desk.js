@@ -334,7 +334,12 @@
     for (const item of items) buckets[item.tone==='danger'?0:item.priority<=20?1:2].push(item);
     const savedOpen = (() => { try { return JSON.parse(localStorage.getItem('rta_m3_desk_todo_open') || 'null'); } catch { return null; } })();
     const firstNonEmpty = buckets.findIndex(b=>b.length);
-    body.innerHTML = ['紧急','优先','日常'].map((title,i)=>{
+    const summaryStrip = `<div class="m3-metrics m3-pop-kpi">
+      <div class="m3-metric-card ${buckets[0].length?'m3-metric--cost':''}">紧急<strong>${buckets[0].length}</strong></div>
+      <div class="m3-metric-card ${buckets[1].length?'m3-metric--warn':''}">优先<strong>${buckets[1].length}</strong></div>
+      <div class="m3-metric-card ${buckets[2].length?'m3-metric--gain':''}">日常<strong>${buckets[2].length}</strong></div>
+    </div>`;
+    body.innerHTML = summaryStrip + ['紧急','优先','日常'].map((title,i)=>{
       const isOpen = Array.isArray(savedOpen) ? Boolean(savedOpen[i]) : (i===firstNonEmpty);
       return `<details data-todo-bucket="${i}" ${isOpen?'open':''}><summary>${title} · ${buckets[i].length}</summary><div></div></details>`;
     }).join('');

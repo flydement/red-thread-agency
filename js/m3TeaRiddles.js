@@ -76,6 +76,7 @@
         day: s.day,
         answers: {},
         bonusClaimed: false,
+        hintUsed: null,
         totalCorrect: Number(cur?.totalCorrect) || 0,
         streak: Number(cur?.streak) || 0,
         bestStreak: Number(cur?.bestStreak) || 0
@@ -94,9 +95,10 @@
       day: eng.state.day,
       set,
       answers: { ...(bucket.answers || {}) },
+      bonusClaimed: Boolean(bucket.bonusClaimed),
+      hintUsed: bucket.hintUsed || null,
       answeredCount,
       correctCount,
-      bonusClaimed: Boolean(bucket.bonusClaimed),
       totalCorrect: bucket.totalCorrect || 0,
       streak: bucket.streak || 0,
       bestStreak: bucket.bestStreak || 0,
@@ -191,6 +193,44 @@
     return '';
   }
 
+  function useHint(riddleId, eng = E()) {
+    if (!eng?.state) return { ok: false, msg: '存档尚未就绪。' };
+    const { bucket, key, scope } = ensureStore(eng);
+    if (bucket.hintUsed) return { ok: false, msg: '今日排错锦囊已经用过了，明天再补给。' };
+    const set = dailySet(eng.state.day, eng.state.year, scope);
+    const riddle = set.find(r => r.id === riddleId);
+    if (!riddle) return { ok: false, msg: '今日灯谜中未找到该题。' };
+    if (Object.hasOwn(bucket.answers || {}, riddleId)) return { ok: false, msg: '这道题已经作答过了。' };
+    const wrong = riddle.opts.map((_, i) => i).filter(i => i !== riddle.ans);
+    if (!wrong.length) return { ok: false, msg: '暂无可排除的选项。' };
+    const removedIdx = wrong[hashSeed(['hint', riddleId, eng.state.day, eng.state.year, scope]) % wrong.length];
+
+    const apply = () => {
+      eng.state.m3TeaRiddles = {
+        ...eng.state.m3TeaRiddles,
+        [key]: { ...bucket, hintUsed: { riddleId, removedIdx } }
+      };
+      return { ok: true, removedIdx, msg: `排错锦囊已为你排除「${riddle.opts[removedIdx]}」。` };
+    };
+    const runSave = () => (typeof eng.saveGame === 'function' ? eng.saveGame() !== false : true);
+    if (window.R4Tx?.runBatch) {
+      return window.R4Tx.runBatch('tea_riddles_hint', {
+        lockKey: `tea_riddles_hint:${key}:${eng.state.day}`,
+        snapshotTargets: [[eng.state, ['m3TeaRiddles']]],
+        apply,
+        save: runSave,
+        failMsg: '存档未成功，排错锦囊未使用。'
+      });
+    }
+    const prev = eng.state.m3TeaRiddles;
+    const out = apply();
+    if (out.ok && !runSave()) {
+      eng.state.m3TeaRiddles = prev;
+      return { ok: false, msg: '存档未成功，排错锦囊未使用。' };
+    }
+    return out;
+  }
+
   function render(body, statusMsg = '') {
     const eng = E(), ui = window.GameUI;
     if (!body || !eng?.state) return;
@@ -200,26 +240,33 @@
     const pct = Math.round((today.answeredCount / 3) * 100);
     const titleTag = streakTitle(today.bestStreak);
     const allDone = today.answeredCount >= 3;
+    const hintAvailable = !today.hintUsed && !allDone;
 
     const itemsHtml = today.set.map((r, i) => {
       const picked = Object.hasOwn(today.answers, r.id) ? today.answers[r.id] : null;
       const done = picked !== null;
       const ordered = shuffledOptions(r, today.day, year, scope);
+      const removedByHint = today.hintUsed?.riddleId === r.id ? today.hintUsed.removedIdx : null;
       return `
         <article class="m3tr-card ${done ? (picked === r.ans ? 'm3tr-card--correct' : 'm3tr-card--wrong') : ''}" data-riddle-id="${esc(r.id)}">
           <div class="m3tr-head">
             <h3>第 ${i + 1} 题 · ${esc(r.cat)}</h3>
-            <span class="m3tr-badge ${done ? (picked === r.ans ? 'm3tr-badge--jade' : 'm3tr-badge--warn') : 'm3tr-badge--gold'}">
-              ${done ? (picked === r.ans ? '答对 +¥' + REWARD_EACH : '未中') : '待解答'}
-            </span>
+            <div class="m3tr-head-actions">
+              ${!done && hintAvailable ? `<button type="button" class="btn-subtle m3tr-hint-btn" data-m3tr-hint="${esc(r.id)}">排错锦囊</button>` : ''}
+              <span class="m3tr-badge ${done ? (picked === r.ans ? 'm3tr-badge--jade' : 'm3tr-badge--warn') : 'm3tr-badge--gold'}">
+                ${done ? (picked === r.ans ? '答对 +¥' + REWARD_EACH : '未中') : '待解答'}
+              </span>
+            </div>
           </div>
           <p class="m3tr-q">${esc(r.q)}</p>
           <div class="m3tr-options">
             ${ordered.map(({ text, origIdx }) => {
+              const eliminated = !done && removedByHint === origIdx;
               let cls = 'btn-subtle m3tr-opt';
               if (done && origIdx === r.ans) cls += ' m3tr-opt--correct';
               else if (done && origIdx === picked && origIdx !== r.ans) cls += ' m3tr-opt--wrong';
-              return `<button type="button" class="${cls}" data-m3tr-pick="${origIdx}" data-m3tr-id="${esc(r.id)}" ${done ? 'disabled' : ''}>${esc(text)}</button>`;
+              else if (eliminated) cls += ' m3tr-opt--eliminated';
+              return `<button type="button" class="${cls}" data-m3tr-pick="${origIdx}" data-m3tr-id="${esc(r.id)}" ${done || eliminated ? 'disabled' : ''}>${esc(eliminated ? text + '（已排除）' : text)}</button>`;
             }).join('')}
           </div>
           ${done ? `<p class="m3tr-note"><strong>谜底：</strong>${esc(r.opts[r.ans])} · ${esc(r.note)}</p>` : ''}
@@ -246,12 +293,13 @@
           <h3>茶馆灯谜 · 第 ${esc(today.day)} 天</h3>
           <button type="button" class="btn-subtle m3tr-back-btn" id="m3trBackFortune">红线锦囊</button>
         </div>
-        <p class="item-desc" style="margin:0">每日三道县城灯谜，选项随机排布。答对每题 +¥${REWARD_EACH}，三题全对另享头彩 +¥${BONUS_ALL_THREE}；答错不扣分。</p>
+        <p class="item-desc" style="margin:0">每日三道县城灯谜，选项随机排布。答对每题 +¥${REWARD_EACH}，三题全对另享头彩 +¥${BONUS_ALL_THREE}；每日赠送 1 次排错锦囊。</p>
         <div class="m3tr-progress" role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${today.answeredCount}">
           <span class="m3tr-progress-fill" style="width:${pct}%"></span>
         </div>
         <div class="m3tr-badges">
           <span class="m3tr-badge m3tr-badge--gold">今日 ${today.correctCount} / 3</span>
+          <span class="m3tr-badge ${today.hintUsed ? '' : 'm3tr-badge--jade'}">${today.hintUsed ? '锦囊已用' : '排错锦囊 1/1'}</span>
           <span class="m3tr-badge">累计答对 ${today.totalCorrect}</span>
           <span class="m3tr-badge m3tr-badge--jade">当前连胜 ${today.streak}</span>
           <span class="m3tr-badge">最高连胜 ${today.bestStreak}</span>
@@ -263,6 +311,11 @@
     </div>`;
 
     body.querySelector('#m3trBackFortune')?.addEventListener('click', () => window.M3Desk?.open?.('fortune'));
+    body.querySelectorAll('[data-m3tr-hint]').forEach(btn => btn.addEventListener('click', () => {
+      const res = useHint(btn.dataset.m3trHint, eng);
+      if (res.ok) ui?.renderAll?.();
+      render(body, res.msg);
+    }));
     body.querySelectorAll('[data-m3tr-pick]').forEach(btn => btn.addEventListener('click', () => {
       const res = answerRiddle(btn.dataset.m3trId, btn.dataset.m3trPick, eng);
       if (res.ok) ui?.renderAll?.();
@@ -274,5 +327,5 @@
     window.M3Desk?.open?.('riddles');
   }
 
-  window.M3TeaRiddles = Object.freeze({ render, answerRiddle, getToday, dailySet, shuffledOptions, open });
+  window.M3TeaRiddles = Object.freeze({ render, answerRiddle, useHint, getToday, dailySet, shuffledOptions, open });
 })();

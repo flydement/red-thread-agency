@@ -420,9 +420,13 @@
       const progress=clinicProgress(e,id,t.id);
       current.push({id:t.condition,label:injuries[t.condition].label+(progress?' · '+progress:''),warn:true});
     }
-    const row=({id,label,value,cleanliness})=>'<div class="m3174-health-card" data-m3174-health="'+id+'">'+
-      '<dt>'+label+'健康度</dt><dd><strong>'+value+'</strong><small> / 100</small></dd>'+
-      '<dt class="m3179-clean-label">整洁度</dt><dd class="m3179-clean-value"><b>'+cleanliness+'</b><small> / 100</small></dd></div>';
+    const row=({id,label,value,cleanliness})=>{
+      const low=Math.min(Number(value)||0,Number(cleanliness)||0);
+      const lvl=low===0?'zero':low<40?'low':low<80?'mid':'high';
+      return '<div class="m3174-health-card" data-m3174-health="'+id+'" data-health-level="'+lvl+'">'+
+        '<dt>'+label+'健康度</dt><dd><strong>'+value+'</strong><small> / 100</small></dd>'+
+        '<dt class="m3179-clean-label">整洁度</dt><dd class="m3179-clean-value"><b>'+cleanliness+'</b><small> / 100</small></dd></div>';
+    };
     return '<details id="m3174ProfileHealth" class="profile-fold county-plan" open>'+
       '<summary>状态值</summary><div class="m3174-health-sections">'+
       '<dl class="m3174-health-overall">'+row({id:'overall',label:'个人',value:overall,cleanliness:overallCleanliness})+'</dl>'+

@@ -102,6 +102,12 @@
 .m3174-health-card dt,.m3174-health-card dd { margin:0; overflow-wrap:anywhere; }
 .m3174-health-card dt,.m3174-health-card small { font-size:.86rem; }
 .m3174-health-card strong { color:#245b4c; font-size:1.13rem; font-variant-numeric:tabular-nums; }
+.m3174-health-card[data-health-level="zero"] { background:#fdf3f2; border-color:#dfada8; }
+.m3174-health-card[data-health-level="zero"] strong,
+.m3174-health-card[data-health-level="zero"] .m3179-clean-value b { color:#a01c1c; }
+.m3174-health-card[data-health-level="low"] { background:#fdf8ea; border-color:#dfc88b; }
+.m3174-health-card[data-health-level="low"] strong,
+.m3174-health-card[data-health-level="low"] .m3179-clean-value b { color:#8c5a08; }
 .m3174-health-status { list-style:none; display:flex; flex-wrap:wrap; gap:.4rem; padding:0; margin:0; }
 .m3174-health-status li { padding:.35rem .55rem; border-radius:.45rem; background:#ede9db; color:#504034; }
 .m3174-health-status .m3174-health-warn { background:#faece6; color:#914339; }

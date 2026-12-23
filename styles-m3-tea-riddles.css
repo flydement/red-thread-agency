@@ -138,6 +138,26 @@
   background: linear-gradient(90deg, #b8252a 0%, #d48c29 100%);
   transition: width 0.25s ease;
 }
+.m3tr-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.m3tr-hint-btn {
+  min-height: 28px;
+  padding: 2px 9px;
+  font-size: 0.76rem;
+  border-color: #c8a256;
+  color: #7c5206;
+  background: #fdf6e3;
+}
+.m3tr-opt--eliminated {
+  opacity: 0.55;
+  text-decoration: line-through;
+  background: #eee7db !important;
+  color: #7c6c5d !important;
+}
 .m3tr-back-btn {
   min-height: 32px;
   padding: 3px 10px;
