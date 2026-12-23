@@ -511,6 +511,35 @@
     profile.health174={...profile.health174,activeClinicQueue:nextQueue,curedCount:prevCured+completed.length};
     return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},advanced,completed,totalCost};
   }
+  const DAILY_REHAB_FEE=80;
+  function dailyRehab(e,profile,partIds,today){
+    if(!e||!profile)return {undo:()=>{},applied:[],totalCost:0,changes:[]};
+    const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
+    const partsObj=raw.parts&&typeof raw.parts==='object'&&!Array.isArray(raw.parts)?{...raw.parts}:{};
+    const current=read(e,profile.id);
+    const wanted=new Set(Array.isArray(partIds)?partIds:[]);
+    const applied=[],changes=[];
+    for(const p of (current?.parts||[])){
+      if(!wanted.has(p.id))continue;
+      const curVal=bound(p.value);
+      if(curVal<1||curVal>=100)continue;
+      const nextVal=Math.min(100,curVal+25);
+      partsObj[p.id]=nextVal;
+      applied.push(p.label||p.id);
+      changes.push({id:p.id,label:p.label||p.id,before:curVal,after:nextVal});
+    }
+    const dayVal=(today!==undefined&&today!==null)?today:(e?.state?.day??0);
+    if(applied.length){
+      profile.health174={...raw,parts:partsObj,lastClinicCareDay:dayVal};
+    }
+    return {
+      undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},
+      applied,
+      totalCost:applied.length*DAILY_REHAB_FEE,
+      changes
+    };
+  }
+  const lastClinicCareDay=(e,id)=>stored(e,id)?.lastClinicCareDay;
   const curedCount=(e,id)=>Number(stored(e,id)?.curedCount)||0;
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,curedCount,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,curedCount,lastClinicCareDay,DAILY_REHAB_FEE,dailyRehab,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
 })();

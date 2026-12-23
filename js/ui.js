@@ -3958,7 +3958,9 @@
         const isCloseLike = (btn, allowBack = false) => {
           const txt = (btn.textContent || '').trim();
           const aria = btn.getAttribute('aria-label') || '';
-          if (txt === '关闭' || txt === '×' || txt === '✕' || btn.hasAttribute('data-modal-close') || aria.includes('关闭')) return true;
+          if (txt === '关闭' || txt === '×' || txt === '✕' || txt === '离开' || /^离开\s*[×✕]?$/.test(txt) ||
+              btn.hasAttribute('data-modal-close') || btn.hasAttribute('data-leave') || btn.classList.contains('scene-leave') ||
+              aria.includes('关闭') || aria.includes('离开')) return true;
           return allowBack && (txt === '返回' || /^返回/.test(txt) || aria.includes('返回'));
         };
         const hasClose = [...sheet.querySelectorAll('button')].some(btn => isCloseLike(btn, false)) ||

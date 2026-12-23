@@ -638,16 +638,50 @@
         '<p class="item-desc">最长疗程 '+consult.maxDays+' 天 · 单日预估 '+cash(consult.dailyCost)+' · 剩余总计约 '+cash(consult.estTotalCost)+'</p>'+
         (consult.toAdd.length?'<button type="button" class="btn-primary" data-clinic-submit-plan>一键提交治疗方案（'+consult.toAdd.length+' 项）</button>':'<p class="item-desc">匹配项目已全部在治疗队列中。</p>')
       :'<p class="item-desc">当前未检出需要华佗诊所疗程处理的特殊状态或归零部位。</p>';
+    const clinicProgressPct=activePlan.count?Math.max(0,Math.min(100,(()=>{
+      const items=Array.isArray(activePlan.items)?activePlan.items:[];
+      if(!items.length)return activePlan.doneToday?100:0;
+      const doneSum=items.reduce((s,it)=>s+Math.max(0,(Number(it.days)||1)-(Number(it.remaining)||0)),0);
+      const totalSum=items.reduce((s,it)=>s+Math.max(1,Number(it.days)||1),0);
+      return totalSum?Math.round((doneSum/totalSum)*100):0;
+    })())):0;
+    const clinicDoneBanner=(activePlan.count&&activePlan.doneToday)?'<div class="m3231-clinic-done" data-m3231-clinic-done="1">'+
+      '<span>今日疗程已完成，明日可继续推进</span>'+
+      '<div class="m3231-clinic-done-actions">'+
+        '<button type="button" class="btn-subtle" data-m3231-go-street onclick="window.M3225DailyBrief?.navigate?.(\'\')">返回街面</button>'+
+        '<button type="button" class="btn-subtle" data-m3231-go-bath onclick="window.M3225DailyBrief?.navigate?.(\'bathhouse\')">去澡堂</button>'+
+      '</div></div>':'';
+    const clinicProgressHtml=activePlan.count?'<div class="m3231-clinic-progress" data-m3231-clinic-pct="'+clinicProgressPct+'">'+
+      '<div class="m3226-rep-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+clinicProgressPct+'">'+
+        '<span class="m3226-rep-fill" style="width:'+clinicProgressPct+'%;"></span>'+
+      '</div></div>':'';
+    const rehabFee=Number(health?.DAILY_REHAB_FEE)||80;
+    const rehabParts=adult(actor)?(health?.read(e,actor.id)?.parts||[]):[];
+    const rehabEligible=rehabParts.filter(pt=>pt.value>=1&&pt.value<100);
+    const dailyRehabBox=adult(actor)?'<form id="m3232DailyRehab" class="county-plan m3232-rehab-box">'+
+      '<h3 class="section-heading">日常康复</h3>'+
+      '<p class="item-desc">可多选未满部位，'+cash(rehabFee)+'/部位，恢复 +25 健康度（上限 100）。归零部位需走多天疗程。</p>'+
+      '<div class="m3224-scrub-toolbar"><button type="button" class="btn-subtle" data-rehab-select-eligible'+(rehabEligible.length?'':' disabled')+'>'+(rehabEligible.length?'一键勾选未满部位':'均无需日常康复')+'</button></div>'+
+      '<div class="m3-common-grid-2 m3232-rehab-grid">'+rehabParts.map(pt=>{
+        const eligible=pt.value>=1&&pt.value<100;
+        const tierCls=pt.value===0?'m3231-clean-zero':(pt.value<100?'m3231-clean-mid':'m3231-clean-full');
+        const sub=pt.value===0?'需走多天疗程':(pt.value===100?'已满无需恢复':'可恢复 → '+Math.min(100,pt.value+25)+'/100');
+        return '<label class="m3232-rehab-item '+tierCls+'" data-rehab-health="'+pt.value+'"><input type="checkbox" name="rehabPart" value="'+safe(ui,pt.id)+'"'+(eligible?'':' disabled')+'><span><strong>'+safe(ui,pt.label)+'</strong><small class="'+tierCls+'">健康度 '+pt.value+'/100 · '+sub+'</small></span></label>';
+      }).join('')+'</div>'+
+      '<p id="m3232RehabQuote" class="item-desc" role="status"></p>'+
+      '<button type="submit" class="btn-jade m3232-rehab-submit" data-rehab-submit disabled>办理日常康复</button>'+
+      '</form>':'';
     const autoConsultBox=adult(actor)?'<section class="county-plan" id="m32187ClinicFlow" style="display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;box-sizing:border-box;">'+
       '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">'+
       '<button type="button" class="btn-subtle" data-clinic-consult>自动问诊'+(consult.items.length?' · '+consult.items.length+' 项待治':'')+'</button>'+
       (activePlan.count?'<button type="button" class="btn-primary" data-clinic-advance '+(activePlan.doneToday?'disabled':'')+'>治疗中 · '+activePlan.count+' 项 · 剩 '+activePlan.maxRemaining+' 天'+(activePlan.doneToday?'（今日已打卡）':' · 今日 '+cash(activePlan.todayCost))+'</button>':'')+
       '</div>'+
-      '<div id="m32187ConsultResult" hidden>'+consultSummaryHtml+'</div></section>':'';
+      clinicProgressHtml+clinicDoneBanner+
+      '<div id="m32187ConsultResult" hidden>'+consultSummaryHtml+'</div></section>'+dailyRehabBox:'';
     const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/'+energyCap(actor.id)+'）。':'');
     const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
-      '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+(adult(actor)?' · <span class="m3-common-badge" data-m3225-cured="'+(health?.curedCount?.(e,actor.id)||0)+'">累计康复 '+(health?.curedCount?.(e,actor.id)||0)+' 次</span>':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+(adult(actor)?' · <span class="m3-common-badge m3231-cured-pill" data-m3225-cured="'+(health?.curedCount?.(e,actor.id)||0)+'">累计康复 '+(health?.curedCount?.(e,actor.id)||0)+' 次</span>':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
       autoConsultBox+
       catalogSection('clinic-energy','急救与精力恢复',
         item(ui,actor,terms.revive,reviveReason)+item(ui,actor,terms.recovery,recoveryReason))+
@@ -691,6 +725,45 @@
           const box=root.querySelector('#m32187ConsultResult');
           if(box)box.hidden=!box.hidden;
         });
+        const rehabForm=root.querySelector('#m3232DailyRehab');
+        if(rehabForm&&health?.dailyRehab){
+          const quoteEl=rehabForm.querySelector('#m3232RehabQuote');
+          const submitBtn=rehabForm.querySelector('[data-rehab-submit]');
+          const chosenRehab=()=>[...rehabForm.querySelectorAll('input[name="rehabPart"]:checked:not(:disabled)')].map(i=>i.value);
+          const syncRehab=()=>{
+            const ids=chosenRehab(),cost=ids.length*rehabFee,bal=api().balance(actor.id,'personal');
+            if(!ids.length){
+              if(quoteEl)quoteEl.textContent=rehabEligible.length?'请选择要恢复的部位。':'当前没有需要日常康复的部位。';
+              if(submitBtn)submitBtn.disabled=true;
+              return;
+            }
+            if(quoteEl)quoteEl.textContent='已选 '+ids.length+' 处，共需 '+cash(cost)+(bal<cost?'（个人钱包余额不足）':'。');
+            if(submitBtn)submitBtn.disabled=false;
+          };
+          rehabForm.querySelector('[data-rehab-select-eligible]')?.addEventListener('click',()=>{
+            rehabForm.querySelectorAll('input[name="rehabPart"]:not(:disabled)').forEach(i=>{i.checked=true;});
+            syncRehab();
+          });
+          rehabForm.addEventListener('change',syncRehab);
+          rehabForm.addEventListener('submit',event=>{
+            event.preventDefault();
+            if(!root.isConnected||!sameActor(actor)||e.state!==state||submitBtn?.disabled)return;
+            const ids=chosenRehab();if(!ids.length)return;
+            const cost=ids.length*rehabFee,model=api(),before=p.personalBalance;
+            if(cost>0&&!model.pay(cost,actor.id,{source:'personal'})){
+              again({ok:false,msg:'个人钱包余额不足（需 '+cash(cost)+'），未扣款。'});return;
+            }
+            let res,ok=false;
+            try{res=health.dailyRehab(e,p,ids,day());ok=Boolean(res&&res.applied.length)&&model.save()!==false;}catch{}
+            if(!ok){
+              res?.undo?.();p.personalBalance=before;
+              again({ok:false,msg:'存档失败或无可恢复部位，未扣款。'});return;
+            }
+            ui.renderAll?.();
+            again({ok:true,msg:'已完成日常康复（支付 '+cash(res.totalCost)+'）：'+res.changes.map(c=>c.label+' '+c.before+'→'+c.after).join('、')+'。'});
+          });
+          syncRehab();
+        }
         root.querySelector('[data-clinic-submit-plan]')?.addEventListener('click',event=>{
           if(!root.isConnected||!sameActor(actor)||e.state!==state||event.currentTarget.disabled)return;
           const model=api(),res=health.submitClinicPlan(e,p,consult.toAdd.map(x=>x.id));
@@ -2176,10 +2249,13 @@
         (notice?.scrubReceipt?bathScrubReceipt(ui,notice.scrubReceipt):'')+
         '<form id="m3183BathScrub" class="county-plan"><h3 class="section-heading">指定部位清洁</h3>'+
         '<p class="item-desc">可多选，'+cash(bathScrubFee)+'/处。所选部位整洁度回满，不改变个人整洁度或健康度。</p>'+
-        '<div class="m3224-scrub-toolbar"><button type="button" class="btn-subtle" data-scrub-select-dirty'+(value.parts.some(p=>p.cleanliness<100)?'':' disabled')+'>一键勾选所有脏部位</button></div>'+
-        '<div class="m3183-bath-parts">'+value.parts.map(p=>'<label><input type="checkbox" name="part" value="'+p.id+'"'+
-          (p.cleanliness===100?' disabled':'')+'><span><strong>'+p.label+'</strong><small>整洁度 '+p.cleanliness+'/100'+
-          (p.cleanliness===100?' · 已干净':'')+'</small></span></label>').join('')+'</div>'+
+        '<div class="m3224-scrub-toolbar"><button type="button" class="btn-subtle" data-scrub-select-dirty'+(value.parts.some(p=>p.cleanliness<100)?'':' disabled')+'>'+(value.parts.some(p=>p.cleanliness<100)?'一键勾选所有脏部位':'已全部干净')+'</button></div>'+
+        '<div class="m3183-bath-parts">'+value.parts.map(p=>{
+          const tierCls=p.cleanliness===0?'m3231-clean-zero':(p.cleanliness<100?'m3231-clean-mid':'m3231-clean-full');
+          return '<label class="'+tierCls+'" data-cleanliness="'+p.cleanliness+'"><input type="checkbox" name="part" value="'+p.id+'"'+
+            (p.cleanliness===100?' disabled':'')+'><span><strong>'+p.label+'</strong><small class="'+tierCls+'">整洁度 '+p.cleanliness+'/100'+
+            (p.cleanliness===100?' · 已干净':'')+'</small></span></label>';
+        }).join('')+'</div>'+
         '<p id="m3183BathQuote" class="item-desc" role="status"></p><button type="submit" class="btn-primary" disabled>付费清洁</button>'+
         '</form><div class="county-plan"><h3 class="section-heading">全身清洁</h3>'+
         '<p class="item-desc">'+(dirty()?safe(ui,[{label:'个人',cleanliness:value.overallCleanliness},...value.parts].filter(p=>p.cleanliness<100).map(p=>p.label+' '+p.cleanliness+'→100').join('；')):'个人和各部位整洁度已满。')+'</p>'+

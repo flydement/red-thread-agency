@@ -61,13 +61,24 @@
       hint:cleanDone?'各部位整洁度已达标，保持日常护理即可。':'保持各部位整洁度 80 以上且无归零伤病。'
     };
 
-    // 2. 完成 1 次诊所打卡/保养
+    // 2. 完成 1 次诊所打卡/保养（含今日疗程打卡或今日日常康复）
+    const activePlan=e&&actorId?health?.activeClinicState?.(e,actorId):null;
+    const rawCareDay=e&&actorId?(health?.lastClinicCareDay?.(e,actorId)??e?.state?.n2?.profiles?.['p:'+actorId]?.health174?.lastClinicCareDay):undefined;
+    const curDay=e?.state?.day??e?.day;
+    const didRehabToday=rawCareDay!==undefined&&rawCareDay!==null&&curDay!==undefined&&curDay!==null&&rawCareDay===curDay;
+    const didCheckinToday=Boolean(activePlan?.doneToday&&(Number(activePlan?.count)||0)>0);
     let careDone=false;
-    let careHint='完成 1 次诊所打卡或清洁保养即可达成。';
-    if(info.clinicPending>0){
-      careHint='仍有 '+info.clinicPending+' 项待打卡疗程，打卡后即达成。';
+    let careHint='完成 1 次诊所打卡、日常康复或清洁保养即可达成。';
+    if(didRehabToday){
+      careDone=true;
+      careHint='今日已完成日常康复保养，健康度稳步恢复。';
+    }else if(didCheckinToday){
+      careDone=true;
+      careHint='今日已完成多天疗程打卡，明日可继续推进。';
+    }else if(info.clinicPending>0){
+      careHint='仍有 '+info.clinicPending+' 项待打卡疗程，打卡或办理日常康复即可达成。';
     }else if(info.treatable>0){
-      careHint='检测到 '+info.treatable+' 项待调养伤病，前往华佗问诊可提升健康。';
+      careHint='检测到 '+info.treatable+' 项待调养伤病，可前往华佗问诊或办理日常康复。';
     }else if(info.curedCount>0){
       careDone=true;
       careHint='已完成诊所调养与康复打卡，保持规律作息。';

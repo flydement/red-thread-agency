@@ -232,7 +232,7 @@
         </div>
         <div class="n2-dialogue-body">
           <div class="n2-peer-art">${art(p)}</div>
-          <div class="n2-peer-name"><h2>${esc(title)}</h2><p class="item-desc">${esc(meta)}</p>
+          <div class="n2-peer-name"><h2>${esc(title)}</h2><p class="item-desc m3233-peer-meta">${String(meta||'').split(' · ').filter(Boolean).map(seg=>/^(感情|好感|熟悉|熟悉度|满意度|契合)\s*\d+/.test(seg)?`<span class="m3233-meta-stat">${esc(seg)}</span>`:`<span class="m3233-meta-part">${esc(seg)}</span>`).join('<span class="m3233-meta-dot" aria-hidden="true">·</span>')}</p>
           ${Number.isFinite(value)?`<div class="n2-rapport"><span>${esc(label)} ${value}/100</span><progress max="100" value="${value}"></progress></div>`:''}</div>
           <div class="n2-lines" aria-live="polite">
             ${ask&&actor?`<div class="n2-mine"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(actor,{mode:'avatar',decorative:true})}</span><span>${esc(ask)}</span></div>`:''}

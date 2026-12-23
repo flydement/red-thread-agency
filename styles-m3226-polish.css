@@ -407,3 +407,280 @@
     transform:none;
   }
 }
+
+/* M3.231 + M3.232: fix .btn-jade width:100% overflow in flex rows, settlement echo, clinic rehab grid & bathhouse color tiers */
+.m3225-brief,
+.m3226-rep-card,
+.m3228-chip-bar,
+.m3228-goals-fold,
+.m3229-trend-bar,
+.m3226-action-row {
+  box-sizing:border-box;
+  max-width:100%;
+  overflow:hidden;
+}
+
+.m3225-brief-row,
+.m3226-action-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  width:100%;
+  box-sizing:border-box;
+}
+.m3225-brief-row > span,
+.m3230-action-text {
+  flex:1 1 auto;
+  min-width:0;
+  white-space:normal;
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
+.m3225-brief-row > button,
+.m3226-action-btn,
+.m3229-trend-btn,
+.m3225-settlement-bar > button,
+.m3231-clinic-done-actions > button {
+  width:auto !important;
+  flex:0 0 auto;
+  white-space:nowrap;
+  max-width:100%;
+  min-height:36px;
+  box-sizing:border-box;
+}
+
+.m3231-settlement-meta {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  width:100%;
+  font-size:12.5px;
+  line-height:1.35;
+}
+.m3231-settlement-rep {
+  font-weight:600;
+  color:var(--m3226-ink);
+}
+.m3231-cured-pill {
+  background:linear-gradient(90deg, var(--m3226-jade) 0%, #3d8c6f 60%, var(--m3226-cinnabar) 100%);
+  color:#fff;
+  border-radius:999px;
+}
+.m3231-clinic-progress {
+  width:100%;
+  padding:2px 0;
+}
+.m3231-clinic-done {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:8px 10px;
+  border-radius:10px;
+  border:1px solid rgba(31, 111, 82, 0.22);
+  background:var(--m3226-jade-soft);
+  color:var(--m3226-jade);
+  font-size:12.5px;
+  font-weight:600;
+  line-height:1.35;
+}
+.m3231-clinic-done-actions {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.m3231-clinic-done-actions > button {
+  padding:5px 10px;
+  border-radius:10px;
+  font-size:12.5px;
+}
+
+.m3232-rehab-box {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  box-sizing:border-box;
+  max-width:100%;
+}
+.m3232-rehab-grid {
+  gap:7px;
+}
+.m3232-rehab-item {
+  display:flex;
+  align-items:flex-start;
+  gap:6px;
+  padding:7px 8px;
+  border-radius:10px;
+  border:1px solid var(--m3226-border);
+  background:rgba(255, 252, 246, 0.78);
+  box-sizing:border-box;
+  min-width:0;
+}
+.m3232-rehab-item input[type="checkbox"] {
+  flex:0 0 auto;
+  margin-top:2px;
+}
+.m3232-rehab-item span {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+  font-size:12.5px;
+  line-height:1.3;
+}
+.m3232-rehab-item strong {
+  font-size:13px;
+  color:var(--m3226-ink);
+}
+.m3232-rehab-submit {
+  width:auto !important;
+  align-self:flex-start;
+  min-height:38px;
+  padding:7px 14px;
+  border-radius:10px;
+}
+
+.m3183-bath-parts label.m3231-clean-zero,
+.m3232-rehab-item.m3231-clean-zero {
+  border-color:rgba(184, 37, 42, 0.35);
+  background:rgba(250, 234, 234, 0.55);
+}
+.m3183-bath-parts label.m3231-clean-mid,
+.m3232-rehab-item.m3231-clean-mid {
+  border-color:rgba(154, 93, 16, 0.28);
+  background:rgba(253, 243, 227, 0.5);
+}
+.m3183-bath-parts label.m3231-clean-full,
+.m3232-rehab-item.m3231-clean-full {
+  border-color:rgba(31, 111, 82, 0.24);
+  background:rgba(232, 243, 238, 0.5);
+}
+.m3183-bath-parts small.m3231-clean-zero,
+.m3232-rehab-item small.m3231-clean-zero { color:var(--m3226-cinnabar); font-weight:600; }
+.m3183-bath-parts small.m3231-clean-mid,
+.m3232-rehab-item small.m3231-clean-mid { color:var(--m3226-amber); font-weight:600; }
+.m3183-bath-parts small.m3231-clean-full,
+.m3232-rehab-item small.m3231-clean-full { color:var(--m3226-jade); font-weight:600; }
+
+@media (max-width:360px) {
+  .m3226-action-row,
+  .m3229-trend-bar {
+    flex-direction:column;
+    align-items:stretch;
+  }
+  .m3226-action-row > button,
+  .m3229-trend-bar > button {
+    align-self:flex-end;
+    width:auto !important;
+  }
+  .m3232-rehab-submit {
+    width:100% !important;
+    align-self:stretch;
+  }
+}
+
+/* M3.233: scene dialogue & settlement card polish (1000159326.jpg) */
+.m3233-peer-meta {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:4px 5px;
+  font-size:12.5px;
+  line-height:1.4;
+  margin-top:3px;
+}
+.m3233-meta-part {
+  white-space:normal;
+}
+.m3233-meta-dot {
+  color:var(--m3226-muted, #6b5c4d);
+  opacity:0.7;
+}
+.m3233-meta-stat {
+  display:inline-flex;
+  align-items:center;
+  white-space:nowrap;
+  padding:1px 7px;
+  border-radius:999px;
+  font-size:12.5px;
+  font-weight:600;
+  line-height:1.25;
+  color:var(--m3226-jade, #1f6f52);
+  background:rgba(31, 111, 82, 0.09);
+  border:1px solid rgba(31, 111, 82, 0.18);
+}
+
+#m3186Settlement {
+  padding:10px 12px;
+  margin-bottom:8px;
+  border-radius:12px;
+  border:1px solid rgba(130, 108, 82, 0.22);
+  box-shadow:0 2px 8px rgba(47, 36, 25, 0.06);
+  background:linear-gradient(180deg, #fcf9f2 0%, #f7f1e6 100%);
+}
+#m3186Settlement > header {
+  margin-bottom:7px;
+  gap:8px;
+}
+#m3186Settlement > header h2 {
+  font-size:15px;
+  line-height:1.25;
+}
+#m3186Settlement > header > button {
+  width:auto !important;
+  flex:0 0 auto;
+  min-height:32px;
+  padding:4px 10px;
+  font-size:12.5px;
+}
+#m3186Settlement .m3186-settlement-columns {
+  gap:7px;
+}
+#m3186Settlement .m3186-settlement-columns > section {
+  padding:7px 9px;
+  border-radius:10px;
+  border:1px solid rgba(130, 108, 82, 0.12);
+}
+
+.n2-mine {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-direction:row-reverse;
+  gap:8px;
+  line-height:1.38;
+}
+.n2-mine > span:not(.avatar-thumb) {
+  min-width:0;
+  text-align:right;
+}
+.n2-mine .avatar-thumb {
+  width:32px;
+  height:32px;
+  flex:0 0 32px;
+  border-radius:50%;
+  overflow:hidden;
+}
+
+.n2-dialogue-controls {
+  padding-bottom:max(56px, calc(env(safe-area-inset-bottom, 0px) + 48px));
+}
+.toast-stack {
+  right:12px;
+  left:12px;
+  bottom:max(10px, env(safe-area-inset-bottom, 0px));
+  align-items:flex-end;
+  gap:6px;
+}
+.toast-msg {
+  padding:6px 11px;
+  font-size:12.5px;
+  line-height:1.3;
+  max-width:min(340px, 100%);
+  background-color:rgba(29, 22, 20, 0.88);
+  box-shadow:0 4px 14px rgba(0, 0, 0, 0.24);
+}

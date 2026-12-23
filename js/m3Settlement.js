@@ -182,10 +182,29 @@
     }
     receipt.append(grid);
     const eRef=window.GameEngine,actorRef=id&&eRef?.state?.members?.find(m=>m?.id===id)||window.N2?.lookup?.(id);
+    const isAdultActor=Boolean(actorRef&&Number(actorRef.age)>=18);
     const bonus=actorRef?window.M3225Bonus?.evaluate(eRef,actorRef):null;
     const brief=id?window.M3225DailyBrief?.scan(eRef,id):null;
-    if((bonus&&bonus.note)||(brief&&(brief.treatable>0||brief.clinicPending>0||brief.zeroClean>0))){
+    const rep=isAdultActor&&window.M3226AgencyPulse?.reputation?window.M3226AgencyPulse.reputation(eRef,actorRef):null;
+    const trend=window.M3229MarketTrend?.today?.(eRef)||null;
+    const trendMatched=Boolean(isAdultActor&&trend&&window.M3229MarketTrend?.isMatch?.(trend,eRef,actorRef));
+    if((bonus&&bonus.note)||(brief&&(brief.treatable>0||brief.clinicPending>0||brief.zeroClean>0))||rep||trendMatched){
       const bar=el('div');bar.className='m3225-settlement-bar';
+      if(rep||trendMatched){
+        const meta=el('div');meta.className='m3231-settlement-meta';
+        if(rep){
+          const repText='口碑 · '+rep.tier+(rep.nextTier?' · 下一档 '+rep.progress+'%':' · 已达顶档');
+          const repSpan=el('span',repText);repSpan.className='m3231-settlement-rep';
+          repSpan.dataset.m3231Rep=rep.tier;
+          meta.append(repSpan);
+        }
+        if(trendMatched){
+          const matchPill=el('span','今日契合');matchPill.className='m3230-match-pill';
+          matchPill.dataset.m3231SettlementMatch='1';
+          meta.append(matchPill);
+        }
+        bar.append(meta);
+      }
       if(bonus&&bonus.note){
         const tip=el('span',bonus.badge||bonus.note);
         tip.className=bonus.status==='peak'?'m3225-tip-peak':'m3225-tip-warn';
@@ -195,13 +214,13 @@
       if(brief&&(brief.treatable>0||brief.clinicPending>0)){
         const goClinic=el('button','去华佗问诊');goClinic.type='button';goClinic.className='btn-jade';
         goClinic.dataset.m3225SettlementClinic='true';
-        goClinic.onclick=()=>{dismiss();window.N2Street?.openShop?.(window.GameUI,'clinic');};
+        goClinic.onclick=()=>{dismiss();if(window.M3225DailyBrief?.navigate)window.M3225DailyBrief.navigate('clinic');else window.N2Street?.openShop?.(window.GameUI,'clinic');};
         bar.append(goClinic);
       }
       if(brief&&brief.zeroClean>0){
         const goBath=el('button','去澡堂清洁');goBath.type='button';goBath.className='btn-subtle';
         goBath.dataset.m3225SettlementBath='true';
-        goBath.onclick=()=>{dismiss();window.N2Street?.openShop?.(window.GameUI,'bathhouse');};
+        goBath.onclick=()=>{dismiss();if(window.M3225DailyBrief?.navigate)window.M3225DailyBrief.navigate('bathhouse');else window.N2Street?.openShop?.(window.GameUI,'bathhouse');};
         bar.append(goBath);
       }
       receipt.append(bar);
