@@ -1,6 +1,33 @@
 'use strict';
 (()=>{
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const VALID_SHOPS=new Set(['clinic','bathhouse','hongxing','hotel','shop','salon','careers','school','pawn','beauty','clothing','red-workshop','gallery','archive','category-school']);
+
+  function navigate(target){
+    const ui=window.GameUI;
+    const street=window.N2Street;
+    const shopId=VALID_SHOPS.has(target)?target:'';
+    if(!street){
+      ui?.toast?.('当前入口暂不可用，请从商业街进入。','warn');
+      return false;
+    }
+    try{
+      if(shopId&&typeof street.openShop==='function'){
+        street.openShop(ui,shopId);
+        return true;
+      }
+      if(typeof street.open==='function'){
+        street.open(ui,shopId);
+        return true;
+      }
+    }catch(_err){
+      ui?.toast?.('打开入口失败，请稍后重试。','warn');
+      return false;
+    }
+    ui?.toast?.('当前入口暂不可用，请从商业街进入。','warn');
+    return false;
+  }
+
   function scan(e,actorId){
     const health=window.M3174ProfileHealth;
     if(!e||!actorId||!health)return {clinicPending:0,dirtyParts:0,zeroClean:0,zeroHealth:0,treatable:0,curedCount:0,total:0};
@@ -41,6 +68,7 @@
     const info=scan(e,actorId);
     const list=[];
     const resolved=actor||window.M3226AgencyPulse?.resolveActor?.(e,actorId)||null;
+    const isMinor=Boolean(resolved&&resolved.age!==undefined&&resolved.age!==null&&resolved.age!==''&&Number(resolved.age)<18);
     const energy=readEnergy(e,resolved);
     if(info.clinicPending>0){
       list.push({
@@ -50,7 +78,7 @@
         label:'去打卡',
         target:'clinic',
         btnClass:'btn-jade',
-        action:"window.N2Street?.openShop?.(window.GameUI,'clinic')"
+        action:"window.M3225DailyBrief?.navigate?.('clinic')"
       });
     }
     if(info.zeroHealth>0||info.treatable>0){
@@ -61,7 +89,7 @@
         label:'去华佗',
         target:'clinic',
         btnClass:'btn-jade',
-        action:"window.N2Street?.openShop?.(window.GameUI,'clinic')"
+        action:"window.M3225DailyBrief?.navigate?.('clinic')"
       });
     }
     if(info.zeroClean>0||info.dirtyParts>0){
@@ -72,7 +100,7 @@
         label:'去搓澡',
         target:'bathhouse',
         btnClass:'btn-subtle',
-        action:"window.N2Street?.openShop?.(window.GameUI,'bathhouse')"
+        action:"window.M3225DailyBrief?.navigate?.('bathhouse')"
       });
     }
     if(energy!==null&&energy<30){
@@ -80,21 +108,21 @@
         key:'low-energy',
         priority:4,
         text:'精力偏低（'+Math.round(energy)+'），宜先休息恢复',
-        label:'去休息',
-        target:'rest',
+        label:'去红星',
+        target:'hongxing',
         btnClass:'btn-subtle',
-        action:''
+        action:"window.M3225DailyBrief?.navigate?.('hongxing')"
       });
     }
-    if(!list.length){
+    if(!list.length&&!isMinor){
       list.push({
         key:'peak-ready',
         priority:5,
-        text:'全盛状态，可放心接单或安排演出',
+        text:'全盛状态，可放心安排行程或去红星补精力',
         label:'去红星',
-        target:'nightclub',
+        target:'hongxing',
         btnClass:'btn-jade',
-        action:"window.N2Street?.openShop?.(window.GameUI,'nightclub')"
+        action:"window.M3225DailyBrief?.navigate?.('hongxing')"
       });
     }
     return list.slice(0,2);
@@ -104,6 +132,7 @@
     const info=scan(e,actorId);
     const pulse=window.M3226AgencyPulse;
     const goalsMod=window.M3228WeeklyGoals;
+    const trendMod=window.M3229MarketTrend;
     const actor=pulse?.resolveActor?.(e,actorId)||null;
     const rep=pulse?.reputation?.(e,actor||actorId)||null;
     const badge=pulse?.boundaryBadge?.(e,actor||actorId)||null;
@@ -115,6 +144,8 @@
     const summaryText=chips.length?'今日状态简报 · '+chips.join(' · '):'今日状态良好 · 无待办';
     const summaryBadge=badge?'<span class="m3226-pill m3226-tone-'+esc(badge.tone)+'" data-m3226-badge="'+esc(badge.key)+'">'+esc(badge.label)+'</span>':'';
 
+    // 3-layer reading hierarchy:
+    // Layer 1: One-line profile summary chip + reputation progress card (deduplicated, no repeated care note)
     const sections=[];
     if(goalsMod?.profileChip){
       const chip=goalsMod.profileChip(e,actor||actorId);
@@ -135,31 +166,32 @@
         '</div>'
       );
     }
-    if(badge&&badge.note){
-      sections.push('<div class="m3226-care-note m3226-tone-'+esc(badge.tone)+'">'+esc(badge.note)+'</div>');
-    }
 
+    // Layer 2: Daily city trend (with 今日契合 synergy badge) + max 2 prioritized actions
+    if(trendMod?.markup){
+      const trendHtml=trendMod.markup(e,actor||actorId);
+      if(trendHtml)sections.push(trendHtml);
+    }
     const actions=suggestions(e,actorId,actor);
-    const actionRows=actions.map(item=>{
-      const btn=item.action
-        ?'<button type="button" class="'+esc(item.btnClass)+' m3226-action-btn" data-m3225-go="'+esc(item.target)+'" onclick="'+esc(item.action)+'">'+esc(item.label)+'</button>'
-        :'<span class="m3226-hint-tag">'+esc(item.label)+'</span>';
-      return '<div class="m3225-brief-row m3226-action-row" data-m3226-suggestion="'+esc(item.key)+'"><span>'+esc(item.text)+'</span>'+btn+'</div>';
-    });
-    if(actionRows.length){
+    if(actions.length){
+      const actionRows=actions.map(item=>
+        '<div class="m3225-brief-row m3226-action-row" data-m3226-suggestion="'+esc(item.key)+'">'+
+          '<span class="m3230-action-text">'+esc(item.text)+'</span>'+
+          '<button type="button" class="'+esc(item.btnClass)+' m3226-action-btn" data-m3225-go="'+esc(item.target)+'" onclick="'+esc(item.action)+'">'+esc(item.label)+'</button>'+
+        '</div>'
+      );
       sections.push('<div class="m3226-actions">'+actionRows.join('')+'</div>');
     }
+
+    // Layer 3: Collapsed stage goals fold
     if(goalsMod?.goalsMarkup){
       sections.push(goalsMod.goalsMarkup(e,actor||actorId));
     }
-    if(info.curedCount>0){
-      sections.push('<div class="m3225-brief-row m3226-cured-row"><span>累计康复 '+info.curedCount+' 次</span></div>');
-    }
 
-    return '<details class="m3-common-fold m3225-brief m3226-brief" data-m3225-brief>' +
+    return '<details class="m3-common-fold m3225-brief m3226-brief m3230-brief" data-m3225-brief>' +
       '<summary class="m3-common-fold-summary"><span class="m3-common-fold-title">'+esc(summaryText)+'</span>'+summaryBadge+'</summary>' +
       '<div class="m3225-brief-body m3226-brief-body">'+sections.join('')+'</div></details>';
   }
-  window.M3225DailyBrief=Object.freeze({scan,suggestions,briefMarkup});
+  window.M3225DailyBrief=Object.freeze({scan,suggestions,navigate,briefMarkup});
   window.M3225Bonus=Object.freeze({evaluate});
 })();
