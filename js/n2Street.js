@@ -658,14 +658,23 @@
     const rehabFee=Number(health?.DAILY_REHAB_FEE)||80;
     const rehabParts=adult(actor)?(health?.read(e,actor.id)?.parts||[]):[];
     const rehabEligible=rehabParts.filter(pt=>pt.value>=1&&pt.value<100);
+    const rehabCareDay=adult(actor)?(health?.lastClinicCareDay?.(e,actor.id)??p.health174?.lastClinicCareDay):undefined;
+    const rehabDoneToday=rehabCareDay!==undefined&&rehabCareDay!==null&&rehabCareDay===day();
+    const clinicAllWell=adult(actor)&&rehabParts.length>0&&rehabParts.every(pt=>pt.value===100)&&!consult.items.length&&!activePlan.count;
+    const allWellBanner=clinicAllWell?'<div class="m3231-clinic-done m3234-all-well" data-m3234-all-well="1">'+
+      '<span>状态满格，无需问诊或康复</span>'+
+      '<button type="button" class="btn-subtle" data-m3234-go-street onclick="window.M3225DailyBrief?.navigate?.(\'\')">返回街面</button>'+
+      '</div>':'';
     const dailyRehabBox=adult(actor)?'<form id="m3232DailyRehab" class="county-plan m3232-rehab-box">'+
-      '<h3 class="section-heading">日常康复</h3>'+
+      '<div class="m3234-rehab-head"><h3 class="section-heading">日常康复</h3>'+(rehabDoneToday?'<span class="m3234-rehab-done-pill" data-m3234-rehab-today="1">今日已保养</span>':'')+'</div>'+
+      allWellBanner+
       '<p class="item-desc">可多选未满部位，'+cash(rehabFee)+'/部位，恢复 +25 健康度（上限 100）。归零部位需走多天疗程。</p>'+
       '<div class="m3224-scrub-toolbar"><button type="button" class="btn-subtle" data-rehab-select-eligible'+(rehabEligible.length?'':' disabled')+'>'+(rehabEligible.length?'一键勾选未满部位':'均无需日常康复')+'</button></div>'+
       '<div class="m3-common-grid-2 m3232-rehab-grid">'+rehabParts.map(pt=>{
         const eligible=pt.value>=1&&pt.value<100;
         const tierCls=pt.value===0?'m3231-clean-zero':(pt.value<100?'m3231-clean-mid':'m3231-clean-full');
-        const sub=pt.value===0?'需走多天疗程':(pt.value===100?'已满无需恢复':'可恢复 → '+Math.min(100,pt.value+25)+'/100');
+        const nextVal=Math.min(100,pt.value+25);
+        const sub=pt.value===0?'需走多天疗程':(pt.value===100?'已满无需恢复':pt.value+' → '+nextVal);
         return '<label class="m3232-rehab-item '+tierCls+'" data-rehab-health="'+pt.value+'"><input type="checkbox" name="rehabPart" value="'+safe(ui,pt.id)+'"'+(eligible?'':' disabled')+'><span><strong>'+safe(ui,pt.label)+'</strong><small class="'+tierCls+'">健康度 '+pt.value+'/100 · '+sub+'</small></span></label>';
       }).join('')+'</div>'+
       '<p id="m3232RehabQuote" class="item-desc" role="status"></p>'+

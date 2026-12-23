@@ -684,3 +684,73 @@
   background-color:rgba(29, 22, 20, 0.88);
   box-shadow:0 4px 14px rgba(0, 0, 0, 0.24);
 }
+
+/* M3.234: dialogue rapport gradient, peer badge, option touch targets, rehab preview, balanced settlement columns */
+.m3234-peer-badge {
+  margin-left:2px;
+}
+.m3234-rapport-track {
+  height:7px;
+  margin-top:4px;
+}
+.n2-dialogue-controls button {
+  min-height:38px;
+  border-radius:10px;
+  overflow-wrap:anywhere;
+  transition:transform 120ms ease, opacity 120ms ease;
+}
+.n2-dialogue-controls button:active {
+  transform:scale(0.97);
+  opacity:0.9;
+}
+
+.m3234-rehab-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.m3234-rehab-head .section-heading {
+  margin:0;
+}
+.m3234-rehab-done-pill {
+  display:inline-flex;
+  align-items:center;
+  padding:2px 8px;
+  border-radius:999px;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--m3226-jade, #1f6f52);
+  background:var(--m3226-jade-soft, #e8f3ee);
+  border:1px solid rgba(31, 111, 82, 0.22);
+  white-space:nowrap;
+}
+.m3234-all-well > button {
+  width:auto !important;
+  flex:0 0 auto;
+  min-height:36px;
+  padding:5px 10px;
+  border-radius:10px;
+  font-size:12.5px;
+  white-space:nowrap;
+}
+
+#m3186Settlement .m3186-settlement-columns {
+  align-items:start;
+  gap:7px;
+}
+#m3186Settlement .m3186-settlement-columns > section {
+  padding:6px 8px;
+  background:rgba(255, 252, 246, 0.72);
+  border:1px solid rgba(130, 108, 82, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .n2-dialogue-controls button {
+    transition:none;
+  }
+  .n2-dialogue-controls button:active {
+    transform:none;
+  }
+}

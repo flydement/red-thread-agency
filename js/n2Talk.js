@@ -224,6 +224,12 @@
     sceneName=config().SCENES[sceneId]?.name,closeId='n2TalkLeave',close='离开',mood='calm',value,label='熟悉度'}={}){
     const esc=ui.escapeAttr;
     const art=q=>window.PortraitEngine.renderPortraitSVG(q,{mood,decorative:true,ignoreDivorce:true});
+    let peerBadgeHtml='';
+    try{
+      const b=window.M3226AgencyPulse?.boundaryBadge?.(window.GameEngine,p);
+      if(b&&b.label)peerBadgeHtml=`<span class="m3226-pill m3226-tone-${esc(b.tone||'jade')} m3234-peer-badge" data-m3234-peer-badge="${esc(b.key||'')}">${esc(b.label)}</span>`;
+    }catch{}
+    const rapportPct=Number.isFinite(value)?Math.max(0,Math.min(100,Math.round(value))):0;
     return `<div class="n2-dialogue">
         <div class="n2-landscape">
           <canvas aria-hidden="true" width="640" height="360" data-n2-scenery="${esc(sceneId)}"></canvas>
@@ -232,8 +238,8 @@
         </div>
         <div class="n2-dialogue-body">
           <div class="n2-peer-art">${art(p)}</div>
-          <div class="n2-peer-name"><h2>${esc(title)}</h2><p class="item-desc m3233-peer-meta">${String(meta||'').split(' · ').filter(Boolean).map(seg=>/^(感情|好感|熟悉|熟悉度|满意度|契合)\s*\d+/.test(seg)?`<span class="m3233-meta-stat">${esc(seg)}</span>`:`<span class="m3233-meta-part">${esc(seg)}</span>`).join('<span class="m3233-meta-dot" aria-hidden="true">·</span>')}</p>
-          ${Number.isFinite(value)?`<div class="n2-rapport"><span>${esc(label)} ${value}/100</span><progress max="100" value="${value}"></progress></div>`:''}</div>
+          <div class="n2-peer-name"><h2>${esc(title)}</h2><p class="item-desc m3233-peer-meta">${String(meta||'').split(' · ').filter(Boolean).map(seg=>/^(感情|好感|熟悉|熟悉度|满意度|契合)\s*\d+/.test(seg)?`<span class="m3233-meta-stat">${esc(seg)}</span>`:`<span class="m3233-meta-part">${esc(seg)}</span>`).join('<span class="m3233-meta-dot" aria-hidden="true">·</span>')}${peerBadgeHtml}</p>
+          ${Number.isFinite(value)?`<div class="n2-rapport"><span>${esc(label)} ${value}/100</span><div class="m3226-rep-track m3234-rapport-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${rapportPct}"><span class="m3226-rep-fill" style="width:${rapportPct}%;"></span></div></div>`:''}</div>
           <div class="n2-lines" aria-live="polite">
             ${ask&&actor?`<div class="n2-mine"><span class="avatar-thumb">${window.PortraitEngine.renderPortraitSVG(actor,{mode:'avatar',decorative:true})}</span><span>${esc(ask)}</span></div>`:''}
             <p class="n2-speech">${esc(line)}</p>
