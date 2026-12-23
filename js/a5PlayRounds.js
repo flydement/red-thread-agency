@@ -206,8 +206,7 @@
     if(pickPage<0)pickPage=0;
     const slice=rows.slice(pickPage*PICK_PAGE,pickPage*PICK_PAGE+PICK_PAGE);
     const multi=kind!=='peer'&&kind!=='target';
-    const chosen=multi?(pickSel[kind]||[]):[pickSel.peer||rows[0]?.id||''];
-    if(!multi&&!pickSel.peer&&rows[0])pickSel.peer=rows[0].id;
+    const chosen=multi?(pickSel[kind]||[]):[pickSel.peer].filter(Boolean);
     const cards=slice.map(p=>{
       const on=chosen.includes(p.id);
       const input=multi
@@ -726,6 +725,7 @@
     const ready=confirmed===needed&&(cur.kind==='meet'?peerIds.length>0:true)&&cats.length>0;
     root.querySelectorAll('[data-a5-meet-invite],[data-a5-venue-solo],[data-a5-venue-peer],[data-a5-cos-invite],[data-a5-online-invite]').forEach(btn=>{
       if(btn.matches('[data-a5-venue-solo]'))btn.disabled=!(cats.length&&root.querySelector('[data-a5-self-confirm][value="'+(actor()?.id||'')+'"]:checked'));
+      else if(btn.matches('[data-a5-venue-peer]'))btn.disabled=!(ready&&peerIds.length);
       else btn.disabled=!ready;
       if(btn.matches('[data-a5-venue-solo]'))btn.textContent='独自确认并结算';
       else if(btn.matches('[data-a5-venue-peer]'))btn.textContent='约人确认并结算';
@@ -2651,15 +2651,15 @@
         }
       }else{
         const venue=venues[cur.kind];
-        body+=`<div class="county-choices">
+        body+=`<div class="a5-chip-grid">
           <button type="button" class="btn-subtle" data-a5-round="talk">只交谈</button>
           <button type="button" class="btn-subtle" data-a5-round="stay">只停留</button>
           <button type="button" class="btn-subtle" data-a5-round="later">改日再来</button>
           <button type="button" class="btn-subtle" data-a5-round="leave">离开</button>
           <button type="button" class="btn-subtle" data-a5-round="cancel">取消回合</button>
         </div>
-        <p class="item-desc">按已接受分类进行。未接受的分类不会出现。可一次多选。</p>
-        <div class="a5-pick"><p class="item-desc">约人时先选对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+        <p class="item-desc">按分类进行前，约人需先点选对象。不选对象也可以独自确认。</p>
+        <div class="a5-pick">${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
         ${catPick('data-a5-venue-cat',(venue?.cats||[]).filter(c=>cats.includes(c)))}
         ${previewMarkup()}
         <div class="a5-sticky-actions">
@@ -2672,7 +2672,7 @@
       body+=`<p class="item-desc">先选一组，再看这一组里的项目。每天每类一次。拒绝后当天不能再约同一人。</p>
         <div class="a5-group-grid">${groups.map(([id,label,hint])=>`<button type="button" class="btn-subtle a5-group-btn" data-a5-round-group="${id}"><strong>${label}</strong><small>${hint}</small></button>`).join('')}</div>`;
     }else{
-      if(roundGroup==='practice'||roundGroup==='venue')body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-back>返回场所选项</button></div>`;
+      if(roundGroup==='practice'||roundGroup==='venue')body+=`<div class="a5-tabs"><button type="button" class="${roundGroup==='venue'?'btn-primary':'btn-subtle'}" data-a5-round-group="venue">场所回合</button><button type="button" class="${roundGroup==='practice'?'btn-primary':'btn-subtle'}" data-a5-round-group="practice">分类练习</button></div>`;
       if(roundGroup==='practice')body+=`<h3>分类练习</h3>
         ${cats.length?entryCards(cats.map(c=>({attr:'data-a5-practice',id:c,title:categoryNames[c]||c,hint:'经验 '+level(a.id,c)+(preferred(a.id).includes(c)?' · 偏好':'')+(training(a.id,c)?' · 在学':''),action:'开始练习'}))):'<p class="item-desc">还没有接受任何分类，请先到分类页保存接受范围。</p>'}`;
       else if(roundGroup==='venue')body+=`<h3>场所回合</h3>
@@ -2720,7 +2720,11 @@
   function bind(root,rerender){
     if(!root||typeof root.querySelectorAll!=='function')return;
     const feedback=msg=>{lastNote=msg||'';const el=root.querySelector('#a5RoundFeedback');if(el)el.textContent=lastNote;};
-    const run=(out)=>{feedback(out.msg);if(out.ok){const cur=read().rounds?.current;if(cur?.status==='done')notePlanDone(cur.meet||cur.kind);rerender?.();}};
+    const run=(out)=>{
+      const msg=String(out.msg||'');
+      feedback(msg.length>42?msg.split('。')[0]+'。详情见结算或上一回结果。':msg);
+      if(out.ok){const cur=read().rounds?.current;if(cur?.status==='done')notePlanDone(cur.meet||cur.kind);rerender?.();}
+    };
     const rememberChecks=()=>{
       const take=(kind,sel)=>{
         const visible=new Set([...root.querySelectorAll(sel)].map(el=>el.value));

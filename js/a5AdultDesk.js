@@ -744,7 +744,7 @@
     if(!activeGroup){activeGroup='daily';activeTab='home';}
     const hints={daily:'今天能玩什么',meet:'私约和其他约法',interact:'聊天、聚会和比赛',place:'今晚场所',people:'对象和分类',after:'事后和收集'};
     const groupBar=`<div class="a5-group-nav">${groups.map(([id,label])=>
-      `<button type="button" class="${activeGroup===id?'btn-primary':'btn-subtle'}" data-a5-group="${id}"><strong>${label}</strong><small>${esc(hints[id]||'')}</small></button>`).join('')}</div>`;
+      `<button type="button" class="${activeGroup===id?'btn-primary':'btn-subtle'}" data-a5-group="${id}">${label}</button>`).join('')}</div>`;
     const row=groups.find(([id])=>id===activeGroup);
     const inner=(row?.[2]||[]).map(id=>tabs.find(([key])=>key===id)).filter(Boolean);
     if(inner.length<=1)return groupBar;
@@ -765,7 +765,7 @@
       <div class="a5-status"><span>精力 ${N().getEnergy?.(a.id)??'-'}</span><span>主事件 ${used?esc(mainKinds[used.kind]||used.kind):'尚未使用'}</span><span>酒店 ${esc(hotelState())}</span></div>
       <div class="a5-play-grid">${plays.map(([id,title,where,how,state])=>`<article class="a5-play-card">
         <strong>${title}</strong><small>${where} · ${state}</small><p>${how}</p>
-        <button type="button" class="btn-subtle" data-a5-enter="${id}" ${paused&&id!=='interact'?'disabled':''}>进入${title}</button>
+        <button type="button" class="btn-subtle" data-a5-enter="${id}" ${(paused&&id!=='interact')||(id==='private'&&meetDone('private'))?'disabled':''}>${id==='private'&&meetDone('private')?'今日已处理':'进入'+title}</button>
       </article>`).join('')}</div>
       <section class="a5-after-note"><strong>完成后会怎样</strong>
         <p>先看预计消耗，确认后给出实际获得、消耗、满意度和是否再约。次数写入个人统计。结算里可直接复盘、改日或到此为止。</p>
@@ -879,11 +879,11 @@
         <button type="button" class="btn-subtle" data-a5-profile>打开本人档案</button>
       </div>
       ${[['普通分类',rows.filter(r=>ordinaryCategoryKeys.includes(r.id))],['特殊分类',rows.filter(r=>!ordinaryCategoryKeys.includes(r.id))]].map(([title,list])=>
-        `<h3>${title}</h3><div class="a5-list">${list.map(r=>`<div class="a5-row a5-cat-row">
-        <span>${esc(r.label)} · 经验 ${r.level}/100${r.learned?' · 培训 +'+r.learned:''}${r.training?' · 在学':''}</span>
-        <label><input type="checkbox" data-a5-accept value="${esc(r.id)}" ${r.accepted?'checked':''}> 接受</label>
-        <label><input type="checkbox" data-a5-prefer value="${esc(r.id)}" ${r.preferred?'checked':''}> 偏好</label>
-      </div>`).join('')}</div>`).join('')}
+        `<h3>${title}</h3><div class="a5-cat-grid">${list.map(r=>`<article class="a5-cat-card">
+        <strong>${esc(r.label)}</strong><small>经验 ${r.level}/100${r.learned?' · 培训 +'+r.learned:''}${r.training?' · 在学':''}</small>
+        <label class="a5-chip"><input type="checkbox" data-a5-accept value="${esc(r.id)}" ${r.accepted?'checked':''}> 接受</label>
+        <label class="a5-chip"><input type="checkbox" data-a5-prefer value="${esc(r.id)}" ${r.preferred?'checked':''}> 偏好</label>
+      </article>`).join('')}</div>`).join('')}
       <h3>来信分类</h3>
       <div class="a5-list">${letterTopicCounts().map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>${r.count} 封</strong></div>`).join('')}</div>
       <h3>服装分类</h3>
@@ -913,10 +913,10 @@
       </div>`;
   }
   function renderCollect(rec){
-    return `<div class="a5-list">${stamps.map(s=>{
+    return `<div class="a5-entry-grid">${stamps.map(s=>{
       const got=Boolean(rec.stamps?.[s.id]),claimed=Boolean(rec.claimed?.[s.id]);
-      return `<div class="a5-row"><span>${esc(s.label)} · ${got?'已达成':'未达成'} · ${esc(s.hint)}</span>
-        <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></div>`;
+      return `<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
+        <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></article>`;
     }).join('')}</div>`;
   }
   function render(root){
