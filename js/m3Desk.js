@@ -413,7 +413,7 @@
         ${packedCard}
         <div class="m3-metric-card">游戏天数<strong>第 ${e.state.day} 天</strong></div>
       </div>
-      ${packed?'<p class="item-desc">本机已启用压缩存储。旧版本无法直接读取，请先导出 JSON。</p>':''}
+      ${packed?`<p class="item-desc">本机已压缩至 ${(packed/1048576).toFixed(2)} MB。旧版本无法直接读取，请先导出 JSON。</p>`:''}
       ${largeWarn?'<p class="item-desc m3243-cost">存档较大，建议立即导出 JSON 文件备份。</p>':''}
       <div class="m3-chips">${button('保存当前进度','data-save')}${button('创建恢复点','data-copy')}${button('复制脱敏诊断信息','data-diag')}</div>
       <p role="status"></p><textarea data-diag-text readonly rows="6" aria-label="脱敏诊断信息" style="display:none;width:100%;box-sizing:border-box"></textarea><div data-export></div><h3>本机恢复点</h3>
