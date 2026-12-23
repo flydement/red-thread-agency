@@ -196,7 +196,7 @@
     if(rt){
       const left=Math.max(0,3-rt.answeredCount);
       const rtLabel=left>0?'茶馆灯谜 · 待猜 '+left:'茶馆灯谜 · '+rt.correctCount+'/3';
-      quickBtns.push('<button type="button" class="'+(left>0?'btn-subtle':'btn-subtle')+' m3235-quick-btn" data-m3235-open="riddles" onclick="window.M3Desk?.open?.(\'riddles\')">'+esc(rtLabel)+'</button>');
+      quickBtns.push('<button type="button" class="'+(left>0?'btn-jade':'btn-subtle')+' m3235-quick-btn" data-m3235-open="riddles" onclick="window.M3Desk?.open?.(\'riddles\')">'+esc(rtLabel)+'</button>');
     }
     if(quickBtns.length){
       sections.push('<div class="m3235-quick-row">'+quickBtns.join('')+'</div>');

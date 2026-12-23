@@ -66,12 +66,19 @@
       const month = months.get(key);
       month.income += row.income;
       month.expense += row.expense;
-      month.items.push('<li>第 '+row.day+' 天'+(row.partial?'（部分）':'')+' · 收入 '+row.income.toLocaleString()+' · 支出 '+row.expense.toLocaleString()+'</li>');
+      const incTxt = (row.income > 0 ? '+¥' : '¥') + row.income.toLocaleString();
+      const expTxt = (row.expense > 0 ? '−¥' : '¥') + row.expense.toLocaleString();
+      month.items.push('<li>第 '+row.day+' 天'+(row.partial?'（部分）':'')+' · <span class="m3243-gain">收入 '+incTxt+'</span> · <span class="m3243-cost">支出 '+expTxt+'</span></li>');
     }
     return '<details id="r453Ledger"><summary>经营流水 · 最近 360 个结算日及今日</summary>'+
       '<p>按经营统计增量汇总，包含结算时发放的奖金。旧档从升级时开始，首尾月份可能不完整。</p>'+
-      [...months].map(([key,m])=>'<details><summary>'+key+' · 净额 '+(m.income-m.expense).toLocaleString()+'</summary>'+
-        '<p>收入 '+m.income.toLocaleString()+' · 支出 '+m.expense.toLocaleString()+'</p><ol>'+m.items.join('')+'</ol></details>').join('')+'</details>';
+      [...months].map(([key,m])=>{
+        const net = m.income - m.expense;
+        const netCls = net < 0 ? 'm3243-cost' : 'm3243-gain';
+        const netTxt = (net > 0 ? '+¥' : net < 0 ? '−¥' : '¥') + Math.abs(net).toLocaleString();
+        return '<details><summary>'+key+' · <span class="'+netCls+'">净额 '+netTxt+'</span></summary>'+
+          '<p><span class="m3243-gain">收入 '+(m.income>0?'+¥':'¥')+m.income.toLocaleString()+'</span> · <span class="m3243-cost">支出 '+(m.expense>0?'−¥':'¥')+m.expense.toLocaleString()+'</span></p><ol>'+m.items.join('')+'</ol></details>';
+      }).join('')+'</details>';
   }
   function showYears(body) {
     const reports = [annual(e.state), ...(Array.isArray(e.state.annualReports) ? e.state.annualReports.filter(Boolean) : [])];
