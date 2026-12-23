@@ -669,7 +669,7 @@
       '<div class="m3234-rehab-head"><h3 class="section-heading">日常康复</h3>'+(rehabDoneToday?'<span class="m3234-rehab-done-pill" data-m3234-rehab-today="1">今日已保养</span>':'')+'</div>'+
       allWellBanner+
       '<p class="item-desc">可多选未满部位，'+cash(rehabFee)+'/部位，恢复 +25 健康度（上限 100）。归零部位需走多天疗程。</p>'+
-      '<div class="m3224-scrub-toolbar"><button type="button" class="btn-subtle" data-rehab-select-eligible'+(rehabEligible.length?'':' disabled')+'>'+(rehabEligible.length?'一键勾选未满部位':'均无需日常康复')+'</button></div>'+
+      '<div class="m3224-scrub-toolbar"><button type="button" class="btn-subtle" data-rehab-select-eligible'+(rehabEligible.length?'':' disabled')+'>'+(rehabEligible.length?'一键勾选未满部位':'均无需日常康复')+'</button>'+(rehabEligible.length>=2?'<button type="button" class="btn-subtle" data-rehab-clear>清空勾选</button>':'')+'</div>'+
       '<div class="m3-common-grid-2 m3232-rehab-grid">'+rehabParts.map(pt=>{
         const eligible=pt.value>=1&&pt.value<100;
         const tierCls=pt.value===0?'m3231-clean-zero':(pt.value<100?'m3231-clean-mid':'m3231-clean-full');
@@ -743,14 +743,22 @@
             const ids=chosenRehab(),cost=ids.length*rehabFee,bal=api().balance(actor.id,'personal');
             if(!ids.length){
               if(quoteEl)quoteEl.textContent=rehabEligible.length?'请选择要恢复的部位。':'当前没有需要日常康复的部位。';
-              if(submitBtn)submitBtn.disabled=true;
+              if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='办理日常康复';}
               return;
             }
-            if(quoteEl)quoteEl.textContent='已选 '+ids.length+' 处，共需 '+cash(cost)+(bal<cost?'（个人钱包余额不足）':'。');
-            if(submitBtn)submitBtn.disabled=false;
+            const short=cost-bal;
+            if(quoteEl)quoteEl.textContent='已选 '+ids.length+' 处，共需 '+cash(cost)+(short>0?'（个人钱包余额不足，还差 '+cash(short)+'）':'。');
+            if(submitBtn){
+              submitBtn.disabled=short>0;
+              submitBtn.textContent=short>0?'余额不足 · 需 '+cash(cost):'办理日常康复 · '+cash(cost);
+            }
           };
           rehabForm.querySelector('[data-rehab-select-eligible]')?.addEventListener('click',()=>{
             rehabForm.querySelectorAll('input[name="rehabPart"]:not(:disabled)').forEach(i=>{i.checked=true;});
+            syncRehab();
+          });
+          rehabForm.querySelector('[data-rehab-clear]')?.addEventListener('click',()=>{
+            rehabForm.querySelectorAll('input[name="rehabPart"]:checked').forEach(i=>{i.checked=false;});
             syncRehab();
           });
           rehabForm.addEventListener('change',syncRehab);

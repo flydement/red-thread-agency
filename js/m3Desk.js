@@ -215,10 +215,18 @@
       const selected=filters.read();
       matches=matches.filter(p=>window.R4PeopleFilters.matches(filterRow(p),selected));
       page = Math.min(page,Math.max(0,Math.ceil(matches.length/10)-1));
-      list.innerHTML = `<p role="status">${matches.length} 人 · 第 ${page+1} / ${Math.max(1,Math.ceil(matches.length/10))} 页</p><div class="m3-chips">` +
+      const hasQuery = Boolean(search.value.trim() || star.checked);
+      const clearBtn = hasQuery ? button('清空关键词/星标','data-dir-clear') : '';
+      if (!matches.length) {
+        list.innerHTML = `<p role="status">0 人</p><div class="m3-empty"><p class="item-desc">未找到匹配人物，可调整筛选条件或清空关键词重试。</p>${clearBtn}</div>`;
+        list.querySelector('[data-dir-clear]')?.addEventListener('click',()=>{search.value='';star.checked=false;page=0;clearDetails();render();search.focus();});
+        return;
+      }
+      list.innerHTML = `<div class="m3-chips"><p role="status" style="margin:0">${matches.length} 人 · 第 ${page+1} / ${Math.max(1,Math.ceil(matches.length/10))} 页</p>${clearBtn}</div><div class="m3-chips">` +
         matches.slice(page*10,page*10+10).map(p=>button((p.starred?'★ ':'')+p.name+' · '+p.age+'岁', `data-person-id="${esc(p.id)}"`)).join('')+
         '</div><div class="m3-pager">'+(page?button('上一页','data-step="-1"'):'')+
         (matches.length>(page+1)*10?button('下一页','data-step="1"'):'')+'</div>';
+      list.querySelector('[data-dir-clear]')?.addEventListener('click',()=>{search.value='';star.checked=false;page=0;clearDetails();render();search.focus();});
     }
     function syncMatches() {
       const terms = normalize(search.value).trim().split(/\s+/).filter(Boolean);
