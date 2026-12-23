@@ -1081,16 +1081,19 @@
       },{backTo:()=>open(ui,'hongxing'),notice,focus:focus||''});
   }
   function checkFiftyShades(eng,actor){
-    const reasons=[];
-    if(!actor?.id)return {ok:false,reasons:['未选择有效角色。']};
+    const reasons=[],warnings=[];
+    if(!actor?.id)return {ok:false,reasons:['未选择有效角色。'],warnings};
     const p=profile(actor);
     if(!adult(actor))reasons.push('需年满 18 岁');
     if(actor.gender!=='F')reasons.push('仅限女性角色');
     if(window.M386ExperienceDetails&&!window.M386ExperienceDetails.allowsPreset(eng,actor,'fifty'))
       reasons.push('自定义接受范围未包含本项目的全部八类');
-    if(!((Number(p.charm)||0)>90))reasons.push('魅力值需大于 90（当前 '+(Number(p.charm)||0)+'）');
-    if(!((Number(p.appeal)||0)>90))reasons.push('性感值需大于 90（当前 '+(Number(p.appeal)||0)+'）');
-    if(!((Number(p.flirt)||0)>90))reasons.push('风骚值需大于 90（当前 '+(Number(p.flirt)||0)+'）');
+    const statGate=(label,value)=>{
+      const n=Number(value)||0;
+      if(n===0)warnings.push(label+'当前为 0');
+      else if(!(n>90))reasons.push(label+'需大于 90（当前 '+n+'）');
+    };
+    statGate('魅力值',p.charm);statGate('性感值',p.appeal);statGate('风骚值',p.flirt);
     const appTier=Number(actor.appTier ?? actor.appearance?.appTier ?? 0)||0;
     if(appTier<3)reasons.push('外观需达到「美丽」及以上');
     const pregNow=isCurrentlyPregnant(eng,actor);
@@ -1102,7 +1105,10 @@
     const keyWaived=api()?.chosenWorker?.(actor.id)===true;
     const keyCount=keyWaived?0:window.N2Items?.getCount?.('sex_key',actor.id)||0;
     if(!keyWaived&&keyCount<1)reasons.push('需持有「道具·性钥匙」≥ 1');
-    return {ok:reasons.length===0,reasons,keyWaived};
+    const energy=api()?.getEnergy?api().getEnergy(actor.id):100;
+    if(energy<0)warnings.push('精力当前为 '+energy+'（濒死）');
+    else if(energy===0)warnings.push('精力当前为 0');
+    return {ok:reasons.length===0,reasons,warnings,keyWaived};
   }
   function calcFiftyShadesReward(eng,actor){
     const base=500000;
@@ -1120,12 +1126,13 @@
     const p=profile(actor),curE=api()?.getEnergy?api().getEnergy(actor.id):100;
     const sell=Number(p.sellBodyCount)||0,feast=Number(p.bodyFeastCount)||0,fifty=Number(p.fiftyShadesCount)||0;
     const ndMsg=nearDeathReason(actor);
-    if(ndMsg){open(ui,'clinic');ui.toast?.(ndMsg,'warn');return;}
+    if(ndMsg)ui.toast?.(ndMsg+' 这是提示，不阻止打开当铺。','warn');
     const ageReason=adult(actor)?'':'仅限年满 18 岁的成年角色办理。';
     const zeroReason=curE<=0?'精力已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法。':'';
     const blk=ageReason||zeroReason;
     const fsCheck=checkFiftyShades(window.GameEngine,actor);
-    const fsBlk=zeroReason||(fsCheck.ok?'':'未满足：'+fsCheck.reasons.join('、')+'。');
+    const fsBlk=fsCheck.ok?'':'未满足：'+fsCheck.reasons.join('、')+'。';
+    const fsWarn=fsCheck.warnings?.length?'提示：'+fsCheck.warnings.join('、')+'。仅提示，不阻拦。':'';
     const fsReward=calcFiftyShadesReward(window.GameEngine,actor);
     const xp=window.M3Experience, projected=xp?.quote(actor,true)||0n;
     const bonusLine=projected?'<p class="item-desc">完成下列私密项目时另有经验酬金 '+xp.cash(projected)+'（入个人钱包）；劳力换钱不计。</p>':'';
@@ -1135,7 +1142,7 @@
       bonusLine+item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
       item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 −'+api().energyCost(actor.id,10,{bodyActivity:'intimacy'}).cost+' · 卖身次数 +1',price:0,priceLabel:'+'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?2000:1000))},blk)+
       item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零；专属 5 人次随机分到国人、黑人、白人、同性；卖身次数 +5、人体盛宴场次 +1。仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?20000:10000))},blk)+
-      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:(fsCheck.keyWaived?'天选小姐之人：无需钥匙，不扣背包库存；':'消耗「道具·性钥匙」×1；')+'卖身 +50、五十度灰 +1；八种类型各 +50，背景白人 +50（项目固定设定）；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。',price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
+      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:(fsCheck.keyWaived?'天选小姐之人：无需钥匙，不扣背包库存；':'消耗「道具·性钥匙」×1；')+'卖身 +50、五十度灰 +1；八种类型各 +50，背景白人 +50（项目固定设定）；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。'+(fsWarn?' '+fsWarn:''),price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
       ((sell>0||feast>0||fifty>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
         listen(root,'pawnLabor',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -1224,9 +1231,14 @@
           const eng=window.GameEngine;
           const healthBlock=window.M386ExperienceDetails?.healthBlock?.(window.GameEngine,[actor],{activity:'fifty',occurrences:pawnFiftyOccurrences,confirmLow:true});
           if(healthBlock){pawn(ui,{ok:false,msg:healthBlock});return;}
-          const ec=api().canSpendEnergy(actor.id,'五十度灰');
-          if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
+          const energyNow=api().getEnergy(actor.id);
+          if(energyNow<=0)ui.toast?.(energyNow<0?'当前精力为 '+energyNow+'（濒死）。这是提示，不阻止参加。':'当前精力为 0。这是提示，不阻止参加。','warn');
+          else{
+            const ec=api().canSpendEnergy(actor.id,'五十度灰');
+            if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
+          }
           const chk=checkFiftyShades(eng,actor);
+          if(chk.warnings?.length)ui.toast?.('提示：'+chk.warnings.join('、')+'。仅提示，不阻拦。','warn');
           if(!chk.ok){pawn(ui,{ok:false,msg:'暂无法参加「五十度灰」：'+chk.reasons.join('、')+'。'},btnSelector('pawnFiftyShades'));return;}
           const rewardInfo=calcFiftyShadesReward(eng,actor);
           if(!chk.keyWaived){
