@@ -1,0 +1,23 @@
+/* R4.92: decision support, not automatic transactions. */
+#m3Board .r492-plan,#m3Board .r492-budget-overview{background:#ebf1e6;border:1px solid #bfd0bb;border-radius:12px;padding:.7rem;min-width:0;display:grid;gap:.52rem}
+#m3Board .r492-plan:not([open]){display:block}
+#m3Board .r492-plan summary{color:#2e5c4b;font-weight:700}
+.r492-times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;min-width:0}
+.r492-times article{display:grid;gap:.28rem;background:#f9f7ef;border:1px solid #d9d4c4;border-radius:9px;padding:.42rem;min-width:0;overflow-wrap:anywhere}
+.r492-times article.is-now{background:#f4fbf2;border-color:#69997d}
+.r492-times small,.r492-times span{font-size:.73rem;line-height:1.4;color:#5d6b59}
+.r492-times strong{font-size:1rem;color:#2e5c4b}
+.r492-qty{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:.4rem;align-items:center}
+#m3Board .r492-qty input{width:100%;min-width:0;text-align:center;margin:0}
+#m3Board .r492-qty button{display:block;margin:0;min-height:44px;text-align:center}
+.r492-qty-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+#m3Board .r492-plan .r492-qty-presets button{margin:0;text-align:center;min-width:0;white-space:normal}
+.r492-quote{padding:.55rem;background:#f8f6ed;border-radius:8px;line-height:1.5;font-size:.85rem;overflow-wrap:anywhere}
+.r492-budget-overview h4{color:#31594a;margin:0}
+.r492-budget-overview>small{color:#5a6856;line-height:1.5}
+.r492-budget-overview .r492-negative{color:#9d392c}
+.r492-reminder{background:#f7ebd7;border-radius:9px;padding:.55rem;display:grid;gap:.35rem;color:#825738;font-size:.85rem}
+.r492-cost-bars{display:grid;gap:.4rem}
+.r492-cost-bars>div{display:grid;grid-template-columns:2.5em minmax(0,1fr) minmax(55px,auto);align-items:center;gap:.35rem;font-size:.85rem;overflow-wrap:anywhere}
+.r492-cost-bars progress{width:100%;height:.7rem;accent-color:#407b62}
+@media(max-width:360px){.r492-times{grid-template-columns:1fr}.r492-times article{grid-template-columns:repeat(2,minmax(0,1fr))}}

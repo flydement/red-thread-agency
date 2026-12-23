@@ -27,11 +27,11 @@
   return {id,s,valid:()=>Boolean(id&&N().selectedId()===id&&N().actor()?.id===id&&e.state===s&&e.saveSlot===slot)};
  }
  const fail=msg=>({ok:false,msg}),ok=msg=>({ok:true,msg});
- function forecast(k,b,e=E(),p=N().profile(N().selectedId())){
+ function forecast(k,b,e=E(),p=N().profile(N().selectedId()),period=e.state.period){
   const d=catalog[k],s=e.state;
   const sceneF=Number(p?.neighborhoods?.[d.scene]?.familiarity)||0;
   let demand=d.demand+8*(b.level-1)+b.staff*9+Math.floor(Math.max(0,Math.min(100,sceneF))/20);
-  if(s.period===d.peak)demand+=Math.floor(d.demand*.35);
+  if(period===d.peak)demand+=Math.floor(d.demand*.35);
   if((s.day-1)%7>=5)demand+=k==='store'?4:6;
   if(/rain|storm|snow/.test(s.weather))demand+=k==='stall'?-7:k==='tea'?5:-3;
   const sales=Math.max(0,Math.min(b.stock,Math.max(1,demand))),revenue=sales*d.sale,wages=b.staff*d.wage;
@@ -41,6 +41,14 @@
   const d=catalog[k],space=d.capacity*b.level-b.stock,shortage=Math.max(0,Math.min(d.capacity*b.level,f.demand)-b.stock);
   const restock=Math.max(0,Math.min(100,space,shortage)),costOfGoods=f.sales*d.unit,margin=f.revenue-f.wages-costOfGoods;
   return {restock,restockCost:restock*d.unit,costOfGoods,margin,breakEven:Math.ceil(f.wages/(d.sale-d.unit)),stockValue:b.stock*d.unit};
+ }
+ function planning(k,b,e=E(),p=N().profile(N().selectedId())){
+  const d=catalog[k],capacity=d.capacity*b.level,space=capacity-b.stock;
+  const q=window.R4LivingBudget?.read(p),daily=q?.enabled?Object.values(q.costs).reduce((sum,v)=>sum+v,0):0;
+  const wage=b.staff*d.wage,wallet=p.personalBalance,max=Math.max(0,Math.min(100,space,Math.floor(wallet/d.unit)));
+  const prudent=Math.max(0,Math.min(max,Math.floor((wallet-wage-daily)/d.unit)));
+  const times=[0,1,2].map(period=>{const f=forecast(k,b,e,p,period),a=analysis(k,b,f);return {period,...f,margin:a.margin,restock:a.restock};});
+  return {capacity,space,max,prudent,wage,daily,times};
  }
  function action(ctx,k,kind,amount,expectedDay){
   if(!ctx?.valid()||!keyOK(k)||!['buy','supply','hire','dismiss','upgrade','open'].includes(kind))return fail('角色或经营项目已变更。');
@@ -90,7 +98,7 @@
  function render(body,ui,selection){
   const ctx=context();if(!ctx.valid())return;
   const e=E(),s=e.state,p=N().profile(ctx.id),all=read(p);
-  const chosen=keyOK(selection)?selection:Object.keys(catalog)[0],d=catalog[chosen],b=all[chosen],f=b?forecast(chosen,b,e,p):null,insight=b?analysis(chosen,b,f):null,settled=b?.lastDay===s.day?b.rows.find(r=>r.day===s.day):null;
+  const chosen=keyOK(selection)?selection:Object.keys(catalog)[0],d=catalog[chosen],b=all[chosen],f=b?forecast(chosen,b,e,p):null,insight=b?analysis(chosen,b,f):null,settled=b?.lastDay===s.day?b.rows.find(r=>r.day===s.day):null,plan=b?planning(chosen,b,e,p):null;
   const button=(kind,label,disabled=false,num)=>`<button type="button" class="btn-subtle" data-r487-action="${kind}" ${num?'data-qty="'+num+'"':''} ${disabled?'disabled':''}>${label}</button>`;
   const selectedDay=s.day;
   body.innerHTML=`<section class="r487-enterprise"><h3>个人产业 · ${ui.escapeAttr(N().actor().name)}</h3>
@@ -102,7 +110,12 @@
    `<div class="r491-identity"><strong>${d.name} · ${settled?'今日已结算':'尚未营业'}</strong><progress value="${b.stock}" max="${d.capacity*b.level}" aria-label="库存占用"></progress><small>库存 ${b.stock}/${d.capacity*b.level} · 参考库存成本 ${cash(insight.stockValue)}</small></div><div class="r487-metrics"><div>等级 <strong>${b.level}/3</strong></div><div>库存 <strong>${b.stock}/${d.capacity*b.level}</strong></div><div>帮工 <strong>${b.staff}/3</strong></div></div>
    <div class="r491-insight"><h4>${settled?'今日经营结算':'营业预测'}</h4><div class="r487-metrics"><div>${settled?'实际售出':'预计需求'}<strong>${settled?settled.sales:f.demand}件</strong></div><div>${settled?'实收营业额':'当前库存可卖'}<strong>${settled?cash(settled.revenue):f.sales+'件'}</strong></div><div>工资<strong>${cash(settled?settled.wages:f.wages)}</strong></div><div>营业净入账<strong>${cash(settled?settled.net:f.net)}</strong></div><div>参考售出货品成本<strong>${cash(settled?settled.sales*d.unit:insight.costOfGoods)}</strong></div><div>参考经营利润<strong>${cash(settled?settled.net-settled.sales*d.unit:insight.margin)}</strong></div></div><small>参考利润包含货品进价，仅帮助判断经营效益，进货时已扣费，营业时不重复扣费。${settled?'':f.wages?' 按目前帮工工资，至少卖出 '+insight.breakEven+' 件可覆盖工资与对应进价。':' 当前没有帮工工资，每售出一件即可获得单件毛利。'}</small><small>累计现金净额 ${cash(b.gross-b.wages-b.invested)}</small></div>
    <p class="item-desc">累计营业额 ${cash(b.gross)} · 工资 ${cash(b.wages)} · 购置/进货/招聘/升级 ${cash(b.invested)}。现金净额包含前期投入，不等于库存估值。</p>
+   ${!settled?`<details class="r492-plan" data-r492-periods><summary>比较三个营业时段</summary><p class="item-desc">使用当前库存、街区熟悉度和今日天气推算。不消耗时间，不自动营业；已过去的时段仅供参考。</p><div class="r492-times">${plan.times.map(t=>`<article class="${t.period===s.period?'is-now':''}"><small>${['上午','下午','晚上'][t.period]}${t.period===s.period?' · 当前':t.period<s.period?' · 已过':t.period===d.peak?' · 高峰':''}</small><strong>${t.sales} 件</strong><span>净入账 ${cash(t.net)}</span><span>参考利润 ${cash(t.margin)}</span><small>需求 ${t.demand} 件</small></article>`).join('')}</div></details>`:''}
    <h4>库存 · ${d.supply}</h4>${!settled&&insight.restock>0?`<div class="r491-insight"><strong>本时段建议补货 ${insight.restock} 件</strong><small>依据当前客流及剩余库存，预计支出 ${cash(insight.restockCost)}；不会自动购买。</small><button type="button" class="btn-subtle" data-r491-restock ${p.personalBalance<insight.restockCost?'disabled':''}>按建议补货 ${cash(insight.restockCost)}</button></div>`:''}<div class="r487-chips">${[10,20,40].map(n=>button('supply','进货 '+n+' · '+cash(n*d.unit),b.stock+n>d.capacity*b.level||p.personalBalance<n*d.unit,n)).join('')}</div>
+   <details class="r492-plan" data-r492-custom><summary>自定义进货数量</summary><p class="item-desc">库存剩余空间 ${plan.space} 件 · 当前最多可买 ${plan.max} 件（单笔最多100）。若为日常预算和当前帮工工资预留资金，建议最多 ${plan.prudent} 件。预留只作提示，不锁定钱包。</p>
+   <label for="r492-qty">进货件数</label><div class="r492-qty"><button type="button" class="btn-subtle" data-r492-minus aria-label="减少一件">−</button><input id="r492-qty" type="number" min="1" max="${Math.max(1,plan.max)}" step="1" value="${plan.max?Math.min(plan.max,Math.max(1,insight.restock)):0}" ${plan.max?'':'disabled'}><button type="button" class="btn-subtle" data-r492-plus aria-label="增加一件">+</button></div>
+   <div class="r492-qty-presets"><button type="button" class="btn-subtle" data-r492-set="${plan.prudent}" ${plan.prudent?'':'disabled'}>预留预算后</button><button type="button" class="btn-subtle" data-r492-set="${plan.max}" ${plan.max?'':'disabled'}>可买上限</button></div>
+   <div class="r492-quote" data-r492-quote aria-live="polite"></div><button type="button" class="btn-primary" data-r492-procure ${plan.max?'':'disabled'}>确认购买</button></details>
    <h4>员工与升级</h4><p class="item-desc">帮工每人每日营业工资 ${cash(d.wage)}、增加9件需求；至少1名帮工才可远程营业。升级提升库存容量与客流。</p>
    <div class="r487-chips">${button('hire','聘用 '+cash(d.hire),b.staff===3||p.personalBalance<d.hire)}${button('dismiss','解聘一人',!b.staff)}${button('upgrade','升级 '+cash(b.level*d.upgrade),b.level===3||p.personalBalance<b.level*d.upgrade)}</div>
    <h4>营业</h4>${s.currentScene!==d.scene?'<button type="button" class="btn-subtle" data-r487-travel>前往经营街区</button>':''}<p class="item-desc">${b.lastDay>=s.day?'今天已结算':!b.stock?'无库存，请先进货':p.personalBalance<f.wages?'余额不足以支付工资':!b.staff&&s.currentScene!==d.scene?'无帮工，需亲自前往经营街区':'按当前客流进行一次营业'}</p>
@@ -121,6 +134,22 @@
    if(s.day!==selectedDay||!now||now.restock!==insight.restock||now.restockCost!==insight.restockCost){ui.toast('库存或客流已变化，请重新确认补货。','warn');render(body,ui,chosen);return;}
    const r=action(ctx,chosen,'supply',now.restock,selectedDay);ui.toast(r.msg,r.ok?'jade':'warn');render(body,ui,chosen);
   });
+  const qtyInput=body.querySelector('#r492-qty'),procure=body.querySelector('[data-r492-procure]');
+  if(qtyInput&&procure){
+   const quote=body.querySelector('[data-r492-quote]');
+   const quantity=()=>qtyInput.valueAsNumber;
+   const paint=()=>{const n=quantity(),valid=integer(n,1,plan.max),cost=valid?n*d.unit:0,left=p.personalBalance-cost;procure.disabled=!valid;procure.textContent=valid?'确认购买 '+cash(cost):'请输入有效件数';
+    quote.textContent=valid?'购买后库存 '+(b.stock+n)+'/'+plan.capacity+' · 个人钱包 '+cash(left)+(left<plan.wage+plan.daily?' · 低于建议预留资金':''):'未达到购买条件。';};
+   const set=n=>{if(plan.max>0){qtyInput.value=String(Math.max(1,Math.min(plan.max,n||1)));paint();}};
+   qtyInput.oninput=paint;body.querySelector('[data-r492-minus]').onclick=()=>set(quantity()-1);body.querySelector('[data-r492-plus]').onclick=()=>set(quantity()+1);
+   body.querySelectorAll('[data-r492-set]').forEach(btn=>btn.onclick=()=>set(Number(btn.dataset.r492Set)));
+   procure.onclick=()=>{
+    if(!body.isConnected||!ctx.valid())return;
+    const current=read(p)[chosen],n=quantity(),now=current?planning(chosen,current,e,p):null;
+    if(!now||s.day!==selectedDay||current.stock!==b.stock||current.level!==b.level||!integer(n,1,now.max)){ui.toast('日期、库存或余额已变化，请重新确认。','warn');render(body,ui,chosen);return;}
+    const result=action(ctx,chosen,'supply',n,selectedDay);ui.toast(result.msg,result.ok?'jade':'warn');if(result.ok)render(body,ui,chosen);
+   };paint();
+  }
   for(const btn of body.querySelectorAll('[data-r487-select]'))btn.onclick=()=>{if(body.isConnected&&ctx.valid())render(body,ui,btn.dataset.r487Select);};
   for(const btn of body.querySelectorAll('[data-r487-action]'))btn.onclick=()=>{
    if(!body.isConnected||!ctx.valid())return;
@@ -128,5 +157,5 @@
    ui.toast(r.msg,r.ok?'ok':'warn');if(r.ok||s.day!==selectedDay)render(body,ui,chosen);
   };
  }
- window.R4Enterprise={catalog,read,forecast,analysis,context,action,render};
+ window.R4Enterprise={catalog,read,forecast,analysis,planning,context,action,render};
 })();
