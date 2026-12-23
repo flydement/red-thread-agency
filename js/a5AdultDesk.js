@@ -95,7 +95,7 @@
     ['places','场所一览'],['play','玩法'],['schedule','日程'],['category','分类'],
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
-  let safeTable=false,activeTab='home',activeGroup='daily';
+  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='';
   const groups=[
     ['daily','日常',['home','will','week','schedule','goal','ledger']],
     ['meet','约法',['round']],
@@ -785,7 +785,7 @@
   }
   function renderWill(a){
     return `<p class="item-desc">只显示你自己的开关。改一项立刻生效，这不是对某一次活动的同意。红娘不能代改。</p>
-      <div class="a5-list">${prefKeys.map(([k,label])=>`<label class="n2-label">${esc(label)}
+      <div class="a5-will-grid">${prefKeys.map(([k,label])=>`<label class="n2-label">${esc(label)}
         <select data-a5-pref="${k}"><option value="" ${a[k]!==true&&a[k]!==false?'selected':''}>保持默认</option>
         <option value="yes" ${a[k]===true?'selected':''}>愿意考虑</option>
         <option value="no" ${a[k]===false?'selected':''}>不接受</option></select>
@@ -794,8 +794,8 @@
   function renderTonight(){
     const scenes=Object.keys(window.GAME_CONFIG.SCENES||{});
     return `<p class="item-desc">当前${esc(periodNames[S().period]||'')}。点场所只跳转，不在本页确认。</p>
-      <div class="a5-list">${scenes.map(id=>{const v=venueState(id);return `<div class="a5-row"><span>${esc(v.name)} · ${esc(v.state)} · ${esc(v.reason)} · ${esc(v.book)}</span>
-        <button type="button" class="btn-subtle" data-a5-go="${esc(id)}">前往</button></div>`;}).join('')}</div>`;
+      <div class="a5-entry-grid">${scenes.map(id=>{const v=venueState(id);return `<article class="a5-play-card"><strong>${esc(v.name)}</strong><small>${esc(v.state)}</small><p>${esc(v.reason)}</p>
+        <button type="button" class="btn-subtle" data-a5-go="${esc(id)}">前往</button></article>`;}).join('')}</div>`;
   }
   function renderWeek(){
     return `<div class="a5-list">${weekPlan().map(row=>`<div class="a5-row"><span>${esc(row.label)}</span><strong>${row.done?'已完成':'待完成'}</strong></div>`).join('')}</div>
@@ -939,10 +939,10 @@
       </header>
       ${tabNav()}
       ${body()}
-      <p class="item-desc" id="a5DeskFeedback" role="status"></p>
+      <p class="a5-feedback" id="a5DeskFeedback" role="status">${esc(lastNote)}</p>
     </section>`;
     if(typeof root.querySelectorAll!=='function')return;
-    const feedback=msg=>{const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=msg||'';};
+    const feedback=msg=>{lastNote=msg||'';const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=lastNote;};
     const rerender=()=>render(root);
     root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{setGroup(btn.dataset.a5Group);rerender();});
     root.querySelectorAll('[data-a5-enter]').forEach(btn=>btn.onclick=()=>{
@@ -957,60 +957,45 @@
     root.querySelectorAll('[data-a5-tab]').forEach(btn=>btn.onclick=()=>{setTab(btn.dataset.a5Tab);rerender();});
     window.A5PlayRounds?.bind?.(root,rerender);
     root.querySelectorAll('[data-a5-pref]').forEach(sel=>sel.onchange=()=>{
-      const out=savePref(sel.dataset.a5Pref,sel.value);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-    });
+      const out=savePref(sel.dataset.a5Pref,sel.value);feedback(out.msg);    });
     root.querySelectorAll('[data-a5-go]').forEach(btn=>btn.onclick=()=>{notePlace(btn.dataset.a5Go);const out=goScene(btn.dataset.a5Go);feedback(out.msg);});
     root.querySelectorAll('[data-a5-play]').forEach(btn=>btn.onclick=()=>{
-      const out=jumpPlay(btn.dataset.a5Play);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-      if(out.ok&&btn.dataset.a5Play==='category')rerender();
+      const out=jumpPlay(btn.dataset.a5Play);feedback(out.msg);      if(out.ok&&btn.dataset.a5Play==='category')rerender();
     });
     root.querySelectorAll('[data-a5-shop]').forEach(btn=>btn.onclick=()=>{
-      const out=jumpShop(btn.dataset.a5Shop);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-    });
+      const out=jumpShop(btn.dataset.a5Shop);feedback(out.msg);    });
     root.querySelectorAll('[data-a5-rel]').forEach(btn=>btn.onclick=()=>{
-      const out=jumpRelation(btn.dataset.a5Rel);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-    });
+      const out=jumpRelation(btn.dataset.a5Rel);feedback(out.msg);    });
     root.querySelector('[data-a5-goal]')?.addEventListener('click',()=>{
-      const out=openLifePlan();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-    });
+      const out=openLifePlan();feedback(out.msg);    });
     root.querySelector('[data-a5-partner]')?.addEventListener('click',()=>{if(!board?.none)openPartner();});
     root.querySelector('[data-a5-safe]')?.addEventListener('click',()=>{
-      const out=openSafeTable();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-    });
+      const out=openSafeTable();feedback(out.msg);    });
     root.querySelectorAll('[data-a5-career]').forEach(btn=>btn.onclick=()=>{
-      const out=careerNote(btn.dataset.a5Career);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-      if(out.ok)rerender();
+      const out=careerNote(btn.dataset.a5Career);feedback(out.msg);      if(out.ok)rerender();
     });
     root.querySelectorAll('[data-a5-claim]').forEach(btn=>btn.onclick=()=>{
-      const out=claimStamp(btn.dataset.a5Claim);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-      if(out.ok)rerender();
+      const out=claimStamp(btn.dataset.a5Claim);feedback(out.msg);      if(out.ok)rerender();
     });
     root.querySelectorAll('[data-a5-after]').forEach(btn=>btn.onclick=()=>{
-      const out=chooseAftermath(btn.dataset.a5After);feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-      if(out.ok)rerender();
+      const out=chooseAftermath(btn.dataset.a5After);feedback(out.msg);      if(out.ok)rerender();
     });
     root.querySelector('[data-a5-pause]')?.addEventListener('click',()=>{
-      const out=startPause();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-      if(out.ok)rerender();
+      const out=startPause();feedback(out.msg);      if(out.ok)rerender();
     });
     root.querySelector('[data-a5-trial]')?.addEventListener('click',()=>{
-      const out=noteTrial();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-      if(out.ok)rerender();
+      const out=noteTrial();feedback(out.msg);      if(out.ok)rerender();
     });
     root.querySelector('[data-a5-cat-save]')?.addEventListener('click',()=>{
-      const out=saveCategoryRange();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-      if(out.ok)rerender();
+      const out=saveCategoryRange();feedback(out.msg);      if(out.ok)rerender();
     });
     root.querySelector('[data-a5-pref-save]')?.addEventListener('click',()=>{
-      const out=saveCategoryPref();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-      if(out.ok)rerender();
+      const out=saveCategoryPref();feedback(out.msg);      if(out.ok)rerender();
     });
     root.querySelector('[data-a5-school]')?.addEventListener('click',()=>{
-      const out=openCategorySchool();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-    });
+      const out=openCategorySchool();feedback(out.msg);    });
     root.querySelector('[data-a5-profile]')?.addEventListener('click',()=>{
-      const out=openCategoryProfile();feedback(out.msg);window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-    });
+      const out=openCategoryProfile();feedback(out.msg);    });
   }
   function renderOffice(root){
     if(!root)return;
@@ -1041,8 +1026,7 @@
   function bindRadio(root){
     root?.querySelectorAll('[data-a5-radio]').forEach(btn=>btn.onclick=()=>{
       const out=radioFollow(btn.dataset.a5Radio);
-      window.GameUI.toast?.(out.msg,out.ok?'jade':'warn');
-      window.GameUI.renderAll?.();
+            window.GameUI.renderAll?.();
     });
   }
   function noteRadioBroadcast(){
