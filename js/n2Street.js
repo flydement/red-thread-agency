@@ -201,7 +201,7 @@
       return '<tr><th scope="row">'+safe(ui,part.label)+'</th><td>'+part.value+'</td><td>'+part.cleanliness+'</td><td>'+safe(ui,blocked?'诊所专项检查':part.value<100?'二楼保养':part.cleanliness<100?'澡堂清洁':'已满')+'</td></tr>';
     }).join('');
     return '<section class="r494-recovery" aria-labelledby="r494-recovery-title"><h3 id="r494-recovery-title">状态恢复指南</h3>'+
-      '<div class="r494-vitals">'+status('精力',energy,cap,energy<=0?'先诊所恢复':'饭店、休息或诊所',energy<=0?'recovery-clinic-energy':'recovery-food')+
+      '<div class="r494-vitals">'+status('精力',energy,cap,energy<0?'先诊所恢复':'饭店、休息或诊所',energy<0?'recovery-clinic-energy':'recovery-food')+
       status('个人健康度',v.overall,100,v.overall===0?'先办理健康修复':v.overall===100?'个人健康度已满':'诊所全身调理','recovery-clinic')+
       status('个人整洁度',v.overallCleanliness,100,bathAdvice(id,v).text,'recovery-bath')+'</div>'+
       '<details><summary>各部位状态 · 健康未满 '+low.length+' 处 · 整洁未满 '+dirty.length+' 处</summary>'+
