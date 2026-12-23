@@ -520,17 +520,16 @@
     if(!e||!profile)return {undo:()=>{},applied:[],totalCost:0,changes:[]};
     const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
     const partsObj=raw.parts&&typeof raw.parts==='object'&&!Array.isArray(raw.parts)?{...raw.parts}:{};
-    const current=read(e,profile.id);
     const wanted=new Set(Array.isArray(partIds)?partIds:[]);
     const applied=[],changes=[];
-    for(const p of (current?.parts||[])){
-      if(!wanted.has(p.id))continue;
-      const curVal=bound(p.value);
+    for(const [partId,label] of bodyParts){
+      if(!wanted.has(partId))continue;
+      const curVal=Object.hasOwn(partsObj,partId)?bound(partsObj[partId]):defaults;
       if(curVal<1||curVal>=100)continue;
       const nextVal=Math.min(100,curVal+25);
-      partsObj[p.id]=nextVal;
-      applied.push(p.label||p.id);
-      changes.push({id:p.id,label:p.label||p.id,before:curVal,after:nextVal});
+      partsObj[partId]=nextVal;
+      applied.push(label||partId);
+      changes.push({id:partId,label:label||partId,before:curVal,after:nextVal});
     }
     const dayVal=(today!==undefined&&today!==null)?today:(e?.state?.day??0);
     if(applied.length){
