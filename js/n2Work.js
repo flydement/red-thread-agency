@@ -88,18 +88,18 @@
     const rank=grades.findLastIndex(row=>xp>=row.xp);
     const grade=grades[rank],next=grades[rank+1]||null;
     const earned=capped(stored.total,rankLimits.total),last=Number.isSafeInteger(stored.lastDay)?stored.lastDay:-1;
-    const expBonus=xpWageBonus(xp),wage=Math.min(rankLimits.wage,track.wage+grade.bonus+expBonus);
+    const expBonus=xpWageBonus(xp),careerBonus=Math.max(0,Math.min(35,Number(window.R4CareerPath?.wageBonus(actor,p))||0)),wage=Math.min(rankLimits.wage,track.wage+grade.bonus+expBonus+careerBonus);
     const recent=Array.isArray(stored.history)?stored.history.filter(row=>
       row&&typeof row.job==='string'&&Number.isSafeInteger(row.day)&&row.day>=0&&
       Number.isSafeInteger(row.wage)&&row.wage>=0&&row.wage<=rankLimits.wage).slice(0,rankLimits.history):[];
-    return {actor,day,job:actor.job||'临时零工',key,track,grade,rank:rank+1,next,xp,expBonus,wage,earned,last,recent,
+    return {actor,day,job:actor.job||'临时零工',key,track,grade,rank:rank+1,next,xp,expBonus,careerBonus,wage,earned,last,recent,
       balance:money(api,actor.id),walletLabel:wallet(api,actor.id),monthlyRate:monthlyRate(actor,stored),salary:payrollHistory(p),
       salaryTotal:capped(p.salary?.total,rankLimits.total),done:last>=day,skillGain:Math.min(12+Math.max(0,Math.floor((p.lifeSkill-50)/5)),rankLimits.xp-xp),skills:Object.keys(tracks).flatMap(id=>{
         const total=capped(stored.skills?.[id],rankLimits.xp);
         return total?[{key:id,name:tracks[id].name,xp:total,grade:grades.findLast(g=>total>=g.xp).name}]:[];
       })};
   }
-  function work(){
+  function work(afterShift){
     const api=model(),view=snapshot();
     if(!view)return {ok:false,msg:'请先用成年人物进入个人模式。'};
     if(view.done)return {ok:false,msg:'今天已经结算过工作，换职业不会重置次数。'};
@@ -110,6 +110,7 @@
     skills[view.key]=view.xp+view.skillGain;
     p.work={lastDay:view.day,total:Math.min(rankLimits.total,view.earned+view.wage),skills,
       history:[{day:view.day,job:view.job,wage:view.wage,xp:view.skillGain},...view.recent].slice(0,rankLimits.history)};
+    if(typeof afterShift==='function')afterShift(p,view);
     return {ok:true};
     },'存档未写入，工作、工资与经验均未结算，可重试。');
     if(!result.ok)return result;
@@ -140,7 +141,7 @@
       '<p class="item-desc">'+safe(ui,v.track.task)+'</p>'+
       '<dl class="n2-cost-summary"><div><dt>职业等级</dt><dd>'+safe(ui,v.grade.name)+' · '+safe(ui,v.track.name)+'</dd></div>'+
       '<div><dt>当前日薪（含经验涨薪）</dt><dd>'+cash(v.wage)+'</dd></div></dl>'+
-      '<p class="item-desc">薪资构成：基础 '+cash(v.track.wage)+' + 经验加薪 '+cash(v.expBonus)+'（每满 10 经验 +¥5）+ 职级补贴 '+cash(v.grade.bonus)+'。</p>'+
+      '<p class="item-desc">薪资构成：基础 '+cash(v.track.wage)+' + 经验加薪 '+cash(v.expBonus)+'（每满 10 经验 +¥5）+ 职级补贴 '+cash(v.grade.bonus)+(v.careerBonus?' + 岗位晋升补贴 '+cash(v.careerBonus):'')+'。</p>'+
       '<div class="county-plan n2-work-progress"><strong>'+safe(ui,v.track.skill)+'</strong>'+
       '<span>'+v.xp+' 经验'+(v.next?' · 距'+safe(ui,v.next.name)+' '+(v.next.xp-v.xp)+' 点':' · 已达最高职级（经验仍可继续涨薪至 500 点）')+'</span></div>'+
       '<p class="item-desc">'+(v.done?'今天已结算，换工作也不能重复领取。':!enough?'当前钱包已达上限，暂时不能结算。':

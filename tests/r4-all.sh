@@ -23,6 +23,12 @@ node tests/r4-83-quick.cjs
 node tests/r4-84-growth.cjs
 node tests/r4-85-budget.cjs
 node tests/r4-85-payroll.cjs
+node tests/r4-86-career.cjs
+node tests/r4-87-enterprise.cjs
+node tests/r4-88-housing.cjs
+node tests/r4-88-integration.cjs
+node tests/r4-88-profile-close.cjs
+node tests/r4-89-town-week.cjs
 node tests/m333-tea-table.cjs
 node tests/m334-tea-evenings.cjs
 node tests/m332-neon-meet.cjs

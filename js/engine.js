@@ -673,7 +673,7 @@
     }
 
     saveGame() {
-      let journal,growth,budget;
+      let journal,growth,budget,townWeek;
       try {
         if(!this.state)return false;
         // During a day batch gameplay helpers may ask to save too. Defer the
@@ -681,14 +681,17 @@
         if(this.fastForwarding||this.deferBatchSave)return true;
         budget=window.R4LivingBudget?.stage(this);
         journal=window.R4DailyPanel?.stage(this,budget?.charges);
+        townWeek=window.R4TownWeek?.stage(this);
         growth=window.R4GrowthArchive?.stage(this);
         this.writeLiveSave(JSON.stringify(this.savePayload()));
         journal?.commit();
         growth?.commit();
+        townWeek?.commit();
         budget?.commit();
         return true;
       } catch(e) {
         growth?.rollback();
+        townWeek?.rollback();
         journal?.rollback();
         budget?.rollback();
         window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:false,reason:e?.saveConflict?'conflict':'storage'}}));
@@ -1383,6 +1386,7 @@
       s.day++;
       window.N2?.dailyEnergyRecover?.(s.day);
       window.M3174ProfileHealth?.recoverDay(s);
+      window.R4Housing?.recoverDay(this);
       s.dayOfMonth++;
       window.FamilyLife.syncScenes(this);
 

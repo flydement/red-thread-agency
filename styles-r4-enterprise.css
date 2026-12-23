@@ -1,0 +1,10 @@
+.r487-enterprise{display:grid;gap:.55rem;min-width:0}
+.r487-enterprise h3,.r487-enterprise h4,.r487-enterprise p{margin:0}
+.r487-card{background:rgba(255,255,255,.48);border:1px solid var(--border,#ddd);padding:.65rem;border-radius:10px;display:grid;gap:.6rem;min-width:0}
+.r487-chips,.r487-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;min-width:0}
+.r487-chips button,.r487-card>button{white-space:normal;overflow-wrap:anywhere;min-height:36px;min-width:0;padding:.45rem .3rem}
+.r487-chips button[aria-pressed="true"]{border:2px solid #608d70;background:#e5f2e8;color:#325c41}
+.r487-metrics div{background:#f5f4ee;border-radius:8px;padding:.45rem;font-size:.82rem;overflow-wrap:anywhere}
+.r487-metrics strong{display:block;font-size:.95rem}
+.r487-row{padding:.45rem 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere;font-size:.85rem}
+@media(max-width:340px){.r487-chips,.r487-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

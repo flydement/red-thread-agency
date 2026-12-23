@@ -7,7 +7,7 @@
  const dayOk=d=>Number.isSafeInteger(d)&&d>=1;
  const metrics={social:['社交能力',0,100],life:['生活能力',0,100],energy:['基础精力',-100,100],health:['个人健康度',0,100],clean:['个人整洁度',0,100],balance:['个人钱包',0,1e9],xp:['职业经验合计',0,3000]};
  const milestoneLabels={visit5:'探访 5 个街区',visit12:'探访 12 个街区',visit22:'探访 22 个街区',stamp6:'集章 6 个街区',stamp12:'集章 12 个街区',stamp22:'集章 22 个街区'};
- const eventLabels={work:'日常工作',community:'社区活动签到',milestone:'县城里程碑',todo:'领取每日补贴'};
+ const eventLabels={week:'七日挑战',market:'市集订单',career:'职业生涯',enterprise:'个人产业',housing:'住房消费',work:'日常工作',community:'社区活动签到',milestone:'县城里程碑',todo:'领取每日补贴'};
  const ordinaryJob=j=>typeof j==='string'&&j.trim()&&!/失足|色情|性爱|性奴|脱衣|魅魔|色欲|成人情趣|妓|卖淫/.test(j)?j.trim().slice(0,60):'其他职业';
  const kindOk=k=>Object.hasOwn(eventLabels,k);
  const validPoint=r=>r&&dayOk(r.day)&&Object.keys(metrics).some(k=>Number.isFinite(r[k]));
@@ -37,6 +37,24 @@
        rows.push({key:'milestone:'+key,day,kind:'milestone',detail:milestoneLabels[key]});
    }
    if(p.personalTodo?.day===s.day&&p.personalTodo.claimed===true)rows.push({key:'todo:'+s.day,day:s.day,kind:'todo',detail:'已完成并领取每日待办补贴'});
+   const pathNames={community:'社区服务',food:'餐饮烘焙',repair:'技术维修',photo:'文创摄影'},stageNames=['试用期','正式员工','骨干','资深'];
+   for(const h of window.R4CareerPath?.read(p)?.history||[]){
+     if(!dayOk(h.day)||h.day>s.day||!Object.hasOwn(pathNames,h.path)||!['hire','promote'].includes(h.kind))continue;
+     rows.push({key:'career:'+h.path+':'+h.day+':'+h.kind+':'+h.level,day:h.day,kind:'career',detail:pathNames[h.path]+' · '+(h.kind==='hire'?'开始试用':stageNames[h.level])});
+   }
+   for(const [key,b] of Object.entries(window.R4Enterprise?.read(p)||{})){
+     const name=window.R4Enterprise?.catalog?.[key]?.name;
+     if(!name)continue;
+     if(dayOk(b.bought)&&b.bought<=s.day)rows.push({key:'enterprise:'+key+':'+b.bought+':buy',day:b.bought,kind:'enterprise',detail:'购入'+name});
+     for(const h of b.rows||[])if(dayOk(h.day)&&h.day<=s.day&&Number.isSafeInteger(h.net))
+       rows.push({key:'enterprise:'+key+':'+h.day+':open',day:h.day,kind:'enterprise',detail:name+'营业净额 '+money(h.net)});
+   }
+   for(const h of (Array.isArray(p.r4Wallet81?.rows)?p.r4Wallet81.rows:[]).filter(r=>r?.kind==='housing').slice(0,30)){
+     if(dayOk(h.day)&&h.day<=s.day&&Number.isSafeInteger(h.delta)&&h.delta<0&&Number.isSafeInteger(h.balance))
+       rows.push({key:'housing:'+h.day+':'+h.delta+':'+h.balance,day:h.day,kind:'housing',detail:'住所与家具实际支出 '+money(-h.delta)});
+   }
+   for(const h of window.R4TownWeek?.read(p)?.history||[]){if(dayOk(h.day)&&h.day<=s.day)rows.push({key:'week:'+h.path+':'+h.day,day:h.day,kind:'week',detail:window.R4TownWeek.paths[h.path].title+' · 奖励 '+money(h.reward)});}
+   for(const h of window.R4TownWeek?.orderRows(p)||[]){if(dayOk(h.day)&&h.day<=s.day)rows.push({key:'market:'+h.week,day:h.day,kind:'market',detail:window.R4Enterprise.catalog[h.key].name+' · 订单收入 '+money(h.revenue)});}
    return rows;
  }
  function stage(e){
@@ -65,7 +83,7 @@
    body.innerHTML=`<section class="r484-growth"><h3>${esc(a.name)} · 成长档案</h3>
     <p class="item-desc">按已成功保存的每日最后状态记录，最多 90 个记录日；旧存档只使用已有真实记录，不补造历史。</p>
     <label class="r484-select">属性趋势<select data-r484-metric>${Object.entries(metrics).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><div data-r484-chart></div>
-    <h4>人生时间轴</h4><p class="item-desc">工作、社区、每日待办及县城里程碑，最多保留 120 条。</p>
+    <h4>人生时间轴</h4><p class="item-desc">工作、职业生涯、个人产业、住房消费、七日挑战、市集订单、社区、每日待办及县城里程碑，最多保留 120 条。</p>
     <label class="r484-select">筛选<select data-r484-event><option value="">全部</option>${Object.entries(eventLabels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
     <div data-r484-events></div><div class="r484-pages"><button class="btn-subtle" data-r484-prev>上一页</button><span data-r484-page></span><button class="btn-subtle" data-r484-next>下一页</button></div>
     <h4>职业履历</h4><p>当前职业：${esc(ordinaryJob(a.job))}</p>

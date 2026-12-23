@@ -3,7 +3,7 @@
 (()=>{
  const E=()=>window.GameEngine,N=()=>window.N2;
  const cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
- const labels={living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
+ const labels={week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
  const validMoney=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e9;
  const stateId=s=>s?.n2?.actorId;
  const observations=new WeakMap(),notes=new WeakMap();
@@ -88,6 +88,7 @@
    const publicPlan=p.m3LifePlan?.active;
    const side=p.sideJob?.id==='canary'?{id:'canary'}:p.sideJob?.id?window.M3Income.view()?.active:null;
    const request=p.neighborhoodRequest,cycle=Math.floor((s.day-1)/4),isPublicRequest=request?.cycle===cycle&&['delivery','help','interview'].includes(request.id);
+   const week=window.R4TownWeek?.read(p)?.active,weekText=!week?'四条七日计划与市集行情':week.claimed?'本期已领取奖励':week.doneDay?'挑战完成，奖励待领取':s.day<week.start?'明日开始':s.day>week.end?'本期已过期，可选新计划':Object.values(week.progress).reduce((n,v)=>n+v.length,0)+' 项进度 · 第 '+week.end+' 天截止';
    const cards=[
      card('todo','每日待办',task.claimed?'已领取 ¥45':`${Number(!!done.chat)+Number(!!(done.help||done.visit))}/2 项 · 完成可领取 ¥45`,'查看待办',()=>navigate('manage')),
      card('work','工作与成长',work?.done?'今天已下班':`今日工钱 ${cash(work?.wage)}`,'查看工作',()=>window.N2Work.open(ui)),
@@ -100,7 +101,11 @@
      card('health','休息与恢复',`精力 ${N().energyText(id)} · 健康 ${health?.overall??100} · 整洁 ${health?.overallCleanliness??100}`,'商业街',()=>window.N2Street.open(ui)),
      card('wallet','个人钱包',cash(p.personalBalance),'查看流水',()=>window.M3Desk.open('wallet')),
      card('growth','成长档案','查看日常履历与属性趋势','查看档案',()=>window.M3Desk.open('growth')),
-     card('budget','生活预算','住房、交通、饮食与储蓄计划','管理预算',()=>window.M3Desk.open('budget'))
+     card('budget','生活预算','住房、交通、饮食与储蓄计划','管理预算',()=>window.M3Desk.open('budget')),
+     card('career','职业生涯','招聘、面试、试用与晋升','查看职业',()=>window.M3Desk.open('career')),
+     card('enterprise','个人产业','开店、进货、员工与经营','查看产业',()=>window.M3Desk.open('enterprise')),
+     card('housing','房产与生活','租住、购房与家具升级','查看住房',()=>window.M3Desk.open('housing')),
+     card('week','临江周记',weekText,'查看周记',()=>window.M3Desk.open('week'))
    ];
    if(route&&!route.claimed)for(const [i,place] of route.stops.entries())if(!route.visited.includes(place)&&window.GAME_CONFIG.SCENES[place])cards.push(card('stop'+i,'走读未到访',window.GAME_CONFIG.SCENES[place].shortName,'前往街区',()=>travel(place)));
    const schedule=window.R4TownSchedule?.summary(E(),s.currentScene)||'';

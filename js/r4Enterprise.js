@@ -1,0 +1,121 @@
+'use strict';
+// Personal ordinary businesses: all purchases, staffing and daily openings are explicit saved actions.
+(()=>{
+ const E=()=>window.GameEngine,N=()=>window.N2;
+ const catalog=Object.freeze({
+  stall:{name:'早点摊',scene:'market',price:2500,supply:'食材',unit:4,sale:9,capacity:45,demand:18,peak:0,wage:25,hire:120,upgrade:1200},
+  tea:{name:'街坊茶馆',scene:'teahouse',price:6800,supply:'茶饮原料',unit:6,sale:16,capacity:60,demand:16,peak:1,wage:40,hire:220,upgrade:2500},
+  store:{name:'便民便利店',scene:'office_plaza',price:12000,supply:'商品',unit:9,sale:15,capacity:100,demand:32,peak:2,wage:45,hire:280,upgrade:4200}
+ });
+ const cash=x=>'¥'+Number(x).toLocaleString('zh-CN'),integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+ const validDay=x=>integer(x,1,Number.MAX_SAFE_INTEGER);
+ const bounded=(v,lo,hi,fallback)=>integer(v,lo,hi)?v:fallback;
+ const keyOK=k=>typeof k==='string'&&Object.hasOwn(catalog,k);
+ const validRow=r=>r&&validDay(r.day)&&integer(r.sales,0,400)&&integer(r.revenue,0,10000)&&integer(r.wages,0,1000)&&integer(r.net,-1000,10000)&&r.net===r.revenue-r.wages;
+ const read=p=>{
+  const raw=p?.r4Enterprise87, result={};
+  for(const [k,d] of Object.entries(catalog)){
+   const b=raw?.[k];if(!b||!validDay(b.bought))continue;
+   const level=bounded(b.level,1,3,1),staff=bounded(b.staff,0,3,0),capacity=d.capacity*level;
+   result[k]={bought:b.bought,level,staff,stock:bounded(b.stock,0,capacity,0),lastDay:validDay(b.lastDay)?b.lastDay:null,
+    invested:bounded(b.invested,d.price,1e9,d.price),gross:bounded(b.gross,0,1e9,0),wholesale:bounded(b.wholesale,0,1e9,0),wages:bounded(b.wages,0,1e9,0),
+    rows:(Array.isArray(b.rows)?b.rows:[]).filter(validRow).slice(0,60)};
+  }return result;
+ };
+ function context(){
+  const e=E(),s=e.state,id=N().selectedId(),slot=e.saveSlot;
+  return {id,s,valid:()=>Boolean(id&&N().selectedId()===id&&N().actor()?.id===id&&e.state===s&&e.saveSlot===slot)};
+ }
+ const fail=msg=>({ok:false,msg}),ok=msg=>({ok:true,msg});
+ function forecast(k,b,e=E(),p=N().profile(N().selectedId())){
+  const d=catalog[k],s=e.state;
+  const sceneF=Number(p?.neighborhoods?.[d.scene]?.familiarity)||0;
+  let demand=d.demand+8*(b.level-1)+b.staff*9+Math.floor(Math.max(0,Math.min(100,sceneF))/20);
+  if(s.period===d.peak)demand+=Math.floor(d.demand*.35);
+  if((s.day-1)%7>=5)demand+=k==='store'?4:6;
+  if(/rain|storm|snow/.test(s.weather))demand+=k==='stall'?-7:k==='tea'?5:-3;
+  const sales=Math.max(0,Math.min(b.stock,Math.max(1,demand))),revenue=sales*d.sale,wages=b.staff*d.wage;
+  return {demand,sales,revenue,wages,net:revenue-wages};
+ }
+ function action(ctx,k,kind,amount,expectedDay){
+  if(!ctx?.valid()||!keyOK(k)||!['buy','supply','hire','dismiss','upgrade','open'].includes(kind))return fail('角色或经营项目已变更。');
+  const e=E(),s=e.state,id=ctx.id,d=catalog[k];
+  if(!validDay(s.day)||expectedDay!==s.day)return fail('日期已变更，请重新打开经营面板。');
+  const p=N().profile(id),all=read(p),b=all[k],wallet=()=>N().balance(id,'personal');
+  const spend=x=>N().pay(x,id,{source:'personal',ledger:'enterprise_cost'}),earn=x=>N().credit(x,id,{source:'personal',ledger:'enterprise_income'});
+  return window.M3VenueInvites.saveAction(e,()=>{
+   if(!ctx.valid())return fail('角色或存档已切换。');
+   if(kind==='buy'){
+    if(b)return fail('已拥有该产业。');
+    if(!spend(d.price))return fail('个人钱包余额不足，未购买。');
+    all[k]={bought:s.day,level:1,staff:0,stock:0,lastDay:null,invested:d.price,gross:0,wholesale:0,wages:0,rows:[]};
+   }else{
+    if(!b)return fail('请先购置产业。');
+    if(kind==='supply'){
+     if(!integer(amount,1,100)||b.stock+amount>d.capacity*b.level)return fail('进货数量超出库存空间。');
+     const cost=amount*d.unit;if(!spend(cost))return fail('个人钱包余额不足，未进货。');
+     b.stock+=amount;b.invested=Math.min(1e9,b.invested+cost);
+    }else if(kind==='hire'){
+     if(b.staff>=3)return fail('最多聘用三名帮工。');
+     if(!spend(d.hire))return fail('个人钱包余额不足，未聘用。');
+     b.staff++;b.invested=Math.min(1e9,b.invested+d.hire);
+    }else if(kind==='dismiss'){
+     if(!b.staff)return fail('没有帮工可解聘。');b.staff--;
+    }else if(kind==='upgrade'){
+     if(b.level>=3)return fail('已达到最高等级。');
+     const cost=b.level*d.upgrade;if(!spend(cost))return fail('个人钱包余额不足，未升级。');
+     b.level++;b.invested=Math.min(1e9,b.invested+cost);
+    }else{
+     if(b.lastDay!==null&&b.lastDay>=s.day)return fail('今天已营业结算，明日可再次开店。');
+     if(!b.stock)return fail('没有库存，请先进货。');
+     if(!b.staff&&s.currentScene!==d.scene)return fail('没有帮工，请亲自前往经营街区开店。');
+     const f=forecast(k,b,e,p);
+     // Keep wages as a real operating cost, without crediting gross and deducting it again.
+     // Require a wage reserve before opening; only net cash changes in this one saved transaction.
+     if(wallet()<f.wages)return fail('钱包不足以支付今日帮工工资，暂不开店。');
+     if(f.net>=0?!earn(f.net):!spend(-f.net))return fail('钱包无法结算。');
+     b.stock-=f.sales;b.lastDay=s.day;b.gross=Math.min(1e9,b.gross+f.revenue);b.wages=Math.min(1e9,b.wages+f.wages);
+     b.rows=[{day:s.day,sales:f.sales,revenue:f.revenue,wages:f.wages,net:f.net},...b.rows].slice(0,60);
+    }
+   }
+   p.r4Enterprise87=all;
+   return ok(kind==='open'?'今日营业完成，个人钱包已结算营业净收入。':'经营操作已保存。');
+  },'存档未写入，本次产业操作及钱包均未改变。');
+ }
+ function render(body,ui,selection){
+  const ctx=context();if(!ctx.valid())return;
+  const e=E(),s=e.state,p=N().profile(ctx.id),all=read(p);
+  const chosen=keyOK(selection)?selection:Object.keys(catalog)[0],d=catalog[chosen],b=all[chosen],f=b?forecast(chosen,b,e,p):null;
+  const button=(kind,label,disabled=false,num)=>`<button type="button" class="btn-subtle" data-r487-action="${kind}" ${num?'data-qty="'+num+'"':''} ${disabled?'disabled':''}>${label}</button>`;
+  const selectedDay=s.day;
+  body.innerHTML=`<section class="r487-enterprise"><h3>个人产业 · ${ui.escapeAttr(N().actor().name)}</h3>
+   <p>个人钱包 <strong>${cash(p.personalBalance)}</strong> · 已拥有 ${Object.keys(all).length}/3</p>
+   <p class="item-desc">各产业每天可手动营业一次，不自动经营、借款或消耗钱包。进货、聘用及升级需支付费用；营业按库存实际卖出，先预留工资，流水只记营业净收入。不开店当天不支付帮工工资。市集订单独立计入营业额。</p><button type="button" class="btn-subtle" data-r489-market>查看今日市集订单</button>
+   <div class="r487-chips">${Object.entries(catalog).map(([k,x])=>`<button class="btn-subtle" type="button" data-r487-select="${k}" aria-pressed="${k===chosen}">${x.name}${all[k]?' ✓':''}</button>`).join('')}</div>
+   <article class="r487-card"><h4>${d.name}</h4><p class="item-desc">街区：${ui.escapeAttr(GAME_CONFIG.SCENES[d.scene]?.shortName||d.scene)} · 进货 ${cash(d.unit)}/件 · 售价 ${cash(d.sale)}/件 · ${['上午','下午','晚上'][d.peak]}客流更好。</p>
+   ${!b?`<p>购置费用 <strong>${cash(d.price)}</strong> · 初始库存0，无雇员</p>${button('buy','购买产业 '+cash(d.price),p.personalBalance<d.price)}`:
+   `<div class="r487-metrics"><div>等级 <strong>${b.level}/3</strong></div><div>库存 <strong>${b.stock}/${d.capacity*b.level}</strong></div><div>帮工 <strong>${b.staff}/3</strong></div></div>
+   <div class="r487-metrics"><div>预计需求 <strong>${f.demand}件</strong></div><div>实际可卖 <strong>${f.sales}件</strong></div><div>预计营业额 <strong>${cash(f.revenue)}</strong></div><div>工资 <strong>${cash(f.wages)}</strong></div><div>营业净入账 <strong>${cash(f.net)}</strong></div><div>累计现金净额 <strong>${cash(b.gross-b.wages-b.invested)}</strong></div></div>
+   <p class="item-desc">累计营业额 ${cash(b.gross)} · 工资 ${cash(b.wages)} · 购置/进货/招聘/升级 ${cash(b.invested)}。现金净额包含前期投入，不等于库存估值。</p>
+   <h4>库存 · ${d.supply}</h4><div class="r487-chips">${[10,20,40].map(n=>button('supply','进货 '+n+' · '+cash(n*d.unit),b.stock+n>d.capacity*b.level||p.personalBalance<n*d.unit,n)).join('')}</div>
+   <h4>员工与升级</h4><p class="item-desc">帮工每人每日营业工资 ${cash(d.wage)}、增加9件需求；至少1名帮工才可远程营业。升级提升库存容量与客流。</p>
+   <div class="r487-chips">${button('hire','聘用 '+cash(d.hire),b.staff===3||p.personalBalance<d.hire)}${button('dismiss','解聘一人',!b.staff)}${button('upgrade','升级 '+cash(b.level*d.upgrade),b.level===3||p.personalBalance<b.level*d.upgrade)}</div>
+   <h4>营业</h4>${s.currentScene!==d.scene?'<button type="button" class="btn-subtle" data-r487-travel>前往经营街区</button>':''}<p class="item-desc">${b.lastDay>=s.day?'今天已结算':!b.stock?'无库存，请先进货':p.personalBalance<f.wages?'余额不足以支付工资':!b.staff&&s.currentScene!==d.scene?'无帮工，需亲自前往经营街区':'按当前客流进行一次营业'}</p>
+   ${button('open','营业并结算',!b.stock||b.lastDay>=s.day||p.personalBalance<f.wages||!b.staff&&s.currentScene!==d.scene)}
+   <p class="item-desc">市集订单累计收入 ${cash(b.wholesale||0)}</p><details><summary>最近营业记录（最多60日）</summary>${b.rows.map(r=>`<div class="r487-row">第 ${r.day} 天 · 售出 ${r.sales} 件 · 营业额 ${cash(r.revenue)} · 工资 ${cash(r.wages)} · 净入账 ${cash(r.net)}</div>`).join('')||'<p class="item-desc">尚未营业。</p>'}</details>`}</article></section>`;
+  body.querySelector('[data-r489-market]')?.addEventListener('click',()=>{if(body.isConnected&&ctx.valid())window.M3Desk.open('week');});
+  const travel=body.querySelector('[data-r487-travel]');if(travel)travel.onclick=()=>{
+   if(!body.isConnected||!ctx.valid())return;
+   const r=window.N2Town.travel(d.scene);
+   if(!r.ok)return ui.toast(r.msg,'warn');
+   window.M3Desk.open('enterprise');const next=document.querySelector('#m3Board [data-content]');if(next)render(next,ui,chosen);
+  };
+  for(const btn of body.querySelectorAll('[data-r487-select]'))btn.onclick=()=>{if(body.isConnected&&ctx.valid())render(body,ui,btn.dataset.r487Select);};
+  for(const btn of body.querySelectorAll('[data-r487-action]'))btn.onclick=()=>{
+   if(!body.isConnected||!ctx.valid())return;
+   const kind=btn.dataset.r487Action,qty=Number(btn.dataset.qty),r=action(ctx,chosen,kind,qty,selectedDay);
+   ui.toast(r.msg,r.ok?'ok':'warn');if(r.ok||s.day!==selectedDay)render(body,ui,chosen);
+  };
+ }
+ window.R4Enterprise={catalog,read,forecast,context,action,render};
+})();

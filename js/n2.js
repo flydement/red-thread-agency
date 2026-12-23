@@ -372,10 +372,11 @@
       '自由职业','无业游民',...(Number.isFinite(a?.age)&&a.age>=18?['裸模']:[]),...(cfg.RARE_OCCUPATIONS||[]).filter(r=>a?.age>=r.minAge&&r.genders.includes(a.gender)).map(r=>r.name)])
       .filter(job=>typeof job==='string').filter(job=>!(cfg.RARE_OCCUPATIONS||[]).some(r=>r.name===job&&!(a?.age>=r.minAge&&r.genders.includes(a.gender)))).sort((a,b)=>a.localeCompare(b,'zh'));
   };
-  const setCareer=job=>{
+  const setCareer=(job,afterChange)=>{
     const a=actor(),e=E(),cfg=window.GAME_CONFIG;
     if(!a||!careers().includes(job))return {ok:false,msg:'此职业不适用于当前人物。'};
     if(a.job===job)return {ok:false,msg:'当前已经是该职业。'};
+    const change=()=>{
     if(!pay(careerFee,a.id))return {ok:false,msg:'当前钱包余额不足，未办理换职。'};
     const old=a.job,rare=(cfg.RARE_OCCUPATIONS||[]).find(r=>r.name===job);
     for(const p of window.FamilyLife.roster(e).get(a.id)||[a]){
@@ -388,7 +389,10 @@
       const role=['male','female'].find(r=>m[r]?.id===a.id);
       if(role)e.computePartnerJobReaction(m,role,m[role],old,job);
     }
-    save();return {ok:true,msg:`已由 ${old||'未登记'} 换为 ${job}，保留从业记录；已支付 ¥${careerFee} 办理费。`};
+    afterChange?.(a);return {ok:true,msg:`已由 ${old||'未登记'} 换为 ${job}，保留从业记录；已支付 ¥${careerFee} 办理费。`};
+    };
+    if(typeof afterChange==='function')return window.M3VenueInvites.saveAction(e,change,'换职保存失败。');
+    const result=change();if(result.ok)save();return result;
   };
   function hotelPregnancy(a,b,confirmedIds=[],rng=Math.random){
     const e=E(),s=e.state,life=window.FamilyLife,active=actor();
@@ -542,9 +546,9 @@
     const history=(list,key)=>Array.isArray(list)&&list.length?list.slice(-10).map(row=>
       `<li>${esc(typeof row==='string'?row:[row[key],row.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`).join(''):'<li>暂无变动记录</li>';
     const reopen=(next={})=>{if(actor()?.id===a.id)openOwnProfile(ui,{...opts,...next});};
-    ui.openModal(`<div class="profile-modal-head"><div class="profile-modal-portrait">
+    ui.openStandardModal({title:"我的档案 · "+a.name,themeCls:"n2-own-profile",viewKey:"n2-own-profile",body:`<div class="profile-modal-head"><div class="profile-modal-portrait">
         ${window.PortraitEngine.renderPortraitSVG(a,{mood:'calm',ignoreDivorce:!!marriage})}
-      </div><div><h2 class="section-heading">我的档案 · ${esc(a.name)}</h2>
+      </div><div>
       <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)} · ${esc(e.formatMarriageCount(a,!!marriage))}</p>
       <p>学历：${esc(a.edu||'未登记')} · 街区：${esc(a.district||'未登记')} · 取向：${esc(orientationLabel)}</p>
       <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}<span id="m390CurrentFaith">${a.faith?' · '+esc(a.faith):''}</span> · 本人偏好：${esc(ownBackground)}</p>
@@ -601,7 +605,7 @@
         <button id="n2ProfileGoSalon" type="button" class="btn-subtle">名媛管理铺（改性格）</button>
         <button id="n2ProfileOrdain" type="button" class="btn-danger-subtle">本人皈依出家</button>
         <button id="n2CloseProfile" type="button" class="btn-subtle">关闭</button>
-      </div>`,'n2-own-profile');
+      </div>`});
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
       if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
     }));

@@ -5,6 +5,10 @@
   const places=['shop','market','park','milktea','teachers','station','morning_alley','creative_park','river_jog','office_plaza','police_compound','intl_district','film_studio'];
   const actions=Object.freeze({
     daily:['今日行动',ui=>window.M3Desk.open('daily')],
+    week:['临江周记',ui=>window.M3Desk.open('week')],
+    career:['职业生涯',ui=>window.M3Desk.open('career')],
+    enterprise:['个人产业',ui=>window.M3Desk.open('enterprise')],
+    housing:['房产与生活',ui=>window.M3Desk.open('housing')],
     wallet:['钱包流水',ui=>window.M3Desk.open('wallet')],
     calendar:['个人周历',ui=>window.N2Life.open(ui,'calendar')],
     inbox:['个人来信',ui=>window.N2Life.open(ui,'inbox')],

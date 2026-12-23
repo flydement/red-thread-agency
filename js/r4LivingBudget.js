@@ -55,6 +55,7 @@
    if(!s||N().selectedId()!==id||N().actor()?.id!==id)return {ok:false,msg:'当前角色已切换，请重新打开预算。'};
    if(typeof values?.enabled!=='boolean'||!kinds.every(k=>validInt(values?.costs?.[k],0,cap))||!validInt(values.goal,0,maxGoal))return {ok:false,msg:'请填写有效的非负整数。'};
    const p=N().profile(id),q=read(p);
+   if(values.enabled&&values.costs.housing>0&&window.R4Housing?.active(p,s.day))return {ok:false,msg:'已有付费住所，请将预算住房设为0，避免重复扣费。'};
    if(q.enabled&&q.lastDay!==null&&q.lastDay<s.day)return {ok:false,msg:'尚有未保存的生活结算，请先保存重试。'};
    const d=Object.getOwnPropertyDescriptor(p,'r4LivingBudget85');
    p.r4LivingBudget85={...q,enabled:values.enabled,costs:planCosts(values.costs),goal:values.goal,lastDay:s.day};
