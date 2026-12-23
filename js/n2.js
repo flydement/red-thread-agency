@@ -1192,7 +1192,7 @@
         <button class="btn-subtle n2-items-shortcut" id="n2MyItemsBtn" type="button"><strong>我的物品</strong><small>${(()=>{const cnt=window.N2Items?.totalCount?.(a.id)||0;return cnt?`共 ${cnt} 件 · 点击查看与使用`:`查看道具与使用去向`;})()}</small></button>
         <button class="btn-subtle n2-secret-shortcut" id="n2UnspokenSecretsBtn" type="button"><strong>🔒 不能说的秘密</strong><small>${(()=>{const n=getUnspokenSecrets(a.id).length;return n?`已藏 ${n} 条 · 全局同步`:'点开添加私有属性 · 全局同步';})()}</small></button>
         <button class="btn-subtle" data-n2-section="neighbors" type="button"><strong>友邻与台账</strong><small>${adultOn?'友邻·伴侣·匿名·第三者':'点击开启成人关系玩法'}</small></button>
-        ${a.age>=21&&adultOn?`<button class="btn-subtle" data-n2-section="a5-desk" type="button"><strong>安排台</strong><small>满 21 岁 · 意愿、今晚、事后与收集</small></button>`:''}
+        ${a.age>=21&&adultOn?`<button class="btn-subtle" data-n2-section="a5-desk" type="button"><strong>安排台</strong><small>满 21 岁 · 今日安排、约人与收集</small></button>`:''}
         <button class="btn-subtle" id="n2OpenSandboxBtn" type="button"><strong>沙盒与存档</strong><small>${inSandbox?'测试沙盒中 · 工具箱':'进入独立沙盒测试'}</small></button>
       </div></section>`;
   }

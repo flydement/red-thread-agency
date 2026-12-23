@@ -95,7 +95,7 @@
     ['places','场所一览'],['play','玩法'],['schedule','日程'],['category','分类'],
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
-  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='';
+  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',collectFilter='claimable';
   const groups=[
     ['daily','日常',['home','will','week','schedule','goal','ledger']],
     ['meet','约法',['round']],
@@ -216,7 +216,7 @@
     if(!sc||!a)return {id:sceneId,name:sceneId,state:'不可用',reason:'场所无效',period:'',book:''};
     const name=sc.shortName||sc.name,period=S().period;
     if(!visible(a))return {id:sceneId,name,state:'不可用',reason:'未开放',period:'',book:''};
-    if(N().isNearDeath?.(a.id))return {id:sceneId,name,state:'今日因健康不可用',reason:'健康拦截',period:'',book:''};
+    if(N().isNearDeath?.(a.id))return {id:sceneId,name,state:'今日因精力濒死不可用',reason:'精力濒死',period:'',book:''};
     if((N().getEnergy?.(a.id)??1)<=0)return {id:sceneId,name,state:'今日因精力不可用',reason:'精力不足',period:'',book:''};
     if(a.n2OutingPreference===false)return {id:sceneId,name,state:'今日因意愿不可用',reason:'本人暂不出行',period:'',book:''};
     if(pausedFor(a.id))return {id:sceneId,name,state:'本周处理期',reason:'只保留谈心和普通往来',period:'',book:''};
@@ -744,7 +744,7 @@
     if(!activeGroup){activeGroup='daily';activeTab='home';}
     const hints={daily:'今天能玩什么',meet:'私约和其他约法',interact:'聊天、聚会和比赛',place:'今晚场所',people:'对象和分类',after:'事后和收集'};
     const groupBar=`<div class="a5-group-nav">${groups.map(([id,label])=>
-      `<button type="button" class="${activeGroup===id?'btn-primary':'btn-subtle'}" data-a5-group="${id}">${label}</button>`).join('')}</div>`;
+      `<button type="button" class="${activeGroup===id?'btn-primary':'btn-subtle'}" data-a5-group="${id}"><strong>${label}</strong><small>${esc(hints[id]||'')}</small></button>`).join('')}</div>`;
     const row=groups.find(([id])=>id===activeGroup);
     const inner=(row?.[2]||[]).map(id=>tabs.find(([key])=>key===id)).filter(Boolean);
     if(inner.length<=1)return groupBar;
@@ -917,11 +917,16 @@
       </div>`;
   }
   function renderCollect(rec){
-    return `<div class="a5-entry-grid">${stamps.map(s=>{
+    const rows=stamps.map(s=>{
       const got=Boolean(rec.stamps?.[s.id]),claimed=Boolean(rec.claimed?.[s.id]);
-      return `<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
-        <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></article>`;
-    }).join('')}</div>`;
+      return {s,got,claimed};
+    });
+    const visibleRows=rows.filter(row=>collectFilter==='all'?true:collectFilter==='claimed'?row.claimed:collectFilter==='claimable'?row.got&&!row.claimed:!row.got);
+    const filters=[['open','未达成'],['claimable','可领取'],['claimed','已领取'],['all','全部']];
+    return `<div class="a5-tabs">${filters.map(([id,label])=>`<button type="button" class="${collectFilter===id?'btn-primary':'btn-subtle'}" data-a5-collect-filter="${id}">${label}</button>`).join('')}</div>
+      <p class="item-desc">${visibleRows.length} / ${rows.length} 项</p>
+      ${visibleRows.length?`<div class="a5-entry-grid">${visibleRows.map(({s,got,claimed})=>`<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
+        <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></article>`).join('')}</div>`:`<p class="item-desc">${collectFilter==='claimable'?'当前没有可领取的收集。可改看未达成。':'这一栏暂时没有收集项。'}</p>`}`;
   }
   function render(root){
     if(!root)return;
@@ -949,6 +954,7 @@
     const feedback=msg=>{lastNote=msg||'';const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=lastNote;};
     const rerender=()=>render(root);
     root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{setGroup(btn.dataset.a5Group);rerender();});
+    root.querySelectorAll('[data-a5-collect-filter]').forEach(btn=>btn.onclick=()=>{collectFilter=btn.dataset.a5CollectFilter||'open';rerender();});
     root.querySelectorAll('[data-a5-enter]').forEach(btn=>btn.onclick=()=>{
       const id=btn.dataset.a5Enter;
       if(id==='private'){setGroup('meet');const out=window.A5PlayRounds?.startMeet?.('private');if(out&&!out.ok)feedback(out.msg);}
