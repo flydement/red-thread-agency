@@ -403,8 +403,18 @@
     const committed = e.saveBaseline.get(e.currentSaveKey());
     const packed = M3Storage.packedSize(e.currentSaveKey());
     const storage = committed ? (new Blob([committed]).size/1048576).toFixed(2)+' MB' : '尚未写入';
+    const sizeMb = (size / 1048576).toFixed(2);
+    const largeWarn = size > 3500000;
+    const packedCard = packed ? `<div class="m3-metric-card m3-metric--gain">本机压缩<strong>${(packed/1048576).toFixed(2)} MB</strong></div>` : '';
     body.innerHTML = `<h3>${e.isSandbox()?'测试档':'正式档'} · 第 ${e.state.day} 天</h3>
-      <p>当前进度约 ${(size/1048576).toFixed(2)} MB（JSON），最近写入 ${storage}。${packed ? `本机已压缩至 ${(packed/1048576).toFixed(2)} MB。旧版本无法直接读取，请先导出 JSON。` : ''}${size>3500000?'存档较大，建议立即导出文件。':''}</p>
+      <div class="m3-metrics m3-pop-kpi">
+        <div class="m3-metric-card ${largeWarn?'m3-metric--warn':''}">JSON 大小<strong>${sizeMb} MB</strong></div>
+        <div class="m3-metric-card">最近写入<strong>${storage}</strong></div>
+        ${packedCard}
+        <div class="m3-metric-card">游戏天数<strong>第 ${e.state.day} 天</strong></div>
+      </div>
+      ${packed?'<p class="item-desc">本机已启用压缩存储。旧版本无法直接读取，请先导出 JSON。</p>':''}
+      ${largeWarn?'<p class="item-desc m3243-cost">存档较大，建议立即导出 JSON 文件备份。</p>':''}
       <div class="m3-chips">${button('保存当前进度','data-save')}${button('创建恢复点','data-copy')}${button('复制脱敏诊断信息','data-diag')}</div>
       <p role="status"></p><textarea data-diag-text readonly rows="6" aria-label="脱敏诊断信息" style="display:none;width:100%;box-sizing:border-box"></textarea><div data-export></div><h3>本机恢复点</h3>
       <p>每档各保留最近 3 份手动和 3 份自动备份。自动备份在写入时触发，间隔 10 分钟，另在快进、导入、重开和恢复前备份。清除浏览器数据也会删除这些副本。</p>
