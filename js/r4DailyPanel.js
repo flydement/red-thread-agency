@@ -107,6 +107,7 @@
    const side=p.sideJob?.id==='canary'?{id:'canary'}:p.sideJob?.id?window.M3Income.view()?.active:null;
    const request=p.neighborhoodRequest,cycle=Math.floor((s.day-1)/4),isPublicRequest=request?.cycle===cycle&&['delivery','help','interview'].includes(request.id);
    const week=window.R4TownWeek?.read(p)?.active,weekText=!week?'四条七日计划与市集行情':week.claimed?'本期已领取奖励':week.doneDay?'挑战完成，奖励待领取':s.day<week.start?'明日开始':s.day>week.end?'本期已过期，可选新计划':Object.values(week.progress).reduce((n,v)=>n+v.length,0)+' 项进度 · 第 '+week.end+' 天截止';
+   const bath=health&&window.N2Street.bathAdvice(id,health);
    const cards=[
      card('todo','每日待办',task.claimed?'已领取 ¥45':`${Number(!!done.chat)+Number(!!(done.help||done.visit))}/2 项 · 完成可领取 ¥45`,'查看待办',()=>navigate('manage')),
      card('work','工作与成长',work?.done?'今天已下班':`今日工钱 ${cash(work?.wage)}`,'查看工作',()=>window.N2Work.open(ui)),
@@ -118,6 +119,7 @@
      card('events','社区活动',events.length?`今日 ${events.length} 项，可查看报名与签到`:'今日暂无开放社区活动','查看活动',()=>navigate('manage')),
      card('route','街区走读',route?`${route.label} · ${route.visited.length}/${route.stops.length} 站`:'暂无路线','查看手账',()=>window.M3Desk.open('town')),
      card('health','休息与恢复',`精力 ${N().energyText(id)} · 健康 ${health?.overall??100} · 整洁 ${health?.overallCleanliness??100}`,'商业街',()=>window.N2Street.open(ui)),
+     ...(bath?.needed&&!bath.blocked?[card('bath','整洁度恢复',bath.text,'前往澡堂',()=>N().isNearDeath(id)?window.N2Street.openShop(ui,'clinic'):window.N2Street.openShop(ui,'bathhouse'))]:[]),
      card('clinic','全身调理',`个人健康度 ${health?.overall??100}/100 · 华佗诊所`,'前往诊所',()=>window.N2Street.openShop(ui,'clinic')),
      card('wallet','个人钱包',cash(p.personalBalance),'查看流水',()=>window.M3Desk.open('wallet')),
      card('growth','成长档案','查看日常履历与属性趋势','查看档案',()=>window.M3Desk.open('growth')),
@@ -140,12 +142,13 @@
      income:side?.complete?'reward':side?.expired?'info':side?'today':'info',
      calendar:plan?'today':'info',events:events.length?'today':'info',
      route:route?.claimed?'done':route?'today':'info',
+     bath:bath?.free?'today':'info',
      health:energy<=20||health?.overall<=20?'rest':'info',clinic:health?.overall<60?'rest':'info',
      enterprise:Object.values(exp).some(b=>b.lastDay!==s.day)?'today':'info',
      housing:home?.mode==='rent'&&home.until-s.day<=2?'notice':'info',
      week:week?.doneDay&&!week.claimed?'reward':week?.claimed?'done':week&&s.day>=week.start&&s.day<=week.end?'today':'info'
    };
-   const groups={todo:'today',work:'career',request:'town',project:'town',life:'today',income:'career',calendar:'today',events:'town',route:'town',health:'life',clinic:'life',wallet:'finance',growth:'career',budget:'finance',career:'career',enterprise:'finance',housing:'life',week:'town'};
+   const groups={todo:'today',work:'career',request:'town',project:'town',life:'today',income:'career',calendar:'today',events:'town',route:'town',health:'life',bath:'life',clinic:'life',wallet:'finance',growth:'career',budget:'finance',career:'career',enterprise:'finance',housing:'life',week:'town'};
    const names={reward:'可领取',today:'待查看',done:'已完成',rest:'精力/健康偏低',notice:'租期提醒',info:''};
    const filters=[['all','全部'],['focus','今日重点'],['town','县城探索'],['career','工作成长'],['finance','钱包经营'],['life','生活照顾']];
    for(const c of cards){c.group=groups[c.key]||'town';c.status=status[c.key]||(c.key.startsWith('stop')?'today':'info');}

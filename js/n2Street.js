@@ -171,6 +171,23 @@
     if(position)perActor.set(actor.id,position);
     return perActor.get(actor.id);
   }
+  // Read-only forecast shared by the daily panel, street and bathhouse.
+  function bathAdvice(id,v){
+    const h=window.M3174ProfileHealth,e=window.GameEngine;
+    const dirty=v.parts.filter(p=>p.cleanliness<100);
+    const needed=v.overallCleanliness<100||dirty.length>0;
+    if(!needed)return {needed,free:false,text:'个人和各部位都已干净，无需付费。'};
+    if(api().isNearDeath?.(id))return {needed,free:false,blocked:true,text:'请先前往诊所急救。'};
+    if(!h.freeBathUsed(e,id)){
+      const after=h.rinsedScore(v.overallCleanliness);
+      const remaining=dirty.filter(p=>h.rinsedScore(p.cleanliness)<100).length;
+      const result=after===100&&!remaining?'全部洗净，无需付费':remaining?'仍有 '+remaining+' 处部位未满':'各部位可洗净，个人整洁度仍未满';
+      const target=v.overallCleanliness===100?'可清洁 '+dirty.length+' 处部位':'预计 '+v.overallCleanliness+' → '+after;
+      return {needed,free:true,text:'免费冲洗'+target+'，'+result+'。'};
+    }
+    const missing=selfBathFee-api().balance(id,'personal');
+    return {needed,free:false,text:'今天已冲洗，明天可免费再洗。自助清洁 '+cash(selfBathFee)+(missing>0?'，个人钱包还差 '+cash(missing):'，可全部洗净')+'。'};
+  }
   function recoveryGuide(ui,actor){
     const e=window.GameEngine,h=window.M3174ProfileHealth;if(!h)return '';
     const id=actor.id,v=h.read(e,id),energy=api().getEnergy(id),cap=energyCap(id);
@@ -185,8 +202,8 @@
     }).join('');
     return '<section class="r494-recovery" aria-labelledby="r494-recovery-title"><h3 id="r494-recovery-title">状态恢复指南</h3>'+
       '<div class="r494-vitals">'+status('精力',energy,cap,energy<=0?'先诊所恢复':'饭店、休息或诊所',energy<=0?'recovery-clinic-energy':'recovery-food')+
-      status('个人健康度',v.overall,100,v.overall===0?'先办理健康修复':'诊所全身调理','recovery-clinic')+
-      status('个人整洁度',v.overallCleanliness,100,'免费冲洗或自助淋浴','recovery-bath')+'</div>'+
+      status('个人健康度',v.overall,100,v.overall===0?'先办理健康修复':v.overall===100?'个人健康度已满':'诊所全身调理','recovery-clinic')+
+      status('个人整洁度',v.overallCleanliness,100,bathAdvice(id,v).text,'recovery-bath')+'</div>'+
       '<details><summary>各部位状态 · 健康未满 '+low.length+' 处 · 整洁未满 '+dirty.length+' 处</summary>'+
       '<table class="r494-status-table"><thead><tr><th scope="col">部位</th><th scope="col">健康</th><th scope="col">整洁</th><th scope="col">建议</th></tr></thead><tbody>'+rows+'</tbody></table>'+
       '<p class="item-desc">部位健康归零或有特殊状态时，需要先走相应诊所流程；普通保养不代替治疗。</p></details></section>';
@@ -2175,16 +2192,16 @@
       return values.overallCleanliness<100||values.parts.some(p=>p.cleanliness<100);
     };
     const value=health.read(e,actor.id);
-    const low=value.parts.filter(p=>p.cleanliness<100).length;
+    const low=value.parts.filter(p=>p.cleanliness<100).length,advice=bathAdvice(actor.id,value);
     const title='东北澡堂子'+(tab==='guest'?' · 池边闲聊':tab==='pool'?' · 大汤池子':tab==='master'?' · 搓澡师傅':tab==='cafe'?' · 二楼小馆':'');
     const portrait=p=>window.PortraitEngine?.renderPortraitSVG({...p,look:p.look?{...p.look}:undefined},{mode:'avatar',decorative:true})||'';
     const wash='<div class="county-plan"><strong>免费冲洗</strong><p class="item-desc">每天一次，个人和各部位整洁度 +50，上限 100。</p>'+
-      (health.freeBathUsed(e,actor.id)?'<p class="item-desc">今天已冲洗，明天可再免费冲洗。</p>':
-        dirty()?actions(button('bath-wash','冲洗 · 免费',true)):'<p class="item-desc">现在已经很干净，不用再洗。</p>')+'</div>';
+      '<p class="item-desc" data-bath-advice>'+safe(ui,advice.text)+'</p>'+
+      (advice.free?actions(button('bath-wash','冲洗 · 免费',true)):'')+'</div>';
     const selfBath='<section class="r493-wellness"><div><strong>独立淋浴间</strong><p class="item-desc">自助清洁，无需约人，一次恢复个人及各部位整洁度至 100，不改变健康、特殊状态或精力。</p></div>'+
       '<p class="item-desc">'+safe(ui,dirty()?'本次恢复 '+(100-value.overallCleanliness)+' 点个人整洁度及 '+low+' 处未满部位。':'所有整洁度已满，不必付费。')+'</p>'+
-      '<button type="button" class="btn-primary" data-n2-street="bath-self"'+(!dirty()||api().balance(actor.id,'personal')<selfBathFee||nearDeathReason(actor)?' disabled':'')+'>自助清洁 · '+cash(selfBathFee)+'</button>'+
-      (api().balance(actor.id,'personal')<selfBathFee?'<p class="item-desc">个人钱包余额不足。</p>':'')+'</section>';
+      '<button type="button" class="btn-primary" data-n2-street="bath-self"'+(!advice.needed||advice.blocked||api().balance(actor.id,'personal')<selfBathFee?' disabled':'')+'>自助清洁 · '+cash(selfBathFee)+'</button>'+
+      (advice.free&&api().balance(actor.id,'personal')<selfBathFee?'<p class="item-desc">个人钱包余额不足。</p>':'')+'</section>';
     let body='';
     if(tab==='pool'){
       const crowd=visit.guests;
@@ -2285,7 +2302,7 @@
           window.M3188BathCafe?.openPoolDuo(ui,duoIds,notice=>bathhouse(ui,notice,'guest',visit,guestIndex));
         });
         listen(root,'bath-wash',event=>{
-          if(!active()||!dirty()||health.freeBathUsed(e,actor.id))return;
+          if(!active()||nearDeathReason(actor)||!dirty()||health.freeBathUsed(e,actor.id))return;
           event.currentTarget.disabled=true;
           const undo=health.cleanUp(profile(actor),{freeDay:state.day});
           if(!persist()){undo();bathhouse(ui,{ok:false,msg:'存档未写入，整洁度未改变。'},tab,visit);return;}
@@ -2424,5 +2441,5 @@
         backLabel:tab==='guest'?'返回大汤池子':tab==='hall'?'返回商业街':'返回澡堂菜单'});
   }
   function openShop(ui,shopId,options){if(shopId==='red-workshop')return redWorkshop(ui);if(shopId==='bathhouse')return bathhouse(ui);if(shopId==='category-school')return categorySchool(ui);if(shopId==='archive')return archive(ui);if(shopId==='gallery')return gallery(ui);if(shopId==='clinic')return clinic(ui);if(shopId==='beauty')return beauty(ui);if(shopId==='clothing')return clothing(ui,null,null,options);if(shopId==='pawn')return pawn(ui);if(shopId==='salon')return salon(ui);if(shopId==='shop')return shop(ui);if(shopId==='hotel')return hotel(ui);if(shopId==='careers')return careers(ui);if(shopId==='school')return school(ui);if(shopId==='hongxing')return hongxing(ui);return open(ui,shopId);}
-  window.N2Street={confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
+  window.N2Street={bathAdvice,confirmPurchase,restorePurchase,terminatePregnancyFor,isCurrentlyPregnant,open,openShop,clinic,shop,wardrobe,salon,hotel,careers,school,checkFiftyShades,calcFiftyShadesReward,hotelPersonLabel,resolveHotelGuests,HOTEL_BARGAIN_TIERS,calcHotelBargainChance,resolveHotelBargain,calcHotelOutcome,openHotelInvite};
 })();

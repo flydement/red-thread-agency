@@ -103,6 +103,8 @@ const {chromium}=require('playwright');
    assert(await button('pelvic-repair').isDisabled());
    const publicCash=await p.evaluate(()=>{
      const a=N2.actor(),profile=N2.profile(a.id);
+     // Zero requires a multi-day course. Exercise ordinary repair at a nonzero score.
+     profile.health174.parts.pelvis=35;
      profile.personalBalance=250;profile.walletSource='shared';
      profile.health174.parts.hands=37;
      profile.health174.cleanliness.parts.pelvis=33;
@@ -113,13 +115,13 @@ const {chromium}=require('playwright');
    await p.evaluate(()=>{window.bathRealSave=N2.save;N2.save=()=>false;});
    await button('pelvic-repair').click();
    assert.match(await p.locator('#n2StreetFeedback').innerText(),/未扣款/);
-   assert.equal(await p.evaluate(()=>M3174ProfileHealth.pelvicScore(GameEngine,N2.actor().id)),0);
+   assert.equal(await p.evaluate(()=>M3174ProfileHealth.pelvicScore(GameEngine,N2.actor().id)),35);
    assert.equal(await p.evaluate(()=>N2.balance(N2.actor().id,'personal')),250);
    await p.evaluate(()=>{N2.save=window.bathRealSave;});
    await button('pelvic-repair').click();
    assert.match(await p.locator('#n2StreetFeedback').innerText(),/¥200/);
    assert(await button('pelvic-repair').isDisabled());
-   assert.deepEqual(await get(),[62,100,100,100,77,false,50]);
+   assert.deepEqual(await get(),[62,100,60,100,77,false,50]);
    assert.deepEqual(await p.evaluate(()=>{
      const h=N2.profile(N2.actor().id).health174;return [h.parts.hands,h.cleanliness.parts.pelvis,h.conditions.keep,GameEngine.state.money];
    }),[37,33,true,publicCash]);
