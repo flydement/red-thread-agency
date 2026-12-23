@@ -158,7 +158,7 @@
   const freeBathUsed=(e,id)=>stored(e,id)?.cleanliness?.lastFreeBathDay===e.state.day;
   const pelvicScore=(e,id)=>bound(stored(e,id)?.parts?.pelvis);
   function pelvicReason(e,people){
-    const affected=(people||[]).find(p=>p?.gender==='F'&&p.age>=18&&pelvicScore(e,p.id)<60);
+    const affected=(people||[]).find(p=>p?.gender==='F'&&p.age>=18&&pelvicScore(e,p.id)<60&&pelvicScore(e,p.id)!==0);
     return affected?'阴部健康度低于 60，本次不能完成涉及阴部的项目。':'';
   }
   const severe=new Set(['fist','sm','scope','wax','props','dog','horse','intoxication']);
@@ -289,6 +289,18 @@
     container.hidden=!groups.length;
   }
   const opted=new WeakMap();
+  function currentZeroGroups(e,plans){
+    const groups=[];
+    for(const [person,loss] of plans||[]){
+      if(!person||!loss)continue;
+      const current=read(e,person.id);
+      const rows=[{id:'overall',label:'个人',value:current.overall,loss:loss.overall.health},
+        ...current.parts.map(p=>({...p,loss:loss.parts[p.id]?.health||0}))];
+      const zero=rows.filter(r=>r.loss&&r.value===0).map(r=>({label:r.label,before:0,after:0}));
+      if(zero.length)groups.push({title:person.name,rows:zero});
+    }
+    return groups;
+  }
   function checkWear(e,plans,{confirmLow=false,automatic=false}={}){
     const seen=opted.get(e)||new Set(),prompt=[],tokens=[];
     for(const [person,loss] of plans){
@@ -299,19 +311,30 @@
         ...current.parts.map(p=>({...p,loss:loss.parts[p.id]?.health||0}))];
       for(const row of rows)if(row.loss){
         const next=Math.max(0,row.value-row.loss);
-        if(row.value===0)return person.name+'的'+row.label+'健康度为 0，须先修复。';
         const key=person.id+'::'+row.id;
+        if(row.value===0){
+          prompt.push(person.name+' · '+row.label+'：0 → 0');tokens.push(key);
+          continue;
+        }
         if(confirmLow&&next<=20&&(!seen.has(key)||next===0)){
           prompt.push(person.name+' · '+row.label+'：'+row.value+' → '+next);tokens.push(key);
         }
       }
     }
-    if(!prompt.length)return '';
-    if(!automatic&&!e.fastForwarding){
-      const groups=lowWearGroups(e,plans),critical=groups.some(g=>g.rows.some(r=>r.after===0));
-      // This path used to block synchronously; a themed notice does not resume it.
-      showWearNotice(groups,critical);
+    const zeros=currentZeroGroups(e,plans);
+    if(!prompt.length&&!zeros.length)return '';
+    const merged=new Map();
+    for(const group of [...zeros,...lowWearGroups(e,plans)]){
+      const prev=merged.get(group.title)||{title:group.title,rows:[]};
+      for(const row of group.rows)if(!prev.rows.some(r=>r.label===row.label))prev.rows.push(row);
+      merged.set(group.title,prev);
     }
+    const groups=[...merged.values()];
+    const critical=zeros.length>0||groups.some(g=>g.rows.some(r=>r.after===0));
+    if(!automatic&&!e.fastForwarding)showWearNotice(groups,critical);
+    // Current or projected zero is a warning only. Treatment and non-zero pelvic gates still block.
+    if(critical)return '';
+    if(!prompt.length)return '';
     return automatic||e.fastForwarding?'有人健康度过低，本次未自动结算。':'有人健康度过低，本次未结算。请先休息或调整后重新操作。';
   }
   function lowWearList(e,plans){
@@ -321,9 +344,9 @@
       const current=read(e,person.id);
       const rows=[{id:'overall',label:'个人',value:current.overall,loss:loss.overall.health},
         ...current.parts.map(p=>({...p,loss:loss.parts[p.id]?.health||0}))];
-      for(const row of rows)if(row.loss&&row.value>0){
+      for(const row of rows)if(row.loss){
         const next=Math.max(0,row.value-row.loss);
-        if(next<=20)items.push({key:person.id+'::'+row.id,text:person.name+' · '+row.label+'：'+row.value+' → '+next});
+        if(row.value===0||next<=20)items.push({key:person.id+'::'+row.id,text:person.name+' · '+row.label+'：'+row.value+' → '+next});
       }
     }
     return items;
@@ -343,9 +366,9 @@
   function showWearNotice(groups,critical,host=null){
     if(!window.GameUI?.confirmDialog||!groups.length)return;
     window.GameUI.confirmDialog({
-      title:critical?'健康风险 · 无法继续':'健康度偏低',
-      message:critical?'以下数值预计将归零。本次操作已停止，请先恢复健康或调整安排。':'以下部位的健康度预计偏低。本次未结算，请先休息或调整安排。',
-      groups,tone:'warn',cancelLabel:'返回调整',dismissOnly:true,host
+      title:critical?'健康风险提示':'健康度偏低',
+      message:critical?'以下数值已为 0 或预计将归零。这是风险提示，不阻止继续。':'以下部位的健康度预计偏低。本次未结算，请先休息或调整安排。',
+      groups,tone:'warn',cancelLabel:critical?'知道了':'返回调整',dismissOnly:true,host
     });
   }
   function confirmLowWearDialog(root,e,plans,onProceed){
@@ -356,6 +379,7 @@
     const groups=lowWearGroups(e,plans);
     if(groups.some(g=>g.rows.some(r=>r.after===0))){
       showWearNotice(groups,true,host);
+      onProceed?.();
       return true;
     }
     if(!window.GameUI?.confirmDialog)return true;

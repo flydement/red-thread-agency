@@ -95,18 +95,22 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal((await read(index)).boost,true);
   await page.evaluate(()=>N2.profile('test-owner').bodyCare.history[0].day--);
   assert.equal((await read(index)).boost,false);
-  // The current risk gate rejects an operation whose health impact exceeds the available value.
-  // A rejected operation must not alter the accumulated statistics or create a session.
-  const rejected=await page.evaluate(()=>{
+  // Projected health reaching 0 is a warning only; contest and Fifty Shades may continue.
+  const beforeContest=await page.evaluate(()=>M3174ProfileHealth.read(GameEngine,N2.actor().id).overall);
+  assert(beforeContest>0);
+  const contested=await page.evaluate(()=>{
     const e=GameEngine;
     return M3Experience.recordContest(e,N2.actor());
   });
-  assert.equal(rejected,0);
+  assert.equal(contested,100);
   const contest=await read(index);
-  assert.deepEqual(contest,group);
+  assert.equal(contest.bySource.contest,100);
   const risk=page.locator('#r4ConfirmDialog');
   if(await risk.isVisible()){
-    assert.equal(await risk.locator('[data-r4-ok]').count(),0);
+    const text=await risk.innerText();
+    assert.match(text,new RegExp(String(beforeContest)));
+    assert.match(text,/归零/);
+    assert.doesNotMatch(text,/无法继续|已停止|健康度过低/);
     await risk.locator('[data-r4-cancel]').click();
   }
   let blockedBefore;
@@ -116,18 +120,25 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
       N2.setEnergy(id,100);if(action==='fifty')N2Items.addItem('sex_key',1,id);
       N2Street.openShop(GameUI,'pawn');
     },[id,action]);
-    if(id===other)blockedBefore=await read(id);
+    let liveHealth=0;
+    if(id===other){
+      blockedBefore=await read(id);
+      liveHealth=await page.evaluate(id=>M3174ProfileHealth.read(GameEngine,id).overall,id);
+      assert(liveHealth>0);
+    }
     await page.locator('[data-n2-street='+({fifty:'pawnFiftyShades',feast:'pawnFeast'}[action])+']').click();
     if(id===other){
-      assert.deepEqual(await read(id),blockedBefore);
       if(await risk.isVisible()){
-        assert.equal(await risk.locator('[data-r4-ok]').count(),0);
+        const text=await risk.innerText();
+        assert.match(text,new RegExp(String(liveHealth)));
+        assert.doesNotMatch(text,/健康度过低|无法继续|已停止/);
         await risk.locator('[data-r4-cancel]').click();
       }
     }
   }
   const fifty=await read(other),body=await read(feast);
-  assert.deepEqual(fifty,blockedBefore);
+  assert.equal(fifty.bySource.fifty,50);
+  assert.equal(fifty.total,Number(blockedBefore.total)+50);
   assert.equal(body.bySource.feast,5);
   assert.deepEqual([body.feast,body.total,body.groups,body.groupPeers],[5,5,1,5]);
   assert.equal(Object.values(body.feastDem).reduce((a,b)=>a+b,0),5);

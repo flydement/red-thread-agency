@@ -35,9 +35,7 @@
   const choices=(e,a,p)=>{
     if(!eligible(e,a,p))return [];
     const status=[a,p].map(q=>H().read(e,q.id));
-    if(status.some(q=>q.overall===0))return [];
-    return ordinary.filter(key=>!D().healthBlock(e,[a,p],{types:[key],activity:'bath_cafe'})&&
-      !H().partsForType(key).some(part=>status.some(q=>q.parts.find(row=>row.id===part)?.value===0)));
+    return ordinary.filter(key=>!D().healthBlock(e,[a,p],{types:[key],activity:'bath_cafe'}));
   };
   function temporary(e,a){
     const gender=a.gender==='F'?'M':'F';

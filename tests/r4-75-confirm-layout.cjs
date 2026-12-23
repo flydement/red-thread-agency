@@ -27,15 +27,15 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await dialog.locator('[data-r4-cancel]').click();assert.equal(await p.evaluate(()=>window.testResult),false);
    console.log('PASS themed confirmation layout',width,height);
   }
-  // Non-interactive health warning must not mutate the save or provide confirmation.
+  // Projected-zero risk notice warns, does not block, and does not mutate the save by itself.
   const out=await p.evaluate(()=>{
     const eng=GameEngine,person={id:'r4-layout-fixture',name:'测试人物'},plans=[[person,{overall:{health:100,clean:0},parts:{hands:{health:90,clean:0}}}]];
     const before=JSON.stringify(eng.state),warning=M3174ProfileHealth.checkWear(eng,plans,{confirmLow:true});
-    const d=document.getElementById('r4ConfirmDialog'),blocked=!!warning&&d?.open&&!d.querySelector('[data-r4-ok]');
+    const d=document.getElementById('r4ConfirmDialog'),warned=d?.open&&!d.querySelector('[data-r4-ok]')&&/归零/.test(d.innerText);
     d?.querySelector('[data-r4-cancel]')?.click();
-    return [blocked,JSON.stringify(eng.state)===before];
+    return [warning,Boolean(warned),JSON.stringify(eng.state)===before];
   });
-  assert.deepEqual(out,[true,true]);assert.deepEqual(errors,[]);
-  console.log('PASS blocking risk notice, no save mutation or continuation');
+  assert.deepEqual(out,['',true,true]);assert.deepEqual(errors,[]);
+  console.log('PASS projected-zero risk notice warns without blocking or mutating the save');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
