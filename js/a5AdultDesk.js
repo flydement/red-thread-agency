@@ -92,15 +92,16 @@
   const tabs=[
     ['home','总览'],['will','意愿'],['tonight','今晚'],['week','本周'],
     ['partner','伴侣'],['ledger','台账'],['relation','关系'],['venue','场所'],
-    ['places','场所一览'],['play','玩法'],['schedule','日程'],['category','分类'],
+    ['places','场所一览'],['play','玩法'],['shops','店面'],['schedule','日程'],['category','分类'],
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
-  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='';
+  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',collectFilter='claimable',collectPage=0;
+  const COLLECT_PAGE=8;
   const groups=[
-    ['daily','日常',['home','will','week','schedule','goal','ledger']],
+    ['daily','日常',['home','will']],
     ['meet','约法',['round']],
     ['interact','互动',['round']],
-    ['place','场所',['tonight','venue','places','play','round']],
+    ['place','场所',['tonight','shops','round']],
     ['people','对象',['partner','relation','category','round']],
     ['after','事后',['after','letter','career','collect']]
   ];
@@ -216,7 +217,7 @@
     if(!sc||!a)return {id:sceneId,name:sceneId,state:'不可用',reason:'场所无效',period:'',book:''};
     const name=sc.shortName||sc.name,period=S().period;
     if(!visible(a))return {id:sceneId,name,state:'不可用',reason:'未开放',period:'',book:''};
-    if(N().isNearDeath?.(a.id))return {id:sceneId,name,state:'今日因健康不可用',reason:'健康拦截',period:'',book:''};
+    if(N().isNearDeath?.(a.id))return {id:sceneId,name,state:'今日因精力濒死不可用',reason:'精力濒死',period:'',book:''};
     if((N().getEnergy?.(a.id)??1)<=0)return {id:sceneId,name,state:'今日因精力不可用',reason:'精力不足',period:'',book:''};
     if(a.n2OutingPreference===false)return {id:sceneId,name,state:'今日因意愿不可用',reason:'本人暂不出行',period:'',book:''};
     if(pausedFor(a.id))return {id:sceneId,name,state:'本周处理期',reason:'只保留谈心和普通往来',period:'',book:''};
@@ -448,15 +449,6 @@
       {id:'interact',label:'互动模式',state:'只聊天、一起做事、单独相处、公开同行、匿名联络、带伴侣同行、双方、多方、交换、多对一、多对多、聚会、比赛、家庭聚会、分享小三、车上、公园、车站、与外国人、与老年人、与同性、与不体面工作的人、奶茶店、棋牌室、码头',go:'round'},
       {id:'pact',label:'伴侣约定',state:read(a.id).pact?.status==='active'?'进行中，可随时停下':'可提出自愿约定',go:'round'}
     ];
-  }
-  function placeCards(){
-    const adultScenes=Object.entries(window.GAME_CONFIG.SCENES||{}).filter(([,sc])=>sc?.adultOnly).map(([id])=>id);
-    const extra=['nightmarket','teahouse','old_town_lane','shop','park','market','industrial'];
-    const ids=[...new Set([...adultScenes,...extra])];
-    return ids.map(id=>{
-      const v=venueState(id);
-      return {...v,adultOnly:Boolean(window.GAME_CONFIG.SCENES?.[id]?.adultOnly)};
-    });
   }
   function shopCards(){
     return [
@@ -724,10 +716,14 @@
     stamp(a.id,'neighbor-week');
   }
   function setTab(id){
+    if(id==='places'||id==='play'||id==='venue')id='tonight';
     if(!tabs.some(([k])=>k===id))return;
     activeTab=id;
-    const current=groups.find(([key])=>key===activeGroup);
-    if(!current||!current[2].includes(id))activeGroup=tabGroup[id]||activeGroup||'daily';
+    if(['home','will','week','schedule','goal','ledger'].includes(id))activeGroup='daily';
+    else{
+      const current=groups.find(([key])=>key===activeGroup);
+      if(!current||!current[2].includes(id))activeGroup=tabGroup[id]||activeGroup||'daily';
+    }
     if(id==='round')window.A5PlayRounds?.setRoundGroup?.(activeGroup==='interact'?'interact':activeGroup==='place'?'venue':activeGroup==='people'?'people':activeGroup==='after'?'after':'meet');
   }
   function setGroup(id){
@@ -744,7 +740,7 @@
     if(!activeGroup){activeGroup='daily';activeTab='home';}
     const hints={daily:'今天能玩什么',meet:'私约和其他约法',interact:'聊天、聚会和比赛',place:'今晚场所',people:'对象和分类',after:'事后和收集'};
     const groupBar=`<div class="a5-group-nav">${groups.map(([id,label])=>
-      `<button type="button" class="${activeGroup===id?'btn-primary':'btn-subtle'}" data-a5-group="${id}">${label}</button>`).join('')}</div>`;
+      `<button type="button" class="${activeGroup===id?'btn-primary':'btn-subtle'}" data-a5-group="${id}"><strong>${label}</strong><small>${esc(hints[id]||'')}</small></button>`).join('')}</div>`;
     const row=groups.find(([id])=>id===activeGroup);
     const inner=(row?.[2]||[]).map(id=>tabs.find(([key])=>key===id)).filter(Boolean);
     if(inner.length<=1)return groupBar;
@@ -767,9 +763,6 @@
         <strong>${title}</strong><small>${where} · ${state}</small><p>${how}</p>
         <button type="button" class="btn-subtle" data-a5-enter="${id}" ${(paused&&id!=='interact')||(id==='private'&&meetDone('private'))?'disabled':''}>${id==='private'&&meetDone('private')?'今日已处理':'进入'+title}</button>
       </article>`).join('')}</div>
-      <section class="a5-after-note"><strong>完成后会怎样</strong>
-        <p>先看预计消耗，确认后给出实际获得、消耗、满意度和是否再约。次数写入个人统计。结算里可直接复盘、改日或到此为止。</p>
-      </section>
       ${rec.lastSettle?.reviewPending?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button></div>':''}
       ${board&&!board.none?`<p class="item-desc">现任：${esc(board.other?.name||'未登记')} · 留白 ${board.space||0} 天</p>`:''}
       ${rec.aftermath?.pending?`<p class="item-desc">有一次主事件尚未做事后选择。</p>`:''}
@@ -781,7 +774,12 @@
         </div>
       </details>
       <p class="item-desc">安排台次数 ${Number(rec.stats?.times)||0} · 经验度 ${Number(rec.stats?.exp)||0} · 人数 ${Number(rec.stats?.people)||0} · 分类次数 ${Number(rec.stats?.categoryTimes)||0}</p>
-      <div class="county-choices"><button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button></div>`;
+      <div class="county-choices">
+        <button type="button" class="btn-subtle" data-a5-tab="schedule">日程</button>
+        <button type="button" class="btn-subtle" data-a5-tab="goal">目标</button>
+        <button type="button" class="btn-subtle" data-a5-tab="ledger">台账</button>
+        <button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button>
+      </div>`;
   }
   function renderWill(a){
     return `<p class="item-desc">只显示你自己的开关。改一项立刻生效，这不是对某一次活动的同意。红娘不能代改。</p>
@@ -791,11 +789,45 @@
         <option value="no" ${a[k]===false?'selected':''}>不接受</option></select>
         <small>${esc(prefLabel(a,k))}</small></label>`).join('')}</div>`;
   }
-  function renderTonight(){
-    const scenes=Object.keys(window.GAME_CONFIG.SCENES||{});
-    return `<p class="item-desc">当前${esc(periodNames[S().period]||'')}。点场所只跳转，不在本页确认。</p>
-      <div class="a5-entry-grid">${scenes.map(id=>{const v=venueState(id);return `<article class="a5-play-card"><strong>${esc(v.name)}</strong><small>${esc(v.state)}</small><p>${esc(v.reason)}</p>
+  function tonightSceneIds(){
+    const ids=Object.keys(window.GAME_CONFIG.SCENES||{});
+    const featured=[],rest=[];
+    for(const id of ids){
+      const sc=window.GAME_CONFIG.SCENES[id]||{};
+      const state=venueState(id).state;
+      const hot=sc.adultOnly||state!=='今日可普通往来';
+      (hot?featured:rest).push(id);
+    }
+    return {featured,rest};
+  }
+  function sceneCards(ids){
+    return `<div class="a5-entry-grid">${ids.map(id=>{const v=venueState(id);return `<article class="a5-play-card"><strong>${esc(v.name)}</strong><small>${esc(v.state)}</small><p>${esc(v.reason)}</p>
         <button type="button" class="btn-subtle" data-a5-go="${esc(id)}">前往</button></article>`;}).join('')}</div>`;
+  }
+  function renderTonight(){
+    stamp(actor().id,'place-hub');
+    stamp(actor().id,'play-hub');
+    if(S().period===2)stamp(actor().id,'night-route');
+    const {featured,rest}=tonightSceneIds();
+    const loops=playLoops().filter(row=>!['meets','cosplay','online','urge','interact','pact','category'].includes(row.id));
+    return `<p class="item-desc">当前${esc(periodNames[S().period]||'')}。先看本时段相关场所。点场所只跳转，不在本页确认。</p>
+      <div class="a5-status"><span>夜店 ${esc(ticketState())}</span><span>澡堂 ${esc(bathState())}</span><span>酒店 ${esc(hotelState())}</span><span>茶馆 ${esc(teaState())}</span></div>
+      ${featured.length?sceneCards(featured):'<p class="item-desc">当前没有需要单独标出的场所。</p>'}
+      ${rest.length?`<details class="a5-week-fold"><summary>其他街区</summary>${sceneCards(rest)}</details>`:''}
+      <details class="a5-week-fold"><summary>玩法状态</summary>
+        <div class="a5-list">${loops.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
+          <button type="button" class="btn-subtle" data-a5-play="${esc(r.go)}">前往</button></div>`).join('')}</div>
+      </details>
+      <details class="a5-week-fold"><summary>街区熟悉度</summary>
+        <div class="a5-list">${familiarityMap().map(r=>`<div class="a5-row"><span>${esc(r.name)} · 普通 ${r.social} · 双人 ${r.duo} · 夜场 ${r.group}</span></div>`).join('')}</div>
+      </details>`;
+  }
+  function renderShops(){
+    const shops=shopCards();
+    return `<p class="item-desc">商业街店面。点打开只跳转，确认仍在原流程。</p>
+      <div class="a5-list">${shops.map(s=>`<div class="a5-row"><span>${esc(s.label)} · ${esc(s.state)}</span>
+        <button type="button" class="btn-subtle" data-a5-shop="${esc(s.id)}">打开</button></div>`).join('')}</div>
+      <div class="county-choices"><button type="button" class="btn-subtle" data-a5-play="shop">打开商业街总览</button></div>`;
   }
   function renderWeek(){
     return `<div class="a5-list">${weekPlan().map(row=>`<div class="a5-row"><span>${esc(row.label)}</span><strong>${row.done?'已完成':'待完成'}</strong></div>`).join('')}</div>
@@ -811,27 +843,6 @@
         return `<p class="item-desc">夫妻安排：${esc(s.reason|| (s.canAct?'双方当前可确认':'有一方尚未就绪'))} · 满意度 ${s.satisfaction} · 契合 ${s.compatibility}</p>
         <p class="item-desc">现有档位：${Object.values(modes).map(m=>esc(m.label)).join('、')||'沿用原婚姻页'}</p>`;})()}`;
   }
-  function renderPlay(){
-    stamp(actor().id,'play-hub');
-    if(S().period===2)stamp(actor().id,'night-route');
-    const rows=playLoops();
-    return `<p class="item-desc">这里只汇总现有成人玩法的状态和入口。确认、扣费和记次仍走原流程。今日主事件：${esc(mainToday()?.kind?mainKinds[mainToday().kind]:'尚未使用')}</p>
-      <div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
-        <button type="button" class="btn-subtle" data-a5-play="${esc(r.go)}">前往</button></div>`).join('')}</div>`;
-  }
-  function renderPlaces(){
-    stamp(actor().id,'place-hub');
-    if(S().period===2)stamp(actor().id,'night-route');
-    const places=placeCards(),shops=shopCards();
-    return `<p class="item-desc">成人场所与商业街店面。点前往只跳转，不在本页完成确认。当前${esc(periodNames[S().period]||'')}</p>
-      <h3>街区场所</h3>
-      <div class="a5-list">${places.map(v=>`<div class="a5-row"><span>${esc(v.name)} · ${v.adultOnly?'成人限定 · ':''}${esc(v.state)} · ${esc(v.reason)} · ${esc(v.book)}</span>
-        <button type="button" class="btn-subtle" data-a5-go="${esc(v.id)}">前往</button></div>`).join('')}</div>
-      <h3>商业街</h3>
-      <div class="a5-list">${shops.map(s=>`<div class="a5-row"><span>${esc(s.label)} · ${esc(s.state)}</span>
-        <button type="button" class="btn-subtle" data-a5-shop="${esc(s.id)}">打开</button></div>`).join('')}</div>
-      <button type="button" class="btn-subtle" data-a5-play="shop">打开商业街总览</button>`;
-  }
   function renderRelation(){
     stamp(actor().id,'relation-board');
     const rows=relationBoard();
@@ -839,31 +850,27 @@
       <div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
         <button type="button" class="btn-subtle" data-a5-rel="${esc(r.go)}">打开</button></div>`).join('')}</div>`;
   }
+  function dailyBack(){
+    return `<div class="county-choices"><button type="button" class="btn-subtle" data-a5-tab="home">返回总览</button></div>`;
+  }
   function renderSchedule(){
     stamp(actor().id,'schedule-board');
-    return `<p class="item-desc">按上午、下午、晚上列出成人相关时段。点场所一览可跳转。</p>
+    return `${dailyBack()}<p class="item-desc">按上午、下午、晚上列出成人相关时段。点今晚可跳转场所。</p>
       <div class="a5-list">${scheduleRows().map(r=>`<div class="a5-row"><span>${esc(r.label)}${r.current?' · 当前':''} · ${esc(r.club)} · ${esc(r.neon)} · ${esc(r.theatre)} · ${esc(r.tea)} · ${esc(r.main)}</span></div>`).join('')}</div>
-      <p class="item-desc">精力 ${N().getEnergy?.(actor().id)??'-'} · 健康 ${N().isNearDeath?.(actor().id)?'需先调整':'可行动'} · ${pausedFor()?'本周处理期':'可安排主事件'}</p>`;
+      <p class="item-desc">精力 ${N().getEnergy?.(actor().id)??'-'} · ${N().isNearDeath?.(actor().id)?'精力濒死':'可行动'} · ${pausedFor()?'本周处理期':'可安排主事件'}</p>`;
   }
   function renderGoal(){
     const goal=lifeGoal();
     stamp(actor().id,'life-note');
-    return `<p class="item-desc">生活目标沿用现有七日窗口。这里不展示过程细目。</p>
+    return `${dailyBack()}<p class="item-desc">生活目标沿用现有七日窗口。这里不展示过程细目。</p>
       <p class="item-desc">${esc(goal?.label||'当前无法读取生活目标')}${goal?.claimed?' · 已领取':''}${goal?.expired?' · 已过期':''}</p>
       <button type="button" class="btn-subtle" data-a5-goal>打开现有生活目标</button>`;
   }
   function renderLedger(){
     const rows=ledgerWeek();
-    return `${rows.length?`<div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.kind)} · ${esc(r.label)} · ${esc(r.state)} · ${r.score}</span></div>`).join('')}</div>`:'<p class="item-desc">当前没有可显示的台账周状态。</p>'}
+    return `${dailyBack()}${rows.length?`<div class="a5-list">${rows.map(r=>`<div class="a5-row"><span>${esc(r.kind)} · ${esc(r.label)} · ${esc(r.state)} · ${r.score}</span></div>`).join('')}</div>`:'<p class="item-desc">当前没有可显示的台账周状态。</p>'}
       <div class="county-choices"><button type="button" class="btn-subtle" data-a5-safe>进入只交流桌</button></div>
       <p class="item-desc">友邻好感未满 70、私密伴侣社交好感未满 60 时，先走日常社交。</p>`;
-  }
-  function renderVenue(a){
-    return `<p class="item-desc">夜店门票：${esc(ticketState())}</p>
-      <p class="item-desc">澡堂：${esc(bathState())} · 剧场：${esc(theatreState())} · 酒店：${esc(hotelState())}</p>
-      <div class="a5-list">${familiarityMap().map(r=>`<div class="a5-row"><span>${esc(r.name)} · 普通 ${r.social} · 双人 ${r.duo} · 夜场 ${r.group}</span></div>`).join('')}</div>
-      <p class="item-desc">成人分类服装：${clothingStatus().length?clothingStatus().map(r=>esc(r.name)+(r.paused?'（暂停）':'（生效）')).join('、'):'当前没有装备中的成人分类'}</p>
-      <p class="item-desc">培训：${trainingStatus().length?trainingStatus().map(r=>esc(r.label)+(r.paused?' · 暂停':'')+' · 剩 '+r.left+' 天').join('、'):'当前没有进行中的培训'}</p>`;
   }
   function renderCategory(){
     const rows=categoryRows(),train=trainingStatus();
@@ -873,10 +880,12 @@
     return `<p class="item-desc">沿用现有分类系统：接受范围、偏好、分类经验和怡红院培训。改这里不等于当次同意。</p>
       <p class="item-desc">已接受 ${accepted} / ${rows.length} · 偏好 ${preferred} · 在学 ${train.length} / 3</p>
       <div class="county-choices">
-        <button type="button" class="btn-subtle" data-a5-cat-save>保存接受范围</button>
-        <button type="button" class="btn-subtle" data-a5-pref-save>保存偏好</button>
         <button type="button" class="btn-subtle" data-a5-school>打开分类培训</button>
         <button type="button" class="btn-subtle" data-a5-profile>打开本人档案</button>
+      </div>
+      <div class="a5-sticky-actions a5-cat-save">
+        <button type="button" class="btn-primary" data-a5-cat-save>保存接受范围</button>
+        <button type="button" class="btn-subtle" data-a5-pref-save>保存偏好</button>
       </div>
       ${(()=>{
         const cards=list=>`<div class="a5-cat-grid">${list.map(r=>`<article class="a5-cat-card">
@@ -886,7 +895,11 @@
       </article>`).join('')}</div>`;
         const ordinary=rows.filter(r=>ordinaryCategoryKeys.includes(r.id));
         const special=rows.filter(r=>!ordinaryCategoryKeys.includes(r.id));
-        return `<h3>普通分类</h3>${cards(ordinary)}<details class="a5-week-fold"><summary>特殊分类</summary>${cards(special)}</details>`;
+        return `<h3>普通分类</h3>${cards(ordinary)}<details class="a5-week-fold"><summary>特殊分类</summary>${cards(special)}</details>
+      <div class="county-choices">
+        <button type="button" class="btn-primary" data-a5-cat-save>保存接受范围</button>
+        <button type="button" class="btn-subtle" data-a5-pref-save>保存偏好</button>
+      </div>`;
       })()}
       <h3>来信分类</h3>
       <div class="a5-list">${letterTopicCounts().map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>${r.count} 封</strong></div>`).join('')}</div>
@@ -917,11 +930,21 @@
       </div>`;
   }
   function renderCollect(rec){
-    return `<div class="a5-entry-grid">${stamps.map(s=>{
+    const rows=stamps.map(s=>{
       const got=Boolean(rec.stamps?.[s.id]),claimed=Boolean(rec.claimed?.[s.id]);
-      return `<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
-        <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></article>`;
-    }).join('')}</div>`;
+      return {s,got,claimed};
+    });
+    const visibleRows=rows.filter(row=>collectFilter==='all'?true:collectFilter==='claimed'?row.claimed:collectFilter==='claimable'?row.got&&!row.claimed:!row.got);
+    const pages=Math.max(1,Math.ceil(visibleRows.length/COLLECT_PAGE));
+    if(collectPage>=pages)collectPage=pages-1;
+    if(collectPage<0)collectPage=0;
+    const pageRows=visibleRows.slice(collectPage*COLLECT_PAGE,collectPage*COLLECT_PAGE+COLLECT_PAGE);
+    const filters=[['open','未达成'],['claimable','可领取'],['claimed','已领取'],['all','全部']];
+    const pager=pages>1?`<div class="a5-pick-pager"><button type="button" class="btn-subtle" data-a5-collect-page="-1" ${collectPage<=0?'disabled':''}>上一页</button><span>${collectPage+1}/${pages} 页 · 每页 ${COLLECT_PAGE} 项</span><button type="button" class="btn-subtle" data-a5-collect-page="1" ${collectPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
+    return `<div class="a5-tabs">${filters.map(([id,label])=>`<button type="button" class="${collectFilter===id?'btn-primary':'btn-subtle'}" data-a5-collect-filter="${id}">${label}</button>`).join('')}</div>
+      <p class="item-desc">${visibleRows.length} / ${rows.length} 项</p>
+      ${pageRows.length?`<div class="a5-entry-grid">${pageRows.map(({s,got,claimed})=>`<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
+        <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></article>`).join('')}</div>${pager}`:`<p class="item-desc">${collectFilter==='claimable'?'当前没有可领取的收集。可改看未达成。':'这一栏暂时没有收集项。'}</p>`}`;
   }
   function render(root){
     if(!root)return;
@@ -931,8 +954,8 @@
     if(!ageOk(a)){root.innerHTML='<p class="item-desc">安排台只对满 21 岁角色开放。</p>';return;}
     refreshDerived();
     const rec=read(a.id),used=mainToday(a.id),board=partnerBoard();
-    const body={home:()=>renderHome(a,rec,used,board),will:()=>renderWill(a),tonight:renderTonight,week:renderWeek,
-      partner:()=>renderPartner(board),ledger:renderLedger,relation:renderRelation,venue:()=>renderVenue(a),places:renderPlaces,play:renderPlay,schedule:renderSchedule,category:renderCategory,after:()=>renderAfter(rec),
+    const body={home:()=>renderHome(a,rec,used,board),will:()=>renderWill(a),tonight:renderTonight,shops:renderShops,week:renderWeek,
+      partner:()=>renderPartner(board),ledger:renderLedger,relation:renderRelation,venue:renderTonight,places:renderTonight,play:renderTonight,schedule:renderSchedule,category:renderCategory,after:()=>renderAfter(rec),
       round:()=>window.A5PlayRounds?.markup?.()||'<p class="item-desc">回合模块未加载。</p>',
       letter:renderLetters,career:renderCareer,goal:renderGoal,collect:()=>renderCollect(rec)}[activeTab]||(()=>renderHome(a,rec,used,board));
     if(!activeGroup){activeGroup='daily';activeTab='home';}
@@ -949,6 +972,8 @@
     const feedback=msg=>{lastNote=msg||'';const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=lastNote;};
     const rerender=()=>render(root);
     root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{setGroup(btn.dataset.a5Group);rerender();});
+    root.querySelectorAll('[data-a5-collect-filter]').forEach(btn=>btn.onclick=()=>{collectFilter=btn.dataset.a5CollectFilter||'open';collectPage=0;rerender();});
+    root.querySelectorAll('[data-a5-collect-page]').forEach(btn=>btn.onclick=()=>{collectPage+=Number(btn.dataset.a5CollectPage)||0;rerender();});
     root.querySelectorAll('[data-a5-enter]').forEach(btn=>btn.onclick=()=>{
       const id=btn.dataset.a5Enter;
       if(id==='private'){setGroup('meet');const out=window.A5PlayRounds?.startMeet?.('private');if(out&&!out.ok)feedback(out.msg);}
