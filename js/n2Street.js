@@ -652,6 +652,7 @@
         '<button type="button" class="btn-subtle" data-m3231-go-bath onclick="window.M3225DailyBrief?.navigate?.(\'bathhouse\')">去澡堂</button>'+
       '</div></div>':'';
     const clinicProgressHtml=activePlan.count?'<div class="m3231-clinic-progress" data-m3231-clinic-pct="'+clinicProgressPct+'">'+
+      '<div class="m3226-rep-head"><span class="item-desc" style="margin:0">疗程总进度</span><span class="item-desc" style="margin:0;font-weight:600">'+clinicProgressPct+'%</span></div>'+
       '<div class="m3226-rep-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+clinicProgressPct+'">'+
         '<span class="m3226-rep-fill" style="width:'+clinicProgressPct+'%;"></span>'+
       '</div></div>':'';
@@ -680,13 +681,14 @@
       '<p id="m3232RehabQuote" class="item-desc" role="status"></p>'+
       '<button type="submit" class="btn-jade m3232-rehab-submit" data-rehab-submit disabled>办理日常康复</button>'+
       '</form>':'';
+    const advanceShort=activePlan.count&&!activePlan.doneToday?Math.max(0,(Number(activePlan.todayCost)||0)-api().balance(actor.id,'personal')):0;
     const autoConsultBox=adult(actor)?'<section class="county-plan" id="m32187ClinicFlow" style="display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;box-sizing:border-box;">'+
       '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">'+
-      '<button type="button" class="btn-subtle" data-clinic-consult>自动问诊'+(consult.items.length?' · '+consult.items.length+' 项待治':'')+'</button>'+
-      (activePlan.count?'<button type="button" class="btn-primary" data-clinic-advance '+(activePlan.doneToday?'disabled':'')+'>治疗中 · '+activePlan.count+' 项 · 剩 '+activePlan.maxRemaining+' 天'+(activePlan.doneToday?'（今日已打卡）':' · 今日 '+cash(activePlan.todayCost))+'</button>':'')+
+      '<button type="button" class="'+(consult.toAdd.length?'btn-jade':'btn-subtle')+'" data-clinic-consult>自动问诊'+(consult.items.length?' · '+consult.items.length+' 项待治':'')+'</button>'+
+      (activePlan.count?'<button type="button" class="btn-primary" data-clinic-advance '+(activePlan.doneToday||advanceShort>0?'disabled':'')+'>治疗中 · '+activePlan.count+' 项 · 剩 '+activePlan.maxRemaining+' 天'+(activePlan.doneToday?'（今日已打卡）':advanceShort>0?'（余额不足 · 差 '+cash(advanceShort)+'）':' · 今日 '+cash(activePlan.todayCost))+'</button>':'')+
       '</div>'+
       clinicProgressHtml+clinicDoneBanner+
-      '<div id="m32187ConsultResult" hidden>'+consultSummaryHtml+'</div></section>'+dailyRehabBox:'';
+      '<div id="m32187ConsultResult"'+(consult.toAdd.length?'':' hidden')+'>'+consultSummaryHtml+'</div></section>'+dailyRehabBox:'';
     const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/'+energyCap(actor.id)+'）。':'');
     const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
