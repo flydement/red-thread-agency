@@ -95,14 +95,14 @@
     ['places','场所一览'],['play','玩法'],['shops','店面'],['schedule','日程'],['category','分类'],
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
-  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',collectFilter='claimable',collectPage=0;
+  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',collectFilter='claimable',collectPage=0,collectSeen=false;
   const COLLECT_PAGE=8;
   const groups=[
     ['daily','日常',['home','will']],
     ['meet','约法',['round']],
     ['interact','互动',['round']],
     ['place','场所',['tonight','shops','round']],
-    ['people','对象',['partner','relation','category','round']],
+    ['people','对象',['round','partner','relation','category']],
     ['after','事后',['after','letter','career','collect']]
   ];
   const tabGroup=Object.fromEntries(groups.flatMap(([id,,tabs])=>tabs.map(tab=>[tab,id])));
@@ -715,6 +715,13 @@
     const a=actor();if(!applies(a))return;
     stamp(a.id,'neighbor-week');
   }
+  function roundGroupForDesk(){
+    if(activeGroup==='interact')return 'interact';
+    if(activeGroup==='place')return 'venue';
+    if(activeGroup==='people')return 'people';
+    if(activeGroup==='after')return 'after';
+    return 'meet';
+  }
   function setTab(id){
     if(id==='places'||id==='play'||id==='venue')id='tonight';
     if(!tabs.some(([k])=>k===id))return;
@@ -722,9 +729,24 @@
     if(['home','will','week','schedule','goal','ledger'].includes(id))activeGroup='daily';
     else{
       const current=groups.find(([key])=>key===activeGroup);
-      if(!current||!current[2].includes(id))activeGroup=tabGroup[id]||activeGroup||'daily';
+      if(id==='round'&&activeGroup==='after')activeGroup='after';
+      else if(!current||!current[2].includes(id)){
+        const cur=window.A5PlayRounds?.openRound?.();
+        const venues=window.A5PlayRounds?.venues||{};
+        if(id==='round'&&cur&&venues[cur.kind])activeGroup='place';
+        else if(id==='round'&&cur?.kind==='interact')activeGroup='interact';
+        else if(id==='round'&&(cur?.kind==='follow'||cur?.kind==='letter'||cur?.kind==='pact'||cur?.kind==='cosplay'||cur?.kind==='online'))activeGroup='after';
+        else activeGroup=tabGroup[id]||activeGroup||'daily';
+      }
     }
-    if(id==='round')window.A5PlayRounds?.setRoundGroup?.(activeGroup==='interact'?'interact':activeGroup==='place'?'venue':activeGroup==='people'?'people':activeGroup==='after'?'after':'meet');
+    if(id==='collect'&&!collectSeen){
+      const rec=read();
+      const canClaim=stamps.some(s=>rec.stamps?.[s.id]&&!rec.claimed?.[s.id]);
+      collectFilter=canClaim?'claimable':'open';
+      collectPage=0;
+      collectSeen=true;
+    }
+    if(id==='round')window.A5PlayRounds?.setRoundGroup?.(roundGroupForDesk());
   }
   function setGroup(id){
     const row=groups.find(([key])=>key===id);
@@ -742,9 +764,15 @@
     const groupBar=`<div class="a5-group-nav">${groups.map(([id,label])=>
       `<button type="button" class="${activeGroup===id?'btn-primary':'btn-subtle'}" data-a5-group="${id}"><strong>${label}</strong><small>${esc(hints[id]||'')}</small></button>`).join('')}</div>`;
     const row=groups.find(([id])=>id===activeGroup);
-    const inner=(row?.[2]||[]).map(id=>tabs.find(([key])=>key===id)).filter(Boolean);
+    const inner=(row?.[2]||[]).map(id=>{
+      const tab=tabs.find(([key])=>key===id);
+      if(!tab)return null;
+      if(id==='round'&&activeGroup==='people')return ['round','对象'];
+      return tab;
+    }).filter(Boolean);
     if(inner.length<=1)return groupBar;
-    return `${groupBar}<div class="a5-tabs">${inner.map(([id,label])=>
+    const cols=inner.length>=4?4:inner.length;
+    return `${groupBar}<div class="a5-tabs a5-tabs-${cols}">${inner.map(([id,label])=>
       `<button type="button" class="${activeTab===id?'btn-primary':'btn-subtle'}" data-a5-tab="${id}">${label}</button>`).join('')}</div>`;
   }
   function renderHome(a,rec,used,board){
@@ -787,32 +815,46 @@
         <select data-a5-pref="${k}"><option value="" ${a[k]!==true&&a[k]!==false?'selected':''}>保持默认</option>
         <option value="yes" ${a[k]===true?'selected':''}>愿意考虑</option>
         <option value="no" ${a[k]===false?'selected':''}>不接受</option></select>
-        <small>${esc(prefLabel(a,k))}</small></label>`).join('')}</div>`;
+        ${a[k]===true||a[k]===false?`<small>${esc(prefLabel(a,k))}</small>`:''}</label>`).join('')}</div>
+      <details class="a5-week-fold"><summary>冲动状态</summary>
+        <p class="item-desc">这是本人可选的状态记录，不是必须完成的安排。你可以不记，也可以随时结束。</p>
+        <button type="button" class="btn-subtle" data-a5-urge-on>记下今日冲动状态</button>
+      </details>`;
+  }
+  function tonightRank(id){
+    const state=venueState(id).state;
+    if(state==='本时段关闭')return 3;
+    if(state==='本时段仅普通往来')return 2;
+    if(state==='今日可提出安排'||state==='今日可普通往来')return 0;
+    return 1;
   }
   function tonightSceneIds(){
     const ids=Object.keys(window.GAME_CONFIG.SCENES||{});
-    const featured=[],rest=[];
+    const featured=[],rest=[],closed=[];
     for(const id of ids){
       const sc=window.GAME_CONFIG.SCENES[id]||{};
       const state=venueState(id).state;
+      if(state==='本时段关闭'){closed.push(id);continue;}
       const hot=sc.adultOnly||state!=='今日可普通往来';
       (hot?featured:rest).push(id);
     }
-    return {featured,rest};
+    featured.sort((a,b)=>tonightRank(a)-tonightRank(b));
+    return {featured,rest,closed};
   }
   function sceneCards(ids){
-    return `<div class="a5-entry-grid">${ids.map(id=>{const v=venueState(id);return `<article class="a5-play-card"><strong>${esc(v.name)}</strong><small>${esc(v.state)}</small><p>${esc(v.reason)}</p>
-        <button type="button" class="btn-subtle" data-a5-go="${esc(id)}">前往</button></article>`;}).join('')}</div>`;
+    return `<div class="a5-entry-grid">${ids.map(id=>{const v=venueState(id);const closed=v.state==='本时段关闭';return `<article class="a5-play-card${closed?' is-disabled':''}"><strong>${esc(v.name)}</strong><small>${esc(v.state)}</small><p>${esc(v.reason)}</p>
+        <button type="button" class="btn-subtle" data-a5-go="${esc(id)}" ${closed?'disabled':''}>${closed?esc(v.reason):'前往'}</button></article>`;}).join('')}</div>`;
   }
   function renderTonight(){
     stamp(actor().id,'place-hub');
     stamp(actor().id,'play-hub');
     if(S().period===2)stamp(actor().id,'night-route');
-    const {featured,rest}=tonightSceneIds();
+    const {featured,rest,closed}=tonightSceneIds();
     const loops=playLoops().filter(row=>!['meets','cosplay','online','urge','interact','pact','category'].includes(row.id));
-    return `<p class="item-desc">当前${esc(periodNames[S().period]||'')}。先看本时段相关场所。点场所只跳转，不在本页确认。</p>
+    return `<p class="item-desc">当前${esc(periodNames[S().period]||'')}。先看本时段能安排的场所。点场所只跳转，不在本页确认。</p>
       <div class="a5-status"><span>夜店 ${esc(ticketState())}</span><span>澡堂 ${esc(bathState())}</span><span>酒店 ${esc(hotelState())}</span><span>茶馆 ${esc(teaState())}</span></div>
       ${featured.length?sceneCards(featured):'<p class="item-desc">当前没有需要单独标出的场所。</p>'}
+      ${closed.length?`<details class="a5-week-fold"><summary>本时段未开放 · ${closed.length} 处</summary>${sceneCards(closed)}</details>`:''}
       ${rest.length?`<details class="a5-week-fold"><summary>其他街区</summary>${sceneCards(rest)}</details>`:''}
       <details class="a5-week-fold"><summary>玩法状态</summary>
         <div class="a5-list">${loops.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
@@ -908,8 +950,9 @@
       <p class="item-desc">成人分类服装：${clothingStatus().length?clothingStatus().map(r=>esc(r.name)+(r.paused?'（暂停）':'（生效）')).join('、'):'当前没有装备中的成人分类'}</p>`;
   }
   function renderAfter(rec){
-    if(!rec.aftermath?.pending)return `<p class="item-desc">当前没有待处理的事后选择。${rec.aftermath?.choice?'上次：'+esc(aftermathChoices[rec.aftermath.choice]||rec.aftermath.choice):''}</p>`;
-    return `<p class="item-desc">今日主事件：${esc(mainKinds[rec.aftermath.kind]||rec.aftermath.kind)}。请选一项，不新写过程。</p>
+    const follow=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-after-round>后续与约定</button></div>`;
+    if(!rec.aftermath?.pending)return `${follow}<p class="item-desc">当前没有待处理的事后选择。${rec.aftermath?.choice?'上次：'+esc(aftermathChoices[rec.aftermath.choice]||rec.aftermath.choice):''}</p>`;
+    return `${follow}<p class="item-desc">今日主事件：${esc(mainKinds[rec.aftermath.kind]||rec.aftermath.kind)}。请选一项，不新写过程。</p>
       <div class="county-choices">${Object.entries(aftermathChoices).map(([id,label])=>
         `<button type="button" class="btn-subtle" data-a5-after="${id}">${esc(label)}</button>`).join('')}</div>`;
   }
@@ -941,7 +984,7 @@
     const pageRows=visibleRows.slice(collectPage*COLLECT_PAGE,collectPage*COLLECT_PAGE+COLLECT_PAGE);
     const filters=[['open','未达成'],['claimable','可领取'],['claimed','已领取'],['all','全部']];
     const pager=pages>1?`<div class="a5-pick-pager"><button type="button" class="btn-subtle" data-a5-collect-page="-1" ${collectPage<=0?'disabled':''}>上一页</button><span>${collectPage+1}/${pages} 页 · 每页 ${COLLECT_PAGE} 项</span><button type="button" class="btn-subtle" data-a5-collect-page="1" ${collectPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
-    return `<div class="a5-tabs">${filters.map(([id,label])=>`<button type="button" class="${collectFilter===id?'btn-primary':'btn-subtle'}" data-a5-collect-filter="${id}">${label}</button>`).join('')}</div>
+    return `<div class="a5-tabs a5-tabs-4">${filters.map(([id,label])=>`<button type="button" class="${collectFilter===id?'btn-primary':'btn-subtle'}" data-a5-collect-filter="${id}">${label}</button>`).join('')}</div>
       <p class="item-desc">${visibleRows.length} / ${rows.length} 项</p>
       ${pageRows.length?`<div class="a5-entry-grid">${pageRows.map(({s,got,claimed})=>`<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
         <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></article>`).join('')}</div>${pager}`:`<p class="item-desc">${collectFilter==='claimable'?'当前没有可领取的收集。可改看未达成。':'这一栏暂时没有收集项。'}</p>`}`;
@@ -962,9 +1005,10 @@
     root.innerHTML=`<section class="a5-desk" aria-label="成人安排台">
       <header class="a5-desk-head">
         <h2 class="section-heading">安排台 · 满 21 岁</h2>
-        <p class="item-desc">只对满 21 岁开放。红娘不能代为同意。</p>
+        <p class="item-desc">红娘不能代为同意。</p>
       </header>
       ${tabNav()}
+      ${activeGroup==='after'&&activeTab==='round'?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-tab="after">返回事后</button></div>':''}
       ${body()}
       <p class="a5-feedback" id="a5DeskFeedback" role="status">${esc(lastNote)}</p>
     </section>`;
@@ -972,7 +1016,13 @@
     const feedback=msg=>{lastNote=msg||'';const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=lastNote;};
     const rerender=()=>render(root);
     root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{setGroup(btn.dataset.a5Group);rerender();});
-    root.querySelectorAll('[data-a5-collect-filter]').forEach(btn=>btn.onclick=()=>{collectFilter=btn.dataset.a5CollectFilter||'open';collectPage=0;rerender();});
+    root.querySelectorAll('[data-a5-collect-filter]').forEach(btn=>btn.onclick=()=>{collectFilter=btn.dataset.a5CollectFilter||'open';collectPage=0;collectSeen=true;rerender();});
+    root.querySelector('[data-a5-after-round]')?.addEventListener('click',()=>{
+      activeGroup='after';activeTab='round';window.A5PlayRounds?.setRoundGroup?.('after');rerender();
+    });
+    root.querySelector('[data-a5-urge-on]')?.addEventListener('click',()=>{
+      const out=window.A5PlayRounds?.setUrge?.(true);feedback(out?.msg||'当前无法记下冲动状态。');if(out?.ok)rerender();
+    });
     root.querySelectorAll('[data-a5-collect-page]').forEach(btn=>btn.onclick=()=>{collectPage+=Number(btn.dataset.a5CollectPage)||0;rerender();});
     root.querySelectorAll('[data-a5-enter]').forEach(btn=>btn.onclick=()=>{
       const id=btn.dataset.a5Enter;

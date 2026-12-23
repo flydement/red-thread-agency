@@ -94,7 +94,7 @@ assert.match(R.markup(),/data-a5-venue="teahouse"[^>]*disabled|data-a5-venue="te
 state.period=2;
 R.setRoundGroup('meet');
 assert.match(R.markup(),/data-a5-meet="private"/);
-assert.match(R.markup(),/data-a5-round-back/);
+assert.doesNotMatch(R.markup(),/data-a5-round-back/);
 assert.match(R.markup(),/data-a5-meet="withPartner" >进入/);
 R.setRoundGroup('');
 assert.equal(R.start('practice',{category:'hand'}).ok,false);
@@ -106,6 +106,8 @@ state.period=1;
 assert.match(R.start('teahouse').msg,/晚上/);
 state.period=2;
 assert.equal(R.start('teahouse').ok,true);
+assert.match(R.markup(),/选择这次怎么过/);
+assert.doesNotMatch(R.markup(),/data-a5-venue-cat/);
 assert.equal(R.choose('category',{category:'hand',peerId:'c'}).ok,true);
 assert.match(state.a5AdultDesk.records['p:a'].rounds.current.result,/双方确认|茶馆/);
 assert.equal(R.start('nightmarket').ok,true);
