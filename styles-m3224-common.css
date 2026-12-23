@@ -66,3 +66,26 @@
 @media(max-width:340px){
   .m3-common-grid-2 { gap:6px; }
 }
+
+/* M3.225: daily brief card & settlement quick-care bar */
+.m3225-brief { margin:6px 0 8px; }
+.m3225-brief-body {
+  display:grid; gap:6px; padding:8px 10px 10px; border-top:1px solid #e5d9ca;
+}
+.m3225-brief-row {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  font-size:13px; line-height:1.35; color:var(--text-main,#2f2419);
+}
+.m3225-brief-row > button {
+  flex:0 0 auto; min-height:32px; padding:4px 10px; font-size:12.5px; white-space:nowrap;
+}
+.m3225-settlement-bar {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+  margin-top:10px; padding-top:8px; border-top:1px solid #e5d9ca;
+  font-size:12.5px;
+}
+.m3225-settlement-bar > button {
+  min-height:32px; padding:4px 10px; font-size:12.5px;
+}
+.m3225-tip-peak { color:#1f6f52; font-weight:600; }
+.m3225-tip-warn { color:#a52c25; font-weight:600; }

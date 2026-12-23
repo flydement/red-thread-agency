@@ -176,6 +176,8 @@
     if(!actor){ui.toast?.('请先进入个人模式。','warn');return;}
     const p=profile(actor);
     const curTrait=((window.GAME_CONFIG.MAIN_TRAITS||{})[actor.mainTrait]?.name)||'未登记';
+    const e=window.GameEngine;
+    const briefHtml=window.M3225DailyBrief?.briefMarkup?.(e,actor.id)||'';
     const stores=[
       ['clinic','华佗诊所','部位修复 · 生育保护',protection(p)+(adult(actor)?' · 风骚 '+(Number(p.flirt)||0):'')+((window.M3UiCommon?.pendingClinicCount(e,actor.id)||0)>0?' · 待打卡 '+window.M3UiCommon.pendingClinicCount(e,actor.id):'')],
       ['shop','华润商场','外观·属性·家境·生活','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0)],
@@ -202,6 +204,7 @@
       '<strong>'+safe(ui,name)+'</strong><i>'+safe(ui,category)+' ›</i><small>'+safe(ui,info)+'</small></button>']));
     const ndMsg=nearDeathReason(actor);
     openPanel(ui,'临江县商业街',actor,
+      briefHtml+
       (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+
       directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
         '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>'+(id==='look'?actions(button('red-workshop','红杏工坊 · 12 件主题套装',true)):''))).join('')+
@@ -644,7 +647,7 @@
     const reviveReason=ageReason||(!isND?'当前未处于濒死状态（精力 '+curEnergy+'/'+energyCap(actor.id)+'）。':'');
     const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
-      '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+(adult(actor)?' · <span class="m3-common-badge" data-m3225-cured="'+(health?.curedCount?.(e,actor.id)||0)+'">累计康复 '+(health?.curedCount?.(e,actor.id)||0)+' 次</span>':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
       autoConsultBox+
       catalogSection('clinic-energy','急救与精力恢复',
         item(ui,actor,terms.revive,reviveReason)+item(ui,actor,terms.recovery,recoveryReason))+

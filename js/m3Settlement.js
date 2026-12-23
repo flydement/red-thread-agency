@@ -181,6 +181,31 @@
       grid.append(col);
     }
     receipt.append(grid);
+    const eRef=window.GameEngine,actorRef=id&&eRef?.state?.members?.find(m=>m?.id===id)||window.N2?.lookup?.(id);
+    const bonus=actorRef?window.M3225Bonus?.evaluate(eRef,actorRef):null;
+    const brief=id?window.M3225DailyBrief?.scan(eRef,id):null;
+    if((bonus&&bonus.note)||(brief&&(brief.treatable>0||brief.clinicPending>0||brief.zeroClean>0))){
+      const bar=el('div');bar.className='m3225-settlement-bar';
+      if(bonus&&bonus.note){
+        const tip=el('span',bonus.badge||bonus.note);
+        tip.className=bonus.status==='peak'?'m3225-tip-peak':'m3225-tip-warn';
+        tip.dataset.m3225Bonus=bonus.status;
+        bar.append(tip);
+      }
+      if(brief&&(brief.treatable>0||brief.clinicPending>0)){
+        const goClinic=el('button','去华佗问诊');goClinic.type='button';goClinic.className='btn-jade';
+        goClinic.dataset.m3225SettlementClinic='true';
+        goClinic.onclick=()=>{dismiss();window.N2Street?.openShop?.(window.GameUI,'clinic');};
+        bar.append(goClinic);
+      }
+      if(brief&&brief.zeroClean>0){
+        const goBath=el('button','去澡堂清洁');goBath.type='button';goBath.className='btn-subtle';
+        goBath.dataset.m3225SettlementBath='true';
+        goBath.onclick=()=>{dismiss();window.N2Street?.openShop?.(window.GameUI,'bathhouse');};
+        bar.append(goBath);
+      }
+      receipt.append(bar);
+    }
     const overlay=document.getElementById('modalOverlay'),sheet=document.getElementById('modalSheet');
     if(modal){
       if(sheet&&overlay&&!overlay.classList.contains('is-hidden'))sheet.append(receipt);

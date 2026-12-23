@@ -507,8 +507,10 @@
     }
     const nextQueue=(Array.isArray(profile.health174?.activeClinicQueue)?profile.health174.activeClinicQueue:[])
       .filter(sid=>{const t=service(sid);return t&&Boolean(treatment(e,id,t));});
-    profile.health174={...profile.health174,activeClinicQueue:nextQueue};
+    const prevCured=Number(profile.health174?.curedCount)||0;
+    profile.health174={...profile.health174,activeClinicQueue:nextQueue,curedCount:prevCured+completed.length};
     return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},advanced,completed,totalCost};
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
+  const curedCount=(e,id)=>Number(stored(e,id)?.curedCount)||0;
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,curedCount,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
 })();
