@@ -2,7 +2,7 @@
 (() => {
   const e = window.GameEngine, ui = window.GameUI;
   const esc = value => ui.escapeAttr(value);
-  const labels = {population:'人口', people:'人物', tasks:'待办', annual:'年报', health:'检查', town:'县城手账', saves:'存档', graphics:'画面'};
+  const labels = {population:'人口', people:'人物', tasks:'待办', fortune:'锦囊', annual:'年报', health:'检查', town:'县城手账', saves:'存档', graphics:'画面'};
   const metrics = {totalIncome:'收入',totalExpense:'支出',totalDeals:'成单',divorces:'离婚',births:'出生'};
   const button = (label, attr) => `<button type="button" class="btn-subtle" ${attr}>${esc(label)}</button>`;
 
@@ -419,14 +419,14 @@
   function open(tab='population') {
     ui.setUtilityMore(false);
     const personal = window.N2?.selectedId();
-    const tabs = Object.keys(labels).filter(id=>!personal || ['town','graphics','saves'].includes(id));
+    const tabs = Object.keys(labels).filter(id=>!personal || ['fortune','town','graphics','saves'].includes(id));
     if (!tabs.includes(tab)) tab=tabs[0];
     ui.openStandardModal({title:'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board">
       <div class="m3-chips">${tabs.map(id=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`)).join('')}</div>
       <section data-content></section></section>`});
     const board = document.getElementById('m3Board');
     board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>open(btn.dataset.viewId));
-    ({population,people:directory,tasks,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,saves,graphics})[tab](board.querySelector('[data-content]'));
+    ({population,people:directory,tasks,fortune:window.M3DailyFortune.render,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,saves,graphics})[tab](board.querySelector('[data-content]'));
   }
   document.getElementById('m3Desk').onclick = () => open();
   window.M3Desk = {open,recordYear,closeLedgerDay,ledgerMarkup};

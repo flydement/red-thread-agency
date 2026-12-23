@@ -1,0 +1,162 @@
+/* 红线锦囊 · 每日签运与轻挑战 (M3.222) */
+.m3df-wrap {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  color: #3a2d23;
+}
+.m3df-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #d9c8b1;
+  border-radius: 12px;
+  background: #fcf8ee;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.m3df-slip {
+  position: relative;
+  border-color: #c89d7c;
+  background: linear-gradient(160deg, #fffaf0 0%, #f7ecd6 100%);
+  box-shadow: 0 2px 8px rgba(94, 52, 28, 0.08);
+}
+.m3df-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.m3df-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #4a2d1d;
+}
+.m3df-seal {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.m3df-seal--top { color: #b8252a; background: #fbe8e6; }
+.m3df-seal--good { color: #8c5a08; background: #fcf3de; }
+.m3df-seal--mid { color: #1f6e52; background: #e8f3ee; }
+.m3df-seal--calm { color: #4d5d6b; background: #eef1f4; }
+.m3df-verse {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid #b8252a;
+  background: rgba(255, 255, 255, 0.65);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: #3f281a;
+  font-weight: 600;
+}
+.m3df-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+.m3df-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #efe5d3;
+  color: #5a4635;
+}
+.m3df-chip--gain {
+  background: #e4f2eb;
+  color: #1f6e52;
+  font-weight: 700;
+}
+.m3df-goals {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.m3df-goal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e3d6c2;
+  border-radius: 9px;
+  background: #fffdf8;
+}
+.m3df-goal-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.m3df-goal-copy strong {
+  font-size: 0.9rem;
+  color: #3d2c1e;
+}
+.m3df-goal-copy small {
+  font-size: 0.78rem;
+  color: #6b5847;
+}
+.m3df-goal button {
+  min-height: 36px;
+  padding: 4px 10px;
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+.m3df-spotlight-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f3ece0;
+}
+.m3df-spotlight-names {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #3c2618;
+}
+.m3df-history {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  display: grid;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: #5c4b3c;
+}
+.m3df-status {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #1f6e52;
+  font-weight: 600;
+}
+.m3df-status:empty {
+  display: none;
+}
+.m3df-draw-btn {
+  width: 100%;
+  min-height: 44px;
+  font-weight: 700;
+}
+@media (max-width: 360px) {
+  .m3df-goal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m3df-goal button {
+    width: 100%;
+  }
+}
