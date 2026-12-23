@@ -28,7 +28,11 @@
     const engine=portraits(),gender=actor.gender,prefix=gender==='F'?'f_':'m_';
     const before=engine.resolveLook(portraitClone(actor)).templateId;
     const meta={...window.PORTRAIT_SUMMER,...window.PORTRAIT_RETRO};
-    const candidates=engine.getTemplatesByGender(gender,actor).filter(id=>
+    const catalogIds=[...new Set([
+      ...engine.getTemplatesByGender(gender,actor),
+      ...Object.keys(meta)
+    ])];
+    const candidates=catalogIds.filter(id=>
       id.startsWith(prefix)&&id!==before&&!['f_teen_fresh','m_teen_campus'].includes(id)&&
       engine.resolveLook(portraitClone(actor,id)).templateId===id);
     const ageGap=id=>Number.isFinite(meta[id]?.age)?Math.abs(meta[id].age-actor.age):100;

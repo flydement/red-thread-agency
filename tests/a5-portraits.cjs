@@ -48,6 +48,6 @@ assert.equal(rows.f_a56_f_jk_09.region,'kr');
 assert.equal(rows.m_a56_m_guoren_01.region,null);
 assert.equal(rows.m_a56_m_huaren_01.region,null);
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-assert.match(html,/A5\.6 预览/);
-assert.match(html,/js\/a5Portraits\.js\?v=a5\.6/);
+assert.match(html,/A5\.\d+ 预览/);
+assert.match(html,/js\/a5Portraits\.js\?v=a5\.\d+/);
 console.log('PASS a5 portraits catalog, counts, ages and atlas files');

@@ -541,7 +541,7 @@
       char.look.templateId &&
       TEMPLATE_FILES[char.look.templateId] &&
       char.look.templateId.startsWith(reqPrefix) &&
-      (char.isForeign ? getInternationalPool(char).includes(char.look.templateId) : !INTL_PHOTOS[char.look.templateId])
+      (char.look._manualLocked || (char.isForeign ? getInternationalPool(char).includes(char.look.templateId) : !INTL_PHOTOS[char.look.templateId]))
     ) {
       return char.look;
     }
@@ -1831,7 +1831,7 @@
     const prevLook = char.look ? Object.assign({}, char.look) : {};
     const keepManual = Boolean(prevLook._manualLocked && !opts.ignoreManual);
     if ((keepManual || (char.isForeign && !opts.ignoreManual)) && prevLook.templateId && TEMPLATE_FILES[prevLook.templateId] && prevLook.templateId.startsWith(reqPrefix) &&
-      (char.isForeign ? getInternationalPool(char).includes(prevLook.templateId) : !INTL_PHOTOS[prevLook.templateId])) {
+      (keepManual || (char.isForeign ? getInternationalPool(char).includes(prevLook.templateId) : !INTL_PHOTOS[prevLook.templateId]))) {
       // 保留角色的真人面孔和玩家手选的立绘；职业变动只同步配饰。
       const jobStr = String(char.job || '');
       if (jobStr.includes('医') || jobStr.includes('护士')) prevLook.acc = 'stethoscope';
