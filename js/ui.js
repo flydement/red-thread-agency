@@ -6253,6 +6253,7 @@
           <div class="sb-grid">
             <button type="button" class="btn-subtle" id="n2SbAdd10k">个人钱包 +¥10,000</button>
             <button type="button" class="btn-subtle" id="n2SbAdd100k">个人钱包 +¥100,000</button>
+            <button type="button" class="btn-primary" id="n2SbRestoreStatus">一键恢复全部状态</button>
             <button type="button" class="btn-subtle" id="n2SbMaxStats">本人五维拉满 (100)</button>
             <button type="button" class="btn-subtle" id="n2SbMaxRapport">全员熟悉度拉满 (100)</button>
             <button type="button" class="btn-jade" id="n2SbNeighborhoods">街区熟悉度与盖章</button>
@@ -6591,6 +6592,19 @@
         document.getElementById('n2SbAdd100k')?.addEventListener('click',()=>{
           if(window.N2.credit(100000,n2Actor.id,{source:'personal'}))n2Refresh('个人钱包已注入 +¥100,000。');
           else this.toast('个人钱包已达上限。','warn');
+        });
+        document.getElementById('n2SbRestoreStatus')?.addEventListener('click',()=>{
+          if(!eng.isSandbox()){this.toast('一键恢复只在沙盒里可用。','warn');return;}
+          const prof=window.N2.profile(n2Actor.id);
+          window.M3174ProfileHealth?.restoreFull?.(prof);
+          window.N2.setEnergy(n2Actor.id,window.N2.energyCap(n2Actor.id));
+          prof.charm=100;prof.appeal=100;prof.socialSkill=100;prof.lifeSkill=100;
+          if(n2Actor.age>=18)prof.flirt=100;
+          for(const copy of window.FamilyLife.roster(eng).get(n2Actor.id)||[n2Actor]){
+            copy.charm=100;copy.appeal=100;copy.patience=100;
+            if(copy.age>=18)copy.flirt=100;
+          }
+          n2Refresh(`${n2Actor.name} 的精力、健康、整洁、五维和特殊状态已全部恢复。怀孕和生育保护未改。`);
         });
         document.getElementById('n2SbMaxStats')?.addEventListener('click',()=>{
           const prof=window.N2.profile(n2Actor.id);
