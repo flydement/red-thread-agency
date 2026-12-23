@@ -15,10 +15,10 @@ const generate=require('./fixtures/r4-saves.cjs');
       return p;
     }
     const p=await open();
-    const key='red_thread_agency_m3_save_v1';
+    const key='red_thread_agency_r4_save_v1';
     const original=await p.evaluate(key=>{
       const e=GameEngine;
-      if(e.currentSaveKey()!=='red_thread_agency_r4_save_v1'||e.copyM3FormalSave().ok) throw Error('slot');
+      if(e.currentSaveKey()!=='red_thread_agency_m3_save_v1'||e.copyR4FormalSave().ok) throw Error('slot');
       M3Storage.write(key,JSON.stringify({...e.savePayload(),money:65432,padding:'X'.repeat(6100000)}));
       if(!M3Storage.packedSize(key)) throw Error('compression');
       return localStorage.getItem(key);
@@ -26,7 +26,7 @@ const generate=require('./fixtures/r4-saves.cjs');
     await p.reload({waitUntil:'domcontentloaded'});
     assert.notEqual(await p.evaluate(()=>GameEngine.state.money),65432);
     await p.evaluate(()=>GameUI.openFormalSaveModal());
-    await p.click('#r4CopyM3');
+    await p.click('#m3CopyR4');
     await p.locator('#r4ConfirmDialog [data-r4-ok]').click();
     await p.waitForFunction(()=>GameEngine.state.money===65432);
     await p.reload({waitUntil:'domcontentloaded'});
@@ -38,7 +38,7 @@ const generate=require('./fixtures/r4-saves.cjs');
       const raw=await page.evaluate(generate,kind);
       const result=await page.evaluate(raw=>{
         const e=GameEngine;
-        if(e.copyM3FormalSave().ok||!e.importSaveJSON(raw).ok) throw Error('practice import');
+        if(e.copyR4FormalSave().ok||!e.importSaveJSON(raw).ok) throw Error('practice import');
         const s=e.state, snapshot=()=>JSON.stringify([s,localStorage,sessionStorage]);
         const before=snapshot(),clean=R4Health.inspect(s);
         const broken={...s,month:13,money:NaN,selectedMaleId:'missing',members:[...s.members,s.members[0]],

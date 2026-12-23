@@ -1,10 +1,10 @@
 'use strict';
 (()=>{
   const TIERS=Object.freeze([
-    Object.freeze({tier:'初出茅庐',min:0,perk:'稳扎稳打积累口碑，保持健康与整洁可加速进阶。'}),
-    Object.freeze({tier:'熟客盈门',min:15,perk:'熟客回头率提升，清洁满格时更容易获得好评。'}),
-    Object.freeze({tier:'口碑稳固',min:45,perk:'口碑稳居街区前列，演出与接待反馈更稳定。'}),
-    Object.freeze({tier:'头牌招牌',min:90,perk:'事务所金字招牌，全盛状态下客源与口碑双丰收。'})
+    Object.freeze({tier:'初出茅庐',min:0,perk:'暂无加成。多登台、多上班并保持健康整洁，可加速进阶。'}),
+    Object.freeze({tier:'熟客盈门',min:15,perk:'参与的约会好感 +1。'}),
+    Object.freeze({tier:'口碑稳固',min:45,perk:'约会好感 +1，成婚谢媒费 +3%。'}),
+    Object.freeze({tier:'头牌招牌',min:90,perk:'约会好感 +2，成婚谢媒费 +6%；在册时每 4 天引荐一位客人。'})
   ]);
 
   function resolveActor(e,actorOrId){
@@ -42,6 +42,15 @@
     return Number.isFinite(n)?n:0;
   }
 
+  // 本人已完成的登台场次与上班次数，全部取自既有存档字段。
+  function acts(e,id){
+    const s=e?.state,p=s?.n2?.profiles?.['p:'+id];
+    let shows=safeNum(p?.heritage3213?.shows);
+    for(const row of Object.values(s?.m393PerformanceStats?.['p:'+id]?.types||{}))shows+=safeNum(row?.shows);
+    const xp=Object.values(p?.work?.skills||{}).reduce((sum,v)=>sum+safeNum(v),0);
+    return Math.floor(shows+xp/12);
+  }
+
   function reputation(e,actorOrId){
     const actor=resolveActor(e,actorOrId);
     const actorId=actor?.id||(typeof actorOrId==='string'?actorOrId:'');
@@ -50,15 +59,7 @@
     const parts=Array.isArray(st?.parts)?st.parts:[];
     const curedCount=e&&actorId?safeNum(health?.curedCount?.(e,actorId)):0;
 
-    // Derive completed acts/shows read-only from existing fields without mutating saves.
-    const actorActs=Math.max(
-      safeNum(actor?.shows),
-      safeNum(actor?.completedShows),
-      safeNum(actor?.completedCount),
-      safeNum(actor?.actsCount),
-      safeNum(actor?.workCount),
-      Math.floor(safeNum(actor?.experience)/10)
-    );
+    const actorActs=e&&actorId?acts(e,actorId):0;
     const agencyHistory=Array.isArray(e?.history)?e.history.length:
       Array.isArray(e?.records)?e.records.length:
       Array.isArray(e?.logs)?e.logs.length:
@@ -71,7 +72,8 @@
       safeNum(stateStats?.totalDeals)*2,
       agencyHistory
     );
-    const activityScore=Math.min(70,actorActs*2+Math.min(30,agencyCount));
+    // 事务所名声只给已有登台或上班经历的人加分，避免全员自动晋级。
+    const activityScore=Math.min(80,actorActs*2+(actorActs?Math.min(10,agencyCount):0));
     const cureScore=Math.min(24,curedCount*6);
 
     let conditionScore=0;
@@ -191,5 +193,5 @@
     };
   }
 
-  window.M3226AgencyPulse=Object.freeze({TIERS,resolveActor,reputation,boundaryBadge});
+  window.M3226AgencyPulse=Object.freeze({TIERS,acts,resolveActor,reputation,boundaryBadge});
 })();

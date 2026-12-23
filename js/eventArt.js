@@ -259,7 +259,71 @@
       `;
     }
 
-    if (mood === 'birth_joy' || mood === 'festival_warm' || mood === 'celebrity_spot') {
+    if (mood === 'festival_warm') {
+      const lantern = (x, y, k) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M0 -30 V-18" stroke="#f3c969" stroke-width="2"/><rect x="-9" y="-20" width="18" height="5" rx="2" fill="#e0a83c"/><ellipse cx="0" cy="2" rx="22" ry="18" fill="#e23b2e" stroke="#8f1a14" stroke-width="1.5"/><path d="M-9 -14 Q-15 2 -9 18 M0 -16 V20 M9 -14 Q15 2 9 18" fill="none" stroke="#ffb27a" stroke-width="1.2"/><rect x="-9" y="19" width="18" height="5" rx="2" fill="#e0a83c"/><path d="M-4 24 V38 M0 24 V42 M4 24 V38" stroke="#f3c969" stroke-width="1.6"/></g>`;
+      return `
+        <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="古街节庆灯会彩绘插画">
+          <defs>
+            ${grainDef}
+            <linearGradient id="${uid}_bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#33204d"/><stop offset="60%" stop-color="#a2433f"/><stop offset="100%" stop-color="#e79a57"/>
+            </linearGradient>
+          </defs>
+          <g filter="url(#${uid}_grain)">
+            <rect width="480" height="220" fill="url(#${uid}_bg)"/>
+            <circle cx="398" cy="44" r="20" fill="#fff0c4" fill-opacity="0.92"/>
+            <!-- 两侧古街屋檐 -->
+            <path d="M0 96 L22 104 L112 104 L142 90 L132 116 L0 116 Z M480 96 L458 104 L368 104 L338 90 L348 116 L480 116 Z" fill="#2c1a22"/>
+            <path d="M0 116 H122 V190 H0 Z M358 116 H480 V190 H358 Z" fill="#5b2c28"/>
+            <path d="M16 130 H50 V162 H16 Z M66 130 H100 V162 H66 Z M380 130 H414 V162 H380 Z M430 130 H464 V162 H430 Z" fill="#ffd27a" stroke="#3a1c1a" stroke-width="3"/>
+            <path d="M0 190 H480 V220 H0 Z" fill="#4a2a2a"/>
+            <!-- 姻缘树与红绸 -->
+            <path d="M232 192 Q238 150 230 120 L250 120 Q244 152 252 192 Z" fill="#5a3520"/>
+            <path d="M176 112 Q170 78 206 74 Q220 48 250 60 Q288 52 294 82 Q318 98 296 120 Q240 138 176 112 Z" fill="#3f6b45"/>
+            <path d="M196 112 V142 M214 118 V152 M266 118 V150 M284 112 V140" stroke="#e8402f" stroke-width="5" stroke-linecap="round"/>
+            <!-- 灯绳与灯笼 -->
+            <path d="M0 22 Q120 58 240 26 Q360 58 480 22" fill="none" stroke="#f3c969" stroke-width="2"/>
+            ${lantern(70, 68, 0.9)}${lantern(150, 74, 0.7)}${lantern(330, 74, 0.7)}${lantern(424, 92, 0.6)}
+            <!-- 糖画摊 -->
+            <path d="M306 164 H346 V192 H306 Z" fill="#b8763a" stroke="#6b3d1a" stroke-width="2"/>
+            <path d="M298 154 H354 L346 166 H306 Z" fill="#f2e2bd" stroke="#6b3d1a" stroke-width="1.5"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    if (mood === 'celebrity_spot') {
+      return `
+        <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="聚光灯舞台彩绘插画">
+          <defs>
+            ${grainDef}
+            <linearGradient id="${uid}_bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1d1630"/><stop offset="100%" stop-color="#4c2a55"/>
+            </linearGradient>
+          </defs>
+          <g filter="url(#${uid}_grain)">
+            <rect width="480" height="220" fill="url(#${uid}_bg)"/>
+            <path d="M92 0 L176 178 H304 L132 0 Z M388 0 L304 178 H176 L348 0 Z" fill="#ffe7a8" fill-opacity="0.26"/>
+            <ellipse cx="240" cy="180" rx="112" ry="17" fill="#ffe7a8" fill-opacity="0.5"/>
+            <!-- 红幕 -->
+            <path d="M0 0 H76 Q58 100 84 200 H0 Z M480 0 H404 Q422 100 396 200 H480 Z" fill="#a3202a"/>
+            <path d="M22 0 Q12 100 26 200 M50 0 Q38 100 56 200 M458 0 Q468 100 454 200 M430 0 Q442 100 424 200" fill="none" stroke="#6d1219" stroke-width="4"/>
+            <!-- 立式话筒 -->
+            <path d="M240 104 V176 M216 180 H264" stroke="#d9d3e2" stroke-width="5" stroke-linecap="round"/>
+            <rect x="227" y="62" width="26" height="44" rx="13" fill="#cfc7dc" stroke="#5e5570" stroke-width="2.5"/>
+            <path d="M228 76 H252 M228 84 H252 M228 92 H252" stroke="#5e5570" stroke-width="2"/>
+            <!-- 星星与镜头闪光 -->
+            <path d="M240 14 L246 30 L263 30 L249 40 L254 56 L240 46 L226 56 L231 40 L217 30 L234 30 Z" fill="#ffd25e"/>
+            <g fill="#fff6d2"><circle cx="150" cy="58" r="3"/><circle cx="330" cy="58" r="3"/><circle cx="172" cy="112" r="2.5"/><circle cx="310" cy="112" r="2.5"/></g>
+            <path d="M0 200 H480 V220 H0 Z" fill="#241a33"/>
+            <path d="M118 220 V204 H154 V220 Z M326 220 V204 H362 V220 Z" fill="#0f0b17"/>
+            <circle cx="136" cy="211" r="5" fill="#fff"/><circle cx="344" cy="211" r="5" fill="#fff"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    if (mood === 'birth_joy') {
       return `
         <svg viewBox="0 0 480 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="添丁之喜彩绘插画">
           <defs>

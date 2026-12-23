@@ -20,5 +20,5 @@ for(let day=1;day<=721;day++){
 assert.equal(state.r453Ledger.rows.length,360);
 assert.equal(state.r453Ledger.rows[0].income,20);
 state.day++;
-assert.match(desk.ledgerMarkup(state),/第 2 年 12 月 · 净额 510/);
+assert.match(desk.ledgerMarkup(state).replace(/<[^>]+>/g,''),/第 2 年 12 月 · 净额 \+¥510/);
 console.log('PASS 721 days of daily/monthly totals, duplicate close and history cap');

@@ -40,3 +40,15 @@
   #m3Board [data-directory-back] { width: 100%; }
   .m3-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* M3.248 */
+.m3248-advice { margin:8px 0 0; padding-left:1.3em; }
+.m3248-album { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px; margin:8px 0 0; padding:0; list-style:none; }
+.m3248-album li { display:grid; gap:2px; padding:7px 9px; border:1px solid #e3d6c2; border-radius:8px; background:#fffdf8; font-size:0.82rem; }
+.m3248-album small { color:#6b5847; }
+.m3248-album .is-locked { border-style:dashed; background:transparent; }
+.m3248-trend-effect { margin:2px 0 0; color:#1f6e52; font-size:0.78rem; font-weight:600; }
+@media (max-width: 640px) {
+  .m3236-desk-tabs { flex-wrap:nowrap !important; overflow-x:auto; overscroll-behavior-x:contain; padding-bottom:4px; scrollbar-width:thin; }
+  #m3Board .m3236-desk-tabs button { flex:0 0 auto; white-space:nowrap; }
+}

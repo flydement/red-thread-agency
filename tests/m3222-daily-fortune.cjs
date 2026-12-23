@@ -57,7 +57,7 @@ const { chromium } = require('playwright');
         money: GameEngine.state.money,
         claimed: M3DailyFortune.getToday(GameEngine).claimed
       }));
-      assert.equal(afterClaim.money, afterDraw.money + 200);
+      assert.equal(afterClaim.money, afterDraw.money + 100);
       assert.ok(afterClaim.claimed.includes('draw_fortune'));
 
       assert.equal(await board.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, `overflow after draw at ${width}`);

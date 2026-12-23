@@ -97,7 +97,7 @@
       if (key === 'net') return (n > 0 ? '+¥' : n < 0 ? '−¥' : '¥') + Math.abs(n).toLocaleString();
       return n.toLocaleString();
     };
-    body.innerHTML = ledgerMarkup(e.state) + '<p>按经营统计与在册人口的年度增量计算，收入含年终奖金。旧档从首次升级时开始统计。</p>' +
+    body.innerHTML = (window.M3MonthlyReport?.markup(e.state) || '') + ledgerMarkup(e.state) + '<p>按经营统计与在册人口的年度增量计算，收入含年终奖金。旧档从首次升级时开始统计。</p>' +
       reports.map((row,i) => {
         const net = Number(row.totalIncome || 0) - Number(row.totalExpense || 0);
         const enriched = {...row, net};
@@ -494,9 +494,12 @@
     };
     const tabBtn = id => `<button type="button" class="btn-subtle" data-view-id="${id}" aria-pressed="${id===tab}">${esc(labels[id])}${tabBadge(id)}</button>`;
     ui.openStandardModal({title:'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board">
-      <div class="m3-chips m3236-desk-tabs">${tabs.map(tabBtn).join('')}</div>
+      <div class="m3-chips m3236-desk-tabs" tabindex="-1">${tabs.map(tabBtn).join('')}</div>
       <section data-content></section></section>`});
     const board = document.getElementById('m3Board');
+    // 窄屏标签横向滑动，打开时把当前标签带进视野。
+    const strip = board.querySelector('.m3236-desk-tabs'), active = strip.querySelector('[aria-pressed=true]');
+    if (active) strip.scrollLeft = active.offsetLeft - strip.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
     board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>open(btn.dataset.viewId));
     ({population,people:directory,tasks,fortune:window.M3DailyFortune.render,riddles:window.M3TeaRiddles.render,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,saves,graphics})[tab](board.querySelector('[data-content]'));
   }
