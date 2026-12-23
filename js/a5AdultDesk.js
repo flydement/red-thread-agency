@@ -95,7 +95,16 @@
     ['places','场所一览'],['play','玩法'],['schedule','日程'],['category','分类'],
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
-  let safeTable=false,activeTab='home';
+  let safeTable=false,activeTab='home',activeGroup='';
+  const groups=[
+    ['daily','日常',['home','will','week','schedule','goal','ledger']],
+    ['meet','约法',['round']],
+    ['interact','互动',['round']],
+    ['place','场所',['tonight','venue','places','play','round']],
+    ['people','对象',['partner','relation','category','round']],
+    ['after','事后',['after','letter','career','collect']]
+  ];
+  const tabGroup=Object.fromEntries(groups.flatMap(([id,,tabs])=>tabs.map(tab=>[tab,id])));
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
   const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE;
   const playable=p=>Boolean(p&&N()?.playable?.(p)&&ageOk(p));
@@ -714,9 +723,31 @@
     const a=actor();if(!applies(a))return;
     stamp(a.id,'neighbor-week');
   }
-  function setTab(id){if(tabs.some(([k])=>k===id))activeTab=id;}
+  function setTab(id){
+    if(!tabs.some(([k])=>k===id))return;
+    activeTab=id;
+    const current=groups.find(([key])=>key===activeGroup);
+    if(!current||!current[2].includes(id))activeGroup=tabGroup[id]||activeGroup||'daily';
+    if(id==='round')window.A5PlayRounds?.setRoundGroup?.(activeGroup==='interact'?'interact':activeGroup==='place'?'venue':activeGroup==='people'?'people':activeGroup==='after'?'after':'meet');
+  }
+  function setGroup(id){
+    const row=groups.find(([key])=>key===id);
+    if(!row){activeGroup='';return;}
+    activeGroup=id;
+    activeTab=row[2][0];
+    if(id==='meet')window.A5PlayRounds?.setRoundGroup?.('meet');
+    if(id==='interact'){activeTab='round';window.A5PlayRounds?.setRoundGroup?.('interact');}
+    if(id==='people')window.A5PlayRounds?.setRoundGroup?.('');
+    if(id==='place')window.A5PlayRounds?.setRoundGroup?.('');
+  }
   function tabNav(){
-    return `<div class="county-choices a5-tabs">${tabs.map(([id,label])=>
+    if(!activeGroup){
+      return `<div class="a5-group-grid">${groups.map(([id,label])=>
+        `<button type="button" class="btn-subtle a5-group-btn" data-a5-group="${id}"><strong>${label}</strong><small>点进后再选细化项目</small></button>`).join('')}</div>`;
+    }
+    const row=groups.find(([id])=>id===activeGroup);
+    const inner=(row?.[2]||[]).map(id=>tabs.find(([key])=>key===id)).filter(Boolean);
+    return `<div class="county-choices a5-tabs"><button type="button" class="btn-subtle" data-a5-group="">返回分组</button>${inner.map(([id,label])=>
       `<button type="button" class="${activeTab===id?'btn-primary':'btn-subtle'}" data-a5-tab="${id}">${label}</button>`).join('')}</div>`;
   }
   function renderHome(a,rec,used,board){
@@ -882,12 +913,13 @@
       <h2 class="section-heading">安排台 · 满 21 岁</h2>
       <p class="item-desc">只整理意愿、时段、确认、后果和收集。新入口不对未满 21 岁开放。红娘不能代为同意。</p>
       ${tabNav()}
-      ${body()}
+      ${activeGroup?body():'<p class="item-desc">先选一组：日常、约法、互动、场所、对象、事后。点进去再看细化选项。</p>'}
       <p class="item-desc" id="a5DeskFeedback" role="status"></p>
     </section>`;
     if(typeof root.querySelectorAll!=='function')return;
     const feedback=msg=>{const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=msg||'';};
     const rerender=()=>render(root);
+    root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{setGroup(btn.dataset.a5Group);rerender();});
     root.querySelectorAll('[data-a5-tab]').forEach(btn=>btn.onclick=()=>{setTab(btn.dataset.a5Tab);rerender();});
     window.A5PlayRounds?.bind?.(root,rerender);
     root.querySelectorAll('[data-a5-pref]').forEach(sel=>sel.onchange=()=>{

@@ -124,7 +124,7 @@
       'neighbor-links':' 段','neighbor-activity-kinds':' 项','neighbor-discovered':' 段',
       'outside-involved':' 段','outside-unexposed':' 段','outside-history':' 条','unfaithful-history':' 条','secret-birth-pending':' 项'
     };
-    const showZero=new Set(['dating-intimacy','spouse-intimacy','confessions','forgiveness','hotel-count','body-feast','sell-body','fifty-shades','hotel-contest','hotel-play','nude-model']);
+    const showZero=new Set(['dating-intimacy','spouse-intimacy','confessions','forgiveness','hotel-count','body-feast','sell-body','fifty-shades','hotel-contest','hotel-play','nude-model','a5-exp','a5-people','a5-times']);
     const group=(id,label,items)=>{
       const kept=items.filter(row=>showZero.has(row[0])||n(row[2])>0).map(([id,label,count,qualifier])=>({id,label,count:n(count),...(units[id]?{unit:units[id]}:{}),...(qualifier?{qualifier}:{})}));
       if(kept.length)groups.push({id,label,items:kept});
@@ -209,6 +209,23 @@
       ['outside-history','第三者经历记录',outsideHistory.filter(r=>r?.kind==='third').length,'现存记录'],
       ['unfaithful-history','不忠经历记录',outsideHistory.filter(r=>r?.kind==='unfaithful').length,'现存记录'],
       ['secret-birth-pending','进行中的秘密生育计划',recordedBirthPlans.length]
+    ]);
+    const deskRec=s.a5AdultDesk?.records?.['p:'+id]||{};
+    const deskStats=deskRec.stats&&typeof deskRec.stats==='object'?deskRec.stats:{};
+    const stampCount=obj=>{
+      if(!obj||typeof obj!=='object'||Array.isArray(obj))return 0;
+      return Object.keys(obj).filter(k=>k!=='current'&&Number.isFinite(obj[k])).length;
+    };
+    const deskCount=(key,fallback)=>Math.max(n(deskStats[key]),fallback);
+    group('a5-desk','安排台',[
+      ['a5-rounds','安排台完成回合',deskCount('rounds',stampCount(deskRec.practice)+stampCount(deskRec.meets)+stampCount(deskRec.interacts)+stampCount(deskRec.venueDone))],
+      ['a5-meets','安排台约法',deskCount('meets',stampCount(deskRec.meets))],
+      ['a5-interacts','安排台互动',deskCount('interacts',stampCount(deskRec.interacts))],
+      ['a5-venues','安排台场所回合',deskCount('venues',stampCount(deskRec.venueDone))],
+      ['a5-practice','安排台分类练习',deskCount('practice',stampCount(deskRec.practice))],
+      ['a5-exp','安排台经验度',deskCount('exp',0)],
+      ['a5-people','安排台参与人数',deskCount('people',0)],
+      ['a5-times','安排台次数',deskCount('times',deskCount('rounds',stampCount(deskRec.practice)+stampCount(deskRec.meets)+stampCount(deskRec.interacts)+stampCount(deskRec.venueDone)))]
     ]);
     const viewer=window.N2?.selectedId?.();
     const contest=!viewer||viewer===id?window.M3Experience?.contestStats(eng,id):null;

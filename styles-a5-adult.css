@@ -9,5 +9,16 @@
 .a5-rounds{margin-top:8px}
 .a5-rounds h3{margin:12px 0 6px}
 .a5-checks{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.a5-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.a5-group-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:64px}
+.a5-pick-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0}
+.a5-pick-card{display:flex;align-items:center;gap:8px;border:1px solid #e1d4c1;border-radius:8px;padding:6px;min-width:0}
+.a5-pick-card.is-on{border-color:#b8252a;background:rgba(184,37,42,.06)}
+.a5-pick-card .avatar-thumb{width:48px;height:48px;flex:none;overflow:hidden;border-radius:6px}
+.a5-pick-card .avatar-thumb svg,.a5-pick-card .avatar-thumb img{width:48px;height:48px;display:block}
+.a5-pick-meta{display:flex;flex-direction:column;min-width:0}
+.a5-pick-meta small{color:#6b5b4b}
+.a5-pick-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 10px}
+@media(min-width:760px){.a5-pick-list{grid-template-columns:repeat(2,minmax(0,1fr))}.a5-group-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .a5-urge{margin:8px 0;padding:8px 0;border-bottom:1px solid #e1d4c1}
 @media(min-width:760px){.a5-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
