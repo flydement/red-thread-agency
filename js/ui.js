@@ -6253,6 +6253,7 @@
             <button type="button" class="btn-subtle" id="n2SbAdd10k">个人钱包 +¥10,000</button>
             <button type="button" class="btn-subtle" id="n2SbAdd100k">个人钱包 +¥100,000</button>
             <button type="button" class="btn-subtle" id="n2SbMaxStats">本人五维拉满 (100)</button>
+            <button type="button" class="btn-jade" id="n2SbRestoreAll">一键恢复全部状态（含特殊状态）</button>
             <button type="button" class="btn-subtle" id="n2SbMaxRapport">全员熟悉度拉满 (100)</button>
             <button type="button" class="btn-jade" id="n2SbNeighborhoods">街区熟悉度与盖章</button>
             <button type="button" class="btn-subtle" id="n2SbToggleProtect">${window.N2.protected(n2Actor.id)?'解除生育保护':'开启生育保护 (1年)'}</button>
@@ -6600,6 +6601,11 @@
             if(copy.age>=18)copy.flirt=100;
           }
           n2Refresh(`${n2Actor.name} 的魅力、性感${n2Actor.age>=18?'、风骚':''}、社交、生活与耐心已全部拉满。`);
+        });
+        document.getElementById('n2SbRestoreAll')?.addEventListener('click',()=>{
+          const res=window.M3174ProfileHealth?.sandboxRestoreAll?.(eng,n2Actor.id);
+          if(res?.ok){this.renderAll();this.toast(res.msg,'jade');this.openSandboxModal();}
+          else this.toast(res?.msg||'恢复失败。','warn');
         });
         document.getElementById('n2SbMaxRapport')?.addEventListener('click',()=>{
           let count=0;

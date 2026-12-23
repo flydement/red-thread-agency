@@ -558,6 +558,7 @@
       <div class="county-choices n2-own-actions">
         ${window.M3Body?`<button type="button" class="btn-jade" id="m310Appearance">我的外观 · 身体值 ${window.M3Body.score(a.id)}/${window.M3Body.capacity(a.id)}</button>`:''}
         <button type="button" class="btn-subtle" id="n2OwnGoSettings">编辑个人设置</button>
+        ${e.isSandbox?.()&&window.M3174ProfileHealth?.sandboxRestoreAll?`<button type="button" class="btn-jade" id="n2SandboxRestoreAll">沙盒：一键恢复全部状态</button>`:''}
       </div>
       ${window.M3174ProfileHealth?.markup(e,a.id,{adultOn,pregnancy:preg,energy:getEnergy(a.id),
         protectedNow:protectedAt(a.id),pressureRelief:pressureActive})||''}
@@ -608,6 +609,12 @@
       if(actor()?.id===a.id)window.M3Body.open(ui,{onBack:()=>reopen()});
     });
     document.getElementById('n2OwnGoSettings').onclick=()=>{if(actor()?.id===a.id)settings(ui,{onBack:reopen});};
+    document.getElementById('n2SandboxRestoreAll')?.addEventListener('click',()=>{
+      if(actor()?.id!==a.id)return;
+      const res=window.M3174ProfileHealth?.sandboxRestoreAll?.(e,a.id);
+      ui.toast(res?.msg||'操作未完成',res?.ok?'jade':'warn');
+      if(res?.ok){ui.renderAll();reopen();}
+    });
     document.querySelectorAll('[data-career-choice]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=window.CareerDisclosure?.set(e,btn.dataset.careerActor,btn.dataset.careerPeer,btn.dataset.careerChoice);
       if(res?.ok){ui.renderAll();reopen({careerFeedback:res.msg});}

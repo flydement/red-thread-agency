@@ -540,6 +540,58 @@
     };
   }
   const lastClinicCareDay=(e,id)=>stored(e,id)?.lastClinicCareDay;
+  function sandboxRestoreAll(e,id){
+    if(!e?.isSandbox?.())return {ok:false,msg:'仅测试沙盒模式可使用一键恢复。'};
+    if(!e?.state||!id)return {ok:false,msg:'请先选择要恢复的当前主角。'};
+    const profile=window.N2?.profile?.(id);
+    if(!profile)return {ok:false,msg:'未找到主角档案。'};
+    const prevHealth=profile.health174;
+    const prevEnergy=profile.energy;
+    const prevReserve=profile.staminaReserve347;
+    const copies=window.FamilyLife?.roster?.(e)?.get(id)||
+      (Array.isArray(e.state.members)?e.state.members.filter(m=>m?.id===id):[]);
+    const prevPressure=copies.map(c=>[c,Object.hasOwn(c,'countyHouseholdPressure'),c.countyHouseholdPressure]);
+    const clearedConditions=Object.keys(prevHealth?.conditions||{}).length;
+    const clearedQueue=Array.isArray(prevHealth?.activeClinicQueue)?prevHealth.activeClinicQueue.length:0;
+
+    const apply=()=>{
+      const fullParts=Object.fromEntries(bodyParts.map(([k])=>[k,defaults]));
+      const old=profile.health174&&typeof profile.health174==='object'&&!Array.isArray(profile.health174)?profile.health174:{};
+      const nextHealth={
+        ...old,
+        overall:defaults,
+        parts:{...fullParts},
+        cleanliness:{overall:defaults,parts:{...fullParts}},
+        conditions:{},
+        activeClinicQueue:[]
+      };
+      profile.health174=nextHealth;
+      if(window.N2?.setEnergy&&window.N2?.energyCap){
+        window.N2.setEnergy(id,window.N2.energyCap(id));
+      }
+      for(const c of copies){
+        if(c&&Object.hasOwn(c,'countyHouseholdPressure'))c.countyHouseholdPressure=false;
+      }
+      const bits=['全身健康与整洁已回满（100/100）','精力已回满'];
+      if(clearedConditions>0||clearedQueue>0)bits.push(`已清除 ${clearedConditions} 项特殊状态`+(clearedQueue?`与 ${clearedQueue} 项疗程队列`:''));
+      else bits.push('无残留特殊状态');
+      return {ok:true,clearedConditions,clearedQueue,msg:bits.join('，')+'。'};
+    };
+    const restore=()=>{
+      if(prevHealth===undefined)delete profile.health174;else profile.health174=prevHealth;
+      if(prevEnergy===undefined)delete profile.energy;else profile.energy=prevEnergy;
+      if(prevReserve===undefined)delete profile.staminaReserve347;else profile.staminaReserve347=prevReserve;
+      for(const [c,had,val] of prevPressure){
+        if(!c)continue;
+        if(had)c.countyHouseholdPressure=val;else delete c.countyHouseholdPressure;
+      }
+    };
+    const save=()=>typeof e.saveGame==='function'?e.saveGame()!==false:true;
+    const out=apply();
+    if(out.ok&&!save()){restore();return {ok:false,msg:'存档未成功，状态未修改。'};}
+    return out;
+  }
+
   const curedCount=(e,id)=>Number(stored(e,id)?.curedCount)||0;
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,curedCount,lastClinicCareDay,DAILY_REHAB_FEE,dailyRehab,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
+  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,curedCount,lastClinicCareDay,DAILY_REHAB_FEE,dailyRehab,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock,sandboxRestoreAll});
 })();
