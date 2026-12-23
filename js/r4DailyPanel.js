@@ -3,7 +3,7 @@
 (()=>{
  const E=()=>window.GameEngine,N=()=>window.N2;
  const cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
- const labels={week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
+ const labels={community_project_cost:'社区共建物资',community_project_reward:'社区共建补贴',week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
  const validMoney=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e9;
  const stateId=s=>s?.n2?.actorId;
  const observations=new WeakMap(),notes=new WeakMap();
@@ -93,6 +93,7 @@
      card('todo','每日待办',task.claimed?'已领取 ¥45':`${Number(!!done.chat)+Number(!!(done.help||done.visit))}/2 项 · 完成可领取 ¥45`,'查看待办',()=>navigate('manage')),
      card('work','工作与成长',work?.done?'今天已下班':`今日工钱 ${cash(work?.wage)}`,'查看工作',()=>window.N2Work.open(ui)),
      card('request','街坊委托',isPublicRequest?(request.claimed?'本期已领奖':`本期已完成 ${Array.isArray(request.done)?request.done.length:0} 步 · 第 ${cycle*4+4} 天截止`):'查看普通街区委托','查看委托',()=>window.N2Town.openRequests(ui)),
+     card('project','社区共建',window.R4CommunityProject.summary(p,s.day),'查看工程',()=>window.M3Desk.open('project')),
      card('life','生活计划',publicPlan&&['career','town','social'].includes(publicPlan.lane)?(publicPlan.claimed?'已完成并领取':`第 ${publicPlan.end} 天截止`):'查看日常成长计划','查看计划',()=>window.M3LifePlan.open(ui)),
      ...(side?.id==='canary'?[]:[card('income','街坊兼职',side?(side.complete?'工钱可领取':side.expired?'兼职已过期':`${side.progress}/${side.shifts} 班 · 第 ${side.deadline} 天截止`):'查看普通零工机会','查看兼职',()=>window.M3Income.open(ui))]),
      card('calendar','个人周历',plan?.title||'暂无近期已确认行程','查看周历',()=>window.N2Life.open(ui,'calendar')),
