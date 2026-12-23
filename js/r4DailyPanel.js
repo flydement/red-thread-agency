@@ -82,7 +82,7 @@
    const s=E().state,id=a.id,p=N().profile(id),task=p.personalTodo?.day===s.day?p.personalTodo:{done:{}},done=task.done||{};
    const work=window.N2Work.snapshot(),plan=window.N2Life.upcoming(id),events=N().personalEvents(id).filter(r=>r.day===s.day&&!r.settled),route=window.N2Town.route(),health=window.M3174ProfileHealth?.read(E(),id),energy=N().getEnergy(id);
    const actions=new Map();
-   const card=(key,title,desc,button,action)=>{actions.set(key,action);return `<article class="r481-task"><strong>${ui.escapeAttr(title)}</strong><small>${ui.escapeAttr(desc)}</small><button class="btn-subtle" data-r481-action="${key}">${button}</button></article>`;};
+   const card=(key,title,desc,button,action)=>{actions.set(key,action);return {key,title,desc,button};};
    const navigate=tab=>{ui.closeModal();if(tab==='manage')ui.manageSubTab='todo';ui.setTab(tab);};
    const travel=place=>{const res=window.N2Town.travel(place);if(!res.ok){ui.toast(res.msg,'warn');return;}ui.closeModal();ui.switchWorldView('scene',place);ui.setTab('matchboard');ui.renderAll();};
    const publicPlan=p.m3LifePlan?.active;
@@ -110,8 +110,51 @@
    ];
    if(route&&!route.claimed)for(const [i,place] of route.stops.entries())if(!route.visited.includes(place)&&window.GAME_CONFIG.SCENES[place])cards.push(card('stop'+i,'走读未到访',window.GAME_CONFIG.SCENES[place].shortName,'前往街区',()=>travel(place)));
    const schedule=window.R4TownSchedule?.summary(E(),s.currentScene)||'';
-   body.innerHTML=`<section class="r481-daily"><h3>${ui.escapeAttr(a.name)} · 今日行动</h3><p class="item-desc">${ui.escapeAttr(E().getDateString())} · ${ui.escapeAttr(window.GAME_CONFIG.SCENES[s.currentScene]?.shortName||'县城')}</p>${schedule?`<p class="item-desc">${ui.escapeAttr(schedule)}</p>`:''}<div class="r481-task-grid">${cards.join('')}</div></section>`;
-   body.querySelectorAll('[data-r481-action]').forEach(b=>b.onclick=()=>{if(body.isConnected&&E().state===s&&N().selectedId()===id)actions.get(b.dataset.r481Action)?.();});
+   const project=window.R4CommunityProject.view(p,s.day),exp=window.R4Enterprise.read(p),home=window.R4Housing.read(p);
+   const doneTodo=!!task.claimed,todoReady=!doneTodo&&!!done.chat&&!!(done.help||done.visit);
+   const status={
+     todo:doneTodo?'done':todoReady?'reward':'today',
+     work:work?.done?'done':'today',
+     request:request?.claimed&&isPublicRequest?'done':isPublicRequest?'today':'info',
+     project:project?.pending?'reward':project?.closed||project?.today?'done':'today',
+     life:publicPlan&&['career','town','social'].includes(publicPlan.lane)?(publicPlan.claimed?'done':'today'):'info',
+     income:side?.complete?'reward':side?.expired?'info':side?'today':'info',
+     calendar:plan?'today':'info',events:events.length?'today':'info',
+     route:route?.claimed?'done':route?'today':'info',
+     health:energy<=20||health?.overall<=20?'rest':'info',
+     enterprise:Object.values(exp).some(b=>b.lastDay!==s.day)?'today':'info',
+     housing:home?.mode==='rent'&&home.until-s.day<=2?'notice':'info',
+     week:week?.doneDay&&!week.claimed?'reward':week?.claimed?'done':week&&s.day>=week.start&&s.day<=week.end?'today':'info'
+   };
+   const groups={todo:'today',work:'career',request:'town',project:'town',life:'today',income:'career',calendar:'today',events:'town',route:'town',health:'life',wallet:'finance',growth:'career',budget:'finance',career:'career',enterprise:'finance',housing:'life',week:'town'};
+   const names={reward:'可领取',today:'待查看',done:'已完成',rest:'精力/健康偏低',notice:'租期提醒',info:''};
+   const filters=[['all','全部'],['focus','今日重点'],['town','县城探索'],['career','工作成长'],['finance','钱包经营'],['life','生活照顾']];
+   for(const c of cards){c.group=groups[c.key]||'town';c.status=status[c.key]||(c.key.startsWith('stop')?'today':'info');}
+   const rank={reward:0,rest:1,notice:2,today:3,info:4,done:5};
+   const esc=ui.escapeAttr,cap=Math.max(1,N().energyCap(id)),rewardCount=cards.filter(c=>c.status==='reward').length;
+   const focusCount=cards.filter(c=>['reward','rest','notice','today'].includes(c.status)).length;
+   const markup=c=>`<article class="r481-task r491-action-card" data-r491-group="${c.group}" data-r491-state="${c.status}"><div class="r491-cardtop"><strong>${esc(c.title)}</strong>${names[c.status]?'<span class="r491-tag is-'+c.status+'">'+names[c.status]+'</span>':''}</div><small>${esc(c.desc)}</small><button class="btn-subtle" data-r481-action="${c.key}">${esc(c.button)}</button></article>`;
+   const visibleDate=esc(E().getDateString()),place=esc(window.GAME_CONFIG.SCENES[s.currentScene]?.shortName||'县城');
+   body.innerHTML=`<section class="r481-daily r491-action">
+      <div class="r491-hero"><div><small>${visibleDate} · ${place}</small><h3>${esc(a.name)} · 今日行动</h3><p>${focusCount} 项今日重点${rewardCount?' · '+rewardCount+' 项可领取':''}</p></div>
+      <div class="r491-summary"><div><small>个人钱包</small><b>${cash(p.personalBalance)}</b></div><div><small>精力</small><b>${esc(N().energyText(id))}</b></div><div><small>健康 / 整洁</small><b>${health?.overall??100} / ${health?.overallCleanliness??100}</b></div></div>
+      <progress class="r491-energy" value="${Math.max(0,Math.min(cap,energy))}" max="${cap}" aria-label="当前精力"></progress></div>
+      ${schedule?`<p class="r491-schedule">${esc(schedule)}</p>`:''}
+      <div class="r491-filters" role="group" aria-label="筛选行动">${filters.map(([k,n])=>`<button type="button" class="btn-subtle" data-r491-filter="${k}" aria-pressed="${k==='all'}">${n}</button>`).join('')}</div>
+      <p class="item-desc" data-r491-count aria-live="polite"></p>
+      <div class="r481-task-grid">${cards.slice().sort((a,b)=>rank[a.status]-rank[b.status]).map(markup).join('')}</div>
+      <p data-r491-empty hidden>当前分类暂无行动，可切回全部。</p></section>`;
+   const renderedDay=s.day,valid=()=>body.isConnected&&E().state===s&&N().selectedId()===id&&s.day===renderedDay;
+   const paint=filter=>{
+     if(!valid())return;
+     let n=0;
+     body.querySelectorAll('[data-r491-group]').forEach(el=>{const show=filter==='all'||filter==='focus'&&['reward','rest','notice','today'].includes(el.dataset.r491State)||filter===el.dataset.r491Group;el.hidden=!show;if(show)n++;});
+     body.querySelectorAll('[data-r491-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r491Filter===filter)));
+     body.querySelector('[data-r491-count]').textContent=n+' 项行动 · 可领取和紧急事项优先';
+     body.querySelector('[data-r491-empty]').hidden=n>0;
+   };
+   body.querySelectorAll('[data-r491-filter]').forEach(b=>b.onclick=()=>paint(b.dataset.r491Filter));
+   body.querySelectorAll('[data-r481-action]').forEach(b=>b.onclick=()=>{if(valid())actions.get(b.dataset.r481Action)?.();});paint('all');
  }
  window.R4DailyPanel={observe,note,stage,wallet,daily};
 })();

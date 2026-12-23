@@ -422,10 +422,13 @@
     const tabs = Object.keys(labels).filter(id=>personal ? ['daily','wallet','growth','budget','career','enterprise','housing','week','project','town','graphics','saves'].includes(id) : !['daily','wallet','growth','budget','career','enterprise','housing','week','project'].includes(id));
     if (!tabs.includes(tab)) tab=tabs[0];
     ui.openStandardModal({title:'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board">
-      <div class="m3-chips">${tabs.map(id=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`)).join('')}</div>
+      ${personal?'<p class="r491-nav-hint">左右滑动切换功能 · 当前 '+esc(labels[tab])+'</p>':''}
+      <div class="m3-chips ${personal?'r491-personal-tabs':''}">${tabs.map(id=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`)).join('')}</div>
       <section data-content></section></section>`});
     const board = document.getElementById('m3Board');
     board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>open(btn.dataset.viewId));
+    const nav=board.querySelector('.r491-personal-tabs'),active=nav?.querySelector('[aria-pressed=true]');
+    if(active){const nr=nav.getBoundingClientRect(),ar=active.getBoundingClientRect();if(ar.right>nr.right)nav.scrollLeft=ar.right-nr.right+nav.scrollLeft+4;else if(ar.left<nr.left)nav.scrollLeft=ar.left-nr.left+nav.scrollLeft-4;}
     ({daily:body=>window.R4DailyPanel.daily(body,ui),wallet:body=>window.R4DailyPanel.wallet(body,ui),growth:body=>window.R4GrowthArchive.render(body,ui),budget:body=>window.R4LivingBudget.render(body,ui),career:body=>window.R4CareerPath.render(body,ui),enterprise:body=>window.R4Enterprise.render(body,ui),housing:body=>window.R4Housing.render(body,ui),week:body=>window.R4TownWeek.render(body,ui),project:body=>window.R4CommunityProject.render(body,ui),population,people:directory,tasks,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,saves,graphics})[tab](board.querySelector('[data-content]'));
   }
   document.getElementById('m3Desk').onclick = () => open();
