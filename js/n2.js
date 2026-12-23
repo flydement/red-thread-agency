@@ -541,7 +541,7 @@
     const history=(list,key)=>Array.isArray(list)&&list.length?list.slice(-10).map(row=>
       `<li>${esc(typeof row==='string'?row:[row[key],row.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`).join(''):'<li>暂无变动记录</li>';
     const reopen=(next={})=>{if(actor()?.id===a.id)openOwnProfile(ui,{...opts,...next});};
-    ui.openModal(`<div class="profile-modal-head"><div class="profile-modal-portrait">
+    ui.openModal(`<div class="m321810-modal-close-bar"><button type="button" id="n2CloseProfileTop" class="btn-subtle m321810-modal-close" data-modal-close aria-label="关闭我的档案">关闭</button></div><div class="profile-modal-head"><div class="profile-modal-portrait">
         ${window.PortraitEngine.renderPortraitSVG(a,{mood:'calm',ignoreDivorce:!!marriage})}
       </div><div><h2 class="section-heading">我的档案 · ${esc(a.name)}</h2>
       <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)} · ${esc(e.formatMarriageCount(a,!!marriage))}</p>
@@ -655,7 +655,9 @@
         ui.toast(`${a.name} 已出家修行，角色不可再选，已切回红娘模式并打开出家台账。`,'jade');
       };
     };
-    document.getElementById('n2CloseProfile').onclick=()=>typeof opts?.onClose==='function'?opts.onClose():ui.closeModal();
+    const closeOwnProfile=()=>typeof opts?.onClose==='function'?opts.onClose():ui.closeModal();
+    document.getElementById('n2CloseProfile').onclick=closeOwnProfile;
+    document.getElementById('n2CloseProfileTop').onclick=closeOwnProfile;
   }
   function openPeerProfile(ui,target,opts={}){
     const a=actor(),q=typeof target==='string'?lookup(target):lookup(target?.id)||target;
