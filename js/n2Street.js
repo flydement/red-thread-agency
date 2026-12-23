@@ -177,7 +177,7 @@
     const p=profile(actor);
     const curTrait=((window.GAME_CONFIG.MAIN_TRAITS||{})[actor.mainTrait]?.name)||'未登记';
     const stores=[
-      ['clinic','华佗诊所','部位修复 · 生育保护',protection(p)+(adult(actor)?' · 风骚 '+(Number(p.flirt)||0):'')],
+      ['clinic','华佗诊所','部位修复 · 生育保护',protection(p)+(adult(actor)?' · 风骚 '+(Number(p.flirt)||0):'')+((window.M3UiCommon?.pendingClinicCount(e,actor.id)||0)>0?' · 待打卡 '+window.M3UiCommon.pendingClinicCount(e,actor.id):'')],
       ['shop','华润商场','外观·属性·家境·生活','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0)],
       ['salon','名媛管理铺','付费修改性格','当前性格 · '+curTrait],
       ['hotel','宜家酒店','同行与休息','房费 '+cash(adultFee(actor,terms.hotel.price))+' · 双方确认'],
@@ -2173,6 +2173,7 @@
         (notice?.scrubReceipt?bathScrubReceipt(ui,notice.scrubReceipt):'')+
         '<form id="m3183BathScrub" class="county-plan"><h3 class="section-heading">指定部位清洁</h3>'+
         '<p class="item-desc">可多选，'+cash(bathScrubFee)+'/处。所选部位整洁度回满，不改变个人整洁度或健康度。</p>'+
+        '<div class="m3224-scrub-toolbar"><button type="button" class="btn-subtle" data-scrub-select-dirty'+(value.parts.some(p=>p.cleanliness<100)?'':' disabled')+'>一键勾选所有脏部位</button></div>'+
         '<div class="m3183-bath-parts">'+value.parts.map(p=>'<label><input type="checkbox" name="part" value="'+p.id+'"'+
           (p.cleanliness===100?' disabled':'')+'><span><strong>'+p.label+'</strong><small>整洁度 '+p.cleanliness+'/100'+
           (p.cleanliness===100?' · 已干净':'')+'</small></span></label>').join('')+'</div>'+
@@ -2250,6 +2251,7 @@
         });
         const form=root.querySelector('#m3183BathScrub');
         if(!form)return;
+        const selectDirtyBtn=form.querySelector('[data-scrub-select-dirty]');
         const submit=form.querySelector('[type=submit]'),quote=form.querySelector('#m3183BathQuote'),
           request=root.querySelector('#m3202ScrubRequest'),requestTitle=request.querySelector('h4'),
           receipt=root.querySelector('#m3202ScrubReceipt'),fullButton=root.querySelector('[data-scrub-full]');
@@ -2287,6 +2289,14 @@
             low?'请至少勾选一处。':'各部位都已干净，无需付费。';
         };
         const fail=msg=>{pending=null;refresh();quote.textContent=msg;};
+        if(selectDirtyBtn)selectDirtyBtn.onclick=()=>{
+          let changed=false;
+          for(const box of form.querySelectorAll('input[name=part]:not(:disabled)')){
+            if(!box.checked){box.checked=true;changed=true;}
+          }
+          if(pending)return fail('勾选已变化，先前的请求已取消，未扣款。');
+          if(changed)refresh();
+        };
         refresh();form.addEventListener('change',()=>{
           if(pending)return fail('勾选已变化，先前的请求已取消，未扣款。');
           refresh();
@@ -2334,8 +2344,10 @@
           const scrubText=health.describeWear(e,[[actor,wear]]);
           const escScrub=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
           const lowNote=risk.length?'。健康度提醒：有部位将降至 20 或以下，同意即确认继续。':'';
+          scrubBox.dataset.lowHealthAlert=risk.length?'true':'false';
+          scrubBox.dataset.scrubRiskParts=risk.map(r=>r.id||'overall').join(',');
           scrubBox.innerHTML='<div>预计消耗精力 −'+plan.energy+' 点'+(risk.length?' · <span class="m32189-wear-low">健康度提醒</span>':'')+'</div>'+
-            (scrubText?'<details class="m32189-wear-fold"'+(risk.length?' open':'')+' style="margin-top:6px;"><summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+(risk.length?'<span class="m32189-wear-low">健康度提醒</span>':'展开查看明细')+'</span></summary><div class="m32189-wear-body"><p class="item-desc" style="margin:0;">'+escScrub(scrubText+lowNote)+'</p></div></details>':'');
+            (scrubText?'<details class="m32189-wear-fold" data-low-health-alert="'+(risk.length?'true':'false')+'"'+(risk.length?' open':'')+' style="margin-top:6px;"><summary class="m32189-wear-summary"><span class="m32189-wear-title">扣减预览 · 合并</span><span class="m32189-wear-meta">'+(risk.length?'<span class="m32189-wear-low">健康度提醒</span>':'展开查看明细')+'</span></summary><div class="m32189-wear-body"><p class="item-desc" style="margin:0;">'+escScrub(scrubText+lowNote)+'</p></div></details>':'');
           pending=plan;refresh();request.showModal();requestTitle.focus({preventScroll:true});
         }
         form.addEventListener('submit',event=>{event.preventDefault();order(false);});

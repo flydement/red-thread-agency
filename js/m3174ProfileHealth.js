@@ -429,7 +429,8 @@
       '<section aria-labelledby="m3174HealthParts"><h3 id="m3174HealthParts">部位健康度</h3>'+
       '<dl class="m3174-health-grid">'+parts.map(row).join('')+'</dl></section>'+
       '<section aria-labelledby="m3174HealthSpecial"><h3 id="m3174HealthSpecial">特殊状态</h3>'+
-      (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>':
+      (current.length?'<ul class="m3174-health-status">'+current.map(item=>'<li data-m3174-status="'+item.id+'"'+(item.warn?' class="m3174-health-warn"':'')+'>'+item.label+'</li>').join('')+'</ul>'+
+        (current.some(item=>String(item.id).startsWith('health_zero_')||String(item.id).startsWith('stage_'))?'<button type="button" class="btn-jade m3224-clinic-shortcut" data-m3224-go-clinic="true" onclick="window.N2Street?.openShop?.(window.GameUI,\'clinic\')">去华佗治疗</button>':''):
         '<p class="item-desc">暂无特殊状态。</p>')+'</section></div></details>';
   }
   function clinicConsult(e,id){

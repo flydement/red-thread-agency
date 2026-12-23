@@ -53,6 +53,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const before=await get();
   await page.evaluate(()=>scrubRoll([.34999,0],false));await pay.click();
   assert(await request.isVisible());assert(await pay.isHidden());assert.deepEqual(await get(),before);
+  assert.equal(await request.locator('[data-scrub-health]').getAttribute('data-low-health-alert'),'true');
+  assert.match(await request.locator('[data-scrub-health]').getAttribute('data-scrub-risk-parts')||'',/mouth/);
   assert.match(await request.innerText(),/口.*健康度提醒/s);
   await decline.click();assert(await request.isHidden());
   assert.match(await scrub.locator('[role=status]').textContent(),/已拒绝/);
