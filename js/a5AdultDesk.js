@@ -1,5 +1,5 @@
 'use strict';
-// A5.4 adult desk: structure, pacing, choices, collection and venue state.
+// A5.5 adult desk: structure, pacing, choices, collection and venue state.
 // New entrances require age 21. Existing 18+ paths are not expanded.
 (()=>{
   const MIN_AGE=21;
@@ -63,7 +63,10 @@
     {id:'gather-round',label:'聚会回合',hint:'完成一次可拒绝、可迟到、可离开的聚会',pay:40},
     {id:'contest-round',label:'比赛回合',hint:'完成一次报名比赛或公开旁观',pay:40},
     {id:'family-gather',label:'家庭聚会',hint:'完成一次全员满 21 岁的家庭聚会',pay:40},
-    {id:'share-third',label:'第三方协商',hint:'完成一次知情协商或隐瞒后的关系处理',pay:40},
+    {id:'share-third',label:'分享小三',hint:'带着伴侣和第三方完成一次各方都同意的交换',pay:40},
+    {id:'swap-with-partner',label:'带伴交换',hint:'带着满 21 岁且同意的伴侣完成一次交换',pay:40},
+    {id:'many-to-one',label:'多对一',hint:'完成一次各方都同意的多对一',pay:40},
+    {id:'many-to-many',label:'多对多',hint:'完成一次双方各有多人且都同意的多对多',pay:40},
     {id:'car-meet',label:'车上安排',hint:'完成一次可拒绝、可中途下车的车上见面或同行',pay:40},
     {id:'park-meet',label:'公园安排',hint:'完成一次公园私约、公开同行或带伴侣',pay:40},
     {id:'station-meet',label:'车站安排',hint:'完成一次车站私约、公开同行或带伴侣',pay:40},
@@ -433,7 +436,7 @@
       {id:'cosplay',label:'cosplay 回合',state:'可选服装或角色，可接服装店',go:'round'},
       {id:'online',label:'线上约',state:'可发起或接受，可拒绝改日取消',go:'round'},
       {id:'urge',label:'性瘾状态',state:read(a.id).urge?.on?'进行中，可拒绝求助暂停':'未记下',go:'round'},
-      {id:'interact',label:'互动模式',state:'只聊天、一起做事、单独相处、公开同行、匿名联络、带伴侣同行、双方、多方、交换、聚会、比赛、家庭聚会、分享小三、车上、公园、车站、与外国人、与老年人、与同性、与不体面工作的人、奶茶店、棋牌室、码头',go:'round'},
+      {id:'interact',label:'互动模式',state:'只聊天、一起做事、单独相处、公开同行、匿名联络、带伴侣同行、双方、多方、交换、多对一、多对多、聚会、比赛、家庭聚会、分享小三、车上、公园、车站、与外国人、与老年人、与同性、与不体面工作的人、奶茶店、棋牌室、码头',go:'round'},
       {id:'pact',label:'伴侣约定',state:read(a.id).pact?.status==='active'?'进行中，可随时停下':'可提出自愿约定',go:'round'}
     ];
   }

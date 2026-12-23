@@ -80,6 +80,8 @@ assert.match(root.innerHTML,/聚会/);
 assert.match(root.innerHTML,/比赛/);
 assert.match(root.innerHTML,/家庭聚会/);
 assert.match(root.innerHTML,/分享小三/);
+assert.match(root.innerHTML,/多对一/);
+assert.match(root.innerHTML,/多对多/);
 assert.match(root.innerHTML,/车上/);
 assert.match(root.innerHTML,/公园/);
 assert.match(root.innerHTML,/车站/);

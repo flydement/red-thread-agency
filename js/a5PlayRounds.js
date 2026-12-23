@@ -1,5 +1,5 @@
 'use strict';
-// A5.4 playable rounds: meets, interacts, gatherings, contests, family limits.
+// A5.5 playable rounds: meets, interacts, gatherings, contests, family limits.
 (()=>{
   const MIN_AGE=21;
   const E=()=>window.GameEngine,N=()=>window.N2,S=()=>E().state;
@@ -51,7 +51,9 @@
     withPartnerWalk:{name:'带伴侣同行',venues:['park','teahouse','gallery','hotel'],needPartner:true,anon:false,public:true},
     pair:{name:'双方',venues:['teahouse','park','hotel','gallery','shop'],need:1,max:1,needPartner:false,anon:false,public:false,size:'pair'},
     multiParty:{name:'多方',venues:['club','park','market','shop','hotel'],need:2,max:4,needPartner:false,anon:false,public:false,size:'multi'},
-    swapParty:{name:'交换',venues:['hotel','club','teahouse'],need:2,max:2,needPartner:true,anon:false,public:false,size:'swap'},
+    swapParty:{name:'交换',venues:['hotel','club','teahouse'],need:2,max:2,needPartner:false,anon:false,public:false,size:'swap'},
+    manyToOne:{name:'多对一',venues:['hotel','club','teahouse','park'],need:2,max:4,needPartner:false,anon:false,public:false,size:'manyToOne'},
+    manyToMany:{name:'多对多',venues:['hotel','club','park','gallery'],need:3,max:6,needPartner:false,anon:false,public:false,size:'manyToMany'},
     gather:{name:'聚会',venues:['teahouse','park','hotel','club','gallery','shop','market'],need:1,max:6,needPartner:false,anon:false,public:false,size:'gather'},
     contest:{name:'比赛',venues:['park','club','hotel','gallery','nightmarket','teahouse'],need:1,max:5,needPartner:false,anon:false,public:false,size:'contest'},
     familyGather:{name:'家庭聚会',venues:['teahouse','park','shop','gallery','hotel'],need:1,max:6,needPartner:false,anon:false,public:false,size:'family'},
@@ -257,7 +259,7 @@
       if(spec.size==='family')seedFamilyInbox();
       const r=edit();
       r.rounds.current={id:mode+'-'+S().day,kind:'interact',mode,day:S().day,step:'setup',peerId:spec.needPartner&&spec.size!=='swap'?(partner?.id||''):'',peerIds:[],venue:'',status:'open',partnerId:partner?.id||'',visibility:'private',withPartner:false,lateIds:[],leftIds:[],refusedIds:[],role:''};
-      return good(spec.size==='gather'?'已打开聚会。可发起或参加。参加者可拒绝、迟到或中途离开。':spec.size==='contest'?'已打开比赛。可报名或旁观。参加者可拒绝、弃权或中途退出。':spec.size==='family'?'已打开家庭聚会。可发起或参加。有人未满 21 岁就只做普通家庭往来。':spec.size==='share'?'已打开分享小三。先选知情协商或隐瞒。任一方可拒绝或中途停下。':spec.size==='car'?'已打开车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。':spec.size==='place'?'已打开'+spec.name+'见面或同行。可选私约、公开同行或带伴侣。对方可拒绝或中途离开。':spec.size==='foreign'?'已打开与外国人的见面、同行或线上联络。可选私约、公开或带伴侣。对方可拒绝或中途离开。':spec.size==='elder'?'已打开与老年人的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':spec.size==='same'?'已打开与同性的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':spec.size==='job'?'已打开与不体面工作的人的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':'已进入'+spec.name+'。请选择场所和对象。对方可以拒绝，进行中也可以停下。');
+      return good(spec.size==='gather'?'已打开聚会。可发起或参加。参加者可拒绝、迟到或中途离开。':spec.size==='contest'?'已打开比赛。可报名或旁观。参加者可拒绝、弃权或中途退出。':spec.size==='family'?'已打开家庭聚会。可发起或参加。有人未满 21 岁就只做普通家庭往来。':spec.size==='share'?'已打开分享小三。带着伴侣和第三方一起参加交换。所有相关人都须满 21 岁且都同意。':spec.size==='swap'?'已打开交换。可选带伴侣参加。带上的伴侣必须满 21 岁并同意。各方都同意才开始。':spec.size==='manyToOne'?'已打开多对一。多名满 21 岁角色对应一名满 21 岁对象。可选带伴侣参加。所有人都要同意。':spec.size==='manyToMany'?'已打开多对多。双方各有多人。所有相关人都必须满 21 岁且都同意。':spec.size==='car'?'已打开车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。':spec.size==='place'?'已打开'+spec.name+'见面或同行。可选私约、公开同行或带伴侣。对方可拒绝或中途离开。':spec.size==='foreign'?'已打开与外国人的见面、同行或线上联络。可选私约、公开或带伴侣。对方可拒绝或中途离开。':spec.size==='elder'?'已打开与老年人的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':spec.size==='same'?'已打开与同性的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':spec.size==='job'?'已打开与不体面工作的人的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':'已进入'+spec.name+'。请选择场所和对象。对方可以拒绝，进行中也可以停下。');
     });
   }
   function startUrge(){
@@ -800,30 +802,62 @@
       return good('已记下：'+letterChoices[action]+'。'+(action==='today'?'请到县城来信完成处理。':'明天还可以再处理。'));
     });
   }
+  function wantsPartner(extra){
+    return extra.withPartner===true||extra.withPartner==='yes'||extra.withPartner==='partner';
+  }
+  function partnerBlock(partner,why){
+    if(!partner)return {id:'',name:'现任',why:'没有现任伴侣'};
+    const p=person(partner.id);
+    if(!p||!ageOk(p))return {id:partner.id,name:partner.name,why:'未满 21 岁'};
+    const mode=window.HouseholdRelations?.openMode?.(p);
+    if(mode==='no'||p.openRelationshipPreference===false)return {id:partner.id,name:partner.name,why};
+    if(partnerSpace()>0)return {id:partner.id,name:partner.name,why:'留白期内不接受'};
+    if(p.n2OutingPreference===false)return {id:partner.id,name:partner.name,why:'暂不出行'};
+    return null;
+  }
   function inviteSized(cur,spec,venueId,extra){
     const partner=currentPartner();
+    const withPartner=wantsPartner(extra);
     let ids=[...new Set((extra.peerIds||[]).concat(extra.peerId||[]).filter(Boolean))];
+    const targetId=extra.targetId||'';
+    let otherIds=[...new Set((extra.otherIds||[]).filter(Boolean))];
+    if(withPartner){
+      if(spec.size!=='swap'&&spec.size!=='manyToOne'&&spec.size!=='manyToMany')return bad('这项互动不能带伴侣参加。');
+      if(!partner)return bad('带伴侣参加需要当前有满 21 岁的现任伴侣。');
+      const mate=person(partner.id);
+      if(!mate||!ageOk(mate))return bad('带上的伴侣必须满 21 岁并同意。');
+    }
     if(spec.size==='swap'){
-      if(!partner)return bad('交换需要当前有满 21 岁的现任伴侣。');
-      if(!ids.includes(partner.id))ids=[partner.id,...ids];
-      if(ids.length!==3)return bad('交换需要现任和另外两位满 21 岁对象，各方都同意才开始。');
+      ids=ids.filter(id=>!partner||id!==partner.id);
+      if(ids.length!==2)return bad(withPartner?'带伴侣交换需要另外两位满 21 岁对象，各方都同意才开始。':'交换需要两位满 21 岁对象，各方都同意才开始。');
+      if(withPartner)ids=[partner.id,...ids];
     }else if(spec.size==='pair'){
       if(ids.length!==1)return bad('双方互动需要正好一位满 21 岁对象。');
+    }else if(spec.size==='manyToOne'){
+      if(!targetId)return bad('多对一需要指定一位满 21 岁对象。');
+      const many=[...new Set((extra.peerIds||[]).filter(id=>id&&id!==targetId&&(!partner||id!==partner.id)))];
+      if(!withPartner&&many.length<1)return bad('多对一需要多名满 21 岁角色对应一名对象。请再选至少一位同行者。');
+      ids=[...many,targetId];
+      if(withPartner&&!ids.includes(partner.id))ids=[partner.id,...ids];
+    }else if(spec.size==='manyToMany'){
+      const own=[...new Set((extra.peerIds||[]).filter(id=>id&&(!partner||id!==partner.id)&&!otherIds.includes(id)))];
+      otherIds=otherIds.filter(id=>id&&!own.includes(id)&&(!partner||id!==partner.id));
+      if(!withPartner&&own.length<1)return bad('多对多需要本方至少再有一位满 21 岁对象。');
+      if(otherIds.length<2)return bad('多对多需要对方至少两位满 21 岁对象。');
+      ids=[...own,...otherIds];
+      if(withPartner&&!ids.includes(partner.id))ids=[partner.id,...ids];
     }else if(ids.length<2||ids.length>4){
       return bad('多方互动需要两位到四位满 21 岁对象，加上本人至少三人。');
     }
     const people=ids.map(person);
     if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参与者都必须是满 21 岁的已知对象。');
     const refusals=[];
-    if(spec.size==='swap'){
-      const p=person(partner.id);
-      const mode=window.HouseholdRelations?.openMode?.(p);
-      if(!p||!ageOk(p))refusals.push({id:partner.id,name:partner.name,why:'未满 21 岁'});
-      else if(mode==='no'||p.openRelationshipPreference===false)refusals.push({id:partner.id,name:partner.name,why:'不同意交换'});
-      else if(partnerSpace()>0)refusals.push({id:partner.id,name:partner.name,why:'留白期内不接受'});
+    if(withPartner){
+      const row=partnerBlock(partner,spec.size==='swap'?'不同意交换':'不同意参加');
+      if(row)refusals.push(row);
     }
     for(const p of people){
-      if(spec.size==='swap'&&partner&&p.id===partner.id)continue;
+      if(withPartner&&partner&&p.id===partner.id)continue;
       if(desk()?.refusedToday?.(actor(),venueId,p.id,cur.mode))refusals.push({id:p.id,name:p.name,why:'今天已谢绝'});
       else if(p.n2OutingPreference===false)refusals.push({id:p.id,name:p.name,why:'暂不出行'});
     }
@@ -831,17 +865,17 @@
       return transact(()=>{
         for(const row of refusals)desk()?.noteRefusal?.(actor(),venueId,row.id,cur.mode);
         const r=edit();
-        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,peerIds:ids,peerId:ids[0]||'',result:refusals.map(x=>x.name+'谢绝（'+x.why+'）').join('；')};
+        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,peerIds:ids,peerId:ids[0]||'',withPartner,targetId,otherIds,result:refusals.map(x=>x.name+'谢绝（'+x.why+'）').join('；')};
         r.interacts[cur.mode]=S().day;
         r.followups.push({day:S().day,due:S().day+1,kind:cur.mode,peerId:refusals[0].id,result:'对方谢绝',done:false});
-        if(spec.size==='swap'||spec.size==='multi')bumpRelation('friction');
-        return good(spec.name+'未开始：'+refusals.map(x=>x.name+' · '+x.why).join('；')+'。任一人拒绝则该次停止。');
+        if(spec.size==='swap'||spec.size==='multi'||spec.size==='manyToOne'||spec.size==='manyToMany')bumpRelation('friction');
+        return good(spec.name+'未开始：'+refusals.map(x=>x.name+' · '+x.why).join('；')+'。任一人拒绝则该次停止。不会默认成功。');
       });
     }
     return transact(()=>{
       const r=edit();
-      r.rounds.current={...cur,step:'ongoing',peerIds:ids,peerId:ids[0]||'',venue:venueId,status:'open'};
-      return good(spec.name+'已获各方同意，可以开始。任一方仍可中途停下。');
+      r.rounds.current={...cur,step:'ongoing',peerIds:ids,peerId:targetId||ids[0]||'',venue:venueId,status:'open',withPartner,partnerId:withPartner?partner.id:'',targetId,otherIds};
+      return good(spec.name+(withPartner?'已带伴侣参加，':'')+'已获各方同意，可以开始。任一方仍可中途停下。不会默认成功。');
     });
   }
   function seedGatherInbox(){
@@ -1225,74 +1259,65 @@
     if(!partner)return bad('分享小三需要当前有满 21 岁的现任伴侣。');
     const mate=person(partner.id);
     if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+    if(!ageOk(actor()))return bad('所有相关人都必须满 21 岁。');
     if(action==='leave'||action==='stop'){
       return transact(()=>{
         const r=edit();
         r.rounds.current={...cur,status:'stopped',step:'done',result:'分享小三中途停下'};
         r.interacts.shareThird=S().day;
-        r.followups.push({day:S().day,due:S().day+1,kind:'shareThird',peerId:cur.peerId||'',result:'中途停下',done:false,secret:cur.stance==='hide'});
+        r.followups.push({day:S().day,due:S().day+1,kind:'shareThird',peerId:cur.peerId||'',result:'中途停下',done:false});
+        r.shareAftermath={day:S().day,pending:true,kind:'stop'};
         bumpRelation('talk');
-        return good('已中途停下。事后可谈心、暂停或到此为止。');
+        return good('已中途停下。交换没有完成。事后有关系后果。');
       });
     }
     if(action==='finish'){
-      if(cur.step!=='ongoing')return bad('还没有进入协商或隐瞒，不能结算。');
+      if(cur.step!=='ongoing')return bad('各方还没有都同意，不能结算。');
       return transact(()=>{
-        const third=person(cur.peerId);
-        let discovered=false;
-        let result='分享小三完成 · '+(cur.stance==='hide'?'隐瞒':'知情协商')+' · 伴侣 '+partner.name+(third?' · 第三方 '+third.name:'');
-        if(cur.stance==='hide'){
-          discovered=discoveryHit(cur.venue||'hotel',cur.peerId);
-          if(discovered){
-            bumpRelation(S().day%2===0?'break':'friction');
-            result+=' · 伴侣已经发现，关系进入处理';
-          }else result+=' · 伴侣尚未知情，次日可能被问起';
-        }else{
-          bumpRelation('talk');
-          result+=' · 各方均已知情，仍可再协商';
-        }
-        finishRound({...cur,discovered},result,true);
+        const names=(cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、');
+        const result='分享小三完成 · 带伴侣参加交换 · 伴侣 '+partner.name+(names?' · '+names:'')+' · 各方均已同意';
+        finishRound({...cur},result,true);
         const r=edit();
         r.interacts.shareThird=S().day;
-        r.shareAftermath={day:S().day,pending:true,stance:cur.stance,discovered};
+        r.shareAftermath={day:S().day,pending:true,kind:'done'};
+        const mode=window.HouseholdRelations?.openMode?.(mate);
+        bumpRelation(mode==='yes'||mode==='trial'?'talk':'friction');
         desk()?.stamp?.(actor().id,'share-third');
         return good(result+'。不会默认成功。事后有关系后果。');
       });
     }
-    if(action!=='invite')return bad('请选择知情协商或隐瞒后提出，或取消。');
-    const stance=extra.stance==='hide'?'hide':'open';
-    const venueId=extra.venue||'teahouse';
+    if(action!=='invite')return bad('请带着伴侣和第三方提出交换，或取消。');
+    const venueId=extra.venue||'hotel';
     if(!interactModes.shareThird.venues.includes(venueId)||!venues[venueId])return bad('请选择场所。');
     if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
-    const third=person(extra.peerId);
-    if(!third||!ageOk(third)||!N().known?.(third.id))return bad('请选择一位满 21 岁的已知第三方。');
-    if(third.id===partner.id)return bad('第三方不能是现任伴侣。');
-    if(third.n2OutingPreference===false){
-      return transact(()=>{
-        desk()?.noteRefusal?.(actor(),venueId,third.id,'shareThird');
-        const r=edit();
-        r.rounds.current={...cur,status:'refused',step:'done',peerId:third.id,stance,result:third.name+'拒绝'};
-        r.interacts.shareThird=S().day;
-        return good(third.name+' 拒绝了。本次不成立。');
-      });
+    let ids=[...new Set((extra.peerIds||[]).concat(extra.peerId||[]).filter(Boolean))];
+    ids=ids.filter(id=>id!==partner.id);
+    if(!ids.length)return bad('请至少选择一位满 21 岁的第三方。');
+    const thirds=ids.map(person);
+    if(thirds.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有相关人都必须是满 21 岁的已知对象。');
+    const refusals=[];
+    const mode=window.HouseholdRelations?.openMode?.(mate);
+    if(mode==='no'||mate.openRelationshipPreference===false||partnerSpace()>0||mate.n2OutingPreference===false){
+      refusals.push({id:partner.id,name:partner.name,why:'不同意参加交换'});
     }
-    if(stance==='open'){
-      const mode=window.HouseholdRelations?.openMode?.(mate);
-      if(mode==='no'||mate.openRelationshipPreference===false||partnerSpace()>0||mate.n2OutingPreference===false){
-        return transact(()=>{
-          desk()?.noteRefusal?.(actor(),venueId,partner.id,'shareThird');
-          const r=edit();
-          r.rounds.current={...cur,status:'refused',step:'done',peerId:third.id,stance,result:partner.name+'不同意知情协商'};
-          r.interacts.shareThird=S().day;
-          bumpRelation('friction');
-          return good(partner.name+' 不同意知情协商。本次不成立，不会默认成功。');
-        });
-      }
+    for(const p of thirds){
+      if(p.n2OutingPreference===false)refusals.push({id:p.id,name:p.name,why:'拒绝参加'});
+    }
+    if(refusals.length){
+      return transact(()=>{
+        for(const row of refusals)desk()?.noteRefusal?.(actor(),venueId,row.id,'shareThird');
+        const r=edit();
+        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,peerId:ids[0],peerIds:[partner.id,...ids],result:refusals.map(x=>x.name+'谢绝（'+x.why+'）').join('；')};
+        r.interacts.shareThird=S().day;
+        r.shareAftermath={day:S().day,pending:true,kind:'refuse'};
+        bumpRelation('friction');
+        return good('分享小三未成立：'+refusals.map(x=>x.name+' · '+x.why).join('；')+'。不会默认成功。');
+      });
     }
     return transact(()=>{
       const r=edit();
-      r.rounds.current={...cur,step:'ongoing',venue:venueId,peerId:third.id,partnerId:partner.id,stance,status:'open'};
-      return good(stance==='hide'?'已进入隐瞒安排。伴侣尚未知情，可能被发现。任一方可中途停下。':'知情协商已开始。伴侣与第三方都已进入确认。任一方可中途停下。');
+      r.rounds.current={...cur,step:'ongoing',venue:venueId,peerId:ids[0],peerIds:[partner.id,...ids],partnerId:partner.id,status:'open'};
+      return good('伴侣和第三方都已同意参加交换。任一方仍可中途停下。');
     });
   }
   function chooseCarMeet(cur,action,extra){
@@ -1720,15 +1745,18 @@
       return transact(()=>{
         const peer=person(cur.peerId);
         const names=(cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、')||peer?.name||'';
-        const result=spec.name+'完成 · '+(venues[cur.venue]?.name||cur.venue)+(names?' · '+names:'')+(spec.anon?' · 仍可保持匿名':'')+(spec.public?' · 公开同行已记下':'')+(spec.size==='swap'?' · 各方均已确认，事后需处理关系':'');
+        const result=spec.name+'完成 · '+(venues[cur.venue]?.name||cur.venue)+(names?' · '+names:'')+(cur.withPartner?' · 带伴侣参加':'')+(spec.anon?' · 仍可保持匿名':'')+(spec.public?' · 公开同行已记下':'')+(spec.size==='swap'||spec.size==='manyToOne'||spec.size==='manyToMany'?' · 各方均已确认，事后需处理关系':'');
         finishRound({...cur,peerId:cur.peerId},result,true);
         const r=edit();r.interacts[cur.mode]=S().day;
-        bumpRelation(spec.size==='swap'||spec.public?'talk':'note');
-        if(spec.size==='swap'){
+        bumpRelation(spec.size==='swap'||spec.size==='manyToOne'||spec.size==='manyToMany'||spec.public?'talk':'note');
+        if((spec.size==='swap'||spec.size==='manyToOne'||spec.size==='manyToMany')&&cur.withPartner){
           const mode=window.HouseholdRelations?.openMode?.(person(currentPartner()?.id));
           if(mode!=='yes'&&mode!=='trial')bumpRelation('friction');
         }
         desk()?.stamp?.(actor().id,'interact-any');
+        if(spec.size==='manyToOne')desk()?.stamp?.(actor().id,'many-to-one');
+        if(spec.size==='manyToMany')desk()?.stamp?.(actor().id,'many-to-many');
+        if(spec.size==='swap'&&cur.withPartner)desk()?.stamp?.(actor().id,'swap-with-partner');
         return good(result+'。事后有关系和日程后续，明天可回访或改日。');
       });
     }
@@ -1736,7 +1764,7 @@
     const venueId=extra.venue||cur.venue;
     if(!spec.venues.includes(venueId)||!venues[venueId])return bad('请选择这项互动可用的场所。');
     if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
-    if(spec.size==='multi'||spec.size==='swap'||spec.size==='pair')return inviteSized(cur,spec,venueId,extra);
+    if(spec.size==='multi'||spec.size==='swap'||spec.size==='pair'||spec.size==='manyToOne'||spec.size==='manyToMany')return inviteSized(cur,spec,venueId,extra);
     let peerId=extra.peerId||cur.peerId;
     if(spec.needPartner){
       const partner=currentPartner();
@@ -2059,7 +2087,7 @@
           }
         }else if(spec?.size==='share'){
           if(cur.step==='ongoing'){
-            body+=`<p class="item-desc">分享小三进行中 · ${cur.stance==='hide'?'隐瞒':'知情协商'} · 伴侣 ${esc(partner?.name||'')} · 第三方 ${esc(person(cur.peerId)?.name||'')}。任一方可中途停下。隐瞒可能被发现。</p>
+            body+=`<p class="item-desc">分享小三进行中 · 带伴侣参加交换 · 伴侣 ${esc(partner?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。任一方可中途停下。</p>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-round="finish">完成并记下后果</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途停下</button>
@@ -2068,13 +2096,12 @@
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
             const thirds=peerList.filter(p=>p.id!==partner?.id);
-            body+=`<p class="item-desc">伴侣与第三方之间的知情、隐瞒、协商。所有相关人都必须满 21 岁。任一方可拒绝或中途停下。隐瞒可能被发现。不会默认成功。</p>
-              <p class="item-desc">现任：${esc(partner?.name||'无')}</p>
+            body+=`<p class="item-desc">带着伴侣和第三方一起参加交换。所有相关人都必须满 21 岁且都同意。任一方可拒绝或中途停下。不会默认成功。</p>
+              <p class="item-desc">现任：${esc(partner?.name||'无')}。伴侣会一并参加，不必另选。</p>
               <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
-              <label>做法 <select data-a5-share-stance><option value="open">知情协商</option><option value="hide">隐瞒</option></select></label>
-              <label>第三方 <select data-a5-peer>${thirds.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${p.age} 岁</option>`).join('')||'<option value="">暂无</option>'}</select></label>
+              <div class="a5-checks">${thirds.map(p=>`<label><input type="checkbox" data-a5-share-peer value="${esc(p.id)}"> ${esc(p.name)} · ${p.age} 岁</label>`).join('')||'<p class="item-desc">暂无满 21 岁第三方</p>'}</div>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-share-invite>提出安排</button>
+                <button type="button" class="btn-subtle" data-a5-share-invite>提出交换</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
           }
@@ -2153,7 +2180,7 @@
               </div>`;
           }
         }else if(cur.step==='ongoing'){
-          body+=`<p class="item-desc">${esc(spec.name)}进行中 · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、')||person(cur.peerId)?.name||'')}。可以完成，也可以中途停下。</p>
+          body+=`<p class="item-desc">${esc(spec.name)}进行中 · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、')||person(cur.peerId)?.name||'')}${cur.withPartner?' · 带伴侣参加':''}。可以完成，也可以中途停下。</p>
             <div class="county-choices">
               <button type="button" class="btn-subtle" data-a5-round="finish">完成互动</button>
               <button type="button" class="btn-subtle" data-a5-round="stop">中途停下</button>
@@ -2161,13 +2188,47 @@
             </div>`;
         }else{
           const venueOpts=(spec?.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
-          body+=`<p class="item-desc">${esc(spec?.name||'互动')} · 对方可以拒绝。${spec?.size==='swap'?'各方都满 21 岁且都同意才开始。':spec?.size==='multi'?'任一人拒绝则该次停止。':spec?.needPartner?'对象为现任伴侣。':''}</p>
+          const partnerPick=`<label>伴侣 <select data-a5-group-partner><option value="no">不带伴侣</option><option value="yes">带伴侣参加</option></select></label>`;
+          if(spec?.size==='manyToOne'){
+            body+=`<p class="item-desc">多对一：多名满 21 岁角色对应一名满 21 岁对象。可选带伴侣参加。带上的伴侣必须满 21 岁并同意。所有人都要同意。任一方可拒绝或中途停下。不会默认成功。</p>
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${partnerPick}
+              <label>对应对象 <select data-a5-one-target>${peerOpts||'<option value="">暂无</option>'}</select></label>
+              <div class="a5-checks">${peerList.map(p=>`<label><input type="checkbox" data-a5-interact-peer value="${esc(p.id)}"> ${esc(p.name)} · 多方一侧</label>`).join('')||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-group-invite>发出邀请</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else if(spec?.size==='manyToMany'){
+            body+=`<p class="item-desc">多对多：双方各有多人。所有相关人都必须满 21 岁且都同意。任一方可拒绝或中途停下。不会默认成功。</p>
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${partnerPick}
+              <p class="item-desc">本方再选至少一人；带伴侣时本方可只带伴侣。</p>
+              <div class="a5-checks">${peerList.map(p=>`<label><input type="checkbox" data-a5-own-peer value="${esc(p.id)}"> ${esc(p.name)} · 本方</label>`).join('')||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>
+              <p class="item-desc">对方至少两人。</p>
+              <div class="a5-checks">${peerList.map(p=>`<label><input type="checkbox" data-a5-other-peer value="${esc(p.id)}"> ${esc(p.name)} · 对方</label>`).join('')||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-group-invite>发出邀请</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else if(spec?.size==='swap'){
+            body+=`<p class="item-desc">交换：各方都满 21 岁且都同意才开始。可选带伴侣参加。带上的伴侣必须满 21 岁并同意。任一方可拒绝或中途停下。不会默认成功。</p>
+              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${partnerPick}
+              <div class="a5-checks">${peerList.filter(p=>p.id!==partner?.id).map(p=>`<label><input type="checkbox" data-a5-interact-peer value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>
+              <div class="county-choices">
+                <button type="button" class="btn-subtle" data-a5-group-invite>发出邀请</button>
+                <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
+              </div>`;
+          }else{
+            body+=`<p class="item-desc">${esc(spec?.name||'互动')} · 对方可以拒绝。${spec?.size==='multi'?'任一人拒绝则该次停止。':spec?.needPartner?'对象为现任伴侣。':''}</p>
             <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
-            ${spec?.size==='multi'||spec?.size==='swap'||spec?.size==='pair'?`<div class="a5-checks">${peerList.map(p=>`<label><input type="checkbox" data-a5-interact-peer value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>`:spec?.needPartner?'':`<label>对象 <select data-a5-peer>${peerOpts||'<option value="">暂无</option>'}</select></label>`}
+            ${spec?.size==='multi'||spec?.size==='pair'?`<div class="a5-checks">${peerList.map(p=>`<label><input type="checkbox" data-a5-interact-peer value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')||'<p class="item-desc">暂无满 21 岁对象</p>'}</div>`:spec?.needPartner?'':`<label>对象 <select data-a5-peer>${peerOpts||'<option value="">暂无</option>'}</select></label>`}
             <div class="county-choices">
               <button type="button" class="btn-subtle" data-a5-interact-invite>发出邀请</button>
               <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
             </div>`;
+          }
         }
       }else{
         const venue=venues[cur.kind];
@@ -2241,6 +2302,7 @@
     root.querySelector('[data-a5-pact-stop]')?.addEventListener('click',()=>run(stopPact()));
     root.querySelector('[data-a5-pact-propose]')?.addEventListener('click',()=>run(choose('propose',{pact:root.querySelector('[data-a5-pact-kind]')?.value})));
     root.querySelector('[data-a5-interact-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value,peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
+    root.querySelector('[data-a5-group-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,withPartner:root.querySelector('[data-a5-group-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked, [data-a5-own-peer]:checked')].map(el=>el.value),otherIds:[...root.querySelectorAll('[data-a5-other-peer]:checked')].map(el=>el.value),targetId:root.querySelector('[data-a5-one-target]')?.value||''})));
     root.querySelector('[data-a5-gather-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,visibility:root.querySelector('[data-a5-gather-vis]')?.value,withPartner:root.querySelector('[data-a5-gather-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
     root.querySelectorAll('[data-a5-gather-join]').forEach(btn=>btn.onclick=()=>run(choose('join',{inviteId:btn.dataset.a5GatherJoin})));
     root.querySelectorAll('[data-a5-gather-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5GatherDecline})));
@@ -2249,7 +2311,7 @@
     root.querySelectorAll('[data-a5-contest-join]').forEach(btn=>btn.onclick=()=>run(choose('join',{inviteId:btn.dataset.a5ContestJoin})));
     root.querySelectorAll('[data-a5-contest-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5ContestDecline})));
     root.querySelector('[data-a5-family-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
-    root.querySelector('[data-a5-share-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,stance:root.querySelector('[data-a5-share-stance]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-share-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,peerIds:[...root.querySelectorAll('[data-a5-share-peer]:checked')].map(el=>el.value)})));
     root.querySelector('[data-a5-car-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,withPartner:root.querySelector('[data-a5-car-mode]')?.value==='partner',peerId:root.querySelector('[data-a5-peer]')?.value})));
     root.querySelector('[data-a5-place-invite]')?.addEventListener('click',()=>run(choose('invite',{meetStyle:root.querySelector('[data-a5-place-style]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
     root.querySelector('[data-a5-foreign-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-foreign-channel]')?.value,meetStyle:root.querySelector('[data-a5-foreign-style]')?.value,venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
