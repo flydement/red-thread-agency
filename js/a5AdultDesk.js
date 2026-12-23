@@ -752,15 +752,34 @@
       `<button type="button" class="${activeTab===id?'btn-primary':'btn-subtle'}" data-a5-tab="${id}">${label}</button>`).join('')}</div>`;
   }
   function renderHome(a,rec,used,board){
-    return `<p class="item-desc">今日主事件：${used?esc(mainKinds[used.kind]||used.kind):'尚未使用'}。${pausedFor(a.id)?'本周处于处理期，只保留谈心。':''}</p>
-      <p class="item-desc">精力 ${N().getEnergy?.(a.id)??'-'} · 夜店门票 ${esc(ticketState())} · 澡堂 ${esc(bathState())} · 剧场 ${esc(theatreState())} · 酒店 ${esc(hotelState())}</p>
-      <div class="a5-list">${weekPlan().map(row=>`<div class="a5-row"><span>${esc(row.label)}</span><strong>${row.done?'已完成':'待完成'}</strong></div>`).join('')}</div>
-      <div class="county-choices">
-        <button type="button" class="btn-subtle" data-a5-pause>开始一周处理期</button>
-        <button type="button" class="btn-subtle" data-a5-trial>记下开放试行观察</button>
-      </div>
+    const meetDone=id=>rec.meets?.[id]===S().day;
+    const plays=[
+      ['private','私约','约法','选场所、分类和对象，先看预计消耗，再确认。对方可以拒绝。',meetDone('private')?'今日已处理':'可进入'],
+      ['interact','互动','互动','聊天、同行、聚会或比赛。对方可拒绝，也可中途停下。','可进入'],
+      ['venue','场所回合','场所','进入今晚可去的场所，可只停留、交谈或按分类进行。','可进入'],
+      ['practice','分类练习','场所','按已接受分类独自练习，或约人确认。','可进入'],
+      ['people','先看对象','对象','先看满 21 岁对象的头像和资料，再决定约谁。','可进入']
+    ];
+    const paused=pausedFor(a.id);
+    return `<p class="item-desc">今天能玩的安排都在下面。点一项就进入，不用先在清单里找。${paused?'本周处于处理期，只保留谈心。':''}</p>
+      <p class="item-desc">精力 ${N().getEnergy?.(a.id)??'-'} · 今日主事件 ${used?esc(mainKinds[used.kind]||used.kind):'尚未使用'} · 酒店 ${esc(hotelState())}</p>
+      <div class="a5-play-grid">${plays.map(([id,title,where,how,state])=>`<article class="a5-play-card">
+        <strong>${title}</strong><small>${where} · ${state}</small><p>${how}</p>
+        <button type="button" class="btn-subtle" data-a5-enter="${id}" ${paused&&id!=='interact'?'disabled':''}>进入${title}</button>
+      </article>`).join('')}</div>
+      <section class="a5-after-note"><strong>完成后会怎样</strong>
+        <p>先看到预计与实际的精力、金钱、健康、次数和经验。再给出满意度、体验和对方是否愿意再约。次数写入个人统计。可复盘、改日或到此为止。</p>
+      </section>
+      ${rec.lastSettle?.reviewPending?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button></div>':''}
       ${board&&!board.none?`<p class="item-desc">现任：${esc(board.other?.name||'未登记')} · 留白 ${board.space||0} 天</p>`:''}
       ${rec.aftermath?.pending?`<p class="item-desc">有一次主事件尚未做事后选择。</p>`:''}
+      <details class="a5-week-fold"><summary>本周清单</summary>
+        <div class="a5-list">${weekPlan().map(row=>`<div class="a5-row"><span>${esc(row.label)}</span><strong>${row.done?'已完成':'待完成'}</strong></div>`).join('')}</div>
+        <div class="county-choices">
+          <button type="button" class="btn-subtle" data-a5-pause>开始一周处理期</button>
+          <button type="button" class="btn-subtle" data-a5-trial>记下开放试行观察</button>
+        </div>
+      </details>
       <p class="item-desc">安排台次数 ${Number(rec.stats?.times)||0} · 经验度 ${Number(rec.stats?.exp)||0} · 人数 ${Number(rec.stats?.people)||0} · 分类次数 ${Number(rec.stats?.categoryTimes)||0}</p>
       <div class="county-choices"><button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button></div>`;
   }
@@ -923,6 +942,15 @@
     const feedback=msg=>{const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=msg||'';};
     const rerender=()=>render(root);
     root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{setGroup(btn.dataset.a5Group);rerender();});
+    root.querySelectorAll('[data-a5-enter]').forEach(btn=>btn.onclick=()=>{
+      const id=btn.dataset.a5Enter;
+      if(id==='private'){setGroup('meet');const out=window.A5PlayRounds?.startMeet?.('private');if(out&&!out.ok)feedback(out.msg);}
+      else if(id==='interact')setGroup('interact');
+      else if(id==='venue'){setGroup('place');setTab('round');window.A5PlayRounds?.setRoundGroup?.('venue');}
+      else if(id==='practice'){setGroup('place');setTab('round');window.A5PlayRounds?.setRoundGroup?.('practice');}
+      else if(id==='people'){setGroup('people');setTab('round');window.A5PlayRounds?.setRoundGroup?.('people');}
+      rerender();
+    });
     root.querySelectorAll('[data-a5-tab]').forEach(btn=>btn.onclick=()=>{setTab(btn.dataset.a5Tab);rerender();});
     window.A5PlayRounds?.bind?.(root,rerender);
     root.querySelectorAll('[data-a5-pref]').forEach(sel=>sel.onchange=()=>{

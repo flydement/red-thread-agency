@@ -85,6 +85,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     await page.click('[data-a5-group=""]');
     await page.click('[data-a5-group="daily"]');
     await page.click('[data-a5-tab="home"]');
+    await page.click('.a5-week-fold summary');
     await page.click('[data-a5-pause]');
     const paused=await page.evaluate(()=>A5AdultDesk.guardMain(N2.actor(),'street'));
     assert.match(paused,/暂停期/);

@@ -599,7 +599,6 @@
         <button id="n2ProfileGoGrowth" type="button" class="btn-jade">外观/家境/生活/心事升级</button>
         <button id="n2ProfileGoSalon" type="button" class="btn-subtle">名媛管理铺（改性格）</button>
         <button id="n2ProfileOrdain" type="button" class="btn-danger-subtle">本人皈依出家</button>
-        <button id="n2CloseProfile" type="button" class="btn-subtle">关闭</button>
       </div>`,'n2-own-profile');
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
       if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
@@ -656,7 +655,6 @@
       };
     };
     const closeOwn=()=>typeof opts?.onClose==='function'?opts.onClose():ui.closeModal();
-    document.getElementById('n2CloseProfile').onclick=closeOwn;
     document.getElementById('n2CloseProfileTop').onclick=closeOwn;
   }
   function openPeerProfile(ui,target,opts={}){

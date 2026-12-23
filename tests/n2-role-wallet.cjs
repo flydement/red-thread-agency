@@ -27,7 +27,7 @@ const assert=require('node:assert/strict');
   const officeAfterWeek=(await read())[0];
   await loc('#pane-matchboard .n2-person-card').first().click();
   assert.equal(await loc('#modalSheet input, #modalSheet select').count(),0);
-  await loc('#n2CloseProfile').click();
+  await loc('#n2CloseProfileTop').click();
   await loc('#n2PersonalSettings').click();
   assert.equal(await loc('#n2WalletSource').inputValue(),'personal');
   await loc('#n2WalletSource').selectOption('shared');await loc('#n2SaveSettings').click();
