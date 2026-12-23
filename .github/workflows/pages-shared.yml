@@ -41,6 +41,14 @@ jobs:
             [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "No verified released commit for $branch"; exit 1; }
             printf '%s=%s\n' "$key" "$sha" >> "$GITHUB_OUTPUT"
           done
+          # Keep the independently released A5 preview when another entry republishes Pages.
+          a5=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-a5.yml/runs?branch=A5&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          if [[ "$a5" =~ ^[0-9a-f]{40}$ ]]; then
+            printf 'a5=%s\n' "$a5" >> "$GITHUB_OUTPUT"
+          else
+            echo "No verified released commit for A5; publishing without A5"
+            printf 'a5=\n' >> "$GITHUB_OUTPUT"
+          fi
       - name: Check out released main
         uses: actions/checkout@v4
         with:
@@ -65,6 +73,13 @@ jobs:
           ref: ${{ steps.releases.outputs.r4 }}
           path: r4
           persist-credentials: false
+      - name: Check out released A5
+        if: steps.releases.outputs.a5 != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.releases.outputs.a5 }}
+          path: a5
+          persist-credentials: false
       - uses: actions/configure-pages@v5
       - name: Assemble and verify all four entries
         env:
@@ -72,6 +87,7 @@ jobs:
           N2_SHA: ${{ steps.releases.outputs.n2 }}
           M3_SHA: ${{ steps.releases.outputs.m3 }}
           R4_SHA: ${{ steps.releases.outputs.r4 }}
+          A5_SHA: ${{ steps.releases.outputs.a5 }}
         run: |
           set -euo pipefail
           test "$(git -C stable rev-parse HEAD)" = "$MAIN_SHA"
@@ -80,18 +96,30 @@ jobs:
           test "$(git -C r4 rev-parse HEAD)" = "$R4_SHA"
           mkdir site
           git -C stable archive HEAD | tar -x -C site
-          rm -rf site/.github site/patches site/N2 site/M3 site/R4
+          rm -rf site/.github site/patches site/N2 site/M3 site/R4 site/A5
           for branch in N2 M3 R4; do
             src="${branch,,}"
             mkdir "site/$branch"
             cp -R "$src/assets" "$src/js" "$src/"*.html "$src/"*.css "site/$branch/"
           done
+          if [[ -n "${A5_SHA}" ]]; then
+            test "$(git -C a5 rev-parse HEAD)" = "$A5_SHA"
+            mkdir site/A5
+            cp -R a5/assets a5/js a5/*.html a5/*.css site/A5/
+          fi
           cmp stable/index.html site/index.html
           cmp n2/index.html site/N2/index.html
           cmp m3/index.html site/M3/index.html
           cmp r4/index.html site/R4/index.html
+          if [[ -n "${A5_SHA}" ]]; then
+            cmp a5/index.html site/A5/index.html
+          fi
           shopt -s nullglob
-          for folder in site/js site/N2/js site/M3/js site/R4/js; do
+          folders=(site/js site/N2/js site/M3/js site/R4/js)
+          if [[ -n "${A5_SHA}" ]]; then
+            folders+=(site/A5/js)
+          fi
+          for folder in "${folders[@]}"; do
             test -d "$folder"
             scripts=("$folder"/*.js "$folder"/*.mjs)
             (( ${#scripts[@]} > 0 ))
@@ -100,6 +128,8 @@ jobs:
           python3 - <<'PY'
           import json, os
           refs = {name: os.environ[name.upper() + "_SHA"] for name in ("main", "N2", "M3", "R4")}
+          if os.environ.get("A5_SHA"):
+              refs["A5"] = os.environ["A5_SHA"]
           with open("site/pages-release.json", "w") as f:
               json.dump(refs, f, indent=2, sort_keys=True)
               f.write("\n")
@@ -118,6 +148,7 @@ jobs:
       - name: Verify every live entry
         env:
           PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+          A5_SHA: ${{ steps.releases.outputs.a5 }}
         run: |
           set -euo pipefail
           base="${PAGE_URL%/}"
@@ -137,7 +168,11 @@ jobs:
             return 1
           }
           check_live pages-release.json
-          for entry in "" N2/ M3/ R4/; do
+          entries=("" N2/ M3/ R4/)
+          if [[ -n "${A5_SHA}" ]]; then
+            entries+=(A5/)
+          fi
+          for entry in "${entries[@]}"; do
             check_live "${entry}index.html"
             shopt -s nullglob
             scripts=(site/"${entry}"js/*.js)
