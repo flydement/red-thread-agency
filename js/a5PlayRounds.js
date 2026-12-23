@@ -7,28 +7,29 @@
   const count=x=>Number.isSafeInteger(x)&&x>=0?x:0;
   const esc=x=>window.GameUI?.escapeAttr?window.GameUI.escapeAttr(String(x??'')):String(x??'');
   const good=msg=>({ok:true,msg}),bad=msg=>({ok:false,msg});
-  const ordinary={hand:'手',chest:'胸',foot:'足'};
+  const ordinary={hand:'手交',oral:'口交',chest:'胸推',foot:'足交',vaginal:'阴交',anal:'肛交',sm:'SM'};
   const categoryNames={...ordinary};
-  const blockedCats=['exposure','oral','vaginal','anal','sm','urine','props','wax','fist','dog','horse','servitude','swallow','scope','intoxication'];
+  const deskCats=Object.keys(ordinary);
+  const blockedCats=['exposure','urine','props','wax','fist','dog','horse','servitude','swallow','scope','intoxication'];
   const venues={
-    teahouse:{name:'茶馆夜谈',period:2,scene:'teahouse',cats:['hand','chest']},
-    nightmarket:{name:'夜市停留',period:2,scene:'nightmarket',cats:['hand','foot']},
-    park:{name:'公园停留',period:null,scene:'park',cats:['foot','chest','hand']},
-    bath:{name:'澡堂一楼',period:null,scene:'bath',cats:['chest','foot','hand']},
-    club:{name:'夜店门口',period:2,scene:'nightclub',cats:['hand','chest']},
-    hotel:{name:'酒店大堂',period:null,scene:'hotel',cats:['hand','chest']},
-    school:{name:'怡红院练习',period:null,scene:'school',cats:['hand','chest','foot']},
-    gallery:{name:'艺术馆停留',period:null,scene:'gallery',cats:['hand','chest']},
-    market:{name:'市场同行',period:null,scene:'market',cats:['hand','foot']},
-    shop:{name:'商业街停留',period:null,scene:'shop',cats:['hand','chest']},
-    industrial:{name:'工业区停留',period:null,scene:'industrial',cats:['foot','hand']},
-    clothing:{name:'服装店试衣约定',period:null,scene:'clothing',cats:['chest','hand']},
-    oldtown:{name:'古城夜谈',period:2,scene:'old_town_lane',cats:['hand','chest']},
-    station:{name:'车站停留',period:null,scene:'station',cats:['hand','foot']},
-    milktea:{name:'奶茶店停留',period:null,scene:'milktea',cats:['hand','chest']},
-    teachers:{name:'教师区停留',period:null,scene:'teachers',cats:['hand','chest']},
-    mahjong:{name:'棋牌室停留',period:null,scene:'mahjong',cats:['hand','foot']},
-    dock:{name:'码头停留',period:null,scene:'dock_billiards',cats:['hand','foot']}
+    teahouse:{name:'茶馆夜谈',period:2,scene:'teahouse',cats:deskCats},
+    nightmarket:{name:'夜市停留',period:2,scene:'nightmarket',cats:deskCats},
+    park:{name:'公园停留',period:null,scene:'park',cats:deskCats},
+    bath:{name:'澡堂一楼',period:null,scene:'bath',cats:deskCats},
+    club:{name:'夜店门口',period:2,scene:'nightclub',cats:deskCats},
+    hotel:{name:'酒店大堂',period:null,scene:'hotel',cats:deskCats},
+    school:{name:'怡红院练习',period:null,scene:'school',cats:deskCats},
+    gallery:{name:'艺术馆停留',period:null,scene:'gallery',cats:deskCats},
+    market:{name:'市场同行',period:null,scene:'market',cats:deskCats},
+    shop:{name:'商业街停留',period:null,scene:'shop',cats:deskCats},
+    industrial:{name:'工业区停留',period:null,scene:'industrial',cats:deskCats},
+    clothing:{name:'服装店试衣约定',period:null,scene:'clothing',cats:deskCats},
+    oldtown:{name:'古城夜谈',period:2,scene:'old_town_lane',cats:deskCats},
+    station:{name:'车站停留',period:null,scene:'station',cats:deskCats},
+    milktea:{name:'奶茶店停留',period:null,scene:'milktea',cats:deskCats},
+    teachers:{name:'教师区停留',period:null,scene:'teachers',cats:deskCats},
+    mahjong:{name:'棋牌室停留',period:null,scene:'mahjong',cats:deskCats},
+    dock:{name:'码头停留',period:null,scene:'dock_billiards',cats:deskCats}
   };
   const meetKinds={
     private:{name:'私约',need:1,max:1,partner:'none',public:false,venues:['hotel','teahouse','bath','gallery']},
@@ -114,7 +115,25 @@
   function accepted(id){
     const saved=S().m36Experience?.[key(id)]?.accepted386;
     if(Array.isArray(saved))return saved.filter(k=>Object.hasOwn(categoryNames,k)&&!blockedCats.includes(k));
-    return ['hand','chest','foot'];
+    return ['hand','oral','chest','foot','vaginal'];
+  }
+  function pickedCategories(extra){
+    const raw=Array.isArray(extra?.categories)?extra.categories:extra?.category?[extra.category]:[];
+    return [...new Set(raw.filter(k=>Object.hasOwn(categoryNames,k)&&!blockedCats.includes(k)))];
+  }
+  function catLabel(cats){return (cats||[]).map(k=>categoryNames[k]||k).join('、');}
+  function chosen(root,sel){
+    return root.querySelector(sel+':checked')?.value||root.querySelector(sel)?.value||'';
+  }
+  function chipPick(name,attr,options,selected){
+    const rows=options.filter(row=>row&&row.id);
+    if(!rows.length)return `<p class="item-desc">当前没有可选项。</p>`;
+    const on=selected&&rows.some(row=>row.id===selected)?selected:rows[0].id;
+    return `<div class="a5-choice"><p class="item-desc">${esc(name)}</p><div class="a5-chip-grid">${rows.map(row=>`<label class="a5-chip"><input type="radio" name="${esc(attr)}" ${attr}="${esc(row.id)}" value="${esc(row.id)}"${row.id===on?' checked':''}><span>${esc(row.label)}</span></label>`).join('')}</div></div>`;
+  }
+  function catPick(attr,cats){
+    if(!cats.length)return `<p class="item-desc">没有已接受的分类。可先到分类页保存接受范围。</p>`;
+    return `<div class="a5-choice"><p class="item-desc">分类 · 可多选，只显示已接受的分类</p><div class="a5-chip-grid">${cats.map((c,i)=>`<label class="a5-chip"><input type="checkbox" ${attr} value="${esc(c)}"${i===0?' checked':''}><span>${esc(categoryNames[c])}</span></label>`).join('')}</div></div>`;
   }
   function preferred(id){
     const list=window.M386ExperienceDetails?.preference?.(E(),id);
@@ -132,6 +151,11 @@
   function experienceNow(id,cat){
     if(cat)return {label:(categoryNames[cat]||cat)+'经验',level:level(id,cat),times:categoryTimes(id,cat),index:Number(window.M3Experience?.forPerson?.(E(),person(id)||actor())?.count||0)};
     return {label:'练习进度',level:count(read(id).practiceScore),times:count(read(id).stats?.practice),index:Number(window.M3Experience?.forPerson?.(E(),person(id)||actor())?.count||0)};
+  }
+  function experienceBundle(id,cats){
+    const list=(cats||[]).map(cat=>({cat,...experienceNow(id,cat)}));
+    const index=Number(window.M3Experience?.forPerson?.(E(),person(id)||actor())?.count||0);
+    return {list,index,level:list[0]?.level||0,times:list.reduce((n,row)=>n+row.times,0),label:list.map(row=>row.label).join('、')||'经验'};
   }
   function training(id,cat){
     const list=window.M3125CategorySchool?.courses?.(E(),id);
@@ -192,14 +216,18 @@
     else if(cur.kind==='practice')bump('practice');
     else bump('other');
   }
+  function catsOf(cur){
+    if(Array.isArray(cur?.categories)&&cur.categories.length)return [...new Set(cur.categories.filter(k=>Object.hasOwn(categoryNames,k)&&!blockedCats.includes(k)))];
+    return cur?.category&&Object.hasOwn(categoryNames,cur.category)&&!blockedCats.includes(cur.category)?[cur.category]:[];
+  }
   function noteExperience(cur){
-    const cat=cur.category;
-    if(!cat||!Object.hasOwn(categoryNames,cat))return;
+    const cats=catsOf(cur);
+    if(!cats.length)return;
     const ids=[actor()?.id,cur.peerId,...(cur.peerIds||[])].filter(Boolean);
     const people=[...new Set(ids)].map(id=>id===actor()?.id?actor():person(id)).filter(p=>p&&ageOk(p));
     if(people.length<2)return;
     const run=()=>window.M3Experience?.record?.(E(),people,{activity:'desk',occurrences:1});
-    if(window.M386ExperienceDetails?.withTypes)window.M386ExperienceDetails.withTypes(E(),people,[cat],run);
+    if(window.M386ExperienceDetails?.withTypes)window.M386ExperienceDetails.withTypes(E(),people,cats,run);
     else run();
   }
   function person(id){return N()?.lookup?.(id)||null;}
@@ -397,10 +425,11 @@
     if(cur.kind==='online')desk()?.stamp?.(actor().id,'online-meet');
     const ids=[actor()?.id,cur.peerId,...(cur.peerIds||[])].filter(Boolean);
     for(const id of new Set(ids))noteDeskCount(id,cur);
-    const expBefore=experienceNow(actor().id,cur.category);
+    const cats=catsOf(cur);
+    const expBefore=experienceBundle(actor().id,cats);
     const healthBefore=window.M3174ProfileHealth?.read?.(E(),actor().id)?.overall;
     noteExperience(cur);
-    const settled=settleRound(cur,expBefore,healthBefore);
+    const settled=settleRound({...cur,categories:cats,category:cats[0]||cur.category||''},expBefore,healthBefore);
     if(settled){
       result=result+'。'+settled;
       const row=edit();
@@ -409,14 +438,15 @@
     noteUrgeUse();
     return result;
   }
-  function settleRound(cur,expBefore={level:0,times:0,index:0,label:'经验'},healthBefore){
+  function settleRound(cur,expBefore={list:[],index:0,level:0,times:0,label:'经验'},healthBefore){
     const a=actor();
     if(!a)return '';
     const peerIds=[...new Set([cur.peerId,...(cur.peerIds||[])].filter(id=>id&&id!==a.id))];
     const peersNow=peerIds.map(person).filter(Boolean);
     const peopleCount=1+peersNow.length;
     const times=count(read().stats?.rounds);
-    const expAfter=experienceNow(a.id,cur.category);
+    const cats=catsOf(cur);
+    const expAfter=experienceBundle(a.id,cats);
     const talkOnly=!cur.category&&(cur.kind==='interact'||cur.kind==='follow'||cur.kind==='letter'||cur.kind==='urge'||cur.kind==='pact');
     const energyCost=talkOnly?2:cur.kind==='practice'?3:peersNow.length>2?6:4;
     const fee=cur.venue==='hotel'||cur.kind==='hotel'?80:cur.venue==='club'||cur.kind==='club'?40:talkOnly?0:20;
@@ -446,7 +476,7 @@
       notes.push('健康 '+healthStart+' → '+healthEnd+'（−'+(healthStart-healthEnd)+'）');
       if(healthEnd<=0)notes.push('健康已到 0，只提示，不阻拦');
     }else notes.push('健康不变');
-    const pref=cur.category&&preferred(a.id).includes(cur.category);
+    const pref=cats.some(cat=>preferred(a.id).includes(cat));
     const known=peersNow.some(p=>N().known?.(p.id));
     let score=3+(pref?1:0)+(known?1:0)-(cur.discovered?2:0)-(peersNow.length>3?1:0);
     score=Math.max(1,Math.min(5,score));
@@ -468,21 +498,133 @@
     }
     if(!peersNow.length)relNotes.push('关系不变');
     notes.push(...relNotes);
-    notes.push('经验度 '+expAfter.label+' '+expBefore.level+' → '+expAfter.level+' · 分类次数 '+expBefore.times+' → '+expAfter.times+' · 经验指数 '+expBefore.index+' → '+expAfter.index);
+    for(const row of expAfter.list){
+      const before=expBefore.list.find(item=>item.cat===row.cat)||{level:0,times:0};
+      notes.push('经验度 '+row.label+' '+before.level+' → '+row.level+' · 分类次数 '+before.times+' → '+row.times);
+    }
+    notes.push('经验指数 '+expBefore.index+' → '+expAfter.index);
     notes.push('人数 '+peopleCount);
     notes.push('次数 '+times);
     notes.push('满意度 '+score+'/5 · '+satisfy);
     notes.push('体验 '+experience);
     notes.push(again?'对方愿意再约':'对方这两天不想再约');
     const summary=notes.join('；');
+    const gain=[],spent=[],scoreRows=[];
+    gain.push(['安排台次数','+1 次']);
+    gain.push(['参与人数',peopleCount+' 人']);
+    for(const row of expAfter.list){
+      const before=expBefore.list.find(item=>item.cat===row.cat)||{times:0,level:0};
+      gain.push([categoryNames[row.cat]||row.cat,'+'+Math.max(0,row.times-before.times)+' 次']);
+      gain.push([(categoryNames[row.cat]||row.cat)+'经验',before.level+' → '+row.level]);
+    }
+    gain.push(['经验指数',expAfter.index>=expBefore.index?'+'+(expAfter.index-expBefore.index)+' 点':String(expAfter.index)]);
+    gain.push(['安排台经验度',String(expAfter.index||expAfter.level||0)]);
+    if(energyCost)spent.push(['精力','−'+energyCost+' 点']);
+    if(fee)spent.push(['个人钱包','−¥'+fee]);
+    const healthDrop=notes.map(line=>line.match(/^健康 (\d+) → (\d+)（−(\d+)）/)).find(Boolean);
+    if(healthDrop)spent.push(['个人健康度','−'+healthDrop[3]+' 点']);
+    else if(healthLoss&&cats.length)spent.push(['个人健康度','按本次分类扣减']);
+    for(const line of notes){
+      const rel=line.match(/^(.+) 关系 (\d+) → (\d+)/);
+      if(!rel)continue;
+      const delta=Number(rel[3])-Number(rel[2]);
+      if(delta>0)gain.push([rel[1]+' 关系','+'+delta+' 点']);
+      else if(delta<0)spent.push([rel[1]+' 关系','−'+(-delta)+' 点']);
+    }
+    scoreRows.push(['满意度',score+'/5 · '+satisfy]);
+    scoreRows.push(['体验',experience]);
+    scoreRows.push([again?'再约':'再约','对方'+(again?'愿意再约':'这两天不想再约')]);
     const r=edit();
     if(!obj(r.stats))r.stats={};
+    if(!obj(r.stats.categoryCounts))r.stats.categoryCounts={};
     r.stats.people=count(r.stats.people)+peopleCount;
     r.stats.times=times;
     r.stats.exp=expAfter.index||expAfter.level;
-    r.stats.categoryTimes=expAfter.times;
-    r.lastSettle={day:S().day,summary,score,satisfy,experience,again,people:peopleCount,times,expBefore:expBefore.level,expAfter:expAfter.level,expIndex:expAfter.index,categoryTimes:expAfter.times,expLabel:expAfter.label};
+    for(const cat of cats)r.stats.categoryCounts[cat]=count(r.stats.categoryCounts[cat])+1;
+    r.stats.categoryTimes=Object.values(r.stats.categoryCounts).reduce((n,v)=>n+count(v),0)||expAfter.times;
+    r.lastSettle={day:S().day,summary,score,satisfy,experience,again,people:peopleCount,times,expBefore:expBefore.level,expAfter:expAfter.level,expIndex:expAfter.index,categoryTimes:r.stats.categoryTimes,expLabel:expAfter.label,closed:false,receipt:{gain,spent,score:scoreRows}};
     return summary;
+  }
+  function showDeskSettle(){
+    const settle=read().lastSettle;
+    if(!settle?.receipt||settle.closed)return;
+    document.getElementById('m3186Settlement')?.remove();
+    const el=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
+    const receipt=el('aside');receipt.id='m3186Settlement';receipt.setAttribute('aria-label','安排台结算');
+    const head=el('header'),status=el('h2','安排台结算'),close=el('button','收起');
+    close.type='button';close.className='btn-subtle';close.setAttribute('aria-label','收起结算');
+    const dismiss=()=>{const row=edit();if(row.lastSettle)row.lastSettle.closed=true;receipt.remove();};
+    close.onclick=dismiss;head.append(status,close);receipt.append(head);
+    const grid=el('div');grid.className='m3186-settlement-columns';
+    for(const [title,rows] of [['获得',settle.receipt.gain],['消耗',settle.receipt.spent],['本次评分',settle.receipt.score]]){
+      const col=el('section');col.append(el('h3',title));
+      if(rows?.length){
+        const list=el('dl');
+        for(const [k,v] of rows){const line=el('div');line.append(el('dt',k),el('dd',v));list.append(line);}
+        col.append(list);
+      }else col.append(el('p','无'));
+      grid.append(col);
+    }
+    receipt.append(grid);
+    const overlay=document.getElementById('modalOverlay'),sheet=document.getElementById('modalSheet');
+    if(sheet&&overlay&&!overlay.classList.contains('is-hidden')){close.textContent='收起';receipt.classList.add('m3186-settlement-inline');sheet.prepend(receipt);}
+    else document.body.append(receipt);
+  }
+  function previewPlan(cur,venueId,cats,peerIds){
+    const a=actor();
+    const peersNow=(peerIds||[]).map(person).filter(p=>p&&p.id!==a?.id);
+    const talkOnly=!cats.length&&(cur?.kind==='interact'||cur?.kind==='follow'||cur?.kind==='letter'||cur?.kind==='urge'||cur?.kind==='pact');
+    const energyCost=talkOnly?2:cur?.kind==='practice'?3:peersNow.length>2?6:4;
+    const fee=venueId==='hotel'||cur?.kind==='hotel'?80:venueId==='club'||cur?.kind==='club'?40:talkOnly?0:20;
+    const counts=Object.fromEntries(cats.map(cat=>[cat,1]));
+    const people=[a,...peersNow].filter(Boolean);
+    const health=window.M3174ProfileHealth;
+    const wear=health?.batch&&cats.length?health.batch(people.map(person=>({person,counts}))):[];
+    return {people,peersNow,cats,energyCost,fee,wear,items:Math.max(cats.length,1),income:0};
+  }
+  function previewMarkup(){
+    return `<section class="a5-preview" id="a5DeskPreview" aria-label="扣减预览">
+      <p class="item-desc" id="a5DeskQuote" role="status">预计完成 0 项 · 预计收入 ¥0 · 本人确认 0/1</p>
+      <div class="m3186-settlement-columns" id="a5DeskPreviewCols"></div>
+      <div id="a5DeskWear" class="m3212-wear" hidden></div>
+      <div class="a5-confirm-list" id="a5DeskConfirm"></div>
+    </section>`;
+  }
+  function fillPreview(root,cur){
+    const box=root.querySelector('#a5DeskPreview');
+    if(!box||!cur)return;
+    const cats=cur.kind==='meet'?[...root.querySelectorAll('[data-a5-meet-cat]:checked')].map(el=>el.value)
+      :cur.kind==='cosplay'?[...root.querySelectorAll('[data-a5-cos-cat]:checked')].map(el=>el.value)
+      :cur.kind==='online'?[...root.querySelectorAll('[data-a5-online-cat]:checked')].map(el=>el.value)
+      :[...root.querySelectorAll('[data-a5-venue-cat]:checked')].map(el=>el.value);
+    const venueId=cur.kind==='meet'?chosen(root,'[data-a5-meet-venue]'):cur.kind==='cosplay'?chosen(root,'[data-a5-cos-venue]'):cur.kind||'';
+    const peerIds=cur.kind==='meet'?(pickSel.meet.length?pickSel.meet:[...root.querySelectorAll('[data-a5-meet-peer]:checked')].map(el=>el.value))
+      :[root.querySelector('[data-a5-peer]')?.value||pickSel.peer].filter(Boolean);
+    const plan=previewPlan(cur,venueId,cats,peerIds);
+    const quote=root.querySelector('#a5DeskQuote');
+    const confirmed=[...root.querySelectorAll('[data-a5-self-confirm]:checked')].length;
+    const needed=1+plan.peersNow.length;
+    if(quote)quote.textContent='预计完成 '+plan.items+' 项 · 预计收入 ¥'+plan.income+' · 预计消耗 ¥'+plan.fee+' · 本人确认 '+confirmed+'/'+needed+(cats.length?' · '+catLabel(cats):'');
+    const cols=root.querySelector('#a5DeskPreviewCols');
+    if(cols){
+      const gain=[['预计完成',plan.items+' 项'],...cats.map(cat=>[categoryNames[cat]||cat,'+1 次']),['预计收入','¥'+plan.income]];
+      const spent=[['精力','−'+plan.energyCost+' 点'],['个人钱包',plan.fee?'−¥'+plan.fee:'不扣费']];
+      cols.innerHTML=[['预计获得',gain],['预计消耗',spent]].map(([title,rows])=>`<section><h3>${title}</h3><dl>${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`).join('');
+    }
+    const wear=root.querySelector('#a5DeskWear');
+    if(wear&&window.M3174ProfileHealth?.renderWearDetails)window.M3174ProfileHealth.renderWearDetails(wear,E(),plan.wear);
+    const list=root.querySelector('#a5DeskConfirm');
+    if(list){
+      const keep=new Set([...list.querySelectorAll('[data-a5-self-confirm]:checked')].map(el=>el.value));
+      list.innerHTML=`<label class="a5-chip"><input type="checkbox" data-a5-self-confirm value="${esc(actor()?.id||'')}"${keep.has(actor()?.id)?' checked':''}><span>${esc(actor()?.name||'本人')} · 本人确认</span></label>`+
+        plan.peersNow.map(p=>`<label class="a5-chip"><input type="checkbox" data-a5-self-confirm value="${esc(p.id)}"${keep.has(p.id)?' checked':''}><span>${esc(p.name)} · 本人确认</span></label>`).join('');
+    }
+    const ready=confirmed===needed&&(cur.kind==='meet'?peerIds.length>0:true)&&cats.length>0;
+    root.querySelectorAll('[data-a5-meet-invite],[data-a5-venue-solo],[data-a5-venue-peer],[data-a5-cos-invite],[data-a5-online-invite]').forEach(btn=>{
+      if(btn.matches('[data-a5-venue-solo]'))btn.disabled=!(cats.length&&root.querySelector('[data-a5-self-confirm][value="'+(actor()?.id||'')+'"]:checked'));
+      else btn.disabled=!ready;
+      if(btn.matches('[data-a5-meet-invite],[data-a5-cos-invite],[data-a5-online-invite],[data-a5-venue-solo],[data-a5-venue-peer]'))btn.textContent='确认并结算';
+    });
   }
   function choosePractice(cur,action,extra){
     const a=actor(),cat=cur.category;
@@ -566,14 +708,15 @@
       });
     }
     if(action==='category'){
-      const cat=extra.category;
-      if(blockedCats.includes(cat)||!Object.hasOwn(categoryNames,cat))return bad('这项安排不在本版可玩范围里。');
-      if(!venue.cats.includes(cat))return bad('这个场所本回合不开放这项分类。');
-      if(!accepted(a.id).includes(cat))return bad('这项分类不在你的接受范围里。');
+      const cats=pickedCategories(extra);
+      const cat=cats[0]||'';
+      if(!cats.length)return bad('请至少选择一项已接受的分类。');
+      if(cats.some(item=>!venue.cats.includes(item)))return bad('这个场所本回合不开放这项分类。');
+      if(cats.some(item=>!accepted(a.id).includes(item)))return bad('这项分类不在你的接受范围里。');
       const peer=extra.peerId?N().lookup?.(extra.peerId):null;
       if(extra.peerId){
         if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
-        if(!accepted(peer.id).includes(cat)){
+        if(cats.some(item=>!accepted(peer.id).includes(item))){
           return transact(()=>{
             desk()?.noteRefusal?.(a,venue.scene,peer.id,cur.kind);
             const r=edit();
@@ -584,10 +727,10 @@
         }
       }
       return transact(()=>{
-        const pref=preferred(a.id).includes(cat);
-        const trained=training(a.id,cat)||level(a.id,cat)>=10;
-        const result=venue.name+'完成 · '+categoryNames[cat]+(pref?' · 偏好吻合':'')+(trained?' · 经验或培训让后续可选加练':'')+(peer?' · 对象 '+peer.name:' · 独自完成');
-        finishRound({...cur,category:cat,peerId:peer?.id||''},result,true);
+        const pref=cats.some(item=>preferred(a.id).includes(item));
+        const trained=cats.some(item=>training(a.id,item)||level(a.id,item)>=10);
+        const result=venue.name+'完成 · '+catLabel(cats)+(pref?' · 偏好吻合':'')+(trained?' · 经验或培训让后续可选加练':'')+(peer?' · 对象 '+peer.name:' · 独自完成');
+        finishRound({...cur,category:cat,categories:cats,peerId:peer?.id||''},result,true);
         return good(result+'。事后可在安排台做选择，明天有后续。');
       });
     }
@@ -648,14 +791,15 @@
     }
     if(action!=='invite')return bad('请选择场所、分类和对象后发出邀请，或改日、取消。');
     const venueId=extra.venue||cur.venue;
-    const cat=extra.category||cur.category;
+    const cats=pickedCategories(extra);
+    const cat=cats[0]||'';
     const venue=venues[venueId];
     if(!venue||!spec.venues.includes(venueId))return bad('请选择这项约法可用的场所。');
     if(venue.period!=null&&S().period!==venue.period)return bad(venue.name+'只在晚上开放。');
-    if(blockedCats.includes(cat)||!Object.hasOwn(categoryNames,cat))return bad('这项安排不在本版可玩范围里。');
-    if(!venue.cats.includes(cat))return bad('这个场所本回合不开放这项分类。');
-    if(!accepted(actor().id).includes(cat))return bad('这项分类不在你的接受范围里。');
-    if(!specialReady(actor().id,cat))return bad('特殊分类需要经验或培训后才能提出。');
+    if(!cats.length)return bad('请至少选择一项已接受的分类。');
+    if(cats.some(item=>!venue.cats.includes(item)))return bad('这个场所本回合不开放这项分类。');
+    if(cats.some(item=>!accepted(actor().id).includes(item)))return bad('这项分类不在你的接受范围里。');
+    if(cats.some(item=>!specialReady(actor().id,item)))return bad('特殊分类需要经验或培训后才能提出。');
     let ids=[...new Set((extra.peerIds||[]).filter(Boolean))];
     const partner=currentPartner();
     if(spec.partner==='join'||spec.partner==='swap'){
@@ -678,19 +822,19 @@
     if(spec.partner==='swap'&&ids.length!==3)return bad('交换伴侣需要现任和另外两位满 21 岁对象，且各方都要确认。');
     const refusals=[];
     if(spec.partner==='join'||spec.partner==='swap'){
-      const why=partnerRefuse(partner,cat,spec);
+      const why=cats.map(item=>partnerRefuse(partner,item,spec)).find(Boolean);
       if(why)refusals.push({id:partner.id,name:partner.name,why});
     }
     for(const p of people){
       if((spec.partner==='join'||spec.partner==='swap')&&p.id===partner.id)continue;
-      const why=refuseReason(p,cat,spec,venueId);
+      const why=cats.map(item=>refuseReason(p,item,spec,venueId)).find(Boolean);
       if(why)refusals.push({id:p.id,name:p.name,why});
     }
     if(refusals.length){
       return transact(()=>{
         for(const row of refusals)desk()?.noteRefusal?.(actor(),venue.scene,row.id,cur.meet);
         const r=edit();
-        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,category:cat,peerIds:ids,result:refusals.map(x=>x.name+'谢绝（'+x.why+'）').join('；')};
+        r.rounds.current={...cur,status:'refused',step:'done',venue:venueId,category:cat,categories:cats,peerIds:ids,result:refusals.map(x=>x.name+'谢绝（'+x.why+'）').join('；')};
         r.meets[cur.meet]=S().day;
         r.followups.push({day:S().day,due:S().day+1,kind:cur.meet,category:cat,peerId:refusals[0].id,result:'对方谢绝',done:false});
         if(spec.partner==='swap'||spec.partner==='join')bumpRelation('friction');
@@ -698,9 +842,9 @@
       });
     }
     return transact(()=>{
-      const pref=preferred(actor().id).includes(cat);
-      const trained=training(actor().id,cat)||level(actor().id,cat)>=10;
-      let discovered=false,result=spec.name+'完成 · '+venue.name+' · '+categoryNames[cat]+(pref?' · 偏好吻合':'')+(trained?' · 经验或培训已计入':'');
+      const pref=cats.some(item=>preferred(actor().id).includes(item));
+      const trained=cats.some(item=>training(actor().id,item)||level(actor().id,item)>=10);
+      let discovered=false,result=spec.name+'完成 · '+venue.name+' · '+catLabel(cats)+(pref?' · 偏好吻合':'')+(trained?' · 经验或培训已计入':'');
       if(spec.anon)result+=' · 双方可保持匿名，也可在事后选择公开称呼';
       if(spec.public)result+=' · 公开场合，事后可能被问起';
       if(spec.partner==='join')result+=' · 伴侣知情并同行';
@@ -720,7 +864,7 @@
           desk()?.stamp?.(actor().id,'meet-secret-handle');
         }else result+=' · 伴侣尚未知情，次日可能被问起';
       }
-      finishRound({...cur,venue:venueId,category:cat,peerIds:ids,peerId:ids[0]||'',discovered},result,true);
+      finishRound({...cur,venue:venueId,category:cat,categories:cats,peerIds:ids,peerId:ids[0]||'',discovered},result,true);
       return good(result+'。事后可选择谈心、暂停或到此为止。明天还能回访或改日再约。');
     });
   }
@@ -740,11 +884,12 @@
     const venueId=extra.venue||'park';
     if(venueId!=='online'&&!venues[venueId])return bad('请选择场所或线上。');
     if(venues[venueId]?.period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
-    const cat=extra.category||accepted(actor().id)[0]||'';
-    if(!cat||!accepted(actor().id).includes(cat))return bad('这项分类不在你的接受范围里。');
+    const cats=pickedCategories(extra);
+    const cat=cats[0]||accepted(actor().id)[0]||'';
+    if(!cats.length||cats.some(item=>!accepted(actor().id).includes(item)))return bad('这项分类不在你的接受范围里。');
     const peer=person(extra.peerId);
     if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
-    const why=refuseReason(peer,cat,{anon:venueId==='online'&&extra.mode==='anonymous'},venueId==='online'?'online':venueId);
+    const why=cats.map(item=>refuseReason(peer,item,{anon:venueId==='online'&&extra.mode==='anonymous'},venueId==='online'?'online':venueId)).find(Boolean);
     if(why){
       return transact(()=>{
         desk()?.noteRefusal?.(actor(),venueId,peer.id,'cosplay');
@@ -758,7 +903,7 @@
     return transact(()=>{
       const clothes=role==='owned'?ownedClothes().join('、'):cosplayRoles[role];
       const result='cosplay 完成 · '+clothes+' · '+(venueId==='online'?'线上':venues[venueId].name)+' · '+peer.name;
-      finishRound({...cur,role,venue:venueId,peerId:peer.id,category:cat},result,true);
+      finishRound({...cur,role,venue:venueId,peerId:peer.id,category:cat,categories:cats},result,true);
       const r=edit();r.rounds.cosplay=S().day;
       return good(result+'。事后可回访，明天还能再约或改角色。');
     });
@@ -799,16 +944,17 @@
       if(!invite)return bad('当前没有待处理的线上邀约。');
       const peer=person(invite.from);
       if(!peer||!ageOk(peer))return bad('邀约对象未满 21 岁，不能接受。');
-      const cat=extra.category||accepted(actor().id)[0];
-      if(!cat||!accepted(actor().id).includes(cat))return bad('请选择你已接受的分类。');
+      const cats=pickedCategories(extra);
+      const cat=cats[0]||accepted(actor().id)[0];
+      if(!cats.length||cats.some(item=>!accepted(actor().id).includes(item)))return bad('请选择你已接受的分类。');
       const spec={anon:invite.mode==='anonymous'};
-      const why=refuseReason(peer,cat,spec,'online')||(!accepted(peer.id).includes(cat)?'分类不在接受范围':'');
-      if(!accepted(peer.id).includes(cat)||why){
+      const why=cats.map(item=>refuseReason(peer,item,spec,'online')||(!accepted(peer.id).includes(item)?'分类不在接受范围':'')).find(Boolean);
+      if(why){
         return transact(()=>{
           const r=edit();
           const row=r.onlineInbox.find(x=>x&&x.id===invite.id);
           if(row)row.status='refused';
-          finishRound({...cur,peerId:peer.id,inviteId:invite.id,category:cat},'线上约未成立 · 分类或意愿不合',true);
+          finishRound({...cur,peerId:peer.id,inviteId:invite.id,category:cat,categories:cats},'线上约未成立 · 分类或意愿不合',true);
           return good('对方条件不合，这次线上约停止。你可以改日再发起。');
         });
       }
@@ -816,8 +962,8 @@
         const r=edit();
         const row=r.onlineInbox.find(x=>x&&x.id===invite.id);
         if(row)row.status='accepted';
-        const result='已接受线上'+ (onlineModes[invite.mode]||'')+' · '+peer.name+' · '+categoryNames[cat];
-        finishRound({...cur,peerId:peer.id,inviteId:invite.id,category:cat,mode:invite.mode},result,true);
+        const result='已接受线上'+ (onlineModes[invite.mode]||'')+' · '+peer.name+' · '+catLabel(cats);
+        finishRound({...cur,peerId:peer.id,inviteId:invite.id,category:cat,categories:cats,mode:invite.mode},result,true);
         return good(result+'。事后可回访、改日或到此为止。');
       });
     }
@@ -826,22 +972,23 @@
       if(!Object.hasOwn(onlineModes,mode))return bad('请选择私约、匿名或公开。');
       const peer=person(extra.peerId);
       if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
-      const cat=extra.category||'';
-      if(!Object.hasOwn(categoryNames,cat)||!accepted(actor().id).includes(cat))return bad('请选择你已接受的分类。');
+      const cats=pickedCategories(extra);
+      const cat=cats[0]||'';
+      if(!cats.length||cats.some(item=>!accepted(actor().id).includes(item)))return bad('请选择你已接受的分类。');
       if(mode==='anonymous'&&actor().anonymousPreference===false)return bad('你当前不接受匿名安排。');
-      const why=refuseReason(peer,cat,{anon:mode==='anonymous'},'online');
+      const why=cats.map(item=>refuseReason(peer,item,{anon:mode==='anonymous'},'online')).find(Boolean);
       if(why){
         return transact(()=>{
           desk()?.noteRefusal?.(actor(),'online',peer.id,'online');
           const r=edit();
-          r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,mode,category:cat,result:peer.name+'谢绝线上约'};
+          r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,mode,category:cat,categories:cats,result:peer.name+'谢绝线上约'};
           r.followups.push({day:S().day,due:S().day+1,kind:'online',category:cat,peerId:peer.id,result:'对方谢绝',done:false});
           return good(peer.name+' 谢绝了线上'+onlineModes[mode]+'（'+why+'）。今天不能再向同一人发起。可改日或取消。');
         });
       }
       return transact(()=>{
-        const result='线上'+onlineModes[mode]+'完成 · '+peer.name+' · '+categoryNames[cat];
-        finishRound({...cur,peerId:peer.id,mode,category:cat},result,true);
+        const result='线上'+onlineModes[mode]+'完成 · '+peer.name+' · '+catLabel(cats);
+        finishRound({...cur,peerId:peer.id,mode,category:cat,categories:cats},result,true);
         return good(result+'。事后可选择回访、改日再约或到此为止。');
       });
     }
@@ -2058,8 +2205,6 @@
     const peerOpts=peerList.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${p.age} 岁</option>`).join('');
     const partner=currentPartner();
     let body='';
-    const settleNow=read().lastSettle;
-    if(settleNow?.summary)body+=`<section class="a5-settle" aria-label="本次结算"><h3>本次结算</h3>${settleNow.summary.split('；').map(line=>`<p>${esc(line)}</p>`).join('')}<p class="item-desc">经验度、人数和次数已写入个人统计。</p></section>`;
     if(urgeOn()&&!cur){
       body+=`<div class="a5-urge"><p class="item-desc">性瘾状态进行中 · 今日已用 ${urgeCount()} / 2 次${urgeBlocked()?' · '+esc(urgeBlocked()):' · 有冲动提示'}。可随时拒绝。</p>
         <div class="county-choices"><button type="button" class="btn-subtle" data-a5-urge-open>处理今日冲动</button>
@@ -2087,28 +2232,29 @@
         body+=`<div class="county-choices">${Object.entries(letterChoices).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}</div>`;
       }else if(cur.kind==='meet'){
         const spec=meetKinds[cur.meet];
-        const venueOpts=spec.venues.filter(id=>venues[id]&&(venues[id].period==null||S().period===venues[id].period)).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('')||'<option value="">当前时段没有可去场所</option>';
-        const catOpts=cats.map(c=>`<option value="${esc(c)}">${esc(categoryNames[c])}</option>`).join('');
+        const venueChoices=spec.venues.filter(id=>venues[id]&&(venues[id].period==null||S().period===venues[id].period)).map(id=>({id,label:venues[id].name}));
         const meetPeers=peerList.filter(p=>spec.partner!=='hide'||p.id!==partner?.id);
         body+=`<p class="item-desc">${esc(spec.name)} · 需要 ${spec.need}–${spec.max} 人${partner?' · 现任 '+esc(partner.name):''}。发出后对方仍可拒绝。</p>
-          <label>场所 <select data-a5-meet-venue>${venueOpts}</select></label>
-          <label>分类 <select data-a5-meet-cat>${catOpts||'<option value="">无已接受分类</option>'}</select></label>
+          ${chipPick('场所','data-a5-meet-venue',venueChoices)}
+          ${catPick('data-a5-meet-cat',cats)}
           <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(meetPeers,'meet','暂无满 21 岁对象')}</div>
+          ${previewMarkup()}
           <div class="county-choices">
-            <button type="button" class="btn-subtle" data-a5-meet-invite>发出邀请</button>
+            <button type="button" class="btn-subtle" data-a5-meet-invite disabled>确认并结算</button>
             <button type="button" class="btn-subtle" data-a5-round="later">改日</button>
             <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
           </div>`;
       }else if(cur.kind==='cosplay'){
         body+=`<p class="item-desc">选服装或角色。可先去服装店装备，再回来邀请。对方可以拒绝。</p>
-          <label>角色 <select data-a5-cos-role>${Object.entries(cosplayRoles).map(([id,label])=>`<option value="${id}">${esc(label)}</option>`).join('')}</select></label>
-          <label>场所 <select data-a5-cos-venue><option value="online">线上</option>${Object.entries(venues).map(([id,v])=>`<option value="${id}">${esc(v.name)}</option>`).join('')}</select></label>
-          <label>分类 <select data-a5-cos-cat>${cats.map(c=>`<option value="${esc(c)}">${esc(categoryNames[c])}</option>`).join('')}</select></label>
+          ${chipPick('角色','data-a5-cos-role',Object.entries(cosplayRoles).map(([id,label])=>({id,label})))}
+          ${chipPick('场所','data-a5-cos-venue',[{id:'online',label:'线上'},...Object.entries(venues).map(([id,v])=>({id,label:v.name}))])}
+          ${catPick('data-a5-cos-cat',cats)}
           <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
           <p class="item-desc">已装备：${ownedClothes().length?esc(ownedClothes().join('、')):'无'}</p>
+          ${previewMarkup()}
           <div class="county-choices">
             <button type="button" class="btn-subtle" data-a5-cos-shop>打开服装店</button>
-            <button type="button" class="btn-subtle" data-a5-cos-invite>发出邀请</button>
+            <button type="button" class="btn-subtle" data-a5-cos-invite disabled>确认并结算</button>
             <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
           </div>`;
       }else if(cur.kind==='online'){
@@ -2117,11 +2263,12 @@
           ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)} · ${esc(onlineModes[row.mode]||row.mode)}</span>
             <button type="button" class="btn-subtle" data-a5-online-accept="${esc(row.id)}">接受</button>
             <button type="button" class="btn-subtle" data-a5-online-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待接受邀约。</p>'}
-          <label>方式 <select data-a5-online-mode>${Object.entries(onlineModes).map(([id,label])=>`<option value="${id}">${esc(label)}</option>`).join('')}</select></label>
-          <label>分类 <select data-a5-online-cat>${cats.map(c=>`<option value="${esc(c)}">${esc(categoryNames[c])}</option>`).join('')}</select></label>
+          ${chipPick('方式','data-a5-online-mode',Object.entries(onlineModes).map(([id,label])=>({id,label})))}
+          ${catPick('data-a5-online-cat',cats)}
           <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+          ${previewMarkup()}
           <div class="county-choices">
-            <button type="button" class="btn-subtle" data-a5-online-invite>发起线上约</button>
+            <button type="button" class="btn-subtle" data-a5-online-invite disabled>确认并结算</button>
             <button type="button" class="btn-subtle" data-a5-round="later">改日</button>
             <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
           </div>`;
@@ -2152,7 +2299,7 @@
             body+=`<p class="item-desc">双方都必须满 21 岁。可发起见面、同行或谈心。可选私约、公开或带伴侣。对方可拒绝或中途离开。公开可能影响名声并引起闲话。</p>
               <label>方式 <select data-a5-job-channel><option value="meet">见面</option><option value="walk">同行</option><option value="talk">谈心</option></select></label>
               <label>形式 <select data-a5-job-style><option value="private">私约</option><option value="public">公开</option><option value="partner">带伴侣</option></select></label>
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <div class="a5-pick"><p class="item-desc">对象</p>${pickList(pool,'peer','暂无符合条件的对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-job-invite>发起安排</button>
@@ -2173,7 +2320,7 @@
             body+=`<p class="item-desc">双方都必须满 21 岁。可发起见面、同行或谈心。可选私约、公开或带伴侣。对方可拒绝或中途离开。${spec.size==='elder'?'对象需年满 60 岁。':'对象需为同性。'}</p>
               <label>方式 <select data-a5-kin-channel><option value="meet">见面</option><option value="walk">同行</option><option value="talk">谈心</option></select></label>
               <label>形式 <select data-a5-kin-style><option value="private">私约</option><option value="public">公开</option><option value="partner">带伴侣</option></select></label>
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <div class="a5-pick"><p class="item-desc">对象</p>${pickList(pool,'peer','暂无符合条件的对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-kin-invite>发起安排</button>
@@ -2195,7 +2342,7 @@
             body+=`<p class="item-desc">满 21 岁可与外籍对象发起见面、同行或线上联络。可选私约、公开或带伴侣。对方可拒绝或中途离开。语言不通时可改日再约。</p>
               <label>方式 <select data-a5-foreign-channel><option value="meet">见面</option><option value="walk">同行</option><option value="online">线上联络</option></select></label>
               <label>形式 <select data-a5-foreign-style><option value="private">私约</option><option value="public">公开</option><option value="partner">带伴侣</option></select></label>
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <div class="a5-pick"><p class="item-desc">外籍对象</p>${pickList(foreigners,'peer','暂无满 21 岁外籍对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-foreign-invite>发起安排</button>
@@ -2232,7 +2379,7 @@
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
             body+=`<p class="item-desc">满 21 岁可发起车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。</p>
-              <label>上车地点 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('上车地点','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <label>方式 <select data-a5-car-mode><option value="private">私约</option><option value="partner">带伴侣</option></select></label>
               <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
               <div class="county-choices">
@@ -2253,7 +2400,7 @@
             const thirds=peerList.filter(p=>p.id!==partner?.id);
             body+=`<p class="item-desc">带着伴侣和第三方一起参加交换。所有相关人都必须满 21 岁且都同意。任一方可拒绝或中途停下。不会默认成功。</p>
               <p class="item-desc">现任：${esc(partner?.name||'无')}。伴侣会一并参加，不必另选。</p>
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <div class="a5-pick"><p class="item-desc">第三方</p>${pickList(thirds,'share','暂无满 21 岁第三方')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-share-invite>提出交换</button>
@@ -2276,7 +2423,7 @@
               ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)}</span>
                 <button type="button" class="btn-subtle" data-a5-family-join="${esc(row.id)}">参加</button>
                 <button type="button" class="btn-subtle" data-a5-family-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待参加的家庭聚会邀请。</p>'}
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <div class="a5-pick"><p class="item-desc">家人或亲友</p>${pickList(family,'interact','暂无家人或亲友')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-family-invite>发起家庭聚会</button>
@@ -2299,7 +2446,7 @@
               ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)} · ${row.visibility==='public'?'公开':'私下'}</span>
                 <button type="button" class="btn-subtle" data-a5-contest-join="${esc(row.id)}">报名参加</button>
                 <button type="button" class="btn-subtle" data-a5-contest-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待处理的比赛邀请。</p>'}
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <label>形式 <select data-a5-contest-vis><option value="private">私下</option><option value="public">公开</option></select></label>
               <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 21 岁对象')}</div>
               <div class="county-choices">
@@ -2324,7 +2471,7 @@
               ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)} · ${row.visibility==='public'?'公开':'私下'}</span>
                 <button type="button" class="btn-subtle" data-a5-gather-join="${esc(row.id)}">参加</button>
                 <button type="button" class="btn-subtle" data-a5-gather-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待参加的聚会邀请。</p>'}
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <label>形式 <select data-a5-gather-vis><option value="private">私下</option><option value="public">公开</option></select></label>
               <label>伴侣 <select data-a5-gather-partner><option value="no">不带伴侣</option><option value="yes">带伴侣</option></select></label>
               <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 21 岁对象')}</div>
@@ -2346,7 +2493,7 @@
           const partnerPick=`<label>伴侣 <select data-a5-group-partner><option value="no">不带伴侣</option><option value="yes">带伴侣参加</option></select></label>`;
           if(spec?.size==='manyToOne'){
             body+=`<p class="item-desc">多对一：多名满 21 岁角色对应一名满 21 岁对象。可选带伴侣参加。带上的伴侣必须满 21 岁并同意。所有人都要同意。任一方可拒绝或中途停下。不会默认成功。</p>
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               ${partnerPick}
               <div class="a5-pick"><p class="item-desc">对应对象</p>${pickList(peerList,'target','暂无满 21 岁对象')}</div>
               <div class="a5-pick"><p class="item-desc">多方一侧</p>${pickList(peerList,'interact','暂无满 21 岁对象')}</div>
@@ -2356,7 +2503,7 @@
               </div>`;
           }else if(spec?.size==='manyToMany'){
             body+=`<p class="item-desc">多对多：双方各有多人。所有相关人都必须满 21 岁且都同意。任一方可拒绝或中途停下。不会默认成功。</p>
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               ${partnerPick}
               <p class="item-desc">本方再选至少一人；带伴侣时本方可只带伴侣。</p>
               <div class="a5-pick"><p class="item-desc">本方</p>${pickList(peerList,'own','暂无满 21 岁对象')}</div>
@@ -2368,7 +2515,7 @@
               </div>`;
           }else if(spec?.size==='swap'){
             body+=`<p class="item-desc">交换：各方都满 21 岁且都同意才开始。可选带伴侣参加。带上的伴侣必须满 21 岁并同意。任一方可拒绝或中途停下。不会默认成功。</p>
-              <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+              ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               ${partnerPick}
               <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList.filter(p=>p.id!==partner?.id),'interact','暂无满 21 岁对象')}</div>
               <div class="county-choices">
@@ -2377,7 +2524,7 @@
               </div>`;
           }else{
             body+=`<p class="item-desc">${esc(spec?.name||'互动')} · 对方可以拒绝。${spec?.size==='multi'?'任一人拒绝则该次停止。':spec?.needPartner?'对象为现任伴侣。':''}</p>
-            <label>场所 <select data-a5-interact-venue>${venueOpts}</select></label>
+            ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
             ${spec?.size==='multi'||spec?.size==='pair'?`<div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 21 岁对象')}</div>`:spec?.needPartner?'':`<div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>`}
             <div class="county-choices">
               <button type="button" class="btn-subtle" data-a5-interact-invite>发出邀请</button>
@@ -2394,17 +2541,19 @@
           <button type="button" class="btn-subtle" data-a5-round="leave">离开</button>
           <button type="button" class="btn-subtle" data-a5-round="cancel">取消回合</button>
         </div>
-        <p class="item-desc">按已接受分类进行。未接受的分类不会出现。</p>
+        <p class="item-desc">按已接受分类进行。未接受的分类不会出现。可一次多选。</p>
         <div class="a5-pick"><p class="item-desc">约人时先选对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
-        <div class="a5-list">${(venue?.cats||[]).filter(c=>cats.includes(c)).map(c=>`<div class="a5-row"><span>${esc(categoryNames[c])} · 经验 ${level(a.id,c)} · 已完成 ${categoryTimes(a.id,c)} 次${preferred(a.id).includes(c)?' · 偏好':''}${training(a.id,c)?' · 在学':''}</span>
-          <button type="button" class="btn-subtle" data-a5-cat="${esc(c)}">独自进行</button>
-          <button type="button" class="btn-subtle" data-a5-cat-peer="${esc(c)}">约人确认</button></div>`).join('')||'<p class="item-desc">当前接受范围里没有本场所可用分类，可先改分类，或只停留。</p>'}</div>`;
+        ${catPick('data-a5-venue-cat',(venue?.cats||[]).filter(c=>cats.includes(c)))}
+        ${previewMarkup()}
+        <div class="county-choices">
+          <button type="button" class="btn-subtle" data-a5-venue-solo disabled>确认并结算</button>
+          <button type="button" class="btn-subtle" data-a5-venue-peer disabled>确认并结算</button>
+        </div>`;
       }
     }else if(!roundGroup){
       const groups=[['practice','分类练习','独自练习或约人'],['venue','场所','各场所回合'],['meet','约法','私约、公约和其他约法'],['interact','互动','聊天、同行、聚会和比赛'],['people','对象','先看可约的人'],['after','事后','后续、来信和今晚计划'],['pact','约定与线上','伴侣约定、cosplay、线上约']];
       body+=`<p class="item-desc">先选一组，再看这一组里的项目。每天每类一次。拒绝后当天不能再约同一人。</p>
         <div class="a5-group-grid">${groups.map(([id,label,hint])=>`<button type="button" class="btn-subtle a5-group-btn" data-a5-round-group="${id}"><strong>${label}</strong><small>${hint}</small></button>`).join('')}</div>`;
-      if(read().lastSettle?.summary)body+=`<p class="item-desc">上次结算：${esc(read().lastSettle.summary)}</p>`;
     }else{
       body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-back>返回本组选项</button></div>`;
       if(roundGroup==='practice')body+=`<h3>分类练习</h3>
@@ -2445,7 +2594,7 @@
           <button type="button" class="btn-subtle" data-a5-plan="online">排进今晚 · 线上约</button></div>`;
     }
     const last=read().rounds?.current;
-    if(!settleNow?.summary&&last&&last.status&&last.status!=='open')body+=`<p class="item-desc">上一回结果：${esc(last.result||last.status)}。明天可做后续，或再开新回合。</p>`;
+    if(last&&last.status&&last.status!=='open')body+=`<p class="item-desc">上一回结果：${esc(last.result||last.status)}。明天可做后续，或再开新回合。</p>`;
     if(read().relationNote?.pending)body+=`<p class="item-desc">有一项关系后果待处理：${esc(read().relationNote.kind)}。可谈心、暂停或到此为止。</p>`;
     const pendingNotes=['placeAftermath','carAftermath','foreignAftermath','kinAftermath','jobAftermath','familyAftermath','shareAftermath','gatherAftermath','contestAftermath'].filter(k=>read()[k]?.pending);
     if(pendingNotes.length)body+=`<p class="item-desc">有 ${pendingNotes.length} 项事后记录待回访。可处理到期待续，或改日再约。</p>`;
@@ -2480,22 +2629,22 @@
     root.querySelector('[data-a5-pact]')?.addEventListener('click',()=>run(startPact()));
     root.querySelector('[data-a5-pact-stop]')?.addEventListener('click',()=>run(stopPact()));
     root.querySelector('[data-a5-pact-propose]')?.addEventListener('click',()=>run(choose('propose',{pact:root.querySelector('[data-a5-pact-kind]')?.value})));
-    root.querySelector('[data-a5-interact-invite]')?.addEventListener('click',()=>{rememberChecks();run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value||pickSel.peer,peerIds:pickSel.interact.length?pickSel.interact:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)}));});
-    root.querySelector('[data-a5-group-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,withPartner:root.querySelector('[data-a5-group-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked, [data-a5-own-peer]:checked')].map(el=>el.value),otherIds:[...root.querySelectorAll('[data-a5-other-peer]:checked')].map(el=>el.value),targetId:root.querySelector('[data-a5-one-target]')?.value||''})));
-    root.querySelector('[data-a5-gather-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,visibility:root.querySelector('[data-a5-gather-vis]')?.value,withPartner:root.querySelector('[data-a5-gather-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
+    root.querySelector('[data-a5-interact-invite]')?.addEventListener('click',()=>{rememberChecks();run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),peerId:root.querySelector('[data-a5-peer]')?.value||pickSel.peer,peerIds:pickSel.interact.length?pickSel.interact:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)}));});
+    root.querySelector('[data-a5-group-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),withPartner:root.querySelector('[data-a5-group-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked, [data-a5-own-peer]:checked')].map(el=>el.value),otherIds:[...root.querySelectorAll('[data-a5-other-peer]:checked')].map(el=>el.value),targetId:root.querySelector('[data-a5-one-target]')?.value||''})));
+    root.querySelector('[data-a5-gather-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),visibility:root.querySelector('[data-a5-gather-vis]')?.value,withPartner:root.querySelector('[data-a5-gather-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
     root.querySelectorAll('[data-a5-gather-join]').forEach(btn=>btn.onclick=()=>run(choose('join',{inviteId:btn.dataset.a5GatherJoin})));
     root.querySelectorAll('[data-a5-gather-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5GatherDecline})));
-    root.querySelector('[data-a5-contest-register]')?.addEventListener('click',()=>run(choose('register',{venue:root.querySelector('[data-a5-interact-venue]')?.value,visibility:root.querySelector('[data-a5-contest-vis]')?.value,peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
-    root.querySelector('[data-a5-contest-watch]')?.addEventListener('click',()=>run(choose('watch',{venue:root.querySelector('[data-a5-interact-venue]')?.value,visibility:root.querySelector('[data-a5-contest-vis]')?.value})));
+    root.querySelector('[data-a5-contest-register]')?.addEventListener('click',()=>run(choose('register',{venue:chosen(root,'[data-a5-interact-venue]'),visibility:root.querySelector('[data-a5-contest-vis]')?.value,peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
+    root.querySelector('[data-a5-contest-watch]')?.addEventListener('click',()=>run(choose('watch',{venue:chosen(root,'[data-a5-interact-venue]'),visibility:root.querySelector('[data-a5-contest-vis]')?.value})));
     root.querySelectorAll('[data-a5-contest-join]').forEach(btn=>btn.onclick=()=>run(choose('join',{inviteId:btn.dataset.a5ContestJoin})));
     root.querySelectorAll('[data-a5-contest-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5ContestDecline})));
-    root.querySelector('[data-a5-family-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
-    root.querySelector('[data-a5-share-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,peerIds:[...root.querySelectorAll('[data-a5-share-peer]:checked')].map(el=>el.value)})));
-    root.querySelector('[data-a5-car-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:root.querySelector('[data-a5-interact-venue]')?.value,withPartner:root.querySelector('[data-a5-car-mode]')?.value==='partner',peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-family-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
+    root.querySelector('[data-a5-share-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),peerIds:[...root.querySelectorAll('[data-a5-share-peer]:checked')].map(el=>el.value)})));
+    root.querySelector('[data-a5-car-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),withPartner:root.querySelector('[data-a5-car-mode]')?.value==='partner',peerId:root.querySelector('[data-a5-peer]')?.value})));
     root.querySelector('[data-a5-place-invite]')?.addEventListener('click',()=>run(choose('invite',{meetStyle:root.querySelector('[data-a5-place-style]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
-    root.querySelector('[data-a5-foreign-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-foreign-channel]')?.value,meetStyle:root.querySelector('[data-a5-foreign-style]')?.value,venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
-    root.querySelector('[data-a5-kin-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-kin-channel]')?.value,meetStyle:root.querySelector('[data-a5-kin-style]')?.value,venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
-    root.querySelector('[data-a5-job-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-job-channel]')?.value,meetStyle:root.querySelector('[data-a5-job-style]')?.value,venue:root.querySelector('[data-a5-interact-venue]')?.value,peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-foreign-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-foreign-channel]')?.value,meetStyle:root.querySelector('[data-a5-foreign-style]')?.value,venue:chosen(root,'[data-a5-interact-venue]'),peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-kin-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-kin-channel]')?.value,meetStyle:root.querySelector('[data-a5-kin-style]')?.value,venue:chosen(root,'[data-a5-interact-venue]'),peerId:root.querySelector('[data-a5-peer]')?.value})));
+    root.querySelector('[data-a5-job-invite]')?.addEventListener('click',()=>run(choose('invite',{channel:root.querySelector('[data-a5-job-channel]')?.value,meetStyle:root.querySelector('[data-a5-job-style]')?.value,venue:chosen(root,'[data-a5-interact-venue]'),peerId:root.querySelector('[data-a5-peer]')?.value})));
     root.querySelectorAll('[data-a5-family-join]').forEach(btn=>btn.onclick=()=>run(choose('join',{inviteId:btn.dataset.a5FamilyJoin})));
     root.querySelectorAll('[data-a5-family-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5FamilyDecline})));
     root.querySelector('[data-a5-cosplay]')?.addEventListener('click',()=>run(startCosplay()));
@@ -2511,31 +2660,33 @@
       const peer=root.querySelector('[data-a5-peer]')?.value||'';
       run(choose(btn.dataset.a5Round,{peerId:peer}));
     });
-    root.querySelectorAll('[data-a5-cat]').forEach(btn=>btn.onclick=()=>run(choose('category',{category:btn.dataset.a5Cat})));
-    root.querySelectorAll('[data-a5-cat-peer]').forEach(btn=>btn.onclick=()=>{
-      const cat=btn.dataset.a5CatPeer;
-      const peer=root.querySelector('[data-a5-peer]')?.value||'';
-      run(choose('category',{category:cat,peerId:peer}));
-    });
+    const picked=(attr)=>[...root.querySelectorAll('['+attr+']:checked')].map(el=>el.value);
+    const refreshPreview=()=>{rememberChecks();fillPreview(root,openRound());};
+    root.querySelectorAll('[data-a5-meet-venue],[data-a5-meet-cat],[data-a5-venue-cat],[data-a5-cos-venue],[data-a5-cos-cat],[data-a5-online-cat],[data-a5-meet-peer],[data-a5-pick-one]').forEach(el=>el.addEventListener('change',refreshPreview));
+    root.querySelector('#a5DeskConfirm')?.addEventListener('change',()=>fillPreview(root,openRound()));
+    fillPreview(root,openRound());
+    root.querySelector('[data-a5-venue-solo]')?.addEventListener('click',()=>run(choose('category',{categories:picked('data-a5-venue-cat')})));
+    root.querySelector('[data-a5-venue-peer]')?.addEventListener('click',()=>run(choose('category',{categories:picked('data-a5-venue-cat'),peerId:root.querySelector('[data-a5-peer]')?.value||pickSel.peer||''})));
     root.querySelector('[data-a5-meet-invite]')?.addEventListener('click',()=>{
       rememberChecks();
       const peerIds=pickSel.meet.length?pickSel.meet:[...root.querySelectorAll('[data-a5-meet-peer]:checked')].map(el=>el.value);
-      run(choose('invite',{venue:root.querySelector('[data-a5-meet-venue]')?.value,category:root.querySelector('[data-a5-meet-cat]')?.value,peerIds}));
+      run(choose('invite',{venue:chosen(root,'[data-a5-meet-venue]'),categories:picked('data-a5-meet-cat'),peerIds}));
     });
     root.querySelector('[data-a5-cos-shop]')?.addEventListener('click',()=>run(choose('shop')));
     root.querySelector('[data-a5-cos-invite]')?.addEventListener('click',()=>run(choose('invite',{
-      role:root.querySelector('[data-a5-cos-role]')?.value,
-      venue:root.querySelector('[data-a5-cos-venue]')?.value,
-      category:root.querySelector('[data-a5-cos-cat]')?.value,
-      peerId:root.querySelector('[data-a5-peer]')?.value
+      role:chosen(root,'[data-a5-cos-role]'),
+      venue:chosen(root,'[data-a5-cos-venue]'),
+      categories:picked('data-a5-cos-cat'),
+      peerId:root.querySelector('[data-a5-peer]')?.value||pickSel.peer||''
     })));
     root.querySelector('[data-a5-online-invite]')?.addEventListener('click',()=>run(choose('invite',{
-      mode:root.querySelector('[data-a5-online-mode]')?.value,
-      category:root.querySelector('[data-a5-online-cat]')?.value,
-      peerId:root.querySelector('[data-a5-peer]')?.value
+      mode:chosen(root,'[data-a5-online-mode]'),
+      categories:picked('data-a5-online-cat'),
+      peerId:root.querySelector('[data-a5-peer]')?.value||pickSel.peer||''
     })));
-    root.querySelectorAll('[data-a5-online-accept]').forEach(btn=>btn.onclick=()=>run(choose('accept',{inviteId:btn.dataset.a5OnlineAccept,category:root.querySelector('[data-a5-online-cat]')?.value})));
+    root.querySelectorAll('[data-a5-online-accept]').forEach(btn=>btn.onclick=()=>run(choose('accept',{inviteId:btn.dataset.a5OnlineAccept,categories:picked('data-a5-online-cat')})));
     root.querySelectorAll('[data-a5-online-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5OnlineDecline})));
+    showDeskSettle();
   }
   function openVenue(kind){
     const out=start(kind);

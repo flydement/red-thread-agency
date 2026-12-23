@@ -1,4 +1,6 @@
 .a5-desk{min-width:0;overflow-wrap:anywhere}
+.n2-own-profile .profile-modal-head,.modal-sheet.n2-own-profile .profile-modal-head{position:relative}
+.n2-profile-close{position:absolute;top:0;right:0;z-index:2;min-height:44px}
 .a5-tabs{margin:8px 0 12px}
 .a5-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0}
 .a5-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;border-bottom:1px solid #e1d4c1;padding:6px 0}
@@ -19,9 +21,15 @@
 .a5-pick-meta{display:flex;flex-direction:column;min-width:0}
 .a5-pick-meta small{color:#6b5b4b}
 .a5-pick-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 10px}
-.a5-settle{margin:10px 0;padding:8px 10px;border:1px solid #e1d4c1;border-radius:8px;background:#fffaf3}
-.a5-settle h3{margin:0 0 6px}
-.a5-settle p{margin:2px 0}
+.a5-preview{margin:10px 0;padding:8px;border:1px solid #e1d4c1;border-radius:8px;background:#fffaf3}
+.a5-confirm-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.a5-choice{margin:8px 0}
+.a5-chip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.a5-chip{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 8px;border:1px solid #e1d4c1;border-radius:8px;background:#fffaf3}
+.a5-chip:has(input:checked){border-color:#b8252a;background:rgba(184,37,42,.08)}
+.a5-chip input{margin:0;flex:none}
+.a5-desk select{width:100%;min-height:44px;border:1px solid #e1d4c1;border-radius:8px;background:#fffaf3;padding:6px 8px}
+@media(max-width:420px){.a5-chip-grid{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:760px){.a5-pick-list{grid-template-columns:repeat(2,minmax(0,1fr))}.a5-group-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .a5-urge{margin:8px 0;padding:8px 0;border-bottom:1px solid #e1d4c1}
 .a5-desk .a5-list{grid-template-columns:minmax(0,1fr)}

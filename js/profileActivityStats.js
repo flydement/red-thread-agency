@@ -21,6 +21,8 @@
     const s=eng.state;
     const live=window.FamilyLife?.roster?.(eng,{includeOrdained:true})?.get(id)?.[0];
     if(live)return live;
+    const looked=window.N2?.lookup?.(id);
+    if(looked)return looked;
     for(const p of [...rows(s.members),...rows(s.walkIns),...rows(s.independentChildren).map(r=>r?.person),
       ...Object.values(s.sceneCandidates||{}).flatMap(rows)])if(p?.id===id)return p;
     for(const m of rows(s.marriages))
@@ -226,7 +228,8 @@
       ['a5-exp','安排台经验度',deskCount('exp',0)],
       ['a5-category-times','安排台分类次数',deskCount('categoryTimes',0)],
       ['a5-people','安排台参与人数',deskCount('people',0)],
-      ['a5-times','安排台次数',deskCount('times',deskCount('rounds',stampCount(deskRec.practice)+stampCount(deskRec.meets)+stampCount(deskRec.interacts)+stampCount(deskRec.venueDone)))]
+      ['a5-times','安排台次数',deskCount('times',deskCount('rounds',stampCount(deskRec.practice)+stampCount(deskRec.meets)+stampCount(deskRec.interacts)+stampCount(deskRec.venueDone)))],
+      ...Object.entries(deskStats.categoryCounts&&typeof deskStats.categoryCounts==='object'?deskStats.categoryCounts:{}).filter(([,qty])=>n(qty)>0).map(([cat,qty])=>['a5-cat-'+cat,'安排台·'+((window.A5PlayRounds?.categoryNames||{})[cat]||cat),n(qty)])
     ]);
     const viewer=window.N2?.selectedId?.();
     const contest=!viewer||viewer===id?window.M3Experience?.contestStats(eng,id):null;
