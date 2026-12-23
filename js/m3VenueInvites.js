@@ -38,6 +38,7 @@
   // save graph and restore its object identities if the single write fails.
   function saveAction(e,run,failure='存档未写入，本次邀约和相关数值均未变动。'){
     const state=e.state,seen=new WeakSet(),before=[],queue=[state],uid=e.uid;
+    const restoreNotes=window.R4DailyPanel?.checkpointNotes?.(state.n2?.profiles);
     while(queue.length){
       const object=queue.pop();
       if(!object||typeof object!=='object'||seen.has(object))continue;
@@ -53,7 +54,7 @@
         for(const key of Reflect.ownKeys(object))if(!Object.hasOwn(properties,key))delete object[key];
         Object.defineProperties(object,properties);
       }
-      e.state=state;e.uid=uid;window.R4Index?.invalidate?.(e);
+      e.state=state;e.uid=uid;restoreNotes?.();window.R4Index?.invalidate?.(e);
     };
     try{
       const out=run();

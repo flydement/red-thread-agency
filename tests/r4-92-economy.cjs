@@ -44,6 +44,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await page.evaluate(()=>{N2Town.travel('market');M3Desk.open('enterprise');});await page.locator('[data-r487-action="open"]').click();
    assert.equal(await page.locator('[data-r492-periods]').count(),0);assert(await page.locator('[data-r487-action="open"]').isDisabled());
    await page.evaluate(()=>{N2.select(GameUI,'econ-b');M3Desk.open('enterprise');});assert.equal(await page.locator('[data-r492-custom]').count(),0);
+   const journal=await page.evaluate(()=>{
+    const p=N2.profile('econ-a'),e=GameEngine,save=N2.save;
+    N2.save=()=>false;
+    const failed=M3VenueInvites.saveAction(e,()=>{N2.pay(12,'econ-a',{source:'personal',ledger:'enterprise_cost'});return {ok:true};});
+    N2.save=save;N2.pay(12,'econ-a',{source:'personal'});N2.save();
+    const unrelated=p.r4Wallet81.rows[0];
+    N2.credit(17,'econ-a',{source:'personal',ledger:'work'});N2.save=()=>false;
+    M3VenueInvites.saveAction(e,()=>{N2.pay(12,'econ-a',{source:'personal',ledger:'housing'});return {ok:true};});
+    N2.save=save;N2.save();
+    return {failed,unrelated,previous:p.r4Wallet81.rows[0]};
+   });
+   assert.equal(journal.failed.ok,false);assert.equal(journal.unrelated.kind,'other');assert.equal(journal.unrelated.delta,-12);
+   assert.equal(journal.previous.kind,'work');assert.equal(journal.previous.delta,17);
    assert.deepEqual(errors,[]);await page.close();console.log('PASS R4.92',width,height,'read-only forecast, budget totals, custom quantity, atomic rollback, actual stock, actor isolation');
   }
  }finally{await browser.close();}
