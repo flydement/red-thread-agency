@@ -95,7 +95,7 @@
     ['places','场所一览'],['play','玩法'],['schedule','日程'],['category','分类'],
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
-  let safeTable=false,activeTab='home',activeGroup='';
+  let safeTable=false,activeTab='home',activeGroup='daily';
   const groups=[
     ['daily','日常',['home','will','week','schedule','goal','ledger']],
     ['meet','约法',['round']],
@@ -732,7 +732,7 @@
   }
   function setGroup(id){
     const row=groups.find(([key])=>key===id);
-    if(!row){activeGroup='';return;}
+    if(!row){activeGroup='daily';activeTab='home';return;}
     activeGroup=id;
     activeTab=row[2][0];
     if(id==='meet'){activeTab='round';window.A5PlayRounds?.setRoundGroup?.('meet');}
@@ -741,14 +741,14 @@
     if(id==='place')window.A5PlayRounds?.setRoundGroup?.('');
   }
   function tabNav(){
-    if(!activeGroup){
-      return `<div class="a5-group-grid">${groups.map(([id,label])=>
-        `<button type="button" class="btn-subtle a5-group-btn" data-a5-group="${id}"><strong>${label}</strong><small>${esc(({daily:'意愿、日程和目标',meet:'私约、公约和其他约法',interact:'聊天、同行、聚会和比赛',place:'今晚场所和场所回合',people:'伴侣、关系和可约对象',after:'事后、来信和收集'})[id]||'点进后再选')}</small></button>`).join('')}</div>`;
-    }
+    if(!activeGroup){activeGroup='daily';activeTab='home';}
+    const hints={daily:'今天能玩什么',meet:'私约和其他约法',interact:'聊天、聚会和比赛',place:'今晚场所',people:'对象和分类',after:'事后和收集'};
+    const groupBar=`<div class="a5-group-nav">${groups.map(([id,label])=>
+      `<button type="button" class="${activeGroup===id?'btn-primary':'btn-subtle'}" data-a5-group="${id}"><strong>${label}</strong><small>${esc(hints[id]||'')}</small></button>`).join('')}</div>`;
     const row=groups.find(([id])=>id===activeGroup);
     const inner=(row?.[2]||[]).map(id=>tabs.find(([key])=>key===id)).filter(Boolean);
-    if(inner.length<=1)return `<div class="county-choices a5-tabs"><button type="button" class="btn-subtle" data-a5-group="">返回分组</button></div>`;
-    return `<div class="county-choices a5-tabs"><button type="button" class="btn-subtle" data-a5-group="">返回分组</button>${inner.map(([id,label])=>
+    if(inner.length<=1)return groupBar;
+    return `${groupBar}<div class="a5-tabs">${inner.map(([id,label])=>
       `<button type="button" class="${activeTab===id?'btn-primary':'btn-subtle'}" data-a5-tab="${id}">${label}</button>`).join('')}</div>`;
   }
   function renderHome(a,rec,used,board){
@@ -761,14 +761,14 @@
       ['people','先看对象','对象','先看满 21 岁对象的头像和资料，再决定约谁。','可进入']
     ];
     const paused=pausedFor(a.id);
-    return `<p class="item-desc">今天能玩的安排都在下面。点一项就进入，不用先在清单里找。${paused?'本周处于处理期，只保留谈心。':''}</p>
-      <p class="item-desc">精力 ${N().getEnergy?.(a.id)??'-'} · 今日主事件 ${used?esc(mainKinds[used.kind]||used.kind):'尚未使用'} · 酒店 ${esc(hotelState())}</p>
+    return `<p class="item-desc">点下面一项就能进入。对方可以拒绝，你也可以取消。${paused?'本周处于处理期，只保留谈心。':''}</p>
+      <div class="a5-status"><span>精力 ${N().getEnergy?.(a.id)??'-'}</span><span>主事件 ${used?esc(mainKinds[used.kind]||used.kind):'尚未使用'}</span><span>酒店 ${esc(hotelState())}</span></div>
       <div class="a5-play-grid">${plays.map(([id,title,where,how,state])=>`<article class="a5-play-card">
         <strong>${title}</strong><small>${where} · ${state}</small><p>${how}</p>
         <button type="button" class="btn-subtle" data-a5-enter="${id}" ${paused&&id!=='interact'?'disabled':''}>进入${title}</button>
       </article>`).join('')}</div>
       <section class="a5-after-note"><strong>完成后会怎样</strong>
-        <p>先看到预计与实际的精力、金钱、健康、次数和经验。再给出满意度、体验和对方是否愿意再约。次数写入个人统计。可复盘、改日或到此为止。</p>
+        <p>先看预计消耗，确认后给出实际获得、消耗、满意度和是否再约。次数写入个人统计。结算里可直接复盘、改日或到此为止。</p>
       </section>
       ${rec.lastSettle?.reviewPending?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button></div>':''}
       ${board&&!board.none?`<p class="item-desc">现任：${esc(board.other?.name||'未登记')} · 留白 ${board.space||0} 天</p>`:''}
@@ -931,11 +931,14 @@
       partner:()=>renderPartner(board),ledger:renderLedger,relation:renderRelation,venue:()=>renderVenue(a),places:renderPlaces,play:renderPlay,schedule:renderSchedule,category:renderCategory,after:()=>renderAfter(rec),
       round:()=>window.A5PlayRounds?.markup?.()||'<p class="item-desc">回合模块未加载。</p>',
       letter:renderLetters,career:renderCareer,goal:renderGoal,collect:()=>renderCollect(rec)}[activeTab]||(()=>renderHome(a,rec,used,board));
+    if(!activeGroup){activeGroup='daily';activeTab='home';}
     root.innerHTML=`<section class="a5-desk" aria-label="成人安排台">
-      <h2 class="section-heading">安排台 · 满 21 岁</h2>
-      <p class="item-desc">只整理意愿、时段、确认、后果和收集。新入口不对未满 21 岁开放。红娘不能代为同意。</p>
+      <header class="a5-desk-head">
+        <h2 class="section-heading">安排台 · 满 21 岁</h2>
+        <p class="item-desc">只对满 21 岁开放。红娘不能代为同意。</p>
+      </header>
       ${tabNav()}
-      ${activeGroup?body():'<p class="item-desc">先选一组：日常、约法、互动、场所、对象、事后。点进去再看细化选项。</p>'}
+      ${body()}
       <p class="item-desc" id="a5DeskFeedback" role="status"></p>
     </section>`;
     if(typeof root.querySelectorAll!=='function')return;
@@ -1050,5 +1053,6 @@
     noteOrdinary,noteBookingMeet,noteBathCare,noteCompanionSocial,noteNeighborSocial,
     ticketSocial:()=>{const a=actor();if(applies(a))stamp(a.id,'ticket-social');},
     safeTableOn,guardAnonymous,noteAnonymous,clearSafeTable,noteLetter,noteRadioBroadcast,radioMarkup,bindRadio,
-    render,renderOffice,venueState,mainToday,read,chooseAftermath,startPause,claimStamp,setTab};
+    render,renderOffice,venueState,mainToday,read,chooseAftermath,startPause,claimStamp,setTab,setGroup,
+    refresh(){const root=document.getElementById('a5DeskRoot');if(root)render(root);}};
 })();

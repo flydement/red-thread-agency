@@ -133,7 +133,8 @@
   }
   function catPick(attr,cats){
     if(!cats.length)return `<p class="item-desc">没有已接受的分类。可先到分类页保存接受范围。</p>`;
-    return `<div class="a5-choice"><p class="item-desc">分类 · 可多选，只显示已接受的分类</p><div class="a5-chip-grid">${cats.map((c,i)=>`<label class="a5-chip"><input type="checkbox" ${attr} value="${esc(c)}"${i===0?' checked':''}><span>${esc(categoryNames[c])}</span></label>`).join('')}</div></div>`;
+    const hidden=deskCats.filter(c=>!cats.includes(c));
+    return `<div class="a5-choice"><p class="item-desc">分类 · 可多选，只显示已接受的分类</p><div class="a5-chip-grid">${cats.map((c,i)=>`<label class="a5-chip"><input type="checkbox" ${attr} value="${esc(c)}"${i===0?' checked':''}><span>${esc(categoryNames[c])}</span></label>`).join('')}</div>${hidden.length?`<p class="item-desc">还有 ${hidden.length} 项未接受，可到分类页保存后再选。</p>`:''}</div>`;
   }
   function preferred(id){
     const list=window.M386ExperienceDetails?.preference?.(E(),id);
@@ -179,9 +180,19 @@
   }
   function personLine(p){
     const gender=p.gender==='F'?'女':p.gender==='M'?'男':'';
-    const rel=N().status?.(p.id)||'';
     const known=N().known?.(p.id)?'已认识':'未深交';
-    return [p.age+' 岁',gender,p.job||'',p.district||'',rel,known].filter(Boolean).join(' · ');
+    return [p.age+' 岁',gender,p.job||'',known].filter(Boolean).join(' · ');
+  }
+  function venueFee(id){return id==='hotel'?80:id==='club'?40:20;}
+  function venueChoices(ids){
+    return (ids||[]).filter(id=>venues[id]&&(venues[id].period==null||S().period===venues[id].period)).map(id=>({id,label:venues[id].name+' · ¥'+venueFee(id)}));
+  }
+  function stepBlock(n,title,inner){
+    return `<section class="a5-step"><p class="a5-step-title"><span>${n}</span>${esc(title)}</p>${inner}</section>`;
+  }
+  function refreshDesk(){
+    window.A5AdultDesk?.setTab?.('round');
+    window.A5AdultDesk?.refresh?.();
   }
   function pickList(list,kind,empty){
     const rows=Array.isArray(list)?list:[];
@@ -575,7 +586,7 @@
     for(const row of expAfter.list){
       const before=expBefore.list.find(item=>item.cat===row.cat)||{times:0,level:0};
       gain.push([categoryNames[row.cat]||row.cat,'+'+Math.max(0,row.times-before.times)+' 次']);
-      gain.push([(categoryNames[row.cat]||row.cat)+'经验',before.level+' → '+row.level]);
+      if(row.level!==before.level)gain.push([(categoryNames[row.cat]||row.cat)+'经验',before.level+' → '+row.level]);
     }
     gain.push(['经验指数',expAfter.index>=expBefore.index?'+'+(expAfter.index-expBefore.index)+' 点':String(expAfter.index)]);
     gain.push(['安排台经验度',String(expAfter.index||expAfter.level||0)]);
@@ -618,11 +629,12 @@
     const settle=read().lastSettle;
     if(!settle?.receipt||settle.closed)return;
     document.getElementById('m3186Settlement')?.remove();
+    document.getElementById('a5SettleMask')?.remove();
     const el=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
-    const receipt=el('aside');receipt.id='m3186Settlement';receipt.setAttribute('aria-label','安排台结算');
+    const receipt=el('aside');receipt.id='m3186Settlement';receipt.classList.add('a5-settle-sheet');receipt.setAttribute('aria-label','安排台结算');
     const head=el('header'),status=el('h2','安排台结算'),close=el('button','收起');
     close.type='button';close.className='btn-subtle';close.setAttribute('aria-label','收起结算');
-    const dismiss=()=>{const row=edit();if(row.lastSettle)row.lastSettle.closed=true;receipt.remove();};
+    const dismiss=()=>{const row=edit();if(row.lastSettle)row.lastSettle.closed=true;receipt.remove();document.getElementById('a5SettleMask')?.remove();};
     close.onclick=dismiss;head.append(status,close);receipt.append(head);
     const grid=el('div');grid.className='m3186-settlement-columns';
     for(const [title,rows] of [['获得',settle.receipt.gain],['消耗',settle.receipt.spent],['本次评分',settle.receipt.score]]){
@@ -643,14 +655,19 @@
       compare.append(list);receipt.append(compare);
     }
     const actions=el('div');actions.className='county-choices';
-    const review=el('button','复盘这次安排');review.type='button';review.className='btn-subtle';
-    review.onclick=()=>{dismiss();};
+    const review=el('button','复盘这次安排');review.type='button';review.className='btn-primary';
+    review.onclick=()=>{
+      dismiss();
+      const out=startReview();
+      window.GameUI?.toast?.(out.msg,out.ok?'jade':'warn');
+      if(out.ok)refreshDesk();
+    };
     const stats=el('button','查看次数统计');stats.type='button';stats.className='btn-subtle';
     stats.onclick=()=>{dismiss();window.N2?.openOwnProfile?.(window.GameUI);};
     actions.append(review,stats);receipt.append(actions);
-    const overlay=document.getElementById('modalOverlay'),sheet=document.getElementById('modalSheet');
-    if(sheet&&overlay&&!overlay.classList.contains('is-hidden')){close.textContent='收起';receipt.classList.add('m3186-settlement-inline');sheet.prepend(receipt);}
-    else document.body.append(receipt);
+    const mask=el('div');mask.id='a5SettleMask';mask.className='a5-settle-mask';
+    mask.onclick=dismiss;
+    document.body.append(mask,receipt);
   }
   function previewPlan(cur,venueId,cats,peerIds){
     const a=actor();
@@ -686,10 +703,11 @@
     const quote=root.querySelector('#a5DeskQuote');
     const confirmed=[...root.querySelectorAll('[data-a5-self-confirm]:checked')].length;
     const needed=1+plan.peersNow.length;
-    if(quote)quote.textContent=(cur.kind==='meet'&&!peerIds.length?'请先选择对象 · ':'')+'预计完成 '+plan.items+' 项 · 预计收入 ¥'+plan.income+' · 预计消耗 ¥'+plan.fee+' · 本人确认 '+confirmed+'/'+needed+(cats.length?' · '+catLabel(cats):'');
+    const wait=!cats.length?'请先选择分类':(cur.kind==='meet'&&!peerIds.length?'请先选择对象':confirmed<needed?'请勾选各方确认':'可以确认并结算');
+    if(quote)quote.textContent=wait+' · 预计完成 '+plan.items+' 项 · 预计消耗 精力 '+plan.energyCost+' 点'+(plan.fee?'、¥'+plan.fee:'')+' · 确认 '+confirmed+'/'+needed+(cats.length?' · '+catLabel(cats):'');
     const cols=root.querySelector('#a5DeskPreviewCols');
     if(cols){
-      const gain=[['预计完成',plan.items+' 项'],...cats.map(cat=>[categoryNames[cat]||cat,'+1 次']),['预计收入','¥'+plan.income]];
+      const gain=[['安排台次数','+1 次'],['参与人数',String(plan.people.length)+' 人'],...cats.map(cat=>[categoryNames[cat]||cat,'+1 次']),['经验指数','完成后增加']];
       const spent=[['精力','−'+plan.energyCost+' 点'],['个人钱包',plan.fee?'−¥'+plan.fee:'不扣费']];
       cols.innerHTML=[['预计获得',gain],['预计消耗',spent]].map(([title,rows])=>`<section><h3>${title}</h3><dl>${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`).join('');
     }
@@ -699,13 +717,15 @@
     if(list){
       const keep=new Set([...list.querySelectorAll('[data-a5-self-confirm]:checked')].map(el=>el.value));
       list.innerHTML=`<label class="a5-chip"><input type="checkbox" data-a5-self-confirm value="${esc(actor()?.id||'')}"${keep.has(actor()?.id)?' checked':''}><span>${esc(actor()?.name||'本人')} · 本人确认</span></label>`+
-        plan.peersNow.map(p=>`<label class="a5-chip"><input type="checkbox" data-a5-self-confirm value="${esc(p.id)}"${keep.has(p.id)?' checked':''}><span>${esc(p.name)} · 本人确认</span></label>`).join('');
+        plan.peersNow.map(p=>`<label class="a5-chip"><input type="checkbox" data-a5-self-confirm value="${esc(p.id)}"${keep.has(p.id)?' checked':''}><span>${esc(p.name)} · 对方确认</span></label>`).join('');
     }
     const ready=confirmed===needed&&(cur.kind==='meet'?peerIds.length>0:true)&&cats.length>0;
     root.querySelectorAll('[data-a5-meet-invite],[data-a5-venue-solo],[data-a5-venue-peer],[data-a5-cos-invite],[data-a5-online-invite]').forEach(btn=>{
       if(btn.matches('[data-a5-venue-solo]'))btn.disabled=!(cats.length&&root.querySelector('[data-a5-self-confirm][value="'+(actor()?.id||'')+'"]:checked'));
       else btn.disabled=!ready;
-      if(btn.matches('[data-a5-meet-invite],[data-a5-cos-invite],[data-a5-online-invite],[data-a5-venue-solo],[data-a5-venue-peer]'))btn.textContent='确认并结算';
+      if(btn.matches('[data-a5-venue-solo]'))btn.textContent='独自确认并结算';
+      else if(btn.matches('[data-a5-venue-peer]'))btn.textContent='约人确认并结算';
+      else if(btn.matches('[data-a5-meet-invite],[data-a5-cos-invite],[data-a5-online-invite]'))btn.textContent='确认并结算';
     });
   }
   function choosePractice(cur,action,extra){
@@ -2295,7 +2315,7 @@
       body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-urge-on>记下性瘾状态 · 满 21 岁</button></div>`;
     }
     if(cur){
-      const title=cur.kind==='practice'?'分类练习 · '+(categoryNames[cur.category]||''):cur.kind==='follow'?'到期待续':cur.kind==='letter'?'来信回合':cur.kind==='meet'?(meetKinds[cur.meet]?.name||'约法'):cur.kind==='cosplay'?'cosplay 回合':cur.kind==='online'?'线上约':cur.kind==='urge'?'冲动处理':cur.kind==='pact'?'伴侣约定':cur.kind==='interact'?(interactModes[cur.mode]?.name||'互动'):(venues[cur.kind]?.name||cur.kind);
+      const title=cur.kind==='practice'?'分类练习 · '+(categoryNames[cur.category]||''):cur.kind==='follow'?'到期待续':cur.kind==='letter'?'来信回合':cur.kind==='meet'?(meetKinds[cur.meet]?.name||'约法'):cur.kind==='cosplay'?'cosplay 回合':cur.kind==='online'?'线上约':cur.kind==='urge'?'冲动处理':cur.kind==='pact'?'伴侣约定':cur.kind==='review'?'复盘':cur.kind==='interact'?(interactModes[cur.mode]?.name||'互动'):(venues[cur.kind]?.name||cur.kind);
       body+=`<p class="item-desc">进行中：${esc(title)}</p>`;
       if(cur.kind==='practice'){
         body+=`<div class="county-choices">
@@ -2312,28 +2332,28 @@
         body+=`<div class="county-choices">${Object.entries(followChoices).filter(([id])=>['visit','again','stop'].includes(id)||extra.some(([k])=>k===id)).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}</div>`;
       }else if(cur.kind==='review'){
         const peer=person(cur.peerId);
-        body+=`<p class="item-desc">复盘 ${esc(peer?.name||'这次安排')}。可以再约、改日，或到此为止。对方可以拒绝，你也可以中途停下。</p>
-          <div class="county-choices">
-            <button type="button" class="btn-subtle" data-a5-review="again">提出再约</button>
-            <button type="button" class="btn-subtle" data-a5-review="later">改日再谈</button>
-            <button type="button" class="btn-subtle" data-a5-review="stop-here">到此为止</button>
-            <button type="button" class="btn-subtle" data-a5-review="stop">中途停下</button>
-            <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
-          </div>`;
+        const last=read().lastSettle;
+        body+=`<section class="a5-review-card"><strong>复盘 ${esc(peer?.name||'这次安排')}</strong>
+          <p>上次满意度 ${esc(String(last?.score||'-'))}/5 · ${esc(last?.satisfy||'')} · ${esc(last?.experience||'')}。对方可以拒绝，你也可以中途停下。</p></section>
+          <div class="a5-play-grid">
+            <article class="a5-play-card"><strong>提出再约</strong><p>对方可以同意或谢绝。</p><button type="button" class="btn-subtle" data-a5-review="again">提出再约</button></article>
+            <article class="a5-play-card"><strong>改日再谈</strong><p>记到明天再复盘。</p><button type="button" class="btn-subtle" data-a5-review="later">改日再谈</button></article>
+            <article class="a5-play-card"><strong>到此为止</strong><p>这次安排结束。</p><button type="button" class="btn-subtle" data-a5-review="stop-here">到此为止</button></article>
+            <article class="a5-play-card"><strong>中途停下</strong><p>现在停下，不继续复盘。</p><button type="button" class="btn-subtle" data-a5-review="stop">中途停下</button></article>
+          </div>
+          <div class="county-choices"><button type="button" class="btn-subtle" data-a5-round="cancel">取消</button></div>`;
       }else if(cur.kind==='letter'){
         body+=`<div class="county-choices">${Object.entries(letterChoices).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}</div>`;
       }else if(cur.kind==='meet'){
         const spec=meetKinds[cur.meet];
-        const venueChoices=spec.venues.filter(id=>venues[id]&&(venues[id].period==null||S().period===venues[id].period)).map(id=>({id,label:venues[id].name}));
         const meetPeers=peerList.filter(p=>spec.partner!=='hide'||p.id!==partner?.id);
         body+=`<p class="item-desc">${esc(spec.name)} · 需要 ${spec.need}–${spec.max} 人${partner?' · 现任 '+esc(partner.name):''}。发出后对方仍可拒绝。</p>
-          ${chipPick('场所','data-a5-meet-venue',venueChoices)}
-          ${catPick('data-a5-meet-cat',cats)}
-          <div class="county-choices"><button type="button" class="btn-subtle" data-a5-cat-all="data-a5-meet-cat">全选已接受分类</button><button type="button" class="btn-subtle" data-a5-cat-none="data-a5-meet-cat">清空分类</button></div>
-          <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(meetPeers,'meet','暂无满 21 岁对象')}</div>
-          ${previewMarkup()}
-          <div class="county-choices">
-            <button type="button" class="btn-subtle" data-a5-meet-invite disabled>确认并结算</button>
+          ${stepBlock(1,'选场所',chipPick('场所','data-a5-meet-venue',venueChoices(spec.venues)))}
+          ${stepBlock(2,'选分类',catPick('data-a5-meet-cat',cats)+'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-cat-all="data-a5-meet-cat">全选已接受分类</button><button type="button" class="btn-subtle" data-a5-cat-none="data-a5-meet-cat">清空分类</button></div>')}
+          ${stepBlock(3,'选对象','<div class="a5-pick">'+pickList(meetPeers,'meet','暂无满 21 岁对象')+'</div>')}
+          ${stepBlock(4,'看预计并确认',previewMarkup())}
+          <div class="a5-sticky-actions">
+            <button type="button" class="btn-primary" data-a5-meet-invite disabled>确认并结算</button>
             <button type="button" class="btn-subtle" data-a5-round="later">改日</button>
             <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
           </div>`;
@@ -2345,9 +2365,9 @@
           <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
           <p class="item-desc">已装备：${ownedClothes().length?esc(ownedClothes().join('、')):'无'}</p>
           ${previewMarkup()}
-          <div class="county-choices">
+          <div class="a5-sticky-actions">
             <button type="button" class="btn-subtle" data-a5-cos-shop>打开服装店</button>
-            <button type="button" class="btn-subtle" data-a5-cos-invite disabled>确认并结算</button>
+            <button type="button" class="btn-primary" data-a5-cos-invite disabled>确认并结算</button>
             <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
           </div>`;
       }else if(cur.kind==='online'){
@@ -2360,8 +2380,8 @@
           ${catPick('data-a5-online-cat',cats)}
           <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
           ${previewMarkup()}
-          <div class="county-choices">
-            <button type="button" class="btn-subtle" data-a5-online-invite disabled>确认并结算</button>
+          <div class="a5-sticky-actions">
+            <button type="button" class="btn-primary" data-a5-online-invite disabled>确认并结算</button>
             <button type="button" class="btn-subtle" data-a5-round="later">改日</button>
             <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
           </div>`;
@@ -2638,9 +2658,9 @@
         <div class="a5-pick"><p class="item-desc">约人时先选对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
         ${catPick('data-a5-venue-cat',(venue?.cats||[]).filter(c=>cats.includes(c)))}
         ${previewMarkup()}
-        <div class="county-choices">
-          <button type="button" class="btn-subtle" data-a5-venue-solo disabled>确认并结算</button>
-          <button type="button" class="btn-subtle" data-a5-venue-peer disabled>确认并结算</button>
+        <div class="a5-sticky-actions">
+          <button type="button" class="btn-primary" data-a5-venue-solo disabled>独自确认并结算</button>
+          <button type="button" class="btn-subtle" data-a5-venue-peer disabled>约人确认并结算</button>
         </div>`;
       }
     }else if(!roundGroup){
@@ -2687,12 +2707,15 @@
           <button type="button" class="btn-subtle" data-a5-plan="online">排进今晚 · 线上约</button></div>`;
     }
     const last=read().rounds?.current;
-    if(last&&last.status&&last.status!=='open')body+=`<p class="item-desc">上一回结果：${esc(last.result||last.status)}。明天可做后续，或再开新回合。</p>`;
-    if(!cur&&read().lastSettle?.reviewPending)body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button><button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button></div>`;
+    if(last&&last.status&&last.status!=='open'){
+      const settle=read().lastSettle;
+      body+=`<section class="a5-last-result"><strong>上一回结果</strong><p>${settle?esc((settle.satisfy||'')+' · '+(settle.experience||'')+' · '+(settle.again?'对方愿意再约':'对方这两天不想再约')+' · 次数 '+settle.times):esc(last.result||last.status)}</p><p class="item-desc">明天可做后续，或再开新回合。</p></section>`;
+    }
+    if(!cur&&read().lastSettle?.reviewPending)body+=`<div class="county-choices"><button type="button" class="btn-primary" data-a5-review-start>复盘上次安排</button><button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button></div>`;
     if(read().relationNote?.pending)body+=`<p class="item-desc">有一项关系后果待处理：${esc(read().relationNote.kind)}。可谈心、暂停或到此为止。</p>`;
     const pendingNotes=['placeAftermath','carAftermath','foreignAftermath','kinAftermath','jobAftermath','familyAftermath','shareAftermath','gatherAftermath','contestAftermath'].filter(k=>read()[k]?.pending);
     if(pendingNotes.length)body+=`<p class="item-desc">有 ${pendingNotes.length} 项事后记录待回访。可处理到期待续，或改日再约。</p>`;
-    return `<section class="a5-rounds"><h3>玩法回合 · 满 21 岁</h3>${body}<p class="item-desc" id="a5RoundFeedback" role="status"></p></section>`;
+    return `<section class="a5-rounds">${body}<p class="item-desc" id="a5RoundFeedback" role="status"></p></section>`;
   }
   function bind(root,rerender){
     if(!root||typeof root.querySelectorAll!=='function')return;
