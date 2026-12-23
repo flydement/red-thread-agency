@@ -743,7 +743,7 @@
   function tabNav(){
     if(!activeGroup){
       return `<div class="a5-group-grid">${groups.map(([id,label])=>
-        `<button type="button" class="btn-subtle a5-group-btn" data-a5-group="${id}"><strong>${label}</strong><small>点进后再选细化项目</small></button>`).join('')}</div>`;
+        `<button type="button" class="btn-subtle a5-group-btn" data-a5-group="${id}"><strong>${label}</strong><small>${esc(({daily:'意愿、日程和目标',meet:'私约、公约和其他约法',interact:'聊天、同行、聚会和比赛',place:'今晚场所和场所回合',people:'伴侣、关系和可约对象',after:'事后、来信和收集'})[id]||'点进后再选')}</small></button>`).join('')}</div>`;
     }
     const row=groups.find(([id])=>id===activeGroup);
     const inner=(row?.[2]||[]).map(id=>tabs.find(([key])=>key===id)).filter(Boolean);

@@ -124,6 +124,15 @@
     const learned=window.M3125CategorySchool?.learned?.(E(),id,cat)||0;
     return window.M3115IntimacyQuality?.level?.(E(),id,cat,learned)??learned;
   }
+  function categoryTimes(id,cat){
+    const raw=S().m36Experience?.['p:'+id]?.details386?.acts?.[cat];
+    const n=typeof raw==='string'&&/^\d+$/.test(raw)?Number(raw):Number(raw);
+    return Number.isFinite(n)&&n>0?Math.floor(n):0;
+  }
+  function experienceNow(id,cat){
+    if(cat)return {label:(categoryNames[cat]||cat)+'经验',level:level(id,cat),times:categoryTimes(id,cat),index:Number(window.M3Experience?.forPerson?.(E(),person(id)||actor())?.count||0)};
+    return {label:'练习进度',level:count(read(id).practiceScore),times:count(read(id).stats?.practice),index:Number(window.M3Experience?.forPerson?.(E(),person(id)||actor())?.count||0)};
+  }
   function training(id,cat){
     const list=window.M3125CategorySchool?.courses?.(E(),id);
     const saved=Array.isArray(list)?list:(Array.isArray(N().profile(id).categoryTraining125)?N().profile(id).categoryTraining125:[]);
@@ -189,7 +198,9 @@
     const ids=[actor()?.id,cur.peerId,...(cur.peerIds||[])].filter(Boolean);
     const people=[...new Set(ids)].map(id=>id===actor()?.id?actor():person(id)).filter(p=>p&&ageOk(p));
     if(people.length<2)return;
-    window.M3Experience?.record?.(E(),people,{activity:'desk',occurrences:1});
+    const run=()=>window.M3Experience?.record?.(E(),people,{activity:'desk',occurrences:1});
+    if(window.M386ExperienceDetails?.withTypes)window.M386ExperienceDetails.withTypes(E(),people,[cat],run);
+    else run();
   }
   function person(id){return N()?.lookup?.(id)||null;}
   function currentPartner(id=actor()?.id){
@@ -386,9 +397,10 @@
     if(cur.kind==='online')desk()?.stamp?.(actor().id,'online-meet');
     const ids=[actor()?.id,cur.peerId,...(cur.peerIds||[])].filter(Boolean);
     for(const id of new Set(ids))noteDeskCount(id,cur);
-    const expBefore=cur.category?level(actor().id,cur.category):count(read().practiceScore);
+    const expBefore=experienceNow(actor().id,cur.category);
+    const healthBefore=window.M3174ProfileHealth?.read?.(E(),actor().id)?.overall;
     noteExperience(cur);
-    const settled=settleRound(cur,expBefore);
+    const settled=settleRound(cur,expBefore,healthBefore);
     if(settled){
       result=result+'。'+settled;
       const row=edit();
@@ -397,15 +409,14 @@
     noteUrgeUse();
     return result;
   }
-  function settleRound(cur,expBefore=0){
+  function settleRound(cur,expBefore={level:0,times:0,index:0,label:'经验'},healthBefore){
     const a=actor();
     if(!a)return '';
     const peerIds=[...new Set([cur.peerId,...(cur.peerIds||[])].filter(id=>id&&id!==a.id))];
     const peersNow=peerIds.map(person).filter(Boolean);
     const peopleCount=1+peersNow.length;
     const times=count(read().stats?.rounds);
-    const expAfter=cur.category?level(a.id,cur.category):count(read().practiceScore);
-    const expLabel=cur.category?(categoryNames[cur.category]||cur.category)+'经验':'练习进度';
+    const expAfter=experienceNow(a.id,cur.category);
     const talkOnly=!cur.category&&(cur.kind==='interact'||cur.kind==='follow'||cur.kind==='letter'||cur.kind==='urge'||cur.kind==='pact');
     const energyCost=talkOnly?2:cur.kind==='practice'?3:peersNow.length>2?6:4;
     const fee=cur.venue==='hotel'||cur.kind==='hotel'?80:cur.venue==='club'||cur.kind==='club'?40:talkOnly?0:20;
@@ -426,12 +437,14 @@
     }else if(!fee)notes.push('金钱不变');
     const health=window.M3174ProfileHealth;
     const profile=N().profile?.(a.id);
-    if(health?.read&&health?.applyWear&&profile&&healthLoss){
-      const before=health.read(E(),a.id).overall;
+    const healthStart=Number.isFinite(healthBefore)?healthBefore:health?.read?.(E(),a.id)?.overall;
+    if(health?.read&&health?.applyWear&&profile&&healthLoss&&!cur.category){
       health.applyWear(profile,{overall:{health:healthLoss,clean:0},parts:{}});
-      const after=health.read(E(),a.id).overall;
-      notes.push('健康 '+before+' → '+after+'（−'+(before-after)+'）');
-      if(after<=0)notes.push('健康已到 0，只提示，不阻拦');
+    }
+    const healthEnd=health?.read?.(E(),a.id)?.overall;
+    if(Number.isFinite(healthStart)&&Number.isFinite(healthEnd)&&healthEnd!==healthStart){
+      notes.push('健康 '+healthStart+' → '+healthEnd+'（−'+(healthStart-healthEnd)+'）');
+      if(healthEnd<=0)notes.push('健康已到 0，只提示，不阻拦');
     }else notes.push('健康不变');
     const pref=cur.category&&preferred(a.id).includes(cur.category);
     const known=peersNow.some(p=>N().known?.(p.id));
@@ -455,7 +468,7 @@
     }
     if(!peersNow.length)relNotes.push('关系不变');
     notes.push(...relNotes);
-    notes.push('经验度 '+expLabel+' '+expBefore+' → '+expAfter);
+    notes.push('经验度 '+expAfter.label+' '+expBefore.level+' → '+expAfter.level+' · 分类次数 '+expBefore.times+' → '+expAfter.times+' · 经验指数 '+expBefore.index+' → '+expAfter.index);
     notes.push('人数 '+peopleCount);
     notes.push('次数 '+times);
     notes.push('满意度 '+score+'/5 · '+satisfy);
@@ -466,8 +479,9 @@
     if(!obj(r.stats))r.stats={};
     r.stats.people=count(r.stats.people)+peopleCount;
     r.stats.times=times;
-    r.stats.exp=expAfter;
-    r.lastSettle={day:S().day,summary,score,satisfy,experience,again,people:peopleCount,times,expBefore,expAfter,expLabel};
+    r.stats.exp=expAfter.index||expAfter.level;
+    r.stats.categoryTimes=expAfter.times;
+    r.lastSettle={day:S().day,summary,score,satisfy,experience,again,people:peopleCount,times,expBefore:expBefore.level,expAfter:expAfter.level,expIndex:expAfter.index,categoryTimes:expAfter.times,expLabel:expAfter.label};
     return summary;
   }
   function choosePractice(cur,action,extra){
@@ -2044,6 +2058,8 @@
     const peerOpts=peerList.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${p.age} 岁</option>`).join('');
     const partner=currentPartner();
     let body='';
+    const settleNow=read().lastSettle;
+    if(settleNow?.summary)body+=`<section class="a5-settle" aria-label="本次结算"><h3>本次结算</h3>${settleNow.summary.split('；').map(line=>`<p>${esc(line)}</p>`).join('')}<p class="item-desc">经验度、人数和次数已写入个人统计。</p></section>`;
     if(urgeOn()&&!cur){
       body+=`<div class="a5-urge"><p class="item-desc">性瘾状态进行中 · 今日已用 ${urgeCount()} / 2 次${urgeBlocked()?' · '+esc(urgeBlocked()):' · 有冲动提示'}。可随时拒绝。</p>
         <div class="county-choices"><button type="button" class="btn-subtle" data-a5-urge-open>处理今日冲动</button>
@@ -2071,7 +2087,7 @@
         body+=`<div class="county-choices">${Object.entries(letterChoices).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}</div>`;
       }else if(cur.kind==='meet'){
         const spec=meetKinds[cur.meet];
-        const venueOpts=spec.venues.map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
+        const venueOpts=spec.venues.filter(id=>venues[id]&&(venues[id].period==null||S().period===venues[id].period)).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('')||'<option value="">当前时段没有可去场所</option>';
         const catOpts=cats.map(c=>`<option value="${esc(c)}">${esc(categoryNames[c])}</option>`).join('');
         const meetPeers=peerList.filter(p=>spec.partner!=='hide'||p.id!==partner?.id);
         body+=`<p class="item-desc">${esc(spec.name)} · 需要 ${spec.need}–${spec.max} 人${partner?' · 现任 '+esc(partner.name):''}。发出后对方仍可拒绝。</p>
@@ -2379,9 +2395,9 @@
           <button type="button" class="btn-subtle" data-a5-round="cancel">取消回合</button>
         </div>
         <p class="item-desc">按已接受分类进行。未接受的分类不会出现。</p>
-        <div class="a5-list">${(venue?.cats||[]).filter(c=>cats.includes(c)).map(c=>`<div class="a5-row"><span>${esc(categoryNames[c])} · 经验 ${level(a.id,c)}${preferred(a.id).includes(c)?' · 偏好':''}${training(a.id,c)?' · 在学':''}</span>
+        <div class="a5-pick"><p class="item-desc">约人时先选对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+        <div class="a5-list">${(venue?.cats||[]).filter(c=>cats.includes(c)).map(c=>`<div class="a5-row"><span>${esc(categoryNames[c])} · 经验 ${level(a.id,c)} · 已完成 ${categoryTimes(a.id,c)} 次${preferred(a.id).includes(c)?' · 偏好':''}${training(a.id,c)?' · 在学':''}</span>
           <button type="button" class="btn-subtle" data-a5-cat="${esc(c)}">独自进行</button>
-          <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
           <button type="button" class="btn-subtle" data-a5-cat-peer="${esc(c)}">约人确认</button></div>`).join('')||'<p class="item-desc">当前接受范围里没有本场所可用分类，可先改分类，或只停留。</p>'}</div>`;
       }
     }else if(!roundGroup){
@@ -2390,7 +2406,7 @@
         <div class="a5-group-grid">${groups.map(([id,label,hint])=>`<button type="button" class="btn-subtle a5-group-btn" data-a5-round-group="${id}"><strong>${label}</strong><small>${hint}</small></button>`).join('')}</div>`;
       if(read().lastSettle?.summary)body+=`<p class="item-desc">上次结算：${esc(read().lastSettle.summary)}</p>`;
     }else{
-      body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-back>返回分组</button></div>`;
+      body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-back>返回本组选项</button></div>`;
       if(roundGroup==='practice')body+=`<h3>分类练习</h3>
         <div class="a5-list">${cats.map(c=>`<div class="a5-row"><span>${esc(categoryNames[c]||c)} · 经验 ${level(a.id,c)}${preferred(a.id).includes(c)?' · 偏好':''}${training(a.id,c)?' · 在学':''}</span>
           <button type="button" class="btn-subtle" data-a5-practice="${esc(c)}">开始练习</button></div>`).join('')||'<p class="item-desc">还没有接受任何分类，请先到分类页保存接受范围。</p>'}</div>`;
@@ -2429,7 +2445,7 @@
           <button type="button" class="btn-subtle" data-a5-plan="online">排进今晚 · 线上约</button></div>`;
     }
     const last=read().rounds?.current;
-    if(last&&last.status&&last.status!=='open')body+=`<p class="item-desc">上一回结果：${esc(last.result||last.status)}。明天可做后续，或再开新回合。</p>`;
+    if(!settleNow?.summary&&last&&last.status&&last.status!=='open')body+=`<p class="item-desc">上一回结果：${esc(last.result||last.status)}。明天可做后续，或再开新回合。</p>`;
     if(read().relationNote?.pending)body+=`<p class="item-desc">有一项关系后果待处理：${esc(read().relationNote.kind)}。可谈心、暂停或到此为止。</p>`;
     const pendingNotes=['placeAftermath','carAftermath','foreignAftermath','kinAftermath','jobAftermath','familyAftermath','shareAftermath','gatherAftermath','contestAftermath'].filter(k=>read()[k]?.pending);
     if(pendingNotes.length)body+=`<p class="item-desc">有 ${pendingNotes.length} 项事后记录待回访。可处理到期待续，或改日再约。</p>`;

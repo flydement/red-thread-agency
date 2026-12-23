@@ -19,6 +19,9 @@
 .a5-pick-meta{display:flex;flex-direction:column;min-width:0}
 .a5-pick-meta small{color:#6b5b4b}
 .a5-pick-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 10px}
+.a5-settle{margin:10px 0;padding:8px 10px;border:1px solid #e1d4c1;border-radius:8px;background:#fffaf3}
+.a5-settle h3{margin:0 0 6px}
+.a5-settle p{margin:2px 0}
 @media(min-width:760px){.a5-pick-list{grid-template-columns:repeat(2,minmax(0,1fr))}.a5-group-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .a5-urge{margin:8px 0;padding:8px 0;border-bottom:1px solid #e1d4c1}
-@media(min-width:760px){.a5-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.a5-desk .a5-list{grid-template-columns:minmax(0,1fr)}

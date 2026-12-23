@@ -174,7 +174,7 @@
     }
     // Factory shows are a saved batch. Do not emit unrelated relationship and
     // quest effects before the entire stage settlement is successfully saved.
-    if(!['industrial','bath_cafe','bath_scrub','old_town_shen','park_stage','old_town_heritage'].includes(activity)){
+    if(!['industrial','bath_cafe','bath_scrub','old_town_shen','park_stage','old_town_heritage','desk'].includes(activity)){
       window.M3Settlement?.note(e,participants);
       for(const {a,b,qty} of harmonies.values())window.M3123Harmony?.encounter(e,a,b,qty);
       if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,participants,activity);
