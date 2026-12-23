@@ -171,6 +171,26 @@
     if(position)perActor.set(actor.id,position);
     return perActor.get(actor.id);
   }
+  function recoveryGuide(ui,actor){
+    const e=window.GameEngine,h=window.M3174ProfileHealth;if(!h)return '';
+    const id=actor.id,v=h.read(e,id),energy=api().getEnergy(id),cap=energyCap(id);
+    const conditions=profile(actor).health174?.conditions||{};
+    const low=v.parts.filter(p=>p.value<100),dirty=v.parts.filter(p=>p.cleanliness<100);
+    const status=(label,score,max,hint,id)=>'<div class="r494-vital"><strong>'+safe(ui,label)+'</strong><b>'+score+'/'+max+'</b>'+
+      '<progress value="'+Math.max(0,score)+'" max="'+max+'" aria-label="'+safe(ui,label)+'"></progress><small>'+safe(ui,hint)+'</small>'+
+      button(id,id.startsWith('recovery-clinic')?'去诊所':id==='recovery-bath'?'去澡堂':'去饭店')+'</div>';
+    const rows=v.parts.map(part=>{
+      const blocked=part.value===0||h.untreated(conditions,part.id);
+      return '<tr><th scope="row">'+safe(ui,part.label)+'</th><td>'+part.value+'</td><td>'+part.cleanliness+'</td><td>'+safe(ui,blocked?'诊所专项检查':part.value<100?'二楼保养':part.cleanliness<100?'澡堂清洁':'已满')+'</td></tr>';
+    }).join('');
+    return '<section class="r494-recovery" aria-labelledby="r494-recovery-title"><h3 id="r494-recovery-title">状态恢复指南</h3>'+
+      '<div class="r494-vitals">'+status('精力',energy,cap,energy<=0?'先诊所恢复':'饭店、休息或诊所',energy<=0?'recovery-clinic-energy':'recovery-food')+
+      status('个人健康度',v.overall,100,v.overall===0?'先办理健康修复':'诊所全身调理','recovery-clinic')+
+      status('个人整洁度',v.overallCleanliness,100,'免费冲洗或自助淋浴','recovery-bath')+'</div>'+
+      '<details><summary>各部位状态 · 健康未满 '+low.length+' 处 · 整洁未满 '+dirty.length+' 处</summary>'+
+      '<table class="r494-status-table"><thead><tr><th scope="col">部位</th><th scope="col">健康</th><th scope="col">整洁</th><th scope="col">建议</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<p class="item-desc">部位健康归零或有特殊状态时，需要先走相应诊所流程；普通保养不代替治疗。</p></details></section>';
+  }
   function open(ui,focus=''){
     const actor=api()?.actor();
     if(!actor){ui.toast?.('请先进入个人模式。','warn');return;}
@@ -202,7 +222,7 @@
       '<strong>'+safe(ui,name)+'</strong><i>'+safe(ui,category)+' ›</i><small>'+safe(ui,info)+'</small></button>']));
     const ndMsg=nearDeathReason(actor);
     openPanel(ui,'临江县商业街',actor,
-      (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+
+      (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+recoveryGuide(ui,actor)+
       directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
         '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>'+(id==='look'?actions(button('red-workshop','红杏工坊 · 12 件主题套装',true)):''))).join('')+
       actions(button('close','返回个人模式')),root=>{
@@ -223,6 +243,11 @@
           if(nd){ui.toast?.(nd,'warn');open(ui,'clinic');return;}
           fn();
         };
+        const guideState=window.GameEngine.state,guideGuard=fn=>()=>{if(root.isConnected&&sameActor(actor)&&window.GameEngine.state===guideState)fn();};
+        listen(root,'recovery-clinic',guideGuard(()=>clinic(ui)));
+        listen(root,'recovery-clinic-energy',guideGuard(()=>clinic(ui)));
+        listen(root,'recovery-bath',guideGuard(guardShop(()=>bathhouse(ui))));
+        listen(root,'recovery-food',guideGuard(guardShop(()=>hongxing(ui))));
         listen(root,'clinic',()=>clinic(ui));
         listen(root,'shop',guardShop(()=>shop(ui)));
         listen(root,'salon',guardShop(()=>salon(ui)));
@@ -2105,7 +2130,7 @@
     for(let i=out.length-1;i>0;i--){const j=Math.floor(unit()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
-  const bathScrubFee=30,fullScrubFee=120;
+  const bathScrubFee=30,fullScrubFee=120,selfBathFee=60;
   const scrubChoices=Object.freeze({mouth:'oral',feet:'foot',hands:'hand',chest:'chest',pelvis:'vaginal',anus:'anal'});
   const bathAttendant=Object.freeze({id:'bath-attendant-m3186',name:'搓澡师傅',age:55,gender:'M',status:'single',orientation:'bisexual'});
   function bathScrubOffer(e,actor,ids,full=false,rng=Math.random){
@@ -2156,6 +2181,10 @@
     const wash='<div class="county-plan"><strong>免费冲洗</strong><p class="item-desc">每天一次，个人和各部位整洁度 +50，上限 100。</p>'+
       (health.freeBathUsed(e,actor.id)?'<p class="item-desc">今天已冲洗，明天可再免费冲洗。</p>':
         dirty()?actions(button('bath-wash','冲洗 · 免费',true)):'<p class="item-desc">现在已经很干净，不用再洗。</p>')+'</div>';
+    const selfBath='<section class="r493-wellness"><div><strong>独立淋浴间</strong><p class="item-desc">自助清洁，无需约人，一次恢复个人及各部位整洁度至 100，不改变健康、特殊状态或精力。</p></div>'+
+      '<p class="item-desc">'+safe(ui,dirty()?'本次恢复 '+(100-value.overallCleanliness)+' 点个人整洁度及 '+low+' 处未满部位。':'所有整洁度已满，不必付费。')+'</p>'+
+      '<button type="button" class="btn-primary" data-n2-street="bath-self"'+(!dirty()||api().balance(actor.id,'personal')<selfBathFee||nearDeathReason(actor)?' disabled':'')+'>自助清洁 · '+cash(selfBathFee)+'</button>'+
+      (api().balance(actor.id,'personal')<selfBathFee?'<p class="item-desc">个人钱包余额不足。</p>':'')+'</section>';
     let body='';
     if(tab==='pool'){
       const crowd=visit.guests;
@@ -2206,7 +2235,7 @@
       const entry=(id,label,sub)=>'<button type="button" class="btn-subtle m3181-bath-entry" data-n2-street="'+id+'"><strong>'+label+'</strong><small>'+sub+'</small></button>';
       body='<div class="county-plan"><strong>澡堂菜单</strong><div class="m3181-bath-menu">'+
         entry('bath-pool','大汤池子','随机遇到 2–10 位客人 · 以 45 岁以上男性为主')+entry('bath-master','搓澡师傅','指定部位清洁 · 可多选')+
-        entry('bath-cafe','二楼小馆','活动与保养')+'</div></div>'+wash;
+        entry('bath-cafe','二楼小馆','活动与保养')+'</div></div>'+wash+selfBath;
     }
     openPanel(ui,title,actor,
       '<p class="county-plan">个人整洁度 <strong>'+value.overallCleanliness+'/100</strong> · 需清洁部位 '+low+' 处</p>'+body,
@@ -2261,6 +2290,17 @@
           const undo=health.cleanUp(profile(actor),{freeDay:state.day});
           if(!persist()){undo();bathhouse(ui,{ok:false,msg:'存档未写入，整洁度未改变。'},tab,visit);return;}
           ui.renderAll?.();bathhouse(ui,{ok:true,msg:'免费冲洗完成，个人和各部位整洁度各恢复 50 点，上限 100。'},tab,visit);
+        });
+        listen(root,'bath-self',event=>{
+          if(!active()||tab!=='hall'||event.currentTarget.disabled||!dirty()||nearDeathReason(actor))return;
+          event.currentTarget.disabled=true;
+          const p=profile(actor),before=health.read(e,actor.id),wallet=p.personalBalance;
+          if(!model.pay(selfBathFee,actor.id,{source:'personal',ledger:'bath_self'})){
+            bathhouse(ui,{ok:false,msg:'个人钱包余额不足，未扣款。'});return;
+          }
+          const undo=health.cleanUp(p,{full:true});
+          if(!persist()){undo();p.personalBalance=wallet;bathhouse(ui,{ok:false,msg:'存档未写入，未扣款、未改变整洁度。'});return;}
+          ui.renderAll?.();bathhouse(ui,{ok:true,msg:'自助清洁完成：支出 '+cash(selfBathFee)+'，个人整洁度 '+before.overallCleanliness+'→100，'+before.parts.filter(x=>x.cleanliness<100).length+' 处部位整洁度已恢复。健康、精力和专项治疗状态未改变。'});
         });
         const form=root.querySelector('#m3183BathScrub');
         if(!form)return;

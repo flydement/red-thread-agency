@@ -62,3 +62,17 @@
 .r493-wellness .n2-street-item{background:#fffaf0;margin:0}
 /* Keep text and its background in sync while changing a filter. */
 #m3Board .r491-action .r491-filters button{transition:none}
+
+/* R4.94 ordinary recovery directory. */
+.r494-recovery{display:grid;gap:.5rem;color:#382a23;background:#eef3e9;border:1px solid #b7c6b1;border-radius:12px;padding:.65rem;min-width:0}
+.r494-recovery h3{margin:0;color:#264d40;font-size:1.05rem}
+.r494-vitals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.42rem}
+.r494-vital{display:grid;gap:.24rem;min-width:0;background:#fffaf2;padding:.45rem;border:1px solid #d5ccbe;border-radius:9px;overflow-wrap:anywhere}
+.r494-vital b{font-size:1.04rem;color:#264d40}.r494-vital small{font-size:.75rem;color:#594e40;line-height:1.4}
+.r494-vital progress{width:100%;height:.55rem;accent-color:#407b62}.r494-vital button{white-space:normal;min-width:0;min-height:40px}
+.r494-recovery details{min-width:0;border-top:1px solid #c6d0bf;padding-top:.4rem}
+.r494-recovery summary{cursor:pointer;font-weight:600;color:#314c40}
+.r494-status-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:.8rem;margin-top:.5rem}
+.r494-status-table th,.r494-status-table td{padding:.35rem .17rem;border-bottom:1px solid #d4d8cd;overflow-wrap:anywhere;text-align:left}
+.r494-status-table th:nth-child(4){width:36%}
+@media(max-width:360px){.r494-vital{padding:.36rem}.r494-vital small{font-size:.7rem}.r494-vital button{padding:.25rem .12rem;font-size:.8rem}}

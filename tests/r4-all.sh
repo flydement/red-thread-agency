@@ -33,6 +33,7 @@ node tests/r4-90-community-project.cjs
 node tests/r4-91-polish.cjs
 node tests/r4-92-economy.cjs
 node tests/r4-93-wellness.cjs
+node tests/r4-94-recovery.cjs
 node tests/m333-tea-table.cjs
 node tests/m334-tea-evenings.cjs
 node tests/m332-neon-meet.cjs
