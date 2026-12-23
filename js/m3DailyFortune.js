@@ -281,13 +281,25 @@
         </ol>
       </details>` : '';
 
+    const riddlesToday = window.M3TeaRiddles?.getToday?.(eng);
+    const riddleShortcutHtml = riddlesToday ? `
+      <section class="m3df-card" aria-label="茶馆灯谜入口">
+        <div class="m3df-head">
+          <h3>茶馆灯谜 · 今日 ${riddlesToday.correctCount} / 3</h3>
+          <button type="button" class="btn-subtle" id="m3dfOpenRiddles">${riddlesToday.answeredCount >= 3 ? '查看谜底' : '去猜灯谜'}</button>
+        </div>
+      </section>` : '';
+
     body.innerHTML = `<div class="m3df-wrap">
       <p class="m3df-status" id="m3dfStatus" role="status">${esc(statusMsg)}</p>
       ${slipHtml}
       ${goalsHtml}
+      ${riddleShortcutHtml}
       ${spotlightHtml}
       ${historyHtml}
     </div>`;
+
+    body.querySelector('#m3dfOpenRiddles')?.addEventListener('click', () => window.M3Desk?.open?.('riddles'));
 
     body.querySelector('#m3dfDrawBtn')?.addEventListener('click', () => {
       const res = drawToday(eng);

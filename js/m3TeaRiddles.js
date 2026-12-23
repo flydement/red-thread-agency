@@ -1,0 +1,231 @@
+'use strict';
+// 茶馆灯谜 · 每日三题轻玩法 (M3.223)
+// Deterministic daily rotation (never consumes legacy Math.random stream).
+// Immutable R4Tx.runBatch reward settlement with full rollback on save failure.
+(() => {
+  const RIDDLES = Object.freeze([
+    { id: 'r01', cat: '婚俗', q: '红丝一线牵两端，莫问千山万水远（打一传统称谓）', opts: ['月老', '账房', '木匠', '更夫'], ans: 0, note: '传说月老以红绳系足，促成良缘。' },
+    { id: 'r02', cat: '风物', q: '青石巷口热气腾，一盏清香话平生（打一临江去处）', opts: ['茶楼', '当铺', '铁匠铺', '渡口'], ans: 0, note: '县城里谈心相亲，常约在茶楼喝一壶热茶。' },
+    { id: 'r03', cat: '字谜', q: '一口咬掉牛尾巴（打一字）', opts: ['告', '午', '先', '牛'], ans: 0, note: '「牛」去尾与「口」相合为「告」。' },
+    { id: 'r04', cat: '婚俗', q: '两家喜帖换着看，先定日子再办宴（打一习俗）', opts: ['合八字择期', '赶集', '修桥', '拜师'], ans: 0, note: '定亲后通常会择吉日筹备婚宴。' },
+    { id: 'r05', cat: '成语', q: '同船共济不相弃，风波过后更相亲（打一成语）', opts: ['风雨同舟', '刻舟求剑', '画蛇添足', '掩耳盗铃'], ans: 0, note: '比喻伴侣共同面对难关。' },
+    { id: 'r06', cat: '字谜', q: '两人并肩土上坐（打一字）', opts: ['坐', '从', '双', '伙'], ans: 0, note: '两「人」一「土」，正是「坐」字。' },
+    { id: 'r07', cat: '风物', q: '清晨吆喝声不断，青菜萝卜满篮装（打一去处）', opts: ['东门菜市', '河滨公园', '城西工厂', '夜店'], ans: 0, note: '烟火气最足的东门菜市，早上最热闹。' },
+    { id: 'r08', cat: '生活', q: '相处最怕硬撮合，顺其自然最稳妥（打一原则）', opts: ['两情相悦', '强扭瓜甜', '闭门造车', '半途而废'], ans: 0, note: '尊重双方意愿，才能长久安稳。' },
+    { id: 'r09', cat: '字谜', q: '一点一横长，口字在中央（打一字）', opts: ['高', '亮', '亭', '市'], ans: 1, note: '上点横、中「口」、下「几」为「亮」。' },
+    { id: 'r10', cat: '婚俗', q: '喜鹊站在梅梢头，一声轻啼报好音（打一寓意）', opts: ['喜上眉梢', '水落石出', '对牛弹琴', '画龙点睛'], ans: 0, note: '「梅」谐音「眉」，寓意喜事临门。' },
+    { id: 'r11', cat: '成语', q: '一诺值千金，莫叫真心空等（打一成语）', opts: ['言而有信', '信口开河', '走马观花', '顺手牵羊'], ans: 0, note: '信任是关系中最稳的基石。' },
+    { id: 'r12', cat: '字谜', q: '日头落在木梢上（打一字）', opts: ['东', '果', '杳', '呆'], ans: 1, note: '「日」在「木」上为「果」，日落木下才是「杳」。' },
+    { id: 'r13', cat: '风物', q: '傍晚河风吹柳絮，牵手散步灯影长（打一去处）', opts: ['河滨公园', '仓库', '医馆', '当铺'], ans: 0, note: '河滨公园适合散步聊天、不赶时间。' },
+    { id: 'r14', cat: '婚俗', q: '莲子枣子花生桂圆，样样讨个好彩头（打一寓意）', opts: ['早生贵子', '步步高升', '岁岁平安', '五谷丰登'], ans: 0, note: '枣、生、桂、子谐音「早生贵子」。' },
+    { id: 'r15', cat: '字谜', q: '有水能养鱼，有土能种庄稼（打一字）', opts: ['也', '青', '主', '巴'], ans: 0, note: '加三点水为「池」，加土为「地」。' },
+    { id: 'r16', cat: '生活', q: '遇事先把账理清，急花不如稳留底（打一做法）', opts: ['量入为出', '挥金如土', '寅吃卯粮', '盲目攀比'], ans: 0, note: '无论是小家还是事务所，账本稳健最重要。' },
+    { id: 'r17', cat: '成语', q: '细水长流不嫌慢，日久更见人心暖（打一成语）', opts: ['日久见人心', '一见钟情', '急功近利', '朝三暮四'], ans: 0, note: '慢慢了解彼此，关系更经得起考验。' },
+    { id: 'r18', cat: '字谜', q: '门里站着一轮月（打一字）', opts: ['闲', '问', '间', '闷'], ans: 0, note: '「门」中有「月」（木亦通，古作闲）常解为「闲」。' },
+    { id: 'r19', cat: '婚俗', q: '圆圆满满一盏灯，照亮新家暖融融（打一节俗物）', opts: ['灯笼', '秤杆', '折扇', '竹篮'], ans: 0, note: '节庆灯笼象征团圆与红火。' },
+    { id: 'r20', cat: '成语', q: '彼此各退一小步，矛盾很快烟消散（打一成语）', opts: ['互谅互让', '各执一词', '针锋相对', '置之不理'], ans: 0, note: '肯好好沟通和体谅，比争输赢更重要。' },
+    { id: 'r21', cat: '字谜', q: '半个月亮挂天边（打一字）', opts: ['胖', '明', '朗', '期'], ans: 0, note: '「半」与「月」相合为「胖」。' },
+    { id: 'r22', cat: '风物', q: '青砖老墙苔痕浅，旧事新茶慢慢谈（打一去处）', opts: ['老街巷', '车站', '工地', '停车场'], ans: 0, note: '老街巷保留着临江最久远的故事。' },
+    { id: 'r23', cat: '生活', q: '闲来读懂眉间意，不必事事等开口（打一成语）', opts: ['心有灵犀', '各奔东西', '半信半疑', '敷衍了事'], ans: 0, note: '默契是在日常相处里一点点攒出来的。' },
+    { id: 'r24', cat: '字谜', q: '十张口，一颗心（打一字）', opts: ['思', '田', '古', '叶'], ans: 0, note: '「十」与「口」合为「田」，下加「心」成「思」。' }
+  ]);
+
+  const REWARD_EACH = 120;
+  const BONUS_ALL_THREE = 240;
+  const ENERGY_BONUS = 2;
+  const E = () => window.GameEngine;
+  const N = () => window.N2;
+  const esc = v => window.GameUI?.escapeAttr ? window.GameUI.escapeAttr(v) : String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function hashSeed(parts) {
+    let h = 2166136261;
+    const text = JSON.stringify(parts);
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+
+  function dailySet(day, year = 1, scope = 'agency') {
+    const start = hashSeed(['m3TeaRiddles', day, year, scope]) % RIDDLES.length;
+    const step = 1 + (hashSeed(['step', day, scope]) % 5);
+    const out = [];
+    const seen = new Set();
+    let idx = start;
+    while (out.length < 3 && seen.size < RIDDLES.length) {
+      const r = RIDDLES[idx % RIDDLES.length];
+      if (!seen.has(r.id)) {
+        seen.add(r.id);
+        out.push(r);
+      }
+      idx += step;
+    }
+    return out;
+  }
+
+  function actorScope(eng) {
+    return window.N2?.selectedId?.() || 'agency';
+  }
+
+  function ensureStore(eng) {
+    const s = eng.state;
+    const scope = actorScope(eng);
+    const key = scope === 'agency' ? 'agency' : 'p:' + scope;
+    if (!s.m3TeaRiddles || typeof s.m3TeaRiddles !== 'object') s.m3TeaRiddles = {};
+    const cur = s.m3TeaRiddles[key];
+    if (!cur || cur.day !== s.day) {
+      s.m3TeaRiddles[key] = {
+        day: s.day,
+        answers: {},
+        bonusClaimed: false,
+        totalCorrect: Number(cur?.totalCorrect) || 0,
+        streak: Number(cur?.streak) || 0,
+        bestStreak: Number(cur?.bestStreak) || 0
+      };
+    }
+    return { bucket: s.m3TeaRiddles[key], key, scope, isPersonal: scope !== 'agency', actorId: scope !== 'agency' ? scope : null };
+  }
+
+  function getToday(eng = E()) {
+    if (!eng?.state) return null;
+    const { bucket, scope, isPersonal, actorId } = ensureStore(eng);
+    const set = dailySet(eng.state.day, eng.state.year, scope);
+    const answeredCount = set.filter(r => Object.hasOwn(bucket.answers || {}, r.id)).length;
+    const correctCount = set.filter(r => bucket.answers?.[r.id] === r.ans).length;
+    return {
+      day: eng.state.day,
+      set,
+      answers: { ...(bucket.answers || {}) },
+      answeredCount,
+      correctCount,
+      bonusClaimed: Boolean(bucket.bonusClaimed),
+      totalCorrect: bucket.totalCorrect || 0,
+      streak: bucket.streak || 0,
+      bestStreak: bucket.bestStreak || 0,
+      isPersonal,
+      actorId
+    };
+  }
+
+  function answerRiddle(riddleId, choiceIdx, eng = E()) {
+    if (!eng?.state) return { ok: false, msg: '存档尚未就绪。' };
+    const { bucket, key, scope, isPersonal, actorId } = ensureStore(eng);
+    const set = dailySet(eng.state.day, eng.state.year, scope);
+    const riddle = set.find(r => r.id === riddleId);
+    if (!riddle) return { ok: false, msg: '今日灯谜中未找到该题。' };
+    if (Object.hasOwn(bucket.answers || {}, riddleId)) return { ok: false, msg: '这道题今天已经答过了。' };
+    const idx = Number(choiceIdx);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= riddle.opts.length) return { ok: false, msg: '选项无效。' };
+    const isCorrect = idx === riddle.ans;
+    const nextAnswers = { ...(bucket.answers || {}), [riddleId]: idx };
+    const allCorrect = set.every(r => nextAnswers[r.id] === r.ans);
+    const awardBonus = isCorrect && allCorrect && !bucket.bonusClaimed;
+    const totalMoney = isCorrect ? REWARD_EACH + (awardBonus ? BONUS_ALL_THREE : 0) : 0;
+    const prevStats = eng.state.stats ? { ...eng.state.stats } : null;
+
+    const apply = () => {
+      if (isCorrect) {
+        if (isPersonal && actorId && N()) {
+          N().credit?.(totalMoney, actorId, { source: 'personal' });
+          const cap = N().energyCap?.(actorId) ?? 100;
+          const curE = N().getEnergy?.(actorId) ?? 0;
+          if (curE < cap) N().setEnergy?.(actorId, Math.min(cap, curE + ENERGY_BONUS));
+        } else {
+          eng.state.money = (Number(eng.state.money) || 0) + totalMoney;
+          if (eng.state.stats) eng.state.stats = { ...eng.state.stats, totalIncome: (Number(eng.state.stats.totalIncome) || 0) + totalMoney };
+        }
+      }
+      const nextStreak = isCorrect ? (bucket.streak || 0) + 1 : 0;
+      eng.state.m3TeaRiddles = {
+        ...eng.state.m3TeaRiddles,
+        [key]: {
+          ...bucket,
+          answers: nextAnswers,
+          bonusClaimed: bucket.bonusClaimed || awardBonus,
+          totalCorrect: (bucket.totalCorrect || 0) + (isCorrect ? 1 : 0),
+          streak: nextStreak,
+          bestStreak: Math.max(bucket.bestStreak || 0, nextStreak)
+        }
+      };
+      const msg = isCorrect
+        ? `答对了！+¥${REWARD_EACH}${awardBonus ? ` · 三题全对头彩 +¥${BONUS_ALL_THREE}！` : ''}`
+        : `差一点，谜底是「${riddle.opts[riddle.ans]}」。`;
+      return { ok: true, correct: isCorrect, bonus: awardBonus, msg };
+    };
+
+    const runSave = () => (typeof eng.saveGame === 'function' ? eng.saveGame() !== false : true);
+    let out;
+    if (window.R4Tx?.runBatch) {
+      const targets = [[eng.state, ['m3TeaRiddles', 'money', 'stats']]];
+      if (isPersonal && actorId && N()?.profile) targets.push([N().profile(actorId), ['personalBalance', 'energy', 'staminaReserve347']]);
+      out = window.R4Tx.runBatch('tea_riddles', {
+        lockKey: `tea_riddles:${key}:${eng.state.day}:${riddleId}`,
+        snapshotTargets: targets,
+        apply,
+        save: runSave,
+        failMsg: '存档未成功，本次作答未记录。'
+      });
+    } else {
+      out = apply();
+      if (out.ok && !runSave()) out = { ok: false, msg: '存档未成功，本次作答未记录。' };
+    }
+    if (!out.ok && prevStats && eng.state.stats) eng.state.stats = prevStats;
+    return out;
+  }
+
+  function render(body, statusMsg = '') {
+    const eng = E(), ui = window.GameUI;
+    if (!body || !eng?.state) return;
+    const today = getToday(eng);
+    const itemsHtml = today.set.map((r, i) => {
+      const picked = Object.hasOwn(today.answers, r.id) ? today.answers[r.id] : null;
+      const done = picked !== null;
+      return `
+        <article class="m3tr-card" data-riddle-id="${esc(r.id)}">
+          <div class="m3tr-head">
+            <h3>第 ${i + 1} 题 · ${esc(r.cat)}</h3>
+            <span class="m3tr-badge ${done ? (picked === r.ans ? 'm3tr-badge--jade' : '') : 'm3tr-badge--gold'}">
+              ${done ? (picked === r.ans ? '答对 +¥' + REWARD_EACH : '已作答') : '待解答'}
+            </span>
+          </div>
+          <p class="m3tr-q">${esc(r.q)}</p>
+          <div class="m3tr-options">
+            ${r.opts.map((opt, idx) => {
+              let cls = 'btn-subtle m3tr-opt';
+              if (done && idx === r.ans) cls += ' m3tr-opt--correct';
+              else if (done && idx === picked && idx !== r.ans) cls += ' m3tr-opt--wrong';
+              return `<button type="button" class="${cls}" data-m3tr-pick="${idx}" data-m3tr-id="${esc(r.id)}" ${done ? 'disabled' : ''}>${esc(opt)}</button>`;
+            }).join('')}
+          </div>
+          ${done ? `<p class="m3tr-note">${esc(r.note)}</p>` : ''}
+        </article>`;
+    }).join('');
+
+    body.innerHTML = `<div class="m3tr-wrap">
+      <p class="m3tr-status" id="m3trStatus" role="status">${esc(statusMsg)}</p>
+      <section class="m3tr-card m3tr-hero">
+        <div class="m3tr-head">
+          <h3>茶馆灯谜 · 第 ${esc(today.day)} 天</h3>
+          <span class="m3tr-badge m3tr-badge--gold">今日 ${today.correctCount} / 3</span>
+        </div>
+        <p class="item-desc" style="margin:0">每日三道县城灯谜，答对每题 +¥${REWARD_EACH}，三题全对另享头彩 +¥${BONUS_ALL_THREE}；答错不扣分。</p>
+        <div class="m3tr-badges">
+          <span class="m3tr-badge">累计答对 ${today.totalCorrect}</span>
+          <span class="m3tr-badge m3tr-badge--jade">当前连胜 ${today.streak}</span>
+          <span class="m3tr-badge">最高连胜 ${today.bestStreak}</span>
+        </div>
+      </section>
+      ${itemsHtml}
+    </div>`;
+
+    body.querySelectorAll('[data-m3tr-pick]').forEach(btn => btn.addEventListener('click', () => {
+      const res = answerRiddle(btn.dataset.m3trId, btn.dataset.m3trPick, eng);
+      if (res.ok) ui?.renderAll?.();
+      render(body, res.msg);
+    }));
+  }
+
+  function open() {
+    window.M3Desk?.open?.('riddles');
+  }
+
+  window.M3TeaRiddles = Object.freeze({ render, answerRiddle, getToday, dailySet, open });
+})();

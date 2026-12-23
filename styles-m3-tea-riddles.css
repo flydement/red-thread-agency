@@ -1,0 +1,115 @@
+/* 茶馆灯谜 · 每日三题轻玩法 (M3.223) */
+.m3tr-wrap {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  color: #3a2d23;
+}
+.m3tr-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #d9c8b1;
+  border-radius: 12px;
+  background: #fcf8ee;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.m3tr-hero {
+  border-color: #c89d7c;
+  background: linear-gradient(155deg, #fffaf0 0%, #f5e6cf 100%);
+}
+.m3tr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.m3tr-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #4a2d1d;
+}
+.m3tr-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.m3tr-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: #efe5d3;
+  color: #5a4635;
+  white-space: nowrap;
+}
+.m3tr-badge--gold {
+  background: #fcf1d4;
+  color: #8c5a08;
+}
+.m3tr-badge--jade {
+  background: #e4f2eb;
+  color: #1f6e52;
+}
+.m3tr-q {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid #b8252a;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: #3a2315;
+  font-weight: 600;
+}
+.m3tr-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.m3tr-opt {
+  min-height: 42px;
+  padding: 6px 8px;
+  font-size: 0.88rem;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.m3tr-opt--correct {
+  background: #e4f2eb !important;
+  border-color: #1f6e52 !important;
+  color: #17543d !important;
+  font-weight: 700;
+}
+.m3tr-opt--wrong {
+  background: #fbe2df !important;
+  border-color: #a01c1c !important;
+  color: #a01c1c !important;
+}
+.m3tr-note {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #f3ece0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #544335;
+}
+.m3tr-status {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #1f6e52;
+}
+.m3tr-status:empty {
+  display: none;
+}
+@media (max-width: 340px) {
+  .m3tr-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
