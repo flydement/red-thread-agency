@@ -878,12 +878,16 @@
         <button type="button" class="btn-subtle" data-a5-school>打开分类培训</button>
         <button type="button" class="btn-subtle" data-a5-profile>打开本人档案</button>
       </div>
-      ${[['普通分类',rows.filter(r=>ordinaryCategoryKeys.includes(r.id))],['特殊分类',rows.filter(r=>!ordinaryCategoryKeys.includes(r.id))]].map(([title,list])=>
-        `<h3>${title}</h3><div class="a5-cat-grid">${list.map(r=>`<article class="a5-cat-card">
+      ${(()=>{
+        const cards=list=>`<div class="a5-cat-grid">${list.map(r=>`<article class="a5-cat-card">
         <strong>${esc(r.label)}</strong><small>经验 ${r.level}/100${r.learned?' · 培训 +'+r.learned:''}${r.training?' · 在学':''}</small>
         <label class="a5-chip"><input type="checkbox" data-a5-accept value="${esc(r.id)}" ${r.accepted?'checked':''}> 接受</label>
         <label class="a5-chip"><input type="checkbox" data-a5-prefer value="${esc(r.id)}" ${r.preferred?'checked':''}> 偏好</label>
-      </article>`).join('')}</div>`).join('')}
+      </article>`).join('')}</div>`;
+        const ordinary=rows.filter(r=>ordinaryCategoryKeys.includes(r.id));
+        const special=rows.filter(r=>!ordinaryCategoryKeys.includes(r.id));
+        return `<h3>普通分类</h3>${cards(ordinary)}<details class="a5-week-fold"><summary>特殊分类</summary>${cards(special)}</details>`;
+      })()}
       <h3>来信分类</h3>
       <div class="a5-list">${letterTopicCounts().map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>${r.count} 封</strong></div>`).join('')}</div>
       <h3>服装分类</h3>

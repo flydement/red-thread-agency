@@ -117,6 +117,39 @@
     if(Array.isArray(saved))return saved.filter(k=>Object.hasOwn(categoryNames,k)&&!blockedCats.includes(k));
     return ['hand','oral','chest','foot','vaginal'];
   }
+  function scouted(id){
+    if(!id)return false;
+    if(window.N2Conversation?.learnedPreference?.(id))return true;
+    const view=window.N2Conversation?.privacyView?.(id);
+    if(view?.items?.some(item=>item.unlocked))return true;
+    const peer=person(id);
+    return Boolean(peer?.knownMainTrait);
+  }
+  function mutualCats(cats,ids){
+    const people=[actor()?.id,...(ids||[])].filter(Boolean);
+    return (cats||[]).filter(cat=>people.every(id=>accepted(id).includes(cat)));
+  }
+  function rollCategoryCounts(cats,peopleCount){
+    const list=[...new Set(cats||[])];
+    const out=Object.fromEntries(list.map(cat=>[cat,0]));
+    if(!list.length)return out;
+    const cap=Math.max(1,peopleCount||1);
+    if(cap<=1){for(const cat of list)out[cat]=1;return out;}
+    const maxTotal=Math.min(20,list.length*cap);
+    const minTotal=Math.min(5,maxTotal);
+    let total=0;
+    const bump=()=>{
+      const open=list.filter(cat=>out[cat]<cap);
+      if(!open.length)return false;
+      out[open[Math.floor(Math.random()*open.length)]]++;
+      total++;
+      return true;
+    };
+    while(total<minTotal&&bump());
+    const target=minTotal+Math.floor(Math.random()*(maxTotal-minTotal+1));
+    while(total<target&&bump());
+    return out;
+  }
   function pickedCategories(extra){
     const raw=Array.isArray(extra?.categories)?extra.categories:extra?.category?[extra.category]:[];
     return [...new Set(raw.filter(k=>Object.hasOwn(categoryNames,k)&&!blockedCats.includes(k)))];
@@ -185,7 +218,8 @@
   function personLine(p){
     const gender=p.gender==='F'?'女':p.gender==='M'?'男':'';
     const known=N().known?.(p.id)?'已认识':'未深交';
-    return [p.age+' 岁',gender,p.job||'',known].filter(Boolean).join(' · ');
+    const range=scouted(p.id)?('接受 '+ (catLabel(accepted(p.id).filter(cat=>accepted(actor()?.id).includes(cat)))||'无共同分类')):'接受范围未打探';
+    return [p.age+' 岁',gender,p.job||'',known,range].filter(Boolean).join(' · ');
   }
   function venueFee(id){return id==='hotel'?80:id==='club'?40:20;}
   function venueChoices(ids){
@@ -520,6 +554,7 @@
     const peopleCount=1+peersNow.length;
     const times=count(read().stats?.rounds);
     const cats=catsOf(cur);
+    const rolled=cur.categoryCounts&&typeof cur.categoryCounts==='object'?cur.categoryCounts:rollCategoryCounts(cats,peopleCount);
     const expAfter=experienceBundle(a.id,cats);
     const talkOnly=!cur.category&&(cur.kind==='interact'||cur.kind==='follow'||cur.kind==='letter'||cur.kind==='urge'||cur.kind==='pact');
     const energyCost=talkOnly?2:cur.kind==='practice'?3:peersNow.length>2?6:4;
@@ -588,7 +623,7 @@
     gain.push(['参与人数',peopleCount+' 人']);
     for(const row of expAfter.list){
       const before=expBefore.list.find(item=>item.cat===row.cat)||{times:0,level:0};
-      gain.push([categoryNames[row.cat]||row.cat,'+'+Math.max(0,row.times-before.times)+' 次']);
+      gain.push([categoryNames[row.cat]||row.cat,'+'+(Number(rolled[row.cat])||0)+' 次']);
       if(row.level!==before.level)gain.push([(categoryNames[row.cat]||row.cat)+'经验',before.level+' → '+row.level]);
     }
     gain.push(['经验指数',expAfter.index>=expBefore.index?'+'+(expAfter.index-expBefore.index)+' 点':String(expAfter.index)]);
@@ -614,7 +649,7 @@
     r.stats.people=count(r.stats.people)+peopleCount;
     r.stats.times=times;
     r.stats.exp=expAfter.index||expAfter.level;
-    for(const cat of cats)r.stats.categoryCounts[cat]=count(r.stats.categoryCounts[cat])+1;
+    for(const cat of cats)r.stats.categoryCounts[cat]=count(r.stats.categoryCounts[cat])+(Number(rolled[cat])||0);
     r.stats.categoryTimes=Object.values(r.stats.categoryCounts).reduce((n,v)=>n+count(v),0)||expAfter.times;
     const healthLine=notes.find(line=>line.startsWith('健康 '))||'健康不变';
     const energyLine=notes.find(line=>line.startsWith('精力 '))||'精力未记录';
@@ -710,7 +745,7 @@
     if(quote)quote.textContent=wait+' · 预计完成 '+plan.items+' 项 · 预计消耗 精力 '+plan.energyCost+' 点'+(plan.fee?'、¥'+plan.fee:'')+' · 确认 '+confirmed+'/'+needed+(cats.length?' · '+catLabel(cats):'');
     const cols=root.querySelector('#a5DeskPreviewCols');
     if(cols){
-      const gain=[['安排台次数','+1 次'],['参与人数',String(plan.people.length)+' 人'],...cats.map(cat=>[categoryNames[cat]||cat,'+1 次']),['经验指数','完成后增加']];
+      const gain=[['安排台次数','+1 次'],['参与人数',String(plan.people.length)+' 人'],['分类次数',plan.people.length>1?'随机 5–20 次，每类不超过人数':'每类 +1 次'],...cats.map(cat=>[categoryNames[cat]||cat,plan.people.length>1?'完成后计次':'+1 次']),['经验指数','完成后增加']];
       const spent=[['精力','−'+plan.energyCost+' 点'],['个人钱包',plan.fee?'−¥'+plan.fee:'不扣费']];
       cols.innerHTML=[['预计获得',gain],['预计消耗',spent]].map(([title,rows])=>`<section><h3>${title}</h3><dl>${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`).join('');
     }
@@ -820,23 +855,17 @@
       if(cats.some(item=>!venue.cats.includes(item)))return bad('这个场所本回合不开放这项分类。');
       if(cats.some(item=>!accepted(a.id).includes(item)))return bad('这项分类不在你的接受范围里。');
       const peer=extra.peerId?N().lookup?.(extra.peerId):null;
-      if(extra.peerId){
+        if(extra.peerId){
         if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
-        if(cats.some(item=>!accepted(peer.id).includes(item))){
-          return transact(()=>{
-            desk()?.noteRefusal?.(a,venue.scene,peer.id,cur.kind);
-            const r=edit();
-            r.rounds.current={...cur,status:'refused',step:'done',peerId:peer.id,category:cat,result:'对方谢绝'};
-            r.followups.push({day:S().day,due:S().day+1,kind:cur.kind,category:cat,peerId:peer.id,result:'对方谢绝',done:false});
-            return good(peer.name+' 谢绝了。今天不能再向同一人提出这项安排。');
-          });
-        }
+        const shared=mutualCats(cats,[peer.id]);
+        if(!shared.length)return bad('所选分类都不在双方接受范围里。可改选已接受的分类，不会因此记为谢绝。');
+        cats.splice(0,cats.length,...shared);
       }
       return transact(()=>{
         const pref=cats.some(item=>preferred(a.id).includes(item));
         const trained=cats.some(item=>training(a.id,item)||level(a.id,item)>=10);
         const result=venue.name+'完成 · '+catLabel(cats)+(pref?' · 偏好吻合':'')+(trained?' · 经验或培训让后续可选加练':'')+(peer?' · 对象 '+peer.name:' · 独自完成');
-        finishRound({...cur,category:cat,categories:cats,peerId:peer?.id||''},result,true);
+        finishRound({...cur,category:cats[0]||cat,categories:cats,peerId:peer?.id||''},result,true);
         return good(result+'。事后可在安排台做选择，明天有后续。');
       });
     }
@@ -852,7 +881,6 @@
   function refuseReason(peer,cat,spec,venueId){
     if(!peer||!ageOk(peer)||!N().playable?.(peer))return '未满 21 岁或不可参加';
     if(desk()?.refusedToday?.(actor(),venueId,peer.id,spec? 'meet':'round'))return '今天已谢绝';
-    if(!accepted(peer.id).includes(cat))return '分类不在接受范围';
     const prior=read().reviews?.[peer.id];
     if(prior&&prior.again===false&&Number(prior.day)>=S().day-2)return '上次体验不好，这两天不想再约';
     if(!specialReady(peer.id,cat))return '特殊分类经验或培训不足';
@@ -864,7 +892,7 @@
     const p=person(partner.id);
     if(!p||!ageOk(p))return '伴侣未满 21 岁';
     if(partnerSpace()>0)return '留白期内伴侣安排不可用';
-    if(!accepted(p.id).includes(cat))return '伴侣未接受这项分类';
+    if(!accepted(p.id).includes(cat))return '';
     if(spec.partner==='swap'){
       const mode=window.HouseholdRelations?.openMode?.(p);
       if(mode==='no'||p.openRelationshipPreference===false)return '伴侣不同意开放或交换';
@@ -926,6 +954,9 @@
     const people=ids.map(person);
     if(people.some(p=>!p||!ageOk(p)))return bad('所有参与者都必须满 21 岁。');
     if(spec.partner==='swap'&&ids.length!==3)return bad('交换伴侣需要现任和另外两位满 21 岁对象，且各方都要确认。');
+    const shared=mutualCats(cats,ids);
+    if(!shared.length)return bad('所选分类都不在各方接受范围里。只进行大家都接受的分类，不会因此记为谢绝。');
+    cats.splice(0,cats.length,...shared);
     const refusals=[];
     if(spec.partner==='join'||spec.partner==='swap'){
       const why=cats.map(item=>partnerRefuse(partner,item,spec)).find(Boolean);
@@ -995,6 +1026,9 @@
     if(!cats.length||cats.some(item=>!accepted(actor().id).includes(item)))return bad('这项分类不在你的接受范围里。');
     const peer=person(extra.peerId);
     if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
+    const shared=mutualCats(cats,[peer.id]);
+    if(!shared.length)return bad('所选分类都不在双方接受范围里。可改选已接受的分类，不会因此记为谢绝。');
+    cats.splice(0,cats.length,...shared);
     const why=cats.map(item=>refuseReason(peer,item,{anon:venueId==='online'&&extra.mode==='anonymous'},venueId==='online'?'online':venueId)).find(Boolean);
     if(why){
       return transact(()=>{
@@ -1054,13 +1088,16 @@
       const cat=cats[0]||accepted(actor().id)[0];
       if(!cats.length||cats.some(item=>!accepted(actor().id).includes(item)))return bad('请选择你已接受的分类。');
       const spec={anon:invite.mode==='anonymous'};
-      const why=cats.map(item=>refuseReason(peer,item,spec,'online')||(!accepted(peer.id).includes(item)?'分类不在接受范围':'')).find(Boolean);
+      const shared=mutualCats(cats,[peer.id]);
+      if(!shared.length)return bad('所选分类都不在双方接受范围里。可改选已接受的分类，不会因此记为谢绝。');
+      cats.splice(0,cats.length,...shared);
+      const why=cats.map(item=>refuseReason(peer,item,spec,'online')).find(Boolean);
       if(why){
         return transact(()=>{
           const r=edit();
           const row=r.onlineInbox.find(x=>x&&x.id===invite.id);
           if(row)row.status='refused';
-          finishRound({...cur,peerId:peer.id,inviteId:invite.id,category:cat,categories:cats},'线上约未成立 · 分类或意愿不合',true);
+          finishRound({...cur,peerId:peer.id,inviteId:invite.id,category:cats[0]||cat,categories:cats},'线上约未成立 · 意愿不合',true);
           return good('对方条件不合，这次线上约停止。你可以改日再发起。');
         });
       }
@@ -1082,6 +1119,9 @@
       const cat=cats[0]||'';
       if(!cats.length||cats.some(item=>!accepted(actor().id).includes(item)))return bad('请选择你已接受的分类。');
       if(mode==='anonymous'&&actor().anonymousPreference===false)return bad('你当前不接受匿名安排。');
+      const shared=mutualCats(cats,[peer.id]);
+      if(!shared.length)return bad('所选分类都不在双方接受范围里。可改选已接受的分类，不会因此记为谢绝。');
+      cats.splice(0,cats.length,...shared);
       const why=cats.map(item=>refuseReason(peer,item,{anon:mode==='anonymous'},'online')).find(Boolean);
       if(why){
         return transact(()=>{

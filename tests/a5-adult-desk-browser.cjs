@@ -48,6 +48,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     await page.click('[data-a5-tab="category"]');
     assert.match(await page.locator('.a5-desk').innerText(),/普通分类/);
     assert.match(await page.locator('.a5-desk').innerText(),/特殊分类/);
+    assert.equal(await page.locator('.a5-week-fold summary',{hasText:'特殊分类'}).count(),1);
     await page.click('[data-a5-cat-save]');
     await page.click('[data-a5-group="after"]');
     await page.click('[data-a5-tab="collect"]');
