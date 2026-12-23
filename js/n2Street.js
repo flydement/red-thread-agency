@@ -177,7 +177,7 @@
     const p=profile(actor);
     const curTrait=((window.GAME_CONFIG.MAIN_TRAITS||{})[actor.mainTrait]?.name)||'未登记';
     const stores=[
-      ['clinic','华佗诊所','部位修复 · 生育保护',protection(p)+(adult(actor)?' · 风骚 '+(Number(p.flirt)||0):'')],
+      ['clinic','华佗诊所','全身调理 · 部位修复','个人健康度 '+(window.M3174ProfileHealth?.read(window.GameEngine,actor.id).overall??100)+'/100'],
       ['shop','华润商场','外观·属性·家境·生活','魅力 '+(Number(p.charm)||0)+' · 性感值 '+(Number(p.appeal)||0)],
       ['salon','名媛管理铺','付费修改性格','当前性格 · '+curTrait],
       ['hotel','宜家酒店','同行与休息','房费 '+cash(adultFee(actor,terms.hotel.price))+' · 双方确认'],
@@ -615,6 +615,14 @@
     const isND=curEnergy<0,e=window.GameEngine,health=window.M3174ProfileHealth;
     const repairReason=pelvicRepairReason(actor,e,health);
     const currentHealth=health?.read(e,actor.id);
+    // General wellness only changes the independent overall game value.
+    // Zero health still uses the existing dedicated repair; no injury or part is cleared.
+    const wholeScore=()=>health?.read(e,actor.id).overall??100;
+    const wellnessReason=()=>ageReason||(!health?'健康系统暂不可用。':
+      api().getEnergy(actor.id)<0?'请先办理急救。':wholeScore()===0?'个人健康度为 0，请先选择个人健康修复。':
+      wholeScore()>=100?'个人健康度已满，不必付费。':'');
+    const wellness={id:'whole-wellness',label:'全身调理',price:100,walletSource:'personal',
+      info:'个人健康度 '+wholeScore()+' → '+Math.min(100,wholeScore()+20)+' / 100。仅恢复个人整体健康度，不改变部位、整洁度或特殊状态。'};
     const genericParts=[...(currentHealth?.overall===0?[{id:'overall',label:'个人',value:0}]:[]),...(currentHealth?.parts||[])].filter(part=>part.value===0&&(part.id!=='pelvis'||actor.gender!=='F'));
     const genericRows=genericParts.map(part=>({id:'repair-'+part.id,part:part.id,label:part.label+'健康修复',price:200,
       walletSource:'personal',info:'健康度 0 → 60。个人钱包支付，只恢复这一部位，不改变整洁度。'}));
@@ -645,6 +653,7 @@
     const recoveryReason=ageReason||(isND?'当前处于濒死状态，请先办理「起死回生（¥300,000）」。':curEnergy>=energyCap(actor.id)?'精力已满，无需恢复。':'');
     openPanel(ui,'华佗诊所',actor,
       '<p class="county-plan">精力 '+api().energyMarkup(actor.id)+' · '+safe(ui,protection(p))+(adult(actor)?' · 性感值 '+(Number(p.appeal)||0)+'/100 · 风骚值 '+flirtVal+'/100':'')+(pregActive?' · 怀孕中':'')+'</p><p class="item-desc">以下仅为游戏内设定，不代表医疗建议。</p>'+
+      '<section class="r493-wellness"><div><strong>个人健康度 '+wholeScore()+'/100</strong><progress max="100" value="'+wholeScore()+'" aria-label="个人健康度"></progress></div>'+item(ui,actor,wellness,wellnessReason())+'</section>'+
       autoConsultBox+
       catalogSection('clinic-energy','急救与精力恢复',
         item(ui,actor,terms.revive,reviveReason)+item(ui,actor,terms.recovery,recoveryReason))+
@@ -672,7 +681,7 @@
             again({ok:false,msg:'个人钱包余额不足，未扣款。'},row.id);return;
           }
           let undo,ok=false;
-          try{undo=apply();ok=typeof undo==='function'&&model.save()!==false;}catch{}
+          try{undo=apply();if(row.id==='whole-wellness')window.R4DailyPanel?.note(p,before,p.personalBalance,'wellness');ok=typeof undo==='function'&&model.save()!==false;}catch{}
           if(!ok){
             undo?.();p.personalBalance=before;
             again({ok:false,msg:'存档失败，未扣款，也未改变健康状态。'},row.id);return;
@@ -681,6 +690,11 @@
           again({ok:true,msg:(row.price?'已支付 '+cash(row.price)+'。':'已完成本次免费治疗。')+
             (typeof success==='function'?success():success)},row.id);
         });
+        handleRepair(wellness,wellnessReason,()=>{
+          const old=Object.getOwnPropertyDescriptor(p,'health174');
+          p.health174={...p.health174,overall:Math.min(100,wholeScore()+20)};
+          return ()=>{if(old)Object.defineProperty(p,'health174',old);else delete p.health174;};
+        },()=> '全身调理完成，个人健康度 '+wholeScore()+'/100。');
         handleRepair(terms.pelvicRepair,()=>pelvicRepairReason(actor,e,health),()=>health.repairPelvic(p),
           '阴部健康度已修复至至少 60，已清除对应撕裂状态。');
         for(const row of genericRows)handleRepair(row,()=>genericReason(row),()=>health.repairPart(p,row.part),row.label+'完成，健康度恢复至 60。');

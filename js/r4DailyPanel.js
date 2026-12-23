@@ -3,7 +3,7 @@
 (()=>{
  const E=()=>window.GameEngine,N=()=>window.N2;
  const cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
- const labels={community_project_cost:'社区共建物资',community_project_reward:'社区共建补贴',week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
+ const labels={wellness:'诊所全身调理',community_project_cost:'社区共建物资',community_project_reward:'社区共建补贴',week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
  const validMoney=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e9;
  const stateId=s=>s?.n2?.actorId;
  const observations=new WeakMap(),notes=new WeakMap();
@@ -53,6 +53,24 @@
    return {commit(){for(const p of handled){observations.set(p,p.personalBalance);notes.delete(p);}},
      rollback(){for(const [p,d] of changes){if(d)Object.defineProperty(p,'r4Wallet81',d);else delete p.r4Wallet81;}for(const p of handled){const stamp=notes.get(p);if(stamp?.kind!=='salary'||p.salary?.period!==stamp.salaryPeriod||!Number.isSafeInteger(stamp.salaryPeriod))notes.delete(p);}}};
  }
+ // Test-only normal vitals reset. Critical injuries and treatment states are
+ // deliberately not changed; ordinary testing never edits the formal slot.
+ function restorePracticeVitals(id){
+   const e=E(),n=N(),h=window.M3174ProfileHealth,fail=msg=>({ok:false,msg});
+   if(!e?.isSandbox()||!id||n.selectedId()!==id||!h)return fail('请在沙盒中选中本人后操作。');
+   const p=n.profile(id),read=h.read(e,id),raw=p.health174||{},hasTreatment=Object.values(raw.conditions||{}).some(Boolean);
+   const critical=hasTreatment||read.overall===0||read.parts.some(part=>part.value===0)||n.getEnergy(id)<=0;
+   if(critical)return fail('仍有归零状态、精力耗尽或待治疗状态，请先使用原有恢复和治疗流程。');
+   const prev=['health174','energy','staminaReserve347'].map(k=>[k,Object.getOwnPropertyDescriptor(p,k)]);
+   try{
+     p.health174={...raw,overall:100,parts:{...raw.parts,...Object.fromEntries(read.parts.map(part=>[part.id,100]))}};
+     h.cleanUp(p,{full:true});
+     n.setEnergy(id,n.energyCap(id));
+     if(n.save()!==false)return {ok:true,msg:'已恢复当前测试角色的个人与部位健康、整洁及精力。正式档未改变。'};
+   }catch{}
+   for(const [k,d] of prev){if(d)Object.defineProperty(p,k,d);else delete p[k];}
+   return fail('测试档未能写入，本次恢复已撤回。');
+ }
  function wallet(body,ui){
    const a=N().actor();if(!a)return;
    const s=E().state,p=N().profile(a.id),ledger=p.r4Wallet81;
@@ -100,6 +118,7 @@
      card('events','社区活动',events.length?`今日 ${events.length} 项，可查看报名与签到`:'今日暂无开放社区活动','查看活动',()=>navigate('manage')),
      card('route','街区走读',route?`${route.label} · ${route.visited.length}/${route.stops.length} 站`:'暂无路线','查看手账',()=>window.M3Desk.open('town')),
      card('health','休息与恢复',`精力 ${N().energyText(id)} · 健康 ${health?.overall??100} · 整洁 ${health?.overallCleanliness??100}`,'商业街',()=>window.N2Street.open(ui)),
+     card('clinic','全身调理',`个人健康度 ${health?.overall??100}/100 · 华佗诊所`,'前往诊所',()=>window.N2Street.openShop(ui,'clinic')),
      card('wallet','个人钱包',cash(p.personalBalance),'查看流水',()=>window.M3Desk.open('wallet')),
      card('growth','成长档案','查看日常履历与属性趋势','查看档案',()=>window.M3Desk.open('growth')),
      card('budget','生活预算','住房、交通、饮食与储蓄计划','管理预算',()=>window.M3Desk.open('budget')),
@@ -121,12 +140,12 @@
      income:side?.complete?'reward':side?.expired?'info':side?'today':'info',
      calendar:plan?'today':'info',events:events.length?'today':'info',
      route:route?.claimed?'done':route?'today':'info',
-     health:energy<=20||health?.overall<=20?'rest':'info',
+     health:energy<=20||health?.overall<=20?'rest':'info',clinic:health?.overall<60?'rest':'info',
      enterprise:Object.values(exp).some(b=>b.lastDay!==s.day)?'today':'info',
      housing:home?.mode==='rent'&&home.until-s.day<=2?'notice':'info',
      week:week?.doneDay&&!week.claimed?'reward':week?.claimed?'done':week&&s.day>=week.start&&s.day<=week.end?'today':'info'
    };
-   const groups={todo:'today',work:'career',request:'town',project:'town',life:'today',income:'career',calendar:'today',events:'town',route:'town',health:'life',wallet:'finance',growth:'career',budget:'finance',career:'career',enterprise:'finance',housing:'life',week:'town'};
+   const groups={todo:'today',work:'career',request:'town',project:'town',life:'today',income:'career',calendar:'today',events:'town',route:'town',health:'life',clinic:'life',wallet:'finance',growth:'career',budget:'finance',career:'career',enterprise:'finance',housing:'life',week:'town'};
    const names={reward:'可领取',today:'待查看',done:'已完成',rest:'精力/健康偏低',notice:'租期提醒',info:''};
    const filters=[['all','全部'],['focus','今日重点'],['town','县城探索'],['career','工作成长'],['finance','钱包经营'],['life','生活照顾']];
    for(const c of cards){c.group=groups[c.key]||'town';c.status=status[c.key]||(c.key.startsWith('stop')?'today':'info');}
@@ -163,5 +182,5 @@
      actions.get(key)?.();
    });paint('all');
  }
- window.R4DailyPanel={observe,note,stage,wallet,daily};
+ window.R4DailyPanel={observe,note,stage,wallet,daily,restorePracticeVitals};
 })();

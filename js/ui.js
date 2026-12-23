@@ -6251,12 +6251,14 @@
             <button type="button" class="btn-subtle" id="n2SbAdd10k">个人钱包 +¥10,000</button>
             <button type="button" class="btn-subtle" id="n2SbAdd100k">个人钱包 +¥100,000</button>
             <button type="button" class="btn-subtle" id="n2SbMaxStats">本人五维拉满 (100)</button>
+            <button type="button" class="btn-jade" id="n2SbRestoreVitals">本人普通状态恢复</button>
             <button type="button" class="btn-subtle" id="n2SbMaxRapport">全员熟悉度拉满 (100)</button>
             <button type="button" class="btn-jade" id="n2SbNeighborhoods">街区熟悉度与盖章</button>
             <button type="button" class="btn-subtle" id="n2SbToggleProtect">${window.N2.protected(n2Actor.id)?'解除生育保护':'开启生育保护 (1年)'}</button>
             <button type="button" class="btn-subtle" id="n2SbSettlePreg">立即结算本人孕期</button>
             <button type="button" class="btn-subtle" id="n2SbSwitchActor">切换人物 / 回红娘</button>
           </div>
+          <p class="item-desc">普通状态恢复：仅当前测试角色，健康、整洁、精力恢复至上限。归零或需专项治疗的状态沿用原治疗流程。</p>
         </details>`:''}
         <details class="sb-section" id="practiceStorySection" open>
           <summary>🎬 指定事件与成年关系剧本</summary>
@@ -6580,6 +6582,13 @@
       });
       if(n2Actor){
         const n2Refresh=(msg)=>{window.N2.save();this.renderAll();this.toast(msg,'jade');this.openSandboxModal();};
+        const sandboxState=eng.state;
+        document.getElementById('n2SbRestoreVitals')?.addEventListener('click',ev=>{
+          if(!ev.currentTarget.isConnected||eng.state!==sandboxState||!eng.isSandbox()||window.N2.selectedId()!==n2Actor.id)return;
+          ev.currentTarget.disabled=true;
+          const res=window.R4DailyPanel.restorePracticeVitals(n2Actor.id);
+          this.renderAll();this.toast(res.msg,res.ok?'jade':'warn');this.openSandboxModal();
+        });
         document.getElementById('n2SbNeighborhoods')?.addEventListener('click',()=>window.N2Town.sandboxNeighborhoods(this,()=>this.openSandboxModal()));
         document.getElementById('n2SbAdd10k')?.addEventListener('click',()=>{
           if(window.N2.credit(10000,n2Actor.id,{source:'personal'}))n2Refresh('个人钱包已注入 +¥10,000。');
