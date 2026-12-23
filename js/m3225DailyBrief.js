@@ -59,7 +59,7 @@
     return {status:'normal',satisfactionBonus:0,badge:'',note:''};
   }
   function readEnergy(e,actor){
-    const raw=actor?.energy??actor?.stamina??e?.energy??null;
+    const raw=actor?.energy??actor?.stamina??(actor?.id&&window.N2?.getEnergy?window.N2.getEnergy(actor.id):null)??e?.energy??null;
     if(raw===null||raw===undefined||raw==='')return null;
     const n=Number(raw);
     return Number.isFinite(n)?n:null;
@@ -183,7 +183,24 @@
       sections.push('<div class="m3226-actions">'+actionRows.join('')+'</div>');
     }
 
-    // Layer 3: Collapsed stage goals fold
+    // Layer 3: Daily side-play quick row + collapsed stage goals fold
+    const quickBtns=[];
+    const ft=window.M3DailyFortune?.getToday?.(e);
+    if(ft){
+      const ftGoals=window.M3DailyFortune.evaluateGoals?.(e)||[];
+      const claimable=ftGoals.filter(g=>g.done&&!g.claimed).length;
+      const ftLabel=claimable>0?'红线锦囊 · 可领 '+claimable:(!ft.drawn?'红线锦囊 · 待求签':'红线锦囊 · 已求签');
+      quickBtns.push('<button type="button" class="'+(claimable>0||!ft.drawn?'btn-jade':'btn-subtle')+' m3235-quick-btn" data-m3235-open="fortune" onclick="window.M3Desk?.open?.(\'fortune\')">'+esc(ftLabel)+'</button>');
+    }
+    const rt=window.M3TeaRiddles?.getToday?.(e);
+    if(rt){
+      const left=Math.max(0,3-rt.answeredCount);
+      const rtLabel=left>0?'茶馆灯谜 · 待猜 '+left:'茶馆灯谜 · '+rt.correctCount+'/3';
+      quickBtns.push('<button type="button" class="'+(left>0?'btn-subtle':'btn-subtle')+' m3235-quick-btn" data-m3235-open="riddles" onclick="window.M3Desk?.open?.(\'riddles\')">'+esc(rtLabel)+'</button>');
+    }
+    if(quickBtns.length){
+      sections.push('<div class="m3235-quick-row">'+quickBtns.join('')+'</div>');
+    }
     if(goalsMod?.goalsMarkup){
       sections.push(goalsMod.goalsMarkup(e,actor||actorId));
     }

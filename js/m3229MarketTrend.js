@@ -75,14 +75,14 @@
 
   function resolveDaySeed(e){
     if(!e||typeof e!=='object')return 0;
-    const numCandidates=[e.day,e.currentDay,e.time?.day,e.calendar?.day,e.clock?.day];
+    const numCandidates=[e.state?.day,e.day,e.currentDay,e.time?.day,e.calendar?.day,e.clock?.day];
     for(const val of numCandidates){
       if(val!==undefined&&val!==null&&val!==''){
         const n=Number(val);
         if(Number.isFinite(n))return Math.abs(Math.floor(n));
       }
     }
-    const strCandidates=[e.date,e.currentDate,e.time?.date,e.calendar?.date];
+    const strCandidates=[e.state?.date,e.date,e.currentDate,e.time?.date,e.calendar?.date];
     for(const val of strCandidates){
       if(val!==undefined&&val!==null&&String(val).trim()!==''){
         return hashString(String(val).trim());
@@ -97,7 +97,7 @@
   }
 
   function readEnergy(e,actor){
-    const raw=actor?.energy??actor?.stamina??e?.energy??null;
+    const raw=actor?.energy??actor?.stamina??(actor?.id&&window.N2?.getEnergy?window.N2.getEnergy(actor.id):null)??e?.energy??null;
     if(raw===null||raw===undefined||raw==='')return null;
     const n=Number(raw);
     return Number.isFinite(n)?n:null;

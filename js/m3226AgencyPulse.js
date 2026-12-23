@@ -25,6 +25,15 @@
       if(found)return found;
     }
     if(e.player&&e.player.id===id)return e.player;
+    const members=e.state?.members;
+    if(Array.isArray(members)){
+      const found=members.find(a=>a&&a.id===id);
+      if(found)return found;
+    }
+    if(window.N2?.lookup){
+      const found=window.N2.lookup(id);
+      if(found)return found;
+    }
     return null;
   }
 
@@ -52,11 +61,14 @@
     );
     const agencyHistory=Array.isArray(e?.history)?e.history.length:
       Array.isArray(e?.records)?e.records.length:
-      Array.isArray(e?.logs)?e.logs.length:0;
+      Array.isArray(e?.logs)?e.logs.length:
+      Array.isArray(e?.state?.eventLog)?e.state.eventLog.length:0;
+    const stateStats=e?.state?.stats;
     const agencyCount=Math.max(
       safeNum(e?.stats?.shows),
       safeNum(e?.stats?.completed),
       safeNum(e?.completedCount),
+      safeNum(stateStats?.totalDeals)*2,
       agencyHistory
     );
     const activityScore=Math.min(70,actorActs*2+Math.min(30,agencyCount));
@@ -104,7 +116,7 @@
   }
 
   function readEnergy(actor,e){
-    const raw=actor?.energy??actor?.stamina??e?.energy??null;
+    const raw=actor?.energy??actor?.stamina??(actor?.id&&window.N2?.getEnergy?window.N2.getEnergy(actor.id):null)??e?.energy??null;
     if(raw===null||raw===undefined||raw==='')return null;
     const n=Number(raw);
     return Number.isFinite(n)?n:null;

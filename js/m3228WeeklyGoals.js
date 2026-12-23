@@ -13,7 +13,7 @@
   }
 
   function readEnergy(e,actor){
-    const raw=actor?.energy??actor?.stamina??e?.energy??null;
+    const raw=actor?.energy??actor?.stamina??(actor?.id&&window.N2?.getEnergy?window.N2.getEnergy(actor.id):null)??e?.energy??null;
     if(raw===null||raw===undefined||raw==='')return null;
     const n=Number(raw);
     return Number.isFinite(n)?n:null;

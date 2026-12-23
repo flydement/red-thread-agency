@@ -222,6 +222,9 @@
     const spotlight = today.isPersonal ? null : findSpotlightPair(eng);
     const f = today.fortune;
 
+    const trend = window.M3229MarketTrend?.today?.(eng);
+    const trendChip = trend ? `<span class="m3df-chip m3df-chip--trend">风向：${esc(trend.tag)}</span>` : '';
+
     const slipHtml = f ? `
       <article class="m3df-card m3df-slip" id="m3dfSlip">
         <div class="m3df-head">
@@ -232,6 +235,7 @@
         <p class="item-desc" style="margin:0">${esc(f.tip)}</p>
         <div class="m3df-meta">
           <span class="m3df-chip">吉地：${esc(f.district)}</span>
+          ${trendChip}
           <span class="m3df-chip m3df-chip--gain">${today.isPersonal ? `已领 +¥${Math.round(f.money / 2)} · 精力` : `已领 +¥${f.money}`}</span>
         </div>
       </article>` : `
@@ -241,6 +245,7 @@
           <span class="m3df-seal m3df-seal--top">每日免费</span>
         </div>
         <p class="item-desc" style="margin:0">第 ${esc(eng.state.day)} 天尚未求签。摇一支今日签运，领取小份吉礼与出行提示。</p>
+        ${trend ? `<div class="m3df-meta">${trendChip}<span class="m3df-chip">${esc(trend.title)}</span></div>` : ''}
         <button type="button" class="btn-primary m3df-draw-btn" id="m3dfDrawBtn">摇签求吉</button>
       </article>`;
 
@@ -248,16 +253,22 @@
       <section class="m3df-card" aria-label="今日小目标">
         <div class="m3df-head"><h3>今日小目标</h3><span class="m3df-chip">${goals.filter(g => g.claimed).length} / ${goals.length} 已领</span></div>
         <ul class="m3df-goals">
-          ${goals.map(g => `
-            <li class="m3df-goal">
+          ${goals.map(g => {
+            const pct = g.target > 0 ? Math.max(0, Math.min(100, Math.round((g.progress / g.target) * 100))) : 0;
+            return `
+            <li class="m3df-goal ${g.claimed ? 'm3df-goal--claimed' : g.done ? 'm3df-goal--ready' : ''}">
               <div class="m3df-goal-copy">
                 <strong>${esc(g.title)} · +¥${g.reward}</strong>
                 <small>${esc(g.desc)}（${g.progress}/${g.target}）</small>
+                <div class="m3df-goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+                  <span class="m3df-goal-fill" style="width:${pct}%"></span>
+                </div>
               </div>
               <button type="button" class="${g.claimed ? 'btn-subtle' : g.done ? 'btn-jade' : 'btn-subtle'}" data-m3df-claim="${esc(g.id)}" ${g.claimed || !g.done ? 'disabled' : ''}>
                 ${g.claimed ? '已领取' : g.done ? '领取' : '未达成'}
               </button>
-            </li>`).join('')}
+            </li>`;
+          }).join('')}
         </ul>
       </section>`;
 
@@ -282,11 +293,15 @@
       </details>` : '';
 
     const riddlesToday = window.M3TeaRiddles?.getToday?.(eng);
+    const riddleLeft = riddlesToday ? Math.max(0, 3 - riddlesToday.answeredCount) : 0;
     const riddleShortcutHtml = riddlesToday ? `
-      <section class="m3df-card" aria-label="茶馆灯谜入口">
+      <section class="m3df-card m3df-riddle-card" aria-label="茶馆灯谜入口">
         <div class="m3df-head">
-          <h3>茶馆灯谜 · 今日 ${riddlesToday.correctCount} / 3</h3>
-          <button type="button" class="btn-subtle" id="m3dfOpenRiddles">${riddlesToday.answeredCount >= 3 ? '查看谜底' : '去猜灯谜'}</button>
+          <div class="m3df-riddle-title">
+            <h3>茶馆灯谜 · 今日 ${riddlesToday.correctCount} / 3</h3>
+            <small class="item-desc m3df-riddle-sub">${riddleLeft > 0 ? `还剩 ${riddleLeft} 题待猜 · 全中另享头彩 +¥240` : (riddlesToday.correctCount === 3 ? '已收获今日全中头彩！' : '今日已作答，明日换新题。')}</small>
+          </div>
+          <button type="button" class="${riddleLeft > 0 ? 'btn-jade' : 'btn-subtle'}" id="m3dfOpenRiddles">${riddleLeft > 0 ? '去猜灯谜' : '查看谜底'}</button>
         </div>
       </section>` : '';
 

@@ -171,51 +171,98 @@
     return out;
   }
 
+  function shuffledOptions(riddle, day, year, scope) {
+    const entries = riddle.opts.map((text, origIdx) => ({ text, origIdx }));
+    let seed = hashSeed(['optOrder', riddle.id, day, year, scope]);
+    for (let i = entries.length - 1; i > 0; i--) {
+      seed = Math.imul(seed ^ (seed >>> 15), 2246822507) >>> 0;
+      const j = seed % (i + 1);
+      const tmp = entries[i];
+      entries[i] = entries[j];
+      entries[j] = tmp;
+    }
+    return entries;
+  }
+
+  function streakTitle(streak) {
+    if (streak >= 10) return '县城谜王';
+    if (streak >= 6) return '灯谜秀才';
+    if (streak >= 3) return '连胜达人';
+    return '';
+  }
+
   function render(body, statusMsg = '') {
     const eng = E(), ui = window.GameUI;
     if (!body || !eng?.state) return;
     const today = getToday(eng);
+    const scope = actorScope(eng);
+    const year = eng.state.year || 1;
+    const pct = Math.round((today.answeredCount / 3) * 100);
+    const titleTag = streakTitle(today.bestStreak);
+    const allDone = today.answeredCount >= 3;
+
     const itemsHtml = today.set.map((r, i) => {
       const picked = Object.hasOwn(today.answers, r.id) ? today.answers[r.id] : null;
       const done = picked !== null;
+      const ordered = shuffledOptions(r, today.day, year, scope);
       return `
-        <article class="m3tr-card" data-riddle-id="${esc(r.id)}">
+        <article class="m3tr-card ${done ? (picked === r.ans ? 'm3tr-card--correct' : 'm3tr-card--wrong') : ''}" data-riddle-id="${esc(r.id)}">
           <div class="m3tr-head">
             <h3>第 ${i + 1} 题 · ${esc(r.cat)}</h3>
-            <span class="m3tr-badge ${done ? (picked === r.ans ? 'm3tr-badge--jade' : '') : 'm3tr-badge--gold'}">
-              ${done ? (picked === r.ans ? '答对 +¥' + REWARD_EACH : '已作答') : '待解答'}
+            <span class="m3tr-badge ${done ? (picked === r.ans ? 'm3tr-badge--jade' : 'm3tr-badge--warn') : 'm3tr-badge--gold'}">
+              ${done ? (picked === r.ans ? '答对 +¥' + REWARD_EACH : '未中') : '待解答'}
             </span>
           </div>
           <p class="m3tr-q">${esc(r.q)}</p>
           <div class="m3tr-options">
-            ${r.opts.map((opt, idx) => {
+            ${ordered.map(({ text, origIdx }) => {
               let cls = 'btn-subtle m3tr-opt';
-              if (done && idx === r.ans) cls += ' m3tr-opt--correct';
-              else if (done && idx === picked && idx !== r.ans) cls += ' m3tr-opt--wrong';
-              return `<button type="button" class="${cls}" data-m3tr-pick="${idx}" data-m3tr-id="${esc(r.id)}" ${done ? 'disabled' : ''}>${esc(opt)}</button>`;
+              if (done && origIdx === r.ans) cls += ' m3tr-opt--correct';
+              else if (done && origIdx === picked && origIdx !== r.ans) cls += ' m3tr-opt--wrong';
+              return `<button type="button" class="${cls}" data-m3tr-pick="${origIdx}" data-m3tr-id="${esc(r.id)}" ${done ? 'disabled' : ''}>${esc(text)}</button>`;
             }).join('')}
           </div>
-          ${done ? `<p class="m3tr-note">${esc(r.note)}</p>` : ''}
+          ${done ? `<p class="m3tr-note"><strong>谜底：</strong>${esc(r.opts[r.ans])} · ${esc(r.note)}</p>` : ''}
         </article>`;
     }).join('');
 
-    body.innerHTML = `<div class="m3tr-wrap">
+    const completeHtml = allDone ? `
+      <section class="m3tr-card m3tr-complete ${today.correctCount === 3 ? 'm3tr-complete--perfect' : ''}" role="status">
+        <div class="m3tr-head">
+          <h3>${today.correctCount === 3 ? '今日头彩 · 三题全中' : '今日灯谜已揭晓'}</h3>
+          <span class="m3tr-badge ${today.correctCount === 3 ? 'm3tr-badge--gold' : 'm3tr-badge--jade'}">答对 ${today.correctCount} / 3</span>
+        </div>
+        <p class="item-desc" style="margin:0">
+          ${today.correctCount === 3
+            ? `已收获基础赏金 +¥${REWARD_EACH * 3} 与全中头彩 +¥${BONUS_ALL_THREE}（共 +¥${REWARD_EACH * 3 + BONUS_ALL_THREE}）。`
+            : `今日已得 +¥${REWARD_EACH * today.correctCount}。明日茶馆将换上三道新谜，再来挑战全中头彩吧。`}
+        </p>
+      </section>` : '';
+
+    body.innerHTML = `<div class="m3tr-wrap" data-m3tr-answered="${today.answeredCount}" data-m3tr-correct="${today.correctCount}">
       <p class="m3tr-status" id="m3trStatus" role="status">${esc(statusMsg)}</p>
       <section class="m3tr-card m3tr-hero">
         <div class="m3tr-head">
           <h3>茶馆灯谜 · 第 ${esc(today.day)} 天</h3>
-          <span class="m3tr-badge m3tr-badge--gold">今日 ${today.correctCount} / 3</span>
+          <button type="button" class="btn-subtle m3tr-back-btn" id="m3trBackFortune">红线锦囊</button>
         </div>
-        <p class="item-desc" style="margin:0">每日三道县城灯谜，答对每题 +¥${REWARD_EACH}，三题全对另享头彩 +¥${BONUS_ALL_THREE}；答错不扣分。</p>
+        <p class="item-desc" style="margin:0">每日三道县城灯谜，选项随机排布。答对每题 +¥${REWARD_EACH}，三题全对另享头彩 +¥${BONUS_ALL_THREE}；答错不扣分。</p>
+        <div class="m3tr-progress" role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${today.answeredCount}">
+          <span class="m3tr-progress-fill" style="width:${pct}%"></span>
+        </div>
         <div class="m3tr-badges">
+          <span class="m3tr-badge m3tr-badge--gold">今日 ${today.correctCount} / 3</span>
           <span class="m3tr-badge">累计答对 ${today.totalCorrect}</span>
           <span class="m3tr-badge m3tr-badge--jade">当前连胜 ${today.streak}</span>
           <span class="m3tr-badge">最高连胜 ${today.bestStreak}</span>
+          ${titleTag ? `<span class="m3tr-badge m3tr-badge--gold">${esc(titleTag)}</span>` : ''}
         </div>
       </section>
+      ${completeHtml}
       ${itemsHtml}
     </div>`;
 
+    body.querySelector('#m3trBackFortune')?.addEventListener('click', () => window.M3Desk?.open?.('fortune'));
     body.querySelectorAll('[data-m3tr-pick]').forEach(btn => btn.addEventListener('click', () => {
       const res = answerRiddle(btn.dataset.m3trId, btn.dataset.m3trPick, eng);
       if (res.ok) ui?.renderAll?.();
@@ -227,5 +274,5 @@
     window.M3Desk?.open?.('riddles');
   }
 
-  window.M3TeaRiddles = Object.freeze({ render, answerRiddle, getToday, dailySet, open });
+  window.M3TeaRiddles = Object.freeze({ render, answerRiddle, getToday, dailySet, shuffledOptions, open });
 })();
