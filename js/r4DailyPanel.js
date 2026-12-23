@@ -19,6 +19,10 @@
    if(kind==='salary'){const s=E()?.state;stamp.salaryPeriod=s?.year*12+s?.month-1;}
    notes.set(p,stamp);
  }
+ function discardNote(p,before,after,kind){
+   const stamp=notes.get(p);
+   if(stamp?.before===before&&stamp.after===after&&stamp.kind===kind)notes.delete(p);
+ }
  const goodRow=r=>r&&Number.isSafeInteger(r.day)&&r.day>=1&&Number.isSafeInteger(r.year)&&r.year>=1&&Number.isInteger(r.month)&&r.month>=1&&r.month<=12&&Number.isInteger(r.period)&&r.period>=0&&r.period<=2&&Number.isSafeInteger(r.delta)&&r.delta!==0&&Math.abs(r.delta)<=1e9&&validMoney(r.balance)&&Object.hasOwn(labels,r.kind);
  const goodMonth=r=>r&&Number.isSafeInteger(r.year)&&r.year>=1&&Number.isInteger(r.month)&&r.month>=1&&r.month<=12&&Number.isSafeInteger(r.income)&&r.income>=0&&Number.isSafeInteger(r.expense)&&r.expense>=0;
  // Stage with saveGame; on a storage/conflict failure undo only the journal.
@@ -185,5 +189,5 @@
      actions.get(key)?.();
    });paint('all');
  }
- window.R4DailyPanel={observe,note,stage,wallet,daily,restorePracticeVitals};
+ window.R4DailyPanel={observe,note,discardNote,stage,wallet,daily,restorePracticeVitals};
 })();

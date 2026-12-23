@@ -2316,7 +2316,7 @@
             bathhouse(ui,{ok:false,msg:'个人钱包余额不足，未扣款。'});return;
           }
           const undo=health.cleanUp(p,{full:true});
-          if(!persist()){undo();p.personalBalance=wallet;bathhouse(ui,{ok:false,msg:'存档未写入，未扣款、未改变整洁度。'});return;}
+          if(!persist()){undo();p.personalBalance=wallet;window.R4DailyPanel?.discardNote(p,wallet,wallet-selfBathFee,'bath_self');bathhouse(ui,{ok:false,msg:'存档未写入，未扣款、未改变整洁度。'});return;}
           ui.renderAll?.();bathhouse(ui,{ok:true,msg:'自助清洁完成：支出 '+cash(selfBathFee)+'，个人整洁度 '+before.overallCleanliness+'→100，'+before.parts.filter(x=>x.cleanliness<100).length+' 处部位整洁度已恢复。健康、精力和专项治疗状态未改变。'});
         });
         const form=root.querySelector('#m3183BathScrub');

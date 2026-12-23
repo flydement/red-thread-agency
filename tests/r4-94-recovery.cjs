@@ -59,6 +59,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await wash.click();assert.equal((await read()).health.cleanliness.parts.head,100);
    await page.evaluate(()=>M3Desk.open('daily'));assert.equal(await shortcut.count(),0);
    await page.evaluate(()=>{N2.select(GameUI,'recover-b');N2Street.openShop(GameUI,'bathhouse');});assert(await self.isDisabled());assert.equal(await page.evaluate(()=>M3174ProfileHealth.read(GameEngine,'recover-b').overallCleanliness),100);
+   // A save rejected before journal staging must not label a later unrelated payment as a bath.
+   await page.evaluate(()=>{N2.select(GameUI,'recover-a');const p=N2.profile('recover-a');p.personalBalance=300;p.health174.cleanliness.overall=40;N2.save();N2Street.openShop(GameUI,'bathhouse');window.realSave=N2.save;N2.save=()=>false;});
+   await self.click();
+   await page.evaluate(()=>{N2.save=window.realSave;delete window.realSave;});
+   const later=await page.evaluate(()=>{N2.pay(60,'recover-a',{source:'personal'});N2.save();return N2.profile('recover-a').r4Wallet81.rows[0];});
+   assert.equal(later.delta,-60);assert.equal(later.kind,'other');
    assert.deepEqual(errors,[]);await page.close();console.log('PASS R4.94–95',width,height,'recovery guide, free rinse, repeatable ordinary cleanup, wallet, state rollback and role isolation');
   }
  }finally{await browser.close();}
