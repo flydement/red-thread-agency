@@ -228,6 +228,7 @@
   ];
   let pickPage=0,roundGroup='',interactSection='';
   let meetVenue='',meetCats=[];
+  let venuePath='',venuePicked=[],venueMode='';
   const pickSel={peer:'',meet:[],interact:[],share:[],own:[],other:[]};
   let lastNote='';
   function setRoundGroup(id){roundGroup=typeof id==='string'?id:'';interactSection='';pickPage=0;}
@@ -237,9 +238,8 @@
   }
   function personLine(p){
     const gender=p.gender==='F'?'女':p.gender==='M'?'男':'';
-    const known=N().known?.(p.id)?'已认识':'未深交';
     const range=scouted(p.id)?('接受 '+ (catLabel(accepted(p.id).filter(cat=>accepted(actor()?.id).includes(cat)))||'无共同分类')):'接受范围未打探';
-    return [p.age+' 岁',gender,p.job||'',known,range].filter(Boolean).join(' · ');
+    return [p.age+' 岁',gender,p.job||'',range].filter(Boolean).join(' · ');
   }
   function venueFee(id){return id==='hotel'?80:id==='club'?40:20;}
   function venueChoices(ids){
@@ -360,11 +360,13 @@
       if(rec.practice?.[cat]===S().day)return bad('这项分类今天已经练过，明天可以再来。');
     }
     if(venue&&rec.rounds?.[kind]===S().day)return bad(venue.name+'今天已经完成，明天可以再开一回。');
-    return transact(()=>{
+    const out=transact(()=>{
       const r=edit();
       r.rounds.current={id:kind+'-'+S().day,kind,day:S().day,step:'choose',category:extra.category||'',peerId:'',venue:venue?.scene||kind,status:'open'};
-      return good('已进入回合。请选择动作。');
+      return good(venue?'已进入'+venue.name+'。先选只交谈、只停留，或按分类进行。':'已进入回合。请选择动作。');
     });
+    if(out.ok&&venue){venuePath='';venuePicked=[];venueMode='';pickSel.peer='';}
+    return out;
   }
   function startMeet(meet,extra={}){
     const spec=meetKinds[meet];
@@ -767,7 +769,7 @@
       :[...root.querySelectorAll('[data-a5-venue-cat]:checked')].map(el=>el.value);
     const venueId=cur.kind==='meet'?(chosen(root,'[data-a5-meet-venue]')||meetVenue):cur.kind==='cosplay'?chosen(root,'[data-a5-cos-venue]'):cur.kind||'';
     const peerIds=cur.kind==='meet'?(pickSel.meet.length?pickSel.meet:[...root.querySelectorAll('[data-a5-meet-peer]:checked')].map(el=>el.value))
-      :[root.querySelector('[data-a5-peer]')?.value||pickSel.peer].filter(Boolean);
+      :venueMode==='solo'?[]:[root.querySelector('[data-a5-peer]')?.value||pickSel.peer].filter(Boolean);
     const plan=previewPlan(cur,venueId,cats,peerIds);
     const quote=root.querySelector('#a5DeskQuote');
     const confirmed=[...root.querySelectorAll('[data-a5-self-confirm]:checked')].length;
@@ -798,6 +800,8 @@
       else if(btn.matches('[data-a5-venue-peer]'))btn.textContent='约人确认并结算';
       else if(btn.matches('[data-a5-meet-invite],[data-a5-cos-invite],[data-a5-online-invite]'))btn.textContent='确认并结算';
     });
+    const venueWait=root.querySelector('#a5VenueWait');
+    if(venueWait)venueWait.textContent=wait;
   }
   function choosePractice(cur,action,extra){
     const a=actor(),cat=cur.category;
@@ -2391,7 +2395,12 @@
   function venueBlocked(id){return venueHint(id)!=='今日可进';}
   function peopleActions(){
     const peer=person(pickSel.peer);
-    if(!peer)return '<p class="item-desc">先点选一位对象，再决定约法或互动。</p>';
+    if(!peer)return `<section class="a5-people-actions"><p class="item-desc">先点选一位对象，下面的动作才会打开。</p>
+      <div class="county-choices">
+        <button type="button" class="btn-primary" disabled>用此人开私约</button>
+        <button type="button" class="btn-subtle" disabled>用此人开只聊天</button>
+        <button type="button" class="btn-subtle" disabled>打开资料</button>
+      </div></section>`;
     const meetOff=meetBlocked('private');
     const chatOff=interactBlocked('chat');
     return `<section class="a5-people-actions"><p class="item-desc">已选 ${esc(peer.name)}。可直接约这个人，或先打开资料。</p>
@@ -2422,11 +2431,9 @@
     const partner=currentPartner();
     let body='';
     if(urgeOn()&&!cur){
-      body+=`<div class="a5-urge"><p class="item-desc">性瘾状态进行中 · 今日已用 ${urgeCount()} / 2 次${urgeBlocked()?' · '+esc(urgeBlocked()):' · 有冲动提示'}。可随时拒绝。</p>
+      body+=`<div class="a5-urge"><p class="item-desc">冲动状态进行中 · 今日已用 ${urgeCount()} / 2 次${urgeBlocked()?' · '+esc(urgeBlocked()):' · 有冲动提示'}。可随时拒绝。</p>
         <div class="county-choices"><button type="button" class="btn-subtle" data-a5-urge-open>处理今日冲动</button>
-        <button type="button" class="btn-subtle" data-a5-urge-off>结束性瘾状态</button></div></div>`;
-    }else if(!cur){
-      body+=`<details class="a5-week-fold"><summary>其他状态</summary><div class="county-choices"><button type="button" class="btn-subtle" data-a5-urge-on>记下性瘾状态 · 满 21 岁</button></div></details>`;
+        <button type="button" class="btn-subtle" data-a5-urge-off>结束冲动状态</button></div></div>`;
     }
     if(cur){
       const title=cur.kind==='practice'?'分类练习 · '+(categoryNames[cur.category]||''):cur.kind==='follow'?'到期待续':cur.kind==='letter'?'来信回合':cur.kind==='meet'?(meetKinds[cur.meet]?.name||'约法'):cur.kind==='cosplay'?'cosplay 回合':cur.kind==='online'?'线上约':cur.kind==='urge'?'冲动处理':cur.kind==='pact'?'伴侣约定':cur.kind==='review'?'复盘':cur.kind==='interact'?(interactModes[cur.mode]?.name||'互动'):(venues[cur.kind]?.name||cur.kind);
@@ -2763,42 +2770,61 @@
         }
       }else{
         const venue=venues[cur.kind];
-        body+=`<div class="a5-chip-grid">
-          <button type="button" class="btn-subtle" data-a5-round="talk">只交谈</button>
-          <button type="button" class="btn-subtle" data-a5-round="stay">只停留</button>
+        const venueCatList=(venue?.cats||[]).filter(c=>cats.includes(c));
+        const leaveRow=`<div class="county-choices a5-quiet-actions">
           <button type="button" class="btn-subtle" data-a5-round="later">改日再来</button>
           <button type="button" class="btn-subtle" data-a5-round="leave">离开</button>
           <button type="button" class="btn-subtle" data-a5-round="cancel">取消回合</button>
-        </div>
-        <p class="item-desc">按分类进行前，约人需先点选对象。不选对象也可以独自确认。</p>
-        <div class="a5-pick">${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
-        ${catPick('data-a5-venue-cat',(venue?.cats||[]).filter(c=>cats.includes(c)))}
-        ${previewMarkup()}
-        <div class="a5-sticky-actions">
-          <button type="button" class="btn-primary" data-a5-venue-solo disabled>独自确认并结算</button>
-          <button type="button" class="btn-subtle" data-a5-venue-peer disabled>约人确认并结算</button>
         </div>`;
+        if(venuePath!=='category'){
+          body+=stepBlock(1,'选择这次怎么过',`<div class="a5-play-grid">
+            <article class="a5-play-card"><strong>只交谈</strong><p>记下交谈，不进入下一步。</p><button type="button" class="btn-subtle" data-a5-round="talk">只交谈</button></article>
+            <article class="a5-play-card"><strong>只停留</strong><p>记下停留，不进入下一步。</p><button type="button" class="btn-subtle" data-a5-round="stay">只停留</button></article>
+            <article class="a5-play-card"><strong>按分类进行</strong><p>先选分类，再决定独自或约人。</p><button type="button" class="btn-primary" data-a5-venue-path="category">按分类进行</button></article>
+          </div>`)+leaveRow;
+        }else if(!venuePicked.length){
+          body+=stepBlock(2,'选分类',catPick('data-a5-venue-cat',venueCatList,venuePicked)+`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-cat-all="data-a5-venue-cat">全选已接受分类</button><button type="button" class="btn-subtle" data-a5-cat-none="data-a5-venue-cat">清空分类</button><button type="button" class="btn-subtle" data-a5-venue-back="1">返回选择动作</button></div>
+            <div class="a5-sticky-actions"><button type="button" class="btn-primary" data-a5-venue-next>下一步</button></div>`)+leaveRow;
+        }else if(!venueMode){
+          body+=stepBlock(3,'独自或约人',`<p class="item-desc">已选分类：${esc(catLabel(venuePicked))}。不选对象也可以独自确认。对方可以拒绝。</p>
+            <div class="a5-play-grid">
+              <article class="a5-play-card"><strong>独自完成</strong><p>不邀请其他人。</p><button type="button" class="btn-primary" data-a5-venue-mode="solo">独自完成</button></article>
+              <article class="a5-play-card"><strong>约一个人</strong><p>先点选对象，再看预计。</p><button type="button" class="btn-subtle" data-a5-venue-mode="peer">约一个人</button></article>
+            </div>
+            <div class="county-choices"><button type="button" class="btn-subtle" data-a5-venue-back="2">返回选分类</button></div>`)+leaveRow;
+        }else if(venueMode==='peer'&&!pickSel.peer){
+          body+=stepBlock(3,'选对象',`<div class="a5-pick">${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+            <div class="county-choices"><button type="button" class="btn-subtle" data-a5-venue-back="3">返回独自或约人</button></div>`)+leaveRow;
+        }else{
+          body+=stepBlock(4,'看预计并确认',`<p class="item-desc">${venueMode==='peer'?'对象：'+esc(person(pickSel.peer)?.name||'未选'):'独自完成'} · ${esc(catLabel(venuePicked))}</p>
+            ${venuePicked.map(c=>`<input type="checkbox" data-a5-venue-cat value="${esc(c)}" checked hidden>`).join('')}
+            ${venueMode==='peer'?`<input type="hidden" data-a5-peer value="${esc(pickSel.peer)}">`:''}
+            ${previewMarkup()}
+            <p class="item-desc" id="a5VenueWait">请勾选本人确认后再结算。</p>
+            <div class="county-choices"><button type="button" class="btn-subtle" data-a5-venue-back="${venueMode==='peer'?'peer':'3'}">返回上一步</button></div>
+            <div class="a5-sticky-actions">
+              ${venueMode==='solo'?'<button type="button" class="btn-primary" data-a5-venue-solo disabled>独自确认并结算</button>':'<button type="button" class="btn-primary" data-a5-venue-peer disabled>约人确认并结算</button>'}
+            </div>`)+leaveRow;
+        }
       }
     }else if(!roundGroup){
       const groups=[['practice','分类练习','独自练习或约人'],['venue','场所','各场所回合'],['meet','约法','私约、公约和其他约法'],['interact','互动','聊天、同行、聚会和比赛'],['people','对象','先看可约的人'],['after','事后','后续、来信和今晚计划'],['pact','约定与线上','伴侣约定、cosplay、线上约']];
       body+=`<p class="item-desc">先选一组，再看这一组里的项目。每天每类一次。拒绝后当天不能再约同一人。</p>
         <div class="a5-group-grid">${groups.map(([id,label,hint])=>`<button type="button" class="btn-subtle a5-group-btn" data-a5-round-group="${id}"><strong>${label}</strong><small>${hint}</small></button>`).join('')}</div>`;
     }else{
-      body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-back>返回分组</button></div>`;
-      if(roundGroup==='practice'||roundGroup==='venue')body+=`<div class="a5-tabs"><button type="button" class="${roundGroup==='venue'?'btn-primary':'btn-subtle'}" data-a5-round-group="venue">场所回合</button><button type="button" class="${roundGroup==='practice'?'btn-primary':'btn-subtle'}" data-a5-round-group="practice">分类练习</button></div>`;
-      if(roundGroup==='practice')body+=`<h3>分类练习</h3>
+      if(roundGroup==='practice'||roundGroup==='venue')body+=`<div class="a5-tabs a5-tabs-2"><button type="button" class="${roundGroup==='venue'?'btn-primary':'btn-subtle'}" data-a5-round-group="venue">场所</button><button type="button" class="${roundGroup==='practice'?'btn-primary':'btn-subtle'}" data-a5-round-group="practice">分类练习</button></div>`;
+      if(roundGroup==='practice')body+=`<p class="item-desc">独自练习，或约人确认。每天每类一次。</p>
         ${cats.length?entryCards(cats.map(c=>({attr:'data-a5-practice',id:c,title:categoryNames[c]||c,hint:'经验 '+level(a.id,c)+(preferred(a.id).includes(c)?' · 偏好':'')+(training(a.id,c)?' · 在学':''),action:'开始练习'}))):'<p class="item-desc">还没有接受任何分类，请先到分类页保存接受范围。</p>'}`;
       else if(roundGroup==='venue'){
         const open=Object.entries(venues).filter(([id])=>!venueBlocked(id));
         const later=Object.entries(venues).filter(([id])=>venueBlocked(id));
         const cards=rows=>entryCards(rows.map(([id,v])=>({attr:'data-a5-venue',id,title:v.name,hint:venueHint(id),disabled:venueBlocked(id),action:venueBlocked(id)?venueHint(id):'进入'})));
-        body+=`<h3>场所回合</h3>
-        ${open.length?cards(open):'<p class="item-desc">当前没有可进入的场所回合。</p>'}
+        body+=`${open.length?cards(open):'<p class="item-desc">当前没有可进入的场所回合。</p>'}
         ${later.length?`<details class="a5-week-fold"><summary>暂不可进 · ${later.length} 处</summary>${cards(later)}</details>`:''}`;
       }
-      else if(roundGroup==='meet')body+=`<h3>九种约法 · 满 21 岁</h3><p class="item-desc">对方可以拒绝。每天每类一次。</p>
+      else if(roundGroup==='meet')body+=`<p class="item-desc">对方可以拒绝。每天每类一次。</p>
         ${entryCards(Object.entries(meetKinds).map(([id,spec])=>({attr:'data-a5-meet',id,title:spec.name,hint:meetHint(id)+' · '+spec.need+'–'+spec.max+' 人',disabled:meetBlocked(id),action:meetBlocked(id)?meetHint(id):'进入'})))}`;
-      else if(roundGroup==='interact'&&!interactSection)body+=`<h3>互动模式 · 满 21 岁</h3><p class="item-desc">先选一组，再看这一组里的项目。对方可以拒绝，也可以中途停下。</p>
+      else if(roundGroup==='interact'&&!interactSection)body+=`<p class="item-desc">先选一组，再看这一组里的项目。对方可以拒绝，也可以中途停下。</p>
         <div class="a5-group-grid">${interactSections.map(([id,label,ids])=>`<button type="button" class="btn-subtle a5-group-btn" data-a5-interact-section="${id}"><strong>${label}</strong><small>${ids.length} 项</small></button>`).join('')}</div>`;
       else if(roundGroup==='interact'){
         const section=interactSections.find(([id])=>id===interactSection)||interactSections[0];
@@ -2806,8 +2832,8 @@
           <h3>${esc(section[1])} · 满 21 岁</h3><p class="item-desc">对方可以拒绝，也可以中途停下。</p>
           ${entryCards(section[2].map(id=>{const spec=interactModes[id];return {attr:'data-a5-interact',id,title:spec.name,hint:interactHint(id),disabled:interactBlocked(id),action:interactBlocked(id)?interactHint(id):'进入'};}))}`;
       }
-      else if(roundGroup==='people')body+=`<h3>可约对象</h3>${pickList(peerList,'peer','暂无满 21 岁对象')}${peopleActions()}`;
-      else if(roundGroup==='pact')body+=`<h3>伴侣约定</h3>
+      else if(roundGroup==='people')body+=`${pickList(peerList,'peer','暂无满 21 岁对象')}${peopleActions()}`;
+      else if(roundGroup==='pact')body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-group="after">返回后续</button></div><h3>伴侣约定</h3>
         <p class="item-desc">${read().pact?.status==='active'?'进行中：'+esc(pactKinds[read().pact.kind]||read().pact.kind)+' · 随时可停下':'当前没有进行中的约定。双方自愿。'}</p>
         <div class="county-choices">
           <button type="button" class="btn-subtle" data-a5-pact>提出伴侣约定</button>
@@ -2818,7 +2844,8 @@
           <button type="button" class="btn-subtle" data-a5-cosplay>进入 cosplay 回合</button>
           <button type="button" class="btn-subtle" data-a5-online>打开线上约</button>
         </div>`;
-      else body+=`<h3>后续与来信</h3>
+      else body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-group="pact">约定与线上</button></div>
+        <h3>后续与来信</h3>
         <p class="item-desc">${follows.length?'有 '+follows.length+' 条到期待续':'暂无到期待续'} · ${plan&&plan.day===S().day?(plan.done?'今晚计划已完成':plan.cancelled?'今晚计划已取消':'今晚计划：'+(venues[plan.kind]?.name||meetKinds[plan.kind]?.name||plan.kind)):'今晚尚未排计划'}</p>
         <div class="county-choices">
           <button type="button" class="btn-subtle" data-a5-follow>处理到期待续</button>
@@ -2842,7 +2869,7 @@
     if(read().relationNote?.pending)body+=`<p class="item-desc">有一项关系后果待处理：${esc(read().relationNote.kind)}。可谈心、暂停或到此为止。</p>`;
     const pendingNotes=['placeAftermath','carAftermath','foreignAftermath','kinAftermath','jobAftermath','familyAftermath','shareAftermath','gatherAftermath','contestAftermath'].filter(k=>read()[k]?.pending);
     if(pendingNotes.length)body+=`<p class="item-desc">有 ${pendingNotes.length} 项事后记录待回访。可处理到期待续，或改日再约。</p>`;
-    return `<section class="a5-rounds">${body}<p class="a5-feedback" id="a5RoundFeedback" role="status">${esc(lastNote)}</p></section>`;
+    return `<section class="a5-rounds"><p class="a5-feedback" id="a5RoundFeedback" role="status">${esc(lastNote)}</p>${body}</section>`;
   }
   function bind(root,rerender){
     if(!root||typeof root.querySelectorAll!=='function')return;
@@ -2870,7 +2897,26 @@
     root.querySelectorAll('[data-a5-meet-peer],[data-a5-interact-peer],[data-a5-share-peer],[data-a5-own-peer],[data-a5-other-peer]').forEach(el=>el.onchange=()=>{rememberChecks();if(openRound()?.kind==='meet')rerender?.();else fillPreview(root,openRound());});
     root.querySelectorAll('[data-a5-round-group]').forEach(btn=>btn.onclick=()=>{setRoundGroup(btn.dataset.a5RoundGroup);rerender?.();});
     root.querySelectorAll('[data-a5-interact-section]').forEach(btn=>btn.onclick=()=>{setInteractSection(btn.dataset.a5InteractSection);rerender?.();});
-    root.querySelector('[data-a5-round-back]')?.addEventListener('click',()=>{setRoundGroup('');rerender?.();});
+    root.querySelector('[data-a5-venue-path]')?.addEventListener('click',()=>{venuePath='category';venuePicked=[];venueMode='';rerender?.();});
+    root.querySelector('[data-a5-venue-next]')?.addEventListener('click',()=>{
+      venuePicked=[...root.querySelectorAll('[data-a5-venue-cat]:checked')].map(el=>el.value);
+      if(!venuePicked.length){feedback('请先选择分类。');return;}
+      venueMode='';
+      rerender?.();
+    });
+    root.querySelectorAll('[data-a5-venue-mode]').forEach(btn=>btn.onclick=()=>{
+      venueMode=btn.dataset.a5VenueMode==='peer'?'peer':'solo';
+      if(venueMode==='solo')pickSel.peer='';
+      rerender?.();
+    });
+    root.querySelectorAll('[data-a5-venue-back]').forEach(btn=>btn.onclick=()=>{
+      const step=btn.dataset.a5VenueBack;
+      if(step==='1'){venuePath='';venuePicked=[];venueMode='';pickSel.peer='';}
+      else if(step==='2'){venuePicked=[];venueMode='';pickSel.peer='';}
+      else if(step==='peer')pickSel.peer='';
+      else{venueMode='';pickSel.peer='';}
+      rerender?.();
+    });
     root.querySelectorAll('[data-a5-meet-back]').forEach(btn=>btn.onclick=()=>{
       const step=Number(btn.dataset.a5MeetBack)||1;
       if(step<=1){meetVenue='';meetCats=[];pickSel.meet=[];}

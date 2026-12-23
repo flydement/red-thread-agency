@@ -1450,7 +1450,12 @@
         if(body)body.scrollTop=0;
       }
     });
-    el.querySelectorAll('[data-n2-section]').forEach(b=>b.onclick=()=>{ui.manageSubTab=b.dataset.n2Section;ui.setTab('manage');});
+    el.querySelectorAll('[data-n2-section]').forEach(b=>b.onclick=()=>{
+      ui.manageSubTab=b.dataset.n2Section;ui.setTab('manage');
+      if(b.dataset.n2Section==='a5-desk'&&window.innerWidth<=1100){
+        requestAnimationFrame(()=>document.getElementById('a5DeskRoot')?.scrollIntoView({block:'start',behavior:'smooth'}));
+      }
+    });
     el.querySelectorAll('[data-n2-enable-adult]').forEach(b=>b.onclick=()=>{window.CountyChronicle?.setAdults(E(),true);ui.renderAll();ui.toast('已开启成人关系与家庭剧情。','jade');});
     el.querySelector('#n2GossipNotebookButton')?.addEventListener('click',()=>window.N2Gossip.notebook(ui));
     el.querySelector('#n2PersonalSettings')?.addEventListener('click',()=>settings(ui));
