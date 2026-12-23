@@ -2266,7 +2266,7 @@
         (notice?.scrubReceipt?bathScrubReceipt(ui,notice.scrubReceipt):'')+
         '<form id="m3183BathScrub" class="county-plan"><h3 class="section-heading">指定部位清洁</h3>'+
         '<p class="item-desc">可多选，'+cash(bathScrubFee)+'/处。所选部位整洁度回满，不改变个人整洁度或健康度。</p>'+
-        '<div class="m3224-scrub-toolbar"><button type="button" class="btn-subtle" data-scrub-select-dirty'+(value.parts.some(p=>p.cleanliness<100)?'':' disabled')+'>'+(value.parts.some(p=>p.cleanliness<100)?'一键勾选所有脏部位':'已全部干净')+'</button></div>'+
+        '<div class="m3224-scrub-toolbar"><button type="button" class="btn-subtle" data-scrub-select-dirty'+(value.parts.some(p=>p.cleanliness<100)?'':' disabled')+'>'+(value.parts.some(p=>p.cleanliness<100)?'一键勾选所有脏部位':'已全部干净')+'</button>'+(value.parts.some(p=>p.cleanliness===0)&&value.parts.some(p=>p.cleanliness>0&&p.cleanliness<100)?'<button type="button" class="btn-subtle" data-scrub-select-zero>仅选归零部位</button>':'')+(value.parts.filter(p=>p.cleanliness<100).length>=2?'<button type="button" class="btn-subtle" data-scrub-clear>清空勾选</button>':'')+'</div>'+
         '<div class="m3183-bath-parts">'+value.parts.map(p=>{
           const tierCls=p.cleanliness===0?'m3231-clean-zero':(p.cleanliness<100?'m3231-clean-mid':'m3231-clean-full');
           return '<label class="'+tierCls+'" data-cleanliness="'+p.cleanliness+'"><input type="checkbox" name="part" value="'+p.id+'"'+
@@ -2376,12 +2376,13 @@
         const validIds=()=>{const selected=new Set(chosen());return health.read(e,actor.id).parts.filter(p=>selected.has(p.id)&&p.cleanliness<100).map(p=>p.id);};
         let pending=null;
         const refresh=()=>{
-          const count=chosen().length,total=count*bathScrubFee,balance=model.balance(actor.id,'personal');
+          const count=chosen().length,total=count*bathScrubFee,balance=model.balance(actor.id,'personal'),short=total-balance;
           submit.hidden=Boolean(pending);
-          submit.disabled=Boolean(pending)||!count||balance<total;
+          submit.disabled=Boolean(pending)||!count||short>0;
+          submit.textContent=count?(short>0?'余额不足 · 需 '+cash(total):'付费清洁 · '+cash(total)):'付费清洁';
           fullButton.disabled=Boolean(pending)||!dirty()||balance<fullScrubFee;
           if(!pending&&request.open)request.close();
-          quote.textContent=count?'已选 '+count+' 处 · 合计 '+cash(total)+(balance<total?' · 个人钱包余额不足':''):
+          quote.textContent=count?'已选 '+count+' 处 · 合计 '+cash(total)+(short>0?' · 个人钱包余额不足，还差 '+cash(short):''):
             low?'请至少勾选一处。':'各部位都已干净，无需付费。';
         };
         const fail=msg=>{pending=null;refresh();quote.textContent=msg;};
@@ -2389,6 +2390,25 @@
           let changed=false;
           for(const box of form.querySelectorAll('input[name=part]:not(:disabled)')){
             if(!box.checked){box.checked=true;changed=true;}
+          }
+          if(pending)return fail('勾选已变化，先前的请求已取消，未扣款。');
+          if(changed)refresh();
+        };
+        const selectZeroBtn=form.querySelector('[data-scrub-select-zero]');
+        if(selectZeroBtn)selectZeroBtn.onclick=()=>{
+          let changed=false;
+          for(const box of form.querySelectorAll('input[name=part]:not(:disabled)')){
+            const want=box.closest('[data-cleanliness]')?.dataset.cleanliness==='0';
+            if(box.checked!==want){box.checked=want;changed=true;}
+          }
+          if(pending)return fail('勾选已变化，先前的请求已取消，未扣款。');
+          if(changed)refresh();
+        };
+        const clearScrubBtn=form.querySelector('[data-scrub-clear]');
+        if(clearScrubBtn)clearScrubBtn.onclick=()=>{
+          let changed=false;
+          for(const box of form.querySelectorAll('input[name=part]:checked')){
+            box.checked=false;changed=true;
           }
           if(pending)return fail('勾选已变化，先前的请求已取消，未扣款。');
           if(changed)refresh();
