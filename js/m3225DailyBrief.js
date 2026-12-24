@@ -28,19 +28,20 @@
     return false;
   }
 
+  const clamp0100=v=>{const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.min(100,n)):100;};
   function scan(e,actorId){
     const health=window.M3174ProfileHealth;
     if(!e||!actorId||!health)return {clinicPending:0,dirtyParts:0,zeroClean:0,zeroHealth:0,treatable:0,curedCount:0,total:0};
     const st=health.read?.(e,actorId);
     const parts=Array.isArray(st?.parts)?st.parts:[];
-    const dirtyParts=parts.filter(p=>p.cleanliness<100).length;
-    const zeroClean=parts.filter(p=>p.cleanliness===0).length;
-    const zeroHealth=parts.filter(p=>p.value===0).length;
+    const dirtyParts=parts.filter(p=>clamp0100(p?.cleanliness)<100).length;
+    const zeroClean=parts.filter(p=>clamp0100(p?.cleanliness)===0).length;
+    const zeroHealth=parts.filter(p=>clamp0100(p?.value)===0).length;
     const active=health.activeClinicState?.(e,actorId);
-    const clinicPending=Number(active?.pendingToday?.length)||0;
+    const clinicPending=Math.max(0,Number(active?.pendingToday?.length)||0);
     const consult=health.clinicConsult?.(e,actorId);
-    const treatable=Number(consult?.items?.length)||zeroHealth;
-    const curedCount=Number(health.curedCount?.(e,actorId))||0;
+    const treatable=Math.max(0,Number(consult?.items?.length)||zeroHealth);
+    const curedCount=Math.max(0,Number(health.curedCount?.(e,actorId))||0);
     return {clinicPending,dirtyParts,zeroClean,zeroHealth,treatable,curedCount,total:clinicPending+treatable+zeroClean};
   }
   function evaluate(e,actor){
@@ -209,6 +210,6 @@
       '<summary class="m3-common-fold-summary"><span class="m3-common-fold-title">'+esc(summaryText)+'</span>'+summaryBadge+'</summary>' +
       '<div class="m3225-brief-body m3226-brief-body">'+sections.join('')+'</div></details>';
   }
-  window.M3225DailyBrief=Object.freeze({scan,suggestions,navigate,briefMarkup});
+  window.M3225DailyBrief=Object.freeze({scan,suggestions,navigate,briefMarkup,clamp0100});
   window.M3225Bonus=Object.freeze({evaluate});
 })();

@@ -49,14 +49,14 @@
   function rowMarkup(r,{open=false,live=false}={}){
     const net=r.income-r.expense,reasons=Object.entries(r.reasons||{}).sort((a,b)=>b[1]-a[1]);
     const card=(label,value,cls='')=>'<div class="m3-metric-card '+cls+'">'+label+'<strong>'+value+'</strong></div>';
-    return '<details class="m3248-month" data-m3248-month="'+esc(r.year+'-'+r.month)+'"'+(open?' open':'')+'><summary>第 '+esc(r.year)+' 年 '+esc(r.month)+' 月 · '+
-      (live?'本月迄今':'净额 '+cash(net,net<0?'−':'+'))+(r.partial?'（部分）':'')+'</summary><div class="m3-metrics">'+
+    return '<details class="m3-common-fold m3248-month" data-m3248-month="'+esc(r.year+'-'+r.month)+'"'+(open?' open':'')+'><summary class="m3-common-fold-summary"><span class="m3-common-fold-title">第 '+esc(r.year)+' 年 '+esc(r.month)+' 月 · '+
+      (live?'本月迄今':'净额 '+cash(net,net<0?'−':'+'))+(r.partial?'（部分）':'')+'</span></summary><div class="m3252-month-body"><div class="m3-metrics">'+
       card('收入',cash(r.income,'+'),'m3-metric--gain')+card('支出',cash(r.expense,'−'),'m3-metric--cost')+
       card('净额',cash(net,net<0?'−':'+'),net<0?'m3-metric--cost':'m3-metric--gain')+card('成单',num(r.deals))+
       card('成单率',r.rate===null?'—':num(r.rate)+'%')+card('约会',num(r.dates))+card('新会员',num(r.registers))+
       card('分手',num(r.breakups),r.breakups?'m3-metric--warn':'')+card('离婚',num(r.divorces),r.divorces?'m3-metric--warn':'')+'</div>'+
       (reasons.length?'<p class="item-desc">离婚原因：'+reasons.map(([k,n])=>esc(k)+' '+num(n)+' 户').join('、')+'</p>':'')+
-      '<ul class="m3248-advice">'+advice(r).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></details>';
+      '<ul class="m3248-advice">'+advice(r).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div></details>';
   }
   function markup(s){
     const rows=Array.isArray(s?.m3Monthly?.rows)?s.m3Monthly.rows.filter(r=>r&&Number.isFinite(r.year)&&Number.isFinite(r.month)):[];

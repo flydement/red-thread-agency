@@ -48,7 +48,7 @@
     const isMinor=isMinorPerson(actor);
 
     // 1. 状态满格达标
-    const avgClean=parts.length>0?parts.reduce((s,p)=>s+safeNum(p?.cleanliness),0)/parts.length:0;
+    const avgClean=parts.length>0?parts.reduce((s,p)=>s+Math.max(0,Math.min(100,safeNum(p?.cleanliness))),0)/parts.length:0;
     const cleanDone=parts.length>0&&info.zeroClean===0&&info.zeroHealth===0&&avgClean>=80;
     const cleanCurrent=cleanDone?100:Math.max(0,Math.min(99,Math.round(avgClean)));
     const cleanGoal={

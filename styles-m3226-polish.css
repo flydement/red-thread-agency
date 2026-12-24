@@ -754,3 +754,111 @@
     transform:none;
   }
 }
+
+/* M3.252: system-wide cohesive polish across monthly report, evening/strangers, and narrow-mobile safety */
+#m3248Monthly {
+  display:grid;
+  gap:8px;
+}
+#m3248Monthly h3 {
+  margin:0;
+  font-size:14px;
+  font-weight:700;
+  color:var(--m3226-ink, #2f2419);
+}
+.m3248-month {
+  border:1px solid var(--m3226-border, rgba(130, 108, 82, 0.24));
+  border-radius:12px;
+  background:linear-gradient(180deg, var(--m3226-paper, #fbf7ef) 0%, var(--m3226-paper-soft, #f5efe3) 100%);
+  box-shadow:0 1px 6px rgba(47, 36, 25, 0.05);
+}
+.m3248-month > .m3-common-fold-summary {
+  min-height:44px;
+  font-size:13.5px;
+  font-weight:600;
+  line-height:1.35;
+}
+.m3252-month-body {
+  padding:8px 10px 10px;
+  border-top:1px solid rgba(130, 108, 82, 0.16);
+  display:grid;
+  gap:8px;
+}
+#m3248Monthly .m3-metrics {
+  min-width:0;
+}
+#m3248Monthly .m3-metric-card {
+  min-width:0;
+  border-radius:10px;
+  overflow-wrap:anywhere;
+}
+.m3248-advice {
+  font-size:12.5px;
+  line-height:1.45;
+  color:var(--m3226-muted, #6b5c4d);
+}
+
+/* Evening (M3.249) & Strangers (M3.251) unified guofeng cards & press feedback */
+#m3249Moments .m3249-actions button,
+#m3249Moments .m3249-choices button,
+#m3251Strangers .m3251-switch button,
+#m3251Strangers .m3251-person {
+  border-radius:10px;
+  border:1px solid var(--m3226-border, rgba(130, 108, 82, 0.24));
+  transition:transform 120ms ease, opacity 120ms ease, border-color 140ms ease;
+}
+#m3249Moments .m3249-actions button:active:not(:disabled),
+#m3249Moments .m3249-choices button:active:not(:disabled),
+#m3251Strangers .m3251-switch button:active:not(:disabled),
+#m3251Strangers .m3251-person:active:not(:disabled) {
+  transform:scale(0.98);
+  opacity:0.92;
+}
+#m3249Moments .m3249-result {
+  border-radius:10px;
+  border-left-color:var(--m3226-cinnabar, #b8252a);
+  background:rgba(255, 252, 246, 0.92);
+}
+
+/* Daily brief side-play quick row safety */
+.m3235-quick-row {
+  max-width:100%;
+  box-sizing:border-box;
+}
+.m3235-quick-btn {
+  min-width:0;
+  min-height:38px;
+  border-radius:10px;
+  font-size:12.5px;
+  line-height:1.25;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  box-sizing:border-box;
+}
+
+@media (max-width:360px) {
+  .m3248-album {
+    grid-template-columns:minmax(0, 1fr);
+  }
+  .m3252-month-body {
+    padding:7px 8px 9px;
+  }
+  .m3235-quick-btn {
+    padding:6px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #m3249Moments .m3249-actions button,
+  #m3249Moments .m3249-choices button,
+  #m3251Strangers .m3251-switch button,
+  #m3251Strangers .m3251-person {
+    transition:none;
+  }
+  #m3249Moments .m3249-actions button:active:not(:disabled),
+  #m3249Moments .m3249-choices button:active:not(:disabled),
+  #m3251Strangers .m3251-switch button:active:not(:disabled),
+  #m3251Strangers .m3251-person:active:not(:disabled) {
+    transform:none;
+  }
+}
