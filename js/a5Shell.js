@@ -23,6 +23,14 @@
   // Each tab keeps its own reading position.
   const seen=new Map();
   let current='';
+  const actorId=()=>window.N2?.selectedId?.()||'';
+  let owner=actorId();
+  const syncOwner=()=>{
+    const id=actorId();
+    if(id===owner)return;
+    owner=id;
+    seen.clear();
+  };
   const deskTop=()=>desk.getBoundingClientRect().top+window.scrollY-(bar.offsetHeight||50)-6;
   const activeTab=()=>tabs.querySelector('.seg-btn.is-active')?.dataset.tab||'';
   const inDesk=()=>window.scrollY>=deskTop()-120;
@@ -36,6 +44,7 @@
     const btn=event.target.closest('.seg-btn');
     if(!btn||!phone.matches)return;
     // Capture phase: remember where we were before the tab changes.
+    syncOwner();
     current=activeTab();
     if(inDesk())seen.set(current,window.scrollY-deskTop());
   },true);
@@ -43,7 +52,11 @@
     const btn=event.target.closest('.seg-btn');
     if(!btn||!phone.matches)return;
     const again=current===btn.dataset.tab;
-    requestAnimationFrame(()=>go(deskTop()+(again?0:seen.get(btn.dataset.tab)||0)));
+    const id=owner;
+    requestAnimationFrame(()=>{
+      syncOwner();
+      if(id===owner&&activeTab()===btn.dataset.tab)go(deskTop()+(again?0:seen.get(btn.dataset.tab)||0));
+    });
   });
   world.onclick=()=>go(0);
   let queued=false;
@@ -51,6 +64,6 @@
   window.addEventListener('scroll',later,{passive:true});
   window.addEventListener('resize',later);
   // Another resident means other content, so old positions no longer apply.
-  if($('n2ActorButton'))new MutationObserver(()=>seen.clear()).observe($('n2ActorButton'),{childList:true,characterData:true,subtree:true});
+  if($('n2ActorButton'))new MutationObserver(syncOwner).observe($('n2ActorButton'),{childList:true,characterData:true,subtree:true});
   place();
 })();
