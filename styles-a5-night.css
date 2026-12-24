@@ -30,3 +30,15 @@
 @keyframes a5n-meteor{0%,80%{transform:translate(40px,-24px);opacity:0}86%{opacity:1}100%{transform:translate(-90px,54px);opacity:0}}
 @keyframes a5n-roll{from{transform:rotate(-14deg) scale(.7);opacity:0}}
 @media (prefers-reduced-motion:reduce){.a5n-art *,.a5n-dice span{animation:none!important}}
+/* 街头艳遇 (A5.37) */
+.a5n-places{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.a5n-places button{display:grid;gap:3px;padding:5px 5px 9px;text-align:center;border:1px solid #dcc8a4;border-radius:14px;background:#fffdf7;color:#3a2a20;cursor:pointer}
+.a5n-places small{font-size:12px;color:#7d3a2d}.a5n-places button[aria-pressed=true]{background:#7d1a1e;border-color:#7d1a1e;color:#fff}.a5n-places button[aria-pressed=true] small{color:#ffe3c2}
+.a5n-places button:disabled{opacity:.55;cursor:default}.a5n-places button:not([aria-pressed=true]) .a5n-art *{animation-play-state:paused}
+.a5n-title{margin:0;font-size:16px;color:#7d1a1e}.a5n-title small{font-weight:400;font-size:12px}.a5n-stop{margin:0;padding:10px 12px;border-radius:10px;background:#f6e6cf;color:#6b2320}
+.a5n-beam{animation:a5n-beam 3.4s ease-in-out infinite alternate}.a5n-bob{animation:a5n-bob .9s ease-in-out infinite alternate}
+.a5n-shutter{animation:a5n-shutter 6s ease-in-out infinite alternate}.a5n-bulb{animation:a5n-bulb 3.6s ease-in-out infinite alternate}.a5n-roll-ball{animation:a5n-ball 4s ease-in-out infinite alternate}
+@keyframes a5n-beam{from{transform:rotate(-20deg)}to{transform:rotate(20deg)}}@keyframes a5n-bob{to{transform:translateY(-6px)}}
+@keyframes a5n-shutter{to{transform:translateY(12px)}}@keyframes a5n-bulb{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}@keyframes a5n-ball{to{transform:translate(66px,-5px)}}
+@media (prefers-reduced-motion:reduce){.a5n-places .a5n-art *{animation:none!important}}
+.a5n-street{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.a5n-street .n2-continue{margin:0;width:100%}

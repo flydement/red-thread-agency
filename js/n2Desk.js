@@ -94,6 +94,7 @@
       ${shipment?`<button type="button" class="n2-continue" data-m384-shipment><span><strong>${esc(shipment.title)}</strong><small>${esc(shipment.note)} · 前往交件</small></span><b>›</b></button>`:''}
       ${market?`<button type="button" class="n2-continue" data-m384-market><span><strong>${esc(market[0])}</strong><small>${esc(market[1])}</small></span><b>›</b></button>`:''}
       <button type="button" class="n2-continue" data-m348-street><span><strong>${esc(sc.shortName)} · 街景活动</strong><small>普通活动 · 两人私密邀约 · 多人夜场</small></span><b>›</b></button>
+      ${window.A5AdultDesk?.ageOk(N().actor())&&window.HouseholdRelations?.adults(E())?`<div class="a5n-street">${window.A5StreetAffairs?.has(sc.id)?'<button type="button" class="n2-continue" data-a5-affair><span><strong>街头艳遇</strong><small>伴侣或在这里认识的人</small></span><b>›</b></button>':''}${window.A5StreetShow?.has(sc.id)?'<button type="button" class="n2-continue" data-a5-show><span><strong>街头小剧场</strong><small>登台表演或坐下来看</small></span><b>›</b></button>':''}</div>`:''}
       <div class="n2-board-links">
         <button type="button" class="btn-subtle" data-n2-tab="dossiers">现场与来往</button>
         <button type="button" class="btn-subtle" data-n2-tab="marriages">访问家庭</button>
@@ -218,6 +219,8 @@
       }
       window.M3StreetMarket.open(ui,()=>window.N2Gossip.open(ui,T().host().id));
     });
+    el.querySelector('[data-a5-show]')?.addEventListener('click',()=>active()&&window.A5StreetShow.open(sc.id));
+    el.querySelector('[data-a5-affair]')?.addEventListener('click',()=>active()&&window.A5StreetAffairs.open(sc.id));
     el.querySelector('[data-m348-street]')?.addEventListener('click',()=>active()&&window.M3StreetPlay.open(ui));
     el.querySelector('[data-n2-wardrobe]')?.addEventListener('click',()=>active()&&wardrobe(ui,a));
     el.querySelector('[data-n2-calendar]')?.addEventListener('click',()=>active()&&window.N2Life.open(ui));

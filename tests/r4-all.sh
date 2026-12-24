@@ -87,6 +87,8 @@ echo "Running m354-venue-invites"
 node tests/m354-venue-invites.cjs
 echo "Running a5-night-scenes"
 node tests/a5-night-scenes.cjs
+echo "Running a5-street-nights"
+node tests/a5-street-nights.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"
