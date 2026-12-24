@@ -1,0 +1,55 @@
+/* 夜话与邂逅 (A5.32)：双人头图、分段切换和大块按钮。 */
+.a5m-wrap{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.a5m-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#f1e5d3}
+.a5m-seg.is-main{margin-bottom:12px}
+.a5m-seg button{min-height:44px;padding:4px;border:0;border-radius:9px;background:none;color:#5c4b3c;font-weight:600}
+.a5m-seg button[aria-pressed=true]{background:#fffdf7;color:#9b1c22;box-shadow:0 1px 5px rgba(84,48,24,.18)}
+.a5m-seg.is-main button[aria-pressed=true]{background:#8f2a2d;color:#fff}
+.a5m-hero{display:grid;gap:10px;padding:16px 14px;border-radius:16px;color:#fbeedd;background:radial-gradient(circle at 50% 0,#7d3540 0,#43202f 55%,#261724 100%);box-shadow:inset 0 0 0 1px rgba(232,207,157,.35)}
+#modalSheet .a5m-hero h3{margin:0;color:#ffe3b0;text-align:center}
+.a5m-hero .a5m-note{color:#f0d9bd;text-align:center}
+.a5m-pick{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;font-size:13px;color:#f0d9bd}
+.a5m-pick select{min-width:0;width:100%;min-height:44px}
+.a5m-pair{display:grid;grid-template-columns:1fr minmax(84px,1.1fr) 1fr;align-items:center;gap:8px}
+.a5m-pair figure{display:grid;justify-items:center;gap:6px;margin:0;min-width:0}
+.a5m-pair figcaption{text-align:center;font-weight:700}
+.a5m-pair figcaption small{display:block;font-weight:400;color:#e3c8ab}
+.a5m-face{display:block;flex:none;width:72px;height:72px;overflow:hidden;border-radius:50%;background:#f4eadc;border:2px solid #e8cf9d}
+.a5m-face svg,.a5m-face img{display:block;width:100%;height:100%;object-fit:cover}
+.a5m-heart{display:grid;gap:4px;text-align:center}
+.a5m-heart small{color:#e3c8ab}
+.a5m-heart strong{font-size:30px;line-height:1;color:#ffe3b0}
+.a5m-heart i{display:block;height:6px;overflow:hidden;border-radius:9px;background:rgba(255,255,255,.18)}
+.a5m-heart b{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#e8706f,#f2c879);transition:width .3s}
+.a5m-note{margin:0;font-size:13px;line-height:1.55;color:#6b5b4b}
+.a5m-why{margin:0;padding:8px 10px;border-radius:8px;background:#fdeceb;color:#9b1c22;font-size:13px}
+.a5m-result{padding:12px 14px;border-left:3px solid #b3262a;border-radius:0 12px 12px 0;background:#fff8ec}
+.a5m-result p{margin:0;line-height:1.8}
+.a5m-result small{display:block;margin-top:6px;color:#8f2a2d;font-weight:600}
+.a5m-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px}
+#m3250Games{display:grid;gap:10px}
+.a5m-tile{display:grid;align-content:center;gap:3px;min-height:60px;padding:8px 12px;text-align:left;border:1px solid #dcc8a4;border-radius:12px;background:#fffdf7;color:#3a2a20}
+.a5m-tile small{color:#8f2a2d;font-size:12px}
+.a5m-tile:disabled{background:#f5eee2;color:#776859;border-color:#e6dac6}
+.a5m-tile:disabled small{color:#776859}
+.a5m-tile[aria-pressed=true]{border-color:#b3262a;box-shadow:inset 0 0 0 1px #b3262a}
+.a5m-card,.a5m-story{display:grid;gap:8px;padding:12px 14px;border:1px solid #e1d4c1;border-radius:12px;background:#fffdf7}
+.a5m-card h3,.a5m-card p,.a5m-story p{margin:0;line-height:1.7}
+.a5m-story header{display:flex;justify-content:space-between;gap:8px}
+.a5m-story header small{flex:none;color:#6b5b4b}
+.a5m-story:not(.is-open){background:#f7f0e4}
+.a5m-story.is-open{border-left:3px solid #c79a4b}
+.a5m-choices{display:grid;gap:8px}
+.a5m-choices button,.a5m-wide{min-height:44px;white-space:normal}
+.a5m-wide{width:100%}
+.a5m-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.a5m-person{display:flex;align-items:center;gap:12px;min-width:0;padding:10px 12px;text-align:left;border:1px solid #dcc8a4;border-radius:14px;background:#fffdf7;color:#3a2a20}
+.a5m-person .a5m-face{width:56px;height:56px}
+.a5m-person>span:nth-child(2){display:grid;flex:1;gap:2px;min-width:0}
+.a5m-person small{color:#6b5b4b}
+.a5m-person em{flex:none;padding:3px 9px;border-radius:99px;background:#fbe3df;color:#9b1c22;font-size:12px;font-style:normal}
+.a5m-person em.is-shy{background:#e8eef0;color:#3e5661}
+.a5m-link{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin:10px 0;padding:10px 14px;text-align:left;border:0;border-radius:14px;color:#fbeedd;background:linear-gradient(100deg,#7d3540,#2e1b28)}
+.a5m-link span{display:grid;gap:2px}
+.a5m-link small{color:#f0d9bd}
+@media (prefers-reduced-motion:reduce){.a5m-heart b{transition:none}}

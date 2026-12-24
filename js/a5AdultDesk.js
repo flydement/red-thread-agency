@@ -803,6 +803,7 @@
         <div class="a5-card-head"><i class="a5-seal" aria-hidden="true">${seal}</i><div><strong>${title}</strong><small>${state}</small></div></div><p>${how}</p>
         <button type="button" class="btn-subtle" data-a5-enter="${id}" ${next||(paused&&id!=='interact')||(id==='private'&&meetDone('private'))?'disabled':''}>${id==='private'&&meetDone('private')?'今日已处理':'进入'+title}</button>
       </article>`).join('')}</div>
+      <button type="button" class="a5m-link" data-a5-moments><i class="a5-seal" aria-hidden="true">夜</i><span><strong>夜话与邂逅</strong><small>情侣互动、小游戏、剧情，或认识一位陌生人</small></span></button>
       ${rec.lastSettle?.reviewPending?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button></div>':''}
       ${board&&!board.none?`<p class="item-desc">现任：${esc(board.other?.name||'未登记')} · 留白 ${board.space||0} 天</p>`:''}
       ${rec.aftermath?.pending?`<p class="item-desc">有一次主事件尚未做事后选择。</p>`:''}
@@ -1035,6 +1036,7 @@
       const out=window.A5PlayRounds?.setUrge?.(true);feedback(out?.msg||'当前无法记下冲动状态。');if(out?.ok)rerender();
     });
     root.querySelectorAll('[data-a5-collect-page]').forEach(btn=>btn.onclick=()=>{collectPage+=Number(btn.dataset.a5CollectPage)||0;rerender();});
+    root.querySelector('[data-a5-moments]')?.addEventListener('click',()=>window.M3AdultMoments.open());
     root.querySelector('[data-a5-resume]')?.addEventListener('click',()=>{const cur=window.A5PlayRounds?.openRound?.();setGroup(cur?.kind==='meet'?'meet':cur?.kind==='interact'?'interact':'place');setTab('round');rerender();});
     root.querySelectorAll('[data-a5-enter]').forEach(btn=>btn.onclick=()=>{
       const id=btn.dataset.a5Enter;
