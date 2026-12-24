@@ -1246,6 +1246,7 @@
       ['love','感情与关系',[
         window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('约','安排台','约人与互动','data-n2-section="a5-desk"'),
         window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('夜','夜话与邂逅','情侣夜晚、陌生人',go('moments')),
+        window.A5Free?.available()&&tile('放','自由之夜',esc(window.A5Free.summary()),go('free')),
         window.A5Mood?.available()&&tile('心','今日心情',esc(window.A5Mood.summary()),go('mood')),
         window.A5Together?.available()&&tile('念','我们的日子',esc(window.A5Together.summary()),'id="a5TogetherTile"'),
         tile('邀','安排邀约','约日子出门','data-n2-life="invite"'),

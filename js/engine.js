@@ -1348,6 +1348,8 @@
         });
       }
 
+      window.A5Free?.tick(this);
+
       s.period++;
 
       if (s.period > 2) {
