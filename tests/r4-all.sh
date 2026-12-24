@@ -133,6 +133,12 @@ echo "Running a5-goals"
 node tests/a5-goals.cjs
 echo "Running a5-performance"
 node tests/a5-performance.cjs
+echo "Running a5-fish"
+node tests/a5-fish.cjs
+echo "Running a5-mood"
+node tests/a5-mood.cjs
+echo "Running a5-free"
+node tests/a5-free.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"

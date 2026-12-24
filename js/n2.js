@@ -1246,6 +1246,8 @@
       ['love','感情与关系',[
         window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('约','安排台','约人与互动','data-n2-section="a5-desk"'),
         window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('夜','夜话与邂逅','情侣夜晚、陌生人',go('moments')),
+        window.A5Free?.available()&&tile('放','自由之夜',esc(window.A5Free.summary()),go('free')),
+        window.A5Mood?.available()&&tile('心','今日心情',esc(window.A5Mood.summary()),go('mood')),
         window.A5Together?.available()&&tile('念','我们的日子',esc(window.A5Together.summary()),'id="a5TogetherTile"'),
         tile('邀','安排邀约','约日子出门','data-n2-life="invite"'),
         adult&&tile('婚','婚姻与隐情',esc(window.M3Marriage.status()),'data-m3-marriage'),
@@ -1259,6 +1261,7 @@
         tile('风','风向口碑',esc(adult?window.M3TownEffects.reputation(E(),a).name:'今日风向'),go('trend')),
         tile('会','每月节会',esc(window.A5Fair.summary()),go('fair')),
         adult&&tile('旅','出门旅行',esc(window.A5Trip.summary()),go('trip')),
+        tile('渔','江边垂钓',esc(window.A5Fish.summary()),go('fish')),
         tile('签','茶馆签谜',esc(window.A5TeaHouse.summary()),go('teahouse')),
         window.A5NpcLife?.enabled()&&tile('邻','街坊动态',esc(window.A5NpcLife.summary()),'id="a5NpcTile"'),
         tile('闻','街坊传闻','听过的线索','id="n2GossipNotebookButton"')]],
