@@ -30,7 +30,7 @@
   }
 
   const WORKER_SOURCE = `
-    ${bestPreference.toString()}
+    const bestPreference = ${bestPreference.toString()};
     let pakoLoaded = false;
     function ensurePako(url) {
       if (pakoLoaded || typeof pako !== 'undefined') { pakoLoaded = true; return true; }

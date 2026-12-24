@@ -1203,7 +1203,8 @@
       const repTier = this.getReputationTier();
       const fest = this.getCurrentFestival();
       const maxCap = (window.GAME_CONFIG.SHOP_TIERS[this.state.shopTier - 1]?.maxWalkIn || 2) + (fest?.walkInBonus || 0);
-      const count = isFirstDay ? 2 : clamp(1 + repTier.walkInBonus + (Math.random() < 0.45 ? 1 : 0), 1, maxCap);
+      const trendGuests = window.M3TownEffects?.walkIn(this) || 0;
+      const count = isFirstDay ? 2 : clamp(1 + repTier.walkInBonus + (Math.random() < 0.45 ? 1 : 0) + trendGuests, 1, maxCap + Math.max(0, trendGuests));
 
       const walkIns = [];
       for (let i = 0; i < count; i++) {
@@ -1242,6 +1243,13 @@
           ch.isFake = Math.random() < 0.28;
         }
         walkIns.push(ch);
+      }
+      const referrer = isFirstDay ? null : window.M3TownEffects?.referrer(this);
+      const invited = referrer && walkIns.at(-1);
+      if (invited) {
+        Object.assign(invited, { walkInType: 'referral', walkInTypeLabel: '招牌引荐', source: `${referrer.name}引荐上门`,
+          willingness: Math.max(82, invited.willingness || 0), trust: Math.max(82, invited.trust || 0),
+          knownMainTrait: true, needsParentConfirm: false, needsVerify: false, isFake: false });
       }
       this.state.walkIns = walkIns;
     }
@@ -1412,6 +1420,8 @@
         }
       }
       window.M3Desk?.closeLedgerDay?.(s,closing);
+      if(newMonth&&window.M3MonthlyReport?.close(s,closing))
+        this.emit('toast',{type:'info',text:`${closing.month}月经营报告已生成，可在「县城总览 → 经营报告」查看。`});
       window.HouseholdRelations.settleOpenTrials?.(this);
       window.FamilyLife.settlePregnancies(this);
       window.SpousePregnancy.settle(this);
@@ -1793,7 +1803,7 @@
             this.addHandbook('第三者频密婚变', `${m.male.name}与${m.female.name}的婚姻在频繁的第三者往来（共 ${tpCount} 次）中彻底失衡，最终走向离婚。`);
           }
           s.marriages.splice(i, 1);
-          this.handleDivorceReturn(m,parentageDivorce?{skipSecretPromotion:true,reason:'亲子告知后婚变'}:thirdPartyDivorce?{reason:`第三者互动频繁（${tpCount}次）导致婚变`}:undefined);
+          this.handleDivorceReturn(m,parentageDivorce?{skipSecretPromotion:true,reason:'亲子告知后婚变'}:thirdPartyDivorce?{reason:`第三者互动频繁（${tpCount}次）导致婚变`,reportReason:'第三者往来'}:{reportReason:lowCompatDivorce?'长期契合度低':'满意度耗尽'});
         } else {
           if (m.satisfaction <= 26 && !m.warned) {
             m.warned = true;
@@ -1942,8 +1952,9 @@
     }
 
     // 离婚归来完整后果（第7.4节）
-    handleDivorceReturn(marriage,{skipSecretPromotion=false,reason}={}) {
+    handleDivorceReturn(marriage,{skipSecretPromotion=false,reason,reportReason=reason}={}) {
       const s = this.state;
+      window.M3MonthlyReport?.noteDivorce(s,reportReason||'关系破裂');
       const secret=skipSecretPromotion?null:window.HouseholdRelations.prepareSecretSplit(this,marriage);
       window.SpousePregnancy.detachOnDivorce(this,marriage);
       window.HouseholdRelations.endMarriage(this,marriage);
@@ -2096,6 +2107,7 @@
         char.greeted = true;
         const fee = this.state.regFee;
         char.paidRegFee = fee;
+        window.M3TownEffects?.note(this,'registers');
         if (this.hasStaff('front_sweet')) {
           char.patience = clamp((char.patience || 65) + 8, 0, 100);
           char.trust = clamp((char.trust || 50) + 5, 0, 100);
@@ -2191,6 +2203,7 @@
       if (!char) return { ok: false, msg: '未找到该会员档案' };
 
       char.chatCount = (char.chatCount || 0) + 1;
+      window.M3TownEffects?.note(this,'chats');
       let msg = '';
 
       if (topic === 'background') {
@@ -4014,7 +4027,8 @@
       }
 
       const choiceDelta = choice.delta !== undefined ? choice.delta : (choice.bonusA || 0);
-      const delta = Math.round((avgA - 48) * 0.55 + prefBonus + choiceDelta + skillBonus + randInt(-4, 6));
+      const town=window.M3TownEffects?.date(this,pair.male,pair.female,spot.id)||{value:0,note:''};
+      const delta = Math.round((avgA - 48) * 0.55 + prefBonus + choiceDelta + skillBonus + town.value + randInt(-4, 6));
 
       pair.bond.dates += 1;
       pair.male.knownMainTrait = true;
@@ -4049,7 +4063,7 @@
 
       pair.bond.bonusA = clamp((pair.bond.bonusA || 0) + bonusGain, -20, 32);
       const dateEvent = this.rollDateRandomEvent(pair, spot, Boolean(opts.forceDateEvent));
-      const journalNote = `【第${pair.bond.dates}次约见 · ${spot.name}】${choice.note} 结果：${tierLabel}（双方好感修正 ${bonusGain >= 0 ? '+' + bonusGain : bonusGain}）${dateEvent ? ' · 约会插曲：' + dateEvent.title : ''}。`;
+      const journalNote = `【第${pair.bond.dates}次约见 · ${spot.name}】${choice.note} 结果：${tierLabel}${town.note}（双方好感修正 ${bonusGain >= 0 ? '+' + bonusGain : bonusGain}）${dateEvent ? ' · 约会插曲：' + dateEvent.title : ''}。`;
       pair.bond.lastFeedback = journalNote;
       this.addHandbook('约会手账', `${pair.male.name} & ${pair.female.name}在${spot.name}：${tierLabel}${dateEvent ? '（' + dateEvent.title + '）' : ''}。`);
 
@@ -4153,7 +4167,7 @@
         const fBase = (cfg.WEALTH_TIERS[female.wealthTier] || cfg.WEALTH_TIERS[2]).baseFee;
         const repTier = this.getReputationTier();
         const festMult = this.getCurrentFestival()?.feeMult || 1.0;
-        const redPacketMult = (0.95 + Math.random() * 0.4) * repTier.feeBonus * festMult;
+        const redPacketMult = (0.95 + Math.random() * 0.4) * repTier.feeBonus * festMult * (window.M3TownEffects?.fee(this,male,female) || 1);
         let fee = Math.round(((mBase + fBase) / 2) * redPacketMult);
 
         let rebate = 0;
@@ -6567,14 +6581,15 @@
       d.lastDateDay = this.state.day;
       d.dates = (d.dates || 0) + 1;
       const bonus=spot?Math.floor(spot.baseBonus/2)+[d.male,d.female].filter(p=>spot.prefTraits.includes(p.mainTrait)).length:0;
-      const affGain = Math.min(100-(d.affection||60),randInt(12,16)+bonus+(window.RelationshipBackground?.pair(d.male,d.female)||0));
+      const town=window.M3TownEffects?.date(this,d.male,d.female,spot?.id)||{value:0,note:''};
+      const affGain = Math.min(100-(d.affection||60),randInt(12,16)+bonus+town.value+(window.RelationshipBackground?.pair(d.male,d.female)||0));
       const compGain = randInt(4, 6)+(window.RelationshipBackground?.pair(d.male,d.female)?1:0);
       d.affection = clamp((d.affection || 60) + affGain, 5, 100);
       d.compatibility = clamp((d.compatibility || 60) + compGain, 5, 100);
       d.lastEventNote = `安排浪漫约会升温（第 ${d.dates} 次），感情度 +${affGain}、契合度 +${compGain}。`;
       if(!personal)this.recordWeeklyProgress('goal_dates');
       this.saveGame();
-      return { ok: true, dating: d, msg: `${spot?.name||'约会升温成功'}（${cost?'−¥'+cost:'免费'}）！感情度 +${affGain}（当前 ${d.affection}）、契合度 +${compGain}。` };
+      return { ok: true, dating: d, msg: `${spot?.name||'约会升温成功'}（${cost?'−¥'+cost:'免费'}）！感情度 +${affGain}${town.note}（当前 ${d.affection}）、契合度 +${compGain}。` };
     }
 
     promoteDatingToMarriage(datingId, {personalActorId=null}={}) {
@@ -6604,7 +6619,7 @@
         const fBase = (cfg.WEALTH_TIERS[female.wealthTier] || cfg.WEALTH_TIERS[2]).baseFee;
         const repTier = this.getReputationTier();
         const festMult = this.getCurrentFestival()?.feeMult || 1.0;
-        const redPacketMult = (0.98 + Math.random() * 0.4) * repTier.feeBonus * festMult;
+        const redPacketMult = (0.98 + Math.random() * 0.4) * repTier.feeBonus * festMult * (window.M3TownEffects?.fee(this,male,female) || 1);
         const fee = personal ? 0 : Math.round(((mBase + fBase) / 2) * redPacketMult);
 
         let rebate = 0;
@@ -6737,6 +6752,7 @@
         window.ChildCustody.recordSplit(this,m,custody);
         this.state.marriages.splice(idx, 1);
         this.state.stats.divorces = (this.state.stats.divorces || 0) + 1;
+        window.M3MonthlyReport?.noteDivorce(this.state,'协议离婚');
 
         let repMsg = '';
         if (m.satisfaction < 45) {
@@ -8267,6 +8283,8 @@
 
     recordWeeklyProgress(goalId, amount = 1, {silent=false}={}) {
       if(!silent)window.NeighborContracts?.credit(this,goalId,amount);
+      const activity={goal_dates:'dates',goal_match:'matches',goal_events:'events'}[goalId];
+      if(activity)window.M3TownEffects?.note(this,activity,amount);
       const items = this.ensureWeeklyGoals(false);
       const item = items.find(g => g.id === goalId);
       if (!item || item.done) return null;

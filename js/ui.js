@@ -671,7 +671,7 @@
 
       document.getElementById('topShopLevel').textContent = `${shopObj.name} · Lv.${s.level} ${lvObj.title}`;
       document.getElementById('topDateText').textContent = window.GameEngine.getDateString();
-      document.getElementById('topFestivalText').textContent = fest ? `${fest.name}：${fest.bonusDesc}` : '县城寻常烟火日';
+      document.getElementById('topFestivalText').textContent = `风向 ${window.M3TownEffects.summary()}${fest?' · '+fest.name+'：'+fest.bonusDesc:''}`;
       document.getElementById('topMoneyText').textContent = `¥${s.money.toLocaleString()}`;
       const pauseBtn = document.getElementById('pauseOrdersBtn');
       if (pauseBtn) {

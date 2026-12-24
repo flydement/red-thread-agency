@@ -68,6 +68,7 @@
     window.HouseholdRelations.endMarriage(eng,m);
     s.marriages=s.marriages.filter(x=>x!==m);
     if(s.stats)s.stats.divorces=(s.stats.divorces||0)+1;
+    window.M3MonthlyReport?.noteDivorce(s,'一方出家');
     row.person.marital='离异';row.person.marriageCount=Math.max(1,row.person.marriageCount||0);
     other.marital='离异';other.marriageCount=Math.max(1,other.marriageCount||0);
     restoreMember(eng,other,'原配出家，恢复单身');

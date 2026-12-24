@@ -82,3 +82,35 @@
 .a5t-album li{display:grid;gap:2px;padding-top:8px;border-top:1px solid #e1d4c1}
 .a5t-album small{color:#6b5b4b}
 #a5TeaHouse ol,#a5TeaHouse ul{margin:0;padding:0;border:0}
+/* 风向口碑与经营报告 (A5.34) */
+.a5w-trend{display:grid;gap:8px;padding:16px;border-radius:16px;color:#f2f7f2;background:radial-gradient(circle at 90% 0,#4f8a78,#24564b 60%,#193d38)}
+#modalSheet .a5w-trend h3{margin:0;font-size:24px;color:#ffe9bd}
+.a5w-trend p{margin:0;line-height:1.6}
+.a5w-trend strong{padding:8px 12px;border-radius:9px;background:rgba(0,0,0,.24);color:#ffe9bd}
+.a5w-rep header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.a5w-tier{padding:3px 10px;border-radius:99px;background:#efe6d8;color:#5c4b3c;font-size:13px;font-weight:600}
+.a5w-tier.is-1{background:#dff0e8;color:#1f6e52}
+.a5w-tier.is-2{background:#fbe9c9;color:#7a4b08}
+.a5w-tier.is-3{background:#b3262a;color:#fff}
+.a5w-bar,.a5w-flow i{display:block;height:8px;overflow:hidden;border-radius:9px;background:#efe3d0}
+.a5w-bar b,.a5w-flow b{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#c79a4b,#b3262a)}
+#a5Town summary,#a5Monthly summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+#a5Town ul,#a5Monthly ul{margin:0;padding:0;border:0;list-style:none}
+.a5w-perks{display:grid;gap:8px}
+.a5w-perks li{display:grid;gap:2px;padding-top:8px;border-top:1px solid #e1d4c1}
+.a5w-month{display:grid;gap:10px;padding:14px;border:1px solid #dcc8a4;border-radius:14px;background:#fffdf7}
+details .a5w-month{padding:0;border:0}
+.a5w-net{display:grid;gap:2px;margin:0}
+.a5w-net small{color:#6b5b4b}
+.a5w-net strong{font-size:28px;line-height:1.2;color:#1f6e52}
+.a5w-net.is-loss strong{color:#9b1c22}
+.a5w-flow{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:14px}
+.a5w-flow b{background:#2f8a69}
+.a5w-flow b.is-cost{background:#c4574f}
+.a5w-cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+.a5w-cells div{padding:8px;text-align:center;border-radius:10px;background:#f7efe2}
+.a5w-cells dt{color:#6b5b4b;font-size:12px}
+.a5w-cells dd{margin:0;font-size:18px;font-weight:700}
+.a5w-cells .is-warn dd{color:#9b1c22}
+#a5Monthly .a5w-tips{display:grid;gap:6px}
+.a5w-tips li{padding:8px 10px;border-left:3px solid #c79a4b;background:#fcf5e6;line-height:1.55}

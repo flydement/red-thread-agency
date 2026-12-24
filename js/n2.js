@@ -1009,7 +1009,7 @@
       document.getElementById('dossierCountText').textContent='('+members.length+')';
       document.getElementById('marriageCountText').textContent='('+(families().length+activeDating().length)+')';
       document.getElementById('manageDatingCount').textContent='';
-      document.getElementById('topFestivalText').textContent=[E().getCurrentWeather().name,E().getCurrentFestival()?.name].filter(Boolean).join(' · ');
+      document.getElementById('topFestivalText').textContent=[E().getCurrentWeather().name,'风向 '+window.M3TownEffects.summary(),E().getCurrentFestival()?.name].filter(Boolean).join(' · ');
     }
     for(const [selector,wide,short] of [
       ['openCountyBtn',chosen?'个人周历':'社区周历','周历'],
@@ -1238,6 +1238,7 @@
         tile('周','临江周记','七日挑战',go('week')),
         tile('建','社区共建','工程与纪念章',go('project')),
         tile('印','县城手账','街区与印章',go('town')),
+        tile('风','风向口碑',esc(adult?window.M3TownEffects.reputation(E(),a).name:'今日风向'),go('trend')),
         tile('签','茶馆签谜',esc(window.A5TeaHouse.summary()),go('teahouse')),
         tile('闻','街坊传闻','听过的线索','id="n2GossipNotebookButton"')]],
       ['system','系统',[
