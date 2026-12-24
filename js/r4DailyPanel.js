@@ -83,7 +83,7 @@
  function wallet(body,ui){
    const a=N().actor();if(!a)return;
    const s=E().state,p=N().profile(a.id),ledger=p.r4Wallet81;
-   const valid=()=>body.isConnected&&s===E().state&&N().selectedId()===a.id;
+   const slot=E().saveSlot,valid=()=>body.isConnected&&s===E().state&&E().saveSlot===slot&&N().selectedId()===a.id;
    const rows=(Array.isArray(ledger?.rows)?ledger.rows:[]).filter(goodRow).slice(0,120);
    const months=(Array.isArray(ledger?.months)?ledger.months:[]).filter(goodMonth).slice(0,24);
    const now=months.find(m=>m.year===s.year&&m.month===s.month)||{income:0,expense:0};
@@ -92,17 +92,24 @@
      <p class="item-desc">与事务所共用资金分开。仅记录升级后已成功保存的余额变化；生活支出单独记账；其他同一保存内合并净变动，地点为保存时所在街区，未知来源不猜测。旧档历史不补造。</p>
      <div class="r481-metrics"><div>本月收入<b>${cash(now.income)}</b></div><div>本月支出<b>${cash(now.expense)}</b></div><div>本月净额<b>${cash(now.income-now.expense)}</b></div></div>
      <details><summary>最近 24 个月汇总</summary><div>${months.length?months.map(m=>`<div class="r481-row">第 ${m.year} 年 ${m.month} 月 · 收 ${cash(m.income)} · 支 ${cash(m.expense)} · 净 ${cash(m.income-m.expense)}</div>`).join(''):'暂无记录'}</div></details>
-     <h4>近期流水（最多 120 笔）</h4><div class="r481-filters"><label>方向<select data-r481-dir><option value="">全部</option><option value="in">收入</option><option value="out">支出</option></select></label>
-     <label>来源<select data-r481-kind><option value="">全部</option>${Object.entries(labels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div><div data-r481-rows></div><div class="r481-pager"><button data-r481-prev class="btn-subtle">上一页</button><span data-r481-pages></span><button data-r481-next class="btn-subtle">下一页</button></div></section>`;
-   let page=0;const dir=body.querySelector('[data-r481-dir]'),kind=body.querySelector('[data-r481-kind]'),prev=body.querySelector('[data-r481-prev]'),next=body.querySelector('[data-r481-next]');
+     <h4>近期流水（最多 120 笔）</h4><div class="r481-filters">
+     <label>日期范围<select data-r4101-period><option value="">全部日期</option><option value="1">今日</option><option value="7">最近 7 日</option><option value="30">最近 30 日</option></select></label>
+     <label>排列<select data-r4101-order><option value="recent">最近在前</option><option value="amount">金额从大到小</option><option value="oldest">最早在前</option></select></label><label>方向<select data-r481-dir><option value="">全部</option><option value="in">收入</option><option value="out">支出</option></select></label>
+     <label>来源<select data-r481-kind><option value="">全部</option>${Object.entries(labels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div><div class="r4101-wallet-search"><input type="search" data-r4101-wallet-query placeholder="查找来源、街区" aria-label="查找流水"><button type="button" class="btn-subtle" data-r4101-wallet-reset>重置</button></div><div data-r4101-wallet-summary class="r4101-wallet-summary" aria-live="polite"></div><div data-r481-rows></div><div class="r481-pager"><button data-r481-prev class="btn-subtle">上一页</button><span data-r481-pages></span><button data-r481-next class="btn-subtle">下一页</button></div></section>`;
+   let page=0;const dir=body.querySelector('[data-r481-dir]'),kind=body.querySelector('[data-r481-kind]'),prev=body.querySelector('[data-r481-prev]'),next=body.querySelector('[data-r481-next]'),period=body.querySelector('[data-r4101-period]'),order=body.querySelector('[data-r4101-order]'),query=body.querySelector('[data-r4101-wallet-query]');
    function paint(){
      if(!valid())return;
-     const found=rows.filter(r=>(!dir.value||(dir.value==='in'?r.delta>0:r.delta<0))&&(!kind.value||r.kind===kind.value)),pages=Math.max(1,Math.ceil(found.length/10));
+     const q=query.value.normalize('NFKC').trim().toLowerCase(),days=Number(period.value);
+     const found=rows.filter(r=>(!dir.value||(dir.value==='in'?r.delta>0:r.delta<0))&&(!kind.value||r.kind===kind.value)&&(!days||r.day>s.day-days&&r.day<=s.day)&&(!q||[labels[r.kind],window.GAME_CONFIG.SCENES[r.scene]?.shortName||''].join(' ').normalize('NFKC').toLowerCase().includes(q)));
+     if(order.value==='oldest')found.reverse();else if(order.value==='amount')found.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+     const pages=Math.max(1,Math.ceil(found.length/10)),income=found.reduce((sum,r)=>sum+Math.max(0,r.delta),0),expense=found.reduce((sum,r)=>sum+Math.max(0,-r.delta),0);
+     body.querySelector('[data-r4101-wallet-summary]').innerHTML=`<small>筛选结果 · ${found.length} 笔（仅近期流水）</small><div class="r481-metrics"><div>收入<b class="r481-credit">${cash(income)}</b></div><div>支出<b class="r481-debit">${cash(expense)}</b></div><div>净额<b>${cash(income-expense)}</b></div></div>`;
      page=Math.max(0,Math.min(page,pages-1));
      body.querySelector('[data-r481-rows]').innerHTML=found.slice(page*10,page*10+10).map(r=>`<div class="r481-row"><strong>${labels[r.kind]} <span class="${r.delta<0?'r481-debit':'r481-credit'}">${r.delta>0?'+':'−'}${cash(Math.abs(r.delta))}</span></strong><small>第 ${r.year} 年 ${r.month} 月 · 第 ${r.day} 天 · ${['上午','下午','晚上'][r.period]}${window.GAME_CONFIG.SCENES[r.scene]?.shortName?' · '+ui.escapeAttr(window.GAME_CONFIG.SCENES[r.scene].shortName):''} · 余额 ${cash(r.balance)}</small></div>`).join('')||'<p class="item-desc">暂无符合条件的记录。</p>';
      prev.disabled=page===0;next.disabled=page===pages-1;body.querySelector('[data-r481-pages]').textContent=`${page+1}/${pages} 页 · ${found.length} 笔`;
    }
-   dir.onchange=kind.onchange=()=>{page=0;paint();};prev.onclick=()=>{page--;paint();};next.onclick=()=>{page++;paint();};paint();
+   dir.onchange=kind.onchange=period.onchange=order.onchange=query.oninput=()=>{page=0;paint();};
+   body.querySelector('[data-r4101-wallet-reset]').onclick=()=>{if(!valid())return;dir.value=kind.value=period.value=query.value='';order.value='recent';page=0;paint();};prev.onclick=()=>{page--;paint();};next.onclick=()=>{page++;paint();};paint();
  }
  function daily(body,ui){
    const a=N().actor();if(!a)return;
@@ -117,6 +124,7 @@
    const request=p.neighborhoodRequest,cycle=Math.floor((s.day-1)/4),isPublicRequest=request?.cycle===cycle&&['delivery','help','interview'].includes(request.id);
    const week=window.R4TownWeek?.read(p)?.active,weekText=!week?'四条七日计划与市集行情':week.claimed?'本期已领取奖励':week.doneDay?'挑战完成，奖励待领取':s.day<week.start?'明日开始':s.day>week.end?'本期已过期，可选新计划':Object.values(week.progress).reduce((n,v)=>n+v.length,0)+' 项进度 · 第 '+week.end+' 天截止';
    const bath=health&&window.N2Street.bathAdvice(id,health);
+   const budget=window.R4LivingBudget.forecast(p,s.day),budgetText=budget.effective?('未来7日预计 '+cash(budget.week)+(budget.shortfall?' · 预算缺口 '+cash(budget.shortfall):' · 余额充足')):'未开启生活支出计划';
    const cards=[
      card('todo','每日待办',task.claimed?'已领取 ¥45':`${Number(!!done.chat)+Number(!!(done.help||done.visit))}/2 项 · 完成可领取 ¥45`,'查看待办',()=>navigate('manage')),
      card('work','工作与成长',work?.done?'今天已下班':`今日工钱 ${cash(work?.wage)}`,'查看工作',()=>window.N2Work.open(ui)),
@@ -132,7 +140,7 @@
      card('clinic','全身调理',`个人健康度 ${health?.overall??100}/100 · 华佗诊所`,'前往诊所',()=>window.N2Street.openShop(ui,'clinic')),
      card('wallet','个人钱包',cash(p.personalBalance),'查看流水',()=>window.M3Desk.open('wallet')),
      card('growth','成长档案','查看日常履历与属性趋势','查看档案',()=>window.M3Desk.open('growth')),
-     card('budget','生活预算','住房、交通、饮食与储蓄计划','管理预算',()=>window.M3Desk.open('budget')),
+     card('budget','生活预算',budgetText,'管理预算',()=>window.M3Desk.open('budget')),
      card('career','职业生涯','招聘、面试、试用与晋升','查看职业',()=>window.M3Desk.open('career')),
      card('enterprise','个人产业','开店、进货、员工与经营','查看产业',()=>window.M3Desk.open('enterprise')),
      card('housing','房产与生活','租住、购房与家具升级','查看住房',()=>window.M3Desk.open('housing')),
@@ -154,37 +162,43 @@
      bath:bath?.free?'today':'info',
      health:energy<=20||health?.overall<=20?'rest':'info',clinic:health?.overall<60?'rest':'info',
      enterprise:Object.values(exp).some(b=>b.lastDay!==s.day)?'today':'info',
-     housing:home?.mode==='rent'&&home.until-s.day<=2?'notice':'info',
+     budget:budget.shortfall>0?'notice':'info',housing:home?.mode==='rent'&&home.until-s.day<=2?'notice':'info',
      week:week?.doneDay&&!week.claimed?'reward':week?.claimed?'done':week&&s.day>=week.start&&s.day<=week.end?'today':'info'
    };
    const groups={todo:'today',work:'career',request:'town',project:'town',life:'today',income:'career',calendar:'today',events:'town',route:'town',health:'life',bath:'life',clinic:'life',wallet:'finance',growth:'career',budget:'finance',career:'career',enterprise:'finance',housing:'life',week:'town'};
-   const names={reward:'可领取',today:'待查看',done:'已完成',rest:'精力/健康偏低',notice:'租期提醒',info:''};
-   const filters=[['all','全部'],['focus','今日重点'],['town','县城探索'],['career','工作成长'],['finance','钱包经营'],['life','生活照顾']];
+   const names={reward:'可领取',today:'待查看',done:'已完成',rest:'精力/健康偏低',notice:'需要关注',info:''};
+   const filters=[['all','全部'],['focus','今日重点'],['done','已完成'],['today','日常事务'],['town','县城探索'],['career','工作成长'],['finance','钱包经营'],['life','生活照顾']];
    for(const c of cards){c.group=groups[c.key]||'town';c.status=status[c.key]||(c.key.startsWith('stop')?'today':'info');}
    const rank={reward:0,rest:1,notice:2,today:3,info:4,done:5};
    const esc=ui.escapeAttr,cap=Math.max(1,N().energyCap(id)),rewardCount=cards.filter(c=>c.status==='reward').length;
    const focusCount=cards.filter(c=>['reward','rest','notice','today'].includes(c.status)).length;
    const markup=c=>`<article class="r481-task r491-action-card" data-r491-group="${c.group}" data-r491-state="${c.status}"><div class="r491-cardtop"><strong>${esc(c.title)}</strong>${names[c.status]?'<span class="r491-tag is-'+c.status+'">'+names[c.status]+'</span>':''}</div><small>${esc(c.desc)}</small><button class="btn-subtle" data-r481-action="${c.key}">${esc(c.button)}</button></article>`;
+   const counts=Object.fromEntries(filters.map(([k])=>[k,cards.filter(c=>k==='all'||k==='focus'&&['reward','rest','notice','today'].includes(c.status)||k==='done'&&c.status==='done'||k===c.group).length]));
+   const restCount=cards.filter(c=>c.status==='rest'||c.status==='notice').length;
    const visibleDate=esc(E().getDateString()),place=esc(window.GAME_CONFIG.SCENES[s.currentScene]?.shortName||'县城');
    body.innerHTML=`<section class="r481-daily r491-action">
       <div class="r491-hero"><div><small>${visibleDate} · ${place}</small><h3>${esc(a.name)} · 今日行动</h3><p>${focusCount} 项今日重点${rewardCount?' · '+rewardCount+' 项可领取':''}</p></div>
       <div class="r491-summary"><div><small>个人钱包</small><b>${cash(p.personalBalance)}</b></div><div><small>精力</small><b>${esc(N().energyText(id))}</b></div><div><small>健康 / 整洁</small><b>${health?.overall??100} / ${health?.overallCleanliness??100}</b></div></div>
+      <div class="r4101-day-summary" aria-label="今日事项摘要"><span>待领取 <b>${rewardCount}</b></span><span>需要关注 <b>${restCount}</b></span><span>已完成 <b>${counts.done}</b></span></div>
       <progress class="r491-energy" value="${Math.max(0,Math.min(cap,energy))}" max="${cap}" aria-label="当前精力"></progress></div>
-      ${schedule?`<p class="r491-schedule">${esc(schedule)}</p>`:''}
-      <div class="r491-filters" role="group" aria-label="筛选行动">${filters.map(([k,n])=>`<button type="button" class="btn-subtle" data-r491-filter="${k}" aria-pressed="${k==='all'}">${n}</button>`).join('')}</div>
+      ${schedule?`<details class="r491-schedule"><summary>当前街区 · 时段提示</summary><p>${esc(schedule)}</p></details>`:''}
+      <div class="r491-filters" role="group" aria-label="筛选行动">${filters.map(([k,n])=>`<button type="button" class="btn-subtle" data-r491-filter="${k}" aria-pressed="${k==='all'}">${n}<small class="r4101-filter-count">${counts[k]}</small></button>`).join('')}</div>
+      <div class="r4101-wallet-search"><input type="search" data-r4101-action-query placeholder="搜索事项或地点" aria-label="搜索今日行动"><button type="button" class="btn-subtle" data-r4101-action-clear>清空</button></div>
       <p class="item-desc" data-r491-count aria-live="polite"></p>
       <div class="r481-task-grid">${cards.slice().sort((a,b)=>rank[a.status]-rank[b.status]).map(markup).join('')}</div>
-      <p data-r491-empty hidden>当前分类暂无行动，可切回全部。</p></section>`;
+      <p data-r491-empty hidden>当前分类没有匹配的行动，可清空搜索或切回全部。</p></section>`;
    const renderedDay=s.day,slot=E().saveSlot,valid=()=>body.isConnected&&E().state===s&&E().saveSlot===slot&&N().selectedId()===id;
+   let currentFilter='all';const actionQuery=body.querySelector('[data-r4101-action-query]');
    const paint=filter=>{
-     if(!valid())return;
-     let n=0;
-     body.querySelectorAll('[data-r491-group]').forEach(el=>{const show=filter==='all'||filter==='focus'&&['reward','rest','notice','today'].includes(el.dataset.r491State)||filter===el.dataset.r491Group;el.hidden=!show;if(show)n++;});
+     if(!valid())return;currentFilter=filter;
+     let n=0;const q=actionQuery.value.trim().normalize('NFKC').toLowerCase();
+     body.querySelectorAll('[data-r491-group]').forEach(el=>{const grouped=filter==='all'||filter==='focus'&&['reward','rest','notice','today'].includes(el.dataset.r491State)||filter==='done'&&el.dataset.r491State==='done'||filter===el.dataset.r491Group;const show=grouped&&(!q||el.textContent.normalize('NFKC').toLowerCase().includes(q));el.hidden=!show;if(show)n++;});
      body.querySelectorAll('[data-r491-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r491Filter===filter)));
      body.querySelector('[data-r491-count]').textContent=n+' 项行动 · 可领取和紧急事项优先';
      body.querySelector('[data-r491-empty]').hidden=n>0;
    };
    body.querySelectorAll('[data-r491-filter]').forEach(b=>b.onclick=()=>paint(b.dataset.r491Filter));
+   actionQuery.oninput=()=>paint(currentFilter);body.querySelector('[data-r4101-action-clear]').onclick=()=>{actionQuery.value='';paint(currentFilter);};
    body.querySelectorAll('[data-r481-action]').forEach(b=>b.onclick=()=>{
      if(!valid())return;
      const key=b.dataset.r481Action;

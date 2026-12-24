@@ -352,11 +352,17 @@
   }
 
   function saves(body) {
-    const size = new Blob([JSON.stringify(e.savePayload())]).size;
-    const committed = e.saveBaseline.get(e.currentSaveKey());
-    const packed = M3Storage.packedSize(e.currentSaveKey());
+    const state=e.state,slot=e.saveSlot,key=e.currentSaveKey(),payload=JSON.stringify(e.savePayload());
+    const size = new Blob([payload]).size;
+    const committed = e.saveBaseline.get(key);
+    let packed=0,safeRead=true,conflict=false;
+    try{packed=M3Storage.packedSize(key);conflict=M3Storage.decode(localStorage.getItem(key))!==(committed??null);}catch{safeRead=false;}
     const storage = committed ? (new Blob([committed]).size/1048576).toFixed(2)+' MB' : '尚未写入';
+    const busy=!!(e.fastForwarding||e.deferBatchSave),synced=safeRead&&!conflict&&payload===committed;
+    const statusLabel=busy?'正在批量处理，请等待结算':!safeRead?'浏览器存储不可读取':conflict?'本机存档与本页基准不一致':synced?'当前进度已写入本机':committed?'当前进度存在未写入的变化':'当前档尚未写入本机';
+    const valid=()=>body.isConnected&&state===e.state&&slot===e.saveSlot&&key===e.currentSaveKey();
     body.innerHTML = `<h3>${e.isSandbox()?'测试档':'正式档'} · 第 ${e.state.day} 天</h3>
+      <div class="r4101-save-status" data-r4101-save-state data-state="${synced&&!busy?'ok':'notice'}"><strong>${statusLabel}</strong><small>${conflict?'请先导出当前进度；不会强制覆盖本机存档。':'本机状态实时核验，云同步与本机保存独立。'}</small></div>
       <p>当前进度约 ${(size/1048576).toFixed(2)} MB（JSON），最近写入 ${storage}。${packed ? `本机已压缩至 ${(packed/1048576).toFixed(2)} MB。旧版本无法直接读取，请先导出 JSON。` : ''}${size>3500000?'存档较大，建议立即导出文件。':''}</p>
       <div class="m3-chips">${button('保存当前进度','data-save')}${button('创建恢复点','data-copy')}${button('复制脱敏诊断信息','data-diag')}</div>
       <p role="status"></p><textarea data-diag-text readonly rows="6" aria-label="脱敏诊断信息" style="display:none;width:100%;box-sizing:border-box"></textarea><div data-export></div><h3>本机恢复点</h3>
@@ -384,6 +390,8 @@
       }
     };
     body.querySelector('[data-save]').onclick = () => {
+      if(!valid())return;
+      if(e.fastForwarding||e.deferBatchSave){status.textContent='正在批量处理，尚未实际写入；请等待结算。';return;}
       if (!e.saveGame()) {
         status.textContent = '写入失败，请导出当前进度。';
         return;
@@ -392,8 +400,10 @@
       body.querySelector('[role=status]').textContent = '已保存。';
     };
     body.querySelector('[data-copy]').onclick = async () => {
+      if(!valid())return;
+      if(e.fastForwarding||e.deferBatchSave){status.textContent='正在批量处理，请等待结算后创建恢复点。';return;}
       const ok = await M3Backups.checkpoint(e,'手动');
-      if (!status.isConnected) return;
+      if (!status.isConnected||!valid()) return;
       status.textContent = ok?'已创建恢复点。':'恢复点写入失败，请导出文件。';
       refresh();
     };
@@ -416,19 +426,50 @@
     };
   }
 
+  // A compact launchpad: stable quick routes, and named sections instead of
+  // the horizontally clipped rail. No preferences or game data are written.
+  const personalGroups=[
+    ['成长与职业',['growth','career']],
+    ['钱包与经营',['budget','enterprise']],
+    ['县城与生活',['housing','week','project']],
+    ['系统工具',['graphics','saves']]
+  ];
+  const navButton=(id,tab)=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`);
+  function personalNav(tab) {
+    const quick=['daily','wallet','town'];
+    return `<nav class="r4101-launchpad" aria-label="个人功能导航">
+      <div class="r4101-current"><span>当前功能</span><strong>${esc(labels[tab])}</strong></div>
+      <div class="r4101-nav-grid">${quick.map(id=>navButton(id,tab)).join('')}</div>
+      <details class="r4101-catalog"><summary>全部功能目录 <small>9 项 · 点击展开</small></summary>
+        <label class="r4101-search">查找功能<input type="search" data-r4101-find placeholder="例如：职业、预算、存档"></label>
+        ${personalGroups.map(([label,ids])=>`<section data-r4101-section><h4>${label}</h4><div class="r4101-nav-grid">${ids.map(id=>navButton(id,tab)).join('')}</div></section>`).join('')}
+        <p data-r4101-no-match role="status" hidden>没有匹配的功能，请换个关键词。</p>
+      </details></nav>`;
+  }
   function open(tab='population') {
     ui.setUtilityMore(false);
     const personal = window.N2?.selectedId();
     const tabs = Object.keys(labels).filter(id=>personal ? ['daily','wallet','growth','budget','career','enterprise','housing','week','project','town','graphics','saves'].includes(id) : !['daily','wallet','growth','budget','career','enterprise','housing','week','project'].includes(id));
     if (!tabs.includes(tab)) tab=tabs[0];
-    ui.openStandardModal({title:'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board">
-      ${personal?'<p class="r491-nav-hint">左右滑动切换功能 · 当前 '+esc(labels[tab])+'</p>':''}
-      <div class="m3-chips ${personal?'r491-personal-tabs':''}">${tabs.map(id=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`)).join('')}</div>
+    ui.openStandardModal({title:personal?'个人工作台':'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board" class="r4101-board">
+      ${personal?personalNav(tab):`<nav class="r4101-agency-nav" aria-label="县城功能导航"><div class="r4101-current"><span>当前功能</span><strong>${esc(labels[tab])}</strong></div><div class="r4101-nav-grid">${tabs.map(id=>navButton(id,tab)).join('')}</div></nav>`}
       <section data-content></section></section>`});
     const board = document.getElementById('m3Board');
-    board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>open(btn.dataset.viewId));
-    const nav=board.querySelector('.r491-personal-tabs'),active=nav?.querySelector('[aria-pressed=true]');
-    if(active){const nr=nav.getBoundingClientRect(),ar=active.getBoundingClientRect();if(ar.right>nr.right)nav.scrollLeft=ar.right-nr.right+nav.scrollLeft+4;else if(ar.left<nr.left)nav.scrollLeft=ar.left-nr.left+nav.scrollLeft-4;}
+    // Navigation opens a fresh panel in the current role/slot and performs no gameplay.
+    board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>{if(board.isConnected)open(btn.dataset.viewId);});
+    const search=board.querySelector('[data-r4101-find]');
+    if(search)search.oninput=()=>{
+      const q=search.value.normalize('NFKC').trim().toLowerCase();let total=0;
+      for(const group of board.querySelectorAll('[data-r4101-section]')){
+        let visible=0;const name=group.querySelector('h4').textContent;
+        for(const b of group.querySelectorAll('[data-view-id]')){
+          const match=(!q||`${name} ${b.textContent}`.normalize('NFKC').toLowerCase().includes(q));
+          b.hidden=!match;if(match)visible++;
+        }
+        group.hidden=!visible;total+=visible;
+      }
+      board.querySelector('[data-r4101-no-match]').hidden=total>0;
+    };
     ({daily:body=>window.R4DailyPanel.daily(body,ui),wallet:body=>window.R4DailyPanel.wallet(body,ui),growth:body=>window.R4GrowthArchive.render(body,ui),budget:body=>window.R4LivingBudget.render(body,ui),career:body=>window.R4CareerPath.render(body,ui),enterprise:body=>window.R4Enterprise.render(body,ui),housing:body=>window.R4Housing.render(body,ui),week:body=>window.R4TownWeek.render(body,ui),project:body=>window.R4CommunityProject.render(body,ui),population,people:directory,tasks,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,saves,graphics})[tab](board.querySelector('[data-content]'));
   }
   document.getElementById('m3Desk').onclick = () => open();

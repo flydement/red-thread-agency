@@ -53,8 +53,8 @@
  add('街区探索与盖章',()=>{
   if(!current())return '<p>请切换到居民，使用该居民的真实街区访问和盖章记录。</p>';
   const p=T().progress(),claims=validRecord(read(),'exploration');
-  return `<p>足迹 ${p.visited}/${p.total} · 印章 ${p.stamps}/${p.total}</p><div class="r4-town-list">`+milestones.map(m=>`<div class="r4-town-row"><span>${title(m)} · ¥${m.reward}</span>${btn(claims[m.id]?'已领取':p[m.field]>=m.goal?'领取':'未达成','claim-explore|'+m.id,!!claims[m.id]||p[m.field]<m.goal,claims[m.id]?'奖励已领取':'还差 '+Math.max(0,m.goal-p[m.field])+' 个街区')}</div>`).join('')+
-    '</div><div class="r4-town-list">'+Object.entries(scenes()).map(([id,sc])=>{const r=T().read(id);return `<div class="r4-town-row"><span>${esc(sc.shortName||sc.name)} · ${r.visited?'已探访':'未探访'} · ${r.stamp?'已盖章':'未盖章'}</span>${btn('前往','visit-scene|'+id,N().isNearDeath?.(actorId()),'当前无法出行，请先就医')}</div>`;}).join('')+'</div>';
+  return `<div class="r4101-town-progress"><div><strong>探访 ${p.visited}/${p.total}</strong><progress max="${Math.max(1,p.total)}" value="${p.visited}"></progress></div><div><strong>印章 ${p.stamps}/${p.total}</strong><progress max="${Math.max(1,p.total)}" value="${p.stamps}"></progress></div></div><div class="r4-town-list">`+milestones.map(m=>`<div class="r4-town-row"><span>${title(m)} · ¥${m.reward}</span>${btn(claims[m.id]?'已领取':p[m.field]>=m.goal?'领取':'未达成','claim-explore|'+m.id,!!claims[m.id]||p[m.field]<m.goal,claims[m.id]?'奖励已领取':'还差 '+Math.max(0,m.goal-p[m.field])+' 个街区')}</div>`).join('')+
+    '</div><h4>街区目录</h4><div class="r4101-street-filters"><label>搜索街区<input type="search" data-town-scene-query placeholder="输入街区名称"></label><label>探索状态<select data-town-scene-status><option value="">全部</option><option value="unvisited">未探访</option><option value="visited">已探访</option><option value="unstamped">未盖章</option><option value="stamped">已盖章</option></select></label></div><p data-town-scene-count role="status"></p><div class="r4-town-list">'+Object.entries(scenes()).map(([id,sc])=>{const r=T().read(id),familiarity=Math.max(0,Math.min(100,Math.round(Number(r.familiarity)||0)));return `<div class="r4-town-row r4101-town-scene" data-town-scene-row data-scene-name="${esc([sc.name,sc.shortName].filter(Boolean).join(' '))}" data-visited="${!!r.visited}" data-stamped="${!!r.stamp}"><span><strong>${esc(sc.shortName||sc.name)}</strong><small>${r.visited?'已探访':'未探访'} · ${r.stamp?'已盖章':'未盖章'}</small><small>熟悉度 ${familiarity}/100</small><progress max="100" value="${familiarity}" aria-label="街区熟悉度"></progress></span>${btn('前往','visit-scene|'+id,N().isNearDeath?.(actorId()),'当前无法出行，请先就医')}</div>`;}).join('')+'</div>';
  });
  const festivals=[
   {name:'春灯牵线周',goal:2,reward:600,metric:'totalDeals',unit:'成单'},
@@ -272,6 +272,17 @@
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
   root.innerHTML='<h3>县城手账 · '+esc(id?current()?.name||'居民':'红娘')+'</h3><p>真实生活记录、里程碑、街区任务。各身份独立记录。</p><div role="status" class="r4-town-status">'+esc(status)+'</div>'+sections.map(({name,render:draw})=>panel(name,draw())).join('');
   root.querySelectorAll('details.r4-town-panel').forEach((el,i)=>{el.dataset.townPanel=sections[i].name;el.open=opened.has(sections[i].name)||(!opened.size&&i===0);});
+  const query=root.querySelector('[data-town-scene-query]'),filter=root.querySelector('[data-town-scene-status]'),counter=root.querySelector('[data-town-scene-count]');
+  if(query&&filter&&counter){
+   const paint=()=>{if(!root.isConnected)return;const text=query.value.trim().normalize('NFKC').toLowerCase(),status=filter.value;let count=0;
+    for(const el of root.querySelectorAll('[data-town-scene-row]')){
+     const visited=el.dataset.visited==='true',stamped=el.dataset.stamped==='true';
+     const show=(!status||status==='visited'&&visited||status==='unvisited'&&!visited||status==='stamped'&&stamped||status==='unstamped'&&!stamped)&&(!text||el.dataset.sceneName.normalize('NFKC').toLowerCase().includes(text));
+     el.hidden=!show;if(show)count++;
+    }
+    counter.textContent=count?count+' 个匹配街区':'没有匹配的街区';
+   };query.oninput=filter.onchange=paint;paint();
+  }
   root.onchange=event=>{
    const input=event.target.closest('[data-town-portrait-filter]');
    if(input&&root.isConnected&&state===S()&&slot===E().saveSlot&&day===S().day&&id===actorId()){
