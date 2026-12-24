@@ -126,6 +126,8 @@
       sc.id==='industrial'&&window.M3169IndustryStage?['m3169IndustryStage','农民工福利']:
       sc.id==='park'?['m3189ParkTheatreHost','健康的身体 · 公园小剧场']:
       sc.id==='nightclub'&&state().period===2?['m394TheatreHost','夜店剧场小表演']:null):null;
+    // 没有固定剧场的街景，用街头小剧场补上同样的「只观看 / 申请登台」。
+    const streetShow=isHost&&!stageEntry&&window.A5StreetShow?.has(sc.id)&&window.A5AdultDesk?.ageOk(actor)&&window.HouseholdRelations?.adults(window.GameEngine);
     const king=N().conversationKing?.(actor)===true;
     const reception=!isHost&&npc.id==='npc_xiaomei'&&king;
     const receptionFavor=()=>Math.min(100,Math.max(0,Math.floor(Number(N().profile(actor.id).receptionFavor144)||0)));
@@ -144,6 +146,7 @@
         ${heritage?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3213HeritageHost">古城故事汇</button></div>`:''}
         ${oldTown?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3205OldTownHost">${oldTownOpen?'古城故事汇':'和沈老私下聊聊 · 解锁古城故事汇'}</button></div>`:''}
         ${stageEntry?(window.A5AdultDesk?.ageOk(actor)?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}Watch">只观看 · ${stageEntry[1]}</button><button type="button" class="btn-subtle" id="${stageEntry[0]}Perform">申请登台 · ${stageEntry[1]}</button></div>`:`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}">${stageEntry[1]}</button></div>`):''}
+        ${streetShow?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="a5ShowWatch">只观看 · ${esc(window.A5StreetShow.label(sc.id))}</button><button type="button" class="btn-subtle" id="a5ShowPerform">申请登台 · ${esc(window.A5StreetShow.label(sc.id))}</button></div>`:''}
         ${isHost&&window.A5AdultDesk?.ageOk(actor)&&window.A5PlayRounds?.visible?.()?`<div class="county-choices"><button type="button" class="btn-subtle" id="a5VenueRound">${window.A5PlayRounds.openRound?.()?'继续未结束的回合':'本场所回合 · 满 18 岁'}</button></div>`:''}
         ${streetGuide(ui,sc,npc)}
         ${row.helped===day?`<p class="n2-earned">今日已帮忙 · ${story.stamp}</p>`:
@@ -254,6 +257,14 @@
       pane.querySelector('#'+stageEntry[0]+'Watch')?.addEventListener('click',()=>openStage('watch'));
       pane.querySelector('#'+stageEntry[0]+'Perform')?.addEventListener('click',()=>openStage('perform'));
     }
+    for(const [id,mode] of [['a5ShowWatch','watch'],['a5ShowPerform','perform']])pane.querySelector('#'+id)?.addEventListener('click',()=>{
+      if(!active())return;
+      window.A5StreetShow.openHost(sc.id,mode,()=>{
+        if(N().actor()?.id!==actor.id||scene()!==sc)return ui.closeModal();
+        open(ui,npcId,feedback,clue,result);
+        document.getElementById(id)?.focus();
+      });
+    });
     pane.querySelector('#a5VenueRound')?.addEventListener('click',()=>{
       if(!active())return;
       const kind=sc.id==='teahouse'?'teahouse':sc.id==='nightmarket'?'nightmarket':sc.id==='park'?'park':sc.id==='nightclub'?'club':sc.id==='bath'?'bath':sc.id==='hotel'?'hotel':sc.id==='gallery'?'gallery':sc.id==='market'?'market':sc.id==='shop'?'shop':sc.id==='industrial'?'industrial':sc.id==='station'?'station':sc.id==='milktea'?'milktea':sc.id==='teachers'?'teachers':sc.id==='mahjong'?'mahjong':sc.id==='dock_billiards'?'dock':sc.id==='old_town_lane'?'oldtown':'park';

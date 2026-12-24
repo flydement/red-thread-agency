@@ -18,7 +18,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await page.locator('[data-a5s-meet]').click();await page.locator('[data-a5s-go="0"]').click();assert.match(await page.locator('.a5m-result').innerText(),/心动 \+12/);
   assert.equal(await page.locator('.a5m-result svg.a5n-is-club').count(),1);assert.equal(await page.locator('[data-a5s-go]').count(),0,'one chapter per place and day');await fits();await shot(1);
   await page.locator('[data-a5s-place=market]').click();assert.equal(await page.locator('[data-a5s-go]').count(),2);await shot(2);
-  await page.locator('[data-m3251-mode=show]').click();await fits();await shot(3);
+  await page.locator('[data-m3251-mode=show]').click();await fits();await shot(3);await page.locator('[data-a5w-view=perform]').click();
   await page.locator('[data-a5w-start]').click();for(let i=0;i<3;i++)await page.locator('[data-a5w-play="0"]').click();assert.match(await page.locator('.a5m-result').innerText(),/演对 \d \/ 3 · 打赏/);await fits();
   await page.evaluate(()=>{GameUI.closeModal();GameUI.renderAll();});await page.locator('[data-a5-show]').scrollIntoViewIfNeeded();await shot(4);await page.locator('[data-a5-show]').click();assert.equal(await page.locator('#a5Show').count(),1);
   const out=await page.evaluate(()=>{

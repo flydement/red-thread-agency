@@ -91,6 +91,8 @@ echo "Running a5-street-nights"
 node tests/a5-street-nights.cjs
 echo "Running a5-resume-round"
 node tests/a5-resume-round.cjs
+echo "Running a5-host-shows"
+node tests/a5-host-shows.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"
