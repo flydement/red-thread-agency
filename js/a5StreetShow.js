@@ -10,7 +10,7 @@
     show('milktea','neon','《一杯两吸管》','道具只有一杯奶茶。{a}插上两根吸管，看着台下不说话。','两个人越喝越近，最后一颗珍珠谁都没让，嘴唇先碰到了一起。','「另一根给谁好呢？」{a}的目光慢慢扫过第一排，扫到谁，谁就红了脸。'),
     show('teachers','candle','《情书朗读会》','{a}展开一封没寄出去的情书，清了清嗓子，第一句就念错了。','念到最后，{b}接着背出了下一段。原来这封信，早就偷看过了。','最后一行{a}没有念，只把信纸按在胸口。退休的老师们带头鼓起了掌。'),
     show('industrial','factory','《下班铃》','铃响，{a}摘掉安全帽甩了甩头发，工装的扣子解开两颗。','{b}扔来一条毛巾，{a}接住，顺势把人也拽进怀里。整个车间都在吹口哨。','毛巾在肩上一搭，{a}转身就走，背影比正脸还招人。安可喊了三遍。'),
-    show('station','rain','《最后一班车》','汽笛响了，{a}提着箱子，一步三回头。','车门快关上时，{b}冲过来吻住了{a}。箱子倒在地上，掉出来的全是对方的照片。','{a}把车票撕成两半：「不走了。」候车室里有人偷偷抹了眼泪。'),
+    show('station','station','《最后一班车》','汽笛响了，{a}提着箱子，一步三回头。','车门快关上时，{b}冲过来吻住了{a}。箱子倒在地上，掉出来的全是对方的照片。','{a}把车票撕成两半：「不走了。」候车室里有人偷偷抹了眼泪。'),
     show('mahjong','wine','《听牌》','{a}摸起一张牌，指腹慢慢搓着，眼神却没落在牌上。','「我胡了。」{b}推倒牌，牌面拼出一个「你」字。{a}认输认得心甘情愿。','{a}把那张牌贴在唇边亲了一下，啪地拍下：「清一色，全是你。」'),
     show('teahouse','candle','《狐狸茶》','茶馆灯暗，{a}披着红绸踱上台，袖口露出一截白手腕：「客官，喝茶吗？」','书生打扮的{b}接过茶，一口没喝，先握住了那只手：「是狐狸我也认了。」','红绸从肩头滑到手肘，又被{a}慢悠悠拉了回去。说书先生忘了下一句词。'),
     show('nightmarket','fire','《火辣辣》','炭火正旺，{a}踩着鼓点翻动铁签，汗珠顺着脖子往下滚。','{b}被辣得直吸气，{a}凑过去吹了吹，吹着吹着就吹到了嘴边。','最后一串撒上辣粉，{a}咬下一口，冲台下勾勾手指。那晚烤串卖断了货。'),
@@ -89,7 +89,7 @@
     const c=r.mate?mates(e,x.a).find(m=>m.key===r.mate):null,all=beats(e,id,r.show),answers=[...r.answers,style],n=answers.length,hit=all[n-1].good===style;
     const score=answers.filter((v,i)=>v===all[i].good).length;
     return e.commitGameplay('charge','streetShow',()=>{
-      const line=hit?'满堂彩！':'反应平平，'+all[n-1].hint+'。';
+      const line=hit?'满堂彩！':'反应平平。刚才的提示是「'+all[n-1].hint+'」，适合「'+STYLES[all[n-1].good]+'」。';
       if(n<3){save(e,id,{run:{...r,answers}});return {ok:true,hit,text:line,msg:'第 '+n+' / 3 幕'};}
       if(!N().credit(TIPS[score],id,{source:'personal'}))throw Error('打赏没有入账，请重试。');
       const extra=warm(e,id,c,BOND[score]),best=raw(e,id).best||{};
@@ -132,7 +132,7 @@
       (pals.length?'<label class="a5m-pick">'+(view==='watch'?'和谁一起看':'搭档')+'<select id="a5ShowMate"'+lock+'>'+option('','一个人',!c)+pals.map(x=>option(x.key,x.person.name+' · '+x.label,x===c)).join('')+'</select></label>':'')+
       '<p class="a5m-note">今天还可 '+Math.max(0,DAILY-used(e,a.id).length)+' 场 · 演过 '+stars(e,a.id)+' / '+SHOWS.length+' 出</p></section>'+result+(free?'<button type="button" class="btn-jade a5m-wide" data-a5w-meet>去后台认识'+esc(fan.name)+'</button>':'')+
       '<div class="a5m-seg" role="group" aria-label="小剧场方式">'+[['watch','只观看'],['perform','申请登台']].map(([k,t])=>'<button type="button" data-a5w-view="'+k+'" aria-pressed="'+(view===k)+'"'+(r&&k==='watch'?' disabled':'')+'>'+t+'</button>').join('')+'</div>'+
-      '<article class="a5m-story is-open">'+window.A5NightScenes.art(s.scene)+'<header><strong>'+esc(s.title)+'</strong><small>'+(r?'第 '+(r.answers.length+1)+' / 3 幕':Number.isInteger(best)?'最好 '+best+' / 3':'还没演过')+'</small></header>'+
+      '<article class="a5m-story is-open">'+(last?.scene===s.scene?'':window.A5NightScenes.art(s.scene))+'<header><strong>'+esc(s.title)+'</strong><small>'+(r?'第 '+(r.answers.length+1)+' / 3 幕':Number.isInteger(best)?'最好 '+best+' / 3':'还没演过')+'</small></header>'+
       (r?'<p>'+esc(now.cue)+'</p><div class="a5m-choices">'+STYLES.map((x,i)=>'<button type="button" class="btn-subtle" data-a5w-play="'+i+'">'+esc(x)+'</button>').join('')+'</div>':
         '<p>'+esc(fill(s.open,view==='watch'?lit||{name:'台上的人'}:a))+'</p>'+(stop?'<p class="a5n-stop">'+esc(stop)+'</p>':view==='watch'?(cast.length?'<p class="a5m-note">想看谁来演？</p><div class="a5m-list">'+cast.map(q=>'<button type="button" class="a5m-person a5w-star" data-a5w-star="'+esc(q.id)+'" aria-pressed="'+(q===lit)+'"><span class="a5m-face">'+face(q)+'</span><span><strong>'+esc(q.name)+'</strong><small>'+esc(q.age+' 岁 · '+q.job)+'</small></span></button>').join('')+'</div>':'')+'<div class="a5m-choices"><button type="button" class="btn-primary" data-a5w-watch>'+(c?'一起':'')+'买票观看 · ¥'+TICKET+'</button></div>':
         '<p class="a5m-note">看观众的反应选演法，三幕最多 ¥'+TIPS[3]+'。</p><div class="a5m-choices"><button type="button" class="btn-primary" data-a5w-start>'+(c?'和'+esc(c.person.name)+'同台':'登台表演')+'</button></div>'))+'</article></div>';

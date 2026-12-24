@@ -20,6 +20,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await page.locator('[data-a5s-place=market]').click();assert.equal(await page.locator('[data-a5s-go]').count(),2);await shot(2);
   await page.locator('[data-m3251-mode=show]').click();await fits();await shot(3);await page.locator('[data-a5w-view=perform]').click();
   await page.locator('[data-a5w-start]').click();for(let i=0;i<3;i++)await page.locator('[data-a5w-play="0"]').click();assert.match(await page.locator('.a5m-result').innerText(),/演对 \d \/ 3 · 打赏/);await fits();
+  assert.equal(await page.locator('#a5Show svg.a5n-is-club').count(),1,'the finished show paints its scene once');
   await page.evaluate(()=>{GameUI.closeModal();GameUI.renderAll();});await page.locator('[data-a5-show]').scrollIntoViewIfNeeded();await shot(4);await page.locator('[data-a5-show]').click();assert.equal(await page.locator('#a5Show').count(),1);
   const out=await page.evaluate(()=>{
    const e=GameEngine,A=A5StreetAffairs,W=A5StreetShow,X=A5NightScenes,a=e.state.members[0],id=a.id,o={},f=()=>e.state.m3Flings[0],b=()=>f().stranger,key='fling:'+b().id;
@@ -38,6 +39,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    return o;
   });
   assert.deepEqual(out,{minor:false,unwilling:false,off:[false,false],low:false,two:true,rollback:true,three:true,count:[true,'1,1',1,1],start:true,busy:false,perfect:[3,120,3],again:false,watch:true,ticket:90,cap:false,loaded:true,shape:[true,true,true,true,true]});
+  const hint=await page.evaluate(()=>{const e=GameEngine,id=e.state.members[0].id;e.state.day++;A5StreetShow.start(e,id,'station');const q=A5StreetShow.beats(e,id,'station')[0];return A5StreetShow.play(e,id,(q.good+1)%3).text;});
+  assert.match(hint,/反应平平。刚才的提示是「.+」，适合「.+」。/);
   assert.deepEqual(errors,[]);console.log('PASS street affairs and street shows');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
