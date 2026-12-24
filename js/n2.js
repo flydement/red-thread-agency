@@ -1254,6 +1254,7 @@
         tile('印','县城手账','街区与印章',go('town')),
         tile('风','风向口碑',esc(adult?window.M3TownEffects.reputation(E(),a).name:'今日风向'),go('trend')),
         tile('签','茶馆签谜',esc(window.A5TeaHouse.summary()),go('teahouse')),
+        window.A5NpcLife?.enabled()&&tile('邻','街坊动态',esc(window.A5NpcLife.summary()),'id="a5NpcTile"'),
         tile('闻','街坊传闻','听过的线索','id="n2GossipNotebookButton"')]],
       ['system','系统',[
         tile('设','个人设置','钱包与意愿','id="n2PersonalSettings"'),
@@ -1271,6 +1272,7 @@
     if(adult&&v?.overall===0)return ['clinic','健康度为 0，先去诊所','办理个人健康修复'];
     if(done&&!tasks.claimed)return ['todo','今日待办已完成','领取补贴 ¥45'];
     if(plan?.title.startsWith('今天 · 去签到'))return ['calendar',plan.title,plan.note];
+    const mail=window.N2Life?.letter?.(id);if(mail)return ['inbox',mail.title,mail.note];
     if(v&&v.overallCleanliness<50)return ['bathhouse','整洁度偏低，去澡堂',window.N2Street?.bathAdvice?.(id,v).text||'每天可免费冲洗一次'];
     if(energy>0&&energy<30)return ['hongxing','精力不足 30，去饭店','清粥免费，每天最多吃 5 次'];
     if(work&&!work.done)return ['work','今天还没上班','可赚 ¥'+work.wage];
@@ -1279,7 +1281,7 @@
   }
   function todayGo(ui,to){
     if(to==='todo'){ui.manageSubTab='todo';ui.setTab('manage');}
-    else if(to==='calendar')window.N2Life.open(ui,'calendar');
+    else if(to==='calendar'||to==='inbox')window.N2Life.open(ui,to);
     else if(to==='work')window.N2Work?.open(ui);
     else window.N2Street.openShop(ui,to);
   }
@@ -1559,6 +1561,7 @@
       }
     });
     el.querySelectorAll('[data-n2-enable-adult]').forEach(b=>b.onclick=()=>{window.CountyChronicle?.setAdults(E(),true);ui.renderAll();ui.toast('已开启成人关系与家庭剧情。','jade');});
+    el.querySelector('#a5NpcTile')?.addEventListener('click',()=>window.A5NpcLife.open(ui));
     el.querySelector('#n2GossipNotebookButton')?.addEventListener('click',()=>window.N2Gossip.notebook(ui));
     el.querySelector('#n2PersonalSettings')?.addEventListener('click',()=>settings(ui));
     el.querySelector('#n2MyHomeBtn')?.addEventListener('click',()=>{

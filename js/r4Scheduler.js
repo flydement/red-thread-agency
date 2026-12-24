@@ -6,7 +6,7 @@
 // or matchmaker agency actions, and validates save/epoch/day/switch before committing any task.
 (() => {
   const PHASES = Object.freeze(['period', 'day', 'week', 'month', 'year', 'appointment']);
-  const CATEGORIES = Object.freeze(['social', 'romanceFamily', 'career', 'relocation', 'daily', 'marry', 'loving', 'children']);
+  const CATEGORIES = Object.freeze(['social', 'romanceFamily', 'career', 'relocation', 'daily', 'work', 'invite', 'marry', 'loving', 'children']);
 
   let epoch = 1;
   const pendingTasks = []; // { id, epoch, slot, stateRef, day, period, category, run, commit, cancelled }
@@ -23,6 +23,8 @@
         career: false,
         relocation: false,
         daily: false,
+        work: false,
+        invite: false,
         marry: false,
         loving: false,
         children: false

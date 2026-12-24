@@ -67,6 +67,21 @@
     return quick?{ok:true,id,quick,msg:'对方已开启快捷接约。行程已加入双方周历，仍需当天签到；现在不扣费。'}:
       {ok:true,id,msg:'邀约已寄出。可等待回信，也可在这里代对方答复；现在不扣费。'};
   }
+  // 街坊主动来信：只寄给当前人物，须本人答复；同时最多一封，两天内不重复。
+  function mayReceive(fromId,place,day){
+    const a=N().actor(),b=person(fromId);
+    return Boolean(a&&b&&N().known(b.id)&&availability(b,a)&&Object.hasOwn(places,place)&&day>today()&&day<=today()+6&&
+      !assigned(day,a.id)&&!assigned(day,b.id)&&!rows().some(r=>active(r)&&involves(r,a.id)&&involves(r,b.id))&&
+      !rows().some(r=>r.auto===true&&r.to===a.id&&(r.status==='invited'&&active(r)||r.created>today()-2)));
+  }
+  function receive(fromId,place,day){
+    if(!mayReceive(fromId,place,day))return fail('现在不能来信。');
+    const e=E(),id='n2out_'+(e.uid++);
+    e.state.n2Outings=[...rows().filter(r=>r.day>=today()-30),{id,from:fromId,to:N().actor().id,place,day,status:'invited',created:today(),source:'personal',attendance:[],auto:true}];
+    return {ok:true,id};
+  }
+  const letter=id=>{const r=rows().find(r=>r.auto===true&&r.to===id&&r.status==='invited'&&active(r));
+    return r?{title:(person(r.from)?.name||'街坊')+'约你'+(r.day===today()?'今天':'第 '+r.day+' 天')+'去'+places[r.place].label,note:'去个人来信答复'}:null;};
   const forceDateExtraFee=300;
   const rushInvite=(a,b,place)=>rows().find(r=>ordinary(r)&&active(r)&&r.from===a.id&&r.to===b.id&&r.day===today()&&r.place===place);
   const rushBlock=(a,b,place,proxy=false)=>{
@@ -145,6 +160,7 @@
     const sign=new Set(Array.isArray(r.attendance)?r.attendance.filter(id=>involves(r,id)):[]);
     if(sign.has(attendee))return fail(proxy?'对方已签到。':'本人已签到。');
     sign.add(attendee);
+    if(r.auto===true&&attendee===r.to)sign.add(r.from); // 主动邀约的街坊会按时到场
     if(sign.size<2){
       const before=r.attendance,historicalProxy=r.attendanceOnBehalf;
       r.attendance=[...sign];if(proxy)r.attendanceOnBehalf=true;
@@ -417,5 +433,5 @@
     el.querySelector('#n2LifeClose').onclick=()=>{ui.closeModal();ui.renderAll();};
   }
   const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length+(window.M3PartnerInvites?.unread(id)||0)+(window.M3Experience?.unread(id)||0)+(window.M3TeaEvenings?.unread(id)||0):0;
-  window.N2Life={open,unread,send,forceDate,decide,decideOnBehalf,attendOnBehalf,places,upcoming,preview};
+  window.N2Life={mayReceive,receive,letter,open,unread,send,forceDate,decide,decideOnBehalf,attendOnBehalf,places,upcoming,preview};
 })();

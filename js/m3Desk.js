@@ -345,7 +345,7 @@
       fold.id = 'r4AutonomyLog';
       fold.innerHTML = `<summary>今日自主动态（仅沙盒） · ${logs.length}</summary>` +
         (logs.length
-          ? `<ul>${logs.map(row=>`<li>第 ${esc(row.day ?? '?')} 天 · ${esc(row.category)} · ${esc(row.summary)}</li>`).join('')}</ul>`
+          ? `<ul>${logs.map(row=>`<li>第 ${esc(row.day ?? '?')} 天 · ${esc(window.A5NpcLife?.label(row.category)||row.category)} · ${esc(row.summary)}</li>`).join('')}</ul>`
           : '<p class="item-desc">暂无自主动态记录。</p>');
       body.append(fold);
     }

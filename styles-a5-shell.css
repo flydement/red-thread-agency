@@ -200,3 +200,12 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .a5-sb-off{display:none!important}
 .sb-section .sb-grid button{min-height:44px;font-size:13px}
 .sb-section>summary{min-height:32px;line-height:32px;font-size:15px}
+/* A5.51 街坊动态 */
+.a5-npc h3{margin:14px 0 6px}
+.a5-npc select{min-height:44px;font-size:16px}
+.a5-npc .a5-sb-tabs{margin:10px 0}
+.a5-npc-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.a5-npc-list li{padding:10px 12px;border:1px solid #e3d2b4;border-radius:12px;background:#fffaf0;display:grid;gap:4px;overflow-wrap:anywhere}
+.a5-npc-list small{color:#6b5140}
+.a5-npc-list div{display:flex;flex-wrap:wrap;gap:6px}
+.a5-npc-list button{min-height:44px;padding:6px 12px}
