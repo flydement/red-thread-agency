@@ -144,6 +144,7 @@
      card('career','职业生涯','招聘、面试、试用与晋升','查看职业',()=>window.M3Desk.open('career')),
      card('enterprise','个人产业','开店、进货、员工与经营','查看产业',()=>window.M3Desk.open('enterprise')),
      ...(window.A5AdultDesk?.visible?.()?[card('a5desk','安排台','约人、互动与事后跟进','打开安排台',()=>{ui.closeModal();ui.manageSubTab='a5-desk';ui.setTab('manage');})]:[]),
+     card('teahouse','茶馆签谜',window.A5TeaHouse.summary(),'去茶馆',()=>window.M3Desk.open('teahouse')),
      card('housing','房产与生活','租住、购房与家具升级','查看住房',()=>window.M3Desk.open('housing')),
      card('week','临江周记',weekText,'查看周记',()=>window.M3Desk.open('week'))
    ];
