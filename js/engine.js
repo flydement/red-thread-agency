@@ -6593,12 +6593,13 @@
       return { ok: true, dating: d, msg: `${spot?.name||'约会升温成功'}（${cost?'−¥'+cost:'免费'}）！感情度 +${affGain}${town.note}（当前 ${d.affection}）、契合度 +${compGain}。` };
     }
 
-    promoteDatingToMarriage(datingId, {personalActorId=null}={}) {
+    promoteDatingToMarriage(datingId, {personalActorId=null,autonomous=false}={}) {
       const idx = (this.state.dating || []).findIndex(x => x.id === datingId);
       if (idx === -1) return { ok: false, msg: '未找到该交往记录' };
       const d = this.state.dating[idx];
       const { male, female } = d;
-      const personal=Boolean(personalActorId&&window.N2?.actor()?.id===personalActorId&&[male.id,female.id].includes(personalActorId));
+      // An autonomous sandbox couple registers by itself: no agency fee, no reputation, like a personal registration.
+      const personal=Boolean(autonomous&&this.isSandbox()||personalActorId&&window.N2?.actor()?.id===personalActorId&&[male.id,female.id].includes(personalActorId));
       if((personalActorId||this.state.n2?.actorId)&&!personal)return {ok:false,msg:'当前角色不能办理这段关系的登记。'};
       const crossPreference=this.romanticPreferenceReason(male,female);
       if(crossPreference)return {ok:false,msg:crossPreference};
@@ -6682,7 +6683,8 @@
         this.applyNewMarriageDistrict(marriageRecord);
         window.M3123Harmony?.start(this,marriageRecord);
         this.saveGame();
-        this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced: false });
+        if(autonomous)this.emit('toast',{type:'gold',text:`${male.name}与${female.name}自行登记结婚。`});
+        else this.emit('marriage_created', { marriage: marriageRecord, totalEarned, isForced: false });
         return {
           ok: true,
           marriage: marriageRecord,
@@ -6876,10 +6878,12 @@
       if(!window.FamilyLife.canStartPregnancy(wife)||!window.FamilyLife.canFatherBirth(husband))return null;
 
       m.children = Array.isArray(m.children) ? m.children : [];
-      if (m.children.length >= 4) return null;
+      // With sandbox autonomy looking after births, a home stops at two children.
+      const auto=this.isSandbox()&&window.R4Scheduler?.getConfig(this),limit=auto&&auto.enabled&&auto.categories.children?2:4;
+      if (m.children.length >= limit) return null;
 
       // A pregnancy registered before marriage follows its own due date.
-      if(window.FamilyLife.pregnancyOccupied(this,wife.id,wife)||wife.isUnmarriedPregnant||window.FamilyLife.reservedChildren(this,m)>=4)return null;
+      if(window.FamilyLife.pregnancyOccupied(this,wife.id,wife)||wife.isUnmarriedPregnant||window.FamilyLife.reservedChildren(this,m)>=limit)return null;
 
       // 多胎冷却：距上一胎至少 13 个月
       if (m.children.some(child=>this.getChildAgeMonths(child)<13))return null;

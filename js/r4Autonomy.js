@@ -18,18 +18,55 @@
         if (eligible(row)) return row;
       }
     }
-    function queue(category,people,summary,valid,apply){
+    function queue(category,people,summary,valid,apply,hidden=true){
       const ids=people.map(p=>p.id);
       scheduler.enqueueAutonomyTask(engine,{
-        category,personId:ids[0],knownToIds:ids,hidden:true,summary,
+        category,personId:ids[0],knownToIds:ids,hidden,summary,
         commit(){
           if (!people.every(available)||!valid()) return {ok:false};
-          apply();
-          return {ok:true};
+          return {ok:apply()!==false};
         }
       });
     }
-    // One candidate per activity. Never accept invitations, spend money, or form a pair.
+    // Up to `limit` different rows, rotating by day so every couple gets a turn.
+    const some=(rows,limit,eligible)=>{
+      const found=[],n=rows?.length||0;
+      for(let i=0;i<n&&found.length<limit;i++){const row=rows[(day*limit+i)%n];if(eligible(row))found.push(row);}
+      return found;
+    };
+    const free=row=>row&&!row.archived&&!row.pendingConfirmation&&row.male?.id!==row.female?.id&&
+      [row.male,row.female].every(p=>available(p)&&!p.countyHouseholdPressure);
+    const home=m=>free(m)&&!m.forced&&!engine.isMarriageArchived(m)&&!window.MarriageReconciliation?.pending(engine,m);
+    const names=row=>row.male.name+'和'+row.female.name;
+    if(period===1 && cfg.categories.marry){
+      const ready=d=>free(d)&&s.dating.includes(d)&&engine.getDatingBreakupRisk(d).canMarry&&!engine.isWeddingConflict(d.male,d.female)&&
+        !engine.romanticPreferenceReason(d.male,d.female)&&!FamilyLife.related(engine,d.male.id,d.female.id);
+      for(const d of some(s.dating,2,ready))queue('marry',[d.male,d.female],names(d)+'自行登记结婚了。',()=>ready(d),
+        ()=>engine.promoteDatingToMarriage(d.id,{autonomous:true}).ok,false);
+      const growing=d=>free(d)&&s.dating.includes(d)&&!engine.getDatingBreakupRisk(d).canMarry&&d.affection<100;
+      for(const d of some(s.dating,3,growing))queue('marry',[d.male,d.female],names(d)+'约会了，感情度 +3。',()=>growing(d),
+        ()=>{d.affection=Math.min(100,d.affection+3);d.lastDateDay=day;});
+    }
+    if(period===2 && cfg.categories.loving){
+      const close=m=>home(m)&&s.marriages.includes(m)&&window.SpouseIntimacy.auto(engine,m,{check:true});
+      for(const m of some(s.marriages,3,close))queue('loving',[m.male,m.female],names(m)+'度过了恩爱的夜晚，双方恩爱次数各 +1。',
+        ()=>close(m),()=>window.SpouseIntimacy.auto(engine,m));
+    }
+    if(period===0 && cfg.categories.children){
+      const wife=m=>[m.male,m.female].find(p=>p.gender==='F');
+      const wish=m=>home(m)&&s.marriages.includes(m)&&(m.monthsMarried||0)>=1&&(m.satisfaction??60)>=60&&
+        (!m.r4ChildTry||day-m.r4ChildTry>=30)&&FamilyLife.reservedChildren(engine,m)<2&&wife(m)&&
+        [m.male,m.female].every(p=>p.childPlanPreference!==false)&&!window.SpousePregnancy.status(engine,m,wife(m).id)?.reason&&
+        !window.SpousePregnancy.status(engine,m,wife(m).id)?.active;
+      for(const m of some(s.marriages,2,wish)){
+        // Own small generator: the couple's wish never consumes the game's random stream.
+        let seed=[...String(m.id)+day].reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,7);
+        const rng=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+        queue('children',[wife(m),wife(m)===m.male?m.female:m.male],names(m)+'决定要孩子，已经怀孕，270 天后出生。',()=>wish(m),
+          ()=>{m.r4ChildTry=day;return window.SpousePregnancy.start(engine,m.id,wife(m).id,{},rng).ok;},false);
+      }
+    }
+    // One candidate per activity below. These never accept invitations, spend money, or form a pair.
     if(period===0 && cfg.categories.daily){
       const p=choose(s.members,x=>single(x)&&Number.isFinite(x.patience)&&x.patience<100);
       if(p)queue('daily',[p],p.name+' 安排了休息，耐心 +1。',

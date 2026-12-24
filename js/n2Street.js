@@ -241,7 +241,7 @@
     openPanel(ui,'临江县商业街',actor,
       (ndMsg?'<p class="n2-street-note n2-street-note-warn" role="alert">'+safe(ui,ndMsg)+'</p>':'')+recoveryGuide(ui,actor)+
       directory.map(([id,label,keys])=>catalogSection('street-'+id,label,
-        '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>'+(id==='look'?actions(button('red-workshop','红杏工坊 · 12 件主题套装',true)):''))).join('')+
+        '<div class="n2-storefronts">'+keys.map(key=>storefronts[key]).join('')+'</div>'+(id==='look'?actions(button('red-workshop','红杏工坊 · 三套主题与每日委托',true)):''))).join('')+
       actions(button('close','返回个人模式')),root=>{
         const saved=directoryPosition(actor);
         if(saved)restorePurchase(root,btnSelector(saved.item),saved);
@@ -372,61 +372,73 @@
     if(!result.ok)return result;
     return {ok:true,amount:-fee,msg:'已办理中止怀孕（支付 '+cash(fee)+'），当前所有来源的孕期记录已清除，已有子女不受影响。'};
   }
-  function redWorkshop(ui,notice,focus){
+  function redWorkshop(ui,notice,focus,setId='red'){
     const n=api(),actor=n?.actor(),store=window.M3Clothing;
     if(!actor){open(ui);return;}
-    const data=store.workshop,enabled=store.canView(data[0],actor),state=window.GameEngine.state,body=window.M3Body;
+    const theme=store.workshopSets.find(set=>set.id===setId)||store.workshopSets[0],data=theme.rows,again=(notice,focus,id=theme.id)=>redWorkshop(ui,notice,focus,id);
+    const price=row=>store.workshopPrice(actor.id,row),enabled=store.canView(data[0],actor),state=window.GameEngine.state,body=window.M3Body;
     const missing=data.filter(row=>!store.workshopOwned(actor.id,row));
-    const total=missing.reduce((sum,row)=>sum+row.price,0),wallet=n.balance(actor.id,'personal');
+    const total=missing.reduce((sum,row)=>sum+price(row),0),wallet=n.balance(actor.id,'personal');
     const stats=['charm','appeal','flirt'].map(k=>Math.min(store.workshopLimits[k],data.reduce((sum,row)=>sum+row.statEffects[k],0)));
     const equipped=body.slots(actor.id),worn=data.filter(row=>equipped[row.part]?.id===row.id).length;
-    const supply=store.workshopSupply,stock=window.N2Items.getCount(supply.id,actor.id);
-    const supplyMarkup='<section class="county-plan m3219-workshop-summary"><h3>一次性道具</h3>'+
-      '<article class="m314-product" id="m3219BodyToken"><img class="m323-shop-thumb" src="'+safe(ui,supply.image)+'" alt="'+safe(ui,supply.name)+'">'+
-      '<div><strong>'+safe(ui,supply.name)+'</strong><p>基础身体值 +500 · 消耗品</p><p class="item-desc">'+safe(ui,supply.desc)+'</p><small>持有 '+stock+' 个</small></div>'+
-      '<button class="btn-subtle" type="button" data-n2-street="workshop-supply-buy" '+(!enabled||wallet<supply.price||stock>=999999?'disabled':'')+'>购买 · '+cash(supply.price)+'</button>'+
-      '<button class="btn-subtle" type="button" data-n2-street="workshop-supply-use" '+(!enabled||!stock?'disabled':'')+'>前往使用</button></article></section>';
+    const supplyMarkup='<section class="county-plan m3219-workshop-summary"><h3>一次性道具</h3>'+store.workshopSupplies.map((supply,i)=>{
+      const stock=window.N2Items.getCount(supply.id,actor.id),tail=i?'-'+supply.id:'';
+      return '<article class="m314-product" id="'+(i?'a5Supply_'+supply.id:'m3219BodyToken')+'"><img class="m323-shop-thumb" src="'+safe(ui,supply.image)+'" alt="'+safe(ui,supply.name)+'">'+
+      '<div><strong>'+safe(ui,supply.name)+'</strong><p>基础身体值 +'+supply.points+' · 消耗品</p><p class="item-desc">'+safe(ui,supply.desc)+'</p><small>持有 '+stock+' 个</small></div>'+
+      '<button class="btn-subtle" type="button" data-n2-street="workshop-supply-buy'+tail+'" '+(!enabled||wallet<supply.price||stock>=999999?'disabled':'')+'>购买 · '+cash(supply.price)+'</button>'+
+      '<button class="btn-subtle" type="button" data-n2-street="workshop-supply-use'+tail+'" '+(!enabled||!stock?'disabled':'')+'>前往使用</button></article>';
+    }).join('')+'</section>';
+    const themeTabs='<div class="a5k-tabs" role="group" aria-label="主题套装">'+store.workshopSets.map(set=>{
+      const have=set.rows.filter(row=>store.workshopOwned(actor.id,row)).length;
+      return '<button type="button" class="a5k-tab a5k-'+set.id+'" data-n2-street="workshop-set-'+set.id+'" aria-pressed="'+(set===theme)+'"><strong>'+set.name+'</strong><small>'+set.tone+' · '+have+'/12</small></button>';
+    }).join('')+'</div>';
     const cards=data.map(row=>{
       const part=body.parts.find(p=>p.id===row.part),owned=store.workshopOwned(actor.id,row),wearing=equipped[row.part]?.id===row.id;
-      const blocked=!enabled||owned||wallet<row.price;
+      const blocked=!enabled||owned||wallet<price(row);
       return '<article class="m314-product m3219-workshop-card" data-workshop-item="'+safe(ui,row.id)+'">'+
         '<img class="m323-shop-thumb" src="'+safe(ui,row.image)+'" alt="'+safe(ui,row.name)+'" loading="lazy">'+
         '<div><strong>'+safe(ui,row.name)+'</strong><p class="m321-kind">'+safe(ui,part.label)+' · 装备</p>'+
         '<p>身体值 +'+row.points+'</p><p class="item-desc">'+safe(ui,body.describeStats(row.statEffects))+'</p>'+
         '<small>'+safe(ui,wearing?'已装备':owned?'背包已拥有':'尚未定制')+'</small></div>'+
         '<button data-n2-street="workshop-buy-'+row.id+'" class="btn-subtle" type="button" '+(blocked?'disabled':'')+'>'+
-        (wearing?'已装备':owned?'已拥有':'定制 · '+cash(row.price))+'</button>'+
+        (wearing?'已装备':owned?'已拥有':'定制 · '+cash(price(row)))+'</button>'+
         button('workshop-preview-'+row.id,'装备预览')+'</article>';
     }).join('');
     openPanel(ui,'红杏工坊',actor,
-      '<section class="county-plan m3219-workshop-summary"><h3>红杏出墙 · 主题套装</h3>'+
+      (window.A5Workshop?.markup(actor)||'')+themeTabs+
+      '<section class="county-plan m3219-workshop-summary"><h3>'+theme.name+' · 主题套装</h3>'+
       '<p class="item-desc">共 '+data.length+' 件；每件对应独立装备槽。套装有效上限：身体值 '+Math.min(store.workshopLimits.body,data.reduce((s,r)=>s+r.points,0))+'、魅力 '+stats[0]+'、性感 '+stats[1]+'、风骚 '+stats[2]+'。</p>'+
       '<p>已拥有 '+(data.length-missing.length)+' / '+data.length+' · 已穿戴 '+worn+' / '+data.length+'</p>'+
       (()=>{const rx=store.workshopReaction?.(actor.id,'street');return rx?'<p class="item-desc">套装联动（'+rx.count+'/'+rx.total+'）：'+safe(ui,rx.text)+'</p>':'';})()+
-      '<p class="item-desc">定制仅入背包，不会替换原装备。整套定制只收取尚未拥有的装备费用。原 11 件属性保持不变，额外下装仍可补足未达上限的属性。</p>'+
+      '<p class="item-desc">定制仅入背包，不会替换原装备。整套定制只收取尚未拥有的装备费用。三套共用同一组装备槽和属性上限，可以混搭。</p>'+
       (!enabled?'<p class="item-desc">仅开启成人剧情的成年角色可定制。</p>':'')+
       '<button type="button" class="btn-primary" data-n2-street="workshop-all" '+(!enabled||!missing.length||wallet<total?'disabled':'')+'>'+
       (missing.length?'定制缺少的 '+missing.length+' 件 · '+cash(total):'整套已拥有')+'</button>'+
       actions(button('workshop-body','前往我的外观'))+'</section>'+
-      supplyMarkup+'<div class="m314-products m3219-workshop-grid">'+cards+'</div>',root=>{
+      '<div class="m314-products m3219-workshop-grid">'+cards+'</div>'+supplyMarkup,root=>{
         root.classList.add('m3219-workshop');
-        const goBody=()=>body.open(ui,{selected:'head',onBack:()=>redWorkshop(ui),backLabel:'返回红杏工坊'});
+        const goBody=()=>body.open(ui,{selected:'head',onBack:()=>again(),backLabel:'返回红杏工坊'});
         const order=(keys,buttonId)=>{
           if(!root.isConnected||!sameActor(actor)||state!==window.GameEngine.state)return;
           const result=store.orderWorkshop(actor.id,keys);
           if(result.ok)ui.renderAll?.();
-          redWorkshop(ui,result,btnSelector(buttonId));
+          again(result,btnSelector(buttonId));
         };
         listen(root,'workshop-body',goBody);
-        listen(root,'workshop-supply-buy',()=>{
-          if(!root.isConnected||!sameActor(actor)||state!==window.GameEngine.state)return;
-          const result=store.orderWorkshopSupply(actor.id);
-          if(result.ok)ui.renderAll?.();
-          redWorkshop(ui,result,btnSelector('workshop-supply-buy'));
-        });
-        listen(root,'workshop-supply-use',()=>{
-          if(!sameActor(actor)||state!==window.GameEngine.state)return;
-          body.open(ui,{selected:supply.part,partFocus:true,onBack:()=>redWorkshop(ui),backLabel:'返回红杏工坊'});
+        store.workshopSets.forEach(set=>listen(root,'workshop-set-'+set.id,()=>again(undefined,btnSelector('workshop-set-'+set.id),set.id)));
+        window.A5Workshop?.bind(root,actor,(result,id)=>{ui.renderAll?.();again(result,id);});
+        store.workshopSupplies.forEach((supply,i)=>{
+          const tail=i?'-'+supply.id:'';
+          listen(root,'workshop-supply-buy'+tail,()=>{
+            if(!root.isConnected||!sameActor(actor)||state!==window.GameEngine.state)return;
+            const result=store.orderWorkshopSupply(actor.id,supply.id);
+            if(result.ok)ui.renderAll?.();
+            again(result,btnSelector('workshop-supply-buy'+tail));
+          });
+          listen(root,'workshop-supply-use'+tail,()=>{
+            if(!sameActor(actor)||state!==window.GameEngine.state)return;
+            body.open(ui,{selected:supply.part,partFocus:true,onBack:()=>again(),backLabel:'返回红杏工坊'});
+          });
         });
         listen(root,'workshop-all',()=>order(missing.map(row=>row.id),'workshop-all'));
         data.forEach(row=>{
@@ -896,7 +908,7 @@
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const fee=120;
     openPanel(ui,'华润商场 · 服装与配饰试衣间',actor,
-      '<p class="item-desc">与红娘面板六项衣橱（气质、穿搭、配饰、衣服、妆发、配色）完全一致，可自由试穿预览，确认保存需支付 '+cash(fee)+'；保存后红娘与个人模式立绘同步生效。</p>'+
+      '<p class="item-desc">与红娘面板六项衣橱（气质、色调、配饰、面料、妆发、配色）完全一致，可自由试穿预览，确认保存需支付 '+cash(fee)+'；保存后红娘与个人模式立绘同步生效。</p>'+
       '<div class="n2-fitting"><div class="profile-modal-portrait">'+window.PortraitEngine.renderPortraitSVG(actor,{mood:'calm',ignoreDivorce:true})+'</div>'+
       '<div id="portraitCloset">'+ui.wardrobeFields(actor)+'</div></div>',root=>{
         ui.bindWardrobe(actor,{},true,{fee,confirmPurchase:(trigger,apply)=>{

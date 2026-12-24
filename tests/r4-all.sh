@@ -81,6 +81,14 @@ echo "Running a5-tea-house"
 node tests/a5-tea-house.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
+echo "Running a5-autonomy-family"
+node tests/a5-autonomy-family.cjs
+echo "Running a5-workshop"
+node tests/a5-workshop.cjs
+echo "Running a5-anonymous-profile"
+node tests/a5-anonymous-profile.cjs
+echo "Running a5-wardrobe-portraits"
+node tests/a5-wardrobe-portraits.cjs
 echo "Running a5-town-report"
 node tests/a5-town-report.cjs
 echo "ALL R4 PHASE 1-10, CROSS, PRIVACY, R4.22, R4.24 & R4.27 CHECKS PASSED"

@@ -4111,10 +4111,10 @@
         </label>`;
       return `<div class="portrait-clothes-grid">
               ${renderWardrobeInput('style', '气质')}
-              ${renderWardrobeInput('outfit', '穿搭')}
+              ${renderWardrobeInput('outfit', '色调')}
               ${renderWardrobeInput('accessory', '配饰')}
-              ${renderWardrobeInput('garment', '衣服')}
-              ${renderWardrobeInput('hair', '妆发')}
+              ${renderWardrobeInput('garment', '面料')}
+              ${renderWardrobeInput('hair', '妆发与发色')}
               ${renderWardrobeInput('color', '配色')}
             </div>
             <div class="portrait-clothes-actions">
@@ -6312,7 +6312,7 @@
           const sch = window.R4Scheduler;
           if (!sch) return '';
           const cfg = sch.getConfig(engine);
-          const labels = [['social','社交'],['romanceFamily','感情与家庭'],['career','职业'],['relocation','迁居'],['daily','日常活动']];
+          const labels = [['social','社交'],['romanceFamily','感情与家庭'],['career','职业'],['relocation','迁居'],['daily','日常活动'],['marry','交往自主结婚'],['loving','夫妻恩爱'],['children','婚后怀孕生子（一家最多 2 个）']];
           const todayRows = sch.getDailySummary(engine, { day: engine.state.day });
           const yesterday = sch.getDailySummary(engine, { day: engine.state.day-1 });
           return `<details class="sb-section"><summary>沙盒分区存储（试用）</summary>
@@ -6334,7 +6334,8 @@
             <div class="item-desc" id="r4AutonomyDailySummary">${todayRows.length
               ? `<strong>今日自主摘要（按当前身份可见范围）：</strong><ul>${todayRows.map(r => `<li>${this.escapeAttr(r.summary)}</li>`).join('')}</ul>`
               : '今日暂无可见自主记录。'}</div>
-            <p class="item-desc">勾选分项后生效。早间休息、每七日进修，午间朋友联络、每月初迁居，晚间伴侣沟通。每项每次最多一组。</p>
+            <p class="item-desc">勾选分项后生效。早间休息、每七日进修，午间朋友联络、每月初迁居，晚间伴侣沟通，每项每次最多一组。</p>
+            <p class="item-desc">自主结婚：下午约会升温，感情够了就自行登记，不收谢媒费。夫妻恩爱：晚间最多三对，须开启成人剧情且双方愿意。生育：早间最多两户，双方愿意才怀孕，270 天后出生，满 2 个孩子就不再自主生育。</p>
             ${yesterday.length?'<details><summary>昨日摘要</summary><ul>'+yesterday.map(r=>'<li>'+this.escapeAttr(r.summary)+'</li>').join('')+'</ul></details>':''}
           </details>`;
         })()}
