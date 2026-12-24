@@ -212,7 +212,7 @@
   let venuePath='',venuePicked=[],venueMode='';
   const pickSel={peer:'',meet:[],interact:[],share:[],own:[],other:[]};
   let lastNote='';
-  function setRoundGroup(id){roundGroup=typeof id==='string'?id:'';interactSection='';pickPage=0;}
+  function setRoundGroup(id){lastNote='';roundGroup=typeof id==='string'?id:'';interactSection='';pickPage=0;}
   function setInteractSection(id){interactSection=typeof id==='string'?id:'';pickPage=0;}
   function portrait(p){
     return window.PortraitEngine?.renderPortraitSVG?.(p,{mode:'avatar',decorative:true,ignoreDivorce:true})||'';
@@ -1216,6 +1216,13 @@
       if(w.plan&&w.plan.day===S().day)w.plan={...w.plan,cancelled:true};
     }
   }
+  const relationLabels={note:'这次往来留下了记录',talk:'需要找对方谈心',friction:'关系出现摩擦',break:'关系需要暂停处理',schedule:'日程受到影响'};
+  const aftermathKeys=['placeAftermath','carAftermath','foreignAftermath','kinAftermath','jobAftermath','familyAftermath','shareAftermath','gatherAftermath','contestAftermath'];
+  function clearReminders(r){
+    if((r.followups||[]).some(f=>f&&f.done!==true))return;
+    if(r.relationNote)r.relationNote={...r.relationNote,pending:false};
+    for(const k of aftermathKeys)if(r[k])r[k]={...r[k],pending:false};
+  }
   function pendingFollow(){
     return (read().followups||[]).filter(f=>f&&f.done!==true&&f.due<=S().day);
   }
@@ -1247,7 +1254,7 @@
         else row.result='继续不说明，伴侣仍未知情';
       }
       if(action==='pause'){r.pauseUntil=S().day+7;desk()?.stamp?.(actor().id,'pause-week');}
-      if(action==='talk')bumpRelation('talk');
+      clearReminders(r);
       r.rounds.current={...cur,status:'done',step:'done',result:followChoices[action]};
       desk()?.stamp?.(actor().id,'follow-next');
       return good(action==='again'?'已改到明天再约。':'已记下后续：'+followChoices[action]+'。');
@@ -2442,6 +2449,7 @@
     if(cur){
       const title=cur.kind==='practice'?'分类练习 · '+(categoryNames[cur.category]||''):cur.kind==='follow'?'到期待续':cur.kind==='letter'?'来信回合':cur.kind==='meet'?(meetKinds[cur.meet]?.name||'约法'):cur.kind==='cosplay'?'cosplay 回合':cur.kind==='online'?'线上约':cur.kind==='urge'?'冲动处理':cur.kind==='pact'?'伴侣约定':cur.kind==='review'?'复盘':cur.kind==='interact'?(interactModes[cur.mode]?.name||'互动'):(venues[cur.kind]?.name||cur.kind);
       body+=`<p class="a5-now"><b>进行中</b>${esc(title)}</p>`;
+      if(cur.step==='ongoing')body+='<p class="a5-next"><strong>下一步：点红色按钮，马上结算。</strong>点「取消」不计次数，今天还能重开；中途离开或弃权后，今天不能再开这一项。</p>';
       if(cur.kind==='practice'){
         body+=`<div class="county-choices">
           <button type="button" class="btn-subtle" data-a5-round="solo">独自练习</button>
@@ -2533,7 +2541,7 @@
           if(cur.step==='ongoing'){
             body+=`<p class="item-desc">与不体面工作的人进行中 · ${cur.channel==='talk'?'谈心':cur.channel==='walk'?'同行':'见面'} · ${cur.meetStyle==='public'?'公开':cur.meetStyle==='partner'?'带伴侣':'私约'} · ${esc(person(cur.peerId)?.name||'')}。可以完成或中途离开。公开更容易引起闲话。</p>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-round="finish">完成安排</button>
+                <button type="button" class="btn-primary" data-a5-round="finish">完成安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
@@ -2554,7 +2562,7 @@
           if(cur.step==='ongoing'){
             body+=`<p class="item-desc">${esc(spec.name)}进行中 · ${cur.channel==='talk'?'谈心':cur.channel==='walk'?'同行':'见面'} · ${cur.meetStyle==='public'?'公开':cur.meetStyle==='partner'?'带伴侣':'私约'} · ${esc(person(cur.peerId)?.name||'')}。可以完成或中途离开。</p>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-round="finish">完成安排</button>
+                <button type="button" class="btn-primary" data-a5-round="finish">完成安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
@@ -2575,7 +2583,7 @@
           if(cur.step==='ongoing'){
             body+=`<p class="item-desc">与外国人进行中 · ${cur.channel==='online'?'线上联络':cur.channel==='walk'?'同行':'见面'} · ${cur.meetStyle==='public'?'公开':cur.meetStyle==='partner'?'带伴侣':'私约'} · ${esc(person(cur.peerId)?.name||'')}${cur.languageGap?' · 语言不通':''}。可以完成、改日或中途离开。</p>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-round="finish">完成安排</button>
+                <button type="button" class="btn-primary" data-a5-round="finish">完成安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="later">改日再约</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2598,7 +2606,7 @@
             const style=cur.meetStyle==='public'?'公开同行':cur.meetStyle==='partner'?'带伴侣':'私约';
             body+=`<p class="item-desc">${esc(spec.name)}进行中 · ${style} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。可以完成，对方或本人都可以中途离开。</p>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-round="finish">完成${esc(spec.name)}安排</button>
+                <button type="button" class="btn-primary" data-a5-round="finish">完成${esc(spec.name)}安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
@@ -2615,7 +2623,7 @@
           if(cur.step==='ongoing'){
             body+=`<p class="item-desc">车上进行中 · ${cur.withPartner?'带伴侣':'私约'} · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。可以完成，对方或本人都可以中途下车。</p>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-round="finish">完成车上安排</button>
+                <button type="button" class="btn-primary" data-a5-round="finish">完成车上安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途下车</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
@@ -2634,7 +2642,7 @@
           if(cur.step==='ongoing'){
             body+=`<p class="item-desc">分享小三进行中 · 带伴侣参加交换 · 伴侣 ${esc(partner?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。任一方可中途停下。</p>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-round="finish">完成并记下后果</button>
+                <button type="button" class="btn-primary" data-a5-round="finish">完成并记下后果</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途停下</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
@@ -2656,7 +2664,7 @@
           if(cur.step==='ongoing'){
             body+=`<p class="item-desc">${cur.adultMode?'家庭聚会':'普通家庭往来'}进行中 · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。${cur.adultMode?'可以完成或中途离开。':'在场有人未满 21 岁，只保留普通家庭往来。'}</p>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-round="finish">完成</button>
+                <button type="button" class="btn-primary" data-a5-round="finish">完成</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
@@ -2678,7 +2686,7 @@
           if(cur.step==='ongoing'){
             body+=`<p class="item-desc">比赛进行中 · ${cur.visibility==='public'?'公开':'私下'} · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}${cur.refusedIds?.length?' · 有人拒绝报名':''}。可以完赛、弃权或中途退出。</p>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-round="finish">完赛并记名次</button>
+                <button type="button" class="btn-primary" data-a5-round="finish">完赛并记名次</button>
                 <button type="button" class="btn-subtle" data-a5-round="forfeit">弃权</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途退出</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2703,7 +2711,7 @@
           if(cur.step==='ongoing'){
             body+=`<p class="item-desc">聚会进行中 · ${cur.visibility==='public'?'公开':'私下'} · ${cur.withPartner?'带伴侣':'不带伴侣'} · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}${cur.lateIds?.length?' · 有人迟到':''}${cur.refusedIds?.length?' · 有人已拒绝':''}。可以完成或中途离开。</p>
               <div class="county-choices">
-                <button type="button" class="btn-subtle" data-a5-round="finish">完成聚会</button>
+                <button type="button" class="btn-primary" data-a5-round="finish">完成聚会</button>
                 <button type="button" class="btn-subtle" data-a5-round="late">记下迟到</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2727,7 +2735,7 @@
         }else if(cur.step==='ongoing'){
           body+=`<p class="item-desc">${esc(spec.name)}进行中 · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、')||person(cur.peerId)?.name||'')}${cur.withPartner?' · 带伴侣参加':''}。可以完成，也可以中途停下。</p>
             <div class="county-choices">
-              <button type="button" class="btn-subtle" data-a5-round="finish">完成互动</button>
+              <button type="button" class="btn-primary" data-a5-round="finish">完成互动</button>
               <button type="button" class="btn-subtle" data-a5-round="stop">中途停下</button>
               <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
             </div>`;
@@ -2873,9 +2881,15 @@
       body+=`<section class="a5-last-result"><strong>上一回结果</strong><p>${settle?esc((settle.satisfy||'')+' · '+(settle.experience||'')+(settle.people>1?settle.again?' · 对方愿意再约':' · 对方这两天不想再约':'')+' · 累计 '+settle.times+' 次'):esc(last.result||last.status)}</p><p class="item-desc">明天可做后续，或再开新回合。</p></section>`;
     }
     if(!cur&&read().lastSettle?.reviewPending)body+=`<div class="county-choices"><button type="button" class="btn-primary" data-a5-review-start>复盘上次安排</button><button type="button" class="btn-subtle" data-a5-open-stats>查看次数统计</button></div>`;
-    if(read().relationNote?.pending)body+=`<p class="item-desc">有一项关系后果待处理：${esc(read().relationNote.kind)}。可谈心、暂停或到此为止。</p>`;
-    const pendingNotes=['placeAftermath','carAftermath','foreignAftermath','kinAftermath','jobAftermath','familyAftermath','shareAftermath','gatherAftermath','contestAftermath'].filter(k=>read()[k]?.pending);
-    if(pendingNotes.length)body+=`<p class="item-desc">有 ${pendingNotes.length} 项事后记录待回访。可处理到期待续，或改日再约。</p>`;
+    // Reminders belong to an unfinished follow-up. Without one there is nothing left to handle.
+    const waiting=(read().followups||[]).filter(f=>f&&f.done!==true);
+    if(!cur&&waiting.length){
+      const relation=read().relationNote?.pending?relationLabels[read().relationNote.kind]||'':'';
+      const notes=aftermathKeys.filter(k=>read()[k]?.pending).length;
+      if(relation||notes)body+=`<section class="a5-after-note"><strong>待处理的后续</strong>
+        <p>${[relation,notes?notes+' 项事后记录待回访':''].filter(Boolean).join(' · ')}。${follows.length?'现在就能处理。':'明天可以处理。'}</p>
+        ${follows.length?'<div class="county-choices"><button type="button" class="btn-primary" data-a5-follow-now>现在处理</button></div>':''}</section>`;
+    }
     return `<section class="a5-rounds"><p class="a5-feedback" id="a5RoundFeedback" role="status">${esc(lastNote)}</p>${body}</section>`;
   }
   function bind(root,rerender){
@@ -2966,6 +2980,7 @@
     root.querySelector('[data-a5-urge-open]')?.addEventListener('click',()=>run(startUrge()));
     root.querySelector('[data-a5-urge-on]')?.addEventListener('click',()=>run(setUrge(true)));
     root.querySelector('[data-a5-urge-off]')?.addEventListener('click',()=>run(setUrge(false)));
+    root.querySelector('[data-a5-follow-now]')?.addEventListener('click',()=>run(startFollow()));
     root.querySelector('[data-a5-follow]')?.addEventListener('click',()=>run(startFollow()));
     root.querySelector('[data-a5-letter]')?.addEventListener('click',()=>run(startLetter()));
     root.querySelector('[data-a5-plan-cancel]')?.addEventListener('click',()=>run(cancelPlan()));
