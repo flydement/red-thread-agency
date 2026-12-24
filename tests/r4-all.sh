@@ -15,6 +15,7 @@ node tests/r4-74-town.cjs
 node tests/a5-adult-desk.cjs
 node tests/a5-play-rounds.cjs
 node tests/a5-desk-counts.cjs
+node tests/a5-shell.cjs
 node tests/a5-adult-desk-browser.cjs
 node tests/r4-74-town-browser.cjs
 node tests/r4-75-confirm-layout.cjs
