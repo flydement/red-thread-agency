@@ -50,7 +50,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   if(process.env.SHOT)await find.fill('木匠'),await page.locator('.n2-contact-search').evaluate(x=>x.scrollIntoView({block:'center'})),await page.screenshot({path:process.env.SHOT+width+'b.png'}),await find.fill('木匠 西街');
   const card=page.locator('#n2ContactResults [data-person-id=pal]');
   assert(await card.evaluate(x=>x.scrollWidth<=x.clientWidth+1));
-  if(width<1000){await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await page.waitForTimeout(80);
+  if(width<1000){let last=-1;
+   // 页面高度会在滚动后才定下来：滚到真正的底部、连续两次不变再量。
+   for(let i=0;i<20;i++){const at=await page.evaluate(()=>{const end=document.documentElement.scrollHeight-innerHeight,was=scrollY;scrollTo(0,end);return Math.abs(was-end)<2?end:-1;});if(at>=0&&at===last)break;last=at;await page.waitForTimeout(80);}
+   assert(last>=0,'reached the bottom');
    assert(await page.evaluate(()=>document.querySelector('#n2ContactResults').getBoundingClientRect().bottom<=document.getElementById('a5TodoReturn').getBoundingClientRect().top),'返回按钮不挡最后一条');}
   await card.locator('[data-a5-invite]').click();assert.equal(await page.locator('#n2LifePeer').inputValue(),'pal');await page.evaluate(()=>GameUI.closeModal());
   await card.getByRole('button',{name:'和熟人乙聊天'}).click();assert(await page.locator('#modalSheet').isVisible());await page.evaluate(()=>GameUI.closeModal());
