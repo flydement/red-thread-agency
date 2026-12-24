@@ -11,10 +11,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const e=GameEngine,run=(on,adults=true)=>{
     e.enterSandbox('fresh');CountyChronicle.setAdults(e,adults);const s=e.state;
     s.r4Autonomy=undefined;R4Scheduler.setEnabled(e,on);for(const c of ['marry','loving','children'])R4Scheduler.setCategory(e,c,true);
-    const mk=(id,g,x={})=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true,gender:g}),id,name:id,gender:g,age:28,status:'dating',orientation:'hetero',job:'教师',mainTrait:'gentle',countyHouseholdPressure:false,needsParentConfirm:false,privateDailyIntimacyPreference:true,childPlanPreference:true,...x});
+    const mk=(id,g,x={})=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true,gender:g}),id,name:id,gender:g,age:28,status:'dating',orientation:'hetero',job:'教师',mainTrait:'gentle',countyHouseholdPressure:false,needsParentConfirm:false,isUnmarriedPregnant:false,privateDailyIntimacyPreference:true,childPlanPreference:true,...x});
     s.spouseIntimacyCounts={};s.members=[];s.friends=[];s.marriages=[];N2.select(GameUI,'');s.selectedMaleId=s.selectedFemaleId=null;
     s.dating=[['a',80],['b',60],['c',90]].map(([k,affection])=>({id:'d'+k,male:mk('m'+k,'M'),female:mk('f'+k,'F',k==='c'?{age:17}:{}),affection,compatibility:90,dates:0}));
     return s;};
+   // Random women may start out pregnant, which rightly blocks a new plan, so that is fixed off above. Each try is a new month.
    const tick=(s,period)=>{s.period=period;R4Autonomy.plan(e);return R4Scheduler.flushPendingTasks(e);};
    let s=run(false);tick(s,1);const off={d:s.dating.length,m:s.marriages.length};
    s=run(true);const money=s.money;tick(s,1);
@@ -23,7 +24,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    tick(s,2);tick(s,2);
    const loving={m:SpouseIntimacy.countFor(e,'ma'),f:SpouseIntimacy.countFor(e,'fa'),pair:m.spouseIntimacyCount};
    const kids=[];
-   for(let i=0;i<8&&kids.length<8;i++){m.r4ChildTry=0;tick(s,0);const plan=m.spousePregnancyPlan;kids.push(!!plan);if(!plan)continue;
+   for(let i=0;i<40;i++){s.day+=30;tick(s,0);const plan=m.spousePregnancyPlan;kids.push(!!plan);if(!plan)continue;
     s.day=plan.due;SpousePregnancy.settle(e);for(const c of m.children){c.birthYear-=3;c.age=3;}}
    const random=Math.random;Math.random=()=>0;const extra=e.tryCoupleBirth(m);Math.random=random;
    const text=R4Scheduler.getDailySummary(e,{isMatchmaker:true}).map(r=>r.summary).join('|');
