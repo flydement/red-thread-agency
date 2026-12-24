@@ -17,7 +17,7 @@
   const on=e=>Boolean(window.HouseholdRelations?.adults(e));
   const adult=p=>Boolean(window.PrivateHistory?.grown(p));
   const fits=(e,a,b)=>adult(a)&&adult(b)&&window.M3Experience.allowed(e,a,b)&&!b.needsParentConfirm&&b.privateDailyIntimacyPreference!==false&&a.privateDailyIntimacyPreference!==false&&
-    window.RelationshipOrientation.mutual(a,b)&&!N().isNearDeath?.(b.id)&&!window.A5Trip?.away(b.id)&&!window.A5Memory?.block(b.id);
+    window.RelationshipOrientation.mutual(a,b)&&!(E().state.n2?.profiles?.['p:'+b.id]&&N().isNearDeath?.(b.id))&&!window.A5Trip?.away(b.id)&&!window.A5Memory?.block(b.id);
   // 当天的意愿固定：大胆的人更容易答应，害羞的人常常婉拒，拒绝后今天不再问。
   const yes=(p,day,key)=>hash('yes:'+day+':'+p.id+':'+key)%100<(BOLD.has(p.mainTrait)?88:SHY.has(p.mainTrait)?45:68);
   const quote=(people,payer)=>window.PrivateHistory.energyQuote(people,5,[payer]);
@@ -79,13 +79,13 @@
   }
 
   /* ---------- 沙盒：主角自由模式 ---------- */
-  const PICKS=12,CAP=1000,DEFAULT={on:false,who:'',times:2,ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,true]))};
+  const PICKS=12,CAP=1000,STRANGERS=8,ORPHANS=40,SURE=20,LIMIT={live:1500,fast:50},DEFAULT={on:false,who:'',times:2,ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,true]))};
   function config(e=E()){
     const r=e.state.a5Free&&typeof e.state.a5Free==='object'?e.state.a5Free:{};
     return {on:r.on===true,who:typeof r.who==='string'?r.who:'',times:Number.isSafeInteger(r.times)&&r.times>=0?r.times:DEFAULT.times,tireless:r.tireless===true,baby:r.baby===true,
       ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,r.ways?.[k]!==false])),kinds:Object.fromEntries(Object.keys(KINDS).map(k=>[k,r.kinds?.[k]!==false])),
       picks:(Array.isArray(r.picks)?r.picks:[]).filter(x=>typeof x==='string').slice(0,PICKS),only:r.only===true,rest:[10,30,50].includes(r.rest)?r.rest:10,log:(Array.isArray(r.log)?r.log:[]).filter(x=>x&&typeof x.text==='string').slice(0,LOG),
-      totals:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.totals?.[k])&&r.totals[k]>0?r.totals[k]:0])),stop:typeof r.stop==='string'?r.stop:'',ticks:typeof r.ticks==='string'?r.ticks:''};
+      totals:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.totals?.[k])&&r.totals[k]>0?r.totals[k]:0])),stop:typeof r.stop==='string'?r.stop:'',last:Number.isSafeInteger(r.last)&&r.last>=0?r.last:-1,ticks:typeof r.ticks==='string'?r.ticks:''};
   }
   function setup(patch){
     const e=E(),a=N().actor();if(!e.isSandbox())return fail('主角自由模式只在沙盒里使用。');
@@ -95,55 +95,123 @@
     if(next.on&&!next.ways.anon&&!Object.values(next.kinds).some(Boolean))return fail('至少勾选一类对象。');
     if(next.on&&next.only&&!next.picks.length)return fail('先指定人物，再选「只约指定的人」。');
     if(!Number.isSafeInteger(next.times)||next.times<0)return fail('次数请填正整数，或勾选不限次数。');
-    if(patch.on)next.who=a.id;next.stop='';
+    if(patch.on)next.who=a.id;next.stop='';next.last=-1;
     return window.M3VenueInvites.saveAction(e,()=>{e.state.a5Free=next;return {ok:true,msg:next.on?'自由模式开着，推进时段时自动进行。':'自由模式已关闭。'};});
   }
-  // 给一种方式找到人；返回要记录的组合（每组内每人 +1）。
+  /* ---------- 接受类型：和「分类接受」「性交接受范围」是同一份设置 ---------- */
+  // 「灌醉」要当次逐人确认清醒，自动进行时永远不选。
+  const D=()=>window.M386ExperienceDetails,typeKeys=()=>Object.keys(D().preferenceLabels).filter(k=>k!=='intoxication'),typeName=k=>String(D().preferenceLabels[k]||'').replace(/（[^（）]*）$/,'');
+  const memo=(map,id,make)=>{if(!map.has(id))map.set(id,make());return map.get(id);};
+  const fresh=(until=Infinity)=>({until,range:new Map(),likes:new Map(),fits:new Map(),pools:new Map(),bad:new Set(),met:new Set(),swap:undefined});
+  const range=(e,p,x)=>memo(x.range,p.id,()=>new Set(typeKeys().filter(k=>D().acceptsType(e,p.id,k))));
+  const likes=(e,p,x)=>memo(x.likes,p.id,()=>new Set(D().preference(e,p.id)));
+  // 每个人都接受、也适用于这一组的类型。
+  const shared=(e,set,x)=>[...range(e,set[0],x)].filter(k=>set.every(p=>range(e,p,x).has(k))&&(k!=='vaginal'||set.some(p=>p.gender==='F')));
+  // 从共同接受的类型里挑一种，偏好的更常被选到；身体状况不允许就换下一种。
+  function choose(e,a,set,key,c){
+    const x=c.live,weight=k=>1+2*set.filter(p=>likes(e,p,x).has(k)).length,baby=c.baby&&set.includes(a)&&set.some(p=>p.gender!==a.gender);
+    const order=shared(e,set,x).map(k=>[k,baby&&k==='vaginal'?-1:-Math.log((hash(key+':type:'+k)+1)/4294967297)/weight(k)]).sort((m,n)=>m[1]-n[1]);
+    return order.find(([k])=>!D().healthBlock(e,set,{types:[k],confirmLow:true}))?.[0]||'';
+  }
+
+  // 给一种方式找到人；返回要记录的组合（每组内每人 +1）和各组的类型。
+  // 同一时段里谁合适、谁愿意不会变，只算一次；不然熟人一多，每次都重查全县的人。
   function find(e,a,way,key,rows,c){
-    const first=p=>c.picks.includes(p.id)?0:1,open2=(t,free=false)=>t.ok&&(free||c.kinds[t.kind])&&(!c.only||c.picks.includes(t.p.id)),day=e.state.day;
-    const pick=(rows,n)=>{const out=[];for(const p of rows.map(t=>t.p).filter(p=>fits(e,a,p)&&yes(p,day,way)).sort((x,y)=>first(x)-first(y)||hash(key+x.id)-hash(key+y.id))){if(!out.every(q=>window.M3Experience.allowed(e,p,q)))continue;if(hurt(e,[a,p])){c.sick=true;continue;}out.push(p);if(out.length===n)break;}return out;};
-    if(way==='group'){const got=pick(rows.filter(t=>open2(t)),2+hash(key)%2);return got.length>1?{sets:[[a,...got]],who:got}:null;}
-    if(way==='swap'){
-      const mine=pairsOf(e).find(r=>[r.male.id,r.female.id].includes(a.id)),b=mine&&(mine.male.id===a.id?mine.female:mine.male);
-      const tie=b&&rows.find(t=>t.p.id===b.id);if(!tie||!open2(tie))return null;
-      if(!b||!open(a)||!open(b)||!adult(b))return null;
-      for(const r of pairsOf(e)){
-        if(r===mine||c.only&&![r.male,r.female].some(p=>c.picks.includes(p.id)))continue;for(const [x,y] of [[r.male,r.female],[r.female,r.male]])
-          if([x,y].every(p=>adult(p)&&open(p)&&yes(p,day,way))&&yes(b,day,way)&&fits(e,a,x)&&fits(e,b,y))return {sets:[[a,x],[b,y]],who:[x,y,b]};
+    const x=c.live,first=p=>c.picks.includes(p.id)?0:1,open2=(t,free=false)=>t.ok&&(free||c.kinds[t.kind])&&(!c.only||c.picks.includes(t.p.id)),day=e.state.day;
+    const ok=p=>memo(x.fits,p.id,()=>fits(e,a,p)&&shared(e,[a,p],x).length>0);
+    const pool=test=>memo(x.pools,way,()=>rows.filter(t=>test(t)&&ok(t.p)&&yes(t.p,day,way)));
+    const pick=(list,n)=>{
+      const out=[];let type='';
+      for(const {p,street} of list.map(t=>({p:t.p,street:t.kind==='street',f:first(t.p),h:hash(key+t.p.id)})).sort((m,n)=>m.f-n.f||m.h-n.h)){
+        if(performance.now()>x.until)break;
+        if(x.bad.has(p.id)||street&&!x.met.has(p.id)&&x.met.size>=STRANGERS)continue;
+        if(!out.every(q=>window.M3Experience.allowed(e,p,q))||!shared(e,[a,...out,p],x).length)continue;
+        const k=choose(e,a,[a,...out,p],key,c);if(!k){c.sick=true;if(!out.length)x.bad.add(p.id);continue;}
+        out.push(p);type=k;if(out.length===n)break;
       }
-      return null;
+      for(const p of out)if(rows.some(t=>t.p.id===p.id&&t.kind==='street'))x.met.add(p.id);
+      return {out,type};
+    };
+    if(way==='group'){const {out,type}=pick(pool(t=>open2(t)),2+hash(key)%2);return out.length>1?{sets:[[a,...out]],types:[type],who:out}:null;}
+    if(way==='swap'){
+      if(x.swap===undefined)x.swap=pairUp(e,a,way,rows,c,open2);
+      if(!x.swap)return null;
+      const types=x.swap.sets.map((set,i)=>choose(e,a,set,key+i,c));if(types.includes('')){c.sick=true;return null;}
+      return {...x.swap,types};
     }
     const here=way==='scene'?new Set(street(e,e.state.currentScene).map(p=>p.id)):null;
-    const got=pick(rows.filter(t=>way==='anon'?open2(t,true)&&['friend','street'].includes(t.kind)&&t.p.anonymousPreference!==false:open2(t)&&(way==='private'?t.kind!=='street':way==='scene'?here.has(t.p.id):true)),1);
-    return got.length?{sets:[[a,...got]],who:got}:null;
+    const {out,type}=pick(pool(t=>way==='anon'?open2(t,true)&&['friend','street'].includes(t.kind)&&t.p.anonymousPreference!==false:open2(t)&&(way==='private'?t.kind!=='street':way==='scene'?here.has(t.p.id):true)),1);
+    return out.length?{sets:[[a,...out]],types:[type],who:out}:null;
+  }
+  function pairUp(e,a,way,rows,c,open2){
+    const x=c.live,day=e.state.day,mine=pairsOf(e).find(r=>[r.male.id,r.female.id].includes(a.id)),b=mine&&(mine.male.id===a.id?mine.female:mine.male);
+    const tie=b&&rows.find(t=>t.p.id===b.id);if(!tie||!open2(tie)||!open(a)||!open(b)||!adult(b)||!yes(b,day,way))return null;
+    for(const r of pairsOf(e)){
+      if(r===mine||c.only&&![r.male,r.female].some(p=>c.picks.includes(p.id)))continue;
+      for(const [m,n] of [[r.male,r.female],[r.female,r.male]])
+        if([m,n].every(p=>adult(p)&&open(p)&&yes(p,day,way))&&fits(e,a,m)&&fits(e,b,n)&&shared(e,[a,m],x).length&&shared(e,[b,n],x).length)return {sets:[[a,m],[b,n]],who:[m,n,b]};
+    }
+    return null;
   }
   function act(e,a,way,key,rows,c){
     const hit=find(e,a,way,key,rows,c);if(!hit)return {ok:false,none:true};
-    const people=uniq(hit.sets.flat()),sick=hurt(e,people);if(sick)return {ok:false,stop:'有人健康度过低，先休息'};
+    const people=uniq(hit.sets.flat());
     const q=c.tireless?{costs:[],reason:''}:quote(hit.sets[0],a);if(q.reason||!c.tireless&&N().getEnergy(a.id)-q.costs.reduce((n,c)=>n+c.cost,0)<c.rest)return {ok:false,stop:'主角精力到了保留线（'+c.rest+'），先休息'};
     const body=c.tireless?people.map(p=>{const x=N().profile(p.id);return x&&[x,x.health174===undefined?undefined:structuredClone(x.health174)];}).filter(Boolean):[];
-    // 接受怀孕时不用安全措施；身体状况不允许的话，这次照常按安全的来。
-    const bare=c.baby&&hit.sets.some(set=>set.includes(a)&&set.some(p=>p.gender!==a.gender))&&!window.M386ExperienceDetails?.healthBlock?.(e,people,{force:true,confirmLow:true});
-    const risky=bare?chance(e,a,hit.sets):[];
-    for(const set of hit.sets)if(!settle(e,a,set,rows,way,bare&&set.includes(a)?true:undefined))return {ok:false,stop:'这次没有记录成功'};
+    // 接受怀孕时不用安全措施；身体状况不允许的话，这次照常按安全的来。只有阴交才可能怀孕。
+    const bare=c.baby&&hit.sets.some(set=>set.includes(a)&&set.some(p=>p.gender!==a.gender))&&!D().healthBlock(e,people,{force:true,confirmLow:true});
+    const risky=bare?chance(e,a,hit.sets.filter((set,i)=>hit.types[i]==='vaginal')):[];
+    for(const [i,set] of hit.sets.entries())if(!D().withTypes(e,set,[hit.types[i]],()=>settle(e,a,set,rows,way,bare&&set.includes(a)?true:undefined)))return {ok:false,stop:'这次没有记录成功'};
     window.PrivateHistory.chargeEnergy(q);for(const [x,old] of body)if(old===undefined)delete x.health174;else x.health174=old;
     const born=risky.length?conceive(e,risky[hash(key+':baby')%risky.length],way==='anon'):'';
     const names=way==='anon'?'匿名者':hit.who.map(p=>p.name).join('、'),lines=WAYS[way].lines;
-    return {ok:true,text:fill(lines[hash(key)%lines.length],a.name,names,window.GAME_CONFIG.SCENES[e.state.currentScene]?.shortName||'街角')+born,born,names,kind:way==='anon'?'匿名者':hit.sets.length===1&&hit.who.length===1?KINDS[rows.find(t=>t.p.id===hit.who[0].id).kind]:WAYS[way].name,count:people.length};
+    return {ok:true,text:fill(lines[hash(key)%lines.length],a.name,names,window.GAME_CONFIG.SCENES[e.state.currentScene]?.shortName||'街角')+born,born,names,type:[...new Set(hit.types)].map(typeName).join('、'),kind:way==='anon'?'匿名者':hit.sets.length===1&&hit.who.length===1?KINDS[rows.find(t=>t.p.id===hit.who[0].id).kind]:WAYS[way].name,count:people.length};
+  }
+  // 街上的路人每天都换。已经离开、存档里别处再没提到的，只留在主角的统计里，不再各存一份，免得存档越滚越大。
+  function tidy(e){
+    const s=e.state,table=s.m36Experience||{},here=new Set([...window.FamilyLife.roster(e,{includeOrdained:true}).keys(),...street(e).map(p=>p.id),...(s.walkIns||[]).map(p=>p?.id)]);
+    // 只认街上随机生成的路人；自己有过设置、或经历不只来自这里的，一律保留。
+    const light=k=>{const r=table[k],from=Object.keys(r?.details386?.sources||{});return !r||!r.accepted386&&from.length>0&&from.every(x=>x==='free'||x==='anonymous');};
+    const gone=[...new Set([...Object.keys(table),...Object.keys(s.n2?.profiles||{})])].filter(k=>/^p:char_\d+$/.test(k)&&!here.has(k.slice(2))&&light(k)).map(k=>k.slice(2));
+    if(gone.length<=ORPHANS)return 0;
+    const {m36Experience,n2,...rest}=s,{profiles,...town}=n2||{},drop=new Set(gone);
+    const others=Object.fromEntries(Object.entries(profiles||{}).filter(([k])=>!drop.has(k.slice(2)))),text=JSON.stringify([rest,town,others]);
+    const out=gone.filter(id=>!new RegExp(id+'(?!\\d)').test(text));if(!out.length)return 0;
+    const left=new Set(out);s.m36Experience=Object.fromEntries(Object.entries(table).filter(([k])=>!left.has(k.slice(2))));
+    for(const id of out)delete n2?.profiles?.['p:'+id];
+    return out.length;
   }
   // 每次推进时段前调用。每个时段只结算一次，读档或重复调用不会多记。
   function tick(e=E()){
     if(!e.isSandbox()||!on(e))return 0;const c=config(e),s=e.state,stamp=s.day+':'+s.period;
     if(!c.on||c.ticks===stamp)return 0;
-    const a=N().lookup(c.who);if(!a||!adult(a)||N().actor()?.id!==c.who||!N().selectedId())return 0;
-    const k=s.period,n=Math.min(CAP,c.times?Math.floor((k+1)*c.times/3)-Math.floor(k*c.times/3):CAP),ways=Object.keys(WAYS).filter(w=>c.ways[w]),log=[...c.log],totals={...c.totals},rows=ties(e,a);
-    let done=0,stop=window.A5Trip?.block(a.id)||'';
-    for(let i=0;i<n&&!stop;i++){
-      const from=hash('way:'+stamp+':'+i+':'+a.id)%ways.length;let hit=null;
-      for(let j=0;j<ways.length&&!hit&&!stop;j++){const w=ways[(from+j)%ways.length],r=act(e,a,w,stamp+':'+i+':'+w,rows,c);if(r.ok){hit=r;if(r.born)e.emit?.('toast',{type:'jade',text:r.born});totals[w]++;log.unshift({day:s.day,period:k,way:w,text:r.text,names:r.names,kind:r.kind});}else if(r.stop)stop=r.stop;}
-      if(hit)done++;else if(!stop)stop=c.sick?'健康度不够了，先休息或去诊所':'没有合适又愿意的人，换个时段再看';
-    }
-    s.a5Free={on:true,who:c.who,times:c.times,ways:c.ways,kinds:c.kinds,picks:c.picks,only:c.only,rest:c.rest,tireless:c.tireless,baby:c.baby,log:log.slice(0,LOG),totals,stop,ticks:stamp};
+    return N().withRoster(()=>run(e,c,stamp));
+  }
+  function run(e,c,stamp){
+    const s=e.state,a=N().lookup(c.who);if(!a||!adult(a)||N().actor()?.id!==c.who||!N().selectedId())return 0;
+    const k=s.period,n=Math.min(CAP,c.times?Math.floor((k+1)*c.times/3)-Math.floor(k*c.times/3):CAP),ways=Object.keys(WAYS).filter(w=>c.ways[w]),log=[],totals={...c.totals},rows=ties(e,a),fast=e.fastForwarding;
+    const births=[];let done=0,stop=window.A5Trip?.block(a.id)||'';
+    // 单个时段限时：快进时更短。先做满 SURE 次再看时间，次数少的设置不受影响。
+    const begun=performance.now();c.live=fresh();if(!stop&&!range(e,a,c.live).size)stop='还没有勾选接受的类型';
+    e.fastForwarding=true; // 批量结算：中途不存档，也不逐次弹出提示，最后统一汇总
+    try{
+      for(let i=0;i<n&&!stop&&ways.length;i++){
+        if(i===SURE)c.live.until=begun+(fast?LIMIT.fast:LIMIT.live);
+        if(performance.now()>c.live.until){stop='这个时段次数很多，先结算 '+done+' 次，免得卡住';break;}
+        const from=hash('way:'+stamp+':'+i+':'+a.id)%ways.length,order=[...ways.slice(from),...ways.slice(0,from)];let hit=null;
+        for(const w of order){
+          const r=act(e,a,w,stamp+':'+i+':'+w,rows,c);
+          if(r.ok){hit=r;if(r.born)births.push(r.born);totals[w]++;log.push({day:s.day,period:k,way:w,text:r.text,names:r.names,kind:r.kind,type:r.type});if(log.length>LOG)log.shift();break;}
+          if(r.stop){stop=r.stop;break;}
+          if(performance.now()<=c.live.until)ways.splice(ways.indexOf(w),1); // 这个时段这种方式已经没有人选
+        }
+        if(hit)done++;
+      }
+    }finally{e.fastForwarding=fast;}
+    if(!stop&&done<n)stop=c.sick?'健康度不够了，先休息或去诊所':'没有合适又愿意、类型也对得上的人，换个时段再看';
+    const {live,sick,...keep}=c;s.a5Free={...keep,on:true,log:[...log.reverse(),...c.log].slice(0,LOG),totals,stop,last:done,ticks:stamp};
+    if(done)tidy(e);
+    for(const text of births)e.emit?.('toast',{type:'jade',text});
     if(done)e.emit?.('toast',{type:'info',text:a.name+'的自由之夜：这个时段 '+done+' 次。'});
     return done;
   }
@@ -201,50 +269,60 @@
 
   const available=()=>Boolean(view());
   const summary=()=>{const c=view();if(!c)return '';const f=config(c.e);return f.on&&c.e.isSandbox()?'自由模式开着':c.r.day===c.day?'今晚办过派对了':'派对小游戏'+(c.e.isSandbox()?' · 自由模式':'');};
-  function render(body,ui,note='',st={}){
+  const render=(...args)=>N().withRoster(()=>draw(...args));
+  function draw(body,ui,note='',st={}){
     const c=view(),esc=ui.escapeAttr,s=E().state;if(!c){body.innerHTML='<p>'+gate(c)+'</p>';return;}
     const f=config(c.e),box=c.e.isSandbox(),no=gate(c),rows=ties(c.e,c.a),kindOf=new Map(rows.map(t=>[t.p.id,t.kind])),every=guests(c),seen=[...new Set(every.map(p=>kindOf.get(p.id)))],show=seen.includes(st.show)?st.show:'',all=show?every.filter(p=>kindOf.get(p.id)===show):every,pages=Math.max(1,Math.ceil(all.length/6)),page=Math.min(st.page||0,pages-1),ids=(st.ids||[]).filter(id=>every.some(p=>p.id===id));
-    const fit=rows.filter(t=>t.ok&&fits(c.e,c.a,t.p)),near=fit.filter(t=>t.kind!=='street'||f.picks.includes(t.p.id)),pp=Math.max(1,Math.ceil(near.length/6)),pk=Math.min(st.pk||0,pp-1),num=k=>fit.filter(t=>t.kind===k).length;
+    const tab=box&&(st.tab||(st.auto||f.on?'auto':'party'))==='auto'?'auto':'party',opened=st.open||['kinds'],x=fresh(),mineTypes=tab==='auto'?range(c.e,c.a,x):new Set();
+    const fit=tab==='auto'?rows.filter(t=>t.ok&&fits(c.e,c.a,t.p)):[],match=fit.filter(t=>shared(c.e,[c.a,t.p],x).length),near=fit.filter(t=>t.kind!=='street'||f.picks.includes(t.p.id)),pp=Math.max(1,Math.ceil(near.length/6)),pk=Math.min(st.pk||0,pp-1),num=k=>match.filter(t=>t.kind===k).length;
     const list=st.game&&!no?party(c,st.game,ids):null,rs=Array.isArray(list)?rounds(c,st.game,list):null,n=st.picks?.length||0,over=rs&&n===3,hits=over?st.picks.filter((k,i)=>k===rs[i].best).length:0;
-    const auto=!box?'':'<details class="a5-free-auto" '+(f.on||st.auto?'open':'')+'><summary>主角自由模式 · '+(f.on?'开着':'关着')+'</summary><p class="item-desc">只在沙盒运行。推进时段时，'+esc(c.a.name)+'会按自己的意愿赴约，每人每次经历 +1，消耗精力和健康。对方不愿意就换人，现有的关系不会因此结束。</p>'+
-      '<label class="n2-label">每天次数（可填任意数字）<input type="number" inputmode="numeric" min="1" step="1" data-free-times value="'+(f.times||'')+'" placeholder="不限" '+(f.times?'':'disabled')+'></label><label class="county-opt"><input type="checkbox" data-free-endless '+(f.times?'':'checked')+'> 不限次数<small>一直进行，到精力或健康不够才停</small></label><label class="county-opt"><input type="checkbox" data-free-tireless '+(f.tireless?'checked':'')+'> 不消耗精力和健康<small>想要很多次时打开；每个时段最多结算 '+CAP+' 次，免得卡住</small></label><label class="n2-label">精力保留<select data-free-rest>'+[10,30,50].map(x=>'<option value="'+x+'" '+(x===f.rest?'selected':'')+'>低于 '+x+' 就休息</option>').join('')+'</select></label>'+
-      '<h4>对象类型（可多选）</h4><div class="a5-free-ways">'+Object.entries(KINDS).map(([k,v])=>'<label class="county-opt"><input type="checkbox" data-free-kind="'+k+'" '+(f.kinds[k]?'checked':'')+'> '+v+'<small>现在 '+num(k)+' 位合适</small></label>').join('')+
-      '<label class="county-opt"><input type="checkbox" data-free-way="anon" '+(f.ways.anon?'checked':'')+'> 匿名者<small>不问姓名 · 共 '+f.totals.anon+' 次</small></label></div><p class="item-desc">没勾的类型不会自动发生。不勾「夫妻」，这段婚姻的每日自动恩爱也会停下。和第三者见面仍会按原规则降低夫妻恩爱值。</p>'+
-      '<h4>指定人物（可多选，最多 '+PICKS+' 位）</h4><div class="a5-free-guests">'+(near.slice(pk*6,pk*6+6).map(t=>'<label class="county-opt"><input type="checkbox" data-free-pick="'+esc(t.p.id)+'" '+(f.picks.includes(t.p.id)?'checked':'')+'> '+esc(t.p.name)+'<small>'+KINDS[t.kind]+'</small></label>').join('')||'<p class="item-desc">暂时没有合适的熟人。</p>')+'</div>'+
-      (pp>1?'<div class="a5-free-page"><button type="button" class="btn-subtle" data-free-pp="'+(pk-1)+'" '+(pk?'':'disabled')+'>上一页</button><span>'+(pk+1)+' / '+pp+'</span><button type="button" class="btn-subtle" data-free-pp="'+(pk+1)+'" '+(pk<pp-1?'':'disabled')+'>下一页</button></div>':'')+
-      '<label class="county-opt"><input type="checkbox" data-free-only '+(f.only?'checked':'')+'> 只约指定的人<small>不勾则优先约他们，已指定 '+f.picks.length+' 位</small></label>'+
-      '<h4>怀孕</h4><label class="county-opt"><input type="checkbox" data-free-baby '+(f.baby?'checked':'')+'> 主动接受怀孕<small>'+(N().protected(c.a.id)?'主角现在有避孕或绝育，不会怀孕':'默认不会怀孕。勾选后每次都不用安全措施，约 20% 可能怀孕；对方也要愿意生育')+'</small></label>'+
-      '<h4>方式（可多选）</h4><div class="a5-free-ways">'+
-      Object.entries(WAYS).filter(([k])=>k!=='anon').map(([k,w])=>'<label class="county-opt"><input type="checkbox" data-free-way="'+k+'" '+(f.ways[k]?'checked':'')+'> '+w.name+'<small>'+w.note+' · 共 '+f.totals[k]+' 次</small></label>').join('')+'</div>'+
-      '<button type="button" class="btn-primary" data-free-on>'+(f.on?'关闭自由模式':'开启自由模式')+'</button>'+(f.on&&f.who!==c.a.id?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.stop?'<p class="item-desc">上个时段：'+esc(f.stop)+'。</p>':'')+
-      (f.log.length?'<h4>最近经历</h4><ul class="a5-free-log">'+f.log.slice(0,6).map(r=>'<li><small>第 '+r.day+' 天 · '+(WAYS[r.way]?.name||'')+' · '+esc(r.kind&&r.kind!==WAYS[r.way]?.name&&r.kind!==r.names?r.kind+' · ':'')+esc(r.names||'')+'</small>'+esc(r.text)+'</li>').join('')+'</ul>':'')+'</details>';
+    const opt=(attr,val,checked,name,small='',off=false)=>'<label class="county-opt"><input type="checkbox" '+attr+(val===null?'':'="'+esc(val)+'"')+' '+(checked?'checked':'')+(off?' disabled':'')+'><span>'+name+(small?'<small>'+small+'</small>':'')+'</span></label>';
+    const fold=(id,name,brief,inner)=>'<details class="a5-free-fold" data-free-fold="'+id+'" '+(opened.includes(id)?'open':'')+'><summary><strong>'+name+'</strong><span>'+brief+'</span></summary><div>'+inner+'</div></details>';
+    const pager=(attr,at,of)=>of>1?'<div class="a5-free-page"><button type="button" class="btn-subtle" '+attr+'="'+(at-1)+'" '+(at?'':'disabled')+'>上一页</button><span>'+(at+1)+' / '+of+'</span><button type="button" class="btn-subtle" '+attr+'="'+(at+1)+'" '+(at<of-1?'':'disabled')+'>下一页</button></div>':'';
+    const ordinary=Object.keys(window.M386ExperienceDetails.actLabels).slice(0,8),typeCard=k=>opt('data-free-type',k,mineTypes.has(k),typeName(k),(esc((/（([^（）]*)）$/.exec(D().preferenceLabels[k])||[])[1]||''))+(mineTypes.has(k)?' '+fit.filter(t=>range(c.e,t.p,x).has(k)&&shared(c.e,[c.a,t.p],x).includes(k)).length+' 位也接受':''));
+    const wayOn=Object.keys(WAYS).filter(k=>k!=='anon'&&f.ways[k]),kindOn=Object.keys(KINDS).filter(k=>f.kinds[k]).length+(f.ways.anon?1:0),mine=f.on&&f.who===c.a.id;
+    const auto=tab!=='auto'?'':'<section class="a5-free-auto"><div class="a5-free-state '+(mine?'is-on':'')+'"><div><strong>'+(mine?'自由模式开着':'自由模式关着')+'</strong><small>'+(f.times?'每天 '+f.times+' 次':'不限次数')+' · '+kindOn+' 类对象 · '+mineTypes.size+' 种类型</small></div><button type="button" class="'+(mine?'btn-subtle':'btn-primary')+'" data-free-on>'+(mine?'关闭':'开启')+'</button></div>'+
+      (f.on&&!mine?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.last>=0||f.stop?'<p class="a5-free-last">上个时段'+(f.last>=0?'结算 '+f.last+' 次':'')+(f.stop?'：'+esc(f.stop):'')+'。</p>':'')+(mineTypes.size?'':'<p class="a5-free-last">还没有勾选接受的类型，自由模式不会进行。</p>')+
+      '<p class="item-desc">推进时段时，'+esc(c.a.name)+'会自动赴约，每人每次经历 +1。对方不愿意就换人，现有的关系不会因此结束。</p>'+
+      fold('kinds','对象',kindOn+' 类'+(f.picks.length?' · 指定 '+f.picks.length+' 位':''),'<div class="a5-free-ways">'+Object.entries(KINDS).map(([k,v])=>opt('data-free-kind',k,f.kinds[k],v,num(k)+' 位合适')).join('')+opt('data-free-way','anon',f.ways.anon,'匿名者','共 '+f.totals.anon+' 次')+'</div><p class="item-desc">没勾的类型不会自动发生。不勾「夫妻」，这段婚姻的每日自动恩爱也会停下。和第三者见面仍会按原规则降低夫妻恩爱值。</p>'+
+        '<h4>指定人物（最多 '+PICKS+' 位）</h4><div class="a5-free-guests">'+(near.slice(pk*6,pk*6+6).map(t=>opt('data-free-pick',t.p.id,f.picks.includes(t.p.id),esc(t.p.name),KINDS[t.kind])).join('')||'<p class="item-desc">暂时没有合适的熟人。</p>')+'</div>'+pager('data-free-pp',pk,pp)+opt('data-free-only',null,f.only,'只约指定的人','不勾则优先约他们'))+
+      fold('types','接受类型',mineTypes.size?mineTypes.size+' 种':'未勾选','<p class="item-desc">和「分类接受」里的接受范围是同一份设置，在哪边改都一样。每次只从双方都接受的类型里选一种，偏好的更常选到。显示 0 位的类型，暂时没有合适的人也接受。</p><div class="a5-free-types">'+ordinary.map(typeCard).join('')+'</div><h4>特殊分类</h4><div class="a5-free-types">'+typeKeys().filter(k=>!ordinary.includes(k)).map(typeCard).join('')+'</div>')+
+      fold('ways','方式',wayOn.length+' 种','<div class="a5-free-ways">'+Object.entries(WAYS).filter(([k])=>k!=='anon').map(([k,w])=>opt('data-free-way',k,f.ways[k],w.name,w.note+' · 共 '+f.totals[k]+' 次')).join('')+'</div>')+
+      fold('times','次数与精力',(f.times?'每天 '+f.times+' 次':'不限')+(f.tireless?' · 不消耗':''),'<div class="a5-free-pair"><label class="n2-label">每天次数<input type="number" inputmode="numeric" min="1" step="1" data-free-times value="'+(f.times||'')+'" placeholder="不限" '+(f.times?'':'disabled')+'></label><label class="n2-label">精力保留<select data-free-rest>'+[10,30,50].map(v=>'<option value="'+v+'" '+(v===f.rest?'selected':'')+'>低于 '+v+' 就休息</option>').join('')+'</select></label></div><div class="a5-free-ways">'+opt('data-free-endless',null,!f.times,'不限次数','到精力或健康不够才停')+opt('data-free-tireless',null,f.tireless,'不消耗精力和健康','想要很多次时打开')+'</div><p class="item-desc">每个时段最多 '+CAP+' 次。次数太多时会提前收尾，快进时更早，免得卡住。</p>')+
+      fold('baby','怀孕',f.baby?'接受':'不接受',opt('data-free-baby',null,f.baby,'主动接受怀孕',N().protected(c.a.id)?'主角现在有避孕或绝育，不会怀孕':'默认不会怀孕。勾选后不用安全措施，并优先选阴交，约 20% 可能怀孕；须双方都接受阴交，对方也愿意生育'))+
+      (f.log.length?fold('log','最近经历',f.log.length+' 条','<ul class="a5-free-log">'+f.log.slice(0,6).map(r=>'<li><small>第 '+r.day+' 天 · '+(WAYS[r.way]?.name||'')+' · '+esc(r.kind&&r.kind!==WAYS[r.way]?.name&&r.kind!==r.names?r.kind+' · ':'')+esc(r.names||'')+(typeof r.type==='string'&&r.type?' · '+esc(r.type):'')+'</small>'+esc(r.text)+'</li>').join('')+'</ul>'):'')+'</section>';
     const play=no?'<p class="item-desc">'+esc(no)+'</p>':rs?(over?
         '<p class="a5-tg-line">'+(hits>=2?'气氛正好，没有人想先走。':'今晚聊得不错，不过也就到这儿了。')+'</p><p class="item-desc">读懂了 '+hits+' / 3 次</p><div class="a5-tg-list">'+(hits>=2?'<button type="button" data-party-end="stay"><strong>问问大家，愿不愿意留下</strong><small>愿意的留下，每人 +1</small></button>':'')+'<button type="button" data-party-end="home"><strong>道晚安</strong><small>不计次数</small></button></div>':
         '<p class="item-desc">'+GAMES[st.game].name+' · 第 '+(n+1)+' / 3 回合</p><p class="a5-tg-line">'+esc(rs[n].text)+'</p><div class="a5-tg-list">'+Object.entries(rs[n].picks).map(([k,v])=>'<button type="button" data-party-pick="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div>'):
       '<p class="item-desc">先选客人（最多 5 位），再选游戏。每天一场。</p>'+(seen.length>1?'<label class="n2-label">对象类型<select data-party-show><option value="">全部</option>'+seen.map(k=>'<option value="'+k+'" '+(k===show?'selected':'')+'>'+KINDS[k]+'</option>').join('')+'</select></label>':'')+'<div class="a5-free-guests">'+(all.slice(page*6,page*6+6).map(p=>'<label class="county-opt"><input type="checkbox" data-party-guest="'+esc(p.id)+'" '+(ids.includes(p.id)?'checked':'')+'> '+esc(p.name)+'<small>'+KINDS[kindOf.get(p.id)]+' · '+kindName[kind(p)]+' · 熟悉度 '+N().rapport(p.id)+'</small></label>').join('')||'<p class="item-desc">还没有合适又愿意来的熟人，先去街上认识几位吧。</p>')+'</div>'+
-      (pages>1?'<div class="a5-free-page"><button type="button" class="btn-subtle" data-party-page="'+(page-1)+'" '+(page?'':'disabled')+'>上一页</button><span>'+(page+1)+' / '+pages+'</span><button type="button" class="btn-subtle" data-party-page="'+(page+1)+'" '+(page<pages-1?'':'disabled')+'>下一页</button></div>':'')+
+      pager('data-party-page',page,pages)+
       '<div class="a5-tg-list">'+Object.entries(GAMES).map(([k,g])=>'<button type="button" data-party-game="'+k+'" '+(ids.length<g.need||ids.length>5?'disabled':'')+'><strong>'+g.name+'</strong><small>'+(ids.length<g.need?'至少 '+g.need+' 位客人':g.note)+'</small></button>').join('')+'</div>';
-    body.innerHTML='<section class="a5-free"><p role="status" data-free-msg>'+esc(note)+'</p><h3>派对小游戏</h3>'+play+'<p class="item-desc">办过 '+c.r.total+' 场，一起留下 '+c.r.stays+' 次。每个人都满 18 岁，都是自己愿意来的。</p>'+auto+'</section>';
+    const tabs=!box?'':'<div class="a5-free-tabs" role="group" aria-label="自由之夜">'+[['party','派对小游戏'],['auto','自由模式'+(f.on?' · 开':'')]].map(([k,v])=>'<button type="button" data-free-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</div>';
+    body.innerHTML='<section class="a5-free">'+tabs+'<p role="status" data-free-msg>'+esc(note)+'</p>'+(tab==='auto'?auto:'<h3>派对小游戏</h3>'+play+'<p class="item-desc">办过 '+c.r.total+' 场，一起留下 '+c.r.stays+' 次。每个人都满 18 岁，都是自己愿意来的。</p>')+'</section>';
     const live=()=>{const v=view();return body.isConnected&&v&&E().state===s&&v.day===c.day&&v.a.id===c.a.id;};
     const bind=(q,ev,fn)=>{for(const x of body.querySelectorAll(q))x[ev]=()=>{if(live())fn(x);};};
     const done=(r,next={})=>{if(r.ok)ui.renderAll();render(body,ui,r.msg,next);};
-    bind('[data-party-guest]','onchange',x=>render(body,ui,'',{page,show,ids:x.checked?[...ids,x.dataset.partyGuest]:ids.filter(id=>id!==x.dataset.partyGuest)}));
-    bind('[data-party-page]','onclick',x=>render(body,ui,'',{ids,show,page:+x.dataset.partyPage}));
-    bind('[data-party-show]','onchange',x=>render(body,ui,'',{ids,show:x.value}));
-    bind('[data-free-kind]','onchange',x=>done(setup({kinds:{[x.dataset.freeKind]:x.checked}}),{auto:true,pk}));
-    bind('[data-free-pick]','onchange',x=>done(!x.checked||f.picks.length<PICKS?setup({picks:x.checked?[...f.picks,x.dataset.freePick]:f.picks.filter(id=>id!==x.dataset.freePick)}):fail('最多指定 '+PICKS+' 位。'),{auto:true,pk}));
-    bind('[data-free-only]','onchange',x=>done(setup({only:x.checked}),{auto:true,pk}));
-    bind('[data-free-rest]','onchange',x=>done(setup({rest:Number(x.value)}),{auto:true,pk}));
-    bind('[data-free-pp]','onclick',x=>render(body,ui,'',{auto:true,pk:+x.dataset.freePp}));
-    bind('[data-party-game]','onclick',x=>{const r=party(c,x.dataset.partyGame,ids);if(typeof r==='string')return render(body,ui,r,{ids,page});render(body,ui,'',{ids,game:x.dataset.partyGame,picks:[]});});
+    bind('[data-party-guest]','onchange',x=>render(body,ui,'',{tab,page,show,ids:x.checked?[...ids,x.dataset.partyGuest]:ids.filter(id=>id!==x.dataset.partyGuest)}));
+    bind('[data-party-page]','onclick',x=>render(body,ui,'',{tab,ids,show,page:+x.dataset.partyPage}));
+    bind('[data-party-show]','onchange',x=>render(body,ui,'',{tab,ids,show:x.value}));
+    // 重画后保留展开的分组。
+    const keep=(extra={})=>({tab:'auto',pk,open:[...body.querySelectorAll('[data-free-fold][open]')].map(d=>d.dataset.freeFold),...extra}),set=patch=>done(setup(patch),keep());
+    bind('[data-free-tab]','onclick',x=>render(body,ui,'',{tab:x.dataset.freeTab}));
+    bind('[data-free-kind]','onchange',x=>set({kinds:{[x.dataset.freeKind]:x.checked}}));
+    bind('[data-free-type]','onchange',x=>{const all=Object.keys(window.M386ExperienceDetails.preferenceLabels),k=x.dataset.freeType;done(window.M386ExperienceDetails.setRange(c.a.id,all.filter(v=>v===k?x.checked:window.M386ExperienceDetails.acceptsType(c.e,c.a.id,v))),keep());});
+    bind('[data-free-pick]','onchange',x=>done(!x.checked||f.picks.length<PICKS?setup({picks:x.checked?[...f.picks,x.dataset.freePick]:f.picks.filter(id=>id!==x.dataset.freePick)}):fail('最多指定 '+PICKS+' 位。'),keep()));
+    bind('[data-free-only]','onchange',x=>set({only:x.checked}));
+    bind('[data-free-rest]','onchange',x=>set({rest:Number(x.value)}));
+    bind('[data-free-pp]','onclick',x=>render(body,ui,'',keep({pk:+x.dataset.freePp})));
+    bind('[data-party-game]','onclick',x=>{const r=party(c,x.dataset.partyGame,ids);if(typeof r==='string')return render(body,ui,r,{tab,ids,page});render(body,ui,'',{tab,ids,game:x.dataset.partyGame,picks:[]});});
     bind('[data-party-pick]','onclick',x=>render(body,ui,x.dataset.partyPick===rs[n].best?'说到了心坎上，大家靠得更近了。':'有点冷场，不过很快又笑开了。',{...st,ids,picks:[...st.picks,x.dataset.partyPick]}));
-    bind('[data-party-end]','onclick',x=>done(finish(st.game,ids,st.picks,x.dataset.partyEnd==='stay')));
-    bind('[data-free-on]','onclick',()=>done(setup({on:!(f.on&&f.who===c.a.id)}),{auto:true}));
-    bind('[data-free-times]','onchange',x=>done(setup({times:Number(x.value)>0?Number(x.value):NaN}),{auto:true}));
-    bind('[data-free-endless]','onchange',x=>done(setup({times:x.checked?0:DEFAULT.times}),{auto:true}));
-    bind('[data-free-tireless]','onchange',x=>done(setup({tireless:x.checked}),{auto:true}));
-    bind('[data-free-baby]','onchange',x=>done(setup({baby:x.checked}),{auto:true}));
-    bind('[data-free-way]','onchange',x=>done(setup({ways:{[x.dataset.freeWay]:x.checked}}),{auto:true}));
+    bind('[data-party-end]','onclick',x=>done(finish(st.game,ids,st.picks,x.dataset.partyEnd==='stay'),{tab}));
+    bind('[data-free-on]','onclick',()=>set({on:!mine}));
+    bind('[data-free-times]','onchange',x=>set({times:Number(x.value)>0?Number(x.value):NaN}));
+    bind('[data-free-endless]','onchange',x=>set({times:x.checked?0:DEFAULT.times}));
+    bind('[data-free-tireless]','onchange',x=>set({tireless:x.checked}));
+    bind('[data-free-baby]','onchange',x=>set({baby:x.checked}));
+    bind('[data-free-way]','onchange',x=>set({ways:{[x.dataset.freeWay]:x.checked}}));
   }
-  window.A5Free=Object.freeze({WAYS,KINDS,GAMES,holdsSpouse,ties:()=>{const c=view();return c?ties(c.e,c.a):[];},config,setup,tick,available,summary,guests:()=>{const c=view();return c?guests(c):[];},rounds:(game,ids)=>{const c=view();return rounds(c,game,party(c,game,ids));},finish,render});
+  window.A5Free=Object.freeze({WAYS,KINDS,GAMES,holdsSpouse,ties:()=>{const c=view();return c?ties(c.e,c.a):[];},config,setup,tick,tidy:()=>tidy(E()),available,summary,guests:()=>{const c=view();return c?guests(c):[];},rounds:(game,ids)=>{const c=view();return rounds(c,game,party(c,game,ids));},finish,render});
 })();
