@@ -54,7 +54,7 @@
       return {key:c.id,person:b,pair:c,value:c.closeness,why:M().blocked(e,c),label:c.kind==='dating'?'交往中':'夫妻'};
     });
     const f=flingOf(e,a.id);
-    if(f)rows.push({key:'fling:'+f.stranger.id,person:f.stranger,fling:f,value:f.spark,why:T().why(e,a,f.stranger),label:'邂逅中'});
+    if(f)rows.push({key:'fling:'+f.stranger.id,person:f.stranger,fling:f,value:f.spark,why:T().why(e,a,f.stranger),label:f.lover?'秘密情人未并入':'邂逅中'});
     for(const x of window.PrivateCompanion?.linked(e,a.id)||[])if(!rows.some(r=>r.person.id===x.person.id))
       rows.push({key:'pc:'+x.thread.id,person:x.person,thread:x.thread,value:x.value,label:'私密伴侣',
         why:T().why(e,a,x.person)||([a,x.person].some(p=>p.privateCompanionPreference===false||p.privateCompanionIntimacyPreference===false)?'有一方目前不愿意，请尊重对方的意思。':'')});

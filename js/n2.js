@@ -311,10 +311,12 @@
   const listRelationMates=(id)=>{
     const s=E().state;
     const secret=(window.PrivateCompanion?.linked?.(E(),id)||[]).map(x=>x.person);
+    const seen=new Set();
     return secret.concat([...(s.friends||[]),...(s.dating||[]),...(s.marriages||[]).filter(m=>!E().isMarriageArchived(m))]
       .flatMap(r=>[r.male,r.female].some(p=>p?.id===id)?[r.male,r.female].filter(p=>p.id!==id):
         (r.outsideRelations||[]).filter(row=>row.person?.id===id).flatMap(row=>
-          row.state==='hidden'?[r[row.lead==='female'?'female':'male']]:[r.male,r.female])));
+          row.state==='hidden'?[r[row.lead==='female'?'female':'male']]:[r.male,r.female])))
+      .filter(p=>p?.id&&!seen.has(p.id)&&seen.add(p.id));
   };
   const bondKey=(a,b)=>JSON.stringify([a,b].sort());
   const rapport=id=>actor()&&id&&id!==actor().id?clamp(data().rapport[bondKey(actor().id,id)],0,100,0):0;

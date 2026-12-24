@@ -1012,7 +1012,8 @@
     const neighborEntry=canNeighbor?(e.state.neighborAffairs||[]).find(r=>Array.isArray(r?.participantIds)&&r.participantIds.includes(actor.id)&&r.participantIds.includes(p.id)&&!r.monasticClosed):null;
     const pcThread=adultOn?(e.state.privateCompanionThreads||[]).find(t=>Array.isArray(t?.participantIds)&&t.participantIds.includes(actor.id)&&t.participantIds.includes(p.id)&&!t.monasticClosed&&!t.endedDay):null;
     const pcSocial=adultOn&&!own&&!dating&&window.PrivateCompanion?.socialView?window.PrivateCompanion.socialView(e,actor.id,p.id):null;
-    const pcDisplayAffinity=Math.max(Number(pcSocial?.affinity)||0,Number(n2().rapport(p.id))||0);
+    const pcLinked=pcThread?window.PrivateCompanion.linked(e,actor.id).find(x=>x.thread.id===pcThread.id):null;
+    const pcDisplayAffinity=Math.max(Number(pcLinked?.value)||0,Number(pcThread?.affinity)||0,Number(pcSocial?.affinity)||0,Number(n2().rapport(p.id))||0);
     const canJoinThemThird=Boolean(family&&!own);
     const canInviteMyThird=Boolean(ownMarriage&&!own&&!contains(ownMarriage,p.id));
     const tpData=thirdInteractionData(e,actor,p);

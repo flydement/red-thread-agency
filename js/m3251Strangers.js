@@ -109,8 +109,17 @@
   // 读档时把以前的「秘密情人」并入私密伴侣；条件不合的保持原样。
   function unite(e){
     let n=0;
-    for(const f of [...flings(e)])if(f?.lover&&f.stranger?.id&&f.leadId)try{if(toCompanion(e,f).ok)n++;}catch(err){console.warn('私密伴侣未能合并',err);}
+    for(const f of [...flings(e)])if(f?.lover&&f.stranger?.id&&f.leadId)try{
+      const out=toCompanion(e,f);
+      if(out.ok){delete f.mergeNote;n++;}
+      else f.mergeNote=out.msg||'私密伴侣未能合并，这段往来仍按原来的邂逅保留。';
+    }catch(err){f.mergeNote='私密伴侣未能合并，这段往来仍按原来的邂逅保留。';console.warn('私密伴侣未能合并',err);}
     return n;
+  }
+  function rekeyLead(s,leadId,was,now){
+    if(!leadId||!was||!now||was===now)return;
+    for(const run of Object.values(s.m3Affairs?.[leadId]?.runs||{}))if(run?.with===was)run.with=now;
+    const show=s.a5Shows?.[leadId]?.run;if(show?.mate===was)show.mate=now;
   }
   // 相爱：转成正式交往，之后由「伴侣」页和原有交往玩法接手，不收登记费或介绍费。
   function love(e,leadId){
@@ -147,11 +156,17 @@
       s.dating=[row,...(s.dating||[])];
       s.stats.datingStarted=(s.stats.datingStarted||0)+1;
       s.members=s.members.filter(p=>p.id!==a.id&&p.id!==b.id);
-      if(thread){thread.endedDay=Math.max(1,s.day);thread.endedReason='dating';thread.nextCheckDay=null;}
+      const now='dating:'+row.id;
+      if(thread){
+        thread.endedDay=Math.max(1,s.day);thread.endedReason='dating';thread.nextCheckDay=null;
+        rekeyLead(s,a.id,'pc:'+thread.id,now);rekeyLead(s,b.id,'pc:'+thread.id,now);
+      }else{
+        rekeyLead(s,a.id,'fling:'+b.id,now);
+        s.m3Flings=flings(e).filter(f=>f.leadId!==a.id);
+      }
       for(const k of Object.keys(s.pairBonds||{}))if([a.id,b.id].some(id=>k.split('|').includes(id)))delete s.pairBonds[k];
       if([a.id,b.id].includes(s.selectedMaleId))s.selectedMaleId=s.members.find(p=>p.gender==='M')?.id||null;
       if([a.id,b.id].includes(s.selectedFemaleId))s.selectedFemaleId=s.members.find(p=>p.gender==='F')?.id||null;
-      if(!thread)s.m3Flings=flings(e).filter(f=>f.leadId!==a.id);
       e.addEventLog('交往',a.name+'与'+(thread?'':'邂逅相识的')+b.name+'相爱了，正式开始交往。','general');
       e.saveGame();
       return {ok:true,dating:row,text:fill('{b}把手放进{a}掌心：「我不想再当陌生人了。」从今天起，两个人有了彼此的名字、号码和明天。',a,b),msg:'已成为情侣，可在「伴侣」中继续'};
@@ -173,7 +188,7 @@
         '<button type="button" class="btn-subtle" data-m3251-show="'+esc(x.thread.id)+'">同去小剧场</button>'+(x.value>=LOVE&&!taken(e,a)&&!taken(e,x.person)?'<button type="button" class="btn-primary" data-m3251-public="'+esc(x.thread.id)+'">正式在一起</button>':'')+'</div>').join('')+'</div></section>':'');let main='';
     if(c){
       const b=c.f.stranger,no=why(e,a,b),secret=taken(e,a)||taken(e,b),left=Math.max(0,DAILY-c.used.length),hurt=no?'':unfit(e,a,b);
-      main='<section class="a5m-hero">'+who+M.banner(a,b,'心动',c.f.spark,(b.marital==='已婚'?'对方已婚 · ':'')+b.job+' · '+scene(c.f.scene)+'相遇'+(c.f.nights?' · 共度 '+c.f.nights+' 夜':'')+' · 今晚还可 '+left+' 次')+(no||hurt?'<p class="a5m-why">'+esc(no||hurt)+'</p>':'')+'</section>'+result+
+      main='<section class="a5m-hero">'+who+M.banner(a,b,'心动',c.f.spark,(c.f.lover?'秘密情人 · ':'')+(b.marital==='已婚'?'对方已婚 · ':'')+b.job+' · '+scene(c.f.scene)+'相遇'+(c.f.nights?' · 共度 '+c.f.nights+' 夜':'')+' · 今晚还可 '+left+' 次')+(c.f.mergeNote?'<p class="a5m-why">'+esc(c.f.mergeNote)+'</p>':'')+(no||hurt?'<p class="a5m-why">'+esc(no||hurt)+'</p>':'')+'</section>'+result+
         '<div class="a5m-grid">'+ACTIONS.map(x=>{const u=c.used.includes(x.id),lock=c.f.spark<x.need;
           return '<button type="button" class="a5m-tile" data-m3251-act="'+x.id+'"'+(no||u||lock||!left||(hurt&&x.id==='night')?' disabled':'')+'><strong>'+esc(x.name)+'</strong><small>'+(u?'今天已有过':lock?'心动 '+x.need+' 解锁':'+'+x.gain+(x.id==='night'?' · 各记 1 次':''))+'</small></button>';}).join('')+'</div>'+
         '<button type="button" class="btn-primary a5m-wide" id="m3251Love"'+(no||c.f.spark<LOVE?' disabled':'')+'>'+(secret?'相爱，做私密伴侣':'相爱，正式在一起')+(c.f.spark<LOVE?'（心动 '+LOVE+'）':'')+'</button>'+
