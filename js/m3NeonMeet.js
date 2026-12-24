@@ -10,7 +10,7 @@
  });
  const venue=()=>S().currentScene==='nightmarket';
  const night=()=>S().period===2;
- const personOK=p=>Boolean(p?.age>=18&&N().playable(p)&&!p.countyHouseholdPressure&&p.n2TalkPreference!==false);
+ const personOK=p=>Boolean((window.PrivateHistory?.grown?window.PrivateHistory.grown(p):p?.age>=18)&&N().playable(p)&&!p.countyHouseholdPressure&&p.n2TalkPreference!==false);
  const member=(r,id)=>r?.male?.id===id||r?.female?.id===id;
  function pairOK(a,b){
    return personOK(a)&&personOK(b)&&a.id!==b.id&&

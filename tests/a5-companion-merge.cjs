@@ -44,6 +44,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   });
   assert.equal(shown.shown,shown.linked);
   assert.ok(shown.thread>=shown.linked);
+  const mates=await page.evaluate(()=>{
+    N2.select(GameUI,'lead');
+    return {listed:N2.known('lover')?N2.status('lover'):'',mates:(PrivateCompanion.linked(GameEngine,'lead')||[]).map(x=>x.person.id)};
+  });
+  assert.equal(mates.listed,'私密伴侣');
+  assert.deepEqual(mates.mates,['lover']);
   // 邂逅页给出入口；聊天真的能打开
   await page.evaluate(()=>M3AdultMoments.open('strangers'));
   await page.locator('#m3251Companions').waitFor();assert.equal(await page.locator('[data-m3251-talk]').count(),1);

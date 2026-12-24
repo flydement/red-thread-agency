@@ -536,11 +536,12 @@
     const hObj=(cfg.HIDDEN_TRAITS||[]).find(h=>h.id===a.hiddenTrait);
     const ownBackground=window.RelationshipBackground?.options.find(r=>r.id===window.RelationshipBackground.get(a))?.label||'全部';
     const orientationLabel=window.RelationshipOrientation?.label?.(a)||'未登记';
-    const adultOn=window.HouseholdRelations?.adults?.(e)===true;
+    const adultsOn=window.HouseholdRelations?.adults?.(e)===true;
+    const adultOn=adultsOn&&Boolean(window.A5AdultDesk?.ageOk?window.A5AdultDesk.ageOk(a):a.age>=18);
     const children=window.FamilyGrowth?.profileChildren(e,a);
     const relations=ui.currentProfileRelationships(a.id,{viewerId:a.id,isMatchmaker:false});
     const marriage=e.state.marriages.find(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===a.id));
-    const preg=pregnancySummary(e,a,adultOn,marriage);
+    const preg=pregnancySummary(e,a,adultsOn,marriage);
     const dating=e.state.dating.find(d=>[d.male,d.female].some(x=>x?.id===a.id));
     const partnerRole=marriage?.male.id===a.id?'male':'female';
     const targetOpts=marriage?{isMarried:true,marriageId:marriage.id,role:partnerRole}:
@@ -563,7 +564,7 @@
       <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)} · ${esc(e.formatMarriageCount(a,!!marriage))}</p>
       <p>学历：${esc(a.edu||'未登记')} · 街区：${esc(a.district||'未登记')} · 取向：${esc(orientationLabel)}</p>
       <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}<span id="m390CurrentFaith">${a.faith?' · '+esc(a.faith):''}</span> · 本人偏好：${esc(ownBackground)}</p>
-      ${adultOn&&privateHistory&&a.age>=18?`<p class="item-desc n2-sex-exp-line"><span id="n2OwnExperienceCaption">${selfLabel?'性经历自述':'性经历'}：</span><br><strong id="n2OwnExperienceLine">${esc(selfLabel||privateHistory.label(a,e))}</strong></p>`:''}
+      ${adultOn&&privateHistory&&(window.A5AdultDesk?.ageOk?window.A5AdultDesk.ageOk(a):a.age>=18)?`<p class="item-desc n2-sex-exp-line"><span id="n2OwnExperienceCaption">${selfLabel?'性经历自述':'性经历'}：</span><br><strong id="n2OwnExperienceLine">${esc(selfLabel||privateHistory.label(a,e))}</strong></p>`:''}
       </div></div>
       <div class="n2-profile-pillars" aria-label="外观属性家境生活">
         <div class="profile-attr-card"><strong>外观</strong>${esc(face||'未登记')}${style?' · '+esc(style):''}</div>
@@ -692,11 +693,12 @@
     const orientation=window.RelationshipOrientation?.label?.(q)||'';
     const jobText=unlockedSet.has('secrets')?(q.job||'未登记'):(window.N2Town?.job?window.N2Town.job(q,a):(q.job||'未登记'));
     const isKnown=known(q.id),rap=rapport(q.id);
-    const adultOn=window.HouseholdRelations?.adults?.(e)===true;
+    const adultsOn=window.HouseholdRelations?.adults?.(e)===true;
+    const adultOn=adultsOn&&Boolean(window.A5AdultDesk?.ageOk?window.A5AdultDesk.ageOk(q):q.age>=18);
     const children=window.FamilyGrowth?.profileChildren(e,q);
     const relations=ui.currentProfileRelationships(q.id,{viewerId:a.id,isMatchmaker:false});
     const marriage=e.state.marriages.find(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===q.id));
-    const preg=pregnancySummary(e,q,adultOn,marriage);
+    const preg=pregnancySummary(e,q,adultsOn,marriage);
     const spouse=marriage?(marriage.male.id===q.id?marriage.female:marriage.male):null;
     const ownMarriage=marriage&&[marriage.male.id,marriage.female.id].includes(a.id);
     const dossierBlock=(title,lines,empty)=>`<section class="n2-peer-record"><h3>${title}</h3>${
@@ -756,7 +758,7 @@
     const a=proxy?lookup(proxy.id):actor();
     if(!a)return selectSettingsActor(ui);
     if(proxy&&(!proxy.valid()||!playable(a)))return selectSettingsActor(ui);
-    const adultOn=a.age>=18&&window.HouseholdRelations?.adults?.(e)===true;
+    const adultOn=Boolean(window.A5AdultDesk?.ageOk?window.A5AdultDesk.ageOk(a):a.age>=18)&&window.HouseholdRelations?.adults?.(e)===true;
     const disclosureTool=window.RelationshipDisclosure,privateHistory=window.PrivateHistory;
     const beauty=window.M3Beauty,selfChoice=beauty?.selfDescription(a.id);
     const marriage=e.state.marriages.find(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(x=>x?.id===a.id));
@@ -1243,8 +1245,8 @@
         window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('夜','夜话与邂逅','情侣夜晚、陌生人',go('moments')),
         tile('邀','安排邀约','约日子出门','data-n2-life="invite"'),
         adult&&tile('婚','婚姻与隐情',esc(window.M3Marriage.status()),'data-m3-marriage'),
-        tile('邻','友邻与台账',adultOn?'友邻与第三者':'开启成人玩法','data-n2-section="neighbors"'),
-        tile('伴','私密伴侣','关系台账','data-n2-section="private-companion"'),
+        window.A5AdultDesk?.ageOk(a)&&tile('邻','友邻与台账',adultOn?'友邻与第三者':'开启成人玩法','data-n2-section="neighbors"'),
+        window.A5AdultDesk?.ageOk(a)&&tile('伴','私密伴侣','关系台账','data-n2-section="private-companion"'),
         tile('密','不能说的秘密',secrets?'已藏 '+secrets+' 条':'添加私有属性','id="n2UnspokenSecretsBtn"')]],
       ['town','县城探索',[
         tile('周','临江周记','七日挑战',go('week')),
@@ -1382,7 +1384,10 @@
       });
     }
     const adultOn=window.HouseholdRelations?.adults?.(e)===true;
-    const sub=ui.manageSubTab||'todo';
+    let sub=ui.manageSubTab||'todo';
+    if(ui.activeTab==='manage'&&['neighbors','private-companion','anonymous','outside','a5-desk'].includes(sub)&&!window.A5AdultDesk?.ageOk(a)){
+      ui.manageSubTab='todo';sub='todo';
+    }
     if(ui.activeTab==='manage'&&sub==='friends')window.AnonymousVenues?.reconcileFriends?.(e);
     const ownFriends=ui.activeTab==='manage'?personalFriendRows(e,a.id):[];
     const frCount=ownFriends.length;
@@ -1398,10 +1403,10 @@
     const nav=`<div class="county-choices n2-manage-nav">
       ${navBtn('todo','我的待办')}
       ${navBtn('friends','朋友 ('+frCount+')')}
-      ${navBtn('neighbors','友邻'+(nCount!=null?' ('+nCount+')':''))}
-      ${navBtn('private-companion','私密伴侣'+(adultOn?' ('+pcCount+')':''))}
-      ${navBtn('anonymous','匿名者'+(anonCount!=null?' ('+anonCount+')':''))}
-      ${navBtn('outside','第三者'+(outCount!=null?' ('+outCount+')':''))}
+      ${window.A5AdultDesk?.ageOk(a)?navBtn('neighbors','友邻'+(nCount!=null?' ('+nCount+')':'')):''}
+      ${window.A5AdultDesk?.ageOk(a)?navBtn('private-companion','私密伴侣'+(adultOn?' ('+pcCount+')':'')):''}
+      ${window.A5AdultDesk?.ageOk(a)?navBtn('anonymous','匿名者'+(anonCount!=null?' ('+anonCount+')':'')):''}
+      ${window.A5AdultDesk?.ageOk(a)?navBtn('outside','第三者'+(outCount!=null?' ('+outCount+')':'')):''}
       ${navBtn('monastic','出家 ('+monCount+')')}
       ${navBtn('radio','八卦电台')}
       ${window.A5AdultDesk?.ageOk(a)&&adultOn?navBtn('a5-desk','安排台'):''}

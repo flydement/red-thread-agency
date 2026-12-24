@@ -2,6 +2,9 @@
 
 (function () {
   const adult=person=>Number.isFinite(person?.age)&&person.age>=18;
+  // Same line as the adult desk: 18+, and 18-20 pupils stay out of adult play.
+  const pupil=/复读|在读学生|初中生|高中生|中学生/;
+  const grown=person=>adult(person)&&(person.age>=21||!pupil.test(String(person.job||'')));
   const values=['unknown','none','experienced'];
   const getEng=eng=>eng||window.GameEngine||null;
   const hasLegacyExperience=(person,eng)=>{
@@ -125,5 +128,5 @@
     return status(target,eng)==='experienced'?14:0;
   }
 
-  window.PrivateHistory={adult,values,isLocked,hasLegacyExperience,status,label,preferenceLabel,update,record,recordOne,recordMany,datingCount,datingTotal,energyQuote,chargeEnergy,concern};
+  window.PrivateHistory={adult,grown,values,isLocked,hasLegacyExperience,status,label,preferenceLabel,update,record,recordOne,recordMany,datingCount,datingTotal,energyQuote,chargeEnergy,concern};
 })();

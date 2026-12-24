@@ -43,6 +43,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     assert.deepEqual(await page.evaluate(()=>['hub-a','hub-pupil','hub-young'].map(id=>A5AdultDesk.ageOk(GameEngine.state.members.find(m=>m.id===id)))),[true,false,false]);
     await page.evaluate(()=>{N2.select(GameUI,'hub-pupil');GameUI.setTab('matchboard');});
     assert.equal(await page.locator('#pane-matchboard [data-n2-section="a5-desk"]').count(),0);
+    assert.equal(await page.locator('#pane-matchboard [data-n2-section="neighbors"]').count(),0);
+    assert.equal(await page.locator('#pane-matchboard [data-n2-section="private-companion"]').count(),0);
+    await page.evaluate(()=>{GameUI.setTab('manage');GameUI.manageSubTab='private-companion';GameUI.renderActiveTab();});
+    assert.equal(await page.locator('.n2-manage-nav [data-n2-section="private-companion"]').count(),0);
+    assert.equal(await page.locator('#privateCompanionDesk').count(),0);
     assert.deepEqual(errors,[]);await page.close();
   }console.log('PASS a5 life hub modules, stall purchase, desk link and age line');
   }finally{await browser.close();}
