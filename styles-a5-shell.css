@@ -254,13 +254,24 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .a5-moodday progress{width:100%;height:12px;accent-color:#b8282d}.a5-mood-letter{margin:0;padding:14px;border-left:3px solid #b8282d;border-radius:0 10px 10px 0;background:#fdf1ea;color:#3a1f18;line-height:1.85}
 /* A5.61 自由之夜 */
 .a5-free>p[role=status]:not(:empty){padding:10px 12px;border-radius:10px;background:#e2f1ec;color:#1d4a40;line-height:1.6}
-.a5-free .a5-tg-list button{min-height:48px}.a5-free-guests,.a5-free-ways{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0}
-.a5-free-guests label,.a5-free-ways label{min-height:48px;padding:9px 11px;border:1px solid #d9c39a;border-radius:10px;background:#fffdf8;color:#2c1a12;line-height:1.45}
-.a5-free-guests label:has(:checked),.a5-free-ways label:has(:checked){border-color:#b8282d;background:#fdeeea}.a5-free-guests small,.a5-free-ways small{display:block;color:#6b5140}
+.a5-free .a5-tg-list button{min-height:48px}.a5-free-guests,.a5-free-ways{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin:10px 0}
+.a5-free-types{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:8px 0}
+#m3Board .a5-free .county-opt{display:flex;align-items:flex-start;gap:8px;min-width:0;min-height:48px;margin:0;padding:9px 11px;box-sizing:border-box;border:1px solid #d9c39a;border-radius:10px;background:#fffdf8;color:#2c1a12;line-height:1.45}
+#m3Board .a5-free .county-opt input{flex:none;margin:3px 0 0}#m3Board .a5-free .county-opt span{min-width:0;overflow-wrap:anywhere}#m3Board .a5-free .county-opt small{display:block;color:#6b5140}#m3Board .a5-free .county-opt:has(:checked){border-color:#b8282d;background:#fdeeea}
+#m3Board .a5-free-types .county-opt{padding:8px 9px;gap:6px}
+.a5-free-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 12px;padding:4px;border-radius:12px;background:#efe4cf}
+.a5-free-tabs button{min-height:44px;border:0;border-radius:9px;background:transparent;color:#5a4030;font-weight:600}.a5-free-tabs button[aria-pressed=true]{background:#fffdf8;color:#962d2d;box-shadow:0 1px 3px #2c1a1226}
+.a5-free-state{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:#efe4cf;color:#2c1a12}.a5-free-state.is-on{background:#e2f1ec;color:#1d4a40}
+.a5-free-state small{display:block;margin-top:2px;color:inherit;line-height:1.45}.a5-free-state button{flex:none;min-width:84px;min-height:44px;margin:0}
+.a5-free-last{margin:8px 0 0;padding:9px 12px;border-left:3px solid #c08a2b;background:#fdf6e6;color:#3a2a12;line-height:1.55}
+#m3Board .a5-free-fold{margin-top:8px;padding:0;border:1px solid #e3d2b4;border-radius:12px;background:#fffaf0}
+.a5-free-fold>summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;box-sizing:border-box;cursor:pointer;color:#2c1a12;list-style:none}.a5-free-fold>summary::-webkit-details-marker{display:none}
+.a5-free-fold>summary span{margin-left:auto;color:#6b5140;font-size:13px;text-align:right}.a5-free-fold>summary::after{content:"";flex:none;width:7px;height:7px;border:solid #962d2d;border-width:0 2px 2px 0;transform:rotate(45deg)}.a5-free-fold[open]>summary::after{transform:rotate(-135deg)}
+.a5-free-fold>div{padding:0 12px 12px}#m3Board .a5-free-pair label{margin:0 0 10px}#m3Board .a5-free-page button{margin:0}.a5-free-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.a5-free-pair select{width:100%;box-sizing:border-box}
 .a5-free-page{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}.a5-free-page button,.a5-free select{min-height:44px}
-.a5-free-auto{margin-top:12px}.a5-free-log{list-style:none;margin:0;padding:0;display:grid;gap:8px}.a5-free-log li{padding:10px 12px;border-left:3px solid #b8282d;background:#fdf6ee;color:#3a1f18;line-height:1.7}.a5-free-log small{display:block;color:#6b5140}
-.a5-free-auto h4{margin:14px 0 4px}.a5-free-auto>.county-opt{display:block;min-height:48px;padding:9px 11px;border:1px solid #d9c39a;border-radius:10px;background:#fffdf8;color:#2c1a12}.a5-free-auto>.county-opt small{display:block;color:#6b5140}
-.a5-free input[type=number]{min-height:44px;width:100%;box-sizing:border-box}.a5-free-auto>.county-opt{margin-top:8px}
+.a5-free-log{list-style:none;margin:0;padding:0;display:grid;gap:8px}.a5-free-log li{padding:10px 12px;border-left:3px solid #b8282d;background:#fdf6ee;color:#3a1f18;line-height:1.7}.a5-free-log small{display:block;color:#6b5140}
+.a5-free-auto h4{margin:14px 0 4px}
+.a5-free input[type=number]{min-height:44px;width:100%;box-sizing:border-box}
 
 /* 沙盒「人口与离开」(A5.63) */
 #a5ResidentsSection .county-opt{display:block;min-height:48px;padding:9px 11px;border:1px solid #d9c39a;border-radius:10px;background:#fffdf8;color:#2c1a12;line-height:1.45}#a5ResidentsSection .county-opt:has(:checked){border-color:#b8282d;background:#fdeeea}#a5ResidentsSection .county-opt small{display:block;color:#6b5140}

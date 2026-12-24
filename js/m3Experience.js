@@ -179,7 +179,7 @@
       window.M3Settlement?.note(e,participants);
       for(const {a,b,qty} of harmonies.values())window.M3123Harmony?.encounter(e,a,b,qty);
       if(unique.size>1)window.N2Town?.noteRequestIntimacy?.(e,participants,activity);
-      quality?.notify();
+      if(!e.fastForwarding)quality?.notify(); // 批量结算不逐次弹评分
     }
   }
   function contestStats(e,id){
