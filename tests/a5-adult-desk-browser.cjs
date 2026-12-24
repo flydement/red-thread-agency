@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     const setup=await page.evaluate(()=>{
       const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
       const make=(id,name,age)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true}),id,name,age,status:'single',countyHouseholdPressure:false});
-      const adult=make('a5-adult','满龄甲',26),young=make('a5-young','未满乙',19),peer=make('a5-peer','满龄丙',28);
+      const adult=make('a5-adult','满龄甲',26),young=Object.assign(make('a5-young','复读乙',18),{job:'县中复读青年'}),peer=make('a5-peer','满龄丙',28);
       e.state.members=[adult,young,peer];e.state.friends=[];e.state.dating=[];e.state.marriages=[];
       N2.select(GameUI,adult.id);GameUI.setTab('manage');
       return {visible:A5AdultDesk.visible(),age:N2.actor().age,adults:CountyChronicle.data(e.state).adults};
@@ -21,7 +21,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     await page.waitForSelector('#pane-manage [data-n2-section="a5-desk"]',{timeout:15000});
     await page.click('#pane-manage [data-n2-section="a5-desk"]');
     await page.waitForSelector('.a5-desk',{timeout:15000});
-    assert.match(await page.locator('.a5-desk').innerText(),/安排台 · 满 21 岁/);
+    assert.match(await page.locator('.a5-desk').innerText(),/安排台 · 满 18 岁/);
     assert.match(await page.locator('.a5-desk').innerText(),/约法/);
     assert.match(await page.locator('.a5-desk').innerText(),/进入私约/);
     await page.click('[data-a5-tab="will"]');
@@ -111,7 +111,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       return {visible:A5AdultDesk.visible(),age:N2.actor().age,html:document.getElementById('pane-manage')?.innerHTML||''};
     });
     assert.equal(young.visible,false);
-    assert.equal(young.age,19);
+    assert.equal(young.age,18);
     assert.equal(await page.locator('#pane-manage [data-n2-section="a5-desk"]').count(),0);
     const office=await page.evaluate(()=>{
       N2.select(GameUI,'');

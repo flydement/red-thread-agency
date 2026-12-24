@@ -147,15 +147,16 @@
     profile.health174={overall:defaults,parts,cleanliness:{overall:defaults,parts:cleanParts},conditions:{},activeClinicQueue:[]};
     return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
   }
+  const rinsedScore=score=>bound(bound(score)+50);
   function cleanUp(profile,{freeDay,parts,full=false}={}){
     const old=profile.health174,raw=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
     const clean=raw.cleanliness&&typeof raw.cleanliness==='object'&&!Array.isArray(raw.cleanliness)?raw.cleanliness:{};
     const values={...clean.parts},next={...clean,parts:values};
     if(full){next.overall=defaults;for(const [key] of bodyParts)values[key]=defaults;}
     else if(Number.isSafeInteger(freeDay)){
-      next.overall=bound(bound(clean.overall)+50);
+      next.overall=rinsedScore(clean.overall);
       next.lastFreeBathDay=freeDay;
-      for(const [key] of bodyParts)values[key]=bound(bound(values[key])+50);
+      for(const [key] of bodyParts)values[key]=rinsedScore(values[key]);
     }else{
       const selected=new Set(parts||[]);
       for(const [key] of bodyParts)if(selected.has(key))values[key]=defaults;
@@ -541,5 +542,5 @@
     profile.health174={...profile.health174,activeClinicQueue:nextQueue};
     return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},advanced,completed,totalCost};
   }
-  window.M3174ProfileHealth=Object.freeze({read,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,restoreFull,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
+  window.M3174ProfileHealth=Object.freeze({read,rinsedScore,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,restoreFull,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
 })();

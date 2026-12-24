@@ -143,8 +143,8 @@
       ${isHost?`
         ${heritage?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3213HeritageHost">古城故事汇</button></div>`:''}
         ${oldTown?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3205OldTownHost">${oldTownOpen?'古城故事汇':'和沈老私下聊聊 · 解锁古城故事汇'}</button></div>`:''}
-        ${stageEntry?(actor.age>=21?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}Watch">只观看 · ${stageEntry[1]}</button><button type="button" class="btn-subtle" id="${stageEntry[0]}Perform">申请登台 · ${stageEntry[1]}</button></div>`:`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}">${stageEntry[1]}</button></div>`):''}
-        ${isHost&&actor.age>=21&&window.A5PlayRounds?.visible?.()?`<div class="county-choices"><button type="button" class="btn-subtle" id="a5VenueRound">本场所回合 · 满 21 岁</button></div>`:''}
+        ${stageEntry?(window.A5AdultDesk?.ageOk(actor)?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}Watch">只观看 · ${stageEntry[1]}</button><button type="button" class="btn-subtle" id="${stageEntry[0]}Perform">申请登台 · ${stageEntry[1]}</button></div>`:`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}">${stageEntry[1]}</button></div>`):''}
+        ${isHost&&window.A5AdultDesk?.ageOk(actor)&&window.A5PlayRounds?.visible?.()?`<div class="county-choices"><button type="button" class="btn-subtle" id="a5VenueRound">本场所回合 · 满 18 岁</button></div>`:''}
         ${streetGuide(ui,sc,npc)}
         ${row.helped===day?`<p class="n2-earned">今日已帮忙 · ${story.stamp}</p>`:
           `<div class="n2-replies"><h3>搭把手 · 收集「${story.stamp}」</h3>

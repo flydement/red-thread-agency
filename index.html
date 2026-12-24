@@ -24,11 +24,23 @@
   <link rel="stylesheet" href="styles-m390-nightclub.css?v=m3.205">
   <link rel="stylesheet" href="styles-m3101-controls.css?v=m3.205">
   <link rel="stylesheet" href="styles-m3109-life-plan.css?v=m3.205">
-  <link rel="stylesheet" href="styles-r4-town.css?v=r4.73" />
+  <link rel="stylesheet" href="styles-r4-daily.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-quick.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-growth.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-budget.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-career.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-enterprise.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-housing.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-week.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-community.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-polish.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-economy.css?v=a5.31" />
+  <link rel="stylesheet" href="styles-r4-town.css?v=a5.31" />
   <link rel="stylesheet" href="styles-m3-desk.css?v=r4.56" />
   <link rel="stylesheet" href="styles-r4-confirm.css?v=r4.75" />
+  <link rel="stylesheet" href="styles-r4-people.css?v=a5.31" />
   <link rel="stylesheet" href="styles-a5-adult.css?v=a5.29" />
-  <link rel="stylesheet" href="styles-a5-shell.css?v=a5.30" />
+  <link rel="stylesheet" href="styles-a5-shell.css?v=a5.31" />
 </head>
 <body>
   <div class="app-frame" id="appFrame">
@@ -42,7 +54,7 @@
           <path d="M15 22 L13 29 M21 22 L23 29" stroke="#f8e5b8" stroke-width="2.2" stroke-linecap="round" />
         </svg>
         <div class="brand-copy">
-          <span class="brand-title">红线事务所 <span id="gameVersion" style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:99px;background:rgba(184,37,42,0.12);color:var(--accent-red);vertical-align:middle;margin-left:3px;">A5.30 预览</span></span>
+          <span class="brand-title">红线事务所 <span id="gameVersion" style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:99px;background:rgba(184,37,42,0.12);color:var(--accent-red);vertical-align:middle;margin-left:3px;">A5.31 预览</span></span>
           <span id="rtSaveMode" class="county-mode" hidden>测试沙盒</span>
           <span class="brand-sub" id="topShopLevel">巷口小门面 · Lv.1 热心新红娘</span>
         </div>
@@ -78,6 +90,7 @@
       </div>
 
       <nav class="utility-nav" id="utilityNav" aria-label="游戏快捷入口">
+        <button type="button" class="nav-link nav-core r4101-workbench" id="m3Desk" aria-label="县城与个人工作台"><span class="nav-label-wide" aria-hidden="true">工作台</span><span class="nav-label-short" aria-hidden="true">工作台</span></button>
         <button type="button" class="nav-link nav-core" id="openCountyBtn" aria-label="社区周历">
           <span class="nav-label-wide" aria-hidden="true">社区周历</span><span class="nav-label-short" aria-hidden="true">周历</span>
         </button>
@@ -93,7 +106,6 @@
           <button type="button" class="nav-link" id="openPersonalSettingsBtn">个人设置</button>
           <button type="button" class="nav-link" id="openFormalSaveBtn">正式存档</button>
           <button type="button" class="nav-link" id="m3SyncOpen" hidden style="display:none">云存档同步</button>
-          <button type="button" class="nav-link" id="m3Desk">县城总览</button>
           <button type="button" class="nav-link" id="openHandbookBtn">红娘手账</button>
           <button type="button" class="nav-link" id="toggleAudioBtn" aria-pressed="false">音效：关</button>
         </div>
@@ -193,7 +205,7 @@
 
   <script src="js/config.js?v=a5.9"></script>
   <script src="js/portraitCatalog.js?v=m3.205"></script>
-  <script src="js/portraitSummer.js?v=m3.205"></script>
+  <script src="js/portraitSummer.js?v=a5.31"></script>
   <script src="js/portraitFit.js?v=m3.205"></script>
   <script src="js/m390Culture.js?v=m3.205"></script>
   <script src="js/a5Portraits.js?v=a5.9"></script>
@@ -215,12 +227,12 @@
   <script src="js/spousePregnancy.js?v=m3.205"></script>
   <script src="js/childCustody.js?v=m3.205"></script>
   <script src="js/neighborActivityCards.js?v=m3.205"></script>
-  <script src="js/neighborAffairs.js?v=a5.2"></script>
+  <script src="js/neighborAffairs.js?v=a5.31"></script>
   <script src="js/anonymousVenueCatalog.js?v=m3.205"></script>
   <script src="js/anonymousVenues.js?v=m3.205"></script>
   <script src="js/anonymousSandboxCleanup.js?v=m3.205"></script>
   <script src="js/anonymousLedger.js?v=a5.2"></script>
-  <script src="js/privateCompanion.js?v=a5.2"></script>
+  <script src="js/privateCompanion.js?v=a5.31"></script>
   <script src="js/relationshipDisclosure.js?v=m3.205"></script>
   <script src="js/marriageReconciliation.js?v=m3.205"></script>
   <script src="js/privateCompanionLetters.js?v=m3.205"></script>
@@ -231,11 +243,21 @@
   <script src="js/monasticLife.js?v=m3.205"></script>
   <script src="js/vendor/pako-2.1.0.min.js"></script>
   <script src="js/m3Storage.js?v=r4.50"></script>
-  <script src="js/engine.js?v=a5.2"></script>
+  <script src="js/r4DailyPanel.js?v=a5.31"></script>
+  <script src="js/r4TownSchedule.js?v=a5.31"></script>
+  <script src="js/r4QuickActions.js?v=a5.31"></script>
+  <script src="js/r4GrowthArchive.js?v=a5.31"></script>
+  <script src="js/r4LivingBudget.js?v=a5.31"></script>
+  <script src="js/r4CareerPath.js?v=a5.31"></script>
+  <script src="js/r4Enterprise.js?v=a5.31"></script>
+  <script src="js/r4Housing.js?v=a5.31"></script>
+  <script src="js/r4TownWeek.js?v=a5.31"></script>
+  <script src="js/r4CommunityProject.js?v=a5.31"></script>
+  <script src="js/engine.js?v=a5.31"></script>
   <script src="js/eventArt.js?v=m3.205"></script>
   <script src="js/neighborContracts.js?v=m3.205"></script>
   <script src="js/profileActivityStats.js?v=a5.28"></script>
-  <script src="js/ui.js?v=a5.24"></script>
+  <script src="js/ui.js?v=a5.31"></script>
   <script src="js/relationshipDesk.js?v=r4.62"></script>
   <script src="js/neighborAffairsUI.js?v=m3.205"></script>
   <script src="js/privateCompanionUI.js?v=m3.205"></script>
@@ -245,28 +267,29 @@
   <script src="js/batchMatch.js?v=r4.40"></script>
   <script src="js/ledgerBatch.js?v=r4.40"></script>
   <script src="js/dailyTodoAll.js?v=m3.205"></script>
-  <script src="js/n2.js?v=a5.28"></script>
+  <script src="js/r4PeopleFilters.js?v=a5.31"></script>
+  <script src="js/n2.js?v=a5.31"></script>
   <script src="js/n2Items.js?v=m3.205"></script>
-  <script src="js/n2Town.js?v=r4.74"></script>
+  <script src="js/n2Town.js?v=a5.31"></script>
   <script src="js/n2Talk.js?v=m3.211"></script>
   <script src="js/n2Desk.js?v=m3.205"></script>
   <script src="js/n2Life.js?v=r4.60"></script>
   <script src="js/n2Moments.js?v=m3.205"></script>
   <script src="js/n2Conversation.js?v=m3.205"></script>
-  <script src="js/n2Gossip.js?v=a5.4"></script>
+  <script src="js/n2Gossip.js?v=a5.31"></script>
   <script src="js/m3205OldTownStage.js?v=a5.2"></script>
   <script src="js/m3213HeritageStage.js?v=m3.214"></script>
   <script src="js/m3213HeritageTheatre.js?v=r4.51"></script>
   <script src="js/n2Growth.js?v=m3.205"></script>
-  <script src="js/n2Work.js?v=m3.205"></script>
+  <script src="js/n2Work.js?v=a5.31"></script>
   <script src="js/n2Relations.js?v=m3.205"></script>
   <script src="js/m3ArtGallery.js?v=m3.205"></script>
   <script src="js/m387ArtCatalog.js?v=m3.205"></script>
   <script src="js/m387ArtExhibit.js?v=m3.205"></script>
-  <script src="js/n2Street.js?v=a5.9"></script>
-  <script src="js/m3LifePlan.js?v=m3.205"></script>
+  <script src="js/n2Street.js?v=a5.31"></script>
+  <script src="js/m3LifePlan.js?v=a5.31"></script>
   <script src="js/m3Marriage.js?v=m3.205"></script>
-  <script src="js/m3Income.js?v=m3.205"></script>
+  <script src="js/m3Income.js?v=a5.31"></script>
   <script src="js/m386ExperienceDetails.js?v=a5.12"></script>
   <script src="js/m3Settlement.js?v=r4.32"></script>
   <script src="js/m3Experience.js?v=a5.13"></script>
@@ -278,7 +301,7 @@
   <script src="js/m394Theatre.js?v=a5.2"></script>
   <script src="js/m3PartnerInvites.js?v=r4.58"></script>
   <script src="js/m3Body.js?v=m3.220"></script>
-  <script src="js/m3174ProfileHealth.js?v=a5.20"></script>
+  <script src="js/m3174ProfileHealth.js?v=a5.31"></script>
   <script src="js/m3188BathCafe.js?v=a5.7"></script>
   <script src="js/m3Beauty.js?v=a5.10"></script>
   <script src="js/m3Clothing.js?v=r4.58"></script>
@@ -287,14 +310,14 @@
   <script src="js/m3StreetPlay.js?v=a5.2"></script>
   <script src="js/m3StreetStories.js?v=m3.205"></script>
   <script src="js/m3StreetCraft.js?v=m3.205"></script>
-  <script src="js/m3VenueInvites.js?v=a5.2"></script>
+  <script src="js/m3VenueInvites.js?v=a5.31"></script>
   <script src="js/m3NeonMeet.js?v=r4.60"></script>
   <script src="js/m389Nightclub.js?v=a5.2"></script>
   <script src="js/m3VenuePortrait.js?v=m3.205"></script>
   <script src="js/m3TeaTable.js?v=r4.60"></script>
   <script src="js/m3TeaEvenings.js?v=r4.60"></script>
   <script src="js/m3SaveRecovery.js?v=a5.2"></script>
-  <script src="js/m3Dossiers.js?v=1"></script>
+  <script src="js/m3Dossiers.js?v=a5.31"></script>
   <script src="js/m3Backups.js?v=r4.62"></script>
   <script src="js/m3Tools.js?v=r4.17"></script>
   <script src="js/r4Health.js?v=r4.65"></script>
@@ -308,12 +331,12 @@
   <script src="js/r4Autonomy.js?v=r4.56"></script>
   <script src="js/r4Worker.js?v=r4.33"></script>
   <script src="js/r4Domains.js?v=r4.17"></script>
-  <script src="js/r4TownProgress.js?v=r4.74"></script>
-  <script src="js/a5PlayRounds.js?v=a5.29"></script>
-  <script src="js/a5AdultDesk.js?v=a5.29"></script>
-  <script src="js/m3Desk.js?v=a5.2"></script>
+  <script src="js/r4TownProgress.js?v=a5.31"></script>
+  <script src="js/a5PlayRounds.js?v=a5.31"></script>
+  <script src="js/a5AdultDesk.js?v=a5.31"></script>
+  <script src="js/m3Desk.js?v=a5.31"></script>
   <script src="js/a5Shell.js?v=a5.30"></script>
-  <script src="js/main.js?v=a5.30"></script>
+  <script src="js/main.js?v=a5.31"></script>
   <script src="js/m3101PersonPicker.js?v=m3.205"></script>
   <script src="js/m3103PortraitPicker.js?v=m3.205"></script>
   <script src="js/m3112LedgerPages.js?v=m3.205"></script>

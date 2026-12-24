@@ -1,7 +1,7 @@
 'use strict';
 // A5.5 playable rounds: meets, interacts, gatherings, contests, family limits.
 (()=>{
-  const MIN_AGE=21;
+  const MIN_AGE=18;
   const E=()=>window.GameEngine,N=()=>window.N2,S=()=>E().state;
   const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
   const count=x=>Number.isSafeInteger(x)&&x>=0?x:0;
@@ -77,7 +77,8 @@
   const letterChoices={today:'今日处理',later:'改日再回',skip:'跳过并记下'};
   const urgeChoices={refuse:'拒绝这次冲动',ordinary:'改做普通往来',help:'寻求帮助',pause:'暂停一周',accept:'按冲动去开回合'};
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
-  const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE;
+  const pupil=/复读|在读学生|初中生|高中生|中学生/;
+  const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE&&!pupil.test(String(p.job||''));
   function actor(){return N()?.actor?.()||null;}
   function visible(p=actor()){return Boolean(p&&adultsOn()&&N()?.playable?.(p)&&ageOk(p)&&N()?.selectedId?.()===p.id);}
   const key=id=>'p:'+id;
@@ -235,7 +236,7 @@
   }
   function pickList(list,kind,empty){
     const rows=Array.isArray(list)?list:[];
-    if(!rows.length)return '<p class="item-desc">'+(empty||'暂无满 21 岁对象')+'</p>';
+    if(!rows.length)return '<p class="item-desc">'+(empty||'暂无满 18 岁对象')+'</p>';
     const pages=Math.max(1,Math.ceil(rows.length/PICK_PAGE));
     if(pickPage>=pages)pickPage=pages-1;
     if(pickPage<0)pickPage=0;
@@ -328,7 +329,7 @@
   }
   function gate(kind){
     const a=actor();
-    if(!visible(a))return '回合只对满 21 岁、已开启成人剧情的本人开放。';
+    if(!visible(a))return '回合只对满 18 岁、已开启成人剧情的本人开放。';
     if(N().isNearDeath?.(a.id))return '当前精力已濒死，今天不能开始回合。';
     if((N().getEnergy?.(a.id)??1)<=0)return '精力不足，今天不能开始回合。';
     if(paused())return '本周处于处理期，只保留谈心和普通往来。';
@@ -364,10 +365,10 @@
     const block=gate(meet);if(block)return bad(block);
     if(read().meets?.[meet]===S().day)return bad(spec.name+'今天已经处理过，明天可以再约。');
     const partner=currentPartner();
-    if((spec.partner==='join'||spec.partner==='swap'||spec.partner==='hide')&&!partner)return bad(spec.name+'需要当前有满 21 岁的现任伴侣。');
+    if((spec.partner==='join'||spec.partner==='swap'||spec.partner==='hide')&&!partner)return bad(spec.name+'需要当前有满 18 岁的现任伴侣。');
     if(partner&&(spec.partner==='join'||spec.partner==='swap'||spec.partner==='hide')){
       const p=person(partner.id);
-      if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+      if(!p||!ageOk(p))return bad('现任伴侣未满 18 岁，不能进入这项安排。');
     }
     if(spec.partner==='join'&&partnerSpace()>0)return bad('留白期内不能带着伴侣进入这项安排。');
     const out=transact(()=>{
@@ -389,7 +390,7 @@
     const settle=read().lastSettle;
     if(!settle?.reviewPending)return bad('当前没有待复盘的安排。');
     const peer=person(settle.peerId);
-    if(settle.peerId&&(!peer||!ageOk(peer)))return bad('复盘对象未满 21 岁，不能继续。');
+    if(settle.peerId&&(!peer||!ageOk(peer)))return bad('复盘对象未满 18 岁，不能继续。');
     return transact(()=>{
       const r=edit();
       r.rounds.current={id:'review-'+S().day,kind:'review',day:S().day,step:'setup',peerId:settle.peerId||'',status:'open'};
@@ -424,7 +425,7 @@
       });
     }
     if(action!=='again')return bad('请选择再约、改日、到此为止，或中途停下。');
-    if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁对象再约。');
+    if(!peer||!ageOk(peer))return bad('请选择一位满 18 岁对象再约。');
     const why=refuseReason(peer,accepted(actor().id)[0]||'hand',null,'review')||(read().lastSettle?.again===false?'上次体验不好，这两天不想再约':'');
     if(why){
       return transact(()=>{
@@ -467,9 +468,9 @@
     if(read().interacts?.[mode]===S().day)return bad(spec.name+'今天已经处理过，明天可以再来。');
     const partner=currentPartner();
     if(spec.needPartner){
-      if(!partner)return bad(spec.name+'需要当前有满 21 岁的现任伴侣。');
+      if(!partner)return bad(spec.name+'需要当前有满 18 岁的现任伴侣。');
       const p=person(partner.id);
-      if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁，不能进入这项互动。');
+      if(!p||!ageOk(p))return bad('现任伴侣未满 18 岁，不能进入这项互动。');
     }
     const out=transact(()=>{
       if(spec.size==='gather')seedGatherInbox();
@@ -477,7 +478,7 @@
       if(spec.size==='family')seedFamilyInbox();
       const r=edit();
       r.rounds.current={id:mode+'-'+S().day,kind:'interact',mode,day:S().day,step:'setup',peerId:spec.needPartner&&spec.size!=='swap'?(partner?.id||''):'',peerIds:[],venue:'',status:'open',partnerId:partner?.id||'',visibility:'private',withPartner:false,lateIds:[],leftIds:[],refusedIds:[],role:''};
-      return good(spec.size==='gather'?'已打开聚会。可发起或参加。参加者可拒绝、迟到或中途离开。':spec.size==='contest'?'已打开比赛。可报名或旁观。参加者可拒绝、弃权或中途退出。':spec.size==='family'?'已打开家庭聚会。可发起或参加。有人未满 21 岁就只做普通家庭往来。':spec.size==='share'?'已打开分享小三。带着伴侣和第三方一起参加交换。所有相关人都须满 21 岁且都同意。':spec.size==='swap'?'已打开交换。可选带伴侣参加。带上的伴侣必须满 21 岁并同意。各方都同意才开始。':spec.size==='manyToOne'?'已打开多对一。多名满 21 岁角色对应一名满 21 岁对象。可选带伴侣参加。所有人都要同意。':spec.size==='manyToMany'?'已打开多对多。双方各有多人。所有相关人都必须满 21 岁且都同意。':spec.size==='car'?'已打开车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。':spec.size==='place'?'已打开'+spec.name+'见面或同行。可选私约、公开同行或带伴侣。对方可拒绝或中途离开。':spec.size==='foreign'?'已打开与外国人的见面、同行或线上联络。可选私约、公开或带伴侣。对方可拒绝或中途离开。':spec.size==='elder'?'已打开与老年人的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':spec.size==='same'?'已打开与同性的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':spec.size==='job'?'已打开与不体面工作的人的见面、同行或谈心。双方都必须满 21 岁。对方可拒绝或中途离开。':'已进入'+spec.name+'。请选择场所和对象。对方可以拒绝，进行中也可以停下。');
+      return good(spec.size==='gather'?'已打开聚会。可发起或参加。参加者可拒绝、迟到或中途离开。':spec.size==='contest'?'已打开比赛。可报名或旁观。参加者可拒绝、弃权或中途退出。':spec.size==='family'?'已打开家庭聚会。可发起或参加。有人未满 18 岁就只做普通家庭往来。':spec.size==='share'?'已打开分享小三。带着伴侣和第三方一起参加交换。所有相关人都须满 18 岁且都同意。':spec.size==='swap'?'已打开交换。可选带伴侣参加。带上的伴侣必须满 18 岁并同意。各方都同意才开始。':spec.size==='manyToOne'?'已打开多对一。多名满 18 岁角色对应一名满 18 岁对象。可选带伴侣参加。所有人都要同意。':spec.size==='manyToMany'?'已打开多对多。双方各有多人。所有相关人都必须满 18 岁且都同意。':spec.size==='car'?'已打开车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。':spec.size==='place'?'已打开'+spec.name+'见面或同行。可选私约、公开同行或带伴侣。对方可拒绝或中途离开。':spec.size==='foreign'?'已打开与外国人的见面、同行或线上联络。可选私约、公开或带伴侣。对方可拒绝或中途离开。':spec.size==='elder'?'已打开与老年人的见面、同行或谈心。双方都必须满 18 岁。对方可拒绝或中途离开。':spec.size==='same'?'已打开与同性的见面、同行或谈心。双方都必须满 18 岁。对方可拒绝或中途离开。':spec.size==='job'?'已打开与不体面工作的人的见面、同行或谈心。双方都必须满 18 岁。对方可拒绝或中途离开。':'已进入'+spec.name+'。请选择场所和对象。对方可以拒绝，进行中也可以停下。');
     });
     if(out.ok&&extra.peerId){
       pickSel.peer=extra.peerId;
@@ -486,7 +487,7 @@
     return out;
   }
   function startUrge(){
-    if(!visible())return bad('性瘾状态只对满 21 岁、已开启成人剧情的本人开放。');
+    if(!visible())return bad('性瘾状态只对满 18 岁、已开启成人剧情的本人开放。');
     if(!urgeOn())return bad('当前没有记下性瘾状态。');
     if(openRound())return bad('还有未结束的回合，请先完成或取消。');
     return transact(()=>{
@@ -497,7 +498,7 @@
     });
   }
   function setUrge(on){
-    if(!visible())return bad('性瘾状态只对满 21 岁、已开启成人剧情的本人开放。');
+    if(!visible())return bad('性瘾状态只对满 18 岁、已开启成人剧情的本人开放。');
     return transact(()=>{
       const r=edit();
       if(on){
@@ -818,7 +819,7 @@
     }
     if(action==='invite'){
       const peer=N().lookup?.(extra.peerId);
-      if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
+      if(!peer||!ageOk(peer))return bad('请选择一位满 18 岁的已知对象。');
       if(desk()?.refusedToday?.(a,cur.venue||'practice',peer.id,'practice'))return bad('对方今天已谢绝，明天可以再约。');
       if(!accepted(peer.id).includes(cat)){
         return transact(()=>{
@@ -885,7 +886,7 @@
       if(cats.some(item=>!accepted(a.id).includes(item)))return bad('这项分类不在你的接受范围里。');
       const peer=extra.peerId?N().lookup?.(extra.peerId):null;
         if(extra.peerId){
-        if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
+        if(!peer||!ageOk(peer))return bad('请选择一位满 18 岁的已知对象。');
         const shared=mutualCats(cats,[peer.id]);
         if(!shared.length)return bad('所选分类都不在双方接受范围里。可改选已接受的分类，不会因此记为谢绝。');
         cats.splice(0,cats.length,...shared);
@@ -908,7 +909,7 @@
     return !blockedCats.includes(cat);
   }
   function refuseReason(peer,cat,spec,venueId){
-    if(!peer||!ageOk(peer)||!N().playable?.(peer))return '未满 21 岁或不可参加';
+    if(!peer||!ageOk(peer)||!N().playable?.(peer))return '未满 18 岁或不可参加';
     if(desk()?.refusedToday?.(actor(),venueId,peer.id,spec? 'meet':'round'))return '今天已谢绝';
     const prior=read().reviews?.[peer.id];
     if(prior&&prior.again===false&&Number(prior.day)>=S().day-2)return '上次体验不好，这两天不想再约';
@@ -919,7 +920,7 @@
   }
   function partnerRefuse(partner,cat,spec){
     const p=person(partner.id);
-    if(!p||!ageOk(p))return '伴侣未满 21 岁';
+    if(!p||!ageOk(p))return '伴侣未满 18 岁';
     if(partnerSpace()>0)return '留白期内伴侣安排不可用';
     if(!accepted(p.id).includes(cat))return '';
     if(spec.partner==='swap'){
@@ -978,11 +979,11 @@
     if(spec.partner==='join'){
       if(ids.filter(id=>id!==partner.id).length>spec.max)return bad('带着伴侣时最多再约一人。');
     }else if(others.length<needOthers||ids.length>spec.max+(spec.partner==='swap'?1:0)){
-      return bad(spec.name+'需要 '+spec.need+' 到 '+spec.max+' 位满 21 岁对象。');
+      return bad(spec.name+'需要 '+spec.need+' 到 '+spec.max+' 位满 18 岁对象。');
     }
     const people=ids.map(person);
-    if(people.some(p=>!p||!ageOk(p)))return bad('所有参与者都必须满 21 岁。');
-    if(spec.partner==='swap'&&ids.length!==3)return bad('交换伴侣需要现任和另外两位满 21 岁对象，且各方都要确认。');
+    if(people.some(p=>!p||!ageOk(p)))return bad('所有参与者都必须满 18 岁。');
+    if(spec.partner==='swap'&&ids.length!==3)return bad('交换伴侣需要现任和另外两位满 18 岁对象，且各方都要确认。');
     const shared=mutualCats(cats,ids);
     if(!shared.length)return bad('所选分类都不在各方接受范围里。只进行大家都接受的分类，不会因此记为谢绝。');
     cats.splice(0,cats.length,...shared);
@@ -1054,7 +1055,7 @@
     const cat=cats[0]||accepted(actor().id)[0]||'';
     if(!cats.length||cats.some(item=>!accepted(actor().id).includes(item)))return bad('这项分类不在你的接受范围里。');
     const peer=person(extra.peerId);
-    if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
+    if(!peer||!ageOk(peer))return bad('请选择一位满 18 岁的已知对象。');
     const shared=mutualCats(cats,[peer.id]);
     if(!shared.length)return bad('所选分类都不在双方接受范围里。可改选已接受的分类，不会因此记为谢绝。');
     cats.splice(0,cats.length,...shared);
@@ -1112,7 +1113,7 @@
       const invite=(read().onlineInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
       if(!invite)return bad('当前没有待处理的线上邀约。');
       const peer=person(invite.from);
-      if(!peer||!ageOk(peer))return bad('邀约对象未满 21 岁，不能接受。');
+      if(!peer||!ageOk(peer))return bad('邀约对象未满 18 岁，不能接受。');
       const cats=pickedCategories(extra);
       const cat=cats[0]||accepted(actor().id)[0];
       if(!cats.length||cats.some(item=>!accepted(actor().id).includes(item)))return bad('请选择你已接受的分类。');
@@ -1144,7 +1145,7 @@
       const mode=extra.mode||cur.mode||'private';
       if(!Object.hasOwn(onlineModes,mode))return bad('请选择私约、匿名或公开。');
       const peer=person(extra.peerId);
-      if(!peer||!ageOk(peer))return bad('请选择一位满 21 岁的已知对象。');
+      if(!peer||!ageOk(peer))return bad('请选择一位满 18 岁的已知对象。');
       const cats=pickedCategories(extra);
       const cat=cats[0]||'';
       if(!cats.length||cats.some(item=>!accepted(actor().id).includes(item)))return bad('请选择你已接受的分类。');
@@ -1290,7 +1291,7 @@
   function partnerBlock(partner,why){
     if(!partner)return {id:'',name:'现任',why:'没有现任伴侣'};
     const p=person(partner.id);
-    if(!p||!ageOk(p))return {id:partner.id,name:partner.name,why:'未满 21 岁'};
+    if(!p||!ageOk(p))return {id:partner.id,name:partner.name,why:'未满 18 岁'};
     const mode=window.HouseholdRelations?.openMode?.(p);
     if(mode==='no'||p.openRelationshipPreference===false)return {id:partner.id,name:partner.name,why};
     if(partnerSpace()>0)return {id:partner.id,name:partner.name,why:'留白期内不接受'};
@@ -1305,34 +1306,34 @@
     let otherIds=[...new Set((extra.otherIds||[]).filter(Boolean))];
     if(withPartner){
       if(spec.size!=='swap'&&spec.size!=='manyToOne'&&spec.size!=='manyToMany')return bad('这项互动不能带伴侣参加。');
-      if(!partner)return bad('带伴侣参加需要当前有满 21 岁的现任伴侣。');
+      if(!partner)return bad('带伴侣参加需要当前有满 18 岁的现任伴侣。');
       const mate=person(partner.id);
-      if(!mate||!ageOk(mate))return bad('带上的伴侣必须满 21 岁并同意。');
+      if(!mate||!ageOk(mate))return bad('带上的伴侣必须满 18 岁并同意。');
     }
     if(spec.size==='swap'){
       ids=ids.filter(id=>!partner||id!==partner.id);
-      if(ids.length!==2)return bad(withPartner?'带伴侣交换需要另外两位满 21 岁对象，各方都同意才开始。':'交换需要两位满 21 岁对象，各方都同意才开始。');
+      if(ids.length!==2)return bad(withPartner?'带伴侣交换需要另外两位满 18 岁对象，各方都同意才开始。':'交换需要两位满 18 岁对象，各方都同意才开始。');
       if(withPartner)ids=[partner.id,...ids];
     }else if(spec.size==='pair'){
-      if(ids.length!==1)return bad('双方互动需要正好一位满 21 岁对象。');
+      if(ids.length!==1)return bad('双方互动需要正好一位满 18 岁对象。');
     }else if(spec.size==='manyToOne'){
-      if(!targetId)return bad('多对一需要指定一位满 21 岁对象。');
+      if(!targetId)return bad('多对一需要指定一位满 18 岁对象。');
       const many=[...new Set((extra.peerIds||[]).filter(id=>id&&id!==targetId&&(!partner||id!==partner.id)))];
-      if(!withPartner&&many.length<1)return bad('多对一需要多名满 21 岁角色对应一名对象。请再选至少一位同行者。');
+      if(!withPartner&&many.length<1)return bad('多对一需要多名满 18 岁角色对应一名对象。请再选至少一位同行者。');
       ids=[...many,targetId];
       if(withPartner&&!ids.includes(partner.id))ids=[partner.id,...ids];
     }else if(spec.size==='manyToMany'){
       const own=[...new Set((extra.peerIds||[]).filter(id=>id&&(!partner||id!==partner.id)&&!otherIds.includes(id)))];
       otherIds=otherIds.filter(id=>id&&!own.includes(id)&&(!partner||id!==partner.id));
-      if(!withPartner&&own.length<1)return bad('多对多需要本方至少再有一位满 21 岁对象。');
-      if(otherIds.length<2)return bad('多对多需要对方至少两位满 21 岁对象。');
+      if(!withPartner&&own.length<1)return bad('多对多需要本方至少再有一位满 18 岁对象。');
+      if(otherIds.length<2)return bad('多对多需要对方至少两位满 18 岁对象。');
       ids=[...own,...otherIds];
       if(withPartner&&!ids.includes(partner.id))ids=[partner.id,...ids];
     }else if(ids.length<2||ids.length>4){
-      return bad('多方互动需要两位到四位满 21 岁对象，加上本人至少三人。');
+      return bad('多方互动需要两位到四位满 18 岁对象，加上本人至少三人。');
     }
     const people=ids.map(person);
-    if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参与者都必须是满 21 岁的已知对象。');
+    if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参与者都必须是满 18 岁的已知对象。');
     const refusals=[];
     if(withPartner){
       const row=partnerBlock(partner,spec.size==='swap'?'不同意交换':'不同意参加');
@@ -1397,7 +1398,7 @@
       const invite=(read().gatherInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
       if(!invite)return bad('当前没有待处理的聚会邀请。');
       const host=person(invite.from);
-      if(!host||!ageOk(host))return bad('发起人未满 21 岁，不能参加。');
+      if(!host||!ageOk(host))return bad('发起人未满 18 岁，不能参加。');
       return transact(()=>{
         const r=edit();
         const row=r.gatherInbox.find(x=>x&&x.id===invite.id);
@@ -1446,15 +1447,15 @@
     const withPartner=extra.withPartner===true||extra.withPartner==='yes';
     const partner=currentPartner();
     if(withPartner){
-      if(!partner)return bad('带伴侣参加聚会需要当前有满 21 岁的现任伴侣。');
+      if(!partner)return bad('带伴侣参加聚会需要当前有满 18 岁的现任伴侣。');
       const p=person(partner.id);
-      if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁，不能带去聚会。');
+      if(!p||!ageOk(p))return bad('现任伴侣未满 18 岁，不能带去聚会。');
     }
     let ids=[...new Set((extra.peerIds||[]).filter(Boolean))];
     if(withPartner&&partner&&!ids.includes(partner.id))ids=[partner.id,...ids];
-    if(!ids.length)return bad('请至少邀请一位满 21 岁的已知对象。');
+    if(!ids.length)return bad('请至少邀请一位满 18 岁的已知对象。');
     const people=ids.map(person);
-    if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参加者都必须是满 21 岁的已知对象。');
+    if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参加者都必须是满 18 岁的已知对象。');
     const acceptedIds=[],lateIds=[],refusedIds=[];
     if(withPartner&&partner){
       const reply=partnerSpace()>0?'refuse':guestGatherReply(person(partner.id));
@@ -1527,7 +1528,7 @@
       const invite=(read().contestInbox||[]).find(x=>x&&x.id===(extra.inviteId||cur.inviteId)&&x.status==='pending');
       if(!invite)return bad('当前没有待处理的比赛邀请。');
       const host=person(invite.from);
-      if(!host||!ageOk(host))return bad('发起人未满 21 岁，不能参加。');
+      if(!host||!ageOk(host))return bad('发起人未满 18 岁，不能参加。');
       return transact(()=>{
         const r=edit();
         const row=r.contestInbox.find(x=>x&&x.id===invite.id);
@@ -1600,9 +1601,9 @@
     if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
     const visibility=extra.visibility==='public'?'public':'private';
     const ids=[...new Set((extra.peerIds||[]).filter(Boolean))];
-    if(!ids.length)return bad('请至少邀请一位满 21 岁的已知对象。');
+    if(!ids.length)return bad('请至少邀请一位满 18 岁的已知对象。');
     const people=ids.map(person);
-    if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参加者都必须是满 21 岁的已知对象。');
+    if(people.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有参加者都必须是满 18 岁的已知对象。');
     const acceptedIds=[],refusedIds=[];
     for(const p of people){
       if(p.n2OutingPreference===false||desk()?.refusedToday?.(actor(),venueId,p.id,'contest'))refusedIds.push(p.id);
@@ -1671,7 +1672,7 @@
         const row=r.familyInbox.find(x=>x&&x.id===invite.id);
         if(row)row.status='accepted';
         r.rounds.current={...cur,step:'ongoing',inviteId:invite.id,peerId:host.id,peerIds:ids,venue:extra.venue||'teahouse',adultMode:adult,status:'open',role:'guest'};
-        return good(adult?'已参加家庭聚会。可以留下，也可以中途离开。':'已参加普通家庭往来。在场有人未满 21 岁，不出现成人选项。');
+        return good(adult?'已参加家庭聚会。可以留下，也可以中途离开。':'已参加普通家庭往来。在场有人未满 18 岁，不出现成人选项。');
       });
     }
     if(action==='leave'||action==='stop'){
@@ -1694,7 +1695,7 @@
       const adult=cur.adultMode===true&&familyAdultReady(ids);
       return transact(()=>{
         const names=ids.map(id=>person(id)?.name).filter(Boolean).join('、');
-        const result=(adult?'家庭聚会完成':'普通家庭往来完成')+' · '+(venues[cur.venue]?.name||cur.venue)+(names?' · '+names:'')+(adult?'':' · 在场有未满 21 岁，不记成人后果');
+        const result=(adult?'家庭聚会完成':'普通家庭往来完成')+' · '+(venues[cur.venue]?.name||cur.venue)+(names?' · '+names:'')+(adult?'':' · 在场有未满 18 岁，不记成人后果');
         finishRound({...cur,adultMode:adult},result,true);
         const r=edit();
         r.interacts.familyGather=S().day;
@@ -1733,15 +1734,15 @@
       const r=edit();
       r.rounds.current={...cur,step:'ongoing',venue:venueId,peerIds:acceptedIds,refusedIds,adultMode:adultNow,status:'open',role:'host'};
       const refuseText=refusedIds.length?refusedIds.map(id=>person(id)?.name).filter(Boolean).join('、')+'拒绝了。':'';
-      return good((adultNow?'家庭聚会已开始。':'普通家庭往来已开始。在场有人未满 21 岁，不出现成人选项、成人对话或成人后果。')+refuseText+'可以完成或中途离开。');
+      return good((adultNow?'家庭聚会已开始。':'普通家庭往来已开始。在场有人未满 18 岁，不出现成人选项、成人对话或成人后果。')+refuseText+'可以完成或中途离开。');
     });
   }
   function chooseShareThird(cur,action,extra){
     const partner=currentPartner();
-    if(!partner)return bad('分享小三需要当前有满 21 岁的现任伴侣。');
+    if(!partner)return bad('分享小三需要当前有满 18 岁的现任伴侣。');
     const mate=person(partner.id);
-    if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
-    if(!ageOk(actor()))return bad('所有相关人都必须满 21 岁。');
+    if(!mate||!ageOk(mate))return bad('现任伴侣未满 18 岁，不能进入这项安排。');
+    if(!ageOk(actor()))return bad('所有相关人都必须满 18 岁。');
     if(action==='leave'||action==='stop'){
       return transact(()=>{
         const r=edit();
@@ -1774,9 +1775,9 @@
     if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
     let ids=[...new Set((extra.peerIds||[]).concat(extra.peerId||[]).filter(Boolean))];
     ids=ids.filter(id=>id!==partner.id);
-    if(!ids.length)return bad('请至少选择一位满 21 岁的第三方。');
+    if(!ids.length)return bad('请至少选择一位满 18 岁的第三方。');
     const thirds=ids.map(person);
-    if(thirds.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有相关人都必须是满 21 岁的已知对象。');
+    if(thirds.some(p=>!p||!ageOk(p)||!N().known?.(p.id)))return bad('所有相关人都必须是满 18 岁的已知对象。');
     const refusals=[];
     const mode=window.HouseholdRelations?.openMode?.(mate);
     if(mode==='no'||mate.openRelationshipPreference===false||partnerSpace()>0||mate.n2OutingPreference===false){
@@ -1836,9 +1837,9 @@
     const partner=currentPartner();
     let ids=[];
     if(withPartner){
-      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      if(!partner)return bad('带伴侣需要当前有满 18 岁的现任伴侣。');
       const mate=person(partner.id);
-      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能上车。');
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 18 岁，不能上车。');
       ids=[partner.id];
       if(partnerSpace()>0||mate.n2OutingPreference===false){
         return transact(()=>{
@@ -1852,7 +1853,7 @@
       }
     }else{
       const peer=person(extra.peerId);
-      if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
+      if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 18 岁的已知对象。');
       ids=[peer.id];
       if(peer.n2OutingPreference===false){
         return transact(()=>{
@@ -1906,9 +1907,9 @@
     const partner=currentPartner();
     let ids=[];
     if(style==='partner'){
-      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      if(!partner)return bad('带伴侣需要当前有满 18 岁的现任伴侣。');
       const mate=person(partner.id);
-      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 18 岁，不能进入这项安排。');
       ids=[partner.id];
       if(partnerSpace()>0||mate.n2OutingPreference===false){
         return transact(()=>{
@@ -1922,7 +1923,7 @@
       }
     }else{
       const peer=person(extra.peerId);
-      if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
+      if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 18 岁的已知对象。');
       ids=[peer.id];
       if(peer.n2OutingPreference===false){
         return transact(()=>{
@@ -1997,9 +1998,9 @@
     }
     const partner=currentPartner();
     if(style==='partner'){
-      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      if(!partner)return bad('带伴侣需要当前有满 18 岁的现任伴侣。');
       const mate=person(partner.id);
-      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 18 岁，不能进入这项安排。');
       if(partnerSpace()>0||mate.n2OutingPreference===false){
         return transact(()=>{
           const r=edit();
@@ -2011,8 +2012,8 @@
       }
     }
     const peer=person(extra.peerId);
-    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
-    if(peer.isForeign!==true)return bad('这项安排只对接满 21 岁的外籍对象。');
+    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 18 岁的已知对象。');
+    if(peer.isForeign!==true)return bad('这项安排只对接满 18 岁的外籍对象。');
     if(peer.n2OutingPreference===false&&channel!=='online'){
       return transact(()=>{
         desk()?.noteRefusal?.(actor(),venueId,peer.id,'foreignMeet');
@@ -2064,7 +2065,7 @@
       });
     }
     if(action!=='invite')return bad('请发起见面、同行或谈心，或取消。');
-    if(!ageOk(actor()))return bad('双方都必须满 21 岁。');
+    if(!ageOk(actor()))return bad('双方都必须满 18 岁。');
     const channel=extra.channel==='talk'||extra.channel==='walk'?extra.channel:'meet';
     const style=extra.meetStyle==='public'||extra.meetStyle==='partner'?extra.meetStyle:'private';
     const venueId=extra.venue||spec.venues[0];
@@ -2072,9 +2073,9 @@
     if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
     const partner=currentPartner();
     if(style==='partner'){
-      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      if(!partner)return bad('带伴侣需要当前有满 18 岁的现任伴侣。');
       const mate=person(partner.id);
-      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 18 岁，不能进入这项安排。');
       if(partnerSpace()>0||mate.n2OutingPreference===false){
         return transact(()=>{
           const r=edit();
@@ -2086,9 +2087,9 @@
       }
     }
     const peer=person(extra.peerId);
-    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
-    if(elder&&Number(peer.age)<60)return bad('这项安排只对接满 21 岁且年满 60 岁的对象。');
-    if(!elder&&(!actor()?.gender||!peer.gender||actor().gender!==peer.gender))return bad('这项安排只对接满 21 岁的同性对象。');
+    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 18 岁的已知对象。');
+    if(elder&&Number(peer.age)<60)return bad('这项安排只对接满 18 岁且年满 60 岁的对象。');
+    if(!elder&&(!actor()?.gender||!peer.gender||actor().gender!==peer.gender))return bad('这项安排只对接满 18 岁的同性对象。');
     if(peer.n2OutingPreference===false&&channel!=='talk'){
       return transact(()=>{
         desk()?.noteRefusal?.(actor(),venueId,peer.id,cur.mode);
@@ -2153,7 +2154,7 @@
       });
     }
     if(action!=='invite')return bad('请发起见面、同行或谈心，或取消。');
-    if(!ageOk(actor()))return bad('双方都必须满 21 岁。');
+    if(!ageOk(actor()))return bad('双方都必须满 18 岁。');
     const channel=extra.channel==='talk'||extra.channel==='walk'?extra.channel:'meet';
     const style=extra.meetStyle==='public'||extra.meetStyle==='partner'?extra.meetStyle:'private';
     const venueId=extra.venue||'park';
@@ -2161,9 +2162,9 @@
     if(venues[venueId].period!=null&&S().period!==venues[venueId].period)return bad(venues[venueId].name+'只在晚上开放。');
     const partner=currentPartner();
     if(style==='partner'){
-      if(!partner)return bad('带伴侣需要当前有满 21 岁的现任伴侣。');
+      if(!partner)return bad('带伴侣需要当前有满 18 岁的现任伴侣。');
       const mate=person(partner.id);
-      if(!mate||!ageOk(mate))return bad('现任伴侣未满 21 岁，不能进入这项安排。');
+      if(!mate||!ageOk(mate))return bad('现任伴侣未满 18 岁，不能进入这项安排。');
       if(partnerSpace()>0||mate.n2OutingPreference===false){
         return transact(()=>{
           const r=edit();
@@ -2175,8 +2176,8 @@
       }
     }
     const peer=person(extra.peerId);
-    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
-    if(!roughJob(peer))return bad('这项安排只对接满 21 岁、当前从事不体面工作的对象。');
+    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 18 岁的已知对象。');
+    if(!roughJob(peer))return bad('这项安排只对接满 18 岁、当前从事不体面工作的对象。');
     if(peer.n2OutingPreference===false&&channel!=='talk'){
       return transact(()=>{
         desk()?.noteRefusal?.(actor(),venueId,peer.id,'jobMeet');
@@ -2254,7 +2255,7 @@
       peerId=partner.id;
     }
     const peer=person(peerId);
-    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 21 岁的已知对象。');
+    if(!peer||!ageOk(peer)||!N().known?.(peer.id))return bad('请选择一位满 18 岁的已知对象。');
     if(spec.anon&&peer.anonymousPreference===false){
       return transact(()=>{
         desk()?.noteRefusal?.(actor(),venueId,peer.id,cur.mode);
@@ -2293,9 +2294,9 @@
   function startPact(){
     const block=gate('pact');if(block)return bad(block);
     const partner=currentPartner();
-    if(!partner)return bad('伴侣约定需要当前有满 21 岁的现任伴侣。');
+    if(!partner)return bad('伴侣约定需要当前有满 18 岁的现任伴侣。');
     const p=person(partner.id);
-    if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁，不能进入约定。');
+    if(!p||!ageOk(p))return bad('现任伴侣未满 18 岁，不能进入约定。');
     if(read().pact?.status==='active')return bad('已有进行中的约定。可先停下，再另订。');
     return transact(()=>{
       const r=edit();
@@ -2320,7 +2321,7 @@
     const kind=extra.pact||'';
     if(!Object.hasOwn(pactKinds,kind))return bad('请选择共同出行、互相暂停或定期谈心。');
     const p=person(partner.id);
-    if(!p||!ageOk(p))return bad('现任伴侣未满 21 岁。');
+    if(!p||!ageOk(p))return bad('现任伴侣未满 18 岁。');
     if(partnerSpace()>0&&kind==='outing'){
       return transact(()=>{
         const r=edit();
@@ -2434,7 +2435,7 @@
   function markup(){
     const a=actor();
     if(!a)return '<p class="item-desc">请先选择居民。</p>';
-    if(!visible(a))return '<p class="item-desc">玩法回合只对满 21 岁且已开启成人剧情的本人开放。</p>';
+    if(!visible(a))return '<p class="item-desc">玩法回合只对满 18 岁且已开启成人剧情的本人开放。</p>';
     const cur=openRound(),follows=pendingFollow(),plan=read().plan;
     const cats=accepted(a.id);
     const peerList=peers();
@@ -2455,7 +2456,7 @@
           <button type="button" class="btn-subtle" data-a5-round="solo">独自练习</button>
           <button type="button" class="btn-subtle" data-a5-round="train">去培训</button>
           <button type="button" class="btn-subtle" data-a5-round="advanced">加练</button>
-          <div class="a5-pick"><p class="item-desc">约人</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+          <div class="a5-pick"><p class="item-desc">约人</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
           <button type="button" class="btn-subtle" data-a5-round="invite">提出邀约</button>
           <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
         </div>`;
@@ -2486,7 +2487,7 @@
           ${meetSummary(spec)}
           ${step===1?stepBlock(1,'选场所',chipPick('','data-a5-meet-venue',venueChoices(spec.venues),meetVenue,true)):''}
           ${step===2?stepBlock(2,'选分类',catPick('data-a5-meet-cat',venueCatsNow,meetCats)+'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-cat-all="data-a5-meet-cat">全选已接受分类</button><button type="button" class="btn-subtle" data-a5-cat-none="data-a5-meet-cat">清空分类</button><button type="button" class="btn-subtle" data-a5-meet-back="1">返回选场所</button></div>'):''}
-          ${step===3?stepBlock(3,'选对象','<div class="a5-pick">'+pickList(meetPeers,'meet','暂无满 21 岁对象')+'</div><div class="county-choices"><button type="button" class="btn-subtle" data-a5-meet-back="2">返回选分类</button></div>'):''}
+          ${step===3?stepBlock(3,'选对象','<div class="a5-pick">'+pickList(meetPeers,'meet','暂无满 18 岁对象')+'</div><div class="county-choices"><button type="button" class="btn-subtle" data-a5-meet-back="2">返回选分类</button></div>'):''}
           ${step===4?stepBlock(4,'看预计并确认',previewMarkup()+'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-meet-back="3">返回选对象</button></div>'):''}
           <div class="a5-sticky-actions">
             ${step===2?`<button type="button" class="btn-primary" data-a5-meet-next="3" ${meetCats.length?'':'disabled'}>下一步</button>`:''}
@@ -2500,7 +2501,7 @@
           ${chipPick('角色','data-a5-cos-role',Object.entries(cosplayRoles).map(([id,label])=>({id,label})))}
           ${chipPick('场所','data-a5-cos-venue',[{id:'online',label:'线上'},...Object.entries(venues).map(([id,v])=>({id,label:v.name}))])}
           ${catPick('data-a5-cos-cat',cats)}
-          <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+          <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
           <p class="item-desc">已装备：${ownedClothes().length?esc(ownedClothes().join('、')):'无'}</p>
           ${previewMarkup()}
           <div class="a5-sticky-actions">
@@ -2516,7 +2517,7 @@
             <button type="button" class="btn-subtle" data-a5-online-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待接受邀约。</p>'}
           ${chipPick('方式','data-a5-online-mode',Object.entries(onlineModes).map(([id,label])=>({id,label})))}
           ${catPick('data-a5-online-cat',cats)}
-          <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+          <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
           ${previewMarkup()}
           <div class="a5-sticky-actions">
             <button type="button" class="btn-primary" data-a5-online-invite disabled>确认并结算</button>
@@ -2547,7 +2548,7 @@
               </div>`;
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
-            body+=`<p class="item-desc">双方都必须满 21 岁。可发起见面、同行或谈心。可选私约、公开或带伴侣。对方可拒绝或中途离开。公开可能影响名声并引起闲话。</p>
+            body+=`<p class="item-desc">双方都必须满 18 岁。可发起见面、同行或谈心。可选私约、公开或带伴侣。对方可拒绝或中途离开。公开可能影响名声并引起闲话。</p>
               <label>方式 <select data-a5-job-channel><option value="meet">见面</option><option value="walk">同行</option><option value="talk">谈心</option></select></label>
               <label>形式 <select data-a5-job-style><option value="private">私约</option><option value="public">公开</option><option value="partner">带伴侣</option></select></label>
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
@@ -2568,7 +2569,7 @@
               </div>`;
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
-            body+=`<p class="item-desc">双方都必须满 21 岁。可发起见面、同行或谈心。可选私约、公开或带伴侣。对方可拒绝或中途离开。${spec.size==='elder'?'对象需年满 60 岁。':'对象需为同性。'}</p>
+            body+=`<p class="item-desc">双方都必须满 18 岁。可发起见面、同行或谈心。可选私约、公开或带伴侣。对方可拒绝或中途离开。${spec.size==='elder'?'对象需年满 60 岁。':'对象需为同性。'}</p>
               <label>方式 <select data-a5-kin-channel><option value="meet">见面</option><option value="walk">同行</option><option value="talk">谈心</option></select></label>
               <label>形式 <select data-a5-kin-style><option value="private">私约</option><option value="public">公开</option><option value="partner">带伴侣</option></select></label>
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
@@ -2590,11 +2591,11 @@
               </div>`;
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
-            body+=`<p class="item-desc">满 21 岁可与外籍对象发起见面、同行或线上联络。可选私约、公开或带伴侣。对方可拒绝或中途离开。语言不通时可改日再约。</p>
+            body+=`<p class="item-desc">满 18 岁可与外籍对象发起见面、同行或线上联络。可选私约、公开或带伴侣。对方可拒绝或中途离开。语言不通时可改日再约。</p>
               <label>方式 <select data-a5-foreign-channel><option value="meet">见面</option><option value="walk">同行</option><option value="online">线上联络</option></select></label>
               <label>形式 <select data-a5-foreign-style><option value="private">私约</option><option value="public">公开</option><option value="partner">带伴侣</option></select></label>
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
-              <div class="a5-pick"><p class="item-desc">外籍对象</p>${pickList(foreigners,'peer','暂无满 21 岁外籍对象')}</div>
+              <div class="a5-pick"><p class="item-desc">外籍对象</p>${pickList(foreigners,'peer','暂无满 18 岁外籍对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-foreign-invite>发起安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="later">改日再约</button>
@@ -2611,9 +2612,9 @@
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
           }else{
-            body+=`<p class="item-desc">满 21 岁可在${esc(spec.name)}发起见面或同行。可选私约、公开同行或带伴侣。对方可拒绝或中途离开。</p>
+            body+=`<p class="item-desc">满 18 岁可在${esc(spec.name)}发起见面或同行。可选私约、公开同行或带伴侣。对方可拒绝或中途离开。</p>
               <label>方式 <select data-a5-place-style><option value="private">私约</option><option value="public">公开同行</option><option value="partner">带伴侣</option></select></label>
-              <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-place-invite>发起${esc(spec.name)}安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2629,10 +2630,10 @@
               </div>`;
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
-            body+=`<p class="item-desc">满 21 岁可发起车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。</p>
+            body+=`<p class="item-desc">满 18 岁可发起车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。</p>
               ${chipPick('上车地点','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <label>方式 <select data-a5-car-mode><option value="private">私约</option><option value="partner">带伴侣</option></select></label>
-              <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-car-invite>发起车上安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2649,10 +2650,10 @@
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
             const thirds=peerList.filter(p=>p.id!==partner?.id);
-            body+=`<p class="item-desc">带着伴侣和第三方一起参加交换。所有相关人都必须满 21 岁且都同意。任一方可拒绝或中途停下。不会默认成功。</p>
+            body+=`<p class="item-desc">带着伴侣和第三方一起参加交换。所有相关人都必须满 18 岁且都同意。任一方可拒绝或中途停下。不会默认成功。</p>
               <p class="item-desc">现任：${esc(partner?.name||'无')}。伴侣会一并参加，不必另选。</p>
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
-              <div class="a5-pick"><p class="item-desc">第三方</p>${pickList(thirds,'share','暂无满 21 岁第三方')}</div>
+              <div class="a5-pick"><p class="item-desc">第三方</p>${pickList(thirds,'share','暂无满 18 岁第三方')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-share-invite>提出交换</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2662,7 +2663,7 @@
           const inbox=(read().familyInbox||[]).filter(x=>x&&x.status==='pending');
           const family=familyPool();
           if(cur.step==='ongoing'){
-            body+=`<p class="item-desc">${cur.adultMode?'家庭聚会':'普通家庭往来'}进行中 · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。${cur.adultMode?'可以完成或中途离开。':'在场有人未满 21 岁，只保留普通家庭往来。'}</p>
+            body+=`<p class="item-desc">${cur.adultMode?'家庭聚会':'普通家庭往来'}进行中 · ${esc(venues[cur.venue]?.name||'')} · ${esc((cur.peerIds||[]).map(id=>person(id)?.name).filter(Boolean).join('、'))}。${cur.adultMode?'可以完成或中途离开。':'在场有人未满 18 岁，只保留普通家庭往来。'}</p>
               <div class="county-choices">
                 <button type="button" class="btn-primary" data-a5-round="finish">完成</button>
                 <button type="button" class="btn-subtle" data-a5-round="leave">中途离开</button>
@@ -2670,7 +2671,7 @@
               </div>`;
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
-            body+=`<p class="item-desc">可发起或参加家庭聚会。可拒绝或中途离开。只要在场有任何人未满 21 岁，就只做普通家庭往来，不出现成人选项、成人对话或成人后果。</p>
+            body+=`<p class="item-desc">可发起或参加家庭聚会。可拒绝或中途离开。只要在场有任何人未满 18 岁，就只做普通家庭往来，不出现成人选项、成人对话或成人后果。</p>
               ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)}</span>
                 <button type="button" class="btn-subtle" data-a5-family-join="${esc(row.id)}">参加</button>
                 <button type="button" class="btn-subtle" data-a5-family-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待参加的家庭聚会邀请。</p>'}
@@ -2693,13 +2694,13 @@
               </div>`;
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
-            body+=`<p class="item-desc">满 21 岁可报名或旁观。可选公开或私下。私下比赛不能旁观。参加者可拒绝、弃权或中途退出。</p>
+            body+=`<p class="item-desc">满 18 岁可报名或旁观。可选公开或私下。私下比赛不能旁观。参加者可拒绝、弃权或中途退出。</p>
               ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)} · ${row.visibility==='public'?'公开':'私下'}</span>
                 <button type="button" class="btn-subtle" data-a5-contest-join="${esc(row.id)}">报名参加</button>
                 <button type="button" class="btn-subtle" data-a5-contest-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待处理的比赛邀请。</p>'}
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <label>形式 <select data-a5-contest-vis><option value="private">私下</option><option value="public">公开</option></select></label>
-              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 21 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 18 岁对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-contest-register>报名并邀请</button>
                 <button type="button" class="btn-subtle" data-a5-contest-watch>旁观公开比赛</button>
@@ -2718,14 +2719,14 @@
               </div>`;
           }else{
             const venueOpts=(spec.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
-            body+=`<p class="item-desc">满 21 岁可发起或参加聚会。可选公开或私下、带伴侣或不带。参加者可拒绝、迟到或中途离开。</p>
+            body+=`<p class="item-desc">满 18 岁可发起或参加聚会。可选公开或私下、带伴侣或不带。参加者可拒绝、迟到或中途离开。</p>
               ${inbox.map(row=>{const p=person(row.from);return `<div class="a5-row"><span>来自 ${esc(p?.name||row.from)} · ${row.visibility==='public'?'公开':'私下'}</span>
                 <button type="button" class="btn-subtle" data-a5-gather-join="${esc(row.id)}">参加</button>
                 <button type="button" class="btn-subtle" data-a5-gather-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待参加的聚会邀请。</p>'}
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <label>形式 <select data-a5-gather-vis><option value="private">私下</option><option value="public">公开</option></select></label>
               <label>伴侣 <select data-a5-gather-partner><option value="no">不带伴侣</option><option value="yes">带伴侣</option></select></label>
-              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 21 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 18 岁对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-gather-invite>发起聚会</button>
                 <button type="button" class="btn-subtle" data-a5-round="late">我可能迟到</button>
@@ -2743,32 +2744,32 @@
           const venueOpts=(spec?.venues||[]).map(id=>`<option value="${id}">${esc(venues[id].name)}</option>`).join('');
           const partnerPick=`<label>伴侣 <select data-a5-group-partner><option value="no">不带伴侣</option><option value="yes">带伴侣参加</option></select></label>`;
           if(spec?.size==='manyToOne'){
-            body+=`<p class="item-desc">多对一：多名满 21 岁角色对应一名满 21 岁对象。可选带伴侣参加。带上的伴侣必须满 21 岁并同意。所有人都要同意。任一方可拒绝或中途停下。不会默认成功。</p>
+            body+=`<p class="item-desc">多对一：多名满 18 岁角色对应一名满 18 岁对象。可选带伴侣参加。带上的伴侣必须满 18 岁并同意。所有人都要同意。任一方可拒绝或中途停下。不会默认成功。</p>
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               ${partnerPick}
-              <div class="a5-pick"><p class="item-desc">对应对象</p>${pickList(peerList,'target','暂无满 21 岁对象')}</div>
-              <div class="a5-pick"><p class="item-desc">多方一侧</p>${pickList(peerList,'interact','暂无满 21 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">对应对象</p>${pickList(peerList,'target','暂无满 18 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">多方一侧</p>${pickList(peerList,'interact','暂无满 18 岁对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-group-invite>发出邀请</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
           }else if(spec?.size==='manyToMany'){
-            body+=`<p class="item-desc">多对多：双方各有多人。所有相关人都必须满 21 岁且都同意。任一方可拒绝或中途停下。不会默认成功。</p>
+            body+=`<p class="item-desc">多对多：双方各有多人。所有相关人都必须满 18 岁且都同意。任一方可拒绝或中途停下。不会默认成功。</p>
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               ${partnerPick}
               <p class="item-desc">本方再选至少一人；带伴侣时本方可只带伴侣。</p>
-              <div class="a5-pick"><p class="item-desc">本方</p>${pickList(peerList,'own','暂无满 21 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">本方</p>${pickList(peerList,'own','暂无满 18 岁对象')}</div>
               <p class="item-desc">对方至少两人。</p>
-              <div class="a5-pick"><p class="item-desc">对方</p>${pickList(peerList,'other','暂无满 21 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">对方</p>${pickList(peerList,'other','暂无满 18 岁对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-group-invite>发出邀请</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
               </div>`;
           }else if(spec?.size==='swap'){
-            body+=`<p class="item-desc">交换：各方都满 21 岁且都同意才开始。可选带伴侣参加。带上的伴侣必须满 21 岁并同意。任一方可拒绝或中途停下。不会默认成功。</p>
+            body+=`<p class="item-desc">交换：各方都满 18 岁且都同意才开始。可选带伴侣参加。带上的伴侣必须满 18 岁并同意。任一方可拒绝或中途停下。不会默认成功。</p>
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               ${partnerPick}
-              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList.filter(p=>p.id!==partner?.id),'interact','暂无满 21 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList.filter(p=>p.id!==partner?.id),'interact','暂无满 18 岁对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-group-invite>发出邀请</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2776,7 +2777,7 @@
           }else{
             body+=`<p class="item-desc">${esc(spec?.name||'互动')} · 对方可以拒绝。${spec?.size==='multi'?'任一人拒绝则该次停止。':spec?.needPartner?'对象为现任伴侣。':''}</p>
             ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
-            ${spec?.size==='multi'||spec?.size==='pair'?`<div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 21 岁对象')}</div>`:spec?.needPartner?'':`<div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 21 岁对象')}</div>`}
+            ${spec?.size==='multi'||spec?.size==='pair'?`<div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 18 岁对象')}</div>`:spec?.needPartner?'':`<div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>`}
             <div class="a5-sticky-actions">
               <button type="button" class="btn-primary" data-a5-interact-invite>发出邀请</button>
               <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2808,7 +2809,7 @@
             </div>
             <div class="county-choices"><button type="button" class="btn-subtle" data-a5-venue-back="2">返回选分类</button></div>`)+leaveRow;
         }else if(venueMode==='peer'&&!pickSel.peer){
-          body+=stepBlock(3,'选对象',`<div class="a5-pick">${pickList(peerList,'peer','暂无满 21 岁对象')}</div>
+          body+=stepBlock(3,'选对象',`<div class="a5-pick">${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
             <div class="county-choices"><button type="button" class="btn-subtle" data-a5-venue-back="3">返回独自或约人</button></div>`)+leaveRow;
         }else{
           body+=stepBlock(4,'看预计并确认',`<p class="item-desc">${venueMode==='peer'?'对象：'+esc(person(pickSel.peer)?.name||'未选'):'独自完成'} · ${esc(catLabel(venuePicked))}</p>
@@ -2844,10 +2845,10 @@
       else if(roundGroup==='interact'){
         const section=interactSections.find(([id])=>id===interactSection)||interactSections[0];
         body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-interact-section="">返回互动分组</button></div>
-          <h3>${esc(section[1])} · 满 21 岁</h3><p class="item-desc">对方可以拒绝，也可以中途停下。</p>
+          <h3>${esc(section[1])} · 满 18 岁</h3><p class="item-desc">对方可以拒绝，也可以中途停下。</p>
           ${entryCards(section[2].map(id=>{const spec=interactModes[id];return {attr:'data-a5-interact',id,title:spec.name,hint:interactHint(id),disabled:interactBlocked(id),action:interactBlocked(id)?interactHint(id):'进入'};}))}`;
       }
-      else if(roundGroup==='people')body+=`${pickList(peerList,'peer','暂无满 21 岁对象')}${peopleActions()}`;
+      else if(roundGroup==='people')body+=`${pickList(peerList,'peer','暂无满 18 岁对象')}${peopleActions()}`;
       else if(roundGroup==='pact')body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-group="after">返回后续</button></div><h3>伴侣约定</h3>
         <p class="item-desc">${read().pact?.status==='active'?'进行中：'+esc(pactKinds[read().pact.kind]||read().pact.kind)+' · 随时可停下':'当前没有进行中的约定。双方自愿。'}</p>
         <div class="county-choices">

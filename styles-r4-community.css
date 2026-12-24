@@ -1,0 +1,9 @@
+.r490-project .r490-hero{background:#e6ede2;border-color:#b7c8b6}
+.r490-project progress{width:100%;height:.85rem;accent-color:#367d66}
+.r490-project .r490-current{border-color:#91b0a2;background:#f8f5eb}
+.r490-options,.r490-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.r490-options>div,.r490-badges>div{display:grid;gap:.35rem;align-content:start;padding:.55rem;border:1px solid #dfd2bd;border-radius:.55rem;background:#f9f4e9;min-width:0}
+.r490-options>div>button{width:100%;align-self:end}
+.r490-badges>div{text-align:center;color:#756557}.r490-badges>div.earned{background:#e2eee4;color:#25594b;border-color:#91b0a2}
+.r490-badges span{font-size:1.3em}
+@media(max-width:380px){.r490-options{grid-template-columns:1fr}}

@@ -1,0 +1,100 @@
+'use strict';
+// Owner-selected personal housing only. Rent is prepaid, never auto-renewed or financed.
+(()=>{
+ const E=()=>window.GameEngine,N=()=>window.N2;
+ const homes={
+   room:{name:'独立单间',desc:'基础家具、独立休息空间',rent:210,buy:6500,comfort:12,energy:4},
+   apartment:{name:'两居公寓',desc:'独立客厅和厨房，适合家庭日常生活',rent:420,buy:18000,comfort:26,energy:8},
+   courtyard:{name:'小院住宅',desc:'宽敞起居区与独立庭院',rent:700,buy:42000,comfort:42,energy:12}
+ };
+ const furniture={
+   bed:{name:'舒适床具',desc:'改善睡眠与休息',price:500,comfort:8,energy:5},
+   sofa:{name:'客厅沙发',desc:'提升日常休息品质',price:800,comfort:10,energy:3},
+   kitchen:{name:'厨房设备',desc:'更加便捷的居家生活',price:1200,comfort:12,energy:4}
+ };
+ const maxLevel=3,day=()=>E().state.day,money=n=>'¥'+Number(n||0).toLocaleString('zh-CN');
+ const fail=msg=>({ok:false,msg});
+ const validDay=v=>Number.isSafeInteger(v)&&v>=1;
+ function read(p){
+   const r=p?.r4Housing88;
+   if(!r||!Object.hasOwn(homes,r.home)||!['rent','own'].includes(r.mode)||!validDay(r.start)||r.mode==='rent'&&(!validDay(r.until)||r.until<=r.start))return null;
+   return {home:r.home,mode:r.mode,start:r.start,until:r.mode==='rent'?r.until:null,
+      upgrades:Object.fromEntries(Object.keys(furniture).map(k=>[k,Number.isInteger(r.upgrades?.[k])?Math.min(maxLevel,Math.max(0,r.upgrades[k])):0])),
+      lastRecovery:validDay(r.lastRecovery)?r.lastRecovery:0};
+ }
+ // The final paid rental night grants recovery when the next day starts.
+ function active(p,t=day()){const h=read(p);return !!h&&t>=h.start&&(h.mode==='own'||t<h.until);}
+ function benefits(h){
+   if(!h)return {comfort:0,energy:0};
+   const base=homes[h.home];
+   return {comfort:base.comfort+Object.entries(h.upgrades).reduce((n,[k,l])=>n+furniture[k].comfort*l,0),
+      energy:base.energy+Object.entries(h.upgrades).reduce((n,[k,l])=>n+furniture[k].energy*l,0)};
+ }
+ function recoverDay(e){
+   const s=e?.state;if(!validDay(s?.day)||s.day<=1)return;
+   let available;
+   for(const [key,p] of Object.entries(s.n2?.profiles||{})){
+     if(!p||!active(p,s.day-1))continue;
+     const h=read(p);if(h.lastRecovery>=s.day)continue;
+     available ||= new Set((N().people?.()||[]).map(x=>'p:'+x.id));
+     // Do not heal exhaustion, severe conditions, or any health value; only
+     // augment already-valid ordinary base energy recovery after existing daily recovery.
+     if(!available.has(key)){p.r4Housing88={...h,lastRecovery:s.day};continue;}
+     if(Number.isFinite(p.energy)&&p.energy>0&&p.energyDay===s.day)p.energy=Math.min(100,p.energy+benefits(h).energy);
+     p.r4Housing88={...h,lastRecovery:s.day};
+   }
+ }
+ function action(id,kind,key){
+   const e=E(),s=e.state,a=N().actor();
+   if(!a||N().selectedId()!==id||a.id!==id||!validDay(s.day)||!N().playable(a))return fail('当前角色不可用，请重新打开住所。');
+   const p=N().profile(id),h=read(p),on=active(p,s.day);
+   if(!['rent','buy','upgrade','leave'].includes(kind))return fail('无效的住所操作。');
+   const budget=window.R4LivingBudget?.read(p);
+   if(['rent','buy'].includes(kind)&&budget?.enabled&&budget.costs.housing>0)return fail('请先将生活预算的住房支出设为 0，避免重复扣费。');
+   if(kind==='leave'){
+     if(!h||h.mode!=='rent')return fail('仅租住房可以提前退租，费用不退。');
+     return window.M3VenueInvites.saveAction(e,()=>{delete p.r4Housing88;return {ok:true,msg:'已退租，剩余租金与升级不退款。'};},'保存失败，原住所未变。');
+   }
+   if(kind==='upgrade'){
+     if(!h||!on||!Object.hasOwn(furniture,key))return fail('需有有效住所才能添置家具。');
+     const level=h.upgrades[key],cost=furniture[key].price*(level+1);
+     if(level>=maxLevel)return fail('该家具已满级。');
+     if(p.personalBalance<cost)return fail('个人钱包余额不足。');
+     return window.M3VenueInvites.saveAction(e,()=>{
+       if(!N().pay(cost,id,{source:'personal',ledger:'housing'}))return fail('支付失败。');
+       p.r4Housing88={...h,upgrades:{...h.upgrades,[key]:level+1}};
+       return {ok:true,msg:'家具升级成功。'};
+     },'保存失败，金额与家具均未变动。');
+   }
+   if(!Object.hasOwn(homes,key))return fail('无效的住房选择。');
+   if(h?.mode==='own'&&(kind!=='buy'||homes[key].buy<=homes[h.home].buy))return fail('永久住房只可置换至更高档住房，不支持现金出售。');
+   if(on&&h?.mode==='rent'&&h.home!==key)return fail('当前租期仍有效，需先明确退租才能更换。');
+   const home=homes[key],exchange=h?.mode==='own',cost=kind==='rent'?home.rent:home.buy-(exchange?Math.floor(homes[h.home].buy*.6):0);
+   if(p.personalBalance<cost)return fail('个人钱包余额不足。');
+   return window.M3VenueInvites.saveAction(e,()=>{
+     if(!N().pay(cost,id,{source:'personal',ledger:'housing'}))return fail('支付失败。');
+     // Renewal or purchase of the same dwelling keeps furniture; a move starts anew.
+     const keep=h?.home===key||exchange;
+     p.r4Housing88={home:key,mode:kind==='rent'?'rent':'own',start:on?h.start:s.day,
+       until:kind==='rent'?(on?h.until:s.day)+7:null,
+       upgrades:keep?h.upgrades:Object.fromEntries(Object.keys(furniture).map(k=>[k,0])),
+       lastRecovery:keep?h.lastRecovery:0};
+     return {ok:true,msg:kind==='rent'?'已预付7天租金，无自动续租。':'已购入永久住房。'};
+   },'保存失败，个人钱包及住所均未变动。');
+ }
+ function render(body,ui){
+   if(!body||!N().actor())return;const a=N().actor(),s=E().state,id=a.id,p=N().profile(id),h=read(p),on=active(p,s.day),b=benefits(on?h:null);
+   const budget=window.R4LivingBudget?.read(p),blocked=!!budget?.enabled&&budget.costs.housing>0;
+   const renderedDay=s.day,valid=()=>body.isConnected&&E().state===s&&N().selectedId()===id&&s.day===renderedDay;
+   const btn=(kind,key,label,disabled=false)=>'<button type="button" class="btn-subtle" data-r488-action="'+kind+'" data-r488-key="'+key+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
+   body.innerHTML=`<section class="r488-housing"><h3>我的住所 · ${ui.escapeAttr(a.name)}</h3>
+   <p class="item-desc">个人钱包 · ${money(p.personalBalance)}。租住一次预付 7 天，不自动续租或借款；买房一次付款永久拥有，向更高档住房置换时原房价按60%抵扣，家具随迁（不支持现金出售）。当前租住房可续租或购入同址，提前退租不退款。</p>
+   <div class="r488-current r491-identity"><strong>${on?homes[h.home].name:h?'租期结束':'暂无已配置住所'}</strong><span>${on?(h.mode==='own'?'永久拥有':'剩余 '+(h.until-s.day)+' 天'):'不改变原存档状态或原有生活恢复'}</span><div class="r491-summary"><div><small>舒适度</small><b>${b.comfort}</b></div><div><small>夜间额外精力</small><b>+${b.energy}</b></div><div><small>家具等级合计</small><b>${on?Object.values(h.upgrades).reduce((n,v)=>n+v,0):0}/9</b></div></div><small>基础精力上限100，不治疗损伤或恢复耗尽状态。${on&&h.mode==='rent'?' 租期至第 '+(h.until-1)+' 天，续租7天 '+money(homes[h.home].rent)+'，不会自动扣费。':''}</small>${h?.mode==='rent'&&on?btn('leave','', '提前退租（不退款）'):''}</div>
+   ${blocked?'<p class="r488-warn">已开启生活预算的住房支出。请先设为 0，避免重复扣费。</p><button class="btn-subtle" data-r488-budget>去生活预算</button>':'<p class="item-desc">已配置住所时，生活预算的住房项须为0；交通和饮食预算照常运行。</p>'}
+   <h4>租赁与购房</h4><div class="r488-grid">${Object.entries(homes).map(([key,v])=>`<article><strong>${v.name}</strong><small>${v.desc}</small><small>舒适度 +${v.comfort} · 夜间精力 +${v.energy} · 日均租金 ${money(v.rent/7)}</small>${btn('rent',key,on&&h?.home===key?'续租7天 '+money(v.rent):'租7天 '+money(v.rent),blocked||h?.mode==='own'||on&&h.home!==key||p.personalBalance<v.rent)}${btn('buy',key,h?.mode==='own'&&v.buy>homes[h.home].buy?'置换补差 '+money(v.buy-Math.floor(homes[h.home].buy*.6)):'买房 '+money(v.buy),blocked||(h?.mode==='own'?v.buy<=homes[h.home].buy:on&&h.home!==key)||p.personalBalance<v.buy-(h?.mode==='own'?Math.floor(homes[h.home].buy*.6):0))}</article>`).join('')}</div>
+   <h4>添置家具</h4><div class="r488-grid">${Object.entries(furniture).map(([key,v])=>{const level=h?.upgrades[key]||0;return `<article><strong>${v.name} · ${level}/3</strong><small>${v.desc}</small><progress value="${level}" max="3" aria-label="家具等级"></progress><small>每级舒适度 +${v.comfort} · 夜间精力 +${v.energy}</small>${btn('upgrade',key,level>=maxLevel?'满级':'升级 '+money(v.price*(level+1)),!on||level>=maxLevel||p.personalBalance<v.price*(level+1))}</article>`}).join('')}</div></section>`;
+   body.querySelector('[data-r488-budget]')?.addEventListener('click',()=>{if(valid())window.M3Desk.open('budget');});
+   for(const b of body.querySelectorAll('[data-r488-action]'))b.onclick=()=>{if(!valid())return;b.disabled=true;const r=action(id,b.dataset.r488Action,b.dataset.r488Key);ui.toast(r.msg,r.ok?'jade':'warn');if(valid())render(body,ui);};
+ }
+ window.R4Housing={read,active,benefits,recoverDay,action,render};
+})();

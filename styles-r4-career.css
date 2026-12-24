@@ -1,0 +1,10 @@
+.r486-career{min-width:0;display:grid;gap:.65rem}
+.r486-career h3,.r486-career h4,.r486-career p{margin:0;overflow-wrap:anywhere}
+.r486-jobs,.r486-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.r486-row{min-width:0;border:1px solid #d8ccba;border-radius:.6rem;padding:.65rem;background:#f3ede0;display:grid;gap:.35rem;overflow-wrap:anywhere}
+.r486-row[hidden]{display:none}
+.r486-row small{color:#716257;line-height:1.45}
+.r486-career label{display:grid;gap:.35rem}
+.r486-career input{min-width:0;width:100%}
+.r486-career button{white-space:normal;min-width:0;overflow-wrap:anywhere}
+@media(max-width:340px){.r486-choices,.r486-jobs{grid-template-columns:1fr}}

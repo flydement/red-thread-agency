@@ -167,7 +167,7 @@
     }
     if(kind==='claim'&&active.complete){
       const undo=snapshotFields(p,['personalBalance','sideJob','sideJobReputation','sideJobHistory']);
-      if(!N().credit(active.pay,actorId,{source:'personal'}))return bad('个人钱包暂不能收款，可以稍后再领。');
+      if(!N().credit(active.pay,actorId,{source:'personal',ledger:active.id!=='canary'?'sidejob':undefined}))return bad('个人钱包暂不能收款，可以稍后再领。');
       const rep=reputation(p,day),before=pointsFor(rep,active.scene),after=Math.min(50,before+(active.unlock?2:1));
       p.sideJobReputation={...rep,[active.scene]:after};
       p.sideJobHistory=[{id:active.id,day,...(active.proBonus?{proBonus:true}:{}),...(active.bonus?{bonus:active.bonus}:{})},...v.history].slice(0,5);

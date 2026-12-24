@@ -1,0 +1,8 @@
+.r488-housing{min-width:0;display:grid;gap:.7rem}
+.r488-housing h3,.r488-housing h4,.r488-housing p{margin:0;overflow-wrap:anywhere}
+.r488-current,.r488-grid article{background:#f3ede0;border:1px solid #d8ccba;padding:.65rem;border-radius:.6rem;display:flex;flex-direction:column;gap:.4rem;min-width:0;overflow-wrap:anywhere}
+.r488-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.r488-housing small{color:#716257;line-height:1.45;font-size:.85rem}
+.r488-housing button{white-space:normal;min-width:0;overflow-wrap:anywhere}
+.r488-warn{color:#923b2c}
+@media(max-width:340px){.r488-grid{grid-template-columns:1fr}}
