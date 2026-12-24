@@ -15,6 +15,7 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8777';
     const s=e.state,m=s.marriages[0];
     m.male.name='前配偶甲';m.female.name='亲生母亲乙';
     m.male.isUnmarriedPregnant=m.female.isUnmarriedPregnant=false;
+    m.male.isForeign=m.female.isForeign=false; // a foreign ex-spouse would also set that preference
     m.children=[
       {id:'kid_'+(e.uid++),nickname:'小桥',gender:'m',birthYear:s.year,birthMonth:s.month},
       {id:'kid_'+(e.uid++),nickname:'小雨',gender:'f',birthYear:s.year,birthMonth:s.month},
@@ -52,6 +53,8 @@ const url=process.env.BASE_URL||'http://127.0.0.1:8777';
     const father=s.members.find(x=>x.id===f.father),mother=s.members.find(x=>x.id===f.mother);
     const make=(gender)=>Object.assign(e.generateRandomCharacter('park',{forceRandom:true,gender}),{status:'single',age:28,orientation:'heterosexual',job:'教师',dead:false,deceased:false,arrested:false,monastic:null,isMonk:false,isNun:false,isUnmarriedPregnant:false,hasKids:false,childrenCount:0});
     const stepMother=make('F'),stepFather=make('M');
+    // A random "foreign partners only" preference would rightly refuse these remarriages.
+    for(const x of [father,mother,stepMother,stepFather])x.favorsCrossBorderMarriage=false;
     s.members=[father,stepMother];
     const first=e.sandboxInstantMarry();
     s.members=[stepFather,mother];

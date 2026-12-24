@@ -71,7 +71,7 @@ vm.runInContext(fs.readFileSync('js/a5PlayRounds.js','utf8'),ctx,{filename:'js/a
 const R=window.A5PlayRounds;
 assert.equal(R.MIN_AGE,18);
 assert.equal(R.visible(adult),true);
-{const {age,job}=adult;adult.age=18;assert.equal(R.visible(adult),true);adult.job='县中复读青年';assert.equal(R.visible(adult),false);adult.age=17;adult.job='快递员';assert.equal(R.visible(adult),false);adult.age=age;adult.job=job;}
+{const {age,job}=adult;adult.age=18;assert.equal(R.visible(adult),true);adult.job='县中复读青年';assert.equal(R.visible(adult),false);adult.age=26;assert.equal(R.visible(adult),true);adult.age=17;adult.job='快递员';assert.equal(R.visible(adult),false);adult.age=age;adult.job=job;}
 state.n2.actorId='b';
 assert.equal(R.visible(),false);
 assert.match(R.start('park').msg,/满 18 岁/);

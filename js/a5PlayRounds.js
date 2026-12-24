@@ -78,7 +78,7 @@
   const urgeChoices={refuse:'拒绝这次冲动',ordinary:'改做普通往来',help:'寻求帮助',pause:'暂停一周',accept:'按冲动去开回合'};
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
   const pupil=/复读|在读学生|初中生|高中生|中学生/;
-  const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE&&!pupil.test(String(p.job||''));
+  const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE&&(p.age>=21||!pupil.test(String(p.job||'')));
   function actor(){return N()?.actor?.()||null;}
   function visible(p=actor()){return Boolean(p&&adultsOn()&&N()?.playable?.(p)&&ageOk(p)&&N()?.selectedId?.()===p.id);}
   const key=id=>'p:'+id;
