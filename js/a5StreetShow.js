@@ -39,11 +39,12 @@
   const fill=(t,a,b)=>t.replace(/\{([ab])\}/g,(_,k)=>k==='a'?a.name:b?.name||'');
   const raw=(e,id)=>e.state.a5Shows?.[id]||{};
   const used=(e,id)=>{const r=raw(e,id);return r.day===e.state.day&&Array.isArray(r.used)?r.used:[];};
-  const runOf=(e,id)=>{const r=raw(e,id).run;return r&&r.day===e.state.day&&SHOWS.some(x=>x.id===r.show)&&Array.isArray(r.answers)?r:null;};
+  const runOf=(e,id)=>{const r=raw(e,id).run;return r&&Number.isInteger(r.day)&&r.day>0&&r.day<=e.state.day&&SHOWS.some(x=>x.id===r.show)&&Array.isArray(r.answers)&&r.answers.length<3&&r.answers.every(v=>[0,1,2].includes(v))?r:null;};
   const stars=(e,id)=>{const d=raw(e,id).best||{};return SHOWS.filter(x=>Number.isInteger(d[x.id])).length;};
   const hash=t=>{let h=2166136261;for(const c of String(t))h=Math.imul(h^c.codePointAt(0),16777619)>>>0;h^=h>>>15;return Math.imul(h,2246822519)>>>0;};
   function beats(e,id,showId){
-    const seed=[id,e.state.day,showId].join(':');
+    const run=runOf(e,id);
+    const seed=[id,run?.show===showId?run.day:e.state.day,showId].join(':');
     return BEATS.map((b,i)=>[hash(seed+':'+i),b]).sort((x,y)=>x[0]-y[0]).slice(0,3).map(x=>x[1]);
   }
   const mates=(e,a)=>A().company(e,a).filter(c=>!c.why);
@@ -83,11 +84,21 @@
       return {ok:true,text:fill(x.s.open,x.a,c?.person),msg:'幕布拉开，三幕开始'};
     });
   }
+  function changeRun(e,id,action){
+    const r=runOf(e,id);
+    if(!r||!['solo','leave'].includes(action))return {ok:false,msg:'没有可调整的演出。'};
+    if(action==='solo'&&!r.mate)return {ok:false,msg:'当前已是单人演出。'};
+    return e.commitGameplay('relationship','streetShowChange',()=>{
+      save(e,id,{run:action==='solo'?{...r,mate:''}:null});
+      return {ok:true,msg:action==='solo'?'改为独演，保留之前的得分。':'已退场，本场不结算打赏。'};
+    });
+  }
   function play(e,id,style){
     const r=runOf(e,id);if(!r)return {ok:false,msg:'台上还没有开演。'};
     const x=check(e,id,r.show);if(x.msg)return {ok:false,msg:x.msg};
     if(![0,1,2].includes(style)||r.answers.length>2)return {ok:false,msg:'请选择一种演法。'};
     const c=r.mate?mates(e,x.a).find(m=>m.key===r.mate):null,all=beats(e,id,r.show),answers=[...r.answers,style],n=answers.length,hit=all[n-1].good===style;
+    if(r.mate&&!c)return {ok:false,msg:'搭档暂时无法同台，可以稍后再来或改为独演。'};
     const score=answers.filter((v,i)=>v===all[i].good).length;
     return e.commitGameplay('charge','streetShow',()=>{
       const line=hit?'满堂彩！':'反应平平。刚才的提示是「'+all[n-1].hint+'」，适合「'+STYLES[all[n-1].good]+'」。';
@@ -127,17 +138,28 @@
     const fan=met&&cast.find(x=>x.id===met),free=fan&&!(e.state.m3Flings||[]).some(f=>f.leadId===a.id)&&T().strangers(e,a,s.id==='shop'?'':s.id).some(x=>x.person.id===met);
     const name=id=>window.GAME_CONFIG.SCENES[id]?.shortName||id,stop=r?'':fresh(e,a.id,s.id),best=raw(e,a.id).best?.[s.id],now=r&&beats(e,a.id,s.id)[r.answers.length];
     const option=(v,label,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(label)+'</option>',lock=r?' disabled':'';
+    const missing=r&&r.mate&&!c;
+    const controls=r?'<p class="a5m-note">第 '+r.day+' 天开演 · 退场无打赏，不返还开场日场次。</p>'+
+      (missing?'<p class="a5n-stop">搭档暂时无法同台，可稍后再来。</p><button type="button" class="btn-jade" data-a5w-change="solo">改为独演 · 保留得分</button>':'')+
+      '<button type="button" class="btn-subtle" data-a5w-change="leave">放弃本场</button>':'';
     body.innerHTML='<div class="a5m-wrap" id="a5Show"><section class="a5m-hero">'+
       (list.length>1?'<label class="a5m-pick">'+(view==='watch'?'谁去看':'谁登台')+'<select id="a5ShowLead">'+list.map(x=>option(x.id,x.name+' · '+x.age+' 岁',x===a)).join('')+'</select></label>':'')+
       (fixed?'':'<label class="a5m-pick">街景<select id="a5ShowPlace"'+lock+'>'+open.map(x=>option(x.id,name(x.id)+' · '+x.title,x===s)).join('')+'</select></label>')+
-      (pals.length?'<label class="a5m-pick">'+(view==='watch'?'和谁一起看':'搭档')+'<select id="a5ShowMate"'+lock+'>'+option('','一个人',!c)+pals.map(x=>option(x.key,x.person.name+' · '+x.label,x===c)).join('')+'</select></label>':'')+
+      (pals.length&&!missing?'<label class="a5m-pick">'+(view==='watch'?'和谁一起看':'搭档')+'<select id="a5ShowMate"'+lock+'>'+option('','一个人',!c)+pals.map(x=>option(x.key,x.person.name+' · '+x.label,x===c)).join('')+'</select></label>':'')+
       '<p class="a5m-note">今天还可 '+Math.max(0,DAILY-used(e,a.id).length)+' 场 · 演过 '+stars(e,a.id)+' / '+SHOWS.length+' 出</p></section>'+result+(free?'<button type="button" class="btn-jade a5m-wide" data-a5w-meet>去后台认识'+esc(fan.name)+'</button>':'')+
       '<div class="a5m-seg" role="group" aria-label="小剧场方式">'+[['watch','只观看'],['perform','申请登台']].map(([k,t])=>'<button type="button" data-a5w-view="'+k+'" aria-pressed="'+(view===k)+'"'+(r&&k==='watch'?' disabled':'')+'>'+t+'</button>').join('')+'</div>'+
       '<article class="a5m-story is-open">'+(last?.scene===s.scene?'':window.A5NightScenes.art(s.scene))+'<header><strong>'+esc(s.title)+'</strong><small>'+(r?'第 '+(r.answers.length+1)+' / 3 幕':Number.isInteger(best)?'最好 '+best+' / 3':'还没演过')+'</small></header>'+
-      (r?'<p>'+esc(now.cue)+'</p><div class="a5m-choices">'+STYLES.map((x,i)=>'<button type="button" class="btn-subtle" data-a5w-play="'+i+'">'+esc(x)+'</button>').join('')+'</div>':
+      (r?controls+(missing?'':'<p>'+esc(now.cue)+'</p><div class="a5m-choices">'+STYLES.map((x,i)=>'<button type="button" class="btn-subtle" data-a5w-play="'+i+'">'+esc(x)+'</button>').join('')+'</div>'):
         '<p>'+esc(fill(s.open,view==='watch'?lit||{name:'台上的人'}:a))+'</p>'+(stop?'<p class="a5n-stop">'+esc(stop)+'</p>':view==='watch'?(cast.length?'<p class="a5m-note">想看谁来演？</p><div class="a5m-list">'+cast.map(q=>'<button type="button" class="a5m-person a5w-star" data-a5w-star="'+esc(q.id)+'" aria-pressed="'+(q===lit)+'"><span class="a5m-face">'+face(q)+'</span><span><strong>'+esc(q.name)+'</strong><small>'+esc(q.age+' 岁 · '+q.job)+'</small></span></button>').join('')+'</div>':'')+'<div class="a5m-choices"><button type="button" class="btn-primary" data-a5w-watch>'+(c?'一起':'')+'买票观看 · ¥'+TICKET+'</button></div>':
         '<p class="a5m-note">看观众的反应选演法，三幕最多 ¥'+TIPS[3]+'。</p><div class="a5m-choices"><button type="button" class="btn-primary" data-a5w-start>'+(c?'和'+esc(c.person.name)+'同台':'登台表演')+'</button></div>'))+'</article></div>';
     const run=out=>{met=out.ok&&out.star||'';last={scene:out.ok?out.scene:'',text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};render(body);if(out.ok)window.GameUI.renderAll?.();body.querySelector('.a5m-result')?.scrollIntoView({block:'nearest'});};
+    body.querySelectorAll('[data-a5w-change]').forEach(b=>b.onclick=async()=>{
+      const action=b.dataset.a5wChange;
+      if(action==='leave'&&!await window.GameUI.confirmDialog({title:'放弃本场？',message:'已演的幕次和打赏将清空，开场日场次不退还。',tone:'warn'}))return;
+      if(runOf(e,a.id)!==r)return;
+      mate='';
+      run(changeRun(e,a.id,action));
+    });
     const pick=(q,fn)=>{const x=body.querySelector(q);if(x)x.onchange=()=>{fn(x.value);last=null;met='';render(body);};};
     pick('#a5ShowLead',v=>{lead=v;mate='';});pick('#a5ShowPlace',v=>{at=v;});pick('#a5ShowMate',v=>{mate=v;});
     body.querySelectorAll('[data-a5w-play]').forEach(b=>b.onclick=()=>run(play(e,a.id,Number(b.dataset.a5wPlay))));
@@ -160,5 +182,5 @@
   function open(id=''){at=id;last=null;M().open('show');}
   // 从私密伴侣处进来：搭档已选好。
   function openWith(id,key){lead=id;mate=key;view='watch';open();}
-  window.A5StreetShow=Object.freeze({SHOWS,BEATS,beats,start,play,watch,castOf,label,openHost,openWith,render,open,has:id=>SHOWS.some(x=>x.id===id)});
+  window.A5StreetShow=Object.freeze({SHOWS,BEATS,beats,start,play,changeRun,watch,castOf,label,openHost,openWith,render,open,has:id=>SHOWS.some(x=>x.id===id)});
 })();

@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+let tips=0,pals=[{key:'buddy'}];
+global.window={M3Strangers:{leads:()=>[{name:'甲',id:'p'}]},HouseholdRelations:{adults:()=>true},
+  N2:{credit:n=>{tips+=n;return true}},A5StreetAffairs:{unlocked:()=>true,company:()=>pals}};
+require('../js/a5StreetShow.js');
+const t=window.A5StreetShow,e={state:{day:1},commitGameplay:(a,b,f)=>f(),saveGame(){}};
+assert.ok(t.start(e,'p','shop','buddy').ok);
+const beats=t.beats(e,'p','shop');
+assert.ok(t.play(e,'p',beats[0].good).hit);
+e.state=JSON.parse(JSON.stringify(e.state));
+e.state.day=2;
+assert.deepEqual(t.beats(e,'p','shop'),beats);
+pals=[];
+assert.equal(t.play(e,'p',0).ok,false);
+assert.ok(t.changeRun(e,'p','solo').ok);
+assert.ok(t.play(e,'p',beats[1].good).hit);
+assert.equal(t.play(e,'p',beats[2].good).score,3);
+assert.equal(t.play(e,'p',0).ok,false);
+assert.equal(tips,120);
+assert.ok(t.start(e,'p','shop').ok);
+assert.ok(t.changeRun(e,'p','leave').ok);
+assert.equal(t.start(e,'p','shop').ok,false);
+assert.equal(tips,120);
