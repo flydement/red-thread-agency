@@ -236,7 +236,7 @@
   }
   function pickList(list,kind,empty){
     const rows=Array.isArray(list)?list:[];
-    if(!rows.length)return '<p class="item-desc">'+(empty||'暂无满 18 岁对象')+'</p>';
+    if(!rows.length)return '<p class="item-desc">'+(empty||'暂无符合安排台条件的对象')+'</p>';
     const pages=Math.max(1,Math.ceil(rows.length/PICK_PAGE));
     if(pickPage>=pages)pickPage=pages-1;
     if(pickPage<0)pickPage=0;
@@ -2456,7 +2456,7 @@
           <button type="button" class="btn-subtle" data-a5-round="solo">独自练习</button>
           <button type="button" class="btn-subtle" data-a5-round="train">去培训</button>
           <button type="button" class="btn-subtle" data-a5-round="advanced">加练</button>
-          <div class="a5-pick"><p class="item-desc">约人</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
+          <div class="a5-pick"><p class="item-desc">约人</p>${pickList(peerList,'peer','暂无符合安排台条件的对象')}</div>
           <button type="button" class="btn-subtle" data-a5-round="invite">提出邀约</button>
           <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
         </div>`;
@@ -2487,7 +2487,7 @@
           ${meetSummary(spec)}
           ${step===1?stepBlock(1,'选场所',chipPick('','data-a5-meet-venue',venueChoices(spec.venues),meetVenue,true)):''}
           ${step===2?stepBlock(2,'选分类',catPick('data-a5-meet-cat',venueCatsNow,meetCats)+'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-cat-all="data-a5-meet-cat">全选已接受分类</button><button type="button" class="btn-subtle" data-a5-cat-none="data-a5-meet-cat">清空分类</button><button type="button" class="btn-subtle" data-a5-meet-back="1">返回选场所</button></div>'):''}
-          ${step===3?stepBlock(3,'选对象','<div class="a5-pick">'+pickList(meetPeers,'meet','暂无满 18 岁对象')+'</div><div class="county-choices"><button type="button" class="btn-subtle" data-a5-meet-back="2">返回选分类</button></div>'):''}
+          ${step===3?stepBlock(3,'选对象','<div class="a5-pick">'+pickList(meetPeers,'meet','暂无符合安排台条件的对象')+'</div><div class="county-choices"><button type="button" class="btn-subtle" data-a5-meet-back="2">返回选分类</button></div>'):''}
           ${step===4?stepBlock(4,'看预计并确认',previewMarkup()+'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-meet-back="3">返回选对象</button></div>'):''}
           <div class="a5-sticky-actions">
             ${step===2?`<button type="button" class="btn-primary" data-a5-meet-next="3" ${meetCats.length?'':'disabled'}>下一步</button>`:''}
@@ -2501,7 +2501,7 @@
           ${chipPick('角色','data-a5-cos-role',Object.entries(cosplayRoles).map(([id,label])=>({id,label})))}
           ${chipPick('场所','data-a5-cos-venue',[{id:'online',label:'线上'},...Object.entries(venues).map(([id,v])=>({id,label:v.name}))])}
           ${catPick('data-a5-cos-cat',cats)}
-          <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
+          <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无符合安排台条件的对象')}</div>
           <p class="item-desc">已装备：${ownedClothes().length?esc(ownedClothes().join('、')):'无'}</p>
           ${previewMarkup()}
           <div class="a5-sticky-actions">
@@ -2517,7 +2517,7 @@
             <button type="button" class="btn-subtle" data-a5-online-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待接受邀约。</p>'}
           ${chipPick('方式','data-a5-online-mode',Object.entries(onlineModes).map(([id,label])=>({id,label})))}
           ${catPick('data-a5-online-cat',cats)}
-          <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
+          <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无符合安排台条件的对象')}</div>
           ${previewMarkup()}
           <div class="a5-sticky-actions">
             <button type="button" class="btn-primary" data-a5-online-invite disabled>确认并结算</button>
@@ -2614,7 +2614,7 @@
           }else{
             body+=`<p class="item-desc">满 18 岁可在${esc(spec.name)}发起见面或同行。可选私约、公开同行或带伴侣。对方可拒绝或中途离开。</p>
               <label>方式 <select data-a5-place-style><option value="private">私约</option><option value="public">公开同行</option><option value="partner">带伴侣</option></select></label>
-              <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无符合安排台条件的对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-place-invite>发起${esc(spec.name)}安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2633,7 +2633,7 @@
             body+=`<p class="item-desc">满 18 岁可发起车上见面或同行。可选私约或带伴侣。对方可拒绝或中途下车。</p>
               ${chipPick('上车地点','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <label>方式 <select data-a5-car-mode><option value="private">私约</option><option value="partner">带伴侣</option></select></label>
-              <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无符合安排台条件的对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-car-invite>发起车上安排</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2700,7 +2700,7 @@
                 <button type="button" class="btn-subtle" data-a5-contest-decline="${esc(row.id)}">拒绝</button></div>`;}).join('')||'<p class="item-desc">当前没有待处理的比赛邀请。</p>'}
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <label>形式 <select data-a5-contest-vis><option value="private">私下</option><option value="public">公开</option></select></label>
-              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 18 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无符合安排台条件的对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-contest-register>报名并邀请</button>
                 <button type="button" class="btn-subtle" data-a5-contest-watch>旁观公开比赛</button>
@@ -2726,7 +2726,7 @@
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               <label>形式 <select data-a5-gather-vis><option value="private">私下</option><option value="public">公开</option></select></label>
               <label>伴侣 <select data-a5-gather-partner><option value="no">不带伴侣</option><option value="yes">带伴侣</option></select></label>
-              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 18 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无符合安排台条件的对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-gather-invite>发起聚会</button>
                 <button type="button" class="btn-subtle" data-a5-round="late">我可能迟到</button>
@@ -2747,8 +2747,8 @@
             body+=`<p class="item-desc">多对一：多名满 18 岁角色对应一名满 18 岁对象。可选带伴侣参加。带上的伴侣必须满 18 岁并同意。所有人都要同意。任一方可拒绝或中途停下。不会默认成功。</p>
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               ${partnerPick}
-              <div class="a5-pick"><p class="item-desc">对应对象</p>${pickList(peerList,'target','暂无满 18 岁对象')}</div>
-              <div class="a5-pick"><p class="item-desc">多方一侧</p>${pickList(peerList,'interact','暂无满 18 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">对应对象</p>${pickList(peerList,'target','暂无符合安排台条件的对象')}</div>
+              <div class="a5-pick"><p class="item-desc">多方一侧</p>${pickList(peerList,'interact','暂无符合安排台条件的对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-group-invite>发出邀请</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2758,9 +2758,9 @@
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               ${partnerPick}
               <p class="item-desc">本方再选至少一人；带伴侣时本方可只带伴侣。</p>
-              <div class="a5-pick"><p class="item-desc">本方</p>${pickList(peerList,'own','暂无满 18 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">本方</p>${pickList(peerList,'own','暂无符合安排台条件的对象')}</div>
               <p class="item-desc">对方至少两人。</p>
-              <div class="a5-pick"><p class="item-desc">对方</p>${pickList(peerList,'other','暂无满 18 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">对方</p>${pickList(peerList,'other','暂无符合安排台条件的对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-group-invite>发出邀请</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2769,7 +2769,7 @@
             body+=`<p class="item-desc">交换：各方都满 18 岁且都同意才开始。可选带伴侣参加。带上的伴侣必须满 18 岁并同意。任一方可拒绝或中途停下。不会默认成功。</p>
               ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
               ${partnerPick}
-              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList.filter(p=>p.id!==partner?.id),'interact','暂无满 18 岁对象')}</div>
+              <div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList.filter(p=>p.id!==partner?.id),'interact','暂无符合安排台条件的对象')}</div>
               <div class="county-choices">
                 <button type="button" class="btn-subtle" data-a5-group-invite>发出邀请</button>
                 <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2777,7 +2777,7 @@
           }else{
             body+=`<p class="item-desc">${esc(spec?.name||'互动')} · 对方可以拒绝。${spec?.size==='multi'?'任一人拒绝则该次停止。':spec?.needPartner?'对象为现任伴侣。':''}</p>
             ${chipPick('场所','data-a5-interact-venue',(venueOpts.match(/value="([^"]+)"/g)||[]).map(x=>({id:x.slice(7,-1),label:(venues[x.slice(7,-1)]||{}).name||x.slice(7,-1)})))}
-            ${spec?.size==='multi'||spec?.size==='pair'?`<div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无满 18 岁对象')}</div>`:spec?.needPartner?'':`<div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无满 18 岁对象')}</div>`}
+            ${spec?.size==='multi'||spec?.size==='pair'?`<div class="a5-pick"><p class="item-desc">选择对象</p>${pickList(peerList,'interact','暂无符合安排台条件的对象')}</div>`:spec?.needPartner?'':`<div class="a5-pick"><p class="item-desc">对象</p>${pickList(peerList,'peer','暂无符合安排台条件的对象')}</div>`}
             <div class="a5-sticky-actions">
               <button type="button" class="btn-primary" data-a5-interact-invite>发出邀请</button>
               <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
@@ -2809,7 +2809,7 @@
             </div>
             <div class="county-choices"><button type="button" class="btn-subtle" data-a5-venue-back="2">返回选分类</button></div>`)+leaveRow;
         }else if(venueMode==='peer'&&!pickSel.peer){
-          body+=stepBlock(3,'选对象',`<div class="a5-pick">${pickList(peerList,'peer','暂无满 18 岁对象')}</div>
+          body+=stepBlock(3,'选对象',`<div class="a5-pick">${pickList(peerList,'peer','暂无符合安排台条件的对象')}</div>
             <div class="county-choices"><button type="button" class="btn-subtle" data-a5-venue-back="3">返回独自或约人</button></div>`)+leaveRow;
         }else{
           body+=stepBlock(4,'看预计并确认',`<p class="item-desc">${venueMode==='peer'?'对象：'+esc(person(pickSel.peer)?.name||'未选'):'独自完成'} · ${esc(catLabel(venuePicked))}</p>
@@ -2848,7 +2848,7 @@
           <h3>${esc(section[1])} · 满 18 岁</h3><p class="item-desc">对方可以拒绝，也可以中途停下。</p>
           ${entryCards(section[2].map(id=>{const spec=interactModes[id];return {attr:'data-a5-interact',id,title:spec.name,hint:interactHint(id),disabled:interactBlocked(id),action:interactBlocked(id)?interactHint(id):'进入'};}))}`;
       }
-      else if(roundGroup==='people')body+=`${pickList(peerList,'peer','暂无满 18 岁对象')}${peopleActions()}`;
+      else if(roundGroup==='people')body+=`${pickList(peerList,'peer','暂无符合安排台条件的对象')}${peopleActions()}`;
       else if(roundGroup==='pact')body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-group="after">返回后续</button></div><h3>伴侣约定</h3>
         <p class="item-desc">${read().pact?.status==='active'?'进行中：'+esc(pactKinds[read().pact.kind]||read().pact.kind)+' · 随时可停下':'当前没有进行中的约定。双方自愿。'}</p>
         <div class="county-choices">
