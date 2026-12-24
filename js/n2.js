@@ -726,6 +726,7 @@
       <p class="item-desc">子女：${children?.atLeast?'至少 ':''}${children?.count??0} 位${children?.care?' · 共同照护 '+children.care+' 位':''}${spouse?' · 现任配偶：'+esc(spouse.name):''}${preg?' · 怀孕中（剩 '+preg.remaining+' 天）':''}</p>
       ${renderChildListFold(e,q,esc,adultOn)}
       ${marriage?`<p class="item-desc">婚姻满意度 ${marriage.satisfaction}/100 · 契合度 ${marriage.compatibility}/100</p>`:(()=>{const hf=window.N2Relations?.homeFamilyFor?.(e,q.id);return hf?.role==='public_third'?`<p class="item-desc">家庭归属：${esc(hf.marriage.male.name)}与${esc(hf.marriage.female.name)}的家（公开第三者）</p>`:'';})()}
+      ${window.A5Memory?.card(ui,q.id)||''}
       ${window.N2Conversation?.preferenceCard(q.id)||''}
       ${ui.renderProfilePersonalDetails(q)}
       <details class="profile-fold" id="n2PeerRecords"><summary>履历、当前关系与统计</summary>
@@ -747,6 +748,7 @@
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
       if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
     }));
+    window.A5Memory?.bind(ui);
     document.getElementById('n2PeerProfileChat').onclick=()=>{if(actor()?.id===a.id)contact(ui,q);};
     document.getElementById('n2PeerProfileConv').onclick=()=>{if(actor()?.id===a.id)window.N2Conversation.open(ui,q);};
     document.getElementById('n2PeerProfileInvite')?.addEventListener('click',()=>{if(actor()?.id===a.id)window.N2Life.open(ui,'invite','',q.id);});
@@ -1273,6 +1275,7 @@
     if(done&&!tasks.claimed)return ['todo','今日待办已完成','领取补贴 ¥45'];
     if(plan?.title.startsWith('今天 · 去签到'))return ['calendar',plan.title,plan.note];
     const mail=window.N2Life?.letter?.(id);if(mail)return ['inbox',mail.title,mail.note];
+    const owed=window.A5Memory?.owed();if(owed)return ['sorry','向'+owed.name+'道个歉','上次约好了没去，对方还在生气'];
     if(v&&v.overallCleanliness<50)return ['bathhouse','整洁度偏低，去澡堂',window.N2Street?.bathAdvice?.(id,v).text||'每天可免费冲洗一次'];
     if(energy>0&&energy<30)return ['hongxing','精力不足 30，去饭店','清粥免费，每天最多吃 5 次'];
     if(work&&!work.done)return ['work','今天还没上班','可赚 ¥'+work.wage];
@@ -1281,6 +1284,7 @@
   }
   function todayGo(ui,to){
     if(to==='todo'){ui.manageSubTab='todo';ui.setTab('manage');}
+    else if(to==='sorry'){const p=window.A5Memory.owed();if(p)openPeerProfile(ui,p.id);}
     else if(to==='calendar'||to==='inbox')window.N2Life.open(ui,to);
     else if(to==='work')window.N2Work?.open(ui);
     else window.N2Street.openShop(ui,to);

@@ -209,3 +209,11 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .a5-npc-list small{color:#6b5140}
 .a5-npc-list div{display:flex;flex-wrap:wrap;gap:6px}
 .a5-npc-list button{min-height:44px;padding:6px 12px}
+/* A5.52 记忆与情绪 */
+.a5-memory{margin:12px 0;padding:12px;border:1px solid #e3d2b4;border-radius:12px;background:#fffaf0}
+.a5-memory h3{margin:0 0 6px}.a5-memory h3 small{color:#6b5140;font-weight:400}
+.a5-memory ul{margin:0 0 6px;padding-left:18px}
+.a5-memory button,.a5-mind button{min-height:44px}
+.a5-mood{font-style:normal;padding:1px 8px;border-radius:999px;border:1px solid}
+.a5-mood.is-bad{background:#fbe5e3;color:#8e1b20}.a5-mood.is-good{background:#e2f1ec;color:#1d5a4f}
+.a5-mind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}

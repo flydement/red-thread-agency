@@ -118,7 +118,7 @@
       d.chatRounds={day:scope().day,pairs:{}};
     d.chatRounds.pairs[pairKey(a,id)]=rounds;
   }
-  const topicBlock=(p,t,value)=>value<t.min?'熟悉度 '+t.min+' 解锁':t.min&&p?.n2FollowupPreference===false?'对方暂不想深聊':'';
+  const topicBlock=(p,t,value)=>value<t.min?'熟悉度 '+t.min+' 解锁':t.min&&window.A5Memory?.block(p?.id)?'对方还在生气':t.min&&p?.n2FollowupPreference===false?'对方暂不想深聊':'';
   const rewardLimit=a=>N().conversationKing(a)?Object.keys(topics).length:2;
   const delta=(amount,id)=>amount?'熟悉度 +'+amount+'，现为 '+N().rapport(id)+'/100':'';
   function begin(id,key){
@@ -130,16 +130,18 @@
     const seed=[...String(p.id)].reduce((n,c)=>n+c.codePointAt(0),scope().day+scope().period);
     const index=Number.isSafeInteger(prior?.index)&&prior.index>=0?(prior.index+1)%t.scenes.length:seed%t.scenes.length;
     const rounds=readRounds(a,id),reward=!rounds.includes(key)&&rounds.length<rewardLimit(a)?Math.min(3,rounds.length+1):0;
+    const greet=window.A5Memory?.greet(id,!rounds.length)||{line:'',bonus:0,cut:1};
     const neighbor=firstChatAttempt(a,p),turn=t.scenes[index],repeatBoost=!reward&&before<100&&N().conversationKing(a);
     let tidyPenalty=0;
     if(reward||repeatBoost){
-      const out=N().talk(p,{limit:reward===1?12:reward===2?5:3,affection:reward===1});
+      const out=N().talk(p,{limit:Math.max(1,Math.floor((reward===1?12:reward===2?5:3)/greet.cut)),affection:reward===1});
       if(!out.ok)return out;
       tidyPenalty=out.tidyPenalty||0;
       if(reward)recordRound(a,id,[...rounds,key]);
     }else N().personalProgress('chat');
     const neighborGain=neighbor();
-    const prefix=key==='daily'&&index===0?(weatherReply[scope().weather]||''):'';
+    if(greet.bonus)N().gainRapport(id,greet.bonus,{affection:false});
+    const prefix=greet.line||(key==='daily'&&index===0?(weatherReply[scope().weather]||''):'');
     const entry=remember(a,p,{key,index,ask:turn.ask,say:prefix+turn.say,reward});
     const gain=N().rapport(id)-before;
     return {ok:true,entry,gain,neighborGain,rapport:N().rapport(id),msg:[
@@ -258,7 +260,8 @@
     const a=N().actor(),p=live(id),value=N().rapport(id),turn=last(id);
     const rounds=a?readRounds(a,id):[],choices=topics[turn?.key]&&topicBlock(p,topics[turn.key],value)?[]:replies(turn);
     const cap=rewardLimit(a);
-    return `${choices.length?`<div class="n2-replies"><h3>我会这样接话</h3>${choices.map(([label,tone],i)=>
+    const mind=window.A5Memory?.tag(id)||'';
+    return `${mind?`<p class="a5-mind">对方现在 ${mind}${window.A5Memory.block(id)?'<button type="button" class="btn-subtle" data-a5-mind>去道歉</button>':''}</p>`:''}${choices.length?`<div class="n2-replies"><h3>我会这样接话</h3>${choices.map(([label,tone],i)=>
       `<button type="button" class="n2-choice m328-reply" data-n2-reply-line="${i}" data-n2-seq="${Number(turn.seq)}"><span>${label}<small>${tones[tone]}</small></span></button>`).join('')}</div>`:''}
       <section class="m328-topics" aria-label="街坊话题"><p class="m328-chat-rule"><strong>今日话题加成 ${Math.min(rounds.length,cap)}/${cap}</strong><span>${cap>2?'交流王者：重复聊同一个话题也能加熟悉度，最高 100。':'同一对每天两个不同话题有加成，之后仍可聊天。'}</span></p>
       <div class="n2-topics">${Object.entries(topics).map(([key,t])=>{
@@ -280,6 +283,7 @@
       }
       reopen(result);
     }
+    root.querySelector('[data-a5-mind]')?.addEventListener('click',()=>N().openPeerProfile(ui,id));
     root.querySelectorAll('[data-n2-say]').forEach(b=>b.onclick=()=>run(()=>begin(id,b.dataset.n2Say)));
     root.querySelectorAll('[data-n2-reply-line]').forEach(b=>b.onclick=()=>run(()=>reply(id,Number(b.dataset.n2Seq),Number(b.dataset.n2ReplyLine))));
   }
