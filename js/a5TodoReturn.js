@@ -23,8 +23,10 @@
   document.addEventListener('click',event=>{
     if(!ui()||!state()||!(event.target instanceof Element)||pill.contains(event.target))return;
     const root=event.target.closest(source),el=event.target.closest('button,[role=button]'),shot=root&&el?snap(el):null;
-    // 等按钮自己的处理跑完，再看有没有离开原来的页。
-    setTimeout(()=>{
+    // 按钮自己的处理跑完就在同一次点击里判断；点击被拦下、没有冒泡上来时，下一步再补判。
+    let judged=false;
+    const judge=()=>{
+      if(judged)return;judged=true;window.removeEventListener('click',judge);
       if(!ui()||!state())return;
       if(shot&&same(shot)&&away(shot)){
         from=shot;pill.hidden=false;
@@ -34,7 +36,8 @@
           window.scrollTo({top:Math.max(0,desk.getBoundingClientRect().top+window.scrollY-56),behavior:'instant'});
         },70);
       }else if(from&&(!same(from)||!away(from)))forget();
-    },0);
+    };
+    window.addEventListener('click',judge);setTimeout(judge,0);
   },true);
   pill.querySelector('[data-stay]').onclick=forget;
   pill.querySelector('[data-back]').onclick=()=>{
