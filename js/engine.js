@@ -352,6 +352,7 @@
         }
       };
 
+      window.M3MonthlyReport?.ensure(this.state);
       // 载入3张亲戚介绍的初始会员卡（2女1男：林晓薇、周建军、苏晴）
       cfg.HANDCRAFTED_CHARACTERS.filter(c => c.starter).forEach((tpl) => {
         const ch = this.instantiateCharacter(tpl, true);
@@ -620,6 +621,7 @@
             if (!Array.isArray(parsed.r453Ledger?.rows)) {
               parsed.r453Ledger = {income:parsed.stats.totalIncome,expense:parsed.stats.totalExpense,rows:[],partial:true};
             }
+            window.M3MonthlyReport?.ensure(parsed, true);
             this.state = parsed;
             this.uid = nextUid;
             this.restoreLegacyFriendApplications129();

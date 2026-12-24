@@ -1,4 +1,7 @@
 # 红线事务所 · 临江县婚介所 (Red Thread Agency)
+
+[A5 总进度与下次续做入口](docs/a5/STATUS.md) · [分批优化与验收](docs/a5/optimization.md)
+
 [R4.58–65 稳定性变更与验收](docs/r4/58-65/README.md) · [R4.66–74 县城手账玩法](docs/r4/66-74/README.md) · [R4.75 统一确认弹层](docs/r4/75/README.md) · [早期 R4.12–19](docs/r4/README.md)
 
 

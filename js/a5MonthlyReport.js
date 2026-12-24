@@ -9,9 +9,9 @@
     dates:num(s.m3Activity?.dates),registers:num(s.m3Activity?.registers)});
   const fresh=(s,partial)=>({...counters(s),reasons:{},partial});
   const valid=m=>m&&typeof m==='object'&&m.base&&typeof m.base==='object';
-  function ensure(s){
+  function ensure(s,partial=s.day>1){
     // 新游戏第一天是完整月份，旧档从升级当天开始统计。
-    if(!valid(s.m3Monthly))s.m3Monthly={base:fresh(s,s.day>1),rows:[]};
+    if(!valid(s.m3Monthly))s.m3Monthly={base:fresh(s,partial),rows:[]};
     if(!Array.isArray(s.m3Monthly.rows))s.m3Monthly.rows=[];
     return s.m3Monthly;
   }
@@ -35,11 +35,11 @@
     s.m3Monthly={base:fresh(s,false),rows:[row,...store.rows].slice(0,MAX_ROWS)};
     return row;
   }
-  function advice(r){
+  function advice(r,live=true){
     const out=[];
     if(r.expense>r.income)out.push('本月入不敷出，先放缓装修和进修，多跟进快成的几对。');
     if(r.divorces)out.push('有 '+r.divorces+' 户离婚，优先回访满意度偏低的家庭，退费会吃掉利润。');
-    if(r.risky)out.push('目前有 '+r.risky+' 户满意度低于 45，建议尽快调解。');
+    if(r.risky)out.push(live?'目前有 '+r.risky+' 户满意度低于 45，建议尽快调解。':'当月末有 '+r.risky+' 户满意度低于 45。');
     if(r.breakups>r.deals)out.push('分手多于成单，牵线前先摸清脾性，并多看契合度。');
     if(r.dates<4)out.push('约会只有 '+r.dates+' 次，多挑风向带约会加成的日子安排见面。');
     if(!r.registers)out.push('没有新会员建档，可去街区寻访或在客流加成日开门接单。');
@@ -54,12 +54,12 @@
       bar('收入',r.income,'')+bar('支出',r.expense,'is-cost')+
       '<dl class="a5w-cells">'+cell('成单',num(r.deals))+cell('成单率',r.rate===null?'—':num(r.rate)+'%')+cell('约会',num(r.dates))+cell('新会员',num(r.registers))+cell('分手',num(r.breakups),r.breakups)+cell('离婚',num(r.divorces),r.divorces)+'</dl>'+
       (reasons.length?'<p class="a5m-note">离婚原因：'+reasons.map(([k,n])=>esc(k)+' '+num(n)+' 户').join('、')+'</p>':'')+
-      '<ul class="a5w-tips">'+advice(r).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>';
+      '<ul class="a5w-tips">'+advice(r,live).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>';
   }
   function markup(s){
     const rows=Array.isArray(s?.m3Monthly?.rows)?s.m3Monthly.rows.filter(r=>r&&Number.isFinite(r.year)&&Number.isFinite(r.month)):[];
     return '<section id="a5Monthly" class="a5m-wrap"><h3>'+esc(s.month)+' 月经营报告</h3>'+sheet(build(s,s),true)+
-      rows.map(r=>'<details class="a5m-card"><summary>第 '+num(r.year)+' 年 '+num(r.month)+' 月 · '+(r.income<r.expense?'亏 ':'赚 ')+cash(r.income-r.expense)+'</summary>'+sheet(r,false)+'</details>').join('')+
+      rows.map(r=>'<details class="a5m-card"><summary>第 '+num(r.year)+' 年 '+num(r.month)+' 月 · '+(r.income===r.expense?'收支持平 ':r.income<r.expense?'亏 ':'赚 ')+cash(r.income-r.expense)+'</summary>'+sheet(r,false)+'</details>').join('')+
       '<p class="a5m-note">成单率 = 成单 ÷（成单＋交往分手）。月末结算的房租、工资和婚变记入次月。</p></section>';
   }
   window.M3MonthlyReport=Object.freeze({ensure,noteDivorce,build,close,advice,markup});
