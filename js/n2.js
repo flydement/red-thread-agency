@@ -1262,13 +1262,37 @@
     return `<section class="a5-hub n2-life-shortcuts" aria-label="我的生活">${groups.map(([id,title,tiles])=>
       `<div class="a5-hub-group is-${id}"><h2>${title}</h2><div class="a5-hub-grid">${tiles.filter(Boolean).join('')}</div></div>`).join('')}</section>`;
   }
+  // 首页「下一步」：只给一条，按紧急程度排。
+  function nextStep(a,tasks){
+    const id=a.id,energy=getEnergy(id),h=window.M3174ProfileHealth,v=h?.read?.(E(),id),adult=a.age>=18;
+    const care=adult?h?.clinicConsult?.(E(),id):null,done=completed(tasks),work=window.N2Work?.snapshot?.(),plan=window.N2Life?.upcoming?.(id);
+    if(adult&&energy<=0)return ['clinic','精力'+(energy<0?'透支':'已耗尽')+'，先去诊所','吃饭和休息都无法恢复'];
+    if(care?.items.length)return ['clinic','有 '+care.items.length+' 项需要治疗',care.items.map(x=>x.label).join('、')];
+    if(adult&&v?.overall===0)return ['clinic','健康度为 0，先去诊所','办理个人健康修复'];
+    if(done&&!tasks.claimed)return ['todo','今日待办已完成','领取补贴 ¥45'];
+    if(plan?.title.startsWith('今天 · 去签到'))return ['calendar',plan.title,plan.note];
+    if(v&&v.overallCleanliness<50)return ['bathhouse','整洁度偏低，去澡堂',window.N2Street?.bathAdvice?.(id,v).text||'每天可免费冲洗一次'];
+    if(energy>0&&energy<30)return ['hongxing','精力不足 30，去饭店','清粥免费，每天最多吃 5 次'];
+    if(work&&!work.done)return ['work','今天还没上班','可赚 ¥'+work.wage];
+    if(!tasks.claimed)return ['todo',tasks.done.chat?'拜访家庭或帮个忙':'找一位街坊聊聊','两项待办都完成可领 ¥45'];
+    return null;
+  }
+  function todayGo(ui,to){
+    if(to==='todo'){ui.manageSubTab='todo';ui.setTab('manage');}
+    else if(to==='calendar')window.N2Life.open(ui,'calendar');
+    else if(to==='work')window.N2Work?.open(ui);
+    else window.N2Street.openShop(ui,to);
+  }
   function todayStrip(ui,a,tasks){
     const p=profile(a.id),energy=getEnergy(a.id),health=window.M3174ProfileHealth?.read?.(E(),a.id);
     const n=Number(Boolean(tasks.done.chat))+Number(Boolean(tasks.done.visit||tasks.done.help));
-    const meter=(name,value,text)=>`<span><small>${name}</small><b>${text}</b><progress max="100" value="${Math.max(0,Math.min(100,value))}" aria-label="${name}"></progress></span>`;
+    const esc=ui.escapeAttr,next=nextStep(a,tasks);
+    const meter=(name,value,text,to,place)=>`<button type="button" data-a5-go="${to}" title="去${place}"><small>${name}</small><b>${text}</b><progress max="100" value="${Math.max(0,Math.min(100,value))}" aria-label="${name}"></progress><em>${place} ›</em></button>`;
     return `<section class="a5-today" aria-label="今日状态"><div class="a5-today-meters">
-      ${meter('精力',energy,energyText(a.id,energy))}${meter('健康',health?.overall??100,health?.overall??100)}${meter('整洁',health?.overallCleanliness??100,health?.overallCleanliness??100)}</div>
-      <button type="button" class="btn-primary" data-r481-open="daily"><strong>今日行动</strong><small>${tasks.claimed?'待办已领奖':n===2?'可领取 ¥45':'待办 '+n+' / 2'} · 今天能做的事都在这里</small></button></section>`;
+      ${meter('精力',energy,energyText(a.id,energy),energy>0?'hongxing':'clinic',energy>0?'饭店':'诊所')}${meter('健康',health?.overall??100,health?.overall??100,'clinic','诊所')}${meter('整洁',health?.overallCleanliness??100,health?.overallCleanliness??100,'bathhouse','澡堂')}</div>
+      ${next?`<button type="button" class="a5-step" data-a5-go="${next[0]}"><i>下一步</i><span><strong>${esc(next[1])}</strong><small>${esc(next[2])}</small></span><b>›</b></button>`:''}
+      <button type="button" class="btn-primary" data-r481-open="daily"><strong>今日行动</strong><small>${tasks.claimed?'待办已领奖':n===2?'可领取 ¥45':'待办 '+n+' / 2'} · 今天能做的事都在这里</small></button>
+      <nav class="a5-jump" aria-label="跳到分组">${[['work','赚钱'],['life','生活'],['love','感情'],['town','县城'],['system','系统']].map(([id,name])=>`<button type="button" data-a5-jump="${id}">${name}</button>`).join('')}</nav></section>`;
   }
   function renderPersonalRadio(ui,el,nav,a){
     const e=E(),esc=ui.escapeAttr,adultOn=window.HouseholdRelations?.adults?.(e)===true;
@@ -1499,6 +1523,11 @@
     el.querySelectorAll('[data-n2-dating-visit]').forEach(b=>b.onclick=()=>{
       const d=(E().state.dating||[]).find(r=>r.id===b.dataset.n2DatingVisit);
       if(d)window.N2Relations?.datingVisit(ui,d);
+    });
+    el.querySelectorAll('[data-a5-go]').forEach(b=>b.onclick=()=>{if(a.id===actor()?.id)todayGo(ui,b.dataset.a5Go);});
+    el.querySelectorAll('[data-a5-jump]').forEach(b=>b.onclick=()=>{
+      const group=el.querySelector('.a5-hub-group.is-'+b.dataset.a5Jump),head=group?.querySelector('h2');if(!head)return;
+      head.tabIndex=-1;head.focus({preventScroll:true});group.scrollIntoView({block:'start'});
     });
     el.querySelectorAll('[data-r481-open]').forEach(b=>b.onclick=()=>{if(a.id===actor()?.id)window.M3Desk.open(b.dataset.r481Open);});
     const respond=out=>{if(out.ok){top(ui);ui.renderActiveTab();}ui.toast(out.msg,out.ok?'jade':'warn');};

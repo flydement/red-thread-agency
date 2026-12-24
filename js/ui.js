@@ -994,7 +994,8 @@
       const keepTab = this.activeTab === 'manage' && this.manageSubTab === 'todo';
       if (targetKind === 'marriage') {
         const openChat = category === 'unrevealed_secret';
-        return this.jumpToMarriage(targetId, { openSpouseChat: openChat, role: targetRole, keepTab });
+        // 不开聊天时留在待办页等于没反应，所以直接去家庭卡。
+        return this.jumpToMarriage(targetId, { openSpouseChat: openChat, role: targetRole, keepTab: keepTab && openChat });
       }
       if (targetKind === 'commission') {
         return this.jumpToCommission(targetId);
@@ -1055,7 +1056,7 @@
         return;
       }
       if (act === 'marriage_tab') {
-        this.jumpToMarriage(targetId, { openSpouseChat: false, keepTab });
+        this.jumpToMarriage(targetId, { openSpouseChat: false });
         return;
       }
       if (act === 'commission_tab') {
@@ -1115,7 +1116,7 @@
       const stripEl = container.querySelector('.focus-strip');
       if (!stripEl) return;
 
-      stripEl.querySelectorAll('[data-todo-cat]').forEach((btn) => {
+      stripEl.querySelectorAll('button[data-todo-cat]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.todoFilter = btn.dataset.todoCat || 'all';
           this.todoCollapsed = false;

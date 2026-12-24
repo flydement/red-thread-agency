@@ -113,9 +113,9 @@
     const options=(label,rows)=>`<option value="">${label}</option>${rows.map(([id,name])=>
       `<option value="${esc(id)}">${esc(name)}</option>`).join('')}`;
     return `${nearby(ui)}<div class="n2-heading"><h2>我的联络簿</h2><small id="n2ContactCount" role="status"></small></div>
-      <p class="item-desc n2-contact-hint">点击头像查看对方个人资料，点击右侧卡片开始聊天与互动。</p>
+      <p class="item-desc n2-contact-hint">点头像看资料。认识的人可以直接聊天或约出门。</p>
       <div class="n2-search n2-contact-search">
-        <input type="search" aria-label="搜索人物" id="n2FindPerson" placeholder="姓名或职业">
+        <input type="search" aria-label="搜索人物" id="n2FindPerson" placeholder="姓名、职业、街区、关系">
         <select id="n2ContactScope" aria-label="认识情况"><option value="all">全部会员</option><option value="known">已认识</option>
           <option value="close">我的关系</option><option value="new">未认识</option></select>
         <details id="n2ContactFilters"${d.contactOpen?' open':''}>
@@ -143,7 +143,9 @@
     return `<div class="n2-person-card" data-person-id="${esc(q.id)}">
       <button type="button" class="n2-avatar-btn" data-n2-profile="${esc(q.id)}" title="查看${esc(q.name)}的个人资料" aria-label="查看${esc(q.name)}的个人资料">${thumb(q)}</button>
       <button type="button" class="n2-person-main" data-n2-person="${esc(q.id)}"><span><strong>${esc(q.name)}</strong> <small>${q.age} 岁${gender?' · '+gender:''} · ${esc(T().job(q,a))}</small>
-      <small class="n2-contact-status">${rel||N().status(q.id)} · ${familiar?'熟悉度 '+N().rapport(q.id):'未认识'}</small></span></button></div>`;
+      <small class="n2-contact-status">${rel||N().status(q.id)} · ${familiar?'熟悉度 '+N().rapport(q.id):'未认识'}</small></span></button>
+      <span class="a5-contact-acts"><button type="button" class="btn-subtle" data-n2-person="${esc(q.id)}" aria-label="和${esc(q.name)}${familiar?'聊天':'打招呼'}">${familiar?'聊天':'认识'}</button>
+      ${familiar?`<button type="button" class="btn-subtle" data-a5-invite="${esc(q.id)}" aria-label="约${esc(q.name)}出门">邀约</button>`:''}</span></div>`;
   }
   function families(ui,a,rows,datingRows=[]){
     const esc=ui.escapeAttr;
@@ -304,7 +306,10 @@
           const id=status==='已婚'?'married':status==='交往'?'dating':'single';
           if(id!==f.status)return false;
         }
-        return !key||[q.name,T().job(q,a)].some(value=>normal(value).includes(key));
+        // 空格隔开多个词，全部符合才列出。
+        if(!key)return true;
+        const text=normal([q.name,T().job(q,a),contactDistrict(q),N().status(q.id),relationship(a,q.id)||'',N().known(q.id)?'已认识':'未认识'].join(' '));
+        return key.split(/\s+/).every(word=>text.includes(word));
       });
       const perPage=6,pages=Math.ceil(matches.length/perPage);
       d.page=Math.min(Math.max(0,Number(d.page)||0),Math.max(0,pages-1));
@@ -316,9 +321,10 @@
       pager.querySelector('#n2ContactPage').textContent=pages?'第 '+(d.page+1)+' / '+pages+' 页':'';
     }
     grid.onclick=event=>{
-      const btn=event.target.closest('[data-n2-profile],[data-n2-person]');
+      const btn=event.target.closest('[data-n2-profile],[data-n2-person],[data-a5-invite]');
       if(!btn||!active())return;
       event.stopPropagation();
+      if(btn.dataset.a5Invite){if(N().lookup(btn.dataset.a5Invite))window.N2Life.open(ui,'invite','',btn.dataset.a5Invite);return;}
       const person=N().lookup(btn.dataset.n2Profile||btn.dataset.n2Person);
       if(person){if(btn.dataset.n2Profile)N().openPeerProfile(ui,person);else N().contact(ui,person);}
     };
