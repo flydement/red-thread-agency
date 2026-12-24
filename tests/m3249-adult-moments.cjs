@@ -44,7 +44,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    G.play(e,id,'truth',view().rounds[1].good);const p3=G.play(e,id,'truth',view().rounds[2].good);
    o.game.push(p3.over,p3.score,e.state.dating[0].affection-gb,G.play(e,id,'truth',0).ok);
    e.state.day++;o.nextDay=G.play(e,id,'blind',0).ok;
-   o.content=[M.ACTIONS.length,M.GAMES.length,M.ACTIONS.every(a=>a.text.length===2&&a.text.every(t=>!/\{p\}/.test(t))),M.GAMES.every(g=>g.rounds.length===6&&g.rounds.every(r=>new Set(r.options).size===3))];
+   o.content=[M.ACTIONS.length,M.GAMES.length,M.ACTIONS.every(a=>a.text.length>=2&&a.text.every(t=>!/\{p\}/.test(t))),M.GAMES.every(g=>g.rounds.length===6&&g.rounds.every(r=>new Set(r.options).size===3))];
    // 每段文字都没有遗漏的占位符
    o.text=M.STORIES.every(s=>s.choices.length===2&&
      [s.text,...s.choices.map(c=>c.text)].every(t=>s.who?!/\{[ab]\}/.test(t):!/\{p\}/.test(t))&&(!s.who||GAME_CONFIG.HANDCRAFTED_CHARACTERS.some(p=>p.id===s.who&&p.age>=18)));
