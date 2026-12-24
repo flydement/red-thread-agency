@@ -106,7 +106,7 @@
   const SEX=new Set(['love','lead','newplay','again','firsttime','hotel','fantasy']);
   const grown=p=>Boolean(p?.id&&window.A5AdultDesk?.ageOk(p)&&!p.dead&&!p.deceased&&p.status!=='arrested'&&!p.arrested);
   const DAILY=3,fill=(t,v)=>t.replace(/\{([abp])\}/g,(_,k)=>v[k]);
-  const E=()=>window.GameEngine;
+  const E=()=>window.GameEngine,X=()=>window.A5NightScenes;
   const enabled=e=>Boolean(window.HouseholdRelations?.adults(e));
   const clamp=n=>Math.max(0,Math.min(100,Math.round(Number(n)||0)));
 
@@ -156,9 +156,9 @@
       if(sex&&!window.PrivateHistory.record(e,c.row))throw Error('这次没有记录成功，请稍后再试。');
       const s=e.state,field=c.kind==='dating'?'affection':'satisfaction',next=clamp(c.closeness+pick.gain),gain=next-c.closeness;
       c.row[field]=next;
-      s.m3Moments={...s.m3Moments,[pairId]:{...s.m3Moments?.[pairId],day:s.day,used:[...r.used,key],done:kind==='story'?[...r.done,key]:r.done,count:r.count+1}};
+      s.m3Moments={...s.m3Moments,[pairId]:{...s.m3Moments?.[pairId],day:s.day,used:[...r.used,key],done:kind==='story'?[...r.done,key]:r.done,count:r.count+1,...(X()?{scenes:X().addScene(e,pairId,X().sceneFor(key))}:{})}};
       e.saveGame();
-      return {ok:true,gain,text:fill(Array.isArray(pick.text)?pick.text[s.day%pick.text.length]:pick.text,names(c,item)),
+      return {ok:true,gain,scene:X()?.sceneFor(key),text:fill(Array.isArray(pick.text)?pick.text[s.day%pick.text.length]:pick.text,names(c,item)),
         msg:(c.kind==='dating'?'感情度':'满意度')+' +'+gain+'（当前 '+next+'）'+(sex?' · 双方各 +1 次':'')};
     });
   }
@@ -199,14 +199,14 @@
   }
 
   let selected='',last=null,openGame='',part='flirt';
-  const PARTS=[['flirt','调情'],['night','深夜'],['game','小游戏'],['story','剧情']];
+  const PARTS=[['flirt','调情'],['night','深夜'],['game','小游戏'],['story','剧情'],['serial','长篇'],['album','画册']];
   const face=p=>{try{return window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true,ignoreDivorce:true});}catch{return '';}};
   // 夜话与邂逅共用的双人头图：左右头像、中间数值、下方进度条。
   function banner(a,b,label,value,note){
     const esc=x=>window.GameUI.escapeAttr(String(x)),one=p=>'<figure><span class="a5m-face">'+face(p)+'</span><figcaption>'+esc(p.name)+'<small>'+esc(p.age+' 岁')+'</small></figcaption></figure>';
     return '<div class="a5m-pair">'+one(a)+'<div class="a5m-heart"><small>'+label+'</small><strong>'+value+'</strong><i role="presentation"><b style="width:'+value+'%"></b></i></div>'+one(b)+'</div><p class="a5m-note">'+esc(note)+'</p>';
   }
-  const resultMarkup=x=>{const esc=v=>window.GameUI.escapeAttr(String(v));return x?'<div class="a5m-result" role="status"><p>'+esc(x.text)+'</p>'+(x.msg?'<small>'+esc(x.msg)+'</small>':'')+'</div>':'';};
+  const resultMarkup=x=>{const esc=v=>window.GameUI.escapeAttr(String(v));return x?'<div class="a5m-result" role="status">'+(x.scene&&X()?X().art(x.scene):'')+'<p>'+esc(x.text)+'</p>'+(x.msg?'<small>'+esc(x.msg)+'</small>':'')+'</div>':'';};
   function renderPairs(body){
     const e=E(),ui=window.GameUI,esc=x=>ui.escapeAttr(String(x)),list=pairs(e);
     if(!list.length){
@@ -227,7 +227,9 @@
         (playing?'':'<div class="a5m-grid">'+GAMES.map(g=>'<button type="button" class="a5m-tile" data-m3250-open="'+g.id+'" aria-pressed="'+(openGame===g.id)+'"'+(why||c.closeness<g.need?' disabled':'')+'><strong>'+esc(g.name)+'</strong><small>'+(c.closeness<g.need?'亲密度 '+g.need+' 解锁':'三回合')+'</small></button>').join('')+'</div>')+
         (opened&&(playing||!why&&c.closeness>=opened.game.need)?'<section class="a5m-card"><h3>'+esc(opened.game.name)+'</h3><p>'+esc(fill(opened.game.desc,v))+'</p>'+
           (opened.over?'<p>今天这局已玩完，猜中 '+opened.score+' / 3。</p>':'<p><strong>第 '+(opened.answers.length+1)+' / 3 回合</strong> · '+esc(opened.rounds[opened.answers.length].tell)+'</p><div class="a5m-choices">'+
-            opened.rounds[opened.answers.length].options.map((x,i)=>'<button type="button" class="btn-subtle" data-m3250-play="'+opened.game.id+'" data-choice="'+i+'"'+(why?' disabled':'')+'>'+esc(x)+'</button>').join('')+'</div>')+'</section>':'')+'</div>',
+            opened.rounds[opened.answers.length].options.map((x,i)=>'<button type="button" class="btn-subtle" data-m3250-play="'+opened.game.id+'" data-choice="'+i+'"'+(why?' disabled':'')+'>'+esc(x)+'</button>').join('')+'</div>')+'</section>':'')+'</div>'+(X()?.diceMarkup(e,c)||''),
+      serial:()=>X()?.serialMarkup(e,c)||'',
+      album:()=>X()?.albumMarkup(e,c)||'',
       story:()=>'<p class="a5m-note">已发生 '+stories.filter(x=>r.done.includes(x.id)).length+' / '+stories.length+' 章，每章只有一次。</p>'+[...stories].sort((x,y)=>r.done.includes(x.id)-r.done.includes(y.id)||x.need-y.need).map(x=>{
         const done=r.done.includes(x.id),open=!done&&c.closeness>=x.need;
         return '<article class="a5m-story'+(open?' is-open':'')+'"><header><strong>'+esc(x.title)+(x.who?' · 专属':'')+'</strong><small>'+(done?'已发生':open?(SEX.has(x.id)?'各记 1 次':'可进行'):'亲密度 '+x.need+' 解锁')+'</small></header>'+
@@ -239,12 +241,13 @@
       banner(c.row.male,c.row.female,'亲密度',c.closeness,(c.kind==='dating'?'交往中':'夫妻')+' · 今晚还可 '+left+' 次')+
       (why?'<p class="a5m-why">'+esc(why)+'</p>':'')+'</section>'+resultMarkup(last&&last.id===c.id?last:null)+
       '<div class="a5m-seg" role="group" aria-label="夜话内容">'+PARTS.map(([id,name])=>'<button type="button" data-a5m-part="'+id+'" aria-pressed="'+(part===id)+'">'+name+'</button>').join('')+'</div>'+panels[part]()+'</div>';
-    const run=(kind,key,choice)=>{
-      const out=kind==='game'?play(e,c.id,key,choice):perform(e,c.id,kind,key,choice);
-      last={id:c.id,text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};
+    const run=(kind,key,choice)=>show(kind==='game'?play(e,c.id,key,choice):perform(e,c.id,kind,key,choice));
+    const show=out=>{
+      last={id:c.id,scene:out.ok?out.scene:'',text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};
       renderPairs(body);if(out.ok)ui.renderAll?.();
       body.querySelector('.a5m-result')?.scrollIntoView({block:'nearest'});
     };
+    X()?.bind(body,e,c,show,()=>renderPairs(body));
     const choose=body.querySelector('#m3249Pair');
     if(choose)choose.onchange=ev=>{selected=ev.target.value;last=null;openGame='';renderPairs(body);};
     body.querySelectorAll('[data-a5m-part]').forEach(b=>b.onclick=()=>{part=b.dataset.a5mPart;last=null;renderPairs(body);});
@@ -272,5 +275,5 @@
     (now==='pairs'?renderPairs:window.M3Strangers.render)(body.querySelector('[data-m3251-body]'));
   }
   function open(next=''){mode=next;last=null;window.M3Desk.open('moments');}
-  window.M3AdultMoments=Object.freeze({ACTIONS,STORIES,GAMES,SEX,grown,banner,resultMarkup,pairs,blocked,perform,gameView,play,render,open});
+  window.M3AdultMoments=Object.freeze({ACTIONS,STORIES,GAMES,SEX,grown,banner,resultMarkup,pairs,blocked,sexBlocked,perform,gameView,play,render,open});
 })();
