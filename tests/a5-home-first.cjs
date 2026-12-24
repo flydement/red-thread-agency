@@ -11,7 +11,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.evaluate(()=>{const e=GameEngine;window.LiveTelevision=null;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
    e.state.members=[{...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true}),id:'hm',name:'hm',age:30,job:'快递员',status:'single'}];
    N2.select(GameUI,'hm');GameUI.setTab('matchboard');});
-  const home=page.locator('#pane-matchboard'),next=home.locator('.a5-next');
+  const home=page.locator('#pane-matchboard'),next=home.locator('.a5-step');
   const set=(energy,health)=>page.evaluate(([energy,health])=>{const p=N2.profile('hm');p.energy=energy;p.health174=health;GameUI.closeModal();GameUI.setTab('matchboard');GameUI.renderActiveTab();},[energy,health]);
   const clean=n=>({overall:100,parts:{},conditions:{},cleanliness:{overall:n,parts:{}}});
   // 下一步按紧急程度变化，并打开对应的地方

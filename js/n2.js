@@ -1290,7 +1290,7 @@
     const meter=(name,value,text,to,place)=>`<button type="button" data-a5-go="${to}" title="去${place}"><small>${name}</small><b>${text}</b><progress max="100" value="${Math.max(0,Math.min(100,value))}" aria-label="${name}"></progress><em>${place} ›</em></button>`;
     return `<section class="a5-today" aria-label="今日状态"><div class="a5-today-meters">
       ${meter('精力',energy,energyText(a.id,energy),energy>0?'hongxing':'clinic',energy>0?'饭店':'诊所')}${meter('健康',health?.overall??100,health?.overall??100,'clinic','诊所')}${meter('整洁',health?.overallCleanliness??100,health?.overallCleanliness??100,'bathhouse','澡堂')}</div>
-      ${next?`<button type="button" class="a5-next" data-a5-go="${next[0]}"><i>下一步</i><span><strong>${esc(next[1])}</strong><small>${esc(next[2])}</small></span><b>›</b></button>`:''}
+      ${next?`<button type="button" class="a5-step" data-a5-go="${next[0]}"><i>下一步</i><span><strong>${esc(next[1])}</strong><small>${esc(next[2])}</small></span><b>›</b></button>`:''}
       <button type="button" class="btn-primary" data-r481-open="daily"><strong>今日行动</strong><small>${tasks.claimed?'待办已领奖':n===2?'可领取 ¥45':'待办 '+n+' / 2'} · 今天能做的事都在这里</small></button>
       <nav class="a5-jump" aria-label="跳到分组">${[['work','赚钱'],['life','生活'],['love','感情'],['town','县城'],['system','系统']].map(([id,name])=>`<button type="button" data-a5-jump="${id}">${name}</button>`).join('')}</nav></section>`;
   }
