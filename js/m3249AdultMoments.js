@@ -193,13 +193,8 @@
   }
 
   let selected='',last=null,openGame='';
-  function render(body){
+  function renderPairs(body){
     const e=E(),ui=window.GameUI,esc=x=>ui.escapeAttr(String(x)),list=pairs(e);
-    if(!enabled(e)){
-      body.innerHTML='<section class="m3df-card" id="m3249Moments"><h3>夜话</h3><p>成年情侣与夫妻的暧昧剧情和亲密互动，仅限 18 岁以上、双方都愿意的伴侣。</p><button type="button" class="btn-jade" id="m3249Enable">我已成年，开启成人剧情</button></section>';
-      body.querySelector('#m3249Enable').onclick=()=>{window.CountyChronicle.setAdults(e,true);render(body);};
-      return;
-    }
     if(!list.length){
       body.innerHTML='<section class="m3df-card" id="m3249Moments"><h3>夜话</h3><p>还没有交往中或已婚的成年伴侣。先牵成一对，再来看看他们的夜晚。</p></section>';
       return;
@@ -231,14 +226,27 @@
     const run=(kind,key,choice)=>{
       const out=kind==='game'?play(e,c.id,key,choice):perform(e,c.id,kind,key,choice);
       last={id:c.id,text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};
-      render(body);if(out.ok)ui.renderAll?.();
+      renderPairs(body);if(out.ok)ui.renderAll?.();
       body.querySelector('.m3249-result')?.scrollIntoView({block:'nearest'});
     };
-    body.querySelector('#m3249Pair').onchange=ev=>{selected=ev.target.value;last=null;openGame='';render(body);};
-    body.querySelectorAll('[data-m3250-open]').forEach(b=>b.onclick=()=>{openGame=b.dataset.m3250Open;render(body);body.querySelector('#m3250Games').scrollIntoView({block:'nearest'});});
+    body.querySelector('#m3249Pair').onchange=ev=>{selected=ev.target.value;last=null;openGame='';renderPairs(body);};
+    body.querySelectorAll('[data-m3250-open]').forEach(b=>b.onclick=()=>{openGame=b.dataset.m3250Open;renderPairs(body);body.querySelector('#m3250Games').scrollIntoView({block:'nearest'});});
     body.querySelectorAll('[data-m3250-play]').forEach(b=>b.onclick=()=>run('game',b.dataset.m3250Play,Number(b.dataset.choice)));
     body.querySelectorAll('[data-m3249-act]').forEach(b=>b.onclick=()=>run('action',b.dataset.m3249Act));
     body.querySelectorAll('[data-m3249-story]').forEach(b=>b.onclick=()=>run('story',b.dataset.m3249Story,Number(b.dataset.choice)));
+  }
+  let mode='pairs';
+  function render(body){
+    const e=E();
+    if(!enabled(e)){
+      body.innerHTML='<section class="m3df-card" id="m3249Moments"><h3>夜话</h3><p>成年人的暧昧、性爱与邂逅剧情，仅限 18 岁以上、双方都愿意的人物。</p><button type="button" class="btn-jade" id="m3249Enable">我已成年，开启成人剧情</button></section>';
+      body.querySelector('#m3249Enable').onclick=()=>{window.CountyChronicle.setAdults(e,true);render(body);};
+      return;
+    }
+    body.innerHTML='<div class="m3251-switch" role="group" aria-label="夜话类型">'+[['pairs','伴侣'],['strangers','邂逅陌生人']].map(([id,name])=>
+      '<button type="button" class="btn-subtle" data-m3251-mode="'+id+'" aria-pressed="'+(mode===id)+'">'+name+'</button>').join('')+'</div><div data-m3251-body></div>';
+    body.querySelectorAll('[data-m3251-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.m3251Mode;render(body);});
+    (mode==='pairs'?renderPairs:window.M3Strangers.render)(body.querySelector('[data-m3251-body]'));
   }
   window.M3AdultMoments=Object.freeze({ACTIONS,STORIES,GAMES,pairs,blocked,perform,gameView,play,render});
 })();
