@@ -39,6 +39,7 @@
   ].map(x=>Object.freeze({...x,chapters:Object.freeze(x.chapters)})));
   const NEED=[0,20,40],DAILY=3,SPARK=12,LOVE=3;
   const E=()=>window.GameEngine,M=()=>window.M3AdultMoments,T=()=>window.M3Strangers,X=()=>window.A5NightScenes;
+  const word=c=>c.pair?'亲密度':c.thread?'好感':'心动';
   const place=id=>PLACES.find(x=>x.id===id);
   const fill=(t,a,b)=>t.replace(/\{([ab])\}/g,(_,k)=>k==='a'?a.name:b.name);
   const unlocked=(e,id)=>Boolean(window.N2?.selectedId?.())||(e.state.level||1)>=(window.GAME_CONFIG.SCENES[id]?.unlockLevel||1);
@@ -53,7 +54,10 @@
       return {key:c.id,person:b,pair:c,value:c.closeness,why:M().blocked(e,c),label:c.kind==='dating'?'交往中':'夫妻'};
     });
     const f=flingOf(e,a.id);
-    if(f)rows.push({key:'fling:'+f.stranger.id,person:f.stranger,fling:f,value:f.spark,why:T().why(e,a,f.stranger),label:f.lover?'秘密情人':'邂逅中'});
+    if(f)rows.push({key:'fling:'+f.stranger.id,person:f.stranger,fling:f,value:f.spark,why:T().why(e,a,f.stranger),label:'邂逅中'});
+    for(const x of window.PrivateCompanion?.linked(e,a.id)||[])if(!rows.some(r=>r.person.id===x.person.id))
+      rows.push({key:'pc:'+x.thread.id,person:x.person,thread:x.thread,value:x.value,label:'私密伴侣',
+        why:T().why(e,a,x.person)||([a,x.person].some(p=>p.privateCompanionPreference===false||p.privateCompanionIntimacyPreference===false)?'有一方目前不愿意，请尊重对方的意思。':'')});
     return rows;
   }
   // 门面没有固定街坊，躲雨的客人从各条街上来。
@@ -71,19 +75,20 @@
     if(!pick)return {ok:false,msg:'请选择一个走向。'};
     if(v.today)return {ok:false,msg:'今天在这里已经有过一章，明天再来。'};
     if(!v.left)return {ok:false,msg:'今天到此为止，明天再继续。'};
-    if(c.value<v.need)return {ok:false,msg:(c.pair?'亲密度':'心动')+'需达到 '+v.need+'。'};
+    if(c.value<v.need)return {ok:false,msg:word(c)+'需达到 '+v.need+'。'};
     const hurt=sex?window.M386ExperienceDetails?.healthBlock?.(e,[a,b],{confirmLow:true})||'':'';if(hurt)return {ok:false,msg:hurt};
     return e.commitGameplay('relationship','streetAffair',()=>{
       const s=e.state,ph=window.PrivateHistory;
-      if(sex&&!(c.pair?ph.record(e,c.pair.row):ph.recordMany(e,[a,b])))throw Error('这次没有记录成功，请稍后再试。');
+      if(sex&&!(c.pair?ph.record(e,c.pair.row):ph.recordMany(e,[a,b],c.thread?{activity:'companion'}:undefined)))throw Error('这次没有记录成功，请稍后再试。');
       const next=Math.min(100,c.value+(c.pair?LOVE:SPARK)),old=raw(e,leadId),end=v.n===2;
       if(c.pair){
         c.pair.row[c.pair.kind==='dating'?'affection':'satisfaction']=next;
         s.m3Moments={...s.m3Moments,[c.key]:{...s.m3Moments?.[c.key],scenes:X().addScene(e,c.key,p.scene)}};
-      }else s.m3Flings=s.m3Flings.map(f=>f.leadId===leadId?{...f,spark:next,nights:(f.nights||0)+(sex?1:0)}:f);
+      }else if(c.thread)window.PrivateCompanion.warm(e,c.thread.id,next,{intimate:sex});
+      else s.m3Flings=s.m3Flings.map(f=>f.leadId===leadId?{...f,spark:next,nights:(f.nights||0)+(sex?1:0)}:f);
       s.m3Affairs={...s.m3Affairs,[leadId]:{day:s.day,used:[...used(e,leadId),id],runs:{...old.runs,[id]:{with:key,path:end?[]:[...v.path,choice]}},done:{...old.done,...(end?{[id]:done(e,leadId,id)+1}:{})}}};
       e.saveGame();
-      return {ok:true,scene:p.scene,text:fill(pick.text,a,b),msg:(c.pair?'亲密度':'心动')+' +'+(next-c.value)+'（当前 '+next+'）'+(sex?' · 双方各 +1 次 · 「'+p.title+'」完成':'')};
+      return {ok:true,scene:p.scene,text:fill(pick.text,a,b),msg:word(c)+' +'+(next-c.value)+'（当前 '+next+'）'+(sex?' · 双方各 +1 次 · 「'+p.title+'」完成':'')};
     });
   }
 
@@ -96,11 +101,11 @@
     const open=PLACES.filter(x=>unlocked(e,x.id)),p=open.find(x=>x.id===at)||open.find(x=>x.id===e.state.currentScene)||open[0];at=p.id;
     const mates=company(e,a),c=mates.find(x=>x.key===mate)||mates[0],found=strangersAt(e,a,p.id);mate=c?.key||'';
     const v=c&&view(e,a.id,p.id,c.key),hurt=v?.n===2&&!c.why?window.M386ExperienceDetails?.healthBlock?.(e,[a,c.person],{confirmLow:true})||'':'';
-    const stop=!c?'':c.why||(v.today?'今天在这里已经有过一章，明天再来。':!v.left?'今天到此为止，明天再继续。':c.value<v.need?(c.pair?'亲密度':'心动')+'达到 '+v.need+' 才能继续（当前 '+c.value+'）。':hurt);
+    const stop=!c?'':c.why||(v.today?'今天在这里已经有过一章，明天再来。':!v.left?'今天到此为止，明天再继续。':c.value<v.need?word(c)+'达到 '+v.need+' 才能继续（当前 '+c.value+'）。':hurt);
     body.innerHTML='<div class="a5m-wrap" id="a5Affairs"><section class="a5m-hero">'+
       (list.length>1?'<label class="a5m-pick">谁去<select id="a5AffairLead">'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x===a?' selected':'')+'>'+esc(x.name+' · '+x.age+' 岁')+'</option>').join('')+'</select></label>':'')+
       (mates.length>1?'<label class="a5m-pick">和谁<select id="a5AffairMate">'+mates.map(x=>'<option value="'+esc(x.key)+'"'+(x===c?' selected':'')+'>'+esc(x.person.name+' · '+x.label)+'</option>').join('')+'</select></label>':'')+
-      (c?M().banner(a,c.person,c.pair?'亲密度':'心动',c.value,c.label+' · 今天还可 '+v.left+' 章'):'<h3>街头艳遇</h3><p class="a5m-note">先在下面选一个地方，再认识一位在那里的人。</p>')+'</section>'+result+
+      (c?M().banner(a,c.person,word(c),c.value,c.label+' · 今天还可 '+v.left+' 章'):'<h3>街头艳遇</h3><p class="a5m-note">先在下面选一个地方，再认识一位在那里的人。</p>')+'</section>'+result+
       '<article class="a5m-story is-open"><header><strong>'+esc(p.title)+'</strong><small>'+(c?'第 '+(v.n+1)+' / 3 章':esc(p.name))+'</small></header>'+
       (c?'<i class="a5n-steps" role="presentation">'+p.chapters.map((_,i)=>'<b'+(i<v.n?' class="is-on"':'')+'></b>').join('')+'</i>'+
         (stop?'<p>'+esc(p.blurb)+'</p><p class="a5n-stop">'+esc(stop)+'</p>':'<h4 class="a5n-title">'+esc(v.chapter.title)+(v.n===2?' <small>各记 1 次</small>':'')+'</h4><p>'+esc(fill(v.chapter.text,a,c.person))+'</p><div class="a5m-choices">'+
@@ -120,5 +125,5 @@
   }
   const portrait=p=>{try{return window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true});}catch{return '';}};
   function open(id=''){at=place(id)?id:'';last=null;M().open('street');}
-  window.A5StreetAffairs=Object.freeze({PLACES,unlocked,company,strangersAt,view,go,render,open,has:id=>Boolean(place(id))});
+  window.A5StreetAffairs=Object.freeze({PLACES,word,unlocked,company,strangersAt,view,go,render,open,has:id=>Boolean(place(id))});
 })();

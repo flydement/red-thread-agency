@@ -38,16 +38,16 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    o.rollback=[e.state.dating.length,e.state.m3Flings.length,e.state.members.some(p=>p.id==='lead')];
    const r=M.love(e,'lead');o.love=[r.ok,e.state.dating.length,e.state.dating[0]?.male.id,e.state.dating[0]?.female.id,e.state.m3Flings.length,e.state.members.some(p=>p.id==='lead'),e.state.money===money];
    o.next=[M.leads(e).length,M3AdultMoments.pairs(e).length,e.dateDatingCouple(e.state.dating[0].id).ok];
-   // 有伴侣的人也能邂逅；相爱后是秘密情人，原来的交往不受影响
+   // 有伴侣的人也能邂逅；相爱后是私密伴侣，原来的交往不受影响
    e.state.day++;e.state.sceneCandidates={park:[{...JSON.parse(JSON.stringify(e.state.dating[0].male)),id:'wed2',name:'wed2',status:'single',marital:'已婚'}]};
    o.taken=[M.leads(e).map(p=>p.id).sort().join(),M.meet(e,'lead','wed2').ok];
    e.state.m3Flings=[{...f(),spark:60}];const n=total('lead');o.takenNight=[go('night'),total('lead')-n];
-   e.state.m3Flings=[{...f(),spark:90}];o.lover=[M.love(e,'lead').ok,f().lover,M.love(e,'lead').ok,go('stay'),e.state.dating.length,e.state.dating[0].male.id,M.part(e,'lead').ok];
+   e.state.m3Flings=[{...f(),spark:90}];o.lover=[M.love(e,'lead').ok,e.state.m3Flings.length,PrivateCompanion.linked(e,'lead').map(x=>x.person.id+x.value).join(),e.state.dating.length,e.state.dating[0].male.id,e.state.members.some(p=>p.id==='wed2')];
    e.settleNewDay();o.again=e.importSaveJSON(e.exportSaveJSON()).ok&&e.state.dating.length===1;
    return o;
   });
   assert.deepEqual(out,{reload:true,early:[false,false],cap:[true,true,false],steps:[true,true,true],nights:1,counts:[1,1],minor:false,unwilling:false,fail:false,rollback:[0,1,true],
-   love:[true,1,'ok','lead',0,false,true],next:[2,1,true],taken:['lead,ok',true],takenNight:[true,1],lover:[true,true,false,true,1,'ok',true],again:true});
+   love:[true,1,'ok','lead',0,false,true],next:[2,1,true],taken:['lead,ok',true],takenNight:[true,1],lover:[true,0,'wed290',1,'ok',false],again:true});
   assert.deepEqual(errors,[]);console.log('PASS m3251 strangers');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

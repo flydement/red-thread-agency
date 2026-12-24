@@ -68,8 +68,9 @@
     if(!c||!gain)return '';
     const next=Math.min(100,c.value+gain);
     if(c.pair)c.pair.row[c.pair.kind==='dating'?'affection':'satisfaction']=next;
+    else if(c.thread)window.PrivateCompanion.warm(e,c.thread.id,next);
     else e.state.m3Flings=e.state.m3Flings.map(f=>f.leadId===id?{...f,spark:next}:f);
-    return ' · '+(c.pair?'亲密度':'心动')+' +'+(next-c.value);
+    return ' · '+A().word(c)+' +'+(next-c.value);
   }
   const save=(e,id,patch)=>{e.state.a5Shows={...e.state.a5Shows,[id]:{...raw(e,id),...patch}};e.saveGame();};
   function start(e,id,showId,mateKey=''){
@@ -157,5 +158,7 @@
     render(root.querySelector('[data-a5w-body]'));
   }
   function open(id=''){at=id;last=null;M().open('show');}
-  window.A5StreetShow=Object.freeze({SHOWS,BEATS,beats,start,play,watch,castOf,label,openHost,render,open,has:id=>SHOWS.some(x=>x.id===id)});
+  // 从私密伴侣处进来：搭档已选好。
+  function openWith(id,key){lead=id;mate=key;view='watch';open();}
+  window.A5StreetShow=Object.freeze({SHOWS,BEATS,beats,start,play,watch,castOf,label,openHost,openWith,render,open,has:id=>SHOWS.some(x=>x.id===id)});
 })();

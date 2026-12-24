@@ -1,7 +1,7 @@
 'use strict';
 // 邂逅 (M3.251)：成年人与街上的陌生人相识、心动、过夜，直到相爱；A5.34 起不限单身。
 // 双方都须年满 18 岁（在读中学生除外）、取向相合且愿意；陌生人从街景候选中选出。
-// 两人都单身才能转成正式交往；任一方有伴侣时，相爱后是秘密情人，继续留在邂逅里。
+// 两人都单身才能转成正式交往；任一方有伴侣时，相爱后成为私密伴侣，由同一份台账接手（A5.41）。
 // 「春宵一夜」给双方各记 1 次，与安排台共用个人账本。
 (()=>{
   const ACTIONS=Object.freeze([
@@ -43,7 +43,7 @@
     return window.FamilyLife?.related(e,a.id,b.id)?'存在亲缘限制，不能进行亲密互动。':'';
   }
   function strangers(e,a,only=''){
-    const s=e.state,known=new Set([...(s.members||[]),...(s.friends||[]).flatMap(f=>[f,f?.a,f?.b,f?.male,f?.female]),...flings(e).map(f=>f.stranger)].map(p=>p?.id).filter(Boolean).concat([...attached(e)]));
+    const s=e.state,known=new Set([...(s.members||[]),...(s.friends||[]).flatMap(f=>[f,f?.a,f?.b,f?.male,f?.female]),...flings(e).map(f=>f.stranger),...(s.privateCompanionThreads||[]).map(t=>t?.guest)].map(p=>p?.id).filter(Boolean).concat([...attached(e)]));
     const scenes=Object.keys(s.sceneCandidates||{}).filter(x=>!only||x===only).sort((x,y)=>(y===s.currentScene)-(x===s.currentScene)),out=[];
     for(const scene of scenes)for(const p of s.sceneCandidates[scene]||[]){
       if(out.length>=MAX)return out;
@@ -92,6 +92,26 @@
       return {ok:true,text:'没有告别的话，只有一个很轻的拥抱。'+c.f.stranger.name+'消失在街角，有些人遇见过就很好。',msg:'这段邂逅结束了'};
     });
   }
+  // 邂逅转入私密伴侣台账：同一个人只留一条记录，进行中的艳遇和演出一并接上。
+  function toCompanion(e,f){
+    const out=window.PrivateCompanion.adopt(e,f.leadId,f.stranger,f.spark);if(!out.ok)return out;
+    const s=e.state,was='fling:'+f.stranger.id,now='pc:'+out.id,d=s.n2&&typeof s.n2==='object'&&!Array.isArray(s.n2)?s.n2:(s.n2={});
+    s.m3Flings=flings(e).filter(x=>x!==f);
+    for(const run of Object.values(s.m3Affairs?.[f.leadId]?.runs||{}))if(run?.with===was)run.with=now;
+    const show=s.a5Shows?.[f.leadId]?.run;if(show?.mate===was)show.mate=now;
+    {
+      const key=JSON.stringify([f.leadId,f.stranger.id].sort());
+      if(!d.rapport||typeof d.rapport!=='object'||Array.isArray(d.rapport))d.rapport={};
+      d.rapport[key]=Math.max(Number(d.rapport[key])||0,Math.min(100,Math.round(f.spark)));
+    }
+    return out;
+  }
+  // 读档时把以前的「秘密情人」并入私密伴侣；条件不合的保持原样。
+  function unite(e){
+    let n=0;
+    for(const f of [...flings(e)])if(f?.lover&&f.stranger?.id&&f.leadId)try{if(toCompanion(e,f).ok)n++;}catch(err){console.warn('私密伴侣未能合并',err);}
+    return n;
+  }
   // 相爱：转成正式交往，之后由「伴侣」页和原有交往玩法接手，不收登记费或介绍费。
   function love(e,leadId){
     const a=leads(e).find(p=>p.id===leadId),c=find(e,leadId);
@@ -99,28 +119,40 @@
     const b=c.f.stranger,no=why(e,a,b);if(no)return {ok:false,msg:no};
     if(c.f.spark<LOVE)return {ok:false,msg:'还差一点心意，心动需达到 '+LOVE+'。'};
     if(taken(e,a)||taken(e,b)){
-      if(c.f.lover)return {ok:false,msg:'你们已经是秘密情人；双方都单身后才能正式在一起。'};
       return e.commitGameplay('relationship','strangerLover',()=>{
-        e.state.m3Flings=flings(e).map(f=>f.leadId===leadId?{...f,lover:true}:f);e.saveGame();
-        return {ok:true,text:fill('{b}靠在{a}肩上，声音很轻：「我知道不能见光，可我还是想见你。」两个人约好了下一次，也约好了谁都不说。',a,b),msg:'已成为秘密情人，可以继续约会'};
+        const out=toCompanion(e,c.f);if(!out.ok)throw Error(out.msg);e.saveGame();
+        return {ok:true,text:fill('{b}靠在{a}肩上，声音很轻：「我知道不能见光，可我还是想见你。」两个人约好了下一次，也约好了谁都不说。',a,b),msg:'已成为私密伴侣，可以聊天、约会和同去小剧场'};
       });
     }
+    return formal(e,a,b,c.f.spark,'从一场邂逅开始，正式在一起了。');
+  }
+  // 双方后来都单身时，私密伴侣也能转成正式交往，原台账随之结束。
+  function goPublic(e,leadId,threadId){
+    const a=leads(e).find(p=>p.id===leadId),x=a&&window.PrivateCompanion.linked(e,leadId).find(r=>r.thread.id===threadId);
+    if(!x)return {ok:false,msg:'没有找到这段往来。'};
+    const no=why(e,a,x.person);if(no)return {ok:false,msg:no};
+    if(taken(e,a)||taken(e,x.person))return {ok:false,msg:'双方都单身后才能正式在一起。'};
+    if(x.value<LOVE)return {ok:false,msg:'好感需达到 '+LOVE+'。'};
+    return formal(e,a,x.person,x.value,'从私密伴侣走到明处，正式在一起了。',x.thread);
+  }
+  function formal(e,a,b,spark,note,thread=null){
     return e.commitGameplay('match','strangerLove',()=>{
       const s=e.state,copy=p=>({...JSON.parse(JSON.stringify(p)),status:'dating',greeted:true});
       const swap=a.gender==='F'&&b.gender==='M',male=copy(swap?b:a),female=copy(swap?a:b);
       window.FamilyLife.markRegistered(e,b.id);
-      const row={id:'date_'+(e.uid++),male,female,affection:Math.min(92,Math.max(60,c.f.spark-14)),
+      const row={id:'date_'+(e.uid++),male,female,affection:Math.min(92,Math.max(60,spark-14)),
         compatibility:e.computeInitialCompatibility(male,female,null,false),dates:0,daysDating:0,weeksDating:0,
-        startedDate:e.getDateString(),lastChatDay:-1,lastDateDay:-1,lastEventNote:'从一场邂逅开始，正式在一起了。',
+        startedDate:e.getDateString(),lastChatDay:-1,lastDateDay:-1,lastEventNote:note,
         unrevealedSecrets:[male,female].filter(p=>p.hiddenTrait&&p.hiddenTrait!=='none'&&!p.unlockedHidden).map(p=>({memberId:p.id,name:p.name,traitId:p.hiddenTrait,resolved:false}))};
       s.dating=[row,...(s.dating||[])];
       s.stats.datingStarted=(s.stats.datingStarted||0)+1;
-      s.members=s.members.filter(p=>p.id!==a.id);
-      for(const k of Object.keys(s.pairBonds||{}))if(k.split('|').includes(a.id))delete s.pairBonds[k];
-      if(s.selectedMaleId===a.id)s.selectedMaleId=s.members.find(p=>p.gender==='M')?.id||null;
-      if(s.selectedFemaleId===a.id)s.selectedFemaleId=s.members.find(p=>p.gender==='F')?.id||null;
-      s.m3Flings=flings(e).filter(f=>f.leadId!==leadId);
-      e.addEventLog('交往',a.name+'与邂逅相识的'+b.name+'相爱了，正式开始交往。','general');
+      s.members=s.members.filter(p=>p.id!==a.id&&p.id!==b.id);
+      if(thread){thread.endedDay=Math.max(1,s.day);thread.endedReason='dating';thread.nextCheckDay=null;}
+      for(const k of Object.keys(s.pairBonds||{}))if([a.id,b.id].some(id=>k.split('|').includes(id)))delete s.pairBonds[k];
+      if([a.id,b.id].includes(s.selectedMaleId))s.selectedMaleId=s.members.find(p=>p.gender==='M')?.id||null;
+      if([a.id,b.id].includes(s.selectedFemaleId))s.selectedFemaleId=s.members.find(p=>p.gender==='F')?.id||null;
+      if(!thread)s.m3Flings=flings(e).filter(f=>f.leadId!==a.id);
+      e.addEventLog('交往',a.name+'与'+(thread?'':'邂逅相识的')+b.name+'相爱了，正式开始交往。','general');
       e.saveGame();
       return {ok:true,dating:row,text:fill('{b}把手放进{a}掌心：「我不想再当陌生人了。」从今天起，两个人有了彼此的名字、号码和明天。',a,b),msg:'已成为情侣，可在「伴侣」中继续'};
     });
@@ -136,30 +168,36 @@
     const c=find(e,a.id),portrait=p=>{try{return window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true});}catch{return '';}};
     const scene=id=>window.GAME_CONFIG.SCENES[id]?.shortName||'街上';
     const who=list.length>1?'<label class="a5m-pick">谁去邂逅<select id="m3251Lead">'+list.map(p=>'<option value="'+esc(p.id)+'"'+(p===a?' selected':'')+'>'+esc(p.name+' · '+p.age+' 岁')+'</option>').join('')+'</select></label>':'';
-    let main='';
+    const mates=window.PrivateCompanion?.linked(e,a.id)||[],me=window.N2?.selectedId?.()===a.id;const pals=(mates.length?'<section class="a5m-card" id="m3251Companions"><h3>私密伴侣</h3><div class="a5m-list">'+mates.map(x=>'<div class="a5m-person"><span class="a5m-face">'+portrait(x.person)+'</span><span><strong>'+esc(x.person.name)+'</strong><small>'+esc(x.person.age+' 岁 · '+x.person.job)+'</small><small>好感 '+x.value+'/100</small></span></div><div class="a5m-choices">'+
+        (me?'<button type="button" class="btn-primary" data-m3251-talk="'+esc(x.person.id)+'">聊天互动</button>':'')+'<button type="button" class="btn-subtle" data-m3251-desk="'+esc(x.thread.id)+'">私密伴侣台账</button>'+
+        '<button type="button" class="btn-subtle" data-m3251-show="'+esc(x.thread.id)+'">同去小剧场</button>'+(x.value>=LOVE&&!taken(e,a)&&!taken(e,x.person)?'<button type="button" class="btn-primary" data-m3251-public="'+esc(x.thread.id)+'">正式在一起</button>':'')+'</div>').join('')+'</div></section>':'');let main='';
     if(c){
       const b=c.f.stranger,no=why(e,a,b),secret=taken(e,a)||taken(e,b),left=Math.max(0,DAILY-c.used.length),hurt=no?'':unfit(e,a,b);
-      main='<section class="a5m-hero">'+who+M.banner(a,b,'心动',c.f.spark,(c.f.lover?'秘密情人 · ':'')+(b.marital==='已婚'?'对方已婚 · ':'')+b.job+' · '+scene(c.f.scene)+'相遇'+(c.f.nights?' · 共度 '+c.f.nights+' 夜':'')+' · 今晚还可 '+left+' 次')+(no||hurt?'<p class="a5m-why">'+esc(no||hurt)+'</p>':'')+'</section>'+result+
+      main='<section class="a5m-hero">'+who+M.banner(a,b,'心动',c.f.spark,(b.marital==='已婚'?'对方已婚 · ':'')+b.job+' · '+scene(c.f.scene)+'相遇'+(c.f.nights?' · 共度 '+c.f.nights+' 夜':'')+' · 今晚还可 '+left+' 次')+(no||hurt?'<p class="a5m-why">'+esc(no||hurt)+'</p>':'')+'</section>'+result+
         '<div class="a5m-grid">'+ACTIONS.map(x=>{const u=c.used.includes(x.id),lock=c.f.spark<x.need;
           return '<button type="button" class="a5m-tile" data-m3251-act="'+x.id+'"'+(no||u||lock||!left||(hurt&&x.id==='night')?' disabled':'')+'><strong>'+esc(x.name)+'</strong><small>'+(u?'今天已有过':lock?'心动 '+x.need+' 解锁':'+'+x.gain+(x.id==='night'?' · 各记 1 次':''))+'</small></button>';}).join('')+'</div>'+
-        '<button type="button" class="btn-primary a5m-wide" id="m3251Love"'+(no||c.f.spark<LOVE||(secret&&c.f.lover)?' disabled':'')+'>'+(secret?c.f.lover?'已是秘密情人':'相爱，做秘密情人':'相爱，正式在一起')+(c.f.spark<LOVE?'（心动 '+LOVE+'）':'')+'</button>'+
-        '<button type="button" class="btn-subtle a5m-wide" id="m3251Part">到此为止</button>';
+        '<button type="button" class="btn-primary a5m-wide" id="m3251Love"'+(no||c.f.spark<LOVE?' disabled':'')+'>'+(secret?'相爱，做私密伴侣':'相爱，正式在一起')+(c.f.spark<LOVE?'（心动 '+LOVE+'）':'')+'</button>'+
+        '<button type="button" class="btn-subtle a5m-wide" id="m3251Part">到此为止</button>'+pals;
     }else{
       const found=strangers(e,a);
-      main='<section class="a5m-hero">'+who+'<h3>今天遇见的陌生人</h3><p class="a5m-note">不限单身，每一步都要彼此愿意。可以只有一夜，也可以慢慢相爱；有伴侣的人相爱后是秘密情人。</p></section>'+result+
+      main='<section class="a5m-hero">'+who+'<h3>今天遇见的陌生人</h3><p class="a5m-note">不限单身，每一步都要彼此愿意。可以只有一夜，也可以慢慢相爱；有伴侣的人相爱后成为私密伴侣。</p></section>'+result+pals+
         (found.length?'<div class="a5m-list">'+found.map(({person:p,scene:id})=>
         '<button type="button" class="a5m-person" data-m3251-meet="'+esc(p.id)+'"><span class="a5m-face">'+portrait(p)+'</span><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.age+' 岁 · '+p.job+(p.marital==='已婚'?' · 已婚':''))+'</small><small>'+esc(scene(id))+'</small></span>'+(BOLD.has(p.mainTrait)?'<em>大胆</em>':SHY.has(p.mainTrait)?'<em class="is-shy">害羞</em>':'')+'</button>').join('')+'</div>'
         :'<section class="a5m-card"><p>附近暂时没有合适的成年人。去街上走走，或过一个时段再来。</p></section>');
     }
     body.innerHTML='<div class="a5m-wrap" id="m3251Strangers">'+main+'</div>';
+    body.querySelectorAll('[data-m3251-talk]').forEach(b=>b.onclick=()=>{const p=mates.find(x=>x.person.id===b.dataset.m3251Talk)?.person;if(p){ui.closeModal();window.N2Relations.open(ui,p);}});
+    body.querySelectorAll('[data-m3251-desk]').forEach(b=>b.onclick=()=>{ui.closeModal();ui.showPrivateCompanionDesk({actorId:a.id,threadId:b.dataset.m3251Desk});requestAnimationFrame(()=>document.getElementById('privateCompanionDesk')?.scrollIntoView({block:'start'}));});
+    body.querySelectorAll('[data-m3251-show]').forEach(b=>b.onclick=()=>window.A5StreetShow.openWith(a.id,'pc:'+b.dataset.m3251Show));
     const done=out=>{last={scene:out.ok?out.scene:'',text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};render(body);if(out.ok)ui.renderAll?.();body.querySelector('.a5m-result')?.scrollIntoView({block:'nearest'});};
     const pickLead=body.querySelector('#m3251Lead');
     if(pickLead)pickLead.onchange=ev=>{lead=ev.target.value;last=null;render(body);};
     body.querySelectorAll('[data-m3251-meet]').forEach(b=>b.onclick=()=>done(meet(e,a.id,b.dataset.m3251Meet)));
     body.querySelectorAll('[data-m3251-act]').forEach(b=>b.onclick=()=>done(act(e,a.id,b.dataset.m3251Act)));
+    body.querySelectorAll('[data-m3251-public]').forEach(b=>b.onclick=()=>done(goPublic(e,a.id,b.dataset.m3251Public)));
     const l=body.querySelector('#m3251Love'),q=body.querySelector('#m3251Part');
     if(l)l.onclick=()=>done(love(e,a.id));
     if(q)q.onclick=()=>done(part(e,a.id));
   }
-  window.M3Strangers=Object.freeze({ACTIONS,LOVE,leads,strangers,why,meet,act,part,love,render});
+  window.M3Strangers=Object.freeze({ACTIONS,LOVE,leads,strangers,why,meet,act,part,love,goPublic,unite,render});
 })();

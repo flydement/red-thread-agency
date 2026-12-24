@@ -27,7 +27,7 @@
   const rows=eng=>Array.isArray(eng.state.privateCompanionThreads)?eng.state.privateCompanionThreads:[];
   const active=(eng,kind)=>Array.isArray(eng.state[kind])?eng.state[kind].filter(r=>r?.id&&r.male&&r.female&&
     (kind!=='marriages'||!eng.isMarriageArchived(r))):[];
-  const relationText={marriages:'已婚',dating:'交往中',friends:'朋友',members:'在册'};
+  const relationText={marriages:'已婚',dating:'交往中',friends:'朋友',members:'在册',guests:'邂逅相识'};
   const actualPair=(row,a,b)=>Boolean(row&&((row.male.id===a&&row.female.id===b)||(row.male.id===b&&row.female.id===a)));
   const validRow=t=>Boolean(!t?.monasticClosed&&typeof t?.id==='string'&&Array.isArray(t.participantIds)&&t.participantIds.length===2&&
     t.participantIds.every(id=>typeof id==='string'&&id)&&t.participantIds[0]!==t.participantIds[1]);
@@ -53,6 +53,7 @@
       add(row.female,kind,row,row.male);
     }
     for(const p of eng.state.members||[])if(p?.status==='single'&&!p.needsParentConfirm)add(p,'members');
+    for(const t of rows(eng))if(t?.guest&&!t.monasticClosed)add(t.guest,'guests');
     return out;
   }
   const personData=({person,kind,other})=>({
@@ -341,6 +342,46 @@
     eng.saveGame();
     return {ok:true,id,msg:'私密沟通已开通，尚未计入沟通次数。'};
   }
+  // 某人仍在往来的私密伴侣；好感取两本记录中较高的一个。
+  function linked(eng,personId){
+    if(!personId||!rows(eng).some(t=>openThread(t)&&t.participantIds.includes(personId)))return [];
+    const index=peopleIndex(eng);
+    return rows(eng).filter(t=>openThread(t)&&t.participantIds.includes(personId)).flatMap(t=>{
+      const person=index.get(t.participantIds.find(id=>id!==personId))?.person;
+      return person?[{thread:t,person,value:Math.max(clamp(numeric(t.affinity)),clamp(numeric(socialPair(eng,...t.participantIds)?.affinity)))}]:[];
+    });
+  }
+  // 夜话、艳遇和小剧场里的往来写回同一份台账；不存档，由调用方的事务统一保存。
+  function warm(eng,id,value,{intimate:sex=false}={}){
+    const t=find(eng,id);if(!t)return false;
+    const next=clamp(value),pair=socialPair(eng,...t.participantIds);
+    t.affinity=next;
+    if(pair)pair.affinity=Math.max(clamp(numeric(pair.affinity)),next);
+    if(sex){
+      t.intimateCount=Math.min(Number.MAX_SAFE_INTEGER,intimateCount(t)+1);t.intimateLastDay=today(eng);
+      if(!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
+    }
+    return true;
+  }
+  // 邂逅相爱：对方带着自己的资料进入台账，不登记、不收费。同一对人只有一条记录。
+  function adopt(eng,leadId,guest,affinity){
+    const before=peopleIndex(eng),known=before.has(guest?.id),left=before.get(leadId),right=before.get(guest?.id)||{person:guest,kind:'guests',row:null,other:null};
+    const blocked=pairRestriction(eng,left,right)||willingness(left,right);
+    if(blocked)return err(blocked);
+    const value=Math.max(SOCIAL_GATE,clamp(numeric(affinity)));
+    let t=rows(eng).find(r=>sameParticipants(r,leadId,guest.id)),pair=socialPair(eng,leadId,guest.id);
+    if(!t&&rows(eng).filter(openThread).length>=LIMIT||!pair&&socialRows(eng).length>=SOCIAL_LIMIT)return err('私密伴侣名单已满，请先结束一段往来。');
+    if(!pair){pair={ids:[leadId,guest.id].sort(),affinity:0,count:0,chatCount:0,giftCount:0};eng.state.privateCompanionSocial=[pair,...socialRows(eng)];}
+    pair.affinity=Math.max(clamp(numeric(pair.affinity)),value);
+    if(!t){
+      t={id:'private_companion_'+eng.uid++,participantIds:[leadId,guest.id],originalPeople:[personData(left),personData(right)],originalLinks:captureOriginals(left,right),
+        source:'encounter',day:today(eng),count:0,chatCount:0,giftCount:0,affinity:0,intimateCount:0,discovered:false};
+      if(!known)t.guest=guest;
+      eng.state.privateCompanionThreads=[t,...rows(eng)];
+    }
+    t.affinity=Math.max(clamp(numeric(t.affinity)),value);
+    return {ok:true,id:t.id};
+  }
   function socialView(eng,actorId,targetId){
     const index=peopleIndex(eng),left=index.get(actorId),right=index.get(targetId);
     const reason=!enabled(eng)?'请先开启成年关系剧情。':ordinaryReason(eng,left,right);
@@ -498,5 +539,5 @@
     return found;
   }
   const count=(eng,personId,{includeEnded=true}={})=>enabled(eng)?rows(eng).filter(t=>validRow(t)&&(includeEnded||!ended(t))&&(!personId||t.participantIds.includes(personId))).length:0;
-  window.PrivateCompanion={topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,end,act,intimate,completeCurrent,completeDating,datingCheck,cancelIntimate,weekly,closeOnMarriage,reconcileMarriages};
+  window.PrivateCompanion={linked,warm,adopt,topics,gifts,riskPercent:Math.round(RISK_CHANCE*100),count,snapshot,eligibility,socialView,recommend,social,start,end,act,intimate,completeCurrent,completeDating,datingCheck,cancelIntimate,weekly,closeOnMarriage,reconcileMarriages};
 })();

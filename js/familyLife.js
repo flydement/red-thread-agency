@@ -186,6 +186,8 @@
     for(const m of activeMarriages)for(const row of m.outsideRelations||[])add(row?.person);
     for(const r of s.friends||[]){add(r.male);add(r.female);}
     if(includeOrdained)for(const p of window.MonasticLife?.birthPeople(eng)||[])add(p);
+    // 邂逅后成为私密伴侣的人没有登记，资料随私密伴侣记录保存。
+    for(const t of s.privateCompanionThreads||[])if(t?.guest&&!t.monasticClosed)add(t.guest);
     for(const people of groups.values())for(const person of people)
       for(const row of window.HouseholdRelations?.continuations?.(person)||[])add(row?.person);
     return groups;

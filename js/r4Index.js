@@ -197,6 +197,9 @@
       if (!f) continue;
       addPerson(f.male, false); addPerson(f.female, false);
     }
+    for (const t of (Array.isArray(s.privateCompanionThreads) ? s.privateCompanionThreads : [])) {
+      if (t?.guest && !t.monasticClosed) addPerson(t.guest, false);
+    }
     for (const w of (Array.isArray(s.walkIns) ? s.walkIns : [])) {
       if (!w) continue;
       if (validId(w.id)) walkInIds.add(w.id);

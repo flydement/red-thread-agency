@@ -79,6 +79,7 @@
     for (const w of (state.walkIns || [])) apply(w);
     for (const d of (state.dating || [])) { apply(d?.male); apply(d?.female); }
     for (const f of (state.friends || [])) { apply(f?.male); apply(f?.female); }
+    for (const t of (state.privateCompanionThreads || [])) apply(t?.guest);
     for (const m of (state.marriages || [])) {
       if (!m || m.archived) continue; // Never mutate archived marriage historical snapshots
       apply(m.male);

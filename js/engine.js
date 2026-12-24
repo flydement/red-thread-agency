@@ -635,6 +635,7 @@
               delete parsed.r4AutonomySummary;
             }
             if(live)this.saveBaseline.set(key,raw);
+            window.M3Strangers?.unite?.(this);
             window.PrivateCompanion?.reconcileMarriages(this);
             window.R4Scheduler?.cancelPendingTasks?.('load_save');
             window.R4Index?.invalidate?.(this);
@@ -1896,6 +1897,7 @@
       };
 
       (s.members || []).forEach(ageOne);
+      (s.privateCompanionThreads || []).forEach(t => ageOne(t?.guest));
       (s.walkIns || []).forEach(ageOne);
       Object.values(s.sceneCandidates || {}).forEach((arr) => {
         if (Array.isArray(arr)) arr.forEach(ageOne);
