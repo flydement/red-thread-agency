@@ -3026,7 +3026,19 @@
     root.querySelectorAll('[data-a5-online-decline]').forEach(btn=>btn.onclick=()=>run(choose('decline',{inviteId:btn.dataset.a5OnlineDecline})));
     showDeskSettle();
   }
+  // 同时只能进行一个回合：从别处进入时，直接带到没结束的那一个。
+  function resumeOpen(kind){
+    const cur=openRound();
+    if(!cur||cur.kind===kind||cur.meet===kind)return false;
+    window.GameUI?.toast?.('这里是没结束的回合。完成或取消后，就能去别的场所。','warn');
+    window.GameUI.closeModal?.();
+    window.GameUI.manageSubTab='a5-desk';
+    window.A5AdultDesk?.showOpenRound?.();
+    window.GameUI.setTab?.('manage');
+    return true;
+  }
   function openVenue(kind){
+    if(resumeOpen(kind))return {ok:false,msg:'已打开未结束的回合。'};
     const out=start(kind);
     window.GameUI?.toast?.(out.msg,out.ok?'jade':'warn');
     if(out.ok){
@@ -3038,6 +3050,7 @@
     return out;
   }
   function openCosplayFromShop(){
+    if(resumeOpen('cosplay'))return {ok:false,msg:'已打开未结束的回合。'};
     const out=startCosplay();
     window.GameUI?.toast?.(out.msg,out.ok?'jade':'warn');
     if(out.ok){

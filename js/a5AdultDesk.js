@@ -724,6 +724,11 @@
     if(activeGroup==='after')return 'after';
     return 'meet';
   }
+  // 切到未结束回合所在的分组，总览与街景入口共用。
+  function showOpenRound(){
+    const cur=window.A5PlayRounds?.openRound?.();
+    setGroup(cur?.kind==='meet'?'meet':cur?.kind==='interact'?'interact':'place');setTab('round');
+  }
   function setTab(id){
     if(id==='places'||id==='play'||id==='venue')id='tonight';
     if(!tabs.some(([k])=>k===id))return;
@@ -1037,7 +1042,7 @@
     });
     root.querySelectorAll('[data-a5-collect-page]').forEach(btn=>btn.onclick=()=>{collectPage+=Number(btn.dataset.a5CollectPage)||0;rerender();});
     root.querySelector('[data-a5-moments]')?.addEventListener('click',()=>window.M3AdultMoments.open());
-    root.querySelector('[data-a5-resume]')?.addEventListener('click',()=>{const cur=window.A5PlayRounds?.openRound?.();setGroup(cur?.kind==='meet'?'meet':cur?.kind==='interact'?'interact':'place');setTab('round');rerender();});
+    root.querySelector('[data-a5-resume]')?.addEventListener('click',()=>{showOpenRound();rerender();});
     root.querySelectorAll('[data-a5-enter]').forEach(btn=>btn.onclick=()=>{
       const id=btn.dataset.a5Enter;
       if(id==='private'){setGroup('meet');const out=window.A5PlayRounds?.startMeet?.('private');if(out&&!out.ok)feedback(out.msg);}
@@ -1130,6 +1135,6 @@
     noteOrdinary,noteBookingMeet,noteBathCare,noteCompanionSocial,noteNeighborSocial,
     ticketSocial:()=>{const a=actor();if(applies(a))stamp(a.id,'ticket-social');},
     safeTableOn,guardAnonymous,noteAnonymous,clearSafeTable,noteLetter,noteRadioBroadcast,radioMarkup,bindRadio,
-    render,renderOffice,venueState,mainToday,read,chooseAftermath,startPause,claimStamp,setTab,setGroup,
+    render,renderOffice,venueState,mainToday,read,chooseAftermath,startPause,claimStamp,setTab,setGroup,showOpenRound,
     refresh(){const root=document.getElementById('a5DeskRoot');if(root)render(root);}};
 })();
