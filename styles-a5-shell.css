@@ -99,7 +99,9 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .desk-panel .section-heading::before{content:"";display:inline-block;width:4px;height:.95em;margin-right:8px;border-radius:3px;vertical-align:-.1em;background:linear-gradient(var(--lacquer),var(--gold))}
 .desk-panel .btn-primary,.modal-sheet .btn-primary,.encounter-drawer .btn-primary{border:0;border-radius:10px;background:linear-gradient(180deg,#cf3433,#ab2125);box-shadow:inset 0 1px 0 #ffffff33,0 2px 7px #ab212540}
 .desk-panel .btn-subtle,.modal-sheet .btn-subtle{border-radius:10px;border-color:#dfcdb0;background:linear-gradient(180deg,#fffcf5,#f5ead8)}
-.desk-panel .btn-subtle.is-active{border-color:var(--lacquer)}
+/* One chosen state for every light button: the light gradient above must never sit behind a module's own white text. */
+.btn-subtle:is([aria-pressed=true],[aria-selected=true],.is-active){border-color:#7d1a1e!important;background:#a02327!important;color:#fff!important;font-weight:700;box-shadow:0 2px 7px #8f1d2040}
+.btn-subtle:is([aria-pressed=true],[aria-selected=true],.is-active) :is(strong,small,span,p,b,em){color:inherit!important;background:transparent!important}
 .desk-panel button:disabled,.modal-sheet button:disabled{box-shadow:none}
 .desk-panel :is(.n2-board,.n2-continue,.n2-neighbor,.dating-card,.dossier-row,.a5-play-card,.a5-step,.n2-todo-card){box-shadow:var(--shade)}
 .corkboard-stage{border-radius:14px;box-shadow:inset 0 0 30px #5b301833,0 6px 16px #5b301833}

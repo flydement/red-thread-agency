@@ -79,6 +79,12 @@ node tests/m3249-new-residents.cjs
 node tests/m3251-strangers.cjs
 echo "Running a5-tea-house"
 node tests/a5-tea-house.cjs
+echo "Running a5-chosen-contrast"
+node tests/a5-chosen-contrast.cjs
+echo "Running a5-street-booking-stats"
+node tests/a5-street-booking-stats.cjs
+echo "Running m354-venue-invites"
+node tests/m354-venue-invites.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"
