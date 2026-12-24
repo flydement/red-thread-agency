@@ -777,19 +777,29 @@
   }
   function renderHome(a,rec,used,board){
     const meetDone=id=>rec.meets?.[id]===S().day;
+    const openVenues=Object.keys(window.A5PlayRounds?.venues||{}).filter(id=>{const v=window.A5PlayRounds.venues[id];return (v.period==null||v.period===S().period)&&rec.rounds?.[id]!==S().day;}).length;
     const plays=[
-      ['private','私约','约法','选场所、分类和对象，确认前先看预计消耗。',meetDone('private')?'今日已处理':'可进入'],
-      ['interact','互动','互动','聊天、同行、聚会或比赛。可拒绝，可中途停下。','可进入'],
-      ['venue','场所回合','场所','只停留、交谈，或按已接受分类进行。','可进入'],
-      ['practice','分类练习','场所','独自练习，或约人确认。','可进入'],
-      ['people','先看对象','对象','先看头像和资料，再决定约谁。','可进入']
+      ['private','约','私约','选场所、分类和对象，确认前先看预计。',meetDone('private')?'今日已处理':'可进入'],
+      ['interact','聊','互动','聊天、同行、聚会或比赛，可中途停下。','可进入'],
+      ['venue','场','场所回合','只停留、交谈，或按分类进行。',openVenues+' 处可进'],
+      ['practice','练','分类练习','独自练习，或约人确认。','可进入'],
+      ['people','人','先看对象','先看头像和资料，再决定约谁。','可进入']
     ];
     const paused=pausedFor(a.id);
-    return `<p class="item-desc">点下面一项就能进入。对方可以拒绝，你也可以取消。${paused?'本周处于处理期，只保留谈心。':''}</p>
-      <div class="a5-status"><span>精力 ${N().getEnergy?.(a.id)??'-'}</span><span>主事件 ${used?esc(mainKinds[used.kind]||used.kind):'尚未使用'}</span><span>酒店 ${esc(hotelState())}</span></div>
-      <div class="a5-play-grid">${plays.map(([id,title,where,how,state])=>`<article class="a5-play-card">
-        <strong>${title}</strong><small>${where} · ${state}</small><p>${how}</p>
-        <button type="button" class="btn-subtle" data-a5-enter="${id}" ${(paused&&id!=='interact')||(id==='private'&&meetDone('private'))?'disabled':''}>${id==='private'&&meetDone('private')?'今日已处理':'进入'+title}</button>
+    const energy=Math.max(0,Number(N().getEnergy?.(a.id))||0),st=rec.stats||{};
+    const tiles=[['安排次数',st.times],['对象人次',st.people],['分类次数',st.categoryTimes],['经验指数',st.exp]];
+    const next=window.A5PlayRounds?.openRound?.();
+    return `<section class="a5-hero" aria-label="今日状态">
+        <div class="a5-hero-top"><strong>${esc(a.name)}</strong><span>${esc(periodNames[S().period]||'')}</span></div>
+        <div class="a5-meter"><span>精力</span><i role="presentation"><b style="width:${Math.min(100,energy)}%"></b></i><strong>${energy}</strong></div>
+        <div class="a5-status"><span>主事件 ${used?esc(mainKinds[used.kind]||used.kind):'尚未使用'}</span><span>酒店 ${esc(hotelState())}</span></div>
+        <dl class="a5-tiles">${tiles.map(([k,v])=>`<div><dt>${k}</dt><dd>${count(Number(v))}</dd></div>`).join('')}</dl>
+      </section>
+      ${next?'<button type="button" class="btn-primary a5-resume" data-a5-resume>继续未完成的回合</button>':''}
+      <p class="item-desc">对方可以拒绝，你也可以取消。${paused?'本周处于处理期，只保留谈心。':''}</p>
+      <div class="a5-play-grid a5-home-grid">${plays.map(([id,seal,title,how,state])=>`<article class="a5-play-card">
+        <div class="a5-card-head"><i class="a5-seal" aria-hidden="true">${seal}</i><div><strong>${title}</strong><small>${state}</small></div></div><p>${how}</p>
+        <button type="button" class="btn-subtle" data-a5-enter="${id}" ${next||(paused&&id!=='interact')||(id==='private'&&meetDone('private'))?'disabled':''}>${id==='private'&&meetDone('private')?'今日已处理':'进入'+title}</button>
       </article>`).join('')}</div>
       ${rec.lastSettle?.reviewPending?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button></div>':''}
       ${board&&!board.none?`<p class="item-desc">现任：${esc(board.other?.name||'未登记')} · 留白 ${board.space||0} 天</p>`:''}
@@ -801,7 +811,6 @@
           <button type="button" class="btn-subtle" data-a5-trial>记下开放试行观察</button>
         </div>
       </details>
-      <p class="item-desc">安排台次数 ${Number(rec.stats?.times)||0} · 经验度 ${Number(rec.stats?.exp)||0} · 人数 ${Number(rec.stats?.people)||0} · 分类次数 ${Number(rec.stats?.categoryTimes)||0}</p>
       <div class="county-choices">
         <button type="button" class="btn-subtle" data-a5-tab="schedule">日程</button>
         <button type="button" class="btn-subtle" data-a5-tab="goal">目标</button>
@@ -1005,7 +1014,7 @@
     root.innerHTML=`<section class="a5-desk" aria-label="成人安排台">
       <header class="a5-desk-head">
         <h2 class="section-heading">安排台 · 满 21 岁</h2>
-        <p class="item-desc">红娘不能代为同意。</p>
+        <p class="item-desc">由本人和对方各自确认，红娘不能代为同意。</p>
       </header>
       ${tabNav()}
       ${activeGroup==='after'&&activeTab==='round'?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-tab="after">返回事后</button></div>':''}
@@ -1024,6 +1033,7 @@
       const out=window.A5PlayRounds?.setUrge?.(true);feedback(out?.msg||'当前无法记下冲动状态。');if(out?.ok)rerender();
     });
     root.querySelectorAll('[data-a5-collect-page]').forEach(btn=>btn.onclick=()=>{collectPage+=Number(btn.dataset.a5CollectPage)||0;rerender();});
+    root.querySelector('[data-a5-resume]')?.addEventListener('click',()=>{const cur=window.A5PlayRounds?.openRound?.();setGroup(cur?.kind==='meet'?'meet':cur?.kind==='interact'?'interact':'place');setTab('round');rerender();});
     root.querySelectorAll('[data-a5-enter]').forEach(btn=>btn.onclick=()=>{
       const id=btn.dataset.a5Enter;
       if(id==='private'){setGroup('meet');const out=window.A5PlayRounds?.startMeet?.('private');if(out&&!out.ok)feedback(out.msg);}

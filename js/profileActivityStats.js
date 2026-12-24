@@ -225,10 +225,9 @@
       ['a5-interacts','安排台互动',deskCount('interacts',stampCount(deskRec.interacts))],
       ['a5-venues','安排台场所回合',deskCount('venues',stampCount(deskRec.venueDone))],
       ['a5-practice','安排台分类练习',deskCount('practice',stampCount(deskRec.practice))],
-      ['a5-exp','安排台经验度',deskCount('exp',0)],
+      ['a5-exp','安排台经验指数',deskCount('exp',0)],
       ['a5-category-times','安排台分类次数',deskCount('categoryTimes',0)],
-      ['a5-people','安排台参与人数',deskCount('people',0)],
-      ['a5-times','安排台次数',deskCount('times',deskCount('rounds',stampCount(deskRec.practice)+stampCount(deskRec.meets)+stampCount(deskRec.interacts)+stampCount(deskRec.venueDone)))],
+      ['a5-people','安排台对象人次',deskCount('people',0)],
       ...Object.entries(deskStats.categoryCounts&&typeof deskStats.categoryCounts==='object'?deskStats.categoryCounts:{}).filter(([,qty])=>n(qty)>0).map(([cat,qty])=>['a5-cat-'+cat,'安排台·'+((window.A5PlayRounds?.categoryNames||{})[cat]||cat),n(qty)])
     ]);
     const viewer=window.N2?.selectedId?.();

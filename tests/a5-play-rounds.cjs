@@ -43,6 +43,8 @@ const window={
     profile:id=>state.n2.profiles['p:'+id]||{},
     isNearDeath:()=>false,
     getEnergy:()=>20,
+    spendEnergy:(_id,n)=>({before:20,after:20-n,spent:n}),
+    pay:()=>true,
     save:()=>!failSave
   },
   GameUI:{escapeAttr:s=>String(s),toast(){},closeModal(){},setTab(){}},
@@ -829,12 +831,12 @@ assert.match(R.markup(),/选场所/);
 assert.match(R.markup(),/data-a5-meet-venue/);
 assert.doesNotMatch(R.markup(),/data-a5-meet-cat/);
 assert.doesNotMatch(R.markup(),/确认并结算/);
-assert.equal(R.categoryCountRange(['hand'],2).min,2);
-assert.equal(R.categoryCountRange(['hand'],2).max,2);
-assert.match(R.categoryCountRange(['hand'],2).text,/共 2 次/);
-assert.match(R.categoryCountRange(['hand'],2).text,/每类≤2/);
-assert.equal(R.categoryCountRange(['hand','oral'],3).min,5);
-assert.equal(R.categoryCountRange(['hand','oral'],3).max,6);
+assert.equal(R.categoryCountRange(['hand'],2).min,1);
+assert.equal(R.categoryCountRange(['hand'],2).max,1);
+assert.match(R.categoryCountRange(['hand'],2).text,/共 1 次/);
+assert.match(R.categoryCountRange(['hand'],2).text,/每类 \+1/);
+assert.equal(R.categoryCountRange(['hand','oral'],3).min,4);
+assert.equal(R.categoryCountRange(['hand','oral'],3).max,4);
 assert.equal(R.choose('cancel').ok,true);
 state.n2.profiles['p:a']=state.n2.profiles['p:a']||{};
 window.N2.getEnergy=()=>0;
