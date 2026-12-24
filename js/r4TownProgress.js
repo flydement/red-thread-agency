@@ -18,7 +18,11 @@
  }
  const transact=fn=>window.M3VenueInvites.saveAction(E(),fn,'存档未写入，手账及奖励均未改变。');
  const current=()=>{const id=actorId(),a=N().actor();return id&&a?.id===id&&N().playable(a)?a:null;};
- const btn=(label,act,disabled=false)=>`<button class="btn-subtle r4-town-button" type="button" data-town-action="${esc(act)}" ${disabled?'disabled':''}>${esc(label)}</button>`;
+ const btn=(label,act,disabled=false,reason='')=>{
+  const why=disabled&&reason?String(reason):'';
+  const button=`<button class="btn-subtle r4-town-button" type="button" data-town-action="${esc(act)}" ${disabled?'disabled':''} ${why?'aria-label="'+esc(label+'：'+why)+'"':''}>${esc(label)}</button>`;
+  return why?`<div class="r4-town-action">${button}<small class="r4-action-reason">${esc(why)}</small></div>`:button;
+ };
  const panel=(name,content)=>`<details class="r4-town-panel"><summary>${esc(name)}</summary>${content}</details>`;
  const sections=[],actions=new Map();
  const add=(name,render)=>sections.push({name,render});
@@ -35,7 +39,7 @@
   if(!a||!m)return bad('请选择居民及有效里程碑。');
   if(validRecord(read(),'exploration')[id]||T().progress()[m.field]<m.goal)return bad('未达成或已经领取。');
   return transact(()=>{
-   if(!N().credit(m.reward,a.id,{source:'personal'}))return bad('个人钱包无法收款。');
+   if(!N().credit(m.reward,a.id,{source:'personal',ledger:'town'}))return bad('个人钱包无法收款。');
    const r=edit();r.exploration={...validRecord(r,'exploration'),[id]:S().day};return good('已领取 '+m.reward+' 元探索奖励。');
   });
  });
@@ -49,8 +53,8 @@
  add('街区探索与盖章',()=>{
   if(!current())return '<p>请切换到居民，使用该居民的真实街区访问和盖章记录。</p>';
   const p=T().progress(),claims=validRecord(read(),'exploration');
-  return `<p>足迹 ${p.visited}/${p.total} · 印章 ${p.stamps}/${p.total}</p><div class="r4-town-list">`+milestones.map(m=>`<div class="r4-town-row"><span>${title(m)} · ¥${m.reward}</span>${btn(claims[m.id]?'已领取':p[m.field]>=m.goal?'领取':'未达成','claim-explore|'+m.id,!!claims[m.id]||p[m.field]<m.goal)}</div>`).join('')+
-    '</div><div class="r4-town-list">'+Object.entries(scenes()).map(([id,sc])=>{const r=T().read(id);return `<div class="r4-town-row"><span>${esc(sc.shortName||sc.name)} · ${r.visited?'已探访':'未探访'} · ${r.stamp?'已盖章':'未盖章'}</span>${btn('前往','visit-scene|'+id)}</div>`;}).join('')+'</div>';
+  return `<div class="r4101-town-progress"><div><strong>探访 ${p.visited}/${p.total}</strong><progress max="${Math.max(1,p.total)}" value="${p.visited}"></progress></div><div><strong>印章 ${p.stamps}/${p.total}</strong><progress max="${Math.max(1,p.total)}" value="${p.stamps}"></progress></div></div><div class="r4-town-list">`+milestones.map(m=>`<div class="r4-town-row"><span>${title(m)} · ¥${m.reward}</span>${btn(claims[m.id]?'已领取':p[m.field]>=m.goal?'领取':'未达成','claim-explore|'+m.id,!!claims[m.id]||p[m.field]<m.goal,claims[m.id]?'奖励已领取':'还差 '+Math.max(0,m.goal-p[m.field])+' 个街区')}</div>`).join('')+
+    '</div><h4>街区目录</h4><div class="r4101-street-filters"><label>搜索街区<input type="search" data-town-scene-query placeholder="输入街区名称"></label><label>探索状态<select data-town-scene-status><option value="">全部</option><option value="unvisited">未探访</option><option value="visited">已探访</option><option value="unstamped">未盖章</option><option value="stamped">已盖章</option></select></label></div><p data-town-scene-count role="status"></p><div class="r4-town-list">'+Object.entries(scenes()).map(([id,sc])=>{const r=T().read(id),familiarity=Math.max(0,Math.min(100,Math.round(Number(r.familiarity)||0)));return `<div class="r4-town-row r4101-town-scene" data-town-scene-row data-scene-name="${esc([sc.name,sc.shortName].filter(Boolean).join(' '))}" data-visited="${!!r.visited}" data-stamped="${!!r.stamp}"><span><strong>${esc(sc.shortName||sc.name)}</strong><small>${r.visited?'已探访':'未探访'} · ${r.stamp?'已盖章':'未盖章'}</small><small>熟悉度 ${familiarity}/100</small><progress max="100" value="${familiarity}" aria-label="街区熟悉度"></progress></span>${btn('前往','visit-scene|'+id,N().isNearDeath?.(actorId()),'当前无法出行，请先就医')}</div>`;}).join('')+'</div>';
  });
  const festivals=[
   {name:'春灯牵线周',goal:2,reward:600,metric:'totalDeals',unit:'成单'},
@@ -83,7 +87,7 @@
   if(actorId())return '<p>节日周是事务所限时委托，请切换红娘查看。</p>';
   const f=festival(),r=festRecord(f),n=r?Math.max(0,metricValue(f)-count(r.baseline)):0;
   return `<p>${esc(f.name)} · 本月第 ${f.offset} 天 · ${f.open?'开放中，至第7天':'已结束，下月开放新任务'}</p><p>报名后完成 ${f.unit} ${f.goal}，奖励 ¥${f.reward}。实际进度 ${Math.min(n,f.goal)}/${f.goal}</p>`+
-   (r?btn(r.claimed?'已领取':'领取节日奖励','festival-claim',!f.open||r.claimed||n<f.goal):btn('报名本期委托','festival-enroll',!f.open));
+   (r?btn(r.claimed?'已领取':'领取节日奖励','festival-claim',!f.open||r.claimed||n<f.goal,r.claimed?'奖励已领取':!f.open?'本期已结束':'还需完成 '+Math.max(0,f.goal-n)+' '+f.unit):btn('报名本期委托','festival-enroll',!f.open,'本月活动已结束'));
  });
  const hostRecord=id=>validRecord(read(),'hostRoutes')[id];
  const hostEligible=id=>current()&&Object.hasOwn(scenes(),id);
@@ -105,7 +109,7 @@
   const r=hostRecord(id);
   if(!hostEligible(id)||!r||!hostStep(id,r).ready)return bad('需要先完成约定的街坊行动。');
   return transact(()=>{
-   if(r.step===3){if(!N().credit(180,actorId(),{source:'personal'}))return bad('个人钱包无法收款。');r.finished=true;r.finishedDay=S().day;return good('三次约定已经完成，获得 ¥180 纪念奖励。');}
+   if(r.step===3){if(!N().credit(180,actorId(),{source:'personal',ledger:'town'}))return bad('个人钱包无法收款。');r.finished=true;r.finishedDay=S().day;return good('三次约定已经完成，获得 ¥180 纪念奖励。');}
    r.step++;r.lastDay=S().day;if(r.step===2)r.helpBefore=count(T().read(id).helped);return good(r.step===2?'下次帮东道主完成一次街区小事。':'另一天再回访，与东道主聊聊变化。');
   });
  });
@@ -114,7 +118,7 @@
   const steps=['未接下','聊天认识','帮忙完成小事','另一天回访并聊天','已完成'];
   return '<p>每个街区独立记忆三次约定。已完成不重复奖励，不消费他人的私密资料。</p><div class="r4-town-list">'+Object.entries(scenes()).map(([id,sc])=>{
    const r=hostRecord(id),{step,ready}=hostStep(id,r),name=sc.keyNpc?.name||'红娘';
-   return `<div class="r4-town-row"><span>${esc(sc.shortName)} · ${esc(name)}<br>${steps[step]||'待复核'}${r?.lastDay?' · 上次第'+count(r.lastDay)+'天':''}</span>${btn(!r?'接受':r.finished?'已完成':'提交进度',(!r?'host-start|':'host-next|')+id,!!r&&!ready)}</div>`;
+   return `<div class="r4-town-row"><span>${esc(sc.shortName)} · ${esc(name)}<br>${steps[step]||'待复核'}${r?.lastDay?' · 上次第'+count(r.lastDay)+'天':''}</span>${btn(!r?'接受':r.finished?'已完成':'提交进度',(!r?'host-start|':'host-next|')+id,!!r&&!ready,r?.finished?'已经完成':step===1?'先与东道主聊天':step===2?'先完成当地帮忙事项':'另一天返回并聊天')}</div>`;
   }).join('')+'</div>';
  });
  const tour=[{id:'park',goal:2,name:'广场日常穿搭',reward:100},{id:'creative_park',goal:4,name:'创意园设计秀',reward:240},{id:'film_studio',goal:6,name:'片场时装巡演',reward:480}];
@@ -128,13 +132,13 @@
  register('fashion-show',id=>{
   const a=current(),i=tour.findIndex(x=>x.id===id),row=tour[i],r=tourRecord();
   if(!a||!row||S().currentScene!==id||r[id]||dressed()<row.goal||i>0&&(!r[tour[i-1].id]||r[tour[i-1].id]>=S().day))return bad('需按巡演顺序、到达场地、满足普通穿搭件数，并在不同日期完成。');
-  return transact(()=>{if(!N().credit(row.reward,a.id,{source:'personal'}))return bad('个人钱包无法收款。');
+  return transact(()=>{if(!N().credit(row.reward,a.id,{source:'personal',ledger:'town'}))return bad('个人钱包无法收款。');
    const record=edit();record.fashionTour={...validRecord(record,'fashionTour'),[id]:S().day};return good('完成普通时装巡演，收入 ¥'+row.reward+'。');});
  });
  add('日常服装与舞台巡演',()=>{
   if(!current())return '<p>居民可以参加普通时装巡演。</p>';
   const n=dressed(),r=tourRecord();
-  return '<p>现有服装店的日常装备 '+n+' 件。按路线进行普通服装展示，不计入其他活动统计。</p><div class="r4-town-list">'+tour.map((t,i)=>`<div class="r4-town-row"><span>${t.name} · ${t.goal}件 · ¥${t.reward}<br>${r[t.id]?'已完成':'到场并满足前置条件'}</span>${btn(r[t.id]?'已完成':'登台展示','fashion-show|'+t.id,!!r[t.id]||S().currentScene!==t.id||n<t.goal||i>0&&(!r[tour[i-1].id]||r[tour[i-1].id]>=S().day))}</div>`).join('')+'</div>';
+  return '<p>现有服装店的日常装备 '+n+' 件。按路线进行普通服装展示，不计入其他活动统计。</p><div class="r4-town-list">'+tour.map((t,i)=>`<div class="r4-town-row"><span>${t.name} · ${t.goal}件 · ¥${t.reward}<br>${r[t.id]?'已完成':'到场并满足前置条件'}</span>${btn(r[t.id]?'已完成':'登台展示','fashion-show|'+t.id,!!r[t.id]||S().currentScene!==t.id||n<t.goal||i>0&&(!r[tour[i-1].id]||r[tour[i-1].id]>=S().day),r[t.id]?'已经完成':S().currentScene!==t.id?'请先前往场地':n<t.goal?'还需 '+(t.goal-n)+' 件日常装备':'请先完成上一场并等待次日')}</div>`).join('')+'</div>';
  });
  const recentPairs=()=>{
   const rows=[];
@@ -164,7 +168,7 @@
  add('红娘与居民身份联动',()=>{
   if(actorId())return '<p>在居民手账记录本人的普通生活进展，可随时返回事务所，不改变关系状态。</p>'+btn('返回红娘','role-office');
   const rows=recentPairs();
-  return '<p>仅展示公开交往与婚姻台账近期条目。点击人物明确切换身份。</p>'+(!rows.length?'<p>尚无公开关系。</p>':rows.map(({r,label})=>`<div class="r4-town-row"><span>${esc(label)} · ${esc(r.male.name)} / ${esc(r.female.name)}</span><div class="r4-town-role">${[r.male,r.female].map(p=>btn('查看 '+p.name,'role-select|'+encodeURIComponent(String(p.id)),!N().playable(p))).join('')}</div></div>`).join(''));
+  return '<p>仅展示公开交往与婚姻台账近期条目。点击人物明确切换身份。</p>'+(!rows.length?'<p>尚无公开关系。</p>':rows.map(({r,label})=>`<div class="r4-town-row"><span>${esc(label)} · ${esc(r.male.name)} / ${esc(r.female.name)}</span><div class="r4-town-role">${[r.male,r.female].map(p=>btn('查看 '+p.name,'role-select|'+encodeURIComponent(String(p.id)),!N().playable(p),'该居民当前不可切换')).join('')}</div></div>`).join(''));
  });
  const achievementCounts=(r=read())=>({
   exploration:Object.keys(validRecord(r,'exploration')).length,
@@ -210,7 +214,7 @@
   if(actorId())return '<p>切回红娘后记录全县公开数据。</p>';
   const now=observation(),rows=Object.values(validRecord(read(''),'observations')).filter(r=>obj(r)&&Number.isSafeInteger(r.quarter)).sort((a,b)=>b.quarter-a.quarter);
   const fields={people:'公开在册人物',friends:'朋友',dating:'交往',marriages:'婚姻',deals:'累计成单',income:'累计收入',expense:'累计支出'};
-  return `<p>当前第 ${now.quarter} 季度（第 ${now.day} 天），只读观察，快进和自主开关不改变。</p>`+btn('记录本季度','observe-quarter',rows.some(r=>r.quarter===now.quarter))+
+  return `<p>当前第 ${now.quarter} 季度（第 ${now.day} 天），只读观察，快进和自主开关不改变。</p>`+btn('记录本季度','observe-quarter',rows.some(r=>r.quarter===now.quarter),'本季度已记录')+
    '<div class="r4-town-list">'+Object.entries(fields).map(([k,label])=>`<div class="r4-town-row"><span>${label}</span><strong>${now[k]}${rows[0]?'（比最近快照 '+(now[k]-count(rows[0][k]))+'）':''}</strong></div>`).join('')+'</div>'+
    rows.slice(0,12).map(r=>`<details><summary>第 ${r.quarter} 季度 · 第 ${count(r.day)} 天</summary>${Object.entries(fields).map(([k,label])=>`<p>${label}：${count(r[k])}</p>`).join('')}</details>`).join('');
  });
@@ -260,7 +264,7 @@
    filtered.slice(galleryPage*5,galleryPage*5+5).map(([id,p])=>{
     const collected=!!saved[portraitKey(id)];
     let avatar='';if(p)try{avatar=window.PortraitEngine.renderPortraitSVG(structuredClone(p),{mode:'avatar'});}catch{}
-    return `<div class="r4-town-row"><span class="r4-town-portrait">${avatar}<span>${esc(p?.name||'已收藏 · 人物暂不在册')}</span></span>${btn(collected?'已收藏':'收藏','portrait-collect|'+encodeURIComponent(id),collected||!p)}</div>`;
+    return `<div class="r4-town-row"><span class="r4-town-portrait">${avatar}<span>${esc(p?.name||'已收藏 · 人物暂不在册')}</span></span>${btn(collected?'已收藏':'收藏','portrait-collect|'+encodeURIComponent(id),collected||!p,collected?'已收入图鉴':'人物暂不在册')}</div>`;
    }).join('')+`</div><div class="m3-pager">${btn('上一页','portrait-page|prev',galleryPage===0)}<span>${galleryPage+1}/${pages} 页 · ${filtered.length} 张</span>${btn('下一页','portrait-page|next',galleryPage+1>=pages)}</div>`;
  });
  function render(root,status=''){
@@ -268,6 +272,17 @@
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
   root.innerHTML='<h3>县城手账 · '+esc(id?current()?.name||'居民':'红娘')+'</h3><p>真实生活记录、里程碑、街区任务。各身份独立记录。</p><div role="status" class="r4-town-status">'+esc(status)+'</div>'+sections.map(({name,render:draw})=>panel(name,draw())).join('');
   root.querySelectorAll('details.r4-town-panel').forEach((el,i)=>{el.dataset.townPanel=sections[i].name;el.open=opened.has(sections[i].name)||(!opened.size&&i===0);});
+  const query=root.querySelector?.('[data-town-scene-query]'),filter=root.querySelector?.('[data-town-scene-status]'),counter=root.querySelector?.('[data-town-scene-count]');
+  if(query&&filter&&counter){
+   const paint=()=>{if(!root.isConnected)return;const text=query.value.trim().normalize('NFKC').toLowerCase(),status=filter.value;let count=0;
+    for(const el of root.querySelectorAll('[data-town-scene-row]')){
+     const visited=el.dataset.visited==='true',stamped=el.dataset.stamped==='true';
+     const show=(!status||status==='visited'&&visited||status==='unvisited'&&!visited||status==='stamped'&&stamped||status==='unstamped'&&!stamped)&&(!text||el.dataset.sceneName.normalize('NFKC').toLowerCase().includes(text));
+     el.hidden=!show;if(show)count++;
+    }
+    counter.textContent=count?count+' 个匹配街区':'没有匹配的街区';
+   };query.oninput=filter.onchange=paint;paint();
+  }
   root.onchange=event=>{
    const input=event.target.closest('[data-town-portrait-filter]');
    if(input&&root.isConnected&&state===S()&&slot===E().saveSlot&&day===S().day&&id===actorId()){

@@ -37,7 +37,7 @@
     if(!a||!Object.hasOwn(scenes(),id))return fail('当前人物暂时无法出行。');
     if(N()?.isNearDeath?.(a.id))return fail('当前处于濒死状态，请先前往医院（华佗诊所）进行起死回生。');
     const action=()=>{
-      if(id!=='shop'&&!s.sceneCandidates[id]?.length)e.refreshSceneCandidates(id);
+      if(id!=='shop'&&(!s.sceneCandidates[id]?.length||window.R4TownSchedule?.stale(e,id)))e.refreshSceneCandidates(id);
       window.M3169IndustryStage?.clear(e,id);
       s.currentScene=id;
       N().profile(a.id).lastScene=id;
@@ -63,17 +63,18 @@
     if(!current())return;
     if(ui.world.mode==='county_map')return ui.switchWorldView('scene');
     const sc=scene();
-    if(sc.id==='shop'){
-      const row=edit('shop');
-      row.teaOffset=(row.teaOffset||0)+1;
-      ui.toast('换了个茶座，看看谁也在这里。','jade');
-    }else{
+    const result=window.M3VenueInvites.saveAction(E(),()=>{
+      if(sc.id==='shop'){
+        const row=edit('shop');
+        row.teaOffset=(row.teaOffset||0)+1;
+        return {ok:true,msg:'换了个茶座，看看谁也在这里。'};
+      }
       E().refreshSceneCandidates(sc.id);
-      ui.toast('沿街逛了一圈，又遇到了新面孔。','jade');
-    }
-    N().save();
-    ui.world.rebuildEntities();
-    ui.renderAll();
+      return {ok:true,msg:'沿街逛了一圈，又遇到了新面孔。'};
+    },'存档未写入，休息片刻后重试；本次街景与茶座未改变。');
+    ui.toast(result.msg,result.ok?'jade':'warn');
+    if(result.ok){ui.world.rebuildEntities();ui.renderAll();}
+    return result;
   }
   // Each location supplies a question, two ways of helping, and a keepsake.
   // Resident opening lines follow the same style matches and prices as the scene approaches.
@@ -219,7 +220,7 @@
       if(row.gifted===day()||before>=100)return fail('心意已经收到，不用再破费啦。');
       if(source!==N().walletMode(a.id))return fail('钱包已更换，请重新确认。');
       amount=npc.giftCost;
-      if(!N().pay(amount,a.id))return fail('当前钱包余额不足，没送出礼物。');
+      if(!N().pay(amount,a.id,{ledger:'gift'}))return fail('当前钱包余额不足，没送出礼物。');
       row.gifted=day();
       row.favor=clamp(before+12);
       line='你还记得我喜欢'+npc.giftName+'啊。快坐，给你留着好位置呢。';
@@ -386,7 +387,7 @@
     const reward=cycle===undefined?candidates[0]:candidates.find(task=>task.cycle===cycle);
     if(!reward)return fail('该委托尚未完成或已经领取。');
     const undo=snapshotRequest(p);
-    if(!N().credit(reward.pay,a.id,{source:'personal'}))return fail('暂时无法存入本人的钱包，委托仍可领取。');
+    if(!N().credit(reward.pay,a.id,{source:'personal',ledger:reward.id!=='privateMeet'?'request':undefined}))return fail('暂时无法存入本人的钱包，委托仍可领取。');
     if(p.neighborhoodRequest?.cycle===reward.cycle)p.neighborhoodRequest={...p.neighborhoodRequest,claimed:true};
     const banked=bankedRows(p);
     if(banked.some(r=>r?.cycle===reward.cycle))p.neighborhoodPendingRequests=banked.filter(r=>r?.cycle!==reward.cycle);

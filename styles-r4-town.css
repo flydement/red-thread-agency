@@ -8,3 +8,6 @@
 #m3Board .r4-town-role{display:flex;flex-wrap:wrap;gap:5px;max-width:50%;justify-content:flex-end}
 #n2-root #m3Board .r4-town-portrait, #m3Board .r4-town-portrait{display:flex;align-items:center;gap:8px;min-width:0}
 #m3Board .r4-town-portrait img,#m3Board .r4-town-portrait svg{width:48px;height:58px;object-fit:cover;border-radius:6px;flex:none}
+#m3Board .r4-town-action{display:grid;justify-items:end;gap:3px;min-width:0;max-width:48%;flex:0 1 auto}
+#m3Board .r4-action-reason{font-size:.78rem;line-height:1.35;color:#78513d;text-align:right;overflow-wrap:anywhere}
+#m3Board .r4-town-action button{max-width:100%;white-space:normal;overflow-wrap:anywhere}

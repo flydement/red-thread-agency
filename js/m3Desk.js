@@ -2,7 +2,7 @@
 (() => {
   const e = window.GameEngine, ui = window.GameUI;
   const esc = value => ui.escapeAttr(value);
-  const labels = {population:'人口', people:'人物', tasks:'待办', annual:'年报', health:'检查', town:'县城手账', family:'家庭协商台', saves:'存档', graphics:'画面'};
+  const labels = {daily:'今日行动',wallet:'钱包流水',growth:'成长档案',budget:'生活预算',career:'职业生涯',enterprise:'个人产业',housing:'房产与生活',week:'临江周记',project:'社区共建',population:'人口', people:'人物', tasks:'待办', annual:'年报', health:'检查', town:'县城手账', family:'家庭协商台', saves:'存档', graphics:'画面'};
   const metrics = {totalIncome:'收入',totalExpense:'支出',totalDeals:'成单',divorces:'离婚',births:'出生'};
   const button = (label, attr) => `<button type="button" class="btn-subtle" ${attr}>${esc(label)}</button>`;
 
@@ -173,16 +173,22 @@
   function directory(body) {
     const {people,links} = indexPeople();
     const members = new Map(e.state.members.map(p=>[p.id,p]));
-    body.innerHTML = '<input type="search" placeholder="姓名、职业、地区、分组" aria-label="查找人物"><label><input type="checkbox"> 仅星标</label><div data-list></div><section data-person></section>';
+    body.innerHTML = '<input type="search" placeholder="姓名、职业、地区、分组" aria-label="查找人物"><label><input type="checkbox"> 仅星标</label><div data-r4-directory-filters></div><div data-list></div><section data-person></section>';
     const search = body.querySelector('input'), star = body.querySelector('[type=checkbox]');
     const list = body.querySelector('[data-list]'), detail = body.querySelector('[data-person]');
     let page = 0, origin = null, current = null;
     const history = [];
     const normalize = text => text.normalize('NFKC').toLowerCase();
     const allPeople = [...people.values()];
+    const filterRow=p=>({name:p.name,gender:p.gender,age:p.age,job:p.job,district:p.district,group:p.dossierGroup,
+      relation:(links.get(p.id)||[]).some(x=>x.kind==='配偶')?'已婚':(links.get(p.id)||[]).some(x=>x.kind==='交往')?'交往':(links.get(p.id)||[]).some(x=>x.kind==='朋友')?'朋友':'在册'});
+    const filters=window.R4PeopleFilters.mount(body.querySelector('[data-r4-directory-filters]'),allPeople.map(filterRow),()=>{page=0;clearDetails();render();});
+    let queryEpoch=0;
     function drawMatches(matches) {
+      const selected=filters.read();
+      matches=matches.filter(p=>window.R4PeopleFilters.matches(filterRow(p),selected));
       page = Math.min(page,Math.max(0,Math.ceil(matches.length/10)-1));
-      list.innerHTML = `<p>${matches.length} 人</p><div class="m3-chips">` +
+      list.innerHTML = `<p role="status">${matches.length} 人 · 第 ${page+1} / ${Math.max(1,Math.ceil(matches.length/10))} 页</p><div class="m3-chips">` +
         matches.slice(page*10,page*10+10).map(p=>button((p.starred?'★ ':'')+p.name+' · '+p.age+'岁', `data-person-id="${esc(p.id)}"`)).join('')+
         '</div><div class="m3-pager">'+(page?button('上一页','data-step="-1"'):'')+
         (matches.length>(page+1)*10?button('下一页','data-step="1"'):'')+'</div>';
@@ -197,11 +203,12 @@
       });
     }
     function render() {
+      const request=++queryEpoch;
       if (window.R4Worker?.searchPeople) {
         const snapshot = e.state;
         const job = window.R4Worker.searchPeople(allPeople, {query:search.value, starOnly:star.checked, channel:'deskDirectory'});
         job.promise.then(answer=>{
-          if (!list.isConnected || snapshot !== e.state || answer.cancelled) return;
+          if (!list.isConnected || snapshot !== e.state || request!==queryEpoch || answer.cancelled) return;
           if (answer.ok && Array.isArray(answer.result?.ids)) {
             drawMatches(answer.result.ids.map(id=>people.get(id)).filter(Boolean));
           } else {
@@ -345,11 +352,17 @@
   }
 
   function saves(body) {
-    const size = new Blob([JSON.stringify(e.savePayload())]).size;
-    const committed = e.saveBaseline.get(e.currentSaveKey());
-    const packed = M3Storage.packedSize(e.currentSaveKey());
+    const state=e.state,slot=e.saveSlot,key=e.currentSaveKey(),payload=JSON.stringify(e.savePayload());
+    const size = new Blob([payload]).size;
+    const committed = e.saveBaseline.get(key);
+    let packed=0,safeRead=true,conflict=false;
+    try{packed=M3Storage.packedSize(key);conflict=M3Storage.decode(localStorage.getItem(key))!==(committed??null);}catch{safeRead=false;}
     const storage = committed ? (new Blob([committed]).size/1048576).toFixed(2)+' MB' : '尚未写入';
+    const busy=!!(e.fastForwarding||e.deferBatchSave),synced=safeRead&&!conflict&&payload===committed;
+    const statusLabel=busy?'正在批量处理，请等待结算':!safeRead?'浏览器存储不可读取':conflict?'本机存档与本页基准不一致':synced?'当前进度已写入本机':committed?'当前进度存在未写入的变化':'当前档尚未写入本机';
+    const valid=()=>body.isConnected&&state===e.state&&slot===e.saveSlot&&key===e.currentSaveKey();
     body.innerHTML = `<h3>${e.isSandbox()?'测试档':'正式档'} · 第 ${e.state.day} 天</h3>
+      <div class="r4101-save-status" data-r4101-save-state data-state="${synced&&!busy?'ok':'notice'}"><strong>${statusLabel}</strong><small>${conflict?'请先导出当前进度；不会强制覆盖本机存档。':'本机状态实时核验，云同步与本机保存独立。'}</small></div>
       <p>当前进度约 ${(size/1048576).toFixed(2)} MB（JSON），最近写入 ${storage}。${packed ? `本机已压缩至 ${(packed/1048576).toFixed(2)} MB。旧版本无法直接读取，请先导出 JSON。` : ''}${size>3500000?'存档较大，建议立即导出文件。':''}</p>
       <div class="m3-chips">${button('保存当前进度','data-save')}${button('创建恢复点','data-copy')}${button('复制脱敏诊断信息','data-diag')}</div>
       <p role="status"></p><textarea data-diag-text readonly rows="6" aria-label="脱敏诊断信息" style="display:none;width:100%;box-sizing:border-box"></textarea><div data-export></div><h3>本机恢复点</h3>
@@ -377,6 +390,8 @@
       }
     };
     body.querySelector('[data-save]').onclick = () => {
+      if(!valid())return;
+      if(e.fastForwarding||e.deferBatchSave){status.textContent='正在批量处理，尚未实际写入；请等待结算。';return;}
       if (!e.saveGame()) {
         status.textContent = '写入失败，请导出当前进度。';
         return;
@@ -385,8 +400,10 @@
       body.querySelector('[role=status]').textContent = '已保存。';
     };
     body.querySelector('[data-copy]').onclick = async () => {
+      if(!valid())return;
+      if(e.fastForwarding||e.deferBatchSave){status.textContent='正在批量处理，请等待结算后创建恢复点。';return;}
       const ok = await M3Backups.checkpoint(e,'手动');
-      if (!status.isConnected) return;
+      if (!status.isConnected||!valid()) return;
       status.textContent = ok?'已创建恢复点。':'恢复点写入失败，请导出文件。';
       refresh();
     };
@@ -409,18 +426,51 @@
     };
   }
 
+  // A compact launchpad: stable quick routes, and named sections instead of
+  // the horizontally clipped rail. No preferences or game data are written.
+  const personalGroups=[
+    ['成长与职业',['growth','career']],
+    ['钱包与经营',['budget','enterprise']],
+    ['县城与生活',['housing','week','project']],
+    ['系统工具',['graphics','saves']]
+  ];
+  const navButton=(id,tab)=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`);
+  function personalNav(tab) {
+    const quick=['daily','wallet','town'];
+    return `<nav class="r4101-launchpad" aria-label="个人功能导航">
+      <div class="r4101-current"><span>当前功能</span><strong>${esc(labels[tab])}</strong></div>
+      <div class="r4101-nav-grid">${quick.map(id=>navButton(id,tab)).join('')}</div>
+      <details class="r4101-catalog"><summary>全部功能目录 <small>9 项 · 点击展开</small></summary>
+        <label class="r4101-search">查找功能<input type="search" data-r4101-find placeholder="例如：职业、预算、存档"></label>
+        ${personalGroups.map(([label,ids])=>`<section data-r4101-section><h4>${label}</h4><div class="r4101-nav-grid">${ids.map(id=>navButton(id,tab)).join('')}</div></section>`).join('')}
+        <p data-r4101-no-match role="status" hidden>没有匹配的功能，请换个关键词。</p>
+      </details></nav>`;
+  }
   function open(tab='population') {
     ui.setUtilityMore(false);
     const personal = window.N2?.selectedId();
-    const tabs = Object.keys(labels).filter(id=>(!personal || ['town','graphics','saves'].includes(id))&&(id!=='family'||window.A5AdultDesk?.officeVisible?.()));
+    const tabs = Object.keys(labels).filter(id=>personal ? ['daily','wallet','growth','budget','career','enterprise','housing','week','project','town','graphics','saves'].includes(id) : !['daily','wallet','growth','budget','career','enterprise','housing','week','project'].includes(id)&&(id!=='family'||window.A5AdultDesk?.officeVisible?.()));
     if (!tabs.includes(tab)) tab=tabs[0];
-    ui.openModal(`<section id="m3Board"><header><h2>县城总览</h2>${button('关闭','data-close')}</header>
-      <div class="m3-chips">${tabs.map(id=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`)).join('')}</div>
-      <section data-content></section></section>`, '', {viewKey:'m3Board-'+tab});
+    ui.openStandardModal({title:personal?'个人工作台':'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board" class="r4101-board">
+      ${personal?personalNav(tab):`<nav class="r4101-agency-nav" aria-label="县城功能导航"><div class="r4101-current"><span>当前功能</span><strong>${esc(labels[tab])}</strong></div><div class="r4101-nav-grid">${tabs.map(id=>navButton(id,tab)).join('')}</div></nav>`}
+      <section data-content></section></section>`});
     const board = document.getElementById('m3Board');
-    board.querySelector('[data-close]').onclick = () => ui.closeModal();
-    board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>open(btn.dataset.viewId));
-    ({population,people:directory,tasks,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,family:window.A5AdultDesk.renderOffice,saves,graphics})[tab](board.querySelector('[data-content]'));
+    // Navigation opens a fresh panel in the current role/slot and performs no gameplay.
+    board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>{if(board.isConnected)open(btn.dataset.viewId);});
+    const search=board.querySelector('[data-r4101-find]');
+    if(search)search.oninput=()=>{
+      const q=search.value.normalize('NFKC').trim().toLowerCase();let total=0;
+      for(const group of board.querySelectorAll('[data-r4101-section]')){
+        let visible=0;const name=group.querySelector('h4').textContent;
+        for(const b of group.querySelectorAll('[data-view-id]')){
+          const match=(!q||`${name} ${b.textContent}`.normalize('NFKC').toLowerCase().includes(q));
+          b.hidden=!match;if(match)visible++;
+        }
+        group.hidden=!visible;total+=visible;
+      }
+      board.querySelector('[data-r4101-no-match]').hidden=total>0;
+    };
+    ({daily:body=>window.R4DailyPanel.daily(body,ui),wallet:body=>window.R4DailyPanel.wallet(body,ui),growth:body=>window.R4GrowthArchive.render(body,ui),budget:body=>window.R4LivingBudget.render(body,ui),career:body=>window.R4CareerPath.render(body,ui),enterprise:body=>window.R4Enterprise.render(body,ui),housing:body=>window.R4Housing.render(body,ui),week:body=>window.R4TownWeek.render(body,ui),project:body=>window.R4CommunityProject.render(body,ui),population,people:directory,tasks,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,family:window.A5AdultDesk.renderOffice,saves,graphics})[tab](board.querySelector('[data-content]'));
   }
   document.getElementById('m3Desk').onclick = () => open();
   window.M3Desk = {open,recordYear,closeLedgerDay,ledgerMarkup};

@@ -64,6 +64,7 @@
     p.succubusTrainingUntilDay=clamp(p.succubusTrainingUntilDay,0,1e7,0);
     if(!Array.isArray(p.unspokenSecrets))p.unspokenSecrets=[];
     if(!p.items||typeof p.items!=='object'||Array.isArray(p.items))p.items={};
+    window.R4DailyPanel?.observe(p,id);
     return p;
   };
   const adultSecretOwner=p=>Boolean(p&&Number.isFinite(p.age)&&p.age>=18&&playable(p));
@@ -120,11 +121,11 @@
     return true;
   };
   const balance=(id=actor()?.id,source=walletMode(id))=>source==='shared'?money():profile(id).personalBalance;
-  const pay=(amount,id=actor()?.id,{source=walletMode(id)}={})=>{
+  const pay=(amount,id=actor()?.id,{source=walletMode(id),ledger}={})=>{
     const s=E().state;
     if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||balance(id,source)<amount)return false;
     if(source==='shared'){s.money-=amount;s.stats.totalExpense=(s.stats.totalExpense||0)+amount;}
-    else profile(id).personalBalance-=amount;
+    else {const p=profile(id),before=p.personalBalance;p.personalBalance-=amount;window.R4DailyPanel?.note(p,before,p.personalBalance,ledger);}
     window.M3Settlement?.trace(E(),id,source,-amount);
     return true;
   };
@@ -295,11 +296,11 @@
     }
     return {ok:false,kind:'none',topic:kind||'both',severe,ended:false,divorceChance:chance,msg:`当前暂无在任伴侣可供坦白（${summaryText}）。`};
   };
-  const credit=(amount,id=actor()?.id,{source=walletMode(id)}={})=>{
+  const credit=(amount,id=actor()?.id,{source=walletMode(id),ledger}={})=>{
     const s=E().state;
     if(!lookup(id)||!Number.isSafeInteger(amount)||amount<0||balance(id,source)+amount>1e9)return false;
     if(source==='shared'){s.money+=amount;s.stats.totalIncome=(s.stats.totalIncome||0)+amount;}
-    else profile(id).personalBalance+=amount;
+    else {const p=profile(id),before=p.personalBalance;p.personalBalance+=amount;window.R4DailyPanel?.note(p,before,p.personalBalance,ledger);}
     window.M3Settlement?.trace(E(),id,source,amount);
     return true;
   };
@@ -371,10 +372,11 @@
       '自由职业','无业游民',...(Number.isFinite(a?.age)&&a.age>=18?['裸模']:[]),...(cfg.RARE_OCCUPATIONS||[]).filter(r=>a?.age>=r.minAge&&r.genders.includes(a.gender)).map(r=>r.name)])
       .filter(job=>typeof job==='string').filter(job=>!(cfg.RARE_OCCUPATIONS||[]).some(r=>r.name===job&&!(a?.age>=r.minAge&&r.genders.includes(a.gender)))).sort((a,b)=>a.localeCompare(b,'zh'));
   };
-  const setCareer=job=>{
+  const setCareer=(job,afterChange)=>{
     const a=actor(),e=E(),cfg=window.GAME_CONFIG;
     if(!a||!careers().includes(job))return {ok:false,msg:'此职业不适用于当前人物。'};
     if(a.job===job)return {ok:false,msg:'当前已经是该职业。'};
+    const change=()=>{
     if(!pay(careerFee,a.id))return {ok:false,msg:'当前钱包余额不足，未办理换职。'};
     const old=a.job,rare=(cfg.RARE_OCCUPATIONS||[]).find(r=>r.name===job);
     for(const p of window.FamilyLife.roster(e).get(a.id)||[a]){
@@ -387,7 +389,10 @@
       const role=['male','female'].find(r=>m[r]?.id===a.id);
       if(role)e.computePartnerJobReaction(m,role,m[role],old,job);
     }
-    save();return {ok:true,msg:`已由 ${old||'未登记'} 换为 ${job}，保留从业记录；已支付 ¥${careerFee} 办理费。`};
+    afterChange?.(a);return {ok:true,msg:`已由 ${old||'未登记'} 换为 ${job}，保留从业记录；已支付 ¥${careerFee} 办理费。`};
+    };
+    if(typeof afterChange==='function')return window.M3VenueInvites.saveAction(e,change,'换职保存失败。');
+    const result=change();if(result.ok)save();return result;
   };
   function hotelPregnancy(a,b,confirmedIds=[],rng=Math.random){
     const e=E(),s=e.state,life=window.FamilyLife,active=actor();
@@ -541,9 +546,9 @@
     const history=(list,key)=>Array.isArray(list)&&list.length?list.slice(-10).map(row=>
       `<li>${esc(typeof row==='string'?row:[row[key],row.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`).join(''):'<li>暂无变动记录</li>';
     const reopen=(next={})=>{if(actor()?.id===a.id)openOwnProfile(ui,{...opts,...next});};
-    ui.openModal(`<div class="profile-modal-head"><button type="button" class="btn-subtle n2-profile-close" id="n2CloseProfileTop" data-modal-close aria-label="关闭">关闭</button><div class="profile-modal-portrait">
+    ui.openStandardModal({title:"我的档案 · "+a.name,themeCls:"n2-own-profile",viewKey:"n2-own-profile",body:`<div class="profile-modal-head"><div class="profile-modal-portrait">
         ${window.PortraitEngine.renderPortraitSVG(a,{mood:'calm',ignoreDivorce:!!marriage})}
-      </div><div><h2 class="section-heading">我的档案 · ${esc(a.name)}</h2>
+      </div><div>
       <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)} · ${esc(e.formatMarriageCount(a,!!marriage))}</p>
       <p>学历：${esc(a.edu||'未登记')} · 街区：${esc(a.district||'未登记')} · 取向：${esc(orientationLabel)}</p>
       <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}<span id="m390CurrentFaith">${a.faith?' · '+esc(a.faith):''}</span> · 本人偏好：${esc(ownBackground)}</p>
@@ -599,7 +604,8 @@
         <button id="n2ProfileGoGrowth" type="button" class="btn-jade">外观/家境/生活/心事升级</button>
         <button id="n2ProfileGoSalon" type="button" class="btn-subtle">名媛管理铺（改性格）</button>
         <button id="n2ProfileOrdain" type="button" class="btn-danger-subtle">本人皈依出家</button>
-      </div>`,'n2-own-profile');
+        <button id="n2CloseProfile" type="button" class="btn-subtle">关闭</button>
+      </div>`});
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
       if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
     }));
@@ -655,7 +661,9 @@
       };
     };
     const closeOwn=()=>typeof opts?.onClose==='function'?opts.onClose():ui.closeModal();
-    document.getElementById('n2CloseProfileTop').onclick=closeOwn;
+    document.getElementById('n2CloseProfile').onclick=closeOwn;
+    const closeTop=document.querySelector('#modalSheet [data-standard-modal-close]');
+    if(closeTop){closeTop.id='n2CloseProfileTop';closeTop.onclick=event=>{event.stopImmediatePropagation();closeOwn();};}
   }
   function openPeerProfile(ui,target,opts={}){
     const a=actor(),q=typeof target==='string'?lookup(target):lookup(target?.id)||target;
@@ -947,6 +955,7 @@
     else{delete d.actorId;delete d.actorName;delete d.officeScene;}
     window.M3169IndustryStage?.clear(E(),next);
     s.currentScene=next;
+    if(id&&window.R4TownSchedule?.stale(E(),next))E().refreshSceneCandidates(next);
     if(id)window.N2Town.visit(next);
     ui.pendingDateReport=null;
     ui.closeEncounter();ui.closeModal();
@@ -1043,26 +1052,38 @@
     const buildCandidates=()=>people().map(p=>({p,fav:isFavorite(p.id),label:status(p.id)==='第三者'?'街坊':status(p.id),job:window.N2Town.job(p,a)}))
       .sort((x,y)=>(y.fav?1:0)-(x.fav?1:0)||x.p.name.localeCompare(y.p.name,'zh'));
     let candidates=buildCandidates();
-    ui.openModal(`<h2 class="section-heading">选择当前人物</h2>
-      <p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。已收藏的主角会优先排在最前面。</p>
-      <div id="n2Cast" class="n2-cast"></div>
+    ui.openStandardModal({title:'选择当前人物',viewKey:'r4-role-chooser',body:`<p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。已收藏的主角会优先排在最前面。</p>
       <label class="n2-label">查找人物 <input type="search" id="n2ActorSearch" placeholder="按姓名、职业或关系状态搜索" autocomplete="off"></label>
       <label class="n2-label">性别筛选 <select id="n2ActorGender"><option value="">全部</option><option value="F">女</option><option value="M">男</option></select></label>
+      <div id="r4ActorFilters"></div>
+      <div id="n2Cast" class="n2-cast r4-cast-list"></div>
+      <div id="r4ActorPages" class="m3-pager"></div>
       <label class="n2-label">当前身份 <select id="n2ActorSelect"><option value="">红娘 · 事务所</option></select></label>
-      <p class="item-desc" id="n2ActorCount" role="status"></p>
-      <div class="county-choices"><button id="n2ActorConfirm" class="btn-primary" type="button">确认切换</button>
+      <p class="item-desc" id="n2ActorCount" role="status"></p>`,
+      footer:`<p class="item-desc" id="r4ActorSelected" role="status"></p>
+      <div class="r4-role-actions"><button id="n2ActorConfirm" aria-describedby="r4ActorSelected" class="btn-primary" type="button">确认切换</button>
       <button id="n2ActorFavToggle" class="btn-subtle" type="button">☆ 收藏主角</button>
-      <button id="n2ActorCancel" class="btn-subtle" type="button">取消</button></div>`);
+      <button id="n2ActorCancel" class="btn-subtle" type="button">取消</button></div>`});
     const search=document.getElementById('n2ActorSearch'),gender=document.getElementById('n2ActorGender'),
       picker=document.getElementById('n2ActorSelect');
     const cast=document.getElementById('n2Cast'),confirm=document.getElementById('n2ActorConfirm');
     const selectedOption=()=>picker.selectedOptions[0];
     const hasSelection=()=>Boolean(selectedOption()&&!selectedOption().disabled&&picker.value===draftId);
-    let matches=[];
+    let matches=[],page=0;
+    const toFilterRow=({p,label,job})=>({name:p.name,gender:p.gender,age:p.age,job,district:p.district,relation:label,familiarity:a?rapport(p.id):undefined});
+    const filters=window.R4PeopleFilters.mount(document.getElementById('r4ActorFilters'),candidates.map(toFilterRow),()=>{page=0;paint();},{gender:false,familiarity:!!a});
     const preview=()=>{
       const id=hasSelection()?draftId:null;
-      const cards=matches.slice(0,3),choice=matches.find(row=>row.p.id===id);
-      if(choice&&!cards.includes(choice))cards[2]=choice;
+      const choice=matches.find(row=>row.p.id===id);
+      const ordered=choice?[choice,...matches.filter(row=>row!==choice)]:matches;
+      const totalPages=Math.max(1,Math.ceil(ordered.length/5));
+      page=Math.min(page,totalPages-1);
+      const cards=ordered.slice(page*5,page*5+5);
+      const selected=candidates.find(row=>row.p.id===draftId);
+      document.getElementById('r4ActorSelected').textContent=draftId?'已选：'+(selected?.p.name||'人物已不可用')+(hasSelection()?'':'（不在当前筛选中，清除筛选或重新选择）'):'已选：红娘 · 事务所';
+      const pager=document.getElementById('r4ActorPages');
+      pager.innerHTML='<button type="button" class="btn-subtle" data-dir="-1" '+(page===0?'disabled':'')+'>上一页</button><span>'+ (page+1)+' / '+totalPages+' 页</span><button type="button" class="btn-subtle" data-dir="1" '+(page+1>=totalPages?'disabled':'')+'>下一页</button>';
+      pager.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{page+=Number(b.dataset.dir);preview();});
       cards.push({p:matchmaker(),label:'红娘',job:'经营事务所',office:true});
       const favBtn=document.getElementById('n2ActorFavToggle');
       if(favBtn){favBtn.disabled=!id;favBtn.textContent=id&&isFavorite(id)?'★ 取消收藏':'☆ 收藏主角';}
@@ -1072,17 +1093,16 @@
           <strong>${!office&&fav?'★ ':''}${esc(p.name)}</strong><small>${office?'事务所':p.age+' 岁 · '+(fav?'已收藏':'')+esc(fav?' · '+label:label)}</small><small>${esc(job)}</small></button>`).join('');
       cast.querySelectorAll('[data-n2-pick]').forEach(btn=>btn.onclick=()=>{
         draftId=btn.dataset.n2Pick;
+        page=0;
         picker.value=draftId;
         confirm.disabled=!hasSelection();
         const fb=document.getElementById('n2ActorFavToggle');
         if(fb){fb.disabled=!picker.value;fb.textContent=picker.value&&isFavorite(picker.value)?'★ 取消收藏':'☆ 收藏主角';}
-        cast.querySelectorAll('[data-n2-pick]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+        preview();
       });
     };
     const paint=()=>{
-      const key=search.value.normalize('NFKC').trim().toLowerCase();
-      const found=matches=candidates.filter(({p,label,job})=>(!gender.value||p.gender===gender.value)&&
-        (!key||[p.name,job,label].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(key))));
+      const found=matches=candidates.filter(row=>window.R4PeopleFilters.matches(toFilterRow(row),{...filters.read(),gender:gender.value,query:search.value}));
       picker.innerHTML='<option value="">红娘 · 事务所</option>'+found.map(({p,fav,label})=>
         `<option value="${esc(p.id)}">${fav?'★ 已收藏 · ':''}${esc(p.name)} · ${label} · ${p.age} 岁</option>`).join('');
       const retained=!draftId||found.some(({p})=>p.id===draftId);
@@ -1102,12 +1122,13 @@
     picker.addEventListener('change',()=>{
       if(selectedOption()?.disabled)return;
       draftId=picker.value;
+      page=0;
       confirm.disabled=!hasSelection();
       preview();
     });
-    search.addEventListener('input',event=>{if(!event.isComposing)paint();});
-    search.addEventListener('compositionend',paint);
-    gender.addEventListener('change',paint);
+    search.addEventListener('input',event=>{if(!event.isComposing){page=0;paint();}});
+    search.addEventListener('compositionend',()=>{page=0;paint();});
+    gender.addEventListener('change',()=>{page=0;paint();});
     paint();
     document.getElementById('n2ActorFavToggle')?.addEventListener('click',()=>{
       if(!hasSelection()||!draftId)return;
@@ -1138,9 +1159,11 @@
     const a=actor();if(!a)return fail('请先选择本人。');
     const p=profile(a.id),row=personalToday(p);
     if(row.claimed||!completed(row))return fail('待办尚未完成或已经领取。');
-    if(!credit(45,a.id))return fail('暂时无法记入当前钱包。');
-    row.claimed=true;p.personalTodo=row;save();
-    return {ok:true,msg:'今日个人待办完成，'+walletLabel(a.id)+' +¥45。'};
+    return window.M3VenueInvites.saveAction(E(),()=>{
+      if(!credit(45,a.id,{ledger:'daily'}))return fail('暂时无法记入当前钱包。');
+      row.claimed=true;p.personalTodo=row;
+      return {ok:true,msg:'今日个人待办完成，'+walletLabel(a.id)+' +¥45。'};
+    },'存档未写入，今日补贴尚未领取。');
   }
   function personalEvents(id){
     const e=E(), day=e.state.day,b=window.CountyChronicle.data(e.state),p=profile(id);
@@ -1163,38 +1186,72 @@
     const event=personalEvents(a.id).find(r=>r.id===runId);
     if(!event)return fail('活动已取消或超过办理期限。');
     const p=profile(a.id), row={day:event.day,name:event.name}, stage=event.stage;
+    return window.M3VenueInvites.saveAction(E(),()=>{
     let msg;
     if(action==='signup'&&!stage&&day<=event.day&&!event.settled){row.stage='signed';msg='已报名。活动当天需本人签到。';}
     else if(action==='cancel'&&stage==='signed'&&day<=event.day){row.stage='canceled';msg='已取消本人报名。';}
     else if(action==='signup'&&stage==='canceled'&&day<=event.day&&!event.settled){row.stage='signed';msg='已重新报名。';}
     else if(action==='attend'&&stage==='signed'&&day===event.day){row.stage='attended';msg='已签到参加。该场活动结算后可领取个人补贴。';}
     else if(action==='claim'&&stage==='attended'&&event.settled&&day>=event.day&&day<=event.day+2){
-      if(!credit(80,a.id))return fail('暂时无法记入当前钱包。');
+      if(!credit(80,a.id,{ledger:'community'}))return fail('暂时无法记入当前钱包。');
       row.stage='claimed';msg='活动已结算，'+walletLabel(a.id)+' +¥80。';
     }else return fail('当前阶段不能执行此操作；没有扣费或发放奖励。');
     const kept=Object.fromEntries(Object.entries(p.communityParticipation||{}).filter(([,r])=>r&&r.day+2>=day));
-    kept[event.id]=row;p.communityParticipation=kept;save();
+    kept[event.id]=row;p.communityParticipation=kept;
     return {ok:true,msg};
+    },'存档未写入，社区活动进度与补贴未变更。');
   }
-  function lifeTools(a){
-    const count=unread(),work=window.N2Work.snapshot(),adultOn=window.HouseholdRelations?.adults?.(E())===true;
-    const inSandbox=E().isSandbox?.();
-    return `<section class="n2-life-shortcuts">
-      <div class="n2-heading"><h2>我的生活</h2><button class="n2-link" data-n2-section="private-companion" type="button">关系台账 ›</button></div><div class="n2-life-grid">
-        <button class="btn-subtle" data-n2-life="calendar" type="button"><strong>个人周历</strong><small>已约行程与社区报名</small></button>
-        <button class="btn-subtle" data-n2-life="inbox" type="button"><strong>个人来信${count?' · '+count:''}</strong><small>收信、同意或谢绝</small></button>
-        <button class="btn-subtle" data-n2-life="invite" type="button"><strong>安排邀约</strong><small>约个日子一起出门</small></button>
-        <button class="btn-subtle" data-n2-work type="button"><strong>工作与成长</strong><small>${work?.done?'今日已下班':'今日可赚 ¥'+(work?.wage||0)}</small></button>
-        <button class="btn-subtle" id="n2GossipNotebookButton" type="button"><strong>街坊传闻</strong><small>本人听过的线索与八卦</small></button>
-        <button class="btn-subtle" id="n2PersonalSettings" type="button"><strong>个人设置</strong><small>钱包、意愿与成人剧情</small></button>
-        <button class="btn-subtle" id="n2MyHomeBtn" type="button"><strong>我的家</strong><small>${(()=>{const hf=window.N2Relations?.homeFamilyFor?.(E(),a.id,{includeSecret:true});if(!hf)return (a.lifeAttrs?.housing||a.district||'暂未安家');const m=hf.marriage,tp=(window.N2Relations.publicThirdParties?.(m)||[]).map(r=>r.person?.name).filter(Boolean);const role=hf.role==='public_third'?' · 公开第三者':hf.role==='secret_third'?' · 秘密第三者':'';return [m.male?.name,m.female?.name,...tp].filter(Boolean).join('·')+role;})()}</small></button>
-        <button class="btn-subtle" id="n2OwnProfileBtn" type="button"><strong>我的档案</strong><small>查看属性、履历与关系</small></button>
-        <button class="btn-subtle n2-items-shortcut" id="n2MyItemsBtn" type="button"><strong>我的物品</strong><small>${(()=>{const cnt=window.N2Items?.totalCount?.(a.id)||0;return cnt?`共 ${cnt} 件 · 点击查看与使用`:`查看道具与使用去向`;})()}</small></button>
-        <button class="btn-subtle n2-secret-shortcut" id="n2UnspokenSecretsBtn" type="button"><strong>🔒 不能说的秘密</strong><small>${(()=>{const n=getUnspokenSecrets(a.id).length;return n?`已藏 ${n} 条 · 全局同步`:'点开添加私有属性 · 全局同步';})()}</small></button>
-        <button class="btn-subtle" data-n2-section="neighbors" type="button"><strong>友邻与台账</strong><small>${adultOn?'友邻·伴侣·匿名·第三者':'点击开启成人关系玩法'}</small></button>
-        ${a.age>=21&&adultOn?`<button class="btn-subtle" data-n2-section="a5-desk" type="button"><strong>安排台</strong><small>满 21 岁 · 今日安排、约人与收集</small></button>`:''}
-        <button class="btn-subtle" id="n2OpenSandboxBtn" type="button"><strong>沙盒与存档</strong><small>${inSandbox?'测试沙盒中 · 工具箱':'进入独立沙盒测试'}</small></button>
-      </div></section>`;
+  // Every personal module, grouped by what the player wants to do.
+  function lifeHub(ui,a){
+    const esc=ui.escapeAttr,count=unread(),work=window.N2Work.snapshot(),adultOn=window.HouseholdRelations?.adults?.(E())===true;
+    const p=profile(a.id),adult=a.age>=18,inSandbox=E().isSandbox?.(),cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
+    const shops=Object.keys(window.R4Enterprise?.read(p)||{}).length,room=window.R4Housing?.active(p)?'已入住':'可租可买';
+    const homeNote=(()=>{const hf=window.N2Relations?.homeFamilyFor?.(E(),a.id,{includeSecret:true});if(!hf)return (a.lifeAttrs?.housing||a.district||'暂未安家');const m=hf.marriage,tp=(window.N2Relations.publicThirdParties?.(m)||[]).map(r=>r.person?.name).filter(Boolean);const role=hf.role==='public_third'?' · 公开第三者':hf.role==='secret_third'?' · 秘密第三者':'';return [m.male?.name,m.female?.name,...tp].filter(Boolean).join('·')+role;})(),itemNote=(()=>{const n=window.N2Items?.totalCount?.(a.id)||0;return n?'共 '+n+' 件':'道具与去向';})(),secrets=getUnspokenSecrets(a.id).length;
+    const tile=(seal,name,note,attr)=>`<button type="button" class="btn-subtle a5-tile" ${attr}><i aria-hidden="true">${seal}</i><strong>${name}</strong><small>${note}</small></button>`;
+    const go=id=>`data-r481-open="${id}"`;
+    const groups=[
+      ['work','事业与赚钱',[
+        tile('工','工作与成长',work?.done?'今日已下班':'今日可赚 ¥'+(work?.wage||0),'data-n2-work'),
+        tile('店','个人产业',shops?'经营中 '+shops+' 家':'开店当老板',go('enterprise')),
+        tile('职','职业生涯','面试与晋升',go('career')),
+        adult&&tile('兼','街坊兼职',esc(window.M3Income?.status?.()||'工钱进个人钱包'),'data-m3-income'),
+        adult&&tile('托','街坊委托','接一单差事','data-m3-requests'),
+        tile('账','钱包流水',cash(p.personalBalance),go('wallet'))]],
+      ['life','日常生活',[
+        tile('家','我的家',homeNote,'id="n2MyHomeBtn"'),
+        tile('房','房产与生活',room,go('housing')),
+        tile('历','个人周历','行程与报名','data-n2-life="calendar"'),
+        tile('信','个人来信',count?count+' 封未读':'收信与答复','data-n2-life="inbox"'),
+        tile('物','我的物品',itemNote,'id="n2MyItemsBtn"'),
+        tile('档','我的档案','属性与履历','id="n2OwnProfileBtn"'),
+        adult&&tile('划','生活计划',esc(window.M3LifePlan.status()),'data-m3-life-plan'),
+        tile('算','生活预算',window.R4LivingBudget?.read(p).enabled?'已开启':'可选开启',go('budget'))]],
+      ['love','感情与关系',[
+        window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('约','安排台','约人与互动','data-n2-section="a5-desk"'),
+        tile('邀','安排邀约','约日子出门','data-n2-life="invite"'),
+        adult&&tile('婚','婚姻与隐情',esc(window.M3Marriage.status()),'data-m3-marriage'),
+        tile('邻','友邻与台账',adultOn?'友邻与第三者':'开启成人玩法','data-n2-section="neighbors"'),
+        tile('伴','私密伴侣','关系台账','data-n2-section="private-companion"'),
+        tile('密','不能说的秘密',secrets?'已藏 '+secrets+' 条':'添加私有属性','id="n2UnspokenSecretsBtn"')]],
+      ['town','县城探索',[
+        tile('周','临江周记','七日挑战',go('week')),
+        tile('建','社区共建','工程与纪念章',go('project')),
+        tile('印','县城手账','街区与印章',go('town')),
+        tile('闻','街坊传闻','听过的线索','id="n2GossipNotebookButton"')]],
+      ['system','系统',[
+        tile('设','个人设置','钱包与意愿','id="n2PersonalSettings"'),
+        tile('存','沙盒与存档',inSandbox?'测试沙盒中':'存档工具','id="n2OpenSandboxBtn"')]]
+    ];
+    return `<section class="a5-hub n2-life-shortcuts" aria-label="我的生活">${groups.map(([id,title,tiles])=>
+      `<div class="a5-hub-group is-${id}"><h2>${title}</h2><div class="a5-hub-grid">${tiles.filter(Boolean).join('')}</div></div>`).join('')}</section>`;
+  }
+  function todayStrip(ui,a,tasks){
+    const p=profile(a.id),energy=getEnergy(a.id),health=window.M3174ProfileHealth?.read?.(E(),a.id);
+    const n=Number(Boolean(tasks.done.chat))+Number(Boolean(tasks.done.visit||tasks.done.help));
+    const meter=(name,value,text)=>`<span><small>${name}</small><b>${text}</b><progress max="100" value="${Math.max(0,Math.min(100,value))}" aria-label="${name}"></progress></span>`;
+    return `<section class="a5-today" aria-label="今日状态"><div class="a5-today-meters">
+      ${meter('精力',energy,energyText(a.id,energy))}${meter('健康',health?.overall??100,health?.overall??100)}${meter('整洁',health?.overallCleanliness??100,health?.overallCleanliness??100)}</div>
+      <button type="button" class="btn-primary" data-r481-open="daily"><strong>今日行动</strong><small>${tasks.claimed?'待办已领奖':n===2?'可领取 ¥45':'待办 '+n+' / 2'} · 今天能做的事都在这里</small></button></section>`;
   }
   function renderPersonalRadio(ui,el,nav,a){
     const e=E(),esc=ui.escapeAttr,adultOn=window.HouseholdRelations?.adults?.(e)===true;
@@ -1332,7 +1389,7 @@
       ${navBtn('outside','第三者'+(outCount!=null?' ('+outCount+')':''))}
       ${navBtn('monastic','出家 ('+monCount+')')}
       ${navBtn('radio','八卦电台')}
-      ${a.age>=21&&adultOn?navBtn('a5-desk','安排台'):''}
+      ${window.A5AdultDesk?.ageOk(a)&&adultOn?navBtn('a5-desk','安排台'):''}
     </div>`;
     const marriageReturn=adultOn&&['outside','private-companion'].includes(sub)?
       '<div class="county-choices m3123-ledger-return"><button type="button" class="btn-subtle" data-m3123-marriage-back>返回婚姻与隐情</button></div>':'';
@@ -1399,16 +1456,11 @@
           <section class="m3128-todo-card" aria-label="参加社区活动"><h3>参加社区活动</h3>${eventView}</section>
           <div class="county-choices"><button class="btn-subtle" data-n2-street type="button">临江县商业街</button></div></div>`;
       }else{
-        const goals=a.age>=18?`<div class="m3-goal-bar" aria-label="本人的成长与委托">
-          <button type="button" class="btn-subtle" data-m3-life-plan><strong>生活计划</strong><small>${esc(window.M3LifePlan.status())}</small></button>
-          <button type="button" class="btn-subtle" data-m3-requests><strong>街坊委托</strong><small>接一单街区差事</small></button>
-          <button type="button" class="btn-subtle" data-m3-marriage><strong>婚姻与隐情</strong><small>${esc(window.M3Marriage.status())}</small></button>
-          <button type="button" class="btn-subtle" data-m3-income><strong>街坊兼职</strong><small>${esc(window.M3Income?.status?.()||'工钱进个人钱包')}</small></button>
-        </div>`:'';
-        content=goals+desk.home(ui,a,personalToday(p))+lifeTools(a);
+        content=todayStrip(ui,a,personalToday(p))+desk.home(ui,a,personalToday(p))+lifeHub(ui,a)+'<div data-r483-panel></div>';
       }
       el.innerHTML=`<section class="n2-panel n2-town">${content}</section>`;
       desk.bind(ui,el,a);
+      window.R4QuickActions?.mount(el.querySelector('[data-r483-panel]'),ui);
     }
     el.querySelectorAll('[data-n2-profile]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const q=lookup(b.dataset.n2Profile);if(q)openPeerProfile(ui,q);});
     el.querySelectorAll('[data-n2-person]').forEach(b=>b.onclick=()=>contact(ui,lookup(b.dataset.n2Person)));
@@ -1428,6 +1480,7 @@
       const d=(E().state.dating||[]).find(r=>r.id===b.dataset.n2DatingVisit);
       if(d)window.N2Relations?.datingVisit(ui,d);
     });
+    el.querySelectorAll('[data-r481-open]').forEach(b=>b.onclick=()=>{if(a.id===actor()?.id)window.M3Desk.open(b.dataset.r481Open);});
     const respond=out=>{if(out.ok){top(ui);ui.renderActiveTab();}ui.toast(out.msg,out.ok?'jade':'warn');};
     el.querySelectorAll('[data-n2-event]').forEach(b=>b.onclick=()=>{
       if(a.id===actor()?.id)respond(personalEvent(b.dataset.n2Event,b.dataset.n2EventAct));

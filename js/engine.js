@@ -673,14 +673,27 @@
     }
 
     saveGame() {
+      let journal,growth,budget,townWeek;
       try {
         if(!this.state)return false;
         // During a day batch gameplay helpers may ask to save too. Defer the
         // actual write (and its sync signal) until the whole batch ends.
         if(this.fastForwarding||this.deferBatchSave)return true;
+        budget=window.R4LivingBudget?.stage(this);
+        journal=window.R4DailyPanel?.stage(this,budget?.charges);
+        townWeek=window.R4TownWeek?.stage(this);
+        growth=window.R4GrowthArchive?.stage(this);
         this.writeLiveSave(JSON.stringify(this.savePayload()));
+        journal?.commit();
+        growth?.commit();
+        townWeek?.commit();
+        budget?.commit();
         return true;
       } catch(e) {
+        growth?.rollback();
+        townWeek?.rollback();
+        journal?.rollback();
+        budget?.rollback();
         window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:false,reason:e?.saveConflict?'conflict':'storage'}}));
         return false;
       }
@@ -999,9 +1012,8 @@
       const hiddenTrait = pick(hiddenList);
 
       const styleTag = pick(cfg.STYLE_TAGS).id;
-      let job = pick(age <= 20
-        ? cfg.JOBS_YOUTH
-        : (age >= 60 ? cfg.JOBS_SENIOR : (cfg.JOBS_BY_SCENE[sceneId || 'park'] || cfg.JOBS_BY_SCENE.park)));
+      const streetJobs=age<=20?cfg.JOBS_YOUTH:(age>=60?cfg.JOBS_SENIOR:(cfg.JOBS_BY_SCENE[sceneId||'park']||cfg.JOBS_BY_SCENE.park));
+      let job=(opts.scheduleStreet&&!sb?window.R4TownSchedule?.pickJob(this,sceneId,age,streetJobs):null)??pick(streetJobs);
       let rareOcc = null;
       const rareList = cfg.RARE_OCCUPATIONS || [];
       if (isLocalCareer) {
@@ -1238,20 +1250,22 @@
       if (sceneId === 'shop') return;
       const sc = window.GAME_CONFIG.SCENES[sceneId];
       if (!sc) return;
-      const isGolden = sc.goldenPeriods.includes(this.state.period) || (sc.weekendHot && (this.state.day % 7 >= 5));
+      const isWeekend=window.R4TownSchedule?.enabled(this,sceneId)?window.R4TownSchedule.weekend(this):this.state.day%7>=5;
+      const isGolden = sc.goldenPeriods.includes(this.state.period) || (sc.weekendHot && isWeekend);
       const count = isGolden ? 4 : 3;
       const previous=this.state.sceneCandidates[sceneId]||[];
       const recentLooks=new Set(previous.map(p=>p.look?.templateId).filter(Boolean));
-      const shown=new Set();
-      const list = [];
-      for (let i = 0; i < count; i++) {
-        const char=this.generateRandomCharacter(sceneId, { streetEncounter:true,
+      const list=window.R4TownSchedule?.retain(this,sceneId,previous,count)||[];
+      const shown=new Set(list.map(p=>p.look?.templateId).filter(Boolean));
+      for (let i = list.length; i < count; i++) {
+        const char=this.generateRandomCharacter(sceneId, { streetEncounter:true,scheduleStreet:true,
           skipLocalStreetCareer:shown.has(sc.localStreetCareer?.template) });
         window.PortraitEngine?.rotateStreetPortrait?.(char,recentLooks,shown);
         list.push(char);
       }
       window.FamilyLife.afterSceneRefresh(this,sceneId,list,previous);
       this.state.sceneCandidates[sceneId] = list;
+      window.R4TownSchedule?.markRefreshed(this,sceneId);
     }
 
     refreshAllSceneCandidates() {
@@ -1331,7 +1345,7 @@
       } else {
         // 新时段刷新部分热闹街区人流
         Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
-          if (sid !== 'shop' && window.GAME_CONFIG.SCENES[sid].goldenPeriods.includes(s.period)) {
+          if (sid !== 'shop' && (window.GAME_CONFIG.SCENES[sid].goldenPeriods.includes(s.period)||(sid===s.currentScene&&window.R4TownSchedule?.stale(this,sid)))) {
             this.refreshSceneCandidates(sid);
           }
         });
@@ -1372,6 +1386,7 @@
       s.day++;
       window.N2?.dailyEnergyRecover?.(s.day);
       window.M3174ProfileHealth?.recoverDay(s);
+      window.R4Housing?.recoverDay(this);
       s.dayOfMonth++;
       window.FamilyLife.syncScenes(this);
 

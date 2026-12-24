@@ -1,8 +1,8 @@
 'use strict';
 // A5.5 adult desk: structure, pacing, choices, collection and venue state.
-// New entrances require age 21. Existing 18+ paths are not expanded.
+// Every entrance requires age 18 or over, and never a school pupil.
 (()=>{
-  const MIN_AGE=21;
+  const MIN_AGE=18;
   const E=()=>window.GameEngine,N=()=>window.N2,S=()=>E().state;
   const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
   const count=x=>Number.isSafeInteger(x)&&x>=0?x:0;
@@ -62,18 +62,18 @@
     {id:'interact-any',label:'互动模式',hint:'完成一次可拒绝、可停下的互动',pay:40},
     {id:'gather-round',label:'聚会回合',hint:'完成一次可拒绝、可迟到、可离开的聚会',pay:40},
     {id:'contest-round',label:'比赛回合',hint:'完成一次报名比赛或公开旁观',pay:40},
-    {id:'family-gather',label:'家庭聚会',hint:'完成一次全员满 21 岁的家庭聚会',pay:40},
+    {id:'family-gather',label:'家庭聚会',hint:'完成一次全员满 18 岁的家庭聚会',pay:40},
     {id:'share-third',label:'分享小三',hint:'带着伴侣和第三方完成一次各方都同意的交换',pay:40},
-    {id:'swap-with-partner',label:'带伴交换',hint:'带着满 21 岁且同意的伴侣完成一次交换',pay:40},
+    {id:'swap-with-partner',label:'带伴交换',hint:'带着满 18 岁且同意的伴侣完成一次交换',pay:40},
     {id:'many-to-one',label:'多对一',hint:'完成一次各方都同意的多对一',pay:40},
     {id:'many-to-many',label:'多对多',hint:'完成一次双方各有多人且都同意的多对多',pay:40},
     {id:'car-meet',label:'车上安排',hint:'完成一次可拒绝、可中途下车的车上见面或同行',pay:40},
     {id:'park-meet',label:'公园安排',hint:'完成一次公园私约、公开同行或带伴侣',pay:40},
     {id:'station-meet',label:'车站安排',hint:'完成一次车站私约、公开同行或带伴侣',pay:40},
-    {id:'foreign-meet',label:'外籍往来',hint:'完成一次与满 21 岁外籍对象的见面、同行或线上联络',pay:40},
-    {id:'elder-meet',label:'年长往来',hint:'完成一次与满 21 岁年长对象的见面、同行或谈心',pay:40},
-    {id:'same-meet',label:'同性往来',hint:'完成一次与满 21 岁同性对象的见面、同行或谈心',pay:40},
-    {id:'job-meet',label:'职业闲话往来',hint:'完成一次与满 21 岁不体面工作者的见面、同行或谈心',pay:40},
+    {id:'foreign-meet',label:'外籍往来',hint:'完成一次与满 18 岁外籍对象的见面、同行或线上联络',pay:40},
+    {id:'elder-meet',label:'年长往来',hint:'完成一次与满 18 岁年长对象的见面、同行或谈心',pay:40},
+    {id:'same-meet',label:'同性往来',hint:'完成一次与满 18 岁同性对象的见面、同行或谈心',pay:40},
+    {id:'job-meet',label:'职业闲话往来',hint:'完成一次与满 18 岁不体面工作者的见面、同行或谈心',pay:40},
     {id:'milktea-meet',label:'奶茶店安排',hint:'完成一次奶茶店私约、公开同行或带伴侣',pay:40},
     {id:'mahjong-meet',label:'棋牌室安排',hint:'完成一次棋牌室私约、公开同行或带伴侣',pay:40},
     {id:'dock-meet',label:'码头安排',hint:'完成一次码头私约、公开同行或带伴侣',pay:40}
@@ -107,7 +107,9 @@
   ];
   const tabGroup=Object.fromEntries(groups.flatMap(([id,,tabs])=>tabs.map(tab=>[tab,id])));
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
-  const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE;
+  // Pupils stay out at any age, including the repeat-year ones who are already 18.
+  const pupil=/复读|在读学生|初中生|高中生|中学生/;
+  const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE&&!pupil.test(String(p.job||''));
   const playable=p=>Boolean(p&&N()?.playable?.(p)&&ageOk(p));
   function actor(){return N()?.actor?.()||null;}
   function visible(p=actor()){return Boolean(adultsOn()&&playable(p));}
@@ -284,14 +286,14 @@
       const day=row.row?.day||S().day,left=Math.max(0,5-(S().day-day));
       const both=ageOk(row.pair?.male)&&ageOk(row.pair?.female);
       const topic=window.CountyChronicle?.topicOf?.(row.ev)||row.ev?.topic||'love';
-      return {id:row.row?.id,title:row.ev?.title||'成人来信',left,soon:left<=2,pair:row.pair,both21:both,topic};
+      return {id:row.row?.id,title:row.ev?.title||'成人来信',left,soon:left<=2,pair:row.pair,bothOk:both,topic};
     });
   }
-  function both21(m){return ageOk(m?.male)&&ageOk(m?.female);}
+  function bothOk(m){return ageOk(m?.male)&&ageOk(m?.female);}
   function officeRows(){
     const rows=[];
     for(const m of S().marriages||[]){
-      if(!m||E().isMarriageArchived?.(m)||!both21(m))continue;
+      if(!m||E().isMarriageArchived?.(m)||!bothOk(m))continue;
       const visibleRows=(window.HouseholdRelations.getVisible?.(E(),m)||[]).filter(r=>r&&r.state!=='hidden');
       const trial=['male','female'].some(role=>window.HouseholdRelations.openMode?.(m[role])==='trial')||
         visibleRows.some(r=>window.HouseholdRelations.openMode?.(r.person)==='trial');
@@ -596,7 +598,7 @@
   }
   function openSafeTable(){
     const a=actor();
-    if(!visible(a))return bad('只交流桌仅对满 21 岁且已开启成人剧情的本人开放。');
+    if(!visible(a))return bad('只交流桌仅对满 18 岁且已开启成人剧情的本人开放。');
     const block=guardMain(a,'anonymous');
     if(block)return bad(block);
     safeTable=true;
@@ -635,7 +637,7 @@
     const ctx=window.CareerDisclosure?.profileContext?.(E(),a.id);
     if(!ctx?.actor||!ctx?.peer)return bad('当前没有可处理的伴侣或相亲对象。');
     if(ctx.actor.id!==a.id)return bad('请以本人身份处理职业披露。');
-    if(!ageOk(ctx.actor)||!ageOk(ctx.peer))return bad('职业披露页只处理双方都满 21 岁的对象。');
+    if(!ageOk(ctx.actor)||!ageOk(ctx.peer))return bad('职业披露页只处理双方都满 18 岁的对象。');
     const out=window.CareerDisclosure.set(E(),a.id,ctx.peer.id,setting);
     if(out?.ok)stamp(a.id,'career-note');
     return out||bad('当前无法记录。');
@@ -971,7 +973,7 @@
     if(!rows.length)return `<div class="a5-list">${topics.map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>0 封</strong></div>`).join('')}</div>
       <p class="item-desc">暂无待处理成人来信。可到县城来信处理或跳过。</p>`;
     return `<div class="a5-list">${topics.map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>${r.count} 封</strong></div>`).join('')}</div>
-      <ul class="item-desc">${rows.map(row=>`<li>${esc(row.title)} · ${esc((window.CountyChronicle?.adultTopics||{})[row.topic]||'来信')} · ${row.left<=0?'今日到期':(row.soon?'即将过期 · ':'')+'剩 '+row.left+' 天'}${row.both21?'':' · 含未满 21 岁对象，安排台不扩展其入口'}</li>`).join('')}</ul>
+      <ul class="item-desc">${rows.map(row=>`<li>${esc(row.title)} · ${esc((window.CountyChronicle?.adultTopics||{})[row.topic]||'来信')} · ${row.left<=0?'今日到期':(row.soon?'即将过期 · ':'')+'剩 '+row.left+' 天'}${row.bothOk?'':' · 含未满 18 岁对象，安排台不扩展其入口'}</li>`).join('')}</ul>
       <p class="item-desc">过期未处理按跳过结算，不追加惩罚。</p>`;
   }
   function renderCareer(){
@@ -1002,8 +1004,8 @@
     if(!root)return;
     const a=actor();
     if(!a){root.innerHTML='<p class="item-desc">请先选择居民。</p>';return;}
-    if(!adultsOn()){root.innerHTML='<p class="item-desc">开启成人关系与家庭剧情后，满 21 岁可使用安排台。</p>';return;}
-    if(!ageOk(a)){root.innerHTML='<p class="item-desc">安排台只对满 21 岁角色开放。</p>';return;}
+    if(!adultsOn()){root.innerHTML='<p class="item-desc">开启成人关系与家庭剧情后，满 18 岁可使用安排台。</p>';return;}
+    if(!ageOk(a)){root.innerHTML='<p class="item-desc">安排台只对满 18 岁、且不是在读中学生的角色开放。</p>';return;}
     refreshDerived();
     const rec=read(a.id),used=mainToday(a.id),board=partnerBoard();
     const body={home:()=>renderHome(a,rec,used,board),will:()=>renderWill(a),tonight:renderTonight,shops:renderShops,week:renderWeek,
@@ -1013,7 +1015,7 @@
     if(!activeGroup){activeGroup='daily';activeTab='home';}
     root.innerHTML=`<section class="a5-desk" aria-label="成人安排台">
       <header class="a5-desk-head">
-        <h2 class="section-heading">安排台 · 满 21 岁</h2>
+        <h2 class="section-heading">安排台 · 满 18 岁</h2>
         <p class="item-desc">由本人和对方各自确认，红娘不能代为同意。</p>
       </header>
       ${tabNav()}
@@ -1088,15 +1090,15 @@
   }
   function renderOffice(root){
     if(!root)return;
-    if(!officeVisible()){root.innerHTML='<p>家庭协商台仅在红娘身份且已开启成人剧情时可用。只处理双方都满 21 岁的在婚家庭。</p>';return;}
-    const letters=letterRows().filter(row=>row.both21);
+    if(!officeVisible()){root.innerHTML='<p>家庭协商台仅在红娘身份且已开启成人剧情时可用。只处理双方都满 18 岁的在婚家庭。</p>';return;}
+    const letters=letterRows().filter(row=>row.bothOk);
     const families=officeRows();
     root.innerHTML=`<section class="a5-desk" aria-label="家庭协商台">
       <h3>家庭协商台</h3>
-      <p>红娘只能查看和提醒，不能替任何一方勾选同意。未满 21 岁的家庭不进入此台。</p>
+      <p>红娘只能查看和提醒，不能替任何一方勾选同意。未满 18 岁的家庭不进入此台。</p>
       <h4>待处理成人来信</h4>
-      ${letters.length?`<ul>${letters.map(row=>`<li>${esc(row.title)} · ${row.left<=0?'今日到期':(row.soon?'即将过期 · ':'')+'剩 '+row.left+' 天'}</li>`).join('')}</ul>`:'<p>暂无双方都满 21 岁的待处理来信。</p>'}
-      <h4>满 21 岁在婚家庭</h4>
+      ${letters.length?`<ul>${letters.map(row=>`<li>${esc(row.title)} · ${row.left<=0?'今日到期':(row.soon?'即将过期 · ':'')+'剩 '+row.left+' 天'}</li>`).join('')}</ul>`:'<p>暂无双方都满 18 岁的待处理来信。</p>'}
+      <h4>满 18 岁在婚家庭</h4>
       ${families.length?`<ul>${families.map(row=>`<li>${esc(row.names)} · 已公开关系 ${row.count} · ${row.trial?'试行中':'无试行'} · ${row.pending?'待协商':'无待协商'} · 开放意愿 ${esc(row.open)}</li>`).join('')}</ul>`:'<p>暂无符合条件的家庭。</p>'}
     </section>`;
   }
@@ -1122,7 +1124,7 @@
     const a=actor();if(!applies(a))return;
     const r=edit(a.id);r.radioPending=S().day;
   }
-  window.A5AdultDesk={MIN_AGE,visible,officeVisible,guardMain,noteMain,refusedToday,noteRefusal,watchVenue,stamp,
+  window.A5AdultDesk={MIN_AGE,ageOk,visible,officeVisible,guardMain,noteMain,refusedToday,noteRefusal,watchVenue,stamp,
     noteOrdinary,noteBookingMeet,noteBathCare,noteCompanionSocial,noteNeighborSocial,
     ticketSocial:()=>{const a=actor();if(applies(a))stamp(a.id,'ticket-social');},
     safeTableOn,guardAnonymous,noteAnonymous,clearSafeTable,noteLetter,noteRadioBroadcast,radioMarkup,bindRadio,

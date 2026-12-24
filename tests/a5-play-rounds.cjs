@@ -10,7 +10,7 @@ const extra4={id:'h',name:'辛',age:31,status:'single'};
 const foreign={id:'w',name:'国际友人',age:27,status:'single',isForeign:true,speaksLocal:false};
 const elder={id:'s',name:'年长友人',age:66,status:'single',gender:'M'};
 const rough={id:'j',name:'夜巷熟人',age:33,status:'single',gender:'M',job:'黑市掮客'};
-const young={id:'b',name:'乙',age:19,status:'single'};
+const young={id:'b',name:'乙',age:17,status:'single'};
 const teen={id:'t',name:'童',age:17,status:'single'};
 const people=[adult,peer,partner,extra,extra2,extra3,extra4,foreign,elder,rough,young,teen];
 const state={day:4,period:2,adults:true,n2:{actorId:'a',profiles:{'p:a':{}}},
@@ -69,11 +69,12 @@ const window={
 const ctx=vm.createContext({window});
 vm.runInContext(fs.readFileSync('js/a5PlayRounds.js','utf8'),ctx,{filename:'js/a5PlayRounds.js'});
 const R=window.A5PlayRounds;
-assert.equal(R.MIN_AGE,21);
+assert.equal(R.MIN_AGE,18);
 assert.equal(R.visible(adult),true);
+{const {age,job}=adult;adult.age=18;assert.equal(R.visible(adult),true);adult.job='县中复读青年';assert.equal(R.visible(adult),false);adult.age=17;adult.job='快递员';assert.equal(R.visible(adult),false);adult.age=age;adult.job=job;}
 state.n2.actorId='b';
 assert.equal(R.visible(),false);
-assert.match(R.start('park').msg,/满 21 岁/);
+assert.match(R.start('park').msg,/满 18 岁/);
 state.n2.actorId='a';
 assert.equal(R.start('practice',{category:'oral'}).ok,false);
 assert.equal(R.start('practice',{category:'hand'}).ok,true);
@@ -127,7 +128,7 @@ failSave=false;
 
 state.n2.actorId='b';
 assert.equal(R.startMeet('private').ok,false);
-assert.match(R.startMeet('private').msg,/满 21 岁/);
+assert.match(R.startMeet('private').msg,/满 18 岁/);
 assert.equal(R.startCosplay().ok,false);
 assert.equal(R.startOnline().ok,false);
 assert.equal(R.setUrge(true).ok,false);
@@ -722,7 +723,7 @@ assert.equal(R.choose('stop').ok,true);
 assert.match(state.a5AdultDesk.records['p:a'].rounds.current.result,/中途停下/);
 
 state.day=103;
-partner.age=19;
+partner.age=17;
 assert.equal(R.startInteract('swapParty').ok,true);
 assert.equal(R.choose('invite',{venue:'hotel',withPartner:true,peerIds:['e','f']}).ok,false);
 assert.equal(R.choose('invite',{venue:'hotel',withPartner:false,peerIds:['e','f']}).ok,true);

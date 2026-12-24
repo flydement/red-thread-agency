@@ -3939,7 +3939,8 @@
       const sheet = document.getElementById('modalSheet');
       const wasHidden = overlay.classList.contains('is-hidden');
       const priorKey = wasHidden ? '' : this._modalViewKey;
-      const priorTop = sheet.scrollTop;
+      const scrollRegion=()=>sheet.querySelector('[data-r4-scroll-region]')||sheet;
+      const priorTop = scrollRegion().scrollTop;
       const foldKeys = () => {
         const entries = new Map();
         for (const details of sheet.querySelectorAll('details[id]')) {
@@ -3996,16 +3997,16 @@
             if (details) details.open = true;
           }
         }
-        sheet.scrollTop = priorTop;
+        scrollRegion().scrollTop = priorTop;
         // A few legacy same-view renderers set scrollTop to zero after binding.
         // Preserve explicit positive anchors and never restore over a different view.
         if (priorTop > 0) queueMicrotask(() => {
-          if (this._modalViewGeneration === generation && !overlay.classList.contains('is-hidden') && sheet.scrollTop === 0) {
-            sheet.scrollTop = priorTop;
+          if (this._modalViewGeneration === generation && !overlay.classList.contains('is-hidden') && scrollRegion().scrollTop === 0) {
+            scrollRegion().scrollTop = priorTop;
           }
         });
       } else {
-        sheet.scrollTop = 0;
+        scrollRegion().scrollTop = 0;
       }
       if (!wasHidden && this._modalScrollSnap) {
         this.restoreScrollState(this._modalScrollSnap);
@@ -4031,11 +4032,11 @@
       this.scheduleRelationshipResult();
     },
 
-    openStandardModal({ title = '', closeLabel = '关闭', body = '', onClose = null, themeCls = '', locked = false, viewKey = '' } = {}) {
+    openStandardModal({ title = '', closeLabel = '关闭', body = '', footer = '', onClose = null, themeCls = '', locked = false, viewKey = '' } = {}) {
       const safeTitle = this.escapeAttr(title);
       const safeClose = this.escapeAttr(closeLabel);
       const headerBtn = locked ? '' : `<button type="button" class="btn-subtle" data-standard-modal-close data-modal-close aria-label="${safeClose}">${safeClose}</button>`;
-      this.openModal(`<section class="r4-standard-modal"><header class="m390-club-head"><h2 class="section-heading">${safeTitle}</h2>${headerBtn}</header><div class="r4-standard-modal-body">${body}</div></section>`, themeCls, { locked, hideClose: true, viewKey });
+      this.openModal(`<section class="r4-standard-modal" role="dialog" aria-modal="true" aria-labelledby="r4StandardTitle"><header class="r4-standard-head"><h2 id="r4StandardTitle" class="section-heading">${safeTitle}</h2>${headerBtn}</header><div class="r4-standard-modal-body" data-r4-scroll-region>${body}</div>${footer?'<footer class="r4-standard-footer">'+footer+'</footer>':''}</section>`, (themeCls+' r4-standard-sheet').trim(), { locked, hideClose: true, viewKey });
       const btn = document.querySelector('#modalSheet [data-standard-modal-close]');
       if (btn) btn.addEventListener('click', () => { if (typeof onClose === 'function') onClose(); else this.closeModal(); });
       return document.getElementById('modalSheet');
@@ -6255,12 +6256,14 @@
             <button type="button" class="btn-subtle" id="n2SbAdd100k">个人钱包 +¥100,000</button>
             <button type="button" class="btn-primary" id="n2SbRestoreStatus">一键恢复全部状态</button>
             <button type="button" class="btn-subtle" id="n2SbMaxStats">本人五维拉满 (100)</button>
+            <button type="button" class="btn-jade" id="n2SbRestoreVitals">本人普通状态恢复</button>
             <button type="button" class="btn-subtle" id="n2SbMaxRapport">全员熟悉度拉满 (100)</button>
             <button type="button" class="btn-jade" id="n2SbNeighborhoods">街区熟悉度与盖章</button>
             <button type="button" class="btn-subtle" id="n2SbToggleProtect">${window.N2.protected(n2Actor.id)?'解除生育保护':'开启生育保护 (1年)'}</button>
             <button type="button" class="btn-subtle" id="n2SbSettlePreg">立即结算本人孕期</button>
             <button type="button" class="btn-subtle" id="n2SbSwitchActor">切换人物 / 回红娘</button>
           </div>
+          <p class="item-desc">普通状态恢复：仅当前测试角色，健康、整洁、精力恢复至上限。归零或需专项治疗的状态沿用原治疗流程。</p>
         </details>`:''}
         <details class="sb-section" id="practiceStorySection" open>
           <summary>🎬 指定事件与成年关系剧本</summary>
@@ -6584,6 +6587,13 @@
       });
       if(n2Actor){
         const n2Refresh=(msg)=>{window.N2.save();this.renderAll();this.toast(msg,'jade');this.openSandboxModal();};
+        const sandboxState=eng.state;
+        document.getElementById('n2SbRestoreVitals')?.addEventListener('click',ev=>{
+          if(!ev.currentTarget.isConnected||eng.state!==sandboxState||!eng.isSandbox()||window.N2.selectedId()!==n2Actor.id)return;
+          ev.currentTarget.disabled=true;
+          const res=window.R4DailyPanel.restorePracticeVitals(n2Actor.id);
+          this.renderAll();this.toast(res.msg,res.ok?'jade':'warn');this.openSandboxModal();
+        });
         document.getElementById('n2SbNeighborhoods')?.addEventListener('click',()=>window.N2Town.sandboxNeighborhoods(this,()=>this.openSandboxModal()));
         document.getElementById('n2SbAdd10k')?.addEventListener('click',()=>{
           if(window.N2.credit(10000,n2Actor.id,{source:'personal'}))n2Refresh('个人钱包已注入 +¥10,000。');

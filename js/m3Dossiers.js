@@ -2,6 +2,7 @@
 // Store only a weak reference to the last rendered save, so a slot change
 // cannot keep a large previous game alive through a dormant tab.
 const m3DossierPages = new WeakMap();
+const r4DossierFilters = new WeakMap();
 Object.assign(window.GameUI, {
     renderDossiers() {
       const pane = document.getElementById('pane-dossiers');
@@ -11,7 +12,13 @@ Object.assign(window.GameUI, {
       // 当前像素场景里可直接呼叫交谈的人物快捷栏（兼顾无障碍与快速操作）
       const sceneEnts = (this.world?.entities || []).filter(e => ['walkin', 'candidate', 'key_npc'].includes(e.type));
 
+      if(this.dossierTarget)r4DossierFilters.delete(s);
+      const advanced=r4DossierFilters.get(s)||{};
+      const publicIds=rows=>new Set((rows||[]).filter(r=>r&&!r.hidden&&!r.anonymous&&!r.archived&&!r.ended).flatMap(r=>[r.male?.id,r.female?.id]).filter(Boolean));
+      const married=publicIds((s.marriages||[]).filter(r=>!GameEngine.isMarriageArchived(r))),dating=publicIds(s.dating),friends=publicIds(s.friends);
+      const filterRow=m=>({name:m.name,gender:m.gender,age:m.age,job:m.job,district:m.district,group:m.dossierGroup,relation:married.has(m.id)?'已婚':dating.has(m.id)?'交往':friends.has(m.id)?'朋友':'在册'});
       const filtered = s.members.filter((m) => {
+        if(!window.R4PeopleFilters.matches(filterRow(m),advanced))return false;
         if (this.dossierFilter === 'starred') return Boolean(m.starred);
         if (this.dossierFilter === 'M') return m.gender === 'M';
         if (this.dossierFilter === 'F') return m.gender === 'F';
@@ -44,7 +51,7 @@ Object.assign(window.GameUI, {
         return terms.every(word => text.includes(word));
       }) : filtered;
       const size = 20, pages = Math.max(1, Math.ceil(matches.length / size));
-      const key = JSON.stringify([this.dossierFilter, this.dossierSort, this.dossierSearch || '']);
+      const key = JSON.stringify([this.dossierFilter, this.dossierSort, this.dossierSearch || '',advanced]);
       const last = m3DossierPages.get(s);
       let current = last?.key === key ? last.page : 0;
       if (this.dossierTarget) {
@@ -122,6 +129,7 @@ Object.assign(window.GameUI, {
             <input type="search" id="dossierMemberSearch" value="${this.escapeAttr(this.dossierSearch||'')}" placeholder="姓名、职业、地区或分组" maxlength="80" autocomplete="off" />
             <button type="button" class="btn-subtle" id="dossierClearSearch">清除</button>
           </div>
+          <details ${Object.values(advanced).some(Boolean)?'open':''}><summary>高级筛选</summary><div data-r4-dossier-filters></div></details>
           <p id="dossierSearchStatus" class="item-desc" role="status"></p>
         </div>
         <p class="empty-state-box is-hidden" id="dossierSearchEmpty">没有符合搜索的会员。可修改关键词或切换筛选。</p>
@@ -174,6 +182,13 @@ Object.assign(window.GameUI, {
 
       const search=pane.querySelector('#dossierMemberSearch'),clear=pane.querySelector('#dossierClearSearch');
       const searchStatus=pane.querySelector('#dossierSearchStatus'),noSearchResult=pane.querySelector('#dossierSearchEmpty');
+      const filterRoot=pane.querySelector('[data-r4-dossier-filters]');
+      const filterControl=window.R4PeopleFilters.mount(filterRoot,s.members.map(filterRow),()=>{
+        r4DossierFilters.set(s,filterControl.read());
+        this.renderDossiers();
+        const details=pane.querySelector('[data-r4-dossier-filters]')?.closest('details');
+        if(details)details.open=true;
+      },{initial:advanced});
       searchStatus.textContent = `显示 ${matches.length} 位／当前筛选 ${filtered.length} 位`;
       clear.disabled = !search.value;
       noSearchResult.classList.toggle('is-hidden', !filtered.length || matches.length > 0);
@@ -251,6 +266,7 @@ Object.assign(window.GameUI, {
         resetDf.addEventListener('click', () => {
           this.dossierFilter = 'all';
           this.dossierSearch = '';
+          r4DossierFilters.delete(s);
           this.renderDossiers();
         });
       }
