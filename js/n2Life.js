@@ -21,7 +21,7 @@
     const pair=[from,to],key=JSON.stringify([...pair].sort());
     const matches=r=>pair.every(id=>[r.male?.id,r.female?.id].includes(id));
     const originals=[
-      remember(profile,['personalBalance']),remember(state,['money']),remember(state.stats,['totalExpense']),
+      remember(profile,['personalBalance','memories52']),remember(state,['money']),remember(state.stats,['totalExpense']),
       remember(state.n2?.rapport,[key]),remember(state.friends?.find(matches),['familiarity']),
       remember(state.dating?.find(matches),['affection'])
     ];
@@ -50,6 +50,7 @@
     const a=N().actor(),b=person(targetId),offer=Object.hasOwn(places,place)?places[place]:null;
     if(!a||!availability(a,b)||!N().known(b.id))return fail('只能邀请已认识、愿意往来的成年人物。');
     if(!offer||!Number.isSafeInteger(day)||day<today()||day>today()+6)return fail('请从未来七天中选一天。');
+    if(window.A5Memory?.block(b.id))return fail(window.A5Memory.block(b.id));
     if(assigned(day,a.id)||assigned(day,b.id))return fail('所选日期已有一场确认的个人活动。');
     if(rows().some(r=>active(r)&&involves(r,a.id)&&involves(r,b.id)))return fail('双方已有未完成的邀约，请先处理旧邀约。');
     if(rows().filter(r=>r.kind!=='date'&&r.created===today()&&r.from===a.id).length>=5)return fail('今日最多发送 5 封邀约。');
@@ -57,7 +58,7 @@
     const quick=mayQuickAccept(a,b,place),source=N().walletMode(a.id);
     const discount=thrifty(a.id,place,source),id='n2out_'+(e.uid++);
     state.n2Outings=[...rows().filter(r=>r.day>=today()-30),{
-      id,from:a.id,to:b.id,place,day,status:quick?'accepted':'invited',created:today(),source,attendance:[],...(discount?{thriftyFare:true}:{})
+      id,from:a.id,to:b.id,place,day,status:quick?'accepted':'invited',created:today(),source,attendance:[],counts:true,...(discount?{thriftyFare:true}:{})
     }];
     if(persist&&!saved()){
       if(before===undefined)delete state.n2Outings;else state.n2Outings=before;
@@ -67,11 +68,27 @@
     return quick?{ok:true,id,quick,msg:'对方已开启快捷接约。行程已加入双方周历，仍需当天签到；现在不扣费。'}:
       {ok:true,id,msg:'邀约已寄出。可等待回信，也可在这里代对方答复；现在不扣费。'};
   }
+  // 街坊主动来信：只寄给当前人物，须本人答复；同时最多一封，两天内不重复。
+  function mayReceive(fromId,place,day){
+    const a=N().actor(),b=person(fromId);
+    return Boolean(a&&b&&N().known(b.id)&&!window.A5Memory?.block(b.id)&&availability(b,a)&&Object.hasOwn(places,place)&&day>today()&&day<=today()+6&&
+      !assigned(day,a.id)&&!assigned(day,b.id)&&!rows().some(r=>active(r)&&involves(r,a.id)&&involves(r,b.id))&&
+      !rows().some(r=>r.auto===true&&r.to===a.id&&(r.status==='invited'&&active(r)||r.created>today()-2)));
+  }
+  function receive(fromId,place,day){
+    if(!mayReceive(fromId,place,day))return fail('现在不能来信。');
+    const e=E(),id='n2out_'+(e.uid++);
+    e.state.n2Outings=[...rows().filter(r=>r.day>=today()-30),{id,from:fromId,to:N().actor().id,place,day,status:'invited',created:today(),source:'personal',attendance:[],auto:true,counts:true}];
+    return {ok:true,id};
+  }
+  const letter=id=>{const r=rows().find(r=>r.auto===true&&r.to===id&&r.status==='invited'&&active(r));
+    return r?{title:(person(r.from)?.name||'街坊')+'约你'+(r.day===today()?'今天':'第 '+r.day+' 天')+'去'+places[r.place].label,note:'去个人来信答复'}:null;};
   const forceDateExtraFee=300;
   const rushInvite=(a,b,place)=>rows().find(r=>ordinary(r)&&active(r)&&r.from===a.id&&r.to===b.id&&r.day===today()&&r.place===place);
   const rushBlock=(a,b,place,proxy=false)=>{
     if(!N().playable(a)||!N().playable(b)||a.id===b.id)return '请选择有效的成年对象。';
     if(!availability(a,b)||!proxyReady([a,b]))return '有一方不愿或暂时不能参加，未扣费。';
+    if(window.A5Memory?.block(b.id))return window.A5Memory.block(b.id);
     const agreed=rushInvite(a,b,place);
     if([a.id,b.id].some(id=>assigned(today(),id,agreed?.id)))return '今天已有确认的个人活动，未扣费。';
     if(proxy&&!N().known(b.id))return '只能代已认识的对象确认普通活动。';
@@ -93,6 +110,7 @@
     const id=pending?.id||'n2out_'+(e.uid++);
     const boost=window.RelationshipBackground?.pair(a,b)||0;
     const gain=N().gainRapport(b.id,offer.gain+boost);
+    window.A5Memory?.note(b.id,'kept');
     const entry={id,from:a.id,to:b.id,place,day:today(),status:'done',created:pending?.created??today(),completed:today(),source,
       attendance:[a.id,b.id],gain,forcedImmediate:true,...(proxy===true||pending?.replyOnBehalf?{replyOnBehalf:true}:{})};
     state.n2Outings=[...rows().filter(r=>r.id!==id&&r.day>=today()-30),entry];
@@ -145,6 +163,7 @@
     const sign=new Set(Array.isArray(r.attendance)?r.attendance.filter(id=>involves(r,id)):[]);
     if(sign.has(attendee))return fail(proxy?'对方已签到。':'本人已签到。');
     sign.add(attendee);
+    if(r.auto===true&&attendee===r.to)sign.add(r.from); // 主动邀约的街坊会按时到场
     if(sign.size<2){
       const before=r.attendance,historicalProxy=r.attendanceOnBehalf;
       r.attendance=[...sign];if(proxy)r.attendanceOnBehalf=true;
@@ -157,13 +176,14 @@
     }
     const source=r.source==='shared'?'shared':'personal',cost=rowFare(r);
     const undoOuting=remember(r,['attendance','status','completed','attendanceOnBehalf','gain']);
-    const undoEconomy=rememberOutingEconomy(E().state,N().profile(r.from),r.from,r.to);
+    const undoEconomy=rememberOutingEconomy(E().state,N().profile(r.from),r.from,r.to),undoMemory=remember(N().profile(a.id),['memories52']);
     if(!N().pay(cost,r.from,{source}))return fail((source==='shared'?'共用':'发起人个人')+'钱包余额不足，未结算。');
     r.attendance=[...sign];r.status='done';r.completed=today();
     if(proxy)r.attendanceOnBehalf=true;
     const boost=window.RelationshipBackground?.pair(initiator,guest)||0;
     r.gain=N().gainRapport(other(r,a.id),offer.gain+boost);
-    if(!saved()){undoOuting();undoEconomy();return fail('未能保存，本次未扣费，签到和熟悉度仍为结算前状态。');}
+    window.A5Memory?.note(other(r,a.id),'kept');
+    if(!saved()){undoOuting();undoEconomy();undoMemory();return fail('未能保存，本次未扣费，签到和熟悉度仍为结算前状态。');}
     return success(`${proxy?'已代对方签到。':''}活动完成，熟悉度 +${r.gain}。 ${cost?`${source==='shared'?'共用钱包':'发起人的个人钱包'}支出 ¥${cost}。`:'没有扣费。'}`);
   }
   function decide(id,kind){
@@ -179,8 +199,9 @@
       if(kind==='decline'&&(r.to!==a.id||r.status!=='invited')||kind==='cancel'&&r.status==='invited'&&r.from!==a.id)
         return fail('当前身份不能处理这一状态。');
       if(kind==='decline')return recordOutingReply(r,kind);
-      const undo=remember(r,['status']);r.status='canceled';
-      if(!saved()){undo();return fail('未能保存，活动没有取消。');}
+      const undo=remember(r,['status']),undoMemory=remember(N().profile(a.id),['memories52']),late=r.status==='accepted'&&r.day===today()&&r.counts===true;r.status='canceled';
+      if(late)window.A5Memory?.note(other(r,a.id),'cancel');
+      if(!saved()){undo();undoMemory();return fail('未能保存，活动没有取消。');}
       return success('已取消活动，没有扣费。');
     }
     if(kind!=='attend'||r.status!=='accepted'||r.day!==today())return fail('必须在约定当天签到。');
@@ -417,5 +438,5 @@
     el.querySelector('#n2LifeClose').onclick=()=>{ui.closeModal();ui.renderAll();};
   }
   const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length+(window.M3PartnerInvites?.unread(id)||0)+(window.M3Experience?.unread(id)||0)+(window.M3TeaEvenings?.unread(id)||0):0;
-  window.N2Life={open,unread,send,forceDate,decide,decideOnBehalf,attendOnBehalf,places,upcoming,preview};
+  window.N2Life={mayReceive,receive,letter,open,unread,send,forceDate,decide,decideOnBehalf,attendOnBehalf,places,upcoming,preview};
 })();

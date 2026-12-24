@@ -6313,7 +6313,7 @@
           const sch = window.R4Scheduler;
           if (!sch) return '';
           const cfg = sch.getConfig(engine);
-          const labels = [['social','社交'],['romanceFamily','感情与家庭'],['career','职业'],['relocation','迁居'],['daily','日常活动'],['marry','交往自主结婚'],['loving','夫妻恩爱'],['children','婚后怀孕生子（一家最多 2 个）']];
+          const labels = [['social','社交'],['romanceFamily','感情与家庭'],['career','职业'],['relocation','迁居'],['daily','日常活动'],['work','每天上班'],['invite','互相邀约，也会约你'],['marry','交往自主结婚'],['loving','夫妻恩爱'],['children','婚后怀孕生子（一家最多 2 个）']];
           const todayRows = sch.getDailySummary(engine, { day: engine.state.day });
           const yesterday = sch.getDailySummary(engine, { day: engine.state.day-1 });
           return `<details class="sb-section"><summary>沙盒分区存储（试用）</summary>
@@ -6337,6 +6337,8 @@
               : '今日暂无可见自主记录。'}</div>
             <p class="item-desc">勾选分项后生效。早间休息、每七日进修，午间朋友联络、每月初迁居，晚间伴侣沟通，每项每次最多一组。</p>
             <p class="item-desc">自主结婚：下午约会升温，感情够了就自行登记，不收谢媒费。夫妻恩爱：晚间最多三对，须开启成人剧情且双方愿意。生育：早间最多两户，双方愿意才怀孕，270 天后出生，满 2 个孩子就不再自主生育。</p>
+            <p class="item-desc">每天上班：早间最多三人，有个人钱包的会收到工钱。邀约：午间一对朋友相约；你以个人身份游玩时，熟人也会来信约你，要你答复才算数。同一类活动每人每天只发生一次。</p>
+            <button type="button" class="btn-subtle" id="a5NpcLifeOpen">查看街坊动态（最近 7 天）</button>
             ${yesterday.length?'<details><summary>昨日摘要</summary><ul>'+yesterday.map(r=>'<li>'+this.escapeAttr(r.summary)+'</li>').join('')+'</ul></details>':''}
           </details>`;
         })()}
@@ -6899,6 +6901,7 @@
         });
         if(saved)this.toast(enabled?'已开启沙盒人物自主行为':'已关闭沙盒人物自主行为并取消未提交任务','jade');
       });
+      document.getElementById('a5NpcLifeOpen')?.addEventListener('click',()=>window.A5NpcLife.open(this,{back:()=>this.openSandboxModal()}));
       document.getElementById('r455Frequency')?.addEventListener('change', ev =>
         updateAutonomy(()=>R4Scheduler.setIntervalDays(eng,Number(ev.currentTarget.value))));
       document.querySelectorAll('[data-r4-autonomy-cat]').forEach(el => {

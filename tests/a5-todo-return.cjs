@@ -43,6 +43,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   // 个人：待办去聊天 → 返回；换人后不再返回旧人物的待办
   await page.evaluate(()=>{N2.select(GameUI,'me');N2.recognize(GameEngine.state.members[1]);GameUI.manageSubTab='todo';GameUI.setTab('manage');});
   await page.locator('#m3128PersonalTodo [data-n2-tab=dossiers]').click();await back.click();assert.deepEqual(await page.evaluate(()=>[GameUI.activeTab,GameUI.manageSubTab]),['manage','todo']);
+  // 切页和返回按钮在同一次点击里出现，中间没有看不到按钮的空档
+  assert.deepEqual(await page.evaluate(()=>{document.querySelector('#m3128PersonalTodo [data-n2-tab=dossiers]').click();return [GameUI.activeTab,document.getElementById('a5TodoReturn').hidden];}),['dossiers',false]);await back.click();
   await page.locator('#m3128PersonalTodo [data-n2-tab=dossiers]').click();assert(await back.isVisible());
   // 联络簿：多个词一起搜，结果直接操作
   const find=page.locator('#n2FindPerson'),ids=()=>page.locator('#n2ContactResults [data-person-id]').evaluateAll(x=>x.map(y=>y.dataset.personId));
