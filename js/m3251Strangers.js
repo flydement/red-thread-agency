@@ -82,7 +82,7 @@
       const s=e.state,spark=Math.min(100,c.f.spark+x.gain);
       s.m3Flings=flings(e).map(f=>f.leadId===leadId?{...f,spark,day:s.day,used:[...c.used,key],nights:f.nights+(key==='night'?1:0)}:f);
       e.saveGame();
-      return {ok:true,text:fill(x.text[s.day%x.text.length],a,b),msg:'心动 +'+(spark-c.f.spark)+'（当前 '+spark+'）'+(sex?' · 双方各 +1 次':'')};
+      return {ok:true,scene:window.A5NightScenes?.sceneFor(key),text:fill(x.text[s.day%x.text.length],a,b),msg:'心动 +'+(spark-c.f.spark)+'（当前 '+spark+'）'+(sex?' · 双方各 +1 次':'')};
     });
   }
   function part(e,leadId){
@@ -152,7 +152,7 @@
         :'<section class="a5m-card"><p>附近暂时没有合适的成年人。去街上走走，或过一个时段再来。</p></section>');
     }
     body.innerHTML='<div class="a5m-wrap" id="m3251Strangers">'+main+'</div>';
-    const done=out=>{last={text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};render(body);if(out.ok)ui.renderAll?.();body.querySelector('.a5m-result')?.scrollIntoView({block:'nearest'});};
+    const done=out=>{last={scene:out.ok?out.scene:'',text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};render(body);if(out.ok)ui.renderAll?.();body.querySelector('.a5m-result')?.scrollIntoView({block:'nearest'});};
     const pickLead=body.querySelector('#m3251Lead');
     if(pickLead)pickLead.onchange=ev=>{lead=ev.target.value;last=null;render(body);};
     body.querySelectorAll('[data-m3251-meet]').forEach(b=>b.onclick=()=>done(meet(e,a.id,b.dataset.m3251Meet)));
