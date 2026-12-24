@@ -150,6 +150,7 @@
   .a5-tiles{gap:4px}
 }
 .a5-play-grid.a5-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.a5-play-grid.a5-home-grid .a5-play-card:last-child:nth-child(odd){grid-column:auto}
 @media(max-width:360px){.a5-play-grid.a5-home-grid{grid-template-columns:minmax(0,1fr)}}
 .a5-feedback{font-size:14px;line-height:1.5}
 .a5-next{margin:8px 0;padding:10px 12px;border-left:4px solid #b8252a;border-radius:8px;background:#fcf1e4;font-size:14px;line-height:1.5}
