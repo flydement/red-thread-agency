@@ -79,6 +79,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     assert.match(await page.locator('.a5-desk').innerText(),/选场所/);
     await page.click('[data-a5-meet-venue][value="hotel"]');
     await page.click('[data-a5-meet-cat]');
+    assert.match(await page.locator('.a5-stepper .is-now').innerText(),/分类/);
+    await page.click('[data-a5-meet-next="3"]');
     assert.match(await page.locator('.a5-pick-card').first().innerText(),/满龄丙/);
     assert.match(await page.locator('.a5-pick-card').first().innerText(),/28 岁/);
     assert.ok(await page.locator('.a5-pick-card .avatar-thumb').count()>=1);

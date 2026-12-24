@@ -96,3 +96,58 @@
   .a5-group-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .a5-play-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* A5.28 desk refresh */
+.a5-desk{--a5-line:#e6d8c3;--a5-soft:#6b5b4b;--a5-red:#b8252a}
+.a5-desk-head h2{font-family:var(--font-serif);letter-spacing:.02em}
+.a5-group-nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--a5-line);border-radius:14px;background:#f3e9da}
+.a5-group-nav button{border:0;border-radius:10px;box-shadow:none;background:transparent}
+.a5-group-nav button.btn-primary{background:var(--a5-red);color:#fff;box-shadow:0 2px 6px #b8252a40}
+.a5-group-nav button small{display:none}
+.a5-tabs{gap:0;border-bottom:1px solid var(--a5-line)}
+.a5-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;box-shadow:none;color:var(--a5-soft)}
+.a5-tabs button.btn-primary{background:transparent;border-bottom-color:var(--a5-red);color:var(--a5-red);font-weight:700}
+.a5-hero{margin:10px 0;padding:14px;border:1px solid #e3c9ad;border-radius:16px;background:linear-gradient(135deg,#fff8ec,#f8e6d8)}
+.a5-hero-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.a5-hero-top strong{font-family:var(--font-serif);font-size:18px;min-width:0;overflow-wrap:anywhere}
+.a5-hero-top span{color:var(--a5-soft);font-size:13px;flex:none}
+.a5-meter{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px}
+.a5-meter i{flex:1;height:8px;border-radius:99px;background:#ead8c4;overflow:hidden}
+.a5-meter i b{display:block;height:100%;border-radius:99px;background:var(--accent-jade,#246b61)}
+.a5-hero .a5-status span{background:#fffdf8;border:1px solid var(--a5-line)}
+.a5-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}
+.a5-tiles>div{display:flex;flex-direction:column-reverse;padding:8px 4px;border-radius:10px;background:#fffdf8;text-align:center}
+.a5-tiles dt{color:var(--a5-soft);font-size:12px}
+.a5-tiles dd{margin:0;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.a5-resume{width:100%;min-height:46px;margin:0 0 8px}
+.a5-play-card,.a5-group-btn,.a5-step,.a5-week-fold,.a5-pick-card,.a5-chip,.a5-cat-card{border-color:var(--a5-line)}
+.a5-play-card,.a5-group-btn{border-radius:14px;padding:12px;background:#fffdf8}
+.a5-play-card>button{margin-top:auto}
+.a5-card-head{display:flex;align-items:center;gap:10px;min-width:0}
+.a5-card-head>div{display:flex;flex-direction:column;min-width:0}
+.a5-seal{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;border-radius:9px;background:var(--a5-red);color:#fff;font:700 17px/1 var(--font-serif)}
+.a5-now{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-weight:700}
+.a5-now b{padding:2px 8px;border-radius:99px;background:#dcebe7;color:#1d574f;font-size:12px}
+.a5-stepper{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px 0;padding:0;list-style:none}
+.a5-stepper li{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding-top:6px;border-top:3px solid var(--a5-line);text-align:center;color:var(--a5-soft);font-size:13px}
+.a5-stepper b{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:99px;background:#ead8c4;font-size:12px}
+.a5-stepper small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.a5-stepper .is-done{border-top-color:var(--accent-jade,#246b61)}
+.a5-stepper .is-done b{background:var(--accent-jade,#246b61);color:#fff}
+.a5-stepper .is-now{border-top-color:var(--a5-red);color:#3d3128;font-weight:700}
+.a5-stepper .is-now b{background:var(--a5-red);color:#fff}
+.a5-chip,.a5-pick-card{cursor:pointer}
+.a5-chip input,.a5-pick-card input{accent-color:var(--a5-red)}
+.a5-pick-card.is-on,.a5-chip:has(input:checked){border-color:var(--a5-red);box-shadow:inset 0 0 0 1px var(--a5-red)}
+.a5-desk :is(button,select,input,summary):focus-visible{outline:3px solid #246b61;outline-offset:2px}
+.a5-desk button:disabled{opacity:.55;cursor:not-allowed}
+#m3186Settlement.a5-settle-sheet{border-radius:16px;padding:14px}
+#m3186Settlement.a5-settle-sheet dl>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed #e6d8c3}
+#m3186Settlement.a5-settle-sheet dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:520px){
+  .a5-group-nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+  .a5-group-nav button{padding:4px 2px;min-height:44px;font-size:13px}
+  .a5-tiles{gap:4px}
+}
+.a5-play-grid.a5-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:360px){.a5-play-grid.a5-home-grid{grid-template-columns:minmax(0,1fr)}}
