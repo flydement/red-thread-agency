@@ -36,7 +36,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.evaluate(()=>{GameEngine.state.period=1;N2.save();});
   await host('teahouse');await open();
-  const confirm=async kind=>{const f=l('[data-m354-action='+kind+']');assert(await f.locator('button').isDisabled());for(const inp of await f.locator('input').all())await inp.check();await f.locator('button').click();};
+  const confirm=async kind=>{const f=l('[data-m354-action='+kind+']');assert(await f.locator('button[type=submit]').isDisabled());for(const inp of await f.locator('input[name=consent]').all())await inp.check();await f.locator('button[type=submit]').click();};
   await confirm('arrive');
   const arrived=await read();assert.deepEqual(arrived.days,[{dates:1},{dates:1}]);assert.deepEqual(arrived.history,[['0','0'],['0','0']]);assert.equal(arrived.wallet,seed.balance);
   const pf=l('[data-m354-action=private]');assert.equal(await pf.locator('input:checked').count(),0);

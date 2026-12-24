@@ -147,7 +147,8 @@
  function listMarkup(ui,id){
   if(personContext()!==id)return '';
   const e=ui.escapeAttr,d=counts(id),waiting=rows().filter(r=>has(r,id)&&future(r));
-  return '<details class="profile-fold county-plan" id="m354MeetupsProfile"><summary>街景私密预约</summary><p>已赴约 '+integer(d?.dates)+' 次 · 其中完成亲密 '+integer(d?.private)+' 次</p>'+
+  const duo=Object.values(window.M3StreetPlay?.counts(id)||{}).reduce((sum,row)=>sum+integer(row.duo),0);
+  return '<details class="profile-fold county-plan" id="m354MeetupsProfile"><summary>街景私密预约</summary><p>两人私密共完成 '+duo+' 次</p><p>互选再见：已赴约 '+integer(d?.dates)+' 次 · 其中完成亲密 '+integer(d?.private)+' 次</p>'+
     (waiting.length?'<ul>'+waiting.map(r=>'<li>'+e(sceneName(r.scene))+' · 第 '+r.day+' 天'+periodNames[plan(r.scene,r.choice)[1]]+' · '+e(plan(r.scene,r.choice)[0])+'</li>').join('')+'</ul>':'')+
     '<p>通用性行为总数和性经验在个人统计查看；仅预约和赴约不会增加这些次数。</p></details>';
  }
@@ -170,7 +171,7 @@
    const peer=other(r,id), action=step==='met'?'private':'arrive';
    const rule=window.M3StreetPlay.quote(scene,'duo');
    return '<form data-m354-action="'+action+'"><fieldset><legend>'+(action==='arrive'?'签到确认（免费）':'可选：再多留一会儿')+'</legend>'+
-    '<p>'+(action==='arrive'?'两人分别确认到场。签到免费，不代表同意后续互动。':'这是独立确认，可直接结束赴约。基础精力每人 −'+rule.energy+'，当前操作者个人钱包 ¥'+rule.price+'。')+'</p>'+
+    '<p>'+(action==='arrive'?'两人分别确认到场。签到免费，不代表同意后续互动。':'这是独立确认，可直接结束赴约。基础精力每人 −'+rule.energy+'，当前操作者个人钱包 ¥'+rule.price+'。'+(N().rapport(peer.id)<30?'完成还需熟悉度 30，目前 '+N().rapport(peer.id)+'，可以先多聊聊。':''))+'</p>'+
     (action==='private'?window.M386ExperienceDetails?.activityMarkup(E(),[a,peer])||'':'')+
     [a,peer].map(x=>'<label class="m348-check"><input name="consent" type="checkbox" value="'+esc(x.id)+'"><span>'+esc(x.name)+' · 本人同意这一次</span></label>').join('')+
     '</fieldset><div class="m3113-venue-actions"><button type="submit" class="btn-primary" disabled>'+
