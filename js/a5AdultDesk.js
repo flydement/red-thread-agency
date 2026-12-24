@@ -107,9 +107,9 @@
   ];
   const tabGroup=Object.fromEntries(groups.flatMap(([id,,tabs])=>tabs.map(tab=>[tab,id])));
   const adultsOn=()=>window.HouseholdRelations?.adults?.(E())===true&&window.CountyChronicle?.data?.(S())?.adults===true;
-  // Pupils stay out at any age, including the repeat-year ones who are already 18.
+  // Repeat-year pupils aged 18-20 stay out too. From 21 on, an old job label no longer matters.
   const pupil=/复读|在读学生|初中生|高中生|中学生/;
-  const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE&&!pupil.test(String(p.job||''));
+  const ageOk=p=>Number.isFinite(p?.age)&&p.age>=MIN_AGE&&(p.age>=21||!pupil.test(String(p.job||'')));
   const playable=p=>Boolean(p&&N()?.playable?.(p)&&ageOk(p));
   function actor(){return N()?.actor?.()||null;}
   function visible(p=actor()){return Boolean(adultsOn()&&playable(p));}
