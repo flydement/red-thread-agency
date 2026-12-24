@@ -156,7 +156,7 @@
     for(const id of unique.keys()){
       if(health&&!['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage','old_town_heritage'].includes(activity)){
         const counts=window.M386ExperienceDetails?.deltaTypes(e,id,details?.get(id));
-        wear.push([id,health.charges(counts,occurrences)]);
+        wear.push([id,health.wearFor?health.wearFor({id},health.charges(counts,occurrences),participants):health.charges(counts,occurrences)]);
       }
       const row=entry(e,id)||{},shared={...row.shared335},unsafe={...row.sharedUnprotected343};
       for(const other of unique.keys())if(other!==id){

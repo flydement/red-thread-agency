@@ -88,8 +88,14 @@
       const e=E(),isPair=row=>row?.male?.id&&row?.female?.id&&[row.male.id,row.female.id].includes(id)&&[row.male.id,row.female.id].includes(peers[0].id);
       if((e.state.marriages||[]).some(m=>isPair(m)&&!e.isMarriageArchived(m))||(e.state.dating||[]).some(isPair))return .5;
     }
+    if(peers.length>=2&&rules.includes('open_intimacy'))return .5;
     if((peers.length===1&&rules.includes('quiet_intimacy'))||(peers.length>=2&&rules.includes('group_intimacy')))return .25;
     return 0;
+  }
+  function privateWearDiscount(id,participants){
+    const peers=[...new Map((participants||[]).filter(p=>p?.id!==id&&adultSecretOwner(p)).map(p=>[p.id,p])).values()];
+    if(peers.length<2)return 0;
+    return secretIntimacyRules(lookup(id)).includes('open_intimacy')?.5:0;
   }
   function privateFlirtBonus(id,key){
     if(key!=='flirt'||!id)return 0;
@@ -1740,7 +1746,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,
+  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,privateWearDiscount,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

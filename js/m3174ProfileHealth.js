@@ -186,10 +186,20 @@
     overall.health=total;overall.clean=4*total;
     return {overall,parts};
   }
-  function batch(events){
+  function scaleWear(loss,remain){
+    if(!loss||!(remain>0)||remain>=1)return loss;
+    const scale=n=>{const v=Math.max(0,Math.round(Number(n)||0));return v>0?Math.ceil(v*remain):0;};
+    return {overall:{health:scale(loss.overall?.health),clean:scale(loss.overall?.clean)},
+      parts:Object.fromEntries(Object.entries(loss.parts||{}).map(([id,row])=>[id,{health:scale(row?.health),clean:scale(row?.clean)}]))};
+  }
+  function wearFor(person,loss,participants){
+    const discount=window.N2?.privateWearDiscount?.(person?.id,participants)||0;
+    return discount>0?scaleWear(loss,1-discount):loss;
+  }
+  function batch(events,participants){
     const map=new Map();
     for(const {person,counts,occurrences,stage,loss:specified} of events){
-      const loss=specified||charges(counts,occurrences,stage);
+      const loss=wearFor(person,specified||charges(counts,occurrences,stage),participants);
       if(!person?.id||!loss.overall.health)continue;
       const row=map.get(person.id)||[person,{overall:{health:0,clean:0},parts:{}}];
       const add=(slot,next)=>{slot.health+=next.health;slot.clean+=next.clean;};
@@ -400,7 +410,7 @@
     });
     return true;
   }
-  function preview(e,person,counts,n,stage=false){return [person,charges(counts,n,stage)];}
+  function preview(e,person,counts,n,stage=false,participants){return [person,wearFor(person,charges(counts,n,stage),participants)];}
   // Editable labels for parts whose cleanliness reaches 0 (adult profiles only).
   // Labels for parts whose health reaches 0 (adult profiles only).
   const zeroHealthLabels=Object.freeze({
@@ -542,5 +552,5 @@
     profile.health174={...profile.health174,activeClinicQueue:nextQueue};
     return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},advanced,completed,totalCost};
   }
-  window.M3174ProfileHealth=Object.freeze({read,rinsedScore,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,restoreFull,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
+  window.M3174ProfileHealth=Object.freeze({read,rinsedScore,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,scaleWear,wearFor,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,restoreFull,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
 })();
