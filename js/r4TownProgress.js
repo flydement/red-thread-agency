@@ -272,7 +272,7 @@
   const opened=new Set([...root.querySelectorAll('details[open]')].map(el=>el.dataset.townPanel));
   root.innerHTML='<h3>县城手账 · '+esc(id?current()?.name||'居民':'红娘')+'</h3><p>真实生活记录、里程碑、街区任务。各身份独立记录。</p><div role="status" class="r4-town-status">'+esc(status)+'</div>'+sections.map(({name,render:draw})=>panel(name,draw())).join('');
   root.querySelectorAll('details.r4-town-panel').forEach((el,i)=>{el.dataset.townPanel=sections[i].name;el.open=opened.has(sections[i].name)||(!opened.size&&i===0);});
-  const query=root.querySelector('[data-town-scene-query]'),filter=root.querySelector('[data-town-scene-status]'),counter=root.querySelector('[data-town-scene-count]');
+  const query=root.querySelector?.('[data-town-scene-query]'),filter=root.querySelector?.('[data-town-scene-status]'),counter=root.querySelector?.('[data-town-scene-count]');
   if(query&&filter&&counter){
    const paint=()=>{if(!root.isConnected)return;const text=query.value.trim().normalize('NFKC').toLowerCase(),status=filter.value;let count=0;
     for(const el of root.querySelectorAll('[data-town-scene-row]')){
