@@ -1228,6 +1228,7 @@
         tile('算','生活预算',window.R4LivingBudget?.read(p).enabled?'已开启':'可选开启',go('budget'))]],
       ['love','感情与关系',[
         window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('约','安排台','约人与互动','data-n2-section="a5-desk"'),
+        window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('夜','夜话与邂逅','情侣夜晚、陌生人',go('moments')),
         tile('邀','安排邀约','约日子出门','data-n2-life="invite"'),
         adult&&tile('婚','婚姻与隐情',esc(window.M3Marriage.status()),'data-m3-marriage'),
         tile('邻','友邻与台账',adultOn?'友邻与第三者':'开启成人玩法','data-n2-section="neighbors"'),

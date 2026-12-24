@@ -73,4 +73,8 @@ echo "Running r4-27-save-migration"
 node tests/r4-27-save-migration.cjs
 echo "Running performance and batch lookup checks"
 node tests/r4-28-perf-baseline.cjs
+echo "Running A5.32 evening moments, strangers and residents"
+node tests/m3249-adult-moments.cjs
+node tests/m3249-new-residents.cjs
+node tests/m3251-strangers.cjs
 echo "ALL R4 PHASE 1-10, CROSS, PRIVACY, R4.22, R4.24 & R4.27 CHECKS PASSED"
