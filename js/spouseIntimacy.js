@@ -10,7 +10,7 @@
   const score=(v,fallback)=>Number.isFinite(v)?clamp(v):fallback;
   const count=v=>Number.isSafeInteger(v)&&v>0?v:0;
   const idOf=p=>p?.id;
-  const alive=(eng,p)=>window.PrivateHistory.adult(p)&&typeof p.id==='string'&&p.id&&!p.dead&&!p.deceased&&!p.arrested&&
+  const alive=(eng,p)=>(window.PrivateHistory.grown||window.PrivateHistory.adult)(p)&&typeof p.id==='string'&&p.id&&!p.dead&&!p.deceased&&!p.arrested&&
     !['dead','deceased','arrested','archived','ordained'].includes(p.status)&&!window.MonasticLife?.isUnavailable?.(eng,p.id);
   const opted=eng=>eng.state.countyV28?.adults===true;
   const active=(eng,m)=>m&&!eng.isMarriageArchived(m);

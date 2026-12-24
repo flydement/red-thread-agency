@@ -21,7 +21,8 @@
   const today=eng=>Math.max(1,Math.trunc(Number(eng.state.day)||1));
   const numeric=(x,fallback=0)=>Number.isFinite(x)?x:fallback;
   const clamp=(x,lo=0,hi=100)=>Math.max(lo,Math.min(hi,x));
-  const adult=p=>Boolean(typeof p?.id==='string'&&p.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
+  const grown=p=>window.PrivateHistory?.grown?window.PrivateHistory.grown(p):Boolean(Number.isFinite(p?.age)&&p.age>=18);
+  const adult=p=>Boolean(typeof p?.id==='string'&&p.id&&grown(p)&&!p.dead&&!p.deceased&&!p.arrested&&
     !['dead','deceased','archived','arrested','ordained'].includes(p.status));
   const enabled=eng=>window.HouseholdRelations.adults(eng);
   const rows=eng=>Array.isArray(eng.state.privateCompanionThreads)?eng.state.privateCompanionThreads:[];
@@ -308,7 +309,7 @@
       return {id:t.id,birthReason:birth?.reason||'',birthRemaining:birth?.active?.remaining??null,participantIds:[...t.participantIds],
         ended:closed,endedDay:closed?t.endedDay:null,endedByMarriage:closed&&t.endedReason==='marriage',status:closed?'ended':t.discovered?'discovered':'private',
         people,riskPercent:Math.round(pregnancyRisk([a?.person,b?.person])*100),count:Math.max(0,Math.floor(numeric(t.count))),chatCount:Math.max(0,Math.floor(numeric(t.chatCount))),
-        giftCount:Math.max(0,Math.floor(numeric(t.giftCount))),affinity:clamp(numeric(t.affinity)),
+        giftCount:Math.max(0,Math.floor(numeric(t.giftCount))),affinity:Math.max(clamp(numeric(t.affinity)),clamp(numeric(socialPair(eng,...t.participantIds)?.affinity))),
         intimateCount:intimateCount(t),intimateToday:t.intimateLastDay===today(eng),intimacyReason:closed?'这段往来已经结束。':a&&b&&incumbent(a,b)&&personId?currentCompanionCheck(eng,t,personId).reason:intimacyReason(eng,a,b),
         confirmations:confirmations.get(eng.state)?.get(t.id)?.day===today(eng)?[...confirmations.get(eng.state).get(t.id).ids]:[],
         discovered:!!t.discovered,incumbentRisk:!t.discovered&&stillAtRisk(eng,t).length>0,

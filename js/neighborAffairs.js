@@ -7,7 +7,7 @@
     help:Object.freeze({label:'街坊互助',gain:12,cost:0}),
     tea:Object.freeze({label:'茶馆深聊',gain:18,cost:80})
   });
-  const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18);
+  const adult=p=>Boolean(p?.id&&(window.PrivateHistory?.grown?window.PrivateHistory.grown(p):Number.isFinite(p.age)&&p.age>=18));
   const enabled=eng=>window.HouseholdRelations.adults(eng);
   const rows=eng=>Array.isArray(eng.state.neighborAffairs)?eng.state.neighborAffairs:[];
   const find=(eng,id)=>rows(eng).find(r=>r?.id===id);

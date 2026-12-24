@@ -198,7 +198,7 @@
     sync();
   }
   const jobs=new Set(['失足妇女','脱衣舞女']);
-  const adult=p=>Number.isFinite(p?.age)&&p.age>=18&&N().playable(p)&&!N().isNearDeath(p.id);
+  const adult=p=>(window.PrivateHistory?.grown?window.PrivateHistory.grown(p):Number.isFinite(p?.age)&&p.age>=18)&&N().playable(p)&&!N().isNearDeath(p.id);
   const secret=(p,key)=>E().getUnspokenSecretEntries?.(p)?.some(x=>x.effect===key)===true;
   const performer=(p,venue='all')=>{
     if(!adult(p))return false;

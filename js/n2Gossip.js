@@ -119,8 +119,9 @@
     const isHost=npc.id===host.id,day=state().day;
     const oldTown=isHost&&sc.id==='old_town_lane'&&npc.id==='npc_shen_antique'&&window.M3205OldTownStage?.available();
     const oldTownOpen=oldTown&&window.M3205OldTownStage.unlocked();
-    const heritage=!oldTown&&isHost&&sc.id==='old_town_lane'&&npc.id==='npc_shen_antique'&&actor.age>=18&&window.M3213HeritageTheatre;
-    const showStage=isHost&&window.M394Theatre&&actor.age>=18&&window.M3Experience?.enabled(window.GameEngine);
+    const grown=window.A5AdultDesk?.ageOk?window.A5AdultDesk.ageOk(actor):actor.age>=18;
+    const heritage=!oldTown&&isHost&&sc.id==='old_town_lane'&&npc.id==='npc_shen_antique'&&grown&&window.M3213HeritageTheatre;
+    const showStage=isHost&&window.M394Theatre&&grown&&window.M3Experience?.enabled(window.GameEngine);
     const stageEntry=showStage?(sc.id==='shop'&&npc.id==='n2-matchmaker'?['m3153Backroom','后门表演']:
       sc.id==='market'&&npc.id==='npc_chen'?['m3162MarketStage','菜市口奇观']:
       sc.id==='industrial'&&window.M3169IndustryStage?['m3169IndustryStage','农民工福利']:
@@ -145,7 +146,7 @@
       ${isHost?`
         ${heritage?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3213HeritageHost">古城故事汇</button></div>`:''}
         ${oldTown?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="m3205OldTownHost">${oldTownOpen?'古城故事汇':'和沈老私下聊聊 · 解锁古城故事汇'}</button></div>`:''}
-        ${stageEntry?(window.A5AdultDesk?.ageOk(actor)?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}Watch">只观看 · ${stageEntry[1]}</button><button type="button" class="btn-subtle" id="${stageEntry[0]}Perform">申请登台 · ${stageEntry[1]}</button></div>`:`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}">${stageEntry[1]}</button></div>`):''}
+        ${stageEntry?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="${stageEntry[0]}Watch">只观看 · ${stageEntry[1]}</button><button type="button" class="btn-subtle" id="${stageEntry[0]}Perform">申请登台 · ${stageEntry[1]}</button></div>`:''}
         ${streetShow?`<div class="county-choices m3156-stage-entry"><button type="button" class="btn-jade" id="a5ShowWatch">只观看 · ${esc(window.A5StreetShow.label(sc.id))}</button><button type="button" class="btn-subtle" id="a5ShowPerform">申请登台 · ${esc(window.A5StreetShow.label(sc.id))}</button></div>`:''}
         ${isHost&&window.A5AdultDesk?.ageOk(actor)&&window.A5PlayRounds?.visible?.()?`<div class="county-choices"><button type="button" class="btn-subtle" id="a5VenueRound">${window.A5PlayRounds.openRound?.()?'继续未结束的回合':'本场所回合 · 满 18 岁'}</button></div>`:''}
         ${streetGuide(ui,sc,npc)}

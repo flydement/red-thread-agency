@@ -93,7 +93,7 @@
     return {modes,reason:modes.length?'':'当前参与者没有共同接受的活动类型。'};
   }
   function preferenceMarkup(eng,id){
-    if(identity()?.id!==id||!(identity().age>=18))return '';
+    if(identity()?.id!==id||!(window.PrivateHistory?.grown?window.PrivateHistory.grown(identity()):identity().age>=18))return '';
     const live=anonRules(eng,id);
     return `<details class="county-plan m3151-anon-preferences" id="m3151AnonPrefs"><summary>匿名活动偏好</summary>
       <p class="item-desc">意愿度为 0 时谢绝邀请。意愿度越高，越容易被自动匹配选中；不会自动同意。</p>
@@ -109,7 +109,7 @@
   }
   function applyPreferences(eng,id,root){
     const a=identity(),scope=root.querySelector('#m3151AnonPrefs');
-    if(!scope||a?.id!==id||!(a.age>=18))return false;
+    if(!scope||a?.id!==id||!(window.PrivateHistory?.grown?window.PrivateHistory.grown(a):a.age>=18))return false;
     const willing=Number(scope.querySelector('#m3151AnonWilling').value),cap=Number(scope.querySelector('#m3151AnonCap').value);
     if(!Number.isInteger(willing)||willing<0||willing>100||!Number.isInteger(cap)||cap<minimum||cap>maximum)return false;
     const modes=[...scope.querySelectorAll('[data-m3151-anon-mode]:checked')].map(el=>el.dataset.m3151AnonMode);
@@ -122,7 +122,7 @@
     for (const copies of roster(eng).values()) {
       const person = copies[0];
       const rules=anonRules(eng,person.id,copies);
-      if(Number.isFinite(person.age)&&person.age>=18&&rules.willing&&rules.modes.length&&
+      if((window.PrivateHistory?.grown?window.PrivateHistory.grown(person):Number.isFinite(person.age)&&person.age>=18)&&rules.willing&&rules.modes.length&&
         copies.every(p=>!p.deceased&&!p.dead))seen.push(person);
     }
     return seen.sort((a,b) => String(a.name).localeCompare(String(b.name),'zh-Hans-CN'));
@@ -199,7 +199,7 @@
   }
   function setPreference(eng,id,value) {
     const copies=roster(eng).get(id);
-    if(!active(eng)||!copies?.length||!copies.every(p=>p.age>=18&&!p.deceased&&!p.dead)||
+    if(!active(eng)||!copies?.length||!copies.every(p=>(window.PrivateHistory?.grown?window.PrivateHistory.grown(p):p.age>=18)&&!p.deceased&&!p.dead)||
       ![true,false,null].includes(value))return false;
     copies.forEach(p=>{p.anonymousPregnancyPreference=value??'ask';});
     eng.saveGame();

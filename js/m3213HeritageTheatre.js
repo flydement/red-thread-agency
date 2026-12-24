@@ -120,7 +120,7 @@
     {0:'六代族谱与完整家书'}
   ];
   const session=new WeakMap(),safeInt=v=>Math.max(0,Math.floor(Number(v)||0));
-  const actorAvailable=p=>Boolean(p?.age>=18&&N().playable(p)&&
+  const actorAvailable=p=>Boolean((window.PrivateHistory?.grown?window.PrivateHistory.grown(p):p?.age>=18)&&N().playable(p)&&
     !(Number.isFinite(E().state.n2?.profiles?.['p:'+p.id]?.energy)&&E().state.n2.profiles['p:'+p.id].energy<=0));
   const personList=a=>N().people().filter(p=>p.id!==a.id&&actorAvailable(p));
   const active=d=>E().state===d.state&&E().state.day===d.day&&N().actor()?.id===d.actor.id&&E().state.currentScene==='old_town_lane';
@@ -238,7 +238,8 @@
       const historyEnabled=window.HouseholdRelations?.adults?window.HouseholdRelations.adults(e)===true:Boolean(window.CountyChronicle?.data?.(state)?.adults);
       if(historyEnabled&&peerActBuckets.size&&window.PrivateHistory?.recordMany){
         const eligible=[...peerActBuckets.values()].filter(({peer,counts,occurrences})=>{
-          if(window.PrivateHistory.adult&&!window.PrivateHistory.adult(peer))return false;
+          if(window.PrivateHistory.grown&&!window.PrivateHistory.grown(peer))return false;
+          if(!window.PrivateHistory.grown&&window.PrivateHistory.adult&&!window.PrivateHistory.adult(peer))return false;
           return !D()?.healthBlock?.(e,[d.actor,peer],{activity:'old_town_heritage',clubActCounts:counts,occurrences,perPeerOccurrences:occurrences,confirmLow:false});
         });
         if(eligible.length){
