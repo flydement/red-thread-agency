@@ -21,7 +21,8 @@
  function read(p){
    const r=p?.r4Housing88;
    if(!r||!Object.hasOwn(homes,r.home)||!['rent','own'].includes(r.mode)||!validDay(r.start)||r.mode==='rent'&&(!validDay(r.until)||r.until<=r.start))return null;
-   return {home:r.home,mode:r.mode,start:r.start,until:r.mode==='rent'?r.until:null,
+   const decor=window.A5Home?.cleanDecor(r.decor,r.home);
+   return {...(decor?{decor}:{}),home:r.home,mode:r.mode,start:r.start,until:r.mode==='rent'?r.until:null,
       paid:r.mode==='own'?(Number.isSafeInteger(r.paid)&&r.paid>0&&r.paid<=homes[r.home].buy?r.paid:oldPrice[r.home]):0,
       upgrades:Object.fromEntries(Object.keys(furniture).map(k=>[k,Number.isInteger(r.upgrades?.[k])?Math.min(maxLevel,Math.max(0,r.upgrades[k])):0])),
       lastRecovery:validDay(r.lastRecovery)?r.lastRecovery:0};
@@ -44,8 +45,9 @@
      // Do not heal exhaustion, severe conditions, or any health value; only
      // augment already-valid ordinary base energy recovery after existing daily recovery.
      if(!available.has(key)){p.r4Housing88={...h,lastRecovery:s.day};continue;}
-     if(Number.isFinite(p.energy)&&p.energy>0&&p.energyDay===s.day)p.energy=Math.min(100,p.energy+benefits(h).energy);
-     p.r4Housing88={...h,lastRecovery:s.day};
+     if(Number.isFinite(p.energy)&&p.energy>0&&p.energyDay===s.day)p.energy=Math.min(100,p.energy+benefits(h).energy+(window.A5Home?.nightEnergy(h,s.day-1)||0));
+     const decor=window.A5Home?.settle(p,h,s.day,key.slice(2));
+     p.r4Housing88={...h,...(decor?{decor}:{}),lastRecovery:s.day};
    }
  }
  function action(id,kind,key){
@@ -82,21 +84,23 @@
      p.r4Housing88={home:key,mode:kind==='rent'?'rent':'own',start:on?h.start:s.day,...(kind==='buy'?{paid:home.buy}:{}),
        until:kind==='rent'?(on?h.until:s.day)+7:null,
        upgrades:keep?h.upgrades:Object.fromEntries(Object.keys(furniture).map(k=>[k,0])),
-       lastRecovery:keep?h.lastRecovery:0};
+       ...(h?.home===key&&h.decor?{decor:h.decor}:{}),lastRecovery:keep?h.lastRecovery:0};
      return {ok:true,msg:kind==='rent'?'已预付7天租金，无自动续租。':'已购入永久住房。'};
    },'保存失败，个人钱包及住所均未变动。');
  }
- function render(body,ui){
+ function render(body,ui,note=''){
    if(!body||!N().actor())return;const a=N().actor(),s=E().state,id=a.id,p=N().profile(id),h=read(p),on=active(p,s.day),b=benefits(on?h:null);
    const budget=window.R4LivingBudget?.read(p),blocked=!!budget?.enabled&&budget.costs.housing>0;
    const renderedDay=s.day,valid=()=>body.isConnected&&E().state===s&&N().selectedId()===id&&s.day===renderedDay;
    const btn=(kind,key,label,disabled=false)=>'<button type="button" class="btn-subtle" data-r488-action="'+kind+'" data-r488-key="'+key+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
    body.innerHTML=`<section class="r488-housing"><h3>我的住所 · ${ui.escapeAttr(a.name)}</h3>
    <p class="item-desc">个人钱包 · ${money(p.personalBalance)}。租住一次预付 7 天，不自动续租或借款；买房一次付款永久拥有，向更高档住房置换时按当时买入价的60%抵扣，家具随迁（不支持现金出售）。当前租住房可续租或购入同址，提前退租不退款。</p>
-   <div class="r488-current r491-identity"><strong>${on?homes[h.home].name:h?'租期结束':'暂无已配置住所'}</strong><span>${on?(h.mode==='own'?'永久拥有':'剩余 '+(h.until-s.day)+' 天'):'不改变原存档状态或原有生活恢复'}</span><div class="r491-summary"><div><small>舒适度</small><b>${b.comfort}</b></div><div><small>夜间额外精力</small><b>+${b.energy}</b></div><div><small>家具等级合计</small><b>${on?Object.values(h.upgrades).reduce((n,v)=>n+v,0):0}/9</b></div></div><small>基础精力上限100，不治疗损伤或恢复耗尽状态。${on&&h.mode==='rent'?' 租期至第 '+(h.until-1)+' 天，续租7天 '+money(homes[h.home].rent)+'，不会自动扣费。':''}</small>${h?.mode==='rent'&&on?btn('leave','', '提前退租（不退款）'):''}</div>
+   <div class="r488-current r491-identity"><strong>${on?homes[h.home].name:h?'租期结束':'暂无已配置住所'}</strong><span>${on?(h.mode==='own'?'永久拥有':'剩余 '+(h.until-s.day)+' 天'):'不改变原存档状态或原有生活恢复'}</span><div class="r491-summary"><div><small>舒适度</small><b>${b.comfort}</b></div><div><small>夜间额外精力</small><b>+${b.energy+(on&&window.A5Home?.nightEnergy(h,s.day)||0)}</b></div><div><small>家具等级合计</small><b>${on?Object.values(h.upgrades).reduce((n,v)=>n+v,0):0}/9</b></div></div><small>基础精力上限100，不治疗损伤或恢复耗尽状态。${on&&h.mode==='rent'?' 租期至第 '+(h.until-1)+' 天，续租7天 '+money(homes[h.home].rent)+'，不会自动扣费。':''}</small>${h?.mode==='rent'&&on?btn('leave','', '提前退租（不退款）'):''}</div>
    ${blocked?'<p class="r488-warn">已开启生活预算的住房支出。请先设为 0，避免重复扣费。</p><button class="btn-subtle" data-r488-budget>去生活预算</button>':'<p class="item-desc">已配置住所时，生活预算的住房项须为0；交通和饮食预算照常运行。</p>'}
+   ${window.A5Home?.markup(ui,note)||''}
    <h4>租赁与购房</h4><div class="r488-grid">${Object.entries(homes).map(([key,v])=>`<article><strong>${v.name}</strong><small>${v.desc}</small><small>舒适度 +${v.comfort} · 夜间精力 +${v.energy} · 日均租金 ${money(v.rent/7)} · 房价约合 ${(v.buy/(v.rent/7)/360).toFixed(0)} 年租金</small>${btn('rent',key,on&&h?.home===key?'续租7天 '+money(v.rent):'租7天 '+money(v.rent),blocked||h?.mode==='own'||on&&h.home!==key||p.personalBalance<v.rent)}${btn('buy',key,h?.mode==='own'&&v.buy>homes[h.home].buy?'置换补差 '+money(v.buy-tradeIn(h)):'买房 '+money(v.buy),blocked||(h?.mode==='own'?v.buy<=homes[h.home].buy:on&&h.home!==key)||p.personalBalance<v.buy-(h?.mode==='own'?tradeIn(h):0))}</article>`).join('')}</div>
    <h4>添置家具</h4><div class="r488-grid">${Object.entries(furniture).map(([key,v])=>{const level=h?.upgrades[key]||0;return `<article><strong>${v.name} · ${level}/3</strong><small>${v.desc}</small><progress value="${level}" max="3" aria-label="家具等级"></progress><small>每级舒适度 +${v.comfort} · 夜间精力 +${v.energy}</small>${btn('upgrade',key,level>=maxLevel?'满级':'升级 '+money(v.price*(level+1)),!on||level>=maxLevel||p.personalBalance<v.price*(level+1))}</article>`}).join('')}</div></section>`;
+   window.A5Home?.bind(body,ui,valid,msg=>render(body,ui,msg));
    body.querySelector('[data-r488-budget]')?.addEventListener('click',()=>{if(valid())window.M3Desk.open('budget');});
    for(const b of body.querySelectorAll('[data-r488-action]'))b.onclick=()=>{if(!valid())return;b.disabled=true;const r=action(id,b.dataset.r488Action,b.dataset.r488Key);ui.toast(r.msg,r.ok?'jade':'warn');if(valid())render(body,ui);};
  }

@@ -119,6 +119,12 @@ echo "Running a5-npc-life"
 node tests/a5-npc-life.cjs
 echo "Running a5-memory"
 node tests/a5-memory.cjs
+echo "Running a5-together"
+node tests/a5-together.cjs
+echo "Running a5-home"
+node tests/a5-home.cjs
+echo "Running a5-shop-staff"
+node tests/a5-shop-staff.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"

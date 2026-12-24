@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.waitForFunction(()=>window.GameEngine?.state&&window.A5StreetShow&&window.N2?.select);
   const out=await page.evaluate(()=>{
    const e=GameEngine,o={};window.LiveTelevision=null;GameUI.closeModal();GameUI.showEventModal=()=>{};CountyChronicle.setAdults(e,true);e.state.gameOver=false;
-   const mk=(id,g,x)=>({...e.generateRandomCharacter(g,'office'),id,name:id,gender:g,age:30,status:'single',romanticPreference:'any',n2RelationshipPreference:true,n2TalkPreference:true,privateDailyIntimacyPreference:true,intimacyConfirmed:false,needsParentConfirm:false,countyHouseholdPressure:false,health:90,marital:'未婚',job:'职员',...x});
+   const mk=(id,g,x)=>({...e.generateRandomCharacter(g,'office'),id,name:id,gender:g,age:30,status:'single',romanticPreference:'any',orientation:'hetero',n2RelationshipPreference:true,n2TalkPreference:true,privateDailyIntimacyPreference:true,intimacyConfirmed:false,needsParentConfirm:false,countyHouseholdPressure:false,health:90,marital:'未婚',job:'职员',...x});
    const a=mk('lead','F'),h=mk('hub','M');e.state.members=[];e.state.friends=[];e.state.marriages=[];
    e.state.dating=[{id:'d1',male:h,female:a,affection:70,compatibility:70,dates:0,daysDating:0,weeksDating:0,unrevealedSecrets:[]}];
    e.state.privateCompanionThreads=[];e.state.privateCompanionSocial=[];
@@ -77,7 +77,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    return [no,r.ok,s.dating.length,A5StreetAffairs.company(e,s.dating[0].female).map(c=>c.person.id+c.label),e.importSaveJSON(e.exportSaveJSON()).ok,A5StreetAffairs.view(e,'lead','market',key).n,s.a5Shows.lead.run.mate===key];});
   assert.deepEqual(formal,[false,true,1,['lover交往中'],true,1,true]);
   const stuck=await page.evaluate(()=>{
-   const e=GameEngine,mk=(id,g,x)=>({...e.generateRandomCharacter(g,'office'),id,name:id,gender:g,age:30,status:'single',romanticPreference:'any',n2RelationshipPreference:true,n2TalkPreference:true,privateDailyIntimacyPreference:true,needsParentConfirm:false,countyHouseholdPressure:false,health:90,marital:'未婚',job:'职员',...x});
+   const e=GameEngine,mk=(id,g,x)=>({...e.generateRandomCharacter(g,'office'),id,name:id,gender:g,age:30,status:'single',romanticPreference:'any',orientation:'hetero',n2RelationshipPreference:true,n2TalkPreference:true,privateDailyIntimacyPreference:true,needsParentConfirm:false,countyHouseholdPressure:false,health:90,marital:'未婚',job:'职员',...x});
    const lead=mk('lead2','F');e.state.members=[];e.state.dating=[{id:'d2',male:mk('hub2','M'),female:lead,affection:70,compatibility:70,dates:0,daysDating:0,weeksDating:0,unrevealedSecrets:[]}];
    e.state.privateCompanionThreads=Array.from({length:80},(_,i)=>({id:'full'+i,participantIds:['lead2','other'+i],day:1,affinity:60}));
    e.state.m3Flings=[{leadId:'lead2',stranger:mk('stuck','M',{marital:'已婚'}),scene:'park',spark:80,day:1,used:[],nights:1,lover:true}];

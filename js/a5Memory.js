@@ -6,7 +6,7 @@
   const kinds={
     missed:{v:-10,span:14,text:'约好了，你却没有来'},cancel:{v:-4,span:7,text:'当天才说不去'},
     help:{v:4,span:10,text:'你帮了 TA 一个忙'},kept:{v:4,span:10,text:'你如约而来'},
-    reunion:{v:3,span:5,text:'隔了很久，又见到你'},words:{v:6,span:14,text:'你诚心道了歉'},sorry:{v:0,span:14,text:'你带着礼物来赔不是'}
+    date:{v:6,span:10,text:'你们一起过了特别的一天'},reunion:{v:3,span:5,text:'隔了很久，又见到你'},words:{v:6,span:14,text:'你诚心道了歉'},sorry:{v:0,span:14,text:'你带着礼物来赔不是'}
   };
   const moods={angry:{name:'生气',tone:'bad'},upset:{name:'失落',tone:'bad'},happy:{name:'高兴',tone:'good'},calm:{name:'平静',tone:''}};
   const fail=msg=>({ok:false,msg}),me=()=>N().actor();
