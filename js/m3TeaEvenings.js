@@ -107,6 +107,9 @@
    return fail('无法识别此操作。');
  }
  const unread=id=>N().actor()?.id===id?rows().filter(r=>member(r,id)&&status(r)==='pending'&&!acceptedIds(r).includes(id)).length:0;
+ // 今晚已全员同意、本人还没签到的预约。
+ const waiting=id=>N().actor()?.id===id?rows().filter(r=>member(r,id)&&status(r)==='accepted'&&!checkedIds(r).includes(id))
+   .map(r=>({title:labels[r.kind],names:r.ids.filter(x=>x!==id).map(name).join('、')})):[];
  const visible=id=>N().actor()?.id===id&&rows().some(r=>member(r,id)&&S().day-r.day<=2);
  function open(ui,feedback='',onBack,kind='tonight',selected=''){
    const a=N().actor();if(!a)return;
@@ -212,5 +215,5 @@
       else updated?.querySelector('[role=status]')?.scrollIntoView({block:'nearest'});
    });
  }
- window.M3TeaEvenings={open,unread,visible,make,act};
+ window.M3TeaEvenings={waiting,open,unread,visible,make,act};
 })();

@@ -116,8 +116,11 @@
     const parts=[gear?'装备 '+gear:'',secret?'私密加成 '+secret:''].filter(Boolean);
     return parts.length?(base+gear+secret)+'（基础 '+base+' + '+parts.join(' + ')+'）':String(base);
   }
+  // 私有属性「天生绝育」：和诊所绝育不同，不能用诊所或沙盒开关恢复，只能移除该属性。
+  const infertile=(id,state=E().state)=>{const list=id&&state?.n2?.profiles?.['p:'+id]?.unspokenSecrets;
+    return Array.isArray(list)&&list.some(x=>(typeof x==='string'?x:x?.text)==='天生绝育');};
   const protectedAt=(id,state=E().state)=>Boolean(id&&state?.n2?.profiles?.['p:'+id]&&
-    (state.n2.profiles['p:'+id].sterile===true||state.n2.profiles['p:'+id].contraceptionUntil>state.day));
+    (infertile(id,state)||state.n2.profiles['p:'+id].sterile===true||state.n2.profiles['p:'+id].contraceptionUntil>state.day));
   const save=()=>{
     if(!E().saveGame())return false;
     try {
@@ -1237,7 +1240,7 @@
         tile('家','我的家',homeNote,'id="n2MyHomeBtn"'),
         tile('房','房产与生活',room,go('housing')),
         tile('历','个人周历','行程与报名','data-n2-life="calendar"'),
-        tile('信','个人来信',count?count+' 封未读':'收信与答复','data-n2-life="inbox"'),
+        tile('信','个人来信',[count?count+' 封未读':'',window.N2Life?.dueToday?.(a.id)?'今天有约 · 去赴约':''].filter(Boolean).join(' · ')||'收信与答复','data-n2-life="inbox"'),
         tile('物','我的物品',itemNote,'id="n2MyItemsBtn"'),
         tile('档','我的档案','属性与履历','id="n2OwnProfileBtn"'),
         tile('迹','成长档案',esc(window.A5Goals.summary()||'履历与时间轴'),go('growth')),
@@ -1799,7 +1802,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={withRoster,pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,privateWearDiscount,
+  window.N2={infertile,withRoster,pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,privateWearDiscount,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

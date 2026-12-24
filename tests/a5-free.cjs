@@ -37,18 +37,45 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    o.kept=s.dating.length;o.anon=F.config().log.filter(x=>x.way==='anon').every(x=>x.names==='匿名者');
    s.day++;p.energyDay=s.day;p.energy=8;only('private');o.tired=[F.tick(e),/精力/.test(F.config().stop)];
    s.day++;p.energyDay=s.day;p.energy=100;const z=e.isSandbox;e.isSandbox=()=>false;o.real=[F.tick(e),F.setup({on:true}).ok];e.isSandbox=z;
-   F.setup({on:false});o.closed=F.tick(e);
+   // choose who: every kind is its own switch, several can be on, and spouse off means no automatic spouse night at all
+   const kinds=(...on)=>F.setup({on:true,times:6,ways:Object.fromEntries(Object.keys(F.WAYS).map(x=>[x,x==='active'||x==='private'])),kinds:Object.fromEntries(Object.keys(F.KINDS).map(x=>[x,on.includes(x)])),picks:[],only:false});
+   for(const x of [me,...pals])Object.assign(x,{countyHouseholdPressure:false});pals[3].age=32;Object.assign(pals[4],{privateCompanionIntimacyPreference:true});Object.assign(pals[5],{job:'教师',age:32});
+   s.marriages=[{id:'mm',male:pals[1],female:me,satisfaction:95,compatibility:95,intimacyAffection:95,monthsMarried:3,spouseIntimacyPrefs:{male:'yes',female:'yes'},outsideRelations:[{id:'ow',lead:'female',person:pals[3],state:'hidden',consent:{lead:true,third:true}}]}];s.dating=[{id:'d1',male:pals[0],female:me,affection:60}];
+   s.privateCompanionThreads=[];const ad=PrivateCompanion.adopt?.(e,'me',pals[5],70);s.neighborAffairs=[{id:'nb',participantIds:['me','pal4'],status:'neighbor',affection:80,createdDay:s.day}];s.m3Flings=[];
+   const kindOf=id=>F.ties().find(t=>t.p.id===id)?.kind;o.kindOf=['pal1','pal0','pal3','pal4','pal6','st6'].map(kindOf);o.adopt=ad?.ok===true&&kindOf('pal5')==='companion';
+   const src=(k)=>Number(s.m36Experience['p:me']?.details386?.sources?.[k]||0);
+   o.each=[['spouse','spouse','pal1'],['dating','dating','pal0'],['outside','outside','pal3'],['neighbor','neighbor','pal4'],...(o.adopt?[['companion','companion','pal5']]:[]),['friend','free',''],['street','free','']].map(([k,source,id])=>{
+    if(!kinds(k).ok)return k+' setup';let got=0,b=all(),b2=src(source);for(let i=0;i<14&&!got;i++){s.day++;s.period=0;p.energyDay=s.day;p.energy=100;p.health174=undefined;b=all();b2=src(source);got=F.tick(e);}
+    if(!got)return k+' none '+F.config().stop;if(src(source)-b2!==got)return k+' source';if(F.config().log.slice(0,got).some(x=>x.kind!==F.KINDS[k]))return k+' other';
+    const d=all().map((n,i)=>n-b[i]);if(id&&d.some((n,i)=>n&&s.members[i].id!=='me'&&s.members[i].id!==id))return k+' people';return k==='spouse'?(SpouseIntimacy.countFor(e,'me')===got?1:'credit'):1;});
+   const hug=()=>SpouseIntimacy.countFor(e,'me'),h0=hug(),m0=s.marriages[0];kinds('friend','street');m0.m34LastIntimacyDay=0;m0.spouseIntimacyLastAuto=0;o.hold=[F.holdsSpouse(e,m0),SpouseIntimacy.auto(e,m0,{check:true})];
+   for(let i=0;i<4;i++){s.day++;p.energyDay=s.day;p.energy=100;p.health174=undefined;SpouseIntimacy.settle(e);F.tick(e);}o.noSpouse=hug()===h0;
+   kinds('spouse');o.free=[F.holdsSpouse(e,m0),SpouseIntimacy.auto(e,m0,{check:true})];
+   m0.spouseIntimacyPrefs.male='no';s.day++;p.energyDay=s.day;p.energy=100;o.said=F.tick(e);m0.spouseIntimacyPrefs.male='yes';
+   m0.outsideRelations[0].coerced=true;kinds('outside');s.day++;p.energyDay=s.day;p.energy=100;o.forced=F.tick(e);m0.outsideRelations[0].coerced=false;
+   kinds('friend','dating');F.setup({picks:['pal6','pal0'],only:true});let who=new Set();for(let i=0;i<10;i++){s.day++;p.energyDay=s.day;p.energy=100;p.health174=undefined;const n=F.tick(e);F.config().log.slice(0,n).forEach(x=>who.add(x.names));}o.only=[who.size>0,[...who].every(n=>[pals[6].name,pals[0].name].includes(n)),F.setup({picks:[]}).ok];F.setup({only:false,picks:[]});
+   o.emptyKinds=kinds().ok;kinds('friend');F.setup({rest:50});s.day++;p.energyDay=s.day;p.energy=52;o.rest=[F.tick(e),/保留线/.test(F.config().stop)];F.setup({rest:10});
+   // any number, or no limit; without the tireless switch, energy still ends the run
+   kinds('friend','street','dating');const run=x=>{s.day++;s.period=0;p.energyDay=s.day;p.energy=100;p.health174=undefined;F.setup(x);const c0=cnt('me'),n=F.tick(e);return [n,cnt('me')-c0===n,p.energy];};
+   o.badTimes=[F.setup({times:-1}).ok,F.setup({times:1.5}).ok,F.setup({times:NaN}).ok,F.setup({times:123456}).ok];
+   const en=run({times:0,tireless:false});o.endless=[en[0]>6,en[1],/保留线|健康/.test(F.config().stop)];o.many=run({times:300,tireless:true});o.health=p.health174===undefined;
+   const t0=performance.now();o.cap=run({times:0,tireless:true})[0];o.ms=performance.now()-t0;F.setup({times:2,tireless:false});
+   F.setup({on:false});o.closed=F.tick(e);o.off2=F.holdsSpouse(e,m0);s.marriages=[];s.neighborAffairs=[];
    // the real button for the next period runs it and stays within the daily number
-   only('private',3);s.period=0;s.day++;p.energyDay=s.day;p.energy=100;p.health174=undefined;const c0=cnt('me'),log0=F.config().totals.private;for(let i=0;i<3;i++){e.advancePeriod();GameUI.closeModal?.();}o.real3=cnt('me')-c0<=3&&F.config().totals.private>=log0;
+   only('private',3);F.setup({kinds:Object.fromEntries(Object.keys(F.KINDS).map(x=>[x,true]))});s.period=0;s.day++;p.energyDay=s.day;p.energy=100;p.health174=undefined;const c0=cnt('me'),log0=F.config().totals.private;for(let i=0;i<3;i++){e.advancePeriod();GameUI.closeModal?.();}o.real3=cnt('me')-c0<=3&&F.config().totals.private>=log0;
    p.a5Party=undefined;s.day++;p.energyDay=s.day;p.energy=100;e.saveGame();return o;
   });
-  assert.deepEqual(o,{off:[false,false],few:[false,false,false],guests:0,minor:false,cold:false,rollback:[false,true],stay:[true,3,1,true,true,false],home:[true,true],none:false,ways:[1,1,1,1,1,1],swap:o.swap,kept:2,anon:true,tired:[0,true],real:[0,false],closed:0,real3:true});
+  console.log('1000 in one period: '+Math.round(o.ms)+' ms, plain endless run '+o.swap);assert(o.ms<6000);delete o.ms;
+  assert.deepEqual(o,{off:[false,false],few:[false,false,false],guests:0,minor:false,cold:false,rollback:[false,true],stay:[true,3,1,true,true,false],home:[true,true],none:false,ways:[1,1,1,1,1,1],swap:o.swap,kept:2,anon:true,tired:[0,true],real:[0,false],closed:0,real3:true,badTimes:[false,false,false,true],endless:[true,true,true],many:[100,true,100],health:true,cap:1000,kindOf:['spouse','dating','outside','neighbor','friend','street'],adopt:true,each:Array(7).fill(1),hold:[true,false],noSpouse:true,free:[false,true],said:0,forced:0,only:[true,true,false],emptyKinds:false,rest:[0,true],off2:false});
   assert(o.swap.every(n=>n>=1)&&new Set(o.swap).size===1,'each of the four people counts the same: '+o.swap);
   await page.reload({waitUntil:'domcontentloaded'});await ready();await page.evaluate(()=>{GameUI.closeModal?.();M3Desk.open('free');});
   const el=page.locator('.a5-free'),shot=async n=>{if(!process.env.SHOT)return;await page.screenshot({path:process.env.SHOT+width+n+'.png'});};
   await el.locator('[data-party-guest]').first().check();await el.scrollIntoViewIfNeeded();await shot('free');await el.locator('[data-party-game=bottle]').click();
   for(let i=0;i<3;i++)await el.locator('[data-party-pick]').first().click();await el.locator('[data-party-end=home]').click();assert.match(await el.locator('[data-free-msg]').innerText(),/约好下次/);
   await el.locator('.a5-free-auto summary').scrollIntoViewIfNeeded();await shot('auto');
+  await el.locator('[data-free-endless]').uncheck().catch(()=>{});await el.locator('[data-free-times]').fill('88');await el.locator('[data-free-times]').blur();assert.equal(await page.evaluate(()=>A5Free.config().times),88);await el.locator('[data-free-endless]').check();assert.equal(await page.evaluate(()=>A5Free.config().times),0);await shot('times');
+  const sp=el.locator('[data-free-kind=spouse]');await sp.uncheck();await el.locator('[data-free-kind=neighbor]').uncheck();assert.equal(await sp.isChecked(),false);assert.equal(await page.evaluate(()=>[A5Free.config().kinds.spouse,A5Free.config().kinds.neighbor,A5Free.config().kinds.friend].join()),'false,false,true');
+  for(const i of [0,1])await el.locator('[data-free-pick]').nth(i).check();assert.equal(await page.evaluate(()=>A5Free.config().picks.length),2);await sp.scrollIntoViewIfNeeded();await shot('kinds');
   assert(await page.locator('#modalSheet').evaluate(x=>x.scrollWidth<=x.clientWidth+1));
   assert.deepEqual(errors,[]);await page.close();
  }));console.log('PASS a5 free: party rounds, consent, counts, rollback, six automatic ways, sandbox only, rest and limits');

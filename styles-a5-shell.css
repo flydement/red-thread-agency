@@ -259,3 +259,5 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .a5-free-guests label:has(:checked),.a5-free-ways label:has(:checked){border-color:#b8282d;background:#fdeeea}.a5-free-guests small,.a5-free-ways small{display:block;color:#6b5140}
 .a5-free-page{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}.a5-free-page button,.a5-free select{min-height:44px}
 .a5-free-auto{margin-top:12px}.a5-free-log{list-style:none;margin:0;padding:0;display:grid;gap:8px}.a5-free-log li{padding:10px 12px;border-left:3px solid #b8282d;background:#fdf6ee;color:#3a1f18;line-height:1.7}.a5-free-log small{display:block;color:#6b5140}
+.a5-free-auto h4{margin:14px 0 4px}.a5-free-auto>.county-opt{display:block;min-height:48px;padding:9px 11px;border:1px solid #d9c39a;border-radius:10px;background:#fffdf8;color:#2c1a12}.a5-free-auto>.county-opt small{display:block;color:#6b5140}
+.a5-free input[type=number]{min-height:44px;width:100%;box-sizing:border-box}.a5-free-auto>.county-opt{margin-top:8px}

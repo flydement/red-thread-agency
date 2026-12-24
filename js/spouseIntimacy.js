@@ -97,7 +97,7 @@
   }
   // Sandbox autonomy: same wishes, limits and one-per-day rule as the automatic settlement.
   function auto(eng,m,{check=false}={}){
-    if(!m||m.m34LastIntimacyDay===eng.state.day||m.spouseIntimacyLastAuto===eng.state.day||window.M3123Harmony?.hasBarrier(eng,m))return false;
+    if(!m||window.A5Free?.holdsSpouse(eng,m)||m.m34LastIntimacyDay===eng.state.day||m.spouseIntimacyLastAuto===eng.state.day||window.M3123Harmony?.hasBarrier(eng,m))return false;
     const ctx=view(eng,m.id,idOf(m.male),m);
     if(!ctx?.canAct||window.M386ExperienceDetails?.healthBlock?.(eng,[m.male,m.female],{automatic:true}))return false;
     return check||Boolean(record(eng,ctx,'safe',true));
@@ -119,7 +119,7 @@
   function settle(eng){
     const day=eng.state.day;
     for(const m of eng.state.marriages||[]){
-      if(!m||m.spouseIntimacyLastAuto===day)continue;
+      if(!m||m.spouseIntimacyLastAuto===day||window.A5Free?.holdsSpouse(eng,m))continue;
       if(window.M3123Harmony?.hasBarrier(eng,m)){delete m.spouseIntimacyProgress;continue;}
       const ctx=opted(eng)&&Number(m.satisfaction)>80?view(eng,m.id,idOf(m.male),m):null;
       if(!ctx?.canAct){

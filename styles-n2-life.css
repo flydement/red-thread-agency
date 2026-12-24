@@ -159,3 +159,5 @@
 .m3161-street-footer {position:sticky;bottom:0;background:var(--surface-paper);border-top:1px solid var(--border-ink);padding:.5rem 0;display:grid;gap:.28rem}
 .m3161-street-footer p {margin:0}
 .m3161-street-footer button {min-height:44px}
+.m3146-inbox-group.is-due {border-color:#b8322a;background:#fff8f1}
+.n2-life-step {font-weight:600;color:#7c1d18}
