@@ -158,8 +158,8 @@
     const draw=()=>{
       const key=fold(find.value),rows=choices(eng,scene).filter(r=>fold(r.names.join(' ')+' '+r.label).includes(key));
       if(selected&&!rows.some(x=>x.key===selected.key))select(null);
-      const pages=Math.ceil(rows.length/5);page=Math.max(0,Math.min(page,pages-1));
-      list.replaceChildren(...rows.slice(page*5,page*5+5).map(r=>{
+      const pages=Math.ceil(rows.length/6);page=Math.max(0,Math.min(page,pages-1));
+      list.replaceChildren(...rows.slice(page*6,page*6+6).map(r=>{
         const button=document.createElement('button');
         button.type='button';button.className='btn-subtle';button.textContent=r.names.join('、')+' · '+r.label;
         button.setAttribute('aria-pressed',String(selected?.key===r.key));

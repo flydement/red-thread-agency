@@ -1076,18 +1076,19 @@
       const id=hasSelection()?draftId:null;
       const choice=matches.find(row=>row.p.id===id);
       const ordered=choice?[choice,...matches.filter(row=>row!==choice)]:matches;
-      const totalPages=Math.max(1,Math.ceil(ordered.length/5));
+      const totalPages=Math.max(1,Math.ceil(ordered.length/6));
       page=Math.min(page,totalPages-1);
-      const cards=ordered.slice(page*5,page*5+5);
+      const cards=ordered.slice(page*6,page*6+6);
       const selected=candidates.find(row=>row.p.id===draftId);
       document.getElementById('r4ActorSelected').textContent=draftId?'已选：'+(selected?.p.name||'人物已不可用')+(hasSelection()?'':'（不在当前筛选中，清除筛选或重新选择）'):'已选：红娘 · 事务所';
       const pager=document.getElementById('r4ActorPages');
       pager.innerHTML='<button type="button" class="btn-subtle" data-dir="-1" '+(page===0?'disabled':'')+'>上一页</button><span>'+ (page+1)+' / '+totalPages+' 页</span><button type="button" class="btn-subtle" data-dir="1" '+(page+1>=totalPages?'disabled':'')+'>下一页</button>';
       pager.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{page+=Number(b.dataset.dir);preview();});
-      cards.push({p:matchmaker(),label:'红娘',job:'经营事务所',office:true});
+      // 红娘单独占一行，下面每页固定 6 人，两列三列都排得满。
+      cards.unshift({p:matchmaker(),label:'红娘',job:'经营事务所',office:true});
       const favBtn=document.getElementById('n2ActorFavToggle');
       if(favBtn){favBtn.disabled=!id;favBtn.textContent=id&&isFavorite(id)?'★ 取消收藏':'☆ 收藏主角';}
-      cast.innerHTML=cards.map(({p,fav,label,job,office})=>`<button type="button" data-n2-pick="${office?'':esc(p.id)}"
+      cast.innerHTML=cards.map(({p,fav,label,job,office})=>`<button type="button" ${office?'class="a5-office-pick" ':''}data-n2-pick="${office?'':esc(p.id)}"
           aria-pressed="${id===(office?'':p.id)}">
           <span>${window.PortraitEngine.renderPortraitSVG(p,{mode:'card',decorative:true,ignoreDivorce:true})}</span>
           <strong>${!office&&fav?'★ ':''}${esc(p.name)}</strong><small>${office?'事务所':p.age+' 岁 · '+(fav?'已收藏':'')+esc(fav?' · '+label:label)}</small><small>${esc(job)}</small></button>`).join('');

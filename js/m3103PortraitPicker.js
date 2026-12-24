@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-  const pageSize=5;
+  const pageSize=6;
   const knownIds=new Set(['n2ActorSelect','n2LifePeer','n2GossipTarget','pcActor','pcTarget',
     'neighborAffairActor','neighborAffairTarget','neighborRevealActor','neighborEndActor','anonymousSceneTarget',
     'm332NightTarget','m333TeaPerson','m334TeaOther','m354Guest','n2HotelGuest','n2HotelGuest2','n2HotelGuest3',

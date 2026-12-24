@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
   const E=()=>window.GameEngine,N=()=>window.N2,S=()=>window.M393PerformanceStats;
-  const price=500,surcharge=200,max=12,pageSize=5,maxMoney=1000000000n;
+  const price=500,surcharge=200,max=12,pageSize=6,maxMoney=1000000000n;
   const catalogue=window.M386ExperienceDetails;
   const venues={nightclub:{title:'夜店剧场小表演',when:'夜店剧场限晚上开放。',now:'今晚'},
     backroom:{title:'后门表演',when:'事务所后门早上、下午和晚上都开放。',now:'本场'},

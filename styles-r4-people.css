@@ -20,3 +20,4 @@
 .r4-role-actions button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;padding-inline:7px}
 @media(max-width:350px){.r4-standard-head,.r4-standard-modal-body,.r4-standard-footer{padding-inline:9px}}
 @media(max-height:450px){.modal-sheet.r4-standard-sheet,.r4-standard-modal{max-height:calc(100dvh - 20px)}.r4-standard-head,.r4-standard-modal-body,.r4-standard-footer{padding-block:6px}}
+.r4-cast-list.n2-cast .a5-office-pick{grid-column:1/-1}
