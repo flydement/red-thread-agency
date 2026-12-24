@@ -8,3 +8,12 @@
 .r487-metrics strong{display:block;font-size:.95rem}
 .r487-row{padding:.45rem 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere;font-size:.85rem}
 @media(max-width:340px){.r487-chips,.r487-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.a5e-auto{display:grid;gap:8px;padding:12px;border:1px solid #dcc8a4;border-radius:12px;background:#fffaf0}
+.a5e-auto.is-on{border-color:#2f8a69;background:#eaf5ee}
+.a5e-auto header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.a5e-auto header div{display:grid;gap:2px;min-width:0}
+.a5e-auto header button{flex:none;min-width:72px;min-height:44px}
+.a5e-auto label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.a5e-auto select{min-height:44px;padding:0 10px;border:1px solid #cdb78f;border-radius:9px;background:#fff;color:#33271d;font-size:16px}
+.a5e-auto small{color:#5f5142;line-height:1.5}
+.a5e-auto .a5e-last{padding-top:8px;border-top:1px dashed #cdb78f;color:#1f5e47;font-weight:600}

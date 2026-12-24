@@ -1,5 +1,6 @@
 'use strict';
 // Personal ordinary businesses: all purchases, staffing and daily openings are explicit saved actions.
+// Auto mode (A5.34) is opt-in per shop: at the end of a day it restocks and opens shops that have staff and were not opened by hand.
 (()=>{
  const E=()=>window.GameEngine,N=()=>window.N2;
  const catalog=Object.freeze({
@@ -19,6 +20,7 @@
    const level=bounded(b.level,1,3,1),staff=bounded(b.staff,0,3,0),capacity=d.capacity*level;
    result[k]={bought:b.bought,level,staff,stock:bounded(b.stock,0,capacity,0),lastDay:validDay(b.lastDay)?b.lastDay:null,
     invested:bounded(b.invested,d.price,1e9,d.price),gross:bounded(b.gross,0,1e9,0),wholesale:bounded(b.wholesale,0,1e9,0),wages:bounded(b.wages,0,1e9,0),
+    auto:{on:b.auto?.on===true,keep:integer(b.auto?.keep,0,1e6)?b.auto.keep:500,day:validDay(b.auto?.day)?b.auto.day:null,note:String(b.auto?.note||'').slice(0,60)},
     rows:(Array.isArray(b.rows)?b.rows:[]).filter(validRow).slice(0,60)};
   }return result;
  };
@@ -50,18 +52,63 @@
   const times=[0,1,2].map(period=>{const f=forecast(k,b,e,p,period),a=analysis(k,b,f);return {period,...f,margin:a.margin,restock:a.restock};});
   return {capacity,space,max,prudent,wage,daily,times};
  }
+ // One day's opening. Returns an error text, or '' when the wallet and the shop were both settled.
+ function settle(b,f,id,day){
+  // Keep wages as a real operating cost, without crediting gross and deducting it again.
+  // Require a wage reserve before opening; only net cash changes in this one saved transaction.
+  if(N().balance(id,'personal')<f.wages)return '钱包不足以支付今日帮工工资，暂不开店。';
+  if(!(f.net>=0?N().credit(f.net,id,{source:'personal',ledger:'enterprise_income'}):N().pay(-f.net,id,{source:'personal',ledger:'enterprise_cost'})))return '钱包无法结算。';
+  b.stock-=f.sales;b.lastDay=day;b.gross=Math.min(1e9,b.gross+f.revenue);b.wages=Math.min(1e9,b.wages+f.wages);
+  b.rows=[{day,sales:f.sales,revenue:f.revenue,wages:f.wages,net:f.net},...b.rows].slice(0,60);
+  return '';
+ }
+ // Auto mode never gets the rush-hour bonus, so opening by hand at the right time still earns more.
+ function autoOne(e,k,b,p,id){
+  const d=catalog[k],s=e.state,off=[0,1,2].find(x=>x!==d.peak),sales=x=>forecast(k,{...b,stock:x},e,p,off);
+  if(!b.staff)return '没有帮工，未营业';
+  const wages=b.staff*d.wage,wallet=N().balance(id,'personal'),capacity=d.capacity*b.level;
+  if(wallet<wages)return '钱包不够付工资，未营业';
+  const want=Math.max(0,Math.min(100,capacity,sales(capacity).demand)-b.stock);
+  const qty=Math.max(0,Math.min(want,Math.floor((wallet-wages-b.auto.keep)/d.unit)));
+  const f=sales(b.stock+qty);
+  if(!f.sales)return '没有库存，余额已到保留线，未补货';
+  if(f.net-f.sales*d.unit<=0)return '预计亏本，未营业';
+  if(qty){
+   const cost=qty*d.unit;if(!N().pay(cost,id,{source:'personal',ledger:'enterprise_cost'}))return '进货未成功，未营业';
+   b.stock+=qty;b.invested=Math.min(1e9,b.invested+cost);
+  }
+  return settle(b,f,id,s.day)||'售出 '+f.sales+' 件，补货 '+qty+' 件，利润约 '+cash(f.net-f.sales*d.unit);
+ }
+ // Called by the engine just before the date changes; the engine saves the whole day afterwards.
+ function autoDay(e){
+  const s=e?.state;if(!validDay(s?.day))return null;
+  let open=0,net=0,idle=0,playable;
+  for(const [key,p] of Object.entries(s.n2?.profiles||{})){
+   if(!p?.r4Enterprise87||!Object.values(p.r4Enterprise87).some(b=>b?.auto?.on===true))continue;
+   playable ||= new Set(N().people().map(x=>'p:'+x.id));if(!playable.has(key))continue;
+   const all=read(p),before=p.personalBalance;
+   for(const [k,b] of Object.entries(all)){
+    if(!b.auto.on||b.lastDay!==null&&b.lastDay>=s.day)continue;
+    b.auto.note=autoOne(e,k,b,p,key.slice(2));b.auto.day=s.day;
+    if(b.lastDay===s.day)open++;else idle++;
+   }
+   p.r4Enterprise87=all;net+=p.personalBalance-before;
+  }
+  if(open||idle)e.emit?.('toast',{type:open?'info':'warn',text:'自动经营：'+(open?open+' 家店已营业，钱包 '+(net<0?'−':'+')+cash(Math.abs(net)):'')+(idle?(open?'；':'')+idle+' 家未营业，请到「个人产业」查看原因':'')});
+  return {open,idle,net};
+ }
  function action(ctx,k,kind,amount,expectedDay){
-  if(!ctx?.valid()||!keyOK(k)||!['buy','supply','hire','dismiss','upgrade','open'].includes(kind))return fail('角色或经营项目已变更。');
+  if(!ctx?.valid()||!keyOK(k)||!['buy','supply','hire','dismiss','upgrade','open','auto','keep'].includes(kind))return fail('角色或经营项目已变更。');
   const e=E(),s=e.state,id=ctx.id,d=catalog[k];
   if(!validDay(s.day)||expectedDay!==s.day)return fail('日期已变更，请重新打开经营面板。');
-  const p=N().profile(id),all=read(p),b=all[k],wallet=()=>N().balance(id,'personal');
-  const spend=x=>N().pay(x,id,{source:'personal',ledger:'enterprise_cost'}),earn=x=>N().credit(x,id,{source:'personal',ledger:'enterprise_income'});
+  const p=N().profile(id),all=read(p),b=all[k];
+  const spend=x=>N().pay(x,id,{source:'personal',ledger:'enterprise_cost'});
   return window.M3VenueInvites.saveAction(e,()=>{
    if(!ctx.valid())return fail('角色或存档已切换。');
    if(kind==='buy'){
     if(b)return fail('已拥有该产业。');
     if(!spend(d.price))return fail('个人钱包余额不足，未购买。');
-    all[k]={bought:s.day,level:1,staff:0,stock:0,lastDay:null,invested:d.price,gross:0,wholesale:0,wages:0,rows:[]};
+    all[k]={bought:s.day,level:1,staff:0,stock:0,lastDay:null,invested:d.price,gross:0,wholesale:0,wages:0,rows:[],auto:{on:false,keep:500,day:null,note:''}};
    }else{
     if(!b)return fail('请先购置产业。');
     if(kind==='supply'){
@@ -72,6 +119,12 @@
      if(b.staff>=3)return fail('最多聘用三名帮工。');
      if(!spend(d.hire))return fail('个人钱包余额不足，未聘用。');
      b.staff++;b.invested=Math.min(1e9,b.invested+d.hire);
+    }else if(kind==='auto'){
+     if(!b.auto.on&&!b.staff)return fail('请先聘用至少一名帮工，再开启自动经营。');
+     b.auto.on=!b.auto.on;
+    }else if(kind==='keep'){
+     if(!integer(amount,0,1e6))return fail('保留金额无效。');
+     b.auto.keep=amount;
     }else if(kind==='dismiss'){
      if(!b.staff)return fail('没有帮工可解聘。');b.staff--;
     }else if(kind==='upgrade'){
@@ -83,16 +136,11 @@
      if(!b.stock)return fail('没有库存，请先进货。');
      if(!b.staff&&s.currentScene!==d.scene)return fail('没有帮工，请亲自前往经营街区开店。');
      const f=forecast(k,b,e,p);
-     // Keep wages as a real operating cost, without crediting gross and deducting it again.
-     // Require a wage reserve before opening; only net cash changes in this one saved transaction.
-     if(wallet()<f.wages)return fail('钱包不足以支付今日帮工工资，暂不开店。');
-     if(f.net>=0?!earn(f.net):!spend(-f.net))return fail('钱包无法结算。');
-     b.stock-=f.sales;b.lastDay=s.day;b.gross=Math.min(1e9,b.gross+f.revenue);b.wages=Math.min(1e9,b.wages+f.wages);
-     b.rows=[{day:s.day,sales:f.sales,revenue:f.revenue,wages:f.wages,net:f.net},...b.rows].slice(0,60);
+     const err=settle(b,f,id,s.day);if(err)return fail(err);
     }
    }
    p.r4Enterprise87=all;
-   return ok(kind==='open'?'今日营业完成，个人钱包已结算营业净收入。':'经营操作已保存。');
+   return ok(kind==='open'?'今日营业完成，个人钱包已结算营业净收入。':kind==='auto'?(b.auto.on?'已开启自动经营，每天结束时自动补货和营业。':'已关闭自动经营。'):'经营操作已保存。');
   },'存档未写入，本次产业操作及钱包均未改变。');
  }
  function render(body,ui,selection){
@@ -103,12 +151,16 @@
   const selectedDay=s.day;
   body.innerHTML=`<section class="r487-enterprise"><h3>个人产业 · ${ui.escapeAttr(N().actor().name)}</h3>
    <p>个人钱包 <strong>${cash(p.personalBalance)}</strong> · 已拥有 ${Object.keys(all).length}/3</p>
-   <p class="item-desc">各产业每天可手动营业一次，不自动经营、借款或消耗钱包。进货、聘用及升级需支付费用；营业按库存实际卖出，先预留工资，流水只记营业净收入。不开店当天不支付帮工工资。市集订单独立计入营业额。</p><button type="button" class="btn-subtle" data-r489-market>查看今日市集订单</button>
+   <p class="item-desc">各产业每天营业一次，可以手动，也可以开启自动经营；不会借款。进货、聘用及升级需支付费用；营业按库存实际卖出，先预留工资，流水只记营业净收入。不开店当天不支付帮工工资。市集订单独立计入营业额。</p><button type="button" class="btn-subtle" data-r489-market>查看今日市集订单</button>
    <div class="r487-chips">${Object.entries(catalog).map(([k,x])=>`<button class="btn-subtle" type="button" data-r487-select="${k}" aria-pressed="${k===chosen}">${x.name}${all[k]?' ✓':''}</button>`).join('')}</div>
    <article class="r487-card"><h4>${d.name}</h4><p class="item-desc">街区：${ui.escapeAttr(GAME_CONFIG.SCENES[d.scene]?.shortName||d.scene)} · 进货 ${cash(d.unit)}/件 · 售价 ${cash(d.sale)}/件 · ${['上午','下午','晚上'][d.peak]}客流更好。</p>
    ${!b?`<p>购置费用 <strong>${cash(d.price)}</strong> · 初始库存0，无雇员</p>${button('buy','购买产业 '+cash(d.price),p.personalBalance<d.price)}`:
    `<div class="r491-identity"><strong>${d.name} · ${settled?'今日已结算':'尚未营业'}</strong><progress value="${b.stock}" max="${d.capacity*b.level}" aria-label="库存占用"></progress><small>库存 ${b.stock}/${d.capacity*b.level} · 参考库存成本 ${cash(insight.stockValue)}</small></div><div class="r487-metrics"><div>等级 <strong>${b.level}/3</strong></div><div>库存 <strong>${b.stock}/${d.capacity*b.level}</strong></div><div>帮工 <strong>${b.staff}/3</strong></div></div>
    <div class="r491-insight"><h4>${settled?'今日经营结算':'营业预测'}</h4><div class="r487-metrics"><div>${settled?'实际售出':'预计需求'}<strong>${settled?settled.sales:f.demand}件</strong></div><div>${settled?'实收营业额':'当前库存可卖'}<strong>${settled?cash(settled.revenue):f.sales+'件'}</strong></div><div>工资<strong>${cash(settled?settled.wages:f.wages)}</strong></div><div>营业净入账<strong>${cash(settled?settled.net:f.net)}</strong></div><div>参考售出货品成本<strong>${cash(settled?settled.sales*d.unit:insight.costOfGoods)}</strong></div><div>参考经营利润<strong>${cash(settled?settled.net-settled.sales*d.unit:insight.margin)}</strong></div></div><small>参考利润包含货品进价，仅帮助判断经营效益，进货时已扣费，营业时不重复扣费。${settled?'':f.wages?' 按目前帮工工资，至少卖出 '+insight.breakEven+' 件可覆盖工资与对应进价。':' 当前没有帮工工资，每售出一件即可获得单件毛利。'}</small><small>累计现金净额 ${cash(b.gross-b.wages-b.invested)}</small></div>
+   <section class="a5e-auto${b.auto.on?' is-on':''}"><header><div><strong>自动经营</strong><small>${b.auto.on?'已开启 · 今天没手动营业的话，过夜前自动补货并营业':b.staff?'开启后每天自动补货并营业':'需要至少一名帮工才能开启'}</small></div><button type="button" class="${b.auto.on?'btn-subtle':'btn-primary'}" data-r487-action="auto" aria-pressed="${b.auto.on}" ${!b.auto.on&&!b.staff?'disabled':''}>${b.auto.on?'关闭':'开启'}</button></header>
+   <label>钱包至少保留<select data-a5e-keep>${[...new Set([0,500,2000,5000,20000,b.auto.keep])].sort((x,y)=>x-y).map(x=>`<option value="${x}" ${x===b.auto.keep?'selected':''}>${cash(x)}</option>`).join('')}</select></label>
+   <small>补货不会动用保留的钱；预计亏本就不开门。自动经营没有高峰客流，手动在${['上午','下午','晚上'][d.peak]}营业赚得更多。</small>
+   ${b.auto.day?`<small class="a5e-last">第 ${b.auto.day} 天：${ui.escapeAttr(b.auto.note)}</small>`:''}</section>
    <p class="item-desc">累计营业额 ${cash(b.gross)} · 工资 ${cash(b.wages)} · 购置/进货/招聘/升级 ${cash(b.invested)}。现金净额包含前期投入，不等于库存估值。</p>
    ${!settled?`<details class="r492-plan" data-r492-periods><summary>比较三个营业时段</summary><p class="item-desc">使用当前库存、街区熟悉度和今日天气推算。不消耗时间，不自动营业；已过去的时段仅供参考。</p><div class="r492-times">${plan.times.map(t=>`<article class="${t.period===s.period?'is-now':''}"><small>${['上午','下午','晚上'][t.period]}${t.period===s.period?' · 当前':t.period<s.period?' · 已过':t.period===d.peak?' · 高峰':''}</small><strong>${t.sales} 件</strong><span>净入账 ${cash(t.net)}</span><span>参考利润 ${cash(t.margin)}</span><small>需求 ${t.demand} 件</small></article>`).join('')}</div></details>`:''}
    <h4>库存 · ${d.supply}</h4>${!settled&&insight.restock>0?`<div class="r491-insight"><strong>本时段建议补货 ${insight.restock} 件</strong><small>依据当前客流及剩余库存，预计支出 ${cash(insight.restockCost)}；不会自动购买。</small><button type="button" class="btn-subtle" data-r491-restock ${p.personalBalance<insight.restockCost?'disabled':''}>按建议补货 ${cash(insight.restockCost)}</button></div>`:''}<div class="r487-chips">${[10,20,40].map(n=>button('supply','进货 '+n+' · '+cash(n*d.unit),b.stock+n>d.capacity*b.level||p.personalBalance<n*d.unit,n)).join('')}</div>
@@ -151,11 +203,15 @@
    };paint();
   }
   for(const btn of body.querySelectorAll('[data-r487-select]'))btn.onclick=()=>{if(body.isConnected&&ctx.valid())render(body,ui,btn.dataset.r487Select);};
+  const keep=body.querySelector('[data-a5e-keep]');if(keep)keep.onchange=()=>{
+   if(!body.isConnected||!ctx.valid())return;
+   const r=action(ctx,chosen,'keep',Number(keep.value),selectedDay);ui.toast(r.msg,r.ok?'ok':'warn');render(body,ui,chosen);
+  };
   for(const btn of body.querySelectorAll('[data-r487-action]'))btn.onclick=()=>{
    if(!body.isConnected||!ctx.valid())return;
    const kind=btn.dataset.r487Action,qty=Number(btn.dataset.qty),r=action(ctx,chosen,kind,qty,selectedDay);
    ui.toast(r.msg,r.ok?'ok':'warn');if(r.ok||s.day!==selectedDay)render(body,ui,chosen);
   };
  }
- window.R4Enterprise={catalog,read,forecast,analysis,planning,context,action,render};
+ window.R4Enterprise={catalog,read,forecast,analysis,planning,context,action,autoDay,render};
 })();

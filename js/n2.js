@@ -1205,14 +1205,14 @@
   function lifeHub(ui,a){
     const esc=ui.escapeAttr,count=unread(),work=window.N2Work.snapshot(),adultOn=window.HouseholdRelations?.adults?.(E())===true;
     const p=profile(a.id),adult=a.age>=18,inSandbox=E().isSandbox?.(),cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
-    const shops=Object.keys(window.R4Enterprise?.read(p)||{}).length,room=window.R4Housing?.active(p)?'已入住':'可租可买';
+    const owned=Object.values(window.R4Enterprise?.read(p)||{}),shops=owned.length,autos=owned.filter(b=>b.auto.on).length,room=window.R4Housing?.active(p)?'已入住':'可租可买';
     const homeNote=(()=>{const hf=window.N2Relations?.homeFamilyFor?.(E(),a.id,{includeSecret:true});if(!hf)return (a.lifeAttrs?.housing||a.district||'暂未安家');const m=hf.marriage,tp=(window.N2Relations.publicThirdParties?.(m)||[]).map(r=>r.person?.name).filter(Boolean);const role=hf.role==='public_third'?' · 公开第三者':hf.role==='secret_third'?' · 秘密第三者':'';return [m.male?.name,m.female?.name,...tp].filter(Boolean).join('·')+role;})(),itemNote=(()=>{const n=window.N2Items?.totalCount?.(a.id)||0;return n?'共 '+n+' 件':'道具与去向';})(),secrets=getUnspokenSecrets(a.id).length;
     const tile=(seal,name,note,attr)=>`<button type="button" class="btn-subtle a5-tile" ${attr}><i aria-hidden="true">${seal}</i><strong>${name}</strong><small>${note}</small></button>`;
     const go=id=>`data-r481-open="${id}"`;
     const groups=[
       ['work','事业与赚钱',[
         tile('工','工作与成长',work?.done?'今日已下班':'今日可赚 ¥'+(work?.wage||0),'data-n2-work'),
-        tile('店','个人产业',shops?'经营中 '+shops+' 家':'开店当老板',go('enterprise')),
+        tile('店','个人产业',shops?(autos?'自动经营 '+autos+' / '+shops+' 家':'经营中 '+shops+' 家'):'开店当老板',go('enterprise')),
         tile('职','职业生涯','面试与晋升',go('career')),
         adult&&tile('兼','街坊兼职',esc(window.M3Income?.status?.()||'工钱进个人钱包'),'data-m3-income'),
         adult&&tile('托','街坊委托','接一单差事','data-m3-requests'),

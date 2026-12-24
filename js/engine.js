@@ -1390,6 +1390,7 @@
     settleNewDay() {
       const s = this.state;
       window.M3LifePlan?.bankCompleted(this);
+      window.R4Enterprise?.autoDay(this);
       const closing = {day:s.day,year:s.year,month:s.month};
       s.day++;
       window.N2?.dailyEnergyRecover?.(s.day);
