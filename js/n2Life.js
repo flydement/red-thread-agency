@@ -136,7 +136,7 @@
     const next={...r,status:kind==='accept'?'accepted':'declined',...(proxy?{replyOnBehalf:true}:{})};
     state.n2Outings=before.map(row=>row===r?next:row);
     if(!saved()){state.n2Outings=before;return fail('未能保存答复，邀约未变更。');}
-    return success(kind==='accept'?(proxy?'已代对方接受。行程已加入双方周历，仍需当天分别签到，现在不扣费。':'邀约已接受，记入双方个人周历。'):
+    return success(kind==='accept'?(proxy?'已代对方接受。行程已加入双方周历，仍需当天分别签到，现在不扣费。':'邀约已接受，记入双方个人周历。'+(r.day===today()?'今天就可以赴约，点「前往签到地点」。':'第 '+r.day+' 天到「个人来信 · 待赴约」里点「前往签到地点」。')):
       (proxy?'已代对方谢绝，没有扣费。':'已谢绝邀约，没有扣费。'));
   }
   function decideOnBehalf(id,kind){
@@ -216,6 +216,8 @@
     const when=plan.day===today()?(plan.attendance?.includes(id)?'今天 · 已签到':'今天 · 去签到'):'第 '+plan.day+' 天';
     return {title:when+' · '+places[plan.place].label,note:'和'+(person(other(plan,id))?.name||'街坊')+'的约定'};
   }
+  // 今天还没赴的约：普通活动和今晚的茶馆预约。
+  const dueToday=id=>N().actor()?.id===id?rows().filter(r=>involves(r,id)&&r.status==='accepted'&&r.day===today()&&!r.attendance?.includes(id)).length+(window.M3TeaEvenings?.waiting?.(id).length||0):0;
   function preview(ui,el,a,b,place){
     const spot=window.N2Moments.scripts[place],offer=places[place];
     if(!a||!b||!spot||!offer){el.replaceChildren();return;}
@@ -239,7 +241,7 @@
       const canProxy=r.from===a.id&&ordinary(r)&&!r.attendance?.includes(r.to);
       const signIn=ownSigned?'':action(r.id,'attend',peerSigned?'本人签到并完成活动'+(fare?' · 结算 ¥'+fare:''):'本人签到',!actual);
       const proxyLabel=ownSigned?'代对方签到并完成活动'+(fare?' · 结算 ¥'+fare:''):'代对方签到';
-      const go=scene&&!actual&&(!ownSigned||canProxy)?`<button type="button" class="btn-subtle" data-n2-life-venue="${esc(scene)}">前往签到地点 · ${esc(window.GAME_CONFIG.SCENES[scene]?.name||places[r.place].label)}</button>`:'';
+      const go=scene&&!actual&&(!ownSigned||canProxy)?`<button type="button" class="btn-primary" data-n2-life-venue="${esc(scene)}">前往签到地点 · ${esc(window.GAME_CONFIG.SCENES[scene]?.name||places[r.place].label)}</button>`:'';
       return go+signIn+(canProxy?`<button type="button" class="btn-subtle" data-n2-life-proxy="attend" data-n2-life-proxy-id="${esc(r.id)}" ${actual?'':'disabled'}>${proxyLabel}</button>`:'');
     };
     const card=(r,buttons='')=>`<article class="county-plan n2-life-entry"><div><strong>${places[r.place].label} · ${esc(name(other(r,a.id)))}</strong>
@@ -280,6 +282,19 @@
       const teaUnread=window.M3TeaEvenings?.unread(a.id)||0;
       const partnerUnread=window.M3PartnerInvites?.unread(a.id)||0;
       hotelLetters=window.M3Experience?.offers(a,{deliver:true})||[];
+      // 接受以后不能从来信里消失：写明哪天、去哪、点哪里。
+      const spotName=r=>window.GAME_CONFIG.SCENES[venueScene(r)]?.name||places[r.place].label;
+      const agreed=own.filter(r=>active(r)&&r.status==='accepted').sort((x,y)=>x.day-y.day),teaDue=window.M3TeaEvenings?.waiting?.(a.id)||[];
+      const finished=own.filter(r=>r.status==='done'&&r.day===day&&!r.memory&&!r.forcedImmediate).reverse().slice(0,3);
+      const missed=own.filter(r=>r.status==='accepted'&&r.day<day&&r.day>=day-3).reverse().slice(0,3);
+      const atTea=E().state.currentScene==='teahouse',steps=r=>r.day!==day?'第 '+r.day+' 天去「'+spotName(r)+'」签到，还有 '+(r.day-day)+' 天。':
+        r.attendance?.includes(a.id)?'你已签到，等对方到场。':E().state.currentScene===venueScene(r)?'已到「'+spotName(r)+'」，点「本人签到」就算赴约。':'就是今天：先去「'+spotName(r)+'」，再点「本人签到」。';
+      const dueCard=agreed.length||teaDue.length||finished.length||missed.length?`<section class="m3146-inbox-group is-due" id="n2LifeDue"><div><h3>待赴约</h3><span class="county-tag">${agreed.length+teaDue.length} 场</span></div>
+        ${agreed.map(r=>`<p class="n2-life-step">${esc(steps(r))}</p>`+card(r,attendButtons(r)+action(r.id,'cancel','取消行程'))).join('')}
+        ${teaDue.map(t=>`<article class="county-plan n2-life-entry"><div><strong>${esc(t.title)} · ${esc(t.names)}</strong><p class="item-desc">今天夜晚 · 老街茶馆。${atTea?(E().state.period===2?'打开预约，点「本人到场」。':'夜晚时段才能签到，先推进时段。'):'先去茶馆，夜晚时段签到。'}</p></div>
+          <div class="county-choices">${atTea?'':'<button type="button" class="btn-primary" data-n2-life-venue="teahouse">前往老街茶馆</button>'}<button type="button" class="btn-subtle" data-n2-life-tea>打开茶馆预约</button></div></article>`).join('')}
+        ${finished.map(r=>card(r)).join('')}
+        ${missed.map(r=>card(r,person(other(r,a.id))?`<button type="button" class="btn-subtle" data-n2-life-again="${esc(other(r,a.id))}" data-n2-life-place="${esc(r.place)}">错过了 · 重新约</button>`:'')).join('')}</section>`:'';
       const hotelCard=hotelLetters.length?`<section id="m36HotelInbox"><h3>宜家酒店来信 · ${hotelLetters.length} 封待答复</h3>
         <p class="item-desc">每个时段最多 2 封，当天有效。不会自动入住或扣款。</p>
         ${hotelLetters.map((hotel,i)=>`<article class="county-plan m36HotelMail">
@@ -295,9 +310,9 @@
         canOpenCase?shortcut('n2LifeDisclosures','坦白与原谅',unresolved?'有 '+unresolved+' 条可原谅':'主动坦白 · 查看历史',Boolean(unresolved)):'',
         window.N2Conversation&&a.age>=18?shortcut('m3146DisclosureMail','资料来信',pending?'有 '+pending+' 封待答复':'读取或答复资料请求',Boolean(pending)):'',
         partner?shortcut('m34LifeInvites','伴侣私密邀约',partnerUnread?partnerUnread+' 封待答复':partner.followupWindow&&!partner.waiting?'可回访':'查看伴侣邀约',Boolean(partnerUnread)):'',
-        window.M3TeaEvenings?.visible(a.id)?shortcut('m334TeaEveningsMail','茶馆晚间预约',teaUnread?teaUnread+' 封待答复':'查看预约',Boolean(teaUnread)):''
+        window.M3TeaEvenings?.visible(a.id)?shortcut('m334TeaEveningsMail','茶馆晚间预约',teaUnread?teaUnread+' 封待答复':teaDue.length?'今晚有约 · 待签到':'查看预约',Boolean(teaUnread||teaDue.length)):''
       ].filter(Boolean);
-      view=`${shortcuts.length?`<nav class="m3146-inbox-shortcuts" aria-label="来信分类">${shortcuts.join('')}</nav>`:''}${hotelCard}
+      view=`${shortcuts.length?`<nav class="m3146-inbox-shortcuts" aria-label="来信分类">${shortcuts.join('')}</nav>`:''}${dueCard}${hotelCard}
         <section class="m3146-inbox-group"><div><h3>收到的邀约</h3><span class="county-tag">${incoming.length} 封</span></div>
         ${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p class="item-desc">没有待答复的普通邀约。</p>'}</section>
         <section class="m3146-inbox-group"><div><h3>已寄出的邀约</h3><span class="county-tag">${outgoing.length} 封</span></div>
@@ -355,6 +370,8 @@
     }));
     el.querySelector('#m334TeaEveningsMail')?.addEventListener('click',()=>window.M3TeaEvenings.open(ui,'',()=>open(ui,'inbox')));
     el.querySelector('#m34LifeInvites')?.addEventListener('click',()=>window.M3PartnerInvites.open(ui,'',()=>open(ui,'inbox')));
+    el.querySelectorAll('[data-n2-life-tea]').forEach(b=>b.onclick=()=>window.M3TeaEvenings.open(ui,'',()=>open(ui,'inbox')));
+    el.querySelectorAll('[data-n2-life-again]').forEach(b=>b.onclick=()=>open(ui,'invite','',b.dataset.n2LifeAgain,{place:b.dataset.n2LifePlace}));
     const returnInbox=()=>{
       const kept=currentDraft();
       return ()=>open(ui,'inbox','',kept.peer,kept);
@@ -382,6 +399,7 @@
       const kept=currentDraft();
       ui.travelAndEnterScene(b.dataset.n2LifeVenue);
       if(E().state.currentScene===b.dataset.n2LifeVenue)open(ui,section,'已到签到地点，可以分开签到。',kept.peer,kept);
+      else el.querySelector('#n2LifeFeedback').textContent='现在去不了那里，换个时段再试。';
     });
     el.querySelectorAll('[data-n2-life-act]').forEach(b=>b.onclick=async()=>{
       if(N().actor()?.id!==a.id)return ui.closeModal();
@@ -439,5 +457,5 @@
     el.querySelector('#n2LifeClose').onclick=()=>{ui.closeModal();ui.renderAll();};
   }
   const unread=id=>N().actor()?.id===id?rows().filter(r=>r.to===id&&r.status==='invited'&&active(r)).length+(window.M3PartnerInvites?.unread(id)||0)+(window.M3Experience?.unread(id)||0)+(window.M3TeaEvenings?.unread(id)||0):0;
-  window.N2Life={mayReceive,receive,letter,open,unread,send,forceDate,decide,decideOnBehalf,attendOnBehalf,places,upcoming,preview};
+  window.N2Life={dueToday,mayReceive,receive,letter,open,unread,send,forceDate,decide,decideOnBehalf,attendOnBehalf,places,upcoming,preview};
 })();

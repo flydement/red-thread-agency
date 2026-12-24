@@ -1240,7 +1240,7 @@
         tile('家','我的家',homeNote,'id="n2MyHomeBtn"'),
         tile('房','房产与生活',room,go('housing')),
         tile('历','个人周历','行程与报名','data-n2-life="calendar"'),
-        tile('信','个人来信',count?count+' 封未读':'收信与答复','data-n2-life="inbox"'),
+        tile('信','个人来信',[count?count+' 封未读':'',window.N2Life?.dueToday?.(a.id)?'今天有约 · 去赴约':''].filter(Boolean).join(' · ')||'收信与答复','data-n2-life="inbox"'),
         tile('物','我的物品',itemNote,'id="n2MyItemsBtn"'),
         tile('档','我的档案','属性与履历','id="n2OwnProfileBtn"'),
         tile('迹','成长档案',esc(window.A5Goals.summary()||'履历与时间轴'),go('growth')),
