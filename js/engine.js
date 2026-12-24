@@ -1263,7 +1263,7 @@
       if (!sc) return;
       const isWeekend=window.R4TownSchedule?.enabled(this,sceneId)?window.R4TownSchedule.weekend(this):this.state.day%7>=5;
       const isGolden = sc.goldenPeriods.includes(this.state.period) || (sc.weekendHot && isWeekend);
-      const count = isGolden ? 4 : 3;
+      const count = (isGolden ? 4 : 3) + (window.A5Fair?.crowd(sceneId,this) || 0);
       const previous=this.state.sceneCandidates[sceneId]||[];
       const recentLooks=new Set(previous.map(p=>p.look?.templateId).filter(Boolean));
       const list=window.R4TownSchedule?.retain(this,sceneId,previous,count)||[];
@@ -1399,6 +1399,7 @@
       window.N2?.dailyEnergyRecover?.(s.day);
       window.M3174ProfileHealth?.recoverDay(s);
       window.R4Housing?.recoverDay(this);
+      window.A5Trip?.settle(this);
       s.dayOfMonth++;
       window.FamilyLife.syncScenes(this);
 

@@ -36,6 +36,7 @@
     const e=E(),s=e.state,a=current();
     if(!a||!Object.hasOwn(scenes(),id))return fail('当前人物暂时无法出行。');
     if(N()?.isNearDeath?.(a.id))return fail('当前处于濒死状态，请先前往医院（华佗诊所）进行起死回生。');
+    const trip=window.A5Trip?.block(a.id);if(trip)return fail(trip);
     const action=()=>{
       if(id!=='shop'&&(!s.sceneCandidates[id]?.length||window.R4TownSchedule?.stale(e,id)))e.refreshSceneCandidates(id);
       window.M3169IndustryStage?.clear(e,id);

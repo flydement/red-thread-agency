@@ -59,17 +59,20 @@
   };
   const kids=pair=>pair?.married?(Array.isArray(pair.row.children)?pair.row.children:[]).filter(Boolean).length:0;
   const today=(list,day)=>Array.isArray(list)&&list.some(r=>r?.day===day);
-  const okPerson=p=>p&&p.n2VisitPreference!==false&&p.n2TalkPreference!==false&&!p.countyHouseholdPressure&&!p.arrested&&p.status!=='arrested';
-  const guests=()=>{const c=ctx();if(!c)return [];const mine=pairOf(c.a.id)?.other?.id;
-    return (N().people()||[]).filter(p=>p.id!==c.a.id&&p.id!==mine&&p.age>=18&&N().known(p.id)&&N().rapport(p.id)>=15&&okPerson(p)).sort((x,y)=>N().rapport(y.id)-N().rapport(x.id)).slice(0,30);};
+  const okPerson=p=>p&&!window.A5Trip?.away(p.id)&&p.n2VisitPreference!==false&&p.n2TalkPreference!==false&&!p.countyHouseholdPressure&&!p.arrested&&p.status!=='arrested';
+  const guests=()=>N().withRoster(()=>findGuests());
+  const findGuests=()=>{const c=ctx();if(!c)return [];const mine=pairOf(c.a.id)?.other?.id;
+    return (N().people()||[]).filter(p=>p.id!==c.a.id&&p.id!==mine&&p.age>=18&&N().rapport(p.id)>=15&&N().known(p.id)&&okPerson(p)).sort((x,y)=>N().rapport(y.id)-N().rapport(x.id)).slice(0,30);};
+  let shown=null; // 同一次绘制里只算一遍客人名单
   function actBlock(id,peer=''){
     const c=ctx(),x=Object.hasOwn(ACTS,id)&&ACTS[id];if(!x)return '请选择一项活动。';
+    const trip=c&&window.A5Trip?.block(c.a.id);if(trip)return trip;
     if(!c?.on)return '先租或买一处住所。';
     if(x.need==='courtyard'?c.h.home!=='courtyard':x.need&&!(c.h.upgrades[x.need]>0))return x.need==='courtyard'?'需要小院住宅':x.need==='sofa'?'需要客厅沙发':'需要厨房设备';
     if(x.kind==='guest'){
       if(today(c.p.homeGuests54,c.day))return '今天已经招待过客人了。';
       if(peer){const q=guests().find(p=>p.id===peer);if(!q)return '对方现在不方便来做客。';if(window.A5Memory?.block(peer))return window.A5Memory.block(peer);}
-      else if(!guests().length)return '还没有熟悉度 15 以上、愿意来做客的人。';
+      else if(!(shown||guests()).length)return '还没有熟悉度 15 以上、愿意来做客的人。';
     }else{
       const pair=pairOf(c.a.id);
       if(!pair)return x.kind==='kids'?'成家有了孩子以后再来。':'需要现任伴侣。';
@@ -111,9 +114,10 @@
     const d=h?.decor;if(!d)return '';
     return day<d.until?'维护到第 '+(d.until-1)+' 天'+(d.auto?' · 自动续费':''):'维护已到期，效果暂停';
   }
-  function markup(ui,note=''){
+  const markup=(ui,note='')=>{try{return N().withRoster(()=>draw(ui,note));}finally{shown=null;}};
+  function draw(ui,note){
     const c=ctx(),esc=ui.escapeAttr;if(!c)return '';
-    const q=c.on&&COST[c.h.home],d=c.on?c.h.decor:null,live=c.on&&decorOn(c.h,c.day),list=guests();
+    const q=c.on&&COST[c.h.home],d=c.on?c.h.decor:null,live=c.on&&decorOn(c.h,c.day),list=guests();shown=list;
     return '<p role="status" class="a5-home-msg" data-home-msg>'+esc(note)+'</p><h4>在家做点什么</h4>'+
       '<p class="item-desc">和伴侣、孩子每天一次，招待客人每天一次。</p>'+
       (list.length?'<label class="n2-label">请谁来做客<select data-home-guest>'+list.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · 熟悉度 '+N().rapport(p.id)+'</option>').join('')+'</select></label>':'')+

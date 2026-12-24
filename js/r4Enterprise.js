@@ -45,6 +45,7 @@
   let demand=d.demand+8*(b.level-1)+front(b)*9+Math.floor(Math.max(0,Math.min(100,sceneF))/20);
   if(period===d.peak)demand+=Math.floor(d.demand*.35);
   if((s.day-1)%7>=5)demand+=k==='store'?4:6;
+  demand+=window.A5Fair?.demand(d.scene,d.demand,e)||0;
   if(/rain|storm|snow/.test(s.weather))demand+=k==='stall'?-7:k==='tea'?5:-3;
   const sales=Math.max(0,Math.min(b.stock,Math.max(1,demand))),revenue=sales*d.sale,wages=b.staff*d.wage;
   return {demand,sales,revenue,wages,net:revenue-wages};

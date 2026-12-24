@@ -1240,6 +1240,7 @@
         tile('信','个人来信',count?count+' 封未读':'收信与答复','data-n2-life="inbox"'),
         tile('物','我的物品',itemNote,'id="n2MyItemsBtn"'),
         tile('档','我的档案','属性与履历','id="n2OwnProfileBtn"'),
+        tile('迹','成长档案',esc(window.A5Goals.summary()||'履历与时间轴'),go('growth')),
         adult&&tile('划','生活计划',esc(window.M3LifePlan.status()),'data-m3-life-plan'),
         tile('算','生活预算',window.R4LivingBudget?.read(p).enabled?'已开启':'可选开启',go('budget'))]],
       ['love','感情与关系',[
@@ -1256,6 +1257,8 @@
         tile('建','社区共建','工程与纪念章',go('project')),
         tile('印','县城手账','街区与印章',go('town')),
         tile('风','风向口碑',esc(adult?window.M3TownEffects.reputation(E(),a).name:'今日风向'),go('trend')),
+        tile('会','每月节会',esc(window.A5Fair.summary()),go('fair')),
+        adult&&tile('旅','出门旅行',esc(window.A5Trip.summary()),go('trip')),
         tile('签','茶馆签谜',esc(window.A5TeaHouse.summary()),go('teahouse')),
         window.A5NpcLife?.enabled()&&tile('邻','街坊动态',esc(window.A5NpcLife.summary()),'id="a5NpcTile"'),
         tile('闻','街坊传闻','听过的线索','id="n2GossipNotebookButton"')]],
@@ -1273,6 +1276,7 @@
     if(adult&&energy<=0)return ['clinic','精力'+(energy<0?'透支':'已耗尽')+'，先去诊所','吃饭和休息都无法恢复'];
     if(care?.items.length)return ['clinic','有 '+care.items.length+' 项需要治疗',care.items.map(x=>x.label).join('、')];
     if(adult&&v?.overall===0)return ['clinic','健康度为 0，先去诊所','办理个人健康修复'];
+    const trip=window.A5Trip?.block(id);if(trip)return ['trip',trip,'看看今天的行程'];
     if(done&&!tasks.claimed)return ['todo','今日待办已完成','领取补贴 ¥45'];
     if(plan?.title.startsWith('今天 · 去签到'))return ['calendar',plan.title,plan.note];
     const mail=window.N2Life?.letter?.(id);if(mail)return ['inbox',mail.title,mail.note];
@@ -1286,6 +1290,7 @@
   }
   function todayGo(ui,to){
     if(to==='todo'){ui.manageSubTab='todo';ui.setTab('manage');}
+    else if(to==='trip')window.M3Desk.open('trip');
     else if(to==='together')window.A5Together.open(ui);
     else if(to==='sorry'){const p=window.A5Memory.owed();if(p)openPeerProfile(ui,p.id);}
     else if(to==='calendar'||to==='inbox')window.N2Life.open(ui,to);
@@ -1791,7 +1796,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,privateWearDiscount,
+  window.N2={withRoster,pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,privateWearDiscount,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();
