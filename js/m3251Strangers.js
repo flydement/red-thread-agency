@@ -42,9 +42,9 @@
     if(!window.RelationshipOrientation.mutual(a,b))return '双方取向不合。';
     return window.FamilyLife?.related(e,a.id,b.id)?'存在亲缘限制，不能进行亲密互动。':'';
   }
-  function strangers(e,a){
+  function strangers(e,a,only=''){
     const s=e.state,known=new Set([...(s.members||[]),...(s.friends||[]).flatMap(f=>[f,f?.a,f?.b,f?.male,f?.female]),...flings(e).map(f=>f.stranger)].map(p=>p?.id).filter(Boolean).concat([...attached(e)]));
-    const scenes=Object.keys(s.sceneCandidates||{}).sort((x,y)=>(y===s.currentScene)-(x===s.currentScene)),out=[];
+    const scenes=Object.keys(s.sceneCandidates||{}).filter(x=>!only||x===only).sort((x,y)=>(y===s.currentScene)-(x===s.currentScene)),out=[];
     for(const scene of scenes)for(const p of s.sceneCandidates[scene]||[]){
       if(out.length>=MAX)return out;
       if(!p?.id||known.has(p.id)||why(e,a,p))continue;
@@ -52,11 +52,11 @@
     }
     return out;
   }
-  function meet(e,leadId,strangerId){
+  function meet(e,leadId,strangerId,only=''){
     const a=leads(e).find(p=>p.id===leadId);
     if(!a)return {ok:false,msg:'请选择一位成年人物。'};
     if(flings(e).some(f=>f.leadId===leadId))return {ok:false,msg:'眼下已有一段邂逅，先有个结果再认识新人。'};
-    const hit=strangers(e,a).find(x=>x.person.id===strangerId);
+    const hit=strangers(e,a,only).find(x=>x.person.id===strangerId);
     if(!hit)return {ok:false,msg:'对方已经走远了，换一位吧。'};
     const b=hit.person,spark=BOLD.has(b.mainTrait)?16:SHY.has(b.mainTrait)?0:8;
     return e.commitGameplay('relationship','meetStranger',()=>{

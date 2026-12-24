@@ -269,10 +269,10 @@
     }
     // 没有伴侣时直接打开邂逅，少走一步。
     const now=mode||(pairs(e).length?'pairs':'strangers');
-    body.innerHTML='<div class="a5m-seg is-main" role="group" aria-label="夜话类型">'+[['pairs','伴侣'],['strangers','邂逅陌生人']].map(([id,name])=>
+    body.innerHTML='<div class="a5m-seg is-main" role="group" aria-label="夜话类型">'+[['pairs','伴侣'],['strangers','邂逅'],['street','街头艳遇'],['show','小剧场']].map(([id,name])=>
       '<button type="button" data-m3251-mode="'+id+'" aria-pressed="'+(now===id)+'">'+name+'</button>').join('')+'</div><div data-m3251-body></div>';
     body.querySelectorAll('[data-m3251-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.m3251Mode;render(body);});
-    (now==='pairs'?renderPairs:window.M3Strangers.render)(body.querySelector('[data-m3251-body]'));
+    (now==='pairs'?renderPairs:now==='street'?window.A5StreetAffairs.render:now==='show'?window.A5StreetShow.render:window.M3Strangers.render)(body.querySelector('[data-m3251-body]'));
   }
   function open(next=''){mode=next;last=null;window.M3Desk.open('moments');}
   window.M3AdultMoments=Object.freeze({ACTIONS,STORIES,GAMES,SEX,grown,banner,resultMarkup,pairs,blocked,sexBlocked,perform,gameView,play,render,open});
