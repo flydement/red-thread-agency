@@ -34,7 +34,7 @@
   const involves=(row,id)=>row?.from===id||row?.to===id;
   const active=row=>['invited','accepted'].includes(row?.status)&&row.day>=today();
   const other=(row,id)=>row.from===id?row.to:row.from;
-  const assigned=(day,id,except='')=>rows().some(r=>r.id!==except&&r.day===day&&r.status==='accepted'&&involves(r,id));
+  const assigned=(day,id,except='')=>Boolean(window.A5Trip?.awayOn(id,day))||rows().some(r=>r.id!==except&&r.day===day&&r.status==='accepted'&&involves(r,id));
   const availability=(initiator,guest)=>Boolean(initiator&&guest&&initiator.id!==guest.id&&
     [initiator,guest].every(p=>p.n2TalkPreference!==false&&p.n2OutingPreference!==false));
   const thriftyPlaces=new Set(['teahouse','book']);
@@ -51,6 +51,7 @@
     if(!a||!availability(a,b)||!N().known(b.id))return fail('只能邀请已认识、愿意往来的成年人物。');
     if(!offer||!Number.isSafeInteger(day)||day<today()||day>today()+6)return fail('请从未来七天中选一天。');
     if(window.A5Memory?.block(b.id))return fail(window.A5Memory.block(b.id));
+    if(window.A5Trip?.awayOn(a.id,day)||window.A5Trip?.awayOn(b.id,day))return fail('那天有人还在旅途中，请换一天。');
     if(assigned(day,a.id)||assigned(day,b.id))return fail('所选日期已有一场确认的个人活动。');
     if(rows().some(r=>active(r)&&involves(r,a.id)&&involves(r,b.id)))return fail('双方已有未完成的邀约，请先处理旧邀约。');
     if(rows().filter(r=>r.kind!=='date'&&r.created===today()&&r.from===a.id).length>=5)return fail('今日最多发送 5 封邀约。');

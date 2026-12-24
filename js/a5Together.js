@@ -38,7 +38,7 @@
   const album=c=>(Array.isArray(read(c).album)?read(c).album:[]).filter(r=>r&&typeof r.text==='string').slice(0,ALBUM);
   function blocked(c){
     if(!c)return '须满 18 岁、开启成人剧情，并有现任伴侣。';
-    return c.reasons.outing||([c.own,c.other].some(p=>p.n2OutingPreference===false)?'有一方目前不想出门约会。':'')||
+    return window.A5Trip?.block(c.own.id)||(window.A5Trip?.away(c.other.id)?'对方正在外地旅行。':'')||c.reasons.outing||([c.own,c.other].some(p=>p.n2OutingPreference===false)?'有一方目前不想出门约会。':'')||
       ([c.own,c.other].some(p=>N().isNearDeath?.(p.id))?'有人目前身体不适，先好好休息。':'')||window.A5Memory?.block(c.other.id)||'';
   }
   // 起始日只从已有的登记日期读取；认不出格式就不显示纪念日。

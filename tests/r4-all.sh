@@ -125,6 +125,14 @@ echo "Running a5-home"
 node tests/a5-home.cjs
 echo "Running a5-shop-staff"
 node tests/a5-shop-staff.cjs
+echo "Running a5-fair"
+node tests/a5-fair.cjs
+echo "Running a5-trip"
+node tests/a5-trip.cjs
+echo "Running a5-goals"
+node tests/a5-goals.cjs
+echo "Running a5-performance"
+node tests/a5-performance.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"

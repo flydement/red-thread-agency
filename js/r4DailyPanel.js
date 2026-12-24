@@ -3,7 +3,7 @@
 (()=>{
  const E=()=>window.GameEngine,N=()=>window.N2;
  const cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
- const labels={bath_self:'自助清洁',wellness:'诊所全身调理',community_project_cost:'社区共建物资',community_project_reward:'社区共建补贴',week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',home_upkeep:'装修维护费',home_life:'在家活动',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
+ const labels={bath_self:'自助清洁',wellness:'诊所全身调理',community_project_cost:'社区共建物资',community_project_reward:'社区共建补贴',week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',home_upkeep:'装修维护费',home_life:'在家活动',trip:'旅行花费',fair_cost:'节会花费',fair_prize:'节会奖金',goal:'人生成就奖励',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
  const validMoney=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e9;
  const stateId=s=>s?.n2?.actorId;
  const observations=new WeakMap(),notes=new WeakMap();
@@ -139,12 +139,14 @@
      ...(bath?.needed&&!bath.blocked?[card('bath','整洁度恢复',bath.text,'前往澡堂',()=>N().isNearDeath(id)?window.N2Street.openShop(ui,'clinic'):window.N2Street.openShop(ui,'bathhouse'))]:[]),
      card('clinic','全身调理',`个人健康度 ${health?.overall??100}/100 · 华佗诊所`,'前往诊所',()=>window.N2Street.openShop(ui,'clinic')),
      card('wallet','个人钱包',cash(p.personalBalance),'查看流水',()=>window.M3Desk.open('wallet')),
-     card('growth','成长档案','查看日常履历与属性趋势','查看档案',()=>window.M3Desk.open('growth')),
+     card('growth','成长档案',window.A5Goals.summary()||'查看日常履历与属性趋势','查看档案',()=>window.M3Desk.open('growth')),
      card('budget','生活预算',budgetText,'管理预算',()=>window.M3Desk.open('budget')),
      card('career','职业生涯','招聘、面试、试用与晋升','查看职业',()=>window.M3Desk.open('career')),
      card('enterprise','个人产业','开店、进货、员工与经营','查看产业',()=>window.M3Desk.open('enterprise')),
      ...(window.A5AdultDesk?.visible?.()?[card('a5desk','安排台','约人、互动与事后跟进','打开安排台',()=>{ui.closeModal();ui.manageSubTab='a5-desk';ui.setTab('manage');})]:[]),
      card('trend','风向口碑',window.M3TownEffects.summary(),'查看风向',()=>window.M3Desk.open('trend')),
+     card('fair','每月节会',window.A5Fair.summary(),'查看节会',()=>window.M3Desk.open('fair')),
+     card('trip','出门旅行',window.A5Trip.summary(),'查看旅行',()=>window.M3Desk.open('trip')),
      card('teahouse','茶馆签谜',window.A5TeaHouse.summary(),'去茶馆',()=>window.M3Desk.open('teahouse')),
      card('housing','房产与生活','租住、购房与家具升级','查看住房',()=>window.M3Desk.open('housing')),
      card('week','临江周记',weekText,'查看周记',()=>window.M3Desk.open('week'))

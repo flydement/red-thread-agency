@@ -102,6 +102,7 @@
   function work(afterShift){
     const api=model(),view=snapshot();
     if(!view)return {ok:false,msg:'请先用成年人物进入个人模式。'};
+    const trip=window.A5Trip?.block(view.actor.id);if(trip)return {ok:false,msg:trip};
     if(view.done)return {ok:false,msg:'今天已经结算过工作，换职业不会重置次数。'};
     const result=window.M3VenueInvites.saveAction(window.GameEngine,()=>{
     if(!api.credit(view.wage,view.actor.id,{ledger:'work'}))return {ok:false,msg:'当前钱包余额已达上限，今天尚未结算。'};
