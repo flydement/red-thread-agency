@@ -72,15 +72,25 @@
     if(t.zeroHealthPart&&partIsZero(e,id,t.zeroHealthPart))return {completed:0,lastDay:null};
     return undefined;
   };
+  // 同一部位已有专项伤情时，归零疗程由专项治疗一并处理，不另收费。
+  const coveredBy=(e,id,t)=>t?.zeroHealthPart?clinicTreatments.find(x=>!x.zeroHealthPart&&injuries[x.condition]?.part===t.zeroHealthPart&&hasCondition(e,id,x.condition)):undefined;
   const currentSteps=(e,t,row)=>row&&(!t.consecutive||e.state.day-row.lastDay<=1)?Math.max(0,Math.min(t.days-1,Number(row.completed)||0)):0;
   function clinicReason(e,id,serviceId){
     const t=service(serviceId),row=t&&treatment(e,id,t);
     if(!row)return '当前没有对应的特殊状态。';
+    const main=coveredBy(e,id,t);
+    if(main)return '请办理「'+main.label+'」，完成后这一部位一并恢复，不用另外付费。';
     return t.consecutive&&row.lastDay===e.state.day?'今天已治疗，下一游戏日再来。':'';
   }
   function clinicProgress(e,id,serviceId){
     const t=service(serviceId),row=t&&treatment(e,id,t);
     return row&&t.days>1?'疗程 '+currentSteps(e,t,row)+' / '+t.days+' · 剩余 '+(t.days-currentSteps(e,t,row))+(t.consecutive?' 天，须连续治疗。':' 次。'):'';
+  }
+  // 办理前说明效果和总价。
+  function clinicEffect(serviceId){
+    const t=service(serviceId);if(!t)return '';
+    const injury=injuries[t.condition],part=injury?.part;
+    return '完成后解除「'+injury.label+'」'+(part?'，'+partNames[part]+'健康度至少恢复到 60':'')+'。';
   }
   function clinicTreat(e,profile,serviceId){
     const t=service(serviceId),old=profile.health174;
@@ -91,7 +101,12 @@
     if(completed>=t.days){
       delete conditions[t.condition];
       const part=injuries[t.condition]?.part;
-      if(part)parts[part]=Math.max(60,bound(parts[part]));
+      if(part){
+        parts[part]=Math.max(60,bound(parts[part]));
+        // 部位已修复：同部位的归零疗程和撕裂状态一起解除，避免重复收费。
+        delete conditions['zero_health_'+part];
+        if(part==='pelvis')delete conditions.stage_pelvic_injury;
+      }
     }else conditions[t.condition]={completed,lastDay:e.state.day};
     profile.health174={...(old||{}),conditions,parts};
     return ()=>{if(old===undefined)delete profile.health174;else profile.health174=old;};
@@ -481,12 +496,12 @@
     const items=[];
     for(const t of clinicTreatments){
       const row=treatment(e,id,t);
-      if(!row)continue;
+      if(!row||coveredBy(e,id,t))continue;
       const done=currentSteps(e,t,row);
       const remaining=Math.max(1,t.days-done);
       items.push({id:t.id,condition:t.condition,label:t.label,price:t.price,days:t.days,
         completed:done,remaining,consecutive:Boolean(t.consecutive),
-        inQueue:queueSet.has(t.id),doneToday:Boolean(t.consecutive&&row.lastDay===e.state.day)});
+        inQueue:queueSet.has(t.id),doneToday:t.days>1&&row.lastDay===e.state.day});
     }
     const toAdd=items.filter(x=>!x.inQueue);
     const dailyCost=items.reduce((s,x)=>s+x.price,0);
@@ -517,11 +532,11 @@
     const items=[];
     for(const sid of rawQueue){
       const t=service(sid);if(!t)continue;
-      const row=treatment(e,id,t);if(!row)continue;
+      const row=treatment(e,id,t);if(!row||coveredBy(e,id,t))continue;
       const done=currentSteps(e,t,row);
       const remaining=Math.max(1,t.days-done);
-      items.push({id:t.id,label:t.label,price:t.price,days:t.days,completed:done,remaining,
-        doneToday:Boolean(t.consecutive&&row.lastDay===e.state.day)});
+      items.push({id:t.id,label:t.label,price:t.price,days:t.days,completed:done,remaining,consecutive:Boolean(t.consecutive),
+        doneToday:t.days>1&&row.lastDay===e.state.day}); // 队列里每项每天只推进、收费一次
     }
     const pendingToday=items.filter(x=>!x.doneToday);
     return {
@@ -552,5 +567,5 @@
     profile.health174={...profile.health174,activeClinicQueue:nextQueue};
     return {undo:()=>{if(old===undefined)delete profile.health174;else profile.health174=old;},advanced,completed,totalCost};
   }
-  window.M3174ProfileHealth=Object.freeze({read,rinsedScore,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,scaleWear,wearFor,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,restoreFull,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
+  window.M3174ProfileHealth=Object.freeze({read,clinicEffect,rinsedScore,statuses,markup,pelvicScore,pelvicReason,pelvicInjury,repairPart,repairPelvic,partsForType,partLabels,charges,scaleWear,wearFor,batch,applyBatch,applyWear,recoverDay,multiplier,describeWear,renderWearDetails,untreated,checkWear,lowWearList,preConfirm,confirmLowWearDialog,preview,cleanUp,restoreFull,freeBathUsed,applyStagePelvicInjury,addConditions,clinicTreatments,clinicTreat,clinicReason,clinicProgress,clinicConsult,submitClinicPlan,activeClinicState,advanceClinicDay,specialRepairReason,treatmentBlock});
 })();

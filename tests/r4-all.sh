@@ -99,6 +99,16 @@ echo "Running a5-companion-merge"
 node tests/a5-companion-merge.cjs
 echo "Running a5-pupil-gates"
 node tests/a5-pupil-gates.cjs
+echo "Running a5-45-month"
+node tests/a5-45-month.cjs
+echo "Running a5-45-shell"
+node tests/a5-45-shell.cjs
+echo "Running a5-45-show"
+node tests/a5-45-show.cjs
+echo "Running a5-open-secret"
+node tests/a5-open-secret.cjs
+echo "Running a5-clinic-care"
+node tests/a5-clinic-care.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"

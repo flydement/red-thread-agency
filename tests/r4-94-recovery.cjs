@@ -15,7 +15,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    });
    const read=()=>page.evaluate(()=>{const p=N2.profile('recover-a');return {health:p.health174,wallet:p.personalBalance,energy:p.energy,ledger:p.r4Wallet81};});
    await page.evaluate(()=>{N2.profile('recover-a').energy=0;N2Street.open(GameUI);});
-   assert(await page.locator('[data-n2-street="recovery-food"]').isVisible());
+   // 精力为 0 时饭店不能恢复，指南要指向诊所。
+   assert.equal(await page.locator('[data-n2-street="recovery-food"]').count(),0);
+   assert(await page.locator('[data-n2-street="recovery-clinic-energy"]').isVisible());
    await page.evaluate(()=>{N2.profile('recover-a').energy=-1;N2Street.open(GameUI);});
    assert(await page.locator('[data-n2-street="recovery-clinic-energy"]').isVisible());
    await page.evaluate(()=>{N2.profile('recover-a').energy=50;N2Street.open(GameUI);});
