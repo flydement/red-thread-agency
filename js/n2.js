@@ -1238,6 +1238,7 @@
         tile('周','临江周记','七日挑战',go('week')),
         tile('建','社区共建','工程与纪念章',go('project')),
         tile('印','县城手账','街区与印章',go('town')),
+        tile('签','茶馆签谜',esc(window.A5TeaHouse.summary()),go('teahouse')),
         tile('闻','街坊传闻','听过的线索','id="n2GossipNotebookButton"')]],
       ['system','系统',[
         tile('设','个人设置','钱包与意愿','id="n2PersonalSettings"'),
