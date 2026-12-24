@@ -664,7 +664,7 @@
     if(kind==='birth'){
       if(!contains(m,actor.id))return bad('只可向自己的家庭提出子女计划。');
       const profiles=spouseIds.map(id=>n2().profile(id));
-      if(profiles.some(p=>p?.sterile||p?.contraceptionUntil>e.state.day))return bad('有一方当前开启了避孕或永久避孕。');
+      if(profiles.some(p=>p?.sterile||(p?.unspokenSecrets||[]).some?.(x=>(x?.text||x)==='天生绝育')||p?.contraceptionUntil>e.state.day))return bad('有一方当前开启了避孕或永久避孕。');
       const mother=[m.male,m.female].find(p=>p.gender==='F');
       return mother?window.SpousePregnancy.start(e,mid,mother.id,{paid:false}):bad('这户家庭不满足当前生育机制。');
     }

@@ -43,7 +43,7 @@
     }
   }
   function canAuto(e,m,roster,previousDay){
-    if(m.forced||hasBarrier(e,m,roster)||row(e,m)?.manualDay===previousDay||
+    if(m.forced||window.A5Free?.holdsSpouse(e,m)||hasBarrier(e,m,roster)||row(e,m)?.manualDay===previousDay||
       people(m).some(p=>p.id===e.state.n2?.actorId||
         p.privateDailyIntimacyPreference===false||(window.TodayPressure?.blocked(e,p)??p.countyHouseholdPressure))||
       ['male','female'].some(role=>m.spouseIntimacyPrefs?.[role]==='no')||

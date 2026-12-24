@@ -116,8 +116,11 @@
     const parts=[gear?'装备 '+gear:'',secret?'私密加成 '+secret:''].filter(Boolean);
     return parts.length?(base+gear+secret)+'（基础 '+base+' + '+parts.join(' + ')+'）':String(base);
   }
+  // 私有属性「天生绝育」：和诊所绝育不同，不能用诊所或沙盒开关恢复，只能移除该属性。
+  const infertile=(id,state=E().state)=>{const list=id&&state?.n2?.profiles?.['p:'+id]?.unspokenSecrets;
+    return Array.isArray(list)&&list.some(x=>(typeof x==='string'?x:x?.text)==='天生绝育');};
   const protectedAt=(id,state=E().state)=>Boolean(id&&state?.n2?.profiles?.['p:'+id]&&
-    (state.n2.profiles['p:'+id].sterile===true||state.n2.profiles['p:'+id].contraceptionUntil>state.day));
+    (infertile(id,state)||state.n2.profiles['p:'+id].sterile===true||state.n2.profiles['p:'+id].contraceptionUntil>state.day));
   const save=()=>{
     if(!E().saveGame())return false;
     try {
@@ -1799,7 +1802,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={withRoster,pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,privateWearDiscount,
+  window.N2={infertile,withRoster,pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,privateWearDiscount,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

@@ -353,14 +353,14 @@
     });
   }
   // 夜话、艳遇和小剧场里的往来写回同一份台账；不存档，由调用方的事务统一保存。
-  function warm(eng,id,value,{intimate:sex=false}={}){
+  function warm(eng,id,value,{intimate:sex=false,quiet=false}={}){
     const t=find(eng,id);if(!t)return false;
     const next=clamp(value),pair=socialPair(eng,...t.participantIds);
     t.affinity=next;
     if(pair)pair.affinity=Math.max(clamp(numeric(pair.affinity)),next);
     if(sex){
       t.intimateCount=Math.min(Number.MAX_SAFE_INTEGER,intimateCount(t)+1);t.intimateLastDay=today(eng);
-      if(!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
+      if(!quiet&&!t.discovered&&!t.nextCheckDay&&stillAtRisk(eng,t).length)t.nextCheckDay=today(eng)+WEEK;
     }
     return true;
   }

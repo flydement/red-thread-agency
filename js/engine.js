@@ -1444,6 +1444,8 @@
       this.refreshAllSceneCandidates();
       this.spawnDailyWalkIns(false);
       window.CountyChronicle.settle(this);
+      // 放在当天所有结算之后，免得刚恢复又被例行衰减扣掉。
+      window.A5Ninja?.dawn(this);
       if(!this.fastForwarding)this.checkStoryEvents();
     }
 
@@ -5892,8 +5894,9 @@
         '偏爱大黑屌',
         '天选小姐之人',
         '超强精力者',
+        '超强忍者',
         '交流王者',
-        ...(person?.age>=18?['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者','我爱汗臭味']:[]),
+        ...(person?.age>=18?['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者','我爱汗臭味','天生绝育']:[]),
         '精打细算',
         '街坊能手',
         '偏爱现任伴侣的私密时光',
@@ -5939,6 +5942,10 @@
         { id: 'extreme_charm', label: '主动坦白 · 原谅概率 95%', adultOnly: true, presetOnly: true, re: /^极限魅魔$/,
           desc: '亲自向当前伴侣主动坦白时，原谅概率提高到 95%；本来就不介意的伴侣仍会原谅。只影响本次坦白，不适用于被动曝光。' },
         { id: 'stamina_reserve', label: '额外精力 +500', desc: '额外精力上限 +500，优先消耗，不叠加。休息、用餐与诊所可恢复；不会解除精力耗尽或濒死。', re: /^超强精力者$/ },
+        { id: 'born_infertile', label: '任何行为均不怀孕', adultOnly: true, presetOnly: true, re: /^天生绝育$/,
+          desc: '参加五十度灰、人体盛宴或任何亲密行为都不会怀孕，也不会让对方怀孕。参加五十度灰时不检查怀孕、绝育和避孕条件；人体盛宴照常拿酬金。已经登记的孕期不受影响。' },
+        { id: 'ninja_recovery', label: '过夜全部恢复', presetOnly: true, re: /^超强忍者$/,
+          desc: '无论当天是什么状态、什么数值，第二天精力（含耗尽和濒死）、健康度、整洁度全部回满，特殊状态清空，当天掉下去的魅力、性感、风骚等能力值也会补回。不影响怀孕、金钱、关系和经历次数。' },
         { id: 'chosen_worker', label: '成人职业专长', desc: '现职为失足妇女时，成人活动费用与精力减半、专属收入翻倍、风骚额外 +100；自然风险降至 1%，不改特殊剧情。', re: /^天选小姐之人$/ },
         { id: 'black_intimacy', label: '私密亲密偏好', desc: '与符合偏好的黑人成年角色自愿亲密，精力消耗减半；作为其有效第三者期间，额外风骚 +5，不叠加。不会改变同意或交流概率。', re: /^偏爱大黑屌$/ },
         { id: 'partner_intimacy', label: '现任伴侣减耗', desc: '与现任成年伴侣单独自愿亲密时，精力消耗减半。', re: /^偏爱现任伴侣的私密时光$/ },
@@ -6128,6 +6135,7 @@
       const key = 'p:' + charId;
       if (!this.state.n2.profiles[key] || typeof this.state.n2.profiles[key] !== 'object') this.state.n2.profiles[key] = {};
       this.state.n2.profiles[key].unspokenSecrets = clean.map(x => ({ ...x }));
+      window.A5Ninja?.learn(this,charId);
       this.saveGame();
       return clean;
     }
@@ -6142,7 +6150,7 @@
       if (this.getUnspokenSecretEffectCatalog().some(e => (e.gender||e.presetOnly) && e.id===explicitEffect && !e.re.test(text)))
         return { ok: false, msg: '这项私有属性须使用对应的预设文字。' };
       const norm = this.normalizeUnspokenSecretEntry({ text, effect: explicitEffect }, target);
-      if (!norm) return { ok: false, msg: ['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者','我爱汗臭味','性开放者'].includes(text)?'这项私有属性仅适用于成年角色。':'这项私有属性仅适用于对应性别的成年角色。' };
+      if (!norm) return { ok: false, msg: ['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者','我爱汗臭味','性开放者','天生绝育'].includes(text)?'这项私有属性仅适用于成年角色。':'这项私有属性仅适用于对应性别的成年角色。' };
       this.syncUnspokenSecrets(charId, [...cur, norm]);
       return { ok: true, msg: `已记下「${text}」· 生效效果：${norm.label}（${norm.desc}）` };
     }

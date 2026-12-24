@@ -51,7 +51,7 @@
   }
   function protection(p){
     const remaining=Math.max(0,(Number(p.contraceptionUntil)||0)-day());
-    return p.sterile?'长期防护已开启':remaining?'暂时防护 · 余 '+remaining+' 天':'未开启防护';
+    return (p.unspokenSecrets||[]).some?.(x=>(x?.text||x)==='天生绝育')?'天生绝育 · 不会怀孕':p.sterile?'长期防护已开启':remaining?'暂时防护 · 余 '+remaining+' 天':'未开启防护';
   }
   function canPay(actor,price){return Number(profile(actor).balance)>=price;}
   function checkout(ui,actor,price){
@@ -1216,7 +1216,7 @@
     const pregNow=isCurrentlyPregnant(eng,actor);
     const sterileNow=p.sterile===true;
     const protNow=Boolean(api()?.protected?.(actor.id));
-    if(pregNow||sterileNow||protNow){
+    if(!api()?.infertile?.(actor.id)&&(pregNow||sterileNow||protNow)){
       reasons.push(pregNow?'当前已怀孕（需处于可怀孕状态）':sterileNow?'当前已绝育（需处于可怀孕状态）':'当前处于避孕保护期（需处于可怀孕状态）');
     }
     const keyWaived=api()?.chosenWorker?.(actor.id)===true;
@@ -1258,8 +1258,8 @@
       '<p class="item-desc">仅限成年角色以精力值换取酬金。精力为 0 时须去华佗诊所使用「恢复大法」；濒死（-100）须先办理「起死回生」。</p>'+
       bonusLine+item(ui,actor,{id:'pawnLabor',label:'劳力换钱',info:'精力 -70',price:0,priceLabel:'+¥500'},blk)+
       item(ui,actor,{id:'pawnBeauty',label:'美丽换钱',info:'精力 −'+api().energyCost(actor.id,10,{bodyActivity:'intimacy'}).cost+' · 卖身次数 +1',price:0,priceLabel:'+'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?2000:1000))},blk)+
-      item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零；专属 5 人次随机分到国人、黑人、白人、同性；卖身次数 +5、人体盛宴场次 +1。仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。',price:0,priceLabel:'最高 +'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?20000:10000))},blk)+
-      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:(fsCheck.keyWaived?'天选小姐之人：无需钥匙，不扣背包库存；':'消耗「道具·性钥匙」×1；')+'卖身 +50、五十度灰 +1；八种类型各 +50，背景白人 +50（项目固定设定）；精力降至 -100（濒死），六项属性归 0，怀孕（父亲未知），性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。'+(fsWarn?' '+fsWarn:''),price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
+      item(ui,actor,{id:'pawnFeast',label:'人体盛宴',info:'精力直接归零；专属 5 人次随机分到国人、黑人、白人、同性；卖身次数 +5、人体盛宴场次 +1。仅未怀孕、未绝育且未避孕的成年女性可同时怀孕并获得酬金。'+(api().infertile?.(actor.id)?'天生绝育：不会怀孕，照常拿酬金。':''),price:0,priceLabel:'最高 +'+cash(adultRevenue(actor,api().hasSuccubusTraining(actor.id)?20000:10000))},blk)+
+      item(ui,actor,{id:'pawnFiftyShades',label:'五十度灰',info:(fsCheck.keyWaived?'天选小姐之人：无需钥匙，不扣背包库存；':'消耗「道具·性钥匙」×1；')+'卖身 +50、五十度灰 +1；八种类型各 +50，背景白人 +50（项目固定设定）；精力降至 -100（濒死），六项属性归 0，'+(api().infertile?.(actor.id)?'天生绝育不会怀孕':'怀孕（父亲未知）')+'，性经历永久固定。无性经历或非失足妇女可享额外加成'+(fsReward.buff?'（当前魅魔培训生效：总收益 ×2）':'')+'。'+(fsWarn?' '+fsWarn:''),price:0,priceLabel:'+'+cash(fsReward.total)},fsBlk)+
       ((sell>0||feast>0||fifty>0)?actions(button('pawnDisclose','向当前伴侣坦白过往（有分手/离婚风险）')):''),root=>{
         listen(root,'pawnLabor',()=>{
           if(!sameActor(actor)){open(ui);return;}
@@ -1325,6 +1325,11 @@
             pawn(ui,{ok:true,msg:`【人体盛宴 · 魅魔培训】免孕检直接入账 +${cash(adultRevenue(actor,20000))}${canPreg?'，已进入怀孕状态（父亲未知）':''}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。${sp.note}${xpNote}`},btnSelector('pawnFeast'));return;
           }
           api().setEnergy(actor.id,0);
+          if(actor.gender==='F'&&api().infertile?.(actor.id)){
+            api().credit(adultRevenue(actor,10000),actor.id);
+            api().save();ui.renderAll?.();
+            pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零，天生绝育，没有怀孕，入账 +${cash(adultRevenue(actor,10000))}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。${xpNote}`},btnSelector('pawnFeast'));return;
+          }
           if(actor.gender!=='F'){
             api().save();ui.renderAll?.();
             pawn(ui,{ok:false,msg:`【人体盛宴】精力已归零，无法通过休息或进食恢复。因角色非女性无法受孕，本次无基础酬金，但卖身次数 +5、人体盛宴次数 +1（卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次），请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));return;
@@ -1372,11 +1377,13 @@
             c.prostitutionCount=prof.sellBodyCount;
             c.fiftyShadesCount=prof.fiftyShadesCount;
             c.charm=0;c.flirt=0;c.appeal=0;c.patience=0;c.lifeSkill=0;c.socialSkill=0;
-            c.isUnmarriedPregnant=true;
-            c.pregnancyFatherId='';
-            c.pregnancyFatherName='未知';
-            c.pregnancyUnknownFather=true;
-            c.pregnancyDueDay=day()+270;
+            if(!api().infertile?.(actor.id)){
+              c.isUnmarriedPregnant=true;
+              c.pregnancyFatherId='';
+              c.pregnancyFatherName='未知';
+              c.pregnancyUnknownFather=true;
+              c.pregnancyDueDay=day()+270;
+            }
           }
           window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFiftyOccurrences,activity:'fifty'});
           api().setEnergy(actor.id,-100);

@@ -139,6 +139,10 @@ echo "Running a5-mood"
 node tests/a5-mood.cjs
 echo "Running a5-free"
 node tests/a5-free.cjs
+echo "Running a5-ninja"
+node tests/a5-ninja.cjs
+echo "Running a5-infertile"
+node tests/a5-infertile.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"

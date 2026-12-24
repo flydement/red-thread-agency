@@ -6642,6 +6642,7 @@
         });
         document.getElementById('n2SbToggleProtect')?.addEventListener('click',()=>{
           const prof=window.N2.profile(n2Actor.id);
+          if(window.N2.infertile(n2Actor.id)){n2Refresh('本人是「天生绝育」，要恢复生育请先移除这条私有属性。');return;}
           if(window.N2.protected(n2Actor.id)){
             prof.sterile=false;prof.contraceptionUntil=0;
             n2Refresh('已解除本人生育保护。');
