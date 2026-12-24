@@ -99,3 +99,12 @@
 - 帮忙、道歉、送礼走 `saveAction`；赴约和取消的记录随行程一起回滚。
 
 检查见 `tests/a5-memory.cjs`（390、320、1280 三种宽度）。
+
+### A5.53 · 关系剧情
+
+- `js/a5Together.js`：条件取自 `M3PartnerInvites.view()` 的普通约会判断，另加出门意愿、身体状况和 A5.52 的生气状态。
+- 纪念日从已有的 `startedDate` / `marriedDate` 推算，不补写旧档；认不出日期就不显示。
+- 约会走完两段才结算，走 `saveAction`；每 3 天一次，相册最多 20 条，记在 `pair.a5Together`。
+- `promoteDatingToMarriage` 把 `a5Together` 带到婚姻记录。
+
+检查见 `tests/a5-together.cjs`（390、320、1280 三种宽度）。

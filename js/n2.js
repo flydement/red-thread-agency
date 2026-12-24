@@ -1245,6 +1245,7 @@
       ['love','感情与关系',[
         window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('约','安排台','约人与互动','data-n2-section="a5-desk"'),
         window.A5AdultDesk?.ageOk(a)&&adultOn&&tile('夜','夜话与邂逅','情侣夜晚、陌生人',go('moments')),
+        window.A5Together?.available()&&tile('念','我们的日子',esc(window.A5Together.summary()),'id="a5TogetherTile"'),
         tile('邀','安排邀约','约日子出门','data-n2-life="invite"'),
         adult&&tile('婚','婚姻与隐情',esc(window.M3Marriage.status()),'data-m3-marriage'),
         window.A5AdultDesk?.ageOk(a)&&tile('邻','友邻与台账',adultOn?'友邻与第三者':'开启成人玩法','data-n2-section="neighbors"'),
@@ -1275,6 +1276,7 @@
     if(done&&!tasks.claimed)return ['todo','今日待办已完成','领取补贴 ¥45'];
     if(plan?.title.startsWith('今天 · 去签到'))return ['calendar',plan.title,plan.note];
     const mail=window.N2Life?.letter?.(id);if(mail)return ['inbox',mail.title,mail.note];
+    const fete=window.A5Together?.due();if(fete)return ['together',fete.label+(fete.last?' · 最后一天':''),'和'+fete.name+'一起过纪念日'];
     const owed=window.A5Memory?.owed();if(owed)return ['sorry','向'+owed.name+'道个歉','上次约好了没去，对方还在生气'];
     if(v&&v.overallCleanliness<50)return ['bathhouse','整洁度偏低，去澡堂',window.N2Street?.bathAdvice?.(id,v).text||'每天可免费冲洗一次'];
     if(energy>0&&energy<30)return ['hongxing','精力不足 30，去饭店','清粥免费，每天最多吃 5 次'];
@@ -1284,6 +1286,7 @@
   }
   function todayGo(ui,to){
     if(to==='todo'){ui.manageSubTab='todo';ui.setTab('manage');}
+    else if(to==='together')window.A5Together.open(ui);
     else if(to==='sorry'){const p=window.A5Memory.owed();if(p)openPeerProfile(ui,p.id);}
     else if(to==='calendar'||to==='inbox')window.N2Life.open(ui,to);
     else if(to==='work')window.N2Work?.open(ui);
@@ -1565,6 +1568,7 @@
       }
     });
     el.querySelectorAll('[data-n2-enable-adult]').forEach(b=>b.onclick=()=>{window.CountyChronicle?.setAdults(E(),true);ui.renderAll();ui.toast('已开启成人关系与家庭剧情。','jade');});
+    el.querySelector('#a5TogetherTile')?.addEventListener('click',()=>window.A5Together.open(ui));
     el.querySelector('#a5NpcTile')?.addEventListener('click',()=>window.A5NpcLife.open(ui));
     el.querySelector('#n2GossipNotebookButton')?.addEventListener('click',()=>window.N2Gossip.notebook(ui));
     el.querySelector('#n2PersonalSettings')?.addEventListener('click',()=>settings(ui));

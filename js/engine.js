@@ -6666,6 +6666,7 @@
           traitHarmony: 14,
           feeCollected: fee,
           monthsMarried: 0,
+          ...(d.a5Together?{a5Together:JSON.parse(JSON.stringify(d.a5Together))}:{}),
           marriedDate: this.getDateString(),
           children: [],
           unrevealedSecrets: [male, female]

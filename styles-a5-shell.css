@@ -217,3 +217,13 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .a5-mood{font-style:normal;padding:1px 8px;border-radius:999px;border:1px solid}
 .a5-mood.is-bad{background:#fbe5e3;color:#8e1b20}.a5-mood.is-good{background:#e2f1ec;color:#1d5a4f}
 .a5-mind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+/* A5.53 我们的日子 */
+.a5-together h3{margin:16px 0 4px}.a5-together button{min-height:44px}
+.a5-tg-day{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:10px 0;padding:12px;border:1px solid #e3d2b4;border-radius:12px;background:#fffaf0}
+.a5-tg-day.is-now{border-color:#b8282d;background:#fdeeea}
+.a5-tg-day .county-choices{flex-basis:100%}.a5-together .county-choices small{display:block;font-size:12px}
+.a5-tg-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px;margin:8px 0}
+.a5-tg-list button{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;text-align:left;border:1px solid #d9c39a;border-radius:10px;background:#fffdf8;color:#2c1a12}
+.a5-tg-list button:disabled{background:#f1ebe0;color:#6b5140}
+.a5-tg-list small{flex-shrink:0;max-width:50%;color:#6b5140}.a5-tg-list i{font-style:normal;font-size:12px;color:#1d5a4f}
+.a5-tg-line{font-size:16px;line-height:1.75}.a5-tg-album{padding-left:18px}
