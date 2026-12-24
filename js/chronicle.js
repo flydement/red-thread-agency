@@ -348,6 +348,7 @@
     if(!ids.includes(ch.id))ids.push(ch.id);
   }
   function leadFromProgram(eng,p) {
+    if(window.A5Residents?.room(eng)<=0)return;
     const ch=eng.generateRandomCharacter(p.scene,{forceRandom:true,forceInternational:p.id==='salon'});
     ch.source=p.name+'回访';ch.walkInType='self';ch.walkInTypeLabel='活动回访';
     eng.state.walkIns.push(ch);

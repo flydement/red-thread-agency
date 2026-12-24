@@ -4,7 +4,7 @@
   const ui=window.GameUI,E=()=>window.GameEngine,LIMIT=5;
   const GROUPS=[['all','全部'],['common','常用'],['people','人物'],['story','剧情'],['time','时间'],['save','存档']];
   const KIND={n2SandboxSection:'common',sbPressureSection:'common',practiceStorySection:'story',practiceOutsideSection:'story',
-    r4AutonomySection:'people',sbSaveControls:'save'};
+    r4AutonomySection:'people',a5ResidentsSection:'people',sbSaveControls:'save'};
   // 这些按钮不改测试档内容，不必留撤销点。
   const SKIP='#closeSbBtn,#rtaPracticeExit,#rtaPracticeCheckpoint,#sbTransferTestSave,#sbExportSave,#r4Pack,#sbPickSaveFile,#r4StorageToggle,#n2SbNeighborhoods,.a5-sb-bar';
   let steps=[],group='all',word='';

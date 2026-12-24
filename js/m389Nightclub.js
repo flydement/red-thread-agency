@@ -151,7 +151,7 @@
       undoHealth=health?.applyBatch(wear)??(()=>{});
       const pregnancy=unprotected?conception(c,qualifying,roster,rng):'';
       for(const [id,cost] of costs)if(cost)N().setEnergy(id,oldEnergy.get(id)-cost);
-      c.p[key]={...r,stage:'done',unprotected,completed,selectedCount:selected.length,partitioned:true,...(pregnancy?{pregnancy}:{})};
+      c.p[key]={...r,stage:'done',unprotected:unprotected&&!(c.e.isSandbox()&&N().contracepted(c.a.id)),completed,selectedCount:selected.length,partitioned:true,...(pregnancy?{pregnancy}:{})};
       window.A5AdultDesk?.noteMain?.(c.a,'nightclub');
       return ok('已完成 '+completed.length+' 位对象的邀约。');
     };

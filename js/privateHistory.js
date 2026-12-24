@@ -80,7 +80,7 @@
     const n=typeof saved==='string'&&/^\d+$/.test(saved)?Number(saved):saved;
     return Number.isFinite(n)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(n))):0;
   };
-  function record(eng,pair,{unprotected=false,activity,automatic=false}={}) {
+  function record(eng,pair,{unprotected,activity,automatic=false}={}) {
     if(!enabled(eng)||!adult(pair?.male)||!adult(pair?.female)||pair.male.id===pair.female.id||pair.forced||window.M386ExperienceDetails?.healthBlock?.(eng,[pair.male,pair.female],{activity,force:unprotected,confirmLow:true,automatic}))return false;
     if(eng.state.dating?.includes(pair))pair.datingIntimacy149=Math.min(Number.MAX_SAFE_INTEGER,datingCount(pair)+1);
     lockPerson(eng,pair.male);
@@ -99,7 +99,7 @@
     return true;
   }
 
-  function recordMany(eng,people,{count=true,actual=false,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts,sessionPeers}={}) {
+  function recordMany(eng,people,{count=true,actual=false,unprotected,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts,sessionPeers}={}) {
     if(!eng||!enabled(eng)||!Array.isArray(people)||people.some(p=>!adult(p)||!p.id)||
       window.M386ExperienceDetails?.healthBlock?.(eng,people,{activity,clubActCounts,force:unprotected&&activity!=='club',occurrences,perPeerOccurrences,confirmLow:true}))return false;
     let any=false;

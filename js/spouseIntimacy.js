@@ -60,7 +60,7 @@
     eng.state.spouseIntimacyCounts=table;
   }
   function record(eng,ctx,mode,automatic=false){
-    if(!ctx.canAct||!window.PrivateHistory.record(eng,ctx.m,{unprotected:mode==='risk',activity:'spouse',automatic}))return null;
+    if(!ctx.canAct||!window.PrivateHistory.record(eng,ctx.m,{unprotected:automatic?undefined:mode==='risk',activity:'spouse',automatic}))return null;
     const {m,affection,satisfaction,compatibility}=ctx;
     const satDelta=compatibility<80?-4:2;
     m.intimacyAffection=clamp(affection+modes[mode].gain);

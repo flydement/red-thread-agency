@@ -49,23 +49,40 @@
     return [...map.values()];
   }
   // 两个人时按关系记到各自的台账和统计；多人和交换统一记在「自由之夜」。
-  function settle(e,a,set,rows,way=''){
+  // 主角愿意怀孕时，这一组里能受孕的一对；对方不愿生育、有避孕或绝育、有亲缘或已有孕期都不算。
+  function fertile(e,a,b){
+    const life=window.FamilyLife,pair=[a,b];
+    if(pair.some(p=>p.childPlanPreference===false||N().protected(p.id))||life.related(e,a.id,b.id))return null;
+    const m=pair.find(life.canStartPregnancy),f=pair.find(life.canFatherBirth);
+    if(!m||!f||m.id===f.id||life.pregnancyOccupied(e,m.id,m)||m!==a&&!N().lookup(m.id))return null;
+    const wed=(e.state.marriages||[]).find(x=>!e.isMarriageArchived(x)&&[x.male?.id,x.female?.id].includes(m.id));
+    return wed&&life.reservedChildren(e,wed)>=4?null:{m,f,couple:wed&&[wed.male.id,wed.female.id].includes(f.id)?wed:null};
+  }
+  const chance=(e,a,sets)=>sets.filter(set=>set.includes(a)).flatMap(set=>set.filter(p=>p!==a)).map(b=>fertile(e,a,b)).filter(Boolean);
+  function conceive(e,hit,anon,rng=Math.random){
+    const {m,f,couple}=hit;if(rng()>=N().ordinaryPregnancyRisk(m,.2))return '';
+    if(couple){window.SpousePregnancy.riskChance(e,couple,[m.id,f.id],()=>0);if(!couple.spousePregnancyPlan)return '';}
+    else if(anon||!N().lookup(f.id))e.state.anonymousPregnancies=[...(e.state.anonymousPregnancies||[]),{motherId:m.id,dueDay:e.state.day+270}];
+    else for(const p of new Set([m,...(window.FamilyLife.roster(e).get(m.id)||[])])){p.isUnmarriedPregnant=true;p.pregnancyDueDay=e.state.day+270;p.premaritalFather={id:f.id,name:f.name};}
+    return m.name+'怀孕了，预产期在 270 天后。';
+  }
+  function settle(e,a,set,rows,way='',unprotected){
     const t=set.length===2&&set[0].id===a.id?rows.find(r=>r.p.id===set[1].id):null,ph=window.PrivateHistory,kind=way==='anon'?'anon':t?.kind;
-    if(kind==='anon')return ph.recordMany(e,set,{activity:'anonymous'});
-    if(kind==='spouse'){if(!ph.record(e,t.row,{activity:'spouse'}))return false;window.SpouseIntimacy.credit(e,t.row);t.row.m34LastIntimacyDay=e.state.day;return true;}
-    if(kind==='dating')return ph.record(e,t.row,{activity:'dating'});
-    if(kind==='companion')return ph.recordMany(e,set,{activity:'companion'})&&window.PrivateCompanion.warm(e,t.row.id,(Number(t.row.affinity)||0)+1,{intimate:true,quiet:true});
-    if(kind==='outside')return ph.recordMany(e,set,{activity:'outside'});
-    if(kind==='neighbor'){if(!ph.recordMany(e,set,{activity:'neighbor'}))return false;if(t.row.status!=='neighbor')t.row.deepCount=(Number(t.row.deepCount)||0)+1;return true;}
-    if(kind==='fling'){if(!ph.recordMany(e,set,{activity:'free'}))return false;e.state.m3Flings=e.state.m3Flings.map(f=>f.leadId===a.id?{...f,nights:(f.nights||0)+1}:f);return true;}
-    return ph.recordMany(e,set,{activity:'free'});
+    if(kind==='anon')return ph.recordMany(e,set,{activity:'anonymous',unprotected});
+    if(kind==='spouse'){if(!ph.record(e,t.row,{activity:'spouse',unprotected}))return false;window.SpouseIntimacy.credit(e,t.row);t.row.m34LastIntimacyDay=e.state.day;return true;}
+    if(kind==='dating')return ph.record(e,t.row,{activity:'dating',unprotected});
+    if(kind==='companion')return ph.recordMany(e,set,{activity:'companion',unprotected})&&window.PrivateCompanion.warm(e,t.row.id,(Number(t.row.affinity)||0)+1,{intimate:true,quiet:true});
+    if(kind==='outside')return ph.recordMany(e,set,{activity:'outside',unprotected});
+    if(kind==='neighbor'){if(!ph.recordMany(e,set,{activity:'neighbor',unprotected}))return false;if(t.row.status!=='neighbor')t.row.deepCount=(Number(t.row.deepCount)||0)+1;return true;}
+    if(kind==='fling'){if(!ph.recordMany(e,set,{activity:'free',unprotected}))return false;e.state.m3Flings=e.state.m3Flings.map(f=>f.leadId===a.id?{...f,nights:(f.nights||0)+1}:f);return true;}
+    return ph.recordMany(e,set,{activity:'free',unprotected});
   }
 
   /* ---------- 沙盒：主角自由模式 ---------- */
   const PICKS=12,CAP=1000,DEFAULT={on:false,who:'',times:2,ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,true]))};
   function config(e=E()){
     const r=e.state.a5Free&&typeof e.state.a5Free==='object'?e.state.a5Free:{};
-    return {on:r.on===true,who:typeof r.who==='string'?r.who:'',times:Number.isSafeInteger(r.times)&&r.times>=0?r.times:DEFAULT.times,tireless:r.tireless===true,
+    return {on:r.on===true,who:typeof r.who==='string'?r.who:'',times:Number.isSafeInteger(r.times)&&r.times>=0?r.times:DEFAULT.times,tireless:r.tireless===true,baby:r.baby===true,
       ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,r.ways?.[k]!==false])),kinds:Object.fromEntries(Object.keys(KINDS).map(k=>[k,r.kinds?.[k]!==false])),
       picks:(Array.isArray(r.picks)?r.picks:[]).filter(x=>typeof x==='string').slice(0,PICKS),only:r.only===true,rest:[10,30,50].includes(r.rest)?r.rest:10,log:(Array.isArray(r.log)?r.log:[]).filter(x=>x&&typeof x.text==='string').slice(0,LOG),
       totals:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.totals?.[k])&&r.totals[k]>0?r.totals[k]:0])),stop:typeof r.stop==='string'?r.stop:'',ticks:typeof r.ticks==='string'?r.ticks:''};
@@ -105,10 +122,14 @@
     const people=uniq(hit.sets.flat()),sick=hurt(e,people);if(sick)return {ok:false,stop:'有人健康度过低，先休息'};
     const q=c.tireless?{costs:[],reason:''}:quote(hit.sets[0],a);if(q.reason||!c.tireless&&N().getEnergy(a.id)-q.costs.reduce((n,c)=>n+c.cost,0)<c.rest)return {ok:false,stop:'主角精力到了保留线（'+c.rest+'），先休息'};
     const body=c.tireless?people.map(p=>{const x=N().profile(p.id);return x&&[x,x.health174===undefined?undefined:structuredClone(x.health174)];}).filter(Boolean):[];
-    for(const set of hit.sets)if(!settle(e,a,set,rows,way))return {ok:false,stop:'这次没有记录成功'};
+    // 接受怀孕时不用安全措施；身体状况不允许的话，这次照常按安全的来。
+    const bare=c.baby&&hit.sets.some(set=>set.includes(a)&&set.some(p=>p.gender!==a.gender))&&!window.M386ExperienceDetails?.healthBlock?.(e,people,{force:true,confirmLow:true});
+    const risky=bare?chance(e,a,hit.sets):[];
+    for(const set of hit.sets)if(!settle(e,a,set,rows,way,bare&&set.includes(a)?true:undefined))return {ok:false,stop:'这次没有记录成功'};
     window.PrivateHistory.chargeEnergy(q);for(const [x,old] of body)if(old===undefined)delete x.health174;else x.health174=old;
+    const born=risky.length?conceive(e,risky[hash(key+':baby')%risky.length],way==='anon'):'';
     const names=way==='anon'?'匿名者':hit.who.map(p=>p.name).join('、'),lines=WAYS[way].lines;
-    return {ok:true,text:fill(lines[hash(key)%lines.length],a.name,names,window.GAME_CONFIG.SCENES[e.state.currentScene]?.shortName||'街角'),names,kind:way==='anon'?'匿名者':hit.sets.length===1&&hit.who.length===1?KINDS[rows.find(t=>t.p.id===hit.who[0].id).kind]:WAYS[way].name,count:people.length};
+    return {ok:true,text:fill(lines[hash(key)%lines.length],a.name,names,window.GAME_CONFIG.SCENES[e.state.currentScene]?.shortName||'街角')+born,born,names,kind:way==='anon'?'匿名者':hit.sets.length===1&&hit.who.length===1?KINDS[rows.find(t=>t.p.id===hit.who[0].id).kind]:WAYS[way].name,count:people.length};
   }
   // 每次推进时段前调用。每个时段只结算一次，读档或重复调用不会多记。
   function tick(e=E()){
@@ -119,10 +140,10 @@
     let done=0,stop=window.A5Trip?.block(a.id)||'';
     for(let i=0;i<n&&!stop;i++){
       const from=hash('way:'+stamp+':'+i+':'+a.id)%ways.length;let hit=null;
-      for(let j=0;j<ways.length&&!hit&&!stop;j++){const w=ways[(from+j)%ways.length],r=act(e,a,w,stamp+':'+i+':'+w,rows,c);if(r.ok){hit=r;totals[w]++;log.unshift({day:s.day,period:k,way:w,text:r.text,names:r.names,kind:r.kind});}else if(r.stop)stop=r.stop;}
+      for(let j=0;j<ways.length&&!hit&&!stop;j++){const w=ways[(from+j)%ways.length],r=act(e,a,w,stamp+':'+i+':'+w,rows,c);if(r.ok){hit=r;if(r.born)e.emit?.('toast',{type:'jade',text:r.born});totals[w]++;log.unshift({day:s.day,period:k,way:w,text:r.text,names:r.names,kind:r.kind});}else if(r.stop)stop=r.stop;}
       if(hit)done++;else if(!stop)stop=c.sick?'健康度不够了，先休息或去诊所':'没有合适又愿意的人，换个时段再看';
     }
-    s.a5Free={on:true,who:c.who,times:c.times,ways:c.ways,kinds:c.kinds,picks:c.picks,only:c.only,rest:c.rest,tireless:c.tireless,log:log.slice(0,LOG),totals,stop,ticks:stamp};
+    s.a5Free={on:true,who:c.who,times:c.times,ways:c.ways,kinds:c.kinds,picks:c.picks,only:c.only,rest:c.rest,tireless:c.tireless,baby:c.baby,log:log.slice(0,LOG),totals,stop,ticks:stamp};
     if(done)e.emit?.('toast',{type:'info',text:a.name+'的自由之夜：这个时段 '+done+' 次。'});
     return done;
   }
@@ -192,6 +213,7 @@
       '<h4>指定人物（可多选，最多 '+PICKS+' 位）</h4><div class="a5-free-guests">'+(near.slice(pk*6,pk*6+6).map(t=>'<label class="county-opt"><input type="checkbox" data-free-pick="'+esc(t.p.id)+'" '+(f.picks.includes(t.p.id)?'checked':'')+'> '+esc(t.p.name)+'<small>'+KINDS[t.kind]+'</small></label>').join('')||'<p class="item-desc">暂时没有合适的熟人。</p>')+'</div>'+
       (pp>1?'<div class="a5-free-page"><button type="button" class="btn-subtle" data-free-pp="'+(pk-1)+'" '+(pk?'':'disabled')+'>上一页</button><span>'+(pk+1)+' / '+pp+'</span><button type="button" class="btn-subtle" data-free-pp="'+(pk+1)+'" '+(pk<pp-1?'':'disabled')+'>下一页</button></div>':'')+
       '<label class="county-opt"><input type="checkbox" data-free-only '+(f.only?'checked':'')+'> 只约指定的人<small>不勾则优先约他们，已指定 '+f.picks.length+' 位</small></label>'+
+      '<h4>怀孕</h4><label class="county-opt"><input type="checkbox" data-free-baby '+(f.baby?'checked':'')+'> 主动接受怀孕<small>'+(N().protected(c.a.id)?'主角现在有避孕或绝育，不会怀孕':'默认不会怀孕。勾选后每次都不用安全措施，约 20% 可能怀孕；对方也要愿意生育')+'</small></label>'+
       '<h4>方式（可多选）</h4><div class="a5-free-ways">'+
       Object.entries(WAYS).filter(([k])=>k!=='anon').map(([k,w])=>'<label class="county-opt"><input type="checkbox" data-free-way="'+k+'" '+(f.ways[k]?'checked':'')+'> '+w.name+'<small>'+w.note+' · 共 '+f.totals[k]+' 次</small></label>').join('')+'</div>'+
       '<button type="button" class="btn-primary" data-free-on>'+(f.on?'关闭自由模式':'开启自由模式')+'</button>'+(f.on&&f.who!==c.a.id?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.stop?'<p class="item-desc">上个时段：'+esc(f.stop)+'。</p>':'')+
@@ -221,6 +243,7 @@
     bind('[data-free-times]','onchange',x=>done(setup({times:Number(x.value)>0?Number(x.value):NaN}),{auto:true}));
     bind('[data-free-endless]','onchange',x=>done(setup({times:x.checked?0:DEFAULT.times}),{auto:true}));
     bind('[data-free-tireless]','onchange',x=>done(setup({tireless:x.checked}),{auto:true}));
+    bind('[data-free-baby]','onchange',x=>done(setup({baby:x.checked}),{auto:true}));
     bind('[data-free-way]','onchange',x=>done(setup({ways:{[x.dataset.freeWay]:x.checked}}),{auto:true}));
   }
   window.A5Free=Object.freeze({WAYS,KINDS,GAMES,holdsSpouse,ties:()=>{const c=view();return c?ties(c.e,c.a):[];},config,setup,tick,available,summary,guests:()=>{const c=view();return c?guests(c):[];},rounds:(game,ids)=>{const c=view();return rounds(c,game,party(c,game,ids));},finish,render});

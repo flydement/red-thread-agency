@@ -15,7 +15,15 @@
   const copy=value=>JSON.parse(JSON.stringify(value));
   const fail=msg=>({ok:false,msg});
   function getForPerson(eng,id){return rows(eng).find(r=>r?.person?.id===id);}
+  // 沙盒里意外离世或搬离县城的人物：和出家一样，不再出现在任何名单里。
+  const gone=(eng,id)=>Boolean(id&&eng?.state?.a5Departed&&Object.hasOwn(eng.state.a5Departed,id));
+  const LEAVE=Object.freeze({
+    ordained:{marry:'一方出家，双方结束婚姻',date:'一方出家，双方结束交往',report:'一方出家',back:'原配出家，恢复单身',detach:'monastic'},
+    dead:{marry:'配偶离世',date:'恋人离世',back:'丧偶后重新登记',detach:'bereavement',widow:true},
+    moved:{marry:'一方搬离县城，双方离婚',date:'一方搬离县城，双方分手',report:'一方搬离县城',back:'一方搬离，恢复单身',detach:'divorce'}
+  });
   function isUnavailable(eng,id){
+    if(gone(eng,id))return true;
     const row=getForPerson(eng,id);
     return Boolean(row&&['ordained','reborn'].includes(row.stage));
   }
@@ -51,11 +59,11 @@
     delete member.countyHouseholdPressure;
     if(existing)members.splice(i,1,member);else members.unshift(member);
   }
-  function endCurrentMarriage(eng,m,row){
+  function endCurrentMarriage(eng,m,row,words=LEAVE.ordained){
     const s=eng.state,id=row.person.id,was=m.male.id===id?m.male:m.female,other=was===m.male?m.female:m.male;
     remember(row,'原配偶',other,eng);
     const years=Math.floor((m.monthsMarried||0)/12);
-    const reason='一方出家，双方结束婚姻';
+    const reason=words.marry;
     if(typeof eng.recordExPartner==='function'){
       const detail={relationType:'spouse',yearsMarried:years};
       eng.recordExPartner(row.person,other,reason,detail);
@@ -64,18 +72,23 @@
     window.FamilyGrowth.syncHousehold(m);
     const custody=Object.fromEntries(window.ChildCustody.choices(eng,m).map(choice=>[choice.key,other.id]));
     window.ChildCustody.recordSplit(eng,m,custody);
-    window.SpousePregnancy.detachOnDivorce(eng,m,'monastic');
+    window.SpousePregnancy.detachOnDivorce(eng,m,words.detach);
     window.HouseholdRelations.endMarriage(eng,m);
     s.marriages=s.marriages.filter(x=>x!==m);
-    if(s.stats)s.stats.divorces=(s.stats.divorces||0)+1;
-    window.M3MonthlyReport?.noteDivorce(s,'一方出家');
-    row.person.marital='离异';row.person.marriageCount=Math.max(1,row.person.marriageCount||0);
-    other.marital='离异';other.marriageCount=Math.max(1,other.marriageCount||0);
-    restoreMember(eng,other,'原配出家，恢复单身');
+    if(words.widow){
+      if(s.stats)s.stats.bereavements=(s.stats.bereavements||0)+1;
+    }else{
+      if(s.stats)s.stats.divorces=(s.stats.divorces||0)+1;
+      window.M3MonthlyReport?.noteDivorce(s,words.report);
+      row.person.marital='离异';
+    }
+    row.person.marriageCount=Math.max(1,row.person.marriageCount||0);
+    other.marital=words.widow?'丧偶':'离异';other.marriageCount=Math.max(1,other.marriageCount||0);
+    restoreMember(eng,other,words.back);
   }
-  function endPairs(eng,row){
+  function endPairs(eng,row,words=LEAVE.ordained){
     const s=eng.state,id=row.person.id;
-    for(const m of read(s.marriages).filter(m=>m&&!eng.isMarriageArchived(m)&&same(m,id)))endCurrentMarriage(eng,m,row);
+    for(const m of read(s.marriages).filter(m=>m&&!eng.isMarriageArchived(m)&&same(m,id)))endCurrentMarriage(eng,m,row,words);
     for(const [key,label] of [['dating','原交往'],['friends','原朋友']]){
       const ended=read(s[key]).filter(r=>same(r,id));
       if(ended.length)s[key]=s[key].filter(r=>!ended.includes(r));
@@ -83,9 +96,9 @@
         const other=r.male?.id===id?r.female:r.male;
         remember(row,label,other,eng);
         if(other&&key==='dating'&&typeof eng.recordExPartner==='function'){
-          eng.recordExPartner(other,row.person,'一方出家，双方结束交往');
-          eng.recordExPartner(row.person,other,'一方出家，双方结束交往');
-          if(s.stats)s.stats.breakups=(s.stats.breakups||0)+1;
+          eng.recordExPartner(other,row.person,words.date);
+          eng.recordExPartner(row.person,other,words.date);
+          if(s.stats&&!words.widow)s.stats.breakups=(s.stats.breakups||0)+1;
         }
         restoreMember(eng,other,'原关系归档，恢复单身');
       }
@@ -163,6 +176,41 @@
     eng.saveGame();
     return {ok:true,id:row.id,msg:`${p.name}已出家，现有伴侣关系已结束，其余台账只保留历史。`};
   }
+  // 离开县城的记录：清掉约定、邂逅和由离开者怀着的孕期，其他人的历史都保留。
+  function clearPlans(eng,ids){
+    const s=eng.state,has=id=>ids.includes(id);
+    if(Array.isArray(s.n2Outings))s.n2Outings=s.n2Outings.filter(r=>!(r&&['invited','accepted'].includes(r.status)&&(has(r.from)||has(r.to))));
+    if(Array.isArray(s.m334TeaEvenings))s.m334TeaEvenings=s.m334TeaEvenings.filter(r=>!(r?.day>=s.day&&r.ids?.some(has)));
+    if(Array.isArray(s.m3Flings))s.m3Flings=s.m3Flings.filter(f=>!has(f?.leadId)&&!has(f?.stranger?.id));
+    for(const key of ['anonymousPregnancies','householdPregnancies'])if(Array.isArray(s[key]))s[key]=s[key].filter(p=>!has(p?.motherId));
+    for(const id of ids)window.SpousePregnancy.motherDied(eng,id);
+    for(const r of read(s.secretFamilyRecords))if(r?.status==='pending'&&has(r.parentIds?.[0]))r.status='canceled';
+    // 未成年子女改由还在县城的另一位家长照顾；没有的话记为亲友照护。
+    for(const r of read(s.childLifeArchive)){
+      const child=r?.child;if(!child||!has(child.custodianId))continue;
+      const next=read(r.parents).find(p=>p?.id&&!has(p.id)&&!isUnavailable(eng,p.id)&&eng.findCharacterTarget(p.id)?.char);
+      if(next){child.custodianId=next.id;child.custodianName=next.name;}else child.custodianName='亲友';
+    }
+  }
+  // kind: dead 离世，moved 搬离。together=true 时夫妻一起走，婚姻不算离婚。
+  function depart(eng,id,kind,{together=false}={}){
+    const words=kind==='dead'?LEAVE.dead:kind==='moved'?LEAVE.moved:null,s=eng.state;
+    if(!words||!eng.isSandbox?.())return fail('只在沙盒里使用。');
+    const index=candidateIndex(eng),p=index.get(id);if(!p)return fail('这位人物已经不在县城。');
+    const home=together&&kind==='moved'?read(s.marriages).find(m=>m&&!eng.isMarriageArchived(m)&&same(m,id)):null;
+    const people=home?[home.male,home.female]:[p],ids=people.map(x=>x.id),kids=home?read(home.children).filter(c=>c&&eng.getChildAgeMonths(c)<216).length:0;
+    if(ids.includes(s.n2?.actorId))return fail('正在扮演的人物不会离开。');
+    const rows=people.map(x=>({person:copy(x),archivedRelations:[]}));
+    const table=s.a5Departed&&typeof s.a5Departed==='object'&&!Array.isArray(s.a5Departed)?s.a5Departed:{};
+    s.a5Departed={...table,...Object.fromEntries(people.map(x=>[x.id,{name:x.name,gender:x.gender,age:x.age,kind,day:day(eng),...(home?{family:home.id}:{})}]))};
+    for(const row of rows)archiveOutside(eng,row);
+    if(home){window.HouseholdRelations.endMarriage(eng,home);s.marriages=s.marriages.filter(m=>m!==home);}
+    for(const row of rows){endPairs(eng,row,words);closeLedgers(eng,row,index);}
+    clearPlans(eng,ids);
+    for(const x of ids)eject(eng,x);
+    window.R4Index?.invalidate?.(eng);
+    return {ok:true,ids,names:people.map(x=>x.name),kids,family:Boolean(home)};
+  }
   const byRow=(eng,id)=>rows(eng).find(row=>row?.id===id);
   function practice(eng,id,kind,{rng=Math.random}={}){
     const row=byRow(eng,id),ritual=Object.hasOwn(rituals,kind)?rituals[kind]:null;
@@ -217,5 +265,5 @@
     return {candidates,rows:ledgerRows(eng,actorId),limits};
   }
   const count=(eng,actorId='')=>ledgerRows(eng,actorId).length;
-  window.MonasticLife={count,snapshot,enter,practice,milestone,isUnavailable,birthPeople,limits,rituals};
+  window.MonasticLife={depart,count,snapshot,enter,practice,milestone,isUnavailable,birthPeople,limits,rituals};
 })();
