@@ -113,6 +113,8 @@ echo "Running a5-home-first"
 node tests/a5-home-first.cjs
 echo "Running a5-todo-return"
 node tests/a5-todo-return.cjs
+echo "Running a5-sandbox-console"
+node tests/a5-sandbox-console.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"
