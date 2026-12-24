@@ -17,3 +17,14 @@
 .a5e-auto select{min-height:44px;padding:0 10px;border:1px solid #cdb78f;border-radius:9px;background:#fff;color:#33271d;font-size:16px}
 .a5e-auto small{color:#5f5142;line-height:1.5}
 .a5e-auto .a5e-last{padding-top:8px;border-top:1px dashed #cdb78f;color:#1f5e47;font-weight:600}
+/* A5.55 各店情况与帮工分工 */
+.a5e-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;margin:8px 0}
+.a5e-overview div{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:10px;background:#f6edda;font-size:14px;line-height:1.45}
+.a5e-overview strong{flex:none;color:#2c1a12}.a5e-overview span{text-align:right;color:#5f5142}
+.a5e-duty{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.a5e-duty p,.a5e-duty>small{grid-column:1/-1;margin:0;color:#5f5142}
+.a5e-duty button{display:grid;gap:3px;min-height:64px;padding:10px 12px;border:1px solid #cdb78f;border-radius:12px;background:#fffdf6;color:#2c1a12;text-align:left;white-space:normal}
+.a5e-duty button small{color:#5f5142;font-size:13px;line-height:1.45}
+.a5e-duty button[aria-pressed=true]{background:#962d2d;border-color:#7d1f24;color:#fff}.a5e-duty button[aria-pressed=true] small{color:#fbe9e2}
+.a5e-duty button:disabled{opacity:1;background:#efe8da;color:#6b5e50}
+@media(max-width:340px){.a5e-duty{grid-template-columns:1fr}}
