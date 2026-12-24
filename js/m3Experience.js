@@ -135,14 +135,15 @@
     const unprotected=risk>q.disclosedUnprotected?min(total,risk-q.disclosedUnprotected):0n;
     return Number(unprotected*1000n/total)/1000;
   }
-  function record(e,people,{countForRank=true,unprotected=false,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts,sessionPeers}={}){
+  function record(e,people,{countForRank=true,unprotected:asked,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts,sessionPeers}={}){
     if(!enabled(e)||!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return;
     if(!Number.isSafeInteger(perPeerOccurrences)||perPeerOccurrences<1||perPeerOccurrences>occurrences)return;
     const increment=BigInt(occurrences),peerIncrement=BigInt(perPeerOccurrences),unique=new Map();
     for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
     if(unique.size!==new Set(people.map(p=>p?.id)).size)return;
     const participants=[...unique.values()];
-    if(window.M386ExperienceDetails?.healthBlock?.(e,participants,{activity,clubActCounts,force:unprotected&&activity!=='club'}))return;
+    if(window.M386ExperienceDetails?.healthBlock?.(e,participants,{activity,clubActCounts,force:asked===true&&activity!=='club'}))return;
+    const unprotected=window.A5Residents?window.A5Residents.unsafe(e,participants,asked):asked===true;
     const quality=window.M3115IntimacyQuality?.makeSession(e,participants,activity,occurrences);
     const harmonies=new Map();
     const onPair=(a,b,types,qty=1)=>{

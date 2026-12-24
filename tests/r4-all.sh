@@ -145,6 +145,8 @@ echo "Running a5-infertile"
 node tests/a5-infertile.cjs
 echo "Running a5-letter-due"
 node tests/a5-letter-due.cjs
+echo "Running a5-residents"
+node tests/a5-residents.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"

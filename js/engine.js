@@ -1210,7 +1210,8 @@
       const count = isFirstDay ? 2 : clamp(1 + repTier.walkInBonus + (Math.random() < 0.45 ? 1 : 0) + trendGuests, 1, maxCap + Math.max(0, trendGuests));
 
       const walkIns = [];
-      for (let i = 0; i < count; i++) {
+      const places = isFirstDay ? count : Math.min(count, window.A5Residents?.room(this, 'walkIns') ?? count);
+      for (let i = 0; i < places; i++) {
         const sceneSeed = pick(['market', 'park', 'milktea', 'teachers']);
         const ch = this.generateRandomCharacter(sceneSeed, { forceRandom: !isFirstDay && Math.random() < 0.65 });
         const roll = Math.random();
@@ -1268,7 +1269,11 @@
       const recentLooks=new Set(previous.map(p=>p.look?.templateId).filter(Boolean));
       const list=window.R4TownSchedule?.retain(this,sceneId,previous,count)||[];
       const shown=new Set(list.map(p=>p.look?.templateId).filter(Boolean));
+      const room=window.A5Residents?.room(this,sceneId)??Infinity;
+      const stay=room<count?window.A5Residents.stay(this,previous,list):[];
       for (let i = list.length; i < count; i++) {
+        // 沙盒人数到了上限：原来的路人留下，不再生成新面孔。
+        if(i>=room){if(!stay.length)break;list.push(stay.shift());continue;}
         const char=this.generateRandomCharacter(sceneId, { streetEncounter:true,scheduleStreet:true,
           skipLocalStreetCareer:shown.has(sc.localStreetCareer?.template) });
         window.PortraitEngine?.rotateStreetPortrait?.(char,recentLooks,shown);
@@ -1445,6 +1450,7 @@
       this.spawnDailyWalkIns(false);
       window.CountyChronicle.settle(this);
       // 放在当天所有结算之后，免得刚恢复又被例行衰减扣掉。
+      window.A5Residents?.dawn(this);
       window.A5Ninja?.dawn(this);
       if(!this.fastForwarding)this.checkStoryEvents();
     }
@@ -2184,6 +2190,7 @@
         if (scState.npcFavor < 25) {
           return { ok: false, msg: `与${kn.name}好感度还不够（需 ≥25，当前 ${scState.npcFavor}），先送份小礼或帮个忙混熟吧！` };
         }
+        if (window.A5Residents?.room(this) <= 0) return { ok: false, msg: window.A5Residents.FULL };
         const highQ = scState.npcFavor >= 55;
         const prospect = this.generateRandomCharacter(sceneId, { highQuality: highQ });
         prospect.greeted = true;
@@ -4258,7 +4265,7 @@
           this.state.skills.insight = clamp(this.state.skills.insight + 1, 1, 100);
 
           // 口碑涟漪概率直接吸引一位亲友转介绍登门！
-          if (Math.random() < 0.65) {
+          if (Math.random() < 0.65 && !(window.A5Residents?.room(this) <= 0)) {
             const refGuest = this.generateRandomCharacter(pick(['park', 'teachers', 'milktea']), { highQuality: true });
             refGuest.walkInType = 'referral';
             refGuest.walkInTypeLabel = '喜酒亲友转介绍';
@@ -9569,6 +9576,8 @@
       const cd = this.state.activityCooldowns[actId] || 0;
       if (cd > 0) return { ok: false, msg: `活动筹备冷却中（还需 ${cd} 天）` };
 
+      if (window.A5Residents?.room(this) <= 0) return { ok: false, msg: window.A5Residents.FULL };
+
       const hasPlanner = this.state.staff.includes('planner');
       const finalCost = hasPlanner ? Math.round(act.cost * 0.75) : act.cost;
       if (this.state.money < finalCost) return { ok: false, msg: `经费不足 ¥${finalCost}` };
@@ -9577,7 +9586,7 @@
       this.state.stats.totalExpense += finalCost;
       this.state.activityCooldowns[actId] = act.cooldownDays;
 
-      const count = randInt(act.newCount[0], act.newCount[1]) + (hasPlanner ? 1 : 0);
+      const count = Math.min(randInt(act.newCount[0], act.newCount[1]) + (hasPlanner ? 1 : 0), window.A5Residents?.room(this) ?? Infinity);
       const addedNames = [];
       for (let i = 0; i < count; i++) {
         const sceneSeed = act.seniorFocus ? 'mahjong' : (act.highQuality ? 'teachers' : pick(['milktea', 'park', 'station']));
