@@ -136,3 +136,4 @@
 #m3Board .r4101-save-status{display:grid;gap:.25rem;padding:.65rem;border-radius:10px;border:1px solid #d8ba9d;background:#f8e9d9;color:#764026}
 #m3Board .r4101-save-status[data-state=ok]{border-color:#b4c9b4;background:#eaf2e7;color:#2c5945}
 #m3Board .r4101-save-status small{font-size:.8rem;line-height:1.4}
+.r494-care{border-left:4px solid #b8252a}.r494-care .btn-primary{width:100%}.r494-idle>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#5a463a}

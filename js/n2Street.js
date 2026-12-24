@@ -191,7 +191,7 @@
   function recoveryGuide(ui,actor){
     const e=window.GameEngine,h=window.M3174ProfileHealth;if(!h)return '';
     const id=actor.id,v=h.read(e,id),energy=api().getEnergy(id),cap=energyCap(id);
-    const conditions=profile(actor).health174?.conditions||{};
+    const conditions=profile(actor).health174?.conditions||{},care=adult(actor)?h.clinicConsult?.(e,id):null;
     const low=v.parts.filter(p=>p.value<100),dirty=v.parts.filter(p=>p.cleanliness<100);
     const status=(label,score,max,hint,id)=>'<div class="r494-vital"><strong>'+safe(ui,label)+'</strong><b>'+score+'/'+max+'</b>'+
       '<progress value="'+Math.max(0,score)+'" max="'+max+'" aria-label="'+safe(ui,label)+'"></progress><small>'+safe(ui,hint)+'</small>'+
@@ -201,9 +201,10 @@
       return '<tr><th scope="row">'+safe(ui,part.label)+'</th><td>'+part.value+'</td><td>'+part.cleanliness+'</td><td>'+safe(ui,blocked?'诊所专项检查':part.value<100?'二楼保养':part.cleanliness<100?'澡堂清洁':'已满')+'</td></tr>';
     }).join('');
     return '<section class="r494-recovery" aria-labelledby="r494-recovery-title"><h3 id="r494-recovery-title">状态恢复指南</h3>'+
-      '<div class="r494-vitals">'+status('精力',energy,cap,energy<0?'先诊所恢复':'饭店、休息或诊所',energy<0?'recovery-clinic-energy':'recovery-food')+
+      '<div class="r494-vitals">'+status('精力',energy,cap,energy<0?'濒死：先到诊所办理起死回生 '+cash(terms.revive.price):energy===0?'吃饭和休息已无效，到诊所办理恢复大法 '+cash(terms.recovery.price):'饭店、休息或诊所',energy<=0?'recovery-clinic-energy':'recovery-food')+
       status('个人健康度',v.overall,100,v.overall===0?'先办理健康修复':v.overall===100?'个人健康度已满':'诊所全身调理','recovery-clinic')+
       status('个人整洁度',v.overallCleanliness,100,bathAdvice(id,v).text,'recovery-bath')+'</div>'+
+      (care?.items.length?'<div class="county-plan r494-care"><strong>需要治疗 '+care.items.length+' 项</strong><p class="item-desc">'+safe(ui,care.items.map(x=>x.label+' 剩 '+x.remaining+(x.consecutive?' 天':' 次')).join('、'))+'</p><p class="item-desc">全部治好约 '+cash(care.estTotalCost)+'。</p>'+button('recovery-clinic-care','去诊所治疗',true)+'</div>':'')+
       '<details><summary>各部位状态 · 健康未满 '+low.length+' 处 · 整洁未满 '+dirty.length+' 处</summary>'+
       '<table class="r494-status-table"><thead><tr><th scope="col">部位</th><th scope="col">健康</th><th scope="col">整洁</th><th scope="col">建议</th></tr></thead><tbody>'+rows+'</tbody></table>'+
       '<p class="item-desc">部位健康归零或有特殊状态时，需要先走相应诊所流程；普通保养不代替治疗。</p></details></section>';
@@ -262,6 +263,7 @@
         };
         const guideState=window.GameEngine.state,guideGuard=fn=>()=>{if(root.isConnected&&sameActor(actor)&&window.GameEngine.state===guideState)fn();};
         listen(root,'recovery-clinic',guideGuard(()=>clinic(ui)));
+        listen(root,'recovery-clinic-care',guideGuard(()=>clinic(ui)));
         listen(root,'recovery-clinic-energy',guideGuard(()=>clinic(ui)));
         listen(root,'recovery-bath',guideGuard(guardShop(()=>bathhouse(ui))));
         listen(root,'recovery-food',guideGuard(guardShop(()=>hongxing(ui))));
@@ -717,7 +719,9 @@
       wholeScore()>=100?'个人健康度已满，不必付费。':'');
     const wellness={id:'whole-wellness',label:'全身调理',price:100,walletSource:'personal',
       info:'个人健康度 '+wholeScore()+' → '+Math.min(100,wholeScore()+20)+' / 100。仅恢复个人整体健康度，不改变部位、整洁度或特殊状态。'};
-    const genericParts=[...(currentHealth?.overall===0?[{id:'overall',label:'个人',value:0}]:[]),...(currentHealth?.parts||[])].filter(part=>part.value===0&&(part.id!=='pelvis'||actor.gender!=='F'));
+    const genericParts=[...(currentHealth?.overall===0?[{id:'overall',label:'个人',value:0}]:[]),...(currentHealth?.parts||[])].filter(part=>part.value===0&&(part.id!=='pelvis'||actor.gender!=='F')&&
+      // 有专项疗程的部位只列在「特殊状态与疗程」里，不再放一个点不了的价格。
+      (part.id==='overall'||!health?.specialRepairReason?.(e,actor.id,part.id)));
     const genericRows=genericParts.map(part=>({id:'repair-'+part.id,part:part.id,label:part.label+'健康修复',price:200,
       walletSource:'personal',info:'健康度 0 → 60。个人钱包支付，只恢复这一部位，不改变整洁度。'}));
     const genericReason=row=>ageReason||(health?.specialRepairReason?.(e,actor.id,row.part)||'')||
@@ -725,17 +729,20 @@
     const clinicRows=(health?.clinicTreatments||[]).map(service=>({
       id:'clinic-treatment-'+service.id,serviceId:service.id,label:service.label,price:service.price,walletSource:'personal',
       priceLabel:service.price===0?'免费':cash(service.price)+(service.days>1?'/ 次':''),
-      info:health.clinicProgress(e,actor.id,service.id)||
-        (service.days>1?'游戏内疗程共 '+service.days+' 次。':'用于处理对应的游戏内特殊状态。')
+      info:(health.clinicProgress(e,actor.id,service.id)||(service.days>1?'共 '+service.days+(service.consecutive?' 天，须连续治疗。':' 次。'):''))+
+        (service.price&&service.days>1?'合计 '+cash(service.price*service.days)+'。':'')+health.clinicEffect(service.id)
     }));
     const clinicReason=row=>ageReason||health.clinicReason(e,actor.id,row.serviceId);
+    const clinicOn=row=>Boolean(!ageReason&&health.clinicReason(e,actor.id,row.serviceId)!=='当前没有对应的特殊状态。');
+    const clinicNeeded=clinicRows.filter(clinicOn),clinicIdle=clinicRows.filter(row=>!clinicOn(row));
 
     const consult=adult(actor)&&health?.clinicConsult?health.clinicConsult(e,actor.id):{items:[],toAdd:[],dailyCost:0,estTotalCost:0,maxDays:0};
     const activePlan=adult(actor)&&health?.activeClinicState?health.activeClinicState(e,actor.id):{items:[],count:0,maxRemaining:0,pendingToday:[],todayCost:0,doneToday:false};
     const consultSummaryHtml=consult.items.length
-      ?'<ul class="item-desc" style="margin:6px 0;padding-left:18px;">'+consult.items.map(it=>'<li>'+safe(ui,it.label)+' · 剩 '+it.remaining+' / '+it.days+' 天 · '+(it.price===0?'免费':cash(it.price)+'/次')+(it.inQueue?'（已在疗程）':'')+'</li>').join('')+'</ul>'+
+      ?'<ul class="item-desc" style="margin:6px 0;padding-left:18px;">'+consult.items.map(it=>'<li>'+safe(ui,it.label)+' · 剩 '+it.remaining+' / '+it.days+(it.consecutive||it.days===1?' 天 · ':' 次 · ')+(it.price===0?'免费':cash(it.price)+'/次')+(it.inQueue?'（已在疗程）':'')+'</li>').join('')+'</ul>'+
         '<p class="item-desc">最长疗程 '+consult.maxDays+' 天 · 单日预估 '+cash(consult.dailyCost)+' · 剩余总计约 '+cash(consult.estTotalCost)+'</p>'+
-        (consult.toAdd.length?'<button type="button" class="btn-primary" data-clinic-submit-plan>一键提交治疗方案（'+consult.toAdd.length+' 项）</button>':'<p class="item-desc">匹配项目已全部在治疗队列中。</p>')
+        (consult.toAdd.length?'<button type="button" class="btn-primary" data-clinic-submit-plan>一键提交治疗方案（'+consult.toAdd.length+' 项）</button>':'<p class="item-desc">匹配项目已全部在治疗队列中。</p>')+
+        '<p class="item-desc">每项每天只收一次费'+(consult.items.some(x=>x.consecutive&&x.days>1)?'；连续疗程漏一天要从头开始':'')+'。</p>'
       :'<p class="item-desc">当前未检出需要华佗诊所疗程处理的特殊状态或归零部位。</p>';
     const autoConsultBox=adult(actor)?'<section class="county-plan" id="m32187ClinicFlow" style="display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;box-sizing:border-box;">'+
       '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">'+
@@ -750,13 +757,14 @@
       '<section class="r493-wellness"><div><strong>个人健康度 '+wholeScore()+'/100</strong><progress max="100" value="'+wholeScore()+'" aria-label="个人健康度"></progress></div>'+item(ui,actor,wellness,wellnessReason())+'</section>'+
       autoConsultBox+
       catalogSection('clinic-energy','急救与精力恢复',
-        item(ui,actor,terms.revive,reviveReason)+item(ui,actor,terms.recovery,recoveryReason))+
+        item(ui,actor,terms.revive,reviveReason)+item(ui,actor,{...terms.recovery,info:'精力 '+curEnergy+' → '+energyCap(actor.id)+'，一次回满。不改变健康度和特殊状态。'},recoveryReason))+
       (actor.gender==='F'||genericRows.length?catalogSection('clinic-parts','部位健康修复',
         (actor.gender==='F'?item(ui,actor,{...terms.pelvicRepair,info:'个人钱包支付。阴部健康度 '+(health?.pelvicScore(e,actor.id)??100)+
           '/100 → '+Math.max(60,health?.pelvicScore(e,actor.id)??100)+'/100，清除对应撕裂状态。不改变整洁度。'},repairReason):'')+
         genericRows.map(row=>item(ui,actor,row,genericReason(row))).join('')):'')+
       (clinicRows.length?catalogSection('clinic-treatments','特殊状态与疗程',
-        clinicRows.map(row=>item(ui,actor,row,clinicReason(row))).join('')):'')+
+        (clinicNeeded.length?clinicNeeded.map(row=>item(ui,actor,row,clinicReason(row))).join(''):'<p class="item-desc">目前没有需要治疗的特殊状态。</p>')+
+        (clinicIdle.length?'<details class="r494-idle"><summary>其他疗程价目 · '+clinicIdle.length+' 项（现在用不到）</summary>'+clinicIdle.map(row=>item(ui,actor,row,clinicReason(row))).join('')+'</details>':'')):'')+
       catalogSection('clinic-care','生育与防护',
       item(ui,actor,terms.temporary,ageReason||(p.sterile?'长期防护已经生效。':''))+
       item(ui,actor,p.sterile?terms.restore:terms.permanent,ageReason)+
@@ -764,7 +772,7 @@
       catalogSection('clinic-adjust','形象调理',item(ui,actor,terms.flirtUpgrade,flirtReason)),root=>{
         if(!adult(actor))return;
         const again=(message,id)=>clinic(ui,message,id);
-        const state=e.state;
+        const state=e.state,saved=model=>{try{return model.save()!==false;}catch{return false;}};
         const handleRepair=(row,reason,apply,success)=>listen(root,row.id,event=>{
           if(!root.isConnected||!sameActor(actor)||e.state!==state||event.currentTarget.disabled)return;
           const blocked=reason(),model=api();
@@ -802,7 +810,7 @@
           const model=api(),res=health.submitClinicPlan(e,p,consult.toAdd.map(x=>x.id));
           if(!res.added.length){again({ok:false,msg:'当前没有需要新增的治疗项目。'});return;}
           event.currentTarget.disabled=true;
-          if(model.save()===false){res.undo();again({ok:false,msg:'存档失败，治疗方案未提交。'});return;}
+          if(!saved(model)){res.undo();again({ok:false,msg:'存档失败，治疗方案未提交。'});return;}
           ui.renderAll?.();
           again({ok:true,msg:'已将 '+res.added.length+' 项疗程加入治疗队列。请按治疗天数每天点击「治疗中」推进。'});
         });
@@ -816,7 +824,7 @@
             again({ok:false,msg:'个人钱包余额不足（今日需 '+cash(liveState.todayCost)+'），未扣款、未推进疗程。'});return;
           }
           const res=health.advanceClinicDay(e,p,actor.id);
-          if(model.save()===false){res.undo();p.personalBalance=before;again({ok:false,msg:'存档失败，今日疗程未推进、未扣款。'});return;}
+          if(!saved(model)){res.undo();p.personalBalance=before;again({ok:false,msg:'存档失败，今日疗程未推进、未扣款。'});return;}
           ui.renderAll?.();
           const msg='今日治疗完成'+(res.totalCost?'（支付 '+cash(res.totalCost)+'）':'')+'：'+
             (res.completed.length?'已痊愈解除 '+res.completed.join('、')+'。':'')+
@@ -1176,12 +1184,13 @@
             if(eNow<=0){hongxing(ui,{ok:false,msg:'精力已耗尽，休息与进食均无法恢复，请前往华佗诊所使用恢复大法。'},btnSelector(meal.id));return;}
             if((Number(prof.hongxingCount)||0)>=5){hongxing(ui,{ok:false,msg:'今日已在红星饭店用餐 5 次，请明天再来。'},btnSelector(meal.id));return;}
             if(eNow>=energyCap(actor.id)){hongxing(ui,{ok:false,msg:'当前精力已满，无需进食恢复。'},btnSelector(meal.id));return;}
-            if(meal.price>0&&!api().pay(meal.price,actor.id)){
-              hongxing(ui,{ok:false,msg:'余额不足，需要 '+cash(meal.price)+'。'},btnSelector(meal.id));return;
-            }
-            const r=api().restoreEnergy(actor.id,meal.gain+(window.M3Body?.benefits(actor.id).food||0));
-            prof.hongxingCount=(Number(prof.hongxingCount)||0)+1;
-            api().save();
+            // 付款、精力和用餐次数一起保存；存档失败全部退回。
+            let r;
+            const out=paidChange(actor,meal,q=>{
+              r=api().restoreEnergy(actor.id,meal.gain+(window.M3Body?.benefits(actor.id).food||0));
+              q.hongxingCount=(Number(q.hongxingCount)||0)+1;
+            },{fields:['energy','staminaReserve347','hongxingCount','hongxingDay']});
+            if(!out.ok){hongxing(ui,out.msg.startsWith('当前钱包')?{ok:false,msg:'余额不足，需要 '+cash(meal.price)+'。'}:out,btnSelector(meal.id));return;}
             ui.renderAll?.();
             hongxing(ui,{ok:true,msg:`享用了「${meal.label}」，精力 +${r.gained}（${r.after}/${energyCap(actor.id)}），今日 ${prof.hongxingCount}/5 次。`},btnSelector(meal.id));
           });
