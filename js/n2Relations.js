@@ -614,6 +614,8 @@
     garden:{name:'给阳台添点绿',scene:'park',say:'薄荷扦插好啦。过两天生了根就能分盆，等盛夏拿来泡柠檬茶。'},
     cards:{name:'围坐玩纸牌',scene:'teahouse',say:'谁都没想到，一手散牌竟也能翻盘。连隔壁都听见我们笑了。'}
   };
+  // 在自己住所完成的活动也记在同一本相册里。
+  const pastime=id=>Object.hasOwn(pastimes,id)?pastimes[id]:window.A5Home?.actName(id)?{name:window.A5Home.actName(id),scene:'old_town_lane',say:'在家里度过了安安静静的一段时光。'}:undefined;
   function visitLog(actor,m,create=false){
     const p=n2().profile(actor.id),key='home:'+m.id;
     if(create){
@@ -1266,7 +1268,7 @@
     const book=visitLog(actor,m),visited=book.day===e.state.day;
     const familiar=homeLike||couple.some(p=>n2().known(p.id));
     const log=(own?m:book).n2FamilyDays||[];
-    const done=pastimes[log.find(row=>row.day===e.state.day)?.activity];
+    const done=pastime(log.find(row=>row.day===e.state.day)?.activity);
     const showPlans=own||(!isOpenThirdSelf&&!isSecretThirdSelf&&familiar&&window.HouseholdRelations.adults(e));
     const thirdLabel=openThirdPeople.length?' · 公开第三者：'+openThirdPeople.map(p=>p.name).join('、'):'';
     const title=own?'我们的家':isOpenThirdSelf?'我的家（公开第三者）':isSecretThirdSelf?'我的家（秘密第三者）':m.male.name+'与'+m.female.name+'的家';
@@ -1288,7 +1290,7 @@
         ${done?`<strong>${done.name} · 明天再来</strong>`:Object.entries(pastimes).map(([id,x])=>`<button class="n2-choice" type="button" data-n2-together="${id}">${x.name}</button>`).join('')}
       </div>`:''}
       ${log.length?`<details class="n2-words"><summary>${own?'家庭相册':'我的拜访日记'} · ${log.length} 段回忆</summary>
-        <ol>${log.map(row=>`<li><small>第 ${Number(row.day)} 天 · ${esc(pastimes[row.activity]?.name)}</small><br>${esc(pastimes[row.activity]?.say)}</li>`).join('')}</ol>
+        <ol>${log.map(row=>`<li><small>第 ${Number(row.day)} 天 · ${esc(pastime(row.activity)?.name)}</small><br>${esc(pastime(row.activity)?.say)}</li>`).join('')}</ol>
       </details>`:''}
       ${showPlans?`<details class="n2-words" id="n2FamilyPlans"><summary>${own?'商量家庭计划':'商量家庭关系'}</summary>
         ${people.map(p=>`<label><input type="checkbox" data-n2-family-consent="${esc(p.id)}"> ${esc(p.name)} 本人同意</label>`).join('')}
@@ -1363,7 +1365,7 @@
     const visited=book.day===e.state.day;
     const familiar=own||couple.some(q=>n2().known(q.id));
     const log=(own?d:book).n2DatingDays||[];
-    const done=pastimes[log.find(row=>row.day===e.state.day)?.activity];
+    const done=pastime(log.find(row=>row.day===e.state.day)?.activity);
     const title=own?'我们的二人时光':d.male.name+'与'+d.female.name+'（交往中）';
     const status=`交往中 · 感情 ${Number(d.affection||0)}/100 · 契合 ${Number(d.compatibility||0)}/100`;
     const say=done?done.say:own?'难得聚在一起，今天想一起做点什么？':visited?'快请坐！正好刚泡好茶，一块儿聊会儿。':
@@ -1382,7 +1384,7 @@
         ${done?`<strong>${done.name} · 明天再来</strong>`:Object.entries(pastimes).map(([id,x])=>`<button class="n2-choice" type="button" data-n2-dating-together="${id}">${x.name}</button>`).join('')}
       </div>`:''}
       ${log.length?`<details class="n2-words"><summary>${own?'交往回忆录':'我的拜访日记'} · ${log.length} 段回忆</summary>
-        <ol>${log.map(row=>`<li><small>第 ${Number(row.day)} 天 · ${esc(pastimes[row.activity]?.name)}</small><br>${esc(pastimes[row.activity]?.say)}</li>`).join('')}</ol>
+        <ol>${log.map(row=>`<li><small>第 ${Number(row.day)} 天 · ${esc(pastime(row.activity)?.name)}</small><br>${esc(pastime(row.activity)?.say)}</li>`).join('')}</ol>
       </details>`:''}
       <button id="n2DatingVisitClose" type="button" class="btn-subtle">离开</button></div></section>`,'n2-dialogue-sheet');
     const pane=document.getElementById('n2DatingVisitPanel');

@@ -1221,7 +1221,7 @@
   function lifeHub(ui,a){
     const esc=ui.escapeAttr,count=unread(),work=window.N2Work.snapshot(),adultOn=window.HouseholdRelations?.adults?.(E())===true;
     const p=profile(a.id),adult=a.age>=18,inSandbox=E().isSandbox?.(),cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
-    const owned=Object.values(window.R4Enterprise?.read(p)||{}),shops=owned.length,autos=owned.filter(b=>b.auto.on).length,room=window.R4Housing?.active(p)?'已入住':'可租可买';
+    const owned=Object.values(window.R4Enterprise?.read(p)||{}),shops=owned.length,autos=owned.filter(b=>b.auto.on).length,room=window.A5Home?.summary()||'可租可买';
     const homeNote=(()=>{const hf=window.N2Relations?.homeFamilyFor?.(E(),a.id,{includeSecret:true});if(!hf)return (a.lifeAttrs?.housing||a.district||'暂未安家');const m=hf.marriage,tp=(window.N2Relations.publicThirdParties?.(m)||[]).map(r=>r.person?.name).filter(Boolean);const role=hf.role==='public_third'?' · 公开第三者':hf.role==='secret_third'?' · 秘密第三者':'';return [m.male?.name,m.female?.name,...tp].filter(Boolean).join('·')+role;})(),itemNote=(()=>{const n=window.N2Items?.totalCount?.(a.id)||0;return n?'共 '+n+' 件':'道具与去向';})(),secrets=getUnspokenSecrets(a.id).length;
     const tile=(seal,name,note,attr)=>`<button type="button" class="btn-subtle a5-tile" ${attr}><i aria-hidden="true">${seal}</i><strong>${name}</strong><small>${note}</small></button>`;
     const go=id=>`data-r481-open="${id}"`;

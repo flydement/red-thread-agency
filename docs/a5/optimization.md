@@ -108,3 +108,13 @@
 - `promoteDatingToMarriage` 把 `a5Together` 带到婚姻记录。
 
 检查见 `tests/a5-together.cjs`（390、320、1280 三种宽度）。
+
+### A5.54 · 家庭与房产
+
+- `js/a5Home.js`：装修、维护费、在家活动。装修存在 `r4Housing88.decor`（`style`、`until`、`auto`），没有这一项的旧住房不收费。
+- 维护费随 `R4Housing.recoverDay` 过夜结算，靠 `lastRecovery` 保证每天只算一次；余额不足不扣、不欠，只停用效果。租约结束后不再收费。
+- 搬家不带装修，家具照旧随迁；同址续租或买下保留装修。
+- 伴侣和孩子的活动写入 `n2FamilyDays` / `n2DatingDays`，与「回家看看」互斥；待客记在 `homeGuests54`，最多 10 条。
+- 钱包流水新增「装修维护费」「在家活动」。
+
+检查见 `tests/a5-home.cjs`（390、320、1280 三种宽度）。

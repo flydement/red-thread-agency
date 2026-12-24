@@ -227,3 +227,9 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .a5-tg-list button:disabled{background:#f1ebe0;color:#6b5140}
 .a5-tg-list small{flex-shrink:0;max-width:50%;color:#6b5140}.a5-tg-list i{font-style:normal;font-size:12px;color:#1d5a4f}
 .a5-tg-line{font-size:16px;line-height:1.75}.a5-tg-album{padding-left:18px}
+/* A5.54 家庭与房产 */
+.r488-housing .a5-tg-list em{display:block;font-style:normal;font-weight:400;font-size:13px;line-height:1.45;color:#6b5140}
+.r488-housing .a5-tg-day,.r488-housing .a5-tg-list button{min-height:44px}
+.r488-housing .a5-tg-list strong{color:#2c1a12}.a5-home-msg:empty{display:none}
+.a5-home-msg{padding:10px 12px;border-radius:10px;background:#e2f1ec;color:#1d4a40;line-height:1.6}
+.r488-housing [data-home-guest]{min-height:44px;width:100%}
