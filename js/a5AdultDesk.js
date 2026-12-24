@@ -95,7 +95,7 @@
     ['places','场所一览'],['play','玩法'],['shops','店面'],['schedule','日程'],['category','分类'],
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
-  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',collectFilter='claimable',collectPage=0,collectSeen=false;
+  let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',noteAt=0,collectFilter='claimable',collectPage=0,collectSeen=false;
   const COLLECT_PAGE=8;
   const groups=[
     ['daily','日常',['home','will']],
@@ -1019,12 +1019,12 @@
       ${tabNav()}
       ${activeGroup==='after'&&activeTab==='round'?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-tab="after">返回事后</button></div>':''}
       ${body()}
-      <p class="a5-feedback" id="a5DeskFeedback" role="status">${esc(lastNote)}</p>
+      <p class="a5-feedback" id="a5DeskFeedback" role="status">${Date.now()-noteAt<8000?esc(lastNote):''}</p>
     </section>`;
     if(typeof root.querySelectorAll!=='function')return;
-    const feedback=msg=>{lastNote=msg||'';const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=lastNote;};
+    const feedback=msg=>{lastNote=msg||'';noteAt=Date.now();const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=lastNote;};
     const rerender=()=>render(root);
-    root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{setGroup(btn.dataset.a5Group);rerender();});
+    root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{lastNote='';setGroup(btn.dataset.a5Group);rerender();});
     root.querySelectorAll('[data-a5-collect-filter]').forEach(btn=>btn.onclick=()=>{collectFilter=btn.dataset.a5CollectFilter||'open';collectPage=0;collectSeen=true;rerender();});
     root.querySelector('[data-a5-after-round]')?.addEventListener('click',()=>{
       activeGroup='after';activeTab='round';window.A5PlayRounds?.setRoundGroup?.('after');rerender();
@@ -1043,7 +1043,7 @@
       else if(id==='people'){setGroup('people');setTab('round');window.A5PlayRounds?.setRoundGroup?.('people');}
       rerender();
     });
-    root.querySelectorAll('[data-a5-tab]').forEach(btn=>btn.onclick=()=>{setTab(btn.dataset.a5Tab);rerender();});
+    root.querySelectorAll('[data-a5-tab]').forEach(btn=>btn.onclick=()=>{lastNote='';setTab(btn.dataset.a5Tab);rerender();});
     window.A5PlayRounds?.bind?.(root,rerender);
     root.querySelectorAll('[data-a5-pref]').forEach(sel=>sel.onchange=()=>{
       const out=savePref(sel.dataset.a5Pref,sel.value);feedback(out.msg);    });

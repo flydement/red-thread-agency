@@ -79,6 +79,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     const sheet=await page.locator('.a5-settle-sheet').innerText();
     assert.match(sheet,/\+2 次/);assert.doesNotMatch(sheet,/\+3 次/);
     assert.equal(await page.evaluate(()=>snap('A').desk.categoryTimes),4);
+    // A running match says what to do, and its reminders go away once handled.
+    await page.evaluate(()=>{fresh();document.querySelector('.a5-settle-sheet header button')?.click();
+      A5PlayRounds.startInteract('contest');
+      const rec=GameEngine.state.a5AdultDesk.records['p:A'];rec.contestInbox=[{id:'m',from:'B',day:GameEngine.state.day,visibility:'private',status:'pending'}];
+      window.joined=A5PlayRounds.choose('join',{inviteId:'m'});
+      A5AdultDesk.setTab('round');GameUI.manageSubTab='a5-desk';GameUI.setTab('manage');});
+    assert.equal(await page.evaluate(()=>joined.ok),true);
+    assert.match(await page.locator('.a5-next').innerText(),/下一步/);
+    if(process.env.SHOT)await page.locator('.a5-desk').screenshot({path:process.env.SHOT});
+    await page.click('.btn-primary[data-a5-round="finish"]');
+    assert.match(await page.evaluate(()=>GameEngine.state.a5AdultDesk.records['p:A'].rounds.current.result),/本人第\d名/);
+    await page.click('.a5-settle-sheet header button');
+    let desk=await page.locator('.a5-desk').innerText();
+    assert.match(desk,/待处理的后续/);assert.match(desk,/明天可以处理/);assert.doesNotMatch(desk,/note/);
+    await page.evaluate(()=>{GameEngine.state.day++;A5AdultDesk.refresh?.();GameUI.setTab('manage');});
+    await page.click('[data-a5-follow-now]');await page.click('[data-a5-round="stop"]');
+    desk=await page.locator('.a5-desk').innerText();
+    assert.doesNotMatch(desk,/待处理的后续|待回访/);
+    assert.equal(await page.evaluate(()=>GameEngine.state.a5AdultDesk.records['p:A'].contestAftermath.pending),false);
     assert.deepEqual(errors,[]);
     console.log('PASS a5 desk counts match the profile, selection flow and settlement');
   }finally{await browser.close();}
