@@ -310,10 +310,11 @@
   }
   const listRelationMates=(id)=>{
     const s=E().state;
-    return [...(s.friends||[]),...(s.dating||[]),...(s.marriages||[]).filter(m=>!E().isMarriageArchived(m))]
+    const secret=(window.PrivateCompanion?.linked?.(E(),id)||[]).map(x=>x.person);
+    return secret.concat([...(s.friends||[]),...(s.dating||[]),...(s.marriages||[]).filter(m=>!E().isMarriageArchived(m))]
       .flatMap(r=>[r.male,r.female].some(p=>p?.id===id)?[r.male,r.female].filter(p=>p.id!==id):
         (r.outsideRelations||[]).filter(row=>row.person?.id===id).flatMap(row=>
-          row.state==='hidden'?[r[row.lead==='female'?'female':'male']]:[r.male,r.female]));
+          row.state==='hidden'?[r[row.lead==='female'?'female':'male']]:[r.male,r.female])));
   };
   const bondKey=(a,b)=>JSON.stringify([a,b].sort());
   const rapport=id=>actor()&&id&&id!==actor().id?clamp(data().rapport[bondKey(actor().id,id)],0,100,0):0;
@@ -435,6 +436,8 @@
     if(s.dating.some(m=>[m.male,m.female].some(p=>p.id===id)))return '交往';
     if(s.friends.some(m=>[m.male,m.female].some(p=>p.id===id)))return '朋友';
     if(s.members.some(p=>p.id===id))return '在册';
+    if(actor()&&window.PrivateCompanion?.linked?.(e,actor().id).some(x=>x.person.id===id))return '私密伴侣';
+    if((s.privateCompanionThreads||[]).some(t=>t?.guest?.id===id))return '街坊';
     return '第三者';
   };
   const ui=window.GameUI;

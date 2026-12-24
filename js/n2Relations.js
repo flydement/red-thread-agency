@@ -1019,7 +1019,7 @@
     const {activeThird,tpPairCount,hasThirdHistory,newPartnerForDisclose,disclosedToCurrentNew}=tpData;
     const talk=window.N2Talk,turn=talk.last(p.id);
     const ready=[actor,p].every(q=>q.n2TalkPreference!==false);
-    const status=(dating?'交往中 · 感情 '+dating.affection:own?'伴侣 · 满意度 '+family.satisfaction:friend?'朋友 · 熟悉 '+friend.familiarity:known?'已认识':'初次见面')+(alreadyFriend&&(dating||own||!friend)?' · 已是朋友':'');
+    const status=(dating?'交往中 · 感情 '+dating.affection:own?'伴侣 · 满意度 '+family.satisfaction:friend?'朋友 · 熟悉 '+friend.familiarity:pcThread?'私密伴侣 · 好感 '+pcDisplayAffinity:known?'已认识':'初次见面')+(alreadyFriend&&(dating||own||!friend)?' · 已是朋友':'');
     const greeting=own?'回来啦。今天有什么想跟我说的吗？':dating?'今天想怎么过？我听你的。':known?'又见面了，上次聊得挺开心。':'你好，我叫'+p.name+'。你也是来这边逛逛的？';
     ui.openModal(`<section id="n2RelationshipPanel">
       ${talk.stage(ui,p,{meta:p.age+' 岁 · '+window.N2Town.job(p,actor)+' · '+status,value:n2().rapport(p.id),

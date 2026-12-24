@@ -33,6 +33,7 @@
     const match=r=>(r.male.id===id&&r.female.id===a.id)||(r.female.id===id&&r.male.id===a.id);
     if(s.marriages.some(m=>!E().isMarriageArchived(m)&&match(m)))return '我的伴侣';
     if(s.dating.some(match))return '交往中';
+    if(window.PrivateCompanion?.linked?.(E(),a.id).some(x=>x.person.id===id))return '私密伴侣';
     if(s.friends.some(match))return '我的朋友';
     return '';
   }
