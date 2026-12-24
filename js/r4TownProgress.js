@@ -259,9 +259,9 @@
   const current=visiblePortraits(),saved=portraitRecords(),items=new Map(current);
   for(const r of Object.values(saved))if(obj(r)&&typeof r.templateId==='string'&&!items.has(r.templateId))items.set(r.templateId,null);
   const filtered=[...items].filter(([id,p])=>!gallerySearch||String(p?.name||'已收藏').includes(gallerySearch));
-  const pages=Math.max(1,Math.ceil(filtered.length/5));galleryPage=Math.min(galleryPage,pages-1);
+  const pages=Math.max(1,Math.ceil(filtered.length/6));galleryPage=Math.min(galleryPage,pages-1);
   return `<p>已收藏 ${Object.keys(saved).length} 张 · 可见模板 ${current.size} 张。按实际肖像去重；居民仅看自己认识的公开人物。</p><label>搜索姓名 <input type="search" data-town-portrait-filter value="${esc(gallerySearch)}" placeholder="输入后回车或离开输入框"></label><div class="r4-town-list">`+
-   filtered.slice(galleryPage*5,galleryPage*5+5).map(([id,p])=>{
+   filtered.slice(galleryPage*6,galleryPage*6+6).map(([id,p])=>{
     const collected=!!saved[portraitKey(id)];
     let avatar='';if(p)try{avatar=window.PortraitEngine.renderPortraitSVG(structuredClone(p),{mode:'avatar'});}catch{}
     return `<div class="r4-town-row"><span class="r4-town-portrait">${avatar}<span>${esc(p?.name||'已收藏 · 人物暂不在册')}</span></span>${btn(collected?'已收藏':'收藏','portrait-collect|'+encodeURIComponent(id),collected||!p,collected?'已收入图鉴':'人物暂不在册')}</div>`;

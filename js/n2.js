@@ -1009,7 +1009,7 @@
       document.getElementById('dossierCountText').textContent='('+members.length+')';
       document.getElementById('marriageCountText').textContent='('+(families().length+activeDating().length)+')';
       document.getElementById('manageDatingCount').textContent='';
-      document.getElementById('topFestivalText').textContent=[E().getCurrentWeather().name,E().getCurrentFestival()?.name].filter(Boolean).join(' · ');
+      document.getElementById('topFestivalText').textContent=[E().getCurrentWeather().name,'风向 '+window.M3TownEffects.summary(),E().getCurrentFestival()?.name].filter(Boolean).join(' · ');
     }
     for(const [selector,wide,short] of [
       ['openCountyBtn',chosen?'个人周历':'社区周历','周历'],
@@ -1076,18 +1076,19 @@
       const id=hasSelection()?draftId:null;
       const choice=matches.find(row=>row.p.id===id);
       const ordered=choice?[choice,...matches.filter(row=>row!==choice)]:matches;
-      const totalPages=Math.max(1,Math.ceil(ordered.length/5));
+      const totalPages=Math.max(1,Math.ceil(ordered.length/6));
       page=Math.min(page,totalPages-1);
-      const cards=ordered.slice(page*5,page*5+5);
+      const cards=ordered.slice(page*6,page*6+6);
       const selected=candidates.find(row=>row.p.id===draftId);
       document.getElementById('r4ActorSelected').textContent=draftId?'已选：'+(selected?.p.name||'人物已不可用')+(hasSelection()?'':'（不在当前筛选中，清除筛选或重新选择）'):'已选：红娘 · 事务所';
       const pager=document.getElementById('r4ActorPages');
       pager.innerHTML='<button type="button" class="btn-subtle" data-dir="-1" '+(page===0?'disabled':'')+'>上一页</button><span>'+ (page+1)+' / '+totalPages+' 页</span><button type="button" class="btn-subtle" data-dir="1" '+(page+1>=totalPages?'disabled':'')+'>下一页</button>';
       pager.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{page+=Number(b.dataset.dir);preview();});
-      cards.push({p:matchmaker(),label:'红娘',job:'经营事务所',office:true});
+      // 红娘单独占一行，下面每页固定 6 人，两列三列都排得满。
+      cards.unshift({p:matchmaker(),label:'红娘',job:'经营事务所',office:true});
       const favBtn=document.getElementById('n2ActorFavToggle');
       if(favBtn){favBtn.disabled=!id;favBtn.textContent=id&&isFavorite(id)?'★ 取消收藏':'☆ 收藏主角';}
-      cast.innerHTML=cards.map(({p,fav,label,job,office})=>`<button type="button" data-n2-pick="${office?'':esc(p.id)}"
+      cast.innerHTML=cards.map(({p,fav,label,job,office})=>`<button type="button" ${office?'class="a5-office-pick" ':''}data-n2-pick="${office?'':esc(p.id)}"
           aria-pressed="${id===(office?'':p.id)}">
           <span>${window.PortraitEngine.renderPortraitSVG(p,{mode:'card',decorative:true,ignoreDivorce:true})}</span>
           <strong>${!office&&fav?'★ ':''}${esc(p.name)}</strong><small>${office?'事务所':p.age+' 岁 · '+(fav?'已收藏':'')+esc(fav?' · '+label:label)}</small><small>${esc(job)}</small></button>`).join('');
@@ -1205,14 +1206,14 @@
   function lifeHub(ui,a){
     const esc=ui.escapeAttr,count=unread(),work=window.N2Work.snapshot(),adultOn=window.HouseholdRelations?.adults?.(E())===true;
     const p=profile(a.id),adult=a.age>=18,inSandbox=E().isSandbox?.(),cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
-    const shops=Object.keys(window.R4Enterprise?.read(p)||{}).length,room=window.R4Housing?.active(p)?'已入住':'可租可买';
+    const owned=Object.values(window.R4Enterprise?.read(p)||{}),shops=owned.length,autos=owned.filter(b=>b.auto.on).length,room=window.R4Housing?.active(p)?'已入住':'可租可买';
     const homeNote=(()=>{const hf=window.N2Relations?.homeFamilyFor?.(E(),a.id,{includeSecret:true});if(!hf)return (a.lifeAttrs?.housing||a.district||'暂未安家');const m=hf.marriage,tp=(window.N2Relations.publicThirdParties?.(m)||[]).map(r=>r.person?.name).filter(Boolean);const role=hf.role==='public_third'?' · 公开第三者':hf.role==='secret_third'?' · 秘密第三者':'';return [m.male?.name,m.female?.name,...tp].filter(Boolean).join('·')+role;})(),itemNote=(()=>{const n=window.N2Items?.totalCount?.(a.id)||0;return n?'共 '+n+' 件':'道具与去向';})(),secrets=getUnspokenSecrets(a.id).length;
     const tile=(seal,name,note,attr)=>`<button type="button" class="btn-subtle a5-tile" ${attr}><i aria-hidden="true">${seal}</i><strong>${name}</strong><small>${note}</small></button>`;
     const go=id=>`data-r481-open="${id}"`;
     const groups=[
       ['work','事业与赚钱',[
         tile('工','工作与成长',work?.done?'今日已下班':'今日可赚 ¥'+(work?.wage||0),'data-n2-work'),
-        tile('店','个人产业',shops?'经营中 '+shops+' 家':'开店当老板',go('enterprise')),
+        tile('店','个人产业',shops?(autos?'自动经营 '+autos+' / '+shops+' 家':'经营中 '+shops+' 家'):'开店当老板',go('enterprise')),
         tile('职','职业生涯','面试与晋升',go('career')),
         adult&&tile('兼','街坊兼职',esc(window.M3Income?.status?.()||'工钱进个人钱包'),'data-m3-income'),
         adult&&tile('托','街坊委托','接一单差事','data-m3-requests'),
@@ -1238,6 +1239,7 @@
         tile('周','临江周记','七日挑战',go('week')),
         tile('建','社区共建','工程与纪念章',go('project')),
         tile('印','县城手账','街区与印章',go('town')),
+        tile('风','风向口碑',esc(adult?window.M3TownEffects.reputation(E(),a).name:'今日风向'),go('trend')),
         tile('签','茶馆签谜',esc(window.A5TeaHouse.summary()),go('teahouse')),
         tile('闻','街坊传闻','听过的线索','id="n2GossipNotebookButton"')]],
       ['system','系统',[

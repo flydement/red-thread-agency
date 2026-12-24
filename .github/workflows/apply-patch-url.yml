@@ -9,8 +9,7 @@ on:
         type: choice
         options:
           - main
-          - N2
-          - M3
+          - A5
       patch_url:
         description: "已审核的 HTTPS 补丁下载链接或 Google Drive 分享链接"
         required: true
@@ -33,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGET_BRANCH" in
-            main|N2|M3) ;;
+            main|A5) ;;
             *) echo "::error::Invalid target branch"; exit 1 ;;
           esac
           if [[ "$GITHUB_REF" != "refs/heads/$TARGET_BRANCH" ]]; then

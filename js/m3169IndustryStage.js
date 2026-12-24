@@ -444,7 +444,7 @@
         const query=input.value.trim().toLocaleLowerCase(),members=pass?joined:chosen;
         const filtered=rows.filter(p=>(!selectedOnly||members.has(p.id))&&
           (!gender.value||p.gender===gender.value)&&(p.name+' '+(p.job||'')).toLocaleLowerCase().includes(query));
-        const perPage=selectedOnly?MAX_CAST:5;
+        const perPage=selectedOnly?MAX_CAST:6;
         const pages=Math.max(1,Math.ceil(filtered.length/perPage));page=Math.min(pages-1,Math.max(0,page));
         const pinned=selectedOnly&&selectedCrew?fixedCard(selectedCrew):'';
         cards.innerHTML=pinned+(filtered.slice(page*perPage,page*perPage+perPage).map(p=>'<section data-cast="'+esc(p.id)+'"><div class="m3170-identity">'+identity(p)+'</div>'+

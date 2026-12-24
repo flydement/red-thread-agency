@@ -95,6 +95,13 @@
     eng.saveGame();
     return {ok:true,msg:`${modes[mode].label}完成：好感度 +${result.gained}，满意度 ${result.sat>=0?'+':''}${result.sat}，恩爱次数 +1。${eSpent?eSpent.note+' ':''}${pregnancy}`};
   }
+  // Sandbox autonomy: same wishes, limits and one-per-day rule as the automatic settlement.
+  function auto(eng,m,{check=false}={}){
+    if(!m||m.m34LastIntimacyDay===eng.state.day||m.spouseIntimacyLastAuto===eng.state.day||window.M3123Harmony?.hasBarrier(eng,m))return false;
+    const ctx=view(eng,m.id,idOf(m.male),m);
+    if(!ctx?.canAct||window.M386ExperienceDetails?.healthBlock?.(eng,[m.male,m.female],{automatic:true}))return false;
+    return check||Boolean(record(eng,ctx,'safe',true));
+  }
   function conflict(eng,mid,id,rng=Math.random){
     const ctx=view(eng,mid,id);
     if(!ctx)return {ok:false,msg:'这项冲突事件只适用于当前成年夫妻。'};
@@ -126,5 +133,5 @@
       if(days>=3&&m.m34LastIntimacyDay!==day)record(eng,ctx,'safe',true);
     }
   }
-  window.SpouseIntimacy={modes,countFor,credit,view,prefer,act,conflict,settle};
+  window.SpouseIntimacy={modes,countFor,credit,view,prefer,act,auto,conflict,settle};
 })();

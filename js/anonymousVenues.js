@@ -385,7 +385,8 @@
         <details class="m3141-scene-fold" data-anonymous-scene-fold="topicsOpen" ${state.topicsOpen===false?'':'open'}>
           <summary><strong>对话选项</strong><small>聊天、资料与好友</small></summary>
         <div class="anonymous-venue-actions">
-          <button type="button" class="btn-subtle" data-anonymous-scene-action="profile">查看当前人物资料</button>
+          ${target?`<button type="button" class="btn-subtle" data-anonymous-scene-action="profile">查看${esc(target.name)}的资料</button>`:''}
+          <button type="button" class="btn-subtle" data-anonymous-scene-action="lead-profile">查看主角资料</button>
           ${target&&!lockedActorId?'<button type="button" class="btn-subtle" data-anonymous-scene-action="swap">改为扮演对方</button>':''}
           ${target?Object.entries(topics).map(([id,t])=>`<button type="button" class="btn-subtle" data-anonymous-scene-action="${id}">${esc(t.label)}</button>`).join(''):''}
           ${pair?isFriend?'<span class="item-desc">已是朋友</span>':`<button type="button" class="btn-subtle" data-anonymous-scene-action="friend">邀请成为朋友</button>`:''}
@@ -545,7 +546,7 @@
       const id=btn.dataset.anonymousSceneAction;
       const a=people.find(p=>p.id===state.actor),b=people.find(p=>p.id===state.target);
       if(!a)return;
-      if(id==='profile'){openProfile(a.id);return;}
+      if(id==='profile'||id==='lead-profile'){openProfile(id==='profile'&&b?b.id:a.id);return;}
       if(!b)return;
       if(id==='swap'){chooseActor(b.id);return;}
       const pair=[a.id,b.id],key=friendKey(pair);

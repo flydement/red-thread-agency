@@ -11,7 +11,7 @@
     anonymous:{selector:'#anonymousCompletedFriends [data-anonymous-completed-friend]',title:'匿名者台账',end:'#anonymousCompletedFriends'},
     inbox:{selector:'#county-inbox .task-list-row',title:'县城来信',end:'#county-inbox .county-grid:last-of-type'}
   });
-  const pageBySave=new WeakMap(),perPage=5,hidden='m3112-ledger-hidden';
+  const pageBySave=new WeakMap(),perPage=6,hidden='m3112-ledger-hidden';
   const ownPage=(state,t)=>{
     if(!pageBySave.has(state))pageBySave.set(state,new Map());
     return pageBySave.get(state);

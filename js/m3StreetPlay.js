@@ -287,8 +287,8 @@
       root.querySelector('#m348Choose [type=submit]').disabled=!menu.length;
     }else if(groupPager){
       const matching=groupMembers.filter(row=>row.dataset.m348Search.toLowerCase().includes(key));
-      const pages=Math.max(1,Math.ceil(matching.length/5));page=Math.min(pages-1,Math.max(0,page));
-      const shown=new Set(matching.slice(page*5,page*5+5));for(const row of groupMembers)row.hidden=!shown.has(row);
+      const pages=Math.max(1,Math.ceil(matching.length/6));page=Math.min(pages-1,Math.max(0,page));
+      const shown=new Set(matching.slice(page*6,page*6+6));for(const row of groupMembers)row.hidden=!shown.has(row);
       root.querySelector('#m3103GroupCount').textContent='符合 '+matching.length+' 位 · 已选 '+groupMembers.filter(x=>x.querySelector('input').checked).length+' 位 · 第 '+(page+1)+' / '+pages+' 页';
       groupPager.hidden=pages<=1;
       groupPager.querySelector('[data-m3103-group-page="-1"]').disabled=!page;

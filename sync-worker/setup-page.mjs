@@ -6,7 +6,7 @@ export const setupPage=`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <p>首次设置后，把同一个密码填进手机和电脑的「云存档同步」。这里不上传任何存档。</p>
 <button id="create">生成同步密码</button><p id="setupStatus" role="status"></p>
 <code id="syncCode" hidden></code>
-<p><a href="https://flydement.github.io/red-thread-agency/M3/">返回 M3 游戏</a></p>
+<p><a href="https://flydement.github.io/red-thread-agency/A5/">返回 A5 游戏</a></p>
 <script src="/setup.js" type="module"></script></html>`;
 
 export const setupScript=`

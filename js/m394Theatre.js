@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
   const E=()=>window.GameEngine,N=()=>window.N2,S=()=>window.M393PerformanceStats;
-  const price=500,surcharge=200,max=12,pageSize=5,maxMoney=1000000000n;
+  const price=500,surcharge=200,max=12,pageSize=6,maxMoney=1000000000n;
   const catalogue=window.M386ExperienceDetails;
   const venues={nightclub:{title:'夜店剧场小表演',when:'夜店剧场限晚上开放。',now:'今晚'},
     backroom:{title:'后门表演',when:'事务所后门早上、下午和晚上都开放。',now:'本场'},
@@ -247,9 +247,26 @@
   }
   function parkWear(star,people,programs){
     // Only the performer pays health/cleanliness wear; interactors never lose health or cleanliness.
-    return window.M3174ProfileHealth?.batch(programs.map(key=>
+    // Programmes times interactors used to drain everything at once; one show now costs each part at most PARK_WEAR health.
+    const rows=window.M3174ProfileHealth?.batch(programs.map(key=>
       ({person:star,counts:{[parkPrograms[key].region]:Math.max(1,people.length)},stage:true})))||[];
+    const ease=cost=>cost&&{...cost,health:Math.min(PARK_WEAR,cost.health)};
+    return rows.map(([person,loss])=>[person,{...loss,overall:ease(loss.overall),
+      parts:Object.fromEntries(Object.entries(loss.parts||{}).map(([id,cost])=>[id,ease(cost)]))}]);
   }
+  const PARK_WEAR=30;
+  // Why this guest cannot interact in the chosen park programmes, naming the person; '' when fine.
+  function guestBlock(e,star,guest,programs){
+    const contacts=programs.filter(isPark).flatMap(parkContacts);
+    if(!contacts.length)return '';
+    if(contacts.includes('vaginal')&&star.gender!=='F'&&guest.gender!=='F')return guest.name+'：所选节目需要一方为女性';
+    if(window.FamilyLife?.related(e,star.id,guest.id))return guest.name+'：与表演者有亲缘关系';
+    if(!window.M3Experience.allowed(e,star,guest))return guest.name+'：有一方目前不接受互动';
+    if(!window.RelationshipOrientation?.mutual(star,guest))return guest.name+'：与表演者取向不合';
+    return catalogue.healthBlock(e,[star,guest],{types:contacts,activity:'park_stage'})||'';
+  }
+  const programBlock=(e,star,key)=>isPark(key)&&parkContacts(key).length?
+    catalogue.healthBlock(e,[star],{types:parkContacts(key),activity:'park_stage'})||'':'';
   function quote(e,id,programs,audience,interactions){
     const tally=S().summary(e,id).types;
     const rates=bonusRates(e,id);
@@ -266,11 +283,8 @@
     const contacts=programs.flatMap(parkContacts);
     if(contacts.length&&!people.length)return fail('所选互动节目至少需要一位另行确认的实际互动者。');
     if(contacts.length)for(const guest of people){
-      if(contacts.includes('vaginal')&&!(star.gender==='F'||guest.gender==='F')||
-        !window.M3Experience.allowed(e,star,guest)||!window.RelationshipOrientation?.mutual(star,guest))
-        return fail('有角色不符合所选互动项目的条件或本人意愿，请调整互动名单。');
-      const block=catalogue.healthBlock(e,[star,guest],{types:contacts,activity:'park_stage'});
-      if(block)return fail(block);
+      const block=guestBlock(e,star,guest,programs);
+      if(block)return fail(block+(/[。！]$/.test(block)?'':'，请调整互动名单。'));
     }
     // The performer pays body wear once per real participant; a solo show still has one base wear.
     // Pure watchers never consume health or cleanliness and never count as interaction.
@@ -454,10 +468,10 @@
       '<label class="m390-club-check"><input type="checkbox" name="program" value="'+esc(key)+'"><span>'+esc(label)+
         '<small data-m3162-prop>互动另付 '+yen(propPrice(key))+'</small></span></label>':check('program',key,label);
     const group=(label,content,cls='')=>'<fieldset class="m390-club-confirm '+cls+'"><legend>'+label+'</legend>'+content+'</fieldset>';
-    const card=(p,name,checked=false)=>'<label class="m390-club-check m396-guest-card" '+(name==='audience'?'data-m396-roster':'')+'>'+
-      '<input type="checkbox" name="'+name+'" value="'+esc(p.id)+'" '+(checked?'checked':'')+'>'+
+    const card=(p,name,checked=false,why='')=>'<label class="m390-club-check m396-guest-card'+(why?' is-blocked':'')+'" '+(name==='audience'?'data-m396-roster':'')+'>'+
+      '<input type="checkbox" name="'+name+'" value="'+esc(p.id)+'" '+(why?'disabled':checked?'checked':'')+'>'+
       '<span class="m396-guest-face" aria-hidden="true">'+(window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'')+'</span>'+
-      '<span><strong>'+esc(p.name)+'</strong><small>'+esc(String(p.age))+' 岁 · '+(p.gender==='F'?'女':p.gender==='M'?'男':'未登记')+'</small></span></label>';
+      '<span><strong>'+esc(p.name)+'</strong><small>'+esc(String(p.age))+' 岁 · '+(p.gender==='F'?'女':p.gender==='M'?'男':'未登记')+(why?'<br><em>'+esc(why.replace(p.name+'：',''))+'</em>':'')+'</small></span></label>';
     const people=c?N().people().filter(p=>p.id!==c.a.id&&adult(p)):[];
     const roster=new Map(people.map(p=>[p.id,p]));
     const programs=c?programsFor(c.e,c.a.id,c.venue):[];
@@ -581,9 +595,10 @@
       interactionPage=Math.max(0,Math.min(interactionPage,pages-1));
       cards.forEach((card,i)=>card.hidden=Math.floor(i/pageSize)!==interactionPage);
       const count=selected('interact').length, all=at('m394SelectInteractions');
-      all.disabled=cards.length===0;
-      all.textContent=cards.length&&count===cards.length?'取消全选':'全选互动名单';
-      at('m394InteractionCount').textContent='可选 '+cards.length+' 位 · 已勾选 '+count+' 位'+
+      const open=cards.filter(card=>!card.querySelector('input').disabled).length;
+      all.disabled=open===0;
+      all.textContent=open&&count===open?'取消全选':'全选互动名单';
+      at('m394InteractionCount').textContent='可选 '+open+' 位 · 已勾选 '+count+' 位'+(open<cards.length?' · '+(cards.length-open)+' 位不符合所选节目':'')+
         (pages>1?' · 第 '+(interactionPage+1)+' / '+pages+' 页':'');
       at('m394InteractionPages').hidden=pages<=1;
       at('m394InteractionPrev').disabled=interactionPage===0;
@@ -594,7 +609,10 @@
       if(!list)return;
       const saved=new Set(selected('interact'));
       const peers=selected('audience').map(id=>roster.get(id)).filter(p=>p&&canInteract(p)&&canInteract(c.a));
-      list.innerHTML=peers.length?peers.map(p=>card(p,'interact',saved.has(p.id))).join(''):
+      const picked=selected('program'),why=new Map(peers.map(p=>[p.id,venue==='park'?guestBlock(c.e,c.a,p,picked):'']));
+      // Guests who do not fit stay visible with the reason, but can never be ticked by hand or by 全选.
+      peers.sort((x,y)=>Boolean(why.get(x.id))-Boolean(why.get(y.id)));
+      list.innerHTML=peers.length?peers.map(p=>card(p,'interact',saved.has(p.id),why.get(p.id))).join(''):
         '<p class="m386-caption">尚无可选互动者。先在观看名单勾选角色。</p>';
       paginateInteractions();
     }
@@ -700,6 +718,7 @@
         if(t.checked&&selected('audience').length>max)t.checked=false;
         filterAudience();syncInteractions();
       }
+      if(t.name==='program')syncInteractions();
       if(t.name==='interact')paginateInteractions();
       if(t.name==='audience'&&at('m394RandomStatus'))at('m394RandomStatus').hidden=true;
       at('m394Status').hidden=true;
@@ -714,9 +733,15 @@
       if(!root.isConnected)return;
       const rows=[...root.querySelectorAll('input[name="program"]')];
       if(!rows.length)return;
-      for(const row of rows)row.checked=checked;
-      at('m394Status').hidden=true;
-      sync(true);
+      const star=mode==='perform'?c.a:roster.get(value('m394Lead')),skipped=[];
+      for(const row of rows){
+        const why=checked&&star?programBlock(c.e,star,row.value):'';
+        row.checked=checked&&!why;
+        if(why)skipped.push([types[row.value],why]);
+      }
+      at('m394Status').hidden=!skipped.length;
+      if(skipped.length)at('m394Status').textContent='已跳过 '+skipped.length+' 项（'+skipped.map(x=>x[0]).join('、')+'）：'+skipped[0][1];
+      syncInteractions();sync(true);
     };
     at('m394ProgramsAll')?.addEventListener('click',()=>bulkPrograms(true));
     at('m394ProgramsClear')?.addEventListener('click',()=>bulkPrograms(false));
@@ -736,7 +761,7 @@
     });
     at('m394SelectInteractions')?.addEventListener('click',()=>{
       if(!root.isConnected)return;
-      const rows=[...root.querySelectorAll('input[name="interact"]')];
+      const rows=[...root.querySelectorAll('input[name="interact"]:not(:disabled)')];
       if(!rows.length)return;
       const checked=rows.some(row=>!row.checked);
       for(const row of rows)row.checked=checked;
@@ -753,11 +778,16 @@
       const status=at('m394RandomStatus');
       const available=rows.filter(choice=>!choice.checked&&live.has(choice.value));
       const added=Math.min(available.length,max-selected('audience').length);
-      for(let i=0;i<added;i++){
-        const j=i+Math.floor(Math.random()*(available.length-i));
+      for(let i=available.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
         [available[i],available[j]]=[available[j],available[i]];
-        available[i].checked=true;
       }
+      // Fill with guests who can also interact in the chosen park programmes first.
+      if(venue==='park'){
+        const picked=selected('program'),bad=new Set(available.filter(x=>guestBlock(c.e,c.a,roster.get(x.value),picked)).map(x=>x.value));
+        available.sort((x,y)=>bad.has(x.value)-bad.has(y.value));
+      }
+      for(const row of available.slice(0,added))row.checked=true;
       const gLabel=gender==='M'?'男':gender==='F'?'女':'';
       const count=selected('audience').length;
       status.textContent=count===max?'已'+(gLabel?'按「'+gLabel+'」':'')+'随机补入 '+added+' 位，名单已满。':'已'+(gLabel?'按「'+gLabel+'」':'')+'补入 '+added+' 位。可用'+(gLabel?'「'+gLabel+'」':'')+'观众不足，目前 '+count+' / '+max+' 位。';
@@ -778,6 +808,12 @@
       };
       const health=window.M3174ProfileHealth;
       const lead=mode==='perform'?c.a:roster.get(payload.lead);
+      // Settle what cannot go ahead first, so the risk notice never says "continue" right before a refusal.
+      if(lead&&venue==='park'){
+        const guests=mode==='watch'?(payload.join?[c.a]:[]):payload.interact.map(id=>roster.get(id)).filter(Boolean);
+        const why=guests.map(p=>guestBlock(c.e,lead,p,payload.programs)).find(Boolean);
+        if(why){at('m394Status').textContent=why;at('m394Status').hidden=false;return;}
+      }
       if(lead&&payload.programs?.length&&health?.confirmLowWearDialog){
         const peers=(mode==='watch'?(payload.join?[c.a]:[]):payload.interact.map(id=>roster.get(id))).filter(Boolean);
         const wear=venue==='park'?parkWear(lead,peers,payload.programs):theatreWear(lead,peers,payload.programs);

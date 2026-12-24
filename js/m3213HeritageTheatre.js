@@ -350,8 +350,8 @@
     }
     function pick(){
       const all=eligible(),filtered=all.filter(p=>(!d.gender||p.gender===d.gender)&&(!d.query||String(p.name+' '+(p.job||'')+' '+p.age).includes(d.query)));
-      const pages=Math.max(1,Math.ceil(filtered.length/5));d.page=Math.max(0,Math.min(pages-1,d.page));
-      const visible=filtered.slice(d.page*5,d.page*5+5);
+      const pages=Math.max(1,Math.ceil(filtered.length/6));d.page=Math.max(0,Math.min(pages-1,d.page));
+      const visible=filtered.slice(d.page*6,d.page*6+6);
       const root=modal('<p class="item-desc m3215-cast-intro">主角 '+esc(a.name)+' · 选择 2–11 位成年演员，可兼演、可中途退出。普通演出单独确认，亲密转场需另行确认，不涉及怀孕。</p>'+
         '<section class="county-plan m3215-candidate-section"><div class="m3215-cast-heading"><h3>选角 · '+d.chosen.size+'/11</h3>'+btn('查看已选 '+d.chosen.size+' 人','id="m3215ViewSelected"')+'</div><div class="m3215-filters"><label class="m3215-search">姓名或职业 <input id="m3213Search" value="'+esc(d.query)+'" placeholder="搜索姓名、职业、年龄"></label>'+
         '<label>性别 <select id="m3213Gender"><option value="">全部</option><option value="M" '+(d.gender==='M'?'selected':'')+'>男</option><option value="F" '+(d.gender==='F'?'selected':'')+'>女</option></select></label>'+

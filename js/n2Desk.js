@@ -236,9 +236,9 @@
         const key=normal(d.familyQuery),filter=d.familyFilter;
         const matched=items.filter(el=>(filter==='all'||el.dataset.familyPageItem===filter)&&normal(el.dataset.familyName).includes(key));
         for(const btn of filters)btn.setAttribute('aria-pressed',String(btn.dataset.familyFilter===filter));
-        const pages=Math.ceil(matched.length/5);
+        const pages=Math.ceil(matched.length/6);
         d.familyPage=Math.max(0,Math.min(d.familyPage||0,pages-1));
-        const shown=new Set(matched.slice(d.familyPage*5,d.familyPage*5+5));
+        const shown=new Set(matched.slice(d.familyPage*6,d.familyPage*6+6));
         for(const row of items)row.hidden=!shown.has(row);
         for(const head of family.querySelectorAll('[data-family-heading]')){
           const kind=head.dataset.familyHeading;
@@ -302,7 +302,7 @@
         }
         return !key||[q.name,T().job(q,a)].some(value=>normal(value).includes(key));
       });
-      const perPage=5,pages=Math.ceil(matches.length/perPage);
+      const perPage=6,pages=Math.ceil(matches.length/perPage);
       d.page=Math.min(Math.max(0,Number(d.page)||0),Math.max(0,pages-1));
       const range=matches.slice(d.page*perPage,(d.page+1)*perPage);
       grid.innerHTML=range.map(q=>contactCard(ui,a,q)).join('');

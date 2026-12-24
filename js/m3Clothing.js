@@ -354,6 +354,26 @@
       bodyEffects:Object.freeze({[part]:points}),statEffects:Object.freeze({charm:bonus,appeal:bonus,flirt:bonus}),
       buyLocation:'红杏工坊',targetLabel:'我的外观'});
   }));
+  // Two further themes share the red set's slots, cuts and attribute ceiling, with their own balance and palette.
+  const themeSet=(key,title,main,edge,trim,names,{price,points,token,tokenPrice,stats,note})=>Object.freeze(workshopDefs.map(([part,,art,box,thumbArt])=>{
+    const rare=part==='pelvis',recolor=art=>art.replaceAll(red,main).replaceAll(dark,edge).replaceAll(gold,trim);
+    return Object.freeze({id:'a5_'+key+'_'+part,name:title+'·'+names[part],part,price:rare?tokenPrice:price,points:rare?token:points,
+      desc:rare?'虚构收藏徽记；在外观页以商品缩略图显示，不含实际用法。':note,
+      image:'assets/m3-catalog/studio-'+key+'/'+part+'.webp',productSVG:svg(box,recolor(thumbArt||art||tokenArt)),wearArt:art?worn(recolor(art),part):'',
+      type:'equipment',kind:'style',adultOnly:true,bodyEffects:Object.freeze({[part]:rare?token:points}),statEffects:Object.freeze(stats),
+      buyLocation:'红杏工坊',targetLabel:'我的外观'});
+  }));
+  const moonSet=themeSet('moon','月白清欢','#9cc5be','#54807a','#d0ad69',{head:'青瓷礼帽',neck:'月白缎领',upper:'天青吊带衫',hands:'竹影蕾丝手套',chest:'青萝胸衣',
+    belly:'莲叶腹饰',waist:'碧珠腰链',hips:'雾青内搭',legs:'月白长袜',feet:'青釉舞鞋',pelvis:'月华徽记',bottom:'湖绿热裤'},
+    {price:4000,points:40,token:400,tokenPrice:40000,stats:{charm:12,appeal:6,flirt:4},note:'月白与青瓷色系列，魅力加成更高，价格更实惠。'});
+  const inkSet=themeSet('ink','墨夜流金','#363c66','#1f2341','#d0a85c',{head:'夜航礼帽',neck:'墨绒缎领',upper:'星河吊带衫',hands:'夜蔷薇手套',chest:'墨羽胸衣',
+    belly:'流金腹饰',waist:'星坠腰链',hips:'夜色内搭',legs:'墨蓝长袜',feet:'漆夜舞鞋',pelvis:'流金徽记',bottom:'午夜热裤'},
+    {price:7000,points:60,token:600,tokenPrice:60000,stats:{charm:7,appeal:12,flirt:12},note:'墨蓝与流金系列，性感与风骚加成更高。'});
+  const workshopSets=Object.freeze([
+    Object.freeze({id:'red',name:'红杏出墙',rows:workshop,tone:'绯红与暖金'}),
+    Object.freeze({id:'moon',name:'月白清欢',rows:moonSet,tone:'月白与青瓷'}),
+    Object.freeze({id:'ink',name:'墨夜流金',rows:inkSet,tone:'墨蓝与流金'})]);
+  const workshopRows=Object.freeze(workshopSets.flatMap(set=>set.rows));
   const workshopLimits=Object.freeze({body:1000,charm:100,appeal:100,flirt:100});
   const workshopSupply=Object.freeze({
     id:'m3219_body_token',name:'欲仙丸',part:'upper',price:20000,points:500,
@@ -361,7 +381,11 @@
     image:'assets/m3-catalog/studio219/body-token.webp',wearArt:'',type:'consumable',kind:'daily',adultOnly:true,
     bodyEffects:Object.freeze({upper:500}),statEffects:Object.freeze({}),buyLocation:'红杏工坊',targetLabel:'我的外观'
   });
-  const byId=new Map([...catalog,...workshop,workshopSupply].map(row=>[row.id,row]));
+  const workshopBalm=Object.freeze({...workshopSupply,id:'a5_body_balm',name:'玉容膏',price:7000,points:150,
+    desc:'虚构游戏消耗品。使用一次，基础身体值增加 150（不超过 1000），不占装备槽。',
+    image:'assets/m3-catalog/studio-moon/body-token.webp',bodyEffects:Object.freeze({upper:150})});
+  const workshopSupplies=Object.freeze([workshopSupply,workshopBalm]);
+  const byId=new Map([...catalog,...workshopRows,...workshopSupplies].map(row=>[row.id,row]));
   const legacyAdultArt=new Map(adultEquipment.filter(([id])=>id.startsWith('m321_')).map(([id,name])=>[name,byId.get(id)]));
   const movedUnderwear=['rta_lace_underwear','m321_pelvis_daily','m321_pelvis_style'].map(id=>byId.get(id));
   const oldSlotItem=(id,name)=>movedUnderwear.find(row=>id===row.id||(!id&&name===row.name));
@@ -369,12 +393,12 @@
   const productArt=(id,name,part)=>byId.get(id)||(part?((part==='pelvis'||part==='hips')&&oldSlotItem(id,name)||catalog.find(row=>row.part===part&&row.name===name)):legacyAdultArt.get(name));
   const N=()=>window.N2,I=()=>window.N2Items;
   const canView=(row,a)=>!row.adultOnly||Boolean(a?.age>=18&&window.HouseholdRelations?.adults(window.GameEngine));
-  const quote=(row,id)=>(workshop.includes(row)||row===workshopSupply)?row.price:row.adultOnly?(N().adultFee(id,row.price)):row.price;
+  const quote=(row,id)=>(workshopRows.includes(row)||workshopSupplies.includes(row))?row.price:row.adultOnly?(N().adultFee(id,row.price)):row.price;
   function buy(actorId,key,source){
     const n=N(),a=n.actor(),row=byId.get(key);
     if(!row||!a||a.id!==actorId||!n.playable(a)||n.isNearDeath(actorId)||source!==n.walletMode(actorId))
       return {ok:false,msg:'主角或钱包已切换，或当前无法购买，请返回重试。'};
-    if(workshop.includes(row)||row===workshopSupply)return {ok:false,msg:'请前往红杏工坊定制。'};
+    if(workshopRows.includes(row)||workshopSupplies.includes(row))return {ok:false,msg:'请前往红杏工坊定制。'};
     if(!canView(row,a))return {ok:false,msg:'仅限开启成人剧情的成年主角购买。'};
     if(I().getCount(key,actorId)>=999999)return {ok:false,msg:'持有数量已满，未扣款。'};
     if(!n.pay(quote(row,actorId),actorId,{source}))return {ok:false,msg:'余额不足，未扣款。'};
@@ -382,15 +406,17 @@
     return {ok:true,msg:'已购买「'+row.name+'」，已放入背包。请到「我的外观」使用。'};
   }
   const workshopOwned=(id,row)=>I().getCount(row.id,id)>0||window.M3Body?.slots(id)?.[row.part]?.id===row.id;
+  // Fame earned with daily commissions lowers the price of the themed sets, never of supplies.
+  const workshopPrice=(id,row)=>Math.round(row.price*(1-(window.A5Workshop?.discount(id)||0)));
   function orderWorkshop(actorId,keys){
     const n=N(),a=n.actor(),e=window.GameEngine;
     const fail=msg=>({ok:false,msg});
     if(!a||a.id!==actorId||!n.playable(a)||n.isNearDeath(actorId)||!canView(workshop[0],a))return fail('仅开启成人剧情的成年当前角色可定制。');
     const unique=[...new Set(Array.isArray(keys)?keys:[])];
-    if(!unique.length||unique.some(key=>!workshop.some(row=>row.id===key)))return fail('没有有效的定制项目。');
-    const rows=workshop.filter(row=>unique.includes(row.id)&&!workshopOwned(actorId,row));
+    if(!unique.length||unique.some(key=>!workshopRows.some(row=>row.id===key)))return fail('没有有效的定制项目。');
+    const rows=workshopRows.filter(row=>unique.includes(row.id)&&!workshopOwned(actorId,row));
     if(!rows.length)return fail('所选装备已拥有或已穿戴，不重复扣费。');
-    const cost=rows.reduce((sum,row)=>sum+row.price,0);
+    const cost=rows.reduce((sum,row)=>sum+workshopPrice(actorId,row),0);
     if(n.balance(actorId,'personal')<cost)return fail('个人钱包余额不足，未扣款。');
     const p=n.profile(actorId),priorItems=p.items,balance=p.personalBalance;
     const bag={...priorItems};rows.forEach(row=>{bag[row.id]=1;});
@@ -404,8 +430,8 @@
     }
     return {ok:true,msg:'已定制 '+rows.length+' 件，个人钱包支出 ¥'+cost.toLocaleString('zh-CN')+'。装备已放入背包。'};
   }
-  function orderWorkshopSupply(actorId){
-    const n=N(),a=n.actor(),row=workshopSupply,fail=msg=>({ok:false,msg});
+  function orderWorkshopSupply(actorId,key=workshopSupply.id){
+    const n=N(),a=n.actor(),row=workshopSupplies.find(item=>item.id===key)||workshopSupply,fail=msg=>({ok:false,msg});
     if(!a||a.id!==actorId||!n.playable(a)||n.isNearDeath(actorId)||!canView(row,a))return fail('仅开启成人剧情的成年当前角色可购买。');
     const count=I().getCount(row.id,actorId);
     if(count>=999999)return fail('持有数量已满，未扣款。');
@@ -423,14 +449,26 @@
   }
   function workshopSetCount(actorId){
     const slots=window.M3Body?.slots?.(actorId)||{};
-    return workshop.filter(row=>slots[row.part]?.id===row.id).length;
+    return Math.max(...workshopSets.map(set=>set.rows.filter(row=>slots[row.part]?.id===row.id).length));
   }
+  const wornSet=actorId=>{
+    const slots=window.M3Body?.slots?.(actorId)||{};
+    return workshopSets.map(set=>({set,count:set.rows.filter(row=>slots[row.part]?.id===row.id).length})).sort((a,b)=>b.count-a.count)[0].set;
+  };
   function workshopReaction(actorId,scene='street'){
     const a=N().lookup?.(actorId)||N().actor?.();
     if(!a||a.id!==actorId||!canView(workshop[0],a))return null;
     const count=workshopSetCount(actorId);
     if(count<3)return null;
     const tier=count>=workshop.length?12:count>=6?6:3;
+    const other={
+      moon:{theatre:['后台有人赞这抹青瓷色清雅脱俗。','追光一落，月白与青瓷如水波漾开，台下屏息。','十二件「月白清欢」齐上身，满场只剩一片月色。'],
+        date:['对方说你今天像刚泡开的青茶，让人想慢慢坐下来。','月白的衣角轻轻一晃，对方看得忘了接话。','全套「月白清欢」相衬，今晚的话题温柔得停不下来。'],
+        street:['路过的茶客回头，说这颜色真养眼。','青瓷与月白层层叠叠，巷口的风都慢了下来。','十二件齐穿走过老街，像一幅会走路的水墨。']},
+      ink:{theatre:['墨蓝一上台，灯光师忍不住多打了一束光。','流金在夜色里闪动，掌声一浪接一浪。','十二件「墨夜流金」登场，全场安静了整整三秒。'],
+        date:['对方低声说，这身墨蓝很危险，也很好看。','流金的细链一晃，空气里多了几分暧昧。','全套「墨夜流金」在身，今晚谁也舍不得先说再见。'],
+        street:['夜市的灯落在墨蓝缎面上，引来不少目光。','流金与夜色相映，连摄影师都追过来问能不能拍一张。','十二件齐穿走过长街，像把整片夜空披在了身上。']}
+    }[wornSet(actorId).id];
     const lines={
       theatre:{
         3:'后台议论纷纷：这套绯红缀饰一上灯就抢了风头。',
@@ -448,8 +486,8 @@
         12:'十二件齐穿走过街市，连老店掌柜都忍不住赞一声绝配。'
       }
     };
-    return {count,total:workshop.length,tier,text:(lines[scene]||lines.street)[tier]};
+    return {count,total:workshop.length,tier,text:other?(other[scene]||other.street)[tier===3?0:tier===6?1:2]:(lines[scene]||lines.street)[tier]};
   }
-  I().registerAll([...catalog,...workshop,workshopSupply]);
-  window.M3Clothing=Object.freeze({categories,kinds,catalog,workshop,workshopSupply,workshopLimits,buy,canView,quote,productArt,oldSlotItem,workshopOwned,workshopSetCount,workshopReaction,orderWorkshop,orderWorkshopSupply});
+  I().registerAll([...catalog,...workshopRows,...workshopSupplies]);
+  window.M3Clothing=Object.freeze({categories,kinds,catalog,workshop,workshopSets,workshopRows,workshopSupply,workshopSupplies,workshopPrice,workshopLimits,buy,canView,quote,productArt,oldSlotItem,workshopOwned,workshopSetCount,workshopReaction,orderWorkshop,orderWorkshopSupply});
 })();

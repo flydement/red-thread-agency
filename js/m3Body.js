@@ -53,7 +53,7 @@
   // its own effective attribute ceiling, independent of unrelated equipment.
   const equipmentStat=(equipped,key)=>{
     if(!Object.hasOwn(statNames,key))return 0;
-    const store=window.M3Clothing,ids=new Set((store?.workshop||[]).map(row=>row.id));
+    const store=window.M3Clothing,ids=new Set((store?.workshopRows||[]).map(row=>row.id));
     let ordinary=0,collection=0;
     for(const item of Object.values(equipped)){
       const points=item.statEffects?.[key];

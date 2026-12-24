@@ -35,7 +35,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(await p.locator('input[value=park-teen]').count(),0);
   assert.match(await p.locator('#m394Quote').innerText(),/至少一位实际互动者/);
   const boxes=p.locator('input[name=interact]:visible');
-  assert.equal(await boxes.count(),5);
+  assert.equal(await boxes.count(),6);
   await boxes.nth(0).check();await boxes.nth(1).check();
   const interacted=await p.locator('input[name=interact]:checked').evaluateAll(nodes=>nodes.map(node=>node.value));
   const watchers=await p.locator('input[name=audience]:checked').evaluateAll(nodes=>nodes.map(node=>node.value));
