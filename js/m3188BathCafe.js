@@ -231,7 +231,7 @@
     const people=[a,...plans.map(row=>row.p)];
     if(confirmed.length!==people.length||people.some(p=>!confirmed.includes(p.id)))return fail('请让本人和每一位参与者分别确认。');
     const events=plans.flatMap(({p,acts,occurrences})=>[a,p].map(person=>({person,counts:acts,occurrences})));
-    const wear=H().batch(events);
+    const wear=H().batch(events,people);
     const costs=new Map();
     for(const {p,temp,occurrences} of plans)for(const who of (temp?[a]:[a,p])){
       const cost=N().energyCost(who.id,5,{bodyActivity:'intimacy',intimacyPartners:[a,p],categoryItems:occurrences}).cost;
@@ -435,7 +435,7 @@
         const acts=isShow?Object.fromEntries(picks[row.p.id].map(k=>[k,1])):row.acts;
         return Object.keys(acts).length?[a,...(row.temp?[]:[row.p])].map(person=>({person,counts:acts})):[];
       });
-      H().renderWearDetails(find('m3211CafeWear'),e,events.length?H().batch(events):[]);
+      H().renderWearDetails(find('m3211CafeWear'),e,events.length?H().batch(events,[a,...draft.guests.map(row=>row.p)]):[]);
       finish.disabled=total<1||consent().length!==needed||(draft.duo&&needed!==3);
     };
     root.onchange=event=>{
@@ -479,7 +479,7 @@
           return Object.keys(acts).length?[a,...(row.temp?[]:[row.p])].map(person=>({person,counts:acts})):[];
         });
         if(events.length){
-          health.confirmLowWearDialog(root,e,health.batch(events),runSettle);
+          health.confirmLowWearDialog(root,e,health.batch(events,[a,...draft.guests.map(row=>row.p)]),runSettle);
           return;
         }
       }

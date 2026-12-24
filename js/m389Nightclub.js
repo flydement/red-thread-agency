@@ -135,7 +135,7 @@
     }
     const health=window.M3174ProfileHealth;
     // Only the protagonist pays health/cleanliness wear; interactors lose 0.
-    const wear=health?.batch(planned.map(item=>({person:c.a,counts:item.acts,occurrences:item.occurrences})))||[];
+    const wear=health?.batch(planned.map(item=>({person:c.a,counts:item.acts,occurrences:item.occurrences})),[c.a,...guests])||[];
     const warn=health?.checkWear(c.e,wear,{confirmLow:true});
     if(warn)return fail(warn);
     const commitNightclub=()=>{
@@ -319,7 +319,7 @@
         const guests=v.selected.map(N().lookup).filter(Boolean);
         const planned=D().planClub(c.e,c.a,guests,{fixedCount:Array.isArray(r.candidateIds)?null:legacyCount(r),focus:v.focus,types:v.types,seed:r.ticket});
         if(planned?.length){
-          const wear=health.batch(planned.map(item=>({person:c.a,counts:item.acts,occurrences:item.occurrences})))||[];
+          const wear=health.batch(planned.map(item=>({person:c.a,counts:item.acts,occurrences:item.occurrences})),[c.a,...guests])||[];
           health.confirmLowWearDialog(root,c.e,wear,runFinish);
           return;
         }

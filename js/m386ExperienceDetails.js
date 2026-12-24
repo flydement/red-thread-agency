@@ -73,7 +73,7 @@
     if(!health)return '';
     const resolved=()=>settled(e,people,occurrences,perPeerOccurrences,activity,[],clubActCounts);
     const details=Array.isArray(types)?withTypes(e,people,types,resolved):resolved();
-    return health.checkWear(e,people.map(p=>health.preview(e,p,deltaTypes(e,p.id,details.get(p.id)),occurrences)),{confirmLow,automatic});
+    return health.checkWear(e,people.map(p=>health.preview(e,p,deltaTypes(e,p.id,details.get(p.id)),occurrences,false,people)),{confirmLow,automatic});
   }
   function deltaTypes(e,id,details){
     const old=row(e,id)?.details386?.acts||{};
@@ -136,7 +136,7 @@
       const wasOpen=Boolean(summary.querySelector('details.m32189-wear-fold[open]'));
       const openPeople=new Set([...summary.querySelectorAll('details.m321811-wear-person[open]')].map(d=>d.dataset.personId));
       const counts=Object.fromEntries(keys.map(k=>[k,1]));
-      const plans=people.map(p=>health.preview(e,p,counts,keys.length));
+      const plans=people.map(p=>health.preview(e,p,counts,keys.length,false,people));
       const groups=[];
       let hasLow=false;
       for(const [person,loss] of plans){

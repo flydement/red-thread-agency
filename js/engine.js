@@ -5894,6 +5894,7 @@
         '偏爱现任伴侣的私密时光',
         '喜欢两人独处',
         '偏好多人成伴',
+        ...(person?.age>=18?['性开放者']:[]),
         '喜欢有钱人',
         '喜欢多人匿名交流',
         '喜欢韩国人',
@@ -5938,6 +5939,8 @@
         { id: 'partner_intimacy', label: '现任伴侣减耗', desc: '与现任成年伴侣单独自愿亲密时，精力消耗减半。', re: /^偏爱现任伴侣的私密时光$/ },
         { id: 'quiet_intimacy', label: '两人独处减耗', desc: '与一位成年同伴自愿亲密时，精力消耗减少 25%。', re: /^喜欢两人独处$/ },
         { id: 'group_intimacy', label: '多人成伴减耗', desc: '与至少两位成年同伴自愿亲密时，精力消耗减少 25%。', re: /^偏好多人成伴$/ },
+        { id: 'open_intimacy', label: '多人关系减耗', adultOnly: true, re: /^性开放者$/,
+          desc: '与至少两位成年同伴自愿发生关系时，精力、整洁度与健康度消耗减半。' },
         { id: 'black', label: '偏好黑人', desc: '对黑人对象交流+4、心动+10、秘密关系概率+14%', re: /黑人|非裔|非洲/ },
         { id: 'korea', label: '偏好韩国人', desc: '对韩国对象交流+4、心动+10、秘密关系概率+14%', re: /韩国|韩籍|欧巴|首尔/ },
         { id: 'western', label: '偏好欧美', desc: '对欧美/白人对象交流+4、心动+10、秘密关系概率+14%', re: /欧美|白人|欧洲|美国|英国|法国/ },
@@ -6044,6 +6047,7 @@
           case 'partner_intimacy':
           case 'quiet_intimacy':
           case 'group_intimacy':
+          case 'open_intimacy':
           case 'male_intimacy_difficulty':
           case 'female_intimacy_difficulty':
           case 'black_intimacy': // Applies to expense and derived stats, never acceptance or chat odds.
@@ -6133,7 +6137,7 @@
       if (this.getUnspokenSecretEffectCatalog().some(e => (e.gender||e.presetOnly) && e.id===explicitEffect && !e.re.test(text)))
         return { ok: false, msg: '这项私有属性须使用对应的预设文字。' };
       const norm = this.normalizeUnspokenSecretEntry({ text, effect: explicitEffect }, target);
-      if (!norm) return { ok: false, msg: ['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者','我爱汗臭味'].includes(text)?'这项私有属性仅适用于成年角色。':'这项私有属性仅适用于对应性别的成年角色。' };
+      if (!norm) return { ok: false, msg: ['嘴强王者','极限魅魔','肛门爱好','蔬菜爱好者','我爱汗臭味','性开放者'].includes(text)?'这项私有属性仅适用于成年角色。':'这项私有属性仅适用于对应性别的成年角色。' };
       this.syncUnspokenSecrets(charId, [...cur, norm]);
       return { ok: true, msg: `已记下「${text}」· 生效效果：${norm.label}（${norm.desc}）` };
     }

@@ -596,12 +596,15 @@
     const cats=catsOf(cur);
     const rolled=cur.categoryCounts||{};
     const expAfter=experienceBundle(a.id,cats);
-    const {energyCost,fee}=roundCost(cur.kind,cur.venue,cats.length,peersNow.length);
+    const quoted=roundCost(cur.kind,cur.venue,cats.length,peersNow.length);
+    const peopleNow=[a,...peersNow].filter(Boolean);
+    const energyCost=cats.length&&N().energyCost?N().energyCost(a.id,quoted.energyCost,{intimacyPartners:peopleNow}).cost:quoted.energyCost;
+    const fee=quoted.fee;
     let energySpent=0,feePaid=false,healthLost=0;
     const notes=[];
     const energyBefore=N().getEnergy?.(a.id);
     if(Number.isFinite(energyBefore)&&N().spendEnergy){
-      const spent=N().spendEnergy(a.id,energyCost,'安排台');
+      const spent=N().spendEnergy(a.id,quoted.energyCost,'安排台',cats.length?{intimacyPartners:peopleNow}:{});
       energySpent=Number(spent.spent)||0;
       notes.push('精力 '+spent.before+' → '+spent.after+'（−'+spent.spent+'）');
     }else if(Number.isFinite(energyBefore)&&N().setEnergy){
@@ -739,10 +742,12 @@
   function previewPlan(cur,venueId,cats,peerIds){
     const a=actor();
     const peersNow=(peerIds||[]).map(person).filter(p=>p&&p.id!==a?.id);
-    const {energyCost,fee}=roundCost(cur?.kind,venueId,cats.length,peersNow.length);
+    const quoted=roundCost(cur?.kind,venueId,cats.length,peersNow.length);
     const people=[a,...peersNow].filter(Boolean);
+    const energyCost=cats.length&&N().energyCost?N().energyCost(a.id,quoted.energyCost,{intimacyPartners:people}).cost:quoted.energyCost;
+    const fee=quoted.fee;
     const health=window.M3174ProfileHealth;
-    const wear=health?.batch&&cats.length?health.batch(people.map(person=>({person,counts:plannedCounts(cats,people,person)}))):[];
+    const wear=health?.batch&&cats.length?health.batch(people.map(person=>({person,counts:plannedCounts(cats,people,person)})),people):[];
     return {people,peersNow,cats,energyCost,fee,wear,items:Math.max(cats.length,1),income:0};
   }
   function previewMarkup(){
