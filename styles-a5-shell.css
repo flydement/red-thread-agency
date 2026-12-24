@@ -1,0 +1,115 @@
+/* A5.30 shell: phone dock, slim status bar, readable text and tap targets. */
+#a5MiniBar,.a5-dock-world{display:none}
+/* The member list header used to squeeze its title into one vertical column. */
+#pane-dossiers .filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#pane-dossiers .filter-bar>.section-heading{flex:1 1 100%;white-space:nowrap}
+#pane-dossiers .filter-chips-wrap{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+#pane-dossiers .filter-chips-wrap>*{flex:0 0 auto;white-space:nowrap}
+.match-analysis>div:first-child{flex-wrap:wrap}
+.match-analysis>div:first-child>.section-heading{flex:1 1 11em}
+.desk-panel :is(.weekly-goal-sub,.goal-pill-name,.focus-pill-count,.marriage-badge,.career-ach-tag,.focus-collapse-btn,.btn-xs,.m3102-ledger-count),
+.top-bar :is(.county-mode,.festival-note,.metric-label){font-size:12px}
+#gameVersion{font-size:11px!important}
+:is(.desk-panel,.world-panel,.top-bar) :is(button,select,summary,input):focus-visible{outline:3px solid #d79a3c;outline-offset:2px}
+.desk-panel .btn-subtle{transition:background .15s,border-color .15s}
+@media(hover:hover){.desk-panel .btn-subtle:not(:disabled):hover{border-color:#b98f63;background:#f7ecdc}}
+
+@media(max-width:640px){
+  :root{--a5-dock:calc(60px + env(safe-area-inset-bottom))}
+  html{scroll-padding:58px 0 calc(var(--a5-dock) + 8px)}
+  .app-frame{padding-bottom:var(--a5-dock)}
+  .game-stage{padding-bottom:12px}
+  .desk-panel{min-height:calc(100dvh - var(--a5-dock) - 74px)}
+
+  /* The four desk tabs become a dock that is always in reach. */
+  .desk-panel>.desk-tabs{position:fixed;inset:auto 0 0;z-index:44;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+    height:var(--a5-dock);max-width:none;padding:4px 6px calc(4px + env(safe-area-inset-bottom));border:0;border-top:1px solid #4a3933;
+    border-radius:0;background:#241a17;box-shadow:0 -6px 18px #0005}
+  .desk-panel>.desk-tabs>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:48px;height:auto;
+    padding:2px;border:0;border-radius:10px;background:transparent;box-shadow:none;color:#d9cbb8;font:600 12px/1.25 var(--font-sans);white-space:normal;text-align:center}
+  .desk-panel>.desk-tabs>button>span{font-size:11px;font-weight:500;opacity:.85}
+  .desk-panel>.desk-tabs>button.is-active{background:#fff6ea;color:#a61e1f}
+  body[data-a5-place=world] .desk-panel>.desk-tabs>.seg-btn.is-active{background:transparent;color:#f0c9a0}
+  body[data-a5-place=world] .a5-dock-world{background:#fff6ea!important;color:#a61e1f!important}
+  body:has(:is(input:not([type=checkbox],[type=radio],[type=range],[type=button]),textarea):focus) .desk-panel>.desk-tabs{display:none}
+
+  /* Date, money and "next period" stay on screen after the header scrolls away. */
+  #a5MiniBar{position:fixed;inset:0 0 auto;z-index:43;align-items:center;gap:8px;min-height:50px;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;
+    background:#241a17;color:#faf5ed;border-bottom:1px solid #4a3933;box-shadow:0 4px 14px #0004}
+  #a5MiniBar.is-on{display:flex}
+  #a5MiniBar>div{flex:1;min-width:0;font-size:13px;line-height:1.35}
+  #a5MiniBar strong,#a5MiniBar small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #a5MiniBar small{color:#e4c58f;font-size:12px}
+  #a5MiniBar button{flex:none;min-height:44px;padding:4px 12px;border:0;border-radius:9px;background:#c82829;color:#fff;font:700 13px var(--font-sans)}
+
+  /* One compact header instead of five rows. */
+  .top-bar .brand-copy{display:flex;flex-flow:row wrap;align-items:center;justify-content:flex-start;text-align:left;gap:0 6px}
+  .top-bar .brand-sub{flex:1 1 100%}
+  body:not(.n2-personal) .top-bar .calendar-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px}
+  body:not(.n2-personal) .calendar-bar .date-readout{grid-column:auto;display:block;min-width:0}
+  .calendar-bar #topDateText{display:block;white-space:normal;line-height:1.3}
+  .calendar-bar .festival-note{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+  body:not(.n2-personal) .calendar-bar button,.calendar-bar button{min-height:44px;padding-inline:9px!important}
+  .top-bar .nav-link{min-height:44px;font-size:13px}
+  .top-bar .metric-item{padding-block:3px}
+
+  .desk-panel :is(.desk-body) :is(button,select,summary):not(.a5-tabs button){min-height:44px}
+  .world-toolbar .seg-btn,.world-footer button,.world-toolbar .scene-tab{min-height:44px}
+  .desk-panel .n2-manage-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .desk-panel .n2-manage-nav>button{padding-inline:2px}
+  .a5-sticky-actions,.m3161-street-footer{bottom:var(--a5-dock)}
+  .modal-sheet :is(.a5-sticky-actions,.m3161-street-footer){bottom:0}
+  #pane-dossiers .filter-bar{position:static}
+  #pane-dossiers .filter-bar .filter-chips-wrap{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+  .a5-cat-save{top:52px;bottom:auto}
+  .toast-stack{bottom:calc(var(--a5-dock) + 10px)}
+}
+@media(max-width:640px) and (max-height:480px){#a5MiniBar.is-on{display:none}}
+@media(prefers-reduced-motion:reduce){.desk-panel *{transition:none!important}}
+
+/* ---------- Visual theme: rice paper, lacquer red, old gold ---------- */
+:root{--gold:#c79a4b;--gold-soft:#e8cf9d;--lacquer:#b3262a;--paper-hi:#fffdf7;--shade:0 2px 10px rgba(84,48,24,.08)}
+body{background:radial-gradient(900px 420px at 12% -8%,#4a241d 0,transparent 62%),radial-gradient(800px 420px at 100% 0,#33251b 0,transparent 60%),#1a1311}
+.top-bar{background:linear-gradient(180deg,#2c1d19,#211714);border-bottom:1px solid #6b4a30;position:relative}
+.top-bar::after{content:"";position:absolute;inset:auto 0 -1px;height:1px;background:linear-gradient(90deg,transparent,var(--gold) 20%,var(--gold-soft) 50%,var(--gold) 80%,transparent);pointer-events:none}
+.top-bar .brand-title{letter-spacing:.02em}
+@media(min-width:901px){.top-bar .brand-copy{max-width:215px!important}}
+.top-bar .metric-item{background:linear-gradient(180deg,#fff5e014,#fff5e006);border-color:#c79a4b40;border-radius:10px}
+.top-bar .metric-label{color:#d6bf97}
+.top-bar .metric-val{color:#fff3d9}
+.top-bar .calendar-bar{border-color:#c79a4b40;border-radius:12px;background:linear-gradient(180deg,#fff5e00f,#fff5e005)}
+.top-bar .nav-link{border-color:#c79a4b33;border-radius:9px;background:#fff5e008}
+.top-bar .nav-link:hover{background:#fff5e01c}
+.btn-period,#a5MiniBar button{background:linear-gradient(180deg,#d63a38,#a91f23)!important;box-shadow:inset 0 1px 0 #ffffff38,0 3px 10px #a91f2355;border-radius:10px!important}
+.btn-period:active,.btn-primary:active{transform:translateY(1px)}
+
+.world-panel{border:1px solid #6b4a30;border-radius:16px;background:linear-gradient(180deg,#2e211c,#231815);box-shadow:0 10px 28px #0006}
+.world-toolbar .seg-btn{border-radius:9px}
+.world-toolbar .seg-btn.is-active{color:#8f1d20;background:linear-gradient(180deg,#fffaf0,#f3e4cb)}
+.canvas-stage{position:relative;isolation:isolate}
+.canvas-stage::before,.canvas-stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1}
+.canvas-stage::before{transition:background 1.2s;background:linear-gradient(200deg,#ffe2a833,transparent 46%)}
+body[data-a5-light="1"] .canvas-stage::before{background:linear-gradient(200deg,#ffb25a3d,transparent 55%,#7a2f1a1f)}
+body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle at 12% 16%,#ffb45742,transparent 26%),radial-gradient(circle at 88% 16%,#ffb45742,transparent 26%),linear-gradient(#151c4a57,#1c133a40)}
+.canvas-stage::after{box-shadow:inset 0 0 0 2px #c79a4b8c,inset 0 0 0 5px #2a1a14,inset 0 0 0 6px #c79a4b59,inset 0 0 46px #1a0d0855}
+
+.desk-panel{border:1px solid #b98f5c;border-radius:16px;box-shadow:0 10px 28px #0006;
+  background:repeating-linear-gradient(93deg,#a8783a08 0 1px,transparent 1px 5px),repeating-linear-gradient(2deg,#a8783a06 0 1px,transparent 1px 7px),radial-gradient(520px 260px at 100% 0,#f6dfc6 0,transparent 70%),#fbf6ec}
+.desk-panel .section-heading,.desk-panel :is(h2,h3),.modal-sheet :is(h2,h3){font-family:var(--font-serif);letter-spacing:.03em}
+.desk-panel .section-heading::before{content:"";display:inline-block;width:4px;height:.95em;margin-right:8px;border-radius:3px;vertical-align:-.1em;background:linear-gradient(var(--lacquer),var(--gold))}
+.desk-panel .btn-primary,.modal-sheet .btn-primary,.encounter-drawer .btn-primary{border:0;border-radius:10px;background:linear-gradient(180deg,#cf3433,#ab2125);box-shadow:inset 0 1px 0 #ffffff33,0 2px 7px #ab212540}
+.desk-panel .btn-subtle,.modal-sheet .btn-subtle{border-radius:10px;border-color:#dfcdb0;background:linear-gradient(180deg,#fffcf5,#f5ead8)}
+.desk-panel .btn-subtle.is-active{border-color:var(--lacquer)}
+.desk-panel button:disabled,.modal-sheet button:disabled{box-shadow:none}
+.desk-panel :is(.n2-board,.n2-continue,.n2-neighbor,.dating-card,.dossier-row,.a5-play-card,.a5-step,.n2-todo-card){box-shadow:var(--shade)}
+.corkboard-stage{border-radius:14px;box-shadow:inset 0 0 30px #5b301833,0 6px 16px #5b301833}
+.desk-panel .avatar-thumb{box-shadow:0 0 0 2px #fffaf0,0 0 0 3px #d9b983}
+.modal-sheet,.encounter-modal-card{border:1px solid #c79a4b;box-shadow:0 0 0 4px #fffaf0b0 inset,0 20px 60px #000a;
+  background-image:radial-gradient(520px 220px at 50% 0,#f8e3cc 0,transparent 70%)}
+.toast-msg{border-radius:12px;border:1px solid #c79a4b66;border-left:4px solid var(--gold)}
+@media(max-width:640px){
+  .desk-panel>.desk-tabs{background:linear-gradient(180deg,#33221c,#211613);border-top:1px solid var(--gold)}
+  .desk-panel>.desk-tabs>button.is-active,body[data-a5-place=world] .a5-dock-world{background:linear-gradient(180deg,#fffaf0,#f1dfc2)!important;box-shadow:inset 0 -3px 0 var(--lacquer)!important}
+  body[data-a5-place=world] .desk-panel>.desk-tabs>.seg-btn.is-active{background:transparent!important;box-shadow:none!important}
+  #a5MiniBar{background:linear-gradient(180deg,#33221c,#241916);border-bottom-color:var(--gold)}
+}
