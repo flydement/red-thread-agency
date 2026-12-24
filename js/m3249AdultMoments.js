@@ -1,15 +1,62 @@
 'use strict';
-// 夜话 (M3.249)：成年情侣与夫妻的亲密互动和剧情。文字点到为止，关灯即收。
+// 夜话 (M3.249，M3.250 增加互动与小游戏)：成年情侣与夫妻的亲密互动和剧情。性爱内容只写氛围与感受，不做露骨描写。
 // 只对双方都满 18 岁、都愿意、且已开启成人剧情的伴侣开放；不收费、不消耗随机数。
 (()=>{
+  // 每种互动两段文字，按日期轮换。
   const ACTIONS=Object.freeze([
-    {id:'dance',name:'关灯慢舞',need:30,gain:2,text:'{a}把灯调暗，只留一首老歌。{b}的手搭上来，两个人慢慢地晃，谁也没踩准拍子，也谁都不想先停。'},
-    {id:'wine',name:'对饮夜聊',need:40,gain:2,text:'一瓶酒喝到见底，{b}托着下巴看过来，眼尾微红。{a}忘了刚才说到哪儿，只记得那一眼。'},
-    {id:'massage',name:'肩颈按摩',need:50,gain:3,text:'{a}的掌心贴着{b}的后颈，一点点揉开绷了一天的劲儿。{b}轻轻叹了口气，往后靠进怀里。'},
-    {id:'kiss',name:'深吻',need:60,gain:3,text:'话说到一半就停了。{a}低头靠近，{b}没有躲，反而拽住了衣领。窗外的车声远了很久。'},
-    {id:'bath',name:'温泉夜浴',need:70,gain:4,text:'水汽漫上来，灯影在水面碎成一片。{b}隔着雾气伸出手，{a}握住，顺势把人带到身边。'},
-    {id:'night',name:'相拥过夜',need:80,gain:5,text:'{b}在门口回过头：「今晚别走了。」{a}关上门，灯灭了。第二天早上，两个人都起晚了。'}
+    {id:'text',name:'暧昧短信',need:20,gain:1,text:['「睡了吗？」「没，在想你。」{a}盯着屏幕笑了半天，{b}又补来一句：「想什么，见面告诉你。」','{b}发来一张刚洗完头的侧影，只配了两个字：「好看？」{a}打了又删，最后回：「别给别人看。」']},
+    {id:'hands',name:'十指紧扣',need:25,gain:1,text:['人群挤过来，{a}顺势扣住{b}的手指。人早散了，手却谁也没松。','桌子底下，{b}的指尖悄悄钻进{a}掌心，画了一个圈。桌上的人还在聊天气。']},
+    {id:'dance',name:'关灯慢舞',need:30,gain:2,text:['{a}把灯调暗，只留一首老歌。{b}的手搭上来，两个人慢慢地晃，谁也没踩准拍子，也谁都不想先停。','{b}踩着{a}的脚背转圈，转到第三圈就靠进怀里不动了：「头晕，抱一会儿。」']},
+    {id:'cook',name:'贴身下厨',need:35,gain:2,text:['厨房太窄，{a}从身后伸手去拿盐，下巴正好搁在{b}肩上。锅里的菜糊了一半。','{b}舀了一勺让{a}尝咸淡，拇指顺手擦过对方嘴角：「甜的？我可没放糖。」']},
+    {id:'wine',name:'对饮夜聊',need:40,gain:2,text:['一瓶酒喝到见底，{b}托着下巴看过来，眼尾微红。{a}忘了刚才说到哪儿，只记得那一眼。','两个人共用一只杯子，{b}偏要转到{a}喝过的那一侧，才慢慢抿下去。']},
+    {id:'carry',name:'拦腰抱起',need:45,gain:2,text:['{b}说脚酸，{a}二话不说把人抱了起来。{b}嘴上喊着放我下来，手却搂得更紧。','{b}忽然把{a}拦腰抱起，走了三步就笑得站不稳，两个人一起跌进沙发里。']},
+    {id:'massage',name:'肩颈按摩',need:50,gain:3,text:['{a}的掌心贴着{b}的后颈，一点点揉开绷了一天的劲儿。{b}轻轻叹了口气，往后靠进怀里。','{b}把手搓热了才按下来，力道由轻到重。{a}闭着眼说：「别停，再一会儿。」']},
+    {id:'whisper',name:'耳边低语',need:55,gain:3,text:['{a}凑近{b}耳边说了一句话。{b}的耳朵一下子红透了，半天才憋出一句：「回家再说。」','电影正放到紧要处，{b}却贴过来低声说了几个字。{a}后来完全不记得结局。']},
+    {id:'kiss',name:'深吻',need:60,gain:3,text:['话说到一半就停了。{a}低头靠近，{b}没有躲，反而拽住了衣领。窗外的车声远了很久。','{b}把{a}抵在门边，先吻了嘴角，再吻回来。钥匙掉在地上，没人去捡。']},
+    {id:'robe',name:'丝绸睡袍',need:65,gain:3,text:['{b}换上新买的睡袍，系带松松打了个结，倚着门框问：「好看吗？」{a}手里的书拿反了。','{a}披着睡袍出来倒水，领口没有拢好。{b}放下手机，走过去慢慢替人拢上，又停住了。']},
+    {id:'bath',name:'温泉夜浴',need:70,gain:4,text:['水汽漫上来，灯影在水面碎成一片。{b}隔着雾气伸出手，{a}握住，顺势把人带到身边。','{a}靠在池边，{b}掬起热水淋过对方肩头。雾越来越浓，说话声越来越低。']},
+    {id:'candle',name:'满屋烛光',need:75,gain:4,text:['推开门，烛光从玄关一路亮到窗边。{a}还没开口，{b}已经伸手蒙住了那双眼睛。','烛火晃了一下，墙上的两道影子就叠成了一道。{b}轻声说：「把手机关掉。」']},
+    {id:'undress',bed:true,name:'慢慢宽衣',need:70,gain:4,text:['{a}一颗一颗解开{b}的扣子，每解一颗就停下来问一句：「可以吗？」问到第三颗，{b}自己动了手。','衣服从门口一路落到床边。{b}忽然害羞，拉过被子遮住，{a}笑着钻了进去。']},
+    {id:'foreplay',bed:true,name:'漫长前戏',need:74,gain:4,text:['{a}不急，从指尖吻到肩头，再慢慢往下。{b}攥紧床单，呼吸全乱了：「你是故意的。」','{b}凑在耳边，小声说了喜欢怎样被触碰。{a}听得很认真，学得也很快。']},
+    {id:'love',bed:true,name:'共度云雨',need:78,gain:5,text:['套子就放在枕边。确认过彼此的眼神，两个人终于贴到了一起。床头灯晃了很久，{b}咬着{a}的肩，才没有喊出声。','起初很慢，后来谁也慢不下来。{b}喊着{a}的名字，两个人几乎同时到了，抱在一起半天说不出话。']},
+    {id:'lead',bed:true,name:'换你主导',need:82,gain:5,text:['{b}翻身坐到上面，按住{a}的手腕：「今晚听我的。」{a}点头，从头到尾都没舍得移开眼睛。','{a}把主动权交出去，{b}偏要慢慢折磨人，每次快到了就停。最后求饶的那个，声音都哑了。']},
+    {id:'newplay',bed:true,name:'解锁新花样',need:86,gain:5,text:['两个人先约好了喊停的暗号，才用丝巾松松系住手腕。暗号一整晚都没用上，丝巾倒是皱得不成样子。','{b}从抽屉里拿出一只小盒子，脸红着推过来：「试试？」试到半夜，电池先认了输。']},
+    {id:'again',bed:true,name:'再来一次',need:90,gain:6,text:['刚洗完澡，浴巾还没系好，{b}就从背后贴了上来：「刚才那次不算。」水又白洗了一遍。','本来说好睡觉，黑暗里不知谁先动了一下。第二次更慢，也更深，窗外已经泛白。']},
+    {id:'night',bed:true,name:'相拥过夜',need:80,gain:5,text:['{b}在门口回过头：「今晚别走了。」{a}关上门，灯灭了。第二天早上，两个人都起晚了。','被子只剩一床，谁也没说要再拿。{a}把人往怀里带了带，灯就熄了。']},
+    {id:'morning',bed:true,name:'清晨赖床',need:88,gain:5,text:['闹钟响了三遍，每次都是{b}伸手按掉，再钻回{a}怀里：「就五分钟。」后来两个人都没吃上早饭。','阳光爬上枕头，{a}用指尖描{b}的眉毛，描到嘴唇时被轻轻咬了一下。原来早就醒了。']}
   ].map(Object.freeze));
+  // 情侣小游戏：每天每对一局、三回合。线索藏在对方的神态里，选中对方心意得分。
+  const round=(tell,good,bad1,bad2)=>Object.freeze({tell,options:Object.freeze([good,bad1,bad2])});
+  const GAMES=Object.freeze([
+    {id:'truth',name:'真心话大冒险',need:30,desc:'看神态，猜对方想听真心话，还是想要大冒险。',rounds:[
+      round('{b}咬着吸管，眼睛直勾勾盯着你的嘴唇。','大冒险：亲一下','真心话：初恋是谁','大冒险：做二十个深蹲'),
+      round('{b}抱着抱枕，声音忽然变小：「你……到底喜欢我什么？」','真心话：一条条说给对方听','大冒险：去阳台喊一嗓子','真心话：工资多少'),
+      round('{b}把脚搭在你腿上，冲你晃了晃脚尖。','大冒险：揉揉脚踝','真心话：今天吃了几碗饭','大冒险：蒙眼画猪'),
+      round('{b}把灯调暗了一格，说：「问个你平时不敢问的。」','真心话：今晚想不想我留下','真心话：明天天气如何','大冒险：学猫叫'),
+      round('{b}背过身去，把衣领拨到一边，露出后颈。','大冒险：在后颈写一个字','真心话：身份证哪年到期','大冒险：绕口令'),
+      round('{b}红着眼眶笑：「其实我一直怕你后悔。」','真心话：说一句从没说过的承诺','大冒险：干一杯醋','真心话：前任好在哪')]},
+    {id:'blind',name:'蒙眼猜猜看',need:45,desc:'丝巾蒙上眼睛，只凭触感和气息来猜。',rounds:[
+      round('有什么轻轻扫过手腕，带着洗发水的香味。','{b}的发梢','毛笔','鸡毛掸子'),
+      round('一点冰凉落在锁骨上，慢慢化开。','一小块冰','硬币','瓶盖'),
+      round('温热的气息停在耳边，迟迟没有说话。','{b}忍着笑靠过来了','电吹风','开着的窗'),
+      round('唇边碰到一点甜，还有很轻的一声笑。','{b}喂来的草莓','药片','黄瓜'),
+      round('指尖被牵着，按到一处咚咚直跳的地方。','{b}的心口','闹钟','洗衣机'),
+      round('滑滑凉凉的布料从手背上掠过。','{b}的丝绸睡袍','桌布','雨衣')]},
+    {id:'pillow',name:'枕头大战',need:60,desc:'看准{b}的破绽再出手，输的人听赢的人一个要求。',rounds:[
+      round('{b}高高举起枕头，腰侧完全露了出来。','挠腰','硬挡','认输'),
+      round('{b}躲进被子里，只露出一双笑弯的眼睛。','连人带被抱住','后退三步','关灯睡觉'),
+      round('{b}假装生气背过身，肩膀却在抖。','从身后抱住','道歉写检讨','继续猛砸'),
+      round('{b}扑过来，脚下的被子一滑。','接住，顺势倒在床上','闪开','喊暂停'),
+      round('{b}丢掉枕头，喘着气伸出手：「休战？」','握住手，把人拉进怀里','偷袭','去喝水'),
+      round('{b}把你压在枕头堆里，得意地问：「服不服？」','仰头亲一下','说不服','装睡')]}
+  ].map(g=>Object.freeze({...g,rounds:Object.freeze(g.rounds)})));
+  const ENDINGS=Object.freeze([
+    '三回合全猜错，{b}笑得直不起腰：「笨，过来，我教你。」',
+    '只对了一回，{b}撇撇嘴，还是伸手把{a}拉到身边坐下。',
+    '猜中两回，{b}眼睛亮亮地凑过来：「奖励先欠着，晚点给。」',
+    '全都猜中了。{b}一把扯掉{a}手里的东西：「不玩了。」灯灭得很快。'
+  ]);
+  const GAME_GAIN=Object.freeze([1,2,3,5]);
   const story=(id,title,need,text,choices,who='')=>Object.freeze({id,title,need,text,choices:Object.freeze(choices.map(Object.freeze)),who});
   const STORIES=Object.freeze([
     story('rain','末班车之后',35,'大雨截停了末班车，{a}和{b}挤在一把伞下，肩膀早就湿透。旅馆的灯牌在街对面一闪一闪。',[
@@ -27,6 +74,15 @@
     story('promise','清晨的钥匙',85,'天刚亮，{b}枕着{a}的手臂，把一把钥匙放进那只掌心：「以后别敲门了。」',[
       {label:'把钥匙收进贴身口袋',gain:5,text:'{a}没说话，只把人搂紧了些。早饭凉了两回，才终于有人想起来吃。'},
       {label:'交换自己的那一把',gain:5,text:'两把钥匙串在同一个扣上，叮的一声。{b}笑着说，这下谁也跑不掉了。'}]),
+    story('firsttime','第一次留宿',72,'灯只剩一盏。{b}坐在床沿，手指绕着衣角：「我有点紧张，但是我想和你。」{a}蹲下来，与那双眼睛平视。',[
+      {label:'「不急，随时可以停」',gain:6,text:'那一夜很慢，慢到每一步都先问过。第一次并不完美，中间还笑了场，可做完以后，{b}窝在{a}怀里说：「幸好是你。」'},
+      {label:'先聊聊彼此喜欢什么',gain:6,text:'越聊声音越低，越聊靠得越近。后来话都用不上了，身体自己记住了答案，一次，又一次。'}]),
+    story('hotel','隔音不好的旅馆',80,'薄薄一面墙，隔壁连咳嗽都听得见。{b}偏偏在这时候跨坐到{a}腿上，用气声说：「看你能忍多久。」',[
+      {label:'捂住对方的嘴',gain:6,text:'越要安静，就越要命。{b}在{a}掌心里闷闷地哼，床头还是撞了墙。第二天退房，两个人谁都不敢看隔壁。'},
+      {label:'把战场挪到浴室',gain:6,text:'水声开到最大，镜子上全是雾，后来多了两只手印。热水用完了，两个人才舍得出来。'}]),
+    story('fantasy','说出那个幻想',88,'关了灯，{a}说：「讲一个你从没告诉过别人的幻想。」沉默了很久，{b}贴着耳朵，一口气全说了。',[
+      {label:'「那就今晚」',gain:7,text:'陌生人在酒吧搭讪，互报假名，一路装到进门。衣服落地时，{b}先破功喊了真名，之后喊了整整一夜。'},
+      {label:'交换自己的幻想',gain:7,text:'两份幻想一对，竟有一半是一样的。那一晚从床上到窗边，再到地毯，天亮时谁都没力气下楼买早饭。'}]),
     story('meng','打烊以后',45,'小酒馆打了烊，孟书仪反锁上门，只留吧台一盏灯：「最后一杯不在酒单上，要不要试？」{p}坐了下来。',[
       {label:'问这杯叫什么',gain:5,text:'「叫明天见。」孟书仪俯身过来，长发扫过{p}的手背，「喝了，可就得天天来。」'},
       {label:'绕进吧台替对方调一杯',gain:5,text:'吧台很窄，转身就会碰到。孟书仪就着{p}的手尝了一口：「太甜了。不过，我喜欢。」'}],'c_mengshuyi'),
@@ -46,7 +102,7 @@
       {label:'靠到肩上',gain:5,text:'段洪波救过那么多人，这会儿却紧张得坐得笔直。过了很久，手才轻轻落在{p}腰侧。'},
       {label:'把外套分一半回去',gain:5,text:'一件外套裹住两个人。段洪波低笑：「这样我今晚更不想回去了。」'}],'c_duanhongbo')
   ]);
-  const DAILY=2,fill=(t,v)=>t.replace(/\{([abp])\}/g,(_,k)=>v[k]);
+  const DAILY=3,fill=(t,v)=>t.replace(/\{([abp])\}/g,(_,k)=>v[k]);
   const E=()=>window.GameEngine;
   const enabled=e=>Boolean(window.HouseholdRelations?.adults(e));
   const clamp=n=>Math.max(0,Math.min(100,Math.round(Number(n)||0)));
@@ -73,12 +129,13 @@
   }
   const record=(e,id)=>{
     const r=e.state.m3Moments?.[id];
-    return {done:Array.isArray(r?.done)?r.done:[],used:r?.day===e.state.day&&Array.isArray(r?.used)?r.used:[],count:Number(r?.count)||0};
+    return {done:Array.isArray(r?.done)?r.done:[],used:r?.day===e.state.day&&Array.isArray(r?.used)?r.used:[],count:Number(r?.count)||0,
+      game:r?.game?.day===e.state.day&&Array.isArray(r.game.answers)?r.game:null};
   };
   const storiesFor=c=>STORIES.filter(x=>!x.who||[c.row.male.id,c.row.female.id].includes(x.who));
   const names=(c,x)=>({a:c.row.male.name,b:c.row.female.name,p:x?.who===c.row.male.id?c.row.female.name:c.row.male.name});
 
-  // 每对每天 2 次；同一互动当天不重复，每章剧情只能走一遍。
+  // 每对每天 3 次；同一互动当天不重复，每章剧情只能走一遍。
   function perform(e,pairId,kind,key,choice=0){
     const c=pairs(e).find(x=>x.id===pairId);
     if(!c)return {ok:false,msg:'没有找到这对成年伴侣。'};
@@ -93,14 +150,49 @@
     return e.commitGameplay('relationship','adultMoment',()=>{
       const s=e.state,field=c.kind==='dating'?'affection':'satisfaction',next=clamp(c.closeness+pick.gain),gain=next-c.closeness;
       c.row[field]=next;
-      s.m3Moments={...s.m3Moments,[pairId]:{day:s.day,used:[...r.used,key],done:kind==='story'?[...r.done,key]:r.done,count:r.count+1}};
+      s.m3Moments={...s.m3Moments,[pairId]:{...s.m3Moments?.[pairId],day:s.day,used:[...r.used,key],done:kind==='story'?[...r.done,key]:r.done,count:r.count+1}};
       e.saveGame();
-      return {ok:true,gain,text:fill(pick.text,names(c,item)),
+      return {ok:true,gain,text:fill(Array.isArray(pick.text)?pick.text[s.day%pick.text.length]:pick.text,names(c,item)),
         msg:(c.kind==='dating'?'感情度':'满意度')+' +'+gain+'（当前 '+next+'）'};
     });
   }
 
-  let selected='',last=null;
+  const hash=t=>{let h=2166136261;for(const ch of String(t))h=Math.imul(h^ch.codePointAt(0),16777619)>>>0;return h;};
+  const order=(list,seed)=>list.map((x,i)=>[hash(seed+':'+i),i]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([,i])=>i);
+  // 当天这对伴侣的三回合题目与选项顺序固定，重开页面也不会换题。
+  function gameView(e,c,key){
+    const game=GAMES.find(g=>g.id===key);if(!game)return null;
+    const seed=[c.id,e.state.day,key].join(':'),v=names(c),answers=record(e,c.id).game?.key===key?record(e,c.id).game.answers:[];
+    const rounds=order(game.rounds,seed).slice(0,3).map((i,n)=>{
+      const q=game.rounds[i],seq=order(q.options,seed+':'+n);
+      return {tell:fill(q.tell,v),options:seq.map(k=>fill(q.options[k],v)),good:seq.indexOf(0)};
+    });
+    const score=answers.filter((x,i)=>x===rounds[i]?.good).length;
+    return {game,rounds,answers,score,over:answers.length>=3};
+  }
+  // 每回合作答即存档；第三回合结算。每对每天只玩一局。
+  function play(e,pairId,key,choice){
+    const c=pairs(e).find(x=>x.id===pairId);
+    if(!c)return {ok:false,msg:'没有找到这对成年伴侣。'};
+    const why=blocked(e,c);if(why)return {ok:false,msg:why};
+    const g=GAMES.find(x=>x.id===key),now=record(e,pairId).game;
+    if(!g||![0,1,2].includes(choice))return {ok:false,msg:'没有找到这项内容。'};
+    if(c.closeness<g.need)return {ok:false,msg:'两人还没到这一步，亲密度需达到 '+g.need+'。'};
+    if(now&&now.key!==key)return {ok:false,msg:'今天已经选了另一个游戏，明天再换。'};
+    const view=gameView(e,c,key);
+    if(view.over)return {ok:false,msg:'今天这局已经玩完了，明天再来。'};
+    const n=view.answers.length,right=view.rounds[n].good===choice,answers=[...view.answers,choice],over=answers.length===3,score=view.score+(right?1:0);
+    return e.commitGameplay('relationship','adultGame',()=>{
+      const s=e.state,field=c.kind==='dating'?'affection':'satisfaction',next=clamp(c.closeness+(over?GAME_GAIN[score]:0)),gain=next-c.closeness;
+      if(over)c.row[field]=next;
+      s.m3Moments={...s.m3Moments,[pairId]:{...s.m3Moments?.[pairId],game:{day:s.day,key,answers}}};
+      e.saveGame();
+      return {ok:true,right,over,score,gain,text:(right?'猜中了！':'没猜中，对方想的是「'+view.rounds[n].options[view.rounds[n].good]+'」。')+(over?fill(ENDINGS[score],names(c)):''),
+        msg:over?'猜中 '+score+' / 3 · '+(c.kind==='dating'?'感情度':'满意度')+' +'+gain+'（当前 '+next+'）':'第 '+answers.length+' / 3 回合'};
+    });
+  }
+
+  let selected='',last=null,openGame='';
   function render(body){
     const e=E(),ui=window.GameUI,esc=x=>ui.escapeAttr(String(x)),list=pairs(e);
     if(!enabled(e)){
@@ -116,26 +208,37 @@
     const r=record(e,c.id),why=blocked(e,c),left=Math.max(0,DAILY-r.used.length),v=names(c);
     const off=(need,used)=>why||left<1||used||c.closeness<need?' disabled':'';
     const note=(need,used,done)=>done?'已发生':used?'今天已有过':c.closeness<need?'亲密度 '+need+' 解锁':'';
+    const actionCard=(title,list,hint='')=>'<section class="m3df-card"><h3>'+title+'</h3>'+hint+'<div class="m3249-actions">'+list.map(x=>{const u=r.used.includes(x.id),n=note(x.need,u);
+      return '<button type="button" class="btn-subtle" data-m3249-act="'+x.id+'"'+off(x.need,u)+'>'+esc(x.name)+'<small>'+esc(n||'+'+x.gain)+'</small></button>';}).join('')+'</div></section>';
     const result=last&&last.id===c.id?'<div class="m3249-result" role="status"><p>'+esc(last.text)+'</p>'+(last.msg?'<small>'+esc(last.msg)+'</small>':'')+'</div>':'';
+    const playing=r.game&&gameView(e,c,r.game.key),opened=playing||(openGame&&gameView(e,c,openGame));
+    const gameHtml='<section class="m3df-card" id="m3250Games"><div class="m3df-head"><h3>情侣小游戏</h3><small>每天一局 · 最多 +'+GAME_GAIN[3]+'</small></div>'+
+      (playing?'':'<div class="m3249-actions">'+GAMES.map(g=>'<button type="button" class="btn-subtle" data-m3250-open="'+g.id+'" aria-pressed="'+(openGame===g.id)+'"'+(why||c.closeness<g.need?' disabled':'')+'>'+esc(g.name)+'<small>'+(c.closeness<g.need?'亲密度 '+g.need+' 解锁':'三回合')+'</small></button>').join('')+'</div>')+
+      (opened&&!why&&c.closeness>=opened.game.need||playing?'<p><strong>'+esc(opened.game.name)+'</strong> · '+esc(fill(opened.game.desc,v))+'</p>'+
+        (opened.over?'<p>今天这局已玩完，猜中 '+opened.score+' / 3。</p>':'<p>第 '+(opened.answers.length+1)+' / 3 回合：'+esc(opened.rounds[opened.answers.length].tell)+'</p><div class="m3249-choices">'+
+          opened.rounds[opened.answers.length].options.map((x,i)=>'<button type="button" class="btn-subtle" data-m3250-play="'+opened.game.id+'" data-choice="'+i+'"'+(why?' disabled':'')+'>'+esc(x)+'</button>').join('')+'</div>'):'')+'</section>';
     body.innerHTML='<div class="m3df-wrap" id="m3249Moments"><section class="m3df-card m3df-slip"><div class="m3df-head"><h3>夜话</h3><span class="m3df-seal">今晚还可 '+left+' 次</span></div>'+
       '<label>选择伴侣 <select id="m3249Pair">'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x===c?' selected':'')+'>'+esc(x.row.male.name+' × '+x.row.female.name+(x.kind==='dating'?' · 交往中':' · 夫妻'))+'</option>').join('')+'</select></label>'+
       '<p>'+esc(v.a)+'与'+esc(v.b)+' · 亲密度 '+c.closeness+'</p>'+(why?'<p class="m3249-why">'+esc(why)+'</p>':'')+result+'</section>'+
-      '<section class="m3df-card"><h3>亲密互动</h3><div class="m3249-actions">'+ACTIONS.map(x=>{const u=r.used.includes(x.id),n=note(x.need,u);
-        return '<button type="button" class="btn-subtle" data-m3249-act="'+x.id+'"'+off(x.need,u)+'>'+esc(x.name)+'<small>'+esc(n||'+'+x.gain)+'</small></button>';}).join('')+'</div></section>'+
+      actionCard('调情',ACTIONS.filter(x=>!x.bed))+
+      actionCard('深夜',ACTIONS.filter(x=>x.bed),'<small class="item-desc">双方自愿、已做好措施；不影响怀孕、健康与次数统计。</small>')+
+      gameHtml+
       '<section class="m3df-card"><h3>成人剧情 · '+storiesFor(c).filter(x=>r.done.includes(x.id)).length+' / '+storiesFor(c).length+'</h3>'+storiesFor(c).map(x=>{
         const done=r.done.includes(x.id),n=note(x.need,false,done),open=!done&&c.closeness>=x.need;
         return '<article class="m3249-story"><div class="m3df-head"><strong>'+esc(x.title)+(x.who?' · 专属':'')+'</strong>'+(n?'<small>'+esc(n)+'</small>':'')+'</div>'+
           (open?'<p>'+esc(fill(x.text,names(c,x)))+'</p><div class="m3249-choices">'+x.choices.map((q,i)=>'<button type="button" class="btn-subtle" data-m3249-story="'+x.id+'" data-choice="'+i+'"'+off(x.need,done)+'>'+esc(q.label)+'</button>').join('')+'</div>':'')+'</article>';
       }).join('')+'</section></div>';
     const run=(kind,key,choice)=>{
-      const out=perform(e,c.id,kind,key,choice);
+      const out=kind==='game'?play(e,c.id,key,choice):perform(e,c.id,kind,key,choice);
       last={id:c.id,text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};
       render(body);if(out.ok)ui.renderAll?.();
       body.querySelector('.m3249-result')?.scrollIntoView({block:'nearest'});
     };
-    body.querySelector('#m3249Pair').onchange=ev=>{selected=ev.target.value;last=null;render(body);};
+    body.querySelector('#m3249Pair').onchange=ev=>{selected=ev.target.value;last=null;openGame='';render(body);};
+    body.querySelectorAll('[data-m3250-open]').forEach(b=>b.onclick=()=>{openGame=b.dataset.m3250Open;render(body);body.querySelector('#m3250Games').scrollIntoView({block:'nearest'});});
+    body.querySelectorAll('[data-m3250-play]').forEach(b=>b.onclick=()=>run('game',b.dataset.m3250Play,Number(b.dataset.choice)));
     body.querySelectorAll('[data-m3249-act]').forEach(b=>b.onclick=()=>run('action',b.dataset.m3249Act));
     body.querySelectorAll('[data-m3249-story]').forEach(b=>b.onclick=()=>run('story',b.dataset.m3249Story,Number(b.dataset.choice)));
   }
-  window.M3AdultMoments=Object.freeze({ACTIONS,STORIES,pairs,blocked,perform,render});
+  window.M3AdultMoments=Object.freeze({ACTIONS,STORIES,GAMES,pairs,blocked,perform,gameView,play,render});
 })();

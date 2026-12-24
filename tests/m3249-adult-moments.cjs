@@ -21,6 +21,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert(await page.locator('[data-m3249-act=night]').isDisabled());
   await page.locator('[data-m3249-story=meng][data-choice="0"]').click();
   assert.match(await page.locator('.m3249-result').innerText(),/何明轩的手背/);
+  await page.locator('[data-m3249-act=wine]').click();
   assert.equal(await page.locator('[data-m3249-act]:not([disabled]),[data-m3249-story]:not([disabled])').count(),0);
   assert(await page.locator('#modalSheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   const out=await page.evaluate(()=>{
@@ -34,13 +35,22 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    const before=d.affection,save=e.saveGame;e.saveGame=()=>{throw Error('disk');};
    try{o.failed=go().ok;}catch{o.failed=false;}e.saveGame=save;o.rollback=[e.state.dating[0].affection===before,e.state.m3Moments['dating:d1'].day===e.state.day];
    o.ok=go().ok;
-   o.loaded=e.importSaveJSON(e.exportSaveJSON()).ok&&e.state.m3Moments['dating:d1'].count===3;
+   o.loaded=e.importSaveJSON(e.exportSaveJSON()).ok&&e.state.m3Moments['dating:d1'].count===4;
+   // 小游戏：当天题目固定、逐回合存档、一天一局；重开页面不能重来
+   const id='dating:d1',G=M3AdultMoments,view=()=>G.gameView(e,G.pairs(e)[0],'truth');
+   const first=JSON.stringify(view().rounds),gb=e.state.dating[0].affection;
+   const p1=G.play(e,id,'truth',view().rounds[0].good);e.importSaveJSON(e.exportSaveJSON());
+   o.game=[p1.right,p1.over,view().answers.length===1,JSON.stringify(view().rounds)===first,G.play(e,id,'blind',0).ok];
+   G.play(e,id,'truth',view().rounds[1].good);const p3=G.play(e,id,'truth',view().rounds[2].good);
+   o.game.push(p3.over,p3.score,e.state.dating[0].affection-gb,G.play(e,id,'truth',0).ok);
+   e.state.day++;o.nextDay=G.play(e,id,'blind',0).ok;
+   o.content=[M.ACTIONS.length,M.GAMES.length,M.ACTIONS.every(a=>a.text.length===2&&a.text.every(t=>!/\{p\}/.test(t))),M.GAMES.every(g=>g.rounds.length===6&&g.rounds.every(r=>new Set(r.options).size===3))];
    // 每段文字都没有遗漏的占位符
    o.text=M.STORIES.every(s=>s.choices.length===2&&
      [s.text,...s.choices.map(c=>c.text)].every(t=>s.who?!/\{[ab]\}/.test(t):!/\{p\}/.test(t))&&(!s.who||GAME_CONFIG.HANDCRAFTED_CHARACTERS.some(p=>p.id===s.who&&p.age>=18)));
    return o;
   });
-  assert.deepEqual(out,{cap:false,repeat:false,unwilling:false,minor:[false,0],pressure:false,off:false,failed:false,rollback:[true,false],ok:true,loaded:true,text:true});
+  assert.deepEqual(out,{cap:false,repeat:false,unwilling:false,minor:[false,0],pressure:false,off:false,failed:false,rollback:[true,false],ok:true,loaded:true,game:[true,false,true,true,false,true,3,5,false],nextDay:true,content:[20,3,true,true],text:true});
   assert.deepEqual(errors,[]);console.log('PASS m3249 adult moments');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
