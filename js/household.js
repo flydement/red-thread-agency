@@ -5,6 +5,7 @@
   const LIMIT=3;
   const cap=(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,v));
   const isAdult=p=>Boolean(p&&Number.isFinite(p.age)&&p.age>=18);
+  const grown=p=>isAdult(p)&&(window.PrivateHistory?.grown?window.PrivateHistory.grown(p):true);
   const roles=new Set(['male','female']);
   const states={hidden:'未公开',discovered:'已发现 · 待协商',open:'三方自愿开放',pressured:'迫于压力维持 · 非自愿'};
   const list=m=>Array.isArray(m?.outsideRelations)?m.outsideRelations:[];
@@ -15,7 +16,7 @@
     const days=Number(window.M3123Harmony?.lowStreak?.(eng,m));
     return Number.isSafeInteger(days)&&days>=7?Math.min(15,5+days-7)/100:0;
   }
-  const harmonyCanSeek=p=>isAdult(p)&&p.secretInvitationPreference!==false&&!p.countyHouseholdPressure&&
+  const harmonyCanSeek=p=>grown(p)&&p.secretInvitationPreference!==false&&!p.countyHouseholdPressure&&
     !p.dead&&!p.deceased&&!p.arrested&&!['dead','deceased','arrested','archived','ordained'].includes(p.status);
   const partnerKey=role=>role==='male'?'female':'male';
   const getMarriage=(eng,id)=>(eng.state.marriages||[]).find(m=>m?.id===id);
@@ -51,7 +52,7 @@
   }
   function setOpenMode(eng,personId,mode,opts={}){
     const target=eng.findCharacterTarget(personId,opts),person=target?.char;
-    if(!adults(eng)||!isAdult(person)||person.id!==personId||!Object.hasOwn(openModes,mode)||
+    if(!adults(eng)||!grown(person)||person.id!==personId||!Object.hasOwn(openModes,mode)||
       (target.isMarried&&eng.isMarriageArchived(target.marriage))||
       (window.TodayPressure&&!window.TodayPressure.available(eng,person)))
       return {ok:false,msg:'请在当前成年人物自己的资料里设置意愿。'};

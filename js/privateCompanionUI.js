@@ -88,8 +88,10 @@
     const canEnd=Boolean(active&&lockedActor&&actor?.id===lockedActor&&window.N2?.actor()?.id===lockedActor);
     const currentCheck=peer?how(peer):null;
     const currentPartner=peer&&incumbent?.partner.id===peer.id?incumbent:null;
-    const threadLabel=t=>`私密沟通 ${t.intimateCount||0} 次 · 好感 ${t.affinity||0}/100${t.discovered?' · 已发现':t.discoveryRisk?' · 发现风险 '+t.discoveryRisk+'%':''}`;
+    const threadAffinity=t=>Math.max(Number(t?.affinity)||0,Number(actor&&t?.participantIds?api.socialView(eng,...t.participantIds).affinity:0)||0);
+    const threadLabel=t=>`私密沟通 ${t.intimateCount||0} 次 · 好感 ${threadAffinity(t)}/100${t.discovered?' · 已发现':t.discoveryRisk?' · 发现风险 '+t.discoveryRisk+'%':''}`;
     const social=actor&&target?api.socialView(eng,actor.id,target.id):null;
+    const previewAffinity=Math.max(Number(social?.affinity)||0,Number(existing?.affinity)||0);
     const depth=Object.entries(api.topics||{});
     const gifts=Object.entries(api.gifts||{});
     function threadCard(t){
@@ -108,7 +110,7 @@
         }).join('')}</div>
         <div class="pc-thread-count"><span>累计私密沟通</span><strong>${t.intimateCount||0}</strong><span>次</span></div>
         <div class="pc-thread-meta">
-          <div class="pc-thread-metrics"><span class="pc-thread-status is-${state}">${status}</span><span>好感 ${t.affinity||0}/100</span>
+          <div class="pc-thread-metrics"><span class="pc-thread-status is-${state}">${status}</span><span>好感 ${threadAffinity(t)}/100</span>
           ${t.discovered?'<span class="pc-thread-alert">已被发现</span>':!t.ended&&t.discoveryRisk?`<span class="pc-thread-alert">发现风险 ${t.discoveryRisk}%</span>`:''}</div>
           ${who?`<button type="button" class="pc-thread-cta btn-subtle" data-pc-thread="${esc(t.id)}" aria-label="${esc((switches?'以 '+who.name+' 的身份打开 ':'打开 ')+names+' 的互动')}"${active?.id===t.id?' aria-current="true"':''}>${switches?esc('以 '+who.name+' 互动'):'互动 ›'}</button>`:'<span class="pc-thread-cta pc-thread-readonly">仅查看记录</span>'}
         </div>
@@ -198,7 +200,7 @@
       ${onRoster?`<div class="pc-target-tools${target?' has-target':''}"><button class="btn-subtle" type="button" id="pcAutoMatch">自动匹配</button>
       ${target?`<button type="button" class="btn-subtle btn-xs" id="pcSelectedJump" aria-controls="pcSelectedPreview">查看已选对象 ↓</button>`:''}</div>`:''}
       ${target?`<div class="county-plan pc-preview" id="pcSelectedPreview">${selectedPortrait}
-        ${social?`<div class="pc-social-overview" id="pcSocialStatus"><span>好感 <b>${social.affinity||0}/100</b></span>
+        ${social?`<div class="pc-social-overview" id="pcSocialStatus"><span>好感 <b>${previewAffinity}/100</b></span>
           <span>普通聊天 <b>${social.chatCount||0}</b> 次</span><span>礼物 <b>${social.giftCount||0}</b> 次</span></div>`:''}
         ${!existing?`<div class="pc-disclosure-stack">${socialFolds('social')}</div>`:''}
         ${existing?`<button type="button" class="btn-subtle" data-pc-thread="${esc(existing.id)}">打开既有互动</button>`:`
