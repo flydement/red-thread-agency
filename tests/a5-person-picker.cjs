@@ -3,7 +3,7 @@
 // including the ones whose option value is a relationship key instead of a person id.
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 (async()=>{
- const b=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
  try{await Promise.all([[320,700],[390,844],[1280,900]].map(async([width,height])=>{
   const page=await b.newPage({viewport:{width,height}}),errors=[];page.setDefaultTimeout(12000);
   page.on('pageerror',e=>errors.push(e.message));
