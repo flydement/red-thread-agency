@@ -4,6 +4,9 @@
   const E=()=>window.GameEngine,N=()=>window.N2,fail=msg=>({ok:false,msg}),GAP=10;
   // 每站两个选择：名称、结果、效果（energy 精力；bond 同伴感情；cost 花费）。
   const PLACES={
+    island:{name:'灯塔小岛',price:560,keep:'蓝色海玻璃',stops:[
+      {text:'渡船靠岸，灯塔边传来风铃声。',choices:[['爬上塔顶','在海风里许了同一个愿望。',{energy:-3,bond:3}],['码头喝茶','带着咸味的热茶让人松了口气。',{cost:12,energy:10}]]},
+      {text:'退潮后，礁石间铺满了闪亮的碎片。',choices:[['找海玻璃','找到一块天空一样蓝的玻璃。',{bond:3}],['听浪','潮声里睡了一个好觉。',{energy:12}]]}]},
     town:{name:'青石古镇',price:260,keep:'一把油纸伞',stops:[
       {text:'石桥边的老街刚开门，豆花摊冒着热气。',choices:[['坐下吃碗豆花','豆花嫩得像云，老板娘多给了一勺桂花蜜。',{cost:15,energy:8}],['沿河慢慢走','乌篷船从桥洞里钻出来，船夫朝岸上挥了挥手。',{bond:2}]]},
       {text:'傍晚，染坊的蓝布在风里一排排地飘。',choices:[['自己染一块方巾','花纹歪了一点，反倒独一无二。',{cost:30,bond:3}],['在廊下歇一会儿','竹椅吱呀响，天色一点点暗下来。',{energy:12}]]}]},
@@ -20,8 +23,9 @@
       {text:'返程前还有半天。',choices:[['逛旧书店','找到一本小时候丢过的连环画。',{cost:25,bond:3}],['在公园长椅上发呆','难得什么都不用赶。',{energy:12}]]}]}
   };
   const profiles=()=>E()?.state?.n2?.profiles||{};
+  const countNight=t=>Number.isInteger(t.night)?t.night:0;
   const clean=t=>t&&typeof t==='object'&&Object.hasOwn(PLACES,t.to)&&Number.isSafeInteger(t.from)&&Number.isSafeInteger(t.back)&&t.back>t.from&&t.back-t.from<=PLACES[t.to].stops.length?
-    {to:t.to,from:t.from,back:t.back,mate:typeof t.mate==='string'?t.mate:'',log:(Array.isArray(t.log)?t.log:[]).filter(r=>r&&Number.isSafeInteger(r.day)&&(r.pick===0||r.pick===1)).slice(0,5)}:null;
+    {to:t.to,from:t.from,back:t.back,night:countNight(t),mate:typeof t.mate==='string'?t.mate:'',log:(Array.isArray(t.log)?t.log:[]).filter(r=>r&&Number.isSafeInteger(r.day)&&(r.pick===0||r.pick===1)).slice(0,5)}:null;
   // 某人在某天是否在旅途中，本人和同伴都算。
   function awayOn(id,day){
     if(!id)return null;
@@ -114,6 +118,7 @@
     return home.length;
   }
   const PICS={
+    island:['傍晚的白灯塔','#ec9f73','#384262','<path fill="#196077" d="M0 96h320v54H0z"/><path fill="#263c48" d="M30 124l85-47 80 47Z"/><path fill="#fff4da" d="M99 92l8-65h17l8 65Z"/><path fill="#992f23" d="M98 28l17-14 18 14zm7 17h21v14h-21z"/><circle cx="255" cy="60" r="23" fill="#ffdf98"/>'],
     town:['石桥、河水和一排老屋','#d9c7a4','#8fb0ab','<path d="M0 70h60V44l20-14 20 14v26h36V40l22-14 22 14v30h140v24H0z" fill="#efe4cf"/><path d="M52 46l28-20 28 20zM128 42l30-20 30 20zM206 70l34-22 34 22z" fill="#5b4a42"/><path d="M196 104q44-46 88 0h-12q-32-30-64 0z" fill="#a69a88"/><rect y="100" width="320" height="50" fill="#6f9a99"/><path d="M60 122h54l-10 10H70z" fill="#4a3226"/><path d="M74 122q12-18 26 0z" fill="#2c1a12"/>'],
     sea:['海面上的太阳和沙滩','#ffcf9a','#7fb8cf','<circle cx="220" cy="62" r="20" fill="#fff0c2"/><rect y="68" width="320" height="50" fill="#4f93b3"/><path class="a5n-twinkle" d="M190 78h60M180 88h80M196 98h48" stroke="#ffe3ad" stroke-width="3"/><path d="M0 118q80-14 160 0t160 0v32H0z" fill="#f0d9a8"/><path d="M70 92h44l-8 10H78zM90 92V62l20 26z" fill="#fff8ea"/>'],
     hill:['云雾里的山和一间木屋','#cfdfe0','#8fae9a','<path d="M0 120L70 34l50 60 46-72 70 90 34-36 50 44v30H0z" fill="#5f8574"/><path d="M0 134l80-50 70 44 70-54 100 60v16H0z" fill="#3f6656"/><g fill="#fff" opacity=".75"><ellipse cx="70" cy="80" rx="60" ry="9"/><ellipse cx="236" cy="70" rx="70" ry="9"/></g><path d="M196 112h40v24h-40z" fill="#8d5a40"/><path d="M190 114l26-18 26 18z" fill="#4a3226"/><rect class="a5n-flicker" x="210" y="118" width="12" height="10" fill="#ffd98a"/>'],
@@ -121,6 +126,44 @@
   };
   const art=to=>{const [label,a,b,body]=PICS[to];return '<svg class="a5n-art" data-trip-art="'+to+'" viewBox="0 0 320 150" role="img" aria-label="'+label+'" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a5r-'+to+'" x2="0" y2="1"><stop stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient></defs><rect width="320" height="150" fill="url(#a5r-'+to+')"/>'+body+'</svg>';};
   function summary(){const c=ctx();if(!c)return '';const t=away(c.a.id);return t?'在'+PLACES[t.to].name+' · 第 '+t.back+' 天回':'去过 '+been(c.p).size+' / '+Object.keys(PLACES).length;}
+  // 与白天的景点选择分开。同行不代表同意，每次提交重新检查当前关系。
+  function evening(c){
+    const t=c?.trip,e=E();
+    if(!t?.mate||c.day<t.from||c.day>=t.back||!window.HouseholdRelations?.adults(e))return null;
+    const pair=partner(c.a.id),b=pair?.other,a=c.a,m=pair?.row;
+    if(b?.id!==t.mate||m.forced||m.pendingConfirmation||[a,b].some(p=>!window.PrivateHistory.grown(p)||
+      !N().playable(p)||p.needsParentConfirm||p.privateDailyIntimacyPreference===false||p.n2RelationshipPreference===false||
+      N().isNearDeath?.(p.id)||window.TodayPressure?.blocked?.(e,p)))return null;
+    if(!window.M3Experience.allowed(e,a,b)||!window.RelationshipOrientation.mutual(a,b)||window.A5Memory?.block(b.id)||
+      Object.values(m.m34InvitePrefs||{}).includes(false)||window.M3PartnerInvites?.spaceUntil?.(m,c.day))return null;
+    if(pair.married&&(!window.SpouseIntimacy.view(e,m.id,a.id,m)?.canAct||window.M3123Harmony?.hasBarrier(e,m)||window.MarriageReconciliation?.pending(e,m)))return null;
+    const field=pair.married?'satisfaction':'affection';
+    if(!(Number.isFinite(m[field])&&m[field]>=65))return null;
+    return {b,m,field};
+  }
+  const nights=[
+    ['窗前慢舞','对方笑着伸出手。你们关掉大灯，慢慢跳完一支舞。'],
+    ['晚安吻','对方点点头，凑近吻了你。窗外的灯一盏盏熄了。'],
+    ['今晚各自休息','互道晚安，明天照常出发。']
+  ];
+  function night(i){
+    const c=ctx(),pair=evening(c);
+    if(!pair||c.trip.night===c.day||![0,1,2].includes(i))return fail('今晚没有可用的互动。');
+    const {b,m,field}=pair;
+    return window.M3VenueInvites.saveAction(E(),()=>{
+      c.p.a5Trip={...c.trip,night:c.day};
+      const gain=i===2?0:Math.min(2,Math.max(0,100-m[field]));
+      m[field]+=gain;
+      return {ok:true,msg:b.name+' · '+nights[i][1]+(gain?' · '+(pair.married?'满意度':'好感')+' +'+gain:'')};
+    },'未保存，今晚可以重新选择。');
+  }
+  function nightPanel(c,esc){
+    const x=evening(c);
+    if(!x)return '';
+    if(c.trip.night===c.day)return '<p>今晚已经安排好了。</p>';
+    return '<details><summary>二人之夜 · 可选</summary><p>'+esc(x.b.name)+'愿意一起度过今晚。每天一次，不花钱，不占白天的行程。</p>'+
+      nights.map(([label],i)=>'<button class="btn-subtle" type="button" data-trip-night="'+i+'">'+label+'</button>').join(' ')+'</details>';
+  }
   function render(body,ui,note='',mate=''){
     const c=ctx(),esc=ui.escapeAttr;if(!c){body.innerHTML='<p>满 18 岁的个人身份才能旅行。</p>';return;}
     const t=away(c.a.id),own=c.trip&&c.day<c.trip.back,s=E().state,list=t?[]:mates(),seen=been(c.p),rows=history(c.p);if(!list.some(p=>p.id===mate))mate='';
@@ -128,7 +171,7 @@
     body.innerHTML='<section class="a5-trip"><p role="status" data-trip-msg>'+esc(note)+'</p>'+(t?
       '<h3>'+PLACES[t.to].name+' · 第 '+(c.day-t.from+1)+' / '+(t.back-t.from)+' 天</h3>'+art(t.to)+'<p class="item-desc">'+(q&&own?'和'+esc(q.name)+'同行 · ':'')+'第 '+t.back+' 天回到县城。旅途中不能上班、逛街和赴约。</p>'+
       (own?'<p class="a5-tg-line">'+stop.text+'</p>'+(done?'<p class="item-desc">今天玩过了，推进时段到明天继续。</p>':'<div class="a5-tg-list">'+stop.choices.map((x,i)=>'<button type="button" data-trip-pick="'+i+'"><strong>'+x[0]+'</strong><small>'+(x[2].cost?'¥'+x[2].cost:'')+'</small></button>').join('')+'</div>')+
-        '<button type="button" class="btn-subtle" data-trip-home>提前返程（不退旅费）</button>':'<p class="item-desc">这趟由同伴安排行程。</p>'):
+        nightPanel(c,esc)+'<button type="button" class="btn-subtle" data-trip-home>提前返程（不退旅费）</button>':'<p class="item-desc">这趟由同伴安排行程。</p>'):
       '<p class="item-desc">出发时付清旅费，每天玩一处，到日子自动回来。两次旅行之间休息 '+GAP+' 天。</p>'+
       '<label class="n2-label">和谁一起<select data-trip-mate><option value="">自己一个人</option>'+list.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===mate?'selected':'')+'>'+esc(p.name)+(partner(c.a.id)?.other.id===p.id?' · 伴侣':' · 熟悉度 '+N().rapport(p.id))+'</option>').join('')+'</select></label>'+
       '<div class="a5-trip-grid">'+Object.entries(PLACES).map(([id,x])=>{const b=N().withRoster(()=>goBlock(id,mate));return '<article>'+art(id)+'<strong>'+x.name+(seen.has(id)?' <i>去过</i>':'')+'</strong><small>'+x.stops.length+' 天 · ¥'+cost(id,mate)+(b?' · '+esc(b):'')+'</small><button type="button" class="btn-primary" data-trip-go="'+id+'" '+(b?'disabled':'')+'>出发</button></article>';}).join('')+'</div>')+
@@ -138,7 +181,8 @@
     const sel=body.querySelector('[data-trip-mate]');if(sel)sel.onchange=()=>{if(live())render(body,ui,'',sel.value);};
     for(const b of body.querySelectorAll('[data-trip-go]'))run(b,()=>start(b.dataset.tripGo,mate));
     for(const b of body.querySelectorAll('[data-trip-pick]'))run(b,()=>choose(Number(b.dataset.tripPick)));
+    for(const b of body.querySelectorAll('[data-trip-night]'))run(b,()=>night(Number(b.dataset.tripNight)));
     run(body.querySelector('[data-trip-home]'),leave);
   }
-  window.A5Trip=Object.freeze({PLACES,away,awayOn,block,mates,goBlock,start,choose,leave,settle,history,been,summary,render});
+  window.A5Trip=Object.freeze({PLACES,away,awayOn,block,mates,goBlock,start,choose,night,leave,settle,history,been,summary,render});
 })();
