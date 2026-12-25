@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 export BASE_URL="${BASE_URL:-http://127.0.0.1:8768/}"
 for script in js/*.js js/*.mjs js/vendor/*.js; do node --check "$script"; done
 node tests/check-version-sync.cjs
+for script in tests/phase-*.cjs; do node "$script"; done
 node tests/r4-47-cache-check.cjs
 node tests/r4-58-cache-history.cjs
 node tests/r4-59-street-rollback.cjs

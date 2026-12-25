@@ -1,10 +1,8 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前为 A5.64，合并到 A5 后由发布流程自动上线。
+仓库 flydement/red-thread-agency，目标分支 A5。第二轮目标版本 A5.85。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
 
-## [第二轮计划和逐步记录](phase2.md)
-
-## 第一轮交接
+## 下一步
 
 A5.45–59 的计划已全部完成，其后按玩家要求继续加功能。
 
