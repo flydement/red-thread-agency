@@ -39,6 +39,7 @@
    const s=e?.state;if(!validDay(s?.day)||s.day<=1)return;
    let available;
    for(const [key,p] of Object.entries(s.n2?.profiles||{})){
+     if(p)window.A5Rental?.settle(p,s.day);
      if(!p||!active(p,s.day-1))continue;
      const h=read(p);if(h.lastRecovery>=s.day)continue;
      available ||= new Set((N().people?.()||[]).map(x=>'p:'+x.id));
@@ -98,11 +99,13 @@
    <div class="r488-current r491-identity"><strong>${on?homes[h.home].name:h?'租期结束':'暂无已配置住所'}</strong><span>${on?(h.mode==='own'?'永久拥有':'剩余 '+(h.until-s.day)+' 天'):'不改变原存档状态或原有生活恢复'}</span><div class="r491-summary"><div><small>舒适度</small><b>${b.comfort}</b></div><div><small>夜间额外精力</small><b>+${b.energy+(on&&window.A5Home?.nightEnergy(h,s.day)||0)}</b></div><div><small>家具等级合计</small><b>${on?Object.values(h.upgrades).reduce((n,v)=>n+v,0):0}/9</b></div></div><small>基础精力上限100，不治疗损伤或恢复耗尽状态。${on&&h.mode==='rent'?' 租期至第 '+(h.until-1)+' 天，续租7天 '+money(homes[h.home].rent)+'，不会自动扣费。':''}</small>${h?.mode==='rent'&&on?btn('leave','', '提前退租（不退款）'):''}</div>
    ${blocked?'<p class="r488-warn">已开启生活预算的住房支出。请先设为 0，避免重复扣费。</p><button class="btn-subtle" data-r488-budget>去生活预算</button>':'<p class="item-desc">已配置住所时，生活预算的住房项须为0；交通和饮食预算照常运行。</p>'}
    ${window.A5Home?.markup(ui,note)||''}
+   ${a.age>=18?window.A5Rental?.markup(p,s.day)||"":" "}
    <h4>租赁与购房</h4><div class="r488-grid">${Object.entries(homes).map(([key,v])=>`<article><strong>${v.name}</strong><small>${v.desc}</small><small>舒适度 +${v.comfort} · 夜间精力 +${v.energy} · 日均租金 ${money(v.rent/7)} · 房价约合 ${(v.buy/(v.rent/7)/360).toFixed(0)} 年租金</small>${btn('rent',key,on&&h?.home===key?'续租7天 '+money(v.rent):'租7天 '+money(v.rent),blocked||h?.mode==='own'||on&&h.home!==key||p.personalBalance<v.rent)}${btn('buy',key,h?.mode==='own'&&v.buy>homes[h.home].buy?'置换补差 '+money(v.buy-tradeIn(h)):'买房 '+money(v.buy),blocked||(h?.mode==='own'?v.buy<=homes[h.home].buy:on&&h.home!==key)||p.personalBalance<v.buy-(h?.mode==='own'?tradeIn(h):0))}</article>`).join('')}</div>
    <h4>添置家具</h4><div class="r488-grid">${Object.entries(furniture).map(([key,v])=>{const level=h?.upgrades[key]||0;return `<article><strong>${v.name} · ${level}/3</strong><small>${v.desc}</small><progress value="${level}" max="3" aria-label="家具等级"></progress><small>每级舒适度 +${v.comfort} · 夜间精力 +${v.energy}</small>${btn('upgrade',key,level>=maxLevel?'满级':'升级 '+money(v.price*(level+1)),!on||level>=maxLevel||p.personalBalance<v.price*(level+1))}</article>`}).join('')}</div></section>`;
+   window.A5Rental?.bind(body,ui,p,s.day,valid,msg=>render(body,ui,msg));
    window.A5Home?.bind(body,ui,valid,msg=>render(body,ui,msg));
    body.querySelector('[data-r488-budget]')?.addEventListener('click',()=>{if(valid())window.M3Desk.open('budget');});
    for(const b of body.querySelectorAll('[data-r488-action]'))b.onclick=()=>{if(!valid())return;b.disabled=true;const r=action(id,b.dataset.r488Action,b.dataset.r488Key);ui.toast(r.msg,r.ok?'jade':'warn');if(valid())render(body,ui);};
  }
- window.R4Housing={read,active,benefits,recoverDay,action,render};
+ window.R4Housing={homes,read,active,benefits,recoverDay,action,render};
 })();

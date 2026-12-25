@@ -3,7 +3,7 @@
 (()=>{
  const E=()=>window.GameEngine,N=()=>window.N2;
  const cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
- const labels={bath_self:'自助清洁',wellness:'诊所全身调理',community_project_cost:'社区共建物资',community_project_reward:'社区共建补贴',week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',home_upkeep:'装修维护费',home_life:'在家活动',trip:'旅行花费',fair_cost:'节会花费',fair_prize:'节会奖金',fish_cost:'鱼饵',fish_sale:'卖鱼与鱼谱奖励',goal:'人生成就奖励',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
+ const labels={rent75:'出租净收益',property75:'投资房买卖',bath_self:'自助清洁',wellness:'诊所全身调理',community_project_cost:'社区共建物资',community_project_reward:'社区共建补贴',week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',home_upkeep:'装修维护费',home_life:'在家活动',trip:'旅行花费',fair_cost:'节会花费',fair_prize:'节会奖金',fish_cost:'鱼饵',fish_sale:'卖鱼与鱼谱奖励',goal:'人生成就奖励',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
  const validMoney=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e9;
  const stateId=s=>s?.n2?.actorId;
  const observations=new WeakMap(),notes=new WeakMap();

@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+global.window={};
+require('../js/r4Housing.js');require('../js/a5Rental.js');
+const r=window.A5Rental,p={personalBalance:0,r4Housing88:{home:'apartment'}};
+const act=(k,key='1',d=1)=>r.trade(p,d,k,key);
+assert.ok(!act('buy','room'));p.personalBalance=640000;
+assert.ok(act('buy','room'));assert.ok(act('buy','room'));
+assert.ok(act('list'));assert.ok(act('cancel'));act('list');
+assert.ok(!act('sell'));r.settle(p,8);assert.equal(p.personalBalance,0);
+r.settle(p,16);r.settle(p,16);assert.equal(p.personalBalance,378);
+assert.ok(act('renew','1',16));r.settle(p,46);assert.equal(p.personalBalance,567);
+assert.ok(act('sell'));assert.equal(p.personalBalance,288567);
+assert.equal(p.r4Housing88.home,'apartment');assert.equal(p.rental75.length,1);
+assert.ok(r.markup(p,46).includes('挂牌招租'));
