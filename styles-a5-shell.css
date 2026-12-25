@@ -9,7 +9,7 @@
 .match-analysis>div:first-child>.section-heading{flex:1 1 11em}
 .desk-panel :is(.weekly-goal-sub,.goal-pill-name,.focus-pill-count,.marriage-badge,.career-ach-tag,.focus-collapse-btn,.btn-xs,.m3102-ledger-count),
 .top-bar :is(.county-mode,.festival-note,.metric-label){font-size:12px}
-#gameVersion{font-size:11px!important}
+#gameVersion{font-size:12px!important}
 :is(.desk-panel,.world-panel,.top-bar) :is(button,select,summary,input):focus-visible{outline:3px solid #d79a3c;outline-offset:2px}
 .desk-panel .btn-subtle{transition:background .15s,border-color .15s}
 @media(hover:hover){.desk-panel .btn-subtle:not(:disabled):hover{border-color:#b98f63;background:#f7ecdc}}
@@ -27,7 +27,7 @@
     border-radius:0;background:#241a17;box-shadow:0 -6px 18px #0005}
   .desk-panel>.desk-tabs>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:48px;height:auto;
     padding:2px;border:0;border-radius:10px;background:transparent;box-shadow:none;color:#d9cbb8;font:600 12px/1.25 var(--font-sans);white-space:normal;text-align:center}
-  .desk-panel>.desk-tabs>button>span{font-size:11px;font-weight:500;opacity:.85}
+  .desk-panel>.desk-tabs>button>span{font-size:12px;font-weight:500;opacity:.85}
   .desk-panel>.desk-tabs>button.is-active{background:#fff6ea;color:#a61e1f}
   body[data-a5-place=world] .desk-panel>.desk-tabs>.seg-btn.is-active{background:transparent;color:#f0c9a0}
   body[data-a5-place=world] .a5-dock-world{background:#fff6ea!important;color:#a61e1f!important}
@@ -174,7 +174,7 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
   .n2-town .n2-board-pair .n2-photo strong{margin:0}
   .n2-town .n2-photo .n2-energy-pill{display:none}
 }
-@media(max-width:380px){.desk-panel>.desk-tabs>button{font-size:11px;letter-spacing:-.03em}.desk-panel>.desk-tabs{padding-inline:2px;gap:0}}
+@media(max-width:380px){.desk-panel>.desk-tabs>button{font-size:12px;letter-spacing:-.03em}.desk-panel>.desk-tabs{padding-inline:2px;gap:0}}
 @media(max-width:380px){.a5-today-meters{gap:5px}.desk-panel .a5-today-meters button{padding-inline:4px}.a5-today-meters b{font-size:12px;letter-spacing:-.03em}}
 
 /* A5.49 联络簿直接操作、待办返回 */
@@ -293,7 +293,7 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .a5-play-now em,.a5-play-list em{flex:none;padding:5px 10px;border-radius:99px;background:#b8282d;color:#fff;font-style:normal;font-size:13px;font-weight:600}
 .a5-play-menu{margin-top:8px;padding:8px;border:1px solid #e3d2b4;border-radius:14px;background:#fffaf0}
 .a5-play-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px;background:#efe4cf}
-:is(#m3Board,#modalSheet,.a5-desk) .a5-play-tabs button{display:grid;gap:2px;margin:0;padding:7px 2px;border:0;border-radius:9px;background:transparent;color:#5a4030;font-weight:600;font-size:13px;text-align:center}.a5-play-tabs small{font-weight:400;font-size:11px;color:inherit}
+:is(#m3Board,#modalSheet,.a5-desk) .a5-play-tabs button{display:grid;gap:2px;margin:0;padding:7px 2px;border:0;border-radius:9px;background:transparent;color:#5a4030;font-weight:600;font-size:13px;text-align:center}.a5-play-tabs small{font-weight:400;font-size:12px;color:inherit}
 :is(#m3Board,#modalSheet,.a5-desk) .a5-play-tabs button[aria-pressed=true]{background:#fffdf8;color:#962d2d;box-shadow:0 1px 3px #2c1a1226}
 .a5-play-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:6px;margin-top:8px}.a5-play-list[hidden]{display:none}
 :is(#m3Board,#modalSheet,.a5-desk) .a5-play-list button{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border:1px solid #e3d2b4;border-radius:12px;background:#fffdf8;color:#2c1a12;text-align:left}
@@ -315,3 +315,12 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 /* 筛选和设置仍用下拉框，全站同一个样子 */
 select:not([multiple],[size]){appearance:none;-webkit-appearance:none;border:1px solid #d9c39a!important;border-radius:10px!important;background:#fffdf8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23962d2d' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center!important;padding-right:28px!important;color:#2c1a12;text-overflow:ellipsis}
 select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!important}select:disabled{background-color:#f1ebe0!important}
+/* A5.105 长页面分标签 */
+#m3Board .a5-view-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:12px 0;padding:4px;border-radius:12px;background:#efe4cf}
+#m3Board .a5-view-tabs button{min-height:44px;margin:0;padding:6px 2px;border:0;border-radius:9px;background:transparent;color:#5a4030;font-weight:600;font-size:15px}
+#m3Board .a5-view-tabs button[aria-pressed=true]{background:#b8282d;color:#fff}
+[data-view-pane][hidden]{display:none!important}[data-view-pane]>:first-child{margin-top:0}
+/* 名字占满剩余宽度，不随字体收缩 */
+.a5-free-guests .county-opt>span:last-child{flex:1 1 0;min-width:0;text-align:left}
+/* 没有单独写字号的小字：不低于 12px */
+:where(#m3Board,#modalSheet,.a5-desk) small{font-size:max(12px,.8em)}

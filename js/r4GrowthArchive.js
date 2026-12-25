@@ -76,6 +76,7 @@
    p.r4Growth84=archive;
    return {commit(){},rollback(){if(descriptor)Object.defineProperty(p,'r4Growth84',descriptor);else delete p.r4Growth84;}};
  }
+ let growthTab='goals';
  function render(body,ui,note=''){
    const a=N()?.actor();if(!a)return;
    const id=a.id,s=E().state,p=s.n2?.profiles?.['p:'+id]||{},archive=p.r4Growth84;
@@ -86,20 +87,22 @@
    const careers=(Array.isArray(a.occupationHistory)?a.occupationHistory:[]).slice(-10).reverse().filter(r=>r&&typeof r==='object'&&r.date&&ordinaryJob(r.job)!=='其他职业'&&ordinaryJob(r.to)!=='其他职业');
    const months=(Array.isArray(p.r4Wallet81?.months)?p.r4Wallet81.months:[]).filter(r=>r&&Number.isSafeInteger(r.year)&&r.year>=1&&Number.isInteger(r.month)&&r.month>=1&&r.month<=12&&Number.isSafeInteger(r.income)&&r.income>=0&&Number.isSafeInteger(r.expense)&&r.expense>=0).slice(0,24).sort((a,b)=>a.year-b.year||a.month-b.month);
    const max=Math.max(1,...months.flatMap(r=>[r.income,r.expense]));
+   const L=window.A5Look;
    body.innerHTML=`<section class="r484-growth"><h3>${esc(a.name)} · 成长档案</h3>
     <p class="item-desc">按已成功保存的每日最后状态记录，最多 90 个记录日；旧存档只使用已有真实记录，不补造历史。</p>
-    ${window.A5Goals?.markup(esc,note)||''}
-    <label class="r484-select">属性趋势<select data-r484-metric>${Object.entries(metrics).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><div data-r484-chart></div>
-    <h4>人生时间轴</h4><p class="item-desc">工作、职业生涯、个人产业、住房消费、七日挑战、市集订单、社区共建、社区、每日待办、县城里程碑，以及成就、旅行、约会和纪念日。最多保留 120 条，超出时先去掉日常流水。</p>
+    ${L.tabs([['goals','成就'],['trend','趋势'],['life','经历']],growthTab)}
+    ${L.pane('goals',growthTab,`${window.A5Goals?.markup(esc,note)||''}`)}
+    ${L.pane('trend',growthTab,`<label class="r484-select">属性趋势<select data-r484-metric>${Object.entries(metrics).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><div data-r484-chart></div><h4>月度收支趋势</h4><p class="item-desc">使用个人钱包流水；只列出有真实净变动记录的月份，不含事务所资金。</p>
+    ${months.length?months.map(r=>`<div class="r484-row"><strong>第 ${r.year} 年 ${r.month} 月 · 净额 ${money(r.income-r.expense)}</strong>
+    <div class="r484-money-bar"><i style="width:${r.income/max*100}%"></i></div><small>收入 ${money(r.income)}</small>
+    <div class="r484-money-bar is-expense"><i style="width:${r.expense/max*100}%"></i></div><small>支出 ${money(r.expense)}</small></div>`).join(''):'<p class="item-desc">暂无已保存的月度收支。</p>'}`)}
+    ${L.pane('life',growthTab,`<h4>人生时间轴</h4><p class="item-desc">工作、职业生涯、个人产业、住房消费、七日挑战、市集订单、社区共建、社区、每日待办、县城里程碑，以及成就、旅行、约会和纪念日。最多保留 120 条，超出时先去掉日常流水。</p>
     <label class="r484-select">查找<input type="search" data-r484-find placeholder="例如：旅行、茶馆、第 30 天"></label>
     <label class="r484-select">筛选<select data-r484-event><option value="">全部</option>${Object.entries(eventLabels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
     <div data-r484-events></div><div class="r484-pages"><button class="btn-subtle" data-r484-prev>上一页</button><span data-r484-page></span><button class="btn-subtle" data-r484-next>下一页</button></div>
     <h4>职业履历</h4><p>当前职业：${esc(ordinaryJob(a.job))}</p>
-    ${careers.length?careers.map(r=>`<div class="r484-row"><strong>${esc(ordinaryJob(r.job))} → ${esc(ordinaryJob(r.to))}</strong><small>${esc(r.date)}</small></div>`).join(''):'<p class="item-desc">暂无已有职业变更记录。</p>'}
-    <h4>月度收支趋势</h4><p class="item-desc">使用个人钱包流水；只列出有真实净变动记录的月份，不含事务所资金。</p>
-    ${months.length?months.map(r=>`<div class="r484-row"><strong>第 ${r.year} 年 ${r.month} 月 · 净额 ${money(r.income-r.expense)}</strong>
-    <div class="r484-money-bar"><i style="width:${r.income/max*100}%"></i></div><small>收入 ${money(r.income)}</small>
-    <div class="r484-money-bar is-expense"><i style="width:${r.expense/max*100}%"></i></div><small>支出 ${money(r.expense)}</small></div>`).join(''):'<p class="item-desc">暂无已保存的月度收支。</p>'}</section>`;
+    ${careers.length?careers.map(r=>`<div class="r484-row"><strong>${esc(ordinaryJob(r.job))} → ${esc(ordinaryJob(r.to))}</strong><small>${esc(r.date)}</small></div>`).join(''):'<p class="item-desc">暂无已有职业变更记录。</p>'}`)}</section>`;
+   L.bindTabs(body,id=>{growthTab=id;});
    const stale=()=>!body.isConnected||E().state!==s||N().selectedId()!==id;
    const metric=body.querySelector('[data-r484-metric]'),chart=body.querySelector('[data-r484-chart]');
    function graph(){

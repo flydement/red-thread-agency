@@ -22,7 +22,7 @@ const {chromium}=require('playwright');
       const m=GameEngine.state.marriages.find(x=>x.id===mid);
       GameUI.openCharacterProfileModal(m[role],{isMarried:true,marriageId:mid,role});
     },{mid,role});
-    await p.locator('#profilePersonalDetails summary').click();
+    await p.locator('#profileActivityStats > summary').click();
     const g=p.locator('[data-profile-activity-group=disclosure]');
     assert.match(await g.innerText(),/主动坦白次数[\s\S]*原谅次数[\s\S]*本人原谅伴侣/);
     assert.deepEqual(await g.locator('dd').allTextContents(),want.map(n=>n+' 次'));

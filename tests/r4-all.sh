@@ -188,4 +188,24 @@ echo "Running m3101-person-picker"
 node tests/m3101-person-picker.cjs
 echo "Running m3198-shared-picker-gender"
 node tests/m3198-shared-picker-gender.cjs
+echo "Running m3112-contact-pages"
+node tests/m3112-contact-pages.cjs
+echo "Running m3112-ledger-pagination"
+node tests/m3112-ledger-pagination.cjs
+echo "Running m3114-shopping-layout"
+node tests/m3114-shopping-layout.cjs
+echo "Running m3136-family-filters"
+node tests/m3136-family-filters.cjs
+echo "Running m3182-contact-filters"
+node tests/m3182-contact-filters.cjs
+echo "Running m383-public-art-history"
+node tests/m383-public-art-history.cjs
+echo "Running m38-hotel-contest"
+node tests/m38-hotel-contest.cjs
+echo "Running n2-polish"
+node tests/n2-polish.cjs
+echo "Running n2-town"
+node tests/n2-town.cjs
+echo "Running profile-disclosure-stats-v106"
+node tests/profile-disclosure-stats-v106.cjs
 echo "ALL R4 PHASE 1-10, CROSS, PRIVACY, R4.22, R4.24 & R4.27 CHECKS PASSED"

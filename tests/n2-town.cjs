@@ -71,7 +71,7 @@ const assert=require('node:assert/strict');
         const e=GameEngine,a=N2.actor();
         const denied=[e.togglePausedOrders(true),e.greetSceneCandidate('market','x','x'),e.consultMember(b,'x'),
           e.setPortraitStyling(b,{color:'red'}),e.interactKeyNpc('market','gift'),N2Town.interact('other','gift')];
-        return {blocked:denied.every(x=>!x.ok),wallet:N2.balance(),office:e.state.money,logs:JSON.stringify(e.state.scenes),
+        return {blocked:denied.every(x=>!x.ok),wallet:N2.balance(),office:e.state.money,logs:JSON.stringify(e.state.scenes,(k,v)=>k==='r4ScheduleStamp'?undefined:v),
           count:N2Town.progress(),today:N2.profile(a.id).personalTodo.done};
       },ids.b);
       assert.equal(rights.blocked,true);

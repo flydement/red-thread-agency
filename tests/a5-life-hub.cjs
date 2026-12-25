@@ -37,7 +37,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     assert.match(await hub.locator('[data-r481-open=enterprise]').innerText(),/经营中 1 家/);
     // Today panel links to the desk for an adult.
     await page.locator('#pane-matchboard .a5-today [data-r481-open=daily]').click();
-    await page.locator('#m3Board').getByRole('button',{name:'打开安排台'}).click();
+    await page.locator('[data-r491-filter=all]').click();await page.locator('#m3Board').getByRole('button',{name:'打开安排台'}).click();
     assert.match(await page.locator('.a5-desk').innerText(),/安排台 · 满 18 岁/);
     // A pupil or a minor never gets the desk.
     assert.deepEqual(await page.evaluate(()=>['hub-a','hub-pupil','hub-young'].map(id=>A5AdultDesk.ageOk(GameEngine.state.members.find(m=>m.id===id)))),[true,false,false]);

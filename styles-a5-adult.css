@@ -6,7 +6,7 @@
 .n2-profile-close{position:absolute;top:0;right:0;z-index:2;min-height:44px}
 .a5-group-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
 .a5-group-nav button{min-height:44px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.a5-group-nav button small{font-size:11px;font-weight:500;line-height:1.2;color:inherit;opacity:.82}
+.a5-group-nav button small{font-size:12px;font-weight:500;line-height:1.2;color:inherit;opacity:.82}
 .a5-play-card.is-disabled{opacity:.72}
 .a5-people-actions{margin:10px 0;padding:10px;border:1px solid #e1d4c1;border-radius:10px;background:#fffaf3}
 .a5-cat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
@@ -50,7 +50,7 @@
 .a5-pick-card .avatar-thumb svg,.a5-pick-card .avatar-thumb img{width:40px;height:40px;display:block}
 .a5-pick-meta{display:flex;flex-direction:column;min-width:0}
 .a5-pick-meta strong,.a5-pick-meta small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.a5-pick-meta small{color:#6b5b4b;font-size:11px;white-space:normal;overflow-wrap:anywhere}
+.a5-pick-meta small{color:#6b5b4b;font-size:12px;white-space:normal;overflow-wrap:anywhere}
 .a5-pick-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}
 .a5-pick-pager button{min-height:40px}
 .a5-preview{margin:0;padding:0;border:0;background:transparent}

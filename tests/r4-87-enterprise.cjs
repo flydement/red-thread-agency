@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await page.goto(process.env.BASE_URL||'http://127.0.0.1:8768/',{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>window.GameEngine?.state&&window.N2&&window.R4Enterprise);
    await page.evaluate(()=>{N2.select(GameUI,GameEngine.state.members.find(p=>N2.playable(p)).id);const p=N2.profile(N2.selectedId());p.personalBalance=50000;N2.save();M3Desk.open('daily')});
-   await page.locator('[data-r481-action="enterprise"]').click();
+   await page.locator('[data-r491-filter=all]').click();await page.locator('[data-r481-action="enterprise"]').click();
    assert(await page.locator('.r487-enterprise').isVisible());
    assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
    await page.locator('[data-r487-action="buy"]').click();

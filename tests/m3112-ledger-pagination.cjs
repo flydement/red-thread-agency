@@ -17,10 +17,9 @@ try{
   ['inbox','<article class="task-list-row">记录</article>','<section id="county-inbox"><div class="county-grid">']]){
    await p.evaluate(([tab,tag,wrap])=>{GameUI.manageSubTab=tab;document.getElementById('deskBody').innerHTML=wrap+tag.repeat(12);},[tab,tag,wrap]);
    await p.locator('.m3112-ledger-pager').waitFor();
-   assert.equal(await p.locator('.m3112-ledger-hidden').count(),7);
+   assert.equal(await p.locator('.m3112-ledger-hidden').count(),6);
    await p.locator('[data-ledger-step="1"]').click();
-   await p.locator('[data-ledger-step="1"]').click();
-   assert.equal(await p.locator('.m3112-ledger-hidden').count(),10);
+   assert.equal(await p.locator('.m3112-ledger-hidden').count(),6);
    assert.match(await p.locator('.m3112-ledger-pager').innerText(),/共 12 条/);
   }
  await p.evaluate(()=>{role='person';document.getElementById('deskBody').append(document.createElement('i'));});

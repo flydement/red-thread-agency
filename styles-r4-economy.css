@@ -5,7 +5,7 @@
 .r492-times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;min-width:0}
 .r492-times article{display:grid;gap:.28rem;background:#f9f7ef;border:1px solid #d9d4c4;border-radius:9px;padding:.42rem;min-width:0;overflow-wrap:anywhere}
 .r492-times article.is-now{background:#f4fbf2;border-color:#69997d}
-.r492-times small,.r492-times span{font-size:.73rem;line-height:1.4;color:#5d6b59}
+.r492-times small,.r492-times span{font-size:.75rem;line-height:1.4;color:#5d6b59}
 .r492-times strong{font-size:1rem;color:#2e5c4b}
 .r492-qty{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:.4rem;align-items:center}
 #m3Board .r492-qty input{width:100%;min-width:0;text-align:center;margin:0}

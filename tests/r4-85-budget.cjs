@@ -11,7 +11,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await page.waitForFunction(()=>window.GameEngine?.state&&window.GameUI&&window.N2&&window.R4LivingBudget);
    await page.evaluate(()=>{N2.select(GameUI,GameEngine.state.members.find(x=>N2.playable(x)).id);M3Desk.open('daily')});
    const legacy=await page.evaluate(()=>{const e=GameEngine,p=N2.profile(N2.selectedId()),before=p.personalBalance;delete p.r4LivingBudget85;e.state.day++;N2.save();return p.personalBalance===before&&!p.r4LivingBudget85;});assert(legacy,'old save without budget stays uncharged');
-   await page.locator('[data-r481-action="budget"]').click();
+   await page.locator('[data-r491-filter=all]').click();await page.locator('[data-r481-action="budget"]').click();
    assert(await page.locator('[data-r485-enabled]').isVisible());
    assert(!(await page.locator('[data-r485-enabled]').isChecked()));
    assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));

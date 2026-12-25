@@ -430,6 +430,7 @@
   // A compact launchpad: stable quick routes, and named sections instead of
   // the horizontally clipped rail. No preferences or game data are written.
   const personalGroups=[
+    ['常用',['wallet','town']],
     ['成长与职业',['growth','career']],
     ['钱包与经营',['budget','enterprise']],
     ['县城与生活',['housing','trip','fair','fish','week','project','teahouse','trend']],
@@ -440,15 +441,12 @@
   const personalOk=id=>id==='freeplay'?Boolean(window.A5FreePlay?.available?.()):!['moments','gather'].includes(id)||Boolean(window.A5AdultDesk?.ageOk(window.N2?.actor?.()));
   const navButton=(id,tab)=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`);
   function personalNav(tab) {
-    const quick=['daily','wallet','town'];
     return `<nav class="r4101-launchpad" aria-label="个人功能导航">
-      <div class="r4101-current"><span>当前功能</span><strong>${esc(labels[tab])}</strong></div>
-      <div class="r4101-nav-grid">${quick.map(id=>navButton(id,tab)).join('')}</div>
-      <details class="r4101-catalog"><summary>全部功能目录 <small>${personalGroups.reduce((n,[,ids])=>n+ids.filter(personalOk).length,0)} 项 · 点击展开</small></summary>
+      <details class="r4101-catalog"><summary><span class="r4101-current"><small>当前功能</small><strong>${esc(labels[tab])}</strong></span><em>换功能</em></summary>
         <label class="r4101-search">查找功能<input type="search" data-r4101-find placeholder="例如：职业、预算、存档"></label>
         ${personalGroups.map(([label,ids])=>[label,ids.filter(personalOk)]).filter(([,ids])=>ids.length).map(([label,ids])=>`<section data-r4101-section><h4>${label}</h4><div class="r4101-nav-grid">${ids.map(id=>navButton(id,tab)).join('')}</div></section>`).join('')}
         <p data-r4101-no-match role="status" hidden>没有匹配的功能，请换个关键词。</p>
-      </details></nav>`;
+      </details>${tab==='daily'?'':navButton('daily',tab)}</nav>`;
   }
   function open(tab='population') {
     ui.setUtilityMore(false);

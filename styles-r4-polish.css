@@ -6,7 +6,7 @@
 .r491-hero p,.r491-hero small,.r491-identity small{color:#5b6b5a;font-size:.8rem;line-height:1.45}
 .r491-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;min-width:0}
 .r491-summary>div{min-width:0;background:rgba(255,255,255,.68);border-radius:9px;padding:.52rem;overflow-wrap:anywhere}
-.r491-summary>div small{display:block;font-size:.72rem;line-height:1.3;color:#665e50}
+.r491-summary>div small{display:block;font-size:.75rem;line-height:1.3;color:#665e50}
 .r491-summary>div b{display:block;margin-top:.24rem;font-size:.95rem;line-height:1.25;color:#273d34;overflow-wrap:anywhere}
 .r491-energy,.r491-identity progress,.r491-progress-pair progress,.r491-stepbody progress,.r488-housing progress{width:100%;height:.67rem;accent-color:#407b62}
 .r491-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
@@ -15,7 +15,7 @@
 .r491-action-card{background:#fbf7ee;border-radius:12px;gap:.55rem}
 .r491-action-card[hidden]{display:none!important}
 .r491-cardtop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.3rem;min-width:0}
-.r491-tag{font-size:.7rem;font-weight:600;background:#e7e1d5;border-radius:999px;padding:.16rem .5rem;color:#675b4e;white-space:normal}
+.r491-tag{font-size:.75rem;font-weight:600;background:#e7e1d5;border-radius:999px;padding:.16rem .5rem;color:#675b4e;white-space:normal}
 .r491-tag.is-reward{background:#d7eade;color:#235b45}.r491-tag.is-rest,.r491-tag.is-notice{background:#f7e2d0;color:#913e27}
 .r491-tag.is-today{background:#e0eced;color:#326065}.r491-tag.is-done{background:#ece8de;color:#756b5e}
 .r491-action-card[data-r491-state=reward]{border-color:#80ad90;background:#edf6ed}
@@ -40,7 +40,7 @@
 .r491-stepbody .r490-options>div{padding:.6rem}
 @media(max-width:520px){.r491-stepbody .r490-options{grid-template-columns:1fr}.r491-filters{gap:.28rem}.r491-filters button{font-size:.8rem}}
 @media(max-width:360px){.r491-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.r491-summary>div:last-child{grid-column:auto}.r491-action .r481-task-grid{grid-template-columns:1fr}}
-#m3Board .r491-nav-hint{margin:.1rem 0;font-size:.73rem;color:#756451}
+#m3Board .r491-nav-hint{margin:.1rem 0;font-size:.75rem;color:#756451}
 #m3Board .r491-personal-tabs{display:grid;grid-template-rows:repeat(2,minmax(34px,auto));grid-auto-flow:column;grid-auto-columns:max-content;gap:.3rem;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;align-items:stretch;padding:.15rem .1rem .35rem;scrollbar-width:thin;overscroll-behavior-x:contain;margin:.25rem 0 .5rem}
 #m3Board .r491-personal-tabs button{font-size:.82rem;min-height:34px;padding:.35rem .55rem;border-radius:8px;white-space:nowrap;max-width:none}
 #m3Board .r491-personal-tabs button[aria-pressed=true],#m3Board .r491-filters button[aria-pressed=true]{background:#286c5e;color:white;border-color:#286c5e}
@@ -75,11 +75,11 @@
 .r494-status-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:.8rem;margin-top:.5rem}
 .r494-status-table th,.r494-status-table td{padding:.35rem .17rem;border-bottom:1px solid #d4d8cd;overflow-wrap:anywhere;text-align:left}
 .r494-status-table th:nth-child(4){width:36%}
-@media(max-width:360px){.r494-vital{padding:.36rem}.r494-vital small{font-size:.7rem}.r494-vital button{padding:.25rem .12rem;font-size:.8rem}}
+@media(max-width:360px){.r494-vital{padding:.36rem}.r494-vital small{font-size:.75rem}.r494-vital button{padding:.25rem .12rem;font-size:.8rem}}
 
 /* R4.101 · clear, phone-first launchpad and personal desk */
 #m3Board.r4101-board{color:#35271f;min-width:0}
-#m3Board .r4101-launchpad,#m3Board .r4101-agency-nav{display:grid;gap:.5rem;min-width:0;padding:.65rem;background:#f0eadd;border:1px solid #d7c8b5;border-radius:13px}
+#m3Board .r4101-agency-nav{display:grid;gap:.5rem;min-width:0;padding:.65rem;background:#f0eadd;border:1px solid #d7c8b5;border-radius:13px}
 #m3Board .r4101-current{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.2rem .6rem;color:#594c3d;font-size:.8rem}
 #m3Board .r4101-current strong{font-size:1rem;color:#285649}
 #m3Board .r4101-nav-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.38rem}
@@ -100,7 +100,7 @@
 #m3Board.r4101-board [hidden]{display:none!important}
 #m3Board .r491-action .r491-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
 #m3Board .r491-action .r491-filters button{display:grid;place-items:center;gap:.1rem;line-height:1.2;min-height:46px;font-size:.82rem}
-#m3Board .r4101-filter-count{font-size:.72rem;font-weight:700;opacity:1}
+#m3Board .r4101-filter-count{font-size:.75rem;font-weight:700;opacity:1}
 #m3Board .r4101-day-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem;font-size:.76rem;color:#355246}
 #m3Board .r4101-day-summary span{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:space-between;background:#f6faf2;border:1px solid #c5d5c0;border-radius:7px;padding:.3rem;min-width:0;}
 #m3Board .r4101-nav-grid button:focus-visible,#m3Board .r4101-wallet-search button:focus-visible,#m3Board .r4101-wallet-search input:focus-visible,#m3Board .r4101-search input:focus-visible{outline:2px solid #286c5e;outline-offset:2px}
@@ -120,11 +120,11 @@
 /* One-tap workbench on the game shell; preserve all existing utility actions. */
 .utility-nav .r4101-workbench{color:#eaf9f1;background:#285c50;border-color:#749b83;font-weight:650}
 .utility-nav .r4101-workbench:hover{background:#326e5f;border-color:#9abda7}
-@media(max-width:900px){.utility-nav#utilityNav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.utility-nav#utilityNav .nav-core{padding:4px 2px;font-size:12px;gap:2px;min-height:44px;width:100%}.utility-nav#utilityNav .nav-count{font-size:9px;min-width:0;padding:0 3px}}
+@media(max-width:900px){.utility-nav#utilityNav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.utility-nav#utilityNav .nav-core{padding:4px 2px;font-size:12px;gap:2px;min-height:44px;width:100%}.utility-nav#utilityNav .nav-count{font-size:12px;min-width:0;padding:0 3px}}
 
 /* On a phone, get from navigation to actual tasks with less scrolling. */
 #m3Board.r4101-board [data-content]{padding:.18rem 0;border:0;background:transparent}
-#m3Board .r4101-launchpad,#m3Board .r4101-agency-nav{padding:.5rem;gap:.35rem}
+#m3Board .r4101-agency-nav{padding:.5rem;gap:.35rem}
 #m3Board .r4101-catalog{padding:.35rem .55rem}
 #m3Board .r4101-catalog summary{min-height:26px;line-height:1.5}
 #m3Board .r4101-catalog summary small{float:none;display:inline;font-size:.76rem;margin-inline-start:.3rem}
@@ -143,3 +143,16 @@
 #m3Board .r491-action .r491-slim button{display:grid;gap:2px;align-content:start;width:100%;height:100%;min-height:58px;margin:0;padding:8px 10px;text-align:left;border:1px solid #d8cbb7;border-radius:10px;background:#fbf7ee;white-space:normal}
 #m3Board .r491-action .r491-slim small{color:#614e40;font-size:.78rem;line-height:1.35;overflow-wrap:anywhere}
 #m3Board [data-town-scene-all]{width:100%;min-height:44px;margin-top:8px}#m3Board [data-town-scene-row][hidden],#m3Board [data-town-scene-all][hidden]{display:none}
+/* A5.105 页顶一行：当前功能点开就是目录，旁边留「今日行动」 */
+#m3Board .r4101-launchpad{display:flex;flex-wrap:wrap;gap:.4rem;min-width:0}
+#m3Board .r4101-launchpad>.r4101-catalog{flex:1 1 0;min-width:0;padding:0;background:#f0eadd;border-color:#d7c8b5;border-radius:11px}
+#m3Board .r4101-launchpad>.r4101-catalog[open]{flex:1 0 100%;padding-bottom:.6rem}
+#m3Board .r4101-launchpad>.r4101-catalog>:not(summary){margin-inline:.6rem}
+#m3Board .r4101-catalog>summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:44px;padding:0 .6rem;list-style:none}
+#m3Board .r4101-catalog>summary::-webkit-details-marker{display:none}
+#m3Board .r4101-catalog>summary .r4101-current{flex-wrap:nowrap;justify-content:flex-start;gap:.45rem;min-width:0}
+#m3Board .r4101-catalog>summary small{float:none;display:inline;margin:0;font-size:.76rem;white-space:nowrap}
+#m3Board .r4101-catalog>summary em{flex:none;padding:.25rem .6rem;border-radius:99px;background:#b8282d;color:#fff;font-style:normal;font-size:13px;font-weight:600}
+#m3Board .r4101-launchpad>button{flex:none;min-height:44px;margin:0;padding:.3rem .7rem;border:1px solid #cfc2ad;border-radius:11px;background:#fffaf1;color:#382b22;font-size:.88rem}
+#m3Board .r4101-catalog>summary strong{white-space:nowrap}
+@media(max-width:380px){#m3Board .r4101-catalog>summary .r4101-current small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#m3Board .r4101-launchpad>button{padding-inline:.5rem}}

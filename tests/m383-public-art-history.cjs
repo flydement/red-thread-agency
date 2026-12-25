@@ -45,7 +45,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
      repeat.breakdown.artImpression,reverse.breakdown.artImpression,Number(M3Experience.summary(e,actor.id).total),unchanged];
    },{ids,kind});
    assert.deepEqual(model,[58,6,6,undefined,6,undefined,0,'']);
-   await page.locator('#profilePersonalDetails > summary').click();
+   await page.locator('#profileActivityStats > summary').click();
    assert.match(await page.locator('[data-profile-activity-group=art]').innerText(),/公开[\s\S]*裸体模特[\s\S]*1 次/);
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS',width,height,kind,'public history, optional reaction, directional first impression and no intimacy count');

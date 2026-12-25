@@ -62,7 +62,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await page.reload({waitUntil:'domcontentloaded'});
    assert.deepEqual(await read(),after);
    await page.evaluate(()=>N2.openOwnProfile(GameUI));
-   await page.locator('#profilePersonalDetails > summary').click();
+   await page.locator('#profileActivityStats > summary').click();
    assert.match(await page.locator('[data-profile-activity-group=yihongyuan]').innerText(),/百人大赛次数\s*1 次[\s\S]*爱玩次数\s*100 次/);
    // An actor with no known people must still be able to sign up alone.
    await page.evaluate(([owner,id])=>{

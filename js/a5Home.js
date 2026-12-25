@@ -273,7 +273,8 @@
   }
   const SEALS={dinner:'饭',movie:'影',vinyl:'曲',garden:'园',kids:'娃',brew:'静',read:'书',soak:'泡',dressup:'衣',tea:'茶',table:'宴',talk:'话',stay:'夜',candle:'舞',bath_duo:'浴',vinyl_night:'酒',bedroom_whisper:'枕',rest_apart:'眠',rest:'眠',family:'圆',guest:'客'};
   const picked={act:'',adult:'',style:'',guest:'',seat:'away'},face=p=>window.A5Free?.face?.(p)||'';
-  const markup=(ui,note='')=>{try{return N().withRoster(()=>draw(ui,note));}finally{shown=null;}};
+  // 三块分开给，房产页放进不同标签。
+  const parts=(ui,note='')=>{try{return N().withRoster(()=>draw(ui,note))||null;}finally{shown=null;}};
   function draw(ui,note){
     const c=ctx(),esc=ui.escapeAttr;if(!c)return '';
     const q=c.on&&COST[c.h.home],d=c.on?c.h.decor:null,live=c.on&&decorOn(c.h,c.day),list=shown=guests();
@@ -298,13 +299,15 @@
       '<p class="item-desc">仅限双方成年且自愿的伴侣，每天一次，不花钱，不占白天活动次数；可解锁对应家具获得额外体验。</p>'+
       (adultDone?'<p class="item-desc">今晚的二人时光已经安排好了，明天再见。</p>':
 (({html,go})=>html+go)(chooser('adult',[['',Object.entries(ADULT_ACTS).map(([id,x])=>({id,name:x.name,b:adultActBlock(id,c,gate),hint:x.energy?'精力 '+x.energy:'不耗精力'}))]],picked.adult)))+'</details>':'';
-    return '<p role="status" class="a5-home-msg" data-home-msg>'+esc(note)+'</p>'+(remembered?'<p class="item-desc" data-home-remember>'+esc(remembered)+'</p>':'')+(kept.length?'<h4>伴手礼架</h4><p class="item-desc">'+kept.map(r=>esc(window.A5Trip.PLACES[r.to].keep)+' · '+esc(window.A5Trip.PLACES[r.to].name)).join('；')+'。客人来访时会看见。</p>':'')+(feast?'<div class="county-choices"><button type="button" class="btn-subtle" data-home-feast>在家做鱼宴 · 存 '+feast+' 份</button></div>':'')+'<h4>在家做点什么</h4>'+
+    const msg='<p role="status" class="a5-home-msg" data-home-msg>'+esc(note)+'</p>';
+    const home=(remembered?'<p class="item-desc" data-home-remember>'+esc(remembered)+'</p>':'')+(kept.length?'<h4>伴手礼架</h4><p class="item-desc">'+kept.map(r=>esc(window.A5Trip.PLACES[r.to].keep)+' · '+esc(window.A5Trip.PLACES[r.to].name)).join('；')+'。客人来访时会看见。</p>':'')+(feast?'<div class="county-choices"><button type="button" class="btn-subtle" data-home-feast>在家做鱼宴 · 存 '+feast+' 份</button></div>':'')+'<h4>在家做点什么</h4>'+
       '<p class="item-desc">伴侣/家人每天一次，独处日常每天一次，招待客人每天一次。</p>'+
       acts.html+(list.length?'<div data-home-host '+(ACTS[acts.now.id].kind==='guest'?'':'hidden')+'><h4>请谁来做客 · <span data-home-who>'+esc(who?.name||'还没有人选')+'</span></h4>'+LOOK.search('data-home-find','',esc)+'<div data-home-list>'+hostList('',0,esc)+'</div>'+(mate?'<div data-home-mate '+(ACTS[acts.now.id].intimate?'':'hidden')+'>'+LOOK.seg('data-home-seat',esc(mate.name)+'今晚',Object.entries(SEATS).map(([id,s])=>[id,s.name,s.note]),picked.seat,esc)+'</div>':'')+'</div>':'')+acts.go+
-      adultHtml+
-      '<h4>装修</h4><p class="item-desc">'+(c.on?'一次选一种，'+money(q.price)+'，含 '+WEEK+' 天维护；之后每 '+WEEK+' 天 '+money(q.fee)+'。':'先租或买一处住所。')+'不付只会停用效果，不欠款，也不影响住房和家具。搬家后要重新装修。</p>'+
+      adultHtml;
+    const decor='<h4>装修</h4><p class="item-desc">'+(c.on?'一次选一种，'+money(q.price)+'，含 '+WEEK+' 天维护；之后每 '+WEEK+' 天 '+money(q.fee)+'。':'先租或买一处住所。')+'不付只会停用效果，不欠款，也不影响住房和家具。搬家后要重新装修。</p>'+
       (d?'<div class="a5-tg-day'+(live?'':' is-now')+'"><strong>'+STYLES[d.style].name+'</strong><span>'+upkeepText(c.h,c.day)+'</span><div class="county-choices"><button type="button" class="'+(live?'btn-subtle':'btn-primary')+'" data-home-fee="pay">付 '+WEEK+' 天维护 · '+money(q.fee)+'</button><button type="button" class="btn-subtle" data-home-fee="auto" aria-pressed="'+d.auto+'">自动续费：'+(d.auto?'开':'关')+'</button></div></div>':'')+
       (({html,go})=>html+go)(chooser('style',[['',Object.entries(STYLES).map(([id,s])=>({id,name:s.name+' · '+s.effect,b:d?.style===id?'使用中':!c.on?'需要一处住所':c.p.personalBalance<q.price?'钱包不够 '+money(q.price):'',hint:s.desc+' · '+money(q?.price||0)}))]],picked.style));
+    return {msg,home,decor};
   }
   const hostList=(find,at,esc)=>window.A5Look.people({rows:roster(picked.act),find,at,size:6,turn:'data-home-page',esc,
     card:p=>'<label class="county-opt"><input type="radio" name="home-guest" data-home-guest="'+esc(p.id)+'" '+(p.id===picked.guest?'checked':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>熟悉度'+N().rapport(p.id)+'</small></span></label>'});
@@ -343,5 +346,5 @@
     for(const b of body.querySelectorAll('[data-home-fee]'))run(b,()=>upkeep(b.dataset.homeFee));
   }
   function summary(){const c=ctx();if(!c?.on)return '可租可买';const d=c.h.decor;return d&&c.day>=d.until?'装修待维护':'已入住';}
-  window.A5Home=Object.freeze({STYLES,COST,ACTS,ADULT_ACTS,cleanDecor,decorOn,nightEnergy,settle,decorate,upkeep,act,actBlock,actName,adultGate,adultAct,adultActBlock,remember,feastHome,guests,markup,bind,summary});
+  window.A5Home=Object.freeze({STYLES,COST,ACTS,ADULT_ACTS,cleanDecor,decorOn,nightEnergy,settle,decorate,upkeep,act,actBlock,actName,adultGate,adultAct,adultActBlock,remember,feastHome,guests,parts,bind,summary});
 })();

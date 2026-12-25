@@ -35,15 +35,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    });
    assert.equal(result.first,1);for(const k of ['same','second','fail','noDup','separate','unchanged'])assert(result[k],k);
    assert.deepEqual([...result.kinds].sort(),['community','milestone','work']);
+   assert(!(await page.locator('[data-r484-metric]').isVisible()));await page.locator('[data-view-tab=trend]').click();
    assert(await page.locator('[data-r484-metric]').isVisible());
    assert(await page.locator('#m3Board').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
    assert.match(await page.locator('[data-r484-chart]').innerText(),/68/);
-   await page.locator('[data-r484-event]').selectOption('community');
+   await page.locator('[data-view-tab=life]').click();await page.locator('[data-r484-event]').selectOption('community');
    assert.match(await page.locator('[data-r484-events]').innerText(),/社区活动/);
    assert.doesNotMatch(await page.locator('[data-r484-events]').innerText(),/日常工作/);
-   assert.match(await page.locator('.r484-growth').innerText(),/收入 ¥120/);
+   await page.locator('[data-view-tab=trend]').click();assert.match(await page.locator('.r484-growth').innerText(),/收入 ¥120/);
    await page.reload({waitUntil:'domcontentloaded'});
-   await page.evaluate(()=>M3Desk.open('growth'));
+   await page.evaluate(()=>M3Desk.open('growth'));await page.locator('[data-view-tab=trend]').click();
    assert.match(await page.locator('[data-r484-chart]').innerText(),/68/);
    if(width===390){
      const isolated=await page.evaluate(()=>{

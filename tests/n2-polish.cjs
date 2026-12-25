@@ -39,7 +39,7 @@ const {chromium}=require('playwright');
    assert.deepEqual(await state(),{money:agency,balance:20080});
    assert.equal(await p.evaluate(id=>N2.personalEvent(id,'claim').ok,ids.program),false);
    await el('#pane-manage [data-n2-tab=dossiers]').click();
-   await el('#pane-dossiers [data-n2-person="'+ids.peer+'"]').click();
+   await el('#pane-dossiers .n2-person-main[data-n2-person="'+ids.peer+'"]').click();
    await el('[data-n2-relative=talk]').click();
    await el('#n2RelativeClose').click();
    await view();
