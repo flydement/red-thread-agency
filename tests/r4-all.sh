@@ -146,6 +146,8 @@ echo "Running a5-home-links"
 node tests/a5-home-links.cjs
 echo "Running a5-free-play"
 node tests/a5-free-play.cjs
+echo "Running a5-free-play-ui"
+node tests/a5-free-play-ui.cjs
 echo "Running a5-ninja"
 node tests/a5-ninja.cjs
 echo "Running a5-infertile"

@@ -8,3 +8,7 @@
 .county65 nav{display:flex;flex-wrap:wrap}
 .county65 nav button{flex:1 1 80px}
 .county65 [role=status]:not(:empty){padding:8px;background:#62967822;border-radius:8px}
+.county65 summary{min-height:44px;box-sizing:border-box}
+.county65 article{padding:8px 12px;margin:0 0 8px;border:1px solid #b587554d;border-radius:8px}
+.county65 article h4{margin:0}
+.county65 article p{margin:2px 0 0}
