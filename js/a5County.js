@@ -103,5 +103,16 @@
     const who=x&&N().lookup(x.id);
     return who?'<p>第 '+count(x.day)+' 天 · '+esc(who.name)+' · '+esc(x.text)+'</p>':'';
   }).join('')||'赴约、帮忙和久别重逢会留下记忆。']);
+  pages.push(['我的关系网',({s,a,e})=>{
+    const links=[];
+    for(const [name,rows,field] of [['配偶',s.marriages,'satisfaction'],['交往',s.dating,'affection'],['朋友',s.friends,'familiarity']]){
+      for(const row of list(rows)){
+        if(!row||row.archived||row.pendingConfirmation||name==='配偶'&&e.isMarriageArchived(row))continue;
+        const who=row.male?.id===a.id?row.female:row.female?.id===a.id?row.male:null;
+        if(who)links.push('<p>'+name+' · '+esc(who.name)+' · '+({配偶:'满意度',交往:'好感',朋友:'熟悉度'})[name]+' '+count(row[field])+'</p>');
+      }
+    }
+    return links.join('')||'暂无已确认的关系。';
+  }]);
   window.A5County={open,dawn,act,context};
 })();

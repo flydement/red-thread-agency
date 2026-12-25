@@ -25,7 +25,7 @@ export const R4_MODULES = Object.freeze([
 export function getR4() {
   const g = globalThis;
   return {
-    version: 'a5.72',
+    version: 'a5.73',
     schemaVersion: g.R4Save?.SCHEMA_VERSION ?? 2,
     health: g.R4Health || null,
     index: g.R4Index || null,
@@ -60,7 +60,7 @@ export function checkR4Ready() {
 
 /** @type {R4Bundle} */
 export const R4 = Object.freeze({
-  get version() { return 'a5.72'; },
+  get version() { return 'a5.73'; },
   get schemaVersion() { return globalThis.R4Save?.SCHEMA_VERSION ?? 2; },
   get health() { return globalThis.R4Health || null; },
   get index() { return globalThis.R4Index || null; },
