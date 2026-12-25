@@ -137,3 +137,9 @@
 #m3Board .r4101-save-status[data-state=ok]{border-color:#b4c9b4;background:#eaf2e7;color:#2c5945}
 #m3Board .r4101-save-status small{font-size:.8rem;line-height:1.4}
 .r494-care{border-left:4px solid #b8252a}.r494-care .btn-primary{width:100%}.r494-idle>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#5a463a}
+/* A5.102 今日行动的普通入口 */
+#m3Board .r4-town-row.r4101-town-scene{padding:.5rem .6rem}
+#m3Board .r491-action .r491-slim{padding:0;border:0;background:none}
+#m3Board .r491-action .r491-slim button{display:grid;gap:2px;align-content:start;width:100%;height:100%;min-height:58px;margin:0;padding:8px 10px;text-align:left;border:1px solid #d8cbb7;border-radius:10px;background:#fbf7ee;white-space:normal}
+#m3Board .r491-action .r491-slim small{color:#614e40;font-size:.78rem;line-height:1.35;overflow-wrap:anywhere}
+#m3Board [data-town-scene-all]{width:100%;min-height:44px;margin-top:8px}#m3Board [data-town-scene-row][hidden],#m3Board [data-town-scene-all][hidden]{display:none}

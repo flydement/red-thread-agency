@@ -1,6 +1,10 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.101。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.102。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+
+## A5.102 · 慢慢玩
+
+js/a5FreeMore.js 是自由场里要一步步来的玩法，须在 a5FreePlay.js 之前加载。人数、年龄、亲缘、确认和保存用自由场传进来的 CORE；页面由 stage()、panel()、press() 组成，最后都走 A5FreePlay.finish()。真心话大冒险、角色扮演和蒙眼猜人的回合由日期和名单算出，finish 会重算结果。愿望清单存在 a5FreePlay.wishes，温泉旅馆存在 a5FreePlay.innStay。回归见 tests/a5-free-more.cjs。
 
 ## A5.100 · 自由场与夜聚整理
 

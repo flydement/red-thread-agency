@@ -249,7 +249,7 @@
     const d=h?.decor;if(!d)return '';
     return day<d.until?'维护到第 '+(d.until-1)+' 天'+(d.auto?' · 自动续费':''):'维护已到期，效果暂停';
   }
-  const picked={act:'',adult:''},face=p=>window.A5Free?.face?.(p)||'';
+  const picked={act:'',adult:'',style:''},face=p=>window.A5Free?.face?.(p)||'';
   const markup=(ui,note='')=>{try{return N().withRoster(()=>draw(ui,note));}finally{shown=null;}};
   function draw(ui,note){
     const c=ctx(),esc=ui.escapeAttr;if(!c)return '';
@@ -257,8 +257,8 @@
     // 选框加一个按钮：没法做的活动留在选项里写明原因，默认停在第一项能做的。
     const chooser=(attr,groups,want)=>{
       const rows=groups.flatMap(g=>g[1]),now=rows.find(r=>r.id===want&&!r.b)||rows.find(r=>!r.b)||rows[0];
-      const opts=list=>list.map(r=>'<option value="'+r.id+'" data-hint="'+esc(r.b||r.hint)+'" '+(r===now?'selected':r.b?'disabled':'')+'>'+r.name+(r.b?'（'+esc(r.b)+'）':'')+'</option>').join('');
-      return {now,html:'<label class="n2-label">活动<select data-home-choose="'+attr+'">'+(groups.length>1?groups.map(([name,list])=>'<optgroup label="'+name+'">'+opts(list)+'</optgroup>').join(''):opts(rows))+'</select></label>',
+      const opts=list=>list.map(r=>'<option value="'+r.id+'" data-name="'+esc(r.name)+'" data-hint="'+esc(r.b||r.hint)+'" '+(r===now?'selected':r.b?'disabled':'')+'>'+r.name+(r.b?'（'+esc(r.b)+'）':'')+'</option>').join('');
+      return {now,html:'<label class="n2-label">'+(attr==='style'?'款式':'活动')+'<select data-home-choose="'+attr+'">'+(groups.length>1?groups.map(([name,list])=>'<optgroup label="'+name+'">'+opts(list)+'</optgroup>').join(''):opts(rows))+'</select></label>',
         go:'<div class="a5-tg-list"><button type="button" data-home-'+attr+'="'+now.id+'" '+(now.b?'disabled':'')+'><strong>'+now.name+'</strong><small>'+esc(now.b||now.hint)+'</small></button></div>'};
     };
     const rowsOf=(...kinds)=>Object.entries(ACTS).filter(([,x])=>kinds.includes(x.kind)).map(([id,x])=>({id,name:x.name,b:actBlock(id),
@@ -279,7 +279,7 @@
       adultHtml+
       '<h4>装修</h4><p class="item-desc">'+(c.on?'一次选一种，'+money(q.price)+'，含 '+WEEK+' 天维护；之后每 '+WEEK+' 天 '+money(q.fee)+'。':'先租或买一处住所。')+'不付只会停用效果，不欠款，也不影响住房和家具。搬家后要重新装修。</p>'+
       (d?'<div class="a5-tg-day'+(live?'':' is-now')+'"><strong>'+STYLES[d.style].name+'</strong><span>'+upkeepText(c.h,c.day)+'</span><div class="county-choices"><button type="button" class="'+(live?'btn-subtle':'btn-primary')+'" data-home-fee="pay">付 '+WEEK+' 天维护 · '+money(q.fee)+'</button><button type="button" class="btn-subtle" data-home-fee="auto" aria-pressed="'+d.auto+'">自动续费：'+(d.auto?'开':'关')+'</button></div></div>':'')+
-      '<div class="a5-tg-list">'+Object.entries(STYLES).map(([id,s])=>{const now=d?.style===id;return '<button type="button" data-home-style="'+id+'" '+(!c.on||now||c.p.personalBalance<q.price?'disabled':'')+'><span><strong>'+s.name+'</strong><em>'+s.desc+' · '+s.effect+'</em></span><small>'+(now?'使用中':c.on?money(q.price):'')+'</small></button>';}).join('')+'</div>';
+      (({html,go})=>html+go)(chooser('style',[['',Object.entries(STYLES).map(([id,s])=>({id,name:s.name+' · '+s.effect,b:d?.style===id?'使用中':!c.on?'需要一处住所':c.p.personalBalance<q.price?'钱包不够 '+money(q.price):'',hint:s.desc+' · '+money(q?.price||0)}))]],picked.style));
   }
   // 只滚动窗口里的内容区，让结果提示露出来。
   function reveal(body){
@@ -291,7 +291,7 @@
     for(const x of body.querySelectorAll('[data-home-choose]'))x.onchange=()=>{
       const kind=x.dataset.homeChoose,b=body.querySelector('[data-home-'+kind+']'),o=x.selectedOptions[0],host=kind==='act'&&body.querySelector('[data-home-host]');
       picked[kind]=x.value;b.setAttribute('data-home-'+kind,x.value);b.disabled=o.disabled;
-      b.querySelector('strong').textContent=(kind==='act'?ACTS:ADULT_ACTS)[x.value].name;b.querySelector('small').textContent=o.dataset.hint;
+      b.querySelector('strong').textContent=o.dataset.name;b.querySelector('small').textContent=o.dataset.hint;
       if(host)host.hidden=ACTS[x.value].kind!=='guest';
     };
     const guest=body.querySelector('[data-home-guest]');
