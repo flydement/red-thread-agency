@@ -135,5 +135,30 @@
     return '<p>有人值班的分店 '+n+' 家 · 团队 '+skill+' / 5 级</p><p>每级让有帮工的店需求 +1。培训后两店以上联营再 +2。</p>'+
       (n&&skill<5&&r.course!==day?button('train','培训一次 ¥300'):'每天限一次，需要在岗帮工。');
   }]);
+  const children=({e,a})=>window.FamilyLife.forParent(e,a.id).filter(x=>x.child&&x.parents.some(p=>p.id===a.id));
+  const graduate=c=>children(c).map(x=>window.FamilyLife.status(c.e,x)).find(x=>x.adult&&x.grown?.person&&N().playable(x.grown.person))?.grown.person;
+  commands.set('mentor',c=>{
+    const {r,day,a}=c;
+    if(!children(c).length||r.lesson===day||count(r.lessons)>=5||N().getEnergy(a.id)<=5)return;
+    N().setEnergy(a.id,N().getEnergy(a.id)-5);
+    r.lesson=day;r.lessons=count(r.lessons)+1;
+    return '把今天学到的本事，写进了家里的笔记。';
+  });
+  commands.set('pass',c=>{
+    const {a,r}=c,b=graduate(c);
+    if(!b||r.heir||count(r.lessons)<5||!N().pay(1000,a.id,{source:'personal',ledger:'legacy77'}))return;
+    if(!N().credit(1000,b.id,{source:'personal',ledger:'legacy77'}))return;
+    const q=N().profile(b.id);q.county65||={};
+    q.county65.skill=Math.max(count(q.county65.skill),Math.min(5,count(r.skill)));
+    r.heir=b.id;
+    return '已传给'+b.name+'经营经验和 ¥1,000。';
+  });
+  pages.push(['家庭成长与传承',c=>{
+    const {r,day,e}=c,rows=children(c),b=graduate(c);
+    if(!rows.length)return '目前没有已登记的子女。';
+    return rows.map(x=>'<p>'+esc(x.child.nickname||'孩子')+' · '+Math.floor(e.getChildAgeMonths(x.child)/12)+' 岁</p>').join('')+
+      '<p>家庭笔记 '+count(r.lessons)+' / 5 · 每天可记录一次。写满后可向首位已独立的成年子女传承经营等级，并转交 ¥1,000。每位家长一次。</p>'+
+      (r.heir?'已传承':count(r.lessons)<5?r.lesson===day?'今天已记录':button('mentor','记录心得 · 精力 −5'):b?button('pass','传给'+esc(b.name)+' · ¥1,000'):'等待子女成年并独立。');
+  }]);
   window.A5County={open,dawn,act,context};
 })();
