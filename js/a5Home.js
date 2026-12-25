@@ -249,18 +249,21 @@
     const d=h?.decor;if(!d)return '';
     return day<d.until?'维护到第 '+(d.until-1)+' 天'+(d.auto?' · 自动续费':''):'维护已到期，效果暂停';
   }
+  const picked={act:'',adult:'',style:''},face=p=>window.A5Free?.face?.(p)||'';
   const markup=(ui,note='')=>{try{return N().withRoster(()=>draw(ui,note));}finally{shown=null;}};
   function draw(ui,note){
     const c=ctx(),esc=ui.escapeAttr;if(!c)return '';
     const q=c.on&&COST[c.h.home],d=c.on?c.h.decor:null,live=c.on&&decorOn(c.h,c.day),list=guests();shown=list;
-    const renderActBtns=entries=>'<div class="a5-tg-list">'+entries.map(([id,x])=>{
-      const b=actBlock(id);
-      const hint=b?esc(b):[x.cost?money(x.cost):'',x.energy?'精力 '+x.energy:'',x.restoreEnergy?'回精力 +'+x.restoreEnergy:'',x.skillGain?(x.skill==='lifeSkill'?'生活 +':'社交 +')+x.skillGain:''].filter(Boolean).join(' · ')||'轻松小憩';
-      return '<button type="button" data-home-act="'+id+'" '+(b?'disabled':'')+'><strong>'+x.name+'</strong><small>'+hint+'</small></button>';
-    }).join('')+'</div>';
-    const partnerActs=Object.entries(ACTS).filter(([,x])=>x.kind==='partner'||x.kind==='kids');
-    const soloActs=Object.entries(ACTS).filter(([,x])=>x.kind==='solo');
-    const guestActs=Object.entries(ACTS).filter(([,x])=>x.kind==='guest');
+    // 选框加一个按钮：没法做的活动留在选项里写明原因，默认停在第一项能做的。
+    const chooser=(attr,groups,want)=>{
+      const rows=groups.flatMap(g=>g[1]),now=rows.find(r=>r.id===want&&!r.b)||rows.find(r=>!r.b)||rows[0];
+      const opts=list=>list.map(r=>'<option value="'+r.id+'" data-name="'+esc(r.name)+'" data-hint="'+esc(r.b||r.hint)+'" '+(r===now?'selected':r.b?'disabled':'')+'>'+r.name+(r.b?'（'+esc(r.b)+'）':'')+'</option>').join('');
+      return {now,html:'<label class="n2-label">'+(attr==='style'?'款式':'活动')+'<select data-home-choose="'+attr+'">'+(groups.length>1?groups.map(([name,list])=>'<optgroup label="'+name+'">'+opts(list)+'</optgroup>').join(''):opts(rows))+'</select></label>',
+        go:'<div class="a5-tg-list"><button type="button" data-home-'+attr+'="'+now.id+'" '+(now.b?'disabled':'')+'><strong>'+now.name+'</strong><small>'+esc(now.b||now.hint)+'</small></button></div>'};
+    };
+    const rowsOf=(...kinds)=>Object.entries(ACTS).filter(([,x])=>kinds.includes(x.kind)).map(([id,x])=>({id,name:x.name,b:actBlock(id),
+      hint:[x.cost?money(x.cost):'',x.energy?'精力 '+x.energy:'',x.restoreEnergy?'回精力 +'+x.restoreEnergy:'',x.skillGain?(x.skill==='lifeSkill'?'生活 +':'社交 +')+x.skillGain:''].filter(Boolean).join(' · ')||'轻松小憩'}));
+    const acts=chooser('act',[['伴侣与家人',rowsOf('partner','kids')],['独处日常',rowsOf('solo')],['招待熟人',rowsOf('guest')]],picked.act);
     const gate=adultGate(c);
     const adultDone=gate&&today(c.p.homeAdult86,c.day);
     const kept=window.A5Trip?.shelf?.(c.p)||[];
@@ -269,21 +272,14 @@
     const adultHtml=gate?'<details class="r488-fold a5-home-adult" id="a5HomeAdultFold"'+(adultDone?'':' open')+'><summary>居家私密时光 · 与 '+esc(gate.b.name)+'（成年可选）'+(adultDone?' · 今晚已完成':'')+'</summary>'+
       '<p class="item-desc">仅限双方成年且自愿的伴侣，每天一次，不花钱，不占白天活动次数；可解锁对应家具获得额外体验。</p>'+
       (adultDone?'<p class="item-desc">今晚的二人时光已经安排好了，明天再见。</p>':
-      '<div class="a5-tg-list">'+Object.entries(ADULT_ACTS).map(([id,x])=>{
-        const b=adultActBlock(id,c,gate);
-        return '<button type="button" data-home-adult="'+id+'" '+(b?'disabled':'')+'><strong>'+x.name+'</strong><small>'+(b?esc(b):(x.energy?'精力 '+x.energy:'不耗精力'))+'</small></button>';
-      }).join('')+'</div>')+'</details>':'';
+(({html,go})=>html+go)(chooser('adult',[['',Object.entries(ADULT_ACTS).map(([id,x])=>({id,name:x.name,b:adultActBlock(id,c,gate),hint:x.energy?'精力 '+x.energy:'不耗精力'}))]],picked.adult)))+'</details>':'';
     return '<p role="status" class="a5-home-msg" data-home-msg>'+esc(note)+'</p>'+(remembered?'<p class="item-desc" data-home-remember>'+esc(remembered)+'</p>':'')+(kept.length?'<h4>伴手礼架</h4><p class="item-desc">'+kept.map(r=>esc(window.A5Trip.PLACES[r.to].keep)+' · '+esc(window.A5Trip.PLACES[r.to].name)).join('；')+'。客人来访时会看见。</p>':'')+(feast?'<div class="county-choices"><button type="button" class="btn-subtle" data-home-feast>在家做鱼宴 · 存 '+feast+' 份</button></div>':'')+'<h4>在家做点什么</h4>'+
       '<p class="item-desc">伴侣/家人每天一次，独处日常每天一次，招待客人每天一次。</p>'+
-      '<p class="a5-home-subhead">伴侣与家人</p>'+renderActBtns(partnerActs)+
-      '<p class="a5-home-subhead">独处日常（添置对应家具解锁）</p>'+renderActBtns(soloActs)+
-      '<p class="a5-home-subhead">招待熟人</p>'+
-      (list.length?'<label class="n2-label">请谁来做客<select data-home-guest>'+list.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · 熟悉度 '+N().rapport(p.id)+'</option>').join('')+'</select></label>':'')+
-      renderActBtns(guestActs)+
+      acts.html+(list.length?'<div class="a5-face-pick" data-home-host '+(ACTS[acts.now.id].kind==='guest'?'':'hidden')+'>'+face(list[0])+'<label class="n2-label">请谁来做客<select data-home-guest>'+list.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · 熟悉度 '+N().rapport(p.id)+'</option>').join('')+'</select></label></div>':'')+acts.go+
       adultHtml+
       '<h4>装修</h4><p class="item-desc">'+(c.on?'一次选一种，'+money(q.price)+'，含 '+WEEK+' 天维护；之后每 '+WEEK+' 天 '+money(q.fee)+'。':'先租或买一处住所。')+'不付只会停用效果，不欠款，也不影响住房和家具。搬家后要重新装修。</p>'+
       (d?'<div class="a5-tg-day'+(live?'':' is-now')+'"><strong>'+STYLES[d.style].name+'</strong><span>'+upkeepText(c.h,c.day)+'</span><div class="county-choices"><button type="button" class="'+(live?'btn-subtle':'btn-primary')+'" data-home-fee="pay">付 '+WEEK+' 天维护 · '+money(q.fee)+'</button><button type="button" class="btn-subtle" data-home-fee="auto" aria-pressed="'+d.auto+'">自动续费：'+(d.auto?'开':'关')+'</button></div></div>':'')+
-      '<div class="a5-tg-list">'+Object.entries(STYLES).map(([id,s])=>{const now=d?.style===id;return '<button type="button" data-home-style="'+id+'" '+(!c.on||now||c.p.personalBalance<q.price?'disabled':'')+'><span><strong>'+s.name+'</strong><em>'+s.desc+' · '+s.effect+'</em></span><small>'+(now?'使用中':c.on?money(q.price):'')+'</small></button>';}).join('')+'</div>';
+      (({html,go})=>html+go)(chooser('style',[['',Object.entries(STYLES).map(([id,s])=>({id,name:s.name+' · '+s.effect,b:d?.style===id?'使用中':!c.on?'需要一处住所':c.p.personalBalance<q.price?'钱包不够 '+money(q.price):'',hint:s.desc+' · '+money(q?.price||0)}))]],picked.style));
   }
   // 只滚动窗口里的内容区，让结果提示露出来。
   function reveal(body){
@@ -292,6 +288,14 @@
   }
   function bind(body,ui,valid,redraw){
     const run=(b,fn)=>b.onclick=()=>{if(!valid())return;b.disabled=true;const out=fn();if(out.ok)ui.renderAll();redraw(out.ok&&out.line?out.line+' '+out.msg:out.msg);reveal(body);};
+    for(const x of body.querySelectorAll('[data-home-choose]'))x.onchange=()=>{
+      const kind=x.dataset.homeChoose,b=body.querySelector('[data-home-'+kind+']'),o=x.selectedOptions[0],host=kind==='act'&&body.querySelector('[data-home-host]');
+      picked[kind]=x.value;b.setAttribute('data-home-'+kind,x.value);b.disabled=o.disabled;
+      b.querySelector('strong').textContent=o.dataset.name;b.querySelector('small').textContent=o.dataset.hint;
+      if(host)host.hidden=ACTS[x.value].kind!=='guest';
+    };
+    const guest=body.querySelector('[data-home-guest]');
+    if(guest)guest.onchange=()=>{const pic=guest.closest('.a5-face-pick').querySelector('.a5-face');if(pic)pic.outerHTML=face(N().lookup(guest.value));};
     for(const b of body.querySelectorAll('[data-home-act]'))run(b,()=>act(b.dataset.homeAct,ACTS[b.dataset.homeAct].kind==='guest'?body.querySelector('[data-home-guest]')?.value||'':''));
     for(const b of body.querySelectorAll('[data-home-adult]'))run(b,()=>adultAct(b.dataset.homeAdult));
     for(const b of body.querySelectorAll('[data-home-feast]'))run(b,()=>feastHome());

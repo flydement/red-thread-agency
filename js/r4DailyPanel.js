@@ -192,7 +192,9 @@
    const rank={reward:0,rest:1,notice:2,today:3,info:4,done:5};
    const esc=ui.escapeAttr,cap=Math.max(1,N().energyCap(id)),rewardCount=cards.filter(c=>c.status==='reward').length;
    const focusCount=cards.filter(c=>['reward','rest','notice','today'].includes(c.status)).length;
-   const markup=c=>`<article class="r481-task r491-action-card" data-r491-group="${c.group}" data-r491-state="${c.status}"><div class="r491-cardtop"><strong>${esc(c.title)}</strong>${names[c.status]?'<span class="r491-tag is-'+c.status+'">'+names[c.status]+'</span>':''}</div><small>${esc(c.desc)}</small><button class="btn-subtle" data-r481-action="${c.key}">${esc(c.button)}</button></article>`;
+   // 没有待办的入口只占一格，整块可点；要处理的事项保留完整卡片。
+   const slim=c=>['info','done'].includes(c.status);
+   const markup=c=>slim(c)?`<article class="r481-task r491-action-card r491-slim" data-r491-group="${c.group}" data-r491-state="${c.status}"><button type="button" data-r481-action="${c.key}" title="${esc(c.button)}" aria-label="${esc(c.title+' · '+c.desc+' · '+c.button)}"><strong>${esc(c.title)}${c.status==='done'?' ✓':''}</strong><small>${esc(c.desc)}</small></button></article>`:`<article class="r481-task r491-action-card" data-r491-group="${c.group}" data-r491-state="${c.status}"><div class="r491-cardtop"><strong>${esc(c.title)}</strong>${names[c.status]?'<span class="r491-tag is-'+c.status+'">'+names[c.status]+'</span>':''}</div><small>${esc(c.desc)}</small><button class="btn-subtle" data-r481-action="${c.key}">${esc(c.button)}</button></article>`;
    const counts=Object.fromEntries(filters.map(([k])=>[k,cards.filter(c=>k==='all'||k==='focus'&&['reward','rest','notice','today'].includes(c.status)||k==='done'&&c.status==='done'||k===c.group).length]));
    const restCount=cards.filter(c=>c.status==='rest'||c.status==='notice').length;
    const visibleDate=esc(E().getDateString()),place=esc(window.GAME_CONFIG.SCENES[s.currentScene]?.shortName||'县城');
