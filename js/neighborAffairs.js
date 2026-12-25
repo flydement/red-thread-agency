@@ -291,7 +291,7 @@
     return expose(eng,find(eng,id),{selfExposedBy:personId});
   }
   function deepContext(eng,entry){
-    if(!usableEntry(entry)||entry.status!=='secret')return null;
+    if(!usableEntry(entry)||!['secret','exposed'].includes(entry.status))return null;
     const live=currentParticipants(eng,entry),people=live.map(x=>x.person);
     const unavailable=p=>!adult(p)||p.dead||p.deceased||p.arrested||
       ['dead','deceased','arrested','archived','ordained'].includes(p.status)||
@@ -376,7 +376,7 @@
       eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+reliefCost;
     }
     entry.deepCount=(Number(entry.deepCount)||0)+1;
-    recordDeepEvidence(eng,entry);
+    if(entry.status==='secret')recordDeepEvidence(eng,entry);
     const msg='双方分别确认，深入交流以淡出方式结束。'+(dueDay?
       '独立确认的怀孕意愿已生效，预产期为 270 天后。':requested?'本次未触发怀孕。':'本次未尝试怀孕。');
     return saveNote(eng,entry,msg+(reliefCost?` 已扣除本次减压费用 ¥${reliefCost.toLocaleString('zh-CN')}。`:''),

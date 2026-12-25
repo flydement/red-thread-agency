@@ -26,7 +26,7 @@
    audio:{name:'黑胶唱片机',cat:'leisure',desc:'营造居家氛围、伴侣夜谈更有情调',price:1000,comfort:10,energy:3}
  };
  const maxLevel=3,maxTotalLevels=Object.keys(furniture).length*maxLevel,day=()=>E().state.day,money=n=>'¥'+Number(n||0).toLocaleString('zh-CN');
- let selectedFurnitureCat='all';
+ let selectedFurnitureCat='all',furnitureFoldOpen=false;
  const fail=msg=>({ok:false,msg});
  const validDay=v=>Number.isSafeInteger(v)&&v>=1;
  function read(p){
@@ -135,12 +135,14 @@
    ${window.A5Home?.markup(ui,note)||''}
    ${a.age>=18?window.A5Rental?.markup(p,s.day)||"":" "}
    <details class="r488-fold" id="r488MarketFold" ${owned?'':'open'}><summary>${marketSummary}</summary><div class="r488-grid">${Object.entries(homes).map(([key,v])=>`<article><strong>${v.name}</strong><small>${v.desc}</small><small>舒适度 +${v.comfort} · 夜间精力 +${v.energy} · 日均租金 ${money(v.rent/7)} · 房价约合 ${(v.buy/(v.rent/7)/360).toFixed(0)} 年租金</small>${btn('rent',key,on&&h?.home===key?'续租7天 '+money(v.rent):'租7天 '+money(v.rent),blocked||h?.mode==='own'||on&&h.home!==key||p.personalBalance<v.rent)}${btn('buy',key,h?.mode==='own'&&v.buy>homes[h.home].buy?'置换补差 '+money(v.buy-tradeIn(h)):'买房 '+money(v.buy),blocked||(h?.mode==='own'?v.buy<=homes[h.home].buy:on&&h.home!==key)||p.personalBalance<v.buy-(h?.mode==='own'?tradeIn(h):0))}</article>`).join('')}</div></details>
-   <h4>添置家具</h4>${furnitureTabs}${furnitureSections}</section>`;
+   <details class="r488-fold" id="r488FurnitureFold" ${furnitureFoldOpen?'open':''}><summary>添置家具 · ${totalFurnitureLv}/${maxTotalLevels}（${totalFurnitureLv>=maxTotalLevels?'已全部满级，展开查看':on?'点击展开选购与升级':'需先租住或购房'}）</summary><div class="r488-housing">${furnitureTabs}${furnitureSections}</div></details></section>`;
    window.A5Rental?.bind(body,ui,p,s.day,valid,msg=>render(body,ui,msg));
    window.A5Home?.bind(body,ui,valid,msg=>render(body,ui,msg));
    body.querySelector('[data-r488-budget]')?.addEventListener('click',()=>{if(valid())window.M3Desk.open('budget');});
-   for(const tab of body.querySelectorAll('[data-r488-fcat]'))tab.onclick=()=>{if(!valid())return;selectedFurnitureCat=tab.dataset.r488Fcat;render(body,ui,note);};
-   for(const b of body.querySelectorAll('[data-r488-action]'))b.onclick=()=>{if(!valid())return;b.disabled=true;const r=action(id,b.dataset.r488Action,b.dataset.r488Key);ui.toast(r.msg,r.ok?'jade':'warn');if(valid())render(body,ui);};
+   const fFold=body.querySelector('#r488FurnitureFold');
+   fFold?.addEventListener('toggle',()=>{furnitureFoldOpen=fFold.open;});
+   for(const tab of body.querySelectorAll('[data-r488-fcat]'))tab.onclick=()=>{if(!valid())return;furnitureFoldOpen=true;selectedFurnitureCat=tab.dataset.r488Fcat;render(body,ui,note);};
+   for(const b of body.querySelectorAll('[data-r488-action]'))b.onclick=()=>{if(!valid())return;b.disabled=true;if(b.dataset.r488Action==='upgrade')furnitureFoldOpen=true;const r=action(id,b.dataset.r488Action,b.dataset.r488Key);ui.toast(r.msg,r.ok?'jade':'warn');if(valid())render(body,ui);};
  }
  window.R4Housing={homes,furniture,furnitureCategories,read,active,benefits,recoverDay,action,render};
 })();

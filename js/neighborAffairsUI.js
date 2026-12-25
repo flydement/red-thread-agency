@@ -120,7 +120,7 @@
           <label class="neighbor-opt"><input type="checkbox" data-neighbor-pregnancy-consent value="${safe(p.id)}" data-allowed="${deep.pregnancyReason?'no':'yes'}" ${deep.pregnancyReason?'aria-describedby="neighborPregnancyUnavailable"':''} ${deep.pregnancyReason||deep.pressureIds.includes(p.id)?'disabled':''}>我接受本次怀孕的可能</label>
         </fieldset>`).join('')}
         <p class="item-desc" id="neighborReliefCost" role="status"></p>
-        <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>${deep.pregnancyReason?'确认深入交流（不触发怀孕）':'确认深入交流'}</button>`:''}`):'')+
+        <button type="button" class="btn-primary" id="neighborDeepConfirm" disabled>${deep.pregnancyReason?'确认深入交流（不触发怀孕）':'确认深入交流'}</button>`:(thread.status==='neighbor'?`<p class="item-desc">当前为普通友邻往来，仅提供普通交流与安全交流（只记次数）。好感满 ${safeGate.minAffection} 后点击上方「询问双方意愿」进入秘密关系，即可展开「本次活动分类」选择具体类型并进行深入交流。</p>`:'')}`):'')+
       (disclosure?.people.length?panel('reveal','自主曝光',`<p class="item-desc">以当事人的身份公开本人参与的关系。确认后不可撤回。${disclosure.originalMarriages?`仍有效的 ${number(disclosure.originalMarriages)} 户原婚姻会按曝光规则离婚。`:'没有仍有效的原婚姻需要处理。'} 不会影响之后建立的婚姻。</p>
         <label>由谁公开<select id="neighborRevealActor"><option value="">请选择当事人</option>${disclosure.people.map(p=>`<option value="${safe(p.id)}">${safe(p.name)}</option>`).join('')}</select></label>
         <label class="neighbor-opt"><input type="checkbox" id="neighborRevealAccept">我确认以选定当事人的身份公开这段关系</label>
