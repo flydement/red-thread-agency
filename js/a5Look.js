@@ -21,5 +21,16 @@
       (pages>1?'<div class="a5-free-page">'+go(page-1,'上一页',page>0)+'<span>'+(page+1)+' / '+pages+' · 共 '+hit.length+' 人</span>'+go(page+1,'下一页',page<pages-1)+'</div>':'');
   }
   const search=(attr,find,esc,hint='搜姓名或职业')=>'<input type="search" '+attr+' value="'+esc(find)+'" placeholder="'+hint+'" aria-label="搜索人物">';
-  window.A5Look=Object.freeze({seg,match,nowCard,row,chosen,people,search});
+  // 长页面分标签：各块都在页面里，切换只改显示，不重画。rows：[值, 名称]；pane() 包住一块。
+  const tabs=(rows,now)=>'<div class="a5-view-tabs" role="group" aria-label="页面分类">'+rows.map(([id,name])=>'<button type="button" data-view-tab="'+id+'" aria-pressed="'+(id===now)+'">'+name+'</button>').join('')+'</div>';
+  const pane=(id,now,html)=>'<div data-view-pane="'+id+'" '+(id===now?'':'hidden')+'>'+html+'</div>';
+  function bindTabs(root,keep){
+    const all=root.querySelectorAll('[data-view-tab]');
+    for(const b of all)b.onclick=()=>{
+      keep(b.dataset.viewTab);
+      for(const x of all)x.setAttribute('aria-pressed',String(x===b));
+      for(const x of root.querySelectorAll('[data-view-pane]'))x.hidden=x.dataset.viewPane!==b.dataset.viewTab;
+    };
+  }
+  window.A5Look=Object.freeze({tabs,pane,bindTabs,seg,match,nowCard,row,chosen,people,search});
 })();

@@ -28,7 +28,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.deepEqual(result.newRows,result.amount.map(x=>[['salary',x],['salary',x]]));assert.deepEqual(result.months,result.amount.map(x=>[x,x]));
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.GameEngine?.state&&window.N2Work&&window.R4DailyPanel);
   const after=await page.evaluate(()=>{const e=GameEngine;N2.select(GameUI,'pay-b');const p=N2.profile('pay-b');M3Desk.open('growth');return {rows:p.r4Wallet81.rows.map(x=>[x.kind,x.delta]),again:N2Work.monthly().paid}});
-  assert.equal(after.again,0);assert.deepEqual(after.rows,result.newRows[1]);assert.match(await page.locator('.r484-growth').innerText(),/月度收支趋势/);
+  assert.equal(after.again,0);assert.deepEqual(after.rows,result.newRows[1]);await page.locator('[data-view-tab=trend]').click();assert.match(await page.locator('.r484-growth').innerText(),/月度收支趋势/);
   assert.deepEqual(errors,[]);console.log('PASS tracked and never-selected resident payroll journal, retry, reload, growth and no old-history backfill');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

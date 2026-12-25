@@ -119,6 +119,7 @@
      return {ok:true,msg:kind==='rent'?'已预付7天租金，无自动续租。':'已购入永久住房。'};
    },'保存失败，个人钱包及住所均未变动。');
  }
+let houseTab='home';
  function render(body,ui,note=''){
    if(!body||!N().actor())return;const a=N().actor(),s=E().state,id=a.id,p=N().profile(id),h=read(p),on=active(p,s.day),b=benefits(on?h:null);
    const budget=window.R4LivingBudget?.read(p),blocked=!!budget?.enabled&&budget.costs.housing>0;
@@ -159,14 +160,15 @@
      return {steps,spent};
    })();
    const bulkBar=bulkPlan.steps?`<div class="county-choices"><button type="button" class="btn-primary" data-r488-bulk="${bulkPlan.steps}" data-r488-bulk-cost="${bulkPlan.spent}">一键升级全部可买家具（+${bulkPlan.steps} 级 · ${money(bulkPlan.spent)}）</button></div>`:'';
+   const L=window.A5Look,tab=!on?'market':houseTab,homeParts=window.A5Home?.parts(ui,note)||{msg:'',home:'',decor:''};
    body.innerHTML=`<section class="r488-housing"><h3>我的住所 · ${ui.escapeAttr(a.name)}</h3>
-   <p class="item-desc">个人钱包 · ${money(p.personalBalance)}。租住一次预付 7 天，不自动续租或借款；买房一次付款永久拥有，向更高档住房置换时按当时买入价的60%抵扣，家具随迁（不支持现金出售）。当前租住房可续租或购入同址，提前退租不退款。</p>
    <div class="r488-current r491-identity"><strong>${on?homes[h.home].name:h?'租期结束':'暂无已配置住所'}</strong><span>${on?(h.mode==='own'?'永久拥有':'剩余 '+(h.until-s.day)+' 天')+' · '+comfortRank(b.comfort):'不改变原存档状态或原有生活恢复'}</span><div class="r491-summary"><div><small>舒适度</small><b>${b.comfort}</b></div><div><small>夜间额外精力</small><b>+${b.energy+(on&&window.A5Home?.nightEnergy(h,s.day)||0)}</b></div><div><small>家具等级合计</small><b>${totalFurnitureLv}/${maxTotalLevels}</b></div></div><small>基础精力上限100，不治疗损伤或恢复耗尽状态。${on&&h.mode==='rent'?' 租期至第 '+(h.until-1)+' 天，续租7天 '+money(homes[h.home].rent)+'，不会自动扣费。':''}</small>${h?.mode==='rent'&&on?btn('leave','', '提前退租（不退款）'):''}</div>
    ${blocked?'<p class="r488-warn">已开启生活预算的住房支出。请先设为 0，避免重复扣费。</p><button class="btn-subtle" data-r488-budget>去生活预算</button>':'<p class="item-desc">已配置住所时，生活预算的住房项须为0；交通和饮食预算照常运行。</p>'}
-   ${window.A5Home?.markup(ui,note)||''}
-   ${a.age>=18?window.A5Rental?.markup(p,s.day)||"":" "}
-   <details class="r488-fold" id="r488MarketFold" ${owned?'':'open'}><summary>${marketSummary}</summary><div class="r488-grid">${Object.entries(homes).map(([key,v])=>`<article><strong>${v.name}</strong><small>${v.desc}</small><small>舒适度 +${v.comfort} · 夜间精力 +${v.energy} · 日均租金 ${money(v.rent/7)} · 房价约合 ${(v.buy/(v.rent/7)/360).toFixed(0)} 年租金</small>${btn('rent',key,on&&h?.home===key?'续租7天 '+money(v.rent):'租7天 '+money(v.rent),blocked||h?.mode==='own'||on&&h.home!==key||p.personalBalance<v.rent)}${btn('buy',key,h?.mode==='own'&&v.buy>homes[h.home].buy?'置换补差 '+money(v.buy-tradeIn(h)):'买房 '+money(v.buy),blocked||(h?.mode==='own'?v.buy<=homes[h.home].buy:on&&h.home!==key)||p.personalBalance<v.buy-(h?.mode==='own'?tradeIn(h):0))}</article>`).join('')}</div></details>
-   <details class="r488-fold" id="r488FurnitureFold" ${furnitureFoldOpen?'open':''}><summary>添置家具 · ${totalFurnitureLv}/${maxTotalLevels}（${totalFurnitureLv>=maxTotalLevels?'已全部满级，展开查看':on?'点击展开选购与升级':'需先租住或购房'}）</summary><div class="r488-furniture-body">${bulkBar}${furnitureTabs}${furnitureSections}</div></details></section>`;
+   ${homeParts.msg}${L.tabs([['home','在家'],['decor','装修家具'],['market','买房出租']],tab)}
+   ${L.pane('home',tab,homeParts.home)}
+   ${L.pane('decor',tab,homeParts.decor+`<details class="r488-fold" id="r488FurnitureFold" ${furnitureFoldOpen?'open':''}><summary>添置家具 · ${totalFurnitureLv}/${maxTotalLevels}（${totalFurnitureLv>=maxTotalLevels?'已全部满级，展开查看':on?'点击展开选购与升级':'需先租住或购房'}）</summary><div class="r488-furniture-body">${bulkBar}${furnitureTabs}${furnitureSections}</div></details>`)}
+   ${L.pane('market',tab,`<p class="item-desc">个人钱包 · ${money(p.personalBalance)}。租住一次预付 7 天，不自动续租或借款；买房一次付款永久拥有，向更高档住房置换时按当时买入价的60%抵扣，家具随迁（不支持现金出售）。当前租住房可续租或购入同址，提前退租不退款。</p><details class="r488-fold" id="r488MarketFold" ${owned?'':'open'}><summary>${marketSummary}</summary><div class="r488-grid">${Object.entries(homes).map(([key,v])=>`<article><strong>${v.name}</strong><small>${v.desc}</small><small>舒适度 +${v.comfort} · 夜间精力 +${v.energy} · 日均租金 ${money(v.rent/7)} · 房价约合 ${(v.buy/(v.rent/7)/360).toFixed(0)} 年租金</small>${btn('rent',key,on&&h?.home===key?'续租7天 '+money(v.rent):'租7天 '+money(v.rent),blocked||h?.mode==='own'||on&&h.home!==key||p.personalBalance<v.rent)}${btn('buy',key,h?.mode==='own'&&v.buy>homes[h.home].buy?'置换补差 '+money(v.buy-tradeIn(h)):'买房 '+money(v.buy),blocked||(h?.mode==='own'?v.buy<=homes[h.home].buy:on&&h.home!==key)||p.personalBalance<v.buy-(h?.mode==='own'?tradeIn(h):0))}</article>`).join('')}</div></details>${a.age>=18?window.A5Rental?.markup(p,s.day)||"":""}`)}</section>`;
+   L.bindTabs(body,id=>{houseTab=id;});
    window.A5Rental?.bind(body,ui,p,s.day,valid,msg=>render(body,ui,msg));
    window.A5Home?.bind(body,ui,valid,msg=>render(body,ui,msg));
    body.querySelector('[data-r488-budget]')?.addEventListener('click',()=>{if(valid())window.M3Desk.open('budget');});

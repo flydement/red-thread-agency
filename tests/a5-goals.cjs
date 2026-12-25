@@ -37,7 +37,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await page.reload({waitUntil:'domcontentloaded'});await ready();await page.evaluate(()=>{GameUI.closeModal?.();M3Desk.open('growth');});
   const el=page.locator('.r484-growth');if(process.env.SHOT){await el.evaluate(x=>{const b=x.closest('.r4-standard-modal-body');b.scrollTop+=x.getBoundingClientRect().top-b.getBoundingClientRect().top-8;});await page.screenshot({path:process.env.SHOT+width+'goals.png'});}
   await el.locator('[data-goal=friends]').click();assert.match(await el.locator('[data-goal-msg]').innerText(),/高朋满座[\s\S]*¥300/);assert.equal(await el.locator('[data-goal=friends]').count(),0);
-  await el.locator('[data-r484-find]').fill('雨天');assert.match(await el.locator('[data-r484-events]').innerText(),/约会与纪念日 · 第 15 天[\s\S]*雨天共伞/);assert.equal(await el.locator('[data-r484-events] .r484-row').count(),1);
+  await page.locator('[data-view-tab=life]').click();assert(!(await el.locator('.a5-goal,[data-goal]').first().isVisible().catch(()=>false)));await el.locator('[data-r484-find]').fill('雨天');assert.match(await el.locator('[data-r484-events]').innerText(),/约会与纪念日 · 第 15 天[\s\S]*雨天共伞/);assert.equal(await el.locator('[data-r484-events] .r484-row').count(),1);
   await el.locator('[data-r484-find]').fill('第 20 天');assert.match(await el.locator('[data-r484-events]').innerText(),/白沙海边/);
   assert(await page.locator('#modalSheet').evaluate(x=>x.scrollWidth<=x.clientWidth+1));
   assert.deepEqual(errors,[]);await page.close();

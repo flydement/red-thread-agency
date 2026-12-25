@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await page.locator('[data-r481-open="daily"]').click();
    assert(await page.locator('[data-r481-action="work"]').isVisible());
    assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
-   await page.locator('[data-r481-action="wallet"]').click();
+   await page.locator('[data-r491-filter=all]').click();await page.locator('[data-r481-action="wallet"]').click();
    assert(await page.locator('[data-r481-dir]').isVisible());
    assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
    const r=await page.evaluate(()=>{

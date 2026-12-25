@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     s.members=[make('week-a'),make('week-b')];s.friends=[];s.dating=[];s.marriages=[];s.n2={profiles:{},rapport:{}};CountyChronicle.setAdults(e,false);
     N2.select(GameUI,'week-a');const p=N2.profile('week-a');p.personalBalance=50000;N2.save();M3Desk.open('daily');
    });
-   await page.locator('[data-r481-action="week"]').click();assert(await page.locator('.r489-week').isVisible());assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
+   await page.locator('[data-r491-filter=all]').click();await page.locator('[data-r481-action="week"]').click();assert(await page.locator('.r489-week').isVisible());assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
    const result=await page.evaluate(path=>{
     const e=GameEngine,s=e.state,p=N2.profile('week-a'),ctx=R4TownWeek.context(),initial=s.day;
     const assert=(truth,msg)=>{if(!truth)throw Error(msg);};

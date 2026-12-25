@@ -187,7 +187,7 @@
    };
    const groups={todo:'today',work:'career',request:'town',project:'town',life:'today',income:'career',calendar:'today',events:'town',route:'town',health:'life',bath:'life',clinic:'life',wallet:'finance',growth:'career',budget:'finance',career:'career',enterprise:'finance',housing:'life',week:'town'};
    const names={reward:'可领取',today:'待查看',done:'已完成',rest:'精力/健康偏低',notice:'需要关注',info:''};
-   const filters=[['all','全部'],['focus','今日重点'],['done','已完成'],['today','日常事务'],['town','县城探索'],['career','工作成长'],['finance','钱包经营'],['life','生活照顾']];
+   const filters=[['focus','今日重点'],['all','全部'],['done','已完成'],['today','日常事务'],['town','县城探索'],['career','工作成长'],['finance','钱包经营'],['life','生活照顾']];
    for(const c of cards){c.group=groups[c.key]||'town';c.status=status[c.key]||(c.key.startsWith('stop')?'today':'info');}
    const rank={reward:0,rest:1,notice:2,today:3,info:4,done:5};
    const esc=ui.escapeAttr,cap=Math.max(1,N().energyCap(id)),rewardCount=cards.filter(c=>c.status==='reward').length;
@@ -197,6 +197,8 @@
    const markup=c=>slim(c)?`<article class="r481-task r491-action-card r491-slim" data-r491-group="${c.group}" data-r491-state="${c.status}"><button type="button" data-r481-action="${c.key}" title="${esc(c.button)}" aria-label="${esc(c.title+' · '+c.desc+' · '+c.button)}"><strong>${esc(c.title)}${c.status==='done'?' ✓':''}</strong><small>${esc(c.desc)}</small></button></article>`:`<article class="r481-task r491-action-card" data-r491-group="${c.group}" data-r491-state="${c.status}"><div class="r491-cardtop"><strong>${esc(c.title)}</strong>${names[c.status]?'<span class="r491-tag is-'+c.status+'">'+names[c.status]+'</span>':''}</div><small>${esc(c.desc)}</small><button class="btn-subtle" data-r481-action="${c.key}">${esc(c.button)}</button></article>`;
    const counts=Object.fromEntries(filters.map(([k])=>[k,cards.filter(c=>k==='all'||k==='focus'&&['reward','rest','notice','today'].includes(c.status)||k==='done'&&c.status==='done'||k===c.group).length]));
    const restCount=cards.filter(c=>c.status==='rest'||c.status==='notice').length;
+   // 默认只列今天要做、能领的；没有时才列全部。搜索总是查全部。
+   const firstFilter=focusCount?'focus':'all';
    const visibleDate=esc(E().getDateString()),place=esc(window.GAME_CONFIG.SCENES[s.currentScene]?.shortName||'县城');
    body.innerHTML=`<section class="r481-daily r491-action">
       <div class="r491-hero"><div><small>${visibleDate} · ${place}</small><h3>${esc(a.name)} · 今日行动</h3><p>${focusCount} 项今日重点${rewardCount?' · '+rewardCount+' 项可领取':''}</p></div>
@@ -204,19 +206,19 @@
       <div class="r4101-day-summary" aria-label="今日事项摘要"><span>待领取 <b>${rewardCount}</b></span><span>需要关注 <b>${restCount}</b></span><span>已完成 <b>${counts.done}</b></span></div>
       <progress class="r491-energy" value="${Math.max(0,Math.min(cap,energy))}" max="${cap}" aria-label="当前精力"></progress></div>
       ${schedule?`<details class="r491-schedule"><summary>当前街区 · 时段提示</summary><p>${esc(schedule)}</p></details>`:''}
-      <div class="r491-filters" role="group" aria-label="筛选行动">${filters.map(([k,n])=>`<button type="button" class="btn-subtle" data-r491-filter="${k}" aria-pressed="${k==='all'}">${n}<small class="r4101-filter-count">${counts[k]}</small></button>`).join('')}</div>
+      <div class="r491-filters" role="group" aria-label="筛选行动">${filters.map(([k,n])=>`<button type="button" class="btn-subtle" data-r491-filter="${k}" aria-pressed="${k===firstFilter}">${n}<small class="r4101-filter-count">${counts[k]}</small></button>`).join('')}</div>
       <div class="r4101-wallet-search"><input type="search" data-r4101-action-query placeholder="搜索事项或地点" aria-label="搜索今日行动"><button type="button" class="btn-subtle" data-r4101-action-clear>清空</button></div>
       <p class="item-desc" data-r491-count aria-live="polite"></p>
       <div class="r481-task-grid">${cards.slice().sort((a,b)=>rank[a.status]-rank[b.status]).map(markup).join('')}</div>
       <p data-r491-empty hidden>当前分类没有匹配的行动，可清空搜索或切回全部。</p></section>`;
    const renderedDay=s.day,slot=E().saveSlot,valid=()=>body.isConnected&&E().state===s&&E().saveSlot===slot&&N().selectedId()===id;
-   let currentFilter='all';const actionQuery=body.querySelector('[data-r4101-action-query]');
+   let currentFilter=firstFilter;const actionQuery=body.querySelector('[data-r4101-action-query]');
    const paint=filter=>{
      if(!valid())return;currentFilter=filter;
      let n=0;const q=actionQuery.value.trim().normalize('NFKC').toLowerCase();
-     body.querySelectorAll('[data-r491-group]').forEach(el=>{const grouped=filter==='all'||filter==='focus'&&['reward','rest','notice','today'].includes(el.dataset.r491State)||filter==='done'&&el.dataset.r491State==='done'||filter===el.dataset.r491Group;const show=grouped&&(!q||el.textContent.normalize('NFKC').toLowerCase().includes(q));el.hidden=!show;if(show)n++;});
+     body.querySelectorAll('[data-r491-group]').forEach(el=>{const grouped=q||filter==='all'||filter==='focus'&&['reward','rest','notice','today'].includes(el.dataset.r491State)||filter==='done'&&el.dataset.r491State==='done'||filter===el.dataset.r491Group;const show=grouped&&(!q||el.textContent.normalize('NFKC').toLowerCase().includes(q));el.hidden=!show;if(show)n++;});
      body.querySelectorAll('[data-r491-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r491Filter===filter)));
-     body.querySelector('[data-r491-count]').textContent=n+' 项行动 · 可领取和紧急事项优先';
+     body.querySelector('[data-r491-count]').textContent=q?'找到 '+n+' 项':n+' 项 · '+(filter==='focus'?'其余入口在「全部」里':'可领取和紧急事项优先');
      body.querySelector('[data-r491-empty]').hidden=n>0;
    };
    body.querySelectorAll('[data-r491-filter]').forEach(b=>b.onclick=()=>paint(b.dataset.r491Filter));
@@ -228,7 +230,7 @@
      // route shortcut is tied to its old route snapshot; refresh it first.
      if(key.startsWith('stop')&&s.day!==renderedDay){daily(body,ui);ui.toast('走读路线已更新，请重新选择。','warn');return;}
      actions.get(key)?.();
-   });paint('all');
+   });paint(firstFilter);
  }
  window.R4DailyPanel={observe,note,discardNote,checkpointNotes,stage,wallet,daily,restorePracticeVitals};
 })();

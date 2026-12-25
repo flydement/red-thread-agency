@@ -11,7 +11,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    s.members=[make('loop-a'),make('loop-b')];s.friends=[];s.dating=[];s.marriages=[];s.n2={profiles:{},rapport:{}};CountyChronicle.setAdults(e,false);
    N2.select(GameUI,'loop-a');const p=N2.profile('loop-a');p.personalBalance=50000;p.socialSkill=60;p.lifeSkill=60;N2.save();M3Desk.open('daily');
   });
-  await page.locator('[data-r481-action="career"]').click();assert(await page.locator('.r486-career').isVisible());
+  await page.locator('[data-r491-filter=all]').click();await page.locator('[data-r481-action="career"]').click();assert(await page.locator('.r486-career').isVisible());
   const res=await page.evaluate(()=>{
    const e=GameEngine,p=N2.profile('loop-a'),initial=p.personalBalance,ctx=R4Enterprise.context(),d=e.state.day;
    const career=R4CareerPath.apply('community').ok&&R4CareerPath.interview(0).ok&&R4CareerPath.accept().ok;
@@ -26,7 +26,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   for(const k of ['career','shift','owned','stock','open','home','goal','point'])assert(res[k],k);
   assert.equal(res.net,res.expected);for(const k of ['career','enterprise','housing'])assert(res.archive.includes(k),k);
   for(const k of ['housing','enterprise_income','enterprise_cost','work'])assert(res.ledger.includes(k),k);
-  await page.evaluate(()=>M3Desk.open('growth'));assert.match(await page.locator('.r484-growth').innerText(),/职业生涯/);assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
+  await page.evaluate(()=>M3Desk.open('growth'));await page.locator('[data-view-tab=life]').click();assert.match(await page.locator('.r484-growth').innerText(),/职业生涯/);assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.GameEngine?.state&&window.R4Enterprise);
   const persisted=await page.evaluate(()=>{const p=N2.profile('loop-a');return [!!p.r4Career86,!!p.r4Enterprise87,!!p.r4Housing88,!!p.r4LivingBudget85,p.r4Growth84.points[0].balance===p.personalBalance]});
   assert.deepEqual(persisted,[true,true,true,true,true]);assert.deepEqual(errors,[]);

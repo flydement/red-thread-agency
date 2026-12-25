@@ -1,6 +1,11 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.104。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.105。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+
+## A5.105 · 页面标签
+
+- 长页面分标签用 `A5Look.tabs / pane / bindTabs`：各块都在页面里，切换只改显示，不重画、不写存档。房产页的三块来自 `A5Home.parts()`。
+- 今日行动默认筛选是 `focus`，没有重点事项时才是 `all`；新增入口要在 `R4DailyPanel` 的 `status` 里给状态，否则只会出现在「全部」里。
 
 ## A5.104 · 图文选单
 
