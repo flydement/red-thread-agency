@@ -6,7 +6,8 @@
     'm332NightTarget','m333TeaPerson','m334TeaOther','m354Guest','n2HotelGuest','n2HotelGuest2','n2HotelGuest3',
     'm394Lead','officePeer','officePerson','m348SingleGuest','secretCandidate','secretLead','outsideInviteLead',
     'outsideForceCandidate','outsideTestLead','monasticCandidate','emptyMatchboardLeft','selectMalePin','selectFemalePin',
-    'childParentagePerson','n2FamilyLead','outsideOpenParty','outsideTestMarriage','sbTargetMarriage']);
+    'childParentagePerson','n2FamilyLead','outsideOpenParty','outsideTestMarriage','sbTargetMarriage',
+    'a5AffairLead','a5AffairMate','a5ShowLead','a5ShowMate','m3249Pair']);
   const namedRoles=new Set(['secretLead','outsideInviteLead','outsideTestLead','officePerson','n2FamilyLead']);
   const watched=new WeakMap();
   const model=()=>{
@@ -21,21 +22,23 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const optionLabel=o=>(o?.label||o?.textContent||'').trim();
   function resolve(o,select,m){
-    if(o.dataset.m3103Person)return m.byId.get(o.dataset.m3103Person);
+    // 邂逅对象还不在名册里，要另外找。
+    const id=o.dataset.m3103Person;
+    if(id)return m.byId.get(id)||window.N2?.lookup?.(id)||m.e?.state?.m3Flings?.find(f=>f?.stranger?.id===id)?.stranger;
     const exact=m.byId.get(o.value);
     if(exact||!namedRoles.has(select.id))return exact;
     const label=optionLabel(o);
     return m.byName.find(([name,items])=>items.length===1&&(label===name||
       [name+'（',name+' (',name+' ·'].some(start=>label.startsWith(start))))?.[1][0];
   }
-  const isKnown=s=>knownIds.has(s.id)||s.matches('[data-anonymous-person],[data-anonymous-sandbox-person]')||
+  const isKnown=s=>knownIds.has(s.id)||s.matches('[data-anonymous-person],[data-anonymous-sandbox-person],[data-npc-who]')||
     /^(?:n2(?:Hotel|Contest|Pawn)(?:Guest|Peer|Person)|m38ContestGuest)[0-9_]+$/.test(s.id);
   const visible=o=>!o.hidden&&!o.parentElement?.hidden;
   const enabled=o=>!o.disabled&&!(o.parentElement?.tagName==='OPTGROUP'&&o.parentElement.disabled);
   const personLine=p=>[Number.isFinite(p?.age)?p.age+' 岁':'',p?.gender==='M'?'男':p?.gender==='F'?'女':''].filter(Boolean).join(' · ');
   const rowInfo=(o,s,m)=>{
     const p=resolve(o,s,m),group=o.parentElement?.tagName==='OPTGROUP'?o.parentElement.label:'';
-    const label=optionLabel(o),family=!p?m.e?.state?.marriages?.find(x=>x?.id===o.value):null;
+    const label=optionLabel(o),family=!p?[...(m.e?.state?.marriages||[]),...(m.e?.state?.dating||[])].find(x=>x?.id&&x.id===o.value.replace(/^(?:dating|marriage):/,'')):null;
     const paired=!p&&s.id==='m334TeaOther'?label.split(' ＋ ').flatMap(name=>m.byName.find(([n,items])=>n===name&&items.length===1)?.[1]||[]):[];
     const party=p?[p]:family?[family.male,family.female].filter(Boolean):paired;
     return {option:o,p,party,group,title:p?.name||label,label,mime:o.dataset.personQuery||o.title||''};
@@ -49,7 +52,7 @@
   const dialog=document.createElement('dialog');
   dialog.id='m3103PortraitPicker';dialog.className='m3103-picker';dialog.setAttribute('aria-labelledby','m3103PickerTitle');
   dialog.innerHTML='<header><h2 id="m3103PickerTitle">选择人物</h2><button type="button" class="btn-subtle" data-m3103-close>关闭</button></header>'+
-    '<label class="n2-label">查找人物<input type="search" autocomplete="off" placeholder="姓名、年龄或名单信息" data-m3103-search></label>'+
+    '<label class="n2-label">查找人物<input type="search" autocomplete="off" placeholder="姓名、职业、年龄或名单信息" data-m3103-search></label>'+
     '<div class="m3103-gender-filter" role="group" aria-label="性别筛选">'+
     '<button type="button" class="btn-subtle" data-m3103-gender="" aria-pressed="true">全部</button>'+
     '<button type="button" class="btn-subtle" data-m3103-gender="F" aria-pressed="false">女</button>'+
@@ -74,7 +77,7 @@
     const all=[...select.options].filter(visible).map(o=>rowInfo(o,select,active.model));
     const cards=all.filter(x=>x.option.value&&!x.option.value.startsWith('__n2_')&&
       (!gender||x.party.some(p=>p.gender===gender))&&
-      (!needle||norm([x.title,x.label,x.group,x.mime,...x.party.map(personLine)].join(' ')).includes(needle)));
+      (!needle||norm([x.title,x.label,x.group,x.mime,...x.party.flatMap(p=>[personLine(p),p.job,p.nationality])].join(' ')).includes(needle)));
     const lastPage=Math.max(0,Math.ceil(cards.length/pageSize)-1);
     if(startSelected){const chosen=cards.findIndex(x=>x.option.selected);page=chosen<0?0:Math.floor(chosen/pageSize);}
     page=Math.min(lastPage,Math.max(0,page));
@@ -86,7 +89,7 @@
       (pickedOutside?' 已选「'+retained.title+'」不在筛选结果中，仍保留。':'');
     dialog.querySelectorAll('[data-m3103-gender]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.m3103Gender===gender)));
     rows.innerHTML=active.cards.map((x,i)=>{
-      const face=x.party.map(p=>window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true,ignoreDivorce:true})||'').join('');
+      const face=faces(x.party);
       const sub=[personLine(x.p),x.group].filter(Boolean).join(' · ');
       const chosen=x.option.selected;
       return '<button type="button" class="m3103-card" data-m3103-card="'+i+'" aria-pressed="'+chosen+'" '+(enabled(x.option)?'':'disabled')+'>'+
@@ -115,12 +118,18 @@
     if(changed){select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}
     sync(select);
   }
-  function sync(select){
+  const faces=party=>party.map(p=>window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true,ignoreDivorce:true})||'').join('');
+  function sync(select,m){
     const trigger=watched.get(select);if(!trigger?.isConnected)return;
     const option=select.selectedOptions[0];
     const label=optionLabel(option)||'请选择人物';
-    if(trigger.firstElementChild.textContent!==label){
-      trigger.firstElementChild.textContent=label;trigger.setAttribute('aria-label',trigger.dataset.title+'：'+label);
+    // 换了人才重画头像；名册只在需要时取一次。
+    const now=(option?.value||'')+'|'+label;
+    if(trigger.dataset.now!==now){
+      trigger.dataset.now=now;trigger.firstElementChild.textContent=label;trigger.setAttribute('aria-label',trigger.dataset.title+'：'+label);
+      const party=option?.value?rowInfo(option,select,m||model()).party:[],pic=trigger.querySelector('.m3103-face');
+      pic.classList.toggle('m3103-face-pair',party.length>1);pic.innerHTML=faces(party)||'人';
+      trigger.lastElementChild.textContent=option?.value?'换人':'选人';
     }
     trigger.disabled=select.disabled||(!select.options.length);
   }
@@ -132,13 +141,13 @@
         .map(x=>x.textContent).join('').trim()||'选择人物';
       trigger=document.createElement('button');trigger.type='button';trigger.className='btn-subtle m3103-picker-button';
       trigger.dataset.title=label;trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls',dialog.id);
-      trigger.innerHTML='<span></span><span aria-hidden="true">⌄</span>';
+      trigger.innerHTML='<span></span><span class="m3103-face" aria-hidden="true"></span><span class="m3103-go" aria-hidden="true"></span>';
       select.classList.add('m3103-select-source');select.tabIndex=-1;select.setAttribute('aria-hidden','true');
       select.after(trigger);watched.set(select,trigger);
       trigger.addEventListener('click',()=>show(select,trigger));
       select.addEventListener('invalid',event=>{event.preventDefault();trigger.focus();});
     }
-    sync(select);
+    sync(select,m);
   }
   dialog.addEventListener('click',event=>{
     if(event.target===dialog){dismiss();return;}
@@ -172,7 +181,7 @@
       node.querySelectorAll('select').forEach(s=>pending.add(s));
     };
     const flush=()=>{
-      if(pending.size){const m=model();for(const s of pending){register(s,m);sync(s);}pending.clear();}
+      if(pending.size){const m=model();for(const s of pending){register(s,m);sync(s,m);}pending.clear();}
       if(active&&!active.select.isConnected)dismiss(false);
       else if(active?.select.disabled)dismiss(false);
     };
@@ -188,7 +197,7 @@
       queue(root);
       observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','hidden','selected']});
       root.addEventListener('change',e=>{if(e.target.tagName==='SELECT')sync(e.target);});
-      root.addEventListener('click',()=>queueMicrotask(()=>root.querySelectorAll('select.m3103-select-source').forEach(sync)));
+      root.addEventListener('click',()=>queueMicrotask(()=>root.querySelectorAll('select.m3103-select-source').forEach(s=>sync(s))));
     }
     flush();
   }

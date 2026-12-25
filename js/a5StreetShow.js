@@ -145,7 +145,7 @@
     body.innerHTML='<div class="a5m-wrap" id="a5Show"><section class="a5m-hero">'+
       (list.length>1?'<label class="a5m-pick">'+(view==='watch'?'谁去看':'谁登台')+'<select id="a5ShowLead">'+list.map(x=>option(x.id,x.name+' · '+x.age+' 岁',x===a)).join('')+'</select></label>':'')+
       (fixed?'':'<label class="a5m-pick">街景<select id="a5ShowPlace"'+lock+'>'+open.map(x=>option(x.id,name(x.id)+' · '+x.title,x===s)).join('')+'</select></label>')+
-      (pals.length&&!missing?'<label class="a5m-pick">'+(view==='watch'?'和谁一起看':'搭档')+'<select id="a5ShowMate"'+lock+'>'+option('','一个人',!c)+pals.map(x=>option(x.key,x.person.name+' · '+x.label,x===c)).join('')+'</select></label>':'')+
+      (pals.length&&!missing?'<label class="a5m-pick">'+(view==='watch'?'和谁一起看':'搭档')+'<select id="a5ShowMate"'+lock+'>'+option('','一个人',!c)+pals.map(x=>option(x.key,x.person.name+' · '+x.label,x===c).replace('<option ','<option data-m3103-person="'+esc(x.person.id)+'" ')).join('')+'</select></label>':'')+
       '<p class="a5m-note">今天还可 '+Math.max(0,DAILY-used(e,a.id).length)+' 场 · 演过 '+stars(e,a.id)+' / '+SHOWS.length+' 出</p></section>'+result+(free?'<button type="button" class="btn-jade a5m-wide" data-a5w-meet>去后台认识'+esc(fan.name)+'</button>':'')+
       '<div class="a5m-seg" role="group" aria-label="小剧场方式">'+[['watch','只观看'],['perform','申请登台']].map(([k,t])=>'<button type="button" data-a5w-view="'+k+'" aria-pressed="'+(view===k)+'"'+(r&&k==='watch'?' disabled':'')+'>'+t+'</button>').join('')+'</div>'+
       '<article class="a5m-story is-open">'+(last?.scene===s.scene?'':window.A5NightScenes.art(s.scene))+'<header><strong>'+esc(s.title)+'</strong><small>'+(r?'第 '+(r.answers.length+1)+' / 3 幕':Number.isInteger(best)?'最好 '+best+' / 3':'还没演过')+'</small></header>'+

@@ -91,7 +91,7 @@
 }
 .n2-manage-nav .m3102-ledger-count { font-size:11px; font-weight:inherit; opacity:.86; }
 @media(max-width:355px) {
-  #deskBody .n2-manage-nav > button[data-msub], #modalSheet .n2-manage-nav > button[data-msub] { gap:2px; font-size:11.5px; }
+  #deskBody .n2-manage-nav > button[data-msub], #modalSheet .n2-manage-nav > button[data-msub] { gap:2px; font-size:11.5px; white-space:normal; flex-wrap:wrap; align-content:center; }
 }
 #modalSheet .m3102-secret-options { margin-block:.6rem; gap:.45rem .6rem; }
 #modalSheet .m3102-secret-options > label { font-size:14px; line-height:1.35; }
@@ -112,6 +112,11 @@ select.m3103-select-source {
   width:100%; min-width:0; min-height:44px; display:flex; align-items:center; justify-content:space-between;
   gap:.45rem; padding:.5rem .65rem; font:500 15px/1.35 var(--font-sans); text-align:left;
 }
+button.m3103-picker-button { justify-content:flex-start; gap:.6rem; min-height:52px; padding:.35rem .6rem; border:1px solid #d9a58f; border-radius:12px; background:#fdeeea; color:#2c1a12; }
+.m3103-picker-button .m3103-face { flex:none; order:-1; color:#5f4634; }
+.m3103-picker-button .m3103-go { flex:none; margin-left:auto; padding:.25rem .6rem; border-radius:99px; background:#b8282d; color:#fff; font-size:13px; font-weight:600; }
+.m3103-picker-button:disabled { background:#f1ebe0; border-color:#e3d2b4; }
+.m3103-picker-button:disabled .m3103-go { background:#8d7b68; }
 .m3103-picker-button > :first-child { min-width:0; overflow-wrap:anywhere; white-space:normal; }
 .m3103-picker {
   box-sizing:border-box; width:min(32rem,calc(100% - 1.4rem)); max-height:calc(100dvh - 1.4rem);
@@ -137,7 +142,7 @@ select.m3103-select-source {
   min-height:52px; padding:.38rem .55rem; border:1px solid var(--border-ink); background:#fffaf2;
   color:var(--text-primary); border-radius:.55rem; text-align:left; font:inherit; cursor:pointer;
 }
-.m3103-card[aria-pressed=true] { background:#e7f0e7; border-color:#9ebaab; }
+.m3103-card[aria-pressed=true] { background:#fdeeea; border-color:#b8282d; }
 .m3103-card:disabled { opacity:.55; cursor:not-allowed; }
 .m3103-card strong,.m3103-card small { display:block; overflow-wrap:anywhere; }
 .m3103-card small { font-size:13px; color:var(--text-muted); }

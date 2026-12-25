@@ -6,6 +6,8 @@
 
 js/a5Look.js 是自由场、夜聚、派对小游戏和居家共用的界面：nowCard 当前选择，row 列表里的一项，seg 并排选项，people 加 search 找人。须在 a5Free.js 之前加载。搜索只重画名单，不重画输入框，免得打断拼音输入。
 
+原生下拉框选人一律由 js/m3103PortraitPicker.js 接管：选项值是人物编号时自动生效；值是关系编号时，给选项加 data-m3103-person。
+
 ## A5.103 · 伴侣约定
 
 js/a5Pact.js 管四项伴侣约定，记录在 a5AdultDesk.records['p:'+id].pacts；旧存档的单项 r.pact 读取时兼容，改动时转存。A5Pact.free(eng,pair) 表示两人约定了各玩各的，任何一方名下有记录就算。新增因婚外情扣满意度或离婚的路径时必须先判断它；现有路径都在 tests/a5-pact.cjs 里逐条对照（有约定和没约定各跑一次）。
