@@ -33,7 +33,7 @@
   function ties(e,a){
     const s=e.state,map=new Map(),put=(p,kind,row=null,ok=true)=>{if(p?.id&&p.id!==a.id&&!map.has(p.id))map.set(p.id,{p,kind,row,ok});};
     const mine=r=>r?.male?.id&&r?.female?.id&&[r.male.id,r.female.id].includes(a.id),mate=r=>r.male.id===a.id?r.female:r.male;
-    const calm=r=>!r.forced&&!Object.values(r.m34InvitePrefs||{}).includes(false)&&!window.M3PartnerInvites?.spaceUntil?.(r,s.day);
+    const calm=r=>!r.forced&&![r.male,r.female].some(p=>r.m34InvitePrefs?.[p.id]===false)&&!window.M3PartnerInvites?.spaceUntil?.(r,s.day);
     for(const m of s.marriages||[])if(mine(m)&&!e.isMarriageArchived(m)){const v=window.SpouseIntimacy.view(e,m.id,a.id,m);put(mate(m),'spouse',m,Boolean(calm(m)&&v?.canAct&&!window.M3123Harmony?.hasBarrier(e,m)&&!window.MarriageReconciliation?.pending(e,m)));}
     for(const d of s.dating||[])if(mine(d))put(mate(d),'dating',d,calm(d));
     for(const t of window.PrivateCompanion?.linked(e,a.id)||[])put(t.person,'companion',t.thread);
@@ -275,18 +275,50 @@
     const c=view(),esc=ui.escapeAttr,s=E().state;if(!c){body.innerHTML='<p>'+gate(c)+'</p>';return;}
     const f=config(c.e),box=c.e.isSandbox(),no=gate(c),rows=ties(c.e,c.a),kindOf=new Map(rows.map(t=>[t.p.id,t.kind])),every=guests(c).sort((a,b)=>Number(kindOf.get(b.id)==='spouse')-Number(kindOf.get(a.id)==='spouse')),seen=[...new Set(every.map(p=>kindOf.get(p.id)))],show=seen.includes(st.show)?st.show:'',all=show?every.filter(p=>kindOf.get(p.id)===show):every,pages=Math.max(1,Math.ceil(all.length/6)),page=Math.min(st.page||0,pages-1),ids=(st.ids||[]).filter(id=>every.some(p=>p.id===id));
     const tab=box&&(st.tab||(st.auto||f.on?'auto':'party'))==='auto'?'auto':'party',opened=st.open||['kinds'],x=fresh(),mineTypes=tab==='auto'?range(c.e,c.a,x):new Set();
-    const fit=tab==='auto'?rows.filter(t=>t.ok&&fits(c.e,c.a,t.p)):[],match=fit.filter(t=>shared(c.e,[c.a,t.p],x).length),near=fit.filter(t=>t.kind!=='street'||f.picks.includes(t.p.id)),pp=Math.max(1,Math.ceil(near.length/6)),pk=Math.min(st.pk||0,pp-1),num=k=>match.filter(t=>t.kind===k).length;
+    const fit=tab==='auto'?rows.filter(t=>t.ok&&fits(c.e,c.a,t.p)):[],match=fit.filter(t=>shared(c.e,[c.a,t.p],x).length),near=tab==='auto'?[...rows.filter(t=>t.kind==='spouse'&&adult(t.p)),...fit.filter(t=>t.kind!=='spouse'&&(t.kind!=='street'||f.picks.includes(t.p.id)))]:[],pp=Math.max(1,Math.ceil(near.length/6)),pk=Math.min(st.pk||0,pp-1),num=k=>match.filter(t=>t.kind===k).length;
     const list=st.game&&!no?party(c,st.game,ids):null,rs=Array.isArray(list)?rounds(c,st.game,list):null,n=st.picks?.length||0,over=rs&&n===3,hits=over?st.picks.filter((k,i)=>k===rs[i].best).length:0;
     const opt=(attr,val,checked,name,small='',off=false)=>'<label class="county-opt"><input type="checkbox" '+attr+(val===null?'':'="'+esc(val)+'"')+' '+(checked?'checked':'')+(off?' disabled':'')+'><span>'+name+(small?'<small>'+small+'</small>':'')+'</span></label>';
     const fold=(id,name,brief,inner)=>'<details class="a5-free-fold" data-free-fold="'+id+'" '+(opened.includes(id)?'open':'')+'><summary><strong>'+name+'</strong><span>'+brief+'</span></summary><div>'+inner+'</div></details>';
     const pager=(attr,at,of)=>of>1?'<div class="a5-free-page"><button type="button" class="btn-subtle" '+attr+'="'+(at-1)+'" '+(at?'':'disabled')+'>上一页</button><span>'+(at+1)+' / '+of+'</span><button type="button" class="btn-subtle" '+attr+'="'+(at+1)+'" '+(at<of-1?'':'disabled')+'>下一页</button></div>':'';
     const ordinary=Object.keys(window.M386ExperienceDetails.actLabels).slice(0,8),typeCard=k=>opt('data-free-type',k,mineTypes.has(k),typeName(k),(esc((/（([^（）]*)）$/.exec(D().preferenceLabels[k])||[])[1]||''))+(mineTypes.has(k)?' '+fit.filter(t=>range(c.e,t.p,x).has(k)&&shared(c.e,[c.a,t.p],x).includes(k)).length+' 位也接受':''));
     const wayOn=Object.keys(WAYS).filter(k=>k!=='anon'&&f.ways[k]),kindOn=Object.keys(KINDS).filter(k=>f.kinds[k]).length+(f.ways.anon?1:0),mine=f.on&&f.who===c.a.id;
+    const partners=rows.filter(t=>t.kind==='spouse'&&adult(t.p));
+    const spouseStatus=t=>{
+      const m=t.row,b=t.p,v=window.SpouseIntimacy.view(c.e,m.id,c.a.id,m);
+      if(!t.ok){
+        if(!v)return '当前关系不可用';
+        if(v.reason)return v.reason;
+        if([c.a,b].some(p=>m.m34InvitePrefs?.[p.id]===false))return '一方已暂停邀约';
+        const declined=v.decisions?.find(d=>!d.ready);
+        if(declined){
+          const who=declined.person.id===c.a.id?'本人':'配偶';
+          if(declined.blocked||declined.preference==='no')return who+'暂不愿意';
+          return who+'尚未同意 · 恩爱 '+v.affection+'，契合 '+v.compatibility;
+        }
+        if(window.M3123Harmony?.hasBarrier(c.e,m))return '夫妻互动受特殊状态限制';
+        if(window.MarriageReconciliation?.pending(c.e,m))return '等待婚姻调解';
+        return '双方暂时不符合参与条件';
+      }
+      if(window.A5Trip?.away(b.id))return '配偶正在旅行';
+      if(!every.some(p=>p.id===b.id)){
+        if(N().isNearDeath?.(b.id))return '配偶身体不适';
+        if(!window.RelationshipOrientation.mutual(c.a,b))return '双方择偶偏好不匹配';
+        return window.A5Memory?.block(b.id)||'双方意愿或当前状态不符合条件';
+      }
+      if(tab==='party')return no||'可在客人名单选择';
+      if(!match.includes(t))return mineTypes.size?'没有共同接受的类型':'本人尚未选择接受类型';
+      if(!f.kinds.spouse)return '夫妻选项已关闭';
+      if(f.only&&!f.picks.includes(b.id))return '只约指定的人，尚未指定配偶';
+      return '符合对象筛选';
+    };
+    const spouses=partners.map(t=>'<p class="item-desc" data-free-spouse>配偶 · '+esc(t.p.name)+' · '+esc(spouseStatus(t))+'</p>').join('');
+    const kindCount=k=>k!=='spouse'?num(k)+' 位合适':partners.length?
+      '配偶 '+partners.length+' 位 · '+num(k)+' 位符合条件'+(partners.length===1?'<br>'+esc(partners[0].p.name)+' · '+esc(spouseStatus(partners[0])):''):'暂无配偶';
     const auto=tab!=='auto'?'':'<section class="a5-free-auto"><div class="a5-free-state '+(mine?'is-on':'')+'"><div><strong>'+(mine?'自由模式开着':'自由模式关着')+'</strong><small>'+(f.times?'每天 '+f.times+' 次':'不限次数')+' · '+kindOn+' 类对象 · '+mineTypes.size+' 种类型</small></div><button type="button" class="'+(mine?'btn-subtle':'btn-primary')+'" data-free-on>'+(mine?'关闭':'开启')+'</button></div>'+
       (f.on&&!mine?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.last>=0||f.stop?'<p class="a5-free-last">上个时段'+(f.last>=0?'结算 '+f.last+' 次':'')+(f.last>0?Object.entries(f.breakdown).filter(([,n])=>n).map(([k,n])=>' · '+WAYS[k].name+' '+n).join(''):'')+(f.stop?'：'+esc(f.stop):'')+'。</p>':'')+(mineTypes.size?'':'<p class="a5-free-last">还没有勾选接受的类型，自由模式不会进行。</p>')+
       '<p class="item-desc">推进时段时，'+esc(c.a.name)+'会自动赴约，每人每次经历 +1。对方不愿意就换人，现有的关系不会因此结束。</p>'+
-      fold('kinds','对象',kindOn+' 类'+(f.picks.length?' · 指定 '+f.picks.length+' 位':''),'<div class="a5-free-ways">'+Object.entries(KINDS).map(([k,v])=>opt('data-free-kind',k,f.kinds[k],v,num(k)+' 位合适')).join('')+opt('data-free-way','anon',f.ways.anon,'匿名者','共 '+f.totals.anon+' 次')+'</div><p class="item-desc">没勾的类型不会自动发生。不勾「夫妻」，这段婚姻的每日自动恩爱也会停下。和第三者见面仍会按原规则降低夫妻恩爱值。</p>'+
-        '<h4>指定人物（最多 '+PICKS+' 位）</h4><div class="a5-free-guests">'+(near.slice(pk*6,pk*6+6).map(t=>opt('data-free-pick',t.p.id,f.picks.includes(t.p.id),esc(t.p.name),KINDS[t.kind])).join('')||'<p class="item-desc">暂时没有合适的熟人。</p>')+'</div>'+pager('data-free-pp',pk,pp)+opt('data-free-only',null,f.only,'只约指定的人','不勾则优先约他们'))+
+      fold('kinds','对象',kindOn+' 类'+(f.picks.length?' · 指定 '+f.picks.length+' 位':''),'<div class="a5-free-ways">'+Object.entries(KINDS).map(([k,v])=>opt('data-free-kind',k,f.kinds[k],v,kindCount(k))).join('')+opt('data-free-way','anon',f.ways.anon,'匿名者','共 '+f.totals.anon+' 次')+'</div>'+(partners.length>1?spouses:'')+'<p class="item-desc">没勾的类型不会自动发生。不勾「夫妻」，这段婚姻的每日自动恩爱也会停下。和第三者见面仍会按原规则降低夫妻恩爱值。</p>'+
+        '<h4>指定人物（最多 '+PICKS+' 位）</h4><div class="a5-free-guests">'+(near.slice(pk*6,pk*6+6).map(t=>opt('data-free-pick',t.p.id,f.picks.includes(t.p.id),esc(t.p.name),t.kind==='spouse'?'配偶 · '+esc(spouseStatus(t)):KINDS[t.kind],t.kind==='spouse'&&!match.includes(t)&&!f.picks.includes(t.p.id))).join('')||'<p class="item-desc">暂时没有合适的熟人。</p>')+'</div>'+pager('data-free-pp',pk,pp)+opt('data-free-only',null,f.only,'只约指定的人','不勾则优先约他们'))+
       fold('types','接受类型',mineTypes.size?mineTypes.size+' 种':'未勾选','<p class="item-desc">和「分类接受」里的接受范围是同一份设置，在哪边改都一样。每次只从双方都接受的类型里选一种，偏好的更常选到。显示 0 位的类型，暂时没有合适的人也接受。</p><div class="a5-free-types">'+ordinary.map(typeCard).join('')+'</div><h4>特殊分类</h4><div class="a5-free-types">'+typeKeys().filter(k=>!ordinary.includes(k)).map(typeCard).join('')+'</div>')+
       fold('ways','方式',wayOn.length+' 种','<div class="a5-free-ways">'+Object.entries(WAYS).filter(([k])=>k!=='anon').map(([k,w])=>opt('data-free-way',k,f.ways[k],w.name,w.note+' · 共 '+f.totals[k]+' 次')).join('')+'</div>')+
       fold('times','次数与精力',(f.times?'每天 '+f.times+' 次':'不限')+(f.tireless?' · 不消耗':''),'<div class="a5-free-pair"><label class="n2-label">每天次数<input type="number" inputmode="numeric" min="1" step="1" data-free-times value="'+(f.times||'')+'" placeholder="不限" '+(f.times?'':'disabled')+'></label><label class="n2-label">精力保留<select data-free-rest>'+[10,30,50].map(v=>'<option value="'+v+'" '+(v===f.rest?'selected':'')+'>低于 '+v+' 就休息</option>').join('')+'</select></label></div><div class="a5-free-ways">'+opt('data-free-endless',null,!f.times,'不限次数','到精力或健康不够才停')+opt('data-free-tireless',null,f.tireless,'不消耗精力和健康','想要很多次时打开')+'</div><p class="item-desc">每个时段最多 '+CAP+' 次。次数太多时会提前收尾，快进时更早，免得卡住。</p>')+
@@ -299,15 +331,7 @@
       pager('data-party-page',page,pages)+
       '<div class="a5-tg-list">'+Object.entries(GAMES).map(([k,g])=>'<button type="button" data-party-game="'+k+'" '+(ids.length<g.need||ids.length>5?'disabled':'')+'><strong>'+g.name+'</strong><small>'+(ids.length<g.need?'至少 '+g.need+' 位客人':g.note)+'</small></button>').join('')+'</div>';
     const tabs=!box?'':'<div class="a5-free-tabs" role="group" aria-label="自由之夜">'+[['party','派对小游戏'],['auto','自由模式'+(f.on?' · 开':'')]].map(([k,v])=>'<button type="button" data-free-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</div>';
-    const spouses=rows.filter(t=>t.kind==='spouse'&&adult(t.p)).map(t=>{
-      const v=window.SpouseIntimacy.view(c.e,t.row.id,c.a.id,t.row);
-      const reason=!t.ok?(v?.reason||(!v?.canAct?'双方还没有共同同意':'关系暂需留白或调解')):
-        window.A5Trip?.away(t.p.id)?'正在旅行':!every.some(p=>p.id===t.p.id)?'目前不满足双方意愿、健康或关系条件':
-        tab==='party'?(no||'可在客人名单选择'):!match.includes(t)?'没有共同接受的类型':
-        !f.kinds.spouse?'请在对象中勾选夫妻':f.only&&!f.picks.includes(t.p.id)?'尚未选为指定人物':'符合对象筛选';
-      return '<p class="item-desc" data-free-spouse>配偶 · '+esc(t.p.name)+' · '+esc(reason)+'</p>';
-    }).join('');
-    body.innerHTML='<section class="a5-free">'+tabs+spouses+'<p role="status" data-free-msg>'+esc(note)+'</p>'+(tab==='auto'?auto:'<h3>派对小游戏</h3>'+play+'<p class="item-desc">办过 '+c.r.total+' 场，一起留下 '+c.r.stays+' 次。每个人都满 18 岁，都是自己愿意来的。</p>')+'</section>';
+    body.innerHTML='<section class="a5-free">'+tabs+(tab==='party'?spouses:'')+'<p role="status" data-free-msg>'+esc(note)+'</p>'+(tab==='auto'?auto:'<h3>派对小游戏</h3>'+play+'<p class="item-desc">办过 '+c.r.total+' 场，一起留下 '+c.r.stays+' 次。每个人都满 18 岁，都是自己愿意来的。</p>')+'</section>';
     const live=()=>{const v=view();return body.isConnected&&v&&E().state===s&&v.day===c.day&&v.a.id===c.a.id;};
     const bind=(q,ev,fn)=>{for(const x of body.querySelectorAll(q))x[ev]=()=>{if(live())fn(x);};};
     const done=(r,next={})=>{if(r.ok)ui.renderAll();render(body,ui,r.msg,next);};
