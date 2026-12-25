@@ -72,7 +72,7 @@
   // 街坊主动来信：只寄给当前人物，须本人答复；同时最多一封，两天内不重复。
   function mayReceive(fromId,place,day){
     const a=N().actor(),b=person(fromId);
-    return Boolean(a&&b&&N().known(b.id)&&!window.A5Memory?.block(b.id)&&availability(b,a)&&Object.hasOwn(places,place)&&day>today()&&day<=today()+6&&
+    return Boolean(a&&b&&N().profile(a.id).muteInvites!==true&&N().known(b.id)&&!window.A5Memory?.block(b.id)&&availability(b,a)&&Object.hasOwn(places,place)&&day>today()&&day<=today()+6&&
       !assigned(day,a.id)&&!assigned(day,b.id)&&!rows().some(r=>active(r)&&involves(r,a.id)&&involves(r,b.id))&&
       !rows().some(r=>r.auto===true&&r.to===a.id&&(r.status==='invited'&&active(r)||r.created>today()-2)));
   }
@@ -312,7 +312,7 @@
         partner?shortcut('m34LifeInvites','伴侣私密邀约',partnerUnread?partnerUnread+' 封待答复':partner.followupWindow&&!partner.waiting?'可回访':'查看伴侣邀约',Boolean(partnerUnread)):'',
         window.M3TeaEvenings?.visible(a.id)?shortcut('m334TeaEveningsMail','茶馆晚间预约',teaUnread?teaUnread+' 封待答复':teaDue.length?'今晚有约 · 待签到':'查看预约',Boolean(teaUnread||teaDue.length)):''
       ].filter(Boolean);
-      view=`${shortcuts.length?`<nav class="m3146-inbox-shortcuts" aria-label="来信分类">${shortcuts.join('')}</nav>`:''}${dueCard}${hotelCard}
+      view=`<button type="button" class="btn-subtle" id="countyMail" aria-pressed="${!N().profile(a.id).muteInvites}">街坊主动邀约 · ${N().profile(a.id).muteInvites?'已关闭':'已开启'}</button><p class="item-desc">只控制新邀约，已收到的来信和行程保留。</p>${shortcuts.length?`<nav class="m3146-inbox-shortcuts" aria-label="来信分类">${shortcuts.join('')}</nav>`:''}${dueCard}${hotelCard}
         <section class="m3146-inbox-group"><div><h3>收到的邀约</h3><span class="county-tag">${incoming.length} 封</span></div>
         ${incoming.map(r=>card(r,action(r.id,'accept','接受')+action(r.id,'decline','谢绝'))).join('')||'<p class="item-desc">没有待答复的普通邀约。</p>'}</section>
         <section class="m3146-inbox-group"><div><h3>已寄出的邀约</h3><span class="county-tag">${outgoing.length} 封</span></div>
@@ -344,6 +344,14 @@
         <div class="n2-street-body m3146-inbox-body">${content}</div></section>`,'n2-street-modal m3146-inbox-modal',{viewKey:'personal-inbox:'+a.id});
     }else ui.openModal(`<section class="n2-life" id="n2Life">${heading}${who}${content}${close}</section>`);
     const el=document.getElementById('n2Life'),sheet=document.getElementById('modalSheet');
+    el.querySelector('#countyMail')?.addEventListener('click',()=>{
+      if(N().actor()?.id!==a.id)return;
+      const result=window.M3VenueInvites.saveAction(E(),()=>{
+        const p=N().profile(a.id);p.muteInvites=!p.muteInvites;
+        return {ok:true,msg:p.muteInvites?'已关闭街坊主动邀约。':'已恢复街坊主动邀约。'};
+      });
+      open(ui,'inbox',result.msg);
+    });
     if(sheet&&Number.isFinite(draft.scrollTop))sheet.scrollTop=draft.scrollTop;
     const currentDraft=()=>({
       peer:el.querySelector('#n2LifePeer')?.value||peerId,

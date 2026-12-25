@@ -86,5 +86,18 @@
       record(s,a.name+' · '+a.job+' 出勤 '+p.countyShifts+' 天，工资 '+cash(wage));
     }
   });
+  events.push((e,s)=>{
+    const ok=p=>available(s,p)&&p.n2OutingPreference!==false&&p.n2TalkPreference!==false;
+    const friends=list(s.friends).filter(f=>f&&!f.archived&&!f.pendingConfirmation&&f.familiarity<100&&Number.isFinite(f.familiarity)&&ok(f.male)&&ok(f.female));
+    const row=friends[s.day%friends.length];
+    if(row){
+      row.familiarity=Math.min(100,row.familiarity+2);
+      record(s,row.male.name+'和'+row.female.name+'相约散步，熟悉度 '+row.familiarity);
+    }
+    if(!s.n2?.actorId||!window.N2Life||s.day%2)return;
+    const place=s.day%4?'park':'teahouse';
+    const from=list(s.members).find(p=>ok(p)&&window.N2Life.mayReceive(p.id,place,s.day+1));
+    if(from)window.N2Life.receive(from.id,place,s.day+1);
+  });
   window.A5County={open,dawn,act,context};
 })();

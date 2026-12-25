@@ -13,3 +13,4 @@ const b={id:'b',name:'乙',job:'店员',age:28},q={personalBalance:0};
 s.members=[a,b];s.n2.profiles['p:b']=q;
 window.N2.credit=(n,id)=>{assert.equal(id,'b');q.personalBalance+=n;return true};
 C.dawn(e);C.dawn(e);assert.equal(q.personalBalance,90);
+s.friends=[{male:b,female:{id:'c',age:23,name:'丙'},familiarity:99}];s.day++;C.dawn(e);assert.equal(s.friends[0].familiarity,100);
