@@ -20,6 +20,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
    window.N2={actor:()=>f.actor,selectedId:()=>f.actor.id,people:()=>people,lookup:id=>people.find(x=>x.id===id),
     playable:x=>Boolean(x&&x.age>=18&&!x.dead),profile:id=>f.profiles[id],save(){},credit(n,id,{source}){if(id!=='a'||source!=='personal')return false;f.coins+=n;return true;},
     rapport:()=>0,conversationKing:()=>false,talk:()=>({ok:true}),personalProgress(){}};
+   window.PortraitEngine={renderPortraitSVG:()=>'<svg></svg>'};
    window.N2Conversation={open(ui,peer){f.opened=peer.id;}};
    window.ui={openModal(s){document.getElementById('modalSheet').innerHTML=s;},escapeAttr:s=>s,toast(){},closeModal(){}};
   });

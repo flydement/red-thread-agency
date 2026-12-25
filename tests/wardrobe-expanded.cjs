@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:width<900});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      await page.goto(process.env.BASE_URL||'http://127.0.0.1:8769',{waitUntil:'domcontentloaded'});
+      await page.goto(process.env.BASE_URL||'http://127.0.0.1:8768/',{waitUntil:'domcontentloaded'});
       const subject=await page.evaluate(()=>{
         const c=GameEngine.state.members.find(c=>c.age>=18&&c.gender==='F')||GameEngine.state.members.find(c=>c.age>=18);
         if(!c)throw Error('No adult registered member');
@@ -32,29 +32,30 @@ const assert = require('node:assert/strict');
         return image.getAttribute('src');
       };
       assert.equal(await closet.locator('select').count(),6);
-      assert.deepEqual(await closet.locator('.portrait-clothes-field span').allTextContents(),['气质','穿搭','配饰','衣服','妆发','配色']);
+      assert.deepEqual(await closet.locator('.portrait-clothes-field span').allTextContents(),['气质','色调','配饰','面料','妆发与发色','配色']);
       assert.equal(await field('outfit').inputValue(),'daily');
       assert.equal(await field('color').inputValue(),'auto');
       assert.equal(await field('garment').inputValue(),'original');
       assert.equal(await field('hair').inputValue(),'none');
       assert.equal(await closet.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+      // Clothing masks load after the first change, so wait for the redrawn portrait.
+      const pick=async(key,value)=>{const old=await getSrc();await field(key).selectOption(value);await page.waitForFunction(old=>document.querySelector('.profile-modal-portrait img').getAttribute('src')!==old,old);return getSrc();};
       const original=await getSrc();
-      await field('style').selectOption('sultry');const sultry=await getSrc();
-      await field('style').selectOption('allure');const allure=await getSrc();
+      const sultry=await pick('style','sultry');
+      const allure=await pick('style','allure');
       assert.equal(new Set([original,sultry,allure]).size,3);
-      await field('style').selectOption('elegant');
+      await pick('style','elegant');
       const presets=['tshirt','skirt','suit','hanfu','qipao','western','knit','trench'];
       const variants=[];
-      for(const cut of presets){await field('garment').selectOption(cut);variants.push(await getSrc());}
+      for(const cut of presets)variants.push(await pick('garment',cut));
       assert.equal(new Set([original,...variants]).size,9);
       // The same garment can independently rotate styling, color, accessories and makeup/hair.
-      await field('garment').selectOption('hanfu');
-      const hanfu=await getSrc();
-      await field('color').selectOption('navy');const blue=await getSrc();assert.notEqual(blue,hanfu);
-      await field('outfit').selectOption('formal');const formal=await getSrc();assert.notEqual(formal,blue);
+      const hanfu=await pick('garment','hanfu');
+      const blue=await pick('color','navy');assert.notEqual(blue,hanfu);
+      const formal=await pick('outfit','formal');assert.notEqual(formal,blue);
       assert.equal(await field('garment').inputValue(),'hanfu');assert.equal(await field('color').inputValue(),'navy');
-      await field('accessory').selectOption('jade_pendant');const jewel=await getSrc();assert.notEqual(jewel,formal);
-      await field('hair').selectOption('pearl_comb');const hair=await getSrc();assert.notEqual(hair,jewel);
+      const jewel=await pick('accessory','jade_pendant');assert.notEqual(jewel,formal);
+      const hair=await pick('hair','pearl_comb');assert.notEqual(hair,jewel);
       assert.deepEqual(await page.evaluate(id=>GameEngine.state.members.find(c=>c.id===id).portraitStyling,subject.id),
         {style:'elegant',outfit:'daily',accessory:'earring_pearl'},'preview does not save');
       if(process.env.WARDROBE_PROOF&&width===1280){

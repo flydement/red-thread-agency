@@ -170,4 +170,14 @@ echo "Running a5-wardrobe-portraits"
 node tests/a5-wardrobe-portraits.cjs
 echo "Running a5-town-report"
 node tests/a5-town-report.cjs
+echo "Running m3110-neighborhood-request"
+node tests/m3110-neighborhood-request.cjs
+echo "Running m322-catalog"
+node tests/m322-catalog.cjs
+echo "Running m328-street-dialogue"
+node tests/m328-street-dialogue.cjs
+echo "Running unified-wardrobe"
+node tests/unified-wardrobe.cjs
+echo "Running wardrobe-expanded"
+node tests/wardrobe-expanded.cjs
 echo "ALL R4 PHASE 1-10, CROSS, PRIVACY, R4.22, R4.24 & R4.27 CHECKS PASSED"
