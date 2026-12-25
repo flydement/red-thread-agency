@@ -181,7 +181,7 @@
     const list=guests(c),can=new Set(list.map(p=>p.id)),ids=(st.ids||[]).filter(id=>can.has(id)),page=st.page||0;
     const crewNote=ids.length&&play?pick(c,ids,play==='stay'||play==='rotate'):'',wrong=typeof crewNote==='string'?crewNote:'';
     const rs=play==='game'&&ids.length?rounds(scene,ids):[],n=st.picks?.length||0,over=rs.length&&n===3,hits=over?st.picks.filter((k,i)=>k===rs[i].best).length:0;
-    const LOOK=window.A5FreePlay.look,word=String(st.find||''),menu=Boolean(st.menu),cost=id=>SCENES[id].fee?'¥'+SCENES[id].fee:'不花钱';
+    const LOOK=window.A5Look,word=String(st.find||''),menu=Boolean(st.menu),cost=id=>SCENES[id].fee?'¥'+SCENES[id].fee:'不花钱';
     const sceneRows=Object.keys(SCENES).map(id=>({id,why:sceneBlock(c,id)})).sort((x,y)=>Boolean(x.why)-Boolean(y.why));
     const listOf=(find,at)=>LOOK.people({rows:list,find,at,size:6,turn:'data-gather-page',esc,empty:list.length?'':'还没有合适的成年人。先去认识几位，并确认对方愿意往来。',
       card:p=>'<label class="county-opt"><input type="checkbox" data-gather-guest="'+esc(p.id)+'" '+(ids.includes(p.id)?'checked':ids.length>=4?'disabled':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>'+(KINDS[kindOf(c.e,c.a,p)]||'熟人')+' · 熟悉度'+N().rapport(p.id)+'</small></span></label>'});

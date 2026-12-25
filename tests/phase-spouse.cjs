@@ -7,7 +7,7 @@ global.window={GameEngine:e,HouseholdRelations:{adults:()=>true},FamilyLife:{rel
  PrivateHistory:{grown:p=>p.age>=18},M3Experience:{allowed:()=>true},
  M386ExperienceDetails:{actLabels:{hug:'拥抱'},preferenceLabels:{hug:'拥抱'},acceptsType:()=>true},
  N2:{actor:()=>a,profile:()=>({}),withRoster:f=>f(),selectedId:()=>a.id,getEnergy:()=>100,people:()=>[],rapport:()=>80,protected:()=>false}};
-for(const n of ['relationshipOrientation','spouseIntimacy','a5Free'])require('../js/'+n+'.js');
+for(const n of ['relationshipOrientation','spouseIntimacy','a5Look','a5Free'])require('../js/'+n+'.js');
 const F=window.A5Free;
 function draw(tab='auto'){
  const body={querySelectorAll:()=>[]};

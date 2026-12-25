@@ -256,7 +256,7 @@
     const c=ctx(),esc=ui.escapeAttr;if(!c)return '';
     const q=c.on&&COST[c.h.home],d=c.on?c.h.decor:null,live=c.on&&decorOn(c.h,c.day),list=guests(),host=list.find(p=>p.id===picked.guest)||list[0];shown=list;picked.guest=host?.id||'';
     // 图文卡点开才展开列表；做不了的写明原因，默认停在第一项能做的。
-    const LOOK=window.A5FreePlay.look,TITLE={act:['现在想做','换活动'],adult:['今晚想做','换一个'],style:['想要的风格','换风格']};
+    const LOOK=window.A5Look,TITLE={act:['现在想做','换活动'],adult:['今晚想做','换一个'],style:['想要的风格','换风格']};
     const chooser=(attr,groups,want)=>{
       const rows=groups.flatMap(g=>g[1]),now=rows.find(r=>r.id===want&&!r.b)||rows.find(r=>!r.b)||rows[0];
       return {now,html:LOOK.nowCard('data-home-open="'+attr+'"',SEALS[now.id],TITLE[attr][0],now.name,esc(now.b||now.hint),false,TITLE[attr][1])+
@@ -283,7 +283,7 @@
       (d?'<div class="a5-tg-day'+(live?'':' is-now')+'"><strong>'+STYLES[d.style].name+'</strong><span>'+upkeepText(c.h,c.day)+'</span><div class="county-choices"><button type="button" class="'+(live?'btn-subtle':'btn-primary')+'" data-home-fee="pay">付 '+WEEK+' 天维护 · '+money(q.fee)+'</button><button type="button" class="btn-subtle" data-home-fee="auto" aria-pressed="'+d.auto+'">自动续费：'+(d.auto?'开':'关')+'</button></div></div>':'')+
       (({html,go})=>html+go)(chooser('style',[['',Object.entries(STYLES).map(([id,s])=>({id,name:s.name+' · '+s.effect,b:d?.style===id?'使用中':!c.on?'需要一处住所':c.p.personalBalance<q.price?'钱包不够 '+money(q.price):'',hint:s.desc+' · '+money(q?.price||0)}))]],picked.style));
   }
-  const hostList=(find,at,esc)=>window.A5FreePlay.look.people({rows:shown||guests(),find,at,size:6,turn:'data-home-page',esc,
+  const hostList=(find,at,esc)=>window.A5Look.people({rows:shown||guests(),find,at,size:6,turn:'data-home-page',esc,
     card:p=>'<label class="county-opt"><input type="radio" name="home-guest" data-home-guest="'+esc(p.id)+'" '+(p.id===picked.guest?'checked':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>熟悉度'+N().rapport(p.id)+'</small></span></label>'});
   // 只滚动窗口里的内容区，让结果提示露出来。
   function reveal(body){

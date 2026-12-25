@@ -3,6 +3,7 @@
 // 规则在各玩法函数里；界面只从 stage() 取“现在能做什么”，两边共用同一套检查。
 (() => {
   const E=()=>window.GameEngine,N=()=>window.N2,fail=msg=>({ok:false,msg});
+  const {seg,match,nowCard,row,chosen,people,search}=window.A5Look;
   const PLAYS={
     theatre:{name:'夜店互动席',note:'表演者加两三位观众，散场后各自再确认'},
     anon:{name:'匿名安全桌',note:'先用代号交流，愿意的人再各自升级'},
@@ -493,25 +494,6 @@
   // 每种玩法一个字的小印章，和安排台一致。
   const SEALS={night:'夜',theatre:'席',anon:'匿',move:'换',companion:'荐',tea:'茶',morning:'晨',trip:'旅',doorbell:'门',walls:'墙',checkout:'退',rainstay:'雨',phonecall:'电',rewrite:'规',watchturn:'观',exseat:'旧',restart:'重',clash:'撞',expose:'密',street:'街',late:'迟',dare:'牌',role:'戏',blind:'猜',wish:'愿',inn:'泉'};
   const seal=id=>SEALS[id]||PLAYS[id].name[0];
-  // 选项不多时直接并排显示。rows：[值, 名称, 说明, 头像]。
-  function seg(attr,label,rows,value,esc){
-    return '<div class="a5-seg" role="group"><p>'+label+'</p><div>'+rows.map(([id,name,note,pic])=>'<button type="button" '+attr+' data-freeplay-pick="'+esc(id)+'" aria-pressed="'+(id===value)+'">'+(pic||'')+'<span>'+esc(name)+(note?'<small>'+esc(note)+'</small>':'')+'</span></button>').join('')+'</div></div>';
-  }
-  const match=(p,word)=>!word||[p.name,p.job,p.nationality||'中国'].some(v=>String(v||'').toLowerCase().includes(word));
-  // 夜聚也用这几样，两页长得一样。text 须先转义。
-  const chars=char=>'<i class="a5-seal" aria-hidden="true">'+char+'</i>';
-  const nowCard=(attr,char,label,name,text,open,verb)=>'<button type="button" class="a5-play-now" '+attr+' aria-expanded="'+open+'">'+chars(char)+'<span><small>'+label+'</small><strong>'+name+'</strong><small>'+text+'</small></span><em>'+(open?'收起':verb)+'</em></button>';
-  const row=(attr,char,name,text,{on=false,off=false,tag=''}={})=>'<button type="button" '+attr+' aria-pressed="'+on+'" '+(off?'disabled':'')+'>'+chars(char)+'<span><strong>'+name+'</strong><small>'+text+'</small></span>'+(tag?'<em>'+tag+'</em>':'')+'</button>';
-  const chosen=(attr,p,esc)=>'<button type="button" class="a5-chosen" '+attr+'="'+esc(p.id)+'" aria-label="取消选择'+esc(p.name)+'">'+face(p)+esc(p.name)+'<span aria-hidden="true">×</span></button>';
-  // 搜索加翻页的头像卡。card(p) 画一张卡；turn 是翻页按钮的属性名；没结果时用 empty 或默认提示。
-  function people({rows,find='',at=0,size=8,card,turn,esc,empty=''}){
-    const word=find.trim(),hit=rows.filter(p=>match(p,word.toLowerCase())),pages=Math.max(1,Math.ceil(hit.length/size)),page=Math.min(at,pages-1);
-    const go=(to,label,on)=>'<button type="button" class="btn-subtle" '+turn+'="'+to+'" '+(on?'':'disabled')+'>'+label+'</button>';
-    if(!hit.length)return '<p class="item-desc">'+(empty||(word?'没有找到“'+esc(word)+'”，换个姓名或职业试试。':'没有符合条件的人。'))+'</p>';
-    return '<div class="a5-free-guests">'+hit.slice(page*size,page*size+size).map(card).join('')+'</div>'+
-      (pages>1?'<div class="a5-free-page">'+go(page-1,'上一页',page>0)+'<span>'+(page+1)+' / '+pages+' · 共 '+hit.length+' 人</span>'+go(page+1,'下一页',page<pages-1)+'</div>':'');
-  }
-  const search=(attr,find,esc,hint='搜姓名或职业')=>'<input type="search" '+attr+' value="'+esc(find)+'" placeholder="'+hint+'" aria-label="搜索人物">';
   const SIZE=8,face=p=>window.A5Free?.face?.(p)||'';
   // 别的页面可以指定下一次打开时选中哪种玩法。
   let wanted='';
@@ -625,5 +607,5 @@
       render(body,ui,r.msg,r.ok?{play:st.play}:st);up();
     });
   }
-  window.A5FreePlay=Object.freeze({PLAYS,available,summary,finish,render,free,focus,look:{seg,nowCard,row,chosen,people,search}});
+  window.A5FreePlay=Object.freeze({PLAYS,available,summary,finish,render,free,focus});
 })();

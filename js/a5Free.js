@@ -284,7 +284,7 @@
     const countryOf=p=>String(p.nationality||'').trim()||'中国';
     const hasForeign=every.some(p=>countryOf(p)!=='中国'),ctry=st.country==='__foreign__'&&hasForeign?st.country:'';
     const all=every.filter(p=>(!show||kindOf.get(p.id)===show)&&(!ctry||countryOf(p)!=='中国'));
-    const LOOK=window.A5FreePlay.look,menu=Boolean(st.menu);
+    const LOOK=window.A5Look,menu=Boolean(st.menu);
     const listOf=()=>LOOK.people({rows:all,find:st.find||'',at:st.page||0,size:6,turn:'data-party-page',esc,empty:every.length?'':'还没有合适又愿意来的熟人，先去街上认识几位吧。',
       card:p=>'<label class="county-opt"><input type="checkbox" data-party-guest="'+esc(p.id)+'" '+(ids.includes(p.id)?'checked':ids.length>=5?'disabled':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>'+KINDS[kindOf.get(p.id)]+(countryOf(p)!=='中国'?' · '+esc(countryOf(p)):'')+' · '+kindName[kind(p)]+' · 熟悉度'+N().rapport(p.id)+'</small></span></label>'});
     const ids=(st.ids||[]).filter(id=>every.some(p=>p.id===id));
