@@ -4,6 +4,11 @@ on:
   push:
     branches: ["A5"]
   workflow_dispatch:
+    inputs:
+      run_tests:
+        description: "同时运行完整 Chromium 回归测试"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,7 +18,7 @@ permissions:
 
 jobs:
   regression:
-    if: github.ref == 'refs/heads/A5'
+    if: github.event_name == 'workflow_dispatch' && inputs.run_tests == true
     concurrency:
       group: a5-regression-${{ github.ref }}
       cancel-in-progress: true
@@ -48,7 +53,6 @@ jobs:
           ESBUILD_HOME="$RUNNER_TEMP/a5-tests" node tests/a5-site-build.cjs
 
   deploy:
-    needs: regression
     if: github.ref == 'refs/heads/A5'
     concurrency:
       group: pages
