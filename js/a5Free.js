@@ -85,6 +85,7 @@
     return {on:r.on===true,who:typeof r.who==='string'?r.who:'',times:Number.isSafeInteger(r.times)&&r.times>=0?r.times:DEFAULT.times,tireless:r.tireless===true,baby:r.baby===true,
       ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,r.ways?.[k]!==false])),kinds:Object.fromEntries(Object.keys(KINDS).map(k=>[k,r.kinds?.[k]!==false])),
       picks:(Array.isArray(r.picks)?r.picks:[]).filter(x=>typeof x==='string').slice(0,PICKS),only:r.only===true,rest:[10,30,50].includes(r.rest)?r.rest:10,log:(Array.isArray(r.log)?r.log:[]).filter(x=>x&&typeof x.text==='string').slice(0,LOG),
+      breakdown:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.breakdown?.[k])&&r.breakdown[k]>0?r.breakdown[k]:0])),
       totals:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.totals?.[k])&&r.totals[k]>0?r.totals[k]:0])),stop:typeof r.stop==='string'?r.stop:'',last:Number.isSafeInteger(r.last)&&r.last>=0?r.last:-1,ticks:typeof r.ticks==='string'?r.ticks:''};
   }
   function setup(patch){
@@ -209,7 +210,7 @@
       }
     }finally{e.fastForwarding=fast;}
     if(!stop&&done<n)stop=c.sick?'健康度不够了，先休息或去诊所':'没有合适又愿意、类型也对得上的人，换个时段再看';
-    const {live,sick,...keep}=c;s.a5Free={...keep,on:true,log:[...log.reverse(),...c.log].slice(0,LOG),totals,stop,last:done,ticks:stamp};
+    const {live,sick,...keep}=c;s.a5Free={...keep,on:true,log:[...log.reverse(),...c.log].slice(0,LOG),totals,breakdown:Object.fromEntries(Object.keys(WAYS).map(k=>[k,totals[k]-c.totals[k]])),stop,last:done,ticks:stamp};
     if(done)tidy(e);
     for(const text of births)e.emit?.('toast',{type:'jade',text});
     if(done)e.emit?.('toast',{type:'info',text:a.name+'的自由之夜：这个时段 '+done+' 次。'});
@@ -282,7 +283,7 @@
     const ordinary=Object.keys(window.M386ExperienceDetails.actLabels).slice(0,8),typeCard=k=>opt('data-free-type',k,mineTypes.has(k),typeName(k),(esc((/（([^（）]*)）$/.exec(D().preferenceLabels[k])||[])[1]||''))+(mineTypes.has(k)?' '+fit.filter(t=>range(c.e,t.p,x).has(k)&&shared(c.e,[c.a,t.p],x).includes(k)).length+' 位也接受':''));
     const wayOn=Object.keys(WAYS).filter(k=>k!=='anon'&&f.ways[k]),kindOn=Object.keys(KINDS).filter(k=>f.kinds[k]).length+(f.ways.anon?1:0),mine=f.on&&f.who===c.a.id;
     const auto=tab!=='auto'?'':'<section class="a5-free-auto"><div class="a5-free-state '+(mine?'is-on':'')+'"><div><strong>'+(mine?'自由模式开着':'自由模式关着')+'</strong><small>'+(f.times?'每天 '+f.times+' 次':'不限次数')+' · '+kindOn+' 类对象 · '+mineTypes.size+' 种类型</small></div><button type="button" class="'+(mine?'btn-subtle':'btn-primary')+'" data-free-on>'+(mine?'关闭':'开启')+'</button></div>'+
-      (f.on&&!mine?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.last>=0||f.stop?'<p class="a5-free-last">上个时段'+(f.last>=0?'结算 '+f.last+' 次':'')+(f.stop?'：'+esc(f.stop):'')+'。</p>':'')+(mineTypes.size?'':'<p class="a5-free-last">还没有勾选接受的类型，自由模式不会进行。</p>')+
+      (f.on&&!mine?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.last>=0||f.stop?'<p class="a5-free-last">上个时段'+(f.last>=0?'结算 '+f.last+' 次':'')+(f.last>0?Object.entries(f.breakdown).filter(([,n])=>n).map(([k,n])=>' · '+WAYS[k].name+' '+n).join(''):'')+(f.stop?'：'+esc(f.stop):'')+'。</p>':'')+(mineTypes.size?'':'<p class="a5-free-last">还没有勾选接受的类型，自由模式不会进行。</p>')+
       '<p class="item-desc">推进时段时，'+esc(c.a.name)+'会自动赴约，每人每次经历 +1。对方不愿意就换人，现有的关系不会因此结束。</p>'+
       fold('kinds','对象',kindOn+' 类'+(f.picks.length?' · 指定 '+f.picks.length+' 位':''),'<div class="a5-free-ways">'+Object.entries(KINDS).map(([k,v])=>opt('data-free-kind',k,f.kinds[k],v,num(k)+' 位合适')).join('')+opt('data-free-way','anon',f.ways.anon,'匿名者','共 '+f.totals.anon+' 次')+'</div><p class="item-desc">没勾的类型不会自动发生。不勾「夫妻」，这段婚姻的每日自动恩爱也会停下。和第三者见面仍会按原规则降低夫妻恩爱值。</p>'+
         '<h4>指定人物（最多 '+PICKS+' 位）</h4><div class="a5-free-guests">'+(near.slice(pk*6,pk*6+6).map(t=>opt('data-free-pick',t.p.id,f.picks.includes(t.p.id),esc(t.p.name),KINDS[t.kind])).join('')||'<p class="item-desc">暂时没有合适的熟人。</p>')+'</div>'+pager('data-free-pp',pk,pp)+opt('data-free-only',null,f.only,'只约指定的人','不勾则优先约他们'))+

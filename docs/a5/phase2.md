@@ -26,3 +26,5 @@
 - A5.66 本机自动恢复点 · js/m3Backups.js。版本、缓存与 Node 分步回归通过。
 
 - A5.67 移动端县城手账 · js/a5County.js、styles-a5-county.css、js/r4DailyPanel.js。版本、缓存与 Node 分步回归通过。
+
+- A5.68 自由模式分项结算 · js/a5Free.js。版本、缓存与 Node 分步回归通过。
