@@ -86,7 +86,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await page.locator('[data-a5-venue-pick]').selectOption('teahouse');assert(await page.locator('[data-a5-venue="teahouse"]').isDisabled(),'evening only');await page.locator('[data-a5-venue-pick]').selectOption('park');assert.equal(await page.locator('[data-a5-venue]:visible').count(),1);await fits();
   await page.click('[data-a5-venue="park"]');assert.match(await desk.innerText(),/选择这次怎么过/);
   await page.evaluate(()=>{A5PlayRounds.choose('cancel');A5AdultDesk.setGroup('people');A5AdultDesk.setTab('partner');A5AdultDesk.refresh();});
-  await page.click('[data-a5-wish]');assert.equal(await page.locator('[data-freeplay-play]').inputValue(),'wish');
+  await page.click('[data-a5-wish]');assert.match(await page.locator('[data-freeplay-open]').innerText(),/愿望清单/);
   assert.deepEqual(errors,[]);await page.close();
  }));console.log('PASS a5 pact: open agreement blocks affair divorces, dated pacts, refusals, old saves, rollback and a shorter desk');
  }finally{await b.close();}

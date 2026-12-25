@@ -30,6 +30,7 @@
     ['{x}的手指在桌沿停了一下，没有收回去。','near'],
     ['{x}看了看门口，又看回你们：「我再坐一会儿。」','wait']
   ];
+  const SEALS={home:'家',river:'江',tea:'茶',hotel:'房',bath:'汤',club:'座',trip:'旅'};
   const PICKS={ask:'接住这句话',near:'靠近一点',wait:'先停一停，等对方'};
   const read=p=>{const r=p?.a5Gather&&typeof p.a5Gather==='object'?p.a5Gather:{};return {day:Number.isSafeInteger(r.day)?r.day:0,total:Number.isSafeInteger(r.total)&&r.total>0?r.total:0,stays:Number.isSafeInteger(r.stays)&&r.stays>0?r.stays:0,scene:typeof r.scene==='string'?r.scene:'',play:typeof r.play==='string'?r.play:''};};
   const yes=(p,day,key)=>hash('gather:'+day+':'+p.id+':'+key)%100<(BOLD.has(p.mainTrait)?90:SHY.has(p.mainTrait)?48:70);
@@ -177,11 +178,18 @@
     const c=view(),esc=ui.escapeAttr;if(!c){body.innerHTML='<p>'+esc(gate(c))+'</p>';return;}
     const no=gate(c),scene=SCENES[st.scene]?st.scene:'river',play=PLAYS[st.play]?st.play:'talk';
     // 整页只筛一次名单；能不能留下，在选好玩法后用 pick() 说明原因。
-    const list=guests(c),can=new Set(list.map(p=>p.id)),ids=(st.ids||[]).filter(id=>can.has(id)),pages=Math.max(1,Math.ceil(list.length/6)),page=Math.min(st.page||0,pages-1);
+    const list=guests(c),can=new Set(list.map(p=>p.id)),ids=(st.ids||[]).filter(id=>can.has(id)),page=st.page||0;
     const crewNote=ids.length&&play?pick(c,ids,play==='stay'||play==='rotate'):'',wrong=typeof crewNote==='string'?crewNote:'';
     const rs=play==='game'&&ids.length?rounds(scene,ids):[],n=st.picks?.length||0,over=rs.length&&n===3,hits=over?st.picks.filter((k,i)=>k===rs[i].best).length:0;
-    const sceneOpts=Object.entries(SCENES).map(([id,s])=>{const why=sceneBlock(c,id);return '<option value="'+id+'" '+(id===scene?'selected':why?'disabled':'')+'>'+s.name+' · '+esc(why||(s.fee?'¥'+s.fee:'不花钱'))+'</option>';}).join('');
-    const playOpts=Object.entries(PLAYS).map(([id,p])=>'<option value="'+id+'" '+(id===play?'selected':'')+'>'+p.name+' · '+p.note+'</option>').join('');
+    const LOOK=window.A5FreePlay.look,word=String(st.find||''),menu=Boolean(st.menu),cost=id=>SCENES[id].fee?'¥'+SCENES[id].fee:'不花钱';
+    const sceneRows=Object.keys(SCENES).map(id=>({id,why:sceneBlock(c,id)})).sort((x,y)=>Boolean(x.why)-Boolean(y.why));
+    const listOf=(find,at)=>{
+      const rows=list.filter(p=>LOOK.match(p,find.trim().toLowerCase())),pages=Math.max(1,Math.ceil(rows.length/6)),page=Math.min(at,pages-1);
+      const turn=(to,label,on)=>'<button type="button" class="btn-subtle" data-gather-page="'+to+'" '+(on?'':'disabled')+'>'+label+'</button>';
+      if(!rows.length)return '<p class="item-desc">'+(list.length?'没有找到“'+esc(find.trim())+'”，换个姓名或职业试试。':'还没有合适的成年人。先去认识几位，并确认对方愿意往来。')+'</p>';
+      return '<div class="a5-free-guests">'+rows.slice(page*6,page*6+6).map(p=>'<label class="county-opt"><input type="checkbox" data-gather-guest="'+esc(p.id)+'" '+(ids.includes(p.id)?'checked':ids.length>=4?'disabled':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>'+(KINDS[kindOf(c.e,c.a,p)]||'熟人')+' · 熟悉度'+N().rapport(p.id)+'</small></span></label>').join('')+'</div>'+
+        (pages>1?'<div class="a5-free-page">'+turn(page-1,'上一页',page>0)+'<span>'+(page+1)+' / '+pages+' · 共 '+rows.length+' 人</span>'+turn(page+1,'下一页',page<pages-1)+'</div>':'');
+    };
     const face=p=>window.A5Free?.face?.(p)||'';
     let main='';
     if(no)main='<p class="item-desc">'+esc(no)+'</p>';
@@ -197,17 +205,26 @@
       main='<div class="a5-tg-list"><button type="button" data-gather-go="'+play+'"><strong>'+(play==='stay'?'确认今晚一起留下':'开始夜谈')+'</strong><small>'+PLAYS[play].note+'</small></button></div>';
     }
     body.innerHTML='<section class="a5-free a5-gather"><p role="status" data-gather-msg>'+esc(note)+'</p><h3>夜聚</h3><p class="item-desc">可以约现任伴侣，也可以约熟人、友邻、私密伴侣或自愿的第三者。每次 2 到 5 人，人人都要自己愿意。在读的 18–20 岁角色不能参加。</p>'+
-      '<label class="n2-label">场景<select data-gather-scene>'+sceneOpts+'</select></label><p class="a5-free-last">'+SCENES[scene].name+' · '+SCENES[scene].line+'</p>'+
-      (no?'':('<h4>客人 · 已选 '+ids.length+' / 4</h4><div class="a5-free-guests">'+(list.slice(page*6,page*6+6).map(p=>'<label class="county-opt"><input type="checkbox" data-gather-guest="'+esc(p.id)+'" '+(ids.includes(p.id)?'checked':ids.length>=4?'disabled':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>'+(KINDS[kindOf(c.e,c.a,p)]||'熟人')+' · 熟悉度 '+N().rapport(p.id)+'</small></span></label>').join('')||'<p class="item-desc">还没有合适的成年人。先去认识几位，并确认对方愿意往来。</p>')+'</div>'+(pages>1?'<div class="a5-free-page"><button type="button" class="btn-subtle" data-gather-page="'+(page-1)+'" '+(page?'':'disabled')+'>上一页</button><span>'+(page+1)+' / '+pages+'</span><button type="button" class="btn-subtle" data-gather-page="'+(page+1)+'" '+(page<pages-1?'':'disabled')+'>下一页</button></div>':'')+
-      '<label class="n2-label">玩法<select data-gather-play>'+playOpts+'</select></label>'+main))+
+      LOOK.nowCard('data-gather-open',SEALS[scene],'今晚在哪里 · '+cost(scene),SCENES[scene].name,SCENES[scene].line,menu,'换地方')+
+      (menu?'<div class="a5-play-menu"><div class="a5-play-list">'+sceneRows.map(({id,why})=>LOOK.row('data-gather-scene="'+id+'"',SEALS[id],SCENES[id].name,esc(why||cost(id)),{on:id===scene,off:Boolean(why)&&id!==scene,tag:id===scene?'已选':''})).join('')+'</div></div>':'')+
+      (no?main:('<h4>客人 · 已选 '+ids.length+' / 4</h4>'+(ids.length?'<div class="a5-crowd">'+ids.map(id=>LOOK.chosen('data-gather-drop',N().lookup(id),esc)).join('')+'</div>':'')+
+      (list.length?'<input type="search" data-gather-find value="'+esc(word)+'" placeholder="搜姓名或职业" aria-label="搜索客人">':'')+'<div data-gather-list>'+listOf(word,page)+'</div>'+
+      LOOK.seg('data-gather-play','怎么过',Object.entries(PLAYS).map(([id,p])=>[id,p.name,p.note]),play,esc)+'<div class="a5-gather-main">'+main+'</div>'))+
       '<p class="item-desc">办过 '+c.r.total+' 场，一起留下 '+c.r.stays+' 次。留下才会记经历，夜谈只加熟悉度。</p></section>';
     const live=()=>{const v=view();return body.isConnected&&v&&v.day===c.day&&v.a.id===c.a.id;};
     const bind=(q,ev,fn)=>{for(const x of body.querySelectorAll(q))x[ev]=()=>{if(live())fn(x);};};
-    const next=(extra={})=>render(body,ui,'',{scene,ids,play,page,picks:st.picks,stayIds:st.stayIds,...extra});
-    bind('[data-gather-scene]','onchange',x=>next({scene:x.value,picks:[]}));
-    bind('[data-gather-guest]','onchange',x=>next({ids:x.checked?[...ids,x.dataset.gatherGuest]:ids.filter(id=>id!==x.dataset.gatherGuest),picks:[]}));
-    bind('[data-gather-page]','onclick',x=>next({page:+x.dataset.gatherPage}));
-    bind('[data-gather-play]','onchange',x=>next({play:x.value,picks:[],stayIds:[]}));
+    const next=(extra={})=>render(body,ui,'',{scene,ids,play,page:st.page,find:st.find,picks:st.picks,stayIds:st.stayIds,...extra});
+    bind('[data-gather-open]','onclick',()=>next({menu:!menu}));
+    bind('[data-gather-scene]','onclick',x=>next({scene:x.dataset.gatherScene,picks:[]}));
+    const redraw=()=>{body.querySelector('[data-gather-list]').innerHTML=listOf(st.find||'',st.page||0);people();};
+    function people(){
+      bind('[data-gather-guest]','onchange',x=>next({ids:x.checked?[...ids,x.dataset.gatherGuest]:ids.filter(id=>id!==x.dataset.gatherGuest),picks:[]}));
+      bind('[data-gather-page]','onclick',x=>{st.page=+x.dataset.gatherPage;redraw();});
+    }
+    people();
+    bind('[data-gather-drop]','onclick',x=>next({ids:ids.filter(id=>id!==x.dataset.gatherDrop),picks:[]}));
+    bind('[data-gather-find]','oninput',x=>{st.find=x.value;st.page=0;redraw();});
+    bind('[data-gather-play]','onclick',x=>next({play:x.dataset.freeplayPick,picks:[],stayIds:[]}));
     bind('[data-gather-pick]','onclick',x=>next({picks:[...(st.picks||[]),x.dataset.gatherPick]}));
     bind('[data-gather-stay]','onchange',x=>next({stayIds:x.checked?[...(st.stayIds||[]),x.dataset.gatherStay]:(st.stayIds||[]).filter(id=>id!==x.dataset.gatherStay)}));
     bind('[data-gather-go]','onclick',x=>{

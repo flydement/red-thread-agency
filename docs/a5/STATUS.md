@@ -1,6 +1,6 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.103。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.104。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
 
 ## A5.103 · 伴侣约定
 

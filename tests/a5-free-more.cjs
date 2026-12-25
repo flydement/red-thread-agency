@@ -22,7 +22,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     delete p.a5FreePlay;delete p.a5Trip;more(s,p);GameUI.closeModal?.();M3Desk.open('freeplay');
    };
    const count=()=>Number(M3Experience.count(e,'me')),msg=()=>one('[data-freeplay-msg]').innerText,rec=()=>N2.profile('me').a5FreePlay;
-   const open=id=>{const x=one('[data-freeplay-play]');if([...x.options].find(v=>v.value===id).disabled)throw Error(id+' 不能选');x.value=id;x.onchange();};
+   const play=id=>{if(!one('[data-freeplay-play]'))one('[data-freeplay-open]').click();return one('[data-freeplay-play="'+id+'"]');};
+   const open=id=>{const x=play(id);if(x.disabled)throw Error(id+' 不能选');x.click();};
    const guests=(...ids)=>{for(const id of ids)all('[data-freeplay-guest]').find(x=>x.dataset.freeplayGuest===id).click();};
    const press=(key,v)=>{const x=all('[data-more='+key+']').find(q=>v===undefined||q.dataset.v===String(v));if(!x)throw Error('没有 '+key+' '+v+'：'+one('').parentElement?.innerText);if(x.disabled)throw Error('不能点 '+x.innerText);x.click();return msg();};
    const nextDay=()=>{const s=e.state;s.day++;const p=N2.profile('me');p.energy=60;p.energyDay=s.day;M3Desk.open('freeplay');};
@@ -33,7 +34,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    seed();run('dareBye',()=>{for(const k of dare())press('pick',k);press('end','bye');},0);
    seed();run('dareCold',()=>{for(const k of dare())press('pick',k==='pass'?'truth':k==='truth'?'dare':'pass');if(all('[data-more=end]').some(x=>x.dataset.v==='stay'))throw Error('气氛不够也能留下');press('end','bye');},0);
    o.cheat=[F.finish('dare',['p2'],['me','p2'],{stay:true,picks:['pass','pass','pass','pass','pass'],heat:9}).ok,F.finish('dare',['p0'],['me','p0'],{stay:true}).ok];
-   const role=(script,limit,picks)=>{open('role');guests('p0');for(const [k,v] of [['script',script],['limit',limit]]){const x=one('[data-more-set='+k+']');x.value=v;x.onchange();}press('start');for(const k of picks)press('pick',k);};
+   const role=(script,limit,picks)=>{open('role');guests('p0');for(const [k,v] of [['script',script],['limit',limit]])one('[data-more-set='+k+'][data-freeplay-pick='+v+']').click();press('start');for(const k of picks)press('pick',k);};
    for(const [k,s] of Object.entries(M.SCRIPTS)){seed();run('role·'+k,()=>{role(k,'stay',s.beats.map(x=>x[2]));press('end','stay');if(!rec().scripts.includes(k))throw Error('没有记下剧本');},1);}
    seed();run('roleTalk',()=>{role('shop','talk',[0,1,2]);if(all('[data-more=end]').length!==1)throw Error('界限没有守住');press('end','bye');o.bond=e.state.dating[0].affection;},0);
    o.limit=F.finish('role',['p1'],['me','p1'],{script:'shop',limit:'talk',picks:[0,1,2],stay:true}).msg;
@@ -47,10 +48,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     o.close=close;o.wishDone=[rec().wishes,rec().wishTotal,e.state.dating[0].affection>50];
    },-1);
    seed();run('wishDrop',()=>{write();press('drop');if(rec().wishes)throw Error('没有收起');},0);
-   seed(s=>{s.dating=[];});o.alone=[...one('[data-freeplay-play]').options].find(x=>x.value==='wish').disabled;
-   seed(s=>{s.members[1].age=20;});o.minorMate=[[...one('[data-freeplay-play]').options].find(x=>x.value==='wish').disabled,F.finish('dare',['young'],['me','young'],{picks:['truth','truth','truth','truth','truth']}).ok];
+   seed(s=>{s.dating=[];});o.alone=play('wish').disabled;
+   seed(s=>{s.members[1].age=20;});o.minorMate=[play('wish').disabled,F.finish('dare',['young'],['me','young'],{picks:['truth','truth','truth','truth','truth']}).ok];
    const away=(s,p)=>{p.a5Trip={to:'sea',from:40,back:43,mate:'p0',log:[],night:0};};
-   for(const [k,add] of [['talk',0],['bath',0],['stay',1],['swap',1]]){seed(away);run('inn·'+k,()=>{open('inn');const cash=N2.profile('me').personalBalance;press('inn',k);if(cash-N2.profile('me').personalBalance!==120)throw Error('房费不对');nextDay();open('inn');press('morning');if(![...one('[data-freeplay-play]').options].find(x=>x.value==='inn').textContent.includes('住过了'))throw Error('还能再住');},add);}
+   for(const [k,add] of [['talk',0],['bath',0],['stay',1],['swap',1]]){seed(away);run('inn·'+k,()=>{open('inn');const cash=N2.profile('me').personalBalance;press('inn',k);if(cash-N2.profile('me').personalBalance!==120)throw Error('房费不对');nextDay();open('inn');press('morning');if(!play('inn').textContent.includes('住过了'))throw Error('还能再住');},add);}
    seed(away);const snap=()=>JSON.stringify([e.state.m36Experience,rec(),N2.profile('me').personalBalance]),was=snap(),w=e.writeLiveSave;e.writeLiveSave=()=>{throw Error('full');};
    o.rollback=[F.finish('inn',[],['me','p0'],{kind:'stay'}).ok,snap()===was];e.writeLiveSave=w;
    o.noConsent=F.finish('inn',[],['me'],{kind:'stay'}).ok;
