@@ -114,5 +114,15 @@
     }
     return links.join('')||'暂无已确认的关系。';
   }]);
+  const news=['旧书摊义卖','修桥志愿日','河岸花市','邻里厨房'];
+  const event=day=>news[Math.floor((day-1)/3)%news.length];
+  commands.set('join',({day,r,a})=>{
+    if(r.join===day||window.A5Trip?.away(a.id)||N().getEnergy(a.id)<=5)return;
+    N().setEnergy(a.id,N().getEnergy(a.id)-5);r.join=day;r.visits=count(r.visits)+1;
+    N().gainRapport&&N().people().filter(x=>x.id!==a.id&&N().known(x.id)).slice(0,2).forEach(x=>N().gainRapport(x.id,1,{affection:false}));
+    return '参加了'+event(day)+'，精力 −5。';
+  });
+  pages.push(['临江新闻',({day,r,s})=>'<p>今日天气 · '+esc(s.weather||'晴')+' · '+event(day)+'，还剩 '+(3-(day-1)%3)+' 天。活动累计 '+count(r.visits)+' 次。</p>'+
+    (r.join===day?'今天已参加':button('join','参加 · 精力 −5，最多两位熟人熟悉度 +1'))]);
   window.A5County={open,dawn,act,context};
 })();

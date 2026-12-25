@@ -38,3 +38,5 @@
 - A5.72 长期记忆 · js/a5Memory.js、js/a5County.js。版本、缓存与 Node 分步回归通过。
 
 - A5.73 关系网络 · js/a5County.js、js/a5Free.js。版本、缓存与 Node 分步回归通过。
+
+- A5.74 县城新闻与事件 · js/a5County.js、docs/a5/rental.md。版本、缓存与 Node 分步回归通过。
