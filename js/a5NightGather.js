@@ -163,7 +163,7 @@
         notes.push(SCENES[scene].name+'的夜谈到这里。大家把杯子放下，约好下次再聚。');
       }
       for(const p of arrived)N().gainRapport(p.id,staying.includes(p)?3:2,{affection:false});
-      c.p.a5Gather={day:c.day,total:c.r.total+1,stays:c.r.stays+(staying.length?1:0),scene,play};
+      c.p.a5Gather={day:c.day,total:c.r.total+1,stays:c.r.stays+(staying.length?1:0),scene,play,stayIds:staying.map(p=>p.id)};
       if(declined.length)notes.push(declined.map(p=>p.name).join('、')+'今晚没来。');
       if(fee)notes.push('花费 ¥'+fee);
       return {ok:true,arrived:arrived.length,stayed:staying.length,msg:notes.join(' ')};
