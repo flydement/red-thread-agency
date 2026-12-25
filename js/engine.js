@@ -885,10 +885,10 @@
         }
       }
 
-      const sb = (!opts.youngAdult && !opts.bathGuest && this.state && this.state.sandboxSpawn && this.state.sandboxSpawn.enabled) ? this.state.sandboxSpawn : null;
+      const sb = (!opts.youngAdult && !opts.populationNewcomer && !opts.bathGuest && this.state && this.state.sandboxSpawn && this.state.sandboxSpawn.enabled) ? this.state.sandboxSpawn : null;
       const localCareer = cfg.SCENES[sceneId]?.localStreetCareer;
       const isLocalCareer = Boolean(localCareer && opts.streetEncounter && !opts.skipLocalStreetCareer && !opts.forceInternational &&
-        !opts.highQuality && !opts.youngAdult && !opts.senior && !sb &&
+        !opts.highQuality && !opts.youngAdult && !opts.populationNewcomer && !opts.senior && !sb &&
         (!opts.gender || opts.gender === localCareer.gender) && Math.random() < localCareer.chance);
       // 按 20~35 岁为主体加权生成（沙盒开启时优先遵循自定义范围）
       let age;
@@ -896,6 +896,8 @@
         age = randInt(localCareer.minAge, localCareer.maxAge);
       } else if (opts.bathGuest) {
         age = opts.bathGuest === 'older' ? randInt(45, 68) : randInt(18, 44);
+      } else if (opts.populationNewcomer) {
+        age = Math.random()<.75?randInt(20,35):randInt(36,45);
       } else if (opts.youngAdult) {
         age = 18;
       } else if (sb) {
@@ -1211,7 +1213,8 @@
       const count = isFirstDay ? 2 : clamp(1 + repTier.walkInBonus + (Math.random() < 0.45 ? 1 : 0) + trendGuests, 1, maxCap + Math.max(0, trendGuests));
 
       const walkIns = [];
-      const places = isFirstDay ? count : Math.min(count, window.A5Residents?.room(this, 'walkIns') ?? count);
+      const quota=window.A5Residents?.room(this)??Infinity;
+      const places = isFirstDay ? count : Math.min(count, quota);
       for (let i = 0; i < places; i++) {
         const sceneSeed = pick(['market', 'park', 'milktea', 'teachers']);
         const ch = this.generateRandomCharacter(sceneSeed, { forceRandom: !isFirstDay && Math.random() < 0.65 });
@@ -1256,6 +1259,13 @@
           willingness: Math.max(82, invited.willingness || 0), trust: Math.max(82, invited.trust || 0),
           knownMainTrait: true, needsParentConfirm: false, needsVerify: false, isFake: false });
       }
+      // At the limit, reuse any still-present visitors rather than minting new IDs.
+      // If the limit was lowered below the current population, daily visitors leave
+      // through their ordinary expiration; registered residents are never removed.
+      if(!isFirstDay&&Number.isFinite(quota)&&walkIns.length<count&&
+         window.A5Residents.census().total<=window.A5Residents.config(this).cap){
+        walkIns.push(...window.A5Residents.stay(this,this.state.walkIns||[],walkIns).slice(0,count-walkIns.length));
+      }
       this.state.walkIns = walkIns;
     }
 
@@ -1269,12 +1279,13 @@
       const previous=this.state.sceneCandidates[sceneId]||[];
       const recentLooks=new Set(previous.map(p=>p.look?.templateId).filter(Boolean));
       const list=window.R4TownSchedule?.retain(this,sceneId,previous,count)||[];
+      const room=window.A5Residents?.room(this)??Infinity;
+      // Reuse existing candidates first whenever a cap is configured. The quota
+      // is additional unique people, not the number of occupied scene slots.
+      if(Number.isFinite(room))list.push(...window.A5Residents.stay(this,previous,list).slice(0,Math.max(0,count-list.length)));
       const shown=new Set(list.map(p=>p.look?.templateId).filter(Boolean));
-      const room=window.A5Residents?.room(this,sceneId)??Infinity;
-      const stay=room<count?window.A5Residents.stay(this,previous,list):[];
-      for (let i = list.length; i < count; i++) {
-        // 沙盒人数到了上限：原来的路人留下，不再生成新面孔。
-        if(i>=room){if(!stay.length)break;list.push(stay.shift());continue;}
+      const create=Math.min(Math.max(0,count-list.length),room);
+      for (let i = 0; i < create; i++) {
         const char=this.generateRandomCharacter(sceneId, { streetEncounter:true,scheduleStreet:true,
           skipLocalStreetCareer:shown.has(sc.localStreetCareer?.template) });
         window.PortraitEngine?.rotateStreetPortrait?.(char,recentLooks,shown);
@@ -1333,6 +1344,12 @@
     // 推进一个时段（上午 -> 下午 -> 晚上 -> 次日上午）
     advancePeriod(reasonText) {
       const s = this.state;
+      const handoff=window.A5Residents?.naturalCycle?.(this,{handoffOnly:true})?.handoff;
+      if(handoff){
+        if(!this.fastForwarding)this.saveGame();
+        this.emit('time_advanced',{reason:'主角已交接'});
+        return {advanced:false,handoff:true};
+      }
       const officeAway=(s.n2?.actorId?s.n2.officeScene||'shop':s.currentScene)!=='shop';
 
       // 若没有前台且红娘不在店里，店里苦等的上门客可能跑单1位
@@ -1441,14 +1458,22 @@
       window.HouseholdRelations.settleBirths(this);
       window.SecretFamily.settleNeighbors(this);
       window.AnonymousLedger.settle(this);
+      window.A5Residents?.naturalCycle?.(this);
       if(newMonth)this.settleMonthly();
       if(window.M3123Harmony)window.M3123Harmony.daily(this);
       else window.SpouseIntimacy?.settle(this);
 
       this.rollWeather();
       this.refreshHeadline();
-      this.refreshAllSceneCandidates();
-      this.spawnDailyWalkIns(false);
+      // A capped sandbox allocates the day's limited new slots to walk-ins
+      // first, so street refreshes cannot starve the regular shop flow.
+      if(Number.isFinite(window.A5Residents?.room(this)??Infinity)){
+        this.spawnDailyWalkIns(false);
+        this.refreshAllSceneCandidates();
+      }else{
+        this.refreshAllSceneCandidates();
+        this.spawnDailyWalkIns(false);
+      }
       window.CountyChronicle.settle(this);
       // 放在当天所有结算之后，免得刚恢复又被例行衰减扣掉。
       window.A5Residents?.dawn(this);
@@ -1529,8 +1554,8 @@
       if(this.fastForwarding)return {ok:false,msg:'时间快进正在进行，请稍后。'};
       const start = this.state.day;
       const steps = clamp(Math.round(Number(days)||1),1,90)*3;
-      this.runFastPeriods(steps);
-      return this.finishFastForward(start, steps);
+      const result=this.runFastPeriods(steps);
+      return this.finishFastForward(start,result.advanced,result.handoff);
     }
 
     runFastPeriods(steps) {
@@ -1538,22 +1563,30 @@
       const listeners = this.listeners;
       this.listeners = [];
       this.fastForwarding = true;
+      const originalActor=this.state.n2?.actorId;
+      let advanced=0,handoff=false;
       try {
-        for (let i = 0; i < steps; i++) this.advancePeriod('沙盒快进');
+        for (let i = 0; i < steps; i++){
+          const step=this.advancePeriod('沙盒快进');if(step?.advanced!==false)advanced++;
+          if(originalActor&&this.state.n2?.actorId!==originalActor&&this.state.a5Departed?.[originalActor]?.cause==='natural'){
+            handoff=true;break;
+          }
+        }
       } finally {
         this.listeners = listeners;
         this.fastForwarding = false;
       }
+      return {advanced,handoff};
     }
 
-    finishFastForward(start, advanced) {
+    finishFastForward(start, advanced, handoff=false) {
       const saved=this.saveGame();
       this.emit('time_advanced',{reason:'沙盒快进',saved});
       const daysAdvanced=this.state.day-start;
       if(!saved)return {ok:false,saved:false,advancedDays:daysAdvanced,
         msg:`本页已推进 ${daysAdvanced} 天，但未能保存。请先导出本页进度，不要刷新或关闭。`};
-      return {ok:true,saved:true,advancedDays:daysAdvanced,
-        msg:`已推进 ${daysAdvanced} 天（${advanced} 个时段），快进期间不弹出剧情选择。`};
+      return {ok:true,saved:true,advancedDays:daysAdvanced,advancedPeriods:advanced,handoff,
+        msg:`已推进 ${daysAdvanced} 天（${advanced} 个时段）。${handoff?'主角达到 100 岁，已暂停快进，请重新选择人物。':'快进期间不弹出剧情选择。'}`};
     }
 
     settleWeekly() {
@@ -1568,8 +1601,9 @@
         const m = s.members[i];
         if (m.status !== 'single') continue;
         m.patience = clamp(m.patience + (hasJr ? 1 : -2), 0, 100);
-        if(m.patience<=0&&window.N2?.selectedId()===m.id){
-          // The player decides whether their own character leaves the roster.
+        if(m.patience<=0&&(window.N2?.selectedId()===m.id||
+          Array.isArray(s.n2?.favorites)&&s.n2.favorites.includes(m.id))){
+          // Acting and bookmarked characters are not silently removed by normal membership churn.
           m.patience=1;continue;
         }
         if (m.patience <= 0) {
@@ -1694,6 +1728,7 @@
 
     settleMonthly() {
       const s = this.state;
+      window.A5Residents?.naturalCycle?.(this);
       s.trainedThisMonth = false;
       window.SecretFamily.settle(this);
 
@@ -1719,7 +1754,7 @@
         const m = s.marriages[i];
         if (this.isMarriageArchived(m)) continue;
         m.monthsMarried = (m.monthsMarried || 0) + 1;
-        if (window.CountyChronicle.monthlyLife(this,m)?.ok) continue;
+        if (window.CountyChronicle.monthlyLife(this,m,Math.random,{skipDeath:window.A5Residents?.naturalEnabled?.(this)===true,protectId:this.isSandbox()?s.n2?.actorId:null,protectFavorites:this.isSandbox()?s.n2?.favorites:[]})?.ok) continue;
         if (window.MarriageReconciliation?.pending(this,m)) continue;
         if (!this.isMarriageArchived(m)) {
           const yNow = Math.floor(m.monthsMarried / 12);
@@ -1931,9 +1966,12 @@
       let kidsAged = 0;
       (s.marriages || []).forEach((m) => {
         if (!m) return;
-        ageOne(m.male);
-        ageOne(m.female);
-        window.HouseholdRelations.characters(m).forEach(ageOne);
+        // Archived marriages are historical snapshots, not a live population.
+        if(!this.isMarriageArchived(m)){
+          ageOne(m.male);
+          ageOne(m.female);
+          window.HouseholdRelations.characters(m).forEach(ageOne);
+        }
         if (Array.isArray(m.children)) {
           m.children.forEach((child) => {
             if (!child || typeof child !== 'object') return;
@@ -2113,6 +2151,7 @@
       if (!char?.id) return {ok:false,fee:0,msg:'没有可登记的嘉宾。'};
       const existing=this.state.members.find(m=>m?.id===char.id);
       if (existing) return {ok:true,fee:0,char:existing,msg:'这位嘉宾已经登记，不重复收费。'};
+      if(window.A5Residents?.admit(this,char.id)===false)return {ok:false,fee:0,msg:window.A5Residents.FULL};
       return this.commitGameplay('charge', 'registerMember', () => {
         // 从上门列表或街景候选列表移除
         this.state.walkIns = this.state.walkIns.filter(c => c.id !== char.id);
@@ -3284,6 +3323,7 @@
         window.SecretFamily.settle(this);
         window.AnonymousLedger.settle(this);
         for(const m of s.marriages||[])if(!this.isMarriageArchived(m))window.HouseholdRelations.finishChildPlan(this,m);
+        window.A5Residents?.naturalCycle?.(this,{months:12});
         window.FamilyLife.syncScenes(this);
         this.addEventLog('沙盒跨年', `全城时间快进 1 年至第 ${s.year} 年，全员自然增长 1 岁`, 'general');
       } finally {

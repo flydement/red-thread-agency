@@ -193,7 +193,7 @@
     }
   }
   // kind: dead 离世，moved 搬离。together=true 时夫妻一起走，婚姻不算离婚。
-  function depart(eng,id,kind,{together=false}={}){
+  function depart(eng,id,kind,{together=false,cause}={}){
     const words=kind==='dead'?LEAVE.dead:kind==='moved'?LEAVE.moved:null,s=eng.state;
     if(!words||!eng.isSandbox?.())return fail('只在沙盒里使用。');
     const index=candidateIndex(eng),p=index.get(id);if(!p)return fail('这位人物已经不在县城。');
@@ -202,7 +202,7 @@
     if(ids.includes(s.n2?.actorId))return fail('正在扮演的人物不会离开。');
     const rows=people.map(x=>({person:copy(x),archivedRelations:[]}));
     const table=s.a5Departed&&typeof s.a5Departed==='object'&&!Array.isArray(s.a5Departed)?s.a5Departed:{};
-    s.a5Departed={...table,...Object.fromEntries(people.map(x=>[x.id,{name:x.name,gender:x.gender,age:x.age,kind,day:day(eng),...(home?{family:home.id}:{})}]))};
+    s.a5Departed={...table,...Object.fromEntries(people.map(x=>[x.id,{name:x.name,gender:x.gender,age:x.age,kind,day:day(eng),...(cause==='natural'?{cause,job:x.job,district:x.district}:{}),...(home?{family:home.id}:{})}]))};
     for(const row of rows)archiveOutside(eng,row);
     if(home){window.HouseholdRelations.endMarriage(eng,home);s.marriages=s.marriages.filter(m=>m!==home);}
     for(const row of rows){endPairs(eng,row,words);closeLedgers(eng,row,index);}

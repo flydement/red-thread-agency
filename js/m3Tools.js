@@ -48,7 +48,7 @@
         result = {ok:false,msg:'已取消快进。'};
         return;
       }
-      let checkpoint = 0;
+      let checkpoint = 0,advanced=0,handoff=false;
       while (state.day - start < target && !stopped) {
         const done = state.day - start;
         meter.value = done;
@@ -63,12 +63,13 @@
         if (stopped || paused) continue;
         if (state !== e.state || !e.canUseSandboxTools()) throw Error('slot changed');
         const before = milestones();
-        e.runFastPeriods(3);
+        const batch=e.runFastPeriods(3);advanced+=batch.advanced;
+        if(batch.handoff){handoff=true;break;}
         if (state.day === start + done) throw Error('day unchanged');
         if (dialog.querySelector('input').checked && before !== milestones()) toggle();
       }
       if (state !== e.state) throw Error('slot changed');
-      if (!result) result = e.finishFastForward(start, (state.day - start) * 3);
+      if (!result) result = e.finishFastForward(start,advanced,handoff);
     } catch (err) {
       console.error(err);
       result = {ok:false,msg:'快进中断，请检查当前进度和最近的恢复点。'};

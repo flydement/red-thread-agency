@@ -27,7 +27,7 @@ saved.shared335['p:a']='99';saved.shared335['p:zero']='0';saved.shared335['p:old
 assert.equal(card('a',171n),'168');
 const page=window.M3Experience.profileMarkup(a);
 const top=page.slice(page.indexOf('m3108-stats-overview'),page.indexOf('</dl>'));
-assert.match(top,/累计互动人次.*性交人数/);
+assert.match(top,/累计互动次数.*性交人数/);
 assert.equal((page.match(/data-experience-metric="people"/g)||[]).length,1);
 assert(page.indexOf('每场计 50 人')>page.indexOf('统计说明'));
 const state=JSON.stringify(e.state);

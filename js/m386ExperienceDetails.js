@@ -584,7 +584,7 @@
     if(hUnsyncedTotal>0n)bySource.old_town_heritage+=hUnsyncedTotal;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     feastDem.local+=feastLegacy;
-    return {agesByBand,categories,estimated,backgrounds,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,fourSessions,mediumSessions,tenPlusSessions,unsizedLarge,unsizedMulti,unclassifiedSessions,repeatPeerCount,
+    return {agesByBand,categories,estimated,backgrounds,peerOccurrences,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,fourSessions,mediumSessions,tenPlusSessions,unsizedLarge,unsizedMulti,unclassifiedSessions,repeatPeerCount,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
       feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};
   }
@@ -663,8 +663,9 @@
       (q.unsizedMulti?'<p class="m386-caption">其中 '+format(q.unsizedMulti)+' 场旧记录仅标明多人，具体人数不详。</p>':'')+
       (q.unclassifiedSessions?'<p class="m386-caption">另有 '+format(q.unclassifiedSessions)+' 场旧记录未区分双人场和多人场，已计入总场次。</p>':'')+
       '<p class="m386-caption">每场只计一次。只与一位对象重复互动，仍算双人场。</p>'+
-      '<h4>参与对象 · '+format(q.agesByBand.total)+' 人 · '+format(total)+' 人次'+
-      (q.repeatPeerCount?' · 重复对象 '+format(q.repeatPeerCount)+' 人':'')+'</h4>';
+      '<h4>参与对象 · '+format(q.agesByBand.total)+' 人 · '+format(q.peerOccurrences)+' 人次'+
+      (q.repeatPeerCount?' · 重复对象 '+format(q.repeatPeerCount)+' 人':'')+'</h4>'+
+      '<p class="m386-caption">累计互动次数 '+format(total)+' 次。对象人次逐位累计，与互动次数口径不同；多人回合可能使对象人次更多。</p>';
     const visibleLabels=Object.fromEntries(Object.entries(demographics).filter(([k])=>q.backgrounds[k]>0n));
     return '<div id="m386ExperienceBreakdown">'+
       fold('类型明细',cells(types,q.categories)+

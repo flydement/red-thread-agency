@@ -112,6 +112,7 @@
     if(!adults(eng)||!valid(eng,m)||!roles.has(lead)||!['M','F'].includes(gender))return {ok:false,msg:'需要有效的成年夫妻，且已开启成人剧情。'};
     if(list(m).length>=LIMIT)return {ok:false,msg:'这户已有 3 段在场第三方关系，须先结束一段。'};
     const key=partnerKey(lead);
+    if(mode==='natural'&&!selectedPerson&&window.A5Residents?.room(eng)<=0)return {ok:false,msg:window.A5Residents.FULL};
     const person=selectedPerson||eng.generateRandomCharacter('park',{forceRandom:true,gender});
     if(!selectedPerson){
       person.age=Math.max(person.age||0,22);

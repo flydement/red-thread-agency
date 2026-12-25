@@ -92,6 +92,7 @@
     if (!person || !validId(person.id)) {
       return { ok: false, msg: '人物缺少有效编号，拒绝写入。' };
     }
+    if(window.A5Residents?.admit(eng,person.id)===false)return {ok:false,msg:window.A5Residents.FULL};
     return window.R4Tx.run('relation', { engine: eng, action: 'r4_upsert_member', ...opts }, ctx => {
       const s = ctx.state;
       if (!Array.isArray(s.members)) s.members = [];

@@ -555,9 +555,10 @@
     eng.emit('toast',{type:'info',text:`${passed.name}离世，${ch.name}已以丧偶身份回到会员库。`});
     return {ok:true,msg:'已记录丧偶；在世伴侣重新进入牵线池。'};
   }
-  function monthlyLife(eng,m,rng=Math.random) {
+  function monthlyLife(eng,m,rng=Math.random,{skipDeath=false,protectId=null,protectFavorites=[]}={}) {
     if(!m || m.archived || !isAdult(m.male) || !isAdult(m.female))return null;
     for(const ch of [m.male,m.female]){
+      if(skipDeath||ch.id===protectId||ch.age<100&&Array.isArray(protectFavorites)&&protectFavorites.includes(ch.id))continue;
       const p=deathRate(ch.age);
       if(p>0 && rng()<p)return widow(eng,m,ch);
     }

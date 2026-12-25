@@ -628,7 +628,7 @@
     const histFold=document.getElementById('n2ProfileHistoryFold');
     histFold?.addEventListener('toggle',()=>{try{localStorage.setItem('a5.profile.historyOpen',histFold.open?'1':'0');}catch{}});
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
-      if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
+      if(actor()?.id===a.id)ui.openChildLife(btn.dataset.n2ChildLife,a.id,()=>{if(actor()?.id===a.id)openOwnProfile(ui,opts);else ui.closeModal();});
     }));
     document.getElementById('m310Appearance')?.addEventListener('click',()=>{
       if(actor()?.id===a.id)window.M3Body.open(ui,{onBack:()=>reopen()});
@@ -755,7 +755,7 @@
         <button id="n2ClosePeerProfile" type="button" class="btn-subtle">${esc(opts.closeLabel||'关闭')}</button>
       </div>`);
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
-      if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
+      if(actor()?.id===a.id)ui.openChildLife(btn.dataset.n2ChildLife,a.id,()=>{if(actor()?.id===a.id)openPeerProfile(ui,q.id,opts);else ui.closeModal();});
     }));
     window.A5Memory?.bind(ui);
     document.getElementById('n2PeerProfileChat').onclick=()=>{if(actor()?.id===a.id)contact(ui,q);};
@@ -973,6 +973,7 @@
   const tabLabels={matchboard:['红线牵线板','个人行动'],dossiers:['现场与档案','现场与来往'],marriages:['婚后与口碑','访问家庭'],manage:['经营与活动','待办与活动']};
   function select(ui,id){
     if(id&&!lookup(id))return;
+    if(id&&window.A5Residents?.canAct?.(E(),lookup(id))===false){ui.toast('沙盒主角年龄上限为 100 岁，请选择其他人物。','warn');return;}
     document.getElementById('n2Welcome')?.remove();
     const s=E().state,d=data(),next=window.N2Town.locationFor(id,selectedId());
     if(id){data().actorId=id;data().actorName=lookup(id).name;}
@@ -1073,10 +1074,18 @@
   function chooser(ui){
     const esc=ui.escapeAttr, a=actor();
     let draftId=selectedId();
-    const buildCandidates=()=>people().map(p=>({p,fav:isFavorite(p.id),label:status(p.id)==='第三者'?'街坊':status(p.id),job:window.N2Town.job(p,a)}))
+    const buildCandidates=()=>people().filter(p=>window.A5Residents?.canAct?.(E(),p)!==false).map(p=>({p,fav:isFavorite(p.id),label:status(p.id)==='第三者'?'街坊':status(p.id),job:window.N2Town.job(p,a)}))
       .sort((x,y)=>(y.fav?1:0)-(x.fav?1:0)||x.p.name.localeCompare(y.p.name,'zh'));
     let candidates=buildCandidates();
-    ui.openStandardModal({title:'选择当前人物',viewKey:'r4-role-chooser',body:`<p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。已收藏的主角会优先排在最前面。</p>
+    const current=E().state,availableIds=new Set(candidates.map(row=>row.p.id)),unavailableFavorites=favoriteIds().filter(id=>!availableIds.has(id));
+    const favoriteHistory=unavailableFavorites.length?`<details class="county-plan"><summary>历史或暂不可选择的收藏 · ${unavailableFavorites.length} 位</summary>
+      <p class="item-desc">收藏记录保留；已离开或达到扮演年龄上限的人物不能再被选为主角。</p><ul>${unavailableFavorites.slice(0,20).map((id,i)=>{
+        const gone=current.a5Departed?.[id],living=people().find(p=>p.id===id),monastic=(Array.isArray(current.monasticLives)?current.monasticLives:[]).find(r=>r.person?.id===id);
+        const name=gone?.name||living?.name||monastic?.person?.name||'历史收藏 '+(i+1);
+        const why=gone?.cause==='natural'?'自然离世'+(gone.age?' · '+gone.age+' 岁':''):gone?.kind==='dead'?'已离世':gone?.kind==='moved'?'已搬离县城':living?.age>=100?'已达到主角年龄上限':monastic?'已离开在册名单':'人物不在册，旧存档可能已缺失该档案';
+        return '<li>'+esc(name)+' · '+esc(why)+'</li>';
+      }).join('')}</ul></details>`:'';
+    ui.openStandardModal({title:'选择当前人物',viewKey:'r4-role-chooser',body:`<p class="item-desc">选一位街坊逛临江、交朋友、工作和生活。已收藏的主角会优先排在最前面，且不会因耐心耗尽自动退会；沙盒中保留至 100 岁。</p>${favoriteHistory}
       <label class="n2-label">查找人物 <input type="search" id="n2ActorSearch" placeholder="按姓名、职业或关系状态搜索" autocomplete="off"></label>
       <label class="n2-label">性别筛选 <select id="n2ActorGender"><option value="">全部</option><option value="F">女</option><option value="M">男</option></select></label>
       <div id="r4ActorFilters"></div>
@@ -1159,7 +1168,7 @@
       if(!hasSelection()||!draftId)return;
       const id=draftId;
       const out=toggleFavorite(id);
-      ui.toast?.(out.msg,out.favorited?'gold':'jade');
+      ui.toast?.(out.msg,out.ok?(out.favorited?'gold':'jade'):'warn');
       candidates=buildCandidates();
       paint();
     });
@@ -1787,11 +1796,16 @@
   function isFavorite(id){return Boolean(id&&favoriteIds().includes(id));}
   function toggleFavorite(id){
     if(!id||!lookup(id))return {ok:false,favorited:false,msg:'未找到可收藏的人物。'};
-    const list=favoriteIds(),idx=list.indexOf(id);
+    const list=favoriteIds(),idx=list.indexOf(id),before=[...list];
     let favorited=false;
     if(idx>=0){list.splice(idx,1);favorited=false;}
     else{list.push(id);favorited=true;}
-    save();
+    let saved=false;
+    try{saved=save()===true;}catch{}
+    if(!saved){
+      list.splice(0,list.length,...before);
+      return {ok:false,favorited:idx>=0,msg:'存档未写入，收藏状态保持不变，请稍后重试。'};
+    }
     return {ok:true,favorited,msg:favorited?'★ 已收藏该主角，切换时将优先排在最前面。':'已取消收藏该主角。'};
   }
   function recordHotelCheckin(participants,venueName=''){

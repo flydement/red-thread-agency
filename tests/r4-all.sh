@@ -156,6 +156,20 @@ echo "Running a5-infertile"
 node tests/a5-infertile.cjs
 echo "Running a5-letter-due"
 node tests/a5-letter-due.cjs
+echo "Running a5-population-cap"
+node tests/a5-population-cap.cjs
+echo "Running a5-population-stat-display"
+node tests/a5-population-stat-display.cjs
+echo "Running a5-population-browser"
+node tests/a5-population-browser.cjs
+echo "Running a5-child-profile-navigation"
+node tests/a5-child-profile-navigation.cjs
+echo "Running a5-handoff-steps"
+node tests/a5-handoff-steps.cjs
+echo "Running a5-natural-population"
+node tests/a5-natural-population.cjs
+echo "Running a5-favorite-retention"
+node tests/a5-favorite-retention.cjs
 echo "Running a5-residents"
 node tests/a5-residents.cjs
 echo "Running a5-auto-shop"

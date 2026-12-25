@@ -255,8 +255,8 @@
     const audit='<section id="m335ExperienceStats" class="m386-stat-sheet" aria-labelledby="m386StatsTitle">'+
       '<h3 id="m386StatsTitle" class="m3108-stats-title">性经历统计</h3>'+
       '<dl class="m386-metrics m3108-stats-overview">'+
-      '<div class="m386-metric" data-experience-metric="total"><dt>累计互动人次</dt><dd aria-label="所有性行为次数 '+
-      fmt(stats.total)+' 次">'+fmt(stats.total)+' <small>人次</small></dd></div>'+
+      '<div class="m386-metric" data-experience-metric="total"><dt>累计互动次数</dt><dd aria-label="所有性行为次数 '+
+      fmt(stats.total)+' 次">'+fmt(stats.total)+' <small>次</small></dd></div>'+
       '<div class="m386-metric" data-experience-metric="people"><dt>性交人数</dt><dd>'+
       fmt(report?.agesByBand.total??0n)+' <small>人</small></dd></div></dl>'+
       '<dl class="m386-metrics">'+metric('使用安全措施',stats.protectedCount,'protected')+
@@ -270,7 +270,7 @@
       (window.M393PerformanceStats?.personalMarkup(E(),p.id,'experience')||'')+
       (window.M393PerformanceStats?.markup(E(),p.id)||'')+
       '<details class="m386-subfold"><summary>统计说明</summary><div class="m386-fold-content">'+
-      '<p>累计互动人次可重复计同一对象；人数不计本人，已记录对象只计一次。五十度灰每场计 50 人，人体盛宴每场计 5 人；旧档缺少对象记录的不补猜。</p>'+
+      '<p>互动次数与逐位累计的对象人次分开统计；人数不计本人，已记录对象只计一次。五十度灰每场计 50 人，人体盛宴每场计 5 人；旧档缺少对象记录的不补猜。</p>'+
       '<p>培训不计人次。共同参与不等于坦白；旧档未注明安全措施时记作使用。</p>'+
       '<p>旧档按默认分类，原总次数保留。默认分类不改实际关系和坦白记录。</p></div></details></section>';
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+
