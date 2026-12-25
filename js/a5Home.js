@@ -78,7 +78,7 @@
   const okPerson=p=>p&&!window.A5Trip?.away(p.id)&&p.n2VisitPreference!==false&&p.n2TalkPreference!==false&&!p.countyHouseholdPressure&&!p.arrested&&p.status!=='arrested';
   const guests=()=>N().withRoster(()=>findGuests());
   const findGuests=()=>{const c=ctx();if(!c)return [];const mine=pairOf(c.a.id)?.other?.id;
-    return (N().people()||[]).filter(p=>p.id!==c.a.id&&p.id!==mine&&p.age>=18&&N().rapport(p.id)>=15&&N().known(p.id)&&okPerson(p)).sort((x,y)=>N().rapport(y.id)-N().rapport(x.id)).slice(0,30);};
+    return (N().people()||[]).filter(p=>p.id!==c.a.id&&p.id!==mine&&p.age>=18&&N().rapport(p.id)>=15&&N().known(p.id)&&okPerson(p)).sort((x,y)=>N().rapport(y.id)-N().rapport(x.id));};
   let shown=null; // 同一次绘制里只算一遍客人名单
   function needBlock(c,need){
     if(!need)return '';
@@ -249,17 +249,19 @@
     const d=h?.decor;if(!d)return '';
     return day<d.until?'维护到第 '+(d.until-1)+' 天'+(d.auto?' · 自动续费':''):'维护已到期，效果暂停';
   }
-  const picked={act:'',adult:'',style:''},face=p=>window.A5Free?.face?.(p)||'';
+  const SEALS={dinner:'饭',movie:'影',vinyl:'曲',garden:'园',kids:'娃',brew:'静',read:'书',soak:'泡',dressup:'衣',tea:'茶',table:'宴',candle:'舞',bath_duo:'浴',vinyl_night:'酒',bedroom_whisper:'枕',rest_apart:'眠',rest:'眠',family:'圆',guest:'客'};
+  const picked={act:'',adult:'',style:'',guest:''},face=p=>window.A5Free?.face?.(p)||'';
   const markup=(ui,note='')=>{try{return N().withRoster(()=>draw(ui,note));}finally{shown=null;}};
   function draw(ui,note){
     const c=ctx(),esc=ui.escapeAttr;if(!c)return '';
-    const q=c.on&&COST[c.h.home],d=c.on?c.h.decor:null,live=c.on&&decorOn(c.h,c.day),list=guests();shown=list;
-    // 选框加一个按钮：没法做的活动留在选项里写明原因，默认停在第一项能做的。
+    const q=c.on&&COST[c.h.home],d=c.on?c.h.decor:null,live=c.on&&decorOn(c.h,c.day),list=guests(),host=list.find(p=>p.id===picked.guest)||list[0];shown=list;picked.guest=host?.id||'';
+    // 图文卡点开才展开列表；做不了的写明原因，默认停在第一项能做的。
+    const LOOK=window.A5FreePlay.look,TITLE={act:['现在想做','换活动'],adult:['今晚想做','换一个'],style:['想要的风格','换风格']};
     const chooser=(attr,groups,want)=>{
       const rows=groups.flatMap(g=>g[1]),now=rows.find(r=>r.id===want&&!r.b)||rows.find(r=>!r.b)||rows[0];
-      const opts=list=>list.map(r=>'<option value="'+r.id+'" data-name="'+esc(r.name)+'" data-hint="'+esc(r.b||r.hint)+'" '+(r===now?'selected':r.b?'disabled':'')+'>'+r.name+(r.b?'（'+esc(r.b)+'）':'')+'</option>').join('');
-      return {now,html:'<label class="n2-label">'+(attr==='style'?'款式':'活动')+'<select data-home-choose="'+attr+'">'+(groups.length>1?groups.map(([name,list])=>'<optgroup label="'+name+'">'+opts(list)+'</optgroup>').join(''):opts(rows))+'</select></label>',
-        go:'<div class="a5-tg-list"><button type="button" data-home-'+attr+'="'+now.id+'" '+(now.b?'disabled':'')+'><strong>'+now.name+'</strong><small>'+esc(now.b||now.hint)+'</small></button></div>'};
+      return {now,html:LOOK.nowCard('data-home-open="'+attr+'"',SEALS[now.id],TITLE[attr][0],now.name,esc(now.b||now.hint),false,TITLE[attr][1])+
+        '<div class="a5-play-menu" data-home-menu="'+attr+'" hidden>'+[...groups].sort((x,y)=>x[1].every(r=>r.b)-y[1].every(r=>r.b)).map(([name,list])=>(name?'<p class="a5-play-group">'+name+'</p>':'')+'<div class="a5-play-list">'+[...list].sort((x,y)=>Boolean(x.b)-Boolean(y.b)).map(r=>LOOK.row('data-home-choose="'+attr+'" data-id="'+r.id+'"',SEALS[r.id],r.name,esc(r.b||r.hint),{on:r===now,off:Boolean(r.b)&&r!==now})).join('')+'</div>').join('')+'</div>',
+        go:'<div class="a5-tg-list a5-party-go"><button type="button" data-home-'+attr+'="'+now.id+'" '+(now.b?'disabled':'')+'><strong>'+(attr==='style'?'装修成':'开始：')+now.name+'</strong><small>'+esc(now.b||now.hint)+'</small></button></div>'};
     };
     const rowsOf=(...kinds)=>Object.entries(ACTS).filter(([,x])=>kinds.includes(x.kind)).map(([id,x])=>({id,name:x.name,b:actBlock(id),
       hint:[x.cost?money(x.cost):'',x.energy?'精力 '+x.energy:'',x.restoreEnergy?'回精力 +'+x.restoreEnergy:'',x.skillGain?(x.skill==='lifeSkill'?'生活 +':'社交 +')+x.skillGain:''].filter(Boolean).join(' · ')||'轻松小憩'}));
@@ -275,12 +277,14 @@
 (({html,go})=>html+go)(chooser('adult',[['',Object.entries(ADULT_ACTS).map(([id,x])=>({id,name:x.name,b:adultActBlock(id,c,gate),hint:x.energy?'精力 '+x.energy:'不耗精力'}))]],picked.adult)))+'</details>':'';
     return '<p role="status" class="a5-home-msg" data-home-msg>'+esc(note)+'</p>'+(remembered?'<p class="item-desc" data-home-remember>'+esc(remembered)+'</p>':'')+(kept.length?'<h4>伴手礼架</h4><p class="item-desc">'+kept.map(r=>esc(window.A5Trip.PLACES[r.to].keep)+' · '+esc(window.A5Trip.PLACES[r.to].name)).join('；')+'。客人来访时会看见。</p>':'')+(feast?'<div class="county-choices"><button type="button" class="btn-subtle" data-home-feast>在家做鱼宴 · 存 '+feast+' 份</button></div>':'')+'<h4>在家做点什么</h4>'+
       '<p class="item-desc">伴侣/家人每天一次，独处日常每天一次，招待客人每天一次。</p>'+
-      acts.html+(list.length?'<div class="a5-face-pick" data-home-host '+(ACTS[acts.now.id].kind==='guest'?'':'hidden')+'>'+face(list[0])+'<label class="n2-label">请谁来做客<select data-home-guest>'+list.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · 熟悉度 '+N().rapport(p.id)+'</option>').join('')+'</select></label></div>':'')+acts.go+
+      acts.html+(list.length?'<div data-home-host '+(ACTS[acts.now.id].kind==='guest'?'':'hidden')+'><h4>请谁来做客 · <span data-home-who>'+esc(host.name)+'</span></h4>'+LOOK.search('data-home-find','',esc)+'<div data-home-list>'+hostList('',0,esc)+'</div></div>':'')+acts.go+
       adultHtml+
       '<h4>装修</h4><p class="item-desc">'+(c.on?'一次选一种，'+money(q.price)+'，含 '+WEEK+' 天维护；之后每 '+WEEK+' 天 '+money(q.fee)+'。':'先租或买一处住所。')+'不付只会停用效果，不欠款，也不影响住房和家具。搬家后要重新装修。</p>'+
       (d?'<div class="a5-tg-day'+(live?'':' is-now')+'"><strong>'+STYLES[d.style].name+'</strong><span>'+upkeepText(c.h,c.day)+'</span><div class="county-choices"><button type="button" class="'+(live?'btn-subtle':'btn-primary')+'" data-home-fee="pay">付 '+WEEK+' 天维护 · '+money(q.fee)+'</button><button type="button" class="btn-subtle" data-home-fee="auto" aria-pressed="'+d.auto+'">自动续费：'+(d.auto?'开':'关')+'</button></div></div>':'')+
       (({html,go})=>html+go)(chooser('style',[['',Object.entries(STYLES).map(([id,s])=>({id,name:s.name+' · '+s.effect,b:d?.style===id?'使用中':!c.on?'需要一处住所':c.p.personalBalance<q.price?'钱包不够 '+money(q.price):'',hint:s.desc+' · '+money(q?.price||0)}))]],picked.style));
   }
+  const hostList=(find,at,esc)=>window.A5FreePlay.look.people({rows:shown||guests(),find,at,size:6,turn:'data-home-page',esc,
+    card:p=>'<label class="county-opt"><input type="radio" name="home-guest" data-home-guest="'+esc(p.id)+'" '+(p.id===picked.guest?'checked':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>熟悉度'+N().rapport(p.id)+'</small></span></label>'});
   // 只滚动窗口里的内容区，让结果提示露出来。
   function reveal(body){
     const msg=body.querySelector('[data-home-msg]'),box=body.closest('.r4-standard-modal-body');
@@ -288,15 +292,24 @@
   }
   function bind(body,ui,valid,redraw){
     const run=(b,fn)=>b.onclick=()=>{if(!valid())return;b.disabled=true;const out=fn();if(out.ok)ui.renderAll();redraw(out.ok&&out.line?out.line+' '+out.msg:out.msg);reveal(body);};
-    for(const x of body.querySelectorAll('[data-home-choose]'))x.onchange=()=>{
-      const kind=x.dataset.homeChoose,b=body.querySelector('[data-home-'+kind+']'),o=x.selectedOptions[0],host=kind==='act'&&body.querySelector('[data-home-host]');
-      picked[kind]=x.value;b.setAttribute('data-home-'+kind,x.value);b.disabled=o.disabled;
-      b.querySelector('strong').textContent=o.dataset.name;b.querySelector('small').textContent=o.dataset.hint;
-      if(host)host.hidden=ACTS[x.value].kind!=='guest';
+    const menu=(kind,open)=>{const card=body.querySelector('[data-home-open="'+kind+'"]');body.querySelector('[data-home-menu="'+kind+'"]').hidden=!open;card.setAttribute('aria-expanded',String(open));card.querySelector('em').textContent=open?'收起':card.dataset.verb;};
+    for(const x of body.querySelectorAll('[data-home-open]')){x.dataset.verb=x.querySelector('em').textContent;x.onclick=()=>menu(x.dataset.homeOpen,x.getAttribute('aria-expanded')!=='true');}
+    for(const x of body.querySelectorAll('[data-home-choose]'))x.onclick=()=>{
+      const kind=x.dataset.homeChoose,id=x.dataset.id,b=body.querySelector('[data-home-'+kind+']'),card=body.querySelector('[data-home-open="'+kind+'"]'),host=kind==='act'&&body.querySelector('[data-home-host]');
+      const name=x.querySelector('strong').textContent,hint=x.querySelector('small').textContent;
+      picked[kind]=id;b.setAttribute('data-home-'+kind,id);b.disabled=false;
+      b.querySelector('strong').textContent=(kind==='style'?'装修成':'开始：')+name;b.querySelector('small').textContent=hint;
+      card.querySelector('.a5-seal').textContent=SEALS[id];card.querySelector('strong').textContent=name;card.querySelectorAll('small')[1].textContent=hint;
+      for(const r of body.querySelectorAll('[data-home-choose="'+kind+'"]'))r.setAttribute('aria-pressed',String(r===x));
+      if(host)host.hidden=ACTS[id].kind!=='guest';
+      menu(kind,false);
     };
-    const guest=body.querySelector('[data-home-guest]');
-    if(guest)guest.onchange=()=>{const pic=guest.closest('.a5-face-pick').querySelector('.a5-face');if(pic)pic.outerHTML=face(N().lookup(guest.value));};
-    for(const b of body.querySelectorAll('[data-home-act]'))run(b,()=>act(b.dataset.homeAct,ACTS[b.dataset.homeAct].kind==='guest'?body.querySelector('[data-home-guest]')?.value||'':''));
+    const find=body.querySelector('[data-home-find]'),people=()=>{
+      for(const x of body.querySelectorAll('[data-home-guest]'))x.onchange=()=>{picked.guest=x.dataset.homeGuest;body.querySelector('[data-home-who]').textContent=N().lookup(picked.guest)?.name||'';};
+      for(const x of body.querySelectorAll('[data-home-page]'))x.onclick=()=>list(+x.dataset.homePage);
+    },list=at=>{body.querySelector('[data-home-list]').innerHTML=N().withRoster(()=>hostList(find.value,at,ui.escapeAttr));people();};
+    if(find){people();find.oninput=()=>list(0);}
+    for(const b of body.querySelectorAll('[data-home-act]'))run(b,()=>act(b.dataset.homeAct,ACTS[b.dataset.homeAct].kind==='guest'?picked.guest:''));
     for(const b of body.querySelectorAll('[data-home-adult]'))run(b,()=>adultAct(b.dataset.homeAdult));
     for(const b of body.querySelectorAll('[data-home-feast]'))run(b,()=>feastHome());
     for(const b of body.querySelectorAll('[data-home-style]'))run(b,()=>decorate(b.dataset.homeStyle));

@@ -497,12 +497,21 @@
   function seg(attr,label,rows,value,esc){
     return '<div class="a5-seg" role="group"><p>'+label+'</p><div>'+rows.map(([id,name,note,pic])=>'<button type="button" '+attr+' data-freeplay-pick="'+esc(id)+'" aria-pressed="'+(id===value)+'">'+(pic||'')+'<span>'+esc(name)+(note?'<small>'+esc(note)+'</small>':'')+'</span></button>').join('')+'</div></div>';
   }
-  const match=(p,word)=>!word||[p.name,p.job,p.nationality].some(v=>String(v||'').toLowerCase().includes(word));
+  const match=(p,word)=>!word||[p.name,p.job,p.nationality||'中国'].some(v=>String(v||'').toLowerCase().includes(word));
   // 夜聚也用这几样，两页长得一样。text 须先转义。
   const chars=char=>'<i class="a5-seal" aria-hidden="true">'+char+'</i>';
   const nowCard=(attr,char,label,name,text,open,verb)=>'<button type="button" class="a5-play-now" '+attr+' aria-expanded="'+open+'">'+chars(char)+'<span><small>'+label+'</small><strong>'+name+'</strong><small>'+text+'</small></span><em>'+(open?'收起':verb)+'</em></button>';
   const row=(attr,char,name,text,{on=false,off=false,tag=''}={})=>'<button type="button" '+attr+' aria-pressed="'+on+'" '+(off?'disabled':'')+'>'+chars(char)+'<span><strong>'+name+'</strong><small>'+text+'</small></span>'+(tag?'<em>'+tag+'</em>':'')+'</button>';
   const chosen=(attr,p,esc)=>'<button type="button" class="a5-chosen" '+attr+'="'+esc(p.id)+'" aria-label="取消选择'+esc(p.name)+'">'+face(p)+esc(p.name)+'<span aria-hidden="true">×</span></button>';
+  // 搜索加翻页的头像卡。card(p) 画一张卡；turn 是翻页按钮的属性名；没结果时用 empty 或默认提示。
+  function people({rows,find='',at=0,size=8,card,turn,esc,empty=''}){
+    const word=find.trim(),hit=rows.filter(p=>match(p,word.toLowerCase())),pages=Math.max(1,Math.ceil(hit.length/size)),page=Math.min(at,pages-1);
+    const go=(to,label,on)=>'<button type="button" class="btn-subtle" '+turn+'="'+to+'" '+(on?'':'disabled')+'>'+label+'</button>';
+    if(!hit.length)return '<p class="item-desc">'+(empty||(word?'没有找到“'+esc(word)+'”，换个姓名或职业试试。':'没有符合条件的人。'))+'</p>';
+    return '<div class="a5-free-guests">'+hit.slice(page*size,page*size+size).map(card).join('')+'</div>'+
+      (pages>1?'<div class="a5-free-page">'+go(page-1,'上一页',page>0)+'<span>'+(page+1)+' / '+pages+' · 共 '+hit.length+' 人</span>'+go(page+1,'下一页',page<pages-1)+'</div>':'');
+  }
+  const search=(attr,find,esc,hint='搜姓名或职业')=>'<input type="search" '+attr+' value="'+esc(find)+'" placeholder="'+hint+'" aria-label="搜索人物">';
   const SIZE=8,face=p=>window.A5Free?.face?.(p)||'';
   // 别的页面可以指定下一次打开时选中哪种玩法。
   let wanted='';
@@ -560,14 +569,12 @@
     // 找人：搜索、头像卡、翻页。guest 可多选，other 只选一位。
     const pools={guest:guests,other:options},small=x=>x.age+'岁 · 熟悉度'+N().rapport(x.id);
     const listOf=key=>{
-      const word=st.find[key].trim().toLowerCase(),rows=pools[key].filter(p=>match(p,word));
-      const pages=Math.max(1,Math.ceil(rows.length/SIZE)),page=Math.min(st.pages[key],pages-1),turn=(to,label,on)=>'<button type="button" class="btn-subtle" data-freeplay-page="'+to+'" data-key="'+key+'" '+(on?'':'disabled')+'>'+label+'</button>';
-      if(!rows.length&&key==='guest'&&seat&&match(partner,word))return '<p class="item-desc">'+esc(partner.name)+'是现任伴侣，来不来在下面的“'+esc(partner.name)+'今晚”里选。</p>';
-      if(!rows.length)return '<p class="item-desc">没有找到“'+esc(st.find[key].trim())+'”，换个姓名或职业试试。</p>';
-      return '<div class="a5-free-guests">'+rows.slice(page*SIZE,page*SIZE+SIZE).map(p=>key==='guest'?box('data-freeplay-guest',p.id,st.ids.includes(p.id),max>1&&st.ids.length>=max&&!st.ids.includes(p.id),small):box('data-freeplay-other',p.id,p.id===st.other,false,small,'radio')).join('')+'</div>'+
-        (pages>1?'<div class="a5-free-page">'+turn(page-1,'上一页',page>0)+'<span>'+(page+1)+' / '+pages+' · 共 '+rows.length+' 人</span>'+turn(page+1,'下一页',page<pages-1)+'</div>':'');
+      const word=st.find[key].trim().toLowerCase(),mate=key==='guest'&&seat&&word&&match(partner,word)&&!guests.some(p=>match(p,word));
+      return people({rows:pools[key],find:st.find[key],at:st.pages[key],size:SIZE,turn:'data-key="'+key+'" data-freeplay-page',esc,
+        empty:mate?esc(partner.name)+'是现任伴侣，来不来在下面的“'+esc(partner.name)+'今晚”里选。':'',
+        card:p=>key==='guest'?box('data-freeplay-guest',p.id,st.ids.includes(p.id),max>1&&st.ids.length>=max&&!st.ids.includes(p.id),small):box('data-freeplay-other',p.id,p.id===st.other,false,small,'radio')});
     };
-    const finder=key=>'<input type="search" data-freeplay-find="'+key+'" value="'+esc(st.find[key])+'" placeholder="搜姓名或职业" aria-label="搜索人物"><div data-freeplay-list="'+key+'">'+listOf(key)+'</div>';
+    const finder=key=>search('data-freeplay-find="'+key+'"',st.find[key],esc)+'<div data-freeplay-list="'+key+'">'+listOf(key)+'</div>';
     body.innerHTML='<section class="a5-free a5-freeplay">'+top+'<h3>自由场</h3><p class="item-desc">每位参与者须年满 21 岁，并且亲自确认。结算前可以退出。亲密结算每天一次'+(used?'，今天已经用过。':'。')+'</p>'+chooser+
       (s.why?'<p class="a5-free-last">'+esc(s.why)+'</p>':'')+(s.text?'<p class="a5-free-last">'+esc(s.text)+'</p>':'')+
       (s.wait?crowd('在场',s.wait.ids):'')+(s.fixed?.length?crowd('会请',s.fixed):'')+
@@ -618,5 +625,5 @@
       render(body,ui,r.msg,r.ok?{play:st.play}:st);up();
     });
   }
-  window.A5FreePlay=Object.freeze({PLAYS,available,summary,finish,render,free,focus,look:{seg,match,nowCard,row,chosen}});
+  window.A5FreePlay=Object.freeze({PLAYS,available,summary,finish,render,free,focus,look:{seg,nowCard,row,chosen,people,search}});
 })();
