@@ -92,7 +92,8 @@
     const together=partner?min(actual,savedValue(d.shared335,partner)):null;
     const outside=partner?actual-together:null;
     const disclosed=partner?min(outside,savedValue(d.disclosed335,partner)):null;
-    const total=actual+unclassified,unprotected=min(actual,normalize(d.unprotected343));
+    const rawTotal=actual+unclassified,ptFloor=window.M386ExperienceDetails?.personTimesFor?.(e,id)??0n;
+    const total=rawTotal>=ptFloor?rawTotal:ptFloor,unprotected=min(actual,normalize(d.unprotected343));
     const protectedCount=total-unprotected;
     // Old versions did not record measures. Their existing totals stay intact.
     const sharedUnprotected=partner?min(min(together,unprotected),savedValue(d.sharedUnprotected343,partner)):0n;
@@ -119,7 +120,7 @@
     ]};
   }
   function finishDisclosure(e,id,recipient,data){
-    if(!enabled(e)||N()?.actor()?.id!==recipient||currentPartner(e,id)!==recipient||currentPartner(e,recipient)!==id||
+    if(!enabled(e)||N()?.actor()?.id!==recipient||currentPartner(e,recipient)!==id||currentPartner(e,id)!==recipient||
        typeof data?.covered!=='string'||!Array.isArray(data.snapshot)||
        (data.resetRevision117||0)!==(window.M3117ArchiveReset?.revision(e,id)||0))return null;
     const row=entry(e,id)||{},q=summary(e,id,recipient),prior=q.disclosed;
@@ -145,11 +146,14 @@
   function record(e,people,{countForRank=true,unprotected:asked,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts,sessionPeers}={}){
     if(!enabled(e)||!Number.isSafeInteger(occurrences)||occurrences<1||occurrences>100)return;
     if(!Number.isSafeInteger(perPeerOccurrences)||perPeerOccurrences<1||perPeerOccurrences>occurrences)return;
-    const increment=BigInt(occurrences),peerIncrement=BigInt(perPeerOccurrences),unique=new Map();
+    const unique=new Map();
     for(const p of people)if(adult(p)&&!unique.has(p.id))unique.set(p.id,p);
     if(unique.size!==new Set(people.map(p=>p?.id)).size)return;
     const participants=[...unique.values()];
     if(window.M386ExperienceDetails?.healthBlock?.(e,participants,{activity,clubActCounts,force:asked===true&&activity!=='club'}))return;
+    // 累计互动次数与当场对象人数联动：多人场按实际经历的对象人次累计
+    const effectiveOccurrences=unique.size>1?Math.max(occurrences,perPeerOccurrences*(unique.size-1)):occurrences;
+    const increment=BigInt(effectiveOccurrences),peerIncrement=BigInt(perPeerOccurrences);
     const unprotected=window.A5Residents?window.A5Residents.unsafe(e,participants,asked):asked===true;
     const quality=window.M3115IntimacyQuality?.makeSession(e,participants,activity,occurrences);
     const harmonies=new Map();
@@ -159,7 +163,7 @@
       const row=harmonies.get(key)||{a,b,qty:0};
       row.qty+=qty;harmonies.set(key,row);
     };
-    const details=window.M386ExperienceDetails?.settled(e,participants,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,onPair,sessionPeers);
+    const details=window.M386ExperienceDetails?.settled(e,participants,effectiveOccurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,onPair,sessionPeers);
     const health=window.M3174ProfileHealth,wear=[];
     for(const id of unique.keys()){
       if(health&&!['club','industrial','bath_cafe','bath_scrub','old_town_shen','park_stage','old_town_heritage'].includes(activity)){

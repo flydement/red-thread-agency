@@ -498,6 +498,10 @@
     const g=n(x.groups);
     return sum>g?sum:g;
   }
+  function personTimesFor(e,id){
+    const x=row(e,id)?.details386||{};
+    return x.personTimesV2!=null?n(x.personTimesV2):legacyPersonTimes(e,id);
+  }
   function peerSummary(e,id){
     const peers=distinctPeers(e,id),aggregates=aggregatePeople(e,id),ages=row(e,id)?.details386?.peerAges;
     const counts=new Map(ageBands.map(([, ,label])=>[label,0n]));
@@ -701,5 +705,5 @@
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }
-  window.M386ExperienceDetails=Object.freeze({allowsPreset,acceptsType,recordStageExposure,recordStageCategory,healthBlock,deltaTypes,settled,report,peopleCount,ageDistribution,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,preferenceLabels,actLabels:range});
+  window.M386ExperienceDetails=Object.freeze({allowsPreset,acceptsType,recordStageExposure,recordStageCategory,healthBlock,deltaTypes,settled,report,peopleCount,personTimesFor,ageDistribution,preference,preferenceText,savePreference,setRange,settingsMarkup,statsMarkup,bind,activityMarkup,activitySelection,bindActivity,withActivity,withTypes,itemCount,energyItems,billableActivity,sceneTypes,commonTypes,clubRange,planClub,clubLimit,background,stageDetails,stageDescriptions,preferenceLabels,actLabels:range});
 })();
