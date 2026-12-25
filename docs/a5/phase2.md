@@ -30,3 +30,5 @@
 - A5.68 自由模式分项结算 · js/a5Free.js。版本、缓存与 Node 分步回归通过。
 
 - A5.69 正式档自主开关 · js/a5County.js、js/a5Ninja.js、tests/phase-county.cjs。版本、缓存与 Node 分步回归通过。
+
+- A5.70 职业收入 · js/a5County.js、tests/phase-county.cjs。版本、缓存与 Node 分步回归通过。

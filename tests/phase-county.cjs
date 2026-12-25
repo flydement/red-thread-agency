@@ -9,3 +9,7 @@ C.dawn(e);assert.equal(s.countyDay,undefined);
 click('toggle');s.day++;C.dawn(e);assert.equal(s.countyDay,2);
 e.isSandbox=()=>true;s.day++;C.dawn(e);assert.equal(s.countyDay,2);
 e.isSandbox=()=>false;
+const b={id:'b',name:'乙',job:'店员',age:28},q={personalBalance:0};
+s.members=[a,b];s.n2.profiles['p:b']=q;
+window.N2.credit=(n,id)=>{assert.equal(id,'b');q.personalBalance+=n;return true};
+C.dawn(e);C.dawn(e);assert.equal(q.personalBalance,90);

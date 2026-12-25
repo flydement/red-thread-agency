@@ -73,5 +73,18 @@
     '<p>全县共用 · 默认关闭。启用后每日安排街坊工作和往来，随时可暂停。</p>'+
     button('toggle',s.countyAuto?'暂停自主生活':'开启自主生活')+
     list(s.countyNews).slice(0,8).map(n=>'<p>第 '+count(n?.day)+' 天 · '+esc(n?.text)+'</p>').join('')]);
+  const available=(s,p)=>p?.id&&p.id!==s.n2?.actorId&&p.age>=18&&!p.needsParentConfirm&&!p.countyHouseholdPressure&&!window.A5Trip?.away(p.id)&&!N().isNearDeath?.(p.id);
+  events.push((e,s)=>{
+    const pool=list(s.members),size=pool.length;
+    let paid=0;
+    for(let i=0;i<size&&paid<3;i++){
+      const a=pool[(s.day*3+i)%size],p=s.n2?.profiles?.['p:'+a?.id];
+      if(!p||!a?.job||a.age>=65||/学生|复读|待业|无业|退休/.test(a.job)||p.countyShift===s.day||!available(s,a))continue;
+      const shifts=count(p.countyShifts),wage=90+Math.min(6,Math.floor(shifts/5))*10;
+      if(!N().credit(wage,a.id,{source:'personal',ledger:'work'}))continue;
+      p.countyShift=s.day;p.countyShifts=shifts+1;paid++;
+      record(s,a.name+' · '+a.job+' 出勤 '+p.countyShifts+' 天，工资 '+cash(wage));
+    }
+  });
   window.A5County={open,dawn,act,context};
 })();
