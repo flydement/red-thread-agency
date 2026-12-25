@@ -43,6 +43,10 @@
   const d=catalog[k],s=e.state;
   const sceneF=Number(p?.neighborhoods?.[d.scene]?.familiarity)||0;
   let demand=d.demand+8*(b.level-1)+front(b)*9+Math.floor(Math.max(0,Math.min(100,sceneF))/20);
+  if(b.staff){
+    const skill=p?.county65?.skill;
+    if(Number.isInteger(skill)&&skill>0)demand+=Math.min(5,skill)+(Object.values(read(p)).filter(x=>x.staff).length>=2?2:0);
+  }
   if(period===d.peak)demand+=Math.floor(d.demand*.35);
   if((s.day-1)%7>=5)demand+=k==='store'?4:6;
   demand+=window.A5Fair?.demand(d.scene,d.demand,e)||0;

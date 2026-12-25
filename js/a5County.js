@@ -124,5 +124,16 @@
   });
   pages.push(['临江新闻',({day,r,s})=>'<p>今日天气 · '+esc(s.weather||'晴')+' · '+event(day)+'，还剩 '+(3-(day-1)%3)+' 天。活动累计 '+count(r.visits)+' 次。</p>'+
     (r.join===day?'今天已参加':button('join','参加 · 精力 −5，最多两位熟人熟悉度 +1'))]);
+  const branches=p=>Object.values(window.R4Enterprise.read(p)).filter(b=>b.staff>0);
+  commands.set('train',({day,r,p,a})=>{
+    if(r.course===day||!branches(p).length||count(r.skill)>=5||!N().pay(300,a.id,{source:'personal',ledger:'course75'}))return;
+    r.course=day;r.skill=count(r.skill)+1;
+    return '店员培训完成，所有有帮工的分店需求提高。';
+  });
+  pages.push(['连锁经营',({p,r,day})=>{
+    const n=branches(p).length,skill=Math.min(5,count(r.skill));
+    return '<p>有人值班的分店 '+n+' 家 · 团队 '+skill+' / 5 级</p><p>每级让有帮工的店需求 +1。培训后两店以上联营再 +2。</p>'+
+      (n&&skill<5&&r.course!==day?button('train','培训一次 ¥300'):'每天限一次，需要在岗帮工。');
+  }]);
   window.A5County={open,dawn,act,context};
 })();
