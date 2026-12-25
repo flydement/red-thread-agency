@@ -79,10 +79,10 @@
   }
 
   /* ---------- 沙盒：主角自由模式 ---------- */
-  const PICKS=12,CAP=1000,STRANGERS=8,ORPHANS=40,SURE=20,LIMIT={live:1500,fast:50},DEFAULT={on:false,who:'',times:2,ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,true]))};
+  const PICKS=12,CAP=1000,STRANGERS=8,ORPHANS=40,SURE=20,LIMIT={live:1500,fast:250},DEFAULT={on:false,who:'',times:2,ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,true]))};
   function config(e=E()){
     const r=e.state.a5Free&&typeof e.state.a5Free==='object'?e.state.a5Free:{};
-    return {on:r.on===true,who:typeof r.who==='string'?r.who:'',times:Number.isSafeInteger(r.times)&&r.times>=0?r.times:DEFAULT.times,tireless:r.tireless===true,baby:r.baby===true,
+    return {on:r.on===true,who:typeof r.who==='string'?r.who:'',times:Number.isSafeInteger(r.times)&&r.times>=0?r.times:DEFAULT.times,tireless:r.tireless===true,baby:r.baby===true,noGuard:r.noGuard===true,
       ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,r.ways?.[k]!==false])),kinds:Object.fromEntries(Object.keys(KINDS).map(k=>[k,r.kinds?.[k]!==false])),
       picks:(Array.isArray(r.picks)?r.picks:[]).filter(x=>typeof x==='string').slice(0,PICKS),only:r.only===true,rest:[10,30,50].includes(r.rest)?r.rest:10,log:(Array.isArray(r.log)?r.log:[]).filter(x=>x&&typeof x.text==='string').slice(0,LOG),
       breakdown:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.breakdown?.[k])&&r.breakdown[k]>0?r.breakdown[k]:0])),
@@ -159,10 +159,11 @@
     const people=uniq(hit.sets.flat());
     const q=c.tireless?{costs:[],reason:''}:quote(hit.sets[0],a);if(q.reason||!c.tireless&&N().getEnergy(a.id)-q.costs.reduce((n,c)=>n+c.cost,0)<c.rest)return {ok:false,stop:'主角精力到了保留线（'+c.rest+'），先休息'};
     const body=c.tireless?people.map(p=>{const x=N().profile(p.id);return x&&[x,x.health174===undefined?undefined:structuredClone(x.health174)];}).filter(Boolean):[];
-    // 接受怀孕时不用安全措施；身体状况不允许的话，这次照常按安全的来。只有阴交才可能怀孕。
-    const bare=c.baby&&hit.sets.some(set=>set.includes(a)&&set.some(p=>p.gender!==a.gender))&&!D().healthBlock(e,people,{force:true,confirmLow:true});
+    // 勾选无措施保护或接受怀孕时不用安全措施；只有阴交且可受孕时才可能怀孕。
+    const bare=(c.baby||c.noGuard)&&hit.sets.some(set=>set.includes(a)&&set.some(p=>p.gender!==a.gender))&&!D().healthBlock(e,people,{force:true,confirmLow:true});
+    const unprotected=c.noGuard||bare;
     const risky=bare?chance(e,a,hit.sets.filter((set,i)=>hit.types[i]==='vaginal')):[];
-    for(const [i,set] of hit.sets.entries())if(!D().withTypes(e,set,[hit.types[i]],()=>settle(e,a,set,rows,way,bare&&set.includes(a)?true:undefined)))return {ok:false,stop:'这次没有记录成功'};
+    for(const [i,set] of hit.sets.entries())if(!D().withTypes(e,set,[hit.types[i]],()=>settle(e,a,set,rows,way,unprotected&&set.includes(a)?true:undefined)))return {ok:false,stop:'这次没有记录成功'};
     window.PrivateHistory.chargeEnergy(q);for(const [x,old] of body)if(old===undefined)delete x.health174;else x.health174=old;
     const born=risky.length?conceive(e,risky[hash(key+':baby')%risky.length],way==='anon'):'';
     const names=way==='anon'?'匿名者':hit.who.map(p=>p.name).join('、'),lines=WAYS[way].lines;
@@ -190,7 +191,7 @@
   }
   function run(e,c,stamp){
     const s=e.state,a=N().lookup(c.who);if(!a||!adult(a)||N().actor()?.id!==c.who||!N().selectedId())return 0;
-    const k=s.period,n=Math.min(CAP,c.times?Math.floor((k+1)*c.times/3)-Math.floor(k*c.times/3):CAP),ways=Object.keys(WAYS).filter(w=>c.ways[w]),log=[],totals={...c.totals},rows=ties(e,a),fast=e.fastForwarding;
+    const k=s.period,n=Math.min(CAP,c.times?Math.ceil((k+1)*c.times/3)-Math.ceil(k*c.times/3):CAP),ways=Object.keys(WAYS).filter(w=>c.ways[w]),log=[],totals={...c.totals},rows=ties(e,a),fast=e.fastForwarding;
     const births=[];let done=0,stop=window.A5Trip?.block(a.id)||'';
     // 单个时段限时：快进时更短。先做满 SURE 次再看时间，次数少的设置不受影响。
     const begun=performance.now();c.live=fresh();if(!stop&&!range(e,a,c.live).size)stop='还没有勾选接受的类型';
@@ -336,8 +337,8 @@
         '<h4>指定人物（最多 '+PICKS+' 位）</h4><div class="a5-free-guests">'+(near.slice(pk*6,pk*6+6).map(t=>opt('data-free-pick',t.p.id,f.picks.includes(t.p.id),esc(t.p.name),t.kind==='spouse'?'配偶 · '+esc(spouseStatus(t)):KINDS[t.kind],t.kind==='spouse'&&!match.includes(t)&&!f.picks.includes(t.p.id),face(t.p))).join('')||'<p class="item-desc">暂时没有合适的熟人。</p>')+'</div>'+pager('data-free-pp',pk,pp)+opt('data-free-only',null,f.only,'只约指定的人','不勾则优先约他们'))+
       fold('types','接受类型',mineTypes.size?mineTypes.size+' 种':'未勾选','<p class="item-desc">和「分类接受」里的接受范围是同一份设置，在哪边改都一样。每次只从双方都接受的类型里选一种，偏好的更常选到。显示 0 位的类型，暂时没有合适的人也接受。</p><div class="a5-free-types">'+ordinary.map(typeCard).join('')+'</div><h4>特殊分类</h4><div class="a5-free-types">'+typeKeys().filter(k=>!ordinary.includes(k)).map(typeCard).join('')+'</div>')+
       fold('ways','方式',wayOn.length+' 种','<div class="a5-free-ways">'+Object.entries(WAYS).filter(([k])=>k!=='anon').map(([k,w])=>opt('data-free-way',k,f.ways[k],w.name,w.note+' · 共 '+f.totals[k]+' 次')).join('')+'</div>')+
-      fold('times','次数与精力',(f.times?'每天 '+f.times+' 次':'不限')+(f.tireless?' · 不消耗':''),'<div class="a5-free-pair"><label class="n2-label">每天次数<input type="number" inputmode="numeric" min="1" step="1" data-free-times value="'+(f.times||'')+'" placeholder="不限" '+(f.times?'':'disabled')+'></label><label class="n2-label">精力保留<select data-free-rest>'+[10,30,50].map(v=>'<option value="'+v+'" '+(v===f.rest?'selected':'')+'>低于 '+v+' 就休息</option>').join('')+'</select></label></div><div class="a5-free-ways">'+opt('data-free-endless',null,!f.times,'不限次数','到精力或健康不够才停')+opt('data-free-tireless',null,f.tireless,'不消耗精力和健康','想要很多次时打开')+'</div><p class="item-desc">每个时段最多 '+CAP+' 次。次数太多时会提前收尾，快进时更早，免得卡住。</p>')+
-      fold('baby','怀孕',f.baby?'接受':'不接受',opt('data-free-baby',null,f.baby,'主动接受怀孕',N().protected(c.a.id)?'主角现在有避孕或绝育，不会怀孕':'默认不会怀孕。勾选后不用安全措施，并优先选阴交，约 20% 可能怀孕；须双方都接受阴交，对方也愿意生育'))+
+      fold('times','次数与精力',(f.times?'每天 '+f.times+' 次':'不限')+(f.tireless?' · 不消耗':''),'<div class="a5-free-pair"><label class="n2-label">每天次数<input type="number" inputmode="numeric" min="1" step="1" data-free-times value="'+(f.times||'')+'" placeholder="不限" '+(f.times?'':'disabled')+'></label><label class="n2-label">精力保留<select data-free-rest>'+[10,30,50].map(v=>'<option value="'+v+'" '+(v===f.rest?'selected':'')+'>低于 '+v+' 就休息</option>').join('')+'</select></label></div><div class="county-choices" style="margin:6px 0">'+[3,6,15,30,0].map(v=>'<button type="button" class="btn-subtle" data-free-times-preset="'+v+'" aria-pressed="'+(f.times===v)+'">'+(v?v+' 次/天':'不限')+'</button>').join('')+'</div><div class="a5-free-ways">'+opt('data-free-endless',null,!f.times,'不限次数','到精力或健康不够才停')+opt('data-free-tireless',null,f.tireless,'不消耗精力和健康','想要很多次时打开')+'</div><p class="item-desc">按一天 3 个时段分配（上午起立即生效），每个时段最多 '+CAP+' 次。</p>')+
+      fold('baby','安全措施与怀孕',(f.noGuard&&f.baby?'无措施 · 接受怀孕':f.noGuard?'不使用安全措施':f.baby?'接受怀孕':'默认安全'),'<div class="a5-free-ways">'+opt('data-free-noguard',null,f.noGuard,'不使用安全措施（无保护）','勾选后所有自动互动均计入「未使用安全措施」；若为可受孕阴交按正常 20% 概率可能怀孕')+opt('data-free-baby',null,f.baby,'主动接受怀孕',N().protected(c.a.id)?'主角现在有避孕或绝育，不会怀孕':'勾选后不用安全措施，并优先选阴交，约 20% 可能怀孕；须双方都接受阴交，对方也愿意生育')+'</div>')+
       (f.log.length?fold('log','最近经历',f.log.length+' 条','<ul class="a5-free-log">'+f.log.slice(0,6).map(r=>'<li><small>第 '+r.day+' 天 · '+(WAYS[r.way]?.name||'')+' · '+esc(r.kind&&r.kind!==WAYS[r.way]?.name&&r.kind!==r.names?r.kind+' · ':'')+esc(r.names||'')+(typeof r.type==='string'&&r.type?' · '+esc(r.type):'')+'</small>'+esc(r.text)+'</li>').join('')+'</ul>'):'')+'</section>';
     const play=no?'<p class="item-desc">'+esc(no)+'</p>':rs?(over?
         '<p class="a5-tg-line">'+(hits>=2?'气氛正好，没有人想先走。':'今晚聊得不错，不过也就到这儿了。')+'</p><p class="item-desc">读懂了 '+hits+' / 3 次</p><div class="a5-tg-list">'+(hits>=2?'<button type="button" data-party-end="stay"><strong>问问大家，愿不愿意留下</strong><small>愿意的留下，每人 +1</small></button>':'')+'<button type="button" data-party-end="home"><strong>道晚安</strong><small>不计次数</small></button></div>':
@@ -387,10 +388,24 @@
     bind('[data-party-game]','onclick',x=>{const r=party(c,x.dataset.partyGame,ids);if(typeof r==='string')return render(body,ui,r,keepParty());try{localStorage.setItem('a5.free.lastGuests',JSON.stringify(ids));}catch{}render(body,ui,'',{tab,ids,game:x.dataset.partyGame,picks:[]});});
     bind('[data-party-pick]','onclick',x=>render(body,ui,x.dataset.partyPick===rs[n].best?'说到了心坎上，大家靠得更近了。':'有点冷场，不过很快又笑开了。',{...st,ids,picks:[...st.picks,x.dataset.partyPick]}));
     bind('[data-party-end]','onclick',x=>done(finish(st.game,ids,st.picks,x.dataset.partyEnd==='stay'),{tab}));
-    bind('[data-free-on]','onclick',()=>set({on:!mine}));
-    bind('[data-free-times]','onchange',x=>set({times:Number(x.value)>0?Number(x.value):NaN}));
+    bind('[data-free-on]','onclick',()=>{
+      const inp=body.querySelector('[data-free-times]');
+      const val=inp&&!inp.disabled?Math.floor(Number(inp.value)):NaN;
+      set(Number.isSafeInteger(val)&&val>0?{on:!mine,times:val}:{on:!mine});
+    });
+    bind('[data-free-times]','oninput',x=>{
+      const v=Math.floor(Number(x.value));
+      if(Number.isSafeInteger(v)&&v>0){
+        setup({times:v});
+        const sum=body.querySelector('[data-free-fold="times"] summary span');
+        if(sum)sum.textContent='每天 '+v+' 次'+(config(c.e).tireless?' · 不消耗':'');
+      }
+    });
+    bind('[data-free-times]','onchange',x=>set({times:Math.floor(Number(x.value))>0?Math.floor(Number(x.value)):NaN}));
+    bind('[data-free-times-preset]','onclick',x=>set({times:Number(x.dataset.freeTimesPreset)}));
     bind('[data-free-endless]','onchange',x=>set({times:x.checked?0:DEFAULT.times}));
     bind('[data-free-tireless]','onchange',x=>set({tireless:x.checked}));
+    bind('[data-free-noguard]','onchange',x=>set({noGuard:x.checked}));
     bind('[data-free-baby]','onchange',x=>set({baby:x.checked}));
     bind('[data-free-way]','onchange',x=>set({ways:{[x.dataset.freeWay]:x.checked}}));
   }
