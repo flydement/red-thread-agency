@@ -70,9 +70,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 
   // by hand after a reload
   await page.reload({waitUntil:'domcontentloaded'});await ready();await page.evaluate(()=>{GameUI.closeModal?.();M3Desk.open('housing');});
-  const el=page.locator('.r488-housing');await el.locator('[data-home-act=garden]').click();
-  assert.match(await el.locator('[data-home-msg]').innerText(),/月季[\s\S]*家庭满意度 \+4/);assert(await el.locator('[data-home-act=dinner]').isDisabled());
-  await el.locator('[data-home-guest]').selectOption('pal');await el.locator('[data-home-act=table]').click();assert.match(await el.locator('[data-home-msg]').innerText(),/友人丙连添了两碗饭/);
+  const el=page.locator('.r488-housing');await el.locator('[data-home-choose=act]').selectOption('garden');assert(await el.locator('[data-home-host]').isHidden());await el.locator('[data-home-act=garden]').click();
+  assert.match(await el.locator('[data-home-msg]').innerText(),/月季[\s\S]*家庭满意度 \+4/);assert(await el.locator('[data-home-choose=act] option[value=dinner]').evaluate(x=>x.disabled&&/（.+）/.test(x.textContent)));
+  await el.locator('[data-home-choose=act]').selectOption('table');await el.locator('[data-home-guest]').selectOption('pal');assert(await el.locator('[data-home-host] .a5-face').isVisible());await el.locator('[data-home-act=table]').click();assert.match(await el.locator('[data-home-msg]').innerText(),/友人丙连添了两碗饭/);
   if(process.env.SHOT){await page.screenshot({path:process.env.SHOT+width+'a.png'});}
   await el.locator('[data-home-style=family]').click();await el.locator('[data-home-fee=auto]').click();
   assert(await el.locator('[data-home-msg]').evaluate(x=>{const r=x.getBoundingClientRect(),b=x.closest('.r4-standard-modal-body').getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;}),'the result is on screen');
