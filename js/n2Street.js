@@ -980,7 +980,7 @@
         });
       },{backTo:()=>open(ui,'salon'),notice,focus:focus?btnSelector(focus):''});
   }
-  function school(ui,notice,focus){
+  function school(ui,notice,focus,selected){
     const actor=api()?.actor();if(!actor){open(ui);return;}
     const fast=window.A5Study?.fast(window.GameEngine,actor.id,actor),duration=fast?1:7;
     const growth=window.N2Growth,course=profile(actor).educationProgram;
@@ -989,8 +989,14 @@
       return '<div class="m3114-school-progress"><span>第 '+time+' 天起领取</span><strong>'+
         (left?'剩 '+left+' 天':'可以领取')+'</strong><progress max="'+total+'" value="'+(total-left)+'" aria-label="课程学习进度"></progress></div>';
     };
-    const current='<p class="m3114-school-level">当前学历 <strong>'+safe(ui,actor.edu||'未登记')+'</strong></p>';
-    const rows=growth.options('education').map((row,index)=>({...row,id:'school-course-'+index,key:row.id,
+    const learner=profile(actor),certs=growth.certificates(learner);
+    const subject=course?.subject??selected??learner.studySubject??'';
+    const disciplines='<label class="n2-label">进修学科<select data-study82 '+(course?'disabled':'')+'>'+
+      ['' ,...growth.subjects].map(x=>'<option value="'+x+'" '+(x===subject?'selected':'')+'>'+(x||'未选学科 · 沿用普通进修')+'</option>').join('')+'</select></label>'+
+      '<p class="item-desc">首次选择学科结业时将原有高等学历归入该科。转修其他学科从本科开始，主档保留最高学历。院士为游戏荣誉。'+(fast?' 快速学习 · 新课 1 天，培训点数 ×10。':'')+'</p>'+
+      '<details><summary>学历证书 · '+certs.length+' 份</summary>'+certs.map(x=>'<p>'+safe(ui,x.subject+' · '+x.edu+' · '+x.date)+'</p>').join('')+'</details>';
+    const current=disciplines+'<p class="m3114-school-level">当前学历 <strong>'+safe(ui,actor.edu||'未登记')+'</strong></p>';
+    const rows=growth.options('education',subject).map((row,index)=>({...row,id:'school-course-'+index,key:row.id,
       info:'下一档学历 · 第 '+(day()+duration)+' 天起可办理结业。'}));
     const ready=course&&Number.isSafeInteger(course.due)&&day()>=course.due;
     const content=course?
@@ -1011,6 +1017,8 @@
         xp.trainingTiers.map(row=>item(ui,actor,{...row,price:adultFee(actor,row.price),id:'knowledge-'+row.points,label:(row.points*(fast?10:1))+' 点',
           info:'学习 '+(fast?1:row.days)+' 天后可结业。'})).join(''))+'</details></section>':'';
     openPanel(ui,'临江进修学校',actor,'<div class="m3114-school"><section class="m3114-school-card"><h3>学历进修</h3>'+current+content+'</section>'+knowledge+'</div>',root=>{
+      const pick=root.querySelector('[data-study82]');
+      if(pick)pick.onchange=()=>{if(sameActor(actor))school(ui,null,null,pick.value);};
       listen(root,'trainingFinish',event=>{
         if(!root.isConnected||!sameActor(actor))return;
         event.currentTarget.disabled=true;
@@ -1033,14 +1041,14 @@
       for(const row of rows)listen(root,row.id,()=>{
         if(!sameActor(actor)){open(ui);return;}
         const source=api().walletMode(actor.id);
-        openPanel(ui,'确认报名：'+row.label,actor,
+        openPanel(ui,'确认报名：'+(subject?subject+' · ':'')+row.label,actor,
           '<p class="item-desc">从'+safe(ui,api().walletLabel(actor.id))+'支付报名费。第 '+(day()+duration)+' 天起可免费办理结业。</p>'+
           checkout(ui,actor,row.price)+actions(button('cancel','返回学校')+button('confirm','确认报名并支付',true)),dialog=>{
-            listen(dialog,'cancel',()=>school(ui,null,row.id));
+            listen(dialog,'cancel',()=>school(ui,null,row.id,subject));
             listen(dialog,'confirm',event=>{
               if(!sameActor(actor)){open(ui);return;}
               event.currentTarget.disabled=true;
-              school(ui,growth.apply('education',row.key,{source}));
+              school(ui,growth.apply('education',row.key,{source,subject}),null,subject);
             });
           });
       });

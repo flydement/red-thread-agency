@@ -17,7 +17,15 @@
   });
   const wealthUpgradeCost={2:5000,3:15000,4:50000};
   const wealthDefaultSub={2:'稳定工薪有按揭',3:'全款房车无负担',4:'一线商业代言不断'};
-  function options(group){
+  const subjects=['计算机科学','数学','物理学','生物学','医学','工程学','经济学','法学','文学','教育学','艺术学','农学'];
+  const rank=edu=>window.GAME_CONFIG.EDUCATION_TIERS.find(x=>x.edu===edu)?.rank??2;
+  const certificates=p=>(Array.isArray(p.degrees82)?p.degrees82:[]).filter(x=>subjects.includes(x?.subject)&&rank(x.edu)>=3);
+  function level(a,subject){
+    const rows=certificates(N().profile(a.id));
+    if(!subject||!rows.length)return a.edu||'高中';
+    return rows.filter(x=>x.subject===subject).reduce((best,x)=>rank(x.edu)>rank(best)?x.edu:best,rank(a.edu)>=3?'大专':a.edu||'高中');
+  }
+  function options(group,subject=''){
     const a=N().actor(),cfg=window.GAME_CONFIG;
     if(!a||!Object.hasOwn(groups,group))return [];
     const row=(id,label,price)=>({id,label,price});
@@ -70,20 +78,25 @@
       return Object.entries(cfg.MAIN_TRAITS||{}).filter(([key,v])=>key!==a.mainTrait&&(!v.adultOnly||adultOn))
         .map(([key,v])=>row(key,v.name,900));
     }
-    const tiers=cfg.EDUCATION_TIERS||[],prev=tiers.find(t=>t.edu===a.edu)?.rank??2;
+    if(subject&&!subjects.includes(subject))return [];
+    const tiers=cfg.EDUCATION_TIERS||[],prev=rank(level(a,subject));
     if(N().profile(a.id).educationProgram)return [];
     return tiers.filter(t=>t.rank===prev+1&&!/海归|海外/.test(t.edu)).map(t=>row(t.edu,t.edu,600+t.rank*400));
   }
-  function apply(group,id,{source}={}){
-    const a=N().actor(),e=E(),row=options(group).find(r=>r.id===id);
+  function apply(group,id,{source,subject=''}={}){
+    const a=N().actor(),e=E(),row=options(group,subject).find(r=>r.id===id);
     if(!a||!row)return fail('该服务已不可办理，未扣款。');
     if(source&&N().walletMode(a.id)!==source)return fail('钱包已更换，请重新确认报名；未扣款。');
-    if(!N().pay(row.price,a.id,source?{source}:undefined))return fail('当前钱包余额不足，未扣款。');
     if(group==='education'){
+      const enroll=()=>{
+      if(!N().pay(row.price,a.id,source?{source}:undefined))return fail('当前钱包余额不足，未扣款。');
       const days=window.A5Study?.fast(e,a.id,a)?1:7;
-      N().profile(a.id).educationProgram={from:a.edu||'高中',to:row.id,due:e.state.day+days,days};
-      N().save();return {ok:true,msg:`已报名进修并支付 ¥${row.price}。${days} 天后可来办理结业。`};
+      N().profile(a.id).educationProgram={from:level(a,subject),subject,to:row.id,due:e.state.day+days,days};
+      return {ok:true,msg:`已报名进修并支付 ¥${row.price}。${days} 天后可来办理结业。`};
+      };
+      return window.M3VenueInvites.saveAction(e,enroll,'报名未保存，费用已退回。');
     }
+    if(!N().pay(row.price,a.id,source?{source}:undefined))return fail('当前钱包余额不足，未扣款。');
     for(const p of window.FamilyLife.roster(e).get(a.id)||[a]){
       if(group==='attire')p.appTier=Number(row.id);
       if(group==='style')p.styleTag=row.id;
@@ -109,19 +122,27 @@
     const a=N().actor();if(!a)return fail('请先选择当前人物。');
     const e=E(),p=N().profile(a.id),course=p.educationProgram;
     if(!course||!Number.isSafeInteger(course.due)||e.state.day<course.due)return fail('尚未到结业日期。');
-    const cfg=window.GAME_CONFIG,tiers=cfg.EDUCATION_TIERS||[];
-    const to=tiers.find(t=>t.edu===course.to),from=tiers.find(t=>t.edu===a.edu);
-    if(!to)return fail('该课程已不可用。');
-    if(from&&from.rank>=to.rank){
-      delete p.educationProgram;N().save();
-      return {ok:true,msg:'当前学历已达到该课程等级，课程已结案，现学历不变。'};
-    }
-    for(const c of window.FamilyLife.roster(e).get(a.id)||[a]){
-      c.educationHistory=[...(Array.isArray(c.educationHistory)?c.educationHistory:[]),
-        {edu:c.edu||course.from,to:course.to,date:e.getDateString(),reason:'商业街进修结业'}].slice(-10);
-      c.edu=course.to;
-    }
-    delete p.educationProgram;N().save();return {ok:true,msg:`已结业，学历更新为「${course.to}」，无需再次付费。`};
+    const subject=subjects.includes(course.subject)?course.subject:'';
+    const target=window.GAME_CONFIG.EDUCATION_TIERS.find(t=>t.edu===course.to);
+    if(!target)return fail('课程已失效。');
+    return window.M3VenueInvites.saveAction(e,()=>{
+      const rows=certificates(p);
+      delete p.educationProgram;
+      if((!subject&&rank(a.edu)>=target.rank)||rows.some(x=>x.subject===subject&&x.edu===course.to))
+        return {ok:true,msg:'该学历已取得，无需重复结业。'};
+      const date=e.getDateString();
+      if(subject&&target.rank>=3){
+        if(!rows.length&&rank(course.from)>=3)rows.push({subject,edu:course.from,date:'原学历'});
+        rows.push({subject,edu:course.to,date});
+        p.degrees82=rows;p.studySubject=subject;
+      }
+      for(const c of window.FamilyLife.roster(e).get(a.id)||[a]){
+        c.educationHistory=[...(Array.isArray(c.educationHistory)?c.educationHistory:[]),
+          {edu:course.from,to:course.to,subject,date,reason:'商业街进修结业'}].slice(-10);
+        if(rank(c.edu)<target.rank)c.edu=course.to;
+      }
+      return {ok:true,msg:'已结业 · '+(subject?subject+' · ':'')+course.to+'。'};
+    },'结业未保存，课程保留。');
   }
   function currentText(a,group){
     const cfg=window.GAME_CONFIG,life=a.lifeAttrs||{};
@@ -176,5 +197,5 @@
     el.querySelector('#n2GrowthSalon').onclick=()=>window.N2Street.salon?.(ui);
     el.querySelector('#n2GrowthBack').onclick=()=>onBack?onBack():window.N2Street.shop(ui);
   }
-  window.N2Growth={open,options,apply,finish};
+  window.N2Growth={open,options,apply,finish,subjects,certificates,level};
 })();

@@ -54,3 +54,5 @@
 - A5.80 性能与回归、发布 · js/a5County.js、js/a5Ninja.js、js/r4DailyPanel.js、tests/phase-ninja.cjs。版本、缓存与 Node 分步回归通过。
 
 - A5.81 快速学习与院士晋升。已检查脚本语法、资源版本和分步测试。
+
+- A5.82 分学科学历、重复进修与证书档案。已检查脚本语法、资源版本和分步测试。
