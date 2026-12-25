@@ -222,6 +222,7 @@
 
   /* ---------- 派对小游戏 ---------- */
   let want='bottle';
+  const SEALS={bottle:'瓶',wish:'愿',dance:'舞',truth:'真',cards:'王'};
   const face=p=>p?'<span class="a5-face" aria-hidden="true">'+(window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'')+'</span>':'';
   const GAMES={
     bottle:{name:'转瓶子',need:1,note:'瓶口指向谁，谁接招。看反应选分寸',picks:{bold:'大胆一点',soft:'温柔一点',skip:'换个玩笑'},
@@ -281,11 +282,12 @@
     const c=view(),esc=ui.escapeAttr,s=E().state;if(!c){body.innerHTML='<p>'+gate(c)+'</p>';return;}
     const f=config(c.e),box=c.e.isSandbox(),no=gate(c),rows=ties(c.e,c.a),kindOf=new Map(rows.map(t=>[t.p.id,t.kind])),every=guests(c).sort((a,b)=>Number(kindOf.get(b.id)==='spouse')-Number(kindOf.get(a.id)==='spouse')),seen=[...new Set(every.map(p=>kindOf.get(p.id)))],show=seen.includes(st.show)?st.show:'';
     const countryOf=p=>String(p.nationality||'').trim()||'中国';
-    const countries=[...new Set(every.map(countryOf))].sort((a,b)=>a==='中国'?-1:b==='中国'?1:a.localeCompare(b,'zh-CN'));
-    const hasForeign=countries.some(x=>x!=='中国');
-    const ctry=(st.country==='__foreign__'&&hasForeign)||countries.includes(st.country)?st.country:'';
-    const all=every.filter(p=>(!show||kindOf.get(p.id)===show)&&(!ctry||(ctry==='__foreign__'?countryOf(p)!=='中国':countryOf(p)===ctry)));
-    const pages=Math.max(1,Math.ceil(all.length/6)),page=Math.min(st.page||0,pages-1),ids=(st.ids||[]).filter(id=>every.some(p=>p.id===id));
+    const hasForeign=every.some(p=>countryOf(p)!=='中国'),ctry=st.country==='__foreign__'&&hasForeign?st.country:'';
+    const all=every.filter(p=>(!show||kindOf.get(p.id)===show)&&(!ctry||countryOf(p)!=='中国'));
+    const LOOK=window.A5Look,menu=Boolean(st.menu);
+    const listOf=()=>LOOK.people({rows:all,find:st.find||'',at:st.page||0,size:6,turn:'data-party-page',esc,empty:every.length?'':'还没有合适又愿意来的熟人，先去街上认识几位吧。',
+      card:p=>'<label class="county-opt"><input type="checkbox" data-party-guest="'+esc(p.id)+'" '+(ids.includes(p.id)?'checked':ids.length>=5?'disabled':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>'+KINDS[kindOf.get(p.id)]+(countryOf(p)!=='中国'?' · '+esc(countryOf(p)):'')+' · '+kindName[kind(p)]+' · 熟悉度'+N().rapport(p.id)+'</small></span></label>'});
+    const ids=(st.ids||[]).filter(id=>every.some(p=>p.id===id));
     let lastPartyIds=[];try{const raw=JSON.parse(localStorage.getItem('a5.free.lastGuests')||'[]');if(Array.isArray(raw))lastPartyIds=raw.filter(id=>every.some(p=>p.id===id)).slice(0,5);}catch{}
     const tab=box&&(st.tab||(st.auto||f.on?'auto':'party'))==='auto'?'auto':'party',opened=st.open||['kinds'],x=fresh(),mineTypes=tab==='auto'?range(c.e,c.a,x):new Set();
     const fit=tab==='auto'?rows.filter(t=>t.ok&&fits(c.e,c.a,t.p)):[],match=fit.filter(t=>shared(c.e,[c.a,t.p],x).length),near=tab==='auto'?[...rows.filter(t=>t.kind==='spouse'&&adult(t.p)),...fit.filter(t=>t.kind!=='spouse'&&(t.kind!=='street'||f.picks.includes(t.p.id)))]:[],pp=Math.max(1,Math.ceil(near.length/6)),pk=Math.min(st.pk||0,pp-1),num=k=>match.filter(t=>t.kind===k).length;
@@ -340,15 +342,25 @@
     const play=no?'<p class="item-desc">'+esc(no)+'</p>':rs?(over?
         '<p class="a5-tg-line">'+(hits>=2?'气氛正好，没有人想先走。':'今晚聊得不错，不过也就到这儿了。')+'</p><p class="item-desc">读懂了 '+hits+' / 3 次</p><div class="a5-tg-list">'+(hits>=2?'<button type="button" data-party-end="stay"><strong>问问大家，愿不愿意留下</strong><small>愿意的留下，每人 +1</small></button>':'')+'<button type="button" data-party-end="home"><strong>道晚安</strong><small>不计次数</small></button></div>':
         '<p class="item-desc">'+GAMES[st.game].name+' · 第 '+(n+1)+' / 3 回合</p><p class="a5-tg-line">'+esc(rs[n].text)+'</p><div class="a5-tg-list">'+Object.entries(rs[n].picks).map(([k,v])=>'<button type="button" data-party-pick="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div>'):
-      '<p class="item-desc">先选客人（最多 5 位，已选 '+ids.length+' 位），再选游戏。每天一场。</p>'+(seen.length>1?'<label class="n2-label">对象类型<select data-party-show><option value="">全部</option>'+seen.map(k=>'<option value="'+k+'" '+(k===show?'selected':'')+'>'+KINDS[k]+'</option>').join('')+'</select></label>':'')+(countries.length>1?'<label class="n2-label">国家筛选<select data-party-country><option value="">全部国家</option>'+(hasForeign?'<option value="__foreign__"'+(ctry==='__foreign__'?' selected':'')+'>仅外籍客人</option>':'')+countries.map(x=>'<option value="'+esc(x)+'" '+(x===ctry?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>':'')+(all.length||lastPartyIds.length?'<div class="county-choices" style="margin:4px 0 6px">'+(all.length?'<button type="button" class="btn-subtle" data-party-quick'+(ids.length>=Math.min(3,all.length)?' disabled':'')+'>一键选满 '+Math.min(3,all.length)+' 位</button>':'')+(lastPartyIds.length?'<button type="button" class="btn-subtle" data-party-last>再约上次（'+lastPartyIds.length+' 位）</button>':'')+(ids.length?'<button type="button" class="btn-subtle" data-party-clear>清空已选</button>':'')+'</div>':'')+'<div class="a5-free-guests">'+(all.slice(page*6,page*6+6).map(p=>'<label class="county-opt"><input type="checkbox" data-party-guest="'+esc(p.id)+'" '+(ids.includes(p.id)?'checked':ids.length>=5?'disabled':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>'+KINDS[kindOf.get(p.id)]+(countryOf(p)!=='中国'?' · '+esc(countryOf(p)):'')+' · '+kindName[kind(p)]+' · 熟悉度 '+N().rapport(p.id)+'</small></span></label>').join('')||'<p class="item-desc">还没有合适又愿意来的熟人，先去街上认识几位吧。</p>')+'</div>'+
-      pager('data-party-page',page,pages)+
-      '<label class="n2-label">游戏<select data-party-choose>'+Object.entries(GAMES).map(([k,g])=>'<option value="'+k+'" '+(k===want?'selected':'')+'>'+g.name+' · '+g.note+'</option>').join('')+'</select></label><div class="a5-tg-list"><button type="button" data-party-game="'+want+'" '+(ids.length<GAMES[want].need||ids.length>5?'disabled':'')+'><strong>开始'+GAMES[want].name+'</strong><small>'+(ids.length<GAMES[want].need?'至少 '+GAMES[want].need+' 位客人':'已选 '+ids.length+' 位客人')+'</small></button></div>';
+      '<p class="item-desc">先选客人（最多 5 位，已选 '+ids.length+' 位），再选游戏。每天一场。</p>'+(ids.length?'<div class="a5-crowd">'+ids.map(id=>LOOK.chosen('data-party-drop',every.find(p=>p.id===id),esc)).join('')+'</div>':'')+(seen.length>1?LOOK.seg('data-party-show','对象',[['','全部'],...seen.map(k=>[k,KINDS[k]])],show,esc):'')+(hasForeign?LOOK.seg('data-party-country','国家',[['','不限'],['__foreign__','仅外籍客人']],ctry,esc):'')+(every.length?LOOK.search('data-party-find',st.find||'',esc,'搜姓名、职业或国家'):'')+(all.length||lastPartyIds.length?'<div class="county-choices" style="margin:4px 0 6px">'+(all.length?'<button type="button" class="btn-subtle" data-party-quick'+(ids.length>=Math.min(3,all.length)?' disabled':'')+'>一键选满 '+Math.min(3,all.length)+' 位</button>':'')+(lastPartyIds.length?'<button type="button" class="btn-subtle" data-party-last>再约上次（'+lastPartyIds.length+' 位）</button>':'')+(ids.length?'<button type="button" class="btn-subtle" data-party-clear>清空已选</button>':'')+'</div>':'')+'<div data-party-list>'+listOf()+'</div>'+
+      LOOK.nowCard('data-party-open',SEALS[want],'玩什么 · 至少 '+GAMES[want].need+' 位客人',GAMES[want].name,GAMES[want].note,menu,'换游戏')+
+      (menu?'<div class="a5-play-menu"><div class="a5-play-list">'+Object.entries(GAMES).map(([k,g])=>LOOK.row('data-party-choose="'+k+'"',SEALS[k],g.name,g.note+'（至少 '+g.need+' 位）',{on:k===want,tag:k===want?'已选':''})).join('')+'</div></div>':'')+
+      '<div class="a5-tg-list a5-party-go"><button type="button" data-party-game="'+want+'" '+(ids.length<GAMES[want].need||ids.length>5?'disabled':'')+'><strong>开始'+GAMES[want].name+'</strong><small>'+(ids.length<GAMES[want].need?'至少 '+GAMES[want].need+' 位客人':'已选 '+ids.length+' 位客人')+'</small></button></div>';
     const tabs=!box?'':'<div class="a5-free-tabs" role="group" aria-label="自由之夜">'+[['party','派对小游戏'],['auto','自由模式'+(f.on?' · 开':'')]].map(([k,v])=>'<button type="button" data-free-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</div>';
     body.innerHTML='<section class="a5-free">'+tabs+(tab==='party'?spouses:'')+'<p role="status" data-free-msg>'+esc(note)+'</p>'+(tab==='auto'?auto:'<h3>派对小游戏</h3>'+play+'<p class="item-desc">办过 '+c.r.total+' 场，一起留下 '+c.r.stays+' 次。每个人都满 18 岁，都是自己愿意来的。</p>')+'</section>';
     const live=()=>{const v=view();return body.isConnected&&v&&E().state===s&&v.day===c.day&&v.a.id===c.a.id;};
     const bind=(q,ev,fn)=>{for(const x of body.querySelectorAll(q))x[ev]=()=>{if(live())fn(x);};};
     const done=(r,next={})=>{if(r.ok)ui.renderAll();render(body,ui,r.msg,next);};
-    bind('[data-party-guest]','onchange',x=>render(body,ui,'',{tab,page,show,country:ctry,ids:x.checked?[...ids,x.dataset.partyGuest]:ids.filter(id=>id!==x.dataset.partyGuest)}));
+    const keepParty=(extra={})=>({tab,page:st.page,show,country:ctry,find:st.find,ids,...extra});
+    const people=()=>{
+      bind('[data-party-guest]','onchange',x=>render(body,ui,'',keepParty({ids:x.checked?[...ids,x.dataset.partyGuest]:ids.filter(id=>id!==x.dataset.partyGuest)})));
+      bind('[data-party-page]','onclick',x=>{st.page=+x.dataset.partyPage;redraw();});
+    };
+    const redraw=()=>{body.querySelector('[data-party-list]').innerHTML=listOf();people();};
+    people();
+    bind('[data-party-find]','oninput',x=>{st.find=x.value;st.page=0;redraw();});
+    bind('[data-party-drop]','onclick',x=>render(body,ui,'',keepParty({ids:ids.filter(id=>id!==x.dataset.partyDrop)})));
+    bind('[data-party-open]','onclick',()=>render(body,ui,'',keepParty({menu:!menu})));
     bind('[data-party-quick]','onclick',()=>{
       const picked=ids.map(id=>every.find(p=>p.id===id)).filter(Boolean);
       for(const cand of all){
@@ -356,13 +368,12 @@
         if(picked.some(p=>p.id===cand.id))continue;
         if(picked.every(p=>window.M3Experience.allowed(c.e,p,cand)))picked.push(cand);
       }
-      render(body,ui,'',{tab,page,show,country:ctry,ids:picked.map(p=>p.id)});
+      render(body,ui,'',keepParty({ids:picked.map(p=>p.id)}));
     });
-    bind('[data-party-last]','onclick',()=>render(body,ui,'已载入上次派对嘉宾名单。',{tab,page:0,show,country:ctry,ids:lastPartyIds}));
-    bind('[data-party-clear]','onclick',()=>render(body,ui,'',{tab,page,show,country:ctry,ids:[]}));
-    bind('[data-party-page]','onclick',x=>render(body,ui,'',{tab,ids,show,country:ctry,page:+x.dataset.partyPage}));
-    bind('[data-party-show]','onchange',x=>render(body,ui,'',{tab,ids,show:x.value,country:ctry}));
-    bind('[data-party-country]','onchange',x=>render(body,ui,'',{tab,ids,show,country:x.value}));
+    bind('[data-party-last]','onclick',()=>render(body,ui,'已载入上次派对嘉宾名单。',keepParty({page:0,find:'',ids:lastPartyIds})));
+    bind('[data-party-clear]','onclick',()=>render(body,ui,'',keepParty({ids:[]})));
+    bind('[data-party-show]','onclick',x=>render(body,ui,'',keepParty({show:x.dataset.freeplayPick,page:0})));
+    bind('[data-party-country]','onclick',x=>render(body,ui,'',keepParty({country:x.dataset.freeplayPick,page:0})));
     // 重画后保留展开的分组。
     const keep=(extra={})=>({tab:'auto',pk,open:[...body.querySelectorAll('[data-free-fold][open]')].map(d=>d.dataset.freeFold),...extra}),set=patch=>done(setup(patch),keep());
     bind('[data-free-tab]','onclick',x=>render(body,ui,'',{tab:x.dataset.freeTab}));
@@ -372,8 +383,8 @@
     bind('[data-free-only]','onchange',x=>set({only:x.checked}));
     bind('[data-free-rest]','onchange',x=>set({rest:Number(x.value)}));
     bind('[data-free-pp]','onclick',x=>render(body,ui,'',keep({pk:+x.dataset.freePp})));
-    bind('[data-party-choose]','onchange',x=>{want=x.value;render(body,ui,'',{tab,ids,page,show,country:ctry});});
-    bind('[data-party-game]','onclick',x=>{const r=party(c,x.dataset.partyGame,ids);if(typeof r==='string')return render(body,ui,r,{tab,ids,page,show,country:ctry});try{localStorage.setItem('a5.free.lastGuests',JSON.stringify(ids));}catch{}render(body,ui,'',{tab,ids,game:x.dataset.partyGame,picks:[]});});
+    bind('[data-party-choose]','onclick',x=>{want=x.dataset.partyChoose;render(body,ui,'',keepParty());});
+    bind('[data-party-game]','onclick',x=>{const r=party(c,x.dataset.partyGame,ids);if(typeof r==='string')return render(body,ui,r,keepParty());try{localStorage.setItem('a5.free.lastGuests',JSON.stringify(ids));}catch{}render(body,ui,'',{tab,ids,game:x.dataset.partyGame,picks:[]});});
     bind('[data-party-pick]','onclick',x=>render(body,ui,x.dataset.partyPick===rs[n].best?'说到了心坎上，大家靠得更近了。':'有点冷场，不过很快又笑开了。',{...st,ids,picks:[...st.picks,x.dataset.partyPick]}));
     bind('[data-party-end]','onclick',x=>done(finish(st.game,ids,st.picks,x.dataset.partyEnd==='stay'),{tab}));
     bind('[data-free-on]','onclick',()=>set({on:!mine}));

@@ -200,7 +200,7 @@
     if(play==='wish'){
       const w=wishOf(c),mates=wishMates(core,c);
       if(w)return {mount:true,going:true,text:'和'+name(w.peer)+'的清单，完成 '+Object.keys(w.done).length+' / '+w.open.length+'。',fixed:[w.peer]};
-      return mates.length?{mount:true}:{why:'需要年满 21 岁的现任伴侣或私密伴侣'};
+      return mates.length?{mount:true}:{why:'需要年满 18 岁的现任伴侣或私密伴侣'};
     }
     const why=innWhy(c);if(why)return {why};
     const t=window.A5Trip.away(c.a.id),s=innOf(c,t);
@@ -218,8 +218,8 @@
       const need=play==='blind'?2:1,short=st.ids.length<need?'再选 '+(need-st.ids.length)+' 位':'';
       if(play!=='role')return list(btn('start','','开始',short||PLAYS[play].note,Boolean(short)));
       const script=SCRIPTS[m.script]?m.script:'reunion',limit=LIMITS[m.limit]?m.limit:'talk',seen=scripts(c);
-      return '<label class="n2-label">剧本 · 演过 '+seen.length+' / '+Object.keys(SCRIPTS).length+'<select data-more-set="script">'+Object.entries(SCRIPTS).map(([k,s])=>'<option value="'+k+'" '+(k===script?'selected':'')+'>'+s.name+(seen.includes(k)?'（演过）':'')+'</option>').join('')+'</select></label>'+tip(SCRIPTS[script].set)+
-        '<label class="n2-label">说好界限<select data-more-set="limit">'+Object.entries(LIMITS).map(([k,v])=>'<option value="'+k+'" '+(k===limit?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+list(btn('start','','对好台词，开始',short||'三段戏，随时可以喊停',Boolean(short)));
+      return core.seg('data-more-set="script"','剧本 · 演过 '+seen.length+' / '+Object.keys(SCRIPTS).length,Object.entries(SCRIPTS).map(([k,s])=>[k,s.name+(seen.includes(k)?'（演过）':''),s.set]),script,esc)+
+        core.seg('data-more-set="limit"','说好界限',Object.entries(LIMITS),limit,esc)+list(btn('start','','对好台词，开始',short||'三段戏，随时可以喊停',Boolean(short)));
     }
     if(play==='dare'){
       const rs=dareRounds(c,ids);
@@ -248,7 +248,7 @@
       }
       const mates=wishMates(core,c),peer=mates.some(p=>p.id===m.peer)?m.peer:mates[0].id,mine=(m.mine||[]).filter(k=>WISHES[k]);
       const row=(attr,k,on,off)=>'<label class="county-opt"><input type="checkbox" '+attr+'="'+k+'" '+(on?'checked':'')+' '+(off?'disabled':'')+'><span>'+WISHES[k].name+'<small>'+(WISHES[k].close?'亲密':WISHES[k].home?'在家':'日常')+'</small></span></label>';
-      const head=mates.length>1?'<label class="n2-label">和谁一起写<select data-more-set="peer">'+mates.map(p=>'<option value="'+E(p.id)+'" '+(p.id===peer?'selected':'')+'>'+E(p.name)+'</option>').join('')+'</select></label>':tip('和'+E(name(peer))+'一起写。');
+      const head=mates.length>1?core.seg('data-more-set="peer"','和谁一起写',mates.map(p=>[p.id,p.name,'',window.A5Free?.face?.(p)]),peer,esc):tip('和'+E(name(peer))+'一起写。');
       if(!m.sent)return (Number(c.r.wishTotal)?tip('一起完成过 '+Number(c.r.wishTotal)+' 份清单。'):'')+head+'<h4>你的愿望 · '+mine.length+' / 3</h4><div class="a5-free-guests">'+Object.keys(WISHES).map(k=>row('data-more-mine',k,mine.includes(k),mine.length>=3&&!mine.includes(k))).join('')+'</div>'+list(btn('send','','写好了，交换清单',mine.length<3?'再选 '+(3-mine.length)+' 个':'看看对方写了什么',mine.length<3));
       const theirs=theirWishes(c,peer,mine),yes=(m.accept||[]).filter(k=>theirs.includes(k));
       return '<h4>'+E(name(peer))+'写的愿望</h4>'+tip('勾选你也愿意的。没勾的不会再问。')+'<div class="a5-free-guests">'+theirs.map(k=>row('data-more-accept',k,yes.includes(k))).join('')+'</div>'+list(btn('write','','都想好了，对一下答案','对方也会回应你的三个愿望')+btn('back','','改改我写的'));

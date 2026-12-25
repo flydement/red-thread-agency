@@ -104,7 +104,7 @@
     const stop=!c?'':c.why||(v.today?'今天在这里已经有过一章，明天再来。':!v.left?'今天到此为止，明天再继续。':c.value<v.need?word(c)+'达到 '+v.need+' 才能继续（当前 '+c.value+'）。':hurt);
     body.innerHTML='<div class="a5m-wrap" id="a5Affairs"><section class="a5m-hero">'+
       (list.length>1?'<label class="a5m-pick">谁去<select id="a5AffairLead">'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x===a?' selected':'')+'>'+esc(x.name+' · '+x.age+' 岁')+'</option>').join('')+'</select></label>':'')+
-      (mates.length>1?'<label class="a5m-pick">和谁<select id="a5AffairMate">'+mates.map(x=>'<option value="'+esc(x.key)+'"'+(x===c?' selected':'')+'>'+esc(x.person.name+' · '+x.label)+'</option>').join('')+'</select></label>':'')+
+      (mates.length>1?'<label class="a5m-pick">和谁<select id="a5AffairMate">'+mates.map(x=>'<option data-m3103-person="'+esc(x.person.id)+'" value="'+esc(x.key)+'"'+(x===c?' selected':'')+'>'+esc(x.person.name+' · '+x.label)+'</option>').join('')+'</select></label>':'')+
       (c?M().banner(a,c.person,word(c),c.value,c.label+' · 今天还可 '+v.left+' 章'):'<h3>街头艳遇</h3><p class="a5m-note">先在下面选一个地方，再认识一位在那里的人。</p>')+'</section>'+result+
       '<article class="a5m-story is-open"><header><strong>'+esc(p.title)+'</strong><small>'+(c?'第 '+(v.n+1)+' / 3 章':esc(p.name))+'</small></header>'+
       (c?'<i class="a5n-steps" role="presentation">'+p.chapters.map((_,i)=>'<b'+(i<v.n?' class="is-on"':'')+'></b>').join('')+'</i>'+

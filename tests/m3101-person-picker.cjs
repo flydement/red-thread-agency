@@ -26,7 +26,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.match(await picker.locator('option[value=b3101]').textContent(),/分组乙.*31 岁.*单身/);
   const pickDialog=p.locator('#m3103PortraitPicker');
   await p.locator('#n2ActorSelect + .m3103-picker-button').click();
-  assert.equal(await pickDialog.locator('[data-m3103-card]').count(),5,JSON.stringify({errors,open:await pickDialog.isVisible(),body:await pickDialog.textContent()}));
+  assert.equal(await pickDialog.locator('[data-m3103-card]').count(),6,JSON.stringify({errors,open:await pickDialog.isVisible(),body:await pickDialog.textContent()}));
   assert(await pickDialog.locator('[data-m3103-card] svg,[data-m3103-card] img').count()>=5);
   const pageBefore=Number((await pickDialog.locator('[data-m3103-status]').innerText()).match(/第 (\d+)/)[1]);
   const next=pickDialog.locator('[data-m3103-page="1"]'),delta=await next.isDisabled()?-1:1;
@@ -74,15 +74,15 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const a=root.querySelector('#anonymousGuaranteedPlan > summary'),b=root.querySelector('.m342-detail > summary');
     const text=node=>[getComputedStyle(node).fontSize,node.getBoundingClientRect().height];
     return {a:text(a),b:text(b),button:text(button),picker:text(document.querySelector('[data-anonymous-person] + .m3103-picker-button')),
-      overflow:root.scrollWidth>root.clientWidth+2,groups:document.querySelector('[data-anonymous-person]').querySelectorAll('optgroup').length,
-      short:[...document.querySelector('[data-anonymous-person]').options].find(x=>x.value==='b3101')?.textContent};
+      overflow:root.scrollWidth>root.clientWidth+2,groups:document.querySelector('select[data-anonymous-person]').querySelectorAll('optgroup').length,
+      short:[...document.querySelector('select[data-anonymous-person]').options].find(x=>x.value==='b3101')?.textContent};
   });
   assert.equal(details.a[0],details.b[0]);assert.equal(details.a[1],details.b[1]);assert(details.a[1]>=44);
   assert.equal(details.button[0],'15px');assert(details.button[1]>=44);assert(details.picker[1]>=44);assert(details.groups>=2);
-  await p.locator('[data-anonymous-person] + .m3103-picker-button').nth(1).click();
+  await p.locator('select[data-anonymous-person] + .m3103-picker-button').first().click();
   await pickDialog.locator('[data-m3103-search]').fill('分组乙');
   await pickDialog.getByRole('button',{name:/分组乙/}).click();
-  assert.equal(await p.locator('[data-anonymous-person]').nth(1).inputValue(),'b3101');
+  assert.equal(await p.locator('select[data-anonymous-person]').first().inputValue(),'b3101');
   assert.equal(details.short,'分组乙 · 男 31 岁');assert(!details.overflow);assert.deepEqual(errors,[]);console.log('PASS',width,height,'native grouping, filter retention, anonymous controls and matching fold sizes');await p.close();
  }
  }finally{await browser.close();}

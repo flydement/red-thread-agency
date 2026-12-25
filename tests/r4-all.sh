@@ -182,4 +182,10 @@ echo "Running wardrobe-expanded"
 node tests/wardrobe-expanded.cjs
 echo "Running a5-pact"
 node tests/a5-pact.cjs
+echo "Running a5-person-picker"
+node tests/a5-person-picker.cjs
+echo "Running m3101-person-picker"
+node tests/m3101-person-picker.cjs
+echo "Running m3198-shared-picker-gender"
+node tests/m3198-shared-picker-gender.cjs
 echo "ALL R4 PHASE 1-10, CROSS, PRIVACY, R4.22, R4.24 & R4.27 CHECKS PASSED"

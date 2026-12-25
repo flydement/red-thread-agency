@@ -1,6 +1,12 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.103。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.104。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+
+## A5.104 · 图文选单
+
+js/a5Look.js 是自由场、夜聚、派对小游戏和居家共用的界面：nowCard 当前选择，row 列表里的一项，seg 并排选项，people 加 search 找人。须在 a5Free.js 之前加载。搜索只重画名单，不重画输入框，免得打断拼音输入。
+
+原生下拉框选人一律由 js/m3103PortraitPicker.js 接管：选项值是人物编号时自动生效；值是关系编号时，给选项加 data-m3103-person。
 
 ## A5.103 · 伴侣约定
 

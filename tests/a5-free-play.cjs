@@ -1,5 +1,5 @@
 'use strict';
-// Free-play loops: 21+, explicit consent, pause reconfirm, and a refusal path.
+// Free-play loops: 18+, explicit consent, pause reconfirm, and a refusal path.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   const o=await page.evaluate(()=>{
    const e=GameEngine;e.enterSandbox('fresh');const s=e.state,F=A5FreePlay,o={};
    const mk=(id,name,g,age=28)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true,gender:g}),id,name,gender:g,age,job:'教师',orientation:'bisexual',status:'single',arrested:false,needsParentConfirm:false,countyHouseholdPressure:false,privateDailyIntimacyPreference:true,anonymousPreference:true,n2TalkPreference:true});
-   const me=mk('me','本人甲','M'),a=mk('a','友人乙','F'),b=mk('b','友人丙','F'),c=mk('c','友人丁','M'),young=mk('young','青年戊','F',19);
+   const me=mk('me','本人甲','M'),a=mk('a','友人乙','F'),b=mk('b','友人丙','F'),c=mk('c','友人丁','M'),young=mk('young','青年戊','F',17);
    s.members=[me,a,b,c,young];s.friends=[];s.dating=[];s.marriages=[];s.day=40;s.period=2;s.currentScene='nightclub';
    CountyChronicle.setAdults(e,true);N2.select(GameUI,'me');
    for(const p of [a,b,c,young]){N2.recognize(p);N2.gainRapport(p.id,50,{affection:false});}
@@ -192,18 +192,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.equal(o.phoneLater.ok,true,o.phoneLater&&o.phoneLater.msg);
   await page.evaluate(()=>{GameUI.closeModal?.();M3Desk.open('freeplay');});
   assert.match(await page.locator('.a5-freeplay').innerText(),/自由场/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/年满 21 岁/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/门外有人/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/秘密将露/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/换人重来/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/隔墙有耳/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/退房将至/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/双线撞期/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/规则中改/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/旁观改口/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/旧人同席/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/雨夜困场/);
-  assert.match(await page.locator('.a5-freeplay').innerText(),/电话亮了/);
+  assert.match(await page.locator('.a5-freeplay').innerText(),/年满 18 岁/);
+  // the plays sit in a menu that opens on request; its other groups are in the page but hidden
+  await page.locator('[data-freeplay-open]').click();
+  assert.match(await page.locator('.a5-freeplay').textContent(),/门外有人/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/秘密将露/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/换人重来/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/隔墙有耳/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/退房将至/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/双线撞期/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/规则中改/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/旁观改口/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/旧人同席/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/雨夜困场/);
+  assert.match(await page.locator('.a5-freeplay').textContent(),/电话亮了/);
   assert.deepEqual(errors,[]);
   console.log('PASS free play loops');
   console.log(JSON.stringify({companion:o.companion,tea:o.tea,street3:o.street3.msg}));

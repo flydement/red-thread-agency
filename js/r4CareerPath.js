@@ -210,7 +210,8 @@
    const visiblePaths=Object.entries(paths).filter(([,path])=>!path.adultOnly||showAdult);
    const visibleCats=categories.filter(cat=>!cat.adultOnly||showAdult);
    const pathCats=[...new Set(visiblePaths.map(([,path])=>path.cat))];
-   const shownJob=[pending?.path,selectedJob].find(id=>visiblePaths.some(([k])=>k===id))||(visiblePaths.find(([id,path])=>active?.path!==id&&eligible(c,path,id))||visiblePaths[0])[0];
+   const shownJob=[selectedJob,pending?.path].find(id=>visiblePaths.some(([k])=>k===id))||(visiblePaths.find(([id,path])=>active?.path!==id&&eligible(c,path,id))||visiblePaths[0])[0];
+   const look=window.A5Look,state=id=>active?.path===id?'当前岗位':pending?.path===id?'已申请':eligible(c,paths[id],id)?'可以申请':'未满足要求';
    const groupedCatalog=catalogByCategory(showAdult);
    const activeJobName=active?(active.job||paths[active.path].job):'';
    const activeSubj=active?subjectBonus(c.a,c.p,active.path):{matched:'',discount:0,wage:0};
@@ -223,7 +224,8 @@
    <div class="r486-row r491-identity"><strong>当前职业：${active?esc(activeJobName):esc(c.a.job||'未登记')+'（未加入本系统岗位）'}</strong><small>所属大类：${esc(catName(curCatId))}${active?' · '+stages[active.level]+' · 已完成 '+active.shifts+' 项岗位任务 · 行业经验 '+xp+' · 岗位日薪补贴 ¥'+wageBonus(c.a,c.p)+(activeSubj.matched?'（'+esc(activeSubj.matched)+'对口'+(activeSubj.wage?' +¥'+activeSubj.wage:'')+'）':''):' · 可投递下方岗位，或通过「其他职业」保留当前职业直接加入职业生涯。'}</small>${promoGap?`<small style="color:var(--accent-jade,#2d785a);font-weight:600">${esc(promoGap)}</small>`:''}</div>
    ${active?`<h4>今日岗位任务 · ${esc(task[0])}</h4><p class="item-desc">${v?.done?'今天工资已结算，下一游戏日再完成任务。':'选择合适做法，通过后结算当日正常工资及行业经验。'}</p><div class="r486-choices">${task[1].map((x,i)=>choice('shift',i,x,v?.done)).join('')}</div>${next<4?`<div class="r486-row"><strong>下一阶段：${stages[next]}</strong><small>${esc(promoGap)}</small><div class="r491-progress-pair"><div><small>岗位任务 ${Math.min(active.shifts,shiftMin[next])}/${shiftMin[next]}</small><progress value="${Math.min(active.shifts,shiftMin[next])}" max="${shiftMin[next]}"></progress></div><div><small>${xpMin[next]?'行业经验 '+Math.min(xp,xpMin[next])+'/'+xpMin[next]:'行业经验 · 无额外门槛'}</small><progress value="${xpMin[next]?Math.min(xp,xpMin[next]):1}" max="${xpMin[next]||1}"></progress></div></div><button class="btn-primary" data-r486-act="promote" ${active.shifts<shiftMin[next]||xp<xpMin[next]?'disabled':''}>申请${next===1?'转正':'晋升'}</button></div>`:'<p>已达到资深岗位级别。</p>'}${roleShortcuts(c,active)}`:''}
    <h4>招聘市场</h4><p class="item-desc">申请新岗位不影响已在职工作；接受录用时按原劳务市场规则收取换职费（同职业或「其他职业」保留原职业加入不收费），此前工资、经验和履历保留。</p>
-   <label>岗位<select data-r486-pick>${pathCats.map(cid=>`<optgroup label="${esc(catName(cid))}">${visiblePaths.filter(([,path])=>path.cat===cid).map(([id,path])=>`<option value="${id}" ${id===shownJob?'selected':''}>${esc(path.title)} · ${esc(path.job)}${active?.path===id?'（当前岗位）':pending?.path===id?'（已申请）':eligible(c,path,id)?'':'（未满足要求）'}</option>`).join('')}</optgroup>`).join('')}</select></label>
+   ${look.nowCard('data-r486-menu',esc(paths[shownJob].title[0]),'想看的岗位',esc(paths[shownJob].title),esc(paths[shownJob].job)+' · '+esc(state(shownJob)),false,'换岗位')}
+   <div class="a5-play-menu" data-r486-list hidden>${pathCats.map(cid=>`<p class="a5-play-group">${esc(catName(cid))}</p><div class="a5-play-list">${visiblePaths.filter(([,path])=>path.cat===cid).map(([id,path])=>look.row(`data-r486-pick="${id}"`,esc(path.title[0]),esc(path.title),esc(path.job)+' · '+esc(state(id)),{on:id===shownJob})).join('')}</div>`).join('')}</div>
    <label>搜索岗位<input type="search" data-r486-search placeholder="岗位、职业分类" autocomplete="off"></label>
    <div class="r486-jobs">${visiblePaths.map(([id,path])=>{
      const isCur=active?.path===id;
@@ -242,11 +244,12 @@
    const filterJobs=()=>{
      const q=(searchEl?.value||'').trim().toLowerCase();
      for(const node of body.querySelectorAll('[data-r486-job]')){
-       node.hidden=q?!node.textContent.toLowerCase().includes(q):node.dataset.r486Job!==pickEl.value;
+       node.hidden=q?!node.textContent.toLowerCase().includes(q):node.dataset.r486Job!==shownJob;
      }
    };
-   const pickEl=body.querySelector('[data-r486-pick]');
-   pickEl.onchange=()=>{if(!valid())return;selectedJob=pickEl.value;prefSet('a5.career.job',selectedJob);searchEl.value='';filterJobs();};
+   const menuEl=body.querySelector('[data-r486-menu]'),listEl=body.querySelector('[data-r486-list]');
+   menuEl.onclick=()=>{listEl.hidden=!listEl.hidden;menuEl.setAttribute('aria-expanded',String(!listEl.hidden));menuEl.querySelector('em').textContent=listEl.hidden?'换岗位':'收起';};
+   body.querySelectorAll('[data-r486-pick]').forEach(b=>b.onclick=()=>{if(!valid())return;selectedJob=b.dataset.r486Pick;prefSet('a5.career.job',selectedJob);render(body,ui);});
    searchEl.oninput=()=>{if(valid())filterJobs();};
    const catFold=body.querySelector('#r486CatalogFold');
    catFold?.addEventListener('toggle',()=>{catalogOpen=catFold.open;prefSet('a5.career.catalogOpen',catalogOpen?'1':'0');});

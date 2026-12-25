@@ -16,7 +16,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const seed=(more=()=>{})=>{
     e.enterSandbox('fresh');const s=e.state;CountyChronicle.setAdults(e,true);
     const me=mk('me','本人甲','M');s.members=[me];for(let i=0;i<12;i++)s.members.push(mk('p'+i,'友人'+i,i%2?'M':'F'));
-    const young=mk('young','青年戊','F');young.age=19;s.members.push(young);
+    const young=mk('young','青年戊','F');young.age=17;s.members.push(young);
     s.friends=[];s.dating=[];s.marriages=[];s.day=40;s.period=2;s.currentScene='nightclub';N2.select(GameUI,'me');
     for(const x of s.members.slice(1)){N2.recognize(x);N2.gainRapport(x.id,50,{affection:false});}
     const p=N2.profile('me');p.energy=90;p.energyDay=40;p.personalBalance=5000;p.r4Housing88={home:'apartment',mode:'own',start:1,upgrades:{},lastRecovery:0};
@@ -27,7 +27,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     GameUI.closeModal?.();M3Desk.open('freeplay');
    };
    const msg=()=>one('[data-freeplay-msg]').innerText;
-   const open=id=>{const x=one('[data-freeplay-play]');if([...x.options].find(v=>v.value===id).disabled)throw Error(id+' 不能选');x.value=id;x.onchange();};
+   const play=id=>{if(!one('[data-freeplay-play]'))one('[data-freeplay-open]').click();return one('[data-freeplay-play="'+id+'"]');};
+   const open=id=>{const x=play(id);if(x.disabled)throw Error(id+' 不能选');x.click();};
    const guests=n=>{for(let i=0;i<n;i++)all('[data-freeplay-guest]')[i].click();};
    const act=text=>{const list=all('[data-freeplay-go]'),x=list.find(v=>v.innerText.includes(text));if(!x)throw Error('没有按钮 '+text+'：'+list.map(v=>v.innerText));if(x.disabled)throw Error('不能点 '+x.innerText);x.click();return msg();};
    const again=()=>one('[data-freeplay-reconfirm]').click();
@@ -37,7 +38,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    for(const [id,n,text] of [['night',1,'请每个人确认'],['theatre',2,'开场'],['companion',1,'引荐'],['tea',0,'各自确认'],['morning',0,'再确认一次'],['move',0,'换到家里']]){seed();run(id,()=>{open(id);guests(n);act(text);});}
    seed();run('morningTea',()=>{open('morning');act('喝杯茶');},0);
    seed((s,p)=>{p.a5Trip={to:'sea',from:40,back:43,mate:'p0',log:[],night:0};});run('trip',()=>{open('trip');guests(1);act('第三人');});
-   seed();run('seatJoin',()=>{open('night');guests(1);const x=one('[data-freeplay-seat]');x.value='join';x.onchange();act('请每个人确认');o.crew=N2.profile('me').a5FreePlay.lastCrew.length;});
+   seed();run('seatJoin',()=>{open('night');guests(1);one('[data-freeplay-seat][data-freeplay-pick=join]').click();act('请每个人确认');o.crew=N2.profile('me').a5FreePlay.lastCrew.length;});
    seed();run('anon',()=>{open('anon');guests(2);act('坐下聊聊');one('[data-freeplay-tick]').click();act('升级');});
    seed();run('street',()=>{open('street');guests(2);act('记下这一街');});
    seed();run('late',()=>{open('late');guests(2);act('发出邀请');nextDay();open('late');one('[data-freeplay-tick]').click();act('记下今天到的人');act('只和已到的人');});
@@ -58,8 +59,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    seed();open('night');const ids=()=>all('[data-freeplay-guest]').map(x=>x.dataset.freeplayGuest);o.names=ids();one('[data-freeplay-page="1"]').click();o.names.push(...ids());
    o.faces=all('[data-freeplay-guest]').every(x=>x.parentElement.querySelector('.a5-face').innerHTML);
    one('[data-freeplay-page="0"]').click();guests(4);o.full=all('[data-freeplay-guest]').filter(x=>!x.checked).every(x=>x.disabled);
+   // 满 18 岁可以来；在读的 18–20 岁和未成年人不行
+   seed();const who=(age,job)=>{const p=e.state.members.find(x=>x.id==='young');Object.assign(p,{age,job});return A5FreePlay.free(p);};
+   o.age=[who(17,'教师'),who(18,'教师'),who(20,'店员'),who(18,'高中生'),who(20,'复读生'),who(21,'教师')];
+   // 搜索只换名单，已选的人不会丢
+   seed(s=>{s.members[7].name='江晚舟';s.members[7].job='花艺师';});open('night');one('[data-freeplay-guest]').click();const box=one('[data-freeplay-find=guest]'),type=v=>{const x=one('[data-freeplay-find=guest]');x.value=v;x.oninput();return ids();};
+   o.find=[type('晚舟'),type('花艺').length,one('[data-freeplay-find=guest]')===box,type('没有这个人').length,/没有找到/.test(one('[data-freeplay-list=guest]').innerText)];o.kept=one('[data-freeplay-drop]')?.dataset.freeplayDrop;
+   type('晚舟');one('[data-freeplay-guest]').click();o.two=[all('[data-freeplay-drop]').length,one('[data-freeplay-find=guest]').value];one('[data-freeplay-drop]').click();o.dropped1=all('[data-freeplay-drop]').length;
+   seed();open('doorbell');const other=one('[data-freeplay-find=other]');other.value='p';other.oninput();o.other=Boolean(other);
    return o;
   });
+  assert.deepEqual(o.age,[false,true,true,false,false,true]);
+  assert.deepEqual(o.find,[['p6'],1,true,0,true]);assert(o.kept);assert.deepEqual(o.two,[2,'晚舟']);assert.equal(o.dropped1,1);assert.equal(o.other,true);
+  await page.evaluate(()=>M3Desk.open('freeplay'));assert.equal(await page.locator('[data-freeplay-play]').count(),0,'closed until asked');
+  await page.locator('[data-freeplay-open]').click();await page.locator('[data-freeplay-tab="1"]').click();assert.equal(await page.locator('[data-freeplay-group]:visible').count(),1);
+  assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
+  await page.locator('[data-freeplay-play="walls"]').click();assert.match(await page.locator('[data-freeplay-open]').innerText(),/隔墙有耳/);
+  await page.locator('[data-freeplay-find]').first().fill('不存在');assert.match(await page.locator('[data-freeplay-list]').first().innerText(),/没有找到/);
   for(const [k,v] of Object.entries(o.runs)){assert.equal(v[0],'',k+' '+v[0]);assert.equal(v[1],v[2],k+' '+v[3]);}
   assert.equal(o.crew,3);assert.equal(o.exposed,'exposed');assert.equal(o.dropped,null);
   assert.match(o.tired[0],/精力/);assert.equal(o.tired[1],true);assert.equal(o.fee,4920);assert.equal(o.ledger,'gather');

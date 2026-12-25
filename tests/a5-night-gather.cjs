@@ -50,6 +50,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await page.evaluate(()=>{GameUI.closeModal?.();M3Desk.open('gather');});
   assert.match(await page.locator('.a5-gather').innerText(),/夜聚/);
   assert.match(await page.locator('.a5-gather').innerText(),/江边夜风/);
+  // 图文选单和搜索：场景点开才展开，搜索时已选的客人还在
+  assert.equal(await page.locator('[data-gather-scene]').count(),0);
+  await page.locator('[data-gather-guest]').first().click();assert.equal(await page.locator('[data-gather-drop]').count(),1);
+  const found=await page.evaluate(()=>A5NightGather.guests().at(-1).name);
+  await page.locator('[data-gather-find]').fill(found);assert.match(await page.locator('[data-gather-list]').innerText(),new RegExp(found));
+  await page.locator('[data-gather-find]').fill('没有这个人');assert.match(await page.locator('[data-gather-list]').innerText(),/没有找到/);assert.equal(await page.locator('[data-gather-drop]').count(),1);
+  await page.locator('[data-gather-open]').click();await page.locator('[data-gather-scene="tea"]').click();assert.match(await page.locator('[data-gather-open]').innerText(),/茶馆包间/);
+  for(const k of ['game','rotate','stay','talk']){await page.locator('[data-gather-play][data-freeplay-pick="'+k+'"]').click();assert.equal(await page.locator('[data-gather-play][aria-pressed=true]').getAttribute('data-freeplay-pick'),k);}
+  await page.locator('[data-gather-go="talk"]').click();assert.match(await page.locator('[data-gather-msg]').innerText(),/夜谈到这里|今晚没有人愿意过来/);// guests may decline
   assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
   assert.deepEqual(errors,[]);await page.close();
  }));console.log('PASS a5 night gather: scenes, friends, groups, gates, fee, rollback and reload');
