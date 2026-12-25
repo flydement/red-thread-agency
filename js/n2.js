@@ -973,7 +973,7 @@
   const tabLabels={matchboard:['红线牵线板','个人行动'],dossiers:['现场与档案','现场与来往'],marriages:['婚后与口碑','访问家庭'],manage:['经营与活动','待办与活动']};
   function select(ui,id){
     if(id&&!lookup(id))return;
-    if(id&&window.A5Residents?.canAct?.(E(),lookup(id))===false){ui.toast('沙盒主角年龄上限为 100 岁，请选择其他人物。','warn');return;}
+    if(id&&window.A5Residents?.canAct?.(E(),lookup(id))===false){ui.toast('沙盒未收藏人物年龄上限为 70 岁，收藏人物上限为 100 岁，请选择其他人物或先收藏。','warn');return;}
     document.getElementById('n2Welcome')?.remove();
     const s=E().state,d=data(),next=window.N2Town.locationFor(id,selectedId());
     if(id){data().actorId=id;data().actorName=lookup(id).name;}

@@ -2,7 +2,7 @@
 // A5.63 沙盒：人口与离开。人数上限、意外离世、搬离县城，以及没有选项的场景默认是否使用安全措施。
 // 全部只在测试档生效，默认都不改变原来的玩法；正式档既不读也不写。
 (() => {
-  const ui=window.GameUI,E=()=>window.GameEngine,LOG=20,PICKS=12,MAX=5000,PER=6,LEAD_MAX=100,NPC_MAX=105;
+  const ui=window.GameUI,E=()=>window.GameEngine,LOG=20,PICKS=12,MAX=5000,PER=6,FAV_MAX=100,NPC_MAX=71;
   const FULL='沙盒人数已到上限，不再新增邻居。可在沙盒工具箱「人口与离开」里调高。';
   const HOW={person:'个人搬离',family:'全家搬离',any:'随机'};
   const num=(v,max)=>Number.isSafeInteger(v)&&v>=0?Math.min(max,v):0;
@@ -104,7 +104,8 @@
 
   /* ---------- 长期人口循环：正常老化与空缺补充 ---------- */
   const naturalEnabled=e=>active(e)&&config(e).natural;
-  const canAct=(e,p)=>!active(e)||Number(p?.age)<LEAD_MAX;
+  const maxAge=(e,id)=>favorited(e,id)?FAV_MAX:NPC_MAX;
+  const canAct=(e,p)=>!active(e)||Number(p?.age)<maxAge(e,p?.id);
   function population(e){
     const s=e.state,all=new Map(),add=(p,slot,scene='')=>{
       if(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&!p.arrested&&
@@ -138,13 +139,13 @@
     if(!active(e))return {departed:0,added:0,handoff:false};
     const s=e.state,c=config(e),now=Math.floor(Math.max(0,s.day-1)/30);
     const periodDue=!handoffOnly&&c.natural&&c.lastNaturalMonth!==now;
-    const actorId=s.n2?.actorId;
+    const actorId=s.n2?.actorId,leadLimit=maxAge(e,actorId);
     if(!periodDue){
       if(!actorId)return {departed:0,added:0,handoff:false};
       const current=e.findCharacterTarget?.(actorId)?.char;
-      if(current&&current.age<LEAD_MAX)return {departed:0,added:0,handoff:false};
+      if(current&&current.age<leadLimit)return {departed:0,added:0,handoff:false};
     }
-    // 主角达到 100 岁时退出扮演，旧履历及子女仍保留，等待玩家选择新主角。
+    // 主角达到年龄上限（未收藏 70 岁以上 / 收藏 100 岁）时退出扮演，旧履历及子女仍保留，等待玩家选择新主角。
     const all=population(e),lead=all.find(row=>row.p.id===actorId);
     const done=[],slots=[];let handoff=false;
     const retire=(row,asLead=false)=>{
@@ -154,7 +155,7 @@
       done.push({day:s.day,kind:'natural',text:p.name+'（'+p.age+' 岁）自然离世，历史档案保留。'+(spouse?spouse.name+'以丧偶身份保留。':'')+(asLead?' 已结束主角扮演，请重新选择人物。':'')});
       slots.push(row);return true;
     };
-    if(lead?.p.age>=LEAD_MAX){
+    if(lead?.p.age>=leadLimit){
       const old={actorId:s.n2.actorId,actorName:s.n2.actorName,officeScene:s.n2.officeScene,currentScene:s.currentScene};
       delete s.n2.actorId;delete s.n2.actorName;delete s.n2.officeScene;s.currentScene='shop';
       if(retire(lead,true)){
@@ -165,12 +166,11 @@
     }
     if(periodDue){
       c.lastNaturalMonth=now;
-      // 复用原有月度年龄概率，105 岁及以上有序退出；旧大档每次最多 32 位，避免集中清空。
+      // 70 岁以上普通人物有序清退，收藏人物可保留至 100 岁；旧大档每次最多 32 位，避免集中清空。
       const limit=32;
-      for(const row of all.filter(x=>x.p.id!==actorId&&x.p.age>=71&&(!favorited(e,x.p.id)||x.p.age>=LEAD_MAX)).sort((a,b)=>b.p.age-a.p.age||a.p.id.localeCompare(b.p.id))){
+      for(const row of all.filter(x=>x.p.id!==actorId&&x.p.age>=maxAge(e,x.p.id)).sort((a,b)=>b.p.age-a.p.age||a.p.id.localeCompare(b.p.id))){
         if(done.length>=limit)break;
-        const rate=row.p.age>=(favorited(e,row.p.id)?LEAD_MAX:NPC_MAX)?1:1-Math.pow(1-(window.CountyChronicle?.deathRate?.(row.p.age)||0),months);
-        if(rate>=1||rate>0&&rng()<rate)retire(row);
+        retire(row);
       }
     }
     const added=replenish(e,slots);
@@ -180,7 +180,7 @@
       s.a5Residents=c;
       for(const r of done)e.addHandbook('自然离世',r.text);
       if(summary)e.addHandbook('人口自然循环',summary.text);
-      if(handoff)e.emit('toast',{type:'info',text:'主角已达到 100 岁并结束扮演。请重新选择人物。'});
+      if(handoff)e.emit('toast',{type:'info',text:'主角已达到 '+(lead?.p.age||leadLimit)+' 岁并结束扮演。请重新选择人物。'});
       else if(summary&&!e.fastForwarding)e.emit('toast',{type:'info',text:summary.text});
     }
     return {departed:done.length,added,handoff};
@@ -204,13 +204,13 @@
     el.innerHTML='<summary>人口与离开</summary><p role="status" class="item-desc" data-res-msg>'+esc(note)+'</p>'+
       '<h4>安全措施</h4><label class="county-opt"><input type="checkbox" data-res-guard '+(c.guard?'checked':'')+'> 默认使用安全措施<small>用于没有让你选择的场景，只影响次数记录</small></label>'+
       '<p class="item-desc">诊所绝育、药店避孕都算「使用安全措施」。天生绝育不算，按当次实际有没有用来记；同样不会怀孕。</p>'+
-      '<h4>长期人口循环</h4><label class="county-opt"><input type="checkbox" data-res-natural '+(c.natural?'checked':'')+'> 自然老化退出与补充新人<small>每月按年龄结算，105 岁及以上有序退出，空出的名额补充 20–45 岁成年人。仅沙盒生效；主角达到 100 岁须重新选择人物。</small></label>'+
+      '<h4>长期人口循环</h4><label class="county-opt"><input type="checkbox" data-res-natural '+(c.natural?'checked':'')+'> 自然老化退出与补充新人<small>每月按年龄结算，70 岁以上普通人物有序清退，空出的名额补充 20–45 岁成年人。仅沙盒生效；收藏人物可保留至 100 岁。</small></label>'+
       '<h4>人物数量</h4><label class="n2-label">人数上限（0 为不限）<input type="number" inputmode="numeric" min="0" max="'+MAX+'" step="1" data-res-cap value="'+c.cap+'"></label>'+
       '<p class="item-desc">现在 '+n.total+' 人：已登记 '+n.known.size+'，街上 '+n.street.size+'，今日来客 '+n.guests.size+'。到了上限时，街区优先保留原有路人，停止自动新增。已有登记人物不删除；子女出生、成年独立和沙盒手动生成人物仍不受限制。</p>'+
       part('death','意外离世','第二天生效。伴侣转为丧偶，未成年子女由另一位家长照顾')+
       part('move','搬离县城','第二天生效。离开的人不会再出现','<label class="n2-label">搬离方式<select data-res-how>'+Object.entries(HOW).map(([k,v])=>'<option value="'+k+'" '+(k===c.move.how?'selected':'')+'>'+v+'</option>').join('')+'</select></label><p class="item-desc">'+(
         {person:'个人搬离：主动分手、离婚，断绝全部关系，孩子留给另一位家长。',family:'全家搬离：夫妻带未成年子女一起走，不离婚；与其他人的关系全部结束。未婚的人独自搬走。',any:'每次在个人和全家之间随机。'}[c.move.how])+'</p>')+
-      '<p class="item-desc">只会发生在满 18 岁的人物身上。收藏主角不参与随机离世或搬迁；自然老化到 100 岁时进入历史档案。明确指定的人物仍按指定处理。做之前可以先存测试快照。</p>'+
+      '<p class="item-desc">只会发生在满 18 岁的人物身上。收藏人物不参与随机离世、搬迁及 70 岁清退，可自然保留至 100 岁后进入历史档案。明确指定的人物仍按指定处理。做之前可以先存测试快照。</p>'+
       (c.log.length?'<h4>最近记录</h4><ul class="a5-free-log">'+c.log.slice(0,6).map(r=>'<li><small>第 '+r.day+' 天</small>'+esc(r.text)+'</li>').join('')+'</ul>':'');
     const on=(q,ev,fn)=>{for(const x of el.querySelectorAll(q))x[ev]=()=>{if(el.isConnected&&active(E()))fn(x);};};
     const save=patch=>render(el,setup(patch).msg),val=x=>x.value.trim()===''?0:Number(x.value);
