@@ -52,7 +52,7 @@
     if(m==='angry')return {line:'上次等了你好久，我还没消气呢。',bonus:0,cut:3};
     if(m==='upset')return {line:'嗯……你来了。',bonus:0,cut:3};
     if(away&&Array.isArray(N().profile(a.id).keepsakes72)&&N().profile(a.id).keepsakes72.some(x=>x?.id===id&&x.k==='help'))
-      return {line:'你上次帮我的事，我一直记得。',bonus:4,cut:1};
+      return {line:'好久不见！你上次帮我的事，我一直记得。',bonus:4,cut:1};
     if(away)return {line:'好久不见！算算都有 '+(today()-seen)+' 天了。',bonus:3,cut:1};
     return {line:m==='happy'&&first?'看到你就高兴。':'',bonus:m==='happy'&&first?1:0,cut:1};
   }
