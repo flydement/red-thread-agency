@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const a={id:'a',age:30},p={personalBalance:500000};
+const s={day:1,n2:{actorId:'a',profiles:{'p:a':p}},members:[],friends:[],marriages:[],dating:[]};
+const e={state:s,isSandbox:()=>false};
+global.window={GameUI:{renderAll(){}},GameEngine:e,N2:{actor:()=>a,selectedId:()=>a.id,playable:()=>true,profile:()=>p},M3VenueInvites:{saveAction:(e,f)=>f()}};
+require('../js/a5County.js');
+const C=window.A5County,click=k=>C.act(C.context(),k);
+C.dawn(e);assert.equal(s.countyDay,undefined);
+click('toggle');s.day++;C.dawn(e);assert.equal(s.countyDay,2);
+e.isSandbox=()=>true;s.day++;C.dawn(e);assert.equal(s.countyDay,2);
+e.isSandbox=()=>false;

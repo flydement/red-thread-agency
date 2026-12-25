@@ -44,5 +44,34 @@
     }
     draw();
   }
-  window.A5County={open};
+  const events=[],eachOwner=[];
+  const list=x=>Array.isArray(x)?x:[];
+  function record(s,text){
+    s.countyNews=[{day:s.day,text},...list(s.countyNews)].slice(0,40);
+  }
+  function dawn(e){
+    const s=e.state;
+    if(s.countyDay===s.day)return;
+    if(s.countyAuto===true&&!e.isSandbox()){
+      s.countyDay=s.day;
+      for(const run of events)run(e,s);
+    }
+    if(!eachOwner.length)return;
+    for(const [key,p] of Object.entries(s.n2?.profiles||{})){
+      const r=p?.county65;
+      if(!key.startsWith('p:')||!r||typeof r!=='object'||r.day===s.day)continue;
+      r.day=s.day;
+      for(const run of eachOwner)run({e,s,p,r,id:key.slice(2),day:s.day});
+    }
+  }
+  commands.set('toggle',({s,e})=>{
+    if(e.isSandbox())return;
+    s.countyAuto=s.countyAuto!==true;
+    return s.countyAuto?'明早起街坊自主活动。':'已暂停，不影响已有记录。';
+  });
+  pages.push(['街坊生活',({s,e})=>e.isSandbox()?'沙盒请使用原有的「人物自主」设置。':
+    '<p>全县共用 · 默认关闭。启用后每日安排街坊工作和往来，随时可暂停。</p>'+
+    button('toggle',s.countyAuto?'暂停自主生活':'开启自主生活')+
+    list(s.countyNews).slice(0,8).map(n=>'<p>第 '+count(n?.day)+' 天 · '+esc(n?.text)+'</p>').join('')]);
+  window.A5County={open,dawn,act,context};
 })();

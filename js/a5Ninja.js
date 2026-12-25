@@ -8,6 +8,7 @@
   const lift=(o,old)=>{if(o&&old&&typeof old==='object')for(const k of STATS)if(Number.isFinite(old[k])&&old[k]>=0&&old[k]<=1e4&&Number.isFinite(o[k])&&o[k]<old[k])o[k]=old[k];};
   const note=(e,id,p,copies)=>{p.a5Ninja={day:e.state.day,own:take(p),body:take(copies[0])};};
   function dawn(e){
+    window.A5County?.dawn(e);
     const rows=Object.entries(e.state.n2?.profiles||{}).filter(([k,p])=>k.startsWith('p:')&&has(p));if(!rows.length)return 0;
     const roster=window.FamilyLife.roster(e);
     for(const [k,p] of rows){
