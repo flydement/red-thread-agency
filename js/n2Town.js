@@ -67,11 +67,11 @@
     const result=window.M3VenueInvites.saveAction(E(),()=>{
       if(sc.id==='shop'){
         const row=edit('shop');
-        row.teaOffset=(row.teaOffset||0)+1;
+        row.teaOffset=(row.teaOffset||0)+2;
         return {ok:true,msg:'换了个茶座，看看谁也在这里。'};
       }
-      E().refreshSceneCandidates(sc.id);
-      return {ok:true,msg:'沿街逛了一圈，又遇到了新面孔。'};
+      const out=E().refreshSceneCandidates(sc.id,{fresh:true});
+      return {ok:true,msg:out&&out.created===0?'当前沙盒人数已达上限，暂无新面孔可刷新。':'沿街逛了一圈，换了一批新面孔。'};
     },'存档未写入，休息片刻后重试；本次街景与茶座未改变。');
     ui.toast(result.msg,result.ok?'jade':'warn');
     if(result.ok){ui.world.rebuildEntities();ui.renderAll();}

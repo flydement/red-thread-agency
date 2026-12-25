@@ -1269,22 +1269,31 @@
       this.state.walkIns = walkIns;
     }
 
-    refreshSceneCandidates(sceneId) {
-      if (sceneId === 'shop') return;
+    refreshSceneCandidates(sceneId, opts = {}) {
+      if (sceneId === 'shop') return { created: 0, total: 0 };
       const sc = window.GAME_CONFIG.SCENES[sceneId];
-      if (!sc) return;
+      if (!sc) return { created: 0, total: 0 };
+      const fresh = Boolean(opts?.fresh);
       const isWeekend=window.R4TownSchedule?.enabled(this,sceneId)?window.R4TownSchedule.weekend(this):this.state.day%7>=5;
       const isGolden = sc.goldenPeriods.includes(this.state.period) || (sc.weekendHot && isWeekend);
       const count = (isGolden ? 4 : 3) + (window.A5Fair?.crowd(sceneId,this) || 0);
       const previous=this.state.sceneCandidates[sceneId]||[];
       const recentLooks=new Set(previous.map(p=>p.look?.templateId).filter(Boolean));
-      const list=window.R4TownSchedule?.retain(this,sceneId,previous,count)||[];
+      const list=fresh ? [] : (window.R4TownSchedule?.retain(this,sceneId,previous,count)||[]);
       const room=window.A5Residents?.room(this)??Infinity;
-      // Reuse existing candidates first whenever a cap is configured. The quota
-      // is additional unique people, not the number of occupied scene slots.
-      if(Number.isFinite(room))list.push(...window.A5Residents.stay(this,previous,list).slice(0,Math.max(0,count-list.length)));
+      let create = 0;
+      if (fresh) {
+        // 手动「寻访新面孔」：释放当前街区旧路人所占名额，不突破沙盒上限并全部换新
+        const reclaim = Number.isFinite(room) ? window.A5Residents.stay(this, previous, []).length : 0;
+        const budget = Number.isFinite(room) ? room + reclaim : Infinity;
+        create = Math.min(count, budget);
+      } else {
+        // Reuse existing candidates first whenever a cap is configured. The quota
+        // is additional unique people, not the number of occupied scene slots.
+        if(Number.isFinite(room))list.push(...window.A5Residents.stay(this,previous,list).slice(0,Math.max(0,count-list.length)));
+        create=Math.min(Math.max(0,count-list.length),room);
+      }
       const shown=new Set(list.map(p=>p.look?.templateId).filter(Boolean));
-      const create=Math.min(Math.max(0,count-list.length),room);
       for (let i = 0; i < create; i++) {
         const char=this.generateRandomCharacter(sceneId, { streetEncounter:true,scheduleStreet:true,
           skipLocalStreetCareer:shown.has(sc.localStreetCareer?.template) });
@@ -1294,6 +1303,7 @@
       window.FamilyLife.afterSceneRefresh(this,sceneId,list,previous);
       this.state.sceneCandidates[sceneId] = list;
       window.R4TownSchedule?.markRefreshed(this,sceneId);
+      return { created: create, total: list.length };
     }
 
     refreshAllSceneCandidates() {

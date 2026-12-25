@@ -133,8 +133,8 @@
           window.GameEngine.spawnDailyWalkIns(false);
           this.toast('在巷口派了红线传单，又有新街坊登门问询了 (-¥60)', 'jade');
         } else {
-          window.GameEngine.refreshSceneCandidates(s.currentScene);
-          this.toast('在街巷转了一圈，遇到了几位新面孔', 'jade');
+          const out = window.GameEngine.refreshSceneCandidates(s.currentScene, { fresh: true });
+          this.toast(out && out.created === 0 ? '当前沙盒人数已达上限，暂无新面孔可刷新' : '在街巷转了一圈，遇到了几位新面孔', out && out.created === 0 ? 'warn' : 'jade');
         }
         window.GameEngine.saveGame();
         this.world.rebuildEntities();
