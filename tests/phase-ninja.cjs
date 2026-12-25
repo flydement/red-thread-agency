@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const p={unspokenSecrets:['超强忍者'],bodyCare:{baseScore:830,history:[{gain:3}]}};
+const xp={bodyWear115:'9007199254740999'},e={state:{day:1,n2:{profiles:{'p:a':p}},m36Experience:{'p:a':xp}}};
+global.window={GameEngine:e,FamilyLife:{roster:()=>new Map()},N2:{actor:()=>({id:'a'}),setEnergy(){},energyCap:()=>100},M3VenueInvites:{saveAction:(e,f)=>f()}};
+require('../js/m3Body.js');require('../js/a5Ninja.js');
+const {M3Body:m,A5Ninja:n}=window;
+assert.equal(m.foundation('a'),0);
+assert.ok(n.rest(e,'a').ok);assert.equal(m.foundation('a'),830);
+assert.equal(p.bodyCare.history.length,1);assert.ok(!n.rest(e,'a').ok);
+xp.bodyWear115='9007199254741009';assert.equal(m.foundation('a'),820);
+e.state.day++;n.dawn(e);assert.equal(m.foundation('a'),830);

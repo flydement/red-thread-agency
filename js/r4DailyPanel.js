@@ -135,6 +135,11 @@
      card('calendar','个人周历',plan?.title||'暂无近期已确认行程','查看周历',()=>window.N2Life.open(ui,'calendar')),
      card('events','社区活动',events.length?`今日 ${events.length} 项，可查看报名与签到`:'今日暂无开放社区活动','查看活动',()=>navigate('manage')),
      card('route','街区走读',route?`${route.label} · ${route.visited.length}/${route.stops.length} 站`:'暂无路线','查看手账',()=>window.M3Desk.open('town')),
+     ...(window.A5Ninja?.has(p)?[card('ninjaRest','超强忍者 · 休息',p.ninjaRest===s.day?'今天已休息，过夜仍自动恢复':'每天一次，恢复身体损耗和状态','立即休息',()=>{
+       const result=window.A5Ninja.rest(E(),id);
+       if(result.ok){ui.closeModal();ui.renderAll();}
+       ui.toast(result.msg,result.ok?'jade':'warn');
+     })]:[]),
      card('health','休息与恢复',`精力 ${N().energyText(id)} · 健康 ${health?.overall??100} · 整洁 ${health?.overallCleanliness??100}`,'商业街',()=>window.N2Street.open(ui)),
      ...(bath?.needed&&!bath.blocked?[card('bath','整洁度恢复',bath.text,'前往澡堂',()=>N().isNearDeath(id)?window.N2Street.openShop(ui,'clinic'):window.N2Street.openShop(ui,'bathhouse'))]:[]),
      card('clinic','全身调理',`个人健康度 ${health?.overall??100}/100 · 华佗诊所`,'前往诊所',()=>window.N2Street.openShop(ui,'clinic')),

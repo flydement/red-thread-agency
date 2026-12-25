@@ -44,7 +44,7 @@
     }
     draw();
   }
-  const events=[],eachOwner=[];
+  const events=[];
   const list=x=>Array.isArray(x)?x:[];
   function record(s,text){
     s.countyNews=[{day:s.day,text},...list(s.countyNews)].slice(0,40);
@@ -55,13 +55,6 @@
     if(s.countyAuto===true&&!e.isSandbox()){
       s.countyDay=s.day;
       for(const run of events)run(e,s);
-    }
-    if(!eachOwner.length)return;
-    for(const [key,p] of Object.entries(s.n2?.profiles||{})){
-      const r=p?.county65;
-      if(!key.startsWith('p:')||!r||typeof r!=='object'||r.day===s.day)continue;
-      r.day=s.day;
-      for(const run of eachOwner)run({e,s,p,r,id:key.slice(2),day:s.day});
     }
   }
   commands.set('toggle',({s,e})=>{
@@ -88,8 +81,12 @@
   });
   events.push((e,s)=>{
     const ok=p=>available(s,p)&&p.n2OutingPreference!==false&&p.n2TalkPreference!==false;
-    const friends=list(s.friends).filter(f=>f&&!f.archived&&!f.pendingConfirmation&&f.familiarity<100&&Number.isFinite(f.familiarity)&&ok(f.male)&&ok(f.female));
-    const row=friends[s.day%friends.length];
+    const friends=list(s.friends);
+    let row;
+    for(let i=0;i<friends.length;i++){
+      const f=friends[(s.day+i)%friends.length];
+      if(f&&!f.archived&&!f.pendingConfirmation&&f.familiarity<100&&Number.isFinite(f.familiarity)&&ok(f.male)&&ok(f.female)){row=f;break;}
+    }
     if(row){
       row.familiarity=Math.min(100,row.familiarity+2);
       record(s,row.male.name+'和'+row.female.name+'相约散步，熟悉度 '+row.familiarity);
