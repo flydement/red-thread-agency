@@ -160,5 +160,19 @@
       '<p>家庭笔记 '+count(r.lessons)+' / 5 · 每天可记录一次。写满后可向首位已独立的成年子女传承经营等级，并转交 ¥1,000。每位家长一次。</p>'+
       (r.heir?'已传承':count(r.lessons)<5?r.lesson===day?'今天已记录':button('mentor','记录心得 · 精力 −5'):b?button('pass','传给'+esc(b.name)+' · ¥1,000'):'等待子女成年并独立。');
   }]);
+  const endings=[
+    ['山海来信','去过 4 个不同目的地',c=>window.A5Trip.been(c.p).size,4,'你把沿途的纪念品摆在窗台。每逢下雨，屋里就仿佛有了潮声。'],
+    ['满街灯火','两家有帮工的店，完成 3 级团队培训',c=>branches(c.p).length>=2?count(c.r.skill):0,3,'收摊时，两条街的伙计都来找你吃夜宵。你把明天的钥匙交给了他们。'],
+    ['街坊的老朋友','参加 12 次县城活动',c=>count(c.r.visits),12,'老街修好那天，大家在桥头留了个位置，等你一起拍合影。'],
+    ['家书有继','完成一次家庭传承',c=>Number(!!c.r.heir),1,'晚饭后，孩子翻开你的笔记，在末页写下了自己的第一行。']
+  ];
+  endings.forEach(([name,,progress,need],i)=>commands.set('end'+i,c=>{
+    if(c.r.endings?.[i]||progress(c)<need)return;
+    c.r.endings={...c.r.endings,[i]:c.day};
+    return '已收录「'+name+'」，仍可继续生活。';
+  }));
+  pages.push(['人生目标与结局',c=>endings.map(([name,hint,progress,need,text],i)=>
+    '<h4>'+name+'</h4>'+(c.r.endings?.[i]?'<p>第 '+count(c.r.endings[i])+' 天 · '+text+'</p>':
+      '<p>'+hint+' · '+Math.min(need,progress(c))+' / '+need+'</p>'+(progress(c)>=need?button('end'+i,'收录本章'):''))).join('')]);
   window.A5County={open,dawn,act,context};
 })();

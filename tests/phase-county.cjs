@@ -14,3 +14,5 @@ s.members=[a,b];s.n2.profiles['p:b']=q;
 window.N2.credit=(n,id)=>{assert.equal(id,'b');q.personalBalance+=n;return true};
 C.dawn(e);C.dawn(e);assert.equal(q.personalBalance,90);
 s.friends=[{male:b,female:{id:'c',age:23,name:'丙'},familiarity:99}];s.day++;C.dawn(e);assert.equal(s.friends[0].familiarity,100);
+p.county65.visits=11;click('end2');assert.ok(!p.county65.endings);
+p.county65.visits=12;click('end2');const date=s.day;s.day++;click('end2');assert.equal(p.county65.endings[2],date);

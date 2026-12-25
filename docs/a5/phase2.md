@@ -48,3 +48,5 @@
 - A5.77 家庭成长与传承 · js/a5County.js。版本、缓存与 Node 分步回归通过。
 
 - A5.78 新增目的地与旅途中可选的成年伴侣互动 · js/a5Trip.js、tests/phase-trip.cjs、tests/a5-trip.cjs。版本、缓存与 Node 分步回归通过。
+
+- A5.79 目标与多结局 · js/a5County.js、tests/phase-county.cjs。版本、缓存与 Node 分步回归通过。
