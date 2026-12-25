@@ -325,7 +325,7 @@ select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!imp
 /* 没有单独写字号的小字：不低于 12px */
 :where(#m3Board,#modalSheet,.a5-desk) small{font-size:max(12px,.8em)}
 /* A5.111 全自动人生悬浮控制框 */
-#a5AutoPlayFloat{position:fixed;right:16px;bottom:16px;z-index:46;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:6px 10px;border:1.5px solid #c9a45c;border-radius:16px;background:rgba(255,250,240,.96);box-shadow:0 8px 24px rgba(36,20,10,.26);backdrop-filter:blur(6px);color:#2c1a12}
+#a5AutoPlayFloat{position:fixed;right:16px;bottom:16px;z-index:120;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:6px 10px;border:1.5px solid #c9a45c;border-radius:16px;background:rgba(255,250,240,.96);box-shadow:0 8px 24px rgba(36,20,10,.26);backdrop-filter:blur(6px);color:#2c1a12}
 #a5AutoPlayFloat[hidden]{display:none!important}
 #a5AutoPlayFloat .a5-auto-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#c58b2b}
 #a5AutoPlayFloat.is-running .a5-auto-dot{background:#2d785a;box-shadow:0 0 0 4px rgba(45,120,90,.22);animation:a5AutoPulse 1.4s ease-in-out infinite}
