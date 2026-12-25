@@ -627,6 +627,7 @@
             this.restoreLegacyFriendApplications129();
             window.HouseholdRelations.migrateLegacyBirths(this);
             window.FamilyLife.hydratePregnancies(this);
+            window.N2Growth?.migrateLegacySubjects?.(this);
             for(const m of parsed.marriages)window.ChildCustody.attach(this,m);
             window.FamilyLife.syncScenes(this);
             this.backfillWeeklyDates();

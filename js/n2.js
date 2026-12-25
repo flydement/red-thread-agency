@@ -561,13 +561,13 @@
     const beauty=window.M3Beauty,selfChoice=beauty?.selfDescription(a.id);
     const selfLabel=selfChoice&&selfChoice!=='record'?beauty.selfLabels[selfChoice]:'';
     const history=(list,key)=>Array.isArray(list)&&list.length?list.slice(-10).map(row=>
-      `<li>${esc(typeof row==='string'?row:[row[key],row.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`).join(''):'<li>暂无变动记录</li>';
+      `<li>${esc(typeof row==='string'?row:[row[key],row.to].filter(Boolean).join(' → '))}${key==='edu'&&row?.subject?'（'+esc(row.subject)+'）':''}${row?.date?' · '+esc(row.date):''}</li>`).join(''):'<li>暂无变动记录</li>';
     const reopen=(next={})=>{if(actor()?.id===a.id)openOwnProfile(ui,{...opts,...next});};
     ui.openStandardModal({title:"我的档案 · "+a.name,themeCls:"n2-own-profile",viewKey:"n2-own-profile",body:`<div class="profile-modal-head"><div class="profile-modal-portrait">
         ${window.PortraitEngine.renderPortraitSVG(a,{mood:'calm',ignoreDivorce:!!marriage})}
       </div><div>
       <p>${esc(a.job)} · ${a.age} 岁 · ${status(a.id)} · ${esc(e.formatMarriageCount(a,!!marriage))}</p>
-      <p>学历：${esc(a.edu||'未登记')} · 街区：${esc(a.district||'未登记')} · 取向：${esc(orientationLabel)}</p>
+      <p>学历：${esc(a.edu||'未登记')}${a.studySubject?'（'+esc(a.studySubject)+'）':''} · 街区：${esc(a.district||'未登记')} · 取向：${esc(orientationLabel)}</p>
       <p class="item-desc">背景：${esc(a.nationality||'未登记')}${a.ethnicityTag&&a.ethnicityTag!=='本地'?' · '+esc(a.ethnicityTag):''}<span id="m390CurrentFaith">${a.faith?' · '+esc(a.faith):''}</span> · 本人偏好：${esc(ownBackground)}</p>
       ${adultOn&&privateHistory&&(window.A5AdultDesk?.ageOk?window.A5AdultDesk.ageOk(a):a.age>=18)?`<p class="item-desc n2-sex-exp-line"><span id="n2OwnExperienceCaption">${selfLabel?'性经历自述':'性经历'}：</span><br><strong id="n2OwnExperienceLine">${esc(selfLabel||privateHistory.label(a,e))}</strong></p>`:''}
       </div></div>
@@ -709,7 +709,7 @@
     const dossierBlock=(title,lines,empty)=>`<section class="n2-peer-record"><h3>${title}</h3>${
       lines?.length?`<ul>${lines.join('')}</ul>`:`<p class="item-desc">${empty}</p>`}</section>`;
     const history=(list,key)=>(Array.isArray(list)?list:[]).slice(-10).map(row=>
-      `<li>${esc(typeof row==='string'?row:[row?.[key],row?.to].filter(Boolean).join(' → '))}${row?.date?' · '+esc(row.date):''}</li>`);
+      `<li>${esc(typeof row==='string'?row:[row?.[key],row?.to].filter(Boolean).join(' → '))}${key==='edu'&&row?.subject?'（'+esc(row.subject)+'）':''}${row?.date?' · '+esc(row.date):''}</li>`);
     const activityGroups=adultOn&&window.ProfileActivityStats?.forPerson?window.ProfileActivityStats.forPerson(e,q.id):[];
     const activityHtml=activityGroups.length?`<section class="n2-peer-record n2-peer-activity"><h3>活跃与互动统计</h3>
       <dl>${activityGroups.map(g=>`<div><dt>${esc(g.label||g.title)}</dt><dd>${(g.items||[]).map(it=>

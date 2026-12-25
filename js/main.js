@@ -26,6 +26,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   recovery?.attachWarnings(engine);
   const boot = engine.loadOrNew();
   if(boot.error){recovery?.show(boot.error);return;}
+  window.N2Growth?.migrateLegacySubjects?.(engine);
 
   const canvas = document.getElementById('pixelCanvas');
   const world = new window.PixelWorld(canvas, {

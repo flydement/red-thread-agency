@@ -17,7 +17,8 @@
   });
   const wealthUpgradeCost={2:5000,3:15000,4:50000};
   const wealthDefaultSub={2:'稳定工薪有按揭',3:'全款房车无负担',4:'一线商业代言不断'};
-  const subjects=['计算机科学','数学','物理学','生物学','医学','工程学','经济学','法学','文学','教育学','艺术学','农学','性教育'];
+  const defaultSubject='社会学';
+  const subjects=[defaultSubject,'计算机科学','数学','物理学','生物学','医学','工程学','经济学','法学','文学','教育学','艺术学','农学','性教育'];
   const availableSubjects=a=>subjects.filter(x=>x!=='性教育'||(window.PrivateHistory?.grown?.(a)&&window.M3Experience?.enabled(E())));
   const rank=edu=>window.GAME_CONFIG.EDUCATION_TIERS.find(x=>x.edu===edu)?.rank??2;
   const certificates=p=>(Array.isArray(p.degrees82)?p.degrees82:[]).filter(x=>subjects.includes(x?.subject)&&rank(x.edu)>=3);
@@ -143,9 +144,61 @@
         c.educationHistory=[...(Array.isArray(c.educationHistory)?c.educationHistory:[]),
           {edu:course.from,to:course.to,subject,date,reason:'商业街进修结业'}].slice(-10);
         if(rank(c.edu)<target.rank)c.edu=course.to;
+        if(subject)c.studySubject=subject;
       }
       return {ok:true,msg:'已结业 · '+(subject?subject+' · ':'')+course.to+'。'};
     },'结业未保存，课程保留。');
+  }
+  function migrateLegacySubjects(e=E()){
+    const s=e?.state;if(!s)return 0;
+    let updated=0;
+    const profiles=s.n2?.profiles&&typeof s.n2.profiles==='object'?s.n2.profiles:null;
+    const roster=window.FamilyLife?.roster?.(e);
+    const allChars=[];
+    if(roster&&roster.size){
+      for(const copies of roster.values())for(const c of copies)if(c)allChars.push(c);
+    }else{
+      for(const c of (s.members||[]))if(c)allChars.push(c);
+      for(const c of (s.walkIns||[]))if(c)allChars.push(c);
+      for(const m of (s.marriages||[])){if(m?.male)allChars.push(m.male);if(m?.female)allChars.push(m.female);}
+    }
+    if(profiles){
+      for(const p of Object.values(profiles)){
+        if(!p||typeof p!=='object')continue;
+        if(p.educationProgram&&!p.educationProgram.subject){p.educationProgram.subject=defaultSubject;updated++;}
+        if(Array.isArray(p.degrees82)){
+          for(const x of p.degrees82){
+            if(x&&!x.subject&&rank(x.edu)>=3){x.subject=defaultSubject;updated++;}
+          }
+        }
+        if(!p.studySubject){
+          const first=certificates(p)[0]?.subject;
+          p.studySubject=first||defaultSubject;updated++;
+        }
+      }
+    }
+    const actorId=s.n2?.actorId;
+    for(const c of allChars){
+      if(Array.isArray(c.educationHistory)){
+        for(const h of c.educationHistory){
+          if(h&&typeof h==='object'&&!h.subject&&rank(h.to||h.edu)>=3){h.subject=defaultSubject;updated++;}
+        }
+      }
+      if(!c.id)continue;
+      const p=profiles?.['p:'+c.id]||(actorId===c.id?N()?.profile?.(c.id):null);
+      const subj=c.studySubject||p?.studySubject||defaultSubject;
+      if(rank(c.edu)>=3){
+        if(!c.studySubject){c.studySubject=subj;updated++;}
+        if(p){
+          if(!p.studySubject){p.studySubject=subj;updated++;}
+          if(!certificates(p).length){
+            p.degrees82=[{subject:p.studySubject,edu:c.edu,date:'原学历'}];
+            updated++;
+          }
+        }
+      }
+    }
+    return updated;
   }
   function currentText(a,group){
     const cfg=window.GAME_CONFIG,life=a.lifeAttrs||{};
@@ -200,5 +253,5 @@
     el.querySelector('#n2GrowthSalon').onclick=()=>window.N2Street.salon?.(ui);
     el.querySelector('#n2GrowthBack').onclick=()=>onBack?onBack():window.N2Street.shop(ui);
   }
-  window.N2Growth={open,options,apply,finish,subjects,availableSubjects,certificates,level};
+  window.N2Growth={open,options,apply,finish,subjects,defaultSubject,availableSubjects,certificates,level,migrateLegacySubjects};
 })();
