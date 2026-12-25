@@ -360,20 +360,29 @@
     return { ok: true, days: doneDays, totalActions, counts, handoff, msg };
   }
 
-  let idleTimer = null;
+  const SPEEDS = [
+    { label: '1x', ms: 1200 },
+    { label: '2x', ms: 600 },
+    { label: '4x', ms: 300 }
+  ];
+  let idleTimer = null, speedIdx = 0, activeRefresh = null, floatEl = null;
   function isIdleRunning() { return idleTimer !== null; }
+  function currentSpeed() { return SPEEDS[speedIdx] || SPEEDS[0]; }
   function stopIdle() {
     if (idleTimer !== null) { clearInterval(idleTimer); idleTimer = null; }
+    syncFloat();
   }
-  function startIdle(ui, refresh) {
-    stopIdle();
+  function startIdle(ui = window.GameUI, refresh) {
+    if (idleTimer !== null) { clearInterval(idleTimer); idleTimer = null; }
+    if (typeof refresh === 'function') activeRefresh = refresh;
     const e = E();
+    if (!e?.state || !N()?.actor?.()) { syncFloat(); return; }
     if (!config(e).enabled) setup({ enabled: true }, e);
     idleTimer = setInterval(() => {
       const eng = E();
       if (!eng?.state || !config(eng).enabled || !N()?.actor?.()) {
         stopIdle();
-        refresh?.();
+        activeRefresh?.();
         return;
       }
       const step = eng.advancePeriod('全自动挂机');
@@ -382,8 +391,110 @@
         ui?.toast?.('主角已到龄结束扮演，挂机已自动停止。', 'info');
       }
       ui?.renderAll?.();
-      refresh?.();
-    }, 1200);
+      activeRefresh?.();
+      syncFloat();
+    }, currentSpeed().ms);
+    syncFloat();
+  }
+  function cycleSpeed(ui = window.GameUI) {
+    speedIdx = (speedIdx + 1) % SPEEDS.length;
+    if (isIdleRunning()) startIdle(ui, activeRefresh);
+    else syncFloat();
+    return currentSpeed();
+  }
+
+  function ensureFloat() {
+    if (floatEl && floatEl.isConnected) return floatEl;
+    if (typeof document === 'undefined' || !document.body) return null;
+    floatEl = document.getElementById('a5AutoPlayFloat');
+    if (!floatEl) {
+      floatEl = document.createElement('aside');
+      floatEl.id = 'a5AutoPlayFloat';
+      floatEl.className = 'a5-auto-float';
+      floatEl.setAttribute('role', 'region');
+      floatEl.setAttribute('aria-label', '全自动人生悬浮控制');
+      floatEl.hidden = true;
+      floatEl.innerHTML = `<span class="a5-auto-dot" aria-hidden="true"></span>
+        <div class="a5-auto-meta"><strong data-auto-float-state></strong><small data-auto-float-sub></small></div>
+        <div class="a5-auto-btns">
+          <button type="button" class="btn-jade" data-auto-float-toggle></button>
+          <button type="button" class="btn-subtle" data-auto-float-speed title="切换挂机速度"></button>
+          <button type="button" class="btn-subtle" data-auto-float-open title="打开全自动人生设置">设置</button>
+          <button type="button" class="btn-subtle a5-auto-exit" data-auto-float-exit aria-label="关闭全自动人生" title="关闭全自动人生">✕</button>
+        </div>`;
+      document.body.appendChild(floatEl);
+      floatEl.querySelector('[data-auto-float-toggle]').addEventListener('click', () => {
+        const ui = window.GameUI;
+        if (isIdleRunning()) {
+          stopIdle();
+          ui?.toast?.('全自动人生已暂停，点击悬浮框「继续」可随时恢复。', 'info');
+        } else {
+          startIdle(ui, activeRefresh);
+          ui?.toast?.(`全自动人生已继续（${currentSpeed().label} 速度）。`, 'jade');
+        }
+        activeRefresh?.();
+      });
+      floatEl.querySelector('[data-auto-float-speed]').addEventListener('click', () => {
+        const sp = cycleSpeed(window.GameUI);
+        window.GameUI?.toast?.(`挂机速度已切换为 ${sp.label}`, 'info');
+      });
+      floatEl.querySelector('[data-auto-float-open]').addEventListener('click', () => {
+        window.M3Desk?.open?.('autoplay');
+      });
+      floatEl.querySelector('[data-auto-float-exit]').addEventListener('click', () => {
+        const e = E(), ui = window.GameUI;
+        stopIdle();
+        if (e?.state) setup({ enabled: false }, e);
+        syncFloat();
+        ui?.renderAll?.();
+        activeRefresh?.();
+        ui?.toast?.('已关闭全自动人生托管。', 'info');
+      });
+    }
+    return floatEl;
+  }
+
+  function syncFloat() {
+    const el = ensureFloat();
+    if (!el) return;
+    const e = E(), a = N()?.actor?.();
+    const c = e?.state ? config(e) : DEFAULT;
+    const running = isIdleRunning();
+    const show = Boolean(a && (c.enabled || running));
+    el.hidden = !show;
+    if (!show) return;
+    el.classList.toggle('is-running', running);
+    el.classList.toggle('is-paused', !running);
+    const stateEl = el.querySelector('[data-auto-float-state]');
+    const subEl = el.querySelector('[data-auto-float-sub]');
+    const toggleBtn = el.querySelector('[data-auto-float-toggle]');
+    const speedBtn = el.querySelector('[data-auto-float-speed]');
+    if (stateEl) stateEl.textContent = running ? '全自动中' : '已暂停';
+    if (subEl) subEl.textContent = `第${e.state.day}天 · ${a.name}`;
+    if (toggleBtn) {
+      toggleBtn.textContent = running ? '⏸ 暂停' : '▶ 继续';
+      toggleBtn.className = running ? 'btn-danger-subtle' : 'btn-jade';
+    }
+    if (speedBtn) speedBtn.textContent = currentSpeed().label;
+  }
+
+  function hookRenderSync() {
+    const ui = window.GameUI;
+    if (ui && typeof ui.renderAll === 'function' && !ui.renderAll._a5AutoFloatWrapped) {
+      const orig = ui.renderAll.bind(ui);
+      const wrapped = function (...args) {
+        const out = orig(...args);
+        syncFloat();
+        return out;
+      };
+      wrapped._a5AutoFloatWrapped = true;
+      ui.renderAll = wrapped;
+    }
+    syncFloat();
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(hookRenderSync, 0));
+    else setTimeout(hookRenderSync, 0);
   }
 
   function summary(e = E()) {
@@ -411,13 +522,13 @@
     ];
     body.innerHTML = `<section class="r486-career" id="a5AutoPlayPanel">
       <h3>全自动人生托管 · ${esc(a.name)}</h3>
-      <p class="item-desc">开启后，每次推进到新的一天都会像本人游玩一样自动完成工作、学习、恋爱、结婚、生子、离婚与状态兜底；也可以直接一键自动游玩多天或开启实时挂机。</p>
+      <p class="item-desc">开启后，每次推进到新的一天都会像本人游玩一样自动完成工作、学习、恋爱、结婚、生子、离婚与状态兜底；开启后屏幕下方会出现悬浮控制框，随时一键暂停、继续或调速。</p>
       ${note ? `<p class="item-desc" role="status" data-auto-msg style="color:var(--accent-jade,#2d785a);font-weight:600">${esc(note)}</p>` : '<p class="item-desc" role="status" data-auto-msg hidden></p>'}
       <div class="r486-row r491-identity">
-        <strong>当前状态：${c.enabled ? (running ? '🤖 实时挂机运行中' : '✅ 全自动托管已开启') : '⏸ 未开启'}</strong>
+        <strong>当前状态：${c.enabled ? (running ? `🤖 实时挂机运行中（${currentSpeed().label}）` : '✅ 全自动托管已开启（已暂停挂机）') : '⏸ 未开启'}</strong>
         <div class="county-choices" style="margin-top:6px">
           <button type="button" class="${c.enabled ? 'btn-subtle' : 'btn-primary'}" data-auto-master>${c.enabled ? '关闭全自动托管' : '🚀 一键开启全自动人生'}</button>
-          <button type="button" class="${running ? 'btn-danger-subtle' : 'btn-jade'}" data-auto-idle>${running ? '⏹ 停止实时挂机' : '▶ 开始实时挂机'}</button>
+          <button type="button" class="${running ? 'btn-danger-subtle' : 'btn-jade'}" data-auto-idle>${running ? '⏸ 暂停实时挂机' : '▶ 开始实时挂机'}</button>
         </div>
       </div>
       <div class="r486-row">
@@ -450,12 +561,14 @@
     </section>`;
 
     const valid = () => body.isConnected && E().state === e.state;
-    const redraw = (msg = '') => { if (valid()) render(body, ui, msg); };
+    const redraw = (msg = '') => { if (valid()) render(body, ui, msg); syncFloat(); };
+    activeRefresh = () => { if (valid()) render(body, ui); };
 
     body.querySelector('[data-auto-master]')?.addEventListener('click', () => {
       if (!valid()) return;
       if (c.enabled) stopIdle();
       const r = c.enabled ? setup({ enabled: false }, e) : enableAll(true, e);
+      syncFloat();
       ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
       ui.renderAll?.();
       redraw(r.msg);
@@ -466,13 +579,15 @@
         stopIdle();
         redraw('已暂停实时挂机。');
       } else {
-        startIdle(ui, () => redraw());
-        redraw('已开始实时挂机（每 1.2 秒推进一个时段），可随时点击停止。');
+        startIdle(ui, () => { if (valid()) render(body, ui); });
+        ui.closeModal?.();
+        ui.toast?.(`已开始实时挂机（${currentSpeed().label}），可通过悬浮框随时暂停或继续。`, 'jade');
       }
     });
     body.querySelector('[data-auto-today]')?.addEventListener('click', () => {
       if (!valid()) return;
       const r = runToday(e, { force: true });
+      syncFloat();
       ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
       ui.renderAll?.();
       redraw(r.msg);
@@ -483,6 +598,7 @@
         stopIdle();
         btn.disabled = true;
         const r = autoPlayDays(Number(btn.dataset.autoDays), e);
+        syncFloat();
         ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
         ui.renderAll?.();
         redraw(r.msg);
@@ -502,10 +618,11 @@
         redraw(r.msg);
       });
     }
+    syncFloat();
   }
 
   window.A5AutoPlay = Object.freeze({
     DEFAULT, config, setup, enableAll, runToday, autoPlayDays,
-    startIdle, stopIdle, isIdleRunning, summary, render
+    startIdle, stopIdle, isIdleRunning, cycleSpeed, syncFloat, summary, render
   });
 })();

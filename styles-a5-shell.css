@@ -324,3 +324,20 @@ select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!imp
 .a5-free-guests .county-opt>span:last-child{flex:1 1 0;min-width:0;text-align:left}
 /* 没有单独写字号的小字：不低于 12px */
 :where(#m3Board,#modalSheet,.a5-desk) small{font-size:max(12px,.8em)}
+/* A5.111 全自动人生悬浮控制框 */
+#a5AutoPlayFloat{position:fixed;right:16px;bottom:16px;z-index:46;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:6px 10px;border:1.5px solid #c9a45c;border-radius:16px;background:rgba(255,250,240,.96);box-shadow:0 8px 24px rgba(36,20,10,.26);backdrop-filter:blur(6px);color:#2c1a12}
+#a5AutoPlayFloat[hidden]{display:none!important}
+#a5AutoPlayFloat .a5-auto-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#c58b2b}
+#a5AutoPlayFloat.is-running .a5-auto-dot{background:#2d785a;box-shadow:0 0 0 4px rgba(45,120,90,.22);animation:a5AutoPulse 1.4s ease-in-out infinite}
+@keyframes a5AutoPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.18);opacity:.65}}
+#a5AutoPlayFloat .a5-auto-meta{display:grid;line-height:1.25;min-width:0}
+#a5AutoPlayFloat .a5-auto-meta strong{font-size:13px;white-space:nowrap}
+#a5AutoPlayFloat .a5-auto-meta small{font-size:12px;color:#6b5140;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:116px}
+#a5AutoPlayFloat .a5-auto-btns{display:flex;align-items:center;gap:5px;flex:none}
+#a5AutoPlayFloat .a5-auto-btns button{min-height:36px;padding:4px 9px;font-size:13px;white-space:nowrap;border-radius:10px}
+#a5AutoPlayFloat .a5-auto-btns .a5-auto-exit{min-width:34px;padding:4px 7px}
+@media(max-width:1100px){
+  #a5AutoPlayFloat{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--a5-dock,66px) + 10px);padding:5px 8px;gap:6px}
+  #a5AutoPlayFloat .a5-auto-meta small{max-width:92px}
+  #a5AutoPlayFloat .a5-auto-btns button{min-height:34px;padding:4px 8px;font-size:12px}
+}
