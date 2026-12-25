@@ -1798,9 +1798,10 @@
         }
 
         const baseDivorce=(m.monthsMarried||0)>=2?risk.monthlyDivorceChance:0;
-        const parentageDivorceChance=window.FamilyLife.parentageRisk?.(this,m)?.chance||0;
+        const freePact=window.A5Pact?.free(this,m);
+        const parentageDivorceChance=freePact?0:window.FamilyLife.parentageRisk?.(this,m)?.chance||0;
         const tpCount=(Array.isArray(m.outsideRelations)?m.outsideRelations:[]).reduce((acc,r)=>acc+Math.max(0,Math.floor(Number(r?.interactionCount)||0)),0);
-        const thirdPartyDivorceChance=window.N2Relations?.thirdPartyDivorceBonus?window.N2Relations.thirdPartyDivorceBonus(tpCount):0;
+        const thirdPartyDivorceChance=freePact?0:window.N2Relations?.thirdPartyDivorceBonus?window.N2Relations.thirdPartyDivorceBonus(tpCount):0;
         const totalDivorceChance=Math.min(0.95,baseDivorce+parentageDivorceChance+thirdPartyDivorceChance);
         const divorceRoll=(m.satisfaction>0&&totalDivorceChance>0)?Math.random():1;
         const lowCompatDivorce=divorceRoll<baseDivorce;
@@ -8186,6 +8187,7 @@
         || occMarAll.find(e => e.id === eventId);
       if (!m || !ev || this.isMarriageArchived(m)) return { ok: false };
       const ch = ev.choices[choiceIdx] || ev.choices[0];
+      if(ch.triggerDivorce&&ev.isAffairCrisis&&window.A5Pact?.free(this,m))return {ok:false,msg:'两人约定了各玩各的，不能拿婚外情当离婚理由，请选别的处理方式。'};
       if(ch.triggerDivorce){
         const valid=window.ChildCustody.validate(this,m,custody);
         if(!valid.ok)return valid;

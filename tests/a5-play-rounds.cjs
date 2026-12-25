@@ -301,11 +301,8 @@ assert.equal(R.choose('finish').ok,true);
 assert.match(state.a5AdultDesk.records['p:a'].rounds.current.result,/带伴侣同行完成/);
 
 state.day=31;
-assert.equal(R.startPact().ok,true);
-assert.equal(R.choose('propose',{pact:'talk'}).ok,true);
-assert.equal(state.a5AdultDesk.records['p:a'].pact.status,'active');
-assert.equal(R.stopPact().ok,true);
-assert.equal(state.a5AdultDesk.records['p:a'].pact.status,'stopped');
+// Partner agreements moved to A5Pact; tests/a5-pact.cjs covers them.
+assert.equal(R.startPact,undefined);
 
 state.day=32;
 assert.equal(R.startInteract('pair').ok,true);
@@ -817,7 +814,6 @@ assert.equal(R.startInteract('elderMeet').ok,false);
 assert.equal(R.startInteract('sameMeet').ok,false);
 assert.equal(R.startInteract('jobMeet').ok,false);
 assert.equal(R.startInteract('milkteaMeet').ok,false);
-assert.equal(R.startPact().ok,false);
 state.n2.actorId='a';
 
 const src=require('node:fs').readFileSync('js/a5PlayRounds.js','utf8');

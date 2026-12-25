@@ -40,7 +40,7 @@
   function react(eng,pair,married,partner,{kind,impact=12,method=null,rng=Math.random,exposedRowId}={}){
     if(!adult(partner))return null;
     if(married&&!method&&window.MarriageReconciliation?.pending(eng,pair))return {separated:false,forgiven:false,noImpact:false,pending:true};
-    const preference=mode(partner);
+    const preference=window.A5Pact?.free(eng,pair)?'easy':mode(partner);
     if(!method&&preference==='auto')return null;
     if(preference==='easy')return {separated:false,forgiven:true,noImpact:true};
     const [scale,odds]=profiles[preference];
@@ -216,7 +216,7 @@
     }
     if(kind==='sell_body'||kind==='body_feast'||kind==='fifty_shades'){
       if(typeof window.N2?.resolvePawnDisclosure!=='function')return {ok:false,msg:'暂无法处理该过往经历坦白。'};
-      const boostForgiven=extremeCharm(eng,ctx.actor)?(mode(ctx.partner)==='easy'||rng()<highForgiveness):undefined;
+      const boostForgiven=window.A5Pact?.free(eng,ctx.pair)?true:extremeCharm(eng,ctx.actor)?(mode(ctx.partner)==='easy'||rng()<highForgiveness):undefined;
       const pawnOut=window.N2.resolvePawnDisclosure(id,{rng,kind,boostForgiven});
       if(!pawnOut?.ok)return pawnOut||{ok:false,msg:'暂无法坦白该过往经历。'};
       charge();

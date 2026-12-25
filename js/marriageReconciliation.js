@@ -19,7 +19,7 @@
   const who=m=>m.male.id===m.exposureChoice.partnerId?m.male:m.female;
   function request(eng,m,partner,{kind,exposedRowId}={}){
     if(!active(eng,m)||![m.male.id,m.female.id].includes(partner?.id)||!Object.hasOwn(sources,kind))return false;
-    if(mode(partner)==='easy')return false;
+    if(mode(partner)==='easy'||kind!=='career'&&window.A5Pact?.free(eng,m))return false;
     if(!pending(eng,m)){
       m.exposureChoice={kind,partnerId:partner.id,day:eng.state.day,base:score(m.satisfaction),
         strict:mode(partner)==='strict',...(exposedRowId?{exposedRowId}:{})};

@@ -7,7 +7,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   const p=await b.newPage({viewport:{width,height}}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(10000);
   await p.route('https://fonts.googleapis.com/**',r=>r.abort());
-  await p.goto(process.env.BASE_URL||'http://127.0.0.1:9328/M3/',{waitUntil:'domcontentloaded'});
+  await p.goto(process.env.BASE_URL||'http://127.0.0.1:8768/',{waitUntil:'domcontentloaded'});
   const ids=await p.evaluate(()=>{
    const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,false);
    const make=(id,name)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true}),id,name,age:32,status:'single',mainTrait:'independent',n2TalkPreference:true});
@@ -18,7 +18,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    N2.select(GameUI,a.id);N2.profile(a.id).socialSkill=100;
    e.state.n2.profiles['p:'+a.id].dialogue=[{peer:b.id,day:e.state.day-1,scene:'market',seq:1,key:'daily',index:0,ask:'旧存档对话',say:'旧记录'}];
    N2.profile(a.id).dialogueNo=1;N2.recognize(b);N2.save();
-   N2Relations.open(GameUI,b);return {a:a.id,b:b.id,g:guest.id};
+   N2Relations.open(GameUI,b);return {a:a.id,b:b.id,g:guest.id,guest:JSON.stringify(guest)};
   });
   const active=()=>p.locator('#n2RelationshipPanel, #n2GuestPanel');
   const topic=k=>active().locator('[data-n2-say='+k+']');
@@ -52,9 +52,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.match(await active().locator('.m328-chat-rule').innerText(),/0\/2/);
   await topic('hometown').click();
   assert(await p.evaluate(({a,b})=>N2.rapport(a)>0&&GameEngine.state.n2.chatRounds.pairs[JSON.stringify([a,b].sort())]?.length===1,ids));
-  await p.evaluate(({a,g})=>{
+  await p.evaluate(({a,g,guest:saved})=>{
    const e=GameEngine;N2.select(GameUI,a);
-   e.state.currentScene='market';
+   // Street strangers may move on when the day changes, so bring this one back.
+   e.state.currentScene='market';e.state.sceneCandidates.market=[JSON.parse(saved)];
    const guest=N2Town.nearby().find(x=>x.id===g);
    if(!guest)throw Error('guest unavailable');
    N2.recognize(guest);N2.save();N2Talk.guest(GameUI,g);

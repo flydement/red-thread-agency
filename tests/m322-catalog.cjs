@@ -7,7 +7,7 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
  const page=await browser.newPage({viewport:{width,height}}),errors=[];
  page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://fonts.googleapis.com/**',r=>r.abort());
- await page.goto((process.env.BASE_URL||'http://127.0.0.1:9324')+'/M3/',{waitUntil:'domcontentloaded'});
+ await page.goto(process.env.BASE_URL||'http://127.0.0.1:8768/',{waitUntil:'domcontentloaded'});
  const actor=await page.evaluate(()=>{
   const e=GameEngine;e.enterSandbox('fresh');CountyChronicle.setAdults(e,true);
   const p={...e.generateRandomCharacter('park',{gender:'F',forceRandom:true,youngAdult:true}),age:32,status:'single'};
@@ -18,28 +18,35 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
  const btn=id=>page.locator('[data-n2-street='+id+']');
  const byArt=page.locator('[data-catalog-art] img');
  await btn('clothing').click();
- await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('[data-catalog-art] img')];return imgs.length===31&&imgs.every(i=>i.complete&&i.naturalWidth>0&&i.naturalHeight>0);});
- assert.equal(await byArt.evaluateAll(imgs=>new Set(imgs.map(i=>i.src)).size),31);
+ // Artwork is lazy: walk down the shop so that every picture really loads.
+ await byArt.evaluateAll(async imgs=>{for(const i of imgs){i.scrollIntoView();await i.decode().catch(()=>{});}});
+ await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('[data-catalog-art] img')];return imgs.length===36&&imgs.every(i=>i.complete&&i.naturalWidth>0&&i.naturalHeight>0);});
+ assert.equal(await byArt.evaluateAll(imgs=>new Set(imgs.map(i=>i.src)).size),36);
  const styleCheck=await page.locator('.m314-product img').evaluateAll(imgs=>{
   const style=i=>{const s=getComputedStyle(i);return [i.getBoundingClientRect().width,i.getBoundingClientRect().height,s.backgroundColor,s.padding,s.objectFit].join(',');};
-  return {same:new Set(imgs.map(style)).size===1,allSvg:imgs.every(i=>i.getAttribute('src').startsWith('data:image/svg+xml;'))};
+  return {same:new Set(imgs.map(style)).size===1,local:imgs.every(i=>/^(assets\/m3-catalog\/|data:image\/svg)/.test(i.getAttribute('src')))};
  });
- assert.deepEqual(styleCheck,{same:true,allSvg:true});
+ assert.deepEqual(styleCheck,{same:true,local:true});
  const shop=page.locator('#n2StreetPanel');
  assert(await shop.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
  await shop.locator('#m322ShopType').selectOption('consumable');
  await shop.locator('#m321ShopKind').selectOption('daily');
  assert.equal(await byArt.count(),14);
- await btn('buy-m322_hand-cream').click();
- assert(await shop.locator('.m322-shop-preview img').isVisible());
- assert.match(decodeURIComponent(await shop.locator('.m322-shop-preview img').getAttribute('src')),/data-product="hand-cream"/);
- await btn('clothing-confirm').click();
+ // Buying is one tap: the card shows its photograph, the price is paid and the item reaches the bag.
+ const buy=async(id,art)=>{
+  const card=shop.locator('.m314-product').filter({has:btn('buy-'+id)}),img=card.locator('img');
+  await img.scrollIntoViewIfNeeded().catch(()=>{});await page.waitForFunction(i=>i.complete&&i.naturalWidth>0,await img.elementHandle());assert(await img.isVisible());assert.match(await img.getAttribute('src'),new RegExp('assets/m3-catalog/(.*/)?'+art+'\\.webp$'));
+  const read=()=>page.evaluate(([id,actor])=>[N2.balance(actor,'personal'),N2Items.getCount(id,actor)],[id,actor]);
+  const price=Number((await btn('buy-'+id).innerText()).replace(/\D/g,'')),old=await read();assert(price>0);
+  await btn('buy-'+id).click();assert.deepEqual(await read(),[old[0]-price,old[1]+1]);
+ };
+ await buy('m322_hand-cream','hand-cream');
  await shop.locator('#m321ShopKind').selectOption('adult');
  assert.equal(await byArt.count(),6);
- await btn('buy-m322_personal-gel').click();await btn('clothing-confirm').click();
+ await buy('m322_personal-gel','personal-gel');
  await shop.locator('#m322ShopType').selectOption('equipment');
- assert.equal(await byArt.count(),11);
- await btn('buy-m322_eye-mask').click();await btn('clothing-confirm').click();
+ assert.equal(await byArt.count(),13);
+ await buy('m322_eye-mask','eye-mask');
  await btn('clothing-body').click();
  const body=page.locator('#m310Body'),part=id=>body.locator('.m310-part[data-m310-part='+id+']');
  await part('hands').click();await body.getByRole('button',{name:'使用',exact:true}).click();
@@ -87,10 +94,10 @@ for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
   return {paths,stats:N2.balance(id,'personal'),blocked:blocked.ok,capped:capped.ok,
     gel:N2Items.getCount('m322_personal-gel',id),cream:N2Items.getCount('m322_hand-cream',id)};
  },actor);
- assert(checks.paths.length>=2&&checks.paths.every(path=>decodeURIComponent(path).includes('data-product="travel-massager"')));
+ assert(checks.paths.length>=2&&checks.paths.every(path=>path.endsWith('/travel-massager.webp')));
  assert.deepEqual([checks.stats,checks.blocked,checks.capped,checks.gel,checks.cream],[9505,false,false,1,1]);
  assert.deepEqual(errors,[]);
- console.log('PASS',width,height,'31 unified retail illustrations, filters, checkout preview, effect, old equipment artwork, reload, mode and cap');
+ console.log('PASS',width,height,'36 unified retail illustrations, filters, one-tap purchase, effect, old equipment artwork, reload, mode and cap');
  await page.close();
 }
 }finally{await browser.close()}
