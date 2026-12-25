@@ -19,7 +19,9 @@
   const read=p=>{
     const r=p?.a5Fish&&typeof p.a5Fish==='object'?p.a5Fish:{},got={};
     for(const f of FISH){const n=r.got?.[f.id];if(Number.isSafeInteger(n)&&n>=f.min&&n<=f.max)got[f.id]=n;}
-    return {day:Number.isSafeInteger(r.day)?r.day:0,casts:Number.isSafeInteger(r.casts)?Math.max(0,Math.min(CASTS,r.casts)):0,got,prize:r.prize===true};
+    const num=v=>Number.isSafeInteger(v)&&v>0?v:0;
+    return {day:Number.isSafeInteger(r.day)?r.day:0,casts:Number.isSafeInteger(r.casts)?Math.max(0,Math.min(CASTS,r.casts)):0,got,prize:r.prize===true,
+      totalCaught:num(r.totalCaught),earned:num(r.earned),feast:Math.min(9,num(r.feast))};
   };
   function view(){
     const e=E(),a=N()?.actor();if(!a||!N().selectedId())return null;const p=N().profile(a.id),r=read(p),s=e.state;
@@ -44,21 +46,42 @@
     if(!Object.hasOwn(BAITS,bait)||!Array.isArray(moves)||moves.length!==3||moves.some(m=>!Object.hasOwn(MOVES,m)))return fail('这一竿还没钓完。');
     const cost=BAITS[bait].cost;if(N().balance(c.a.id,'personal')<cost)return fail('个人钱包余额不足 ¥'+cost+'。');
     const b=bite(c,bait),f=b.fish,hits=moves.filter((m,i)=>m===b.pulls[i][1]).length,ok=hits>=2,span=(b.cm-f.min)/(f.max-f.min),pay=ok?Math.round(f.price*(.7+.6*span)):0;
+    const isRare=ok&&f.price>=60;
     return window.M3VenueInvites.saveAction(c.e,()=>{
       if(!N().pay(cost,c.a.id,{source:'personal',ledger:'fish_cost'}))return fail('支付失败。');
       if(pay&&!N().credit(pay,c.a.id,{source:'personal',ledger:'fish_sale'}))return fail('个人钱包余额已达上限。');
       N().setEnergy(c.a.id,N().getEnergy(c.a.id)-ENERGY);
       const got={...c.r.got},fresh=ok&&!got[f.id],best=ok&&b.cm>(got[f.id]||0);if(best)got[f.id]=b.cm;
-      c.p.a5Fish={day:c.day,casts:c.used+1,got,prize:c.r.prize};
-      return {ok:true,caught:ok,fish:f.id,cm:b.cm,pay,msg:ok?'钓上一条 '+b.cm+' 厘米的'+f.name+'，卖了 ¥'+pay+'。'+(fresh?'鱼谱新增一种！':best?'破了自己的纪录！':''):'线一松，鱼跑了。看准它的动静再动手。'};
+      c.p.a5Fish={day:c.day,casts:c.used+1,got,prize:c.r.prize,
+        totalCaught:c.r.totalCaught+(ok?1:0),earned:c.r.earned+pay,feast:Math.min(9,c.r.feast+(isRare?1:0))};
+      return {ok:true,caught:ok,fish:f.id,cm:b.cm,pay,msg:ok?'钓上一条 '+b.cm+' 厘米的'+f.name+'，卖了 ¥'+pay+'。'+(fresh?'鱼谱新增一种！':best?'破了自己的纪录！':'')+(isRare?' 另留了一条鲜货可带回家加餐！':''):'线一松，鱼跑了。看准它的动静再动手。'};
     },'保存失败，这一竿不算，未扣费。');
+  }
+  function cookRare(){
+    const c=view();if(!c)return fail('先选择一位人物。');
+    if(c.r.feast<1)return fail('目前没有留下的稀有鲜鱼，钓到鳜鱼、大鲶鱼、河鳗或锦鲤即可获得。');
+    return window.M3VenueInvites.saveAction(c.e,()=>{
+      const beforeE=N().getEnergy(c.a.id),afterE=Math.min(100,beforeE+15);
+      N().setEnergy(c.a.id,afterE);
+      const notes=['精力 +'+(afterE-beforeE)];
+      const e=c.e,m=e.state.marriages?.find(r=>!e.isMarriageArchived(r)&&[r.male?.id,r.female?.id].includes(c.a.id));
+      const d=!m&&e.state.dating?.find(r=>[r.male?.id,r.female?.id].includes(c.a.id));
+      const row=m||d;
+      if(row){
+        const field=m?'satisfaction':'affection',was=Number.isFinite(row[field])?row[field]:50;
+        row[field]=Math.min(100,was+2);
+        if(row[field]>was)notes.push((m?'家庭满意度':'伴侣好感')+' +'+(row[field]-was));
+      }
+      c.p.a5Fish={...c.r,feast:c.r.feast-1};
+      return {ok:true,msg:'炖了一锅鲜掉眉毛的江鱼汤！'+notes.join(' · ')+'。'};
+    },'保存失败，鲜鱼未消耗。');
   }
   function claim(){
     const c=view();if(!c)return fail('先选择一位人物。');if(c.r.prize)return fail('奖励已经领过了。');
     if(Object.keys(c.r.got).length<FISH.length)return fail('鱼谱还没集齐。');
     return window.M3VenueInvites.saveAction(c.e,()=>{
       if(!N().credit(PRIZE,c.a.id,{source:'personal',ledger:'fish_sale'}))return fail('个人钱包余额已达上限。');
-      c.p.a5Fish={day:c.r.day,casts:c.r.casts,got:c.r.got,prize:true};return {ok:true,msg:'集齐整本鱼谱，钓友会送来 ¥'+PRIZE+'。'};
+      c.p.a5Fish={...c.r,prize:true};return {ok:true,msg:'集齐整本鱼谱，钓友会送来 ¥'+PRIZE+'。'};
     });
   }
   const summary=()=>{const c=view();return c?'鱼谱 '+Object.keys(c.r.got).length+' / '+FISH.length+(c.used<CASTS?' · 剩 '+(CASTS-c.used)+' 竿':' · 今日已收竿'):'';};
@@ -68,7 +91,8 @@
     const at=Object.hasOwn(SPOTS,c.spot),n=Object.keys(c.r.got).length,b=play&&!no?bite(c,play.bait):null,scene=id=>window.GAME_CONFIG.SCENES[id].shortName||SPOTS[id];
     body.innerHTML='<section class="a5-fish"><h3>江边垂钓</h3><p role="status" data-fish-msg>'+esc(note)+'</p>'+
       (b?'<p class="a5-tg-line">'+(play.moves.length?'':'咬钩了！')+b.pulls[play.moves.length][0]+'。</p><p class="item-desc">第 '+(play.moves.length+1)+' / 3 步 · 做对两步就能上岸</p><div class="a5-tg-list">'+Object.entries(MOVES).map(([k,v])=>'<button type="button" data-fish-move="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div>':
-        '<p class="item-desc">'+(at?SPOTS[c.spot]+' · 今天还剩 '+(CASTS-c.used)+' 竿 · 每竿精力 '+ENERGY:'能下竿的地方：'+Object.values(SPOTS).join('、')+'。')+'</p>'+
+        '<p class="item-desc">'+(at?SPOTS[c.spot]+' · 今天还剩 '+(CASTS-c.used)+' 竿 · 每竿精力 '+ENERGY:'能下竿的地方：'+Object.values(SPOTS).join('、')+'。')+(c.r.totalCaught?' · 累计上岸 '+c.r.totalCaught+' 条（¥'+c.r.earned.toLocaleString('zh-CN')+'）':'')+'</p>'+
+        (c.r.feast?'<div class="county-choices" style="margin:4px 0 6px"><button type="button" class="btn-subtle" data-fish-feast>🍲 鲜鱼加餐（存 '+c.r.feast+' 份 · 精力+15 / 伴侣+2）</button></div>':'')+
         (!at?'<div class="a5-tg-list">'+Object.keys(SPOTS).map(id=>'<button type="button" data-fish-go="'+id+'"><strong>去'+SPOTS[id]+'</strong><small>'+esc(scene(id))+'</small></button>').join('')+'</div>':
           no?'<p class="item-desc">'+esc(no)+'</p>':'<h4>选饵下竿</h4><div class="a5-tg-list">'+Object.entries(BAITS).map(([k,x])=>'<button type="button" data-fish-bait="'+k+'" '+(N().balance(c.a.id,'personal')<x.cost?'disabled':'')+'><strong>'+x.name+'</strong><small>¥'+x.cost+' · '+x.text+'</small></button>').join('')+'</div>'))+
       '<h4>鱼谱 · '+n+' / '+FISH.length+'</h4>'+(n===FISH.length&&!c.r.prize?'<button type="button" class="btn-primary" data-fish-prize>领取集齐奖励 ¥'+PRIZE+'</button>':'')+
@@ -78,7 +102,8 @@
     on('[data-fish-go]',x=>{const r=window.N2Town.travel(x.dataset.fishGo);if(r.ok)ui.renderAll();render(body,ui,r.ok?'到'+SPOTS[x.dataset.fishGo]+'了。':r.msg);});
     on('[data-fish-bait]',x=>render(body,ui,'',{bait:x.dataset.fishBait,moves:[]}));
     on('[data-fish-move]',x=>{const moves=[...play.moves,x.dataset.fishMove];if(moves.length<3)return render(body,ui,'',{bait:play.bait,moves});const r=land(play.bait,moves);if(r.ok)ui.renderAll();render(body,ui,r.msg);});
+    on('[data-fish-feast]',()=>{const r=cookRare();if(r.ok)ui.renderAll();render(body,ui,r.msg);});
     on('[data-fish-prize]',()=>{const r=claim();if(r.ok)ui.renderAll();render(body,ui,r.msg);});
   }
-  window.A5Fish=Object.freeze({FISH,SPOTS,BAITS,CASTS,read,view,bite,land,claim,summary,render});
+  window.A5Fish=Object.freeze({FISH,SPOTS,BAITS,CASTS,read,view,bite,land,cookRare,claim,summary,render});
 })();

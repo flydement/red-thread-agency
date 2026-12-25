@@ -39,16 +39,19 @@
     if(!energy.ok)return fail(energy.msg);
     if(n.getEnergy(actorId)<ENERGY)return fail('精力不足，做一单需要 '+ENERGY+' 点精力。');
     const hits=Number(order.cloth===cloth)+Number(order.colour===colour),p=n.profile(actorId);
+    const nextDone={...now.done,[index]:hits};
+    const perfectStreak=Object.keys(nextDone).length===ORDERS&&Object.values(nextDone).every(v=>v===2);
+    const totalPay=PAY[hits]+(perfectStreak?200:0),totalFame=FAME[hits]+(perfectStreak?2:0);
     const before=structuredClone(p),undo=()=>{for(const key of Object.keys(p))delete p[key];Object.assign(p,before);};
     try{
-      if(!n.credit(PAY[hits],actorId,{source:'personal',ledger:'craft75'}))throw Error('wallet');
+      if(!n.credit(totalPay,actorId,{source:'personal',ledger:'craft75'}))throw Error('wallet');
       n.spendEnergy(actorId,ENERGY,'工坊委托');
-      p.a5Workshop={fame:Math.min(99999,now.fame+FAME[hits]),total:now.total+1,day:now.day,done:{...now.done,[index]:hits}};
+      p.a5Workshop={fame:Math.min(99999,now.fame+totalFame),total:now.total+1,day:now.day,done:nextDone};
       if(n.save()===false)throw Error('save');
     }catch{undo();return fail('存档未写入，工钱、精力和名气均未变动。');}
     const was=level(now.fame),is=level(p.a5Workshop.fame);
-    return {ok:true,hits,msg:order.guest+['摇摇头：布料和颜色都不是我想要的。','点点头：差一点点就完全合心意了。','连声叫好：就是我想要的样子！'][hits]+
-      ' 工钱 +¥'+PAY[hits]+'，名气 +'+FAME[hits]+(is!==was?'，升为「'+is[1]+'」，套装定制享 '+(100-is[2]*100)/10+' 折。':'。')};
+    return {ok:true,hits,streak:perfectStreak,msg:order.guest+['摇摇头：布料和颜色都不是我想要的。','点点头：差一点点就完全合心意了。','连声叫好：就是我想要的样子！'][hits]+
+      ' 工钱 +¥'+totalPay+'，名气 +'+totalFame+(perfectStreak?'（🎉 今日三单全中 · 口碑爆单额外 +¥200、名气 +2）':'')+(is!==was?'，升为「'+is[1]+'」，套装定制享 '+(100-is[2]*100)/10+' 折。':'。')};
   }
   const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   function markup(actor){
@@ -57,7 +60,7 @@
     const pick=(i,kind,label,map)=>'<div class="a5k-pick" role="radiogroup" aria-label="'+label+'">'+Object.entries(map).map(([key,name])=>
       '<label class="a5k-chip"><input type="radio" name="a5k-'+kind+'-'+i+'" value="'+key+'"><span class="a5k-'+kind+'-'+key+'">'+name+'</span></label>').join('')+'</div>';
     return '<section class="county-plan a5k" id="a5Workshop"><h3>每日委托 · 今天还有 '+left+' 单</h3>'+
-      '<p class="item-desc">听客人的描述，选对布料和颜色。全对 ¥'+PAY[2]+'，对一样 ¥'+PAY[1]+'；每单 '+ENERGY+' 点精力。</p>'+
+      '<p class="item-desc">听客人的描述，选对布料和颜色。全对 ¥'+PAY[2]+'，对一样 ¥'+PAY[1]+'；今日三单全中触发「口碑爆单」额外奖 ¥200、名气 +2；每单 '+ENERGY+' 点精力。</p>'+
       '<p class="a5k-fame"><strong>'+now[1]+'</strong><progress max="'+(next?next[0]:r.fame||1)+'" value="'+r.fame+'"></progress><small>名气 '+r.fame+(next?' / '+next[0]+' 升为'+next[1]:' · 最高级')+
         (now[2]?' · 套装 '+(100-now[2]*100)/10+' 折':'')+'</small></p>'+
       orders(actor.id).map(o=>Object.hasOwn(r.done,o.index)?

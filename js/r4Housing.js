@@ -68,12 +68,29 @@
    const e=E(),s=e.state,a=N().actor();
    if(!a||N().selectedId()!==id||a.id!==id||!validDay(s.day)||!N().playable(a))return fail('当前角色不可用，请重新打开住所。');
    const p=N().profile(id),h=read(p),on=active(p,s.day);
-   if(!['rent','buy','upgrade','leave'].includes(kind))return fail('无效的住所操作。');
+   if(!['rent','buy','upgrade','upgradeAll','leave'].includes(kind))return fail('无效的住所操作。');
    const budget=window.R4LivingBudget?.read(p);
    if(['rent','buy'].includes(kind)&&budget?.enabled&&budget.costs.housing>0)return fail('请先将生活预算的住房支出设为 0，避免重复扣费。');
    if(kind==='leave'){
      if(!h||h.mode!=='rent')return fail('仅租住房可以提前退租，费用不退。');
      return window.M3VenueInvites.saveAction(e,()=>{delete p.r4Housing88;return {ok:true,msg:'已退租，剩余租金与升级不退款。'};},'保存失败，原住所未变。');
+   }
+   if(kind==='upgradeAll'){
+     if(!h||!on)return fail('需有有效住所才能添置家具。');
+     const nextUp={...h.upgrades};
+     let budgetLeft=p.personalBalance,spent=0,steps=0;
+     while(true){
+       const cands=Object.entries(furniture).filter(([k])=>(nextUp[k]||0)<maxLevel)
+         .map(([k,v])=>({k,cost:v.price*((nextUp[k]||0)+1)})).sort((a,b)=>a.cost-b.cost);
+       if(!cands.length||cands[0].cost>budgetLeft)break;
+       budgetLeft-=cands[0].cost;spent+=cands[0].cost;nextUp[cands[0].k]=(nextUp[cands[0].k]||0)+1;steps++;
+     }
+     if(!steps)return fail('当前余额不足以升级任意未满级家具，或全部家具已满级。');
+     return window.M3VenueInvites.saveAction(e,()=>{
+       if(!N().pay(spent,id,{source:'personal',ledger:'housing'}))return fail('支付失败。');
+       p.r4Housing88={...h,upgrades:nextUp};
+       return {ok:true,msg:'已一键升级 '+steps+' 级家具，共支出 '+money(spent)+'。'};
+     },'保存失败，金额与家具均未变动。');
    }
    if(kind==='upgrade'){
      if(!h||!on||!Object.hasOwn(furniture,key))return fail('需有有效住所才能添置家具。');
@@ -130,6 +147,18 @@
    }).join('');
    const furnitureTabs=`<div class="r488-cat-tabs" role="tablist" aria-label="家具分类"><button type="button" class="btn-subtle" data-r488-fcat="all" aria-pressed="${activeCat==='all'}">全部 (${totalFurnitureLv}/${maxTotalLevels})</button>${furnitureCategories.map(cat=>`<button type="button" class="btn-subtle" data-r488-fcat="${cat.id}" aria-pressed="${activeCat===cat.id}">${cat.name} (${catStats(cat.id)})</button>`).join('')}</div>`;
    const comfortRank=c=>c>=120?'临江豪邸':c>=70?'惬意名宅':c>=30?'温馨雅居':'初安小窝';
+   const bulkPlan=(()=>{
+     if(!on)return {steps:0,spent:0};
+     const sim={...h.upgrades};let bal=p.personalBalance,spent=0,steps=0;
+     while(true){
+       const cands=Object.entries(furniture).filter(([k])=>(sim[k]||0)<maxLevel)
+         .map(([k,v])=>({k,cost:v.price*((sim[k]||0)+1)})).sort((a,b)=>a.cost-b.cost);
+       if(!cands.length||cands[0].cost>bal)break;
+       bal-=cands[0].cost;spent+=cands[0].cost;sim[cands[0].k]=(sim[cands[0].k]||0)+1;steps++;
+     }
+     return {steps,spent};
+   })();
+   const bulkBar=bulkPlan.steps?`<div class="county-choices"><button type="button" class="btn-primary" data-r488-bulk="${bulkPlan.steps}" data-r488-bulk-cost="${bulkPlan.spent}">一键升级全部可买家具（+${bulkPlan.steps} 级 · ${money(bulkPlan.spent)}）</button></div>`:'';
    body.innerHTML=`<section class="r488-housing"><h3>我的住所 · ${ui.escapeAttr(a.name)}</h3>
    <p class="item-desc">个人钱包 · ${money(p.personalBalance)}。租住一次预付 7 天，不自动续租或借款；买房一次付款永久拥有，向更高档住房置换时按当时买入价的60%抵扣，家具随迁（不支持现金出售）。当前租住房可续租或购入同址，提前退租不退款。</p>
    <div class="r488-current r491-identity"><strong>${on?homes[h.home].name:h?'租期结束':'暂无已配置住所'}</strong><span>${on?(h.mode==='own'?'永久拥有':'剩余 '+(h.until-s.day)+' 天')+' · '+comfortRank(b.comfort):'不改变原存档状态或原有生活恢复'}</span><div class="r491-summary"><div><small>舒适度</small><b>${b.comfort}</b></div><div><small>夜间额外精力</small><b>+${b.energy+(on&&window.A5Home?.nightEnergy(h,s.day)||0)}</b></div><div><small>家具等级合计</small><b>${totalFurnitureLv}/${maxTotalLevels}</b></div></div><small>基础精力上限100，不治疗损伤或恢复耗尽状态。${on&&h.mode==='rent'?' 租期至第 '+(h.until-1)+' 天，续租7天 '+money(homes[h.home].rent)+'，不会自动扣费。':''}</small>${h?.mode==='rent'&&on?btn('leave','', '提前退租（不退款）'):''}</div>
@@ -137,12 +166,21 @@
    ${window.A5Home?.markup(ui,note)||''}
    ${a.age>=18?window.A5Rental?.markup(p,s.day)||"":" "}
    <details class="r488-fold" id="r488MarketFold" ${owned?'':'open'}><summary>${marketSummary}</summary><div class="r488-grid">${Object.entries(homes).map(([key,v])=>`<article><strong>${v.name}</strong><small>${v.desc}</small><small>舒适度 +${v.comfort} · 夜间精力 +${v.energy} · 日均租金 ${money(v.rent/7)} · 房价约合 ${(v.buy/(v.rent/7)/360).toFixed(0)} 年租金</small>${btn('rent',key,on&&h?.home===key?'续租7天 '+money(v.rent):'租7天 '+money(v.rent),blocked||h?.mode==='own'||on&&h.home!==key||p.personalBalance<v.rent)}${btn('buy',key,h?.mode==='own'&&v.buy>homes[h.home].buy?'置换补差 '+money(v.buy-tradeIn(h)):'买房 '+money(v.buy),blocked||(h?.mode==='own'?v.buy<=homes[h.home].buy:on&&h.home!==key)||p.personalBalance<v.buy-(h?.mode==='own'?tradeIn(h):0))}</article>`).join('')}</div></details>
-   <details class="r488-fold" id="r488FurnitureFold" ${furnitureFoldOpen?'open':''}><summary>添置家具 · ${totalFurnitureLv}/${maxTotalLevels}（${totalFurnitureLv>=maxTotalLevels?'已全部满级，展开查看':on?'点击展开选购与升级':'需先租住或购房'}）</summary><div class="r488-furniture-body">${furnitureTabs}${furnitureSections}</div></details></section>`;
+   <details class="r488-fold" id="r488FurnitureFold" ${furnitureFoldOpen?'open':''}><summary>添置家具 · ${totalFurnitureLv}/${maxTotalLevels}（${totalFurnitureLv>=maxTotalLevels?'已全部满级，展开查看':on?'点击展开选购与升级':'需先租住或购房'}）</summary><div class="r488-furniture-body">${bulkBar}${furnitureTabs}${furnitureSections}</div></details></section>`;
    window.A5Rental?.bind(body,ui,p,s.day,valid,msg=>render(body,ui,msg));
    window.A5Home?.bind(body,ui,valid,msg=>render(body,ui,msg));
    body.querySelector('[data-r488-budget]')?.addEventListener('click',()=>{if(valid())window.M3Desk.open('budget');});
    const fFold=body.querySelector('#r488FurnitureFold');
    fFold?.addEventListener('toggle',()=>{furnitureFoldOpen=fFold.open;prefSet('a5.housing.furnitureOpen',furnitureFoldOpen?'1':'0');});
+   const bulkBtn=body.querySelector('[data-r488-bulk]');
+   if(bulkBtn)bulkBtn.onclick=async()=>{
+     if(!valid())return;
+     const steps=bulkBtn.dataset.r488Bulk,spent=Number(bulkBtn.dataset.r488BulkCost)||0;
+     if(ui.confirmDialog&&!await ui.confirmDialog({title:'确认一键升级家具',message:`按价格从低到高批量升级 ${steps} 级家具，共支出 ${money(spent)}（使用个人钱包）。`}))return;
+     if(!valid())return;
+     bulkBtn.disabled=true;furnitureFoldOpen=true;prefSet('a5.housing.furnitureOpen','1');
+     const r=action(id,'upgradeAll','');ui.toast(r.msg,r.ok?'jade':'warn');if(valid())render(body,ui);
+   };
    for(const tab of body.querySelectorAll('[data-r488-fcat]'))tab.onclick=()=>{if(!valid())return;furnitureFoldOpen=true;prefSet('a5.housing.furnitureOpen','1');selectedFurnitureCat=tab.dataset.r488Fcat;render(body,ui,note);};
    for(const b of body.querySelectorAll('[data-r488-action]'))b.onclick=()=>{if(!valid())return;b.disabled=true;if(b.dataset.r488Action==='upgrade'){furnitureFoldOpen=true;prefSet('a5.housing.furnitureOpen','1');}const r=action(id,b.dataset.r488Action,b.dataset.r488Key);ui.toast(r.msg,r.ok?'jade':'warn');if(valid())render(body,ui);};
  }

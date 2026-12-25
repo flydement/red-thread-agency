@@ -20,7 +20,11 @@
     city:{name:'省城',price:600,keep:'一张剧院票根',stops:[
       {text:'高铁到站，地铁图看得人眼花。',choices:[['去逛博物馆','在一只唐代的陶马前站了很久。',{bond:3}],['去吃老字号','排了四十分钟队，汤包一咬就流汁。',{cost:50,energy:10}]]},
       {text:'晚上，老剧院有一场话剧。',choices:[['买票去看','散场后走了两站路，一直在聊结局。',{cost:80,bond:5}],['回酒店休息','二十八楼的夜景，看着看着就困了。',{energy:15}]]},
-      {text:'返程前还有半天。',choices:[['逛旧书店','找到一本小时候丢过的连环画。',{cost:25,bond:3}],['在公园长椅上发呆','难得什么都不用赶。',{energy:12}]]}]}
+      {text:'返程前还有半天。',choices:[['逛旧书店','找到一本小时候丢过的连环画。',{cost:25,bond:3}],['在公园长椅上发呆','难得什么都不用赶。',{energy:12}]]}]},
+    harbor:{name:'南洋海岛',price:880,keep:'南洋香薰贝壳盒',intl:true,stops:[
+      {text:'热带海风裹着椰香迎面扑来，港口停满白色帆船。',choices:[['坐玻璃船看珊瑚','水底的彩鱼成群掠过船底，两个人笑得像孩子。',{cost:80,bond:5}],['在椰林吊床吹风','喝完一整颗冰椰青，浑身倦意全消。',{cost:30,energy:16}]]},
+      {text:'傍晚的异国夜市亮起暖黄灯串，街头乐队正弹着吉他。',choices:[['逛手作香料摊','挑了一盒海岛香薰，摊主还送了一朵鸡蛋花。',{cost:45,bond:4}],['海边露天烧烤','海风里配着冰饮吃碳烤大虾，格外惬意。',{cost:70,energy:14}]]},
+      {text:'离岛前的清晨，海面像一面淡金色的镜子。',choices:[['拍一套海边合影','迎着朝阳按下快门，把这趟远行定格下来。',{bond:5}],['去海景咖啡馆慢坐','听着潮声写下几张明信片，慢悠悠准备返程。',{cost:35,energy:12}]]}]}
   };
   const profiles=()=>E()?.state?.n2?.profiles||{};
   const countNight=t=>Number.isInteger(t.night)?t.night:0;
@@ -89,8 +93,10 @@
       if(fx.energy){const was=N().getEnergy(c.a.id);if(fx.energy<0||was<100)N().setEnergy(c.a.id,fx.energy<0?was+fx.energy:Math.min(100,was+fx.energy));out.push('精力 '+(N().getEnergy(c.a.id)>=was?'+':'')+(N().getEnergy(c.a.id)-was));}
       const mate=c.trip.mate,q=mate&&N().lookup(mate),pair=partner(c.a.id);
       if(q&&fx.bond){
-        if(pair?.other.id===mate){const f=pair.married?'satisfaction':'affection',was=Number.isFinite(pair.row[f])?pair.row[f]:50;pair.row[f]=Math.min(100,was+fx.bond);out.push((pair.married?'满意度':'好感度')+' +'+(pair.row[f]-was));}
-        else out.push(q.name+'熟悉度 +'+N().gainRapport(mate,fx.bond,{affection:false}));
+        const intlBonus=PLACES[c.trip.to]?.intl&&q.nationality&&q.nationality!=='中国'&&q.nationality!=='本地'?2:0;
+        const delta=fx.bond+intlBonus;
+        if(pair?.other.id===mate){const f=pair.married?'satisfaction':'affection',was=Number.isFinite(pair.row[f])?pair.row[f]:50;pair.row[f]=Math.min(100,was+delta);out.push((pair.married?'满意度':'好感度')+' +'+(pair.row[f]-was)+(intlBonus?'（异国同行共鸣）':''));}
+        else out.push(q.name+'熟悉度 +'+N().gainRapport(mate,delta,{affection:false})+(intlBonus?'（异国同行共鸣）':''));
       }
       if(fx.cost)out.push('¥'+fx.cost);
       c.p.a5Trip={...c.trip,log:[...c.trip.log,{day:c.day,pick:n}]};
@@ -99,7 +105,29 @@
   }
   function archive(p,t,back){
     const q=t.mate&&N().lookup(t.mate);
-    p.a5Trips=[{to:t.to,from:t.from,back,mate:q?q.name:''},...history(p)].slice(0,30);delete p.a5Trip;
+    p.a5Trips=[{to:t.to,from:t.from,back,mate:q?q.name:'',gifted:''},...history(p)].slice(0,30);delete p.a5Trip;
+  }
+  function giftSouvenir(index,peerId){
+    const c=ctx();if(!c)return fail('请先选择当前人物。');
+    const rows=history(c.p),row=rows[index];
+    if(!row||row.gifted)return fail('这份伴手礼已经送过了。');
+    const q=N().lookup(peerId);
+    if(!q||q.id===c.a.id||!N().playable(q))return fail('请选择一位可赠送的对象。');
+    const pair=partner(c.a.id),isPartner=pair?.other.id===peerId;
+    if(!isPartner&&!N().known(peerId))return fail('需要先认识对方才能赠送伴手礼。');
+    return window.M3VenueInvites.saveAction(E(),()=>{
+      const next=rows.map((r,i)=>i===index?{...r,gifted:q.name}:r);
+      c.p.a5Trips=next;
+      let bonusText='';
+      if(isPartner){
+        const f=pair.married?'satisfaction':'affection',was=Number.isFinite(pair.row[f])?pair.row[f]:50;
+        pair.row[f]=Math.min(100,was+5);
+        bonusText=(pair.married?'满意度':'好感度')+' +'+(pair.row[f]-was);
+      }else{
+        bonusText='熟悉度 +'+N().gainRapport(peerId,5,{affection:false});
+      }
+      return {ok:true,msg:'把「'+PLACES[row.to].keep+'」送给了'+q.name+'（'+bonusText+'）。'};
+    },'保存失败，伴手礼未送出。');
   }
   // 提前返程随时可以，不退费；今天就算到家。
   function leave(){
@@ -122,7 +150,8 @@
     town:['石桥、河水和一排老屋','#d9c7a4','#8fb0ab','<path d="M0 70h60V44l20-14 20 14v26h36V40l22-14 22 14v30h140v24H0z" fill="#efe4cf"/><path d="M52 46l28-20 28 20zM128 42l30-20 30 20zM206 70l34-22 34 22z" fill="#5b4a42"/><path d="M196 104q44-46 88 0h-12q-32-30-64 0z" fill="#a69a88"/><rect y="100" width="320" height="50" fill="#6f9a99"/><path d="M60 122h54l-10 10H70z" fill="#4a3226"/><path d="M74 122q12-18 26 0z" fill="#2c1a12"/>'],
     sea:['海面上的太阳和沙滩','#ffcf9a','#7fb8cf','<circle cx="220" cy="62" r="20" fill="#fff0c2"/><rect y="68" width="320" height="50" fill="#4f93b3"/><path class="a5n-twinkle" d="M190 78h60M180 88h80M196 98h48" stroke="#ffe3ad" stroke-width="3"/><path d="M0 118q80-14 160 0t160 0v32H0z" fill="#f0d9a8"/><path d="M70 92h44l-8 10H78zM90 92V62l20 26z" fill="#fff8ea"/>'],
     hill:['云雾里的山和一间木屋','#cfdfe0','#8fae9a','<path d="M0 120L70 34l50 60 46-72 70 90 34-36 50 44v30H0z" fill="#5f8574"/><path d="M0 134l80-50 70 44 70-54 100 60v16H0z" fill="#3f6656"/><g fill="#fff" opacity=".75"><ellipse cx="70" cy="80" rx="60" ry="9"/><ellipse cx="236" cy="70" rx="70" ry="9"/></g><path d="M196 112h40v24h-40z" fill="#8d5a40"/><path d="M190 114l26-18 26 18z" fill="#4a3226"/><rect class="a5n-flicker" x="210" y="118" width="12" height="10" fill="#ffd98a"/>'],
-    city:['夜里的高楼和亮着的窗','#1b2547','#53598c','<path d="M0 60h40v90H0zM46 34h38v116H46zM92 70h44v80H92zM142 20h34v130h-34zM184 54h46v96h-46zM238 38h32v112h-32zM276 66h44v84h-44z" fill="#10162c"/><g class="a5n-twinkle" fill="#ffd98a">'+Array.from({length:42},(_,i)=>'<rect x="'+(6+(i%14)*22.4)+'" y="'+(78+Math.floor(i/14)*20)+'" width="6" height="8"/>').join('')+'</g>']
+    city:['夜里的高楼和亮着的窗','#1b2547','#53598c','<path d="M0 60h40v90H0zM46 34h38v116H46zM92 70h44v80H92zM142 20h34v130h-34zM184 54h46v96h-46zM238 38h32v112h-32zM276 66h44v84h-44z" fill="#10162c"/><g class="a5n-twinkle" fill="#ffd98a">'+Array.from({length:42},(_,i)=>'<rect x="'+(6+(i%14)*22.4)+'" y="'+(78+Math.floor(i/14)*20)+'" width="6" height="8"/>').join('')+'</g>'],
+    harbor:['南洋海岛椰林与帆船','#ff9f6e','#327794','<circle cx="246" cy="52" r="22" fill="#ffe7a3"/><rect y="82" width="320" height="68" fill="#2b7a98"/><path d="M0 120q90-18 180 0t140-6v36H0z" fill="#ecd29a"/><path d="M58 122l-6-48M52 74q-18-8-28 4M52 74q16-14 30-4M52 74q-12-20 4-24" stroke="#2f5e3e" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M180 96h52l-10 12h-32z" fill="#6b3d28"/><path d="M204 96V60l22 30z" fill="#fff7e6"/>']
   };
   const art=to=>{const [label,a,b,body]=PICS[to];return '<svg class="a5n-art" data-trip-art="'+to+'" viewBox="0 0 320 150" role="img" aria-label="'+label+'" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a5r-'+to+'" x2="0" y2="1"><stop stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient></defs><rect width="320" height="150" fill="url(#a5r-'+to+')"/>'+body+'</svg>';};
   function summary(){const c=ctx();if(!c)return '';const t=away(c.a.id);return t?'在'+PLACES[t.to].name+' · 第 '+t.back+' 天回':'去过 '+been(c.p).size+' / '+Object.keys(PLACES).length;}
@@ -144,11 +173,12 @@
   const nights=[
     ['窗前慢舞','对方笑着伸出手。你们关掉大灯，慢慢跳完一支舞。'],
     ['晚安吻','对方点点头，凑近吻了你。窗外的灯一盏盏熄了。'],
-    ['今晚各自休息','互道晚安，明天照常出发。']
+    ['今晚各自休息','互道晚安，明天照常出发。'],
+    ['阳台星空夜谈','在阳台吹着晚风聊了很久，彼此把藏在心里的话都说了出来。']
   ];
   function night(i){
     const c=ctx(),pair=evening(c);
-    if(!pair||c.trip.night===c.day||![0,1,2].includes(i))return fail('今晚没有可用的互动。');
+    if(!pair||c.trip.night===c.day||![0,1,2,3].includes(i))return fail('今晚没有可用的互动。');
     const {b,m,field}=pair;
     return window.M3VenueInvites.saveAction(E(),()=>{
       c.p.a5Trip={...c.trip,night:c.day};
@@ -168,21 +198,27 @@
     const c=ctx(),esc=ui.escapeAttr;if(!c){body.innerHTML='<p>满 18 岁的个人身份才能旅行。</p>';return;}
     const t=away(c.a.id),own=c.trip&&c.day<c.trip.back,s=E().state,list=t?[]:mates(),seen=been(c.p),rows=history(c.p);if(!list.some(p=>p.id===mate))mate='';
     const stop=own&&stopOf(c),done=own&&c.trip.log.some(r=>r.day===c.day),q=t?.mate&&N().lookup(t.mate);
+    const giftTargets=N().withRoster(()=>{
+      const pair=partner(c.a.id),love=pair?.other.id;
+      return N().people().filter(p=>p.id!==c.a.id&&N().playable(p)&&(p.id===love||N().known(p.id)))
+        .sort((x,y)=>(y.id===love)-(x.id===love)||N().rapport(y.id)-N().rapport(x.id)).slice(0,20);
+    });
     body.innerHTML='<section class="a5-trip"><p role="status" data-trip-msg>'+esc(note)+'</p>'+(t?
       '<h3>'+PLACES[t.to].name+' · 第 '+(c.day-t.from+1)+' / '+(t.back-t.from)+' 天</h3>'+art(t.to)+'<p class="item-desc">'+(q&&own?'和'+esc(q.name)+'同行 · ':'')+'第 '+t.back+' 天回到县城。旅途中不能上班、逛街和赴约。</p>'+
       (own?'<p class="a5-tg-line">'+stop.text+'</p>'+(done?'<p class="item-desc">今天玩过了，推进时段到明天继续。</p>':'<div class="a5-tg-list">'+stop.choices.map((x,i)=>'<button type="button" data-trip-pick="'+i+'"><strong>'+x[0]+'</strong><small>'+(x[2].cost?'¥'+x[2].cost:'')+'</small></button>').join('')+'</div>')+
         nightPanel(c,esc)+'<button type="button" class="btn-subtle" data-trip-home>提前返程（不退旅费）</button>':'<p class="item-desc">这趟由同伴安排行程。</p>'):
-      '<p class="item-desc">出发时付清旅费，每天玩一处，到日子自动回来。两次旅行之间休息 '+GAP+' 天。</p>'+
+      '<p class="item-desc">出发时付清旅费，每天玩一处，到日子自动回来。两次旅行之间休息 '+GAP+' 天。带回的纪念品可作为伴手礼送给伴侣或熟人。</p>'+
       '<label class="n2-label">和谁一起<select data-trip-mate><option value="">自己一个人</option>'+list.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===mate?'selected':'')+'>'+esc(p.name)+(partner(c.a.id)?.other.id===p.id?' · 伴侣':' · 熟悉度 '+N().rapport(p.id))+'</option>').join('')+'</select></label>'+
-      '<div class="a5-trip-grid">'+Object.entries(PLACES).map(([id,x])=>{const b=N().withRoster(()=>goBlock(id,mate));return '<article>'+art(id)+'<strong>'+x.name+(seen.has(id)?' <i>去过</i>':'')+'</strong><small>'+x.stops.length+' 天 · ¥'+cost(id,mate)+(b?' · '+esc(b):'')+'</small><button type="button" class="btn-primary" data-trip-go="'+id+'" '+(b?'disabled':'')+'>出发</button></article>';}).join('')+'</div>')+
-      '<h4>旅行纪念 · '+rows.length+'</h4>'+(rows.length?'<ul class="a5-tg-album">'+rows.slice(0,10).map(r=>'<li><small>第 '+r.from+'–'+r.back+' 天</small> '+PLACES[r.to].name+(r.mate?' · 和'+esc(r.mate):'')+' · '+PLACES[r.to].keep+'</li>').join('')+'</ul>':'<p class="item-desc">还没有出过远门。</p>')+'</section>';
+      '<div class="a5-trip-grid">'+Object.entries(PLACES).map(([id,x])=>{const b=N().withRoster(()=>goBlock(id,mate));return '<article>'+art(id)+'<strong>'+x.name+(seen.has(id)?' <i>去过</i>':'')+'</strong><small>'+x.stops.length+' 天 · ¥'+cost(id,mate)+(x.intl?' · 国际海岛':'')+(b?' · '+esc(b):'')+'</small><button type="button" class="btn-primary" data-trip-go="'+id+'" '+(b?'disabled':'')+'>出发</button></article>';}).join('')+'</div>')+
+      '<h4>旅行纪念 · '+rows.length+'</h4>'+(rows.length?'<ul class="a5-tg-album">'+rows.slice(0,10).map((r,idx)=>'<li><small>第 '+r.from+'–'+r.back+' 天</small> '+PLACES[r.to].name+(r.mate?' · 和'+esc(r.mate):'')+' · '+PLACES[r.to].keep+(r.gifted?' <small>（已赠给 '+esc(r.gifted)+'）</small>':(!t&&giftTargets.length?' <span class="a5-trip-gift"><select data-trip-gift-peer="'+idx+'" aria-label="选择伴手礼接收人">'+giftTargets.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select><button type="button" class="btn-subtle" data-trip-gift="'+idx+'">送伴手礼 +5</button></span>':''))+'</li>').join('')+'</ul>':'<p class="item-desc">还没有出过远门。</p>')+'</section>';
     const live=()=>body.isConnected&&E().state===s&&s.day===c.day&&N().actor()?.id===c.a.id;
     const run=(b,fn)=>{if(b)b.onclick=()=>{if(!live())return;b.disabled=true;const r=fn();if(r.ok)ui.renderAll();render(body,ui,r.msg,mate);const m=body.querySelector('[data-trip-msg]'),box=body.closest('.r4-standard-modal-body');if(m&&box)box.scrollTop+=m.getBoundingClientRect().top-box.getBoundingClientRect().top-10;};};
     const sel=body.querySelector('[data-trip-mate]');if(sel)sel.onchange=()=>{if(live())render(body,ui,'',sel.value);};
     for(const b of body.querySelectorAll('[data-trip-go]'))run(b,()=>start(b.dataset.tripGo,mate));
     for(const b of body.querySelectorAll('[data-trip-pick]'))run(b,()=>choose(Number(b.dataset.tripPick)));
     for(const b of body.querySelectorAll('[data-trip-night]'))run(b,()=>night(Number(b.dataset.tripNight)));
+    for(const b of body.querySelectorAll('[data-trip-gift]'))run(b,()=>{const idx=Number(b.dataset.tripGift);const peer=body.querySelector('[data-trip-gift-peer="'+idx+'"]')?.value||'';return giftSouvenir(idx,peer);});
     run(body.querySelector('[data-trip-home]'),leave);
   }
-  window.A5Trip=Object.freeze({PLACES,away,awayOn,block,mates,goBlock,start,choose,night,leave,settle,history,been,summary,render});
+  window.A5Trip=Object.freeze({PLACES,away,awayOn,block,mates,goBlock,start,choose,night,giftSouvenir,leave,settle,history,been,summary,render});
 })();

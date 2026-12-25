@@ -6382,11 +6382,22 @@
         <details class="sb-section" open>
           <summary>👥 客源与成员批量工具</summary>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;align-items:center;font-size:12px;">
-            <label>新增人物性别：
+            <label>性别：
               <select id="sbSpawnGender" style="padding:3px 6px;border-radius:6px;border:1px solid var(--border-warm);background:#fff;font-size:12px;">
-                <option value="" ${!this._sbSpawnGender?'selected':''}>随机（按规则）</option>
+                <option value="" ${!this._sbSpawnGender?'selected':''}>随机</option>
                 <option value="F" ${this._sbSpawnGender==='F'?'selected':''}>仅女性</option>
                 <option value="M" ${this._sbSpawnGender==='M'?'selected':''}>仅男性</option>
+              </select>
+            </label>
+            <label>国家：
+              <select id="sbSpawnCountry" style="padding:3px 6px;border-radius:6px;border:1px solid var(--border-warm);background:#fff;font-size:12px;">
+                ${['','中国','日本','韩国','美国','英国','法国','德国','俄罗斯','意大利','泰国','新加坡','印度'].map(c=>`<option value="${c}" ${(this._sbSpawnCountry||'')===c?'selected':''}>${c||'随机'}</option>`).join('')}
+              </select>
+            </label>
+            <label>学科：
+              <select id="sbSpawnSubject" style="padding:3px 6px;border-radius:6px;border:1px solid var(--border-warm);background:#fff;font-size:12px;">
+                <option value="">默认</option>
+                ${(window.N2Growth?.subjects||['社会学']).map(s=>`<option value="${this.escapeAttr(s)}" ${(this._sbSpawnSubject||'')===s?'selected':''}>${this.escapeAttr(s)}</option>`).join('')}
               </select>
             </label>
             <button type="button" class="btn-subtle" id="sbSpawnFemale1">👩 新增女性 (1位)</button>
@@ -6800,36 +6811,42 @@
         if (res.ok) this.openSandboxModal();
       });
 
-      const getSpawnGender = () => {
+      const getSpawnOpts = (override = {}) => {
         const g = (document.getElementById('sbSpawnGender')?.value) || '';
+        const country = (document.getElementById('sbSpawnCountry')?.value) || '';
+        const subject = (document.getElementById('sbSpawnSubject')?.value) || '';
         this._sbSpawnGender = g;
-        return g;
+        this._sbSpawnCountry = country;
+        this._sbSpawnSubject = subject;
+        return Object.assign({ gender: g, country, subject }, override);
       };
-      document.getElementById('sbSpawnGender')?.addEventListener('change', getSpawnGender);
+      document.getElementById('sbSpawnGender')?.addEventListener('change', () => getSpawnOpts());
+      document.getElementById('sbSpawnCountry')?.addEventListener('change', () => getSpawnOpts());
+      document.getElementById('sbSpawnSubject')?.addEventListener('change', () => getSpawnOpts());
       document.getElementById('sbSpawnFemale1')?.addEventListener('click', () => {
         eng.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
-        runAndRefresh(eng.sandboxSpawnBatch(1, { gender: 'F' }));
+        runAndRefresh(eng.sandboxSpawnBatch(1, getSpawnOpts({ gender: 'F' })));
       });
       document.getElementById('sbSpawnMale1')?.addEventListener('click', () => {
         eng.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
-        runAndRefresh(eng.sandboxSpawnBatch(1, { gender: 'M' }));
+        runAndRefresh(eng.sandboxSpawnBatch(1, getSpawnOpts({ gender: 'M' })));
       });
       document.getElementById('sbSpawnBatch5').addEventListener('click', () => {
         eng.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
-        runAndRefresh(eng.sandboxSpawnBatch(5, { gender: getSpawnGender() }));
+        runAndRefresh(eng.sandboxSpawnBatch(5, getSpawnOpts()));
       });
       document.getElementById('sbInstantMarry').addEventListener('click', () => runAndRefresh(eng.sandboxInstantMarry()));
       document.getElementById('sbMaxMembers').addEventListener('click', () => runAndRefresh(eng.sandboxMaxAllMembers()));
       document.getElementById('sbFreeRevealAll').addEventListener('click', () => runAndRefresh(eng.sandboxFreeRevealAll()));
-      document.getElementById('sbSpawnPolice').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('police', { gender: getSpawnGender() })));
-      document.getElementById('sbSpawnMob').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('underworld', { gender: getSpawnGender() })));
-      document.getElementById('sbSpawnCeleb').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('celebrity', { gender: getSpawnGender() })));
-      document.getElementById('sbSpawnCircle').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('circle', { gender: getSpawnGender() })));
+      document.getElementById('sbSpawnPolice').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('police', getSpawnOpts())));
+      document.getElementById('sbSpawnMob').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('underworld', getSpawnOpts())));
+      document.getElementById('sbSpawnCeleb').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('celebrity', getSpawnOpts())));
+      document.getElementById('sbSpawnCircle').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('circle', getSpawnOpts())));
       document.getElementById('sbAdvanceYear').addEventListener('click', () => runAndRefresh(eng.sandboxAdvanceOneYear()));
       document.getElementById('sbReduceCityAge').addEventListener('click',()=>runAndRefresh(eng.sandboxReduceCityAge(document.getElementById('sbReduceAgeYears').value)));
       document.getElementById('sbBoostLook').addEventListener('click', () => runAndRefresh(eng.sandboxBoostAllLook(20)));
       const getIntlFilter = () => ({
-        gender: getSpawnGender(),
+        gender: getSpawnOpts().gender,
         ethnicityTag: (document.getElementById('sbIntlEth') && document.getElementById('sbIntlEth').value) || '',
         faith: (document.getElementById('sbIntlFaith') && document.getElementById('sbIntlFaith').value) || ''
       });

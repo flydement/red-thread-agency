@@ -69,6 +69,13 @@
       ['说一句真心话','{x}贴着{y}耳朵说了一句真心话。话很短，{y}的脸红了很久。'],['冰块游戏','{x}含着一小块冰凑过来，凉意从{y}的锁骨滑下去，很快就化了。'],['互相按摩','{x}把掌心搓热，从{y}的肩膀揉到腰窝，力道越来越慢，话也越来越少。'],['慢舞一曲','{x}牵着{y}慢慢转圈，脚步越来越小，最后只剩下抱着。']].map(Object.freeze)),
     place:Object.freeze([['沙发上','沙发陷下去一块，抱枕掉了一地，谁也没捡。','fire'],['厨房里','灶上的水开了又凉，灯一直亮着。','candle'],['阳台上','夜风很凉，两个人就靠得更紧一点。','neon'],['浴室门口','水汽漫出来，镜子上留下半个手印。','spring'],['窗帘后面','月光从缝里漏进来，照见两双交叠的脚。','moon'],['地毯上','毯子很软，时间也跟着软了下来。','silk']].map(Object.freeze))
   });
+  const DICE_MODES=Object.freeze({all:'全部混合',soft:'温和浪漫',role:'角色扮演',bold:'进阶挑战'});
+  const DICE_THEMED=Object.freeze({
+    soft:Object.freeze([['从背后抱住','{x}从背后抱住{y}，下巴搁在肩窝里，呼吸一下一下落在颈侧。'],['慢舞一曲','{x}牵着{y}慢慢转圈，脚步越来越小，最后只剩下抱着。'],['互相按摩','{x}把掌心搓热，从{y}的肩膀揉到腰窝，力道越来越慢，话也越来越少。'],['说一句真心话','{x}贴着{y}耳朵说了一句真心话。话很短，{y}的脸红了很久。']].map(Object.freeze)),
+    role:Object.freeze([['假面初遇','{x}压低声音装作今晚刚认识的陌生人，向{y}发出邀舞，眼神却早就出卖了熟悉。'],['私人调酒师','{x}替{y}调了一杯特调，附在耳边念出今晚的隐藏酒单。'],['深夜来访客','{x}轻轻敲响房门，问{y}今晚愿不愿意收留一位迷路的旅人。'],['蒙眼喂酒','{x}用围巾蒙住{y}的眼睛，杯沿慢慢送到唇边。酒洒了一点，没有浪费。']].map(Object.freeze)),
+    bold:Object.freeze([['解开三颗扣子','{x}只解三颗，一颗比一颗慢。{y}数到三，忽然希望规则是四颗。'],['冰块游戏','{x}含着一小块冰凑过来，凉意从{y}的锁骨滑下去，很快就化了。'],['亲吻后颈','{x}拨开{y}颈后的头发，轻轻吻了一下，等那阵颤过去，又吻了一下。'],['一分钟不许躲','{x}贴近耳廓数到六十，{y}的呼吸越来越乱，却一步也没退。']].map(Object.freeze))
+  });
+  let diceMode='all';
   const DICE_NEED=40,DICE_GAIN=3;
   const M=()=>window.M3AdultMoments,E=()=>window.GameEngine;
   const hash=t=>{let h=2166136261;for(const c of String(t))h=Math.imul(h^c.codePointAt(0),16777619)>>>0;h^=h>>>15;h=Math.imul(h,2246822519)>>>0;return (h^h>>>13)>>>0;};
@@ -106,14 +113,16 @@
       return {ok:true,scene:v.chapter.scene,text:fill(pick.text+(now.over?' '+now.ending:''),names(c)),msg:msg+(v.chapter.sex?' · 双方各 +1 次':'')+(now.over?' · 全篇完':'')};
     });
   }
-  function dice(e,c){
-    const d=raw(e,c.id).dice,now=d?.day===e.state.day?d:{},turn=now.turn===1?1:0,seed=[c.id,e.state.day,turn].join(':');
-    const act=DICE.act[hash(seed+':act')%DICE.act.length],place=DICE.place[hash(seed+':place')%DICE.place.length],first=hash(seed+':who')%2,n=names(c);
-    return {turn,done:now.done===true,x:first?n.b:n.a,y:first?n.a:n.b,act,place};
+  function dice(e,c,mode=diceMode){
+    const m=Object.hasOwn(DICE_MODES,mode)?mode:'all';
+    const d=raw(e,c.id).dice,now=d?.day===e.state.day?d:{},turn=now.turn===1?1:0,seed=[c.id,e.state.day,turn].join(':')+(m==='all'?'':':'+m);
+    const pool=m==='all'?DICE.act:DICE_THEMED[m];
+    const act=pool[hash(seed+':act')%pool.length],place=DICE.place[hash(seed+':place')%DICE.place.length],first=hash(seed+':who')%2,n=names(c);
+    return {turn,mode:m,done:now.done===true,x:first?n.b:n.a,y:first?n.a:n.b,act,place};
   }
-  function roll(e,pairId,action){
+  function roll(e,pairId,action,mode=diceMode){
     const c=pairOf(e,pairId),bad=gate(e,c,DICE_NEED);if(bad)return {ok:false,msg:bad};
-    const d=dice(e,c);
+    const d=dice(e,c,mode);
     if(d.done)return {ok:false,msg:'今天的骰子已经用过了，明天再掷。'};
     if(action==='again'&&d.turn)return {ok:false,msg:'每天只能重掷一次。'};
     if(!['again','do'].includes(action))return {ok:false,msg:'没有找到这项内容。'};
@@ -143,8 +152,9 @@
   function diceMarkup(e,c){
     const why=M().blocked(e,c),lock=c.closeness<DICE_NEED,d=dice(e,c);
     return '<section class="a5m-card" id="a5nDice"><h3>情趣骰子</h3>'+(lock?'<p>亲密度 '+DICE_NEED+' 解锁。</p>':
+      '<div class="a5m-choices" role="group" aria-label="骰子主题" style="margin-bottom:6px">'+Object.entries(DICE_MODES).map(([k,v])=>'<button type="button" class="btn-subtle" data-a5n-dice-mode="'+k+'" aria-pressed="'+(d.mode===k)+'">'+v+'</button>').join('')+'</div>'+
       '<div class="a5n-dice"><span><small>谁主动</small>'+esc(d.x)+'</span><span><small>做什么</small>'+esc(d.act[0])+'</span><span><small>在哪里</small>'+esc(d.place[0])+'</span></div>'+
-      (d.done?'<p>今天已经掷过了，明天再来。</p>':'<div class="a5m-choices"><button type="button" class="btn-primary" data-a5n-dice="do"'+(why?' disabled':'')+'>两人都点头 · +'+DICE_GAIN+'</button><button type="button" class="btn-subtle" data-a5n-dice="again"'+(why||d.turn?' disabled':'')+'>'+(d.turn?'今天已重掷':'换一个（每天一次）')+'</button></div>'))+'</section>';
+      (d.done?'<p>今天已经掷过了，明天再来。</p>':'<p class="item-desc">切换上方主题可即时预览不同风格；每天可免费重掷 1 次。</p><div class="a5m-choices"><button type="button" class="btn-primary" data-a5n-dice="do"'+(why?' disabled':'')+'>两人都点头 · +'+DICE_GAIN+'</button><button type="button" class="btn-subtle" data-a5n-dice="again"'+(why||d.turn?' disabled':'')+'>'+(d.turn?'今天已重掷':'换一个（每天一次）')+'</button></div>'))+'</section>';
   }
   function albumMarkup(e,c){
     const have=album(e,c.id),all=Object.keys(SCENES);if(!have.includes(opened))opened='';
@@ -153,8 +163,9 @@
   }
   function bind(body,e,c,done,again){
     body.querySelectorAll('[data-a5n-read]').forEach(b=>b.onclick=()=>done(read(e,c.id,b.dataset.a5nRead,Number(b.dataset.choice))));
-    body.querySelectorAll('[data-a5n-dice]').forEach(b=>b.onclick=()=>done(roll(e,c.id,b.dataset.a5nDice)));
+    body.querySelectorAll('[data-a5n-dice]').forEach(b=>b.onclick=()=>done(roll(e,c.id,b.dataset.a5nDice,diceMode)));
+    body.querySelectorAll('[data-a5n-dice-mode]').forEach(b=>b.onclick=()=>{diceMode=b.dataset.a5nDiceMode;again();});
     body.querySelectorAll('[data-a5n-scene]').forEach(b=>b.onclick=()=>{opened=b.dataset.a5nScene;again();body.querySelector('.a5n-view')?.scrollIntoView({block:'nearest'});});
   }
-  window.A5NightScenes=Object.freeze({SCENES,SERIALS,DICE,art,sceneFor,album,addScene,serialView,read,dice,roll,serialMarkup,diceMarkup,albumMarkup,bind});
+  window.A5NightScenes=Object.freeze({SCENES,SERIALS,DICE,DICE_MODES,art,sceneFor,album,addScene,serialView,read,dice,roll,serialMarkup,diceMarkup,albumMarkup,bind});
 })();

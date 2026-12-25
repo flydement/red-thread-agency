@@ -2867,12 +2867,14 @@
 
     sandboxSpawnBatch(count = 5, opts = {}) {
       const gender = opts?.gender === 'F' || opts?.gender === 'M' ? opts.gender : '';
+      const country = String(opts?.country || '').trim();
+      const subject = String(opts?.subject || '').trim();
       const list = [];
       for (let i = 0; i < count; i++) {
-        list.push(this.spawnOneSandboxMember({ gender }));
+        list.push(this.spawnOneSandboxMember({ gender, country, subject }));
       }
-      const gLabel = gender === 'F' ? '女性' : gender === 'M' ? '男性' : '';
-      return this.saveSandboxChanges({ ok: true, count: list.length, members: list, msg: `已按沙盒规则批量生成 ${list.length} 位${gLabel}会员！` });
+      const tags = [country, subject, gender === 'F' ? '女性' : gender === 'M' ? '男性' : ''].filter(Boolean).join('·');
+      return this.saveSandboxChanges({ ok: true, count: list.length, members: list, msg: `已按沙盒规则批量生成 ${list.length} 位${tags ? tags + ' ' : ''}会员！` });
     }
 
     sandboxMaxAllMembers() {
@@ -3177,9 +3179,31 @@
       return { ok: false, msg: '未知事件类型' };
     }
 
+    applySandboxOverrides(ch, opts = {}) {
+      const country = String(opts?.country || '').trim();
+      const subject = String(opts?.subject || '').trim();
+      if (country) {
+        ch.nationality = country;
+        ch.isForeign = country !== '中国' && country !== '本地';
+        if (!ch.isForeign) ch.ethnicityTag = '本地';
+      }
+      if (subject) {
+        ch.studySubject = subject;
+        if (!ch.edu || ['小学', '初中', '高中', '中专'].includes(ch.edu)) ch.edu = '本科';
+      }
+      return ch;
+    }
+
     spawnOneSandboxMember(opts = {}) {
       const gender = opts?.gender === 'F' || opts?.gender === 'M' ? opts.gender : '';
-      const ch = this.generateRandomCharacter('park', { forceRandom: true, ...(gender ? { gender } : {}) });
+      const country = String(opts?.country || '').trim();
+      const forceIntl = Boolean(country && country !== '中国' && country !== '本地');
+      const ch = this.generateRandomCharacter(forceIntl ? 'intl_district' : 'park', {
+        forceRandom: true,
+        ...(forceIntl ? { forceInternational: true } : {}),
+        ...(gender ? { gender } : {})
+      });
+      this.applySandboxOverrides(ch, opts);
       ch.status = 'single';
       ch.greeted = true;
       ch.knownMainTrait = true;
@@ -3210,6 +3234,7 @@
       }
       const gender = opts?.gender === 'F' || opts?.gender === 'M' ? opts.gender : '';
       const ch = this.generateRandomCharacter(sceneId, { forceRandom: true, ...(gender ? { gender } : {}) });
+      this.applySandboxOverrides(ch, opts);
       ch.age = Math.max(18, ch.age || 25);
       ch.job = pick(jobPool);
       ch.status = 'single';
