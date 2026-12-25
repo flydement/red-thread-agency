@@ -1,6 +1,10 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.86。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.100。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+
+## A5.100 · 自由场与夜聚整理
+
+js/a5FreePlay.js 的规则统一走 act()（凑名单、逐人确认、原子保存），界面只从 stage() 取当前能做的选择。新增玩法时在 PLAYS、GROUPS、RUN 和 stage() 各加一项；会暂停的玩法再加进 HOLDS。saveAction 会把抛出的错误统一成“保存失败”，需要告诉玩家原因时返回 {ok:false,msg}。回归见 tests/a5-free-play.cjs（规则）和 tests/a5-free-play-ui.cjs（逐个点完每种玩法和收场）。
 
 ## A5.86 · 自由之夜
 

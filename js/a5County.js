@@ -119,7 +119,7 @@
     N().gainRapport&&N().people().filter(x=>x.id!==a.id&&N().known(x.id)).slice(0,2).forEach(x=>N().gainRapport(x.id,1,{affection:false}));
     return '参加了'+event(day)+'，精力 −5。';
   });
-  pages.push(['临江新闻',({day,r,s})=>'<p>今日天气 · '+esc(s.weather||'晴')+' · '+event(day)+'，还剩 '+(3-(day-1)%3)+' 天。活动累计 '+count(r.visits)+' 次。</p>'+
+  pages.push(['临江新闻',({day,r,s})=>'<p>今日天气 · '+esc(E()?.getCurrentWeather?.().name||'晴')+' · '+event(day)+'，还剩 '+(3-(day-1)%3)+' 天。活动累计 '+count(r.visits)+' 次。</p>'+
     (r.join===day?'今天已参加':button('join','参加 · 精力 −5，最多两位熟人熟悉度 +1'))]);
   const branches=p=>Object.values(window.R4Enterprise.read(p)).filter(b=>b.staff>0);
   commands.set('train',({day,r,p,a})=>{
@@ -169,7 +169,7 @@
     return '已收录「'+name+'」，仍可继续生活。';
   }));
   pages.push(['人生目标与结局',c=>endings.map(([name,hint,progress,need,text],i)=>
-    '<h4>'+name+'</h4>'+(c.r.endings?.[i]?'<p>第 '+count(c.r.endings[i])+' 天 · '+text+'</p>':
-      '<p>'+hint+' · '+Math.min(need,progress(c))+' / '+need+'</p>'+(progress(c)>=need?button('end'+i,'收录本章'):''))).join('')]);
+    '<article><h4>'+name+'</h4>'+(c.r.endings?.[i]?'<p>第 '+count(c.r.endings[i])+' 天 · '+text+'</p>':
+      '<p>'+hint+' · '+Math.min(need,progress(c))+' / '+need+'</p>'+(progress(c)>=need?button('end'+i,'收录本章'):''))+'</article>').join('')]);
   window.A5County={open,dawn,act,context};
 })();

@@ -97,7 +97,7 @@
     const chosen=c[key].picks,rows=all,pages=Math.max(1,Math.ceil(rows.length/PER)),page=v.page=Math.min(v.page,pages-1);
     const tag=p=>{const m=spouseOf(e,p.id);return p.age+' 岁 · '+(m?'配偶 '+m.name:'未婚或单身');};
     return '<input type="search" data-res-find="'+key+'" value="'+esc(v.q)+'" placeholder="搜姓名，按回车" aria-label="搜索要指定的人物">'+
-      '<div class="a5-free-guests">'+(rows.slice(page*PER,page*PER+PER).map(p=>'<label class="county-opt"><input type="checkbox" data-res-pick="'+key+'" value="'+esc(p.id)+'" '+(chosen.includes(p.id)?'checked':'')+'> '+esc(p.name)+'<small>'+esc(tag(p))+'</small></label>').join('')||'<p class="item-desc">没有找到。</p>')+'</div>'+
+      '<div class="a5-free-guests">'+(rows.slice(page*PER,page*PER+PER).map(p=>'<label class="county-opt"><input type="checkbox" data-res-pick="'+key+'" value="'+esc(p.id)+'" '+(chosen.includes(p.id)?'checked':'')+'>'+(window.A5Free?.face?.(p)||'')+'<span>'+esc(p.name)+'<small>'+esc(tag(p))+'</small></span></label>').join('')||'<p class="item-desc">没有找到。</p>')+'</div>'+
       (pages>1?'<div class="a5-free-page"><button type="button" class="btn-subtle" data-res-page="'+key+'" value="'+(page-1)+'" '+(page?'':'disabled')+'>上一页</button><span>'+(page+1)+' / '+pages+'</span><button type="button" class="btn-subtle" data-res-page="'+key+'" value="'+(page+1)+'" '+(page<pages-1?'':'disabled')+'>下一页</button></div>':'')+
       '<p class="item-desc">已指定：'+(chosen.map(id=>esc(window.N2.lookup(id)?.name||'')).filter(Boolean).join('、')||'无')+'</p>';
   }
