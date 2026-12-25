@@ -90,14 +90,14 @@
     if(source&&N().walletMode(a.id)!==source)return fail('钱包已更换，请重新确认报名；未扣款。');
     if(group==='education'){
       const enroll=()=>{
-      if(!N().pay(row.price,a.id,source?{source}:undefined))return fail('当前钱包余额不足，未扣款。');
+      if(!N().pay(row.price,a.id,group==='education'?{source,ledger:'school75'}:source?{source}:undefined))return fail('当前钱包余额不足，未扣款。');
       const days=window.A5Study?.fast(e,a.id,a)?1:7;
       N().profile(a.id).educationProgram={from:level(a,subject),subject,to:row.id,due:e.state.day+days,days};
       return {ok:true,msg:`已报名进修并支付 ¥${row.price}。${days} 天后可来办理结业。`};
       };
       return window.M3VenueInvites.saveAction(e,enroll,'报名未保存，费用已退回。');
     }
-    if(!N().pay(row.price,a.id,source?{source}:undefined))return fail('当前钱包余额不足，未扣款。');
+    if(!N().pay(row.price,a.id,group==='education'?{source,ledger:'school75'}:source?{source}:undefined))return fail('当前钱包余额不足，未扣款。');
     for(const p of window.FamilyLife.roster(e).get(a.id)||[a]){
       if(group==='attire')p.appTier=Number(row.id);
       if(group==='style')p.styleTag=row.id;

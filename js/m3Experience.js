@@ -228,7 +228,7 @@
     const due=Number(N().balance(id,'personal'));
     // Existing wallet capacity is separate from the uncapped fee formula.
     const credit=Math.max(0,Math.min(amount,Math.floor(Number(limit)-due)));
-    return credit&&N().credit(credit,id,{source:'personal'})?
+    return credit&&N().credit(credit,id,{source:'personal',ledger:'exp75'})?
       p.name+' 经验酬金 +'+cash(credit)+(BigInt(credit)<value?'（已达钱包容量）':'')+'。':
       p.name+' 的个人钱包已满，经验酬金未入账。';
   }

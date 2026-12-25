@@ -424,7 +424,7 @@
       for(const [id,cost] of costs)if(!N().pay(cost,id,personal)){
         undo();return fail('付款未完成，未扣费或计次。');
       }
-      if(!N().credit(Number(wage),star.id,personal)){undo();return fail('演员的个人钱包无法收款，未扣费。');}
+      if(!N().credit(Number(wage),star.id,{...personal,ledger:'stage75'})){undo();return fail('演员的个人钱包无法收款，未扣费。');}
       charge=costs.get(c.a.id)||0;
       receipt={serial,owner:c.a.id,day:c.day,venue:c.venue,mode,star:star.name,charge,wage:Number(wage),
         shows:lines.length,bonuses,...(marketProps?{propFee:marketProps,propPayers:interact.length}:{}),audience:watch.length*lines.length,interactions:interact.length*lines.length,

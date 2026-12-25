@@ -137,7 +137,7 @@
     return e.commitGameplay('charge',action,()=>{
       const out=change(),s=e.state,old=s.a5TeaHouse?.[v.key]||{};
       if(out.money>0){
-        if(v.id){if(!N().credit(out.money,v.id,{source:'personal',ledger:'daily'}))throw Error('暂时无法记入个人钱包。');}
+        if(v.id){if(!N().credit(out.money,v.id,{source:'personal',ledger:'tea75'}))throw Error('暂时无法记入个人钱包。');}
         else{s.money+=out.money;if(s.stats)s.stats.totalIncome=(Number(s.stats.totalIncome)||0)+out.money;}
       }
       let energy=0;

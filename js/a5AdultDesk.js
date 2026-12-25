@@ -678,7 +678,7 @@
     if(!read(a.id).stamps?.[id])return bad('尚未达成。');
     if(read(a.id).claimed?.[id])return bad('已经领取。');
     return transact(()=>{
-      if(!N().credit(row.pay,a.id,{source:'personal'}))return bad('个人钱包无法收款。');
+      if(!N().credit(row.pay,a.id,{source:'personal',ledger:'night75'}))return bad('个人钱包无法收款。');
       const r=edit(a.id);if(!obj(r.claimed))r.claimed={};r.claimed[id]=S().day;
       return good('已领取收集奖励 ¥'+row.pay+'。');
     });

@@ -158,7 +158,7 @@
     if(n.balance(payee.id,source)+amount>1e9)return bad(`${payee.name}的个人钱包已接近上限，未转账。`);
     if(!settle)return {ok:true};
     if(!n.pay(amount,payer.id,options))return bad('付款失败，未转账。');
-    if(!n.credit(amount,payee.id,options)){
+    if(!n.credit(amount,payee.id,{...options,ledger:'transfer75'})){
       n.credit(amount,payer.id,options);
       return bad('收款失败，已退回该笔金额。');
     }
@@ -406,7 +406,7 @@
       const dating=div.dating;
       if(!dating||![dating.male.id,dating.female.id].includes(actor.id)||![dating.male.id,dating.female.id].includes(partner.id))
         return bad('正式交往未建立，未变动关系。');
-      if(payment&&!model.credit(payment,spouse.id,{source:'personal'}))return bad('无法将补偿转入原配个人钱包，未扣款。');
+      if(payment&&!model.credit(payment,spouse.id,{source:'personal',ledger:'settle75'}))return bad('无法将补偿转入原配个人钱包，未扣款。');
       const entry=appendThirdPartyLog(e,{
         actorId:actor.id,actorName:actor.name,partnerId:partner.id,partnerName:partner.name,
         marriageId:m.id,visibility:'open',action:payment?'pay_spouse_leave':'demand_divorce',
@@ -518,7 +518,7 @@
       if(e.isWeddingConflict?.(actor,person))return bad('两位当前存在婚礼冲突，没有办理婚姻登记。');
       const result=e.promoteFriendToMarriage(friend.id,{personalActorId:actor.id});
       if(!result.ok)return result;
-      const received=n2().credit(reward);
+      const received=n2().credit(reward,actor.id,{ledger:'wedding75'});
       n2().save();
       return {...result,msg:'我们直接领证啦！'+(received?`${n2().walletLabel(actor.id)}收到婚礼礼金 +¥${reward.toLocaleString('zh-CN')}。`:'钱包已到上限，未入账。')};
     }
@@ -550,7 +550,7 @@
       if(!e.getDatingBreakupRisk(dating).canMarry)return bad('感情度需达到 72，或约会两次且感情度达到 65。');
       const result=e.promoteDatingToMarriage(dating.id,{personalActorId:actor.id});
       if(!result.ok)return result;
-      const received=n2().credit(reward);
+      const received=n2().credit(reward,actor.id,{ledger:'wedding75'});
       n2().save();
       return {...result,msg:'我们领证啦！'+(received?`${n2().walletLabel(actor.id)}收到婚礼礼金 +¥${reward.toLocaleString('zh-CN')}。`:'钱包已到上限，未入账。')};
     }

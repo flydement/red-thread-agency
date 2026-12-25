@@ -1277,7 +1277,7 @@
           const ec=api().canSpendEnergy(actor.id,'劳力换钱');
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           const sp=api().spendEnergy(actor.id,70,'劳力换钱');
-          api().credit(500,actor.id);
+          api().credit(500,actor.id,{ledger:'shop75'});
           api().save();ui.renderAll?.();
           pawn(ui,{ok:true,msg:`【劳力换钱】已入账 +¥500。${sp.note}`},btnSelector('pawnLabor'));
         });
@@ -1297,7 +1297,7 @@
           const xpNote=xp?.settle(actor)||'';
           const buff=Boolean(api().hasSuccubusTraining?.(actor.id));
           const reward=adultRevenue(actor,buff?2000:1000);
-          api().credit(reward,actor.id);
+          api().credit(reward,actor.id,{ledger:'shop75'});
           api().save();ui.renderAll?.();
           pawn(ui,{ok:true,msg:`【美丽换钱】已入账 +¥${reward.toLocaleString('zh-CN')}${buff?'（魅魔培训 ×2）':''}，卖身次数累计 ${prof.sellBodyCount} 次。${sp.note}${xpNote}`},btnSelector('pawnBeauty'));
         });
@@ -1330,13 +1330,13 @@
               actor.pregnancyUnknownFather=true;
               actor.pregnancyDueDay=day()+270;
             }
-            api().credit(adultRevenue(actor,20000),actor.id);
+            api().credit(adultRevenue(actor,20000),actor.id,{ledger:'shop75'});
             api().save();ui.renderAll?.();
             pawn(ui,{ok:true,msg:`【人体盛宴 · 魅魔培训】免孕检直接入账 +${cash(adultRevenue(actor,20000))}${canPreg?'，已进入怀孕状态（父亲未知）':''}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。${sp.note}${xpNote}`},btnSelector('pawnFeast'));return;
           }
           api().setEnergy(actor.id,0);
           if(actor.gender==='F'&&api().infertile?.(actor.id)){
-            api().credit(adultRevenue(actor,10000),actor.id);
+            api().credit(adultRevenue(actor,10000),actor.id,{ledger:'shop75'});
             api().save();ui.renderAll?.();
             pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零，天生绝育，没有怀孕，入账 +${cash(adultRevenue(actor,10000))}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。${xpNote}`},btnSelector('pawnFeast'));return;
           }
@@ -1354,7 +1354,7 @@
           actor.pregnancyFatherName='未知';
           actor.pregnancyUnknownFather=true;
           actor.pregnancyDueDay=day()+270;
-          api().credit(adultRevenue(actor,10000),actor.id);
+          api().credit(adultRevenue(actor,10000),actor.id,{ledger:'shop75'});
           api().save();ui.renderAll?.();
           pawn(ui,{ok:true,msg:`【人体盛宴】精力已归零，已进入怀孕状态（父亲未知），入账 +${cash(adultRevenue(actor,10000))}，卖身 ${prof.sellBodyCount} 次 · 人体盛宴 ${prof.bodyFeastCount} 次。请前往华佗诊所使用恢复大法（¥500）。${xpNote}`},btnSelector('pawnFeast'));
         });
@@ -1397,7 +1397,7 @@
           }
           window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFiftyOccurrences,activity:'fifty'});
           api().setEnergy(actor.id,-100);
-          api().credit(rewardInfo.total,actor.id);
+          api().credit(rewardInfo.total,actor.id,{ledger:'shop75'});
           const xpNote=xp?.settle(actor)||'';
           api().save();
           ui.renderAll?.();
@@ -1777,7 +1777,7 @@
           const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房',energy.options):null;
           let feeNote='';
           if(totalReward>0){
-            const credited=model.credit(totalReward,actor.id);
+            const credited=model.credit(totalReward,actor.id,{ledger:'shop75'});
             const parts=[];
             if(outcome.baseFee>0)parts.push('失足妇女基础 ¥'+outcome.baseFee.toLocaleString('zh-CN'));
             if(outcome.askFeeBonus>0)parts.push('索取服务费 ¥'+outcome.askFeeBonus.toLocaleString('zh-CN'));
@@ -1888,7 +1888,7 @@
           if(reason){status.textContent=reason;return;}
           const p=profile(actor);
           const restore=galleryRollback(p,'personalBalance','energy','staminaReserve347','artFigureModelCount');
-          if(!model.credit(reward(job),actor.id,{source:'personal'})){
+          if(!model.credit(reward(job),actor.id,{source:'personal',ledger:'gallery75'})){
             status.textContent='报酬无法入账，未扣精力。';
             return;
           }

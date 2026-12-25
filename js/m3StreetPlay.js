@@ -185,7 +185,7 @@
    }
   }else{
    if(!window.PrivateHistory.recordMany(E(),people,{activity:d.fromBooking===true?'booking':'street'})){
-    if(rule.price)N().credit(rule.price,a.id,{source:'personal'});
+    if(rule.price)N().credit(rule.price,a.id,{source:'personal',ledger:'street75'});
     return bad('当前无法记录经历，未收取费用。');
    }
    for(const [id,cost] of energy)if(cost)N().setEnergy(id,N().getEnergy(id)-cost);

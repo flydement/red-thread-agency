@@ -3,7 +3,7 @@
 (()=>{
  const E=()=>window.GameEngine,N=()=>window.N2;
  const cash=v=>'¥'+Number(v||0).toLocaleString('zh-CN');
- const labels={course75:'团队培训',legacy77:'家庭传承',rent75:'出租净收益',property75:'投资房买卖',bath_self:'自助清洁',wellness:'诊所全身调理',community_project_cost:'社区共建物资',community_project_reward:'社区共建补贴',week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',home_upkeep:'装修维护费',home_life:'在家活动',trip:'旅行花费',fair_cost:'节会花费',fair_prize:'节会奖金',fish_cost:'鱼饵',fish_sale:'卖鱼与鱼谱奖励',goal:'人生成就奖励',enterprise_income:'产业营业收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
+ const labels={tea75:'茶馆签谜',stage75:'剧场演出',street75:'街景活动',exp75:'经验酬金',shop75:'商业街酬金',gallery75:'画廊委托',craft75:'工坊委托',show75:'小剧场打赏',wedding75:'婚礼礼金',transfer75:'个人转账',settle75:'关系补偿',night75:'场所结算',test75:'沙盒注资',referral75:'建档推荐费',bonus75:'活动奖金',school75:'学校报名费',course75:'团队培训',legacy77:'家庭传承',rent75:'出租净收益',property75:'投资房买卖',bath_self:'自助清洁',wellness:'诊所全身调理',community_project_cost:'社区共建物资',community_project_reward:'社区共建补贴',week_reward:'周记挑战奖励',market_order:'市集订单收入',housing:'住房与家具',home_upkeep:'装修维护费',home_life:'在家活动',trip:'旅行花费',fair_cost:'节会花费',fair_prize:'节会奖金',fish_cost:'鱼饵',fish_sale:'卖鱼与鱼谱奖励',goal:'人生成就奖励',enterprise_income:'产业营业净收入',enterprise_cost:'产业经营支出',living:'日常生活支出',work:'工作收入',salary:'月薪',daily:'每日补贴',community:'社区补贴',plan:'生活计划',request:'街坊委托',sidejob:'街坊兼职',gift:'街坊礼物',town:'县城奖励',other:'其他余额变动'};
  const validMoney=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e9;
  const stateId=s=>s?.n2?.actorId;
  const observations=new WeakMap(),notes=new WeakMap();
@@ -13,15 +13,16 @@
  }
  // Optional ordinary attribution. The journal uses the actual saved delta as the authority.
  function note(p,before,after,kind){
-   if(!Object.hasOwn(labels,kind)||kind==='other'||!validMoney(before)||!validMoney(after)||before===after)return;
-   const r=notes.get(p);
-   const stamp=r&&r.after===before&&r.kind===kind?{before:r.before,after,kind}:{before,after,kind};
+   if(!validMoney(before)||!validMoney(after)||before===after)return;
+   const prev=notes.get(p),s=E()?.state;
+   const stamp={before,after,kind:Object.hasOwn(labels,kind)?kind:'other',day:s?.day,year:s?.year,month:s?.month,period:s?.period,scene:s?.currentScene,
+     prev:prev?.after===before?prev:null};
    if(kind==='salary'){const s=E()?.state;stamp.salaryPeriod=s?.year*12+s?.month-1;}
    notes.set(p,stamp);
  }
  function discardNote(p,before,after,kind){
    const stamp=notes.get(p);
-   if(stamp?.before===before&&stamp.after===after&&stamp.kind===kind)notes.delete(p);
+   if(stamp?.before===before&&stamp.after===after&&stamp.kind===kind){if(stamp.prev)notes.set(p,stamp.prev);else notes.delete(p);}
  }
  // A transaction can fail before the save pipeline stages its journal.
  function checkpointNotes(profiles){
@@ -38,29 +39,35 @@
      const old=p.r4Wallet81,tracked=old&&validMoney(old.balance);
      const balance=p.personalBalance,rawCharge=livingCharges?.get(p),charge=Number.isSafeInteger(rawCharge)&&rawCharge>0&&validMoney(balance+rawCharge)?rawCharge:0;
      const preCharge=balance+charge,stamp=notes.get(p);
-     // Monthly payroll can credit a character who has never been selected.
-     // Only the exact observed salary mutation can seed that wallet's history.
-     const newSalary=stamp?.kind==='salary'&&Number.isSafeInteger(stamp.salaryPeriod)&&p.salary?.period===stamp.salaryPeriod&&stamp.after===preCharge&&validMoney(stamp.before)&&stamp.before<stamp.after;
-     if(!tracked&&key!=='p:'+stateId(s)&&!charge&&!newSalary)continue;
-     const before=tracked?old.balance:observations.get(p)??(newSalary?stamp.before:preCharge);
-     const delta=preCharge-before;
+     // Only attribute a chain that ends at the actual balance before living costs.
+     const chain=[];
+     if(stamp?.after===preCharge)for(let t=stamp;t;t=t.prev)chain.push(t);
+     chain.reverse();
+     if(!tracked&&key!=='p:'+stateId(s)&&!charge&&!chain.length)continue;
+     const before=tracked?old.balance:observations.get(p)??chain[0]?.before??preCharge;
      handled.push(p);
-     if(tracked&&!delta&&!charge)continue;
-     const rows=tracked&&Array.isArray(old.rows)?old.rows.filter(goodRow).slice(0,119):[];
-     const months=tracked&&Array.isArray(old.months)?old.months.filter(goodMonth).slice(0,24):[];
-     if((delta||charge)&&Number.isSafeInteger(s.day)&&s.day>=1&&Number.isSafeInteger(s.year)&&s.year>=1&&Number.isInteger(s.month)&&s.month>=1&&s.month<=12){
-       const kind=stamp?.before===before&&stamp.after===preCharge?stamp.kind:'other';
-       const item=(kind,delta,balance,scene)=>({day:s.day,year:s.year,month:s.month,period:[0,1,2].includes(s.period)?s.period:0,kind,delta,balance,scene});
-       if(delta)rows.unshift(item(kind,delta,preCharge,Object.hasOwn(window.GAME_CONFIG.SCENES,s.currentScene)?s.currentScene:''));
-       if(charge)rows.unshift(item('living',-charge,balance,''));
-       const index=months.findIndex(m=>m.year===s.year&&m.month===s.month),m=index>=0?months.splice(index,1)[0]:{year:s.year,month:s.month,income:0,expense:0};
-       months.unshift({...m,income:m.income+Math.max(0,delta),expense:m.expense+Math.max(0,-delta)+charge});
+     if(tracked&&before===preCharge&&!charge&&!chain.length)continue;
+     const rows=tracked&&Array.isArray(old.rows)?old.rows.filter(goodRow).slice(0,120):[];
+     const months=tracked&&Array.isArray(old.months)?old.months.filter(goodMonth).map(m=>({...m})).slice(0,24):[];
+     function post(kind,from,to,at=s){
+       const delta=to-from;if(!delta)return;
+       const scene=at===s?s.currentScene:at.scene;
+       const row={day:at.day,year:at.year,month:at.month,period:[0,1,2].includes(at.period)?at.period:0,
+         kind,delta,balance:to,scene:kind!=='living'&&Object.hasOwn(window.GAME_CONFIG.SCENES,scene)?scene:''};
+       if(!goodRow(row))return;
+       rows.unshift(row);if(rows.length>120)rows.pop();
+       const idx=months.findIndex(m=>m.year===row.year&&m.month===row.month);
+       const m=idx<0?{year:row.year,month:row.month,income:0,expense:0}:months.splice(idx,1)[0];
+       m.income+=Math.max(0,delta);m.expense+=Math.max(0,-delta);months.unshift(m);
      }
+     post('other',before,chain[0]?.before??preCharge);
+     for(const t of chain)post(t.kind,t.before,t.after,t);
+     if(charge)post('living',preCharge,balance);
      changes.push([p,Object.getOwnPropertyDescriptor(p,'r4Wallet81')]);
      p.r4Wallet81={balance,startDay:tracked&&Number.isSafeInteger(old.startDay)?old.startDay:s.day,rows:rows.slice(0,120),months:months.slice(0,24)};
    }
    return {commit(){for(const p of handled){observations.set(p,p.personalBalance);notes.delete(p);}},
-     rollback(){for(const [p,d] of changes){if(d)Object.defineProperty(p,'r4Wallet81',d);else delete p.r4Wallet81;}for(const p of handled){const stamp=notes.get(p);if(stamp?.kind!=='salary'||p.salary?.period!==stamp.salaryPeriod||!Number.isSafeInteger(stamp.salaryPeriod))notes.delete(p);}}};
+     rollback(){for(const [p,d] of changes){if(d)Object.defineProperty(p,'r4Wallet81',d);else delete p.r4Wallet81;}for(const p of handled){const stamp=notes.get(p);if(stamp?.after!==p.personalBalance)notes.delete(p);}}};
  }
  // Test-only normal vitals reset. Critical injuries and treatment states are
  // deliberately not changed; ordinary testing never edits the formal slot.
@@ -89,7 +96,7 @@
    const now=months.find(m=>m.year===s.year&&m.month===s.month)||{income:0,expense:0};
    body.innerHTML=`<section class="r481-daily"><h3>个人钱包 · ${ui.escapeAttr(a.name)}</h3>
      <p class="r481-balance">${cash(p.personalBalance)}</p>
-     <p class="item-desc">与事务所共用资金分开。仅记录升级后已成功保存的余额变化；生活支出单独记账；其他同一保存内合并净变动，地点为保存时所在街区，未知来源不猜测。旧档历史不补造。</p>
+     <p class="item-desc">与事务所共用资金分开。仅记录升级后已成功保存的余额变化；同次保存逐笔列出，产业营业按扣除帮工工资后的净额入账。无法核对的差额列为其他余额变动。旧档历史不补造。</p>
      <div class="r481-metrics"><div>本月收入<b>${cash(now.income)}</b></div><div>本月支出<b>${cash(now.expense)}</b></div><div>本月净额<b>${cash(now.income-now.expense)}</b></div></div>
      <details><summary>最近 24 个月汇总</summary><div>${months.length?months.map(m=>`<div class="r481-row">第 ${m.year} 年 ${m.month} 月 · 收 ${cash(m.income)} · 支 ${cash(m.expense)} · 净 ${cash(m.income-m.expense)}</div>`).join(''):'暂无记录'}</div></details>
      <h4>近期流水（最多 120 笔）</h4><div class="r481-filters">

@@ -41,7 +41,7 @@
     const hits=Number(order.cloth===cloth)+Number(order.colour===colour),p=n.profile(actorId);
     const before=structuredClone(p),undo=()=>{for(const key of Object.keys(p))delete p[key];Object.assign(p,before);};
     try{
-      if(!n.credit(PAY[hits],actorId,{source:'personal'}))throw Error('wallet');
+      if(!n.credit(PAY[hits],actorId,{source:'personal',ledger:'craft75'}))throw Error('wallet');
       n.spendEnergy(actorId,ENERGY,'工坊委托');
       p.a5Workshop={fame:Math.min(99999,now.fame+FAME[hits]),total:now.total+1,day:now.day,done:{...now.done,[index]:hits}};
       if(n.save()===false)throw Error('save');

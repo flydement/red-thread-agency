@@ -388,7 +388,7 @@
     const reward=cycle===undefined?candidates[0]:candidates.find(task=>task.cycle===cycle);
     if(!reward)return fail('该委托尚未完成或已经领取。');
     const undo=snapshotRequest(p);
-    if(!N().credit(reward.pay,a.id,{source:'personal',ledger:reward.id!=='privateMeet'?'request':undefined}))return fail('暂时无法存入本人的钱包，委托仍可领取。');
+    if(!N().credit(reward.pay,a.id,{source:'personal',ledger:'request'}))return fail('暂时无法存入本人的钱包，委托仍可领取。');
     if(p.neighborhoodRequest?.cycle===reward.cycle)p.neighborhoodRequest={...p.neighborhoodRequest,claimed:true};
     const banked=bankedRows(p);
     if(banked.some(r=>r?.cycle===reward.cycle))p.neighborhoodPendingRequests=banked.filter(r=>r?.cycle!==reward.cycle);

@@ -439,7 +439,7 @@
     const r=e.registerMember(live);
     if(!r.ok)return r;
     const bonus=walletMode(a.id)==='personal'?Math.floor(r.fee*.5):0;
-    const received=bonus&&credit(bonus,a.id)?bonus:0;
+    const received=bonus&&credit(bonus,a.id,{ledger:'referral75'})?bonus:0;
     if(received){s.money-=received;s.stats.totalIncome-=received;}
     save();return {ok:true,msg:received?`对方自愿完成建档。个人收到 ¥${received} 推荐费。`:`对方自愿完成建档。共用钱包收到登记费 ¥${r.fee}。`};
   }
@@ -1686,7 +1686,7 @@
       const doubled=hasSuccubusTraining(person.id);
       const bonus=adultRevenue(person.id,doubled?baseBonus*2:baseBonus);
       if(isPersonal){
-        credit(bonus,person.id);
+        credit(bonus,person.id,{ledger:'bonus75'});
       }else{
         s.money=(Number(s.money)||0)+bonus;
         if(s.stats)s.stats.totalIncome=(s.stats.totalIncome||0)+bonus;

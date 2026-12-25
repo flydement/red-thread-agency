@@ -272,7 +272,7 @@
       for(const {p,temp} of plans)if(temp){
         delete state.m36Experience['p:'+p.id];delete state.n2?.profiles?.['p:'+p.id];
       }
-      if(reward&&!N().credit(reward,a.id,personal))return {ok:false};
+      if(reward&&!N().credit(reward,a.id,{...personal,ledger:'night75'}))return {ok:false};
       window.M3Settlement?.note(e,[a],draft.pool?(draft.duo?'池边二对一结算':'池边一对一结算'):'二楼小馆结算',false,!draft.pool);
       window.A5AdultDesk?.noteMain?.(a,'bath');
       return {ok:true,reward,total,people:plans.length,msg:'已完成 '+plans.length+' 位对象、'+total+' 项。'+(reward?'个人钱包到账 '+yen(reward)+'。':'不扣钱包。')};

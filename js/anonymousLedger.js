@@ -36,7 +36,7 @@
     const gross=amount+surcharge,portion=receivers.length?Math.floor(gross/receivers.length):0;
     const receipts=receivers.map((p,i)=>{const base=portion+(i<gross%receivers.length?1:0);return [p,adultActivity?rateRevenue(p.id,base):base];});
     return {ok:true,personal:true,cost,debit:()=>n2.pay(cost,payer.id),credit:()=>{
-      for(const [p,value] of receipts)n2.credit(value,p.id);
+      for(const [p,value] of receipts)n2.credit(value,p.id,{ledger:'night75'});
     },summary:female?'个人钱包到账 '+money(receipts[0][1]):'个人钱包扣除 '+money(cost)};
   }
   const pregnancies = eng => Array.isArray(eng.state.anonymousPregnancies) ? eng.state.anonymousPregnancies : [];
@@ -268,7 +268,7 @@
       eng.state.money-=fee;
     }
     if(!setPreference(eng,id,true)){
-      if(actor&&!window.N2.sharedWallet)window.N2.credit(fee,actor.id);else eng.state.money+=fee;
+      if(actor&&!window.N2.sharedWallet)window.N2.credit(fee,actor.id,{ledger:'night75'});else eng.state.money+=fee;
       return fail('当前无法记录本人的决定，未扣款。');
     }
     if(actor&&window.N2.sharedWallet){eng.state.stats.totalExpense=(eng.state.stats.totalExpense||0)+fee;eng.saveGame();}
@@ -349,7 +349,7 @@
     if(guaranteed){
       if(actor&&actor.gender==='F'){
         const payout=selectedTotal(actor,selected.length);
-        guaranteedPay={ok:true,delta:+payout,summary:`${window.N2.walletLabel(actor.id)}入账 +${money(payout)}`,apply:()=>window.N2.credit(payout,actor.id)};
+        guaranteedPay={ok:true,delta:+payout,summary:`${window.N2.walletLabel(actor.id)}入账 +${money(payout)}`,apply:()=>window.N2.credit(payout,actor.id,{ledger:'night75'})};
       }else if(actor){
         const cost=selectedTotal(actor,selected.length),bal=Number(window.N2.profile?.(actor.id)?.balance);
         if(!Number.isFinite(bal)||bal<cost)return fail(`余额不足，需要 -${money(cost)}（当前 ${money(Number.isFinite(bal)?bal:0)}），未扣款。`);

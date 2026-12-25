@@ -273,7 +273,7 @@
       restore(c.s,stateKey,bookBefore);
     };
     const commitStage=()=>{
-      if(!N().credit(wage+refund,c.a.id,{source:'personal'}))return fail('个人钱包达上限，无法领取本场奖励。');
+      if(!N().credit(wage+refund,c.a.id,{source:'personal',ledger:'stage75'}))return fail('个人钱包达上限，无法领取本场奖励。');
       recorded=recordExperience(c.e,star,records.result);
       if(!recorded.ok){payee.personalBalance=balance;return fail('实际互动记录未写入，未结算本场。');}
       undoHealth.push(health?.applyBatch(wear)??(()=>{}));

@@ -49,7 +49,7 @@
    }else if(step===1&&r&&day>r.started&&!complete(r)){
     const second=Number(choice===0);
     const reward=Math.max(0,Math.min(cash[r.first+second],1e9-N().balance(actor,'personal')));
-    if(reward&&!N().credit(reward,actor,{source:'personal'}))return {ok:false,msg:'钱包无法收款，本回合未结算。'};
+    if(reward&&!N().credit(reward,actor,{source:'personal',ledger:'street75'}))return {ok:false,msg:'钱包无法收款，本回合未结算。'};
     r.ended=day;r.second=second;r.reward=reward;
    }else return unavailable;
    return {ok:true};

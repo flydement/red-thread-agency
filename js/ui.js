@@ -6600,11 +6600,11 @@
         });
         document.getElementById('n2SbNeighborhoods')?.addEventListener('click',()=>window.N2Town.sandboxNeighborhoods(this,()=>this.openSandboxModal()));
         document.getElementById('n2SbAdd10k')?.addEventListener('click',()=>{
-          if(window.N2.credit(10000,n2Actor.id,{source:'personal'}))n2Refresh('个人钱包已注入 +¥10,000。');
+          if(window.N2.credit(10000,n2Actor.id,{source:'personal',ledger:'test75'}))n2Refresh('个人钱包已注入 +¥10,000。');
           else this.toast('个人钱包已达上限。','warn');
         });
         document.getElementById('n2SbAdd100k')?.addEventListener('click',()=>{
-          if(window.N2.credit(100000,n2Actor.id,{source:'personal'}))n2Refresh('个人钱包已注入 +¥100,000。');
+          if(window.N2.credit(100000,n2Actor.id,{source:'personal',ledger:'test75'}))n2Refresh('个人钱包已注入 +¥100,000。');
           else this.toast('个人钱包已达上限。','warn');
         });
         document.getElementById('n2SbRestoreStatus')?.addEventListener('click',()=>{

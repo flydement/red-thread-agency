@@ -103,7 +103,7 @@
     return e.commitGameplay('charge','streetShow',()=>{
       const line=hit?'满堂彩！':'反应平平。刚才的提示是「'+all[n-1].hint+'」，适合「'+STYLES[all[n-1].good]+'」。';
       if(n<3){save(e,id,{run:{...r,answers}});return {ok:true,hit,text:line,msg:'第 '+n+' / 3 幕'};}
-      if(!N().credit(TIPS[score],id,{source:'personal'}))throw Error('打赏没有入账，请重试。');
+      if(!N().credit(TIPS[score],id,{source:'personal',ledger:'show75'}))throw Error('打赏没有入账，请重试。');
       const extra=warm(e,id,c,BOND[score]),best=raw(e,id).best||{};
       save(e,id,{run:null,best:{...best,[r.show]:Math.max(score,best[r.show]??0)}});
       return {ok:true,hit,score,scene:x.s.scene,text:line+(score>1?fill(c?x.s.best:x.s.solo,x.a,c?.person):'掌声稀稀落落，不过'+x.a.name+'还是大大方方鞠了一躬。'),msg:'演对 '+score+' / 3 · 打赏 +¥'+TIPS[score]+extra};
