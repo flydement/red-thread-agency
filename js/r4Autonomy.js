@@ -108,11 +108,11 @@
       if(p)queue('daily',[p],p.name+' 安排了休息，耐心 +1。',
         ()=>s.members.includes(p)&&single(p)&&p.patience<100,()=>p.patience++);
     }
-    if(period===0 && on('career') && day%7===0){
-      const p=choose(s.members,x=>single(x)&&x.job&&x.age<65);
+    if(period===0 && on('career')){
+      const p=choose(s.members,x=>single(x)&&x.job&&x.age<65&&(day%7===0||window.A5Study?.fast(engine,x.id,x)));
       if(p)queue('career',[p],p.name+' 完成了一次职业进修。',
         ()=>s.members.includes(p)&&single(p),()=>{
-          p.r4TrainingDays=(Number(p.r4TrainingDays)||0)+1;
+          p.r4TrainingDays=(Number(p.r4TrainingDays)||0)+(window.A5Study?.fast(engine,p.id,p)?10:1);
           p.r4LastTrainingDay=day;
         });
     }

@@ -982,6 +982,7 @@
   }
   function school(ui,notice,focus){
     const actor=api()?.actor();if(!actor){open(ui);return;}
+    const fast=window.A5Study?.fast(window.GameEngine,actor.id,actor),duration=fast?1:7;
     const growth=window.N2Growth,course=profile(actor).educationProgram;
     const schoolProgress=(time,remaining,total)=>{
       const left=Math.max(0,Math.min(total,Number(remaining)||0));
@@ -990,13 +991,13 @@
     };
     const current='<p class="m3114-school-level">当前学历 <strong>'+safe(ui,actor.edu||'未登记')+'</strong></p>';
     const rows=growth.options('education').map((row,index)=>({...row,id:'school-course-'+index,key:row.id,
-      info:'下一档学历 · 第 '+(day()+7)+' 天起可办理结业。'}));
+      info:'下一档学历 · 第 '+(day()+duration)+' 天起可办理结业。'}));
     const ready=course&&Number.isSafeInteger(course.due)&&day()>=course.due;
     const content=course?
       '<p class="m3114-school-course">在读 · <strong>'+safe(ui,course.from)+' → '+safe(ui,course.to)+'</strong></p>'+
-      schoolProgress(safe(ui,course.due),Number(course.due)-day(),7)+
+      schoolProgress(safe(ui,course.due),Number(course.due)-day(),course.days||7)+
       (ready?actions(button('school-finish','免费办理结业',true)):''):
-      rows.length?'<p class="item-desc">选择下一档学历。报名当天付款，学习满 7 天后回学校结业；报名不立即改变学历。</p>'+
+      rows.length?'<p class="item-desc">选择下一档学历。报名当天付款，学习满 '+duration+' 天后回学校结业；报名不立即改变学历。</p>'+
         rows.map(row=>item(ui,actor,row)).join(''):
         '<p class="item-desc">当前已达到进修学校可授予的最高学历。</p>';
     const xp=window.M3Experience,showTraining=adult(actor)&&xp?.enabled();
@@ -1004,11 +1005,11 @@
     const knowledge=showTraining?'<section class="m3114-school-card"><details class="m3114-school-fold" id="m39SchoolTraining" '+(notice?.training||training?'open':'')+'>'+
       '<summary><strong>性知识培训</strong><small>'+(training?'已报名':'5 个档位')+'</small></summary>'+
       (training?'<p class="m3114-school-course">在读 · <strong>'+training.points+' 点档</strong></p>'+
-        schoolProgress(training.due,training.remaining,xp.trainingTiers.find(t=>t.points===training.points)?.days||7)+
+        schoolProgress(training.due,training.remaining,training.fast?1:xp.trainingTiers.find(t=>t.points===training.points)?.days||7)+
         (!training.remaining?actions(button('trainingFinish','领取培训成果',true)):''):
         '<p class="item-desc">结业后增加性能力指数，不改变学历或实际性经历。</p>'+
-        xp.trainingTiers.map(row=>item(ui,actor,{...row,price:adultFee(actor,row.price),id:'knowledge-'+row.points,label:row.points+' 点',
-          info:'学习 '+row.days+' 天后可结业。'})).join(''))+'</details></section>':'';
+        xp.trainingTiers.map(row=>item(ui,actor,{...row,price:adultFee(actor,row.price),id:'knowledge-'+row.points,label:(row.points*(fast?10:1))+' 点',
+          info:'学习 '+(fast?1:row.days)+' 天后可结业。'})).join(''))+'</details></section>':'';
     openPanel(ui,'临江进修学校',actor,'<div class="m3114-school"><section class="m3114-school-card"><h3>学历进修</h3>'+current+content+'</section>'+knowledge+'</div>',root=>{
       listen(root,'trainingFinish',event=>{
         if(!root.isConnected||!sameActor(actor))return;
@@ -1033,7 +1034,7 @@
         if(!sameActor(actor)){open(ui);return;}
         const source=api().walletMode(actor.id);
         openPanel(ui,'确认报名：'+row.label,actor,
-          '<p class="item-desc">从'+safe(ui,api().walletLabel(actor.id))+'支付报名费。第 '+(day()+7)+' 天起可免费办理结业。</p>'+
+          '<p class="item-desc">从'+safe(ui,api().walletLabel(actor.id))+'支付报名费。第 '+(day()+duration)+' 天起可免费办理结业。</p>'+
           checkout(ui,actor,row.price)+actions(button('cancel','返回学校')+button('confirm','确认报名并支付',true)),dialog=>{
             listen(dialog,'cancel',()=>school(ui,null,row.id));
             listen(dialog,'confirm',event=>{

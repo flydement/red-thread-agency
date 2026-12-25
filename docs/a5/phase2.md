@@ -52,3 +52,5 @@
 - A5.79 目标与多结局 · js/a5County.js、tests/phase-county.cjs。版本、缓存与 Node 分步回归通过。
 
 - A5.80 性能与回归、发布 · js/a5County.js、js/a5Ninja.js、js/r4DailyPanel.js、tests/phase-ninja.cjs。版本、缓存与 Node 分步回归通过。
+
+- A5.81 快速学习与院士晋升。已检查脚本语法、资源版本和分步测试。

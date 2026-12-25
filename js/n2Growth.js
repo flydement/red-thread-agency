@@ -13,7 +13,7 @@
     savings:{label:'存款底气',description:'升级本人的存款底气评价，提升婚恋条件。'},
     hidden:{label:'隐藏心事',description:'化解或调整本人的隐藏心事，立即生效并同步档案。'},
     temperament:{label:'性格私教',description:'只按本人选项改变性格（也可前往商业街「名媛管理铺」办理）。'},
-    education:{label:'学历进修',description:'先付报名费，游戏内学习 7 天后到商业街办理结业。'},
+    education:{label:'学历进修',description:'先付报名费，游戏内按报名时的学制学习后到商业街办理结业。'},
   });
   const wealthUpgradeCost={2:5000,3:15000,4:50000};
   const wealthDefaultSub={2:'稳定工薪有按揭',3:'全款房车无负担',4:'一线商业代言不断'};
@@ -80,8 +80,9 @@
     if(source&&N().walletMode(a.id)!==source)return fail('钱包已更换，请重新确认报名；未扣款。');
     if(!N().pay(row.price,a.id,source?{source}:undefined))return fail('当前钱包余额不足，未扣款。');
     if(group==='education'){
-      N().profile(a.id).educationProgram={from:a.edu||'高中',to:row.id,due:e.state.day+7};
-      N().save();return {ok:true,msg:`已报名进修并支付 ¥${row.price}。七天后可来办理结业。`};
+      const days=window.A5Study?.fast(e,a.id,a)?1:7;
+      N().profile(a.id).educationProgram={from:a.edu||'高中',to:row.id,due:e.state.day+days,days};
+      N().save();return {ok:true,msg:`已报名进修并支付 ¥${row.price}。${days} 天后可来办理结业。`};
     }
     for(const p of window.FamilyLife.roster(e).get(a.id)||[a]){
       if(group==='attire')p.appTier=Number(row.id);

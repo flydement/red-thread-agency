@@ -2382,6 +2382,7 @@ window.GAME_CONFIG = {
     { edu: '大专', rank: 3, baseCost: 220, desc: '成人/全日制大专进修' },
     { edu: '本科', rank: 4, baseCost: 380, desc: '本科学历（县城相亲硬通货）' },
     { edu: '硕士', rank: 5, baseCost: 620, desc: '研究生学历，排面与谈吐俱佳' },
+    { edu: '院士', rank: 7, baseCost: 2000, desc: '游戏内博士后的最高学术荣誉' },
     { edu: '博士', rank: 6, baseCost: 960, desc: '高层次学术人才，全县瞩目' },
     { edu: '海归本科', rank: 4, baseCost: 680, isOverseas: true, desc: '海外本科留学背景，跨文化视野开阔' },
     { edu: '海外硕士', rank: 5, baseCost: 980, isOverseas: true, desc: '海外名校硕士，双语与专业俱佳' },

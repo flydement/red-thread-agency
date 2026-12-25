@@ -124,7 +124,7 @@
   const branches=p=>Object.values(window.R4Enterprise.read(p)).filter(b=>b.staff>0);
   commands.set('train',({day,r,p,a})=>{
     if(r.course===day||!branches(p).length||count(r.skill)>=5||!N().pay(300,a.id,{source:'personal',ledger:'course75'}))return;
-    r.course=day;r.skill=count(r.skill)+1;
+    r.course=day;r.skill=Math.min(5,count(r.skill)+(window.A5Study?.fast(E(),a.id,a)?10:1));
     return '店员培训完成，所有有帮工的分店需求提高。';
   });
   pages.push(['连锁经营',({p,r,day})=>{

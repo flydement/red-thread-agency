@@ -34,7 +34,7 @@
   function trainingCourse(e,id){
     const row=entry(e,id)?.trainingCourse;
     if(!row||!trainingTiers.some(t=>t.points===row.points)||!Number.isSafeInteger(row.due))return null;
-    return {points:row.points,due:row.due,remaining:Math.max(0,row.due-e.state.day)};
+    return {points:row.points*(row.fast===true?10:1),fast:row.fast===true,due:row.due,remaining:Math.max(0,row.due-e.state.day)};
   }
   function buyTraining(id,points,{source,quotedPrice}={}){
     const e=E(),model=N(),actor=model.actor();
@@ -45,8 +45,8 @@
     const fee=model.adultFee?.(id,tier.price)??tier.price;
     if(quotedPrice!==undefined&&quotedPrice!==fee)return {ok:false,msg:'报名费用已变化，请重新确认。'};
     if(!model.pay(fee,id,{source}))return {ok:false,msg:'当前钱包余额不足，未扣款也未记录培训。'};
-    const due=e.state.day+tier.days;
-    put(e,id,{trainingCourse:{points:tier.points,due}});
+    const fast=!!window.A5Study?.fast(e,id,actor),due=e.state.day+(fast?1:tier.days);
+    put(e,id,{trainingCourse:{points:tier.points,due,...(fast?{fast}: {})}});
     model.save();
     return {ok:true,msg:'已支付 '+cash(fee)+' 并报名。第 '+due+' 天起可回学校领取成果。'};
   }

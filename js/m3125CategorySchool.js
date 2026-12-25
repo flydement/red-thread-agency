@@ -29,7 +29,7 @@
     const saved=profile(e,id)?.categoryTraining125,seen=new Set();
     return (Array.isArray(saved)?saved:[]).filter(c=>{
       if(!known(c?.category)||seen.has(c.category)||!tier(c.price)||!Number.isSafeInteger(c.from)||
-        !Number.isSafeInteger(c.due)||c.from<1||c.from>e.state.day||c.due!==c.from+tier(c.price).days)return false;
+        !Number.isSafeInteger(c.due)||c.from<1||c.from>e.state.day||c.due!==c.from+(c.fast===true?1:tier(c.price).days))return false;
       seen.add(c.category);return true;
     }).slice(0,maximum);
   }
@@ -38,6 +38,7 @@
     if(!Array.isArray(items)||!items.length||items.length>maximum)return err('每批须选择 1–3 项培训。');
     const active=courses(e,id);
     if(active.length+items.length>maximum)return err('同时最多登记 3 项培训，请先领取已到期成果。');
+    const fast=!!window.A5Study?.fast(e,id,window.N2.actor());
     const busy=new Set(active.map(c=>c.category)),plan=[];
     for(const item of items){
       const category=item?.category,grade=tier(item?.price);
@@ -46,7 +47,7 @@
       const current=level(e,id,category);
       if(current>=100)return err('「'+label(category)+'」已达到 100，不需要重复培训。');
       busy.add(category);
-      plan.push({category,price:grade.price,from:e.state.day,due:e.state.day+grade.days,gain:Math.min(grade.points,100-current)});
+      plan.push({category,price:grade.price,from:e.state.day,due:e.state.day+(fast?1:grade.days),...(fast?{fast}:{}),gain:Math.min(grade.points*(fast?10:1),100-current)});
     }
     return {ok:true,plan,total:plan.reduce((sum,c)=>sum+c.price,0)};
   }
@@ -77,7 +78,7 @@
     if(e.state.day<course.due)return err('第 '+course.due+' 天起可领取，暂未到期。');
     const model=window.N2,p=model.profile(id),key='p:'+id,row=entry(e,id);
     const resetLedger=restore(e.state,'m36Experience'),resetCourses=restore(p,'categoryTraining125');
-    const gain=Math.min(tier(course.price).points,100-level(e,id,category));
+    const gain=Math.min(tier(course.price).points*(course.fast===true?10:1),100-level(e,id,category));
     try{
       e.state.m36Experience={...e.state.m36Experience,[key]:{...row,
         classTraining125:{...row?.classTraining125,[category]:learned(e,id,category)+gain}}};
@@ -88,14 +89,15 @@
   }
   function markup(ui,e,id){
     const esc=s=>ui.escapeAttr(String(s)),list=courses(e,id),open=maximum-list.length;
+    const fast=window.A5Study?.fast(e,id,window.N2.actor());
     const blocked=!allowed(e,id),busy=new Set(list.map(c=>c.category));
     const options=Object.keys(labels()).filter(k=>!busy.has(k)&&level(e,id,k)<100);
     const levelLine=(category)=>esc(label(category))+' · '+level(e,id,category)+'/100';
     const track=(c)=>{
       const grade=tier(c.price),left=Math.max(0,c.due-e.state.day);
-      return '<article class="m3125-active-course"><header><strong>'+esc(label(c.category))+'</strong><small>'+cash(grade.price)+' · 分类经验 +'+grade.points+'</small></header>'+
+      return '<article class="m3125-active-course"><header><strong>'+esc(label(c.category))+'</strong><small>'+cash(grade.price)+' · 分类经验 +'+Math.min(100-level(e,id,c.category),grade.points*(c.fast?10:1))+'</small></header>'+
         '<div class="m3114-school-progress"><strong>'+(left?'学习中 · 剩 '+left+' 天':'已到期 · 可领取')+'</strong><small>第 '+c.due+' 天起</small>'+
-        '<progress aria-label="'+esc(label(c.category)+' 培训进度')+'" max="'+grade.days+'" value="'+(grade.days-left)+'"></progress></div>'+
+        '<progress aria-label="'+esc(label(c.category)+' 培训进度')+'" max="'+(c.due-c.from)+'" value="'+(c.due-c.from-left)+'"></progress></div>'+
         (!left?'<button type="button" class="btn-subtle" data-m3125-collect="'+esc(c.category)+'" data-m3125-due="'+c.due+'"'+(blocked?' disabled':'')+'>领取成果</button>':'')+'</article>';
     };
     const choices='<div class="m3126-training-picks" role="group" aria-label="勾选培训分类">'+
@@ -106,7 +108,7 @@
       }).join('')+'</div><div class="m3126-selected-training">'+options.map(k=>
       '<fieldset class="m3125-course-choice" data-m3125-choice="'+esc(k)+'" hidden><legend>'+levelLine(k)+' · 选择档位</legend><div class="m3126-training-tiers">'+
       tiers.map(g=>'<label><input type="radio" data-m3125-tier name="category-'+esc(k)+'" value="'+g.price+'" disabled>'+
-        '<span><strong>'+cash(g.price)+'</strong><small>'+g.days+' 天 · +'+g.points+'</small></span></label>').join('')+'</div></fieldset>').join('')+'</div>';
+        '<span><strong>'+cash(g.price)+'</strong><small>'+(fast?1:g.days)+' 天 · +'+Math.min(100,g.points*(fast?10:1))+'</small></span></label>').join('')+'</div></fieldset>').join('')+'</div>';
     return '<div class="m3114-school m3125-category-school"><section class="m3114-school-card"><h3>分类培训 · '+list.length+' / '+maximum+' 项</h3>'+
       '<p class="item-desc">课程按分类单独计费，最多同时学习 3 项。到期回这里领取分类经验，合计上限 100；培训不记实际经历或性能力指数。</p>'+
       (list.length?list.map(track).join(''):'<p class="item-desc">还没有在学课程。</p>')+'</section>'+
