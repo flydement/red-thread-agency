@@ -1,7 +1,7 @@
 'use strict';
 // Independent of the live slot and cloud sync. Never replace a live save automatically.
 (() => {
-  const recent = new Map();
+  const recent = new Map(), lastDay = new Map();
   const conflictCopies = new Map();
   let connection, lastTime = 0;
   function database() {
@@ -52,7 +52,7 @@
           for (const id of keys.result.slice(0, -3)) store.delete(id);
         };
       });
-      if (!manual && !conflict) recent.set(slot, time);
+      if (!manual && !conflict) {recent.set(slot, time);lastDay.set(slot, day);}
       return true;
     } catch { return false; }
   }
@@ -61,7 +61,9 @@
   const pending = new Set();
   window.addEventListener('m349-save-state', event => {
     const e = window.GameEngine, slot = e.saveSlot;
-    if (!event.detail?.ok || event.detail.unchanged || pending.has(slot) || Date.now() - (recent.get(slot)||0) < 600000) return;
+    if (!event.detail?.ok || event.detail.unchanged || pending.has(slot)) return;
+    const days=e.state.day-lastDay.get(slot);
+    if (!(days>=7||days<0) && Date.now() - (recent.get(slot)||0) < 600000) return;
     const data = e.saveBaseline.get(e.currentSaveKey());
     if (!data) return;
     pending.add(slot);

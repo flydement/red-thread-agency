@@ -22,3 +22,5 @@
 ## 实施记录
 
 - A5.65 回归基线与缺陷修复 · js/a5Trip.js、tests/phase-trip.cjs。版本、缓存与 Node 分步回归通过。
+
+- A5.66 本机自动恢复点 · js/m3Backups.js。版本、缓存与 Node 分步回归通过。
