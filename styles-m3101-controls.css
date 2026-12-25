@@ -118,6 +118,23 @@ button.m3103-picker-button { justify-content:flex-start; gap:.6rem; min-height:5
 .m3103-picker-button:disabled { background:#f1ebe0; border-color:#e3d2b4; }
 .m3103-picker-button:disabled .m3103-go { background:#8d7b68; }
 .m3103-picker-button > :first-child { min-width:0; overflow-wrap:anywhere; white-space:normal; }
+.cork-pair-grid button.m3103-picker-button,
+.anonymous-picker-grid button.m3103-picker-button {
+  flex-wrap:wrap; align-items:center; gap:.3rem .45rem;
+  min-height:44px; padding:.4rem .5rem; margin-bottom:6px;
+}
+.cork-pair-grid .m3103-picker-button .m3103-face,
+.anonymous-picker-grid .m3103-picker-button .m3103-face {
+  order:-2; width:1.85rem; height:1.85rem;
+}
+.cork-pair-grid .m3103-picker-button .m3103-go,
+.anonymous-picker-grid .m3103-picker-button .m3103-go {
+  order:-1; margin-left:auto; padding:.2rem .55rem; font-size:12px;
+}
+.cork-pair-grid .m3103-picker-button > :first-child,
+.anonymous-picker-grid .m3103-picker-button > :first-child {
+  flex:1 0 100%; font-size:13px; line-height:1.35;
+}
 .m3103-picker {
   box-sizing:border-box; width:min(32rem,calc(100% - 1.4rem)); max-height:calc(100dvh - 1.4rem);
   overflow:auto; overscroll-behavior:contain; padding:.8rem; border:1px solid #c7b092; border-radius:.95rem;
