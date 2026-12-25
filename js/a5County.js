@@ -99,5 +99,9 @@
     const from=list(s.members).find(p=>ok(p)&&window.N2Life.mayReceive(p.id,place,s.day+1));
     if(from)window.N2Life.receive(from.id,place,s.day+1);
   });
+  pages.push(['长久记忆',({p})=>list(p.keepsakes72).slice(0,48).map(x=>{
+    const who=x&&N().lookup(x.id);
+    return who?'<p>第 '+count(x.day)+' 天 · '+esc(who.name)+' · '+esc(x.text)+'</p>':'';
+  }).join('')||'赴约、帮忙和久别重逢会留下记忆。']);
   window.A5County={open,dawn,act,context};
 })();

@@ -36,6 +36,11 @@
     if(!b[id].rows.length&&!old.rows?.length&&!N().known(id))delete b[id];
     const keep=Object.entries(b).sort((x,y)=>(Number(y[1]?.seen)||0)-(Number(x[1]?.seen)||0)).slice(0,PEOPLE);
     p.memories52=Object.fromEntries(keep);
+    if(['date','reunion','kept','help'].includes(k)){
+      const old=Array.isArray(p.keepsakes72)?p.keepsakes72:[];
+      const text={date:'专属约会',reunion:'久别重逢',kept:'如约而至',help:'伸出援手'}[k];
+      p.keepsakes72=[{id,k,text,day:today()},...old.filter(x=>x&&!(x.id===id&&x.k===k))].slice(0,48);
+    }
   }
   function note(id,k){const a=me();if(a&&N().lookup(id)&&a.id!==id&&Object.hasOwn(kinds,k))write(a,id,k);}
   // 每次聊天前调用：给出开场白、熟悉度上限和加成；久别重逢只算一次。
@@ -46,6 +51,8 @@
     write(a,id,away?'reunion':'');
     if(m==='angry')return {line:'上次等了你好久，我还没消气呢。',bonus:0,cut:3};
     if(m==='upset')return {line:'嗯……你来了。',bonus:0,cut:3};
+    if(away&&Array.isArray(N().profile(a.id).keepsakes72)&&N().profile(a.id).keepsakes72.some(x=>x?.id===id&&x.k==='help'))
+      return {line:'你上次帮我的事，我一直记得。',bonus:4,cut:1};
     if(away)return {line:'好久不见！算算都有 '+(today()-seen)+' 天了。',bonus:3,cut:1};
     return {line:m==='happy'&&first?'看到你就高兴。':'',bonus:m==='happy'&&first?1:0,cut:1};
   }
