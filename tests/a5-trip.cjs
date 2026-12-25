@@ -44,7 +44,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.deepEqual(o,{start:'',rules:Array(7).fill(true),first:'pal0',rollback:[false,true],go:[true,960,3,false],block:[false,false,true,false,false,true],pick:[true,3,false,false],day2:[true,true],day3:true,
    home:[null,true,1,'友人乙',0,1],rest:true,alone:[true,320,true,320,false,true,''],skip:[true,3,null],bad:true,saved:true,night:[true,true]});
   await page.reload({waitUntil:'domcontentloaded'});await ready();await page.evaluate(()=>{GameUI.closeModal?.();M3Desk.open('trip');});
-  const el=page.locator('.a5-trip');assert.equal(await el.locator('.a5-trip-grid article').count(),5);
+  const el=page.locator('.a5-trip');assert.equal(await el.locator('.a5-trip-grid article').count(),6);
   const shot=async(q,n)=>{if(!process.env.SHOT)return;await el.locator(q).first().evaluate(x=>{const b=x.closest('.r4-standard-modal-body');b.scrollTop+=x.getBoundingClientRect().top-b.getBoundingClientRect().top-8;});await page.screenshot({path:process.env.SHOT+width+n+'.png'});};
   await shot('[data-trip-mate]','trip');await el.locator('[data-trip-mate]').selectOption('pal0');await el.locator('[data-trip-go=sea]').click();
   assert.match(await el.innerText(),/白沙海边 · 第 1 \/ 3 天[\s\S]*和友人乙同行/);await shot('[data-trip-msg]','trip2');
