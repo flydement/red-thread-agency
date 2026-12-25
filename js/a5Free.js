@@ -226,7 +226,11 @@
       beats:[['瓶口停在{x}面前。{x}舔了舔嘴唇，坐直了身子。','bold'],['瓶口指着{x}。{x}的脸一下红了，手指绞着衣角。','soft'],['轮到{x}。{x}摆摆手：「让我先喘口气。」','skip'],['{x}主动按住瓶子：「就等这一下呢。」','bold'],['{x}没说话，往你这边挪了一点点。','soft'],['{x}打了个哈欠，又笑着道歉。','skip']]},
     wish:{name:'匿名心愿条',need:2,note:'念出一张没署名的纸条，猜猜是谁写的',picks:null},
     dance:{name:'交换舞伴',need:3,note:'每支歌换一次人，读懂眼神再伸手',picks:{near:'靠近，贴着跳',lead:'牵手，转一圈',wait:'退半步，等TA来'},
-      beats:[['慢歌响起，{x}的目光一直没从你身上移开。','near'],['快歌，{x}已经踩着拍子晃起来了。','lead'],['{x}看了你一眼又低下头，像是在犹豫。','wait'],['{x}把手搭上你的肩，等着你下一步。','near'],['{x}笑着朝你伸出手，掌心向上。','lead'],['{x}靠在墙边喝水，朝你点了点头。','wait']]}
+      beats:[['慢歌响起，{x}的目光一直没从你身上移开。','near'],['快歌，{x}已经踩着拍子晃起来了。','lead'],['{x}看了你一眼又低下头，像是在犹豫。','wait'],['{x}把手搭上你的肩，等着你下一步。','near'],['{x}笑着朝你伸出手，掌心向上。','lead'],['{x}靠在墙边喝水，朝你点了点头。','wait']]},
+    truth:{name:'真心话大冒险',need:2,note:'看对方神色选问话还是冒险，拿捏分寸',picks:{ask:'追问一句真心话',dare:'出个暧昧小冒险',cover:'笑着替TA挡一轮'},
+      beats:[['{x}晃着酒杯冲你挑眉：「别太客气，尽管出题。」','dare'],['{x}托着腮望向你，语气忽然慢了下来：「想问什么都可以。」','ask'],['{x}揉了揉眉心，小声嘀咕这轮手气不太好。','cover'],['{x}把手机扣在桌上，笑着往你这边凑近半步。','dare'],['{x}轻声说了句「其实一直想告诉你一件事」。','ask'],['{x}连喝了两口温水，耳尖还有点发烫。','cover']]},
+    cards:{name:'国王纸牌',need:2,note:'抽到国王牌发布指令，读懂期待再开口',picks:{close:'贴近耳语/拥抱指令',light:'轻巧互动小惩罚',pass:'换张牌，先缓一缓'},
+      beats:[['牌面翻开，{x}笑着把牌推到你面前：「听你安排。」','close'],['{x}眼睛亮亮的，已经准备接个热闹的小惩罚。','light'],['{x}把牌捏在手里犹豫了一下，悄悄看了眼门边。','pass'],['灯光转暗，{x}轻轻碰了碰你的手背：「别太手软。」','close'],['{x}举起杯子起哄，等着看大家笑作一团。','light'],['{x}刚笑完一场，靠在椅背上想歇口气。','pass']]}
   };
   const WISH={bold:['「今晚别放我走。」','「想被最大胆的那个人先亲一下。」','「灯可以再暗一点吗？我不怕。」'],shy:['「想有人牵着我的手，慢慢来。」','「如果可以，先抱一会儿。」','「我想留下，但是不好意思开口。」'],mild:['「大家都开心，我就开心。」','「想听你在我耳边说话。」','「换谁都行，只要今晚是你们。」']};
   const kind=p=>BOLD.has(p.mainTrait)?'bold':SHY.has(p.mainTrait)?'shy':'mild';
@@ -327,7 +331,7 @@
     const play=no?'<p class="item-desc">'+esc(no)+'</p>':rs?(over?
         '<p class="a5-tg-line">'+(hits>=2?'气氛正好，没有人想先走。':'今晚聊得不错，不过也就到这儿了。')+'</p><p class="item-desc">读懂了 '+hits+' / 3 次</p><div class="a5-tg-list">'+(hits>=2?'<button type="button" data-party-end="stay"><strong>问问大家，愿不愿意留下</strong><small>愿意的留下，每人 +1</small></button>':'')+'<button type="button" data-party-end="home"><strong>道晚安</strong><small>不计次数</small></button></div>':
         '<p class="item-desc">'+GAMES[st.game].name+' · 第 '+(n+1)+' / 3 回合</p><p class="a5-tg-line">'+esc(rs[n].text)+'</p><div class="a5-tg-list">'+Object.entries(rs[n].picks).map(([k,v])=>'<button type="button" data-party-pick="'+k+'"><strong>'+v+'</strong></button>').join('')+'</div>'):
-      '<p class="item-desc">先选客人（最多 5 位），再选游戏。每天一场。</p>'+(seen.length>1?'<label class="n2-label">对象类型<select data-party-show><option value="">全部</option>'+seen.map(k=>'<option value="'+k+'" '+(k===show?'selected':'')+'>'+KINDS[k]+'</option>').join('')+'</select></label>':'')+'<div class="a5-free-guests">'+(all.slice(page*6,page*6+6).map(p=>'<label class="county-opt"><input type="checkbox" data-party-guest="'+esc(p.id)+'" '+(ids.includes(p.id)?'checked':'')+'> '+esc(p.name)+'<small>'+KINDS[kindOf.get(p.id)]+' · '+kindName[kind(p)]+' · 熟悉度 '+N().rapport(p.id)+'</small></label>').join('')||'<p class="item-desc">还没有合适又愿意来的熟人，先去街上认识几位吧。</p>')+'</div>'+
+      '<p class="item-desc">先选客人（最多 5 位，已选 '+ids.length+' 位），再选游戏。每天一场。</p>'+(seen.length>1?'<label class="n2-label">对象类型<select data-party-show><option value="">全部</option>'+seen.map(k=>'<option value="'+k+'" '+(k===show?'selected':'')+'>'+KINDS[k]+'</option>').join('')+'</select></label>':'')+(all.length?'<div class="county-choices" style="margin:4px 0 6px"><button type="button" class="btn-subtle" data-party-quick'+(ids.length>=Math.min(3,all.length)?' disabled':'')+'>一键选满 '+Math.min(3,all.length)+' 位</button>'+(ids.length?'<button type="button" class="btn-subtle" data-party-clear>清空已选</button>':'')+'</div>':'')+'<div class="a5-free-guests">'+(all.slice(page*6,page*6+6).map(p=>'<label class="county-opt"><input type="checkbox" data-party-guest="'+esc(p.id)+'" '+(ids.includes(p.id)?'checked':'')+'> '+esc(p.name)+'<small>'+KINDS[kindOf.get(p.id)]+' · '+kindName[kind(p)]+' · 熟悉度 '+N().rapport(p.id)+'</small></label>').join('')||'<p class="item-desc">还没有合适又愿意来的熟人，先去街上认识几位吧。</p>')+'</div>'+
       pager('data-party-page',page,pages)+
       '<div class="a5-tg-list">'+Object.entries(GAMES).map(([k,g])=>'<button type="button" data-party-game="'+k+'" '+(ids.length<g.need||ids.length>5?'disabled':'')+'><strong>'+g.name+'</strong><small>'+(ids.length<g.need?'至少 '+g.need+' 位客人':g.note)+'</small></button>').join('')+'</div>';
     const tabs=!box?'':'<div class="a5-free-tabs" role="group" aria-label="自由之夜">'+[['party','派对小游戏'],['auto','自由模式'+(f.on?' · 开':'')]].map(([k,v])=>'<button type="button" data-free-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</div>';
@@ -336,6 +340,16 @@
     const bind=(q,ev,fn)=>{for(const x of body.querySelectorAll(q))x[ev]=()=>{if(live())fn(x);};};
     const done=(r,next={})=>{if(r.ok)ui.renderAll();render(body,ui,r.msg,next);};
     bind('[data-party-guest]','onchange',x=>render(body,ui,'',{tab,page,show,ids:x.checked?[...ids,x.dataset.partyGuest]:ids.filter(id=>id!==x.dataset.partyGuest)}));
+    bind('[data-party-quick]','onclick',()=>{
+      const picked=ids.map(id=>every.find(p=>p.id===id)).filter(Boolean);
+      for(const cand of all){
+        if(picked.length>=3)break;
+        if(picked.some(p=>p.id===cand.id))continue;
+        if(picked.every(p=>window.M3Experience.allowed(c.e,p,cand)))picked.push(cand);
+      }
+      render(body,ui,'',{tab,page,show,ids:picked.map(p=>p.id)});
+    });
+    bind('[data-party-clear]','onclick',()=>render(body,ui,'',{tab,page,show,ids:[]}));
     bind('[data-party-page]','onclick',x=>render(body,ui,'',{tab,ids,show,page:+x.dataset.partyPage}));
     bind('[data-party-show]','onchange',x=>render(body,ui,'',{tab,ids,show:x.value}));
     // 重画后保留展开的分组。
