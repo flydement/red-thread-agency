@@ -252,6 +252,8 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .a5-fish-book li{padding:9px 11px;border:1px dashed #d9c39a;border-radius:10px;background:#fffaf0;color:#6b5140}.a5-fish-book li.is-got{border:1px solid #8fb8ae;background:#eaf4f0;color:#1d3f38}
 .a5-fish-book small{display:block;margin-top:2px;line-height:1.4}
 .a5-moodday progress{width:100%;height:12px;accent-color:#b8282d}.a5-mood-letter{margin:0;padding:14px;border-left:3px solid #b8282d;border-radius:0 10px 10px 0;background:#fdf1ea;color:#3a1f18;line-height:1.85}
+/* A5.94 夜聚沿用自由之夜的名单和按钮密度。 */
+.a5-gather .a5-tg-list button[aria-pressed=true]{border-color:#b8282d;background:#fdeeea}
 /* A5.61 自由之夜 */
 .a5-free>p[role=status]:not(:empty){padding:10px 12px;border-radius:10px;background:#e2f1ec;color:#1d4a40;line-height:1.6}
 .a5-free .a5-tg-list button{min-height:48px}.a5-free-guests,.a5-free-ways{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin:10px 0}

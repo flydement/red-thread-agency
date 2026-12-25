@@ -156,6 +156,7 @@
      card('career','职业生涯','招聘、面试、试用与晋升','查看职业',()=>window.M3Desk.open('career')),
      card('enterprise','个人产业','开店、进货、员工与经营','查看产业',()=>window.M3Desk.open('enterprise')),
      ...(window.A5AdultDesk?.visible?.()?[card('a5desk','安排台','约人、互动与事后跟进','打开安排台',()=>{ui.closeModal();ui.manageSubTab='a5-desk';ui.setTab('manage');})]:[]),
+     ...(window.A5NightGather?.available?.()?[card('gather','夜聚',window.A5NightGather.summary(),'打开夜聚',()=>window.M3Desk.open('gather'))]:[]),
      card('trend','风向口碑',window.M3TownEffects.summary(),'查看风向',()=>window.M3Desk.open('trend')),
      card('fair','每月节会',window.A5Fair.summary(),'查看节会',()=>window.M3Desk.open('fair')),
      ...(a.age>=18?[card('county65','临江生活簿','旅行、流水和成长档案','打开生活簿',()=>window.A5County.open())]:[]),
