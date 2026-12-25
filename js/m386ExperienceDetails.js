@@ -366,13 +366,12 @@
         x.pairSessions=String(counts.pairs);
         x.multiSessions=String(counts.multi);
       }
-      if(x.personTimes==null){
-        const basePeople=peopleCount(e,p.id),baseGroups=n(old.groups);
-        x.personTimes=String(basePeople>baseGroups?basePeople:baseGroups);
+      if(x.personTimesV2==null){
+        x.personTimesV2=String(legacyPersonTimes(e,p.id));
       }
       // 人次统计：同一个人同一笔无论包含多少种类型都只计 1 人次；固定批量活动按参与人数计
       const ptDelta=(preset||activity==='feast')?total:(people.length>1?BigInt(people.length-1):1n);
-      tally(x,'personTimes',ptDelta);
+      tally(x,'personTimesV2',ptDelta);
       tally(x.sources,Object.hasOwn(sources,activity)&&activity!=='archived'?activity:'other',total);
       tally(x,'covered',total);
       if(group&&!groupSkipIds.includes(p.id)){
@@ -491,6 +490,14 @@
     return 50n*completions(p.fiftyShadesCount,x.fifties)+5n*completions(p.bodyFeastCount,x.feasts);
   }
   const peopleCount=(e,id)=>BigInt(distinctPeers(e,id).size)+aggregatePeople(e,id);
+  function legacyPersonTimes(e,id){
+    let sum=aggregatePeople(e,id);
+    for(const qty of distinctPeers(e,id).values())sum+=qty;
+    const x=row(e,id)?.details386||{};
+    sum+=n(x.sources?.contest);
+    const g=n(x.groups);
+    return sum>g?sum:g;
+  }
   function peerSummary(e,id){
     const peers=distinctPeers(e,id),aggregates=aggregatePeople(e,id),ages=row(e,id)?.details386?.peerAges;
     const counts=new Map(ageBands.map(([, ,label])=>[label,0n]));
@@ -591,7 +598,7 @@
     if(hUnsyncedTotal>0n)bySource.old_town_heritage+=hUnsyncedTotal;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     feastDem.local+=feastLegacy;
-    const personTimes=x.personTimes!=null?n(x.personTimes)+fixed+feastLegacy:(agesByBand.total>groups?agesByBand.total:groups);
+    const personTimes=x.personTimesV2!=null?n(x.personTimesV2)+fixed+feastLegacy:legacyPersonTimes(e,id);
     return {agesByBand,personTimes,categories,estimated,backgrounds,peerOccurrences,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,fourSessions,mediumSessions,tenPlusSessions,unsizedLarge,unsizedMulti,unclassifiedSessions,repeatPeerCount,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
       feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};
