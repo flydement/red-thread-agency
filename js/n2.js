@@ -606,7 +606,7 @@
       ${adultOn&&window.M3115IntimacyQuality?window.M3115IntimacyQuality.markup(e,a.id):''}
       ${adultOn&&window.M3Experience?window.M3Experience.profileMarkup(a):(window.M393PerformanceStats?.storyOnlyMarkup(e,a.id)||'')}
       ${ui.renderProfilePersonalDetails(a)}
-      <details class="profile-fold"><summary>履历与当前关系</summary>
+      <details class="profile-fold" id="n2ProfileHistoryFold"${(()=>{try{return localStorage.getItem('a5.profile.historyOpen')==='1'?' open':'';}catch{return '';}})()}><summary>履历与当前关系</summary>
        <h3>职业轨迹</h3><ul>${history(a.occupationHistory,'job')}</ul>
        <h3>学历轨迹</h3><ul>${history(a.educationHistory,'edu')}</ul>
        ${adultOn&&window.M3Experience?`<section id="m39ProfileTraining"><h3>学历培训</h3>
@@ -623,6 +623,8 @@
         <button id="n2ProfileOrdain" type="button" class="btn-danger-subtle">本人皈依出家</button>
         <button id="n2CloseProfile" type="button" class="btn-subtle">关闭</button>
       </div>`});
+    const histFold=document.getElementById('n2ProfileHistoryFold');
+    histFold?.addEventListener('toggle',()=>{try{localStorage.setItem('a5.profile.historyOpen',histFold.open?'1':'0');}catch{}});
     document.querySelectorAll('[data-n2-child-life]').forEach(btn=>btn.addEventListener('click',()=>{
       if(actor()?.id===a.id)ui.openChildLifeModal?.(btn.dataset.n2ChildLife,a.id);
     }));

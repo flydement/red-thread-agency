@@ -173,7 +173,7 @@
   function directory(body) {
     const {people,links} = indexPeople();
     const members = new Map(e.state.members.map(p=>[p.id,p]));
-    body.innerHTML = '<input type="search" placeholder="姓名、职业、地区、分组" aria-label="查找人物"><label><input type="checkbox"> 仅星标</label><div data-r4-directory-filters></div><div data-list></div><section data-person></section>';
+    body.innerHTML = '<input type="search" placeholder="姓名、国家、职业、地区、分组" aria-label="查找人物"><label><input type="checkbox"> 仅星标</label><div data-r4-directory-filters></div><div data-list></div><section data-person></section>';
     const search = body.querySelector('input'), star = body.querySelector('[type=checkbox]');
     const list = body.querySelector('[data-list]'), detail = body.querySelector('[data-person]');
     let page = 0, origin = null, current = null;
@@ -198,7 +198,8 @@
       return allPeople.filter(p=>{
         if (star.checked && !p.starred) return false;
         if (!terms.length) return true;
-        const text = normalize([p.name,p.job,p.district,p.dossierGroup].join(' '));
+        const country = String(p.nationality||'').trim() || '中国';
+        const text = normalize([p.name,country,country!=='中国'?'外籍 外国人':'',p.ethnicityTag||'',p.job,p.district,p.dossierGroup].join(' '));
         return terms.every(word=>text.includes(word));
       });
     }

@@ -106,16 +106,18 @@
   const contactAges=[['under18','18 岁以下',0,17],['18-25','18–25 岁',18,25],
     ['26-35','26–35 岁',26,35],['36-45','36–45 岁',36,45],['46plus','46 岁及以上',46,Infinity]];
   const contactDistrict=q=>String(q.district||'').trim()||'未登记';
+  const contactCountry=q=>String(q.nationality||'').trim()||'中国';
   function contacts(ui,a,members){
     const d=draft(a),esc=ui.escapeAttr;
     d.members=members;
     const districts=[...new Set(members.map(contactDistrict))].sort((x,y)=>x.localeCompare(y,'zh-CN'));
+    const countries=[...new Set(members.map(contactCountry))].sort((x,y)=>x==='中国'?-1:y==='中国'?1:x.localeCompare(y,'zh-CN'));
     const options=(label,rows)=>`<option value="">${label}</option>${rows.map(([id,name])=>
       `<option value="${esc(id)}">${esc(name)}</option>`).join('')}`;
     return `${nearby(ui)}<div class="n2-heading"><h2>我的联络簿</h2><small id="n2ContactCount" role="status"></small></div>
       <p class="item-desc n2-contact-hint">点头像看资料。认识的人可以直接聊天或约出门。</p>
       <div class="n2-search n2-contact-search">
-        <input type="search" aria-label="搜索人物" id="n2FindPerson" placeholder="姓名、职业、街区、关系">
+        <input type="search" aria-label="搜索人物" id="n2FindPerson" placeholder="姓名、国家、职业、街区、关系">
         <select id="n2ContactScope" aria-label="认识情况"><option value="all">全部会员</option><option value="known">已认识</option>
           <option value="close">我的关系</option><option value="new">未认识</option></select>
         <details id="n2ContactFilters"${d.contactOpen?' open':''}>
@@ -124,6 +126,7 @@
             <label>性别<select data-contact-filter="gender">${options('不限性别',[['F','女'],['M','男']])}</select></label>
             <label>年龄<select data-contact-filter="age">${options('不限年龄',contactAges)}</select></label>
             <label>关系状态<select data-contact-filter="status">${options('不限状态',[['single','单身'],['dating','交往中'],['married','已婚']])}</select></label>
+            <label>国家<select data-contact-filter="country">${options('不限国家',countries.map(v=>['country:'+v,v]))}</select></label>
             <label>登记街区<select data-contact-filter="district">${options('不限街区',districts.map(v=>['district:'+v,v]))}</select></label>
           </div>
         </details>
@@ -139,10 +142,10 @@
   }
   function contactCard(ui,a,q){
     const esc=ui.escapeAttr,rel=relationship(a,q.id),familiar=N().known(q.id);
-    const gender=q.gender==='F'?'女':q.gender==='M'?'男':'';
+    const gender=q.gender==='F'?'女':q.gender==='M'?'男':'',country=contactCountry(q);
     return `<div class="n2-person-card" data-person-id="${esc(q.id)}">
       <button type="button" class="n2-avatar-btn" data-n2-profile="${esc(q.id)}" title="查看${esc(q.name)}的个人资料" aria-label="查看${esc(q.name)}的个人资料">${thumb(q)}</button>
-      <button type="button" class="n2-person-main" data-n2-person="${esc(q.id)}"><span><strong>${esc(q.name)}</strong> <small>${q.age} 岁${gender?' · '+gender:''} · ${esc(T().job(q,a))}</small>
+      <button type="button" class="n2-person-main" data-n2-person="${esc(q.id)}"><span><strong>${esc(q.name)}</strong> <small>${q.age} 岁${gender?' · '+gender:''}${country!=='中国'?' · '+esc(country):''} · ${esc(T().job(q,a))}</small>
       <small class="n2-contact-status">${rel||N().status(q.id)} · ${familiar?'熟悉度 '+N().rapport(q.id):'未认识'} ${familiar&&window.A5Memory?.tag(q.id)||''}</small></span></button>
       <span class="a5-contact-acts"><button type="button" class="btn-subtle" data-n2-person="${esc(q.id)}" aria-label="和${esc(q.name)}${familiar?'聊天':'打招呼'}">${familiar?'聊天':'认识'}</button>
       ${familiar?`<button type="button" class="btn-subtle" data-a5-invite="${esc(q.id)}" aria-label="约${esc(q.name)}出门">邀约</button>`:''}</span></div>`;
@@ -300,6 +303,7 @@
         if(d.filter==='close'&&!relationship(a,q.id))return false;
         if(f.gender&&q.gender!==f.gender)return false;
         if(age&&(q.age==null||!(q.age>=age[2]&&q.age<=age[3])))return false;
+        if(f.country&&'country:'+contactCountry(q)!==f.country)return false;
         if(f.district&&'district:'+contactDistrict(q)!==f.district)return false;
         if(f.status){
           const status=N().status(q.id);
@@ -308,7 +312,8 @@
         }
         // 空格隔开多个词，全部符合才列出。
         if(!key)return true;
-        const text=normal([q.name,T().job(q,a),contactDistrict(q),N().status(q.id),relationship(a,q.id)||'',N().known(q.id)?'已认识':'未认识'].join(' '));
+        const country=contactCountry(q);
+        const text=normal([q.name,country,country!=='中国'?'外籍 外国人':'',q.ethnicityTag||'',T().job(q,a),contactDistrict(q),N().status(q.id),relationship(a,q.id)||'',N().known(q.id)?'已认识':'未认识'].join(' '));
         return key.split(/\s+/).every(word=>text.includes(word));
       });
       const perPage=6,pages=Math.ceil(matches.length/perPage);

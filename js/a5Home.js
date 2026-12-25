@@ -202,11 +202,18 @@
     return window.M3VenueInvites.saveAction(E(),()=>{
       if(x.energy)N().setEnergy(c.a.id,N().getEnergy(c.a.id)-x.energy);
       const notes=[];
+      let extraLine='';
       if(x.gain>0){
         const bonus=x.decorBonus&&(c.h.decor?.style==='rest'||c.h.decor?.style==='family')&&style?x.decorBonus:0;
+        const up=c.h.upgrades||{};
+        let furnBonus=0;
+        if(id==='candle'&&(up.audio||0)>=2){furnBonus=1;extraLine=' 黑胶唱机缓缓流淌出柔缓旋律，氛围更添几分温存。';}
+        else if(id==='bath_duo'&&(up.bath||0)>=2){furnBonus=1;extraLine=' 高阶暖水浴缸恒温绵密，两人在水汽里格外放松。';}
+        else if(id==='vinyl_night'&&(up.teaBar||0)>=2){furnBonus=1;extraLine=' 居家茶台备着温热花茶，聊到深夜也不觉口干。';}
+        else if(id==='bedroom_whisper'&&(up.wardrobe||0)>=2){furnBonus=1;extraLine=' 实木衣帽间整理得妥帖清香，满室皆是安稳气息。';}
         const before=Number.isFinite(gate.m[gate.field])?gate.m[gate.field]:50;
-        gate.m[gate.field]=Math.min(100,before+x.gain+bonus);
-        if(gate.m[gate.field]>before)notes.push((gate.married?'家庭满意度':'好感度')+' +'+(gate.m[gate.field]-before));
+        gate.m[gate.field]=Math.min(100,before+x.gain+bonus+furnBonus);
+        if(gate.m[gate.field]>before)notes.push((gate.married?'家庭满意度':'好感度')+' +'+(gate.m[gate.field]-before)+(furnBonus?'（含家具氛围）':''));
       }
       if(x.compatGain&&Number.isFinite(gate.m.compatibility)){
         const before=gate.m.compatibility;
@@ -218,7 +225,7 @@
         if(cg>0)notes.push('整洁度 +'+cg);
       }
       c.p.homeAdult86=[{day:c.day,peer:gate.b.id,act:id},...(Array.isArray(c.p.homeAdult86)?c.p.homeAdult86:[])].slice(0,12);
-      return {ok:true,line:x.line.replaceAll('{p}',gate.b.name),msg:(notes.length?notes.join(' · '):'安稳歇息')+(x.energy?' · 精力 -'+x.energy:'')};
+      return {ok:true,line:x.line.replaceAll('{p}',gate.b.name)+extraLine,msg:(notes.length?notes.join(' · '):'安稳歇息')+(x.energy?' · 精力 -'+x.energy:'')};
     },'保存失败，今晚的安排未生效。');
   }
   const actName=id=>String(id).startsWith('home_')&&Object.hasOwn(ACTS,id.slice(5))?ACTS[id.slice(5)].name:'';

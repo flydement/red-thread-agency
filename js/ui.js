@@ -6381,6 +6381,17 @@
 
         <details class="sb-section" open>
           <summary>👥 客源与成员批量工具</summary>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;align-items:center;font-size:12px;">
+            <label>新增人物性别：
+              <select id="sbSpawnGender" style="padding:3px 6px;border-radius:6px;border:1px solid var(--border-warm);background:#fff;font-size:12px;">
+                <option value="" ${!this._sbSpawnGender?'selected':''}>随机（按规则）</option>
+                <option value="F" ${this._sbSpawnGender==='F'?'selected':''}>仅女性</option>
+                <option value="M" ${this._sbSpawnGender==='M'?'selected':''}>仅男性</option>
+              </select>
+            </label>
+            <button type="button" class="btn-subtle" id="sbSpawnFemale1">👩 新增女性 (1位)</button>
+            <button type="button" class="btn-subtle" id="sbSpawnMale1">👨 新增男性 (1位)</button>
+          </div>
           <div class="sb-grid">
             <button type="button" class="btn-primary" id="sbSpawnBatch5">按规则生成 5 位</button>
             <button type="button" class="btn-subtle" id="sbInstantMarry">一键撮合 1 对已婚</button>
@@ -6789,21 +6800,36 @@
         if (res.ok) this.openSandboxModal();
       });
 
+      const getSpawnGender = () => {
+        const g = (document.getElementById('sbSpawnGender')?.value) || '';
+        this._sbSpawnGender = g;
+        return g;
+      };
+      document.getElementById('sbSpawnGender')?.addEventListener('change', getSpawnGender);
+      document.getElementById('sbSpawnFemale1')?.addEventListener('click', () => {
+        eng.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
+        runAndRefresh(eng.sandboxSpawnBatch(1, { gender: 'F' }));
+      });
+      document.getElementById('sbSpawnMale1')?.addEventListener('click', () => {
+        eng.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
+        runAndRefresh(eng.sandboxSpawnBatch(1, { gender: 'M' }));
+      });
       document.getElementById('sbSpawnBatch5').addEventListener('click', () => {
         eng.updateSandboxSpawn(Object.assign(readSbForm(), { enabled: true }));
-        runAndRefresh(eng.sandboxSpawnBatch(5));
+        runAndRefresh(eng.sandboxSpawnBatch(5, { gender: getSpawnGender() }));
       });
       document.getElementById('sbInstantMarry').addEventListener('click', () => runAndRefresh(eng.sandboxInstantMarry()));
       document.getElementById('sbMaxMembers').addEventListener('click', () => runAndRefresh(eng.sandboxMaxAllMembers()));
       document.getElementById('sbFreeRevealAll').addEventListener('click', () => runAndRefresh(eng.sandboxFreeRevealAll()));
-      document.getElementById('sbSpawnPolice').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('police')));
-      document.getElementById('sbSpawnMob').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('underworld')));
-      document.getElementById('sbSpawnCeleb').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('celebrity')));
-      document.getElementById('sbSpawnCircle').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('circle')));
+      document.getElementById('sbSpawnPolice').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('police', { gender: getSpawnGender() })));
+      document.getElementById('sbSpawnMob').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('underworld', { gender: getSpawnGender() })));
+      document.getElementById('sbSpawnCeleb').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('celebrity', { gender: getSpawnGender() })));
+      document.getElementById('sbSpawnCircle').addEventListener('click', () => runAndRefresh(eng.sandboxSpawnRole('circle', { gender: getSpawnGender() })));
       document.getElementById('sbAdvanceYear').addEventListener('click', () => runAndRefresh(eng.sandboxAdvanceOneYear()));
       document.getElementById('sbReduceCityAge').addEventListener('click',()=>runAndRefresh(eng.sandboxReduceCityAge(document.getElementById('sbReduceAgeYears').value)));
       document.getElementById('sbBoostLook').addEventListener('click', () => runAndRefresh(eng.sandboxBoostAllLook(20)));
       const getIntlFilter = () => ({
+        gender: getSpawnGender(),
         ethnicityTag: (document.getElementById('sbIntlEth') && document.getElementById('sbIntlEth').value) || '',
         faith: (document.getElementById('sbIntlFaith') && document.getElementById('sbIntlFaith').value) || ''
       });

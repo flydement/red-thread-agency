@@ -2865,12 +2865,14 @@
       return this.saveSandboxChanges({ ok: true, count: props.length, msg: `已补齐全部 ${props.length} 款道具（每款至少 ${qty} 个）！` });
     }
 
-    sandboxSpawnBatch(count = 5) {
+    sandboxSpawnBatch(count = 5, opts = {}) {
+      const gender = opts?.gender === 'F' || opts?.gender === 'M' ? opts.gender : '';
       const list = [];
       for (let i = 0; i < count; i++) {
-        list.push(this.spawnOneSandboxMember());
+        list.push(this.spawnOneSandboxMember({ gender }));
       }
-      return this.saveSandboxChanges({ ok: true, count: list.length, members: list, msg: `已按沙盒规则批量生成 ${list.length} 位会员！` });
+      const gLabel = gender === 'F' ? '女性' : gender === 'M' ? '男性' : '';
+      return this.saveSandboxChanges({ ok: true, count: list.length, members: list, msg: `已按沙盒规则批量生成 ${list.length} 位${gLabel}会员！` });
     }
 
     sandboxMaxAllMembers() {
@@ -3175,8 +3177,9 @@
       return { ok: false, msg: '未知事件类型' };
     }
 
-    spawnOneSandboxMember() {
-      const ch = this.generateRandomCharacter('park', { forceRandom: true });
+    spawnOneSandboxMember(opts = {}) {
+      const gender = opts?.gender === 'F' || opts?.gender === 'M' ? opts.gender : '';
+      const ch = this.generateRandomCharacter('park', { forceRandom: true, ...(gender ? { gender } : {}) });
       ch.status = 'single';
       ch.greeted = true;
       ch.knownMainTrait = true;
@@ -3186,7 +3189,7 @@
       return ch;
     }
 
-    sandboxSpawnRole(roleKey) {
+    sandboxSpawnRole(roleKey, opts = {}) {
       const cfg = window.GAME_CONFIG;
       let sceneId = 'park';
       let jobPool = ['公务员科员'];
@@ -3205,7 +3208,8 @@
         sceneId = 'film_studio';
         jobPool = ['金牌经纪人', '导演', '制片人', '投资人', '律师', '私家医生', '顶奢造型师'];
       }
-      const ch = this.generateRandomCharacter(sceneId, { forceRandom: true });
+      const gender = opts?.gender === 'F' || opts?.gender === 'M' ? opts.gender : '';
+      const ch = this.generateRandomCharacter(sceneId, { forceRandom: true, ...(gender ? { gender } : {}) });
       ch.age = Math.max(18, ch.age || 25);
       ch.job = pick(jobPool);
       ch.status = 'single';

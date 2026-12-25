@@ -59,7 +59,30 @@
  const allowed=id=>Object.hasOwn(paths,id);
  const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
  const num=v=>int(v,0,1000000)?v:0;
- let selectedCat='all';
+ const prefGet=(k,fb)=>{try{const v=localStorage.getItem(k);return v===null?fb:v;}catch{return fb;}};
+ const prefSet=(k,v)=>{try{localStorage.setItem(k,String(v));}catch{}};
+ let selectedCat=prefGet('a5.career.cat','all');
+ let catalogOpen=prefGet('a5.career.catalogOpen','0')==='1';
+ const subjectAffinity={
+   community:['社会学','法学','教育学'],
+   public_service:['社会学','法学','经济学','教育学'],
+   food:['农学','经济学'],
+   repair:['工程学','物理学','数学','计算机科学'],
+   photo:['艺术学','文学'],
+   escort:['性教育','艺术学'],
+   stripper:['性教育','艺术学'],
+   other_career:['社会学','计算机科学','数学','物理学','生物学','医学','工程学','经济学','法学','文学','教育学','艺术学','农学']
+ };
+ function subjectBonus(actor,p,pathId){
+   const list=subjectAffinity[pathId];
+   if(!list||!actor)return {matched:'',discount:0,wage:0};
+   const certs=window.N2Growth?.certificates?.(p)||[];
+   const earned=certs.filter(x=>x.date&&x.date!=='原学历').map(x=>x.subject);
+   const own=earned.find(s=>list.includes(s))||(list.includes(actor.studySubject)&&actor.studySubject)||'';
+   if(!own)return {matched:'',discount:0,wage:0};
+   const hasEarned=earned.includes(own);
+   return {matched:own,discount:5,wage:hasEarned?5:0};
+ }
  function current(){
    const a=N()?.actor();if(!a||a.id!==N().selectedId()||!N().playable(a)||!int(day(),1,Number.MAX_SAFE_INTEGER))return null;
    return {a,p:N().profile(a.id),e:E(),s:E().state};
@@ -70,11 +93,13 @@
     pending:allowed(pending?.path)&&int(pending.day,1,Number.MAX_SAFE_INTEGER)?{path:pending.path,day:pending.day,passed:pending.passed===true}:null,
     lastInterview:num(raw?.lastInterview),history:(Array.isArray(raw?.history)?raw.history:[]).filter(x=>x&&int(x.day,1,Number.MAX_SAFE_INTEGER)&&allowed(x.path)&&['hire','promote','shift'].includes(x.kind)&&int(x.level,0,3)).slice(0,60)};
  }
- function eligible(c,path){
+ function eligible(c,path,pathId=''){
    if(!path)return false;
    if(path.adultOnly&&(!adultsOn()||c.a.age<18))return false;
-   if(path.anyExisting)return c.a.age>=path.age&&num(c.p[path.skill])>=path.required;
-   return c.a.age>=path.age&&num(c.p[path.skill])>=path.required&&N().careers().includes(path.job);
+   const pid=pathId||Object.keys(paths).find(k=>paths[k]===path)||'';
+   const needSkill=Math.max(0,path.required-subjectBonus(c.a,c.p,pid).discount);
+   if(path.anyExisting)return c.a.age>=path.age&&num(c.p[path.skill])>=needSkill;
+   return c.a.age>=path.age&&num(c.p[path.skill])>=needSkill&&N().careers().includes(path.job);
  }
  function matches(c,r){
    if(!r.active)return false;
@@ -93,7 +118,8 @@
    if(!r)return 0;
    const path=paths[r.path];
    const okJob=path.anyExisting?(Boolean(actor?.job)&&actor.job===r.job):(actor?.job===path.job);
-   return okJob?[0,10,20,35][r.level]:0;
+   if(!okJob)return 0;
+   return [0,10,20,35][r.level]+subjectBonus(actor,p,r.path).wage;
  }
  function taskFor(id,onDay){return paths[id].tasks[(onDay-1)%paths[id].tasks.length];}
  function transact(c,fn){
@@ -187,19 +213,26 @@
    const activeCat=pathCats.includes(selectedCat)?selectedCat:'all';
    const groupedCatalog=catalogByCategory(showAdult);
    const activeJobName=active?(active.job||paths[active.path].job):'';
-   body.innerHTML=`<section class="r486-career"><h3>职业生涯 · ${esc(c.a.name)}</h3><p class="item-desc">覆盖公职、服务、技术、文创、其他职业${showAdult?'及夜场成人职业':''}。工资、行业经验和「工作与工资」共用每日一次结算；晋升提供每日固定补贴（最高 +¥35），不改变月薪。</p>
-   <div class="r486-row r491-identity"><strong>当前职业：${active?esc(activeJobName):esc(c.a.job||'未登记')+'（未加入本系统岗位）'}</strong><small>所属大类：${esc(catName(curCatId))}${active?' · '+stages[active.level]+' · 已完成 '+active.shifts+' 项岗位任务 · 行业经验 '+xp+' · 岗位日薪补贴 ¥'+wageBonus(c.a,c.p):' · 可投递下方岗位，或通过「其他职业」保留当前职业直接加入职业生涯。'}</small></div>
-   ${active?`<h4>今日岗位任务 · ${esc(task[0])}</h4><p class="item-desc">${v?.done?'今天工资已结算，下一游戏日再完成任务。':'选择合适做法，通过后结算当日正常工资及行业经验。'}</p><div class="r486-choices">${task[1].map((x,i)=>choice('shift',i,x,v?.done)).join('')}</div>${next<4?`<div class="r486-row"><strong>下一阶段：${stages[next]}</strong><div class="r491-progress-pair"><div><small>岗位任务 ${Math.min(active.shifts,shiftMin[next])}/${shiftMin[next]}</small><progress value="${Math.min(active.shifts,shiftMin[next])}" max="${shiftMin[next]}"></progress></div><div><small>${xpMin[next]?'行业经验 '+Math.min(xp,xpMin[next])+'/'+xpMin[next]:'行业经验 · 无额外门槛'}</small><progress value="${xpMin[next]?Math.min(xp,xpMin[next]):1}" max="${xpMin[next]||1}"></progress></div></div><button class="btn-primary" data-r486-act="promote" ${active.shifts<shiftMin[next]||xp<xpMin[next]?'disabled':''}>申请${next===1?'转正':'晋升'}</button></div>`:'<p>已达到资深岗位级别。</p>'}${roleShortcuts(c,active)}`:''}
+   const activeSubj=active?subjectBonus(c.a,c.p,active.path):{matched:'',discount:0,wage:0};
+   const promoGap=active&&next<4?(()=>{
+     const needS=Math.max(0,shiftMin[next]-active.shifts),needX=Math.max(0,xpMin[next]-xp);
+     if(!needS&&!needX)return '已达晋升条件，可立即申请！';
+     return '距离'+stages[next]+'还差：'+[needS?needS+' 次岗位任务':'',needX?needX+' 点行业经验':''].filter(Boolean).join('、');
+   })():'';
+   body.innerHTML=`<section class="r486-career"><h3>职业生涯 · ${esc(c.a.name)}</h3><p class="item-desc">覆盖公职、服务、技术、文创、其他职业${showAdult?'及夜场成人职业':''}。工资、行业经验和「工作与工资」共用每日一次结算；晋升提供每日固定补贴（最高 +¥35），对口学科可减免入职技能门槛并享额外日薪补贴。</p>
+   <div class="r486-row r491-identity"><strong>当前职业：${active?esc(activeJobName):esc(c.a.job||'未登记')+'（未加入本系统岗位）'}</strong><small>所属大类：${esc(catName(curCatId))}${active?' · '+stages[active.level]+' · 已完成 '+active.shifts+' 项岗位任务 · 行业经验 '+xp+' · 岗位日薪补贴 ¥'+wageBonus(c.a,c.p)+(activeSubj.matched?'（'+esc(activeSubj.matched)+'对口'+(activeSubj.wage?' +¥'+activeSubj.wage:'')+'）':''):' · 可投递下方岗位，或通过「其他职业」保留当前职业直接加入职业生涯。'}</small>${promoGap?`<small style="color:var(--accent-jade,#2d785a);font-weight:600">${esc(promoGap)}</small>`:''}</div>
+   ${active?`<h4>今日岗位任务 · ${esc(task[0])}</h4><p class="item-desc">${v?.done?'今天工资已结算，下一游戏日再完成任务。':'选择合适做法，通过后结算当日正常工资及行业经验。'}</p><div class="r486-choices">${task[1].map((x,i)=>choice('shift',i,x,v?.done)).join('')}</div>${next<4?`<div class="r486-row"><strong>下一阶段：${stages[next]}</strong><small>${esc(promoGap)}</small><div class="r491-progress-pair"><div><small>岗位任务 ${Math.min(active.shifts,shiftMin[next])}/${shiftMin[next]}</small><progress value="${Math.min(active.shifts,shiftMin[next])}" max="${shiftMin[next]}"></progress></div><div><small>${xpMin[next]?'行业经验 '+Math.min(xp,xpMin[next])+'/'+xpMin[next]:'行业经验 · 无额外门槛'}</small><progress value="${xpMin[next]?Math.min(xp,xpMin[next]):1}" max="${xpMin[next]||1}"></progress></div></div><button class="btn-primary" data-r486-act="promote" ${active.shifts<shiftMin[next]||xp<xpMin[next]?'disabled':''}>申请${next===1?'转正':'晋升'}</button></div>`:'<p>已达到资深岗位级别。</p>'}${roleShortcuts(c,active)}`:''}
    <h4>招聘市场</h4><p class="item-desc">申请新岗位不影响已在职工作；接受录用时按原劳务市场规则收取换职费（同职业或「其他职业」保留原职业加入不收费），此前工资、经验和履历保留。</p>
    <div class="r486-cat-tabs" role="tablist" aria-label="岗位分类">${pathCats.map(cid=>`<button type="button" class="btn-subtle" data-r486-cat="${cid}" aria-pressed="${activeCat===cid}">${cid==='all'?'全部 ('+visiblePaths.length+')':esc(catName(cid))}</button>`).join('')}</div>
    <label>搜索岗位<input type="search" data-r486-search placeholder="岗位、职业分类" autocomplete="off"></label>
    <div class="r486-jobs">${visiblePaths.map(([id,path])=>{
      const isCur=active?.path===id;
      const jobLabel=path.anyExisting&&c.a.job&&c.a.job!=='无业游民'?`${path.job} / 保留「${c.a.job}」`:path.job;
-     return `<article class="r486-row${path.adultOnly?' r486-row--adult':''}" data-r486-job="${id}" data-r486-job-cat="${path.cat}" ${activeCat!=='all'&&path.cat!==activeCat?'hidden':''}><strong>${esc(path.title)} · ${esc(jobLabel)}</strong><small>分类：${esc(catName(path.cat))} · ${esc(path.desc)} · ${path.age}+岁 · ${path.skill==='socialSkill'?'社交能力':'生活能力'}≥${path.required}</small><button class="btn-subtle" data-r486-act="apply" data-r486-path="${id}" ${!eligible(c,path)||isCur||pending?.path===id?'disabled':''}>${pending?.path===id?'已申请':isCur?'当前岗位':eligible(c,path)?'投递申请':'未满足要求'}</button></article>`;
+     const sb=subjectBonus(c.a,c.p,id),needSkill=Math.max(0,path.required-sb.discount);
+     return `<article class="r486-row${path.adultOnly?' r486-row--adult':''}" data-r486-job="${id}" data-r486-job-cat="${path.cat}" ${activeCat!=='all'&&path.cat!==activeCat?'hidden':''}><strong>${esc(path.title)} · ${esc(jobLabel)}</strong><small>分类：${esc(catName(path.cat))} · ${esc(path.desc)} · ${path.age}+岁 · ${path.skill==='socialSkill'?'社交能力':'生活能力'}≥${needSkill}${sb.matched?'（'+esc(sb.matched)+'对口 -'+sb.discount+(sb.wage?' · 日薪+¥'+sb.wage:'')+'）':''}</small><button class="btn-subtle" data-r486-act="apply" data-r486-path="${id}" ${!eligible(c,path,id)||isCur||pending?.path===id?'disabled':''}>${pending?.path===id?'已申请':isCur?'当前岗位':eligible(c,path,id)?'投递申请':'未满足要求'}</button></article>`;
    }).join('')}</div>
    ${p?`<h4>面试与录用 · ${esc(p.anyExisting&&c.a.job&&c.a.job!=='无业游民'?c.a.job:p.job)}</h4>${pending.passed?`<p>已通过面试，可以接受录用并进入试用期。</p><button class="btn-primary" data-r486-act="accept">接受录用</button>`:`<p>${esc(p.interview[0])}</p><div class="r486-choices">${p.interview[1].map((x,i)=>choice('interview',i,x,r.lastInterview===day())).join('')}</div>`}`:''}
-   <details class="r491-rules" id="r486CatalogFold"><summary>全县职业分类图鉴（${visibleCats.length} 大类 · 共 ${visibleCats.reduce((n,cat)=>n+(groupedCatalog[cat.id]?.length||0),0)} 种职业）</summary>${visibleCats.map(cat=>{
+   <details class="r491-rules" id="r486CatalogFold"${catalogOpen?' open':''}><summary>全县职业分类图鉴（${visibleCats.length} 大类 · 共 ${visibleCats.reduce((n,cat)=>n+(groupedCatalog[cat.id]?.length||0),0)} 种职业）</summary>${visibleCats.map(cat=>{
      const list=groupedCatalog[cat.id]||[];
      return `<div class="r486-row"><strong>${esc(cat.name)}（${list.length}）</strong><small>${esc(cat.desc)}</small><small>${esc(list.join('、')||'暂无')}</small></div>`;
    }).join('')}</details>
@@ -215,9 +248,11 @@
      }
    };
    searchEl.oninput=()=>{if(valid())filterJobs();};
-   body.querySelectorAll('[data-r486-cat]').forEach(tab=>tab.onclick=()=>{if(!valid())return;selectedCat=tab.dataset.r486Cat;render(body,ui);});
+   const catFold=body.querySelector('#r486CatalogFold');
+   catFold?.addEventListener('toggle',()=>{catalogOpen=catFold.open;prefSet('a5.career.catalogOpen',catalogOpen?'1':'0');});
+   body.querySelectorAll('[data-r486-cat]').forEach(tab=>tab.onclick=()=>{if(!valid())return;selectedCat=tab.dataset.r486Cat;prefSet('a5.career.cat',selectedCat);render(body,ui);});
    body.querySelectorAll('[data-r486-shop]').forEach(btn=>btn.onclick=()=>{if(!valid())return;window.N2Street?.openShop?.(ui,btn.dataset.r486Shop);});
    body.querySelectorAll('[data-r486-act]').forEach(btn=>btn.onclick=()=>{if(!valid())return;btn.disabled=true;const key=btn.dataset.r486Act,i=Number(btn.dataset.r486Choice),result=key==='apply'?apply(btn.dataset.r486Path):key==='interview'?interview(i):key==='accept'?accept():key==='shift'?shift(i):promote();ui.toast(result.msg,result.ok?'jade':'warn');if(valid())render(body,ui);});
  }
- window.R4CareerPath=Object.freeze({categories,paths,classifyJob,catName,catalogByCategory,read,apply,interview,accept,shift,promote,wageBonus,render});
+ window.R4CareerPath=Object.freeze({categories,paths,classifyJob,catName,catalogByCategory,subjectBonus,read,apply,interview,accept,shift,promote,wageBonus,render});
 })();

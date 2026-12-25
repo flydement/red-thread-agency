@@ -26,7 +26,9 @@
    audio:{name:'黑胶唱片机',cat:'leisure',desc:'营造居家氛围、伴侣夜谈更有情调',price:1000,comfort:10,energy:3}
  };
  const maxLevel=3,maxTotalLevels=Object.keys(furniture).length*maxLevel,day=()=>E().state.day,money=n=>'¥'+Number(n||0).toLocaleString('zh-CN');
- let selectedFurnitureCat='all',furnitureFoldOpen=false;
+ const prefGet=(k,fb)=>{try{const v=localStorage.getItem(k);return v===null?fb:v;}catch{return fb;}};
+ const prefSet=(k,v)=>{try{localStorage.setItem(k,String(v));}catch{}};
+ let selectedFurnitureCat='all',furnitureFoldOpen=prefGet('a5.housing.furnitureOpen','0')==='1';
  const fail=msg=>({ok:false,msg});
  const validDay=v=>Number.isSafeInteger(v)&&v>=1;
  function read(p){
@@ -140,9 +142,9 @@
    window.A5Home?.bind(body,ui,valid,msg=>render(body,ui,msg));
    body.querySelector('[data-r488-budget]')?.addEventListener('click',()=>{if(valid())window.M3Desk.open('budget');});
    const fFold=body.querySelector('#r488FurnitureFold');
-   fFold?.addEventListener('toggle',()=>{furnitureFoldOpen=fFold.open;});
-   for(const tab of body.querySelectorAll('[data-r488-fcat]'))tab.onclick=()=>{if(!valid())return;furnitureFoldOpen=true;selectedFurnitureCat=tab.dataset.r488Fcat;render(body,ui,note);};
-   for(const b of body.querySelectorAll('[data-r488-action]'))b.onclick=()=>{if(!valid())return;b.disabled=true;if(b.dataset.r488Action==='upgrade')furnitureFoldOpen=true;const r=action(id,b.dataset.r488Action,b.dataset.r488Key);ui.toast(r.msg,r.ok?'jade':'warn');if(valid())render(body,ui);};
+   fFold?.addEventListener('toggle',()=>{furnitureFoldOpen=fFold.open;prefSet('a5.housing.furnitureOpen',furnitureFoldOpen?'1':'0');});
+   for(const tab of body.querySelectorAll('[data-r488-fcat]'))tab.onclick=()=>{if(!valid())return;furnitureFoldOpen=true;prefSet('a5.housing.furnitureOpen','1');selectedFurnitureCat=tab.dataset.r488Fcat;render(body,ui,note);};
+   for(const b of body.querySelectorAll('[data-r488-action]'))b.onclick=()=>{if(!valid())return;b.disabled=true;if(b.dataset.r488Action==='upgrade'){furnitureFoldOpen=true;prefSet('a5.housing.furnitureOpen','1');}const r=action(id,b.dataset.r488Action,b.dataset.r488Key);ui.toast(r.msg,r.ok?'jade':'warn');if(valid())render(body,ui);};
  }
  window.R4Housing={homes,furniture,furnitureCategories,read,active,benefits,recoverDay,action,render};
 })();

@@ -115,7 +115,8 @@
             if (!p || !p.id) continue;
             if (starOnly && !p.starred) continue;
             if (!terms.length) { ids.push(p.id); continue; }
-            const text = String([p.name, p.job, p.district, p.dossierGroup].join(' ')).normalize('NFKC').toLowerCase();
+            const country = String(p.nationality || '').trim() || '中国';
+            const text = String([p.name, country, country !== '中国' ? '外籍 外国人' : '', p.ethnicityTag || '', p.job, p.district, p.dossierGroup].join(' ')).normalize('NFKC').toLowerCase();
             let ok = true;
             for (let t = 0; t < terms.length; t++) { if (!text.includes(terms[t])) { ok = false; break; } }
             if (ok) ids.push(p.id);
@@ -353,7 +354,8 @@
         if (!p || !p.id) return;
         if (starOnly && !p.starred) return;
         if (!terms.length) { ids.push(p.id); return; }
-        const text = String([p.name, p.job, p.district, p.dossierGroup].join(' ')).normalize('NFKC').toLowerCase();
+        const country = String(p.nationality || '').trim() || '中国';
+        const text = String([p.name, country, country !== '中国' ? '外籍 外国人' : '', p.ethnicityTag || '', p.job, p.district, p.dossierGroup].join(' ')).normalize('NFKC').toLowerCase();
         if (terms.every(word => text.includes(word))) ids.push(p.id);
       }, { isCancelled: isStale });
       if (!done.ok) return finishFallbackAbort(jobId);
@@ -392,7 +394,7 @@
 
   const searchPeople = (people, { query = '', starOnly = false, ...opts } = {}) =>
     dispatch('searchPeople', {
-      people: (people || []).map(p => ({ id: p?.id, name: p?.name, job: p?.job, district: p?.district, dossierGroup: p?.dossierGroup, starred: Boolean(p?.starred) })),
+      people: (people || []).map(p => ({ id: p?.id, name: p?.name, nationality: p?.nationality, ethnicityTag: p?.ethnicityTag, job: p?.job, district: p?.district, dossierGroup: p?.dossierGroup, starred: Boolean(p?.starred) })),
       query,
       starOnly
     }, opts);

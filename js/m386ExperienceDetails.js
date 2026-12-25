@@ -108,9 +108,13 @@
         (partLabels(k).length?'<small data-m3187-type-parts>'+html(partLabels(k).join('、'))+'</small>':'')+
         (unlocked?'':'<small>'+html(cause)+'</small>')+'</span></label>';
     }).join('')+'</div></section>';
+    let savedLast=[];
+    try{const raw=JSON.parse(localStorage.getItem('a5.m398.lastTypes')||'[]');if(Array.isArray(raw))savedLast=raw.filter(k=>allowed.has(k));}catch{}
     return '<details data-m398-activity data-wear-people="'+snapshot+'" class="m386-subfold m3104-activity"><summary>本次活动分类 <span>可选 '+list.length+' 项</span></summary>'+
       '<div class="m386-fold-content"><p class="m386-caption">'+html(defaultNote)+' 本次勾选不改长期设置；手选项目按本场景规则结算，不适用的不计。</p>'+
-      '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
+      '<div class="m3104-category-actions"><button type="button" class="btn-subtle" data-m398-gentle '+(list.some(k=>standard.includes(k))?'':'disabled')+
+      '>常用温和</button><button type="button" class="btn-subtle" data-m398-last '+(savedLast.length?'':'disabled')+
+      '>沿用上次</button><button type="button" class="btn-subtle" data-m398-all '+(list.length?'':'disabled')+
       '>全选可用项</button><button type="button" class="btn-subtle" data-m398-none '+(list.length?'':'disabled')+
       '>清空</button><span data-m3104-type-count role="status">已选 0 项</span></div>'+
       tiles('普通分类',keys)+tiles('特殊分类',supportedExtra)+
@@ -175,8 +179,12 @@
         '<div class="m32189-wear-body">'+body+'</div></details>';
     };
     const changed=()=>{
+      const sel=activitySelection(panel);
       const count=panel.querySelector('[data-m3104-type-count]');
-      if(count)count.textContent='已选 '+activitySelection(panel).length+' 项';
+      if(count)count.textContent='已选 '+sel.length+' 项';
+      if(sel.length){try{localStorage.setItem('a5.m398.lastTypes',JSON.stringify(sel));}catch{}}
+      const lastBtn=panel.querySelector('[data-m398-last]');
+      if(lastBtn&&sel.length)lastBtn.disabled=false;
       if(sobriety){
         const hidden=!panel.querySelector('[data-m398-type][value=intoxication]:checked');
         if(hidden||sobriety.hidden)for(const box of sobriety.querySelectorAll('input'))box.checked=false;
@@ -189,9 +197,17 @@
     showWear();
     panel.addEventListener('change',event=>{if(event.target.matches('[data-m398-type],[data-m398-sober]'))changed();});
     panel.addEventListener('click',event=>{
-      const control=event.target.closest('[data-m398-all],[data-m398-none]');
+      const control=event.target.closest('[data-m398-all],[data-m398-none],[data-m398-gentle],[data-m398-last]');
       if(!control)return;
-      for(const box of panel.querySelectorAll('[data-m398-type]'))box.checked=!box.disabled&&control.hasAttribute('data-m398-all');
+      if(control.hasAttribute('data-m398-gentle')){
+        for(const box of panel.querySelectorAll('[data-m398-type]'))box.checked=!box.disabled&&standard.includes(box.value);
+      }else if(control.hasAttribute('data-m398-last')){
+        let last=[];try{const raw=JSON.parse(localStorage.getItem('a5.m398.lastTypes')||'[]');if(Array.isArray(raw))last=raw;}catch{}
+        const set=new Set(last);
+        for(const box of panel.querySelectorAll('[data-m398-type]'))box.checked=!box.disabled&&set.has(box.value);
+      }else{
+        for(const box of panel.querySelectorAll('[data-m398-type]'))box.checked=!box.disabled&&control.hasAttribute('data-m398-all');
+      }
       changed();
     });
   }
