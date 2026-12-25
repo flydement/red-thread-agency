@@ -83,7 +83,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   const money=()=>page.evaluate(()=>N2.balance('me','personal')),old=await money(),text=await page.locator('[data-a5-claim-all]').innerText();
   await page.click('[data-a5-claim-all]');assert.equal(await money()-old,Number(text.split('¥')[1]));assert.equal(await page.locator('[data-a5-claim-all]').count(),0);
   await page.click('[data-a5-group="place"]');await page.click('[data-a5-tab="round"]');
-  await page.locator('[data-a5-venue-pick]').selectOption('teahouse');assert(await page.locator('[data-a5-venue="teahouse"]').isDisabled(),'evening only');await page.locator('[data-a5-venue-pick]').selectOption('park');assert.equal(await page.locator('[data-a5-venue]:visible').count(),1);await fits();
+  await page.locator('[data-a5-venue-menu]').click();assert(await page.locator('[data-a5-venue-pick=teahouse]').isDisabled(),'evening only');await fits();await page.locator('[data-a5-venue-pick=park]').click();assert.equal(await page.locator('[data-a5-venue]:visible').count(),1);await fits();
   await page.click('[data-a5-venue="park"]');assert.match(await desk.innerText(),/选择这次怎么过/);
   await page.evaluate(()=>{A5PlayRounds.choose('cancel');A5AdultDesk.setGroup('people');A5AdultDesk.setTab('partner');A5AdultDesk.refresh();});
   await page.click('[data-a5-wish]');assert.match(await page.locator('[data-freeplay-open]').innerText(),/愿望清单/);

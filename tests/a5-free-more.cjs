@@ -68,7 +68,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await page.locator('[data-town-scene-all]').click();assert.equal(await page.locator('[data-town-scene-row]:visible').count(),await page.evaluate(()=>Object.keys(GAME_CONFIG.SCENES).length));
   await page.locator('[data-town-scene-all]').click();assert.equal(await page.locator('[data-town-scene-row]:visible').count(),6);
   await page.evaluate(()=>M3Desk.open('career'));const jobs=page.locator('[data-r486-job]:visible');assert.equal(await jobs.count(),1);
-  await page.locator('[data-r486-pick]').selectOption('food');assert.equal(await jobs.getAttribute('data-r486-job'),'food');await fits();
+  await page.locator('[data-r486-menu]').click();await fits();await page.locator('[data-r486-pick=food]').click();assert.equal(await jobs.getAttribute('data-r486-job'),'food');await fits();
   await page.evaluate(()=>M3Desk.open('daily'));assert(await page.locator('.r491-slim').count()>5);await fits();
   await page.locator('[data-r481-action=wallet]').click();assert.match(await page.locator('#m3Board').innerText(),/个人钱包/);
   assert.deepEqual(errors,[]);await page.close();

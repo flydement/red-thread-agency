@@ -2777,10 +2777,11 @@
         ${cats.length?entryCards(cats.map(c=>({attr:'data-a5-practice',id:c,title:categoryNames[c]||c,hint:'经验 '+level(a.id,c)+(preferred(a.id).includes(c)?' · 偏好':'')+(training(a.id,c)?' · 在学':''),action:'开始练习'}))):'<p class="item-desc">还没有接受任何分类，请先到分类页保存接受范围。</p>'}`;
       else if(roundGroup==='venue'){
         const all=Object.entries(venues),free=all.filter(([id])=>!venueBlocked(id));
-        const shown=Object.hasOwn(venues,venuePick)?venuePick:(free[0]||all[0])[0];
-        const option=([id,v])=>`<option value="${esc(id)}" ${id===shown?'selected':''}>${esc(v.name)}${venueBlocked(id)?'（'+venueHint(id)+'）':''}</option>`,later=all.filter(([id])=>venueBlocked(id));
-        body+=`<label class="n2-label">去哪里 · 现在可进 ${free.length} 处<select data-a5-venue-pick>${free.map(option).join('')}${later.length?`<optgroup label="暂不可进">${later.map(option).join('')}</optgroup>`:''}</select></label>
-        ${entryCards(all.map(([id,v])=>({attr:'data-a5-venue',id,title:v.name,hint:venueHint(id)+' · 花费 ¥'+venueFee(id)+' · 只停留、交谈，或按分类进行',disabled:venueBlocked(id),hidden:id!==shown,action:venueBlocked(id)?venueHint(id):'进入'})))}`;
+        const shown=Object.hasOwn(venues,venuePick)&&(!venueBlocked(venuePick)||!free.length)?venuePick:(free[0]||all[0])[0];
+        const LOOK=window.A5Look,note=id=>venueBlocked(id)?venueHint(id):venueHint(id)+' · ¥'+venueFee(id),no=venueBlocked(shown);
+        body+=LOOK.nowCard('data-a5-venue-menu',esc(venues[shown].name[0]),'去哪里 · 现在可进 '+free.length+' 处',esc(venues[shown].name),esc(note(shown)),false,'换地方')+
+          '<div class="a5-play-menu" data-a5-venue-list hidden><div class="a5-play-list">'+[...free,...all.filter(([id])=>venueBlocked(id))].map(([id,v])=>LOOK.row('data-a5-venue-pick="'+esc(id)+'"',esc(v.name[0]),esc(v.name),esc(note(id)),{on:id===shown,off:venueBlocked(id)})).join('')+'</div></div>'+
+          `<p class="item-desc">进去后可以只停留、交谈，或按分类进行。</p><div class="a5-tg-list a5-party-go"><button type="button" data-a5-venue="${esc(shown)}" ${no?'disabled':''}><strong>${no?'暂不可进':'进入'+esc(venues[shown].name)}</strong><small>${esc(note(shown))}</small></button></div>`;
       }
       else if(roundGroup==='meet')body+=`<p class="item-desc">对方可以拒绝。每天每类一次。</p>
         ${entryCards(Object.entries(meetKinds).map(([id,spec])=>({attr:'data-a5-meet',id,title:spec.name,hint:meetHint(id)+' · '+(spec.need===spec.max?spec.need:spec.need+'–'+spec.max)+' 人',disabled:meetBlocked(id),action:meetBlocked(id)?meetHint(id):'进入'})))}`;
@@ -2894,7 +2895,8 @@
     root.querySelectorAll('[data-a5-venue]').forEach(btn=>btn.onclick=()=>run(start(btn.dataset.a5Venue)));
     root.querySelectorAll('[data-a5-meet]').forEach(btn=>btn.onclick=()=>run(startMeet(btn.dataset.a5Meet)));
     root.querySelectorAll('[data-a5-interact]').forEach(btn=>btn.onclick=()=>run(startInteract(btn.dataset.a5Interact)));
-    root.querySelector('[data-a5-venue-pick]')?.addEventListener('change',e=>{venuePick=e.currentTarget.value;rerender?.();});
+    root.querySelector('[data-a5-venue-menu]')?.addEventListener('click',e=>{const list=root.querySelector('[data-a5-venue-list]'),b=e.currentTarget;list.hidden=!list.hidden;b.setAttribute('aria-expanded',String(!list.hidden));b.querySelector('em').textContent=list.hidden?'换地方':'收起';});
+    root.querySelectorAll('[data-a5-venue-pick]').forEach(b=>b.addEventListener('click',()=>{venuePick=b.dataset.a5VenuePick;rerender?.();}));
     root.querySelector('[data-a5-interact-invite]')?.addEventListener('click',()=>{rememberChecks();run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),peerId:root.querySelector('[data-a5-peer]')?.value||pickSel.peer,peerIds:pickSel.interact.length?pickSel.interact:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)}));});
     root.querySelector('[data-a5-group-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),withPartner:root.querySelector('[data-a5-group-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked, [data-a5-own-peer]:checked')].map(el=>el.value),otherIds:[...root.querySelectorAll('[data-a5-other-peer]:checked')].map(el=>el.value),targetId:root.querySelector('[data-a5-one-target]')?.value||''})));
     root.querySelector('[data-a5-gather-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),visibility:root.querySelector('[data-a5-gather-vis]')?.value,withPartner:root.querySelector('[data-a5-gather-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));

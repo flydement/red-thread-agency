@@ -8,6 +8,6 @@
 .r486-career input{min-width:0;width:100%}
 .r486-career button{white-space:normal;min-width:0;overflow-wrap:anywhere}
 .r486-jobs .r486-row:only-of-type,.r486-jobs{grid-template-columns:minmax(0,1fr)}
-[data-r486-pick]{width:100%;min-height:44px;box-sizing:border-box}
+
 .r486-row--adult{border-color:#d4b3a8;background:#fcf6f3}
 @media(max-width:340px){.r486-choices,.r486-jobs{grid-template-columns:1fr}}

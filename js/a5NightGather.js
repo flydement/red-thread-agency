@@ -228,5 +228,24 @@
       render(body,ui,r.msg,r.ok?{scene}:{...st,scene,ids,play,page});
     });
   }
-  window.A5NightGather=Object.freeze({SCENES,PLAYS,available,summary,guests:()=>guests(view(),false),rounds,finish,render,yes});
+  // 居家「亲密招待」共用夜聚的成年、意愿、取向、婚姻和健康检查。settle 必须在 saveAction 里调用。
+  const HOST=Object.freeze({
+    block(p,intimate,c=view()){
+      if(!c)return gate(c);
+      return guestBlock(c,p,intimate)||(intimate&&window.M3Experience?.allowed?.(c.e,c.a,p)===false?'双方现在不适合亲密往来。':'');
+    },
+    // 伴侣旁观或参与：伴侣也须成年并愿意；参与时还要和客人互相合适。
+    seat(mate,p,join){
+      const c=view();if(!c)return gate(c);
+      if(!mate||!grown(mate)||!N().playable(mate)||mate.needsParentConfirm)return '伴侣现在不能参加。';
+      if(mate.privateDailyIntimacyPreference===false||!openEnough(mate)||!openEnough(c.a))return mate.name+'目前不接受这样的安排。';
+      if(mate.countyHouseholdPressure||mate.arrested||N().isNearDeath?.(mate.id)||window.TodayPressure?.blocked?.(c.e,mate)||window.A5Trip?.away?.(mate.id)||window.A5Memory?.block?.(mate.id))return mate.name+'现在不方便。';
+      if(!join||!p)return '';
+      if(window.FamilyLife?.related?.(c.e,mate.id,p.id))return mate.name+'和'+p.name+'有亲缘限制。';
+      const ok=(x,y)=>window.RelationshipOrientation?.mutual?.(x,y)&&window.M3Experience?.allowed?.(c.e,x,y)!==false;
+      return ok(c.a,mate)&&ok(mate,p)?'':mate.name+'和这位客人不合适，可以改成旁观。';
+    },
+    settle(list){const c=view();return c?settleStay(c,[c.a,...list]):gate(c);}
+  });
+  window.A5NightGather=Object.freeze({HOST,SCENES,PLAYS,available,summary,guests:()=>guests(view(),false),rounds,finish,render,yes});
 })();

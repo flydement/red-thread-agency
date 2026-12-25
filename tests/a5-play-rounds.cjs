@@ -67,6 +67,7 @@ const window={
   }}
 };
 const ctx=vm.createContext({window});
+vm.runInContext(fs.readFileSync('js/a5Look.js','utf8'),ctx,{filename:'js/a5Look.js'});
 vm.runInContext(fs.readFileSync('js/a5PlayRounds.js','utf8'),ctx,{filename:'js/a5PlayRounds.js'});
 const R=window.A5PlayRounds;
 assert.equal(R.MIN_AGE,18);
@@ -92,8 +93,8 @@ assert.match(R.markup(),/先选一组/);
 assert.doesNotMatch(R.markup(),/data-a5-meet="private"/);
 R.setRoundGroup('venue');
 state.period=1;
-assert.match(R.markup(),/暂不可进/);
-assert.match(R.markup(),/data-a5-venue="teahouse"[^>]*disabled|data-a5-venue="teahouse" disabled/);
+assert.match(R.markup(),/data-a5-venue-pick="teahouse"[^>]*disabled/);
+assert.doesNotMatch(R.markup(),/data-a5-venue="teahouse"/);
 state.period=2;
 R.setRoundGroup('meet');
 assert.match(R.markup(),/data-a5-meet="private"/);

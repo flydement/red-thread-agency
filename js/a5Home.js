@@ -26,7 +26,10 @@
     soak:{name:'热汤泡澡解乏',kind:'solo',need:'bath',cost:15,energy:0,restoreEnergy:12,cleanGain:15,line:'热水漫过肩头，一整天的疲惫都松开了。'},
     dressup:{name:'衣帽间试装整理',kind:'solo',need:'wardrobe',cost:0,energy:3,skill:'socialSkill',skillGain:2,line:'把当季衣裳配好了两套，出门待人更有底气。'},
     tea:{name:'请熟人来喝茶',kind:'guest',need:'',cost:20,energy:4,gain:3,line:'{p}带了一袋橘子来，你们从天气聊到了小时候。'},
-    table:{name:'请熟人来吃饭',kind:'guest',need:'kitchen',cost:60,energy:8,gain:5,line:'{p}连添了两碗饭，临走还问那道菜是怎么做的。'}
+    table:{name:'请熟人来吃饭',kind:'guest',need:'kitchen',cost:60,energy:8,gain:5,line:'{p}连添了两碗饭，临走还问那道菜是怎么做的。'},
+    talk:{name:'关门聊私房话',kind:'guest',adult:true,need:'',cost:0,energy:4,gain:4,line:'门关上，灯调暗。你和{p}聊起各自喜欢什么、不喜欢什么，说到脸红也没有岔开。'},
+    stay:{name:'亲密招待',kind:'guest',adult:true,intimate:true,need:'',cost:0,energy:5,gain:4,line:'你先问{p}愿不愿意，对方点头，又回问了你一遍。你把今晚的招待留给了彼此的体温，灯很晚才亮起来。',
+      shy:'你问{p}愿不愿意留下。对方笑着摇头，说今天只想坐坐。你们喝完了那壶茶。'}
   };
   const ADULT_ACTS={
     candle:{name:'烛光慢舞与轻吻',need:'',energy:3,gain:3,line:'客厅只留一盏暖灯，{p}牵着你的手慢慢转了两圈，在耳边轻吻了一下。'},
@@ -80,6 +83,11 @@
   const findGuests=()=>{const c=ctx();if(!c)return [];const mine=pairOf(c.a.id)?.other?.id;
     return (N().people()||[]).filter(p=>p.id!==c.a.id&&p.id!==mine&&p.age>=18&&N().rapport(p.id)>=15&&N().known(p.id)&&okPerson(p)).sort((x,y)=>N().rapport(y.id)-N().rapport(x.id));};
   let shown=null; // 同一次绘制里只算一遍客人名单
+  const SEATS={away:{name:'离开',note:'今晚不在家',line:'{m}今晚去了朋友家，走前说玩得开心。'},watch:{name:'旁观',note:'在场，不参与',line:'{m}坐在一旁的椅子上，安静地看着，偶尔和你对上眼神。'},join:{name:'参与',note:'三个人都愿意才行',line:'{m}也点了头，三个人都说了愿意。'}};
+  const host=()=>window.A5NightGather?.HOST;
+  const seatBlock=(peer,seat)=>{if(!Object.hasOwn(SEATS,seat))return '请选择伴侣今晚怎么安排。';if(seat==='away')return '';const pair=pairOf(ctx()?.a.id);return pair&&!pair.row.forced?host().seat(pair.other,N().lookup(peer),seat==='join'):'需要现任伴侣。';};
+  // 能参加这项招待的客人。成人项目另查年龄、意愿、取向和婚姻约定。
+  const roster=id=>{const x=ACTS[id],list=shown||guests();return x?.adult?N().withRoster(()=>list.filter(p=>!host().block(p,Boolean(x.intimate)))):list;};
   function needBlock(c,need){
     if(!need)return '';
     if(need==='courtyard')return c.h.home==='courtyard'?'':'需要小院住宅';
@@ -97,8 +105,10 @@
     }
     if(x.kind==='guest'){
       if(today(c.p.homeGuests54,c.day))return '今天已经招待过客人了。';
-      if(peer){const q=guests().find(p=>p.id===peer);if(!q)return '对方现在不方便来做客。';if(window.A5Memory?.block(peer))return window.A5Memory.block(peer);}
+      if(x.adult&&!window.A5NightGather?.available())return '须本人成年、不在读，并先开启成人剧情。';
+      if(peer){const q=guests().find(p=>p.id===peer);if(!q)return '对方现在不方便来做客。';if(window.A5Memory?.block(peer))return window.A5Memory.block(peer);const bar=x.adult&&host().block(q,Boolean(x.intimate));if(bar)return bar;}
       else if(!(shown||guests()).length)return '还没有熟悉度 15 以上、愿意来做客的人。';
+      else if(x.adult&&!roster(id).length)return '现在没有合适又愿意的客人。';
     }else{
       const pair=pairOf(c.a.id);
       if(!pair)return x.kind==='kids'?'成家有了孩子以后再来。':'需要现任伴侣。';
@@ -121,13 +131,14 @@
     p.health174={...(h||{}),cleanliness:{...(clean||{}),overall:next}};
     return next-cur;
   }
-  function act(id,peer=''){
+  function act(id,peer='',seat='away'){
     const x=Object.hasOwn(ACTS,id)&&ACTS[id];if(x&&x.kind==='guest'&&!peer)return fail('请先选一位客人。');
-    const no=actBlock(id,peer);if(no)return fail(no);
+    const no=actBlock(id,peer)||(x.intimate?seatBlock(peer,seat):'');if(no)return fail(no);
     const c=ctx(),style=decorOn(c.h,c.day);
     return window.M3VenueInvites.saveAction(E(),()=>{
       if(x.cost&&!N().pay(x.cost,c.a.id,{source:'personal',ledger:'home_life'}))return fail('支付失败。');
-      if(x.energy)N().setEnergy(c.a.id,N().getEnergy(c.a.id)-x.energy);
+      // 亲密招待的精力由结算按双方情况扣；对方婉拒时只扣一点。
+      if(x.energy&&!x.intimate)N().setEnergy(c.a.id,N().getEnergy(c.a.id)-x.energy);
       let name='',msg='';
       if(x.kind==='solo'){
         const notes=[];
@@ -153,11 +164,22 @@
         return {ok:true,line:x.line,msg:msg+(x.cost?' · '+money(x.cost):'')+(x.energy?' · 精力 -'+x.energy:'')};
       }
       if(x.kind==='guest'){
-        name=N().lookup(peer).name;const got=N().gainRapport(peer,x.gain+(style?.guest||0),{affection:false});
+        const guest=N().lookup(peer),had=N().getEnergy(c.a.id);name=guest.name;
+        const mate=pairOf(c.a.id)?.other;let seated=seat,left='';
+        const agreed=!x.intimate||window.A5NightGather.yes(guest,c.day,'home:stay');
+        if(x.intimate){
+          if(agreed){
+            // 伴侣自己也会再想一遍，不愿意就先离开。
+            if(seat!=='away'&&!window.A5NightGather.yes(mate,c.day,'home:seat')){left=mate.name+'想了想，说今晚不'+(seat==='join'?'参与':'旁观')+'了，先去了隔壁。';seated='away';}
+            const bad=host().settle(seated==='join'?[guest,mate]:[guest]);if(bad)return fail(bad);}
+          else N().setEnergy(c.a.id,had-2);
+        }
+        const got=N().gainRapport(peer,(agreed?x.gain:2)+(style?.guest||0),{affection:false});
         c.p.homeGuests54=[{day:c.day,peer,act:id},...(Array.isArray(c.p.homeGuests54)?c.p.homeGuests54:[])].slice(0,10);
         window.A5Memory?.note(peer,'kept');msg=name+' 熟悉度 +'+got;
         const kept=window.A5Trip?.shelf?.(c.p)||[];
         if(kept.length)msg+=' · '+name+'看见了架上的「'+window.A5Trip.PLACES[kept[0].to].keep+'」';
+        if(x.intimate){N().personalProgress('visit');return {ok:true,agreed,seat:agreed?seated:'',line:(agreed?x.line+(left||(mate?SEATS[seated].line.replaceAll('{m}',mate.name):'')):x.shy).replaceAll('{p}',name),msg:msg+' · 精力 -'+(had-N().getEnergy(c.a.id))};}
       }else{
         // 和「回家看看」共用当天记录：同一天只加一次感情。
         const pair=pairOf(c.a.id),row=pair.row,field=pair.married?'satisfaction':'affection',log=pair.married?'n2FamilyDays':'n2DatingDays';
@@ -249,12 +271,12 @@
     const d=h?.decor;if(!d)return '';
     return day<d.until?'维护到第 '+(d.until-1)+' 天'+(d.auto?' · 自动续费':''):'维护已到期，效果暂停';
   }
-  const SEALS={dinner:'饭',movie:'影',vinyl:'曲',garden:'园',kids:'娃',brew:'静',read:'书',soak:'泡',dressup:'衣',tea:'茶',table:'宴',candle:'舞',bath_duo:'浴',vinyl_night:'酒',bedroom_whisper:'枕',rest_apart:'眠',rest:'眠',family:'圆',guest:'客'};
-  const picked={act:'',adult:'',style:'',guest:''},face=p=>window.A5Free?.face?.(p)||'';
+  const SEALS={dinner:'饭',movie:'影',vinyl:'曲',garden:'园',kids:'娃',brew:'静',read:'书',soak:'泡',dressup:'衣',tea:'茶',table:'宴',talk:'话',stay:'夜',candle:'舞',bath_duo:'浴',vinyl_night:'酒',bedroom_whisper:'枕',rest_apart:'眠',rest:'眠',family:'圆',guest:'客'};
+  const picked={act:'',adult:'',style:'',guest:'',seat:'away'},face=p=>window.A5Free?.face?.(p)||'';
   const markup=(ui,note='')=>{try{return N().withRoster(()=>draw(ui,note));}finally{shown=null;}};
   function draw(ui,note){
     const c=ctx(),esc=ui.escapeAttr;if(!c)return '';
-    const q=c.on&&COST[c.h.home],d=c.on?c.h.decor:null,live=c.on&&decorOn(c.h,c.day),list=guests(),host=list.find(p=>p.id===picked.guest)||list[0];shown=list;picked.guest=host?.id||'';
+    const q=c.on&&COST[c.h.home],d=c.on?c.h.decor:null,live=c.on&&decorOn(c.h,c.day),list=shown=guests();
     // 图文卡点开才展开列表；做不了的写明原因，默认停在第一项能做的。
     const LOOK=window.A5Look,TITLE={act:['现在想做','换活动'],adult:['今晚想做','换一个'],style:['想要的风格','换风格']};
     const chooser=(attr,groups,want)=>{
@@ -263,9 +285,10 @@
         '<div class="a5-play-menu" data-home-menu="'+attr+'" hidden>'+[...groups].sort((x,y)=>x[1].every(r=>r.b)-y[1].every(r=>r.b)).map(([name,list])=>(name?'<p class="a5-play-group">'+name+'</p>':'')+'<div class="a5-play-list">'+[...list].sort((x,y)=>Boolean(x.b)-Boolean(y.b)).map(r=>LOOK.row('data-home-choose="'+attr+'" data-id="'+r.id+'"',SEALS[r.id],r.name,esc(r.b||r.hint),{on:r===now,off:Boolean(r.b)&&r!==now})).join('')+'</div>').join('')+'</div>',
         go:'<div class="a5-tg-list a5-party-go"><button type="button" data-home-'+attr+'="'+now.id+'" '+(now.b?'disabled':'')+'><strong>'+(attr==='style'?'装修成':'开始：')+now.name+'</strong><small>'+esc(now.b||now.hint)+'</small></button></div>'};
     };
-    const rowsOf=(...kinds)=>Object.entries(ACTS).filter(([,x])=>kinds.includes(x.kind)).map(([id,x])=>({id,name:x.name,b:actBlock(id),
-      hint:[x.cost?money(x.cost):'',x.energy?'精力 '+x.energy:'',x.restoreEnergy?'回精力 +'+x.restoreEnergy:'',x.skillGain?(x.skill==='lifeSkill'?'生活 +':'社交 +')+x.skillGain:''].filter(Boolean).join(' · ')||'轻松小憩'}));
+    const rowsOf=(...kinds)=>Object.entries(ACTS).filter(([,x])=>kinds.includes(x.kind)&&(!x.adult||window.A5NightGather?.available())).map(([id,x])=>({id,name:x.name,b:actBlock(id),
+      hint:[x.cost?money(x.cost):'',x.energy?'精力'+(x.intimate?'约 ':' ')+x.energy:'',x.adult?(x.intimate?'成年人 · 会先问对方愿不愿意':'成年人'):'',x.restoreEnergy?'回精力 +'+x.restoreEnergy:'',x.skillGain?(x.skill==='lifeSkill'?'生活 +':'社交 +')+x.skillGain:''].filter(Boolean).join(' · ')||'轻松小憩'}));
     const acts=chooser('act',[['伴侣与家人',rowsOf('partner','kids')],['独处日常',rowsOf('solo')],['招待熟人',rowsOf('guest')]],picked.act);
+    const visitors=roster(acts.now.id),who=visitors.find(p=>p.id===picked.guest)||visitors[0];const mate=pairOf(c.a.id)?.other;if(!mate)picked.seat='away';picked.act=acts.now.id;picked.guest=who?.id||'';
     const gate=adultGate(c);
     const adultDone=gate&&today(c.p.homeAdult86,c.day);
     const kept=window.A5Trip?.shelf?.(c.p)||[];
@@ -277,13 +300,13 @@
 (({html,go})=>html+go)(chooser('adult',[['',Object.entries(ADULT_ACTS).map(([id,x])=>({id,name:x.name,b:adultActBlock(id,c,gate),hint:x.energy?'精力 '+x.energy:'不耗精力'}))]],picked.adult)))+'</details>':'';
     return '<p role="status" class="a5-home-msg" data-home-msg>'+esc(note)+'</p>'+(remembered?'<p class="item-desc" data-home-remember>'+esc(remembered)+'</p>':'')+(kept.length?'<h4>伴手礼架</h4><p class="item-desc">'+kept.map(r=>esc(window.A5Trip.PLACES[r.to].keep)+' · '+esc(window.A5Trip.PLACES[r.to].name)).join('；')+'。客人来访时会看见。</p>':'')+(feast?'<div class="county-choices"><button type="button" class="btn-subtle" data-home-feast>在家做鱼宴 · 存 '+feast+' 份</button></div>':'')+'<h4>在家做点什么</h4>'+
       '<p class="item-desc">伴侣/家人每天一次，独处日常每天一次，招待客人每天一次。</p>'+
-      acts.html+(list.length?'<div data-home-host '+(ACTS[acts.now.id].kind==='guest'?'':'hidden')+'><h4>请谁来做客 · <span data-home-who>'+esc(host.name)+'</span></h4>'+LOOK.search('data-home-find','',esc)+'<div data-home-list>'+hostList('',0,esc)+'</div></div>':'')+acts.go+
+      acts.html+(list.length?'<div data-home-host '+(ACTS[acts.now.id].kind==='guest'?'':'hidden')+'><h4>请谁来做客 · <span data-home-who>'+esc(who?.name||'还没有人选')+'</span></h4>'+LOOK.search('data-home-find','',esc)+'<div data-home-list>'+hostList('',0,esc)+'</div>'+(mate?'<div data-home-mate '+(ACTS[acts.now.id].intimate?'':'hidden')+'>'+LOOK.seg('data-home-seat',esc(mate.name)+'今晚',Object.entries(SEATS).map(([id,s])=>[id,s.name,s.note]),picked.seat,esc)+'</div>':'')+'</div>':'')+acts.go+
       adultHtml+
       '<h4>装修</h4><p class="item-desc">'+(c.on?'一次选一种，'+money(q.price)+'，含 '+WEEK+' 天维护；之后每 '+WEEK+' 天 '+money(q.fee)+'。':'先租或买一处住所。')+'不付只会停用效果，不欠款，也不影响住房和家具。搬家后要重新装修。</p>'+
       (d?'<div class="a5-tg-day'+(live?'':' is-now')+'"><strong>'+STYLES[d.style].name+'</strong><span>'+upkeepText(c.h,c.day)+'</span><div class="county-choices"><button type="button" class="'+(live?'btn-subtle':'btn-primary')+'" data-home-fee="pay">付 '+WEEK+' 天维护 · '+money(q.fee)+'</button><button type="button" class="btn-subtle" data-home-fee="auto" aria-pressed="'+d.auto+'">自动续费：'+(d.auto?'开':'关')+'</button></div></div>':'')+
       (({html,go})=>html+go)(chooser('style',[['',Object.entries(STYLES).map(([id,s])=>({id,name:s.name+' · '+s.effect,b:d?.style===id?'使用中':!c.on?'需要一处住所':c.p.personalBalance<q.price?'钱包不够 '+money(q.price):'',hint:s.desc+' · '+money(q?.price||0)}))]],picked.style));
   }
-  const hostList=(find,at,esc)=>window.A5Look.people({rows:shown||guests(),find,at,size:6,turn:'data-home-page',esc,
+  const hostList=(find,at,esc)=>window.A5Look.people({rows:roster(picked.act),find,at,size:6,turn:'data-home-page',esc,
     card:p=>'<label class="county-opt"><input type="radio" name="home-guest" data-home-guest="'+esc(p.id)+'" '+(p.id===picked.guest?'checked':'')+'>'+face(p)+'<span>'+esc(p.name)+'<small>熟悉度'+N().rapport(p.id)+'</small></span></label>'});
   // 只滚动窗口里的内容区，让结果提示露出来。
   function reveal(body){
@@ -301,15 +324,19 @@
       b.querySelector('strong').textContent=(kind==='style'?'装修成':'开始：')+name;b.querySelector('small').textContent=hint;
       card.querySelector('.a5-seal').textContent=SEALS[id];card.querySelector('strong').textContent=name;card.querySelectorAll('small')[1].textContent=hint;
       for(const r of body.querySelectorAll('[data-home-choose="'+kind+'"]'))r.setAttribute('aria-pressed',String(r===x));
-      if(host)host.hidden=ACTS[id].kind!=='guest';
+      if(host){
+        host.hidden=ACTS[id].kind!=='guest';const mate=host.querySelector('[data-home-mate]');if(mate)mate.hidden=!ACTS[id].intimate;
+        if(!host.hidden){const can=roster(id);if(!can.some(p=>p.id===picked.guest))picked.guest=can[0]?.id||'';body.querySelector('[data-home-who]').textContent=N().lookup(picked.guest)?.name||'还没有人选';list(0);}
+      }
       menu(kind,false);
     };
+    for(const x of body.querySelectorAll('[data-home-seat]'))x.onclick=()=>{picked.seat=x.dataset.freeplayPick;for(const y of body.querySelectorAll('[data-home-seat]'))y.setAttribute('aria-pressed',String(y===x));};
     const find=body.querySelector('[data-home-find]'),people=()=>{
       for(const x of body.querySelectorAll('[data-home-guest]'))x.onchange=()=>{picked.guest=x.dataset.homeGuest;body.querySelector('[data-home-who]').textContent=N().lookup(picked.guest)?.name||'';};
       for(const x of body.querySelectorAll('[data-home-page]'))x.onclick=()=>list(+x.dataset.homePage);
     },list=at=>{body.querySelector('[data-home-list]').innerHTML=N().withRoster(()=>hostList(find.value,at,ui.escapeAttr));people();};
     if(find){people();find.oninput=()=>list(0);}
-    for(const b of body.querySelectorAll('[data-home-act]'))run(b,()=>act(b.dataset.homeAct,ACTS[b.dataset.homeAct].kind==='guest'?picked.guest:''));
+    for(const b of body.querySelectorAll('[data-home-act]'))run(b,()=>act(b.dataset.homeAct,ACTS[b.dataset.homeAct].kind==='guest'?picked.guest:'',picked.seat));
     for(const b of body.querySelectorAll('[data-home-adult]'))run(b,()=>adultAct(b.dataset.homeAdult));
     for(const b of body.querySelectorAll('[data-home-feast]'))run(b,()=>feastHome());
     for(const b of body.querySelectorAll('[data-home-style]'))run(b,()=>decorate(b.dataset.homeStyle));

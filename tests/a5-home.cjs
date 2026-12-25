@@ -47,6 +47,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    // guests: known people only, never the partner, once a day
    o.guests=H.guests().map(x=>x.id);const r0=N2.rapport('pal'),c0=cash();H.decorate('guest');const c1=cash();
    o.guest=[H.act('tea','far').ok,H.act('tea').ok,H.act('tea','pal').ok,N2.rapport('pal')-r0,c1-cash(),H.act('tea','pal').ok];
+   // adult hosting: willing unattached adults only, asks first, shares the daily visit
+   CountyChronicle.data(s).adults=true;H.decorate('rest');const N=A5NightGather;pal.gender='F';for(const x of [me,wife,pal])Object.assign(x,{orientation:'bisexual',privateDailyIntimacyPreference:true,openRelationshipPreference:true,openRelationshipMode:'yes'});
+   const bar=(set,undo)=>{set();const r=H.actBlock('stay','pal');undo();return r;};s.day++;p.energy=90;
+   o.adult=[N.available(),H.actBlock('stay','pal'),H.actBlock('stay')];
+   o.bars=[bar(()=>pal.age=17,()=>pal.age=32),bar(()=>{pal.age=18;pal.job='高中生';},()=>{pal.age=32;pal.job='教师';}),bar(()=>pal.privateDailyIntimacyPreference=false,()=>pal.privateDailyIntimacyPreference=true),bar(()=>pal.orientation='same_sex',()=>pal.orientation='bisexual'),bar(()=>wife.openRelationshipMode='no',()=>wife.openRelationshipMode='yes')].map(Boolean);
+   const until=want=>{do s.day++;while(N.yes(pal,s.day,'home:stay')!==want);p.energy=90;pal.energy=90;N2.profile('pal').energy=90;p.personalBalance=100000;};
+   until(false);let r9=N2.rapport('pal'),x9=JSON.stringify(pal.privateHistory??null),q9=H.act('stay','pal');o.shy=[q9.ok,q9.agreed,/摇头/.test(q9.line),90-p.energy,N2.rapport('pal')-r9,JSON.stringify(pal.privateHistory??null)===x9,H.act('tea','pal').ok];
+   until(true);r9=N2.rapport('pal');const w9=e.writeLiveSave,j9=()=>JSON.stringify([p,pal,me]);const b9=j9();e.writeLiveSave=()=>{throw Error('full');};o.hostFail=[H.act('stay','pal').ok,j9()===b9];e.writeLiveSave=w9;
+   q9=H.act('stay','pal');o.host=[q9.ok,q9.agreed,p.energy<90,N2.rapport('pal')-r9,H.act('stay','pal').ok,q9.msg];
+   // the partner: away, watching or joining, and only if willing
+   const until2=(a,b)=>{do s.day++;while(N.yes(pal,s.day,'home:stay')!==a||N.yes(wife,s.day,'home:seat')!==b);p.energy=90;for(const x of [wife,pal]){x.energy=90;N2.profile(x.id).energy=90;}};
+   const real=PrivateHistory.recordMany,crews=[];o.seats=[];window.PrivateHistory=Object.freeze({...PrivateHistory,recordMany:(e,l,x)=>{crews.push(l.map(y=>y.id).sort().join());return real(e,l,x);}});
+   for(const [seat,ok] of [['away',true],['watch',true],['join',true],['join',false]]){until2(true,ok);const r=H.act('stay','pal',seat);o.seats.push([r.ok,r.seat||r.msg,/爱人乙/.test(r.line||'')]);}
+   o.crews=crews;until2(true,true);const deny=(set,undo,seat='join')=>{set();const r=H.act('stay','pal',seat);undo();return r.ok;};
+   o.noSeat=[deny(()=>{},()=>{},'nope'),deny(()=>wife.age=17,()=>wife.age=32),deny(()=>wife.privateDailyIntimacyPreference=false,()=>wife.privateDailyIntimacyPreference=true,'watch'),deny(()=>wife.orientation='hetero',()=>wife.orientation='bisexual')];
+   s.day++;p.energy=90;r9=N2.rapport('pal');o.talk=[H.act('talk','pal').ok,90-p.energy,N2.rapport('pal')-r9];
    // a failed save changes nothing
    s.day++;p.energy=90;const snap=JSON.stringify([s.marriages,s.n2.profiles,s.n2.rapport]),w=e.writeLiveSave;e.writeLiveSave=()=>{throw Error('full');};
    o.failed=[H.act('movie').ok,H.act('tea','pal').ok,H.decorate('rest').ok,H.upkeep('auto').ok,JSON.stringify([s.marriages,s.n2.profiles,s.n2.rapport])===snap];e.writeLiveSave=w;
@@ -66,6 +82,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.deepEqual(o.need,['需要厨房设备','需要小院住宅','家里还没有孩子。']);
   assert.deepEqual(o.movie,[true,4,3,false,false]);assert.deepEqual(o.shared,[true,false,3]);assert.deepEqual(o.kids,[true,5]);assert.deepEqual(o.rules,[false,false,false,false]);
   assert.deepEqual(o.guests,['pal']);assert.deepEqual(o.guest,[false,false,true,5,20,false]);assert.deepEqual(o.failed,[false,false,false,false,true]);
+  assert.deepEqual(o.adult,[true,'','']);assert.deepEqual(o.bars,[true,true,true,true,true]);assert.deepEqual(o.shy,[true,false,true,2,2,true,false]);assert.deepEqual(o.hostFail,[false,true]);assert.deepEqual(o.host.slice(0,5),[true,true,true,4,false],o.host[5]);assert.deepEqual(o.talk,[true,4,4]);assert.deepEqual(o.seats,[[true,'away',true],[true,'watch',true],[true,'join',true],[true,'away',true]]);assert.deepEqual(o.crews,['me,pal','me,pal','me,pal,wife','me,pal']);assert.deepEqual(o.noSeat,[false,false,false,false]);
   assert.deepEqual(o.move,[true,true,1,'']);assert(o.bad);assert.equal(o.rent,0);
 
   // by hand after a reload
@@ -73,6 +90,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   const el=page.locator('.r488-housing');const choose=async(kind,id)=>{await el.locator('[data-home-open='+kind+']').click();await el.locator('[data-home-choose='+kind+'][data-id='+id+']').click();};
   assert.equal(await el.locator('[data-home-choose]:visible').count(),0,'closed until asked');await choose('act','garden');assert(await el.locator('[data-home-host]').isHidden());await el.locator('[data-home-act=garden]').click();
   assert.match(await el.locator('[data-home-msg]').innerText(),/月季[\s\S]*家庭满意度 \+4/);assert(await el.locator('[data-home-choose=act][data-id=dinner]').evaluate(x=>x.disabled&&x.querySelector('small').textContent.length>3));
+  await choose('act','stay');assert.equal(await el.locator('[data-home-guest]').count(),1);assert.match(await el.locator('[data-home-act=stay]').innerText(),/亲密招待[\s\S]*先问对方/);await el.locator('[data-home-seat][data-freeplay-pick=watch]').click();assert.equal(await el.locator('[data-home-seat][aria-pressed=true]').innerText().then(x=>/旁观/.test(x)),true);await el.locator('[data-home-mate]').evaluate(x=>x.scrollIntoView({block:'end'}));if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+width+'c.png'});
   await choose('act','table');await el.locator('[data-home-find]').fill('没有这个人');assert.match(await el.locator('[data-home-list]').innerText(),/没有找到/);await el.locator('[data-home-find]').fill('友人');await el.locator('[data-home-guest=pal]').check();assert.equal(await el.locator('[data-home-who]').innerText(),'友人丙');assert(await el.locator('[data-home-host] .a5-face').first().isVisible());assert(await page.locator('#m3Board').evaluate(x=>x.scrollWidth<=x.clientWidth+2));assert(await el.locator('[data-home-guest=pal]').evaluate(x=>x.offsetWidth<=20&&x.closest('label').querySelector('span:last-child').offsetWidth>40),'the name has room');await el.locator('[data-home-act=table]').click();assert.match(await el.locator('[data-home-msg]').innerText(),/友人丙连添了两碗饭/);
   if(process.env.SHOT){await page.screenshot({path:process.env.SHOT+width+'a.png'});}
   await choose('style','family');await el.locator('[data-home-style=family]').click();await el.locator('[data-home-fee=auto]').click();
