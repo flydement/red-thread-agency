@@ -1,5 +1,5 @@
 'use strict';
-// A5.96 自由场：八种不走夜聚流程的成人玩法。每位参与者须年满 21 岁、可参加成人玩法，并亲自确认。文字含蓄。
+// A5.97 自由场：成人玩法。每位参与者须年满 21 岁、可参加成人玩法，并亲自确认。结算前可以改主意。文字含蓄。
 (() => {
   const E=()=>window.GameEngine,N=()=>window.N2,fail=msg=>({ok:false,msg});
   const PLAYS={
@@ -10,7 +10,9 @@
     trip:{name:'旅途加签',note:'同行伴侣先同意，第三人再单独确认'},
     morning:{name:'夜聚翌晨',note:'昨晚留下的人，第二天在家再确认一次'},
     companion:{name:'情人引荐',note:'私密伴侣双方同意后，熟人才进入同一晚'},
-    tea:{name:'四户茶会',note:'两条友邻线都到门槛后，四人各自确认'}
+    tea:{name:'四户茶会',note:'两条友邻线都到门槛后，四人各自确认'},
+    night:{name:'无关系过夜',note:'只记这一晚，不建立交往或婚姻'},
+    move:{name:'换场不换人',note:'同一批人换一个地方，要重新确认'}
   };
   const free=p=>Boolean(p&&Number.isFinite(p.age)&&p.age>=21&&window.PrivateHistory?.grown?.(p)&&N().playable(p)&&!p.needsParentConfirm);
   const on=e=>Boolean(window.HouseholdRelations?.adults(e));
@@ -29,10 +31,27 @@
     if(window.A5Memory?.block?.(p.id))return window.A5Memory.block(p.id);
     return '';
   }
-  function crew(c,ids,intimate=true){
-    const list=[c.a,...[...new Set(ids||[])].map(person)];
+  function capOf(c,p){
+    const rules=window.AnonymousLedger?.anonRules?.(c.e,p.id);
+    const own=Number.isInteger(p.freePlayCap)?p.freePlayCap:null;
+    return Math.max(2,Math.min(5,own||rules?.cap||5));
+  }
+  function partnerOf(c){
+    const e=c.e,has=r=>r&&[r.male?.id,r.female?.id].includes(c.a.id);
+    const m=(e.state.marriages||[]).find(r=>has(r)&&!e.isMarriageArchived(r));
+    const row=m||(e.state.dating||[]).find(has);
+    return row?(row.male.id===c.a.id?row.female:row.male):null;
+  }
+  function crew(c,ids,intimate=true,extra={}){
+    const left=new Set(extra.withdrawIds||[]);
+    let picked=[...new Set(ids||[])].filter(id=>!left.has(id));
+    const partner=partnerOf(c);
+    if(extra.partnerSeat==='join'&&partner&&!picked.includes(partner.id))picked.push(partner.id);
+    if(extra.partnerSeat==='watch'||extra.partnerSeat==='away')picked=picked.filter(id=>id!==partner?.id);
+    const list=[c.a,...picked.map(person)];
     if(list.some(p=>!p))return '有人已经不在。';
-    if(list.length<2||list.length>5)return '每次 2 到 5 人。';
+    const cap=Math.min(...list.map(p=>capOf(c,p)));
+    if(list.length<2||list.length>cap)return '今晚人数超过有人写下的上限 '+cap+' 人。';
     for(const p of list){const no=block(c,p,intimate);if(no)return no;}
     for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)if(window.FamilyLife?.related?.(c.e,list[i].id,list[j].id))return '有亲缘限制。';
     return list;
@@ -50,37 +69,46 @@
     if(sick)return sick;
     const q=window.PrivateHistory.energyQuote(list,5,[c.a]);
     if(q.reason)return q.reason;
+    if(c.r.intimateDay===c.day)return '今天已经做过一次亲密结算。';
     if(!window.PrivateHistory.recordMany(c.e,list,{activity:'freeplay'}))return '这次没有记录成功。';
     window.PrivateHistory.chargeEnergy(q);
+    c.p.a5FreePlay={...read(c.p),intimateDay:c.day};
     return '';
+  }
+  function aliasNote(list,extra){
+    const hidden=new Set(extra.aliasIds||[]);
+    if(!hidden.size)return '';
+    return ' '+list.filter(p=>hidden.has(p.id)).map((p,i)=>'代号'+(i+1)).join('、')+'没有公开姓名。';
   }
   function finish(play,ids,consentIds,extra={}){
     const c=view();if(!c)return fail('须年满 21 岁、开启成人剧情，并选择本人。');
     if(!PLAYS[play])return fail('请选择一种玩法。');
     const busy=once(c,play);if(busy&&play!=='late'&&play!=='street'&&!(play==='anon'&&extra.upgrade))return fail(busy);
-    if(play==='theatre')return theatre(c,ids,consentIds);
+    if(play==='theatre')return theatre(c,ids,consentIds,extra);
     if(play==='anon')return anon(c,ids,consentIds,extra);
-    if(play==='street')return street(c,ids,consentIds);
+    if(play==='street')return street(c,ids,consentIds,extra);
     if(play==='late')return late(c,ids,consentIds,extra);
-    if(play==='trip')return trip(c,ids,consentIds);
+    if(play==='trip')return trip(c,ids,consentIds,extra);
     if(play==='morning')return morning(c,consentIds,extra);
-    if(play==='companion')return companion(c,ids,consentIds);
-    if(play==='tea')return tea(c,consentIds);
+    if(play==='companion')return companion(c,ids,consentIds,extra);
+    if(play==='tea')return tea(c,consentIds,extra);
+    if(play==='night')return night(c,ids,consentIds,extra);
+    if(play==='move')return move(c,ids,consentIds,extra);
     return fail('请选择一种玩法。');
   }
-  function theatre(c,ids,consentIds){
+  function theatre(c,ids,consentIds,extra={}){
     if(c.e.state.period!==2)return fail('互动席只在晚上开放。');
-    const list=crew(c,ids);if(typeof list==='string')return fail(list);
+    const list=crew(c,ids,true,extra);if(typeof list==='string')return fail(list);
     if(list.length<3)return fail('互动席需要表演者之外再有至少两位观众。');
     if(!consented(list,consentIds))return fail('散场后须每个人都再确认一次。');
     return window.M3VenueInvites.saveAction(c.e,()=>{
       const bad=record(c,list);if(bad)throw Error(bad);
       savePlay(c,'theatre');
-      return {ok:true,msg:'互动席散了。每个人都重新说了愿意，随后各自离开。'};
+      return {ok:true,msg:'互动席散了。每个人都重新说了愿意，随后各自离开。'+aliasNote(list,extra)};
     },'保存失败，互动席没有生效。');
   }
   function anon(c,ids,consentIds,extra){
-    const list=crew(c,ids,Boolean(extra.upgrade));if(typeof list==='string')return fail(list);
+    const list=crew(c,ids,Boolean(extra.upgrade),extra);if(typeof list==='string')return fail(list);
     for(const p of list){
       const rules=window.AnonymousLedger?.anonRules?.(c.e,p.id);
       if(rules&&(!rules.willing||!rules.modes?.length))return fail(p.name+'谢绝了匿名桌。');
@@ -89,7 +117,7 @@
       return window.M3VenueInvites.saveAction(c.e,()=>{
         c.p.a5FreePlay={...read(c.p),anonSafe:c.day,anonIds:list.map(p=>p.id)};
         for(const p of list.slice(1))N().gainRapport(p.id,1,{affection:false});
-        return {ok:true,msg:'桌上只用代号。安全交流结束，没有人被要求留下真名。'};
+        return {ok:true,msg:'桌上只用代号。安全交流结束，没有人被要求留下真名。'+aliasNote(list,{aliasIds:list.map(p=>p.id)})};
       },'保存失败，匿名桌没有生效。');
     }
     if(!consented(list,consentIds))return fail('升级前须每个人都确认。');
@@ -99,10 +127,10 @@
       return {ok:true,msg:'愿意升级的人都确认了。灯暗下去，出门后各走各的。'};
     },'保存失败，匿名桌没有生效。');
   }
-  function street(c,ids,consentIds){
+  function street(c,ids,consentIds,extra={}){
     const scene=c.e.state.currentScene||'';
     if(!scene)return fail('先走到一个街区。');
-    const list=crew(c,ids);if(typeof list==='string')return fail(list);
+    const list=crew(c,ids,true,extra);if(typeof list==='string')return fail(list);
     if(list.length<3)return fail('多人街景至少再请两位。');
     if(!consented(list,consentIds))return fail('须每个人都确认。');
     const log=(Array.isArray(c.r.streets)?c.r.streets:[]).filter(r=>r&&c.day-r.day<7);
@@ -135,7 +163,7 @@
         return {ok:true,msg:'到了 '+arrived.length+' 位。人齐了再一起确认。'};
       },'保存失败，到场没有记下。');
     }
-    const list=crew(c,arrived);if(typeof list==='string')return fail(list);
+    const list=crew(c,arrived,true,extra);if(typeof list==='string')return fail(list);
     if(arrived.length<pending.ids.length)return fail('还有人没到。可以等，也可以只和已到的人确认。');
     if(!consented(list,consentIds))return fail('须已到的每个人都确认。');
     return window.M3VenueInvites.saveAction(c.e,()=>{
@@ -144,12 +172,12 @@
       return {ok:true,msg:'迟到的人都到了，并且都说了愿意。门关上以后，谁也没有再看时间。'};
     },'保存失败，聚会没有生效。');
   }
-  function trip(c,ids,consentIds){
+  function trip(c,ids,consentIds,extra={}){
     const t=window.A5Trip?.away?.(c.a.id);
     if(!t?.mate)return fail('旅途加签只在和伴侣同行时开放。');
     const mate=person(t.mate),third=person(ids?.[0]);
     if(!free(mate)||!free(third))return fail('同行伴侣和第三人都须年满 21 岁。');
-    const list=crew(c,[mate.id,third.id]);if(typeof list==='string')return fail(list);
+    const list=crew(c,[mate.id,third.id],true,extra);if(typeof list==='string')return fail(list);
     if(!consented(list,consentIds))return fail('伴侣和第三人都要单独确认。');
     return window.M3VenueInvites.saveAction(c.e,()=>{
       const bad=record(c,list);if(bad)throw Error(bad);
@@ -161,7 +189,7 @@
     const last=c.p.a5Gather;
     if(!last||last.day!==c.day-1||!Array.isArray(last.stayIds)||!last.stayIds.length)return fail('昨晚没有留下的夜聚。');
     if(!window.R4Housing?.active?.(c.p,c.day))return fail('翌晨再聚需要一处住所。');
-    const list=crew(c,last.stayIds,extra.stay===true);if(typeof list==='string')return fail(list);
+    const list=crew(c,last.stayIds,extra.stay===true,extra);if(typeof list==='string')return fail(list);
     if(extra.stay&&!consented(list,consentIds))return fail('留下的人都要再确认一次。');
     return window.M3VenueInvites.saveAction(c.e,()=>{
       if(extra.stay){const bad=record(c,list);if(bad)throw Error(bad);}
@@ -170,12 +198,12 @@
       return {ok:true,msg:extra.stay?'早上的人都还在，并且都说了愿意。':'大家喝了茶，各自回家。'};
     },'保存失败，翌晨没有生效。');
   }
-  function companion(c,ids,consentIds){
+  function companion(c,ids,consentIds,extra={}){
     const lover=window.PrivateCompanion?.linked?.(c.e,c.a.id)?.[0]?.person;
     const guest=person(ids?.[0]);
     if(!lover||!guest)return fail('需要一位私密伴侣，以及一位被引荐的熟人。');
     if(!N().known(guest.id))return fail('需要先认识被引荐的人。');
-    const list=crew(c,[lover.id,guest.id]);if(typeof list==='string')return fail(list);
+    const list=crew(c,[lover.id,guest.id],true,extra);if(typeof list==='string')return fail(list);
     if(!consented(list,consentIds))return fail('你、私密伴侣和被引荐的人都要确认。');
     return window.M3VenueInvites.saveAction(c.e,()=>{
       const bad=record(c,list);if(bad)throw Error(bad);
@@ -183,7 +211,7 @@
       return {ok:true,msg:'私密伴侣先同意引荐，被引荐的人也确认了。这一晚到此淡出。'};
     },'保存失败，引荐没有生效。');
   }
-  function tea(c,consentIds){
+  function tea(c,consentIds,extra={}){
     const rows=(c.e.state.neighborAffairs||[]).filter(n=>n?.participantIds?.includes(c.a.id)&&['secret','exposed','neighbor'].includes(n.status)&&!n.monasticClosed&&(Number(n.affection)||0)>=70);
     if(rows.length<2)return fail('需要两条好感达到 70 的友邻往来。');
     const ids=[...new Set(rows.slice(0,2).flatMap(n=>n.participantIds))].filter(id=>id!==c.a.id);
@@ -192,7 +220,7 @@
       const spouse=m&&(m.male.id===id?m.female:m.male);
       if(spouse&&free(spouse)&&!ids.includes(spouse.id)&&spouse.id!==c.a.id)ids.push(spouse.id);
     }
-    const list=crew(c,ids);if(typeof list==='string')return fail(list);
+    const list=crew(c,ids,true,extra);if(typeof list==='string')return fail(list);
     if(list.length<3)return fail('茶会需要两条友邻线上的人都在。');
     if(!consented(list,consentIds))return fail('到场的每个人都要各自确认。');
     return window.M3VenueInvites.saveAction(c.e,()=>{
@@ -201,17 +229,42 @@
       return {ok:true,msg:'两桌茶并到一起。到场的人都确认之后，这一晚淡出。'};
     },'保存失败，茶会没有生效。');
   }
+  function night(c,ids,consentIds,extra={}){
+    const list=crew(c,ids,true,extra);if(typeof list==='string')return fail(list);
+    if(!consented(list,consentIds))return fail('须每个人都确认。');
+    return window.M3VenueInvites.saveAction(c.e,()=>{
+      const bad=record(c,list);if(bad)return {ok:false,msg:bad};
+      savePlay(c,'night',{lastCrew:list.map(p=>p.id),lastScene:'night'});
+      return {ok:true,msg:'这一晚只记下经历。没有人因此开始交往或结婚。'+aliasNote(list,extra)};
+    },'保存失败，这一晚没有生效。');
+  }
+  function move(c,ids,consentIds,extra={}){
+    const last=Array.isArray(c.r.lastCrew)?c.r.lastCrew.filter(id=>id!==c.a.id):[];
+    const use=ids?.length?ids:last;
+    if(!use.length)return fail('先有一批已经到过的人，才能换场。');
+    const scene=extra.scene==='home'?'家里':'江边';
+    const list=crew(c,use,true,extra);if(typeof list==='string')return fail(list);
+    if(!consented(list,consentIds))return fail('换场后须每个人都重新确认。');
+    if(extra.scene==='home'&&!window.R4Housing?.active?.(c.p,c.day))return fail('换到家里需要一处住所。');
+    return window.M3VenueInvites.saveAction(c.e,()=>{
+      const bad=record(c,list);if(bad)throw Error(bad);
+      savePlay(c,'move',{lastCrew:list.map(p=>p.id),lastScene:scene});
+      return {ok:true,msg:'人没有换，地方改到'+scene+'。每个人都重新确认了。'+aliasNote(list,extra)};
+    },'保存失败，换场没有生效。');
+  }
   const available=()=>Boolean(view());
   const summary=()=>available()?'八种自由场':'';
   function render(body,ui,note=''){
     const c=view(),esc=ui.escapeAttr;
     if(!c){body.innerHTML='<p>自由场须本人年满 21 岁、开启成人剧情，并且可以参加成人玩法。</p>';return;}
     const people=N().people().filter(p=>p.id!==c.a.id&&free(p)&&N().known(p.id)).slice(0,8);
-    body.innerHTML='<section class="a5-free a5-freeplay"><p role="status" data-freeplay-msg>'+esc(note)+'</p><h3>自由场</h3><p class="item-desc">八种玩法都不走夜聚的三回合。每位参与者须年满 21 岁，并且亲自确认。可以拒绝。</p><div class="a5-free-guests">'+people.map(p=>'<label class="county-opt"><input type="checkbox" data-freeplay-guest="'+esc(p.id)+'"> '+esc(p.name)+'<small>'+p.age+' 岁</small></label>').join('')+'</div><div class="a5-tg-list">'+Object.entries(PLAYS).map(([id,p])=>'<button type="button" data-freeplay="'+id+'"><strong>'+p.name+'</strong><small>'+p.note+'</small></button>').join('')+'</div></section>';
+    body.innerHTML='<section class="a5-free a5-freeplay"><p role="status" data-freeplay-msg>'+esc(note)+'</p><h3>自由场</h3><p class="item-desc">每位参与者须年满 21 岁，并且亲自确认。结算前可以退出。同一天可以先做不记经历的往来，亲密结算每天一次。</p><label class="n2-label">伴侣今晚<select data-freeplay-seat><option value="away">不来</option><option value="watch">旁观</option><option value="join">到场</option></select></label><div class="a5-free-guests">'+people.map(p=>'<label class="county-opt"><input type="checkbox" data-freeplay-guest="'+esc(p.id)+'"> '+esc(p.name)+'<small>'+p.age+' 岁</small></label>').join('')+'</div><div class="a5-tg-list">'+Object.entries(PLAYS).map(([id,p])=>'<button type="button" data-freeplay="'+id+'"><strong>'+p.name+'</strong><small>'+p.note+'</small></button>').join('')+'</div></section>';
     const ids=()=>[...body.querySelectorAll('[data-freeplay-guest]:checked')].map(x=>x.dataset.freeplayGuest);
     for(const b of body.querySelectorAll('[data-freeplay]'))b.onclick=()=>{
       const play=b.dataset.freeplay,picked=ids(),all=[c.a.id,...picked];
-      const extra=play==='late'?(c.r.late?{step:c.r.late.arrived?.length?'settle':'arrive',arriveIds:picked}:{step:'invite'}):play==='anon'?{upgrade:c.r.anonSafe===c.day}:play==='morning'?{stay:true}:{};
+      const extra=play==='late'?(c.r.late?{step:c.r.late.arrived?.length?'settle':'arrive',arriveIds:picked}:{step:'invite'}):play==='anon'?{upgrade:c.r.anonSafe===c.day}:play==='morning'?{stay:true}:play==='move'?{scene:'home'}:{};
+      extra.partnerSeat=body.querySelector('[data-freeplay-seat]')?.value||'away';
+      extra.aliasIds=play==='anon'?picked:[];
       const r=finish(play,picked,all,extra);
       if(r.ok)ui.renderAll();
       render(body,ui,r.msg);
