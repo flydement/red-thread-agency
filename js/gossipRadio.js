@@ -2,7 +2,7 @@
 
 (function(){
   const fee=3000, maxReports=50;
-  const adult=p=>Boolean(p?.id&&p.name&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&
+  const adult=p=>Boolean(p?.id&&p.name&&(window.PrivateHistory?.grown?window.PrivateHistory.grown(p):Number.isFinite(p.age)&&p.age>=18)&&!p.dead&&!p.deceased&&
     !['dead','deceased','archived','ordained'].includes(p.status));
   const enabled=eng=>window.HouseholdRelations.adults(eng);
   const reports=eng=>Array.isArray(eng.state.gossipRadioReports)?eng.state.gossipRadioReports:[];

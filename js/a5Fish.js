@@ -57,23 +57,27 @@
       return {ok:true,caught:ok,fish:f.id,cm:b.cm,pay,msg:ok?'钓上一条 '+b.cm+' 厘米的'+f.name+'，卖了 ¥'+pay+'。'+(fresh?'鱼谱新增一种！':best?'破了自己的纪录！':'')+(isRare?' 另留了一条鲜货可带回家加餐！':''):'线一松，鱼跑了。看准它的动静再动手。'};
     },'保存失败，这一竿不算，未扣费。');
   }
-  function cookRare(){
+  function cookRare(home=false){
     const c=view();if(!c)return fail('先选择一位人物。');
     if(c.r.feast<1)return fail('目前没有留下的稀有鲜鱼，钓到鳜鱼、大鲶鱼、河鳗或锦鲤即可获得。');
+    const kitchen=Boolean(window.R4Housing?.active?.(c.p,c.e.state.day)&&window.R4Housing.read(c.p)?.upgrades?.kitchen>0);
+    if(home&&!kitchen)return fail('家里要先添置厨房设备，才能做鱼宴。');
+    if(home&&c.p.homeFeastDay===c.e.state.day)return fail('今天已经在家做过鱼宴了。');
     return window.M3VenueInvites.saveAction(c.e,()=>{
-      const beforeE=N().getEnergy(c.a.id),afterE=Math.min(100,beforeE+15);
+      const gain=home&&kitchen?18:15,beforeE=N().getEnergy(c.a.id),afterE=Math.min(100,beforeE+gain);
       N().setEnergy(c.a.id,afterE);
       const notes=['精力 +'+(afterE-beforeE)];
       const e=c.e,m=e.state.marriages?.find(r=>!e.isMarriageArchived(r)&&[r.male?.id,r.female?.id].includes(c.a.id));
       const d=!m&&e.state.dating?.find(r=>[r.male?.id,r.female?.id].includes(c.a.id));
       const row=m||d;
       if(row){
-        const field=m?'satisfaction':'affection',was=Number.isFinite(row[field])?row[field]:50;
-        row[field]=Math.min(100,was+2);
+        const field=m?'satisfaction':'affection',was=Number.isFinite(row[field])?row[field]:50,bonus=home&&kitchen?3:2;
+        row[field]=Math.min(100,was+bonus);
         if(row[field]>was)notes.push((m?'家庭满意度':'伴侣好感')+' +'+(row[field]-was));
       }
       c.p.a5Fish={...c.r,feast:c.r.feast-1};
-      return {ok:true,msg:'炖了一锅鲜掉眉毛的江鱼汤！'+notes.join(' · ')+'。'};
+      if(home)c.p.homeFeastDay=c.e.state.day;
+      return {ok:true,msg:(home?'在家灶上做了一桌鱼宴。':'炖了一锅鲜掉眉毛的江鱼汤！')+notes.join(' · ')+'。'};
     },'保存失败，鲜鱼未消耗。');
   }
   function claim(){

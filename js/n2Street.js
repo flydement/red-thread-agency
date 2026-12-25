@@ -24,6 +24,7 @@
   const safe=(ui,v)=>ui.escapeAttr(String(v??''));
   const day=()=>window.GameEngine?.state?.day??0;
   const adult=p=>p?.id&&Number.isFinite(p.age)&&p.age>=18;
+  const grown=p=>window.PrivateHistory?.grown?window.PrivateHistory.grown(p):adult(p);
   const profile=person=>api().profile(person.id)||{};
   const sameActor=person=>Boolean(api()?.actor()?.id===person?.id);
   const NEAR_DEATH_MSG='当前处于濒死状态，请先前往医院（华佗诊所）进行起死回生。';
@@ -1161,7 +1162,7 @@
       },{backTo:()=>open(ui,'careers'),notice,focus});
   }
   function eligibleHotel(a,b,model){
-    return Boolean(adult(a)&&adult(b)&&a.id!==b.id&&model.known(b.id)&&
+    return Boolean(grown(a)&&grown(b)&&a.id!==b.id&&model.known(b.id)&&
       !window.FamilyLife?.related?.(window.GameEngine,a.id,b.id)&&[a,b].every(p=>
         p.privateCompanionIntimacyPreference!==false&&p.n2HotelPreference!==false&&!p.countyHouseholdPressure));
   }
@@ -1495,9 +1496,9 @@
         list.map(p=>'<option value="'+safe(ui,p.id)+'"'+(selected===p.id?' selected':'')+'>'+safe(ui,hotelPersonLabel(p))+'</option>').join('');
     };
     openPanel(ui,'宜家酒店',actor,
-      (adult(actor)&&window.M3Experience?.enabled()?actions(button('contest','百人大赛 · '+cash(adultFee(actor,contestPrice)),true)):'')+
-      '<p class="item-desc">房费 '+cash(adultFee(actor,terms.hotel.price))+'。最多可邀请 3 位已认识成年人；各选框均支持「随机人选」，精力按 5 × 参与人数计算。</p>'+
-      (!adult(actor)?'<p class="county-plan">旅馆互动仅向成年人开放。</p>':!people.length?
+      (grown(actor)&&window.M3Experience?.enabled()?actions(button('contest','百人大赛 · '+cash(adultFee(actor,contestPrice)),true)):'')+
+      '<p class="item-desc">房费 '+cash(adultFee(actor,terms.hotel.price))+'。最多可邀请 3 位已认识、可参加成人玩法的成年人；各选框均支持「随机人选」，精力按 5 × 参与人数计算。</p>'+
+      (!grown(actor)?'<p class="county-plan">旅馆互动仅向可参加成人玩法的成年人开放。18–20 岁在读角色不能入住。</p>':!people.length?
         '<p class="county-plan">暂无符合条件的已认识成年人。</p>':
         '<div class="n2-street-picker">'+
         '<label for="n2HotelQuery">搜索同行人</label><input id="n2HotelQuery" type="search" placeholder="输入姓名或职业筛选" value="'+safe(ui,D.hotelQuery)+'">'+
@@ -1585,7 +1586,7 @@
   const contestPrice=500;
   function contestParty(actor,ids){
     const model=api(),xp=window.M3Experience,e=window.GameEngine;
-    if(!sameActor(actor)||!adult(actor)||!xp?.enabled())return {msg:'仅限开启成人剧情的成年主角。'};
+    if(!sameActor(actor)||!grown(actor)||!xp?.enabled())return {msg:'仅限开启成人剧情、且可参加成人玩法的主角。'};
     if(ids.length>4||new Set(ids).size!==ids.length)return {msg:'最多选 4 位不同的成年同行人。'};
     const party=[model.actor(),...ids.map(id=>model.lookup(id))];
     if(!ids.length&&(party[0].privateCompanionIntimacyPreference===false||party[0].n2HotelPreference===false||
@@ -1600,7 +1601,7 @@
   }
   function contest(ui,keep=[],notice){
     const model=api(),actor=model.actor(),xp=window.M3Experience,e=window.GameEngine;
-    if(!adult(actor)||!xp?.enabled())return hotel(ui);
+    if(!grown(actor)||!xp?.enabled())return hotel(ui);
     const people=model.people().filter(p=>model.known(p.id)&&xp.allowed(e,actor,p)&&!model.isNearDeath(p.id));
     const selector=i=>'m38ContestGuest'+i;
     openPanel(ui,'宜家酒店 · 百人大赛',actor,
@@ -1755,54 +1756,57 @@
           if(price!==adultFee(actor,terms.hotel.price))return hotelConsent(ui,actor,guests,invite);
           const a5hotel=window.A5AdultDesk?.guardMain?.(actor,'hotel');
           if(a5hotel){ui.toast?.(a5hotel,'warn');return;}
+          if(participants.some(p=>!grown(p))){ui.toast?.('旅馆互动仅向可参加成人玩法的成年人开放。','warn');return;}
           submit.disabled=true;
-          if(!model.pay(price)){
-            ui.toast?.('当前钱包余额不足，本次没有扣款。','warn');sync();return;
-          }
-          if(invite)xp.dismiss(invite,{save:false});
-          const liveProtection=participants.some(p=>model.protected(p.id));
-          let note='';
-          if(!liveProtection&&agreedRisk){
-            note=model.hotelPregnancy?.(actor,guests[0],[actor.id,guests[0].id])?.msg||'本次未触发生育剧情。';
-          }
-          model.recordHotelCheckin?.(participants,'宜家酒店');
-          window.A5AdultDesk?.noteMain?.(actor,'hotel');
-          window.M386ExperienceDetails.withActivity(window.GameEngine,participants,root,()=>
-            window.PrivateHistory?.recordMany?.(window.GameEngine,participants,{unprotected:agreedRisk,activity:'hotel'}));
-          const xpNote=participants.map(p=>xp?.settle(p)||'').filter(Boolean).join(' ');
-          const bargain=resolveHotelBargain(actor,energy.bargainAmt,model,Math.random);
-          const outcome=calcHotelOutcome(actor,guests,energy.askFee,model,bargain.bonus);
-          const succubusOn=Boolean(model.hasSuccubusTraining?.(actor.id));
-          const totalEnergyCost=energy.outcome.energyCost+bargain.extraEnergy;
-          const totalReward=adultRevenue(actor,succubusOn?outcome.totalReward*2:outcome.totalReward);
-          const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房',energy.options):null;
-          let feeNote='';
-          if(totalReward>0){
-            const credited=model.credit(totalReward,actor.id,{ledger:'shop75'});
-            const parts=[];
-            if(outcome.baseFee>0)parts.push('失足妇女基础 ¥'+outcome.baseFee.toLocaleString('zh-CN'));
-            if(outcome.askFeeBonus>0)parts.push('索取服务费 ¥'+outcome.askFeeBonus.toLocaleString('zh-CN'));
-            if(outcome.trioBonus>0)parts.push('三人行同行额外奖励 +¥1,000');
-            if(bargain.bonus>0)parts.push('讲价成功 +¥'+bargain.bonus.toLocaleString('zh-CN'));
-            if(outcome.multiMale)parts.push('多名男顾客：额外收益 +80% · 精力翻倍'+(outcome.extraBoost>0?'（加成 +¥'+outcome.extraBoost.toLocaleString('zh-CN')+'）':''));
-            if(succubusOn)parts.push('性奴魅魔培训：收益 ×2');
-            if(model.chosenWorker?.(actor.id))parts.push('职业秘密：收益 ×2');
-            feeNote=credited?actor.name+' 已入账 +'+cash(totalReward)+'（'+parts.join(' + ')+'）。':'奖励计算为 '+cash(totalReward)+'，但钱包已达上限未入账。';
-          }
-          const myHotelCount=Number(model.profile(actor.id)?.hotelCount)||0;
-          const D=draft(actor);
-          D.hotelQuery='';
-          D.hotelGuest='';
-          D.hotelGuest2='';
-          D.hotelGuest3='';
-          model.save();
+          const settled=window.M3VenueInvites.saveAction(window.GameEngine,()=>{
+            if(!model.pay(price))return {ok:false,msg:'当前钱包余额不足，本次没有扣款。'};
+            if(invite)xp.dismiss(invite,{save:false});
+            const liveProtection=participants.some(p=>model.protected(p.id));
+            let note='';
+            if(!liveProtection&&agreedRisk){
+              note=model.hotelPregnancy?.(actor,guests[0],[actor.id,guests[0].id])?.msg||'本次未触发生育剧情。';
+            }
+            model.recordHotelCheckin?.(participants,'宜家酒店');
+            window.A5AdultDesk?.noteMain?.(actor,'hotel');
+            const recorded=window.M386ExperienceDetails.withActivity(window.GameEngine,participants,root,()=>
+              window.PrivateHistory?.recordMany?.(window.GameEngine,participants,{unprotected:agreedRisk,activity:'hotel'}));
+            if(recorded===false||recorded?.ok===false||recorded==null)return {ok:false,msg:recorded?.msg||'这次没有记录成功，房费、经历和精力都未变动。'};
+            const xpNote=participants.map(p=>xp?.settle(p)||'').filter(Boolean).join(' ');
+            const bargain=resolveHotelBargain(actor,energy.bargainAmt,model,Math.random);
+            const outcome=calcHotelOutcome(actor,guests,energy.askFee,model,bargain.bonus);
+            const succubusOn=Boolean(model.hasSuccubusTraining?.(actor.id));
+            const totalEnergyCost=energy.outcome.energyCost+bargain.extraEnergy;
+            const totalReward=adultRevenue(actor,succubusOn?outcome.totalReward*2:outcome.totalReward);
+            const eSpent=model.spendEnergy?model.spendEnergy(actor.id,totalEnergyCost,'宜家酒店开房',energy.options):null;
+            let feeNote='';
+            if(totalReward>0){
+              const credited=model.credit(totalReward,actor.id,{ledger:'shop75'});
+              const parts=[];
+              if(outcome.baseFee>0)parts.push('失足妇女基础 ¥'+outcome.baseFee.toLocaleString('zh-CN'));
+              if(outcome.askFeeBonus>0)parts.push('索取服务费 ¥'+outcome.askFeeBonus.toLocaleString('zh-CN'));
+              if(outcome.trioBonus>0)parts.push('三人行同行额外奖励 +¥1,000');
+              if(bargain.bonus>0)parts.push('讲价成功 +¥'+bargain.bonus.toLocaleString('zh-CN'));
+              if(outcome.multiMale)parts.push('多名男顾客：额外收益 +80% · 精力翻倍'+(outcome.extraBoost>0?'（加成 +¥'+outcome.extraBoost.toLocaleString('zh-CN')+'）':''));
+              if(succubusOn)parts.push('性奴魅魔培训：收益 ×2');
+              if(model.chosenWorker?.(actor.id))parts.push('职业秘密：收益 ×2');
+              feeNote=credited?actor.name+' 已入账 +'+cash(totalReward)+'（'+parts.join(' + ')+'）。':'奖励计算为 '+cash(totalReward)+'，但钱包已达上限未入账。';
+            }
+            const myHotelCount=Number(model.profile(actor.id)?.hotelCount)||0;
+            const D=draft(actor);
+            D.hotelQuery='';
+            D.hotelGuest='';
+            D.hotelGuest2='';
+            D.hotelGuest3='';
+            return {ok:true,note,xpNote,bargain,eSpent,feeNote,myHotelCount};
+          },'存档未写入，房费、经历和精力均未变动。');
+          if(!settled.ok){ui.toast?.(settled.msg,'warn');sync();return;}
           ui.renderAll?.();
-          openPanel(ui,'旅馆 · 已入住（'+participants.length+' 人）',actor,'<p class="n2-street-note" role="status">全体参与者分别同意，剧情在这里淡出。已支付 '+cash(price)+'（'+safe(ui,participants.map(p=>p.name).join('、'))+'）。开房次数累计 '+myHotelCount+' 次（全员各 +1）。</p>'+
-            (bargain.note?'<p class="n2-street-note">'+safe(ui,bargain.note)+'</p>':'')+
-            (eSpent?'<p class="n2-street-note">'+safe(ui,eSpent.note)+'</p>':'')+
-            (feeNote?'<p class="n2-street-note">'+safe(ui,feeNote)+'</p>':'')+
-            (xpNote?'<p class="n2-street-note" id="m36HotelExperience">'+safe(ui,xpNote)+'</p>':'')+
-            (note?'<p class="item-desc">'+safe(ui,note)+'</p>':''),()=>{},{backTo:back});
+          openPanel(ui,'旅馆 · 已入住（'+participants.length+' 人）',actor,'<p class="n2-street-note" role="status">全体参与者分别同意，剧情在这里淡出。已支付 '+cash(price)+'（'+safe(ui,participants.map(p=>p.name).join('、'))+'）。开房次数累计 '+settled.myHotelCount+' 次（全员各 +1）。</p>'+
+            (settled.bargain?.note?'<p class="n2-street-note">'+safe(ui,settled.bargain.note)+'</p>':'')+
+            (settled.eSpent?'<p class="n2-street-note">'+safe(ui,settled.eSpent.note)+'</p>':'')+
+            (settled.feeNote?'<p class="n2-street-note">'+safe(ui,settled.feeNote)+'</p>':'')+
+            (settled.xpNote?'<p class="n2-street-note" id="m36HotelExperience">'+safe(ui,settled.xpNote)+'</p>':'')+
+            (settled.note?'<p class="item-desc">'+safe(ui,settled.note)+'</p>':''),()=>{},{backTo:back});
         });
       });
   }

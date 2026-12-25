@@ -67,7 +67,7 @@
     window.R4DailyPanel?.observe(p,id);
     return p;
   };
-  const adultSecretOwner=p=>Boolean(p&&Number.isFinite(p.age)&&p.age>=18&&playable(p));
+  const adultSecretOwner=p=>Boolean(p&&playable(p)&&(window.PrivateHistory?.grown?window.PrivateHistory.grown(p):Number.isFinite(p.age)&&p.age>=18));
   const matchesSecretPeer=p=>adultSecretOwner(p)&&p.ethnicityTag==='黑人';
   const secretIntimacyRules=p=>adultSecretOwner(p)&&window.CountyChronicle?.data(E().state)?.adults===true?
     (E().getUnspokenSecretEntries?.(p)||[]).map(r=>r.effect):[];

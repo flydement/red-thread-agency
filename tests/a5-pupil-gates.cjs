@@ -16,14 +16,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       const pupil=make('pupil',19,'县中复读青年','F'),peer=make('peer',26,'店员','M'),adult=make('adult',19,'快递员','F');
       e.state.members=[pupil,peer,adult];e.state.friends=[];e.state.dating=[];e.state.marriages=[];
       e.state.privateCompanionThreads=[];e.state.privateCompanionSocial=[];
+      N2.recognize(peer);N2.recognize(pupil);N2.recognize(adult);
       return {
         grown:[PrivateHistory.grown(pupil),PrivateHistory.grown(peer),PrivateHistory.grown(adult),A5AdultDesk.ageOk(pupil)],
-        companion:[PrivateCompanion.social(e,'pupil','peer','topic','everyday').ok,PrivateCompanion.social(e,'adult','peer','topic','everyday').ok,PrivateCompanion.snapshot(e,'pupil').people.some(p=>p.id==='peer'),PrivateCompanion.snapshot(e,'adult').people.some(p=>p.id==='peer')]
+        companion:[PrivateCompanion.social(e,'pupil','peer','topic','everyday').ok,PrivateCompanion.social(e,'adult','peer','topic','everyday').ok,PrivateCompanion.snapshot(e,'pupil').people.some(p=>p.id==='peer'),PrivateCompanion.snapshot(e,'adult').people.some(p=>p.id==='peer')],
+        record:[PrivateHistory.recordMany(e,[pupil,peer],{activity:'hotel'}),PrivateHistory.recordMany(e,[adult,peer],{activity:'hotel'})],
+        hotel:[Boolean(window.M3Experience.allowed(e,pupil,peer)),Boolean(window.M3Experience.allowed(e,adult,peer))]
       };
     });
     assert.deepEqual(out.grown,[false,true,true,false]);
     assert.deepEqual(out.companion,[false,true,false,true]);
+    assert.deepEqual(out.record,[false,true]);
+    assert.deepEqual(out.hotel,[false,true]);
     assert.deepEqual(errors,[]);
-    console.log('PASS pupil gates for companion and desk age line');
+    console.log('PASS pupil gates for companion, desk, hotel eligibility and experience writes');
   }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1);});

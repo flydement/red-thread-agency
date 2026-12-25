@@ -107,6 +107,18 @@
     const q=t.mate&&N().lookup(t.mate);
     p.a5Trips=[{to:t.to,from:t.from,back,mate:q?q.name:'',gifted:''},...history(p)].slice(0,30);delete p.a5Trip;
   }
+  function showSouvenir(index){
+    const c=ctx();if(!c)return fail('请先选择当前人物。');
+    if(!window.R4Housing?.active?.(c.p,c.day))return fail('先租或买一处住所，才能把纪念品摆出来。');
+    const rows=history(c.p),row=rows[index];
+    if(!row||row.gifted)return fail('这份纪念品已经送出，不能再摆。');
+    if(row.shown)return fail('这份纪念品已经摆在家里了。');
+    return window.M3VenueInvites.saveAction(E(),()=>{
+      c.p.a5Trips=rows.map((r,i)=>i===index?{...r,shown:true}:r);
+      return {ok:true,msg:'把「'+PLACES[row.to].keep+'」摆在了家里。客人来访时会看见。'};
+    },'保存失败，纪念品没有摆出。');
+  }
+  const shelf=p=>history(p).filter(r=>r.shown&&!r.gifted);
   function giftSouvenir(index,peerId){
     const c=ctx();if(!c)return fail('请先选择当前人物。');
     const rows=history(c.p),row=rows[index];
@@ -117,7 +129,7 @@
     if(!isPartner&&!N().known(peerId))return fail('需要先认识对方才能赠送伴手礼。');
     return window.M3VenueInvites.saveAction(E(),()=>{
       const next=rows.map((r,i)=>i===index?{...r,gifted:q.name}:r);
-      c.p.a5Trips=next;
+      c.p.a5Trips=next.map(r=>r.gifted?{...r,shown:false}:r);
       let bonusText='';
       if(isPartner){
         const f=pair.married?'satisfaction':'affection',was=Number.isFinite(pair.row[f])?pair.row[f]:50;
@@ -210,7 +222,7 @@
       '<p class="item-desc">出发时付清旅费，每天玩一处，到日子自动回来。两次旅行之间休息 '+GAP+' 天。带回的纪念品可作为伴手礼送给伴侣或熟人。</p>'+
       '<label class="n2-label">和谁一起<select data-trip-mate><option value="">自己一个人</option>'+list.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===mate?'selected':'')+'>'+esc(p.name)+(partner(c.a.id)?.other.id===p.id?' · 伴侣':' · 熟悉度 '+N().rapport(p.id))+'</option>').join('')+'</select></label>'+
       '<div class="a5-trip-grid">'+Object.entries(PLACES).map(([id,x])=>{const b=N().withRoster(()=>goBlock(id,mate));return '<article>'+art(id)+'<strong>'+x.name+(seen.has(id)?' <i>去过</i>':'')+'</strong><small>'+x.stops.length+' 天 · ¥'+cost(id,mate)+(x.intl?' · 国际海岛':'')+(b?' · '+esc(b):'')+'</small><button type="button" class="btn-primary" data-trip-go="'+id+'" '+(b?'disabled':'')+'>出发</button></article>';}).join('')+'</div>')+
-      '<h4>旅行纪念 · '+rows.length+'</h4>'+(rows.length?'<ul class="a5-tg-album">'+rows.slice(0,10).map((r,idx)=>'<li><small>第 '+r.from+'–'+r.back+' 天</small> '+PLACES[r.to].name+(r.mate?' · 和'+esc(r.mate):'')+' · '+PLACES[r.to].keep+(r.gifted?' <small>（已赠给 '+esc(r.gifted)+'）</small>':(!t&&giftTargets.length?' <span class="a5-trip-gift"><select data-trip-gift-peer="'+idx+'" aria-label="选择伴手礼接收人">'+giftTargets.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select><button type="button" class="btn-subtle" data-trip-gift="'+idx+'">送伴手礼 +5</button></span>':''))+'</li>').join('')+'</ul>':'<p class="item-desc">还没有出过远门。</p>')+'</section>';
+      '<h4>旅行纪念 · '+rows.length+'</h4>'+(rows.length?'<ul class="a5-tg-album">'+rows.slice(0,10).map((r,idx)=>'<li><small>第 '+r.from+'–'+r.back+' 天</small> '+PLACES[r.to].name+(r.mate?' · 和'+esc(r.mate):'')+' · '+PLACES[r.to].keep+(r.gifted?' <small>（已赠给 '+esc(r.gifted)+'）</small>':(r.shown&&!r.gifted?' <small>（已摆在家里）</small>':'')+(!t&&!r.gifted&&!r.shown?' <button type="button" class="btn-subtle" data-trip-show="'+idx+'">摆到家里</button>':'')+(!t&&giftTargets.length&&!r.gifted?' <span class="a5-trip-gift"><select data-trip-gift-peer="'+idx+'" aria-label="选择伴手礼接收人">'+giftTargets.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select><button type="button" class="btn-subtle" data-trip-gift="'+idx+'">送伴手礼 +5</button></span>':''))+'</li>').join('')+'</ul>':'<p class="item-desc">还没有出过远门。</p>')+'</section>';
     const live=()=>body.isConnected&&E().state===s&&s.day===c.day&&N().actor()?.id===c.a.id;
     const run=(b,fn)=>{if(b)b.onclick=()=>{if(!live())return;b.disabled=true;const r=fn();if(r.ok)ui.renderAll();render(body,ui,r.msg,mate);const m=body.querySelector('[data-trip-msg]'),box=body.closest('.r4-standard-modal-body');if(m&&box)box.scrollTop+=m.getBoundingClientRect().top-box.getBoundingClientRect().top-10;};};
     const sel=body.querySelector('[data-trip-mate]');if(sel)sel.onchange=()=>{if(live())render(body,ui,'',sel.value);};
@@ -218,7 +230,8 @@
     for(const b of body.querySelectorAll('[data-trip-pick]'))run(b,()=>choose(Number(b.dataset.tripPick)));
     for(const b of body.querySelectorAll('[data-trip-night]'))run(b,()=>night(Number(b.dataset.tripNight)));
     for(const b of body.querySelectorAll('[data-trip-gift]'))run(b,()=>{const idx=Number(b.dataset.tripGift);const peer=body.querySelector('[data-trip-gift-peer="'+idx+'"]')?.value||'';return giftSouvenir(idx,peer);});
+    for(const b of body.querySelectorAll('[data-trip-show]'))run(b,()=>showSouvenir(Number(b.dataset.tripShow)));
     run(body.querySelector('[data-trip-home]'),leave);
   }
-  window.A5Trip=Object.freeze({PLACES,away,awayOn,block,mates,goBlock,start,choose,night,giftSouvenir,leave,settle,history,been,summary,render});
+  window.A5Trip=Object.freeze({PLACES,away,awayOn,block,mates,goBlock,start,choose,night,giftSouvenir,showSouvenir,shelf,leave,settle,history,been,summary,render});
 })();
