@@ -54,7 +54,7 @@
       window.MarriageReconciliation.request(eng,m,partner,{kind:'radio',exposedRowId});
       return {affected:false,divorced:false,pending:true};
     }
-    const mode=window.RelationshipDisclosure.mode(partner);
+    const mode=window.A5Pact?.free(eng,m)?'easy':window.RelationshipDisclosure.mode(partner);
     if(mode==='easy')return {affected:false,divorced:false};
     if(mode!=='auto'){
       const out=window.RelationshipDisclosure.react(eng,m,true,partner,{kind:'radio',impact:15,rng,exposedRowId});

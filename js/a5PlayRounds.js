@@ -42,7 +42,6 @@
     swap:{name:'交换伴侣',need:2,max:2,partner:'swap',public:false,venues:['hotel','club']},
     secret:{name:'瞒着伴侣',need:1,max:1,partner:'hide',public:false,venues:['hotel','teahouse','bath']}
   };
-  const pactKinds={outing:'共同出行约定',pause:'互相暂停约定',talk:'定期谈心约定'};
   const interactModes={
     chat:{name:'只聊天',venues:['teahouse','park','shop','gallery'],needPartner:false,anon:false,public:false},
     task:{name:'一起做事',venues:['market','industrial','shop','gallery'],needPartner:false,anon:false,public:false},
@@ -152,7 +151,7 @@
     return `<div class="a5-choice">${name?`<p class="item-desc">${esc(name)}</p>`:''}<div class="a5-chip-grid">${rows.map(row=>`<label class="a5-chip"><input type="radio" name="${esc(attr)}" ${attr}="${esc(row.id)}" value="${esc(row.id)}"${row.id===on?' checked':''}><span>${esc(row.label)}</span></label>`).join('')}</div></div>`;
   }
   function entryCards(rows){
-    return `<div class="a5-entry-grid">${rows.map(row=>`<article class="a5-play-card${row.disabled?' is-disabled':''}"><strong>${esc(row.title)}</strong><small>${esc(row.hint)}</small><button type="button" class="btn-subtle" ${row.attr}="${esc(row.id)}" ${row.disabled?'disabled':''}>${esc(row.action||(row.disabled?'暂不可用':'进入'))}</button></article>`).join('')}</div>`;
+    return `<div class="a5-entry-grid">${rows.map(row=>`<article class="a5-play-card${row.disabled?' is-disabled':''}" ${row.hidden?'hidden':''}><strong>${esc(row.title)}</strong><small>${esc(row.hint)}</small><button type="button" class="btn-subtle" ${row.attr}="${esc(row.id)}" ${row.disabled?'disabled':''}>${esc(row.action||(row.disabled?'暂不可用':'进入'))}</button></article>`).join('')}</div>`;
   }
   function catPick(attr,cats,selected){
     if(!cats.length)return `<p class="item-desc">没有已接受的分类。可先到分类页保存接受范围。</p>`;
@@ -208,7 +207,7 @@
     ['group','多人安排',['swapParty','manyToOne','manyToMany','shareThird']],
     ['place','地点往来',['carMeet','parkMeet','stationMeet','foreignMeet','elderMeet','sameMeet','jobMeet','milkteaMeet','mahjongMeet','dockMeet']]
   ];
-  let pickPage=0,roundGroup='',interactSection='';
+  let venuePick='',pickPage=0,roundGroup='',interactSection='';
   let meetVenue='',meetCats=[],meetStage=1;
   let venuePath='',venuePicked=[],venueMode='';
   const pickSel={peer:'',meet:[],interact:[],share:[],own:[],other:[]};
@@ -532,7 +531,6 @@
     if(cur.kind==='cosplay')return chooseCosplay(cur,action,extra);
     if(cur.kind==='online')return chooseOnline(cur,action,extra);
     if(cur.kind==='urge')return chooseUrge(cur,action);
-    if(cur.kind==='pact')return choosePact(cur,action,extra);
     if(cur.kind==='interact')return chooseInteract(cur,action,extra);
     if(cur.kind==='review')return chooseReview(cur,action);
     return chooseVenue(cur,action,extra);
@@ -2296,61 +2294,6 @@
       return good(peer.name+' 接受了'+spec.name+'。现在可以完成，也可以中途停下。');
     });
   }
-  function startPact(){
-    const block=gate('pact');if(block)return bad(block);
-    const partner=currentPartner();
-    if(!partner)return bad('伴侣约定需要当前有满 18 岁的现任伴侣。');
-    const p=person(partner.id);
-    if(!p||!ageOk(p))return bad('现任伴侣未满 18 岁，不能进入约定。');
-    if(read().pact?.status==='active')return bad('已有进行中的约定。可先停下，再另订。');
-    return transact(()=>{
-      const r=edit();
-      r.rounds.current={id:'pact-'+S().day,kind:'pact',day:S().day,step:'setup',status:'open',partnerId:partner.id};
-      return good('已打开伴侣约定。双方自愿，随时可以拒绝或停下。');
-    });
-  }
-  function stopPact(){
-    if(!visible())return bad('当前不能停下约定。');
-    if(read().pact?.status!=='active')return bad('当前没有进行中的约定。');
-    return transact(()=>{
-      const r=edit();
-      r.pact={...r.pact,status:'stopped',endDay:S().day};
-      return good('已停下当前约定。之后可以再订，也可以不再订。');
-    });
-  }
-  function choosePact(cur,action,extra){
-    const partner=currentPartner();
-    if(!partner)return bad('当前没有现任伴侣。');
-    if(action==='stop')return stopPact();
-    if(action!=='propose')return bad('请提出一项约定，或取消。');
-    const kind=extra.pact||'';
-    if(!Object.hasOwn(pactKinds,kind))return bad('请选择共同出行、互相暂停或定期谈心。');
-    const p=person(partner.id);
-    if(!p||!ageOk(p))return bad('现任伴侣未满 18 岁。');
-    if(partnerSpace()>0&&kind==='outing'){
-      return transact(()=>{
-        const r=edit();
-        r.rounds.current={...cur,status:'refused',step:'done',result:'留白期内伴侣谢绝出行约定'};
-        return good('留白期内对方可以拒绝出行约定。可改订谈心或暂停。');
-      });
-    }
-    if(p.n2OutingPreference===false&&kind==='outing'){
-      return transact(()=>{
-        desk()?.noteRefusal?.(actor(),'pact',partner.id,'outing');
-        const r=edit();
-        r.rounds.current={...cur,status:'refused',step:'done',result:partner.name+'谢绝出行约定'};
-        r.followups.push({day:S().day,due:S().day+1,kind:'pact',peerId:partner.id,result:'对方谢绝',done:false});
-        return good(partner.name+' 谢绝了这项约定。今天不能再提同一项，明天可以再谈。');
-      });
-    }
-    return transact(()=>{
-      const r=edit();
-      r.pact={kind,status:'active',day:S().day,partnerId:partner.id};
-      finishRound({...cur,pact:kind,peerId:partner.id},'约定成立 · '+pactKinds[kind]+' · 双方可随时停下',true);
-      desk()?.stamp?.(actor().id,'pact-keep');
-      return good('已记下'+pactKinds[kind]+'。任何一方都可以随时停下。');
-    });
-  }
   function setPlan(kind){
     const a=actor();
     if(!visible(a))return bad('当前不能排今晚计划。');
@@ -2534,12 +2477,8 @@
           <div class="county-choices">${Object.entries(urgeChoices).map(([id,label])=>`<button type="button" class="btn-subtle" data-a5-round="${id}">${label}</button>`).join('')}
           <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button></div>`;
       }else if(cur.kind==='pact'){
-        body+=`<p class="item-desc">与现任 ${esc(partner?.name||'')} 订立自愿约定。对方可以拒绝，成立后随时能停下。</p>
-          <label>约定 <select data-a5-pact-kind>${Object.entries(pactKinds).map(([id,label])=>`<option value="${id}">${esc(label)}</option>`).join('')}</select></label>
-          <div class="county-choices">
-            <button type="button" class="btn-subtle" data-a5-pact-propose>提出约定</button>
-            <button type="button" class="btn-subtle" data-a5-round="cancel">取消</button>
-          </div>`;
+        // 旧存档里没有谈完的约定。
+        body+='<p class="item-desc">伴侣约定已经移到「对象」里的「伴侣」页。</p><div class="county-choices"><button type="button" class="btn-subtle" data-a5-round="cancel">结束这个回合</button></div>';
       }else if(cur.kind==='interact'){
         const spec=interactModes[cur.mode];
         if(spec?.size==='job'){
@@ -2829,7 +2768,7 @@
         }
       }
     }else if(!roundGroup){
-      const groups=[['practice','分类练习','独自练习或约人'],['venue','场所','各场所回合'],['meet','约法','私约、公约和其他约法'],['interact','互动','聊天、同行、聚会和比赛'],['people','对象','先看可约的人'],['after','事后','后续、来信和今晚计划'],['pact','约定与线上','伴侣约定、cosplay、线上约']];
+      const groups=[['practice','分类练习','独自练习或约人'],['venue','场所','各场所回合'],['meet','约法','私约、公约和其他约法'],['interact','互动','聊天、同行、聚会和比赛'],['people','对象','先看可约的人'],['after','事后','后续、来信和今晚计划'],['pact','cosplay 与线上约','cosplay 回合、线上约']];
       body+=`<p class="item-desc">先选一组，再看这一组里的项目。每天每类一次。拒绝后当天不能再约同一人。</p>
         <div class="a5-group-grid">${groups.map(([id,label,hint])=>`<button type="button" class="btn-subtle a5-group-btn" data-a5-round-group="${id}"><strong>${label}</strong><small>${hint}</small></button>`).join('')}</div>`;
     }else{
@@ -2837,11 +2776,11 @@
       if(roundGroup==='practice')body+=`<p class="item-desc">独自练习，或约人确认。每天每类一次。</p>
         ${cats.length?entryCards(cats.map(c=>({attr:'data-a5-practice',id:c,title:categoryNames[c]||c,hint:'经验 '+level(a.id,c)+(preferred(a.id).includes(c)?' · 偏好':'')+(training(a.id,c)?' · 在学':''),action:'开始练习'}))):'<p class="item-desc">还没有接受任何分类，请先到分类页保存接受范围。</p>'}`;
       else if(roundGroup==='venue'){
-        const open=Object.entries(venues).filter(([id])=>!venueBlocked(id));
-        const later=Object.entries(venues).filter(([id])=>venueBlocked(id));
-        const cards=rows=>entryCards(rows.map(([id,v])=>({attr:'data-a5-venue',id,title:v.name,hint:venueHint(id),disabled:venueBlocked(id),action:venueBlocked(id)?venueHint(id):'进入'})));
-        body+=`${open.length?cards(open):'<p class="item-desc">当前没有可进入的场所回合。</p>'}
-        ${later.length?`<details class="a5-week-fold"><summary>暂不可进 · ${later.length} 处</summary>${cards(later)}</details>`:''}`;
+        const all=Object.entries(venues),free=all.filter(([id])=>!venueBlocked(id));
+        const shown=Object.hasOwn(venues,venuePick)?venuePick:(free[0]||all[0])[0];
+        const option=([id,v])=>`<option value="${esc(id)}" ${id===shown?'selected':''}>${esc(v.name)}${venueBlocked(id)?'（'+venueHint(id)+'）':''}</option>`,later=all.filter(([id])=>venueBlocked(id));
+        body+=`<label class="n2-label">去哪里 · 现在可进 ${free.length} 处<select data-a5-venue-pick>${free.map(option).join('')}${later.length?`<optgroup label="暂不可进">${later.map(option).join('')}</optgroup>`:''}</select></label>
+        ${entryCards(all.map(([id,v])=>({attr:'data-a5-venue',id,title:v.name,hint:venueHint(id)+' · 花费 ¥'+venueFee(id)+' · 只停留、交谈，或按分类进行',disabled:venueBlocked(id),hidden:id!==shown,action:venueBlocked(id)?venueHint(id):'进入'})))}`;
       }
       else if(roundGroup==='meet')body+=`<p class="item-desc">对方可以拒绝。每天每类一次。</p>
         ${entryCards(Object.entries(meetKinds).map(([id,spec])=>({attr:'data-a5-meet',id,title:spec.name,hint:meetHint(id)+' · '+(spec.need===spec.max?spec.need:spec.need+'–'+spec.max)+' 人',disabled:meetBlocked(id),action:meetBlocked(id)?meetHint(id):'进入'})))}`;
@@ -2854,24 +2793,19 @@
           ${entryCards(section[2].map(id=>{const spec=interactModes[id];return {attr:'data-a5-interact',id,title:spec.name,hint:interactHint(id),disabled:interactBlocked(id),action:interactBlocked(id)?interactHint(id):'进入'};}))}`;
       }
       else if(roundGroup==='people')body+=`${pickList(peerList,'peer','暂无符合安排台条件的对象')}${peopleActions()}`;
-      else if(roundGroup==='pact')body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-group="after">返回后续</button></div><h3>伴侣约定</h3>
-        <p class="item-desc">${read().pact?.status==='active'?'进行中：'+esc(pactKinds[read().pact.kind]||read().pact.kind)+' · 随时可停下':'当前没有进行中的约定。双方自愿。'}</p>
-        <div class="county-choices">
-          <button type="button" class="btn-subtle" data-a5-pact>提出伴侣约定</button>
-          <button type="button" class="btn-subtle" data-a5-pact-stop>停下当前约定</button>
-        </div>
+      else if(roundGroup==='pact')body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-group="after">返回后续</button></div>
         <h3>cosplay 与线上约</h3>
         <div class="county-choices">
           <button type="button" class="btn-subtle" data-a5-cosplay>进入 cosplay 回合</button>
           <button type="button" class="btn-subtle" data-a5-online>打开线上约</button>
         </div>`;
-      else body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-group="pact">约定与线上</button></div>
+      else body+=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-round-group="pact">cosplay 与线上约</button></div>
         <h3>后续与来信</h3>
         <p class="item-desc">${follows.length?'有 '+follows.length+' 条到期待续':'暂无到期待续'} · ${plan&&plan.day===S().day?(plan.done?'今晚计划已完成':plan.cancelled?'今晚计划已取消':'今晚计划：'+(venues[plan.kind]?.name||meetKinds[plan.kind]?.name||plan.kind)):'今晚尚未排计划'}</p>
         <div class="county-choices">
-          <button type="button" class="btn-subtle" data-a5-follow>处理到期待续</button>
+          ${follows.length?'<button type="button" class="btn-subtle" data-a5-follow>处理到期待续</button>':''}
           <button type="button" class="btn-subtle" data-a5-letter>打开来信回合</button>
-          <button type="button" class="btn-subtle" data-a5-plan-cancel>取消今晚计划</button>
+          ${plan&&plan.day===S().day&&!plan.done&&!plan.cancelled?'<button type="button" class="btn-subtle" data-a5-plan-cancel>取消今晚计划</button>':''}
         </div>
         <details class="a5-week-fold"><summary>排进今晚</summary>
           <div class="county-choices">${Object.entries(venues).map(([id,v])=>`<button type="button" class="btn-subtle" data-a5-plan="${id}">排进今晚 · ${esc(v.name)}</button>`).join('')}
@@ -2960,9 +2894,7 @@
     root.querySelectorAll('[data-a5-venue]').forEach(btn=>btn.onclick=()=>run(start(btn.dataset.a5Venue)));
     root.querySelectorAll('[data-a5-meet]').forEach(btn=>btn.onclick=()=>run(startMeet(btn.dataset.a5Meet)));
     root.querySelectorAll('[data-a5-interact]').forEach(btn=>btn.onclick=()=>run(startInteract(btn.dataset.a5Interact)));
-    root.querySelector('[data-a5-pact]')?.addEventListener('click',()=>run(startPact()));
-    root.querySelector('[data-a5-pact-stop]')?.addEventListener('click',()=>run(stopPact()));
-    root.querySelector('[data-a5-pact-propose]')?.addEventListener('click',()=>run(choose('propose',{pact:root.querySelector('[data-a5-pact-kind]')?.value})));
+    root.querySelector('[data-a5-venue-pick]')?.addEventListener('change',e=>{venuePick=e.currentTarget.value;rerender?.();});
     root.querySelector('[data-a5-interact-invite]')?.addEventListener('click',()=>{rememberChecks();run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),peerId:root.querySelector('[data-a5-peer]')?.value||pickSel.peer,peerIds:pickSel.interact.length?pickSel.interact:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)}));});
     root.querySelector('[data-a5-group-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),withPartner:root.querySelector('[data-a5-group-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked, [data-a5-own-peer]:checked')].map(el=>el.value),otherIds:[...root.querySelectorAll('[data-a5-other-peer]:checked')].map(el=>el.value),targetId:root.querySelector('[data-a5-one-target]')?.value||''})));
     root.querySelector('[data-a5-gather-invite]')?.addEventListener('click',()=>run(choose('invite',{venue:chosen(root,'[data-a5-interact-venue]'),visibility:root.querySelector('[data-a5-gather-vis]')?.value,withPartner:root.querySelector('[data-a5-gather-partner]')?.value==='yes',peerIds:[...root.querySelectorAll('[data-a5-interact-peer]:checked')].map(el=>el.value)})));
@@ -3066,5 +2998,5 @@
     }
     return out;
   }
-  window.A5PlayRounds={MIN_AGE,visible,start,choose,startFollow,startLetter,setPlan,cancelPlan,markup,bind,openVenue,pendingFollow,openRound,categoryNames,venues,meetKinds,interactModes,startMeet,startInteract,startPact,stopPact,startCosplay,startOnline,startUrge,setUrge,startReview,openCosplayFromShop,currentPartner,setRoundGroup,setInteractSection,categoryCountRange};
+  window.A5PlayRounds={MIN_AGE,visible,start,choose,startFollow,startLetter,setPlan,cancelPlan,markup,bind,openVenue,pendingFollow,openRound,categoryNames,venues,meetKinds,interactModes,startMeet,startInteract,startCosplay,startOnline,startUrge,setUrge,startReview,openCosplayFromShop,currentPartner,setRoundGroup,setInteractSection,categoryCountRange};
 })();

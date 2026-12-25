@@ -58,7 +58,7 @@
     {id:'urge-help',label:'冲动处理',hint:'在性瘾状态下拒绝冲动或寻求帮助',pay:40},
     {id:'venue-talk',label:'场所只谈',hint:'在场所回合里选择只交谈',pay:40},
     {id:'venue-three',label:'三处场所回合',hint:'完成三处不同场所回合',pay:60},
-    {id:'pact-keep',label:'伴侣约定',hint:'订立一次可随时停下的伴侣约定',pay:40},
+    {id:'pact-keep',label:'伴侣约定',hint:'和伴侣说好一项约定',pay:40},
     {id:'interact-any',label:'互动模式',hint:'完成一次可拒绝、可停下的互动',pay:40},
     {id:'gather-round',label:'聚会回合',hint:'完成一次可拒绝、可迟到、可离开的聚会',pay:40},
     {id:'contest-round',label:'比赛回合',hint:'完成一次报名比赛或公开旁观',pay:40},
@@ -449,7 +449,7 @@
       {id:'online',label:'线上约',state:'可发起或接受，可拒绝改日取消',go:'round'},
       {id:'urge',label:'性瘾状态',state:read(a.id).urge?.on?'进行中，可拒绝求助暂停':'未记下',go:'round'},
       {id:'interact',label:'互动模式',state:'只聊天、一起做事、单独相处、公开同行、匿名联络、带伴侣同行、双方、多方、交换、多对一、多对多、聚会、比赛、家庭聚会、分享小三、车上、公园、车站、与外国人、与老年人、与同性、与不体面工作的人、奶茶店、棋牌室、码头',go:'round'},
-      {id:'pact',label:'伴侣约定',state:read(a.id).pact?.status==='active'?'进行中，可随时停下':'可提出自愿约定',go:'round'}
+      {id:'pact',label:'伴侣约定',state:window.A5Pact?.names().join('、')||'可在伴侣页提出',go:'pact'}
     ];
   }
   function shopCards(){
@@ -474,6 +474,7 @@
     if(go==='marriage'){window.M3Marriage?.open?.(window.GameUI);return good('已打开婚姻与隐情。');}
     if(go==='category'){setTab('category');return good('已切到分类页。');}
     if(go==='radio'){window.GameUI.manageSubTab='radio';window.GameUI.setTab('manage');return good('已打开八卦电台。');}
+    if(go==='pact'){setGroup('people');setTab('partner');return good('已切到伴侣页。');}
     if(go==='round'){setTab('round');return good('已切到回合页。');}
     if(go==='shop'){window.N2Street?.open?.(window.GameUI);return good('已打开商业街。');}
     return bad('没有这个去向。');
@@ -683,6 +684,18 @@
       return good('已领取收集奖励 ¥'+row.pay+'。');
     });
   }
+  function claimAll(){
+    const a=actor();
+    if(!visible(a))return bad('当前不能领取收集。');
+    const rows=stamps.filter(s=>read(a.id).stamps?.[s.id]&&!read(a.id).claimed?.[s.id]),pay=rows.reduce((n,s)=>n+s.pay,0);
+    if(!rows.length)return bad('当前没有可领取的收集。');
+    return transact(()=>{
+      if(!N().credit(pay,a.id,{source:'personal',ledger:'night75'}))return bad('个人钱包无法收款。');
+      const r=edit(a.id);if(!obj(r.claimed))r.claimed={};
+      for(const s of rows)r.claimed[s.id]=S().day;
+      return good('已领取 '+rows.length+' 项收集奖励，共 ¥'+pay+'。');
+    });
+  }
   function refreshDerived(){
     const a=actor();if(!visible(a))return;
     const board=partnerBoard();
@@ -820,6 +833,7 @@
       </section>
       ${next?'<button type="button" class="btn-primary a5-resume" data-a5-resume>继续未完成的回合</button>':''}
       ${!next&&due.length?`<button type="button" class="btn-primary a5-resume" data-a5-follow-home>处理 ${due.length} 条到期待续</button>`:''}
+      ${window.A5Pact?.due().length?'<button type="button" class="btn-primary a5-resume" data-a5-pact-home>今天有 '+window.A5Pact.due().length+' 项伴侣约定可以做</button>':''}
       ${rec.aftermath?.pending?'<button type="button" class="btn-primary a5-resume" data-a5-after-home>去做事后选择</button>':''}
       <p class="item-desc">对方可以拒绝，你也可以取消。${paused?'本周处于处理期，只保留谈心。':''}</p>
       <div class="a5-play-grid a5-home-grid">${plays.map(([id,seal,title,how,state])=>`<article class="a5-play-card">
@@ -829,7 +843,7 @@
       <button type="button" class="a5m-link" data-a5-moments><i class="a5-seal" aria-hidden="true">夜</i><span><strong>夜话与邂逅</strong><small>情侣互动、小游戏、剧情，或认识一位陌生人</small></span></button>
       ${rec.lastSettle?.reviewPending?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button></div>':''}
       ${board&&!board.none?`<p class="item-desc">现任：${esc(board.other?.name||'未登记')} · 留白 ${board.space||0} 天</p>`:''}
-      <details class="a5-week-fold"><summary>本周清单</summary>
+      <details class="a5-week-fold"><summary>本周清单 · ${weekPlan().filter(row=>row.done).length} / ${weekPlan().length}</summary>
         <div class="a5-list">${weekPlan().map(row=>`<div class="a5-row"><span>${esc(row.label)}</span><strong>${row.done?'已完成':'待完成'}</strong></div>`).join('')}</div>
         <div class="county-choices">
           <button type="button" class="btn-subtle" data-a5-pause>开始一周处理期</button>
@@ -889,12 +903,12 @@
       <div class="a5-status"><span>夜店 ${esc(ticketState())}</span><span>澡堂 ${esc(bathState())}</span><span>酒店 ${esc(hotelState())}</span><span>茶馆 ${esc(teaState())}</span></div>
       ${featured.length?sceneCards(featured):'<p class="item-desc">当前没有需要单独标出的场所。</p>'}
       ${closed.length?`<details class="a5-week-fold"><summary>本时段未开放 · ${closed.length} 处</summary>${sceneCards(closed)}</details>`:''}
-      ${rest.length?`<details class="a5-week-fold"><summary>其他街区</summary>${sceneCards(rest)}</details>`:''}
-      <details class="a5-week-fold"><summary>玩法状态</summary>
+      ${rest.length?`<details class="a5-week-fold"><summary>其他街区 · ${rest.length} 处</summary>${sceneCards(rest)}</details>`:''}
+      <details class="a5-week-fold"><summary>玩法状态 · ${loops.length} 项</summary>
         <div class="a5-list">${loops.map(r=>`<div class="a5-row"><span>${esc(r.label)} · ${esc(r.state)}</span>
           <button type="button" class="btn-subtle" data-a5-play="${esc(r.go)}">前往</button></div>`).join('')}</div>
       </details>
-      <details class="a5-week-fold"><summary>街区熟悉度</summary>
+      <details class="a5-week-fold"><summary>街区熟悉度 · ${familiarityMap().length} 处</summary>
         <div class="a5-list">${familiarityMap().map(r=>`<div class="a5-row"><span>${esc(r.name)} · 普通 ${r.social} · 双人 ${r.duo} · 夜场 ${r.group}</span></div>`).join('')}</div>
       </details>`;
   }
@@ -911,9 +925,11 @@
   }
   function renderPartner(board){
     if(!board||board.none)return '<p class="item-desc">当前没有现任交往或婚姻。</p>';
-    return `<p class="item-desc">对象：${esc(board.other?.name||'未登记')} · 今日谈心：${board.talked?'已完成':'未完成'} · 本周约会加成：${board.outingUsed?'已用':'未用'} · 留白：${board.space?('还剩 '+board.space+' 天'):'无'}</p>
-      <p class="item-desc">${board.space?'留白期内只保留谈心，亲密类安排保持不可用。':'可从现有伴侣安排里选择，仍需双方确认。'}</p>
-      <button type="button" class="btn-subtle" data-a5-partner>打开现有伴侣安排</button>
+    const p=board.other,pair=board.pair,wish=window.A5FreePlay?.available?.()&&window.A5FreePlay.free?.(p);
+    return `<div class="a5-mate">${window.A5Free?.face?.(p)||''}<div><strong>${esc(p?.name||'未登记')}</strong><small>${board.married?'配偶 · 满意度 '+count(Number(pair?.satisfaction)):'交往中 · 好感 '+count(Number(pair?.affection))} / 100</small></div></div>
+      <div class="a5-status"><span>今日谈心 ${board.talked?'已完成':'未完成'}</span><span>本周约会加成 ${board.outingUsed?'已用':'未用'}</span><span>${board.space?'暂停亲密安排，还剩 '+board.space+' 天':'亲密安排照常'}</span></div>
+      <div class="county-choices"><button type="button" class="btn-subtle" data-a5-partner>谈心与约会</button>${wish?'<button type="button" class="btn-subtle" data-a5-wish>一起写愿望清单</button>':''}</div>
+      ${window.A5Pact?.panel(esc)||''}
       ${(()=>{const s=spouseBoard();if(!s)return '';
         const modes=window.SpouseIntimacy?.modes||{};
         return `<p class="item-desc">夫妻安排：${esc(s.reason|| (s.canAct?'双方当前可确认':'有一方尚未就绪'))} · 满意度 ${s.satisfaction} · 契合 ${s.compatibility}</p>
@@ -954,28 +970,20 @@
     stamp(actor().id,'category-board');
     if(train.length)stamp(actor().id,'category-train');
     return `<p class="item-desc">沿用现有分类系统：接受范围、偏好、分类经验和怡红院培训。改这里不等于当次同意。</p>
-      <p class="item-desc">已接受 ${accepted} / ${rows.length} · 偏好 ${preferred} · 在学 ${train.length} / 3</p>
+      <p class="item-desc a5-cat-note" data-a5-cat-note role="status">已接受 ${accepted} / ${rows.length} · 偏好 ${preferred} · 在学 ${train.length} / 3 · 勾选后自动保存</p>
       <div class="county-choices">
         <button type="button" class="btn-subtle" data-a5-school>打开分类培训</button>
         <button type="button" class="btn-subtle" data-a5-profile>打开本人档案</button>
       </div>
-      <div class="a5-sticky-actions a5-cat-save">
-        <button type="button" class="btn-primary" data-a5-cat-save>保存接受范围</button>
-        <button type="button" class="btn-subtle" data-a5-pref-save>保存偏好</button>
-      </div>
       ${(()=>{
         const cards=list=>`<div class="a5-cat-grid">${list.map(r=>`<article class="a5-cat-card">
-        <strong>${esc(r.label)}</strong><small>经验 ${r.level}/100${r.learned?' · 培训 +'+r.learned:''}${r.training?' · 在学':''}</small>
+        <span><strong>${esc(r.label)}</strong><small>经验 ${r.level}/100${r.learned?' · 培训 +'+r.learned:''}${r.training?' · 在学':''}</small></span>
         <label class="a5-chip"><input type="checkbox" data-a5-accept value="${esc(r.id)}" ${r.accepted?'checked':''}> 接受</label>
         <label class="a5-chip"><input type="checkbox" data-a5-prefer value="${esc(r.id)}" ${r.preferred?'checked':''}> 偏好</label>
       </article>`).join('')}</div>`;
         const ordinary=rows.filter(r=>ordinaryCategoryKeys.includes(r.id));
         const special=rows.filter(r=>!ordinaryCategoryKeys.includes(r.id));
-        return `<h3>普通分类</h3>${cards(ordinary)}<details class="a5-week-fold"><summary>特殊分类</summary>${cards(special)}</details>
-      <div class="county-choices">
-        <button type="button" class="btn-primary" data-a5-cat-save>保存接受范围</button>
-        <button type="button" class="btn-subtle" data-a5-pref-save>保存偏好</button>
-      </div>`;
+        return `<h3>普通分类</h3>${cards(ordinary)}<details class="a5-week-fold"><summary>特殊分类 · ${special.length} 项，已接受 ${special.filter(r=>r.accepted).length}</summary>${cards(special)}</details>`;
       })()}
       <h3>来信分类</h3>
       <div class="a5-list">${letterTopicCounts().map(r=>`<div class="a5-row"><span>${esc(r.label)}</span><strong>${r.count} 封</strong></div>`).join('')}</div>
@@ -984,7 +992,7 @@
       <p class="item-desc">成人分类服装：${clothingStatus().length?clothingStatus().map(r=>esc(r.name)+(r.paused?'（暂停）':'（生效）')).join('、'):'当前没有装备中的成人分类'}</p>`;
   }
   function renderAfter(rec){
-    const follow=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-after-round>后续与约定</button></div>`;
+    const follow=`<div class="county-choices"><button type="button" class="btn-subtle" data-a5-after-round>后续、cosplay 与线上约</button></div>`;
     if(!rec.aftermath?.pending)return `${follow}<p class="item-desc">当前没有待处理的事后选择。${rec.aftermath?.choice?'上次：'+esc(aftermathChoices[rec.aftermath.choice]||rec.aftermath.choice):''}</p>`;
     return `${follow}<p class="item-desc">今日主事件：${esc(mainKinds[rec.aftermath.kind]||rec.aftermath.kind)}。请选一项，不新写过程。</p>
       <div class="county-choices">${Object.entries(aftermathChoices).map(([id,label])=>
@@ -1011,6 +1019,7 @@
       const got=Boolean(rec.stamps?.[s.id]),claimed=Boolean(rec.claimed?.[s.id]);
       return {s,got,claimed};
     });
+    const ready=rows.filter(row=>row.got&&!row.claimed);
     const visibleRows=rows.filter(row=>collectFilter==='all'?true:collectFilter==='claimed'?row.claimed:collectFilter==='claimable'?row.got&&!row.claimed:!row.got);
     const pages=Math.max(1,Math.ceil(visibleRows.length/COLLECT_PAGE));
     if(collectPage>=pages)collectPage=pages-1;
@@ -1020,6 +1029,7 @@
     const pager=pages>1?`<div class="a5-pick-pager"><button type="button" class="btn-subtle" data-a5-collect-page="-1" ${collectPage<=0?'disabled':''}>上一页</button><span>${collectPage+1}/${pages} 页 · 每页 ${COLLECT_PAGE} 项</span><button type="button" class="btn-subtle" data-a5-collect-page="1" ${collectPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
     return `<div class="a5-tabs a5-tabs-4">${filters.map(([id,label])=>`<button type="button" class="${collectFilter===id?'btn-primary':'btn-subtle'}" data-a5-collect-filter="${id}">${label}</button>`).join('')}</div>
       <p class="item-desc">${visibleRows.length} / ${rows.length} 项</p>
+      ${ready.length?`<button type="button" class="btn-primary a5-resume" data-a5-claim-all>一键领取 ${ready.length} 项 · ¥${ready.reduce((n,row)=>n+row.s.pay,0)}</button>`:''}
       ${pageRows.length?`<div class="a5-entry-grid">${pageRows.map(({s,got,claimed})=>`<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
         <button type="button" class="btn-subtle" data-a5-claim="${s.id}" ${!got||claimed?'disabled':''}>${claimed?'已领取':'领取 ¥'+s.pay}</button></article>`).join('')}</div>${pager}`:`<p class="item-desc">${collectFilter==='claimable'?'当前没有可领取的收集。可改看未达成。':'这一栏暂时没有收集项。'}</p>`}`;
   }
@@ -1096,6 +1106,13 @@
     root.querySelectorAll('[data-a5-career]').forEach(btn=>btn.onclick=()=>{
       const out=careerNote(btn.dataset.a5Career);feedback(out.msg);      if(out.ok)rerender();
     });
+    root.querySelector('[data-a5-claim-all]')?.addEventListener('click',()=>{const out=claimAll();feedback(out.msg);if(out.ok)rerender();});
+    root.querySelector('[data-a5-pact-home]')?.addEventListener('click',()=>{setGroup('people');setTab('partner');rerender();});
+    root.querySelector('[data-a5-wish]')?.addEventListener('click',()=>{window.A5FreePlay.focus('wish');window.M3Desk.open('freeplay');});
+    for(const [key,run] of [['ask','propose'],['keep','keep'],['stop','stop']])root.querySelectorAll('[data-a5-pact-'+key+']').forEach(btn=>btn.onclick=()=>{
+      const out=window.A5Pact[run](btn.getAttribute('data-a5-pact-'+key));feedback(out.msg);if(out.ok)rerender();
+      root.querySelector('#a5DeskFeedback')?.scrollIntoView?.({block:'nearest'});
+    });
     root.querySelectorAll('[data-a5-claim]').forEach(btn=>btn.onclick=()=>{
       const out=claimStamp(btn.dataset.a5Claim);feedback(out.msg);      if(out.ok)rerender();
     });
@@ -1108,11 +1125,10 @@
     root.querySelector('[data-a5-trial]')?.addEventListener('click',()=>{
       const out=noteTrial();feedback(out.msg);      if(out.ok)rerender();
     });
-    root.querySelector('[data-a5-cat-save]')?.addEventListener('click',()=>{
-      const out=saveCategoryRange();feedback(out.msg);      if(out.ok)rerender();
-    });
-    root.querySelector('[data-a5-pref-save]')?.addEventListener('click',()=>{
-      const out=saveCategoryPref();feedback(out.msg);      if(out.ok)rerender();
+    for(const [selector,save] of [['[data-a5-accept]',saveCategoryRange],['[data-a5-prefer]',saveCategoryPref]])root.querySelectorAll(selector).forEach(box=>box.onchange=()=>{
+      const out=save(),note=root.querySelector('[data-a5-cat-note]');
+      if(!out.ok)box.checked=!box.checked;
+      note.textContent=out.ok?'已保存 · 接受 '+root.querySelectorAll('[data-a5-accept]:checked').length+' 类，偏好 '+root.querySelectorAll('[data-a5-prefer]:checked').length+' 类':out.msg;
     });
     root.querySelector('[data-a5-school]')?.addEventListener('click',()=>{
       const out=openCategorySchool();feedback(out.msg);    });
@@ -1159,6 +1175,6 @@
     noteOrdinary,noteBookingMeet,noteBathCare,noteCompanionSocial,noteNeighborSocial,
     ticketSocial:()=>{const a=actor();if(applies(a))stamp(a.id,'ticket-social');},
     safeTableOn,guardAnonymous,noteAnonymous,clearSafeTable,noteLetter,noteRadioBroadcast,radioMarkup,bindRadio,
-    render,renderOffice,venueState,mainToday,read,chooseAftermath,startPause,claimStamp,setTab,setGroup,showOpenRound,
+    render,renderOffice,venueState,mainToday,read,chooseAftermath,startPause,claimStamp,claimAll,setTab,setGroup,showOpenRound,
     refresh(){const root=document.getElementById('a5DeskRoot');if(root)render(root);}};
 })();

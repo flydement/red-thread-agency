@@ -155,7 +155,7 @@
      card('budget','生活预算',budgetText,'管理预算',()=>window.M3Desk.open('budget')),
      card('career','职业生涯','招聘、面试、试用与晋升','查看职业',()=>window.M3Desk.open('career')),
      card('enterprise','个人产业','开店、进货、员工与经营','查看产业',()=>window.M3Desk.open('enterprise')),
-     ...(window.A5AdultDesk?.visible?.()?[card('a5desk','安排台','约人、互动与事后跟进','打开安排台',()=>{ui.closeModal();ui.manageSubTab='a5-desk';ui.setTab('manage');})]:[]),
+     ...(window.A5AdultDesk?.visible?.()?[card('a5desk','安排台',window.A5Pact?.due().length?'今天有 '+window.A5Pact.due().length+' 项伴侣约定可以做':'约人、互动与事后跟进','打开安排台',()=>{ui.closeModal();ui.manageSubTab='a5-desk';ui.setTab('manage');})]:[]),
      ...(window.A5NightGather?.available?.()?[card('gather','夜聚',window.A5NightGather.summary(),'打开夜聚',()=>window.M3Desk.open('gather'))]:[]),
      card('trend','风向口碑',window.M3TownEffects.summary(),'查看风向',()=>window.M3Desk.open('trend')),
      card('fair','每月节会',window.A5Fair.summary(),'查看节会',()=>window.M3Desk.open('fair')),

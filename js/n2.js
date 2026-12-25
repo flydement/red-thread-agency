@@ -259,8 +259,10 @@
     if(!Array.isArray(p.pawnDisclosedPartnerIds))p.pawnDisclosedPartnerIds=[];
     const hasFifty=onlyFifty?fifty>0:(!onlySell&&!onlyFeast&&fifty>0);
     const severe=hasFifty||(onlySell?sell>1:onlyFeast?feast>1:(sell>1||feast>1));
+    const bond=[...(e.state.marriages||[]).filter(m=>m&&!e.isMarriageArchived(m)),...(e.state.dating||[])].find(m=>[m?.male?.id,m?.female?.id].includes(personId));
+    const openPact=Boolean(window.A5Pact?.free(e,bond));if(openPact)boostForgiven=true;
     const chance=boostForgiven===true?0:hasFifty?0.92:(severe?0.78:0.35);
-    const scaled=delta=>boostForgiven===true?Math.round(delta*.22):delta;
+    const scaled=delta=>openPact?0:boostForgiven===true?Math.round(delta*.22):delta;
     const topicLabel=onlySell?'卖身经历':onlyFeast?'人体盛宴经历':onlyFifty?'五十度灰经历':(hasFifty?'五十度灰/卖身经历':'卖身/人体盛宴经历');
     const summaryText=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:onlyFifty?`五十度灰 ${fifty} 次`:(`卖身 ${sell} 次 · 人体盛宴 ${feast} 次`+(fifty>0?` · 五十度灰 ${fifty} 次`:''));
     const logNote=onlySell?`卖身 ${sell} 次`:onlyFeast?`人体盛宴 ${feast} 次`:onlyFifty?`五十度灰 ${fifty} 次`:(`卖身 ${sell} 次 / 人体盛宴 ${feast} 次`+(fifty>0?` / 五十度灰 ${fifty} 次`:''));

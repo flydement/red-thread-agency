@@ -418,7 +418,7 @@
     row.state='discovered';row.revealedOn=eng.state.day;
     if(exposeFamily)window.SecretFamily.expose(eng,row.id,m);
     if(row.pendingNewPartner)row.pendingNewPartner=false;
-    const partner=m[partnerKey(row.lead)],preference=window.RelationshipDisclosure?.mode(partner);
+    const partner=m[partnerKey(row.lead)],preference=window.A5Pact?.free(eng,m)?'easy':window.RelationshipDisclosure?.mode(partner);
     const previouslyTold=window.RelationshipDisclosure?.seen(eng,'outside',row.id,m.id,m[row.lead]?.id);
     if(applyImpact&&!previouslyTold&&preference!=='easy'){
       m.satisfaction=cap((m.satisfaction||0)-8);
@@ -604,6 +604,7 @@
     const row=getVisible(eng,m).find(x=>x.id===rid);
     if(!row)return {ok:false,msg:'这段关系尚未公开、已结束，或成人剧情已关闭。'};
     if(act==='divorce'){
+      if(window.A5Pact?.free(eng,m))return {ok:false,msg:'两人约定了各玩各的，不能拿婚外情当离婚理由。停下约定后才能这样办理。'};
       const res=eng.adviseDivorce(m.id,{exposedRowId:row.id});
       return res.ok&&!res.privateSplit?{...res,msg:'夫妻已离异并回到牵线池；第三方也不再占用这户家庭。'}:res;
     }
@@ -752,7 +753,8 @@
       const entries=list(m);
       // No bias by sex/gender/orientation: willingness and ongoing strain drive the story.
       const review=entries.find(x=>!x?.pendingNewPartner&&x?.state==='pressured'&&x.reviewOn<=day);
-      if(review){
+      if(review&&window.A5Pact?.free(eng,m))review.reviewOn=day+7;
+      else if(review){
         const baseRisk=cap(.23+(55-(m.satisfaction||0))*.009,.12,.65);
         const risk=baseRisk*pressureSupportRisk(eng,review,'public');
         if(rng()<risk){

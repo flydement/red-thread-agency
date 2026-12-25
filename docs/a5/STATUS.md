@@ -1,6 +1,10 @@
 # A5 开发总进度与续做入口
 
-仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.102。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+仓库 flydement/red-thread-agency，目标分支 A5。当前版本 A5.103。合并到 A5 后先运行 Chromium 回归，发布结果以对应提交的 Actions 记录为准。
+
+## A5.103 · 伴侣约定
+
+js/a5Pact.js 管四项伴侣约定，记录在 a5AdultDesk.records['p:'+id].pacts；旧存档的单项 r.pact 读取时兼容，改动时转存。A5Pact.free(eng,pair) 表示两人约定了各玩各的，任何一方名下有记录就算。新增因婚外情扣满意度或离婚的路径时必须先判断它；现有路径都在 tests/a5-pact.cjs 里逐条对照（有约定和没约定各跑一次）。
 
 ## A5.102 · 慢慢玩
 

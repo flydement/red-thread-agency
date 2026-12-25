@@ -157,3 +157,23 @@
 .a5-next strong{display:block}
 .a5-desk .county-choices:has([data-a5-round="finish"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
 .a5-desk .county-choices button[data-a5-round="finish"]{grid-column:1/-1;min-height:50px}
+/* A5.103 伴侣约定、分类一行一类、折叠栏箭头 */
+.a5-play-card[hidden]{display:none}
+.a5-week-fold summary{justify-content:space-between;gap:8px;list-style:none}
+.a5-week-fold summary::-webkit-details-marker{display:none}
+.a5-week-fold summary::after{content:"";flex:none;width:8px;height:8px;margin-right:4px;border-right:2px solid #8d3a32;border-bottom:2px solid #8d3a32;transform:rotate(45deg)}
+.a5-week-fold[open] summary::after{transform:rotate(-135deg)}
+.a5-desk .a5-cat-grid{grid-template-columns:minmax(0,1fr);gap:6px}
+.a5-desk .a5-cat-card{flex-direction:row;align-items:center;padding:6px 8px}
+.a5-cat-card>span{flex:1;min-width:0;display:grid}
+.a5-cat-card .a5-chip{flex:none;margin:0;min-height:44px;padding:4px 8px}
+.a5-cat-note{position:sticky;top:0;z-index:2;padding:8px;border-radius:8px;background:#fffaf3}
+.a5-mate{display:flex;align-items:center;gap:10px;margin:4px 0 10px}.a5-mate>div{display:grid;gap:2px}
+.a5-mate .a5-face{width:52px;height:62px}
+.a5-pact-list{display:grid;gap:8px}
+.a5-pact-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;border:1px solid #e1d4c1;border-radius:10px;background:#fff}
+.a5-pact-row.is-on{border-color:#80ad90;background:#edf6ed}
+.a5-pact-row>div:first-child{flex:1 1 180px;min-width:0}.a5-pact-row small{margin-left:8px;color:#5f4d3d;font-size:12px}
+.a5-pact-row p{margin:4px 0 0;font-size:13px;line-height:1.5;color:#5f4d3d}
+.a5-pact-acts{display:flex;flex-wrap:wrap;gap:6px}.a5-pact-acts button{min-height:44px}
+.n2-label+.a5-entry-grid{grid-template-columns:minmax(0,1fr);margin-top:10px}

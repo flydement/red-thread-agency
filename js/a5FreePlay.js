@@ -491,7 +491,12 @@
     return {why:'暂不可用'};
   }
   const SIZE=8,face=p=>window.A5Free?.face?.(p)||'';
-  function render(body,ui,note='',state={}){return N().withRoster(()=>draw(body,ui,note,state));}
+  // 别的页面可以指定下一次打开时选中哪种玩法。
+  let wanted='';
+  const focus=play=>{wanted=Object.hasOwn(PLAYS,play)?play:'';};
+  function render(body,ui,note='',state={}){
+    if(wanted){state={play:wanted,...state};wanted='';}
+    return N().withRoster(()=>draw(body,ui,note,state));}
   function draw(body,ui,note,state){
     const c=view(),esc=ui.escapeAttr;
     if(!c){body.innerHTML='<p>自由场须本人年满 21 岁、开启成人剧情，并且可以参加成人玩法。</p>';return;}
@@ -573,5 +578,5 @@
       render(body,ui,r.msg,r.ok?{play:st.play}:st);up();
     });
   }
-  window.A5FreePlay=Object.freeze({PLAYS,available,summary,finish,render,free});
+  window.A5FreePlay=Object.freeze({PLAYS,available,summary,finish,render,free,focus});
 })();
