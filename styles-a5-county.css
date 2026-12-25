@@ -1,0 +1,10 @@
+.county65{padding:clamp(10px,3vw,22px);line-height:1.65;overflow-wrap:anywhere;color:inherit}
+.county65 header{padding:14px 16px;border-left:4px solid #a33d32;background:#bc83451a;border-radius:8px}
+.county65 header strong{font:700 1.18rem serif}
+.county65 p{margin:6px 0}
+.county65 details{border-bottom:1px solid #b587554d;padding:8px 0}
+.county65 summary{cursor:pointer;font-weight:700;padding:10px 0}
+.county65 button{min-height:44px;white-space:normal;max-width:100%;margin:3px}
+.county65 nav{display:flex;flex-wrap:wrap}
+.county65 nav button{flex:1 1 80px}
+.county65 [role=status]:not(:empty){padding:8px;background:#62967822;border-radius:8px}
