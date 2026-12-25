@@ -164,7 +164,8 @@
      card('fish','江边垂钓',window.A5Fish.summary(),'去钓鱼',()=>window.M3Desk.open('fish')),
      card('teahouse','茶馆签谜',window.A5TeaHouse.summary(),'去茶馆',()=>window.M3Desk.open('teahouse')),
      card('housing','房产与生活','租住、购房与家具升级','查看住房',()=>window.M3Desk.open('housing')),
-     card('week','临江周记',weekText,'查看周记',()=>window.M3Desk.open('week'))
+     card('week','临江周记',weekText,'查看周记',()=>window.M3Desk.open('week')),
+     card('autoplay','全自动人生',window.A5AutoPlay?.summary?.()||'自动工作、学习、恋爱、结婚、生子与离婚','打开托管',()=>window.M3Desk.open('autoplay'))
    ];
    if(route&&!route.claimed)for(const [i,place] of route.stops.entries())if(!route.visited.includes(place)&&window.GAME_CONFIG.SCENES[place])cards.push(card('stop'+i,'走读未到访',window.GAME_CONFIG.SCENES[place].shortName,'前往街区',()=>travel(place)));
    const schedule=window.R4TownSchedule?.summary(E(),s.currentScene)||'';
@@ -183,9 +184,10 @@
      health:energy<=20||health?.overall<=20?'rest':'info',clinic:health?.overall<60?'rest':'info',
      enterprise:Object.values(exp).some(b=>b.lastDay!==s.day)?'today':'info',
      budget:budget.shortfall>0?'notice':'info',housing:home?.mode==='rent'&&home.until-s.day<=2?'notice':'info',
-     week:week?.doneDay&&!week.claimed?'reward':week?.claimed?'done':week&&s.day>=week.start&&s.day<=week.end?'today':'info'
+     week:week?.doneDay&&!week.claimed?'reward':week?.claimed?'done':week&&s.day>=week.start&&s.day<=week.end?'today':'info',
+     autoplay:'today'
    };
-   const groups={todo:'today',work:'career',request:'town',project:'town',life:'today',income:'career',calendar:'today',events:'town',route:'town',health:'life',bath:'life',clinic:'life',wallet:'finance',growth:'career',budget:'finance',career:'career',enterprise:'finance',housing:'life',week:'town'};
+   const groups={todo:'today',autoplay:'today',work:'career',request:'town',project:'town',life:'today',income:'career',calendar:'today',events:'town',route:'town',health:'life',bath:'life',clinic:'life',wallet:'finance',growth:'career',budget:'finance',career:'career',enterprise:'finance',housing:'life',week:'town'};
    const names={reward:'可领取',today:'待查看',done:'已完成',rest:'精力/健康偏低',notice:'需要关注',info:''};
    const filters=[['focus','今日重点'],['all','全部'],['done','已完成'],['today','日常事务'],['town','县城探索'],['career','工作成长'],['finance','钱包经营'],['life','生活照顾']];
    for(const c of cards){c.group=groups[c.key]||'town';c.status=status[c.key]||(c.key.startsWith('stop')?'today':'info');}

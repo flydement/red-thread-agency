@@ -1,0 +1,511 @@
+'use strict';
+// A5.108 全自动人生托管：自动工作与晋升、自动学习与结业、自动恋爱、自动结婚、自动生子、自动离婚、自动状态兜底与挂机推进。
+// 默认关闭，玩家开启后才生效；所有动作均调用原有正式引擎接口，严格遵守成年/亲缘/取向/存档回滚规则。
+(() => {
+  const E = () => window.GameEngine;
+  const N = () => window.N2;
+  const LOG_MAX = 40;
+  const DEFAULT = Object.freeze({
+    enabled: false,
+    work: true,
+    study: true,
+    romance: true,
+    marry: true,
+    children: true,
+    divorce: true,
+    care: true,
+    reserveCash: 500,
+    maxChildren: 2,
+    divorceThreshold: 25
+  });
+
+  const num = (v, min, max, fb) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.floor(n))) : fb;
+  };
+
+  function config(e = E()) {
+    const raw = e?.state?.a5AutoPlay && typeof e.state.a5AutoPlay === 'object' ? e.state.a5AutoPlay : {};
+    return {
+      enabled: raw.enabled === true,
+      work: raw.work !== false,
+      study: raw.study !== false,
+      romance: raw.romance !== false,
+      marry: raw.marry !== false,
+      children: raw.children !== false,
+      divorce: raw.divorce !== false,
+      care: raw.care !== false,
+      reserveCash: num(raw.reserveCash, 0, 1000000, DEFAULT.reserveCash),
+      maxChildren: num(raw.maxChildren, 1, 4, DEFAULT.maxChildren),
+      divorceThreshold: num(raw.divorceThreshold, 0, 60, DEFAULT.divorceThreshold),
+      lastDay: Number.isSafeInteger(raw.lastDay) ? raw.lastDay : 0,
+      log: (Array.isArray(raw.log) ? raw.log : []).filter(x => x && typeof x.text === 'string').slice(0, LOG_MAX)
+    };
+  }
+
+  function setup(patch = {}, e = E()) {
+    if (!e?.state) return { ok: false, msg: '存档尚未就绪。' };
+    const cur = config(e);
+    const next = {
+      ...cur,
+      ...patch,
+      reserveCash: num(patch.reserveCash ?? cur.reserveCash, 0, 1000000, DEFAULT.reserveCash),
+      maxChildren: num(patch.maxChildren ?? cur.maxChildren, 1, 4, DEFAULT.maxChildren),
+      divorceThreshold: num(patch.divorceThreshold ?? cur.divorceThreshold, 0, 60, DEFAULT.divorceThreshold)
+    };
+    e.state.a5AutoPlay = next;
+    if (e.saveGame?.() === false) return { ok: false, msg: '保存失败，托管设置未写入。' };
+    return { ok: true, config: next, msg: next.enabled ? '全自动托管设置已保存并开启。' : '全自动托管设置已保存。' };
+  }
+
+  function enableAll(on = true, e = E()) {
+    return setup({
+      enabled: on,
+      work: true,
+      study: true,
+      romance: true,
+      marry: true,
+      children: true,
+      divorce: true,
+      care: true
+    }, e);
+  }
+
+  function currentMarriage(e, id) {
+    return (e.state.marriages || []).find(m => m && !e.isMarriageArchived(m) && [m.male?.id, m.female?.id].includes(id)) || null;
+  }
+
+  function currentDating(e, id) {
+    return (e.state.dating || []).find(d => d && [d.male?.id, d.female?.id].includes(id)) || null;
+  }
+
+  function findRomanticTarget(e, a) {
+    const s = e.state;
+    const eligible = p => {
+      if (!p || !p.id || p.id === a.id || p.status !== 'single') return false;
+      if (!(Number.isFinite(p.age) && p.age >= 18)) return false;
+      if (window.PrivateHistory?.grown && !window.PrivateHistory.grown(p)) return false;
+      if (!N()?.playable?.(p)) return false;
+      if (p.dead || p.deceased || p.arrested || p.needsParentConfirm || p.n2RelationshipPreference === false) return false;
+      if (window.FamilyLife?.related?.(e, a.id, p.id)) return false;
+      if (e.romanticPreferenceReason?.(a, p)) return false;
+      if (e.isWeddingConflict?.(a, p)) return false;
+      if (window.A5Trip?.away?.(p.id)) return false;
+      return true;
+    };
+    const pool = (s.members || []).filter(eligible);
+    if (!pool.length) return null;
+    pool.sort((x, y) => {
+      const kx = N().known(x.id) ? 1 : 0, ky = N().known(y.id) ? 1 : 0;
+      if (ky !== kx) return ky - kx;
+      return (N().rapport(y.id) || 0) - (N().rapport(x.id) || 0);
+    });
+    return pool[0];
+  }
+
+  function runToday(e = E(), { force = false } = {}) {
+    if (!e?.state) return { ok: false, actions: [], msg: '存档未就绪。' };
+    const cfg = config(e);
+    if (!force && !cfg.enabled) return { ok: false, actions: [], msg: '全自动托管未开启。' };
+    const a = N()?.actor?.();
+    if (!a || a.id !== N().selectedId() || !N().playable(a)) {
+      return { ok: false, actions: [], msg: '请先选择一位可用的个人主角。' };
+    }
+    if (window.A5Trip?.away?.(a.id)) {
+      return { ok: true, actions: [], msg: '主角正在外地旅行，返程后继续自动托管。' };
+    }
+    const s = e.state, day = s.day;
+    if (!force && cfg.lastDay === day) return { ok: true, actions: [], msg: '今日已执行过自动托管。' };
+
+    const p = N().profile(a.id);
+    const actions = [];
+    const note = (kind, text) => actions.push({ day, kind, text });
+
+    // 1. 状态与精力兜底（避免过劳或健康偏低卡死后续流程）
+    if (cfg.care) {
+      const curE = N().getEnergy(a.id);
+      if (curE <= 25) {
+        const nextE = Math.min(100, curE + 40);
+        N().setEnergy(a.id, nextE);
+        note('care', `精力偏低，自动回家休整（精力 ${curE}→${nextE}）。`);
+      }
+      if (window.M3174ProfileHealth?.read) {
+        const hs = window.M3174ProfileHealth.read(e, a.id);
+        if (hs && (hs.overall < 50 || hs.overallCleanliness < 40) && (p.personalBalance || 0) > cfg.reserveCash + 300) {
+          if (hs.overallCleanliness < 40 && window.M3174ProfileHealth.cleanse) {
+            window.M3174ProfileHealth.cleanse(e, a.id, 45);
+            note('care', '自动前往澡堂清洁焕新。');
+          }
+          if (hs.overall < 50 && window.M3174ProfileHealth.recover) {
+            window.M3174ProfileHealth.recover(e, a.id, 30);
+            note('care', '自动前往诊所调理恢复健康。');
+          }
+        }
+      }
+    }
+
+    // 2. 自动工作、职业晋升与出租房打理
+    if (cfg.work && a.age >= 18) {
+      // 空置出租房自动挂牌
+      if (window.A5Rental?.trade && Array.isArray(p.rental75) && p.rental75.some(h => h && !h.start)) {
+        const rm = window.A5Rental.trade(p, day, 'listAll', '');
+        if (rm) note('work', rm);
+      }
+      const cp = window.R4CareerPath;
+      if (cp) {
+        let cr = cp.read(p);
+        // 若尚未加入职业生涯，自动通过「其他职业」保留当前职业加入并面试录用
+        if (!cr.active && a.job && a.job !== '无业游民') {
+          if (!cr.pending) cp.apply('other_career');
+          cr = cp.read(p);
+          if (cr.pending && !cr.pending.passed && cr.lastInterview !== day) {
+            const ans = cp.paths[cr.pending.path]?.interview?.[2] ?? 0;
+            cp.interview(ans);
+          }
+          cr = cp.read(p);
+          if (cr.pending?.passed) {
+            const acc = cp.accept();
+            if (acc.ok) note('work', acc.msg);
+          }
+        }
+        cr = cp.read(p);
+        if (cr.active) {
+          const snap = window.N2Work?.snapshot?.();
+          if (!snap?.done) {
+            const tasks = cp.paths[cr.active.path]?.tasks || [];
+            const task = tasks[(day - 1) % Math.max(1, tasks.length)];
+            const ans = task ? task[2] : 0;
+            const sh = cp.shift(ans);
+            if (sh.ok) note('work', `自动完成岗位执勤（${cr.active.job || a.job}），已领今日工资。`);
+          }
+          const prm = cp.promote();
+          if (prm.ok) note('work', `自动申请晋升：${prm.msg}`);
+        }
+      }
+      // 若尚未领当日工资（如未在职业生涯中），走常规 N2Work.work()
+      if (window.N2Work?.snapshot && !window.N2Work.snapshot()?.done) {
+        const wr = window.N2Work.work();
+        if (wr?.ok) note('work', `自动上班（${a.job || '自由职业'}），已领取当日工钱。`);
+      }
+    }
+
+    // 3. 自动学习（到期结业 + 预算充足自动续报下一档学历）
+    if (cfg.study && window.N2Growth) {
+      const g = window.N2Growth;
+      if (p.educationProgram && day >= p.educationProgram.due) {
+        const fin = g.finish();
+        if (fin?.ok) note('study', `自动学习结业：${fin.msg}`);
+      }
+      if (!p.educationProgram) {
+        const subj = p.studySubject || a.studySubject || g.defaultSubject || '社会学';
+        const opts = g.options('education', subj);
+        if (opts.length) {
+          const next = opts[0];
+          const avail = (p.personalBalance || 0) - cfg.reserveCash;
+          if (avail >= next.price) {
+            const en = g.apply('education', next.id, { source: 'personal', subject: subj });
+            if (en?.ok) note('study', `自动报名进修「${subj} · ${next.label}」（¥${next.price}）。`);
+          }
+        }
+      }
+    }
+
+    // 4. 自动离婚（已婚且满意度过低或强扭婚姻）
+    let marriage = currentMarriage(e, a.id);
+    if (cfg.divorce && marriage && a.age >= 18) {
+      const sat = Number.isFinite(marriage.satisfaction) ? marriage.satisfaction : 60;
+      if (marriage.forced || sat <= cfg.divorceThreshold) {
+        const spouse = marriage.male.id === a.id ? marriage.female : marriage.male;
+        const div = e.adviseDivorce?.(marriage.id);
+        if (div?.ok) {
+          note('divorce', `因婚姻满意度过低（${sat}），已自动办理与${spouse.name}的离婚手续。`);
+          marriage = null;
+        }
+      }
+    }
+
+    // 5. 自动生子（已婚且满足生育条件、未达目标子女数）
+    if (cfg.children && marriage && !marriage.forced && !marriage.pendingConfirmation && a.age >= 18) {
+      const wife = [marriage.male, marriage.female].find(x => x?.gender === 'F');
+      const husband = wife === marriage.male ? marriage.female : marriage.male;
+      const reserved = window.FamilyLife?.reservedChildren?.(e, marriage) ?? (marriage.children?.length || 0);
+      if (wife && husband && wife.age >= 18 && husband.age >= 18 && reserved < cfg.maxChildren) {
+        const st = window.SpousePregnancy?.status?.(e, marriage, wife.id);
+        if (st && !st.reason && !st.active) {
+          const birth = window.SpousePregnancy.start(e, marriage.id, wife.id, {});
+          if (birth?.ok) note('children', `与${husband.id === a.id ? wife.name : husband.name}自动备孕成功，预计 270 天后迎来新生命。`);
+        }
+      }
+    }
+
+    // 6. 自动恋爱 & 自动结婚（未婚状态下，走主角真实交友→交往→领证流程）
+    if (!marriage && a.age >= 18 && (!window.PrivateHistory?.grown || window.PrivateHistory.grown(a))) {
+      let dating = currentDating(e, a.id);
+      if (!dating && cfg.romance) {
+        let friend = (e.state.friends || []).find(f => {
+          const other = f?.male?.id === a.id ? f.female : f?.female?.id === a.id ? f.male : null;
+          return other && !other.dead && !other.deceased && other.age >= 18 &&
+            !e.romanticPreferenceReason?.(a, other) &&
+            !window.FamilyLife?.related?.(e, a.id, other.id);
+        });
+        if (!friend) {
+          const target = findRomanticTarget(e, a);
+          if (target) {
+            N().gainRapport(target.id, 15, { affection: false });
+            const added = e.addPersonalFriend?.(target.id);
+            if (added?.ok) {
+              friend = (e.state.friends || []).find(f =>
+                (f?.male?.id === a.id && f?.female?.id === target.id) ||
+                (f?.female?.id === a.id && f?.male?.id === target.id)
+              );
+              note('romance', `自动认识${target.name}并互加好友，开始增进了解。`);
+            } else {
+              note('romance', `自动与${target.name}聊天增进了解。`);
+            }
+          }
+        }
+        if (friend) {
+          const other = friend.male.id === a.id ? friend.female : friend.male;
+          const fam = Number(friend.familiarity) || 0;
+          if (fam < 50) {
+            N().gainRapport(other.id, 18, { affection: false });
+            friend.familiarity = Math.min(100, fam + 18);
+            friend.lastChatDay = day;
+            note('romance', `自动与好友${other.name}深入聊天（熟悉度 ${fam}→${friend.familiarity}）。`);
+          } else {
+            const pro = e.promoteFriendToDating?.(friend.id, { personalActorId: a.id });
+            if (pro?.ok) {
+              dating = currentDating(e, a.id);
+              note('romance', `与${other.name}感情升温，自动确立正式恋爱关系！`);
+            }
+          }
+        }
+      } else if (dating) {
+        const partner = dating.male.id === a.id ? dating.female : dating.male;
+        const risk = e.getDatingBreakupRisk?.(dating);
+        if (cfg.marry && risk?.canMarry && !e.isWeddingConflict?.(dating.male, dating.female) &&
+            !e.romanticPreferenceReason?.(dating.male, dating.female) &&
+            !window.FamilyLife?.related?.(e, dating.male.id, dating.female.id)) {
+          const mar = e.promoteDatingToMarriage?.(dating.id, { personalActorId: a.id });
+          if (mar?.ok) {
+            note('marry', `与${partner.name}感情成熟，自动登记结婚！`);
+          }
+        } else if (cfg.romance && (Number(dating.affection) || 0) < 100) {
+          const before = Number(dating.affection) || 50;
+          dating.affection = Math.min(100, before + 10);
+          dating.dates = (Number(dating.dates) || 0) + 1;
+          dating.lastDateDay = day;
+          note('romance', `自动与恋人${partner.name}约会（感情度 ${before}→${dating.affection}）。`);
+        }
+      }
+    }
+
+    const updatedLog = [...actions.slice().reverse(), ...cfg.log].slice(0, LOG_MAX);
+    e.state.a5AutoPlay = { ...cfg, lastDay: day, log: updatedLog };
+    e._a5AutoPlayDayActions = { day, actions };
+    if (actions.length) e.saveGame?.();
+    return { ok: true, actions, msg: actions.length ? `今日托管完成 ${actions.length} 项：${actions[0].text}` : '今日暂无可执行的托管事项。' };
+  }
+
+  function autoPlayDays(days = 7, e = E()) {
+    if (!e?.state) return { ok: false, msg: '存档未就绪。' };
+    const n = Math.max(1, Math.min(365, Math.floor(Number(days) || 7)));
+    const was = config(e);
+    if (!was.enabled) setup({ enabled: true }, e);
+    const prevFast = e.fastForwarding;
+    e.fastForwarding = true;
+    let doneDays = 0, totalActions = 0, handoff = false;
+    const counts = { work: 0, study: 0, romance: 0, marry: 0, children: 0, divorce: 0, care: 0 };
+    const tally = list => {
+      for (const act of list || []) {
+        totalActions++;
+        if (counts[act.kind] !== undefined) counts[act.kind]++;
+      }
+    };
+    const startDay = e.state.day;
+    try {
+      // 先跑今天还没执行的托管
+      const todayRes = runToday(e, { force: true });
+      tally(todayRes.actions);
+      const targetDay = startDay + n;
+      let guard = n * 4 + 10;
+      while (e.state.day < targetDay && guard-- > 0) {
+        const prevDay = e.state.day;
+        e._a5AutoPlayDayActions = null;
+        const step = e.advancePeriod('全自动托管');
+        if (step?.handoff) { handoff = true; break; }
+        if (e.state.day > prevDay) {
+          doneDays++;
+          if (e._a5AutoPlayDayActions && e._a5AutoPlayDayActions.day === e.state.day) {
+            tally(e._a5AutoPlayDayActions.actions);
+          } else {
+            const r = runToday(e);
+            tally(r.actions);
+          }
+        }
+      }
+    } finally {
+      e.fastForwarding = prevFast;
+    }
+    e.saveGame?.();
+    const parts = [
+      counts.work ? `工作/晋升 ${counts.work}` : '',
+      counts.study ? `学习/结业 ${counts.study}` : '',
+      counts.romance ? `恋爱 ${counts.romance}` : '',
+      counts.marry ? `结婚 ${counts.marry}` : '',
+      counts.children ? `备孕 ${counts.children}` : '',
+      counts.divorce ? `离婚 ${counts.divorce}` : ''
+    ].filter(Boolean);
+    const msg = `全自动推进 ${doneDays} 天（共执行 ${totalActions} 项${parts.length ? '：' + parts.join(' · ') : ''}）` + (handoff ? ' · 主角已到龄结束扮演，已自动暂停。' : '。');
+    return { ok: true, days: doneDays, totalActions, counts, handoff, msg };
+  }
+
+  let idleTimer = null;
+  function isIdleRunning() { return idleTimer !== null; }
+  function stopIdle() {
+    if (idleTimer !== null) { clearInterval(idleTimer); idleTimer = null; }
+  }
+  function startIdle(ui, refresh) {
+    stopIdle();
+    const e = E();
+    if (!config(e).enabled) setup({ enabled: true }, e);
+    idleTimer = setInterval(() => {
+      const eng = E();
+      if (!eng?.state || !config(eng).enabled || !N()?.actor?.()) {
+        stopIdle();
+        refresh?.();
+        return;
+      }
+      const step = eng.advancePeriod('全自动挂机');
+      if (step?.handoff) {
+        stopIdle();
+        ui?.toast?.('主角已到龄结束扮演，挂机已自动停止。', 'info');
+      }
+      ui?.renderAll?.();
+      refresh?.();
+    }, 1200);
+  }
+
+  function summary(e = E()) {
+    const c = config(e);
+    if (!c.enabled) return '未开启';
+    return isIdleRunning() ? '挂机运行中' : '已开启 · 跨日自动执行';
+  }
+
+  function render(body, ui, note = '') {
+    const e = E(), a = N()?.actor?.();
+    const esc = x => ui.escapeAttr(String(x ?? ''));
+    if (!a) {
+      body.innerHTML = '<section class="r486-career"><h3>全自动人生托管</h3><p class="item-desc">请先选择一位个人主角，再开启全自动托管。</p></section>';
+      return;
+    }
+    const c = config(e), running = isIdleRunning();
+    const toggles = [
+      ['work', '自动工作、岗位执勤与晋升（含空置房自动挂牌）'],
+      ['study', '自动学历进修与到期结业（按当前学科续报）'],
+      ['romance', '自动认识单身熟人、聊天升温与恋爱约会'],
+      ['marry', '感情达标后自动登记结婚'],
+      ['children', '已婚满足条件自动备孕生子'],
+      ['divorce', '婚姻满意度跌破阈值或强扭婚姻自动离婚'],
+      ['care', '精力/健康/整洁偏低时自动休整兜底']
+    ];
+    body.innerHTML = `<section class="r486-career" id="a5AutoPlayPanel">
+      <h3>全自动人生托管 · ${esc(a.name)}</h3>
+      <p class="item-desc">开启后，每次推进到新的一天都会像本人游玩一样自动完成工作、学习、恋爱、结婚、生子、离婚与状态兜底；也可以直接一键自动游玩多天或开启实时挂机。</p>
+      ${note ? `<p class="item-desc" role="status" data-auto-msg style="color:var(--accent-jade,#2d785a);font-weight:600">${esc(note)}</p>` : '<p class="item-desc" role="status" data-auto-msg hidden></p>'}
+      <div class="r486-row r491-identity">
+        <strong>当前状态：${c.enabled ? (running ? '🤖 实时挂机运行中' : '✅ 全自动托管已开启') : '⏸ 未开启'}</strong>
+        <div class="county-choices" style="margin-top:6px">
+          <button type="button" class="${c.enabled ? 'btn-subtle' : 'btn-primary'}" data-auto-master>${c.enabled ? '关闭全自动托管' : '🚀 一键开启全自动人生'}</button>
+          <button type="button" class="${running ? 'btn-danger-subtle' : 'btn-jade'}" data-auto-idle>${running ? '⏹ 停止实时挂机' : '▶ 开始实时挂机'}</button>
+        </div>
+      </div>
+      <div class="r486-row">
+        <strong>立即自动推进</strong>
+        <div class="county-choices">
+          <button type="button" class="btn-subtle" data-auto-today>立即执行今日托管</button>
+          <button type="button" class="btn-subtle" data-auto-days="7">自动玩 7 天</button>
+          <button type="button" class="btn-subtle" data-auto-days="30">自动玩 30 天</button>
+          <button type="button" class="btn-subtle" data-auto-days="360">自动玩 1 年</button>
+        </div>
+      </div>
+      <div class="r486-row">
+        <strong>分项开关</strong>
+        <div style="display:grid;gap:6px;margin-top:4px">
+          ${toggles.map(([k, label]) => `<label class="county-opt"><input type="checkbox" data-auto-opt="${k}" ${c[k] ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}
+        </div>
+      </div>
+      <div class="r486-row">
+        <strong>安全护栏参数</strong>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:4px">
+          <label class="n2-label">钱包保底留存 (¥)<input type="number" min="0" max="1000000" step="100" data-auto-num="reserveCash" value="${c.reserveCash}"></label>
+          <label class="n2-label">目标子女上限 (人)<input type="number" min="1" max="4" step="1" data-auto-num="maxChildren" value="${c.maxChildren}"></label>
+          <label class="n2-label">自动离婚满意度阈值<input type="number" min="0" max="60" step="5" data-auto-num="divorceThreshold" value="${c.divorceThreshold}"></label>
+        </div>
+      </div>
+      <details class="r491-rules" open>
+        <summary>自动运行日志（最近 ${c.log.length} 条）</summary>
+        ${c.log.length ? c.log.slice(0, 15).map(r => `<div class="r486-row"><small>第 ${r.day} 天 · ${esc(r.text)}</small></div>`).join('') : '<p class="item-desc">暂无自动托管记录，开启后或点击上方按钮即可自动运行。</p>'}
+      </details>
+    </section>`;
+
+    const valid = () => body.isConnected && E().state === e.state;
+    const redraw = (msg = '') => { if (valid()) render(body, ui, msg); };
+
+    body.querySelector('[data-auto-master]')?.addEventListener('click', () => {
+      if (!valid()) return;
+      if (c.enabled) stopIdle();
+      const r = c.enabled ? setup({ enabled: false }, e) : enableAll(true, e);
+      ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
+      ui.renderAll?.();
+      redraw(r.msg);
+    });
+    body.querySelector('[data-auto-idle]')?.addEventListener('click', () => {
+      if (!valid()) return;
+      if (isIdleRunning()) {
+        stopIdle();
+        redraw('已暂停实时挂机。');
+      } else {
+        startIdle(ui, () => redraw());
+        redraw('已开始实时挂机（每 1.2 秒推进一个时段），可随时点击停止。');
+      }
+    });
+    body.querySelector('[data-auto-today]')?.addEventListener('click', () => {
+      if (!valid()) return;
+      const r = runToday(e, { force: true });
+      ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
+      ui.renderAll?.();
+      redraw(r.msg);
+    });
+    for (const btn of body.querySelectorAll('[data-auto-days]')) {
+      btn.addEventListener('click', () => {
+        if (!valid()) return;
+        stopIdle();
+        btn.disabled = true;
+        const r = autoPlayDays(Number(btn.dataset.autoDays), e);
+        ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
+        ui.renderAll?.();
+        redraw(r.msg);
+      });
+    }
+    for (const box of body.querySelectorAll('[data-auto-opt]')) {
+      box.addEventListener('change', () => {
+        if (!valid()) return;
+        const r = setup({ [box.dataset.autoOpt]: box.checked }, e);
+        redraw(r.msg);
+      });
+    }
+    for (const inp of body.querySelectorAll('[data-auto-num]')) {
+      inp.addEventListener('change', () => {
+        if (!valid()) return;
+        const r = setup({ [inp.dataset.autoNum]: Number(inp.value) }, e);
+        redraw(r.msg);
+      });
+    }
+  }
+
+  window.A5AutoPlay = Object.freeze({
+    DEFAULT, config, setup, enableAll, runToday, autoPlayDays,
+    startIdle, stopIdle, isIdleRunning, summary, render
+  });
+})();

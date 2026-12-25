@@ -2,7 +2,7 @@
 (() => {
   const e = window.GameEngine, ui = window.GameUI;
   const esc = value => ui.escapeAttr(value);
-  const labels = {daily:'今日行动',wallet:'钱包流水',growth:'成长档案',budget:'生活预算',career:'职业生涯',enterprise:'个人产业',housing:'房产与生活',week:'临江周记',project:'社区共建',moments:'夜话',gather:'夜聚',freeplay:'自由场',fair:'每月节会',trip:'出门旅行',fish:'江边垂钓',mood:'今日心情',free:'自由之夜',teahouse:'茶馆签谜',trend:'风向口碑',population:'人口', people:'人物', tasks:'待办', annual:'经营报告', health:'检查', town:'县城手账', family:'家庭协商台', saves:'存档', graphics:'画面'};
+  const labels = {daily:'今日行动',autoplay:'全自动人生',wallet:'钱包流水',growth:'成长档案',budget:'生活预算',career:'职业生涯',enterprise:'个人产业',housing:'房产与生活',week:'临江周记',project:'社区共建',moments:'夜话',gather:'夜聚',freeplay:'自由场',fair:'每月节会',trip:'出门旅行',fish:'江边垂钓',mood:'今日心情',free:'自由之夜',teahouse:'茶馆签谜',trend:'风向口碑',population:'人口', people:'人物', tasks:'待办', annual:'经营报告', health:'检查', town:'县城手账', family:'家庭协商台', saves:'存档', graphics:'画面'};
   const metrics = {totalIncome:'收入',totalExpense:'支出',totalDeals:'成单',divorces:'离婚',births:'出生'};
   const button = (label, attr) => `<button type="button" class="btn-subtle" ${attr}>${esc(label)}</button>`;
 
@@ -430,7 +430,7 @@
   // A compact launchpad: stable quick routes, and named sections instead of
   // the horizontally clipped rail. No preferences or game data are written.
   const personalGroups=[
-    ['常用',['wallet','town']],
+    ['常用',['autoplay','wallet','town']],
     ['成长与职业',['growth','career']],
     ['钱包与经营',['budget','enterprise']],
     ['县城与生活',['housing','trip','fair','fish','week','project','teahouse','trend']],
@@ -451,7 +451,7 @@
   function open(tab='population') {
     ui.setUtilityMore(false);
     const personal = window.N2?.selectedId();
-    const tabs = Object.keys(labels).filter(id=>personal ? ['daily','wallet','growth','budget','career','enterprise','housing','week','project','moments','gather','freeplay','mood','free','fair','trip','fish','teahouse','trend','town','graphics','saves'].includes(id)&&personalOk(id) : !['daily','wallet','growth','budget','career','enterprise','housing','trip','fish','mood','free','gather','freeplay','week','project'].includes(id)&&(id!=='mood'||window.A5Mood.available())&&(id!=='free'||window.A5Free.available())&&(id!=='family'||window.A5AdultDesk?.officeVisible?.()));
+    const tabs = Object.keys(labels).filter(id=>personal ? ['daily','autoplay','wallet','growth','budget','career','enterprise','housing','week','project','moments','gather','freeplay','mood','free','fair','trip','fish','teahouse','trend','town','graphics','saves'].includes(id)&&personalOk(id) : !['daily','autoplay','wallet','growth','budget','career','enterprise','housing','trip','fish','mood','free','gather','freeplay','week','project'].includes(id)&&(id!=='mood'||window.A5Mood.available())&&(id!=='free'||window.A5Free.available())&&(id!=='family'||window.A5AdultDesk?.officeVisible?.()));
     if (!tabs.includes(tab)) tab=tabs[0];
     ui.openStandardModal({title:personal?'个人工作台':'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board" class="r4101-board">
       ${personal?personalNav(tab):`<nav class="r4101-agency-nav" aria-label="县城功能导航"><div class="r4101-current"><span>当前功能</span><strong>${esc(labels[tab])}</strong></div><div class="r4101-nav-grid">${tabs.map(id=>navButton(id,tab)).join('')}</div></nav>`}
@@ -472,7 +472,7 @@
       }
       board.querySelector('[data-r4101-no-match]').hidden=total>0;
     };
-    ({trend:body=>window.M3TownEffects.render(body),fair:body=>window.A5Fair.render(body,ui),trip:body=>window.A5Trip.render(body,ui),fish:body=>window.A5Fish.render(body,ui),mood:body=>window.A5Mood.render(body,ui),free:body=>window.A5Free.render(body,ui),gather:body=>window.A5NightGather.render(body,ui),freeplay:body=>window.A5FreePlay.render(body,ui),teahouse:body=>window.A5TeaHouse.render(body),moments:body=>window.M3AdultMoments.render(body),daily:body=>window.R4DailyPanel.daily(body,ui),wallet:body=>window.R4DailyPanel.wallet(body,ui),growth:body=>window.R4GrowthArchive.render(body,ui),budget:body=>window.R4LivingBudget.render(body,ui),career:body=>window.R4CareerPath.render(body,ui),enterprise:body=>window.R4Enterprise.render(body,ui),housing:body=>window.R4Housing.render(body,ui),week:body=>window.R4TownWeek.render(body,ui),project:body=>window.R4CommunityProject.render(body,ui),population,people:directory,tasks,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,family:window.A5AdultDesk.renderOffice,saves,graphics})[tab](board.querySelector('[data-content]'));
+    ({autoplay:body=>window.A5AutoPlay.render(body,ui),trend:body=>window.M3TownEffects.render(body),fair:body=>window.A5Fair.render(body,ui),trip:body=>window.A5Trip.render(body,ui),fish:body=>window.A5Fish.render(body,ui),mood:body=>window.A5Mood.render(body,ui),free:body=>window.A5Free.render(body,ui),gather:body=>window.A5NightGather.render(body,ui),freeplay:body=>window.A5FreePlay.render(body,ui),teahouse:body=>window.A5TeaHouse.render(body),moments:body=>window.M3AdultMoments.render(body),daily:body=>window.R4DailyPanel.daily(body,ui),wallet:body=>window.R4DailyPanel.wallet(body,ui),growth:body=>window.R4GrowthArchive.render(body,ui),budget:body=>window.R4LivingBudget.render(body,ui),career:body=>window.R4CareerPath.render(body,ui),enterprise:body=>window.R4Enterprise.render(body,ui),housing:body=>window.R4Housing.render(body,ui),week:body=>window.R4TownWeek.render(body,ui),project:body=>window.R4CommunityProject.render(body,ui),population,people:directory,tasks,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,family:window.A5AdultDesk.renderOffice,saves,graphics})[tab](board.querySelector('[data-content]'));
   }
   document.getElementById('m3Desk').onclick = () => open();
   window.M3Desk = {open,recordYear,closeLedgerDay,ledgerMarkup};

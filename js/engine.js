@@ -1459,6 +1459,7 @@
       window.SecretFamily.settleNeighbors(this);
       window.AnonymousLedger.settle(this);
       window.A5Residents?.naturalCycle?.(this);
+      window.A5AutoPlay?.runToday?.(this);
       if(newMonth)this.settleMonthly();
       if(window.M3123Harmony)window.M3123Harmony.daily(this);
       else window.SpouseIntimacy?.settle(this);
