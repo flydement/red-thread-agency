@@ -222,7 +222,7 @@
 
   /* ---------- 派对小游戏 ---------- */
   let want='bottle';
-  const face=p=>p?'<span class="a5-face" aria-hidden="true">'+window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true})+'</span>':'';
+  const face=p=>p?'<span class="a5-face" aria-hidden="true">'+(window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'')+'</span>':'';
   const GAMES={
     bottle:{name:'转瓶子',need:1,note:'瓶口指向谁，谁接招。看反应选分寸',picks:{bold:'大胆一点',soft:'温柔一点',skip:'换个玩笑'},
       beats:[['瓶口停在{x}面前。{x}舔了舔嘴唇，坐直了身子。','bold'],['瓶口指着{x}。{x}的脸一下红了，手指绞着衣角。','soft'],['轮到{x}。{x}摆摆手：「让我先喘口气。」','skip'],['{x}主动按住瓶子：「就等这一下呢。」','bold'],['{x}没说话，往你这边挪了一点点。','soft'],['{x}打了个哈欠，又笑着道歉。','skip']]},
