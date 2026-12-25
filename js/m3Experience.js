@@ -254,11 +254,13 @@
       '</dt><dd>'+fmt(value)+'<small> 次</small></dd></div>';
     const audit='<section id="m335ExperienceStats" class="m386-stat-sheet" aria-labelledby="m386StatsTitle">'+
       '<h3 id="m386StatsTitle" class="m3108-stats-title">性经历统计</h3>'+
-      '<dl class="m386-metrics m3108-stats-overview">'+
+      '<dl class="m386-metrics m386-three m3108-stats-overview">'+
       '<div class="m386-metric" data-experience-metric="total"><dt>累计互动次数</dt><dd aria-label="所有性行为次数 '+
       fmt(stats.total)+' 次">'+fmt(stats.total)+' <small>次</small></dd></div>'+
       '<div class="m386-metric" data-experience-metric="people"><dt>性交人数</dt><dd>'+
-      fmt(report?.agesByBand.total??0n)+' <small>人</small></dd></div></dl>'+
+      fmt(report?.agesByBand.total??0n)+' <small>人</small></dd></div>'+
+      '<div class="m386-metric" data-experience-metric="personTimes"><dt>性交人次</dt><dd>'+
+      fmt(report?.personTimes??0n)+' <small>人次</small></dd></div></dl>'+
       '<dl class="m386-metrics">'+metric('使用安全措施',stats.protectedCount,'protected')+
       metric('未使用安全措施',stats.unprotected,'unprotected')+'</dl>'+
       (stats.partner?'<h4 class="m386-subhead">对现任伴侣'+(currentName?' · '+currentName:'')+
@@ -270,7 +272,7 @@
       (window.M393PerformanceStats?.personalMarkup(E(),p.id,'experience')||'')+
       (window.M393PerformanceStats?.markup(E(),p.id)||'')+
       '<details class="m386-subfold"><summary>统计说明</summary><div class="m386-fold-content">'+
-      '<p>互动次数与逐位累计的对象人次分开统计；人数不计本人，已记录对象只计一次。五十度灰每场计 50 人，人体盛宴每场计 5 人；旧档缺少对象记录的不补猜。</p>'+
+      '<p>互动次数、性交人数与性交人次分开统计：人数同一对象只计 1 人；人次按每笔对象计，同一个人同一笔包含多种类型也只记 1 人次。五十度灰每场计 50 人/人次，人体盛宴每场计 5 人/人次；旧档缺少对象记录的不补猜。</p>'+
       '<p>培训不计人次。共同参与不等于坦白；旧档未注明安全措施时记作使用。</p>'+
       '<p>旧档按默认分类，原总次数保留。默认分类不改实际关系和坦白记录。</p></div></details></section>';
     return '<details class="profile-fold county-plan" id="m36Experience"><summary>'+textFor(p)+'</summary>'+

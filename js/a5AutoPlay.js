@@ -403,6 +403,37 @@
     return currentSpeed();
   }
 
+  const FLOAT_POS_KEY = 'a5.autoFloatPos';
+  function applyFloatPos(el, x, y, save = false) {
+    if (!el || el.hidden) return;
+    const r = el.getBoundingClientRect();
+    const w = r.width || el.offsetWidth || 260;
+    const h = r.height || el.offsetHeight || 48;
+    const pad = 6;
+    const maxX = Math.max(pad, window.innerWidth - w - pad);
+    const maxY = Math.max(pad, window.innerHeight - h - pad);
+    const cx = Math.round(Math.min(maxX, Math.max(pad, x)));
+    const cy = Math.round(Math.min(maxY, Math.max(pad, y)));
+    el.style.left = cx + 'px';
+    el.style.top = cy + 'px';
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+    el.style.transform = 'none';
+    el.dataset.dragged = '1';
+    if (save) {
+      try { localStorage.setItem(FLOAT_POS_KEY, JSON.stringify({ x: cx, y: cy })); } catch {}
+    }
+  }
+  function restoreFloatPos(el) {
+    if (!el || el.hidden) return;
+    try {
+      const raw = JSON.parse(localStorage.getItem(FLOAT_POS_KEY) || 'null');
+      if (raw && Number.isFinite(raw.x) && Number.isFinite(raw.y)) {
+        applyFloatPos(el, raw.x, raw.y, false);
+      }
+    } catch {}
+  }
+
   function ensureFloat() {
     if (floatEl && floatEl.isConnected) return floatEl;
     if (typeof document === 'undefined' || !document.body) return null;
@@ -414,8 +445,9 @@
       floatEl.setAttribute('role', 'region');
       floatEl.setAttribute('aria-label', '全自动人生悬浮控制');
       floatEl.hidden = true;
-      floatEl.innerHTML = `<span class="a5-auto-dot" aria-hidden="true"></span>
-        <div class="a5-auto-meta"><strong data-auto-float-state></strong><small data-auto-float-sub></small></div>
+      floatEl.innerHTML = `<span class="a5-auto-grip" aria-hidden="true" title="按住拖动位置">⋮⋮</span>
+        <span class="a5-auto-dot" aria-hidden="true"></span>
+        <div class="a5-auto-meta" title="按住拖动位置"><strong data-auto-float-state></strong><small data-auto-float-sub></small></div>
         <div class="a5-auto-btns">
           <button type="button" class="btn-jade" data-auto-float-toggle></button>
           <button type="button" class="btn-subtle" data-auto-float-speed title="切换挂机速度"></button>
@@ -423,6 +455,43 @@
           <button type="button" class="btn-subtle a5-auto-exit" data-auto-float-exit aria-label="关闭全自动人生" title="关闭全自动人生">✕</button>
         </div>`;
       document.body.appendChild(floatEl);
+
+      // 鼠标/触控拖动支持（避开按钮点击；监听 window 防止快速拖动脱手）
+      let drag = null;
+      floatEl.addEventListener('pointerdown', ev => {
+        if (ev.target.closest('button')) return;
+        const r = floatEl.getBoundingClientRect();
+        drag = { id: ev.pointerId, startX: ev.clientX, startY: ev.clientY, origX: r.left, origY: r.top, moved: false };
+      });
+      window.addEventListener('pointermove', ev => {
+        if (!drag || ev.pointerId !== drag.id) return;
+        const dx = ev.clientX - drag.startX, dy = ev.clientY - drag.startY;
+        if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+        if (!drag.moved) {
+          drag.moved = true;
+          floatEl.classList.add('is-dragging');
+        }
+        applyFloatPos(floatEl, drag.origX + dx, drag.origY + dy, false);
+      });
+      const finishDrag = ev => {
+        if (!drag || ev.pointerId !== drag.id) return;
+        const wasMoved = drag.moved;
+        drag = null;
+        floatEl.classList.remove('is-dragging');
+        if (wasMoved) {
+          const r = floatEl.getBoundingClientRect();
+          applyFloatPos(floatEl, r.left, r.top, true);
+        }
+      };
+      window.addEventListener('pointerup', finishDrag);
+      window.addEventListener('pointercancel', finishDrag);
+      window.addEventListener('resize', () => {
+        if (floatEl && !floatEl.hidden && floatEl.dataset.dragged === '1') {
+          const r = floatEl.getBoundingClientRect();
+          applyFloatPos(floatEl, r.left, r.top, false);
+        }
+      });
+
       floatEl.querySelector('[data-auto-float-toggle]').addEventListener('click', () => {
         const ui = window.GameUI;
         if (isIdleRunning()) {
@@ -461,6 +530,7 @@
     const c = e?.state ? config(e) : DEFAULT;
     const running = isIdleRunning();
     const show = Boolean(a && (c.enabled || running));
+    const wasHidden = el.hidden;
     el.hidden = !show;
     if (!show) return;
     el.classList.toggle('is-running', running);
@@ -476,6 +546,7 @@
       toggleBtn.className = running ? 'btn-danger-subtle' : 'btn-jade';
     }
     if (speedBtn) speedBtn.textContent = currentSpeed().label;
+    if (wasHidden || el.dataset.dragged === '1') restoreFloatPos(el);
   }
 
   function hookRenderSync() {
