@@ -115,7 +115,8 @@
     if (!row || !row.pairId) return null;
     const arr=row.married ? eng.state.marriages : eng.state.dating;
     const pair=(arr||[]).find(p=>p && p.id===row.pairId);
-    if (!pair || (row.married && (eng.isMarriageArchived(pair)||pair.forced)) || !isAdult(pair.male) || !isAdult(pair.female)) return null;
+    const grown=p=>window.PrivateHistory?.grown?window.PrivateHistory.grown(p):isAdult(p);
+    if (!pair || (row.married && (eng.isMarriageArchived(pair)||pair.forced)) || !grown(pair.male) || !grown(pair.female)) return null;
     return pair;
   }
   function privateStoryAllowed(eng,pair) {

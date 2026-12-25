@@ -95,7 +95,7 @@
  }
  function eligible(c,path,pathId=''){
    if(!path)return false;
-   if(path.adultOnly&&(!adultsOn()||c.a.age<18))return false;
+   if(path.adultOnly&&(!adultsOn()||!(window.PrivateHistory?.grown?window.PrivateHistory.grown(c.a):c.a.age>=18)))return false;
    const pid=pathId||Object.keys(paths).find(k=>paths[k]===path)||'';
    const needSkill=Math.max(0,path.required-subjectBonus(c.a,c.p,pid).discount);
    if(path.anyExisting)return c.a.age>=path.age&&num(c.p[path.skill])>=needSkill;

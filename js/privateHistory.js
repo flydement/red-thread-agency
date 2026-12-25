@@ -81,7 +81,7 @@
     return Number.isFinite(n)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(n))):0;
   };
   function record(eng,pair,{unprotected,activity,automatic=false}={}) {
-    if(!enabled(eng)||!adult(pair?.male)||!adult(pair?.female)||pair.male.id===pair.female.id||pair.forced||window.M386ExperienceDetails?.healthBlock?.(eng,[pair.male,pair.female],{activity,force:unprotected,confirmLow:true,automatic}))return false;
+    if(!enabled(eng)||!grown(pair?.male)||!grown(pair?.female)||pair.male.id===pair.female.id||pair.forced||window.M386ExperienceDetails?.healthBlock?.(eng,[pair.male,pair.female],{activity,force:unprotected,confirmLow:true,automatic}))return false;
     if(eng.state.dating?.includes(pair))pair.datingIntimacy149=Math.min(Number.MAX_SAFE_INTEGER,datingCount(pair)+1);
     lockPerson(eng,pair.male);
     lockPerson(eng,pair.female);
@@ -91,7 +91,7 @@
   }
 
   function recordOne(eng,person,{occurrences=1,activity}={}) {
-    if(!eng||!enabled(eng)||!adult(person)||
+    if(!eng||!enabled(eng)||!grown(person)||
       (activity==='fifty'&&window.M386ExperienceDetails&&!window.M386ExperienceDetails.allowsPreset(eng,person,activity))||
       window.M386ExperienceDetails?.healthBlock?.(eng,[person],{activity,occurrences,confirmLow:true}))return false;
     if(!lockPerson(eng,person))return false;
@@ -100,10 +100,10 @@
   }
 
   function recordMany(eng,people,{count=true,actual=false,unprotected,occurrences=1,perPeerOccurrences=occurrences,activity,groupSkipIds,clubActCounts,sessionPeers}={}) {
-    if(!eng||!enabled(eng)||!Array.isArray(people)||people.some(p=>!adult(p)||!p.id)||
+    if(!eng||!enabled(eng)||!Array.isArray(people)||people.some(p=>!grown(p)||!p.id)||
       window.M386ExperienceDetails?.healthBlock?.(eng,people,{activity,clubActCounts,force:unprotected&&activity!=='club',occurrences,perPeerOccurrences,confirmLow:true}))return false;
     let any=false;
-    for(const p of people){if(adult(p)&&lockPerson(eng,p))any=true;}
+    for(const p of people){if(grown(p)&&lockPerson(eng,p))any=true;}
     if(any&&(count||actual))window.M3Experience?.record(eng,people,{countForRank:count,unprotected,occurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,sessionPeers});
     return any;
   }

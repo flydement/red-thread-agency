@@ -12,6 +12,7 @@
   const enabled=(e=E())=>Boolean(e?.state&&window.CountyChronicle?.data(e.state).adults);
   const adult=p=>Boolean(p?.id&&Number.isFinite(p.age)&&p.age>=18&&!p.dead&&!p.deceased&&
     !['archived','dead','deceased','ordained','arrested'].includes(p.status));
+  const grown=p=>window.PrivateHistory?.grown?window.PrivateHistory.grown(p):adult(p);
   const entry=(e,id)=>e.state.m36Experience?.['p:'+id];
   function put(e,id,attrs){
     const old=e.state.m36Experience;
@@ -298,7 +299,7 @@
       '</p></section>';
   }
   function allowed(e,a,b){
-    return adult(a)&&adult(b)&&a.id!==b.id&&N().playable(a)&&N().playable(b)&&
+    return grown(a)&&grown(b)&&a.id!==b.id&&N().playable(a)&&N().playable(b)&&
       !window.FamilyLife.related(e,a.id,b.id)&&[a,b].every(p=>
         p.privateCompanionIntimacyPreference!==false&&p.n2HotelPreference!==false&&
         !p.countyHouseholdPressure&&!e.state.marriages?.some(m=>m.forced&&!e.isMarriageArchived(m)&&[m.male?.id,m.female?.id].includes(p.id)));
