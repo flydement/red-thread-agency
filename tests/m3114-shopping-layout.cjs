@@ -15,7 +15,7 @@ try{for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
   const rows=Array.from({length:20},(_,i)=>({id:'item'+i,name:'商品 '+i,part:'upper',kind:'simple',type:'equipment',desc:'道具',points:1,image:''}));
   window.M3Clothing={catalog:rows,canView:()=>true,kinds:{simple:'简单'},categories:[['upper','上身']],quote:()=>10,buy(){profile.balance-=10;window.buyCount++;return {ok:true,msg:'已购买'};}};
   window.M3Body={parts:[{id:'upper',label:'上身'}],describeStats:()=>'',preview:()=>({before:500,after:501})};
-  window.N2Items={getCount:()=>0};window.N2Growth={options:()=>[]};
+  window.N2Items={getCount:()=>0};window.N2Growth={options:()=>[],certificates:()=>[],availableSubjects:()=>['社会学']};
   window.M3Experience={enabled:()=>true,trainingCourse:()=>({points:50,due:8,remaining:6}),trainingTiers:[{points:50,days:7,price:500}]};
   window.ui={openModal(s){document.getElementById('modalSheet').innerHTML=s;},closeModal(){},escapeAttr:String,renderAll(){},toast(){}};
  });
