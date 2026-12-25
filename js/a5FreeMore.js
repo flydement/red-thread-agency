@@ -200,7 +200,7 @@
     if(play==='wish'){
       const w=wishOf(c),mates=wishMates(core,c);
       if(w)return {mount:true,going:true,text:'和'+name(w.peer)+'的清单，完成 '+Object.keys(w.done).length+' / '+w.open.length+'。',fixed:[w.peer]};
-      return mates.length?{mount:true}:{why:'需要年满 21 岁的现任伴侣或私密伴侣'};
+      return mates.length?{mount:true}:{why:'需要年满 18 岁的现任伴侣或私密伴侣'};
     }
     const why=innWhy(c);if(why)return {why};
     const t=window.A5Trip.away(c.a.id),s=innOf(c,t);

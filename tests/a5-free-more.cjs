@@ -14,7 +14,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const mk=(id,name,g)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true,gender:g}),id,name,gender:g,age:30,job:'教师',orientation:'bisexual',status:'single',arrested:false,needsParentConfirm:false,countyHouseholdPressure:false,privateDailyIntimacyPreference:true,anonymousPreference:true,n2TalkPreference:true});
    const seed=(more=()=>{})=>{
     e.enterSandbox('fresh');const s=e.state;CountyChronicle.setAdults(e,true);const me=mk('me','本人甲','M');
-    s.members=[me];for(let i=0;i<6;i++)s.members.push(mk('p'+i,'友人'+i,i%2?'M':'F'));const young=mk('young','青年戊','F');young.age=20;s.members.push(young);
+    s.members=[me];for(let i=0;i<6;i++)s.members.push(mk('p'+i,'友人'+i,i%2?'M':'F'));const young=mk('young','青年戊','F');young.age=17;s.members.push(young);
     s.friends=[];s.marriages=[];s.privateCompanionThreads=[];s.neighborAffairs=[];s.day=40;s.period=2;N2.select(GameUI,'me');
     for(const x of s.members.slice(1)){N2.recognize(x);N2.gainRapport(x.id,50,{affection:false});}
     s.dating=[{id:'d1',male:me,female:s.members[1],affection:50,compatibility:80}];
@@ -49,7 +49,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    },-1);
    seed();run('wishDrop',()=>{write();press('drop');if(rec().wishes)throw Error('没有收起');},0);
    seed(s=>{s.dating=[];});o.alone=play('wish').disabled;
-   seed(s=>{s.members[1].age=20;});o.minorMate=[play('wish').disabled,F.finish('dare',['young'],['me','young'],{picks:['truth','truth','truth','truth','truth']}).ok];
+   seed(s=>{s.members[1].age=17;});o.minorMate=[play('wish').disabled,F.finish('dare',['young'],['me','young'],{picks:['truth','truth','truth','truth','truth']}).ok];
    const away=(s,p)=>{p.a5Trip={to:'sea',from:40,back:43,mate:'p0',log:[],night:0};};
    for(const [k,add] of [['talk',0],['bath',0],['stay',1],['swap',1]]){seed(away);run('inn·'+k,()=>{open('inn');const cash=N2.profile('me').personalBalance;press('inn',k);if(cash-N2.profile('me').personalBalance!==120)throw Error('房费不对');nextDay();open('inn');press('morning');if(!play('inn').textContent.includes('住过了'))throw Error('还能再住');},add);}
    seed(away);const snap=()=>JSON.stringify([e.state.m36Experience,rec(),N2.profile('me').personalBalance]),was=snap(),w=e.writeLiveSave;e.writeLiveSave=()=>{throw Error('full');};

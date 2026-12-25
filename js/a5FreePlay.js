@@ -1,5 +1,5 @@
 'use strict';
-// 自由场：成人玩法。每位参与者须年满 21 岁、可参加成人玩法，并亲自确认。结算前可以改主意。文字含蓄。
+// 自由场：成人玩法。每位参与者须年满 18 岁、可参加成人玩法，并亲自确认。结算前可以改主意。文字含蓄。
 // 规则在各玩法函数里；界面只从 stage() 取“现在能做什么”，两边共用同一套检查。
 (() => {
   const E=()=>window.GameEngine,N=()=>window.N2,fail=msg=>({ok:false,msg});
@@ -28,7 +28,8 @@
     phonecall:{name:'电话亮了',note:'进行中电话亮起，先暂停再决定接或不接'},
     ...(window.A5FreeMore?.PLAYS||{})
   };
-  const free=p=>Boolean(p&&Number.isFinite(p.age)&&p.age>=21&&window.PrivateHistory?.grown?.(p)&&N().playable(p)&&!p.needsParentConfirm);
+  // grown() 会挡住仍在读中学或复读的 18–20 岁角色，和夜聚、安排台同一条规则。
+  const free=p=>Boolean(p&&Number.isFinite(p.age)&&p.age>=18&&window.PrivateHistory?.grown?.(p)&&N().playable(p)&&!p.needsParentConfirm);
   const on=e=>Boolean(window.HouseholdRelations?.adults(e));
   const read=p=>{const r=p?.a5FreePlay&&typeof p.a5FreePlay==='object'?p.a5FreePlay:{};return r;};
   function view(){
@@ -38,7 +39,7 @@
   }
   function person(id){return N().lookup(id);}
   function block(c,p,intimate=true){
-    if(!free(p))return (p?.name||'对方')+'须年满 21 岁，并且可以参加成人玩法。';
+    if(!free(p))return (p?.name||'对方')+'须年满 18 岁、不在读，并且可以参加成人玩法。';
     if(p.id!==c.a.id&&window.FamilyLife?.related?.(c.e,c.a.id,p.id))return '亲属不能参加。';
     if(p.privateDailyIntimacyPreference===false&&intimate)return p.name+'目前不愿意亲密往来。';
     if(N().isNearDeath?.(p.id)||window.A5Trip?.away(p.id)&&p.id!==c.a.id&&!window.A5Trip.away(c.a.id))return p.name+'现在不方便。';
@@ -112,7 +113,7 @@
   const idsOf=list=>list.map(p=>p.id),others=(c,ids)=>(ids||[]).filter(id=>id!==c.a.id);
   const AGAIN='暂停后必须重新确认。',START='开始前须每个人都确认。';
   function finish(play,ids,consentIds,extra={}){
-    const c=view();if(!c)return fail('须年满 21 岁、开启成人剧情，并选择本人。');
+    const c=view();if(!c)return fail('须年满 18 岁、开启成人剧情，并选择本人。');
     if(!Object.hasOwn(PLAYS,play))return fail('请选择一种玩法。');
     const holdKey=HOLDS[play];
     if(once(c,play)&&!['late','street'].includes(play)&&!(play==='anon'&&extra.upgrade)&&!(holdKey&&pending(c,play)))return fail(once(c,play));
@@ -159,7 +160,7 @@
   }
   function trip(c,ids,consent,extra){
     const mate=window.A5Trip?.away?.(c.a.id)?.mate;if(!mate)return fail('旅途加签只在和伴侣同行时开放。');
-    if(!free(person(mate))||!free(person(ids[0])))return fail('同行伴侣和第三人都须年满 21 岁。');
+    if(!free(person(mate))||!free(person(ids[0])))return fail('同行伴侣和第三人都须年满 18 岁。');
     return act(c,{ids:[mate,ids[0]],consent,extra,settle:true,key:'trip',min:3,need:'还需要一位第三人。',ask:'伴侣和第三人都要单独确认。',msg:'同行的人先点了头，第三人随后也确认了。旅途住处的灯暗了下来。',err:'保存失败，旅途加签没有生效。'});
   }
   const stayed=c=>{const last=c.p.a5Gather;return last&&last.day===c.day-1&&Array.isArray(last.stayIds)?last.stayIds:[];};
@@ -345,7 +346,7 @@
   function watchturn(c,ids,consent,extra){
     const wait=pending(c,'watchturn');
     if(!wait){
-      const partner=partnerOf(c);if(!free(partner))return fail('旁观改口需要一位年满 21 岁的现任伴侣。');
+      const partner=partnerOf(c);if(!free(partner))return fail('旁观改口需要一位年满 18 岁的现任伴侣。');
       return act(c,{ids,consent,extra:{...extra,partnerSeat:'watch'},intimate:false,key:'watchPause',ask:'开始前须到场的每个人都确认。',save:list=>({watchHold:{day:c.day,ids:idsOf(list),partnerId:partner.id}}),
         msg:partner.name+'原本只旁观，忽然开口。先暂停。改口后须每个人重新确认。',err:'保存失败，旁观改口没有记下。'});
     }
@@ -503,7 +504,7 @@
     return N().withRoster(()=>draw(body,ui,note,state));}
   function draw(body,ui,note,state){
     const c=view(),esc=ui.escapeAttr;
-    if(!c){body.innerHTML='<p>自由场须本人年满 21 岁、开启成人剧情，并且可以参加成人玩法。</p>';return;}
+    if(!c){body.innerHTML='<p>自由场须本人年满 18 岁、开启成人剧情，并且可以参加成人玩法。</p>';return;}
     const st={play:'',ids:[],gone:[],come:[],other:'',leave:'',scene:'hotel',seat:'away',again:false,more:{},menu:false,tab:-1,...state};
     st.find={guest:'',other:'',...state.find};st.pages={guest:0,other:0,...state.pages};
     const used=c.r.intimateDay===c.day,partner=partnerOf(c);
@@ -557,10 +558,10 @@
         card:p=>key==='guest'?box('data-freeplay-guest',p.id,st.ids.includes(p.id),max>1&&st.ids.length>=max&&!st.ids.includes(p.id),small):box('data-freeplay-other',p.id,p.id===st.other,false,small,'radio')});
     };
     const finder=key=>search('data-freeplay-find="'+key+'"',st.find[key],esc)+'<div data-freeplay-list="'+key+'">'+listOf(key)+'</div>';
-    body.innerHTML='<section class="a5-free a5-freeplay">'+top+'<h3>自由场</h3><p class="item-desc">每位参与者须年满 21 岁，并且亲自确认。结算前可以退出。亲密结算每天一次'+(used?'，今天已经用过。':'。')+'</p>'+chooser+
+    body.innerHTML='<section class="a5-free a5-freeplay">'+top+'<h3>自由场</h3><p class="item-desc">每位参与者须年满 18 岁，并且亲自确认。在读的 18–20 岁角色不能参加。结算前可以退出。亲密结算每天一次'+(used?'，今天已经用过。':'。')+'</p>'+chooser+
       (s.why?'<p class="a5-free-last">'+esc(s.why)+'</p>':'')+(s.text?'<p class="a5-free-last">'+esc(s.text)+'</p>':'')+
       (s.wait?crowd('在场',s.wait.ids):'')+(s.fixed?.length?crowd('会请',s.fixed):'')+
-      (s.pick?'<h4>请谁来 · 已选 '+st.ids.length+' / '+max+'</h4>'+(st.ids.length?'<div class="a5-crowd">'+st.ids.map(id=>chosen('data-freeplay-drop',person(id),esc)).join('')+'</div>':'')+(guests.length?finder('guest'):'<p class="item-desc">还没有合适的熟人。先去认识几位年满 21 岁、愿意往来的人。</p>'):'')+
+      (s.pick?'<h4>请谁来 · 已选 '+st.ids.length+' / '+max+'</h4>'+(st.ids.length?'<div class="a5-crowd">'+st.ids.map(id=>chosen('data-freeplay-drop',person(id),esc)).join('')+'</div>':'')+(guests.length?finder('guest'):'<p class="item-desc">还没有合适的熟人。先去认识几位年满 18 岁、愿意往来的人。</p>'):'')+
       (seat?pickOf('seat',face(partner)+esc(partner.name)+'今晚',[['away','不来'],['watch','旁观'],['join','到场']]):'')+
       (s.select?options.length?'<h4>'+s.select.label+' · '+esc(person(st.other).name)+'</h4>'+finder('other'):'<p class="item-desc">'+s.select.label+'：暂时没有其他合适的人。</p>':'')+
       (s.scene?pickOf('scene','在哪里',[['hotel','酒店套房'],['bath','澡堂休息厅']]):'')+
