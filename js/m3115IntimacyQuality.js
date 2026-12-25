@@ -52,10 +52,12 @@
     function facts(p){
       if(cache.has(p.id))return cache.get(p.id);
       const stat=k=>portion(window.N2?.effectiveStat?.(p.id,k)??p[k],150);
+      const tier=window.M3Experience?.forPerson(e,p).level??1;
       const value={
+        tier,
         base:15+12*(stat('charm')+stat('appeal')+stat('flirt'))+
           12*portion(window.M3Body?.score?.(p.id,e)??500,1000)+
-          12*portion((window.M3Experience?.forPerson(e,p).level??1)-1,23)+breadthBonus(e,p.id),
+          12*portion(tier-1,23)+breadthBonus(e,p.id),
         oralMaster:trait(e,p),
         analPreference:secret(e,p,'anal_preference'),
         sweatPreference:secret(e,p,'sweat_preference'),
@@ -71,7 +73,7 @@
         return sum+13*mastery+(other.likes.has(k)?6+6*mastery:0)+(k==='oral'&&self.oralMaster?8:0)+(anal(k)&&self.analPreference?10:0);
       },0)/types.length:0;
       const condition=window.M3174ProfileHealth?.multiplier(e,[p,peer],types)??1;
-      const value=Math.max(0,Math.min(100,Math.round(condition*(self.base+extra+(self.sweatPreference&&peer.job==='农民工'&&peer.age>=18&&(!types.length||types.some(k=>!stageOnly(k)))?8:0))))),bin=bracket(value);
+      const value=Math.max(self.tier>=24?100:self.tier>=21?90:0,Math.min(100,Math.round(condition*(self.base+extra+(self.sweatPreference&&peer.job==='农民工'&&peer.age>=18&&(!types.length||types.some(k=>!stageOnly(k)))?8:0))))),bin=bracket(value);
       const q=scores.get(p.id)||{...totals(e,p.id)};
       const times=BigInt(qty);
       q.sum+=BigInt(value)*times;q.bins[bin]+=times;scores.set(p.id,q);
@@ -84,7 +86,7 @@
         if(!Object.hasOwn(data,k))continue;
         const mastery=peer&&k!=='unclassified'?level(e,peer.id,k,row(e,peer.id)?.classTraining125?.[k])/100:0;
         const condition=window.M3174ProfileHealth?.multiplier(e,[p,peer],types)??1;
-        const value=Math.round(Math.max(0,Math.min(100,condition*(35+(other?.base??self.base)*.42+10*mastery+
+        const value=Math.round(Math.max(self.tier>=24?100:self.tier>=21?80:0,Math.min(100,condition*(35+(other?.base??self.base)*.42+10*mastery+
           (self.likes.has(k)?12:0)+(anal(k)&&self.analPreference?18:0)+(self.sweatPreference&&peer?.job==='农民工'&&peer.age>=18?18:0)))));
         data[k].sum+=BigInt(value)*times;data[k].count+=times;
       }
@@ -201,7 +203,7 @@
       '<p class="m386-caption">显示对方给你的平均分。同一场有多位对象时分别评分；累计对象人数越多，评分加成越高（加成递减，上限 7 分）。旧评分不重算。档位分界：40 / 60 / 80。</p>'+
       '</div></details>'+pleasureMarkup(e,id)+
       '<details class="profile-fold"><summary>分类经验 <span class="profile-fold-meta">'+cats.length+' 项</span></summary><div class="m386-fold-content">'+
-      '<dl class="m386-metrics">'+prog+'</dl><p class="m386-caption">每实际完成同一分类 10 次升 1 点；也可到怡红院培训，两者合计上限 100。培训不计实际次数或性能力指数。经验越高，满意度加成越多；符合对方偏好的分类有额外加成。「嘴强王者」启用期间，指定分类每实际完成 5 次升 1 点。</p></div></details></section>';
+      '<dl class="m386-metrics">'+prog+'</dl><p class="m386-caption">性能力 21–23 级时，每次对方满意度至少 90，自己快感至少 80。24 级均为 100。历史均分按原始记录计算。每实际完成同一分类 10 次升 1 点；也可到怡红院培训，两者合计上限 100。培训不计实际次数或性能力指数。经验越高，满意度加成越多；符合对方偏好的分类有额外加成。「嘴强王者」启用期间，指定分类每实际完成 5 次升 1 点。</p></div></details></section>';
   }
   window.M3115IntimacyQuality=Object.freeze({makeSession,skill,level,totals,pleasureTotals,markup});
 })();

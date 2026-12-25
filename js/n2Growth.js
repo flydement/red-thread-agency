@@ -17,12 +17,13 @@
   });
   const wealthUpgradeCost={2:5000,3:15000,4:50000};
   const wealthDefaultSub={2:'稳定工薪有按揭',3:'全款房车无负担',4:'一线商业代言不断'};
-  const subjects=['计算机科学','数学','物理学','生物学','医学','工程学','经济学','法学','文学','教育学','艺术学','农学'];
+  const subjects=['计算机科学','数学','物理学','生物学','医学','工程学','经济学','法学','文学','教育学','艺术学','农学','性教育'];
+  const availableSubjects=a=>subjects.filter(x=>x!=='性教育'||(window.PrivateHistory?.grown?.(a)&&window.M3Experience?.enabled(E())));
   const rank=edu=>window.GAME_CONFIG.EDUCATION_TIERS.find(x=>x.edu===edu)?.rank??2;
   const certificates=p=>(Array.isArray(p.degrees82)?p.degrees82:[]).filter(x=>subjects.includes(x?.subject)&&rank(x.edu)>=3);
   function level(a,subject){
     const rows=certificates(N().profile(a.id));
-    if(!subject||!rows.length)return a.edu||'高中';
+    if(!subject||(!rows.length&&subject!=='性教育'))return a.edu||'高中';
     return rows.filter(x=>x.subject===subject).reduce((best,x)=>rank(x.edu)>rank(best)?x.edu:best,rank(a.edu)>=3?'大专':a.edu||'高中');
   }
   function options(group,subject=''){
@@ -78,7 +79,7 @@
       return Object.entries(cfg.MAIN_TRAITS||{}).filter(([key,v])=>key!==a.mainTrait&&(!v.adultOnly||adultOn))
         .map(([key,v])=>row(key,v.name,900));
     }
-    if(subject&&!subjects.includes(subject))return [];
+    if(subject&&!availableSubjects(a).includes(subject))return [];
     const tiers=cfg.EDUCATION_TIERS||[],prev=rank(level(a,subject));
     if(N().profile(a.id).educationProgram)return [];
     return tiers.filter(t=>t.rank===prev+1&&!/海归|海外/.test(t.edu)).map(t=>row(t.edu,t.edu,600+t.rank*400));
@@ -123,6 +124,7 @@
     const e=E(),p=N().profile(a.id),course=p.educationProgram;
     if(!course||!Number.isSafeInteger(course.due)||e.state.day<course.due)return fail('尚未到结业日期。');
     const subject=subjects.includes(course.subject)?course.subject:'';
+    if(subject&&!availableSubjects(a).includes(subject))return fail('当前无法办理这门学科，请稍后再来。');
     const target=window.GAME_CONFIG.EDUCATION_TIERS.find(t=>t.edu===course.to);
     if(!target)return fail('课程已失效。');
     return window.M3VenueInvites.saveAction(e,()=>{
@@ -132,9 +134,10 @@
         return {ok:true,msg:'该学历已取得，无需重复结业。'};
       const date=e.getDateString();
       if(subject&&target.rank>=3){
-        if(!rows.length&&rank(course.from)>=3)rows.push({subject,edu:course.from,date:'原学历'});
+        if(subject!=='性教育'&&!rows.length&&rank(course.from)>=3)rows.push({subject,edu:course.from,date:'原学历'});
         rows.push({subject,edu:course.to,date});
         p.degrees82=rows;p.studySubject=subject;
+        if(subject==='性教育'&&target.rank>=4)window.M3Experience.awardDegree(e,a.id,target.rank);
       }
       for(const c of window.FamilyLife.roster(e).get(a.id)||[a]){
         c.educationHistory=[...(Array.isArray(c.educationHistory)?c.educationHistory:[]),
@@ -197,5 +200,5 @@
     el.querySelector('#n2GrowthSalon').onclick=()=>window.N2Street.salon?.(ui);
     el.querySelector('#n2GrowthBack').onclick=()=>onBack?onBack():window.N2Street.shop(ui);
   }
-  window.N2Growth={open,options,apply,finish,subjects,certificates,level};
+  window.N2Growth={open,options,apply,finish,subjects,availableSubjects,certificates,level};
 })();

@@ -27,7 +27,13 @@
     return {points:normalize(row?.trainingPoints),courses:normalize(row?.trainingCourses)};
   };
   const performancePoints=(e,id)=>window.M393PerformanceStats?.summary(e,id).totals.shows??0n;
-  const indexFor=(e,id)=>count(e,id)+trainingStats(e,id).points+performancePoints(e,id);
+  const degreePoints=(e,id)=>normalize(entry(e,id)?.degreePoints83);
+  const indexFor=(e,id)=>count(e,id)+trainingStats(e,id).points+performancePoints(e,id)+degreePoints(e,id);
+  function awardDegree(e,id,tier){
+    if(![4,5,6,7].includes(tier))return;
+    const threshold=BigInt(levels[tier+14][0]),before=indexFor(e,id);
+    if(before<threshold)put(e,id,{degreePoints83:(degreePoints(e,id)+threshold-before).toString()});
+  }
   const trainingTiers=Object.freeze([10,50,100,250,500].map((points,i)=>Object.freeze({
     points,price:points*200,days:[1,2,3,5,7][i]
   })));
@@ -271,6 +277,7 @@
       '<div class="m3119-profile-extras">'+
       '<section class="m3119-profile-card" aria-labelledby="m3119Progress"><h3 id="m3119Progress">加分与升级</h3>'+
       '<dl class="m386-metrics"><div class="m386-metric"><dt>性表演加分</dt><dd>'+fmt(performancePoints(E(),p.id))+' <small>点</small></dd></div>'+
+      '<div class="m386-metric"><dt>性教育学历加分</dt><dd>'+fmt(degreePoints(E(),p.id))+' <small>点</small></dd></div>'+
       '<div class="m386-metric"><dt>性知识培训加分</dt><dd>'+fmt(trained)+' <small>点</small></dd></div></dl>'+
       '<p class="item-desc">每完成一场性表演加 1 点。'+(r.next?'下一级「'+r.next.title+'」需 '+r.next.at.toLocaleString('zh-CN')+' 点。':
         '已达最高显示等级，指数继续累计。')+'</p>'+
@@ -346,6 +353,6 @@
     return true;
   }
   const unread=id=>N().actor()?.id===id?offers().length:0;
-  window.M3Experience={enabled,levels,rank,count,forPerson,record,amount,quote,settle,setMail,profileMarkup,settingsMarkup,textFor,
+  window.M3Experience={awardDegree,enabled,levels,rank,count,forPerson,record,amount,quote,settle,setMail,profileMarkup,settingsMarkup,textFor,
     cash,offers,valid,dismiss,unread,maxPerPeriod,allowed,contestStats,recordContest,summary,currentPartner,prepareDisclosure,finishDisclosure,disclosureMeasureRatio,trainingStats,trainingTiers,trainingCourse,buyTraining,finishTraining,indexFor};
 })();

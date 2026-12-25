@@ -27,3 +27,21 @@ for(const degree of ['本科','硕士','博士','院士']){
 }
 assert.equal(g.certificates(p).length,6);
 assert.equal(g.options('education','经济学').length,0);
+window.PrivateHistory.grown=x=>x.age>=18;
+state.m36Experience={};p.unspokenSecrets=['快速学习'];
+for(const [i,degree] of ['本科','硕士','博士','院士'].entries()){
+ assert.ok(g.apply('education',degree,major('性教育')).ok);
+ state.day++;assert.ok(g.finish().ok);assert.equal(m.forPerson(e,a).level,19+i);
+ assert.equal(m.count(e,a.id),0n);
+}
+require('../js/m3115IntimacyQuality.js');
+window.M386ExperienceDetails.peopleCount=()=>0n;
+window.M386ExperienceDetails.preference=()=>[];
+window.M3174ProfileHealth={multiplier:()=>0};
+for(const [tier,sat,feel] of [[20,0,0],[21,90,80],[23,90,80],[24,100,100]]){
+ state.m36Experience={'p:a':{count:String(m.levels[tier-1][0])}};
+ const b={id:'b',age:30},run=window.M3115IntimacyQuality.makeSession(e,[a,b],'dating',3);
+ run.pair(a,b,[],3);
+ const res=run.fields('a',{});assert.equal(res.quality115.sum,String(sat*3));assert.equal(res.pleasure154.unclassified.sum,String(feel*3));
+ assert.equal(run.fields('b',{}).quality115.sum,'0');
+}

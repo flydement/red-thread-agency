@@ -992,8 +992,9 @@
     const learner=profile(actor),certs=growth.certificates(learner);
     const subject=course?.subject??selected??learner.studySubject??'';
     const disciplines='<label class="n2-label">进修学科<select data-study82 '+(course?'disabled':'')+'>'+
-      ['' ,...growth.subjects].map(x=>'<option value="'+x+'" '+(x===subject?'selected':'')+'>'+(x||'未选学科 · 沿用普通进修')+'</option>').join('')+'</select></label>'+
+      ['' ,...growth.availableSubjects(actor)].map(x=>'<option value="'+x+'" '+(x===subject?'selected':'')+'>'+(x||'未选学科 · 沿用普通进修')+'</option>').join('')+'</select></label>'+
       '<p class="item-desc">首次选择学科结业时将原有高等学历归入该科。转修其他学科从本科开始，主档保留最高学历。院士为游戏荣誉。'+(fast?' 快速学习 · 新课 1 天，培训点数 ×10。':'')+'</p>'+
+      (subject==='性教育'?'<p class="item-desc">性教育独立进修。取得本科、硕士、博士、院士时，性能力指数分别补至 19、20、21、22 级。已有更高等级保留。</p>':'')+
       '<details><summary>学历证书 · '+certs.length+' 份</summary>'+certs.map(x=>'<p>'+safe(ui,x.subject+' · '+x.edu+' · '+x.date)+'</p>').join('')+'</details>';
     const current=disciplines+'<p class="m3114-school-level">当前学历 <strong>'+safe(ui,actor.edu||'未登记')+'</strong></p>';
     const rows=growth.options('education',subject).map((row,index)=>({...row,id:'school-course-'+index,key:row.id,
