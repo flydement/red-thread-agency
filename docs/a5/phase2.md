@@ -20,3 +20,5 @@
 - A5.80 性能与回归、发布
 
 ## 实施记录
+
+- A5.65 回归基线与缺陷修复 · js/a5Trip.js、tests/phase-trip.cjs。版本、缓存与 Node 分步回归通过。

@@ -52,7 +52,7 @@
   function findMates(){
     const c=ctx();if(!c)return [];const pair=partner(c.a.id),love=pair?.other.id;
     // 先用便宜的熟悉度筛，再逐人核对条件。
-    return N().people().filter(p=>p.id===love||N().rapport(p.id)>=40).filter(p=>!mateBlock(c,p.id,3,p,pair)).sort((x,y)=>(y.id===love)-(x.id===love)||N().rapport(y.id)-N().rapport(x.id)).slice(0,30);
+    return N().people().filter(p=>p.id===love||N().rapport(p.id)>=40).filter(p=>!mateBlock(c,p.id,Math.min(...Object.values(PLACES).map(x=>x.stops.length)),p,pair)).sort((x,y)=>(y.id===love)-(x.id===love)||N().rapport(y.id)-N().rapport(x.id)).slice(0,30);
   }
   const cost=(to,mate)=>PLACES[to].price*(mate?2:1);
   function goBlock(to,mate=''){
@@ -75,7 +75,7 @@
   }
   const stopOf=c=>{const t=c?.trip;return t&&c.day<t.back?PLACES[t.to].stops[c.day-t.from]||null:null;};
   function choose(n){
-    const c=ctx(),stop=stopOf(c),x=stop?.choices[n];if(!x)return fail('现在不在旅途中。');
+    const c=ctx(),stop=c&&stopOf(c),x=[0,1].includes(n)&&stop?.choices[n];if(!x)return fail('现在不在旅途中。');
     if(c.trip.log.some(r=>r.day===c.day))return fail('今天已经玩过了，明天继续。');
     const fx=x[2];if(fx.cost&&c.p.personalBalance<fx.cost)return fail('个人钱包余额不足 ¥'+fx.cost+'。');
     if(fx.energy<0&&N().getEnergy(c.a.id)<=-fx.energy)return fail('精力不足，换个轻松的吧。');
