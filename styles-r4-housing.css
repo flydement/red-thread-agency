@@ -1,4 +1,4 @@
-.r488-housing{min-width:0;display:grid;gap:.7rem}
+.r488-housing,.r488-furniture-body{min-width:0;display:grid;gap:.7rem}
 .r488-housing h3,.r488-housing h4,.r488-housing p{margin:0;overflow-wrap:anywhere}
 .r488-current,.r488-grid article{background:#f3ede0;border:1px solid #d8ccba;padding:.65rem;border-radius:.6rem;display:flex;flex-direction:column;gap:.4rem;min-width:0;overflow-wrap:anywhere}
 .r488-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
