@@ -5,4 +5,15 @@
 .r488-housing small{color:#716257;line-height:1.45;font-size:.85rem}
 .r488-housing button{white-space:normal;min-width:0;overflow-wrap:anywhere}
 .r488-warn{color:#923b2c}
+.r488-fold{border:1px solid #d8ccba;border-radius:.6rem;background:#faf5eb;padding:.55rem .65rem;min-width:0}
+.r488-fold>summary{font-weight:700;cursor:pointer;color:#4a2d1d;line-height:1.4;overflow-wrap:anywhere}
+.r488-fold[open]>summary{margin-bottom:.55rem}
+.r488-cat-tabs{display:flex;flex-wrap:wrap;gap:.4rem}
+.r488-cat-tabs button{min-height:36px;padding:.25rem .65rem;font-size:.82rem}
+.r488-fcat-group{display:grid;gap:.45rem;min-width:0}
+.r488-fcat-title{margin:.2rem 0 0;font-size:.9rem;color:#5a3c28;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.r488-fcat-title span{font-size:.78rem;color:#716257;font-weight:600}
+.a5-home-subhead{margin:.35rem 0 0;font-size:.86rem;color:#6b5140;font-weight:700}
+.a5-home-adult{border-color:#d4b3a8;background:#fcf6f3}
+.a5-home-adult>summary{color:#7c2c25}
 @media(max-width:340px){.r488-grid{grid-template-columns:1fr}}
