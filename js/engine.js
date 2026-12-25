@@ -1274,19 +1274,20 @@
       const sc = window.GAME_CONFIG.SCENES[sceneId];
       if (!sc) return { created: 0, total: 0 };
       const fresh = Boolean(opts?.fresh);
+      const periodAdvance = Boolean(opts?.periodAdvance);
       const isWeekend=window.R4TownSchedule?.enabled(this,sceneId)?window.R4TownSchedule.weekend(this):this.state.day%7>=5;
       const isGolden = sc.goldenPeriods.includes(this.state.period) || (sc.weekendHot && isWeekend);
       const count = (isGolden ? 4 : 3) + (window.A5Fair?.crowd(sceneId,this) || 0);
       const previous=this.state.sceneCandidates[sceneId]||[];
       const recentLooks=new Set(previous.map(p=>p.look?.templateId).filter(Boolean));
-      const list=fresh ? [] : (window.R4TownSchedule?.retain(this,sceneId,previous,count)||[]);
+      const list=fresh ? [] : (window.R4TownSchedule?.retain(this,sceneId,previous,count,{knownOnly:periodAdvance})||[]);
       const room=window.A5Residents?.room(this)??Infinity;
       let create = 0;
-      if (fresh) {
-        // 手动「寻访新面孔」：释放当前街区旧路人所占名额，不突破沙盒上限并全部换新
-        const reclaim = Number.isFinite(room) ? window.A5Residents.stay(this, previous, []).length : 0;
+      if (fresh || periodAdvance) {
+        // 手动「寻访新面孔」立刻全部换新；时段推进时陌生人仅保留 1 时段，自动刷新离开并释放名额（不突破沙盒上限）
+        const reclaim = Number.isFinite(room) ? window.A5Residents.stay(this, previous, list).length : 0;
         const budget = Number.isFinite(room) ? room + reclaim : Infinity;
-        create = Math.min(count, budget);
+        create = Math.min(Math.max(0, count - list.length), budget);
       } else {
         // Reuse existing candidates first whenever a cap is configured. The quota
         // is additional unique people, not the number of occupied scene slots.
@@ -1307,8 +1308,9 @@
     }
 
     refreshAllSceneCandidates() {
+      const opts = arguments[0] || {};
       Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
-        if (sid !== 'shop') this.refreshSceneCandidates(sid);
+        if (sid !== 'shop') this.refreshSceneCandidates(sid, opts);
       });
     }
 
@@ -1389,12 +1391,8 @@
         s.period = 0;
         this.settleNewDay();
       } else {
-        // 新时段刷新部分热闹街区人流
-        Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
-          if (sid !== 'shop' && (window.GAME_CONFIG.SCENES[sid].goldenPeriods.includes(s.period)||(sid===s.currentScene&&window.R4TownSchedule?.stale(this,sid)))) {
-            this.refreshSceneCandidates(sid);
-          }
-        });
+        // 陌生人保留 1 时段，推进下一时段自动刷新走
+        this.refreshAllSceneCandidates({ periodAdvance: true });
       }
 
       window.CountyChronicle.evening(this);
@@ -1480,9 +1478,9 @@
       // first, so street refreshes cannot starve the regular shop flow.
       if(Number.isFinite(window.A5Residents?.room(this)??Infinity)){
         this.spawnDailyWalkIns(false);
-        this.refreshAllSceneCandidates();
+        this.refreshAllSceneCandidates({ periodAdvance: true });
       }else{
-        this.refreshAllSceneCandidates();
+        this.refreshAllSceneCandidates({ periodAdvance: true });
         this.spawnDailyWalkIns(false);
       }
       window.CountyChronicle.settle(this);

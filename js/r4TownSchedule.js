@@ -69,9 +69,10 @@
    for(const c of value)h=Math.imul(h^c.charCodeAt(0),16777619);
    return (h>>>0)/4294967296;
  }
- function retain(eng,id,previous,count){
+ function retain(eng,id,previous,count,opts={}){
    if(!enabled(eng,id)||!Array.isArray(previous)||count<3)return [];
    const s=eng.state,actor=s.n2.actorId,registered=new Set((s.members||[]).map(p=>p?.id));
+   const knownOnly=Boolean(opts?.knownOnly);
    // Never insert registered characters into sceneCandidates (their saved identity is canonical),
    // and leave FamilyLife independent children exclusively to its existing synchronizer.
    for(const row of [...(s.friends||[]),...(s.dating||[]),...(s.marriages||[])]){
@@ -85,6 +86,7 @@
        window.MonasticLife?.isUnavailable?.(eng,p.id))continue;
      seen.add(p.id);
      const familiarity=Math.max(0,Math.min(100,Number(s.n2.rapport?.[JSON.stringify([actor,p.id].sort())])||0));
+     if(knownOnly&&familiarity<=0)continue;
      const w=weight(eng,id,p.age,p.job);
      // Same-period repeat visits have a stable anchor chosen by a deterministic priority.
      const roll=hash([id,p.id,s.day,currentPeriod(eng)].join('|'));
