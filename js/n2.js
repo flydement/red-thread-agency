@@ -9,11 +9,32 @@
   let rendering=null;
   const people=()=>rendering?.list||[...window.FamilyLife.roster(E()).values()].map(list=>list.find(playable)).filter(Boolean);
   const lookup=id=>rendering?rendering.byId.get(id):people().find(p=>p.id===id);
-  function withRoster(fn){
-    if(rendering||!selectedId())return fn();
+  function withRoster(fn,{includeAgency=false}={}){
+    if(rendering||!includeAgency&&!selectedId())return fn();
     const list=people();
     rendering={list,byId:new Map(list.map(p=>[p.id,p]))};
     try{return fn();}finally{rendering=null;}
+  }
+  // Build relationship indexes only for a synchronous read. A mutation (such as
+  // a promotion from friends to dating) must be followed by a fresh directory.
+  function withDirectory(fn){
+    return withRoster(()=>{
+      if(!rendering||rendering.directory)return fn();
+      const s=E().state,owner=actor()?.id,roles=new Map();
+      const put=(id,label)=>{if(id&&!roles.has(id))roles.set(id,label);};
+      for(const [rows,label] of [[s.marriages,'已婚'],[s.dating,'交往'],[s.friends,'朋友']]){
+        for(const pair of rows||[]){
+          if(!pair||rows===s.marriages&&E().isMarriageArchived(pair))continue;
+          put(pair.male?.id,label);put(pair.female?.id,label);
+        }
+      }
+      for(const p of s.members||[])put(p?.id,'在册');
+      if(owner)for(const t of window.PrivateCompanion?.linked?.(E(),owner)||[])put(t.person?.id,'私密伴侣');
+      for(const t of s.privateCompanionThreads||[])put(t?.guest?.id,'街坊');
+      const mates=new Set(owner?listRelationMates(owner).map(p=>p.id):[]);
+      rendering.directory={owner,roles,mates};
+      try{return fn();}finally{delete rendering.directory;}
+    });
   }
   const data=()=>{
     const s=E().state;
@@ -332,8 +353,17 @@
       .filter(p=>p?.id&&!seen.has(p.id)&&seen.add(p.id));
   };
   const bondKey=(a,b)=>JSON.stringify([a,b].sort());
-  const rapport=id=>actor()&&id&&id!==actor().id?clamp(data().rapport[bondKey(actor().id,id)],0,100,0):0;
-  const known=id=>Boolean(rapport(id)||actor()&&listRelationMates(actor().id).some(p=>p.id===id));
+  const rapport=id=>{
+    const me=actor()?.id;
+    return me&&id&&id!==me?clamp(data().rapport[bondKey(me,id)],0,100,0):0;
+  };
+  const known=id=>{
+    const me=actor()?.id;
+    if(!me)return false;
+    if(rapport(id))return true;
+    const index=rendering?.directory;
+    return index?.owner===me?index.mates.has(id):listRelationMates(me).some(p=>p.id===id);
+  };
   const peerById=id=>lookup(id)||window.N2Town?.nearby().find(p=>p.id===id);
   const recognize=p=>{
     const a=actor();if(!a||!playable(p)||p.id===a.id||!peerById(p.id))return false;
@@ -446,6 +476,8 @@
     save();return {ok:true,msg:received?`对方自愿完成建档。个人收到 ¥${received} 推荐费。`:`对方自愿完成建档。共用钱包收到登记费 ¥${r.fee}。`};
   }
   const status=(id)=>{
+    const index=rendering?.directory;
+    if(index&&index.owner===actor()?.id)return index.roles.get(id)||'第三者';
     const e=E(),s=e.state;
     if(s.marriages.some(m=>!e.isMarriageArchived(m)&&[m.male,m.female].some(p=>p.id===id)))return '已婚';
     if(s.dating.some(m=>[m.male,m.female].some(p=>p.id===id)))return '交往';
@@ -1660,7 +1692,7 @@
   };
   ui.renderActiveTab=function(...args){
     if(!selectedId())return originalActive.apply(this,args);
-    if(actor())return withRoster(()=>personal(this));
+    if(actor())return withDirectory(()=>personal(this));
     const el=document.getElementById('pane-'+this.activeTab);
     if(!el)return;
     el.innerHTML=`<section class="county-panel"><h2 class="section-heading">当前人物暂不可用</h2>
@@ -1669,7 +1701,7 @@
       <button type="button" class="btn-primary" id="n2UnavailableChoose">选择人物</button></section>`;
     el.querySelector('#n2UnavailableChoose').onclick=()=>chooser(this);
   };
-  ui.renderAll=function(...args){return withRoster(()=>{const r=originalAll.apply(this,args);top(this);return r;});};
+  ui.renderAll=function(...args){return withDirectory(()=>{const r=originalAll.apply(this,args);top(this);return r;});};
   ui.init=function(...args){
     if(actor())window.N2Town.visit(E().state.currentScene);
     document.getElementById('n2ActorButton').onclick=()=>chooser(this);
@@ -1824,7 +1856,7 @@
     }
     return {recorded:count>0,count};
   }
-  window.N2={infertile,contracepted,withRoster,pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,privateWearDiscount,
+  window.N2={infertile,contracepted,withRoster,withDirectory,pregnancySummary,actor,profile,effectiveStat,statDisplay,chosenWorker,adultFee,adultRevenue,ordinaryPregnancyRisk,energyCap,energyText,energyMarkup,getEnergy,setEnergy,isNearDeath,canSpendEnergy,energyCost,spendEnergy,restoreEnergy,dailyEnergyRecover,succubusTrainingRemainingDays,hasSuccubusTraining,activateSuccubusTraining,pawnGossipExposureBonus,resolvePawnDisclosure,people,playable,lookup,contact,settings,openOwnProfile,openPeerProfile,openUnspokenSecrets,getUnspokenSecrets,conversationKing,addUnspokenSecret,removeUnspokenSecret,flirtBonusAmount,awardFlirtBonus,calcHotelServiceFee,recordHotelCheckin,isFavorite,toggleFavorite,chooser,pay,credit,save,known,protected:protectedAt,recognize,talk,rapport,careers,careerFee,setCareer,privateWearDiscount,
     welcome,unread,utility,personalEventUI,
     selectedId,balance,walletMode,walletLabel,setWalletMode,get sharedWallet(){return walletMode()==='shared';},hotelPregnancy,invite,matchmaker,redSprite,status,select,gainRapport,adjustRapport,personalProgress,personalEvents,personalEvent,claimPersonalTodo};
 })();

@@ -56,6 +56,11 @@
       Number.isSafeInteger(r.amount)&&r.amount>0&&r.amount<=rankLimits.monthly).slice(0,rankLimits.history):[];
   }
   function monthly(){
+    const api=model();
+    // Payroll changes wallets and salary rows, never who belongs to the roster.
+    return api?.withRoster?api.withRoster(payroll,{includeAgency:true}):payroll();
+  }
+  function payroll(){
     const api=model(),s=window.GameEngine?.state,year=s?.year,month=s?.month;
     if(!s||!api?.people||!Number.isSafeInteger(year)||year<1||!Number.isSafeInteger(month)||month<1||month>12)
       return {ok:false,paid:0,total:0};

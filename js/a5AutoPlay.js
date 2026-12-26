@@ -132,14 +132,17 @@
       if (window.A5Trip?.away?.(p.id)) return false;
       return true;
     };
-    const pool = (s.members || []).filter(eligible);
-    if (!pool.length) return null;
-    pool.sort((x, y) => {
-      const kx = N().known(x.id) ? 1 : 0, ky = N().known(y.id) ? 1 : 0;
-      if (ky !== kx) return ky - kx;
-      return (N().rapport(y.id) || 0) - (N().rapport(x.id) || 0);
+    // Stable single pass: acquaintances first, then highest rapport, then
+    // original roster order. Do not hold the index while changing relations.
+    return N().withDirectory(()=>{
+      let best=null,bestRank=-1;
+      for(const p of s.members||[]){
+        if(!eligible(p))continue;
+        const rank=(N().known(p.id)?101:0)+N().rapport(p.id);
+        if(rank>bestRank){best=p;bestRank=rank;}
+      }
+      return best;
     });
-    return pool[0];
   }
 
   function runToday(e = E(), { force = false } = {}) {
@@ -357,7 +360,8 @@
 
     // 8. 自动社交与维系好友（每天随机挑一位已认识熟人寒暄升温）
     if (cfg.social) {
-      const peers = (N().people?.() || []).filter(p => p && p.id !== a.id && N().known?.(p.id) && (N().rapport?.(p.id) || 0) < 100);
+      const peers=N().withDirectory(()=>N().people().filter(p=>
+        p.id!==a.id&&N().known(p.id)&&N().rapport(p.id)<100));
       if (peers.length) {
         const pick = peers[day % peers.length];
         N().gainRapport(pick.id, 8, { affection: false });
@@ -877,6 +881,7 @@
         stopIdle();
         btn.disabled = true;
         const r = await playWithProgress(Number(btn.dataset.autoDays), e);
+        ui.world?.rebuildEntities();
         syncFloat();
         ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
         ui.renderAll?.();

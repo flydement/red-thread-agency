@@ -871,6 +871,16 @@
       return ch;
     }
 
+    memberFemaleChance() {
+      let women=0,men=0;
+      for(const p of this.state?.members||[]){
+        if(p?.status!=='single')continue;
+        if(p.gender==='F')women++;
+        else if(p.gender==='M')men++;
+      }
+      return women===men?0.5:clamp(0.5-(women/(women+men)-0.5)*1.15,0.15,0.85);
+    }
+
     generateRandomCharacter(sceneId, opts = {}) {
       const cfg = window.GAME_CONFIG;
       const isNightlife = ['nightclub','ktv','dock_billiards'].includes(sceneId);
@@ -934,17 +944,7 @@
           gender = (Math.random() * 100 < fp) ? 'F' : 'M';
         } else {
           // 未开启沙盒自定义概率时：按当前单身会员库男女比例自动平衡（女多出男多，男多出女多）
-          const activeSingles = (this.state && Array.isArray(this.state.members))
-            ? this.state.members.filter(m => m && m.status === 'single')
-            : [];
-          const fCount = activeSingles.filter(m => m.gender === 'F').length;
-          const mCount = activeSingles.filter(m => m.gender === 'M').length;
-          const total = fCount + mCount;
-          let femaleProb = 0.50;
-          if (total > 0 && fCount !== mCount) {
-            const fRatio = fCount / total;
-            femaleProb = clamp(0.50 - (fRatio - 0.50) * 1.15, 0.15, 0.85);
-          }
+          let femaleProb = opts.draw?.femaleChance ?? this.memberFemaleChance();
           if (sceneId === 'intl_district') femaleProb = clamp(femaleProb + 0.12, 0.15, 0.85);
           gender = Math.random() < femaleProb ? 'F' : 'M';
         }
@@ -959,7 +959,7 @@
         age = randInt(safeLo, 58);
       }
 
-      const existingNames = new Set([
+      const existingNames = opts.draw?.names ?? new Set([
         ...this.state.members.map(m => m.name),
         ...this.state.walkIns.map(w => w.name),
         ...Object.values(this.state.sceneCandidates || {}).flat().map(c => c.name)
@@ -1297,7 +1297,7 @@
       }
       const shown=new Set(list.map(p=>p.look?.templateId).filter(Boolean));
       for (let i = 0; i < create; i++) {
-        const char=this.generateRandomCharacter(sceneId, { streetEncounter:true,scheduleStreet:true,
+        const char=this.generateRandomCharacter(sceneId, { streetEncounter:true,scheduleStreet:true,draw:opts.draw,
           skipLocalStreetCareer:shown.has(sc.localStreetCareer?.template) });
         window.PortraitEngine?.rotateStreetPortrait?.(char,recentLooks,shown);
         list.push(char);
@@ -1309,10 +1309,27 @@
     }
 
     refreshAllSceneCandidates() {
-      const opts = arguments[0] || {};
-      Object.keys(window.GAME_CONFIG.SCENES).forEach((sid) => {
-        if (sid !== 'shop') this.refreshSceneCandidates(sid, opts);
-      });
+      // Reuse one census per synchronous street refresh. Names can occur in
+      // several pools, so remove only the outgoing street's occurrences.
+      const s=this.state,names=new Map();
+      const update=(rows,delta)=>{
+        for(const p of rows||[]){
+          const count=(names.get(p.name)||0)+delta;
+          if(count>0)names.set(p.name,count);
+          else names.delete(p.name);
+        }
+      };
+      update(s.members,1);
+      update(s.walkIns,1);
+      for(const rows of Object.values(s.sceneCandidates))update(rows,1);
+      const opts={...arguments[0],draw:{names,femaleChance:this.memberFemaleChance()}};
+      for(const sid of Object.keys(window.GAME_CONFIG.SCENES)){
+        if(sid==='shop')continue;
+        const previous=s.sceneCandidates[sid];
+        this.refreshSceneCandidates(sid,opts);
+        update(previous,-1);
+        update(s.sceneCandidates[sid],1);
+      }
     }
 
     // ====================== 场景移动与时段推进 ======================

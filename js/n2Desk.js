@@ -41,8 +41,9 @@
     const esc=ui.escapeAttr,p=N().profile(a.id),sc=T().scene(),row=T().read(),d=draft(a);
     const peers=scenePeople(ui);
     const known=N().people().filter(q=>q.id!==a.id&&N().known(q.id)&&N().status(q.id)!=='第三者');
+    const here=new Set(peers.map(r=>r.p.id));
     for(const q of known){
-      if(!peers.some(r=>r.p.id===q.id))peers.push({p:q,role:'contact',label:q.name,note:relationship(a,q.id)||'我的熟人'});
+      if(!here.has(q.id))peers.push({p:q,role:'contact',label:q.name,note:relationship(a,q.id)||'我的熟人'});
     }
     const preferred=d.scene===sc.id?d.focus:null;
     const item=peers.find(r=>r.p.id===preferred)||peers[0];
@@ -342,7 +343,7 @@
         [...links(state,a.id)].map(([id,label])=>edge(id,label)).join('')+'</div><h4>每日关系变化</h4>'+
         (actorProfile.contactHistory133||[]).map(r=>edge(r.peer,'第 '+r.day+' 天 '+(r.was||'初次记录')+' → '+(r.now||'结束'))).join('');
     };
-    tools.ontoggle=()=>{if(tools.open){network();count();}update();};
+    tools.ontoggle=()=>{if(tools.open){N().withDirectory(network);count();}update();};
     tools.onclick=event=>{
       if(!active()||state!==E().state)return;
       const {batch,linked}=event.target.dataset;
@@ -377,10 +378,14 @@
       if(event.target.checked)picked.add(id);else picked.delete(id);count();
     };
     function update(reset=false){
+      if(state!==E().state)return;
+      return N().withDirectory(()=>{if(active())drawContacts(reset);});
+    }
+    function drawContacts(reset){
       if(reset)d.page=0;
       d.query=search.value;d.filter=select.value;
       const f=d.contactFilters=Object.fromEntries(filters.map(field=>[field.dataset.contactFilter,field.value]));
-      const key=normal(d.query),age=contactAges.find(([id])=>id===f.age);
+      const key=normal(d.query),words=key.split(/\s+/),age=contactAges.find(([id])=>id===f.age);
       const filterCount=filters.filter(field=>field.value).length;
       const badge=details.querySelector('#n2ContactFilterCount');
       badge.hidden=!filterCount;badge.textContent='已选 '+filterCount+' 项';
@@ -404,7 +409,7 @@
         if(!key)return true;
         const country=contactCountry(q),catLabel=window.R4CareerPath?.catName?.(contactCareerCat(q))||'';
         const text=normal([q.name,meta(q.id).group,meta(q.id).memo,country,country!=='中国'?'外籍 外国人':'',q.ethnicityTag||'',contactSubject(q),T().job(q,a),catLabel,contactDistrict(q),N().status(q.id),relationship(a,q.id)||'',N().known(q.id)?'已认识':'未认识'].join(' '));
-        return key.split(/\s+/).every(word=>text.includes(word));
+        return words.every(word=>text.includes(word));
       });
       if(f.sort==='rapport_desc')matches.sort((x,y)=>(N().known(y.id)?N().rapport(y.id):-1)-(N().known(x.id)?N().rapport(x.id):-1));
       else if(f.sort==='age_asc')matches.sort((x,y)=>(Number(x.age)||999)-(Number(y.age)||999));

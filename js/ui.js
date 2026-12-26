@@ -280,7 +280,7 @@
           this.openWeddingArrestModal(payload);
         }
 
-        if(this._groupWorldRefresh)return;
+        if(this._groupWorldRefresh||eng.fastForwarding)return;
         if (this.world) this.world.rebuildEntities();
         this.renderAll();
       });
