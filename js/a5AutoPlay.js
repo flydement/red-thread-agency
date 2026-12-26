@@ -563,9 +563,10 @@
     }
     syncFloat();
   }
+  hookRenderSync();
   if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(hookRenderSync, 0));
-    else setTimeout(hookRenderSync, 0);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hookRenderSync);
+    window.addEventListener('load', syncFloat);
   }
 
   function summary(e = E()) {

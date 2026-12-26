@@ -148,7 +148,7 @@
     const picked=[];
     for(const [k] of order){
       if(picked.length>=want)break;
-      if(!D().healthBlock(e,set,{types:[k],confirmLow:true}))picked.push(k);
+      if(!D().healthBlock(e,set,{types:[...picked,k],confirmLow:true}))picked.push(k);
     }
     return picked;
   }
