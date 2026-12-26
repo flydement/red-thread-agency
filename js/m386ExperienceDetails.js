@@ -367,9 +367,12 @@
         x.pairSessions=String(counts.pairs);
         x.multiSessions=String(counts.multi);
       }
+      const preDemSum=Object.keys(demographics).reduce((s,k)=>s+n(old.dem?.[k]),0n)+n(old.dem?.unknown);
       if(x.personTimesV2==null){
         x.personTimesV2=String(legacyPersonTimes(e,p.id));
       }
+      if(n(x.personTimesV2)<preDemSum)x.personTimesV2=String(preDemSum);
+      if(n(x.covered)<preDemSum)x.covered=String(preDemSum);
       // 人次统计：同一个人同一笔无论包含多少种类型都只计 1 人次；固定批量活动按参与人数计
       const ptDelta=(preset||activity==='feast')?total:(people.length>1?BigInt(people.length-1):1n);
       tally(x,'personTimesV2',ptDelta);
@@ -492,17 +495,23 @@
     return 50n*completions(p.fiftyShadesCount,x.fifties)+5n*completions(p.bodyFeastCount,x.feasts);
   }
   const peopleCount=(e,id)=>BigInt(distinctPeers(e,id).size)+aggregatePeople(e,id);
+  function demRecorded(x){
+    return Object.keys(demographics).reduce((s,k)=>s+n(x?.dem?.[k]),0n)+n(x?.dem?.unknown);
+  }
   function legacyPersonTimes(e,id){
     let sum=aggregatePeople(e,id);
     for(const qty of distinctPeers(e,id).values())sum+=qty;
     const x=row(e,id)?.details386||{};
     sum+=n(x.sources?.contest);
-    const g=n(x.groups);
-    return sum>g?sum:g;
+    const g=n(x.groups),dem=demRecorded(x);
+    let out=sum>g?sum:g;
+    return dem>out?dem:out;
   }
   function personTimesFor(e,id){
     const x=row(e,id)?.details386||{};
-    return x.personTimesV2!=null?n(x.personTimesV2):legacyPersonTimes(e,id);
+    const base=x.personTimesV2!=null?n(x.personTimesV2):legacyPersonTimes(e,id);
+    const dem=demRecorded(x);
+    return base>=dem?base:dem;
   }
   function peerSummary(e,id){
     const peers=distinctPeers(e,id),aggregates=aggregatePeople(e,id),ages=row(e,id)?.details386?.peerAges;
@@ -533,7 +542,7 @@
       '<p class="m386-caption">同一对象只算一次，按首次记录到的年龄归档。比例以档案的对象总人数为分母。</p></section>';
   }
   function report(e,id,total){
-    const r=row(e,id)||{},x=r.details386||{},p=profile(e,id)||{},past=minus(total,n(x.covered));
+    const r=row(e,id)||{},x=r.details386||{},p=profile(e,id)||{},cov=n(x.covered),dem=demRecorded(x),past=minus(total,cov>=dem?cov:dem);
     // Prior presets are identified by the old completion counters, not by face or by enrollment.
     const fifties=min(past/50n,minus(n(p.fiftyShadesCount),n(x.fifties))),fixed=fifties*50n;
     const feasts=min((past-fixed)/5n,minus(n(p.bodyFeastCount),n(x.feasts))),feastLegacy=feasts*5n,oldGeneric=past-fixed-feastLegacy;
@@ -604,7 +613,8 @@
     if(hUnsyncedTotal>0n)bySource.old_town_heritage+=hUnsyncedTotal;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     feastDem.local+=feastLegacy;
-    const personTimes=x.personTimesV2!=null?n(x.personTimesV2)+fixed+feastLegacy:legacyPersonTimes(e,id);
+    const rawPt=x.personTimesV2!=null?n(x.personTimesV2)+fixed+feastLegacy:legacyPersonTimes(e,id);
+    const personTimes=rawPt>=peerOccurrences?rawPt:peerOccurrences;
     return {agesByBand,personTimes,categories,estimated,backgrounds,peerOccurrences,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,fourSessions,mediumSessions,tenPlusSessions,unsizedLarge,unsizedMulti,unclassifiedSessions,repeatPeerCount,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
       feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};

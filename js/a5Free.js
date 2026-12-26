@@ -156,8 +156,9 @@
   const shared=(e,set,x)=>[...range(e,set[0],x)].filter(k=>set.every(p=>range(e,p,x).has(k))&&(k!=='vaginal'||set.some(p=>p.gender==='F')));
   const sharedFor=(e,set,x,c,day)=>{
     const base=shared(e,set,x);
-    if(base.length||!(c?.persuade>0))return base;
-    if(!set.slice(1).every(p=>roll(day,p.id,'type',c.persuade)))return [];
+    const want=c?.typesPer===0?range(e,set[0],x).size:Math.max(1,c?.typesPer||1);
+    if(base.length>=want||!(c?.persuade>0))return base;
+    if(!set.slice(1).every(p=>roll(day,p.id,'type',c.persuade)))return base;
     return [...range(e,set[0],x)].filter(k=>k!=='vaginal'||set.some(p=>p.gender==='F'));
   };
   // 从共同接受的类型里随机挑 N 种（由 typesPer 决定，0 表示全部），偏好的更常被选到；身体状况不允许就跳过。

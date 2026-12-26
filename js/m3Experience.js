@@ -165,6 +165,8 @@
       const row=harmonies.get(key)||{a,b,qty:0};
       row.qty+=qty;harmonies.set(key,row);
     };
+    const prePt=new Map();
+    for(const id of unique.keys())prePt.set(id,window.M386ExperienceDetails?.personTimesFor?.(e,id)??0n);
     const details=window.M386ExperienceDetails?.settled(e,participants,effectiveOccurrences,perPeerOccurrences,activity,groupSkipIds,clubActCounts,onPair,sessionPeers);
     const health=window.M3174ProfileHealth,wear=[];
     for(const id of unique.keys()){
@@ -177,7 +179,9 @@
         const key='p:'+other;shared[key]=(savedValue(shared,other)+peerIncrement).toString();
         if(unprotected===true)unsafe[key]=(savedValue(unsafe,other)+peerIncrement).toString();
       }
-      put(e,id,{actual335:(normalize(row.actual335)+increment).toString(),shared335:shared,
+      const curActual=normalize(row.actual335),ptBase=prePt.get(id)??0n;
+      const baseActual=curActual>=ptBase?curActual:ptBase;
+      put(e,id,{actual335:(baseActual+increment).toString(),shared335:shared,
         ...(details?.has(id)?{details386:details.get(id)}:{}),
         ...(quality?.fields(id,details?.get(id))||{}),
         ...(unprotected===true?{unprotected343:(normalize(row.unprotected343)+increment).toString(),sharedUnprotected343:unsafe}:{}),
