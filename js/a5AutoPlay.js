@@ -556,8 +556,10 @@
     const modeName = c.enabled && freeOn ? '全自动+自由' : freeOn ? '自由模式' : '全自动';
     if (stateEl) stateEl.textContent = running ? `${modeName}中` : `${modeName}暂停`;
     if (subEl) subEl.textContent = `第${e.state.day}天 · ${a.name}`;
+    const PAUSE_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
+    const PLAY_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8l7.5 4.2L3 10.2z"/></svg>';
     if (toggleBtn) {
-      toggleBtn.textContent = running ? '⏸ 暂停' : '▶ 继续';
+      toggleBtn.innerHTML = running ? `${PAUSE_SVG}<span>暂停</span>` : `${PLAY_SVG}<span>继续</span>`;
       toggleBtn.className = running ? 'btn-danger-subtle' : 'btn-jade';
     }
     if (speedBtn) speedBtn.textContent = currentSpeed().label;

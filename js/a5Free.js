@@ -86,7 +86,16 @@
   }
 
   /* ---------- 沙盒：主角自由模式 ---------- */
-  const PICKS=12,CAP=1000,STRANGERS=24,ORPHANS=40,SURE=20,LIMIT={live:1500,fast:250},DEFAULT={on:false,who:'',times:2,typesPer:1,ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,true]))};
+  const PICKS=12,CAP=1000,STRANGERS=24,ORPHANS=40,SURE=20,LIMIT={live:1500,fast:250},DEFAULT={on:false,who:'',times:2,typesPer:1,persuade:0,ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,true]))};
+  const roll=(day,id,tag,pct)=>pct>=100||pct>0&&hash('relax:'+day+':'+id+':'+tag)%100<pct;
+  const fitsFor=(e,a,b,c,day)=>{
+    if(fits(e,a,b))return true;
+    const p=c?.persuade||0;
+    if(!p||!adult(a)||!adult(b)||!window.M3Experience.allowed(e,a,b)||b.needsParentConfirm||a.privateDailyIntimacyPreference===false)return false;
+    if((E().state.n2?.profiles?.['p:'+b.id]&&N().isNearDeath?.(b.id))||window.A5Trip?.away(b.id)||window.A5Memory?.block(b.id))return false;
+    return roll(day,b.id,'fit',p);
+  };
+  const yesFor=(p,day,key,c)=>yes(p,day,key)||roll(day,p.id,'yes:'+key,c?.persuade||0);
   const strArr=(v,allow)=>[...new Set((Array.isArray(v)?v:[]).filter(x=>typeof x==='string'&&(!allow||allow.has(x))))];
   const allSceneIds=()=>Object.keys(window.GAME_CONFIG?.SCENES||{}).filter(k=>k!=='shop');
   const raceSet=new Set(Object.keys(RACES)),ageSet=new Set(AGE_BANDS.map(x=>x[0]));
@@ -115,6 +124,7 @@
     };
     return {on:r.on===true,who:typeof r.who==='string'?r.who:'',times:Number.isSafeInteger(r.times)&&r.times>=0?r.times:DEFAULT.times,
       typesPer:Number.isSafeInteger(r.typesPer)&&r.typesPer>=0&&r.typesPer<=18?r.typesPer:DEFAULT.typesPer,
+      persuade:Number.isSafeInteger(r.persuade)&&r.persuade>=0&&r.persuade<=100?r.persuade:DEFAULT.persuade,
       tireless:r.tireless===true,baby:r.baby===true,noGuard:r.noGuard===true,
       scenes:strArr(r.scenes,sceneSet),races:strArr(r.races,raceSet),ages:strArr(r.ages,ageSet),
       ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,wayFlag(k)])),kinds:Object.fromEntries(Object.keys(KINDS).map(k=>[k,r.kinds?.[k]!==false])),
@@ -131,6 +141,7 @@
     if(next.on&&next.only&&!next.picks.length)return fail('先指定人物，再选「只约指定的人」。');
     if(!Number.isSafeInteger(next.times)||next.times<0)return fail('次数请填正整数，或勾选不限次数。');
     if(!Number.isSafeInteger(next.typesPer)||next.typesPer<0||next.typesPer>18)return fail('每人随机类型数请选 1–18 或全部。');
+    if(!Number.isSafeInteger(next.persuade)||next.persuade<0||next.persuade>100)return fail('概率引导请选 0%–100%。');
     if(patch.on)next.who=a.id;next.stop='';next.last=-1;
     return window.M3VenueInvites.saveAction(e,()=>{e.state.a5Free=next;return {ok:true,msg:next.on?'自由模式开着，推进时段时自动进行。':'自由模式已关闭。'};});
   }
@@ -141,12 +152,18 @@
   const fresh=(until=Infinity)=>({until,range:new Map(),likes:new Map(),fits:new Map(),pools:new Map(),bad:new Set(),met:new Set(),swap:undefined,smap:null});
   const range=(e,p,x)=>memo(x.range,p.id,()=>new Set(typeKeys().filter(k=>D().acceptsType(e,p.id,k))));
   const likes=(e,p,x)=>memo(x.likes,p.id,()=>new Set(D().preference(e,p.id)));
-  // 每个人都接受、也适用于这一组的类型。
+  // 每个人都接受、也适用于这一组的类型；开启概率引导时，按概率允许对方配合主角已勾类型。
   const shared=(e,set,x)=>[...range(e,set[0],x)].filter(k=>set.every(p=>range(e,p,x).has(k))&&(k!=='vaginal'||set.some(p=>p.gender==='F')));
+  const sharedFor=(e,set,x,c,day)=>{
+    const base=shared(e,set,x);
+    if(base.length||!(c?.persuade>0))return base;
+    if(!set.slice(1).every(p=>roll(day,p.id,'type',c.persuade)))return [];
+    return [...range(e,set[0],x)].filter(k=>k!=='vaginal'||set.some(p=>p.gender==='F'));
+  };
   // 从共同接受的类型里随机挑 N 种（由 typesPer 决定，0 表示全部），偏好的更常被选到；身体状况不允许就跳过。
   function chooseMany(e,a,set,key,c){
     const x=c.live,weight=k=>1+2*set.filter(p=>likes(e,p,x).has(k)).length,baby=c.baby&&set.includes(a)&&set.some(p=>p.gender!==a.gender);
-    const order=shared(e,set,x).map(k=>[k,baby&&k==='vaginal'?-1:-Math.log((hash(key+':type:'+k)+1)/4294967297)/weight(k)]).sort((m,n)=>m[1]-n[1]);
+    const order=sharedFor(e,set,x,c,e.state.day).map(k=>[k,baby&&k==='vaginal'?-1:-Math.log((hash(key+':type:'+k)+1)/4294967297)/weight(k)]).sort((m,n)=>m[1]-n[1]);
     const want=c.typesPer===0?order.length:Math.max(1,c.typesPer);
     const picked=[];
     for(const [k] of order){
@@ -161,14 +178,14 @@
   function find(e,a,way,key,rows,c){
     const x=c.live;if(!x.smap)x.smap=streetSceneMap(e);
     const first=p=>c.picks.includes(p.id)?0:1,open2=(t,free=false)=>t.ok&&(free||c.kinds[t.kind])&&(!c.only||c.picks.includes(t.p.id))&&prefMatch(e,t,c,x.smap),day=e.state.day;
-    const ok=p=>memo(x.fits,p.id,()=>fits(e,a,p)&&shared(e,[a,p],x).length>0);
-    const pool=test=>memo(x.pools,way,()=>rows.filter(t=>test(t)&&ok(t.p)&&yes(t.p,day,way)));
+    const ok=p=>memo(x.fits,p.id,()=>fitsFor(e,a,p,c,day)&&sharedFor(e,[a,p],x,c,day).length>0);
+    const pool=test=>memo(x.pools,way,()=>rows.filter(t=>test(t)&&ok(t.p)&&yesFor(t.p,day,way,c)));
     const pick=(list,n)=>{
       const out=[];let types=[];
       for(const {p,street} of list.map(t=>({p:t.p,street:t.kind==='street',f:first(t.p),h:hash(key+t.p.id)})).sort((m,n)=>m.f-n.f||m.h-n.h)){
         if(performance.now()>x.until)break;
         if(x.bad.has(p.id)||street&&!x.met.has(p.id)&&x.met.size>=STRANGERS)continue;
-        if(!out.every(q=>window.M3Experience.allowed(e,p,q))||!shared(e,[a,...out,p],x).length)continue;
+        if(!out.every(q=>window.M3Experience.allowed(e,p,q))||!sharedFor(e,[a,...out,p],x,c,day).length)continue;
         const ks=chooseMany(e,a,[a,...out,p],key,c);if(!ks.length){c.sick=true;if(!out.length)x.bad.add(p.id);continue;}
         out.push(p);types=ks;if(out.length===n)break;
       }
@@ -185,16 +202,16 @@
       const types=x.swap.sets.map((set,i)=>chooseMany(e,a,set,key+i,c));if(types.some(ks=>!ks.length)){c.sick=true;return null;}
       return {...x.swap,types};
     }
-    const {out,types}=pick(pool(t=>way==='anon'?open2(t,true)&&['friend','street'].includes(t.kind)&&t.p.anonymousPreference!==false:open2(t)),1);
+    const {out,types}=pick(pool(t=>way==='anon'?open2(t,true)&&['friend','street'].includes(t.kind)&&(t.p.anonymousPreference!==false||c.persuade>0):open2(t)),1);
     return out.length?{sets:[[a,...out]],types:[types],who:out}:null;
   }
   function pairUp(e,a,way,rows,c,open2){
     const x=c.live,day=e.state.day,mine=pairsOf(e).find(r=>[r.male.id,r.female.id].includes(a.id)),b=mine&&(mine.male.id===a.id?mine.female:mine.male);
-    const tie=b&&rows.find(t=>t.p.id===b.id);if(!tie||!open2(tie)||!open(a)||!open(b)||!adult(b)||!yes(b,day,way))return null;
+    const tie=b&&rows.find(t=>t.p.id===b.id);if(!tie||!open2(tie)||!(open(a)||c.persuade>0)||!(open(b)||c.persuade>0)||!adult(b)||!yesFor(b,day,way,c))return null;
     for(const r of pairsOf(e)){
       if(r===mine||c.only&&![r.male,r.female].some(p=>c.picks.includes(p.id)))continue;
       for(const [m,n] of [[r.male,r.female],[r.female,r.male]])
-        if([m,n].every(p=>adult(p)&&open(p)&&yes(p,day,way))&&fits(e,a,m)&&fits(e,b,n)&&shared(e,[a,m],x).length&&shared(e,[b,n],x).length)return {sets:[[a,m],[b,n]],who:[m,n,b]};
+        if([m,n].every(p=>adult(p)&&(open(p)||c.persuade>0)&&yesFor(p,day,way,c))&&fitsFor(e,a,m,c,day)&&fitsFor(e,b,n,c,day)&&sharedFor(e,[a,m],x,c,day).length&&sharedFor(e,[b,n],x,c,day).length)return {sets:[[a,m],[b,n]],who:[m,n,b]};
     }
     return null;
   }
@@ -207,7 +224,7 @@
     const bare=(c.baby||c.noGuard)&&hit.sets.some(set=>set.includes(a)&&set.some(p=>p.gender!==a.gender))&&!D().healthBlock(e,people,{force:true,confirmLow:true});
     const unprotected=c.noGuard||bare;
     const risky=bare?chance(e,a,hit.sets.filter((set,i)=>hit.types[i].includes('vaginal'))):[];
-    for(const [i,set] of hit.sets.entries())if(!D().withTypes(e,set,hit.types[i],()=>settle(e,a,set,rows,way,unprotected&&set.includes(a)?true:undefined)))return {ok:false,stop:'这次没有记录成功'};
+    for(const [i,set] of hit.sets.entries())if(!D().withTypes(e,set,hit.types[i],()=>settle(e,a,set,rows,way,unprotected&&set.includes(a)?true:undefined),{relaxed:c.persuade>0}))return {ok:false,stop:'这次没有记录成功'};
     window.PrivateHistory.chargeEnergy(q);for(const [x,old] of body)if(old===undefined)delete x.health174;else x.health174=old;
     const born=risky.length?conceive(e,risky[hash(key+':baby')%risky.length],way==='anon'):'';
     const names=way==='anon'?'匿名者':hit.who.map(p=>p.name).join('、'),lines=WAYS[way].lines;
@@ -336,17 +353,18 @@
     let lastPartyIds=[];try{const raw=JSON.parse(localStorage.getItem('a5.free.lastGuests')||'[]');if(Array.isArray(raw))lastPartyIds=raw.filter(id=>every.some(p=>p.id===id)).slice(0,5);}catch{}
     const tab=box&&(st.tab||(st.auto||f.on?'auto':'party'))==='auto'?'auto':'party',opened=st.open||['kinds'],x=fresh(),mineTypes=tab==='auto'?range(c.e,c.a,x):new Set();
     const smap=tab==='auto'?streetSceneMap(c.e):null;
-    const fit=tab==='auto'?rows.filter(t=>t.ok&&fits(c.e,c.a,t.p)&&prefMatch(c.e,t,f,smap)):[],match=fit.filter(t=>shared(c.e,[c.a,t.p],x).length),near=tab==='auto'?[...rows.filter(t=>t.kind==='spouse'&&adult(t.p)),...fit.filter(t=>t.kind!=='spouse'&&(t.kind!=='street'||f.picks.includes(t.p.id)))]:[],pp=Math.max(1,Math.ceil(near.length/6)),pk=Math.min(st.pk||0,pp-1),num=k=>match.filter(t=>t.kind===k).length;
+    const fit=tab==='auto'?rows.filter(t=>t.ok&&fitsFor(c.e,c.a,t.p,f,c.day)&&prefMatch(c.e,t,f,smap)):[],match=fit.filter(t=>sharedFor(c.e,[c.a,t.p],x,f,c.day).length),near=tab==='auto'?[...rows.filter(t=>t.kind==='spouse'&&adult(t.p)),...fit.filter(t=>t.kind!=='spouse'&&(t.kind!=='street'||f.picks.includes(t.p.id)))]:[],pp=Math.max(1,Math.ceil(near.length/6)),pk=Math.min(st.pk||0,pp-1),num=k=>match.filter(t=>t.kind===k).length;
     const list=st.game&&!no?party(c,st.game,ids):null,rs=Array.isArray(list)?rounds(c,st.game,list):null,n=st.picks?.length||0,over=rs&&n===3,hits=over?st.picks.filter((k,i)=>k===rs[i].best).length:0;
     const opt=(attr,val,checked,name,small='',off=false,pic='')=>'<label class="county-opt"><input type="checkbox" '+attr+(val===null?'':'="'+esc(val)+'"')+' '+(checked?'checked':'')+(off?' disabled':'')+'>'+pic+'<span>'+name+(small?'<small>'+small+'</small>':'')+'</span></label>';
     const fold=(id,name,brief,inner)=>'<details class="a5-free-fold" data-free-fold="'+id+'" '+(opened.includes(id)?'open':'')+'><summary><strong>'+name+'</strong><span>'+brief+'</span></summary><div>'+inner+'</div></details>';
     const pager=(attr,at,of)=>of>1?'<div class="a5-free-page"><button type="button" class="btn-subtle" '+attr+'="'+(at-1)+'" '+(at?'':'disabled')+'>上一页</button><span>'+(at+1)+' / '+of+'</span><button type="button" class="btn-subtle" '+attr+'="'+(at+1)+'" '+(at<of-1?'':'disabled')+'>下一页</button></div>':'';
-    const ordinary=Object.keys(window.M386ExperienceDetails.actLabels).slice(0,8),typeCard=k=>opt('data-free-type',k,mineTypes.has(k),typeName(k),(esc((/（([^（）]*)）$/.exec(D().preferenceLabels[k])||[])[1]||''))+(mineTypes.has(k)?' '+fit.filter(t=>range(c.e,t.p,x).has(k)&&shared(c.e,[c.a,t.p],x).includes(k)).length+' 位也接受':''));
+    const ordinary=Object.keys(window.M386ExperienceDetails.actLabels).slice(0,8),typeCard=k=>opt('data-free-type',k,mineTypes.has(k),typeName(k),(esc((/（([^（）]*)）$/.exec(D().preferenceLabels[k])||[])[1]||''))+(mineTypes.has(k)?' '+fit.filter(t=>sharedFor(c.e,[c.a,t.p],x,f,c.day).includes(k)).length+' 位也接受':''));
     const wayOn=Object.keys(WAYS).filter(k=>k!=='anon'&&f.ways[k]),kindOn=Object.keys(KINDS).filter(k=>f.kinds[k]).length+(f.ways.anon?1:0),mine=f.on&&f.who===c.a.id;
     const prefParts=[f.scenes.length?'街区 '+f.scenes.length:'',f.races.length?'人种 '+f.races.length:'',f.ages.length?'年龄 '+f.ages.length:''].filter(Boolean);
     const prefBrief=prefParts.length?prefParts.join(' · '):'不限';
     const sceneList=allSceneIds().map(id=>[id,window.GAME_CONFIG.SCENES[id]?.shortName||window.GAME_CONFIG.SCENES[id]?.name||id]);
     const typesPerText=f.typesPer===0?'全部':f.typesPer+' 种';
+    const persuadeText=f.persuade===0?'关闭（严格原条件）':f.persuade===100?'100% 总是愿意':'概率引导 '+f.persuade+'%';
     const partners=rows.filter(t=>t.kind==='spouse'&&adult(t.p));
     const spouseStatus=t=>{
       const m=t.row,b=t.p,v=window.SpouseIntimacy.view(c.e,m.id,c.a.id,m);
@@ -380,11 +398,14 @@
     const kindCount=k=>k!=='spouse'?num(k)+' 位合适':partners.length?
       '配偶 '+partners.length+' 位 · '+num(k)+' 位符合条件'+(partners.length===1?'<br>'+esc(partners[0].p.name)+' · '+esc(spouseStatus(partners[0])):''):'暂无配偶';
     const idleRunning=Boolean(window.A5AutoPlay?.isIdleRunning?.());
-    const auto=tab!=='auto'?'':'<section class="a5-free-auto"><div class="a5-free-state '+(mine?'is-on':'')+'"><div><strong>'+(mine?(idleRunning?'自由模式进行中':'自由模式开着（已暂停挂机）'):'自由模式关着')+'</strong><small>'+(f.times?'每天 '+f.times+' 次':'不限次数')+' · 每人随机 '+typesPerText+' · '+kindOn+' 类对象</small></div><div class="county-choices" style="margin:0">'+(mine?'<button type="button" class="'+(idleRunning?'btn-danger-subtle':'btn-jade')+'" data-free-idle>'+(idleRunning?'⏸ 暂停':'▶ 继续')+'</button>':'')+'<button type="button" class="'+(mine?'btn-subtle':'btn-primary')+'" data-free-on>'+(mine?'关闭':'开启')+'</button></div></div>'+
-      (f.on&&!mine?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.last>=0||f.stop?'<p class="a5-free-last">上个时段'+(f.last>=0?'结算 '+f.last+' 次':'')+(f.last>0?Object.entries(f.breakdown).filter(([,n])=>n).map(([k,n])=>' · '+WAYS[k].name+' '+n).join(''):'')+(f.stop?'：'+esc(f.stop):'')+'。</p>':'')+(mineTypes.size?'':'<p class="a5-free-last">还没有勾选接受的类型，自由模式不会进行。</p>')+
+    const PAUSE_SVG='<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
+    const PLAY_SVG='<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8l7.5 4.2L3 10.2z"/></svg>';
+    const auto=tab!=='auto'?'':'<section class="a5-free-auto"><div class="a5-free-state '+(mine?'is-on':'')+'"><div><strong>'+(mine?(idleRunning?'自由模式进行中':'自由模式开着（已暂停挂机）'):'自由模式关着')+'</strong><small>'+(f.times?'每天 '+f.times+' 次':'不限次数')+' · 每人随机 '+typesPerText+' · '+kindOn+' 类对象'+(f.persuade?' · 引导 '+f.persuade+'%':'')+'</small></div><div class="a5-free-state-actions">'+(mine?'<button type="button" class="'+(idleRunning?'btn-danger-subtle':'btn-jade')+'" data-free-idle>'+(idleRunning?PAUSE_SVG+'<span>暂停</span>':PLAY_SVG+'<span>继续</span>')+'</button>':'')+'<button type="button" class="'+(mine?'btn-subtle':'btn-primary')+'" data-free-on>'+(mine?'关闭':'开启')+'</button></div></div>'+
+      (f.on&&!mine?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.last>=0||f.stop?'<p class="a5-free-last">上个时段'+(f.last>=0?'结算 '+f.last+' 次':'')+(f.last>0?Object.entries(f.breakdown).filter(([,n])=>n).map(([k,n])=>' · '+WAYS[k].name+' '+n).join(''):'')+(f.stop?'：'+esc(f.stop):'')+'。'+(f.persuade===0&&f.stop&&f.stop.includes('没有合适')?' <button type="button" class="btn-subtle" data-free-persuade="60" style="min-height:30px;padding:2px 9px;font-size:12px;margin-left:4px;vertical-align:middle">开启 60% 概率引导</button>':'')+'</p>':'')+(mineTypes.size?'':'<p class="a5-free-last">还没有勾选接受的类型，自由模式不会进行。</p>')+
       '<p class="item-desc">开启后会自动推进时段并出现可拖动悬浮框（随时暂停/继续/调速）。每人每笔从共同接受类型里随机抽取 '+typesPerText+'（互动次数按人数 × 类型数累计，性交人次同一人一笔只计 1）。</p>'+
       fold('kinds','对象',kindOn+' 类'+(f.picks.length?' · 指定 '+f.picks.length+' 位':''),'<div class="a5-free-ways">'+Object.entries(KINDS).map(([k,v])=>opt('data-free-kind',k,f.kinds[k],v,kindCount(k))).join('')+opt('data-free-way','anon',f.ways.anon,'匿名者','共 '+f.totals.anon+' 次')+'</div>'+(partners.length>1?spouses:'')+'<p class="item-desc">没勾的类型不会自动发生。不勾「夫妻」，这段婚姻的每日自动恩爱也会停下。和第三者见面仍会按原规则降低夫妻恩爱值。</p>'+
         '<h4>指定人物（最多 '+PICKS+' 位）</h4><div class="a5-free-guests">'+(near.slice(pk*6,pk*6+6).map(t=>opt('data-free-pick',t.p.id,f.picks.includes(t.p.id),esc(t.p.name),t.kind==='spouse'?'配偶 · '+esc(spouseStatus(t)):KINDS[t.kind],t.kind==='spouse'&&!match.includes(t)&&!f.picks.includes(t.p.id),face(t.p))).join('')||'<p class="item-desc">暂时没有合适的熟人。</p>')+'</div>'+pager('data-free-pp',pk,pp)+opt('data-free-only',null,f.only,'只约指定的人','不勾则优先约他们'))+
+      fold('persuade','引导与概率',persuadeText,'<p class="item-desc">当遇到「没有合适又愿意、类型也对得上的人」时，开启概率引导可按设定概率说服平时保守、婉拒或类型不重合的成年对象参与（仍严格遵守满 18 岁与无亲缘禁忌）。</p><div class="county-choices" style="margin:6px 0">'+[[0,'关闭 (0%)'],[30,'轻度引导 (30%)'],[60,'中度引导 (60%)'],[100,'总是愿意 (100%)']].map(([v,lbl])=>'<button type="button" class="btn-subtle" data-free-persuade="'+v+'" aria-pressed="'+(f.persuade===v)+'">'+lbl+'</button>').join('')+'</div>')+
       fold('prefs','偏好筛选（街区 / 人种 / 年龄）',prefBrief,'<p class="item-desc">均可多选；不勾选代表不限。街区偏好主要筛选街上陌生人与场景约来源。</p>'+
         (prefParts.length?'<div class="county-choices" style="margin-bottom:6px"><button type="button" class="btn-subtle" data-free-pref-clear>清空全部偏好</button></div>':'')+
         '<h4>街区偏好（多选）</h4><div class="a5-free-types">'+sceneList.map(([id,name])=>opt('data-free-scene',id,f.scenes.includes(id),esc(name))).join('')+'</div>'+
@@ -438,6 +459,7 @@
     bind('[data-free-kind]','onchange',x=>set({kinds:{[x.dataset.freeKind]:x.checked}}));
     bind('[data-free-type]','onchange',x=>{const all=Object.keys(window.M386ExperienceDetails.preferenceLabels),k=x.dataset.freeType;done(window.M386ExperienceDetails.setRange(c.a.id,all.filter(v=>v===k?x.checked:window.M386ExperienceDetails.acceptsType(c.e,c.a.id,v))),keep());});
     bind('[data-free-types-per]','onclick',x=>set({typesPer:Number(x.dataset.freeTypesPer)}));
+    bind('[data-free-persuade]','onclick',x=>set({persuade:Number(x.dataset.freePersuade)}));
     bind('[data-free-scene]','onchange',x=>set({scenes:toggleList(f.scenes,x.dataset.freeScene,x.checked)}));
     bind('[data-free-race]','onchange',x=>set({races:toggleList(f.races,x.dataset.freeRace,x.checked)}));
     bind('[data-free-age]','onchange',x=>set({ages:toggleList(f.ages,x.dataset.freeAge,x.checked)}));

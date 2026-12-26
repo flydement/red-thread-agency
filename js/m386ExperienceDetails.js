@@ -227,9 +227,10 @@
     const plan=livePlans.get(e);
     return plan?.people.includes(id)?itemCount(plan.types):1;
   }
-  function withTypes(e,people,chosen,fn){
+  function withTypes(e,people,chosen,fn,opts){
     if(!people.every(adult))return fn();
-    const prev=livePlans.get(e),possible=commonTypes(e,people).filter(k=>people.some((a,i)=>
+    const prev=livePlans.get(e),base=opts?.relaxed?Object.keys(preferenceLabels).filter(k=>k!=='intoxication'):commonTypes(e,people);
+    const possible=base.filter(k=>people.some((a,i)=>
       people.slice(i+1).some(b=>canApply(a,b,k))));
     livePlans.set(e,{key:identity(people),people:people.map(p=>p.id),types:possible.filter(k=>chosen.includes(k))});
     try{return fn();}
