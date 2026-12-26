@@ -455,8 +455,9 @@
           onPair?.(a,b,completed);
         }
       }
-      const known=peerCount*BigInt(people.length-1),unknown=minus(total,known);
-      if(group)tally(x,'groupPeers',known+unknown);
+      const actMult=chosen&&chosen.length>1?BigInt(chosen.length):1n;
+      const known=peerCount*BigInt(people.length-1)*actMult,unknown=minus(total,known);
+      if(group)tally(x,'groupPeers',peerCount*BigInt(people.length-1)+unknown);
       if(unknown){
         addPeer(x,a,null,unknown);
         // The pawn counter records a completed generic activity, not the identity of its counterpart.

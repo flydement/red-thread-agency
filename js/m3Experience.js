@@ -151,8 +151,10 @@
     if(unique.size!==new Set(people.map(p=>p?.id)).size)return;
     const participants=[...unique.values()];
     if(window.M386ExperienceDetails?.healthBlock?.(e,participants,{activity,clubActCounts,force:asked===true&&activity!=='club'}))return;
-    // 累计互动次数与当场对象人数联动：多人场按实际经历的对象人次累计
-    const effectiveOccurrences=unique.size>1?Math.max(occurrences,perPeerOccurrences*(unique.size-1)):occurrences;
+    // 累计互动次数与当场对象人数和勾选类型数联动：按 参与对象数 × 类型数 累计；性交人次仍按每人每笔 1 计
+    const activeTypes=window.M386ExperienceDetails?.sceneTypes?.(e,participants)||[];
+    const typeMult=activeTypes.length>1?activeTypes.length:1;
+    const effectiveOccurrences=unique.size>1?Math.max(occurrences,perPeerOccurrences*(unique.size-1)*typeMult):occurrences;
     const increment=BigInt(effectiveOccurrences),peerIncrement=BigInt(perPeerOccurrences);
     const unprotected=window.A5Residents?window.A5Residents.unsafe(e,participants,asked):asked===true;
     const quality=window.M3115IntimacyQuality?.makeSession(e,participants,activity,occurrences);
