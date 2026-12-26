@@ -44,7 +44,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.deepEqual(o.guests,['pal','pal2','pal3']);
   assert.equal(o.home,false);
   assert.deepEqual(o.talked,[true,true,true,false]);
-  assert.equal(o.stayed[0],true);assert.equal(o.stayed[1],3);assert.equal(o.stayed[2],1);assert.equal(o.stayed[3],true);assert.equal(o.stayed[4],true);assert.equal(o.stayed[5],false);
+  assert.equal(o.stayed[0],true);assert.equal(o.stayed[1],3);assert.equal(o.stayed[2],3);assert.equal(o.stayed[3],true);assert.equal(o.stayed[4],true);assert.equal(o.stayed[5],false);
   assert.equal(o.pupil,false);assert.equal(o.minor,false);assert.equal(o.closed,false);assert.equal(o.open,true);
   assert.deepEqual(o.rollback,[false,true]);
   await page.evaluate(()=>{GameUI.closeModal?.();M3Desk.open('gather');});

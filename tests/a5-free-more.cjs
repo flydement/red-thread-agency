@@ -30,7 +30,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const run=(name,fn,add)=>{const was=count();let error='';try{fn();}catch(x){error=x.message;}o.runs[name]=[error,count()-was,add];};
    const ctx=()=>({day:e.state.day,a:N2.actor()});
    const dare=()=>{open('dare');guests('p0','p1');press('start');const rs=M.dareRounds(ctx(),['p0','p1']);return rs.map(r=>r.best||'truth');};
-   seed();run('dareStay',()=>{for(const k of dare())press('pick',k);press('end','stay');},1);
+   seed();run('dareStay',()=>{for(const k of dare())press('pick',k);press('end','stay');},2);
    seed();run('dareBye',()=>{for(const k of dare())press('pick',k);press('end','bye');},0);
    seed();run('dareCold',()=>{for(const k of dare())press('pick',k==='pass'?'truth':k==='truth'?'dare':'pass');if(all('[data-more=end]').some(x=>x.dataset.v==='stay'))throw Error('气氛不够也能留下');press('end','bye');},0);
    o.cheat=[F.finish('dare',['p2'],['me','p2'],{stay:true,picks:['pass','pass','pass','pass','pass'],heat:9}).ok,F.finish('dare',['p0'],['me','p0'],{stay:true}).ok];
@@ -39,7 +39,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    seed();run('roleTalk',()=>{role('shop','talk',[0,1,2]);if(all('[data-more=end]').length!==1)throw Error('界限没有守住');press('end','bye');o.bond=e.state.dating[0].affection;},0);
    o.limit=F.finish('role',['p1'],['me','p1'],{script:'shop',limit:'talk',picks:[0,1,2],stay:true}).msg;
    seed();run('roleStop',()=>{role('crew','stay',[1]);press('stop');if(rec()?.role)throw Error('喊停不该算做过');},0);
-   seed();run('blindStay',()=>{open('blind');guests('p0','p1','p2');press('start');if(all('[data-more=pick]').length)throw Error('没有先记习惯');press('ready');for(const id of M.blindGame(ctx(),['p0','p1','p2']).rounds)press('pick',id);press('end','stay');},1);
+   seed();run('blindStay',()=>{open('blind');guests('p0','p1','p2');press('start');if(all('[data-more=pick]').length)throw Error('没有先记习惯');press('ready');for(const id of M.blindGame(ctx(),['p0','p1','p2']).rounds)press('pick',id);press('end','stay');},3);
    seed();run('blindHabits',()=>{const g=M.blindGame(ctx(),['p0','p1','p2','p3']);if(new Set(Object.values(g.habit).map(x=>x[0])).size!==4)throw Error('习惯重复');},0);
    const write=()=>{open('wish');for(const k of ['letter','walk','slow'])one('[data-more-mine='+k+']').click();press('send');for(const x of all('[data-more-accept]').map(v=>v.dataset.moreAccept))one('[data-more-accept='+x+']').click();return press('write');};
    seed();run('wish',()=>{
@@ -51,7 +51,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    seed(s=>{s.dating=[];});o.alone=play('wish').disabled;
    seed(s=>{s.members[1].age=17;});o.minorMate=[play('wish').disabled,F.finish('dare',['young'],['me','young'],{picks:['truth','truth','truth','truth','truth']}).ok];
    const away=(s,p)=>{p.a5Trip={to:'sea',from:40,back:43,mate:'p0',log:[],night:0};};
-   for(const [k,add] of [['talk',0],['bath',0],['stay',1],['swap',1]]){seed(away);run('inn·'+k,()=>{open('inn');const cash=N2.profile('me').personalBalance;press('inn',k);if(cash-N2.profile('me').personalBalance!==120)throw Error('房费不对');nextDay();open('inn');press('morning');if(!play('inn').textContent.includes('住过了'))throw Error('还能再住');},add);}
+   for(const [k,add] of [['talk',0],['bath',0],['stay',1],['swap',2]]){seed(away);run('inn·'+k,()=>{open('inn');const cash=N2.profile('me').personalBalance;press('inn',k);if(cash-N2.profile('me').personalBalance!==120)throw Error('房费不对');nextDay();open('inn');press('morning');if(!play('inn').textContent.includes('住过了'))throw Error('还能再住');},add);}
    seed(away);const snap=()=>JSON.stringify([e.state.m36Experience,rec(),N2.profile('me').personalBalance]),was=snap(),w=e.writeLiveSave;e.writeLiveSave=()=>{throw Error('full');};
    o.rollback=[F.finish('inn',[],['me','p0'],{kind:'stay'}).ok,snap()===was];e.writeLiveSave=w;
    o.noConsent=F.finish('inn',[],['me'],{kind:'stay'}).ok;

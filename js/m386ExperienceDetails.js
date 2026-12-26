@@ -500,9 +500,10 @@
   }
   function legacyPersonTimes(e,id){
     let sum=aggregatePeople(e,id);
-    for(const qty of distinctPeers(e,id).values())sum+=qty;
-    const x=row(e,id)?.details386||{};
-    sum+=n(x.sources?.contest);
+    const x=row(e,id)?.details386||{},contest=n(x.sources?.contest);
+    // 大赛会给每位同场者各记 100，但整场只算 100 次：先扣掉同场部分，再加一次
+    for(const qty of distinctPeers(e,id).values())sum+=qty-min(contest,qty/100n*100n);
+    sum+=contest;
     const g=n(x.groups),dem=demRecorded(x);
     let out=sum>g?sum:g;
     return dem>out?dem:out;

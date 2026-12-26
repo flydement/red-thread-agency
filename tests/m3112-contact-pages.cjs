@@ -9,7 +9,7 @@ try{for(const [width,height] of [[320,760],[390,844],[844,390],[1280,900]]){
   const mk=(i)=>({id:'p'+i,age:25,name:'测试'+i,job:i===7?'工程师':'会计',gender:'F'}), a=mk(0);
   const people=Array.from({length:13},(_,i)=>mk(i+1)),scene={id:'park',name:'江边'},host=mk(-1);
   window.GameEngine={state:{marriages:[],dating:[],friends:[]}};
-  window.N2={actor:()=>a,known:id=>id==='p13',status:()=>'',rapport:()=>42,lookup:id=>people.find(q=>q.id===id),
+  window.N2={actor:()=>a,profile:()=>({}),isFavorite:()=>false,known:id=>id==='p13',status:()=>'',rapport:()=>42,lookup:id=>people.find(q=>q.id===id),
    openPeerProfile(ui,q){window.profileClicked=q.id;},contact(ui,q){window.chatClicked=q.id;}};
   window.N2Town={scene:()=>scene,host:()=>host,read:()=>({}),nearby:()=>[],job:p=>p.job};
   window.PortraitEngine={renderPortraitSVG:()=>'<svg width="36" height="36"></svg>'};

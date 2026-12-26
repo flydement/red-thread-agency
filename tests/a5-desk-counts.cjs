@@ -42,7 +42,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       assert.equal(gain(r,hand),'+1 次');
     }
     const multi=await play(['startMeet','multi'],'invite',{venue:'hotel',categories:['hand'],peerIds:['B','C','D']});
-    assert.equal(multi.A.hand,3);assert.equal(multi.A.desk.categoryCounts.hand,3);assert.equal(multi.A.desk.people,3);assert.equal(multi.A.actual,1);
+    assert.equal(multi.A.hand,3);assert.equal(multi.A.desk.categoryCounts.hand,3);assert.equal(multi.A.desk.people,3);assert.equal(multi.A.actual,3);assert.equal(multi.B.actual,3);
 
     const men=await play(['startMeet','private'],'invite',{venue:'hotel',categories:['vaginal'],peerIds:['D']});
     assert.equal(men.out.ok,false);
