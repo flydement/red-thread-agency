@@ -1723,6 +1723,7 @@
     loadExactPortrait,
     getAvatarCanvasImage,
     getPixelSpriteSpec,
+    nativeGlasses:id=>NATIVE_GLASSES_TEMPLATES.has(id),
     getTemplatesByGender,
     getStylingChoices,
     normalizeStyling,

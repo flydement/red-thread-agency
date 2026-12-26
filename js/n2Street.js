@@ -573,7 +573,10 @@
     confirmPurchase(ui,actor,trigger,{title:'韩式整容 · '+label+'立绘',cost:q.row.price,
       description:'仅更换立绘。确认前可预览，不扣款。',
       extraHtml:'<label class="n2-label m370-look-select">选择'+label+'立绘<select id="m370LookChoice">'+
-        '<option value="">请选择新立绘</option>'+q.candidates.map(p=>'<option value="'+safe(ui,p.id)+'">'+safe(ui,p.label)+'</option>').join('')+'</select></label>'+
+        '<option value="">请选择新立绘</option>'+q.candidates.map(p=>'<option value="'+safe(ui,p.id)+'">'+safe(ui,p.label.includes(p.code)?p.label:p.code+' · '+p.label)+'</option>').join('')+'</select></label>'+
+        '<div class="county-choices" data-gallery><input aria-label="搜索立绘" placeholder="编号或名称，如 F044" type="search" style="width:100%;min-width:0">'+
+        '<select aria-label="立绘分类"><option>全部</option><option>收藏</option><option>最近使用</option><option>眼镜</option><option>盘发</option><option>长发</option><option>暖色</option><option>冷色</option><option>深色</option><option>浅色</option></select>'+
+        '<button type="button" class="btn-subtle" data-star disabled>收藏</button></div>'+
         '<div class="m370-look-pager" id="m370LookPager">'+
           '<div class="m370-look-thumbs" id="m370LookThumbs" role="listbox" aria-label="'+label+'立绘小图"></div>'+
           '<div class="m370-look-pagebar">'+
@@ -591,11 +594,14 @@
         const prevBtn=dialog.querySelector('#m370LookPrev'),nextBtn=dialog.querySelector('#m370LookNext');
         const pageSize=8;
         let page=0,revision=0;
-        const pageCount=()=>Math.max(1,Math.ceil(q.candidates.length/pageSize));
+        const gallery=dialog.querySelector('[data-gallery]'),search=gallery.querySelector('input'),filter=gallery.querySelector('select'),star=gallery.querySelector('button');
+        const owner=profile(actor),recent=owner.recentLooks||[];
+        let filtered=q.candidates;
+        const pageCount=()=>Math.max(1,Math.ceil(filtered.length/pageSize));
         const renderThumbs=()=>{
           const pages=pageCount();
           page=Math.max(0,Math.min(page,pages-1));
-          const slice=q.candidates.slice(page*pageSize,page*pageSize+pageSize);
+          const slice=filtered.slice(page*pageSize,page*pageSize+pageSize);
           thumbs.replaceChildren(...slice.map(choice=>{
             const btn=document.createElement('button');
             btn.type='button';btn.className='m370-look-thumb';btn.dataset.makeoverThumb=choice.id;
@@ -604,7 +610,7 @@
             const box=document.createElement('input');
             box.type='checkbox';box.tabIndex=-1;box.checked=select.value===choice.id;box.setAttribute('aria-hidden','true');
             const artBox=document.createElement('span');artBox.className='m370-look-thumb-art';artBox.innerHTML=art(choice.id);
-            const name=document.createElement('span');name.className='m370-look-thumb-name';name.textContent=choice.label;
+            const name=document.createElement('span');name.className='m370-look-thumb-name';name.textContent=choice.label.includes(choice.code)?choice.label:choice.code+' · '+choice.label;
             btn.append(box,artBox,name);
             btn.addEventListener('click',()=>{
               select.value=choice.id;
@@ -613,7 +619,7 @@
             });
             return btn;
           }));
-          pageLabel.textContent='第 '+(page+1)+' / '+pages+' 页 · 每页 '+pageSize+' 张 · 共 '+q.candidates.length+' 张';
+          pageLabel.textContent='第 '+(page+1)+' / '+pages+' 页 · 每页 '+pageSize+' 张 · 共 '+filtered.length+' 张';
           prevBtn.disabled=page<=0;nextBtn.disabled=page>=pages-1;
         };
         prevBtn.addEventListener('click',()=>{page-=1;renderThumbs();});
@@ -647,7 +653,30 @@
           retryButton.type='button';retryButton.className='btn-subtle';retryButton.textContent='重试加载';
           retryButton.addEventListener('click',()=>update(true));preview.append(retryButton);
         };
-        select.addEventListener('change',()=>{update();renderThumbs();});
+        function refresh(){
+          const fav=owner.favoriteLooks||[],term=search.value.trim().toLowerCase();
+          filtered=q.candidates.filter(x=>(x.code+' '+x.label).toLowerCase().includes(term)&&
+            (filter.value==='全部'||filter.value===x.tone||
+             ({收藏:fav.includes(x.id),最近使用:recent.includes(x.id),眼镜:x.glasses,盘发:x.hair==='bun',长发:x.hair==='long'})[filter.value]));
+          if(filter.value==='最近使用')filtered.sort((x,y)=>recent.indexOf(x.id)-recent.indexOf(y.id));
+          const visible=new Set(filtered.map(x=>x.id));
+          for(const option of select.options)option.hidden=!!option.value&&!visible.has(option.value);
+          star.disabled=!select.value;star.textContent=fav.includes(select.value)?'取消收藏':'收藏';
+          page=Math.max(0,Math.floor(filtered.findIndex(x=>x.id===select.value)/pageSize));
+          renderThumbs();
+        }
+        search.oninput=filter.onchange=()=>{select.value='';update();refresh();};
+        star.onclick=()=>{
+          if(!sameActor(actor)||profile(actor)!==owner||!select.value)return;
+          const id=select.value,items=new Set(owner.favoriteLooks||[]);
+          if(items.has(id))items.delete(id);else items.add(id);
+          const result=window.M3VenueInvites.saveAction(window.GameEngine,()=>{
+            owner.favoriteLooks=[...items];return {ok:true};
+          },'收藏未保存。');
+          if(!result.ok)ui.toast?.(result.msg,'warn');
+          refresh();
+        };
+        select.addEventListener('change',()=>{update();refresh();});
         renderThumbs();update();
       },
       validate:()=>{const live=service.preview(actor,q.row.key);return !live.ok?live.msg:

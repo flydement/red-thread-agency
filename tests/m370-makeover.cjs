@@ -40,6 +40,17 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    assert(await btn('beauty-confirm').isDisabled());
    const female=await select.locator('option:not([value=""])').evaluateAll(ns=>ns.map(n=>n.value));
    assert(female.length>1&&female.every(x=>x.startsWith('f_')&&x!==f.look));
+   if(female.includes('f_m363_reference_01')){
+     const search=dlg.locator('[data-gallery] input');
+     await search.fill('F044');
+     assert.equal(await dlg.locator('[data-makeover-thumb]').count(),1);
+     await dlg.locator('[data-makeover-thumb=f_m363_reference_01]').click();
+     await dlg.locator('[data-star]').click();
+     await search.fill('');
+     await dlg.locator('[data-gallery] select').selectOption({label:'收藏'});
+     assert.equal(await dlg.locator('[data-makeover-thumb=f_m363_reference_01]').count(),1);
+     await dlg.locator('[data-gallery] select').selectOption({label:'全部'});
+   }
    await select.selectOption(female[0]);
    await p.waitForFunction(()=>document.querySelector('#m370LookPreview img')?.naturalWidth===360);
    assert(await dlg.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
