@@ -497,6 +497,7 @@
       </details>${tab.id==='daily'?'':navButton(tabs[0],tab)}</nav>`;
   }
   function open(id='population') {
+    window.A5View?.sync();
     ui.setUtilityMore(false);
     const c=context(),tabs=available(c),tab=tabs.find(p=>p.id===id)||tabs[0];
     ui.openStandardModal({title:c.actorId?'个人工作台':'县城总览',viewKey:'m3Board-'+tab.id,body:`<section id="m3Board" class="r4101-board">

@@ -96,6 +96,10 @@
     ['round','回合'],['after','事后'],['letter','来信'],['career','披露'],['goal','目标'],['collect','收集']
   ];
   let safeTable=false,activeTab='home',activeGroup='daily',lastNote='',noteAt=0,collectFilter='claimable',collectPage=0,collectSeen=false;
+  window.A5View?.onChange(()=>{
+    safeTable=false;activeTab='home';activeGroup='daily';lastNote='';noteAt=0;
+    collectFilter='claimable';collectPage=0;collectSeen=false;
+  });
   const COLLECT_PAGE=8;
   const groups=[
     ['daily','日常',['home','will']],
@@ -1035,6 +1039,7 @@
   }
   function render(root){
     if(!root)return;
+    window.A5View?.sync();
     const a=actor();
     if(!a){root.innerHTML='<p class="item-desc">请先选择居民。</p>';return;}
     if(!adultsOn()){root.innerHTML='<p class="item-desc">开启成人关系与家庭剧情后，满 18 岁可使用安排台。</p>';return;}
@@ -1057,6 +1062,7 @@
       <p class="a5-feedback" id="a5DeskFeedback" role="status">${Date.now()-noteAt<8000?esc(lastNote):''}</p>
     </section>`;
     if(typeof root.querySelectorAll!=='function')return;
+    window.A5View?.guard(root.querySelector('.a5-desk'),()=>visible());
     const feedback=msg=>{lastNote=msg||'';noteAt=Date.now();const el=root.querySelector('#a5DeskFeedback');if(el)el.textContent=lastNote;};
     const rerender=()=>render(root);
     root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{lastNote='';setGroup(btn.dataset.a5Group);rerender();});

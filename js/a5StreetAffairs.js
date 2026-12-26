@@ -93,6 +93,7 @@
   }
 
   let lead='',at='',mate='',last=null;
+  window.A5View?.onChange(()=>{lead=at=mate='';last=null;});
   const esc=x=>window.GameUI.escapeAttr(String(x));
   function render(body){
     const e=E(),list=T().leads(e),result=M().resultMarkup(last);

@@ -206,8 +206,7 @@
       (list.length?LOOK.search('data-gather-find',word,esc):'')+'<div data-gather-list>'+listOf(word,page)+'</div>'+
       LOOK.seg('data-gather-play','怎么过',Object.entries(PLAYS).map(([id,p])=>[id,p.name,p.note]),play,esc)+'<div class="a5-gather-main">'+main+'</div>'))+
       '<p class="item-desc">办过 '+c.r.total+' 场，一起留下 '+c.r.stays+' 次。留下才会记经历，夜谈只加熟悉度。</p></section>';
-    const live=()=>{const v=view();return body.isConnected&&v&&v.day===c.day&&v.a.id===c.a.id;};
-    const bind=(q,ev,fn)=>{for(const x of body.querySelectorAll(q))x[ev]=()=>{if(live())fn(x);};};
+    const bind=window.A5View.controls(body,available);
     const next=(extra={})=>render(body,ui,'',{scene,ids,play,page:st.page,find:st.find,picks:st.picks,stayIds:st.stayIds,...extra});
     bind('[data-gather-open]','onclick',()=>next({menu:!menu}));
     bind('[data-gather-scene]','onclick',x=>next({scene:x.dataset.gatherScene,picks:[]}));

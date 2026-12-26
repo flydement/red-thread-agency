@@ -174,6 +174,7 @@
   }
 
   let lead='',last=null;
+  window.A5View?.onChange(()=>{lead='';last=null;});
   function render(body){
     const e=E(),ui=window.GameUI,M=window.M3AdultMoments,esc=x=>ui.escapeAttr(String(x)),list=leads(e),result=M.resultMarkup(last);
     if(!list.length){

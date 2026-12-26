@@ -257,7 +257,15 @@
     body.querySelectorAll('[data-m3249-story]').forEach(b=>b.onclick=()=>run('story',b.dataset.m3249Story,Number(b.dataset.choice)));
   }
   let mode='';
+  window.A5View?.onChange(()=>{mode='';selected='';last=null;openGame='';part='flirt';});
   function render(body){
+    window.A5View?.guard(body,()=>!window.N2?.selectedId?.()||grown(window.N2.actor()),event=>{
+      const tab=event.target.closest('[data-a5m-part]')?.dataset.a5mPart;
+      if(event.type!=='click'||!enabled(E())||!PARTS.some(([id])=>id===tab))return false;
+      mode='pairs';part=tab;last=null;openGame='';
+      render(body);
+      return true;
+    });
     const e=E(),actor=window.N2?.actor?.();
     if(window.N2?.selectedId?.()&&!grown(actor)){
       body.innerHTML='<section class="a5m-card" id="m3249Moments"><h3>夜话</h3><p>这个人物还不能使用夜话。</p></section>';return;

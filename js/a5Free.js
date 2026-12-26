@@ -364,7 +364,7 @@
   const summary=()=>{const c=view();if(!c)return '';const f=config(c.e);return f.on&&c.e.isSandbox()?'自由模式开着':c.r.day===c.day?'今晚办过派对了':'派对小游戏'+(c.e.isSandbox()?' · 自由模式':'');};
   const render=(...args)=>N().withRoster(()=>draw(...args));
   function draw(body,ui,note='',st={}){
-    const c=view(),esc=ui.escapeAttr,s=E().state;if(!c){body.innerHTML='<p>'+gate(c)+'</p>';return;}
+    const c=view(),esc=ui.escapeAttr;if(!c){body.innerHTML='<p>'+gate(c)+'</p>';return;}
     const f=config(c.e),box=c.e.isSandbox(),no=gate(c),rows=ties(c.e,c.a),kindOf=new Map(rows.map(t=>[t.p.id,t.kind])),every=guests(c).sort((a,b)=>Number(kindOf.get(b.id)==='spouse')-Number(kindOf.get(a.id)==='spouse')),seen=[...new Set(every.map(p=>kindOf.get(p.id)))],show=seen.includes(st.show)?st.show:'';
     const countryOf=p=>String(p.nationality||'').trim()||'中国';
     const hasForeign=every.some(p=>countryOf(p)!=='中国'),ctry=st.country==='__foreign__'&&hasForeign?st.country:'';
@@ -455,9 +455,8 @@
       '<div class="a5-tg-list a5-party-go"><button type="button" data-party-game="'+want+'" '+(ids.length<GAMES[want].need||ids.length>5?'disabled':'')+'><strong>开始'+GAMES[want].name+'</strong><small>'+(ids.length<GAMES[want].need?'至少 '+GAMES[want].need+' 位客人':'已选 '+ids.length+' 位客人')+'</small></button></div>';
     const tabs=!box?'':'<div class="a5-free-tabs" role="group" aria-label="自由之夜">'+[['party','派对小游戏'],['auto','自由模式'+(f.on?' · 开':'')]].map(([k,v])=>'<button type="button" data-free-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</div>';
     body.innerHTML='<section class="a5-free">'+tabs+(tab==='party'?spouses:'')+'<p role="status" data-free-msg>'+esc(note)+'</p>'+(tab==='auto'?auto:'<h3>派对小游戏</h3>'+play+'<p class="item-desc">办过 '+c.r.total+' 场，一起留下 '+c.r.stays+' 次。每个人都满 18 岁，都是自己愿意来的。</p>')+'</section>';
-    const live=()=>{const v=view();return body.isConnected&&v&&E().state===s&&v.day===c.day&&v.a.id===c.a.id;};
-    const liveAnyDay=()=>{const v=view();return body.isConnected&&v&&E().state===s&&v.a.id===c.a.id;};
-    const bind=(q,ev,fn)=>{for(const x of body.querySelectorAll(q))x[ev]=()=>{if(live())fn(x);};};
+    const stillHere=window.A5View.capture();
+    const bind=window.A5View.controls(body,available);
     const done=(r,next={})=>{if(r.ok)ui.renderAll();render(body,ui,r.msg,next);};
     const keepParty=(extra={})=>({tab,page:st.page,show,country:ctry,find:st.find,ids,...extra});
     const people=()=>{
@@ -507,7 +506,7 @@
     bind('[data-party-game]','onclick',x=>{const r=party(c,x.dataset.partyGame,ids);if(typeof r==='string')return render(body,ui,r,keepParty());try{localStorage.setItem('a5.free.lastGuests',JSON.stringify(ids));}catch{}render(body,ui,'',{tab,ids,game:x.dataset.partyGame,picks:[]});});
     bind('[data-party-pick]','onclick',x=>render(body,ui,x.dataset.partyPick===rs[n].best?'说到了心坎上，大家靠得更近了。':'有点冷场，不过很快又笑开了。',{...st,ids,picks:[...st.picks,x.dataset.partyPick]}));
     bind('[data-party-end]','onclick',x=>done(finish(st.game,ids,st.picks,x.dataset.partyEnd==='stay'),{tab}));
-    const refreshFree=()=>{if(liveAnyDay())render(body,ui,'',keep());};
+    const refreshFree=()=>{if(body.isConnected&&stillHere(true)&&available())render(body,ui,'',keep());};
     bind('[data-free-idle]','onclick',()=>{
       if(window.A5AutoPlay?.isIdleRunning?.()){
         window.A5AutoPlay.stopIdle();

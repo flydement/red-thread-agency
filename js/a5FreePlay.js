@@ -498,6 +498,7 @@
   const SIZE=8,face=p=>window.A5Free?.face?.(p)||'';
   // 别的页面可以指定下一次打开时选中哪种玩法。
   let wanted='';
+  window.A5View?.onChange(()=>{wanted='';});
   const focus=play=>{wanted=Object.hasOwn(PLAYS,play)?play:'';};
   function render(body,ui,note='',state={}){
     if(wanted){state={play:wanted,...state};wanted='';}
@@ -510,8 +511,7 @@
     const used=c.r.intimateDay===c.day,partner=partnerOf(c);
     const top='<p role="status" data-freeplay-msg>'+esc(note)+'</p>';
     const go=(extra={},msg='')=>render(body,ui,msg,{...st,...extra});
-    const live=()=>{const v=view();return body.isConnected&&v&&v.day===c.day&&v.e.state.period===c.e.state.period&&v.a.id===c.a.id;};
-    const bind=(q,ev,fn)=>{for(const x of body.querySelectorAll(q))x[ev]=()=>{if(live())fn(x);else render(body,ui,'时间或人物变了，请重新选择。');};};
+    const bind=window.A5View.controls(body,available);
     const up=()=>{const box=body.closest('.r4-standard-modal-body'),m=body.querySelector('.a5-freeplay');if(box&&m)box.scrollTop+=m.getBoundingClientRect().top-box.getBoundingClientRect().top-10;};
     const all=Object.fromEntries(Object.keys(PLAYS).map(id=>[id,stage(c,id,st)])),ids=GROUPS.flatMap(g=>g[1]);
     const going=ids.filter(id=>all[id].wait||all[id].going||id==='late'&&lateOf(c));

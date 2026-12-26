@@ -126,6 +126,7 @@
   }
 
   let lead='',at='',mate='',last=null,view='watch',star='',met='';
+  window.A5View?.onChange(()=>{lead=at=mate=star=met='';last=null;view='watch';});
   const esc=x=>window.GameUI.escapeAttr(String(x));
   function render(body){
     const fixed=Boolean(body.closest('#a5ShowHost'));
@@ -176,6 +177,7 @@
     const ui=window.GameUI;at=id;view=mode==='perform'?'perform':'watch';last=null;star=met='';lead=window.N2?.selectedId?.()||lead;
     ui.openModal('<section class="n2-street-panel" id="a5ShowHost"><header class="n2-street-top"><h2 class="section-heading">'+esc(label(runOf(E(),lead)?.show||id))+'</h2><button class="btn-subtle" type="button" data-a5w-back>返回</button></header><div data-a5w-body></div></section>','n2-street-modal');
     const root=document.getElementById('a5ShowHost');
+    window.A5View?.guard(root,()=>window.A5AdultDesk.visible());
     root.querySelector('[data-a5w-back]').onclick=()=>back?back():ui.closeModal();
     render(root.querySelector('[data-a5w-body]'));
   }

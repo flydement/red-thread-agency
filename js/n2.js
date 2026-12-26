@@ -1699,6 +1699,7 @@
     return originalManage.apply(this,args);
   };
   ui.renderActiveTab=function(...args){
+    window.A5View?.sync();
     if(!selectedId())return originalActive.apply(this,args);
     if(actor())return withDirectory(()=>personal(this));
     const el=document.getElementById('pane-'+this.activeTab);

@@ -212,6 +212,11 @@
   let venuePath='',venuePicked=[],venueMode='';
   const pickSel={peer:'',meet:[],interact:[],share:[],own:[],other:[]};
   let lastNote='';
+  window.A5View?.onChange(()=>{
+    venuePick='';pickPage=0;roundGroup='';interactSection='';
+    meetVenue='';meetCats=[];meetStage=1;venuePath='';venuePicked=[];venueMode='';lastNote='';
+    Object.assign(pickSel,{peer:'',meet:[],interact:[],share:[],own:[],other:[]});
+  });
   function setRoundGroup(id){lastNote='';roundGroup=typeof id==='string'?id:'';interactSection='';pickPage=0;}
   function setInteractSection(id){interactSection=typeof id==='string'?id:'';pickPage=0;}
   function portrait(p){
