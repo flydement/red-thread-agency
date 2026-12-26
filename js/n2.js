@@ -1576,11 +1576,12 @@
           <div class="county-choices"><button class="btn-subtle" data-n2-street type="button">临江县商业街</button></div></div>`;
       }else{
         const today=personalToday(p);
-        content=todayStrip(ui,a,today)+'<div data-a5-pins></div>'+desk.home(ui,a,today)+lifeHub(ui,a)+'<div data-r483-panel></div>';
+        content=todayStrip(ui,a,today)+(window.A5Evening?.markup()||'')+'<div data-a5-pins></div>'+desk.home(ui,a,today)+lifeHub(ui,a)+'<div data-r483-panel></div>';
       }
       el.innerHTML=`<section class="n2-panel n2-town">${content}</section>`;
       desk.bind(ui,el,a);
       window.A5Finder?.mount(el);
+      window.A5Evening?.bind(el);
       window.R4QuickActions?.mount(el.querySelector('[data-r483-panel]'),ui);
     }
     el.querySelectorAll('[data-n2-profile]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const q=lookup(b.dataset.n2Profile);if(q)openPeerProfile(ui,q);});

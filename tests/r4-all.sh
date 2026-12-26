@@ -49,6 +49,7 @@ node tests/a5-idle-load.cjs
 node tests/a5-frame.cjs
 node tests/a5-brief.cjs
 node tests/a5-view.cjs
+node tests/a5-evening.cjs
 node tests/n2-role-wallet.cjs
 node tests/m333-tea-table.cjs
 node tests/m334-tea-evenings.cjs

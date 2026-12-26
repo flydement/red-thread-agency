@@ -23,6 +23,7 @@
       for(const [id,label,words] of [['clinic','华佗诊所','治疗 健康 护理'],['hongxing','红星饭店','吃饭 补充精力'],['bathhouse','东北澡堂子','整洁 洗澡']]){
         add(id,label,home,words,()=>window.N2Street.openShop(ui,id));
       }
+      if(c.adult)add('evening','今晚与后续','感情与夜晚','待续 回合 继续 未完成 约定',()=>window.A5Evening.open());
       if(c.adult)manage('a5-desk','安排台','成人 互动 场次 待续 日程','感情与夜晚');
       manage('radio','八卦电台','街坊 传闻');
     }else{

@@ -346,7 +346,7 @@
 
     // A jump from outside the desk should land on the requested content,
     // after renderActiveTab has restored the previous reading position.
-    navigateDesk(tab,section='todo') {
+    navigateDesk(tab,section='todo',selector='') {
       const context=window.M3Desk.context();
       this.manageSubTab=section;
       this.setTab(tab);
@@ -359,8 +359,11 @@
           scrollTo({top:Math.max(0,scrollY+panel.getBoundingClientRect().top-offset-6),behavior:'instant'});
         }
         const active=document.getElementById('pane-'+tab);
-        active.tabIndex=-1;
-        active.focus({preventScroll:true});
+        const target=selector&&active.querySelector(selector);
+        const destination=target||active;
+        if(!destination.matches('button,input,select,a[href],summary'))destination.tabIndex=-1;
+        destination.focus({preventScroll:true});
+        if(target)target.scrollIntoView({block:'start',behavior:'instant'});
       });
     },
 

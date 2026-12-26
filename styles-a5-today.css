@@ -96,3 +96,91 @@
   .a5-pin-nav button {font-size:12px;padding:4px 7px}
   .desk-panel .a5-today {padding:8px}
 }
+
+/* Upcoming activity is private to the selected resident. */
+.a5-evening {
+  border:1px solid #d6ccd8;
+  border-radius:13px;
+  background:#fffcfa;
+  overflow:hidden;
+  box-shadow:var(--a5-shadow);
+  margin-bottom:10px;
+  container-type:inline-size;
+}
+.a5-eve-head {
+  display:flex;
+  align-items:stretch;
+  background:linear-gradient(115deg,#343c57,#504362);
+}
+.a5-eve-head button {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  font:600 14px/1.35 var(--font-sans);
+  color:#fffaf5;
+  border:0;
+  padding:6px 11px;
+  background:none;
+  min-height:46px;
+  min-width:0;
+  text-align:left;
+  cursor:pointer;
+}
+.a5-eve-head .a5-symbol {color:#f6d7a4;width:20px;height:20px}
+.a5-eve-head [data-evening-toggle] {flex:auto;white-space:nowrap}
+.a5-eve-head [data-evening-toggle]::after {
+  content:"";
+  width:6px;
+  height:6px;
+  border:solid #eadfe8;
+  border-width:0 1.5px 1.5px 0;
+  margin:-3px 0 0 2px;
+  transform:rotate(45deg);
+}
+.a5-eve-head [aria-expanded=true]::after {transform:rotate(225deg);margin-top:3px}
+.a5-eve-head button span {
+  min-width:19px;
+  padding:1px 4px;
+  border-radius:7px;
+  background:#ffe2ad;
+  color:#493446;
+  font-size:12px;
+  text-align:center;
+}
+.a5-eve-head [data-evening-next] {color:#ffe5b6;font-size:13px;justify-content:flex-end;max-width:48%;text-align:right}
+.a5-eve-head button:focus-visible {outline-offset:-3px}
+#a5EveningBody {padding:0 10px 10px}
+#a5EveningBody h3 {margin:10px 0 6px;font-size:15px;color:#53425a}
+#a5EveningBody>div {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));
+  gap:6px;
+}
+#a5EveningBody .a5-eve-plays,#a5EveningBody .a5-eve-ledgers {grid-template-columns:repeat(2,minmax(0,1fr))}
+@container(min-width:400px) {
+  #a5EveningBody .a5-eve-plays {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #a5EveningBody .a5-eve-ledgers {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+#a5EveningBody button {
+  border:1px solid #dbd2db;
+  padding:6px;
+  min-width:0;
+  min-height:44px;
+  border-radius:9px;
+  background:#fff;
+  font-size:14px;
+  font-weight:600;
+  color:#463d56;
+  cursor:pointer;
+}
+#a5EveningBody .a5-eve-pending button {background:#f3edf6;text-align:left;padding:8px}
+#a5EveningBody button small {display:block;font-size:12px;color:#64556e;font-weight:500}
+@media(max-width:370px){
+  .a5-eve-head button {gap:5px;font-size:13px;padding:5px 8px}
+  .a5-eve-head [data-evening-next] {max-width:40%;font-size:12px}
+  #a5EveningBody {padding-inline:7px}
+}
+@media(hover:hover){
+  #a5EveningBody button:hover {background:#eae1ee;border-color:#a99aaf}
+  .a5-eve-head button:hover {background:#ffffff15}
+}

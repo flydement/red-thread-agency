@@ -279,5 +279,11 @@
     if(key==='morning')return {ids:[],who:[mate],extra:{step:'morning'}};
     return {ids:v==='swap'?[st.other]:[],who:v==='swap'?[mate,st.other]:[mate],extra:{kind:v}};
   }
-  window.A5FreeMore=Object.freeze({PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  // Home needs only the status. Keep partner names and selections in the play itself.
+  function continuing(c,id){
+    if(id==='wish')return Boolean(wishOf(c));
+    if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
+    return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
+  }
+  window.A5FreeMore=Object.freeze({continuing,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();

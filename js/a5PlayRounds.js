@@ -1233,7 +1233,8 @@
     for(const k of aftermathKeys)if(r[k])r[k]={...r[k],pending:false};
   }
   function pendingFollow(){
-    return (read().followups||[]).filter(f=>f&&f.done!==true&&f.due<=S().day);
+    const rows=read().followups;
+    return Array.isArray(rows)?rows.filter(f=>f&&f.done!==true&&f.due<=S().day):[];
   }
   function startFollow(){
     const block=gate('follow');if(block)return bad(block);

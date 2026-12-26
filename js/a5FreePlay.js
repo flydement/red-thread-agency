@@ -401,6 +401,21 @@
 
   // ---- 界面 ----
   const GROUPS=[['今晚就能开',['night','theatre','anon','move','companion','tea','morning','trip']],['中途打断',['doorbell','walls','checkout','rainstay','phonecall','rewrite','watchturn','exseat','restart','clash','expose']],['要分几天',['street','late']],...(window.A5FreeMore?[['慢慢玩',Object.keys(window.A5FreeMore.PLAYS)]]:[])];
+  const playIds=GROUPS.flatMap(g=>g[1]);
+  function continuations(c=view()){
+    if(!c)return [];
+    const rows=[];
+    for(const id of playIds){
+      const hold=HOLDS[id]&&pending(c,id);
+      const late=id==='late'&&lateOf(c);
+      const more=!RUN[id]&&!once(c,id)&&window.A5FreeMore?.continuing(c,id);
+      if(!hold&&!late&&!more)continue;
+      const due=hold?.phase==='later'?hold.day:late?late.day+1:0;
+      const note=due>c.day?'第 '+due+' 天赴约':hold?'等你重新确认':late?'查看到场情况':'继续上次的安排';
+      rows.push({id,label:PLAYS[id].name,note,later:due>c.day});
+    }
+    return rows;
+  }
   const names=ids=>ids.map(id=>person(id)?.name||'已离开的人').join('、');
   // 一种玩法此刻的样子：why 不能开的原因；pick 需要勾人；seat 可选伴侣位置；select 需要指定一人；
   // tick 可勾的名单（中途离开或已到场）；acts 可按的选择。acts 的 ids 是请求确认的人，send 是交给规则的人（默认相同）。
@@ -502,7 +517,7 @@
   const focus=play=>{wanted=Object.hasOwn(PLAYS,play)?play:'';};
   function render(body,ui,note='',state={}){
     if(wanted){state={play:wanted,...state};wanted='';}
-    return N().withRoster(()=>draw(body,ui,note,state));}
+    return N().withDirectory(()=>draw(body,ui,note,state));}
   function draw(body,ui,note,state){
     const c=view(),esc=ui.escapeAttr;
     if(!c){body.innerHTML='<p>自由场须本人年满 18 岁、开启成人剧情，并且可以参加成人玩法。</p>';return;}
@@ -513,8 +528,8 @@
     const go=(extra={},msg='')=>render(body,ui,msg,{...st,...extra});
     const bind=window.A5View.controls(body,available);
     const up=()=>{const box=body.closest('.r4-standard-modal-body'),m=body.querySelector('.a5-freeplay');if(box&&m)box.scrollTop+=m.getBoundingClientRect().top-box.getBoundingClientRect().top-10;};
-    const all=Object.fromEntries(Object.keys(PLAYS).map(id=>[id,stage(c,id,st)])),ids=GROUPS.flatMap(g=>g[1]);
-    const going=ids.filter(id=>all[id].wait||all[id].going||id==='late'&&lateOf(c));
+    const all=Object.fromEntries(Object.keys(PLAYS).map(id=>[id,stage(c,id,st)])),ids=playIds;
+    const going=continuations(c).map(row=>row.id);
     if(!PLAYS[st.play])st.play=going.find(id=>!all[id].going)||ids.find(id=>!all[id].why)||ids[0];
     const tab=st.tab<0?GROUPS.findIndex(g=>g[1].includes(st.play)):st.tab;
     const chooser=going.filter(id=>id!==st.play).map(id=>'<button type="button" class="a5-play-held" data-freeplay-held="'+id+'"><strong>'+PLAYS[id].name+' · 继续</strong><small>'+esc(all[id].text)+'</small></button>').join('')+
@@ -608,5 +623,5 @@
       render(body,ui,r.msg,r.ok?{play:st.play}:st);up();
     });
   }
-  window.A5FreePlay=Object.freeze({PLAYS,available,summary,finish,render,free,focus});
+  window.A5FreePlay=Object.freeze({PLAYS,available,summary,continuations:()=>continuations(),finish,render,free,focus});
 })();
