@@ -17,6 +17,7 @@
     housing: true,
     social: true,
     tasks: true,
+    free: false,
     reserveCash: 500,
     maxChildren: 2,
     divorceThreshold: 25
@@ -41,6 +42,7 @@
       housing: raw.housing !== false,
       social: raw.social !== false,
       tasks: raw.tasks !== false,
+      free: raw.free === true,
       reserveCash: num(raw.reserveCash, 0, 1000000, DEFAULT.reserveCash),
       maxChildren: num(raw.maxChildren, 1, 4, DEFAULT.maxChildren),
       divorceThreshold: num(raw.divorceThreshold, 0, 60, DEFAULT.divorceThreshold),
@@ -65,6 +67,7 @@
   }
 
   function enableAll(on = true, e = E()) {
+    const cur = config(e);
     return setup({
       enabled: on,
       work: true,
@@ -73,7 +76,11 @@
       marry: true,
       children: true,
       divorce: true,
-      care: true
+      care: true,
+      housing: true,
+      social: true,
+      tasks: true,
+      free: cur.free
     }, e);
   }
 
@@ -640,6 +647,13 @@
       return;
     }
     const c = config(e), running = isIdleRunning();
+    const canFree = Boolean(e.isSandbox?.() && window.A5Free?.available?.());
+    const syncFreeMode = on => {
+      if (!canFree) return null;
+      if (on && !freeActive(e)) return window.A5Free.setup({ on: true });
+      if (!on && freeActive(e)) return window.A5Free.setup({ on: false });
+      return { ok: true };
+    };
     const toggles = [
       ['work', '工作与晋升', '自动执勤、晋升与空置房挂牌'],
       ['study', '学历进修', '到期自动结业并续报学科'],
@@ -650,9 +664,10 @@
       ['care', '状态兜底', '精力/健康/整洁偏低休整'],
       ['housing', '置业家具', '余额充裕自动添置家具'],
       ['social', '日常社交', '与熟人寒暄维系熟悉度'],
-      ['tasks', '任务补贴', '自动领取每日生活补贴']
+      ['tasks', '任务补贴', '自动领取每日生活补贴'],
+      ...(canFree ? [['free', '自由模式', '顺带开启自由之夜自动进行']] : [])
     ];
-    const onCount = toggles.filter(([k]) => c[k]).length;
+    const onCount = toggles.filter(([k]) => (k === 'free' ? (c.free || freeActive(e)) : c[k])).length;
     const PAUSE_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
     const PLAY_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8l7.5 4.2L3 10.2z"/></svg>';
     body.innerHTML = `<section class="r486-career" id="a5AutoPlayPanel">
@@ -684,7 +699,10 @@
           </div>
         </div>
         <div class="a5-auto-toggles">
-          ${toggles.map(([k, title, desc]) => `<label class="county-opt"><input type="checkbox" data-auto-opt="${k}" ${c[k] ? 'checked' : ''}><span><strong>${esc(title)}</strong><small>${esc(desc)}</small></span></label>`).join('')}
+          ${toggles.map(([k, title, desc]) => {
+            const checked = k === 'free' ? (c.free || freeActive(e)) : c[k];
+            return `<label class="county-opt"><input type="checkbox" data-auto-opt="${k}" ${checked ? 'checked' : ''}><span><strong>${esc(title)}</strong><small>${esc(desc)}</small></span></label>`;
+          }).join('')}
         </div>
       </div>
       <div class="r486-row">
@@ -708,6 +726,7 @@
     body.querySelector('[data-auto-master]')?.addEventListener('click', () => {
       if (!valid()) return;
       if (c.enabled) {
+        if (c.free) syncFreeMode(false);
         if (!freeActive(e)) stopIdle();
         const r = setup({ enabled: false }, e);
         syncFloat();
@@ -715,10 +734,15 @@
         ui.renderAll?.();
         redraw(r.msg);
       } else {
-        const r = enableAll(true, e);
+        const r = setup({ enabled: true }, e);
         if (r.ok) {
+          let freeMsg = '';
+          if (c.free) {
+            const fr = syncFreeMode(true);
+            if (fr && !fr.ok) freeMsg = `（自由模式未启动：${fr.msg}）`;
+          }
           startIdle(ui, () => { if (valid()) render(body, ui); });
-          r.msg = `全自动人生已开启并开始挂机（${currentSpeed().label}），可在悬浮框随时暂停/继续或调速。`;
+          r.msg = `${freeActive(e) ? '全自动人生 + 自由模式' : '全自动人生'}已开启并开始挂机（${currentSpeed().label}），可在悬浮框随时暂停/继续或调速。${freeMsg}`;
         }
         syncFloat();
         ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
@@ -732,6 +756,7 @@
         stopIdle();
         redraw('已暂停实时挂机。');
       } else {
+        if (c.free) syncFreeMode(true);
         startIdle(ui, () => { if (valid()) render(body, ui); });
         ui.closeModal?.();
         ui.toast?.(`已开始实时挂机（${currentSpeed().label}），可通过悬浮框随时暂停或继续。`, 'jade');
@@ -762,15 +787,28 @@
         if (!valid()) return;
         const val = btn.dataset.autoAll === '1';
         const patch = Object.fromEntries(toggles.map(([k]) => [k, val]));
-        const r = setup(patch, e);
+        setup(patch, e);
+        if (canFree && (c.enabled || !val)) syncFreeMode(val);
         redraw(val ? '已全选所有分项开关。' : '已清空所有分项开关。');
       });
     }
     for (const box of body.querySelectorAll('[data-auto-opt]')) {
       box.addEventListener('change', () => {
         if (!valid()) return;
-        const r = setup({ [box.dataset.autoOpt]: box.checked }, e);
-        redraw(r.msg);
+        const k = box.dataset.autoOpt;
+        const r = setup({ [k]: box.checked }, e);
+        let msg = r.msg;
+        if (k === 'free') {
+          const fr = syncFreeMode(box.checked);
+          if (fr && !fr.ok) {
+            setup({ free: false }, e);
+            msg = fr.msg;
+          } else {
+            msg = box.checked ? '已联动开启自由模式，将随全自动人生同步进行。' : '已关闭联动自由模式。';
+          }
+        }
+        ui.renderAll?.();
+        redraw(msg);
       });
     }
     for (const inp of body.querySelectorAll('[data-auto-num]')) {
