@@ -10,7 +10,8 @@
 
   let epoch = 1;
   const pendingTasks = []; // { id, epoch, slot, stateRef, day, period, category, run, commit, cancelled }
-  const executedKeys = new Set(); // prevent duplicate events within the same schedule tick
+  // A rolled-back day may run again. Never reuse the abandoned state's ticks.
+  let histories = new WeakMap();
   let taskSeq = 1;
 
   function defaultConfig() {
@@ -275,6 +276,11 @@
   } = {}) {
     const target = eng || window.GameEngine;
     const executed = [];
+    let executedKeys=histories.get(target.state);
+    if(!executedKeys){
+      executedKeys=new Set();
+      histories.set(target.state,executedKeys);
+    }
     const activePhases = ['period'];
     if (handlers.day) activePhases.push('day');
     if (isWeekBoundary) activePhases.push('week');
@@ -302,7 +308,7 @@
   }
 
   function resetTickHistory() {
-    executedKeys.clear();
+    histories=new WeakMap();
   }
 
   function pendingCount() {

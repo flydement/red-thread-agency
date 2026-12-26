@@ -95,17 +95,17 @@
       if (pauseBtn) {
         pauseBtn.addEventListener('click', () => {
           if(window.N2?.selectedId())return;
-          const res = window.GameEngine.togglePausedOrders();
+          const res = this.withWorldRefresh(()=>window.GameEngine.togglePausedOrders());
           window.AudioSys.play('click');
-          this.toast(res.msg, res.pausedOrders ? 'gold' : 'jade');
-          this.renderAll();
+          this.toast(res.code==='storage'?'保存失败，营业状态未改变。':res.msg, !res.ok?'warn':res.pausedOrders?'gold':'jade');
         });
       }
 
       document.getElementById('advancePeriodBtn').addEventListener('click', () => {
         window.AudioSys.play('click');
         this.closeEncounter();
-        window.GameEngine.advancePeriod('主动推进时段');
+        const result=this.withWorldRefresh(()=>window.GameEngine.commitPeriod('主动推进时段'));
+        if(!result.ok)this.toast(result.msg,'warn');
       });
 
       // 视角切换（当前街景 vs 临江县全景地图）
@@ -120,25 +120,11 @@
 
       // 寻访刷新当前街区新面孔
       document.getElementById('refreshStreetBtn').addEventListener('click', () => {
-        const s = window.GameEngine.state;
         window.AudioSys.play('click');
         this.closeEncounter();
         if(window.N2?.selectedId())return window.N2.utility(this,'refresh');
-        if (s.currentScene === 'shop') {
-          if (s.money < 60) {
-            this.toast('发传单经费不足 ¥60', 'warn');
-            return;
-          }
-          s.money -= 60;
-          window.GameEngine.spawnDailyWalkIns(false);
-          this.toast('在巷口派了红线传单，又有新街坊登门问询了 (-¥60)', 'jade');
-        } else {
-          const out = window.GameEngine.refreshSceneCandidates(s.currentScene, { fresh: true });
-          this.toast(out && out.created === 0 ? '当前沙盒人数已达上限，暂无新面孔可刷新' : '在街巷转了一圈，遇到了几位新面孔', out && out.created === 0 ? 'warn' : 'jade');
-        }
-        window.GameEngine.saveGame();
-        this.world.rebuildEntities();
-        this.renderAll();
+        const result=this.withWorldRefresh(()=>window.GameEngine.seekVisitors());
+        this.toast(result.code==='storage'?'存档写入失败，访客与费用已恢复。':result.msg,result.ok?'jade':'warn');
       });
 
       // 关闭喝茶/人物交谈弹框（按钮 + 点击外部遮罩）
@@ -242,6 +228,22 @@
       return wasOpen;
     },
 
+    // Keep every event, including stories and achievements. Only coalesce the
+    // expensive redraw of the world and current desk. Callbacks are synchronous.
+    withWorldRefresh(change,refresh=true) {
+      if(this._groupWorldRefresh)return change();
+      this._groupWorldRefresh=true;
+      let result;
+      try{
+        result=change();
+        return result;
+      }finally{
+        this._groupWorldRefresh=false;
+        this.world?.rebuildEntities();
+        if(refresh||!result?.ok||result.handoff)this.renderAll();
+      }
+    },
+
     bindEngineEvents() {
       const eng = window.GameEngine;
 
@@ -278,6 +280,7 @@
           this.openWeddingArrestModal(payload);
         }
 
+        if(this._groupWorldRefresh)return;
         if (this.world) this.world.rebuildEntities();
         this.renderAll();
       });
@@ -775,7 +778,8 @@
       }
       const refBtn = document.getElementById('refreshStreetBtn');
       if (refBtn) {
-        refBtn.textContent = curSc.id === 'shop' ? '派传单招新客 (-¥60)' : '寻访新面孔';
+        refBtn.disabled=!actor&&curSc.id==='shop'&&s.pausedOrders;
+        refBtn.textContent = curSc.id === 'shop' ? (s.pausedOrders?'暂停招新':'换批上门客 · ¥60') : '寻访新面孔';
       }
       if(actor){
         const row=town.read(curSc.id);
@@ -3746,9 +3750,8 @@
       const pauseM = document.getElementById('btnTogglePauseManage');
       if (pauseM) {
         pauseM.addEventListener('click', () => {
-          const res = window.GameEngine.togglePausedOrders();
-          this.toast(res.msg, res.pausedOrders ? 'gold' : 'jade');
-          this.renderAll();
+          const res = this.withWorldRefresh(()=>window.GameEngine.togglePausedOrders());
+          this.toast(res.code==='storage'?'保存失败，营业状态未改变。':res.msg, !res.ok?'warn':res.pausedOrders?'gold':'jade');
         });
       }
 

@@ -529,23 +529,21 @@
       }
       const started=performance.now(),prior=eng.deferBatchSave;
       if(prior||eng.fastForwarding)return;
-      let step;
-      try{
-        eng.deferBatchSave=true;
-        step=eng.advancePeriod(autoOn?'全自动挂机':'自由模式挂机');
-      }catch(err){
-        stopIdle();ui?.toast?.('推进出错，挂机已停止。','warn');console.error(err);return;
-      }finally{eng.deferBatchSave=prior;}
-      if(eng.saveGame()===false){
-        stopIdle();ui?.toast?.('挂机保存失败，已暂停。请先导出本页进度。','warn');
+      const refreshNow=started-lastRender>=900||!lastRender;
+      const step=ui.withWorldRefresh(()=>eng.commitPeriod(autoOn?'全自动挂机':'自由模式挂机'),refreshNow);
+      if(!step.ok){
+        stopIdle();
+        ui.toast('挂机已停止。'+step.msg,'warn');
+        return;
       }
       measure(eng,performance.now()-started,'1 时段');
       if (step?.handoff) {
         stopIdle();
         ui?.toast?.('主角已到龄结束扮演，挂机已自动停止。', 'info');
       }
-      if(!isIdleRunning()||performance.now()-lastRender>=900){
-        lastRender=performance.now();ui?.renderAll?.();activeRefresh?.();
+      if(!isIdleRunning()||refreshNow){
+        if(!refreshNow&&!step.handoff)ui.renderAll();
+        lastRender=performance.now();activeRefresh?.();
       }
       syncFloat();
     }, currentSpeed().ms);

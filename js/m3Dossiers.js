@@ -186,9 +186,7 @@ Object.assign(window.GameUI, {
         const button=event.currentTarget;
         if(!button.isConnected||button.disabled||engine.state!==s||engine.saveSlot!==slot||s.n2?.actorId)return;
         button.disabled=true;
-        const result=engine.registerAllStreetMembers(plan);
-        this.world?.rebuildEntities();
-        this.renderAll();
+        const result=this.withWorldRefresh(()=>engine.registerAllStreetMembers(plan));
         this.toast(result.code==='storage'?'存档写入失败，整批入会已撤回，请重试。':result.msg,result.ok?'jade':'warn');
       });
 
@@ -240,9 +238,8 @@ Object.assign(window.GameUI, {
       const resumeD = document.getElementById('btnResumeFromDossier');
       if (resumeD) {
         resumeD.addEventListener('click', () => {
-          const res = window.GameEngine.togglePausedOrders(false);
-          this.toast(res.msg, 'jade');
-          this.renderAll();
+          const res=this.withWorldRefresh(()=>engine.togglePausedOrders(false));
+          this.toast(res.code==='storage'?'保存失败，仍在暂停接单。':res.msg,res.ok?'jade':'warn');
         });
       }
 

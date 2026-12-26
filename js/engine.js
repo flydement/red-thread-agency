@@ -676,7 +676,7 @@
       window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:true}}));
     }
 
-    saveGame() {
+    saveGame(options) {
       let journal,growth,budget,townWeek;
       try {
         if(!this.state)return false;
@@ -698,6 +698,7 @@
         townWeek?.rollback();
         journal?.rollback();
         budget?.rollback();
+        if(options?.throwOnError)throw e;
         window.dispatchEvent(new CustomEvent('m349-save-state',{detail:{ok:false,reason:e?.saveConflict?'conflict':'storage'}}));
         return false;
       }
@@ -1351,6 +1352,44 @@
       this.saveGame();
       this.emit('scene_changed', sceneId);
       return { ok: true, scene: sc };
+    }
+
+    // Direct advance and live idle share a single durability boundary. Multi-day
+    // simulation and actions that already own a transaction use advancePeriod.
+    commitPeriod(reason) {
+      if(this.fastForwarding||this.deferBatchSave)return {ok:false,msg:'正在结算，请稍后再推进。'};
+      const lastPause=this._autoPauseDay,lastActions=this._a5AutoPlayDayActions;
+      const result=window.R4Tx.run('order',{engine:this,action:'advancePeriod',stageProgress:true},()=>{
+        try{
+          const step=this.advancePeriod(reason);
+          return {ok:true,advanced:true,...step};
+        }catch(error){
+          console.error('时段结算失败',error);
+          return {ok:false,code:'period',msg:'本时段结算失败，已退回推进前。'};
+        }
+      });
+      if(result.ok)return result.value;
+      this._autoPauseDay=lastPause;
+      this._a5AutoPlayDayActions=lastActions;
+      return {...result,msg:result.code==='storage'?'本时段未能保存，已退回推进前。':result.msg};
+    }
+
+    seekVisitors() {
+      const s=this.state,atShop=s.currentScene==='shop';
+      if(s.n2?.actorId||this.fastForwarding||this.deferBatchSave)return {ok:false,msg:'当前不能更换访客。'};
+      if(atShop&&s.pausedOrders)return {ok:false,msg:'门店暂停接单中，恢复营业后再招新客。'};
+      if(atShop&&s.money<60)return {ok:false,msg:'发传单经费不足 ¥60。'};
+      if(atShop&&window.A5Residents?.room(this)<=0)return {ok:false,msg:'人口已满，保留原有访客，不收传单费。'};
+      return this.commitGameplay('charge','seekVisitors',()=>{
+        if(!atShop){
+          const out=this.refreshSceneCandidates(s.currentScene,{fresh:true});
+          return {ok:true,msg:out.created?'新遇到 '+out.created+' 位街坊。':'暂无新面孔，原有街坊仍可接待。'};
+        }
+        this.spawnDailyWalkIns(false);
+        s.money-=60;
+        s.stats.totalExpense+=60;
+        return {ok:true,msg:'已换一批上门客，传单支出 ¥60。'};
+      });
     }
 
     // 推进一个时段（上午 -> 下午 -> 晚上 -> 次日上午）
@@ -9011,19 +9050,21 @@
     togglePausedOrders(forceVal) {
       if(this.state.n2?.actorId)return {ok:false,msg:'只有红娘能调整营业状态。'};
       const next = typeof forceVal === 'boolean' ? forceVal : !this.state.pausedOrders;
-      this.state.pausedOrders = next;
-      if (next) {
-        this.state.headline = '【门店公告】红线事务所暂挂「暂停接单」牌，这段时间专心服务好在库老会员！';
-      } else {
-        this.state.headline = '【门店公告】红线事务所恢复正常营业接单，欢迎临江县单身街坊登门问姻缘！';
-      }
-      this.saveGame();
-      this.emit('paused_orders_changed', { pausedOrders: next });
-      return {
-        ok: true,
-        pausedOrders: next,
-        msg: next ? '已开启「暂停接单」：暂停自动上门新客与招新活动，专心服务现有会员' : '已恢复「营业接单中」：新客上门与招新活动恢复正常'
-      };
+      return this.commitGameplay('order','togglePausedOrders',()=>{
+        this.state.pausedOrders = next;
+        if (next) {
+          this.state.headline = '【门店公告】红线事务所暂挂「暂停接单」牌，这段时间专心服务好在库老会员！';
+        } else {
+          this.state.headline = '【门店公告】红线事务所恢复正常营业接单，欢迎临江县单身街坊登门问姻缘！';
+        }
+        this.saveGame();
+        this.emit('paused_orders_changed', { pausedOrders: next });
+        return {
+          ok: true,
+          pausedOrders: next,
+          msg: next ? '已开启「暂停接单」：暂停自动上门新客与招新活动，专心服务现有会员' : '已恢复「营业接单中」：新客上门与招新活动恢复正常'
+        };
+      });
     }
 
     refundMember(charId, mode = 'full') {

@@ -201,8 +201,13 @@
 
       // Durable commit BEFORE any notification or UI refresh
       if (!eng.fastForwarding && !eng.deferBatchSave) {
-        const serialized = JSON.stringify(eng.savePayload());
-        eng.writeLiveSave(serialized);
+        if(opts.stageProgress){
+          // Advancing the calendar also stages budget, wallet, town week and growth.
+          if(!eng.saveGame({throwOnError:true}))throw new Error('本次进度未能保存。');
+        }else{
+          const serialized = JSON.stringify(eng.savePayload());
+          eng.writeLiveSave(serialized);
+        }
       }
 
       committed = true;
