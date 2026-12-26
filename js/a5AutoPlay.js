@@ -61,8 +61,18 @@
       maxChildren: num(patch.maxChildren ?? cur.maxChildren, 1, 4, DEFAULT.maxChildren),
       divorceThreshold: num(patch.divorceThreshold ?? cur.divorceThreshold, 0, 60, DEFAULT.divorceThreshold)
     };
-    e.state.a5AutoPlay = next;
-    if (e.saveGame?.() === false) return { ok: false, msg: '保存失败，托管设置未写入。' };
+    const link = Object.hasOwn(patch,'free') ? next.free :
+      Object.hasOwn(patch,'enabled') && next.free ? next.enabled : null;
+    if (link!==null && e.isSandbox?.() && link!==freeActive(e)) {
+      const result=window.A5Free.setup({on:link},next);
+      if(!result.ok)return result;
+    } else {
+      const saved=window.M3VenueInvites.saveAction(e,()=>{
+        e.state.a5AutoPlay=next;
+        return {ok:true};
+      },'保存失败，托管设置未写入。');
+      if(!saved.ok)return saved;
+    }
     return { ok: true, config: next, msg: next.enabled ? '全自动托管设置已保存并开启。' : '全自动托管设置已保存。' };
   }
 
@@ -80,7 +90,7 @@
       housing: true,
       social: true,
       tasks: true,
-      free: cur.free
+      free: on && cur.free
     }, e);
   }
 
@@ -128,7 +138,7 @@
       return { ok: true, actions: [], msg: '主角正在外地旅行，返程后继续自动托管。' };
     }
     const s = e.state, day = s.day;
-    if (!force && cfg.lastDay === day) return { ok: true, actions: [], msg: '今日已执行过自动托管。' };
+    if (cfg.lastDay === day) return { ok: true, actions: [], msg: '今日已执行过自动托管。' };
 
     const p = N().profile(a.id);
     const actions = [];
@@ -355,7 +365,10 @@
     if (!e?.state) return { ok: false, msg: '存档未就绪。' };
     const n = Math.max(1, Math.min(365, Math.floor(Number(days) || 7)));
     const was = config(e);
-    if (!was.enabled) setup({ enabled: true }, e);
+    if (!was.enabled) {
+      const saved=setup({enabled:true},e);
+      if(!saved.ok)return saved;
+    }
     const prevFast = e.fastForwarding;
     e.fastForwarding = true;
     let doneDays = 0, totalActions = 0, handoff = false;
@@ -427,8 +440,13 @@
     if (typeof refresh === 'function') activeRefresh = refresh;
     const e = E();
     if (!e?.state || !N()?.actor?.()) { syncFloat(); return; }
-    if (!config(e).enabled && !freeActive(e)) setup({ enabled: true }, e);
+    if (!config(e).enabled && !freeActive(e)) {
+      const saved=setup({enabled:true},e);
+      if(!saved.ok){ui.toast?.(saved.msg,'warn');return false;}
+    }
+    const session=e.state, actorId=N().selectedId(),slot=e.saveSlot;
     idleTimer = setInterval(() => {
+      if(E().state!==session||E().saveSlot!==slot||N().selectedId()!==actorId){stopIdle();return;}
       const eng = E();
       const autoOn = Boolean(eng?.state && config(eng).enabled);
       const freeOn = freeActive(eng);
@@ -569,8 +587,8 @@
         const hadAuto = Boolean(e?.state && config(e).enabled);
         const hadFree = freeActive(e);
         stopIdle();
-        if (hadAuto) setup({ enabled: false }, e);
-        if (hadFree) window.A5Free?.setup?.({ on: false });
+        const result=setup({enabled:false,free:false},e);
+        if(!result.ok){ui.toast?.(result.msg,'warn');return;}
         syncFloat();
         ui?.renderAll?.();
         activeRefresh?.();
@@ -645,12 +663,6 @@
     }
     const c = config(e), running = isIdleRunning();
     const canFree = Boolean(e.isSandbox?.() && window.A5Free?.available?.());
-    const syncFreeMode = on => {
-      if (!canFree) return null;
-      if (on && !freeActive(e)) return window.A5Free.setup({ on: true });
-      if (!on && freeActive(e)) return window.A5Free.setup({ on: false });
-      return { ok: true };
-    };
     const toggles = [
       ['work', '工作与晋升', '自动执勤、晋升与空置房挂牌'],
       ['study', '学历进修', '到期自动结业并续报学科'],
@@ -716,16 +728,16 @@
       </details>
     </section>`;
 
-    const valid = () => body.isConnected && E().state === e.state;
+    const opened=e.state,slot=e.saveSlot;
+    const valid = () => body.isConnected && E().state === opened && E().saveSlot===slot && N().selectedId()===a.id;
     const redraw = (msg = '') => { if (valid()) render(body, ui, msg); syncFloat(); };
     activeRefresh = () => { if (valid()) render(body, ui); };
 
     body.querySelector('[data-auto-master]')?.addEventListener('click', () => {
       if (!valid()) return;
       if (c.enabled) {
-        if (c.free) syncFreeMode(false);
-        if (!freeActive(e)) stopIdle();
         const r = setup({ enabled: false }, e);
+        if (r.ok&&!freeActive(e)) stopIdle();
         syncFloat();
         ui.toast?.(r.msg, r.ok ? 'info' : 'warn');
         ui.renderAll?.();
@@ -733,13 +745,8 @@
       } else {
         const r = setup({ enabled: true }, e);
         if (r.ok) {
-          let freeMsg = '';
-          if (c.free) {
-            const fr = syncFreeMode(true);
-            if (fr && !fr.ok) freeMsg = `（自由模式未启动：${fr.msg}）`;
-          }
           startIdle(ui, () => { if (valid()) render(body, ui); });
-          r.msg = `${freeActive(e) ? '全自动人生 + 自由模式' : '全自动人生'}已开启并开始挂机（${currentSpeed().label}），可在悬浮框随时暂停/继续或调速。${freeMsg}`;
+          r.msg = `${freeActive(e) ? '全自动人生 + 自由模式' : '全自动人生'}已开启并开始挂机（${currentSpeed().label}），可在悬浮框随时暂停/继续或调速。`;
         }
         syncFloat();
         ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
@@ -753,8 +760,11 @@
         stopIdle();
         redraw('已暂停实时挂机。');
       } else {
-        if (c.free) syncFreeMode(true);
-        startIdle(ui, () => { if (valid()) render(body, ui); });
+        if(c.free&&!freeActive(e)){
+          const r=setup({enabled:true},e);
+          if(!r.ok)return redraw(r.msg);
+        }
+        if(startIdle(ui, () => { if (valid()) render(body, ui); })===false)return;
         ui.closeModal?.();
         ui.toast?.(`已开始实时挂机（${currentSpeed().label}），可通过悬浮框随时暂停或继续。`, 'jade');
       }
@@ -784,8 +794,8 @@
         if (!valid()) return;
         const val = btn.dataset.autoAll === '1';
         const patch = Object.fromEntries(toggles.map(([k]) => [k, val]));
-        setup(patch, e);
-        if (canFree && (c.enabled || !val)) syncFreeMode(val);
+        const saved=setup(patch,e);
+        if(!saved.ok)return redraw(saved.msg);
         redraw(val ? '已全选所有分项开关。' : '已清空所有分项开关。');
       });
     }
@@ -794,16 +804,7 @@
         if (!valid()) return;
         const k = box.dataset.autoOpt;
         const r = setup({ [k]: box.checked }, e);
-        let msg = r.msg;
-        if (k === 'free') {
-          const fr = syncFreeMode(box.checked);
-          if (fr && !fr.ok) {
-            setup({ free: false }, e);
-            msg = fr.msg;
-          } else {
-            msg = box.checked ? '已联动开启自由模式，将随全自动人生同步进行。' : '已关闭联动自由模式。';
-          }
-        }
+        const msg = r.msg;
         ui.renderAll?.();
         redraw(msg);
       });

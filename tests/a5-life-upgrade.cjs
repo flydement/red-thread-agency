@@ -20,6 +20,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  return [p.health174.overall,p.health174.cleanliness.overall,p.personalTodo.claimed,Object.values(R4Housing.read(p).upgrades).reduce((a,b)=>a+b),r.actions.map(x=>x.kind)];
  });
  assert.deepEqual(result.slice(0,4),[60,65,true,1]);
+ assert.deepEqual(await page.evaluate(()=>{
+   const e=GameEngine,t=A5AutoPlay;
+   CountyChronicle.setAdults(e,true);
+   const save=e.saveGame;e.saveGame=()=>false;
+   const r=t.setup({free:true});e.saveGame=save;
+   const before=[r.ok,t.config().free,A5Free.config().on];
+   const on=t.setup({free:true});
+   const ok=on.ok&&A5Free.config().on;
+   t.setup({enabled:false});
+   return [...before,ok,A5Free.config().on,t.runToday(e,{force:true}).actions.length];
+ }),[false,false,false,true,false,0]);
  console.log('PASS',result);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

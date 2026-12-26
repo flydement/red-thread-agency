@@ -132,7 +132,7 @@
       breakdown:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.breakdown?.[k])&&r.breakdown[k]>0?r.breakdown[k]:0])),
       totals:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.totals?.[k])&&r.totals[k]>0?r.totals[k]:0])),stop:typeof r.stop==='string'?r.stop:'',last:Number.isSafeInteger(r.last)&&r.last>=0?r.last:-1,ticks:typeof r.ticks==='string'?r.ticks:''};
   }
-  function setup(patch){
+  function setup(patch,linkedAuto){
     const e=E(),a=N().actor();if(!e.isSandbox())return fail('主角自由模式只在沙盒里使用。');
     if(!a||!N().selectedId()||!adult(a)||!on(e))return fail('选一位满 18 岁的主角，并开启成人剧情。');
     const c=config(e),next={...c,...patch,ways:{...c.ways,...patch.ways},kinds:{...c.kinds,...patch.kinds}};next.picks=[...new Set(next.picks)].slice(0,PICKS);
@@ -143,7 +143,7 @@
     if(!Number.isSafeInteger(next.typesPer)||next.typesPer<0||next.typesPer>18)return fail('每人随机类型数请选 1–18 或全部。');
     if(!Number.isSafeInteger(next.persuade)||next.persuade<0||next.persuade>100)return fail('概率引导请选 0%–100%。');
     if(patch.on)next.who=a.id;next.stop='';next.last=-1;
-    return window.M3VenueInvites.saveAction(e,()=>{e.state.a5Free=next;return {ok:true,msg:next.on?'自由模式开着，推进时段时自动进行。':'自由模式已关闭。'};});
+    return window.M3VenueInvites.saveAction(e,()=>{e.state.a5Free=next;if(linkedAuto)e.state.a5AutoPlay=linkedAuto;return {ok:true,msg:next.on?'自由模式开着，推进时段时自动进行。':'自由模式已关闭。'};});
   }
   /* ---------- 接受类型：和「分类接受」「性交接受范围」是同一份设置 ---------- */
   // 「灌醉」要当次逐人确认清醒，自动进行时永远不选。
