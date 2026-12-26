@@ -322,6 +322,26 @@
       this.renderActiveTab();
     },
 
+    // A jump from outside the desk should land on the requested content,
+    // after renderActiveTab has restored the previous reading position.
+    navigateDesk(tab,section='todo') {
+      const context=window.M3Desk.context();
+      this.manageSubTab=section;
+      this.setTab(tab);
+      requestAnimationFrame(()=>{
+        if(!window.M3Desk.current(context)||this.activeTab!==tab||this.manageSubTab!==section)return;
+        document.getElementById('deskBody').scrollTop=0;
+        if(matchMedia('(max-width:1100px)').matches){
+          const panel=document.querySelector('.desk-panel');
+          const offset=matchMedia('(max-width:640px)').matches?document.getElementById('a5MiniBar')?.offsetHeight||50:0;
+          scrollTo({top:Math.max(0,scrollY+panel.getBoundingClientRect().top-offset-6),behavior:'instant'});
+        }
+        const active=document.getElementById('pane-'+tab);
+        active.tabIndex=-1;
+        active.focus({preventScroll:true});
+      });
+    },
+
     switchTab(tabId) {
       return this.setTab(tabId);
     },

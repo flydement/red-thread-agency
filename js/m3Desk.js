@@ -2,7 +2,6 @@
 (() => {
   const e = window.GameEngine, ui = window.GameUI;
   const esc = value => ui.escapeAttr(value);
-  const labels = {daily:'今日行动',autoplay:'全自动人生',wallet:'钱包流水',growth:'成长档案',budget:'生活预算',career:'职业生涯',enterprise:'个人产业',housing:'房产与生活',week:'临江周记',project:'社区共建',moments:'夜话',gather:'夜聚',freeplay:'自由场',fair:'每月节会',trip:'出门旅行',fish:'江边垂钓',mood:'今日心情',free:'自由之夜',teahouse:'茶馆签谜',trend:'风向口碑',population:'人口', people:'人物', tasks:'待办', annual:'经营报告', health:'检查', town:'县城手账', family:'家庭协商台', saves:'存档', graphics:'画面'};
   const metrics = {totalIncome:'收入',totalExpense:'支出',totalDeals:'成单',divorces:'离婚',births:'出生'};
   const button = (label, attr) => `<button type="button" class="btn-subtle" ${attr}>${esc(label)}</button>`;
 
@@ -429,51 +428,99 @@
 
   // A compact launchpad: stable quick routes, and named sections instead of
   // the horizontally clipped rail. No preferences or game data are written.
-  const personalGroups=[
-    ['常用',['autoplay','wallet','town']],
-    ['成长与职业',['growth','career']],
-    ['钱包与经营',['budget','enterprise']],
-    ['县城与生活',['housing','trip','fair','fish','week','project','teahouse','trend']],
-    ['感情与夜晚',['moments','gather','free','freeplay']],
-    ['系统工具',['graphics','saves']]
-  ];
-  // 夜话只给满 18 岁且非在读中学生的本人。
-  const personalOk=id=>id==='freeplay'?Boolean(window.A5FreePlay?.available?.()):!['moments','gather'].includes(id)||Boolean(window.A5AdultDesk?.ageOk(window.N2?.actor?.()));
-  const navButton=(id,tab)=>button(labels[id],`data-view-id="${id}" aria-pressed="${id===tab}"`);
-  function personalNav(tab) {
-    return `<nav class="r4101-launchpad" aria-label="个人功能导航">
-      <details class="r4101-catalog"><summary><span class="r4101-current"><small>当前功能</small><strong>${esc(labels[tab])}</strong></span><em>换功能</em></summary>
-        <label class="r4101-search">查找功能<input type="search" data-r4101-find placeholder="例如：职业、预算、存档"></label>
-        ${personalGroups.map(([label,ids])=>[label,ids.filter(personalOk)]).filter(([,ids])=>ids.length).map(([label,ids])=>`<section data-r4101-section><h4>${label}</h4><div class="r4101-nav-grid">${ids.map(id=>navButton(id,tab)).join('')}</div></section>`).join('')}
-        <p data-r4101-no-match role="status" hidden>没有匹配的功能，请换个关键词。</p>
-      </details>${tab==='daily'?'':navButton('daily',tab)}</nav>`;
+  // One definition feeds the workbench, feature finder and direct-route checks.
+  // Resolve modules only when opened: several are loaded after this file.
+  const person='个人',office='红娘',both='通用';
+  const panel=module=>body=>window[module].render(body,ui);
+  const pages=[
+    ['daily','今日行动','常用',person,body=>window.R4DailyPanel.daily(body,ui),'日程 今日重点 奖励'],
+    ['autoplay','全自动人生','常用',person,panel('A5AutoPlay'),'托管 挂机 策略 自由模式'],
+    ['wallet','钱包流水','常用',person,body=>window.R4DailyPanel.wallet(body,ui),'收支 账户 余额'],
+    ['growth','成长档案','成长与职业',person,panel('R4GrowthArchive'),'成就 履历 回顾'],
+    ['career','职业生涯','成长与职业',person,panel('R4CareerPath'),'求职 面试 晋升 工作'],
+    ['budget','生活预算','钱包与经营',person,panel('R4LivingBudget'),'生活费 开销'],
+    ['enterprise','个人产业','钱包与经营',person,panel('R4Enterprise'),'开店 补货 员工'],
+    ['housing','房产与生活','县城与生活',person,panel('R4Housing'),'买房 出租 家具 装修'],
+    ['trip','出门旅行','县城与生活',person,panel('A5Trip'),'旅游 出游'],
+    ['fish','江边垂钓','县城与生活',person,panel('A5Fish'),'钓鱼'],
+    ['week','临江周记','县城与生活',person,panel('R4TownWeek'),'七日 挑战'],
+    ['project','社区共建','县城与生活',person,panel('R4CommunityProject'),'工程 纪念章'],
+    ['population','人口','经营',office,population,'居民 街坊'],
+    ['people','人物','经营',office,directory,'分组 搜索 会员'],
+    ['tasks','待办','经营',office,tasks,'任务 自主记录'],
+    ['annual','经营报告','经营',office,showYears,'经营流水 年报 月报 收入 支出'],
+    ['town','县城手账','县城与生活',both,body=>window.R4TownProgress.render(body),'街区 印章 探索'],
+    ['fair','每月节会','县城与生活',both,panel('A5Fair'),'节日 集市'],
+    ['teahouse','茶馆签谜','县城与生活',both,body=>window.A5TeaHouse.render(body),'猜谜'],
+    ['trend','风向口碑','县城与生活',both,body=>window.M3TownEffects.render(body),'声望'],
+    ['moments','夜话','感情与夜晚',both,body=>window.M3AdultMoments.render(body),'成人 邂逅 陌生人 小剧场 街头艳遇',c=>c.ageOK],
+    ['gather','夜聚','感情与夜晚',person,panel('A5NightGather'),'成人 聚会',c=>c.adult],
+    ['free','自由之夜','感情与夜晚',person,panel('A5Free'),'成人 自由模式',c=>c.adult],
+    ['freeplay','自由场','感情与夜晚',person,panel('A5FreePlay'),'成人 匿名安全桌',c=>c.adult&&window.A5FreePlay.available()],
+    ['mood','今日心情','感情与夜晚',person,panel('A5Mood'),'伴侣 感情',c=>c.adult&&window.A5Mood.available()],
+    ['family','家庭协商台','感情与夜晚',office,body=>window.A5AdultDesk.renderOffice(body),'家庭 关系',()=>window.A5AdultDesk.officeVisible()],
+    ['health','检查','系统工具',office,body=>window.R4Health.render(body),'诊断 数据'],
+    ['graphics','画面','系统工具',both,graphics,'设置 画质 节能'],
+    ['saves','存档','系统工具',both,saves,'保存 备份 恢复点 诊断']
+  ].map(([id,label,group,role,render,keywords,allowed])=>({id,label,group,role,render,keywords,allowed}));
+
+  function context(){
+    const actorId=window.N2?.selectedId()||'',a=actorId&&window.N2.actor();
+    const ageOK=!actorId||Boolean(a&&window.A5AdultDesk.ageOk(a));
+    return {state:e.state,slot:e.saveSlot,actorId,role:actorId?person:office,
+      ageOK,adult:ageOK&&Boolean(window.HouseholdRelations?.adults(e))};
   }
-  function open(tab='population') {
+  const current=c=>e.state===c.state&&e.saveSlot===c.slot&&(window.N2?.selectedId()||'')===c.actorId;
+  const available=c=>pages.filter(p=>(p.role===both||p.role===c.role)&&(!p.allowed||p.allowed(c)));
+  const normalize=v=>v.normalize('NFKC').trim().toLowerCase();
+  function matches(page,query){
+    const text=normalize([page.label,page.group,page.keywords].join(' '));
+    return normalize(query).split(/\s+/).every(word=>text.includes(word));
+  }
+  function catalog(){
+    const c=context();
+    return available(c).map(({id,label,group,keywords})=>({id,label,group,keywords}));
+  }
+  const navButton=(p,tab)=>button(p.label,`data-view-id="${p.id}" aria-pressed="${p===tab}"`);
+  function personalNav(tab,tabs) {
+    const groups=new Map();
+    for(const p of tabs){
+      if(p.id==='daily')continue;
+      if(!groups.has(p.group))groups.set(p.group,[]);
+      groups.get(p.group).push(p);
+    }
+    return `<nav class="r4101-launchpad" aria-label="个人功能导航">
+      <details class="r4101-catalog"><summary><span class="r4101-current"><small>当前功能</small><strong>${esc(tab.label)}</strong></span><em>换功能</em></summary>
+        <label class="r4101-search">查找功能<input type="search" data-r4101-find placeholder="例如：职业、预算、存档"></label>
+        ${[...groups].map(([label,items])=>`<section data-r4101-section><h4>${label}</h4><div class="r4101-nav-grid">${items.map(p=>navButton(p,tab)).join('')}</div></section>`).join('')}
+        <p data-r4101-no-match role="status" hidden>没有匹配的功能，请换个关键词。</p>
+      </details>${tab.id==='daily'?'':navButton(tabs[0],tab)}</nav>`;
+  }
+  function open(id='population') {
     ui.setUtilityMore(false);
-    const personal = window.N2?.selectedId();
-    const tabs = Object.keys(labels).filter(id=>personal ? ['daily','autoplay','wallet','growth','budget','career','enterprise','housing','week','project','moments','gather','freeplay','mood','free','fair','trip','fish','teahouse','trend','town','graphics','saves'].includes(id)&&personalOk(id) : !['daily','autoplay','wallet','growth','budget','career','enterprise','housing','trip','fish','mood','free','gather','freeplay','week','project'].includes(id)&&(id!=='mood'||window.A5Mood.available())&&(id!=='free'||window.A5Free.available())&&(id!=='family'||window.A5AdultDesk?.officeVisible?.()));
-    if (!tabs.includes(tab)) tab=tabs[0];
-    ui.openStandardModal({title:personal?'个人工作台':'县城总览',viewKey:'m3Board-'+tab,body:`<section id="m3Board" class="r4101-board">
-      ${personal?personalNav(tab):`<nav class="r4101-agency-nav" aria-label="县城功能导航"><div class="r4101-current"><span>当前功能</span><strong>${esc(labels[tab])}</strong></div><div class="r4101-nav-grid">${tabs.map(id=>navButton(id,tab)).join('')}</div></nav>`}
+    const c=context(),tabs=available(c),tab=tabs.find(p=>p.id===id)||tabs[0];
+    ui.openStandardModal({title:c.actorId?'个人工作台':'县城总览',viewKey:'m3Board-'+tab.id,body:`<section id="m3Board" class="r4101-board">
+      ${c.actorId?personalNav(tab,tabs):`<nav class="r4101-agency-nav" aria-label="县城功能导航"><div class="r4101-current"><span>当前功能</span><strong>${esc(tab.label)}</strong></div><div class="r4101-nav-grid">${tabs.map(p=>navButton(p,tab)).join('')}</div></nav>`}
       <section data-content></section></section>`});
     const board = document.getElementById('m3Board');
-    // Navigation opens a fresh panel in the current role/slot and performs no gameplay.
-    board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>{if(board.isConnected)open(btn.dataset.viewId);});
+    board.querySelectorAll('[data-view-id]').forEach(btn=>btn.onclick=()=>{
+      if(board.isConnected&&current(c))open(btn.dataset.viewId);
+    });
     const search=board.querySelector('[data-r4101-find]');
     if(search)search.oninput=()=>{
-      const q=search.value.normalize('NFKC').trim().toLowerCase();let total=0;
+      let total=0;
       for(const group of board.querySelectorAll('[data-r4101-section]')){
-        let visible=0;const name=group.querySelector('h4').textContent;
+        let visible=0;
         for(const b of group.querySelectorAll('[data-view-id]')){
-          const match=(!q||`${name} ${b.textContent}`.normalize('NFKC').toLowerCase().includes(q));
+          const match=matches(tabs.find(p=>p.id===b.dataset.viewId),search.value);
           b.hidden=!match;if(match)visible++;
         }
         group.hidden=!visible;total+=visible;
       }
       board.querySelector('[data-r4101-no-match]').hidden=total>0;
     };
-    ({autoplay:body=>window.A5AutoPlay.render(body,ui),trend:body=>window.M3TownEffects.render(body),fair:body=>window.A5Fair.render(body,ui),trip:body=>window.A5Trip.render(body,ui),fish:body=>window.A5Fish.render(body,ui),mood:body=>window.A5Mood.render(body,ui),free:body=>window.A5Free.render(body,ui),gather:body=>window.A5NightGather.render(body,ui),freeplay:body=>window.A5FreePlay.render(body,ui),teahouse:body=>window.A5TeaHouse.render(body),moments:body=>window.M3AdultMoments.render(body),daily:body=>window.R4DailyPanel.daily(body,ui),wallet:body=>window.R4DailyPanel.wallet(body,ui),growth:body=>window.R4GrowthArchive.render(body,ui),budget:body=>window.R4LivingBudget.render(body,ui),career:body=>window.R4CareerPath.render(body,ui),enterprise:body=>window.R4Enterprise.render(body,ui),housing:body=>window.R4Housing.render(body,ui),week:body=>window.R4TownWeek.render(body,ui),project:body=>window.R4CommunityProject.render(body,ui),population,people:directory,tasks,annual:showYears,health:window.R4Health.render,town:window.R4TownProgress.render,family:window.A5AdultDesk.renderOffice,saves,graphics})[tab](board.querySelector('[data-content]'));
+    tab.render(board.querySelector('[data-content]'));
   }
   document.getElementById('m3Desk').onclick = () => open();
-  window.M3Desk = {open,recordYear,closeLedgerDay,ledgerMarkup};
+  window.M3Desk = {open,recordYear,closeLedgerDay,ledgerMarkup,catalog,matches,context,current};
 })();

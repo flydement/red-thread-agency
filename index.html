@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="styles-a5-county.css?v=a5.100" />
   <link rel="stylesheet" href="styles-a5-moments.css?v=a5.35" />
   <link rel="stylesheet" href="styles-a5-night.css?v=a5.40" />
+  <link rel="stylesheet" href="styles-a5-finder.css?v=a5.138" />
 </head>
 <body>
   <div class="app-frame" id="appFrame">
@@ -57,7 +58,7 @@
           <path d="M15 22 L13 29 M21 22 L23 29" stroke="#f8e5b8" stroke-width="2.2" stroke-linecap="round" />
         </svg>
         <div class="brand-copy">
-          <span class="brand-title">红线事务所 <span id="gameVersion" style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:99px;background:rgba(184,37,42,0.12);color:var(--accent-red);vertical-align:middle;margin-left:3px;">A5.137 预览</span></span>
+          <span class="brand-title">红线事务所 <span id="gameVersion" style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:99px;background:rgba(184,37,42,0.12);color:var(--accent-red);vertical-align:middle;margin-left:3px;">A5.138 预览</span></span>
           <span id="rtSaveMode" class="county-mode" hidden>测试沙盒</span>
           <span class="brand-sub" id="topShopLevel">巷口小门面 · Lv.1 热心新红娘</span>
         </div>
@@ -93,6 +94,7 @@
       </div>
 
       <nav class="utility-nav" id="utilityNav" aria-label="游戏快捷入口">
+        <button type="button" class="nav-link nav-core" id="a5Find" aria-label="找功能" title="找功能 (Ctrl / ⌘ K)" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>找功能</span></button>
         <button type="button" class="nav-link nav-core r4101-workbench" id="m3Desk" aria-label="县城与个人工作台"><span class="nav-label-wide" aria-hidden="true">工作台</span><span class="nav-label-short" aria-hidden="true">工作台</span></button>
         <button type="button" class="nav-link nav-core" id="openCountyBtn" aria-label="社区周历">
           <span class="nav-label-wide" aria-hidden="true">社区周历</span><span class="nav-label-short" aria-hidden="true">周历</span>
@@ -262,7 +264,7 @@
   <script src="js/eventArt.js?v=m3.205"></script>
   <script src="js/neighborContracts.js?v=m3.205"></script>
   <script src="js/profileActivityStats.js?v=a5.28"></script>
-  <script src="js/ui.js?v=a5.109"></script>
+  <script src="js/ui.js?v=a5.138"></script>
   <script src="js/relationshipDesk.js?v=r4.62"></script>
   <script src="js/neighborAffairsUI.js?v=a5.89"></script>
   <script src="js/privateCompanionUI.js?v=a5.44"></script>
@@ -349,7 +351,7 @@
   <script src="js/a5TeaHouse.js?v=a5.84"></script>
   <script src="js/a5Town.js?v=a5.34"></script>
   <script src="js/a5MonthlyReport.js?v=a5.45a"></script>
-  <script src="js/m3Desk.js?v=a5.108"></script>
+  <script src="js/m3Desk.js?v=a5.138"></script>
   <script src="js/a5TodoReturn.js?v=a5.52"></script>
   <script src="js/a5Memory.js?v=a5.126"></script>
   <script src="js/a5Together.js?v=a5.59"></script>
@@ -371,7 +373,8 @@
   <script src="js/a5County.js?v=a5.100"></script>
   <script src="js/a5Shell.js?v=a5.45c"></script>
   <script src="js/a5AutoPlay.js?v=a5.135"></script>
-  <script src="js/main.js?v=a5.137"></script>
+  <script src="js/a5Finder.js?v=a5.138"></script>
+  <script src="js/main.js?v=a5.138"></script>
   <script src="js/m3101PersonPicker.js?v=m3.205"></script>
   <script src="js/m3103PortraitPicker.js?v=a5.104"></script>
   <script src="js/m3112LedgerPages.js?v=a5.34"></script>

@@ -1,0 +1,49 @@
+/* Finder uses the browser dialog's focus trap and the same controls on both shelves. */
+#utilityNav #a5Find { color:#ffedc1; gap:5px; border-color:#9c774d }
+@media(max-width:900px) {
+  .top-bar .utility-nav#utilityNav { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  #a5Find svg { display:none }
+}
+#a5MiniBar button.a5-mini-find{order:-1;background:#463129!important;box-shadow:none;border:1px solid #bb9569;padding-inline:8px;color:#ffedc1}
+#a5MiniBar>div{order:-2}
+html:has(.a5-finder[open]){overflow:hidden}
+.a5-finder {
+  --find-ink:#39291f;
+  width:min(596px,calc(100vw - 24px));max-width:100%;padding:0;
+  max-height:min(84dvh,760px);border:1px solid #dfc3a3;border-radius:19px;
+  color:var(--find-ink);background:#fcf6ec;box-shadow:0 21px 64px #13090380;
+  font:14px/1.5 var(--font-sans);overflow:hidden;
+}
+.a5-finder[open]{display:flex;flex-direction:column}
+.a5-finder::backdrop{background:rgba(23,15,11,.67)}
+.a5-finder header,.a5-find-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;padding:10px 16px}
+.a5-finder header{background:#36231e;color:#fff7e9}
+.a5-finder h2{margin:0;font:700 19px var(--font-serif)}
+.a5-finder small{font:500 12px var(--font-sans);color:#efd2a3;margin-left:6px}
+.a5-finder button,.a5-finder input{min-height:44px;padding:7px 12px;border:1px solid #ddc8b3;border-radius:10px;background:#fffdfa;color:inherit;font:600 14px var(--font-sans);cursor:pointer}
+.a5-finder header button{background:#ffffff12;border-color:#ffffff50}
+.a5-finder .a5-find-tools{padding-bottom:0}
+.a5-finder input{min-width:0;flex:1;cursor:text;font-size:16px;font-weight:400}
+.a5-finder [role=status]{margin:9px 16px;color:#715a49;font-size:13px}
+.a5-find-list{overflow:auto;overscroll-behavior:contain;padding:0 16px 18px}
+.a5-find-list h3{color:#815b39;font-size:13px;font-weight:700;margin:13px 0 6px}
+.a5-find-list section:first-child h3{margin-top:2px}
+.a5-find-list section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.a5-find-row{display:flex;border-radius:11px;background:#fffdfa;border:1px solid #ebdccc;overflow:hidden}
+.a5-find-row button{background:none;border:none;border-radius:0;padding:6px 10px}
+.a5-finder [data-find-go]{text-align:left;flex:1;min-width:0}
+.a5-finder [data-find-star]{color:#866645;font-size:19px;padding:4px;min-width:44px}
+.a5-finder button[aria-pressed=true]{color:#a52526;background:#f8e4d5}
+.a5-finder button:hover{background:#f7e5d1;color:#7b1c18}
+.a5-finder :focus-visible{outline:2px solid #187263;outline-offset:-3px}
+@media(max-width:480px){
+  .a5-finder{width:calc(100vw - 12px);max-height:91dvh;border-radius:14px}
+  .a5-finder header,.a5-finder .a5-find-tools,.a5-find-list{padding-inline:10px}
+  .a5-finder [role=status]{margin-inline:10px;font-size:12px}
+  .a5-finder [data-find-go]{font-size:13px;padding-inline:7px 0}
+}
+@media(max-height:480px){
+  .a5-finder{max-height:96dvh}
+  .a5-finder header,.a5-finder .a5-find-tools{padding-block:3px}
+  .a5-finder [role=status]{margin-block:3px}
+}
