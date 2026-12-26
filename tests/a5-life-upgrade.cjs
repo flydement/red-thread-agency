@@ -51,6 +51,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    F.render(wrap,GameUI,'',{tab:'auto'});
    return [r.ok,F.tick(e),F.config().repeat,F.config().cooldown,wrap.querySelectorAll('[data-rate]').length];
  }),[true,0,1,2,8]);
+ assert.deepEqual(await page.evaluate(async()=>{
+   const a=N2.actor(),q=N2.lookup('bb'),el=document.createElement('div');
+   document.body.append(el);el.innerHTML=N2Desk.contacts(GameUI,a,[q]);N2Desk.bind(GameUI,el,a);
+   const fold=el.querySelector('#contactTools133');fold.open=true;fold.ontoggle();
+   el.querySelector('[data-contact-select]').click();
+   el.querySelector('[data-batch="保护"]').click();
+   el.querySelector('[data-batch="收藏"]').click();
+   el.querySelector('[data-memo]').value='甲乙';el.querySelector('[data-batch="备注"]').click();
+   return [N2.isFavorite(q.id),A5Residents.protectedIds(GameEngine).includes(q.id),el.textContent.includes('甲乙')];
+ }),[true,true,true]);
  console.log('PASS',result);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

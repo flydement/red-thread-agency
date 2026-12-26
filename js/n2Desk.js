@@ -109,6 +109,30 @@
   const contactCountry=q=>String(q.nationality||'').trim()||'中国';
   const contactSubject=q=>String(q.studySubject||'').trim();
   const contactCareerCat=q=>window.R4CareerPath?.classifyJob?.(q.job)||'other';
+  function links(s,id){
+    const out=new Map();
+    for(const [rows,label] of [[s.friends,'朋友'],[s.dating,'交往'],[s.marriages,'伴侣']]){
+      for(const row of rows||[]){
+        if(rows===s.marriages&&E().isMarriageArchived(row))continue;
+        const peer=row.male?.id===id?row.female:row.female?.id===id?row.male:null;
+        if(peer?.id)out.set(peer.id,label);
+      }
+    }
+    return out;
+  }
+  function trackContacts(e){
+    const s=e.state,id=s.n2?.actorId;
+    if(!id)return;
+    const p=s.n2.profiles?.['p:'+id];if(!p)return;
+    const now=links(s,id),old=new Map(p.contactLinks133||[]);
+    const events=[];
+    for(const peer of new Set([...old.keys(),...now.keys()])){
+      if(old.get(peer)!==now.get(peer))events.push({day:s.day,peer,was:old.get(peer)||'',now:now.get(peer)||''});
+    }
+    if(!events.length)return;
+    p.contactLinks133=Array.from(now);
+    p.contactHistory133=[...events,...(p.contactHistory133||[])].slice(0,120);
+  }
   function contacts(ui,a,members){
     const d=draft(a),esc=ui.escapeAttr;
     d.members=members;
@@ -140,6 +164,15 @@
         </details>
         <button type="button" class="btn-subtle" id="n2ContactReset" hidden>清空搜索与筛选</button>
       </div>
+      <details id="contactTools133"><summary>批量管理与关系图</summary>
+        <p>可跨页勾选，分类和备注可用上方搜索框查找。保护仅用于沙盒自动离世和搬迁。</p>
+        <div class="county-choices">${['收藏','取消收藏','保护','解除保护','全选本页','清空选择'].map(x=>`<button class="btn-subtle" data-batch="${x}">${x}</button>`).join('')}</div>
+        <label class="n2-label">分类<input maxlength="16" data-group></label>
+        <label class="n2-label">备注<input maxlength="80" data-memo></label>
+        <button class="btn-subtle" data-batch="分类">设置分类</button>
+        <button class="btn-subtle" data-batch="备注">设置备注</button>
+        <p role="status" data-picked></p><div data-network></div>
+      </details>
       <div class="n2-people" id="n2ContactResults"></div>
       <p class="item-desc" id="n2ContactsEmpty" hidden>没有符合条件的联系人。</p>
       <nav class="m3112-contact-pager" id="n2ContactPager" aria-label="联络簿分页" hidden>
@@ -297,6 +330,52 @@
     if(!grid||!pager)return;
     const prev=pager.querySelector('[data-contact-page="-1"]'),nextPage=pager.querySelector('[data-contact-page="1"]');
     const normal=value=>String(value||'').normalize('NFKC').trim().toLowerCase();
+    const tools=el.querySelector('#contactTools133'),picked=new Set(),state=E().state;
+    const actorProfile=N().profile(a.id),escText=ui.escapeAttr,meta=id=>actorProfile.contactNotes133?.['p:'+id]||{};
+    const count=()=>tools.querySelector('[data-picked]').textContent='已选 '+picked.size+' 人';
+    const network=()=>{
+      const edge=(id,label)=>{
+        const q=N().lookup(id);
+        return q?`<button class="btn-subtle" data-linked="${escText(id)}">${escText(a.name)} → ${escText(label)} → ${escText(q.name)}</button>`:'';
+      };
+      tools.querySelector('[data-network]').innerHTML='<h4>当前关系</h4><div class="county-choices">'+
+        [...links(state,a.id)].map(([id,label])=>edge(id,label)).join('')+'</div><h4>每日关系变化</h4>'+
+        (actorProfile.contactHistory133||[]).map(r=>edge(r.peer,'第 '+r.day+' 天 '+(r.was||'初次记录')+' → '+(r.now||'结束'))).join('');
+    };
+    tools.ontoggle=()=>{if(tools.open){network();count();}update();};
+    tools.onclick=event=>{
+      if(!active()||state!==E().state)return;
+      const {batch,linked}=event.target.dataset;
+      if(linked){const peer=N().lookup(linked);if(peer)N().openPeerProfile(ui,peer);return;}
+      if(!batch)return;
+      if(batch==='清空选择')picked.clear();
+      else if(batch==='全选本页')grid.querySelectorAll('[data-contact-select]').forEach(x=>picked.add(x.dataset.contactSelect));
+      else if(picked.size){
+        const r=window.M3VenueInvites.saveAction(E(),()=>{
+          const favorites=new Set(state.n2.favorites||[]),safe=new Set(state.protected133||[]);
+          for(const id of picked){
+            if(!N().lookup(id))return {ok:false,msg:'人物已离开，请重新选择。'};
+            if(batch==='收藏')favorites.add(id);
+            if(batch==='取消收藏')favorites.delete(id);
+            if(batch==='保护')safe.add(id);
+            if(batch==='解除保护')safe.delete(id);
+            if(['分类','备注'].includes(batch)){
+              const field=batch==='分类'?'group':'memo';
+              actorProfile.contactNotes133??={};
+              actorProfile.contactNotes133['p:'+id]={...meta(id),[field]:tools.querySelector('[data-'+field+']').value.trim()};
+            }
+          }
+          state.n2.favorites=[...favorites];state.protected133=[...safe];
+          return {ok:true,msg:'已保存 '+picked.size+' 人的设置。'};
+        },'保存失败，设置已撤回。');
+        ui.toast?.(r.msg,r.ok?'jade':'warn');
+      }
+      count();update();
+    };
+    grid.onchange=event=>{
+      const id=event.target.dataset.contactSelect;if(!id)return;
+      if(event.target.checked)picked.add(id);else picked.delete(id);count();
+    };
     function update(reset=false){
       if(reset)d.page=0;
       d.query=search.value;d.filter=select.value;
@@ -324,7 +403,7 @@
         // 空格隔开多个词，全部符合才列出。
         if(!key)return true;
         const country=contactCountry(q),catLabel=window.R4CareerPath?.catName?.(contactCareerCat(q))||'';
-        const text=normal([q.name,country,country!=='中国'?'外籍 外国人':'',q.ethnicityTag||'',contactSubject(q),T().job(q,a),catLabel,contactDistrict(q),N().status(q.id),relationship(a,q.id)||'',N().known(q.id)?'已认识':'未认识'].join(' '));
+        const text=normal([q.name,meta(q.id).group,meta(q.id).memo,country,country!=='中国'?'外籍 外国人':'',q.ethnicityTag||'',contactSubject(q),T().job(q,a),catLabel,contactDistrict(q),N().status(q.id),relationship(a,q.id)||'',N().known(q.id)?'已认识':'未认识'].join(' '));
         return key.split(/\s+/).every(word=>text.includes(word));
       });
       if(f.sort==='rapport_desc')matches.sort((x,y)=>(N().known(y.id)?N().rapport(y.id):-1)-(N().known(x.id)?N().rapport(x.id):-1));
@@ -333,7 +412,12 @@
       const perPage=6,pages=Math.ceil(matches.length/perPage);
       d.page=Math.min(Math.max(0,Number(d.page)||0),Math.max(0,pages-1));
       const range=matches.slice(d.page*perPage,(d.page+1)*perPage);
-      grid.innerHTML=range.map(q=>contactCard(ui,a,q)).join('');
+      grid.innerHTML=range.map(q=>{
+        const tags=[meta(q.id).group,meta(q.id).memo,state.protected133?.includes(q.id)?'已保护':'',N().isFavorite(q.id)?'已收藏':''].filter(Boolean);
+        const checkbox=tools.open?`<label><input type="checkbox" data-contact-select="${escText(q.id)}" ${picked.has(q.id)?'checked':''}> 选择 ${escText(q.name)}</label>`:'';
+        const card=contactCard(ui,a,q);
+        return checkbox||tags.length?`<div style="min-width:0;overflow-wrap:anywhere">${checkbox} <small>${escText(tags.join(' · '))}</small>${card}</div>`:card;
+      }).join('');
       el.querySelector('#n2ContactsEmpty').hidden=matches.length>0;
       el.querySelector('#n2ContactCount').textContent=matches.length?'符合 '+matches.length+' 位':'没有符合筛选的会员';
       pager.hidden=pages<=1;prev.disabled=d.page===0;nextPage.disabled=d.page+1>=pages;
@@ -379,5 +463,5 @@
     document.getElementById('n2ClosetClose').onclick=()=>ui.closeModal();
     ui.bindWardrobe(a,{},true,{fee:120});
   }
-  window.N2Desk={home,contacts,families,bind,wardrobe};
+  window.N2Desk={trackContacts,home,contacts,families,bind,wardrobe};
 })();

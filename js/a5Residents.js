@@ -17,6 +17,7 @@
   function protectedRelationIds(e=E()){
     const out=new Set(),s=e?.state;
     if(!s)return out;
+    for(const id of s.protected133||[])out.add(id);
     for(const f of s.friends||[]){
       if(f?.male?.id)out.add(f.male.id);
       if(f?.female?.id)out.add(f.female.id);

@@ -1486,6 +1486,7 @@
       window.CountyChronicle.settle(this);
       // 放在当天所有结算之后，免得刚恢复又被例行衰减扣掉。
       window.A5Residents?.dawn(this);
+      window.N2Desk?.trackContacts?.(this);
       window.A5Ninja?.dawn(this);
       if(!this.fastForwarding)this.checkStoryEvents();
     }
