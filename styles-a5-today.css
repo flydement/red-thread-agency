@@ -1,0 +1,98 @@
+/* Briefing actions lead to the real queues. The entire tile is the tap target. */
+.a5-brief {
+  margin:0 0 12px;
+  background:var(--a5-page);
+  border:1px solid var(--a5-line);
+  border-radius:13px;
+  overflow:hidden;
+  box-shadow:var(--a5-shadow);
+}
+.a5-brief-row,.a5-brief-items {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:1px;
+  background:#e5dbc9;
+}
+.a5-brief-items {display:flex;flex-wrap:wrap}
+.a5-brief-items button {flex:1 1 96px}
+.a5-brief button,.a5-pin-nav button {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:2px;
+  flex-direction:column;
+  background:var(--a5-page);
+  color:var(--a5-ink);
+  border:0;
+  font:600 14px/1.4 var(--font-sans);
+  min-width:0;
+  min-height:44px;
+  padding:6px 2px;
+  cursor:pointer;
+  font-variant-numeric:tabular-nums;
+}
+.a5-brief button span {color:#665542;font-size:12px;font-weight:500}
+.a5-brief .is-urgent {background:#fff1e8}
+.a5-brief .is-urgent strong,.a5-brief .is-urgent span {color:var(--a5-seal)}
+.a5-brief button strong::after {
+  content:"";
+  display:inline-block;
+  border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;
+  width:6px;
+  height:6px;
+  margin:0 1px 2px 6px;
+  transform:rotate(-45deg);
+}
+.a5-brief [data-agency-plan] strong::after {transform:rotate(45deg);margin-bottom:4px}
+.a5-brief [data-agency-plan][aria-expanded=true] strong::after {transform:rotate(225deg);margin-bottom:0}
+.a5-brief [aria-expanded=true] {background:var(--a5-wash)}
+.a5-brief button:focus-visible {outline-offset:-3px}
+#a5WeeklyPlan .weekly-goal-strip {box-shadow:none;margin:0;border:0;border-block:1px solid var(--a5-line);border-radius:0}
+.a5-pin-nav {
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+  margin:0 0 10px;
+}
+.a5-pin-nav button {
+  background:var(--a5-wash);
+  border:1px solid #c4dbd1;
+  border-radius:10px;
+  padding:5px 10px;
+  font-size:13px;
+}
+.a5-pin-nav [data-edit-pins] {background:none;border:1px dashed #b5a283;color:#714c29;font-weight:500}
+.desk-panel .a5-today {
+  background:var(--a5-page);
+  border-color:var(--a5-line);
+  box-shadow:var(--a5-shadow);
+  padding:10px;
+  gap:8px;
+  margin-bottom:10px;
+}
+.desk-panel .a5-today-meters button {
+  border-color:#e1dacb;
+  color:#443325;
+  border-radius:9px;
+  padding-block:6px;
+}
+.desk-panel .a5-today>.a5-step {
+  background:#eef6f0;
+  border-color:#c9ded4;
+  border-left-color:var(--a5-jade);
+  color:var(--a5-ink);
+}
+.a5-today>.a5-step i {background:var(--a5-jade)}
+.a5-today>.a5-step b,.a5-today>.a5-step small {color:#3b6257}
+.a5-today>.a5-step small {white-space:normal}
+.desk-panel .a5-jump button {border-color:var(--a5-line);color:#594632}
+@media(hover:hover){
+  .a5-brief button:hover,.a5-pin-nav button:hover,.desk-panel .a5-jump button:hover {background:#deede6;color:var(--a5-ink)}
+}
+@media(max-width:380px){
+  .a5-brief button {font-size:12px}
+  .a5-brief button strong::after {margin-left:4px;width:5px;height:5px}
+  .a5-pin-nav button {font-size:12px;padding:4px 7px}
+  .desk-panel .a5-today {padding:8px}
+}

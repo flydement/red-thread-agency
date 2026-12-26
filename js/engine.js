@@ -9390,6 +9390,45 @@
       return {done:handled.size,failed:failure.length,remaining};
     }
 
+    // The board and the full task list share their membership rules. The board
+    // only needs counts and never creates old saves' missing patience fields.
+    agencyQueues({readOnly=false}={}) {
+      const s=this.state,ymKey=s.year+'-'+s.month;
+      const members=Array.isArray(s.members)?s.members:[];
+      const marriages=Array.isArray(s.marriages)?s.marriages:[];
+      const orders=Array.isArray(s.commissions)?s.commissions:[];
+      const couples=[];
+      for(const pair of marriages){
+        if(!pair?.male||!pair?.female)continue;
+        const sp=this.ensureMarriagePatience(readOnly?
+          {...pair,spousePatience:pair.spousePatience&&{...pair.spousePatience}}:pair);
+        for(const role of ['male','female']){
+          if(sp[role]<40)couples.push({pair,role,value:sp[role]});
+        }
+      }
+      return {
+        couples,
+        patience:members.filter(m=>(m.patience||0)<=38),
+        inquiries:members.filter(m=>!m.knownMainTrait||!m.knownWealthSub||!m.unlockedHidden||m.needsVerify),
+        visits:marriages.filter(m=>m&&m.lastRevisit!==ymKey),
+        orders:orders.filter(c=>c&&c.daysLeft>0)
+      };
+    }
+
+    agencyToday() {
+      const {couples,patience,inquiries,visits,orders}=this.agencyQueues({readOnly:true});
+      const attention=couples.length+patience.length;
+      const choices=[
+        {id:'low_patience',label:'待安抚',count:attention,
+          urgent:patience.some(p=>Math.round(p.patience||0)<=20)||couples.some(row=>row.value<25)},
+        {id:'urgent_commission',label:'急单',count:orders.length,urgent:orders.some(c=>c.daysLeft<=2)},
+        {id:'revisit',label:'待回访',count:visits.length,
+          urgent:visits.some(m=>Math.round(m.satisfaction||0)<=45||m.forced&&!m.warmedSuccess)},
+        {id:'unrevealed',label:'待摸底',count:inquiries.length}
+      ];
+      return {choices,next:choices.find(c=>c.urgent)||choices.find(c=>c.count)||null};
+    }
+
     getDailyTodoData(opts = {}) {
       const s = this.state;
       const category = opts.category || 'all';
@@ -9397,14 +9436,12 @@
       const ymKey = `${s.year}-${s.month}`;
       const members = Array.isArray(s.members) ? s.members : [];
       const marriages = Array.isArray(s.marriages) ? s.marriages : [];
-      const commissions = Array.isArray(s.commissions) ? s.commissions : [];
+      const queues=this.agencyQueues();
 
       const items = [];
 
       // 1. 待安抚（低耐心会员）
-      members
-        .filter(m => (m.patience || 0) <= 38)
-        .slice()
+      queues.patience
         .sort((a, b) => (a.patience || 0) - (b.patience || 0))
         .forEach((m) => {
           const pat = Math.round(m.patience || 0);
@@ -9430,40 +9467,32 @@
         });
 
       // 1.5 已婚伴侣婚姻忍耐度告急（<40，点此直接打开婚后谈心开解）
-      marriages.forEach((m) => {
-        if (!m || !m.male || !m.female) return;
-        const sp = this.ensureMarriagePatience(m);
-        ['male', 'female'].forEach((rKey) => {
-          const val = sp[rKey];
-          if (val < 40) {
-            const person = m[rKey];
-            const st = this.getSpousePatienceStatus(val, m.spouseGrievance && m.spouseGrievance[rKey]);
-            items.push({
-              uid: `married_patience:${m.id}:${rKey}`,
-              category: 'low_patience',
-              categoryLabel: '待安抚',
-              tone: val < 25 ? 'danger' : 'warn',
-              icon: st.icon,
-              title: `${person.name}（已婚·${m.male.name}&${m.female.name}）`,
-              reason: `婚姻忍耐度仅 ${val}/100 · ${st.label}`,
-              targetKind: 'marriage',
-              targetTab: 'marriages',
-              targetRole: rKey,
-              actionType: 'chat_secret',
-              actionLabel: '去开解',
-              secondaryActionType: 'marriage_tab',
-              secondaryActionLabel: '定位家庭',
-              targetId: m.id,
-              priority: val < 25 ? 9 : 19,
-              searchText: `${person.name} ${m.male.name} ${m.female.name} 忍耐度 委屈 开解 待安抚 婚后`.toLowerCase()
-            });
-          }
+      for(const {pair:m,role:rKey,value:val} of queues.couples){
+        const person = m[rKey];
+        const st = this.getSpousePatienceStatus(val, m.spouseGrievance && m.spouseGrievance[rKey]);
+        items.push({
+          uid: `married_patience:${m.id}:${rKey}`,
+          category: 'low_patience',
+          categoryLabel: '待安抚',
+          tone: val < 25 ? 'danger' : 'warn',
+          icon: st.icon,
+          title: `${person.name}（已婚·${m.male.name}&${m.female.name}）`,
+          reason: `婚姻忍耐度仅 ${val}/100 · ${st.label}`,
+          targetKind: 'marriage',
+          targetTab: 'marriages',
+          targetRole: rKey,
+          actionType: 'chat_secret',
+          actionLabel: '去开解',
+          secondaryActionType: 'marriage_tab',
+          secondaryActionLabel: '定位家庭',
+          targetId: m.id,
+          priority: val < 25 ? 9 : 19,
+          searchText: `${person.name} ${m.male.name} ${m.female.name} 忍耐度 委屈 开解 待安抚 婚后`.toLowerCase()
         });
-      });
+      }
 
       // 2. 待摸底（未解锁心事/性格/家底或待核验）
-      members
-        .filter(m => !m.knownMainTrait || !m.knownWealthSub || !m.unlockedHidden || m.needsVerify)
+      queues.inquiries
         .forEach((m) => {
           const tags = [];
           if (m.needsVerify) tags.push('待核验');
@@ -9539,9 +9568,7 @@
         });
 
       // 5. 待回访（本月未回访家庭）
-      marriages
-        .filter(m => m && m.lastRevisit !== ymKey)
-        .slice()
+      queues.visits
         .sort((a, b) => (a.satisfaction || 0) - (b.satisfaction || 0))
         .forEach((m) => {
           const sat = Math.round(m.satisfaction || 0);
@@ -9652,9 +9679,7 @@
         });
 
       // 8. 急单（本周委托）
-      commissions
-        .filter(c => c && (c.daysLeft || 0) > 0)
-        .slice()
+      queues.orders
         .sort((a, b) => (a.daysLeft || 0) - (b.daysLeft || 0))
         .forEach((c) => {
           const urgent = (c.daysLeft || 0) <= 2;

@@ -46,6 +46,47 @@
       </div>
     </article>`;
   }
+  const expanded=new WeakSet();
+  function briefing(){
+    const {next,choices}=e.agencyToday(),batch=e.streetRegistrationPlan(),week=e.getWeeklyGoalsSummary();
+    const task=row=>`<button type="button" data-agency-todo="${row?.id||'all'}" class="${row?.urgent?'is-urgent':''}">
+      <span>${row?.label||'经营待办'}</span><strong>${row?row.count+' 项':'查看全部'}</strong></button>`;
+    const open=expanded.has(e.state);
+    return `<div data-a5-pins></div><section class="a5-brief" aria-label="今日经营">
+      <div class="a5-brief-row">
+        <button type="button" data-agency-people title="核对全街区入会名单和登记费"><span>全街区入会</span><strong>${batch.people.length} 人可登记</strong></button>
+        ${task(next)}
+        <button type="button" data-agency-plan aria-expanded="${open}" aria-controls="a5WeeklyPlan"><span>本周目标</span><strong>${week.doneCount} / ${week.totalCount}</strong></button>
+      </div>
+      <div id="a5WeeklyPlan" ${open?'':'hidden'}>
+        ${ui.renderWeeklyGoalStrip(week)}
+        <div class="a5-brief-items">${choices.filter(row=>row.count&&row!==next).map(task).join('')}${next?task(null):''}</div>
+      </div>
+    </section>`;
+  }
+  function bindBriefing(pane){
+    window.A5Finder.mount(pane);
+    const root=pane.querySelector('.a5-brief'),context=window.M3Desk.context();
+    root.onclick=event=>{
+      const b=event.target.closest('button');
+      if(!b||!root.isConnected||!window.M3Desk.current(context)||context.actorId)return;
+      if(b.hasAttribute('data-agency-plan')){
+        const panel=root.querySelector('#a5WeeklyPlan');
+        panel.hidden=!panel.hidden;
+        b.setAttribute('aria-expanded',String(!panel.hidden));
+        if(panel.hidden)expanded.delete(context.state);else expanded.add(context.state);
+      }else if(b.hasAttribute('data-agency-people')){
+        ui.navigateDesk('dossiers');
+      }else if(b.dataset.agencyTodo){
+        ui.todoFilter=b.dataset.agencyTodo;
+        ui.todoSearch='';
+        ui.todoCollapsed=false;
+        ui.todoExpanded=false;
+        ui.todoFiltersExpanded=true;
+        ui.navigateDesk('manage','todo');
+      }
+    };
+  }
   function board(pair,left,right){
     const {male,female,maleView,femaleView,bond}=pair;
     const soft=Math.min(maleView.total,femaleView.total)<40&&pair.forceTotal<100;
@@ -121,5 +162,5 @@
       target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
     };
   }
-  window.A5Match={board,bind};
+  window.A5Match={briefing,bindBriefing,board,bind};
 })();

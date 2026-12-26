@@ -1322,8 +1322,8 @@
 
       if (males.length === 0 || rightPool.length === 0) {
         pane.innerHTML = `
+          ${window.A5Match.briefing()}
           ${this.renderDailyFocusStrip()}
-          ${this.renderWeeklyGoalStrip()}
           <div class="empty-state-box">
             <h2 class="section-heading" style="margin-top:0;">红线牵线木板</h2>
             ${this.matchboardJumpId&&[s.selectedMaleId,s.selectedFemaleId].includes(this.matchboardJumpId)?
@@ -1340,6 +1340,7 @@
             </div>
           </div>
         `;
+        window.A5Match.bindBriefing(pane);
         this.bindDailyFocusStrip(pane);
         const rstNoEx = document.getElementById('btnResetNoExFilter');
         if (rstNoEx) rstNoEx.addEventListener('click', () => { this.matchboardNoExOnly = false; this.renderMatchboard(); });
@@ -1367,6 +1368,7 @@
       const { male, female, maleView, femaleView, bond, forceTotal } = pair;
 
       pane.innerHTML = `
+        ${window.A5Match.briefing()}
         ${window.A5Match.board(pair,males,rightPool)}
         <div class="match-analysis">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
@@ -1488,9 +1490,9 @@
             </div>
           </details>
         </div>
-        ${this.renderWeeklyGoalStrip()}
       `;
 
+      window.A5Match.bindBriefing(pane);
       window.A5Match.bind(pane,pair);
       this.bindDailyFocusStrip(pane);
       pane.querySelectorAll('[data-career-choice]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -5789,9 +5791,7 @@
       return pills;
     },
 
-    renderWeeklyGoalStrip() {
-      if (!window.GameEngine || !window.GameEngine.getWeeklyGoalsSummary) return '';
-      const sum = window.GameEngine.getWeeklyGoalsSummary();
+    renderWeeklyGoalStrip(sum=window.GameEngine?.getWeeklyGoalsSummary?.()) {
       if (!sum || !Array.isArray(sum.items)) return '';
       return `
         <section class="weekly-goal-strip task-list-panel" aria-label="每周经营目标">

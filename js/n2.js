@@ -1350,7 +1350,7 @@
     return null;
   }
   function todayGo(ui,to){
-    if(to==='todo'){ui.manageSubTab='todo';ui.setTab('manage');}
+    if(to==='todo')ui.navigateDesk('manage','todo');
     else if(to==='trip')window.M3Desk.open('trip');
     else if(to==='together')window.A5Together.open(ui);
     else if(to==='sorry'){const p=window.A5Memory.owed();if(p)openPeerProfile(ui,p.id);}
@@ -1366,7 +1366,7 @@
     return `<section class="a5-today" aria-label="今日状态"><div class="a5-today-meters">
       ${meter('精力',energy,energyText(a.id,energy),energy>0?'hongxing':'clinic',energy>0?'饭店':'诊所')}${meter('健康',health?.overall??100,health?.overall??100,'clinic','诊所')}${meter('整洁',health?.overallCleanliness??100,health?.overallCleanliness??100,'bathhouse','澡堂')}</div>
       ${next?`<button type="button" class="a5-step" data-a5-go="${next[0]}"><i>下一步</i><span><strong>${esc(next[1])}</strong><small>${esc(next[2])}</small></span><b>›</b></button>`:''}
-      <button type="button" class="btn-primary" data-r481-open="daily"><strong>今日行动</strong><small>${tasks.claimed?'待办已领奖':n===2?'可领取 ¥45':'待办 '+n+' / 2'} · 今天能做的事都在这里</small></button>
+      <button type="button" class="btn-primary" data-r481-open="daily"><strong>今日行动</strong><small>${tasks.claimed?'已领取 ¥45':n===2?'可领取 ¥45':'待办 '+n+' / 2'} · 查看日程与任务 ›</small></button>
       <nav class="a5-jump" aria-label="跳到分组">${[['work','赚钱'],['life','生活'],['love','感情'],['town','县城'],['system','系统']].map(([id,name])=>`<button type="button" data-a5-jump="${id}">${name}</button>`).join('')}</nav></section>`;
   }
   function renderPersonalRadio(ui,el,nav,a){
@@ -1575,10 +1575,12 @@
           <section class="m3128-todo-card" aria-label="参加社区活动"><h3>参加社区活动</h3>${eventView}</section>
           <div class="county-choices"><button class="btn-subtle" data-n2-street type="button">临江县商业街</button></div></div>`;
       }else{
-        content=todayStrip(ui,a,personalToday(p))+desk.home(ui,a,personalToday(p))+lifeHub(ui,a)+'<div data-r483-panel></div>';
+        const today=personalToday(p);
+        content=todayStrip(ui,a,today)+'<div data-a5-pins></div>'+desk.home(ui,a,today)+lifeHub(ui,a)+'<div data-r483-panel></div>';
       }
       el.innerHTML=`<section class="n2-panel n2-town">${content}</section>`;
       desk.bind(ui,el,a);
+      window.A5Finder?.mount(el);
       window.R4QuickActions?.mount(el.querySelector('[data-r483-panel]'),ui);
     }
     el.querySelectorAll('[data-n2-profile]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const q=lookup(b.dataset.n2Profile);if(q)openPeerProfile(ui,q);});

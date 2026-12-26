@@ -58,6 +58,26 @@
     return [];
   }
   const blocked=()=>document.querySelector('dialog[open],.modal-overlay:not(.is-hidden),.encounter-drawer:not(.is-hidden)');
+  // Starred routes are local preferences. Saved places, actions and recent
+  // contacts continue to belong to the individual resident in R4QuickActions.
+  function mount(pane){
+    const root=pane?.querySelector('[data-a5-pins]');
+    if(!root)return;
+    const c=desk.context(),ids=readPins(c);
+    const rows=ids.length?routes(c).filter(item=>ids.includes(item.id)).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)):[];
+    root.innerHTML=rows.length?`<nav class="a5-pin-nav" aria-label="星标功能">
+      ${rows.map(item=>`<button type="button" data-pin-go="${esc(item.id)}">${esc(item.label)}</button>`).join('')}
+      <button type="button" data-edit-pins>管理星标</button></nav>`:'';
+    root.onclick=event=>{
+      const b=event.target.closest('button');
+      if(!b||!root.isConnected||blocked()||!desk.current(c))return;
+      if(b.hasAttribute('data-edit-pins'))return open();
+      const id=b.dataset.pinGo;
+      const fresh=readPins(c).includes(id)&&routes(desk.context()).find(row=>row.id===id);
+      if(fresh)fresh.go();
+      else {mount(pane);ui.toast('当前星标已变化，请重新选择。','warn');}
+    };
+  }
   function open(){
     if(!window.GameEngine?.state||blocked())return;
     ui.setUtilityMore(false);
@@ -110,6 +130,7 @@
       try{localStorage.setItem(pinKey(c),JSON.stringify(next));}
       catch{status.textContent='浏览器无法保存常用功能，仍可直接打开。';return;}
       pinned=next;
+      if(ui.activeTab==='matchboard')mount(byId('pane-matchboard'));
       draw();
       (results.querySelector('[data-find-star="'+id+'"]')||toggle).focus();
     };
@@ -119,6 +140,7 @@
     draw();
     dialog.showModal();
   }
+  window.A5Finder={mount,open};
   byId('a5Find').onclick=open;
   const mini=byId('a5MiniBar');
   if(mini){
