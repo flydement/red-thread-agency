@@ -137,23 +137,27 @@
     // 1. 状态与精力兜底（避免过劳或健康偏低卡死后续流程）
     if (cfg.care) {
       const curE = N().getEnergy(a.id);
-      if (curE <= 25) {
+      if (curE >= 0 && curE <= 25) {
         const nextE = Math.min(100, curE + 40);
         N().setEnergy(a.id, nextE);
         note('care', `精力偏低，自动回家休整（精力 ${curE}→${nextE}）。`);
       }
-      if (window.M3174ProfileHealth?.read) {
-        const hs = window.M3174ProfileHealth.read(e, a.id);
-        if (hs && (hs.overall < 50 || hs.overallCleanliness < 40) && (p.personalBalance || 0) > cfg.reserveCash + 300) {
-          if (hs.overallCleanliness < 40 && window.M3174ProfileHealth.cleanse) {
-            window.M3174ProfileHealth.cleanse(e, a.id, 45);
-            note('care', '自动前往澡堂清洁焕新。');
-          }
-          if (hs.overall < 50 && window.M3174ProfileHealth.recover) {
-            window.M3174ProfileHealth.recover(e, a.id, 30);
-            note('care', '自动前往诊所调理恢复健康。');
-          }
+      const health = window.M3174ProfileHealth, hs = health.read(e,a.id);
+      if (!N().isNearDeath(a.id) && (hs.overallCleanliness < 40 || hs.overall < 50)) {
+        const length=actions.length;
+        const care=window.M3VenueInvites.saveAction(e,()=>{
+        if (hs.overallCleanliness < 40 && !health.freeBathUsed(e,a.id)) {
+          health.cleanUp(p,{freeDay:day});
+          note('care','自动使用今日免费冲洗。');
         }
+        if (hs.overall > 0 && hs.overall < 50 && p.personalBalance >= cfg.reserveCash + 100 &&
+            N().pay(100,a.id,{source:'personal',ledger:'wellness'})) {
+          p.health174={...p.health174,overall:hs.overall+20};
+          note('care','全身调理，个人健康度 +20，支出 ¥100。');
+        }
+          return {ok:true};
+        },'护理未保存。');
+        if(!care.ok) actions.length=length;
       }
     }
 
@@ -314,18 +318,14 @@
     }
 
     // 7. 自动置业与家具添置（钱包高于保底留存 + 价格时自动添置一件未满级家具）
-    if (cfg.housing && window.R4Housing?.state && window.R4Housing?.buyFurniture) {
-      const cash = Number(N().profile?.(a.id)?.personalBalance) || 0;
-      const hs = window.R4Housing.state(e, a.id);
-      if (hs && Array.isArray(window.R4Housing.FURNITURE)) {
-        const cand = window.R4Housing.FURNITURE
-          .filter(item => (Number(hs.furniture?.[item.id]) || 0) < (item.maxLevel || 3))
-          .sort((x, y) => (x.cost || 0) - (y.cost || 0))[0];
-        if (cand && cash >= cfg.reserveCash + (cand.cost || 0) + 200) {
-          const buy = window.R4Housing.buyFurniture(e, a.id, cand.id);
-          if (buy?.ok) note('housing', `自动添置家具「${cand.name}」提升居家舒适度。`);
-        }
-      }
+    const home=window.R4Housing;
+    if (cfg.housing && home.active(p)) {
+      const levels=home.read(p).upgrades;
+      const item=Object.entries(home.furniture).filter(([id])=>levels[id]<3)
+        .map(([id,f])=>({id,cost:f.price*(levels[id]+1),name:f.name||f.label}))
+        .sort((a,b)=>a.cost-b.cost)[0];
+      if(item && p.personalBalance>=cfg.reserveCash+item.cost && home.action(a.id,'upgrade',item.id).ok)
+        note('housing','添置家具「'+item.name+'」支出 ¥'+item.cost+'。');
     }
 
     // 8. 自动社交与维系好友（每天随机挑一位已认识熟人寒暄升温）
@@ -339,12 +339,9 @@
     }
 
     // 9. 自动日常任务补贴领取
-    if (cfg.tasks && window.N2Town?.dailyTask && window.N2Town?.claimDailyTask) {
-      const t = window.N2Town.dailyTask(e, a.id);
-      if (t && !t.claimed && (t.count || 0) >= 2) {
-        const cl = window.N2Town.claimDailyTask(e, a.id);
-        if (cl?.ok) note('tasks', '自动领取今日生活任务补贴 ¥45。');
-      }
+    if (cfg.tasks && p.personalTodo?.day===day && !p.personalTodo.claimed) {
+      const claim=N().claimPersonalTodo();
+      if(claim.ok)note('tasks',claim.msg);
     }
 
     const updatedLog = [...actions.slice().reverse(), ...cfg.log].slice(0, LOG_MAX);

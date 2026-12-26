@@ -1,0 +1,25 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+ try{
+ const page=await browser.newPage({viewport:{width:360,height:800}});
+ await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+ await page.goto(process.env.BASE_URL||'http://127.0.0.1:8768/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>window.GameUI?.world&&window.A5AutoPlay);
+ const result=await page.evaluate(()=>{
+ const e=GameEngine;e.enterSandbox('fresh');
+ const s=e.state,T=A5AutoPlay;
+ s.members=['aa','bb'].map(id=>({...e.generateRandomCharacter('park',{forceRandom:true}),id,age:30,status:'single'}));
+ N2.select(GameUI,'aa');N2.setWalletMode('aa','personal');
+ const p=N2.profile('aa');p.personalBalance=5000;
+ R4Housing.action('aa','rent','room');
+ p.personalTodo={day:s.day,done:{chat:true,help:true}};
+ p.health174={overall:40,cleanliness:{overall:15}};
+ T.setup({enabled:true,study:false,work:false,romance:false,marry:false,divorce:false,children:false,social:false});
+ const r=T.runToday(e);
+ return [p.health174.overall,p.health174.cleanliness.overall,p.personalTodo.claimed,Object.values(R4Housing.read(p).upgrades).reduce((a,b)=>a+b),r.actions.map(x=>x.kind)];
+ });
+ assert.deepEqual(result.slice(0,4),[60,65,true,1]);
+ console.log('PASS',result);
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
