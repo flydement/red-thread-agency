@@ -28,9 +28,25 @@
     return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.floor(n))) : fb;
   };
 
+  const presets={
+    保守:{reserveCash:3000,study:false,housing:false,romance:false,marry:false,children:false,divorce:false},
+    均衡:{reserveCash:1000,study:true,housing:true,romance:true,marry:false,children:false,divorce:false},
+    积极:{reserveCash:500,study:true,housing:true,romance:true,marry:true,children:true,divorce:true}
+  };
+  const planKey=e=>'p:'+e.state.n2?.actorId;
+  function storePlan(e,next){
+    const s=e.state;
+    s.autoPlans??={};
+    s.autoPlans[planKey(e)]=next;
+    delete s.a5AutoPlay;
+  }
   function config(e = E()) {
-    const raw = e?.state?.a5AutoPlay && typeof e.state.a5AutoPlay === 'object' ? e.state.a5AutoPlay : {};
+    const raw=e?.state?.autoPlans?.[planKey(e)]||e?.state?.a5AutoPlay||{};
     return {
+      strategy:Object.hasOwn(presets,raw.strategy)?raw.strategy:'自定义',
+      pauseMajor:raw.pauseMajor===true,
+      net:Number.isSafeInteger(raw.net)?raw.net:0,
+      reports:Array.isArray(raw.reports)?raw.reports.filter(r=>r&&Array.isArray(r.lines)).slice(0,30):[],
       enabled: raw.enabled === true,
       work: raw.work !== false,
       study: raw.study !== false,
@@ -64,11 +80,11 @@
     const link = Object.hasOwn(patch,'free') ? next.free :
       Object.hasOwn(patch,'enabled') && next.free ? next.enabled : null;
     if (link!==null && e.isSandbox?.() && link!==freeActive(e)) {
-      const result=window.A5Free.setup({on:link},next);
+      const result=window.A5Free.setup({on:link},()=>storePlan(e,next));
       if(!result.ok)return result;
     } else {
       const saved=window.M3VenueInvites.saveAction(e,()=>{
-        e.state.a5AutoPlay=next;
+        storePlan(e,next);
         return {ok:true};
       },'保存失败，托管设置未写入。');
       if(!saved.ok)return saved;
@@ -141,6 +157,7 @@
     if (cfg.lastDay === day) return { ok: true, actions: [], msg: '今日已执行过自动托管。' };
 
     const p = N().profile(a.id);
+    const initialCash=p.personalBalance;
     const actions = [];
     const note = (kind, text) => actions.push({ day, kind, text });
 
@@ -355,7 +372,13 @@
     }
 
     const updatedLog = [...actions.slice().reverse(), ...cfg.log].slice(0, LOG_MAX);
-    e.state.a5AutoPlay = { ...cfg, lastDay: day, log: updatedLog };
+    const reasons={work:'已上班或没有可执行岗位',study:'正在进修、条件或余额不足',care:'无需普通护理或需专项治疗',housing:'无有效住所、已满级或余额不足',tasks:'待办未完成或已领取',social:'没有可提升的熟人',romance:'没有合适对象或关系未达标',marry:'尚未满足登记条件',divorce:'没有符合条件的婚姻',children:'尚未满足备孕条件'};
+    const lines=actions.map(x=>x.text);
+    for(const [k,why] of Object.entries(reasons))if(cfg[k]&&!actions.some(x=>x.kind===k))lines.push('跳过 · '+why);
+    const delta=p.personalBalance-initialCash;
+    const major=cfg.pauseMajor&&actions.some(x=>['marry','divorce','children'].includes(x.kind));
+    storePlan(e,{...cfg,lastDay:day,log:updatedLog,net:cfg.net+delta,reports:[{day,delta,lines},...cfg.reports].slice(0,30)});
+    if(major){e._autoPauseDay=day;stopIdle();}
     e._a5AutoPlayDayActions = { day, actions };
     if (actions.length) e.saveGame?.();
     return { ok: true, actions, msg: actions.length ? `今日托管完成 ${actions.length} 项：${actions[0].text}` : '今日暂无可执行的托管事项。' };
@@ -380,13 +403,14 @@
       }
     };
     const startDay = e.state.day;
+    e._autoPauseDay=null;
     try {
       // 先跑今天还没执行的托管
       const todayRes = runToday(e, { force: true });
       tally(todayRes.actions);
       const targetDay = startDay + n;
       let guard = n * 4 + 10;
-      while (e.state.day < targetDay && guard-- > 0) {
+      while (!e._autoPauseDay && e.state.day < targetDay && guard-- > 0) {
         const prevDay = e.state.day;
         e._a5AutoPlayDayActions = null;
         const step = e.advancePeriod('全自动托管');
@@ -414,7 +438,7 @@
       counts.divorce ? `离婚 ${counts.divorce}` : ''
     ].filter(Boolean);
     const msg = `全自动推进 ${doneDays} 天（共执行 ${totalActions} 项${parts.length ? '：' + parts.join(' · ') : ''}）` + (handoff ? ' · 主角已到龄结束扮演，已自动暂停。' : '。');
-    return { ok: true, days: doneDays, totalActions, counts, handoff, msg };
+    return { ok: true, days: doneDays, totalActions, counts, handoff, msg:msg+(e._autoPauseDay?'婚育或离婚事件，已暂停。':'') };
   }
 
   const SPEEDS = [
@@ -681,6 +705,11 @@
     const PLAY_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8l7.5 4.2L3 10.2z"/></svg>';
     body.innerHTML = `<section class="r486-career" id="a5AutoPlayPanel">
       <h3>全自动人生托管 · ${esc(a.name)}</h3>
+      <div class="r486-row"><label>个人策略 <select data-plan>${[...Object.keys(presets),'自定义'].map(k=>`<option ${k===c.strategy?'selected':''}>${k}</option>`).join('')}</select></label>
+      <p class="item-desc">保守留 ¥3000，暂停进修、家具和恋爱。均衡留 ¥1000。仅积极策略默认开启婚育与离婚，留 ¥500。</p>
+      <label><input type="checkbox" data-auto-opt="pauseMajor" ${c.pauseMajor?'checked':''}> 结婚、备孕或离婚后暂停推进</label>
+      <details><summary>最近 30 份日报 · 托管累计钱包净变动 ¥${c.net}</summary>
+      ${c.reports.map(r=>`<details><summary>第 ${esc(String(r.day))} 天 · ¥${esc(String(r.delta))}</summary>${r.lines.map(x=>'<p>'+esc(String(x))+'</p>').join('')}</details>`).join('')||'暂无日报'}</details></div>
       <p class="item-desc">开启后自动推进天数并弹出可拖动悬浮框，随时一键暂停、继续或调速。</p>
       ${note ? `<p class="item-desc" role="status" data-auto-msg style="color:var(--accent-jade,#2d785a);font-weight:600">${esc(note)}</p>` : '<p class="item-desc" role="status" data-auto-msg hidden></p>'}
       <div class="r486-row r491-identity">
@@ -696,7 +725,7 @@
           <button type="button" class="btn-subtle" data-auto-today>立即执行今日托管</button>
           <button type="button" class="btn-subtle" data-auto-days="7">自动玩 7 天</button>
           <button type="button" class="btn-subtle" data-auto-days="30">自动玩 30 天</button>
-          <button type="button" class="btn-subtle" data-auto-days="360">自动玩 1 年</button>
+          <button type="button" class="btn-subtle" data-auto-days="90">自动玩 90 天</button>\n          <button type="button" class="btn-subtle" data-auto-days="360">自动玩 1 年</button>
         </div>
       </div>
       <div class="r486-row">
@@ -733,6 +762,11 @@
     const redraw = (msg = '') => { if (valid()) render(body, ui, msg); syncFloat(); };
     activeRefresh = () => { if (valid()) render(body, ui); };
 
+    body.querySelector('[data-plan]').onchange=event=>{
+      if(!valid())return;
+      const strategy=event.target.value;
+      redraw(setup({strategy,...presets[strategy]},e).msg);
+    };
     body.querySelector('[data-auto-master]')?.addEventListener('click', () => {
       if (!valid()) return;
       if (c.enabled) {
@@ -803,7 +837,7 @@
       box.addEventListener('change', () => {
         if (!valid()) return;
         const k = box.dataset.autoOpt;
-        const r = setup({ [k]: box.checked }, e);
+        const r = setup({ [k]: box.checked, strategy:'自定义' }, e);
         const msg = r.msg;
         ui.renderAll?.();
         redraw(msg);
@@ -812,7 +846,7 @@
     for (const inp of body.querySelectorAll('[data-auto-num]')) {
       inp.addEventListener('change', () => {
         if (!valid()) return;
-        const r = setup({ [inp.dataset.autoNum]: Number(inp.value) }, e);
+        const r = setup({ strategy:'自定义', [inp.dataset.autoNum]: Number(inp.value) }, e);
         redraw(r.msg);
       });
     }

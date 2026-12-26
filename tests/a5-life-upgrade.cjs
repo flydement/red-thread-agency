@@ -37,6 +37,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const q=M386ExperienceDetails.report(e,'aa',5n);
    return [Number(Object.values(q.bySource).reduce((a,b)=>a+b)),q.conflict,Number(q.rawSources.dating)];
  }),[5,true,4]);
+ assert.deepEqual(await page.evaluate(()=>{
+   const t=A5AutoPlay,body=document.createElement('div');document.body.append(body);
+   t.render(body,GameUI);
+   const select=body.querySelector('[data-plan]');select.value='保守';select.dispatchEvent(new Event('change'));
+   const first=t.config();N2.select(GameUI,'bb');const second=t.config();N2.select(GameUI,'aa');
+   return [first.reserveCash,first.reports.length,second.reports.length,t.config().strategy];
+ }),[3000,1,0,'保守']);
  console.log('PASS',result);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

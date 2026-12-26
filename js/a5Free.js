@@ -143,7 +143,7 @@
     if(!Number.isSafeInteger(next.typesPer)||next.typesPer<0||next.typesPer>18)return fail('每人随机类型数请选 1–18 或全部。');
     if(!Number.isSafeInteger(next.persuade)||next.persuade<0||next.persuade>100)return fail('概率引导请选 0%–100%。');
     if(patch.on)next.who=a.id;next.stop='';next.last=-1;
-    return window.M3VenueInvites.saveAction(e,()=>{e.state.a5Free=next;if(linkedAuto)e.state.a5AutoPlay=linkedAuto;return {ok:true,msg:next.on?'自由模式开着，推进时段时自动进行。':'自由模式已关闭。'};});
+    return window.M3VenueInvites.saveAction(e,()=>{e.state.a5Free=next;if(typeof linkedAuto==='function')linkedAuto();return {ok:true,msg:next.on?'自由模式开着，推进时段时自动进行。':'自由模式已关闭。'};});
   }
   /* ---------- 接受类型：和「分类接受」「性交接受范围」是同一份设置 ---------- */
   // 「灌醉」要当次逐人确认清醒，自动进行时永远不选。
