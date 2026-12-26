@@ -5,18 +5,13 @@
   const E=()=>window.GameEngine,N=()=>window.N2,fail=msg=>({ok:false,msg}),LOG=30;
   const hash=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);h=Math.imul(h^h>>>15,2246822507);return (h^h>>>13)>>>0;};
   const WAYS={
-    active:{name:'主动出击',note:'街上看对眼的人',lines:['{a}先开了口：「我喜欢你，今晚有空吗？」{b}愣了一下，笑着点了头。','{a}说得很直接，想要什么、不要什么，都讲在前面。{b}说：「我喜欢你这样。」','{b}问为什么是自己。{a}理了理头发：「因为我想。」这个理由已经够了。']},
-    private:{name:'私下约',note:'认识的人',lines:['{a}发去一条消息：「想你了，过来吗？」{b}二十分钟后就到了楼下。','门一关，{a}先把手机调成静音。这一晚，只照自己想要的样子来。','{a}和{b}都没有问以后。灯暗下来，两个人都很清楚自己在做什么。']},
+    duo:{name:'双人场（1 位对象）',note:'1 对 1 私密互动（酒店/上门/夜店/澡堂/街区）',lines:['{a}提前订好了临江酒店的高层套房，{b}刷卡进门时笑得很放松。','门一关，{a}把手机调成静音，和{b}抛开了所有拘束。','夜店音乐刚歇，{a}和{b}在霓虹门口对上了眼，顺理成章一起离开。','热气氤氲的休息厅里，{a}和{b}换了间安静的包厢，度过了格外放松的一晚。','{s}的热闹散了，{a}笑着勾了勾手指，{b}跟着去了附近的小旅馆。']},
     anon:{name:'匿名约',note:'不问姓名',lines:['说好不问名字。{a}只记得对方手腕上的香水味，和一句很轻的「可以吗」。','房间里没有开灯。{a}说停就停，说继续才继续，陌生反而让人放松。','天亮前{a}先走了，留了张纸条：「很开心，不必找我。」']},
-    scene:{name:'场景约',note:'当前街区',lines:['{s}的热闹散了，{a}和{b}还没走。眼神撞上第三次，谁也没再装作没看见。','在{s}的角落里，{a}笑着勾了勾手指。{b}跟着去了附近的小旅馆。','{s}的灯一盏盏灭了。{a}说：「再待一会儿？」{b}把外套递过来：「待多久都行。」']},
-    hotel:{name:'酒店约',note:'私密套房独处',lines:['{a}提前订好了临江酒店的高层套房，{b}刷卡进门时笑得很放松。','落地窗外江灯闪烁，{a}和{b}关上房门，把喧闹留在了外面。','清晨退房前，{a}和{b}相视一笑，约定下次再见。']},
-    club:{name:'夜店邂逅',note:'夜场散场再约',lines:['夜店音乐刚歇，{a}和{b}在霓虹门口对上了眼，顺理成章一起离开。','吧台两杯酒下肚，{a}轻声问了一句，{b}笑着点了头。','从夜场出来夜风微凉，{a}挽着{b}走进了附近的安静去处。']},
-    bath:{name:'澡堂温泉约',note:'私密泡汤休息厅',lines:['热气氤氲的休息厅里，{a}和{b}聊着聊着靠得更近，干脆换了间安静的包厢。','泡完汤浑身松弛，{a}和{b}在柔和灯光下度过了格外放松的一晚。','离开澡堂时天色已晚，{a}和{b}都觉得这一趟来得很值。']},
-    home_visit:{name:'上门私会',note:'家中或住所独处',lines:['{a}发了门牌号过去，没过多久{b}就轻轻敲响了门。','家里比外面自在得多，{a}和{b}把灯调暗，抛开了所有拘束。','临走前{b}在玄关回头看了一眼，{a}笑着挥了挥手。']},
-    trip_fling:{name:'异地/外籍邂逅',note:'优先外籍与新面孔',lines:['在街头偶遇带着异乡口音的{b}，{a}笑着搭了话，彼此一拍即合。','新鲜感让两个人都格外投入，{a}和{b}度过了难忘的夜晚。','不同的背景反而让彼此更有默契，{a}记住了{b}温柔的眼神。']},
-    group:{name:'多人约（3–4人）',note:'三到四人，人人同意',lines:['{a}先问了一圈：「都愿意吗？」每个人都点了头，这才拉上窗帘。','规矩是{a}定的：谁说停，所有人都停。然后一整晚，谁也没有喊停。','笑声、音乐、散落一地的外套。{a}靠在中间想，自由大概就是这个样子。']},
-    party_big:{name:'大型派对（5–8人）',note:'五到八人同场，人人同意',lines:['包厢里灯影摇曳，{a}逐一确认了{b}等人的意愿，热闹的夜晚正式开始。','人多却很有分寸，{a}和{b}等人在欢笑与音乐里彻底放开了自己。','直到后半夜众人仍意犹未尽，{a}和大家约定下次再聚。']},
-    swap:{name:'交换约',note:'两对伴侣，四人同意',lines:['四个人把话说开了才开始。{a}和伴侣碰了碰杯：「回家以后，还是我们。」','{a}看了伴侣一眼，得到一个安心的笑，才牵起另一只手。','第二天早上四个人一起吃了早饭，谁也没有躲开谁的眼睛。']}
+    trio:{name:'三人场（2 位对象）',note:'含本人 3 人，人人同意',lines:['{a}先问了一圈：「都愿意吗？」{b}都笑着点了头，这才拉上窗帘。','灯光调暗，{a}和{b}三个人把规矩讲在前面，这一晚格外默契。','清晨醒来，{a}和{b}相视一笑，约定下次再聚。']},
+    four:{name:'四人场（3 位对象）',note:'含本人 4 人，人人同意',lines:['笑声、音乐、散落一地的外套。{a}和{b}四个人谁也没有喊停。','{a}逐一确认了{b}的意愿，四个人在包厢里彻底放开了自己。','窗外天色微亮，{a}靠在中间，觉得自由大概就是这个样子。']},
+    medium:{name:'五至九人场（4–8 位对象）',note:'含本人 5–9 人，人人同意',lines:['包厢里灯影摇曳，{a}逐一确认了{b}等人的意愿，热闹的夜晚正式开始。','人多却很有分寸，{a}和{b}等人在欢笑与音乐里彻底放开了自己。','直到后半夜众人仍意犹未尽，{a}和大家约定下次再聚。']},
+    ten_plus:{name:'十人及以上场（9–12 位对象）',note:'含本人 10 人及以上，人人同意',lines:['整层私密会所灯火迷离，{a}与{b}等十余人彼此确认意愿后，盛大的自由之夜拉开帷幕。','音乐与香槟交织，{a}成为全场焦点，和{b}等伙伴度过了难忘的狂欢之夜。','天边泛白时众人意犹未尽，{a}笑着记下了这场十人盛会。']},
+    swap:{name:'伴侣交换（两对四人）',note:'两对伴侣，四人同意',lines:['四个人把话说开了才开始。{a}和伴侣碰了碰杯：「回家以后，还是我们。」','{a}看了伴侣一眼，得到一个安心的笑，才牵起另一只手。','第二天早上四个人一起吃了早饭，谁也没有躲开谁的眼睛。']}
   };
   const RACES=Object.freeze({local:'国人',white:'白人',black:'黑人',sea:'东南亚人',japan:'日本人',korea:'韩国人',india:'印度人',other:'其他背景'});
   const AGE_BANDS=Object.freeze([
@@ -91,7 +86,7 @@
   }
 
   /* ---------- 沙盒：主角自由模式 ---------- */
-  const PICKS=12,CAP=1000,STRANGERS=8,ORPHANS=40,SURE=20,LIMIT={live:1500,fast:250},DEFAULT={on:false,who:'',times:2,typesPer:1,ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,true]))};
+  const PICKS=12,CAP=1000,STRANGERS=24,ORPHANS=40,SURE=20,LIMIT={live:1500,fast:250},DEFAULT={on:false,who:'',times:2,typesPer:1,ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,true]))};
   const strArr=(v,allow)=>[...new Set((Array.isArray(v)?v:[]).filter(x=>typeof x==='string'&&(!allow||allow.has(x))))];
   const allSceneIds=()=>Object.keys(window.GAME_CONFIG?.SCENES||{}).filter(k=>k!=='shop');
   const raceSet=new Set(Object.keys(RACES)),ageSet=new Set(AGE_BANDS.map(x=>x[0]));
@@ -109,12 +104,20 @@
   }
   function config(e=E()){
     const r=e.state.a5Free&&typeof e.state.a5Free==='object'?e.state.a5Free:{};
-    const sceneSet=new Set(allSceneIds());
+    const sceneSet=new Set(allSceneIds()),rw=r.ways||{};
+    const wayFlag=k=>{
+      if(rw[k]!==undefined)return rw[k]!==false;
+      if(k==='duo'&&['active','private','scene','hotel','club','bath','home_visit','trip_fling'].some(o=>rw[o]!==undefined))
+        return ['active','private','scene','hotel','club','bath','home_visit','trip_fling'].some(o=>rw[o]!==false);
+      if((k==='trio'||k==='four')&&rw.group!==undefined)return rw.group!==false;
+      if(k==='medium'&&rw.party_big!==undefined)return rw.party_big!==false;
+      return true;
+    };
     return {on:r.on===true,who:typeof r.who==='string'?r.who:'',times:Number.isSafeInteger(r.times)&&r.times>=0?r.times:DEFAULT.times,
       typesPer:Number.isSafeInteger(r.typesPer)&&r.typesPer>=0&&r.typesPer<=18?r.typesPer:DEFAULT.typesPer,
       tireless:r.tireless===true,baby:r.baby===true,noGuard:r.noGuard===true,
       scenes:strArr(r.scenes,sceneSet),races:strArr(r.races,raceSet),ages:strArr(r.ages,ageSet),
-      ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,r.ways?.[k]!==false])),kinds:Object.fromEntries(Object.keys(KINDS).map(k=>[k,r.kinds?.[k]!==false])),
+      ways:Object.fromEntries(Object.keys(WAYS).map(k=>[k,wayFlag(k)])),kinds:Object.fromEntries(Object.keys(KINDS).map(k=>[k,r.kinds?.[k]!==false])),
       picks:(Array.isArray(r.picks)?r.picks:[]).filter(x=>typeof x==='string').slice(0,PICKS),only:r.only===true,rest:[10,30,50].includes(r.rest)?r.rest:10,log:(Array.isArray(r.log)?r.log:[]).filter(x=>x&&typeof x.text==='string').slice(0,LOG),
       breakdown:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.breakdown?.[k])&&r.breakdown[k]>0?r.breakdown[k]:0])),
       totals:Object.fromEntries(Object.keys(WAYS).map(k=>[k,Number.isSafeInteger(r.totals?.[k])&&r.totals[k]>0?r.totals[k]:0])),stop:typeof r.stop==='string'?r.stop:'',last:Number.isSafeInteger(r.last)&&r.last>=0?r.last:-1,ticks:typeof r.ticks==='string'?r.ticks:''};
@@ -172,23 +175,17 @@
       for(const p of out)if(rows.some(t=>t.p.id===p.id&&t.kind==='street'))x.met.add(p.id);
       return {out,types};
     };
-    if(way==='group'){const {out,types}=pick(pool(t=>open2(t)),2+hash(key)%2);return out.length>1?{sets:[[a,...out]],types:[types],who:out}:null;}
-    if(way==='party_big'){const {out,types}=pick(pool(t=>open2(t)),4+hash(key)%4);return out.length>=3?{sets:[[a,...out]],types:[types],who:out}:null;}
+    if(way==='trio'){const {out,types}=pick(pool(t=>open2(t)),2);return out.length===2?{sets:[[a,...out]],types:[types],who:out}:null;}
+    if(way==='four'){const {out,types}=pick(pool(t=>open2(t)),3);return out.length===3?{sets:[[a,...out]],types:[types],who:out}:null;}
+    if(way==='medium'){const {out,types}=pick(pool(t=>open2(t)),4+hash(key)%5);return out.length>=4?{sets:[[a,...out]],types:[types],who:out}:null;}
+    if(way==='ten_plus'){const {out,types}=pick(pool(t=>open2(t)),9+hash(key)%4);return out.length>=9?{sets:[[a,...out]],types:[types],who:out}:null;}
     if(way==='swap'){
       if(x.swap===undefined)x.swap=pairUp(e,a,way,rows,c,open2);
       if(!x.swap)return null;
       const types=x.swap.sets.map((set,i)=>chooseMany(e,a,set,key+i,c));if(types.some(ks=>!ks.length)){c.sick=true;return null;}
       return {...x.swap,types};
     }
-    const here=way==='scene'?new Set((c.scenes.length?c.scenes.flatMap(sid=>street(e,sid)):street(e,e.state.currentScene)).map(p=>p.id)):null;
-    const {out,types}=pick(pool(t=>{
-      if(way==='anon')return open2(t,true)&&['friend','street'].includes(t.kind)&&t.p.anonymousPreference!==false;
-      if(!open2(t))return false;
-      if(way==='private'||way==='home_visit')return t.kind!=='street';
-      if(way==='scene')return here.has(t.p.id);
-      if(way==='trip_fling')return t.kind==='street'||D().background(t.p)!=='local';
-      return true;
-    }),1);
+    const {out,types}=pick(pool(t=>way==='anon'?open2(t,true)&&['friend','street'].includes(t.kind)&&t.p.anonymousPreference!==false:open2(t)),1);
     return out.length?{sets:[[a,...out]],types:[types],who:out}:null;
   }
   function pairUp(e,a,way,rows,c,open2){
