@@ -1341,16 +1341,17 @@
           if(!ec.ok){pawn(ui,{ok:false,msg:ec.msg});return;}
           const buff=Boolean(api().hasSuccubusTraining?.(actor.id));
           const prof=profile(actor);
+          const eng=window.GameEngine;
+          // 先记这一场，再加场次；反过来这场会被当成旧记录重复计入
+          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFeastOccurrences,activity:'feast'});
           prof.sellBodyCount=(Number(prof.sellBodyCount)||0)+pawnFeastOccurrences;
           prof.bodyFeastCount=(Number(prof.bodyFeastCount)||0)+1;
           const roster=window.FamilyLife?.roster?.(window.GameEngine);
           for(const c of roster?.get?.(actor.id)||[actor]){c.sellBodyCount=prof.sellBodyCount;c.prostitutionCount=prof.sellBodyCount;c.bodyFeastCount=prof.bodyFeastCount;}
-          const eng=window.GameEngine;
           const pregNow=isCurrentlyPregnant(eng,actor);
           const sterileNow=prof.sterile===true;
           const protNow=Boolean(api().protected?.(actor.id));
           const canPreg=actor.gender==='F'&&!pregNow&&!sterileNow&&!protNow;
-          window.PrivateHistory?.recordOne?.(eng,actor,{occurrences:pawnFeastOccurrences,activity:'feast'});
           const xpNote=xp?.settle(actor)||'';
           if(buff){
             const sp=api().spendEnergy(actor.id,20,'人体盛宴',{skipSuccubusHalve:true,bodyActivity:'intimacy'});

@@ -18,7 +18,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    return {rows,ok:[one.ok,many.ok,one.msg,many.msg],text:d.textContent};
   });
   assert.deepEqual(out.ok.slice(0,2),[true,true],JSON.stringify(out));
-  assert.deepEqual(out.rows,[[0,0],[1,0],[1,1]]);assert.match(out.text,/两人私密共完成 1 次/);
+  assert.deepEqual(out.rows,[[0,0],[1,0],[1,2]]);assert.match(out.text,/两人私密共完成 1 次/);
+  // A fixed-size event stays fixed: for any party size, on repeats and for records from older saves.
+  const fixed=await page.evaluate(()=>{
+   const e=GameEngine,total=id=>Number(M3Experience.summary(e,id).total),out={now:[],old:[]};
+   for(const n of [1,3,5]){
+    const mk=kind=>{const ps=Array.from({length:n},(_,i)=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true}),id:kind+n+i,gender:i%2?'F':'M',age:28,status:'single'}));e.state.members=ps;return ps;};
+    const ps=mk('new');for(let i=0;i<2;i++){M3Experience.recordContest(e,ps[0],ps);out.now.push(ps.map(p=>total(p.id)).every(x=>x===100*(i+1)));}
+    const was=mk('old'),shared=Object.fromEntries(was.slice(1).map(q=>['p:'+q.id,'100']));
+    e.state.m36Experience['p:'+was[0].id]={count:'100',contestCount:1,countedContest346:'1',playCount:'100',actual335:'100',shared335:shared,
+     details386:{acts:{vaginal:'100'},dem:{local:'50',black:'50',genderUnknown:'100'},shared,sources:{contest:'100'},covered:'100',groups:'1',groupPeers:'100',peerAges:{},pairSessions:'0',multiSessions:'1'}};
+    out.old.push(total(was[0].id));M3Experience.recordContest(e,was[0],was);out.old.push(total(was[0].id));
+   }
+   return out;
+  });
+  assert.deepEqual(fixed,{now:Array(6).fill(true),old:[100,200,100,200,100,200]});
   assert.deepEqual(errors,[]);console.log('PASS street booking statistics');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

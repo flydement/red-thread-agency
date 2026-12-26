@@ -154,7 +154,9 @@
     // 累计互动次数与当场对象人数和勾选类型数联动：按 参与对象数 × 类型数 累计；性交人次仍按每人每笔 1 计
     const activeTypes=window.M386ExperienceDetails?.sceneTypes?.(e,participants)||[];
     const typeMult=activeTypes.length>1?activeTypes.length:1;
-    const effectiveOccurrences=unique.size>1?Math.max(occurrences,perPeerOccurrences*(unique.size-1)*typeMult):occurrences;
+    // 大赛、五十度灰和人体盛宴每场次数固定，不随人数翻倍
+    const fixedCount=['contest','fifty','feast'].includes(activity);
+    const effectiveOccurrences=unique.size>1&&!fixedCount?Math.max(occurrences,perPeerOccurrences*(unique.size-1)*typeMult):occurrences;
     const increment=BigInt(effectiveOccurrences),peerIncrement=BigInt(perPeerOccurrences);
     const unprotected=window.A5Residents?window.A5Residents.unsafe(e,participants,asked):asked===true;
     const quality=window.M3115IntimacyQuality?.makeSession(e,participants,activity,occurrences);
