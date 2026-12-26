@@ -68,6 +68,8 @@ Object.assign(window.GameUI, {
         <button class="btn-subtle" data-dossier-page="1" ${page + 1 < pages ? '' : 'disabled'}>下一页</button>
       </div>`;
 
+      const engine=window.GameEngine,slot=engine.saveSlot;
+      const plan=!s.n2?.actorId&&engine.streetRegistrationPlan();
       pane.innerHTML = `
         ${s.pausedOrders ? `
           <div class="paused-banner">
@@ -75,6 +77,12 @@ Object.assign(window.GameUI, {
             <button type="button" class="btn-subtle" id="btnResumeFromDossier" style="font-size:12px;">恢复接单</button>
           </div>
         ` : ''}
+        ${plan?`<section class="county-plan" aria-label="全街区入会">
+          <button type="button" class="btn-primary" id="registerAllStreet" ${plan.people.length?'':'disabled'}>一键加入会员 · 全街区</button>
+          <p class="item-desc" id="streetRegistrationInfo" role="status">${plan.people.length?
+            `共 ${plan.districts} 个街区 · 可登记 ${plan.people.length} 人 · 预计收入 ¥${plan.fee.toLocaleString('zh-CN')}。含未搭话的路人。`:
+            '暂无可登记的街区人物，可推进时段后再看。'}</p>
+        </section>`:''}
         <h2 class="section-heading">当前街景在场人物（点击可直接走过去交谈）</h2>
         ${sceneEnts.length === 0 ? `<p class="item-desc" style="margin-bottom:14px;">当前场景暂无未接待路人，可推进时段或去其他街区逛逛。</p>` : `
           <div class="scene-entities-grid">
@@ -173,6 +181,16 @@ Object.assign(window.GameUI, {
           ${pager}
         </div>
       `;
+
+      pane.querySelector('#registerAllStreet')?.addEventListener('click',event=>{
+        const button=event.currentTarget;
+        if(!button.isConnected||button.disabled||engine.state!==s||engine.saveSlot!==slot||s.n2?.actorId)return;
+        button.disabled=true;
+        const result=engine.registerAllStreetMembers(plan);
+        this.world?.rebuildEntities();
+        this.renderAll();
+        this.toast(result.code==='storage'?'存档写入失败，整批入会已撤回，请重试。':result.msg,result.ok?'jade':'warn');
+      });
 
       pane.querySelectorAll('[data-profile-id]').forEach((el) => {
         el.addEventListener('click', () => {

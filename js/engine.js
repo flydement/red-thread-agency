@@ -2157,6 +2157,47 @@
       return result.ok ? result.value : result;
     }
 
+    streetRegistrationPlan() {
+      const s=this.state, people=[], seen=new Set(), occupied=new Set(s.members.map(p=>p.id));
+      for(const pair of [...s.dating,...s.marriages.filter(m=>!this.isMarriageArchived(m))]){
+        occupied.add(pair.male?.id);
+        occupied.add(pair.female?.id);
+      }
+      let districts=0;
+      for(const [scene,list] of Object.entries(s.sceneCandidates)){
+        if(scene==='shop'||!Object.hasOwn(window.GAME_CONFIG.SCENES,scene)||!Array.isArray(list))continue;
+        const start=people.length;
+        for(const p of list){
+          if(!p?.id||seen.has(p.id)||occupied.has(p.id)||p.arrested||
+             window.MonasticLife?.isUnavailable(this,p.id))continue;
+          seen.add(p.id);
+          people.push(p);
+        }
+        if(people.length>start)districts++;
+      }
+      return {people,districts,fee:people.length*s.regFee};
+    }
+
+    registerAllStreetMembers(preview) {
+      if(this.state.n2?.actorId)return {ok:false,msg:'请切换到红娘模式后登记。'};
+      if(this.fastForwarding||this.deferBatchSave||!window.R4Tx)return {ok:false,msg:'请稍后再登记。'};
+      const {people,districts,fee}=this.streetRegistrationPlan();
+      if(!people.length)return {ok:false,msg:'当前各街区没有可登记的新人物。'};
+      if(preview&&(preview.fee!==fee||preview.people.length!==people.length||
+          people.some((p,i)=>p!==preview.people[i])))return {ok:false,msg:'街区名单或登记费已更新，请核对后再点击。'};
+      // Nested registrations share one snapshot, durable write and event queue.
+      return this.commitGameplay('charge','registerAllStreetMembers',()=>{
+        let income=0;
+        for(const person of people){
+          const result=this.registerMember(person);
+          if(!result.ok)return result;
+          income+=result.fee;
+        }
+        return {ok:true,count:people.length,fee:income,
+          msg:`已从 ${districts} 个街区新增 ${people.length} 位会员，登记费收入 ¥${income.toLocaleString('zh-CN')}。`};
+      });
+    }
+
     registerMember(char, byStaff = false) {
       if (!char?.id) return {ok:false,fee:0,msg:'没有可登记的嘉宾。'};
       const existing=this.state.members.find(m=>m?.id===char.id);

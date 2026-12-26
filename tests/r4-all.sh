@@ -158,6 +158,8 @@ echo "Running a5-letter-due"
 node tests/a5-letter-due.cjs
 echo "Running a5-population-cap"
 node tests/a5-population-cap.cjs
+echo "Running a5-street-register"
+node tests/a5-street-register.cjs
 echo "Running a5-population-stat-display"
 node tests/a5-population-stat-display.cjs
 echo "Running a5-population-browser"
