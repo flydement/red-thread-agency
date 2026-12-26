@@ -46,6 +46,8 @@ node tests/a5-finder.cjs
 node tests/a5-match.cjs
 node tests/a5-period.cjs
 node tests/a5-idle-load.cjs
+node tests/a5-frame.cjs
+node tests/n2-role-wallet.cjs
 node tests/m333-tea-table.cjs
 node tests/m334-tea-evenings.cjs
 node tests/m332-neon-meet.cjs

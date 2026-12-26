@@ -1,11 +1,4 @@
 /* Finder uses the browser dialog's focus trap and the same controls on both shelves. */
-#utilityNav #a5Find { color:#ffedc1; gap:5px; border-color:#9c774d }
-@media(max-width:900px) {
-  .top-bar .utility-nav#utilityNav { grid-template-columns:repeat(6,minmax(0,1fr)) }
-  #a5Find svg { display:none }
-}
-#a5MiniBar button.a5-mini-find{order:-1;background:#463129!important;box-shadow:none;border:1px solid #bb9569;padding-inline:8px;color:#ffedc1}
-#a5MiniBar>div{order:-2}
 html:has(.a5-finder[open]){overflow:hidden}
 .a5-finder {
   --find-ink:#39291f;

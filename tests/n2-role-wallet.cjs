@@ -51,10 +51,11 @@ const assert=require('node:assert/strict');
   assert.equal(await loc('#n2RedStats [data-n2-red-boost]').count(),0);
   const prev=await p.evaluate(id=>[N2.profile(id).charm,GameEngine.state.money,N2.balance(id,'personal')],ids[1]);
   await loc('#n2RedGoShop').click();
-  await loc('[data-n2-street=fashion]').click();await loc('[data-n2-street=confirm]').click();
+  // Fixed-price items now apply on selection and leave an inline receipt.
+  await loc('[data-n2-street=fashion]').click();
   assert.deepEqual(await p.evaluate(id=>[N2.profile(id).charm,GameEngine.state.money,N2.balance(id,'personal')],ids[1]),[prev[0]+5,prev[1],prev[2]-85]);
   for(const item of ['social','life','patience']){
-    await loc('[data-n2-street='+item+']').click();await loc('[data-n2-street=confirm]').click();
+    await loc('[data-n2-street='+item+']').click();
   }
   assert.deepEqual(await p.evaluate(()=>{
     const own=N2.profile(N2.actor().id);

@@ -1002,6 +1002,7 @@
     return window.N2Talk.guest(ui,p.id);
   }
   const meMoney=a=>`¥${profile(a.id).balance.toLocaleString()}`;
+  const shortTabs={matchboard:['牵线','行动'],dossiers:['档案','来往'],marriages:['婚后','家庭'],manage:['经营','待办']};
   const tabLabels={matchboard:['红线牵线板','个人行动'],dossiers:['现场与档案','现场与来往'],marriages:['婚后与口碑','访问家庭'],manage:['经营与活动','待办与活动']};
   function select(ui,id){
     if(id&&!lookup(id))return;
@@ -1080,8 +1081,13 @@
     document.getElementById('openHandbookBtn').textContent=chosen?'临江手账':'红娘手账';
     for(const b of document.querySelectorAll('.desk-tabs [data-tab]')){
       const labels=tabLabels[b.dataset.tab];if(!labels)continue;
-      const textNode=[...b.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());
-      if(textNode)textNode.textContent=labels[chosen?1:0]+' ';
+      const label=labels[chosen?1:0],count=b.querySelector('[id]')?.textContent||'';
+      b.querySelector('.a5-tab-name').textContent=label;
+      b.dataset.short=shortTabs[b.dataset.tab][chosen?1:0];
+      const total=Number(count.replace(/[()]/g,''));
+      if(total>0)b.dataset.total=total>99?'99+':String(total);
+      else delete b.dataset.total;
+      b.setAttribute('aria-label',label+count);
     }
   }
   const jobLine=a=>[a.age+' 岁',status(a.id)].join(' · ');

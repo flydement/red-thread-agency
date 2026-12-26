@@ -91,6 +91,8 @@
 
     bindDOM() {
       // 推进时段
+      const date=document.querySelector('.date-readout');
+      date.addEventListener('click',()=>date.setAttribute('aria-expanded',String(date.getAttribute('aria-expanded')!=='true')));
       const pauseBtn = document.getElementById('pauseOrdersBtn');
       if (pauseBtn) {
         pauseBtn.addEventListener('click', () => {
@@ -150,6 +152,19 @@
       });
 
       // 小屏常用入口固定一排，低频操作在「更多」中；宽屏复用同一组按钮。
+      // Keep the arrow keys local while moving between desk buttons.
+      document.querySelector('.desk-tabs').addEventListener('keydown',event=>{
+        if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
+        const buttons=[...event.currentTarget.querySelectorAll('button')].filter(b=>b.offsetWidth&&!b.disabled);
+        const pos=buttons.indexOf(event.target);
+        if(pos<0)return;
+        event.preventDefault();
+        event.stopPropagation();
+        const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:
+          (pos+(event.key==='ArrowLeft'?-1:1)+buttons.length)%buttons.length;
+        buttons[next].focus({preventScroll:true});
+      });
+
       const utilityNav=document.getElementById('utilityNav');
       const moreBtn=document.getElementById('utilityMoreBtn');
       const utilityMedia=window.matchMedia('(max-width: 900px)');
@@ -289,8 +304,11 @@
     switchWorldView(mode, sceneId) {
       this.closeEncounter();
       const isMap = mode === 'county_map';
-      document.getElementById('viewSceneBtn').classList.toggle('is-active', !isMap);
-      document.getElementById('viewMapBtn').classList.toggle('is-active', isMap);
+      for(const [id,active] of [['viewSceneBtn',!isMap],['viewMapBtn',isMap]]){
+        const btn=document.getElementById(id);
+        btn.classList.toggle('is-active',active);
+        btn.setAttribute('aria-pressed',String(active));
+      }
       if (this.world) {
         this.world.setMode(mode, sceneId || window.GameEngine.state.currentScene);
       }
@@ -317,6 +335,7 @@
       this.activeTab = tabId;
       document.querySelectorAll('.desk-tabs .seg-btn').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.tab === tabId);
+        b.setAttribute('aria-pressed',String(b.dataset.tab===tabId&&document.body.dataset.a5Place!=='world'));
       });
       ['matchboard', 'dossiers', 'marriages', 'manage'].forEach((id) => {
         const el = document.getElementById('pane-' + id);
@@ -698,7 +717,9 @@
       document.getElementById('topMoneyText').textContent = `¥${s.money.toLocaleString()}`;
       const pauseBtn = document.getElementById('pauseOrdersBtn');
       if (pauseBtn) {
-        pauseBtn.textContent = s.pausedOrders ? '⏸ 暂停接单中' : '营业接单中';
+        pauseBtn.textContent=s.pausedOrders?'已暂停':'营业中';
+        pauseBtn.setAttribute('aria-pressed',String(s.pausedOrders));
+        pauseBtn.setAttribute('aria-label',s.pausedOrders?'已暂停接单，点击恢复':'营业接单中，点击暂停');
         pauseBtn.classList.toggle('btn-paused-active', Boolean(s.pausedOrders));
       }
       document.getElementById('topRepText').textContent = `${repVal} · ${repTier.name}`;

@@ -6,7 +6,7 @@
   const tabs=document.querySelector('.desk-tabs'),desk=document.querySelector('.desk-panel'),top=document.querySelector('.top-bar');
   if(!tabs||!desk||!top)return;
   const world=document.createElement('button');
-  world.type='button';world.className='a5-dock-world';world.textContent='街景';world.setAttribute('aria-label','回到街景');
+  world.type='button';world.className='a5-dock-world';world.innerHTML='<svg class="a5-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3Zm7-3v15m6-12v15"/></svg>街景';world.setAttribute('aria-label','回到街景');
   tabs.prepend(world);
   const bar=document.createElement('div');
   bar.id='a5MiniBar';
@@ -35,9 +35,14 @@
   const activeTab=()=>tabs.querySelector('.seg-btn.is-active')?.dataset.tab||'';
   const inDesk=()=>window.scrollY>=deskTop()-120;
   const place=()=>{
-    if(!phone.matches)return;
-    document.body.dataset.a5Place=inDesk()?'desk':'world';
-    bar.classList.toggle('is-on',top.getBoundingClientRect().bottom<0);
+    const atDesk=!phone.matches||inDesk();
+    const area=atDesk?'desk':'world';
+    if(document.body.dataset.a5Place!==area){
+      document.body.dataset.a5Place=area;
+      world.setAttribute('aria-pressed',String(!atDesk));
+      tabs.querySelector('.seg-btn.is-active')?.setAttribute?.('aria-pressed',String(atDesk));
+    }
+    bar.classList.toggle('is-on',phone.matches&&top.getBoundingClientRect().bottom<0);
   };
   const go=y=>{window.scrollTo({top:Math.max(0,y),behavior:'instant'});place();};
   tabs.addEventListener('click',event=>{
