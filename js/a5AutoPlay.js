@@ -366,6 +366,12 @@
     { label: '4x', ms: 300 }
   ];
   let idleTimer = null, speedIdx = 0, activeRefresh = null, floatEl = null;
+  function freeActive(e = E()) {
+    if (!e?.state || !e.isSandbox?.()) return false;
+    const f = window.A5Free?.config?.(e);
+    const a = N()?.actor?.();
+    return Boolean(f?.on && a && f.who === a.id);
+  }
   function isIdleRunning() { return idleTimer !== null; }
   function currentSpeed() { return SPEEDS[speedIdx] || SPEEDS[0]; }
   function stopIdle() {
@@ -377,15 +383,17 @@
     if (typeof refresh === 'function') activeRefresh = refresh;
     const e = E();
     if (!e?.state || !N()?.actor?.()) { syncFloat(); return; }
-    if (!config(e).enabled) setup({ enabled: true }, e);
+    if (!config(e).enabled && !freeActive(e)) setup({ enabled: true }, e);
     idleTimer = setInterval(() => {
       const eng = E();
-      if (!eng?.state || !config(eng).enabled || !N()?.actor?.()) {
+      const autoOn = Boolean(eng?.state && config(eng).enabled);
+      const freeOn = freeActive(eng);
+      if (!eng?.state || (!autoOn && !freeOn) || !N()?.actor?.()) {
         stopIdle();
         activeRefresh?.();
         return;
       }
-      const step = eng.advancePeriod('全自动挂机');
+      const step = eng.advancePeriod(autoOn ? '全自动挂机' : '自由模式挂机');
       if (step?.handoff) {
         stopIdle();
         ui?.toast?.('主角已到龄结束扮演，挂机已自动停止。', 'info');
@@ -443,7 +451,7 @@
       floatEl.id = 'a5AutoPlayFloat';
       floatEl.className = 'a5-auto-float';
       floatEl.setAttribute('role', 'region');
-      floatEl.setAttribute('aria-label', '全自动人生悬浮控制');
+      floatEl.setAttribute('aria-label', '自动运行悬浮控制');
       floatEl.hidden = true;
       floatEl.innerHTML = `<span class="a5-auto-grip" aria-hidden="true" title="按住拖动位置">⋮⋮</span>
         <span class="a5-auto-dot" aria-hidden="true"></span>
@@ -451,8 +459,8 @@
         <div class="a5-auto-btns">
           <button type="button" class="btn-jade" data-auto-float-toggle></button>
           <button type="button" class="btn-subtle" data-auto-float-speed title="切换挂机速度"></button>
-          <button type="button" class="btn-subtle" data-auto-float-open title="打开全自动人生设置">设置</button>
-          <button type="button" class="btn-subtle a5-auto-exit" data-auto-float-exit aria-label="关闭全自动人生" title="关闭全自动人生">✕</button>
+          <button type="button" class="btn-subtle" data-auto-float-open title="打开自动设置">设置</button>
+          <button type="button" class="btn-subtle a5-auto-exit" data-auto-float-exit aria-label="关闭自动运行" title="关闭自动运行">✕</button>
         </div>`;
       document.body.appendChild(floatEl);
 
@@ -493,13 +501,14 @@
       });
 
       floatEl.querySelector('[data-auto-float-toggle]').addEventListener('click', () => {
-        const ui = window.GameUI;
+        const ui = window.GameUI, e = E();
+        const label = e?.state && config(e).enabled ? (freeActive(e) ? '全自动+自由模式' : '全自动人生') : '自由模式';
         if (isIdleRunning()) {
           stopIdle();
-          ui?.toast?.('全自动人生已暂停，点击悬浮框「继续」可随时恢复。', 'info');
+          ui?.toast?.(`${label}已暂停，点击悬浮框「继续」可随时恢复。`, 'info');
         } else {
           startIdle(ui, activeRefresh);
-          ui?.toast?.(`全自动人生已继续（${currentSpeed().label} 速度）。`, 'jade');
+          ui?.toast?.(`${label}已继续（${currentSpeed().label} 速度）。`, 'jade');
         }
         activeRefresh?.();
       });
@@ -508,16 +517,20 @@
         window.GameUI?.toast?.(`挂机速度已切换为 ${sp.label}`, 'info');
       });
       floatEl.querySelector('[data-auto-float-open]').addEventListener('click', () => {
-        window.M3Desk?.open?.('autoplay');
+        const e = E();
+        window.M3Desk?.open?.(freeActive(e) && !(e?.state && config(e).enabled) ? 'free' : 'autoplay');
       });
       floatEl.querySelector('[data-auto-float-exit]').addEventListener('click', () => {
         const e = E(), ui = window.GameUI;
+        const hadAuto = Boolean(e?.state && config(e).enabled);
+        const hadFree = freeActive(e);
         stopIdle();
-        if (e?.state) setup({ enabled: false }, e);
+        if (hadAuto) setup({ enabled: false }, e);
+        if (hadFree) window.A5Free?.setup?.({ on: false });
         syncFloat();
         ui?.renderAll?.();
         activeRefresh?.();
-        ui?.toast?.('已关闭全自动人生托管。', 'info');
+        ui?.toast?.(hadAuto && hadFree ? '已关闭全自动人生与自由模式。' : hadFree ? '已关闭自由模式。' : '已关闭全自动人生托管。', 'info');
       });
     }
     return floatEl;
@@ -528,8 +541,9 @@
     if (!el) return;
     const e = E(), a = N()?.actor?.();
     const c = e?.state ? config(e) : DEFAULT;
+    const freeOn = freeActive(e);
     const running = isIdleRunning();
-    const show = Boolean(a && (c.enabled || running));
+    const show = Boolean(a && (c.enabled || freeOn || running));
     const wasHidden = el.hidden;
     el.hidden = !show;
     if (!show) return;
@@ -539,7 +553,8 @@
     const subEl = el.querySelector('[data-auto-float-sub]');
     const toggleBtn = el.querySelector('[data-auto-float-toggle]');
     const speedBtn = el.querySelector('[data-auto-float-speed]');
-    if (stateEl) stateEl.textContent = running ? '全自动中' : '已暂停';
+    const modeName = c.enabled && freeOn ? '全自动+自由' : freeOn ? '自由模式' : '全自动';
+    if (stateEl) stateEl.textContent = running ? `${modeName}中` : `${modeName}暂停`;
     if (subEl) subEl.textContent = `第${e.state.day}天 · ${a.name}`;
     if (toggleBtn) {
       toggleBtn.textContent = running ? '⏸ 暂停' : '▶ 继续';

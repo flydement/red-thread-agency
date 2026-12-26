@@ -379,9 +379,10 @@
     const spouses=partners.map(t=>'<p class="item-desc" data-free-spouse>配偶 · '+esc(t.p.name)+' · '+esc(spouseStatus(t))+'</p>').join('');
     const kindCount=k=>k!=='spouse'?num(k)+' 位合适':partners.length?
       '配偶 '+partners.length+' 位 · '+num(k)+' 位符合条件'+(partners.length===1?'<br>'+esc(partners[0].p.name)+' · '+esc(spouseStatus(partners[0])):''):'暂无配偶';
-    const auto=tab!=='auto'?'':'<section class="a5-free-auto"><div class="a5-free-state '+(mine?'is-on':'')+'"><div><strong>'+(mine?'自由模式开着':'自由模式关着')+'</strong><small>'+(f.times?'每天 '+f.times+' 次':'不限次数')+' · 每人随机 '+typesPerText+' · '+kindOn+' 类对象</small></div><button type="button" class="'+(mine?'btn-subtle':'btn-primary')+'" data-free-on>'+(mine?'关闭':'开启')+'</button></div>'+
+    const idleRunning=Boolean(window.A5AutoPlay?.isIdleRunning?.());
+    const auto=tab!=='auto'?'':'<section class="a5-free-auto"><div class="a5-free-state '+(mine?'is-on':'')+'"><div><strong>'+(mine?(idleRunning?'自由模式进行中':'自由模式开着（已暂停挂机）'):'自由模式关着')+'</strong><small>'+(f.times?'每天 '+f.times+' 次':'不限次数')+' · 每人随机 '+typesPerText+' · '+kindOn+' 类对象</small></div><div class="county-choices" style="margin:0">'+(mine?'<button type="button" class="'+(idleRunning?'btn-danger-subtle':'btn-jade')+'" data-free-idle>'+(idleRunning?'⏸ 暂停':'▶ 继续')+'</button>':'')+'<button type="button" class="'+(mine?'btn-subtle':'btn-primary')+'" data-free-on>'+(mine?'关闭':'开启')+'</button></div></div>'+
       (f.on&&!mine?'<p class="item-desc">现在为另一位主角开着；切换回那位主角才会继续。</p>':'')+(f.last>=0||f.stop?'<p class="a5-free-last">上个时段'+(f.last>=0?'结算 '+f.last+' 次':'')+(f.last>0?Object.entries(f.breakdown).filter(([,n])=>n).map(([k,n])=>' · '+WAYS[k].name+' '+n).join(''):'')+(f.stop?'：'+esc(f.stop):'')+'。</p>':'')+(mineTypes.size?'':'<p class="a5-free-last">还没有勾选接受的类型，自由模式不会进行。</p>')+
-      '<p class="item-desc">推进时段时，'+esc(c.a.name)+'会自动赴约。每人每笔从共同接受类型里随机抽取 '+typesPerText+'（互动次数按人数 × 类型数累计，性交人次同一人一笔只计 1）。</p>'+
+      '<p class="item-desc">开启后会自动推进时段并出现可拖动悬浮框（随时暂停/继续/调速）。每人每笔从共同接受类型里随机抽取 '+typesPerText+'（互动次数按人数 × 类型数累计，性交人次同一人一笔只计 1）。</p>'+
       fold('kinds','对象',kindOn+' 类'+(f.picks.length?' · 指定 '+f.picks.length+' 位':''),'<div class="a5-free-ways">'+Object.entries(KINDS).map(([k,v])=>opt('data-free-kind',k,f.kinds[k],v,kindCount(k))).join('')+opt('data-free-way','anon',f.ways.anon,'匿名者','共 '+f.totals.anon+' 次')+'</div>'+(partners.length>1?spouses:'')+'<p class="item-desc">没勾的类型不会自动发生。不勾「夫妻」，这段婚姻的每日自动恩爱也会停下。和第三者见面仍会按原规则降低夫妻恩爱值。</p>'+
         '<h4>指定人物（最多 '+PICKS+' 位）</h4><div class="a5-free-guests">'+(near.slice(pk*6,pk*6+6).map(t=>opt('data-free-pick',t.p.id,f.picks.includes(t.p.id),esc(t.p.name),t.kind==='spouse'?'配偶 · '+esc(spouseStatus(t)):KINDS[t.kind],t.kind==='spouse'&&!match.includes(t)&&!f.picks.includes(t.p.id),face(t.p))).join('')||'<p class="item-desc">暂时没有合适的熟人。</p>')+'</div>'+pager('data-free-pp',pk,pp)+opt('data-free-only',null,f.only,'只约指定的人','不勾则优先约他们'))+
       fold('prefs','偏好筛选（街区 / 人种 / 年龄）',prefBrief,'<p class="item-desc">均可多选；不勾选代表不限。街区偏好主要筛选街上陌生人与场景约来源。</p>'+
@@ -404,6 +405,7 @@
     const tabs=!box?'':'<div class="a5-free-tabs" role="group" aria-label="自由之夜">'+[['party','派对小游戏'],['auto','自由模式'+(f.on?' · 开':'')]].map(([k,v])=>'<button type="button" data-free-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</div>';
     body.innerHTML='<section class="a5-free">'+tabs+(tab==='party'?spouses:'')+'<p role="status" data-free-msg>'+esc(note)+'</p>'+(tab==='auto'?auto:'<h3>派对小游戏</h3>'+play+'<p class="item-desc">办过 '+c.r.total+' 场，一起留下 '+c.r.stays+' 次。每个人都满 18 岁，都是自己愿意来的。</p>')+'</section>';
     const live=()=>{const v=view();return body.isConnected&&v&&E().state===s&&v.day===c.day&&v.a.id===c.a.id;};
+    const liveAnyDay=()=>{const v=view();return body.isConnected&&v&&E().state===s&&v.a.id===c.a.id;};
     const bind=(q,ev,fn)=>{for(const x of body.querySelectorAll(q))x[ev]=()=>{if(live())fn(x);};};
     const done=(r,next={})=>{if(r.ok)ui.renderAll();render(body,ui,r.msg,next);};
     const keepParty=(extra={})=>({tab,page:st.page,show,country:ctry,find:st.find,ids,...extra});
@@ -448,10 +450,32 @@
     bind('[data-party-game]','onclick',x=>{const r=party(c,x.dataset.partyGame,ids);if(typeof r==='string')return render(body,ui,r,keepParty());try{localStorage.setItem('a5.free.lastGuests',JSON.stringify(ids));}catch{}render(body,ui,'',{tab,ids,game:x.dataset.partyGame,picks:[]});});
     bind('[data-party-pick]','onclick',x=>render(body,ui,x.dataset.partyPick===rs[n].best?'说到了心坎上，大家靠得更近了。':'有点冷场，不过很快又笑开了。',{...st,ids,picks:[...st.picks,x.dataset.partyPick]}));
     bind('[data-party-end]','onclick',x=>done(finish(st.game,ids,st.picks,x.dataset.partyEnd==='stay'),{tab}));
+    const refreshFree=()=>{if(liveAnyDay())render(body,ui,'',keep());};
+    bind('[data-free-idle]','onclick',()=>{
+      if(window.A5AutoPlay?.isIdleRunning?.()){
+        window.A5AutoPlay.stopIdle();
+        ui.toast?.('自由模式已暂停，点击悬浮框「继续」可随时恢复。','info');
+      }else{
+        window.A5AutoPlay?.startIdle?.(ui,refreshFree);
+        ui.toast?.('自由模式已开始自动推进。','jade');
+      }
+      render(body,ui,'',keep());
+    });
     bind('[data-free-on]','onclick',()=>{
       const inp=body.querySelector('[data-free-times]');
       const val=inp&&!inp.disabled?Math.floor(Number(inp.value)):NaN;
-      set(Number.isSafeInteger(val)&&val>0?{on:!mine,times:val}:{on:!mine});
+      const turnOn=!mine;
+      const r=setup(Number.isSafeInteger(val)&&val>0?{on:turnOn,times:val}:{on:turnOn});
+      if(r.ok){
+        if(turnOn){
+          window.A5AutoPlay?.startIdle?.(ui,refreshFree);
+          r.msg='自由模式已开启并开始自动推进，可在悬浮框随时暂停/继续或调速。';
+        }else{
+          if(!window.A5AutoPlay?.config?.(c.e)?.enabled)window.A5AutoPlay?.stopIdle?.();
+          else window.A5AutoPlay?.syncFloat?.();
+        }
+      }
+      done(r,keep());
     });
     bind('[data-free-times]','oninput',x=>{
       const v=Math.floor(Number(x.value));
