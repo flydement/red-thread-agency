@@ -612,6 +612,13 @@
     }
     if(hUnsyncedTotal>0n)bySource.old_town_heritage+=hUnsyncedTotal;
     const sourceSum=Object.values(bySource).reduce((s,v)=>s+v,0n);
+    // Never assign overlapping legacy records to an arbitrary source.
+    const overflow=minus(sourceSum,total);
+    const conflict=overflow>bySource.unrecorded,rawSources=conflict?{...bySource}:null;
+    if(conflict){
+      for(const key of Object.keys(bySource))bySource[key]=0n;
+      bySource.unrecorded=total;
+    }else bySource.unrecorded-=overflow;
     const sourceGap=minus(total,sourceSum);
     if(sourceGap>0n)bySource.unrecorded+=sourceGap;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
@@ -620,7 +627,7 @@
     const personTimes=rawPt>=peerOccurrences?rawPt:peerOccurrences;
     return {agesByBand,personTimes,categories,estimated,backgrounds,peerOccurrences,defaultLocal,defaultOpposite,legacy:oldGeneric,groups,pairSessions,multiSessions,trioSessions,largeSessions,fourSessions,mediumSessions,tenPlusSessions,unsizedLarge,unsizedMulti,unclassifiedSessions,repeatPeerCount,
       groupPeers:n(x.groupPeers)+fixed+feastLegacy,boost:boost(e,id),
-      feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource};
+      feast:n(x.feasts)*5n+feastLegacy,feastLegacy,feastDem,bySource,conflict,overflow,rawSources};
   }
   const format=v=>v.toLocaleString('zh-CN');
   function settingsMarkup(e,id){
@@ -716,7 +723,7 @@
         '<p class="m386-caption">背景和性别分别统计，不能相加。同一对象可计多个人次，年龄分布按人数统计。</p>'+
         (q.feast||q.bySource.contest||q.bySource.fifty?'<p class="m386-caption">包含特殊活动按活动规则生成的分类，不能据此识别具体人物。</p>':'')+
         ageDistributionMarkup(q.agesByBand))+
-      fold('按来源',cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
+      fold('按来源',(q.conflict?'<p class="m386-caption">旧档已知来源相互重叠，暂列为未核实。原记录保留。</p><details><summary>查看原始来源（含重叠）</summary>'+cells(sources,q.rawSources)+'</details>':'')+cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }

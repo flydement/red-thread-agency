@@ -31,6 +31,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    t.setup({enabled:false});
    return [...before,ok,A5Free.config().on,t.runToday(e,{force:true}).actions.length];
  }),[false,false,false,true,false,0]);
+ assert.deepEqual(await page.evaluate(()=>{
+   const e=GameEngine;
+   e.state.m36Experience={'p:aa':{details386:{covered:5,sources:{dating:4,street:3}}}};
+   const q=M386ExperienceDetails.report(e,'aa',5n);
+   return [Number(Object.values(q.bySource).reduce((a,b)=>a+b)),q.conflict,Number(q.rawSources.dating)];
+ }),[5,true,4]);
  console.log('PASS',result);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

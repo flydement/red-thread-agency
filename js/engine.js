@@ -1283,7 +1283,7 @@
       const list=fresh ? [] : (window.R4TownSchedule?.retain(this,sceneId,previous,count,{knownOnly:periodAdvance})||[]);
       const room=window.A5Residents?.room(this)??Infinity;
       let create = 0;
-      if (fresh || periodAdvance) {
+      if (fresh || (periodAdvance && room > 0)) {
         // 手动「寻访新面孔」立刻全部换新；时段推进时陌生人仅保留 1 时段，自动刷新离开并释放名额（不突破沙盒上限）
         const reclaim = Number.isFinite(room) ? window.A5Residents.stay(this, previous, list).length : 0;
         const budget = Number.isFinite(room) ? room + reclaim : Infinity;
