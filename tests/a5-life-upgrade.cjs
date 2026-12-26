@@ -61,6 +61,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    el.querySelector('[data-memo]').value='甲乙';el.querySelector('[data-batch="备注"]').click();
    return [N2.isFavorite(q.id),A5Residents.protectedIds(GameEngine).includes(q.id),el.textContent.includes('甲乙')];
  }),[true,true,true]);
+ const pause=await page.evaluate(async()=>{
+   const e=GameEngine,t=A5AutoPlay,s=e.state;
+   A5Free.setup({on:false});t.setup({enabled:true,free:false});
+   const el=document.createElement('div');document.body.append(el);t.render(el,GameUI);
+   const first=s.day;el.querySelector('[data-auto-days="90"]').click();
+   const progress=[...document.querySelectorAll('dialog[open]')].find(d=>d.textContent.includes('本日结束后停止'));
+   progress.querySelector('button').click();
+   await new Promise(resolve=>setTimeout(resolve,100));
+   const resumed=!e.fastForwarding&&!progress.isConnected;
+   const write=e.writeLiveSave;e.writeLiveSave=()=>{throw Error('quota')};
+   const failure=t.autoPlayDays(1);e.writeLiveSave=write;
+   return [resumed,s.day-first,failure.ok];
+ });
+ assert.deepEqual(pause,[true,2,false]);
  console.log('PASS',result);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

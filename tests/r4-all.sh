@@ -172,6 +172,7 @@ echo "Running a5-favorite-retention"
 node tests/a5-favorite-retention.cjs
 echo "Running a5-residents"
 node tests/a5-residents.cjs
+node tests/a5-life-upgrade.cjs
 echo "Running a5-auto-shop"
 node tests/a5-auto-shop.cjs
 echo "Running a5-autonomy-family"

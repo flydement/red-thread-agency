@@ -104,7 +104,11 @@
     if(!view)return {ok:false,msg:'请先用成年人物进入个人模式。'};
     const trip=window.A5Trip?.block(view.actor.id);if(trip)return {ok:false,msg:trip};
     if(view.done)return {ok:false,msg:'今天已经结算过工作，换职业不会重置次数。'};
-    const result=window.M3VenueInvites.saveAction(window.GameEngine,()=>{
+    const venue=window.M3VenueInvites;
+    const commit=api.walletMode(view.actor.id)==='personal'&&window.GameEngine.fastForwarding
+      ? venue.saveProfile.bind(venue,window.GameEngine,api.profile(view.actor.id))
+      : venue.saveAction.bind(venue,window.GameEngine);
+    const result=commit(()=>{
     if(!api.credit(view.wage,view.actor.id,{ledger:'work'}))return {ok:false,msg:'当前钱包余额已达上限，今天尚未结算。'};
     const p=api.profile(view.actor.id),old=read(view.actor);
     const skills=Object.fromEntries(Object.keys(tracks).map(name=>[name,capped(old.skills?.[name],rankLimits.xp)]));

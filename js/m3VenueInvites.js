@@ -36,9 +36,14 @@
  const good=(msg)=>({ok:true,msg}),bad=(msg)=>({ok:false,msg});
   // These actions can affect other gameplay subsystems. Retain the original
   // save graph and restore its object identities if the single write fails.
-  function saveAction(e,run,failure='存档未写入，本次邀约和相关数值均未变动。'){
-    const state=e.state,seen=new WeakSet(),before=[],queue=[state],uid=e.uid;
-    const restoreNotes=window.R4DailyPanel?.checkpointNotes?.(state.n2?.profiles);
+  // Only for ordinary purchases whose entire write set lives on this profile.
+  function saveProfile(e,p,run,failure){
+    if(!p||e.state.n2?.profiles?.['p:'+N().selectedId()]!==p)return bad('当前角色已改变。');
+    return saveAction(e,run,failure,p);
+  }
+  function saveAction(e,run,failure='存档未写入，本次邀约和相关数值均未变动。',scope=null){
+    const state=e.state,seen=new WeakSet(),before=[],queue=[scope||state],uid=e.uid;
+    const restoreNotes=window.R4DailyPanel?.checkpointNotes?.(scope?[scope]:state.n2?.profiles);
     while(queue.length){
       const object=queue.pop();
       if(!object||typeof object!=='object'||seen.has(object))continue;
@@ -219,5 +224,5 @@
    });
   });
  }
- window.M3VenueInvites={venues,open,listMarkup,saveAction};
+ window.M3VenueInvites={venues,open,listMarkup,saveAction,saveProfile};
 })();

@@ -172,7 +172,7 @@
       const health = window.M3174ProfileHealth, hs = health.read(e,a.id);
       if (!N().isNearDeath(a.id) && (hs.overallCleanliness < 40 || hs.overall < 50)) {
         const length=actions.length;
-        const care=window.M3VenueInvites.saveAction(e,()=>{
+        const care=window.M3VenueInvites.saveProfile(e,p,()=>{
         if (hs.overallCleanliness < 40 && !health.freeBathUsed(e,a.id)) {
           health.cleanUp(p,{freeDay:day});
           note('care','自动使用今日免费冲洗。');
@@ -380,22 +380,55 @@
     storePlan(e,{...cfg,lastDay:day,log:updatedLog,net:cfg.net+delta,reports:[{day,delta,lines},...cfg.reports].slice(0,30)});
     if(major){e._autoPauseDay=day;stopIdle();}
     e._a5AutoPlayDayActions = { day, actions };
-    if (actions.length) e.saveGame?.();
+    if (!e.fastForwarding && !e.deferBatchSave && e.saveGame()===false)
+      return {ok:false,actions,msg:'本页托管进度保存失败，请先导出存档。'};
     return { ok: true, actions, msg: actions.length ? `今日托管完成 ${actions.length} 项：${actions[0].text}` : '今日暂无可执行的托管事项。' };
   }
 
-  function autoPlayDays(days = 7, e = E()) {
+  function autoPlayDays(days=7,e=E()){
+    const batch=advanceDays(days,e);
+    let next=batch.next();
+    while(!next.done)next=batch.next();
+    return next.value;
+  }
+  async function playWithProgress(days,e){
+    const dialog=document.createElement('dialog'),status=document.createElement('p'),stop=document.createElement('button');
+    stop.type='button';stop.className='btn-subtle';stop.textContent='本日结束后停止';
+    status.setAttribute('role','status');status.textContent='准备推进…';
+    dialog.append(status,stop);document.body.append(dialog);
+    let cancelled=false;
+    stop.onclick=()=>{cancelled=true;stop.disabled=true;};
+    dialog.oncancel=event=>{event.preventDefault();stop.click();};
+    const batch=advanceDays(days,e);
+    try{
+      dialog.showModal();
+      let next=batch.next();
+      while(!next.done){
+        status.textContent='已推进 '+next.value+' / '+days+' 天';
+        await new Promise(resolve=>setTimeout(resolve,16));
+        next=batch.next(cancelled);
+      }
+      return next.value;
+    }catch(error){
+      console.error(error);
+      return {ok:false,msg:'推进异常中止，请检查本页存档。'};
+    }finally{batch.return();dialog.remove();}
+  }
+  function* advanceDays(days,e) {
     if (!e?.state) return { ok: false, msg: '存档未就绪。' };
     const n = Math.max(1, Math.min(365, Math.floor(Number(days) || 7)));
+    if(e.fastForwarding||!N().actor())return {ok:false,msg:'请先选定主角并等待本次推进结束。'};
+    const current=e.state,id=N().selectedId();
     const was = config(e);
     if (!was.enabled) {
       const saved=setup({enabled:true},e);
       if(!saved.ok)return saved;
     }
+    const begun=performance.now();
     const prevFast = e.fastForwarding;
     e.fastForwarding = true;
     let doneDays = 0, totalActions = 0, handoff = false;
-    const counts = { work: 0, study: 0, romance: 0, marry: 0, children: 0, divorce: 0, care: 0 };
+    const counts = { work: 0, study: 0, romance: 0, marry: 0, children: 0, divorce: 0, care: 0, housing:0, tasks:0, social:0 };
     const tally = list => {
       for (const act of list || []) {
         totalActions++;
@@ -423,12 +456,19 @@
             const r = runToday(e);
             tally(r.actions);
           }
+          if(e.state.day<targetDay&&!e._autoPauseDay){
+            const cancelled=yield doneDays;
+            if(e.state!==current||N().selectedId()!==id)return {ok:false,msg:'存档或角色已切换，已停止。'};
+            if(cancelled)break;
+          }
         }
       }
     } finally {
       e.fastForwarding = prevFast;
     }
-    e.saveGame?.();
+    const saved=e.saveGame()!==false;
+    measure(e,performance.now()-begun,doneDays+' 天');
+    if(!saved)return {ok:false,days:doneDays,totalActions,counts,msg:'本页推进 '+doneDays+' 天，保存失败。请先导出进度，不要刷新。'};
     const parts = [
       counts.work ? `工作/晋升 ${counts.work}` : '',
       counts.study ? `学习/结业 ${counts.study}` : '',
@@ -441,6 +481,13 @@
     return { ok: true, days: doneDays, totalActions, counts, handoff, msg:msg+(e._autoPauseDay?'婚育或离婚事件，已暂停。':'') };
   }
 
+  const timings=new WeakMap();
+  function measure(e,ms,unit){
+    const t=timings.get(e.state)||{runs:0,peak:0};
+    t.runs++;t.peak=Math.max(t.peak,ms);
+    t.text='最近 '+unit+' 用时 '+Math.round(ms)+' ms · 本页 '+t.runs+' 次 · 最慢 '+Math.round(t.peak)+' ms';
+    timings.set(e.state,t);
+  }
   const SPEEDS = [
     { label: '1x', ms: 1200 },
     { label: '2x', ms: 600 },
@@ -469,6 +516,7 @@
       if(!saved.ok){ui.toast?.(saved.msg,'warn');return false;}
     }
     const session=e.state, actorId=N().selectedId(),slot=e.saveSlot;
+    let lastRender=0;
     idleTimer = setInterval(() => {
       if(E().state!==session||E().saveSlot!==slot||N().selectedId()!==actorId){stopIdle();return;}
       const eng = E();
@@ -479,13 +527,26 @@
         activeRefresh?.();
         return;
       }
-      const step = eng.advancePeriod(autoOn ? '全自动挂机' : '自由模式挂机');
+      const started=performance.now(),prior=eng.deferBatchSave;
+      if(prior||eng.fastForwarding)return;
+      let step;
+      try{
+        eng.deferBatchSave=true;
+        step=eng.advancePeriod(autoOn?'全自动挂机':'自由模式挂机');
+      }catch(err){
+        stopIdle();ui?.toast?.('推进出错，挂机已停止。','warn');console.error(err);return;
+      }finally{eng.deferBatchSave=prior;}
+      if(eng.saveGame()===false){
+        stopIdle();ui?.toast?.('挂机保存失败，已暂停。请先导出本页进度。','warn');
+      }
+      measure(eng,performance.now()-started,'1 时段');
       if (step?.handoff) {
         stopIdle();
         ui?.toast?.('主角已到龄结束扮演，挂机已自动停止。', 'info');
       }
-      ui?.renderAll?.();
-      activeRefresh?.();
+      if(!isIdleRunning()||performance.now()-lastRender>=900){
+        lastRender=performance.now();ui?.renderAll?.();activeRefresh?.();
+      }
       syncFloat();
     }, currentSpeed().ms);
     syncFloat();
@@ -705,6 +766,7 @@
     const PLAY_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8l7.5 4.2L3 10.2z"/></svg>';
     body.innerHTML = `<section class="r486-career" id="a5AutoPlayPanel">
       <h3>全自动人生托管 · ${esc(a.name)}</h3>
+      <small data-performance>${timings.get(e.state)?.text||'挂机后显示本页耗时'}</small>
       <div class="r486-row"><label>个人策略 <select data-plan>${[...Object.keys(presets),'自定义'].map(k=>`<option ${k===c.strategy?'selected':''}>${k}</option>`).join('')}</select></label>
       <p class="item-desc">保守留 ¥3000，暂停进修、家具和恋爱。均衡留 ¥1000。仅积极策略默认开启婚育与离婚，留 ¥500。</p>
       <label><input type="checkbox" data-auto-opt="pauseMajor" ${c.pauseMajor?'checked':''}> 结婚、备孕或离婚后暂停推进</label>
@@ -812,11 +874,11 @@
       redraw(r.msg);
     });
     for (const btn of body.querySelectorAll('[data-auto-days]')) {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         if (!valid()) return;
         stopIdle();
         btn.disabled = true;
-        const r = autoPlayDays(Number(btn.dataset.autoDays), e);
+        const r = await playWithProgress(Number(btn.dataset.autoDays), e);
         syncFloat();
         ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
         ui.renderAll?.();

@@ -26,19 +26,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    pals[3].age=17;pals[4].privateCompanionIntimacyPreference=false;pals[5].job='县中复读青年';pals[5].age=19;o.guests=F.guests().map(x=>x.id).filter(x=>['pal3','pal4','pal5'].includes(x)).length;o.minor=F.finish('bottle',['pal3'],['bold','bold','bold'],true).ok;
    const b0=all(),wrong=best('dance').map(x=>x==='wait'?'near':'wait');o.cold=F.finish('dance',ids,wrong,true).ok;
    o.rollback=(()=>{const snap=JSON.stringify([s.m36Experience,p]),w=e.writeLiveSave;e.writeLiveSave=()=>{throw Error('full');};const ok=F.finish('dance',ids,best('dance'),true).ok;e.writeLiveSave=w;return [ok,JSON.stringify([s.m36Experience,p])===snap];})();
-   const r=F.finish('dance',ids,best('dance'),true),d=all().map((n,i)=>n-b0[i]);o.stay=[r.ok,r.stayed,d[0],d.slice(1,4).every(n=>n===1),d.slice(4).every(n=>n===0),F.finish('dance',ids,best('dance'),true).ok];
+   const r=F.finish('dance',ids,best('dance'),true),d=all().map((n,i)=>n-b0[i]);o.stay=[r.ok,r.stayed,d[0],d.slice(1,4).every(n=>n===3),d.slice(4).every(n=>n===0),F.finish('dance',ids,best('dance'),true).ok];
    s.day++;p.energyDay=s.day;p.energy=90;const b1=all();o.home=[F.finish('bottle',ids,best('bottle'),false).ok,JSON.stringify(all())===JSON.stringify(b1)];
    // automatic mode
    p.energy=100;s.dating=[{id:'d1',male:pals[0],female:me,affection:60},{id:'d2',male:pals[2],female:pals[1],affection:60}];
    const only=(k,t=6)=>F.setup({on:true,times:t,ways:Object.fromEntries(Object.keys(F.WAYS).map(x=>[x,x===k]))});o.none=F.setup({on:true,ways:Object.fromEntries(Object.keys(F.WAYS).map(x=>[x,false]))}).ok;
    s.sceneCandidates={[s.currentScene]:[6,7].map(i=>({...e.generateRandomCharacter('park',{forceRandom:true,youngAdult:true,gender:'M'}),id:'st'+i,name:'路人'+i,age:30,job:'教师',orientation:'bisexual',status:'single',mainTrait:'fiery',arrested:false,needsParentConfirm:false,countyHouseholdPressure:false}))};
-   o.ways=Object.keys(F.WAYS).map(k=>{let got=0;for(let i=0;i<12&&!got;i++){s.day++;s.period=0;p.energyDay=s.day;p.energy=100;p.health174=undefined;only(k);const b=cnt('me'),n=F.tick(e);got=n;if(n&&cnt('me')-b!==n)return k+' count';if(n&&F.tick(e)!==0)return k+' twice';}return got>0&&F.config().log[0].way===k?1:k;});
+   o.ways=Object.keys(F.WAYS).map(k=>{
+     const street=s.sceneCandidates[s.currentScene];
+     if(k==='ten_plus')s.sceneCandidates[s.currentScene]=Array.from({length:20},(_,i)=>({...street[0],id:'group'+i,name:'街坊'+i,privateDailyIntimacyPreference:true}));
+     let got=0;for(let i=0;i<12&&!got;i++){s.day++;s.period=0;p.energyDay=s.day;p.energy=100;p.health174=undefined;only(k);const b=cnt('me'),n=F.tick(e);got=n;if(n&&cnt('me')-b!==F.config().log.slice(0,n).reduce((a,r)=>a+({trio:2,four:3,medium:r.names.split('、').length,ten_plus:r.names.split('、').length}[k]||1),0))return k+' count';if(n&&F.tick(e)!==0)return k+' twice';}s.sceneCandidates[s.currentScene]=street;return got>0&&F.config().log[0].way===k?1:k;});
    const pre=all();only('swap');let sw=0;for(let i=0;i<12&&!sw;i++){s.day++;p.energyDay=s.day;p.energy=100;const b=all();sw=F.tick(e);if(sw)o.swap=all().slice(0,4).map((n,j)=>n-b[j]);}
    o.kept=s.dating.length;o.anon=F.config().log.filter(x=>x.way==='anon').every(x=>x.names==='匿名者');
-   s.day++;p.energyDay=s.day;p.energy=8;only('private');o.tired=[F.tick(e),/精力/.test(F.config().stop)];
+   s.day++;p.energyDay=s.day;p.energy=8;only('duo');o.tired=[F.tick(e),/精力/.test(F.config().stop)];
    s.day++;p.energyDay=s.day;p.energy=100;const z=e.isSandbox;e.isSandbox=()=>false;o.real=[F.tick(e),F.setup({on:true}).ok];e.isSandbox=z;
    // choose who: every kind is its own switch, several can be on, and spouse off means no automatic spouse night at all
-   const kinds=(...on)=>F.setup({on:true,times:6,ways:Object.fromEntries(Object.keys(F.WAYS).map(x=>[x,x==='active'||x==='private'])),kinds:Object.fromEntries(Object.keys(F.KINDS).map(x=>[x,on.includes(x)])),picks:[],only:false});
+   const kinds=(...on)=>F.setup({on:true,times:6,ways:Object.fromEntries(Object.keys(F.WAYS).map(x=>[x,x==='duo'])),kinds:Object.fromEntries(Object.keys(F.KINDS).map(x=>[x,on.includes(x)])),picks:[],only:false});
    for(const x of [me,...pals])Object.assign(x,{countyHouseholdPressure:false});pals[3].age=32;Object.assign(pals[4],{privateCompanionIntimacyPreference:true});Object.assign(pals[5],{job:'教师',age:32});
    s.marriages=[{id:'mm',male:pals[1],female:me,satisfaction:95,compatibility:95,intimacyAffection:95,monthsMarried:3,spouseIntimacyPrefs:{male:'yes',female:'yes'},outsideRelations:[{id:'ow',lead:'female',person:pals[3],state:'hidden',consent:{lead:true,third:true}}]}];s.dating=[{id:'d1',male:pals[0],female:me,affection:60}];
    s.privateCompanionThreads=[];const ad=PrivateCompanion.adopt?.(e,'me',pals[5],70);s.neighborAffairs=[{id:'nb',participantIds:['me','pal4'],status:'neighbor',affection:80,createdDay:s.day}];s.m3Flings=[];
@@ -62,7 +65,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const t0=performance.now();o.cap=run({times:0,tireless:true})[0];o.ms=performance.now()-t0;F.setup({times:2,tireless:false});
    F.setup({on:false});o.closed=F.tick(e);o.off2=F.holdsSpouse(e,m0);s.marriages=[];s.neighborAffairs=[];
    // the real button for the next period runs it and stays within the daily number
-   only('private',3);F.setup({kinds:Object.fromEntries(Object.keys(F.KINDS).map(x=>[x,true]))});s.period=0;s.day++;p.energyDay=s.day;p.energy=100;p.health174=undefined;const c0=cnt('me'),log0=F.config().totals.private;for(let i=0;i<3;i++){e.advancePeriod();GameUI.closeModal?.();}o.real3=cnt('me')-c0<=3&&F.config().totals.private>=log0;
+   only('duo',3);F.setup({kinds:Object.fromEntries(Object.keys(F.KINDS).map(x=>[x,true]))});s.period=0;s.day++;p.energyDay=s.day;p.energy=100;p.health174=undefined;const c0=cnt('me'),log0=F.config().totals.duo;for(let i=0;i<3;i++){e.advancePeriod();GameUI.closeModal?.();}o.real3=cnt('me')-c0<=3&&F.config().totals.duo>=log0;
    // only types that both sides accept; the page and the profile share one setting
    const D=M386ExperienceDetails,acts=()=>({...s.m36Experience['p:me']?.details386?.acts}),diff=(x,y)=>Object.keys(y).filter(k=>BigInt(y[k])>BigInt(x[k]||0)).sort().join();
    const go=(x={})=>{s.day++;s.period=2;p.energyDay=s.day;p.energy=100;p.health174=undefined;const a0=acts();F.setup({times:30,tireless:true,...x});const n=F.tick(e);return [n>0,diff(a0,acts())];};
@@ -83,7 +86,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    p.a5Party=undefined;s.day++;p.energyDay=s.day;p.energy=100;e.saveGame();return o;
   });
   console.log('1000 in one period: '+Math.round(o.ms)+' ms, plain endless run '+o.swap);assert(o.ms<6000);delete o.ms;console.log('300 friends: '+Math.round(o.crowdMs)+' ms, fast forward '+Math.round(o.fastMs)+' ms');assert(o.crowdMs<6000&&o.fastMs<3000);delete o.crowdMs;delete o.fastMs;
-  assert.deepEqual(o,{off:[false,false],few:[false,false,false],guests:0,minor:false,cold:false,rollback:[false,true],stay:[true,3,1,true,true,false],home:[true,true],none:false,ways:[1,1,1,1,1,1],swap:o.swap,kept:2,anon:true,tired:[0,true],real:[0,false],closed:0,real3:true,badTimes:[false,false,false,true],endless:[true,true,true],many:[100,true,100],health:true,cap:o.cap,kindOf:['spouse','dating','outside','neighbor','friend','street'],adopt:true,each:Array(7).fill(1),hold:[true,false],noSpouse:true,free:[false,true],said:0,forced:0,only:[true,true,false],emptyKinds:false,rest:[0,true],off2:false,type:[true,[true,'oral'],'口交'],none0:[true,[false,'']],pair:[[true,'anal'],true],emptyRange:[true,[false,''],true],tidy:Array(9).fill(true),crowd:[true,true,false],fast:[true,true]});
+  assert.deepEqual(o,{off:[false,false],few:[false,false,false],guests:0,minor:false,cold:false,rollback:[false,true],stay:[true,3,3,true,true,false],home:[true,true],none:false,ways:[1,1,1,1,1,1,1],swap:o.swap,kept:2,anon:true,tired:[0,true],real:[0,false],closed:0,real3:true,badTimes:[false,false,false,true],endless:[true,true,true],many:[100,true,100],health:true,cap:o.cap,kindOf:['spouse','dating','outside','neighbor','friend','street'],adopt:true,each:Array(7).fill(1),hold:[true,false],noSpouse:true,free:[false,true],said:0,forced:0,only:[true,true,false],emptyKinds:false,rest:[0,true],off2:false,type:[true,[true,'oral'],'口交'],none0:[true,[false,'']],pair:[[true,'anal'],true],emptyRange:[true,[false,''],true],tidy:Array(9).fill(true),crowd:[true,true,false],fast:[true,true]});
   assert(o.cap>=300&&o.cap<=1000,'unlimited run '+o.cap);
   assert(o.swap.every(n=>n>=1)&&new Set(o.swap).size===1,'each of the four people counts the same: '+o.swap);
   await page.reload({waitUntil:'domcontentloaded'});await ready();await page.evaluate(()=>{GameUI.closeModal?.();M3Desk.open('free');});
@@ -100,6 +103,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   for(const i of [0,1])await el.locator('[data-free-pick]').nth(i).check();assert.equal(await page.evaluate(()=>A5Free.config().picks.length),2);await sp.scrollIntoViewIfNeeded();await shot('kinds');
   assert(await page.locator('#modalSheet').evaluate(x=>x.scrollWidth<=x.clientWidth+1));
   assert.deepEqual(errors,[]);await page.close();
- }));console.log('PASS a5 free: party rounds, consent, counts, rollback, six automatic ways, sandbox only, rest and limits');
+ }));console.log('PASS a5 free: party rounds, consent, counts, rollback, seven automatic ways, sandbox only, rest and limits');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

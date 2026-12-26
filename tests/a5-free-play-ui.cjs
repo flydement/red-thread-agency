@@ -33,7 +33,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const act=text=>{const list=all('[data-freeplay-go]'),x=list.find(v=>v.innerText.includes(text));if(!x)throw Error('没有按钮 '+text+'：'+list.map(v=>v.innerText));if(x.disabled)throw Error('不能点 '+x.innerText);x.click();return msg();};
    const again=()=>one('[data-freeplay-reconfirm]').click();
    const nextDay=()=>{const s=e.state;s.day++;const p=N2.profile('me');p.energy=90;p.energyDay=s.day;M3Desk.open('freeplay');};
-   const run=(name,fn,add=1)=>{const before=count();let error='';try{fn();}catch(x){error=x.message;}o.runs[name]=[error,count()-before,add,error?'':msg()];};
+   // Completed interactions count each partner in the group.
+   const twoPeers=new Set(['theatre','companion','tea','trip','seatJoin','street','doorbell·访客加入','walls·一起参加','rewrite·加一位','watchturn·伴侣加入','exseat·旧人留下']);
+   const run=(name,fn,add=1)=>{const before=count();let error='';try{fn();}catch(x){error=x.message;}o.runs[name]=[error,count()-before,twoPeers.has(name)?2:add,error?'':msg()];};
    // 直接结算
    for(const [id,n,text] of [['night',1,'请每个人确认'],['theatre',2,'开场'],['companion',1,'引荐'],['tea',0,'各自确认'],['morning',0,'再确认一次'],['move',0,'换到家里']]){seed();run(id,()=>{open(id);guests(n);act(text);});}
    seed();run('morningTea',()=>{open('morning');act('喝杯茶');},0);

@@ -97,7 +97,7 @@
      const level=h.upgrades[key],cost=furniture[key].price*(level+1);
      if(level>=maxLevel)return fail('该家具已满级。');
      if(p.personalBalance<cost)return fail('个人钱包余额不足。');
-     return window.M3VenueInvites.saveAction(e,()=>{
+     return window.M3VenueInvites.saveProfile(e,p,()=>{
        if(!N().pay(cost,id,{source:'personal',ledger:'housing'}))return fail('支付失败。');
        p.r4Housing88={...h,upgrades:{...h.upgrades,[key]:level+1}};
        return {ok:true,msg:'家具升级成功。'};
