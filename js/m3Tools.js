@@ -80,9 +80,13 @@
       ui.toast(result.msg, result.ok ? 'jade' : 'warn');
     }
   }
-  async function suggest(options) {
+  async function suggest(options,filters={}) {
     const e = window.GameEngine, state = e.state;
-    const scan = options ? e.scanTopPairs(options) : e.scanBestMatch(true);
+    const {saveSlot}=e,{day,period,selectedMaleId,selectedFemaleId}=state;
+    const fresh=()=>e.state===state&&e.saveSlot===saveSlot&&!state.n2?.actorId&&
+      day===state.day&&period===state.period&&state.selectedMaleId===selectedMaleId&&state.selectedFemaleId===selectedFemaleId;
+    if(!fresh())return null;
+    const scan = options ? e.scanTopPairs(options) : e.scanBestMatch(true,filters);
     let step = scan.next();
     if (step.done) return step.value;
     const dialog = document.createElement('dialog');
@@ -104,12 +108,12 @@
         if(step.value.scores?.length){
           const job=window.R4Worker.rankPreferences(step.value.scores);
           const answer=await job.promise;
-          if(!dialog.open || e.state!==state || answer.cancelled)return null;
+          if(!dialog.open || !fresh() || answer.cancelled)return null;
           step=scan.next(answer.ok?answer.result:undefined);
           continue;
         }
         await new Promise(resolve => setTimeout(resolve, 0));
-        if (!dialog.open || e.state !== state) return null;
+        if (!dialog.open || !fresh()) return null;
         const end = performance.now()+12;
         do { step = scan.next(); } while (!step.done && !step.value.scores?.length && performance.now()<end);
       }

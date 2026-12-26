@@ -1,0 +1,81 @@
+/* Two paper portraits share a single red cord. Keep the original native selects
+   as the source of truth for the keyboard and portrait pickers. */
+.a5-match {container-type:inline-size;--cord:#aa302a;--ink:#452722;--edge:#e4cbb4;color:var(--ink)}
+.a5-match button,.a5-match-options button {font:600 14px/1.35 var(--font-sans);cursor:pointer;color:inherit}
+.a5-match button:disabled{opacity:.6;cursor:wait}
+.a5-match-head,.a5-match-status,.a5-pin-head,.a5-pin-tools{display:flex;align-items:center;gap:6px}
+.a5-match-head{margin-bottom:8px}
+.a5-match-head strong{font:800 20px/1.2 var(--font-serif);margin-right:auto}
+.a5-match-head button,.a5-match-status button,.a5-pin-tools button{
+  min-height:44px;border-radius:10px;padding:5px 11px;border:1px solid var(--edge);background:#fffaf2
+}
+.a5-match-head #btnSuggestMatch{color:#fffaf0;background:var(--cord);border-color:var(--cord)}
+.a5-match .corkboard-stage{
+  color:var(--ink);border-radius:18px;border:1px solid #e5c8a9;padding:0 10px;
+  background:radial-gradient(ellipse at top,#fff6df95,transparent 70%),linear-gradient(145deg,#ecd3b4,#f6e8d7 60%,#ebcda9)
+}
+.a5-match .cork-pair-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:0 9px}
+.a5-match .red-thread-svg{color:#bc352e;margin:1px 0;width:64%;height:24px}
+.a5-match .polaroid-card{
+  display:flex;flex-direction:column;min-width:0;border-radius:13px;padding:7px 9px 9px;
+  background:#fffdf7;border:1px solid #e7cfb5;box-shadow:0 2px 5px #61350d13;overflow-wrap:anywhere
+}
+.a5-pin-head{justify-content:space-between;margin-bottom:5px}
+.a5-pin-head>div{min-width:0}
+.a5-pin-head strong{font:700 17px/1.35 var(--font-serif)}
+.a5-pin-head small{display:block;color:#735f50;line-height:1.5;font-size:12px}
+.a5-pin-head .polaroid-select{width:44%;font-size:12px;margin:0}
+.a5-match .a5-pin-head .m3103-picker-button{
+  flex:none;background:#f9ecdf;border:1px solid var(--edge);margin:0;min-width:44px;
+  min-height:44px;width:auto;padding:0;border-radius:10px;justify-content:center
+}
+.a5-match .a5-pin-head .m3103-picker-button :is(.m3103-face,:first-child){display:none}
+.a5-match .a5-pin-head .m3103-picker-button .m3103-go{background:none;color:#85332b;margin:0;padding:0}
+.a5-match .polaroid-art{
+  display:block;aspect-ratio:auto;height:clamp(120px,39cqw,202px);border-radius:9px;
+  padding:0;border:0;background:linear-gradient(145deg,#f6efe3,#e9dac7)
+}
+.a5-match .polaroid-art img{object-fit:cover!important;object-position:center 13%!important}
+.a5-match .polaroid-verdict{gap:2px;flex-wrap:wrap;font-size:14px;margin:7px 0 0}
+.a5-match .polaroid-score{font-size:14px;font-variant-numeric:tabular-nums}
+.a5-match .polaroid-thought{font-size:13px;color:#5b4134;line-height:1.45;min-height:0;margin:4px 0}
+.a5-pin-facts{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;padding:6px 0 8px;font-size:12px;color:#735f50;line-height:1.4}
+.a5-pin-facts .secret-warn-pill{font-size:12px;margin:0;padding:1px 5px;color:#894414}
+.a5-pin-tools{margin-top:auto}
+.a5-pin-tools button{padding:5px 7px;font-size:13px;color:#813127;flex:1}
+.a5-pin-tools button[data-match-for]{background:#f9eadb;flex:1.8}
+.a5-match-status{justify-content:space-between;min-height:60px;padding:7px 0}
+.a5-match-status strong{font-size:16px}
+.a5-match-status span{font-size:13px;color:#795037;margin-left:12px}
+.a5-match-status button{background:#285e51;color:white;border-color:transparent}
+.a5-match button:hover,.a5-match-options button:hover{box-shadow:0 0 0 2px #b1423770}
+.a5-match :focus-visible,.a5-match-options :focus-visible{outline:3px solid #1d7266;outline-offset:2px}
+.a5-match-options{display:grid;gap:8px}
+.a5-match-options p{margin:0 0 6px;line-height:1.6;color:#735f50}
+.a5-match-options button{
+  display:grid;grid-template-columns:54px 1fr auto;align-items:center;text-align:left;gap:12px;
+  padding:10px;border:1px solid #dfc5a7;border-radius:13px;background:#fffcf5;overflow-wrap:anywhere
+}
+.a5-option-face{display:block;width:54px;height:64px;overflow:hidden;border-radius:8px;background:#f4e6d5}
+.a5-match-options small{display:block;font-size:13px;font-weight:400;line-height:1.55;color:#715749}
+.a5-match-options b{color:#a62722}
+@container (max-width:440px){
+  .a5-match-head strong{display:none}
+  .a5-match-head button{flex:1;padding-inline:4px;font-size:13px;white-space:nowrap}
+}
+@container (max-width:380px){
+  .a5-match-head button{font-size:12px;padding-inline:2px}
+  .a5-match .corkboard-stage{padding-inline:5px}
+  .a5-match .cork-pair-grid{column-gap:5px}
+  .a5-match .polaroid-card{padding:6px}
+  .a5-match .red-thread-svg{height:18px}
+  .a5-match .polaroid-verdict,.a5-match .polaroid-score,.a5-match .polaroid-thought{font-size:12px}
+  .a5-pin-head strong{font-size:15px}
+  .a5-pin-head{position:relative;align-items:start;min-height:45px}
+  .a5-pin-head .m3103-picker-button{position:absolute;right:0;top:-3px}
+  .a5-pin-head strong{display:flex;align-items:center;min-height:43px;padding-right:46px}
+  .a5-pin-tools{gap:4px}
+  .a5-pin-tools button{font-size:12px;min-width:44px;padding-inline:2px}
+  .a5-match-status span{margin-left:6px;font-size:12px}
+  .a5-match-status strong{font-size:14px}
+}

@@ -1341,57 +1341,14 @@
       }
       const { male, female, maleView, femaleView, bond, forceTotal } = pair;
 
-      const threadColor = pair.canNormalMarry ? '#d62828' : (forceTotal > 0 ? '#9c5221' : '#b8252a');
-      const threadDash = (maleView.total < 40 || femaleView.total < 40) && forceTotal < 100 ? 'stroke-dasharray="6 4"' : '';
-
-      const renderCard = (person, view, isMale) => {
-        const list = isMale ? males : rightPool;
-        const wName = cfg.WEALTH_TIERS[person.wealthTier].name;
-        const tName = person.knownMainTrait ? (cfg.MAIN_TRAITS[person.mainTrait] || cfg.MAIN_TRAITS.honest).name : '性格待摸底';
-        const knownNote=person.unlockedHidden?(cfg.HIDDEN_TRAITS||[]).find(h=>h.id===person.hiddenTrait)?.name:null;
-        const vClass = view.mood === 'heart' ? 'verdict-heart' : (view.mood === 'hesitate' ? 'verdict-hesitate' : 'verdict-disgust');
-        return `
-          <div class="polaroid-card">
-            <select class="polaroid-select" id="${isMale ? 'selectMalePin' : 'selectFemalePin'}" aria-label="${isMale ? '选择男方会员' : '选择女方会员'}">
-              ${list.map(p => `<option value="${p.id}" ${p.id === person.id ? 'selected' : ''}>${p.starred ? '★ ' : ''}${this.escapeAttr(this.personOptionLabel(p))} (${this.escapeAttr(p.age)}岁·${this.escapeAttr(p.job)})</option>`).join('')}
-            </select>
-            <div class="polaroid-art clickable-avatar" data-profile-id="${person.id}" title="点击头像查看完整资料与使用道具">
-              ${window.PortraitEngine.renderPortraitSVG(person, { mood: view.mood, ignoreDivorce: true })}
-            </div>
-            <div class="polaroid-verdict ${vClass}">
-              <span>${person.gender === 'M' ? '男方态度' : '女方态度'}：${view.verdict}</span>
-              <span class="polaroid-score">${pair.insightLevel === 'fuzzy' ? '~' : view.total + '分'}</span>
-            </div>
-            <p class="polaroid-thought">「${view.thought}」</p>
-            <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;">
-              <span><span class="marriage-badge ${(person.marriageCount || 0) === 0 ? 'is-unmarried' : ''}" style="margin-left:0;margin-right:4px;">${window.GameEngine.getMarriageCountShort(person, false)}</span>${person.preferFirstMarriage ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(196,138,32,0.14);color:#8a5a10;border-color:rgba(196,138,32,0.35);">只找头婚</span>' : ''}${person.preferNoEx ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(184,37,42,0.11);color:var(--accent-red);border-color:rgba(184,37,42,0.28);">介意有前任</span>' : ''}${person.preferIntl ? '<span class="marriage-badge" style="margin-left:0;margin-right:4px;background:rgba(43,108,176,0.12);color:#2b6cb0;border-color:rgba(43,108,176,0.32);">偏好跨国恋</span>' : ''}${(Array.isArray(person.exes) && person.exes.length > 0) ? `<span class="ex-badge" title="${this.escapeAttr(person.exes.map(x => (x.label || (x.relationType === 'spouse' ? '前配偶' : '前任')) + '：' + x.name + (x.relationType === 'spouse' && x.yearsMarried >= 1 ? '(婚' + x.yearsMarried + '年)' : '')).join('、'))}">${(() => { const sc = person.exes.filter(x => x.relationType === 'spouse').length; const dc = person.exes.length - sc; return [sc ? '前配偶×' + sc : '', dc ? '前任×' + dc : ''].filter(Boolean).join('·') || ('前任×' + person.exes.length); })()}</span>` : ''}家境${wName} · ${tName} · ${person.unlockedHidden ? (knownNote?`<span class="portrait-known-note">已解心事：${this.escapeAttr(knownNote)}</span>`:'心事已解') : '<span class="secret-warn-pill">⚠ 未解锁心事·婚后或埋雷</span>'}</span>
-              <button type="button" class="btn-subtle" style="font-size:11px;padding:2px 6px;" data-open-tea="${person.id}">喝茶</button>
-            </div>
-          </div>
-        `;
-      };
-
       pane.innerHTML = `
-        ${this.renderWeeklyGoalStrip()}
-        <div class="corkboard-stage">
-          <div class="cork-pair-grid">
-            <svg class="red-thread-svg" viewBox="0 0 200 24" aria-hidden="true">
-              <path d="M 30 4 Q 100 25 170 4" fill="none" stroke="${threadColor}" stroke-width="2" ${threadDash} />
-              <circle cx="100" cy="14.5" r="3.3" fill="${threadColor}" stroke="#f9e2af" stroke-width="1" />
-            </svg>
-            ${renderCard(male, maleView, true)}
-            ${renderCard(female, femaleView, false)}
-          </div>
-        </div>
-
+        ${window.A5Match.board(pair,males,rightPool)}
         <div class="match-analysis">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
             <h2 class="section-heading" style="margin:0;">双向眼缘拆解与牵线安排</h2>
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
               <button type="button" class="btn-subtle" id="btnToggleNoExOnly" style="font-size:12px;">${this.matchboardNoExOnly ? '仅看无前任 ✓' : '不限前任'}</button>
               <button type="button" class="btn-subtle ${this.allowFreePair ? 'is-active' : ''}" id="btnToggleFreePair" aria-pressed="${this.allowFreePair}" style="font-size:12px;${this.allowFreePair ? 'background:rgba(184,37,42,0.12);border-color:rgba(184,37,42,0.45);color:var(--accent-red);font-weight:600;' : ''}">${this.allowFreePair ? '同性强制匹配：开 ✓' : '同性强制匹配：关'}</button>
-              <button type="button" class="btn-subtle" id="btnSuggestMatch">✨ 本周最稳一对</button>
-              <button type="button" class="btn-subtle" id="btnCycleTopMatch">🎲 换一组高分速配</button>
             </div>
           </div>
           ${(pair.chemistryTags && pair.chemistryTags.length) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">${pair.chemistryTags.map(t => `<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${t.tone === 'warn' ? 'rgba(180,60,50,0.12)' : 'rgba(45,120,90,0.12)'};color:${t.tone === 'warn' ? 'var(--accent-red)' : 'var(--accent-jade)'};">${t.label}</span>`).join('')}</div>` : ''}
@@ -1477,8 +1434,8 @@
           ` : ''}
 
           <div style="display:flex;gap:8px;margin-bottom:6px;">
-            <button type="button" class="btn-subtle" data-tea-btn="${male.id}" style="flex:1">找${male.name}喝茶摸底</button>
-            <button type="button" class="btn-subtle" data-tea-btn="${female.id}" style="flex:1">找${female.name}喝茶摸底</button>
+            <button type="button" class="btn-subtle" data-tea-btn="${this.escapeAttr(male.id)}" style="flex:1">找${this.escapeAttr(male.name)}喝茶摸底</button>
+            <button type="button" class="btn-subtle" data-tea-btn="${this.escapeAttr(female.id)}" style="flex:1">找${this.escapeAttr(female.name)}喝茶摸底</button>
           </div>
 
           <details class="force-drawer" ${forceTotal > 0 ? 'open' : ''}>
@@ -1506,8 +1463,10 @@
             </div>
           </details>
         </div>
+        ${this.renderWeeklyGoalStrip()}
       `;
 
+      window.A5Match.bind(pane,pair);
       this.bindDailyFocusStrip(pane);
       pane.querySelectorAll('[data-career-choice]').forEach(btn=>btn.addEventListener('click',()=>{
         const {careerActor:actor,careerPeer:peer,careerChoice:choice}=btn.dataset;
@@ -1543,15 +1502,6 @@
           }
         });
       });
-
-      if (window.R4Worker?.scorePairs && males.length && rightPool.length) {
-        const snapshot = s;
-        window.R4Worker.scorePairs(males, rightPool, { limit: 10, channel: 'matchboardPairs' }).promise.then(answer => {
-          if (answer?.ok && !answer.cancelled && window.GameEngine?.state === snapshot) {
-            this.workerTopPairs = answer.result;
-          }
-        });
-      }
 
       const cycleTopBtn = document.getElementById('btnCycleTopMatch');
       if (cycleTopBtn) {
@@ -1620,7 +1570,7 @@
       const sugBtn = document.getElementById('btnSuggestMatch');
       if (sugBtn) {
         sugBtn.addEventListener('click', async () => {
-          const res = await window.M3Tools.suggest();
+          const res = await window.M3Tools.suggest(null,{noExOnly:this.matchboardNoExOnly});
           if (!res) return;
           if (!res.ok) {
             window.AudioSys.play('warn');

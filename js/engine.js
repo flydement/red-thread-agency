@@ -2478,11 +2478,11 @@
       return step.value;
     }
 
-    *scanBestMatch(background=false) {
+    *scanBestMatch(background=false,{noExOnly=false}={}) {
       const batch=[];
       const blocked = this.matchboardUnderageFriendIds(), friends = this.friendIndex();
       const eligible = this.state.members.filter(m => m.status === 'single' &&
-        Number.isFinite(m.age) && m.age >= 16 && !blocked.has(m.id));
+        this.matchRecommendationEligible(m,noExOnly) && !blocked.has(m.id));
       const orientation = window.RelationshipOrientation;
       const males = eligible.filter(p => p.gender === 'M' && orientation.acceptsGender(p,'F'));
       const females = eligible.filter(p => p.gender === 'F');
@@ -2493,7 +2493,7 @@
         if (friends.get(a.id)?.has(b.id)) return;
         candidates++;
         const ev = this.evaluatePairPeople(a,b,{preview:true});
-        if (!ev || ev.preferenceReason) return;
+        if (!ev || ev.restrictedPair || ev.preferenceReason) return;
         if(background){ batch.push(ev); return; }
         const low = Math.min(ev.maleView.total, ev.femaleView.total);
         const avg = (ev.maleView.total + ev.femaleView.total) / 2;
@@ -2577,7 +2577,13 @@
       return '';
     }
 
-    getMatchboardPools(allowFreePair = false, pinnedId = null) {
+    matchRecommendationEligible(person,noExOnly=false) {
+      return person?.status==='single'&&Number.isFinite(person.age)&&person.age>=18&&
+        !person.needsParentConfirm&&!person.dead&&!person.deceased&&!person.arrested&&
+        !(noExOnly&&Array.isArray(person.exes)&&person.exes.length);
+    }
+
+    getMatchboardPools(allowFreePair = false, pinnedId = null, syncSelection = true) {
       const s = this.state, orientation=window.RelationshipOrientation, blocked=this.matchboardUnderageFriendIds();
       const singles = (s.members || [])
         .filter(m => m.status === 'single'&&Number.isFinite(m.age)&&m.age>=16&&!blocked.has(m.id))
@@ -2588,21 +2594,18 @@
         ? singles
         : singles.filter(m => m.gender === 'M' || orientation.sameAllowed(m) ||
           m.id===pinnedId&&m.id===s.selectedMaleId);
-      if (!leftPool.some(m => m.id === s.selectedMaleId)) {
-        s.selectedMaleId = leftPool[0]?.id || null;
-      }
-      const sideA = singles.find(m => m.id === s.selectedMaleId) || null;
-      const autoSameSex = Boolean(!allowFreePair&&sideA&&orientation.of(sideA)==='same_sex');
-      const friends = this.friendIndex();
-      const rightCandidatesFor=left=>left&&!blocked.has(left.id)?singles.filter(other=>other.id!==left.id&&
-        !friends.get(left.id)?.has(other.id)&&(allowFreePair||orientation.mutual(left,other))):[];
+      const sideA=leftPool.find(m=>m.id===s.selectedMaleId)||leftPool[0]||null;
+      const autoSameSex=Boolean(!allowFreePair&&sideA&&orientation.of(sideA)==='same_sex');
+      const friends=this.friendIndex();
+      const allows=(left,other)=>left&&other&&left.id!==other.id&&!blocked.has(left.id)&&
+        !friends.get(left.id)?.has(other.id)&&(allowFreePair||orientation.mutual(left,other));
+      const rightCandidatesFor=left=>left?singles.filter(other=>allows(left,other)):[];
       const rightPool=rightCandidatesFor(sideA);
-
-      if (!rightPool.some(p => p.id === s.selectedFemaleId)) {
-        s.selectedFemaleId = rightPool[0]?.id || null;
+      if(syncSelection){
+        s.selectedMaleId=sideA?.id??null;
+        if(!rightPool.some(p=>p.id===s.selectedFemaleId))s.selectedFemaleId=rightPool[0]?.id??null;
       }
-
-      return { singles, leftPool, rightPool, sideA, autoSameSex, rightCandidatesFor };
+      return {singles,leftPool,rightPool,sideA,autoSameSex,rightCandidatesFor,allows};
     }
 
     recommendDateSpot(maleId, femaleId) {
@@ -8488,28 +8491,22 @@
       return step.value;
     }
 
+    // A fixed side previews alternatives without changing pins, bonds or the save.
+    // The right-hand search probes each left candidate only once.
     *scanTopPairs(opts = {}) {
-      const pools = this.getMatchboardPools ? this.getMatchboardPools(Boolean(opts.allowFreePair)) : { leftPool: [], rightPool: [] };
-      const noEx = Boolean(opts.noExOnly);
-      const filterEx = (arr) => noEx ? arr.filter(m => !(Array.isArray(m.exes) && m.exes.length > 0)) : arr;
-      const left = filterEx(pools.leftPool || []);
-      const poolFor=a=>filterEx(pools.rightCandidatesFor?.(a)||pools.rightPool||[]);
-      if (!left.length || !left.some(a=>poolFor(a).length)) {
-        return { ok: false, msg: '当前在库可配对会员不足，先去接待新客或逛街建档吧！' };
-      }
-      const topList = [];
-      // The friend and orientation predicates are symmetric. Skip the reverse
-      // of an already visited row without allocating a key for every pair.
-      const visited = new Set();
-      const total = left.length * pools.singles.length;
-      let checked = 0;
-      for (const a of left) {
-        for (const b of poolFor(a)) {
-          if (!a || !b || a.id === b.id) continue;
-          if (++checked % 128 === 0) yield {checked,total,upperBound:true};
-          if (visited.has(b.id)) continue;
-          // 严格遵守成年人恋爱婚配规则
-          if ((a.age || 18) < 18 || (b.age || 18) < 18) continue;
+      const {fixedSide,allowFreePair=false,noExOnly=false,pinnedId=null}=opts;
+      const pools=this.getMatchboardPools(allowFreePair,pinnedId,false);
+      const eligible=p=>this.matchRecommendationEligible(p,noExOnly);
+      const left=pools.leftPool.filter(p=>eligible(p)&&(fixedSide!=='left'||p.id===this.state.selectedMaleId));
+      const right=pools.singles.filter(p=>eligible(p)&&(fixedSide!=='right'||p.id===this.state.selectedFemaleId));
+      const topList=[],visited=new Set();
+      const total=left.length*right.length;
+      let checked=0;
+      for(const a of left){
+        for(const b of right){
+          if(++checked%128===0)yield {checked,total};
+          if((!fixedSide&&visited.has(b.id))||!pools.allows(a,b))continue;
+          if(fixedSide&&a.id===this.state.selectedMaleId&&b.id===this.state.selectedFemaleId)continue;
           const ev = this.evaluatePairPeople(a, b, {preview:true});
           if (!ev || ev.restrictedPair || ev.preferenceReason || !ev.maleView || !ev.femaleView) continue;
           const minAcc = Math.min(ev.maleView.total, ev.femaleView.total);
@@ -8526,13 +8523,15 @@
             femaleTotal: Math.round(ev.femaleView.total),
             compat: Math.round(compat),
             canNormalMarry: Boolean(ev.canNormalMarry),
-            score
+            canStartDating:ev.canStartDating,canDate:ev.canDate,
+            insightLevel:ev.insightLevel,score
           });
           topList.sort((x,y) => y.score - x.score);
           if (topList.length > 5) topList.pop();
         }
         visited.add(a.id);
       }
+      if(fixedSide)return {ok:true,choices:topList};
       if (!topList.length) {
         return { ok: false, msg: '当前暂无符合成年条件的待配对组合' };
       }
@@ -8551,6 +8550,23 @@
         topCount: topList.length,
         msg: `✨ 已选中${opts.cycle ? '高分速配' : '本周最稳一对'}：${chosen.male.name} × ${chosen.female.name}（接受度 ${chosen.maleTotal}/${chosen.femaleTotal} · 预估契合 ${chosen.compat} · ${tag}）`
       };
+    }
+
+    selectMatchPreview(row,options) {
+      const s=this.state,invalid={ok:false,msg:'会员或筛选条件有变化，请重新推荐。'};
+      if(s.n2?.actorId||this.fastForwarding||this.deferBatchSave)return invalid;
+      const {male:a,female:b}=row,pools=this.getMatchboardPools(options.allowFreePair,options.pinnedId,false);
+      if(!pools.leftPool.includes(a)||!pools.singles.includes(b)||!pools.allows(a,b)||
+          (options.fixedSide==='left'?s.selectedMaleId!==a.id:s.selectedFemaleId!==b.id)||
+          ![a,b].every(p=>this.matchRecommendationEligible(p,options.noExOnly)))return invalid;
+      const ev=this.evaluatePairPeople(a,b,{preview:true});
+      if(ev.restrictedPair||ev.preferenceReason)return invalid;
+      return this.commitGameplay('match','selectMatchPreview',()=>{
+        s.selectedMaleId=a.id;
+        s.selectedFemaleId=b.id;
+        this.getOrInitBond(a.id,b.id);
+        return {ok:true,msg:'已放上牵线板，尚未安排约会。'};
+      });
     }
 
     // ====================== v19: 结婚周年纪念标志与阶梯感谢红包 ======================

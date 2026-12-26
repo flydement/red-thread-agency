@@ -43,6 +43,7 @@ node tests/r4-93-wellness.cjs
 node tests/r4-94-recovery.cjs
 node tests/r4-101-launchpad.cjs
 node tests/a5-finder.cjs
+node tests/a5-match.cjs
 node tests/m333-tea-table.cjs
 node tests/m334-tea-evenings.cjs
 node tests/m332-neon-meet.cjs
