@@ -14,6 +14,31 @@
   }
   const active=e=>Boolean(e?.isSandbox?.());
   const favorited=(e,id)=>Array.isArray(e.state.n2?.favorites)&&e.state.n2.favorites.includes(id);
+  function protectedRelationIds(e=E()){
+    const out=new Set(),s=e?.state;
+    if(!s)return out;
+    for(const f of s.friends||[]){
+      if(f?.male?.id)out.add(f.male.id);
+      if(f?.female?.id)out.add(f.female.id);
+    }
+    for(const m of s.marriages||[]){
+      if(!m||e.isMarriageArchived?.(m))continue;
+      for(const r of m.outsideRelations||[])if(r?.person?.id&&!r.promoted)out.add(r.person.id);
+    }
+    for(const t of s.privateCompanionThreads||[]){
+      if(!t||t.monasticClosed||(Number.isSafeInteger(t.endedDay)&&t.endedDay>0))continue;
+      for(const id of t.participantIds||[])if(id)out.add(id);
+    }
+    for(const n of s.neighborAffairs||[]){
+      if(!n||n.monasticClosed||!['neighbor','secret','exposed'].includes(n.status))continue;
+      for(const id of n.participantIds||[])if(id)out.add(id);
+    }
+    for(const row of s.monastic?.ordained||[]){
+      const id=row?.person?.id||row?.id;
+      if(id&&row.stage==='ordained')out.add(id);
+    }
+    return out;
+  }
 
   /* ---------- 安全措施 ---------- */
   // 诊所绝育、药店避孕一律算使用；天生绝育不算，只看当次。asked 为空表示这个场景没有让玩家选。
@@ -76,10 +101,10 @@
       for(const id of part.picks){const r=leave(e,id,kind,part.how,rng);if(r)done.push(r);}
       part.picks=part.picks.filter(id=>candidates(e).some(p=>p.id===id)||id===e.state.n2?.actorId);
       if(part.rate&&rng()*100<part.rate){
-        const me=e.state.n2?.actorId,rows=candidates(e).filter(p=>{
-          if(favorited(e,p.id))return false;
+        const me=e.state.n2?.actorId,relSafe=protectedRelationIds(e),rows=candidates(e).filter(p=>{
+          if(favorited(e,p.id)||relSafe.has(p.id))return false;
           const spouse=spouseOf(e,p.id);
-          return kind!=='moved'||part.how==='person'||!spouse||spouse.id!==me&&!favorited(e,spouse.id);
+          return kind!=='moved'||part.how==='person'||!spouse||spouse.id!==me&&!favorited(e,spouse.id)&&!relSafe.has(spouse.id);
         });
         const r=rows.length&&leave(e,pick(rows,rng).id,kind,part.how,rng);if(r)done.push(r);
       }
@@ -166,9 +191,9 @@
     }
     if(periodDue){
       c.lastNaturalMonth=now;
-      // 70 岁以上普通人物有序清退，收藏人物可保留至 100 岁；旧大档每次最多 32 位，避免集中清空。
-      const limit=32;
-      for(const row of all.filter(x=>x.p.id!==actorId&&x.p.age>=maxAge(e,x.p.id)).sort((a,b)=>b.p.age-a.p.age||a.p.id.localeCompare(b.p.id))){
+      // 70 岁以上普通人物有序清退，收藏人物可保留至 100 岁；已添加的朋友、第三者、私密伴侣、友邻及出家人物不参与自动清退或死亡。
+      const limit=32,relSafe=protectedRelationIds(e);
+      for(const row of all.filter(x=>x.p.id!==actorId&&!relSafe.has(x.p.id)&&x.p.age>=maxAge(e,x.p.id)).sort((a,b)=>b.p.age-a.p.age||a.p.id.localeCompare(b.p.id))){
         if(done.length>=limit)break;
         retire(row);
       }
@@ -204,13 +229,13 @@
     el.innerHTML='<summary>人口与离开</summary><p role="status" class="item-desc" data-res-msg>'+esc(note)+'</p>'+
       '<h4>安全措施</h4><label class="county-opt"><input type="checkbox" data-res-guard '+(c.guard?'checked':'')+'> 默认使用安全措施<small>用于没有让你选择的场景，只影响次数记录</small></label>'+
       '<p class="item-desc">诊所绝育、药店避孕都算「使用安全措施」。天生绝育不算，按当次实际有没有用来记；同样不会怀孕。</p>'+
-      '<h4>长期人口循环</h4><label class="county-opt"><input type="checkbox" data-res-natural '+(c.natural?'checked':'')+'> 自然老化退出与补充新人<small>每月按年龄结算，70 岁以上普通人物有序清退，空出的名额补充 20–45 岁成年人。仅沙盒生效；收藏人物可保留至 100 岁。</small></label>'+
+      '<h4>长期人口循环</h4><label class="county-opt"><input type="checkbox" data-res-natural '+(c.natural?'checked':'')+'> 自然老化退出与补充新人<small>每月按年龄结算，70 岁以上普通人物有序清退，空出的名额补充 20–45 岁成年人。仅沙盒生效；收藏人物可保留至 100 岁，已添加的朋友、第三者、私密伴侣、友邻及出家人物不会被自动清退或死亡。</small></label>'+
       '<h4>人物数量</h4><label class="n2-label">人数上限（0 为不限）<input type="number" inputmode="numeric" min="0" max="'+MAX+'" step="1" data-res-cap value="'+c.cap+'"></label>'+
       '<p class="item-desc">现在 '+n.total+' 人：已登记 '+n.known.size+'，街上 '+n.street.size+'，今日来客 '+n.guests.size+'。到了上限时，街区优先保留原有路人，停止自动新增。已有登记人物不删除；子女出生、成年独立和沙盒手动生成人物仍不受限制。</p>'+
       part('death','意外离世','第二天生效。伴侣转为丧偶，未成年子女由另一位家长照顾')+
       part('move','搬离县城','第二天生效。离开的人不会再出现','<label class="n2-label">搬离方式<select data-res-how>'+Object.entries(HOW).map(([k,v])=>'<option value="'+k+'" '+(k===c.move.how?'selected':'')+'>'+v+'</option>').join('')+'</select></label><p class="item-desc">'+(
         {person:'个人搬离：主动分手、离婚，断绝全部关系，孩子留给另一位家长。',family:'全家搬离：夫妻带未成年子女一起走，不离婚；与其他人的关系全部结束。未婚的人独自搬走。',any:'每次在个人和全家之间随机。'}[c.move.how])+'</p>')+
-      '<p class="item-desc">只会发生在满 18 岁的人物身上。收藏人物不参与随机离世、搬迁及 70 岁清退，可自然保留至 100 岁后进入历史档案。明确指定的人物仍按指定处理。做之前可以先存测试快照。</p>'+
+      '<p class="item-desc">只会发生在满 18 岁的人物身上。收藏人物（保留至 100 岁）以及已添加的朋友、第三者、私密伴侣、友邻、出家人物均不参与随机离世、搬迁及 70 岁清退。明确指定的人物仍按指定处理。做之前可以先存测试快照。</p>'+
       (c.log.length?'<h4>最近记录</h4><ul class="a5-free-log">'+c.log.slice(0,6).map(r=>'<li><small>第 '+r.day+' 天</small>'+esc(r.text)+'</li>').join('')+'</ul>':'');
     const on=(q,ev,fn)=>{for(const x of el.querySelectorAll(q))x[ev]=()=>{if(el.isConnected&&active(E()))fn(x);};};
     const save=patch=>render(el,setup(patch).msg),val=x=>x.value.trim()===''?0:Number(x.value);
@@ -234,5 +259,5 @@
     const el=document.createElement('details');el.className='sb-section a5-free';el.id='a5ResidentsSection';el.open=opened;el.addEventListener('toggle',()=>{opened=el.open;});
     after.after(el);render(el);return out;
   };
-  window.A5Residents=Object.freeze({FULL,config,setup,unsafe,census:()=>census(E()),room,admit,stay,candidates,dawn,naturalEnabled,naturalCycle,canAct});
+  window.A5Residents=Object.freeze({FULL,config,setup,unsafe,census:()=>census(E()),room,admit,stay,candidates,dawn,naturalEnabled,naturalCycle,canAct,protectedIds:e=>[...protectedRelationIds(e)]});
 })();

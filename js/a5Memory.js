@@ -87,9 +87,10 @@
   function card(ui,id){
     const a=me();if(!a||!N().known(id))return '';
     const m=mood(id),all=rows(a,id).slice(0,ROWS),bad=score(a,id)<=-1,esc=ui.escapeAttr;
-    return '<section class="a5-memory" data-a5-memory="'+esc(id)+'"><h3>TA 记得的事 <small>心情 · '+moods[m].name+'</small></h3>'+
+    const tone=moods[m].tone;
+    return '<section class="a5-memory" data-a5-memory="'+esc(id)+'"><h3><span>TA 记得的事</span><small class="a5-mood'+(tone?' is-'+tone:'')+'">心情 · '+moods[m].name+'</small></h3>'+
       (all.length?'<ul>'+all.map(r=>'<li>第 '+r.d+' 天 · '+kinds[r.k].text+(r.place?'（'+esc(window.N2Life.places[r.place]?.label||'')+'）':'')+'</li>').join('')+'</ul>':'<p class="item-desc">还没有特别的事。帮个忙，或一起出门走走。</p>')+
-      '<p class="item-desc">'+(m==='angry'?'现在不愿深聊，也不接受邀约。':m==='upset'?'聊天增加的熟悉度会少一些。':m==='happy'?'今天第一次聊天，熟悉度多 1。':'答应的约没去，对方会生气。')+'</p>'+
+      '<p class="item-desc a5-memory-hint">'+(m==='angry'?'现在不愿深聊，也不接受邀约。':m==='upset'?'聊天增加的熟悉度会少一些。':m==='happy'?'今天第一次聊天，熟悉度多 1。':'答应的约没去，对方会生气。')+'</p>'+
       '<div class="county-choices"><button type="button" class="btn-subtle" data-memory-act="help">帮个忙 · 精力 5</button>'+
       (bad?'<button type="button" class="btn-primary" data-memory-act="words">诚心道歉</button><button type="button" class="btn-subtle" data-memory-act="gift">带礼物赔不是 · ¥80</button>':'')+'</div>'+
       '<p class="item-desc" role="status" data-memory-msg></p></section>';

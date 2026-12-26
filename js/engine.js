@@ -1763,7 +1763,7 @@
         const m = s.marriages[i];
         if (this.isMarriageArchived(m)) continue;
         m.monthsMarried = (m.monthsMarried || 0) + 1;
-        if (window.CountyChronicle.monthlyLife(this,m,Math.random,{skipDeath:window.A5Residents?.naturalEnabled?.(this)===true,protectId:this.isSandbox()?s.n2?.actorId:null,protectFavorites:this.isSandbox()?s.n2?.favorites:[]})?.ok) continue;
+        if (window.CountyChronicle.monthlyLife(this,m,Math.random,{skipDeath:window.A5Residents?.naturalEnabled?.(this)===true,protectId:this.isSandbox()?s.n2?.actorId:null,protectFavorites:this.isSandbox()?[...new Set([...(s.n2?.favorites||[]),...(window.A5Residents?.protectedIds?.(this)||[])])]:[]})?.ok) continue;
         if (window.MarriageReconciliation?.pending(this,m)) continue;
         if (!this.isMarriageArchived(m)) {
           const yNow = Math.floor(m.monthsMarried / 12);

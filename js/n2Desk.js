@@ -151,10 +151,11 @@
   function contactCard(ui,a,q){
     const esc=ui.escapeAttr,rel=relationship(a,q.id),familiar=N().known(q.id);
     const gender=q.gender==='F'?'女':q.gender==='M'?'男':'',country=contactCountry(q);
+    const moodTag=familiar&&window.A5Memory?.tag(q.id)||'';
     return `<div class="n2-person-card" data-person-id="${esc(q.id)}">
       <button type="button" class="n2-avatar-btn" data-n2-profile="${esc(q.id)}" title="查看${esc(q.name)}的个人资料" aria-label="查看${esc(q.name)}的个人资料">${thumb(q)}</button>
-      <button type="button" class="n2-person-main" data-n2-person="${esc(q.id)}"><span><strong>${esc(q.name)}</strong> <small>${q.age} 岁${gender?' · '+gender:''}${country!=='中国'?' · '+esc(country):''} · ${esc(T().job(q,a))}</small>
-      <small class="n2-contact-status">${rel||N().status(q.id)} · ${familiar?'熟悉度 '+N().rapport(q.id):'未认识'} ${familiar&&window.A5Memory?.tag(q.id)||''}</small></span></button>
+      <button type="button" class="n2-person-main" data-n2-person="${esc(q.id)}"><span><span class="n2-contact-head"><strong>${esc(q.name)}</strong>${moodTag}</span><small>${q.age} 岁${gender?' · '+gender:''}${country!=='中国'?' · '+esc(country):''} · ${esc(T().job(q,a))}</small>
+      <small class="n2-contact-status">${rel||N().status(q.id)} · ${familiar?'熟悉度 '+N().rapport(q.id):'未认识'}</small></span></button>
       <span class="a5-contact-acts"><button type="button" class="btn-subtle" data-n2-person="${esc(q.id)}" aria-label="和${esc(q.name)}${familiar?'聊天':'打招呼'}">${familiar?'聊天':'认识'}</button>
       ${familiar?`<button type="button" class="btn-subtle" data-a5-invite="${esc(q.id)}" aria-label="约${esc(q.name)}出门">邀约</button>`:''}</span></div>`;
   }

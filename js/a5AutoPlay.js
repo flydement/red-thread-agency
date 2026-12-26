@@ -14,6 +14,9 @@
     children: true,
     divorce: true,
     care: true,
+    housing: true,
+    social: true,
+    tasks: true,
     reserveCash: 500,
     maxChildren: 2,
     divorceThreshold: 25
@@ -35,6 +38,9 @@
       children: raw.children !== false,
       divorce: raw.divorce !== false,
       care: raw.care !== false,
+      housing: raw.housing !== false,
+      social: raw.social !== false,
+      tasks: raw.tasks !== false,
       reserveCash: num(raw.reserveCash, 0, 1000000, DEFAULT.reserveCash),
       maxChildren: num(raw.maxChildren, 1, 4, DEFAULT.maxChildren),
       divorceThreshold: num(raw.divorceThreshold, 0, 60, DEFAULT.divorceThreshold),
@@ -297,6 +303,40 @@
           dating.lastDateDay = day;
           note('romance', `自动与恋人${partner.name}约会（感情度 ${before}→${dating.affection}）。`);
         }
+      }
+    }
+
+    // 7. 自动置业与家具添置（钱包高于保底留存 + 价格时自动添置一件未满级家具）
+    if (cfg.housing && window.R4Housing?.state && window.R4Housing?.buyFurniture) {
+      const cash = Number(N().profile?.(a.id)?.personalBalance) || 0;
+      const hs = window.R4Housing.state(e, a.id);
+      if (hs && Array.isArray(window.R4Housing.FURNITURE)) {
+        const cand = window.R4Housing.FURNITURE
+          .filter(item => (Number(hs.furniture?.[item.id]) || 0) < (item.maxLevel || 3))
+          .sort((x, y) => (x.cost || 0) - (y.cost || 0))[0];
+        if (cand && cash >= cfg.reserveCash + (cand.cost || 0) + 200) {
+          const buy = window.R4Housing.buyFurniture(e, a.id, cand.id);
+          if (buy?.ok) note('housing', `自动添置家具「${cand.name}」提升居家舒适度。`);
+        }
+      }
+    }
+
+    // 8. 自动社交与维系好友（每天随机挑一位已认识熟人寒暄升温）
+    if (cfg.social) {
+      const peers = (N().people?.() || []).filter(p => p && p.id !== a.id && N().known?.(p.id) && (N().rapport?.(p.id) || 0) < 100);
+      if (peers.length) {
+        const pick = peers[day % peers.length];
+        N().gainRapport(pick.id, 8, { affection: false });
+        note('social', `自动与熟人${pick.name}寒暄叙旧（熟悉度 +8）。`);
+      }
+    }
+
+    // 9. 自动日常任务补贴领取
+    if (cfg.tasks && window.N2Town?.dailyTask && window.N2Town?.claimDailyTask) {
+      const t = window.N2Town.dailyTask(e, a.id);
+      if (t && !t.claimed && (t.count || 0) >= 2) {
+        const cl = window.N2Town.claimDailyTask(e, a.id);
+        if (cl?.ok) note('tasks', '自动领取今日生活任务补贴 ¥45。');
       }
     }
 
@@ -601,23 +641,29 @@
     }
     const c = config(e), running = isIdleRunning();
     const toggles = [
-      ['work', '自动工作、岗位执勤与晋升（含空置房自动挂牌）'],
-      ['study', '自动学历进修与到期结业（按当前学科续报）'],
-      ['romance', '自动认识单身熟人、聊天升温与恋爱约会'],
-      ['marry', '感情达标后自动登记结婚'],
-      ['children', '已婚满足条件自动备孕生子'],
-      ['divorce', '婚姻满意度跌破阈值或强扭婚姻自动离婚'],
-      ['care', '精力/健康/整洁偏低时自动休整兜底']
+      ['work', '工作与晋升', '自动执勤、晋升与空置房挂牌'],
+      ['study', '学历进修', '到期自动结业并续报学科'],
+      ['romance', '恋爱升温', '认识单身、聊天与约会'],
+      ['marry', '自动结婚', '感情达标后自动登记'],
+      ['children', '备孕生子', '已婚达标自动备孕'],
+      ['divorce', '自动离婚', '低满意度或强扭婚姻离异'],
+      ['care', '状态兜底', '精力/健康/整洁偏低休整'],
+      ['housing', '置业家具', '余额充裕自动添置家具'],
+      ['social', '日常社交', '与熟人寒暄维系熟悉度'],
+      ['tasks', '任务补贴', '自动领取每日生活补贴']
     ];
+    const onCount = toggles.filter(([k]) => c[k]).length;
+    const PAUSE_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
+    const PLAY_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8l7.5 4.2L3 10.2z"/></svg>';
     body.innerHTML = `<section class="r486-career" id="a5AutoPlayPanel">
       <h3>全自动人生托管 · ${esc(a.name)}</h3>
-      <p class="item-desc">开启后，每次推进到新的一天都会像本人游玩一样自动完成工作、学习、恋爱、结婚、生子、离婚与状态兜底；开启后屏幕下方会出现悬浮控制框，随时一键暂停、继续或调速。</p>
+      <p class="item-desc">开启后自动推进天数并弹出可拖动悬浮框，随时一键暂停、继续或调速。</p>
       ${note ? `<p class="item-desc" role="status" data-auto-msg style="color:var(--accent-jade,#2d785a);font-weight:600">${esc(note)}</p>` : '<p class="item-desc" role="status" data-auto-msg hidden></p>'}
       <div class="r486-row r491-identity">
-        <strong>当前状态：${c.enabled ? (running ? `🤖 实时挂机运行中（${currentSpeed().label}）` : '✅ 全自动托管已开启（已暂停挂机）') : '⏸ 未开启'}</strong>
+        <strong>当前状态：${c.enabled ? (running ? `实时挂机运行中（${currentSpeed().label}）` : '全自动托管已开启（已暂停挂机）') : '未开启'}</strong>
         <div class="county-choices" style="margin-top:6px">
-          <button type="button" class="${c.enabled ? 'btn-subtle' : 'btn-primary'}" data-auto-master>${c.enabled ? '关闭全自动托管' : '🚀 一键开启全自动人生'}</button>
-          <button type="button" class="${running ? 'btn-danger-subtle' : 'btn-jade'}" data-auto-idle>${running ? '⏸ 暂停实时挂机' : '▶ 开始实时挂机'}</button>
+          <button type="button" class="${c.enabled ? 'btn-subtle' : 'btn-primary'}" data-auto-master>${c.enabled ? '关闭全自动托管' : '一键开启全自动人生'}</button>
+          <button type="button" class="${running ? 'btn-danger-subtle' : 'btn-jade'}" data-auto-idle style="display:inline-flex;align-items:center;justify-content:center;gap:5px">${running ? `${PAUSE_SVG}<span>暂停实时挂机</span>` : `${PLAY_SVG}<span>开始实时挂机</span>`}</button>
         </div>
       </div>
       <div class="r486-row">
@@ -630,9 +676,15 @@
         </div>
       </div>
       <div class="r486-row">
-        <strong>分项开关</strong>
-        <div style="display:grid;gap:6px;margin-top:4px">
-          ${toggles.map(([k, label]) => `<label class="county-opt"><input type="checkbox" data-auto-opt="${k}" ${c[k] ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}
+        <div class="a5-auto-head">
+          <strong>分项开关（${onCount}/${toggles.length}）</strong>
+          <div class="a5-auto-head-btns">
+            <button type="button" class="btn-subtle" data-auto-all="1">全选</button>
+            <button type="button" class="btn-subtle" data-auto-all="0">清空</button>
+          </div>
+        </div>
+        <div class="a5-auto-toggles">
+          ${toggles.map(([k, title, desc]) => `<label class="county-opt"><input type="checkbox" data-auto-opt="${k}" ${c[k] ? 'checked' : ''}><span><strong>${esc(title)}</strong><small>${esc(desc)}</small></span></label>`).join('')}
         </div>
       </div>
       <div class="r486-row">
@@ -655,12 +707,24 @@
 
     body.querySelector('[data-auto-master]')?.addEventListener('click', () => {
       if (!valid()) return;
-      if (c.enabled) stopIdle();
-      const r = c.enabled ? setup({ enabled: false }, e) : enableAll(true, e);
-      syncFloat();
-      ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
-      ui.renderAll?.();
-      redraw(r.msg);
+      if (c.enabled) {
+        if (!freeActive(e)) stopIdle();
+        const r = setup({ enabled: false }, e);
+        syncFloat();
+        ui.toast?.(r.msg, r.ok ? 'info' : 'warn');
+        ui.renderAll?.();
+        redraw(r.msg);
+      } else {
+        const r = enableAll(true, e);
+        if (r.ok) {
+          startIdle(ui, () => { if (valid()) render(body, ui); });
+          r.msg = `全自动人生已开启并开始挂机（${currentSpeed().label}），可在悬浮框随时暂停/继续或调速。`;
+        }
+        syncFloat();
+        ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
+        ui.renderAll?.();
+        redraw(r.msg);
+      }
     });
     body.querySelector('[data-auto-idle]')?.addEventListener('click', () => {
       if (!valid()) return;
@@ -691,6 +755,15 @@
         ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
         ui.renderAll?.();
         redraw(r.msg);
+      });
+    }
+    for (const btn of body.querySelectorAll('[data-auto-all]')) {
+      btn.addEventListener('click', () => {
+        if (!valid()) return;
+        const val = btn.dataset.autoAll === '1';
+        const patch = Object.fromEntries(toggles.map(([k]) => [k, val]));
+        const r = setup(patch, e);
+        redraw(val ? '已全选所有分项开关。' : '已清空所有分项开关。');
       });
     }
     for (const box of body.querySelectorAll('[data-auto-opt]')) {
