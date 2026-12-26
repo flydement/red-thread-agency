@@ -611,6 +611,9 @@
       }
     }
     if(hUnsyncedTotal>0n)bySource.old_town_heritage+=hUnsyncedTotal;
+    const sourceSum=Object.values(bySource).reduce((s,v)=>s+v,0n);
+    const sourceGap=minus(total,sourceSum);
+    if(sourceGap>0n)bySource.unrecorded+=sourceGap;
     const feastDem=Object.fromEntries(['local','black','white','same'].map(k=>[k,n(x.feastDem?.[k])]));
     feastDem.local+=feastLegacy;
     const rawPt=x.personTimesV2!=null?n(x.personTimesV2)+fixed+feastLegacy:legacyPersonTimes(e,id);
@@ -696,7 +699,7 @@
       '<p class="m386-caption">每场只计一次。只与一位对象重复互动，仍算双人场。</p>'+
       '<h4>参与对象 · '+format(q.agesByBand.total)+' 人 · '+format(q.peerOccurrences)+' 人次'+
       (q.repeatPeerCount?' · 重复对象 '+format(q.repeatPeerCount)+' 人':'')+'</h4>'+
-      '<p class="m386-caption">累计互动次数 '+format(total)+' 次。对象人次逐位累计，与互动次数口径不同；多人回合可能使对象人次更多。</p>';
+      '<p class="m386-caption">累计互动次数 '+format(total)+' 次（按 对象人数 × 当次类型数 累计）；性交人次与对象人次一致（同一个人同一笔无论多少种类型都只计 1 人次）。</p>';
     const visibleLabels=Object.fromEntries(Object.entries(demographics).filter(([k])=>q.backgrounds[k]>0n));
     return '<div id="m386ExperienceBreakdown">'+
       fold('类型明细',cells(types,q.categories)+
@@ -704,7 +707,7 @@
         hFold+
         (stageKeys.some(k=>q.categories[k]>0n)?fold('旧版节目分类记录',cells(Object.fromEntries(stageKeys.filter(k=>q.categories[k]>0n).map(k=>[k,stageDetails[k]])),q.categories)):'')+
         (q.boost?'<p class="m386-caption">胸部护理的 7 天加权正在生效。</p>':'')+
-        '<p class="m386-caption">一次活动可有多个类型，不能把分类相加当总次数。</p>')+
+        '<p class="m386-caption">按每位对象实际完成的类型分别累加；若双方性别不适用某项（如阴交），会自动跳过该项。</p>')+
       fold('参与对象',activityTotals+
         (Object.keys(visibleLabels).length?cells(visibleLabels,q.backgrounds,'人次'):'<p class="m386-caption">暂无对象记录。</p>')+
         (q.defaultLocal?'<p class="m386-caption">国人中有 '+format(q.defaultLocal)+' 人次因背景缺失按默认值计入。</p>':'')+
