@@ -485,6 +485,17 @@ select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!imp
 .a5g-quick button{min-height:34px;padding:4px 10px;font-size:12px;border-radius:999px}
 .a5-mood-peer{display:flex;align-items:center;gap:10px;min-width:0}
 .a5-mood-peer img,.a5-mood-peer svg{width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,237,195,.7);background:#fff8eb;object-fit:cover;flex:none}
+.a5-pact-tag{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.a5-pact-tag.is-ready{background:#d7efe6;color:#185545}
+.a5-pact-tag.is-on{background:#dfe8f7;color:#24487a}
+.a5-pact-tag.is-off{background:#eee5d8;color:#6c5746}
+.a5-pact-row.is-ready{border-color:#9bc5b5;background:#f3faf7}
+.a5-night-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px;margin:8px 0}
+.a5-night-btn{display:grid;gap:2px;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid #dccad6;background:#fffaf7;color:#422536;cursor:pointer;min-height:48px;transition:border-color .14s ease,background .14s ease}
+.a5-night-btn strong{font-size:13px;display:flex;align-items:center;gap:5px}
+.a5-night-btn small{font-size:11.5px;color:#735667}
+.a5-night-btn.is-live{border-color:#c65272;background:#fdf1f5}
+.a5-night-btn.is-live strong::before{content:"";width:7px;height:7px;border-radius:50%;background:#d44662;box-shadow:0 0 0 2px rgba(212,70,98,.25);flex:none}
 .a5-prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:10px 0}.a5-prints figure{display:grid;gap:6px;margin:0;padding:8px 8px 10px;background:#fffdf8;border:1px solid #e3d2b4;border-radius:6px;box-shadow:0 2px 6px rgba(60,30,20,.12)}
 .a5-print{display:block;width:100%;height:auto;border-radius:3px}.a5-prints figcaption strong,.a5-prints figcaption small{display:block;color:#2c1a12}.a5-prints figcaption small{color:#6b5140;font-size:12px}.a5-prints button{min-height:44px}
 .a5-tg-list .a5-cruise-guest{justify-content:flex-start;min-height:64px}.a5-tg-list .a5-cruise-guest small{display:block;max-width:none;margin-top:2px}

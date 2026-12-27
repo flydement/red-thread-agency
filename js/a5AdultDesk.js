@@ -845,15 +845,27 @@
         <button type="button" class="btn-subtle" data-a5-enter="${id}" ${next||(paused&&id!=='interact')||(id==='private'&&meetDone('private'))?'disabled':''}>${id==='private'&&meetDone('private')?'今日已处理':'进入'+title}</button>
       </article>`).join('')}</div>
       <button type="button" class="a5m-link" data-a5-moments><i class="a5-seal" aria-hidden="true">夜</i><span><strong>夜话与邂逅</strong><small>情侣互动、小游戏、剧情，或认识一位陌生人</small></span></button>
+      ${(()=>{
+        const freeOn=Boolean(window.A5Free?.config?.(E())?.on);
+        const moodPending=Boolean(window.A5Mood?.available?.()&&!window.A5Mood?.today?.()?.pick);
+        const quick=[
+          window.A5NightGather?.available?.()&&['gather','夜聚','多人场景',false],
+          window.A5Free?.available?.()&&['free','自由之夜',freeOn?'运行中':'自由安排',freeOn],
+          window.A5FreePlay?.available?.()&&['freeplay','自由场','匿名安全桌',false],
+          window.A5Mood?.available?.()&&['mood','今日心情',moodPending?'待回应':'伴侣默契',moodPending]
+        ].filter(Boolean);
+        return quick.length?`<div class="a5-night-strip" aria-label="夜场快捷直达">${quick.map(([id,name,sub,live])=>`<button type="button" class="a5-night-btn${live?' is-live':''}" data-a5-desk-open="${id}"><strong>${name}</strong><small>${sub}</small></button>`).join('')}</div>`:'';
+      })()}
       ${rec.lastSettle?.reviewPending?'<div class="county-choices"><button type="button" class="btn-subtle" data-a5-review-start>复盘上次安排</button></div>':''}
       ${board&&!board.none?`<p class="item-desc">现任：${esc(board.other?.name||'未登记')} · 留白 ${board.space||0} 天</p>`:''}
-      <details class="a5-week-fold"><summary>本周清单 · ${weekPlan().filter(row=>row.done).length} / ${weekPlan().length}</summary>
-        <div class="a5-list">${weekPlan().map(row=>`<div class="a5-row"><span>${esc(row.label)}</span><strong>${row.done?'已完成':'待完成'}</strong></div>`).join('')}</div>
+      ${(()=>{const wp=weekPlan(),wpDone=wp.filter(row=>row.done).length,wpPct=Math.round(wpDone/Math.max(1,wp.length)*100);return `<details class="a5-week-fold"><summary>本周清单 · ${wpDone} / ${wp.length} (${wpPct}%)</summary>
+        <i class="a5-goal-bar"><b style="width:${wpPct}%"></b></i>
+        <div class="a5-list">${wp.map(row=>`<div class="a5-row"><span>${esc(row.label)}</span><strong>${row.done?'已完成':'待完成'}</strong></div>`).join('')}</div>
         <div class="county-choices">
           <button type="button" class="btn-subtle" data-a5-pause>开始一周处理期</button>
           <button type="button" class="btn-subtle" data-a5-trial>记下开放试行观察</button>
         </div>
-      </details>
+      </details>`;})()}
       <div class="county-choices">
         <button type="button" class="btn-subtle" data-a5-tab="schedule">日程</button>
         <button type="button" class="btn-subtle" data-a5-tab="goal">目标</button>
@@ -1115,6 +1127,11 @@
     root.querySelector('[data-a5-claim-all]')?.addEventListener('click',()=>{const out=claimAll();feedback(out.msg);if(out.ok)rerender();});
     root.querySelector('[data-a5-pact-home]')?.addEventListener('click',()=>{setGroup('people');setTab('partner');rerender();});
     root.querySelector('[data-a5-wish]')?.addEventListener('click',()=>{window.A5FreePlay.focus('wish');window.M3Desk.open('freeplay');});
+    root.querySelectorAll('[data-a5-desk-open]').forEach(btn=>btn.onclick=()=>window.M3Desk.open(btn.dataset.a5DeskOpen));
+    root.querySelector('[data-a5-pact-keep-all]')?.addEventListener('click',()=>{
+      const out=window.A5Pact.keepAll();feedback(out.msg);if(out.ok){window.GameUI?.renderAll?.();rerender();}
+      root.querySelector('#a5DeskFeedback')?.scrollIntoView?.({block:'nearest'});
+    });
     for(const [key,run] of [['ask','propose'],['keep','keep'],['stop','stop']])root.querySelectorAll('[data-a5-pact-'+key+']').forEach(btn=>btn.onclick=()=>{
       const out=window.A5Pact[run](btn.getAttribute('data-a5-pact-'+key));feedback(out.msg);if(out.ok)rerender();
       root.querySelector('#a5DeskFeedback')?.scrollIntoView?.({block:'nearest'});

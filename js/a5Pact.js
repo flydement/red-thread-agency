@@ -120,18 +120,42 @@
     if(!c?.mate||absent(c))return [];
     return Object.keys(KINDS).filter(k=>KINDS[k].gain&&active(c.a.id,k,c.mate.id)&&saved(c.a.id,k).next<=c.day&&!refusal(c,k)&&!(k==='outing'&&spaceLeft(c)));
   }
+  function keepAll(){
+    const c=context();
+    if(!c)return bad('满 18 岁并开启成人剧情后，本人才能处理伴侣约定。');
+    if(!c.mate)return bad('需要满 18 岁的现任伴侣。');
+    const why=absent(c);if(why)return bad(why);
+    const list=due();if(!list.length)return bad('今天没有可完成的伴侣约定。');
+    return window.M3VenueInvites.saveAction(E(),()=>{
+      const doneNames=[];let totalGain=0;
+      for(const k of list){
+        const x=KINDS[k],r=edit(c.a.id),p=r.pacts[k];
+        if(!x?.gain||!active(c.a.id,k,c.mate.id)||c.day<p.next)continue;
+        if(x.energy&&N().getEnergy(c.a.id)<=x.energy)continue;
+        if(x.energy)N().setEnergy(c.a.id,N().getEnergy(c.a.id)-x.energy);
+        r.pacts[k]={...p,on:!x.once,next:c.day+x.gap,hits:(Number(p.hits)||0)+1};
+        const f=c.married?'satisfaction':'affection',was=Number.isFinite(c.pair[f])?c.pair[f]:50;
+        c.pair[f]=Math.min(100,was+x.gain);totalGain+=c.pair[f]-was;
+        doneNames.push(x.name);
+      }
+      if(!doneNames.length)return bad('精力不足，暂未能完成今日约定。');
+      return {ok:true,msg:'已一键完成 '+doneNames.length+' 项伴侣约定（'+doneNames.join('、')+'）'+(totalGain?' · '+(c.married?'满意度':'好感')+' +'+totalGain:'')+'。'};
+    },'存档未写入，约定没有变化。');
+  }
   const names=()=>{const c=context();return c?.mate?Object.keys(KINDS).filter(k=>k==='free'?free(E(),c.pair):active(c.a.id,k,c.mate.id)).map(k=>KINDS[k].name):[];};
   function panel(esc){
     const c=context();if(!c?.mate)return '';
-    const why=absent(c),ready=due();
-    return '<h3>伴侣约定</h3><p class="item-desc">两个人都同意才算数。几项可以同时进行，没做到不罚。</p>'+(why?'<p class="item-desc">'+esc(why)+'</p>':'')+
+    const why=absent(c),ready=due(),activeCount=names().length;
+    return '<div class="r489-head"><h3>伴侣约定</h3><span class="r489-pill">进行中 '+activeCount+' / '+Object.keys(KINDS).length+'</span></div><p class="item-desc">两个人都同意才算数。几项可以同时进行，没做到不罚。</p>'+(why?'<p class="item-desc">'+esc(why)+'</p>':'')+
+      (ready.length>=2?'<div class="r4-town-batch"><button type="button" class="btn-primary" data-a5-pact-keep-all>一键完成今日 '+ready.length+' 项约定</button></div>':'')+
       '<div class="a5-pact-list">'+Object.entries(KINDS).map(([k,x])=>{
         const on=k==='free'?free(E(),c.pair):active(c.a.id,k,c.mate.id),p=saved(c.a.id,k);
         const state=!on?'未约定':!x.gain?'进行中':ready.includes(k)?'今天可以做':'第 '+p.next+' 天可以做';
+        const pillCls=!on?'is-off':ready.includes(k)?'is-ready':'is-on';
         const b=(attr,label,css,off)=>'<button type="button" class="'+css+'" '+attr+'="'+k+'" '+(off?'disabled':'')+'>'+label+'</button>';
-        return '<article class="a5-pact-row'+(on?' is-on':'')+'"><div><strong>'+x.name+'</strong><small>'+state+(p?.hits?' · 做到 '+p.hits+' 次':'')+'</small><p>'+x.note+'</p></div><div class="a5-pact-acts">'+
+        return '<article class="a5-pact-row'+(on?' is-on':'')+(ready.includes(k)?' is-ready':'')+'"><div><div class="r489-qhead"><strong>'+x.name+'</strong><em class="a5-pact-tag '+pillCls+'">'+state+'</em></div>'+(p?.hits?'<small>累计做到 '+p.hits+' 次</small>':'')+'<p>'+x.note+'</p></div><div class="a5-pact-acts">'+
           (on?(ready.includes(k)?b('data-a5-pact-keep',x.act,'btn-primary'):'')+b('data-a5-pact-stop','停下','btn-subtle'):b('data-a5-pact-ask','提出约定','btn-subtle',Boolean(why)))+'</div></article>';
       }).join('')+'</div>';
   }
-  window.A5Pact=Object.freeze({KINDS,free,propose,keep,stop,due,names,panel});
+  window.A5Pact=Object.freeze({KINDS,free,propose,keep,keepAll,stop,due,names,panel});
 })();
