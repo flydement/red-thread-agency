@@ -58,12 +58,14 @@
   const summary=()=>{const c=view();return c?(today(c).pick?'默契 '+read(c).bond+' / 100':'看看TA今天怎么了'):'';};
   function render(body,ui,note='',open=-1){
     const c=view(),esc=ui.escapeAttr,no=blocked(c);if(!c){body.innerHTML='<p>'+no+'</p>';return;}
-    const r=read(c),m=today(c),lv=level(r.bond),next=LEVELS[lv+1];
-    body.innerHTML='<section class="a5-moodday"><h3>'+esc(c.other.name)+'今天</h3><p role="status" data-mood-msg>'+esc(note)+'</p><p class="a5-tg-line">'+esc(sign(c,m))+'</p>'+
+    const r=read(c),m=today(c),lv=level(r.bond),next=LEVELS[lv+1],gotLetters=LETTERS.filter(l=>r.bond>=l.need).length;
+    const face=window.A5Free?.face?.(c.other)||'';
+    const hero=`<div class="a5-mood-hero"><div class="a5-mood-peer">${face}<div><h3>${esc(c.other.name)} · 今日心情</h3><small>${LEVELS[lv][1]} · 默契 ${r.bond}/100</small></div></div><span class="a5g-state${m.pick?' is-off':''}">${m.pick?'今日已回应':'待回应'}</span></div>`;
+    body.innerHTML='<section class="a5-moodday">'+hero+'<p role="status" data-mood-msg>'+esc(note)+'</p><p class="a5-tg-line">'+esc(sign(c,m))+'</p>'+
       (no?'<p class="item-desc">'+esc(no)+'</p>':m.pick?'<p class="item-desc">今天是「'+MOODS[m.id].name+'」，你选了：'+esc(fill(WAYS[m.pick],c,m))+'。明天再来看看TA。</p>':
         '<div class="a5-tg-list">'+Object.entries(WAYS).map(([k,v])=>'<button type="button" data-mood-way="'+k+'"><strong>'+esc(fill(v,c,m))+'</strong></button>').join('')+'</div>')+
       '<h4>默契 · '+LEVELS[lv][1]+'</h4><progress max="100" value="'+r.bond+'" aria-label="默契 '+r.bond+'"></progress><p class="item-desc">'+r.bond+' / 100'+(next?' · 到 '+next[0]+' 是「'+next[1]+'」':'')+'。每天回应一次：读懂了 +5，没读懂 +1，不会倒扣。</p>'+
-      '<h4>TA写给你的</h4><div class="a5-tg-list">'+LETTERS.map((l,i)=>'<button type="button" data-mood-letter="'+i+'" '+(r.bond<l.need?'disabled':'')+'><strong>'+l.name+'</strong><small>'+(r.bond<l.need?'默契 '+l.need+' 收到':open===i?'合上':'打开')+'</small></button>'+(open===i&&r.bond>=l.need?'<blockquote class="a5-mood-letter">'+l.text+'</blockquote>':'')).join('')+'</div></section>';
+      '<div class="a5-fish-book-head"><h4>TA写给你的 · '+gotLetters+' / '+LETTERS.length+'</h4><small>已解锁 '+Math.round(gotLetters/LETTERS.length*100)+'%</small></div><div class="a5-tg-list">'+LETTERS.map((l,i)=>'<button type="button" data-mood-letter="'+i+'" '+(r.bond<l.need?'disabled':'')+'><strong>'+l.name+'</strong><small>'+(r.bond<l.need?'默契 '+l.need+' 收到':open===i?'合上':'打开')+'</small></button>'+(open===i&&r.bond>=l.need?'<blockquote class="a5-mood-letter">'+l.text+'</blockquote>':'')).join('')+'</div></section>';
     const live=()=>{const n=view();return body.isConnected&&n&&n.pair===c.pair&&n.day===c.day&&n.own.id===c.own.id;};
     for(const b of body.querySelectorAll('[data-mood-way]'))b.onclick=()=>{if(!live())return;const x=answer(b.dataset.moodWay);if(x.ok)ui.renderAll();render(body,ui,x.msg);};
     for(const b of body.querySelectorAll('[data-mood-letter]'))b.onclick=()=>{if(live())render(body,ui,'',open===+b.dataset.moodLetter?-1:+b.dataset.moodLetter);};

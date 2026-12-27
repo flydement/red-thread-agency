@@ -556,7 +556,20 @@
     }
     return bad('请选择有效的互动。');
   }
-  const personalGifts=Object.freeze({tea:{name:'茶点',cost:40,gain:3},book:{name:'喜欢的书',cost:100,gain:5},flowers:{name:'时令花束',cost:180,gain:8}});
+  const personalGifts=Object.freeze({
+    tea:{name:'茶点',cat:'日常心意',cost:40,gain:3,compat:0,traits:['honest','mama','guarded']},
+    book:{name:'喜欢的书',cat:'日常心意',cost:100,gain:5,compat:0,traits:['guarded','insecure','honest']},
+    flowers:{name:'时令花束',cat:'日常心意',cost:180,gain:8,compat:0,traits:['romantic','flirtatious','generous']},
+    coffee:{name:'手冲咖啡礼盒',cat:'浪漫礼赠',cost:260,gain:10,compat:1,traits:['honest','guarded','generous']},
+    candle:{name:'香薰蜡烛套装',cat:'浪漫礼赠',cost:380,gain:12,compat:1,traits:['romantic','insecure','mama']},
+    scarf:{name:'真丝围巾',cat:'浪漫礼赠',cost:560,gain:15,compat:1,traits:['narcissist','romantic','generous']},
+    ring:{name:'定制纪念对戒',cat:'浪漫礼赠',cost:1200,gain:20,compat:2,traits:['romantic','fiery','honest']},
+    wine:{name:'微醺红酒礼盒',cat:'私密礼盒',cost:320,gain:11,compat:1,adultOnly:true,traits:['flirtatious','romantic','fiery']},
+    robe:{name:'真丝睡袍',cat:'私密礼盒',cost:680,gain:16,compat:2,adultOnly:true,traits:['flirtatious','narcissist','romantic']},
+    oil:{name:'香氛按摩精油礼盒',cat:'私密礼盒',cost:880,gain:18,compat:2,adultOnly:true,traits:['flirtatious','fiery','generous']},
+    spa:{name:'双人私密温泉券',cat:'私密礼盒',cost:1500,gain:24,compat:3,adultOnly:true,traits:['romantic','flirtatious','generous','fiery']}
+  });
+  const giftFavorite=(g,person)=>Boolean(g&&person?.knownMainTrait&&Array.isArray(g.traits)&&g.traits.includes(person.mainTrait));
   const recentLimit=18, noteLimit=120;
   function journal(actorId,id,create=false){
     const p=n2().profile(actorId), key='r:'+id;
@@ -594,17 +607,22 @@
     if(kind!=='gift'&&kind!=='repair')return bad('没有这项个人行动。');
     const gift=kind==='gift'&&Object.hasOwn(personalGifts,key)?personalGifts[key]:null;
     if(kind==='gift'&&!gift)return bad('请选择礼物。');
+    if(gift?.adultOnly&&(!window.HouseholdRelations?.adults?.(e)||!adult(actor)||!adult(person)))return bad('该私密礼盒需开启成人剧情且双方满 18 岁。');
     const r=journal(actor.id,id), day=e.state.day;
     if(r[kind+'Day']===day)return bad('今天已经进行过这项互动，明天再来。');
     const before=Number.isFinite(pair[stat])?pair[stat]:50;
-    const gain=Math.max(0,Math.min(100-before,gift?.gain||4));
+    const fav=gift?giftFavorite(gift,person):false;
+    const rawGain=gift?(gift.gain+(fav?3:0)):4;
+    const gain=Math.max(0,Math.min(100-before,rawGain));
     const compat=Number.isFinite(pair.compatibility)?pair.compatibility:55;
-    if(!gain&&(gift||compat>=100))return bad('当前关系值已达上限，不扣款。');
+    const compatAdd=gift?(gift.compat||0):3;
+    const compatGain=Math.max(0,Math.min(100-compat,compatAdd));
+    if(!gain&&!compatGain)return bad('当前关系值已达上限，不扣款。');
     if(gift&&!n2().pay(gift.cost,actor.id))return bad('个人钱包余额不足，未扣款。');
     pair[stat]=before+gain;
-    if(!gift)pair.compatibility=Math.min(100,compat+3);
+    if(compatGain)pair.compatibility=compat+compatGain;
     journal(actor.id,id,true)[kind+'Day']=day;
-    const label=gift?`送出「${gift.name}」 · ${n2().walletLabel(actor.id)} −¥${gift.cost} · 关系 +${gain}`:`完成修复谈心 · 关系 +${gain} · 契合 +${Math.min(3,100-compat)}`;
+    const label=gift?`送出「${gift.name}」${fav?'（投其所好）':''} · ${n2().walletLabel(actor.id)} −¥${gift.cost} · 关系 +${gain}${compatGain?' · 契合 +'+compatGain:''}`:`完成修复谈心 · 关系 +${gain} · 契合 +${compatGain}`;
     remember(x,label);
     return {ok:true,msg:label+'。'};
   }
@@ -1100,7 +1118,18 @@
       ${known&&(shared||privateRecord.history?.length)?`<details class="county-plan" id="n2PersonalRelationTools"><summary>本人的礼物与谈心</summary>
       ${shared?`<label><input id="n2ToolsMe" type="checkbox"> ${esc(actor.name)} 本人同意本次操作</label>
       <label><input id="n2ToolsThem" type="checkbox"> ${esc(p.name)} 本人同意本次操作</label>
-      <label>选择礼物 <select id="n2PersonalGift">${Object.entries(personalGifts).map(([key,g])=>`<option value="${key}">${g.name} · ¥${g.cost}</option>`).join('')}</select></label>
+      <label>选择礼物 <select id="n2PersonalGift">${(()=>{
+        const allowAdult=Boolean(window.HouseholdRelations?.adults?.(e)&&adult(actor)&&adult(p));
+        const cats=['日常心意','浪漫礼赠',...(allowAdult?['私密礼盒']:[])];
+        return cats.map(cat=>{
+          const items=Object.entries(personalGifts).filter(([,g])=>g.cat===cat&&(!g.adultOnly||allowAdult));
+          return `<optgroup label="${cat}${cat==='私密礼盒'?'（成人）':''}">${items.map(([key,g])=>{
+            const fav=giftFavorite(g,p);
+            const bonus=`关系+${g.gain+(fav?3:0)}${g.compat?'·契合+'+g.compat:''}`;
+            return `<option value="${key}">${fav?'★ ':''}${g.name} · ¥${g.cost}（${bonus}${fav?' · 投其所好':''}）</option>`;
+          }).join('')}</optgroup>`;
+        }).join('');
+      })()}</select></label>
       <div class="county-choices"><button type="button" class="btn-subtle" data-n2-tool="gift">送礼（${wallet}）</button>
       <button type="button" class="btn-subtle" data-n2-tool="repair">修复谈心（免费）</button>
       ${friend||dating?`<button type="button" class="btn-danger-subtle" data-n2-tool="end">${dating?'双方结束交往':'双方结束友谊'}</button>`:''}</div>`:''}
