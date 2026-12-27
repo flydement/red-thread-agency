@@ -15,9 +15,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   });
   const toggle=page.locator('[data-3d-toggle]'),cv=page.locator('#pixelCanvas'),hits=()=>page.evaluate(()=>hits.splice(0));
   assert.equal(libs.length,0);assert.equal(await toggle.innerText(),'3D 试玩');assert.equal(await page.locator('#world3d').count(),0);
+  // nothing of ours may sit on the 2D picture
+  assert.equal(await page.evaluate(()=>{const r=GameUI.world.canvas.getBoundingClientRect();let n=0;for(let i=1;i<20;i++)for(let j=1;j<12;j++)if(document.elementFromPoint(r.left+r.width*i/20,r.top+r.height*j/12)?.closest('.a5-3d-bar,.a5-3d-toggle'))n++;return n;}),0);
   await toggle.click();await live(true);assert.equal(await toggle.innerText(),'回到 2D');assert.equal(libs.length,1);
   const settle=()=>page.waitForFunction(()=>{const v=A5World3D.view();return ['yaw','pitch','zoom'].every(k=>v.cam[k]===v.goal[k])&&!GameUI.world.player.walking&&!GameUI.world.player.pendingTarget;});
-  const shot=async n=>{if(process.env.SHOT)await page.locator('#canvasStage').screenshot({path:process.env.SHOT+n+width+'.png'});};
+  const shot=async n=>{if(process.env.SHOT)await page.locator('.world-panel').screenshot({path:process.env.SHOT+n+width+'.png'});};
   await settle();await page.waitForTimeout(400);await shot('shop');
   // where something is on screen, in page pixels
   const tap=async(fn,arg)=>{const q=await page.evaluate(([f,a])=>{const v=A5World3D.view(),p=(0,eval)('('+f+')')(v,a),r=GameUI.world.canvas.getBoundingClientRect();return p&&{x:r.left+p.x/640*r.width,y:r.top+p.y/360*r.height};},[fn.toString(),arg]);assert(q,'on screen');await page.mouse.click(q.x,q.y);return q;};
@@ -44,7 +46,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await page.evaluate(()=>{GameEngine.state.period=2;GameUI.world.rebuildEntities();});await page.waitForFunction(()=>A5World3D.view().period===2);await page.waitForTimeout(300);await shot('night');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   // other streets stay 2D, then 3D comes back by itself
-  await page.evaluate(()=>GameUI.world.setMode('scene','market'));await live(false);assert.equal(await toggle.innerText(),'这里暂时只有 2D');assert(!await page.locator('#world3d').isVisible());
+  await page.evaluate(()=>GameUI.world.setMode('scene','market'));await live(false);assert.match(await toggle.getAttribute('title'),/只有 2D/);assert(!await page.locator('.a5-3d-bar').isVisible());assert(!await page.locator('#world3d').isVisible());
   await page.evaluate(()=>GameUI.world.setMode('scene','shop'));await live(true);
   // remembered after a reload; turning it off is remembered too
   await page.reload({waitUntil:'domcontentloaded'});await ready();await page.waitForFunction(()=>A5World3D.view());
