@@ -422,7 +422,7 @@
     if (!e?.state) return { ok: false, msg: '存档未就绪。' };
     const n = Math.max(1, Math.min(365, Math.floor(Number(days) || 7)));
     if(e.fastForwarding||!N().actor())return {ok:false,msg:'请先选定主角并等待本次推进结束。'};
-    const current=e.state,id=N().selectedId();
+    const current=e.state;let id=N().selectedId();const lead=id;
     const was = config(e);
     if (!was.enabled) {
       const saved=setup({enabled:true},e);
@@ -452,6 +452,7 @@
         e._a5AutoPlayDayActions = null;
         const step = e.advancePeriod('全自动托管');
         if (step?.handoff) { handoff = true; break; }
+        if(window.A5Legacy?.follows(e,id))id=N().selectedId();
         if (e.state.day > prevDay) {
           doneDays++;
           if (e._a5AutoPlayDayActions && e._a5AutoPlayDayActions.day === e.state.day) {
@@ -481,7 +482,7 @@
       counts.children ? `备孕 ${counts.children}` : '',
       counts.divorce ? `离婚 ${counts.divorce}` : ''
     ].filter(Boolean);
-    const msg = `全自动推进 ${doneDays} 天（共执行 ${totalActions} 项${parts.length ? '：' + parts.join(' · ') : ''}）` + (handoff ? ' · 主角已到龄结束扮演，已自动暂停。' : '。');
+    const msg = `全自动推进 ${doneDays} 天（共执行 ${totalActions} 项${parts.length ? '：' + parts.join(' · ') : ''}）` + (handoff ? ' · 主角已到龄结束扮演，已自动暂停。' : '。') + (N().selectedId()!==lead&&N().actor()?'家业已传给'+N().actor().name+'，由 TA 接着玩。':'');
     return { ok: true, days: doneDays, totalActions, counts, handoff, msg:msg+(e._autoPauseDay?'婚育或离婚事件，已暂停。':'') };
   }
 
@@ -519,8 +520,8 @@
       const saved=setup({enabled:true},e);
       if(!saved.ok){ui.toast?.(saved.msg,'warn');return false;}
     }
-    const session=e.state, actorId=N().selectedId(),slot=e.saveSlot;
-    let lastRender=0;
+    const session=e.state,slot=e.saveSlot;
+    let lastRender=0,actorId=N().selectedId();
     idleTimer = setInterval(() => {
       if(E().state!==session||E().saveSlot!==slot||N().selectedId()!==actorId){stopIdle();return;}
       const eng = E();
@@ -541,6 +542,10 @@
         return;
       }
       measure(eng,performance.now()-started,'1 时段');
+      if(eng.state===session&&window.A5Legacy?.follows(eng,actorId)){
+        actorId=N().selectedId();ui.renderAll();
+        if(eng._autoPauseDay===eng.state.day){eng._autoPauseDay=null;stopIdle();ui.toast('家业已交接，挂机按设置暂停。','info');}
+      }
       if (step?.handoff) {
         stopIdle();
         ui?.toast?.('主角已到龄结束扮演，挂机已自动停止。', 'info');

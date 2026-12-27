@@ -1412,6 +1412,7 @@
     // 推进一个时段（上午 -> 下午 -> 晚上 -> 次日上午）
     advancePeriod(reasonText) {
       const s = this.state;
+      window.A5Legacy?.due(this);
       const handoff=window.A5Residents?.naturalCycle?.(this,{handoffOnly:true})?.handoff;
       if(handoff){
         if(!this.fastForwarding)this.saveGame();

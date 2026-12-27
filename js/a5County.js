@@ -33,12 +33,12 @@
       const x=context();if(!x||x.a.id!==c.a.id||x.s!==c.s)return;
       const expanded=[...root.querySelectorAll('details[open]')].map(d=>d.dataset.page);
       root.innerHTML='<header><strong>临江生活簿 · '+esc(x.a.name)+'</strong><p>第 '+x.day+' 天 · 个人钱包 '+cash(x.p.personalBalance)+'</p></header>'+
-        '<p role="status">'+esc(note)+'</p><nav>'+button('trip','出门旅行')+button('wallet','查流水')+button('growth','成长档案')+'</nav>'+
+        '<p role="status">'+esc(note)+'</p><nav>'+button('legacy','传给下一代')+button('trip','出门旅行')+button('wallet','查流水')+button('growth','成长档案')+'</nav>'+
         pages.map(([name,fn],i)=>'<details data-page="'+i+'" '+(expanded.includes(String(i))||(!note&&!i)?'open':'')+'><summary>'+name+'</summary>'+fn(x)+'</details>').join('');
       root.onclick=ev=>{
         const key=ev.target.closest('[data-county]')?.dataset.county;
         if(!key)return;
-        if(['trip','wallet','growth'].includes(key))return window.M3Desk.open(key);
+        if(['trip','wallet','growth','legacy'].includes(key))return window.M3Desk.open(key);
         const msg=act(x,key);if(root.isConnected)draw(msg||'请重新打开生活簿。');
       };
     }

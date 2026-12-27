@@ -38,11 +38,12 @@
     return {e,a,p:N().profile(a.id),r:read(N().profile(a.id)),day:e.state.day};
   }
   function person(id){return N().lookup(id);}
-  function block(c,p,intimate=true){
+  // remote：隔着电话，不要求两个人在同一处。
+  function block(c,p,intimate=true,remote=false){
     if(!free(p))return (p?.name||'对方')+'须年满 18 岁、不在读，并且可以参加成人玩法。';
     if(p.id!==c.a.id&&window.FamilyLife?.related?.(c.e,c.a.id,p.id))return '亲属不能参加。';
     if(p.privateDailyIntimacyPreference===false&&intimate)return p.name+'目前不愿意亲密往来。';
-    if(N().isNearDeath?.(p.id)||window.A5Trip?.away(p.id)&&p.id!==c.a.id&&!window.A5Trip.away(c.a.id))return p.name+'现在不方便。';
+    if(N().isNearDeath?.(p.id)||!remote&&window.A5Trip?.away(p.id)&&p.id!==c.a.id&&!window.A5Trip.away(c.a.id))return p.name+'现在不方便。';
     if(window.A5Memory?.block?.(p.id))return window.A5Memory.block(p.id);
     return '';
   }
@@ -63,11 +64,11 @@
     const partner=partnerOf(c);
     if(extra.partnerSeat==='join'&&partner&&!picked.includes(partner.id))picked.push(partner.id);
     if(extra.partnerSeat==='watch'||extra.partnerSeat==='away')picked=picked.filter(id=>id!==partner?.id);
-    const list=[c.a,...picked.map(person)];
+    const list=[c.a,...picked.map(id=>extra.people?.find(p=>p.id===id)||person(id))];
     if(list.some(p=>!p))return '有人已经不在。';
     const cap=Math.min(...list.map(p=>capOf(c,p)));
     if(list.length<2||list.length>cap)return '今晚人数超过有人写下的上限 '+cap+' 人。';
-    for(const p of list){const no=block(c,p,intimate);if(no)return no;}
+    for(const p of list){const no=block(c,p,intimate,extra.remote);if(no)return no;}
     for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)if(window.FamilyLife?.related?.(c.e,list[i].id,list[j].id))return '有亲缘限制。';
     return list;
   }
@@ -408,7 +409,7 @@
     for(const id of playIds){
       const hold=HOLDS[id]&&pending(c,id);
       const late=id==='late'&&lateOf(c);
-      const more=!RUN[id]&&!once(c,id)&&window.A5FreeMore?.continuing(c,id);
+      const more=!RUN[id]&&!once(c,id)&&window.A5FreeMore?.continuing(c,id,CORE);
       if(!hold&&!late&&!more)continue;
       const due=hold?.phase==='later'?hold.day:late?late.day+1:0;
       const note=due>c.day?'第 '+due+' 天赴约':hold?'等你重新确认':late?'查看到场情况':'继续上次的安排';
@@ -508,7 +509,7 @@
     return {why:'暂不可用'};
   }
   // 每种玩法一个字的小印章，和安排台一致。
-  const SEALS={night:'夜',theatre:'席',anon:'匿',move:'换',companion:'荐',tea:'茶',morning:'晨',trip:'旅',doorbell:'门',walls:'墙',checkout:'退',rainstay:'雨',phonecall:'电',rewrite:'规',watchturn:'观',exseat:'旧',restart:'重',clash:'撞',expose:'密',street:'街',late:'迟',dare:'牌',role:'戏',blind:'猜',wish:'愿',inn:'泉'};
+  const SEALS={night:'夜',theatre:'席',anon:'匿',move:'换',companion:'荐',tea:'茶',morning:'晨',trip:'旅',doorbell:'门',walls:'墙',checkout:'退',rainstay:'雨',phonecall:'电',rewrite:'规',watchturn:'观',exseat:'旧',restart:'重',clash:'撞',expose:'密',street:'街',late:'迟',dare:'牌',role:'戏',blind:'猜',wish:'愿',inn:'泉',photo:'影',call:'话',cruise:'船'};
   const seal=id=>SEALS[id]||PLAYS[id].name[0];
   const SIZE=8,face=p=>window.A5Free?.face?.(p)||'';
   // 别的页面可以指定下一次打开时选中哪种玩法。

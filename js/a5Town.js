@@ -41,6 +41,8 @@
   function acts(e,id){
     const s=e.state,p=s.n2?.profiles?.['p:'+id];let shows=num(p?.heritage3213?.shows);
     for(const row of Object.values(s.m393PerformanceStats?.['p:'+id]?.types||{}))shows+=num(row?.shows);
+    // 接过家业的人带着长辈一半的资历。
+    shows+=num(p?.a5Legacy?.acts);
     return Math.floor(shows+Object.values(p?.work?.skills||{}).reduce((n,v)=>n+num(v),0)/12);
   }
   function reputation(e,person){
