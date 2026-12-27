@@ -383,12 +383,23 @@
       <div class="m3137-invite-actions"><button type="button" class="btn-subtle" data-m34-act="send" data-m34-kind="${id}" ${unavailable?'disabled aria-describedby="'+reasonId+'"':''}>寄出邀约</button>
       <button type="button" class="btn-jade" data-m352-inperson="${id}" ${unavailable?'disabled aria-describedby="'+reasonId+'"':''}>当面确认两人</button></div></article>`;
     };
+    const allVisibleEntries=Object.entries(choices).filter(([id])=>c.followupWindow||!followupKind(id));
+    const groupCount=k=>k==='all'?allVisibleEntries.length:allVisibleEntries.filter(([id])=>(tabGroups[id]||'talk')===k).length;
     const tabsMarkup=waiting?'':`<div class="m3137-invite-tabs" role="tablist" aria-label="按类型筛选邀约">${tabDefs.map(([k,label])=>
-      `<button type="button" class="btn-subtle" role="tab" data-m34-tab="${k}" aria-selected="${activeTab===k}" aria-pressed="${activeTab===k}">${label}</button>`).join('')}</div>`;
+      `<button type="button" class="btn-subtle" role="tab" data-m34-tab="${k}" aria-selected="${activeTab===k}" aria-pressed="${activeTab===k}">${label} (${groupCount(k)})</button>`).join('')}</div>`;
+    const faceSvg=p=>{try{const svg=window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'';return svg?'<span class="a5m-face" style="width:42px;height:42px">'+svg+'</span>':'';}catch{return '';}};
+    const bondVal=score(c.married?c.pair.satisfaction:c.pair.affection);
+    const eOwn=N().getEnergy?.(own.id)??0,eOther=N().getEnergy?.(other.id)??0;
+    const partnerHero=`<div class="a5-mood-hero" aria-label="伴侣状态"><div class="a5-mood-peer">${faceSvg(own)}${faceSvg(other)}<div><h3>${esc(own.name)} ↔ ${esc(other.name)}</h3><small>${c.married?'夫妻 · 满意度 ':'交往中 · 好感度 '}${bondVal}/100${c.spaceDays?' · 留白期余 '+c.spaceDays+' 天':c.paused?' · 已暂停亲密邀约':''}</small></div></div><span class="a5g-state${c.paused||c.spaceDays?' is-off':''}">${c.waiting?(sent?'已寄出':'待答复'):c.spaceDays?'留白中':'可邀约'}</span></div>
+      <div class="a5-ledger-kpis" aria-label="伴侣关键指标">
+        <div><span>近 7 日亲密</span><strong>${c.recentDays.length} 天</strong></div>
+        <div><span>双方信任</span><strong>${score(own.trust)} / ${score(other.trust)}</strong></div>
+        <div><span>当前精力</span><strong>${eOwn} / ${eOther}</strong></div>
+      </div>`;
     ui.openModal(`<section id="m34PartnerInvite" class="n2-street-panel">
       <header class="n2-street-head m3137-invite-head"><div class="n2-street-top"><h2 class="section-heading">伴侣私密邀约</h2><div class="m3137-invite-nav">${onBack?`<button type="button" class="btn-subtle" id="m317InviteBack">${esc(draft.backLabel||'返回来信')}</button>`:''}<button type="button" class="btn-subtle" id="m34InviteClose">关闭</button></div></div></header>
       <div class="n2-street-body m3137-invite-body">
-      <p class="item-desc">${esc(own.name)} ↔ ${esc(other.name)} · 仅当前伴侣双方可见</p>
+      ${partnerHero}
       <p id="m34InviteFeedback" role="status" tabindex="-1">${esc(feedback)}</p>
       <div class="m3137-invite-actions m3142-partner-shortcuts">
         <button type="button" id="m332HeartOpen" class="btn-subtle">双盲心动卡与暗号</button>

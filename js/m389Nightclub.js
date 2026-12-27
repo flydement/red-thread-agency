@@ -211,15 +211,18 @@
           '<p class="m390-club-note">此旧票只保存了总次数，未保存本场分类明细。</p>')+
         actions(button('m389ClubPay','再买一张 · ¥500','btn-primary'),true);
     }
+    const stageIdx=!r?0:r.stage==='social'?1:offered?2:3;
+    const stageDots='<div class="a5-step-dots" aria-label="夜店流程进度" style="margin-bottom:8px">'+['入场','抽选','确认'].map((lbl,i)=>'<span class="'+(i<stageIdx?'is-done':i===stageIdx?'is-now':'')+'" title="'+lbl+'">'+(i+1)+'</span>').join('')+'</div>';
+    const myEnergy=N().getEnergy?.(c.a.id)??0,myCash=N().balance(c.a.id,'personal');
     let body,tag;
     if(!r){
       tag='尚未入场';
       body='<p>票价 ¥500，从个人钱包支付。买票、小酌或聊天本身不计互动。</p>'+
-        '<p class="m390-club-matched"><span>个人钱包</span><strong>¥'+N().balance(c.a.id,'personal').toLocaleString('zh-CN')+'</strong></p>'+
+        '<p class="m390-club-matched"><span>个人钱包 · 精力 '+myEnergy+'</span><strong>¥'+myCash.toLocaleString('zh-CN')+'</strong></p>'+
         actions(button('m389ClubPay','支付 ¥500 入场','btn-primary'),true);
     }else if(r.stage==='social'){
       tag='已入场';
-      body='<p>清醒后可以随机抽出 <strong>1–5 位</strong>不同成年对象，再选想邀请的人。也可以只聊天。</p>'+
+      body='<p>清醒后可以随机抽出 <strong>1–5 位</strong>不同成年对象，再选想邀请的人。也可以只聊天（当前精力 '+myEnergy+'）。</p>'+
         '<label class="m390-club-check"><input type="checkbox" id="m389ClubSober" '+(inputs.sober?'checked':'')+
         '><span>我现在清醒，愿意主动选对象。</span></label>'+
         actions(button('m389ClubInvite','随机抽选对象','btn-primary')+button('m389ClubStop','只聊天'));
@@ -229,7 +232,8 @@
       const savedFocus=(()=>{try{return localStorage.getItem('rta_r4_club_last_focus')||'';}catch{return '';}})();
       const savedFold=(()=>{try{return localStorage.getItem('rta_r4_club_confirm_open')==='1';}catch{return false;}})();
       const effectiveFocus=focus||savedFocus;
-      body=people.length?'<fieldset class="m390-club-confirm"><legend>可选对象 · '+people.length+' 位</legend>'+
+      const pickBar=people.length>1?'<div class="a5g-quick" style="margin:6px 0 8px"><button type="button" class="btn-subtle" id="m389PickAll">全选对象 ('+people.length+')</button><button type="button" class="btn-subtle" id="m389PickNone">清空重选</button></div>':'';
+      body=people.length?'<fieldset class="m390-club-confirm"><legend>可选对象 · '+people.length+' 位（已选 '+selected.length+'）</legend>'+pickBar+
         '<div class="m321810-club-grid">'+people.map(p=>'<label class="m390-club-check m396-guest-card"><input type="checkbox" data-m391-pick="'+esc(p.id)+'" '+(selected.includes(p.id)?'checked':'')+'>'+
         '<span class="m396-guest-face" aria-hidden="true">'+(window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'')+'</span>'+
         '<span><strong>'+esc(p.name)+'</strong><small>'+esc(String(p.age||''))+(p.age?' 岁':'')+(p.gender==='F'?' · 女':p.gender==='M'?' · 男':'')+'</small></span></label>').join('')+'</div></fieldset>'+
@@ -256,7 +260,7 @@
     ui.openModal('<section id="m389Club" class="n2-street-panel m390-club" aria-labelledby="m389ClubTitle">'+
       '<header class="m390-club-head"><div><span class="m390-club-tag">'+tag+'</span>'+
       '<h2 class="section-heading" id="m389ClubTitle">夜店小酌 · 散场再约</h2></div>'+button('m389ClubBack','返回负责人')+
-      '</header><div class="m390-club-body">'+(window.M394Theatre?button('m394TheatreOpen','夜店剧场小表演','btn-jade'):'')+body+feedback+'</div></section>','n2-street-modal');
+      '</header><div class="m390-club-body">'+stageDots+(window.M394Theatre?button('m394TheatreOpen','夜店剧场小表演','btn-jade'):'')+body+feedback+'</div></section>','n2-street-modal');
     const root=document.getElementById('m389Club'),at=id=>root.querySelector('#'+id);
     at('m389ConfirmFold')?.addEventListener('toggle',()=>{try{localStorage.setItem('rta_r4_club_confirm_open',at('m389ConfirmFold').open?'1':'0');}catch{}});
     at('m392ClubFocus')?.addEventListener('change',()=>{try{localStorage.setItem('rta_r4_club_last_focus',at('m392ClubFocus').value||'');}catch{}});
@@ -278,6 +282,14 @@
       if(at('m389ClubInvite'))at('m389ClubInvite').disabled=!at('m389ClubSober').checked;
       if(at('m389ClubFinish'))at('m389ClubFinish').disabled=selected.length===0||done!==selected.length+1;
     };
+    at('m389PickAll')?.addEventListener('click',()=>{
+      if(!root.isConnected)return;
+      const v=snapshot();open(ui,back,null,{...v,selected:people.map(p=>p.id),ids:[],types:[]});
+    });
+    at('m389PickNone')?.addEventListener('click',()=>{
+      if(!root.isConnected)return;
+      const v=snapshot();open(ui,back,null,{...v,selected:[],ids:[],types:[]});
+    });
     at('m389ConfirmAll')?.addEventListener('click',ev=>{
       ev.preventDefault();ev.stopPropagation();
       if(!root.isConnected)return;
