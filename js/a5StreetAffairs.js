@@ -103,24 +103,34 @@
     const mates=company(e,a),c=mates.find(x=>x.key===mate)||mates[0],found=strangersAt(e,a,p.id);mate=c?.key||'';
     const v=c&&view(e,a.id,p.id,c.key),hurt=v?.n===2&&!c.why?window.M386ExperienceDetails?.healthBlock?.(e,[a,c.person],{confirmLow:true})||'':'';
     const stop=!c?'':c.why||(v.today?'今天在这里已经有过一章，明天再来。':!v.left?'今天到此为止，明天再继续。':c.value<v.need?word(c)+'达到 '+v.need+' 才能继续（当前 '+c.value+'）。':hurt);
+    const todayUsed=used(e,a.id),donePlaces=PLACES.filter(x=>done(e,a.id,x.id)>0).length,placePct=Math.round(donePlaces*100/PLACES.length);
+    const nextPlace=open.find(x=>x.id!==p.id&&!todayUsed.includes(x.id)&&done(e,a.id,x.id)===0)||open.find(x=>x.id!==p.id&&!todayUsed.includes(x.id));
+    const quickBar=(nextPlace||found.length)?'<div class="a5m-quickbar"><span>已走完 <strong>'+donePlaces+' / '+PLACES.length+'</strong> 处地点</span><div class="a5m-sfilters">'+
+      (nextPlace?'<button type="button" class="btn-subtle" data-a5s-next-place="'+nextPlace.id+'">去'+esc(nextPlace.name)+'</button>':'')+
+      (found.length?'<button type="button" class="btn-subtle" data-a5s-rand-meet>随缘搭讪</button>':'')+'</div></div>':'';
     body.innerHTML='<div class="a5m-wrap" id="a5Affairs"><section class="a5m-hero">'+
       (list.length>1?'<label class="a5m-pick">谁去<select id="a5AffairLead">'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x===a?' selected':'')+'>'+esc(x.name+' · '+x.age+' 岁')+'</option>').join('')+'</select></label>':'')+
       (mates.length>1?'<label class="a5m-pick">和谁<select id="a5AffairMate">'+mates.map(x=>'<option data-m3103-person="'+esc(x.person.id)+'" value="'+esc(x.key)+'"'+(x===c?' selected':'')+'>'+esc(x.person.name+' · '+x.label)+'</option>').join('')+'</select></label>':'')+
-      (c?M().banner(a,c.person,word(c),c.value,c.label+' · 今天还可 '+v.left+' 章'):'<h3>街头艳遇</h3><p class="a5m-note">先在下面选一个地方，再认识一位在那里的人。</p>')+'</section>'+result+
+      (c?M().banner(a,c.person,word(c),c.value,c.label+' · '+p.name):'<h3>街头艳遇</h3><p class="a5m-note">先在下面选一个地方，再认识一位在那里的人。</p>')+
+      (M().pipsMarkup?M().pipsMarkup(todayUsed.length,DAILY):'')+'</section>'+result+
+      '<div class="a5m-prog"><div class="a5m-prog-head"><span>街头足迹 · 已完成 '+donePlaces+' / '+PLACES.length+' 处</span><strong>'+placePct+'%</strong></div><i role="presentation"><b style="width:'+placePct+'%"></b></i></div>'+
+      quickBar+
       '<article class="a5m-story is-open"><header><strong>'+esc(p.title)+'</strong><small>'+(c?'第 '+(v.n+1)+' / 3 章':esc(p.name))+'</small></header>'+
       (c?'<i class="a5n-steps" role="presentation">'+p.chapters.map((_,i)=>'<b'+(i<v.n?' class="is-on"':'')+'></b>').join('')+'</i>'+
         (stop?'<p>'+esc(p.blurb)+'</p><p class="a5n-stop">'+esc(stop)+'</p>':'<h4 class="a5n-title">'+esc(v.chapter.title)+(v.n===2?' <small>各记 1 次</small>':'')+'</h4><p>'+esc(fill(v.chapter.text,a,c.person))+'</p><div class="a5m-choices">'+
           v.chapter.choices.map((q,i)=>'<button type="button" class="btn-subtle" data-a5s-go="'+i+'">'+esc(q.label)+'</button>').join('')+'</div>'):
         '<p>'+esc(p.blurb)+'</p>')+'</article>'+
-      (found.length?'<h3 class="a5n-title">'+(p.id==='shop'?'来躲雨的客人':'此刻在'+esc(p.name)+'的人')+'</h3><div class="a5m-list">'+found.map(({person:q})=>'<button type="button" class="a5m-person" data-a5s-meet="'+esc(q.id)+'"><span class="a5m-face">'+portrait(q)+'</span><span><strong>'+esc(q.name)+'</strong><small>'+esc(q.age+' 岁 · '+q.job+(q.marital==='已婚'?' · 已婚':''))+'</small></span></button>').join('')+'</div>':
+      (found.length?'<h3 class="a5n-title">'+(p.id==='shop'?'来躲雨的客人':'此刻在'+esc(p.name)+'的人')+'（'+found.length+' 位）</h3><div class="a5m-list">'+found.map(({person:q})=>'<button type="button" class="a5m-person" data-a5s-meet="'+esc(q.id)+'"><span class="a5m-face">'+portrait(q)+'</span><span><strong>'+esc(q.name)+'</strong><small>'+esc(q.age+' 岁 · '+q.job+(q.marital==='已婚'?' · 已婚':''))+'</small></span></button>').join('')+'</div>':
         c?'':'<section class="a5m-card"><p>这里暂时没有合适的成年人。换个地方，或过一个时段再来。</p></section>')+
-      '<div class="a5n-places" role="group" aria-label="地点">'+PLACES.map(x=>{const ok=unlocked(e,x.id),n=done(e,a.id,x.id);
-        return '<button type="button" data-a5s-place="'+x.id+'" aria-pressed="'+(x===p)+'"'+(ok?'':' disabled')+'>'+X().art(x.scene)+'<strong>'+esc(x.name)+'</strong><small>'+(!ok?'街区未开放':n?'完成 '+n+' 次':esc(x.title))+'</small></button>';}).join('')+'</div>'+'</div>';
+      '<div class="a5n-places" role="group" aria-label="地点">'+PLACES.map(x=>{const ok=unlocked(e,x.id),n=done(e,a.id,x.id),step=c?view(e,a.id,x.id,c.key).n:0,went=todayUsed.includes(x.id);
+        return '<button type="button" data-a5s-place="'+x.id+'" aria-pressed="'+(x===p)+'"'+(ok?'':' disabled')+'>'+X().art(x.scene)+'<strong>'+esc(x.name)+'</strong><small>'+(!ok?'街区未开放':step?'进行中 '+step+'/3':went?'今日已去':n?'完成 '+n+' 次':esc(x.title))+'</small></button>';}).join('')+'</div>'+'</div>';
     const show=out=>{last={scene:out.ok?out.scene:'',text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};render(body);if(out.ok)window.GameUI.renderAll?.();body.querySelector('.a5m-result')?.scrollIntoView({block:'nearest'});};
     const on=(q,fn)=>body.querySelectorAll(q).forEach(b=>b.onclick=()=>fn(b));
     const pick=(q,fn)=>{const x=body.querySelector(q);if(x)x.onchange=()=>{fn(x.value);last=null;render(body);};};
     pick('#a5AffairLead',v=>{lead=v;mate='';});pick('#a5AffairMate',v=>{mate=v;});
     on('[data-a5s-place]',b=>{at=b.dataset.a5sPlace;last=null;render(body);body.querySelector('.a5m-story')?.scrollIntoView({block:'nearest'});});
+    on('[data-a5s-next-place]',b=>{at=b.dataset.a5sNextPlace;last=null;render(body);body.querySelector('.a5m-story')?.scrollIntoView({block:'nearest'});});
+    on('[data-a5s-rand-meet]',()=>{if(found.length){const q=found[Math.floor(Math.random()*found.length)].person;const out=T().meet(e,a.id,q.id,p.id==='shop'?'':p.id);if(out.ok)mate='fling:'+q.id;show(out);}});
     on('[data-a5s-go]',b=>show(go(e,a.id,p.id,mate,Number(b.dataset.a5sGo))));
     on('[data-a5s-meet]',b=>{const out=T().meet(e,a.id,b.dataset.a5sMeet,p.id==='shop'?'':p.id);if(out.ok)mate='fling:'+b.dataset.a5sMeet;show(out);});
   }

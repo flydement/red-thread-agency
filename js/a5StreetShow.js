@@ -137,7 +137,10 @@
     const pals=mates(e,a),c=pals.find(x=>x.key===(r?r.mate:mate));if(!r&&!c)mate='';
     const cast=castOf(e,a.id,s.id),lit=cast.find(x=>x.id===star);if(!lit)star='';if(r)view='perform';
     const fan=met&&cast.find(x=>x.id===met),free=fan&&!(e.state.m3Flings||[]).some(f=>f.leadId===a.id)&&T().strangers(e,a,s.id==='shop'?'':s.id).some(x=>x.person.id===met);
-    const name=id=>window.GAME_CONFIG.SCENES[id]?.shortName||id,stop=r?'':fresh(e,a.id,s.id),best=raw(e,a.id).best?.[s.id],now=r&&beats(e,a.id,s.id)[r.answers.length];
+    const name=id=>window.GAME_CONFIG.SCENES[id]?.shortName||id,stop=r?'':fresh(e,a.id,s.id),bestMap=raw(e,a.id).best||{},best=bestMap[s.id],now=r&&beats(e,a.id,s.id)[r.answers.length];
+    const todayUsed=used(e,a.id),playedCount=stars(e,a.id),perfectCount=SHOWS.filter(x=>bestMap[x.id]===3).length,showPct=Math.round(playedCount*100/SHOWS.length);
+    const nextUnplayed=!fixed&&!r?(open.find(x=>x.id!==s.id&&!Number.isInteger(bestMap[x.id])&&!todayUsed.includes(x.id))||open.find(x=>x.id!==s.id&&!todayUsed.includes(x.id))):null;
+    const actDots=r?'<div class="a5-step-dots" aria-label="演出进度">'+[0,1,2].map(i=>'<span class="'+(i<r.answers.length?'is-done':(i===r.answers.length?'is-now':''))+'">'+(i+1)+'</span>').join('')+'</div>':'';
     const option=(v,label,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(label)+'</option>',lock=r?' disabled':'';
     const missing=r&&r.mate&&!c;
     const controls=r?'<p class="a5m-note">第 '+r.day+' 天开演 · 退场无打赏，不返还开场日场次。</p>'+
@@ -147,9 +150,11 @@
       (list.length>1?'<label class="a5m-pick">'+(view==='watch'?'谁去看':'谁登台')+'<select id="a5ShowLead">'+list.map(x=>option(x.id,x.name+' · '+x.age+' 岁',x===a)).join('')+'</select></label>':'')+
       (fixed?'':'<label class="a5m-pick">街景<select id="a5ShowPlace"'+lock+'>'+open.map(x=>option(x.id,name(x.id)+' · '+x.title,x===s)).join('')+'</select></label>')+
       (pals.length&&!missing?'<label class="a5m-pick">'+(view==='watch'?'和谁一起看':'搭档')+'<select id="a5ShowMate"'+lock+'>'+option('','一个人',!c)+pals.map(x=>option(x.key,x.person.name+' · '+x.label,x===c).replace('<option ','<option data-m3103-person="'+esc(x.person.id)+'" ')).join('')+'</select></label>':'')+
-      '<p class="a5m-note">今天还可 '+Math.max(0,DAILY-used(e,a.id).length)+' 场 · 演过 '+stars(e,a.id)+' / '+SHOWS.length+' 出</p></section>'+result+(free?'<button type="button" class="btn-jade a5m-wide" data-a5w-meet>去后台认识'+esc(fan.name)+'</button>':'')+
+      (M().pipsMarkup?M().pipsMarkup(todayUsed.length,DAILY):'<p class="a5m-note">今天还可 '+Math.max(0,DAILY-todayUsed.length)+' 场</p>')+'</section>'+result+(free?'<button type="button" class="btn-jade a5m-wide" data-a5w-meet>去后台认识'+esc(fan.name)+'</button>':'')+
+      '<div class="a5m-prog"><div class="a5m-prog-head"><span>剧目收集 · 已演 '+playedCount+' / '+SHOWS.length+' 出'+(perfectCount?' · ★ 满星 '+perfectCount:'')+'</span><strong>'+showPct+'%</strong></div><i role="presentation"><b style="width:'+showPct+'%"></b></i></div>'+
+      (nextUnplayed?'<div class="a5m-quickbar"><span>当前：'+esc(name(s.id))+' · '+esc(s.title)+'</span><button type="button" class="btn-subtle" data-a5w-next-unplayed="'+nextUnplayed.id+'">换未演：'+esc(name(nextUnplayed.id))+'</button></div>':'')+
       '<div class="a5m-seg" role="group" aria-label="小剧场方式">'+[['watch','只观看'],['perform','申请登台']].map(([k,t])=>'<button type="button" data-a5w-view="'+k+'" aria-pressed="'+(view===k)+'"'+(r&&k==='watch'?' disabled':'')+'>'+t+'</button>').join('')+'</div>'+
-      '<article class="a5m-story is-open">'+(last?.scene===s.scene?'':window.A5NightScenes.art(s.scene))+'<header><strong>'+esc(s.title)+'</strong><small>'+(r?'第 '+(r.answers.length+1)+' / 3 幕':Number.isInteger(best)?'最好 '+best+' / 3':'还没演过')+'</small></header>'+
+      '<article class="a5m-story is-open">'+(last?.scene===s.scene?'':window.A5NightScenes.art(s.scene))+'<div class="a5-fish-stage"><header style="flex:1"><strong>'+esc(s.title)+'</strong><small>'+(r?'第 '+(r.answers.length+1)+' / 3 幕':Number.isInteger(best)?'最好 '+best+' / 3':'还没演过')+'</small></header>'+actDots+'</div>'+
       (r?controls+(missing?'':'<p>'+esc(now.cue)+'</p><div class="a5m-choices">'+STYLES.map((x,i)=>'<button type="button" class="btn-subtle" data-a5w-play="'+i+'">'+esc(x)+'</button>').join('')+'</div>'):
         '<p>'+esc(fill(s.open,view==='watch'?lit||{name:'台上的人'}:a))+'</p>'+(stop?'<p class="a5n-stop">'+esc(stop)+'</p>':view==='watch'?(cast.length?'<p class="a5m-note">想看谁来演？</p><div class="a5m-list">'+cast.map(q=>'<button type="button" class="a5m-person a5w-star" data-a5w-star="'+esc(q.id)+'" aria-pressed="'+(q===lit)+'"><span class="a5m-face">'+face(q)+'</span><span><strong>'+esc(q.name)+'</strong><small>'+esc(q.age+' 岁 · '+q.job)+'</small></span></button>').join('')+'</div>':'')+'<div class="a5m-choices"><button type="button" class="btn-primary" data-a5w-watch>'+(c?'一起':'')+'买票观看 · ¥'+TICKET+'</button></div>':
         '<p class="a5m-note">看观众的反应选演法，三幕最多 ¥'+TIPS[3]+'。</p><div class="a5m-choices"><button type="button" class="btn-primary" data-a5w-start>'+(c?'和'+esc(c.person.name)+'同台':'登台表演')+'</button></div>'))+'</article></div>';
@@ -163,6 +168,7 @@
     });
     const pick=(q,fn)=>{const x=body.querySelector(q);if(x)x.onchange=()=>{fn(x.value);last=null;met='';render(body);};};
     pick('#a5ShowLead',v=>{lead=v;mate='';});pick('#a5ShowPlace',v=>{at=v;});pick('#a5ShowMate',v=>{mate=v;});
+    body.querySelectorAll('[data-a5w-next-unplayed]').forEach(b=>b.onclick=()=>{at=b.dataset.a5wNextUnplayed;last=null;met='';render(body);});
     body.querySelectorAll('[data-a5w-play]').forEach(b=>b.onclick=()=>run(play(e,a.id,Number(b.dataset.a5wPlay))));
     const go=body.querySelector('[data-a5w-start]'),see=body.querySelector('[data-a5w-watch]');
     if(go)go.onclick=()=>run(start(e,a.id,s.id,mate));if(see)see.onclick=()=>run(watch(e,a.id,s.id,mate,star));
