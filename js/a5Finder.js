@@ -24,7 +24,7 @@
         add(id,label,home,words,()=>window.N2Street.openShop(ui,id));
       }
       if(c.adult)add('evening','今晚与后续','感情与夜晚','待续 回合 继续 未完成 约定',()=>window.A5Evening.open());
-      if(c.adult)manage('a5-desk','安排台','成人 互动 场次 待续 日程','感情与夜晚');
+      if(c.adult)manage('a5-desk','成人安排台','成人 安排台 意愿 收集 成就 互动 场次 待续 日程','感情与夜晚');
       manage('radio','八卦电台','街坊 传闻');
     }else{
       manage('overview','经营工具','店铺 升级 招聘 登记费 道具');

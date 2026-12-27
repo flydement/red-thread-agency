@@ -663,10 +663,17 @@
     const currentFold=ownData(pickerFolds,eng.state);
     for(const row of visibleOutside(eng,actor))
       if(!cases.has(row.row.person.id))cases.set(row.row.person.id,row);
+    const myRules=actor?anonRules(eng,actor.id):null;
+    const anonKpis=active(eng)?`<div class="a5-ledger-kpis" aria-label="匿名者台账概览">
+      <div><span>可用候选</span><strong>${Math.max(0,people.length-(actor?1:0))} 位</strong></div>
+      <div><span>${actor?'本人已登记':'单桌人数'}</span><strong>${actor?count(eng,actor.id)+' 次':minimum+'–'+maximum+' 人'}</strong></div>
+      <div><span>${actor?'意愿 / 上限':'免费档位'}</span><strong>${actor?myRules.willing+'% · '+myRules.cap+'人':'安全交流'}</strong></div>
+    </div>`:'';
     pane.innerHTML = `${tabs}<section class="county-card anonymous-desk m342-anonymous-desk" aria-label="匿名者台账">
       <header class="m342-ledger-head"><div class="county-title"><h2 class="section-heading">匿名者台账</h2>
         ${actor?`<span class="county-tag">${escape(actor.name)} · 当前身份</span>`:''}</div>
         ${actor&&active(eng)?`<p class="item-desc" id="anonymousPersonalCount">本人已登记 ${count(eng,actor.id)} 次</p>`:''}</header>
+      ${anonKpis}
       ${window.A5AdultDesk?.safeTableOn?.()?'<p class="item-desc">当前是只交流桌：只接受安全交流档，有人拒绝则全桌停止。</p>':''}
       ${!active(eng)?'<p class="item-desc">请在县城来信开启成人关系与家庭剧情。</p>':!people.length?
       '<p class="item-desc">当前没有可选择的成年角色。</p>':actor&&!people.some(p=>p.id===actor.id)?
@@ -682,6 +689,12 @@
       <details class="m3141-picker-fold" id="anonymousPickerFold" ${currentFold===false?'':'open'}>
         <summary><strong>${actor?'选择同伴':'选择参与者'}</strong><small id="anonymousPickerFoldCount"></small></summary>
       ${picker(ui,eng,people,'data-anonymous-person',actor)}
+      <div class="a5g-quick" style="margin:6px 0">
+        <button type="button" class="btn-subtle" data-anon-quick-size="2">快组 2 人</button>
+        <button type="button" class="btn-subtle" data-anon-quick-size="3">快组 3 人</button>
+        <button type="button" class="btn-subtle" data-anon-quick-size="5">快组 5 人</button>
+        <button type="button" class="btn-subtle" id="anonymousQuickClear">清空已选</button>
+      </div>
       <div class="m3139-anonymous-match">
         <label>匹配人数 <select id="anonymousAutoSize">${Array.from({length:maximum-minimum+1},(_,i)=>`<option value="${i+minimum}">${i+minimum} 人</option>`).join('')}</select></label>
         <button class="btn-subtle" type="button" id="anonymousAutoMatch">自动匹配</button>
@@ -835,6 +848,31 @@
       setOwnData(drafts,eng.state,picks.map(p=>p.value));sync(true);
       status.textContent='已选 '+out.length+' 位候选。请另行确认每位人物的意愿。';
     });
+    pane.querySelector('#anonymousQuickClear')?.addEventListener('click',()=>{
+      for(const el of picks)if(!el.disabled)el.value='';
+      willing.checked=false;
+      setOwnData(drafts,eng.state,picks.map(p=>p.value));sync(true);
+      const st=pane.querySelector('#anonymousAutoFeedback');if(st)st.textContent='已清空所选同伴。';
+    });
+    pane.querySelectorAll('[data-anon-quick-size]').forEach(btn=>btn.addEventListener('click',()=>{
+      const size=Number(btn.dataset.anonQuickSize);
+      const sizeSel=pane.querySelector('#anonymousAutoSize');if(sizeSel)sizeSel.value=String(size);
+      for(const el of picks)if(!el.disabled)el.value='';
+      const ids=selected();
+      const pool=[...new Set(picks.flatMap(el=>[...(el.options||[])].filter(o=>o.value&&!o.hidden&&!o.disabled).map(o=>o.value)))].filter(id=>byId.has(id));
+      const status=pane.querySelector('#anonymousAutoFeedback');
+      const out=recommend(eng,pool,ids,size);
+      if(!out){
+        status.textContent='当前凑不齐 '+size+' 位符合条件的参与者，可试试更少人数或调整筛选。';
+        setOwnData(drafts,eng.state,picks.map(p=>p.value));sync(true);
+        return;
+      }
+      let index=ids.length;
+      for(const el of picks)if(!el.value&&index<out.length)el.value=out[index++];
+      willing.checked=false;
+      setOwnData(drafts,eng.state,picks.map(p=>p.value));sync(true);
+      status.textContent='已快速凑齐 '+out.length+' 人桌。请另行确认每位人物的意愿。';
+    }));
     willing.addEventListener('change',()=>sync());
     holder.addEventListener('change',()=>sync());
     function drawCompletedFriends(){

@@ -193,11 +193,15 @@
     (confirm?confirmForm(r,r.status):actions&&time&&block?'<p class="m3113-venue-meta">'+esc(block)+'</p>':'')+
     (actions&&!confirm?'<div class="m3113-venue-actions">'+cancelButton(r.status)+'</div>':'')+'</article>';
   }).join('');
+  const heroFace=p=>{try{const svg=window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'';return svg?'<span class="a5m-face" style="width:42px;height:42px">'+svg+'</span>':'';}catch{return '';}};
+  const venueState=!available?'暂未开放':occupied?'已有预约':'可选 '+peers.length+' 位熟人';
+  const venueHero='<div class="a5-mood-hero" aria-label="街景私密预约状态"><div class="a5-mood-peer">'+heroFace(a)+(selected?heroFace(selected):'')+'<div><h3>'+esc(n[0])+' · '+esc(sceneName(scene))+'</h3><small>只预约双方都勾选的安排 · 签到与后续分别确认</small></div></div><span class="a5g-state'+(!available?' is-off':'')+'">'+venueState+'</span></div>';
   ui.openModal('<section id="m354Venue" class="n2-street-panel m348-panel m354-venue"><header class="n2-street-top"><h2 class="section-heading">'+esc(n[0])+' · 互选再见</h2><button type="button" class="btn-subtle" data-m354-back>返回负责人</button></header>'+
-   '<p class="m3113-venue-intro">只预约双方都勾选的安排。时段已过则约到明天；预约、签到和后续互动分别确认。</p>'+
+   venueHero+
    '<p class="m348-feedback" role="status">'+esc(feedback)+'</p>'+content+
    (elsewhere?'<p>已有预约在 '+esc(sceneName(elsewhere.scene))+' · 第 '+elsewhere.day+' 天'+periodNames[plan(elsewhere.scene,elsewhere.choice)[1]]+'。</p>':'')+
    (!available?'<p>需开启成人关系剧情，且角色当前愿意交流。可取消已有预约。</p>':occupied?'':!peers.length?'<p>暂无符合条件的熟人。可以在街上先聊聊。</p>':
+    '<div class="a5g-quick" style="margin:6px 0"><button type="button" class="btn-subtle" id="m354RandGuest">随缘选一位熟人 ('+peers.length+')</button></div>'+
     '<label class="n2-label">选择一位熟人 <select id="m354Guest"><option value="">请选择</option>'+peers.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===selected?.id?'selected':'')+'>'+esc(p.name)+' · '+(p.gender==='F'?'女':'男')+' · '+p.age+' 岁 · 熟悉度 '+N().rapport(p.id)+'</option>').join('')+'</select></label>'+
     (selected?'<form id="m354Pick"><div class="m354-choice-grid">'+[a,selected].map((p,k)=>'<fieldset><legend>'+esc(p.name)+'</legend>'+roster.map(({i,p,tip,blocked})=>
      '<label class="m348-check"><input type="checkbox" name="side'+k+'" value="'+i+'" '+(blocked?'disabled':'')+'><span><strong>'+esc(p[0])+'</strong><small>'+esc(tip+(blocked?' · '+blocked:''))+'</small></span></label>').join('')+'</fieldset>').join('')+'</div><button type="submit" class="btn-primary">核对共同预约</button></form>':''))+'</section>','n2-street-modal');
@@ -205,6 +209,12 @@
   const same=()=>root.isConnected&&personContext()===id&&S().currentScene===scene&&now()===stamp;
   const done=out=>{if(out.ok)ui.renderAll?.();open(ui,onBack,out.msg,peerId);};
   root.querySelector('[data-m354-back]').onclick=()=>same()?onBack():ui.closeModal();
+  root.querySelector('#m354RandGuest')?.addEventListener('click',()=>{
+   if(!same()||!peers.length)return;
+   const pool=peers.length>1?peers.filter(p=>p.id!==selected?.id):peers;
+   const pick=pool[Math.floor(Math.random()*pool.length)];
+   if(pick)open(ui,onBack,'',pick.id);
+  });
   root.querySelector('#m354Guest')?.addEventListener('change',e=>same()?open(ui,onBack,'',e.target.value):ui.closeModal());
   root.querySelector('#m354Pick')?.addEventListener('submit',e=>{
    e.preventDefault();if(!same())return ui.closeModal();

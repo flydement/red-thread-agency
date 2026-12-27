@@ -459,6 +459,7 @@
     ['free','自由之夜','感情与夜晚',person,panel('A5Free'),'成人 自由模式',c=>c.adult],
     ['freeplay','自由场','感情与夜晚',person,panel('A5FreePlay'),'成人 匿名安全桌',c=>c.adult&&window.A5FreePlay.available()],
     ['mood','今日心情','感情与夜晚',person,panel('A5Mood'),'伴侣 感情',c=>c.adult&&window.A5Mood.available()],
+    ['adultdesk','成人安排台','感情与夜晚',person,body=>window.A5AdultDesk.render(body),'成人 安排台 意愿 收集 成就 约法 场所 事后',c=>c.adult&&window.A5AdultDesk.visible()],
     ['family','家庭协商台','感情与夜晚',office,body=>window.A5AdultDesk.renderOffice(body),'家庭 关系',()=>window.A5AdultDesk.officeVisible()],
     ['health','检查','系统工具',office,body=>window.R4Health.render(body),'诊断 数据'],
     ['graphics','画面','系统工具',both,graphics,'设置 画质 节能'],
