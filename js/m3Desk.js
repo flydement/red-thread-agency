@@ -490,12 +490,21 @@
       if(!groups.has(p.group))groups.set(p.group,[]);
       groups.get(p.group).push(p);
     }
+    const autoOn=Boolean(window.A5AutoPlay?.config?.(e)?.enabled||window.A5AutoPlay?.isIdleRunning?.());
+    const freeOn=Boolean(window.A5Free?.config?.(e)?.on);
+    const pinIds=['daily','autoplay','wallet','housing','career','free','legacy'];
+    const pins=pinIds.map(id=>tabs.find(p=>p.id===id)).filter(Boolean).slice(0,6);
+    const pinBtn=p=>{
+      const live=(p.id==='autoplay'&&autoOn)?' is-live':(p.id==='free'&&freeOn)?' is-live is-rose':'';
+      return `<button type="button" class="r4101-pin${live}" data-view-id="${p.id}" aria-pressed="${p===tab}">${esc(p.label)}</button>`;
+    };
     return `<nav class="r4101-launchpad" aria-label="个人功能导航">
       <details class="r4101-catalog"><summary><span class="r4101-current"><small>当前功能</small><strong>${esc(tab.label)}</strong></span><em>换功能</em></summary>
         <label class="r4101-search">查找功能<input type="search" data-r4101-find placeholder="例如：职业、预算、存档"></label>
         ${[...groups].map(([label,items])=>`<section data-r4101-section><h4>${label}</h4><div class="r4101-nav-grid">${items.map(p=>navButton(p,tab)).join('')}</div></section>`).join('')}
         <p data-r4101-no-match role="status" hidden>没有匹配的功能，请换个关键词。</p>
-      </details>${tab.id==='daily'?'':navButton(tabs[0],tab)}</nav>`;
+      </details>${tab.id==='daily'?'':navButton(tabs[0],tab)}
+      <div class="r4101-quick-pins" aria-label="高频直达">${pins.map(pinBtn).join('')}</div></nav>`;
   }
   function open(id='population') {
     window.A5View?.sync();

@@ -29,16 +29,60 @@
     if(!c)return ui.toast('请切换到成年个人身份。','warn');
     ui.openModal('<section id="county65" class="county65"></section>','n2-street-modal');
     const root=document.getElementById('county65');
+    function metrics(x){
+      const {e,s,a,p,r}=x;
+      const energy=Math.max(0,Math.min(100,Math.round(Number(N().getEnergy?.(a.id)??100))));
+      const rep=window.M3TownEffects?.reputation?.(e,a)||{name:'初出茅庐',score:0,progress:0};
+      const homes=(window.R4Housing?.read?.(p)?.mode==='own'?1:0)+(window.A5Rental?.read?.(p)?.length||0);
+      const shops=Object.keys(window.R4Enterprise?.read?.(p)||{}).length;
+      const ties=[['配偶',s.marriages],['交往',s.dating],['朋友',s.friends]].reduce((n,[kind,rows])=>n+list(rows).filter(row=>row&&!row.archived&&!row.pendingConfirmation&&!(kind==='配偶'&&e.isMarriageArchived?.(row))&&(row.male?.id===a.id||row.female?.id===a.id)).length,0);
+      const gen=window.A5Legacy?.config?.(p)?.gen||1;
+      const weather=e.getCurrentWeather?.()?.name||'晴';
+      const trend=window.M3TownEffects?.trend?.(e)?.tag||'';
+      return {energy,rep,homes,shops,ties,gen,weather,trend};
+    }
+    const badgeFor=(name,x)=>{
+      const {s,a,p,r}=x;
+      if(name==='街坊生活')return x.e.isSandbox()?'沙盒':s.countyAuto?'运行中':'已暂停';
+      if(name==='长久记忆')return list(p.keepsakes72).length+' 条';
+      if(name==='我的关系网')return metrics(x).ties+' 位';
+      if(name==='临江新闻')return r.join===x.day?'今日已参':'可参加';
+      if(name==='连锁经营')return '团队 '+Math.min(5,count(r.skill))+'/5';
+      if(name==='家庭成长与传承')return '笔记 '+count(r.lessons)+'/5';
+      if(name==='人生目标与结局'){
+        const done=endings.filter((_,i)=>Boolean(r.endings?.[i])).length;
+        return '已收录 '+done+'/'+endings.length;
+      }
+      return '';
+    };
     function draw(note=''){
       const x=context();if(!x||x.a.id!==c.a.id||x.s!==c.s)return;
+      const m=metrics(x),a=x.a;
       const expanded=[...root.querySelectorAll('details[open]')].map(d=>d.dataset.page);
-      root.innerHTML='<header><strong>临江生活簿 · '+esc(x.a.name)+'</strong><p>第 '+x.day+' 天 · 个人钱包 '+cash(x.p.personalBalance)+'</p></header>'+
-        '<p role="status">'+esc(note)+'</p><nav>'+button('legacy','传给下一代')+button('trip','出门旅行')+button('wallet','查流水')+button('growth','成长档案')+'</nav>'+
-        pages.map(([name,fn],i)=>'<details data-page="'+i+'" '+(expanded.includes(String(i))||(!note&&!i)?'open':'')+'><summary>'+name+'</summary>'+fn(x)+'</details>').join('');
+      const face=window.A5Free?.face?.(a)||'<i class="a5-seal" aria-hidden="true">'+esc((a.name||'我')[0])+'</i>';
+      const meta=[a.age+' 岁',a.edu,a.job].filter(Boolean).join(' · ');
+      root.innerHTML='<header class="c65-hero">'+
+          '<div class="c65-hero-main">'+face+'<div class="c65-hero-copy"><strong>'+esc(a.name)+(m.gen>1?'<span class="a5-legacy-gen">第 '+m.gen+' 代</span>':'')+'</strong><span class="c65-hero-meta">'+esc(meta)+'</span><span class="c65-hero-sub">第 '+x.day+' 天 · '+esc(m.weather)+(m.trend?' · '+esc(m.trend):'')+'</span></div></div>'+
+          '<div class="c65-hero-cash"><small>个人钱包</small><strong>'+cash(x.p.personalBalance)+'</strong></div>'+
+        '</header>'+
+        '<div class="c65-kpis">'+
+          '<button type="button" class="c65-kpi" data-county="daily"><small>当前精力</small><strong>'+m.energy+'<span>/100</span></strong><i class="c65-bar"><b style="width:'+m.energy+'%"></b></i></button>'+
+          '<button type="button" class="c65-kpi" data-county="trend"><small>个人口碑</small><strong>'+esc(m.rep.name)+'</strong><span class="c65-kpi-sub">'+m.rep.score+' 分</span></button>'+
+          '<button type="button" class="c65-kpi" data-county="housing"><small>房产与产业</small><strong>'+m.homes+' 房 · '+m.shops+' 店</strong><span class="c65-kpi-sub">查看资产</span></button>'+
+          '<button type="button" class="c65-kpi" data-county="growth"><small>已确认关系</small><strong>'+m.ties+' 位</strong><span class="c65-kpi-sub">成长档案</span></button>'+
+        '</div>'+
+        '<p role="status">'+esc(note)+'</p>'+
+        '<nav class="c65-nav" aria-label="生活簿快捷入口">'+
+          button('autoplay','全自动人生')+button('legacy','传给下一代')+button('trip','出门旅行')+button('wallet','钱包流水')+button('housing','房产生活')+button('growth','成长档案')+
+        '</nav>'+
+        pages.map(([name,fn],i)=>{
+          const badge=badgeFor(name,x);
+          return '<details class="c65-card" data-page="'+i+'" '+(expanded.includes(String(i))||(!note&&!i)?'open':'')+'><summary><span>'+name+'</span>'+(badge?'<em>'+esc(badge)+'</em>':'')+'</summary><div class="c65-card-body">'+fn(x)+'</div></details>';
+        }).join('');
       root.onclick=ev=>{
         const key=ev.target.closest('[data-county]')?.dataset.county;
         if(!key)return;
-        if(['trip','wallet','growth','legacy'].includes(key))return window.M3Desk.open(key);
+        if(['trip','wallet','growth','legacy','autoplay','housing','daily','trend'].includes(key))return window.M3Desk.open(key);
         const msg=act(x,key);if(root.isConnected)draw(msg||'请重新打开生活簿。');
       };
     }
@@ -168,8 +212,12 @@
     c.r.endings={...c.r.endings,[i]:c.day};
     return '已收录「'+name+'」，仍可继续生活。';
   }));
-  pages.push(['人生目标与结局',c=>endings.map(([name,hint,progress,need,text],i)=>
-    '<article><h4>'+name+'</h4>'+(c.r.endings?.[i]?'<p>第 '+count(c.r.endings[i])+' 天 · '+text+'</p>':
-      '<p>'+hint+' · '+Math.min(need,progress(c))+' / '+need+'</p>'+(progress(c)>=need?button('end'+i,'收录本章'):''))+'</article>').join('')]);
+  pages.push(['人生目标与结局',c=>'<div class="c65-endings">'+endings.map(([name,hint,progress,need,text],i)=>{
+    const done=Boolean(c.r.endings?.[i]),cur=Math.min(need,progress(c)),pct=Math.round((done?1:cur/need)*100);
+    return '<article class="c65-ending'+(done?' is-done':'')+'"><h4>'+name+(done?'<em>已收录</em>':'<em>'+cur+'/'+need+'</em>')+'</h4>'+
+      '<i class="c65-bar"><b style="width:'+pct+'%"></b></i>'+
+      (done?'<p>第 '+count(c.r.endings[i])+' 天 · '+text+'</p>':
+        '<p>'+hint+'</p>'+(cur>=need?button('end'+i,'收录本章'):''))+'</article>';
+  }).join('')+'</div>']);
   window.A5County={open,dawn,act,context};
 })();

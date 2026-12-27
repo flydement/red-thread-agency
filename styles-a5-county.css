@@ -1,14 +1,264 @@
-.county65{padding:clamp(10px,3vw,22px);line-height:1.65;overflow-wrap:anywhere;color:inherit}
-.county65 header{padding:14px 16px;border-left:4px solid #a33d32;background:#bc83451a;border-radius:8px}
-.county65 header strong{font:700 1.18rem serif}
-.county65 p{margin:6px 0}
-.county65 details{border-bottom:1px solid #b587554d;padding:8px 0}
-.county65 summary{cursor:pointer;font-weight:700;padding:10px 0}
-.county65 button{min-height:44px;white-space:normal;max-width:100%;margin:3px}
-.county65 nav{display:flex;flex-wrap:wrap}
-.county65 nav button{flex:1 1 80px}
-.county65 [role=status]:not(:empty){padding:8px;background:#62967822;border-radius:8px}
-.county65 summary{min-height:44px;box-sizing:border-box}
-.county65 article{padding:8px 12px;margin:0 0 8px;border:1px solid #b587554d;border-radius:8px}
-.county65 article h4{margin:0}
-.county65 article p{margin:2px 0 0}
+.county65 {
+  padding: clamp(10px, 2.6vw, 20px);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: #2b1d15;
+  display: grid;
+  gap: 12px;
+}
+.county65 .c65-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1a4742 0%, #245c54 62%, #2f6c61 100%);
+  color: #fffaf0;
+  box-shadow: 0 4px 14px rgba(22, 63, 60, 0.18);
+}
+.county65 .c65-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.county65 .c65-hero-main img,
+.county65 .c65-hero-main svg,
+.county65 .c65-hero-main .a5-seal {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex: none;
+  border: 2px solid rgba(255, 237, 195, 0.7);
+  background: #fff8eb;
+  object-fit: cover;
+}
+.county65 .c65-hero-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.county65 .c65-hero-copy strong {
+  font: 700 1.15rem/1.3 serif;
+  color: #fffdf6;
+}
+.county65 .c65-hero-meta {
+  font-size: 13px;
+  color: #d7ebe3;
+}
+.county65 .c65-hero-sub {
+  font-size: 12px;
+  color: #f6ddb0;
+}
+.county65 .c65-hero-cash {
+  text-align: right;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 250, 240, 0.12);
+  border: 1px solid rgba(255, 237, 195, 0.25);
+  min-width: 112px;
+}
+.county65 .c65-hero-cash small {
+  display: block;
+  font-size: 11px;
+  color: #d7ebe3;
+}
+.county65 .c65-hero-cash strong {
+  font-size: 1.05rem;
+  color: #ffedc3;
+  letter-spacing: 0.02em;
+}
+.county65 .c65-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.county65 .c65-kpi {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid #dfd3bd;
+  background: #fffcf6;
+  color: #2b1d15;
+  cursor: pointer;
+  min-height: 44px;
+  margin: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.county65 .c65-kpi small {
+  font-size: 11px;
+  color: #7c6756;
+  font-weight: 600;
+}
+.county65 .c65-kpi strong {
+  font-size: 15px;
+  color: #1a4742;
+  line-height: 1.3;
+}
+.county65 .c65-kpi strong span {
+  font-size: 11px;
+  font-weight: 500;
+  color: #7c6756;
+}
+.county65 .c65-kpi-sub {
+  font-size: 11px;
+  color: #8c5a3c;
+}
+.county65 .c65-bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: #eadfce;
+  overflow: hidden;
+  margin-top: 2px;
+}
+.county65 .c65-bar b {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #277364, #4ca88f);
+}
+.county65 .c65-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.county65 .c65-nav button {
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+  max-width: 100%;
+}
+.county65 [role="status"]:not(:empty) {
+  padding: 9px 12px;
+  background: #e2f1ec;
+  color: #19483e;
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 0;
+}
+.county65 [role="status"]:empty {
+  display: none;
+}
+.county65 .c65-card {
+  border: 1px solid #dfd3bd;
+  border-radius: 12px;
+  background: #fffdf8;
+  overflow: hidden;
+}
+.county65 .c65-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  color: #2b1d15;
+  padding: 11px 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+  list-style: none;
+}
+.county65 .c65-card summary::-webkit-details-marker {
+  display: none;
+}
+.county65 .c65-card[open] summary {
+  background: #f8f1e4;
+  border-bottom: 1px solid #eadfce;
+}
+.county65 .c65-card summary em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #efe5d3;
+  color: #6b4831;
+}
+.county65 .c65-card-body {
+  padding: 10px 14px 12px;
+  font-size: 13.5px;
+}
+.county65 .c65-card-body p {
+  margin: 5px 0;
+}
+.county65 .c65-card-body button {
+  min-height: 40px;
+  margin: 4px 4px 2px 0;
+}
+.county65 .c65-endings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.county65 .c65-ending {
+  padding: 10px 12px;
+  margin: 0;
+  border: 1px solid #e3d6bf;
+  border-radius: 10px;
+  background: #fffaf0;
+  display: grid;
+  gap: 5px;
+}
+.county65 .c65-ending.is-done {
+  border-color: #9bc5b5;
+  background: #f1f8f5;
+}
+.county65 .c65-ending h4 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 14px;
+  color: #2b1d15;
+}
+.county65 .c65-ending h4 em {
+  font-style: normal;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eadcc5;
+  color: #7a2a22;
+}
+.county65 .c65-ending.is-done h4 em {
+  background: #d2ebe2;
+  color: #1b5446;
+}
+.county65 .c65-ending p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #5e4b3c;
+}
+@media (hover: hover) {
+  .county65 .c65-kpi:hover {
+    border-color: #277364;
+    box-shadow: 0 3px 10px rgba(26, 71, 66, 0.12);
+    transform: translateY(-1px);
+  }
+}
+@media (max-width: 560px) {
+  .county65 .c65-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .county65 .c65-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .county65 .c65-endings {
+    grid-template-columns: 1fr;
+  }
+  .county65 .c65-hero-cash {
+    text-align: left;
+    width: 100%;
+  }
+}

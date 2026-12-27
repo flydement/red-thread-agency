@@ -502,6 +502,18 @@ body {
   #a5MiniBar button {padding-inline:7px}
   #a5MiniBar strong {font-size:12px}
 }
+/* 时段光影氛围：上午青瓷晨光 / 下午暖阳琥珀 / 夜晚深黛华灯 */
+.top-bar {transition:background .35s ease,box-shadow .35s ease}
+body {transition:background-color .35s ease}
+body[data-a5-light="1"] {background:radial-gradient(ellipse at top right,#ffdcb066,transparent 65%),#ece4d4}
+body[data-a5-light="1"] .top-bar {background:radial-gradient(ellipse at 82% -35%,#5a6b48,transparent 62%),#1e3e38;box-shadow:0 3px 14px rgba(90,62,24,.18)}
+body[data-a5-light="2"] {background:radial-gradient(ellipse at top left,#2d385c24,transparent 65%),#e2dfd8}
+body[data-a5-light="2"] .top-bar {background:radial-gradient(ellipse at 82% -35%,#3f3a70,transparent 62%),#192038;box-shadow:0 3px 16px rgba(18,22,48,.28)}
+.top-bar .metric-item {border-radius:10px;transition:background .18s ease}
+@media(hover:hover) {
+  .top-bar .metric-item:hover {background:rgba(255,250,240,.08)}
+  .top-bar #n2ActorButton:hover,.top-bar #pauseOrdersBtn:hover {background:rgba(255,250,240,.16);border-color:rgba(255,245,220,.45)}
+}
 @media(prefers-reduced-motion:reduce) {
-  .top-bar *, .world-panel *, .desk-tabs * {transition:none!important}
+  .top-bar, body, .top-bar *, .world-panel *, .desk-tabs * {transition:none!important}
 }
