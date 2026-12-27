@@ -332,16 +332,17 @@
   function supported(){try{const c=document.createElement('canvas'),g=c.getContext('webgl2');g?.getExtension('WEBGL_lose_context')?.loseContext();return Boolean(g);}catch{return false;}}
   function controls(){
     if(!bar)return;const v=view(),on=Boolean(v),live=Boolean(v?.active);
-    const b=knob;b.setAttribute('aria-pressed',on);b.disabled=busy;b.textContent=busy?'打开中…':on?'回到 2D':'3D 试玩';b.title=on&&!live?'这个街区暂时只有 2D':'';
+    const b=knob;b.setAttribute('aria-pressed',on);b.disabled=busy;b.textContent=busy?'打开中…':on?(live?'回到 2D':'3D 待命'):'3D 试玩';b.title=on&&!live?'这个街区暂时只有 2D，切回地图或事务所后自动恢复 3D':'';
     bar.hidden=!live;
   }
   function stop(){const w=world(),v=view();if(v){w.view3d=null;v.dispose();w.hoverEntity=null;}controls();}
   function fallback(msg){keep(false);setTimeout(()=>{stop();say(msg,'warn');});}
   async function start(){
     if(busy||view())return true;
+    const w0=world();if(!w0)return false;
     if(!supported()){keep(false);say('这台设备打不开 3D，继续用 2D。','warn');return false;}
     busy=true;controls();
-    try{T=await (loading||=import(LIB));const w=world();w.view3d=new View(w);keep(true);return true;}
+    try{T=await (loading||=import(LIB));const w=world();if(!w)return false;w.view3d=new View(w);keep(true);return true;}
     catch(e){loading=null;console.warn('3D view unavailable',e);keep(false);say('3D 没有加载成功，继续用 2D。','warn');return false;}
     finally{busy=false;controls();}
   }
@@ -349,7 +350,7 @@
   function mount(){
     const stage=document.getElementById('canvasStage');if(!stage||bar)return;
     bar=document.createElement('div');bar.className='a5-3d-bar';bar.hidden=true;bar.setAttribute('role','group');bar.setAttribute('aria-label','镜头');
-    bar.innerHTML=[['left','向左转镜头','↺'],['right','向右转镜头','↻'],['in','拉近','＋'],['out','拉远','－'],['reset','镜头复位','复位']].map(([k,l,t])=>'<button type="button" data-3d-cam="'+k+'" aria-label="'+l+'" title="'+l+'">'+t+'</button>').join('');
+    bar.innerHTML=[['left','向左转镜头 (Q)','↺'],['right','向右转镜头 (E)','↻'],['in','拉近','＋'],['out','拉远','－'],['reset','镜头复位 (R/双击)','复位']].map(([k,l,t])=>'<button type="button" data-3d-cam="'+k+'" aria-label="'+l+'" title="'+l+'">'+t+'</button>').join('');
     stage.append(bar);
     // 开关放在画面外：2D 地图铺满街区，压在上面会挡住点选。
     knob=document.createElement('button');knob.type='button';knob.className='seg-btn a5-3d-toggle';knob.dataset['3dToggle']='';knob.textContent='3D 试玩';knob.setAttribute('aria-pressed','false');knob.onclick=()=>toggle();
@@ -357,6 +358,15 @@
     bar.addEventListener('click',e=>{
       const k=e.target.closest('[data-3d-cam]')?.dataset['3dCam'],v=view();if(!k||!v)return;
       ({left:()=>v.turn(-.35),right:()=>v.turn(.35),in:()=>v.zoom(1.25),out:()=>v.zoom(.8),reset:()=>v.reset()})[k]();
+    });
+    document.addEventListener('keydown',e=>{
+      const v=view();if(!v?.active||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+      if(e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+      if(document.querySelector('dialog[open],.modal-overlay:not(.is-hidden),.encounter-drawer:not(.is-hidden)'))return;
+      const k=e.key.toLowerCase();
+      if(k==='q'){e.preventDefault();v.turn(-.28);}
+      else if(k==='e'){e.preventDefault();v.turn(.28);}
+      else if(k==='r'){e.preventDefault();v.reset();}
     });
     if(saved()){const wait=()=>window.GameUI?.world?start():setTimeout(wait,120);wait();}
   }

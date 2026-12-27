@@ -777,8 +777,8 @@
       <div class="r486-row"><label>个人策略 <select data-plan>${[...Object.keys(presets),'自定义'].map(k=>`<option ${k===c.strategy?'selected':''}>${k}</option>`).join('')}</select></label>
       <p class="item-desc">保守留 ¥3000，暂停进修、家具和恋爱。均衡留 ¥1000。仅积极策略默认开启婚育与离婚，留 ¥500。</p>
       <label><input type="checkbox" data-auto-opt="pauseMajor" ${c.pauseMajor?'checked':''}> 结婚、备孕或离婚后暂停推进</label>
-      <details><summary>最近 30 份日报 · 托管累计钱包净变动 ¥${c.net}</summary>
-      ${c.reports.map(r=>`<details><summary>第 ${esc(String(r.day))} 天 · ¥${esc(String(r.delta))}</summary>${r.lines.map(x=>'<p>'+esc(String(x))+'</p>').join('')}</details>`).join('')||'暂无日报'}</details></div>
+      ${(() => { const fmtS = n => (n < 0 ? '-¥' : n > 0 ? '+¥' : '¥') + Math.abs(Number(n) || 0).toLocaleString('zh-CN'); return `<details><summary>最近 30 份日报 · 托管累计钱包净变动 ${fmtS(c.net)}</summary>
+      ${c.reports.map(r=>`<details><summary>第 ${esc(String(r.day))} 天 · ${esc(fmtS(r.delta))}</summary>${r.lines.map(x=>'<p>'+esc(String(x))+'</p>').join('')}</details>`).join('')||'暂无日报'}</details>`; })()}</div>
       <p class="item-desc">开启后自动推进天数并弹出可拖动悬浮框，随时一键暂停、继续或调速。</p>
       ${note ? `<p class="item-desc" role="status" data-auto-msg style="color:var(--accent-jade,#2d785a);font-weight:600">${esc(note)}</p>` : '<p class="item-desc" role="status" data-auto-msg hidden></p>'}
       <div class="r486-row r491-identity">
@@ -794,7 +794,8 @@
           <button type="button" class="btn-subtle" data-auto-today>立即执行今日托管</button>
           <button type="button" class="btn-subtle" data-auto-days="7">自动玩 7 天</button>
           <button type="button" class="btn-subtle" data-auto-days="30">自动玩 30 天</button>
-          <button type="button" class="btn-subtle" data-auto-days="90">自动玩 90 天</button>\n          <button type="button" class="btn-subtle" data-auto-days="360">自动玩 1 年</button>
+          <button type="button" class="btn-subtle" data-auto-days="90">自动玩 90 天</button>
+          <button type="button" class="btn-subtle" data-auto-days="360">自动玩 1 年</button>
         </div>
       </div>
       <div class="r486-row">
@@ -882,10 +883,17 @@
     });
     for (const btn of body.querySelectorAll('[data-auto-days]')) {
       btn.addEventListener('click', async () => {
-        if (!valid()) return;
+        if (!valid() || btn.disabled) return;
         stopIdle();
-        btn.disabled = true;
-        const r = await playWithProgress(Number(btn.dataset.autoDays), e);
+        const batchBtns = [...body.querySelectorAll('[data-auto-days],[data-auto-today]')];
+        for (const b of batchBtns) b.disabled = true;
+        let r;
+        try {
+          r = await playWithProgress(Number(btn.dataset.autoDays), e);
+        } finally {
+          for (const b of batchBtns) if (b.isConnected) b.disabled = false;
+        }
+        if (!r) return;
         ui.world?.rebuildEntities();
         syncFloat();
         ui.toast?.(r.msg, r.ok ? 'jade' : 'warn');
