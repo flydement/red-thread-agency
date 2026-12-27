@@ -175,17 +175,52 @@
    return ok(kind==='open'?'今日营业完成，个人钱包已结算营业净收入。':kind==='auto'?(b.auto.on?'已开启自动经营，每天结束时自动补货和营业。':'已关闭自动经营。'):'经营操作已保存。');
   },'存档未写入，本次产业操作及钱包均未改变。');
  }
- function render(body,ui,selection){
-  const ctx=context();if(!ctx.valid())return;
-  const e=E(),s=e.state,p=N().profile(ctx.id),all=read(p);
-  const chosen=keyOK(selection)?selection:Object.keys(catalog)[0],d=catalog[chosen],b=all[chosen],f=b?forecast(chosen,b,e,p):null,hold=reserve(all),insight=b?analysis(chosen,b,f):null,settled=b?.lastDay===s.day?b.rows.find(r=>r.day===s.day):null,plan=b?planning(chosen,b,e,p):null;
-  const button=(kind,label,disabled=false,num)=>`<button type="button" class="btn-subtle" data-r487-action="${kind}" ${num?'data-qty="'+num+'"':''} ${disabled?'disabled':''}>${label}</button>`;
-  const selectedDay=s.day;
-  body.innerHTML=`<section class="r487-enterprise"><h3>个人产业 · ${ui.escapeAttr(N().actor().name)}</h3>
-   <p>个人钱包 <strong>${cash(p.personalBalance)}</strong> · 已拥有 ${Object.keys(all).length}/3</p>
-   <p class="item-desc">各产业每天营业一次，可以手动，也可以开启自动经营；不会借款。进货、聘用及升级需支付费用；营业按库存实际卖出，先预留工资，流水只记营业净收入。不开店当天不支付帮工工资。市集订单独立计入营业额。</p><button type="button" class="btn-subtle" data-r489-market>查看今日市集订单</button>
-   ${Object.keys(all).length>1?`<div class="a5e-overview" aria-label="各店今日情况">${Object.entries(all).map(([k,x])=>{const row=x.rows.find(r=>r.day===s.day);return `<div><strong>${catalog[k].name}</strong><span>${row?'今日净入账 '+cash(row.net):x.stock?'今天还没营业':'缺货'} · 库存 ${x.stock}${x.auto.on?' · 自动':''}</span></div>`;}).join('')}</div>`:''}
-   <div class="r487-chips">${Object.entries(catalog).map(([k,x])=>`<button class="btn-subtle" type="button" data-r487-select="${k}" aria-pressed="${k===chosen}">${x.name}${all[k]?' ✓':''}</button>`).join('')}</div>
+  function openAll(ctx,expectedDay){
+   if(!ctx?.valid())return fail('角色或存档已切换。');
+   const e=E(),s=e.state,id=ctx.id;
+   if(!validDay(s.day)||expectedDay!==s.day)return fail('日期已变更，请重新打开经营面板。');
+   const p=N().profile(id),all=read(p);
+   return window.M3VenueInvites.saveAction(e,()=>{
+    if(!ctx.valid())return fail('角色或存档已切换。');
+    let opened=0,restocked=0,netTotal=0,spentTotal=0;
+    for(const [k,b] of Object.entries(all)){
+     if(b.lastDay!==null&&b.lastDay>=s.day)continue;
+     const d=catalog[k];
+     if(!b.staff&&s.currentScene!==d.scene)continue;
+     const f0=forecast(k,b,e,p),ins=analysis(k,b,f0);
+     if(ins.restock>0){
+      const buyQty=Math.min(ins.restock,affordable(d,b,Math.max(0,N().balance(id,'personal')-f0.wages)));
+      if(buyQty>0){
+       const cost=goods(d,b,buyQty);
+       if(N().pay(cost,id,{source:'personal',ledger:'enterprise_cost'})){
+        b.stock+=buyQty;b.invested=Math.min(1e9,b.invested+cost);restocked+=buyQty;spentTotal+=cost;
+       }
+      }
+     }
+     if(!b.stock)continue;
+     const f=forecast(k,b,e,p);
+     const err=settle(b,f,id,s.day);
+     if(!err){opened++;netTotal+=f.net;}
+    }
+    if(!opened)return fail('当前没有可直接营业的店铺（请检查库存、帮工或余额）。');
+    p.r4Enterprise87=all;
+    const netText=(netTotal>=0?'+':'−')+cash(Math.abs(netTotal));
+    return ok('已一键营业 '+opened+' 家店'+(restocked?'（补货 '+restocked+' 件，花费 '+cash(spentTotal)+'）':'')+'，营业净入账 '+netText+'。');
+   },'存档未写入，本次批量营业及钱包均未改变。');
+  }
+  function render(body,ui,selection){
+   const ctx=context();if(!ctx.valid())return;
+   const e=E(),s=e.state,p=N().profile(ctx.id),all=read(p);
+   const chosen=keyOK(selection)?selection:Object.keys(catalog)[0],d=catalog[chosen],b=all[chosen],f=b?forecast(chosen,b,e,p):null,hold=reserve(all),insight=b?analysis(chosen,b,f):null,settled=b?.lastDay===s.day?b.rows.find(r=>r.day===s.day):null,plan=b?planning(chosen,b,e,p):null;
+   const button=(kind,label,disabled=false,num)=>`<button type="button" class="btn-subtle" data-r487-action="${kind}" ${num?'data-qty="'+num+'"':''} ${disabled?'disabled':''}>${label}</button>`;
+   const selectedDay=s.day;
+   const openableCount=Object.entries(all).filter(([k,x])=>(x.lastDay===null||x.lastDay<s.day)&&(x.staff>0||s.currentScene===catalog[k].scene)).length;
+   body.innerHTML=`<section class="r487-enterprise"><h3>个人产业 · ${ui.escapeAttr(N().actor().name)}</h3>
+    <p>个人钱包 <strong>${cash(p.personalBalance)}</strong> · 已拥有 ${Object.keys(all).length}/3</p>
+    <p class="item-desc">各产业每天营业一次，可以手动，也可以开启自动经营；不会借款。进货、聘用及升级需支付费用；营业按库存实际卖出，先预留工资，流水只记营业净收入。不开店当天不支付帮工工资。市集订单独立计入营业额。</p>
+    <div class="a5e-top-actions"><button type="button" class="btn-subtle" data-r489-market>查看今日市集订单</button>${openableCount>=2?`<button type="button" class="btn-primary" data-r487-open-all>一键补货并营业 (${openableCount} 家)</button>`:''}</div>
+    ${Object.keys(all).length>1?`<div class="a5e-overview" aria-label="各店今日情况">${Object.entries(all).map(([k,x])=>{const row=x.rows.find(r=>r.day===s.day);const tag=row?'已结算':x.stock?'待营业':'缺货';const cls=row?'is-done':x.stock?'is-ready':'is-low';return `<button type="button" class="a5e-ov-card${k===chosen?' is-active':''}" data-r487-select="${k}"><strong>${catalog[k].name}<em class="a5e-ov-tag ${cls}">${tag}</em></strong><span>${row?'净入账 '+cash(row.net):'库存 '+x.stock+'/'+catalog[k].capacity*x.level}${x.auto.on?' · 自动':''}</span></button>`;}).join('')}</div>`:''}
+    <div class="r487-chips">${Object.entries(catalog).map(([k,x])=>`<button class="btn-subtle" type="button" data-r487-select="${k}" aria-pressed="${k===chosen}">${x.name}${all[k]?' ✓':''}</button>`).join('')}</div>
    <article class="r487-card"><h4>${d.name}</h4><p class="item-desc">街区：${ui.escapeAttr(GAME_CONFIG.SCENES[d.scene]?.shortName||d.scene)} · 进货 ${cash(d.unit)}/件${b?.duty.buyer?'（采购员八五折）':''} · 售价 ${cash(d.sale)}/件 · ${['上午','下午','晚上'][d.peak]}客流更好。</p>
    ${!b?`<p>购置费用 <strong>${cash(d.price)}</strong> · 初始库存0，无雇员</p>${button('buy','购买产业 '+cash(d.price),p.personalBalance<d.price)}`:
    `<div class="r491-identity"><strong>${d.name} · ${settled?'今日已结算':'尚未营业'}</strong><progress value="${b.stock}" max="${d.capacity*b.level}" aria-label="库存占用"></progress><small>库存 ${b.stock}/${d.capacity*b.level} · 参考库存成本 ${cash(insight.stockValue)}</small></div><div class="r487-metrics"><div>等级 <strong>${b.level}/3</strong></div><div>库存 <strong>${b.stock}/${d.capacity*b.level}</strong></div><div>帮工 <strong>${b.staff}/3</strong></div></div>
@@ -243,11 +278,17 @@
    if(!body.isConnected||!ctx.valid())return;
    const r=action(ctx,chosen,'keep',Number(keep.value),selectedDay);ui.toast(r.msg,r.ok?'ok':'warn');render(body,ui,chosen);
   };
+  body.querySelector('[data-r487-open-all]')?.addEventListener('click',()=>{
+   if(!body.isConnected||!ctx.valid())return;
+   const r=openAll(ctx,selectedDay);
+   ui.toast(r.msg,r.ok?'jade':'warn');
+   if(r.ok||s.day!==selectedDay){ui.renderAll();render(body,ui,chosen);}
+  });
   for(const btn of body.querySelectorAll('[data-r487-action]'))btn.onclick=()=>{
    if(!body.isConnected||!ctx.valid())return;
    const kind=btn.dataset.r487Action,qty=Number(btn.dataset.qty),r=action(ctx,chosen,kind,qty,selectedDay);
    ui.toast(r.msg,r.ok?'ok':'warn');if(r.ok||s.day!==selectedDay)render(body,ui,chosen);
   };
  }
- window.R4Enterprise={catalog,read,reserve,goods,front,forecast,analysis,planning,context,action,autoDay,render};
+ window.R4Enterprise={catalog,read,reserve,goods,front,forecast,analysis,planning,context,action,openAll,autoDay,render};
 })();

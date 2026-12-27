@@ -43,6 +43,22 @@
    const r=edit();r.exploration={...validRecord(r,'exploration'),[id]:S().day};return good('已领取 '+m.reward+' 元探索奖励。');
   });
  });
+ register('claim-explore-all',()=>{
+  const a=current();if(!a)return bad('请选择居民。');
+  const p=T().progress(),claims=validRecord(read(),'exploration');
+  const ready=milestones.filter(m=>!claims[m.id]&&p[m.field]>=m.goal);
+  if(!ready.length)return bad('当前没有可领取的探索奖励。');
+  return transact(()=>{
+   let total=0,n=0;const next={...validRecord(edit(),'exploration')};
+   for(const m of ready){
+    if(!N().credit(m.reward,a.id,{source:'personal',ledger:'town'}))break;
+    next[m.id]=S().day;total+=m.reward;n++;
+   }
+   if(!n)return bad('个人钱包无法收款。');
+   edit().exploration=next;
+   return good('已一键领取 '+n+' 项探索奖励，共 ¥'+total.toLocaleString('zh-CN')+'。');
+  });
+ });
  register('visit-scene',id=>{
   if(!current()||!Object.hasOwn(scenes(),id))return bad('街区无法访问。');
   // Navigation itself uses the existing game route and restrictions.
@@ -53,7 +69,10 @@
  add('街区探索与盖章',()=>{
   if(!current())return '<p>请切换到居民，使用该居民的真实街区访问和盖章记录。</p>';
   const p=T().progress(),claims=validRecord(read(),'exploration');
-  return `<div class="r4101-town-progress"><div><strong>探访 ${p.visited}/${p.total}</strong><progress max="${Math.max(1,p.total)}" value="${p.visited}"></progress></div><div><strong>印章 ${p.stamps}/${p.total}</strong><progress max="${Math.max(1,p.total)}" value="${p.stamps}"></progress></div></div><div class="r4-town-list">`+milestones.filter((m,i)=>claims[m.id]?false:p[m.field]>=m.goal||milestones.find(x=>x.field===m.field&&!claims[x.id]&&p[x.field]<x.goal)===m).map(m=>`<div class="r4-town-row"><span>${title(m)} · ¥${m.reward}</span>${btn(claims[m.id]?'已领取':p[m.field]>=m.goal?'领取':'未达成','claim-explore|'+m.id,!!claims[m.id]||p[m.field]<m.goal,claims[m.id]?'奖励已领取':'还差 '+Math.max(0,m.goal-p[m.field])+' 个街区')}</div>`).join('')+
+  const vPct=Math.round(p.visited/Math.max(1,p.total)*100),sPct=Math.round(p.stamps/Math.max(1,p.total)*100);
+  const ready=milestones.filter(m=>!claims[m.id]&&p[m.field]>=m.goal),readySum=ready.reduce((acc,m)=>acc+m.reward,0);
+  const batchBtn=ready.length>=2?`<div class="r4-town-batch"><button type="button" class="btn-primary r4-town-button" data-town-action="claim-explore-all">一键领完 ${ready.length} 项探索奖励 · ¥${readySum.toLocaleString('zh-CN')}</button></div>`:'';
+  return `<div class="r4101-town-progress"><div><strong>探访 ${p.visited}/${p.total} <em>${vPct}%</em></strong><progress max="${Math.max(1,p.total)}" value="${p.visited}"></progress></div><div><strong>印章 ${p.stamps}/${p.total} <em>${sPct}%</em></strong><progress max="${Math.max(1,p.total)}" value="${p.stamps}"></progress></div></div>${batchBtn}<div class="r4-town-list">`+milestones.filter((m,i)=>claims[m.id]?false:p[m.field]>=m.goal||milestones.find(x=>x.field===m.field&&!claims[x.id]&&p[x.field]<x.goal)===m).map(m=>`<div class="r4-town-row${!claims[m.id]&&p[m.field]>=m.goal?' is-ready':''}"><span>${title(m)} · ¥${m.reward}</span>${btn(claims[m.id]?'已领取':p[m.field]>=m.goal?'领取':'未达成','claim-explore|'+m.id,!!claims[m.id]||p[m.field]<m.goal,claims[m.id]?'奖励已领取':'还差 '+Math.max(0,m.goal-p[m.field])+' 个街区')}</div>`).join('')+
     '</div><p>已领取 '+milestones.filter(m=>claims[m.id]).length+' / '+milestones.length+' 项探索奖励，这里只列可领取的和下一个目标。</p><h4>街区目录</h4><div class="r4101-street-filters"><label>搜索街区<input type="search" data-town-scene-query placeholder="输入街区名称"></label><label>探索状态<select data-town-scene-status><option value="">全部</option><option value="unvisited">未探访</option><option value="visited">已探访</option><option value="unstamped">未盖章</option><option value="stamped">已盖章</option></select></label></div><p data-town-scene-count role="status"></p><div class="r4-town-list">'+Object.entries(scenes()).map(([id,sc])=>{const r=T().read(id),familiarity=Math.max(0,Math.min(100,Math.round(Number(r.familiarity)||0)));return `<div class="r4-town-row r4101-town-scene" data-town-scene-row data-scene-name="${esc([sc.name,sc.shortName].filter(Boolean).join(' '))}" data-visited="${!!r.visited}" data-stamped="${!!r.stamp}"><span><strong>${esc(sc.shortName||sc.name)}</strong><small>${r.visited?'已探访':'未探访'} · ${r.stamp?'已盖章':'未盖章'}</small><small>熟悉度 ${familiarity}/100</small><progress max="100" value="${familiarity}" aria-label="街区熟悉度"></progress></span>${btn('前往','visit-scene|'+id,N().isNearDeath?.(actorId()),'当前无法出行，请先就医')}</div>`;}).join('')+'</div><button type="button" class="btn-subtle" data-town-scene-all hidden></button>';
  });
  const festivals=[

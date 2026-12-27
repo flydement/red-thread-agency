@@ -392,6 +392,20 @@ select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!imp
 .r484-kind.is-love{background:#f9dce3;color:#8e223d}
 .r484-kind.is-trip,.r484-kind.is-week,.r484-kind.is-project{background:#d9ece7;color:#195446}
 .r484-kind.is-career,.r484-kind.is-enterprise,.r484-kind.is-market{background:#dfe8f7;color:#24487a}
+.a5e-top-actions{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.a5e-top-actions button{min-height:40px;border-radius:10px}
+.a5e-ov-card{display:grid;gap:3px;text-align:left;padding:9px 11px;border-radius:10px;border:1px solid #dfd3bd;background:#fffdf8;color:#2e2219;cursor:pointer;transition:border-color .14s ease,box-shadow .14s ease}
+.a5e-ov-card.is-active{border-color:#1f5c54;background:#f2faf7;box-shadow:0 2px 8px rgba(31,92,84,.12)}
+.a5e-ov-card strong{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13.5px}
+.a5e-ov-card span{font-size:12px;color:#6c5746}
+.a5e-ov-tag{font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}
+.a5e-ov-tag.is-done{background:#d7efe6;color:#185545}
+.a5e-ov-tag.is-ready{background:#f5e5c4;color:#7a4612}
+.a5e-ov-tag.is-low{background:#f7dedb;color:#8f2b24}
+.r4-town-batch{margin:8px 0}
+.r4-town-batch button{width:100%;min-height:42px;border-radius:10px}
+.r4-town-row.is-ready{background:#f3faf7;border-color:#9bc5b5}
+.r4101-town-progress strong em{font-style:normal;font-size:12px;font-weight:700;color:#205d55;margin-left:4px}
 .a5-prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:10px 0}.a5-prints figure{display:grid;gap:6px;margin:0;padding:8px 8px 10px;background:#fffdf8;border:1px solid #e3d2b4;border-radius:6px;box-shadow:0 2px 6px rgba(60,30,20,.12)}
 .a5-print{display:block;width:100%;height:auto;border-radius:3px}.a5-prints figcaption strong,.a5-prints figcaption small{display:block;color:#2c1a12}.a5-prints figcaption small{color:#6b5140;font-size:12px}.a5-prints button{min-height:44px}
 .a5-tg-list .a5-cruise-guest{justify-content:flex-start;min-height:64px}.a5-tg-list .a5-cruise-guest small{display:block;max-width:none;margin-top:2px}
