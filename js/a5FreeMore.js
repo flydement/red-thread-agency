@@ -221,36 +221,39 @@
   function panel(core,c,play,st,esc){
     if(isFar(play))return far.panel(core,c,play,st,esc);
     const m=st.more||{},used=c.r.intimateDay===c.day,ids=m.ids||[],picks=m.picks||[],n=picks.length,E=t=>esc(t);
+    const dots=(doneCount,total,lbl)=>'<div class="a5-step-dots" aria-label="'+lbl+'" style="margin-bottom:6px">'+Array.from({length:total},(_,i)=>'<span class="'+(i<doneCount?'is-done':i===doneCount?'is-now':'')+'">'+(i+1)+'</span>').join('')+'</div>';
     if(['dare','role','blind'].includes(play)&&!m.on){
       const need=play==='blind'?2:1,short=st.ids.length<need?'再选 '+(need-st.ids.length)+' 位':'';
       if(play!=='role')return list(btn('start','','开始',short||PLAYS[play].note,Boolean(short)));
-      const script=SCRIPTS[m.script]?m.script:'reunion',limit=LIMITS[m.limit]?m.limit:'talk',seen=scripts(c);
-      return core.seg('data-more-set="script"','剧本 · 演过 '+seen.length+' / '+Object.keys(SCRIPTS).length,Object.entries(SCRIPTS).map(([k,s])=>[k,s.name+(seen.includes(k)?'（演过）':''),s.set]),script,esc)+
+      const script=SCRIPTS[m.script]?m.script:'reunion',limit=LIMITS[m.limit]?m.limit:'talk',seen=scripts(c),scriptTotal=Object.keys(SCRIPTS).length,scriptPct=Math.round(seen.length*100/scriptTotal);
+      return '<div class="a5m-prog" style="margin-bottom:8px"><div class="a5m-prog-head"><span>剧本收集 · 已演 '+seen.length+' / '+scriptTotal+' 部</span><strong>'+scriptPct+'%</strong></div><i role="presentation"><b style="width:'+scriptPct+'%"></b></i></div>'+
+        core.seg('data-more-set="script"','选择剧本',Object.entries(SCRIPTS).map(([k,s])=>[k,s.name+(seen.includes(k)?'（演过）':''),s.set]),script,esc)+
         core.seg('data-more-set="limit"','说好界限',Object.entries(LIMITS),limit,esc)+list(btn('start','','对好台词，开始',short||'三段戏，随时可以喊停',Boolean(short)));
     }
     if(play==='dare'){
       const rs=dareRounds(c,ids);
-      if(n===5){const heat=picks.filter((k,i)=>dareHit(rs[i],k)).length;return tip('合拍 '+heat+' / 5 轮')+farewell(heat>=DARE_NEED,used,'最后一张牌翻完，没有人想先走。','今晚聊得不错，不过也就到这里了。');}
+      if(n===5){const heat=picks.filter((k,i)=>dareHit(rs[i],k)).length;return dots(5,5,'五轮进度')+tip('合拍 '+heat+' / 5 轮')+farewell(heat>=DARE_NEED,used,'最后一张牌翻完，没有人想先走。','今晚聊得不错，不过也就到这里了。');}
       const r=rs[n];
-      return tip('第 '+(n+1)+' / 5 轮'+(r.own?' · 轮到你':' · 轮到'+E(name(r.x))))+line(E(r.hint))+list(btn('pick','truth',DARE_PICKS.truth,r.truth)+btn('pick','dare',DARE_PICKS.dare,r.dare)+btn('pick','pass',DARE_PICKS.pass,'谁都可以跳过'));
+      return dots(n,5,'五轮进度')+tip('第 '+(n+1)+' / 5 轮'+(r.own?' · 轮到你':' · 轮到'+E(name(r.x))))+line(E(r.hint))+list(btn('pick','truth',DARE_PICKS.truth,r.truth)+btn('pick','dare',DARE_PICKS.dare,r.dare)+btn('pick','pass',DARE_PICKS.pass,'谁都可以跳过'));
     }
     if(play==='role'){
       const s=SCRIPTS[m.script];
-      if(n===3){const hits=picks.filter((k,i)=>k===s.beats[i][2]).length;return tip('对上了 '+hits+' / 3 段')+(m.limit==='stay'?farewell(hits>=2,used,'戏已经演完了，两个人都还没有出戏。','两个人都笑场了，今晚就当排练。'):line(hits>=2?'演得真像那么回事。':'两个人都笑场了，今晚就当排练。')+list(btn('end','bye','谢幕','说好了只演戏，不记经历')));}
+      if(n===3){const hits=picks.filter((k,i)=>k===s.beats[i][2]).length;return dots(3,3,'三段戏进度')+tip('对上了 '+hits+' / 3 段')+(m.limit==='stay'?farewell(hits>=2,used,'戏已经演完了，两个人都还没有出戏。','两个人都笑场了，今晚就当排练。'):line(hits>=2?'演得真像那么回事。':'两个人都笑场了，今晚就当排练。')+list(btn('end','bye','谢幕','说好了只演戏，不记经历')));}
       const b=s.beats[n];
-      return tip(s.name+' · 第 '+(n+1)+' / 3 段')+line(E(roleText(b[0],ids[0])))+list([0,1,2].map(i=>(i+hash(seedOf(c,'role',ids)+m.script+n))%3).map(i=>btn('pick',i,E(b[1][i]))).join('')+btn('stop','','喊停，先不演了','不受罚，今天还可以重新开始'));
+      return dots(n,3,'三段戏进度')+tip(s.name+' · 第 '+(n+1)+' / 3 段')+line(E(roleText(b[0],ids[0])))+list([0,1,2].map(i=>(i+hash(seedOf(c,'role',ids)+m.script+n))%3).map(i=>btn('pick',i,E(b[1][i]))).join('')+btn('stop','','喊停，先不演了','不受罚，今天还可以重新开始'));
     }
     if(play==='blind'){
       const g=blindGame(c,ids);
       if(!m.ready)return tip('先记住每个人的习惯，蒙上眼睛以后就看不到了。')+ids.map(id=>'<p class="a5-free-last">'+E(name(id))+'：'+g.habit[id][0]+'</p>').join('')+list(btn('ready','','记住了，蒙上眼睛','一共猜三次'));
-      if(n===3){const hits=picks.filter((id,i)=>id===g.rounds[i]).length;return tip('猜中 '+hits+' / 3 次')+farewell(hits>=2,used,'你猜中得够多，接下来由你决定。','猜错的人没有决定权，大家笑着开了灯。');}
-      return tip('第 '+(n+1)+' / 3 次')+line(g.habit[g.rounds[n]][1])+list(ids.map(id=>btn('pick',E(id),'是'+E(name(id)))).join(''));
+      if(n===3){const hits=picks.filter((id,i)=>id===g.rounds[i]).length;return dots(3,3,'猜人进度')+tip('猜中 '+hits+' / 3 次')+farewell(hits>=2,used,'你猜中得够多，接下来由你决定。','猜错的人没有决定权，大家笑着开了灯。');}
+      return dots(n,3,'猜人进度')+tip('第 '+(n+1)+' / 3 次')+line(g.habit[g.rounds[n]][1])+list(ids.map(id=>btn('pick',E(id),'是'+E(name(id)))).join(''));
     }
     if(play==='wish'){
       const w=wishOf(c);
       if(w){
-        const today=c.r.wishDay===c.day;
-        return list(w.open.map(k=>{const x=WISHES[k],no=w.done[k]?'第 '+Number(w.done[k])+' 天完成':today?'明天再继续':x.home&&!core.home(c)?'需要一处住所':x.close&&used?'今天的亲密结算已经用过':'';return btn('wish',k,x.name,no||(x.close?'两个人再确认一次，每人经历 +1':'两个人再确认一次，关系 +2'),Boolean(no));}).join(''))+
+        const today=c.r.wishDay===c.day,doneW=Object.keys(w.done).length,totalW=w.open.length,wishPct=totalW?Math.round(doneW*100/totalW):0;
+        return '<div class="a5m-prog" style="margin-bottom:8px"><div class="a5m-prog-head"><span>愿望清单进度 · 已完成 '+doneW+' / '+totalW+' 个</span><strong>'+wishPct+'%</strong></div><i role="presentation"><b style="width:'+wishPct+'%"></b></i></div>'+
+          list(w.open.map(k=>{const x=WISHES[k],no=w.done[k]?'第 '+Number(w.done[k])+' 天完成':today?'明天再继续':x.home&&!core.home(c)?'需要一处住所':x.close&&used?'今天的亲密结算已经用过':'';return btn('wish',k,x.name,no||(x.close?'两个人再确认一次，每人经历 +1':'两个人再确认一次，关系 +2'),Boolean(no));}).join(''))+
           (w.open.length>=3?tip('全部完成，最后一个愿望额外加 5 点关系。'):'')+list(btn('drop','','收起这份清单','没有人受罚'));
       }
       const mates=wishMates(core,c),peer=mates.some(p=>p.id===m.peer)?m.peer:mates[0].id,mine=(m.mine||[]).filter(k=>WISHES[k]);

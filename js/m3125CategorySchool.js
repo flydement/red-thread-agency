@@ -91,7 +91,9 @@
     const esc=s=>ui.escapeAttr(String(s)),list=courses(e,id),open=maximum-list.length;
     const fast=window.A5Study?.fast(e,id,window.N2.actor());
     const blocked=!allowed(e,id),busy=new Set(list.map(c=>c.category));
-    const options=Object.keys(labels()).filter(k=>!busy.has(k)&&level(e,id,k)<100);
+    const allKeys=Object.keys(labels()),maxedCount=allKeys.filter(k=>level(e,id,k)>=100).length;
+    const dueList=list.filter(c=>e.state.day>=c.due);
+    const options=allKeys.filter(k=>!busy.has(k)&&level(e,id,k)<100);
     const levelLine=(category)=>esc(label(category))+' · '+level(e,id,category)+'/100';
     const track=(c)=>{
       const grade=tier(c.price),left=Math.max(0,c.due-e.state.day);
@@ -101,7 +103,7 @@
         (!left?'<button type="button" class="btn-subtle" data-m3125-collect="'+esc(c.category)+'" data-m3125-due="'+c.due+'"'+(blocked?' disabled':'')+'>领取成果</button>':'')+'</article>';
     };
     const choices='<div class="m3126-training-picks" role="group" aria-label="勾选培训分类">'+
-      Object.keys(labels()).map(k=>{
+      allKeys.map(k=>{
         const unavailable=busy.has(k)||level(e,id,k)>=100;
         return '<label><input type="checkbox" data-m3125-category value="'+esc(k)+'"'+(unavailable?' disabled':'')+'>'+
           '<span><strong>'+esc(label(k))+'</strong><small>'+level(e,id,k)+'/100'+(busy.has(k)?' · 在学':level(e,id,k)>=100?' · 已满级':'')+'</small></span></label>';
@@ -109,13 +111,20 @@
       '<fieldset class="m3125-course-choice" data-m3125-choice="'+esc(k)+'" hidden><legend>'+levelLine(k)+' · 选择档位</legend><div class="m3126-training-tiers">'+
       tiers.map(g=>'<label><input type="radio" data-m3125-tier name="category-'+esc(k)+'" value="'+g.price+'" disabled>'+
         '<span><strong>'+cash(g.price)+'</strong><small>'+(fast?1:g.days)+' 天 · +'+Math.min(100,g.points*(fast?10:1))+'</small></span></label>').join('')+'</div></fieldset>').join('')+'</div>';
-    return '<div class="m3114-school m3125-category-school"><section class="m3114-school-card"><h3>分类培训 · '+list.length+' / '+maximum+' 项</h3>'+
+    const kpis='<div class="a5-ledger-kpis" aria-label="分类培训概览">'+
+      '<div><span>个人钱包</span><strong>'+cash(window.N2?.balance?.(id,'personal')||0)+'</strong></div>'+
+      '<div class="'+(dueList.length?'is-hi':'')+'"><span>在学 / 可领</span><strong>'+list.length+'/'+maximum+(dueList.length?' · 可领'+dueList.length:'')+'</strong></div>'+
+      '<div><span>满级分类</span><strong>'+maxedCount+' / '+allKeys.length+'</strong></div></div>';
+    return '<div class="m3114-school m3125-category-school">'+kpis+'<section class="m3114-school-card"><h3>分类培训 · '+list.length+' / '+maximum+' 项</h3>'+
       '<p class="item-desc">课程按分类单独计费，最多同时学习 3 项。到期回这里领取分类经验，合计上限 100；培训不记实际经历或性能力指数。</p>'+
+      (dueList.length>1&&!blocked?'<div class="a5g-quick" style="margin:6px 0"><button type="button" class="btn-primary" data-m3125-collect-all>一键领取全部到期成果 ('+dueList.length+')</button></div>':'')+
       (list.length?list.map(track).join(''):'<p class="item-desc">还没有在学课程。</p>')+'</section>'+
       (blocked?'<p class="item-desc">仅限当前可行动的成年主角办理，须开启成人剧情。</p>':
       !open?'<p class="item-desc">当前课程已满，请先领取到期成果。</p>':
       !options.length?'<p class="item-desc">可选分类均已满级或正在学习。</p>':
-      '<form class="m3114-school-card" id="m3125Enroll"><h3>勾选培训分类与档位</h3><p class="item-desc">还能选 '+open+' 项。勾选分类后分别点选档位。</p>'+choices+
+      '<form class="m3114-school-card" id="m3125Enroll"><h3>勾选培训分类与档位</h3><p class="item-desc">还能选 '+open+' 项。勾选分类后分别点选档位。</p>'+
+        '<div class="a5g-quick" style="margin:6px 0"><button type="button" class="btn-subtle" id="m3125AutoFill">一键选最低级 ('+Math.min(open,options.length)+' 项)</button><button type="button" class="btn-subtle" id="m3125AutoClear">清空选择</button></div>'+
+        choices+
         '<p class="item-desc">已接近满级时，实际增加值按剩余空间计算，报名费不变。</p>'+
         '<dl class="m3125-training-total"><div><dt>本次合计</dt><dd data-m3125-total>¥0</dd></div></dl>'+
         '<p role="status" class="item-desc" data-m3125-quote></p><button type="submit" class="btn-primary" disabled>报名并支付</button></form>')+
@@ -125,6 +134,18 @@
     const state=e.state,alive=()=>root.isConnected&&state===e.state&&own(e,id);
     const status=root.querySelector('[data-m3125-message]');
     const show=result=>{if(result.ok){ui.renderAll?.();reopen(result);}else status.textContent=result.msg;};
+    root.querySelector('[data-m3125-collect-all]')?.addEventListener('click',ev=>{
+      const btn=ev.currentTarget;
+      if(!alive()||btn.disabled)return;
+      btn.disabled=true;
+      const due=courses(e,id).filter(c=>e.state.day>=c.due);
+      let okCount=0,lastErr='';
+      for(const c of due){
+        const r=collect(e,id,c.category,{state,quotedDue:c.due});
+        if(r.ok)okCount++;else lastErr=r.msg;
+      }
+      show(okCount?{ok:true,msg:'已一键领取 '+okCount+' 项到期培训成果。'}:{ok:false,msg:lastErr||'暂无可领取的课程。'});
+    });
     root.querySelectorAll('[data-m3125-collect]').forEach(button=>button.onclick=()=>{
       if(!alive()||button.disabled)return;
       button.disabled=true;
@@ -158,6 +179,21 @@
       submit.disabled=!preview?.ok||!affordable;
       return {items,preview};
     }
+    form.querySelector('#m3125AutoFill')?.addEventListener('click',()=>{
+      const sorted=options.filter(x=>choices.has(x.value)).sort((a,b)=>level(e,id,a.value)-level(e,id,b.value));
+      for(const box of options)box.checked=false;
+      for(const box of sorted.slice(0,rooms))box.checked=true;
+      refresh();
+      for(const box of sorted.slice(0,rooms)){
+        const card=choices.get(box.value),firstTier=card?.querySelector('[data-m3125-tier]:not(:disabled)');
+        if(firstTier)firstTier.checked=true;
+      }
+      refresh();
+    });
+    form.querySelector('#m3125AutoClear')?.addEventListener('click',()=>{
+      for(const box of options)box.checked=false;
+      refresh();
+    });
     form.addEventListener('change',refresh);
     form.addEventListener('submit',event=>{
       event.preventDefault();
