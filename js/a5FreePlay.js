@@ -89,7 +89,7 @@
     if(c.r.intimateDay===c.day)return '今天已经做过一次亲密结算。';
     if(!window.PrivateHistory.recordMany(c.e,list,{activity:'freeplay'}))return '这次没有记录成功。';
     window.PrivateHistory.chargeEnergy(q);
-    c.p.a5FreePlay={...read(c.p),intimateDay:c.day};
+    c.p.a5FreePlay={...read(c.p),intimateDay:c.day,lastCrew:list.map(p=>p.id)};
     return '';
   }
   function aliasNote(list,extra){
@@ -512,12 +512,12 @@
   const SEALS={night:'夜',theatre:'席',anon:'匿',move:'换',companion:'荐',tea:'茶',morning:'晨',trip:'旅',doorbell:'门',walls:'墙',checkout:'退',rainstay:'雨',phonecall:'电',rewrite:'规',watchturn:'观',exseat:'旧',restart:'重',clash:'撞',expose:'密',street:'街',late:'迟',dare:'牌',role:'戏',blind:'猜',wish:'愿',inn:'泉',photo:'影',call:'话',cruise:'船'};
   const seal=id=>SEALS[id]||PLAYS[id].name[0];
   const SIZE=8,face=p=>window.A5Free?.face?.(p)||'';
-  // 别的页面可以指定下一次打开时选中哪种玩法。
-  let wanted='';
-  window.A5View?.onChange(()=>{wanted='';});
-  const focus=play=>{wanted=Object.hasOwn(PLAYS,play)?play:'';};
+  // 别的页面可以指定下一次打开时选中哪种玩法（可选附带初始状态，例如事后指定写真对象）。
+  let wanted='',wantedState=null;
+  window.A5View?.onChange(()=>{wanted='';wantedState=null;});
+  const focus=(play,extra)=>{wanted=Object.hasOwn(PLAYS,play)?play:'';wantedState=extra&&typeof extra==='object'?extra:null;};
   function render(body,ui,note='',state={}){
-    if(wanted){state={play:wanted,...state};wanted='';}
+    if(wanted){state={play:wanted,...(wantedState||{}),...state};wanted='';wantedState=null;}
     return N().withDirectory(()=>draw(body,ui,note,state));}
   function draw(body,ui,note,state){
     const c=view(),esc=ui.escapeAttr;
@@ -577,9 +577,11 @@
     const playableIds=ids.filter(id=>!all[id].why);
     const quickPlays=[...new Set([...going,...playableIds])].slice(0,5);
     const hero=`<div class="a5g-hero"><div><h3>自由场</h3><small>当前可玩 ${playableIds.length} / ${ids.length} 项${going.length?' · 进行中 '+going.length+' 项':''}</small></div><span class="a5g-state${used?' is-off':''}">${used?'今日已结算':'今日可结算'}</span></div>`;
+    const afterPeer=st.play!=='photo'&&PLAYS.photo&&c.r.photoDay!==c.day&&used?lastCrew(c).map(person).find(p=>p&&!block(c,p,true)):null;
+    const afterPhotoBar=afterPeer?`<div class="a5g-quick" style="margin:6px 0"><button type="button" class="btn-subtle" data-freeplay-after-photo="${esc(afterPeer.id)}">📸 事后约拍私房写真 · 邀 ${esc(afterPeer.name)}</button></div>`:'';
     const quickStrip=quickPlays.length>1?`<div class="r486-quick-pills" aria-label="快捷切换玩法">${quickPlays.map(id=>`<button type="button" class="r486-qpill${id===st.play?' is-on':''}${going.includes(id)?' is-cur':''}" data-freeplay-play="${id}">${PLAYS[id].name}${going.includes(id)?' · 续':''}</button>`).join('')}</div>`:'';
     const guestTools=s.pick&&guests.length?`<div class="a5g-quick" style="margin:4px 0 6px"><button type="button" class="btn-subtle" data-freeplay-auto ${st.ids.length>=Math.min(max,guests.length)?'disabled':''}>一键速选</button>${st.ids.length?'<button type="button" class="btn-subtle" data-freeplay-clear>清空已选</button>':''}</div>`:'';
-    body.innerHTML='<section class="a5-free a5-freeplay">'+hero+top+'<p class="item-desc">每位参与者须年满 18 岁，并且亲自确认。在读的 18–20 岁角色不能参加。结算前可以退出。亲密结算每天一次'+(used?'，今天已经用过。':'。')+'</p>'+quickStrip+chooser+
+    body.innerHTML='<section class="a5-free a5-freeplay">'+hero+top+afterPhotoBar+'<p class="item-desc">每位参与者须年满 18 岁，并且亲自确认。在读的 18–20 岁角色不能参加。结算前可以退出。亲密结算每天一次'+(used?'，今天已经用过。':'。')+'</p>'+quickStrip+chooser+
       (s.why?'<p class="a5-free-last">'+esc(s.why)+'</p>':'')+(s.text?'<p class="a5-free-last">'+esc(s.text)+'</p>':'')+
       (s.wait?crowd('在场',s.wait.ids):'')+(s.fixed?.length?crowd('会请',s.fixed):'')+
       (s.pick?'<h4>请谁来 · 已选 '+st.ids.length+' / '+max+'</h4>'+guestTools+(st.ids.length?'<div class="a5-crowd">'+st.ids.map(id=>chosen('data-freeplay-drop',person(id),esc)).join('')+'</div>':'')+(guests.length?finder('guest'):'<p class="item-desc">还没有合适的熟人。先去认识几位年满 18 岁、愿意往来的人。</p>'):'')+
@@ -597,6 +599,7 @@
       for(const g of body.querySelectorAll('[data-freeplay-group]'))g.hidden=g.dataset.freeplayGroup!==x.dataset.freeplayTab;
     });
     bind('[data-freeplay-play]','onclick',x=>{render(body,ui,'',{play:x.dataset.freeplayPlay});up();});
+    bind('[data-freeplay-after-photo]','onclick',x=>{render(body,ui,'',{play:'photo',more:{peer:x.dataset.freeplayAfterPhoto}});up();});
     bind('[data-freeplay-held]','onclick',x=>render(body,ui,'',{play:x.dataset.freeplayHeld}));
     bind('[data-freeplay-clear]','onclick',()=>go({ids:[]}));
     bind('[data-freeplay-auto]','onclick',()=>{

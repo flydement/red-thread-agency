@@ -6,7 +6,7 @@
   window.A5FarNight=kit=>{
   const {hash,at,person,name,seedOf,bond,tired,spend,btn,list,line,tip}=kit;
   const PLAYS={
-    photo:{name:'私房写真',note:'两个人选主题和灯光，拍三张，收进只有彼此能看的相册'},
+    photo:{name:'私房写真',note:'事后邀约或随时约拍，伴侣、亲密过的人与成年熟人皆可，拍三张收进专属相册'},
     call:{name:'异地夜话',note:'一方在外地时，每晚打一通电话，攒到见面那天'},
     cruise:{name:'邮轮三夜',note:'三个晚上，三位旅客，前一晚的选择会影响后一晚'}
   };
@@ -32,10 +32,40 @@
   const photoRounds=(c,peer)=>{const seed=seedOf(c,'photo',[peer]);return [0,1,2].map(i=>{const m=at(POSES,seed+':pose:'+i);return {best:m.best,hint:fill(at(m.hint,seed+':hint:'+i),name(peer))};});};
   const goodPhoto=r=>r&&typeof r==='object'&&Object.hasOwn(THEMES,r.theme)&&Object.hasOwn(LIGHTS,r.light)&&typeof r.peer==='string'&&Number.isSafeInteger(r.day)&&Number.isInteger(r.score);
   const shotsOf=p=>(Array.isArray(p?.a5FreePlay?.photos)?p.a5FreePlay.photos:[]).filter(goodPhoto).slice(0,24);
-  // 相册跟着两个人走：谁拍的都能看；不再是伴侣就不显示。
+  // 事后邀约、伴侣、有过亲密经历的人与成年熟人皆可拍私房写真，按优先顺序去重。
+  function photoPeers(core,c,remote=false){
+    const seen=new Map();
+    const put=(p,tag,group)=>{if(p&&p.id!==c.a.id&&!seen.has(p.id)&&!core.block(c,p,true,remote))seen.set(p.id,{p,tag,group});};
+    for(const id of (Array.isArray(c.r.lastCrew)?c.r.lastCrew:[]))put(person(id),'刚共处 · 事后','after');
+    for(const m of kit.mates(core,c,remote))put(m,'伴侣','mate');
+    const exp=c.e.state.m36Experience?.['p:'+c.a.id];
+    for(const ledger of [exp?.details386?.shared,exp?.shared335]){
+      for(const k of Object.keys(ledger||{})){
+        if(k.startsWith('p:')&&k.length>2)put(person(k.slice(2)),'亲密过 · 事后','after');
+      }
+    }
+    const known=N().people().filter(p=>p&&p.id!==c.a.id&&N().known(p.id)&&!seen.has(p.id)&&!core.block(c,p,true,remote)).sort((x,y)=>N().rapport(y.id)-N().rapport(x.id));
+    for(const p of known)put(p,'成年熟人','known');
+    return [...seen.values()];
+  }
+  // 相册跟着两个人走：谁拍的都能看（不限于伴侣）。
   function album(core,c){
-    const all=c.e.state.n2?.profiles||{};
-    return kit.mates(core,c,true).flatMap(m=>[...shotsOf(c.p).filter(r=>r.peer===m.id).map(r=>({...r,owner:c.a.id,mate:m})),...shotsOf(all['p:'+m.id]).filter(r=>r.peer===c.a.id).map(r=>({...r,owner:m.id,mate:m}))]).sort((x,y)=>y.day-x.day);
+    const all=c.e.state.n2?.profiles||{},out=[],dedup=new Set();
+    for(const r of shotsOf(c.p)){
+      const m=person(r.peer);if(!m)continue;
+      const k=c.a.id+'|'+r.peer+'|'+r.day;if(dedup.has(k))continue;dedup.add(k);
+      out.push({...r,owner:c.a.id,mate:m});
+    }
+    for(const [pk,prof] of Object.entries(all)){
+      if(!pk.startsWith('p:')||pk==='p:'+c.a.id)continue;
+      const oid=pk.slice(2),m=person(oid);if(!m)continue;
+      for(const r of shotsOf(prof)){
+        if(r.peer!==c.a.id)continue;
+        const k=oid+'|'+c.a.id+'|'+r.day;if(dedup.has(k))continue;dedup.add(k);
+        out.push({...r,owner:oid,mate:m});
+      }
+    }
+    return out.sort((x,y)=>y.day-x.day);
   }
   function photo(core,c,ids,consent,extra){
     const err='保存失败，照片没有留下。';
@@ -45,7 +75,7 @@
     }
     const peer=extra.peer,t=Object.hasOwn(THEMES,extra.theme)?THEMES[extra.theme]:null,picks=extra.picks;
     if(c.r.photoDay===c.day)return fail('今天已经拍过一组了。');
-    if(!kit.mates(core,c).some(p=>p.id===peer))return fail('私房写真只和现任伴侣或私密伴侣拍。');
+    if(!photoPeers(core,c).some(x=>x.p.id===peer))return fail('须选择一位当前可邀约的年满 18 岁对象。');
     if(!t||!Object.hasOwn(LIGHTS,extra.light))return fail('先选主题和灯光。');
     if(!Array.isArray(picks)||picks.length!==3||picks.some(k=>!Object.hasOwn(SHOTS,k)))return fail('三张还没拍完。');
     const score=picks.filter((k,i)=>k===photoRounds(c,peer)[i].best).length+(t.best===extra.light?1:0),stay=extra.end==='stay',keep=extra.end!=='drop';
@@ -208,7 +238,7 @@
   const RUN={photo,call,cruise};
   function stage(core,c,play,st){
     if(play==='photo'){
-      if(!kit.mates(core,c,true).length)return {why:'需要年满 18 岁的现任伴侣或私密伴侣'};
+      if(!photoPeers(core,c,true).length)return {why:'先认识一位年满 18 岁的成年熟人或伴侣'};
       return {mount:true};
     }
     if(play==='call'){
@@ -225,14 +255,23 @@
     const m=st.more||{},picks=m.picks||[],n=picks.length,used=c.r.intimateDay===c.day;
     const stepDots=(doneCount,total,lbl)=>'<div class="a5-step-dots" aria-label="'+lbl+'" style="margin-bottom:6px">'+Array.from({length:total},(_,i)=>'<span class="'+(i<doneCount?'is-done':i===doneCount?'is-now':'')+'">'+(i+1)+'</span>').join('')+'</div>';
     if(play==='photo'){
-      const all=album(core,c),mates=kit.mates(core,c),peer=mates.some(p=>p.id===m.peer)?m.peer:mates[0]?.id;
+      const all=album(core,c),peers=photoPeers(core,c);
+      const counts={all:peers.length,after:peers.filter(x=>x.group==='after').length,mate:peers.filter(x=>x.group==='mate').length,known:peers.filter(x=>x.group==='known').length};
+      const flt=['all','after','mate','known'].includes(m.filter)&&counts[m.filter]>0?m.filter:'all';
+      const shown=(flt==='all'?peers:peers.filter(x=>x.group===flt)).slice(0,12);
+      const hit=peers.find(x=>x.p.id===m.peer);
+      const listPeers=hit&&!shown.some(x=>x.p.id===hit.p.id)?[hit,...shown.slice(0,11)]:shown;
+      const peer=(listPeers.some(x=>x.p.id===m.peer)?m.peer:listPeers[0]?.p.id)||'';
+      const peerEntry=listPeers.find(x=>x.p.id===peer)||hit;
       const shelf=all.length?'<h4>你们的相册 · '+all.length+' 张</h4><div class="a5-prints">'+all.slice(0,m.all?48:6).map(r=>'<figure>'+print(r)+'<figcaption><strong>'+THEMES[r.theme].name+(r.score>=4?' · 最喜欢':'')+'</strong><small>第 '+r.day+' 天 · 和'+esc(r.mate.name)+'</small></figcaption><button type="button" class="btn-subtle" data-more="erase" data-v="'+esc(r.owner)+'|'+r.day+'">删掉</button></figure>').join('')+'</div>'+(all.length>6&&!m.all?list(btn('all','','看全部 '+all.length+' 张')):''):'';
       if(c.r.photoDay===c.day)return line('今天已经拍过一组了，明天再继续。')+shelf;
       if(!peer)return line('对方现在不方便，改天再拍。')+shelf;
       const theme=THEMES[m.theme]?m.theme:'window',light=LIGHTS[m.light]?m.light:'side',t=THEMES[theme];
-      if(!m.on)return (mates.length>1?core.seg('data-more-set="peer"','和谁一起拍',mates.map(p=>[p.id,p.name,'',face(p)]),peer,esc):tip('和'+esc(name(peer))+'一起拍，每天一组，不想拍随时可以停。'))+
+      const filters=[['all','全部 ('+counts.all+')'],...(counts.after?[['after','事后 / 亲密过 ('+counts.after+')']]:[]),...(counts.mate?[['mate','伴侣 ('+counts.mate+')']]:[]),...(counts.known?[['known','成年熟人 ('+counts.known+')']]:[])];
+      const filterBar=filters.length>2?'<div class="r486-quick-pills" aria-label="筛选写真对象" style="margin-bottom:6px">'+filters.map(([k,lbl])=>'<button type="button" class="r486-qpill'+(flt===k?' is-on':'')+'" data-more-set="filter" data-freeplay-pick="'+k+'">'+lbl+'</button>').join('')+'</div>':'';
+      if(!m.on)return filterBar+(listPeers.length>1?core.seg('data-more-set="peer"','邀谁拍私房写真'+(peers.length>12?'（显示前 12 位）':''),listPeers.map(x=>[x.p.id,x.p.name,x.tag,face(x.p)]),peer,esc):tip('和'+esc(name(peer))+'（'+esc(peerEntry?.tag||'熟人')+'）一起拍，每天一组，不想拍随时可以停。'))+
         core.seg('data-more-set="theme"','主题',Object.entries(THEMES).map(([k,x])=>[k,x.name]),theme,esc)+line(esc(fill(t.set,name(peer))))+
-        core.seg('data-more-set="light"','灯光 · 哪种光最衬这个场景',Object.entries(LIGHTS),light,esc)+list(btn('start',peer,'架好相机，开始','拍三张，看对方的样子决定怎么拍'))+shelf;
+        core.seg('data-more-set="light"','灯光 · 哪种光最衬这个场景',Object.entries(LIGHTS),light,esc)+list(btn('start',peer,'架好相机，开始','拍三张，看对方的样子决定怎么拍'+(used?'（今日已亲密结算，仍可收进相册留念）':'')))+shelf;
       const rs=photoRounds(c,peer);
       if(n===3){
         const score=picks.filter((k,i)=>k===rs[i].best).length+(t.best===light?1:0);
