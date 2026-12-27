@@ -60,15 +60,25 @@
     const c=view(),esc=ui.escapeAttr,no=blocked(c);if(!c){body.innerHTML='<p>'+no+'</p>';return;}
     const r=read(c),m=today(c),lv=level(r.bond),next=LEVELS[lv+1],gotLetters=LETTERS.filter(l=>r.bond>=l.need).length;
     const face=window.A5Free?.face?.(c.other)||'';
+    const relVal=Math.round(Number.isFinite(c.pair[c.married?'satisfaction':'affection'])?c.pair[c.married?'satisfaction':'affection']:50);
     const hero=`<div class="a5-mood-hero"><div class="a5-mood-peer">${face}<div><h3>${esc(c.other.name)} · 今日心情</h3><small>${LEVELS[lv][1]} · 默契 ${r.bond}/100</small></div></div><span class="a5g-state${m.pick?' is-off':''}">${m.pick?'今日已回应':'待回应'}</span></div>`;
-    body.innerHTML='<section class="a5-moodday">'+hero+'<p role="status" data-mood-msg>'+esc(note)+'</p><p class="a5-tg-line">'+esc(sign(c,m))+'</p>'+
+    const kpis=`<div class="a5-ledger-kpis" aria-label="伴侣默契概览">
+      <div class="is-hi"><span>当前默契</span><strong>${r.bond} / 100</strong></div>
+      <div><span>${c.married?'婚姻满意度':'恋爱甜蜜度'}</span><strong>${relVal} / 100</strong></div>
+      <div><span>已收悄悄话</span><strong>${gotLetters} / ${LETTERS.length}</strong></div>
+    </div>`;
+    const quickBtns=`<div class="a5g-quick" style="margin:8px 0">${window.A5FreePlay?.available?.()?`<button type="button" class="btn-subtle" data-mood-photo>📸 邀 ${esc(c.other.name)} 拍私房写真</button>`:''}<button type="button" class="btn-subtle" data-mood-moments>🌙 去夜话 · 伴侣</button></div>`;
+    const bondBar=`<div class="a5m-prog" style="margin:8px 0 4px"><div class="a5m-prog-head"><span>默契进度 · ${LEVELS[lv][1]}${next?'（下一档 '+next[0]+'：'+next[1]+'）':'（已满档）'}</span><strong>${r.bond}%</strong></div><i role="presentation"><b style="width:${r.bond}%"></b></i></div>`;
+    body.innerHTML='<section class="a5-moodday">'+hero+kpis+'<p role="status" data-mood-msg>'+esc(note)+'</p><p class="a5-tg-line">'+esc(sign(c,m))+'</p>'+
       (no?'<p class="item-desc">'+esc(no)+'</p>':m.pick?'<p class="item-desc">今天是「'+MOODS[m.id].name+'」，你选了：'+esc(fill(WAYS[m.pick],c,m))+'。明天再来看看TA。</p>':
         '<div class="a5-tg-list">'+Object.entries(WAYS).map(([k,v])=>'<button type="button" data-mood-way="'+k+'"><strong>'+esc(fill(v,c,m))+'</strong></button>').join('')+'</div>')+
-      '<h4>默契 · '+LEVELS[lv][1]+'</h4><progress max="100" value="'+r.bond+'" aria-label="默契 '+r.bond+'"></progress><p class="item-desc">'+r.bond+' / 100'+(next?' · 到 '+next[0]+' 是「'+next[1]+'」':'')+'。每天回应一次：读懂了 +5，没读懂 +1，不会倒扣。</p>'+
+      quickBtns+bondBar+'<p class="item-desc">每天回应一次：读懂了 +5，没读懂 +1，不会倒扣。</p>'+
       '<div class="a5-fish-book-head"><h4>TA写给你的 · '+gotLetters+' / '+LETTERS.length+'</h4><small>已解锁 '+Math.round(gotLetters/LETTERS.length*100)+'%</small></div><div class="a5-tg-list">'+LETTERS.map((l,i)=>'<button type="button" data-mood-letter="'+i+'" '+(r.bond<l.need?'disabled':'')+'><strong>'+l.name+'</strong><small>'+(r.bond<l.need?'默契 '+l.need+' 收到':open===i?'合上':'打开')+'</small></button>'+(open===i&&r.bond>=l.need?'<blockquote class="a5-mood-letter">'+l.text+'</blockquote>':'')).join('')+'</div></section>';
     const live=()=>{const n=view();return body.isConnected&&n&&n.pair===c.pair&&n.day===c.day&&n.own.id===c.own.id;};
     for(const b of body.querySelectorAll('[data-mood-way]'))b.onclick=()=>{if(!live())return;const x=answer(b.dataset.moodWay);if(x.ok)ui.renderAll();render(body,ui,x.msg);};
     for(const b of body.querySelectorAll('[data-mood-letter]'))b.onclick=()=>{if(live())render(body,ui,'',open===+b.dataset.moodLetter?-1:+b.dataset.moodLetter);};
+    body.querySelector('[data-mood-photo]')?.addEventListener('click',()=>{if(!live())return;window.A5FreePlay.focus('photo',{more:{peer:c.other.id}});window.M3Desk.open('freeplay');});
+    body.querySelector('[data-mood-moments]')?.addEventListener('click',()=>{if(!live())return;window.M3Desk.open('moments');});
   }
   window.A5Mood=Object.freeze({MOODS,WAYS,LETTERS,available,summary,today:()=>{const c=view();return c&&today(c);},bond:()=>{const c=view();return c?read(c).bond:0;},blocked:()=>blocked(view()),answer,render});
 })();

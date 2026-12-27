@@ -30,13 +30,25 @@
     free.filter(row=>row.later).forEach(resume);
 
     const e=window.GameEngine,a=window.N2.actor();
+    const prof=a?window.N2.profile(a.id):null,fp=prof?.a5FreePlay||{};
+    const fpUsed=fp.intimateDay===e?.state?.day,photoDone=fp.photoDay===e?.state?.day;
+    const photoCount=Array.isArray(fp.photos)?fp.photos.length:0;
+    const afterPeerId=fpUsed&&!photoDone&&Array.isArray(fp.lastCrew)?fp.lastCrew.find(id=>id&&id!==a?.id&&window.N2.lookup(id)):null;
+    if(afterPeerId&&window.A5FreePlay.available()){
+      const ap=window.N2.lookup(afterPeerId);
+      add('after-photo','事后约拍私房写真','邀 '+(ap?.name||'对方')+' 拍一组',()=>{
+        window.A5FreePlay.focus('photo',{more:{peer:afterPeerId}});
+        window.M3Desk.open('freeplay');
+      });
+    }
     const freeOn=Boolean(e&&window.A5Free?.config?.(e)?.on);
     plays.push({key:'desk',title:'安排台',go:()=>openTab('home')},
       {key:'schedule',title:'安排日程',go:()=>openTab('schedule')});
     for(const [id,title,ok,note] of [
       ['moments','夜话与邂逅',true,''],['gather','夜聚',window.A5NightGather.available(),''],
       ['free','自由之夜',window.A5Free.available(),freeOn?'自由模式 · 开':''],
-      ['freeplay','自由场',window.A5FreePlay.available(),'']
+      ['freeplay','自由场',window.A5FreePlay.available(),fpUsed?'今日已结算':'今日可结算'],
+      ['photo','私房写真',window.A5FreePlay.available(),photoDone?'今日已拍':photoCount?'相册 '+photoCount+' 张':'可约拍']
     ])if(ok)plays.push({key:id,title,note,go:()=>window.M3Desk.open(id)});
     const anonCount=e&&a?window.AnonymousLedger?.countForPerson?.(e,a.id):0;
     const marriage=e&&a?(e.state?.marriages||[]).find(m=>m&&!e.isMarriageArchived?.(m)&&[m.male?.id,m.female?.id].includes(a.id)):null;
@@ -53,14 +65,19 @@
     for(const [id,title] of [['anonymous','匿名者'],['outside','第三者'],['private-companion','私密伴侣'],['neighbors','友邻']]){
       ledgers.push({key:id,title,note:ledgerNotes[id],go:()=>show(id)});
     }
-    return {pending,plays,ledgers};
+    return {pending,plays,ledgers,meta:{fpUsed,photoCount}};
   }
   function markup(){
     const data=snapshot();
     if(!data)return '';
-    const {pending,plays,ledgers}=data;
+    const {pending,plays,ledgers,meta}=data;
     const next=pending[0];
     const button=row=>`<button type="button" data-evening-go="${esc(row.key)}">${esc(row.title)}${row.note?`<small>${esc(row.note)}</small>`:''}</button>`;
+    const kpis=`<div class="a5-ledger-kpis" aria-label="今晚概览" style="margin:6px 0 8px">
+      <div class="${pending.length?'is-hi':''}"><span>待续安排</span><strong>${pending.length} 项</strong></div>
+      <div><span>自由场状态</span><strong>${meta.fpUsed?'今日已结算':'今日可结算'}</strong></div>
+      <div><span>私房相册</span><strong>${meta.photoCount} 张</strong></div>
+    </div>`;
     return `<section class="a5-evening" aria-label="今晚与后续">
       <div class="a5-eve-head">
         <button type="button" data-evening-toggle aria-expanded="${expanded}" aria-controls="a5EveningBody">
@@ -71,6 +88,7 @@
           '<button type="button" data-evening-next="desk">安排台 ›</button>'}
       </div>
       <div id="a5EveningBody" ${expanded?'':'hidden'}>
+        ${kpis}
         ${pending.length?`<h3>未完成的安排</h3><div class="a5-eve-pending">${pending.map(button).join('')}</div>`:''}
         <h3>夜晚玩法</h3><div class="a5-eve-plays">${plays.map(button).join('')}</div>
         <h3>关系台账</h3><div class="a5-eve-ledgers">${ledgers.map(button).join('')}</div>
