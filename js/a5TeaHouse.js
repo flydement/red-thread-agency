@@ -190,11 +190,13 @@
   }
   function albumPanel(v){
     const rows=part==='fortune'?FORTUNES.map(f=>v.seen.includes(f.id)&&[f.title,f.tier+' · '+f.verse]):ALL.map(q=>v.solved.includes(q.id)&&[q.opts[q.ans],q.cat+' · '+q.q]),got=rows.filter(Boolean);
-    return '<details class="a5m-card" data-a5t-album'+(album?' open':'')+'><summary>'+(part==='fortune'?'签文':'谜底')+'图鉴 · '+got.length+' / '+rows.length+'</summary>'+(got.length?'<ul class="a5t-album">'+got.map(([a,b])=>'<li><strong>'+esc(a)+'</strong><small>'+esc(b)+'</small></li>').join('')+'</ul>':'<p class="a5m-note">'+(part==='fortune'?'抽到的签':'猜中的谜底')+'会收在这里。</p>')+'</details>';
+    const pct=Math.round(got.length/Math.max(1,rows.length)*100);
+    return '<details class="a5m-card" data-a5t-album'+(album?' open':'')+'><summary>'+(part==='fortune'?'签文':'谜底')+'图鉴 · '+got.length+' / '+rows.length+' ('+pct+'%)</summary><i class="a5-goal-bar"><b style="width:'+pct+'%"></b></i>'+(got.length?'<ul class="a5t-album">'+got.map(([a,b])=>'<li><strong>'+esc(a)+'</strong><small>'+esc(b)+'</small></li>').join('')+'</ul>':'<p class="a5m-note">'+(part==='fortune'?'抽到的签':'猜中的谜底')+'会收在这里。</p>')+'</details>';
   }
   function render(body,note=''){
     const e=E(),ui=window.GameUI,v=view(e),left=3-v.answered;
-    body.innerHTML='<div class="a5m-wrap" id="a5TeaHouse"><div class="a5m-seg" role="group" aria-label="茶馆内容">'+[['fortune','今日签'+(v.drawn?'':' · 可抽')],['riddle','灯谜'+(left?' · 剩 '+left:'')]].map(([id,name])=>'<button type="button" data-a5t-part="'+id+'" aria-pressed="'+(part===id)+'">'+name+'</button>').join('')+'</div>'+
+    const stats=`<div class="a5t-hero"><div><small>连签</small><b>${v.streak} 天</b></div><div><small>今日灯谜</small><b>${v.correct} / 3</b></div><div><small>最高连中</small><b>${v.bestWin}</b></div><div><small>锦囊</small><b>${v.hint?'已用':'可用'}</b></div></div>`;
+    body.innerHTML='<div class="a5m-wrap" id="a5TeaHouse">'+stats+'<div class="a5m-seg" role="group" aria-label="茶馆内容">'+[['fortune','今日签'+(v.drawn?'':' · 可抽')],['riddle','灯谜'+(left?' · 剩 '+left:'')]].map(([id,name])=>'<button type="button" data-a5t-part="'+id+'" aria-pressed="'+(part===id)+'">'+name+'</button>').join('')+'</div>'+
       '<p class="a5t-status" role="status">'+esc(note)+'</p>'+(part==='fortune'?fortunePanel(v):riddlePanel(v))+albumPanel(v)+'</div>';
     const done=out=>{render(body,out.msg||'没有保存成功，请重试。');if(out.ok)ui.renderAll?.();};
     body.querySelectorAll('[data-a5t-part]').forEach(b=>b.onclick=()=>{part=b.dataset.a5tPart;album=false;render(body);});
