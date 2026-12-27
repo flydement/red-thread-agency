@@ -104,16 +104,19 @@
           <div class="m3142-heart-actions">${button('signalOffer','提议设为暗号',Boolean(v.blocked))}</div>`}
       <p class="item-desc">约定暗号不等于同意邀约。收件人仍须本人答复。</p>
     </section>`;
+    const faceSvg=p=>{try{const svg=window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'';return svg?'<span class="a5m-face" style="width:42px;height:42px">'+svg+'</span>':'';}catch{return '';}};
+    const stateLabel=v.current==='revealed'?(v.matches.length?'命中 '+v.matches.length+' 张':'未命中'):v.submitted?'等对方提交':v.otherSubmitted?'对方已提交':'待选择';
+    const heartHero=`<div class="a5-mood-hero" aria-label="双盲心动卡状态"><div class="a5-mood-peer">${faceSvg(c.own)}${faceSvg(c.other)}<div><h3>${esc(v.me)} ↔ ${esc(v.them)}</h3><small>仅双方可见 · ${v.code?.status==='active'?'暗号「'+v.code.label+'」生效中':'未启用暗号'}</small></div></div><span class="a5g-state${v.blocked?' is-off':''}">${stateLabel}</span></div>`;
     ui.openModal(`<section id="m332HeartCards" class="n2-street-panel">
-      <header class="n2-street-head"><div class="n2-street-top m3142-heart-nav"><h2 class="section-heading">双盲心动卡</h2>${button('back','返回私密邀约')}</div>
-        <p class="item-desc">${esc(v.me)} ↔ ${esc(v.them)} · 仅双方可见</p></header>
+      <header class="n2-street-head"><div class="n2-street-top m3142-heart-nav"><h2 class="section-heading">双盲心动卡</h2>${button('back','返回私密邀约')}</div></header>
       <div class="n2-street-body m3142-heart-body">
+      ${heartHero}
       <p id="m332HeartFeedback" class="n2-feedback" role="status" tabindex="-1">${esc(feedback)}</p>
       ${v.blocked?`<p class="item-desc">${esc(v.blocked)}</p>`:''}
       ${v.code?signalMarkup:''}
       <section class="county-plan m3142-heart-section" aria-labelledby="m3142CardsTitle">
         <div class="m3142-heart-heading"><h3 id="m3142CardsTitle">先各自选，再一起揭晓</h3>
-          <span>${v.current==='revealed'?'已揭晓':v.submitted?'已提交':'最多选 3 张'}</span></div>
+          <span id="m332PickCount">${v.current==='revealed'?'已揭晓':v.submitted?'已提交':'已选 0 / 3 张'}</span></div>
         <details class="m3142-heart-rules"><summary>心动卡规则</summary><p>每人可选 0–3 张，只揭晓共同选择。选中同一张卡不代表同意邀约。</p></details>
         ${v.current==='revealed'?(v.matches.length?`<ul class="m332-heart-matches">${v.matches.map(key=>`<li><strong>${cards[key].label}</strong><p>${cards[key].note}</p>
           <button type="button" class="btn-subtle" data-m332-action="propose" data-m332-card="${key}" ${v.proposed||v.blocked||c.waiting?'disabled':''}>${v.proposed?'已寄出':'寄出邀约'}</button></li>`).join('')}</ul>
@@ -121,7 +124,7 @@
           v.submitted?`<p>等待对方。只显示你的卡：${v.myCards.map(k=>cards[k].label).join('、')||'未选卡片'}。</p><div class="m3142-heart-actions">${button('unseal','撤回本人的选择')}</div>`:
           `<p class="item-desc">${v.otherSubmitted?'对方已提交，尚未揭晓。':'对方还未提交。'}</p>
             <div class="m332-heart-choices">${Object.entries(cards).map(([key,card])=>`<label><input type="checkbox" value="${key}" ${v.blocked?'disabled':''}><span><strong>${card.label}</strong><small>${card.note}</small></span></label>`).join('')}</div>
-            <div class="m3142-heart-actions">${button('seal','提交本人的选择',Boolean(v.blocked))}</div>`}
+            <div class="m3142-heart-actions">${button('seal','提交本人的选择',Boolean(v.blocked))}<button type="button" class="btn-subtle" id="m332PickClear" disabled>清空所选</button></div>`}
       </section>
       ${!v.code?signalMarkup:''}
       </div></section>`,'n2-street-modal m3142-heart-modal',{viewKey:'heart-cards:'+c.pairKey+':'+a.id});
@@ -130,12 +133,17 @@
     const send=root.querySelector('[data-m332-action=signalSend]');
     const feedbackEl=root.querySelector('#m332HeartFeedback');
     const cardInputs=[...root.querySelectorAll('.m332-heart-choices input')];
+    const pickCountEl=root.querySelector('#m332PickCount'),pickClearBtn=root.querySelector('#m332PickClear');
+    const syncCards=()=>{
+      const count=cardInputs.filter(input=>input.checked).length,full=count>=3;
+      cardInputs.forEach(input=>input.disabled=Boolean(v.blocked||full&&!input.checked));
+      if(pickCountEl&&!v.submitted&&v.current!=='revealed')pickCountEl.textContent='已选 '+count+' / 3 张';
+      if(pickClearBtn)pickClearBtn.disabled=count===0;
+    };
+    if(pickClearBtn)pickClearBtn.onclick=()=>{cardInputs.forEach(input=>{input.checked=false;});syncCards();};
     root.addEventListener('change',event=>{
       if(event.target.name==='m3142SignalMethod'&&send)send.disabled=!method();
-      if(cardInputs.includes(event.target)){
-        const full=cardInputs.filter(input=>input.checked).length>=3;
-        cardInputs.forEach(input=>input.disabled=Boolean(v.blocked||full&&!input.checked));
-      }
+      if(cardInputs.includes(event.target))syncCards();
     });
     root.querySelectorAll('[data-m332-action]').forEach(b=>b.onclick=()=>{
       if(!root.isConnected||b.disabled||N().actor()?.id!==a.id)return;

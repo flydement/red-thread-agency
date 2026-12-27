@@ -708,9 +708,18 @@
       '<h4>参与对象 · '+format(q.agesByBand.total)+' 人 · '+format(q.peerOccurrences)+' 人次'+
       (q.repeatPeerCount?' · 重复对象 '+format(q.repeatPeerCount)+' 人':'')+'</h4>'+
       '<p class="m386-caption">累计互动次数 '+format(total)+' 次（按 对象人数 × 当次类型数 累计）；性交人次与对象人次一致（同一个人同一笔无论多少种类型都只计 1 人次）。</p>';
+    const topBars=(labels,values,unit='次',limit=5)=>{
+      const rows=Object.entries(labels).map(([k,lbl])=>[lbl,n(values?.[k])]).filter(([,v])=>v>0n).sort((a,b)=>(b[1]>a[1]?1:b[1]<a[1]?-1:0));
+      if(!rows.length)return '';
+      const sum=rows.reduce((s,[,v])=>s+v,0n),maxVal=rows[0][1];
+      return '<div class="a5-exp-bars" aria-label="占比分布">'+rows.slice(0,limit).map(([lbl,v])=>{
+        const w=maxVal>0n?Math.max(4,Number((v*100n)/maxVal)):0,pct=sum>0n?Number((v*100n)/sum):0;
+        return '<div class="a5-exp-bar-row"><span>'+lbl+'</span><i role="presentation"><b style="width:'+w+'%"></b></i><strong>'+format(v)+' '+unit+' ('+pct+'%)</strong></div>';
+      }).join('')+'</div>';
+    };
     const visibleLabels=Object.fromEntries(Object.entries(demographics).filter(([k])=>q.backgrounds[k]>0n));
     return '<div id="m386ExperienceBreakdown">'+
-      fold('类型明细',cells(types,q.categories)+
+      fold('类型明细',topBars({...types,...shortSpecialLabels},q.categories)+cells(types,q.categories)+
         fold('特殊分类',cells(shortSpecialLabels,q.categories))+
         hFold+
         (stageKeys.some(k=>q.categories[k]>0n)?fold('旧版节目分类记录',cells(Object.fromEntries(stageKeys.filter(k=>q.categories[k]>0n).map(k=>[k,stageDetails[k]])),q.categories)):'')+
@@ -724,7 +733,7 @@
         '<p class="m386-caption">背景和性别分别统计，不能相加。同一对象可计多个人次，年龄分布按人数统计。</p>'+
         (q.feast||q.bySource.contest||q.bySource.fifty?'<p class="m386-caption">包含特殊活动按活动规则生成的分类，不能据此识别具体人物。</p>':'')+
         ageDistributionMarkup(q.agesByBand))+
-      fold('按来源',(q.conflict?'<p class="m386-caption">旧档已知来源相互重叠，暂列为未核实。原记录保留。</p><details><summary>查看原始来源（含重叠）</summary>'+cells(sources,q.rawSources)+'</details>':'')+cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
+      fold('按来源',topBars(sources,q.bySource)+(q.conflict?'<p class="m386-caption">旧档已知来源相互重叠，暂列为未核实。原记录保留。</p><details><summary>查看原始来源（含重叠）</summary>'+cells(sources,q.rawSources)+'</details>':'')+cells(sources,q.bySource)+'<p class="m386-caption">每笔只归一个完成入口；邀约、普通聊天和培训不计。</p>')+
       (q.feast?fold('人体盛宴',cells({local:'国人',black:'黑人',white:'白人',same:'同性'},q.feastDem),
         '<span>'+format(q.feast)+' 人次</span>'):'')+'</div>';
   }

@@ -264,8 +264,18 @@
     const report=details?.report(E(),p.id,stats.total);
     const metric=(name,value,key)=>'<div class="m386-metric" data-experience-metric="'+key+'"><dt>'+name+
       '</dt><dd>'+fmt(value)+'<small> 次</small></dd></div>';
+    const curPts=BigInt(r.count||0n),prevAt=BigInt(levels[Math.max(0,r.level-1)]?.[0]||0),nextAt=BigInt(r.next?.at||0);
+    const lvlPct=!r.next?100:nextAt>prevAt?Math.max(0,Math.min(100,Number(((curPts-prevAt)*100n)/(nextAt-prevAt)))):100;
+    const remainPts=r.next&&nextAt>curPts?nextAt-curPts:0n;
+    const expHero='<div class="a5-exp-hero"><div class="a5-exp-hero-head"><strong>Lv.'+r.level+' · '+r.title+'</strong><span>'+fmt(curPts)+(r.next?' / '+fmt(nextAt)+' 点':' 点 · 已满级')+'</span></div>'+
+      '<i role="presentation"><b style="width:'+lvlPct+'%"></b></i>'+
+      '<small>'+(r.next?'距下一级「'+r.next.title+'」还差 '+fmt(remainPts)+' 点':'已达最高显示等级，指数持续累计')+'</small></div>';
+    const safetySum=BigInt(stats.protectedCount||0n)+BigInt(stats.unprotected||0n);
+    const safePct=safetySum>0n?Number((BigInt(stats.protectedCount||0n)*100n)/safetySum):100;
+    const safetyBar=safetySum>0n?'<div class="a5-exp-ratio" aria-label="安全措施占比"><div class="a5-exp-ratio-head"><span>安全防护率</span><strong>'+safePct+'%</strong></div><i role="presentation"><b style="width:'+safePct+'%"></b></i></div>':'';
     const audit='<section id="m335ExperienceStats" class="m386-stat-sheet" aria-labelledby="m386StatsTitle">'+
       '<h3 id="m386StatsTitle" class="m3108-stats-title">性经历统计</h3>'+
+      expHero+
       '<dl class="m386-metrics m386-three m3108-stats-overview">'+
       '<div class="m386-metric" data-experience-metric="total"><dt>累计互动次数</dt><dd aria-label="所有性行为次数 '+
       fmt(stats.total)+' 次">'+fmt(stats.total)+' <small>次</small></dd></div>'+
@@ -275,6 +285,7 @@
       fmt(report?.personTimes??0n)+' <small>人次</small></dd></div></dl>'+
       '<dl class="m386-metrics">'+metric('使用安全措施',stats.protectedCount,'protected')+
       metric('未使用安全措施',stats.unprotected,'unprotected')+'</dl>'+
+      safetyBar+
       (stats.partner?'<h4 class="m386-subhead">对现任伴侣'+(currentName?' · '+currentName:'')+
         '（'+(current?.married?'已婚':'交往中')+'）</h4><dl class="m386-metrics m386-three">'+
         metric('已坦白',stats.disclosed,'disclosed')+metric('未坦白',stats.unshared,'unshared')+

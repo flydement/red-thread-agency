@@ -332,9 +332,14 @@
         (info||balance<price?'<small>'+esc(info||(balance<price?'个人钱包余额不足。':''))+'</small>':'')+
         button('办理 · '+yen(price),'data-cafe-care="'+key+'"'+(disabled?' disabled':''))+'</article>';
     }).join('');
+    const hState=H().read(e,a.id),careableCount=hState.parts.filter(p=>wellnessQuote(e,a.id,'part-'+p.id)?.available).length;
+    const flirtVal=clamp(N().effectiveStat?.(a.id,'flirt')??0),appealVal=clamp(N().effectiveStat?.(a.id,'appeal')??0);
+    const cafeKpis=pool?'':'<div class="a5-ledger-kpis" aria-label="当前状态概览"><div><span>个人健康</span><strong>'+Math.round(hState.overall)+'/100</strong></div>'+
+      '<div class="'+(careableCount?'is-hi':'')+'"><span>可保养部位</span><strong>'+careableCount+' 处</strong></div>'+
+      '<div><span>风骚 / 性感</span><strong>'+flirtVal+' / '+appealVal+'</strong></div></div>';
     const partCare=pool?'':'<section class="county-plan m3217-part-care" id="m3211PartCare">'+
       '<div class="m3217-part-care-head"><h4>指定部位保养 · ¥50 / 项（可多选）</h4><small class="item-desc">勾选后统一校验、扣费与结算，不弹下拉框。</small></div>'+
-      '<div class="m3217-part-care-grid">'+H().read(e,a.id).parts.map(p=>{
+      '<div class="m3217-part-care-grid">'+hState.parts.map(p=>{
         const q=wellnessQuote(e,a.id,'part-'+p.id);
         const stateText=q.available?'+'+Math.min(10,100-p.value):q.blocked.length?'先去诊所':'已满';
         return '<label class="county-opt m3217-part-care-opt'+(q.available?'':' is-disabled')+'">'+
@@ -342,7 +347,7 @@
           '<span class="m3217-part-care-copy"><b>'+esc(p.label)+'</b><small>'+p.value+'/100 · '+esc(stateText)+'</small></span></label>';
       }).join('')+'</div>'+
       '<div class="m3217-part-care-foot"><p id="m3217PartCareSummary" class="item-desc" role="status">已选 0 项 · 预计 ¥0</p>'+
-      '<div class="n2-street-actions">'+button('办理所选保养 · ¥0','id="m3211PartCareBuy" disabled',true)+button('清空勾选','id="m3217PartCareClear" disabled')+'</div></div></section>';
+      '<div class="n2-street-actions">'+button('办理所选保养 · ¥0','id="m3211PartCareBuy" disabled',true)+(careableCount?button('全选待保养 ('+careableCount+')','id="m3217PartCareAll"'):'')+button('清空勾选','id="m3217PartCareClear" disabled')+'</div></div></section>';
     let panel='';
     if(draft){
       const isShow=draft.mode==='show';
@@ -369,6 +374,7 @@
       '<header class="n2-street-head"><div class="n2-street-top"><h2 class="section-heading" id="m3188CafeTitle">东北澡堂子 · '+(pool?(draft.duo?'大汤池子二对一':'大汤池子一对一'):'二楼小馆')+'</h2>'+
       button(pool?'返回池边聊天':'返回澡堂菜单','id="m3188CafeBack"')+'</div><p class="n2-street-wallet"><span>个人钱包</span><strong>'+
       yen(N().balance(a.id,'personal'))+'</strong></p></header>'+
+      cafeKpis+
       (notice?'<p class="n2-street-note" role="status">'+esc(notice.msg)+'</p>':'')+
       (pool?panel:'<section class="county-plan"><h3>小馆活动</h3>'+variants+'</section>'+
         '<section class="county-plan"><h3>保养项目</h3><p class="item-desc">以下是游戏数值设定。健康度上限 100；部位降到 0 时，须先在华佗诊所修复。</p>'+
@@ -388,7 +394,7 @@
       open(ui,back,out);
     };
     const partBoxList=[...root.querySelectorAll('[data-part-care]')];
-    const partBuy=find('m3211PartCareBuy'),partClear=find('m3217PartCareClear'),partSum=find('m3217PartCareSummary');
+    const partBuy=find('m3211PartCareBuy'),partAll=find('m3217PartCareAll'),partClear=find('m3217PartCareClear'),partSum=find('m3217PartCareSummary');
     if(partBoxList.length&&partBuy){
       const syncParts=()=>{
         const picked=partBoxList.filter(x=>x.checked&&!x.disabled).map(x=>x.dataset.partCare);
@@ -405,6 +411,7 @@
         if(partClear)partClear.disabled=!picked.length;
       };
       for(const box of partBoxList)box.onchange=syncParts;
+      if(partAll)partAll.onclick=()=>{for(const box of partBoxList)if(!box.disabled)box.checked=true;syncParts();};
       if(partClear)partClear.onclick=()=>{for(const box of partBoxList)box.checked=false;syncParts();};
       partBuy.onclick=()=>{
         if(!active()||draft||partBuy.disabled)return;

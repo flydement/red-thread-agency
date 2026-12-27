@@ -193,9 +193,12 @@
          <p>${followReady(match)?'双方均愿意再见。':interests(match).includes(a.id)?'你已登记本人意愿。':'你还没登记本人意愿。'}单方面的选择不会显示给另一方。</p>
          <div class="county-choices">${btn('yes','本人愿意再见')}${btn('no','暂不再约')}${followReady(match)?btn('invite','寄出今日夜市邀约'):' '}</div>`}`}
    </article>`:'';
+   const heroFace=p=>{try{const svg=window.PortraitEngine?.renderPortraitSVG(p,{mode:'avatar',decorative:true})||'';return svg?'<span class="a5m-face" style="width:42px;height:42px">'+svg+'</span>':'';}catch{return '';}};
+   const neonState=pickedToday?'今晚已互选':!night()?'晚间开放选人':chosen?'已选待互选':'可选 '+opts.length+' 人';
+   const neonHero=`<div class="a5-mood-hero" aria-label="霓虹舞邀状态"><div class="a5-mood-peer">${heroFace(a)}${b?heroFace(b):''}<div><h3>${esc(a.name)} · 霓虹舞邀</h3><small>滨江夜市 · 免费互选，仅双方同时选中才揭晓</small></div></div><span class="a5g-state${!night()&&!match?' is-off':''}">${neonState}</span></div>`;
    ui.openModal(`<section id="m332NightMeet" class="n2-street-panel"><header class="n2-street-top"><h2 class="section-heading">霓虹舞邀</h2>
      ${btn('back',onBack?'返回夜市':'关闭')}</header>
-     <p class="item-desc">${esc(a.name)} · 滨江夜市。免费选一位成年非伴侣，只有互选才揭晓。不会自动交往或成为第三者。</p>
+     ${neonHero}
      <p role="status">${esc(feedback)}</p>
      ${c.own.length>1?`<div class="county-choices">${btn('today','今天的互选')}${btn('yesterday','昨晚的互选')}</div>`:''}${pairView}${tonight}
      ${pickedToday?'<p>今天已互选，明天还能再来看看。</p>':!night()?'<p>晚间可选今晚的舞伴。白天仍可处理昨晚的再约。</p>':opts.length?`
@@ -208,7 +211,7 @@
        <small id="m336NightResults" class="item-desc" aria-live="polite"></small>
        <div id="m337NightPreview"></div>
        ${chosen?`<p class="item-desc">已保存：${esc(N().lookup(chosen)?.name||'原人选')}。对方也选你后，舞池对话会出现在这里。</p>`:''}
-       <div class="county-choices">${btn('pick','保存本人选择')}${chosen?btn('withdraw','撤回本人选择'):''}</div>
+       <div class="county-choices">${btn('pick','保存本人选择')}<button type="button" class="btn-subtle" id="m336NightRand">随缘选一位</button>${chosen?btn('withdraw','撤回本人选择'):''}</div>
        ${pairOK(a,savedPerson)&&!matchedToday(c,savedPerson.id)?`<section class="county-plan" id="m339OtherChoice">
          <h3>代入 ${esc(savedPerson.name)}</h3>
          <p>只有你希望以 ${esc(savedPerson.name)} 的身份选择 ${esc(a.name)} 时才保存。不想互选，可以保留现状。</p>
@@ -225,18 +228,27 @@
    };
    if(target){
      const search=pane.querySelector('#m336NightSearch'),gender=pane.querySelector('#m336NightGender'),status=pane.querySelector('#m336NightStatus');
-     const results=pane.querySelector('#m336NightResults'),pick=pane.querySelector('[data-m332-night=pick]');
+     const results=pane.querySelector('#m336NightResults'),pick=pane.querySelector('[data-m332-night=pick]'),randBtn=pane.querySelector('#m336NightRand');
      search.value=filters.name||'';gender.value=filters.gender||'';status.value=filters.status||'';
+     let currentRows=[];
      const refresh=(wanted=target.value)=>{
        const name=search.value.trim().toLowerCase();
        const rows=opts.filter(p=>(!name||String(p.name||'').toLowerCase().includes(name))&&
          (!gender.value||p.gender===gender.value)&&(!status.value||p.status===status.value));
+       currentRows=rows;
        target.replaceChildren(new Option(rows.length?'请选择':'没有符合条件的人物',''),
          ...rows.map(p=>new Option(p.name+' · '+p.label+' · '+p.age+' 岁 · '+p.status,p.id)));
        if(rows.some(p=>p.id===wanted))target.value=wanted;
        target.disabled=!rows.length;pick.disabled=!target.value;
+       if(randBtn)randBtn.disabled=!rows.length;
        showPick();
        results.textContent=rows.length?`可选 ${rows.length} 人`:'没有匹配的人物，试试清空姓名或放宽筛选。';
+     };
+     if(randBtn)randBtn.onclick=()=>{
+       if(!currentRows.length)return;
+       const pool=currentRows.length>1?currentRows.filter(p=>p.id!==target.value):currentRows;
+       const one=pool[Math.floor(Math.random()*pool.length)];
+       if(one){target.value=one.id;pick.disabled=false;showPick();}
      };
      const applyFilters=()=>{Object.assign(filters,{name:search.value,gender:gender.value,status:status.value});refresh();};
      search.addEventListener('input',applyFilters);
