@@ -94,6 +94,7 @@
       });
 
       this.canvas.addEventListener('click', (e) => {
+        if (this.view3d?.dragged()) return;
         const pt = this.toLogicalCoords(e.clientX, e.clientY);
         this.handleClick(pt.px, pt.py);
       });
@@ -139,7 +140,13 @@
       this.ripples.push({ x, y, r: 8, maxR: 185, positive: isPositive !== false, alpha: 1 });
     }
 
+    // 名牌锚点：3D 时由镜头算出，画面外返回 null。
+    place(ent) {
+      return this.view3d?.active ? this.view3d.place(ent) : { x: ent.liveX ?? ent.x, y: ent.y };
+    }
+
     spawnHeartBurst(px, py, text) {
+      if (this.view3d?.active) ({ x: px, y: py } = this.view3d.spot(px, py));
       for (let i = 0; i < 7; i++) {
         this.particles.push({
           x: px + (Math.random() * 24 - 12),
@@ -391,7 +398,11 @@
         return;
       }
       let hit = null;
-      if (this.mode === 'county_map') {
+      if (this.view3d?.active) {
+        hit = this.mode === 'county_map' ? null : [...this.entities].sort((a, b) => b.y - a.y)
+          .find(({ tagBounds: b }) => b && px >= b.left && px <= b.right && py >= b.top && py <= b.bottom);
+        hit ||= this.view3d.pick(px, py);
+      } else if (this.mode === 'county_map') {
         for (const n of this.mapNodes) {
           if (Math.abs(px - n.x) <= 49 && py>=n.y-29 && py<=n.y+45) {
             hit = n;
@@ -443,12 +454,14 @@
         return;
       }
 
-      const walkY = Math.max(176, Math.min(LH - 20, py));
-      const walkX = Math.max(36, Math.min(LW - 36, px));
+      const ground = this.view3d?.active ? this.view3d.floor(px, py) : { x: px, y: py };
+      if (!ground) return;
+      const walkY = Math.max(176, Math.min(LH - 20, ground.y));
+      const walkX = Math.max(36, Math.min(LW - 36, ground.x));
       this.player.tx = walkX;
       this.player.ty = walkY;
       this.player.pendingTarget = null;
-      this.particles.push({ x: walkX, y: walkY, vx: 0, vy: -0.25, life: 20, color: '#f5d076' });
+      this.particles.push({ x: this.view3d?.active ? px : walkX, y: this.view3d?.active ? py : walkY, vx: 0, vy: -0.25, life: 20, color: '#f5d076' });
     }
 
     triggerEntityInteraction(ent) {
@@ -501,6 +514,8 @@
       if (this.keys['d'] || this.keys['arrowright']) kx += 1;
       if (this.keys['w'] || this.keys['arrowup']) ky -= 1;
       if (this.keys['s'] || this.keys['arrowdown']) ky += 1;
+
+      if ((kx || ky) && this.view3d?.active) [kx, ky] = this.view3d.steer(kx, ky);
 
       const speed = 152 * dt;
       if (kx !== 0 || ky !== 0) {
@@ -851,8 +866,10 @@
         }
 
         for (const n of this.mapNodes) {
-          const cx = n.x * sx;
-          const cy = (n.y + 26) * sy;
+          const at = this.place(n);
+          if (!at) continue;
+          const cx = at.x * sx;
+          const cy = (at.y + 26) * sy;
           const isHov = this.hoverEntity && this.hoverEntity.id === n.id;
 
           ctx.font = `600 ${fontPx}px "Noto Sans SC", sans-serif`;
@@ -883,8 +900,10 @@
         }
       } else {
         for (const ent of this.entities) {
-          const ex = (ent.liveX !== undefined ? ent.liveX : ent.x) * sx;
-          const ey = (ent.y - (ent.sprite ? 54 : 26)) * sy;
+          const at = this.place(ent);
+          if (!at) { ent.tagBounds = null; continue; }
+          const ex = at.x * sx;
+          const ey = (at.y - (ent.sprite ? 54 : 26)) * sy;
           const isHov = this.hoverEntity && this.hoverEntity.id === ent.id;
 
           if (ent.sprite) {
@@ -955,17 +974,24 @@
         }
 
         ctx.textAlign = 'center';
-        const px = this.player.x * sx;
-        const py = (this.player.y + 11) * sy;
+        const me = this.place(this.player) || { x: -LW, y: -LH };
+        const px = me.x * sx;
+        const py = (me.y + 11) * sy;
         ctx.font = `600 ${fontPx}px "Noto Sans SC", sans-serif`;
         const labelWidth=Math.min(115*sx,ctx.measureText(this.playerLabel).width+14);
         const labelX=Math.max(labelWidth/2,Math.min(cw-labelWidth/2,px));
         ctx.fillStyle = this.n2ActorSprite?'#155449':'#962725';
+        if (me.y > 0) {
         ctx.beginPath();ctx.roundRect(labelX-labelWidth/2,py-fontPx/2-3,labelWidth,fontPx+6,5);ctx.fill();
         ctx.fillStyle = '#fff8de';
         ctx.fillText(this.playerLabel, labelX, py,labelWidth-8);
+        }
 
         if (window.M3Tools.graphics.particles) for (const p of this.particles) {
+          if (this.view3d?.active) {
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x * sx, p.y * sy, 3 * sx, 3 * sy);
+          }
           if (p.text) {
             ctx.font = `700 ${fontPx}px "Noto Sans SC", sans-serif`;
             ctx.fillStyle = '#ffe380';
@@ -1003,6 +1029,11 @@
     }
 
     drawFrame(state) {
+      if (this.view3d?.draw(state)) {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.drawCrispOverlays(state);
+        return;
+      }
       this.bctx.clearRect(0, 0, LW, LH);
       if (this.mode === 'county_map') {
         this.drawCountyMap(state);
