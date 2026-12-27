@@ -1007,20 +1007,26 @@
   function select(ui,id){
     if(id&&!lookup(id))return;
     if(id&&window.A5Residents?.canAct?.(E(),lookup(id))===false){ui.toast('沙盒未收藏人物年龄上限为 70 岁，收藏人物上限为 100 岁，请选择其他人物或先收藏。','warn');return;}
-    document.getElementById('n2Welcome')?.remove();
-    const s=E().state,d=data(),next=window.N2Town.locationFor(id,selectedId());
+    const s=E().state;
+    let next;
+    const result=window.M3VenueInvites.saveAction(E(),()=>{
+    const d=data();next=window.N2Town.locationFor(id,selectedId());
     if(id){data().actorId=id;data().actorName=lookup(id).name;}
     else{delete d.actorId;delete d.actorName;delete d.officeScene;}
     window.M3169IndustryStage?.clear(E(),next);
     s.currentScene=next;
     if(id&&window.R4TownSchedule?.stale(E(),next))E().refreshSceneCandidates(next);
     if(id)window.N2Town.visit(next);
+    return {ok:true};
+    },'切换人物未写入存档，当前身份未改变。');
+    if(!result.ok){ui.toast(result.msg,'warn');return false;}
+    document.getElementById('n2Welcome')?.remove();
     ui.pendingDateReport=null;
     ui.closeEncounter();ui.closeModal();
     ui.manageSubTab='todo';
     document.querySelectorAll('.desk-body .tab-pane,#modalSheet,#encounterActions,#toastStack').forEach(node=>node.replaceChildren());
     ui.switchWorldView('scene',next);
-    ui.setTab('matchboard');save();ui.renderAll();
+    ui.setTab('matchboard');ui.renderAll();
     document.getElementById('deskBody').scrollTop=0;
   }
   const unread=()=>actor()?window.N2Life.unread(selectedId())+window.N2Conversation.unread(selectedId()):0;
