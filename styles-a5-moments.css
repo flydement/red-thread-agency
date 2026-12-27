@@ -52,6 +52,21 @@
 .a5m-link{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin:10px 0;padding:10px 14px;text-align:left;border:0;border-radius:14px;color:#fbeedd;background:linear-gradient(100deg,#7d3540,#2e1b28)}
 .a5m-link span{display:grid;gap:2px}
 .a5m-link small{color:#f0d9bd}
+.a5m-pips{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:#f4dfc2}
+.a5m-pips i{display:inline-flex;gap:5px;align-items:center}
+.a5m-pips b{display:block;width:10px;height:10px;border-radius:50%;border:1px solid rgba(255,227,176,.75);background:rgba(255,227,176,.88)}
+.a5m-pips b.is-used{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35)}
+.a5m-quickbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid #e1d4c1;border-radius:12px;background:#fcf6eb;font-size:13px;color:#5c4b3c}
+.a5m-quickbar button{min-height:34px;padding:4px 12px;font-size:12.5px;border-radius:999px}
+.a5m-prog{display:grid;gap:5px;padding:10px 12px;border:1px solid #e1d4c1;border-radius:12px;background:#fffdf7}
+.a5m-prog-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#5c4b3c}
+.a5m-prog-head strong{color:#8f2a2d}
+.a5m-prog i,.a5m-mini-bar{display:block;height:6px;overflow:hidden;border-radius:9px;background:#efe3d0}
+.a5m-prog b,.a5m-mini-bar b{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#c79a4b,#b3262a)}
+.a5m-mini-bar{margin-top:3px;height:5px}
+.a5m-sfilters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.a5m-sfilters button{min-height:34px;padding:4px 11px;font-size:12px;border-radius:999px}
+.a5m-sfilters button[aria-pressed=true]{background:#8f2a2d;color:#fff;border-color:#8f2a2d}
 @media (prefers-reduced-motion:reduce){.a5m-heart b{transition:none}}
 /* 茶馆签谜 (A5.33) */
 .a5t-status{margin:0;font-weight:600;color:#1f6e52}

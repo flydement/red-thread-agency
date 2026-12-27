@@ -198,9 +198,10 @@
     });
   }
 
-  let selected='',last=null,openGame='',part='flirt';
+  let selected='',last=null,openGame='',part='flirt',storyFilter='all';
   const PARTS=[['flirt','调情'],['night','深夜'],['game','小游戏'],['story','剧情'],['serial','长篇'],['album','画册']];
   const face=p=>{try{return window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true,ignoreDivorce:true});}catch{return '';}};
+  const pipsMarkup=(used,total)=>'<div class="a5m-pips" aria-label="今晚余次"><span>今晚余次 '+Math.max(0,total-used)+' / '+total+'</span><i>'+Array.from({length:total},(_,i)=>'<b class="'+(i<used?'is-used':'is-left')+'"></b>').join('')+'</i></div>';
   // 夜话与邂逅共用的双人头图：左右头像、中间数值、下方进度条。
   function banner(a,b,label,value,note){
     const esc=x=>window.GameUI.escapeAttr(String(x)),one=p=>'<figure><span class="a5m-face">'+face(p)+'</span><figcaption>'+esc(p.name)+'<small>'+esc(p.age+' 岁')+'</small></figcaption></figure>';
@@ -215,30 +216,43 @@
     }
     const c=list.find(x=>x.id===selected)||list[0];selected=c.id;
     const r=record(e,c.id),why=blocked(e,c),left=Math.max(0,DAILY-r.used.length),v=names(c),unfit=why?'':sexBlocked(e,c);
-    const off=(x,used)=>why||left<1||used||c.closeness<x.need||(unfit&&SEX.has(x.id))?' disabled':'';
+    const canAct=(x,used)=>!(why||left<1||used||c.closeness<x.need||(unfit&&SEX.has(x.id)));
+    const off=(x,used)=>canAct(x,used)?'':' disabled';
     const note=(x,used)=>used?'今天已有过':c.closeness<x.need?'亲密度 '+x.need+' 解锁':'+'+x.gain+(SEX.has(x.id)?' · 各记 1 次':'');
-    const acts=rows=>'<div class="a5m-grid">'+rows.map(x=>{const u=r.used.includes(x.id);
-      return '<button type="button" class="a5m-tile" data-m3249-act="'+x.id+'"'+off(x,u)+'><strong>'+esc(x.name)+'</strong><small>'+esc(note(x,u))+'</small></button>';}).join('')+'</div>';
+    const acts=rows=>{
+      const avail=rows.filter(x=>canAct(x,r.used.includes(x.id)));
+      const bar=avail.length?'<div class="a5m-quickbar"><span>当前可进行 <strong>'+avail.length+'</strong> / '+rows.length+' 项</span><button type="button" class="btn-subtle" data-m3249-rand="'+(rows[0]?.bed?'night':'flirt')+'">随缘来一次</button></div>':'';
+      return bar+'<div class="a5m-grid">'+rows.map(x=>{const u=r.used.includes(x.id);
+        return '<button type="button" class="a5m-tile" data-m3249-act="'+x.id+'"'+off(x,u)+'><strong>'+esc(x.name)+'</strong><small>'+esc(note(x,u))+'</small></button>';}).join('')+'</div>';
+    };
     const playing=r.game&&gameView(e,c,r.game.key),opened=playing||(openGame&&gameView(e,c,openGame));
-    const stories=storiesFor(c),panels={
+    const gameDots=g=>'<div class="a5-step-dots" aria-label="游戏进度">'+[0,1,2].map(i=>'<span class="'+(i<g.answers.length?'is-done':(!g.over&&i===g.answers.length?'is-now':''))+'">'+(i+1)+'</span>').join('')+'</div>';
+    const stories=storiesFor(c),doneStories=stories.filter(x=>r.done.includes(x.id)).length,openStories=stories.filter(x=>!r.done.includes(x.id)&&c.closeness>=x.need).length,storyPct=stories.length?Math.round(doneStories*100/stories.length):0;
+    const panels={
       flirt:()=>acts(ACTIONS.filter(x=>!x.bed)),
       night:()=>'<p class="a5m-note">双方自愿、已做好措施，不会怀孕。标着「各记 1 次」的会计入两人的次数，也会消耗健康与整洁。</p>'+(unfit?'<p class="a5m-why">'+esc(unfit)+'</p>':'')+acts(ACTIONS.filter(x=>x.bed)),
       game:()=>'<div id="m3250Games"><p class="a5m-note">每天一局，三回合，最多 +'+GAME_GAIN[3]+'。看对方的神态，猜心里想的是哪一个。</p>'+
         (playing?'':'<div class="a5m-grid">'+GAMES.map(g=>'<button type="button" class="a5m-tile" data-m3250-open="'+g.id+'" aria-pressed="'+(openGame===g.id)+'"'+(why||c.closeness<g.need?' disabled':'')+'><strong>'+esc(g.name)+'</strong><small>'+(c.closeness<g.need?'亲密度 '+g.need+' 解锁':'三回合')+'</small></button>').join('')+'</div>')+
-        (opened&&(playing||!why&&c.closeness>=opened.game.need)?'<section class="a5m-card"><h3>'+esc(opened.game.name)+'</h3><p>'+esc(fill(opened.game.desc,v))+'</p>'+
+        (opened&&(playing||!why&&c.closeness>=opened.game.need)?'<section class="a5m-card"><div class="a5-fish-stage"><h3>'+esc(opened.game.name)+'</h3>'+gameDots(opened)+'</div><p>'+esc(fill(opened.game.desc,v))+'</p>'+
           (opened.over?'<p>今天这局已玩完，猜中 '+opened.score+' / 3。</p>':'<p><strong>第 '+(opened.answers.length+1)+' / 3 回合</strong> · '+esc(opened.rounds[opened.answers.length].tell)+'</p><div class="a5m-choices">'+
             opened.rounds[opened.answers.length].options.map((x,i)=>'<button type="button" class="btn-subtle" data-m3250-play="'+opened.game.id+'" data-choice="'+i+'"'+(why?' disabled':'')+'>'+esc(x)+'</button>').join('')+'</div>')+'</section>':'')+'</div>'+(X()?.diceMarkup(e,c)||''),
       serial:()=>X()?.serialMarkup(e,c)||'',
       album:()=>X()?.albumMarkup(e,c)||'',
-      story:()=>'<p class="a5m-note">已发生 '+stories.filter(x=>r.done.includes(x.id)).length+' / '+stories.length+' 章，每章只有一次。</p>'+[...stories].sort((x,y)=>r.done.includes(x.id)-r.done.includes(y.id)||x.need-y.need).map(x=>{
-        const done=r.done.includes(x.id),open=!done&&c.closeness>=x.need;
-        return '<article class="a5m-story'+(open?' is-open':'')+'"><header><strong>'+esc(x.title)+(x.who?' · 专属':'')+'</strong><small>'+(done?'已发生':open?(SEX.has(x.id)?'各记 1 次':'可进行'):'亲密度 '+x.need+' 解锁')+'</small></header>'+
-          (open?'<p>'+esc(fill(x.text,names(c,x)))+'</p><div class="a5m-choices">'+x.choices.map((q,i)=>'<button type="button" class="btn-subtle" data-m3249-story="'+x.id+'" data-choice="'+i+'"'+off(x,false)+'>'+esc(q.label)+'</button>').join('')+'</div>':'')+'</article>';
-      }).join('')
+      story:()=>{
+        const shown=[...stories].filter(x=>storyFilter==='all'||(storyFilter==='open'?!r.done.includes(x.id)&&c.closeness>=x.need:r.done.includes(x.id))).sort((x,y)=>r.done.includes(x.id)-r.done.includes(y.id)||x.need-y.need);
+        return '<div class="a5m-prog"><div class="a5m-prog-head"><span>剧情进度 · 已发生 '+doneStories+' / '+stories.length+' 章</span><strong>'+storyPct+'%</strong></div><i role="presentation"><b style="width:'+storyPct+'%"></b></i></div>'+
+          '<div class="a5m-sfilters" role="group" aria-label="剧情筛选">'+[['all','全部 '+stories.length],['open','可进行 '+openStories],['done','已完成 '+doneStories]].map(([k,lbl])=>'<button type="button" class="btn-subtle" data-m3249-sfilter="'+k+'" aria-pressed="'+(storyFilter===k)+'">'+lbl+'</button>').join('')+'</div>'+
+          (shown.length?shown.map(x=>{
+            const done=r.done.includes(x.id),open=!done&&c.closeness>=x.need;
+            return '<article class="a5m-story'+(open?' is-open':'')+'"><header><strong>'+esc(x.title)+(x.who?' · 专属':'')+'</strong><small>'+(done?'已发生':open?(SEX.has(x.id)?'各记 1 次':'可进行'):'亲密度 '+x.need+' 解锁')+'</small></header>'+
+              (open?'<p>'+esc(fill(x.text,names(c,x)))+'</p><div class="a5m-choices">'+x.choices.map((q,i)=>'<button type="button" class="btn-subtle" data-m3249-story="'+x.id+'" data-choice="'+i+'"'+off(x,false)+'>'+esc(q.label)+'</button>').join('')+'</div>':'')+'</article>';
+          }).join(''):'<p class="a5m-note">当前筛选下暂无章节。</p>');
+      }
     };
     body.innerHTML='<div class="a5m-wrap" id="m3249Moments"><section class="a5m-hero">'+
       (list.length>1?'<label class="a5m-pick">伴侣<select id="m3249Pair">'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x===c?' selected':'')+'>'+esc(x.row.male.name+' × '+x.row.female.name+(x.kind==='dating'?' · 交往中':' · 夫妻'))+'</option>').join('')+'</select></label>':'')+
-      banner(c.row.male,c.row.female,'亲密度',c.closeness,(c.kind==='dating'?'交往中':'夫妻')+' · 今晚还可 '+left+' 次')+
+      banner(c.row.male,c.row.female,'亲密度',c.closeness,(c.kind==='dating'?'交往中':'夫妻')+' · 累计夜话 '+r.count+' 次')+
+      pipsMarkup(r.used.length,DAILY)+
       (why?'<p class="a5m-why">'+esc(why)+'</p>':'')+'</section>'+resultMarkup(last&&last.id===c.id?last:null)+
       '<div class="a5m-seg" role="group" aria-label="夜话内容">'+PARTS.map(([id,name])=>'<button type="button" data-a5m-part="'+id+'" aria-pressed="'+(part===id)+'">'+name+'</button>').join('')+'</div>'+panels[part]()+'</div>';
     const run=(kind,key,choice)=>show(kind==='game'?play(e,c.id,key,choice):perform(e,c.id,kind,key,choice));
@@ -251,13 +265,18 @@
     const choose=body.querySelector('#m3249Pair');
     if(choose)choose.onchange=ev=>{selected=ev.target.value;last=null;openGame='';renderPairs(body);};
     body.querySelectorAll('[data-a5m-part]').forEach(b=>b.onclick=()=>{part=b.dataset.a5mPart;last=null;renderPairs(body);});
+    body.querySelectorAll('[data-m3249-sfilter]').forEach(b=>b.onclick=()=>{storyFilter=b.dataset.m3249Sfilter;renderPairs(body);});
+    body.querySelectorAll('[data-m3249-rand]').forEach(b=>b.onclick=()=>{
+      const pool=ACTIONS.filter(x=>(b.dataset.m3249Rand==='night'?Boolean(x.bed):!x.bed)&&canAct(x,r.used.includes(x.id)));
+      if(pool.length)run('action',pool[Math.floor(Math.random()*pool.length)].id);
+    });
     body.querySelectorAll('[data-m3250-open]').forEach(b=>b.onclick=()=>{openGame=b.dataset.m3250Open;renderPairs(body);});
     body.querySelectorAll('[data-m3250-play]').forEach(b=>b.onclick=()=>run('game',b.dataset.m3250Play,Number(b.dataset.choice)));
     body.querySelectorAll('[data-m3249-act]').forEach(b=>b.onclick=()=>run('action',b.dataset.m3249Act));
     body.querySelectorAll('[data-m3249-story]').forEach(b=>b.onclick=()=>run('story',b.dataset.m3249Story,Number(b.dataset.choice)));
   }
   let mode='';
-  window.A5View?.onChange(()=>{mode='';selected='';last=null;openGame='';part='flirt';});
+  window.A5View?.onChange(()=>{mode='';selected='';last=null;openGame='';part='flirt';storyFilter='all';});
   function render(body){
     window.A5View?.guard(body,()=>!window.N2?.selectedId?.()||grown(window.N2.actor()),event=>{
       const tab=event.target.closest('[data-a5m-part]')?.dataset.a5mPart;
@@ -276,12 +295,13 @@
       return;
     }
     // 没有伴侣时直接打开邂逅，少走一步。
-    const now=mode||(pairs(e).length?'pairs':'strangers');
-    body.innerHTML='<div class="a5m-seg is-main" role="group" aria-label="夜话类型">'+[['pairs','伴侣'],['strangers','邂逅'],['street','街头艳遇'],['show','小剧场']].map(([id,name])=>
+    const pairCount=pairs(e).length,flingCount=Array.isArray(e.state.m3Flings)?e.state.m3Flings.length:0;
+    const now=mode||(pairCount?'pairs':'strangers');
+    body.innerHTML='<div class="a5m-seg is-main" role="group" aria-label="夜话类型">'+[['pairs','伴侣'+(pairCount?' ('+pairCount+')':'')],['strangers','邂逅'+(flingCount?' · '+flingCount:'')],['street','街头艳遇'],['show','小剧场']].map(([id,name])=>
       '<button type="button" data-m3251-mode="'+id+'" aria-pressed="'+(now===id)+'">'+name+'</button>').join('')+'</div><div data-m3251-body></div>';
     body.querySelectorAll('[data-m3251-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.m3251Mode;render(body);});
     (now==='pairs'?renderPairs:now==='street'?window.A5StreetAffairs.render:now==='show'?window.A5StreetShow.render:window.M3Strangers.render)(body.querySelector('[data-m3251-body]'));
   }
   function open(next=''){mode=next;last=null;window.M3Desk.open('moments');}
-  window.M3AdultMoments=Object.freeze({ACTIONS,STORIES,GAMES,SEX,grown,banner,resultMarkup,pairs,blocked,sexBlocked,perform,gameView,play,render,open});
+  window.M3AdultMoments=Object.freeze({ACTIONS,STORIES,GAMES,SEX,grown,banner,pipsMarkup,resultMarkup,pairs,blocked,sexBlocked,perform,gameView,play,render,open});
 })();

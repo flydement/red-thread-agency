@@ -173,8 +173,8 @@
     });
   }
 
-  let lead='',last=null;
-  window.A5View?.onChange(()=>{lead='';last=null;});
+  let lead='',last=null,filter='all';
+  window.A5View?.onChange(()=>{lead='';last=null;filter='all';});
   function render(body){
     const e=E(),ui=window.GameUI,M=window.M3AdultMoments,esc=x=>ui.escapeAttr(String(x)),list=leads(e),result=M.resultMarkup(last);
     if(!list.length){
@@ -184,22 +184,32 @@
     const c=find(e,a.id),portrait=p=>{try{return window.PortraitEngine.renderPortraitSVG(p,{mode:'avatar',decorative:true});}catch{return '';}};
     const scene=id=>window.GAME_CONFIG.SCENES[id]?.shortName||'街上';
     const who=list.length>1?'<label class="a5m-pick">谁去邂逅<select id="m3251Lead">'+list.map(p=>'<option value="'+esc(p.id)+'"'+(p===a?' selected':'')+'>'+esc(p.name+' · '+p.age+' 岁')+'</option>').join('')+'</select></label>':'';
-    const mates=window.PrivateCompanion?.linked(e,a.id)||[],me=window.N2?.selectedId?.()===a.id;const pals=(mates.length?'<section class="a5m-card" id="m3251Companions"><h3>私密伴侣</h3><div class="a5m-list">'+mates.map(x=>'<div class="a5m-person"><span class="a5m-face">'+portrait(x.person)+'</span><span><strong>'+esc(x.person.name)+'</strong><small>'+esc(x.person.age+' 岁 · '+x.person.job)+'</small><small>好感 '+x.value+'/100</small></span></div><div class="a5m-choices">'+
+    const mates=window.PrivateCompanion?.linked(e,a.id)||[],me=window.N2?.selectedId?.()===a.id;const pals=(mates.length?'<section class="a5m-card" id="m3251Companions"><h3>私密伴侣（'+mates.length+' 位）</h3><div class="a5m-list">'+mates.map(x=>'<div class="a5m-person"><span class="a5m-face">'+portrait(x.person)+'</span><span><strong>'+esc(x.person.name)+'</strong><small>'+esc(x.person.age+' 岁 · '+x.person.job)+'</small><small>好感 '+x.value+'/100</small><i class="a5m-mini-bar" role="presentation"><b style="width:'+Math.max(0,Math.min(100,x.value))+'%"></b></i></span></div><div class="a5m-choices">'+
         (me?'<button type="button" class="btn-primary" data-m3251-talk="'+esc(x.person.id)+'">聊天互动</button>':'')+'<button type="button" class="btn-subtle" data-m3251-desk="'+esc(x.thread.id)+'">私密伴侣台账</button>'+
-        '<button type="button" class="btn-subtle" data-m3251-show="'+esc(x.thread.id)+'">同去小剧场</button>'+(x.value>=LOVE&&!taken(e,a)&&!taken(e,x.person)?'<button type="button" class="btn-primary" data-m3251-public="'+esc(x.thread.id)+'">正式在一起</button>':'')+'</div>').join('')+'</div></section>':'');let main='';
+        '<button type="button" class="btn-subtle" data-m3251-show="'+esc(x.thread.id)+'">同去小剧场</button>'+(x.value>=LOVE&&!taken(e,a)&&!taken(e,x.person)?'<button type="button" class="btn-primary" data-m3251-public="'+esc(x.thread.id)+'">正式在一起</button>':'')+'</div>').join('')+'</div></section>':'');let main='',shownFound=[];
     if(c){
       const b=c.f.stranger,no=why(e,a,b),secret=taken(e,a)||taken(e,b),left=Math.max(0,DAILY-c.used.length),hurt=no?'':unfit(e,a,b);
-      main='<section class="a5m-hero">'+who+M.banner(a,b,'心动',c.f.spark,(c.f.lover?'秘密情人 · ':'')+(b.marital==='已婚'?'对方已婚 · ':'')+b.job+' · '+scene(c.f.scene)+'相遇'+(c.f.nights?' · 共度 '+c.f.nights+' 夜':'')+' · 今晚还可 '+left+' 次')+(c.f.mergeNote?'<p class="a5m-why">'+esc(c.f.mergeNote)+'</p>':'')+(no||hurt?'<p class="a5m-why">'+esc(no||hurt)+'</p>':'')+'</section>'+result+
+      const can=x=>!(no||c.used.includes(x.id)||c.f.spark<x.need||!left||(hurt&&x.id==='night'));
+      const nextAct=[...ACTIONS].reverse().find(can);
+      const gap=Math.max(0,LOVE-c.f.spark);
+      const quickBar=nextAct?'<div class="a5m-quickbar"><span>'+(gap?'距相爱还差 <strong>'+gap+'</strong> 心动':'已达相爱条件（心动 '+c.f.spark+'）')+'</span><button type="button" class="btn-subtle" data-m3251-next="'+nextAct.id+'">推进：'+esc(nextAct.name)+'</button></div>':'';
+      main='<section class="a5m-hero">'+who+M.banner(a,b,'心动',c.f.spark,(c.f.lover?'秘密情人 · ':'')+(b.marital==='已婚'?'对方已婚 · ':'')+b.job+' · '+scene(c.f.scene)+'相遇'+(c.f.nights?' · 共度 '+c.f.nights+' 夜':''))+
+        (M.pipsMarkup?M.pipsMarkup(c.used.length,DAILY):'')+
+        (c.f.mergeNote?'<p class="a5m-why">'+esc(c.f.mergeNote)+'</p>':'')+(no||hurt?'<p class="a5m-why">'+esc(no||hurt)+'</p>':'')+'</section>'+result+quickBar+
         '<div class="a5m-grid">'+ACTIONS.map(x=>{const u=c.used.includes(x.id),lock=c.f.spark<x.need;
-          return '<button type="button" class="a5m-tile" data-m3251-act="'+x.id+'"'+(no||u||lock||!left||(hurt&&x.id==='night')?' disabled':'')+'><strong>'+esc(x.name)+'</strong><small>'+(u?'今天已有过':lock?'心动 '+x.need+' 解锁':'+'+x.gain+(x.id==='night'?' · 各记 1 次':''))+'</small></button>';}).join('')+'</div>'+
+          return '<button type="button" class="a5m-tile" data-m3251-act="'+x.id+'"'+(!can(x)?' disabled':'')+'><strong>'+esc(x.name)+'</strong><small>'+(u?'今天已有过':lock?'心动 '+x.need+' 解锁':'+'+x.gain+(x.id==='night'?' · 各记 1 次':''))+'</small></button>';}).join('')+'</div>'+
         '<button type="button" class="btn-primary a5m-wide" id="m3251Love"'+(no||c.f.spark<LOVE?' disabled':'')+'>'+(secret?'相爱，做私密伴侣':'相爱，正式在一起')+(c.f.spark<LOVE?'（心动 '+LOVE+'）':'')+'</button>'+
         '<button type="button" class="btn-subtle a5m-wide" id="m3251Part">到此为止</button>'+pals;
     }else{
-      const found=strangers(e,a);
-      main='<section class="a5m-hero">'+who+'<h3>今天遇见的陌生人</h3><p class="a5m-note">不限单身，每一步都要彼此愿意。可以只有一夜，也可以慢慢相爱；有伴侣的人相爱后成为私密伴侣。</p></section>'+result+pals+
-        (found.length?'<div class="a5m-list">'+found.map(({person:p,scene:id})=>
+      const found=strangers(e,a),boldCount=found.filter(x=>BOLD.has(x.person.mainTrait)).length,singleCount=found.filter(x=>x.person.marital!=='已婚').length;
+      shownFound=found.filter(x=>filter==='all'||(filter==='bold'?BOLD.has(x.person.mainTrait):x.person.marital!=='已婚'));
+      const filterBar=found.length?'<div class="a5m-quickbar"><div class="a5m-sfilters" role="group" aria-label="陌生人筛选">'+
+        [['all','全部 '+found.length],['bold','大胆 '+boldCount],['single','未婚 '+singleCount]].map(([k,lbl])=>'<button type="button" class="btn-subtle" data-m3251-filter="'+k+'" aria-pressed="'+(filter===k)+'">'+lbl+'</button>').join('')+
+        '</div>'+(shownFound.length?'<button type="button" class="btn-subtle" data-m3251-rand>随缘搭讪</button>':'')+'</div>':'';
+      main='<section class="a5m-hero">'+who+'<h3>今天遇见的陌生人（'+found.length+' 位）</h3><p class="a5m-note">不限单身，每一步都要彼此愿意。可以只有一夜，也可以慢慢相爱；有伴侣的人相爱后成为私密伴侣。</p></section>'+result+pals+filterBar+
+        (shownFound.length?'<div class="a5m-list">'+shownFound.map(({person:p,scene:id})=>
         '<button type="button" class="a5m-person" data-m3251-meet="'+esc(p.id)+'"><span class="a5m-face">'+portrait(p)+'</span><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.age+' 岁 · '+p.job+(p.marital==='已婚'?' · 已婚':''))+'</small><small>'+esc(scene(id))+'</small></span>'+(BOLD.has(p.mainTrait)?'<em>大胆</em>':SHY.has(p.mainTrait)?'<em class="is-shy">害羞</em>':'')+'</button>').join('')+'</div>'
-        :'<section class="a5m-card"><p>附近暂时没有合适的成年人。去街上走走，或过一个时段再来。</p></section>');
+        :'<section class="a5m-card"><p>'+(found.length?'当前筛选下暂无合适人选，换个条件看看。':'附近暂时没有合适的成年人。去街上走走，或过一个时段再来。')+'</p></section>');
     }
     body.innerHTML='<div class="a5m-wrap" id="m3251Strangers">'+main+'</div>';
     body.querySelectorAll('[data-m3251-talk]').forEach(b=>b.onclick=()=>{const p=mates.find(x=>x.person.id===b.dataset.m3251Talk)?.person;if(p){ui.closeModal();window.N2Relations.open(ui,p);}});
@@ -208,6 +218,11 @@
     const done=out=>{last={scene:out.ok?out.scene:'',text:out.ok?out.text:out.msg||'没有保存成功，请重试。',msg:out.ok?out.msg:''};render(body);if(out.ok)ui.renderAll?.();body.querySelector('.a5m-result')?.scrollIntoView({block:'nearest'});};
     const pickLead=body.querySelector('#m3251Lead');
     if(pickLead)pickLead.onchange=ev=>{lead=ev.target.value;last=null;render(body);};
+    body.querySelectorAll('[data-m3251-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.m3251Filter;render(body);});
+    const randBtn=body.querySelector('[data-m3251-rand]');
+    if(randBtn)randBtn.onclick=()=>{if(shownFound.length){const pick=shownFound[Math.floor(Math.random()*shownFound.length)];done(meet(e,a.id,pick.person.id));}};
+    const nextBtn=body.querySelector('[data-m3251-next]');
+    if(nextBtn)nextBtn.onclick=()=>done(act(e,a.id,nextBtn.dataset.m3251Next));
     body.querySelectorAll('[data-m3251-meet]').forEach(b=>b.onclick=()=>done(meet(e,a.id,b.dataset.m3251Meet)));
     body.querySelectorAll('[data-m3251-act]').forEach(b=>b.onclick=()=>done(act(e,a.id,b.dataset.m3251Act)));
     body.querySelectorAll('[data-m3251-public]').forEach(b=>b.onclick=()=>done(goPublic(e,a.id,b.dataset.m3251Public)));
