@@ -204,6 +204,98 @@
   }
   function shade(sun,r){sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:45});sun.shadow.bias=-.0008;sun.shadow.normalBias=.03;}
 
+  /* ---------- 全街区 3D 广场（覆盖全部 21 个街区） ---------- */
+  function buildStreet(sceneId){
+    const scene=new T.Scene(),k=kit(),sc=window.GAME_CONFIG?.SCENES?.[sceneId]||{};
+    const title=sc.shortName||sc.name||sceneId;
+    const isNight=['nightclub','ktv','nightmarket','bistro_alley'].includes(sceneId);
+    const isWater=['river_jog','dock_billiards'].includes(sceneId);
+    const isGreen=['park','teachers','creative_park'].includes(sceneId);
+    const isModern=['office_plaza','intl_district','film_studio','police_compound','station'].includes(sceneId);
+    const seed=Array.from(sceneId).reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,17);
+    const groundArt=canvasOf(1024,512,(g,W,H)=>{
+      const r=rngOf(seed||7);
+      const base=isNight?'#312c3c':isWater?'#b59872':isGreen?'#88a96a':isModern?'#c9cfd4':'#d7c8ab';
+      g.fillStyle=base;g.fillRect(0,0,W,H);
+      if(isGreen){
+        g.fillStyle='#d4c5a3';g.fillRect(W*.08,H*.24,W*.84,H*.68);
+        g.strokeStyle='#b8a580';g.lineWidth=6;g.strokeRect(W*.08,H*.24,W*.84,H*.68);
+      }
+      if(isWater){
+        g.fillStyle='#4a8fae';g.fillRect(0,0,W,H*.18);
+        g.fillStyle='#59a2bf';g.fillRect(0,H*.04,W,H*.09);
+        g.fillStyle='#c9ab80';g.fillRect(0,H*.18,W,H*.04);
+      }
+      // 铺装地砖与纹理
+      const stepX=isWater?64:48,stepY=isWater?24:40;
+      g.strokeStyle=isNight?'rgba(255,210,245,.08)':isModern?'rgba(60,80,95,.12)':'rgba(90,62,36,.12)';
+      g.lineWidth=2;
+      for(let y=isWater?H*.22:0;y<H;y+=stepY){
+        g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();
+        const off=(Math.floor(y/stepY)%2)*stepX/2;
+        for(let x=-stepX;x<W+stepX;x+=stepX){
+          if(r()>.65){g.fillStyle=isNight?'rgba(255,255,255,.03)':'rgba(255,248,230,.12)';g.fillRect(x+off+2,y+2,stepX-4,stepY-4);}
+        }
+      }
+      if(isNight){
+        g.fillStyle='rgba(213,139,255,.16)';g.fillRect(0,H*.22,W,6);
+        g.fillStyle='rgba(255,143,196,.12)';g.fillRect(0,H*.86,W,5);
+      }
+    });
+    scene.add(plane(24,14,tex(groundArt),0,0,2.2));
+    // 后方地标建筑（复用县城地标模型并放大为主景）
+    const hero=kit();hero.at(0,0);landmark(hero,sceneId);
+    const heroBuilt=hero.build();
+    heroBuilt.group.scale.setScalar(2.25);heroBuilt.group.position.set(0,.02,-3.2);
+    scene.add(heroBuilt.group);
+    // 街区门头牌匾
+    k.sign(0,4.6,-1.1,Math.min(4.6,Math.max(2.6,title.length*.62+1)),.76,title,{
+      bg:isNight?'#261838':isModern?'#2b4d66':'#9e252a',
+      ink:isNight?'#ffd6f0':'#ffe8ad',
+      glow:isNight,tilt:-.12
+    });
+    // 两侧陪衬建筑、绿植、长椅与路灯
+    const tree=(x,z,s=1)=>{k.cyl(x,0,z,.14*s,.9*s,'#6b4a34');k.ball(x,1.45*s,z,.75*s,isNight?'#2e574a':'#4c8e50');k.ball(x+.3*s,1.15*s,z+.18*s,.48*s,isNight?'#3b6b5c':'#63a45b');};
+    const bench=(x,z,ry=0)=>{k.box(x,.34,z,1.5,.09,.48,'#8c5834',ry);k.box(x,.66,z-.18,1.5,.38,.08,'#7a4a2b',ry);for(const s of [-.6,.6])k.box(x+s,0,z,.1,.34,.42,'#463024',ry);};
+    const post=(x,z)=>{k.cyl(x,0,z,.06,2.8,'#3f3a3a');k.box(x,2.75,z,.32,.08,.32,'#2c2828');k.lamp(x,2.52,z,.22,isNight?'#ff8fc4':'#ffcf7a');};
+    for(const s of [-1,1]){
+      // 两侧门面/矮墙
+      k.box(s*10.2,0,-1.8,2.6,2.6,4.2,isNight?'#3d2e52':isModern?'#7898a8':'#dfd0b4');
+      k.roof(s*10.2,2.6,-1.8,2.9,.85,4.5,isNight?'#261c36':isModern?'#4e6878':'#6e4336');
+      for(let i=0;i<3;i++)k.pane(s*8.88,.9+i*.55,-1.8+(i-1)*1.1,.7,.42,isNight?'#ff9ee0':'#ffe5a8',s*Math.PI/2);
+      tree(s*8.4,1.6,1.15);tree(s*8.8,5.8,.95);
+      post(s*7.2,.4);post(s*7.2,5.6);
+      bench(s*6.2,-0.6);
+    }
+    if(isGreen){tree(-4.8,-2.2,1.3);tree(4.8,-2.2,1.25);}
+    // 节日/夜市横跨灯笼串
+    if(isNight||['market','old_town_lane','teahouse','morning_alley'].includes(sceneId)){
+      for(let i=-3;i<=3;i++)k.lamp(i*1.9,3.55+Math.abs(i)*.08,.4,.18,isNight?(i%2?'#d58bff':'#ff8fc4'):'#e23b32');
+    }
+    // 底部返回街口标识线
+    k.box(0,0,8.2,4.4,.08,.26,isNight?'#5c3d7a':'#7a4b30');
+    const {group,mats}=k.build();scene.add(group);
+    const hemi=new T.HemisphereLight('#fff5e4','#706254',1.65),sun=new T.DirectionalLight('#fff2d6',1.95);
+    sun.position.set(-7,13,9);sun.target.position.set(0,0,2.5);scene.add(hemi,sun,sun.target);
+    const glowLights=[[-6.8,3,1],[6.8,3,1],[0,3.4,-1.2]].map(p=>{const l=new T.PointLight(isNight?'#f096ff':'#ffb866',0,15,1.4);l.position.set(...p);scene.add(l);return l;});
+    shade(sun,13);
+    const B=(x,y,z,w,h,d)=>new T.Box3(new T.Vector3(x-w/2,y,z-d/2),new T.Vector3(x+w/2,y+h,z+d/2));
+    const props={prop_door:[B(0,0,8,5.6,.5,1.2),[0,.6,8]]};
+    return {scene,props,feet:(x,y)=>[px2(x),pz2(y)],back:([x,z])=>[x*32+320,z/STEP+176],center:[0,1.25,2.5],dist:20.5,pitch:.48,range:1.05,min:.45,
+      mood(p){
+        const night=p===2;
+        scene.background=new T.Color(isNight?['#2a2240','#362448','#120d22'][p]:['#cde5eb','#f2cfa0','#141d38'][p]);
+        hemi.intensity=[1.75,1.55,night?.78:1.2][p];
+        sun.intensity=[2.0,1.65,.38][p];
+        sun.color.set(['#fff3dc','#ffc98c','#8fa8ff'][p]);
+        for(const l of glowLights)l.intensity=night?(isNight?38:30):(isNight?14:4);
+        for(const m of [mats,heroBuilt.mats]){
+          m.pane.color.set(isNight?['#e8b8ff','#ffd2ec','#ffffff'][p]:['#d6eef0','#ffdf9e','#fff2c2'][p]);
+          m.lamp.color.set(night||isNight?'#ffffff':'#ebd8cf');
+        }
+      }};
+  }
+
   /* ---------- 画面、镜头与点选 ---------- */
   class View{
     constructor(world){
@@ -242,17 +334,21 @@
     turn(yaw,pitch=0){const s=this.stage;if(!s)return;this.goal.yaw=clamp(this.goal.yaw+yaw,-s.range,s.range);this.goal.pitch=clamp(this.goal.pitch+pitch,.28,1.35);}
     zoom(f){this.goal.zoom=clamp(this.goal.zoom*f,1,2.6);}
     reset(){const s=this.stage;if(s)Object.assign(this.goal,{yaw:0,pitch:s.pitch,zoom:1});}
-    wants(){return !this.dead&&(this.w.mode==='county_map'||this.w.sceneId==='shop');}
+    wants(){return !this.dead&&Boolean(this.w.mode==='county_map'||this.w.sceneId);}
     enter(){
-      const w=this.w,map=w.mode==='county_map',key=map?'map|'+w.mapNodes.map(n=>n.id+(n.locked?1:0)).join():'shop';
+      const w=this.w,map=w.mode==='county_map',key=map?'map|'+w.mapNodes.map(n=>n.id+(n.locked?1:0)).join():'scene:'+(w.sceneId||'shop');
       if(this.key===key)return;
       if(!this.stages[key]){
         this.ring?.removeFromParent();this.mine?.removeFromParent();
-        for(const k of Object.keys(this.stages))if(k.startsWith('map')&&map){free(this.stages[k].scene);delete this.stages[k];}
-        this.stages[key]=map?buildMap(w.mapNodes):buildShop();
+        for(const k of Object.keys(this.stages)){
+          if((map&&k.startsWith('map'))||(!map&&k.startsWith('scene:')&&k!=='scene:shop')){
+            free(this.stages[k].scene);delete this.stages[k];
+          }
+        }
+        this.stages[key]=map?buildMap(w.mapNodes):(w.sceneId==='shop'?buildShop():buildStreet(w.sceneId));
       }
       const from=this.key;this.key=key;this.stage=this.stages[key];this.map=map;this.period=-1;
-      if(!from||from.startsWith('map')!==map){this.reset();Object.assign(this.cam,this.goal);}
+      if(!from||from!==key){this.reset();Object.assign(this.cam,this.goal);}
       for(const p of this.people.values())drop(p);this.people.clear();
       if(!this.ring){const g=new T.RingGeometry(.42,.54,28);g.rotateX(-Math.PI/2);this.ring=new T.Mesh(g,new T.MeshBasicMaterial({color:'#ffd166',transparent:true,opacity:.95,depthWrite:false}));this.mine=new T.Mesh(g,new T.MeshBasicMaterial({color:'#e8494f',transparent:true,opacity:.8,depthWrite:false}));}
       this.stage.scene.add(this.ring,this.mine);this.mine.visible=!map;

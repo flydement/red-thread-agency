@@ -769,36 +769,44 @@
       ...(canFree ? [['free', '自由模式', '顺带开启自由之夜自动进行']] : [])
     ];
     const onCount = toggles.filter(([k]) => (k === 'free' ? (c.free || freeActive(e)) : c[k])).length;
+    const fmtS = n => (n < 0 ? '-¥' : n > 0 ? '+¥' : '¥') + Math.abs(Number(n) || 0).toLocaleString('zh-CN');
     const PAUSE_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
     const PLAY_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8l7.5 4.2L3 10.2z"/></svg>';
-    body.innerHTML = `<section class="r486-career" id="a5AutoPlayPanel">
-      <h3>全自动人生托管 · ${esc(a.name)}</h3>
-      <small data-performance>${timings.get(e.state)?.text||'挂机后显示本页耗时'}</small>
-      <div class="r486-row"><label>个人策略 <select data-plan>${[...Object.keys(presets),'自定义'].map(k=>`<option ${k===c.strategy?'selected':''}>${k}</option>`).join('')}</select></label>
-      <p class="item-desc">保守留 ¥3000，暂停进修、家具和恋爱。均衡留 ¥1000。仅积极策略默认开启婚育与离婚，留 ¥500。</p>
-      <label><input type="checkbox" data-auto-opt="pauseMajor" ${c.pauseMajor?'checked':''}> 结婚、备孕或离婚后暂停推进</label>
-      ${(() => { const fmtS = n => (n < 0 ? '-¥' : n > 0 ? '+¥' : '¥') + Math.abs(Number(n) || 0).toLocaleString('zh-CN'); return `<details><summary>最近 30 份日报 · 托管累计钱包净变动 ${fmtS(c.net)}</summary>
-      ${c.reports.map(r=>`<details><summary>第 ${esc(String(r.day))} 天 · ${esc(fmtS(r.delta))}</summary>${r.lines.map(x=>'<p>'+esc(String(x))+'</p>').join('')}</details>`).join('')||'暂无日报'}</details>`; })()}</div>
-      <p class="item-desc">开启后自动推进天数并弹出可拖动悬浮框，随时一键暂停、继续或调速。</p>
-      ${note ? `<p class="item-desc" role="status" data-auto-msg style="color:var(--accent-jade,#2d785a);font-weight:600">${esc(note)}</p>` : '<p class="item-desc" role="status" data-auto-msg hidden></p>'}
-      <div class="r486-row r491-identity">
-        <strong>当前状态：${c.enabled ? (running ? `实时挂机运行中（${currentSpeed().label}）` : '全自动托管已开启（已暂停挂机）') : '未开启'}</strong>
-        <div class="county-choices" style="margin-top:6px">
-          <button type="button" class="${c.enabled ? 'btn-subtle' : 'btn-primary'}" data-auto-master>${c.enabled ? '关闭全自动托管' : '一键开启全自动人生'}</button>
-          <button type="button" class="${running ? 'btn-danger-subtle' : 'btn-jade'}" data-auto-idle style="display:inline-flex;align-items:center;justify-content:center;gap:5px">${running ? `${PAUSE_SVG}<span>暂停实时挂机</span>` : `${PLAY_SVG}<span>开始实时挂机</span>`}</button>
+    const stratDesc = { 保守: '留 ¥3,000，暂停进修、家具和恋爱', 均衡: '留 ¥1,000，稳步工作学习与恋爱', 积极: '留 ¥500，全开婚育与离婚', 自定义: '按下方分项开关与护栏参数运行' };
+    body.innerHTML = `<section class="r486-career a5-auto-dash" id="a5AutoPlayPanel">
+      <div class="a5-free-state ${c.enabled ? 'is-on' : ''}">
+        <div>
+          <strong>${c.enabled ? (running ? `全自动挂机中 · ${currentSpeed().label}` : '全自动已开启（已暂停）') : `全自动人生托管 · ${esc(a.name)}`}</strong>
+          <small>${esc(a.name)} · 累计净变动 <b class="${c.net >= 0 ? 'a5-pos' : 'a5-neg'}">${fmtS(c.net)}</b> · <span data-performance>${esc(timings.get(e.state)?.text || '开启后弹出可拖动悬浮框')}</span></small>
+        </div>
+        <div class="a5-free-state-actions">
+          <button type="button" class="${running ? 'btn-danger-subtle' : 'btn-jade'}" data-auto-idle>${running ? `${PAUSE_SVG}<span>暂停</span>` : `${PLAY_SVG}<span>${c.enabled ? '继续' : '挂机'}</span>`}</button>
+          <button type="button" class="${c.enabled ? 'btn-subtle' : 'btn-primary'}" data-auto-master>${c.enabled ? '关闭' : '开启'}</button>
         </div>
       </div>
-      <div class="r486-row">
-        <strong>立即自动推进</strong>
-        <div class="county-choices">
-          <button type="button" class="btn-subtle" data-auto-today>立即执行今日托管</button>
-          <button type="button" class="btn-subtle" data-auto-days="7">自动玩 7 天</button>
-          <button type="button" class="btn-subtle" data-auto-days="30">自动玩 30 天</button>
-          <button type="button" class="btn-subtle" data-auto-days="90">自动玩 90 天</button>
-          <button type="button" class="btn-subtle" data-auto-days="360">自动玩 1 年</button>
+      ${note ? `<p class="a5-auto-note" role="status" data-auto-msg>${esc(note)}</p>` : '<p class="a5-auto-note" role="status" data-auto-msg hidden></p>'}
+      <div class="r486-row a5-auto-card">
+        <div class="a5-auto-head">
+          <strong>个人策略</strong>
+          <select data-plan aria-label="个人策略" class="a5-auto-select">${[...Object.keys(presets), '自定义'].map(k => `<option ${k === c.strategy ? 'selected' : ''}>${k}</option>`).join('')}</select>
+        </div>
+        <div class="a5-auto-pills" role="group" aria-label="策略预设">
+          ${Object.keys(presets).map(k => `<button type="button" data-plan-pick="${esc(k)}" aria-pressed="${k === c.strategy}">${esc(k)}</button>`).join('')}
+        </div>
+        <p class="item-desc" style="margin:6px 0">${esc(stratDesc[c.strategy] || stratDesc['自定义'])}</p>
+        <label class="county-opt" style="min-height:40px;padding:7px 10px"><input type="checkbox" data-auto-opt="pauseMajor" ${c.pauseMajor ? 'checked' : ''}><span>结婚、备孕、离婚或家业交接后自动暂停推进</span></label>
+      </div>
+      <div class="r486-row a5-auto-card">
+        <strong>快捷快进</strong>
+        <div class="a5-auto-fast">
+          <button type="button" class="btn-subtle" data-auto-today>今日</button>
+          <button type="button" class="btn-subtle" data-auto-days="7">7 天</button>
+          <button type="button" class="btn-subtle" data-auto-days="30">30 天</button>
+          <button type="button" class="btn-subtle" data-auto-days="90">90 天</button>
+          <button type="button" class="btn-subtle" data-auto-days="360">1 年</button>
         </div>
       </div>
-      <div class="r486-row">
+      <div class="r486-row a5-auto-card">
         <div class="a5-auto-head">
           <strong>分项开关（${onCount}/${toggles.length}）</strong>
           <div class="a5-auto-head-btns">
@@ -813,17 +821,21 @@
           }).join('')}
         </div>
       </div>
-      <div class="r486-row">
+      <div class="r486-row a5-auto-card">
         <strong>安全护栏参数</strong>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:4px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:6px">
           <label class="n2-label">钱包保底留存 (¥)<input type="number" min="0" max="1000000" step="100" data-auto-num="reserveCash" value="${c.reserveCash}"></label>
           <label class="n2-label">目标子女上限 (人)<input type="number" min="1" max="4" step="1" data-auto-num="maxChildren" value="${c.maxChildren}"></label>
-          <label class="n2-label">自动离婚满意度阈值<input type="number" min="0" max="60" step="5" data-auto-num="divorceThreshold" value="${c.divorceThreshold}"></label>
+          <label class="n2-label">离婚满意度阈值<input type="number" min="0" max="60" step="5" data-auto-num="divorceThreshold" value="${c.divorceThreshold}"></label>
         </div>
       </div>
-      <details class="r491-rules" open>
-        <summary>自动运行日志（最近 ${c.log.length} 条）</summary>
-        ${c.log.length ? c.log.slice(0, 15).map(r => `<div class="r486-row"><small>第 ${r.day} 天 · ${esc(r.text)}</small></div>`).join('') : '<p class="item-desc">暂无自动托管记录，开启后或点击上方按钮即可自动运行。</p>'}
+      <details class="a5-free-fold">
+        <summary><strong>经营日报（最近 ${c.reports.length} 天）</strong><span class="${c.net >= 0 ? 'a5-pos' : 'a5-neg'}">净变动 ${fmtS(c.net)}</span></summary>
+        <div>${c.reports.length ? c.reports.map(r => `<details class="a5-auto-rep"><summary><span>第 ${esc(String(r.day))} 天</span><b class="${r.delta >= 0 ? 'a5-pos' : 'a5-neg'}">${esc(fmtS(r.delta))}</b></summary>${r.lines.map(x => '<p>' + esc(String(x)) + '</p>').join('')}</details>`).join('') : '<p class="item-desc">暂无日报，推进一天后生成。</p>'}</div>
+      </details>
+      <details class="a5-free-fold" open>
+        <summary><strong>自动运行日志</strong><span>${c.log.length} 条</span></summary>
+        <div>${c.log.length ? '<ul class="a5-free-log">' + c.log.slice(0, 15).map(r => `<li><small>第 ${r.day} 天</small>${esc(r.text)}</li>`).join('') + '</ul>' : '<p class="item-desc">暂无自动托管记录，开启后或点击上方快进按钮即可自动运行。</p>'}</div>
       </details>
     </section>`;
 
@@ -837,6 +849,13 @@
       const strategy=event.target.value;
       redraw(setup({strategy,...presets[strategy]},e).msg);
     };
+    for (const btn of body.querySelectorAll('[data-plan-pick]')) {
+      btn.addEventListener('click', () => {
+        if (!valid()) return;
+        const strategy = btn.dataset.planPick;
+        redraw(setup({ strategy, ...presets[strategy] }, e).msg);
+      });
+    }
     body.querySelector('[data-auto-master]')?.addEventListener('click', () => {
       if (!valid()) return;
       if (c.enabled) {

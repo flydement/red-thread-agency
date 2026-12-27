@@ -194,6 +194,23 @@ body[data-a5-light="2"] .canvas-stage::before{background:radial-gradient(circle 
 .a5-auto-toggles .county-opt strong{font-size:13px;font-weight:700;color:#2c1a12}
 .a5-auto-toggles .county-opt small{font-size:11px;color:#6b5140;line-height:1.35}
 .a5-auto-toggles .county-opt:has(:checked){border-color:#b8282d;background:#fdeeea}
+.a5-auto-dash{display:grid;gap:10px}
+.a5-auto-note{margin:0;padding:9px 12px;border-radius:10px;background:#e2f1ec;color:#1d4a40;font-size:13px;font-weight:600;line-height:1.5}.a5-auto-note[hidden]{display:none}
+.a5-auto-card{margin:0!important;padding:12px!important;border:1px solid #e3d2b4;border-radius:12px;background:#fffaf0}
+.a5-auto-select{width:auto!important;min-height:34px!important;padding:4px 28px 4px 10px!important;font-size:13px!important}
+.a5-auto-pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px}
+.a5-auto-pills button{min-height:38px;margin:0;padding:6px 8px;border:1px solid #d9c39a;border-radius:10px;background:#fffdf8;color:#5a4030;font-size:13px;font-weight:600}
+.a5-auto-pills button[aria-pressed=true]{border-color:#b8282d;background:#b8282d;color:#fff}
+.a5-auto-fast{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.a5-auto-fast button{min-height:38px;margin:0;padding:6px 4px;font-size:12px;font-weight:600;white-space:nowrap;border-radius:10px}
+.a5-auto-rep{padding:6px 0;border-bottom:1px solid #efe4cf}.a5-auto-rep:last-child{border-bottom:0}
+.a5-auto-rep>summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:13px;color:#2c1a12;list-style:none}
+.a5-auto-rep>summary::-webkit-details-marker{display:none}
+.a5-auto-rep p{margin:4px 0 0 8px;font-size:12px;color:#5a4030;line-height:1.5}
+.a5-pos{color:#1f7254;font-weight:700}.a5-neg{color:#b8282d;font-weight:700}
+.a5-find-row [data-find-go]{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.a5-find-badge{flex:none;font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#e2f1ec;color:#1d5a4f;border:1px solid #9fc7bc}
+#a5AutoPlayFloat.is-running{border-color:#2d785a}
 .a5-mind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
 /* A5.53 我们的日子 */
 .a5-together h3{margin:16px 0 4px}.a5-together button{min-height:44px}

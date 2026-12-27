@@ -106,9 +106,15 @@
       status.textContent=filtered.length?`${filtered.length} 项 · 点星标固定常用功能，最多 ${limit} 项`:
         onlyStars&&!input.value?'还没有常用功能，取消筛选后点星标添加。':'没有匹配项，试试其他关键词或取消筛选。';
       const order=[...groups.keys()].sort((a,b)=>Number(b==='我的常用')-Number(a==='我的常用'));
+      const liveTag=id=>{
+        if(id==='autoplay'&&window.A5AutoPlay?.config?.().enabled)return window.A5AutoPlay.isIdleRunning()?'挂机中':'已开';
+        if(id==='free'&&window.A5Free?.config?.().on)return '已开';
+        if(id==='world3d'&&window.A5World3D?.view?.())return '3D 开';
+        return '';
+      };
       results.innerHTML=order.map(name=>`<section><h3>${esc(name)}</h3><div>${groups.get(name).map(item=>{
-        const on=pinned.includes(item.id);
-        return `<div class="a5-find-row"><button type="button" data-find-go="${esc(item.id)}">${esc(item.label)}</button>
+        const on=pinned.includes(item.id),tag=liveTag(item.id);
+        return `<div class="a5-find-row"><button type="button" data-find-go="${esc(item.id)}"><span>${esc(item.label)}</span>${tag?`<em class="a5-find-badge">${esc(tag)}</em>`:''}</button>
         <button type="button" data-find-star="${esc(item.id)}" aria-label="${esc(item.label)}加入常用" aria-pressed="${on}">${on?'★':'☆'}</button></div>`;
       }).join('')}</div></section>`).join('');
     }
