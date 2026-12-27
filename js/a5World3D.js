@@ -235,6 +235,7 @@
       window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
       this.off.push(()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);});
       on('wheel',e=>{if(!this.active)return;const was=this.goal.zoom;this.zoom(e.deltaY<0?1.1:1/1.1);if(this.goal.zoom!==was)e.preventDefault();},{passive:false});
+      on('dblclick',()=>{if(this.active)this.reset();});
     }
     // 拖动镜头后松手，不当成点击。
     dragged(){const m=this.moved;this.moved=false;return this.active&&m;}
@@ -245,7 +246,11 @@
     enter(){
       const w=this.w,map=w.mode==='county_map',key=map?'map|'+w.mapNodes.map(n=>n.id+(n.locked?1:0)).join():'shop';
       if(this.key===key)return;
-      if(!this.stages[key]){for(const k of Object.keys(this.stages))if(k.startsWith('map')&&map){free(this.stages[k].scene);delete this.stages[k];}this.stages[key]=map?buildMap(w.mapNodes):buildShop();}
+      if(!this.stages[key]){
+        this.ring?.removeFromParent();this.mine?.removeFromParent();
+        for(const k of Object.keys(this.stages))if(k.startsWith('map')&&map){free(this.stages[k].scene);delete this.stages[k];}
+        this.stages[key]=map?buildMap(w.mapNodes):buildShop();
+      }
       const from=this.key;this.key=key;this.stage=this.stages[key];this.map=map;this.period=-1;
       if(!from||from.startsWith('map')!==map){this.reset();Object.assign(this.cam,this.goal);}
       for(const p of this.people.values())drop(p);this.people.clear();
@@ -268,6 +273,7 @@
       const want=this.wants();
       if(want!==this.active){this.active=want;this.canvas.hidden=!want;this.w.canvas.classList.toggle('is-3d',want);this.moved=false;controls();if(want)this.size();}
       if(!want)return false;
+      if(document.hidden)return true;
       this.enter();if(this.eco!==(window.M3Tools.graphics.mode==='eco'))this.size();
       const s=this.stage,w=this.w,c=this.cam,g=this.goal,motion=window.M3Tools.graphics.motion!==false;
       if(this.period!==state.period||this.lit!==this.eco){this.period=state.period;this.lit=this.eco;s.mood(state.period);this.r.shadowMap.enabled=!this.eco;s.scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});this.r.shadowMap.needsUpdate=true;}
@@ -312,7 +318,7 @@
     floor(px,py){if(this.map)return null;const ray=this.aim(px,py),t=-ray.origin.y/ray.direction.y;if(!(t>0))return null;const [x,y]=this.stage.back([ray.origin.x+ray.direction.x*t,ray.origin.z+ray.direction.z*t]);return {x,y};}
     // 方向键跟着镜头走
     steer(x,y){const a=this.cam.yaw,c=Math.cos(a),s=Math.sin(a);return [x*c+y*s,y*c-x*s];}
-    dispose(){for(const f of this.off||[])f();this.ro.disconnect();for(const s of Object.values(this.stages))free(s.scene);for(const p of this.people.values())drop(p);this.r.dispose();this.r.forceContextLoss?.();this.canvas.remove();this.w.canvas.classList.remove('is-3d');this.active=false;}
+    dispose(){for(const f of this.off||[])f();this.ro.disconnect();this.ring?.removeFromParent();this.mine?.removeFromParent();this.ring?.geometry?.dispose();this.ring?.material?.dispose();this.mine?.material?.dispose();for(const s of Object.values(this.stages))free(s.scene);for(const p of this.people.values())drop(p);this.r.dispose();this.r.forceContextLoss?.();this.canvas.remove();this.w.canvas.classList.remove('is-3d');this.active=false;}
   }
   let PERSON=null,SPOT=null;
   const RED={isFemale:true,skin:'#fde4d2',hair:'#261a17',bunHair:true,top:'#c82829',inner:'#fff7ee',bottom:'#2b2329'};
@@ -347,7 +353,7 @@
     stage.append(bar);
     // 开关放在画面外：2D 地图铺满街区，压在上面会挡住点选。
     knob=document.createElement('button');knob.type='button';knob.className='seg-btn a5-3d-toggle';knob.dataset['3dToggle']='';knob.textContent='3D 试玩';knob.setAttribute('aria-pressed','false');knob.onclick=()=>toggle();
-    document.getElementById('viewMapBtn').after(knob);
+    document.getElementById('viewMapBtn')?.after(knob);
     bar.addEventListener('click',e=>{
       const k=e.target.closest('[data-3d-cam]')?.dataset['3dCam'],v=view();if(!k||!v)return;
       ({left:()=>v.turn(-.35),right:()=>v.turn(.35),in:()=>v.zoom(1.25),out:()=>v.zoom(.8),reset:()=>v.reset()})[k]();

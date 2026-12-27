@@ -57,7 +57,7 @@
       msg:()=>(stay?'相机放在桌上，没有人再去碰它。两个人重新问过彼此，灯也关了。照片收进了相册。':keep?fill(t.line,name(peer))+' 收进了只有你们能看的相册。':'两个人一起看完，一张一张删掉，约好下次再拍。')+' '+note+'。'});
   }
   // 只画光影和两个轮廓，不画人物细节。
-  const print=r=>{const t=THEMES[r.theme],id='a5ph-'+r.theme+r.light+r.day,x=r.light==='side'?'0':r.light==='lamp'?'50':'100';return '<svg class="a5-print" viewBox="0 0 120 90" role="img" aria-label="'+t.name+'，'+LIGHTS[r.light]+'"><defs><radialGradient id="'+id+'" cx="'+x+'%" cy="30%" r="95%"><stop stop-color="#fff4d8"/><stop offset=".45" stop-color="'+t.a+'"/><stop offset="1" stop-color="'+t.b+'"/></radialGradient></defs><rect width="120" height="90" fill="url(#'+id+')"/><g fill="#2c1a22" opacity="'+(r.light==='back'?'.82':'.5')+'"><circle cx="50" cy="40" r="10"/><path d="M30 90q2-36 20-36t20 36z"/><circle cx="71" cy="44" r="9"/><path d="M54 90q3-33 17-33t18 33z"/></g></svg>';};
+  const print=r=>{const t=THEMES[r.theme],id='a5ph-'+r.theme+'-'+r.light+'-'+r.day+'-'+String(r.peer||'').replace(/[^a-z0-9]/gi,''),x=r.light==='side'?'0':r.light==='lamp'?'50':'100';return '<svg class="a5-print" viewBox="0 0 120 90" role="img" aria-label="'+t.name+'，'+LIGHTS[r.light]+'"><defs><radialGradient id="'+id+'" cx="'+x+'%" cy="30%" r="95%"><stop stop-color="#fff4d8"/><stop offset=".45" stop-color="'+t.a+'"/><stop offset="1" stop-color="'+t.b+'"/></radialGradient></defs><rect width="120" height="90" fill="url(#'+id+')"/><g fill="#2c1a22" opacity="'+(r.light==='back'?'.82':'.5')+'"><circle cx="50" cy="40" r="10"/><path d="M30 90q2-36 20-36t20 36z"/><circle cx="71" cy="44" r="9"/><path d="M54 90q3-33 17-33t18 33z"/></g></svg>';};
 
   /* ---------- 异地夜话 ---------- */
   // 每段：对方的话，三种接法，合适的一种，接对后的反应。

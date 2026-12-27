@@ -47,6 +47,7 @@
     tool('openDebugBtn','沙盒与存档','自主 开关 人口上限 测试');
     tool('openFormalSaveBtn','正式存档','导入 导出 备份');
     tool('openPersonalSettingsBtn','个人设置','意愿 钱包');
+    if(window.A5World3D)add('world3d','3D 试玩开关','系统工具','3d 立体 视角 镜头 地图 2d',()=>window.A5World3D.toggle());
     return items;
   }
   const pinKey=c=>'a5.shortcuts.v1.'+c.slot+'.'+c.role;
@@ -118,6 +119,15 @@
       if(event.key==='ArrowDown'){event.preventDefault();results.querySelector('[data-find-go]')?.focus();}
     };
     toggle.onclick=()=>{onlyStars=!onlyStars;toggle.setAttribute('aria-pressed',String(onlyStars));input.oninput();};
+    results.onkeydown=event=>{
+      if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
+      const btns=[...results.querySelectorAll('[data-find-go]')];
+      const idx=btns.indexOf(event.target.closest?.('[data-find-go]'));
+      if(idx<0)return;
+      event.preventDefault();
+      if(event.key==='ArrowDown'&&idx+1<btns.length)btns[idx+1].focus();
+      else if(event.key==='ArrowUp')(idx>0?btns[idx-1]:input).focus();
+    };
     results.onclick=event=>{
       const button=event.target.closest('button');
       if(!button||!dialog.open)return;

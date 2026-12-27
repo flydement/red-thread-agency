@@ -63,7 +63,9 @@
     if(!row.person){
       const out=window.FamilyLife.choose(e,key,'leave',null,{save:false});if(!out.ok)return out;
     }
-    const grown=window.FamilyLife.byKey(e,key),b=adopt(e,window.FamilyLife.personFor(e,grown),key);
+    const grown=window.FamilyLife.byKey(e,key),raw=window.FamilyLife.personFor(e,grown);
+    if(!raw)return fail('这位子女的档案尚未就绪，暂不能接班。');
+    const b=adopt(e,raw,key);
     if(!b||!N().playable(b))return fail('这位子女现在不能接班。');
     const q=N().profile(b.id),g=estate(e,fromId,b.id,gone),was=[p.personalBalance,q.personalBalance];
     p.personalBalance=g.keep;q.personalBalance=whole(q.personalBalance)+g.money;
@@ -157,7 +159,7 @@
       if(!body.querySelector('[data-legacy-sure]').checked)return;
       x.disabled=true;const r=handover(next.key);
       if(!r.ok){render(body,ui,r.msg);return;}
-      ui.renderAll();window.M3Desk.open('legacy');ui.toast(r.msg,'gold');
+      ui.renderAll();window.A5AutoPlay?.syncFloat?.();window.M3Desk.open('legacy');ui.toast(r.msg,'gold');
     });
   }
   window.A5Legacy=Object.freeze({AGES,config,heirs,chosen,estate,handover,setup,auto,due,died,follows,summary,render});
