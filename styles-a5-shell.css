@@ -329,3 +329,12 @@ select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!imp
 .a5-prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:10px 0}.a5-prints figure{display:grid;gap:6px;margin:0;padding:8px 8px 10px;background:#fffdf8;border:1px solid #e3d2b4;border-radius:6px;box-shadow:0 2px 6px rgba(60,30,20,.12)}
 .a5-print{display:block;width:100%;height:auto;border-radius:3px}.a5-prints figcaption strong,.a5-prints figcaption small{display:block;color:#2c1a12}.a5-prints figcaption small{color:#6b5140;font-size:12px}.a5-prints button{min-height:44px}
 .a5-tg-list .a5-cruise-guest{justify-content:flex-start;min-height:64px}.a5-tg-list .a5-cruise-guest small{display:block;max-width:none;margin-top:2px}
+
+/* A5.148 3D 试玩 */
+#world3d{position:absolute;z-index:0;display:block}#world3d[hidden]{display:none}
+#pixelCanvas.is-3d{position:relative;z-index:1;touch-action:pan-y;cursor:grab}
+.a5-3d-bar{position:absolute;right:12px;top:12px;z-index:3;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:calc(100% - 24px);pointer-events:none}
+.a5-3d-bar [data-3d-camera]{display:flex;gap:4px}.a5-3d-bar [hidden]{display:none}
+.a5-3d-bar button{pointer-events:auto;min-width:40px;min-height:40px;padding:0 10px;border:1px solid #d9b66b;border-radius:10px;background:#1b2f2ce6;color:#fff6df;font-size:14px;font-weight:600}
+.a5-3d-bar [data-3d-toggle]{background:#a4262bf0}.a5-3d-bar button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+@media(max-width:600px){.world-panel #pixelCanvas.is-3d{aspect-ratio:5/4}.a5-3d-bar{right:8px;top:8px;gap:4px}.a5-3d-bar button{min-width:36px;min-height:36px;padding:0 7px;font-size:12px}}
