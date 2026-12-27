@@ -87,18 +87,24 @@
    for(const [k,d] of prev){if(d)Object.defineProperty(p,k,d);else delete p[k];}
    return fail('测试档未能写入，本次恢复已撤回。');
  }
- function wallet(body,ui){
+  function wallet(body,ui){
    const a=N().actor();if(!a)return;
    const s=E().state,p=N().profile(a.id),ledger=p.r4Wallet81;
    const slot=E().saveSlot,valid=()=>body.isConnected&&s===E().state&&E().saveSlot===slot&&N().selectedId()===a.id;
    const rows=(Array.isArray(ledger?.rows)?ledger.rows:[]).filter(goodRow).slice(0,120);
    const months=(Array.isArray(ledger?.months)?ledger.months:[]).filter(goodMonth).slice(0,24);
    const now=months.find(m=>m.year===s.year&&m.month===s.month)||{income:0,expense:0};
+   const nowNet=now.income-now.expense;
+   const signedCash=n=>(n>0?'+':n<0?'−':'')+cash(Math.abs(n));
+   const netCls=n=>n>0?'r481-credit':n<0?'r481-debit':'';
+   const recent6=months.slice(0,6).reverse();
+   const maxM=Math.max(1,...recent6.flatMap(m=>[m.income,m.expense]));
+   const trendChart=recent6.length?`<div class="r481-trend-bars" aria-label="近六个月收支趋势">${recent6.map(m=>`<div class="r481-tcol" title="第${m.year}年${m.month}月：收 ${cash(m.income)} / 支 ${cash(m.expense)}"><div class="r481-tpair"><i class="is-in" style="height:${Math.max(4,Math.round(m.income/maxM*100))}%"></i><i class="is-out" style="height:${Math.max(4,Math.round(m.expense/maxM*100))}%"></i></div><span>${m.month}月</span></div>`).join('')}</div>`:'';
    body.innerHTML=`<section class="r481-daily"><h3>个人钱包 · ${ui.escapeAttr(a.name)}</h3>
      <p class="r481-balance">${cash(p.personalBalance)}</p>
      <p class="item-desc">与事务所共用资金分开。仅记录升级后已成功保存的余额变化；同次保存逐笔列出，产业营业按扣除帮工工资后的净额入账。无法核对的差额列为其他余额变动。旧档历史不补造。</p>
-     <div class="r481-metrics"><div>本月收入<b>${cash(now.income)}</b></div><div>本月支出<b>${cash(now.expense)}</b></div><div>本月净额<b>${cash(now.income-now.expense)}</b></div></div>
-     <details><summary>最近 24 个月汇总</summary><div>${months.length?months.map(m=>`<div class="r481-row">第 ${m.year} 年 ${m.month} 月 · 收 ${cash(m.income)} · 支 ${cash(m.expense)} · 净 ${cash(m.income-m.expense)}</div>`).join(''):'暂无记录'}</div></details>
+     <div class="r481-metrics"><div>本月收入<b class="r481-credit">${cash(now.income)}</b></div><div>本月支出<b class="r481-debit">${cash(now.expense)}</b></div><div>本月净额<b class="${netCls(nowNet)}">${signedCash(nowNet)}</b></div></div>
+     <details><summary>最近 24 个月汇总</summary><div>${trendChart}${months.length?months.map(m=>`<div class="r481-row">第 ${m.year} 年 ${m.month} 月 · 收 ${cash(m.income)} · 支 ${cash(m.expense)} · 净 <span class="${netCls(m.income-m.expense)}">${signedCash(m.income-m.expense)}</span></div>`).join(''):'暂无记录'}</div></details>
      <h4>近期流水（最多 120 笔）</h4><div class="r481-filters">
      <label>日期范围<select data-r4101-period><option value="">全部日期</option><option value="1">今日</option><option value="7">最近 7 日</option><option value="30">最近 30 日</option></select></label>
      <label>排列<select data-r4101-order><option value="recent">最近在前</option><option value="amount">金额从大到小</option><option value="oldest">最早在前</option></select></label><label>方向<select data-r481-dir><option value="">全部</option><option value="in">收入</option><option value="out">支出</option></select></label>
@@ -109,8 +115,13 @@
      const q=query.value.normalize('NFKC').trim().toLowerCase(),days=Number(period.value);
      const found=rows.filter(r=>(!dir.value||(dir.value==='in'?r.delta>0:r.delta<0))&&(!kind.value||r.kind===kind.value)&&(!days||r.day>s.day-days&&r.day<=s.day)&&(!q||[labels[r.kind],window.GAME_CONFIG.SCENES[r.scene]?.shortName||''].join(' ').normalize('NFKC').toLowerCase().includes(q)));
      if(order.value==='oldest')found.reverse();else if(order.value==='amount')found.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
-     const pages=Math.max(1,Math.ceil(found.length/10)),income=found.reduce((sum,r)=>sum+Math.max(0,r.delta),0),expense=found.reduce((sum,r)=>sum+Math.max(0,-r.delta),0);
-     body.querySelector('[data-r4101-wallet-summary]').innerHTML=`<small>筛选结果 · ${found.length} 笔（仅近期流水）</small><div class="r481-metrics"><div>收入<b class="r481-credit">${cash(income)}</b></div><div>支出<b class="r481-debit">${cash(expense)}</b></div><div>净额<b>${cash(income-expense)}</b></div></div>`;
+     const pages=Math.max(1,Math.ceil(found.length/10)),income=found.reduce((sum,r)=>sum+Math.max(0,r.delta),0),expense=found.reduce((sum,r)=>sum+Math.max(0,-r.delta),0),net=income-expense;
+     const byCat=new Map();
+     for(const r of found){byCat.set(r.kind,(byCat.get(r.kind)||0)+r.delta);}
+     const topCats=[...byCat.entries()].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,4);
+     const maxCat=Math.max(1,...topCats.map(([,v])=>Math.abs(v)));
+     const catBars=topCats.length?`<div class="r481-cat-bars" aria-label="主要收支分类">${topCats.map(([k,v])=>`<div class="r481-cat-row"><span>${labels[k]||k}</span><i class="r481-cbar"><b class="${v<0?'is-out':'is-in'}" style="width:${Math.max(6,Math.round(Math.abs(v)/maxCat*100))}%"></b></i><em class="${netCls(v)}">${signedCash(v)}</em></div>`).join('')}</div>`:'';
+     body.querySelector('[data-r4101-wallet-summary]').innerHTML=`<small>筛选结果 · ${found.length} 笔（仅近期流水）</small><div class="r481-metrics"><div>收入<b class="r481-credit">${cash(income)}</b></div><div>支出<b class="r481-debit">${cash(expense)}</b></div><div>净额<b class="${netCls(net)}">${signedCash(net)}</b></div></div>${catBars}`;
      page=Math.max(0,Math.min(page,pages-1));
      body.querySelector('[data-r481-rows]').innerHTML=found.slice(page*10,page*10+10).map(r=>`<div class="r481-row"><strong>${labels[r.kind]} <span class="${r.delta<0?'r481-debit':'r481-credit'}">${r.delta>0?'+':'−'}${cash(Math.abs(r.delta))}</span></strong><small>第 ${r.year} 年 ${r.month} 月 · 第 ${r.day} 天 · ${['上午','下午','晚上'][r.period]}${window.GAME_CONFIG.SCENES[r.scene]?.shortName?' · '+ui.escapeAttr(window.GAME_CONFIG.SCENES[r.scene].shortName):''} · 余额 ${cash(r.balance)}</small></div>`).join('')||'<p class="item-desc">暂无符合条件的记录。</p>';
      prev.disabled=page===0;next.disabled=page===pages-1;body.querySelector('[data-r481-pages]').textContent=`${page+1}/${pages} 页 · ${found.length} 笔`;
@@ -203,8 +214,18 @@
    // 默认只列今天要做、能领的；没有时才列全部。搜索总是查全部。
    const firstFilter=focusCount?'focus':'all';
    const visibleDate=esc(E().getDateString()),place=esc(window.GAME_CONFIG.SCENES[s.currentScene]?.shortName||'县城');
+   const weather=E().getCurrentWeather?.()?.name||'',trendTag=window.M3TownEffects?.trend?.(E())?.tag||'';
+   const autoLive=Boolean(window.A5AutoPlay?.config?.(E())?.enabled||window.A5AutoPlay?.isIdleRunning?.());
+   const freeLive=Boolean(window.A5Free?.config?.(E())?.on);
+   const heroPills=[
+     weather&&`<span class="r491-pill">${esc(weather)}${trendTag?' · '+esc(trendTag):''}</span>`,
+     autoLive&&'<span class="r491-pill is-live">全自动托管中</span>',
+     freeLive&&'<span class="r491-pill is-rose">自由模式 · 开</span>'
+   ].filter(Boolean).join('');
+   const heroLinks=`<div class="r491-hero-links"><button type="button" data-r481-action="autoplay">全自动人生</button>${a.age>=18?'<button type="button" data-r481-action="county65">临江生活簿</button>':''}<button type="button" data-r481-action="wallet">钱包流水</button></div>`;
    body.innerHTML=`<section class="r481-daily r491-action">
-      <div class="r491-hero"><div><small>${visibleDate} · ${place}</small><h3>${esc(a.name)} · 今日行动</h3><p>${focusCount} 项今日重点${rewardCount?' · '+rewardCount+' 项可领取':''}</p></div>
+      <div class="r491-hero"><div><small>${visibleDate} · ${place}</small><h3>${esc(a.name)} · 今日行动</h3><p>${focusCount} 项今日重点${rewardCount?' · '+rewardCount+' 项可领取':''}</p>${heroPills?`<div class="r491-pills">${heroPills}</div>`:''}</div>
+      ${heroLinks}
       <div class="r491-summary"><div><small>个人钱包</small><b>${cash(p.personalBalance)}</b></div><div><small>精力</small><b>${esc(N().energyText(id))}</b></div><div><small>健康 / 整洁</small><b>${health?.overall??100} / ${health?.overallCleanliness??100}</b></div></div>
       <div class="r4101-day-summary" aria-label="今日事项摘要"><span>待领取 <b>${rewardCount}</b></span><span>需要关注 <b>${restCount}</b></span><span>已完成 <b>${counts.done}</b></span></div>
       <progress class="r491-energy" value="${Math.max(0,Math.min(cap,energy))}" max="${cap}" aria-label="当前精力"></progress></div>

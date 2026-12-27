@@ -92,6 +92,17 @@
     const soft=Math.min(maleView.total,femaleView.total)<40&&pair.forceTotal<100;
     const advice=pair.restrictedPair||pair.preferenceReason?'仅可做朋友':
       male.needsParentConfirm||female.needsParentConfirm?'待本人确认':status(pair);
+    const fuzzy=pair.insightLevel==='fuzzy';
+    const lScore=Math.max(0,Math.min(100,Math.round(Number(maleView.total)||0)));
+    const rScore=Math.max(0,Math.min(100,Math.round(Number(femaleView.total)||0)));
+    const avg=Math.round((lScore+rScore)/2);
+    const tone=avg>=75?'is-high':avg>=50?'is-mid':'is-low';
+    const bonus=window.M3TownEffects?.date?.(e,male,female);
+    const bonusTag=bonus&&bonus.value?`<span class="a5-match-bonus ${bonus.value>0?'is-up':'is-down'}">今日约会 ${bonus.value>0?'+':''}${bonus.value}</span>`:'';
+    const meter=fuzzy?'':`<div class="a5-match-meter" aria-label="双向契合度">
+      <div class="a5-meter-labels"><span>${esc(male.name)} ${lScore}分</span><strong>双向均分 ${avg}</strong><span>${esc(female.name)} ${rScore}分</span></div>
+      <div class="a5-meter-track"><i class="a5-meter-fill ${tone}" style="width:${avg}%"></i></div>
+    </div>`;
     return `<section class="a5-match" aria-label="牵线组合">
       <div class="a5-match-head">
         <strong>牵线板</strong>
@@ -106,7 +117,8 @@
           </svg>
           ${card(male,maleView,'left',left,pair)}${card(female,femaleView,'right',right,pair)}
         </div>
-        <div class="a5-match-status"><div><strong>${advice}</strong><span>约会 ${bond.dates} / 3</span></div>
+        ${meter}
+        <div class="a5-match-status"><div><strong>${advice}</strong><span>约会 ${bond.dates} / 3</span>${bonusTag}</div>
           <button type="button" data-match-next>查看安排 ↓</button>
         </div>
       </div>
