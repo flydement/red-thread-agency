@@ -501,6 +501,15 @@ select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!imp
 .a5-free-presets button strong{font-size:13px}
 .a5-free-presets button small{font-size:11.5px;color:#735667;font-weight:400}
 @media(max-width:420px){.a5-free-presets{grid-template-columns:1fr}}
+.a5-ledger-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 10px}
+.a5-ledger-kpis>button,.a5-ledger-kpis>div{display:grid;gap:2px;padding:8px 10px;border-radius:10px;border:1px solid #e2d5c1;background:#fcf7ef;color:#4a392d;text-align:left;min-width:0}
+.a5-ledger-kpis>button{cursor:pointer}
+.a5-ledger-kpis>button.is-hi{border-color:#c65272;background:#fdf1f5;color:#6e2139}
+.a5-ledger-kpis span{font-size:11.5px;color:#7a6554;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a5-ledger-kpis strong{font-size:15px;line-height:1.2}
+.a5-pc-search{display:block;margin:6px 0}
+.a5-pc-search input{width:100%;min-height:38px;padding:6px 10px;border-radius:9px;border:1px solid #d7c7b0;background:#fffdf9;font-size:13px}
+.a5-na-card-btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .a5-prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:10px 0}.a5-prints figure{display:grid;gap:6px;margin:0;padding:8px 8px 10px;background:#fffdf8;border:1px solid #e3d2b4;border-radius:6px;box-shadow:0 2px 6px rgba(60,30,20,.12)}
 .a5-print{display:block;width:100%;height:auto;border-radius:3px}.a5-prints figcaption strong,.a5-prints figcaption small{display:block;color:#2c1a12}.a5-prints figcaption small{color:#6b5140;font-size:12px}.a5-prints button{min-height:44px}
 .a5-tg-list .a5-cruise-guest{justify-content:flex-start;min-height:64px}.a5-tg-list .a5-cruise-guest small{display:block;max-width:none;margin-top:2px}
