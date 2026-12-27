@@ -590,6 +590,26 @@
       return good('已更新本人意愿。这不是对某一次活动的同意。');
     });
   }
+  function applyWillPreset(mode){
+    const a=actor();
+    if(!visible(a)||N().selectedId()!==a.id)return bad('请以本人身份修改意愿。');
+    const partnerOnly=new Set(['n2TalkPreference','n2FollowupPreference','n2OutingPreference','n2VisitPreference','n2GiftPreference','n2RepairPreference','privateDailyIntimacyPreference','privateDailyTalkPreference','n2RelationshipPreference']);
+    const socialOnly=new Set(['n2TalkPreference','n2FollowupPreference','n2OutingPreference','n2VisitPreference','n2GiftPreference','n2RepairPreference','privateDailyTalkPreference']);
+    if(!['open','partner','social','reset'].includes(mode))return bad('没有这套意愿方案。');
+    return transact(()=>{
+      const copies=window.FamilyLife?.roster?.(E())?.get(a.id)||[a];
+      for(const q of copies){
+        for(const [k] of prefKeys){
+          if(mode==='reset')delete q[k];
+          else if(mode==='open')q[k]=true;
+          else if(mode==='partner')q[k]=partnerOnly.has(k);
+          else q[k]=socialOnly.has(k);
+        }
+      }
+      const names={open:'全开畅玩',partner:'仅伴侣与谈心',social:'温和社交',reset:'恢复默认'};
+      return good('已应用「'+names[mode]+'」意愿方案（仅设本人开关，具体活动仍须逐次确认）。');
+    });
+  }
   function goScene(id){
     if(!visible()||!window.GAME_CONFIG.SCENES?.[id])return bad('当前不能前往该场所。');
     const result=window.N2Town?.travel?.(id);
@@ -874,7 +894,14 @@
       </div>`;
   }
   function renderWill(a){
-    return `<p class="item-desc">只显示你自己的开关。改一项立刻生效，这不是对某一次活动的同意。红娘不能代改。</p>
+    const yesCount=prefKeys.filter(([k])=>a[k]===true).length,noCount=prefKeys.filter(([k])=>a[k]===false).length;
+    return `<p class="item-desc">只显示你自己的开关（已设愿意 ${yesCount} 项 · 不接受 ${noCount} 项）。改一项立刻生效，红娘不能代改。</p>
+      <div class="a5-free-presets" aria-label="一键意愿方案">
+        <button type="button" class="btn-subtle" data-a5-will-preset="open"><strong>全开畅玩</strong><small>14 项全部愿意考虑</small></button>
+        <button type="button" class="btn-subtle" data-a5-will-preset="partner"><strong>仅伴侣与谈心</strong><small>关闭友邻/私密/匿名</small></button>
+        <button type="button" class="btn-subtle" data-a5-will-preset="social"><strong>温和社交</strong><small>仅保留日常与谈心</small></button>
+      </div>
+      <div class="a5g-quick" style="margin-bottom:8px"><button type="button" class="btn-subtle" data-a5-will-preset="reset">全部恢复默认</button></div>
       <div class="a5-will-grid">${prefKeys.map(([k,label])=>`<label class="n2-label">${esc(label)}
         <select data-a5-pref="${k}"><option value="" ${a[k]!==true&&a[k]!==false?'selected':''}>保持默认</option>
         <option value="yes" ${a[k]===true?'selected':''}>愿意考虑</option>
@@ -1035,15 +1062,17 @@
       const got=Boolean(rec.stamps?.[s.id]),claimed=Boolean(rec.claimed?.[s.id]);
       return {s,got,claimed};
     });
-    const ready=rows.filter(row=>row.got&&!row.claimed);
+    const ready=rows.filter(row=>row.got&&!row.claimed),gotCount=rows.filter(row=>row.got).length,claimedCount=rows.filter(row=>row.claimed).length,openCount=rows.length-gotCount;
+    const pct=rows.length?Math.round(gotCount*100/rows.length):0;
     const visibleRows=rows.filter(row=>collectFilter==='all'?true:collectFilter==='claimed'?row.claimed:collectFilter==='claimable'?row.got&&!row.claimed:!row.got);
     const pages=Math.max(1,Math.ceil(visibleRows.length/COLLECT_PAGE));
     if(collectPage>=pages)collectPage=pages-1;
     if(collectPage<0)collectPage=0;
     const pageRows=visibleRows.slice(collectPage*COLLECT_PAGE,collectPage*COLLECT_PAGE+COLLECT_PAGE);
-    const filters=[['open','未达成'],['claimable','可领取'],['claimed','已领取'],['all','全部']];
+    const filters=[['open','未达成 '+openCount],['claimable','可领取 '+ready.length],['claimed','已领取 '+claimedCount],['all','全部 '+rows.length]];
     const pager=pages>1?`<div class="a5-pick-pager"><button type="button" class="btn-subtle" data-a5-collect-page="-1" ${collectPage<=0?'disabled':''}>上一页</button><span>${collectPage+1}/${pages} 页 · 每页 ${COLLECT_PAGE} 项</span><button type="button" class="btn-subtle" data-a5-collect-page="1" ${collectPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
-    return `<div class="a5-tabs a5-tabs-4">${filters.map(([id,label])=>`<button type="button" class="${collectFilter===id?'btn-primary':'btn-subtle'}" data-a5-collect-filter="${id}">${label}</button>`).join('')}</div>
+    return `<div class="a5m-prog" style="margin-bottom:8px"><div class="a5m-prog-head"><span>成就收集 · 已达成 ${gotCount} / ${rows.length} 项</span><strong>${pct}%</strong></div><i role="presentation"><b style="width:${pct}%"></b></i></div>
+      <div class="a5-tabs a5-tabs-4">${filters.map(([id,label])=>`<button type="button" class="${collectFilter===id?'btn-primary':'btn-subtle'}" data-a5-collect-filter="${id}">${label}</button>`).join('')}</div>
       <p class="item-desc">${visibleRows.length} / ${rows.length} 项</p>
       ${ready.length?`<button type="button" class="btn-primary a5-resume" data-a5-claim-all>一键领取 ${ready.length} 项 · ¥${ready.reduce((n,row)=>n+row.s.pay,0)}</button>`:''}
       ${pageRows.length?`<div class="a5-entry-grid">${pageRows.map(({s,got,claimed})=>`<article class="a5-play-card"><strong>${esc(s.label)}</strong><small>${got?'已达成':'未达成'} · ${esc(s.hint)}</small>
@@ -1079,6 +1108,7 @@
     const rerender=()=>render(root);
     root.querySelectorAll('[data-a5-group]').forEach(btn=>btn.onclick=()=>{lastNote='';setGroup(btn.dataset.a5Group);rerender();});
     root.querySelectorAll('[data-a5-collect-filter]').forEach(btn=>btn.onclick=()=>{collectFilter=btn.dataset.a5CollectFilter||'open';collectPage=0;collectSeen=true;rerender();});
+    root.querySelectorAll('[data-a5-will-preset]').forEach(btn=>btn.onclick=()=>{const out=applyWillPreset(btn.dataset.a5WillPreset);feedback(out.msg);if(out.ok)rerender();});
     root.querySelector('[data-a5-after-round]')?.addEventListener('click',()=>{
       activeGroup='after';activeTab='round';window.A5PlayRounds?.setRoundGroup?.('after');rerender();
     });

@@ -486,7 +486,7 @@
       '<label class="m390-club-check"><input type="checkbox" name="program" value="'+esc(key)+'"'+(savedProgs.has(key)?' checked':'')+'><span>'+esc(label)+
         '<small data-m3162-prop>互动另付 '+yen(propPrice(key))+'</small></span></label>':
       '<label class="m390-club-check"><input type="checkbox" name="program" value="'+esc(key)+'"'+(savedProgs.has(key)?' checked':'')+'><span>'+esc(label)+'</span></label>';
-    const progTools='<div class="m390-club-actions">'+btn('m394ProgramsAll','全选节目')+btn('m394ProgramsClear','清空节目')+'</div>';
+    const progTools='<div class="m390-club-actions">'+btn('m394ProgramsAll','全选节目')+btn('m394ProgramsRand','随机 3 项')+btn('m394ProgramsClear','清空节目')+'</div>';
     const confirmations='<div class="m32188-confirm-wrap" id="m394Confirmations" hidden>'+
       '<details class="m32188-confirm-fold" id="m394ConfirmFold"'+(readLS(CONFIRM_OPEN_KEY,'0')==='1'?' open':'')+'>'+
         '<summary class="m32188-confirm-summary">'+
@@ -544,8 +544,9 @@
         confirmations+'<p id="m394Quote" class="m390-club-matched m32188-quote-line" aria-live="polite"></p>'+'<div id="m394WearPreview" class="m32188-wear-wrap" hidden></div>'+submit:
         '<p>'+meta.now+(venue==='park'?'没有在接受范围里勾选「露出」的成年演员。':'没有符合职业条件的演员，尚未扣费。')+'</p>');
     }else body='<p>选择'+meta.now+'的身份。舞台表演、仅观看和互动分开记账。</p>'+nav+'<p>'+ticketNote+'</p>';
+    const stageKpis=c?'<div class="a5-ledger-kpis" aria-label="剧场状态概览"><div><span>个人钱包</span><strong>'+yen(N().balance(c.a.id,'personal'))+'</strong></div><div><span>当前精力</span><strong>'+(N().getEnergy?.(c.a.id)??0)+'</strong></div><div><span>本场节目池</span><strong>'+programs.length+' 项</strong></div></div>':'';
     ui.openModal('<section id="m394Theatre" class="n2-street-panel m390-club m394-theatre"><header class="m390-club-head">'+
-      '<h2 class="section-heading">'+meta.title+'</h2>'+btn('m394Back','返回')+'</header><div class="m390-club-body">'+(c?rulesMarkup(venue):'')+outfitBanner+body+
+      '<h2 class="section-heading">'+meta.title+'</h2>'+btn('m394Back','返回')+'</header><div class="m390-club-body">'+stageKpis+(c?rulesMarkup(venue):'')+outfitBanner+body+
       '<p id="m394Status" class="m390-club-feedback m390-club-warning" role="status" hidden></p></div></section>','n2-street-modal');
     const root=document.getElementById('m394Theatre'),at=id=>root.querySelector('#'+id);
     root.querySelector('[data-m398-show-rules]')?.addEventListener('toggle',ev=>writeLS(RULES_OPEN_KEY,ev.target.open?'1':'0'));
@@ -745,6 +746,16 @@
     };
     at('m394ProgramsAll')?.addEventListener('click',()=>bulkPrograms(true));
     at('m394ProgramsClear')?.addEventListener('click',()=>bulkPrograms(false));
+    at('m394ProgramsRand')?.addEventListener('click',()=>{
+      const rows=[...root.querySelectorAll('input[name="program"]')];
+      const star=mode==='perform'?c.a:roster.get(value('m394Lead'));
+      const pool=rows.filter(r=>!(star&&programBlock(c.e,star,r.value)));
+      for(const r of rows)r.checked=false;
+      for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+      for(const r of pool.slice(0,3))r.checked=true;
+      at('m394Status').hidden=true;
+      syncInteractions();sync(true);
+    });
     at('m398AudiencePrev')?.addEventListener('click',()=>{audiencePage--;filterAudience();});
     at('m398AudienceNext')?.addEventListener('click',()=>{audiencePage++;filterAudience();});
     at('m394InteractionPrev')?.addEventListener('click',()=>{interactionPage--;paginateInteractions();});

@@ -223,9 +223,10 @@
   }
   function panel(core,c,play,st,esc){
     const m=st.more||{},picks=m.picks||[],n=picks.length,used=c.r.intimateDay===c.day;
+    const stepDots=(doneCount,total,lbl)=>'<div class="a5-step-dots" aria-label="'+lbl+'" style="margin-bottom:6px">'+Array.from({length:total},(_,i)=>'<span class="'+(i<doneCount?'is-done':i===doneCount?'is-now':'')+'">'+(i+1)+'</span>').join('')+'</div>';
     if(play==='photo'){
       const all=album(core,c),mates=kit.mates(core,c),peer=mates.some(p=>p.id===m.peer)?m.peer:mates[0]?.id;
-      const shelf=all.length?'<h4>你们的相册 · '+all.length+'</h4><div class="a5-prints">'+all.slice(0,m.all?48:6).map(r=>'<figure>'+print(r)+'<figcaption><strong>'+THEMES[r.theme].name+(r.score>=4?' · 最喜欢':'')+'</strong><small>第 '+r.day+' 天 · 和'+esc(r.mate.name)+'</small></figcaption><button type="button" class="btn-subtle" data-more="erase" data-v="'+esc(r.owner)+'|'+r.day+'">删掉</button></figure>').join('')+'</div>'+(all.length>6&&!m.all?list(btn('all','','看全部 '+all.length+' 张')):''):'';
+      const shelf=all.length?'<h4>你们的相册 · '+all.length+' 张</h4><div class="a5-prints">'+all.slice(0,m.all?48:6).map(r=>'<figure>'+print(r)+'<figcaption><strong>'+THEMES[r.theme].name+(r.score>=4?' · 最喜欢':'')+'</strong><small>第 '+r.day+' 天 · 和'+esc(r.mate.name)+'</small></figcaption><button type="button" class="btn-subtle" data-more="erase" data-v="'+esc(r.owner)+'|'+r.day+'">删掉</button></figure>').join('')+'</div>'+(all.length>6&&!m.all?list(btn('all','','看全部 '+all.length+' 张')):''):'';
       if(c.r.photoDay===c.day)return line('今天已经拍过一组了，明天再继续。')+shelf;
       if(!peer)return line('对方现在不方便，改天再拍。')+shelf;
       const theme=THEMES[m.theme]?m.theme:'window',light=LIGHTS[m.light]?m.light:'side',t=THEMES[theme];
@@ -235,10 +236,10 @@
       const rs=photoRounds(c,peer);
       if(n===3){
         const score=picks.filter((k,i)=>k===rs[i].best).length+(t.best===light?1:0);
-        return tip(t.name+' · '+LIGHTS[light]+(t.best===light?' · 光线正好':''))+line(score>=4?'最后一张出来，两个人都没说话，凑在一起看了很久。':score>=3?'拍得很好，有一张谁都舍不得删。':score?'有几张糊了，不过糊得很好笑。':'全是闭眼和笑场，也算一种纪念。')+
+        return stepDots(3,3,'拍摄进度')+tip(t.name+' · '+LIGHTS[light]+(t.best===light?' · 光线正好':''))+line(score>=4?'最后一张出来，两个人都没说话，凑在一起看了很久。':score>=3?'拍得很好，有一张谁都舍不得删。':score?'有几张糊了，不过糊得很好笑。':'全是闭眼和笑场，也算一种纪念。')+
           list((score>=3?btn('end','stay','放下相机，留在这里',used?'今天的亲密结算已经用过':'两个人再确认一次，每人经历 +1',used):'')+btn('end','keep','收进相册','只有你们能看，关系 +'+(score>=3?3:1))+btn('end','drop','看完就删','不留照片，关系 +1'));
       }
-      return tip('第 '+(n+1)+' / 3 张')+line(esc(rs[n].hint))+list(Object.entries(SHOTS).map(([k,v])=>btn('pick',k,v)).join('')+btn('stop','','不拍了','不受罚，今天还可以重新开始'));
+      return stepDots(n,3,'拍摄进度')+tip('第 '+(n+1)+' / 3 张')+line(esc(rs[n].hint))+list(Object.entries(SHOTS).map(([k,v])=>btn('pick',k,v)).join('')+btn('stop','','不拍了','不受罚，今天还可以重新开始'));
     }
     if(play==='call'){
       const meet=reunion(core,c);
@@ -246,23 +247,26 @@
       if(c.r.callDay===c.day)return line('电话还是热的。明天晚上再打。');
       if(c.e.state.period!==2)return line('白天先各忙各的，晚上再打。');
       const far=farMates(core,c),peer=far.some(p=>p.id===m.peer)?m.peer:far[0].id;
-      if(!m.on)return (far.length>1?core.seg('data-more-set="peer"','打给谁',far.map(p=>[p.id,p.name,'',face(p)]),peer,esc):'')+list(btn('start',peer,'打给'+esc(name(peer)),'说三段话，合得来就多攒一点想念'))+tip('想念攒到 '+WARM+'，见面那天会多一个选择。');
+      const curCall=callOf(c),curHeat=curCall&&curCall.peer===peer?curCall.heat:0,heatPct=Math.min(100,Math.round(curHeat*100/WARM));
+      const heatBar='<div class="a5m-prog" style="margin:6px 0"><div class="a5m-prog-head"><span>想念积累 · '+curHeat+' / '+WARM+'（满 '+WARM+' 见面解锁专属结局）</span><strong>'+heatPct+'%</strong></div><i role="presentation"><b style="width:'+heatPct+'%"></b></i></div>';
+      if(!m.on)return (far.length>1?core.seg('data-more-set="peer"','打给谁',far.map(p=>[p.id,p.name,'',face(p)]),peer,esc):'')+heatBar+list(btn('start',peer,'打给'+esc(name(peer)),'说三段话，合得来就多攒一点想念'))+tip('想念攒到 '+WARM+'，见面那天会多一个选择。');
       const beats=talks(c,peer);
-      if(n===3)return line('夜已经很深了。')+list(btn('hang','','道晚安，挂电话','把今晚的话记下来'));
+      if(n===3)return stepDots(3,3,'通话进度')+line('夜已经很深了。')+list(btn('hang','','道晚安，挂电话','把今晚的话记下来'));
       const b=TALKS[beats[n]];
-      return tip('第 '+(n+1)+' / 3 段')+line(esc(fill(b[0],name(peer))))+list(face3(seedOf(c,'call',[peer]),n).map(i=>btn('pick',i,b[1][i])).join(''));
+      return stepDots(n,3,'通话进度')+tip('第 '+(n+1)+' / 3 段')+line(esc(fill(b[0],name(peer))))+list(face3(seedOf(c,'call',[peer]),n).map(i=>btn('pick',i,b[1][i])).join(''));
     }
-    const seen=ends(c),t=deckOf(c),log=(seen.length?tip('收录结局 '+seen.length+' / '+Object.keys(CRUISE_ENDS).length+'：'+seen.map(k=>CRUISE_ENDS[k].name).join('、')):'');
+    const seen=ends(c),t=deckOf(c),endTotal=Object.keys(CRUISE_ENDS).length,endPct=Math.round(seen.length*100/endTotal);
+    const log='<div class="a5m-prog" style="margin-top:8px"><div class="a5m-prog-head"><span>航程结局收集 · '+seen.length+' / '+endTotal+' 种</span><strong>'+endPct+'%</strong></div><i role="presentation"><b style="width:'+endPct+'%"></b></i></div>'+(seen.length?tip('已收录：'+seen.map(k=>CRUISE_ENDS[k].name).join('、')):'');
     if(!t)return list(btn('board','','买票登船','¥'+T().PLACES.cruise.price+' · 旅途中不能上班和赴约'))+log;
-    const x=tonight(c,t);
-    if(x?.r.nights.some(q=>q.day===c.day))return line(x.r.ending?CRUISE_ENDS[x.r.ending].line:'海面很静，今晚已经过去了。明天晚上再来。')+log;
-    if(c.e.state.period!==2)return line('白天可以在「出门旅行」里安排行程，晚上船上才热闹。')+log;
-    if(!x)return list(btn('enter','','去甲板上走走','看看这趟船上都有谁'))+log;
+    const x=tonight(c,t),nightBar=stepDots(x?x.r.nights.length:Math.max(0,c.day-t.from),NIGHTS,'邮轮三夜进度');
+    if(x?.r.nights.some(q=>q.day===c.day))return nightBar+line(x.r.ending?CRUISE_ENDS[x.r.ending].line:'海面很静，今晚已经过去了。明天晚上再来。')+log;
+    if(c.e.state.period!==2)return nightBar+line('白天可以在「出门旅行」里安排行程，晚上船上才热闹。')+log;
+    if(!x)return nightBar+list(btn('enter','','去甲板上走走','看看这趟船上都有谁'))+log;
     if(!Number.isInteger(m.who)){
       const card=who=>{const g=x.r.guests[who];return '<button type="button" class="a5-cruise-guest" data-more="who" data-v="'+who+'">'+face(g)+'<span><strong>'+esc(g.name)+'</strong><small>'+(who===x.old?x.last.end==='promise'?'昨晚约好了在等你':'昨晚见过，想再见一面':GUESTS[who].tag+' · '+g.job)+'</small></span></button>';};
-      return '<h4>今晚去见谁</h4><div class="a5-tg-list">'+(x.old>=0?card(x.old):'')+card(x.i)+'</div>'+log;
+      return nightBar+'<h4>今晚去见谁</h4><div class="a5-tg-list">'+(x.old>=0?card(x.old):'')+card(x.i)+'</div>'+log;
     }
-    const g=x.r.guests[m.who],beats=beatsOf(x,m.who),head='<div class="a5-crowd">'+face(g)+'<span>'+esc(g.name)+' · '+g.age+' 岁 · '+g.job+'</span></div>';
+    const g=x.r.guests[m.who],beats=beatsOf(x,m.who),head=nightBar+'<div class="a5-crowd">'+face(g)+'<span>'+esc(g.name)+' · '+g.age+' 岁 · '+g.job+'</span></div>';
     if(n===2){
       const hits=picks.filter((k,i)=>k===beats[i][2]).length+warmOf(x,m.who),why=mateWhy(c,t);
       return head+line(hits>=2?'走廊的灯暗了一半，谁都没有先走。':hits===1?'聊得不错，酒杯也空了。':'气氛有点冷，海风倒是很大。')+list((hits>=2?btn('end','stay',ENDS.stay,esc(why)||(used?'今天的亲密结算已经用过':'两个人都确认，每人经历 +1'),Boolean(why)||used):'')+(hits>=1&&x.i<NIGHTS-1&&GUESTS[m.who].again?btn('end','promise',ENDS.promise,'明晚记得来，失约会留下遗憾'):'')+btn('end','bye',ENDS.bye,'不记经历'));
