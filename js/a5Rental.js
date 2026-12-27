@@ -73,5 +73,5 @@
       }finally{b.disabled=false;}
     };
   }
-  window.A5Rental={markup,bind,settle,trade};
+  window.A5Rental={markup,bind,settle,trade,read,MAX};
 })();

@@ -123,9 +123,10 @@
     lead:{name:'今晚全听对方安排',close:true,line:'{x}只说了一句「交给我」，后来的事你们都没有告诉别人。'},
     slow:{name:'把灯调暗，慢慢来',close:true,line:'窗帘拉上，{x}先把灯调到最暗。这一晚谁都不着急。'}
   };
-  function wishMates(core,c){
+  // remote：允许一方在外地，只用于通话和翻相册。
+  function wishMates(core,c,remote=false){
     const lover=window.PrivateCompanion?.linked?.(c.e,c.a.id)?.[0]?.person;
-    return [...new Map([core.partnerOf(c),lover].filter(p=>p&&!core.block(c,p,true)).map(p=>[p.id,p])).values()];
+    return [...new Map([core.partnerOf(c),lover].filter(p=>p&&!core.block(c,p,true,remote)).map(p=>[p.id,p])).values()];
   }
   const wishOf=c=>{const w=c.r.wishes;return w&&typeof w==='object'&&typeof w.peer==='string'&&Array.isArray(w.open)?{...w,open:w.open.filter(k=>Object.hasOwn(WISHES,k)),done:w.done&&typeof w.done==='object'?w.done:{}}:null;};
   const theirWishes=(c,peer,mine)=>Object.keys(WISHES).filter(k=>!mine.includes(k)).sort((x,y)=>hash('wish:'+c.day+peer+x)-hash('wish:'+c.day+peer+y)).slice(0,3);
@@ -190,11 +191,19 @@
       apply:()=>{if(extra.kind==='bath')N().restoreEnergy?.(c.a.id,10);note=bond(c,t.mate,extra.kind==='talk'?3:2);},msg:()=>x.line.replaceAll('{x}',name(t.mate))+' '+note+'。房费 ¥'+INN+'。明早记得一起吃早饭。',err});
   }
 
-  const RUN={dare,role,blind,wish,inn};
+  const btn=(key,v,title,note='',off=false)=>'<button type="button" data-more="'+key+'" data-v="'+v+'" '+(off?'disabled':'')+'><strong>'+title+'</strong>'+(note?'<small>'+note+'</small>':'')+'</button>';
+  const list=html=>'<div class="a5-tg-list a5-play-acts">'+html+'</div>';
+  const line=t=>'<p class="a5-tg-line">'+t+'</p>',tip=t=>'<p class="item-desc">'+t+'</p>';
+  // A5.147 写真、夜话和邮轮在 a5FarNight.js，共用这里的小工具。
+  const far=window.A5FarNight?.({hash,at,person,name,seedOf,bond,tired,spend,btn,list,line,tip,mates:wishMates});
+  if(far)Object.assign(PLAYS,far.PLAYS);
+  const isFar=play=>Boolean(far&&Object.hasOwn(far.PLAYS,play));
+  const RUN={dare,role,blind,wish,inn,...far?.RUN};
   const run=(core,c,play,ids,consent,extra)=>RUN[play](core,c,ids,consent,extra);
 
   /* ---------- 界面 ---------- */
   function stage(core,c,play,st){
+    if(isFar(play))return far.stage(core,c,play,st);
     const m=st.more||{};
     if(['dare','role','blind'].includes(play))return m.on?{mount:true,fixed:m.ids}:{mount:true,mates:true,pick:play==='blind'?2:1,only:play==='role'};
     if(play==='wish'){
@@ -207,12 +216,10 @@
     if(s)return {mount:true,going:true,text:s.day===c.day?'今晚已经住下，明天早上一起吃早饭。':'天亮了，厨房里飘来热粥的香气。',fixed:[t.mate]};
     return {mount:true,fixed:[t.mate],select:{key:'other',label:'隔壁房住着谁'}};
   }
-  const btn=(key,v,title,note='',off=false)=>'<button type="button" data-more="'+key+'" data-v="'+v+'" '+(off?'disabled':'')+'><strong>'+title+'</strong>'+(note?'<small>'+note+'</small>':'')+'</button>';
-  const list=html=>'<div class="a5-tg-list a5-play-acts">'+html+'</div>';
-  const line=t=>'<p class="a5-tg-line">'+t+'</p>',tip=t=>'<p class="item-desc">'+t+'</p>';
   const farewell=(ready,used,good,bad)=>line(ready?good:bad)+list((ready?btn('end','stay','请每个人再确认一次，留下来',used?'今天的亲密结算已经用过':'每人经历 +1，熟悉度 +2',used):'')+btn('end','bye','道晚安','不记经历，熟悉度 +'+(ready?2:1)));
   // 返回当前这一步的内容；按钮统一走 press()。
   function panel(core,c,play,st,esc){
+    if(isFar(play))return far.panel(core,c,play,st,esc);
     const m=st.more||{},used=c.r.intimateDay===c.day,ids=m.ids||[],picks=m.picks||[],n=picks.length,E=t=>esc(t);
     if(['dare','role','blind'].includes(play)&&!m.on){
       const need=play==='blind'?2:1,short=st.ids.length<need?'再选 '+(need-st.ids.length)+' 位':'';
@@ -259,6 +266,7 @@
   }
   // 返回 {more} 表示进入下一步，返回 {ids,who,extra} 表示交给 finish。
   function press(core,c,play,st,key,v){
+    if(isFar(play))return far.press(core,c,play,st,key,v);
     const m=st.more||{},go=(more,msg='')=>({more:{...m,...more},msg}),picks=m.picks||[];
     if(key==='start')return {more:{on:true,ids:st.ids,picks:[],script:m.script||'reunion',limit:m.limit||'talk'},msg:''};
     if(key==='ready')return go({ready:true});
@@ -280,10 +288,11 @@
     return {ids:v==='swap'?[st.other]:[],who:v==='swap'?[mate,st.other]:[mate],extra:{kind:v}};
   }
   // Home needs only the status. Keep partner names and selections in the play itself.
-  function continuing(c,id){
+  function continuing(c,id,core){
+    if(isFar(id))return far.continuing(core,c,id);
     if(id==='wish')return Boolean(wishOf(c));
     if(id!=='inn'||!c.r.innStay||innWhy(c))return false;
     return Boolean(innOf(c,window.A5Trip.away(c.a.id)));
   }
-  window.A5FreeMore=Object.freeze({continuing,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
+  window.A5FreeMore=Object.freeze({continuing,far,PLAYS,SCRIPTS,WISHES,run,stage,panel,press,dareRounds,blindGame,agrees});
 })();

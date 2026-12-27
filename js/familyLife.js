@@ -405,7 +405,7 @@
     const row=record(eng,id);
     if(row)row.ageReduction=(row.ageReduction||0)+change;
   }
-  function choose(eng,id,choice,viewerId=null){
+  function choose(eng,id,choice,viewerId=null,{save=true}={}){
     const row=sources(eng).get(id);
     if(!row||!knows(eng,row,viewerId)||age(eng,row.child)<216)return {ok:false,msg:'子女须年满 18 岁，且当前档案可见。'};
     if(viewerId&&!row.parents.some(p=>p.id===viewerId)&&!row.careIds.includes(viewerId))return {ok:false,msg:'仅可从有关联的家庭档案处理。'};
@@ -425,7 +425,7 @@
     const created={key:id,person,parents:row.parents,fatherUnknown:row.child.fatherUnknown===true,secretRef:row.secretRef||null,registered:false};
     eng.state.independentChildren=[...registry(eng),created];
     syncScenes(eng);
-    eng.saveGame();
+    if(save)eng.saveGame();
     return {ok:true,msg:`${person.name}已独立，可以去「${window.GAME_CONFIG.SCENES[currentScene(eng,created)]?.name||'县城街区'}」遇到 TA。`};
   }
   function parents(eng,id,viewerId=null){

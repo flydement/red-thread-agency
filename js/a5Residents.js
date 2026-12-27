@@ -181,7 +181,8 @@
       done.push({day:s.day,kind:'natural',text:p.name+'（'+p.age+' 岁）自然离世，历史档案保留。'+(spouse?spouse.name+'以丧偶身份保留。':'')+(asLead?' 已结束主角扮演，请重新选择人物。':'')});
       slots.push(row);return true;
     };
-    if(lead?.p.age>=leadLimit){
+    // 有成年子女接班时，家业直接传下去，长辈留在县城。
+    if(lead?.p.age>=leadLimit&&!window.A5Legacy?.auto(e)){
       const old={actorId:s.n2.actorId,actorName:s.n2.actorName,officeScene:s.n2.officeScene,currentScene:s.currentScene};
       delete s.n2.actorId;delete s.n2.actorName;delete s.n2.officeScene;s.currentScene='shop';
       if(retire(lead,true)){
@@ -260,5 +261,5 @@
     const el=document.createElement('details');el.className='sb-section a5-free';el.id='a5ResidentsSection';el.open=opened;el.addEventListener('toggle',()=>{opened=el.open;});
     after.after(el);render(el);return out;
   };
-  window.A5Residents=Object.freeze({FULL,config,setup,unsafe,census:()=>census(E()),room,admit,stay,candidates,dawn,naturalEnabled,naturalCycle,canAct,protectedIds:e=>[...protectedRelationIds(e)]});
+  window.A5Residents=Object.freeze({FULL,config,setup,unsafe,census:()=>census(E()),room,admit,stay,candidates,dawn,naturalEnabled,naturalCycle,canAct,maxAge,protectedIds:e=>[...protectedRelationIds(e)]});
 })();

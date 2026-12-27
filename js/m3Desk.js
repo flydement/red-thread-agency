@@ -436,6 +436,7 @@
     ['daily','今日行动','常用',person,body=>window.R4DailyPanel.daily(body,ui),'日程 今日重点 奖励'],
     ['autoplay','全自动人生','常用',person,panel('A5AutoPlay'),'托管 挂机 策略 自由模式'],
     ['wallet','钱包流水','常用',person,body=>window.R4DailyPanel.wallet(body,ui),'收支 账户 余额'],
+    ['legacy','传给下一代','成长与职业',person,panel('A5Legacy'),'传承 继承 子女 接班 退休'],
     ['growth','成长档案','成长与职业',person,panel('R4GrowthArchive'),'成就 履历 回顾'],
     ['career','职业生涯','成长与职业',person,panel('R4CareerPath'),'求职 面试 晋升 工作'],
     ['budget','生活预算','钱包与经营',person,panel('R4LivingBudget'),'生活费 开销'],

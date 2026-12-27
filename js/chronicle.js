@@ -550,6 +550,7 @@
     s.members.unshift(ch);
     for(const binds of Object.keys(s.pairBonds))if(binds.split('|').includes(passed.id))delete s.pairBonds[binds];
     s.stats.bereavements=(s.stats.bereavements||0)+1;
+    window.A5Legacy?.died(eng,passed.id);
     lifeLog(eng,'长者离世',`${passed.name}（${passed.age} 岁）因年迈离世，${ch.name}以丧偶身份重新登记。无退款或口碑惩罚。`);
     eng.saveGame();
     eng.emit('toast',{type:'info',text:`${passed.name}离世，${ch.name}已以丧偶身份回到会员库。`});

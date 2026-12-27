@@ -24,7 +24,11 @@
     harbor:{name:'南洋海岛',price:880,keep:'南洋香薰贝壳盒',intl:true,stops:[
       {text:'热带海风裹着椰香迎面扑来，港口停满白色帆船。',choices:[['坐玻璃船看珊瑚','水底的彩鱼成群掠过船底，两个人笑得像孩子。',{cost:80,bond:5}],['在椰林吊床吹风','喝完一整颗冰椰青，浑身倦意全消。',{cost:30,energy:16}]]},
       {text:'傍晚的异国夜市亮起暖黄灯串，街头乐队正弹着吉他。',choices:[['逛手作香料摊','挑了一盒海岛香薰，摊主还送了一朵鸡蛋花。',{cost:45,bond:4}],['海边露天烧烤','海风里配着冰饮吃碳烤大虾，格外惬意。',{cost:70,energy:14}]]},
-      {text:'离岛前的清晨，海面像一面淡金色的镜子。',choices:[['拍一套海边合影','迎着朝阳按下快门，把这趟远行定格下来。',{bond:5}],['去海景咖啡馆慢坐','听着潮声写下几张明信片，慢悠悠准备返程。',{cost:35,energy:12}]]}]}
+      {text:'离岛前的清晨，海面像一面淡金色的镜子。',choices:[['拍一套海边合影','迎着朝阳按下快门，把这趟远行定格下来。',{bond:5}],['去海景咖啡馆慢坐','听着潮声写下几张明信片，慢悠悠准备返程。',{cost:35,energy:12}]]}]},
+    cruise:{name:'海上邮轮',price:980,keep:'一张盖了章的旧船票',intl:true,stops:[
+      {text:'汽笛一响，码头上的人越来越小。',choices:[['在船头吹风','海鸟跟着船飞了很远，谁都没有说话。',{bond:4}],['躺在甲板椅上','帽子盖着脸，一觉睡到了下午茶。',{energy:16}]]},
+      {text:'船停在一座小岛外，接驳艇来回跑。',choices:[['上岛走一圈','白墙小镇绕一圈只要半小时，你们绕了两圈。',{cost:60,bond:5}],['留在船上看书','难得整条船都很安静。',{energy:14}]]},
+      {text:'最后一个白天，海面像一匹蓝绸子。',choices:[['拍一张合影','水手帮忙按的快门，背景里正好有海豚。',{bond:4}],['去餐厅吃早茶','虾饺和海景一起端了上来。',{cost:50,energy:14}]]}]}
   };
   const profiles=()=>E()?.state?.n2?.profiles||{};
   const countNight=t=>Number.isInteger(t.night)?t.night:0;
@@ -163,7 +167,8 @@
     sea:['海面上的太阳和沙滩','#ffcf9a','#7fb8cf','<circle cx="220" cy="62" r="20" fill="#fff0c2"/><rect y="68" width="320" height="50" fill="#4f93b3"/><path class="a5n-twinkle" d="M190 78h60M180 88h80M196 98h48" stroke="#ffe3ad" stroke-width="3"/><path d="M0 118q80-14 160 0t160 0v32H0z" fill="#f0d9a8"/><path d="M70 92h44l-8 10H78zM90 92V62l20 26z" fill="#fff8ea"/>'],
     hill:['云雾里的山和一间木屋','#cfdfe0','#8fae9a','<path d="M0 120L70 34l50 60 46-72 70 90 34-36 50 44v30H0z" fill="#5f8574"/><path d="M0 134l80-50 70 44 70-54 100 60v16H0z" fill="#3f6656"/><g fill="#fff" opacity=".75"><ellipse cx="70" cy="80" rx="60" ry="9"/><ellipse cx="236" cy="70" rx="70" ry="9"/></g><path d="M196 112h40v24h-40z" fill="#8d5a40"/><path d="M190 114l26-18 26 18z" fill="#4a3226"/><rect class="a5n-flicker" x="210" y="118" width="12" height="10" fill="#ffd98a"/>'],
     city:['夜里的高楼和亮着的窗','#1b2547','#53598c','<path d="M0 60h40v90H0zM46 34h38v116H46zM92 70h44v80H92zM142 20h34v130h-34zM184 54h46v96h-46zM238 38h32v112h-32zM276 66h44v84h-44z" fill="#10162c"/><g class="a5n-twinkle" fill="#ffd98a">'+Array.from({length:42},(_,i)=>'<rect x="'+(6+(i%14)*22.4)+'" y="'+(78+Math.floor(i/14)*20)+'" width="6" height="8"/>').join('')+'</g>'],
-    harbor:['南洋海岛椰林与帆船','#ff9f6e','#327794','<circle cx="246" cy="52" r="22" fill="#ffe7a3"/><rect y="82" width="320" height="68" fill="#2b7a98"/><path d="M0 120q90-18 180 0t140-6v36H0z" fill="#ecd29a"/><path d="M58 122l-6-48M52 74q-18-8-28 4M52 74q16-14 30-4M52 74q-12-20 4-24" stroke="#2f5e3e" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M180 96h52l-10 12h-32z" fill="#6b3d28"/><path d="M204 96V60l22 30z" fill="#fff7e6"/>']
+    harbor:['南洋海岛椰林与帆船','#ff9f6e','#327794','<circle cx="246" cy="52" r="22" fill="#ffe7a3"/><rect y="82" width="320" height="68" fill="#2b7a98"/><path d="M0 120q90-18 180 0t140-6v36H0z" fill="#ecd29a"/><path d="M58 122l-6-48M52 74q-18-8-28 4M52 74q16-14 30-4M52 74q-12-20 4-24" stroke="#2f5e3e" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M180 96h52l-10 12h-32z" fill="#6b3d28"/><path d="M204 96V60l22 30z" fill="#fff7e6"/>'],
+    cruise:['傍晚海上的白色邮轮','#f6b38a','#44577f','<circle cx="66" cy="58" r="18" fill="#ffe3ad"/><rect y="98" width="320" height="52" fill="#2f4f74"/><path d="M92 92h176l-18 22H112z" fill="#fffaf0"/><path d="M118 78h122v14H112zM134 64h88v14h-94z" fill="#fff3e0"/><path d="M176 44h20v20h-20z" fill="#b8282d"/><g class="a5n-twinkle" fill="#e8a13d"><path d="M124 83h108v4H124zM140 69h76v4h-76z"/></g><path d="M40 124h70M150 132h90M240 122h50" stroke="#ffd9a8" stroke-width="3"/>']
   };
   const art=to=>{const [label,a,b,body]=PICS[to];return '<svg class="a5n-art" data-trip-art="'+to+'" viewBox="0 0 320 150" role="img" aria-label="'+label+'" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a5r-'+to+'" x2="0" y2="1"><stop stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient></defs><rect width="320" height="150" fill="url(#a5r-'+to+')"/>'+body+'</svg>';};
   function summary(){const c=ctx();if(!c)return '';const t=away(c.a.id);return t?'在'+PLACES[t.to].name+' · 第 '+t.back+' 天回':'去过 '+been(c.p).size+' / '+Object.keys(PLACES).length;}

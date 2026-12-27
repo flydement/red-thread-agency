@@ -9,6 +9,7 @@ global.window={GameEngine:e,HouseholdRelations:{adults:()=>true},FamilyLife:{rel
  N2:{actor:()=>a,profile:()=>({}),withRoster:f=>f(),selectedId:()=>a.id,getEnergy:()=>100,people:()=>[],lookup:()=>null,known:()=>false,rapport:()=>80,protected:()=>false}};
 for(const n of ['relationshipOrientation','spouseIntimacy','a5Look','a5Free'])require('../js/'+n+'.js');
 const F=window.A5Free;
+window.A5View={capture:()=>()=>true,controls:()=>()=>{}};
 function draw(tab='auto'){
  const body={querySelectorAll:()=>[]};
  F.render(body,{escapeAttr:String},'',{tab});

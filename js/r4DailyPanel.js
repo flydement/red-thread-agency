@@ -160,6 +160,7 @@
      card('trend','风向口碑',window.M3TownEffects.summary(),'查看风向',()=>window.M3Desk.open('trend')),
      card('fair','每月节会',window.A5Fair.summary(),'查看节会',()=>window.M3Desk.open('fair')),
      ...(a.age>=18?[card('county65','临江生活簿','旅行、流水和成长档案','打开生活簿',()=>window.A5County.open())]:[]),
+     ...(window.A5Legacy?.chosen(E(),a.id)?[card('legacy','传给下一代',window.A5Legacy.summary(),'安排接班',()=>window.M3Desk.open('legacy'))]:[]),
      card('trip','出门旅行',window.A5Trip.summary(),'查看旅行',()=>window.M3Desk.open('trip')),
      card('fish','江边垂钓',window.A5Fish.summary(),'去钓鱼',()=>window.M3Desk.open('fish')),
      card('teahouse','茶馆签谜',window.A5TeaHouse.summary(),'去茶馆',()=>window.M3Desk.open('teahouse')),
