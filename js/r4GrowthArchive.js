@@ -87,9 +87,18 @@
    const careers=(Array.isArray(a.occupationHistory)?a.occupationHistory:[]).slice(-10).reverse().filter(r=>r&&typeof r==='object'&&r.date&&ordinaryJob(r.job)!=='其他职业'&&ordinaryJob(r.to)!=='其他职业');
    const months=(Array.isArray(p.r4Wallet81?.months)?p.r4Wallet81.months:[]).filter(r=>r&&Number.isSafeInteger(r.year)&&r.year>=1&&Number.isInteger(r.month)&&r.month>=1&&r.month<=12&&Number.isSafeInteger(r.income)&&r.income>=0&&Number.isSafeInteger(r.expense)&&r.expense>=0).slice(0,24).sort((a,b)=>a.year-b.year||a.month-b.month);
    const max=Math.max(1,...months.flatMap(r=>[r.income,r.expense]));
-   const L=window.A5Look;
+   const L=window.A5Look,cur=point(E(),id,p);
+   const statStrip=`<div class="r484-stats" aria-label="当前成长快照">
+     <div><small>社交能力</small><b>${cur.social??0}</b></div>
+     <div><small>生活能力</small><b>${cur.life??0}</b></div>
+     <div><small>个人健康</small><b>${cur.health??100}</b></div>
+     <div><small>个人整洁</small><b>${cur.clean??100}</b></div>
+     <div><small>职业经验</small><b>${cur.xp??0}</b></div>
+     <div><small>个人钱包</small><b>${money(cur.balance)}</b></div>
+   </div>`;
    body.innerHTML=`<section class="r484-growth"><h3>${esc(a.name)} · 成长档案</h3>
     <p class="item-desc">按已成功保存的每日最后状态记录，最多 90 个记录日；旧存档只使用已有真实记录，不补造历史。</p>
+    ${statStrip}
     ${L.tabs([['goals','成就'],['trend','趋势'],['life','经历']],growthTab)}
     ${L.pane('goals',growthTab,`${window.A5Goals?.markup(esc,note)||''}`)}
     ${L.pane('trend',growthTab,`<label class="r484-select">属性趋势<select data-r484-metric>${Object.entries(metrics).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><div data-r484-chart></div><h4>月度收支趋势</h4><p class="item-desc">使用个人钱包流水；只列出有真实净变动记录的月份，不含事务所资金。</p>
@@ -112,12 +121,16 @@
      if(!data.length){chart.innerHTML='<p class="item-desc">尚无已保存的属性趋势；下次成功保存后开始记录。</p>';return;}
      const hi=k==='balance'||k==='xp'?Math.max(1,...data.map(r=>r[k])):cap,minDay=data[0].day,maxDay=data.at(-1).day;
      const x=r=>12+(maxDay===minDay?128:(r.day-minDay)/(maxDay-minDay)*256),y=r=>102-(r[k]-lo)/(hi-lo)*88;
-     const last=data.at(-1),fmt=n=>k==='balance'?money(n):String(n);
-     chart.innerHTML=`<div class="r484-row"><strong>${name} · ${fmt(last[k])}</strong>
-       <svg viewBox="0 0 280 116" role="img" aria-label="${name}趋势，从${fmt(data[0][k])}到${fmt(last[k])}">
+     const last=data.at(-1),first=data[0],diff=last[k]-first[k],fmt=n=>k==='balance'?money(n):String(n);
+     const diffTag=data.length>1?`<span class="r484-delta ${diff>0?'is-up':diff<0?'is-down':''}">${diff>0?'+':diff<0?'−':''}${fmt(Math.abs(diff))}</span>`:'';
+     const pts=data.map(r=>x(r)+','+y(r)).join(' ');
+     const area=data.length>1?`<polygon points="${x(first)},102 ${pts} ${x(last)},102" fill="#367c71" fill-opacity=".14"/>`:'';
+     chart.innerHTML=`<div class="r484-row"><div class="r484-chart-head"><strong>${name} · ${fmt(last[k])}</strong>${diffTag}</div>
+       <svg viewBox="0 0 280 116" role="img" aria-label="${name}趋势，从${fmt(first[k])}到${fmt(last[k])}">
        <path d="M12 14V102H268" fill="none" stroke="currentColor" opacity=".3"/>
-       <polyline points="${data.map(r=>x(r)+','+y(r)).join(' ')}" fill="none" stroke="#367c71" stroke-width="2"/>
-       ${data.map(r=>`<circle cx="${x(r)}" cy="${y(r)}" r="2.7" fill="#367c71"><title>第 ${r.day} 天：${fmt(r[k])}</title></circle>`).join('')}</svg>
+       ${area}
+       <polyline points="${pts}" fill="none" stroke="#367c71" stroke-width="2.2"/>
+       ${data.map(r=>`<circle cx="${x(r)}" cy="${y(r)}" r="2.8" fill="#367c71"><title>第 ${r.day} 天：${fmt(r[k])}</title></circle>`).join('')}</svg>
        <small>第 ${minDay} 天 → 第 ${maxDay} 天 · ${data.length} 个采样日</small>
        <details><summary>查看记录值</summary>${data.slice().reverse().map(r=>`<div>第 ${r.day} 天：${fmt(r[k])}</div>`).join('')}</details></div>`;
    }
@@ -127,7 +140,7 @@
    function paint(){
       if(stale())return;
       const q=find.value.normalize('NFKC').replace(/\s+/g,'').toLowerCase(),list=rows.filter(r=>(!filter.value||r.kind===filter.value)&&(!q||(eventLabels[r.kind]+'第'+r.day+'天'+r.detail).replace(/\s+/g,'').toLowerCase().includes(q))),pages=Math.max(1,Math.ceil(list.length/10));page=Math.max(0,Math.min(page,pages-1));
-      body.querySelector('[data-r484-events]').innerHTML=list.slice(page*10,page*10+10).map(r=>`<div class="r484-row"><strong>${eventLabels[r.kind]} · 第 ${r.day} 天</strong><small>${esc(r.detail)}</small></div>`).join('')||'<p class="item-desc">暂无符合条件的记录。</p>';
+      body.querySelector('[data-r484-events]').innerHTML=list.slice(page*10,page*10+10).map(r=>`<div class="r484-row"><div class="r484-ev-head"><span class="r484-kind is-${r.kind}">${eventLabels[r.kind]}</span><small>第 ${r.day} 天</small></div><p class="r484-ev-detail">${esc(r.detail)}</p></div>`).join('')||'<p class="item-desc">暂无符合条件的记录。</p>';
       prev.disabled=page===0;next.disabled=page>=pages-1;body.querySelector('[data-r484-page]').textContent=`${page+1}/${pages} 页 · ${list.length} 条`;
    }
    metric.onchange=graph;filter.onchange=()=>{page=0;paint();};prev.onclick=()=>{page--;paint();};next.onclick=()=>{page++;paint();};graph();paint();

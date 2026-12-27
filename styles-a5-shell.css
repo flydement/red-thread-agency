@@ -371,6 +371,27 @@ select:not([multiple],[size]):is(:hover,:focus-visible){border-color:#b8282d!imp
 .r491-pill.is-rose{background:#f9dce3;color:#8e223d}
 .r491-hero-links{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
 .r491-hero-links button{min-height:34px;padding:4px 10px;border-radius:999px;border:1px solid #d5c7b3;background:#fffdf8;color:#2e241c;font-size:12px;font-weight:600;cursor:pointer}
+.a5-goals-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.a5-goals-head h4{margin:0}.a5-goals-head small{font-size:12px;color:#6c5746}
+.a5-goals-head button{min-height:38px;padding:4px 12px;font-size:13px;border-radius:999px}
+.a5-goal-bar{display:block;height:6px;border-radius:999px;background:#e8dfd0;overflow:hidden;margin-top:4px}
+.a5-goal-bar.is-total{height:8px;margin:0 0 10px}
+.a5-goal-bar b{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#257a65,#4eb397)}
+.r484-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 10px}
+.r484-stats>div{padding:7px 9px;border-radius:10px;background:#fffdf8;border:1px solid #e1d4be;display:grid;gap:2px}
+.r484-stats small{font-size:11px;color:#74604e}
+.r484-stats b{font-size:14.5px;color:#1b4f48;font-variant-numeric:tabular-nums}
+.r484-chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.r484-delta{font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:#ece4d6;color:#5a493c}
+.r484-delta.is-up{background:#d7efe6;color:#185545}
+.r484-delta.is-down{background:#f7dedb;color:#8f2b24}
+.r484-ev-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.r484-ev-detail{margin:3px 0 0;font-size:13px;color:#3d2e24}
+.r484-kind{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:#ece4d6;color:#4a392c}
+.r484-kind.is-goal,.r484-kind.is-milestone{background:#f6e3c2;color:#7a4310}
+.r484-kind.is-love{background:#f9dce3;color:#8e223d}
+.r484-kind.is-trip,.r484-kind.is-week,.r484-kind.is-project{background:#d9ece7;color:#195446}
+.r484-kind.is-career,.r484-kind.is-enterprise,.r484-kind.is-market{background:#dfe8f7;color:#24487a}
 .a5-prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:10px 0}.a5-prints figure{display:grid;gap:6px;margin:0;padding:8px 8px 10px;background:#fffdf8;border:1px solid #e3d2b4;border-radius:6px;box-shadow:0 2px 6px rgba(60,30,20,.12)}
 .a5-print{display:block;width:100%;height:auto;border-radius:3px}.a5-prints figcaption strong,.a5-prints figcaption small{display:block;color:#2c1a12}.a5-prints figcaption small{color:#6b5140;font-size:12px}.a5-prints button{min-height:44px}
 .a5-tg-list .a5-cruise-guest{justify-content:flex-start;min-height:64px}.a5-tg-list .a5-cruise-guest small{display:block;max-width:none;margin-top:2px}

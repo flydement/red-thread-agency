@@ -47,6 +47,20 @@
       p.a5Goals={...got(p),[id]:day()};return {ok:true,msg:'「'+g.name+'」已收入档案，奖励 ¥'+g.reward+'。'};
     },'保存失败，奖励未发放。');
   }
+  function claimAll(){
+    const open=list().filter(g=>g.ready);if(!open.length)return fail('当前没有可领取的成就。');
+    const a=N().actor(),p=N().profile(a.id);
+    return window.M3VenueInvites.saveAction(E(),()=>{
+      let total=0,count=0;const next={...got(p)};
+      for(const g of open){
+        if(!N().credit(g.reward,a.id,{source:'personal',ledger:'goal'}))break;
+        next[g.id]=day();total+=g.reward;count++;
+      }
+      if(!count)return fail('个人钱包余额已达上限。');
+      p.a5Goals=next;
+      return {ok:true,msg:'已一键领取 '+count+' 项成就，共奖励 ¥'+total.toLocaleString('zh-CN')+'。'};
+    },'保存失败，奖励未发放。');
+  }
   const summary=()=>{const l=list(),r=l.filter(g=>g.ready).length;return l.length?(r?r+' 项可领取':'成就 '+l.filter(g=>g.day).length+' / '+l.length):'';};
   // 给人生时间轴用的旅行、约会、纪念日和成就记录。
   function events(id,p){
@@ -59,10 +73,20 @@
   }
   function markup(esc,note=''){
     const l=list();if(!l.length)return '';const open=l.filter(g=>g.ready),done=l.filter(g=>g.day),rest=l.filter(g=>!g.day&&!g.ready);
-    const row=g=>'<li class="'+(g.day?'is-done':g.ready?'is-ready':'')+'"><div><strong>'+g.name+'</strong><small>'+g.desc+(g.day?' · 第 '+g.day+' 天':g.need>1?' · '+Math.floor(g.n).toLocaleString()+' / '+g.need.toLocaleString():'')+'</small></div>'+(g.ready?'<button type="button" class="btn-primary" data-goal="'+g.id+'">领 ¥'+g.reward+'</button>':'<span>'+(g.day?'已收藏':'¥'+g.reward)+'</span>')+'</li>';
-    return '<h4>人生成就 · '+done.length+' / '+l.length+'</h4><p role="status" data-goal-msg>'+esc(note)+'</p>'+(open.length?'<ul class="a5-goals">'+open.map(row).join('')+'</ul>':'')+
+    const pct=Math.round(done.length/l.length*100),openSum=open.reduce((s,g)=>s+g.reward,0);
+    const row=g=>{
+      const bar=!g.day&&g.need>1?'<i class="a5-goal-bar"><b style="width:'+Math.min(100,Math.round(g.n/g.need*100))+'%"></b></i>':'';
+      return '<li class="'+(g.day?'is-done':g.ready?'is-ready':'')+'"><div><strong>'+g.name+'</strong><small>'+g.desc+(g.day?' · 第 '+g.day+' 天':g.need>1?' · '+Math.floor(g.n).toLocaleString()+' / '+g.need.toLocaleString():'')+'</small>'+bar+'</div>'+(g.ready?'<button type="button" class="btn-primary" data-goal="'+g.id+'">领 ¥'+g.reward+'</button>':'<span>'+(g.day?'已收藏':'¥'+g.reward)+'</span>')+'</li>';
+    };
+    return '<div class="a5-goals-head"><div><h4>人生成就 · '+done.length+' / '+l.length+'</h4><small>收集进度 '+pct+'%</small></div>'+(open.length>=2?'<button type="button" class="btn-primary" data-goal-all>一键领完 '+open.length+' 项 · ¥'+openSum.toLocaleString('zh-CN')+'</button>':'')+'</div>'+
+      '<i class="a5-goal-bar is-total"><b style="width:'+pct+'%"></b></i>'+
+      '<p role="status" data-goal-msg>'+esc(note)+'</p>'+(open.length?'<ul class="a5-goals">'+open.map(row).join('')+'</ul>':'')+
       '<details '+(open.length?'':'open')+'><summary>还在努力 · '+rest.length+'</summary><ul class="a5-goals">'+rest.map(row).join('')+'</ul></details>'+(done.length?'<details><summary>已收藏 · '+done.length+'</summary><ul class="a5-goals">'+done.map(row).join('')+'</ul></details>':'');
   }
-  function bind(body,ui,valid,redraw){for(const b of body.querySelectorAll('[data-goal]'))b.onclick=()=>{if(!valid())return;b.disabled=true;const r=claim(b.dataset.goal);if(r.ok)ui.renderAll();redraw(r.msg);};}
-  window.A5Goals=Object.freeze({GOALS,list,claim,summary,events,markup,bind});
+  function bind(body,ui,valid,redraw){
+    for(const b of body.querySelectorAll('[data-goal]'))b.onclick=()=>{if(!valid())return;b.disabled=true;const r=claim(b.dataset.goal);if(r.ok)ui.renderAll();redraw(r.msg);};
+    const allBtn=body.querySelector('[data-goal-all]');
+    if(allBtn)allBtn.onclick=()=>{if(!valid())return;allBtn.disabled=true;const r=claimAll();if(r.ok)ui.renderAll();redraw(r.msg);};
+  }
+  window.A5Goals=Object.freeze({GOALS,list,claim,claimAll,summary,events,markup,bind});
 })();
